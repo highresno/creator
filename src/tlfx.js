@@ -6,6 +6,11 @@
 function tlFxRows(L){if(!L.fxShow||!L.effects||!L.effects.length)return [];
   return L.effects.flatMap(e=>[{L,g:'fx:'+e.uid},...paramsOf(e.effect).filter(p=>p.type==='number').map(p=>'fx.'+e.uid+'.'+p.id)
     .filter(g=>L.keys&&L.keys[g]&&L.keys[g].length).map(g=>{fxKReg(g,lbl('param.'+fxKG(g).pid));return {L,g}})])}
+// keyed effect values in effect order, for the layer's own keyframe rows (double-click a clip, pin, solo: Magnus 2026-12-20)
+function tlFxKeyed(L){return (L.effects||[]).flatMap(e=>paramsOf(e.effect).filter(p=>p.type==='number').map(p=>'fx.'+e.uid+'.'+p.id))
+  .filter(g=>L.keys[g]&&L.keys[g].length).map(g=>{fxKReg(g,lbl('param.'+fxKG(g).pid));return g})}
+// under its effect row (E) a key row says only the value; among the layer's rows it says which effect too
+function tlFxLabel(L,g){const e=fxKInst(L,g);return (!L.fxShow&&e?fxName(e)+' · ':'')+KLABEL[g]}
 // value fields on an effect's keyframe row, like TL_VALS for transform (timeline.js tlValFields)
 function tlFxVals(L,g){const k=fxKG(g),e=k&&fxKInst(L,g),p=e&&paramsOf(e.effect).find(x=>x.id===k.pid);if(!p)return [];
   const hi=p.hardMax??p.softMax??1e5,lo=p.min??-1e5;

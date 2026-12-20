@@ -91,7 +91,7 @@ const KORDER=['volume','opacity','anchor','position','scale','rotation'];
 const tlOpen=L=>selSet.has(L); // keyframe rows show only for what is selected (Magnus)
 // an audio clip opens with its Volume row even before it has keys (Magnus); a video's sound shows with A
 const tlRowsOf=L=>L.audioOnly&&!(L.keys&&L.keys.volume&&L.keys.volume.length)?['volume',...kgList(L)]:kgList(L);
-const kgList=L=>L.keys?KORDER.filter(g=>L.keys[g]&&L.keys[g].length):[];
+const kgList=L=>L.keys?[...KORDER.filter(g=>L.keys[g]&&L.keys[g].length),...(typeof tlFxKeyed==='function'?tlFxKeyed(L):[])]:[]; // keyed effect values after transform (tlfx.js)
 const onTrack=tr=>layers.filter(L=>L.track===tr);
 // property search (Magnus): typing e.g. "pos" shows that property on EVERY clip that has keys for it (never empty rows)
 let tlQ='';
@@ -109,10 +109,11 @@ function tlQuery(){const terms=tlQ.split('+').map(t=>t.trim().toLowerCase()).fil
   for(const t of terms){for(const L of layers)if(L.name.toLowerCase().includes(t))names.add(L);for(const g of KORDER)if(KLABEL[g].toLowerCase().includes(t))props.add(g)}
   return {names,props}}
 const qName=L=>{const q=tlQuery();return !!q&&q.names.has(L)};
-const subsOf=tr=>{const r=subsOfK(tr); // effect rows (tlfx.js) first under each layer, then its keyframe rows
+const subsOf=tr=>{const r=subsOfK(tr).filter(x=>!(x.L.fxShow&&x.g.startsWith('fx.'))); // with E open an effect's keys sit under its own row
+   // effect rows (tlfx.js) first under each layer, then its keyframe rows
   return onTrack(tr).filter(tlSoloOn).flatMap(L=>[...tlFxRows(L),...r.filter(x=>x.L===L)])};
 const subsOfK=tr=>{const q=tlQuery();return onTrack(tr).filter(tlSoloOn).flatMap(L=>{
-  if(tlSolo)return KORDER.filter(g=>g==='volume'?L.audio:!L.audioOnly).map(g=>({L,g})); // solo: every property, keyed or not
+  if(tlSolo)return [...KORDER.filter(g=>g==='volume'?L.audio:!L.audioOnly),...kgList(L).filter(g=>g.startsWith('fx.'))].map(g=>({L,g})); // solo: every property, keyed or not
   if(!q)return tlKOpen.has(L)||(tlShow&&tlOpen(L))||(tlSolo&&tlSolo.has(L))||trkOf(L.track).pin?(tlShow==='volume'?(L.audio?[{L,g:'volume'}]:[]):tlShow?(L.audioOnly?[]:[{L,g:tlShow}]):tlRowsOf(L).map(g=>({L,g}))):[]; // rows open for what is selected or pinned; clip mode: selecting opens nothing
   if(q.names.size&&!q.names.has(L))return [];
   return kgList(L).filter(g=>!q.props.size||q.props.has(g)).map(g=>({L,g}))})};
@@ -252,7 +253,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
   let y=top+RH;
   for(const {L,g} of subsOf(tr)){
     if(g.startsWith('fx:')){tlFxRow(L,g,y,on.length>1,tr);y+=SH;continue} // an effect row (tlfx.js)
-    const sn=el('div','tl-name sub');sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');st.textContent=(on.length>1?L.name+' · ':'')+KLABEL[g];sn.append(tlPropBtns(L,g,st));names.append(sn);
+    const sn=el('div','tl-name sub');sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');st.textContent=(on.length>1?L.name+' · ':'')+(typeof tlFxLabel==='function'&&g.startsWith('fx.')?tlFxLabel(L,g):KLABEL[g]);sn.append(tlPropBtns(L,g,st));names.append(sn);
     const sr=el('div','tl-row sub');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
     if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))} // the track colour, faded, on its keyframe rows (Magnus)
     if(g==='volume'&&L.audio&&!L.audioOnly){const w=tlWave(L);w.style.left=fx2px(L.in)+'px';w.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';sr.append(w)}
