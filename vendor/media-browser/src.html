@@ -27,7 +27,7 @@ html,body{height:100%;overflow:hidden}
 .hb.chip{color:var(--text);background:var(--tile-bg);border-color:var(--tile-border)}
 .hsep{width:var(--hairline);height:var(--icon);background:var(--border);margin:0 var(--space-1);flex:none}
 .asp{flex:1;min-width:var(--space-2)}
-.search{flex:0 1 var(--mb-search-w);min-width:140px;height:var(--control-h-sm);display:flex;align-items:center;gap:var(--space-1);padding:0 2px 0 var(--space-2);margin-left:var(--space-1);
+.search{flex:0 1 var(--search-w);min-width:var(--search-min-w); /* same tokens as .c-search (media look is the master, Magnus) */ height:var(--control-h-sm);display:flex;align-items:center;gap:var(--space-1);padding:0 2px 0 var(--space-2);margin-left:var(--space-1);
   border-radius:var(--radius-control);background:var(--bg);border:var(--hairline) solid var(--border);color:var(--text-muted)}
 .search:focus-within{border-color:var(--accent)}
 .search input{flex:1;height:100%;background:none;border:0;outline:none;color:var(--text);font:400 var(--text-md)/1 var(--font-sans);padding:0}
@@ -191,7 +191,7 @@ mark{background:none;color:var(--accent);font-weight:600}
 .lrow button{width:var(--p-z-18);height:var(--p-z-18);border-radius:var(--radius-key);border:var(--hairline) solid transparent;background:var(--lc);cursor:pointer;padding:0}
 .lrow button.none{background:var(--surface-raised);border-color:var(--border-control)}
 .lrow button:hover,.lrow button.on{outline:var(--focus-w) solid var(--text);outline-offset:var(--focus-offset)}
-#sug{min-width:var(--mb-search-w)}
+#sug{min-width:var(--search-w)}
 </style>
 </head>
 <body>
