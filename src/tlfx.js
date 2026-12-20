@@ -1,11 +1,16 @@
 // ---------- effects as rows under the layer (Magnus 2026-12-20, from the "Prototype - Effects" artifact) ----------
 // E over the timeline (or the search command) shows the effects of the selected layers as rows under the layer, one per
 // effect in render order: icon, name, on/off. Click a row = select that effect (closes the open one in Properties if it is
-// another); double-click = open it in Properties (Magnus 2026-12-20: opening always takes a double-click). Right-click = the effect menu. The rows stay until E again (view state, not undo; L.fxShow).
+// another); double-click = open it in Properties (Magnus 2026-12-20: opening always takes a double-click). Right-click = the effect menu. Like P/S/R/T/A (Magnus 2026-12-20) the rows close again on E, Esc, or as soon as the selection changes (view state, not undo; L.fxShow).
 function tlFxRows(L){return L.fxShow&&L.effects&&L.effects.length?L.effects.map(e=>({L,g:'fx:'+e.uid})):[]}
-function tlFxToggle(){const ls=selSet.size?[...selSet]:sel?[sel]:[];if(!ls.length)return;const open=!ls.every(L=>L.fxShow);for(const L of ls)L.fxShow=open;tlRender(true)}
-function tlFxSig(){return layers.map(L=>L.fxShow?L.uid+':'+L.effects.map(e=>e.uid+(e.enabled?'':'-')+(e.preset||'')+(e.name||'')).join('.')+(L===sel?'@'+P.selected+'/'+(L.fxExp||''):''):'').join()}
-function tlFxOpen(L,uid,open){if(tlLocked(L))return;L.view=uid;tlSelect(L);fxPick(uid,!!open)}
+let tlFxSel=null; // selection the rows were opened for; any other selection closes them (same as tlShowSel for P)
+function tlFxClose(){tlFxSel=null;let any=false;for(const L of layers)if(L.fxShow){L.fxShow=false;any=true}return any}
+function tlFxToggle(){const ls=selSet.size?[...selSet]:sel?[sel]:[];if(!ls.length)return;const open=!ls.every(L=>L.fxShow);tlFxClose();if(open){for(const L of ls)L.fxShow=true;tlFxSel=tlSelKey()}tlRender(true)}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&layers.some(L=>L.fxShow)){tlFxClose();tlRender(true)}});
+function tlFxSig(){
+  if(layers.some(L=>L.fxShow)){if(tlFxSel===null)tlFxSel=tlSelKey();else if(tlSelKey()!==tlFxSel)tlFxClose()}else tlFxSel=null;
+  return layers.map(L=>L.fxShow?L.uid+':'+L.effects.map(e=>e.uid+(e.enabled?'':'-')+(e.preset||'')+(e.name||'')).join('.')+(L===sel?'@'+P.selected+'/'+(L.fxExp||''):''):'').join()}
+function tlFxOpen(L,uid,open){if(tlLocked(L))return;L.view=uid;tlSelect(L);if(L.fxShow)tlFxSel=tlSelKey();fxPick(uid,!!open)}
 function tlFxRow(L,g,y,several,tr){
   const uid=g.slice(3),e=L.effects.find(x=>x.uid===uid);if(!e)return;
   const act=L===sel&&P.selected===uid;
@@ -22,7 +27,7 @@ function tlFxRow(L,g,y,several,tr){
   tracks.append(sr);
   for(const x of [sn,sr]){
     x.addEventListener('pointerdown',ev=>{if(ev.button===0)ev.stopPropagation()});
-    x.addEventListener('mousedown',ev=>{if(ev.button!==0)return;ev.stopPropagation();if(tlLocked(L))return;L.view=uid;if(sel!==L)tlSelect(L);fxPress(uid)}); // two presses on a row = open (fxPress)
+    x.addEventListener('mousedown',ev=>{if(ev.button!==0)return;ev.stopPropagation();if(tlLocked(L))return;L.view=uid;if(sel!==L){tlSelect(L);tlFxSel=tlSelKey()}fxPress(uid)}); // two presses on a row = open (fxPress)
     x.addEventListener('click',ev=>ev.stopPropagation());x.addEventListener('dblclick',ev=>ev.stopPropagation());
     x.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();tlFxOpen(L,uid);const f=findFx(uid);if(f)effectMenu(f,ev.clientX,ev.clientY)})}
 }
