@@ -1064,11 +1064,11 @@ cv.addEventListener('pointerdown',e=>{
     return;
   }
   if(e.button!==0)return;
-  const [wx,wy]=worldAt(sx,sy),g=gizmoAt(sx,sy);
+  const [wx,wy]=worldAt(sx,sy),g0=gizmoAt(sx,sy),g=g0&&g0.op==='anchor'?null:g0; // RULE (Magnus): only Alt+drag moves the anchor; a plain press on it is an ordinary click
   if(e.altKey){const T=sel||hit(wx,wy); // APPROVED (Magnus 2026-12-20): Alt+click/drag puts the anchor under the pointer and drags it
     if(T){e.preventDefault();if(T!==sel)selOnly(T);try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:T,from:snapT(T)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};
       const [u,v]=worldToLocal(T,wx,wy);setAnchorKeep(T,Math.round(u),Math.round(v));updateProps();showReadout(T);dirty=true;return}}
-  if(g&&g.op==='anchor'){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:sel,from:snapT(sel)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};showReadout(sel);return}
+  if(g&&g.op==='anchor'&&false){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:sel,from:snapT(sel)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};showReadout(sel);return}
   if(g){e.preventDefault();cv.setPointerCapture(e.pointerId);begin(sel,g.op,'drag',wx,wy,g.handle);opCancel=()=>{if(mv)endMove(false)};showReadout(sel);dirty=true;return}
   const L=hit(wx,wy);
   // RULE (Magnus): a plain drag never moves a layer and draws no box: click selects (Ctrl adds/removes), G moves
@@ -1092,7 +1092,7 @@ cv.addEventListener('pointermove',e=>{
   const [wx,wy]=worldAt(sx,sy);
   if(mv){update(wx,wy,e);return}
   if(S.rulers)dirty=true;
-  const g=gizmoAt(sx,sy);setGizmoCursor(g);
+  let g=gizmoAt(sx,sy);if(g&&g.op==='anchor'&&!e.altKey)g=null;setGizmoCursor(g);
   const h=g?null:hit(wx,wy);if(h!==hover){hover=h;dirty=true}
   cv.classList.toggle('over',!!h&&!g&&!spaceDown);
   updatePos(shown(performance.now()));
