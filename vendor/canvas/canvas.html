@@ -1066,10 +1066,10 @@ cv.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;
   const [wx,wy]=worldAt(sx,sy),g=gizmoAt(sx,sy);
   if(e.altKey){const T=sel||hit(wx,wy); // APPROVED (Magnus 2026-12-20): Alt+click/drag puts the anchor under the pointer and drags it
-    if(T){e.preventDefault();if(T!==sel)selOnly(T);try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:T,from:snapT(T)};
+    if(T){e.preventDefault();if(T!==sel)selOnly(T);try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:T,from:snapT(T)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};
       const [u,v]=worldToLocal(T,wx,wy);setAnchorKeep(T,Math.round(u),Math.round(v));updateProps();showReadout(T);dirty=true;return}}
-  if(g&&g.op==='anchor'){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:sel,from:snapT(sel)};showReadout(sel);return}
-  if(g){e.preventDefault();cv.setPointerCapture(e.pointerId);begin(sel,g.op,'drag',wx,wy,g.handle);showReadout(sel);dirty=true;return}
+  if(g&&g.op==='anchor'){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:sel,from:snapT(sel)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};showReadout(sel);return}
+  if(g){e.preventDefault();cv.setPointerCapture(e.pointerId);begin(sel,g.op,'drag',wx,wy,g.handle);opCancel=()=>{if(mv)endMove(false)};showReadout(sel);dirty=true;return}
   const L=hit(wx,wy);
   // RULE (Magnus): a plain drag never moves a layer and draws no box: click selects (Ctrl adds/removes), G moves
   e.preventDefault();cv.setPointerCapture(e.pointerId);
@@ -1505,13 +1505,13 @@ function attachDrag(target,ctx,onClick){
   target.addEventListener('pointermove',e=>{
     if(!st0)return;const dx=e.clientX-st0.x;
     if(!moved&&Math.abs(dx)<=2)return;
-    if(!moved){moved=true;ctx.begin();document.body.classList.add('dragging');target.classList.add('drag')}
+    if(!moved){moved=true;ctx.begin();document.body.classList.add('dragging');target.classList.add('drag');const v0=ctx.get();opCancel=()=>{if(!st0)return;st0=null;document.body.classList.remove('dragging');target.classList.remove('drag');ctx.set(v0);ctx.commit()}}
     st0.x=e.clientX;
     v=clamp(v+dx*p.drag*(e.shiftKey?0.1:1),p.min,p.hardMax);
     const out=e.ctrlKey||e.metaKey?Math.round(v/p.snap)*p.snap:Math.round(v/p.step)*p.step;
     ctx.set(+out.toFixed(4));
   });
-  const end=()=>{if(!st0)return;st0=null;document.body.classList.remove('dragging');target.classList.remove('drag');if(moved)ctx.commit();else if(onClick)onClick()};
+  const end=()=>{if(!st0)return;st0=null;opCancel=null;document.body.classList.remove('dragging');target.classList.remove('drag');if(moved)ctx.commit();else if(onClick)onClick()};
   target.addEventListener('pointerup',end);target.addEventListener('pointercancel',end);
 }
 const CONTROLS={

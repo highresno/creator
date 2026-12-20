@@ -364,7 +364,9 @@ function tlTrim(e,L,kind){ // drag a clip's end (Ctrl snaps to the playhead, Sta
     if(kind==='in'){const v=Math.min(L.out-1,snap(i0+df,ev));if(!overlaps(L,L.track,v,L.out))L.in=v}
     else{const v=Math.max(L.in+1,snap(o0+df,ev));if(!overlaps(L,L.track,L.in,v))L.out=v}
     tlWasShow(i0,o0,L.track);dirty=true};
-  const up=()=>{tracks.removeEventListener('pointermove',mvh);tracks.removeEventListener('pointerup',up);document.body.classList.remove('tl-drag');tlSnapShow(null);tlWasShow(null);
+  const clean=()=>{opCancel=null;tracks.removeEventListener('pointermove',mvh);tracks.removeEventListener('pointerup',up);document.body.classList.remove('tl-drag');tlSnapShow(null);tlWasShow(null)};
+  opCancel=()=>{clean();L.in=i0;L.out=o0;dirty=true;tlRender(true)}; // right-click cancels the trim (Magnus)
+  const up=()=>{clean();
     pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),'trim '+L.name);dirty=true;tlRender(true)};
   tracks.addEventListener('pointermove',mvh);tracks.addEventListener('pointerup',up)}
 // G over the timeline (Magnus): selected keyframes move in time; with no keys selected the selected clips move,
@@ -641,3 +643,12 @@ function tlWave(L){const d=el('div','tl-wave'),c=el('canvas');
 // Ctrl+wheel = sideways in every panel (Magnus): panels without their own handling scroll the nearest wide box; never the browser's page zoom
 addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.defaultPrevented||isPinch(e))return;e.preventDefault();
   for(const n of e.composedPath()){if(n instanceof Element&&n.scrollWidth>n.clientWidth+1&&/(auto|scroll)/.test(getComputedStyle(n).overflowX)){n.scrollLeft+=e.deltaY||e.deltaX;break}}},{passive:false});
+
+// RULE (Magnus 2026-12-20, every panel): a right-click DURING an operation cancels it and never opens a menu.
+// An operation that a right press can't reach by itself (a drag with the left button held) sets opCancel while it runs.
+let opCancel=null,opCancelAt=0;
+addEventListener('mousedown',e=>{if(e.button!==2)return;
+  const busy=(e.buttons&5)||opCancel||(typeof mv!=='undefined'&&mv)||tlG||(typeof tlCarryIds!=='undefined'&&tlCarryIds)||document.body.classList.contains('dragging')||document.body.classList.contains('tl-drag');
+  if(!busy)return;opCancelAt=performance.now();
+  if(opCancel){const f=opCancel;opCancel=null;e.preventDefault();e.stopPropagation();f()}},true);
+addEventListener('contextmenu',e=>{if(performance.now()-opCancelAt<800||(e.buttons&5)){e.preventDefault();e.stopImmediatePropagation()}},true);
