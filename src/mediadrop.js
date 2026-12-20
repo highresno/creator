@@ -14,16 +14,20 @@ const tlMediaItems=ids=>ids.map(id=>CreateMedia.item(id)).filter(m=>m&&(m.url||m
 function tlMediaPlan(items,e){const v=vAt(cy2wy(e.clientY)),tr0=v>0?v-1:0;let f=Math.max(0,Math.round(px2f(e.clientX-tracks.getBoundingClientRect().left)));
   return items.map(m=>{const len=Math.max(1,Math.round((m.dur||TL_STILL_S)*comp.fps));let t=tr0;while(!trackFree(t,f,f+len,null))t++;const p={m,t,in:f,out:f+len};f+=len;return p})}
 const tlGhosts=[];
-function tlGhostShow(plan){const r=tracks.getBoundingClientRect();
+// landing line (Magnus): a quiet dashed line through every track where the dragged clips start, so you see where they land against the other tracks
+const tlLandEl=el('div','tl-landline');document.body.append(tlLandEl);
+function tlLandShow(f){if(f==null){tlLandEl.style.display='none';return}const r=tracks.getBoundingClientRect(),x=r.left+fx2px(f);if(x<r.left||x>r.right){tlLandEl.style.display='none';return}
+  tlLandEl.style.display='block';tlLandEl.style.left=x+'px';tlLandEl.style.top=r.top+'px';tlLandEl.style.height=r.height+'px'}
+function tlGhostShow(plan){const r=tracks.getBoundingClientRect();tlLandShow(plan.length?Math.min(...plan.map(p=>p.in)):null);
   while(tlGhosts.length<plan.length){const g=el('div','tl-ghost');document.body.append(g);tlGhosts.push(g)}
   tlGhosts.forEach((g,k)=>{const p=plan[k];if(!p){g.style.display='none';return}
     const x0=Math.max(r.left,r.left+fx2px(p.in)),x1=Math.min(r.right,r.left+fx2px(p.out)),y=r.top+wy2px(vTop(p.t+1));
     g.style.display=x1>x0?'flex':'none';g.style.left=x0+'px';g.style.width=(x1-x0)+'px';g.style.top=(y+3*ry())+'px';g.style.height=Math.max(2,(RH-6)*ry())+'px';
     if(g.textContent!==p.m.name)g.textContent=p.m.name})}
-function tlGhostHide(){tlGhosts.forEach(g=>g.style.display='none');tlSnapShow(null);tlDrop=null}
+function tlGhostHide(){tlGhosts.forEach(g=>g.style.display='none');tlSnapShow(null);tlLandShow(null);tlDrop=null}
 tracks.addEventListener('dragover',e=>{if(!tlMediaDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect='move';
   const plan=window.CreateMedia&&CreateMedia.drag?tlMediaPlan(tlMediaItems(CreateMedia.drag),e):[];
-  tlGhostShow(plan);if(plan.length)tlSnapShow(plan[0].in)});
+  tlGhostShow(plan)});
 tracks.addEventListener('dragleave',e=>{if(!tracks.contains(e.relatedTarget))tlGhostHide()});
 addEventListener('dragend',tlGhostHide);
 tracks.addEventListener('drop',async e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();
@@ -46,7 +50,7 @@ async function tlPlaceMedia(plan){
 let tlCarryIds=null,tlCarryPlan=[];
 function tlCarryAt(x,y){if(!tlCarryIds)return;const r=tracks.getBoundingClientRect(),inside=tracks.isConnected&&r.width>0&&x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
   tlCarryPlan=inside?tlMediaPlan(tlMediaItems(tlCarryIds),{clientX:x,clientY:y}):[];
-  if(tlCarryPlan.length){tlGhostShow(tlCarryPlan);tlSnapShow(tlCarryPlan[0].in)}else tlGhostHide()}
+  if(tlCarryPlan.length){tlGhostShow(tlCarryPlan)}else tlGhostHide()}
 function tlCarry(ids){if(!tlMediaItems(ids).length)return;tlCarryIds=ids;document.body.classList.add('tl-carry');tlCarryAt(ptrCss.x,ptrCss.y)}
 function tlCarryEnd(){tlCarryIds=null;tlCarryPlan=[];document.body.classList.remove('tl-carry');tlGhostHide()}
 addEventListener('pointermove',e=>{if(tlCarryIds)tlCarryAt(e.clientX,e.clientY)},{passive:true});
@@ -62,7 +66,7 @@ function tlMediaPlanViewer(items){const t=layers.reduce((m,L)=>Math.max(m,L.trac
 {const vh=document.getElementById('viewerHost');
   vh.addEventListener('dragover',e=>{if(!tlMediaDrag(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='move';
     const plan=window.CreateMedia&&CreateMedia.drag?tlMediaPlanViewer(tlMediaItems(CreateMedia.drag)):[];
-    if(plan.length&&tracks.isConnected&&tracks.getBoundingClientRect().width){tlGhostShow(plan);tlSnapShow(plan[0].in)}});
+    if(plan.length&&tracks.isConnected&&tracks.getBoundingClientRect().width){tlGhostShow(plan)}});
   vh.addEventListener('dragleave',e=>{if(!vh.contains(e.relatedTarget))tlGhostHide()});
   vh.addEventListener('drop',e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();
     const plan=tlMediaPlanViewer(tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(',')));if(plan.length)tlPlaceMedia(plan)})}

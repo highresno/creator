@@ -41,6 +41,7 @@
   --text-faint:var(--p-grey-9);      /* names of empty (greyed) tracks */
   --search-miss-opacity:.14;         /* timeline clips a name search does not hit */
   --track-empty-opacity:.45;         /* an empty timeline track recedes (Magnus: much more greyed) */
+  --tl-land-opacity:.35;             /* timeline landing line while dragging media or clips (Magnus) */
   --track-empty-line:color-mix(in srgb,var(--border) 35%,transparent);
   /* colour ROLES (Magnus 2026-12-19): violet stays the main accent (active, selected, playhead). Only a few things get
      their own colour, where the meaning needs it: auto keying = red, keyframes / keyed values = yellow. */
