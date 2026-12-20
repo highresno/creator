@@ -27,7 +27,7 @@ function applyAppearance(step){
 applyAppearance(appearStep);
 
 let settingsEl=null;
-const SETTINGS_TABS=[{id:'appearance',label:'Appearance',body:appearanceBody}];
+const SETTINGS_TABS=[{id:'appearance',label:'Appearance',body:appearanceBody},{id:'files',label:'Files',body:filesBody}];
 let settingsTab='appearance';
 function appearanceBody(){
   const row=document.createElement('div');row.className='set-row';
@@ -57,3 +57,39 @@ function openSettings(){
 function settingsOutside(e){if(settingsEl&&!settingsEl.contains(e.target)&&!e.target.closest('.c-menu,.menu'))closeSettings()}
 function settingsEsc(e){if(e.key==='Escape'&&settingsEl){e.preventDefault();e.stopPropagation();closeSettings()}}
 function closeSettings(){if(!settingsEl)return;settingsEl.remove();settingsEl=null;removeEventListener('pointerdown',settingsOutside,true);removeEventListener('keydown',settingsEsc,true)}
+
+// ===== Files (Magnus 2026-12-20) =====
+// Auto layer colours: a new layer takes the label colour closest to the main colour of its thumbnail; a layer with
+// no picture (or a grey one) takes its type's colour. Media row colours: the media browser tints its rows by type
+// (its own saved S.rowTint; this switch calls CreateMedia.setRowTint).
+const SET_AUTOCOL='create.proto.autocolor',SET_MEDIAROWS='create.proto.mediarows';
+const setGet=(k,d)=>{if(k===SET_MEDIAROWS){try{return (JSON.parse(localStorage.getItem('create.proto.media'))||{}).rowTint!==false}catch(e){return d}}try{const v=localStorage.getItem(k);return v===null?d:v==='1'}catch(e){return d}};
+const setPut=(k,v)=>{if(k!==SET_MEDIAROWS)try{localStorage.setItem(k,v?'1':'0')}catch(e){}dispatchEvent(new CustomEvent('create-settings',{detail:{key:k,value:v}}));if(k===SET_MEDIAROWS&&window.CreateMedia&&CreateMedia.setRowTint)CreateMedia.setRowTint(!!v)};
+const TYPE_COLOUR={audio:'green',comp:'violet',video:'orange',sequence:'orange',image:'yellow',shape:'violet'};
+let labelLab=null;
+function labelLabs(){if(labelLab)return labelLab;const probe=document.createElement('i');document.body.append(probe);labelLab={};
+  for(const c of TL_LABELS){probe.style.color=`var(--label-${c})`;const m=getComputedStyle(probe).color.match(/[\d.]+/g);if(m)labelLab[c]=toOklab(m.slice(0,3).map(v=>v/255))}
+  probe.remove();return labelLab}
+const acCv=document.createElement('canvas');acCv.width=acCv.height=24;
+function thumbColour(L){const src=L.src;if(!src)return null;if(src.readyState!==undefined&&src.readyState<2)return undefined; // a video not ready yet: try later
+  const c=acCv.getContext('2d',{willReadFrequently:true});c.clearRect(0,0,24,24);
+  try{c.drawImage(src,0,0,24,24)}catch(e){return null}let d;try{d=c.getImageData(0,0,24,24).data}catch(e){return null}
+  const bins=new Float32Array(36),sa=new Float32Array(36),sb=new Float32Array(36);let n=0,hit=0;
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;n++;const [,a,b]=toOklab([d[i]/255,d[i+1]/255,d[i+2]/255]),C=Math.hypot(a,b);if(C<.04)continue;hit++;
+    const k=Math.floor(((Math.atan2(b,a)+Math.PI)/(2*Math.PI))*36)%36;bins[k]+=C;sa[k]+=a;sb[k]+=b}
+  if(!n||hit<n*.05)return null; // grey picture
+  let k=0;for(let i=1;i<36;i++)if(bins[i]>bins[k])k=i;const h=Math.atan2(sb[k],sa[k]);
+  let best=null,bd=9;for(const [name,[,a,b]] of Object.entries(labelLabs())){let dh=Math.abs(Math.atan2(b,a)-h);if(dh>Math.PI)dh=2*Math.PI-dh;if(dh<bd){bd=dh;best=name}}
+  return best}
+function autoColour(L){const t=typeof tlTypeOf==='function'?tlTypeOf(L):'image';
+  const c=(t==='audio'||t==='comp')?null:thumbColour(L);if(c===undefined)return false;
+  L.color=c||TYPE_COLOUR[t]||'violet';L.colorAuto=true;return true}
+setInterval(()=>{if(!setGet(SET_AUTOCOL,true))return;let ch=false;
+  for(const L of layers)if(!L.colorAuto&&!L.color&&autoColour(L))ch=true;
+  if(ch){dirty=true;if(typeof tlRender==='function')tlRender(true)}},400);
+function setSwitch(label,key,def,onChange){const row=document.createElement('div');row.className='set-row';
+  const lab=document.createElement('label');lab.textContent=label;const sw=document.createElement('button');sw.className='c-switch';sw.setAttribute('role','switch');
+  const sync=()=>sw.setAttribute('aria-checked',String(setGet(key,def)));sync();sw.setAttribute('aria-label',label);
+  sw.addEventListener('click',()=>{const v=!setGet(key,def);setPut(key,v);sync();onChange&&onChange(v)});row.append(lab,sw);return row}
+function filesBody(){const box=document.createElement('div');box.className='set-list';
+  box.append(setSwitch('Auto layer colours',SET_AUTOCOL,true),setSwitch('Media row colours',SET_MEDIAROWS,true));return box}

@@ -24,3 +24,5 @@
 .set-ticks{position:absolute;left:calc(var(--settings-thumb) / 2);right:calc(var(--settings-thumb) / 2);top:calc(50% + var(--settings-thumb) / 2 + 2px);display:flex;justify-content:space-between;pointer-events:none}
 .set-ticks i{width:var(--hairline);height:var(--settings-tick);background:var(--border-control)}
 .set-ticks i.def{background:var(--text-muted)}
+.set-list{display:flex;flex-direction:column;gap:var(--space-1)}
+.set-list .set-row label{width:auto;flex:1;white-space:nowrap}

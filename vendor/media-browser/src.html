@@ -141,8 +141,11 @@ mark{background:none;color:var(--accent);font-weight:600}
 .lh>div[data-col]{cursor:grab}
 .lh .i{width:12px;height:12px}
 .lh .num{justify-content:flex-end}
-.lr{border-bottom:var(--hairline) solid var(--border);font-size:var(--text-sm);cursor:pointer;color:var(--text-muted)}
-.lr:hover{background:var(--surface-raised)}
+.lr{background:var(--rt,transparent);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-sm);cursor:pointer;color:var(--text-muted)}
+.lr.t-video,.lr.t-sequence{--rt:color-mix(in srgb,var(--mb-type-video) var(--track-color-fill),transparent)}
+.lr.t-image{--rt:color-mix(in srgb,var(--mb-type-image) var(--track-color-fill),transparent)}
+#mb.notint .lr{--rt:transparent}
+.lr:hover{background:color-mix(in srgb,var(--surface-raised) 70%,var(--rt,transparent))}
 .lr.sel{background:var(--accent-tint)}
 .lr .c{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lr .num{font:var(--num-font);text-align:right}
@@ -308,8 +311,8 @@ C_('Outro',8,{img:5,bs:1.1,bx:50,by:60,px:-20});C_('Lower third',6,{gfx:'lower',
 const PREF_KEY='create.proto.media';
 const S=Object.assign({scope:'all',types:[],view:'grid',size:168,group:'bin',sort:'name',dir:1,side:true,detail:true,info:false,keys:false,shut:[],open:['footage','audio'],sideW:200,detailW:280,
   smart:[{id:'s1',name:'4k unused',q:'4k unused'},{id:'s2',name:'alpha',q:'alpha'}],recent:[]},(()=>{try{return JSON.parse(localStorage.getItem(PREF_KEY))||{}}catch(e){return {}}})());
-const save=()=>{const {scope,types,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen}=S;
-  try{localStorage.setItem(PREF_KEY,JSON.stringify({scope,types,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen}))}catch(e){}};
+const save=()=>{const {scope,types,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen,rowTint}=S;
+  try{localStorage.setItem(PREF_KEY,JSON.stringify({scope,types,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen,rowTint}))}catch(e){}};
 let sel=new Set(),anchor=null,vis=[],q='';
 
 /* ---------- undo (Ctrl+Z / Ctrl+Shift+Z, approved) ---------- */
@@ -430,7 +433,7 @@ const scrubbable=i=>i.dur>0&&!i.offline;
 /* ---------- render ---------- */
 function render(){
   const mb=$('mb');
-  mb.classList.toggle('list',S.view==='list');mb.classList.toggle('noside',!S.side);mb.classList.toggle('nodetail',!S.detail);mb.classList.toggle('info',S.info);
+  mb.classList.toggle('list',S.view==='list');mb.classList.toggle('noside',!S.side);mb.classList.toggle('nodetail',!S.detail);mb.classList.toggle('info',S.info);mb.classList.toggle('notint',S.rowTint===false);
   mb.style.setProperty('--tile-w',S.size+'px');mb.style.setProperty('--side-w',S.sideW+'px');mb.style.setProperty('--detail-w',S.detailW+'px');
   $('size').value=S.size;
   /* Magnus 2026-12-20: one button toggles grid/list; it shows the view you switch TO */
@@ -501,7 +504,7 @@ const COLS_DEFAULT=['label','name','type','dur','res','fps','codec','bin','used'
 if(S.cols&&!S.cols.includes('label')&&!S.colsLbl){S.cols=['label',...S.cols];S.colsLbl=1}
 const cols=()=>{const c=(S.cols||COLS_DEFAULT).filter(k=>COLS[k]);return c.includes('name')?c:['name',...c]}; // Name can move, never hide
 function rowHTML(i){
-  return `<div class="lr${sel.has(i.id)?' sel':''}${i.offline?' off':''}" data-id="${i.id}" draggable="true">
+  return `<div class="lr t-${i.type}${sel.has(i.id)?' sel':''}${i.offline?' off':''}" data-id="${i.id}" draggable="true">
     ${cols().map(k=>k==='type'||k==='name'?COLS[k].cell(i):`<div class="c${COLS[k].num?' num':''}">${COLS[k].cell(i)}</div>`).join('')}</div>`;
 }
 function headHTML(){
@@ -622,7 +625,7 @@ function viewItems(){
   const s=(id,l)=>({label:l,checked:S.sort===id,act:()=>{S.sortOrig=S.origNames;S.sort===id?S.dir*=-1:(S.sort=id,S.dir=id==='imported'||id==='used'?-1:1)},right:S.sort===id?ic(S.dir>0?'ArrowUp01':'ArrowDown01'):''});
   return [{label:'Sort by',icon:'Sorting01',sub:[s('name','Name'),s('imported','Imported'),s('dur','Duration'),s('type','Type'),s('res','Resolution'),s('codec','Codec'),s('used','Used')]},
     {label:S.origNames?'Show set names':'Show source names',icon:'Edit02',act:()=>{S.origNames=!S.origNames}},
-    {sep:1},{label:'Info line',checked:S.info,act:()=>{S.info=!S.info}},{label:'Proposed keys',checked:S.keys,act:()=>{S.keys=!S.keys}}];
+    {sep:1},{label:'Type colours',checked:S.rowTint!==false,act:()=>{S.rowTint=S.rowTint===false}},{label:'Info line',checked:S.info,act:()=>{S.info=!S.info}},{label:'Proposed keys',checked:S.keys,act:()=>{S.keys=!S.keys}}];
 }
 
 /* ---------- suggestions under the search field ---------- */
@@ -929,6 +932,7 @@ ITEMS.forEach(i=>{i.orig=i.name;if(SET_NAMES[i.name])i.name=SET_NAMES[i.name]});
    CreateMedia.addComp({name,w,h,fps,secs}) -> id : a new comp in the Comps bin (one undo step).
    CreateMedia.onOpenComp(id) : set by the app; called when a comp is double-clicked here. */
 window.CreateMedia=Object.assign(window.CreateMedia||{},{
+  setRowTint(on){S.rowTint=!!on;save();render()}, // Settings toggle: list rows tinted by media type
   rename(id,name){const i=ITEMS.find(x=>x.id===id);name=String(name||'').trim();if(!i||!name||name===i.name)return false;doit(()=>{i.name=name});return true},
   addComp({name='Comp',w=3840,h=2160,fps=25,secs=10}={}){let id;
     doit(()=>{add('comp',name,binById('comps')?'comps':null,{w,h,fps,dur:secs,codec:'Comp',cs:'Linear Rec.709',imported:Date.now(),gfx:'blank'});const i=ITEMS[ITEMS.length-1];i.orig=i.name;id=i.id});return id}});
