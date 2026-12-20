@@ -168,7 +168,6 @@
   --mb-detail-w:280px;            /* details column (drag-resizable); the list is never taller than its rows */
   --search-w:360px;               /* search field in a panel header (media + timeline, one look) */
   --search-min-w:140px;
-  --solo-frame:2px;               /* accent frame round panels while solo (Num /) is on */
   --mb-search-w:var(--search-w);  /* search field in the header */
   --mb-tile-min:96px; --mb-tile-max:360px; --mb-tile-default:168px; /* grid tile width (size slider) */
   --mb-row:var(--p-z-24);         /* list rows, bin rows, detail rows */
