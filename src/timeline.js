@@ -646,13 +646,16 @@ addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.defaultPrev
 
 // RULE (Magnus 2026-12-20, every panel): a right-click DURING an operation cancels it and never opens a menu.
 // An operation that a right press can't reach by itself (a drag with the left button held) sets opCancel while it runs.
-let opCancel=null,opCancelAt=0;
-// A right press while the left button is held comes as a POINTERMOVE with button 2 (chorded buttons), and no mousedown
-// at all once the left pointerdown was preventDefault'ed (value scrubs, captured drags), so both events lead here.
+let opCancel=null,opCancelAt=0,opEatMenu=false;
+const opBusy=e=>(e.buttons&5)||opCancel||(typeof mv!=='undefined'&&mv)||tlG||(typeof tlCarryIds!=='undefined'&&tlCarryIds)||document.body.classList.contains('dragging')||document.body.classList.contains('tl-drag');
 const opRightPress=e=>{
-  const busy=(e.buttons&5)||opCancel||(typeof mv!=='undefined'&&mv)||tlG||(typeof tlCarryIds!=='undefined'&&tlCarryIds)||document.body.classList.contains('dragging')||document.body.classList.contains('tl-drag');
-  if(!busy)return;opCancelAt=performance.now();
+  if(!opBusy(e))return;opEatMenu=true;opCancelAt=performance.now(); // the menu stays shut until the right button is released, however long it is held
   if(opCancel){const f=opCancel;opCancel=null;e.preventDefault();e.stopPropagation();f()}};
+// pointerdown first: a modal op (G/R/S, timeline G, S on keys, carry) cancels itself on the right press before mousedown fires,
+// so it must be seen as busy here, or its menu would open (the 'glitch'). Registered at load = before any op's own listener.
+addEventListener('pointerdown',e=>{if(e.button===2)opRightPress(e)},true);
 addEventListener('mousedown',e=>{if(e.button===2)opRightPress(e)},true);
-addEventListener('pointermove',e=>{if(e.button===2&&(e.buttons&2))opRightPress(e)},true);
-addEventListener('contextmenu',e=>{if(performance.now()-opCancelAt<800||(e.buttons&5)){e.preventDefault();e.stopImmediatePropagation()}},true);
+addEventListener('pointermove',e=>{if(e.button===2&&(e.buttons&2))opRightPress(e)},true); // a right press while the left is held comes as a pointermove
+const opRelease=e=>{if(e.button===2&&opEatMenu)setTimeout(()=>{opEatMenu=false},250)}; // Windows opens the menu on release
+addEventListener('mouseup',opRelease,true);addEventListener('pointerup',opRelease,true);
+addEventListener('contextmenu',e=>{if(opEatMenu||performance.now()-opCancelAt<800||(e.buttons&5)){e.preventDefault();e.stopImmediatePropagation()}},true);
