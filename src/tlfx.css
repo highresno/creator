@@ -12,3 +12,4 @@
   background:color-mix(in srgb,var(--lc,var(--text-muted)) var(--label-fill),var(--surface-overlay))}
 .tl-row.sub.fxr.off .tl-fxl{opacity:var(--stack-off-opacity)}
 .tl-row.sub.fxr.act .tl-fxl{background:color-mix(in srgb,var(--lc,var(--accent)) var(--label-edge),var(--surface-overlay))}
+.tl-name.sub.fxr .tl-fxn .tl-fxt{font-style:normal;color:var(--text-muted);padding-left:var(--space-2)}

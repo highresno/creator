@@ -91,6 +91,10 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .fx.sel .fxname{color:var(--accent)}
 .fxname{flex:1;font-weight:500;font-size:var(--text-md);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:var(--space-1);cursor:default}
 .fx.off .fxname{color:var(--text-muted)}
+.fxname .fxtype{font-weight:400;font-size:var(--text-xs);color:var(--text-muted);padding-left:var(--space-2)}
+.fx.sel .fxname .fxtype{color:var(--text-muted)}
+.fx.collapsed{margin-bottom:2px}
+.fxren{flex:1;min-width:0;height:var(--control-h-sm);margin-left:var(--space-1);background:var(--surface);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);color:var(--text);font:500 var(--text-md)/1 var(--font-sans);padding:0 var(--space-1);outline:none}
 .fx.off .fxbody{opacity:.5}
 .mini{width:var(--control-h-sm);height:var(--control-h-sm);border-radius:var(--radius-control);display:grid;place-items:center;color:var(--text-muted);flex:none;
   transition:background var(--duration-micro) var(--easing-out),color var(--duration-micro) var(--easing-out)}
@@ -1623,7 +1627,9 @@ function panelBuild(){
   add.addEventListener('click',()=>{const r=add.getBoundingClientRect();openSearch('effects',r.left-270,r.bottom+8)});
   // RULE (Magnus 2026-12-20): a layer ALWAYS shows Blend + Opacity and Transform; the effect picked in the timeline comes under it
   transformRows(body);
-  if(P.selected)body.append(el('div','rowgap'),effectBlock(findFx(P.selected)));
+  // Magnus 2026-12-20: ALL the layer's effects, closed; double-click opens one, a click on another closes it (like the timeline rows)
+  if(sel.fxExp&&!findFx(sel.fxExp))sel.fxExp=null;
+  if(sel.effects.length)body.append(el('div','rowgap'),...sel.effects.map(effectBlock));
   bar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   panelRefresh();
 }
@@ -1699,21 +1705,22 @@ function paramRow(inst,p){
   return makeRow(label,lbl('help.'+p.id),[ctx],{exposed:()=>inst.exposed.includes(p.id),editKey:inst.uid+'.'+p.id});
 }
 function effectBlock(e){
-  const def=EFFECTS[e.effect],b=el('div','fx'+(e.enabled?'':' off')+(e.ui.collapsed?' collapsed':''));
+  const open=sel&&sel.fxExp===e.uid,def=EFFECTS[e.effect],b=el('div','fx'+(e.enabled?'':' off')+(open?'':' collapsed')+(P.selected===e.uid?' sel':''));
   b.dataset.uid=e.uid;
   const hd=el('div','fxhead');
   const col=el('button','mini',ICON.chev);col.setAttribute('aria-label',e.ui.collapsed?'Expand':'Collapse');col.setAttribute('aria-expanded',String(!e.ui.collapsed));
   col.addEventListener('click',ev=>{ev.stopPropagation();e.ui.collapsed=!e.ui.collapsed;panelBuild()});
   const pow=el('button','mini pow',ICON.power);pow.setAttribute('aria-pressed',String(e.enabled));pow.setAttribute('aria-label','Effect on');pow.dataset.tip='Turn effect on or off';
   pow.addEventListener('click',ev=>{ev.stopPropagation();pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true)});
-  const name=el('span','fxname');name.textContent=lbl('effect.'+e.effect);
+  const name=el('span','fxname');name.textContent=fxName(e); // own name (rename) with the effect type small beside it (Magnus)
+  if(e.name){const ty=el('span','fxtype');ty.textContent=lbl('effect.'+e.effect);name.append(ty)}
   const chip=el('button','chip',`${ICON.bookmark}<span></span><i class="mod" aria-label="Modified"></i>`);chip.setAttribute('aria-haspopup','menu');chip.dataset.tip='Presets: hover to preview on the canvas';
   chip.addEventListener('click',ev=>{ev.stopPropagation();presetMenu(e,chip)});
   live.push(()=>{const pr=e.preset&&presetById(e.preset);chip.children[1].textContent=pr?pr.name:lbl('preset.none');chip.querySelector('.mod').hidden=!(pr&&isModified(e))});
   const more=el('button','mini',ICON.dots);more.setAttribute('aria-label','Effect menu');more.setAttribute('aria-haspopup','menu');
   more.addEventListener('click',ev=>{ev.stopPropagation();const r=more.getBoundingClientRect();effectMenu(e,r.right-230,r.bottom+4)});
-  hd.append(pow,name,chip,more);
-  hd.addEventListener('pointerdown',()=>selectFx(e.uid));
+  hd.append(pow,name,chip); // no ⋯ (Magnus): right-click the header for the effect menu
+  hd.addEventListener('mousedown',ev=>{if(ev.button!==0||ev.target.closest('button,input'))return;fxPress(e.uid)});
   hd.addEventListener('contextmenu',ev=>{ev.preventDefault();selectFx(e.uid);effectMenu(e,ev.clientX,ev.clientY)});
   const body=el('div','fxbody'),own=def.params,shell=SHELL_PARAMS;
   if(e.exposed.length){ // preset pattern: exposed main controls on top, everything else under Advanced
@@ -1731,9 +1738,19 @@ function effectBlock(e){
     body.append(el('div','subhead',lbl('section.output')));
     shell.forEach(p=>body.append(paramRow(e,p)));
   }
-  b.append(hd,body);
+  b.append(hd);if(open)b.append(body);
   return b;
 }
+// pick an effect (Properties header or timeline row): a click selects it and closes the open one if it is another;
+// a double-click opens it. Opening ALWAYS takes a double-click (Magnus 2026-12-20).
+function fxPick(uid,open){if(!sel)return;if(open)sel.fxExp=uid;else if(sel.fxExp&&sel.fxExp!==uid)sel.fxExp=null;P.selected=uid;sel.view=uid;fxFocus=true;panelBuild();if(typeof tlRender==='function')tlRender(true)}
+// two presses on the same effect within 350 ms = double-click (the panel and rows rebuild between the presses, so no dblclick event)
+let fxLastPress={uid:null,t:0};
+function fxPress(uid){const now=performance.now(),dbl=fxLastPress.uid===uid&&now-fxLastPress.t<350;fxLastPress=dbl?{uid:null,t:0}:{uid,t:now};fxPick(uid,dbl)}
+const fxName=e=>e.name||(e.preset&&presetById(e.preset)?presetById(e.preset).name:lbl('effect.'+e.effect));
+function renameFx(e){const blk=document.querySelector(`.fx[data-uid="${e.uid}"] .fxname`);if(!blk)return;const f=el('input','fxren');f.value=fxName(e);f.setAttribute('aria-label','Effect name');blk.replaceWith(f);f.focus();f.select();let done=false;
+  const fin=ok=>{if(done)return;done=true;const v=f.value.trim(),nv=v&&v!==lbl('effect.'+e.effect)?v:null;if(ok&&nv!==(e.name||null))pChange('rename '+lbl('effect.'+e.effect),()=>{e.name=nv},true);else panelBuild();if(typeof tlRender==='function')tlRender(true)};
+  f.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')fin(true);if(ev.key==='Escape')fin(false)});f.addEventListener('blur',()=>fin(true));f.addEventListener('pointerdown',ev=>ev.stopPropagation());f.addEventListener('dblclick',ev=>ev.stopPropagation())}
 function selectFx(uid){P.selected=uid;if(sel)sel.view=uid;document.querySelectorAll('.fx').forEach(f=>f.classList.toggle('sel',f.dataset.uid===uid))}
 function drawThumb(L){
   const t=$('thumb'),c=t.getContext('2d');c.clearRect(0,0,t.width,t.height);
@@ -1750,6 +1767,7 @@ function effectMenu(e,x,y){
     {label:'Reset all values',caption:e.preset?'Back to the preset':'Back to defaults',action:()=>pChange('reset '+n,()=>setPreset(e,e.preset),true)},
     {label:lbl('preset.save'),action:()=>savePresetDialog(e)},
     'sep',
+    {label:'Rename…',action:()=>{if(sel.fxExp!==e.uid&&P.selected!==e.uid)fxPick(e.uid,false);requestAnimationFrame(()=>renameFx(e))}},
     {label:'Duplicate',kbd:'Shift D',action:()=>duplicateFx(e.uid)},
     {label:'Move up',disabled:i===0,action:()=>pChange('move '+n,()=>{[list[i-1],list[i]]=[list[i],list[i-1]]},true)},
     {label:'Move down',disabled:i===list.length-1,action:()=>pChange('move '+n,()=>{[list[i+1],list[i]]=[list[i],list[i+1]]},true)},
@@ -1958,6 +1976,7 @@ function runItem(it,ev){
   const inst=instFromItem(it);
   if(ev&&ev.altKey)inst.ui.advanced=true;
   P.open.effects=true;
+  sel.fxExp=inst.uid; // a new effect opens once, so it can be set right away
   pChange('add '+it.name,()=>{sel.effects.push(inst);P.selected=inst.uid},true);sel.fxShow=true;if(typeof tlRender==='function')tlRender(true); // the new effect shows as a row under its layer
   fxFocus=true;
   if(it.kind==='effect'&&it.num==null){const ed=editors[inst.uid+'.'+EFFECTS[it.id].main];ed&&setTimeout(ed,30)}
