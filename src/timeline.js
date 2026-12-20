@@ -378,7 +378,7 @@ function tlGrab(opt={}){
   const Ls=keysMode?[...new Set(picks.map(p=>p.L))]:clips,
     snaps=Ls.map(L=>({L,from:snapT(L),kj:JSON.stringify(L.keys||null),in:L.in,out:L.out,tr:L.track}));
   const v0=vAt(cy2wy(p0[1]));let last={df:0,dv:0};
-  const ghost=!!opt.drag&&!keysMode,dup=ghost&&!!opt.dup; // Alt+drag (Magnus): the clips stay, copies land where the ghost is // dragging clips (Magnus): they stay put, a ghost shows where they land; release = there, right-click = cancel
+  const dup=!!opt.drag&&!keysMode&&!!opt.dup,ghost=dup,stay=!!opt.drag&&!keysMode&&!dup; // Alt+drag: ghosts show where the copies land. Plain drag (Magnus, inverted): the clip itself moves with its keys, a ghost stays at the original place // Alt+drag (Magnus): the clips stay, copies land where the ghost is // dragging clips (Magnus): they stay put, a ghost shows where they land; release = there, right-click = cancel
   document.body.classList.add('tl-drag');
   const fits=(df,dv)=>snaps.every(o=>{const tr=o.tr+dv;if(tr<0)return false;
     return !layers.some(x=>(dup||!clips.includes(x))&&x.track===tr&&o.in+df<x.out&&o.out+df>x.in)});
@@ -409,6 +409,7 @@ function tlGrab(opt={}){
     if(ax==='x')dv=0;if(ax==='y')df=0;if(keysMode)dv=0;
     if(ghost){if(fits(df,dv))last={df,dv};else if(fits(df,last.dv))last={df,dv:last.dv};tlGhostShow(snaps.map(o=>({in:o.in+last.df,out:o.out+last.df,t:o.tr+last.dv,m:{name:o.L.name}})))}
     else if(keysMode||fits(df,dv))apply(df,dv);else if(fits(df,last.dv))apply(df,last.dv);
+    if(stay){tlGhostShow(snaps.map(o=>({in:o.in,out:o.out,t:o.tr,m:{name:o.L.name}})));tlLandShow(Math.min(...snaps.map(o=>o.in))+last.df)}
     tlGInfo=(last.df>=0?'+':'')+last.df+'f'+(keysMode?'':' · T'+(last.dv>=0?'+':'')+last.dv)+(axis?' · '+axis.toUpperCase():'')+(typed?' · '+typed:'');tlRender(true)};
   const mv=ev=>{if(ev.buttons&2){done(false);const sup=e=>{e.preventDefault();e.stopPropagation()};addEventListener('contextmenu',sup,true);const f=e=>{if(e.button===2){removeEventListener('mouseup',f,true);setTimeout(()=>removeEventListener('contextmenu',sup,true),60)}};addEventListener('mouseup',f,true);return}lastEv=ev;recompute()}; // the right button while dragging cancels (no pointerdown fires for a second button)
   const done=ok=>{tlSnapShow(null);removeEventListener('pointermove',mv,true);removeEventListener('pointerdown',pd,true);removeEventListener('keydown',kd,true);removeEventListener('keyup',ku,true);removeEventListener('pointerup',pu,true);removeEventListener('contextmenu',cm,true);
@@ -419,6 +420,7 @@ function tlGrab(opt={}){
         tlSort();selList(made);pushStruct(before,sb,[],made.length>1?'duplicate clips':'duplicate clip');afterLayerEdit()}
       dirty=true;tlRender(true);return}
     if(ghost){tlGhostHide();if(ok)apply(last.df,last.dv)}
+    if(stay)tlGhostHide();
     if(!ok){for(const o of snaps){o.L.keys=JSON.parse(o.kj);o.L.in=o.in;o.L.out=o.out;o.L.track=o.tr}if(keysMode)tlKsel=new Set(picks.map(p=>kid(p.L,p.g,p.f)));tlSort();evalAll()}
     else pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),keysMode?'move keys':'move clips');
     dirty=true;tlRender(true)};
