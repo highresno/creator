@@ -187,7 +187,11 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-solov,.tl-solo{width:var(--control-h-sm);height:var(--control-h-sm);display:grid;place-items:center;border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-muted);cursor:pointer}
 .tl-solov svg,.tl-solo svg svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon);fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .tl-solov:hover,.tl-solo:hover:hover{background:var(--surface-raised);color:var(--text)}
-.tl-solov.on,.tl-solo{background:var(--accent-tint);color:var(--accent)}
+.tl-solov.on{background:var(--accent-tint);color:var(--accent)}
+.tl-solo{width:auto;display:flex;gap:var(--space-1);padding:0 var(--space-2);background:var(--accent);color:var(--on-accent);font:500 var(--text-sm)/1 var(--font-sans)}
+.tl-solo:hover:hover{background:var(--accent);color:var(--on-accent);filter:brightness(1.1)}
+.tl-solo svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon);fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.solo-frame::after{content:"";position:absolute;inset:0;border:var(--solo-frame) solid var(--accent);border-radius:inherit;pointer-events:none;z-index:5} /* solo is on in this panel (Magnus: must be obvious) */
 /* selection must read at a glance (Magnus): selected clips get a strong accent fill and a 2px accent edge,
    the active one a light edge; their track headers get an accent strip */
 .tl-bar.on{background:color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised));border-color:transparent;outline:var(--tl-sel-w) solid var(--selection);outline-offset:calc(var(--tl-sel-w) * -1);z-index:1}
@@ -215,7 +219,9 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .lname .srcname.main{padding-bottom:var(--space-1);margin-bottom:var(--space-1);border-bottom:var(--hairline) solid var(--border)}
 .lname .lninput{flex:1;min-width:0;text-align:right;font:inherit;color:var(--text);background:var(--surface-raised);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);padding:0 var(--space-1);outline:none}
 .lname .srcname.main .lninput{font-family:var(--font-sans);font-weight:500;font-size:var(--text-md);line-height:18px}
-.lname .srcname:not(.main) .lninput{font:var(--text-xs)/16px var(--font-mono)}
+.lname .srcname:not(.main),.lname .srcname:not(.main) span{font:400 var(--text-sm)/18px var(--font-sans)} /* words in the UI font; only numbers in mono (Magnus: text looked off) */
+.lname .srcname:not(.main):last-child span.v{font:var(--num-font);line-height:18px} /* the size / count row */
+.lname .srcname:not(.main) .lninput{font:inherit}
 .lname .srcname .v.edit{color:var(--text)}
 .lname .srcname .v{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl-search{display:flex;align-items:center;gap:var(--space-1);flex:0 1 calc(var(--search-w) + var(--tl-btn) + var(--space-1));min-width:0}

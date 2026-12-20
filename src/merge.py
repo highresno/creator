@@ -130,5 +130,8 @@ head=Lf[:Lf.index('<style>')]
 head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>')
 head=re.sub(r'<meta name="claude:search" content="[^"]*">','<meta name="claude:search" content="A dark Blender-style workspace prototype for a video and compositing app. Panels are areas you split, join, swap, dock and float; one area is a WebGL canvas with a photo and a title layer you move, scale and rotate, another is a properties panel with the selected layer\'s transform and effects such as a live Gaussian Blur, added through a search menu.">',head)
 out=head+'<style>\n'+lcss+'\n</style>\n<style>\n'+ccss+'\n</style>\n</head>\n<body>\n'+lbody+hold+'<script>'+cjs+'</script>\n'+MBJS+'<script>'+ljs+'</script>\n</body>\n</html>\n'
+# fonts: the VARIABLE Google Sans Flex with its optical-size axis (opsz follows the font size; the static request froze it
+# at 18, too tight and thin for 12-13 px UI text) + Google Sans Code with its full weight range
+out=out.replace('Google+Sans+Flex:wght@400;500;600&family=Google+Sans+Code:wght@400;500','Google+Sans+Flex:opsz,wght@6..144,300..700&family=Google+Sans+Code:wght@300..800')
 open(E('CREATE_OUT','/tmp/ws/index.html'),'w').write(out)
 print(len(out))
