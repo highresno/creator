@@ -1,0 +1,14 @@
+/* effect rows under a layer in the timeline (tlfx.js): icon, name, on/off; a thin line in the clip's label colour across its time */
+.tl-name.sub.fxr{gap:var(--space-2);color:var(--text);cursor:default}
+.tl-name.sub.fxr .tl-fxi{display:grid;place-items:center;color:var(--text-muted);flex:none}
+.tl-name.sub.fxr .tl-fxi svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon)}
+.tl-name.sub.fxr .tl-fxn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-name.sub.fxr .tl-pb{opacity:0}
+.tl-name.sub.fxr:hover .tl-pb,.tl-name.sub.fxr.off .tl-pb{opacity:1}
+.tl-name.sub.fxr.off .tl-fxi,.tl-name.sub.fxr.off .tl-fxn{opacity:var(--stack-off-opacity)}
+.tl-name.sub.fxr.act{background:var(--accent-tint)}
+.tl-name.sub.fxr.act .tl-fxi,.tl-name.sub.fxr.act .tl-fxn{color:var(--accent)}
+.tl-row.sub.fxr .tl-fxl{position:absolute;top:50%;height:var(--tl-fx-line);transform:translateY(-50%);border-radius:var(--radius-key);
+  background:color-mix(in srgb,var(--lc,var(--text-muted)) var(--label-fill),var(--surface-overlay))}
+.tl-row.sub.fxr.off .tl-fxl{opacity:var(--stack-off-opacity)}
+.tl-row.sub.fxr.act .tl-fxl{background:color-mix(in srgb,var(--lc,var(--accent)) var(--label-edge),var(--surface-overlay))}

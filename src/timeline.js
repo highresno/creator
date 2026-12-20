@@ -105,7 +105,9 @@ function tlQuery(){const terms=tlQ.split('+').map(t=>t.trim().toLowerCase()).fil
   for(const t of terms){for(const L of layers)if(L.name.toLowerCase().includes(t))names.add(L);for(const g of KORDER)if(KLABEL[g].toLowerCase().includes(t))props.add(g)}
   return {names,props}}
 const qName=L=>{const q=tlQuery();return !!q&&q.names.has(L)};
-const subsOf=tr=>{const q=tlQuery();return onTrack(tr).filter(tlSoloOn).flatMap(L=>{
+const subsOf=tr=>{const r=subsOfK(tr); // effect rows (tlfx.js) first under each layer, then its keyframe rows
+  return onTrack(tr).filter(tlSoloOn).flatMap(L=>[...tlFxRows(L),...r.filter(x=>x.L===L)])};
+const subsOfK=tr=>{const q=tlQuery();return onTrack(tr).filter(tlSoloOn).flatMap(L=>{
   if(tlSolo)return KORDER.filter(g=>g==='volume'?L.audio:!L.audioOnly).map(g=>({L,g})); // solo: every property, keyed or not
   if(!q)return tlKOpen.has(L)||(tlShow&&tlOpen(L))||(tlSolo&&tlSolo.has(L))||trkOf(L.track).pin?(tlShow==='volume'?(L.audio?[{L,g:'volume'}]:[]):tlShow?(L.audioOnly?[]:[{L,g:tlShow}]):tlRowsOf(L).map(g=>({L,g}))):[]; // rows open for what is selected or pinned; clip mode: selecting opens nothing
   if(q.names.size&&!q.names.has(L))return [];
@@ -204,7 +206,7 @@ function tlRender(force){
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
   rangeOk();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
-  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,[...tlKOpen].map(L=>L.uid).join(),tlQ,tlShow,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,T,sel&&sel.uid,comp.fps,tlDrop,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
+  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,[...tlKOpen].map(L=>L.uid).join(),tlQ,tlShow,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,T,sel&&sel.uid,comp.fps,tlDrop,tlFxSig(),...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
   if(tlRenaming&&!force)return; // keep the track-name field while you type
   if(force||sig!==tlSig){tlSig=sig;
     tlHost.style.setProperty('--tl-z',ry());
@@ -245,6 +247,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
   tracks.append(row);
   let y=top+RH;
   for(const {L,g} of subsOf(tr)){
+    if(g.startsWith('fx:')){tlFxRow(L,g,y,on.length>1,tr);y+=SH;continue} // an effect row (tlfx.js)
     const sn=el('div','tl-name sub');sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');st.textContent=(on.length>1?L.name+' · ':'')+KLABEL[g];sn.append(tlPropBtns(L,g,st));names.append(sn);
     const sr=el('div','tl-row sub');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
     if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))} // the track colour, faded, on its keyframe rows (Magnus)
