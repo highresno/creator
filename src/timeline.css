@@ -1,5 +1,5 @@
 /* timeline editor */
-#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:6px;--tl-sel-w:2px;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:32%;--tl-val-w:64px;--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
+#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:7px;--tl-sel-w:2px;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:32%;--tl-val-w:64px;--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
 .tl{display:flex;flex-direction:column}
 /* mode corner: bottom-right of the window, one place for every active mode (Magnus) */
 .modes{position:fixed;right:var(--space-3);bottom:var(--space-3);z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);pointer-events:none}
@@ -176,8 +176,8 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 
 /* the keys on a clip only mark that keys are there (Magnus): smaller, grey, quiet; the coloured keys live in the property rows */
 /* keys on a clip bar (Magnus test 2026-12-20): white, only the TOP half of the diamond, sitting on the bar's bottom edge, so they never cover the clip name */
-.tl-bar .tl-key.sum{top:100%;background:var(--text);border-color:transparent;clip-path:polygon(0 0,100% 0,0 100%)}
-.tl-bar .tl-key.sum:hover{background:var(--text)}
+.tl-bar .tl-key.sum{--tl-key:var(--tl-key-sum);top:100%;background:color-mix(in srgb,var(--text) 50%,transparent);border-color:transparent;clip-path:polygon(0 0,100% 0,0 100%)}
+.tl-bar .tl-key.sum:hover{background:color-mix(in srgb,var(--text) 80%,transparent)}
 .tl-bar .tl-key.sum.on{background:var(--accent)}
 
 /* keyframe rows: the track colour, faded (Magnus) */
