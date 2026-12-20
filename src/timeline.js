@@ -647,8 +647,12 @@ addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.defaultPrev
 // RULE (Magnus 2026-12-20, every panel): a right-click DURING an operation cancels it and never opens a menu.
 // An operation that a right press can't reach by itself (a drag with the left button held) sets opCancel while it runs.
 let opCancel=null,opCancelAt=0;
-addEventListener('mousedown',e=>{if(e.button!==2)return;
+// A right press while the left button is held comes as a POINTERMOVE with button 2 (chorded buttons), and no mousedown
+// at all once the left pointerdown was preventDefault'ed (value scrubs, captured drags), so both events lead here.
+const opRightPress=e=>{
   const busy=(e.buttons&5)||opCancel||(typeof mv!=='undefined'&&mv)||tlG||(typeof tlCarryIds!=='undefined'&&tlCarryIds)||document.body.classList.contains('dragging')||document.body.classList.contains('tl-drag');
   if(!busy)return;opCancelAt=performance.now();
-  if(opCancel){const f=opCancel;opCancel=null;e.preventDefault();e.stopPropagation();f()}},true);
+  if(opCancel){const f=opCancel;opCancel=null;e.preventDefault();e.stopPropagation();f()}};
+addEventListener('mousedown',e=>{if(e.button===2)opRightPress(e)},true);
+addEventListener('pointermove',e=>{if(e.button===2&&(e.buttons&2))opRightPress(e)},true);
 addEventListener('contextmenu',e=>{if(performance.now()-opCancelAt<800||(e.buttons&5)){e.preventDefault();e.stopImmediatePropagation()}},true);
