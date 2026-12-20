@@ -1,19 +1,19 @@
 // ---------- effects as rows under the layer (Magnus 2026-12-20, from the "Prototype - Effects" artifact) ----------
 // E over the timeline (or the search command) shows the effects of the selected layers as rows under the layer, one per
-// effect in render order: icon, name, on/off. Click a row = that layer is selected and Properties shows the effect under
-// Transform. Right-click = the effect menu. The rows stay until E again (view state, not undo; L.fxShow).
+// effect in render order: icon, name, on/off. Click a row = select that effect (closes the open one in Properties if it is
+// another); double-click = open it in Properties (Magnus 2026-12-20: opening always takes a double-click). Right-click = the effect menu. The rows stay until E again (view state, not undo; L.fxShow).
 function tlFxRows(L){return L.fxShow&&L.effects&&L.effects.length?L.effects.map(e=>({L,g:'fx:'+e.uid})):[]}
 function tlFxToggle(){const ls=selSet.size?[...selSet]:sel?[sel]:[];if(!ls.length)return;const open=!ls.every(L=>L.fxShow);for(const L of ls)L.fxShow=open;tlRender(true)}
-function tlFxSig(){return layers.map(L=>L.fxShow?L.uid+':'+L.effects.map(e=>e.uid+(e.enabled?'':'-')+(e.preset||'')).join('.')+(L===sel?'@'+P.selected:''):'').join()}
-function tlFxOpen(L,uid){if(tlLocked(L))return;L.view=uid;tlSelect(L);P.selected=uid;fxFocus=true;panelBuild();tlRender(true)}
+function tlFxSig(){return layers.map(L=>L.fxShow?L.uid+':'+L.effects.map(e=>e.uid+(e.enabled?'':'-')+(e.preset||'')+(e.name||'')).join('.')+(L===sel?'@'+P.selected+'/'+(L.fxExp||''):''):'').join()}
+function tlFxOpen(L,uid,open){if(tlLocked(L))return;L.view=uid;tlSelect(L);fxPick(uid,!!open)}
 function tlFxRow(L,g,y,several,tr){
   const uid=g.slice(3),e=L.effects.find(x=>x.uid===uid);if(!e)return;
-  const act=L===sel&&P.selected===uid,pr=e.preset&&presetById(e.preset);
+  const act=L===sel&&P.selected===uid;
   const sn=el('div','tl-name sub fxr'+(e.enabled?'':' off')+(act?' act':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);
   const ic=el('span','tl-fxi');ic.innerHTML=cmdIcon('effect.'+e.effect)||'';
-  const nm=el('span','tl-fxn');nm.textContent=(several?L.name+' · ':'')+(pr?pr.name:lbl('effect.'+e.effect));
+  const nm=el('span','tl-fxn');nm.textContent=(several?L.name+' · ':'')+fxName(e);if(e.name){const ty=el('i','tl-fxt');ty.textContent=lbl('effect.'+e.effect);nm.append(ty)}
   const eye=el('button','tl-pb');eye.innerHTML=e.enabled?TL_EYE:TL_EYE_OFF;const tip=e.enabled?'Turn effect off':'Turn effect on';eye.dataset.tip=tip;eye.setAttribute('aria-label',tip);
-  eye.addEventListener('pointerdown',ev=>ev.stopPropagation());
+  eye.addEventListener('pointerdown',ev=>ev.stopPropagation());eye.addEventListener('mousedown',ev=>ev.stopPropagation());
   eye.addEventListener('click',ev=>{ev.stopPropagation();if(tlLocked(L))return;if(sel!==L)tlSelect(L);pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true);dirty=true;tlRender(true)});
   sn.append(ic,nm,eye);names.append(sn);
   const sr=el('div','tl-row sub fxr'+(e.enabled?'':' off')+(act?' act':''));sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
@@ -21,7 +21,8 @@ function tlFxRow(L,g,y,several,tr){
   if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   tracks.append(sr);
   for(const x of [sn,sr]){
-    x.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.stopPropagation();tlFxOpen(L,uid)});
+    x.addEventListener('pointerdown',ev=>{if(ev.button===0)ev.stopPropagation()});
+    x.addEventListener('mousedown',ev=>{if(ev.button!==0)return;ev.stopPropagation();if(tlLocked(L))return;L.view=uid;if(sel!==L)tlSelect(L);fxPress(uid)}); // two presses on a row = open (fxPress)
     x.addEventListener('click',ev=>ev.stopPropagation());x.addEventListener('dblclick',ev=>ev.stopPropagation());
     x.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();tlFxOpen(L,uid);const f=findFx(uid);if(f)effectMenu(f,ev.clientX,ev.clientY)})}
 }
