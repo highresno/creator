@@ -175,9 +175,10 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-bar .tl-bn{position:relative}
 
 /* the keys on a clip only mark that keys are there (Magnus): smaller, grey, quiet; the coloured keys live in the property rows */
-.tl-bar .tl-key.sum{--tl-key:var(--tl-key-sum);background:color-mix(in srgb,var(--text-muted) 55%,var(--surface-raised));border-color:transparent}
-.tl-bar .tl-key.sum:hover{background:var(--text-muted)}
-.tl-bar .tl-key.sum.on{background:var(--text)}
+/* keys on a clip bar (Magnus test 2026-12-20): white, only the TOP half of the diamond, sitting on the bar's bottom edge, so they never cover the clip name */
+.tl-bar .tl-key.sum{top:100%;background:var(--text);border-color:transparent;clip-path:polygon(0 0,100% 0,0 100%)}
+.tl-bar .tl-key.sum:hover{background:var(--text)}
+.tl-bar .tl-key.sum.on{background:var(--accent)}
 
 /* keyframe rows: the track colour, faded (Magnus) */
 .tl-name.sub.tc,.tl-row.sub.tc{background:color-mix(in srgb,var(--tc) var(--track-color-sub-fill),var(--surface))}

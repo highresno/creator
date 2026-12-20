@@ -102,5 +102,5 @@ tracks.addEventListener('pointermove',e=>{if(tlTool!=='razor'||e.buttons){tlCutH
   if(!e.shiftKey&&!(L.in<f&&f<L.out)){tlCutHide();return}
   tlCut.style.display='block';tlCut.style.left=(tr.left+fx2px(f))+'px';tlCut.style.top=r.top+'px';tlCut.style.height=r.height+'px'});
 tracks.addEventListener('pointerleave',()=>{tlCutHide();if(!document.body.classList.contains('tl-drag'))tlSnapShow(null)});
-COMMANDS.push(...TL_TOOLS.map(t=>({id:'tool.'+t.id,name:'Tool: '+t.label,aliases:['tool','timeline',t.id,t.label.toLowerCase(),...(t.id==='razor'?['cut','blade','split']:[])],checked:()=>tlTool===t.id,run:()=>setTlTool(t.id)})));
+COMMANDS.push(...TL_TOOLS.map(t=>({id:'tool.'+t.id,name:'Tool: '+t.label,...(t.id==='select'?{kbd:'A'}:{}),aliases:['tool','timeline',t.id,t.label.toLowerCase(),...(t.id==='razor'?['cut','blade','split']:[])],checked:()=>tlTool===t.id,run:()=>setTlTool(t.id)})));
 setTlTool('select');

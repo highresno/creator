@@ -97,7 +97,7 @@ const onTrack=tr=>layers.filter(L=>L.track===tr);
 let tlQ='';
 // P/S/R/T/A over the timeline (G moves, Magnus) (Magnus 2026-12-20; P = AE Position here, the pen tool in the viewer later): show only Position/Scale/Rotation/Opacity on the selected layers,
 // keyed or not (AE P/S/R/T). The same key again, or Esc, goes back to all keyed rows.
-let tlShow=null;const TL_SHOW={KeyP:'position',KeyS:'scale',KeyR:'rotation',KeyT:'opacity',KeyA:'volume'};
+let tlShow=null;const TL_SHOW={KeyP:'position',KeyS:'scale',KeyR:'rotation',KeyT:'opacity'};
 const tlSelKey=()=>[...selSet].map(L=>L.uid).join();let tlShowSel='';
 // only for the moment (Magnus): a new selection drops it, so the next layer opens with its keyed rows as usual
 function tlShowKey(code){const g=TL_SHOW[code];tlShow=tlShow===g?null:g;tlShowSel=tlSelKey();tlRender(true)}

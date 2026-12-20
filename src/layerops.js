@@ -72,7 +72,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
   {id:'timeline.frame_all',name:'Timeline: frame all',kbd:'Home',aliases:['fit','frame','timeline','zoom'],run:()=>tlFit()},
   {id:'timeline.frame_selected',name:'Timeline: frame selected',kbd:'F',aliases:['frame','timeline','zoom','focus'],run:()=>{tlFrameSel();tlRender(true)}},
   ...[['KeyP','position'],['KeyS','scale'],['KeyR','rotation'],['KeyT','opacity']].map(([k,g])=>({id:'timeline.show_'+g,name:'Timeline: show '+KLABEL[g],kbd:k.slice(3),aliases:['show','reveal','property','timeline',g],run:()=>{if(tlShow!==g)tlShowKey(k)}})),
-  {id:'timeline.show_audio',name:'Timeline: show Volume',kbd:'A',aliases:['show','reveal','audio','sound','volume','waveform','timeline'],run:()=>{if(tlShow!=='volume')tlShowKey('KeyA')}},
+  {id:'timeline.show_audio',name:'Timeline: show Volume',aliases:['show','reveal','audio','sound','volume','waveform','timeline'],run:()=>{if(tlShow!=='volume')tlShowKey('KeyA')}},
   {id:'timeline.show_keyed',name:'Timeline: show all keyed',kbd:'Esc',aliases:['show','keyed','all','timeline'],run:()=>{tlShow=null;tlRender(true)}},
   {id:'view.clean',name:'Hide UI and overlays',kbd:'Tab',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}))},
  )}
