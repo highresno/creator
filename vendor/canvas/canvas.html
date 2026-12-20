@@ -532,7 +532,7 @@ function upload(L,source){
   gl.generateMipmap(gl.TEXTURE_2D);
 }
 // Effects are OFF for now (Magnus 2026-12-19: effects are not mapped yet). The engine code stays; nothing can add them.
-const FX_ON=false;
+const FX_ON=true; // Magnus 2026-12-20: effects on (rows under the layer with E in the timeline, values in Properties)
 // layer blend modes the GPU blender can do in one pass (premultiplied source); more come with the compositor
 const LAYER_BLENDS=['normal','multiply','screen','add','lighten'];
 function layerBlend(m){
@@ -1712,7 +1712,7 @@ function panelBuild(){
   $('layerName').textContent=sel.name;$('layerSub').textContent=`${sel.kind} · ${sel.w} × ${sel.h}`;drawThumb(sel);
   if(P.selected&&!findFx(P.selected))P.selected=null;
   sel.view=P.selected;
-  bar.hidden=!FX_ON;
+  bar.hidden=true; // no chip row any more: effects are picked as rows under the layer in the timeline (E)
   const chip=(label,on,cls,tip)=>{const c=el('button','schip'+(cls?' '+cls:''));c.textContent=label;c.setAttribute('aria-pressed',String(on));if(tip)c.dataset.tip=tip;bar.append(c);return c};
   chip(lbl('section.transform'),!P.selected).addEventListener('click',()=>showView(null));
   sel.effects.forEach(e=>{const pr=e.preset&&presetById(e.preset); // a preset names its chip, so two blurs read apart
@@ -1721,8 +1721,9 @@ function panelBuild(){
     c.addEventListener('contextmenu',ev=>{ev.preventDefault();showView(e.uid);effectMenu(findFx(e.uid),ev.clientX,ev.clientY)})});
   const add=el('button','schip add',ICON.plus);add.setAttribute('aria-label','Add effect');add.dataset.tip='Add effect (Ctrl+K)';bar.append(add);
   add.addEventListener('click',()=>{const r=add.getBoundingClientRect();openSearch('effects',r.left-270,r.bottom+8)});
-  if(!P.selected)transformRows(body);
-  else body.append(effectBlock(findFx(P.selected)));
+  // RULE (Magnus 2026-12-20): a layer ALWAYS shows Blend + Opacity and Transform; the effect picked in the timeline comes under it
+  transformRows(body);
+  if(P.selected)body.append(el('div','rowgap'),effectBlock(findFx(P.selected)));
   bar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   panelRefresh();
 }
@@ -2058,7 +2059,7 @@ function runItem(it,ev){
   const inst=instFromItem(it);
   if(ev&&ev.altKey)inst.ui.advanced=true;
   P.open.effects=true;
-  pChange('add '+it.name,()=>{sel.effects.push(inst);P.selected=inst.uid},true);
+  pChange('add '+it.name,()=>{sel.effects.push(inst);P.selected=inst.uid},true);sel.fxShow=true;if(typeof tlRender==='function')tlRender(true); // the new effect shows as a row under its layer
   fxFocus=true;
   if(it.kind==='effect'&&it.num==null){const ed=editors[inst.uid+'.'+EFFECTS[it.id].main];ed&&setTimeout(ed,30)}
 }
