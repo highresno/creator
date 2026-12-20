@@ -892,10 +892,10 @@ addEventListener('pointerover',e=>{const el=e.target.closest('[data-tip]');if(el
 addEventListener('pointerdown',tipHide,true);addEventListener('wheel',tipHide,{passive:true});
 
 /* ---------- keys ----------
-   Approved (Magnus): Ctrl+Z / Ctrl+Shift+Z undo/redo, Esc, Ctrl+wheel scroll sideways, N side panels.
+   Approved (Magnus): Ctrl+Z / Ctrl+Shift+Z undo/redo, Esc, Ctrl+wheel scroll sideways, N side panels, X/Delete remove.
    PROPOSED, only active when "Proposed keys" is ticked in the Group and sort menu (not approved yet):
    Ctrl+F search, type to search, arrows move the selection (Shift extends), Ctrl+A select all,
-   F2 rename, Delete remove, Space play the preview, Enter in search selects the first hit. */
+   F2 rename, Space play the preview, Enter in search selects the first hit. */
 let overMB=false;$('mb').addEventListener('pointerenter',()=>overMB=true);$('mb').addEventListener('pointerleave',()=>overMB=false);
 addEventListener('keydown',e=>{
   const typing=e.target.matches('input[type=text],input:not([type]),.rn');
@@ -905,11 +905,12 @@ addEventListener('keydown',e=>{
   if(ctrl&&e.key.toLowerCase()==='z'&&!e.target.matches('.rn')){e.preventDefault();e.shiftKey?redo():undo();return}
   if(e.key==='Escape'){if(menuEl){closeMenu();return}if(!typing&&q){setQ('');return}if(!typing&&sel.size){sel.clear();renderSelection()}return}
   if(!typing&&!ctrl&&!e.altKey&&e.key.toLowerCase()==='n'&&overMB){e.preventDefault();toggleSidePanels();return}
+  /* APPROVED (Magnus 2026-12-20): X or Delete = remove the selected media from the project (one undo step), never while typing */
+  if(!typing&&!ctrl&&!e.altKey&&(e.key==='Delete'||e.key.toLowerCase()==='x')&&sel.size){e.preventDefault();doit(()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()});return}
   if(!S.keys||typing)return;
   if(ctrl&&e.key.toLowerCase()==='f'){e.preventDefault();qi.focus();qi.select();return}
   if(ctrl&&e.key.toLowerCase()==='a'){e.preventDefault();sel=new Set(vis);renderSelection();return}
   if(e.key==='F2'){const i=ITEMS.find(i=>i.id===anchor&&sel.has(i.id))||selItem();if(i){e.preventDefault();renameItem(i.id)}return}
-  if(e.key==='Delete'&&sel.size){e.preventDefault();doit(()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()});return}
   if(e.key===' '&&selItem()){e.preventDefault();togglePlay();return}
   if(e.key.startsWith('Arrow')&&vis.length){e.preventDefault();moveSel(e.key,e.shiftKey);return}
   if(!ctrl&&!e.altKey&&e.key.length===1&&/\S/.test(e.key)&&overMB){qi.focus();qi.value=q+e.key;q=qi.value;e.preventDefault();render();openSug()}
