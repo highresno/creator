@@ -8,7 +8,7 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'layer.duplicate':'Copy01','layer.split':'Scissor','layer.solo':'Target02','area.maximize':'ArrowExpand01','layer.solo_viewer':'Image01','layer.trim_start':'PathfinderTrim','layer.trim_end':'PathfinderTrim','layer.rename':'Edit02',
  'layer.label_colour':'Tag01','layer.delete':'Delete02','layer.remove_all_effects':'MagicWand01','layer.center_anchor':'AnchorPoint',
  'layer.reset_position':'Move01','layer.reset_rotation':'Rotate01','layer.reset_scale':'ResizeField',
- 'key.clear':'Eraser01','key.clear_':'Eraser01','key.delete_selected':'Delete02','key.':'Diamond',
+ 'key.clear':'Eraser01','key.clear_':'Eraser01','key.delete_selected':'Delete02','key.scale_selected':'ArrowExpand01','key.':'Diamond',
  'time.play':'Play','time.start':'Previous','time.end':'Next','time.auto_key':'Record',
  'timeline.frame_all':'ArrowExpand01','timeline.frame_selected':'FocusPoint','timeline.show_keyed':'Diamond01','timeline.show_audio':'MusicNote01','timeline.show_':'View',
  'track.hidden':'View','track.colour':'PaintBoard','comp.switch':'Layers01','comp.new':'AddSquare','track.locked':'SquareLock02','track.pin':'Pin',

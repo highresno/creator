@@ -79,6 +79,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
 // track switches in search too (they act on the tracks of the selected layers)
 COMMANDS.push(...[['hidden','Hide / show track',['eye','visible','hide','show','solo','track']],['locked','Lock / unlock track',['lock','unlock','protect','track']],['pin','Keep keyframes open',['pin','keyframes','open','track','expand']]].map(([k,name,aliases])=>({id:'track.'+k,name,aliases,
   run:()=>{const trs=new Set([...selSet].map(L=>L.track));for(const tr of trs){const s=tlTrk[tr]=tlTrk[tr]||{};s[k]=!s[k]}if(k==='locked'){for(const L of [...selSet])if(tlLocked(L))selSet.delete(L);if(sel&&tlLocked(sel))sel=[...selSet].pop()||null;panelBuild()}dirty=true;tlRender(true)}})));
+COMMANDS.push({id:'key.scale_selected',name:'Scale selected keyframes',kbd:'S',aliases:['scale','stretch','time','keyframes','keys','playhead'],run:()=>tlScaleKeys()});
 COMMANDS.push({id:'key.delete_selected',name:'Delete selected keyframes',kbd:'X',aliases:['delete','remove','keyframes','keys','clear'],run:()=>tlDeleteKeys()});
 COMMANDS.push({id:'key.clear',name:'Clear keyframes',aliases:['clear','remove','delete','keyframes','keys','animation'],run:()=>{for(const L of [...selSet])clearKeys(L,null)}},...['position','scale','rotation','opacity','anchor'].map(g=>({id:'key.clear_'+g,name:'Clear '+KLABEL[g]+' keyframes',aliases:['clear','keyframes','keys',g],run:()=>{for(const L of [...selSet])clearKeys(L,g)}})));
 

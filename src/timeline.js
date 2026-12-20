@@ -221,7 +221,7 @@ function tlRender(force){
     const o2=el('div','tl-out');const r1=Math.max(0,fx2px(comp.re+1));o2.style.left=r1+'px';o2.style.width=Math.max(0,W-r1)+'px';tracks.append(o1,o2);
     if(tlBoxEl)tracks.append(tlBoxEl);
     tlRuler()}
-  {const [b,i]=tcEl.children,t=tlGInfo?'G':tc(T),f=tlGInfo||String(T);if(b.textContent!==t)b.textContent=t;if(i.textContent!==f&&!i.classList.contains('edit'))i.textContent=f} // timecode + frame
+  {const [b,i]=tcEl.children,t=tlGInfo?(tlGInfo[0]==='×'?'S':'G'):tc(T),f=tlGInfo||String(T);if(b.textContent!==t)b.textContent=t;if(i.textContent!==f&&!i.classList.contains('edit'))i.textContent=f} // timecode + frame
   for(const f of rangeEls){const v=String(comp[f.dataset.k]);const b=f.querySelector('b');if(b.textContent!==v&&!f.classList.contains('edit'))b.textContent=v}
   akB.classList.toggle('on',autoKeyOn);akB.setAttribute('aria-pressed',String(autoKeyOn));
   const x=fx2px(T);ph.style.transform=`translateX(${tlNameW()+x}px)`;ph.hidden=x<0||x>W;{const z=fx2px(0);zeroEl.style.transform=`translateX(${tlNameW()+z}px)`;zeroEl.hidden=z<0||z>W}
@@ -431,6 +431,42 @@ function tlGrab(opt={}){
     if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();done(true)}else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();done(false)}};
   addEventListener('pointermove',mv,true);addEventListener('pointerdown',pd,true);addEventListener('keydown',kd,true);addEventListener('keyup',ku,true);addEventListener('pointerup',pu,true);addEventListener('contextmenu',cm,true);
   tlG={done,move:mv}}
+// S with keyframes selected (Magnus 2026-12-20): scale them in time around the playhead, like Blender.
+// Factor = pointer distance from the playhead / distance at the start; typed number = exact factor; Ctrl = steps of 0.1;
+// Enter/click keep, Esc/right-click cancel. Keys that land on the same frame merge (the moved one wins).
+function tlScaleKeys(){
+  if(tlG||!tlKsel.size)return;
+  const picks=[...tlKsel].map(k=>{const [u,gg,ff]=k.split('~');return {L:layers.find(x=>x.uid===u),g:gg,f:+ff}}).filter(p=>p.L&&p.L.keys);if(!picks.length)return;
+  play(false);const piv=T,Ls=[...new Set(picks.map(p=>p.L))],snaps=Ls.map(L=>({L,from:snapT(L),kj:JSON.stringify(L.keys)}));
+  const px=()=>tracks.getBoundingClientRect().left+fx2px(piv);const p0=tlPtr||[px()+100,0];let d0=p0[0]-px();if(Math.abs(d0)<8)d0=d0<0?-8:8;
+  let typed='',fac=1,lastEv={clientX:p0[0],ctrlKey:false};
+  const nf=f=>Math.round(piv+(f-piv)*fac);
+  const apply=()=>{for(const o of snaps){o.L.keys=JSON.parse(o.kj);
+      for(const gg in o.L.keys){const mine=new Set(picks.filter(p=>p.L===o.L&&(!p.g||p.g===gg)).map(p=>p.f));if(!mine.size)continue;
+        const a=o.L.keys[gg],moved=a.filter(k=>mine.has(k.f)).map(k=>({f:nf(k.f),v:k.v})),out=new Map();
+        for(const k of a)if(!mine.has(k.f))out.set(k.f,k);for(const k of moved)out.set(k.f,k);o.L.keys[gg]=[...out.values()].sort((x,y)=>x.f-y.f)}}
+    tlKsel=new Set(picks.map(p=>kid(p.L,p.g,nf(p.f))));evalAll();dirty=true};
+  const recompute=()=>{const n=typed&&typed!=='-'&&typed!=='.'?parseFloat(typed):null;
+    if(n!==null&&Number.isFinite(n))fac=n;else{fac=(lastEv.clientX-px())/d0;if(lastEv.ctrlKey)fac=Math.round(fac*10)/10}
+    apply();tlGInfo='×'+(Math.round(fac*100)/100)+(typed?' · '+typed:'');tlRender(true)};
+  document.body.classList.add('tl-drag');
+  const mv=ev=>{if(ev.buttons&2){done(false);return}lastEv={clientX:ev.clientX,ctrlKey:ev.ctrlKey};recompute()};
+  const done=ok=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerdown',pd,true);removeEventListener('keydown',kd,true);removeEventListener('keyup',ku,true);removeEventListener('contextmenu',cm,true);
+    document.body.classList.remove('tl-drag');tlG=null;tlGInfo=null;
+    if(!ok){for(const o of snaps)o.L.keys=JSON.parse(o.kj);tlKsel=new Set(picks.map(p=>kid(p.L,p.g,p.f)));evalAll()}
+    else if(fac!==1)pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),'scale keys');
+    dirty=true;tlRender(true)};
+  const pd=ev=>{ev.preventDefault();ev.stopPropagation();done(ev.button===0)};
+  const cm=ev=>{ev.preventDefault();ev.stopPropagation()};
+  const ku=ev=>{if(ev.key==='Control'){lastEv={...lastEv,ctrlKey:false};recompute()}};
+  const kd=ev=>{ev.preventDefault();ev.stopPropagation();
+    if(/^[0-9]$/.test(ev.key)||ev.key==='.'){typed+=ev.key;recompute()}
+    else if(ev.key==='-'){typed=typed.startsWith('-')?typed.slice(1):'-'+typed;recompute()}
+    else if(ev.key==='Backspace'){typed=typed.slice(0,-1);recompute()}
+    else if(ev.key==='Control'){lastEv={...lastEv,ctrlKey:true};recompute()}
+    else if(ev.key==='Enter')done(true);else if(ev.key==='Escape')done(false)};
+  addEventListener('pointermove',mv,true);addEventListener('pointerdown',pd,true);addEventListener('keydown',kd,true);addEventListener('keyup',ku,true);addEventListener('contextmenu',cm,true);
+  tlG={done,move:mv};recompute()}
 // label colour: right-click a clip
 function colorMenu(L,x,y){ // acts on every selected clip (Magnus: several picked = the same happens to all)
   const set=c=>{const ts=selSet.has(L)?[...selSet]:[L];pushMulti(ts.map(o=>{const from=snapT(o);o.color=c;return {L:o,from,to:snapT(o)}}),'label colour');tlRender(true)};
