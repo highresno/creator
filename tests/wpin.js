@@ -1,0 +1,12 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1500);
+const st=()=>pg.evaluate(()=>'rows='+document.querySelectorAll('.tl-name.sub').length+' sel='+[...__d.selSet].map(L=>L.name)+' show='+__d.tlShow);
+const bars=await pg.$$eval('.tl-bar',x=>x.map(b=>{const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2,b.textContent]}));
+const sq=bars.find(x=>x[2]=='Square');await pg.mouse.click(sq[0],sq[1]);await sl(200);await pg.mouse.move(800,800);await pg.keyboard.press('KeyP');await sl(200);
+await pg.$eval('.tl-name.sub .sw',e=>e.click());await sl(200);console.log('keyed',await st());
+await pg.mouse.click(1200,690);await sl(300);console.log('deselect',await st());
+const pin=async()=>{const r=await pg.$eval('.tl-name[data-track="1"] .tl-tb .tl-pb:nth-child(3)',e=>{const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});await pg.mouse.click(r[0],r[1]);await sl(300)};
+await pin();console.log('pin',await st());await pin();console.log('unpin',await st());
+console.log(errs.join('\n')||'no errors');await b.close()})();

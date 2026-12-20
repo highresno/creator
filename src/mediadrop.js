@@ -1,0 +1,68 @@
+// Drag from the Media Browser onto the timeline (Magnus 2026-12-20). The clip starts at the frame under the pointer,
+// on the V track under it (next free track up if that spot is taken). One undo step for the whole drop.
+// While dragging, ghosts show exactly where the clips will land (Magnus: a ghost, not the big thumbnail).
+// Audio goes on any track (Magnus): an audio-only clip shows a waveform on its bar and is never in the picture.
+const TL_STILL_S=5; // a dropped still lasts 5 s, like Premiere
+function mediaSource(m){return new Promise(res=>{
+  if(m.kind==='audio'){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#8a8a93';for(let i=0;i<16;i++){const h=8+((i*37)%40);x.fillRect(4+i*3.6,32-h/2,2,h)}res({src:c,w:64,h:64,audioOnly:true});return} // content, not UI: tokens-ok
+  if(m.kind==='video'){const v=document.createElement('video');v.src=m.url;v.muted=true;v.loop=true;v.playsInline=true;
+    v.addEventListener('loadeddata',()=>res({src:v,video:v,w:v.videoWidth,h:v.videoHeight}),{once:true});v.addEventListener('error',()=>res(null),{once:true})}
+  else{if(!m.url){res(null);return}const i=new Image();i.onload=()=>createImageBitmap(i,{premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(b=>res({src:b,w:b.width,h:b.height}),()=>res(null));i.onerror=()=>res(null);i.src=m.url}})}
+const tlMediaDrag=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('text/x-create-media');
+const tlMediaItems=ids=>ids.map(id=>CreateMedia.item(id)).filter(m=>m&&(m.url||m.kind==='audio'));
+// where each item lands: [{m,t,in,out}], back to back from f0, each on the first free track from tr0 up
+function tlMediaPlan(items,e){const v=vAt(cy2wy(e.clientY)),tr0=v>0?v-1:0;let f=Math.max(0,Math.round(px2f(e.clientX-tracks.getBoundingClientRect().left)));
+  return items.map(m=>{const len=Math.max(1,Math.round((m.dur||TL_STILL_S)*comp.fps));let t=tr0;while(!trackFree(t,f,f+len,null))t++;const p={m,t,in:f,out:f+len};f+=len;return p})}
+const tlGhosts=[];
+function tlGhostShow(plan){const r=tracks.getBoundingClientRect();
+  while(tlGhosts.length<plan.length){const g=el('div','tl-ghost');document.body.append(g);tlGhosts.push(g)}
+  tlGhosts.forEach((g,k)=>{const p=plan[k];if(!p){g.style.display='none';return}
+    const x0=Math.max(r.left,r.left+fx2px(p.in)),x1=Math.min(r.right,r.left+fx2px(p.out)),y=r.top+wy2px(vTop(p.t+1));
+    g.style.display=x1>x0?'flex':'none';g.style.left=x0+'px';g.style.width=(x1-x0)+'px';g.style.top=(y+3*ry())+'px';g.style.height=Math.max(2,(RH-6)*ry())+'px';
+    if(g.textContent!==p.m.name)g.textContent=p.m.name})}
+function tlGhostHide(){tlGhosts.forEach(g=>g.style.display='none');tlSnapShow(null);tlDrop=null}
+tracks.addEventListener('dragover',e=>{if(!tlMediaDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect='move';
+  const plan=window.CreateMedia&&CreateMedia.drag?tlMediaPlan(tlMediaItems(CreateMedia.drag),e):[];
+  tlGhostShow(plan);if(plan.length)tlSnapShow(plan[0].in)});
+tracks.addEventListener('dragleave',e=>{if(!tracks.contains(e.relatedTarget))tlGhostHide()});
+addEventListener('dragend',tlGhostHide);
+tracks.addEventListener('drop',async e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();
+  const plan=tlMediaPlan(tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(',')),e);if(!plan.length)return;
+  tlPlaceMedia(plan)});
+
+async function tlPlaceMedia(plan){
+  const srcs=await Promise.all(plan.map(p=>mediaSource(p.m)));
+  const before=[...layers],sb=[...selSet],made=[];
+  plan.forEach((p,k)=>{const s=srcs[k];if(!s)return;
+    const k2=Math.max(comp.w/s.w,comp.h/s.h); // cover the comp, like the first photo layer
+    const L=addLayer(p.m.name,s.src,s.w,s.h,(comp.w-s.w)/2,(comp.h-s.h)/2,s.video||null);L.sx=L.sy=k2;
+    L.track=p.t;L.in=p.in;L.out=p.out;if(p.m.id)L.mid=p.m.id;if(p.m.audio)L.audio=true;L.srcRef=p.m.url?{url:p.m.url,kind:p.m.kind}:{kind:'audio'};if(s.audioOnly){L.audioOnly=true;L.kind='Audio';L.sx=L.sy=1}made.push(L)});
+  if(!made.length)return;
+  selSet=new Set(made);sel=made[made.length-1];
+  pushStruct(before,sb,[],'add media');panelBuild();evalAll();dirty=true;tlRender(true)}
+
+// Search (Ctrl+Space) finds media too (Magnus): the picked item rides on the pointer as a ghost;
+// click in the timeline places it there, Esc / right-click / a click elsewhere drops it.
+let tlCarryIds=null,tlCarryPlan=[];
+function tlCarryAt(x,y){if(!tlCarryIds)return;const r=tracks.getBoundingClientRect(),inside=tracks.isConnected&&r.width>0&&x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
+  tlCarryPlan=inside?tlMediaPlan(tlMediaItems(tlCarryIds),{clientX:x,clientY:y}):[];
+  if(tlCarryPlan.length){tlGhostShow(tlCarryPlan);tlSnapShow(tlCarryPlan[0].in)}else tlGhostHide()}
+function tlCarry(ids){if(!tlMediaItems(ids).length)return;tlCarryIds=ids;document.body.classList.add('tl-carry');tlCarryAt(ptrCss.x,ptrCss.y)}
+function tlCarryEnd(){tlCarryIds=null;tlCarryPlan=[];document.body.classList.remove('tl-carry');tlGhostHide()}
+addEventListener('pointermove',e=>{if(tlCarryIds)tlCarryAt(e.clientX,e.clientY)},{passive:true});
+addEventListener('pointerdown',e=>{if(!tlCarryIds)return;e.preventDefault();e.stopPropagation();tlCarryAt(e.clientX,e.clientY);
+  const plan=e.button===0?tlCarryPlan:[];tlCarryEnd();if(plan.length)tlPlaceMedia(plan)},true);
+addEventListener('contextmenu',e=>{if(document.body.classList.contains('tl-carry')){e.preventDefault();e.stopPropagation()}},true);
+addEventListener('keydown',e=>{if(tlCarryIds&&e.key==='Escape'){e.preventDefault();e.stopPropagation();tlCarryEnd()}},true);
+// Drop media on the viewer (Magnus): the clips start at the playhead, back to back, on the first video track
+// that is empty above all others (on top). The timeline shows the ghost while you drag over the viewer.
+function tlMediaPlanViewer(items){const t=layers.reduce((m,L)=>Math.max(m,L.track+1),0); // first empty track above everything (Magnus)
+ let f=Math.max(0,Math.round(T));
+  return items.map(m=>{const len=Math.max(1,Math.round((m.dur||TL_STILL_S)*comp.fps));const p={m,t,in:f,out:f+len};f+=len;return p})}
+{const vh=document.getElementById('viewerHost');
+  vh.addEventListener('dragover',e=>{if(!tlMediaDrag(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='move';
+    const plan=window.CreateMedia&&CreateMedia.drag?tlMediaPlanViewer(tlMediaItems(CreateMedia.drag)):[];
+    if(plan.length&&tracks.isConnected&&tracks.getBoundingClientRect().width){tlGhostShow(plan);tlSnapShow(plan[0].in)}});
+  vh.addEventListener('dragleave',e=>{if(!vh.contains(e.relatedTarget))tlGhostHide()});
+  vh.addEventListener('drop',e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();
+    const plan=tlMediaPlanViewer(tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(',')));if(plan.length)tlPlaceMedia(plan)})}

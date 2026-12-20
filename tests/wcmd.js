@@ -1,0 +1,16 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1500);
+const st=()=>pg.evaluate(()=>__d.layers.map(L=>L.name+':'+L.in+'-'+L.out).join()+' show='+__d.tlShow+' T='+__d.T);
+await pg.mouse.click(900,450);await sl(200);
+const cmd=async(q,shot)=>{await pg.keyboard.down('Control');await pg.keyboard.press('Space');await pg.keyboard.up('Control');await sl(300);await pg.keyboard.type(q);await sl(300);
+  const top=await pg.evaluate(()=>[...document.querySelectorAll('.srow,.sr,.res,[role=option]')].slice(0,4).map(x=>x.textContent.replace(/\s+/g,' ')).join(' / '));if(shot)await pg.screenshot({path:shot});await pg.keyboard.press('Enter');await sl(300);return top};
+console.log('rename:',await cmd('rename','cmd.png'));await pg.keyboard.type('Via search');await pg.keyboard.press('Enter');await sl(300);console.log(await st());
+console.log('dup:',await cmd('duplicate'));console.log(await st());
+await pg.evaluate(()=>__d.setT(50));
+console.log('split:',await cmd('split'));console.log(await st());
+console.log('show scale:',await cmd('show scale'));console.log(await st());
+console.log('end:',await cmd('go to end'));console.log(await st());
+console.log('delete:',await cmd('delete layer'));console.log(await st());
+console.log(errs.join('\n')||'no errors');await b.close()})();

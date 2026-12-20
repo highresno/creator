@@ -1,0 +1,23 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const tl=await pg.evaluate(()=>{const r=document.querySelector('.tl-tracks').getBoundingClientRect();return [r.left,r.top,r.width,r.height]});
+await pg.mouse.move(tl[0]+300,tl[1]+40);
+const open=async q=>{await pg.keyboard.down('Control');await pg.keyboard.press('Space');await pg.keyboard.up('Control');await sl(200);await pg.keyboard.type(q);await sl(300)};
+await open('t');await pg.screenshot({path:'srch-icons.png'});
+console.log('icons',await pg.evaluate(()=>{const s=[...document.querySelectorAll('.search .si .ico')].map(i=>i.innerHTML.slice(0,60));return s.length+' distinct '+new Set(s).size}));
+await pg.keyboard.press('Escape');await sl(100);
+await open('drone');console.log('media rows',await pg.evaluate(()=>[...document.querySelectorAll('.search .si')].map(b=>b.textContent).slice(0,4)));
+await pg.screenshot({path:'srch-media.png'});
+await pg.keyboard.press('Enter');await sl(200);
+const x=await pg.evaluate(()=>__d.f2x(100));const row=await pg.evaluate(()=>{const n=[...document.querySelectorAll('.tl-name')].find(n=>n.textContent.trim().startsWith('T3'));const r=n.getBoundingClientRect();return r.top+r.height/2});
+await pg.mouse.move(x,row,{steps:4});await sl(200);
+console.log('ghost',await pg.evaluate(()=>[...document.querySelectorAll('.tl-ghost')].filter(g=>g.style.display!=='none').map(g=>g.textContent)));
+await pg.screenshot({path:'carry.png',clip:{x:0,y:600,width:1600,height:300}});
+await pg.mouse.click(x,row);await sl(1200);
+console.log('layers',await pg.evaluate(()=>__d.layers.map(L=>L.name+'@'+L.track+':'+L.in+'-'+L.out).join(' | ')));
+// esc cancel
+await open('beach');await pg.keyboard.press('Enter');await sl(100);await pg.mouse.move(x+50,row);await pg.keyboard.press('Escape');await sl(100);await pg.mouse.click(x+50,row);await sl(800);
+console.log('after esc',await pg.evaluate(()=>__d.layers.length));
+console.log(errs.join('\n')||'no errors');await b.close()})();

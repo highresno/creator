@@ -1,0 +1,18 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+await pg.evaluate(()=>{const L=__d.layers.find(x=>x.name==='Square');for(const f of [0,40])__d.setKey(L,'position',f);__d.setT(20)});
+const sub=()=>pg.evaluate(()=>document.querySelectorAll('.tl-row.sub').length);
+const pos=()=>pg.evaluate(()=>{const e=[...document.querySelectorAll('.tl-bar')].find(b=>b.textContent.includes('Square'));const r=e.getBoundingClientRect();return [r.left+r.width/2+200,r.top+r.height/2]});
+let r=await pos();await pg.mouse.click(r[0],r[1]);await sl(500);console.log('single click rows',await sub());
+r=await pos();await pg.mouse.click(r[0],r[1]);await sl(80);await pg.mouse.click(r[0],r[1]);await sl(400);console.log('double click rows',await sub());
+const fx=await pg.evaluate(()=>{const e=document.querySelector('.tl-val');const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,e.textContent]});
+await pg.mouse.move(fx[0],fx[1]);await pg.mouse.down();await pg.mouse.move(fx[0]+60,fx[1],{steps:6});await pg.mouse.up();await sl(600);
+console.log('field before',fx[2],'after',await pg.evaluate(()=>document.querySelector('.tl-val').textContent));
+r=await pos();await pg.mouse.click(r[0],r[1]);await sl(80);await pg.mouse.click(r[0],r[1]);await sl(400);console.log('double again rows',await sub());
+r=await pos();await pg.mouse.click(r[0],r[1]);await sl(80);await pg.mouse.click(r[0],r[1]);await sl(400);console.log('reopen rows',await sub());
+const st=await pg.evaluate(()=>{const e=[...document.querySelectorAll('.tl-bar')].find(b=>b.textContent.includes('Star'));const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(st[0],st[1]);await sl(500);console.log('other selected rows',await sub());
+r=await pos();await pg.mouse.click(r[0],r[1]);await sl(500);console.log('back single rows',await sub());
+console.log(errs.join('\n')||'no errors');await b.close()})();

@@ -1,0 +1,26 @@
+/* ===== Settings window (File > Settings…) ===== */
+.settings{position:fixed;z-index:var(--z-menu);left:50%;top:50%;transform:translate(-50%,-50%);width:var(--settings-w);height:var(--settings-h);display:flex;flex-direction:column;overflow:hidden}
+.set-head{height:var(--area-header-h);flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 var(--space-1) 0 var(--space-3);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-md);color:var(--text)}
+.set-head .c-iconbtn{width:var(--control-h-sm);height:var(--control-h-sm);border-color:transparent;background:transparent}
+.set-head .c-iconbtn:hover{background:var(--surface-raised)}
+.set-head .c-iconbtn svg{width:var(--icon);height:var(--icon)}
+.set-main{flex:1;display:flex;min-height:0}
+.set-nav{width:var(--settings-nav-w);flex:none;padding:var(--space-1);border-right:var(--hairline) solid var(--border);display:flex;flex-direction:column;gap:2px}
+.set-tab{height:var(--control-h);padding:0 var(--space-2);text-align:left;border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-muted);font:400 var(--text-md)/1 var(--font-sans);cursor:pointer}
+.set-tab:hover{background:var(--surface-raised);color:var(--text)}
+.set-tab.cur{background:var(--surface-raised);color:var(--text)}
+.set-body{flex:1;padding:var(--space-2);overflow:auto}
+.set-row{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control-h);padding:0 var(--space-2);background:var(--surface-raised)}
+.set-row label{width:var(--settings-label-w);flex:none;font-size:var(--text-sm);color:var(--text-muted)}
+.set-row output{width:var(--settings-value-w);flex:none;text-align:right;font:var(--num-font);font-variant-numeric:tabular-nums;color:var(--text)}
+.set-slider{flex:1;position:relative;height:var(--control-h);display:flex;align-items:center}
+.set-slider input{position:relative;z-index:1;width:100%;margin:0;height:var(--control-h);background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
+.set-slider input::-webkit-slider-runnable-track{height:var(--settings-track);background:var(--surface-overlay);border-radius:var(--radius-key)}
+.set-slider input::-moz-range-track{height:var(--settings-track);background:var(--surface-overlay);border-radius:var(--radius-key)}
+.set-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:var(--settings-thumb);height:var(--settings-thumb);margin-top:calc((var(--settings-track) - var(--settings-thumb)) / 2);border:0;border-radius:var(--radius-pill);background:var(--text)}
+.set-slider input::-moz-range-thumb{width:var(--settings-thumb);height:var(--settings-thumb);border:0;border-radius:var(--radius-pill);background:var(--text)}
+.set-slider input:focus-visible{outline:none}
+.set-slider input:focus-visible::-webkit-slider-thumb{background:var(--accent)}
+.set-ticks{position:absolute;left:calc(var(--settings-thumb) / 2);right:calc(var(--settings-thumb) / 2);top:calc(50% + var(--settings-thumb) / 2 + 2px);display:flex;justify-content:space-between;pointer-events:none}
+.set-ticks i{width:var(--hairline);height:var(--settings-tick);background:var(--border-control)}
+.set-ticks i.def{background:var(--text-muted)}

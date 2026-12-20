@@ -1,0 +1,12 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/index.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1500);
+const bars=()=>pg.$$eval('.tl-bar',x=>x.map(b=>{const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2,b.textContent,Math.round(r.left),Math.round(r.right)]}));
+let bs=await bars();const sq=bs.find(x=>x[2]==='Square'),st=bs.find(x=>x[2]==='Star');
+await pg.mouse.click(sq[0],sq[1]);await pg.keyboard.down('Control');await pg.mouse.click(st[0],st[1]);await pg.keyboard.up('Control');await sl(100);
+await pg.mouse.move(sq[0],sq[1]+40);await pg.keyboard.press('KeyF');await sl(200);console.log('F two',(await bars()).map(x=>x[2]+':'+x[3]+'-'+x[4]).join(' '));
+await pg.mouse.click(st[0]+200,st[1]);await sl(100);bs=await bars();const s2=bs.find(x=>x[2]==='Star');await pg.mouse.click(Math.max(s2[3]+20,300),s2[1]);await sl(100);
+await pg.keyboard.press('KeyF');await sl(200);console.log('F one',(await bars()).map(x=>x[2]+':'+x[3]+'-'+x[4]).join(' '));
+await sl(400);await pg.keyboard.press('KeyF');await sl(80);await pg.keyboard.press('KeyF');await sl(200);console.log('FF',(await bars()).map(x=>x[2]+':'+x[3]+'-'+x[4]).join(' '));
+console.log(errs.join('\n')||'no errors');await b.close()})();

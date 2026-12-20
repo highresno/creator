@@ -1,0 +1,183 @@
+/* Create shared components. Uses ONLY semantic tokens from tokens.css (no raw colours, px radii or ms).
+   One class per component, prefixed c-. A prototype composes these; it does not restyle them.
+   Rules: TOKENS.md. */
+*{box-sizing:border-box;min-width:0}
+html{user-select:none;-webkit-user-select:none}            /* UI text is never selectable... */
+input:focus,textarea:focus{user-select:text;-webkit-user-select:text} /* ...only a field being typed in */
+body{margin:0;background:var(--bg);color:var(--text);font:400 var(--text-md)/1.4 var(--font-sans);-webkit-font-smoothing:antialiased}
+.c-mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* icon: Hugeicons Free 4.5.0 inlined as <svg viewBox="0 0 24 24"><path …/></svg> */
+.c-icon,.c-iconbtn svg,.c-menuitem svg{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;
+  stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* icon button (Magnus 2026-12-19): a filled square tile with a hairline; aria-pressed=true = on (accent) */
+.c-iconbtn{width:var(--tile);height:var(--tile);display:grid;place-items:center;padding:0;
+  border:var(--hairline) solid var(--tile-border);border-radius:var(--radius-tile);background:var(--tile-bg);color:var(--text-muted);cursor:pointer;
+  transition:background var(--duration-micro) var(--easing-out),color var(--duration-micro) var(--easing-out),border-color var(--duration-micro) var(--easing-out)}
+.c-iconbtn svg{width:var(--tile-icon);height:var(--tile-icon)}
+.c-iconbtn:hover{background:var(--tile-bg-hover);color:var(--text)}
+.c-iconbtn:focus-visible{outline:var(--focus-w) solid var(--focus-ring);outline-offset:var(--focus-offset)}
+.c-iconbtn[aria-pressed=true]{color:var(--accent);background:var(--accent-tint);border-color:var(--accent-edge)}
+.c-iconbtn.c-text{width:auto;min-width:var(--tile);padding:0 var(--space-2);font:500 var(--text-sm)/1 var(--font-mono)}
+
+/* floating group (HUD, button strips): a calm bar on the canvas */
+.c-float{background:var(--floating);border:var(--hairline) solid var(--border);border-radius:var(--radius-popover)}
+
+/* number field: drag sideways to scrub, click to type (see FEEL rules) */
+.c-field{height:var(--control-h);padding:0 var(--space-1);border:var(--hairline) solid transparent;border-radius:var(--radius-control);
+  background:transparent;color:var(--text);font:500 var(--text-sm)/1 var(--font-mono);font-variant-numeric:tabular-nums;
+  text-align:right;cursor:ew-resize;outline:none;
+  transition:background var(--duration-micro) var(--easing-out),border-color var(--duration-micro) var(--easing-out)}
+.c-field:hover{background:var(--surface-raised)}
+.c-field:focus{cursor:text;background:var(--surface);border-color:var(--accent)}
+.c-label{font-size:var(--text-sm);color:var(--text-muted)}
+
+/* keycap: shortcuts in tooltips, menus, the help panel */
+.c-key{display:inline-block;padding:var(--key-pad);border-radius:var(--radius-key);background:var(--key-bg);color:var(--key-text);
+  font:500 var(--text-xs)/var(--key-line) var(--font-mono);white-space:nowrap}
+
+/* tooltip (look C, locked): label + keycaps. JS: any [data-tip="Label (Ctrl+R)"] */
+.c-tooltip{position:fixed;left:0;top:0;z-index:var(--z-tooltip);pointer-events:none;opacity:0;
+  display:flex;align-items:center;gap:var(--space-2);padding:var(--tooltip-pad);white-space:nowrap;
+  border-radius:var(--radius-popover);background:var(--tooltip-bg);border:var(--hairline) solid var(--tooltip-border);
+  color:var(--tooltip-text);font:500 var(--text-sm)/var(--tooltip-line) var(--font-sans);transition:opacity var(--duration-micro) var(--easing-out)}
+.c-tooltip.on{opacity:1}
+.c-tooltip:not(:has(.c-key)){padding:var(--tooltip-pad-plain)}
+.c-tooltip .c-keys{display:flex;gap:var(--key-gap)}
+
+/* menu (dropdowns, context menus) */
+.c-menu{position:fixed;z-index:var(--z-menu);min-width:var(--menu-min-w);padding:var(--space-1);border-radius:var(--radius-popover);
+  background:var(--floating);border:var(--hairline) solid var(--border)}
+.c-menuitem{display:flex;align-items:center;gap:var(--space-2);width:100%;height:var(--control-h);padding:0 var(--space-2);border:0;
+  border-radius:var(--radius-control);background:transparent;color:var(--text);font:400 var(--text-md)/1 var(--font-sans);text-align:left;cursor:pointer}
+.c-menuitem:hover,.c-menuitem:focus-visible{background:var(--surface-overlay);outline:none}
+.c-menuitem[aria-checked=true] svg{color:var(--accent)}
+.c-menuitem[aria-checked=false] svg{visibility:hidden}
+.c-menuitem .c-hint{margin-left:auto;color:var(--text-muted);font:400 var(--text-xs) var(--font-mono)}
+.c-menusep{height:var(--hairline);background:var(--border);margin:var(--space-1) var(--space-2)}
+
+/* switch */
+.c-switch{position:relative;width:var(--switch-w);height:var(--switch-h);border:0;border-radius:var(--radius-pill);background:var(--surface-overlay);cursor:pointer;flex:none}
+.c-switch::after{content:"";position:absolute;top:var(--switch-inset);left:var(--switch-inset);width:var(--switch-knob);height:var(--switch-knob);border-radius:var(--radius-pill);background:var(--text-muted);
+  transition:transform var(--duration-micro) var(--easing-out),background var(--duration-micro) var(--easing-out)}
+.c-switch[aria-checked=true]{background:var(--accent)}
+.c-switch[aria-checked=true]::after{transform:translateX(calc(var(--switch-w) - var(--switch-knob) - 2 * var(--switch-inset)));background:var(--on-accent)}
+.c-switch:focus-visible{outline:var(--focus-w) solid var(--focus-ring);outline-offset:var(--focus-offset)}
+
+/* panel */
+.c-panel{background:var(--surface);border:var(--hairline) solid var(--border);border-radius:var(--radius-panel);padding:var(--space-4)}
+.c-panel h2{font-size:var(--text-lg);font-weight:600;margin:0 0 var(--space-2)}
+.c-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--control-h);font-size:var(--text-md)}
+
+/* ===== color (Magnus 2026-12-19): ONE swatch, pair, field, picker and eyedropper for all of Create =====
+   JS lives in the color picker prototype (ColorChip, ColorPair, ColorField, Picker). */
+/* swatch: color over a checker in one layer; --c is set by JS */
+.c-swatch{position:relative;flex:none;display:block;width:var(--swatch-size);height:var(--swatch-size);padding:0;border:0;border-radius:var(--radius-swatch);cursor:pointer;
+  background:linear-gradient(var(--c),var(--c)),conic-gradient(var(--checker-a) 25%,var(--checker-b) 0 50%,var(--checker-a) 0 75%,var(--checker-b) 0) 0 0/var(--checker-size) var(--checker-size)}
+.c-swatch::after{content:"";position:absolute;inset:0;border-radius:inherit;border:var(--hairline) solid var(--swatch-edge);pointer-events:none}
+span.c-swatch{cursor:inherit}
+.c-swatch.is-stroke{--b:calc(var(--swatch-size) * var(--swatch-stroke-ratio));background:none;border:var(--b) solid var(--c)}
+.c-swatch.is-stroke::after{inset:calc(var(--b) * -1)}
+.c-swatch.is-none{background:var(--surface-raised) linear-gradient(to top right,transparent calc(50% - 1px),var(--swatch-none) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}
+.c-swatch.is-stroke.is-none{border-color:var(--surface-raised)}
+.c-swatch>.hdr{display:none;position:absolute;right:2px;top:2px;width:5px;height:5px;border-radius:var(--radius-pill);background:var(--text);outline:var(--hairline) solid var(--bg)}
+.c-swatch.is-hdr>.hdr{display:block}
+.c-swatch.is-open,.c-picker .c-colorpair .c-swatch.active,.c-swatchgrid .c-swatch.cur{outline:var(--focus-w) solid var(--accent);outline-offset:var(--focus-offset)}
+.c-swatch:focus-visible{outline:var(--focus-w) solid var(--focus-ring);outline-offset:var(--focus-offset)}
+
+/* color pair: stacked (toolbar, picker head) or row (panels) */
+.c-colorpair{position:relative;display:inline-flex}
+.c-colorpair.is-stack{--s:calc(var(--swatch-size) * var(--pair-scale));width:calc(var(--s) * (2 - var(--pair-overlap)) + var(--space-2));height:calc(var(--s) * (2 - var(--pair-overlap)) + var(--space-2))}
+.c-colorpair.is-stack .c-swatch{position:absolute;--swatch-size:var(--s)}
+.c-colorpair.is-stack .c-swatch.a{left:0;top:0;z-index:2}
+.c-colorpair.is-stack .c-swatch.b{right:0;bottom:0;z-index:1}
+.c-colorpair.is-stack.b-front .c-swatch.b{z-index:3}
+.c-colorpair-btn{width:var(--pair-btn);height:var(--pair-btn);padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--text-muted);cursor:pointer;display:grid;place-items:center}
+.c-colorpair-btn:hover{color:var(--text);background:var(--surface-raised)}
+.c-colorpair-btn svg{width:calc(var(--pair-btn) * .75);height:calc(var(--pair-btn) * .75)}
+.c-colorpair.is-stack .c-colorpair-btn{position:absolute}
+.c-colorpair.is-stack .swap{right:calc(var(--space-1) * -1);top:calc(var(--space-1) * -1)}
+.c-colorpair.is-stack .reset{left:calc(var(--space-1) * -1);bottom:calc(var(--space-1) * -1)}
+.c-colorpair.is-row{align-items:center;gap:var(--space-2)}
+.c-colorpair.is-row .c-colorpair-btn{width:var(--control-h);height:var(--control-h)}
+.c-colorpair.is-row .tag{font-size:var(--text-md);color:var(--text-muted);margin-right:var(--space-2)}
+.c-colorpair.is-row .c-swatch.active{outline:var(--hairline) solid var(--border-control);outline-offset:var(--focus-offset)}
+.c-bw{position:relative;display:block;width:13px;height:13px}
+.c-bw i{position:absolute;width:8px;height:8px;border-radius:var(--radius-key);outline:var(--hairline) solid var(--border-control)}
+.c-bw i:first-child{left:0;top:0;background:var(--bw-black);z-index:1}
+.c-bw i:last-child{right:0;bottom:0;background:var(--bw-white)}
+.c-colorpair-btn:hover .c-bw i{outline-color:var(--text)}
+
+/* color field: swatch + value, opens the picker */
+.c-colorfield{display:inline-flex;align-items:center;gap:var(--space-2);height:var(--control-h);padding:0 var(--space-2) 0 var(--space-1);border-radius:var(--radius-control);
+  border:var(--hairline) solid var(--border);background:var(--surface-raised);cursor:pointer;flex:1;font:500 var(--text-sm)/1 var(--font-mono)}
+.c-colorfield:hover{border-color:var(--border-control)}
+.c-colorfield.is-open{border-color:var(--accent)}
+.c-colorfield .c-swatch{--swatch-size:var(--p-z-18)}
+.c-colorfield .v{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-colorfield .ev{color:var(--text-muted)}
+
+/* color picker popover */
+.c-picker{position:fixed;z-index:var(--z-picker);width:var(--picker-w);padding:var(--space-3);border-radius:var(--radius-popover);background:var(--floating);
+  border:var(--hairline) solid var(--border);display:none;flex-direction:column;gap:var(--space-2);transition:width var(--duration-panel) var(--easing-out)}
+.c-picker.open{display:flex}
+.c-picker.adv{width:var(--picker-w-adv)}
+.c-picker-hd{display:flex;align-items:center;gap:var(--space-1);min-height:var(--tile)}
+.c-picker-hd .sp{flex:1}
+.c-picker-hd .tname{font-size:var(--text-md);font-weight:500}
+.c-picker-area{position:relative;height:var(--picker-field-h);border-radius:var(--radius-control);overflow:hidden;touch-action:none;cursor:crosshair}
+.c-picker-area canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.c-picker-handle{position:absolute;width:var(--handle-size);height:var(--handle-size);margin:calc(var(--handle-size) / -2) 0 0 calc(var(--handle-size) / -2);border-radius:var(--radius-pill);
+  border:2px solid var(--handle-ring);outline:var(--hairline) solid var(--handle-halo);pointer-events:none}
+.c-track{position:relative;height:var(--track-h);border-radius:var(--radius-pill);touch-action:none;cursor:pointer;outline:var(--hairline) solid var(--border);outline-offset:-1px}
+.c-track .c-picker-handle{top:50%;background:var(--tc,transparent)}
+.c-track:focus-visible{outline:var(--focus-w) solid var(--focus-ring);outline-offset:var(--focus-offset)}
+.c-picker-sec{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:var(--hairline) solid var(--border)}
+.c-picker-line{display:grid;grid-template-columns:18px minmax(0,1fr) 60px;align-items:center;gap:var(--space-2)}
+.c-picker-line.wide{grid-template-columns:64px minmax(0,1fr) 60px}
+.c-picker-line>.k{font:500 var(--text-sm)/1 var(--font-mono);color:var(--text-muted);white-space:nowrap}
+.c-picker-line.wide>.k{font-family:var(--font-sans)}
+.c-picker-line .c-field{width:100%;background:var(--surface-raised)}
+.c-picker-value{display:flex;align-items:center;gap:var(--space-1)}
+.c-picker-value .cycle{height:var(--control-h);min-width:52px;padding:0 var(--space-1);border:0;border-radius:var(--radius-control);background:none;color:var(--text-muted);cursor:pointer;font:500 var(--text-xs)/1 var(--font-mono)}
+.c-picker-value .cycle:hover{color:var(--text);background:var(--surface-raised)}
+.c-picker-value .c-field{flex:1;text-align:left;cursor:text;background:var(--surface-raised);padding:0 var(--space-2)}
+.c-picker-value .c-field.bad{border-color:var(--danger)}
+.c-picker-value .ev{font:500 var(--text-xs)/1 var(--font-mono);color:var(--text-muted);white-space:nowrap}
+.c-picker-compare{display:flex;flex:1;height:var(--p-z-20);border-radius:var(--radius-control);overflow:hidden;position:relative;
+  background:conic-gradient(var(--checker-a) 25%,var(--checker-b) 0 50%,var(--checker-a) 0 75%,var(--checker-b) 0) 0 0/var(--checker-size) var(--checker-size)}
+.c-picker-compare::after{content:"";position:absolute;inset:0;border-radius:inherit;border:var(--hairline) solid var(--swatch-edge);pointer-events:none}
+.c-picker-compare button{flex:1;border:0;padding:0;cursor:pointer;background:var(--c)}
+.c-picker-compare button.none{background:var(--surface-raised)}
+.c-picker-sub{font-size:var(--text-xs);line-height:var(--tooltip-line);color:var(--text-muted)}
+.c-picker-adv{display:none}
+.c-picker.adv .c-picker-adv{display:flex}
+.c-picker-head{display:flex;align-items:center;gap:var(--space-1);min-height:var(--control-h-sm)}
+.c-picker-head .sp{flex:1}
+.c-picker-drop{display:inline-flex;align-items:center;gap:var(--space-1);height:var(--control-h-sm);padding:0 var(--space-1);margin-left:calc(var(--space-1) * -1);border:0;border-radius:var(--radius-control);background:none;cursor:pointer;font:500 var(--text-sm)/1 var(--font-sans);color:var(--text)}
+.c-picker-drop:hover,.c-picker-drop[aria-expanded=true]{background:var(--surface-raised)}
+.c-picker-drop .n{color:var(--text-muted);font:500 var(--text-xs)/1 var(--font-mono)}
+.c-picker-drop svg{width:12px;height:12px;color:var(--text-muted)}
+/* swatch grid: tiles stretch so a row always fills the width (Recent keeps one full row in JS) */
+.c-swatchgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--swatch-grid-min),1fr));gap:var(--swatch-gap)}
+.c-swatchgrid .c-swatch{width:100%;height:auto;aspect-ratio:1}
+.c-swatchgrid .c-swatch.drop{outline:var(--focus-w) dashed var(--text-muted);outline-offset:var(--focus-offset)}
+.c-swatchgrid .c-swatch.dragging{opacity:.35}
+.c-swatchgrid .add{width:100%;aspect-ratio:1;border-radius:var(--radius-swatch);border:var(--hairline) dashed var(--border-control);background:none;color:var(--text-muted);display:grid;place-items:center;cursor:pointer;padding:0}
+.c-swatchgrid .add:hover{color:var(--text);border-color:var(--text-muted)}
+.c-swatchgrid .add svg{width:12px;height:12px}
+/* menu extras used by the picker (folders, swatch actions) */
+.c-menu.c-menu-picker{z-index:var(--z-menu);display:none;flex-direction:column;max-width:260px}
+.c-menu.c-menu-picker.open{display:flex}
+.c-menuitem.c-danger,.c-menuitem.c-danger svg{color:var(--danger)}
+.c-menu-head{font-size:var(--text-xs);color:var(--text-muted);padding:var(--space-1) var(--space-2)}
+.c-menu-strip{display:flex;width:40px;height:10px;border-radius:var(--radius-key);overflow:hidden;flex:none;background:var(--bg)}
+.c-menu-strip i{flex:1}
+.c-menu input{height:var(--control-h);margin:2px;padding:0 var(--space-2);border-radius:var(--radius-control);border:var(--hairline) solid var(--accent);background:var(--bg);color:var(--text);font:400 var(--text-md)/1 var(--font-sans);outline:none}
+/* the ONE eyedropper: round loupe centred on the pointer, ring = sampled color, hex below */
+.c-loupe{position:fixed;z-index:var(--z-loupe);pointer-events:none;display:none;flex-direction:column;align-items:center;gap:var(--space-1);transform:translate(-50%,calc(var(--loupe-size) / -2 - var(--loupe-ring)))}
+.c-loupe.on{display:flex}
+.c-loupe canvas{width:var(--loupe-size);height:var(--loupe-size);border-radius:var(--radius-pill);border:var(--loupe-ring) solid var(--lc);outline:var(--hairline) solid var(--swatch-edge);display:block}
+.c-loupe .hx{font:500 var(--text-xs)/var(--key-line) var(--font-mono);padding:0 var(--space-2);border-radius:var(--radius-popover);background:var(--floating);border:var(--hairline) solid var(--border)}
+.c-sampling{cursor:none}

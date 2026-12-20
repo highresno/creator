@@ -1,0 +1,181 @@
+# Media Browser editor (Magnus 2026-12-20: "implement it identically as a panel").
+# Built from the latest media-browser-v1 source each merge, so the panel stays identical to that prototype.
+# Isolation: the browser runs in its own function scope and three shadow roots (panel body, area-header tools,
+# popovers on <body>), so its CSS, ids and keys never collide with the canvas/timeline/layouts code.
+import json as _json, re as _re
+_MB=os.environ.get('CREATE_MB','/mnt/project-files/prototypes/media-browser-v1/build/')
+_s=open(_MB+'src.html').read()
+_icons=open(_MB+'icons.js').read().strip()
+_d=_json.loads(_icons[len('const ICONS='):-1])
+_s=_re.sub(r'__ICON_(\w+)__',lambda m:_d[m.group(1)],_s)
+_s=_s.replace('__ICONS__',_icons)
+_css=cut(_s,'<style>','</style>')
+_body=cut(_s,'<body>\n','<script>')
+_js=_s[_s.rindex('<script>')+8:_s.rindex('</script>')]
+# --- CSS: no page rules, fill the area, header mirrors #mb's state classes
+_css=rep(_css,'html,body{height:100%;overflow:hidden}\n','')
+_css=_css.replace('#mb.','#mb:is(*).')  # placeholder, fixed below
+_css=_css.replace('#mb:is(*).',':is(#mb,#mbh).')
+_css+="""
+/* as an editor in a Create area: the area draws the frame */
+#mb{inset:0;border:0;border-radius:0}
+#mbh{flex:1;min-width:0;height:100%;padding:0;border:0}
+"""
+# --- markup: header tools go to the area header (the area's editor chip replaces the "Media" chip); tooltip goes to the popover root
+_hs=_body.index('<div class="ahead">');_he=_body.index('<div class="mbody">')
+_head=_body[_hs+len('<div class="ahead">'):_he].rstrip()
+assert _head.endswith('</div>');_head=_head[:-len('</div>')]
+_head=_re.sub(r'^\s*<button class="hb chip"[^\n]*</button>\n','',_head,count=1,flags=_re.M)
+_panel=_body[:_hs]+_body[_he:]
+_panel=rep(_panel,'<div class="c-tooltip" id="tip"></div>\n','')
+
+# (the type dropdown now lives in the media source itself)
+# --- JS
+_js=rep(_js,"const $=id=>document.getElementById(id);","const $=id=>R.b.getElementById(id)||R.h.getElementById(id)||R.p.getElementById(id);")
+assert _js.count('document.body.appendChild(')==2
+_js=_js.replace('document.body.appendChild(','R.p.appendChild(')
+_js=rep(_js,"addEventListener('pointerover',e=>{const el=e.target.closest('[data-tip]');","addEventListener('pointerover',e=>{const el=inMB(e.target)&&e.target.closest('[data-tip]');")
+_js=rep(_js,"\naddEventListener('keydown',e=>{\n","\nconst mbKeys=e=>{\n")
+_js=rep(_js,"\n});\nfunction moveSel(","""
+};
+// keys reach the browser only while the pointer is over it or you type in it; what it handles stops there.
+// Ctrl+Space (search) and Alt+Space (maximize) stay global.
+const mbKeyGo=(e,typing)=>{if((e.ctrlKey||e.altKey)&&e.code==='Space')return;mbKeys(e);if(e.defaultPrevented||typing||e.key==='Escape')e.stopPropagation()};
+for(const hh of [host,headHost,popHost])hh.addEventListener('keydown',e=>{const x=_ev(e);if(!overMB&&(x.ctrlKey||x.metaKey)&&x.code==='KeyZ')return; // Ctrl+Z belongs to the panel under the pointer (Magnus), even while the browser's search keeps focus
+  mbKeyGo(x,x.target.matches('input[type=text],input:not([type]),.rn'))});
+window.addEventListener('keydown',e=>{if(overMB&&!inMB(e.composedPath()[0])&&!(e.composedPath()[0]===host||e.composedPath()[0]===headHost||e.composedPath()[0]===popHost))mbKeyGo(_ev(e),false)},true);
+function moveSel(""")
+_pre="""
+const host=document.createElement('div');host.id='mediaHost';
+const headHost=document.createElement('div');headHost.id='mediaHead';
+const popHost=document.createElement('div');popHost.id='mediaPop';
+document.getElementById('hold').append(host,headHost);document.body.append(popHost);
+const R={b:host.attachShadow({mode:'open'}),h:headHost.attachShadow({mode:'open'}),p:popHost.attachShadow({mode:'open'})};
+const MB_CSS='<link rel="stylesheet" href="shared/tokens.css"><link rel="stylesheet" href="shared/components.css"><style>'+%s+'</style>';
+R.b.innerHTML=MB_CSS+%s;
+R.h.innerHTML=MB_CSS+'<div class="ahead" id="mbh">'+%s+'</div>';
+R.p.innerHTML=MB_CSS+'<div class="c-tooltip" id="tip"></div>';
+const inMB=t=>!!t&&!!t.getRootNode&&(t.getRootNode()===R.b||t.getRootNode()===R.h||t.getRootNode()===R.p);
+// window listeners see the real element inside the shadow roots (not the retargeted host)
+const _wrapped=new WeakMap();
+const _ev=e=>new Proxy(e,{get(o,k){if(k==='target')return e.composedPath()[0]||e.target;const v=Reflect.get(o,k,o);return typeof v==='function'?v.bind(o):v}});
+const addEventListener=(t,f,o)=>{let w=_wrapped.get(f);if(!w){w=e=>f(_ev(e));_wrapped.set(f,w)}window.addEventListener(t,w,o)};
+const removeEventListener=(t,f,o)=>{const w=_wrapped.get(f);if(w)window.removeEventListener(t,w,o)};
+// a file dropped on the browser imports into the browser, not into the comp
+for(const ev of ['dragover','drop'])host.addEventListener(ev,e=>e.stopPropagation());
+for(const ev of ['pointerdown','dblclick','contextmenu'])headHost.addEventListener(ev,e=>e.stopPropagation());
+""" % (_json.dumps(_css),_json.dumps(_panel),_json.dumps(_head))
+_post="""
+// header tools live in the area header, after the editor chip (like the timeline's)
+new MutationObserver(()=>{$('mbh').className='ahead '+[...$('mb').classList].join(' ')}).observe($('mb'),{attributes:true,attributeFilter:['class']});
+$('mbh').className='ahead '+[...$('mb').classList].join(' ');
+(function place(){const a=host.closest('.area'),head=a&&a.querySelector('.ahead');
+  document.querySelectorAll('.ahead.mb-head').forEach(h=>{if(h!==head)h.classList.remove('mb-head')});
+  if(head){const asp=head.querySelector('.asp');if(headHost.nextElementSibling!==asp)asp.before(headHost);head.classList.add('mb-head')}
+  else{const h=document.getElementById('hold');if(headHost.parentElement!==h)h.append(headHost)}
+  requestAnimationFrame(place)})();
+window.CreateEditors.media=host;
+// what the timeline needs to make a clip from a dragged item (drag data: text/x-create-media = ids)
+// drag: the timeline draws a ghost where the clips will land, so the drag carries no picture
+const MB_NOIMG=new Image();MB_NOIMG.src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+C.addEventListener('dragstart',e=>{if(!e.dataTransfer.types.includes('text/x-create-media'))return;CreateMedia.drag=[...sel];e.dataTransfer.setDragImage(MB_NOIMG,0,0)});
+C.addEventListener('dragend',()=>{CreateMedia.drag=null});
+window.CreateMedia=Object.assign(window.CreateMedia||{},{item(id){const i=ITEMS.find(x=>x.id===id);if(!i||i.offline)return null;
+  const kind=i.real?i.real.kind:(i.type==='audio'?'audio':'image');const url=i.real?i.real.url:(i.img?SRC(i.img):null);
+  return {id:i.id,name:i.name,orig:i.orig||i.name,kind,url,audio:!!i.audio||kind==='audio',dur:i.type==='video'||i.type==='sequence'||i.type==='audio'||kind==='video'||kind==='audio'?i.dur:0}},drag:null,
+  list(){return ITEMS.filter(i=>!i.offline).map(i=>({id:i.id,name:i.name,orig:i.orig||'',type:i.type,typeLabel:LABELS[i.type],bin:i.bin?binPath(i.bin).join(' '):'',dur:i.dur?fmtDur(i.dur):'',secs:i.dur||0,w:i.w,h:i.h,fps:i.fps}))}});
+// search is god (Magnus): the browser's switches are search commands too
+window.CreateAddCmds&&CreateAddCmds([
+  {id:'media.bins',label:'Media: Bins',aliases:['media','bins','sidebar'],checked:()=>S.side,run:()=>{S.side=!S.side;save();render()}},
+  {id:'media.details',label:'Media: Details',aliases:['media','details','info'],checked:()=>S.detail,run:()=>{S.detail=!S.detail;save();render()}},
+  {id:'media.grid',label:'Media: Grid',aliases:['media','grid','thumbnails'],checked:()=>S.view==='grid',run:()=>{S.view='grid';save();render()}},
+  {id:'media.list',label:'Media: List',aliases:['media','list'],checked:()=>S.view==='list',run:()=>{S.view='list';save();render()}},
+]);
+"""
+_js=_js.replace("'use strict';","",1)
+MBJS='<script>\n(function(){\'use strict\';\n'+_pre+_js+_post+'})();\n</script>\n'
+assert MBJS.count('</script>')==1
+# main page: host sizes, header spacer hidden while the media tools fill it
+ccss+="""
+#mediaHost{position:absolute;inset:0}
+#mediaHead{flex:1;min-width:0;align-self:stretch;display:flex}
+.ahead.mb-head>.asp{display:none}
+"""
+_k=cjs.rindex('\n}')
+cjs=cjs[:_k]+"\nwindow.CreateAddCmds=list=>{for(const c of list){LABELS['cmd.'+c.id]=c.label;COMMANDS.push(c)}};"+cjs[_k:]
+ljs=rep(ljs,"const EDITORS = ['viewer','properties','timeline'];","const EDITORS = ['viewer','properties','timeline','media'];")
+ljs=ljs.replace("Shift+F1–F3","Shift+F1–F4").replace("Shift F1 – F3","Shift F1 – F4")
+ljs=_re.sub(r'  media:"<svg[^\n]*?</svg>", // Folder01Icon','  media:'+_json.dumps('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+_d['FolderLibrary']+'</svg>')+', // FolderLibraryIcon (as the media browser)',ljs,count=1)
+assert 'FolderLibraryIcon (as' in ljs
+
+# search: an icon on every command (Magnus), and media items you can carry to the timeline
+cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'cmdicons.js')).read()+cjs[_k:]
+cjs=rep(cjs,"icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,","icon:(c.id.startsWith('tool.')&&TL_TOOLS.find(t=>'tool.'+t.id===c.id)||{}).icon||cmdIcon(c.id)||ICON.terminal,on:!!(c.checked&&c.checked()),kbd:c.kbd,")
+cjs=rep(cjs,"""    out.push({kind:'command',""","""    out.push({kind:'command',""")
+cjs=rep(cjs,"  return out.sort((a,b)=>b.score-a.score).slice(0,14);","""  if(filter!=='effects'&&text&&window.CreateMedia)for(const m of CreateMedia.list()){const sc=scoreText(text,m.name,['media',m.type,m.typeLabel.toLowerCase(),m.orig.toLowerCase(),...m.bin.toLowerCase().split(' ').filter(Boolean)]);if(!sc.s)continue;
+    out.push({kind:'media',id:m.id,name:m.name,icon:cmdIcon('media.'+m.type),caption:'Media · '+m.typeLabel+(m.dur?' · '+m.dur:''),run:()=>tlCarry([m.id]),score:sc.s-5})}
+  return out.sort((a,b)=>b.score-a.score).slice(0,14);""")
+cjs=rep(cjs,"<span class=\"t\"><b></b><small></small></span>${it.kbd?","<span class=\"t\"><b></b><small></small></span>${it.on?`<span class=\"son\">${ICON.check}</span>`:''}${it.kbd?")
+cjs=rep(cjs,"const b=el('button','si'+(i===srch.i?' hi':'')+(it.disabled?' dis':''));","const b=el('button','si'+(i===srch.i?' hi':'')+(it.disabled?' dis':'')+(it.on?' on':''));")
+cjs=rep(cjs,"if(it.kind==='command'){it.run();return}","if(it.kind==='command'||it.kind==='media'){it.run();return}")
+cjs=rep(cjs,"if(sel&&it&&!it.disabled&&it.kind!=='command')","if(sel&&it&&!it.disabled&&it.kind!=='command'&&it.kind!=='media')")
+ccss+="""
+.si .ico svg{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
+.si.on .ico{color:var(--accent)}
+.si .son{display:grid;color:var(--accent)}
+.si .son svg{width:var(--icon);height:var(--icon)}
+"""
+# the comp's file-drop overlay is for files from the desktop only, not for media dragged inside the app
+cjs=rep(cjs,"addEventListener('dragenter',e=>{e.preventDefault();depth++;$('drop').classList.add('on')});\naddEventListener('dragleave',()=>{if(--depth<=0)","addEventListener('dragenter',e=>{if(!e.dataTransfer.types.includes('Files'))return;e.preventDefault();depth++;$('drop').classList.add('on')});\naddEventListener('dragleave',e=>{if(!e.dataTransfer.types.includes('Files'))return;if(--depth<=0)")
+
+# viewer header (Magnus): view buttons live in the area header, not on the canvas
+cjs=rep(cjs,"  b.style.transform=`translate(${cv.clientWidth-pad-(b.offsetWidth||32)}px,${ru+pad}px)`;","")
+cjs=rep(cjs,"  else if(el.closest('#compbar')){x=r.left-tw-g;y=r.top+(r.height-th)/2} // view-button column: to the left\n","")
+cjs=rep(cjs,"m.style.transform=`translate(${Math.max(8,r.left-m.offsetWidth-6)}px,${Math.max(8,Math.min(r.top,innerHeight-m.offsetHeight-8))}px)`;","m.style.transform=`translate(${Math.max(8,r.right-m.offsetWidth)}px,${r.bottom+4}px)`; // under the header button")
+cjs=rep(cjs,"  const h=document.createElement('div');h.className='ghint';h.textContent='Ctrl+click to show several';m.append(h);\n","") # no help text (Magnus)
+
+# the project survives a reload (Magnus): every layer gets a recipe for its picture (srcRef), persist.js saves and restores
+cjs=rep(cjs,"  loadPhoto(0,()=>{const q=squareLayer(),st=starLayer();","  if(projRestore(go))return;\n  loadPhoto(0,()=>{const q=squareLayer(),st=starLayer();")
+cjs=rep(cjs,"const Q=addLayer('Square',q,q.width,q.height,820,780);Q.kind='Shape';","const Q=addLayer('Square',q,q.width,q.height,820,780);Q.kind='Shape';Q.srcRef={shape:'square'};")
+cjs=rep(cjs,"sel=addLayer('Star',st,st.width,st.height,2300,680);sel.kind='Shape';","sel=addLayer('Star',st,st.width,st.height,2300,680);sel.kind='Shape';sel.srcRef={shape:'star'};")
+cjs=rep(cjs,"    photoIx=i;dirty=true;panelFor=undefined;done&&done()};","    L.srcRef={url:file};photoIx=i;dirty=true;panelFor=undefined;done&&done()};")
+cjs=rep(cjs,"      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2);toast(`${f.name} added`)}","      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2);projKeepImage(sel,b);toast(`${f.name} added`)}")
+# G over the timeline moves what is selected: keys if any are picked, else the clips (Magnus 2026-12-20; P/S/R/T/A show rows)
+cjs=rep(cjs,"  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide","  if(overTimeline&&!mv&&!drag&&plain&&!e.shiftKey&&e.code==='KeyG'){e.preventDefault();if(!e.repeat)tlGrab();return}\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide")
+
+cjs=rep(cjs,"  if(u.struct){layers.length=0;layers.push(...u.struct[key])}","  if(u.struct){layers.length=0;layers.push(...u.struct[key])}\n  if(u.trk&&typeof tlTrk==='object'){for(const k in tlTrk)delete tlTrk[k];Object.assign(tlTrk,JSON.parse(u.trk[key]))} // track names, colours, switches")
+
+# rotation like AE (Magnus): whole turns as a counter, "1x +45" = 405 degrees, everywhere a rotation number shows or is typed
+cjs=rep(cjs,"const fmtNum=(v,p)=>{const r=+v.toFixed(p.decimals);return Number.isInteger(r)?String(r):r.toFixed(p.decimals)};",
+"const fmtNum0=(v,p)=>{const r=+v.toFixed(p.decimals);return Number.isInteger(r)?String(r):r.toFixed(p.decimals)};\nconst fmtNum=(v,p)=>{if(p&&p.id==='rotation'){v=+(+v).toFixed(p.decimals);const n=Math.trunc(v/360),d=+(v-n*360).toFixed(p.decimals);return n+'x '+(d<0||Object.is(d,-0)?'':'+')+fmtNum0(d,p)}return fmtNum0(v,p)};\nconst parseTurns=s=>{const m=String(s).replace(',','.').match(/^\\s*([+-]?\\d+(?:\\.\\d+)?)\\s*x\\s*(?:([+-]?)\\s*(\\d+(?:\\.\\d+)?))?\\s*$/i);return m?(+m[1])*360+(m[2]==='-'?-1:1)*(+(m[3]||0)):null}; // \"2x -45\" -> 675")
+cjs=rep(cjs,"if(ok){let s2=inp.value.replace(/px|%|°/gi,'').replace(',','.').trim();if(/^[+*/]/.test(s2))s2=ctx.get()+s2;",
+"if(ok){let s2=inp.value.replace(/px|%|°/gi,'').replace(',','.').trim();const tn=p.id==='rotation'?parseTurns(s2):null;if(tn!=null)s2=String(tn);else if(/^[+*/]/.test(s2))s2=ctx.get()+s2;")
+
+# audio (Magnus): Volume is a keyable property (dB) of every layer with sound; audio-only layers never show in the viewer
+cjs=rep(cjs,"const KGROUPS={opacity:['op'],position:['px','py'],scale:['sx','sy'],rotation:['rot'],anchor:['ax','ay']};","const KGROUPS={opacity:['op'],position:['px','py'],scale:['sx','sy'],rotation:['rot'],anchor:['ax','ay'],volume:['vol']};")
+cjs=rep(cjs,"const KLABEL={opacity:'Opacity',position:'Position',scale:'Scale',rotation:'Rotation',anchor:'Anchor'};","const KLABEL={opacity:'Opacity',position:'Position',scale:'Scale',rotation:'Rotation',anchor:'Anchor',volume:'Volume'};")
+cjs=rep(cjs,"const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p];","const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p]??0;")
+cjs=rep(cjs,"rot:L.rot,op:L.op,blend:L.blend,","rot:L.rot,op:L.op,vol:L.vol,blend:L.blend,")
+cjs=rep(cjs,"  if(!sel||!S.outlines)return null; // no handles while outlines are hidden","  if(!sel||!S.outlines||sel.audioOnly)return null; // no handles while outlines are hidden; sound has no place in the picture")
+cjs=rep(cjs,"  if(S.outlines)for(const L of selSet)if(L!==sel){oc.strokeStyle=col.sel;poly(L)}","  if(S.outlines)for(const L of selSet)if(L!==sel&&!L.audioOnly){oc.strokeStyle=col.sel;poly(L)}")
+cjs=rep(cjs,"  if(sel&&S.outlines){\n    oc.strokeStyle=col.sel;poly(sel);","  if(sel&&S.outlines&&!sel.audioOnly){\n    oc.strokeStyle=col.sel;poly(sel);")
+
+# names (Magnus): a layer from the media browser shows its Media name (set in the browser, global) and its Source name
+# (the file) in Properties. The layer name follows the media name until the layer itself is renamed (F2, or double-click
+# the name in Properties): then it is the layer's own.
+cjs=rep(cjs,"  $('layerName').textContent=sel.name;$('layerSub').textContent=`${sel.kind} · ${sel.w} × ${sel.h}`;drawThumb(sel);","""  $('layerName').textContent=sel.name;$('layerSub').textContent=`${sel.kind} · ${sel.w} × ${sel.h}`;drawThumb(sel);
+  {const m=sel.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(sel.mid):null; // Media + Source name under the layer name, kind + size last, values right-aligned (Magnus)
+    const L=sel;lnRows([['Layer',L.name,null,n=>{undo.push({L,multi:[{L,from:{name:L.name},to:{name:n}}],label:'rename'});redo.length=0;L.name=n;L.nameOwn=true;afterLayerEdit()}],...(m?[lnSrc?['Source',m.orig,null,null,()=>{lnSrc=!lnSrc;panelBuild()}]:['Media',m.name,null,typeof CreateMedia.rename==='function'?n=>{CreateMedia.rename(m.id,n);panelBuild()}:null,()=>{lnSrc=!lnSrc;panelBuild()}]]:[]),[L.kind,`${L.w} × ${L.h}`]])}""")
+
+cjs=rep(cjs,"$('layerSub').textContent=`Comp · ${layers.length} layers`;","lnRows([['Comp',comp.name],['Layers',`${layers.length}`]]);")
+cjs=rep(cjs,"\nfunction panelBuild(){","\nlet lnSrc=false; // Ctrl+click the Media row = show the Source (file) name instead, and back (Magnus)\nfunction lnRows(rows){const ln=$('layerName').parentNode;$('layerSub').hidden=true;for(const x of ln.querySelectorAll('.srcname'))x.remove(); // label left, value right (Magnus)\n  for(const [k,v,tip,edit,ctrl] of rows){const r=el('div','srcname'+(rows[0][0]===k?' main':'')),a=el('span'),b=el('span','v'+(edit?' edit':''));a.textContent=k;b.textContent=v;if(tip)b.dataset.tip=tip+': '+v;\n    if(edit)b.addEventListener('dblclick',e=>{e.stopPropagation();const f=el('input','lninput');f.value=v;f.setAttribute('aria-label',k+' name');b.replaceWith(f);f.focus();f.select(); // rename right where the text is (Magnus: no dialog)\n      let done=false;const end=ok=>{if(done)return;done=true;const n=f.value.trim();if(ok&&n&&n!==v)edit(n);else f.replaceWith(b)};\n      f.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter'){ev.preventDefault();end(true)}else if(ev.key==='Escape'){ev.preventDefault();end(false)}});\n      f.addEventListener('blur',()=>end(true));for(const t of ['pointerdown','dblclick'])f.addEventListener(t,ev=>ev.stopPropagation())});\n    if(ctrl)r.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();e.stopPropagation();ctrl()}});\n    r.append(a,b);ln.append(r)}}\nfunction panelBuild(){")
+
+# keys (Magnus 2026-12-20): Tab in ANY panel maximizes it, Tab again goes back to the layout; the viewer's
+# "hide all overlays" moved from Tab to N (over the viewer)
+cjs=rep(cjs,"  if(e.code==='Space'&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();if(!e.repeat&&window.CreateMaximize)CreateMaximize();return}",
+"  if(e.code==='Tab'&&plain&&!e.shiftKey&&!mv&&!drag){e.preventDefault();if(!e.repeat&&window.CreateMaximize)CreateMaximize();return} // Tab = maximize the panel under the pointer / back to the layout\n  if(e.code==='Space'&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();if(!e.repeat&&window.CreateMaximize)CreateMaximize();return}")
+cjs=rep(cjs,"  if(e.code==='Tab'&&plain&&!e.shiftKey){e.preventDefault();if(e.repeat)return;clean=!clean;$('viewerHost').classList.toggle('clean',clean);\n    if(clean)togglePanel(false);tipHide();closeMenu();closeSearch();dirty=true;resize();setDock();return}",
+"  if(e.code==='KeyN'&&plain&&!e.shiftKey){e.preventDefault();if(!e.repeat)cleanToggle();return} // N over the viewer: hide every overlay (was Tab)")
+cjs=rep(cjs,"let clean=false;","let clean=false;function cleanToggle(){clean=!clean;$('viewerHost').classList.toggle('clean',clean);if(clean)togglePanel(false);tipHide();closeMenu();closeSearch();dirty=true;resize();setDock()}")
+cjs=rep(cjs,"{id:'view.clean',name:'Hide UI and overlays',kbd:'Tab',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}))},",
+"{id:'view.clean',name:'Hide UI and overlays',kbd:'N',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>cleanToggle()},{id:'area.maximize',name:'Maximize panel',kbd:'Tab',aliases:['maximize','fullscreen','zoom panel','area','restore'],run:()=>window.CreateMaximize&&CreateMaximize()},")

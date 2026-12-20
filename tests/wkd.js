@@ -1,0 +1,13 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+await pg.evaluate(()=>{const L=__d.layers.find(x=>x.name==='Square');for(const f of [0,20,45,70])__d.setKey(L,'position',f);__d.setT(0)});
+const r=await pg.evaluate(()=>{const e=[...document.querySelectorAll('.tl-bar')].find(b=>b.textContent.includes('Square'));const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(r[0]+200,r[1]);await sl(400);
+const k=async sel=>pg.evaluate(s=>{const e=[...document.querySelectorAll(s)].find(x=>x.dataset.f==='45');const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]},sel);
+let a=await k('.tl-row.sub .tl-key');await pg.mouse.click(a[0],a[1]);await sl(500);console.log('single T',await pg.evaluate(()=>__d.T));
+await pg.mouse.click(a[0],a[1]);await sl(60);await pg.mouse.click(a[0],a[1]);await sl(200);console.log('double sub T',await pg.evaluate(()=>__d.T));
+await pg.evaluate(()=>__d.setT(0));await sl(200);a=await pg.evaluate(()=>{const e=[...document.querySelectorAll('.tl-key.sum')].find(x=>x.dataset.f==='20');const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(a[0],a[1]);await sl(60);await pg.mouse.click(a[0],a[1]);await sl(200);console.log('double bar T',await pg.evaluate(()=>__d.T));
+console.log(errs.join('\n')||'no errors');await b.close()})();

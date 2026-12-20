@@ -1,0 +1,12 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const tl=await pg.evaluate(()=>{const r=document.querySelector('.tl-tracks').getBoundingClientRect();return [r.left,r.top]});
+await pg.mouse.move(tl[0]+300,tl[1]+40);await pg.keyboard.down('Control');await pg.keyboard.press('Space');await pg.keyboard.up('Control');await sl(200);await pg.keyboard.type('interview');await sl(300);await pg.keyboard.press('Enter');await sl(100);
+const x=await pg.evaluate(()=>__d.f2x(10));await pg.mouse.move(x,tl[1]+40,{steps:3});await pg.mouse.click(x,tl[1]+40);await sl(1000);
+const rows=()=>pg.evaluate(()=>[...document.querySelectorAll('.srcname')].map(r=>r.firstChild.textContent+'='+r.lastChild.textContent).join(' | '));console.log(await rows());
+const row=()=>pg.evaluate(()=>{const e=document.querySelectorAll('.srcname')[1].getBoundingClientRect();return [e.left+20,e.top+e.height/2]});
+let r=await row();await pg.keyboard.down('Control');await pg.mouse.click(r[0],r[1]);await pg.keyboard.up('Control');await sl(300);console.log(await rows());
+r=await row();await pg.keyboard.down('Control');await pg.mouse.click(r[0],r[1]);await pg.keyboard.up('Control');await sl(300);console.log(await rows());
+console.log(errs.join('\n')||'no errors');await b.close()})();

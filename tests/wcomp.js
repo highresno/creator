@@ -1,0 +1,11 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const open=async()=>{const r=await pg.evaluate(()=>{const r=document.querySelector('.vh-comp').getBoundingClientRect();return [r.left+20,r.top+r.height/2]});await pg.mouse.click(r[0],r[1]);await sl(300);return pg.evaluate(()=>[...document.querySelectorAll('.menu .mi')].map(m=>m.textContent.trim()).join(' | '))};
+console.log('menu',await open());
+const it=await pg.evaluate(()=>{const m=[...document.querySelectorAll('.menu .mi')].find(x=>x.textContent.includes('Outro'));const r=m.getBoundingClientRect();return [r.left+20,r.top+r.height/2]});
+await pg.mouse.click(it[0],it[1]);await sl(500);
+console.log('now',await pg.evaluate(()=>document.querySelector('.vh-comp').textContent),'layers',await pg.evaluate(()=>__d.layers.length),'end',await pg.evaluate(()=>document.querySelector('[data-k=re] b').textContent));
+console.log('menu',await open());
+console.log(errs.join('\n')||'no errors');await b.close()})();

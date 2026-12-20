@@ -1,0 +1,12 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const m=()=>pg.evaluate(()=>{const b=document.querySelector('.tl-bar').getBoundingClientRect(),n=document.querySelector('.tl-name:not(.sub)').getBoundingClientRect();return {bar:Math.round(b.height),name:Math.round(n.height),z:+__d.tlv.z.toFixed(3)}});
+console.log('start',JSON.stringify(await m()));
+const L=await pg.evaluate(()=>{const L=__d.layers.find(x=>x.name==='Portrait');L.out=9000;return 1});
+const tr=await pg.evaluate(()=>{const r=document.querySelector('.tl-tracks').getBoundingClientRect();return [r.left+500,r.top+80]});await pg.mouse.move(...tr);
+await pg.keyboard.press('Home');await sl(500);console.log('home 6min',JSON.stringify(await m()));
+await pg.screenshot({path:'long.png',clip:{x:0,y:560,width:1600,height:340}});
+for(let i=0;i<20;i++){await pg.mouse.wheel({deltaY:-100});await sl(30)}await sl(300);console.log('zoom in',JSON.stringify(await m()));
+console.log(errs.join('\n')||'no errors');await b.close()})();

@@ -1,0 +1,13 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const vis=()=>pg.evaluate(()=>[...document.querySelectorAll('.area')].filter(a=>!a.hidden).length);
+const tr=await pg.evaluate(()=>{const r=document.querySelector('.tl-tracks').getBoundingClientRect();return [r.left+300,r.top+60]});
+await pg.mouse.move(tr[0],tr[1]);console.log('areas',await vis());await pg.keyboard.press('Tab');await sl(300);console.log('tab timeline',await vis(),await pg.evaluate(()=>document.getElementById('timelineHost').getBoundingClientRect().height|0));
+await pg.keyboard.press('Tab');await sl(300);console.log('tab again',await vis());
+const v=await pg.evaluate(()=>{const r=document.getElementById('viewerHost').getBoundingClientRect();return [r.left+300,r.top+200]});await pg.mouse.move(v[0],v[1]);
+await pg.keyboard.press('KeyN');await sl(200);console.log('N viewer clean',await pg.evaluate(()=>document.getElementById('viewerHost').classList.contains('clean')));
+await pg.keyboard.press('KeyN');await sl(200);console.log('N again',await pg.evaluate(()=>document.getElementById('viewerHost').classList.contains('clean')));
+await pg.keyboard.press('Tab');await sl(300);console.log('tab viewer',await vis());await pg.keyboard.press('Tab');await sl(300);
+console.log(errs.join('\n')||'no errors');await b.close()})();

@@ -1,0 +1,15 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1500);
+const st=()=>pg.evaluate(()=>JSON.stringify(__d.layers[0].keys&&Object.keys(__d.layers[0].keys)));
+await pg.mouse.click(900,450);await sl(300);
+const row=async t=>{const r=await pg.evaluate(t=>{const e=[...document.querySelectorAll('#propsHost *')].find(x=>x.children.length===0&&x.textContent.trim()===t);const r=e.getBoundingClientRect();return [r.left+5,r.top+5]},t);return r};
+let r=await row('Scale');await pg.mouse.click(r[0],r[1],{button:'right'});await sl(300);
+const menu=()=>pg.evaluate(()=>[...document.querySelectorAll('.menu .mi')].map(b=>b.textContent+(b.disabled?'(off)':'')).join(' | '));
+console.log(await menu());
+await pg.evaluate(()=>[...document.querySelectorAll('.menu .mi')].find(b=>/Add keyframe/.test(b.textContent)).click());await sl(300);console.log('keys',await st());
+await pg.mouse.click(r[0],r[1],{button:'right'});await sl(300);console.log(await menu());
+await pg.evaluate(()=>[...document.querySelectorAll('.menu .mi')].find(b=>/Clear keyframes/.test(b.textContent)).click());await sl(300);console.log('cleared',await st());
+await pg.screenshot({path:'ck.png'});
+console.log(errs.join('\n')||'no errors');await b.close()})();

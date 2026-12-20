@@ -1,0 +1,16 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const chip=await pg.evaluate(()=>{const a=document.getElementById('timelineHost').closest('.area');const c=a.querySelector('.chip.cur');const r=c.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(chip[0],chip[1]);await sl(300);
+const it=await pg.evaluate(()=>{const m=[...document.querySelectorAll('.menu button, .c-menu button, [role=menuitem]')].find(x=>/^\s*Media/.test(x.textContent));const r=m.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(it[0],it[1]);await sl(800);
+const R=()=>pg.evaluate(()=>{const s=document.getElementById('mediaHost').shadowRoot;const z=s.getElementById('rzS');const r=z.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+const side=()=>pg.evaluate(()=>{const s=document.getElementById('mediaHost').shadowRoot;const z=s.getElementById('rzS');return Math.round(z.getBoundingClientRect().left-document.getElementById('mediaHost').getBoundingClientRect().left)});
+const both=()=>pg.evaluate(()=>{const s=document.getElementById('mediaHost').shadowRoot;const m=s.getElementById('mb');return 'noside:'+m.classList.contains('noside')+' nodetail:'+m.classList.contains('nodetail')});
+let z=await R();await pg.mouse.move(z[0],z[1]);await pg.mouse.down();await pg.mouse.move(z[0]-600,z[1],{steps:8});await pg.mouse.up();await sl(300);console.log('side closed',await both());
+const mid=await pg.evaluate(()=>{const r=document.getElementById('mediaHost').getBoundingClientRect();return [r.left+r.width*.6,r.top+r.height/2]});
+await pg.mouse.move(mid[0],mid[1]);await pg.keyboard.press('KeyN');await sl(300);console.log('N',await both());
+await pg.keyboard.press('KeyN');await sl(300);console.log('N again',await both());
+console.log(errs.join('\n')||'no errors');await b.close()})();

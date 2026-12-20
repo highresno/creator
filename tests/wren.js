@@ -1,0 +1,10 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const a=await pg.evaluate(()=>{const e=[...document.querySelectorAll('.tl-bar')].find(b=>b.textContent.includes('Square'));const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(a[0],a[1]);await sl(500);
+const v=await pg.evaluate(()=>{const e=document.querySelector('.srcname .v.edit');const r=e.getBoundingClientRect();return [r.right-10,r.top+r.height/2,e.textContent]});console.log('layer value',v[2]);
+await pg.mouse.click(v[0],v[1],{clickCount:2});await sl(300);console.log('input',await pg.evaluate(()=>!!document.querySelector('.lninput')),await pg.evaluate(()=>!!document.querySelector('.dialog,dialog[open]')));await pg.keyboard.type('Box');await pg.keyboard.press('Enter');await sl(400);
+console.log('names',await pg.evaluate(()=>__d.layers.map(L=>L.name).join(',')),await pg.evaluate(()=>document.querySelector('.srcname .v.edit').textContent));
+console.log(errs.join('\n')||'no errors');await b.close()})();

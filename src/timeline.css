@@ -1,0 +1,221 @@
+/* timeline editor */
+#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:6px;--tl-sel-w:2px;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:32%;--tl-val-w:64px;--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
+.tl{display:flex;flex-direction:column}
+#timelineHost{--tl-z:1}
+.tl-head{display:flex;height:var(--control-h);flex:none;border-bottom:var(--hairline) solid var(--border)}
+.tl-tc{width:var(--tl-name-w);flex:none;display:flex;align-items:center;padding:0 var(--space-3);font:var(--num-font);color:var(--text);font-variant-numeric:tabular-nums}
+.tl-ruler{flex:1;min-width:0;height:100%;display:block;cursor:var(--cur-ew-resize,ew-resize)}
+.tl-rows{flex:1;min-height:0;display:flex;overflow:hidden;position:relative}
+.tl-names{width:var(--tl-name-w);flex:none;border-right:var(--hairline) solid var(--border);position:relative;overflow:hidden;background:var(--canvas-board)}
+.tl-name{position:absolute;left:0;right:0;box-sizing:border-box;border-bottom:var(--hairline) solid var(--border);background:var(--surface);display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-2);font-size:var(--text-sm);color:var(--text-muted);cursor:default;white-space:nowrap;overflow:hidden}
+.tl-name span{overflow:hidden;text-overflow:ellipsis}
+.tl-name:hover{color:var(--text)}
+.tl-name.on{color:var(--text);background:var(--surface-raised)}
+.tl-th{width:16px;height:16px;flex:none;display:block}
+.tl-tracks{flex:1;min-width:0;position:relative;background:var(--canvas-board)}
+.tl-row{position:absolute;left:0;right:0;box-sizing:border-box;border-bottom:var(--hairline) solid var(--border);background:var(--surface)}
+.tl-row.empty,.tl-name.empty{background:transparent;border-bottom-color:var(--track-empty-line)}
+.tl-name.empty{color:var(--text-faint);opacity:var(--track-empty-opacity)}
+.tl-name.drop{outline:var(--hairline) solid var(--text-muted);outline-offset:calc(var(--hairline) * -1)}
+.tl-div{position:absolute;left:0;right:0;background:var(--border)}
+.tl-bar{position:absolute;top:calc(3px * var(--tl-z));bottom:calc(3px * var(--tl-z));overflow:visible;display:flex;align-items:center;background:var(--surface-raised);border:var(--hairline) solid var(--border-control);cursor:var(--cur-grab,grab)}
+.tl-bar[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),var(--surface-raised));border-color:color-mix(in srgb,var(--lc) var(--label-edge),var(--surface-raised))}
+.tl-bn{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:calc(var(--space-2) * var(--tl-z));padding:0 calc(var(--space-1) * var(--tl-z));line-height:1.25;font-size:calc(var(--text-xs) * var(--tl-z));color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none}
+.tl-bn span{overflow:hidden;text-overflow:ellipsis;line-height:1.25} /* relative, so zoomed-in text is never cut (Magnus) */
+.tl-bn .tl-th{width:calc(var(--tl-th) * var(--tl-z));height:calc(var(--tl-th) * var(--tl-z))}
+.tl-lc{width:3px;align-self:stretch;margin:4px 0;flex:none;background:var(--lc,transparent)}
+.tl-ins{position:absolute;left:0;right:0;height:2px;margin-top:-1px;background:var(--text-muted);pointer-events:none}
+.tl-names{position:relative}
+.tl-bar:hover{background:var(--surface-overlay)}
+.tl-bar.on{background:var(--accent-tint);border-color:var(--accent-edge)}
+.tl-bar.on[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),var(--surface-raised));border-color:var(--selection)}
+.tl-trim{position:absolute;top:0;bottom:0;width:6px;cursor:var(--cur-ew-resize,ew-resize)}
+.tl-trim.l{left:-1px}.tl-trim.r{right:-1px}
+.tl-zero{position:absolute;top:0;bottom:0;left:0;width:var(--hairline);background:repeating-linear-gradient(to bottom,var(--zero-line) 0 var(--zero-dash),transparent var(--zero-dash) calc(var(--zero-dash) * 2));pointer-events:none;z-index:3}
+.tl-ph{position:absolute;top:0;bottom:0;left:0;width:1px;background:var(--playhead);pointer-events:none;z-index:4}
+#timelineHost{display:flex;flex-direction:column}
+body.tl-drag,body.tl-drag *{cursor:var(--cur-grabbing,grabbing)!important}
+
+.tl-key{--k:calc(var(--tl-key) * var(--tl-z));position:absolute;top:50%;width:var(--k);height:var(--k);margin:calc(var(--k) / -2) 0 0 calc(var(--k) / -2);transform:rotate(45deg);background:var(--text-muted);border:var(--hairline) solid var(--surface);cursor:pointer;z-index:1}
+.tl-key:hover{background:var(--text)}
+.tl-key{background:color-mix(in srgb,var(--key) 45%,var(--surface-raised))}
+.tl-key.on{background:var(--key)}
+.tl-key.now{outline:var(--hairline) solid var(--text);outline-offset:1px}
+
+.tl-tools{--tl-rec:11px;--tl-range-w:92px;display:flex;align-items:center;gap:var(--space-2);margin-right:var(--space-1);cursor:default}
+.tl-ak{width:var(--control-h-sm);height:var(--control-h-sm);display:grid;place-items:center;border:0;border-radius:var(--radius-control);background:transparent;cursor:pointer}
+.tl-ak i{display:block;box-sizing:border-box;width:var(--tl-rec);height:var(--tl-rec);border-radius:var(--radius-pill);border:1.5px solid var(--text-muted)}
+.tl-ak:hover{background:var(--surface-raised)}
+.tl-ak.on{background:color-mix(in srgb,var(--record) 16%,transparent)}
+.tl-ak.on i{background:var(--record);border-color:var(--record)}
+.tl-range{display:flex;gap:2px}
+.tl-rf{height:var(--control-h-sm);min-width:var(--tl-range-w);display:flex;align-items:center;gap:var(--space-3);padding:0 var(--space-2);background:var(--surface-raised);font-size:var(--text-sm);color:var(--text-muted);cursor:var(--cur-ew-resize,ew-resize);user-select:none}
+.tl-rf:first-child{border-radius:var(--radius-control) 0 0 var(--radius-control)}
+.tl-rf:last-child{border-radius:0 var(--radius-control) var(--radius-control) 0}
+.tl-rf:hover{background:var(--surface-overlay)}
+.tl-rf b{flex:1;text-align:right;font:var(--num-font);font-variant-numeric:tabular-nums;color:var(--text);outline:none}
+.tl-rf.edit{cursor:text;box-shadow:none;outline:var(--hairline) solid var(--accent)}
+.tl-rf.edit b{user-select:text}
+.tl-out{position:absolute;top:0;bottom:0;background:var(--frame-dim);pointer-events:none;z-index:2}
+
+/* keyframed properties under a track: thin, compact */
+.tl-name.sub{padding-left:calc(var(--space-2) * 3 + var(--tl-cv) + 3px);font-size:var(--text-xs);color:var(--text-muted)}
+.tl-row.sub{background:var(--surface)}
+.tl-row.sub .tl-key{--tl-key:7px}
+.tl-cv{width:var(--tl-cv);height:var(--tl-cv);padding:0;margin:0;border:0;background:none;color:var(--text-muted);display:grid;place-items:center;cursor:pointer;flex:none;border-radius:var(--radius-key)}
+.tl-cv:hover{color:var(--text);background:var(--surface-overlay)}
+.tl-cv svg{width:var(--tl-cv);height:var(--tl-cv)}
+.tl-cv.none{visibility:hidden}
+.tl-ca{width:var(--control-h-sm);height:var(--control-h-sm);display:grid;place-items:center;border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-muted);cursor:pointer}
+.tl-ca:hover{background:var(--surface-raised);color:var(--text)}
+.tl-ca svg{width:var(--icon);height:var(--icon)}
+.tl-key.out{background:color-mix(in srgb,var(--key-out) 60%,var(--surface-raised))}
+.tl-key.out.on{background:var(--key-out)} /* a key outside its layer's in..out (Magnus) */
+body.tl-pan,body.tl-pan *{cursor:var(--cur-grabbing,grabbing)!important}
+.tl-tracks{overflow:hidden}
+
+/* play range handles: a bracket at Start (tab right) and End (tab left) on the ruler */
+.tl-head{position:relative;z-index:3;background:var(--surface)}
+.tl-rh{position:absolute;top:0;bottom:0;left:var(--tl-name-w);right:0;pointer-events:none;overflow:hidden}
+.tl-rg{position:absolute;top:0;bottom:0;width:var(--tl-rg-hit);margin-left:calc(var(--tl-rg-hit) / -2);pointer-events:auto;cursor:var(--cur-ew-resize,ew-resize)}
+.tl-rg::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:var(--hairline);margin-left:calc(var(--hairline) * -1);border-left:calc(var(--hairline) * 2) solid var(--text-muted)}
+.tl-rg::after{content:"";position:absolute;top:0;left:50%;width:var(--tl-rg-tab);height:var(--tl-rg-tab);background:var(--text-muted)}
+.tl-rg[data-k=re]::after{left:auto;right:50%}
+.tl-rg:hover::before,.tl-rg:hover::after,body.tl-rgd .tl-rg::before,body.tl-rgd .tl-rg::after{border-color:var(--text);background:var(--text)}
+.tl-rg:hover::before,body.tl-rgd .tl-rg::before{background:none}
+body.tl-rgd,body.tl-rgd *{cursor:var(--cur-ew-resize,ew-resize)!important}
+/* box select (a drag in the tracks always draws one; Magnus) */
+.tl-box{position:absolute;border:var(--hairline) dashed var(--text-muted);pointer-events:none;z-index:5}
+/* timecode cell: timecode, then the frame number (Magnus: both) */
+.tl-tc{justify-content:space-between;gap:var(--space-2)}
+.tl-tc b{font:inherit;color:var(--text)}
+.tl-tc i{font:inherit;font-style:normal;color:var(--text-muted)}
+.tl-tc i{cursor:var(--cur-ew-resize,ew-resize);padding:0 var(--space-1);border-radius:var(--radius-control);user-select:none}
+.tl-tc i:hover{background:var(--surface-raised);color:var(--text)}
+.tl-tc i.edit{cursor:text;user-select:text;outline:var(--hairline) solid var(--accent);color:var(--text)}
+body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
+/* property search in the header: a small field, search icon only (no hint text) */
+.tl-q{--tl-q-w:110px;--tl-q-icon:14px;height:var(--control-h-sm);width:var(--tl-q-w);display:flex;align-items:center;gap:var(--space-1);padding:0 var(--space-2);background:var(--surface-raised);border-radius:var(--radius-control);color:var(--text-muted);cursor:text}
+.tl-q svg{width:var(--tl-q-icon);height:var(--tl-q-icon);flex:none}
+.tl-q input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:var(--text-sm);font-family:var(--font-sans);padding:0}
+.tl-q:focus-within{outline:var(--hairline) solid var(--accent)}
+.tl-bar.dim{opacity:var(--search-miss-opacity);filter:grayscale(1)} /* clips the search does not hit recede hard (Magnus) */
+
+/* AE property controls (stopwatch, name, keyframe navigator) and the track switches (eye, lock, pin): ONE small
+   icon button for the timeline (--tl-btn, --tl-btn-icon), same look as the system's icon buttons: muted glyph,
+   hover = overlay tile, a switch that is ON (hidden, locked, pinned) = accent tint like c-iconbtn[aria-pressed] */
+.tl-name.sub{padding-left:var(--space-2);padding-right:var(--space-2)}
+.tl-name{padding-right:var(--space-2)}
+.tl-pc{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0}
+.tl-pc>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-nav,.tl-tb{display:flex;align-items:center;gap:var(--space-1);flex:none}
+.tl-pb{width:var(--tl-btn);height:var(--tl-btn);padding:0;margin:0;border:var(--hairline) solid transparent;box-sizing:border-box;background:none;color:var(--text-muted);display:grid;place-items:center;cursor:pointer;flex:none;border-radius:var(--radius-control)}
+.tl-pb svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
+.tl-pb:hover:not(:disabled){color:var(--text);background:var(--tile-bg-hover)}
+.tl-pb:disabled{opacity:var(--track-empty-opacity);cursor:default}
+.tl-pb[aria-pressed=true]{color:var(--accent);background:var(--accent-tint);border-color:var(--accent-edge)}
+.tl-pb.sw.on{color:var(--key)}
+.tl-pb.kd i{width:calc(var(--tl-btn-icon) * .6);height:calc(var(--tl-btn-icon) * .6);transform:rotate(45deg);border:var(--hairline) solid currentColor;box-sizing:border-box}
+.tl-pb.kd.on i{background:var(--key);border-color:var(--key)}
+.tl-name>span{flex:1;min-width:0}
+.tl-bar.hid{opacity:var(--track-empty-opacity)}
+.tl-bar.lk{cursor:default}
+.tl-bar.lk .tl-trim{display:none}
+.tl-nw{position:absolute;top:0;bottom:0;left:var(--tl-name-w);width:var(--space-2);transform:translateX(-50%);cursor:var(--cur-col-resize,col-resize);z-index:6}
+.tl-nw:hover,.tl-nw.on{background:linear-gradient(var(--text-muted),var(--text-muted)) center/var(--hairline) 100% no-repeat}
+
+/* Q tool list (generic, like Imagine's): popover centred on the panel */
+.tlist{position:fixed;z-index:60;padding:var(--space-2);display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+.tlist-q{width:100%;box-sizing:border-box}
+.tlist-cols{display:flex;gap:var(--space-4);align-items:flex-start}
+.tlist-col{display:flex;flex-direction:column;min-width:calc(var(--p-z-36) * 5)}
+.tlist-head{font:600 var(--text-xs)/1 var(--font-sans);color:var(--accent);padding:var(--space-2) var(--space-1) var(--space-1)}
+.tlist-line{height:var(--hairline);background:var(--border);margin:var(--space-1)}
+.tlist-row{display:flex;align-items:center;gap:var(--space-2);height:var(--control-h-sm);padding:0 var(--space-1);border:var(--hairline) solid transparent;border-radius:var(--radius-control);background:none;color:var(--text);font:var(--text-sm)/1 var(--font-sans);cursor:pointer;text-align:left}
+.tlist-row svg{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round;flex:none;color:var(--text-muted)}
+.tlist-row span{flex:1;white-space:nowrap}
+.tlist-row:hover{background:var(--surface-overlay)}
+.tlist-row.on{background:var(--accent-tint);border-color:var(--accent-edge)}
+.tlist-row.on span{color:var(--accent)}.tlist-row.on svg{color:var(--text)}
+.tlist-row.sel:not(.on){border-color:var(--text-faint)}
+.tlist-row.miss{opacity:.3}
+/* timeline tools */
+.tl-toolbtn{color:var(--text)}
+.tl-cut{position:fixed;display:none;width:var(--hairline);background:var(--text);pointer-events:none;z-index:40}
+.tl-tracks[data-tool=razor] .tl-bar{cursor:crosshair}
+.tl-tracks[data-tool=ripple] .tl-bar,.tl-tracks[data-tool=roll] .tl-bar{cursor:var(--cur-col-resize,col-resize)}
+.tl-tracks[data-tool=slide] .tl-bar{cursor:var(--cur-ew-resize,ew-resize)}
+.tl-tracks[data-tool=track]{cursor:e-resize}
+.tl-tracks:not([data-tool=select]) .tl-trim{pointer-events:none}
+.tl-tools,.tl-search{--tl-btn:var(--p-z-24);--tl-btn-icon:var(--icon)}
+.tl-snapline{position:fixed;display:none;width:var(--hairline);background:var(--accent);pointer-events:none;z-index:41}
+.tl-ghost{position:fixed;display:none;align-items:center;padding:0 var(--space-2);overflow:hidden;white-space:nowrap;font-size:var(--text-sm);color:var(--text);background:var(--accent-tint);border:var(--hairline) dashed var(--accent);pointer-events:none;z-index:41}
+.tl-name.tc,.tl-row.tc{background:color-mix(in srgb,var(--tc) var(--track-color-fill),var(--surface))}
+.tl-name.tc.on{background:color-mix(in srgb,var(--tc) var(--track-color-fill),var(--surface-raised))}
+/* viewer header: comp picker + view buttons (Magnus) */
+.vh-comp{height:var(--control-h-sm);display:flex;align-items:baseline;gap:var(--space-2);padding:0 var(--space-2);margin-left:var(--space-1);border:var(--hairline) solid transparent;border-radius:var(--radius-control);background:none;color:var(--text);font:500 var(--text-sm)/var(--control-h-sm) var(--font-sans);cursor:pointer;white-space:nowrap;flex:none}
+.vh-comp:hover{background:var(--surface-raised)}
+.vh-comp .mono{color:var(--text-muted);font:var(--num-font);font-size:var(--text-xs)}
+.vh-comp svg{width:var(--tl-btn-icon,14px);height:var(--tl-btn-icon,14px);align-self:center;color:var(--text-muted)}
+.ahead #compbar{position:static;transform:none!important;flex-direction:row;gap:2px;opacity:1;pointer-events:auto}
+.ahead #compbar .c-iconbtn{width:var(--control-h-sm);height:var(--control-h-sm);background:none;border-color:transparent;color:var(--text-muted)}
+.ahead #compbar .c-iconbtn:hover{color:var(--text);background:var(--surface-raised)}
+.ahead #compbar .c-iconbtn[aria-pressed=true]{color:var(--accent);background:var(--accent-tint);border-color:var(--accent-edge)}
+.ahead #compbar .c-iconbtn svg{width:var(--icon);height:var(--icon)}
+#complabel{display:none}
+.tl-wave{position:absolute;top:var(--hairline);bottom:var(--hairline);background:var(--surface-raised);border:var(--hairline) solid var(--border-control);box-sizing:border-box;overflow:hidden}
+.tl-rn{width:100%;min-width:0;height:calc(100% - 4px);padding:0 var(--space-1);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:inherit;outline:none}
+.tl-wave.in{inset:0;border:0;background:none;opacity:.5;pointer-events:none}
+.tl-bar .tl-bn{position:relative}
+
+/* the keys on a clip only mark that keys are there (Magnus): smaller, grey, quiet; the coloured keys live in the property rows */
+.tl-bar .tl-key.sum{--tl-key:var(--tl-key-sum);background:color-mix(in srgb,var(--text-muted) 55%,var(--surface-raised));border-color:transparent}
+.tl-bar .tl-key.sum:hover{background:var(--text-muted)}
+.tl-bar .tl-key.sum.on{background:var(--text)}
+
+/* keyframe rows: the track colour, faded (Magnus) */
+.tl-name.sub.tc,.tl-row.sub.tc{background:color-mix(in srgb,var(--tc) var(--track-color-sub-fill),var(--surface))}
+/* value fields on a keyframe row: compact Blender fields, mono, right-aligned */
+.tl-pc .nf.tl-val{height:calc(var(--tl-sub) - 4px);width:var(--tl-val-w);min-width:var(--tl-val-min);flex:0 1 auto;overflow:hidden;display:flex;align-items:center;justify-content:flex-end;gap:2px;padding:0 var(--space-1);box-sizing:border-box;font:var(--num-font);font-size:var(--text-xs);color:var(--text);background:var(--surface-raised)}
+.tl-pc .nf.tl-val .unit{font-size:var(--text-xs)}
+.tl-pc .nf.tl-val input{position:absolute;inset:0;width:100%;box-sizing:border-box;border:0;outline:0;background:transparent;color:var(--text);font:inherit;text-align:right;padding:0 var(--space-1)}
+.tl-pc .nf.tl-val.k{background-color:color-mix(in srgb,var(--key) var(--key-fill),var(--surface-raised))} /* on a key: yellow like Properties */
+.tl-pc .nf.tl-val.drag .val{color:var(--accent)}
+.tl-pc>span{min-width:var(--tl-label-min)}
+.tl-pc .tl-nav{flex:none}
+/* clip mode button (left of Auto keying) */
+.tl-solov,.tl-solo{width:var(--control-h-sm);height:var(--control-h-sm);display:grid;place-items:center;border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-muted);cursor:pointer}
+.tl-solov svg,.tl-solo svg svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon);fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.tl-solov:hover,.tl-solo:hover:hover{background:var(--surface-raised);color:var(--text)}
+.tl-solov.on,.tl-solo{background:var(--accent-tint);color:var(--accent)}
+/* selection must read at a glance (Magnus): selected clips get a strong accent fill and a 2px accent edge,
+   the active one a light edge; their track headers get an accent strip */
+.tl-bar.on{background:color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised));border-color:transparent;outline:var(--tl-sel-w) solid var(--selection);outline-offset:calc(var(--tl-sel-w) * -1);z-index:1}
+.tl-bar.on[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised)));border-color:transparent}
+.tl-bar.on.act{outline-color:var(--text)}
+.tl-bar.on .tl-bn{color:var(--text)}
+.tl-name.on:not(.sub){color:var(--text);background:color-mix(in srgb,var(--selection) 18%,var(--surface-raised));box-sizing:border-box;border-left:var(--tl-sel-w) solid var(--selection)}
+/* trim ends (Magnus, like Premiere): nearing an end with the pointer lights it up smoothly, a bracket + a soft fade inward,
+   so you see a drag there trims instead of moving the clip */
+.tl-trim{width:var(--tl-trim-hit);z-index:2}
+.tl-trim::before,.tl-trim::after{content:'';position:absolute;top:0;bottom:0;pointer-events:none;opacity:0;transition:opacity var(--duration-micro) ease-out}
+.tl-trim.l::before{left:1px;width:var(--tl-trim-bar);background:var(--selection)}
+.tl-trim.r::before{right:1px;width:var(--tl-trim-bar);background:var(--selection)}
+.tl-trim.l::after{left:1px;width:var(--tl-trim-glow);background:linear-gradient(to right,color-mix(in srgb,var(--selection) 45%,transparent),transparent)}
+.tl-trim.r::after{right:1px;width:var(--tl-trim-glow);background:linear-gradient(to left,color-mix(in srgb,var(--selection) 45%,transparent),transparent)}
+.tl-trim:hover::before,.tl-trim:hover::after,body.tl-trimming .tl-trim.hot::before,body.tl-trimming .tl-trim.hot::after{opacity:1}
+.tl-solo[hidden]{display:none}
+.tl-solov[hidden]{display:none}
+/* Properties: media name + source name of a layer from the media browser */
+.lname .srcname{display:flex;gap:var(--space-2);min-width:0}
+.layer:has(.srcname){align-items:flex-start}
+#layerName{display:none}
+.lname{padding-top:0}
+.lname .srcname.main span{font-family:var(--font-sans);font-weight:500;font-size:var(--text-md);line-height:18px}
+.lname .srcname.main{padding-bottom:var(--space-1);margin-bottom:var(--space-1);border-bottom:var(--hairline) solid var(--border)}
+.lname .lninput{flex:1;min-width:0;text-align:right;font:inherit;color:var(--text);background:var(--surface-raised);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);padding:0 var(--space-1);outline:none}
+.lname .srcname.main .lninput{font-family:var(--font-sans);font-weight:500;font-size:var(--text-md);line-height:18px}
+.lname .srcname:not(.main) .lninput{font:var(--text-xs)/16px var(--font-mono)}
+.lname .srcname .v.edit{color:var(--text)}
+.lname .srcname .v{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-search{display:flex;align-items:center;gap:var(--space-1)}

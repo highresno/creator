@@ -1,0 +1,21 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1500);
+const sel=()=>pg.evaluate(()=>[...__d.selSet].map(L=>L.name).join()||'-');
+const tb=async(tr,i)=>{const r=await pg.$eval(`.tl-name[data-track="${tr}"] .tl-tb .tl-pb:nth-child(${i})`,e=>{const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});await pg.mouse.click(r[0],r[1]);await sl(300)};
+const bars=async()=>pg.$$eval('.tl-bar',x=>x.map(b=>{const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2,b.textContent]}));
+await pg.keyboard.press('Escape');await sl(200);
+await tb(0,1);await pg.mouse.click(900,450);await sl(300);console.log('V1 hidden, click viewer centre ->',await sel());
+await pg.screenshot({path:'tb1.png'});
+await tb(0,1);await pg.keyboard.press('Escape');
+await tb(1,2);let bs=await bars();const sq=bs.find(x=>x[2]=='Square');await pg.mouse.click(sq[0],sq[1]);await sl(300);console.log('V2 locked, click Square ->',await sel());
+await tb(1,2);
+// pin V1: key portrait, deselect, rows stay
+await pg.mouse.click(900,450);await sl(200);await pg.mouse.move(800,800);await pg.keyboard.press('KeyS');await sl(200);
+await pg.$eval('.tl-name.sub .sw',e=>e.click());await sl(200);await pg.keyboard.press('Escape');await sl(100);await pg.mouse.click(1200,690);await sl(300);
+const subs=()=>pg.evaluate(()=>document.querySelectorAll('.tl-name.sub').length);
+console.log('no pin, deselected rows=',await subs(),await sel());
+await tb(0,3);console.log('pinned rows=',await subs());
+await pg.screenshot({path:'tb2.png',clip:{x:0,y:620,width:700,height:200}});
+console.log(errs.join('\n')||'no errors');await b.close()})();

@@ -1,0 +1,16 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1500);
+const st=()=>pg.evaluate(()=>{const L=__d.layers.find(l=>l.name=='Square');return JSON.stringify(L.keys)});
+const bars=await pg.$$eval('.tl-bar',x=>x.map(b=>{const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2,b.textContent]}));
+const sq=bars.find(x=>x[2]=='Square');await pg.mouse.click(sq[0],sq[1]);await sl(200);await pg.mouse.move(800,800);await pg.keyboard.press('KeyP');await sl(200);
+await pg.$eval('.tl-name.sub .sw',e=>e.click());await sl(200);await pg.evaluate(()=>__d.setT(50));await sl(200);await pg.$eval('.tl-name.sub .kd',e=>e.click());await sl(200);
+await pg.evaluate(()=>__d.setT(80));await sl(200);await pg.$eval('.tl-name.sub .kd',e=>e.click());await sl(300);console.log('keys',await st());
+let k=await pg.$$eval('.tl-row.sub .tl-key',x=>x.map(d=>{const r=d.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,d.dataset.f]}));
+const k50=k.find(x=>x[2]=='50');await pg.mouse.click(k50[0],k50[1]);await sl(200);await pg.mouse.move(800,850);await pg.keyboard.press('KeyX');await sl(300);console.log('X on 50',await st());
+k=await pg.$$eval('.tl-row.sub .tl-key',x=>x.map(d=>{const r=d.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,d.dataset.f]}));
+await pg.mouse.click(k[0][0],k[0][1]);await pg.keyboard.down('Control');await pg.mouse.click(k[1][0],k[1][1]);await pg.keyboard.up('Control');await sl(200);
+await pg.keyboard.press('Delete');await sl(300);console.log('Del both',await st());
+await pg.keyboard.down('Control');await pg.keyboard.press('KeyZ');await pg.keyboard.up('Control');await sl(300);console.log('undo',await st());
+console.log(errs.join('\n')||'no errors');await b.close()})();

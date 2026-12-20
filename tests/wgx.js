@@ -1,0 +1,11 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/index.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1500);
+const bars=()=>pg.$$eval('.tl-bar',x=>x.map(b=>{const r=b.getBoundingClientRect();return b.textContent+'@'+Math.round(r.left)+','+Math.round(r.top)}).join(' '));
+const sq=await pg.$$eval('.tl-bar',x=>x.map(b=>{const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2,b.textContent]}).find(x=>x[2]==='Square'));
+await pg.mouse.click(sq[0],sq[1]);console.log('start',await bars());
+const G=async(keys,dx,dy)=>{await pg.mouse.move(sq[0],sq[1]);await pg.keyboard.press('KeyG');for(const k of keys)await pg.keyboard.press(k);await pg.mouse.move(sq[0]+dx,sq[1]+dy,{steps:5});await sl(50);console.log(' readout',await pg.$eval('.tl-tc',e=>e.textContent));await pg.keyboard.press('Enter');await sl(150);console.log(keys.join('+')||'free',await bars());await pg.keyboard.down('Control');await pg.keyboard.press('KeyZ');await pg.keyboard.up('Control');await sl(100)};
+await G(['KeyX'],-100,-50);await G(['KeyY'],100,-50);await G(['Minus','Digit1','Digit0'],0,0);await G(['KeyY','Digit2'],0,0);
+await pg.mouse.move(sq[0],sq[1]);await pg.keyboard.press('KeyG');await pg.mouse.move(sq[0]+100,sq[1],{steps:3});await pg.keyboard.press('Escape');await sl(100);console.log('esc',await bars());
+console.log(errs.join('\n')||'no errors');await b.close()})();

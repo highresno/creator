@@ -1,0 +1,10 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/index.html',{waitUntil:'networkidle0'});await sl(1500);
+await pg.click('.lchip');await sl(300);
+await pg.keyboard.press('KeyG');await pg.screenshot({path:'/tmp/t/lm.png',clip:{x:0,y:0,width:800,height:420}});
+const items=await pg.$$('.c-menu .c-menuitem');await items[1].click();await sl(500);
+console.log('now',await pg.$eval('.lchip',e=>e.textContent));
+await pg.screenshot({path:'/tmp/t/lm2.png',clip:{x:0,y:0,width:1600,height:140}});
+console.log(errs.join('\n')||'no errors');await b.close()})();

@@ -1,0 +1,12 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/index.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1500);
+await pg.mouse.click(900,450);await sl(100);await pg.mouse.move(500,300);await pg.keyboard.press('KeyI');await sl(100);await pg.evaluate(()=>[...document.querySelectorAll('.menu .mi')].find(x=>/Position/.test(x.textContent)).click());await sl(100);
+const ru=await pg.$eval('.tl-ruler',e=>{const r=e.getBoundingClientRect();return [r.left,r.top+r.height/2,r.width]});
+await pg.mouse.click(ru[0]+ru[2]*.5,ru[1]);await sl(100);
+await pg.mouse.move(600,400);await pg.keyboard.press('KeyG');await pg.mouse.move(700,400,{steps:4});await pg.mouse.click(700,400);await sl(150);
+console.log('keys after G (off)',await pg.$$eval('.tl-key',x=>x.map(k=>k.dataset.f).join(',')));
+await pg.click('.tl-ak');await sl(50);await pg.mouse.move(600,400);await pg.keyboard.press('KeyG');await pg.mouse.move(650,400,{steps:4});await pg.mouse.click(650,400);await sl(150);
+console.log('keys after G (on)',await pg.$$eval('.tl-key',x=>x.map(k=>k.dataset.f).join(',')));
+console.log(errs.join('\n')||'no errors');await b.close()})();

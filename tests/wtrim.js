@@ -1,0 +1,11 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const r=await pg.evaluate(()=>{const e=[...document.querySelectorAll('.tl-bar')].find(b=>b.textContent.includes('Square'));const r=e.getBoundingClientRect();return [r.right-3,r.top+r.height/2]});
+await pg.mouse.move(r[0],r[1]);await sl(300);
+await pg.screenshot({path:'trim.png',clip:{x:r[0]-200,y:r[1]-40,width:400,height:80}});
+const L0=await pg.evaluate(()=>__d.layers.find(x=>x.name==='Square').out);
+await pg.mouse.down();await pg.mouse.move(r[0]-60,r[1],{steps:5});await pg.mouse.up();await sl(200);
+console.log('out',L0,'->',await pg.evaluate(()=>__d.layers.find(x=>x.name==='Square').out));
+console.log(errs.join('\n')||'no errors');await b.close()})();

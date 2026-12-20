@@ -1,0 +1,10 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1500);
+const st=()=>pg.evaluate(()=>'show='+__d.tlShow+' sel='+[...__d.selSet].map(L=>L.name));
+await pg.mouse.click(900,450);await sl(200);await pg.mouse.move(800,800);await pg.keyboard.press('KeyS');await sl(200);console.log('S',await st());
+await sl(500);console.log('still',await st());
+const bar=await pg.$$eval('.tl-bar',x=>x.map(b=>{const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2,b.textContent]}));
+const sq=bar.find(x=>x[2]=='Square');await pg.mouse.click(sq[0],sq[1]);await sl(300);console.log('other clip',await st());
+console.log(errs.join('\n')||'no errors');await b.close()})();

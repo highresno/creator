@@ -1,0 +1,10 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900,deviceScaleFactor:2});
+await pg.goto('http://localhost:8766/index.html',{waitUntil:'networkidle0'});await sl(1500);
+const d=await pg.$$eval('.dv',x=>x.map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height,e.className,e.innerHTML.slice(0,80)]}));console.log(d);
+await pg.screenshot({path:'d0.png',clip:{x:1190,y:250,width:50,height:200}});
+const v=d.find(x=>x[2]<x[3]);await pg.mouse.move(v[0]+v[2]/2,v[1]+v[3]/2);await sl(500);
+await pg.screenshot({path:'d1.png',clip:{x:1150,y:v[1]+v[3]/2-100,width:120,height:200}});
+console.log(await pg.evaluate(()=>{const e=document.elementFromPoint(1213,330);return e&&(e.id+'.'+e.className)}));
+await b.close()})();

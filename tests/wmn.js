@@ -1,0 +1,15 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const chip=await pg.evaluate(()=>{const a=document.getElementById('timelineHost').closest('.area');const c=a.querySelector('.chip.cur');const r=c.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(chip[0],chip[1]);await sl(300);
+const it=await pg.evaluate(()=>{const m=[...document.querySelectorAll('.menu button, .c-menu button')].find(x=>/^\s*Media/.test(x.textContent));const r=m.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(it[0],it[1]);await sl(800);
+const st=()=>pg.evaluate(()=>{const m=document.getElementById('mediaHost').shadowRoot.getElementById('mb');return m.className});
+console.log('before',await st());
+const r=await pg.evaluate(()=>{const r=document.getElementById('mediaHost').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.move(r[0],r[1]);await pg.keyboard.press('KeyN');await sl(300);console.log('after N',await st());
+await pg.keyboard.press('KeyN');await sl(300);console.log('after N2',await st());
+await pg.screenshot({path:'mbh.png',clip:{x:0,y:620,width:1600,height:60}});
+console.log(errs.join('\n')||'no errors');await b.close()})();

@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create · Layouts v1</title>
+<meta name="claude:search" content="A dark prototype of a Blender-style panel layout system for a video and effects app. Areas can be split and joined from their corners, swapped, resized, docked by dragging headers onto a compass, floated as windows, and set to any editor. Layouts are saved as plain data and switched like workspaces.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600&family=Google+Sans+Code:wght@400;500&display=swap">
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="stylesheet" href="shared/components.css">
+<style>
+/* Create layouts v1: Blender-style areas. Layout only; every value comes from shared/tokens.css. */
+:root{--bar:calc(var(--tile) + var(--space-2))}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+svg{display:block}
+[hidden]{display:none!important}
+
+/* ---------- top bar: layouts (workspaces) ---------- */
+.top{height:var(--bar);flex:none;display:flex;align-items:center;gap:var(--space-1);padding:0 var(--space-2)}
+.brand{font-weight:600;font-size:var(--text-md);padding:0 var(--space-3) 0 var(--space-1);color:var(--text)}
+.ltabs{display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.ltab{height:var(--control-h);padding:0 var(--space-3);border:var(--hairline) solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--text-muted);
+  font:500 var(--text-sm)/1 var(--font-sans);cursor:pointer;display:inline-flex;align-items:center;gap:var(--space-2);white-space:nowrap;flex:none}
+.ltab:hover{color:var(--text);background:var(--surface)}
+.ltab[aria-selected=true]{color:var(--text);background:var(--surface-raised);border-color:var(--border)}
+.ltab .dirty{width:6px;height:6px;border-radius:50%;background:var(--text-muted)}
+.ltab input{width:120px;height:var(--control-h-sm);padding:0 var(--space-2);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:500 var(--text-sm)/1 var(--font-sans);outline:none}
+.sp{flex:1}
+.lbl{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-sm);color:var(--text-muted);padding:0 var(--space-2)}
+.vsep{width:var(--hairline);height:var(--control-h-sm);background:var(--border);margin:0 var(--space-1)}
+
+/* ---------- workspace ---------- */
+#ws{position:relative;flex:1;min-height:0;margin:0 var(--area-gap)}
+.area{position:absolute;display:flex;flex-direction:column;background:var(--surface);border:var(--hairline) solid var(--border);border-radius:var(--radius-panel);overflow:hidden}
+.area.hot{border-color:var(--border-control)}
+.area.infloat{border-color:var(--border)}
+.ahead{height:var(--area-header-h);flex:none;display:flex;align-items:center;gap:2px;padding:0 var(--space-1);border-bottom:var(--hairline) solid var(--border);cursor:grab;min-width:0}
+.atabs{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden}
+.chip{height:var(--control-h);padding:0 var(--space-2);display:inline-flex;align-items:center;gap:var(--space-2);border:var(--hairline) solid transparent;border-radius:var(--radius-control);
+  background:transparent;color:var(--text-muted);font:500 var(--text-sm)/1 var(--font-sans);cursor:pointer;white-space:nowrap;min-width:0;flex:none}
+.chip svg{width:var(--icon);height:var(--icon);flex:none}
+.chip .chev{width:calc(var(--icon) * .75);height:calc(var(--icon) * .75);margin-left:calc(var(--space-1) * -1);color:var(--text-muted)}
+.chip span{overflow:hidden;text-overflow:ellipsis}
+.chip:hover{color:var(--text);background:var(--surface-raised)}
+.chip.cur{color:var(--text);background:var(--tile-bg);border-color:var(--tile-border)}
+.chip.cur:hover{background:var(--tile-bg-hover)}
+.chip.open{border-color:var(--accent-edge)}
+.atabs.tabbed .chip.cur svg:first-child{color:var(--accent)}
+.asp{flex:1;min-width:var(--space-2);align-self:stretch}
+.ahead .c-iconbtn{width:var(--control-h);height:var(--control-h);border-color:transparent;background:transparent;flex:none}
+.ahead .c-iconbtn svg{width:var(--icon);height:var(--icon)}
+.ahead .c-iconbtn:hover{background:var(--surface-raised)}
+.ahead .c-iconbtn.small{width:var(--control-h-sm);height:var(--control-h-sm)}
+.ahead .c-iconbtn[aria-pressed=true]{color:var(--accent);background:var(--accent-tint);border-color:var(--accent-edge)}
+.abody{flex:1;min-height:0;position:relative;overflow:hidden;container-type:size}
+.asize{position:absolute;right:var(--space-2);bottom:var(--space-1);font:400 var(--text-xs)/1 var(--font-mono);color:var(--text-muted);opacity:.55;pointer-events:none;z-index:2}
+.corner{position:absolute;width:var(--area-corner);height:var(--area-corner);z-index:5;cursor:crosshair}
+.corner.tl{left:0;top:0}.corner.tr{right:0;top:0}.corner.bl{left:0;bottom:0}.corner.br{right:0;bottom:0}
+.corner::after{content:"";position:absolute;width:calc(var(--area-corner) * .6);height:calc(var(--area-corner) * .6);border:0 solid var(--accent);opacity:0;transition:opacity var(--duration-micro) var(--easing-out)}
+.corner.tl::after{left:2px;top:2px;border-width:2px 0 0 2px;border-top-left-radius:var(--radius-panel)}
+.corner.tr::after{right:2px;top:2px;border-width:2px 2px 0 0;border-top-right-radius:var(--radius-panel)}
+.corner.bl::after{left:2px;bottom:2px;border-width:0 0 2px 2px;border-bottom-left-radius:var(--radius-panel)}
+.corner.br::after{right:2px;bottom:2px;border-width:0 2px 2px 0;border-bottom-right-radius:var(--radius-panel)}
+.corner:hover::after,.corner.on::after{opacity:1}
+
+/* dividers: live in the gap, hit zone wider than the gap */
+.dv{position:absolute;z-index:4}
+.dv.x{cursor:col-resize}.dv.y{cursor:row-resize}
+.dv.x::before{content:"";position:absolute;top:0;bottom:0;left:calc(var(--space-1) * -1);right:calc(var(--space-1) * -1)}
+.dv.y::before{content:"";position:absolute;left:0;right:0;top:calc(var(--space-1) * -1);bottom:calc(var(--space-1) * -1)}
+.dv::after{content:"";position:absolute;background:var(--border-control);opacity:0;transition:opacity var(--duration-micro) var(--easing-out);border-radius:var(--radius-key)}
+.dv.x::after{left:50%;width:2px;margin-left:-1px;top:var(--space-2);bottom:var(--space-2)}
+.dv.y::after{top:50%;height:2px;margin-top:-1px;left:var(--space-2);right:var(--space-2)}
+.dv:hover::after{opacity:1}
+.dv.on::after{opacity:1;background:var(--accent)}
+.dswap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--control-h-sm);height:var(--control-h-sm);display:none;z-index:2}
+.dswap svg{width:var(--icon);height:var(--icon)}
+.dv.y .dswap svg{transform:rotate(90deg)}
+.dv:hover .dswap{display:grid}
+body.dragging .dswap{display:none!important}
+
+/* floating windows */
+.fframe{position:absolute;background:var(--bg);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-panel)}
+.rz{position:absolute;z-index:1}
+.rz.l,.rz.r{top:var(--space-3);bottom:var(--space-3);width:var(--space-2);cursor:ew-resize}
+.rz.t,.rz.b{left:var(--space-3);right:var(--space-3);height:var(--space-2);cursor:ns-resize}
+.rz.l{left:calc(var(--space-1) * -1)}.rz.r{right:calc(var(--space-1) * -1)}.rz.t{top:calc(var(--space-1) * -1)}.rz.b{bottom:calc(var(--space-1) * -1)}
+.rz.br,.rz.bl,.rz.tr,.rz.tl{width:var(--space-3);height:var(--space-3)}
+.rz.br{right:calc(var(--space-1) * -1);bottom:calc(var(--space-1) * -1);cursor:nwse-resize}
+.rz.bl{left:calc(var(--space-1) * -1);bottom:calc(var(--space-1) * -1);cursor:nesw-resize}
+.rz.tr{right:calc(var(--space-1) * -1);top:calc(var(--space-1) * -1);cursor:nesw-resize}
+.rz.tl{left:calc(var(--space-1) * -1);top:calc(var(--space-1) * -1);cursor:nwse-resize}
+
+/* previews while dragging */
+#ov{position:absolute;inset:0;pointer-events:none;z-index:500}
+.pv{position:absolute;border:var(--focus-w) dashed var(--accent);background:var(--accent-tint);border-radius:var(--radius-panel);display:grid;place-items:center}
+.pvline{position:absolute;background:var(--accent)}
+.pvl{display:inline-flex;align-items:center;gap:var(--space-2);padding:var(--space-1) var(--space-3);font:500 var(--text-sm)/var(--tooltip-line) var(--font-sans);color:var(--text);white-space:nowrap}
+.pvl svg{width:var(--icon);height:var(--icon);color:var(--accent)}
+.pvl em{font-style:normal;color:var(--text-muted)}
+.scrim{position:absolute;background:var(--scrim);border-radius:var(--radius-panel);display:grid;place-items:center}
+.scrim.no{background:color-mix(in srgb,var(--scrim) 50%,transparent)}
+.scrim .arr{width:calc(var(--tile) * 2);height:calc(var(--tile) * 2);color:var(--accent)}
+.scrim .arr svg{width:100%;height:100%}
+.scrim.no .arr{color:var(--text-muted)}
+.scrim .stack{display:flex;flex-direction:column;align-items:center;gap:var(--space-2)}
+.compass{position:absolute;display:grid;grid-template-columns:repeat(3,var(--tile));grid-template-rows:repeat(3,var(--tile));gap:var(--space-1);transform:translate(-50%,-50%)}
+.compass .c-iconbtn,.ezone{pointer-events:none}
+.compass .c-iconbtn.hide{visibility:hidden}
+.ezone{position:absolute;transform:translate(-50%,-50%)}
+.ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:var(--z-menu)}
+
+/* bottom status bar: what the current gesture does */
+.status{height:var(--control-h-sm);flex:none;display:flex;align-items:center;gap:var(--space-3);padding:0 var(--space-3);font-size:var(--text-xs);color:var(--text-muted);white-space:nowrap;overflow:hidden}
+.status b{font-weight:500;color:var(--text)}
+.status .c-key{margin-right:var(--space-1)}
+.status .r{margin-left:auto;font-family:var(--font-mono)}
+.hint{display:inline-flex;align-items:center;gap:var(--space-1)}
+#hint{display:flex;align-items:center;gap:var(--space-4);min-width:0;overflow:hidden}
+.hint b{font-weight:500;color:var(--text)}
+
+/* menus */
+.c-menuitem.cur>svg:first-child{color:var(--accent)}
+.c-menuitem:disabled{opacity:.4;pointer-events:none}
+.c-menuitem .ph{width:var(--icon);flex:none}
+.c-menuitem.danger,.c-menuitem.danger svg{color:var(--danger)}
+.c-menu-head{font-size:var(--text-xs);color:var(--text-muted);padding:var(--space-1) var(--space-2)}
+
+/* help + toast */
+.help{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:var(--z-menu);width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 64px);overflow:auto;display:none}
+.help.on{display:block}
+.help h3{font-size:var(--text-sm);font-weight:600;color:var(--text-muted);margin:var(--space-4) 0 var(--space-1)}
+.help .rowk{display:flex;justify-content:space-between;gap:var(--space-4);padding:var(--space-1) 0;border-bottom:var(--hairline) solid var(--border);font-size:var(--text-md)}
+.help .rowk span:last-child{color:var(--text-muted);text-align:right}
+.help .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--space-6)}
+.help p{color:var(--text-muted);font-size:var(--text-md);margin:var(--space-2) 0 0}
+.toast{position:fixed;left:50%;bottom:calc(var(--control-h-sm) + var(--space-3));transform:translateX(-50%);z-index:var(--z-tooltip);padding:var(--space-2) var(--space-3);display:none;align-items:center;gap:var(--space-3);font-size:var(--text-md)}
+.toast.on{display:flex}
+.toast button{border:0;background:none;color:var(--accent);font:600 var(--text-md)/1 var(--font-sans);cursor:pointer;padding:0}
+
+/* ---------- placeholder editors (content only shows the flow) ---------- */
+.ed{position:absolute;inset:0;overflow:hidden}
+.ed-viewer{display:grid;place-items:center;background:var(--canvas-board)}
+.ed-viewer .comp{position:relative;width:min(86cqw,calc(78cqh * 16 / 9));aspect-ratio:16/9;border:var(--hairline) solid var(--comp-edge);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--info) 34%,var(--bg)),color-mix(in srgb,var(--accent) 16%,var(--bg)) 55%,color-mix(in srgb,var(--warning) 30%,var(--bg)))}
+.ed-viewer .comp::after{content:"";position:absolute;left:8%;right:52%;bottom:12%;height:9%;background:color-mix(in srgb,var(--text) 80%,transparent);border-radius:var(--radius-key)}
+.ed-viewer .cl{position:absolute;left:var(--space-3);top:var(--space-2);font-size:var(--text-sm);color:var(--text-muted)}
+.ed-viewer .cl b{color:var(--text);font-weight:500;margin-right:var(--space-2)}
+.ed-viewer .hud{position:absolute;left:var(--space-2);bottom:var(--space-2);display:flex;gap:2px;padding:2px}
+.ed-viewer .hud span{padding:var(--space-1) var(--space-2);font:500 var(--text-xs)/1 var(--font-mono);color:var(--text-muted)}
+.ed-tl{display:flex;flex-direction:column}
+.ed-tl .ruler{height:var(--control-h-sm);flex:none;border-bottom:var(--hairline) solid var(--border);
+  background:repeating-linear-gradient(90deg,var(--border) 0 1px,transparent 1px 48px) 0 100%/100% 40% no-repeat,repeating-linear-gradient(90deg,var(--border-control) 0 1px,transparent 1px 240px) 0 100%/100% 80% no-repeat}
+.ed-tl .trk{height:var(--control-h);border-bottom:var(--hairline) solid var(--border);position:relative;flex:none}
+.ed-tl .trk i{position:absolute;top:3px;bottom:3px;border-radius:var(--radius-control);background:color-mix(in srgb,var(--info) 36%,var(--surface-raised))}
+.ed-tl .trk:nth-child(2) i{background:color-mix(in srgb,var(--accent) 34%,var(--surface-raised))}
+.ed-tl .trk:nth-child(3) i{background:color-mix(in srgb,var(--success) 30%,var(--surface-raised))}
+.ed-tl .trk:nth-child(4) i{background:color-mix(in srgb,var(--warning) 30%,var(--surface-raised))}
+.ed-tl .ph{position:absolute;top:0;bottom:0;left:37%;width:2px;background:var(--accent)}
+.rows{display:flex;flex-direction:column;padding:var(--space-1)}
+.row{display:flex;align-items:center;gap:var(--space-2);height:var(--control-h);padding:0 var(--space-2);border-radius:var(--radius-control);font-size:var(--text-md);color:var(--text)}
+.row+.row{border-top:var(--hairline) solid var(--border)}
+.row.sel{background:var(--surface-raised)}
+.row .th{width:var(--tile);height:var(--control-h-sm);border-radius:var(--radius-key);flex:none;background:linear-gradient(135deg,color-mix(in srgb,var(--info) 40%,var(--bg)),color-mix(in srgb,var(--warning) 35%,var(--bg)))}
+.row .v{margin-left:auto;font:500 var(--text-sm)/1 var(--font-mono);color:var(--text)}
+.row .k{color:var(--text-muted);font-size:var(--text-sm)}
+.sec{font-size:var(--text-sm);font-weight:600;color:var(--text);padding:var(--space-3) var(--space-3) var(--space-1)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:var(--space-3);padding:var(--space-3)}
+.grid div{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--text-sm);color:var(--text-muted)}
+.grid i{aspect-ratio:16/10;border-radius:var(--radius-control);background:linear-gradient(135deg,color-mix(in srgb,var(--info) 30%,var(--bg)),color-mix(in srgb,var(--success) 22%,var(--bg)))}
+.grid div:nth-child(3n) i{background:linear-gradient(135deg,color-mix(in srgb,var(--warning) 30%,var(--bg)),color-mix(in srgb,var(--danger) 22%,var(--bg)))}
+.grid div:nth-child(3n+1) i{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 30%,var(--bg)),color-mix(in srgb,var(--info) 22%,var(--bg)))}
+.svgfill{position:absolute;inset:var(--space-3)}
+.svgfill svg{width:100%;height:100%}
+.ed-data{display:flex;flex-direction:column}
+.ed-data .bar{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-sm);color:var(--text-muted)}
+.ed-data .bar .chip{margin-left:auto}
+.ed-data pre{margin:0;flex:1;overflow:auto;padding:var(--space-3);font:400 var(--text-xs)/1.5 var(--font-mono);color:var(--text-muted)}
+.ed-data pre b{color:var(--text);font-weight:500}
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="brand">Create</span>
+  <div class="ltabs" id="ltabs" role="tablist"></div>
+  <button class="c-iconbtn" id="newL" aria-label="New layout" data-tip="New layout: copy of this one"></button>
+  <div class="sp"></div>
+  <button class="c-iconbtn" id="undoB" aria-label="Undo" data-tip="Undo layout change (Ctrl+Z)"></button>
+  <button class="c-iconbtn" id="redoB" aria-label="Redo" data-tip="Redo (Ctrl+Shift+Z)"></button>
+  <span class="vsep"></span>
+  <span class="lbl" data-tip="Tabs inside an area. Off = pure Blender (one editor per area)."><span>Tabs</span><button class="c-switch" id="tabSw" role="switch" aria-checked="false" aria-label="Tabs in areas"></button></span>
+  <span class="vsep"></span>
+  <button class="c-iconbtn" id="saveB" aria-label="Save layout" data-tip="Save layout (Ctrl+S)"></button>
+  <button class="c-iconbtn" id="helpB" aria-label="How it works" data-tip="How it works and shortcuts (?)"></button>
+</div>
+<div id="ws"><div id="ov"></div></div>
+<div class="status"><span id="hint"></span><span class="r" id="stat"></span></div>
+<div class="help c-panel" id="help"></div>
+<div class="toast c-float" id="toast"><span id="toastT"></span><button id="toastU">Undo</button></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   1. ICONS: Hugeicons Free 4.5.0 (MIT), @hugeicons/core-free-icons
+   ===================================================================== */
+const ICON = {
+  viewer:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 14C2 10.2288 2 8.34315 3.17157 7.17157C4.34315 6 6.22876 6 10 6H14C17.7712 6 19.6569 6 20.8284 7.17157C22 8.34315 22 10.2288 22 14C22 17.7712 22 19.6569 20.8284 20.8284C19.6569 22 17.7712 22 14 22H10C6.22876 22 4.34315 22 3.17157 20.8284C2 19.6569 2 17.7712 2 14Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"1.5\"/><path d=\"M9 3L12 6L16 2\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Tv01Icon
+  timeline:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M2.5 7H21.5\" stroke=\"currentColor\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M2.5 17H21.5\" stroke=\"currentColor\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M12 17L12 7\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M8 7L8 3M16 7L16 3\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M8 21L8 17M16 21L16 17\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Film01Icon
+  layers:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8.64298 3.14559L6.93816 3.93362C4.31272 5.14719 3 5.75397 3 6.75C3 7.74603 4.31272 8.35281 6.93817 9.56638L8.64298 10.3544C10.2952 11.1181 11.1214 11.5 12 11.5C12.8786 11.5 13.7048 11.1181 15.357 10.3544L17.0618 9.56638C19.6873 8.35281 21 7.74603 21 6.75C21 5.75397 19.6873 5.14719 17.0618 3.93362L15.357 3.14559C13.7048 2.38186 12.8786 2 12 2C11.1214 2 10.2952 2.38186 8.64298 3.14559Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M20.788 11.0972C20.9293 11.2959 21 11.5031 21 11.7309C21 12.7127 19.6873 13.3109 17.0618 14.5072L15.357 15.284C13.7048 16.0368 12.8786 16.4133 12 16.4133C11.1214 16.4133 10.2952 16.0368 8.64298 15.284L6.93817 14.5072C4.31272 13.3109 3 12.7127 3 11.7309C3 11.5031 3.07067 11.2959 3.212 11.0972\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M20.3767 16.2661C20.7922 16.5971 21 16.927 21 17.3176C21 18.2995 19.6873 18.8976 17.0618 20.0939L15.357 20.8707C13.7048 21.6236 12.8786 22 12 22C11.1214 22 10.2952 21.6236 8.64298 20.8707L6.93817 20.0939C4.31272 18.8976 3 18.2995 3 17.3176C3 16.927 3.20778 16.5971 3.62334 16.2661\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Layers01Icon
+  properties:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.99982 12.0002H10.9998\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M13.9998 5.00015L20.9998 5.00015\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M11.9998 19.0002L20.9998 19.0002\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M2.99982 5.00015H9.99982M9.99982 5.00015V3.00015M9.99982 5.00015V7.00015\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M2.99982 19.0002H7.99982M7.99982 19.0002V17.0002M7.99982 19.0002V21.0002\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M14.9998 12.0002L20.9998 12.0002M14.9998 12.0002V10.0002M14.9998 12.0002V14.0002\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // SlidersHorizontalIcon
+  media:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M13.6656 6.49446H16C18.8284 6.49446 20.2426 6.49446 21.1213 7.37314C22 8.25182 22 9.66603 22 12.4945V14.5C22 17.3284 22 18.7426 21.1213 19.6213C20.2426 20.5 18.8284 20.5 16 20.5H8C5.17157 20.5 3.75736 20.5 2.87868 19.6213C2 18.7426 2 17.3284 2 14.5V8.99183C2 6.65409 2 5.48521 2.61604 4.67881C2.7778 4.46706 2.96706 4.2778 3.17881 4.11604C3.98521 3.5 5.15409 3.5 7.49183 3.5C8.16633 3.5 8.50358 3.5 8.81392 3.60442C8.8976 3.63257 8.97932 3.66623 9.05854 3.70518C9.35239 3.84965 9.59179 4.08719 10.0706 4.56227L10.8483 5.33389C11.4254 5.9066 11.714 6.19295 12.08 6.3437C12.446 6.49446 12.8525 6.49446 13.6656 6.49446Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Folder01Icon
+  scopes:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M21 21H10C6.70017 21 5.05025 21 4.02513 19.9749C3 18.9497 3 17.2998 3 14V3\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"1.5\"/><path d=\"M13 10L13 21\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M18 13L18 21\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M8 13L8 20\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M21 7.98693C19.16 7.98693 17.1922 8.24252 15.8771 6.49346C14.3798 4.50218 11.6202 4.50218 10.1229 6.49346C8.80782 8.24252 6.84003 7.98693 5 7.98693H3\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // ChartHistogramIcon
+  graph:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17C7 10.2174 8.43478 8 10 8C12.5 8 13.5 14 16 14C18.087 14 19 8.13043 19 5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"1.5\"/><path d=\"M21 21H10C6.70017 21 5.05025 21 4.02513 19.9749C3 18.9497 3 17.2998 3 14V3\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"1.5\"/></svg>", // ChartSplineIcon
+  data:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8 6L4.32038 9.17157C2.77346 10.5049 2 11.1716 2 12C2 12.8284 2.77346 13.4951 4.32038 14.8284L8 18\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M16 6L19.6796 9.17157C21.2265 10.5049 22 11.1716 22 12C22 12.8284 21.2265 13.4951 19.6796 14.8284L16 18\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // CodeSimpleIcon
+  chev:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // ArrowDown01Icon
+  close:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18.9991 19L5 5.00098\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M19 5L5.00092 18.999\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Cancel01Icon
+  max:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M16.4999 3.26621C17.3443 3.25421 20.1408 2.67328 20.7337 3.26621C21.3266 3.85913 20.7457 6.65559 20.7337 7.5M20.5059 3.49097L13.5021 10.4961\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M3.26636 16.5001C3.25436 17.3445 2.67343 20.141 3.26636 20.7339C3.85928 21.3268 6.65574 20.7459 7.50015 20.7339M10.502 13.4976L3.49824 20.5027\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // ArrowExpand01Icon
+  min:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6.5023 10.7365C7.34671 10.7485 10.1432 11.3294 10.7361 10.7365C11.329 10.1436 10.7481 7.34708 10.7361 6.50267M13.2685 17.5027C13.2565 16.6583 12.6756 13.8618 13.2685 13.2689C13.8614 12.676 16.6579 13.2569 17.5023 13.2689M20.9991 21.001L13.6102 13.6188M10.3691 10.3763L2.99998 2.99902\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // ArrowShrink01Icon
+  swap:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M19 9H6.65856C5.65277 9 5.14987 9 5.02472 8.69134C4.89957 8.38268 5.25517 8.01942 5.96637 7.29289L8.21091 5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M5 15H17.3414C18.3472 15 18.8501 15 18.9753 15.3087C19.1004 15.6173 18.7448 15.9806 18.0336 16.7071L15.7891 19\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // ArrowDataTransferHorizontalIcon
+  splitv:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M12 2.5V21.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"1.5\"/></svg>", // Layout2ColumnIcon
+  splith:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M21.5 12L2.50078 12\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"1.5\"/></svg>", // Layout2RowIcon
+  plus:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12.001 4.00101V20.001\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M20.001 12.001L4.00098 12.001\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Add01Icon
+  save:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M15.8787 3H11C7.22876 3 5.34315 3 4.17157 4.17157C3 5.34315 3 7.22876 3 11V13C3 16.7712 3 18.6569 4.17157 19.8284C5.34315 21 7.22876 21 11 21H13C16.7712 21 18.6569 21 19.8284 19.8284C21 18.6569 21 16.7712 21 13V8.12132C21 7.66475 21 7.43646 20.9758 7.2174C20.8924 6.4633 20.5963 5.74846 20.122 5.15629C19.9843 4.98427 19.8228 4.82285 19.5 4.5C19.1772 4.17715 19.0157 4.01573 18.8437 3.87795C18.2515 3.40366 17.5367 3.10757 16.7826 3.02421C16.5635 3 16.3353 3 15.8787 3Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M17 3.5V4C17 5.88562 17 6.82843 16.4142 7.41421C15.8284 8 14.8856 8 13 8H11C9.11438 8 8.17157 8 7.58579 7.41421C7 6.82843 7 5.88562 7 4V3.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M17 20.5V17C17 15.1144 17 14.1716 16.4142 13.5858C15.8284 13 14.8856 13 13 13H11C9.11438 13 8.17157 13 7.58579 13.5858C7 14.1716 7 15.1144 7 17V20.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // SaveIcon
+  undo:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 12C3 16.9706 7.02944 21 12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C8.79275 3 5.97733 4.67765 4.38341 7.20327M3.29339 3.00076L3.46556 5.05452C3.58958 6.53384 3.65159 7.27349 4.13359 7.68914C4.61559 8.10479 5.32673 8.03185 6.74899 7.88595L8.79339 7.67625\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // UndoIcon
+  redo:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C15.2073 3 18.0227 4.67765 19.6166 7.20327M20.7066 3.00076L20.5344 5.05452C20.4104 6.53384 20.3484 7.27349 19.8664 7.68914C19.3844 8.10479 18.6733 8.03185 17.251 7.88595L15.2066 7.67625\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // RedoIcon
+  more:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6.00449 12.5V12M18.0045 12.5V12M12.0045 12.5V12M7.00449 12.5C7.00449 11.9477 6.55677 11.5 6.00449 11.5C5.4522 11.5 5.00449 11.9477 5.00449 12.5C5.00449 13.0523 5.4522 13.5 6.00449 13.5C6.55677 13.5 7.00449 13.0523 7.00449 12.5ZM19.0045 12.5C19.0045 11.9477 18.5568 11.5 18.0045 11.5C17.4522 11.5 17.0045 11.9477 17.0045 12.5C17.0045 13.0523 17.4522 13.5 18.0045 13.5C18.5568 13.5 19.0045 13.0523 19.0045 12.5ZM13.0045 12.5C13.0045 11.9477 12.5568 11.5 12.0045 11.5C11.4522 11.5 11.0045 11.9477 11.0045 12.5C11.0045 13.0523 11.4522 13.5 12.0045 13.5C12.5568 13.5 13.0045 13.0523 13.0045 12.5Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // MoreHorizontalIcon
+  edit:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14.0737 3.88545C14.8189 3.07808 15.1915 2.6744 15.5874 2.43893C16.5427 1.87076 17.7191 1.85309 18.6904 2.39232C19.0929 2.6158 19.4769 3.00812 20.245 3.79276C21.0131 4.5774 21.3972 4.96972 21.6159 5.38093C22.1438 6.37312 22.1265 7.57479 21.5703 8.5507C21.3398 8.95516 20.9446 9.33578 20.1543 10.097L10.7506 19.1543C9.25288 20.5969 8.504 21.3182 7.56806 21.6837C6.63212 22.0493 5.6032 22.0224 3.54536 21.9686L3.26538 21.9613C2.63891 21.9449 2.32567 21.9367 2.14359 21.73C1.9615 21.5234 1.98636 21.2043 2.03608 20.5662L2.06308 20.2197C2.20301 18.4235 2.27297 17.5255 2.62371 16.7182C2.97444 15.9109 3.57944 15.2555 4.78943 13.9445L14.0737 3.88545Z\" stroke=\"currentColor\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M13 4L20 11\" stroke=\"currentColor\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M14 22L22 22\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Edit02Icon
+  copy:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7.5 14.5C7.5 11.2002 7.5 9.55025 8.52513 8.52513C9.55025 7.5 11.2002 7.5 14.5 7.5C17.7998 7.5 19.4497 7.5 20.4749 8.52513C21.5 9.55025 21.5 11.2002 21.5 14.5C21.5 17.7998 21.5 19.4497 20.4749 20.4749C19.4497 21.5 17.7998 21.5 14.5 21.5C11.2002 21.5 9.55025 21.5 8.52513 20.4749C7.5 19.4497 7.5 17.7998 7.5 14.5Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M7.5 16.5C6.10355 16.5 5.40533 16.5 4.84402 16.3036C3.83866 15.9518 3.0482 15.1613 2.69641 14.156C2.5 13.5947 2.5 12.8964 2.5 11.5V9.5C2.5 6.20017 2.5 4.55025 3.52513 3.52513C4.55025 2.5 6.20017 2.5 9.5 2.5H11.5C12.8964 2.5 13.5947 2.5 14.156 2.69641C15.1613 3.0482 15.9518 3.83866 16.3036 4.84402C16.5 5.40533 16.5 6.10355 16.5 7.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Copy01Icon
+  del:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18.8516 16.3743L19.5 6H4.5L5.14839 16.3743C5.315 19.0401 5.39831 20.373 6.26426 21.1865C7.13021 22 8.46571 22 11.1367 22H12.8633C15.5343 22 16.8698 22 17.7357 21.1865C18.6017 20.373 18.685 19.0401 18.8516 16.3743Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M16 6H21M16 6L15.3778 4.34082C15.0007 3.33524 14.8122 2.83245 14.4402 2.50292C14.3213 2.39765 14.1904 2.3069 14.0501 2.2326C13.6109 2 13.074 2 12 2C10.926 2 10.3891 2 9.9499 2.2326C9.8096 2.3069 9.67865 2.39765 9.55982 2.50292C9.18783 2.83245 8.99928 3.33524 8.62219 4.34082L8 6M16 6H8M3 6H8\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M9.5 11V17M14.5 11V17\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Delete02Icon
+  reset:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20.0092 2V5.13219C20.0092 5.42605 19.6418 5.55908 19.4537 5.33333C17.6226 3.2875 14.9617 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // RefreshIcon
+  help:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M9.5 9.5C9.5 8.11929 10.6193 7 12 7C13.3807 7 14.5 8.11929 14.5 9.5C14.5 10.3569 14.0689 11.1131 13.4117 11.5636C12.7283 12.0319 12 12.6716 12 13.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M12.125 16.75H12M12.25 16.75C12.25 16.8881 12.1381 17 12 17C11.8619 17 11.75 16.8881 11.75 16.75C11.75 16.6119 11.8619 16.5 12 16.5C12.1381 16.5 12.25 16.6119 12.25 16.75Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // HelpCircleIcon
+  check:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 14L8.5 17.5L19 6.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Tick02Icon
+  merge:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28248 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28248 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M3 9H21\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M3 15H21\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M12 3V9\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M12 15V21\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // TableCellsMergeIcon
+  tabs:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28248 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28248 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M2.5 9L21.5 9\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M16 21.5L16 2.5\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M8 21.4998L8 2.49976\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>", // LayoutTable01Icon
+  drag:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 5C6.55228 5 7 5.44772 7 6C7 6.55228 6.55228 7 6 7C5.44772 7 5 6.55228 5 6C5 5.44772 5.44772 5 6 5Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M6 11C6.55228 11 7 11.4477 7 12C7 12.5523 6.55228 13 6 13C5.44772 13 5 12.5523 5 12C5 11.4477 5.44772 11 6 11Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M6 17C6.55228 17 7 17.4477 7 18C7 18.5523 6.55228 19 6 19C5.44772 19 5 18.5523 5 18C5 17.4477 5.44772 17 6 17Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M18 5C18.5523 5 19 5.44772 19 6C19 6.55228 18.5523 7 18 7C17.4477 7 17 6.55228 17 6C17 5.44772 17.4477 5 18 5Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M18 11C18.5523 11 19 11.4477 19 12C19 12.5523 18.5523 13 18 13C17.4477 13 17 12.5523 17 12C17 11.4477 17.4477 11 18 11Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M12 11C12.5523 11 13 11.4477 13 12C13 12.5523 12.5523 13 12 13C11.4477 13 11 12.5523 11 12C11 11.4477 11.4477 11 12 11Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M12 5C12.5523 5 13 5.44772 13 6C13 6.55228 12.5523 7 12 7C11.4477 7 11 6.55228 11 6C11 5.44772 11.4477 5 12 5Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M18 17C18.5523 17 19 17.4477 19 18C19 18.5523 18.5523 19 18 19C17.4477 19 17 18.5523 17 18C17 17.4477 17.4477 17 18 17Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M12 17C12.5523 17 13 17.4477 13 18C13 18.5523 12.5523 19 12 19C11.4477 19 11 18.5523 11 18C11 17.4477 11.4477 17 12 17Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // DragDropIcon
+  layout:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28248 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28248 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M2.5 9L21.5 9\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M8 21.5L8 9\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>", // Layout01Icon
+  search:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M17 17L21 21\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Search01Icon
+  play:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 11C2 7.70017 2 6.05025 3.02513 5.02513C4.05025 4 5.70017 4 9 4H10C13.2998 4 14.9497 4 15.9749 5.02513C17 6.05025 17 7.70017 17 11V13C17 16.2998 17 17.9497 15.9749 18.9749C14.9497 20 13.2998 20 10 20H9C5.70017 20 4.05025 20 3.02513 18.9749C2 17.9497 2 16.2998 2 13V11Z\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M17 8.90585L17.1259 8.80196C19.2417 7.05623 20.2996 6.18336 21.1498 6.60482C22 7.02628 22 8.42355 22 11.2181V12.7819C22 15.5765 22 16.9737 21.1498 17.3952C20.2996 17.8166 19.2417 16.9438 17.1259 15.198L17 15.0941\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"1.5\"/><circle cx=\"11.5\" cy=\"9.5\" r=\"1.5\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>", // Video01Icon
+  grid:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4.31802 19.682C5.63604 21 7.75736 21 12 21C16.2426 21 18.364 21 19.682 19.682C21 18.364 21 16.2426 21 12C21 7.75736 21 5.63604 19.682 4.31802C18.364 3 16.2426 3 12 3C7.75736 3 5.63604 3 4.31802 4.31802C3 5.63604 3 7.75736 3 12C3 16.2426 3 18.364 4.31802 19.682Z\" stroke=\"currentColor\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M12 3V21\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M21.0059 11.9941H3.00586\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // Grid2x2Icon
+  arrow:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18.5 12L4.99997 12\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M13 18C13 18 19 13.5811 19 12C19 10.4188 13 6 13 6\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // ArrowRight02Icon
+  float:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M15 14V12C15 10.5858 15 9.87868 14.5607 9.43934C14.1213 9 13.4142 9 12 9H10M14 10L9 15\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // SquareArrowUpRightIcon
+  side_left:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M11 3H13C16.7712 3 18.6569 3 19.8284 4.17157C21 5.34315 21 7.22876 21 11V13C21 16.7712 21 18.6569 19.8284 19.8284C18.6569 21 16.7712 21 13 21H11C7.22876 21 5.34315 21 4.17157 19.8284C3 18.6569 3 16.7712 3 13V11C3 7.22876 3 5.34315 4.17157 4.17157C5.34315 3 7.22876 3 11 3Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M9 3.5V20.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // PanelLeftIcon
+  side_right:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M11 3H13C16.7712 3 18.6569 3 19.8284 4.17157C21 5.34315 21 7.22876 21 11V13C21 16.7712 21 18.6569 19.8284 19.8284C18.6569 21 16.7712 21 13 21H11C7.22876 21 5.34315 21 4.17157 19.8284C3 18.6569 3 16.7712 3 13V11C3 7.22876 3 5.34315 4.17157 4.17157C5.34315 3 7.22876 3 11 3Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M15 3.5V20.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // PanelRightIcon
+  side_top:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.49219 12C2.49219 7.52166 2.49219 5.28249 3.88343 3.89124C5.27467 2.5 7.51384 2.5 11.9922 2.5C16.4705 2.5 18.7097 2.5 20.1009 3.89124C21.4922 5.28249 21.4922 7.52166 21.4922 12C21.4922 16.4783 21.4922 18.7175 20.1009 20.1088C18.7097 21.5 16.4705 21.5 11.9922 21.5C7.51384 21.5 5.27467 21.5 3.88343 20.1088C2.49219 18.7175 2.49219 16.4783 2.49219 12Z\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M2.99219 9H20.9922\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>", // PanelTopIcon
+  side_bottom:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.99219 15.0001H20.9922\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M2.49219 12.0001C2.49219 7.52178 2.49219 5.28261 3.88343 3.89136C5.27467 2.50012 7.51384 2.50012 11.9922 2.50012C16.4705 2.50012 18.7097 2.50012 20.1009 3.89136C21.4922 5.28261 21.4922 7.52178 21.4922 12.0001C21.4922 16.4785 21.4922 18.7176 20.1009 20.1089C18.7097 21.5001 16.4705 21.5001 11.9922 21.5001C7.51384 21.5001 5.27467 21.5001 3.88343 20.1089C2.49219 18.7176 2.49219 16.4785 2.49219 12.0001Z\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>", // PanelBottomIcon
+  edge_left:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28248 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M9 21.5L9 2.5\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>", // LayoutLeftIcon
+  edge_right:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M15 2.5L15 21.5\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>", // LayoutRightIcon
+  edge_top:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28248 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28248 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M2.5 9L21.5 9\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>", // LayoutTopIcon
+  edge_bottom:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28248 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12C2.5 7.52166 2.5 5.28248 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M21.5 15L2.5 15\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>", // LayoutBottomIcon
+};
+
+
+/* =====================================================================
+   2. LABELS: code names never change, display names live only here
+   ===================================================================== */
+const EDITORS = ['viewer','timeline','layers','properties','media','scopes','graph','data']; // Shift+F1..F8 in this order
+const L = {
+  'editor.viewer':'Viewer', 'editor.timeline':'Timeline', 'editor.layers':'Layers', 'editor.properties':'Properties',
+  'editor.media':'Media', 'editor.scopes':'Scopes', 'editor.graph':'Curves', 'editor.data':'Layout data',
+};
+const edName = k => L['editor.' + k] || k;
+
+/* =====================================================================
+   3. DATA: a layout is pure data. A tree of splits; every leaf is an area.
+      split = {id, dir:'x'|'y', r:0..1, a, b}   x = side by side, r = share of a
+      area  = {id, tabs:[editor...], ti}        tabs[ti] is the editor shown
+      layout = {v:1, root, floats:[{id, x,y,w,h (share of workspace), root}]}
+   ===================================================================== */
+const STORE = 'create.layouts.v1';
+const nid = () => Math.random().toString(36).slice(2, 8);
+const area = (...tabs) => ({id:nid(), tabs, ti:0});
+const split = (dir, r, a, b) => ({id:nid(), dir, r, a, b});
+function factory(){
+  const mk = (name, root) => { const live = {v:1, root, floats:[]}; return {id:nid(), name, live, saved:JSON.stringify(live)}; };
+  return [
+    mk('Edit', split('y', .64, split('x', .2, area('media'), split('x', .76, area('viewer'), area('properties'))), area('timeline'))),
+    mk('Compositing', split('x', .74, split('y', .62, area('viewer'), split('x', .32, area('layers'), area('timeline'))), split('y', .6, area('properties'), area('scopes')))),
+    mk('Color', split('y', .62, split('x', .68, area('viewer'), split('y', .5, area('scopes'), area('graph'))), split('x', .68, area('timeline'), area('properties')))),
+    mk('Layout data', split('x', .58, area('viewer'), area('data'))),
+  ];
+}
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.v === 1 && s.layouts && s.layouts.length) return s; } catch (e) {}
+  return {v:1, active:0, tabs:false, layouts:factory()};
+}
+let S = load();
+const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
+const curL = () => S.layouts[S.active];
+const cur = () => curL().live;
+const dirty = l => JSON.stringify(l.live) !== l.saved;
+
+// undo per layout (snapshots of the layout data)
+const UNDO = new Map();
+const stack = () => { const id = curL().id; if (!UNDO.has(id)) UNDO.set(id, {u:[], r:[]}); return UNDO.get(id); };
+function pushUndo(before, label){ const st = stack(); st.u.push({s:before, label}); if (st.u.length > 200) st.u.shift(); st.r = []; }
+function commit(label, fn, quiet){
+  const before = JSON.stringify(cur());
+  const ok = fn();
+  if (ok === false){ return false; }
+  if (JSON.stringify(cur()) === before) return false;
+  pushUndo(before, label); persist(); render();
+  if (!quiet) toast(cap(label), true);
+  return true;
+}
+function undo(){ const st = stack(); if (!st.u.length) return toast('Nothing to undo');
+  const e = st.u.pop(); st.r.push({s:JSON.stringify(cur()), label:e.label}); curL().live = JSON.parse(e.s); MAX = null; persist(); render(); toast('Undid ' + e.label); }
+function redo(){ const st = stack(); if (!st.r.length) return toast('Nothing to redo');
+  const e = st.r.pop(); st.u.push({s:JSON.stringify(cur()), label:e.label}); curL().live = JSON.parse(e.s); MAX = null; persist(); render(); toast('Redid ' + e.label); }
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- tree helpers ---------- */
+function* walk(n, p = null){ yield [n, p]; if (n.dir){ yield* walk(n.a, n); yield* walk(n.b, n); } }
+function roots(d = cur()){
+  return [{key:'main', get:() => d.root, set:v => { d.root = v; }},
+    ...d.floats.map(f => ({key:f.id, f, get:() => f.root, set:v => { f.root = v; }}))];
+}
+function locate(id, d = cur()){
+  for (const R of roots(d)) for (const [n, p] of walk(R.get())) if (n.id === id) return {n, p, R};
+  return null;
+}
+function replaceNode(loc, nn){ const {n, p, R} = loc; if (!p) R.set(nn); else if (p.a === n) p.a = nn; else p.b = nn; }
+const leaves = n => [...walk(n)].map(([x]) => x).filter(x => !x.dir);
+const countAreas = () => roots().reduce((s, R) => s + leaves(R.get()).length, 0);
+// take an area out of its tree; its sibling takes the space. Returns false for the last docked area.
+function detach(id){
+  const loc = locate(id); if (!loc) return false; const {n, p, R} = loc; const d = cur();
+  if (!p){ if (R.key === 'main') return false; d.floats = d.floats.filter(f => f !== R.f); return true; }
+  replaceNode(locate(p.id), p.a === n ? p.b : p.a); return true;
+}
+function wrap(node, leaf, side, share){
+  const dir = side === 'left' || side === 'right' ? 'x' : 'y', first = side === 'left' || side === 'top';
+  return split(dir, first ? share : 1 - share, first ? leaf : node, first ? node : leaf);
+}
+// rebuild a tree from area rectangles (guillotine cuts). Used by joins across branches.
+function rectsOf(node){
+  const out = [];
+  (function pl(n, r){ if (!n.dir){ out.push({n, r}); return; }
+    if (n.dir === 'x'){ const w = r.w * n.r; pl(n.a, {x:r.x, y:r.y, w, h:r.h}); pl(n.b, {x:r.x + w, y:r.y, w:r.w - w, h:r.h}); }
+    else { const h2 = r.h * n.r; pl(n.a, {x:r.x, y:r.y, w:r.w, h:h2}); pl(n.b, {x:r.x, y:r.y + h2, w:r.w, h:r.h - h2}); }
+  })(node, {x:0, y:0, w:1, h:1});
+  return out;
+}
+function build(list, reg){
+  if (list.length === 1) return list[0].n;
+  const E = 1e-6;
+  for (const dir of ['x', 'y']){
+    const P = dir === 'x' ? 'x' : 'y', Z = dir === 'x' ? 'w' : 'h';
+    const cuts = [...new Set(list.map(o => o.r[P] + o.r[Z]))].filter(c => c < reg[P] + reg[Z] - E).sort((a, b) => a - b);
+    for (const c of cuts){
+      if (!list.every(o => o.r[P] + o.r[Z] <= c + E || o.r[P] >= c - E)) continue;
+      const A = list.filter(o => o.r[P] + o.r[Z] <= c + E), B = list.filter(o => o.r[P] >= c - E);
+      const ta = build(A, {...reg, [Z]:c - reg[P]}), tb = build(B, {...reg, [P]:c, [Z]:reg[P] + reg[Z] - c});
+      if (!ta || !tb) return null;
+      return split(dir, (c - reg[P]) / reg[Z], ta, tb);
+    }
+  }
+  return null;
+}
+
+/* =====================================================================
+   4. GEOMETRY: data -> pixel rectangles (areas, dividers, float frames)
+   ===================================================================== */
+const ws = document.getElementById('ws'), ov = document.getElementById('ov');
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n);
+const px = n => parseFloat(css(n)) || 0;
+let GAP = 4, MINW = 160, MINH = 84;
+function readSizes(){ GAP = px('--area-gap'); MINW = px('--area-min-w'); MINH = px('--area-min-h'); }
+let G = null;          // last computed geometry
+let MAX = null;        // maximized area id (view state, not layout data)
+function minSize(n, dir){
+  if (!n.dir) return dir === 'x' ? MINW : MINH;
+  const a = minSize(n.a, dir), b = minSize(n.b, dir);
+  return n.dir === dir ? a + GAP + b : Math.max(a, b);
+}
+function floatRect(f, W, H){
+  const w = Math.max(MINW + 2 * GAP, f.w * W), h = Math.max(MINH + 2 * GAP, f.h * H);
+  const x = Math.min(Math.max(0, f.x * W), W - w), y = Math.min(Math.max(0, f.y * H), H - h);
+  return {x, y, w, h};
+}
+function compute(){
+  const d = cur(), W = ws.clientWidth, H = ws.clientHeight;
+  G = {W, H, areas:new Map(), divs:[], floats:[]};
+  const place = (n, r, key, z) => {
+    if (!n.dir){ G.areas.set(n.id, {n, r, key, z}); return; }
+    const X = n.dir === 'x', size = X ? r.w : r.h;
+    const lo = minSize(n.a, n.dir), hi = size - GAP - minSize(n.b, n.dir);
+    const s = Math.round(Math.min(Math.max((size - GAP) * n.r, lo), Math.max(lo, hi)));
+    if (X){ place(n.a, {x:r.x, y:r.y, w:s, h:r.h}, key, z); place(n.b, {x:r.x + s + GAP, y:r.y, w:r.w - s - GAP, h:r.h}, key, z);
+      G.divs.push({n, dir:'x', key, z, R:r, pos:r.x + s + GAP / 2, s0:r.y, s1:r.y + r.h, rect:{x:r.x + s, y:r.y, w:GAP, h:r.h}}); }
+    else { place(n.a, {x:r.x, y:r.y, w:r.w, h:s}, key, z); place(n.b, {x:r.x, y:r.y + s + GAP, w:r.w, h:r.h - s - GAP}, key, z);
+      G.divs.push({n, dir:'y', key, z, R:r, pos:r.y + s + GAP / 2, s0:r.x, s1:r.x + r.w, rect:{x:r.x, y:r.y + s, w:r.w, h:GAP}}); }
+  };
+  place(d.root, {x:0, y:0, w:W, h:H}, 'main', 1);
+  d.floats.forEach((f, i) => {
+    const fr = floatRect(f, W, H), z = 20 + i * 4;
+    G.floats.push({f, rect:fr, z});
+    place(f.root, {x:fr.x + GAP, y:fr.y + GAP, w:fr.w - 2 * GAP, h:fr.h - 2 * GAP}, f.id, z + 1);
+  });
+}
+const inside = (r, x, y, m = 0) => x >= r.x - m && x < r.x + r.w + m && y >= r.y - m && y < r.y + r.h + m;
+function areaAt(x, y, skip){
+  let best = null;
+  for (const [id, a] of G.areas){ if (skip && skip(id, a)) continue; if (MAX && id !== MAX) continue;
+    const r = MAX ? {x:0, y:0, w:G.W, h:G.H} : a.r;
+    if (inside(r, x, y) && (!best || a.z > best.z)) best = {id, ...a, r}; }
+  return best;
+}
+const local = e => { const b = ws.getBoundingClientRect(); return {x:e.clientX - b.left, y:e.clientY - b.top}; };
+
+/* =====================================================================
+   5. RENDER: areas keep their DOM (and editor state) across layout changes
+   ===================================================================== */
+const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const setRect = (el, r) => { el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; };
+const ELS = new Map();
+let deco = [];         // dividers + float frames, rebuilt every render
+let HOT = null;        // area under the pointer (for shortcuts)
+function makeArea(id){
+  const el = h('div', 'area'); el.dataset.id = id;
+  const head = h('div', 'ahead'), tabs = h('div', 'atabs'), sp = h('div', 'asp');
+  const maxB = h('button', 'c-iconbtn small', ICON.min); maxB.dataset.act = 'max'; maxB.setAttribute('aria-label', 'Restore'); maxB.dataset.tip = 'Restore layout (Ctrl+Alt+Space)'; maxB.setAttribute('aria-pressed', 'true');
+  const more = h('button', 'c-iconbtn', ICON.more); more.dataset.act = 'menu'; more.setAttribute('aria-label', 'Area menu'); more.dataset.tip = 'Area: split, float, maximize, close';
+  head.append(tabs, sp, maxB, more);
+  const body = h('div', 'abody'), size = h('div', 'asize');
+  el.append(head, body, size);
+  for (const c of ['tl', 'tr', 'bl', 'br']){ const k = h('div', 'corner ' + c); k.dataset.c = c; el.append(k); }
+  ws.insertBefore(el, ov);
+  return {el, head, tabs, maxB, body, size, ed:null, sig:''};
+}
+function headerSig(n){ return [n.tabs.join(','), n.ti, S.tabs, MAX === n.id].join('|'); }
+function fillHeader(o, n){
+  const sig = headerSig(n); if (sig === o.sig) return; o.sig = sig;
+  o.tabs.textContent = ''; o.tabs.classList.toggle('tabbed', S.tabs && n.tabs.length > 1);
+  const list = S.tabs ? n.tabs.map((e, i) => i) : [n.ti];
+  for (const i of list){
+    const e = n.tabs[i], on = i === n.ti;
+    const b = h('button', 'chip' + (on ? ' cur' : ''), ICON[edIcon(e)] + `<span>${edName(e)}</span>` + (on ? ICON.chev.replace('<svg', '<svg class="chev"') : ''));
+    b.dataset.tab = i; b.dataset.tip = on ? 'Editor type (Shift+F1–F8)' : 'Show ' + edName(e) + ' (middle-click closes)';
+    o.tabs.append(b);
+  }
+  if (S.tabs){ const p = h('button', 'c-iconbtn small', ICON.plus); p.dataset.act = 'addtab'; p.dataset.tip = 'Add a tab'; p.setAttribute('aria-label', 'Add tab'); o.tabs.append(p); }
+  o.maxB.hidden = MAX !== n.id;
+}
+const edIcon = e => ({viewer:'viewer', timeline:'timeline', layers:'layers', properties:'properties', media:'media', scopes:'scopes', graph:'graph', data:'data'})[e] || 'grid';
+function render(){
+  compute();
+  const seen = new Set();
+  for (const [id, a] of G.areas){
+    seen.add(id);
+    let o = ELS.get(id); if (!o){ o = makeArea(id); ELS.set(id, o); }
+    const vis = !MAX || MAX === id, r = MAX === id ? {x:0, y:0, w:G.W, h:G.H} : a.r;
+    o.el.hidden = !vis; setRect(o.el, r); o.el.style.zIndex = MAX === id ? 400 : a.z;
+    o.el.classList.toggle('infloat', a.key !== 'main');
+    fillHeader(o, a.n);
+    const e = a.n.tabs[a.n.ti];
+    if (o.ed !== e){ o.ed = e; o.body.textContent = ''; o.body.append(editorView(e)); }
+    o.size.textContent = Math.round(r.w) + ' × ' + Math.round(r.h);
+  }
+  for (const [id, o] of ELS) if (!seen.has(id)){ o.el.remove(); ELS.delete(id); }
+  for (const e of deco) e.remove(); deco = [];
+  if (!MAX){
+    for (const fl of G.floats){
+      const fr = h('div', 'fframe'); setRect(fr, fl.rect); fr.style.zIndex = fl.z; fr.dataset.fid = fl.f.id;
+      for (const e of ['l', 'r', 't', 'b', 'tl', 'tr', 'bl', 'br']){ const z = h('div', 'rz ' + e); z.dataset.rz = e; fr.append(z); }
+      ws.insertBefore(fr, ov); deco.push(fr);
+    }
+    for (const dv of G.divs){
+      const el = h('div', 'dv ' + dv.dir); setRect(el, dv.rect); el.style.zIndex = dv.z + 2; el.dataset.split = dv.n.id;
+      if (D && D.t === 'div' && D.ids && D.ids.has(dv.n.id)) el.classList.add('on');
+      const sw = h('button', 'c-iconbtn dswap', ICON.swap); sw.dataset.act = 'dswap'; sw.dataset.tip = 'Swap the two sides'; sw.setAttribute('aria-label', 'Swap sides');
+      el.append(sw);
+      ws.insertBefore(el, ov); deco.push(el);
+    }
+  }
+  for (const o of ELS.values()) if (o.ed === 'data') fillData(o.body);
+  renderTop(); status();
+}
+
+/* =====================================================================
+   6. PLACEHOLDER EDITORS (only there to show the flow)
+   ===================================================================== */
+function editorView(e){
+  const v = h('div', 'ed ed-' + (e === 'timeline' ? 'tl' : e));
+  if (e === 'viewer') v.innerHTML = `<div class="comp"></div><div class="cl"><b>Comp 1</b>3840 × 2160</div><div class="hud c-float"><span>Fit</span><span>1:1</span><span>42%</span></div>`;
+  else if (e === 'timeline') v.innerHTML = `<div class="ruler"></div><div class="trk"><i style="left:3%;width:28%"></i><i style="left:33%;width:40%"></i></div><div class="trk"><i style="left:12%;width:22%"></i><i style="left:58%;width:30%"></i></div><div class="trk"><i style="left:0;width:64%"></i></div><div class="trk"><i style="left:20%;width:12%"></i><i style="left:40%;width:12%"></i><i style="left:70%;width:18%"></i></div><div class="ph"></div>`;
+  else if (e === 'layers') v.innerHTML = '<div class="rows">' + ['Golden hour', 'Grade', 'Photo 3', 'Photo 1', 'Background'].map((n, i) => `<div class="row${i === 2 ? ' sel' : ''}"><span class="th"></span>${n}<span class="v">${['T', 'FX', '', '', ''][i]}</span></div>`).join('') + '</div>';
+  else if (e === 'properties') v.innerHTML = '<div class="sec">Transform</div><div class="rows">' + [['Position', '1920, 1080'], ['Scale', '100 %'], ['Rotation', '0 °'], ['Opacity', '100 %']].map(([k, x]) => `<div class="row"><span class="k">${k}</span><span class="v">${x}</span></div>`).join('') + '</div><div class="sec">Gaussian Blur</div><div class="rows">' + [['Radius', '12 px'], ['Mix', '100 %']].map(([k, x]) => `<div class="row"><span class="k">${k}</span><span class="v">${x}</span></div>`).join('') + '</div>';
+  else if (e === 'media') v.innerHTML = '<div class="grid">' + ['photo1.jpg', 'photo2.jpg', 'interview_A.mov', 'drone_04.mov', 'golden_hour.png', 'music.wav', 'logo.svg', 'photo5.jpg'].map(n => `<div><i></i>${n}</div>`).join('') + '</div>';
+  else if (e === 'scopes'){ let p = ''; for (let i = 0; i < 120; i++){ const y = 50 + Math.sin(i / 9) * 18 + Math.sin(i / 3.1) * 7; p += `M${i} ${y - 10 - (i * 7 % 13)}V${y + 10 + (i * 5 % 11)}`; }
+    v.innerHTML = `<div class="svgfill"><svg viewBox="0 0 120 100" preserveAspectRatio="none"><path d="M0 25H120M0 50H120M0 75H120" stroke="var(--border)" stroke-width=".6" vector-effect="non-scaling-stroke"/><path d="${p}" stroke="var(--text-muted)" stroke-width="1" opacity=".55" vector-effect="non-scaling-stroke"/></svg></div>`; }
+  else if (e === 'graph') v.innerHTML = `<div class="svgfill"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M25 0V100M50 0V100M75 0V100M0 25H100M0 50H100M0 75H100" stroke="var(--border)" vector-effect="non-scaling-stroke"/><path d="M0 100L100 0" stroke="var(--border-control)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/><path d="M0 100C30 92 38 60 50 50S72 12 100 0" fill="none" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`;
+  else if (e === 'data'){ v.innerHTML = `<div class="bar">This layout as data<button class="chip cur" data-act="copyjson">${ICON.copy}<span>Copy JSON</span></button></div><pre></pre>`; }
+  return v;
+}
+function layoutJSON(){
+  return JSON.stringify(cur(), (k, v) => typeof v === 'number' && !Number.isInteger(v) ? +v.toFixed(3) : v, 2)
+    .replace(/\n\s*("ti"|"r"|"v"|"x"|"y"|"w"|"h")/g, ' $1').replace(/\[\n\s*("[a-z]+")\n\s*\]/g, '[$1]');
+}
+function fillData(body){ const pre = body.querySelector('pre'); if (!pre) return;
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  pre.innerHTML = esc(layoutJSON()).replace(/"(tabs|dir|floats|root)"/g, '<b>"$1"</b>'); }
+
+/* =====================================================================
+   7. TOP BAR: layouts (Blender workspaces), save, revert, tabs switch
+   ===================================================================== */
+const ltabs = document.getElementById('ltabs');
+let RENAMING = -1;
+function renderTop(){
+  ltabs.textContent = '';
+  S.layouts.forEach((l, i) => {
+    const b = h('button', 'ltab'); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === S.active); b.dataset.li = i;
+    if (i === RENAMING){ const inp = h('input'); inp.value = l.name; b.append(inp);
+      setTimeout(() => { inp.focus(); inp.select(); });
+      const done = ok => { if (RENAMING !== i) return; RENAMING = -1; if (ok && inp.value.trim()){ l.name = inp.value.trim(); persist(); } renderTop(); };
+      inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
+      inp.addEventListener('blur', () => done(true));
+    } else { b.append(document.createTextNode(l.name)); if (dirty(l)){ const d = h('i', 'dirty'); b.append(d); b.dataset.tip = 'Changed since last save (Ctrl+S saves, right-click to revert)'; } else b.dataset.tip = 'Double-click to rename, right-click for more (Ctrl+PageUp/PageDown)'; }
+    ltabs.append(b);
+  });
+  document.getElementById('saveB').setAttribute('aria-pressed', dirty(curL()));
+  document.getElementById('tabSw').setAttribute('aria-checked', S.tabs);
+  const st = stack();
+  document.getElementById('undoB').style.opacity = st.u.length ? 1 : .4;
+  document.getElementById('redoB').style.opacity = st.r.length ? 1 : .4;
+}
+function switchLayout(i){ if (i < 0 || i >= S.layouts.length || i === S.active) return; S.active = i; MAX = null; persist(); render(); }
+ltabs.addEventListener('click', e => { const b = e.target.closest('.ltab'); if (b && RENAMING < 0) switchLayout(+b.dataset.li); });
+ltabs.addEventListener('dblclick', e => { const b = e.target.closest('.ltab'); if (!b) return; RENAMING = +b.dataset.li; renderTop(); });
+ltabs.addEventListener('contextmenu', e => { const b = e.target.closest('.ltab'); if (!b) return; e.preventDefault(); const i = +b.dataset.li, l = S.layouts[i];
+  menu([{label:'Rename', icon:'edit', act:() => { RENAMING = i; renderTop(); }},
+    {label:'Duplicate', icon:'copy', act:() => dupLayout(i)},
+    {label:'Save', icon:'save', hint:'Ctrl S', dis:!dirty(l), act:() => saveLayout(i)},
+    {label:'Revert to saved', icon:'reset', dis:!dirty(l), act:() => { S.active = i; commit('revert layout', () => { l.live = JSON.parse(l.saved); }); }},
+    {sep:true},
+    {label:'Delete layout', icon:'del', danger:true, dis:S.layouts.length < 2, act:() => { S.layouts.splice(i, 1); S.active = Math.min(S.active, S.layouts.length - 1); persist(); render(); toast('Deleted ' + l.name); }},
+    {sep:true},
+    {label:'Reset all to factory layouts', icon:'reset', act:() => { S = {v:1, active:0, tabs:S.tabs, layouts:factory()}; UNDO.clear(); MAX = null; persist(); render(); toast('Factory layouts restored'); }},
+  ], {x:e.clientX, y:e.clientY}); });
+function dupLayout(i){ const l = S.layouts[i]; const c = {id:nid(), name:l.name + ' copy', live:JSON.parse(JSON.stringify(l.live))};
+  c.saved = JSON.stringify(c.live); S.layouts.splice(i + 1, 0, c); S.active = i + 1; RENAMING = i + 1; persist(); render(); }
+function saveLayout(i = S.active){ const l = S.layouts[i]; l.saved = JSON.stringify(l.live); persist(); renderTop(); toast('Saved ' + l.name); }
+document.getElementById('newL').addEventListener('click', () => dupLayout(S.active));
+document.getElementById('saveB').addEventListener('click', () => saveLayout());
+document.getElementById('undoB').addEventListener('click', undo);
+document.getElementById('redoB').addEventListener('click', redo);
+document.getElementById('tabSw').addEventListener('click', () => { S.tabs = !S.tabs; persist(); render(); toast(S.tabs ? 'Tabs on: drop on the middle of an area to stack, + adds a tab' : 'Tabs off: one editor per area, like Blender'); });
+document.getElementById('helpB').addEventListener('click', () => help());
+for (const [id, ic] of [['newL', 'plus'], ['undoB', 'undo'], ['redoB', 'redo'], ['saveB', 'save'], ['helpB', 'help']]) document.getElementById(id).innerHTML = ICON[ic];
+
+/* =====================================================================
+   8. OPERATIONS (each one is a single undo step)
+   ===================================================================== */
+function opSplit(id, dir, r, newFirst){
+  return commit('split area', () => { const loc = locate(id), n = loc.n;
+    const nn = area(n.tabs[n.ti]); replaceNode(loc, split(dir, r, newFirst ? nn : n, newFirst ? n : nn)); });
+}
+function opJoin(keepId, goneId){
+  return commit('join areas', () => {
+    const keep = locate(keepId), gone = locate(goneId);
+    if (!keep || !gone || keep.R.key !== gone.R.key) return false;
+    const p = gone.p;
+    if (p && (p.a === keep.n || p.b === keep.n)){ replaceNode(locate(p.id), keep.n); return; }
+    const list = rectsOf(keep.R.get()), k = list.find(o => o.n.id === keepId), g = list.find(o => o.n.id === goneId);
+    const x0 = Math.min(k.r.x, g.r.x), y0 = Math.min(k.r.y, g.r.y), x1 = Math.max(k.r.x + k.r.w, g.r.x + g.r.w), y1 = Math.max(k.r.y + k.r.h, g.r.y + g.r.h);
+    k.r = {x:x0, y:y0, w:x1 - x0, h:y1 - y0};
+    const t = build(list.filter(o => o !== g), {x:0, y:0, w:1, h:1});
+    if (!t){ toast("Can't join: the result would not be a clean layout"); return false; }
+    keep.R.set(t);
+  });
+}
+function opSwap(aId, bId){
+  return commit('swap areas', () => { const a = locate(aId).n, b = locate(bId).n;
+    [a.tabs, b.tabs] = [b.tabs, a.tabs]; [a.ti, b.ti] = [b.ti, a.ti]; });
+}
+function opClose(id){
+  if (countAreas() < 2 || (locate(id).R.key === 'main' && leaves(cur().root).length < 2 && !cur().floats.length)) return toast('The last area stays');
+  if (MAX === id) MAX = null;
+  if (!commit('close area', () => detach(id))) toast('The last docked area stays. Dock another area first.');
+}
+function opFloat(id, at){
+  const a = G.areas.get(id); if (!a) return;
+  if (a.key !== 'main') return toast('Already floating');
+  if (leaves(cur().root).length < 2) return toast('The last docked area stays');
+  const w = Math.min(Math.max(a.r.w, 360), G.W * .5), hh = Math.min(Math.max(a.r.h, 240), G.H * .6);
+  const x = at ? at.x - w / 2 : a.r.x + 32, y = at ? at.y - 18 : a.r.y + 32;
+  if (MAX === id) MAX = null;
+  let fid = null;
+  commit('float area', () => { const n = locate(id).n; if (!detach(id)) return false;
+    fid = nid(); cur().floats.push({id:fid, x:x / G.W, y:y / G.H, w:w / G.W, h:hh / G.H, root:n}); });
+  return fid;
+}
+function opDockFloat(fid){ // menu: put a floating window back into the layout (right side)
+  commit('dock window', () => { const d = cur(), f = d.floats.find(f => f.id === fid); if (!f) return false;
+    d.floats = d.floats.filter(x => x !== f); d.root = wrap(d.root, f.root, 'right', .3); });
+}
+// drop a dragged area (or one tab of it) on a side of another area, on the workspace edge, or in the middle
+function opDock(src, tgt, side){
+  return commit(side === 'center' ? (S.tabs ? 'stack as tab' : 'swap areas') : 'dock area', () => {
+    const d = cur();
+    if (side === 'center' && !S.tabs){ if (src.tab != null) return false; const a = locate(src.id).n, b = locate(tgt).n; [a.tabs, b.tabs] = [b.tabs, a.tabs]; [a.ti, b.ti] = [b.ti, a.ti]; return; }
+    let leaf;
+    const sl = locate(src.id); if (!sl) return false;
+    if (src.tab != null && sl.n.tabs.length > 1){ const e = sl.n.tabs.splice(src.tab, 1)[0]; sl.n.ti = Math.min(sl.n.ti, sl.n.tabs.length - 1); leaf = area(e); }
+    else { leaf = sl.n; if (!detach(src.id)) return false; }
+    if (side === 'center'){ const t = locate(tgt).n; t.tabs.push(...leaf.tabs); t.ti = t.tabs.length - leaf.tabs.length; return; }
+    if (tgt === 'ws'){ d.root = wrap(d.root, leaf, side, .28); return; }
+    const tl = locate(tgt); if (!tl) return false; replaceNode(tl, wrap(tl.n, leaf, side, .5));
+  });
+}
+function setEditor(id, e, addTab){
+  commit(addTab ? 'add tab' : 'change editor', () => { const n = locate(id).n;
+    if (addTab){ n.tabs.push(e); n.ti = n.tabs.length - 1; return; }
+    const at = n.tabs.indexOf(e);
+    if (S.tabs && at >= 0 && at !== n.ti){ n.ti = at; return; }
+    n.tabs[n.ti] = e; }, true);
+}
+function closeTab(id, i){
+  const n = locate(id).n; if (n.tabs.length < 2) return opClose(id);
+  commit('close tab', () => { n.tabs.splice(i, 1); n.ti = Math.min(n.ti >= i && n.ti > 0 ? n.ti - (n.ti > i ? 1 : 0) : n.ti, n.tabs.length - 1); });
+}
+function toggleMax(id){ if (!id) return; MAX = MAX === id ? null : id; render(); }
+
+/* =====================================================================
+   9. GESTURES: dividers, corners, headers, floating windows
+   ===================================================================== */
+let D = null, SUPPRESS = false;
+const TH = 5;
+const snapshot = () => JSON.stringify(cur());
+ws.addEventListener('pointerdown', e => {
+  closeMenu();
+  if (e.button === 1){ const c = e.target.closest('.chip'); if (c){ e.preventDefault(); closeTab(c.closest('.area').dataset.id, +c.dataset.tab); } return; }
+  if (e.button !== 0) return;
+  const p = local(e);
+  const dsw = e.target.closest('[data-act=dswap]');
+  if (dsw) return;
+  const dv = e.target.closest('.dv');
+  if (dv) return startDiv(e, dv.dataset.split, p);
+  const rz = e.target.closest('.rz');
+  if (rz){ const fid = rz.closest('.fframe').dataset.fid, f = cur().floats.find(f => f.id === fid);
+    D = {t:'rz', f, edge:rz.dataset.rz, p0:p, r0:floatRect(f, G.W, G.H), before:snapshot()}; body.classList.add('dragging'); return; }
+  const cn = e.target.closest('.corner');
+  if (cn){ e.preventDefault(); D = {t:'corner', id:cn.closest('.area').dataset.id, c:cn.dataset.c, p0:p, ctrl:e.ctrlKey, shift:e.shiftKey, el:cn}; cn.classList.add('on'); return; }
+  const hd = e.target.closest('.ahead');
+  if (hd && !e.target.closest('.c-iconbtn')){
+    const chip = e.target.closest('.chip'), id = hd.closest('.area').dataset.id;
+    D = {t:'head', id, tab:chip && S.tabs ? +chip.dataset.tab : null, p0:p, started:false};
+  }
+});
+const body = document.body;
+addEventListener('pointermove', e => {
+  const p = local(e);
+  if (!D){ const a = G && areaAt(p.x, p.y); const id = a ? a.id : null;
+    if (id !== HOT){ if (HOT && ELS.get(HOT)) ELS.get(HOT).el.classList.remove('hot'); HOT = id; if (id && ELS.get(id)) ELS.get(id).el.classList.add('hot'); }
+    return; }
+  if (D.t === 'div') return moveDiv(e, p);
+  if (D.t === 'rz') return moveRz(e, p);
+  if (D.t === 'corner') return moveCorner(e, p);
+  if (D.t === 'head') return moveHead(e, p);
+});
+addEventListener('pointerup', e => {
+  if (!D) return; const d = D; D = null; body.classList.remove('dragging'); ov.textContent = ''; ghost(null);
+  const p = local(e);
+  if (d.t === 'div'){ if (snapshot() !== d.before){ pushUndo(d.before, 'resize'); persist(); } render(); }
+  else if (d.t === 'rz'){ if (snapshot() !== d.before){ pushUndo(d.before, 'resize window'); persist(); } render(); }
+  else if (d.t === 'corner'){ d.el.classList.remove('on'); endCorner(d, e, p); }
+  else if (d.t === 'head') endHead(d, e, p);
+  status();
+});
+addEventListener('pointercancel', () => cancelDrag());
+function cancelDrag(){
+  if (!D) return; const d = D; D = null; body.classList.remove('dragging'); ov.textContent = ''; ghost(null);
+  if (d.before){ curL().live = JSON.parse(d.before); }
+  if (d.el) d.el.classList.remove('on');
+  render(); toast('Cancelled');
+}
+document.addEventListener('click', e => { if (SUPPRESS){ SUPPRESS = false; e.stopPropagation(); e.preventDefault(); } }, true);
+
+/* ---------- dividers: drag resizes; edges on the same line move together (Alt = only this one); Ctrl snaps ---------- */
+function startDiv(e, sid, p){
+  const dv = G.divs.find(d => d.n.id === sid); if (!dv) return;
+  const group = [dv], E = 1;
+  let grew = true;
+  while (grew){ grew = false;
+    for (const o of G.divs) if (!group.includes(o) && o.dir === dv.dir && o.key === dv.key && Math.abs(o.pos - dv.pos) < E &&
+      group.some(m => o.s0 <= m.s1 + GAP + E && o.s1 >= m.s0 - GAP - E)){ group.push(o); grew = true; } }
+  const range = m => { const X = m.dir === 'x', st = X ? m.R.x : m.R.y, sz = X ? m.R.w : m.R.h;
+    return [st + minSize(m.n.a, m.dir) + GAP / 2, st + sz - minSize(m.n.b, m.dir) - GAP / 2]; };
+  D = {t:'div', dv, group, range, before:snapshot(), alt:e.altKey, off:(dv.dir === 'x' ? p.x : p.y) - dv.pos};
+  D.ids = new Set((e.altKey ? [dv] : group).map(m => m.n.id));
+  body.classList.add('dragging'); render();
+}
+function moveDiv(e, p){
+  const {dv} = D, members = e.altKey ? [dv] : D.group;
+  D.ids = new Set(members.map(m => m.n.id));
+  let pos = (dv.dir === 'x' ? p.x : p.y) - D.off;
+  let lo = -Infinity, hi = Infinity; for (const m of members){ const [a, b] = D.range(m); lo = Math.max(lo, a); hi = Math.min(hi, b); }
+  if (e.ctrlKey){ // snap: thirds, quarters, half of this split, and other edges in the same direction
+    const X = dv.dir === 'x', st = X ? dv.R.x : dv.R.y, sz = X ? dv.R.w : dv.R.h;
+    const cands = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4].map(f => st + GAP / 2 + (sz - GAP) * f);
+    for (const o of G.divs) if (o.dir === dv.dir && o.key === dv.key && !D.ids.has(o.n.id)) cands.push(o.pos);
+    let best = null; for (const c of cands) if (Math.abs(c - pos) < 14 && (best == null || Math.abs(c - pos) < Math.abs(best - pos))) best = c;
+    if (best != null) pos = best;
+  }
+  pos = Math.min(Math.max(pos, lo), hi);
+  for (const m of members){ const X = m.dir === 'x', st = X ? m.R.x : m.R.y, sz = X ? m.R.w : m.R.h; m.n.r = (pos - GAP / 2 - st) / (sz - GAP); }
+  render();
+  hint([['Drag', 'resize'], ['Ctrl', 'snap to ½ ⅓ ¼ and other edges'], ['Alt', members.length > 1 || D.group.length > 1 ? `only this edge (${D.group.length} on this line)` : 'only this edge'], ['Esc', 'cancel']]);
+}
+ws.addEventListener('dblclick', e => {
+  const dv = e.target.closest('.dv');
+  if (dv){ commit('equal sizes', () => { const n = locate(dv.dataset.split).n; n.r = .5; }); return; }
+  const hd = e.target.closest('.ahead');
+  if (hd && !e.target.closest('button')) toggleMax(hd.closest('.area').dataset.id);
+});
+
+/* ---------- floating window resize ---------- */
+function moveRz(e, p){
+  const {f, edge, p0, r0} = D, dx = p.x - p0.x, dy = p.y - p0.y; const r = {...r0};
+  const mw = MINW + 2 * GAP, mh = MINH + 2 * GAP;
+  if (edge.includes('r')) r.w = Math.max(mw, r0.w + dx);
+  if (edge.includes('b')) r.h = Math.max(mh, r0.h + dy);
+  if (edge.includes('l')){ r.w = Math.max(mw, r0.w - dx); r.x = r0.x + r0.w - r.w; }
+  if (edge === 't' || edge === 'tl' || edge === 'tr'){ r.h = Math.max(mh, r0.h - dy); r.y = r0.y + r0.h - r.h; }
+  f.x = r.x / G.W; f.y = r.y / G.H; f.w = r.w / G.W; f.h = r.h / G.H; render();
+}
+
+/* ---------- corners (Blender): drag in = split, out over a neighbour = join, Ctrl = swap, Shift = tear off ---------- */
+function moveCorner(e, p){
+  const {id, c, p0} = D, dx = p.x - p0.x, dy = p.y - p0.y;
+  if (!D.mode && Math.hypot(dx, dy) < TH) return;
+  body.classList.add('dragging');
+  const A = G.areas.get(id); if (!A) return;
+  if (!D.mode && D.shift){ // tear the area out into a floating window and keep dragging it
+    const fid = opFloat(id, p); if (!fid){ D = null; return; }
+    D = {t:'head', id, tab:null, p0:p, started:true, mode:'fmove', fid, before:null, last:p}; return;
+  }
+  D.mode = D.ctrl || e.ctrlKey ? 'swap' : 'split';
+  ov.textContent = '';
+  const r = A.r;
+  if (D.mode === 'swap'){
+    const t = areaAt(p.x, p.y, x => x === id);
+    hint([['Release', 'swap the two areas'], ['Esc', 'cancel']]);
+    if (t){ D.target = t.id; const s = pv(t.r); s.append(label('swap', 'Swap with ' + edName(A.n.tabs[A.n.ti]))); } else D.target = null;
+    return;
+  }
+  if (inside(r, p.x, p.y)){ // split: the line follows the pointer; the new area is the part you pull out of the corner
+    D.join = null;
+    const dir = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y', X = dir === 'x';
+    const st = X ? r.x : r.y, sz = X ? r.w : r.h, can = sz >= 2 * (X ? MINW : MINH) + GAP;
+    let pos = Math.min(Math.max(X ? p.x : p.y, st + (X ? MINW : MINH)), st + sz - (X ? MINW : MINH));
+    if (e.ctrlKey) pos = st + sz / 2;
+    const newFirst = X ? c.includes('l') : c.includes('t');
+    D.split = can ? {dir, newFirst, r:(pos - GAP / 2 - st) / (sz - GAP)} : null;
+    if (!can){ const s = pv(r); s.append(label('close', 'Too small to split this way')); hint([['Esc', 'cancel']]); return; }
+    const nr = X ? (newFirst ? {x:r.x, y:r.y, w:pos - r.x, h:r.h} : {x:pos, y:r.y, w:r.x + r.w - pos, h:r.h})
+                 : (newFirst ? {x:r.x, y:r.y, w:r.w, h:pos - r.y} : {x:r.x, y:pos, w:r.w, h:r.y + r.h - pos});
+    const s = pv(nr); s.append(label(X ? 'splitv' : 'splith', 'New ' + edName(A.n.tabs[A.n.ti]), Math.round(X ? nr.w : nr.h) + ' px'));
+    const ln = h('div', 'pvline'); setRect(ln, X ? {x:pos - 1, y:r.y, w:2, h:r.h} : {x:r.x, y:pos - 1, w:r.w, h:2}); ov.append(ln);
+    hint([['Release', 'split'], ['Move out over a neighbour', 'join'], ['Ctrl', 'split in the middle'], ['Esc', 'cancel']]);
+    return;
+  }
+  // outside the area: join with the neighbour under the pointer if it shares the whole edge
+  D.split = null;
+  const t = areaAt(p.x, p.y, (x, a) => x === id || a.key !== A.key);
+  if (!t){ D.join = null; hint([['Move back in', 'split'], ['Over a neighbour', 'join'], ['Esc', 'cancel']]); return; }
+  const tr = t.r, E = 1.5;
+  let side = null;
+  if (Math.abs(tr.x - (r.x + r.w + GAP)) < E && Math.abs(tr.y - r.y) < E && Math.abs(tr.h - r.h) < E) side = 'right';
+  else if (Math.abs(r.x - (tr.x + tr.w + GAP)) < E && Math.abs(tr.y - r.y) < E && Math.abs(tr.h - r.h) < E) side = 'left';
+  else if (Math.abs(tr.y - (r.y + r.h + GAP)) < E && Math.abs(tr.x - r.x) < E && Math.abs(tr.w - r.w) < E) side = 'down';
+  else if (Math.abs(r.y - (tr.y + tr.h + GAP)) < E && Math.abs(tr.x - r.x) < E && Math.abs(tr.w - r.w) < E) side = 'up';
+  D.join = side ? t.id : null;
+  const sc = h('div', 'scrim' + (side ? '' : ' no')); setRect(sc, tr); ov.append(sc);
+  const stk = h('div', 'stack'); sc.append(stk);
+  if (side){ const ar = h('div', 'arr', ICON.arrow); ar.style.transform = `rotate(${{right:0, down:90, left:180, up:270}[side]}deg)`; stk.append(ar);
+    stk.append(label('merge', edName(A.n.tabs[A.n.ti]) + ' takes this space', edName(t.n.tabs[t.n.ti]) + ' goes away'));
+    hint([['Release', 'join'], ['Move back in', 'split instead'], ['Esc', 'cancel']]); }
+  else { stk.append(label('close', "Can't join", 'the edges must line up')); hint([['Edges must line up to join'], ['Esc', 'cancel']]); }
+}
+function endCorner(d, e, p){
+  if (!d.mode) return;
+  if (d.mode === 'swap'){ if (d.target) opSwap(d.id, d.target); return; }
+  if (d.split) return opSplit(d.id, d.split.dir, d.split.r, d.split.newFirst);
+  if (d.join) return opJoin(d.id, d.join);
+}
+
+/* ---------- headers: drag to dock (compass), floating windows move by their header ---------- */
+function moveHead(e, p){
+  if (!D.started){ if (Math.hypot(p.x - D.p0.x, p.y - D.p0.y) < TH) return;
+    D.started = true; SUPPRESS = true; body.classList.add('dragging'); closeMenu();
+    const A = G.areas.get(D.id); const f = A && A.key !== 'main' ? cur().floats.find(f => f.id === A.key) : null;
+    const single = A && (D.tab == null || A.n.tabs.length < 2);
+    if (f && f.root.id === D.id && single){ D.mode = 'fmove'; D.fid = f.id; D.before = snapshot(); D.last = p;
+      const i = cur().floats.indexOf(f); cur().floats.push(cur().floats.splice(i, 1)[0]); } // bring to front
+    else D.mode = 'dock';
+  }
+  ov.textContent = '';
+  const src = G.areas.get(D.id);
+  if (D.mode === 'fmove'){
+    const f = cur().floats.find(f => f.id === D.fid); if (!f) return;
+    f.x += (p.x - D.last.x) / G.W; f.y += (p.y - D.last.y) / G.H; D.last = p;
+    const r = floatRect(f, G.W, G.H); f.x = r.x / G.W; f.y = r.y / G.H;
+    render();
+  } else {
+    const n = src.n, e2 = D.tab != null ? n.tabs[D.tab] : n.tabs[n.ti];
+    ghost(e2, e.clientX, e.clientY, D.tab != null && n.tabs.length > 1 ? 'tab' : '');
+  }
+  // compass on the area under the pointer + four workspace edge targets
+  const skip = (x, a) => (D.mode === 'fmove' ? a.key === D.fid : (x === D.id && !(D.tab != null && src.n.tabs.length > 1)));
+  const t = areaAt(p.x, p.y, skip);
+  D.drop = null;
+  const zones = [];
+  const lastMain = src && src.key === 'main' && leaves(cur().root).length < 2 && D.mode !== 'fmove' && !(D.tab != null && src.n.tabs.length > 1);
+  if (t && !lastMain){
+    const cx = t.r.x + t.r.w / 2, cy = t.r.y + t.r.h / 2, T = px('--tile') + GAP;
+    const cp = h('div', 'compass'); cp.style.left = cx + 'px'; cp.style.top = cy + 'px';
+    const cells = [null, 'top', null, 'left', 'center', 'right', null, 'bottom', null];
+    for (const s of cells){ const b = h('div', 'c-iconbtn' + (s ? '' : ' hide'), s ? ICON[s === 'center' ? (S.tabs ? 'tabs' : 'swap') : 'side_' + s] : ''); cp.append(b);
+      if (s) zones.push({el:b, tgt:t.id, side:s, rect:() => b.getBoundingClientRect()}); }
+    ov.append(cp);
+  }
+  if (!lastMain || D.mode === 'fmove'){
+    const T = px('--tile');
+    for (const [s, x, y] of [['left', T / 2 + GAP * 2, G.H / 2], ['right', G.W - T / 2 - GAP * 2, G.H / 2], ['top', G.W / 2, T / 2 + GAP * 2], ['bottom', G.W / 2, G.H - T / 2 - GAP * 2]]){
+      const b = h('div', 'c-iconbtn ezone', ICON['edge_' + s]); b.style.left = x + 'px'; b.style.top = y + 'px'; ov.append(b);
+      zones.push({el:b, tgt:'ws', side:s, rect:() => b.getBoundingClientRect()});
+    }
+  }
+  for (const z of zones){ const r = z.rect(); if (e.clientX >= r.left - 3 && e.clientX <= r.right + 3 && e.clientY >= r.top - 3 && e.clientY <= r.bottom + 3) D.drop = z; }
+  if (D.drop){
+    const z = D.drop; z.el.setAttribute('aria-pressed', 'true');
+    let r;
+    if (z.tgt === 'ws'){ const k = .28; r = {left:{x:0, y:0, w:G.W * k, h:G.H}, right:{x:G.W * (1 - k), y:0, w:G.W * k, h:G.H}, top:{x:0, y:0, w:G.W, h:G.H * k}, bottom:{x:0, y:G.H * (1 - k), w:G.W, h:G.H * k}}[z.side]; }
+    else { const a = G.areas.get(z.tgt).r; r = {left:{...a, w:a.w / 2}, right:{...a, x:a.x + a.w / 2, w:a.w / 2}, top:{...a, h:a.h / 2}, bottom:{...a, y:a.y + a.h / 2, h:a.h / 2}, center:a}[z.side]; }
+    const s = pv(r); ov.prepend(s);
+    const what = z.side === 'center' ? (S.tabs ? 'Stack as tab' : 'Swap') : z.tgt === 'ws' ? 'Dock to the ' + z.side + ' of the window' : 'Dock ' + z.side;
+    s.append(label(z.side === 'center' ? (S.tabs ? 'tabs' : 'swap') : 'side_' + (z.side), what));
+  }
+  hint(D.mode === 'fmove' ? [['Drag', 'move window'], ['Release on a target', 'dock it'], ['Esc', 'cancel']]
+    : [['Release on a target', 'dock'], ['Shift+release', 'float here'], ['Esc', 'cancel']]);
+}
+function endHead(d, e, p){
+  if (!d.started) return;
+  if (d.drop){
+    if (d.mode === 'fmove' && d.before){ curL().live = JSON.parse(d.before); }
+    const src = d.mode === 'fmove' ? {id:d.id} : {id:d.id, tab:d.tab};
+    if (d.mode === 'fmove'){ // dock a moved floating window: the move itself is not an undo step
+      render();
+    }
+    opDock(src, d.drop.tgt, d.drop.side); return;
+  }
+  if (d.mode === 'fmove'){ if (d.before && snapshot() !== d.before){ pushUndo(d.before, 'move window'); persist(); } render(); return; }
+  if (e.shiftKey){
+    const n = G.areas.get(d.id).n;
+    if (d.tab != null && n.tabs.length > 1){ // a single tab becomes its own floating window
+      commit('float tab', () => { const ed = n.tabs.splice(d.tab, 1)[0]; n.ti = Math.min(n.ti, n.tabs.length - 1);
+        cur().floats.push({id:nid(), x:(p.x - 180) / G.W, y:(p.y - 18) / G.H, w:360 / G.W, h:260 / G.H, root:area(ed)}); });
+    } else opFloat(d.id, p);
+  }
+}
+
+/* ---------- drag visuals ---------- */
+function pv(r){ const s = h('div', 'pv'); setRect(s, r); ov.append(s); return s; }
+function label(icon, text, sub){ const l = h('div', 'pvl c-float', (ICON[icon] || '') + `<span>${text}</span>` + (sub ? `<em>${sub}</em>` : '')); return l; }
+let GH = null;
+function ghost(e, x, y){ if (!e){ if (GH){ GH.remove(); GH = null; } return; }
+  if (!GH){ GH = h('div', 'ghost pvl c-float'); document.body.append(GH); }
+  GH.innerHTML = ICON[edIcon(e)] + `<span>${edName(e)}</span>`; GH.style.transform = `translate(${x + 14}px,${y + 12}px)`; }
+
+/* =====================================================================
+   10. MENUS (area menu, editor menu, divider menu)
+   ===================================================================== */
+let MENU = null;
+function closeMenu(){ if (MENU){ MENU.el.remove(); if (MENU.from) MENU.from.classList.remove('open'); MENU = null; } }
+function menu(items, at, from){
+  closeMenu();
+  const m = h('div', 'c-menu'); m.setAttribute('role', 'menu');
+  for (const it of items){
+    if (it.sep){ m.append(h('div', 'c-menusep')); continue; }
+    if (it.head){ m.append(h('div', 'c-menu-head', it.head)); continue; }
+    const b = h('button', 'c-menuitem' + (it.cur ? ' cur' : '') + (it.danger ? ' danger' : ''), (it.icon ? ICON[it.icon] : '<span class="ph"></span>') + `<span>${it.label}</span>` + (it.hint ? `<span class="c-hint">${it.hint}</span>` : ''));
+    b.setAttribute('role', 'menuitem'); if (it.dis) b.disabled = true;
+    b.addEventListener('click', () => { closeMenu(); it.act(); });
+    m.append(b);
+  }
+  document.body.append(m);
+  const w = m.offsetWidth, hh = m.offsetHeight;
+  let x = at.x, y = at.y; if (x + w > innerWidth - 4) x = innerWidth - w - 4; if (y + hh > innerHeight - 4) y = Math.max(4, at.y0 != null ? at.y0 - hh - 4 : innerHeight - hh - 4);
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  MENU = {el:m, from}; if (from) from.classList.add('open');
+}
+document.addEventListener('pointerdown', e => { if (MENU && !MENU.el.contains(e.target)) closeMenu(); }, true);
+function editorMenu(id, btn, addTab){
+  const n = locate(id).n, curE = n.tabs[n.ti], r = btn.getBoundingClientRect();
+  menu([{head:addTab ? 'Add a tab' : 'Editor type'}, ...EDITORS.map((k, i) => ({label:edName(k), icon:edIcon(k), hint:'Shift F' + (i + 1), cur:!addTab && k === curE, act:() => setEditor(id, k, addTab)}))],
+    {x:r.left, y:r.bottom + 4, y0:r.top}, btn);
+}
+function areaMenu(id, at, btn){
+  const a = G.areas.get(id), n = a.n, fl = a.key !== 'main', many = countAreas() > 1;
+  const items = [
+    {label:'Split side by side', icon:'splitv', act:() => opSplit(id, 'x', .5, false)},
+    {label:'Split top and bottom', icon:'splith', act:() => opSplit(id, 'y', .5, false)},
+    {sep:true},
+    {label:MAX === id ? 'Restore' : 'Maximize', icon:MAX === id ? 'min' : 'max', hint:'Ctrl Alt Space', act:() => toggleMax(id)},
+    fl ? {label:'Dock window into layout', icon:'side_right', act:() => opDockFloat(a.key)} : {label:'Float in a window', icon:'float', hint:'Shift drag corner', dis:leaves(cur().root).length < 2, act:() => opFloat(id)},
+  ];
+  if (S.tabs){ items.push({sep:true}, {label:'Add tab', icon:'plus', act:() => editorMenu(id, btn || ELS.get(id).tabs, true)}); if (n.tabs.length > 1) items.push({label:'Close tab: ' + edName(n.tabs[n.ti]), icon:'close', act:() => closeTab(id, n.ti)}); }
+  items.push({sep:true}, {label:'Close area', icon:'close', danger:true, dis:!many, act:() => opClose(id)});
+  menu(items, at, btn);
+}
+ws.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const ar = b.closest('.area'), id = ar && ar.dataset.id;
+  if (b.dataset.act === 'menu'){ const r = b.getBoundingClientRect(); areaMenu(id, {x:r.right - 220, y:r.bottom + 4, y0:r.top}, b); }
+  else if (b.dataset.act === 'max') toggleMax(id);
+  else if (b.dataset.act === 'addtab') editorMenu(id, b, true);
+  else if (b.dataset.act === 'dswap') commit('swap sides', () => { const n = locate(b.closest('.dv').dataset.split).n; [n.a, n.b] = [n.b, n.a]; n.r = 1 - n.r; });
+  else if (b.dataset.act === 'copyjson'){ navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(cur())); toast('Layout JSON copied'); }
+  else if (b.classList.contains('chip') && id){ const i = +b.dataset.tab, n = locate(id).n;
+    if (i === n.ti) editorMenu(id, b); else commit('switch tab', () => { n.ti = i; }, true); }
+});
+ws.addEventListener('contextmenu', e => {
+  const dv = e.target.closest('.dv');
+  if (dv){ e.preventDefault(); const n = locate(dv.dataset.split).n, X = n.dir === 'x';
+    const items = [{label:'Swap sides', icon:'swap', act:() => commit('swap sides', () => { [n.a, n.b] = [n.b, n.a]; n.r = 1 - n.r; })},
+      {label:'Equal sizes', icon:X ? 'splitv' : 'splith', hint:'Double-click', act:() => commit('equal sizes', () => { n.r = .5; })}];
+    if (!n.a.dir && !n.b.dir) items.push({sep:true}, {label:`Join into ${X ? 'left' : 'top'} (${edName(n.a.tabs[n.a.ti])})`, icon:'merge', act:() => opJoin(n.a.id, n.b.id)},
+      {label:`Join into ${X ? 'right' : 'bottom'} (${edName(n.b.tabs[n.b.ti])})`, icon:'merge', act:() => opJoin(n.b.id, n.a.id)});
+    menu(items, {x:e.clientX, y:e.clientY}); return; }
+  const ar = e.target.closest('.area');
+  if (ar && e.target.closest('.ahead')){ e.preventDefault(); areaMenu(ar.dataset.id, {x:e.clientX, y:e.clientY}); }
+});
+
+/* =====================================================================
+   11. KEYS
+   ===================================================================== */
+addEventListener('keydown', e => {
+  if (e.target.matches && e.target.matches('input,textarea')) return;
+  if (e.key === 'Escape'){ if (D){ cancelDrag(); return; } if (MENU){ closeMenu(); return; } if (HELP.classList.contains('on')){ help(false); return; } if (MAX){ toggleMax(MAX); return; } }
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey){ e.preventDefault(); undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))){ e.preventDefault(); redo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 's'){ e.preventDefault(); saveLayout(); return; }
+  if (e.ctrlKey && e.key === 'PageDown'){ e.preventDefault(); switchLayout((S.active + 1) % S.layouts.length); return; }
+  if (e.ctrlKey && e.key === 'PageUp'){ e.preventDefault(); switchLayout((S.active + S.layouts.length - 1) % S.layouts.length); return; }
+  if (e.ctrlKey && e.altKey && e.code === 'Space'){ e.preventDefault(); toggleMax(MAX || HOT); return; }
+  const f = /^F([1-8])$/.exec(e.key);
+  if (f && e.shiftKey && HOT){ e.preventDefault(); setEditor(HOT, EDITORS[+f[1] - 1]); return; }
+  if (e.key === '?'){ help(); return; }
+});
+
+/* =====================================================================
+   12. STATUS BAR, HELP, TOOLTIP, TOAST
+   ===================================================================== */
+const HINT = document.getElementById('hint'), STAT = document.getElementById('stat');
+function hint(list){ HINT.textContent = '';
+  for (const [k, v] of list){ const s = h('span', 'hint'); const isKey = v && /^(Ctrl|Alt|Shift|Esc|\?)(\+[A-Za-z0-9–]+)*$/.test(k); const key = h(isKey ? 'span' : 'b', isKey ? 'c-key' : '', k); s.append(key); if (v){ s.append(document.createTextNode(v)); } HINT.append(s); } }
+function status(){
+  if (!D) hint([['Corner', 'drag in = split, out = join'], ['Ctrl+corner', 'swap'], ['Header', 'drag to dock'], ['Shift+F1–F8', 'editor'], ['Ctrl+Alt+Space', 'maximize'], ['?', 'all']]);
+  const l = curL(); STAT.textContent = `${l.name} · ${countAreas()} areas${cur().floats.length ? ' · ' + cur().floats.length + ' floating' : ''}${dirty(l) ? ' · not saved' : ''}`;
+}
+const HELP = document.getElementById('help');
+function help(on = !HELP.classList.contains('on')){
+  if (on && !HELP.innerHTML){
+    const row = (a, b) => `<div class="rowk"><span>${a}</span><span>${b}</span></div>`;
+    HELP.innerHTML = `<h2>Layouts: how it works</h2><p>Every area can be any editor. Areas are split, joined, swapped, resized, docked and floated, Blender style. A layout is plain data (open the Layout data editor to watch it change). Layouts sit in the top bar like Blender workspaces; changes are kept, and Save marks the version Revert goes back to.</p>
+    <div class="cols"><div><h3>Corners (Blender)</h3>${row('Drag a corner inwards', 'split; the line follows')}${row('… then out over a neighbour', 'join (edges must line up)')}${row('Ctrl + drag a corner', 'swap with another area')}${row('Shift + drag a corner', 'tear off into a window')}${row('Ctrl while splitting', 'split in the middle')}
+    <h3>Edges</h3>${row('Drag the gap', 'resize')}${row('Edges on one line', 'move together')}${row('Alt while dragging', 'only this edge')}${row('Ctrl while dragging', 'snap ½ ⅓ ¼ + other edges')}${row('Double-click the gap', 'equal sizes')}${row('Hover the gap, ⇄', 'swap the two sides')}${row('Right-click the gap', 'swap, equal, join')}</div>
+    <div><h3>Headers</h3>${row('Editor button', 'change editor')}${row('Drag a header', 'dock: compass on the area under you')}${row('Drop on the edge tiles', 'dock to a window edge')}${row('Shift + release', 'float here')}${row('Double-click a header', 'maximize / restore')}${row('Right-click a header, ⋯', 'area menu')}
+    <h3>Keys (area under the pointer)</h3>${row('Shift F1 – F8', 'editor type')}${row('Ctrl Alt Space', 'maximize / restore')}${row('Ctrl Z, Ctrl Shift Z', 'undo, redo')}${row('Ctrl S', 'save layout')}${row('Ctrl PageUp / PageDown', 'previous / next layout')}${row('Esc', 'cancel a drag')}</div></div>
+    <p>Tabs switch (top bar): off = one editor per area (pure Blender). On = drop in the middle of an area to stack, + adds a tab, drag a tab out to dock it, middle-click closes.</p>`;
+  }
+  HELP.classList.toggle('on', on);
+}
+HELP.addEventListener('pointerdown', e => e.stopPropagation());
+document.addEventListener('pointerdown', e => { if (HELP.classList.contains('on') && !HELP.contains(e.target) && !e.target.closest('#helpB')) help(false); });
+
+let toastTm = 0; const TST = document.getElementById('toast');
+function toast(t, withUndo){ document.getElementById('toastT').textContent = t; document.getElementById('toastU').hidden = !withUndo; TST.classList.add('on'); clearTimeout(toastTm); toastTm = setTimeout(() => TST.classList.remove('on'), withUndo ? 3200 : 2000); }
+document.getElementById('toastU').addEventListener('click', () => { undo(); TST.classList.remove('on'); });
+
+// tooltips: any [data-tip]; "Label (Shortcut)" shows the shortcut as keycaps (look C, same code as the other prototypes)
+const tip = h('div', 'c-tooltip'); tip.setAttribute('role', 'tooltip'); document.body.append(tip); let tipT = 0, tipEl = null;
+function tipHide(){ clearTimeout(tipT); tipEl = null; tip.classList.remove('on'); }
+function tipShow(el){
+  const m = /^(.*?)(?:\s*\(([^)]*)\))?$/.exec(el.dataset.tip), lab = m[1], key = m[2];
+  tip.textContent = ''; const t = h('span'); t.textContent = lab; tip.append(t);
+  if (key){ const k = h('span', 'c-keys'); if (/^[A-Z0-9+ ?–\/]+$/i.test(key) && !/ /.test(key.replace(/\+/g, ''))) for (const part of key.split('+')){ const c = h('span', 'c-key'); c.textContent = part; k.append(c); } else { const c = h('span', 'c-key'); c.textContent = key; k.append(c); } tip.append(k); }
+  const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, g = 8;
+  let x = r.left + (r.width - tw) / 2, y = r.bottom + g; if (y + th > innerHeight - 4) y = r.top - th - g;
+  x = Math.max(4, Math.min(innerWidth - tw - 4, x));
+  tip.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`; tip.classList.add('on');
+}
+const TIPDELAY = parseFloat(css('--tooltip-delay')) || 350;
+document.addEventListener('pointerover', e => { const el = e.target.closest && e.target.closest('[data-tip]:not([data-tip=""])');
+  if (el === tipEl) return; tipHide(); if (!el || D || MENU) return; tipEl = el; tipT = setTimeout(() => tipShow(el), TIPDELAY); });
+document.addEventListener('pointerdown', tipHide, true); addEventListener('keydown', tipHide, true);
+
+/* =====================================================================
+   13. START
+   ===================================================================== */
+readSizes();
+addEventListener('resize', () => render());
+document.fonts && document.fonts.ready.then(() => render());
+render();
+</script>
+</body>
+</html>

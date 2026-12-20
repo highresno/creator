@@ -1,0 +1,14 @@
+const p=require('puppeteer-core');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:'new'});
+const pg=await b.newPage();await pg.setViewport({width:1600,height:900});const errs=[];pg.on('pageerror',e=>errs.push('ERR '+e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle0'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle0'});await sl(1200);
+const chip=await pg.evaluate(()=>{const a=document.getElementById('propsHost').closest('.area');const c=a.querySelector('.chip.cur');const r=c.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(chip[0],chip[1]);await sl(300);
+const it=await pg.evaluate(()=>{const m=[...document.querySelectorAll('.menu button, .c-menu button, [role=menuitem]')].find(x=>/^\s*Media/.test(x.textContent));const r=m.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(it[0],it[1]);await sl(800);
+const t=await pg.evaluate(()=>{const R=document.getElementById('mediaHost').shadowRoot;const s=[...R.querySelectorAll('.tile,.row')].find(x=>/mov|png|jpg/i.test(x.textContent));const r=s.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,s.draggable,s.className,s.textContent.slice(0,30)]});console.log('src',t);
+const x=await pg.evaluate(()=>__d.f2x(100));const y=await pg.evaluate(()=>{const row=[...document.querySelectorAll('.tl-name')].find(n=>n.textContent.trim().startsWith('T3'));return row.getBoundingClientRect().top+8});
+const n0=await pg.evaluate(()=>{window.__ev=[];for(const k of ['dragstart','dragover','drop','pointerdown','mousedown'])addEventListener(k,e=>setTimeout(()=>__ev.push(k+(e.defaultPrevented?'!':''))),true);return __d.layers.length});
+await pg.setDragInterception(true);await pg.mouse.dragAndDrop({x:t[0],y:t[1]},{x,y},{delay:300});await sl(1500);
+console.log(await pg.evaluate(()=>[...new Set(__ev)].join(',')));console.log('layers',n0,'->',await pg.evaluate(()=>__d.layers.length));
+console.log(errs.join('\n')||'no errors');await b.close()})();

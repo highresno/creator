@@ -1,0 +1,199 @@
+/* Create design tokens. THE ONLY PLACE with raw values (colours, px, ms).
+   Two layers:
+     1. primitives  (--p-*)  the raw scales. Never used by components.
+     2. semantic    (no p-)  what a value is FOR. Components use only these.
+   Change a semantic token and it changes everywhere. Rules: TOKENS.md.
+   Create is dark only, no shadows. */
+:root{
+  color-scheme:dark;
+
+  /* ---------- 1. primitives ---------- */
+  /* neutrals, dark to light */
+  --p-grey-0:#0B0B0D; --p-grey-1:#111113; --p-grey-2:#18181B; --p-grey-3:#1C1C20; --p-grey-4:#232327;
+  --p-grey-5:#26262C; --p-grey-6:#2B2B30; --p-grey-7:#2E2E35; --p-grey-8:#34343B; --p-grey-9:#4A4A52;
+  --p-grey-10:#78787E; --p-grey-11:#9696A2; --p-grey-12:#C8C8D0; --p-grey-13:#EEEEF2; --p-white:#FFFFFF; --p-ink:#111111;
+  --p-violet:#B9A5F6; --p-violet-ink:#14121C;
+  --p-role-yellow:#E8C547; --p-role-red:#D9534F;
+  --p-green:#3DD6A6; --p-amber:#F2B84B; --p-orange:#FF8F66; --p-blue:#6CB8F0;
+  /* radius scale */
+  --p-r-0:0; --p-r-1:2px; --p-r-2:3px; --p-r-3:6px; --p-r-4:8px; --p-r-5:12px; --p-r-pill:999px;
+  /* 4px spacing scale */
+  --p-s-1:4px; --p-s-2:8px; --p-s-3:12px; --p-s-4:16px; --p-s-5:20px; --p-s-6:24px; --p-s-8:32px;
+  /* sizes */
+  --p-z-16:16px; --p-z-18:18px; --p-z-20:20px; --p-z-24:24px; --p-z-28:28px; --p-z-32:32px; --p-z-36:36px;
+  /* type sizes */
+  --p-t-11:11px; --p-t-12:12px; --p-t-13:13px; --p-t-15:15px;
+  /* motion */
+  --p-d-120:120ms; --p-d-200:200ms; --p-d-260:260ms; --p-d-350:350ms;
+
+  /* ---------- 2. semantic ---------- */
+  /* surfaces, darkest at the back */
+  --bg:var(--p-grey-1);              /* app background, canvas board */
+  --surface:var(--p-grey-3);         /* panels */
+  --surface-raised:var(--p-grey-5);  /* hover on a surface, inputs */
+  --surface-overlay:var(--p-grey-7); /* hover inside menus, keycaps */
+  --floating:var(--p-grey-2);        /* tooltips, menus, HUD */
+  --border:var(--p-grey-8);          /* hairlines between things */
+  --border-control:var(--p-grey-10); /* the edge of a control (3:1) */
+  --text:var(--p-grey-13);
+  --text-muted:var(--p-grey-11);
+  --text-key:var(--p-grey-12);       /* text on a keycap */
+  --text-faint:var(--p-grey-9);      /* names of empty (greyed) tracks */
+  --search-miss-opacity:.14;         /* timeline clips a name search does not hit */
+  --track-empty-opacity:.45;         /* an empty timeline track recedes (Magnus: much more greyed) */
+  --track-empty-line:color-mix(in srgb,var(--border) 35%,transparent);
+  /* colour ROLES (Magnus 2026-12-19): violet stays the main accent (active, selected, playhead). Only a few things get
+     their own colour, where the meaning needs it: auto keying = red, keyframes / keyed values = yellow. */
+  --accent:var(--p-violet);          /* on/selected/active/focus */
+  --on-accent:var(--p-violet-ink);
+  --active:var(--accent);
+  --selection:var(--accent);
+  --playhead:var(--accent);
+  --brand:var(--accent);
+  --key:var(--p-role-yellow);        /* keyframes, and a value that has a key on this frame */
+  --record:var(--p-role-red);        /* auto keying on */
+  --track-color-fill:12%;            /* how much of a track's colour tints its background */
+  --track-color-sub-fill:6%;        /* the same tint, faded, on the track's keyframe rows */
+  --zero-line:var(--p-role-red);     /* timeline: dashed line at 0 s */
+  --zero-dash:4px;
+  --key-out:var(--p-role-red);       /* a keyframe outside its layer's time (in..out) */
+  --key-fill:30%;                    /* share of --key in a field keyed on this frame */
+  --key-anim-fill:12%;               /* share of --key in a field that is animated, no key here */
+  --accent-tint:color-mix(in srgb,var(--accent) 14%,transparent); /* background of a pressed toggle button */
+  --accent-edge:color-mix(in srgb,var(--accent) 45%,transparent);  /* border of a pressed toggle button */
+  --tile-bg:var(--surface-raised); --tile-bg-hover:var(--surface-overlay); --tile-border:var(--border);
+  --focus-ring:var(--accent);
+  --success:var(--p-green); --warning:var(--p-amber); --danger:var(--p-orange); --info:var(--p-blue);
+
+  /* radius: pick by ROLE, never by look */
+  --radius-key:var(--p-r-1);      /* keycaps, tiny chips */
+  --radius-control:var(--p-r-2);  /* buttons, icon buttons, fields, menu items, rows */
+  --radius-popover:var(--p-r-3);  /* tooltips, menus, popovers, the pointer's tool box */
+  --radius-panel:var(--p-r-2);    /* panels, dialogs: same as the editor dropdown (Magnus 2026-12-19) */
+  --radius-pill:var(--p-r-pill);  /* switches only */
+  --radius-tile:var(--p-r-2);     /* icon buttons (tiles): same as controls and panels (Magnus 2026-12-19) */
+
+  /* spacing */
+  --space-1:var(--p-s-1); --space-2:var(--p-s-2); --space-3:var(--p-s-3); --space-4:var(--p-s-4); --space-6:var(--p-s-6);
+
+  /* controls */
+  --control-h:var(--p-z-28);      /* icon button, field, menu item height */
+  --control-h-sm:var(--p-z-24);
+  --icon:var(--p-z-16);           /* icon inside a control */
+  --tile:var(--p-z-32);           /* icon button: a filled square tile */
+  --tile-icon:var(--p-z-18);
+  --icon-stroke:1.5;              /* Hugeicons Free 4.5.0, stroke icons */
+  --hairline:1px;
+
+  /* type: Google Sans Flex (UI) + Google Sans Code (numbers, keys) */
+  --font-sans:"Google Sans Flex",system-ui,"Segoe UI",sans-serif;
+  --font-mono:"Google Sans Code",ui-monospace,Consolas,monospace;
+  --text-xs:var(--p-t-11);  /* keycaps, hints */
+  --text-sm:var(--p-t-12);  /* labels, values, tooltips */
+  --text-md:var(--p-t-13);  /* menus, panel body */
+  --text-lg:var(--p-t-15);  /* panel title (the largest size) */
+  --num-font:500 var(--text-sm)/1 var(--font-mono); /* EVERY number value: fields, dropdowns, timecode, Start/End (one look, Magnus 2026-12-19) */
+
+  /* motion */
+  --easing-out:cubic-bezier(.2,0,0,1);
+  --duration-micro:var(--p-d-120); --duration-standard:var(--p-d-200); --duration-panel:var(--p-d-260);
+  --tooltip-delay:var(--p-d-350);  /* read by JS too */
+
+  /* tooltip (locked 2026-12-19, look C) */
+  --tooltip-bg:var(--floating); --tooltip-border:var(--surface-overlay); --tooltip-text:var(--text);
+  --key-bg:var(--surface-overlay); --key-text:var(--text-key);
+
+  /* the pointer's tool box (from Imagine) */
+  --toolbox-size:var(--p-z-28); --toolbox-icon:19px; --toolbox-bg:var(--p-white); --toolbox-ink:var(--p-ink);
+  --toolbox-edge:rgba(0,0,0,.55); --toolbox-ring:rgba(255,255,255,.6); --toolbox-stroke:1.75;
+
+  /* canvas */
+  --canvas-board:var(--bg);
+  --canvas-dot:var(--p-grey-8);      /* Imagine-style fixed 22 px dot grid */
+  --checker-a:var(--p-grey-6); --checker-b:var(--p-grey-4);
+  --comp-edge:var(--p-grey-10);
+  --overlay-halo:rgba(0,0,0,.55);   /* dark edge under overlay lines so they read on any image */
+  --overlay-line:rgba(255,255,255,.9);
+  --frame-dim:rgba(0,0,0,.45);      /* outside an aspect-frame guide */
+
+  /* component sizes (every number a component needs lives here) */
+  --tooltip-pad:5px 6px 5px 10px; --tooltip-pad-plain:5px 10px; --tooltip-line:16px;
+  --key-pad:0 5px; --key-line:18px; --key-gap:3px;
+  --menu-min-w:200px;
+  --switch-w:32px; --switch-h:18px; --switch-knob:12px; --switch-inset:3px;
+  --focus-w:2px; --focus-offset:1px;
+
+  /* ---------- color: swatches, color pairs, color picker, eyedropper (Magnus 2026-12-19) ---------- */
+  --swatch-size:var(--p-z-20);          /* a color square in rows and fields */
+  --radius-swatch:var(--p-r-1);         /* swatches are tiny chips */
+  --swatch-edge:rgba(255,255,255,.16);  /* hairline inside a swatch so dark colors read on dark UI */
+  --swatch-stroke-ratio:.27;            /* frame width of a stroke swatch, share of its size */
+  --swatch-none:var(--danger);          /* the slash of "no color" */
+  --swatch-grid-min:var(--p-z-18);      /* smallest swatch in a grid; tiles stretch to fill the row */
+  --swatch-gap:5px;
+  --pair-scale:1.25;                    /* stacked pair (FG/BG, fill/stroke) swatch = swatch-size x this */
+  --pair-overlap:.55;
+  --pair-btn:var(--p-z-16);             /* swap / black-and-white buttons beside a stacked pair */
+  --bw-black:#000000; --bw-white:var(--p-white);  /* the reset-to-black-and-white glyph */
+  --checker-size:8px;                   /* transparency checker in swatches (colors: --checker-a/b) */
+  --handle-size:14px;                   /* round handle on the color field and sliders */
+  --handle-ring:var(--p-white); --handle-halo:rgba(0,0,0,.5);
+  --track-h:12px;                       /* slider track height */
+  --picker-w:272px; --picker-w-adv:304px; --picker-field-h:160px;
+  --loupe-size:110px; --loupe-ring:6px; /* the one eyedropper loupe */
+  --z-picker:150; --z-loupe:250;
+
+  /* layers */
+  --z-ui:10; --z-menu:200; --z-tooltip:300;
+
+  /* ---------- areas: Blender-style layout, split/join/swap/dock (layouts-v1, 2026-12-19) ---------- */
+  --area-gap:var(--p-s-1);          /* space between areas; the divider lives in it */
+  --area-header-h:var(--p-z-28);    /* area header: thin, like Blender (Magnus 2026-12-19) */
+  --area-min-w:160px; --area-min-h:84px;
+  --area-corner:14px;               /* corner action zone: drag in = split, out = join, Ctrl = swap */
+  --scrim:rgba(11,11,13,.62);       /* dims an area that a join will remove */
+
+  /* ---------- label colours: one per layer, shown on its timeline bar (Magnus 2026-12-19) ---------- */
+  --p-label-red:#E5605C; --p-label-orange:#EE8A4A; --p-label-yellow:#E3C04D; --p-label-green:#5FBF72;
+  --p-label-cyan:#4CC3C9; --p-label-blue:#5E8FE6; --p-label-violet:#9B7FE8; --p-label-pink:#E07AB8;
+  --label-red:var(--p-label-red); --label-orange:var(--p-label-orange); --label-yellow:var(--p-label-yellow); --label-green:var(--p-label-green);
+  --label-cyan:var(--p-label-cyan); --label-blue:var(--p-label-blue); --label-violet:var(--p-label-violet); --label-pink:var(--p-label-pink);
+  --label-swatch:10px;
+  --label-fill:38%;  /* share of the label colour in a bar's fill */
+  --label-edge:75%;  /* share of the label colour in a bar's edge */
+
+  /* ---------- media browser (media-browser-v1, 2026-12-20) ---------- */
+  --mb-side-w:200px;              /* bins column (drag-resizable); the list is never taller than its rows */
+  --mb-detail-w:280px;            /* details column (drag-resizable); the list is never taller than its rows */
+  --mb-search-w:360px;            /* search field in the header */
+  --mb-tile-min:96px; --mb-tile-max:360px; --mb-tile-default:168px; /* grid tile width (size slider) */
+  --mb-row:var(--p-z-24);         /* list rows, bin rows, detail rows */
+  --mb-indent:12px;               /* bin tree indent per level */
+  --mb-badge-h:16px;              /* duration / type badges on a thumbnail */
+  --mb-badge-icon:12px;
+  --mb-badge-bg:var(--overlay-halo);
+  --mb-mini-w:32px; --mb-mini-h:18px; /* thumbnail in a list row */
+  --mb-slider-w:88px;             /* thumbnail size slider */
+  --mb-detail-key-w:84px;
+  --mb-offline:var(--danger);     /* media whose file is missing */
+  --mb-offline-opacity:.3;
+
+  /* ---------- appearance: Settings > Appearance brightness, 11 steps 0..10 (Magnus 2026-12-19) ----------
+     JS moves the surface greys (--p-grey-0..9, not the text greys) darker below the default and
+     lighter above it, evenly in OKLab lightness. */
+  --appearance-default:5;
+  --appearance-darken:.09;   /* per step below 5: OKLab lightness x (1 - this) */
+  --appearance-lighten:.025; /* per step above 5: OKLab lightness + this */
+  --settings-w:560px; --settings-h:360px; --settings-nav-w:140px; --settings-label-w:84px; --settings-value-w:20px;
+  --settings-track:4px; --settings-thumb:12px; --settings-tick:4px;
+
+  /* ---------- effect stack (effect-stack-v1, 2026-12-20) ---------- */
+  --stack-row-h:var(--p-z-24);      /* one effect / group row (E in the timeline) */
+  --stack-indent:var(--p-s-5);      /* children of a group: chevron + gap in, so child icons line up with the folder icon */
+  --stack-off-opacity:.42;          /* an effect or group that is switched off */
+  --stack-drop-line:var(--accent);  /* where a dragged effect will land */
+  --stack-link:var(--text);         /* the shared-effect badge (user count) */
+  --tl-fx-indent:52px;              /* effect rows under a layer in the timeline: icons line up with the layer's kind icon */
+  --tl-fx-line:var(--p-s-1);        /* the thin line an effect row draws across the timeline */
+  --mini-tl-row:var(--p-z-28);      /* layer row in the small timeline of this prototype */
+}

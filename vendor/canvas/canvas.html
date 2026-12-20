@@ -1,0 +1,2131 @@
+<!DOCTYPE html>
+<html lang="en" class="rf-app" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create: canvas + properties</title>
+<meta name="claude:search" content="A full-window dark WebGL prototype for a video and compositing app that merges a canvas with a properties panel. A framed 3840 by 2160 comp sits on a dotted canvas with a photo layer and a title layer. You select, move, scale and rotate layers on the canvas with handles or Blender keys, and a panel on the right shows the selected layer's transform and its effects as draggable ruler fields. Effects such as Gaussian Blur are added only through a search menu, render live on the layer, and have presets, an amount and a blend mode.">
+<!-- Merged prototype (2026-12-19): canvas-v1 (the reference canvas) + the effect panel from effect-blur. -->
+<!-- Code names never change; display names live in LABELS. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600&family=Google+Sans+Code:wght@400;500&display=swap" rel="stylesheet">
+<!-- Icons: Hugeicons Free 4.5.0 (MIT), stroke 1.5, inlined as SVG -->
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="stylesheet" href="shared/components.css">
+<style>
+/* all design values come from shared/tokens.css (rules: shared/TOKENS.md); this file only lays things out */
+*{box-sizing:border-box;min-width:0}
+/* app chrome is never selectable text; only a field being typed in is */
+html{user-select:none;-webkit-user-select:none}input:focus{user-select:text;-webkit-user-select:text}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font:400 14px/20px var(--font-sans);-webkit-font-smoothing:antialiased}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#overlay{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+/* Imagine's pointer: a light arrow (the click lands on its tip) and a white box with what you are doing */
+#view{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%22%3E%3Cpath%20d%3D%22M3.1%202.3C2.5%202%201.9%202.6%202.2%203.2L8.3%2017.6C8.6%2018.3%209.6%2018.2%209.8%2017.5L11.4%2011.9C11.5%2011.5%2011.8%2011.2%2012.2%2011.1L17.8%209.5C18.5%209.3%2018.6%208.3%2017.9%208Z%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23111111%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E") 2 2, default}
+#toolbox{position:fixed;left:0;top:0;width:var(--toolbox-size);height:var(--toolbox-size);border-radius:var(--radius-popover);background:var(--toolbox-bg);border:var(--hairline) solid var(--toolbox-edge);
+  outline:var(--hairline) solid var(--toolbox-ring);display:grid;place-items:center;pointer-events:none;opacity:0;
+  transition:opacity var(--duration-micro) var(--easing-out);will-change:transform}
+#toolbox.on{opacity:1}
+#toolbox svg{width:var(--toolbox-icon);height:var(--toolbox-icon);fill:none;stroke:var(--toolbox-ink);stroke-width:var(--toolbox-stroke);stroke-linecap:round;stroke-linejoin:round}
+/* Tab: clean view, every overlay hidden */
+body.clean>*:not(#view):not(#overlay):not(#toast){visibility:hidden!important}
+#view.grab{cursor:grab}#view.grabbing{cursor:grabbing}#view.zooming{cursor:zoom-in}
+
+.glass{background:var(--floating);border:var(--hairline) solid var(--border)}
+.mono{font-family:var(--font-mono);font-size:var(--text-sm);line-height:16px;font-variant-numeric:tabular-nums}
+
+/* bottom-left readout pill */
+#hud{position:fixed;left:var(--space-4);bottom:var(--space-4);display:flex;align-items:center;gap:var(--space-1);
+  padding:0}
+#hud .sep{width:1px;height:16px;background:var(--border);margin:0 var(--space-1)}
+#hud .val{padding:0 var(--space-2);color:var(--text-muted);white-space:nowrap}
+#hud #zoom{color:var(--text);min-width:7ch;text-align:right}
+
+/* ===== properties panel (from the effect-blur prototype): docked on the right, shows the selected layer ===== */
+:root{--panel-w:360px;--param-w:150px;--thumb-w:64px;--dock:0px}
+.props{position:fixed;right:var(--space-3);top:calc(var(--space-3) + var(--ruler-off, 0px));bottom:var(--space-3);width:var(--panel-w);padding:0;
+  display:flex;flex-direction:column;overflow:hidden;z-index:var(--z-ui)}
+.props[hidden]{display:none}
+body.rulers .props{--ruler-off:20px}
+.props button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.props :focus-visible,.menu :focus-visible{outline:var(--focus-w) solid var(--focus-ring);outline-offset:var(--focus-offset)}
+.i{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round;flex:none}
+.fade{scrollbar-width:none}.fade::-webkit-scrollbar{display:none}
+body.dragging,body.dragging *{cursor:ew-resize!important}
+.layer{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-bottom:var(--hairline) solid var(--border);min-height:calc(var(--tile) + 2 * var(--space-2) + 1px)}
+.layer[hidden]{display:none}
+.tg{height:var(--tile);border-radius:var(--radius-tile);display:grid;place-items:center;border:var(--hairline) solid var(--tile-border);background:var(--tile-bg);color:var(--text-muted);position:relative;flex:none}
+.tg.thumb{width:var(--tile);padding:0;overflow:hidden}
+.tg.thumb canvas{width:100%;height:100%;display:block}
+.lname{flex:1;display:flex;flex-direction:column;padding-left:var(--space-1)}
+.lname b{font-weight:500;font-size:var(--text-md);line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lname span{color:var(--text-muted);font:var(--text-xs)/16px var(--font-mono)}
+.stackbar{display:flex;gap:2px;overflow-x:auto;padding:var(--space-2) var(--space-2) 0;flex:none}
+.stackbar[hidden]{display:none}
+.schip{height:var(--control-h);padding:0 var(--space-2)!important;border-radius:var(--radius-control);background:var(--surface-raised)!important;color:var(--text-muted)!important;
+  font-size:var(--text-sm)!important;white-space:nowrap;flex:none;display:grid;place-items:center;transition:background var(--duration-micro) var(--easing-out),color var(--duration-micro) var(--easing-out)}
+.schip:hover{background:var(--surface-overlay)!important;color:var(--text)!important}
+.schip[aria-pressed=true]{background:var(--accent-tint)!important;color:var(--accent)!important}
+.schip.off{opacity:.5}
+.schip.add{width:var(--control-h);padding:0!important}
+.pbody{flex:1;overflow:auto;padding:var(--space-2) var(--space-2) var(--space-6)}
+.sechead{display:flex;align-items:center;gap:var(--space-1);width:100%;height:var(--control-h);padding:0 var(--space-1);margin-top:var(--space-1);border-radius:var(--radius-control);
+  color:var(--text-muted);font-size:var(--text-sm);line-height:16px;font-weight:500;text-align:left}
+.sechead:hover{color:var(--text)}
+.sechead .chev{transition:transform var(--duration-standard) var(--easing-out)}
+.sechead[aria-expanded=false] .chev{transform:rotate(-90deg)}
+.sechead .n{margin-left:auto;padding-right:var(--space-1);font-family:var(--font-mono)}
+.sec{display:flex;flex-direction:column;gap:2px;margin-bottom:var(--space-3)}
+.sec[hidden]{display:none}
+.placeholder{padding:var(--space-6) var(--space-4);color:var(--text-muted);text-align:center;font-size:var(--text-md);line-height:18px}
+.placeholder b{display:block;color:var(--text);font-weight:500;margin-bottom:var(--space-1)}
+
+/* one effect: header, then its parameter rows (each row its own block, like Blocks) */
+.fx{margin-bottom:var(--space-2)}
+.fxhead{display:flex;align-items:center;gap:2px;height:var(--tile);padding:0 var(--space-1);border-radius:0;background:var(--surface-raised);
+  transition:background var(--duration-micro) var(--easing-out)}
+.fxhead:hover{background:var(--surface-overlay)}
+.fx.sel .fxhead{background:var(--accent-tint)}
+.fx.sel .fxname{color:var(--accent)}
+.fxname{flex:1;font-weight:500;font-size:var(--text-md);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:var(--space-1);cursor:default}
+.fx.off .fxname{color:var(--text-muted)}
+.fx.off .fxbody{opacity:.5}
+.mini{width:var(--control-h-sm);height:var(--control-h-sm);border-radius:var(--radius-control);display:grid;place-items:center;color:var(--text-muted);flex:none;
+  transition:background var(--duration-micro) var(--easing-out),color var(--duration-micro) var(--easing-out)}
+.mini:hover{background:var(--surface-overlay);color:var(--text)}
+.mini .chev{transition:transform var(--duration-standard) var(--easing-out)}
+.fx.collapsed .mini .chev{transform:rotate(-90deg)}
+.mini.pow[aria-pressed=true]{color:var(--accent)}
+.chip{height:var(--control-h-sm);padding:0 var(--space-2);border-radius:var(--radius-control);display:flex;align-items:center;gap:6px;font-size:var(--text-sm);color:var(--text-muted);max-width:150px;flex:none}
+.chip:hover{background:var(--surface-overlay);color:var(--text)}
+.chip .i{display:none}
+.chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip .mod{width:6px;height:6px;border-radius:var(--radius-pill);background:var(--accent);flex:none}
+.chip .mod[hidden]{display:none}
+.fxbody{display:flex;flex-direction:column;gap:2px;padding-top:2px}
+.fx.collapsed .fxbody{display:none}
+.rowgap{height:var(--space-3)}
+.subhead{height:26px;display:flex;align-items:flex-end;padding:0 var(--space-2) var(--space-1) 28px;color:var(--text-muted);font-size:var(--text-xs);line-height:14px}
+.adv{display:flex;align-items:center;gap:var(--space-2);height:var(--control-h);padding:0 var(--space-2);border-radius:var(--radius-control);color:var(--text-muted);font-size:var(--text-sm);width:100%}
+.adv:hover{color:var(--text);background:var(--surface-raised)}
+.adv .chev{transition:transform var(--duration-standard) var(--easing-out);transform:rotate(-90deg)}
+.adv[aria-expanded=true] .chev{transform:none}
+/* a parameter row: keyframe marker + label + control(s); the same for transform and effects */
+.prow{display:grid;grid-template-columns:minmax(0,1fr) var(--param-w);align-items:center;gap:var(--space-2);height:var(--tile);padding:0 var(--space-2) 0 var(--space-3);
+  border-radius:0;background:var(--surface-raised);transition:background var(--duration-micro) var(--easing-out)} /* square rows (Magnus) */
+.prow:hover{background:var(--surface-overlay)}
+.pair{display:grid;grid-template-columns:1fr 18px 1fr;gap:2px;align-items:center} /* middle slot = the link toggle (Scale), kept on every pair so the columns line up */
+.pair>:first-child{grid-column:1}.pair>:last-child{grid-column:3}
+.pair{position:relative}.pair .slink{margin:0;position:absolute;top:50%;transform:translateY(-50%)}
+.kf{width:20px;height:20px;display:grid;place-items:center;color:var(--text-muted);opacity:.35;border-radius:var(--radius-key)}
+.kf:hover,.prow:hover .kf{opacity:.9}
+.kf .i{width:12px;height:12px}
+.kf.off{visibility:hidden}
+.kf.anim{color:var(--key);opacity:.8}
+.kf.on{color:var(--key);opacity:1}
+.prow.anim .nf{background-color:color-mix(in srgb,var(--key) var(--key-anim-fill),var(--surface-raised))} /* animated: faint yellow field */
+.prow.keyed .nf{background-color:color-mix(in srgb,var(--key) var(--key-fill),var(--surface-raised))} /* key on this frame: yellow field (Magnus) */
+.kf.on .i{fill:currentColor}
+.plabel{color:var(--text-muted);font-size:var(--text-sm);line-height:16px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+.plabel.num{cursor:ew-resize}
+.plabel .dot{width:4px;height:4px;border-radius:var(--radius-pill);background:currentColor;flex:none;opacity:0}
+.plabel .pin{display:none}
+.plabel .pin .i{width:12px;height:12px}
+/* no 'changed from default' marking (Magnus): labels stay muted, no dot */
+.plabel .dot{display:none}
+.slink{width:18px;height:18px;margin-left:auto;display:grid;place-items:center;border:0;background:none;color:var(--text-muted);border-radius:var(--radius-key);cursor:pointer;flex:none}
+.slink:hover{background:var(--surface-overlay);color:var(--text)}
+.slink.on{color:var(--text)}
+.slink .i{width:14px;height:14px}
+.prow.haskf{grid-template-columns:minmax(0,1fr) var(--param-w) 20px;padding-right:2px} /* keyframe diamond at the far right, only on keyable rows (Magnus) */
+.prow.exposed .plabel .pin{display:inline-flex}
+.prow.act .plabel,.prow.act .nf .val{color:var(--accent)}  /* the property G/R/S (or a canvas drag) is changing right now */
+/* number: the shared value field (mono, drag sideways, click to type) over a ruler with an accent position mark (Instrument) */
+.nf{position:relative;height:var(--control-h);border-radius:var(--radius-control);border:var(--hairline) solid transparent;cursor:ew-resize;
+  display:flex;align-items:flex-start;justify-content:flex-end;gap:3px;padding:3px var(--space-1) 0;font:var(--num-font);line-height:16px;font-variant-numeric:tabular-nums;color:var(--text);
+  background-image:linear-gradient(var(--border-control),var(--border-control)),repeating-linear-gradient(90deg,var(--border-control) 0 1px,transparent 1px 10%);
+  background-repeat:no-repeat;background-position:var(--space-1) calc(100% - 2px),var(--space-1) calc(100% - 2px);background-size:calc(100% - 8px) 1px,calc(100% - 8px) 4px;
+  transition:background-color var(--duration-micro) var(--easing-out),border-color var(--duration-micro) var(--easing-out)}
+.nf:hover{background-color:var(--surface-overlay)}
+.nf.plain{background-image:none;align-items:center;padding-top:0} /* no ruler: values without a natural range (position, anchor, scale, rotation) */
+.nf.plain .fill{display:none}
+.nf .fill{position:absolute;left:var(--space-1);bottom:2px;height:7px;max-width:calc(100% - 8px);border-right:2px solid var(--accent);pointer-events:none}
+.nf .val,.nf .unit{position:relative;pointer-events:none}
+.nf .unit{color:var(--text-muted)}
+.nf.drag .val{color:var(--accent)}
+.nf.editing{border-color:var(--accent);background-color:var(--surface)}
+.nf input{position:absolute;inset:0;width:100%;border:0;background:var(--surface);color:var(--text);font:inherit;text-align:right;padding:0 var(--space-1);outline:none;cursor:text;border-radius:var(--radius-control)}
+.dd{height:var(--control-h);border-radius:var(--radius-control);display:flex;align-items:center;justify-content:space-between;gap:var(--space-1);padding:0 var(--space-1) 0 var(--space-2);
+  font-size:var(--text-sm);width:100%;color:var(--text);transition:background var(--duration-micro) var(--easing-out)}
+.dd:hover{background:var(--surface-raised)}
+.dd span{flex:1;text-align:right} /* values sit right, like every number (Magnus) */
+.dd.num span{font:var(--num-font);font-variant-numeric:tabular-nums}
+.dd span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd .i{color:var(--text-muted)}
+.ghost{display:flex;align-items:center;gap:var(--space-2);width:100%;height:var(--tile);padding:0 var(--space-2);border-radius:var(--radius-control);color:var(--text-muted);font-size:var(--text-md)}
+.ghost:hover{color:var(--text);background:var(--surface-raised)}
+.ghost .c-key{margin-left:auto}
+
+/* menus: the shared c-menu box, with richer items (caption, shortcut, delete) */
+.menu{max-width:320px;max-height:70vh;overflow:auto;scrollbar-width:none}
+.menu button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.mi{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--control-h);padding:var(--space-1) var(--space-2)!important;border-radius:var(--radius-control);text-align:left;font-size:var(--text-md);line-height:18px}
+.mi:hover:not(:disabled),.mi:focus-visible{background:var(--surface-overlay)!important;outline:none}
+.mi:disabled{cursor:default}
+.mi:disabled .ml{opacity:.45}
+.mi .mic{width:var(--icon);display:grid;place-items:center;color:var(--accent);flex:none}
+.mi .msw{width:var(--label-swatch);height:var(--label-swatch);flex:none;border-radius:var(--radius-key)}
+.mi .mtx{flex:1;display:flex;flex-direction:column}
+.mi .mc{color:var(--text-muted);font-size:var(--text-xs);line-height:14px}
+.mi .mc:empty{display:none}
+.menu.vals .mtx{align-items:flex-end;text-align:right} /* a dropdown's values sit right like the field, the check stays left (Magnus) */
+.menu.num .ml{font:var(--num-font);font-variant-numeric:tabular-nums}
+.mi .mk{font:400 var(--text-xs) var(--font-mono);color:var(--text-muted)}
+.mi.danger{color:var(--danger)!important}
+.mi .mx{width:22px;height:22px;border-radius:var(--radius-control);display:grid;place-items:center;color:var(--text-muted);opacity:0}
+.mi:hover .mx{opacity:1}
+.mi .mx:hover{background:var(--surface-raised);color:var(--text)}
+.mgroup{padding:var(--space-1) var(--space-2) 2px;color:var(--text-muted);font-size:var(--text-xs);line-height:16px}
+.msep{height:var(--hairline);background:var(--border);margin:var(--space-1) var(--space-2)}
+
+/* search (Ctrl+K): the only way to add effects */
+.search{position:fixed;z-index:var(--z-menu);width:min(540px,calc(100vw - 24px));overflow:hidden;display:flex;flex-direction:column;padding:0}
+.search button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.sin{display:flex;align-items:center;gap:var(--space-3);height:44px;padding:0 var(--space-3);border-bottom:var(--hairline) solid var(--border);color:var(--text-muted)}
+.sin input{flex:1;background:none;border:0;outline:0;color:var(--text);font:var(--text-lg)/20px var(--font-sans)}
+.slist{max-height:380px;overflow:auto;padding:var(--space-1);scrollbar-width:none}
+.si{display:flex;align-items:center;gap:var(--space-3);padding:5px var(--space-2)!important;border-radius:var(--radius-control);min-height:40px;width:100%;text-align:left}
+.si.hi{background:var(--surface-overlay)!important}
+.si .ico{color:var(--text-muted);display:grid}
+.si.hi .ico{color:var(--accent)}
+.si .t{flex:1;display:flex;flex-direction:column}
+.si .t b{font-weight:500;font-size:var(--text-md)}
+.si .t small{color:var(--text-muted);font-size:var(--text-sm);line-height:16px}
+.si.dis .t b,.si.dis .ico{opacity:.45}
+.sempty{padding:var(--space-6);text-align:center;color:var(--text-muted);font-size:var(--text-md)}
+.sfoot{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);padding:var(--space-2) var(--space-3);border-top:var(--hairline) solid var(--border);color:var(--text-muted);font-size:var(--text-xs)}
+.sfoot span{display:flex;align-items:center;gap:6px}
+.sfoot{display:none} /* no key hints (Magnus: no help text) */
+
+/* dialogs: the shared panel */
+.scrim{position:fixed;inset:0;z-index:var(--z-menu);display:grid;place-items:center}
+.dlg{width:min(400px,calc(100vw - 32px));max-height:calc(100vh - 96px);overflow:auto;scrollbar-width:none}
+.dlg p{margin:0 0 var(--space-3);color:var(--text-muted);font-size:var(--text-md);line-height:18px}
+.acts{display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:var(--space-4)}
+.btn{height:var(--control-h);padding:0 var(--space-3);border-radius:var(--radius-control);border:var(--hairline) solid var(--border-control);background:transparent;color:var(--text);font:500 var(--text-sm) var(--font-sans);cursor:pointer}
+.btn:hover{background:var(--surface-overlay)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.field{height:var(--control-h);width:100%;border-radius:var(--radius-control);border:var(--hairline) solid var(--border-control);background:var(--surface-raised);color:var(--text);padding:0 var(--space-2);font:var(--text-md) var(--font-sans);outline:none}
+.field:focus{border-color:var(--accent)}
+.c-tooltip.long{white-space:normal;max-width:340px}
+/* guides menu: opens beside the guides button; Ctrl+click picks several */
+#guidemenu{position:fixed;left:0;top:0;min-width:var(--menu-min-w);padding:var(--space-1);border-radius:var(--radius-popover);z-index:var(--z-menu)}
+#guidemenu[hidden]{display:none}
+.gi{display:flex;align-items:center;gap:var(--space-2);width:100%;height:var(--control-h);padding:0 var(--space-2);border:0;border-radius:var(--radius-control);
+  background:transparent;color:var(--text);font:400 var(--text-md)/18px var(--font-sans);text-align:left;cursor:pointer}
+.gi:hover,.gi:focus-visible{background:var(--surface-overlay);outline:none}
+.gi svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;color:var(--accent);visibility:hidden;flex:none}
+.gi[aria-checked=true] svg{visibility:visible}
+.gi small{margin-left:auto;color:var(--text-muted);font:400 var(--text-xs) var(--font-mono)}
+.gsep{height:1px;background:var(--border);margin:var(--space-1) var(--space-2)}
+.ghint{padding:var(--space-1) var(--space-2) 2px;color:var(--text-muted);font-size:var(--text-xs);line-height:16px}
+/* with rulers on, the floating UI steps off the ruler strips */
+body.rulers #hud{left:calc(var(--space-4) + 20px)}body.rulers #perf{top:calc(var(--space-4) + 20px)}body.rulers #panel{--ruler-off:20px}
+#compbar{position:fixed;left:0;top:0;display:flex;flex-direction:column;gap:var(--space-1);will-change:transform}#compbar.hide{opacity:0;pointer-events:none}
+#complabel{position:fixed;left:0;top:0;display:flex;gap:var(--space-2);align-items:baseline;white-space:nowrap;pointer-events:none;
+  font-size:var(--text-sm);line-height:16px;font-weight:500;color:var(--text);will-change:transform}
+#complabel .mono{color:var(--text-muted);font-size:var(--text-xs)}#complabel.hide{opacity:0}
+
+/* perf readout, top-right, off by default */
+#perf{position:fixed;right:calc(var(--dock) + var(--space-4) + var(--tile) + var(--space-2));top:var(--space-4);padding:var(--space-1) var(--space-3);border-radius:var(--radius-popover);
+  color:var(--text-muted);display:none}
+#perf.on{display:block}
+
+/* help + feel panel */
+#panel{position:fixed;right:calc(var(--dock) + var(--space-4) + var(--tile) + var(--space-2));z-index:calc(var(--z-ui) + 1);top:calc(var(--space-4) + var(--ruler-off, 0px));width:min(360px,calc(100vw - 32px));
+  max-height:calc(100vh - 96px);overflow:auto;border-radius:var(--radius-panel);padding:var(--space-4);
+  opacity:0;transform:translateY(6px) scale(.98);transform-origin:top right;pointer-events:none;
+  transition:opacity var(--duration-panel) var(--easing-out),transform var(--duration-panel) var(--easing-out)}
+#panel.open{opacity:1;transform:none;pointer-events:auto}
+#panel h2{font-size:var(--text-lg);line-height:22px;font-weight:600;margin:0 0 var(--space-1)}
+#panel h3{font-size:var(--text-sm);line-height:16px;font-weight:500;color:var(--text-muted);margin:var(--space-4) 0 var(--space-2)}
+#panel p{margin:0;color:var(--text-muted);font-size:var(--text-md);line-height:18px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px var(--space-3);align-items:baseline;font-size:var(--text-md);line-height:18px}
+.keys span:nth-child(odd){display:flex;gap:4px;flex-wrap:wrap}
+kbd{font-family:var(--font-mono);font-size:var(--text-xs);line-height:var(--key-line);padding:var(--key-pad);border-radius:var(--radius-key);
+  background:var(--key-bg);color:var(--key-text);white-space:nowrap}
+/* tooltip: the shared c-tooltip component (look C, locked) */
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--control-h);font-size:var(--text-md)}
+.row output{font-family:var(--font-mono);font-size:var(--text-sm);color:var(--text-muted);min-width:6ch;text-align:right}
+input[type=range]{flex:1;accent-color:var(--accent);height:var(--control-h)}
+.tog{position:relative;width:36px;height:20px;border-radius:var(--radius-popover);border:1px solid var(--border-control);
+  background:transparent;cursor:pointer;flex:none;transition:background var(--duration-micro) var(--easing-out)}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--text-muted);
+  transition:transform var(--duration-standard) var(--easing-out),background var(--duration-standard) var(--easing-out)}
+.tog[aria-checked=true]{background:var(--accent);border-color:var(--accent)}
+.tog[aria-checked=true]::after{transform:translateX(16px);background:var(--on-accent)}
+.tog:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.slider-row{display:flex;align-items:center;gap:var(--space-3);font-size:var(--text-md)}
+.slider-row label{width:9.5em;flex:none}
+.reset{margin-top:var(--space-3);height:var(--control-h);padding:0 var(--space-3);border-radius:var(--radius-popover);
+  border:1px solid var(--border-control);background:transparent;color:var(--text);font:500 var(--text-sm) var(--font-sans);cursor:pointer}
+.reset:hover{background:var(--surface-overlay)}
+
+
+/* drop target */
+#drop{position:fixed;inset:var(--space-4);border-radius:var(--radius-popover);border:1.5px dashed var(--accent);
+  display:grid;place-items:center;color:var(--text);opacity:0;pointer-events:none;
+  background:color-mix(in srgb,var(--accent) 8%,transparent);transition:opacity var(--duration-standard) var(--easing-out)}
+#drop.on{opacity:1}
+#toast{position:fixed;left:50%;top:var(--space-3);transform:translate(-50%,-8px);padding:var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  min-height:var(--tile);display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-md);opacity:0;pointer-events:none;z-index:var(--z-tooltip);white-space:nowrap;
+  transition:opacity var(--duration-standard) var(--easing-out),transform var(--duration-standard) var(--easing-out)}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast:not(:has(button:not([hidden]))){padding-right:var(--space-3)}
+#toast button{height:var(--control-h-sm);padding:0 var(--space-2);border:0;background:none;border-radius:var(--radius-control);color:var(--accent);font:500 var(--text-md) var(--font-sans);cursor:pointer}
+#toast button:hover{background:var(--surface-overlay)}
+#toast button[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Canvas. Drag a layer to move it, middle mouse drag to pan, wheel to zoom, F to frame."></canvas>
+<canvas id="overlay" aria-hidden="true"></canvas>
+
+<div id="hud">
+  <button class="c-iconbtn" id="fitbtn" aria-label="Fit the comp (F F)" data-tip="Fit the comp (F F)">
+    <svg viewBox="0 0 24 24"><path d="M9.13432 2.5C6.46805 2.56075 4.9107 2.81456 3.84664 3.87493C2.91537 4.80297 2.60406 6.10756 2.5 8.2M14.8657 2.5C17.532 2.56075 19.0893 2.81456 20.1534 3.87493C21.0846 4.80297 21.3959 6.10756 21.5 8.2M14.8657 21.5C17.532 21.4392 19.0893 21.1854 20.1534 20.1251C21.0846 19.197 21.3959 17.8924 21.5 15.8M9.13432 21.5C6.46805 21.4392 4.9107 21.1854 3.84664 20.1251C2.91537 19.197 2.60406 17.8924 2.5 15.8"/><path d="M16 12C16 14.2091 14.2091 16 12 16C9.79086 16 8 14.2091 8 12C8 9.79086 9.79086 8 12 8C14.2091 8 16 9.79086 16 12Z"/></svg>
+  </button>
+  <button class="c-iconbtn c-text" id="onebtn" aria-label="100%, actual pixels (Numpad 1)" data-tip="100%, actual pixels (Numpad 1)">1:1</button>
+  <span class="sep"></span>
+  <span class="val mono" id="zoom">100%</span>
+</div>
+
+
+
+<div id="panel" class="glass" role="dialog" aria-label="Controls and feel settings">
+  <h2>Canvas + properties v1</h2>
+  <p>The canvas prototype (v17) with a properties panel on the right. The panel shows the selected layer: its transform and its effects. Effects are added only through search. Drop an image or video to add it as a layer.</p>
+  <h3>Properties</h3>
+  <div class="keys">
+    <span><kbd>Ctrl</kbd><kbd>K</kbd></span><span>Search: add effects and presets to the selected layer, run commands (also Ctrl Space). Arrow keys preview on the canvas, Enter adds</span>
+    <span><kbd>N</kbd></span><span>Show or hide the properties panel</span>
+    <span><kbd>Chips</kbd></span><span>The row under the layer name is its stack: Transform, then each effect in order. Click one to show it; the panel shows one at a time. Right-click an effect for its menu</span>
+    <span><kbd>Drag</kbd></span><span>Drag a number or its label sideways to change it. Shift fine, Ctrl snaps</span>
+    <span><kbd>Click</kbd></span><span>Type a value. Math works: 20*2, +5, /2</span>
+    <span><kbd>Backspace</kbd></span><span>With the pointer over a value: reset it to the preset or default (Blender). Over a row's name: the whole row</span>
+    <span><kbd>Right-click</kbd></span><span>The same menu on every field</span>
+    <span><kbd>X</kbd><kbd>Del</kbd></span><span>Remove the selected effect (after clicking in the panel)</span>
+    <span><kbd>Shift</kbd><kbd>D</kbd></span><span>Duplicate the selected effect</span>
+  </div>
+  <h3>Move layers</h3>
+  <div class="keys">
+    <span><kbd>Drag</kbd></span><span>Select and move a layer, also outside the comp</span>
+    <span><kbd>Anchor</kbd></span><span>Drag the anchor point to move it, the layer stays put; Ctrl snaps to corners, edges and centre</span>
+    <span><kbd>Ctrl Alt Home</kbd></span><span>Centre the anchor</span>
+    <span><kbd>Tab</kbd></span><span>Hide all overlays and UI; Tab again shows them</span>
+    <span><kbd>Corner</kbd></span><span>Drag to scale around the anchor, keeps the aspect; Shift frees it</span>
+    <span><kbd>Edge</kbd></span><span>Drag to scale one side</span>
+    <span><kbd>Outside corner</kbd></span><span>Drag to rotate</span>
+    <span><kbd>G</kbd><kbd>R</kbd><kbd>S</kbd></span><span>Grab, rotate, scale the selected layer. Click or Enter keeps it, Esc or right click cancels</span>
+    <span><kbd>Type a number</kbd></span><span>While R or S: the value to show, for example S 50 for 50% or R 90 for 90°. While G with X or Y: distance in px</span>
+    <span><kbd>X</kbd><kbd>Y</kbd></span><span>While moving or scaling: one axis only</span>
+    <span><kbd>Shift</kbd></span><span>While dragging: lock to the main direction</span>
+    <span><kbd>Ctrl</kbd></span><span>Hold to snap: edges and centres with guides, 15° steps, 5% steps</span>
+    <span><kbd>Alt</kbd><kbd>G</kbd><kbd>R</kbd><kbd>S</kbd></span><span>Reset position, rotation, scale</span>
+    <span><kbd>Arrows</kbd></span><span>Nudge 1 px, with Shift 10 px</span>
+    <span><kbd>Ctrl</kbd><kbd>Z</kbd></span><span>Undo, with Shift redo</span>
+    <span><kbd>Esc</kbd></span><span>Deselect</span>
+  </div>
+  <h3>Navigate</h3>
+  <div class="keys">
+    <span><kbd>Middle drag</kbd></span><span>Pan</span>
+    <span><kbd>Shift</kbd><kbd>Middle drag</kbd></span><span>Pan</span>
+    <span><kbd>Space</kbd><kbd>Drag</kbd></span><span>Pan (laptop)</span>
+    <span><kbd>Wheel</kbd></span><span>Zoom around the pointer</span>
+    <span><kbd>Ctrl</kbd><kbd>Middle drag</kbd></span><span>Zoom, drag right or up to zoom in</span>
+    <span><kbd>Ctrl</kbd><kbd>Wheel</kbd></span><span>Pan sideways</span>
+    <span><kbd>Shift</kbd><kbd>Wheel</kbd></span><span>Pan up and down</span>
+    <span><kbd>Pinch</kbd></span><span>Zoom (touchpad)</span>
+    <span><kbd>Two fingers</kbd></span><span>Pan (touchpad)</span>
+  </div>
+  <h3>View</h3>
+  <div class="keys">
+    <span><kbd>F</kbd><kbd>Num .</kbd></span><span>Frame the selection, or the comp when nothing is selected</span>
+    <span><kbd>F</kbd><kbd>F</kbd></span><span>Double tap: Fit the comp</span>
+    <span><kbd>Home</kbd></span><span>Frame everything, layers past the comp too</span>
+    <span><kbd>O</kbd></span><span>Show layers outside the comp</span>
+    <span><kbd>D</kbd></span><span>Canvas dots</span>
+    <span><kbd>Num 1</kbd></span><span>100%, actual pixels</span>
+    <span><kbd>Num 2</kbd><kbd>Num 4</kbd><kbd>Num 8</kbd></span><span>200%, 400%, 800%</span>
+    <span><kbd>Ctrl</kbd><kbd>Num 2/4/8</kbd></span><span>50%, 25%, 12.5%</span>
+    <span><kbd>Num +</kbd><kbd>Num −</kbd></span><span>Zoom one step at the pointer</span>
+    <span><kbd>Ctrl</kbd><kbd>R</kbd></span><span>Rulers</span>
+    <span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></span><span>Layer outlines and handles</span>
+    <span><kbd>Guides</kbd></span><span>Button left of the comp: thirds, golden ratio, spiral, safe areas, aspect frames. Ctrl+click for several</span>
+    <span><kbd>Shift</kbd><kbd>G</kbd></span><span>Pixel grid</span>
+    <span><kbd>P</kbd></span><span>Frame time readout</span>
+    <span><kbd>Space</kbd></span><span>Play or pause a dropped video</span>
+    <span><kbd>?</kbd></span><span>This panel</span>
+  </div>
+  <h3>Feel</h3>
+  <div class="slider-row"><label for="step">Wheel zoom step</label><input id="step" type="range" min="1.05" max="1.5" step="0.01"><output id="stepv"></output></div>
+  <div class="slider-row"><label for="wheelms">Wheel easing</label><input id="wheelms" type="range" min="0" max="300" step="10"><output id="wheelmsv"></output></div>
+  <div class="slider-row"><label for="framems">Frame animation</label><input id="framems" type="range" min="0" max="600" step="20"><output id="framemsv"></output></div>
+  <div class="slider-row"><label for="margin">Frame margin</label><input id="margin" type="range" min="0" max="20" step="1"><output id="marginv"></output></div>
+  <div class="row"><span>Sharp pixels above 100%</span><button class="tog" id="nearest" role="switch" aria-label="Sharp pixels above 100%"></button></div>
+  <div class="row"><span>Pixel grid from 800%</span><button class="tog" id="grid" role="switch" aria-label="Pixel grid"></button></div>
+  <div class="row"><span>Layers outside the comp</span><button class="tog" id="outside" role="switch" aria-label="Layers outside the comp"></button></div>
+  <div class="slider-row"><label for="outsideOp">Outside opacity</label><input id="outsideOp" type="range" min="5" max="100" step="5"><output id="outsideOpv"></output></div>
+  <div class="slider-row"><label for="snapPx">Ctrl snap distance</label><input id="snapPx" type="range" min="2" max="24" step="1"><output id="snapPxv"></output></div>
+  <div class="row"><span>Rulers</span><button class="tog" id="rulers" role="switch" aria-label="Rulers"></button></div>
+  <div class="row"><span>Canvas dots</span><button class="tog" id="dots" role="switch" aria-label="Canvas dots"></button></div>
+  <div class="row"><span>Wheel pans, Alt wheel zooms (Imagine)</span><button class="tog" id="imagine" role="switch" aria-label="Imagine wheel mode"></button></div>
+  <button class="reset" id="reset">Reset feel settings</button>
+</div>
+
+<div id="compbar" role="toolbar" aria-label="Comp view options">
+  <button class="c-iconbtn" id="searchbtn" aria-label="Search (Ctrl+K)" data-tip="Search effects, presets and commands (Ctrl+K)"><svg viewBox="0 0 24 24"><path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/></svg></button>
+  <button class="c-iconbtn" id="rulerbtn" aria-pressed="false" aria-label="Rulers (Ctrl+R)" data-tip="Rulers (Ctrl+R)"><svg viewBox="0 0 24 24"><path d="M17.5 10.5L19.5 12.5M14 14L16 16M10.5 17.5L12.5 19.5"/><path d="M10.5355 4.67767C11.9002 3.31296 12.5826 2.6306 13.3438 2.3153C14.3587 1.8949 15.4991 1.8949 16.5141 2.3153C17.2753 2.6306 17.9576 3.31296 19.3223 4.67767C20.687 6.04238 21.3694 6.72474 21.6847 7.48594C22.1051 8.50088 22.1051 9.64126 21.6847 10.6562C21.3694 11.4174 20.687 12.0998 19.3223 13.4645L13.4645 19.3223C12.0998 20.687 11.4174 21.3694 10.6562 21.6847C9.64126 22.1051 8.50088 22.1051 7.48594 21.6847C6.72474 21.3694 6.04238 20.687 4.67767 19.3223C3.31296 17.9576 2.6306 17.2753 2.3153 16.5141C1.8949 15.4991 1.8949 14.3587 2.3153 13.3438C2.6306 12.5826 3.31296 11.9002 4.67767 10.5355L10.5355 4.67767Z"/></svg></button>
+  <button class="c-iconbtn" id="outlinebtn" aria-pressed="true" aria-label="Layer outlines (Ctrl+Shift+H)" data-tip="Layer outlines (Ctrl+Shift+H)"><svg viewBox="0 0 24 24"><path d="M6 4H10M4 10V6M12 6V10M6 12H10M14 12H18M20 14V18M12 14V18M14 20H18"/></svg></button>
+  <button class="c-iconbtn" id="guidebtn" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-controls="guidemenu" aria-label="Guides" data-tip="Guides (Ctrl+click picks several)"><svg viewBox="0 0 24 24"><path d="M9.00034 3.50019V20.5311M15.0003 3.03125V20.5311M20.5 15L3.5 15M20.5 9L3.5 9.00004"/><path d="M4.31802 19.682C5.63604 21 7.75736 21 12 21C16.2426 21 18.364 21 19.682 19.682C21 18.364 21 16.2426 21 12C21 7.75736 21 5.63604 19.682 4.31802C18.364 3 16.2426 3 12 3C7.75736 3 5.63604 3 4.31802 4.31802C3 5.63604 3 7.75736 3 12C3 16.2426 3 18.364 4.31802 19.682Z"/></svg></button>
+  <button class="c-iconbtn" id="help" aria-label="Controls and feel settings (?)" data-tip="Controls and feel settings (?)" aria-expanded="false" aria-controls="panel">
+    <svg viewBox="0 0 24 24"><path d="M9.5 9.5C9.5 8.11929 10.6193 7 12 7C13.3807 7 14.5 8.11929 14.5 9.5C14.5 10.3569 14.0689 11.1131 13.4117 11.5636C12.7283 12.0319 12 12.6716 12 13.5"/><path d="M12.125 16.75H12M12.25 16.75C12.25 16.8881 12.1381 17 12 17C11.8619 17 11.75 16.8881 11.75 16.75C11.75 16.6119 11.8619 16.5 12 16.5C12.1381 16.5 12.25 16.6119 12.25 16.75Z"/></svg>
+  </button>
+</div>
+<section class="props c-panel" id="props" aria-label="Properties">
+  <div class="layer" id="layerRow" hidden>
+    <span class="tg thumb" aria-hidden="true"><canvas id="thumb" width="96" height="96"></canvas></span>
+    <div class="lname"><b id="layerName"></b><span id="layerSub"></span></div>
+  </div>
+  <div class="stackbar fade" id="stackbar" role="toolbar" aria-label="Transform and effects of the layer" hidden></div>
+  <div class="pbody fade" id="pbody"></div>
+</section>
+<div id="guidemenu" class="glass" role="menu" aria-label="Guides" hidden></div>
+<div id="complabel"><span id="compName">Comp 1</span><span class="mono" id="compInfo">3840 × 2160 · 25 fps</span></div>
+<div id="perf" class="glass mono">–</div>
+<div id="drop" aria-hidden="true"><span>Drop to view</span></div>
+<div id="toast" class="glass" role="status"><span id="toastText"></span><button id="toastAct" hidden>Undo</button></div>
+<div id="toolbox" aria-hidden="true"></div>
+<div id="tip" class="c-tooltip" role="tooltip"></div>
+
+<script>
+{
+// ---------- settings (feel), remembered per browser ----------
+const DEFAULTS={step:1.1,wheelms:140,framems:260,margin:6,nearest:true,grid:true,imagine:false,outside:false,outsideOp:35,dots:true,snapPx:8,rulers:false,guides:[],outlines:true};
+let S={...DEFAULTS};
+try{Object.assign(S,JSON.parse(localStorage.getItem('create.canvas.feel')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('create.canvas.feel',JSON.stringify(S))}catch(e){}};
+// v4: nothing outside the comp shows by default (Magnus); turn it off once for saved settings too
+if(!(S.v>=4)){S.outside=false;S.v=4;save()}
+if(!Array.isArray(S.guides))S.guides=[];
+const $=id=>document.getElementById(id);
+
+// ---------- GL setup ----------
+const cv=$('view'),ov=$('overlay'),oc=ov.getContext('2d');
+const gl=cv.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});
+if(!gl){document.body.insertAdjacentHTML('beforeend','<p style="position:fixed;inset:0;display:grid;place-items:center">WebGL 2 is not available in this browser. Turn on hardware acceleration and reload.</p>')}
+
+// pass 1: the infinite canvas (board + dots) and the comp's checker
+const BG_VS=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+const BG_FS=`#version 300 es
+precision highp float;
+uniform vec2 res, origin, csize;
+uniform float zoom, dots, dpr;
+uniform vec3 board, ca, cb, dotc;
+out vec4 o;
+// like Imagine: one fixed screen-space dot grid (22 css px), the same size at every zoom; it does not pan or scale
+float dotGrid(vec2 s){
+  float sp=22.*dpr;vec2 q=mod(s,sp)-sp*.5;
+  return 1.-smoothstep(.45*dpr,1.1*dpr,length(q));
+}
+void main(){
+  vec2 s=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y);
+  vec2 wp=(s-origin)/zoom;
+  bool inComp=all(greaterThanEqual(wp,vec2(0.)))&&all(lessThan(wp,csize));
+  vec3 c;
+  if(inComp){vec2 ck=floor(s/8.);c=mod(ck.x+ck.y,2.)<1.?ca:cb;}
+  else{
+    c=board;
+    if(dots>.5){
+      c=mix(c,dotc,dotGrid(s));
+    }
+  }
+  o=vec4(c,1.);
+}`;
+// pass 2: one quad per layer, bottom to top, with its own transform (anchor in layer px)
+const L_VS=`#version 300 es
+in vec2 p; // 0..1 unit quad
+uniform vec2 res, origin, size, pos, scl, pad, anc; uniform float zoom; uniform vec2 rot; // rot = (cos, sin)
+out vec2 vUV; out vec2 vW;
+void main(){
+  vec2 uv=mix(-pad,size+pad,p);            // one screen px of margin for the soft edge
+  vec2 l=(uv-anc)*scl;
+  vec2 w=pos+vec2(l.x*rot.x-l.y*rot.y,l.x*rot.y+l.y*rot.x);
+  vec2 s=origin+w*zoom;
+  vUV=uv;vW=w;
+  gl_Position=vec4(s.x/res.x*2.-1.,1.-s.y/res.y*2.,0.,1.);
+}`;
+const L_FS=`#version 300 es
+precision highp float;
+uniform sampler2D tex;
+uniform vec2 csize, size;
+uniform float nearest, outside, grid, ezoom, op, premul; // premul: blend modes other than Normal want premultiplied colour // ezoom = screen px per source px, op = layer opacity
+uniform vec2 tscale; // texture px per layer px (below 1 when the effects ran at a lower resolution)
+in vec2 vUV; in vec2 vW;
+out vec4 o;
+void main(){
+  vec2 fw=max(fwidth(vUV),vec2(1e-6));
+  vec2 e=min(vUV,size-vUV)/fw;
+  float cov=clamp(min(e.x,e.y)+.5,0.,1.);   // analytic edge coverage, smooth when rotated
+  if(cov<=0.)discard;
+  vec4 t=(nearest>.5&&ezoom>=1.&&tscale.x>.999)?texelFetch(tex,ivec2(clamp(floor(vUV),vec2(0.),size-1.)),0):texture(tex,vUV/size);
+  t.a*=cov*op;
+  bool inComp=all(greaterThanEqual(vW,vec2(0.)))&&all(lessThan(vW,csize));
+  if(!inComp)t.a*=outside;
+  else if(grid>0.){
+    vec2 fr=fract(vUV);
+    float g=max(step(fr.x,fw.x),step(fr.y,fw.y));
+    float l=dot(t.rgb,vec3(.2126,.7152,.0722));
+    t.rgb=mix(t.rgb,l>.5?vec3(0.):vec3(1.),g*grid*.22);
+  }
+  o=premul>.5?vec4(t.rgb*t.a,t.a):t;
+}`;
+function shader(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s}
+function program(vs,fs,names){
+  const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+  const u={};for(const n of names)u[n]=gl.getUniformLocation(p,n);return{p,u,a:gl.getAttribLocation(p,'p')};
+}
+const BG=program(BG_VS,BG_FS,['res','origin','csize','zoom','dots','dpr','board','ca','cb','dotc']);
+const LP=program(L_VS,L_FS,['tex','res','origin','csize','size','pos','scl','pad','anc','rot','zoom','ezoom','nearest','outside','grid','op','tscale','premul']);
+const fullQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,fullQuad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const unitQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);
+gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+
+// ---------- document: one comp, a stack of layers ----------
+// world units are comp pixels, comp top-left at (0,0). Layers carry an AE-style transform, see below.
+const comp={name:'Comp 1',w:3840,h:2160,fps:25,dur:250}; // dur in frames
+const layers=[]; // bottom → top
+let sel=null,hover=null,layerN=1;
+// ONE multi-selection for viewer, timeline and Properties (Magnus 2026-12-20): selSet = every selected layer,
+// sel = the ACTIVE one (last clicked; Properties shows it). Older code that sets sel alone is folded in by selSync.
+let selSet=new Set();
+const isSel=L=>selSet.has(L);
+function selOnly(L){selSet=new Set(L?[L]:[]);sel=L||null;dirty=true}
+function selToggle(L){if(selSet.has(L)){selSet.delete(L);if(sel===L)sel=[...selSet].pop()||null}else{selSet.add(L);sel=L}dirty=true}
+function selList(list,add){if(!add)selSet=new Set();for(const L of list)selSet.add(L);if(list.length)sel=list[list.length-1];else if(!add)sel=null;dirty=true}
+function selSync(){for(const L of [...selSet])if(!layers.includes(L))selSet.delete(L);
+  if(!sel){if(selSet.size)selSet.clear()}else if(!selSet.has(sel))selSet=new Set([sel])}
+function makeTex(){
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  return t;
+}
+function upload(L,source){
+  L.src=source;L.srcVer=(L.srcVer||0)+1; // the effects re-run when the source changes (a playing video: every frame)
+  gl.bindTexture(gl.TEXTURE_2D,L.tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+// Effects are OFF for now (Magnus 2026-12-19: effects are not mapped yet). The engine code stays; nothing can add them.
+const FX_ON=false;
+// layer blend modes the GPU blender can do in one pass (premultiplied source); more come with the compositor
+const LAYER_BLENDS=['normal','multiply','screen','add','lighten'];
+function layerBlend(m){
+  const pm=m&&m!=='normal';gl.uniform1f(LP.u.premul,pm?1:0);gl.blendEquation(m==='lighten'?gl.MAX:gl.FUNC_ADD);
+  if(m==='multiply')gl.blendFuncSeparate(gl.DST_COLOR,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  else if(m==='screen')gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_COLOR,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  else if(m==='add'||m==='lighten')gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  else gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+}
+function addLayer(name,source,w,h,x,y,video=null){
+  const L={uid:'layer'+(layerN++),name,kind:video?'Video':'Image',w,h,ax:w/2,ay:h/2,px:Math.round(x+w/2),py:Math.round(y+h/2),sx:1,sy:1,rot:0,op:1,blend:'normal',in:comp.rs||0,out:(comp.re!=null?comp.re+1:comp.dur),track:layers.reduce((m,o)=>Math.max(m,o.track+1),0),color:null,effects:[],tex:makeTex(),video};
+  upload(L,source);layers.push(L);dirty=true;return L;
+}
+// ---------- test chart, 3840 × 2160 ---------- (content, not UI: tokens-ok-begin)
+function testChart(){
+  const W=3840,H=2160,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  // backdrop: deep gradient
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#0d1b2a');g.addColorStop(.55,'#1b263b');g.addColorStop(1,'#3a2a4d');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  // 100 px grid with labels
+  x.strokeStyle='rgba(255,255,255,.08)';x.lineWidth=1;
+  for(let i=0;i<=W;i+=100){x.beginPath();x.moveTo(i+.5,0);x.lineTo(i+.5,H);x.stroke()}
+  for(let j=0;j<=H;j+=100){x.beginPath();x.moveTo(0,j+.5);x.lineTo(W,j+.5);x.stroke()}
+  x.fillStyle='rgba(255,255,255,.35)';x.font='500 18px "Google Sans Flex", system-ui, sans-serif';
+  for(let i=200;i<W;i+=400)x.fillText(String(i),i+6,24);
+  for(let j=200;j<H;j+=400)x.fillText(String(j),6,j-6);
+  // colour bars
+  const bars=['#c0c0c0','#c0c000','#00c0c0','#00c000','#c000c0','#c00000','#0000c0'];
+  const bx=240,by=160,bw=1440,bh=520;bars.forEach((b,i)=>{x.fillStyle=b;x.fillRect(bx+i*bw/7,by,bw/7+1,bh)});
+  const sub=['#0000c0','#131313','#c000c0','#131313','#00c0c0','#131313','#c0c0c0'];
+  sub.forEach((b,i)=>{x.fillStyle=b;x.fillRect(bx+i*bw/7,by+bh,bw/7+1,70)});
+  // grey ramp, 0..255 in 256 steps + smooth
+  for(let i=0;i<256;i++){x.fillStyle=`rgb(${i},${i},${i})`;x.fillRect(bx+i*bw/256,by+bh+90,bw/256+1,90)}
+  const r=x.createLinearGradient(bx,0,bx+bw,0);r.addColorStop(0,'#000');r.addColorStop(1,'#fff');x.fillStyle=r;x.fillRect(bx,by+bh+180,bw,90);
+  // hue sweep
+  for(let i=0;i<bw;i+=2){x.fillStyle=`hsl(${i/bw*360},90%,55%)`;x.fillRect(bx+i,by+bh+290,2,90)}
+  // zone plate (fine detail; aliasing tells you how the view samples)
+  const zs=900,zx=2040,zy=160,id=x.createImageData(zs,zs),k=Math.PI/zs*1.15;
+  for(let j=0;j<zs;j++)for(let i=0;i<zs;i++){const dx=i-zs/2,dy=j-zs/2,v=Math.round(127.5+127.5*Math.cos(k*(dx*dx+dy*dy)/2));const p=(j*zs+i)*4;id.data[p]=id.data[p+1]=id.data[p+2]=v;id.data[p+3]=255}
+  x.putImageData(id,zx,zy);
+  // 1 px line pairs and single-pixel checkers
+  const lx=3040,ly=160;x.fillStyle='#000';x.fillRect(lx,ly,560,900);
+  for(let w=1;w<=4;w++){for(let i=0;i<60;i+=2*w){x.fillStyle='#fff';x.fillRect(lx+20+(w-1)*135+i,ly+20,w,300)}}
+  for(let w=1;w<=4;w++){for(let i=0;i<60;i+=2*w){x.fillStyle='#fff';x.fillRect(lx+20+(w-1)*135,ly+340+i,120,w)}}
+  const pc=x.createImageData(520,500);for(let j=0;j<500;j++)for(let i=0;i<520;i++){const p=(j*520+i)*4,v=((i+j)&1)?255:0;const q=(i>>3)+(j>>3)&1;pc.data[p]=q?v:255-v;pc.data[p+1]=v;pc.data[p+2]=q?255-v:v;pc.data[p+3]=255}
+  x.putImageData(pc,lx+20,ly+420);
+  // circles + crosshair at the exact centre
+  x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=2;
+  for(const rr of[120,240,480,960]){x.beginPath();x.arc(W/2,H/2+260,rr,0,Math.PI*2);x.stroke()}
+  x.strokeStyle='#ff4a1c';x.lineWidth=1;x.beginPath();x.moveTo(W/2-40,H/2+.5);x.lineTo(W/2+40,H/2+.5);x.moveTo(W/2+.5,H/2-40);x.lineTo(W/2+.5,H/2+40);x.stroke();
+  // soft lit sphere (a smooth gradient to judge banding)
+  const sp=x.createRadialGradient(900,1640,20,1000,1720,340);sp.addColorStop(0,'#fff6e0');sp.addColorStop(.35,'#f2a65a');sp.addColorStop(1,'rgba(40,20,60,0)');
+  x.fillStyle=sp;x.beginPath();x.arc(1000,1720,340,0,Math.PI*2);x.fill();
+  // type at several sizes
+  x.fillStyle='#eeeef2';x.font='600 120px "Google Sans Flex", system-ui, sans-serif';x.fillText('Create',1600,1760);
+  x.font='400 40px "Google Sans Flex", system-ui, sans-serif';x.fillStyle='rgba(238,238,242,.75)';x.fillText('Canvas test chart · 3840 × 2160 · UHD',1600,1830);
+  [24,16,12,9,7,5].forEach((s,i)=>{x.font=`400 ${s}px "Google Sans Code", monospace`;x.fillText(`${s}px  The quick brown fox jumps over the lazy dog 0123456789`,1600,1890+i*34)});
+  // title safe and action safe frames, corner marks
+  x.strokeStyle='rgba(255,255,255,.25)';x.setLineDash([12,10]);x.strokeRect(W*.05+.5,H*.05+.5,W*.9,H*.9);x.strokeRect(W*.1+.5,H*.1+.5,W*.8,H*.8);x.setLineDash([]);
+  x.fillStyle='#ff4a1c';x.fillRect(0,0,40,4);x.fillRect(0,0,4,40);x.fillRect(W-40,H-4,40,4);x.fillRect(W-4,H-40,4,40);
+  x.fillStyle='#3dd6a6';x.fillRect(W-40,0,40,4);x.fillRect(W-4,0,4,40);x.fillRect(0,H-4,40,4);x.fillRect(0,H-40,4,40);
+  // overscan: the layer is 320 px larger than the comp on every side
+  const O=320,oc=document.createElement('canvas');oc.width=W+2*O;oc.height=H+2*O;const ox=oc.getContext('2d');
+  const og=ox.createLinearGradient(0,0,oc.width,oc.height);og.addColorStop(0,'#0d1b2a');og.addColorStop(.55,'#1b263b');og.addColorStop(1,'#3a2a4d');
+  ox.fillStyle=og;ox.fillRect(0,0,oc.width,oc.height);
+  ox.strokeStyle='rgba(255,255,255,.08)';
+  for(let i=O%100;i<=oc.width;i+=100){ox.beginPath();ox.moveTo(i+.5,0);ox.lineTo(i+.5,oc.height);ox.stroke()}
+  for(let j=O%100;j<=oc.height;j+=100){ox.beginPath();ox.moveTo(0,j+.5);ox.lineTo(oc.width,j+.5);ox.stroke()}
+  ox.drawImage(c,O,O);
+  return {canvas:oc,o:O};
+} // tokens-ok-end
+
+
+// ---------- camera ----------
+// zoom = device px per comp px; (cx,cy) = comp point at the viewport centre
+let cam={zoom:1,cx:1920,cy:1080};
+let anim=null;
+const MINZ=0.01,MAXZ=128;
+const clampZ=z=>Math.min(MAXZ,Math.max(MINZ,z));
+let W=1,H=1,dpr=1,dirty=true;
+let fitMode=true; // the comp is framed by F / the frame button: the HUD says Fit, and a window resize keeps it framed
+const ease=t=>1-Math.pow(1-t,3);
+
+function resize(){
+  dpr=window.devicePixelRatio||1;
+  const w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);
+  if(w!==W||h!==H){W=cv.width=ov.width=w;H=cv.height=ov.height=h;if(fitMode&&layers.length){anim=null;cam=fitRect(0,0,comp.w,comp.h)}dirty=true}
+}
+const ro=new ResizeObserver(resize);ro.observe(cv);
+
+function shown(now){
+  if(!anim)return cam;
+  const t=anim.dur>0?Math.min(1,(now-anim.t0)/anim.dur):1, e=ease(t);
+  const z=Math.exp(Math.log(anim.from.zoom)+(Math.log(anim.to.zoom)-Math.log(anim.from.zoom))*e);
+  let c;
+  if(anim.kind==='anchor')c={zoom:z,cx:anim.px-(anim.sx-W/2)/z,cy:anim.py-(anim.sy-H/2)/z};
+  else{const f=anim.from,tt=anim.to;c={zoom:z,cx:f.cx+(tt.cx-f.cx)*e,cy:f.cy+(tt.cy-f.cy)*e}}
+  if(t>=1){cam=anim.kind==='anchor'?c:{...anim.to};anim=null;return cam}
+  return c;
+}
+function settle(){if(anim){cam=shown(performance.now());anim=null}}
+function toWorld(c,sx,sy){return[(sx-W/2)/c.zoom+c.cx,(sy-H/2)/c.zoom+c.cy]}
+const originOf=c=>[Math.round(W/2-c.cx*c.zoom),Math.round(H/2-c.cy*c.zoom)]; // snapped to device px
+
+function zoomAt(sx,sy,factor,animate){
+  fitMode=false;
+  const now=performance.now(),cur=shown(now);
+  const target=clampZ((anim&&anim.kind==='anchor'?anim.to.zoom:cur.zoom)*factor);
+  const [px,py]=toWorld(cur,sx,sy);
+  if(animate&&S.wheelms>0)anim={kind:'anchor',t0:now,dur:S.wheelms,from:{zoom:cur.zoom},to:{zoom:target},sx,sy,px,py};
+  else{anim=null;cam={zoom:target,cx:px-(sx-W/2)/target,cy:py-(sy-H/2)/target}}
+  dirty=true;
+}
+function setZoom(z,sx=W/2,sy=H/2){
+  settle();const [px,py]=toWorld(cam,sx,sy),zz=clampZ(z);
+  go({zoom:zz,cx:px-(sx-W/2)/zz,cy:py-(sy-H/2)/zz});
+}
+function go(to,fit=false){
+  fitMode=fit;
+  const from=shown(performance.now());
+  anim=S.framems>0?{kind:'free',t0:performance.now(),dur:S.framems,from,to}:null;
+  if(!anim)cam=to;dirty=true;
+}
+function fitRect(x,y,w,h){ // fit into the open canvas: minus the ruler strips when they show, and minus the properties panel
+  const m=S.margin/100,T=S.rulers?RULER*dpr:0,D=DOCK*dpr,aw=W-T-D,ah=H-T;
+  const zoom=clampZ(Math.min(aw*(1-2*m)/w,ah*(1-2*m)/h));
+  return {zoom,cx:x+w/2-(T-D)/2/zoom,cy:y+h/2-T/2/zoom};
+}
+// the properties panel covers the right side of the canvas; DOCK = css px it takes (0 when hidden or in the clean Tab view)
+let DOCK=0;
+function setDock(){
+  const p=$('props'),d=(!p.hidden&&!clean)?Math.round(p.getBoundingClientRect().width)+2*12:0;
+  if(d===DOCK)return;DOCK=d;document.documentElement.style.setProperty('--dock',d+'px');
+  if(fitMode&&layers.length)go(fitRect(0,0,comp.w,comp.h),true);dirty=true;
+}
+addEventListener('resize',()=>setDock());
+const frameComp=()=>go(fitRect(0,0,comp.w,comp.h),true);
+function frameAll(){
+  let x0=0,y0=0,x1=comp.w,y1=comp.h;
+  for(const L of layers){const b=aabb(L);x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+b.h)}
+  go(fitRect(x0,y0,x1-x0,y1-y0));
+}
+// F: the selection's bounds, or the comp when nothing is selected (written for several selected layers)
+function frameSelected(){
+  const list=selSet.size?[...selSet]:sel?[sel]:[]; // every selected layer (Magnus)
+  if(!list.length)return frameComp();
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(const L of list){const b=aabb(L);x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+b.h)}
+  go(fitRect(x0,y0,x1-x0,y1-y0));
+}
+function panBy(dx,dy){fitMode=false;settle();cam.cx-=dx/cam.zoom;cam.cy-=dy/cam.zoom;dirty=true}
+
+// ---------- colours (Create is always dark) ----------
+let col={};
+function hex(v){v=v.trim();const n=parseInt(v.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
+function readTheme(){
+  const cs=getComputedStyle(document.documentElement),v=n=>cs.getPropertyValue(n).trim();
+  col={board:hex(v('--bg')),ca:hex(v('--checker-a')),cb:hex(v('--checker-b')),dot:hex(v('--canvas-dot')),
+       edge:v('--comp-edge'),halo:v('--overlay-halo'),line:v('--overlay-line'),dim:v('--frame-dim'),bgCss:v('--bg'),surfaceCss:v('--surface'),borderCss:v('--border'),accent:v('--accent'),sel:v('--selection'),muted:v('--text-muted'),onAccent:v('--on-accent')};
+  dirty=true;
+}
+
+// ---------- transforming layers: move, scale, rotate ----------
+// A layer is AE-like: source size w×h, Anchor (ax,ay) in its own px (centre by default), Position (px,py) in comp px, Scale (sx,sy), Rotation in degrees.
+// mv = the transform in progress: {L, op:'move'|'scale'|'rotate', kind:'drag'|'modal', start:{px,py,sx,sy,rot}, wx,wy, axis, handle, typed}
+let mv=null,guides=[];
+const undo=[],redo=[];
+const D2R=Math.PI/180;
+const snapT=L=>({ax:L.ax,ay:L.ay,px:L.px,py:L.py,sx:L.sx,sy:L.sy,rot:L.rot,op:L.op,blend:L.blend,in:L.in,out:L.out,track:L.track,color:L.color,kj:L.keys?JSON.stringify(L.keys):''});
+function localToWorld(L,u,v){
+  const c=Math.cos(L.rot*D2R),s=Math.sin(L.rot*D2R),x=(u-L.ax)*L.sx,y=(v-L.ay)*L.sy;
+  return[L.px+x*c-y*s,L.py+x*s+y*c];
+}
+function unrotate(L,wx,wy,t=L){ // world offset from the anchor, turned back into the layer's own axes (scaled units)
+  const c=Math.cos(t.rot*D2R),s=Math.sin(t.rot*D2R),dx=wx-t.px,dy=wy-t.py;
+  return[dx*c+dy*s,-dx*s+dy*c];
+}
+function worldToLocal(L,wx,wy){const [x,y]=unrotate(L,wx,wy);return[x/L.sx+L.ax,y/L.sy+L.ay]}
+// move the anchor to layer px (u,v) and keep the layer where it is on screen (like AE's Pan Behind)
+function setAnchorKeep(L,u,v){const [wx,wy]=localToWorld(L,u,v);L.ax=u;L.ay=v;L.px=wx;L.py=wy}
+// Ctrl: the anchor snaps to the 9 box points (corners, edge middles, centre)
+function snapAnchor(L,u,v,z){const thr=12*dpr/(z*Math.max(Math.abs(L.sx),Math.abs(L.sy),1e-6));let b=null;
+  for(const a of[0,L.w/2,L.w])for(const c of[0,L.h/2,L.h]){const d=Math.hypot(a-u,c-v);if(d<=thr&&(!b||d<b.d))b={d,u:a,v:c}}
+  return b?[b.u,b.v]:[u,v]}
+const cornersOf=L=>[[0,0],[L.w,0],[L.w,L.h],[0,L.h]].map(([u,v])=>localToWorld(L,u,v));
+function aabb(L){const p=cornersOf(L),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);const x=Math.min(...xs),y=Math.min(...ys);return{x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y}}
+function inside(L,wx,wy){const [u,v]=worldToLocal(L,wx,wy);return u>=0&&v>=0&&u<L.w&&v<L.h}
+function hit(wx,wy){ // topmost layer under the point; outside the comp too, so a layer moved off the comp can be grabbed again
+  for(let i=layers.length-1;i>=0;i--)if(inTime(layers[i])&&!(typeof tlLocked==='function'&&tlLocked(layers[i]))&&inside(layers[i],wx,wy))return layers[i]; // a locked track can't be picked
+  return null;
+}
+// the 8 scale handles (corners, then edge middles) in layer-local px
+const HANDLES=L=>[[0,0],[L.w,0],[L.w,L.h],[0,L.h],[L.w/2,0],[L.w,L.h/2],[L.w/2,L.h],[0,L.h/2]];
+// what the pointer is over on the selected layer: a scale handle, the rotate zone just outside a corner, or nothing
+function gizmoAt(sx,sy){
+  if(!sel||!S.outlines)return null; // no handles while outlines are hidden
+  const c=shown(performance.now()),[ox,oy]=originOf(c),scr=([x,y])=>[ox+x*c.zoom,oy+y*c.zoom];
+  const hs=HANDLES(sel).map(([u,v])=>scr(localToWorld(sel,u,v)));
+  const r=7*dpr,rr=24*dpr;
+  { const [ax,ay]=scr([sel.px,sel.py]);if(Math.hypot(sx-ax,sy-ay)<=r+2*dpr)return{op:'anchor',at:[ax,ay]} }
+  for(let i=0;i<8;i++)if(Math.hypot(sx-hs[i][0],sy-hs[i][1])<=r)return{op:'scale',handle:i,at:hs[i]};
+  const [wx,wy]=toWorld(c,sx,sy);
+  if(!inside(sel,wx,wy))for(let i=0;i<4;i++)if(Math.hypot(sx-hs[i][0],sy-hs[i][1])<=rr)return{op:'rotate',handle:i,at:hs[i]};
+  return null;
+}
+function snapAxis(pos,size,axis,z,others){ // pos = proposed box start on this axis
+  const thr=S.snapPx*dpr/z,full=comp[axis==='x'?'w':'h'];
+  const targets=[0,full/2,full];
+  for(const o of others){const b=aabb(o),p=b[axis],s=b[axis==='x'?'w':'h'];targets.push(p,p+s/2,p+s)}
+  let best=null;
+  for(const off of[0,size/2,size])for(const t of targets){const d=t-(pos+off);if(Math.abs(d)<=thr&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,t}}
+  return best;
+}
+const typedNum=()=>{if(!mv||!mv.typed)return null;const n=parseFloat(mv.typed);return Number.isFinite(n)?n:null};
+function update(wx,wy,e){ // apply the transform in progress for pointer (wx,wy)
+  const c=shown(performance.now()),L=mv.L,t=mv.start,shift=e&&e.shiftKey,ctrl=e&&e.ctrlKey,n=typedNum();
+  guides=[];
+  if(mv.op==='move'){
+    let dx=wx-mv.wx,dy=wy-mv.wy,axis=mv.axis;
+    if(n!==null&&axis){dx=axis==='x'?n:0;dy=axis==='y'?n:0}
+    if(!axis&&shift)axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';
+    if(axis==='x')dy=0;if(axis==='y')dx=0;
+    let nx=t.px+dx,ny=t.py+dy;
+    if(ctrl&&n===null){ // Ctrl held: snap to the comp and other layers, with guides
+      const others=layers.filter(o=>o!==L),b0=aabb({...L,...t});const bx=b0.x+(nx-t.px),by=b0.y+(ny-t.py);
+      if(axis!=='y'){const b=snapAxis(bx,b0.w,'x',c.zoom,others);if(b){nx+=b.d;guides.push({x:b.t})}}
+      if(axis!=='x'){const b=snapAxis(by,b0.h,'y',c.zoom,others);if(b){ny+=b.d;guides.push({y:b.t})}}
+    }
+    L.px=Math.round(nx);L.py=Math.round(ny);
+    for(const o of mv.others){o.L.px=o.start.px+(L.px-t.px);o.L.py=o.start.py+(L.py-t.py)} // G moves every selected layer
+  }else if(mv.op==='rotate'){
+    let a=(Math.atan2(wy-t.py,wx-t.px)-Math.atan2(mv.wy-t.py,mv.wx-t.px))/D2R;
+    let r=n!==null?n:t.rot+a;              // typed: the rotation it should show, in degrees
+    if(ctrl&&n===null)r=Math.round(r/15)*15;   // Ctrl: 15° steps
+    L.rot=Math.round(r*10)/10;
+  }else{ // scale, around the anchor
+    const [d0x,d0y]=unrotate(L,mv.wx,mv.wy,t),[dx,dy]=unrotate(L,wx,wy,t);
+    let fx=d0x?dx/d0x:1,fy=d0y?dy/d0y:1;
+    const h=mv.handle,corner=h!==undefined&&h<4,edgeX=h===5||h===7,edgeY=h===4||h===6;
+    if(mv.kind==='modal'){const r=Math.hypot(dx,dy)/Math.max(1e-6,Math.hypot(d0x,d0y));fx=fy=r}
+    else if(corner&&!shift){const r=(dx*d0x+dy*d0y)/Math.max(1e-6,d0x*d0x+d0y*d0y);fx=fy=r} // corner keeps the aspect; Shift frees it
+    else if(edgeX){fy=shift?fx:1}else if(edgeY){fx=shift?fy:1}
+    if(n!==null){fx=n/100/(t.sx||1);fy=fx}   // typed: the scale % it should show (aspect kept)
+    if(mv.axis==='x')fy=1;if(mv.axis==='y')fx=1;
+    if(ctrl&&n===null){fx=Math.round(fx*t.sx*20)/20/t.sx;fy=Math.round(fy*t.sy*20)/20/t.sy} // Ctrl: 5% steps
+    L.sx=Math.round(t.sx*fx*1000)/1000;L.sy=Math.round(t.sy*fy*1000)/1000;
+  }
+  showReadout(L);dirty=true;
+}
+function begin(L,op,kind,wx,wy,handle){mv={L,op,kind,start:snapT(L),wx,wy,axis:null,handle,typed:'',others:op==='move'&&kind==='modal'?[...selSet].filter(o=>o!==L).map(o=>({L:o,start:snapT(o)})):[]};sel=L;cv.classList.add('moving');updateProps()}
+function endMove(commit){
+  if(!mv)return;const L=mv.L,from=mv.start,to=snapT(L);
+  const others=mv.others||[];
+  if(!commit){Object.assign(L,from);for(const o of others)Object.assign(o.L,o.start)}
+  else if(others.length)pushMulti([{L,from,to:autoKey(L,from,to)},...others.map(o=>({L:o.L,from:o.start,to:autoKey(o.L,o.start,snapT(o.L))}))],'move '+(others.length+1)+' layers');
+  else pushUndo(L,from,to,{move:'move',rotate:'rotate',scale:'scale'}[mv.op]+' '+L.name);
+  mv=null;guides=[];cv.classList.remove('moving');updateProps();dirty=true;
+}
+// ONE undo stack for the canvas and the panel. An entry holds a layer's state before and after: a transform snapshot,
+// plus the effect stack as JSON (fx) when effects changed. One drag = one step.
+// ---------- keyframes (Magnus 2026-12-19): I over a value keys it; I in the viewer = menu (Position, Scale, Rotation, Opacity) ----------
+// L.keys = {group:[{f, v:{prop:value}}]} sorted by f (comp frames). Linear between keys, held before the first and after the last.
+// Changing an animated value keys it at the current frame (AE), so an edit is never lost when the playhead moves.
+// Auto keying on (timeline record button): every changed transform/opacity value is keyed, animated or not.
+const KGROUPS={opacity:['op'],position:['px','py'],scale:['sx','sy'],rotation:['rot'],anchor:['ax','ay']};
+const KLABEL={opacity:'Opacity',position:'Position',scale:'Scale',rotation:'Rotation',anchor:'Anchor'};
+const keyAt=(L,g,f)=>!!(L&&L.keys&&L.keys[g]&&L.keys[g].some(k=>k.f===f));
+const animated=(L,g)=>!!(L&&L.keys&&L.keys[g]&&L.keys[g].length);
+function setKey(L,g,f){L.keys=L.keys||{};const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p];
+  const k=a.find(k=>k.f===f);if(k)k.v=v;else{a.push({f,v});a.sort((x,y)=>x.f-y.f)}}
+function delKey(L,g,f){const a=L.keys&&L.keys[g];if(!a)return;const i=a.findIndex(k=>k.f===f);if(i>=0)a.splice(i,1);if(!a.length)delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}
+function evalAnim(L,f){if(!L.keys)return;
+  for(const g in L.keys){const a=L.keys[g];if(!a.length)continue;
+    if(f<=a[0].f||a.length===1){Object.assign(L,a[0].v);continue}
+    if(f>=a[a.length-1].f){Object.assign(L,a[a.length-1].v);continue}
+    let i=0;while(a[i+1].f<=f)i++;const A=a[i],B=a[i+1],t=(f-A.f)/(B.f-A.f);
+    for(const p in A.v)L[p]=A.v[p]+(B.v[p]-A.v[p])*t}}
+function evalAll(){for(const L of layers)evalAnim(L,typeof T==='number'?T:0);if(typeof panelRefresh==='function')panelRefresh();dirty=true}
+function autoKey(L,from,to){if(!L||L===comp||typeof T!=='number')return to;const ak=typeof autoKeyOn!=='undefined'&&autoKeyOn;
+  if(!ak)return to; // auto keying OFF = nothing is keyed by an edit, like Blender (Magnus); I sets keys
+  let ch=false;
+  // RULE (Magnus 2026-12-20): auto key only touches properties that ALREADY have one or more keys; never starts animating a property
+  for(const g of Object.keys(KGROUPS))if(L.keys&&L.keys[g]&&L.keys[g].length&&KGROUPS[g].some(p=>from[p]!==undefined&&from[p]!==to[p])){setKey(L,g,T);ch=true}
+  return ch?{...to,kj:JSON.stringify(L.keys)}:to}
+function keyGroup(L,g,on){if(!L)return;const from=stateOf(L);if(on)setKey(L,g,T);else delKey(L,g,T);pushUndo(L,from,stateOf(L),(on?'key ':'remove key ')+KLABEL[g]);evalAll()}
+// Clear keyframes (Magnus 2026-12-20): every key of one property (or all when g is null); the value stays where it is now
+function clearKeys(L,g){if(!L||!L.keys)return;const from=stateOf(L);if(g){delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}else L.keys=null;
+  undo.push({L,from,to:stateOf(L),label:'clear keyframes'});if(undo.length>300)undo.shift();redo.length=0;panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
+function keyMenu(x,y){const L=sel;if(!L)return;
+  openMenu(x,y,['position','scale','rotation','opacity'].map(g=>({label:KLABEL[g],checked:keyAt(L,g,T),action:()=>keyGroup(L,g,true)})))}
+let hoverKey=null; // what I keys (the value under the pointer)
+function pushUndo(L,from,to,label){to=autoKey(L,from,to);if(JSON.stringify(from)===JSON.stringify(to))return;undo.push({L,from,to,label});if(undo.length>300)undo.shift();redo.length=0}
+function commitSet(L,patch,label){const from=snapT(L);Object.assign(L,patch);pushUndo(L,from,snapT(L),label);updateProps();dirty=true}
+const nudge=(dx,dy)=>sel&&commitSet(sel,{px:sel.px+dx,py:sel.py+dy},'nudge');
+function applyState(L,s){const {fx,kj,...t}=s;Object.assign(L,t);if(fx!==undefined)L.effects=JSON.parse(fx);if(kj!==undefined)L.keys=kj?JSON.parse(kj):null}
+// several layers in one step (timeline: tracks reorder, a move that shifts other tracks)
+function pushMulti(list,label){list=list.filter(o=>JSON.stringify(o.from)!==JSON.stringify(o.to));if(!list.length)return;
+  const L=(list.find(o=>o.L===sel)||list[0]).L;undo.push({L,multi:list,label});if(undo.length>300)undo.shift();redo.length=0}
+function doUndo(stack,other,key){const u=stack.pop();if(!u){toast(key==='from'?'Nothing to undo':'Nothing to redo');return}
+  if(u.multi)for(const o of u.multi)applyState(o.L,o[key]);else applyState(u.L,u[key]);
+  if(u.struct){layers.length=0;layers.push(...u.struct[key])}
+  if(typeof tlSort==='function')tlSort();other.push(u);if(typeof T==='number')for(const L of layers)evalAnim(L,T);sel=u.L===comp?null:u.L;if(u.L===comp)compChanged();if(u.struct)selList(u.struct.sel[key].filter(L=>layers.includes(L)));else if(u.L===null)sel=null;panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true);if(u.label)toast((key==='from'?'Undid ':'Redid ')+u.label)}
+function updateProps(){panelRefresh()}
+const showReadout=()=>updateProps();
+
+// ---------- draw (only when something changed) ----------
+let last=performance.now(),frames=[],perfOn=false,mouse=null;
+function draw(now){
+  requestAnimationFrame(draw);
+  for(const L of layers)if(L.video&&!L.video.paused&&L.video.readyState>=2){upload(L,L.video);dirty=true}
+  if(!dirty&&!anim)return;
+  const t0=performance.now(),c=shown(now),[ox,oy]=originOf(c);
+  for(const L of layers)runEffects(L,c.zoom); // each layer's effect stack renders into its own texture first
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.viewport(0,0,W,H);
+  // pass 1
+  gl.disable(gl.BLEND);gl.useProgram(BG.p);
+  gl.bindBuffer(gl.ARRAY_BUFFER,fullQuad);gl.enableVertexAttribArray(BG.a);gl.vertexAttribPointer(BG.a,2,gl.FLOAT,false,0,0);
+  gl.uniform2f(BG.u.res,W,H);gl.uniform2f(BG.u.origin,ox,oy);gl.uniform2f(BG.u.csize,comp.w,comp.h);gl.uniform1f(BG.u.zoom,c.zoom);
+  gl.uniform1f(BG.u.dots,S.dots?1:0);gl.uniform1f(BG.u.dpr,dpr);gl.uniform3fv(BG.u.board,col.board);gl.uniform3fv(BG.u.ca,col.ca);gl.uniform3fv(BG.u.cb,col.cb);gl.uniform3fv(BG.u.dotc,col.dot);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  // pass 2
+  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(LP.p);
+  gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.enableVertexAttribArray(LP.a);gl.vertexAttribPointer(LP.a,2,gl.FLOAT,false,0,0);
+  gl.uniform2f(LP.u.res,W,H);gl.uniform2f(LP.u.origin,ox,oy);gl.uniform2f(LP.u.csize,comp.w,comp.h);gl.uniform1f(LP.u.zoom,c.zoom);
+  gl.uniform1f(LP.u.nearest,S.nearest?1:0);gl.uniform1f(LP.u.outside,S.outside?S.outsideOp/100:0);
+  gl.uniform1i(LP.u.tex,0);
+  gl.activeTexture(gl.TEXTURE0);
+  for(const L of layers){
+    if(!inTime(L))continue; // outside its in..out on the timeline
+    const ez=c.zoom*Math.min(Math.abs(L.sx),Math.abs(L.sy));
+    const fxOn=!!L.fxOut;
+    gl.bindTexture(gl.TEXTURE_2D,fxOn?L.fxOut.tex:L.tex);
+    gl.uniform2f(LP.u.tscale,fxOn?L.fxOut.w/L.w:1,fxOn?L.fxOut.h/L.h:1);gl.uniform1f(LP.u.op,L.op);layerBlend(L.blend);
+    gl.uniform2f(LP.u.size,L.w,L.h);gl.uniform2f(LP.u.pos,L.px,L.py);gl.uniform2f(LP.u.anc,L.ax,L.ay);gl.uniform2f(LP.u.scl,L.sx,L.sy);
+    gl.uniform2f(LP.u.rot,Math.cos(L.rot*D2R),Math.sin(L.rot*D2R));
+    gl.uniform2f(LP.u.pad,1/(c.zoom*Math.abs(L.sx)||1),1/(c.zoom*Math.abs(L.sy)||1));
+    gl.uniform1f(LP.u.ezoom,L.rot%360===0?ez:0); // sharp pixels only when not rotated
+    gl.uniform1f(LP.u.grid,S.grid?Math.min(1,Math.max(0,(ez-6)/4)):0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+  drawOverlay(c,ox,oy);
+  dirty=false;
+  const pct=c.zoom*100;
+  $('zoom').textContent=fitMode?'Fit':(pct>=100?pct.toFixed(0):pct>=10?pct.toFixed(1):pct.toFixed(2))+'%';
+  $('zoom').dataset.tip=fitMode?`Fit, ${pct.toFixed(1)}%`:'';
+  updatePos(c);placeLabel(ox,oy,c.zoom);placeReadout(c,ox,oy);
+  if(sel!==panelFor)panelBuild();
+  if(perfOn){frames.push(now-last);if(frames.length>30)frames.shift();
+    const avg=frames.reduce((a,b)=>a+b,0)/frames.length;
+    $('perf').textContent=`frame ${avg.toFixed(1)} ms · gpu submit ${(performance.now()-t0).toFixed(2)} ms · ${W}×${H} @ ${dpr}x`}
+  last=now;
+}
+// comp edge, hover and selection boxes, snap guides: crisp 1 px lines on a 2D layer above the GL canvas
+let clean=false; // Tab: no overlays at all
+function drawOverlay(c,ox,oy){
+  oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,W,H);if(clean)return;
+  const lw=Math.max(1,Math.round(dpr));oc.lineWidth=lw;
+  const box=(x,y,w,h)=>{const a=Math.round(ox+x*c.zoom),b=Math.round(oy+y*c.zoom),r=Math.round(ox+(x+w)*c.zoom),d=Math.round(oy+(y+h)*c.zoom);oc.strokeRect(a+lw/2,b+lw/2,r-a-lw,d-b-lw);return[a,b,r,d]};
+  oc.strokeStyle=col.edge;box(-1/c.zoom,-1/c.zoom,comp.w+2/c.zoom,comp.h+2/c.zoom);
+  const scr=([x,y])=>[ox+x*c.zoom,oy+y*c.zoom];
+  const poly=L=>{const p=cornersOf(L).map(scr);oc.beginPath();p.forEach(([x,y],i)=>{const X=Math.round(x)+.5,Y=Math.round(y)+.5;i?oc.lineTo(X,Y):oc.moveTo(X,Y)});oc.closePath();oc.stroke()};
+  if(S.outlines&&hover&&hover!==sel&&!mv){oc.strokeStyle=col.muted;poly(hover)}
+  // a layer wholly off the comp shows its pixels nowhere, so it keeps a faint dashed outline you can find and grab
+  if(S.outlines){oc.save();oc.setLineDash([4*dpr,4*dpr]);oc.strokeStyle=col.muted;
+    for(const L of layers){if(L===sel||L===hover||selSet.has(L))continue;const b=aabb(L);
+      if(b.x>=comp.w||b.y>=comp.h||b.x+b.w<=0||b.y+b.h<=0)poly(L)}
+    oc.restore()}
+  if(S.outlines)for(const L of selSet)if(L!==sel){oc.strokeStyle=col.sel;poly(L)}
+  if(sel&&S.outlines){
+    oc.strokeStyle=col.sel;poly(sel);
+    // anchor point: accent ring + cross on a dark halo, so it reads on any image
+    const [mx0,my0]=scr([sel.px,sel.py]),mx=Math.round(mx0)+.5,my=Math.round(my0)+.5,k=9*dpr;
+    const adrag=drag&&drag.kind==='anchor';
+    if(adrag){ // the 9 points it can snap to (Ctrl)
+      for(const [u,v] of[[0,0],[sel.w/2,0],[sel.w,0],[0,sel.h/2],[sel.w/2,sel.h/2],[sel.w,sel.h/2],[0,sel.h],[sel.w/2,sel.h],[sel.w,sel.h]]){
+        const [x,y]=scr(localToWorld(sel,u,v));oc.beginPath();oc.arc(Math.round(x)+.5,Math.round(y)+.5,3*dpr,0,Math.PI*2);
+        oc.fillStyle=col.halo;oc.fill();oc.lineWidth=lw;oc.strokeStyle=col.sel;oc.stroke()}
+    }
+    const anc=()=>{oc.beginPath();oc.arc(mx,my,k*.5,0,Math.PI*2);oc.moveTo(mx-k,my);oc.lineTo(mx-k*.5,my);oc.moveTo(mx+k*.5,my);oc.lineTo(mx+k,my);
+      oc.moveTo(mx,my-k);oc.lineTo(mx,my-k*.5);oc.moveTo(mx,my+k*.5);oc.lineTo(mx,my+k);oc.moveTo(mx+1.5*dpr,my);oc.arc(mx,my,1.5*dpr,0,Math.PI*2)};
+    oc.save();anc();oc.lineWidth=lw*3.5;oc.strokeStyle=col.halo;oc.stroke();oc.restore();
+    oc.save();anc();oc.lineWidth=lw*1.5;oc.strokeStyle=col.sel;oc.stroke();oc.restore();
+    if(adrag&&drag.snapped){oc.save();oc.beginPath();oc.arc(mx,my,k*.5,0,Math.PI*2);oc.fillStyle=col.sel;oc.fill();oc.restore()}
+    if((!mv||mv.op!=='move')&&!adrag){ // scale handles (hidden while the anchor is dragged: its snap points show instead): small squares, filled with the board colour
+      const hs=4*dpr;oc.fillStyle=col.bgCss;
+      for(const [u,v] of HANDLES(sel)){const [x,y]=scr(localToWorld(sel,u,v)),X=Math.round(x),Y=Math.round(y);
+        oc.fillRect(X-hs,Y-hs,hs*2,hs*2);oc.strokeRect(X-hs+.5,Y-hs+.5,hs*2-1,hs*2-1)}
+    }
+  }
+  if(guides.length){
+    oc.strokeStyle=col.accent;oc.setLineDash([4*dpr,4*dpr]);
+    for(const g of guides){oc.beginPath();
+      if(g.x!==undefined){const x=Math.round(ox+g.x*c.zoom)+.5;oc.moveTo(x,0);oc.lineTo(x,H)}
+      else{const y=Math.round(oy+g.y*c.zoom)+.5;oc.moveTo(0,y);oc.lineTo(W,y)}
+      oc.stroke()}
+    oc.setLineDash([]);
+  }
+  drawCompGuides(c,ox,oy);
+  if(S.rulers)drawRulers(c,ox,oy);
+}
+// composition guides, drawn inside the comp (several can be on at once)
+const GUIDES=[
+  {id:'thirds',name:'Rule of thirds'},
+  {id:'phi',name:'Golden ratio grid',hint:'0.382 / 0.618'},
+  {id:'spiral',name:'Golden spiral'},
+  {id:'diag',name:'Diagonals'},
+  {id:'center',name:'Centre cross'},
+  {id:'safe',name:'Safe areas',hint:'93% / 90%'},
+  {sep:true},
+  {id:'r239',name:'Frame 2.39:1',hint:'scope'},
+  {id:'r185',name:'Frame 1.85:1',hint:'flat'},
+  {id:'r45',name:'Frame 4:5',hint:'feed'},
+  {id:'r916',name:'Frame 9:16',hint:'vertical'},
+  {id:'r11',name:'Frame 1:1'},
+];
+const RATIOS={r239:2.39,r185:1.85,r45:4/5,r916:9/16,r11:1};
+function drawCompGuides(c,ox,oy){
+  const on=S.guides;if(!on.length)return;
+  const X=v=>ox+v*c.zoom,Y=v=>oy+v*c.zoom,w=comp.w,h=comp.h,lw=Math.max(1,Math.round(dpr));
+  oc.save();oc.beginPath();oc.rect(X(0),Y(0),w*c.zoom,h*c.zoom);oc.clip();
+  oc.lineWidth=lw;oc.strokeStyle=col.line;
+  // every guide line is a light line on a dark halo, so it reads on bright and dark images alike
+  const ds=()=>{oc.save();oc.lineWidth=lw*3;oc.strokeStyle=col.halo;oc.stroke();oc.restore();oc.stroke()};
+  const line=(x1,y1,x2,y2)=>{oc.moveTo(Math.round(X(x1))+.5,Math.round(Y(y1))+.5);oc.lineTo(Math.round(X(x2))+.5,Math.round(Y(y2))+.5)};
+  // aspect frames first: dim what falls outside the frame, then outline it
+  for(const id of on)if(RATIOS[id]){
+    const a=RATIOS[id];let fw=w,fh=w/a;if(fh>h){fh=h;fw=h*a}
+    const fx=(w-fw)/2,fy=(h-fh)/2;
+    oc.fillStyle=col.dim;
+    oc.fillRect(X(0),Y(0),w*c.zoom,fy*c.zoom);oc.fillRect(X(0),Y(fy+fh),w*c.zoom,(h-fy-fh)*c.zoom+1);
+    oc.fillRect(X(0),Y(fy),fx*c.zoom,fh*c.zoom);oc.fillRect(X(fx+fw),Y(fy),(w-fx-fw)*c.zoom+1,fh*c.zoom);
+    oc.beginPath();oc.rect(Math.round(X(fx))+.5,Math.round(Y(fy))+.5,Math.round(fw*c.zoom)-1,Math.round(fh*c.zoom)-1);ds();
+  }
+  oc.beginPath();
+  if(on.includes('thirds'))for(const k of[1/3,2/3]){line(w*k,0,w*k,h);line(0,h*k,w,h*k)}
+  if(on.includes('phi'))for(const k of[.382,.618]){line(w*k,0,w*k,h);line(0,h*k,w,h*k)}
+  if(on.includes('diag')){line(0,0,w,h);line(w,0,0,h)}
+  if(on.includes('center')){const k=Math.min(w,h)*.04;line(w/2-k,h/2,w/2+k,h/2);line(w/2,h/2-k,w/2,h/2+k)}
+  ds();
+  if(on.includes('safe')){
+    oc.setLineDash([6*dpr,4*dpr]);
+    for(const k of[.93,.90]){oc.beginPath();oc.rect(Math.round(X(w*(1-k)/2))+.5,Math.round(Y(h*(1-k)/2))+.5,Math.round(w*k*c.zoom),Math.round(h*k*c.zoom));ds()}
+    oc.setLineDash([]);
+  }
+  if(on.includes('spiral')){ // golden spiral through squares cut from the comp, one quarter arc per square
+    let x=0,y=0,rw=w,rh=h;oc.beginPath();
+    for(let i=0;i<12&&rw>1&&rh>1;i++){
+      const d=i%4;let cx,cy,s,a0;
+      if(d===0){s=rh;cx=x+s;cy=y+s;a0=Math.PI;x+=s;rw-=s}
+      else if(d===1){s=rw;cx=x;cy=y+s;a0=1.5*Math.PI;y+=s;rh-=s}
+      else if(d===2){s=rh;cx=x+rw-s;cy=y;a0=0;rw-=s}
+      else{s=rw;cx=x+rw;cy=y+rh-s;a0=.5*Math.PI;rh-=s}
+      oc.arc(X(cx),Y(cy),s*c.zoom,a0,a0+Math.PI/2);
+      if(s>rw+rh+s)break;
+    }
+    ds();
+  }
+  oc.restore();
+}
+function buildGuideMenu(){
+  const m=$('guidemenu');m.innerHTML='';
+  const item=(id,name,hint,checked)=>{const b=document.createElement('button');b.className='gi';b.setAttribute('role','menuitemcheckbox');b.dataset.id=id;
+    b.setAttribute('aria-checked',checked);b.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 14L8.5 17.5L19 6.5"/></svg>';
+    const t=document.createElement('span');t.textContent=name;b.append(t);if(hint){const h=document.createElement('small');h.textContent=hint;b.append(h)}
+    m.append(b)};
+  item('off','Off','',!S.guides.length);
+  const sep=()=>{const d=document.createElement('div');d.className='gsep';m.append(d)};sep();
+  for(const g of GUIDES)g.sep?sep():item(g.id,g.name,g.hint,S.guides.includes(g.id));
+  const h=document.createElement('div');h.className='ghint';h.textContent='Ctrl+click to show several';m.append(h);
+}
+function setGuideBtn(){const on=S.guides.length>0;$('guidebtn').setAttribute('aria-pressed',on);$('guidebtn').dataset.tip=on?'Guides: '+S.guides.map(id=>GUIDES.find(g=>g.id===id)?.name).join(', '):'Guides (Ctrl+click picks several)'}
+function openGuideMenu(open){
+  const m=$('guidemenu'),b=$('guidebtn');
+  if(open){buildGuideMenu();m.hidden=false;const r=b.getBoundingClientRect();
+    m.style.transform=`translate(${Math.max(8,r.left-m.offsetWidth-6)}px,${Math.max(8,Math.min(r.top,innerHeight-m.offsetHeight-8))}px)`;
+    m.querySelector('.gi')?.focus()}
+  else m.hidden=true;
+  b.setAttribute('aria-expanded',open);
+}
+$('guidebtn').addEventListener('click',()=>openGuideMenu($('guidemenu').hidden));
+$('guidemenu').addEventListener('click',e=>{
+  const b=e.target.closest('.gi');if(!b)return;const id=b.dataset.id;
+  if(id==='off')S.guides=[];
+  else if(e.ctrlKey||e.metaKey)S.guides=S.guides.includes(id)?S.guides.filter(x=>x!==id):[...S.guides,id]; // Ctrl: add or remove, menu stays open
+  else S.guides=S.guides.length===1&&S.guides[0]===id?[]:[id];
+  save();setGuideBtn();dirty=true;
+  if(e.ctrlKey||e.metaKey)buildGuideMenu();else{openGuideMenu(false);cv.focus({preventScroll:true})}
+});
+$('guidemenu').addEventListener('keydown',e=>{
+  const items=[...$('guidemenu').querySelectorAll('.gi')],i=items.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'){e.preventDefault();items[(i+1)%items.length].focus()}
+  else if(e.key==='ArrowUp'){e.preventDefault();items[(i-1+items.length)%items.length].focus()}
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();openGuideMenu(false);$('guidebtn').focus()}
+});
+addEventListener('pointerdown',e=>{if(!$('guidemenu').hidden&&!e.target.closest('#guidemenu,#guidebtn'))openGuideMenu(false)},true);
+// rulers along the top and left of the view, counting comp px from the comp's top-left corner
+const RULER=20; // css px
+function drawRulers(c,ox,oy){
+  const T=RULER*dpr,z=c.zoom,lw=Math.max(1,Math.round(dpr));
+  let step=1;for(const k of[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000]){step=k;if(k*z>=80*dpr)break}
+  const minor=step/(String(step)[0]==='2'?4:5);
+  oc.fillStyle=col.surfaceCss;oc.fillRect(0,0,W,T);oc.fillRect(0,0,T,H);
+  oc.fillStyle=col.borderCss;oc.fillRect(0,T-lw,W,lw);oc.fillRect(T-lw,0,lw,H);
+  oc.strokeStyle=col.muted;oc.fillStyle=col.muted;oc.lineWidth=lw;oc.font=`${10*dpr}px "Google Sans Code", monospace`;oc.textBaseline='top';
+  const axis=(horiz)=>{
+    const o=horiz?ox:oy,len=horiz?W:H,v0=Math.floor((T-o)/z/minor)*minor,v1=(len-o)/z;
+    oc.beginPath();
+    for(let v=v0;v<=v1;v+=minor){
+      const p=Math.round(o+v*z)+.5;if(p<T)continue;
+      const major=Math.abs(v/step-Math.round(v/step))<1e-6,h=major?T*.55:T*.25;
+      if(horiz){oc.moveTo(p,T);oc.lineTo(p,T-h)}else{oc.moveTo(T,p);oc.lineTo(T-h,p)}
+      if(major){const t=String(Math.round(v));
+        if(horiz)oc.fillText(t,p+3*dpr,2*dpr);
+        else{oc.save();oc.translate(2*dpr,p-3*dpr);oc.rotate(-Math.PI/2);oc.fillText(t,0,0);oc.restore()}}
+    }
+    oc.stroke();
+  };
+  axis(true);axis(false);
+  if(mouse){oc.fillStyle=col.accent;oc.fillRect(Math.round(mouse[0]),0,lw,T);oc.fillRect(0,Math.round(mouse[1]),T,lw)} // pointer marks
+  oc.fillStyle=col.surfaceCss;oc.fillRect(0,0,T,T);
+}
+function updatePos(){} // pointer coordinates are not shown (Magnus: not useful)
+function placeLabel(ox,oy,z){ // pinned UI (Magnus): comp name top-left, transforms top-right, view buttons down the right edge; nothing follows the comp
+  const l=$('complabel'),b=$('compbar'),ru=S.rulers?RULER:0,pad=12;
+  l.style.transform=`translate(${ru+pad}px,${ru+pad}px)`;
+  // view buttons: a column on the RIGHT edge, under the transforms row (Magnus)
+  b.style.transform=`translate(${innerWidth-DOCK-pad-(b.offsetWidth||32)}px,${ru+pad}px)`; // top-right of the open canvas, left of the panel
+}
+function placeReadout(){} // the readout sits in the HUD, nothing to place
+
+// cursors for the gizmo: resize arrows that follow the layer's rotation, and a curved rotate arrow at the corners
+// over a scale handle the pointer is a resize arrow that follows the layer's rotation, outside a corner a rotate
+// pointer (Magnus wants these back); everywhere else Imagine's arrow. The box still says what a drag does.
+// rotate pointer: the usual curved double arrow (Magnus: not a round one), turned to face away from the layer's centre
+// ONE set of pointer shapes (Magnus: the system resize/hand cursors look pixelated and old). Drawn as SVG like the rotate
+// pointer: a light 1.5 line over a dark edge, from tokens, at 1x and 2x so they stay sharp on scaled Windows screens.
+// CSS uses them as var(--cur-<name>, <system fallback>); the gizmo uses CUR[name].
+const CUR={};
+{
+  const AH='<path d="M5 9C4.39 9.59 2 11.16 2 12C2 12.84 4.39 14.41 5 15M19 9C19.61 9.59 22 11.16 22 12C22 12.84 19.61 14.41 19 15M2.42 12H21.87"/>'; // Hugeicons ArrowHorizontal
+  const SPLIT='<path d="M5 9C4.39 9.59 2 11.16 2 12C2 12.84 4.39 14.41 5 15M19 9C19.61 9.59 22 11.16 22 12C22 12.84 19.61 14.41 19 15M2.42 12H8.5M15.5 12H21.87M10.5 5.5V18.5M13.5 5.5V18.5"/>';
+  const HAND='<path d="M18.5 11.5V8.75C18.5 7.78 19.28 7 20.25 7C21.22 7 22 7.78 22 8.75V14.8C22 18.78 18.78 22 14.8 22H12.06M8 14L5.62 11.22C5.22 10.76 4.65 10.5 4.05 10.5H3.92C2.86 10.5 2 11.36 2 12.42C2 12.8 2.11 13.17 2.32 13.48L5.78 18.67C7.17 20.75 9.5 22 12 22M18.5 8.5V5.75C18.5 4.78 17.72 4 16.75 4C15.78 4 15 4.78 15 5.75V10.5M15 10.5V3.75C15 2.78 14.22 2 13.25 2C12.28 2 11.5 2.78 11.5 3.75V10M11.5 10V5.75C11.5 4.78 10.72 4 9.75 4C8.78 4 8 4.78 8 5.75V14"/>'; // Hugeicons Hand
+  const GRAB='<path d="M17.5 9.5V8.75C17.5 7.78 18.28 7 19.25 7C20.22 7 21 7.78 21 8.75V12.8C21 16.78 17.78 20 13.8 20H10.06C6.16 20 3 16.84 3 12.94V12C3 10.9 3.9 10 5 10C6.1 10 7 10.9 7 12V12.94M17.5 9.5V6.75C17.5 5.78 16.72 5 15.75 5C14.78 5 14 5.78 14 6.75V8.5M14 8.5V5.75C14 4.78 13.22 4 12.25 4C11.28 4 10.5 4.78 10.5 5.75V8M10.5 8V6.75C10.5 5.78 9.72 5 8.75 5C7.78 5 7 5.78 7 6.75V12"/>'; // Hugeicons HandGrab
+  const PLUS='<path d="M12 4V20M4 12H20"/>';
+  const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--toolbox-ink').trim(),lt=cs.getPropertyValue('--text').trim();
+  const svg=(p,rot,px)=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(${rot} 12 12)"><g stroke="${ink}" stroke-width="4">${p}</g><g stroke="${lt}" stroke-width="1.5">${p}</g></g></svg>`)}")`;
+  const make=(p,rot,fb)=>`image-set(${svg(p,rot,24)} 1x, ${svg(p,rot,48)} 2x) 12 12, ${svg(p,rot,24)} 12 12, ${fb}`;
+  for(const [k,p,r] of [['ew-resize',AH,0],['ns-resize',AH,90],['nwse-resize',AH,45],['nesw-resize',AH,-45],['col-resize',SPLIT,0],['row-resize',SPLIT,90],
+    ['grab',HAND,0],['grabbing',GRAB,0],['crosshair',PLUS,0]]){CUR[k]=make(p,r,k);document.documentElement.style.setProperty('--cur-'+k,CUR[k])}
+}
+const ROT_PATHS='<path d="M9 4Q19 12 9 20M13.45 4.68L9 4L10.64 8.19M10.64 15.81L9 20L13.45 19.32"/>';
+const ROT_CUR={};
+function rotCursor(a){ // a = degrees from the layer's centre to the pointer; colours from tokens: a dark edge under a light line
+  a=Math.round(a/15)*15%360;if(ROT_CUR[a])return ROT_CUR[a];const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--toolbox-ink').trim(),lt=cs.getPropertyValue('--text').trim();
+  return ROT_CUR[a]=`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate('+a+' 12 12)"><g stroke="'+ink+'" stroke-width="4">'+ROT_PATHS+'</g><g stroke="'+lt+'">'+ROT_PATHS+'</g></g></svg>')}") 12 12, crosshair`;
+}
+function setGizmoCursor(g){
+  toolOp=g?g.op:null;updToolBox();
+  if(!g||spaceDown||g.op==='anchor'){cv.style.cursor='';return}
+  const c=shown(performance.now()),[ox,oy]=originOf(c),[cx,cy]=localToWorld(sel,sel.w/2,sel.h/2),mx=ox+cx*c.zoom,my=oy+cy*c.zoom;
+  if(g.op==='rotate'){cv.style.cursor=rotCursor((Math.atan2(g.at[1]-my,g.at[0]-mx)/D2R+360)%360);return}
+  const a=((Math.atan2(g.at[1]-my,g.at[0]-mx)/D2R)%180+180)%180; // handle direction from the layer's centre, 0..180
+  cv.style.cursor=CUR[['ew-resize','nwse-resize','ns-resize','nesw-resize'][Math.round(a/45)%4]];
+}
+// the box's icons (Imagine's: Hugeicons move, scaling, undo-style rotate; crosshair for the anchor)
+const TOOL_ICONS={
+  move:'<path d="M12 3V9M3 12H9M21 12H15M12 21V14.5M9 6L10.705 4.048C11.316 3.349 11.621 3 12 3C12.379 3 12.685 3.349 13.295 4.048L15 6M15 18L13.295 19.952C12.685 20.651 12.379 21 12 21C11.621 21 11.316 20.651 10.705 19.952L9 18M18 9L19.952 10.705C20.651 11.316 21 11.621 21 12C21 12.379 20.651 12.685 19.952 13.295L18 15M6 15L4.048 13.295C3.349 12.685 3 12.379 3 12C3 11.621 3.349 11.316 4.048 10.705L6 9"/>',
+  scale:'<path d="M8.5 15.5L20.5 3.5"/><path d="M21.49 13C21.484 16.82 21.385 18.826 20.101 20.109C18.71 21.5 16.47 21.5 11.992 21.5C7.514 21.5 5.275 21.5 3.883 20.109C2.492 18.718 2.492 16.479 2.492 12C2.492 7.522 2.492 5.283 3.883 3.892C5.167 2.608 7.172 2.509 10.992 2.501"/><path d="M8.098 10C8.098 10 7.715 14.898 8.405 15.587C9.095 16.277 13.992 15.894 13.992 15.894M21.386 8.5C21.386 8.5 21.769 3.602 21.08 2.913C20.39 2.223 15.492 2.606 15.492 2.606"/>',
+  rotate:'<path d="M3 12C3 16.971 7.029 21 12 21C16.971 21 21 16.971 21 12C21 7.029 16.971 3 12 3C8.793 3 5.977 4.678 4.383 7.203M3.293 3.001L3.466 5.055C3.59 6.534 3.652 7.273 4.134 7.689C4.616 8.105 5.327 8.032 6.749 7.886L8.793 7.676"/>',
+  anchor:'<circle cx="12" cy="12" r="10"/><path d="M12 2V5M12 19V22M22 12H19M5 12H2M12 10V14M14 12H10"/>'
+};
+let toolOp=null,ptr=null,btnDown=false,shownIcon='';
+function updToolBox(){
+  const b=$('toolbox');
+  const op=mv?mv.op:(drag&&drag.kind==='anchor')?'anchor':toolOp||'move';
+  // over a scale handle or the rotate zone the pointer itself says it, so no box there (as before v15)
+  const hidden=!ptr||btnDown||spaceDown||(drag&&drag.kind!=='anchor')||(!mv&&!toolOp&&!(drag&&drag.kind==='anchor'))||(!mv&&(toolOp==='scale'||toolOp==='rotate'));
+  if(op!==shownIcon){b.innerHTML='<svg viewBox="0 0 24 24">'+TOOL_ICONS[op]+'</svg>';shownIcon=op}
+  if(ptr)b.style.transform=`translate(${ptr[0]+16}px,${ptr[1]+18}px)`;
+  b.classList.toggle('on',!hidden);
+}
+cv.addEventListener('pointermove',e=>{ptr=[e.clientX,e.clientY];updToolBox()});
+cv.addEventListener('pointerdown',()=>{btnDown=true;updToolBox()});
+addEventListener('pointerup',()=>{btnDown=false;updToolBox()});
+cv.addEventListener('pointerleave',()=>{ptr=null;updToolBox()});
+addEventListener('keydown',()=>requestAnimationFrame(updToolBox));addEventListener('keyup',()=>requestAnimationFrame(updToolBox));
+
+// ---------- input ----------
+let drag=null,spaceDown=false,spaceUsed=false,lastF=0;
+const dev=e=>[e.offsetX*dpr,e.offsetY*dpr];
+const worldAt=(sx,sy)=>toWorld(shown(performance.now()),sx,sy);
+cv.addEventListener('pointerdown',e=>{
+  cv.focus({preventScroll:true});fxFocus=false;
+  const [sx,sy]=dev(e);mouse=[sx,sy];
+  if(mv&&mv.kind==='modal'){e.preventDefault();endMove(e.button===0);return} // Blender: click confirms, right click cancels
+  const mid=e.button===1,panLeft=e.button===0&&spaceDown;
+  if(mid||panLeft){
+    e.preventDefault();cv.setPointerCapture(e.pointerId);settle();
+    if(mid&&e.ctrlKey){drag={kind:'zoom',x:sx,y:sy,z0:cam.zoom,p:toWorld(cam,sx,sy)};cv.className='zooming'}
+    else{drag={kind:'pan',lx:sx,ly:sy};cv.className='grabbing';if(spaceDown)spaceUsed=true}
+    return;
+  }
+  if(e.button!==0)return;
+  const [wx,wy]=worldAt(sx,sy),g=gizmoAt(sx,sy);
+  if(g&&g.op==='anchor'){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:sel,from:snapT(sel)};showReadout(sel);return}
+  if(g){e.preventDefault();cv.setPointerCapture(e.pointerId);begin(sel,g.op,'drag',wx,wy,g.handle);showReadout(sel);dirty=true;return}
+  const L=hit(wx,wy);
+  // RULE (Magnus): a plain drag never moves a layer and draws no box: click selects (Ctrl adds/removes), G moves
+  e.preventDefault();cv.setPointerCapture(e.pointerId);
+  drag={kind:'box',x0:sx,y0:sy,x1:sx,y1:sy,L,add:e.ctrlKey||e.metaKey,moved:false};dirty=true;return
+  dirty=true;
+});
+cv.addEventListener('pointermove',e=>{
+  const [sx,sy]=dev(e);mouse=[sx,sy];
+  if(drag){
+    if(drag.kind==='box'){drag.x1=sx;drag.y1=sy;if(Math.hypot(sx-drag.x0,sy-drag.y0)>4*dpr)drag.moved=true;dirty=true}
+    else if(drag.kind==='pan'){panBy(sx-drag.lx,sy-drag.ly);drag.lx=sx;drag.ly=sy}
+    else if(drag.kind==='anchor'){const L=drag.L,[wx,wy]=worldAt(sx,sy);let [u,v]=worldToLocal(L,wx,wy);
+      drag.snapped=false;
+      if(e.ctrlKey){const q=snapAnchor(L,u,v,shown(performance.now()).zoom);drag.snapped=q[0]!==u||q[1]!==v;[u,v]=q}
+      setAnchorKeep(L,Math.round(u),Math.round(v));updateProps();dirty=true}
+    else{const d=((sx-drag.x)-(sy-drag.y))/dpr,z=clampZ(drag.z0*Math.exp(d*0.006));
+      fitMode=false;cam={zoom:z,cx:drag.p[0]-(drag.x-W/2)/z,cy:drag.p[1]-(drag.y-H/2)/z};dirty=true}
+    return;
+  }
+  const [wx,wy]=worldAt(sx,sy);
+  if(mv){update(wx,wy,e);return}
+  if(S.rulers)dirty=true;
+  const g=gizmoAt(sx,sy);setGizmoCursor(g);
+  const h=g?null:hit(wx,wy);if(h!==hover){hover=h;dirty=true}
+  cv.classList.toggle('over',!!h&&!g&&!spaceDown);
+  updatePos(shown(performance.now()));
+});
+const endPointer=e=>{
+  if(drag&&drag.kind==='box'){const d=drag;drag=null;
+    if(!d.moved){if(d.L)d.add?selToggle(d.L):selOnly(d.L);else if(!d.add)selOnly(null)}
+    // a drag in the viewer does nothing (Magnus 2026-12-20: no selection box on the canvas); click selects, G moves
+    dirty=true;return}
+  if(drag){if(drag.kind==='anchor'){const to=snapT(drag.L);if(JSON.stringify(to)!==JSON.stringify(drag.from)){undo.push({L:drag.L,from:drag.from,to});redo.length=0}}
+    drag=null;cv.className=spaceDown?'grab':'';return}
+  if(mv&&mv.kind==='drag')endMove(true);
+  setGizmoCursor(null);
+};
+cv.addEventListener('pointerup',endPointer);cv.addEventListener('pointercancel',endPointer);
+cv.addEventListener('pointerleave',()=>{if(!mv){mouse=null;hover=null;dirty=true;updatePos(cam)}});
+cv.addEventListener('contextmenu',e=>{e.preventDefault();if(mv||drag||typeof layerMenu!=='function')return;const [sx,sy]=dev(e),[wx,wy]=worldAt(sx,sy),L=hit(wx,wy);if(L)layerMenu(L,e.clientX,e.clientY,frameSelected)}); // right-click a layer = layer menu (Magnus)
+cv.addEventListener('auxclick',e=>e.preventDefault());
+cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const [sx,sy]=dev(e);mouse=[sx,sy];
+  const unit=e.deltaMode===1?40:e.deltaMode===2?800:1,dx=e.deltaX*unit,dy=e.deltaY*unit;
+  const fractional=!Number.isInteger(e.deltaY)||!Number.isInteger(e.deltaX);
+  const pinch=e.ctrlKey&&(fractional||Math.abs(dy)<50)&&e.deltaMode===0;
+  const touchpad=!e.ctrlKey&&!e.shiftKey&&e.deltaMode===0&&(dx!==0||fractional||Math.abs(dy)<50);
+  if(pinch)zoomAt(sx,sy,Math.exp(-dy*0.01),false);
+  else if(touchpad&&!e.altKey)panBy(-dx*dpr,-dy*dpr);
+  else{
+    const notches=dy/100;
+    if(S.imagine){
+      if(e.altKey||e.ctrlKey)zoomAt(sx,sy,Math.pow(S.step,-notches),true);
+      else if(e.shiftKey)panBy(-(dy||dx)*dpr*.4,0);else panBy(-dx*dpr*.4,-dy*dpr*.4);
+    }
+    else if(e.ctrlKey)panBy(-(dy||dx)*dpr*.5,0);
+    else if(e.shiftKey)panBy(0,-(dy||dx)*dpr*.5);
+    else zoomAt(sx,sy,Math.pow(S.step,-notches),true);
+  }
+  if(mv)requestAnimationFrame(()=>{const [wx,wy]=worldAt(...mouse);update(wx,wy,e)});
+},{passive:false});
+
+addEventListener('keydown',e=>{
+  // search first: it works everywhere, even while typing in a field
+  if((e.ctrlKey||e.metaKey)&&(e.code==='KeyK'||e.code==='Space')&&!mv){e.preventDefault();openSearch();return}
+  if(e.target.closest&&e.target.closest('input,textarea,#guidemenu,.search'))return;
+  if(menuEl||dlgEl){if(e.key==='Escape'){e.preventDefault();menuEl?closeMenu():closeDialog()}return}
+  // keys a focused panel control uses itself (a button's Space/Enter, a field's arrows) stay out of the canvas
+  if(e.target.closest&&e.target.closest('.props')&&['Space','Enter','NumpadEnter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
+  const at=mouse||[W/2,H/2],num=e.code.startsWith('Numpad'),plain=!e.ctrlKey&&!e.altKey&&!e.metaKey;
+  // Tab: hide every overlay (all UI, outlines, handles, guides, rulers) to see the clean picture; Tab again brings them back
+  if(e.code==='Tab'&&plain&&!e.shiftKey){e.preventDefault();if(e.repeat)return;clean=!clean;document.body.classList.toggle('clean',clean);
+    if(clean)togglePanel(false);tipHide();closeMenu();closeSearch();dirty=true;resize();setDock();return}
+  // a move in progress: Blender's axis keys, Enter confirms, Esc cancels
+  if(mv){
+    const again=()=>update(...worldAt(...at),e);
+    if((e.code==='KeyX'||e.code==='KeyY')&&plain&&mv.op!=='rotate'){e.preventDefault();const a=e.code==='KeyX'?'x':'y';mv.axis=mv.axis===a?null:a;again();return}
+    if(e.code==='Enter'||e.code==='NumpadEnter'){e.preventDefault();endMove(true);return}
+    if(e.code==='Escape'){e.preventDefault();endMove(false);return}
+    // Blender: switch between G, R and S mid-operation, keeping the pointer start
+    if(mv.kind==='modal'&&plain&&['KeyG','KeyR','KeyS'].includes(e.code)){e.preventDefault();
+      Object.assign(mv.L,mv.start);mv.op={KeyG:'move',KeyR:'rotate',KeyS:'scale'}[e.code];mv.axis=null;mv.typed='';again();return}
+    // typed values: R 90, S 1.5, G X 120
+    if(mv.kind==='modal'&&/^[0-9.\-]$/.test(e.key)){e.preventDefault();mv.typed+=e.key;again();return}
+    if(mv.kind==='modal'&&e.code==='Backspace'){e.preventDefault();mv.typed=mv.typed.slice(0,-1);again();return}
+    if(e.key==='Shift'||e.key==='Control'){again()}
+    return;
+  }
+  if(e.code==='Space'){e.preventDefault();if(!spaceDown){spaceDown=true;spaceUsed=false;if(!drag)cv.className='grab'}return}
+  // panel keys: N shows or hides it (Blender's sidebar key); X/Del and Shift+D act on the selected effect after a click in the panel
+  if(e.code==='KeyN'&&plain&&!e.shiftKey){e.preventDefault();togglePropsPanel();return}
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyI'&&!e.altKey&&!e.shiftKey){e.preventDefault();picker.click();return}
+  if(e.code==='Backspace'&&plain&&!e.shiftKey&&hoverReset&&!document.body.classList.contains('dragging')){e.preventDefault();hoverReset();return}
+  if((e.code==='KeyX'||e.code==='Delete')&&plain&&!e.shiftKey&&fxFocus&&P.selected){e.preventDefault();removeFx(P.selected);return}
+  if(e.code==='KeyD'&&e.shiftKey&&plain&&fxFocus&&P.selected){e.preventDefault();duplicateFx(P.selected);return}
+  if(e.ctrlKey&&e.code==='KeyZ'){e.preventDefault();if(e.shiftKey)doUndo(redo,undo,'to');else doUndo(undo,redo,'from');return}
+  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'){e.preventDefault();toggleOutlines();return}
+  if(e.ctrlKey&&e.code==='KeyR'){e.preventDefault();toggleRulers();return}
+  if(e.ctrlKey&&e.code==='KeyY'){e.preventDefault();doUndo(redo,undo,'to');return}
+  // Blender: G grab, R rotate, S scale the selected layer; Alt+G/R/S resets
+  if(['KeyG','KeyR','KeyS'].includes(e.code)&&!e.ctrlKey&&!e.metaKey&&!(e.code==='KeyG'&&e.shiftKey)){
+    e.preventDefault();if(!sel){toast('Select a layer first');return}
+    const op={KeyG:'move',KeyR:'rotate',KeyS:'scale'}[e.code];
+    if(e.altKey){commitSet(sel,op==='move'?{px:comp.w/2,py:comp.h/2}:op==='rotate'?{rot:0}:{sx:1,sy:1});return}
+    begin(sel,op,'modal',...worldAt(...at));showReadout(sel);dirty=true;return}
+  if(e.code==='KeyG'&&e.shiftKey&&plain){S.grid=!S.grid;save();syncUI();dirty=true;toast(S.grid?'Pixel grid on':'Pixel grid off');return}
+  if(e.code.startsWith('Arrow')&&!mv&&sel){e.preventDefault();const s=e.shiftKey?10:1;
+    nudge(e.code==='ArrowLeft'?-s:e.code==='ArrowRight'?s:0,e.code==='ArrowUp'?-s:e.code==='ArrowDown'?s:0);return}
+  if(e.code==='KeyF'&&plain){e.preventDefault();if(e.repeat)return;
+    // one tap frames the selection right away; a second tap within 350 ms goes to Fit (the comp)
+    const now=performance.now();if(now-(lastF||0)<350){lastF=0;frameComp()}else{lastF=now;frameSelected()}return}
+  if(e.code==='NumpadDecimal'){e.preventDefault();frameSelected();return}
+  if(e.code==='Home'&&e.ctrlKey&&e.altKey){e.preventDefault();if(sel){const from=snapT(sel);setAnchorKeep(sel,sel.w/2,sel.h/2);undo.push({L:sel,from,to:snapT(sel)});redo.length=0;updateProps();dirty=true;toast('Anchor centred')}return}
+  if(e.code==='Home'){e.preventDefault();frameAll();return}
+  if(e.code==='Numpad1'){e.preventDefault();setZoom(1,...at);return}
+  if(num&&['Numpad2','Numpad4','Numpad8'].includes(e.code)){e.preventDefault();const n=+e.code.slice(-1);setZoom(e.ctrlKey?1/n:n,...at);return}
+  if(e.code==='NumpadAdd'||(e.ctrlKey&&(e.key==='+'||e.key==='='))){e.preventDefault();zoomAt(at[0],at[1],1.25,true);return}
+  if(e.code==='NumpadSubtract'||(e.ctrlKey&&e.key==='-')){e.preventDefault();zoomAt(at[0],at[1],0.8,true);return}
+  if(e.code==='KeyO'&&plain){S.outside=!S.outside;save();syncUI();dirty=true;toast(S.outside?'Layers outside the comp shown':'Layers outside the comp hidden');return}
+  if(e.code==='KeyD'&&plain){S.dots=!S.dots;save();syncUI();dirty=true;return}
+  if(e.code==='KeyP'&&plain){perfOn=!perfOn;$('perf').classList.toggle('on',perfOn);frames=[];dirty=true;return}
+  if(e.key==='?'||e.code==='F1'){e.preventDefault();togglePanel();return}
+  if(e.key==='Escape'){if($('panel').classList.contains('open'))togglePanel(false);else if(sel){sel=null;dirty=true}}
+});
+addEventListener('keyup',e=>{
+  if(e.code==='Space'){spaceDown=false;if(!drag)cv.className='';
+    if(!spaceUsed){const v=(sel&&sel.video)||layers.find(L=>L.video)?.video;if(v)v.paused?v.play():v.pause()}}
+  if(mv&&(e.key==='Shift'||e.key==='Control')&&mouse)update(...worldAt(...mouse),e);
+});
+addEventListener('blur',()=>{spaceDown=false;drag=null;cv.className='';if(mv)endMove(false)});
+
+// ---------- UI ----------
+$('fitbtn').addEventListener('click',frameComp);
+const toggleOutlines=()=>{S.outlines=!S.outlines;save();syncUI();dirty=true};
+$('outlinebtn').addEventListener('click',()=>{toggleOutlines();cv.focus({preventScroll:true})});
+const toggleRulers=()=>{S.rulers=!S.rulers;save();syncUI();if(fitMode)frameComp();dirty=true};
+$('rulerbtn').addEventListener('click',()=>{toggleRulers();cv.focus({preventScroll:true})});
+$('onebtn').addEventListener('click',()=>setZoom(1));
+function togglePanel(force){
+  const p=$('panel'),open=force??!p.classList.contains('open');
+  p.classList.toggle('open',open);$('help').setAttribute('aria-expanded',open);if(!open)cv.focus({preventScroll:true});
+}
+// TEMPORARY, prototype only (Magnus): Ctrl+click on ? swaps the background photo between 5 test photos
+$('help').addEventListener('click',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();nextPhoto();return}togglePanel()});
+const fmt={outsideOp:v=>v+'%',snapPx:v=>v+' px',step:v=>'×'+(+v).toFixed(2),wheelms:v=>v+' ms',framems:v=>v+' ms',margin:v=>v+'%'};
+const SLIDERS=['step','wheelms','framems','margin','outsideOp','snapPx'],TOGGLES=['nearest','grid','imagine','outside','dots','rulers'];
+for(const k of SLIDERS)$(k).addEventListener('input',e=>{S[k]=+e.target.value;$(k+'v').textContent=fmt[k](S[k]);save();dirty=true;if(k==='margin')frameComp()});
+for(const k of TOGGLES)$(k).addEventListener('click',()=>{S[k]=!S[k];save();syncUI();dirty=true});
+$('reset').addEventListener('click',()=>{S={...DEFAULTS,v:4};save();syncUI();dirty=true});
+function syncUI(){
+  for(const k of SLIDERS){$(k).value=S[k];$(k+'v').textContent=fmt[k](S[k])}
+  for(const k of TOGGLES)$(k).setAttribute('aria-checked',S[k]);
+  $('rulerbtn').setAttribute('aria-pressed',S.rulers);$('outlinebtn').setAttribute('aria-pressed',S.outlines);document.body.classList.toggle('rulers',S.rulers);if(Array.isArray(S.guides))setGuideBtn();
+}
+let tt;function toast(msg,withUndo){$('toastText').textContent=msg;$('toastAct').hidden=!withUndo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),withUndo?4200:1800)}
+$('toastAct').addEventListener('click',()=>{doUndo(undo,redo,'from');$('toast').classList.remove('on')});
+
+// ---------- drop an image or video: it becomes a new layer, centred in the comp ----------
+let depth=0;
+addEventListener('dragenter',e=>{e.preventDefault();depth++;$('drop').classList.add('on')});
+addEventListener('dragleave',()=>{if(--depth<=0){depth=0;$('drop').classList.remove('on')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{
+  e.preventDefault();depth=0;$('drop').classList.remove('on');
+  const f=e.dataTransfer.files[0];if(f)importFile(f);
+});
+// one way in for media: drop or File > Import (Ctrl+I)
+const picker=Object.assign(document.createElement('input'),{type:'file',accept:'image/*,video/*'});
+picker.addEventListener('change',()=>{if(picker.files[0])importFile(picker.files[0]);picker.value=''});
+async function importFile(f){
+  const url=URL.createObjectURL(f);
+  if(f.type.startsWith('video/')){
+    const v=document.createElement('video');v.src=url;v.muted=true;v.loop=true;v.playsInline=true;
+    v.addEventListener('loadeddata',()=>{const w=v.videoWidth,h=v.videoHeight;
+      sel=addLayer(f.name,v,w,h,(comp.w-w)/2,(comp.h-h)/2,v);v.play().catch(()=>{});toast(`${f.name} added`)},{once:true});
+    v.addEventListener('error',()=>toast('Cannot play '+f.name),{once:true});
+  }else{
+    try{const b=await createImageBitmap(f,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2);toast(`${f.name} added`)}
+    catch(err){toast('Cannot open '+f.name)}
+  }
+}
+
+// =====================================================================
+// PROPERTIES PANEL + EFFECTS (merged in from the effect-blur prototype)
+// The panel shows the selected layer: its transform and its effect stack. Effects are added only through search.
+// =====================================================================
+/* 1. LABELS: every user-visible name lives here (code ids never change) */
+const LABELS={
+  'effect.gaussian_blur':'Gaussian Blur','effect.curves':'Curves','effect.noise':'Noise','effect.glow':'Glow',
+  'category.blur':'Blur','category.color':'Color','category.stylize':'Stylize',
+  'section.transform':'Transform','section.effects':'Effects','section.output':'Effect output','section.advanced':'Advanced',
+  'param.anchor':'Anchor','param.position':'Position','param.scale':'Scale','param.rotation':'Rotation','param.opacity':'Opacity',
+  'param.anchor_x':'Anchor X','param.anchor_y':'Anchor Y','param.position_x':'Position X','param.position_y':'Position Y',
+  'help.anchor':'The point the layer scales and rotates around, in layer pixels. Changing it keeps the layer where it is. Drag it on the canvas too.',
+  'help.position':'Where the anchor sits in the comp, in comp pixels. G on the canvas.',
+  'help.scale':'Size around the anchor. Drag a corner on the canvas, or S.',
+  'help.rotation':'Degrees around the anchor. Drag just outside a corner on the canvas, or R.',
+  'help.opacity':'How see-through the whole layer is.',
+  'param.radius':'Radius','param.dimensions':'Dimensions','param.edges':'Edges','param.linear_light':'Linear light',
+  'param.amount':'Amount','param.blend':'Blend mode',
+  'help.radius':'Size of the blur, in layer pixels (like AE). Drag, or click to type. Shift for fine, Ctrl to snap.',
+  'help.dimensions':'Blur in both directions, or only one.',
+  'help.edges':'What the blur sees outside the layer.',
+  'help.linear_light':'Blur in linear light. Off blurs display values, which darkens bright edges.',
+  'help.amount':'Master amount: how much of the finished effect is used. Every effect has it.',
+  'help.blend':'How the finished effect is combined with the layer under it. Every effect has it.',
+  'enum.dimensions.both':'Both','enum.dimensions.horizontal':'Horizontal','enum.dimensions.vertical':'Vertical',
+  'enum.edges.extend':'Extend','enum.edges.mirror':'Mirror','enum.edges.transparent':'Transparent',
+  'enum.blend.normal':'Normal','enum.blend.screen':'Screen','enum.blend.add':'Add','enum.blend.multiply':'Multiply',
+  'enum.blend.lighten':'Lighten','enum.blend.darken':'Darken','enum.blend.overlay':'Overlay','enum.blend.soft_light':'Soft light',
+  'bool.on':'On','bool.off':'Off',
+  'section.comp':'Comp settings','param.comp_size':'Size','param.comp_w':'Width','param.comp_h':'Height','param.fps':'Frame rate','param.comp_dur':'Duration',
+  'help.comp_size':'Width and height of the comp in pixels. The frame on the canvas follows.','help.fps':'Frames per second of the comp.',
+  'enum.fps.23.976':'23.976','enum.fps.24':'24','enum.fps.25':'25','enum.fps.29.97':'29.97','enum.fps.30':'30','enum.fps.50':'50','enum.fps.59.94':'59.94','enum.fps.60':'60',
+  'preset.none':'No preset','preset.none_caption':'Default values','preset.factory':'Factory','preset.user':'Yours','preset.save':'Save as preset…',
+  'cmd.view.frame_comp':'Fit the comp','cmd.view.frame_selected':'Frame the selection','cmd.view.frame_all':'Frame everything','cmd.view.actual_pixels':'100%, actual pixels',
+  'cmd.view.rulers':'Rulers','cmd.view.outlines':'Layer outlines and handles','cmd.view.pixel_grid':'Pixel grid','cmd.view.dots':'Canvas dots','cmd.view.properties':'Show or hide properties',
+  'cmd.file.import':'Import…','cmd.app.settings':'Settings…','cmd.edit.deselect':'Select none','cmd.edit.undo':'Undo','cmd.edit.redo':'Redo','cmd.layer.remove_all_effects':'Remove all effects','cmd.help.shortcuts':'Controls and feel settings',
+  'reason.curves':'Comes in the Curves prototype','reason.noise':'Not in this prototype','reason.glow':'Not in this prototype',
+};
+const lbl=k=>LABELS[k]??k;
+
+/* 2. REGISTRY: effects are data. Each param type has ONE control. */
+const SHELL_PARAMS=[ // every effect gets these from the shared effect shell (Magnus: master amount + blend mode on every effect)
+  {id:'amount',type:'number',unit:'%',default:100,min:0,softMax:100,hardMax:100,curve:'linear',step:0.1,drag:0.5,snap:5,decimals:0},
+  {id:'blend',type:'enum',default:'normal',options:['normal','screen','add','multiply','lighten','darken','overlay','soft_light']},
+];
+const EFFECTS={
+  gaussian_blur:{version:1,category:'blur',kind:'neighborhood',main:'radius',
+    aliases:['blur','gaussian','soften','soft','defocus','smooth','fast box blur','box blur','camera blur','haze'],
+    params:[
+      {id:'radius',type:'number',unit:'px',default:10,min:0,softMax:250,hardMax:1000,curve:'log',k:8,step:0.1,drag:0.5,snap:10,decimals:1,spatial:true},
+      {id:'dimensions',type:'enum',default:'both',options:['both','horizontal','vertical']},
+      {id:'edges',type:'enum',default:'extend',options:['extend','mirror','transparent']},
+      {id:'linear_light',type:'bool',default:true},
+    ]},
+  curves:{version:1,category:'color',kind:'per_pixel',disabled:'reason.curves',aliases:['levels','tone','contrast','grade'],params:[]},
+  noise:{version:1,category:'stylize',kind:'per_pixel',disabled:'reason.noise',aliases:['grain','film grain'],params:[]},
+  glow:{version:1,category:'stylize',kind:'neighborhood',disabled:'reason.glow',aliases:['bloom','halation'],params:[]},
+};
+const paramsOf=id=>[...EFFECTS[id].params,...SHELL_PARAMS];
+const pdef=(effect,pid)=>paramsOf(effect).find(p=>p.id===pid);
+
+/* 3. PRESETS: a separate data layer that stores only values that differ from defaults (shared with the blur prototype) */
+const FACTORY_PRESETS=[
+  {id:'factory.soft_focus',name:'Soft focus',effect:'gaussian_blur',version:1,values:{radius:8,amount:55},exposed:['radius','amount']},
+  {id:'factory.dreamy_glow',name:'Dreamy glow',effect:'gaussian_blur',version:1,values:{radius:60,amount:70,blend:'screen'},exposed:['radius','amount']},
+  {id:'factory.heavy_defocus',name:'Heavy defocus',effect:'gaussian_blur',version:1,values:{radius:140,edges:'mirror'}},
+  {id:'factory.horizontal_streak',name:'Horizontal streak',effect:'gaussian_blur',version:1,values:{radius:220,dimensions:'horizontal',amount:80,blend:'lighten'},exposed:['radius','amount']},
+  {id:'factory.frosted_glass',name:'Frosted glass',effect:'gaussian_blur',version:1,values:{radius:28,edges:'mirror'}},
+  {id:'factory.display_space',name:'Display-space blur',effect:'gaussian_blur',version:1,values:{radius:30,linear_light:false}},
+];
+let userPresets=[];
+try{userPresets=JSON.parse(localStorage.getItem('create.proto.presets')||'[]')||[]}catch(e){}
+const savePresets=()=>{try{localStorage.setItem('create.proto.presets',JSON.stringify(userPresets))}catch(e){}};
+const allPresets=()=>[...FACTORY_PRESETS,...userPresets];
+const presetById=id=>allPresets().find(p=>p.id===id);
+
+/* 4. STATE: effects live on each layer (L.effects); the panel keeps only what is open and which effect is selected */
+const P={selected:null,open:{transform:true,effects:true}};
+let fxN=1,panelFor,fxFocus=false;
+function newInstance(effect,presetId){
+  const inst={uid:'fx'+(fxN++),effect,version:EFFECTS[effect].version,enabled:true,preset:null,values:{},exposed:[],ui:{collapsed:false,advanced:false}};
+  for(const p of paramsOf(effect))inst.values[p.id]=p.default;
+  if(presetId)setPreset(inst,presetId);
+  return inst;
+}
+function setPreset(inst,presetId){
+  const pr=presetId?presetById(presetId):null;
+  for(const p of paramsOf(inst.effect))inst.values[p.id]=pr&&p.id in pr.values?pr.values[p.id]:p.default;
+  inst.preset=pr?pr.id:null;inst.exposed=pr&&pr.exposed?[...pr.exposed]:[];
+}
+const baseOf=(inst,p)=>{const pr=inst.preset&&presetById(inst.preset);return pr&&p.id in pr.values?pr.values[p.id]:p.default};
+const eq=(a,b)=>typeof a==='number'?Math.abs(a-b)<1e-6:a===b;
+const isModified=inst=>paramsOf(inst.effect).some(p=>!eq(inst.values[p.id],baseOf(inst,p)));
+const findFx=uid=>sel&&sel.effects.find(e=>e.uid===uid);
+// panel changes use the canvas's undo stack: one drag or one click = one step
+let pend=null;
+const stateOf=L=>({...snapT(L),fx:JSON.stringify(L.effects)});
+function pBegin(){if(!pend&&sel)pend={L:sel,s:stateOf(sel)}}
+function pCommit(label){if(!pend)return;const {L,s}=pend;pend=null;pushUndo(L,s,stateOf(L),label);panelRefresh()}
+function pChange(label,fn,structural){pBegin();fn();pCommit(label);if(structural)panelBuild()}
+
+/* 5. HELPERS: icons (Hugeicons Free 4.5.0, MIT), dom, number maths */
+const ic=(paths,cls='')=>`<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const ICON={
+  link:ic('<path d="M10 13.229C10.1416 13.4609 10.3097 13.6804 10.5042 13.8828C11.7117 15.1395 13.5522 15.336 14.9576 14.4722C15.218 14.3121 15.4634 14.1157 15.6872 13.8828L18.9266 10.5114C20.3578 9.02184 20.3578 6.60676 18.9266 5.11718C17.4953 3.6276 15.1748 3.62761 13.7435 5.11718L13.03 5.85978"/><path d="M10.9703 18.14L10.2565 18.8828C8.82526 20.3724 6.50471 20.3724 5.07345 18.8828C3.64218 17.3932 3.64218 14.9782 5.07345 13.4886L8.31287 10.1172C9.74413 8.62761 12.0647 8.6276 13.4959 10.1172C13.6904 10.3195 13.8584 10.539 14 10.7708"/>'), // Link04Icon
+  unlink:ic('<path d="M10 13.229C10.1416 13.4609 10.3097 13.6804 10.5042 13.8828C11.7117 15.1395 13.5522 15.336 14.9576 14.4722C15.218 14.3121 15.4634 14.1157 15.6872 13.8828L18.9266 10.5114C20.3578 9.02184 20.3578 6.60676 18.9266 5.11718C17.4953 3.6276 15.1748 3.62761 13.7435 5.11718L13.03 5.85978"/><path d="M10.9703 18.14L10.2565 18.8828C8.82526 20.3724 6.50471 20.3724 5.07345 18.8828C3.64218 17.3932 3.64218 14.9782 5.07345 13.4886L8.31287 10.1172C9.74413 8.62761 12.0647 8.6276 13.4959 10.1172C13.6904 10.3195 13.8584 10.539 14 10.7708"/><path d="M21.0001 16H18.9212M16.0001 21L16.0001 18.9211"/><path d="M3.00009 8H5.07898M8.00009 3L8.00009 5.07889"/>'), // Unlink04Icon
+  search:ic('<path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/>'), // Search01Icon
+  chev:ic('<path d="M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9"/>','chev'), // ArrowDown01Icon
+  dots:ic('<path d="M6.00449 12.5V12M18.0045 12.5V12M12.0045 12.5V12M7.00449 12.5C7.00449 11.9477 6.55677 11.5 6.00449 11.5C5.4522 11.5 5.00449 11.9477 5.00449 12.5C5.00449 13.0523 5.4522 13.5 6.00449 13.5C6.55677 13.5 7.00449 13.0523 7.00449 12.5ZM19.0045 12.5C19.0045 11.9477 18.5568 11.5 18.0045 11.5C17.4522 11.5 17.0045 11.9477 17.0045 12.5C17.0045 13.0523 17.4522 13.5 18.0045 13.5C18.5568 13.5 19.0045 13.0523 19.0045 12.5ZM13.0045 12.5C13.0045 11.9477 12.5568 11.5 12.0045 11.5C11.4522 11.5 11.0045 11.9477 11.0045 12.5C11.0045 13.0523 11.4522 13.5 12.0045 13.5C12.5568 13.5 13.0045 13.0523 13.0045 12.5Z"/>'), // MoreHorizontalIcon
+  power:ic('<path d="M18.7083 6C20.1334 7.59227 21 9.69494 21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 9.69494 3.86656 7.59227 5.29168 6"/><path d="M12 3V12"/>'), // PowerIcon
+  sparkles:ic('<path d="M15 2L15.5387 4.39157C15.9957 6.42015 17.5798 8.00431 19.6084 8.46127L22 9L19.6084 9.53873C17.5798 9.99569 15.9957 11.5798 15.5387 13.6084L15 16L14.4613 13.6084C14.0043 11.5798 12.4202 9.99569 10.3916 9.53873L8 9L10.3916 8.46127C12.4201 8.00431 14.0043 6.42015 14.4613 4.39158L15 2Z"/><path d="M7 12L7.38481 13.7083C7.71121 15.1572 8.84275 16.2888 10.2917 16.6152L12 17L10.2917 17.3848C8.84275 17.7112 7.71121 18.8427 7.38481 20.2917L7 22L6.61519 20.2917C6.28879 18.8427 5.15725 17.7112 3.70827 17.3848L2 17L3.70827 16.6152C5.15725 16.2888 6.28879 15.1573 6.61519 13.7083L7 12Z"/>'), // SparklesIcon
+  diamond:ic('<path d="M9.38188 5.00507C10.5901 3.66836 11.1943 3 12 3C12.8057 3 13.4099 3.66836 14.6181 5.00507L17.5897 8.29254C19.1966 10.0702 20 10.9591 20 12C20 13.0409 19.1966 13.9298 17.5897 15.7075L14.6181 18.9949C13.4099 20.3316 12.8057 21 12 21C11.1943 21 10.5901 20.3316 9.38188 18.9949L6.41031 15.7075C4.80344 13.9298 4 13.0409 4 12C4 10.9591 4.80344 10.0702 6.41031 8.29254L9.38188 5.00507Z"/>'), // KeyframeIcon
+  x:ic('<path d="M18.9991 19L5 5.00098"/><path d="M19 5L5.00092 18.999"/>'), // Cancel01Icon
+  plus:ic('<path d="M12.001 4.00101V20.001"/><path d="M20.001 12.001L4.00098 12.001"/>'), // Add01Icon
+  check:ic('<path d="M5 14L8.5 17.5L19 6.5"/>'), // Tick02Icon
+  pin:ic('<path d="M12 16V21"/><path d="M15 12L14.2424 8.21197C14.1539 7.76968 14.1097 7.54854 14.1515 7.34846C14.1856 7.18509 14.26 7.03286 14.3681 6.90564C14.5003 6.74983 14.7021 6.64897 15.1055 6.44726L15.3666 6.31672C15.4444 6.27779 15.4834 6.25832 15.5179 6.2374C15.7927 6.07104 15.9708 5.78281 15.9967 5.46264C16 5.42237 16 5.37885 16 5.2918C16 5.02079 16 4.88529 15.9869 4.77132C15.8806 3.84789 15.1521 3.1194 14.2287 3.01312C14.1147 3 13.9792 3 13.7082 3H10.2918C10.0208 3 9.88529 3 9.77133 3.01312C8.84789 3.1194 8.1194 3.84789 8.01312 4.77132C8 4.88529 8 5.02079 8 5.2918C8 5.37885 8 5.42237 8.00326 5.46264C8.02917 5.78281 8.20731 6.07104 8.48208 6.2374C8.51665 6.25832 8.55558 6.27779 8.63344 6.31672L8.89452 6.44726C9.29794 6.64897 9.49965 6.74983 9.63194 6.90564C9.73995 7.03286 9.81441 7.18509 9.84852 7.34846C9.89029 7.54854 9.84606 7.76968 9.75761 8.21197L9 12H8.66667C8.04669 12 7.73669 12 7.48236 12.0681C6.79218 12.2531 6.25308 12.7922 6.06815 13.4824C6 13.7367 6 14.0467 6 14.6667C6 14.9767 6 15.1317 6.03407 15.2588C6.12654 15.6039 6.39609 15.8735 6.74118 15.9659C6.86835 16 7.02334 16 7.33333 16H16.6667C16.9767 16 17.1317 16 17.2588 15.9659C17.6039 15.8735 17.8735 15.6039 17.9659 15.2588C18 15.1317 18 14.9767 18 14.6667C18 14.0467 18 13.7367 17.9319 13.4824C17.7469 12.7922 17.2078 12.2531 16.5176 12.0681C16.2633 12 15.9533 12 15.3333 12H15Z"/>'), // Pin02Icon
+  bookmark:ic('<path d="M4.5 18.212V8.23515C4.5 5.53157 4.5 4.17979 5.32376 3.33989C6.14752 2.5 7.47335 2.5 10.125 2.5H13.875C16.5267 2.5 17.8525 2.5 18.6762 3.33989C19.5 4.17979 19.5 5.53158 19.5 8.23515V18.212C19.5 20.1274 19.5 21.0852 18.8987 21.4076C18.2975 21.7301 17.5234 21.1875 15.9753 20.1024L14.1245 18.805C13.0964 18.0843 12.5824 17.724 12 17.724C11.4176 17.724 10.9036 18.0843 9.87552 18.805L8.02469 20.1024C6.47657 21.1875 5.70252 21.7301 5.10126 21.4076C4.5 21.0852 4.5 20.1274 4.5 18.212Z"/><path d="M10 7H14"/>'), // Bookmark02Icon
+  terminal:ic('<path d="M14 4H10C6.22876 4 4.34315 4 3.17157 5.17157C2 6.34315 2 8.22876 2 12C2 15.7712 2 17.6569 3.17157 18.8284C4.34315 20 6.22876 20 10 20H14C17.7712 20 19.6569 20 20.8284 18.8284C22 17.6569 22 15.7712 22 12C22 8.22876 22 6.34315 20.8284 5.17157C19.6569 4 17.7712 4 14 4Z"/><path d="M7 9L8.83981 10.5858C9.61327 11.2525 10 11.5858 10 12C10 12.4142 9.61327 12.7475 8.83981 13.4142L7 15"/><path d="M13 16H17"/>'), // CommandLineIcon
+};
+const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const loOf=p=>p.lo??p.min;
+const toNorm=(v,p)=>p.curve==='log'?Math.log1p(v/p.k)/Math.log1p(p.softMax/p.k):(v-loOf(p))/(p.softMax-loOf(p));
+const fmtNum=(v,p)=>{const r=+v.toFixed(p.decimals);return Number.isInteger(r)?String(r):r.toFixed(p.decimals)};
+const fmtValue=(effect,pid,v)=>{const p=pdef(effect,pid);if(!p)return String(v);
+  if(p.type==='number')return fmtNum(v,p)+(p.unit?' '+p.unit:'');
+  if(p.type==='enum')return lbl(`enum.${p.id}.${v}`);
+  return lbl(v?'bool.on':'bool.off')};
+const describe=(effect,values)=>Object.entries(values).map(([k,v])=>`${lbl('param.'+k)} ${fmtValue(effect,k,v)}`).join(' · ');
+function calc(src){ // tiny calculator for typed values (20*2, +5, (10+2)/3)
+  const s=src.replace(/\s+/g,'');let i=0;
+  const num=()=>{const m=/^\d*\.?\d+(e[+-]?\d+)?/i.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;return +m[0]};
+  const fac=()=>{if(s[i]==='-'){i++;return -fac()}if(s[i]==='+'){i++;return fac()}if(s[i]==='('){i++;const v=expr();if(s[i++]!==')')throw 0;return v}return num()};
+  const term=()=>{let v=fac();while(s[i]==='*'||s[i]==='/'){const o=s[i++],r=fac();v=o==='*'?v*r:v/r}return v};
+  const expr=()=>{let v=term();while(s[i]==='+'||s[i]==='-'){const o=s[i++],r=term();v=o==='+'?v+r:v-r}return v};
+  const v=expr();if(i!==s.length||!isFinite(v))throw 0;return v;
+}
+
+/* 6. EFFECT RENDERER: per layer, in the layer's own pixels (effects run before the transform, like AE).
+   RGBA16F linear light, premultiplied alpha, separable blur with a downscaled pyramid for big radii.
+   Resolution follows the zoom (power of two steps up to full res, max 4096 px), so a blur at Fit is cheap and exact at 100%.
+   The radius scales with that resolution, so the look is the same at every zoom. */
+const FX_MAX=4096;
+let FLOAT=false;const fxProg={};let fxTri=null;
+const FX_HEAD='#version 300 es\nprecision highp float;in vec2 uv;out vec4 o;\n'+
+  'vec3 toLin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}\n'+
+  'vec3 toSrgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}\n';
+const FX_FS={
+  decode:'uniform sampler2D u_t;void main(){vec4 c=texture(u_t,uv);o=vec4(toLin(c.rgb)*c.a,c.a);}',
+  copy:'uniform sampler2D u_t;void main(){o=texture(u_t,uv);}',
+  blur:`uniform sampler2D u_t;uniform vec2 u_dir;uniform float u_sigma;uniform int u_edge;uniform int u_perc;
+    vec4 samp(vec2 p){
+      if(u_edge==2){if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)return vec4(0);}
+      else if(u_edge==1){p=1.-abs(1.-mod(p,2.));}
+      vec4 c=texture(u_t,p);if(u_perc==1)c.rgb=pow(max(c.rgb,0.),vec3(1./2.2));return c;}
+    void main(){int r=int(ceil(u_sigma*3.));float tw=0.;vec4 a=vec4(0);
+      for(int i=-r;i<=r;i++){float f=float(i);float w=exp(-f*f/(2.*u_sigma*u_sigma));a+=samp(uv+u_dir*f)*w;tw+=w;}
+      a/=tw;if(u_perc==1)a.rgb=pow(max(a.rgb,0.),vec3(2.2));o=a;}`,
+  shell:`uniform sampler2D u_in;uniform sampler2D u_b;uniform float u_amount;uniform int u_blend;
+    vec3 g(vec3 c){return pow(clamp(c,0.,1.),vec3(1./2.2));} vec3 lg(vec3 c){return pow(max(c,0.),vec3(2.2));}
+    void main(){vec4 a=texture(u_in,uv),b=texture(u_b,uv);vec4 r;
+      if(u_blend==0)r=b;else{vec3 A=a.rgb,B=b.rgb,c;
+        if(u_blend==1)c=A+B-A*B;else if(u_blend==2)c=A+B;else if(u_blend==3)c=A*B;
+        else if(u_blend==4)c=max(A,B);else if(u_blend==5)c=min(A,B);
+        else{vec3 x=g(A),y=g(B);vec3 z=u_blend==6?mix(2.*x*y,1.-2.*(1.-x)*(1.-y),step(.5,x)):mix(2.*x*y+x*x*(1.-2.*y),sqrt(x)*(2.*y-1.)+2.*x*(1.-y),step(.5,y));c=lg(z);}
+        r=vec4(c,a.a+b.a*(1.-a.a));}
+      o=mix(a,r,u_amount);}`,
+  // back to what the layer shader reads: sRGB, straight alpha
+  encode:'uniform sampler2D u_t;void main(){vec4 c=texture(u_t,uv);vec3 rgb=c.a>0.?c.rgb/c.a:vec3(0);o=vec4(toSrgb(clamp(rgb,0.,1.)),c.a);}',
+};
+const BLEND_INDEX={normal:0,screen:1,add:2,multiply:3,lighten:4,darken:5,overlay:6,soft_light:7};
+function fxInit(){
+  if(fxTri)return true;
+  FLOAT=!!gl.getExtension('EXT_color_buffer_float');
+  const vs='#version 300 es\nin vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}';
+  for(const [k,src] of Object.entries(FX_FS)){
+    const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,FX_HEAD+src));
+    gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+    fxProg[k]={p,u:{}};
+  }
+  fxTri=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  return true;
+}
+const RT={};
+function makeTarget(w,h,fmt8,mips){
+  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+  if(fmt8||!FLOAT)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+  return {tex,fb,w,h};
+}
+const freeTarget=t=>{if(t){gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb)}};
+function target(key,w,h){let t=RT[key];if(t&&t.w===w&&t.h===h)return t;freeTarget(t);return RT[key]=makeTarget(w,h)}
+function pass(name,dst,uni){
+  const pr=fxProg[name];gl.useProgram(pr.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,dst.fb);gl.viewport(0,0,dst.w,dst.h);
+  let unit=0;
+  for(const [k,v] of Object.entries(uni)){
+    const loc=pr.u[k]??(pr.u[k]=gl.getUniformLocation(pr.p,k));
+    if(v instanceof WebGLTexture){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,v);gl.uniform1i(loc,unit++)}
+    else if(Array.isArray(v))gl.uniform2f(loc,v[0],v[1]);
+    else if(typeof v==='object')gl.uniform1i(loc,v.i);
+    else gl.uniform1f(loc,v);
+  }
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+function gaussianBlur(inT,e,w0,h0,outKey,res){
+  const v=e.values,amount=v.amount/100,sigma=v.radius*res/3; // radius is in layer px; res = processed px per layer px
+  if(amount<=0)return inT;
+  const hx=v.dimensions!=='vertical',vy=v.dimensions!=='horizontal';
+  const lvl=s=>Math.max(0,Math.ceil(Math.log2(s/4)));
+  const kx=hx?lvl(sigma):0,ky=vy?lvl(sigma):0;
+  let src=inT,w=w0,hh=h0;
+  for(let i=0;i<Math.max(kx,ky);i++){
+    if(i<kx)w=Math.max(1,Math.ceil(w/2));if(i<ky)hh=Math.max(1,Math.ceil(hh/2));
+    const d=target(`d${w}x${hh}`,w,hh);pass('copy',d,{u_t:src.tex});src=d;
+  }
+  const edge={i:{extend:0,mirror:1,transparent:2}[v.edges]},perc={i:v.linear_light?0:1};
+  if(sigma>=0.2){
+    if(hx){const d=target('bh',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[1/w,0],u_sigma:sigma/2**kx,u_edge:edge,u_perc:perc});src=d}
+    if(vy){const d=target('bv',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[0,1/hh],u_sigma:sigma/2**ky,u_edge:edge,u_perc:perc});src=d}
+  }
+  const out=target(outKey,w0,h0); // the shared effect shell: blend mode + master amount, the same for every effect
+  pass('shell',out,{u_in:inT.tex,u_b:src.tex,u_amount:amount,u_blend:{i:BLEND_INDEX[v.blend]}});
+  return out;
+}
+const RENDERERS={gaussian_blur:gaussianBlur};
+// renders a layer's effect stack into L.fxOut (8-bit, mipmapped) only when the stack, the resolution or the source changed
+function runEffects(L,zoom){
+  const list=(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect]);
+  if(!list.length||!fxInit()){L.fxOut=null;L.fxKey='';return}
+  const ez=zoom*Math.max(Math.abs(L.sx),Math.abs(L.sy));
+  const res=Math.min(1,Math.pow(2,Math.ceil(Math.log2(Math.max(ez,1/64)))),FX_MAX/Math.max(L.w,L.h));
+  const w=Math.max(1,Math.round(L.w*res)),h=Math.max(1,Math.round(L.h*res));
+  const key=JSON.stringify(list.map(e=>[e.effect,e.values]))+'|'+w+'x'+h+'|'+L.srcVer;
+  if(key===L.fxKey&&L.fxOut)return;
+  L.fxKey=key;
+  gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  let cur=target('a',w,h),alt='b';
+  pass('decode',cur,{u_t:L.tex});
+  for(const e of list){const out=RENDERERS[e.effect](cur,e,w,h,alt,w/L.w);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
+  if(!L.fxBuf||L.fxBuf.w!==w||L.fxBuf.h!==h){freeTarget(L.fxBuf);L.fxBuf=makeTarget(w,h,true,true)}
+  pass('encode',L.fxBuf,{u_t:cur.tex});
+  gl.bindTexture(gl.TEXTURE_2D,L.fxBuf.tex);gl.generateMipmap(gl.TEXTURE_2D);
+  L.fxOut=L.fxBuf;
+}
+
+/* 7. CONTROLS: one control per param type, the same in the transform and in every effect */
+let live=[],editors={};
+function attachDrag(target,ctx,onClick){
+  // the canvas feel: value + dx * drag, Shift = fine (1/10), Ctrl = snap; a click lets you type
+  const p=ctx.p;let st0=null,v=0,moved=false;
+  target.addEventListener('pointerdown',e=>{
+    if(e.button!==0||target.classList.contains('editing'))return;
+    e.preventDefault();try{target.setPointerCapture(e.pointerId)}catch(_){}
+    st0={x:e.clientX};moved=false;v=ctx.get();
+  });
+  target.addEventListener('pointermove',e=>{
+    if(!st0)return;const dx=e.clientX-st0.x;
+    if(!moved&&Math.abs(dx)<=2)return;
+    if(!moved){moved=true;ctx.begin();document.body.classList.add('dragging');target.classList.add('drag')}
+    st0.x=e.clientX;
+    v=clamp(v+dx*p.drag*(e.shiftKey?0.1:1),p.min,p.hardMax);
+    const out=e.ctrlKey||e.metaKey?Math.round(v/p.snap)*p.snap:Math.round(v/p.step)*p.step;
+    ctx.set(+out.toFixed(4));
+  });
+  const end=()=>{if(!st0)return;st0=null;document.body.classList.remove('dragging');target.classList.remove('drag');if(moved)ctx.commit();else if(onClick)onClick()};
+  target.addEventListener('pointerup',end);target.addEventListener('pointercancel',end);
+}
+const CONTROLS={
+  number(ctx){
+    const p=ctx.p,f=el('div','nf'+(p.ruler===false?' plain':''));
+    f.tabIndex=0;f.setAttribute('role','spinbutton');f.setAttribute('aria-label',lbl('param.'+p.id));
+    f.innerHTML='<span class="fill"></span><span class="val"></span><span class="unit"></span>';
+    const [fill,val,unit]=f.children;unit.textContent=p.unit||'';
+    const update=()=>{if(f.classList.contains('editing'))return;const v=ctx.get();
+      val.textContent=fmtNum(v,p);fill.style.width=clamp(toNorm(v,p)*100,0,100)+'%';f.setAttribute('aria-valuenow',v)};
+    const edit=()=>{
+      if(f.classList.contains('editing'))return;
+      f.classList.add('editing');const inp=el('input');inp.value=fmtNum(ctx.get(),p);inp.setAttribute('aria-label',lbl('param.'+p.id));
+      f.append(inp);inp.focus();inp.select();let done=false;const opened=performance.now();
+      // a double-click opens the typing first; its second click lands here and resets instead
+      inp.addEventListener('pointerdown',ev=>ev.stopPropagation());
+      const finish=ok=>{if(done)return;done=true;
+        if(ok){let s2=inp.value.replace(/px|%|°/gi,'').replace(',','.').trim();if(/^[+*/]/.test(s2))s2=ctx.get()+s2;
+          try{const v=clamp(calc(s2),p.min,p.hardMax);if(!eq(v,ctx.get()))ctx.change(v)}catch(e){toast('Type a number, like 24 or 20*2')}}
+        inp.remove();f.classList.remove('editing');update();if(ok!==null)f.focus()};
+      inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();finish(true)}if(e.key==='Escape'){e.preventDefault();finish(false)}});
+      inp.addEventListener('blur',()=>finish(true));
+    };
+    attachDrag(f,ctx,edit);
+    f.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();edit()}
+      const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];
+      if(d){e.preventDefault();const st=e.shiftKey?p.step:p.snap/5||1;ctx.change(clamp(+(ctx.get()+d*st).toFixed(4),p.min,p.hardMax))}
+    });
+    return {el:f,update,edit};
+  },
+  enum(ctx){
+    const p=ctx.p,b=el('button',p.options.every(o=>isFinite(o))?'dd num':'dd'); /* numbers (frame rate) sit right like every other number */b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-label',lbl('param.'+p.id));
+    b.innerHTML=`<span></span>${ICON.chev}`;
+    const update=()=>{b.firstChild.textContent=lbl(`enum.${p.id}.${ctx.get()}`)};
+    b.addEventListener('click',()=>{
+      const r=b.getBoundingClientRect(),v0=ctx.get();
+      openMenu(r.left,r.bottom+4,p.options.map(o=>({label:lbl(`enum.${p.id}.${o}`),checked:o===v0,
+        hover:()=>ctx.set(o),action:()=>{ctx.set(v0);ctx.change(o)}})),
+        {minWidth:r.width,values:true,num:p.options.every(o=>isFinite(o)),onLeave:()=>ctx.set(v0),onClose:chosen=>{if(!chosen)ctx.set(v0)}});
+    });
+    return {el:b,update};
+  },
+  bool(ctx){
+    const b=el('button','c-switch');b.setAttribute('role','switch');b.setAttribute('aria-label',lbl('param.'+ctx.p.id));
+    const wrap=el('div');wrap.append(b);
+    const update=()=>b.setAttribute('aria-checked',String(!!ctx.get()));
+    b.addEventListener('click',()=>ctx.change(!ctx.get()));
+    return {el:wrap,update};
+  },
+};
+/* one row = keyframe marker + label + control(s). Same everywhere. */
+let clip=null,hoverReset=null; // hoverReset: what Backspace resets (the value under the pointer)
+function makeRow(label,help,ctxs,o={}){
+  const row=el('div','prow');
+  const kf=el('button','kf',ICON.diamond);kf.setAttribute('aria-label','Keyframe');ctxs.forEach(c=>c.kg=o.kg);
+  if(o.kg){kf.dataset.tip='Keyframe (I)';kf.addEventListener('click',()=>keyGroup(sel,o.kg,!keyAt(sel,o.kg,T)))}else kf.classList.add('off');
+  const lab=el('span','plabel'+(ctxs.length===1&&ctxs[0].p.type==='number'?' num':''));
+  lab.innerHTML=`<span class="dot" aria-hidden="true"></span><span></span><span class="pin" aria-label="Exposed in preset">${ICON.pin}</span>`;
+  lab.children[1].textContent=label;lab.dataset.tip=help;
+  const cs=ctxs.map(c=>CONTROLS[c.p.type](c));
+  let ctl=cs[0].el;
+  if(cs.length>1){ctl=el('div','pair');cs.forEach(c=>{c.el.querySelector('.unit')?.remove();ctl.append(c.el)})}
+  if(ctxs.length===1&&ctxs[0].p.type==='number')attachDrag(lab,ctxs[0],null);
+  row.append(lab,ctl); // no keyframe button (Magnus): a keyed value's field turns yellow instead; I keys it
+  // Blender: hover a value and press Backspace to reset it. Over a pair's field = that field; over the row's name = the whole row
+  const resetRow=o.resetAll||(()=>ctxs.forEach(c=>c.reset()));
+  cs.forEach((c,i)=>c.el.addEventListener('pointerenter',()=>{hoverReset=ctxs[i].reset}));
+  lab.addEventListener('pointerenter',()=>{hoverReset=ctxs.length>1?resetRow:ctxs[0].reset});
+  row.addEventListener('pointerleave',()=>{hoverReset=null;hoverKey=null});
+  if(o.kg)row.addEventListener('pointerenter',()=>{hoverKey=()=>keyGroup(sel,o.kg,true)});
+  cs.forEach((c,i)=>{c.el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paramMenu(e.clientX,e.clientY,ctxs[i])});if(c.edit&&o.editKey)editors[o.editKey]=c.edit});
+  row.addEventListener('contextmenu',e=>{e.preventDefault();paramMenu(e.clientX,e.clientY,ctxs[0])});
+  const update=()=>{cs.forEach(c=>c.update());if(o.kg){row.classList.toggle('keyed',keyAt(sel,o.kg,T));row.classList.toggle('anim',animated(sel,o.kg));kf.classList.toggle('anim',animated(sel,o.kg))}row.classList.toggle('changed',ctxs.some(c=>!eq(c.get(),c.base())));
+    if(o.exposed)row.classList.toggle('exposed',o.exposed());if(o.act)row.classList.toggle('act',o.act());o.extra&&o.extra(cs)};
+  live.push(update);update();
+  return row;
+}
+/* the same right-click menu on every field */
+function paramMenu(x,y,ctx){
+  const {p,inst}=ctx,label=ctx.label,fv=v=>inst?fmtValue(inst.effect,p.id,v):(p.type==='number'?fmtNum(v,p)+(p.unit?' '+p.unit:''):String(v));
+  const canPaste=clip&&clip.type===p.type&&(p.type!=='enum'||p.options.includes(clip.value))&&(p.type!=='number'||clip.unit===p.unit);
+  const items=[
+    {label:'Reset',kbd:'Backspace',action:ctx.reset},
+    {label:'Copy value',action:()=>{clip={type:p.type,unit:p.unit,value:ctx.get()};try{navigator.clipboard.writeText(String(ctx.get()))}catch(e){}toast('Copied '+label+' '+fv(ctx.get()))}},
+    {label:'Paste value',disabled:!canPaste,caption:canPaste?fv(clip.value):'',action:()=>ctx.change(clamp(clip.value,p.min??-Infinity,p.hardMax??Infinity))},
+    'sep',
+    {label:'Add keyframe',kbd:'I',disabled:!ctx.kg||keyAt(sel,ctx.kg,T),action:()=>ctx.kg&&keyGroup(sel,ctx.kg,true)},
+    {label:'Delete keyframe',disabled:!ctx.kg||!keyAt(sel,ctx.kg,T),action:()=>ctx.kg&&keyGroup(sel,ctx.kg,false)},
+    {label:'Clear keyframes',disabled:!ctx.kg||!(sel&&sel.keys&&sel.keys[ctx.kg]),action:()=>clearKeys(sel,ctx.kg)},
+  ];
+  if(inst){const exposed=inst.exposed.includes(p.id);
+    items.push({label:exposed?'Remove from main controls':'Expose in preset',caption:exposed?'':'Show it on top when this effect is saved as a preset',
+      action:()=>pChange(exposed?'unexpose '+label:'expose '+label,()=>{inst.exposed=exposed?inst.exposed.filter(i=>i!==p.id):[...inst.exposed,p.id]},true)})}
+  openMenu(x,y,items);
+}
+
+/* 8. THE PANEL: the selected layer's header, Transform, Effects. Generated, no effect has its own panel. */
+function panelRefresh(){live.forEach(f=>f());dirty=true}
+const round1=v=>Math.round(v*10)/10;
+// Magnus 2026-12-19: no long list. The layer's stack is ONE compact row of chips (Transform, then each effect in render
+// order, then +); the panel body shows only the chosen one. Each layer remembers which one was open (L.view).
+function panelBuild(){
+  hoverReset=null;hoverKey=null;
+  if(sel!==panelFor)P.selected=sel?sel.view||null:null;
+  panelFor=sel;live=[];editors={};
+  const body=$('pbody'),bar=$('stackbar');body.innerHTML='';bar.innerHTML='';
+  $('layerRow').hidden=bar.hidden=!sel;
+  // Magnus 2026-12-19: the panel is never empty. With no layer selected it shows the comp's settings.
+  if(!sel){$('layerRow').hidden=false;$('layerName').textContent=comp.name;$('layerSub').textContent=`Comp · ${layers.length} layers`;
+    if(layers[0])drawThumb(layers[0]);compRows(body);
+    panelRefresh();return} // no hint text: Magnus wants the panel sparse
+  $('layerName').textContent=sel.name;$('layerSub').textContent=`${sel.kind} · ${sel.w} × ${sel.h}`;drawThumb(sel);
+  if(P.selected&&!findFx(P.selected))P.selected=null;
+  sel.view=P.selected;
+  bar.hidden=!FX_ON;
+  const chip=(label,on,cls,tip)=>{const c=el('button','schip'+(cls?' '+cls:''));c.textContent=label;c.setAttribute('aria-pressed',String(on));if(tip)c.dataset.tip=tip;bar.append(c);return c};
+  chip(lbl('section.transform'),!P.selected).addEventListener('click',()=>showView(null));
+  sel.effects.forEach(e=>{const pr=e.preset&&presetById(e.preset); // a preset names its chip, so two blurs read apart
+    const c=chip(pr?pr.name:lbl('effect.'+e.effect),P.selected===e.uid,e.enabled?'':'off',e.enabled?'':'Turned off');
+    c.addEventListener('click',()=>showView(e.uid));
+    c.addEventListener('contextmenu',ev=>{ev.preventDefault();showView(e.uid);effectMenu(findFx(e.uid),ev.clientX,ev.clientY)})});
+  const add=el('button','schip add',ICON.plus);add.setAttribute('aria-label','Add effect');add.dataset.tip='Add effect (Ctrl+K)';bar.append(add);
+  add.addEventListener('click',()=>{const r=add.getBoundingClientRect();openSearch('effects',r.left-270,r.bottom+8)});
+  if(!P.selected)transformRows(body);
+  else body.append(effectBlock(findFx(P.selected)));
+  bar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  panelRefresh();
+}
+// comp settings: plain number fields (no natural range, so no ruler) + frame rate; one undo step per change
+function compChanged(){$('compName').textContent=comp.name;$('compInfo').textContent=`${comp.w} × ${comp.h} · ${comp.fps} fps`;if(fitMode)go(fitRect(0,0,comp.w,comp.h),true);dirty=true}
+function compRows(box){
+  const cs=()=>({w:comp.w,h:comp.h,fps:comp.fps});
+  const cc=(p,label,key,base)=>{let from=null;const set=v=>{comp[key]=key==='fps'?+v:Math.round(v);compChanged();panelRefresh()};
+    const push=()=>{if(!from)return;const f=from;from=null;pushUndo(comp,f,cs(),label);panelRefresh()};
+    return {p,label,get:()=>key==='fps'?String(comp[key]):comp[key],base:()=>base,set,begin:()=>{if(!from)from=cs()},commit:push,
+      change:v=>{from=cs();set(v);push()},reset:()=>{from=cs();set(base);push()}}};
+  const num=id=>({id,type:'number',unit:'px',min:16,hardMax:16384,lo:16,softMax:7680,step:1,drag:1,snap:8,decimals:0,ruler:false});
+  const w=cc(num('comp_w'),'comp width','w',3840),hh=cc(num('comp_h'),'comp height','h',2160);
+  const fps=cc({id:'fps',type:'enum',default:'25',options:['23.976','24','25','29.97','30','50','59.94','60']},'frame rate','fps','25');
+  // no Duration (Magnus): the timeline is endless, Start / End are the comp
+  box.append( // no "Comp settings" heading (Magnus: just extra)
+    makeRow(lbl('param.comp_size'),lbl('help.comp_size'),[w,hh]),
+    makeRow(lbl('param.fps'),lbl('help.fps'),[fps]));
+}
+function showView(uid){P.selected=uid;if(sel)sel.view=uid;fxFocus=true;panelBuild()}
+// transform: AE-like. Number params use the same field as effects; their ruler spans a sensible range (lo..softMax)
+function transformRows(box){
+  const L=sel,big=1e5;
+  // RULE (Magnus 2026-12-19): the ruler only shows on values with a natural range (0-100 %, amount, radius).
+  // Open-ended values (position, anchor, scale, rotation) are a plain number field.
+  const num=(id,unit,lo,softMax,drag,snap,decimals,min=-big,hardMax=big,ruler=false)=>({id,type:'number',unit,lo,min,softMax,hardMax,curve:'linear',step:.1,drag,snap,decimals,ruler});
+  const tc=(p,label,get,set,base)=>({p,label,get:()=>get(L),base:()=>base(L),
+    set:v=>{set(L,v);panelRefresh()},begin:pBegin,commit:()=>pCommit(label),
+    change:v=>pChange(label,()=>set(L,v)),reset:()=>pChange('reset '+label,()=>set(L,base(L)))});
+  const isOp=(...ops)=>()=>!!(mv&&mv.L===L&&ops.includes(mv.op))||(ops.includes('anchor')&&!!(drag&&drag.kind==='anchor'&&drag.L===L));
+  const ax=tc(num('anchor_x','px',0,L.w,1,10,1),'anchor X',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.ay),L=>L.w/2);
+  const ay=tc(num('anchor_y','px',0,L.h,1,10,1),'anchor Y',L=>L.ay,(L,v)=>setAnchorKeep(L,L.ax,round1(v)),L=>L.h/2);
+  const px=tc(num('position_x','px',0,comp.w,1,10,1),'position X',L=>L.px,(L,v)=>L.px=round1(v),()=>comp.w/2);
+  const py=tc(num('position_y','px',0,comp.h,1,10,1),'position Y',L=>L.py,(L,v)=>L.py=round1(v),()=>comp.h/2);
+  // Scale: width and height with a link toggle (Magnus). Linked = changing one scales the other by the same factor.
+  if(L.slink===undefined)L.slink=true;
+  const setS=(a,b)=>(L,v)=>{const nv=v/100;if(L.slink&&L[a]){L[b]*=nv/L[a]}L[a]=nv};
+  const scx=tc(num('scale_x','%',0,200,.5,5,1,-1e4,1e4),'scale width',L=>L.sx*100,setS('sx','sy'),()=>100);
+  const scy=tc(num('scale_y','%',0,200,.5,5,1,-1e4,1e4),'scale height',L=>L.sy*100,setS('sy','sx'),()=>100);
+  const rt=tc(num('rotation','°',-180,180,.5,15,1),'rotation',L=>L.rot,(L,v)=>L.rot=round1(v),()=>0);
+  const op=tc(num('opacity','%',0,100,.5,5,0,0,100,true),'opacity',L=>L.op*100,(L,v)=>L.op=Math.round(v*10)/1000,()=>100);
+  const both=(a,b,label)=>()=>pChange('reset '+label,()=>{a.p.id==='anchor_x'?setAnchorKeep(L,L.w/2,L.h/2):(L.px=comp.w/2,L.py=comp.h/2)});
+  box.append(
+    makeRow(lbl('param.anchor'),lbl('help.anchor'),[ax,ay],{kg:'anchor',act:isOp('anchor'),resetAll:both(ax,ay,'anchor')}),
+    makeRow(lbl('param.position'),lbl('help.position'),[px,py],{kg:'position',act:isOp('move'),resetAll:both(px,py,'position')}),
+    (()=>{const r=makeRow(lbl('param.scale'),lbl('help.scale'),[scx,scy],{kg:'scale',act:isOp('scale'),resetAll:()=>pChange('reset scale',()=>{L.sx=L.sy=1})});
+      const b=el('button','slink');const upd=()=>{b.innerHTML=L.slink?ICON.link:ICON.unlink;b.classList.toggle('on',L.slink);b.setAttribute('aria-pressed',String(L.slink));b.dataset.tip=L.slink?'Linked':'Unlinked'};
+      b.setAttribute('aria-label','Link width and height');upd();b.addEventListener('click',e=>{e.stopPropagation();L.slink=!L.slink;upd()});
+      const pr=r.querySelector('.pair');pr.classList.add('linked');pr.insertBefore(b,pr.children[1]);
+      // the link sits in the MIDDLE of the empty space between the two numbers (Magnus), wherever their widths put it
+      const place=()=>{const v1=pr.children[0].querySelector('.val'),v2=pr.children[2].querySelector('.val');if(!v1||!v2||!pr.isConnected)return;
+        const a=v1.getBoundingClientRect(),c=v2.getBoundingClientRect(),q=pr.getBoundingClientRect();b.style.left=((a.right+c.left)/2-q.left-b.offsetWidth/2)+'px'};
+      live.push(place);new ResizeObserver(place).observe(pr);requestAnimationFrame(place);return r})(),
+    makeRow(lbl('param.rotation'),lbl('help.rotation'),[rt],{kg:'rotation',act:isOp('rotate')}),
+  );
+  const bm=tc({id:'blend',type:'enum',default:'normal',options:LAYER_BLENDS},'blend mode',L=>L.blend,(L,v)=>{L.blend=v;dirty=true},()=>'normal');
+  // RULE (Magnus): blend mode + opacity are their own block, ALWAYS first (before transform), on every layer
+  box.prepend(makeRow(lbl('param.blend'),'',[bm]),makeRow(lbl('param.opacity'),lbl('help.opacity'),[op],{kg:'opacity'}),el('div','rowgap'));
+}
+function effectRows(box){
+  sel.effects.forEach(e=>box.append(effectBlock(e)));
+  const add=el('button','ghost',`${ICON.plus}<span>Add effect</span><span class="c-key">Ctrl K</span>`);
+  add.addEventListener('click',()=>{const r=add.getBoundingClientRect();openSearch('effects',r.left+r.width/2-270,r.top-60)});
+  box.append(add);
+}
+function paramRow(inst,p){
+  const label=lbl('param.'+p.id);
+  const ctx={p,inst,label,get:()=>inst.values[p.id],base:()=>baseOf(inst,p),
+    set:v=>{inst.values[p.id]=v;panelRefresh()},
+    begin:pBegin,commit:()=>pCommit(label),
+    change:v=>pChange(label,()=>{inst.values[p.id]=v}),
+    reset:()=>pChange('reset '+label,()=>{inst.values[p.id]=baseOf(inst,p)})};
+  return makeRow(label,lbl('help.'+p.id),[ctx],{exposed:()=>inst.exposed.includes(p.id),editKey:inst.uid+'.'+p.id});
+}
+function effectBlock(e){
+  const def=EFFECTS[e.effect],b=el('div','fx'+(e.enabled?'':' off')+(e.ui.collapsed?' collapsed':''));
+  b.dataset.uid=e.uid;
+  const hd=el('div','fxhead');
+  const col=el('button','mini',ICON.chev);col.setAttribute('aria-label',e.ui.collapsed?'Expand':'Collapse');col.setAttribute('aria-expanded',String(!e.ui.collapsed));
+  col.addEventListener('click',ev=>{ev.stopPropagation();e.ui.collapsed=!e.ui.collapsed;panelBuild()});
+  const pow=el('button','mini pow',ICON.power);pow.setAttribute('aria-pressed',String(e.enabled));pow.setAttribute('aria-label','Effect on');pow.dataset.tip='Turn effect on or off';
+  pow.addEventListener('click',ev=>{ev.stopPropagation();pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true)});
+  const name=el('span','fxname');name.textContent=lbl('effect.'+e.effect);
+  const chip=el('button','chip',`${ICON.bookmark}<span></span><i class="mod" aria-label="Modified"></i>`);chip.setAttribute('aria-haspopup','menu');chip.dataset.tip='Presets: hover to preview on the canvas';
+  chip.addEventListener('click',ev=>{ev.stopPropagation();presetMenu(e,chip)});
+  live.push(()=>{const pr=e.preset&&presetById(e.preset);chip.children[1].textContent=pr?pr.name:lbl('preset.none');chip.querySelector('.mod').hidden=!(pr&&isModified(e))});
+  const more=el('button','mini',ICON.dots);more.setAttribute('aria-label','Effect menu');more.setAttribute('aria-haspopup','menu');
+  more.addEventListener('click',ev=>{ev.stopPropagation();const r=more.getBoundingClientRect();effectMenu(e,r.right-230,r.bottom+4)});
+  hd.append(pow,name,chip,more);
+  hd.addEventListener('pointerdown',()=>selectFx(e.uid));
+  hd.addEventListener('contextmenu',ev=>{ev.preventDefault();selectFx(e.uid);effectMenu(e,ev.clientX,ev.clientY)});
+  const body=el('div','fxbody'),own=def.params,shell=SHELL_PARAMS;
+  if(e.exposed.length){ // preset pattern: exposed main controls on top, everything else under Advanced
+    [...own,...shell].filter(p=>e.exposed.includes(p.id)).forEach(p=>body.append(paramRow(e,p)));
+    const adv=el('button','adv',`${ICON.chev}<span>${lbl('section.advanced')}</span>`);adv.setAttribute('aria-expanded',String(e.ui.advanced));
+    adv.addEventListener('click',()=>{e.ui.advanced=!e.ui.advanced;panelBuild()});
+    body.append(adv);
+    if(e.ui.advanced){
+      own.filter(p=>!e.exposed.includes(p.id)).forEach(p=>body.append(paramRow(e,p)));
+      const rest=shell.filter(p=>!e.exposed.includes(p.id));
+      if(rest.length){body.append(el('div','subhead',lbl('section.output')));rest.forEach(p=>body.append(paramRow(e,p)))}
+    }
+  }else{
+    own.forEach(p=>body.append(paramRow(e,p)));
+    body.append(el('div','subhead',lbl('section.output')));
+    shell.forEach(p=>body.append(paramRow(e,p)));
+  }
+  b.append(hd,body);
+  return b;
+}
+function selectFx(uid){P.selected=uid;if(sel)sel.view=uid;document.querySelectorAll('.fx').forEach(f=>f.classList.toggle('sel',f.dataset.uid===uid))}
+function drawThumb(L){
+  const t=$('thumb'),c=t.getContext('2d');c.clearRect(0,0,t.width,t.height);
+  const a=L.w/L.h,tw=t.width,th=t.height;let w=tw,hh=tw/a;if(hh<th){hh=th;w=th*a} // cover: a square tile, filled (Magnus)
+  try{c.drawImage(L.src,(tw-w)/2,(th-hh)/2,w,hh)}catch(e){}
+}
+function togglePropsPanel(force){const p=$('props');p.hidden=force!=null?!force:!p.hidden;if(p.hidden){closeMenu();fxFocus=false}setDock()}
+$('props').addEventListener('pointerdown',()=>{fxFocus=true},true);
+
+/* effect menu (right-click on the header or the ⋯ button) */
+function effectMenu(e,x,y){
+  const list=sel.effects,i=list.indexOf(e),n=lbl('effect.'+e.effect);
+  openMenu(x,y,[
+    {label:'Reset all values',caption:e.preset?'Back to the preset':'Back to defaults',action:()=>pChange('reset '+n,()=>setPreset(e,e.preset),true)},
+    {label:lbl('preset.save'),action:()=>savePresetDialog(e)},
+    'sep',
+    {label:'Duplicate',kbd:'Shift D',action:()=>duplicateFx(e.uid)},
+    {label:'Move up',disabled:i===0,action:()=>pChange('move '+n,()=>{[list[i-1],list[i]]=[list[i],list[i-1]]},true)},
+    {label:'Move down',disabled:i===list.length-1,action:()=>pChange('move '+n,()=>{[list[i+1],list[i]]=[list[i],list[i+1]]},true)},
+    'sep',
+    {label:'Remove',kbd:'X',danger:true,action:()=>removeFx(e.uid)},
+  ]);
+}
+function duplicateFx(uid){const e=findFx(uid);if(!e)return;const c=JSON.parse(JSON.stringify(e));c.uid='fx'+(fxN++);
+  pChange('duplicate '+lbl('effect.'+e.effect),()=>{sel.effects.splice(sel.effects.indexOf(e)+1,0,c);P.selected=c.uid},true)}
+function removeFx(uid){const e=findFx(uid);if(!e)return;const i=sel.effects.indexOf(e);
+  pChange('remove '+lbl('effect.'+e.effect),()=>{sel.effects.splice(i,1);P.selected=(sel.effects[i]||sel.effects[i-1]||{}).uid||null},true);
+  toast('Removed '+lbl('effect.'+e.effect),true)}
+
+/* presets: hover previews live on the canvas, click applies */
+function presetMenu(e,anchor){
+  const orig=JSON.stringify({values:e.values,preset:e.preset,exposed:e.exposed});
+  const back=()=>{Object.assign(e,JSON.parse(orig));panelRefresh()};
+  const preview=pid=>{const pr=pid&&presetById(pid);for(const p of paramsOf(e.effect))e.values[p.id]=pr&&p.id in pr.values?pr.values[p.id]:p.default;panelRefresh()};
+  const apply=pid=>{back();const pr=pid&&presetById(pid);pChange(pr?'apply '+pr.name:'clear preset',()=>setPreset(e,pid),true)};
+  const item=pr=>({label:pr.name,caption:describe(e.effect,pr.values),checked:e.preset===pr.id,hover:()=>preview(pr.id),action:()=>apply(pr.id),
+    extra:pr.user?{icon:ICON.x,label:'Delete preset',run:()=>deletePreset(pr.id)}:null});
+  const mine=userPresets.filter(p=>p.effect===e.effect),r=anchor.getBoundingClientRect();
+  openMenu(r.left-60,r.bottom+4,[
+    {label:lbl('preset.none'),caption:lbl('preset.none_caption'),checked:!e.preset,hover:()=>preview(null),action:()=>apply(null)},
+    {group:lbl('preset.factory')},...FACTORY_PRESETS.filter(p=>p.effect===e.effect).map(item),
+    ...(mine.length?[{group:lbl('preset.user')},...mine.map(item)]:[]),
+    'sep',{label:lbl('preset.save'),caption:'Stores only values that differ from defaults',action:()=>{back();savePresetDialog(e)}},
+  ],{onLeave:back,onClose:chosen=>{if(!chosen)back()},width:300});
+}
+function deletePreset(id){
+  const pr=presetById(id);userPresets=userPresets.filter(p=>p.id!==id);savePresets();
+  for(const L of layers)L.effects.forEach(e=>{if(e.preset===id)e.preset=null});
+  closeMenu();panelBuild();toast('Deleted preset '+pr.name);
+}
+function savePresetDialog(e){
+  const f=el('input','field');f.value='My '+lbl('effect.'+e.effect).toLowerCase();f.setAttribute('aria-label','Preset name');
+  const vals={};for(const p of paramsOf(e.effect))if(!eq(e.values[p.id],p.default))vals[p.id]=e.values[p.id];
+  const note=el('p');note.textContent=Object.keys(vals).length?'Saves only what differs from the defaults: '+describe(e.effect,vals)+'.':'All values are at their defaults, so the preset will be empty.';
+  if(e.exposed.length)note.textContent+=' Main controls: '+e.exposed.map(i=>lbl('param.'+i)).join(', ')+'.';
+  dialog('Save preset',[note,f],[
+    {label:'Cancel'},
+    {label:'Save preset',primary:true,run:()=>{
+      const name=f.value.trim()||'Untitled preset';
+      const pr={id:'user.'+Date.now().toString(36),name,effect:e.effect,version:EFFECTS[e.effect].version,values:vals,exposed:[...e.exposed],user:true};
+      userPresets.push(pr);savePresets();
+      pChange('save preset '+name,()=>{e.preset=pr.id},true);toast('Saved preset '+name);
+    }},
+  ]);
+  setTimeout(()=>{f.focus();f.select()},30);
+}
+
+/* 9. SHARED MENU AND DIALOG */
+let menuEl=null;
+function openMenu(x,y,items,o={}){
+  closeMenu();
+  const m=el('div','menu c-menu'+(o.values?' vals':'')+(o.num?' num':''));m.setAttribute('role','menu');if(o.width)m.style.width=o.width+'px';if(o.minWidth)m.style.minWidth=o.minWidth+'px';
+  for(const it of items){
+    if(it==='sep'){m.append(el('div','msep'));continue}
+    if(it.group){const g=el('div','mgroup');g.textContent=it.group;m.append(g);continue}
+    const b=el('button','mi'+(it.danger?' danger':''));b.setAttribute('role',it.checked!=null?'menuitemradio':'menuitem');
+    if(it.checked!=null)b.setAttribute('aria-checked',String(!!it.checked));
+    b.disabled=!!it.disabled;
+    b.innerHTML=`<span class="mic">${it.checked?ICON.check:''}</span><span class="mtx"><span class="ml"></span><span class="mc"></span></span><span class="mk"></span>`;
+    b.querySelector('.ml').textContent=it.label;if(it.swatch){const w=el('span','msw');w.style.background=it.swatch;b.insertBefore(w,b.querySelector('.mtx'))}b.querySelector('.mc').textContent=it.caption||'';b.querySelector('.mk').textContent=it.kbd||'';
+    if(it.extra){const x2=el('span','mx',it.extra.icon);x2.setAttribute('role','button');x2.setAttribute('aria-label',it.extra.label);x2.dataset.tip=it.extra.label;
+      x2.addEventListener('click',ev=>{ev.stopPropagation();it.extra.run()});b.append(x2)}
+    b.addEventListener('click',()=>{closeMenu(true);it.action&&it.action()});
+    if(it.hover){b.addEventListener('pointerenter',it.hover);b.addEventListener('focus',it.hover)}
+    m.append(b);
+  }
+  if(o.onLeave)m.addEventListener('pointerleave',o.onLeave);
+  document.body.append(m);
+  const r=m.getBoundingClientRect();
+  m.style.left=clamp(x,8,innerWidth-r.width-8)+'px';m.style.top=clamp(y,8,innerHeight-r.height-8)+'px';
+  m._close=o.onClose;menuEl=m;
+  m.addEventListener('keydown',e=>{
+    const bs=[...m.querySelectorAll('.mi:not(:disabled)')],i=bs.indexOf(document.activeElement);
+    if(e.key==='ArrowDown'){e.preventDefault();bs[(i+1)%bs.length].focus()}
+    if(e.key==='ArrowUp'){e.preventDefault();bs[(i-1+bs.length)%bs.length].focus()}
+  });
+}
+function closeMenu(chosen){if(!menuEl)return;const m=menuEl;menuEl=null;m.remove();m._close&&m._close(!!chosen)}
+document.addEventListener('pointerdown',e=>{if(menuEl&&!menuEl.contains(e.target))closeMenu()},true);
+let dlgEl=null;
+function dialog(title,content,actions){
+  closeDialog();
+  const sc=el('div','scrim'),d=el('div','dlg c-panel');d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label',title);
+  const t=el('h2');t.textContent=title;d.append(t,...content);
+  const a=el('div','acts');
+  for(const ac of actions){const b=el('button','btn'+(ac.primary?' primary':''));b.textContent=ac.label;b.addEventListener('click',()=>{closeDialog();ac.run&&ac.run()});a.append(b)}
+  d.append(a);sc.append(d);document.body.append(sc);dlgEl=sc;
+  sc.addEventListener('pointerdown',e=>{if(e.target===sc)closeDialog()});
+  d.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();const p=actions.find(x=>x.primary);closeDialog();p&&p.run()}});
+  const first=d.querySelector('input,.btn.primary,.btn');first&&first.focus();
+}
+function closeDialog(){if(dlgEl){dlgEl.remove();dlgEl=null}}
+
+/* 10. SEARCH (Ctrl+K): the only way to add effects. Values in the query ("blur 20"), live preview on the canvas. */
+const toggleGuide=id=>{S.guides=S.guides.includes(id)?S.guides.filter(x=>x!==id):[...S.guides,id];save();setGuideBtn();dirty=true};
+const COMMANDS=[
+  {id:'view.frame_comp',kbd:'F F',aliases:['fit','frame','comp'],run:()=>frameComp()},
+  {id:'view.frame_selected',kbd:'F',aliases:['frame','focus','selection','zoom'],run:()=>frameSelected()},
+  {id:'view.frame_all',kbd:'Home',aliases:['frame','everything','all'],run:()=>frameAll()},
+  {id:'view.actual_pixels',kbd:'Num 1',aliases:['100%','1:1','zoom','actual'],run:()=>setZoom(1)},
+  {id:'view.rulers',kbd:'Ctrl R',checked:()=>S.rulers,aliases:['ruler'],run:()=>toggleRulers()},
+  {id:'view.outlines',kbd:'Ctrl Shift H',checked:()=>S.outlines,aliases:['handles','bounding box','gizmo','outline'],run:()=>toggleOutlines()},
+  {id:'view.pixel_grid',kbd:'Shift G',checked:()=>S.grid,aliases:['grid','pixels'],run:()=>{S.grid=!S.grid;save();syncUI();dirty=true}},
+  {id:'view.dots',kbd:'D',checked:()=>S.dots,aliases:['dots','background','board'],run:()=>{S.dots=!S.dots;save();syncUI();dirty=true}},
+  {id:'view.properties',kbd:'N',aliases:['panel','sidebar','inspector','properties'],run:()=>togglePropsPanel()},
+  {id:'guide.off',name:'Guides: off',aliases:['guide','guides','off','hide','none','clear','overlay'],run:()=>{S.guides=[];save();setGuideBtn();dirty=true}},
+  ...GUIDES.filter(g=>!g.sep).map(g=>({id:'guide.'+g.id,name:'Guide: '+g.name,aliases:['guide','guides','overlay','composition',g.name.toLowerCase()],checked:()=>S.guides.includes(g.id),run:()=>toggleGuide(g.id)})),
+  {id:'app.settings',aliases:['preferences','appearance','brightness','options'],run:()=>openSettings()},
+  {id:'file.import',kbd:'Ctrl I',aliases:['open','add','media','image','video','footage'],run:()=>picker.click()},
+  {id:'edit.deselect',kbd:'Esc',aliases:['select none','clear selection'],run:()=>{sel=null;panelBuild();dirty=true}},
+  {id:'edit.undo',kbd:'Ctrl Z',aliases:['back'],run:()=>doUndo(undo,redo,'from')},
+  {id:'edit.redo',kbd:'Ctrl Shift Z',aliases:[],run:()=>doUndo(redo,undo,'to')},
+  {id:'layer.remove_all_effects',hidden:!FX_ON,aliases:['clear','delete','effects'],run:()=>{if(sel&&sel.effects.length)pChange('remove all effects',()=>{sel.effects=[];P.selected=null},true)}},
+  {id:'help.shortcuts',kbd:'?',aliases:['keys','keyboard','feel','help','shortcuts'],run:()=>togglePanel(true)},
+];
+window.CreateCmd=id=>{const c=COMMANDS.find(c=>c.id===id);return c&&{label:lbl('cmd.'+id),kbd:c.kbd,run:c.run,checked:c.checked&&c.checked()}}; // the menu bar uses the same commands as search
+let srch=null;const ptrCss={x:innerWidth/2,y:innerHeight/3};
+addEventListener('pointermove',e=>{ptrCss.x=e.clientX;ptrCss.y=e.clientY},{passive:true});
+function scoreText(text,name,aliases){
+  if(!text)return {s:1};
+  const n=name.toLowerCase();
+  if(n.startsWith(text))return {s:100};
+  if(n.split(/[\s:·]+/).some(w=>w.startsWith(text)))return {s:90};
+  if(n.includes(text))return {s:70};
+  for(const a of aliases){if(a.startsWith(text))return {s:60,alias:a};if(a.includes(text))return {s:50,alias:a}}
+  let i=0;for(const ch of n)if(ch===text[i])i++;
+  return i===text.length?{s:30}:{s:0};
+}
+function searchItems(q,filter){
+  const m=q.trim().match(/^(.*?)\s*(\d+(?:\.\d+)?)?$/),text=(m[1]||'').toLowerCase().trim(),num=m[2]!=null?+m[2]:null;
+  const out=[],noLayer=!sel?'Select a layer on the canvas first':null;
+  if(FX_ON)for(const [id,def] of Object.entries(EFFECTS)){
+    const name=lbl('effect.'+id),sc=scoreText(text,name,def.aliases);if(!sc.s)continue;
+    const main=def.main&&pdef(id,def.main),why=def.disabled?lbl(def.disabled):noLayer;
+    out.push({kind:'effect',id,name,icon:ICON.sparkles,disabled:why,num:main?num:null,
+      caption:why?why:num!=null&&main?`Adds it with ${lbl('param.'+main.id)} ${fmtNum(num,main)} ${main.unit}`:sc.alias?`Effect · matches “${sc.alias}”`:'Effect · '+lbl('category.'+def.category),
+      score:sc.s+20-(def.disabled?15:0)});
+  }
+  if(FX_ON)for(const pr of allPresets()){
+    const name=pr.name,sc=scoreText(text,name,[lbl('effect.'+pr.effect).toLowerCase(),'preset',...EFFECTS[pr.effect].aliases]);
+    if(!sc.s||(!text&&out.length>12))continue;
+    out.push({kind:'preset',id:pr.id,effect:pr.effect,name,icon:ICON.bookmark,disabled:noLayer,caption:noLayer||`Preset · ${lbl('effect.'+pr.effect)} · ${describe(pr.effect,pr.values)}`,score:sc.s+(text?10:-5)});
+  }
+  if(filter!=='effects')for(const c of COMMANDS){if(c.hidden)continue;
+    const name=c.name||lbl('cmd.'+c.id),sc=scoreText(text,name,c.aliases);if(!sc.s||!text)continue;
+    out.push({kind:'command',id:c.id,name,icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,caption:'',run:c.run,score:sc.s}); // a switch that is on shows a check
+  }
+  return out.sort((a,b)=>b.score-a.score).slice(0,14);
+}
+function instFromItem(it){
+  if(it.kind==='preset')return newInstance(it.effect,it.id);
+  const inst=newInstance(it.id);
+  if(it.num!=null){const p=pdef(it.id,EFFECTS[it.id].main);inst.values[p.id]=clamp(it.num,p.min,p.hardMax)}
+  return inst;
+}
+function openSearch(filter,x,y){
+  closeMenu();closeSearch();tipHide();
+  const box=el('div','search c-float');box.setAttribute('role','dialog');box.setAttribute('aria-label','Search');
+  box.innerHTML=`<div class="sin">${ICON.search}<input type="text" autocomplete="off" spellcheck="false" aria-label="Search"></div><div class="slist" role="listbox"></div>
+    <div class="sfoot"><span><span class="c-key">↑↓</span>Preview on canvas</span><span><span class="c-key">Enter</span>Add</span><span><span class="c-key">Alt Enter</span>Add, open all</span><span><span class="c-key">Esc</span>Cancel</span></div>`;
+  document.body.append(box);
+  const inp=box.querySelector('input'),list=box.querySelector('.slist');
+  inp.placeholder=!sel?'Search commands (select a layer to add effects)':filter==='effects'?'Search effects and presets, like blur 20':'Search effects, presets and commands, like blur 20';
+  const w=box.offsetWidth;
+  box.style.left=clamp((x??ptrCss.x-w/2),12,innerWidth-w-12)+'px';
+  box.style.top=clamp((y??ptrCss.y-30),12,innerHeight-480)+'px';
+  srch={box,items:[],i:0,filter};
+  const drawList=()=>{
+    list.innerHTML='';
+    if(!srch.items.length){list.append(el('div','sempty','No matches'));return}
+    srch.items.forEach((it,i)=>{
+      const b=el('button','si'+(i===srch.i?' hi':'')+(it.disabled?' dis':''));
+      b.setAttribute('role','option');b.setAttribute('aria-selected',String(i===srch.i));b.tabIndex=-1;
+      b.innerHTML=`<span class="ico">${it.icon}</span><span class="t"><b></b><small></small></span>${it.kbd?`<span class="c-key">${it.kbd}</span>`:''}`;
+      b.querySelector('b').textContent=it.name;b.querySelector('small').textContent=it.caption;
+      b.addEventListener('pointermove',()=>{if(srch.i!==i){srch.i=i;mark()}});
+      b.addEventListener('click',ev=>runItem(it,ev));
+      list.append(b);
+    });
+  };
+  const mark=()=>{[...list.children].forEach((c,i)=>{c.classList.toggle('hi',i===srch.i);c.setAttribute('aria-selected',String(i===srch.i))});
+    list.children[srch.i]&&list.children[srch.i].scrollIntoView({block:'nearest'});previewItem(srch.items[srch.i])};
+  const update=()=>{srch.items=searchItems(inp.value,filter);srch.i=0;drawList();previewItem(srch.items[0])};
+  inp.addEventListener('input',update);
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'){e.preventDefault();srch.i=Math.min(srch.items.length-1,srch.i+1);mark()}
+    else if(e.key==='ArrowUp'){e.preventDefault();srch.i=Math.max(0,srch.i-1);mark()}
+    else if(e.key==='Enter'){e.preventDefault();const it=srch.items[srch.i];if(it)runItem(it,e)}
+    else if(e.key==='Escape'){e.preventDefault();closeSearch();cv.focus({preventScroll:true})}
+    e.stopPropagation();
+  });
+  update();inp.focus();
+}
+function previewItem(it){ // the highlighted effect or preset shows on the selected layer before you pick it
+  for(const L of layers)L.preview=null;
+  if(sel&&it&&!it.disabled&&it.kind!=='command')sel.preview=[...sel.effects,instFromItem(it)];
+  dirty=true;
+}
+function runItem(it,ev){
+  if(it.disabled){toast(it.disabled);return}
+  closeSearch();
+  if(it.kind==='command'){it.run();return}
+  const inst=instFromItem(it);
+  if(ev&&ev.altKey)inst.ui.advanced=true;
+  P.open.effects=true;
+  pChange('add '+it.name,()=>{sel.effects.push(inst);P.selected=inst.uid},true);
+  fxFocus=true;
+  if(it.kind==='effect'&&it.num==null){const ed=editors[inst.uid+'.'+EFFECTS[it.id].main];ed&&setTimeout(ed,30)}
+}
+function closeSearch(){if(!srch)return;srch.box.remove();srch=null;for(const L of layers)L.preview=null;dirty=true}
+document.addEventListener('pointerdown',e=>{if(srch&&!srch.box.contains(e.target))closeSearch()},true);
+$('searchbtn').addEventListener('click',()=>{const r=$('searchbtn').getBoundingClientRect();openSearch(null,r.left-540-8,r.top)});
+
+// ---------- tooltips: any [data-tip]; "Label (Shortcut)" shows the shortcut apart. 350 ms like Imagine ----------
+const tip=$('tip');let tipT=0,tipEl=null;
+function tipHide(){clearTimeout(tipT);tipEl=null;tip.classList.remove('on')}
+function tipShow(el){
+  const m=/^(.*?)(?:\s*\(([^)]*)\))?$/.exec(el.dataset.tip),label=m[1],key=m[2];
+  tip.textContent='';tip.className='c-tooltip';tip.classList.toggle('long',label.length>60);const t=document.createElement('span');t.textContent=label;tip.append(t);
+  if(key){const k=document.createElement('span');k.className='c-keys';
+    if(/^[A-Z0-9+ ?]+$/i.test(key)&&!/ click/.test(key))for(const part of key.split(/\+| (?=[A-Z])/)){const c=document.createElement('span');c.className='c-key';c.textContent=part;k.append(c)}
+    else{k.className='c-hint';k.textContent=key}tip.append(k)}
+  const r=el.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight,g=8;
+  let x,y;
+  if(r.left<80&&r.top>60){x=r.right+g;y=r.top+(r.height-th)/2}          // left edge: to the right
+  else if(r.right>innerWidth-DOCK-80&&r.right<=innerWidth-DOCK+4&&r.top>60&&r.bottom<innerHeight-60){x=r.left-tw-g;y=r.top+(r.height-th)/2} // view-button column: to the left
+  else{x=r.left+(r.width-tw)/2;y=r.bottom+g;if(y+th>innerHeight-4)y=r.top-th-g} // else below, or above near the bottom
+  x=Math.max(4,Math.min(innerWidth-tw-4,x));
+  tip.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;tip.classList.add('on');
+}
+document.addEventListener('pointerover',e=>{const el=e.target.closest&&e.target.closest('[data-tip]:not([data-tip=""])');
+  if(el===tipEl)return;tipHide();if(!el||!$('guidemenu').hidden&&el.id==='guidebtn'||document.body.classList.contains('dragging')||menuEl)return;
+  tipEl=el;tipT=setTimeout(()=>tipShow(el),parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tooltip-delay'))||350)});
+document.addEventListener('pointerdown',tipHide,true);addEventListener('keydown',tipHide,true);
+
+// ---------- start ----------
+syncUI();readTheme();resize();
+const start=()=>{
+  // the background is one of 5 ordinary UHD photos (Ctrl+click on ? swaps them); a title layer sits in front
+  const go=()=>{setDock();cam=fitRect(0,0,comp.w,comp.h);fitMode=true;dirty=true;requestAnimationFrame(draw);cv.focus({preventScroll:true})};
+  // two plain shape layers in front (Magnus: no title text, it read as a watermark); opens with the star selected
+  loadPhoto(0,()=>{const q=squareLayer(),st=starLayer();
+    const Q=addLayer('Square',q,q.width,q.height,820,780);Q.kind='Shape';
+    sel=addLayer('Star',st,st.width,st.height,2300,680);sel.kind='Shape';
+    // Square then Star side by side on one track (Magnus wants to see layers next to each other); no demo keys, he sets them
+    Q.out=125;sel.in=125;sel.track=Q.track;
+    evalAll();go()})};
+const PHOTOS=[['photo1.jpg','Portrait'],['photo2.jpg','City'],['photo3.jpg','Beach'],['photo4.jpg','Lake'],['photo5.jpg','Night sky']];
+let photoIx=0;
+function loadPhoto(i,done){
+  const [file,name]=PHOTOS[i],img=new Image();img.decoding='async';
+  img.onload=()=>{const w=img.naturalWidth,h=img.naturalHeight,k=Math.max(comp.w/w,comp.h/h);
+    let L=layers.find(l=>l.bg);
+    if(L){L.w=w;L.h=h;L.name=name;upload(L,img);Object.assign(L,{ax:w/2,ay:h/2,px:comp.w/2,py:comp.h/2,sx:k,sy:k,rot:0})}
+    else{L=addLayer(name,img,w,h,(comp.w-w)/2,(comp.h-h)/2);L.bg=true;L.sx=L.sy=k;L.track=layers.reduce((m,o)=>Math.min(m,o.track),0)-1;layers.unshift(layers.pop())}
+    photoIx=i;dirty=true;panelFor=undefined;done&&done()};
+  img.onerror=()=>{if(!layers.length){const t=testChart();addLayer('Test chart',t.canvas,t.canvas.width,t.canvas.height,-t.o,-t.o)}done&&done()};
+  img.src=file;
+}
+function nextPhoto(){const i=(photoIx+1)%PHOTOS.length;loadPhoto(i,()=>toast(`Photo ${i+1} of ${PHOTOS.length}: ${PHOTOS[i][1]}`))}
+// two shape layers with alpha (content, not UI: tokens-ok-begin)
+function squareLayer(){
+  const c=document.createElement('canvas');c.width=c.height=640;const x=c.getContext('2d');
+  x.fillStyle='#FF8F66';x.fillRect(0,0,640,640);return c;
+}
+function starLayer(){
+  const S=800,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),R=S/2,r=R*.42;
+  x.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,d=k%2?r:R;x.lineTo(R+d*Math.cos(a),R+d*Math.sin(a))}x.closePath();
+  x.fillStyle='#F2B84B';x.fill();return c;
+} // tokens-ok-end
+// the test layers are drawn with the fonts, so wait for both families before drawing them
+(document.fonts?Promise.all(['400 40px "Google Sans Flex"','600 40px "Google Sans Flex"','400 20px "Google Sans Code"'].map(f=>document.fonts.load(f))).catch(()=>{}):Promise.resolve()).then(start);
+}
+</script>
+</body>
+</html>
