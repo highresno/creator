@@ -1,4 +1,4 @@
-# Create prototype
+# Creator prototype
 
 Clickable prototype of Create (video editor + compositor). Still a prototype: iterate fast, then build the real app.
 
