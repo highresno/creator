@@ -181,3 +181,11 @@ span.c-swatch{cursor:inherit}
 .c-loupe canvas{width:var(--loupe-size);height:var(--loupe-size);border-radius:var(--radius-pill);border:var(--loupe-ring) solid var(--lc);outline:var(--hairline) solid var(--swatch-edge);display:block}
 .c-loupe .hx{font:500 var(--text-xs)/var(--key-line) var(--font-mono);padding:0 var(--space-2);border-radius:var(--radius-popover);background:var(--floating);border:var(--hairline) solid var(--border)}
 .c-sampling{cursor:none}
+
+/* Search field in a panel header: ONE look, the media browser's (Magnus 2026-12-20: media wins) */
+.c-search{flex:0 1 var(--search-w);min-width:var(--search-min-w);height:var(--control-h-sm);display:flex;align-items:center;gap:var(--space-1);padding:0 var(--space-2);
+  border-radius:var(--radius-control);background:var(--bg);border:var(--hairline) solid var(--border);color:var(--text-muted);cursor:text}
+.c-search:focus-within{border-color:var(--accent)}
+.c-search svg{width:var(--icon);height:var(--icon);flex:none}
+.c-search input{flex:1;min-width:0;height:100%;background:none;border:0;outline:none;color:var(--text);font:400 var(--text-md)/1 var(--font-sans);padding:0}
+.c-search input::placeholder{color:var(--text-muted)}

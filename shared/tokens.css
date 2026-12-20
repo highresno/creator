@@ -166,7 +166,9 @@
   /* ---------- media browser (media-browser-v1, 2026-12-20) ---------- */
   --mb-side-w:200px;              /* bins column (drag-resizable); the list is never taller than its rows */
   --mb-detail-w:280px;            /* details column (drag-resizable); the list is never taller than its rows */
-  --mb-search-w:360px;            /* search field in the header */
+  --search-w:360px;               /* search field in a panel header (media + timeline, one look) */
+  --search-min-w:140px;
+  --mb-search-w:var(--search-w);  /* search field in the header */
   --mb-tile-min:96px; --mb-tile-max:360px; --mb-tile-default:168px; /* grid tile width (size slider) */
   --mb-row:var(--p-z-24);         /* list rows, bin rows, detail rows */
   --mb-indent:12px;               /* bin tree indent per level */

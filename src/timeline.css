@@ -97,10 +97,6 @@ body.tl-rgd,body.tl-rgd *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-tc i.edit{cursor:text;user-select:text;outline:var(--hairline) solid var(--accent);color:var(--text)}
 body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 /* property search in the header: a small field, search icon only (no hint text) */
-.tl-q{--tl-q-w:110px;--tl-q-icon:14px;height:var(--control-h-sm);width:var(--tl-q-w);display:flex;align-items:center;gap:var(--space-1);padding:0 var(--space-2);background:var(--surface-raised);border-radius:var(--radius-control);color:var(--text-muted);cursor:text}
-.tl-q svg{width:var(--tl-q-icon);height:var(--tl-q-icon);flex:none}
-.tl-q input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:var(--text-sm);font-family:var(--font-sans);padding:0}
-.tl-q:focus-within{outline:var(--hairline) solid var(--accent)}
 .tl-bar.dim{opacity:var(--search-miss-opacity);filter:grayscale(1)} /* clips the search does not hit recede hard (Magnus) */
 
 /* AE property controls (stopwatch, name, keyframe navigator) and the track switches (eye, lock, pin): ONE small
@@ -222,4 +218,5 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .lname .srcname:not(.main) .lninput{font:var(--text-xs)/16px var(--font-mono)}
 .lname .srcname .v.edit{color:var(--text)}
 .lname .srcname .v{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tl-search{display:flex;align-items:center;gap:var(--space-1)}
+.tl-search{display:flex;align-items:center;gap:var(--space-1);flex:0 1 calc(var(--search-w) + var(--tl-btn) + var(--space-1));min-width:0}
+.tl-search .c-search{flex:1}
