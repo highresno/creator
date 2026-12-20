@@ -1,6 +1,10 @@
 /* timeline editor */
 #timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:6px;--tl-sel-w:2px;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:32%;--tl-val-w:64px;--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
 .tl{display:flex;flex-direction:column}
+/* mode corner: bottom-right of the window, one place for every active mode (Magnus) */
+.modes{position:fixed;right:var(--space-3);bottom:var(--space-3);z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);pointer-events:none}
+.modes-item{pointer-events:auto;display:flex;gap:var(--space-1);padding:var(--space-1);background:var(--surface-overlay);border:var(--hairline) solid var(--border);border-radius:var(--radius-panel);--tl-btn-icon:var(--icon)}
+.tl-solobox:not(:has(.tl-solo:not([hidden]))){display:none}
 #timelineHost{--tl-z:1}
 .tl-head{display:flex;height:var(--control-h);flex:none;border-bottom:var(--hairline) solid var(--border)}
 .tl-tc{width:var(--tl-name-w);flex:none;display:flex;align-items:center;padding:0 var(--space-3);font:var(--num-font);color:var(--text);font-variant-numeric:tabular-nums}
