@@ -191,7 +191,7 @@ function tlRuler(){
 const TL_IC={open:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9"/></svg>',closed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18"/></svg>',
   collapse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11.5C18 11.5 13.5811 5.50001 12 5.5C10.4188 5.49999 6 11.5 6 11.5"/><path d="M18 18.5C18 18.5 13.5811 12.5 12 12.5C10.4188 12.5 6 18.5 6 18.5"/></svg>',expand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9997 12.5C17.9997 12.5 13.5807 18.5 11.9996 18.5C10.4185 18.5 5.99966 12.5 5.99966 12.5"/><path d="M17.9997 5.50005C17.9997 5.50005 13.5807 11.5 11.9996 11.5C10.4185 11.5 5.99966 5.5 5.99966 5.5"/></svg>'}; // Hugeicons Free 4.5.0
 const TL_LABELS=['red','orange','yellow','green','cyan','blue','violet','pink'];
-const labelCss=c=>c?`var(--label-${c})`:'';
+const labelCss=c=>!c?'':c[0]==='#'?c:`var(--label-${c})`; // a label name, or any colour (#hex) from the picker / auto colour
 function tlSort(){layers.sort((a,b)=>a.track-b.track)} // V1 drawn first; layers on one track keep their order
 function tlNormalize(){const m=Math.min(0,...layers.map(L=>L.track));for(const L of layers)L.track=Math.round(L.track-m);tlSort()} // fixed track numbers, never compacted; only lifts everything when something sits below V1
 const overlaps=(L,tr,a,b)=>layers.some(o=>o!==L&&o.track===tr&&a<o.out&&b>o.in);
@@ -476,8 +476,15 @@ function tlScaleKeys(){
 // label colour: right-click a clip
 function colorMenu(L,x,y){ // acts on every selected clip (Magnus: several picked = the same happens to all)
   const set=c=>{const ts=selSet.has(L)?[...selSet]:[L];pushMulti(ts.map(o=>{const from=snapT(o);o.color=c;return {L:o,from,to:snapT(o)}}),'label colour');tlRender(true)};
-  openMenu(x,y,[{label:'None',checked:!L.color,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:L.color===c,action:()=>set(c)}))]);
+  const custom=L.color&&L.color[0]==='#';
+  openMenu(x,y,[{label:'None',checked:!L.color,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:L.color===c,action:()=>set(c)})),'sep',
+    {label:'Custom…',swatch:custom?L.color:'',checked:custom,action:()=>colorPick(L,x,y)}]); // any colour: our ONE colour picker (Magnus)
 }
+function colorPick(L,x,y){if(!window.CreatePicker)return;const ts=selSet.has(L)?[...selSet]:[L],snaps=ts.map(o=>({o,from:snapT(o),c:o.color}));
+  const a=el('div','tl-pickat');a.style.left=x+'px';a.style.top=y+'px';document.body.append(a);
+  const hex0=L.color&&L.color[0]==='#'?L.color:(()=>{const p=el('i');p.style.color=labelCss(L.color||'violet');document.body.append(p);const m=getComputedStyle(p).color.match(/[\d.]+/g);p.remove();return '#'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('')})();
+  CreatePicker.open({anchor:a,hex:hex0,onChange:hex=>{for(const s of snaps){s.o.color=hex;s.o.colorAuto=true}tlRender(true)},
+    onClose:(ok)=>{a.remove();if(!ok){for(const s of snaps)s.o.color=s.c}else pushMulti(snaps.map(s=>({L:s.o,from:s.from,to:snapT(s.o)})),'label colour');tlRender(true)}})}
 // track colour: right-click a track header (Magnus). It tints the track's background, never the clips.
 function trackColorMenu(tr,x,y){const st=tlTrk[tr]=tlTrk[tr]||{};
   const set=c=>{st.color=c;dirty=true;tlRender(true)};

@@ -59,7 +59,7 @@ function settingsEsc(e){if(e.key==='Escape'&&settingsEl){e.preventDefault();e.st
 function closeSettings(){if(!settingsEl)return;settingsEl.remove();settingsEl=null;removeEventListener('pointerdown',settingsOutside,true);removeEventListener('keydown',settingsEsc,true)}
 
 // ===== Files (Magnus 2026-12-20) =====
-// Auto layer colours: a new layer takes the label colour closest to the main colour of its thumbnail; a layer with
+// Auto layer colours: a new layer takes the main colour of its thumbnail (any hue, label lightness); a layer with
 // no picture (or a grey one) takes its type's colour. Media row colours: the media browser tints its rows by type
 // (its own saved S.rowTint; this switch calls CreateMedia.setRowTint).
 const SET_AUTOCOL='create.proto.autocolor',SET_MEDIAROWS='create.proto.mediarows';
@@ -74,13 +74,16 @@ const acCv=document.createElement('canvas');acCv.width=acCv.height=24;
 function thumbColour(L){const src=L.src;if(!src)return null;if(src.readyState!==undefined&&src.readyState<2)return undefined; // a video not ready yet: try later
   const c=acCv.getContext('2d',{willReadFrequently:true});c.clearRect(0,0,24,24);
   try{c.drawImage(src,0,0,24,24)}catch(e){return null}let d;try{d=c.getImageData(0,0,24,24).data}catch(e){return null}
-  const bins=new Float32Array(36),sa=new Float32Array(36),sb=new Float32Array(36);let n=0,hit=0;
+  const bins=new Float32Array(36),sa=new Float32Array(36),sb=new Float32Array(36),cn=new Float32Array(36);let n=0,hit=0;
   for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;n++;const [,a,b]=toOklab([d[i]/255,d[i+1]/255,d[i+2]/255]),C=Math.hypot(a,b);if(C<.04)continue;hit++;
-    const k=Math.floor(((Math.atan2(b,a)+Math.PI)/(2*Math.PI))*36)%36;bins[k]+=C;sa[k]+=a;sb[k]+=b}
+    const k=Math.floor(((Math.atan2(b,a)+Math.PI)/(2*Math.PI))*36)%36;bins[k]+=C;sa[k]+=a;sb[k]+=b;cn[k]++}
   if(!n||hit<n*.05)return null; // grey picture
-  let k=0;for(let i=1;i<36;i++)if(bins[i]>bins[k])k=i;const h=Math.atan2(sb[k],sa[k]);
-  let best=null,bd=9;for(const [name,[,a,b]] of Object.entries(labelLabs())){let dh=Math.abs(Math.atan2(b,a)-h);if(dh>Math.PI)dh=2*Math.PI-dh;if(dh<bd){bd=dh;best=name}}
-  return best}
+  // ANY colour (Magnus 2026-12-20): the main hue of the picture itself, not the nearest label. Its lightness, and a
+  // chroma no stronger than the labels', come from the label colours, so clip names stay readable on it.
+  let k=0;for(let i=1;i<36;i++)if(bins[i]>bins[k])k=i;const h=Math.atan2(sb[k],sa[k]),cnt=cn[k];
+  const labs=Object.values(labelLabs()),Lm=labs.reduce((t,l)=>t+l[0],0)/labs.length,Cmax=Math.max(...labs.map(l=>Math.hypot(l[1],l[2])));
+  const Cc=Math.min(Cmax,Math.max(.06,Math.hypot(sa[k],sb[k])/Math.max(1,cnt)));
+  return rgbHex(fromOklab([Lm,Cc*Math.cos(h),Cc*Math.sin(h)]))}
 function autoColour(L){const t=typeof tlTypeOf==='function'?tlTypeOf(L):'image';
   const c=(t==='audio'||t==='comp')?null:thumbColour(L);if(c===undefined)return false;
   L.color=c||TYPE_COLOUR[t]||'violet';L.colorAuto=true;return true}

@@ -37,7 +37,7 @@
 .tl-bar.on[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),var(--surface-raised));border-color:var(--selection)}
 .tl-trim{position:absolute;top:0;bottom:0;width:6px;cursor:var(--cur-ew-resize,ew-resize)}
 .tl-trim.l{left:-1px}.tl-trim.r{right:-1px}
-.tl-zero{position:absolute;top:0;bottom:0;left:0;width:var(--hairline);background:repeating-linear-gradient(to bottom,var(--zero-line) 0 var(--zero-dash),transparent var(--zero-dash) calc(var(--zero-dash) * 2));pointer-events:none;z-index:3}
+.tl-zero{position:absolute;top:0;bottom:0;left:0;width:var(--hairline);background:repeating-linear-gradient(to bottom,var(--zero-line) 0 var(--zero-dash),transparent var(--zero-dash) calc(var(--zero-dash) * 2));pointer-events:none;z-index:1}
 .tl-ph{position:absolute;top:0;bottom:0;left:0;width:1px;background:var(--playhead);pointer-events:none;z-index:4}
 #timelineHost{display:flex;flex-direction:column}
 body.tl-drag,body.tl-drag *{cursor:var(--cur-grabbing,grabbing)!important}
@@ -62,7 +62,7 @@ body.tl-drag,body.tl-drag *{cursor:var(--cur-grabbing,grabbing)!important}
 .tl-rf b{flex:1;text-align:right;font:var(--num-font);font-variant-numeric:tabular-nums;color:var(--text);outline:none}
 .tl-rf.edit{cursor:text;box-shadow:none;outline:var(--hairline) solid var(--accent)}
 .tl-rf.edit b{user-select:text}
-.tl-out{position:absolute;top:0;bottom:0;background:var(--frame-dim);pointer-events:none;z-index:2}
+.tl-out{position:absolute;top:0;bottom:0;background:var(--frame-dim);pointer-events:none;z-index:3}
 
 /* keyframed properties under a track: thin, compact */
 .tl-name.sub{padding-left:calc(var(--space-2) * 3 + var(--tl-cv) + 3px);font-size:var(--text-xs);color:var(--text-muted)}
@@ -150,10 +150,12 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-tracks[data-tool=track]{cursor:e-resize}
 .tl-tracks:not([data-tool=select]) .tl-trim{pointer-events:none}
 .tl-tools,.tl-search{--tl-btn:var(--p-z-24);--tl-btn-icon:var(--icon)}
-.tl-was{position:fixed;display:none;box-sizing:border-box;border:var(--hairline) dashed var(--text-muted);border-radius:var(--radius-control);pointer-events:none;z-index:40}
+.tl-was{position:fixed;display:none;box-sizing:border-box;pointer-events:none;z-index:40}
 .tl-landline{position:fixed;display:none;width:0;border-left:var(--hairline) dashed var(--text);opacity:var(--tl-land-opacity);pointer-events:none;z-index:40}
 .tl-snapline{position:fixed;display:none;width:var(--hairline);background:var(--accent);pointer-events:none;z-index:41}
-.tl-ghost{position:fixed;display:none;align-items:center;padding:0 var(--space-2);overflow:hidden;white-space:nowrap;font-size:var(--text-sm);color:var(--text);background:var(--accent-tint);border:var(--hairline) dashed var(--accent);pointer-events:none;z-index:41}
+.tl-ghost{position:fixed;display:none;align-items:center;padding:0 var(--space-2);overflow:hidden;white-space:nowrap;font-size:var(--text-sm);color:var(--text);pointer-events:none;z-index:41}
+/* ONE ghost look for every ghost frame in the timeline (Magnus): media drop, clip move/duplicate, trim outline */
+.tl-ghost,.tl-was{background:var(--ghost-fill);border:var(--hairline) dashed var(--ghost-line)}
 .tl-name.tc,.tl-row.tc{background:color-mix(in srgb,var(--tc) var(--track-color-fill),var(--surface))}
 .tl-name.tc.on{background:color-mix(in srgb,var(--tc) var(--track-color-fill),var(--surface-raised))}
 /* viewer header: comp picker + view buttons (Magnus) */
@@ -199,7 +201,7 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
   background:repeating-linear-gradient(to right,var(--c) 0 var(--d),transparent var(--d) calc(var(--d) * 2)) top/100% var(--w) no-repeat,repeating-linear-gradient(to right,var(--c) 0 var(--d),transparent var(--d) calc(var(--d) * 2)) bottom/100% var(--w) no-repeat,repeating-linear-gradient(to bottom,var(--c) 0 var(--d),transparent var(--d) calc(var(--d) * 2)) left/var(--w) 100% no-repeat,repeating-linear-gradient(to bottom,var(--c) 0 var(--d),transparent var(--d) calc(var(--d) * 2)) right/var(--w) 100% no-repeat} /* solo is on in this panel (Magnus: must be obvious) */
 /* selection must read at a glance (Magnus): selected clips get a strong accent fill and a 2px accent edge,
    the active one a light edge; their track headers get an accent strip */
-.tl-bar.on{background:color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised));border-color:transparent;outline:var(--tl-sel-w) solid var(--selection);outline-offset:calc(var(--tl-sel-w) * -1);z-index:1}
+.tl-bar.on{background:color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised));border-color:transparent;outline:var(--tl-sel-w) solid var(--selection);outline-offset:calc(var(--tl-sel-w) * -1);z-index:2}
 .tl-bar.on[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised)));border-color:transparent}
 .tl-bar.on.act{outline-color:var(--text)}
 .tl-bar.on .tl-bn{color:var(--text)}
@@ -231,3 +233,6 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .lname .srcname .v{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl-search{display:flex;align-items:center;gap:var(--space-1);flex:0 1 calc(var(--search-w) + var(--tl-btn) + var(--space-1));min-width:0}
 .tl-search .c-search{flex:1}
+
+.tl-pickat{position:fixed;width:var(--hairline);height:var(--hairline);pointer-events:none} /* anchor for the colour picker opened from the label menu */
+.tl-row>*{z-index:2} /* clips, keys and effect lines sit in front of the 0 s line, which is always at the very back (Magnus) */
