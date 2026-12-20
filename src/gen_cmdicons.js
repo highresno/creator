@@ -3,7 +3,7 @@ const m=require('/tmp/hi/node_modules/@hugeicons/core-free-icons');
 const MAP={ // exact id, or a prefix ending in '.' / '_'
  'view.frame_comp':'CenterFocus','view.frame_selected':'FocusPoint','view.frame_all':'ArrowExpand01','view.actual_pixels':'ZoomInArea',
  'view.rulers':'Ruler','view.outlines':'BoundingBox','view.pixel_grid':'Grid','view.dots':'DashedLineCircle','view.clean':'ViewOff',
- 'guide.off':'GridOff','guide.':'GridTable','help.shortcuts':'Keyboard',
+ 'guide.off':'GridOff','guide.':'GridTable',
  'edit.undo':'Undo02','edit.redo':'Redo02','edit.deselect':'CursorRemoveSelection01','file.import':'FileImport','file.new_project':'FileAdd','app.settings':'Settings01',
  'layer.duplicate':'Copy01','layer.split':'Scissor','layer.solo':'Target02','area.maximize':'ArrowExpand01','layer.solo_viewer':'Image01','layer.trim_start':'PathfinderTrim','layer.trim_end':'PathfinderTrim','layer.rename':'Edit02',
  'layer.label_colour':'Tag01','layer.delete':'Delete02','layer.remove_all_effects':'MagicWand01','layer.center_anchor':'AnchorPoint',

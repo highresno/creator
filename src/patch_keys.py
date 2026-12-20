@@ -17,7 +17,6 @@ for _l in ["  if((e.ctrlKey||e.metaKey)&&e.code==='KeyI'&&!e.altKey&&!e.shiftKey
            "  if(e.code==='KeyO'&&plain){S.outside=!S.outside;save();syncUI();dirty=true;toast(S.outside?'Layers outside the comp shown':'Layers outside the comp hidden');return}\n",
            "  if(e.code==='KeyD'&&plain){S.dots=!S.dots;save();syncUI();dirty=true;return}\n",
            "  if(e.code==='KeyP'&&plain){perfOn=!perfOn;$('perf').classList.toggle('on',perfOn);frames=[];dirty=true;return}\n",
-           "  if(e.key==='?'||(e.code==='F1'&&!e.shiftKey)){e.preventDefault();togglePanel();return}\n",
            "  if(overTimeline&&!mv&&!drag){if(tlKey(e,plain))return}\n"]:
     cjs=drop(cjs,_l)
 # arrows nudge and Ctrl+Alt+Home: not agreed
@@ -26,8 +25,7 @@ cjs=re.sub(r"  if\(e\.code==='Home'&&e\.ctrlKey&&e\.altKey\)\{.*?\n","",cjs,coun
 assert "startsWith('Arrow')&&!mv&&sel" not in cjs and "e.code==='Home'&&e.ctrlKey&&e.altKey" not in cjs
 # kbd hints shown in search / menus for keys that no longer exist
 for a,b in [("{id:'file.import',kbd:'Ctrl I',","{id:'file.import',"),("{id:'view.outlines',kbd:'Ctrl Shift H',","{id:'view.outlines',"),
-            ("{id:'view.pixel_grid',kbd:'Shift G',","{id:'view.pixel_grid',"),("{id:'view.dots',kbd:'D',","{id:'view.dots',"),
-            ("{id:'help.shortcuts',kbd:'?',","{id:'help.shortcuts',")]:
+            ("{id:'view.pixel_grid',kbd:'Shift G',","{id:'view.pixel_grid',"),("{id:'view.dots',kbd:'D',","{id:'view.dots',")]:
     cjs=rep(cjs,a,b)
 # layouts: only Esc (cancel/close) stays
 i=ljs.index("  const k = e.key.toLowerCase();\n  if ((e.ctrlKey || e.metaKey) && e.altKey && k === 'z' && !e.shiftKey)")

@@ -150,6 +150,7 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-tracks[data-tool=track]{cursor:e-resize}
 .tl-tracks:not([data-tool=select]) .tl-trim{pointer-events:none}
 .tl-tools,.tl-search{--tl-btn:var(--p-z-24);--tl-btn-icon:var(--icon)}
+.tl-was{position:fixed;display:none;box-sizing:border-box;border:var(--hairline) dashed var(--text-muted);border-radius:var(--radius-control);pointer-events:none;z-index:40}
 .tl-landline{position:fixed;display:none;width:0;border-left:var(--hairline) dashed var(--text);opacity:var(--tl-land-opacity);pointer-events:none;z-index:40}
 .tl-snapline{position:fixed;display:none;width:var(--hairline);background:var(--accent);pointer-events:none;z-index:41}
 .tl-ghost{position:fixed;display:none;align-items:center;padding:0 var(--space-2);overflow:hidden;white-space:nowrap;font-size:var(--text-sm);color:var(--text);background:var(--accent-tint);border:var(--hairline) dashed var(--accent);pointer-events:none;z-index:41}

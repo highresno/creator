@@ -232,7 +232,7 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .gsep{height:1px;background:var(--border);margin:var(--space-1) var(--space-2)}
 .ghint{padding:var(--space-1) var(--space-2) 2px;color:var(--text-muted);font-size:var(--text-xs);line-height:16px}
 /* with rulers on, the floating UI steps off the ruler strips */
-body.rulers #hud{left:calc(var(--space-4) + 20px)}body.rulers #perf{top:calc(var(--space-4) + 20px)}body.rulers #panel{--ruler-off:20px}
+body.rulers #hud{left:calc(var(--space-4) + 20px)}body.rulers #perf{top:calc(var(--space-4) + 20px)}
 #compbar{position:fixed;left:0;top:0;display:flex;flex-direction:column;gap:var(--space-1);will-change:transform}#compbar.hide{opacity:0;pointer-events:none}
 #complabel{position:fixed;left:0;top:0;display:flex;gap:var(--space-2);align-items:baseline;white-space:nowrap;pointer-events:none;
   font-size:var(--text-sm);line-height:16px;font-weight:500;color:var(--text);will-change:transform}
@@ -244,14 +244,6 @@ body.rulers #hud{left:calc(var(--space-4) + 20px)}body.rulers #perf{top:calc(var
 #perf.on{display:block}
 
 /* help + feel panel */
-#panel{position:fixed;right:calc(var(--dock) + var(--space-4) + var(--tile) + var(--space-2));z-index:calc(var(--z-ui) + 1);top:calc(var(--space-4) + var(--ruler-off, 0px));width:min(360px,calc(100vw - 32px));
-  max-height:calc(100vh - 96px);overflow:auto;border-radius:var(--radius-panel);padding:var(--space-4);
-  opacity:0;transform:translateY(6px) scale(.98);transform-origin:top right;pointer-events:none;
-  transition:opacity var(--duration-panel) var(--easing-out),transform var(--duration-panel) var(--easing-out)}
-#panel.open{opacity:1;transform:none;pointer-events:auto}
-#panel h2{font-size:var(--text-lg);line-height:22px;font-weight:600;margin:0 0 var(--space-1)}
-#panel h3{font-size:var(--text-sm);line-height:16px;font-weight:500;color:var(--text-muted);margin:var(--space-4) 0 var(--space-2)}
-#panel p{margin:0;color:var(--text-muted);font-size:var(--text-md);line-height:18px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px var(--space-3);align-items:baseline;font-size:var(--text-md);line-height:18px}
 .keys span:nth-child(odd){display:flex;gap:4px;flex-wrap:wrap}
 kbd{font-family:var(--font-mono);font-size:var(--text-xs);line-height:var(--key-line);padding:var(--key-pad);border-radius:var(--radius-key);
@@ -305,95 +297,14 @@ input[type=range]{flex:1;accent-color:var(--accent);height:var(--control-h)}
 
 
 
-<div id="panel" class="glass" role="dialog" aria-label="Controls and feel settings">
-  <h2>Canvas + properties v1</h2>
-  <p>The canvas prototype (v17) with a properties panel on the right. The panel shows the selected layer: its transform and its effects. Effects are added only through search. Drop an image or video to add it as a layer.</p>
-  <h3>Properties</h3>
-  <div class="keys">
-    <span><kbd>Ctrl</kbd><kbd>K</kbd></span><span>Search: add effects and presets to the selected layer, run commands (also Ctrl Space). Arrow keys preview on the canvas, Enter adds</span>
-    <span><kbd>N</kbd></span><span>Show or hide the properties panel</span>
-    <span><kbd>Chips</kbd></span><span>The row under the layer name is its stack: Transform, then each effect in order. Click one to show it; the panel shows one at a time. Right-click an effect for its menu</span>
-    <span><kbd>Drag</kbd></span><span>Drag a number or its label sideways to change it. Shift fine, Ctrl snaps</span>
-    <span><kbd>Click</kbd></span><span>Type a value. Math works: 20*2, +5, /2</span>
-    <span><kbd>Backspace</kbd></span><span>With the pointer over a value: reset it to the preset or default (Blender). Over a row's name: the whole row</span>
-    <span><kbd>Right-click</kbd></span><span>The same menu on every field</span>
-    <span><kbd>X</kbd><kbd>Del</kbd></span><span>Remove the selected effect (after clicking in the panel)</span>
-    <span><kbd>Shift</kbd><kbd>D</kbd></span><span>Duplicate the selected effect</span>
-  </div>
-  <h3>Move layers</h3>
-  <div class="keys">
-    <span><kbd>Drag</kbd></span><span>Select and move a layer, also outside the comp</span>
-    <span><kbd>Anchor</kbd></span><span>Drag the anchor point to move it, the layer stays put; Ctrl snaps to corners, edges and centre</span>
-    <span><kbd>Ctrl Alt Home</kbd></span><span>Centre the anchor</span>
-    <span><kbd>Tab</kbd></span><span>Hide all overlays and UI; Tab again shows them</span>
-    <span><kbd>Corner</kbd></span><span>Drag to scale around the anchor, keeps the aspect; Shift frees it</span>
-    <span><kbd>Edge</kbd></span><span>Drag to scale one side</span>
-    <span><kbd>Outside corner</kbd></span><span>Drag to rotate</span>
-    <span><kbd>G</kbd><kbd>R</kbd><kbd>S</kbd></span><span>Grab, rotate, scale the selected layer. Click or Enter keeps it, Esc or right click cancels</span>
-    <span><kbd>Type a number</kbd></span><span>While R or S: the value to show, for example S 50 for 50% or R 90 for 90°. While G with X or Y: distance in px</span>
-    <span><kbd>X</kbd><kbd>Y</kbd></span><span>While moving or scaling: one axis only</span>
-    <span><kbd>Shift</kbd></span><span>While dragging: lock to the main direction</span>
-    <span><kbd>Ctrl</kbd></span><span>Hold to snap: edges and centres with guides, 15° steps, 5% steps</span>
-    <span><kbd>Alt</kbd><kbd>G</kbd><kbd>R</kbd><kbd>S</kbd></span><span>Reset position, rotation, scale</span>
-    <span><kbd>Arrows</kbd></span><span>Nudge 1 px, with Shift 10 px</span>
-    <span><kbd>Ctrl</kbd><kbd>Z</kbd></span><span>Undo, with Shift redo</span>
-    <span><kbd>Esc</kbd></span><span>Deselect</span>
-  </div>
-  <h3>Navigate</h3>
-  <div class="keys">
-    <span><kbd>Middle drag</kbd></span><span>Pan</span>
-    <span><kbd>Shift</kbd><kbd>Middle drag</kbd></span><span>Pan</span>
-    <span><kbd>Space</kbd><kbd>Drag</kbd></span><span>Pan (laptop)</span>
-    <span><kbd>Wheel</kbd></span><span>Zoom around the pointer</span>
-    <span><kbd>Ctrl</kbd><kbd>Middle drag</kbd></span><span>Zoom, drag right or up to zoom in</span>
-    <span><kbd>Ctrl</kbd><kbd>Wheel</kbd></span><span>Pan sideways</span>
-    <span><kbd>Shift</kbd><kbd>Wheel</kbd></span><span>Pan up and down</span>
-    <span><kbd>Pinch</kbd></span><span>Zoom (touchpad)</span>
-    <span><kbd>Two fingers</kbd></span><span>Pan (touchpad)</span>
-  </div>
-  <h3>View</h3>
-  <div class="keys">
-    <span><kbd>F</kbd><kbd>Num .</kbd></span><span>Frame the selection, or the comp when nothing is selected</span>
-    <span><kbd>F</kbd><kbd>F</kbd></span><span>Double tap: Fit the comp</span>
-    <span><kbd>Home</kbd></span><span>Frame everything, layers past the comp too</span>
-    <span><kbd>O</kbd></span><span>Show layers outside the comp</span>
-    <span><kbd>D</kbd></span><span>Canvas dots</span>
-    <span><kbd>Num 1</kbd></span><span>100%, actual pixels</span>
-    <span><kbd>Num 2</kbd><kbd>Num 4</kbd><kbd>Num 8</kbd></span><span>200%, 400%, 800%</span>
-    <span><kbd>Ctrl</kbd><kbd>Num 2/4/8</kbd></span><span>50%, 25%, 12.5%</span>
-    <span><kbd>Num +</kbd><kbd>Num −</kbd></span><span>Zoom one step at the pointer</span>
-    <span><kbd>Ctrl</kbd><kbd>R</kbd></span><span>Rulers</span>
-    <span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></span><span>Layer outlines and handles</span>
-    <span><kbd>Guides</kbd></span><span>Button left of the comp: thirds, golden ratio, spiral, safe areas, aspect frames. Ctrl+click for several</span>
-    <span><kbd>Shift</kbd><kbd>G</kbd></span><span>Pixel grid</span>
-    <span><kbd>P</kbd></span><span>Frame time readout</span>
-    <span><kbd>Space</kbd></span><span>Play or pause a dropped video</span>
-    <span><kbd>?</kbd></span><span>This panel</span>
-  </div>
-  <h3>Feel</h3>
-  <div class="slider-row"><label for="step">Wheel zoom step</label><input id="step" type="range" min="1.05" max="1.5" step="0.01"><output id="stepv"></output></div>
-  <div class="slider-row"><label for="wheelms">Wheel easing</label><input id="wheelms" type="range" min="0" max="300" step="10"><output id="wheelmsv"></output></div>
-  <div class="slider-row"><label for="framems">Frame animation</label><input id="framems" type="range" min="0" max="600" step="20"><output id="framemsv"></output></div>
-  <div class="slider-row"><label for="margin">Frame margin</label><input id="margin" type="range" min="0" max="20" step="1"><output id="marginv"></output></div>
-  <div class="row"><span>Sharp pixels above 100%</span><button class="tog" id="nearest" role="switch" aria-label="Sharp pixels above 100%"></button></div>
-  <div class="row"><span>Pixel grid from 800%</span><button class="tog" id="grid" role="switch" aria-label="Pixel grid"></button></div>
-  <div class="row"><span>Layers outside the comp</span><button class="tog" id="outside" role="switch" aria-label="Layers outside the comp"></button></div>
-  <div class="slider-row"><label for="outsideOp">Outside opacity</label><input id="outsideOp" type="range" min="5" max="100" step="5"><output id="outsideOpv"></output></div>
-  <div class="slider-row"><label for="snapPx">Ctrl snap distance</label><input id="snapPx" type="range" min="2" max="24" step="1"><output id="snapPxv"></output></div>
-  <div class="row"><span>Rulers</span><button class="tog" id="rulers" role="switch" aria-label="Rulers"></button></div>
-  <div class="row"><span>Canvas dots</span><button class="tog" id="dots" role="switch" aria-label="Canvas dots"></button></div>
-  <div class="row"><span>Wheel pans, Alt wheel zooms (Imagine)</span><button class="tog" id="imagine" role="switch" aria-label="Imagine wheel mode"></button></div>
-  <button class="reset" id="reset">Reset feel settings</button>
-</div>
+
 
 <div id="compbar" role="toolbar" aria-label="Comp view options">
   <button class="c-iconbtn" id="searchbtn" aria-label="Search (Ctrl+K)" data-tip="Search effects, presets and commands (Ctrl+K)"><svg viewBox="0 0 24 24"><path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/></svg></button>
   <button class="c-iconbtn" id="rulerbtn" aria-pressed="false" aria-label="Rulers (Ctrl+R)" data-tip="Rulers (Ctrl+R)"><svg viewBox="0 0 24 24"><path d="M17.5 10.5L19.5 12.5M14 14L16 16M10.5 17.5L12.5 19.5"/><path d="M10.5355 4.67767C11.9002 3.31296 12.5826 2.6306 13.3438 2.3153C14.3587 1.8949 15.4991 1.8949 16.5141 2.3153C17.2753 2.6306 17.9576 3.31296 19.3223 4.67767C20.687 6.04238 21.3694 6.72474 21.6847 7.48594C22.1051 8.50088 22.1051 9.64126 21.6847 10.6562C21.3694 11.4174 20.687 12.0998 19.3223 13.4645L13.4645 19.3223C12.0998 20.687 11.4174 21.3694 10.6562 21.6847C9.64126 22.1051 8.50088 22.1051 7.48594 21.6847C6.72474 21.3694 6.04238 20.687 4.67767 19.3223C3.31296 17.9576 2.6306 17.2753 2.3153 16.5141C1.8949 15.4991 1.8949 14.3587 2.3153 13.3438C2.6306 12.5826 3.31296 11.9002 4.67767 10.5355L10.5355 4.67767Z"/></svg></button>
   <button class="c-iconbtn" id="outlinebtn" aria-pressed="true" aria-label="Layer outlines (Ctrl+Shift+H)" data-tip="Layer outlines (Ctrl+Shift+H)"><svg viewBox="0 0 24 24"><path d="M6 4H10M4 10V6M12 6V10M6 12H10M14 12H18M20 14V18M12 14V18M14 20H18"/></svg></button>
   <button class="c-iconbtn" id="guidebtn" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-controls="guidemenu" aria-label="Guides" data-tip="Guides (Ctrl+click picks several)"><svg viewBox="0 0 24 24"><path d="M9.00034 3.50019V20.5311M15.0003 3.03125V20.5311M20.5 15L3.5 15M20.5 9L3.5 9.00004"/><path d="M4.31802 19.682C5.63604 21 7.75736 21 12 21C16.2426 21 18.364 21 19.682 19.682C21 18.364 21 16.2426 21 12C21 7.75736 21 5.63604 19.682 4.31802C18.364 3 16.2426 3 12 3C7.75736 3 5.63604 3 4.31802 4.31802C3 5.63604 3 7.75736 3 12C3 16.2426 3 18.364 4.31802 19.682Z"/></svg></button>
-  <button class="c-iconbtn" id="help" aria-label="Controls and feel settings (?)" data-tip="Controls and feel settings (?)" aria-expanded="false" aria-controls="panel">
-    <svg viewBox="0 0 24 24"><path d="M9.5 9.5C9.5 8.11929 10.6193 7 12 7C13.3807 7 14.5 8.11929 14.5 9.5C14.5 10.3569 14.0689 11.1131 13.4117 11.5636C12.7283 12.0319 12 12.6716 12 13.5"/><path d="M12.125 16.75H12M12.25 16.75C12.25 16.8881 12.1381 17 12 17C11.8619 17 11.75 16.8881 11.75 16.75C11.75 16.6119 11.8619 16.5 12 16.5C12.1381 16.5 12.25 16.6119 12.25 16.75Z"/></svg>
-  </button>
+  
 </div>
 <section class="props c-panel" id="props" aria-label="Properties">
   <div class="layer" id="layerRow" hidden>
@@ -1216,7 +1127,7 @@ addEventListener('keydown',e=>{
   const at=mouse||[W/2,H/2],num=e.code.startsWith('Numpad'),plain=!e.ctrlKey&&!e.altKey&&!e.metaKey;
   // Tab: hide every overlay (all UI, outlines, handles, guides, rulers) to see the clean picture; Tab again brings them back
   if(e.code==='Tab'&&plain&&!e.shiftKey){e.preventDefault();if(e.repeat)return;clean=!clean;document.body.classList.toggle('clean',clean);
-    if(clean)togglePanel(false);tipHide();closeMenu();closeSearch();dirty=true;resize();setDock();return}
+    tipHide();closeMenu();closeSearch();dirty=true;resize();setDock();return}
   // a move in progress: Blender's axis keys, Enter confirms, Esc cancels
   if(mv){
     const again=()=>update(...worldAt(...at),e);
@@ -1265,8 +1176,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyO'&&plain){S.outside=!S.outside;save();syncUI();dirty=true;toast(S.outside?'Layers outside the comp shown':'Layers outside the comp hidden');return}
   if(e.code==='KeyD'&&plain){S.dots=!S.dots;save();syncUI();dirty=true;return}
   if(e.code==='KeyP'&&plain){perfOn=!perfOn;$('perf').classList.toggle('on',perfOn);frames=[];dirty=true;return}
-  if(e.key==='?'||e.code==='F1'){e.preventDefault();togglePanel();return}
-  if(e.key==='Escape'){if($('panel').classList.contains('open'))togglePanel(false);else if(sel){sel=null;dirty=true}}
+  if(e.key==='Escape'){if(sel){sel=null;dirty=true}}
 });
 addEventListener('keyup',e=>{
   if(e.code==='Space'){spaceDown=false;if(!drag)cv.className='';
@@ -1282,20 +1192,7 @@ $('outlinebtn').addEventListener('click',()=>{toggleOutlines();cv.focus({prevent
 const toggleRulers=()=>{S.rulers=!S.rulers;save();syncUI();if(fitMode)frameComp();dirty=true};
 $('rulerbtn').addEventListener('click',()=>{toggleRulers();cv.focus({preventScroll:true})});
 $('onebtn').addEventListener('click',()=>setZoom(1));
-function togglePanel(force){
-  const p=$('panel'),open=force??!p.classList.contains('open');
-  p.classList.toggle('open',open);$('help').setAttribute('aria-expanded',open);if(!open)cv.focus({preventScroll:true});
-}
-// TEMPORARY, prototype only (Magnus): Ctrl+click on ? swaps the background photo between 5 test photos
-$('help').addEventListener('click',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();nextPhoto();return}togglePanel()});
-const fmt={outsideOp:v=>v+'%',snapPx:v=>v+' px',step:v=>'×'+(+v).toFixed(2),wheelms:v=>v+' ms',framems:v=>v+' ms',margin:v=>v+'%'};
-const SLIDERS=['step','wheelms','framems','margin','outsideOp','snapPx'],TOGGLES=['nearest','grid','imagine','outside','dots','rulers'];
-for(const k of SLIDERS)$(k).addEventListener('input',e=>{S[k]=+e.target.value;$(k+'v').textContent=fmt[k](S[k]);save();dirty=true;if(k==='margin')frameComp()});
-for(const k of TOGGLES)$(k).addEventListener('click',()=>{S[k]=!S[k];save();syncUI();dirty=true});
-$('reset').addEventListener('click',()=>{S={...DEFAULTS,v:4};save();syncUI();dirty=true});
 function syncUI(){
-  for(const k of SLIDERS){$(k).value=S[k];$(k+'v').textContent=fmt[k](S[k])}
-  for(const k of TOGGLES)$(k).setAttribute('aria-checked',S[k]);
   $('rulerbtn').setAttribute('aria-pressed',S.rulers);$('outlinebtn').setAttribute('aria-pressed',S.outlines);document.body.classList.toggle('rulers',S.rulers);if(Array.isArray(S.guides))setGuideBtn();
 }
 let tt;function toast(msg,withUndo){$('toastText').textContent=msg;$('toastAct').hidden=!withUndo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),withUndo?4200:1800)}
@@ -1362,7 +1259,7 @@ const LABELS={
   'preset.none':'No preset','preset.none_caption':'Default values','preset.factory':'Factory','preset.user':'Yours','preset.save':'Save as preset…',
   'cmd.view.frame_comp':'Fit the comp','cmd.view.frame_selected':'Frame the selection','cmd.view.frame_all':'Frame everything','cmd.view.actual_pixels':'100%, actual pixels',
   'cmd.view.rulers':'Rulers','cmd.view.outlines':'Layer outlines and handles','cmd.view.pixel_grid':'Pixel grid','cmd.view.dots':'Canvas dots','cmd.view.properties':'Show or hide properties',
-  'cmd.file.import':'Import…','cmd.app.settings':'Settings…','cmd.edit.deselect':'Select none','cmd.edit.undo':'Undo','cmd.edit.redo':'Redo','cmd.layer.remove_all_effects':'Remove all effects','cmd.help.shortcuts':'Controls and feel settings',
+  'cmd.file.import':'Import…','cmd.app.settings':'Settings…','cmd.edit.deselect':'Select none','cmd.edit.undo':'Undo','cmd.edit.redo':'Redo','cmd.layer.remove_all_effects':'Remove all effects',
   'reason.curves':'Comes in the Curves prototype','reason.noise':'Not in this prototype','reason.glow':'Not in this prototype',
 };
 const lbl=k=>LABELS[k]??k;
@@ -1967,7 +1864,6 @@ const COMMANDS=[
   {id:'edit.undo',kbd:'Ctrl Z',aliases:['back'],run:()=>doUndo(undo,redo,'from')},
   {id:'edit.redo',kbd:'Ctrl Shift Z',aliases:[],run:()=>doUndo(redo,undo,'to')},
   {id:'layer.remove_all_effects',hidden:!FX_ON,aliases:['clear','delete','effects'],run:()=>{if(sel&&sel.effects.length)pChange('remove all effects',()=>{sel.effects=[];P.selected=null},true)}},
-  {id:'help.shortcuts',kbd:'?',aliases:['keys','keyboard','feel','help','shortcuts'],run:()=>togglePanel(true)},
 ];
 window.CreateCmd=id=>{const c=COMMANDS.find(c=>c.id===id);return c&&{label:lbl('cmd.'+id),kbd:c.kbd,run:c.run,checked:c.checked&&c.checked()}}; // the menu bar uses the same commands as search
 let srch=null;const ptrCss={x:innerWidth/2,y:innerHeight/3};

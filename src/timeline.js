@@ -347,6 +347,9 @@ function tlSnapShow(f){if(f==null){tlSnapEl.style.display='none';return}const r=
 function tlBestSnap(refs,targets){let best=null;for(const t of targets)for(const r of refs){const d=t-r;if(Math.abs(d*ppf())<TL_SNAP_PX&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,at:t}}return best}
 const tlEdgeTargets=skip=>[T,comp.rs,comp.re+1,...layers.filter(o=>!skip.includes(o)&&!tlHidden(o)).flatMap(o=>[o.in,o.out])];
 const tlKeyTargets=skipIds=>layers.filter(o=>!tlHidden(o)&&o.keys).flatMap(o=>Object.entries(o.keys).flatMap(([g,a])=>a.filter(k=>!skipIds.has(kid(o,g,k.f))&&!skipIds.has(kid(o,'',k.f))).map(k=>k.f)));
+const tlWasEl=el('div','tl-was');document.body.append(tlWasEl); // trimming (Magnus): an outline of the clip as it was, until release
+function tlWasShow(i0,o0,tr){if(i0==null){tlWasEl.style.display='none';return}const r=tracks.getBoundingClientRect(),x0=Math.max(r.left,r.left+fx2px(i0)),x1=Math.min(r.right,r.left+fx2px(o0)),y=r.top+wy2px(vTop(tr+1));
+  tlWasEl.style.display=x1>x0?'block':'none';tlWasEl.style.left=x0+'px';tlWasEl.style.width=(x1-x0)+'px';tlWasEl.style.top=(y+3*ry())+'px';tlWasEl.style.height=Math.max(2,(RH-6)*ry())+'px'}
 function tlTrim(e,L,kind){ // drag a clip's end (Ctrl snaps to the playhead, Start/End and other clips' ends)
   const snaps=[{L,from:snapT(L)}],x0=e.clientX,i0=L.in,o0=L.out;if(!isSel(L))selOnly(L);
   tl.fit=false;tracks.setPointerCapture(e.pointerId);document.body.classList.add('tl-drag');
@@ -355,8 +358,8 @@ function tlTrim(e,L,kind){ // drag a clip's end (Ctrl snaps to the playhead, Sta
   const mvh=ev=>{const df=Math.round((ev.clientX-x0)/ppf());
     if(kind==='in'){const v=Math.min(L.out-1,snap(i0+df,ev));if(!overlaps(L,L.track,v,L.out))L.in=v}
     else{const v=Math.max(L.in+1,snap(o0+df,ev));if(!overlaps(L,L.track,L.in,v))L.out=v}
-    dirty=true};
-  const up=()=>{tracks.removeEventListener('pointermove',mvh);tracks.removeEventListener('pointerup',up);document.body.classList.remove('tl-drag');tlSnapShow(null);
+    tlWasShow(i0,o0,L.track);dirty=true};
+  const up=()=>{tracks.removeEventListener('pointermove',mvh);tracks.removeEventListener('pointerup',up);document.body.classList.remove('tl-drag');tlSnapShow(null);tlWasShow(null);
     pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),'trim '+L.name);dirty=true;tlRender(true)};
   tracks.addEventListener('pointermove',mvh);tracks.addEventListener('pointerup',up)}
 // G over the timeline (Magnus): selected keyframes move in time; with no keys selected the selected clips move,

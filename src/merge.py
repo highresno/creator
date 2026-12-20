@@ -10,13 +10,12 @@ def rep(s,a,b,n=1):
 ccss=cut(C,'<style>','</style>')
 for a,b in [('.chip','.pchip'),('.scrim{','.pscrim{'),('\n.row{','\n.frow{'),('\n.row output','\n.frow output'),('.ghost','.addfx'),('\n.sec{','\n.psec{'),('\n.sec[hidden]','\n.psec[hidden]'),('body.dragging','body.scrubbing')]:
     assert a in ccss,a; ccss=ccss.replace(a,b)
-for sel in ['#view{position:fixed;','#overlay{position:fixed;','#hud{position:fixed;','#compbar{position:fixed;','#complabel{position:fixed;','#perf{position:fixed;','#panel{position:fixed;','#drop{position:fixed;']:
+for sel in ['#view{position:fixed;','#overlay{position:fixed;','#hud{position:fixed;','#compbar{position:fixed;','#complabel{position:fixed;','#perf{position:fixed;','#drop{position:fixed;']:
     ccss=rep(ccss,sel,sel.replace('fixed','absolute'))
 ccss=rep(ccss,'body.clean>*:not(#view):not(#overlay):not(#toast){visibility:hidden!important}','#viewerHost.clean>*:not(#view):not(#overlay){visibility:hidden!important}')
 ccss=ccss.replace('#toast','#vtoast') # the layouts own #toast
 ccss=rep(ccss,'.props{position:fixed;right:var(--space-3);top:calc(var(--space-3) + var(--ruler-off, 0px));bottom:var(--space-3);width:var(--panel-w);padding:0;','.props{position:absolute;inset:0;padding:0;')
 ccss=rep(ccss,'body.rulers .props{--ruler-off:20px}\n','')
-ccss=rep(ccss,'max-height:calc(100vh - 96px);overflow:auto;border-radius:var(--radius-panel);padding:var(--space-4);','max-height:calc(100% - 2 * var(--space-4));overflow:auto;border-radius:var(--radius-panel);padding:var(--space-4);')
 ccss+='''
 /* ===== layouts: the canvas and the properties panel are editors that live in areas ===== */
 #hold{display:none}
@@ -27,7 +26,6 @@ ccss+='''
 # ---------- canvas body ----------
 cbody=cut(C,'<body>\n','<script>')
 cbody=cbody.replace('<div class="row">','<div class="frow">')
-cbody=rep(cbody,'id="help" ','id="vhelp" ')
 cbody=rep(cbody,'<div id="toast" class="glass" role="status">','<div id="vtoast" class="glass" role="status">')
 cbody=rep(cbody,'<section class="props c-panel" id="props"','<section class="props" id="props"')
 props=cbody[cbody.index('<section class="props"'):cbody.index('</section>')+len('</section>\n')]
@@ -39,7 +37,7 @@ hold='<div id="hold">\n<div id="viewerHost">\n'+cbody+'</div>\n<div id="propsHos
 # ---------- canvas JS ----------
 cjs=cut(C,'<script>','</script>')
 cjs="\n'use strict';"+cjs
-for a,b in [("$('help')","$('vhelp')"),("$('toast')","$('vtoast')")]:
+for a,b in [("$('toast')","$('vtoast')")]:
     cjs=cjs.replace(a,b)
 cjs=rep(cjs,"el('button','chip',","el('button','pchip',")
 cjs=rep(cjs,"el('div','scrim')","el('div','pscrim')")
@@ -61,8 +59,6 @@ _g=[l for l in cjs.split('\n') if l.startswith("  if((e.ctrlKey||e.metaKey)&&e.c
 assert len(_g)==6,_g
 for l in _g: cjs=cjs.replace(l+'\n','',1)
 cjs=rep(cjs,"  // Tab: hide every overlay","\n".join(_g)+"\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide every overlay")
-cjs=rep(cjs,"if(e.key==='?'||e.code==='F1'){","if(e.key==='?'||(e.code==='F1'&&!e.shiftKey)){")
-cjs=rep(cjs,"if(e.key==='Escape'){if($('panel').classList.contains('open'))togglePanel(false);else if(sel){sel=null;dirty=true}}","if(e.key==='Escape'){if($('panel').classList.contains('open')){e.preventDefault();togglePanel(false)}else if(sel){e.preventDefault();sel=null;dirty=true}}")
 cjs=rep(cjs,"  {id:'view.properties',kbd:'N',aliases:['panel','sidebar','inspector','properties'],run:()=>togglePropsPanel()},\n","")
 cjs=rep(cjs,"function draw(now){\n  requestAnimationFrame(draw);","function draw(now){requestAnimationFrame(draw);paint(now)}\n// paint at once after a resize: setting the canvas size clears it, so waiting for the next frame would flash an empty frame\nfunction paint(now){")
 cjs=rep(cjs,"if(fitMode&&layers.length){anim=null;cam=fitRect(0,0,comp.w,comp.h)}dirty=true}","if(fitMode&&layers.length){anim=null;cam=fitRect(0,0,comp.w,comp.h)}dirty=true;paint(performance.now())}")
@@ -70,10 +66,6 @@ cjs=rep(cjs,"let DOCK=0;","let DOCK=0,overViewer=false;\n$('viewerHost').addEven
 cjs+="\nwindow.CreateEditors={viewer:document.getElementById('viewerHost'),properties:document.getElementById('propsHost')}; // the layouts script mounts these into areas\n"
 # help text
 cjs_help_old="    <span><kbd>N</kbd></span><span>Show or hide the properties panel</span>\n"
-hold=rep(hold,cjs_help_old,"")
-hold=rep(hold,"<h2>Canvas + properties v1</h2>","<h2>Canvas + properties + layouts v2</h2>")
-hold=rep(hold,"<p>The canvas prototype (v17) with a properties panel on the right. The panel shows the selected layer: its transform and its effects. Effects are added only through search. Drop an image or video to add it as a layer.</p>",
-"<p>The canvas (v17) and the properties panel are editors in the layout system (Layouts v1): any area can be the Viewer or Properties. Keys go to the area under the pointer, like Blender. Ctrl+Z undoes your work; layout changes undo with Ctrl+Alt+Z.</p>")
 # ---------- layouts ----------
 lcss=cut(Lf,'<style>','</style>')
 lcss+="""
