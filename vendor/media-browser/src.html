@@ -737,6 +737,15 @@ C.addEventListener('dragstart',e=>{const t=e.target.closest('[data-id]');if(!t)r
   e.dataTransfer.setData('text/x-create-media',[...sel].join(','));e.dataTransfer.effectAllowed='move'});
 C.addEventListener('dragend',()=>$('side').querySelectorAll('.drop').forEach(x=>x.classList.remove('drop')));
 /* drag a column header sideways to move the column */
+/* RULE (Magnus 2026-12-20, all panels): a right press DURING an operation cancels it and restores what it changed; no context menu then.
+   Pointer events report a chorded right press as pointermove with buttons&2, mouse events as mousedown button 2: catch both. */
+let op=null,eatMenu=false;
+function opStart(cancel,end){op={cancel,end}}
+function opEnd(){if(op){op.end&&op.end();op=null}}
+function opCancel(){if(!op)return;const o=op;op=null;o.end&&o.end();o.cancel();eatMenu=true;setTimeout(()=>eatMenu=false,400)}
+addEventListener('mousedown',e=>{if(op&&e.button===2){e.preventDefault();e.stopPropagation();opCancel()}},true);
+addEventListener('pointermove',e=>{if(op&&(e.buttons&2))opCancel()},true);
+addEventListener('contextmenu',e=>{if(op||eatMenu){e.preventDefault();e.stopPropagation();if(op)opCancel();eatMenu=false}},true);
 let colDragged=false;
 C.addEventListener('pointerdown',e=>{
   const h=e.target.closest('.lh>[data-col]');if(!h||e.button!==0)return;const key=h.dataset.col,x0=e.clientX;let on=false,target=null,side=null;
@@ -745,7 +754,9 @@ C.addEventListener('pointerdown',e=>{
     const cells=[...C.querySelectorAll('.lh>[data-col]')];target=null;
     for(const d of cells){const r=d.getBoundingClientRect();if(ev.clientX<r.left+r.width/2){target=d.dataset.col;side='l';d.classList.add('ins-l');break}}
     if(!target){const d=cells[cells.length-1];target=d.dataset.col;side='r';d.classList.add('ins-r')}};
-  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);clear();if(!on)return;colDragged=true;setTimeout(()=>colDragged=false,0);
+  const end=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);clear()};
+  opStart(()=>{colDragged=true;setTimeout(()=>colDragged=false,0)},end); // cancel: nothing moved yet, only the preview is cleared
+  const up=()=>{opEnd();if(!on)return;colDragged=true;setTimeout(()=>colDragged=false,0);
     const c=cols().filter(k=>k!==key);let at=c.indexOf(target);if(target===key){return}at=side==='l'?at:at+1;c.splice(at<0?c.length:at,0,key);S.cols=c;save();renderContent()};
   addEventListener('pointermove',mv);addEventListener('pointerup',up);
 });
@@ -869,7 +880,9 @@ function rz(el,key,sign,min,max){el.addEventListener('pointerdown',e=>{e.prevent
   const x0=e.clientX,start=S[flag]?S[key]:0;let shut=!S[flag],w=S[key],moved=false;
   const mv=e=>{moved=true;const raw=start+sign*(e.clientX-x0);shut=raw<min/2;$('mb').classList.toggle(cls,shut);
     if(!shut){w=Math.round(Math.min(max,Math.max(min,raw)));$('mb').style.setProperty(v,w+'px')}};
-  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(!moved)return;
+  const end=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
+  opStart(()=>{$('mb').classList.toggle(cls,!S[flag]);$('mb').style.setProperty(v,S[key]+'px')},end); // cancel: back to the width/state from before
+  const up=()=>{opEnd();if(!moved)return;
     S[flag]=!shut;if(!shut)S[key]=w;$('mb').style.setProperty(v,S[key]+'px');save();render()};
   addEventListener('pointermove',mv);addEventListener('pointerup',up)})}
 rz($('rzS'),'sideW',1,140,420);rz($('rzD'),'detailW',-1,200,520);
