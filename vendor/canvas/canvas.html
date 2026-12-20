@@ -716,23 +716,32 @@ function endMove(commit){
 // Auto keying on (timeline record button): every changed transform/opacity value is keyed, animated or not.
 const KGROUPS={opacity:['op'],position:['px','py'],scale:['sx','sy'],rotation:['rot'],anchor:['ax','ay']};
 const KLABEL={opacity:'Opacity',position:'Position',scale:'Scale',rotation:'Rotation',anchor:'Anchor'};
+// effect values key too (Magnus 2026-12-20 "må kunne animere bluren"): group 'fx.<effect uid>.<param id>', v={v:value},
+// in L.keys like transform, so the timeline, clip moves, undo and persistence treat them the same. fxKReg names the group.
+const fxKG=g=>{if(!g||!g.startsWith('fx.'))return null;const i=g.indexOf('.',3);return i<0?null:{uid:g.slice(3,i),pid:g.slice(i+1)}};
+const fxKInst=(L,g)=>{const k=fxKG(g);return k&&L.effects?L.effects.find(e=>e.uid===k.uid):null};
+function fxKReg(g,label){if(!KGROUPS[g])KGROUPS[g]=[];KLABEL[g]=label}
+function kWrite(L,g,v){const k=fxKG(g);if(!k){Object.assign(L,v);return}const e=fxKInst(L,g);if(e)e.values[k.pid]=v.v}
 const keyAt=(L,g,f)=>!!(L&&L.keys&&L.keys[g]&&L.keys[g].some(k=>k.f===f));
 const animated=(L,g)=>!!(L&&L.keys&&L.keys[g]&&L.keys[g].length);
-function setKey(L,g,f){L.keys=L.keys||{};const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p];
+function setKey(L,g,f){L.keys=L.keys||{};const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p];{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}
   const k=a.find(k=>k.f===f);if(k)k.v=v;else{a.push({f,v});a.sort((x,y)=>x.f-y.f)}}
 function delKey(L,g,f){const a=L.keys&&L.keys[g];if(!a)return;const i=a.findIndex(k=>k.f===f);if(i>=0)a.splice(i,1);if(!a.length)delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}
 function evalAnim(L,f){if(!L.keys)return;
   for(const g in L.keys){const a=L.keys[g];if(!a.length)continue;
-    if(f<=a[0].f||a.length===1){Object.assign(L,a[0].v);continue}
-    if(f>=a[a.length-1].f){Object.assign(L,a[a.length-1].v);continue}
-    let i=0;while(a[i+1].f<=f)i++;const A=a[i],B=a[i+1],t=(f-A.f)/(B.f-A.f);
-    for(const p in A.v)L[p]=A.v[p]+(B.v[p]-A.v[p])*t}}
+    if(f<=a[0].f||a.length===1){kWrite(L,g,a[0].v);continue}
+    if(f>=a[a.length-1].f){kWrite(L,g,a[a.length-1].v);continue}
+    let i=0;while(a[i+1].f<=f)i++;const A=a[i],B=a[i+1],t=(f-A.f)/(B.f-A.f),o={};
+    for(const p in A.v)o[p]=A.v[p]+(B.v[p]-A.v[p])*t;kWrite(L,g,o)}}
 function evalAll(){for(const L of layers)evalAnim(L,typeof T==='number'?T:0);if(typeof panelRefresh==='function')panelRefresh();dirty=true}
 function autoKey(L,from,to){if(!L||L===comp||typeof T!=='number')return to;const ak=typeof autoKeyOn!=='undefined'&&autoKeyOn;
   if(!ak)return to; // auto keying OFF = nothing is keyed by an edit, like Blender (Magnus); I sets keys
   let ch=false;
   // RULE (Magnus 2026-12-20): auto key only touches properties that ALREADY have one or more keys; never starts animating a property
-  for(const g of Object.keys(KGROUPS))if(L.keys&&L.keys[g]&&L.keys[g].length&&KGROUPS[g].some(p=>from[p]!==undefined&&from[p]!==to[p])){setKey(L,g,T);ch=true}
+  for(const g of Object.keys(KGROUPS))if(!fxKG(g)&&L.keys&&L.keys[g]&&L.keys[g].length&&KGROUPS[g].some(p=>from[p]!==undefined&&from[p]!==to[p])){setKey(L,g,T);ch=true}
+  if(L.keys&&from.fx!==undefined&&to.fx!==undefined&&from.fx!==to.fx){const fa=JSON.parse(from.fx),fb=JSON.parse(to.fx); // keyed effect values too
+    for(const g in L.keys){const k=fxKG(g);if(!k||!L.keys[g].length)continue;const a=fa.find(e=>e.uid===k.uid),b=fb.find(e=>e.uid===k.uid);
+      if(a&&b&&a.values[k.pid]!==b.values[k.pid]){fxKReg(g,KLABEL[g]||lbl('param.'+k.pid));setKey(L,g,T);ch=true}}}
   return ch?{...to,kj:JSON.stringify(L.keys)}:to}
 function keyGroup(L,g,on){if(!L)return;const from=stateOf(L);if(on)setKey(L,g,T);else delKey(L,g,T);pushUndo(L,from,stateOf(L),(on?'key ':'remove key ')+KLABEL[g]);evalAll()}
 // Clear keyframes (Magnus 2026-12-20): every key of one property (or all when g is null); the value stays where it is now
@@ -1709,7 +1718,8 @@ function paramRow(inst,p){
     begin:pBegin,commit:()=>pCommit(label),
     change:v=>pChange(label,()=>{inst.values[p.id]=v}),
     reset:()=>pChange('reset '+label,()=>{inst.values[p.id]=baseOf(inst,p)})};
-  return makeRow(label,lbl('help.'+p.id),[ctx],{exposed:()=>inst.exposed.includes(p.id),editKey:inst.uid+'.'+p.id});
+  const kg=p.type==='number'?'fx.'+inst.uid+'.'+p.id:null;if(kg)fxKReg(kg,label);
+  return makeRow(label,lbl('help.'+p.id),[ctx],{exposed:()=>inst.exposed.includes(p.id),editKey:inst.uid+'.'+p.id,kg});
 }
 function effectBlock(e){
   const open=sel&&sel.fxExp===e.uid,def=EFFECTS[e.effect],b=el('div','fx'+(e.enabled?'':' off')+(open?'':' collapsed')+(P.selected===e.uid?' sel':''));
@@ -1782,10 +1792,13 @@ function effectMenu(e,x,y){
     {label:'Remove',kbd:'X',danger:true,action:()=>removeFx(e.uid)},
   ]);
 }
+// an effect's keys go with it: dropped on remove, copied on duplicate (same undo step, stateOf holds the keys)
+function fxKeysDrop(L,uid){if(!L.keys)return;for(const g of Object.keys(L.keys))if(g.startsWith('fx.'+uid+'.'))delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}
+function fxKeysCopy(L,from,to){if(!L.keys)return;for(const g of Object.keys(L.keys))if(g.startsWith('fx.'+from+'.')){const n='fx.'+to+g.slice(3+from.length);L.keys[n]=JSON.parse(JSON.stringify(L.keys[g]));fxKReg(n,KLABEL[g]||n)}}
 function duplicateFx(uid){const e=findFx(uid);if(!e)return;const c=JSON.parse(JSON.stringify(e));c.uid='fx'+(fxN++);
-  pChange('duplicate '+lbl('effect.'+e.effect),()=>{sel.effects.splice(sel.effects.indexOf(e)+1,0,c);P.selected=c.uid},true)}
+  pChange('duplicate '+lbl('effect.'+e.effect),()=>{sel.effects.splice(sel.effects.indexOf(e)+1,0,c);fxKeysCopy(sel,e.uid,c.uid);P.selected=c.uid},true)}
 function removeFx(uid){const e=findFx(uid);if(!e)return;const i=sel.effects.indexOf(e);
-  pChange('remove '+lbl('effect.'+e.effect),()=>{sel.effects.splice(i,1);P.selected=(sel.effects[i]||sel.effects[i-1]||{}).uid||null},true);
+  pChange('remove '+lbl('effect.'+e.effect),()=>{sel.effects.splice(i,1);fxKeysDrop(sel,uid);P.selected=(sel.effects[i]||sel.effects[i-1]||{}).uid||null},true);
   toast('Removed '+lbl('effect.'+e.effect),true)}
 
 /* presets: hover previews live on the canvas, click applies */

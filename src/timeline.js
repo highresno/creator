@@ -134,7 +134,7 @@ let tlLive=[];
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValFields(L,g){const out=[];
-  for(const [id,unit,get,set,min,max,drag,snap] of TL_VALS[g]||[]){let from=null;
+  for(const [id,unit,get,set,min,max,drag,snap] of TL_VALS[g]||(typeof tlFxVals==='function'?tlFxVals(L,g):[])){let from=null;
     const p={id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false};
     const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
     const ctx={p,label:KLABEL[g],get:()=>get(L),base:()=>get(L),begin:()=>{if(!from)from=stateOf(L)},set:v=>{set(L,v);dirty=true;if(typeof panelRefresh==='function')panelRefresh()},
