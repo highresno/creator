@@ -1610,6 +1610,11 @@ function panelBuild(){
   if(sel!==panelFor)P.selected=sel?sel.view||null:null;
   panelFor=sel;live=[];editors={};
   const body=$('pbody'),bar=$('stackbar');body.innerHTML='';bar.innerHTML='';
+  // Magnus 2026-12-20: a press on empty space in Properties closes the open effect
+  if(!body.dataset.fxClose){body.dataset.fxClose=1;body.addEventListener('mousedown',ev=>{
+    if(ev.button!==0||!sel||!sel.fxExp)return;const t=ev.target;
+    if(t!==body&&!t.classList.contains('rowgap'))return;
+    sel.fxExp=null;panelBuild();if(typeof tlRender==='function')tlRender(true)})}
   $('layerRow').hidden=bar.hidden=!sel;
   // Magnus 2026-12-19: the panel is never empty. With no layer selected it shows the comp's settings.
   if(!sel){$('layerRow').hidden=false;$('layerName').textContent=comp.name;$('layerSub').textContent=`Comp · ${layers.length} layers`;
