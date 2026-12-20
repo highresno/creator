@@ -125,6 +125,8 @@ const TL_VALS={
   rotation:[['rotation','°',L=>L.rot,(L,v)=>L.rot=round1(v),-1e5,1e5,.5,15]],
   anchor:[['anchor_x','px',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.ay),-1e5,1e5,1,10],['anchor_y','px',L=>L.ay,(L,v)=>setAnchorKeep(L,L.ax,round1(v)),-1e5,1e5,1,10]]};
 let tlLive=[];
+function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
+  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValFields(L,g){const out=[];
   for(const [id,unit,get,set,min,max,drag,snap] of TL_VALS[g]||[]){let from=null;
     const p={id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false};
@@ -233,6 +235,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const lx=fx2px(L.in);bar.style.left=lx+'px';bar.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';
     const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name; // sharp also when zoomed in
     {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}
+    const ti=el('span','tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti); // type icon before the thumbnail, same icons as the media browser (Magnus)
     lab.append(th,nn); // no sticky label: out of view is out of view (Magnus, like Premiere)
     if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
     bar.append(lab);

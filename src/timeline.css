@@ -23,6 +23,8 @@
 .tl-bn{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:calc(var(--space-2) * var(--tl-z));padding:0 calc(var(--space-1) * var(--tl-z));line-height:1.25;font-size:calc(var(--text-xs) * var(--tl-z));color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none}
 .tl-bn span{overflow:hidden;text-overflow:ellipsis;line-height:1.25} /* relative, so zoomed-in text is never cut (Magnus) */
 .tl-bn .tl-th{width:calc(var(--tl-th) * var(--tl-z));height:calc(var(--tl-th) * var(--tl-z))}
+.tl-bn .tl-ti{flex:none;display:grid;place-items:center;color:var(--text-muted)}
+.tl-bn .tl-ti svg{width:calc(var(--tl-btn-icon) * var(--tl-z));height:calc(var(--tl-btn-icon) * var(--tl-z));display:block}
 .tl-lc{width:3px;align-self:stretch;margin:4px 0;flex:none;background:var(--lc,transparent)}
 .tl-ins{position:absolute;left:0;right:0;height:2px;margin-top:-1px;background:var(--text-muted);pointer-events:none}
 .tl-names{position:relative}

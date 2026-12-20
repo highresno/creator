@@ -13,7 +13,7 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'timeline.frame_all':'ArrowExpand01','timeline.frame_selected':'FocusPoint','timeline.show_keyed':'Diamond01','timeline.show_audio':'MusicNote01','timeline.show_':'View',
  'track.hidden':'View','track.colour':'PaintBoard','comp.switch':'Layers01','comp.new':'AddSquare','track.locked':'SquareLock02','track.pin':'Pin',
  'media.bins':'SidebarLeft','media.details':'SidebarRight','media.grid':'GridView','media.list':'ListView',
- 'media.video':'Video01','media.sequence':'FilmRoll01','media.image':'Image01','media.audio':'MusicNote01','media.comp':'Layers01',
+ 'media.video':'Video01','media.sequence':'FilmRoll01','media.image':'Image01','media.audio':'MusicNote01','media.comp':'Layers01','media.shape':'Shapes',
 };
 const svg=n=>{const d=m[n+'Icon'];if(!d)throw new Error('missing '+n);return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d.map(([t,a])=>'<'+t+' '+Object.entries(a).filter(([k])=>!/^(key|stroke|strokeWidth|strokeLinecap|strokeLinejoin)$/.test(k)).map(([k,v])=>k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+v+'"').join(' ')+'/>').join('')+'</svg>'};
 const out={};for(const [k,n] of Object.entries(MAP))out[k]=svg(n);
