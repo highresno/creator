@@ -1050,6 +1050,9 @@ cv.addEventListener('pointerdown',e=>{
   }
   if(e.button!==0)return;
   const [wx,wy]=worldAt(sx,sy),g=gizmoAt(sx,sy);
+  if(e.altKey){const T=sel||hit(wx,wy); // APPROVED (Magnus 2026-12-20): Alt+click/drag puts the anchor under the pointer and drags it
+    if(T){e.preventDefault();if(T!==sel)selOnly(T);try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:T,from:snapT(T)};
+      const [u,v]=worldToLocal(T,wx,wy);setAnchorKeep(T,Math.round(u),Math.round(v));updateProps();showReadout(T);dirty=true;return}}
   if(g&&g.op==='anchor'){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:sel,from:snapT(sel)};showReadout(sel);return}
   if(g){e.preventDefault();cv.setPointerCapture(e.pointerId);begin(sel,g.op,'drag',wx,wy,g.handle);showReadout(sel);dirty=true;return}
   const L=hit(wx,wy);
