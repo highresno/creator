@@ -200,7 +200,8 @@ function exRows(){const L=sel;if(!L||L===comp||!L.exp)return;for(const row of $(
     exVals(L,g);const s=exStrip(L,g);row.after(s);s._exErr();live.push(()=>s._exErr())}}
 // every number field: shows the result, edits the value without the expression
 function exWire(ctx,elx){const a=ctx.addr;if(!a)return;ctx.elx=elx;if(elx)elx._addr=a;const raw=ctx.get;ctx.raw=raw;let ed=false;
-  ctx.get=()=>{const L=lyByUid(a.u),g=L&&L.exp&&exGroupOf(a.k);return !ed&&!exIn&&g&&exOn(L,g)?exVals(L,g)[exKeysOf(g).indexOf(a.k)]:raw()};
+  ctx.get=()=>{const L=lyByUid(a.u),g=L&&L.exp&&exGroupOf(a.k);if(!(!ed&&!exIn&&g&&exOn(L,g)))return raw();const v=exVals(L,g)[exKeysOf(g).indexOf(a.k)];
+    return ctx.p.id==='rotation_turns'?rotTurns(v):ctx.p.id==='rotation_deg'?rotDeg(v):v}; // rotation shows as two fields (turns + degrees) of one value
   const b=ctx.begin,c=ctx.commit;if(b)ctx.begin=(...x)=>{ed=true;return b(...x)};if(c)ctx.commit=(...x)=>{ed=false;return c(...x)}}
 function exMark(elx,ctx){const a=ctx&&ctx.addr;if(!elx||!a)return;const L=lyByUid(a.u),g=L&&exGroupOf(a.k),on=!!g&&exOn(L,g);elx.classList.toggle('ex',on);elx.classList.toggle('exbad',on&&!!exErr.get(L.uid+'|'+g))}
 function exMenuItems(L,g,ctx){const x=exOf(L,g);return [

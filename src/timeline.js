@@ -135,11 +135,11 @@ const TL_NEXT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.00005 6C9
 // Ctrl steps, click to type). On a key frame the edit changes that key; elsewhere it acts like the same field in Properties.
 const TL_VALS={
   opacity:[['opacity','%',L=>L.op*100,(L,v)=>L.op=Math.round(v*10)/1000,0,100,.5,5]],
-  position:[['position_x','px',L=>L.px,(L,v)=>L.px=round1(v),-1e5,1e5,1,10],['position_y','px',L=>L.py,(L,v)=>L.py=round1(v),-1e5,1e5,1,10]],
+  position:[['position_x','px',L=>L.px,(L,v)=>{if(L.plink)L.py=round1(L.py+v-L.px);L.px=round1(v)},-1e5,1e5,1,10],['position_y','px',L=>L.py,(L,v)=>{if(L.plink)L.px=round1(L.px+v-L.py);L.py=round1(v)},-1e5,1e5,1,10]],
   scale:[['scale_x','%',L=>L.sx*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sx)L.sy*=n/L.sx;L.sx=n},-1e4,1e4,.5,5],['scale_y','%',L=>L.sy*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sy)L.sx*=n/L.sy;L.sy=n},-1e4,1e4,.5,5]],
   volume:[['volume','dB',L=>L.vol||0,(L,v)=>L.vol=round1(v),-60,12,.1,1]],
-  rotation:[['rotation','°',L=>L.rot,(L,v)=>L.rot=round1(v),-1e5,1e5,.5,15]],
-  anchor:[['anchor_x','px',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.ay),-1e5,1e5,1,10],['anchor_y','px',L=>L.ay,(L,v)=>setAnchorKeep(L,L.ax,round1(v)),-1e5,1e5,1,10]]};
+  rotation:[['rotation_turns','x',L=>rotTurns(L.rot),(L,v)=>L.rot=round1(Math.round(v)*360+rotDeg(L.rot)),-1e3,1e3,.02,1],['rotation_deg','°',L=>rotDeg(L.rot),(L,v)=>L.rot=round1(rotTurns(L.rot)*360+v),-1e5,1e5,.5,15]], // two fields like Properties (Magnus)
+  anchor:[['anchor_x','px',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.alink?round1(L.ay+v-L.ax):L.ay),-1e5,1e5,1,10],['anchor_y','px',L=>L.ay,(L,v)=>setAnchorKeep(L,L.alink?round1(L.ax+v-L.ay):L.ax,round1(v)),-1e5,1e5,1,10]]};
 let tlLive=[],tlLastFrame=null;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}

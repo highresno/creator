@@ -146,7 +146,7 @@ function lyWhip(e,list){const ln=document.createElementNS('http://www.w3.org/200
 // ---------- copy drivers ----------
 // a value's address: {u: layer uid, k}. k = a transform key (ax ay px py sx sy rot op vol) or 'fx.<effect uid>.<param id>'.
 // Drivers copy the value as it is SHOWN (opacity and scale in %), so any number can drive any other 1:1.
-const DRV_ID={anchor_x:'ax',anchor_y:'ay',position_x:'px',position_y:'py',scale_x:'sx',scale_y:'sy',rotation:'rot',opacity:'op',volume:'vol'};
+const DRV_ID={anchor_x:'ax',anchor_y:'ay',position_x:'px',position_y:'py',scale_x:'sx',scale_y:'sy',rotation:'rot',rotation_turns:'rot',rotation_deg:'rot',opacity:'op',volume:'vol'};
 const DRV_PCT={sx:1,sy:1,op:1};
 const drvSame=(a,b)=>!!a&&!!b&&a.u===b.u&&a.k===b.k;
 function drvAddrOf(ctx,L){if(!L||L===comp||!ctx||!ctx.p||ctx.p.type!=='number')return null;

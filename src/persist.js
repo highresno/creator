@@ -3,7 +3,7 @@
 const PROJ_KEY='create.proto.project.v2';
 const LAYER_FIELDS=[
   'uid','name','nameOwn','kind','mid','srcRef','w','h','audio','audioOnly','solid',
-  'ax','ay','px','py','sx','sy','slink','rot','op','vol','blend','parent','drv',
+  'ax','ay','px','py','sx','sy','slink','plink','alink','rot','op','vol','blend','parent','drv',
   'track','in','out','sourceStart','muted','color','colorAuto','effects','keys','exp','markers',
   'pick','view','fxExp'
 ];
