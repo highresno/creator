@@ -4,6 +4,7 @@ cjs=rep(cjs,"const key=JSON.stringify(list.map(e=>[e.effect,e.values]))+","const
 cjs=rep(cjs,"  closeSearch();\n  if(it.kind==='command'||it.kind==='media'){it.run();return}\n  const inst=instFromItem(it);","  closeSearch();\n  if(it.kind==='command'||it.kind==='media'){it.run();return}\n  if(ngSearchHook(it))return; // over the Nodes panel an effect becomes a node\n  const inst=instFromItem(it);ngAttach(inst);")
 cjs=rep(cjs,"function fxPick(uid,open){if(!sel)return;","function fxPick(uid,open){if(!sel)return;if(open){const f=sel.effects.find(x=>x.uid===uid);if(f&&f.effect==='effect_nodes')requestAnimationFrame(ngShow)} /* opening Effect Nodes shows its graph in the Nodes panel */")
 cjs=rep(cjs,"{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}","{const e=fxKInst(L,g);if(e)v.v=fxVal(e,fxKG(g).pid)}")
+cjs = append_canvas_script(cjs, 'nodecanvas.js')
 cjs = append_canvas_script(cjs, 'effectnodes.js')
 ccss+='\n'+open(os.path.join(HERE,'effectnodes.css')).read()
 # colour effects (Magnus 2026-12-21): Curves, Gradient Map, Map Range + their widgets, after the nodes (they add node types)

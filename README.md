@@ -34,6 +34,14 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
 - Nodes panel header: the graph picker (same component as in Properties). A graph the shown layer does not use previews in the panel. Tests: `tests/wnodes3.js`, `tests/wnodes4.js`.
 
+### Node canvas
+
+- Drag a node header or a group to snap to the 16-unit canvas. Nearby connected sockets align before grid snapping. Arrange nodes aligns actual ports.
+- Drag empty space to box-select. Shift or Ctrl adds to the selection. Drag a frame header to move its contents.
+- Drag a value or image input into empty space to expose it on a dedicated Inputs view. Drag an existing name from the Inputs sidebar onto the canvas to reuse it.
+- Right-click Inputs for Duplicate Inputs and Hide unused inputs / Show all inputs. Right-click an output row for Copy as single input. These views share the same graph input IDs and layer overrides.
+- Double-click a cable for a reroute. Shift + right drag adds reroutes across cables and Ctrl + right drag cuts them. Drop a cable near a compatible socket to connect. Escape cancels a drag.
+
 ## Layer types, parenting, drivers (src/layers.js)
 
 - Adjustment / Empty / Solid: `L.kind`, made by `lyNew(kind)` (commands `layer.new_*`, right-click on empty timeline). `L.srcRef={ly:…}` restores them.

@@ -200,3 +200,90 @@ test('a stale tab cannot overwrite a newer project snapshot',()=>{
   run('projSave()');
   assert.equal(stored().graphs[0].id,'g6');
 });
+
+function nodeEditor(){
+  const {run,context}=editor();
+  run(section('const NG_GRID=', '// ---------- Effect Nodes').trim());
+  run(section('var ngNode=', 'function ngNew(name)'));
+  run(section('var ngInput=', 'function ngInpParam'));
+  run(section('var ngInVal=', 'function ngRender('));
+  run(section('var ngRefs=', 'function ngCanInsert('));
+  run(section('function ngOutKind(', "ngView.addEventListener('wheel'"));
+  run(section('function ngDetach(', 'function ngPullOut('));
+  run(section('function ngArrange()', 'function ngFrameEl('));
+  run(`var ngSel=new Set(),ngCam={z:1},ngLinks=[];
+    const graph={nodes:[],nN:0,inputs:[{id:'i1',pid:'radius',type:'number',def:6},{id:'i2',pid:'gain',type:'number',def:2}]};
+    const ngEdit=(label,fn)=>fn(graph);
+    NODE_TYPES.blur={ins:['in'],out:true,params:()=>[{id:'radius',type:'number',default:1}]};
+    NODE_TYPES.reroute={ins:['in'],out:true};
+    NODE_TYPES.inputs={ins:[],out:false};
+    const add=(type,x=0,y=0)=>ngNewNode(graph,type,x,y);`);
+  return {run,context};
+}
+
+test('grid and cable routing use graph coordinates',()=>{
+  const {run}=nodeEditor();
+  assert.equal(run("add('blur',23,-9).x"),16);
+  assert.equal(run("graph.nodes[0].y"),-16);
+  assert.equal(run("add('reroute',21,11).x+7"),32);
+  assert.equal(run("ngRoute([0,20],[200,20]).points.length"),2);
+  assert.equal(run("ngRoute([200,20],[0,20]).points.some(p=>p[1]>20)"),true);
+});
+
+test('multiple Inputs views share values and independently hide unused outputs',()=>{
+  const {run}=nodeEditor();
+  run(`const first=ngInputView(graph,null,0,0),second=ngInputView(graph,graph.inputs[0],200,0);
+    const blur=add('blur');
+    blur.vin.radius=first.id+':i1';
+    first.compact=true;`);
+  assert.equal(run('ngVisibleInputs(graph,first).length'),1);
+  assert.equal(run('ngVisibleInputs(graph,second).length'),1);
+  run("second.onlyInput='i2';graph.inputs.reverse()");
+  assert.equal(run('ngVisibleInputs(graph,first)[0].id'),'i1');
+  assert.equal(run('ngVisibleInputs(graph,second)[0].id'),'i2');
+  run('delete second.onlyInput');
+  assert.equal(run('ngVisibleInputs(graph,second).length'),2);
+  assert.equal(run("ngValOf({values:{radius:14}},graph,second.id+':i1')"),14);
+  assert.equal(run("ngValOf(null,graph,first.id+':i1')"),6);
+});
+
+test('reroutes preserve value links, reconnect on removal and reject loops',()=>{
+  const {run}=nodeEditor();
+  run(`const source=add('inputs'),target=add('blur');
+    target.vin.radius=source.id+':i1';
+    ngRerouteAt(graph,{from:target.vin.radius,to:target.id,k:'radius',kind:'v',pts:[[0,40],[200,40]]},[96,40]);
+    const dot=graph.nodes.at(-1);`);
+  assert.equal(run('dot.y+7'),40);
+  assert.equal(run("ngVal(null,target,'radius',graph)"),6);
+  assert.equal(run("ngLinkOk(graph,target.id,dot,'in','in')"),false);
+  assert.equal(run("ngLinkOk(graph,add('blur').id,dot,'in','in')"),false);
+  run('ngDetach(graph,dot)');
+  assert.equal(run('target.vin.radius'),'n1:i1');
+});
+
+test('arrange aligns actual sockets instead of node tops',()=>{
+  const {run}=nodeEditor();
+  run(`const ngEl=node=>({
+    getBoundingClientRect:()=>({top:node.y}),
+    querySelector:selector=>({getBoundingClientRect:()=>({top:node.y+(selector.includes('"out"')?10:34),height:8})})
+  });
+  const ngWOf=()=>188,ngHOf=()=>100;
+  const a=add('blur',100,50),b=add('blur',120,170);
+  b.inp.in=a.id;
+  ngArrange();`);
+  assert.equal(run('b.y+34'),run('a.y+10'));
+  assert.ok(run('b.x-a.x')>=188);
+});
+
+test('moving a selection snaps connected ports and preserves internal offsets',()=>{
+  const {run}=nodeEditor();
+  run(`const a=add('blur'),b=add('blur',64,96),fixed=add('blur',320,0);
+    const ngEl=()=>({style:{}});
+    ngLinks.push({from:fixed.id,to:a.id,points:[[0,57],[160,20]],path:{setAttribute(){}}});
+    const move=ngMovePlan(a,[a,b]);
+    move(22,34);`);
+  assert.equal(run('a.x'),16);
+  assert.equal(run('a.y'),37);
+  assert.equal(run('b.y-a.y'),96);
+  assert.equal(run('ngLinks[0].pts.length'),2);
+});
