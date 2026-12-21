@@ -29,7 +29,7 @@ cjs=rep(cjs,"const paramsOf=id=>[...EFFECTS[id].params,...SHELL_PARAMS];","const
 cjs=rep(cjs,"if(!def.ownShell){","if(!def.ownShell&&!def.noShell){")
 cjs=rep(cjs,"Object.entries(EFFECTS)){\n","Object.entries(EFFECTS)){if(def.hidden)continue;\n")
 cjs=rep(cjs,"why=def.disabled?lbl(def.disabled):noLayer;","why=def.disabled?lbl(def.disabled):noLayer||(def.needs?def.needs(sel):null);")
-cjs=rep(cjs,"  fxFocus=true;\n  if(it.kind==='effect'&&it.num==null){","  fxFocus=true;if(EFFECTS[it.id]&&EFFECTS[it.id].added)EFFECTS[it.id].added(inst); // a new Text Animator asks for its first value\n  if(it.kind==='effect'&&it.num==null){")
+cjs=rep(cjs,"  fxFocus=true;\n  // no field opens","  fxFocus=true;if(EFFECTS[it.id]&&EFFECTS[it.id].added)EFFECTS[it.id].added(inst); // a new Text Animator asks which value to animate\n  // no field opens")
 # the text itself can't be removed, copied or moved
 cjs=rep(cjs,"function removeFx(uid){const e=findFx(uid);if(!e)return;","function removeFx(uid){const e=findFx(uid);if(!e||e.effect==='text')return;")
 cjs=rep(cjs,"function duplicateFx(uid){const e=findFx(uid);if(!e)return;","function duplicateFx(uid){const e=findFx(uid);if(!e||e.effect==='text')return;")
