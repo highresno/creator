@@ -237,80 +237,21 @@ const TYPE_ICON={video:'Video01',image:'Image01',sequence:'FilmRoll01',audio:'Mu
 const TYPES=['video','sequence','image','audio','comp'];
 const LABEL_COLOURS=['red','orange','yellow','green','cyan','blue','violet','pink'];
 
-/* ---------- mock project media (content, not UI) ---------- */
-const BINS=[
-  {id:'footage',name:'Footage',parent:null},{id:'interview',name:'Interview',parent:'footage'},{id:'drone',name:'Drone',parent:'footage'},
-  {id:'beach',name:'Beach',parent:'footage'},{id:'lake',name:'Lake',parent:'footage'},{id:'night',name:'Night sky',parent:'footage'},
-  {id:'stills',name:'Stills',parent:null},{id:'audio',name:'Audio',parent:null},{id:'music',name:'Music',parent:'audio'},
-  {id:'sfx',name:'SFX',parent:'audio'},{id:'vo',name:'Voice',parent:'audio'},{id:'gfx',name:'Graphics',parent:null},{id:'comps',name:'Comps',parent:null}];
+/* ---------- project media (content, not UI) ----------
+   Magnus 2026-12-21: no mock media, bins or comps. One real test video and one overlay with alpha (files in media/);
+   comps are made in the app (CreateMedia.addComp). */
+const BINS=[];
 const NOW=Date.now(),H=3600e3,D=24*H;
 let ITEMS=[];let nextId=1;
 function add(type,name,bin,o){ITEMS.push(Object.assign({id:'m'+(nextId++),type,name,bin,w:3840,h:2160,fps:25,dur:10,codec:'',cs:'Rec.709',audio:'',
-  mb:0,imported:NOW-2*D,used:[],fav:false,label:null,offline:false,alpha:false,img:1,bx:50,by:50,bs:1,px:0},o));}
-const V=(name,bin,o)=>add('video',name,bin,o);
-// Interview
-[['A001_C003_Interview_WS',312,1,40,45,1.0],['A001_C004_Interview_MS',298,1.35,45,40,0],['A002_C001_Interview_CU',305,1.9,42,30,0],
- ['A002_C007_Broll_Hands',14,2.2,40,80,10],['A002_C009_Broll_Window',21,1.5,90,40,-30],['B001_C002_Interview_Side',300,1.25,30,40,0]].forEach(([n,d,bs,bx,by,px],k)=>
-  V(n+'.mov','interview',{dur:d,img:1,bs,bx,by,px,codec:k===5?'XAVC S-I':'ProRes 422 HQ',cs:k===5?'S-Log3':'Rec.709',audio:'48 kHz · 2 ch',mb:Math.round(d*(k===5?30:92)),
-  imported:NOW-3*H-k*60e3,label:'blue',used:k<3?['Interview Edit']:k===3?['Interview Edit','Intro']:[]}));
-// Drone
-[['DJI_0412_City_Orbit',42,1.2,20,50,40],['DJI_0413_City_Flyover',38,1.6,10,20,60],['DJI_0415_Skyline_Pullback',27,1.05,50,50,-20],
- ['DJI_0416_Reveal',31,1.4,70,60,25],['DJI_0419_Topdown',19,2.4,50,85,30],['DJI_0420_Hyperlapse',12,1.1,30,40,50]].forEach(([n,d,bs,bx,by,px],k)=>
-  V(n+'.mp4','drone',{dur:d,img:2,bs,bx,by,px,fps:k===5?25:50,codec:'H.265 10-bit',cs:'D-Log M',mb:Math.round(d*19),imported:NOW-D-k*H,label:'orange',
-  offline:k===3,used:k===0?['Comp 1','Intro']:k===1?['Intro']:[]}));
-// Beach
-[['BMPCC_Beach_Sunset_A.braw',33,1.0,50,50,15,{w:6144,h:3456,fps:24,codec:'BRAW 8:1',cs:'Film Gen 5',mb:540}],
- ['BMPCC_Beach_Sunset_B.braw',29,1.3,70,40,-25,{w:6144,h:3456,fps:24,codec:'BRAW 8:1',cs:'Film Gen 5',mb:470}],
- ['Beach_Waves_Slowmo.mov',9,1.8,50,80,20,{w:1920,h:1080,fps:120,codec:'ProRes 422',mb:300}],
- ['Beach_Footprints.mov',16,2.1,30,90,35,{fps:24,codec:'ProRes 422 HQ',mb:1480}],
- ['Beach_Vertical_Reel.mp4',15,1,55,50,10,{w:1080,h:1920,fps:30,codec:'H.264',mb:48}]].forEach(([n,d,bs,bx,by,px,o],k)=>
-  V(n,'beach',Object.assign({dur:d,img:3,bs,bx,by,px,audio:'48 kHz · 2 ch',imported:NOW-6*D-k*H,used:k===0?['Intro','Comp 1']:k===2?['Comp 1']:[]},o)));
-// Lake
-[['Lake_Boat_Dolly_In.mov',28,1.6,55,75,12],['Lake_Boat_Topdown.mp4',22,2.6,62,82,-14],['Lake_Shore_Pan.mov',19,1.3,20,60,60],['Lake_Mountain_Wide.mov',12,1,50,40,0]].forEach(([n,d,bs,bx,by,px],k)=>
-  V(n,'lake',{dur:d,img:4,bs,bx,by,px,codec:n.endsWith('mp4')?'H.265 10-bit':'ProRes 422 HQ',audio:'48 kHz · 2 ch',mb:Math.round(d*(n.endsWith('mp4')?19:92)),imported:NOW-D-5*H-k*60e3,label:'green',
-  fav:k===0,used:k===0?['Comp 1']:k===3?['Outro']:[]}));
-// Night sky
-add('sequence','Milkyway_TL_[0001-0480].exr','night',{w:4096,h:2160,fps:24,dur:20,codec:'OpenEXR half',cs:'ACEScg',mb:9600,img:5,bs:1.2,bx:20,by:40,px:50,label:'violet',imported:NOW-9*D,used:['Outro'],fav:true});
-add('sequence','Star_Trails_TL_[0001-0720].exr','night',{w:4096,h:2160,fps:24,dur:30,codec:'OpenEXR half',cs:'ACEScg',mb:14400,img:5,bs:1.8,bx:70,by:20,px:-40,label:'violet',imported:NOW-9*D});
-V('Night_Ridge_Wide.mov','night',{dur:18,img:5,bs:1.05,bx:50,by:80,px:20,codec:'ProRes 4444 XQ',mb:4100,label:'violet',imported:NOW-9*D});
-// Stills
-const S_=(n,o)=>add('image',n,'stills',Object.assign({dur:0,fps:0,imported:NOW-12*D},o));
-S_('Portrait_Hero.jpg',{w:5472,h:3648,img:1,bs:1.1,bx:45,by:40,codec:'JPEG',cs:'sRGB',mb:9,fav:true,used:['Interview Edit']});
-S_('Portrait_4x5.jpg',{w:4000,h:5000,img:1,bx:48,by:50,codec:'JPEG',cs:'sRGB',mb:7});
-S_('City_Skyline.tif',{w:7952,h:5304,img:2,bs:1.3,bx:60,by:30,codec:'TIFF 16-bit',cs:'Adobe RGB',mb:240});
-S_('Beach_Golden.jpg',{w:6000,h:4000,img:3,bs:1.5,bx:50,by:25,codec:'JPEG',cs:'sRGB',mb:12});
-S_('Lake_Braies.dng',{w:8256,h:5504,img:4,bs:1.2,bx:40,by:50,codec:'DNG',cs:'Camera RAW',mb:88,label:'green'});
-S_('Milkyway_Stack.tif',{w:6000,h:4000,img:5,bs:1.4,bx:30,by:20,codec:'TIFF 16-bit',cs:'ProPhoto',mb:140});
-S_('Moodboard_01.png',{w:3840,h:2160,img:3,bs:2.4,bx:10,by:90,codec:'PNG',cs:'sRGB',mb:18,imported:NOW-30*D});
-// Audio
-const A_=(n,bin,d,o)=>add('audio',n,bin,Object.assign({dur:d,w:0,h:0,fps:0,codec:'WAV 24-bit',cs:'',audio:'48 kHz · 2 ch',mb:Math.round(d*0.29),imported:NOW-4*D},o));
-A_('Score_Main_v3.wav','music',184,{used:['Comp 1','Outro'],fav:true,label:'pink'});A_('Score_Alt_Ending.wav','music',62,{label:'pink'});A_('Ambient_Pad_Loop.wav','music',32,{});
-A_('Wind_Gust_01.wav','sfx',4,{});A_('Wind_Gust_02.wav','sfx',6,{});A_('Waves_Close.wav','sfx',45,{used:['Intro']});A_('Drone_Flyby.wav','sfx',8,{});
-A_('Whoosh_Transition_03.wav','sfx',2,{used:['Intro','Outro']});A_('Boat_Oars.wav','sfx',12,{});
-A_('Interview_Lav_A.wav','vo',312,{audio:'48 kHz · 1 ch',used:['Interview Edit'],imported:NOW-3*H,label:'blue'});A_('Interview_Boom.wav','vo',312,{audio:'48 kHz · 1 ch',imported:NOW-3*H,label:'blue'});
-A_('VO_Narration_Take4.wav','vo',96,{audio:'48 kHz · 1 ch',imported:NOW-20*H});
-// Graphics (alpha)
-add('image','Logo_Create_Alpha.png','gfx',{w:2048,h:2048,dur:0,fps:0,codec:'PNG',cs:'sRGB',alpha:true,gfx:'logo',mb:1,used:['Intro','Outro'],imported:NOW-15*D});
-V('Lower_Third_Alpha.mov','gfx',{dur:6,codec:'ProRes 4444',alpha:true,gfx:'lower',mb:310,used:['Lower third'],imported:NOW-15*D});
-add('image','Title_Card_Opening.png','gfx',{dur:0,fps:0,codec:'PNG',cs:'sRGB',alpha:true,gfx:'title',mb:3,imported:NOW-15*D});
-V('Map_Route_Overlay.mov','gfx',{dur:10,codec:'ProRes 4444',alpha:true,gfx:'route',mb:520,imported:NOW-2*H});
-// Unsorted: just imported, not in a bin yet (bin null)
-V('C0042.MP4',null,{dur:24,img:4,bs:1.7,bx:30,by:70,px:30,codec:'XAVC HS',cs:'S-Log3',audio:'48 kHz · 2 ch',mb:310,imported:NOW-40*60e3});
-V('C0043.MP4',null,{dur:11,img:3,bs:1.4,bx:60,by:60,px:-25,codec:'XAVC HS',cs:'S-Log3',audio:'48 kHz · 2 ch',mb:140,imported:NOW-40*60e3});
-add('image','IMG_8812.HEIC',null,{w:4032,h:3024,dur:0,fps:0,img:2,bs:1.6,bx:80,by:40,codec:'HEIC',cs:'Display P3',mb:3,imported:NOW-35*60e3});
-A_('ZOOM0007_LR.WAV',null,58,{imported:NOW-30*60e3});
-// Set names (given in Create); orig stays the file's own name. Shown: set name, Ctrl+click the Name header = original names.
-const SET_NAMES={'A001_C003_Interview_WS.mov':'Interview wide','A001_C004_Interview_MS.mov':'Interview medium','A002_C001_Interview_CU.mov':'Interview close',
-  'DJI_0412_City_Orbit.mp4':'City orbit','BMPCC_Beach_Sunset_A.braw':'Sunset hero','Milkyway_TL_[0001-0480].exr':'Milky Way timelapse','C0042.MP4':'Lake pan, new'};
-// Comps
-const C_=(n,d,o)=>add('comp',n,'comps',Object.assign({dur:d,codec:'Comp',cs:'Linear Rec.709',imported:NOW-D},o));
-C_('Comp 1',10,{img:4,bs:1.1,bx:50,by:60,px:20});C_('Intro',12,{img:3,bs:1.2,bx:40,by:40,px:30,used:['Comp 1']});C_('Interview Edit',180,{img:1,bs:1.2,bx:40,by:40,px:0,label:'blue'});
-C_('Outro',8,{img:5,bs:1.1,bx:50,by:60,px:-20});C_('Lower third',6,{gfx:'lower',alpha:true,used:['Interview Edit']});
+  mb:0,imported:NOW,used:[],fav:false,label:null,offline:false,alpha:false},o));}
+add('video','Test video',null,{orig:'test-video.mp4',w:3840,h:2160,fps:25,dur:10,codec:'H.264',audio:'48 kHz · 2 ch',mb:11.9,real:{kind:'video',url:'media/test-video.mp4'}});
+add('image','Overlay',null,{orig:'overlay.png',w:3840,h:2160,fps:0,dur:0,codec:'PNG',cs:'sRGB',alpha:true,mb:0.2,real:{kind:'image',url:'media/overlay.png'}});
 
 /* ---------- view state (saved) ---------- */
 const PREF_KEY='create.proto.media';
-const S=Object.assign({scope:'all',types:[],view:'grid',size:168,group:'bin',sort:'name',dir:1,side:true,detail:true,info:false,keys:false,shut:[],open:['footage','audio'],sideW:200,detailW:280,
-  smart:[{id:'s1',name:'4k unused',q:'4k unused'},{id:'s2',name:'alpha',q:'alpha'}],recent:[]},(()=>{try{return JSON.parse(localStorage.getItem(PREF_KEY))||{}}catch(e){return {}}})());
+const S=Object.assign({scope:'all',types:[],view:'grid',size:168,group:'bin',sort:'name',dir:1,side:true,detail:true,info:false,keys:false,shut:[],open:[],sideW:200,detailW:280,
+  smart:[],recent:[]},(()=>{try{return JSON.parse(localStorage.getItem(PREF_KEY))||{}}catch(e){return {}}})());
 const save=()=>{const {scope,types,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen,rowTint}=S;
   try{localStorage.setItem(PREF_KEY,JSON.stringify({scope,types,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen,rowTint}))}catch(e){}};
 let sel=new Set(),anchor=null,vis=[],q='';
@@ -319,7 +260,7 @@ let sel=new Set(),anchor=null,vis=[],q='';
 const undoS=[],redoS=[];
 const snap=()=>JSON.stringify({ITEMS:ITEMS.map(i=>{const c={...i};delete c.real;return c}),real:ITEMS.map(i=>i.real||null),BINS,smart:S.smart});
 function restore(s){const o=JSON.parse(s);ITEMS=o.ITEMS;ITEMS.forEach((i,k)=>{if(o.real[k])i.real=REALS.get(i.id)});BINS.length=0;BINS.push(...o.BINS);S.smart=o.smart;}
-const REALS=new Map();
+const REALS=new Map();for(const i of ITEMS)if(i.real)REALS.set(i.id,i.real);
 function doit(f){undoS.push(snap());redoS.length=0;f();save();render();}
 function undo(){if(!undoS.length)return;redoS.push(snap());restore(undoS.pop());render()}
 function redo(){if(!redoS.length)return;undoS.push(snap());restore(redoS.pop());render()}
@@ -404,14 +345,7 @@ function wave(i){
     lv=lv*.55+r()*.45;const a=Math.max(.05,env*lv)*26;const x=(k+.5)/N*200;d+=`M${x.toFixed(1)} ${(28-a).toFixed(1)}V${(28+a).toFixed(1)}`}
   const svg=`<svg class="wv" viewBox="0 0 200 56" preserveAspectRatio="none"><path d="${d}"/></svg>`;waveCache.set(i.id,svg);return svg;
 }
-/* demo graphics drawn as content; tokens-ok-begin */
-const GFX={
-  blank:'',
-  logo:'<svg class="gfxart" viewBox="0 0 160 90"><circle cx="80" cy="45" r="22" fill="none" stroke="#B9A5F6" stroke-width="6"/><circle cx="80" cy="45" r="7" fill="#EEEEF2"/></svg>',
-  lower:'<svg class="gfxart" viewBox="0 0 160 90"><rect x="14" y="62" width="74" height="12" fill="#EEEEF2"/><rect x="14" y="62" width="4" height="12" fill="#E5605C"/><rect x="14" y="76" width="44" height="5" fill="#C8C8D0"/></svg>',
-  title:'<svg class="gfxart" viewBox="0 0 160 90"><rect x="40" y="36" width="80" height="10" fill="#EEEEF2"/><rect x="58" y="50" width="44" height="4" fill="#C8C8D0"/></svg>',
-  route:'<svg class="gfxart" viewBox="0 0 160 90"><path d="M20 70 C50 20 80 80 110 35 S140 30 145 20" fill="none" stroke="#EE8A4A" stroke-width="3" stroke-dasharray="6 4"/><circle cx="20" cy="70" r="4" fill="#EEEEF2"/><circle cx="145" cy="20" r="4" fill="#EEEEF2"/></svg>'};
-/* tokens-ok-end */
+const GFX={blank:''}; // a new comp has no picture yet
 function thumbInner(i){
   let h='';
   if(i.real){
@@ -427,7 +361,7 @@ function thumbInner(i){
   }
   return h;
 }
-const thClass=i=>'th'+((i.type==='audio'||(i.real&&i.real.kind==='audio'))?' wave':'')+(i.gfx&&!i.real?' gfx':'');
+const thClass=i=>'th'+((i.type==='audio'||(i.real&&i.real.kind==='audio'))?' wave':'')+(i.gfx&&!i.real||i.alpha&&i.real&&i.real.kind!=='audio'?' gfx':''); // alpha shows on the checker
 const scrubbable=i=>i.dur>0&&!i.offline;
 
 /* ---------- render ---------- */
@@ -941,15 +875,16 @@ function moveSel(key,ext){
 C.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();C.scrollLeft+=e.deltaY||e.deltaX},{passive:false});
 /* thumbnail size by wheel: dropped (Ctrl+wheel is sideways everywhere); the size slider stays */
 
-ITEMS.forEach(i=>{i.orig=i.name;if(SET_NAMES[i.name])i.name=SET_NAMES[i.name]});
+ITEMS.forEach(i=>{i.orig=i.orig||i.name});
+if(S.scope.startsWith('bin:')&&!binById(S.scope.slice(4))||S.scope.startsWith('smart:')&&!S.smart.some(x=>'smart:'+x.id===S.scope))S.scope='all'; // a saved view can point at a bin that is gone
 /* ---------- hooks for the merged app (Main Prototype) ----------
-   CreateMedia.addComp({name,w,h,fps,secs}) -> id : a new comp in the Comps bin (one undo step).
+   CreateMedia.addComp({name,w,h,fps,secs,quiet}) -> id : a new comp in the Comps bin (one undo step).
    CreateMedia.onOpenComp(id) : set by the app; called when a comp is double-clicked here. */
 window.CreateMedia=Object.assign(window.CreateMedia||{},{
   setRowTint(on){S.rowTint=!!on;save();render()}, // Settings toggle: list rows tinted by media type
   rename(id,name){const i=ITEMS.find(x=>x.id===id);name=String(name||'').trim();if(!i||!name||name===i.name)return false;doit(()=>{i.name=name});return true},
-  addComp({name='Comp',w=3840,h=2160,fps=25,secs=10}={}){let id;
-    doit(()=>{add('comp',name,binById('comps')?'comps':null,{w,h,fps,dur:secs,codec:'Comp',cs:'Linear Rec.709',imported:Date.now(),gfx:'blank'});const i=ITEMS[ITEMS.length-1];i.orig=i.name;id=i.id});return id}});
+  addComp({name='Comp',w=3840,h=2160,fps=25,secs=10,quiet=false}={}){let id; // quiet: no undo step (the app re-adds its saved comps after a reload)
+    (quiet?f=>{f();render()}:doit)(()=>{add('comp',name,binById('comps')?'comps':null,{w,h,fps,dur:secs,codec:'Comp',cs:'Linear Rec.709',imported:Date.now(),gfx:'blank'});const i=ITEMS[ITEMS.length-1];i.orig=i.name;id=i.id});return id}});
 C.addEventListener('dblclick',e=>{const t=e.target.closest('[data-id]');if(!t)return;const i=ITEMS.find(x=>x.id===t.dataset.id);
   if(i&&i.type==='comp'&&typeof window.CreateMedia.onOpenComp==='function')window.CreateMedia.onOpenComp(i.id)});
 render();
