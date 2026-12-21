@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const addMedia=require('./_media.js');
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);
+await addMedia(pg,'Test video');await sl(500);
+const tl=await pg.evaluate(()=>{const r=document.getElementById('timelineHost').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
+await pg.mouse.move(...tl);await pg.keyboard.press('Control+a').catch(()=>{});await pg.evaluate(()=>__d.run('if(!x.sel&&x.comp)0'));
+await pg.evaluate(()=>{const L=__d.layers[0];__d.selSet.clear();__d.selSet.add(L);__d.sel=L});await pg.keyboard.press('NumpadDivide');await sl(600);
+const info=await pg.evaluate(()=>{const b=document.querySelector('.tl-solobox');const a=b&&b.closest('.area');const tl=document.getElementById('timelineHost').closest('.area');const br=b.getBoundingClientRect(),ar=tl.getBoundingClientRect();
+ return {inTimeline:a===tl,visible:getComputedStyle(b).display,dx:Math.round(ar.right-br.right),dy:Math.round(ar.bottom-br.bottom),txt:b.textContent.trim(),globalModes:!!document.getElementById('modes')}});
+console.log(info);await pg.screenshot({path:'mcorner.png'});
+await pg.keyboard.press('NumpadDivide');await sl(400);console.log('after off',await pg.evaluate(()=>getComputedStyle(document.querySelector('.tl-solobox')).display));
+console.log(errs.length?errs:'no errors');await b.close()})();

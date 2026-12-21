@@ -139,17 +139,18 @@ function kmSearchPost(out,text){if(!kmPinS)return out.sort((a,b)=>b.score-a.scor
 function kmSearchOpen(){kmCtx=kmPanelAt(lastPtr[0],lastPtr[1]);for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx');
   const h={viewer:'viewerHost',timeline:'timelineHost',properties:'propsHost',nodes:'nodesHost',media:'mediaHost'}[kmCtx],a=h&&document.getElementById(h)&&document.getElementById(h).closest('.area');if(a)a.classList.add('km-ctx')}
 function kmSearchClose(){for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx')}
-// mode corner: one button for effect / node solo (layer solo keeps its own); click = end them
-var kmSoloBox=el('div','modes-item km-solobox');kmSoloBox.hidden=true;const kmSoloB=el('button','tl-solo');kmSoloB.dataset.tip='End effect and node solo';kmSoloB.setAttribute('aria-label','End effect and node solo');
-var kmSoloT=el('span','');kmSoloB.append(kmSoloT);kmSoloBox.append(kmSoloB);(document.getElementById('modes')||document.body).append(kmSoloBox);
-kmSoloB.addEventListener('click',()=>{kmSoloEndFx();kmSoloEndNodes()});
+// mode corners (Magnus): effect solo shows in the Properties corner, node solo in the Nodes corner; click = end it
+function kmModeBox(tip,end){const box=el('div','modes-item');box.hidden=true;const b=el('button','tl-solo');b.dataset.tip=tip;b.setAttribute('aria-label',tip);
+  const t=el('span','');b.append(t);box.append(b);b.addEventListener('click',end);box.t=t;return box}
+var kmFxBox=kmModeBox('End effect solo',()=>kmSoloEndFx()),kmNgBox=kmModeBox('End node solo',()=>kmSoloEndNodes());
+function kmModeSet(box,n,host){box.hidden=!n;if(n){const s='Solo '+n;if(box.t.textContent!==s)box.t.textContent=s}modePlace(box,host)}
 // ---------- marks that follow state every frame: muted clips/nodes, soloed effects/nodes (markers: markers.js) ----------
 (function kmLoop(){requestAnimationFrame(kmLoop);
   const tlh=document.getElementById('timelineHost');
   if(tlh&&tlh.isConnected){for(const b of tlh.querySelectorAll('.tl-bar[data-uid]')){const L=layers.find(x=>x.uid===b.dataset.uid);if(!L)continue;b.classList.toggle('km-muted',!!L.muted)}}
   const ph=document.getElementById('propsHost');if(ph)for(const r of ph.querySelectorAll('.plrow[data-key]'))r.classList.toggle('solo-frame',kmFxSolo.has(r.dataset.key));
   const t=ngTarget();if(t)for(const d of ngWorld.querySelectorAll('.ng-node[data-id]')){const n=ngNode(t.g,d.dataset.id);d.classList.toggle('km-muted',!!(n&&n.muted));d.classList.toggle('solo-frame',kmNgSolo.has(t.g.id+':'+d.dataset.id))}
-  kmSoloBox.hidden=!(kmFxSolo.size||kmNgSolo.size);if(!kmSoloBox.hidden){const n=kmFxSolo.size+kmNgSolo.size,s='Solo '+n;if(kmSoloT.textContent!==s)kmSoloT.textContent=s}})();
+  kmModeSet(kmFxBox,kmFxSolo.size,'propsHost');kmModeSet(kmNgBox,kmNgSolo.size,'nodesHost')})();
 
 // ---------- Settings > Keys: a table (verbs × panels) and a keyboard (pick a panel, click a key) ----------
 var kmView='table',kmKbPanel='viewer',kmKbKey=null;
