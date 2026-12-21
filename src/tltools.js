@@ -66,11 +66,24 @@ const tlShift=(L,d)=>{L.in+=d;L.out+=d;if(L.keys)for(const g in L.keys)for(const
 const barL=t=>{const b=t.closest&&t.closest('.tl-bar');return b?layers.find(x=>x.uid===b.dataset.uid):null};
 // a drag that restores every touched layer from its snapshot each move, then applies the tool; one undo step on release
 function tlToolDrag(e,touched,apply,label){
-  const snaps=touched.map(L=>({L,from:stateOf(L)})),x0=e.clientX;tl.fit=false;tracks.setPointerCapture(e.pointerId);document.body.classList.add('tl-drag');
+  const snaps=touched.map(L=>({L,from:clipState(L)})),x0=e.clientX;tl.fit=false;tracks.setPointerCapture(e.pointerId);document.body.classList.add('tl-drag');
   const mvh=ev=>{for(const o of snaps)applyState(o.L,o.from);apply(Math.round((ev.clientX-x0)/ppf()),ev);evalAll();dirty=true;tlRender(true)};
-  const up=()=>{tracks.removeEventListener('pointermove',mvh);tracks.removeEventListener('pointerup',up);document.body.classList.remove('tl-drag');tlSnapShow(null);
-    pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:stateOf(o.L)})),label);tlRender(true)};
-  tracks.addEventListener('pointermove',mvh);tracks.addEventListener('pointerup',up)}
+  const finish=ok=>{
+    opCancel=null;
+    tracks.removeEventListener('pointermove',mvh);
+    tracks.removeEventListener('pointerup',up);
+    tracks.removeEventListener('pointercancel',cancel);
+    document.body.classList.remove('tl-drag');
+    tlSnapShow(null);
+    if(ok)pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:clipState(o.L)})),label);
+    else for(const o of snaps)applyState(o.L,o.from);
+    evalAll();dirty=true;tlRender(true)
+  };
+  const up=()=>finish(true),cancel=()=>finish(false);
+  opCancel=cancel;
+  tracks.addEventListener('pointermove',mvh);
+  tracks.addEventListener('pointercancel',cancel);
+  tracks.addEventListener('pointerup',up)}
 const nearEdge=(L,cx)=>{const f=px2f(cx-tracks.getBoundingClientRect().left);return f-L.in<L.out-f?'in':'out'};
 // returns true when the tool used the press
 function tlToolDown(e){const L=barL(e.target),f=tlFAt(e.clientX);
@@ -86,13 +99,13 @@ function tlToolDown(e){const L=barL(e.target),f=tlFAt(e.clientX);
   const on=layers.filter(o=>o!==L&&o.track===L.track);
   if(tlTool==='ripple'){const edge=nearEdge(L,e.clientX),i0=L.in,o0=L.out,later=on.filter(o=>o.in>=o0);
     tlToolDrag(e,[L,...later],(d,ev)=>{if(edge==='out'){const n=Math.max(i0+1,tlSnapF(o0+d,ev,[L,...later])),dd=n-o0;L.out=n;for(const o of later)tlShift(o,dd)}
-      else{const n=Math.min(o0-1,tlSnapF(i0+d,ev,[L])),dd=n-i0;tlShift(L,-dd);L.in=i0;for(const o of later)tlShift(o,-dd)}},'ripple edit');return true}
+      else{const n=Math.min(o0-1,tlSnapF(i0+d,ev,[L])),dd=n-i0;trimStart(L,n);tlShift(L,-dd);for(const o of later)tlShift(o,-dd)}},'ripple edit');return true}
   if(tlTool==='roll'){const edge=nearEdge(L,e.clientX),A=edge==='out'?L:on.find(o=>o.out===L.in),B=edge==='out'?on.find(o=>o.in===L.out):L;
     if(!A||!B){tlTrim(e,L,edge);return true} // no neighbour on that side: a plain trim
-    const e0=A.out;tlToolDrag(e,[A,B],(d,ev)=>{const n=Math.min(B.out-1,Math.max(A.in+1,tlSnapF(e0+d,ev,[A,B])));A.out=n;B.in=n},'rolling edit');return true}
+    const e0=A.out;tlToolDrag(e,[A,B],(d,ev)=>{const n=Math.min(B.out-1,Math.max(A.in+1,tlSnapF(e0+d,ev,[A,B])));A.out=n;trimStart(B,n)},'rolling edit');return true}
   if(tlTool==='slide'){const A=on.find(o=>o.out===L.in),B=on.find(o=>o.in===L.out),i0=L.in,o0=L.out;
     const lo=A?A.in+1-i0:Math.max(0,...on.filter(o=>o.out<=i0).map(o=>o.out))-i0,hi=B?B.out-1-o0:Math.min(Infinity,...on.filter(o=>o.in>=o0).map(o=>o.in))-o0;
-    tlToolDrag(e,[L,A,B].filter(Boolean),(d,ev)=>{d=Math.max(lo,Math.min(hi,tlSnapF(i0+d,ev,[L,A,B].filter(Boolean))-i0));tlShift(L,d);if(A)A.out=L.in;if(B)B.in=L.out},'slide');return true}
+    tlToolDrag(e,[L,A,B].filter(Boolean),(d,ev)=>{d=Math.max(lo,Math.min(hi,tlSnapF(i0+d,ev,[L,A,B].filter(Boolean))-i0));tlShift(L,d);if(A)A.out=L.in;if(B)trimStart(B,L.out)},'slide');return true}
   return false}
 // Razor: a cut line shows where the click will cut (Shift = through every track)
 const tlCut=el('div','tl-cut');document.body.append(tlCut);

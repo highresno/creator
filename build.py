@@ -18,4 +18,5 @@ for name in os.listdir(os.path.join(ROOT, 'assets')):
 os.makedirs(os.path.join(DIST, 'shared'), exist_ok=True)
 for f in ('tokens.css', 'components.css'):
   shutil.copy2(os.path.join(ROOT, 'shared', f), os.path.join(DIST, 'shared', f))
-subprocess.run([sys.executable, os.path.join(ROOT, 'shared/check-tokens.py'), os.path.join(DIST, 'index.html')], check=True)
+subprocess.run([sys.executable, os.path.join(ROOT, 'shared/check-tokens.py'), os.path.join(DIST, 'index.html'),
+                os.path.join(DIST, 'shared', 'components.css')], check=True)

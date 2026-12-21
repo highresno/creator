@@ -48,6 +48,7 @@ function lySource(L){if(L.kind==='Solid')lySolidPaint(L);else upload(L,lyCanvas(
 function lyName(kind){let n=1;const base=LY_KINDS[kind].name;while(layers.some(o=>o.name===base+' '+n))n++;return base+' '+n}
 function lyNew(kind){
   if(typeof compEnsure==='function')compEnsure({w:comp.w,h:comp.h,video:null}); // no comp yet: one with the default size
+  const tracksBefore=JSON.stringify(tlTrk);
   const before=[...layers],sb=[...selSet],mods=[],a=comp.rs||0,b=comp.re!=null?comp.re+1:comp.dur;
   const s=sel&&sel!==comp&&layers.includes(sel)?sel:null;let tr;
   if(s){tr=s.track+1;if(!trackFree(tr,a,b,null)){ // right above the selected layer: make room by lifting the tracks above
@@ -58,7 +59,7 @@ function lyNew(kind){
   const L=addLayer(lyName(kind),lyCanvas(1,1,null),w,h,(comp.w-w)/2,(comp.h-h)/2);
   L.kind=kind;L.track=tr;L.in=a;L.out=b;L.srcRef={ly:LY_KINDS[kind].id};L.colorAuto=true;
   if(kind==='Solid')L.solid=lySolidLast();
-  lySource(L);tlSort();selList([L]);pushStruct(before,sb,mods,'new '+LY_KINDS[kind].name.toLowerCase());afterLayerEdit()}
+  lySource(L);tlSort();selList([L]);pushStruct(before,sb,mods,'new '+LY_KINDS[kind].name.toLowerCase(),tracksBefore);afterLayerEdit()}
 // Solid colour: one row in the Layer block, the one colour picker (Magnus); clicking the solid's thumbnail in the Properties head opens it too
 function lyPickSolid(L,anchor,show){if(!window.CreatePicker)return;const from=L.solid;const paint=hex=>{L.solid=hex;show&&show(hex);lySolidPaint(L);if(sel===L&&typeof drawThumb==='function')drawThumb(L)};
   CreatePicker.open({anchor,hex:L.solid,title:'Solid colour',onChange:paint,

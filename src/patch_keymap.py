@@ -6,9 +6,6 @@ cjs=rep(cjs,"'use strict';\n{\n","'use strict';\n{\naddEventListener('keydown',e
 cjs=rep(cjs,"const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&","const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&!L.muted&&")
 # Num / on effects: only the soloed effects of a layer render
 cjs=rep(cjs,"const list=(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect]);","const list=(L.preview||L.effects).filter(e=>e.enabled&&kmFxOn(L,e)&&RENDERERS[e.effect]);")
-# nodes: a muted node (or one outside the solo) passes its first input through
-# (the bypass line itself now lives in effectnodes.js ngRender)
-cjs=rep(cjs,"var ngKey=e=>{const g=ngOf(e);return g?JSON.stringify([g.nodes,g.inputs,ngLayerSig(e,g)]):''};","var ngKey=e=>{const g=ngOf(e);return g?JSON.stringify([g.nodes,g.inputs,ngLayerSig(e,g),[...kmNgSolo].filter(k=>k.startsWith(g.id+':'))]):''};")
 # the dashed solo frame also goes round Properties / Nodes while an effect or node is soloed
 cjs=rep(cjs,"function tlSoloFrame(){const want=new Set();","function tlSoloFrame(){const want=new Set(kmSoloAreas());")
 # Settings > Keys is wide
@@ -21,6 +18,5 @@ cjs=rep(cjs,"      b.addEventListener('click',ev=>runItem(it,ev));","      b.add
 cjs=rep(cjs,"function runItem(it,ev){\n  if(it.disabled){toast(it.disabled);return}","function runItem(it,ev){\n  if(it.disabled){toast(it.disabled);return}\n  kmRecent(it);")
 # one key per action: the layout menu shows Tab for maximize (Alt+Space dropped)
 ljs=rep(ljs,"hint:'Alt Space', act:() => toggleMax(id)","hint:'Tab', act:() => toggleMax(id)")
-_k=cjs.rindex('\n}')
-cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'keymap.js')).read()+cjs[_k:]
+cjs = append_canvas_script(cjs, 'keymap.js')
 ccss+='\n'+open(os.path.join(HERE,'keymap.css')).read()
