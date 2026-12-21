@@ -1,0 +1,50 @@
+/* Effect Nodes (effectnodes.js): the graph dropdown in Properties and the Nodes panel */
+.ngpick{display:flex;align-items:center;gap:var(--space-1);margin-bottom:var(--space-2)}
+.ngsel{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);height:var(--control-h);padding:0 var(--space-2);
+  background:var(--surface-raised);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control);color:var(--text);font-size:var(--text-sm)}
+.ngsel .ngn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngsel svg{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);color:var(--text-muted);flex:none}
+.ngusers{height:var(--control-h);min-width:var(--control-h);padding:0 var(--space-2);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control);
+  background:var(--surface-raised);color:var(--text);font:var(--num-font)}
+.ngusers:hover{border-color:var(--accent-edge);color:var(--accent)}
+.ngdrop{padding:var(--space-1);display:flex;flex-direction:column;gap:var(--space-1)}
+.ngdrop .ngq{height:var(--control-h);padding:0 var(--space-2);background:var(--surface-raised);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control);color:var(--text);font-size:var(--text-sm);outline:none}
+.ngdrop .ngq:focus{border-color:var(--accent)}
+.ngdrop .ngl{display:flex;flex-direction:column;max-height:calc(var(--control-h) * 10);overflow:auto}
+.ngdrop .mi{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.ngdrop .mi svg{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);color:var(--accent)}
+.prow.own .plabel{color:var(--text)}
+#nodesHost{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) var(--ng-side-w);background:var(--canvas-board);--ng-side-w:200px;--ng-node-w:188px;user-select:none}
+#nodesHost.noside{grid-template-columns:minmax(0,1fr) 0}
+#nodesHost.noside .ng-side{display:none}
+.ng-view{position:relative;overflow:hidden;min-width:0}
+.ng-world{position:absolute;left:0;top:0;transform-origin:0 0}
+.ng-links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.ng-links path{fill:none;stroke:var(--text-muted);stroke-width:1.5}
+.ng-links path.live{stroke:var(--accent);stroke-dasharray:var(--zero-dash) var(--zero-dash)}
+.ng-node{position:absolute;width:var(--ng-node-w);background:var(--surface);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-panel);padding-bottom:var(--space-1)}
+.ng-node.sel{border-color:var(--accent)}
+.ng-node.io{width:calc(var(--ng-node-w) * .6)}
+.ng-hd{display:flex;align-items:center;gap:var(--space-2);height:var(--stack-row-h);padding:0 var(--space-2);border-bottom:var(--hairline) solid var(--border);cursor:grab;position:relative;font-size:var(--text-sm);color:var(--text)}
+.ng-node.sel .ng-hd{color:var(--accent)}
+.ng-ico{display:grid;place-items:center;color:var(--text-muted)}
+.ng-ico svg{width:var(--icon);height:var(--icon)}
+.ng-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ng-sock{position:absolute;width:var(--tl-key,9px);height:var(--tl-key,9px);border-radius:var(--radius-pill);background:var(--surface-overlay);border:var(--hairline) solid var(--text-muted);cursor:crosshair}
+.ng-sock:hover{border-color:var(--accent);background:var(--accent)}
+.ng-sock.out{right:calc(var(--tl-key,9px) / -2);top:50%;transform:translateY(-50%)}
+.ng-in{position:relative;display:flex;align-items:center;height:var(--stack-row-h);padding:0 var(--space-3);font-size:var(--text-xs);color:var(--text-muted)}
+.ng-sock.in{left:calc(var(--tl-key,9px) / -2);top:50%;transform:translateY(-50%)}
+.ng-node .prow{grid-template-columns:auto minmax(0,1fr);padding:0 var(--space-2)}
+.ng-node .prow.ng-x .plabel{color:var(--accent)}
+.ng-side{border-left:var(--hairline) solid var(--border);background:var(--surface);overflow:auto;min-width:0}
+.ng-sh{font-size:var(--text-sm);font-weight:500;color:var(--text);padding:var(--space-2)}
+.ng-inrow{display:flex;align-items:center;gap:var(--space-2);height:var(--stack-row-h);padding:0 var(--space-2);font-size:var(--text-sm);color:var(--text);cursor:grab}
+.ng-inrow:hover{background:var(--surface-raised)}
+.ng-inn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ng-ins-src{color:var(--text-muted);font-size:var(--text-xs)}
+.ng-ren{flex:1;min-width:0;height:var(--stack-row-h);background:var(--surface-raised);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);color:var(--text);font-size:var(--text-sm);padding:0 var(--space-1);outline:none}
+#nodesHost button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+#nodesHost .dd{font-size:var(--text-sm);font-weight:500}
+.ng-head{display:flex;align-items:baseline;gap:var(--space-2);padding:0 var(--space-2);font-size:var(--text-sm);color:var(--text);white-space:nowrap;user-select:none}
+.ng-head span{color:var(--text-muted)}
