@@ -434,6 +434,7 @@ function ngFrame(){const t=ngTarget();if(!t||!t.g.nodes.length)return;const ns=[
 // adding nodes: search only (Magnus). Over the Nodes panel an effect picked in search becomes a node at the pointer.
 // With a node selected the new one goes right after it; put on a noodle it goes into that noodle (nodetools.js).
 function ngAddNode(type,num){const t=ngTarget();if(!t){toast('No Effect Nodes');return}
+  const vr=ngView.getBoundingClientRect();if(ngView.isConnected&&vr.width&&lastPtr[0]>=vr.left&&lastPtr[0]<=vr.right&&lastPtr[1]>=vr.top&&lastPtr[1]<=vr.bottom){ngGrabNew(t.g,type,num);return} // pointer over the panel: the node follows it (Magnus)
   const r=ngView.getBoundingClientRect(),px=Math.min(Math.max(lastPtr[0],r.left+40),r.right-NG_W),py=Math.min(Math.max(lastPtr[1],r.top+40),r.bottom-80);
   ngEdit('add node',g=>{const n=ngNewNode(g,type,Math.round((px-r.left-ngCam.x)/ngCam.z),Math.round((py-r.top-ngCam.y)/ngCam.z));ngSel=new Set([n.id]);const mp=EFFECTS[type]&&EFFECTS[type].main&&nodeParams(n).find(q=>q.id===EFFECTS[type].main);if(mp&&num!=null)n.values[mp.id]=clamp(num,mp.min,mp.hardMax); // "blur 80" in search
     if(type==='frame'||type==='inputs')return;
@@ -442,6 +443,21 @@ function ngAddNode(type,num){const t=ngTarget();if(!t){toast('No Effect Nodes');
       for(const o of g.nodes)if(o!==n)for(const kk in o.inp)if(o.inp[kk]===prev.id)o.inp[kk]=n.id;
       n.inp[k]=prev.id;n.x=ngGridUp(prev.x+ngWOf(prev)+60);ngDraw(true);n.y=ngFeedY(g,prev.id,n,'in',k);ngMakeRoom(g,n);return}
     ngDraw(true);const hot=ngCanInsert(g,n)&&ngLinkAt(g,[n.x+20,n.y+12],n);if(hot)ngInsert(g,n,hot)})}
+// a node from search follows the pointer (Blender grab): a noodle under it lights up, a click places it (on the noodle = inserted), Esc or right-click = no node
+function ngGrabNew(g,type,num){const before=JSON.stringify(g),w=ngWorldAt({clientX:lastPtr[0],clientY:lastPtr[1]});
+  const n=ngNewNode(g,type,w[0]-24,w[1]-14);const mp=EFFECTS[type]&&EFFECTS[type].main&&nodeParams(n).find(q=>q.id===EFFECTS[type].main);if(mp&&num!=null)n.values[mp.id]=clamp(num,mp.min,mp.hardMax);
+  ngSel=new Set([n.id]);ngDraw(true);ngDragging=true;const x0=lastPtr[0],y0=lastPtr[1],can=ngCanInsert(g,n);let apply=ngMovePlan(n,[n]);
+  const ctl=new AbortController(),o={capture:true,signal:ctl.signal};
+  const hot=e=>{if(!can)return;ngHot?.path.classList.remove('hot');ngHot=ngLinkAt(g,ngWorldAt(e),n);ngHot?.path.classList.add('hot')};
+  const stop=ok=>{ctl.abort();opCancel=null;ngDragging=false;const h=ngHot;ngHot=null;
+    if(!ok){g.nodes.splice(g.nodes.indexOf(n),1);ngSel.clear();ngDraw(true);return}
+    if(h)ngInsert(g,n,h);ngRecord(g,before,h?'insert node':'add node');dirty=true;panelBuild();ngDraw(true)};
+  opCancel=()=>stop(false);
+  addEventListener('pointermove',e=>{apply((e.clientX-x0)/ngCam.z,(e.clientY-y0)/ngCam.z);hot(e)},o);
+  addEventListener('pointerdown',e=>{e.preventDefault();e.stopImmediatePropagation();if(e.button===0)stop(ngTarget()?.g===g);else{if(e.button===2){ngEatMenu=true;setTimeout(()=>{ngEatMenu=false},400)}stop(false)}},o);
+  addEventListener('contextmenu',e=>{e.preventDefault();e.stopImmediatePropagation()},o);
+  addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stop(false)}},o);
+  addEventListener('blur',()=>stop(false),o)}
 var ngSelPrev=new Set(),ngSearchOver=false;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='Space'&&!e.repeat){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);ngSearchOver=!!(at&&at.closest('#nodesHost'));ngSelPrev=new Set(ngSel)}},true);
 function ngSearchHook(it){if(!ngSearchOver||it.kind!=='effect'||!NODE_TYPES[it.id])return false;ngAddNode(it.id,it.num);return true}
