@@ -666,3 +666,8 @@ addEventListener('pointermove',e=>{if(e.button===2&&(e.buttons&2))opRightPress(e
 const opRelease=e=>{if(e.button===2&&opEatMenu)setTimeout(()=>{opEatMenu=false},250)}; // Windows opens the menu on release
 addEventListener('mouseup',opRelease,true);addEventListener('pointerup',opRelease,true);
 addEventListener('contextmenu',e=>{if(opEatMenu||performance.now()-opCancelAt<800||(e.buttons&5)){e.preventDefault();e.stopImmediatePropagation()}},true);
+// I over a value row in the timeline keys that value, the same as over the value in Properties (Magnus)
+{const tlRowKey=e=>{const n=e.target.closest&&e.target.closest('.tl-name.sub[data-g]');if(!n)return null;const g=n.dataset.g;if(!g||g.startsWith('grp:')||g.startsWith('exp:'))return null;
+  const L=layers.find(x=>x.uid===n.dataset.uid);return L?()=>keyGroup(L,g,true):null};
+  names.addEventListener('pointerover',e=>{const k=tlRowKey(e);if(k)hoverKey=k});
+  names.addEventListener('pointerout',e=>{if(tlRowKey(e)&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.tl-name.sub[data-g]')))hoverKey=null})}
