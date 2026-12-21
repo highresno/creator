@@ -13,7 +13,7 @@
   --p-grey-5:#26262C; --p-grey-6:#2B2B30; --p-grey-7:#2E2E35; --p-grey-8:#34343B; --p-grey-9:#4A4A52;
   --p-grey-10:#78787E; --p-grey-11:#9696A2; --p-grey-12:#C8C8D0; --p-grey-13:#EEEEF2; --p-white:#FFFFFF; --p-ink:#111111;
   --p-violet:#B9A5F6; --p-violet-ink:#14121C;
-  --p-role-yellow:#E8C547; --p-role-red:#D9534F;
+  --p-role-yellow:#E8C547; --p-role-red:#D9534F; --p-role-driver:#7A62C9;
   --p-green:#3DD6A6; --p-amber:#F2B84B; --p-orange:#FF8F66; --p-blue:#6CB8F0;
   /* radius scale */
   --p-r-0:0; --p-r-1:2px; --p-r-2:3px; --p-r-3:6px; --p-r-4:8px; --p-r-5:12px; --p-r-pill:999px;
@@ -53,6 +53,9 @@
   --brand:var(--accent);
   --key:var(--p-role-yellow);        /* keyframes, and a value that has a key on this frame */
   --record:var(--p-role-red);        /* auto keying on */
+  --driver:var(--p-role-driver);     /* copy drivers: a darker purple than the accent (Magnus 2026-12-21) */
+  --driver-fill:45%;                 /* share of --driver in a driven (locked) field */
+  --driver-dot:5px;                  /* the dot on a master field */
   --track-color-fill:12%;            /* how much of a track's colour tints its background */
   --track-color-sub-fill:6%;        /* the same tint, faded, on the track's keyframe rows */
   --zero-line:var(--p-role-red);     /* timeline: dashed line at 0 s */

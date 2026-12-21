@@ -14,6 +14,9 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'track.hidden':'View','track.colour':'PaintBoard','comp.switch':'Layers01','comp.new':'AddSquare','track.locked':'SquareLock02','track.pin':'Pin',
  'media.bins':'SidebarLeft','media.details':'SidebarRight','media.grid':'GridView','media.list':'ListView',
  'effect.gaussian_blur':'Blur','effect.effect_nodes':'WorkflowSquare01','nodes.add_blend':'Blend','nodes.add_gaussian_blur':'Blur','nodes.expose':'Plug01','nodes.':'WorkflowSquare01','effect.curves':'EaseCurveControlPoints','effect.gradient_map':'Colors','effect.map_range':'SlidersHorizontal','nodes.add_curves':'EaseCurveControlPoints','nodes.add_gradient_map':'Colors','nodes.add_map_range':'SlidersHorizontal','effect.':'MagicWand01',
+ 'layer.new_adjustment':'Contrast','layer.new_empty':'Crosshair','layer.new_solid':'PaintBucket','layer.parent':'Link01','layer.clear_parent':'Unlink01',
+ 'value.copy_value':'Copy01','value.paste_driver':'Link04','value.remove_driver':'Unlink04','value.select_driven':'Target03',
+ 'media.adjustment':'Contrast','media.empty':'Crosshair','media.solid':'PaintBucket',
  'media.video':'Video01','media.sequence':'FilmRoll01','media.image':'Image01','media.audio':'MusicNote01','media.comp':'Layers01','media.shape':'Shapes',
 };
 const svg=n=>{const d=m[n+'Icon'];if(!d)throw new Error('missing '+n);return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d.map(([t,a])=>'<'+t+' '+Object.entries(a).filter(([k])=>!/^(key|stroke|strokeWidth|strokeLinecap|strokeLinejoin)$/.test(k)).map(([k,v])=>k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+v+'"').join(' ')+'/>').join('')+'</svg>'};
