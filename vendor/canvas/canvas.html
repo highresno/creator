@@ -112,10 +112,6 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .fx.collapsed .fxbody{display:none}
 .rowgap{height:var(--space-3)}
 .subhead{height:26px;display:flex;align-items:flex-end;padding:0 var(--space-2) var(--space-1) 28px;color:var(--text-muted);font-size:var(--text-xs);line-height:14px}
-.adv{display:flex;align-items:center;gap:var(--space-2);height:var(--control-h);padding:0 var(--space-2);border-radius:var(--radius-control);color:var(--text-muted);font-size:var(--text-sm);width:100%}
-.adv:hover{color:var(--text);background:var(--surface-raised)}
-.adv .chev{transition:transform var(--duration-standard) var(--easing-out);transform:rotate(-90deg)}
-.adv[aria-expanded=true] .chev{transform:none}
 /* a parameter row: keyframe marker + label + control(s); the same for transform and effects */
 .prow{display:grid;grid-template-columns:minmax(0,1fr) var(--param-w);align-items:center;gap:var(--space-2);height:var(--tile);padding:0 var(--space-2) 0 var(--space-3);
   border-radius:0;background:var(--surface-raised);transition:background var(--duration-micro) var(--easing-out)} /* square rows (Magnus) */
@@ -306,7 +302,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:var(--control-h)}
 
 
 <div id="compbar" role="toolbar" aria-label="Comp view options">
-  <button class="c-iconbtn" id="searchbtn" aria-label="Search (Ctrl+K)" data-tip="Search effects, presets and commands (Ctrl+K)"><svg viewBox="0 0 24 24"><path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/></svg></button>
+  <button class="c-iconbtn" id="searchbtn" aria-label="Search (Ctrl+K)" data-tip="Search effects and commands (Ctrl+K)"><svg viewBox="0 0 24 24"><path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/></svg></button>
   <button class="c-iconbtn" id="rulerbtn" aria-pressed="false" aria-label="Rulers (Ctrl+R)" data-tip="Rulers (Ctrl+R)"><svg viewBox="0 0 24 24"><path d="M17.5 10.5L19.5 12.5M14 14L16 16M10.5 17.5L12.5 19.5"/><path d="M10.5355 4.67767C11.9002 3.31296 12.5826 2.6306 13.3438 2.3153C14.3587 1.8949 15.4991 1.8949 16.5141 2.3153C17.2753 2.6306 17.9576 3.31296 19.3223 4.67767C20.687 6.04238 21.3694 6.72474 21.6847 7.48594C22.1051 8.50088 22.1051 9.64126 21.6847 10.6562C21.3694 11.4174 20.687 12.0998 19.3223 13.4645L13.4645 19.3223C12.0998 20.687 11.4174 21.3694 10.6562 21.6847C9.64126 22.1051 8.50088 22.1051 7.48594 21.6847C6.72474 21.3694 6.04238 20.687 4.67767 19.3223C3.31296 17.9576 2.6306 17.2753 2.3153 16.5141C1.8949 15.4991 1.8949 14.3587 2.3153 13.3438C2.6306 12.5826 3.31296 11.9002 4.67767 10.5355L10.5355 4.67767Z"/></svg></button>
   <button class="c-iconbtn" id="outlinebtn" aria-pressed="true" aria-label="Layer outlines (Ctrl+Shift+H)" data-tip="Layer outlines (Ctrl+Shift+H)"><svg viewBox="0 0 24 24"><path d="M6 4H10M4 10V6M12 6V10M6 12H10M14 12H18M20 14V18M12 14V18M14 20H18"/></svg></button>
   <button class="c-iconbtn" id="guidebtn" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-controls="guidemenu" aria-label="Guides" data-tip="Guides (Ctrl+click picks several)"><svg viewBox="0 0 24 24"><path d="M9.00034 3.50019V20.5311M15.0003 3.03125V20.5311M20.5 15L3.5 15M20.5 9L3.5 9.00004"/><path d="M4.31802 19.682C5.63604 21 7.75736 21 12 21C16.2426 21 18.364 21 19.682 19.682C21 18.364 21 16.2426 21 12C21 7.75736 21 5.63604 19.682 4.31802C18.364 3 16.2426 3 12 3C7.75736 3 5.63604 3 4.31802 4.31802C3 5.63604 3 7.75736 3 12C3 16.2426 3 18.364 4.31802 19.682Z"/></svg></button>
@@ -376,10 +372,10 @@ void main(){
 // pass 2: one quad per layer, bottom to top, with its own transform (anchor in layer px)
 const L_VS=`#version 300 es
 in vec2 p; // 0..1 unit quad
-uniform vec2 res, origin, size, pos, scl, pad, anc; uniform float zoom; uniform vec2 rot; // rot = (cos, sin)
+uniform vec2 res, origin, size, pos, scl, pad, anc, grow; uniform float zoom; uniform vec2 rot; // rot = (cos, sin); grow = layer px the effects reach past the layer
 out vec2 vUV; out vec2 vW;
 void main(){
-  vec2 uv=mix(-pad,size+pad,p);            // one screen px of margin for the soft edge
+  vec2 uv=mix(-pad-grow,size+pad+grow,p);            // one screen px of margin for the soft edge
   vec2 l=(uv-anc)*scl;
   vec2 w=pos+vec2(l.x*rot.x-l.y*rot.y,l.x*rot.y+l.y*rot.x);
   vec2 s=origin+w*zoom;
@@ -389,17 +385,17 @@ void main(){
 const L_FS=`#version 300 es
 precision highp float;
 uniform sampler2D tex;
-uniform vec2 csize, size;
+uniform vec2 csize, size, grow;
 uniform float nearest, outside, grid, ezoom, op, premul; // premul: blend modes other than Normal want premultiplied colour // ezoom = screen px per source px, op = layer opacity
 uniform vec2 tscale; // texture px per layer px (below 1 when the effects ran at a lower resolution)
 in vec2 vUV; in vec2 vW;
 out vec4 o;
 void main(){
   vec2 fw=max(fwidth(vUV),vec2(1e-6));
-  vec2 e=min(vUV,size-vUV)/fw;
+  vec2 e=min(vUV+grow,size+grow-vUV)/fw;
   float cov=clamp(min(e.x,e.y)+.5,0.,1.);   // analytic edge coverage, smooth when rotated
   if(cov<=0.)discard;
-  vec4 t=(nearest>.5&&ezoom>=1.&&tscale.x>.999)?texelFetch(tex,ivec2(clamp(floor(vUV),vec2(0.),size-1.)),0):texture(tex,vUV/size);
+  vec4 t=(nearest>.5&&ezoom>=1.&&tscale.x>.999&&grow.x+grow.y==0.)?texelFetch(tex,ivec2(clamp(floor(vUV),vec2(0.),size-1.)),0):texture(tex,(vUV+grow)/(size+2.*grow));
   t.a*=cov*op;
   bool inComp=all(greaterThanEqual(vW,vec2(0.)))&&all(lessThan(vW,csize));
   if(!inComp)t.a*=outside;
@@ -417,7 +413,7 @@ function program(vs,fs,names){
   const u={};for(const n of names)u[n]=gl.getUniformLocation(p,n);return{p,u,a:gl.getAttribLocation(p,'p')};
 }
 const BG=program(BG_VS,BG_FS,['res','origin','csize','zoom','dots','dpr','board','ca','cb','dotc']);
-const LP=program(L_VS,L_FS,['tex','res','origin','csize','size','pos','scl','pad','anc','rot','zoom','ezoom','nearest','outside','grid','op','tscale','premul']);
+const LP=program(L_VS,L_FS,['tex','res','origin','csize','size','pos','scl','pad','anc','rot','zoom','ezoom','nearest','outside','grid','op','tscale','premul','grow']);
 const fullQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,fullQuad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
 const unitQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);
 gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -736,7 +732,7 @@ function draw(now){
     const ez=c.zoom*Math.min(Math.abs(L.sx),Math.abs(L.sy));
     const fxOn=!!L.fxOut;
     gl.bindTexture(gl.TEXTURE_2D,fxOn?L.fxOut.tex:L.tex);
-    gl.uniform2f(LP.u.tscale,fxOn?L.fxOut.w/L.w:1,fxOn?L.fxOut.h/L.h:1);gl.uniform1f(LP.u.op,L.op);layerBlend(L.blend);
+    gl.uniform2f(LP.u.tscale,fxOn?L.fxOut.w/(L.w+2*L.fxGrow[0]):1,fxOn?L.fxOut.h/(L.h+2*L.fxGrow[1]):1);gl.uniform2f(LP.u.grow,fxOn?L.fxGrow[0]:0,fxOn?L.fxGrow[1]:0);gl.uniform1f(LP.u.op,L.op);layerBlend(L.blend);
     gl.uniform2f(LP.u.size,L.w,L.h);gl.uniform2f(LP.u.pos,L.px,L.py);gl.uniform2f(LP.u.anc,L.ax,L.ay);gl.uniform2f(LP.u.scl,L.sx,L.sy);
     gl.uniform2f(LP.u.rot,Math.cos(L.rot*D2R),Math.sin(L.rot*D2R));
     gl.uniform2f(LP.u.pad,1/(c.zoom*Math.abs(L.sx)||1),1/(c.zoom*Math.abs(L.sy)||1));
@@ -1191,9 +1187,9 @@ async function importFile(f){
 // =====================================================================
 /* 1. LABELS: every user-visible name lives here (code ids never change) */
 const LABELS={
-  'effect.gaussian_blur':'Gaussian Blur','effect.curves':'Curves','effect.noise':'Noise','effect.glow':'Glow',
-  'category.blur':'Blur','category.color':'Color','category.stylize':'Stylize',
-  'section.transform':'Transform','section.effects':'Effects','section.output':'Effect output','section.advanced':'Advanced',
+  'effect.gaussian_blur':'Gaussian Blur',
+  'category.blur':'Blur','category.color':'Color',
+  'section.transform':'Transform','section.effects':'Effects','section.output':'Effect output',
   'param.anchor':'Anchor','param.position':'Position','param.scale':'Scale','param.rotation':'Rotation','param.opacity':'Opacity',
   'param.anchor_x':'Anchor X','param.anchor_y':'Anchor Y','param.position_x':'Position X','param.position_y':'Position Y',
   'help.anchor':'The point the layer scales and rotates around, in layer pixels. Changing it keeps the layer where it is. Drag it on the canvas too.',
@@ -1205,7 +1201,8 @@ const LABELS={
   'param.amount':'Amount','param.blend':'Blend mode',
   'help.radius':'Size of the blur, in layer pixels (like AE). Drag, or click to type. Shift for fine, Ctrl to snap.',
   'help.dimensions':'Blur in both directions, or only one.',
-  'help.edges':'What the blur sees outside the layer.',
+  'help.edges':'What the blur sees outside the layer. Transparent lets the blur spread past the layer edge.',
+  'param.blur_alpha':'Blur alpha','help.blur_alpha':'Off keeps the layer\'s own edges: only the colours inside are blurred.',
   'help.linear_light':'Blur in linear light. Off blurs display values, which darkens bright edges.',
   'help.amount':'Master amount: how much of the finished effect is used. Every effect has it.',
   'help.blend':'How the finished effect is combined with the layer under it. Every effect has it.',
@@ -1217,11 +1214,9 @@ const LABELS={
   'section.comp':'Comp settings','param.comp_size':'Size','param.comp_w':'Width','param.comp_h':'Height','param.fps':'Frame rate','param.comp_dur':'Duration',
   'help.comp_size':'Width and height of the comp in pixels. The frame on the canvas follows.','help.fps':'Frames per second of the comp.',
   'enum.fps.23.976':'23.976','enum.fps.24':'24','enum.fps.25':'25','enum.fps.29.97':'29.97','enum.fps.30':'30','enum.fps.50':'50','enum.fps.59.94':'59.94','enum.fps.60':'60',
-  'preset.none':'No preset','preset.none_caption':'Default values','preset.factory':'Factory','preset.user':'Yours','preset.save':'Save as preset…',
   'cmd.view.frame_comp':'Fit the comp','cmd.view.frame_selected':'Frame the selection','cmd.view.frame_all':'Frame everything','cmd.view.actual_pixels':'100%, actual pixels',
   'cmd.view.rulers':'Rulers','cmd.view.outlines':'Layer outlines and handles','cmd.view.pixel_grid':'Pixel grid','cmd.view.dots':'Canvas dots','cmd.view.properties':'Show or hide properties',
   'cmd.file.import':'Import…','cmd.app.settings':'Settings…','cmd.edit.deselect':'Select none','cmd.edit.undo':'Undo','cmd.edit.redo':'Redo','cmd.layer.remove_all_effects':'Remove all effects',
-  'reason.curves':'Comes in the Curves prototype','reason.noise':'Not in this prototype','reason.glow':'Not in this prototype',
 };
 const lbl=k=>LABELS[k]??k;
 
@@ -1234,48 +1229,27 @@ const EFFECTS={
   gaussian_blur:{version:1,category:'blur',kind:'neighborhood',main:'radius',
     aliases:['blur','gaussian','soften','soft','defocus','smooth','fast box blur','box blur','camera blur','haze'],
     params:[
-      {id:'radius',type:'number',unit:'px',default:10,min:0,softMax:250,hardMax:1000,curve:'log',k:8,step:0.1,drag:0.5,snap:10,decimals:1,spatial:true},
+      {id:'radius',type:'number',unit:'px',default:10,min:0,softMax:250,hardMax:2000,curve:'log',k:8,step:0.1,drag:0.5,snap:10,decimals:1,spatial:true},
       {id:'dimensions',type:'enum',default:'both',options:['both','horizontal','vertical']},
       {id:'edges',type:'enum',default:'extend',options:['extend','mirror','transparent']},
+      {id:'blur_alpha',type:'bool',default:true},
       {id:'linear_light',type:'bool',default:true},
     ]},
-  curves:{version:1,category:'color',kind:'per_pixel',disabled:'reason.curves',aliases:['levels','tone','contrast','grade'],params:[]},
-  noise:{version:1,category:'stylize',kind:'per_pixel',disabled:'reason.noise',aliases:['grain','film grain'],params:[]},
-  glow:{version:1,category:'stylize',kind:'neighborhood',disabled:'reason.glow',aliases:['bloom','halation'],params:[]},
 };
 const paramsOf=id=>[...EFFECTS[id].params,...SHELL_PARAMS];
 const pdef=(effect,pid)=>paramsOf(effect).find(p=>p.id===pid);
 
-/* 3. PRESETS: a separate data layer that stores only values that differ from defaults (shared with the blur prototype) */
-const FACTORY_PRESETS=[
-  {id:'factory.soft_focus',name:'Soft focus',effect:'gaussian_blur',version:1,values:{radius:8,amount:55},exposed:['radius','amount']},
-  {id:'factory.dreamy_glow',name:'Dreamy glow',effect:'gaussian_blur',version:1,values:{radius:60,amount:70,blend:'screen'},exposed:['radius','amount']},
-  {id:'factory.heavy_defocus',name:'Heavy defocus',effect:'gaussian_blur',version:1,values:{radius:140,edges:'mirror'}},
-  {id:'factory.horizontal_streak',name:'Horizontal streak',effect:'gaussian_blur',version:1,values:{radius:220,dimensions:'horizontal',amount:80,blend:'lighten'},exposed:['radius','amount']},
-  {id:'factory.frosted_glass',name:'Frosted glass',effect:'gaussian_blur',version:1,values:{radius:28,edges:'mirror'}},
-  {id:'factory.display_space',name:'Display-space blur',effect:'gaussian_blur',version:1,values:{radius:30,linear_light:false}},
-];
-let userPresets=[];
-try{userPresets=JSON.parse(localStorage.getItem('create.proto.presets')||'[]')||[]}catch(e){}
-const savePresets=()=>{try{localStorage.setItem('create.proto.presets',JSON.stringify(userPresets))}catch(e){}};
-const allPresets=()=>[...FACTORY_PRESETS,...userPresets];
-const presetById=id=>allPresets().find(p=>p.id===id);
-
 /* 4. STATE: effects live on each layer (L.effects); the panel keeps only what is open and which effect is selected */
 const P={selected:null,open:{transform:true,effects:true}};
 let fxN=1,panelFor,fxFocus=false;
-function newInstance(effect,presetId){
-  const inst={uid:'fx'+(fxN++),effect,version:EFFECTS[effect].version,enabled:true,preset:null,values:{},exposed:[],ui:{collapsed:false,advanced:false}};
-  for(const p of paramsOf(effect))inst.values[p.id]=p.default;
-  if(presetId)setPreset(inst,presetId);
+// no presets (Magnus 2026-12-21: presets are the old model; Effect Nodes graphs are how a setup is reused)
+function newInstance(effect){
+  const inst={uid:'fx'+(fxN++),effect,version:EFFECTS[effect].version,enabled:true,values:{},ui:{collapsed:false}};
+  resetValues(inst);
   return inst;
 }
-function setPreset(inst,presetId){
-  const pr=presetId?presetById(presetId):null;
-  for(const p of paramsOf(inst.effect))inst.values[p.id]=pr&&p.id in pr.values?pr.values[p.id]:p.default;
-  inst.preset=pr?pr.id:null;inst.exposed=pr&&pr.exposed?[...pr.exposed]:[];
-}
-const baseOf=(inst,p)=>{const pr=inst.preset&&presetById(inst.preset);return pr&&p.id in pr.values?pr.values[p.id]:p.default};
+function resetValues(inst){for(const p of paramsOf(inst.effect))inst.values[p.id]=EFFECTS[inst.effect].init?EFFECTS[inst.effect].init(p):JSON.parse(JSON.stringify(p.default))}
+const baseOf=(inst,p)=>p.default;
 const eq=(a,b)=>typeof a==='number'?Math.abs(a-b)<1e-6:a===b;
 const isModified=inst=>paramsOf(inst.effect).some(p=>!eq(inst.values[p.id],baseOf(inst,p)));
 const findFx=uid=>sel&&sel.effects.find(e=>e.uid===uid);
@@ -1333,16 +1307,25 @@ const FX_HEAD='#version 300 es\nprecision highp float;in vec2 uv;out vec4 o;\n'+
   'vec3 toLin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}\n'+
   'vec3 toSrgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}\n';
 const FX_FS={
-  decode:'uniform sampler2D u_t;void main(){vec4 c=texture(u_t,uv);o=vec4(toLin(c.rgb)*c.a,c.a);}',
+  // the layer into the effect buffer, with a transparent margin when the effects grow it (u_rect = layer in uv)
+  decode:'uniform sampler2D u_t;uniform vec4 u_rect;void main(){vec2 p=(uv-u_rect.xy)/(u_rect.zw-u_rect.xy);if(p.x<0.||p.y<0.||p.x>1.||p.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,p);o=vec4(toLin(c.rgb)*c.a,c.a);}',
   copy:'uniform sampler2D u_t;void main(){o=texture(u_t,uv);}',
-  blur:`uniform sampler2D u_t;uniform vec2 u_dir;uniform float u_sigma;uniform int u_edge;uniform int u_perc;
+  // one separable pass. u_rect = the layer inside the (maybe grown) buffer, in uv; u_half = half a texel, in uv.
+  // Extend / Mirror read only inside the layer and leave what is outside it alone; Transparent reads 0 past the buffer.
+  blur:`uniform sampler2D u_t;uniform vec2 u_dir;uniform float u_sigma;uniform int u_edge;uniform int u_perc;uniform vec4 u_rect;uniform vec2 u_half;
     vec4 samp(vec2 p){
       if(u_edge==2){if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)return vec4(0);}
-      else if(u_edge==1){p=1.-abs(1.-mod(p,2.));}
+      else{vec2 lo=u_rect.xy,sz=u_rect.zw-u_rect.xy;
+        if(u_edge==1){vec2 q=(p-lo)/sz;q=1.-abs(1.-mod(q,2.));p=lo+q*sz;}
+        p=clamp(p,lo+u_half,u_rect.zw-u_half);}
       vec4 c=texture(u_t,p);if(u_perc==1)c.rgb=pow(max(c.rgb,0.),vec3(1./2.2));return c;}
-    void main(){int r=int(ceil(u_sigma*3.));float tw=0.;vec4 a=vec4(0);
-      for(int i=-r;i<=r;i++){float f=float(i);float w=exp(-f*f/(2.*u_sigma*u_sigma));a+=samp(uv+u_dir*f)*w;tw+=w;}
+    void main(){
+      if(u_edge!=2&&(uv.x<u_rect.x||uv.y<u_rect.y||uv.x>u_rect.z||uv.y>u_rect.w)){o=texture(u_t,uv);return;}
+      int r=int(ceil(u_sigma*3.5));float tw=0.;vec4 a=vec4(0);float k=-.5/(u_sigma*u_sigma);
+      for(int i=-r;i<=r;i++){float f=float(i);float w=exp(f*f*k);a+=samp(uv+u_dir*f)*w;tw+=w;}
       a/=tw;if(u_perc==1)a.rgb=pow(max(a.rgb,0.),vec3(2.2));o=a;}`,
+  // Blur alpha off: the blurred colour inside the layer's own alpha
+  keepa:`uniform sampler2D u_in;uniform sampler2D u_b;void main(){vec4 a=texture(u_in,uv),b=texture(u_b,uv);o=vec4(b.a>0.?b.rgb/b.a*a.a:vec3(0),a.a);}`,
   shell:`uniform sampler2D u_in;uniform sampler2D u_b;uniform float u_amount;uniform int u_blend;
     vec3 g(vec3 c){return pow(clamp(c,0.,1.),vec3(1./2.2));} vec3 lg(vec3 c){return pow(max(c,0.),vec3(2.2));}
     void main(){vec4 a=texture(u_in,uv),b=texture(u_b,uv);vec4 r;
@@ -1388,47 +1371,58 @@ function pass(name,dst,uni){
   for(const [k,v] of Object.entries(uni)){
     const loc=pr.u[k]??(pr.u[k]=gl.getUniformLocation(pr.p,k));
     if(v instanceof WebGLTexture){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,v);gl.uniform1i(loc,unit++)}
-    else if(Array.isArray(v))gl.uniform2f(loc,v[0],v[1]);
+    else if(Array.isArray(v))v.length===4?gl.uniform4f(loc,v[0],v[1],v[2],v[3]):gl.uniform2f(loc,v[0],v[1]);
     else if(typeof v==='object')gl.uniform1i(loc,v.i);
     else gl.uniform1f(loc,v);
   }
   gl.drawArrays(gl.TRIANGLES,0,3);
 }
+// Gaussian Blur (Magnus 2026-12-21: the best version). Exact separable Gaussian up to sigma 6 px; above that the image is
+// halved (2x2 box) until the rest is small, and the blur that halving already did is taken off the remaining sigma, so the
+// look stays the same and animating the radius does not jump between levels. Radius = 3 sigma, in layer pixels.
+const BLUR_T=6;
 function gaussianBlur(inT,e,w0,h0,outKey,res){
   const v=e.values,amount=v.amount/100,sigma=v.radius*res/3; // radius is in layer px; res = processed px per layer px
-  if(amount<=0)return inT;
+  if(amount<=0||sigma<0.15)return inT;
   const hx=v.dimensions!=='vertical',vy=v.dimensions!=='horizontal';
-  const lvl=s=>Math.max(0,Math.ceil(Math.log2(s/4)));
+  const lvl=s=>Math.max(0,Math.ceil(Math.log2(s/BLUR_T)));
   const kx=hx?lvl(sigma):0,ky=vy?lvl(sigma):0;
   let src=inT,w=w0,hh=h0;
   for(let i=0;i<Math.max(kx,ky);i++){
     if(i<kx)w=Math.max(1,Math.ceil(w/2));if(i<ky)hh=Math.max(1,Math.ceil(hh/2));
     const d=target(`d${w}x${hh}`,w,hh);pass('copy',d,{u_t:src.tex});src=d;
   }
-  const edge={i:{extend:0,mirror:1,transparent:2}[v.edges]},perc={i:v.linear_light?0:1};
-  if(sigma>=0.2){
-    if(hx){const d=target('bh',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[1/w,0],u_sigma:sigma/2**kx,u_edge:edge,u_perc:perc});src=d}
-    if(vy){const d=target('bv',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[0,1/hh],u_sigma:sigma/2**ky,u_edge:edge,u_perc:perc});src=d}
-  }
+  // what the halving (boxes) and the bilinear upscale already blurred, in full-res px²; the rest is the pass's sigma
+  const pre=k=>k?.25*(4**k-1)/3+4**k/6:0,rest=k=>Math.sqrt(Math.max(.04,sigma*sigma-pre(k)))/2**k;
+  const edge={i:{extend:0,mirror:1,transparent:2}[v.edges]},perc={i:v.linear_light?0:1},rect=FXR.rect;
+  if(hx){const d=target('bh',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[1/w,0],u_sigma:rest(kx),u_edge:edge,u_perc:perc,u_rect:rect,u_half:[.5/w,.5/hh]});src=d}
+  if(vy){const d=target('bv',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[0,1/hh],u_sigma:rest(ky),u_edge:edge,u_perc:perc,u_rect:rect,u_half:[.5/w,.5/hh]});src=d}
+  if(v.blur_alpha===false){const d=target('ka',w0,h0);pass('keepa',d,{u_in:inT.tex,u_b:src.tex});src=d}
   const out=target(outKey,w0,h0); // the shared effect shell: blend mode + master amount, the same for every effect
   pass('shell',out,{u_in:inT.tex,u_b:src.tex,u_amount:amount,u_blend:{i:BLEND_INDEX[v.blend]}});
   return out;
 }
+// how far past the layer an effect reaches, in layer px [x, y] (only a blur with Transparent edges does)
+const FX_GROW={gaussian_blur:v=>v.edges!=='transparent'||!v.amount?[0,0]:[v.dimensions!=='vertical'?v.radius*3.5/3:0,v.dimensions!=='horizontal'?v.radius*3.5/3:0]};
+const FXR={rect:[0,0,1,1]}; // where the layer sits in the effect buffer, for the stack being rendered
 const RENDERERS={gaussian_blur:gaussianBlur};
 // renders a layer's effect stack into L.fxOut (8-bit, mipmapped) only when the stack, the resolution or the source changed
 function runEffects(L,zoom){
   const list=(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect]);
   if(!list.length||!fxInit()){L.fxOut=null;L.fxKey='';return}
+  // the buffer grows (in steps of 32 layer px, so an animated radius does not resize it every frame) when a blur spreads past the layer
+  let gx=0,gy=0;for(const e of list){const g=FX_GROW[e.effect]?FX_GROW[e.effect](e.values,e):[0,0];gx+=g[0];gy+=g[1]}
+  gx=Math.ceil(gx/32)*32;gy=Math.ceil(gy/32)*32;const GW=L.w+2*gx,GH=L.h+2*gy;
   const ez=zoom*Math.max(Math.abs(L.sx),Math.abs(L.sy));
-  const res=Math.min(1,Math.pow(2,Math.ceil(Math.log2(Math.max(ez,1/64)))),FX_MAX/Math.max(L.w,L.h));
-  const w=Math.max(1,Math.round(L.w*res)),h=Math.max(1,Math.round(L.h*res));
+  const res=Math.min(1,Math.pow(2,Math.ceil(Math.log2(Math.max(ez,1/64)))),FX_MAX/Math.max(GW,GH));
+  const w=Math.max(1,Math.round(GW*res)),h=Math.max(1,Math.round(GH*res));
   const key=JSON.stringify(list.map(e=>[e.effect,e.values]))+'|'+w+'x'+h+'|'+L.srcVer;
   if(key===L.fxKey&&L.fxOut)return;
-  L.fxKey=key;
+  L.fxKey=key;L.fxGrow=[gx,gy];FXR.rect=[gx/GW,gy/GH,1-gx/GW,1-gy/GH];
   gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   let cur=target('a',w,h),alt='b';
-  pass('decode',cur,{u_t:L.tex});
-  for(const e of list){const out=RENDERERS[e.effect](cur,e,w,h,alt,w/L.w);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
+  pass('decode',cur,{u_t:L.tex,u_rect:FXR.rect});
+  for(const e of list){const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
   if(!L.fxBuf||L.fxBuf.w!==w||L.fxBuf.h!==h){freeTarget(L.fxBuf);L.fxBuf=makeTarget(w,h,true,true)}
   pass('encode',L.fxBuf,{u_t:cur.tex});
   gl.bindTexture(gl.TEXTURE_2D,L.fxBuf.tex);gl.generateMipmap(gl.TEXTURE_2D);
@@ -1513,7 +1507,7 @@ function makeRow(label,help,ctxs,o={}){
   const kf=el('button','kf',ICON.diamond);kf.setAttribute('aria-label','Keyframe');ctxs.forEach(c=>c.kg=o.kg);
   if(o.kg){kf.dataset.tip='Keyframe (I)';kf.addEventListener('click',()=>keyGroup(sel,o.kg,!keyAt(sel,o.kg,T)))}else kf.classList.add('off');
   const lab=el('span','plabel'+(ctxs.length===1&&ctxs[0].p.type==='number'?' num':''));
-  lab.innerHTML=`<span class="dot" aria-hidden="true"></span><span></span><span class="pin" aria-label="Exposed in preset">${ICON.pin}</span>`;
+  lab.innerHTML=`<span class="dot" aria-hidden="true"></span><span></span>`;
   lab.children[1].textContent=label;lab.dataset.tip=help;
   const cs=ctxs.map(c=>CONTROLS[c.p.type](c));
   let ctl=cs[0].el;
@@ -1529,7 +1523,7 @@ function makeRow(label,help,ctxs,o={}){
   cs.forEach((c,i)=>{c.el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paramMenu(e.clientX,e.clientY,ctxs[i])});if(c.edit&&o.editKey)editors[o.editKey]=c.edit});
   row.addEventListener('contextmenu',e=>{e.preventDefault();paramMenu(e.clientX,e.clientY,ctxs[0])});
   const update=()=>{cs.forEach(c=>c.update());if(o.kg){row.classList.toggle('keyed',keyAt(sel,o.kg,T));row.classList.toggle('anim',animated(sel,o.kg));kf.classList.toggle('anim',animated(sel,o.kg))}row.classList.toggle('changed',ctxs.some(c=>!eq(c.get(),c.base())));
-    if(o.exposed)row.classList.toggle('exposed',o.exposed());if(o.act)row.classList.toggle('act',o.act());o.extra&&o.extra(cs)};
+    if(o.act)row.classList.toggle('act',o.act());o.extra&&o.extra(cs)};
   live.push(update);update();
   return row;
 }
@@ -1546,9 +1540,6 @@ function paramMenu(x,y,ctx){
     {label:'Delete keyframe',disabled:!ctx.kg||!keyAt(sel,ctx.kg,T),action:()=>ctx.kg&&keyGroup(sel,ctx.kg,false)},
     {label:'Clear keyframes',disabled:!ctx.kg||!(sel&&sel.keys&&sel.keys[ctx.kg]),action:()=>clearKeys(sel,ctx.kg)},
   ];
-  if(inst){const exposed=inst.exposed.includes(p.id);
-    items.push({label:exposed?'Remove from main controls':'Expose in preset',caption:exposed?'':'Show it on top when this effect is saved as a preset',
-      action:()=>pChange(exposed?'unexpose '+label:'expose '+label,()=>{inst.exposed=exposed?inst.exposed.filter(i=>i!==p.id):[...inst.exposed,p.id]},true)})}
   openMenu(x,y,items);
 }
 
@@ -1578,8 +1569,8 @@ function panelBuild(){
   bar.hidden=true; // no chip row any more: effects are picked as rows under the layer in the timeline (E)
   const chip=(label,on,cls,tip)=>{const c=el('button','schip'+(cls?' '+cls:''));c.textContent=label;c.setAttribute('aria-pressed',String(on));if(tip)c.dataset.tip=tip;bar.append(c);return c};
   chip(lbl('section.transform'),!P.selected).addEventListener('click',()=>showView(null));
-  sel.effects.forEach(e=>{const pr=e.preset&&presetById(e.preset); // a preset names its chip, so two blurs read apart
-    const c=chip(pr?pr.name:lbl('effect.'+e.effect),P.selected===e.uid,e.enabled?'':'off',e.enabled?'':'Turned off');
+  sel.effects.forEach(e=>{
+    const c=chip(fxName(e),P.selected===e.uid,e.enabled?'':'off',e.enabled?'':'Turned off');
     c.addEventListener('click',()=>showView(e.uid));
     c.addEventListener('contextmenu',ev=>{ev.preventDefault();showView(e.uid);effectMenu(findFx(e.uid),ev.clientX,ev.clientY)})});
   const add=el('button','schip add',ICON.plus);add.setAttribute('aria-label','Add effect');add.dataset.tip='Add effect (Ctrl+K)';bar.append(add);
@@ -1662,7 +1653,7 @@ function paramRow(inst,p){
     change:v=>pChange(label,()=>{inst.values[p.id]=v}),
     reset:()=>pChange('reset '+label,()=>{inst.values[p.id]=baseOf(inst,p)})};
   const kg=p.type==='number'?'fx.'+inst.uid+'.'+p.id:null;if(kg)fxKReg(kg,label);
-  return makeRow(label,lbl('help.'+p.id),[ctx],{exposed:()=>inst.exposed.includes(p.id),editKey:inst.uid+'.'+p.id,kg});
+  return makeRow(label,lbl('help.'+p.id),[ctx],{editKey:inst.uid+'.'+p.id,kg});
 }
 function effectBlock(e){
   const open=sel&&sel.fxExp===e.uid,def=EFFECTS[e.effect],b=el('div','fx'+(e.enabled?'':' off')+(open?'':' collapsed')+(P.selected===e.uid?' sel':''));
@@ -1674,30 +1665,15 @@ function effectBlock(e){
   pow.addEventListener('click',ev=>{ev.stopPropagation();pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true)});
   const name=el('span','fxname');name.textContent=fxName(e); // own name (rename) with the effect type small beside it (Magnus)
   if(e.name){const ty=el('span','fxtype');ty.textContent=lbl('effect.'+e.effect);name.append(ty)}
-  const chip=el('button','chip',`${ICON.bookmark}<span></span><i class="mod" aria-label="Modified"></i>`);chip.setAttribute('aria-haspopup','menu');chip.dataset.tip='Presets: hover to preview on the canvas';
-  chip.addEventListener('click',ev=>{ev.stopPropagation();presetMenu(e,chip)});
-  live.push(()=>{const pr=e.preset&&presetById(e.preset);chip.children[1].textContent=pr?pr.name:lbl('preset.none');chip.querySelector('.mod').hidden=!(pr&&isModified(e))});
   const more=el('button','mini',ICON.dots);more.setAttribute('aria-label','Effect menu');more.setAttribute('aria-haspopup','menu');
   more.addEventListener('click',ev=>{ev.stopPropagation();const r=more.getBoundingClientRect();effectMenu(e,r.right-230,r.bottom+4)});
-  hd.append(pow,name,chip); // no ⋯ (Magnus): right-click the header for the effect menu
+  hd.append(pow,name); // no ⋯ (Magnus): right-click the header for the effect menu
   hd.addEventListener('mousedown',ev=>{if(ev.button!==0||ev.target.closest('button,input'))return;fxPress(e.uid)});
   hd.addEventListener('contextmenu',ev=>{ev.preventDefault();selectFx(e.uid);effectMenu(e,ev.clientX,ev.clientY)});
   const body=el('div','fxbody'),own=def.params,shell=SHELL_PARAMS;
-  if(e.exposed.length){ // preset pattern: exposed main controls on top, everything else under Advanced
-    [...own,...shell].filter(p=>e.exposed.includes(p.id)).forEach(p=>body.append(paramRow(e,p)));
-    const adv=el('button','adv',`${ICON.chev}<span>${lbl('section.advanced')}</span>`);adv.setAttribute('aria-expanded',String(e.ui.advanced));
-    adv.addEventListener('click',()=>{e.ui.advanced=!e.ui.advanced;panelBuild()});
-    body.append(adv);
-    if(e.ui.advanced){
-      own.filter(p=>!e.exposed.includes(p.id)).forEach(p=>body.append(paramRow(e,p)));
-      const rest=shell.filter(p=>!e.exposed.includes(p.id));
-      if(rest.length){body.append(el('div','subhead',lbl('section.output')));rest.forEach(p=>body.append(paramRow(e,p)))}
-    }
-  }else{
-    own.forEach(p=>body.append(paramRow(e,p)));
-    body.append(el('div','subhead',lbl('section.output')));
-    shell.forEach(p=>body.append(paramRow(e,p)));
-  }
+  if(def.body)def.body(e,body); // an effect with its own controls (Curves graph, Effect Nodes) draws them itself
+  else own.forEach(p=>body.append(paramRow(e,p)));
+  if(!def.ownShell){body.append(el('div','subhead',lbl('section.output')));shell.forEach(p=>body.append(paramRow(e,p)))}
   b.append(hd);if(open)b.append(body);
   return b;
 }
@@ -1707,7 +1683,7 @@ function fxPick(uid,open){if(!sel)return;if(open)sel.fxExp=uid;else if(sel.fxExp
 // two presses on the same effect within 350 ms = double-click (the panel and rows rebuild between the presses, so no dblclick event)
 let fxLastPress={uid:null,t:0};
 function fxPress(uid){const now=performance.now(),dbl=fxLastPress.uid===uid&&now-fxLastPress.t<350;fxLastPress=dbl?{uid:null,t:0}:{uid,t:now};fxPick(uid,dbl)}
-const fxName=e=>e.name||(e.preset&&presetById(e.preset)?presetById(e.preset).name:lbl('effect.'+e.effect));
+const fxName=e=>e.name||lbl('effect.'+e.effect);
 function renameFx(e){const blk=document.querySelector(`.fx[data-uid="${e.uid}"] .fxname`);if(!blk)return;const f=el('input','fxren');f.value=fxName(e);f.setAttribute('aria-label','Effect name');blk.replaceWith(f);f.focus();f.select();let done=false;
   const fin=ok=>{if(done)return;done=true;const v=f.value.trim(),nv=v&&v!==lbl('effect.'+e.effect)?v:null;if(ok&&nv!==(e.name||null))pChange('rename '+lbl('effect.'+e.effect),()=>{e.name=nv},true);else panelBuild();if(typeof tlRender==='function')tlRender(true)};
   f.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')fin(true);if(ev.key==='Escape')fin(false)});f.addEventListener('blur',()=>fin(true));f.addEventListener('pointerdown',ev=>ev.stopPropagation());f.addEventListener('dblclick',ev=>ev.stopPropagation())}
@@ -1724,8 +1700,7 @@ $('props').addEventListener('pointerdown',()=>{fxFocus=true},true);
 function effectMenu(e,x,y){
   const list=sel.effects,i=list.indexOf(e),n=lbl('effect.'+e.effect);
   openMenu(x,y,[
-    {label:'Reset all values',caption:e.preset?'Back to the preset':'Back to defaults',action:()=>pChange('reset '+n,()=>setPreset(e,e.preset),true)},
-    {label:lbl('preset.save'),action:()=>savePresetDialog(e)},
+    {label:'Reset all values',action:()=>pChange('reset '+n,()=>resetValues(e),true)},
     'sep',
     {label:'Rename…',action:()=>{if(sel.fxExp!==e.uid&&P.selected!==e.uid)fxPick(e.uid,false);requestAnimationFrame(()=>renameFx(e))}},
     {label:'Duplicate',kbd:'Shift D',action:()=>duplicateFx(e.uid)},
@@ -1743,44 +1718,6 @@ function duplicateFx(uid){const e=findFx(uid);if(!e)return;const c=JSON.parse(JS
 function removeFx(uid){const e=findFx(uid);if(!e)return;const i=sel.effects.indexOf(e);
   pChange('remove '+lbl('effect.'+e.effect),()=>{sel.effects.splice(i,1);fxKeysDrop(sel,uid);P.selected=(sel.effects[i]||sel.effects[i-1]||{}).uid||null},true);
   toast('Removed '+lbl('effect.'+e.effect),true)}
-
-/* presets: hover previews live on the canvas, click applies */
-function presetMenu(e,anchor){
-  const orig=JSON.stringify({values:e.values,preset:e.preset,exposed:e.exposed});
-  const back=()=>{Object.assign(e,JSON.parse(orig));panelRefresh()};
-  const preview=pid=>{const pr=pid&&presetById(pid);for(const p of paramsOf(e.effect))e.values[p.id]=pr&&p.id in pr.values?pr.values[p.id]:p.default;panelRefresh()};
-  const apply=pid=>{back();const pr=pid&&presetById(pid);pChange(pr?'apply '+pr.name:'clear preset',()=>setPreset(e,pid),true)};
-  const item=pr=>({label:pr.name,caption:describe(e.effect,pr.values),checked:e.preset===pr.id,hover:()=>preview(pr.id),action:()=>apply(pr.id),
-    extra:pr.user?{icon:ICON.x,label:'Delete preset',run:()=>deletePreset(pr.id)}:null});
-  const mine=userPresets.filter(p=>p.effect===e.effect),r=anchor.getBoundingClientRect();
-  openMenu(r.left-60,r.bottom+4,[
-    {label:lbl('preset.none'),caption:lbl('preset.none_caption'),checked:!e.preset,hover:()=>preview(null),action:()=>apply(null)},
-    {group:lbl('preset.factory')},...FACTORY_PRESETS.filter(p=>p.effect===e.effect).map(item),
-    ...(mine.length?[{group:lbl('preset.user')},...mine.map(item)]:[]),
-    'sep',{label:lbl('preset.save'),caption:'Stores only values that differ from defaults',action:()=>{back();savePresetDialog(e)}},
-  ],{onLeave:back,onClose:chosen=>{if(!chosen)back()},width:300});
-}
-function deletePreset(id){
-  const pr=presetById(id);userPresets=userPresets.filter(p=>p.id!==id);savePresets();
-  for(const L of layers)L.effects.forEach(e=>{if(e.preset===id)e.preset=null});
-  closeMenu();panelBuild();toast('Deleted preset '+pr.name);
-}
-function savePresetDialog(e){
-  const f=el('input','field');f.value='My '+lbl('effect.'+e.effect).toLowerCase();f.setAttribute('aria-label','Preset name');
-  const vals={};for(const p of paramsOf(e.effect))if(!eq(e.values[p.id],p.default))vals[p.id]=e.values[p.id];
-  const note=el('p');note.textContent=Object.keys(vals).length?'Saves only what differs from the defaults: '+describe(e.effect,vals)+'.':'All values are at their defaults, so the preset will be empty.';
-  if(e.exposed.length)note.textContent+=' Main controls: '+e.exposed.map(i=>lbl('param.'+i)).join(', ')+'.';
-  dialog('Save preset',[note,f],[
-    {label:'Cancel'},
-    {label:'Save preset',primary:true,run:()=>{
-      const name=f.value.trim()||'Untitled preset';
-      const pr={id:'user.'+Date.now().toString(36),name,effect:e.effect,version:EFFECTS[e.effect].version,values:vals,exposed:[...e.exposed],user:true};
-      userPresets.push(pr);savePresets();
-      pChange('save preset '+name,()=>{e.preset=pr.id},true);toast('Saved preset '+name);
-    }},
-  ]);
-  setTimeout(()=>{f.focus();f.select()},30);
-}
 
 /* 9. SHARED MENU AND DIALOG */
 let menuEl=null;
@@ -1872,11 +1809,6 @@ function searchItems(q,filter){
       caption:why?why:num!=null&&main?`Adds it with ${lbl('param.'+main.id)} ${fmtNum(num,main)} ${main.unit}`:sc.alias?`Effect · matches “${sc.alias}”`:'Effect · '+lbl('category.'+def.category),
       score:sc.s+20-(def.disabled?15:0)});
   }
-  if(FX_ON)for(const pr of allPresets()){
-    const name=pr.name,sc=scoreText(text,name,[lbl('effect.'+pr.effect).toLowerCase(),'preset',...EFFECTS[pr.effect].aliases]);
-    if(!sc.s||(!text&&out.length>12))continue;
-    out.push({kind:'preset',id:pr.id,effect:pr.effect,name,icon:ICON.bookmark,disabled:noLayer,caption:noLayer||`Preset · ${lbl('effect.'+pr.effect)} · ${describe(pr.effect,pr.values)}`,score:sc.s+(text?10:-5)});
-  }
   if(filter!=='effects')for(const c of COMMANDS){if(c.hidden)continue;
     const name=c.name||lbl('cmd.'+c.id),sc=scoreText(text,name,c.aliases);if(!sc.s||!text)continue;
     out.push({kind:'command',id:c.id,name,icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,caption:'',run:c.run,score:sc.s}); // a switch that is on shows a check
@@ -1884,7 +1816,6 @@ function searchItems(q,filter){
   return out.sort((a,b)=>b.score-a.score).slice(0,14);
 }
 function instFromItem(it){
-  if(it.kind==='preset')return newInstance(it.effect,it.id);
   const inst=newInstance(it.id);
   if(it.num!=null){const p=pdef(it.id,EFFECTS[it.id].main);inst.values[p.id]=clamp(it.num,p.min,p.hardMax)}
   return inst;
@@ -1893,10 +1824,10 @@ function openSearch(filter,x,y){
   closeMenu();closeSearch();tipHide();
   const box=el('div','search c-float');box.setAttribute('role','dialog');box.setAttribute('aria-label','Search');
   box.innerHTML=`<div class="sin">${ICON.search}<input type="text" autocomplete="off" spellcheck="false" aria-label="Search"></div><div class="slist" role="listbox"></div>
-    <div class="sfoot"><span><span class="c-key">↑↓</span>Preview on canvas</span><span><span class="c-key">Enter</span>Add</span><span><span class="c-key">Alt Enter</span>Add, open all</span><span><span class="c-key">Esc</span>Cancel</span></div>`;
+    <div class="sfoot"><span><span class="c-key">↑↓</span>Preview on canvas</span><span><span class="c-key">Enter</span>Add</span><span><span class="c-key">Esc</span>Cancel</span></div>`;
   document.body.append(box);
   const inp=box.querySelector('input'),list=box.querySelector('.slist');
-  inp.placeholder=!sel?'Search commands (select a layer to add effects)':filter==='effects'?'Search effects and presets, like blur 20':'Search effects, presets and commands, like blur 20';
+  inp.placeholder=!sel?'Search commands (select a layer to add effects)':filter==='effects'?'Search effects, like blur 20':'Search effects and commands, like blur 20';
   const w=box.offsetWidth;
   box.style.left=clamp((x??ptrCss.x-w/2),12,innerWidth-w-12)+'px';
   box.style.top=clamp((y??ptrCss.y-30),12,innerHeight-480)+'px';
@@ -1927,7 +1858,7 @@ function openSearch(filter,x,y){
   });
   update();inp.focus();
 }
-function previewItem(it){ // the highlighted effect or preset shows on the selected layer before you pick it
+function previewItem(it){ // the highlighted effect shows on the selected layer before you pick it
   for(const L of layers)L.preview=null;
   if(sel&&it&&!it.disabled&&it.kind!=='command')sel.preview=[...sel.effects,instFromItem(it)];
   dirty=true;
@@ -1937,7 +1868,6 @@ function runItem(it,ev){
   closeSearch();
   if(it.kind==='command'){it.run();return}
   const inst=instFromItem(it);
-  if(ev&&ev.altKey)inst.ui.advanced=true;
   P.open.effects=true;
   sel.fxExp=inst.uid; // a new effect opens once, so it can be set right away
   pChange('add '+it.name,()=>{sel.effects.push(inst);P.selected=inst.uid},true);sel.fxShow=true;if(typeof tlRender==='function')tlRender(true); // the new effect shows as a row under its layer
