@@ -3,7 +3,7 @@ const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,
 await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);await addMedia(pg,'Test video');await addMedia(pg,'Overlay');await pg.evaluate(()=>__d.setT(__d.layers[0].in+30));await sl(600);
 const bar=async n=>pg.$$eval('.tl-bar',(x,n)=>{const b=x.find(b=>b.textContent==n);const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2]},n);
 let p=await bar('Test video');await pg.mouse.click(p[0],p[1]);await sl(300);
-const add=async(q,x,y)=>{await pg.mouse.move(x,y);await sl(50);await pg.keyboard.press('Control+Space');await sl(300);await pg.keyboard.type(q);await sl(300);await pg.keyboard.press('Enter');await sl(600)};
+const add=async(q,x,y,at)=>{await pg.mouse.move(x,y);await sl(50);await pg.keyboard.press('Control+Space');await sl(300);await pg.keyboard.type(q);await sl(300);await pg.keyboard.press('Enter');await sl(300);if(await pg.evaluate(()=>__ng.grabbing())){const c=at?await at():[x,y];await pg.mouse.move(c[0],c[1],{steps:4});await sl(100);await pg.mouse.click(c[0],c[1])}await sl(600)};
 await add('effect nodes',600,300);await add('show effect nodes',600,300);
 const nb=await pg.evaluate(()=>{const r=document.querySelector('#nodesHost .ng-view').getBoundingClientRect();return [r.left,r.top,r.width,r.height]});
 await add('add layer input',nb[0]+nb[2]/2,nb[1]+nb[3]/2);
