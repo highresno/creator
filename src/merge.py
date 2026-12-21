@@ -60,7 +60,7 @@ for l in _g: cjs=cjs.replace(l+'\n','',1)
 cjs=rep(cjs,"  // Tab: hide every overlay","\n".join(_g)+"\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide every overlay")
 cjs=rep(cjs,"  {id:'view.properties',kbd:'N',aliases:['panel','sidebar','inspector','properties'],run:()=>togglePropsPanel()},\n","")
 cjs=rep(cjs,"function draw(now){\n  requestAnimationFrame(draw);","function draw(now){requestAnimationFrame(draw);paint(now)}\n// paint at once after a resize: setting the canvas size clears it, so waiting for the next frame would flash an empty frame\nfunction paint(now){")
-cjs=rep(cjs,"if(fitMode&&layers.length){anim=null;cam=fitRect(0,0,comp.w,comp.h)}dirty=true}","if(fitMode&&layers.length){anim=null;cam=fitRect(0,0,comp.w,comp.h)}dirty=true;paint(performance.now())}")
+cjs=rep(cjs,"if(fitMode){anim=null;cam=fitRect(0,0,comp.w,comp.h)}dirty=true}","if(fitMode){anim=null;cam=fitRect(0,0,comp.w,comp.h)}dirty=true;paint(performance.now())}")
 cjs=rep(cjs,"let DOCK=0;","let DOCK=0,overViewer=false;\n$('viewerHost').addEventListener('pointerenter',()=>{overViewer=true});$('viewerHost').addEventListener('pointerleave',()=>{overViewer=false});")
 cjs+="\nwindow.CreateEditors={viewer:document.getElementById('viewerHost'),properties:document.getElementById('propsHost')}; // the layouts script mounts these into areas\n"
 # help text

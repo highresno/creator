@@ -135,10 +135,7 @@ cjs=rep(cjs,"m.style.transform=`translate(${Math.max(8,r.left-m.offsetWidth-6)}p
 cjs=rep(cjs,"  const h=document.createElement('div');h.className='ghint';h.textContent='Ctrl+click to show several';m.append(h);\n","") # no help text (Magnus)
 
 # the project survives a reload (Magnus): every layer gets a recipe for its picture (srcRef), persist.js saves and restores
-cjs=rep(cjs,"  loadPhoto(0,()=>{const q=squareLayer(),st=starLayer();","  if(projRestore(go))return;\n  loadPhoto(0,()=>{const q=squareLayer(),st=starLayer();")
-cjs=rep(cjs,"const Q=addLayer('Square',q,q.width,q.height,820,780);Q.kind='Shape';","const Q=addLayer('Square',q,q.width,q.height,820,780);Q.kind='Shape';Q.srcRef={shape:'square'};")
-cjs=rep(cjs,"sel=addLayer('Star',st,st.width,st.height,2300,680);sel.kind='Shape';","sel=addLayer('Star',st,st.width,st.height,2300,680);sel.kind='Shape';sel.srcRef={shape:'star'};")
-cjs=rep(cjs,"    photoIx=i;dirty=true;panelFor=undefined;done&&done()};","    L.srcRef={url:file};photoIx=i;dirty=true;panelFor=undefined;done&&done()};")
+cjs=rep(cjs,"  evalAll();go()};","  if(projRestore(go))return;\n  evalAll();go()};")
 cjs=rep(cjs,"      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2);toast(`${f.name} added`)}","      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2);projKeepImage(sel,b);toast(`${f.name} added`)}")
 # G over the timeline moves what is selected: keys if any are picked, else the clips (Magnus 2026-12-20; P/S/R/T/A show rows)
 cjs=rep(cjs,"  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide","  if(overTimeline&&!mv&&!drag&&plain&&!e.shiftKey&&e.code==='KeyG'){e.preventDefault();if(!e.repeat)tlGrab();return}\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide")
