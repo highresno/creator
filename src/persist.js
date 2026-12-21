@@ -1,29 +1,150 @@
-// The project survives a reload (Magnus 2026-12-20: "my project should look the way I placed things").
-// Saved in this browser: every comp with its layers, keys, tracks and playhead. Each layer keeps a recipe for its
-// picture (L.srcRef): a file path, or for a file from the desktop a copy of the image (video can't be kept).
-const PROJ_KEY='create.proto.project.v2',PROJ_SKIP=new Set(['tex','src','video','preview','fxOut','fxBuf','fxKey','srcVer']);
-function projLayer(L){const o={};for(const k in L){if(PROJ_SKIP.has(k))continue;const v=L[k];if(typeof v==='function')continue;
-  if(v&&typeof v==='object'&&!Array.isArray(v)&&v.constructor!==Object)continue;o[k]=v}return o}
-function projState(){const cur=compSnap();
-  return {v:1,cur:compCur,layerN,comps:COMPS.map((c,i)=>{const d=i===compCur?cur:c.data;return {id:c.id,mid:c.mid,fields:d.fields,T:d.T,trk:d.trk,layers:d.layers.filter(L=>L.srcRef).map(projLayer)}})}}
-let projLast='';
-function projSave(){if(!COMPS.length)return;let s;try{s=JSON.stringify(projState())}catch(e){return}
-  if(s===projLast)return;try{localStorage.setItem(PROJ_KEY,s);projLast=s}catch(e){}}
-setInterval(projSave,1000);addEventListener('pagehide',projSave);
-function projSource(L){const r=L.srcRef;if(r&&r.ly){lySource(L);if(typeof tlRender==='function')tlRender(true);return} // Solid / Adjustment / Empty (layers.js)
-  const set=s=>{if(!s)return;upload(L,s.src);if(s.video){L.video=s.video;vidSync()}dirty=true;if(typeof tlRender==='function')tlRender(true)};
-  mediaSource({kind:r.kind||'image',url:r.url||r.data}).then(set)}
-function projRestore(go){let st;try{st=JSON.parse(localStorage.getItem(PROJ_KEY)||'null')}catch(e){}
-  if(!st||!Array.isArray(st.comps)||!st.comps.length)return false;
-  for(const c of st.comps)for(const o of c.layers)for(const e of o.effects||[])fxN=Math.max(fxN,(+String(e.uid).slice(2)||0)+1); // new effects never reuse a saved id
-  const mk=o=>{const L={...o};L.tex=makeTex();const ph=document.createElement('canvas');ph.width=ph.height=1;upload(L,ph);projSource(L);return L};
-  COMPS.length=0;for(const c of st.comps)COMPS.push({id:c.id,mid:c.mid,data:{fields:c.fields,layers:c.layers.map(mk),undo:[],redo:[],T:c.T||0,trk:c.trk||{}}});
-  compN=COMPS.length;compCur=Math.min(st.cur||0,COMPS.length-1);layerN=Math.max(layerN,st.layerN||0);
-  compLoad(COMPS[compCur].data);projLast=JSON.stringify(st);
-  // the media browser keeps no comps of its own between reloads: give it the project's comps again (no undo step)
-  (function link(){if(!(window.CreateMedia&&CreateMedia.addComp)){setTimeout(link,50);return} // its script may not have run yet
-    COMPS.forEach((c,i)=>{const f=i===compCur?comp:c.data.fields;c.mid=CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps,quiet:true})})})();go();return true}
+// Project and shared node graphs form one atomic storage entry. Read v1 projects
+// with the legacy graph library, leaving that library untouched for recovery.
+const PROJ_KEY='create.proto.project.v2';
+const LAYER_FIELDS=[
+  'uid','name','nameOwn','kind','mid','srcRef','w','h','audio','audioOnly','solid',
+  'tw','ax','ay','px','py','sx','sy','slink','plink','alink','rot','op','vol','blend','parent','drv',
+  'track','in','out','sourceStart','muted','color','colorAuto','effects','keys','exp','markers',
+  'pick','view','fxExp'
+];
+function projLayer(layer){
+  const data={};
+  for(const key of LAYER_FIELDS)if(Object.hasOwn(layer,key))data[key]=layer[key];
+  return data;
+}
+function projState(){
+  const current=compSnap();
+  const comps=COMPS.map((c,i)=>{
+    const data=i===compCur?current:c.data;
+    return {id:c.id,mid:c.mid,fields:data.fields,T:data.T,trk:data.trk,layers:data.layers.map(projLayer)};
+  });
+  return {v:2,cur:compCur,layerN,comps,graphs:NG};
+}
+let projLast='',projReady=false,projFailed=false;
+let savedSnapshot=null;
+function projSave(){
+  if(!projReady)return;
+  try{
+    const data=JSON.stringify(projState());
+    if(data===projLast)return;
+    if((localStorage.getItem(PROJ_KEY)??null)!==savedSnapshot){
+      projReady=false;
+      toast('Project changed in another tab. Autosave paused.');
+      return;
+    }
+    localStorage.setItem(PROJ_KEY,data);
+    savedSnapshot=data;
+    projLast=data;
+    if(projFailed)toast('Project saved');
+    projFailed=false;
+  }catch(error){
+    if(!projFailed)toast('Project save failed. Check browser storage.');
+    projFailed=true;
+  }
+}
+setInterval(projSave,1000);
+addEventListener('pagehide',projSave);
+
+function projSource(L){
+  const ref=L.srcRef;
+  if(ref?.ly){lySource(L);return}
+  if(!ref || ref.missing){L.missing=true;return}
+  mediaSource({kind:ref.kind||'image',url:ref.url||ref.data}).then(source=>{
+    if(!source){L.missing=true;toast('Missing media: '+L.name);return}
+    upload(L,source.src);
+    if(source.video){L.video=source.video;vidSync()}
+    dirty=true;
+    tlRender(true);
+  });
+}
+
+function restoredCounters(comps){
+  let compMax=0,layerMax=0,effectMax=0;
+  const compIds=new Set();
+  function suffix(id,prefix,seen){
+    if(typeof id!=='string'||!id||seen.has(id))throw Error('Missing or duplicate '+prefix+' ID');
+    seen.add(id);
+    const number=Number(id.slice(prefix.length));
+    return Number.isSafeInteger(number)&&number>0?number:0;
+  }
+  for(const c of comps){
+    compMax=Math.max(compMax,suffix(c.id,'c',compIds));
+    if(!c.fields||!Array.isArray(c.layers))throw Error('Invalid composition');
+    const layerIds=new Set();
+    for(const layer of c.layers){
+      layerMax=Math.max(layerMax,suffix(layer.uid,'layer',layerIds));
+      const effectIds=new Set();
+      for(const effect of layer.effects||[]){
+        effectMax=Math.max(effectMax,suffix(effect.uid,'fx',effectIds));
+      }
+    }
+  }
+  return {compMax,layerMax,effectMax};
+}
+function projRestore(go){
+  try{
+    savedSnapshot=localStorage.getItem(PROJ_KEY)??null;
+    const saved=JSON.parse(savedSnapshot||'null');
+    if(saved && (![1,2].includes(saved.v)||!Array.isArray(saved.comps)))throw Error('Unsupported project');
+    const graphs=saved?.v===2?saved.graphs:JSON.parse(localStorage.getItem('create.proto.nodes.v1')||'[]');
+    if(!Array.isArray(graphs))throw Error('Invalid graph library');
+    const comps=saved?.comps||[];
+    const counters=restoredCounters(comps);
+    graphs.forEach(ngMigrate);
+    NG=graphs;
+    ngN=NG.reduce((max,g)=>Math.max(max,Number(g.id.slice(1))||0),0);
+    compN=counters.compMax;
+    layerN=Math.max(layerN,counters.layerMax+1,saved?.layerN||0);
+    fxN=Math.max(fxN,counters.effectMax+1);
+    if(!comps.length){
+      projReady=true;
+      projLast=saved?.v===1?'':JSON.stringify(projState());
+      return false;
+    }
+    const restoreLayer=data=>{
+      const layer={...projLayer(data),effects:data.effects||[],tex:makeTex()};
+      upload(layer,lyCanvas(1,1,null));
+      projSource(layer);
+      return layer;
+    };
+    const restored=comps.map(c=>({id:c.id,mid:c.mid,data:{
+      fields:c.fields,layers:c.layers.map(restoreLayer),undo:[],redo:[],T:c.T||0,trk:c.trk||{}
+    }}));
+    COMPS.splice(0,COMPS.length,...restored);
+    compCur=COMPS[saved.cur]?saved.cur:0;
+    compLoad(COMPS[compCur].data);
+    if(layers.some(L=>L.missing))toast('Missing media. Replace the source to reconnect.');
+    function link(){
+      if(!window.CreateMedia?.addComp){setTimeout(link,50);return}
+      COMPS.forEach((c,i)=>{
+        const f=i===compCur?comp:c.data.fields;
+        c.mid=CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps,quiet:true});
+      });
+    }
+    link();
+    projLast=saved?.v===1?'':JSON.stringify(projState());
+    projReady=true;
+  }catch(error){
+    console.error(error);
+    toast('Could not restore project. Autosave paused to protect saved data.');
+    return false;
+  }
+  go();
+  return true;
+}
 // a picture dropped from the desktop is kept as a copy (max 2048 px) so it comes back after a reload
 function projKeepImage(L,b){try{const k=Math.min(1,2048/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);
-  c.getContext('2d').drawImage(b,0,0,c.width,c.height);L.srcRef={data:c.toDataURL('image/webp',.9)}}catch(e){}}
-COMMANDS.push({id:'file.new_project',name:'New project',aliases:['new','project','reset','clear','start over'],run:()=>{try{localStorage.removeItem(PROJ_KEY)}catch(e){}projLast='';location.reload()}});
+  c.getContext('2d').drawImage(b,0,0,c.width,c.height);L.srcRef={data:c.toDataURL('image/webp',.9)}}catch(e){L.srcRef={missing:true};toast("Image preview could not be saved")}}
+function newProject(){
+  const wasReady=projReady;
+  projReady=false;
+  try{
+    localStorage.setItem(PROJ_KEY,JSON.stringify({v:2,cur:-1,comps:[],graphs:[]}));
+  }catch(error){
+    projReady=wasReady;
+    toast('Could not reset project. Check browser storage.');
+    return;
+  }
+  location.reload();
+}
+COMMANDS.push({id:'file.new_project',name:'New project',aliases:['new','project','reset','clear','start over'],run:newProject});

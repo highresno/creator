@@ -17,7 +17,7 @@ cjs=rep(cjs,"const GW=L.w+2*gx,GH=L.h+2*gy;","const tg=L.txg||[0,0],GW=L.w+2*tg[
 cjs=rep(cjs,"const res=Math.min(1,Math.pow(2,","const res=Math.min(L.txPre?4:1,Math.pow(2,") # curves have no pixels of their own: effects stay sharp when the text is scaled up
 cjs=rep(cjs,"L.fxKey=key;L.fxGrow=[gx,gy];","L.fxKey=key;L.fxGrow=[gx+tg[0],gy+tg[1]];")
 cjs=rep(cjs,"pass('decode',cur,{u_t:L.tex,","pass('decode',cur,{u_t:L.tex,u_tp:L.txPre?1:0,")
-cjs=rep(cjs,"  for(const L of layers)if(L.kind!=='Adjustment'&&L.kind!=='Empty')runEffects","  if(txReady)txUpdate(c.zoom,!!anim);\n  for(const L of layers)if(L.kind!=='Adjustment'&&L.kind!=='Empty')runEffects")
+cjs=rep(cjs,"  renderLayerEffects(c.zoom);","  if(txReady)txUpdate(c.zoom,!!anim);\n  renderLayerEffects(c.zoom);")
 cjs=rep(cjs,"lyOverlay(c,ox,oy);\n  dirty=false;","lyOverlay(c,ox,oy);if(txReady)txOverlay(c,ox,oy);\n  dirty=false;")
 # typing: just the outline (and the grips of a text box); thumbnails show the whole text
 cjs=rep(cjs,"col.sel,1.5);\n  if((!mv||mv.op!=='move')&&!adrag){","col.sel,1.5);\n  const typing=txEd&&txEd.L===L;if(typing&&txValues(L).box==='point')return;\n  if((!mv||mv.op!=='move')&&!adrag){")
@@ -36,7 +36,7 @@ cjs=rep(cjs,"function duplicateFx(uid){const e=findFx(uid);if(!e)return;","funct
 cjs=rep(cjs,"function effectMenu(e,x,y){\n","function effectMenu(e,x,y){\n  if(e.effect==='text'){openMenu(x,y,[{label:'Edit text',action:()=>txEdit(sel,{all:true})}]);return}\n")
 cjs=rep(cjs,"{label:'Move up',disabled:i===0,","{label:'Move up',disabled:i===0||list[i-1].effect==='text',")
 cjs=rep(cjs,"()=>{sel.effects=[];P.selected=null}","()=>{sel.effects=sel.effects.filter(e=>e.effect==='text');P.selected=null}")
-cjs=rep(cjs,"    ...drvMenuItems(ctx),\n","    ...drvMenuItems(ctx),...txaMenuItems(),\n")
+cjs=rep(cjs,"...exMenu(ctx),\n","...exMenu(ctx),...txaMenuItems(),\n")
 _k=cjs.rindex('\n}')
 cjs=cjs[:_k]+'\n'+''.join(open(os.path.join(HERE,f)).read()+'\n' for f in ('textfont.js','textanim.js','text.js'))+cjs[_k:]
 ccss+='\n'+open(os.path.join(HERE,'text.css')).read()

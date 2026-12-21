@@ -17,7 +17,6 @@ Object.assign(NODE_TYPES,{
 });
 Object.assign(LABELS,{'param.math_op':'Operation','param.math_a':'A','param.math_b':'B','param.math_clamp':'Clamp'});
 for(const o of NG_MATH_OPS)LABELS['enum.math_op.'+o]=o.replace('_',' ').replace(/^./,c=>c.toUpperCase());
-NG.forEach(ngMigrate); // older graphs (one exposed value each) -> inputs on an Inputs node
 // Blender's Math: on two numbers, or (an image in Image) per pixel on display values, black = 0, white = 1
 function ngMathVal(op,a,b,c){a=+a||0;b=+b||0;const f={add:a+b,subtract:a-b,multiply:a*b,divide:b?a/b:0,power:Math.pow(a,b),logarithm:a>0&&b>0&&b!==1?Math.log(a)/Math.log(b):0,
   sqrt:a>0?Math.sqrt(a):0,absolute:Math.abs(a),exponent:Math.exp(a),minimum:Math.min(a,b),maximum:Math.max(a,b),less_than:a<b?1:0,greater_than:a>b?1:0,sign:Math.sign(a),
@@ -35,6 +34,44 @@ function ngMathImg(A,e,g,n,w,h){const d=target('ng_'+g.id+'_'+n.id,w,h);
   pass('ng_math',d,{u_t:A.tex,u_op:{i:Math.max(0,NG_MATH_OPS.indexOf(ngVal(e,n,'math_op',g)))},u_b:+ngVal(e,n,'math_b',g)||0,u_c:{i:ngVal(e,n,'math_clamp',g)?1:0}});return d}
 // ---------- layer inputs: another layer as an image, as it sits in the comp (effects + transform) or its source 1:1 ----------
 // same comp time as the frame being rendered (Magnus). The layer still renders unless you turn its eye off.
+// Only Comp inputs need the other layer's rendered effect chain.
+// var, not const/let: the canvas paints once while the page loads, before this file has run (TDZ broke the whole page)
+var fxRevisions=new WeakMap();
+var renderRevision=0;
+var cycleWarning=false;
+function renderLayerEffects(zoom){
+  if(!fxRevisions)fxRevisions=new WeakMap();renderRevision=renderRevision||0;
+  const done=new Set(),visiting=new Set(),cyclic=new Set();
+  const lookup=new Map(layers.map(layer=>[layer.uid,layer]));
+  function visit(layer){
+    if(!layer || done.has(layer) || layer.kind==='Adjustment' || layer.kind==='Empty')return;
+    if(visiting.has(layer)){
+      const path=[...visiting];
+      for(const member of path.slice(path.indexOf(layer)))cyclic.add(member);
+      return;
+    }
+    visiting.add(layer);
+    for(const effect of layer.preview||layer.effects){
+      if(!effect.enabled||!kmFxOn(layer,effect)||effect.values.amount===0)continue;
+      const graph=ngOf(effect);
+      if(!graph)continue;
+      for(const input of graph.inputs){
+        if(input.type==='layer' && input.mode!=='source')visit(lookup.get(ngInVal(effect,input)));
+      }
+    }
+    visiting.delete(layer);
+    const oldKey=layer.fxKey;
+    if(cyclic.has(layer)){
+      layer.fxOut=null;
+      layer.fxKey='';
+    }else runEffects(layer,zoom);
+    if(oldKey!==layer.fxKey || !fxRevisions.has(layer))fxRevisions.set(layer,++renderRevision);
+    done.add(layer);
+  }
+  layers.forEach(visit);
+  if(cyclic.size&&!cycleWarning)toast('Circular layer inputs. Effects bypassed on affected layers.');
+  cycleWarning=cyclic.size>0;
+}
 var NG_HOST=null; // the layer a graph renders for when that is not the layer holding the effect (the preview)
 var ngHostOf=e=>NG_HOST||layers.find(L=>(L.effects||[]).includes(e))||null;
 var ngWorldM=X=>lyMul(lyPM(X),lyLocal(X));
@@ -47,7 +84,7 @@ function ngLayerImg(e,inp,w,h,key){const O=lyByUid(ngInVal(e,inp)),L=ngHostOf(e)
   const d=target(key,w,h);pass('ng_layer',d,{u_t:src.tex,u_tp:src.pre?1:0,u_m0:[T2[0],T2[1],T2[2],T2[3]],u_m1:[T2[4],T2[5],0,0]});return d}
 // what a layer input depends on, for the effect's render key: the other layer's place, source and effects, and this layer's place
 function ngLayerSig(e,g){const ls=g.inputs.filter(x=>x.type==='layer');if(!ls.length)return 0;const L=ngHostOf(e);
-  return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,O.fxKey]:0]})]}
+  return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,x.mode==='source'||!fxRevisions?0:fxRevisions.get(O)]:0]})]}
 // the layer field in Properties: a searchable list of the comp's layers, or drag a clip from the timeline onto it (Magnus)
 CONTROLS.layer=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span></span>${ICON.chev}`;b._ngctx=ctx;b.setAttribute('aria-label',ctx.label||'Layer');
   const host=()=>ctx.inst?layers.find(L=>(L.effects||[]).includes(ctx.inst)):null;
@@ -87,9 +124,20 @@ function ngLinkAt(g,p,n){let best=null,bd=14/ngCam.z;for(const L2 of ngLinks){if
 function ngInsert(g,n,L2){const to=ngNode(g,L2.to);if(!to)return;const k=ngOutKind(g,L2.from);
   if(n.type==='reroute')n.inp.in=L2.from;else if(k==='image'||L2.kind==='in')n.inp[NODE_TYPES[n.type].ins[0]]=L2.from;else n.vin.math_a=L2.from;
   (L2.kind==='v'?to.vin:to.inp)[L2.k]=n.id;
-  const src=ngRefNode(g,L2.from);if(src&&n.type!=='reroute'){n.y=src.type==='inputs'?to.y:src.y;n.x=Math.max(n.x,src.x+ngWOf(src)+60)}ngMakeRoom(g,n)}
+  const src=ngRefNode(g,L2.from);
+  if(!src)return;
+  if(n.type==='reroute'){
+    const start=L2.pts[0],end=L2.pts.at(-1);
+    if(Math.abs(start[1]-end[1])<0.25)n.y=start[1]-7;
+    return;
+  }
+  const numeric=k==='value:number';
+  n.x=ngGridUp(Math.max(n.x,src.x+ngWOf(src)+48));
+  n.y=ngFeedY(g,L2.from,n,numeric?'v':'in',numeric?'math_a':NODE_TYPES[n.type].ins[0]);
+  ngMakeRoom(g,n);
+}
 // what comes after n moves right until it clears n (the live auto-align when inserting)
-function ngMakeRoom(g,n){const D=[...ngDownstream(g,n)].filter(o=>o.type!=='frame');if(!D.length)return;const need=n.x+ngWOf(n)+60-Math.min(...D.map(o=>o.x));if(need>0)for(const o of D)o.x+=need}
+function ngMakeRoom(g,n){const D=[...ngDownstream(g,n)].filter(o=>o.type!=='frame');if(!D.length)return;const need=n.x+ngWOf(n)+60-Math.min(...D.map(o=>o.x));if(need>0)for(const o of D)o.x+=ngGridUp(need)}
 // take a node out: what fed it is joined to what it fed (same kind only), then it has no links (X and Pull out of chain)
 function ngDetach(g,n){const T2=NODE_TYPES[n.type]||{},img=n.type==='reroute'?n.inp.in:T2.ins&&T2.ins.length?n.inp[T2.ins[0]]:null,val=n.type==='reroute'?n.inp.in:n.type==='math'?n.vin.math_a:null;
   for(const o of g.nodes){if(o===n)continue;for(const kind of ['in','v']){const map=kind==='v'?o.vin:o.inp;for(const k in map){if(ngRef(map[k])[0]!==n.id)continue;const s=kind==='v'?val:img;
@@ -103,9 +151,25 @@ function ngArrange(){ngEdit('arrange nodes',g=>{const ns=g.nodes.filter(n=>n.typ
   ns.forEach(n=>dep(n,new Set()));const maxD=Math.max(...ns.map(n=>depth[n.id])),cols=[];for(const n of ns)(cols[depth[n.id]]=cols[depth[n.id]]||[]).push(n);
   let x=Math.min(...ns.map(n=>n.x));
   for(let d=maxD;d>=0;d--){const col=cols[d]||[];if(!col.length)continue;
-    const key=n=>{const ps=ngRefs(n).map(r=>ngRefNode(g,r)).filter(p=>p&&depth[p.id]>d);return ps.length?ps.reduce((s,p)=>s+p.y,0)/ps.length:n.y},ks=new Map(col.map(n=>[n,key(n)]));
-    col.sort((a,b)=>ks.get(a)-ks.get(b));let y=-Infinity;for(const n of col){n.x=Math.round(x);n.y=Math.round(Math.max(ks.get(n),y));y=n.y+ngHOf(n)+40}
-    x+=Math.max(...col.map(ngWOf))+80}
+    const key=node=>{
+      for(const [kind,map] of [['in',node.inp],['v',node.vin]]){
+        for(const [port,ref] of Object.entries(map)){
+          const source=ngRefNode(g,ref);
+          if(source&&depth[source.id]>d)return ngFeedY(g,ref,node,kind,port);
+        }
+      }
+      return ngOrigin(node.type,node.y);
+    };
+    const ys=new Map(col.map(n=>[n,key(n)]));
+    col.sort((a,b)=>ys.get(a)-ys.get(b));
+    let floor=-Infinity;
+    for(const node of col){
+      node.x=ngOrigin(node.type,x);
+      node.y=Math.max(ys.get(node),floor);
+      floor=ngGridUp(node.y+ngHOf(node)+40);
+    }
+    x=ngGridUp(Math.max(...col.map(node=>node.x+ngWOf(node)))+72);
+  }
   for(const [f,kids] of fr)ngFrameFit(f,kids)})}
 // ---------- frames: a named box behind nodes. Its title moves it with the nodes inside, its corner resizes it ----------
 function ngFrameEl(g,n){const d=el('div','ng-frame'+(ngSel.has(n.id)?' sel':''));d.dataset.id=n.id;Object.assign(d.style,{left:n.x+'px',top:n.y+'px',width:(n.w||360)+'px',height:(n.h||220)+'px'});
@@ -123,10 +187,22 @@ function ngFramePointer(ev,g){const fe=ev.target.closest('.ng-frame');if(!fe||ev
   if(ev.ctrlKey||ev.shiftKey){ngSel.has(f.id)?ngSel.delete(f.id):ngSel.add(f.id)}else ngSel=new Set([f.id]);
   const s0=JSON.stringify(g),x0=ev.clientX,y0=ev.clientY,f0={x:f.x,y:f.y,w:f.w||360,h:f.h||220},kids=z?[]:ngFrameKids(g,f),k0=kids.map(n=>[n.x,n.y]);let moved=false;
   const mv=e2=>{const dx=(e2.clientX-x0)/ngCam.z,dy=(e2.clientY-y0)/ngCam.z;if(!moved&&Math.hypot(dx,dy)<3)return;moved=true;
-    if(z){f.w=Math.max(120,Math.round(f0.w+dx));f.h=Math.max(80,Math.round(f0.h+dy))}else{f.x=Math.round(f0.x+dx);f.y=Math.round(f0.y+dy);kids.forEach((n,i)=>{n.x=Math.round(k0[i][0]+dx);n.y=Math.round(k0[i][1]+dy)})}ngDraw(true)};
-  const end=ok=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);opCancel=null;
-    if(!ok){Object.assign(g,JSON.parse(s0))}else if(moved){ngUndo.push({id:g.id,s:s0,label:z?'resize frame':'move frame'});ngRedo.length=0;dirty=true}ngDraw(true)};
-  const up=()=>end(true);opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);ngDraw(true);return true}
+    if(z){
+      f.w=Math.max(128,ngGrid(f0.w+dx));
+      f.h=Math.max(80,ngGrid(f0.h+dy));
+    }else{
+      f.x=ngGrid(f0.x+dx);
+      f.y=ngGrid(f0.y+dy);
+      kids.forEach((n,i)=>{n.x=k0[i][0]+f.x-f0.x;n.y=k0[i][1]+f.y-f0.y});
+    }
+    ngDraw(true)};
+  ngGesture(ev,g,mv,ok=>{
+    if(!ok)Object.assign(g,JSON.parse(s0));
+    else if(moved)ngRecord(g,s0,z?'resize frame':'move frame');
+    ngDraw(true);
+  });
+  return true;
+}
 function ngAddFrame(){const t=ngTarget();if(!t)return;ngEdit('add frame',g=>{const kids=g.nodes.filter(n=>ngSel.has(n.id)&&n.type!=='frame');
   const r=ngView.getBoundingClientRect(),f=ngNewNode(g,'frame',Math.round((lastPtr[0]-r.left-ngCam.x)/ngCam.z),Math.round((lastPtr[1]-r.top-ngCam.y)/ngCam.z));f.w=360;f.h=220;f.label='Frame';
   g.nodes.splice(g.nodes.indexOf(f),1);g.nodes.unshift(f);if(kids.length)ngFrameFit(f,kids);ngSel=new Set([f.id])})}
@@ -136,11 +212,16 @@ function ngSegX(a,b,c,d){const r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],d
 function ngCutLine(ev,g,mode){ev.preventDefault();ev.stopPropagation();ngEatMenu=true;const a=ngWorldAt(ev);let b=a;
   const ln=document.createElementNS(svgNS,'path');ln.classList.add('cut');ngSvg.append(ln);
   const mv=e2=>{b=ngWorldAt(e2);if(!ln.isConnected)ngSvg.append(ln);ln.setAttribute('d',`M${a[0]},${a[1]} L${b[0]},${b[1]}`)};
-  const end=ok=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);opCancel=null;ln.remove();setTimeout(()=>{ngEatMenu=false},400);if(!ok)return;
+  const end=ok=>{ln.remove();setTimeout(()=>{ngEatMenu=false},400);if(!ok)return;
     const hits=[];for(const L2 of ngLinks)for(let i=1;i<L2.pts.length;i++){const x=ngSegX(a,b,L2.pts[i-1],L2.pts[i]);if(x){hits.push([L2,x]);break}}if(!hits.length)return;
     if(mode==='cut')ngEdit('cut links',g2=>{for(const [L2] of hits){const n=ngNode(g2,L2.to);if(n)delete (L2.kind==='v'?n.vin:n.inp)[L2.k]}});
-    else ngEdit('add reroutes',g2=>{for(const [L2,x] of hits){const n=ngNode(g2,L2.to);if(!n)continue;const r=ngNewNode(g2,'reroute',Math.round(x[0]-7),Math.round(x[1]-7));r.inp.in=L2.from;(L2.kind==='v'?n.vin:n.inp)[L2.k]=r.id}})};
-  const up=e2=>{if(e2.button===2)end(true)};opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true)}
+    else ngEdit('add reroutes',graph=>{
+      ngSel.clear();
+      for(const [link,point] of hits)ngRerouteAt(graph,link,point);
+    });
+  };
+  ngGesture(ev,g,mv,end);
+}
 ngHost.addEventListener('contextmenu',ev=>{if(ngEatMenu){ev.preventDefault();ev.stopPropagation()}},true); // no menu after a knife / reroute line
 // ---------- the graph picker at the top of the Nodes panel (Magnus: like Blender's data block, also with no layer) ----------
 var ngHead=el('div','ng-head'),ngHeadSig='';document.getElementById('hold').append(ngHead);

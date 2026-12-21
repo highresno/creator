@@ -1,5 +1,5 @@
 // generates cmdicons.js: one Hugeicons Free 4.5.0 icon per search command (Magnus: icons on everything in search)
-const m=require('/tmp/hi/node_modules/@hugeicons/core-free-icons');
+const m=require('@hugeicons/core-free-icons');
 const MAP={ // exact id, or a prefix ending in '.' / '_'
  'view.frame_comp':'CenterFocus','view.frame_selected':'FocusPoint','view.frame_all':'ArrowExpand01','view.actual_pixels':'ZoomInArea',
  'view.rulers':'Ruler','view.outlines':'BoundingBox','view.pixel_grid':'Grid','view.dots':'DashedLineCircle','view.clean':'ViewOff',
@@ -17,7 +17,7 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'layer.new_adjustment':'Contrast','layer.new_empty':'Crosshair','layer.new_solid':'PaintBucket','layer.parent':'Link01','layer.clear_parent':'Unlink01',
  'text.new':'Text','text.tool':'CursorText','text.edit':'TextSelection','text.load_font':'TextFont','text.animate_':'TextCreation','text.animate_pos':'Move01','text.animate_scale':'ResizeField','text.animate_rot':'Rotate01','text.animate_blur':'Blur','text.animate_fill':'TextColor','text.animate_track':'TextTracking','text.animate_ax_wght':'TextBold','text.animate_ax_wdth':'LetterSpacing','text.animate_ax_slnt':'TextItalic','text.animate_op':'View','effect.text':'Text','effect.text_animator':'TextCreation','media.text':'Text',
  'km.marker':'Flag02','marker.delete':'Delete02','marker.delete_':'Delete02','marker.rename':'Edit02','marker.colour':'Tag01','marker.next':'Next','marker.prev':'Previous','marker.range':'PathfinderTrim','marker.':'Flag02',
- 'value.copy_value':'Copy01','value.paste_driver':'Link04','value.remove_driver':'Unlink04','value.select_driven':'Target03',
+ 'value.pick':'Link01','value.expression_toggle':'ViewOff','value.expression_bake':'Diamond','value.expression_remove':'Delete02','value.expression':'SourceCode', 'value.copy_value':'Copy01','value.paste_driver':'Link04','value.remove_driver':'Unlink04','value.select_driven':'Target03',
  'media.adjustment':'Contrast','media.empty':'Crosshair','media.solid':'PaintBucket',
  'media.video':'Video01','media.sequence':'FilmRoll01','media.image':'Image01','media.audio':'MusicNote01','media.comp':'Layers01','media.shape':'Shapes',
 };

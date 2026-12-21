@@ -112,12 +112,12 @@ lcss+="""
 .mb:hover,.mb.open{color:var(--text);background:var(--surface-raised)}
 """
 # ---------- timeline editor (timeline.js / timeline.css), lives in the canvas script so it shares layers, sel and undo
-_k=cjs.rindex('\n}')
-cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'timeline.js')).read()+'\n'+open(os.path.join(HERE,'layerops.js')).read()+'\n'+open(os.path.join(HERE,'tltools.js')).read()+'\n'+open(os.path.join(HERE,'tlfx.js')).read()+'\n'+open(os.path.join(HERE,'tlrows.js')).read()+'\n'+open(os.path.join(HERE,'panelsearch.js')).read()+'\n'+open(os.path.join(HERE,'mediadrop.js')).read()+'\n'+open(os.path.join(HERE,'viewerhead.js')).read()+'\n'+open(os.path.join(HERE,'persist.js')).read()+cjs[_k:]
+for script in ('timeline.js', 'layerops.js', 'tltools.js', 'tlfx.js', 'tlrows.js',
+               'panelsearch.js', 'mediadrop.js', 'viewerhead.js', 'persist.js'):
+    cjs = append_canvas_script(cjs, script)
 ccss+='\n'+open(os.path.join(HERE,'timeline.css')).read()+'\n'+open(os.path.join(HERE,'tlfx.css')).read()
 ccss+='\n'+open(os.path.join(HERE,'viewerhead.css')).read()
-_k=cjs.rindex('\n}')
-cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'settings.js')).read()+cjs[_k:]
+cjs = append_canvas_script(cjs, 'settings.js')
 ccss+='\n'+open(os.path.join(HERE,'settings.css')).read()
 cjs=rep(cjs,"properties:document.getElementById('propsHost')}","properties:document.getElementById('propsHost'),timeline:document.getElementById('timelineHost')}")
 cjs=rep(cjs,"  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide","  if(overTimeline&&!mv&&!drag){if(tlKey(e,plain))return}\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide")

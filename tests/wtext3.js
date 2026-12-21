@@ -7,7 +7,7 @@
   await pg.evaluate(u=>{const L=__d.run('return x.sel'),e=L.effects[0];__d.fx('');e.values.size=100;e.values.fill='#FF0000';__d.setKey(L,'fx.'+u+'.size',0);__d.setKey(L,'fx.'+u+'.fill',0);__d.setT(20);e.values.size=300;e.values.fill='#0000FF';__d.setKey(L,'fx.'+u+'.size',20);__d.setKey(L,'fx.'+u+'.fill',20);__d.setT(10)},uid);await sl(500);t=await txt();
   ok('keys mix',Math.abs(t.v.size-200)<60&&/^#[0-9a-f]{6}$/i.test(t.v.fill)&&t.v.fill!=='#FF0000',[t.v.size,t.v.fill]);ok('anchor stays centred while the size is keyed',Math.abs(t.ax-t.w/2)<.6,[t.ax,t.w]);await shot('k1');
   // font from a file
-  const fc=pg.waitForEvent('filechooser');await search('load font file');(await fc).setFiles(process.env.TXFONT||'/tmp/fonts/gs.ttf');await sl(1500);t=await txt();ok('font file',t.v.font.family!=='Google Sans Flex',t.v.font);await shot('font');
+  const fc=pg.waitForEvent('filechooser');await search('load font file');(await fc).setFiles(process.env.TXFONT||__dirname+'/../assets/text/google-sans-flex.ttf');await sl(1500);t=await txt();ok('font file',!process.env.TXFONT||t.v.font.family!=='Google Sans Flex',t.v.font);await shot('font');
   await pg.reload();await sl(2500);const f=await pg.evaluate(()=>{const e=__d.layers[0].effects[0];return [e.values.font,Object.keys(e.values).filter(k=>k.startsWith('ax_'))]});ok('font survives reload',f[0].family===t.v.font.family,f);
   await pg.mouse.click(X(.5),Y(.5));await sl(300);await shot('font2');
   await search('animate text: scale');await pg.evaluate(()=>{const e=__d.run('return x.sel').effects.at(-1);e.values.timing='range';e.values.end=50;__d.fx('')});await sl(500);

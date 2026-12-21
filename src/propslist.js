@@ -15,7 +15,7 @@ function propsList(body){const L=sel,pick=plPick(L);
   const list=el('div','pllist'),sp=el('div','plsplit'),det=el('div','pldet');w.append(list,sp,det);body.append(w);body.classList.add('haslist');
   const item=(key,icon,name,e)=>{const r=el('div','plrow'+(pick.includes(key)?' sel':'')+(e&&!e.enabled?' off':''));r.dataset.key=key;
     const ic=el('span','plico');ic.innerHTML=icon||'';const nm=el('span','plname');nm.textContent=name;r.append(ic,nm);
-    if(e&&e.effect!=='text'){const mix=e.values&&e.values.mix;if(typeof mix==='number'&&mix<100){const m=el('span','plmix');m.textContent=Math.round(mix)+'%';r.append(m)}
+    if(e&&e.effect!=='text'){const mix=e.values?.amount;if(typeof mix==='number'&&mix<100){const m=el('span','plmix');m.textContent=Math.round(mix)+'%';r.append(m)}
       const eye=el('button','tl-pb pleye');eye.innerHTML=e.enabled?TL_EYE:TL_EYE_OFF;const tip=e.enabled?'Turn effect off':'Turn effect on';eye.dataset.tip=tip;eye.setAttribute('aria-label',tip);
       eye.addEventListener('mousedown',ev=>ev.stopPropagation());
       eye.addEventListener('click',ev=>{ev.stopPropagation();pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true);panelBuild();if(typeof tlRender==='function')tlRender(true)});r.append(eye)}
@@ -27,9 +27,7 @@ function propsList(body){const L=sel,pick=plPick(L);
     list.append(r)};
   item('layer',cmdIcon('comp.switch'),'Layer');item('transform',cmdIcon('layer.reset_position'),lbl('section.transform'));
   for(const e of L.effects)item(e.uid,cmdIcon('effect.'+e.effect),fxName(e),e);
-  // the blocks: Layer and Transform come from transformRows (it puts Blend + Opacity first, then a gap, then Transform)
-  const tmp=el('div');transformRows(tmp);const kids=[...tmp.children],gap=kids.findIndex(x=>x.classList.contains('rowgap'));
-  const layerRows=kids.slice(0,gap),tfRows=kids.slice(gap+1);
+  const {layerRows,tfRows}=transformRows(el('div'));
   for(const k of plKeys(L).filter(k=>pick.includes(k))){
     if(k==='layer'){const b=el('div','plblock');b.append(plHead('Layer'),...layerRows);det.append(b)}
     else if(k==='transform'){const b=el('div','plblock');b.append(plHead(lbl('section.transform')),...tfRows);det.append(b)}
@@ -42,7 +40,8 @@ function propsList(body){const L=sel,pick=plPick(L);
     const up=()=>end(true);if(typeof opCancel!=='undefined')opCancel=()=>end(false); // right-click cancels (Magnus)
     addEventListener('pointermove',mv);addEventListener('pointerup',up)})}
 // N over Properties = hide / show the list (Magnus: N opens and closes the side panels in every panel)
-addEventListener('keydown',e=>{if(e.code!=='KeyN'||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.repeat)return;
-  if(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))return;
-  const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);if(!at||!at.closest('#props'))return;
-  e.preventDefault();e.stopImmediatePropagation();plOpen=!plOpen;try{localStorage.setItem('create.proto.plist',plOpen?'1':'0')}catch(x){}panelBuild()},true);
+function togglePropertiesList(){
+  plOpen=!plOpen;
+  try{localStorage.setItem('create.proto.plist',plOpen?'1':'0')}catch{}
+  panelBuild();
+}

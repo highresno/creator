@@ -14,7 +14,7 @@ var tlPinned=L=>!!trkOf(L.track).pin;
 function tlGroups(L){const out=[];
   const tf=L.audioOnly?['volume']:KORDER.filter(g=>g!=='volume'||L.audio);
   out.push({id:'tf',label:L.audioOnly?'Audio':'Transform',vals:tf});
-  for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:fxParams(e).filter(p=>p.type==='number'||p.type==='color').map(p=>{const g='fx.'+e.uid+'.'+p.id;fxKReg(g,lbl('param.'+p.id));return g})});
+  for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:effectRowKeys(e)});
   return out}
 var tlGroupOf=(L,g)=>tlGroups(L).find(G=>G.vals.includes(g));
 // the rows for a set, in fixed order: per group its header, then all its values (expanded) or the ones in the set
@@ -26,10 +26,13 @@ function tlRowsFrom(L,set){const out=[];
 var tlKeyed=L=>tlGroups(L).flatMap(G=>G.vals).filter(g=>L.keys&&L.keys[g]&&L.keys[g].length);
 // search: terms joined with + ("layer1 + position"). A term hitting a layer name picks layers, one hitting a value or an
 // effect name picks values. Layers only = their keyed values. Never applies outside the scope (selected, else all).
-function tlSearchHits(L,qs){const terms=(qs||'').split('+').map(t=>t.trim().toLowerCase()).filter(Boolean);if(!terms.length)return null;
+function tlSearchHits(L,qs){
+  const query=tlQuery(qs);
+  if(!query)return null;
+  const {terms,names}=query;
   const inScope=selSet.size?selSet.has(L):true;if(!inScope)return null;
-  const G=tlGroups(L),vals=new Set(),names=new Set();
-  for(const t of terms){for(const x of layers)if(x.name.toLowerCase().includes(t))names.add(x);
+  const G=tlGroups(L),vals=new Set();
+  for(const t of terms){
     for(const gr of G){const gl=gr.label.toLowerCase().includes(t);for(const g of gr.vals)if(gl||(KLABEL[g]||g).toLowerCase().includes(t))vals.add(g)}}
   if(names.size&&!names.has(L))return [];
   if(!vals.size)return names.has(L)?tlKeyed(L):[];

@@ -52,29 +52,55 @@ Object.assign(FX_FS,{
 function fxcRun(prog,uni,inT,e,w,h,outKey){const amount=(e.values.amount??100)/100;if(amount<=0)return inT;
   const d=target(outKey+'_px',w,h);pass(prog,d,{u_t:inT.tex,...uni});
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:d.tex,u_amount:amount,u_blend:{i:BLEND_INDEX[e.values.blend]||0}});return out}
-RENDERERS.curves=(inT,e,w,h,k)=>{const c=e.values.curves||{};
+const render_curves=(inT,e,w,h,k)=>{const c=e.values.curves||{};
   const f={m:fxcSpline(c.master||[]),r:fxcSpline(c.r||[]),g:fxcSpline(c.g||[]),b:fxcSpline(c.b||[])};
   return fxcRun('curves',{u_lut:fxcLut('c'+JSON.stringify(c),x=>[f.r(x),f.g(x),f.b(x),f.m(x)])},inT,e,w,h,k)};
-RENDERERS.gradient_map=(inT,e,w,h,k)=>{const r=e.values.ramp||{stops:[]},ip=e.values.ramp_interp||'linear';
+const render_gradient_map=(inT,e,w,h,k)=>{const r=e.values.ramp||{stops:[]},ip=e.values.ramp_interp||'linear';
   return fxcRun('gradmap',{u_lut:fxcLut('g'+ip+JSON.stringify(r.stops),x=>[...fxcRampAt(r.stops,ip,x),1])},inT,e,w,h,k)};
-RENDERERS.map_range=(inT,e,w,h,k)=>{const v=e.values;
+const render_map_range=(inT,e,w,h,k)=>{const v=e.values;
   return fxcRun('maprange',{u_r:[v.from_min,v.from_max,v.to_min,v.to_max],u_mode:{i:['linear','stepped','smooth','smoother'].indexOf(v.mr_interp)},u_steps:v.steps,u_clamp:{i:v.clamp?1:0}},inT,e,w,h,k)};
 
 // ---------- the effects (data) ----------
 const FXC_CURVE_ID=()=>({master:[[0,0],[1,1]],r:[[0,0],[1,1]],g:[[0,0],[1,1]],b:[[0,0],[1,1]]});
 const FXC_RAMP_ID=()=>({stops:[{p:0,c:'#000000'},{p:1,c:'#FFFFFF'}]}); // tokens-ok: content (the ramp's own colours)
 const fxcNum=(id,def,o={})=>({id,type:'number',unit:'',default:def,min:-10,lo:0,softMax:1,hardMax:10,curve:'linear',step:0.001,drag:0.004,snap:0.05,decimals:3,...o});
-Object.assign(EFFECTS,{
-  curves:{version:1,category:'color',kind:'per_pixel',main:null,aliases:['curve','rgb curves','tone','contrast','grade','color','colour'],
+// Standard effects expose the same metadata to Properties, search, nodes and animation.
+function registerEffect(id,definition){
+  const {render,grow,...effect}=definition;
+  if(Object.hasOwn(EFFECTS,id)||typeof render!=='function')throw Error('Invalid effect: '+id);
+  EFFECTS[id]=effect;
+  RENDERERS[id]=render;
+  if(grow)FX_GROW[id]=grow;
+  registerEffectNode(id);
+}
+function registerEffectNode(id){
+  const effect=EFFECTS[id];
+  const label=lbl('effect.'+id);
+  const params=paramsOf(id);
+  const ids=new Set();
+  for(const p of params){
+    if(!p.id||ids.has(p.id)||p.default===undefined)throw Error('Invalid parameter: '+id+'.'+p.id);
+    ids.add(p.id);
+  }
+  if(NODE_TYPES[id])throw Error('Duplicate node: '+id);
+  NODE_TYPES[id]={label,ins:['in'],out:true,params:()=>paramsOf(id)};
+  COMMANDS.push({
+    id:'nodes.add_'+id,name:'Add '+label+' node',panels:['nodes'],
+    aliases:[...effect.aliases,'node','nodes'],
+    run:()=>{ngSelPrev=new Set(ngSel);ngAddNode(id)}
+  });
+}
+const colorEffects={
+  curves:{render:render_curves,version:1,category:'color',kind:'per_pixel',main:null,aliases:['curve','rgb curves','tone','contrast','grade','color','colour'],
     params:[{id:'curves',type:'curves',default:FXC_CURVE_ID()}]},
-  gradient_map:{version:1,category:'color',kind:'per_pixel',main:null,aliases:['gradient','ramp','color ramp','colour ramp','map','tint','duotone','false color'],
+  gradient_map:{render:render_gradient_map,version:1,category:'color',kind:'per_pixel',main:null,aliases:['gradient','ramp','color ramp','colour ramp','map','tint','duotone','false color'],
     params:[{id:'ramp',type:'ramp',default:FXC_RAMP_ID()},{id:'ramp_interp',type:'enum',default:'linear',options:['linear','smooth','constant']}]},
-  map_range:{version:1,category:'color',kind:'per_pixel',main:null,aliases:['range','remap','map','levels','contrast','normalize','fit','clamp','posterize'],
+  map_range:{render:render_map_range,version:1,category:'color',kind:'per_pixel',main:null,aliases:['range','remap','map','levels','contrast','normalize','fit','clamp','posterize'],
     params:[fxcNum('from_min',0),fxcNum('from_max',1),fxcNum('to_min',0),fxcNum('to_max',1),
       {id:'mr_interp',type:'enum',default:'linear',options:['linear','stepped','smooth','smoother']},
       {id:'steps',type:'number',unit:'',default:4,min:1,softMax:16,hardMax:256,curve:'linear',step:1,drag:0.1,snap:1,decimals:0},
       {id:'clamp',type:'bool',default:true}]},
-});
+};
 Object.assign(LABELS,{'effect.curves':'Curves','effect.gradient_map':'Gradient Map','effect.map_range':'Map Range',
   'param.curves':'Curves','param.ramp':'Ramp','param.ramp_interp':'Interpolation','param.mr_interp':'Interpolation',
   'param.from_min':'From min','param.from_max':'From max','param.to_min':'To min','param.to_max':'To max','param.steps':'Steps','param.clamp':'Clamp',
@@ -82,8 +108,8 @@ Object.assign(LABELS,{'effect.curves':'Curves','effect.gradient_map':'Gradient M
   'enum.mr_interp.linear':'Linear','enum.mr_interp.stepped':'Stepped','enum.mr_interp.smooth':'Smooth step','enum.mr_interp.smoother':'Smoother step',
   'help.from_min':'Input value that becomes To min. Black = 0, white = 1.','help.from_max':'Input value that becomes To max. Black = 0, white = 1.',
   'help.to_min':'Output for From min.','help.to_max':'Output for From max.','help.steps':'Number of bands when Stepped.','help.clamp':'Keep the result between To min and To max.'});
-for(const t of ['curves','gradient_map','map_range']){NODE_TYPES[t]={label:lbl('effect.'+t),ins:['in'],out:true,params:()=>paramsOf(t)};
-  COMMANDS.push({id:'nodes.add_'+t,name:'Add '+lbl('effect.'+t)+' node',aliases:[...EFFECTS[t].aliases,'node','nodes'],panels:['nodes'],run:()=>{ngSelPrev=new Set(ngSel);ngAddNode(t)}})}
+registerEffectNode('gaussian_blur');
+for(const [id,definition] of Object.entries(colorEffects))registerEffect(id,definition);
 
 // ---------- widgets: a control type each, so they work in Properties AND inside a node ----------
 const fxcUi=new Map(); // which channel / point / stop is picked, per effect value (survives panel rebuilds)

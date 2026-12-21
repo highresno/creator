@@ -6,7 +6,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - `src/`: Main Prototype code. `merge.py` stitches the canvas, the layouts shell and the media browser, then runs the `patch_*.py` files and injects the `*.js` / `*.css` editors.
 - `vendor/`: the standalone prototypes it is built from. `vendor/media-browser` is a copy of the media browser prototype's source; change it there, not here.
 - `shared/`: design tokens. `shared/check-tokens.py` must print `OK: tokens only`.
-- `tests/`: throwaway puppeteer checks (serve `dist/` on port 8766). Some are outdated.
+- `tests/`: run `node --test tests/prototype-core.cjs` after building for the core regression suite (Node 20+). Browser checks such as `wnodes4.js` use Playwright with `build.py --test` and `dist/` served on port 8766. Some older checks are outdated.
 
 ## Shortcuts: one system for every panel (rule for every agent)
 
@@ -23,7 +23,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - No presets. Search lists only effects that are built. Every effect: own params, then Mix (`amount`) + Blend from the shared shell.
 - Black = 0, white = 1 (display values) everywhere, like Blender, so image data can drive values in nodes.
 - Direct manipulation: click a graph / ramp to add a point / stop, drag it, drag it off to remove it; the picked one shows small typed fields. Plain numbers stay normal fields (keyable, exposable in Effect Nodes).
-- An effect = `EFFECTS[id]` (params) + `RENDERERS[id]` (GPU pass, then `pass('shell',…)`) + `NODE_TYPES[id]` + a `nodes.add_<id>` command + icons in `gen_cmdicons.js`. A control type that needs the whole row returns `wide:true`. Blur and others that reach past the layer add `FX_GROW[id]`.
+- For a standard effect call `registerEffect(id, {params, aliases, version, category, render, grow, ...})` after installing its labels. This also registers its renderer, optional growth, node and search command. Add its icon to gen_cmdicons.js (requires @hugeicons/core-free-icons 4.5.0). New control types that need the whole row return `wide:true`.
 - Built: Gaussian Blur (canvas.html), Effect Nodes (effectnodes.js), Curves, Gradient Map, Map Range (fxcolor.js).
 
 ## Effect Nodes (src/effectnodes.js, src/nodetools.js)
@@ -33,6 +33,14 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Node types: Input, Output, effects, Blend, Inputs, Math (numbers, or per pixel when Image is linked), Reroute, Frame.
 - Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
 - Nodes panel header: the graph picker (same component as in Properties). A graph the shown layer does not use previews in the panel. Tests: `tests/wnodes3.js`, `tests/wnodes4.js`.
+
+### Node canvas
+
+- Drag a node header or a group to snap to the 16-unit canvas. Nearby connected sockets align before grid snapping. Arrange nodes aligns actual ports.
+- Drag empty space to box-select. Shift or Ctrl adds to the selection. Drag a frame header to move its contents.
+- Drag a value or image input into empty space to expose it on a dedicated Inputs view. Drag an existing name from the Inputs sidebar onto the canvas to reuse it.
+- Right-click Inputs for Duplicate Inputs and Hide unused inputs / Show all inputs. Right-click an output row for Copy as single input. These views share the same graph input IDs and layer overrides.
+- Double-click a cable for a reroute. Shift + right drag adds reroutes across cables and Ctrl + right drag cuts them. Drop a cable near a compatible socket to connect. Escape cancels a drag.
 
 ## Layer types, parenting, drivers (src/layers.js)
 
@@ -45,3 +53,20 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Marker = `{id, f, d, name, color}` (`d` = length in frames). Comp markers: `comp.markers` (comp frames, in the ruler). Layer markers: `L.markers` (frames from the clip start, move with the clip). Arrays are replaced, never changed in place, so undo keeps the old one.
 - Shift+M adds (over the ruler = comp, else selected clips under the playhead, else comp; a marker already there is selected). Click selects, drag or G moves (Ctrl snaps), X/Delete deletes, F2 or double-click the name renames inline, double-click the marker = playhead, drag the end handle = length, right-click = menu.
 - Commands: `marker.*` (go to…, next, previous, select all, colour, Start/End from marker, delete all). Test: `tests/wmarkers.js`.
+
+## Expressions (src/expr.js, src/exprlang.js, src/patch_expr.py)
+
+- A value row (the same groups as keyframes: position, scale, rotation, `fx.<uid>.<pid>`…) can have code: `L.exp={group:{src,on}}`. Replaced, never changed in place, so undo keeps the old one.
+- The layer always holds the values WITHOUT the expression. The result is put on only while painting (`exSwapIn` / `exSwapOut`). Ask for the shown value with `exVals(L,group,frame)`, `exView(L)` (a whole layer) or `exGet({u,k})`. Never write a result back to the layer.
+- Language: JavaScript with After Effects names, read by the small interpreter in `exprlang.js` (no page globals, step limit). Has time, value, wiggle, loopIn/loopOut, valueAtTime, key, ease, linear, random, thisComp.layer("…"), effect("…")(…). The real app gets a real engine; keep the names.
+- An error or a circle shows the plain value and the message on hover of the code line. Renaming a layer follows into the code. An expression replaces a driver on the same row, and the other way round.
+- Commands: `value.expression`, `value.expression_toggle`, `value.expression_bake`, `value.expression_remove`. No keys. `=` typed first in a number field opens the code line. Test: `tests/wexpr.js`.
+
+## Text layers (src/textfont.js, src/textanim.js, src/text.js, src/patch_text.py)
+
+- `L.kind='Text'`. The text and its values are `L.effects[0]` = effect id `text`, always first, never listed or removed. A Text Animator is the effect `text_animator`. Neither has a renderer, so keys, drivers, expressions, undo and saving work as for any effect value. `noShell` = no Blend; the animator has only Amount.
+- `textfont.js`: fonts (built-in Google Sans Flex, installed fonts, font files), shaping with HarfBuzz (`assets/text/`), lines, caret. A project stores family + style + PostScript name + axes, not the file. Used font files are cached in this browser (IndexedDB). A missing font keeps its name and is marked. Font axes are the values `ax_<tag>`.
+- `v.spans` = `{a,b,k,v}`: a value on part of the text. Set through `txPut`, read through `txGet` / `txStyleAt`.
+- Every paint `txUpdate` lays out, animates and draws changed text layers at screen size into `L.tex` (premultiplied, `L.txPre`), with a margin `L.txg` for letters outside the box. Effects run on top. `L.tw` = the width the anchor belongs to; `ax` and `tw` always change together.
+- `textanim.js`: values (`TXA_VALS` + font axes) and a timing (`stagger`, `range`, `wave`, `wiggle`) that gives each unit a weight. New value: add it to `TXA_VALS`, use it in `txAnimate`, add an icon.
+- Key: T (approved). Commands: `text.new`, `text.tool`, `text.edit`, `text.load_font`, `text.animate_*`, effect Text Animator. Tests: `tests/wtext.js` to `wtext5.js` (`TXFONT` = a variable font file for wtext3).

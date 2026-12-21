@@ -5,6 +5,7 @@
 const TL_STILL_S=5; // a dropped still lasts 5 s, like Premiere
 function mediaSource(m){return new Promise(res=>{
   if(m.kind==='audio'){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#8a8a93';for(let i=0;i<16;i++){const h=8+((i*37)%40);x.fillRect(4+i*3.6,32-h/2,2,h)}res({src:c,w:64,h:64,audioOnly:true});return} // content, not UI: tokens-ok
+  if(m.kind==='video'&&!m.url){res(null);return}
   if(m.kind==='video'){const v=document.createElement('video');v.src=m.url;v.muted=true;v.loop=false;v.preload='auto';v.playsInline=true;
     v.addEventListener('loadeddata',()=>res({src:v,video:v,w:v.videoWidth,h:v.videoHeight}),{once:true});v.addEventListener('error',()=>res(null),{once:true})}
   else{if(!m.url){res(null);return}const i=new Image();i.onload=()=>createImageBitmap(i,{premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(b=>res({src:b,w:b.width,h:b.height}),()=>res(null));i.onerror=()=>res(null);i.src=m.url}})}
@@ -28,11 +29,31 @@ function tlGhostHide(){tlGhosts.forEach(g=>g.style.display='none');tlSnapShow(nu
 // Alt+drop media on a clip = REPLACE that clip's source, like AE (Magnus): transform, timing, keys, effects stay
 const tlReplaceAt=e=>{if(!e.altKey)return null;const b=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&x.classList.contains('tl-bar'));return b?layers.find(L=>L.uid===b.dataset.uid&&!tlLocked(L))||null:null};
 let tlRepBar=null;const tlRepShow=L=>{const b=L?tracks.querySelector(`.tl-bar[data-uid="${L.uid}"]`):null;if(tlRepBar&&tlRepBar!==b)tlRepBar.classList.remove('tl-rep');tlRepBar=b;if(b)b.classList.add('tl-rep')};
-async function tlReplaceSource(L,m){const s=await mediaSource(m);if(!s)return;const before=[...layers],sb=[...selSet];
-  const N=layerClone(L);N.uid=L.uid;upload(N,s.src);N.video=s.video||null;N.ax=L.ax/L.w*s.w;N.ay=L.ay/L.h*s.h;N.w=s.w;N.h=s.h;N.kind=s.video?'Video':'Image';
+const pendingReplacements=new WeakMap();
+function releaseMedia(source){
+  if(source?.video){
+    source.video.pause();
+    source.video.removeAttribute('src');
+    source.video.load();
+  }else source?.src?.close?.();
+}
+async function tlReplaceSource(L,m){
+  const owner=COMPS[compCur];
+  const request={};
+  pendingReplacements.set(L,request);
+  const s=await mediaSource(m);
+  const index=layers.indexOf(L);
+  if(index<0 || owner!==COMPS[compCur] || pendingReplacements.get(L)!==request){
+    releaseMedia(s);
+    return;
+  }
+  pendingReplacements.delete(L);
+  if(!s){toast('Could not load '+m.name);return}
+  const before=[...layers],sb=[...selSet];
+  const N=layerClone(L,false);N.uid=L.uid;upload(N,s.src);N.video=s.video||null;N.ax=L.ax/L.w*s.w;N.ay=L.ay/L.h*s.h;N.w=s.w;N.h=s.h;N.kind=s.video?'Video':'Image';
   N.mid=m.id;N.srcRef=m.url?{url:m.url,kind:m.kind}:{kind:'audio'};N.audio=!!m.audio;N.audioOnly=!!s.audioOnly;if(s.audioOnly)N.kind='Audio';if(!N.nameOwn)N.name=m.name;
   if(L.video&&L.video!==N.video)L.video.pause();
-  layers.splice(layers.indexOf(L),1,N);if(selSet.has(L)){selSet.delete(L);selSet.add(N)}if(sel===L)sel=N;
+  layers.splice(index,1,N);if(selSet.has(L)){selSet.delete(L);selSet.add(N)}if(sel===L)sel=N;
   pushStruct(before,sb,[],'replace source');afterLayerEdit();panelBuild();evalAll();dirty=true;tlRender(true)}
 tracks.addEventListener('dragover',e=>{if(!tlMediaDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect='move';
   const rep=tlReplaceAt(e);tlRepShow(rep);if(rep){tlGhostShow([]);return}
@@ -47,12 +68,20 @@ tracks.addEventListener('drop',async e=>{if(!tlMediaDrag(e)||!window.CreateMedia
   tlPlaceMedia(plan)});
 
 async function tlPlaceMedia(plan){
+  const owner=COMPS[compCur];
   const srcs=await Promise.all(plan.map(p=>mediaSource(p.m)));
+  if(owner!==COMPS[compCur] || srcs.some(s=>!s)){
+    srcs.forEach(releaseMedia);
+    toast('Media drop cancelled');
+    return;
+  }
   const before=[...layers],sb=[...selSet],made=[];
   plan.forEach((p,k)=>{const s=srcs[k];if(!s)return;
     const k2=Math.max(comp.w/s.w,comp.h/s.h); // cover the comp, like the first photo layer
     const L=addLayer(p.m.name,s.src,s.w,s.h,(comp.w-s.w)/2,(comp.h-s.h)/2,s.video||null);L.sx=L.sy=k2;
-    L.track=p.t;L.in=p.in;L.out=p.out;if(p.m.id)L.mid=p.m.id;if(p.m.audio)L.audio=true;L.srcRef=p.m.url?{url:p.m.url,kind:p.m.kind}:{kind:'audio'};if(s.audioOnly){L.audioOnly=true;L.kind='Audio';L.sx=L.sy=1}made.push(L)});
+    L.track=p.t;
+    while(!trackFree(L.track,p.in,p.out,L))L.track++;
+    L.in=p.in;L.out=p.out;if(p.m.id)L.mid=p.m.id;if(p.m.audio)L.audio=true;L.srcRef=p.m.url?{url:p.m.url,kind:p.m.kind}:{kind:'audio'};if(s.audioOnly){L.audioOnly=true;L.kind='Audio';L.sx=L.sy=1}made.push(L)});
   if(!made.length)return;
   selSet=new Set(made);sel=made[made.length-1];
   pushStruct(before,sb,[],'add media');panelBuild();evalAll();dirty=true;tlRender(true)}

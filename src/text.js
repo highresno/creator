@@ -47,7 +47,7 @@ function txMeasureLayer(L){const s=txSt(L),v=txValues(L),an=txAnims(L),split=an.
   const sig=txEpoch+'|'+split+'|'+JSON.stringify(v);if(sig===s.laySig)return s;
   const lay=txLayout(v,split);if(!lay)return s;s.lay=lay;s.laySig=sig;s.sig='';for(const it of lay.items){it.adv0=it.adv;it.dx=0}
   const k=v.box==='point'?{center:.5,right:1}[v.align]||0:0,w=Math.max(1,Math.round(lay.w*100)/100),h=Math.max(1,Math.round(lay.h*100)/100);
-  if(L.tw!==undefined&&L.tw!==w&&k)L.ax+=k*(w-L.tw);
+  if(L.tw!==undefined&&L.tw!==w&&k){const held=exIn&&exSaved.find(r=>r[0]===L&&r[1]==='ax');if(held)held[3]+=k*(w-L.tw);else L.ax+=k*(w-L.tw)} // held: an expression drives the anchor in this frame
   L.tw=w;L.w=w;L.h=h;
   if(!L.nameOwn){const n=(v.text||'').trim().split('\n')[0].slice(0,40)||'Text';if(n!==L.name){L.name=n;if(sel===L&&$('layerName')&&!$('layerName').querySelector('input'))requestAnimationFrame(()=>{if(sel===L&&!txEd)panelBuild()});tlRender(true)}}
   return s}
