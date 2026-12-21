@@ -31,3 +31,9 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Adjustment / Empty / Solid: `L.kind`, made by `lyNew(kind)` (commands `layer.new_*`, right-click on empty timeline). `L.srcRef={ly:…}` restores them.
 - Parenting: `L.parent` = uid. The layer shader gets the parent chain's matrix (`pm0`, `pm1`); `localToWorld` / `unrotate` go through `lyPM`.
 - Copy drivers: `L.drv={key:{u,k}}`, 1:1 on the displayed value, same comp. `drvWire` / `drvMark` on every number field (Properties + timeline value fields).
+
+## Markers (src/markers.js)
+
+- Marker = `{id, f, d, name, color}` (`d` = length in frames). Comp markers: `comp.markers` (comp frames, in the ruler). Layer markers: `L.markers` (frames from the clip start, move with the clip). Arrays are replaced, never changed in place, so undo keeps the old one.
+- Shift+M adds (over the ruler = comp, else selected clips under the playhead, else comp; a marker already there is selected). Click selects, drag or G moves (Ctrl snaps), X/Delete deletes, F2 or double-click the name renames inline, double-click the marker = playhead, drag the end handle = length, right-click = menu.
+- Commands: `marker.*` (go to…, next, previous, select all, colour, Start/End from marker, delete all). Test: `tests/wmarkers.js`.

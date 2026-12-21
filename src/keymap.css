@@ -4,12 +4,6 @@
 .ng-node.km-muted{opacity:var(--km-muted-opacity)}
 /* soloed items carry the same dashed solo line as the panel */
 .plrow.solo-frame{position:relative}
-/* markers: comp markers on the ruler, clip markers on the clip bar */
-.km-marks{position:absolute;inset:0;pointer-events:none}
-.km-mk{position:absolute;top:0;bottom:0;width:var(--hairline);background:var(--accent);pointer-events:none}
-.km-marks .km-mk{bottom:auto;height:100%}
-.km-marks .km-mk::after,.tl-bar>.km-mk::after{content:"";position:absolute;top:0;left:calc(var(--km-mk) / -2);width:var(--km-mk);height:var(--km-mk);background:var(--accent);transform:rotate(45deg) translate(-25%,-25%)}
-.tl-bar>.km-mk{z-index:1}
 /* search context: the panel the search acts on */
 .area.km-ctx{outline:var(--hairline) solid var(--accent);outline-offset:calc(var(--hairline) * -1)}
 .km-solobox[hidden]{display:none}
