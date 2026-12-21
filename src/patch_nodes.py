@@ -1,0 +1,23 @@
+# Effect Nodes (Magnus 2026-12-21): effectnodes.js (graph data, renderer, Properties body, Nodes panel) + its hooks
+cjs=rep(cjs,"const key=JSON.stringify(list.map(e=>[e.effect,e.values]))+","const key=JSON.stringify(list.map(e=>[e.effect,e.values,e.effect==='effect_nodes'?ngKey(e):0]))+")
+cjs=rep(cjs,"const body=el('div','fxbody'),own=def.params,shell=SHELL_PARAMS;\n  if(e.exposed.length){","const body=el('div','fxbody'),own=def.params,shell=SHELL_PARAMS;\n  if(e.effect==='effect_nodes')ngBody(e,body); // graph dropdown, Mix + Blend, exposed values (effectnodes.js)\n  else if(e.exposed.length){")
+cjs=rep(cjs,"  closeSearch();\n  if(it.kind==='command'||it.kind==='media'){it.run();return}\n  const inst=instFromItem(it);","  closeSearch();\n  if(it.kind==='command'||it.kind==='media'){it.run();return}\n  if(ngSearchHook(it))return; // over the Nodes panel an effect becomes a node\n  const inst=instFromItem(it);ngAttach(inst);")
+cjs=rep(cjs,"function fxPick(uid,open){if(!sel)return;","function fxPick(uid,open){if(!sel)return;if(open){const f=sel.effects.find(x=>x.uid===uid);if(f&&f.effect==='effect_nodes')requestAnimationFrame(ngShow)} /* opening Effect Nodes shows its graph in the Nodes panel */")
+cjs=rep(cjs,"{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}","{const e=fxKInst(L,g);if(e)v.v=fxVal(e,fxKG(g).pid)}")
+_k=cjs.rindex('\n}')
+cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'effectnodes.js')).read()+cjs[_k:]
+ccss+='\n'+open(os.path.join(HERE,'effectnodes.css')).read()
+# the Nodes editor type (layouts): icon WorkflowSquare01, and a way to show it from the canvas script
+ljs=rep(ljs,"const EDITORS = ['viewer','properties','timeline','media'];","const EDITORS = ['viewer','properties','timeline','media','nodes'];")
+ljs=ljs.replace("Shift+F1–F4","Shift+F1–F5").replace("Shift F1 – F4","Shift F1 – F5")
+ljs=rep(ljs,"  'editor.media':'Media',","  'editor.media':'Media', 'editor.nodes':'Nodes',")
+ljs=rep(ljs,"media:'media', scopes:'scopes',","media:'media', nodes:'nodes', scopes:'scopes',")
+ljs=rep(ljs,"const ICON = {\n","const ICON = {\n  nodes:"+_json.dumps('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+open(os.path.join(HERE,'nodes_icon.txt')).read().strip()+'</svg>')+", // WorkflowSquare01Icon\n")
+ljs=rep(ljs,"window.CreateMaximize = () => toggleMax(MAX || HOT);","""window.CreateMaximize = () => toggleMax(MAX || HOT);
+// show an editor (Effect Nodes opens the Nodes panel): an area already showing it, else a tab of an area that has it, else a new tab on the timeline's area
+window.CreateShowEditor = e => { const ids = [...document.querySelectorAll('.area')].map(a => a.dataset.id), nn = ids.map(id => [id, (locate(id) || {}).n]).filter(x => x[1]);
+  if (nn.some(([, n]) => n.tabs[n.ti] === e)) return true;
+  const has = nn.find(([, n]) => n.tabs.includes(e)); if (has){ setEditor(has[0], e); return true; }
+  const tl = nn.find(([, n]) => n.tabs[n.ti] === 'timeline'); if (!tl) return false;
+  commit('add tab', () => { const n = locate(tl[0]).n; n.tabbed = true; n.tabs.push(e); n.ti = n.tabs.length - 1; }, true); return true; };""")
+cjs=rep(cjs,"timeline:document.getElementById('timelineHost')}","timeline:document.getElementById('timelineHost'),nodes:document.getElementById('nodesHost')}")
