@@ -583,7 +583,13 @@ function tlKey(e,plain){
   fi.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
   fi.addEventListener('blur',()=>done(true))}
 qIn.addEventListener('input',()=>{tlQ=qIn.value;tlRender(true)});
-qIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){qIn.value='';tlQ='';qIn.blur();tlRender(true)}if(e.key==='Enter')qIn.blur()});
+qIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){qIn.value='';tlQ='';qIn.blur();tlRender(true)}if(e.key==='Enter'){e.preventDefault();tlSearchCommit();qIn.blur()}});
+// Enter (Magnus): the values found are opened for real and the field is cleared. Layers outside the selection that got hits
+// are selected, so their rows stay open (rows of unselected, unpinned layers close by themselves).
+function tlSearchCommit(){const q=tlQ;if(!q){return}const got=[];
+  for(const L of layers){const h=tlSearchHits(L,q);if(h&&h.length){for(const g of h)tlRowSet(L).add(g);got.push(L)}}
+  const add=got.filter(L=>!selSet.has(L));if(add.length){const keep=sel;selList(add,true);if(keep)sel=keep;panelBuild()}
+  qIn.value='';tlQ='';tlQWas='';tlRender(true)}
 // solo button: shows only while solo is on; a click ends it
 tlSoloBox.querySelector('.tl-solov').addEventListener('click',tlSoloViewToggle);const soloB=tlSoloBox.querySelector('.tl-solo');soloB.addEventListener('click',()=>{tlSolo=null;if(tlSoloPrev){Object.assign(tl,tlSoloPrev);tlSoloPrev=null}dirty=true;tlRender(true)});
 // clip mode button
