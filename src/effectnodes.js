@@ -30,7 +30,7 @@ var nodeParams=n=>{const t=NODE_TYPES[n.type];return t&&t.params?t.params(n):[]}
 var ngRef=r=>{const i=String(r).indexOf(':');return i<0?[r,'out']:[r.slice(0,i),r.slice(i+1)]};
 var ngRefNode=(g,r)=>r?ngNode(g,ngRef(r)[0]):null;
 function ngNewNode(g,type,x,y){const n={id:'n'+(g.nN=(g.nN||0)+1),type,x,y,values:{},inp:{},vin:{}};for(const p of nodeParams(n))n.values[p.id]=p.default;g.nodes.push(n);return n}
-function ngNew(name){const g={id:'g'+(++ngN),name:name||('Nodes '+ngN),nodes:[],inputs:[],nN:0,iN:0};
+function ngNew(name){const g={id:'g'+(++ngN),name:name||('Effect Nodes '+ngN),nodes:[],inputs:[],nN:0,iN:0};
   const a=ngNewNode(g,'in',0,0),b=ngNewNode(g,'out',320,0);b.inp.in=a.id;NG.push(g);return g}
 function ngClone(g){const c=JSON.parse(JSON.stringify(g));c.id='g'+(++ngN);let n=2,base=g.name.replace(/ \d+$/,'');while(NG.some(x=>x.name===base+' '+n))n++;c.name=base+' '+n;NG.push(c);return c}
 // older graphs: exposed = [{nid,pid,name}] (one value each) -> inputs on an Inputs node. The layer's value keeps its id.
@@ -82,24 +82,24 @@ function ngAttach(inst){if(inst.effect==='effect_nodes'&&!ngById(inst.values.gra
 // ---------- the graph picker: ONE component, in Properties and at the top of the Nodes panel (Magnus) ----------
 // o: {g:()=>graph, pick(g), users:()=>count, single() (click the count), pin() (Nodes panel only)}
 function ngPickerEl(o){const row=el('div','ngpick'),g=o.g();
-  const b=el('button','ngsel');b.innerHTML=`<span class="ngn"></span>${ICON.chev}`;b.querySelector('.ngn').textContent=g?g.name:'None';b.dataset.tip='Node graph';b.setAttribute('aria-label','Node graph');
+  const b=el('button','ngsel');b.innerHTML=`<span class="ngn"></span>${ICON.chev}`;b.querySelector('.ngn').textContent=g?g.name:'None';b.dataset.tip='Effect Nodes';b.setAttribute('aria-label','Effect Nodes');
   b.addEventListener('mousedown',ev=>ev.stopPropagation());b.addEventListener('click',ev=>{ev.stopPropagation();if(ev.detail>1)return;const r=b.getBoundingClientRect();ngDrop(o,r.left,r.bottom+4,r.width)});
   b.addEventListener('dblclick',ev=>{ev.stopPropagation();closeMenu();document.querySelectorAll('.ngdrop').forEach(x=>x.remove());if(g)ngRenameInline(b.querySelector('.ngn'),g)});row.append(b);
   const n=g&&o.users?o.users():0;if(n>1){const u=el('button','ngusers');u.textContent=n;u.dataset.tip='Users: make a copy only for this layer';u.setAttribute('aria-label','Make single user');
     u.addEventListener('mousedown',ev=>ev.stopPropagation());u.addEventListener('click',ev=>{ev.stopPropagation();o.single()});row.append(u)}
   const ib=(cmd,tip,fn,on)=>{const x=el('button','ngib'+(on?' on':''),cmdIcon(cmd)||'');x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.addEventListener('mousedown',ev=>ev.stopPropagation());x.addEventListener('click',ev=>{ev.stopPropagation();fn()});row.append(x)};
-  ib('nodes.new_graph','New node graph',()=>o.pick(ngNew()));
-  if(g)ib('nodes.duplicate_graph','Duplicate node graph',()=>o.pick(ngClone(g)));
-  if(o.pin)ib('nodes.pin',ngPin?'Unpin':'Pin this graph',o.pin,!!ngPin);
+  ib('nodes.new_graph','New Effect Nodes',()=>o.newG?o.newG():o.pick(ngNew()));
+  if(g)ib('nodes.duplicate_graph','Duplicate Effect Nodes',()=>o.pick(ngClone(g)));
+  if(o.pin)ib('nodes.pin',ngPin?'Unpin':'Pin these Effect Nodes',o.pin,!!ngPin);
   return row}
 function ngRenameInline(span,g){const f=el('input','ng-ren');f.value=g.name;span.replaceWith(f);f.focus();f.select();let done=false;
   const end=ok=>{if(done)return;done=true;const v=f.value.trim();if(ok&&v&&v!==g.name){g.name=v;dirty=true}ngHeadSig='';panelBuild();ngDraw(true)};
   f.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')end(true);if(ev.key==='Escape')end(false)});f.addEventListener('blur',()=>end(true));f.addEventListener('mousedown',ev=>ev.stopPropagation())}
-function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use node graph',()=>{e.values.graph=g.id},true);ngShow()},
+function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);ngShow()},
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it
-function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search graphs',q=>NG.filter(g=>!q||g.name.toLowerCase().includes(q)).map(g=>{const n=ngUsers(g);
-  return {label:g.name+(n?'  ·  '+n:''),cur:cur===g,act:()=>o.pick(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Delete graph',action:()=>{if(ngUsers(g)){toast('Used by '+ngUsers(g)+' layers');return}NG.splice(NG.indexOf(g),1);if(ngPin===g.id)ngPin=null;if(ngCur===g.id)ngCur=null;ngHeadSig='';panelBuild();ngDraw(true)}}])}}))}
+function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',q=>NG.filter(g=>!q||g.name.toLowerCase().includes(q)).map(g=>{const n=ngUsers(g);
+  return {label:g.name+(n?'  ·  '+n:''),cur:cur===g,act:()=>o.pick(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Delete Effect Nodes',action:()=>{if(ngUsers(g)){toast('Used by '+ngUsers(g)+' layers');return}NG.splice(NG.indexOf(g),1);if(ngPin===g.id)ngPin=null;if(ngCur===g.id)ngCur=null;ngHeadSig='';panelBuild();ngDraw(true)}}])}}))}
 function ngSearchMenu(x,y,w,ph,items){closeMenu();document.querySelectorAll('.ngdrop').forEach(b=>b.remove());const box=el('div','menu c-menu ngdrop');box.style.minWidth=Math.max(220,w)+'px';
   const inp=el('input','ngq');inp.spellcheck=false;inp.placeholder='Search';inp.setAttribute('aria-label',ph);const list=el('div','ngl');box.append(inp,list);
   const close=()=>{box.remove();removeEventListener('pointerdown',out,true)};const out=ev=>{if(!box.contains(ev.target))close()};
@@ -255,7 +255,7 @@ function ngFrame(){const t=ngTarget();if(!t||!t.g.nodes.length)return;const ns=[
   const W=ngView.clientWidth,H=ngView.clientHeight,m=40,z=Math.min(1.5,Math.max(.2,Math.min((W-2*m)/(x1-x0),(H-2*m)/(y1-y0))));ngCam={z,x:(W-(x1-x0)*z)/2-x0*z,y:(H-(y1-y0)*z)/2-y0*z};ngApplyCam()}
 // adding nodes: search only (Magnus). Over the Nodes panel an effect picked in search becomes a node at the pointer.
 // With a node selected the new one goes right after it; put on a noodle it goes into that noodle (nodetools.js).
-function ngAddNode(type,num){const t=ngTarget();if(!t){toast('No node graph');return}
+function ngAddNode(type,num){const t=ngTarget();if(!t){toast('No Effect Nodes');return}
   const r=ngView.getBoundingClientRect(),px=Math.min(Math.max(lastPtr[0],r.left+40),r.right-NG_W),py=Math.min(Math.max(lastPtr[1],r.top+40),r.bottom-80);
   ngEdit('add node',g=>{const n=ngNewNode(g,type,Math.round((px-r.left-ngCam.x)/ngCam.z),Math.round((py-r.top-ngCam.y)/ngCam.z));ngSel=new Set([n.id]);const mp=EFFECTS[type]&&EFFECTS[type].main&&nodeParams(n).find(q=>q.id===EFFECTS[type].main);if(mp&&num!=null)n.values[mp.id]=clamp(num,mp.min,mp.hardMax); // "blur 80" in search
     if(type==='frame'||type==='inputs')return;

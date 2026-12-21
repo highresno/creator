@@ -144,12 +144,17 @@ function ngCutLine(ev,g,mode){ev.preventDefault();ev.stopPropagation();ngEatMenu
 ngHost.addEventListener('contextmenu',ev=>{if(ngEatMenu){ev.preventDefault();ev.stopPropagation()}},true); // no menu after a knife / reroute line
 // ---------- the graph picker at the top of the Nodes panel (Magnus: like Blender's data block, also with no layer) ----------
 var ngHead=el('div','ng-head'),ngHeadSig='';document.getElementById('hold').append(ngHead);
-function ngHeadPick(g){const t=ngTarget();if(ngPin)ngPin=g.id;else if(t&&t.e)pChange('use node graph',()=>{t.e.values.graph=g.id},true);ngCur=g.id;ngHeadSig='';ngDraw(true);panelBuild()}
+function ngHeadPick(g){const t=ngTarget();if(ngPin)ngPin=g.id;else if(t&&t.e)pChange('use Effect Nodes',()=>{t.e.values.graph=g.id},true);ngCur=g.id;ngHeadSig='';ngDraw(true);panelBuild()}
+// New Effect Nodes (Magnus): the new graph goes on every selected layer as an Effect Nodes effect (one undo step); no layer = just the graph
+function ngNewOnLayers(){const g=ngNew(),ls=(selSet&&selSet.size?[...selSet]:sel?[sel]:[]).filter(L=>L&&Array.isArray(L.effects));
+  if(ls.length){const mods=[];let mine=null;for(const L of ls){const from={fx:JSON.stringify(L.effects)},inst=newInstance('effect_nodes');inst.values.graph=g.id;L.effects=[...L.effects,inst];mods.push({L,from,to:{fx:JSON.stringify(L.effects)}});if(L===sel)mine=inst}
+    pushMulti(mods,'new Effect Nodes');if(mine){P.selected=mine.uid;sel.fxExp=mine.uid}dirty=true;panelBuild();if(typeof tlRender==='function')tlRender(true)}
+  if(ngPin)ngPin=g.id;ngCur=g.id;ngHeadSig='';ngDraw(true)}
 function ngPinToggle(){const t=ngTarget();ngPin=ngPin?null:t?t.g.id:null;ngHeadSig='';ngDraw(true)}
 (function ngPlace(){requestAnimationFrame(ngPlace);const a=ngHost.closest('.area'),head=a&&a.querySelector('.ahead'),hold=document.getElementById('hold');
   if(head){if(ngHead.parentElement!==head){head.append(ngHead);head.classList.add('ng-hashead')}}else if(ngHead.parentElement!==hold)hold.append(ngHead);
   if(!head)return;const t=ngTarget(),sig=JSON.stringify([t&&t.g.id,t&&t.g.name,t&&t.e&&t.e.uid,ngPin,t?ngUsers(t.g):0,NG.length]);if(sig===ngHeadSig)return;ngHeadSig=sig;
-  ngHead.innerHTML='';ngHead.append(ngPickerEl({g:()=>t&&t.g,pick:ngHeadPick,users:()=>t&&t.e?ngUsers(t.g):0,
+  ngHead.innerHTML='';ngHead.append(ngPickerEl({g:()=>t&&t.g,pick:ngHeadPick,newG:ngNewOnLayers,users:()=>t&&t.e?ngUsers(t.g):0,
     single:()=>{if(t&&t.e){const c=ngClone(t.g);pChange('make single user',()=>{t.e.values.graph=c.id},true);ngHeadSig=''}},pin:ngPinToggle}))})();
 // ---------- preview (Magnus): a graph that the shown layer does not use runs on the selected layer (or a test image) here only ----------
 var ngPrevCv=ngHost.querySelector('.ng-prev'),ngPrevSig='',ngP8=null,ngTestTex=null;
@@ -179,6 +184,6 @@ ngCmd('nodes.add_inputs','Add Inputs node',['inputs','input','group input','expo
 ngCmd('nodes.add_layer_input','Add layer input',['layer','matte','track matte','image input','input'],()=>ngEdit('layer input',g=>{ngInputsNode(g,g.nodes.find(n=>n.type==='in'));ngNewInput(g,{name:'Layer',type:'layer',p:{id:'layer',type:'layer'},def:null,mode:'comp'})}));
 ngCmd('nodes.arrange','Arrange nodes',['arrange','align','tidy','clean up','layout','auto','straighten','organize'],ngArrange);
 ngCmd('nodes.pull_out','Pull out of chain',['pull','detach','extract','disconnect','remove from chain','take out'],ngPullOut);
-ngCmd('nodes.new_graph','New node graph',['new','graph','create','data block'],()=>ngHeadPick(ngNew()));
-ngCmd('nodes.duplicate_graph','Duplicate node graph',['duplicate','copy','graph'],()=>{const t=ngTarget();if(t)ngHeadPick(ngClone(t.g))});
-ngCmd('nodes.pin','Pin node graph',['pin','lock','keep','graph'],ngPinToggle);
+ngCmd('nodes.new_graph','New Effect Nodes',['new','graph','node graph','create','data block','effect nodes'],ngNewOnLayers);
+ngCmd('nodes.duplicate_graph','Duplicate Effect Nodes',['duplicate','copy','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t)ngHeadPick(ngClone(t.g))});
+ngCmd('nodes.pin','Pin Effect Nodes',['pin','lock','keep','graph','node graph','effect nodes'],ngPinToggle);
