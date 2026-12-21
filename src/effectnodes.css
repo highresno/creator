@@ -43,7 +43,6 @@
 .ng-inrow:hover{background:var(--surface-raised)}
 .ng-inn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ng-ins-src{color:var(--text-muted);font-size:var(--text-xs)}
-.ng-ren{flex:1;min-width:0;height:var(--stack-row-h);background:var(--surface-raised);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);color:var(--text);font-size:var(--text-sm);padding:0 var(--space-1);outline:none}
 #nodesHost button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 #nodesHost .dd{font-size:var(--text-sm);font-weight:500}
 .ng-head{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;user-select:none;z-index:1}
@@ -53,7 +52,6 @@
 .ngib:hover{color:var(--text);border-color:var(--accent-edge)}
 .ngib.on{color:var(--accent);border-color:var(--accent-edge)}
 .ngib svg{width:var(--icon);height:var(--icon)}
-.ngsel .ng-ren{height:calc(var(--control-h) - 4px)}
 /* value sockets (one per value row), value links, the lit noodle while a node is dragged over it, knife line */
 .ng-sock.val{width:calc(var(--tl-key,9px) - 2px);height:calc(var(--tl-key,9px) - 2px);border-radius:var(--radius-key)}
 .ng-node .prow{position:relative}

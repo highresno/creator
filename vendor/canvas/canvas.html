@@ -94,7 +94,6 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .fxname .fxtype{font-weight:400;font-size:var(--text-xs);color:var(--text-muted);padding-left:var(--space-2)}
 .fx.sel .fxname .fxtype{color:var(--text-muted)}
 .fx.collapsed{margin-bottom:2px}
-.fxren{flex:1;min-width:0;height:var(--control-h-sm);margin-left:var(--space-1);background:var(--surface);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);color:var(--text);font:500 var(--text-md)/1 var(--font-sans);padding:0 var(--space-1);outline:none}
 .fx.off .fxbody{opacity:.5}
 .mini{width:var(--control-h-sm);height:var(--control-h-sm);border-radius:var(--radius-control);display:grid;place-items:center;color:var(--text-muted);flex:none;
   transition:background var(--duration-micro) var(--easing-out),color var(--duration-micro) var(--easing-out)}
@@ -1709,7 +1708,7 @@ function effectBlock(e){
   col.addEventListener('click',ev=>{ev.stopPropagation();e.ui.collapsed=!e.ui.collapsed;panelBuild()});
   const pow=el('button','mini pow',ICON.power);pow.setAttribute('aria-pressed',String(e.enabled));pow.setAttribute('aria-label','Effect on');pow.dataset.tip='Turn effect on or off';
   pow.addEventListener('click',ev=>{ev.stopPropagation();pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true)});
-  const name=el('span','fxname');name.textContent=fxName(e); // own name (rename) with the effect type small beside it (Magnus)
+  const name=el('span','fxname');{const t=el('span');t.textContent=fxName(e);InlineName.mark(t,'fx',e.uid);name.append(t)} // own name (rename) with the effect type small beside it (Magnus)
   if(e.name){const ty=el('span','fxtype');ty.textContent=lbl('effect.'+e.effect);name.append(ty)}
   const more=el('button','mini',ICON.dots);more.setAttribute('aria-label','Effect menu');more.setAttribute('aria-haspopup','menu');
   more.addEventListener('click',ev=>{ev.stopPropagation();const r=more.getBoundingClientRect();effectMenu(e,r.right-230,r.bottom+4)});
@@ -1730,9 +1729,6 @@ function fxPick(uid,open){if(!sel)return;if(open)sel.fxExp=uid;else if(sel.fxExp
 let fxLastPress={uid:null,t:0};
 function fxPress(uid){const now=performance.now(),dbl=fxLastPress.uid===uid&&now-fxLastPress.t<350;fxLastPress=dbl?{uid:null,t:0}:{uid,t:now};fxPick(uid,dbl)}
 const fxName=e=>e.name||lbl('effect.'+e.effect);
-function renameFx(e){const blk=document.querySelector(`.fx[data-uid="${e.uid}"] .fxname`);if(!blk)return;const f=el('input','fxren');f.value=fxName(e);f.setAttribute('aria-label','Effect name');blk.replaceWith(f);f.focus();f.select();let done=false;
-  const fin=ok=>{if(done)return;done=true;const v=f.value.trim(),nv=v&&v!==lbl('effect.'+e.effect)?v:null;if(ok&&nv!==(e.name||null))pChange('rename '+lbl('effect.'+e.effect),()=>{e.name=nv},true);else panelBuild();if(typeof tlRender==='function')tlRender(true)};
-  f.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')fin(true);if(ev.key==='Escape')fin(false)});f.addEventListener('blur',()=>fin(true));f.addEventListener('pointerdown',ev=>ev.stopPropagation());f.addEventListener('dblclick',ev=>ev.stopPropagation())}
 function selectFx(uid){P.selected=uid;if(sel)sel.view=uid;document.querySelectorAll('.fx').forEach(f=>f.classList.toggle('sel',f.dataset.uid===uid))}
 function drawThumb(L){
   const t=$('thumb'),c=t.getContext('2d');c.clearRect(0,0,t.width,t.height);
@@ -1750,7 +1746,7 @@ function effectMenu(e,x,y){
   openMenu(x,y,[
     {label:'Reset all values',action:()=>pChange('reset '+n,()=>resetValues(e),true)},
     'sep',
-    {label:'Rename…',action:()=>{if(sel.fxExp!==e.uid&&P.selected!==e.uid)fxPick(e.uid,false);requestAnimationFrame(()=>renameFx(e))}},
+    {label:'Rename…',action:()=>{if(sel.fxExp!==e.uid&&P.selected!==e.uid)fxPick(e.uid,false);renameFx(e)}},
     {label:'Duplicate',kbd:'Shift D',action:()=>duplicateFx(e.uid)},
     {label:'Move up',disabled:i===0,action:()=>pChange('move '+n,()=>{[list[i-1],list[i]]=[list[i],list[i-1]]},true)},
     {label:'Move down',disabled:i===list.length-1,action:()=>pChange('move '+n,()=>{[list[i+1],list[i]]=[list[i],list[i+1]]},true)},

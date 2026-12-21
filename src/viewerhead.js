@@ -22,9 +22,21 @@ function compNew(o={}){compStash();compN=Math.max(compN,COMPS.length)+1;
   const f={...compDefaults(),name:'Comp '+n,...o},mid=window.CreateMedia&&CreateMedia.addComp?CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps}):undefined; // it shows in the media browser's Comps bin too
   COMPS.push({id:'c'+compN,mid,data:{fields:f,layers:[],undo:[],redo:[],T:0,trk:{}}});compCur=COMPS.length-1;compLoad(COMPS[compCur].data)}
 const compNameOf=i=>i===compCur?comp.name:COMPS[i].data.fields.name;
+// renaming a comp: one name, shown in the viewer head, Properties and the media browser (rename.js)
+const compField=i=>i===compCur?comp:COMPS[i].data.fields;
+const compIx=id=>id==='@'?(COMPS[compCur]?compCur:-1):COMPS.findIndex(c=>c.id===id); // '@' = the open comp
+InlineName.kind('comp',{get:id=>{const i=compIx(id);return i<0?null:compNameOf(i)},start:()=>closeMenu(),set:(id,name)=>{const i=compIx(id);if(i<0)return;
+  const f=compField(i),from={name:f.name};f.name=name;if(i===compCur)pushMulti([{L:comp,from,to:{name}}],'rename comp');compNamesSync();panelBuild();dirty=true;tlRender(true)}});
+// the comp and its media item are the same thing, so whichever changed last (also by undo) names the other
+let compNamesAt=0;
+function compNamesSync(){compNamesAt=performance.now();if(!window.CreateMedia||!CreateMedia.rename||!CreateMedia.list)return;const ms=mediaComps();
+  COMPS.forEach((c,i)=>{const m=c.mid&&ms.find(x=>x.id===c.mid);if(!m)return;const f=compField(i);if(c.nameWas==null)c.nameWas=f.name;
+    if(m.name!==c.nameWas&&m.name!==f.name){f.name=m.name;if(i===compCur)panelBuild()}
+    else if(f.name!==m.name)CreateMedia.rename(m.id,f.name);
+    c.nameWas=f.name})}
 const vhComp=el('button','vh-comp');vhComp.setAttribute('aria-label','Comp');vhComp.dataset.tip='Comp';
 vhComp.innerHTML='<b></b><span class="mono"></span>'+ICON.chev;
-function vhCompSync(){const b=vhComp.querySelector('b'),s=vhComp.querySelector('span'),none=!COMPS.length;document.body.classList.toggle('nocomp',none);
+function vhCompSync(){const b=vhComp.querySelector('b'),s=vhComp.querySelector('span'),none=!COMPS.length;if(performance.now()-compNamesAt>150)compNamesSync();if(none)delete b.dataset.rn;else InlineName.mark(b,'comp',COMPS[compCur].id);document.body.classList.toggle('nocomp',none);
   const n=none?'New comp':comp.name;if(b.textContent!==n)b.textContent=n;
   const i=none?'':`${comp.w} × ${comp.h} · ${comp.fps} fps`;if(s.textContent!==i)s.textContent=i}
 // the media browser's comps are the project's comps (Magnus): the picker lists them all; one that has no layers yet
@@ -60,6 +72,7 @@ function vhPlace(){const a=$('viewerHost').closest('.area'),head=a&&a.querySelec
   vhCompSync();requestAnimationFrame(vhPlace)}
 vhPlace();
 COMMANDS.push({id:'comp.switch',name:'Switch comp…',aliases:['comp','composition','switch','open'],run:()=>compMenu(ptrCss.x,ptrCss.y)},
+  {id:'comp.rename',name:'Rename comp',aliases:['comp','composition','name','rename'],run:()=>{if(COMPS[compCur])InlineName.open('comp',COMPS[compCur].id,{within:'.vh-comp'})}},
   {id:'comp.new',name:'New comp',aliases:['comp','composition','new','add'],run:compNew},
   {id:'media.new_comp',name:'New comp from selected media',aliases:['comp','composition','new','media','from'],run:()=>{const ids=window.CreateMedia&&CreateMedia.selected?CreateMedia.selected():[];if(ids.length)compFromMedia(ids)}},
   {id:'layer.replace_source',name:'Replace layer source with selected media',aliases:['replace','swap','source','footage','media','alt'],run:()=>{const ids=window.CreateMedia&&CreateMedia.selected?CreateMedia.selected():[];const m=tlMediaItems(ids)[0];if(m&&sel&&!tlLocked(sel))tlReplaceSource(sel,m)}});

@@ -71,7 +71,7 @@ function tlGrpRow(L,g,y,several,tr){
   const sn=el('div','tl-name sub fxr grp'+(exp?' exp':'')+(e&&!e.enabled?' off':'')+(act?' act':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);
   const ch=el('span','tl-chev');ch.innerHTML=TL_CHEV;sn.append(ch);
   if(e){const ic=el('span','tl-fxi');ic.innerHTML=cmdIcon('effect.'+e.effect)||'';sn.append(ic)}
-  const nm=el('span','tl-fxn');nm.textContent=(several?L.name+' · ':'')+G.label;if(e&&e.name){const ty=el('i','tl-fxt');ty.textContent=lbl('effect.'+e.effect);nm.append(ty)}sn.append(nm);
+  const nm=el('span','tl-fxn');tlNameParts(nm,several&&L,[[G.label,e&&['fx',e.uid]]]);if(e&&e.name){const ty=el('i','tl-fxt');ty.textContent=lbl('effect.'+e.effect);nm.append(ty)}sn.append(nm);
   if(e){const eye=el('button','tl-pb');eye.innerHTML=e.enabled?TL_EYE:TL_EYE_OFF;const tip=e.enabled?'Turn effect off':'Turn effect on';eye.dataset.tip=tip;eye.setAttribute('aria-label',tip);
     eye.addEventListener('pointerdown',ev=>ev.stopPropagation());eye.addEventListener('mousedown',ev=>ev.stopPropagation());
     eye.addEventListener('click',ev=>{ev.stopPropagation();if(tlLocked(L))return;if(sel!==L)tlSelect(L);pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true);dirty=true;tlRender(true)});sn.append(eye)}
@@ -83,12 +83,19 @@ function tlGrpRow(L,g,y,several,tr){
   for(const x of [sn,sr]){
     x.addEventListener('pointerdown',ev=>{if(ev.button===0)ev.stopPropagation()});
     x.addEventListener('mousedown',ev=>{if(ev.button!==0)return;ev.stopPropagation();if(tlLocked(L))return;if(!selSet.has(L))tlSelect(L);
-      exp?s.delete('exp:'+id):s.add('exp:'+id);if(e){L.view=e.uid;fxPress(e.uid)}tlRender(true)});
+      const flip=()=>{s.has('exp:'+id)?s.delete('exp:'+id):s.add('exp:'+id);tlRender(true)};tlGrpKeep();
+      if(ev.target.closest('[data-rn]'))tlGrpWait=setTimeout(flip,300);else flip();if(e){L.view=e.uid;fxPress(e.uid)}tlRender(true)});
     x.addEventListener('click',ev=>ev.stopPropagation());x.addEventListener('dblclick',ev=>ev.stopPropagation());
     x.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();
       const close={label:'Close group',action:()=>tlRowClose(L,g)};
       if(e){L.view=e.uid;if(sel!==L)tlSelect(L);fxPick(e.uid,false);const f=findFx(e.uid);if(f){effectMenu(f,ev.clientX,ev.clientY);return}}
       openMenu(ev.clientX,ev.clientY,[close])})}
 }
+// opening a group moves the rows, so a press on a NAME in its header waits until it cannot be a double-click (rename.js) any more
+let tlGrpWait=0;const tlGrpKeep=()=>clearTimeout(tlGrpWait);
 // the label of a value row: inside its group header only the value, alone "Effect · Value" for effect values
-function tlRowLabel(L,g,inG){if(!g.startsWith('fx.'))return KLABEL[g];const e=fxKInst(L,g);return (!inG&&e?fxName(e)+' · ':'')+KLABEL[g]}
+// as parts, so every name in it can be renamed on its own: [text, [kind, id]]
+function tlRowParts(L,g,inG){if(!g.startsWith('fx.'))return [[KLABEL[g]]];const e=fxKInst(L,g),k=fxKG(g),G=e&&e.effect==='effect_nodes'&&ngOf(e),inp=G&&G.inputs.find(x=>x.pid===k.pid);
+  return [...(!inG&&e?[[fxName(e),['fx',e.uid]]]:[]),[KLABEL[g],inp&&['input',G.id+'/'+inp.id]]]}
+function tlNameParts(box,L,parts){if(L)parts=[[L.name,['layer',L.uid]],...parts];
+  parts.forEach(([text,key],i)=>{if(i)box.append(' · ');const s=el('span');s.textContent=text;if(key)InlineName.mark(s,...key);box.append(s)})}

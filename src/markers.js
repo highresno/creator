@@ -6,7 +6,7 @@
 // Verbs (no new plain keys): click selects, drag or G moves (Ctrl snaps), X/Delete deletes, F2 or double-click the name renames
 // inline, double-click the marker = playhead to it, drag the end handle = length, right-click = menu.
 // Shift+M: over the ruler always a comp marker; elsewhere on the selected clips under the playhead, else the comp (Magnus).
-var mkSel=new Set(),mkN=0,mkBusy=null,mkEdit=null,mkTap={k:'',t:0};
+var mkSel=new Set(),mkN=0,mkBusy=null,mkTap={k:'',t:0};
 const mkId=()=>'m'+Date.now().toString(36)+(mkN++).toString(36);
 // old markers were bare frame numbers: turn them into objects once (no undo step)
 function mkList(o){const a=o&&o.markers;if(!Array.isArray(a))return [];if(a.every(m=>m&&typeof m==='object'&&m.id))return a;
@@ -66,12 +66,9 @@ function mkLength(o,m,e){if(!mkCanEdit(o))return;play(false);const from=new Map(
     const now=o.markers;o.markers=from.get(o);if(ok&&d!==m.d)mkCommit(new Map([[o,now]]),'marker length');else{dirty=true;tlRender(true)}};
   const up=()=>end(true);mkBusy={end};opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true)}
 // ---------- rename inline, where the name stands ----------
+InlineName.kind('marker',{empty:true,get:k=>{const p=mkFind(k);return p&&mkCanEdit(p.o)?p.m.name||'':null},set:(k,v)=>{const p=mkFind(k);if(p)mkSetField([p],x=>(x.name=v,x),'rename marker')}});
 function mkRename(k){const p=mkFind(k);if(!p||!mkCanEdit(p.o))return;mkSel=new Set([k]);mkDraw(true);
-  const d=document.querySelector(`.mk[data-k="${CSS.escape(k)}"]`);if(!d)return;const n=d.querySelector('.mk-n');
-  const inp=el('input','mk-in');inp.value=p.m.name||'';inp.spellcheck=false;n.replaceWith(inp);d.classList.add('editing');mkEdit=k;inp.focus();inp.select();
-  let done=false;const fin=ok=>{if(done)return;done=true;mkEdit=null;const v=inp.value.trim();if(ok&&v!==(p.m.name||''))mkSetField([p],x=>(x.name=v,x),'rename marker');else mkDraw(true)};
-  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape'){e.preventDefault();fin(false)}});
-  inp.addEventListener('blur',()=>fin(true));inp.addEventListener('pointerdown',e=>e.stopPropagation())}
+  InlineName.open('marker',k,{el:document.querySelector(`.mk[data-k="${CSS.escape(k)}"] .mk-n`)})}
 // ---------- colour: the clip label colours + the ONE colour picker ----------
 function mkColorMenu(ps,x,y){if(!ps.length)return;const cur=ps[0].m.color,set=c=>mkSetField(ps,m=>(m.color=c,m),'marker colour'),custom=cur&&cur[0]==='#';
   openMenu(x,y,[{label:'None',checked:!cur,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:cur===c,action:()=>set(c)})),'sep',
@@ -97,9 +94,9 @@ function mkMenu(o,m,x,y){const k=mkKey(o,m);if(!mkSel.has(k)){mkSel=new Set([k])
 const mkHost=()=>document.getElementById('timelineHost');
 let mkLane=null,mkLines=null,mkSig='';
 function mkEl(o,m,box){const k=mkKey(o,m),d=el('div','mk'+(mkSel.has(k)?' sel':'')+(m.d?' rng':''));d.dataset.k=k;d.style.setProperty('--mk-c',mkColor(m));
-  const t=el('i','mk-t'),n=el('span','mk-n');n.textContent=m.name||'';d.append(t);if(m.d)d.append(el('i','mk-r'));d.append(n);
+  const t=el('i','mk-t'),n=el('span','mk-n');n.textContent=m.name||'';if(m.name)InlineName.mark(n,'marker',k);d.append(t);if(m.d)d.append(el('i','mk-r'));d.append(n);
   if(m.d||mkSel.has(k))d.append(el('i','mk-e'));if(m.name)d.dataset.tip=m.name;return d}
-function mkDraw(force){const h=mkHost();if(!h||!h.isConnected||!comp||mkEdit)return;const head=h.querySelector('.tl-head'),rows=h.querySelector('.tl-rows');if(!head||!rows)return;
+function mkDraw(force){const h=mkHost();if(!h||!h.isConnected||!comp)return;const head=h.querySelector('.tl-head'),rows=h.querySelector('.tl-rows');if(!head||!rows)return;
   if(!mkLane||!mkLane.isConnected){mkLane=el('div','mk-lane');head.append(mkLane);mkLines=el('div','mk-lines');h.append(mkLines)}
   for(const k of [...mkSel])if(!mkFind(k))mkSel.delete(k);
   const nw=tlNameW(),W=tlW(),cm=mkList(comp),sig=JSON.stringify([cm,[...mkSel],tl.f0,tl.z,nw,W,head.offsetHeight]);
@@ -114,10 +111,10 @@ function mkDraw(force){const h=mkHost();if(!h||!h.isConnected||!comp||mkEdit)ret
 (function mkLoop(){requestAnimationFrame(mkLoop);try{mkDraw(false)}catch(e){}})();
 // ---------- pointer: select, move, length, rename, go to ----------
 addEventListener('pointerdown',e=>{if(e.button!==0||mkBusy)return;const h=mkHost();if(!h||!e.target.closest||!e.target.closest('#timelineHost'))return;
-  const d=e.target.closest('.mk');if(!d){if(mkSel.size&&!e.target.closest('.mk-in')){mkSel.clear();mkDraw(true)}return}
-  if(d.classList.contains('editing'))return;e.preventDefault();e.stopPropagation();const k=d.dataset.k,p=mkFind(k);if(!p)return;
+  const d=e.target.closest('.mk');if(!d){if(mkSel.size){mkSel.clear();mkDraw(true)}return}
+  e.preventDefault();e.stopPropagation();const k=d.dataset.k,p=mkFind(k);if(!p)return;
   const now=performance.now(),dbl=mkTap.k===k&&now-mkTap.t<400;mkTap={k,t:now};
-  if(dbl){mkTap={k:'',t:0};if(e.target.closest('.mk-n')&&p.m.name)mkRename(k);else mkGo(p.o,p.m);return}
+  if(dbl){mkTap={k:'',t:0};mkGo(p.o,p.m);return}
   if(e.target.closest('.mk-e')){mkSel=new Set([k]);mkLength(p.o,p.m,e);return}
   const add=e.shiftKey||e.ctrlKey||e.metaKey;if(add){mkSel.has(k)?mkSel.delete(k):mkSel.add(k);mkDraw(true);if(!mkSel.has(k))return}else if(!mkSel.has(k))mkSel=new Set([k]);
   tlKsel.clear();mkDraw(true);mkMove({drag:true,x0:e.clientX})},true);

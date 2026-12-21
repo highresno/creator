@@ -35,7 +35,7 @@ ok('F2 renames',await cm()==='[[35,0,"Drop"]]');
 await pg.keyboard.press('Control+z');await sl(200);ok('undo rename',await cm()==='[[35,0,""]]');await pg.keyboard.press('Control+Shift+z');await sl(200);ok('redo rename',await cm()==='[[35,0,"Drop"]]');
 // dbl-click the name = inline rename
 const nm=await pg.$eval('.mk-lane .mk .mk-n',e=>{const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
-await pg.mouse.click(nm[0],nm[1]);await sl(80);await pg.mouse.click(nm[0],nm[1]);await sl(200);ok('dbl-click name opens field',await pg.$$eval('.mk-in',x=>x.length)===1);
+await pg.mouse.click(nm[0],nm[1]);await sl(80);await pg.mouse.click(nm[0],nm[1]);await sl(200);ok('dbl-click name opens field',await pg.$$eval('.c-rename',x=>x.length)===1);
 await pg.keyboard.press('Control+a');await pg.keyboard.type('Beat 1');await pg.keyboard.press('Enter');await sl(200);ok('inline rename',await cm()==='[[35,0,"Beat 1"]]');
 // dbl-click the triangle = playhead to it
 mk=await pg.$eval('.mk-lane .mk .mk-t',e=>{const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});

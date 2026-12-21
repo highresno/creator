@@ -171,7 +171,6 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .ahead #compbar .c-iconbtn svg{width:var(--icon);height:var(--icon)}
 #complabel{display:none}
 .tl-wave{position:absolute;top:var(--hairline);bottom:var(--hairline);background:var(--surface-raised);border:var(--hairline) solid var(--border-control);box-sizing:border-box;overflow:hidden}
-.tl-rn{width:100%;min-width:0;height:calc(100% - 4px);padding:0 var(--space-1);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:inherit;outline:none}
 .tl-wave.in{inset:0;border:0;background:none;opacity:.5;pointer-events:none}
 .tl-bar .tl-bn{position:relative}
 
@@ -226,11 +225,8 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .lname{padding-top:0}
 .lname .srcname.main span{font-family:var(--font-sans);font-weight:500;font-size:var(--text-md);line-height:18px}
 .lname .srcname.main{padding-bottom:var(--space-1);margin-bottom:var(--space-1);border-bottom:var(--hairline) solid var(--border)}
-.lname .lninput{flex:1;min-width:0;text-align:right;font:inherit;color:var(--text);background:var(--surface-raised);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);padding:0 var(--space-1);outline:none}
-.lname .srcname.main .lninput{font-family:var(--font-sans);font-weight:500;font-size:var(--text-md);line-height:18px}
 .lname .srcname:not(.main),.lname .srcname:not(.main) span{font:400 var(--text-sm)/18px var(--font-sans)} /* words in the UI font; only numbers in mono (Magnus: text looked off) */
 .lname .srcname:not(.main):last-child span.v{font:var(--num-font);line-height:18px} /* the size / count row */
-.lname .srcname:not(.main) .lninput{font:inherit}
 .lname .srcname .v.edit{color:var(--text)}
 .lname .srcname .v{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl-search{display:flex;align-items:center;gap:var(--space-1);flex:0 1 calc(var(--search-w) + var(--tl-btn) + var(--space-1));min-width:0}
@@ -247,4 +243,6 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-th.al,.tg.thumb.al{outline:var(--hairline) solid var(--border-control);outline-offset:calc(var(--hairline) * -1)}
 /* Properties head, first row (Magnus): the layer name as the title, the media name beside it small and grey, cut with … */
 .lname .srcname.ttl .v{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:flex-start;gap:var(--space-2);text-align:left;overflow:hidden}
+.lname .srcname .lnt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lname .srcname.ttl .v>.lnsub{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font:400 var(--text-sm)/18px var(--font-sans)}
+.tl-bar .tl-bn [data-rn]{pointer-events:auto} /* the clip's name takes a double-click (rename), the rest of the label does not */
