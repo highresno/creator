@@ -1,0 +1,2 @@
+/* ruler guides: the exact-value field opens on the guide's ruler (rguides.js) */
+.rg-field{position:absolute;left:0;top:0;z-index:var(--z-ui);width:var(--guide-field-w);font:var(--num-font);text-align:right;background:var(--surface);border-color:var(--accent)}

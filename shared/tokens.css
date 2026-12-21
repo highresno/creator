@@ -182,6 +182,7 @@
   --mb-badge-bg:var(--overlay-halo);
   --mb-mini-w:32px; --mb-mini-h:18px; /* thumbnail in a list row */
   --mb-slider-w:88px;             /* thumbnail size slider */
+  --guide-field-w:72px;          /* ruler guides: the exact-value field on the ruler */
   --mb-detail-key-w:84px;
   --mb-offline:var(--danger);     /* media whose file is missing */
   --mb-offline-opacity:.3;
