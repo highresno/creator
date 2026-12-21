@@ -25,7 +25,6 @@ let tlSoloPrev=null;
 function tlSoloViewToggle(){tlSoloView=!tlSoloView;try{localStorage.setItem('create.proto.soloview',tlSoloView?'1':'0')}catch(e){}dirty=true;tlRender(true)}
 // clip mode (Magnus): selecting a clip does not open its keyframe rows; for cutting clips together when keys don't matter.
 // Pinned tracks, P/S/R/T/A and the property search still show rows.
-const tlKOpen=new Set(); // layers whose keyframe rows are open: double-click a clip (Magnus: one click = clip only)
 let tlBarTap={t:0,uid:null};
 let autoKeyOn=(()=>{try{return localStorage.getItem('create.proto.autokey')==='1'}catch(e){return false}})();
 // per-track switches (Magnus 2026-12-20): eye = shown in the viewer, lock = can't be picked or changed, pin = its
@@ -95,12 +94,8 @@ const kgList=L=>L.keys?[...KORDER.filter(g=>L.keys[g]&&L.keys[g].length),...(typ
 const onTrack=tr=>layers.filter(L=>L.track===tr);
 // property search (Magnus): typing e.g. "pos" shows that property on EVERY clip that has keys for it (never empty rows)
 let tlQ='';
-// P/S/R/T/A over the timeline (G moves, Magnus) (Magnus 2026-12-20; P = AE Position here, the pen tool in the viewer later): show only Position/Scale/Rotation/Opacity on the selected layers,
-// keyed or not (AE P/S/R/T). The same key again, or Esc, goes back to all keyed rows.
-let tlShow=null;const TL_SHOW={KeyP:'position',KeyS:'scale',KeyR:'rotation',KeyT:'opacity'};
-const tlSelKey=()=>[...selSet].map(L=>L.uid).join();let tlShowSel='';
-// only for the moment (Magnus): a new selection drops it, so the next layer opens with its keyed rows as usual
-function tlShowKey(code){const g=TL_SHOW[code];tlShow=tlShow===g?null:g;tlShowSel=tlSelKey();tlRender(true)}
+let tlCtrlTap={t:0,uid:null,prev:[]};
+const tlSelKey=()=>[...selSet].map(L=>L.uid).join();
 // terms joined with + (Magnus: "layer1 + layer2 + position"): a term that hits a layer name picks layers, a term that
 // hits a property name picks properties. Layers only = all their keyed rows; properties only = those on every clip;
 // both = those properties on those layers. Never an empty (unkeyed) row.
@@ -109,14 +104,7 @@ function tlQuery(){const terms=tlQ.split('+').map(t=>t.trim().toLowerCase()).fil
   for(const t of terms){for(const L of layers)if(L.name.toLowerCase().includes(t))names.add(L);for(const g of KORDER)if(KLABEL[g].toLowerCase().includes(t))props.add(g)}
   return {names,props}}
 const qName=L=>{const q=tlQuery();return !!q&&q.names.has(L)};
-const subsOf=tr=>{const r=subsOfK(tr).filter(x=>!(x.L.fxShow&&x.g.startsWith('fx.'))); // with E open an effect's keys sit under its own row
-   // effect rows (tlfx.js) first under each layer, then its keyframe rows
-  return onTrack(tr).filter(tlSoloOn).flatMap(L=>[...tlFxRows(L),...r.filter(x=>x.L===L)])};
-const subsOfK=tr=>{const q=tlQuery();return onTrack(tr).filter(tlSoloOn).flatMap(L=>{
-  if(tlSolo)return [...KORDER.filter(g=>g==='volume'?L.audio:!L.audioOnly),...kgList(L).filter(g=>g.startsWith('fx.'))].map(g=>({L,g})); // solo: every property, keyed or not
-  if(!q)return tlKOpen.has(L)||(tlShow&&tlOpen(L))||(tlSolo&&tlSolo.has(L))||trkOf(L.track).pin?(tlShow==='volume'?(L.audio?[{L,g:'volume'}]:[]):tlShow?(L.audioOnly?[]:[{L,g:tlShow}]):tlRowsOf(L).map(g=>({L,g}))):[]; // rows open for what is selected or pinned; clip mode: selecting opens nothing
-  if(q.names.size&&!q.names.has(L))return [];
-  return kgList(L).filter(g=>!q.props.size||q.props.has(g)).map(g=>({L,g}))})};
+const subsOf=tr=>onTrack(tr).filter(tlSoloOn).flatMap(tlRowsFor); // the rows each layer shows (tlrows.js): solo shows them as they were (Magnus 2026-12-21)
 // AE property controls on every property row (Magnus 2026-12-20): stopwatch (animate on/off), then the name, then
 // the keyframe navigator: previous key, add/remove a key here, next key
 const TL_SW='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.0104 7.48959L19.5 6M20.5 13.5C20.5 18.1944 16.6944 22 12 22C7.30558 22 3.5 18.1944 3.5 13.5C3.5 8.80558 7.30558 5 12 5C16.6944 5 20.5 8.80558 20.5 13.5Z"/><path d="M14.5 2H9.5"/><path d="M12 13.5L15.5 10"/></svg>'; // Hugeicons StopWatchIcon
@@ -211,7 +199,7 @@ function tlRender(force){
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
   rangeOk();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
-  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,[...tlKOpen].map(L=>L.uid).join(),tlQ,tlShow,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,T,sel&&sel.uid,comp.fps,tlDrop,tlFxSig(),...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
+  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),tlQ,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,T,sel&&sel.uid,comp.fps,tlDrop,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
   if(tlRenaming&&!force)return; // keep the track-name field while you type
   if(force||sig!==tlSig){tlSig=sig;
     tlHost.style.setProperty('--tl-z',ry());
@@ -251,9 +239,9 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     bar.append(el('i','tl-trim l'),el('i','tl-trim r'));row.append(bar)}
   tracks.append(row);
   let y=top+RH;
-  for(const {L,g} of subsOf(tr)){
-    if(g.startsWith('fx:')){tlFxRow(L,g,y,on.length>1,tr);y+=SH;continue} // an effect row (tlfx.js)
-    const sn=el('div','tl-name sub');sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');st.textContent=(on.length>1?L.name+' · ':'')+(typeof tlFxLabel==='function'&&g.startsWith('fx.')?tlFxLabel(L,g):KLABEL[g]);sn.append(tlPropBtns(L,g,st));names.append(sn);
+  for(const {L,g,inG} of subsOf(tr)){
+    if(g.startsWith('grp:')){tlGrpRow(L,g,y,on.length>1,tr);y+=SH;continue} // a group header (tlrows.js)
+    const sn=el('div','tl-name sub'+(inG?' in':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');st.textContent=(on.length>1?L.name+' · ':'')+tlRowLabel(L,g,inG);sn.append(tlPropBtns(L,g,st));names.append(sn);
     const sr=el('div','tl-row sub');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
     if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))} // the track colour, faded, on its keyframe rows (Magnus)
     if(g==='volume'&&L.audio&&!L.audioOnly){const w=tlWave(L);w.style.left=fx2px(L.in)+'px';w.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';sr.append(w)}
@@ -266,8 +254,8 @@ let tlLastSel=sel;
 function tlNamesFollow(){if(!window.CreateMedia||typeof CreateMedia.item!=='function')return;for(const L of layers){if(!L.mid||L.nameOwn)continue;const m=CreateMedia.item(L.mid);
   if(m&&m.name!==L.name){L.name=m.name;if(L===sel&&typeof panelBuild==='function')panelBuild()}}}
 (function tlLoop(){requestAnimationFrame(tlLoop); // scheduled first: one bad frame must never stop the timeline
-  selSync();tlNamesFollow();if(performance.now()-tlBarTap.t>400)for(const L of tlKOpen)if(!selSet.has(L))tlKOpen.delete(L); // wait out a double-click so rows don't jump under the pointer // opened rows close as soon as the layer is no longer selected (only pin keeps rows open)
-  if(tlSolo){for(const L of [...tlSolo])if(!layers.includes(L))tlSolo.delete(L);if(!tlSolo.size)tlSolo=null}tlSoloBox.querySelector('.tl-solo').hidden=!tlSolo;tlSoloFrame();{const v=tlSoloBox.querySelector('.tl-solov');v.hidden=!tlSolo;v.classList.toggle('on',tlSoloView);v.setAttribute('aria-pressed',String(tlSoloView))}for(const u of tlLive)u();if(tlShow&&tlSelKey()!==tlShowSel)tlShow=null;if(sel!==tlLastSel){tlLastSel=sel;panelBuild();dirty=true}tlPlaceTools();tlRender();})();
+  selSync();tlNamesFollow();tlRowsTick(); // wait out a double-click so rows don't jump under the pointer // opened rows close as soon as the layer is no longer selected (only pin keeps rows open)
+  if(tlSolo){for(const L of [...tlSolo])if(!layers.includes(L))tlSolo.delete(L);if(!tlSolo.size)tlSolo=null}tlSoloBox.querySelector('.tl-solo').hidden=!tlSolo;tlSoloFrame();{const v=tlSoloBox.querySelector('.tl-solov');v.hidden=!tlSolo;v.classList.toggle('on',tlSoloView);v.setAttribute('aria-pressed',String(tlSoloView))}for(const u of tlLive)u();if(sel!==tlLastSel){tlLastSel=sel;panelBuild();dirty=true}tlPlaceTools();tlRender();})();
 new ResizeObserver(()=>tlRender(true)).observe(tlHost);
 // scrub on the ruler (Ctrl: every 5th frame, Magnus)
 ruler.addEventListener('pointerdown',e=>{if(e.button)return;play(false);ruler.setPointerCapture(e.pointerId);
@@ -304,6 +292,10 @@ tracks.addEventListener('pointerdown',e=>{
   const r0=tracks.getBoundingClientRect(),x0=e.clientX,y0=e.clientY;let box=null,x1=x0,y1=y0;
   // Magnus: a plain drag on a clip or key MOVES it (Premiere); from empty space, or with Ctrl, it draws a box
   const onKey=e.target.closest('.tl-key'),onBar=e.target.closest('.tl-bar');
+  if((e.ctrlKey||e.metaKey)&&onBar&&!onKey){const uid=onBar.dataset.uid,now=performance.now(),L=layers.find(x=>x.uid===uid);
+    if(L&&tlCtrlTap.uid===uid&&now-tlCtrlTap.t<400){const prev=tlCtrlTap.prev;tlCtrlTap={t:0,uid:null};e.preventDefault();
+      const set=prev.includes(L)?prev:[L];selList([...set.filter(x=>x!==L),L]);tlBarTap.t=now;tlCtrlDblOpen(set);return}
+    tlCtrlTap={t:now,uid,prev:[...selSet]}}
   if(!(e.ctrlKey||e.metaKey)&&(onKey||onBar)){
     const mv0=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);
       const sr=e.target.closest('.tl-row.sub'),L=layers.find(x=>x.uid===(onBar||sr).dataset.uid);if(!L)return;
@@ -314,7 +306,7 @@ tracks.addEventListener('pointerdown',e=>{
       if(onKey){const f=+onKey.dataset.f,now=performance.now();if(tlKeyTap.f===f&&now-tlKeyTap.t<400){tlKeyTap={t:0,f:null};setT(f);tlRender(true)}else tlKeyTap={t:now,f}}
       else if(onBar){const uid=onBar.dataset.uid,now=performance.now();if(tlBarTap.uid===uid&&now-tlBarTap.t<400){const L=layers.find(x=>x.uid===uid),prev=tlBarTap.prev;tlBarTap={t:0,uid:null};
         if(L){const set=prev.includes(L)?prev:add?[...prev,L]:[L];selList(set.includes(L)?[...set.filter(x=>x!==L),L]:set); // double-click inside a multi-selection keeps it (Magnus)
-          const all=set.every(x=>tlKOpen.has(x));for(const x of set)all?tlKOpen.delete(x):tlKOpen.add(x);tlRender(true)}}else tlBarTap={t:now,uid,prev:prevSel}}}; // double-click a clip = open/close its keyframe rows; double-click a key = playhead to it (Magnus)
+          tlDblOpen(set)}}else tlBarTap={t:now,uid,prev:prevSel}}}; // double-click a clip = open/close its keyframe rows; double-click a key = playhead to it (Magnus)
     tracks.setPointerCapture(e.pointerId);tracks.addEventListener('pointermove',mv0);tracks.addEventListener('pointerup',up0);return}
   tracks.setPointerCapture(e.pointerId);
   const mvh=ev=>{if(!box&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;
@@ -494,6 +486,7 @@ function trackColorMenu(tr,x,y){const st=tlTrk[tr]=tlTrk[tr]||{};
   openMenu(x,y,[{label:'Rename…',action:()=>trackRename(tr)},'sep',{label:'None',checked:!st.color,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:st.color===c,action:()=>set(c)}))])}
 const tlTrackColor=tr=>(tlTrk[tr]||{}).color||null;
 tlHost.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-bar');
+  {const r=e.target.closest('.tl-name.sub,.tl-row.sub');const L=r&&layers.find(x=>x.uid===r.dataset.uid);if(L&&r.dataset.g&&!r.dataset.g.startsWith('grp:')){e.preventDefault();openMenu(e.clientX,e.clientY,[{label:'Close row',action:()=>tlRowClose(L,r.dataset.g)}]);return}}
   {const nm=e.target.closest('.tl-name[data-track]');if(nm){e.preventDefault();trackColorMenu(+nm.dataset.track,e.clientX,e.clientY);return}}
   if(!b){if(e.target.closest('.tl-tracks')){e.preventDefault();openMenu(e.clientX,e.clientY,[{label:'Frame all',kbd:'Home',action:tlFit},{label:'Frame selected',kbd:'F',action:tlFrameSel}])}return}
   e.preventDefault();const L=layers.find(x=>x.uid===b.dataset.uid);if(L){layerMenu(L,e.clientX,e.clientY,()=>{tlFrameSel();tlRender(true)});tlRender(true)}});
@@ -607,7 +600,6 @@ for(const g of tlHost.querySelectorAll('.tl-rg'))g.addEventListener('pointerdown
 
 
 
-addEventListener('keydown',e=>{if(e.key==='Escape'&&tlShow){tlShow=null;tlRender(true)}});
 // the name column is as wide as Magnus drags it (long names): handle on its right edge, remembered
 {const KEY='create.proto.tlNameW',h=el('div','tl-nw');tlHost.append(h);
  const setW=w=>{w=Math.round(clamp(w,120,tlHost.clientWidth?Math.max(160,tlHost.clientWidth*.6):1200));tlHost.style.setProperty('--tl-name-w',w+'px');return w};

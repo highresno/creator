@@ -1,0 +1,90 @@
+// ---------- which value rows a layer shows in the timeline (Magnus 2026-12-21, thread "Plan Effect Nodes and layer values") ----------
+// Every layer keeps its own set of open rows (view state, never saved, never undo):
+//   a value id (KORDER entry or 'fx.<uid>.<pid>')  = that value's row is open
+//   'grp:<id>'                                     = the group's header row shows (Ctrl+double-click)
+//   'exp:<id>'                                     = the group is expanded: every value in it, keyed or not
+// Groups: 'tf' (Transform, or Audio for an audio clip) and 'fx:<uid>' per effect, in render order.
+// Double-click a clip = its keyed values. Ctrl+double-click = every group, closed. No P/S/R/T/E keys: search finds values.
+// Pin (track) keeps the rows that are open; while pinned more can be opened. Unpinned rows close when the layer is deselected.
+// Search acts on the selected layers (all layers when nothing is selected) and shows every value that matches, keyed or not.
+// On a pinned layer the hits are ADDED to its open rows and stay when the search is cleared; elsewhere it is a live filter.
+var tlRV=new WeakMap();
+var tlRowSet=L=>{let s=tlRV.get(L);if(!s){s=new Set();tlRV.set(L,s)}return s};
+var tlPinned=L=>!!trkOf(L.track).pin;
+function tlGroups(L){const out=[];
+  const tf=L.audioOnly?['volume']:KORDER.filter(g=>g!=='volume'||L.audio);
+  out.push({id:'tf',label:L.audioOnly?'Audio':'Transform',vals:tf});
+  for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:paramsOf(e.effect).filter(p=>p.type==='number').map(p=>{const g='fx.'+e.uid+'.'+p.id;fxKReg(g,lbl('param.'+p.id));return g})});
+  return out}
+var tlGroupOf=(L,g)=>tlGroups(L).find(G=>G.vals.includes(g));
+// the rows for a set, in fixed order: per group its header, then all its values (expanded) or the ones in the set
+function tlRowsFrom(L,set){const out=[];
+  for(const G of tlGroups(L)){const hdr=set.has('grp:'+G.id),exp=hdr&&set.has('exp:'+G.id);
+    if(hdr)out.push({L,g:'grp:'+G.id});
+    for(const g of G.vals)if(exp||set.has(g))out.push({L,g,inG:hdr})}
+  return out}
+var tlKeyed=L=>tlGroups(L).flatMap(G=>G.vals).filter(g=>L.keys&&L.keys[g]&&L.keys[g].length);
+// search: terms joined with + ("layer1 + position"). A term hitting a layer name picks layers, one hitting a value or an
+// effect name picks values. Layers only = their keyed values. Never applies outside the scope (selected, else all).
+function tlSearchHits(L,qs){const terms=(qs||'').split('+').map(t=>t.trim().toLowerCase()).filter(Boolean);if(!terms.length)return null;
+  const inScope=selSet.size?selSet.has(L):true;if(!inScope)return null;
+  const G=tlGroups(L),vals=new Set(),names=new Set();
+  for(const t of terms){for(const x of layers)if(x.name.toLowerCase().includes(t))names.add(x);
+    for(const gr of G){const gl=gr.label.toLowerCase().includes(t);for(const g of gr.vals)if(gl||(KLABEL[g]||g).toLowerCase().includes(t))vals.add(g)}}
+  if(names.size&&!names.has(L))return [];
+  if(!vals.size)return names.has(L)?tlKeyed(L):[];
+  return [...vals]}
+// what the timeline draws under a layer now
+function tlRowsFor(L){const set=tlRowSet(L),hits=tlSearchHits(L,tlQ);
+  if(!hits)return tlRowsFrom(L,set);
+  if(tlPinned(L))return tlRowsFrom(L,new Set([...set,...hits]));
+  return tlRowsFrom(L,new Set(hits))}
+// a cleared search keeps its hits on pinned layers (Magnus)
+var tlQWas='';
+function tlRowsTick(){
+  if(tlQWas&&!tlQ){for(const L of layers)if(tlPinned(L)){const h=tlSearchHits(L,tlQWas);if(h)for(const g of h)tlRowSet(L).add(g)}}
+  if(tlQ)tlQWas=tlQ;else tlQWas='';
+  if(performance.now()-tlBarTap.t>400)for(const L of layers)if(!selSet.has(L)&&!tlPinned(L)){const s=tlRV.get(L);if(s&&s.size)s.clear()}}
+function tlRowsSig(){return layers.map(L=>{const s=tlRV.get(L);return s&&s.size?L.uid+':'+[...s].join('.'):''}).join()+'|'+layers.map(L=>(L.effects||[]).map(e=>e.uid+(e.enabled?'':'-')+(e.name||'')).join('.')).join()+'|'+(sel?sel.uid+'@'+(typeof P!=='undefined'?P.selected:''):'')}
+// double-click a clip: open its keyed values, or close everything open (Magnus)
+function tlDblOpen(set){const anyOpen=set.some(L=>tlRowSet(L).size);
+  for(const L of set){const s=tlRowSet(L);s.clear();if(!anyOpen)for(const g of tlKeyed(L))s.add(g)}
+  tlRender(true)}
+// Ctrl+double-click: every group of the layer, closed (Magnus). Again = close.
+function tlCtrlDblOpen(set){const anyOpen=set.some(L=>tlRowSet(L).has('grp:tf'));
+  for(const L of set){const s=tlRowSet(L);s.clear();if(!anyOpen)for(const G of tlGroups(L))s.add('grp:'+G.id)}
+  tlRender(true)}
+function tlRowClose(L,g){const s=tlRowSet(L);
+  if(g.startsWith('grp:')){const id=g.slice(4),G=tlGroups(L).find(x=>x.id===id);s.delete(g);s.delete('exp:'+id);if(G)for(const v of G.vals)s.delete(v)}
+  else s.delete(g);
+  tlRender(true)}
+var TL_CHEV='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18"/></svg>'; // ArrowRight01Icon
+// a group header row: chevron, (effect icon), name, (eye for effects). Click = open/close the group; for an effect also picks it
+// in Properties (two presses = open it there, like everywhere). Right-click = the effect menu, or Close group.
+function tlGrpRow(L,g,y,several,tr){
+  const id=g.slice(4),G=tlGroups(L).find(x=>x.id===id);if(!G)return;const s=tlRowSet(L),exp=s.has('exp:'+id),e=G.e;
+  const act=e&&L===sel&&P.selected===e.uid;
+  const sn=el('div','tl-name sub fxr grp'+(exp?' exp':'')+(e&&!e.enabled?' off':'')+(act?' act':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);
+  const ch=el('span','tl-chev');ch.innerHTML=TL_CHEV;sn.append(ch);
+  if(e){const ic=el('span','tl-fxi');ic.innerHTML=cmdIcon('effect.'+e.effect)||'';sn.append(ic)}
+  const nm=el('span','tl-fxn');nm.textContent=(several?L.name+' · ':'')+G.label;if(e&&e.name){const ty=el('i','tl-fxt');ty.textContent=lbl('effect.'+e.effect);nm.append(ty)}sn.append(nm);
+  if(e){const eye=el('button','tl-pb');eye.innerHTML=e.enabled?TL_EYE:TL_EYE_OFF;const tip=e.enabled?'Turn effect off':'Turn effect on';eye.dataset.tip=tip;eye.setAttribute('aria-label',tip);
+    eye.addEventListener('pointerdown',ev=>ev.stopPropagation());eye.addEventListener('mousedown',ev=>ev.stopPropagation());
+    eye.addEventListener('click',ev=>{ev.stopPropagation();if(tlLocked(L))return;if(sel!==L)tlSelect(L);pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true);dirty=true;tlRender(true)});sn.append(eye)}
+  names.append(sn);
+  const sr=el('div','tl-row sub fxr grp');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
+  if(e){const line=el('i','tl-fxl');if(L.color)line.style.setProperty('--lc',labelCss(L.color));line.style.left=fx2px(L.in)+'px';line.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';sr.append(line)}
+  if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
+  tracks.append(sr);
+  for(const x of [sn,sr]){
+    x.addEventListener('pointerdown',ev=>{if(ev.button===0)ev.stopPropagation()});
+    x.addEventListener('mousedown',ev=>{if(ev.button!==0)return;ev.stopPropagation();if(tlLocked(L))return;if(!selSet.has(L))tlSelect(L);
+      exp?s.delete('exp:'+id):s.add('exp:'+id);if(e){L.view=e.uid;fxPress(e.uid)}tlRender(true)});
+    x.addEventListener('click',ev=>ev.stopPropagation());x.addEventListener('dblclick',ev=>ev.stopPropagation());
+    x.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();
+      const close={label:'Close group',action:()=>tlRowClose(L,g)};
+      if(e){L.view=e.uid;if(sel!==L)tlSelect(L);fxPick(e.uid,false);const f=findFx(e.uid);if(f){effectMenu(f,ev.clientX,ev.clientY);return}}
+      openMenu(ev.clientX,ev.clientY,[close])})}
+}
+// the label of a value row: inside its group header only the value, alone "Effect · Value" for effect values
+function tlRowLabel(L,g,inG){if(!g.startsWith('fx.'))return KLABEL[g];const e=fxKInst(L,g);return (!inG&&e?fxName(e)+' · ':'')+KLABEL[g]}

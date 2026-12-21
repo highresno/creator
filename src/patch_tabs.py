@@ -36,6 +36,4 @@ lcss+="""
 .tta{align-self:center}
 .area{--tab-max-w:180px}
 """
-
-# E over the timeline = the selected layers' effects as rows under them (Magnus 2026-12-20, his idea; tlfx.js)
-cjs=rep(cjs,"  if(overTimeline&&!mv&&!drag&&plain&&!e.shiftKey&&e.code==='KeyG'){","  if(overTimeline&&!mv&&!drag&&plain&&!e.shiftKey&&e.code==='KeyE'){e.preventDefault();if(!e.repeat)tlFxToggle();return}\n  if(overTimeline&&!mv&&!drag&&plain&&!e.shiftKey&&e.code==='KeyG'){")
+# E over the timeline was dropped (Magnus 2026-12-21): Ctrl+double-click a clip opens every group instead (tlrows.js)
