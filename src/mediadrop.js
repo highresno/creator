@@ -25,12 +25,23 @@ function tlGhostShow(plan){const r=tracks.getBoundingClientRect();tlLandShow(pla
     g.style.display=x1>x0?'flex':'none';g.style.left=x0+'px';g.style.width=(x1-x0)+'px';g.style.top=(y+3*ry())+'px';g.style.height=Math.max(2,(RH-6)*ry())+'px';
     if(g.textContent!==p.m.name)g.textContent=p.m.name})}
 function tlGhostHide(){tlGhosts.forEach(g=>g.style.display='none');tlSnapShow(null);tlLandShow(null);tlDrop=null}
+// Alt+drop media on a clip = REPLACE that clip's source, like AE (Magnus): transform, timing, keys, effects stay
+const tlReplaceAt=e=>{if(!e.altKey)return null;const b=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&x.classList.contains('tl-bar'));return b?layers.find(L=>L.uid===b.dataset.uid&&!tlLocked(L))||null:null};
+let tlRepBar=null;const tlRepShow=L=>{const b=L?tracks.querySelector(`.tl-bar[data-uid="${L.uid}"]`):null;if(tlRepBar&&tlRepBar!==b)tlRepBar.classList.remove('tl-rep');tlRepBar=b;if(b)b.classList.add('tl-rep')};
+async function tlReplaceSource(L,m){const s=await mediaSource(m);if(!s)return;const before=[...layers],sb=[...selSet];
+  const N=layerClone(L);N.uid=L.uid;upload(N,s.src);N.video=s.video||null;N.ax=L.ax/L.w*s.w;N.ay=L.ay/L.h*s.h;N.w=s.w;N.h=s.h;N.kind=s.video?'Video':'Image';
+  N.mid=m.id;N.srcRef=m.url?{url:m.url,kind:m.kind}:{kind:'audio'};N.audio=!!m.audio;N.audioOnly=!!s.audioOnly;if(s.audioOnly)N.kind='Audio';if(!N.nameOwn)N.name=m.name;
+  if(L.video&&L.video!==N.video)L.video.pause();
+  layers.splice(layers.indexOf(L),1,N);if(selSet.has(L)){selSet.delete(L);selSet.add(N)}if(sel===L)sel=N;
+  pushStruct(before,sb,[],'replace source');afterLayerEdit();panelBuild();evalAll();dirty=true;tlRender(true)}
 tracks.addEventListener('dragover',e=>{if(!tlMediaDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect='move';
+  const rep=tlReplaceAt(e);tlRepShow(rep);if(rep){tlGhostShow([]);return}
   const plan=window.CreateMedia&&CreateMedia.drag?tlMediaPlan(tlMediaItems(CreateMedia.drag),e):[];
   tlGhostShow(plan)});
-tracks.addEventListener('dragleave',e=>{if(!tracks.contains(e.relatedTarget))tlGhostHide()});
-addEventListener('dragend',tlGhostHide);
-tracks.addEventListener('drop',async e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();
+tracks.addEventListener('dragleave',e=>{if(!tracks.contains(e.relatedTarget)){tlGhostHide();tlRepShow(null)}});
+addEventListener('dragend',()=>{tlGhostHide();tlRepShow(null)});
+tracks.addEventListener('drop',async e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();tlRepShow(null);
+  const rep=tlReplaceAt(e);if(rep){const m=tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(','))[0];if(m)tlReplaceSource(rep,m);return}
   const plan=tlMediaPlan(tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(',')),e);if(!plan.length)return;
   tlPlaceMedia(plan)});
 

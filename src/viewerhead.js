@@ -28,7 +28,14 @@ function compLinked(m){return COMPS.findIndex((c,i)=>c.mid===m.id||(!c.mid&&comp
 function compEnsure({w,h,video}){if(COMPS.length)return false;const o={};
   if(video&&w&&h){o.w=w;o.h=h;const d=video.duration;if(isFinite(d)&&d>0){o.rs=0;o.re=Math.max(1,Math.round(d*comp.fps))-1}}
   compNew(o);return true}
-function compOpenMedia(m){let i=compLinked(m);if(i<0){compStash();compN=Math.max(compN,COMPS.length)+1;
+// removing a comp in the media browser removes the real comp (Magnus). It is kept aside by media id, so the
+// browser's Ctrl+Z (which brings the item back) and opening it again restores the comp with its layers.
+const compGone={};
+function compRemoveMedia(ids){let cur=false;for(let i=COMPS.length-1;i>=0;i--){const c=COMPS[i];if(!c.mid||!ids.includes(c.mid))continue;
+    if(i===compCur){compStash();cur=true}for(const L of c.data.layers)if(L.video)L.video.pause();compGone[c.mid]=c;COMPS.splice(i,1);if(i<compCur)compCur--}
+  if(cur){if(COMPS.length){compCur=-1;compSwitch(0)}else{compLoad({fields:{...comp},layers:[],undo:[],redo:[],T:0,trk:{}});compCur=-1;vhCompSync()}}
+  else vhCompSync();dirty=true;tlRender(true)}
+function compOpenMedia(m){let i=compLinked(m);if(i<0&&compGone[m.id]){compStash();COMPS.push(compGone[m.id]);delete compGone[m.id];i=COMPS.length-1;compCur=i;compLoad(COMPS[i].data);return}if(i<0){compStash();compN=Math.max(compN,COMPS.length)+1;
     const f={...comp,name:m.name,w:m.w||comp.w,h:m.h||comp.h,fps:m.fps||comp.fps,rs:0,re:Math.max(1,Math.round((m.secs||10)*(m.fps||comp.fps)))-1};
     COMPS.push({id:'c'+compN,mid:m.id,data:{fields:f,layers:[],undo:[],redo:[],T:0,trk:{}}});i=COMPS.length-1;compCur=i;compLoad(COMPS[i].data);return}
   if(!COMPS[i].mid)COMPS[i].mid=m.id;compSwitch(i)}
@@ -46,7 +53,15 @@ function vhPlace(){const a=$('viewerHost').closest('.area'),head=a&&a.querySelec
   vhCompSync();requestAnimationFrame(vhPlace)}
 vhPlace();
 COMMANDS.push({id:'comp.switch',name:'Switch comp…',aliases:['comp','composition','switch','open'],run:()=>compMenu(ptrCss.x,ptrCss.y)},
-  {id:'comp.new',name:'New comp',aliases:['comp','composition','new','add'],run:compNew});
+  {id:'comp.new',name:'New comp',aliases:['comp','composition','new','add'],run:compNew},
+  {id:'media.new_comp',name:'New comp from selected media',aliases:['comp','composition','new','media','from'],run:()=>{const ids=window.CreateMedia&&CreateMedia.selected?CreateMedia.selected():[];if(ids.length)compFromMedia(ids)}},
+  {id:'layer.replace_source',name:'Replace layer source with selected media',aliases:['replace','swap','source','footage','media','alt'],run:()=>{const ids=window.CreateMedia&&CreateMedia.selected?CreateMedia.selected():[];const m=tlMediaItems(ids)[0];if(m&&sel&&!tlLocked(sel))tlReplaceSource(sel,m)}});
 
 // double-click a comp in the media browser = open it here
-window.CreateMedia=Object.assign(window.CreateMedia||{},{onOpenComp:id=>{const m=mediaComps().find(x=>x.id===id);if(m)compOpenMedia(m)}}); // the browser script runs after this one and keeps it
+// New comp from media (Magnus: drop zone in the media browser's bottom-right corner): size and fps from the first picture,
+// length = the longest item; every item becomes a layer from frame 0, the first one on top
+function compFromMedia(ids){const items=tlMediaItems(ids);if(!items.length)return;const v=items.find(m=>m.kind!=='audio')||items[0];const fps=v.fps||comp.fps;
+  const len=Math.max(...items.map(m=>Math.max(1,Math.round((m.dur||TL_STILL_S)*fps))));
+  compNew({name:v.name,w:v.w||comp.w,h:v.h||comp.h,fps,rs:0,re:len-1});
+  tlPlaceMedia(items.map((m,k)=>({m,t:items.length-1-k,in:0,out:Math.max(1,Math.round((m.dur||TL_STILL_S)*fps))})))}
+window.CreateMedia=Object.assign(window.CreateMedia||{},{onNewComp:ids=>compFromMedia(ids),onRemove:ids=>compRemoveMedia(ids),onOpenComp:id=>{const m=mediaComps().find(x=>x.id===id);if(m)compOpenMedia(m)}}); // the browser script runs after this one and keeps it

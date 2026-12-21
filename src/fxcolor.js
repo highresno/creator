@@ -153,7 +153,7 @@ CONTROLS.curves=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxc');
   new ResizeObserver(()=>draw()).observe(cv2);
   return {el:wrap,update:draw,wide:true}};
 
-CONTROLS.ramp=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxr');
+CONTROLS.ramp=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxramp');
   const strip=el('div','fxr-strip'),stops=el('div','fxr-stops'),row=el('div','fxc-bar');
   const sw=el('button','fxr-swatch');sw.setAttribute('aria-label','Stop colour');sw.dataset.tip='Stop colour';
   const fPos=fxcField('Pos',()=>{const s=ctx.get().stops[ui.sel];return s?Math.round(s.p*1000)/10:null},n=>{const v=fxcClone(ctx.get());v.stops[ui.sel].p=n/100;ctx.change(v)},100);

@@ -53,6 +53,10 @@ html,body{height:100%;overflow:hidden}
 #mb.nodetail #rzD{border-right:0;border-left:var(--hairline) solid var(--border)}
 #mb.noside #rzS:hover,#mb.nodetail #rzD:hover{background:var(--surface-overlay)}
 .rz{flex:none;width:var(--space-1);margin:0 calc(var(--space-1) / -2);cursor:col-resize;position:relative;z-index:4}
+.cwrap{flex:1;min-width:0;display:flex;position:relative}
+/* new comp drop zone (Magnus): small tile in the bottom-right corner; drop media on it (or click with media selected) = a new comp made from it */
+.ncz{position:absolute;right:var(--space-3);bottom:var(--space-3);z-index:3;background:var(--surface-overlay);border:var(--hairline) solid var(--border)}
+.ncz.drop{background:var(--ghost-fill);border:var(--hairline) dashed var(--ghost-line);color:var(--accent)}
 #content{flex:1;min-width:0;overflow:auto;position:relative;scrollbar-width:thin;scrollbar-color:var(--surface-overlay) transparent;outline:none}
 #content.dropping{outline:var(--focus-w) dashed var(--accent-edge);outline-offset:calc(var(--focus-w) * -2)}
 
@@ -214,7 +218,7 @@ mark{background:none;color:var(--accent);font-weight:600}
   <div class="mbody">
     <div class="col" id="side"></div>
     <div class="rz" id="rzS"></div>
-    <div id="content" tabindex="-1"></div>
+    <div class="cwrap"><div id="content" tabindex="-1"></div><button class="hb ncz" id="bNewComp" data-tip="New comp from media"><svg class="i" viewBox="0 0 24 24">__ICON_Layers01__</svg></button></div>
     <div class="rz" id="rzD"></div>
     <div class="col" id="detail"></div>
   </div>
@@ -589,6 +593,8 @@ function applySug(r){
 
 /* ---------- events: bins column ---------- */
 $('side').addEventListener('click',e=>{
+  if(e.detail===2&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('[data-tw]')){const b=e.target.closest('[data-bin]'),sm=e.target.closest('[data-smart]'); // double-click a bin = rename it right on the name (Magnus); the first click re-rendered, so no dblclick event
+    if(b){renameBin(b.dataset.bin);return}if(sm){renameSmart(sm.dataset.smart);return}}
   if(e.target.closest('#bNewBin')){newBin(null);return}
   if(e.target.closest('[data-offline]')){S.scope='offline';save();render();return}
   if(e.target.closest('[data-libmenu]')){libMenu();return}
@@ -622,6 +628,8 @@ function newBin(parent){
   let id;doit(()=>{id='b'+Date.now().toString(36);BINS.push({id,name:'New bin',parent});if(parent&&!S.open.includes(parent))S.open.push(parent)});
   renameBin(id,true);
 }
+// remove the selected items from the project; the app hears it (CreateMedia.onRemove(ids)) so a removed comp is really gone (Magnus)
+function removeSel(){const ids=[...sel];doit(()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()});if(typeof window.CreateMedia.onRemove==='function')window.CreateMedia.onRemove(ids)}
 function inlineRename(el,value,done){
   const inp=document.createElement('input');inp.className='rn';inp.value=value;inp.spellcheck=false;el.replaceWith(inp);inp.focus();inp.select();
   let fin=false;const end=ok=>{if(fin)return;fin=true;const v=inp.value.trim();if(ok&&v&&v!==value)done(v);else render()};
@@ -657,6 +665,13 @@ $('side').addEventListener('drop',e=>{const r=dropTarget(e);if(!r)return;e.preve
     doit(()=>{for(const id of ids){if(id!==to)binById(id).parent=to}if(to&&!S.open.includes(to))S.open.push(to)});return}
   const ids=e.dataTransfer.getData('text/x-create-media').split(',');
   doit(()=>ITEMS.forEach(i=>{if(ids.includes(i.id))i.bin=r.dataset.bin||null}))});
+/* ---------- new comp drop zone (Magnus): the app makes the comp (CreateMedia.onNewComp(ids)) ---------- */
+{const z=$('bNewComp'),ok=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('text/x-create-media');
+  const go=ids=>{ids=ids.filter(id=>{const i=ITEMS.find(x=>x.id===id);return i&&i.type!=='comp'&&!i.offline});if(ids.length&&typeof window.CreateMedia.onNewComp==='function')window.CreateMedia.onNewComp(ids)};
+  z.addEventListener('dragover',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';z.classList.add('drop')});
+  z.addEventListener('dragleave',()=>z.classList.remove('drop'));
+  z.addEventListener('drop',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();z.classList.remove('drop');go(e.dataTransfer.getData('text/x-create-media').split(','))});
+  z.addEventListener('click',()=>go([...sel]));}
 /* ---------- events: content ---------- */
 const C=$('content');
 C.addEventListener('click',e=>{
@@ -739,7 +754,7 @@ C.addEventListener('contextmenu',e=>{
     {label:'Move to bin',icon:'Folder01',sub:[{label:LABELS.unsorted,icon:'Inbox',act:()=>doit(()=>its.forEach(i=>i.bin=null))},{sep:1},...BINS.map(b=>({label:binPath(b.id).join(' / '),act:()=>doit(()=>its.forEach(i=>i.bin=b.id))}))]},
     ...srcItems(its,one),
     {sep:1},
-    {label:ids.length>1?`Remove ${ids.length} from project`:'Remove from project',icon:'Delete02',danger:1,act:()=>doit(()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()})}
+    {label:ids.length>1?`Remove ${ids.length} from project`:'Remove from project',icon:'Delete02',danger:1,act:()=>removeSel()}
   ].filter(Boolean),e.clientX,e.clientY);
 });
 // hover scrub: the pointer's x across a thumbnail is the time
@@ -853,7 +868,7 @@ addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(menuEl){closeMenu();return}if(!typing&&q){setQ('');return}if(!typing&&sel.size){sel.clear();renderSelection()}return}
   if(!typing&&!ctrl&&!e.altKey&&e.key.toLowerCase()==='n'&&overMB){e.preventDefault();toggleSidePanels();return}
   /* APPROVED (Magnus 2026-12-20): X or Delete = remove the selected media from the project (one undo step), never while typing */
-  if(!typing&&!ctrl&&!e.altKey&&(e.key==='Delete'||e.key.toLowerCase()==='x')&&sel.size){e.preventDefault();doit(()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()});return}
+  if(!typing&&!ctrl&&!e.altKey&&(e.key==='Delete'||e.key.toLowerCase()==='x')&&sel.size){e.preventDefault();removeSel();return}
   if(!S.keys||typing)return;
   if(ctrl&&e.key.toLowerCase()==='f'){e.preventDefault();qi.focus();qi.select();return}
   if(ctrl&&e.key.toLowerCase()==='a'){e.preventDefault();sel=new Set(vis);renderSelection();return}
@@ -879,7 +894,9 @@ ITEMS.forEach(i=>{i.orig=i.orig||i.name});
 if(S.scope.startsWith('bin:')&&!binById(S.scope.slice(4))||S.scope.startsWith('smart:')&&!S.smart.some(x=>'smart:'+x.id===S.scope))S.scope='all'; // a saved view can point at a bin that is gone
 /* ---------- hooks for the merged app (Main Prototype) ----------
    CreateMedia.addComp({name,w,h,fps,secs,quiet}) -> id : a new comp in the Comps bin (one undo step).
-   CreateMedia.onOpenComp(id) : set by the app; called when a comp is double-clicked here. */
+   CreateMedia.onOpenComp(id) : set by the app; called when a comp is double-clicked here.
+   CreateMedia.onRemove(ids) : set by the app; called after items are removed from the project.
+   CreateMedia.onNewComp(ids) : set by the app; called when media is dropped on the New comp tile (or it is clicked with media selected). */
 window.CreateMedia=Object.assign(window.CreateMedia||{},{
   setRowTint(on){S.rowTint=!!on;save();render()}, // Settings toggle: list rows tinted by media type
   rename(id,name){const i=ITEMS.find(x=>x.id===id);name=String(name||'').trim();if(!i||!name||name===i.name)return false;doit(()=>{i.name=name});return true},

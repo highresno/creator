@@ -237,3 +237,8 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 
 .tl-pickat{position:fixed;width:var(--hairline);height:var(--hairline);pointer-events:none} /* anchor for the colour picker opened from the label menu */
 .tl-row>*{z-index:2} /* clips, keys and effect lines sit in front of the 0 s line, which is always at the very back (Magnus) */
+/* Media row (Magnus): "Test video.mp4 · media name"; the file name stays whole, the grey media name is cut with … */
+.lname .srcname.hassub .v{display:flex;justify-content:flex-end;gap:var(--space-1)}
+.lname .srcname.hassub .v>.lnsub{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);font-size:var(--text-xs)}
+/* Alt+drop media on a clip replaces its source (Magnus, like AE): the target clip wears the ghost look */
+.tl-bar.tl-rep{outline:var(--hairline) dashed var(--ghost-line);outline-offset:calc(var(--hairline) * -1);background:var(--ghost-fill)}

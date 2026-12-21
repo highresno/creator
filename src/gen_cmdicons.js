@@ -11,7 +11,7 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'key.clear':'Eraser01','key.clear_':'Eraser01','key.delete_selected':'Delete02','key.scale_selected':'ArrowExpand01','key.':'Diamond',
  'time.play':'Play','time.start':'Previous','time.end':'Next','time.auto_key':'Record',
  'timeline.frame_all':'ArrowExpand01','timeline.frame_selected':'FocusPoint','timeline.show_keyed':'Diamond01','timeline.show_audio':'MusicNote01','timeline.show_':'View',
- 'track.hidden':'View','track.colour':'PaintBoard','comp.switch':'Layers01','comp.new':'AddSquare','track.locked':'SquareLock02','track.pin':'Pin',
+ 'track.hidden':'View','track.colour':'PaintBoard','comp.switch':'Layers01','comp.new':'AddSquare','media.new_comp':'Layers01','layer.replace_source':'Exchange01','track.locked':'SquareLock02','track.pin':'Pin',
  'media.bins':'SidebarLeft','media.details':'SidebarRight','media.grid':'GridView','media.list':'ListView',
  'effect.gaussian_blur':'Blur','effect.effect_nodes':'WorkflowSquare01','nodes.add_blend':'Blend','nodes.add_gaussian_blur':'Blur','nodes.expose':'Plug01','nodes.':'WorkflowSquare01','effect.curves':'EaseCurveControlPoints','effect.gradient_map':'Colors','effect.map_range':'SlidersHorizontal','nodes.add_curves':'EaseCurveControlPoints','nodes.add_gradient_map':'Colors','nodes.add_map_range':'SlidersHorizontal','effect.':'MagicWand01',
  'layer.new_adjustment':'Contrast','layer.new_empty':'Crosshair','layer.new_solid':'PaintBucket','layer.parent':'Link01','layer.clear_parent':'Unlink01',

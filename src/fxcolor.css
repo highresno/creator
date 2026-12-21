@@ -2,7 +2,7 @@
 .prow.pwide{display:block;height:auto;padding:var(--space-2)}
 .prow.pwide:hover{background:none}
 .prow.pwide>.plabel{display:none}
-.fxc,.fxr{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+.fxc,.fxramp{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
 .fxc-bar{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-h-sm)}
 .fxc-chips{display:flex;gap:var(--space-1);margin-right:auto}
 .fxc .fxc-chip{height:var(--control-h-sm);min-width:var(--control-h-sm);padding:0 var(--space-2);border-radius:var(--radius-control);color:var(--text-muted);font-size:var(--text-xs);background:var(--surface-raised);border:var(--hairline) solid transparent;position:relative}
@@ -16,10 +16,10 @@
 .fxc-num input:disabled{color:var(--text-faint)}
 .fxr-strip{height:var(--fx-ramp-h);border-radius:var(--radius-control);border:var(--hairline) solid var(--border);cursor:copy;touch-action:none}
 .fxr-stops{position:relative;height:var(--fx-stop);margin:calc(var(--space-1) * -1) 0 0}
-.fxr .fxr-stop{position:absolute;top:0;width:var(--fx-stop);height:var(--fx-stop);margin-left:calc(var(--fx-stop) / -2);border-radius:var(--radius-key);border:var(--hairline) solid var(--text-muted);cursor:ew-resize;touch-action:none}
+.fxramp .fxr-stop{position:absolute;top:0;width:var(--fx-stop);height:var(--fx-stop);margin-left:calc(var(--fx-stop) / -2);border-radius:var(--radius-key);border:var(--hairline) solid var(--text-muted);cursor:ew-resize;touch-action:none}
 .fxr-stop.sel{border-color:var(--accent);outline:var(--hairline) solid var(--accent)}
 .fxr-stop.gone{opacity:.3}
-.fxr .fxc-bar,.fxc-nums{justify-content:flex-end}
-.fxr .fxr-swatch{width:var(--control-h);height:var(--control-h-sm);border-radius:var(--radius-control);border:var(--hairline) solid var(--border-control)}
+.fxramp .fxc-bar,.fxc-nums{justify-content:flex-end}
+.fxramp .fxr-swatch{width:var(--control-h);height:var(--control-h-sm);border-radius:var(--radius-control);border:var(--hairline) solid var(--border-control)}
 .fxr-swatch:disabled{opacity:.3}
 .ng-node .prow.pwide{padding:var(--space-1) var(--space-2)}
