@@ -14,7 +14,7 @@ var tlPinned=L=>!!trkOf(L.track).pin;
 function tlGroups(L){const out=[];
   const tf=L.audioOnly?['volume']:KORDER.filter(g=>g!=='volume'||L.audio);
   out.push({id:'tf',label:L.audioOnly?'Audio':'Transform',vals:tf});
-  for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:fxParams(e).filter(p=>p.type==='number').map(p=>{const g='fx.'+e.uid+'.'+p.id;fxKReg(g,lbl('param.'+p.id));return g})});
+  for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:fxParams(e).filter(p=>p.type==='number'||p.type==='color').map(p=>{const g='fx.'+e.uid+'.'+p.id;fxKReg(g,lbl('param.'+p.id));return g})});
   return out}
 var tlGroupOf=(L,g)=>tlGroups(L).find(G=>G.vals.includes(g));
 // the rows for a set, in fixed order: per group its header, then all its values (expanded) or the ones in the set

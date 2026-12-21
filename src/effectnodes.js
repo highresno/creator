@@ -50,7 +50,8 @@ function ngInpParam(inp){const p={...inp.p,type:inp.type,id:inp.pid,ngIn:inp.id,
 function ngExposedParams(e){const g=ngOf(e);return g?g.inputs.map(ngInpParam):[]}
 var ngInVal=(e,inp)=>e&&e.values[inp.pid]!==undefined?e.values[inp.pid]:inp.def;
 // the params of ANY effect instance (Effect Nodes adds its inputs): used by the timeline rows and keys
-function fxParams(e){return e.effect==='effect_nodes'?[...ngExposedParams(e),...SHELL_PARAMS]:paramsOf(e.effect)}
+function fxParams(e){if(e.effect==='text')return txTextParams(e);if(e.effect==='text_animator')return txaParams(e); // values that come and go (text.js, textanim.js)
+  return e.effect==='effect_nodes'?[...ngExposedParams(e),...SHELL_PARAMS]:paramsOf(e.effect)}
 // a value that a link drives: an input, a Math node's result, or whatever a reroute passes on
 function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
   if(n.type==='inputs'){const inp=ngInput(g,ngRef(r)[1]);return inp&&inp.type!=='layer'?ngInVal(e,inp):undefined}

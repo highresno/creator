@@ -15,6 +15,7 @@ function projSource(L){const r=L.srcRef;if(r&&r.ly){lySource(L);if(typeof tlRend
   mediaSource({kind:r.kind||'image',url:r.url||r.data}).then(set)}
 function projRestore(go){let st;try{st=JSON.parse(localStorage.getItem(PROJ_KEY)||'null')}catch(e){}
   if(!st||!Array.isArray(st.comps)||!st.comps.length)return false;
+  for(const c of st.comps)for(const o of c.layers)for(const e of o.effects||[])fxN=Math.max(fxN,(+String(e.uid).slice(2)||0)+1); // new effects never reuse a saved id
   const mk=o=>{const L={...o};L.tex=makeTex();const ph=document.createElement('canvas');ph.width=ph.height=1;upload(L,ph);projSource(L);return L};
   COMPS.length=0;for(const c of st.comps)COMPS.push({id:c.id,mid:c.mid,data:{fields:c.fields,layers:c.layers.map(mk),undo:[],redo:[],T:c.T||0,trk:c.trk||{}}});
   compN=COMPS.length;compCur=Math.min(st.cur||0,COMPS.length-1);layerN=Math.max(layerN,st.layerN||0);

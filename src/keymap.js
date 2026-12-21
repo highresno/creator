@@ -18,7 +18,8 @@ var kmRefresh=()=>{dirty=true;panelBuild();if(typeof tlRender==='function')tlRen
 // ---------- M = MUTE: out of the result (picture and sound). Layers, effects and nodes share the same verb ----------
 function kmMuteLayers(){const ls=kmSelLayers().filter(L=>!tlLocked(L));if(!ls.length)return;const to=!ls.every(L=>L.muted);
   pushMulti(ls.map(L=>({L,from:{muted:!!L.muted},to:{muted:to}})),to?'mute':'unmute');for(const L of ls)L.muted=to;kmRefresh()}
-function kmMuteFx(){const fx=kmFxSel();if(!fx.length)return;const to=fx.some(e=>e.enabled); // any on = turn all off
+function kmMuteFx(){const fx=kmFxSel().filter(e=>e.effect!=='text'); // the text itself is muted with its layer
+  if(!fx.length)return;const to=fx.some(e=>e.enabled); // any on = turn all off
   pChange(to?'turn off effects':'turn on effects',()=>{for(const e of fx)e.enabled=!to},true);kmRefresh()}
 function kmMuteNodes(){if(!ngSel.size)return;ngEdit('mute nodes',g=>{const ns=g.nodes.filter(n=>ngSel.has(n.id)&&n.type!=='in'&&n.type!=='out');const to=!ns.every(n=>n.muted);for(const n of ns)n.muted=to})}
 // ---------- Num / = SOLO: everything selected alone, the rest off for now. Several solos can be on at once ----------

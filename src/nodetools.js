@@ -38,13 +38,13 @@ function ngMathImg(A,e,g,n,w,h){const d=target('ng_'+g.id+'_'+n.id,w,h);
 var NG_HOST=null; // the layer a graph renders for when that is not the layer holding the effect (the preview)
 var ngHostOf=e=>NG_HOST||layers.find(L=>(L.effects||[]).includes(e))||null;
 var ngWorldM=X=>lyMul(lyPM(X),lyLocal(X));
-FX_FS.ng_layer='uniform sampler2D u_t;uniform vec4 u_m0;uniform vec4 u_m1;void main(){vec2 q=vec2(u_m0.x*uv.x+u_m0.z*uv.y+u_m1.x,u_m0.y*uv.x+u_m0.w*uv.y+u_m1.y);if(q.x<0.||q.y<0.||q.x>1.||q.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,q);o=vec4(toLin(c.rgb)*c.a,c.a);}';
+FX_FS.ng_layer='uniform sampler2D u_t;uniform vec4 u_m0;uniform vec4 u_m1;uniform float u_tp;void main(){vec2 q=vec2(u_m0.x*uv.x+u_m0.z*uv.y+u_m1.x,u_m0.y*uv.x+u_m0.w*uv.y+u_m1.y);if(q.x<0.||q.y<0.||q.x>1.||q.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,q);if(u_tp>.5&&c.a>0.)c.rgb/=c.a;o=vec4(toLin(c.rgb)*c.a,c.a);}';
 function ngLayerImg(e,inp,w,h,key){const O=lyByUid(ngInVal(e,inp)),L=ngHostOf(e);if(!O||!L||O===L)return null;
-  const src=inp.mode==='source'||!O.fxOut?{tex:O.tex,g:[0,0]}:{tex:O.fxOut.tex,g:O.fxGrow||[0,0]};if(!src.tex)return null;
+  const src=inp.mode==='source'||!O.fxOut?{tex:O.tex,g:O.txg||[0,0],pre:O.txPre}:{tex:O.fxOut.tex,g:O.fxGrow||[0,0]};if(!src.tex)return null;
   const r=FXR.rect,sx=L.w/(r[2]-r[0]),sy=L.h/(r[3]-r[1]),A=[sx,0,0,sy,-r[0]*sx,-r[1]*sy]; // buffer uv -> this layer's px
   const M=inp.mode==='source'?LY_I:lyMul(lyInv(ngWorldM(O)),ngWorldM(L)); // this layer's px -> the other layer's px (through the comp)
   const ow=O.w+2*src.g[0],oh=O.h+2*src.g[1],B=[1/ow,0,0,1/oh,src.g[0]/ow,src.g[1]/oh],T2=lyMul(B,lyMul(M,A));
-  const d=target(key,w,h);pass('ng_layer',d,{u_t:src.tex,u_m0:[T2[0],T2[1],T2[2],T2[3]],u_m1:[T2[4],T2[5],0,0]});return d}
+  const d=target(key,w,h);pass('ng_layer',d,{u_t:src.tex,u_tp:src.pre?1:0,u_m0:[T2[0],T2[1],T2[2],T2[3]],u_m1:[T2[4],T2[5],0,0]});return d}
 // what a layer input depends on, for the effect's render key: the other layer's place, source and effects, and this layer's place
 function ngLayerSig(e,g){const ls=g.inputs.filter(x=>x.type==='layer');if(!ls.length)return 0;const L=ngHostOf(e);
   return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,O.fxKey]:0]})]}
@@ -162,10 +162,10 @@ function ngTestTexture(){if(ngTestTex)return ngTestTex;const c=document.createEl
   return ngTestTex={tex:t,w:512,h:288}}
 function ngPreviewTick(){if(!ngPrevCv)return;const t=ngTarget(),show=!!(t&&!t.e);if(ngPrevCv.hidden===show)ngPrevCv.hidden=!show;if(!show){ngPrevSig='';return}
   const L=sel&&sel.tex&&sel.w?sel:null,sig=JSON.stringify([t.g.nodes,t.g.inputs,L&&L.uid,L&&L.srcVer,T]);if(sig===ngPrevSig)return;ngPrevSig=sig;try{ngPreviewDraw(t.g,L)}catch(err){console.warn('preview',err)}}
-function ngPreviewDraw(g,L){if(!fxInit())return;const src=L?{tex:L.tex,w:L.w,h:L.h}:ngTestTexture(),W=Math.max(1,Math.round(Math.min(320,src.w))),H=Math.max(1,Math.round(W*src.h/src.w));
+function ngPreviewDraw(g,L){if(!fxInit())return;const src=L?{tex:L.tex,w:L.w+2*(L.txg?L.txg[0]:0),h:L.h+2*(L.txg?L.txg[1]:0),pre:L.txPre}:ngTestTexture(),W=Math.max(1,Math.round(Math.min(320,src.w))),H=Math.max(1,Math.round(W*src.h/src.w));
   gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   const r0=FXR.rect;FXR.rect=[0,0,1,1];NG_HOST=L;let out;
-  try{const a=target('ngp_a',W,H);pass('decode',a,{u_t:src.tex,u_rect:[0,0,1,1]});out=ngRender(a,{effect:'effect_nodes',uid:'ngprev',values:{graph:g.id,amount:100,blend:'normal'}},W,H,'ngp_o',W/src.w)}
+  try{const a=target('ngp_a',W,H);pass('decode',a,{u_t:src.tex,u_tp:src.pre?1:0,u_rect:[0,0,1,1]});out=ngRender(a,{effect:'effect_nodes',uid:'ngprev',values:{graph:g.id,amount:100,blend:'normal'}},W,H,'ngp_o',W/src.w)}
   finally{NG_HOST=null;FXR.rect=r0}
   if(!ngP8||ngP8.w!==W||ngP8.h!==H){freeTarget(ngP8);ngP8=makeTarget(W,H,true)}
   pass('encode',ngP8,{u_t:out.tex});const px=new Uint8Array(W*H*4);gl.bindFramebuffer(gl.FRAMEBUFFER,ngP8.fb);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(gl.FRAMEBUFFER,null);

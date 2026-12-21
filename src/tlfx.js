@@ -4,10 +4,10 @@
 // another); double-click = open it in Properties (Magnus 2026-12-20: opening always takes a double-click). Right-click = the effect menu. Like P/S/R/T/A (Magnus 2026-12-20) the rows close again on E, Esc, or as soon as the selection changes (view state, not undo; L.fxShow).
 // under each effect row come its keyed values (Magnus 2026-12-20: the blur can be animated), same keyframe rows as transform
 function tlFxRows(L){if(!L.fxShow||!L.effects||!L.effects.length)return [];
-  return L.effects.flatMap(e=>[{L,g:'fx:'+e.uid},...fxParams(e).filter(p=>p.type==='number').map(p=>'fx.'+e.uid+'.'+p.id)
+  return L.effects.flatMap(e=>[{L,g:'fx:'+e.uid},...fxParams(e).filter(p=>p.type==='number'||p.type==='color').map(p=>'fx.'+e.uid+'.'+p.id)
     .filter(g=>L.keys&&L.keys[g]&&L.keys[g].length).map(g=>{fxKReg(g,lbl('param.'+fxKG(g).pid));return {L,g}})])}
 // keyed effect values in effect order, for the layer's own keyframe rows (double-click a clip, pin, solo: Magnus 2026-12-20)
-function tlFxKeyed(L){return (L.effects||[]).flatMap(e=>fxParams(e).filter(p=>p.type==='number').map(p=>'fx.'+e.uid+'.'+p.id))
+function tlFxKeyed(L){return (L.effects||[]).flatMap(e=>fxParams(e).filter(p=>p.type==='number'||p.type==='color').map(p=>'fx.'+e.uid+'.'+p.id))
   .filter(g=>L.keys[g]&&L.keys[g].length).map(g=>{fxKReg(g,lbl('param.'+fxKG(g).pid));return g})}
 // under its effect row (E) a key row says only the value; among the layer's rows it says which effect too
 function tlFxLabel(L,g){const e=fxKInst(L,g);return (!L.fxShow&&e?fxName(e)+' · ':'')+KLABEL[g]}
