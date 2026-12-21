@@ -1,12 +1,12 @@
 // ---------- Properties = the LIST version (Magnus 2026-12-21, V2 of "Prototype - Properties") ----------
-// Under the layer head: a list on the left (Layer = Blend + Opacity, Transform, then every effect in render order) and the
+// Under the layer head: a list on the left (Transform, which starts with Blend + Opacity, then every effect in render order) and the
 // picked block(s) on the right, always open. Click = show that one, Ctrl+click = add / remove. Picking an effect in the
-// timeline (its group header) picks it here too. Layer, Transform and a text layer's Text are a fixed section above the divider;
+// timeline (its group header) picks it here too. Transform and a text layer's Text are a fixed section above the divider;
 // the effects below it are sorted by dragging (reorder.js), all picked ones together. The list's width is dragged at its edge; N over Properties hides/shows it.
 let plOpen=(()=>{try{return localStorage.getItem('create.proto.plist')!=='0'}catch(e){return true}})();
 let plW=(()=>{try{return +localStorage.getItem('create.proto.plistw')||168}catch(e){return 168}})();
 let plForce=false; // effectBlock draws open while the list builds its blocks
-function plKeys(L){return ['layer','transform',...L.effects.map(e=>e.uid)]}
+function plKeys(L){return ['transform',...L.effects.map(e=>e.uid)]} // no Layer section: Blend + Opacity lead Transform (Magnus 2026-12-21)
 function plPick(L){const ok=plKeys(L);let p=(L.pick||['transform']).filter(k=>ok.includes(k));if(!p.length)p=['transform'];
   if(P.selected&&ok.includes(P.selected)&&!p.includes(P.selected))p=[P.selected]; // picked elsewhere (timeline header)
   L.pick=p;return p}
@@ -36,15 +36,14 @@ function propsList(body){const L=sel,pick=plPick(L);
         drop:order=>fxReorder(L,order)})});
     if(e)r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();selectFx(e.uid);effectMenu(e,ev.clientX,ev.clientY)});
     list.append(r)};
-  item('layer',cmdIcon('comp.switch'),'Layer');item('transform',cmdIcon('layer.reset_position'),lbl('section.transform'));
+  item('transform',cmdIcon('layer.reset_position'),lbl('section.transform'));
   const fixed=L.effects.filter(e=>!movable(e)),free=L.effects.filter(movable);
   for(const e of fixed)item(e.uid,cmdIcon('effect.'+e.effect),fxName(e),e);
   if(free.length)list.append(el('div','pldiv'));
   for(const e of free)item(e.uid,cmdIcon('effect.'+e.effect),fxName(e),e);
-  const {layerRows,tfRows}=transformRows(el('div'));
+  const {tfRows}=transformRows();
   for(const k of plKeys(L).filter(k=>pick.includes(k))){
-    if(k==='layer'){const b=el('div','plblock');b.append(plHead('Layer'),...layerRows);det.append(b)}
-    else if(k==='transform'){const b=el('div','plblock');b.append(plHead(lbl('section.transform')),...tfRows);det.append(b)}
+    if(k==='transform'){const b=el('div','plblock');b.append(plHead(lbl('section.transform')),...tfRows);det.append(b)}
     else{const e=L.effects.find(x=>x.uid===k);if(e){plForce=true;try{det.append(effectBlock(e))}finally{plForce=false}}}}
   if(plOpen&&pick.length===1)for(const h of det.querySelectorAll('.plhead,.fxhead'))h.remove(); // the title is already in the list (Magnus): values start right at the top; on/off is the eye in the list
   sp.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.preventDefault();ev.stopPropagation();const x0=ev.clientX,w0=list.offsetWidth;document.body.classList.add('scrubbing');

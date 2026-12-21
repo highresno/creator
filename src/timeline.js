@@ -137,30 +137,34 @@ const subsOf=tr=>onTrack(tr).filter(tlSoloOn).flatMap(tlRowsFor); // the rows ea
 const TL_SW='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.0104 7.48959L19.5 6M20.5 13.5C20.5 18.1944 16.6944 22 12 22C7.30558 22 3.5 18.1944 3.5 13.5C3.5 8.80558 7.30558 5 12 5C16.6944 5 20.5 8.80558 20.5 13.5Z"/><path d="M14.5 2H9.5"/><path d="M12 13.5L15.5 10"/></svg>'; // Hugeicons StopWatchIcon
 const TL_PREV='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18"/></svg>'; // ArrowLeft01Icon
 const TL_NEXT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18"/></svg>'; // ArrowRight01Icon
-// value fields on a keyframe row (Magnus): the property's value at the playhead, a Blender field (drag sideways, Shift fine,
-// Ctrl steps, click to type). On a key frame the edit changes that key; elsewhere it acts like the same field in Properties.
-const TL_VALS={
-  opacity:[['opacity','%',L=>L.op*100,(L,v)=>L.op=Math.round(v*10)/1000,0,100,.5,5]],
-  position:[['position_x','px',L=>L.px,(L,v)=>{if(L.plink)L.py=round1(L.py+v-L.px);L.px=round1(v)},-1e5,1e5,1,10],['position_y','px',L=>L.py,(L,v)=>{if(L.plink)L.px=round1(L.px+v-L.py);L.py=round1(v)},-1e5,1e5,1,10]],
-  scale:[['scale_x','%',L=>L.sx*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sx)L.sy*=n/L.sx;L.sx=n},-1e4,1e4,.5,5],['scale_y','%',L=>L.sy*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sy)L.sx*=n/L.sy;L.sy=n},-1e4,1e4,.5,5]],
-  volume:[['volume','dB',L=>L.vol||0,(L,v)=>L.vol=round1(v),-60,12,.1,1]],
-  rotation:[['rotation_turns','x',L=>rotTurns(L.rot),(L,v)=>L.rot=round1(Math.round(v)*360+rotDeg(L.rot)),-1e3,1e3,.02,1],['rotation_deg','°',L=>rotDeg(L.rot),(L,v)=>L.rot=round1(rotTurns(L.rot)*360+v),-1e5,1e5,.5,15]], // two fields like Properties (Magnus)
-  anchor:[['anchor_x','px',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.alink?round1(L.ay+v-L.ax):L.ay),-1e5,1e5,1,10],['anchor_y','px',L=>L.ay,(L,v)=>setAnchorKeep(L,L.alink?round1(L.ax+v-L.ay):L.ax,round1(v)),-1e5,1e5,1,10]]};
+// value fields on a keyframe row (Magnus): the property's value at the playhead. They are built by the SAME valueFields as
+// Properties (units, pairs, link toggle, drivers, expressions, hover+Backspace, right-click menu) from the same XF_VALS table.
+// On a key frame the edit changes that key; elsewhere it acts like the same field in Properties.
 let tlLive=[],tlLastFrame=null;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
-function tlValFields(L,g){const out=[],tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
-  for(const [id,unit,get,set,min,max,drag,snap,schema] of TL_VALS[g]||(typeof tlFxVals==='function'?tlFxVals(L,g):[])){let from=null;
-    const p=schema??{id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false};
-    const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
-    const ctx={p,label:KLABEL[g],get:()=>get(L),base:()=>schema?.default??get(L),begin:()=>{if(!from)from=stateOf(L)},set:v=>{set(L,v);dirty=true;if(typeof panelRefresh==='function')panelRefresh()},
-      commit:()=>commit(KLABEL[g]),change:v=>{ctx.begin();set(L,v);commit(KLABEL[g])},reset:()=>{if(schema)ctx.change(schema.default)}};
-    if(g.startsWith('fx.'))ctx.inst=fxKInst(L,g);
-    const c=CONTROLS.number(ctx);c.el.classList.add('tl-val');if(keyAt(L,g,T))c.el.classList.add('k');c.el.addEventListener('pointerdown',e=>e.stopPropagation());
-    drvWire(ctx,L,c.el);c.el.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();paramMenu(ev.clientX,ev.clientY,ctx)}); // Copy value / Paste as driver here too (layers.js)
-    const up=()=>{c.update();c.el.classList.toggle("k",!!keyAt(L,g,T));drvMark(c.el,ctx)};up();tlLive.push(up);out.push(c.el)}
-  return out}
-function tlPropBtns(L,g,label){const f=el('div','tl-pc'),a=(L.keys&&L.keys[g])||[],anim=a.length>0;
+function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[0],d[1],d[7],d[8],0,0,0,0,xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
+function tlValFields(L,g){const tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
+  const ctxs=[];let from=null;
+  const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
+  for(const [id,unit,get,set,min,max,drag,snap,schema] of tlValDefs(L,g)){
+    const p=schema?{...schema,ruler:false}:{id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false}; // a timeline row is too small for a ruler
+    const ctx={p,label:KLABEL[g],kg:g,get:()=>get(L),base:()=>p.default??get(L),begin:()=>{if(!from)from=stateOf(L)},set:v=>{set(L,v);dirty=true;if(typeof panelRefresh==='function')panelRefresh()},
+      commit:()=>commit(KLABEL[g]),change:v=>{ctx.begin();set(L,v);commit(KLABEL[g])},reset:()=>{if(p.default!==undefined)ctx.change(p.default)}};
+    if(g.startsWith('fx.'))ctx.inst=fxKInst(L,g);ctxs.push(ctx)}
+  if(!ctxs.length)return [];
+  const vf=valueFields(ctxs,{L,kg:g});
+  for(const c of vf.cs){c.el.classList.add('tl-val');c.el.addEventListener('pointerdown',e=>e.stopPropagation())}
+  vf.el.addEventListener('pointerdown',e=>e.stopPropagation());
+  const up=()=>{vf.update();const k=!!keyAt(L,g,T);for(const c of vf.cs)c.el.classList.toggle('k',k)};up();tlLive.push(up);
+  return [vf.el]}
+// Blend mode: not keyable, so no stopwatch or key buttons; the same dropdown as in Properties (one value component)
+function tlBlendRow(L,label){const f=el('div','tl-pc tl-nokey'),from=()=>stateOf(L);
+  const ctx={p:{id:'blend',type:'enum',default:'normal',options:LAYER_BLENDS},label:'blend mode',get:()=>L.blend||'normal',base:()=>'normal',begin(){},set(v){L.blend=v;dirty=true},commit(){},
+    change:v=>{const f0=from();L.blend=v;dirty=true;pushUndo(L,f0,stateOf(L),'blend mode');panelRefresh();tlRender(true)},reset:()=>ctx.change('normal')};
+  const vf=valueFields([ctx],{L});vf.el.classList.add('tl-dd');vf.el.addEventListener('pointerdown',e=>e.stopPropagation());vf.update();tlLive.push(vf.update);
+  f.append(el('i','tl-sw-gap'),label,vf.el,el('i','tl-nav-gap'));return f}
+function tlPropBtns(L,g,label){if(g==='blend')return tlBlendRow(L,label);const f=el('div','tl-pc'),a=(L.keys&&L.keys[g])||[],anim=a.length>0;
   let here,prev,next;
   const b=(cls,html,tip,run,off)=>{const x=el('button','tl-pb '+cls);x.innerHTML=html;x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.disabled=!!off;
     x.addEventListener('pointerdown',e=>e.stopPropagation());x.addEventListener('click',e=>{e.stopPropagation();run()});return x};
@@ -706,7 +710,7 @@ const opRelease=e=>{if(e.button===2&&opEatMenu)setTimeout(()=>{opEatMenu=false},
 addEventListener('mouseup',opRelease,true);addEventListener('pointerup',opRelease,true);
 addEventListener('contextmenu',e=>{if(opEatMenu||performance.now()-opCancelAt<800||(e.buttons&5)){e.preventDefault();e.stopImmediatePropagation()}},true);
 // I over a value row in the timeline keys that value, the same as over the value in Properties (Magnus)
-{const tlRowKey=e=>{const n=e.target.closest&&e.target.closest('.tl-name.sub[data-g]');if(!n)return null;const g=n.dataset.g;if(!g||g.startsWith('grp:')||g.startsWith('exp:'))return null;
+{const tlRowKey=e=>{const n=e.target.closest&&e.target.closest('.tl-name.sub[data-g]');if(!n)return null;const g=n.dataset.g;if(!g||g==='blend'||g.startsWith('grp:')||g.startsWith('exp:'))return null;
   const L=layers.find(x=>x.uid===n.dataset.uid);return L?()=>keyGroup(L,g,true):null};
   names.addEventListener('pointerover',e=>{const k=tlRowKey(e);if(k)hoverKey=k});
   names.addEventListener('pointerout',e=>{if(tlRowKey(e)&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.tl-name.sub[data-g]')))hoverKey=null})}

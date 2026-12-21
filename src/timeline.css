@@ -245,3 +245,11 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .lname .srcname .lnt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lname .srcname.ttl .v>.lnsub{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font:400 var(--text-sm)/18px var(--font-sans)}
 .tl-bar .tl-bn [data-rn]{pointer-events:auto} /* the clip's name takes a double-click (rename), the rest of the label does not */
+
+/* one value component (valueFields): a pair in a timeline row is two boxes with the link button between them */
+.tl-pc .pair{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0}
+.tl-pc .pair .slink{position:static;transform:none;width:calc(var(--tl-sub) - 4px);height:calc(var(--tl-sub) - 4px)}
+.tl-pc .pair .slink .i{width:var(--tl-btn-icon);height:var(--tl-btn-icon)}
+.tl-pc .tl-sw-gap{width:var(--tl-btn);flex:none}
+.tl-pc .dd.tl-dd{height:calc(var(--tl-sub) - 4px);min-width:calc(var(--tl-val-w) * 2);font-size:var(--text-xs);margin-left:auto}
+.tl-pc .tl-nav-gap{width:calc(var(--tl-btn) * 3);flex:none}

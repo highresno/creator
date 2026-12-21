@@ -18,6 +18,15 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Every action is a command in `COMMANDS` (with `panels` where it fits), so search finds it, greys it elsewhere and shows its key.
 - Never add a key without Magnus approving it. When you build something new, follow this system, add its entry to `KEYMAP`, and tell Magnus which keys and commands you added.
 
+## Values: one component (rule for every agent)
+Every value field, in Properties, the timeline value rows and Effect Nodes, is built by `valueFields(ctxs, o)` in
+vendor/canvas/canvas.html (makeRow uses it for Properties and Nodes; tlValFields uses it for the timeline). It owns the
+controls, pairs and their units rule, the link toggle (`XF_LINK` by key group), drivers, expressions, hover + Backspace reset
+and the right-click value menu. Transform values (Blend, Opacity, Anchor, Position, Scale, Rotation, Volume) are defined ONCE in
+`XF_VALS`; Properties and the timeline both read it. Never build a value field, a pair or a link button anywhere else: add the
+feature to valueFields or XF_VALS so it shows in every panel at once. Blend mode and Opacity are the first rows of Transform
+(there is no Layer section).
+
 ## Sorting a list: one component (rule for every agent)
 
 `sortDrag(ev, o)` in `src/reorder.js` (look: `reorder.css`) is the only way a list is reordered. Never use HTML5 drag for it.

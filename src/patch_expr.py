@@ -16,10 +16,6 @@ cjs=rep(cjs,"kj:L.keys?JSON.stringify(L.keys):''});\n// Paste as driver","kj:L.k
 cjs=rep(cjs,"  T0.drv=T0.drv||{};T0.drv[t.k]=","  {const g=exGroupOf(t.k);if(exOf(T0,g))exPut(T0,g,null)}\n  T0.drv=T0.drv||{};T0.drv[t.k]=")
 # fields
 cjs=rep(cjs,"function panelRefresh(){drvApply();","function panelRefresh(){if(exReady)exMemo.clear();drvApply();")
-cjs=rep(cjs,"ctxs.forEach((c,i)=>drvWire(c,sel,cs[i].el));","ctxs.forEach((c,i)=>{drvWire(c,sel,cs[i].el);exWire(c,cs[i].el)});row._ctx=ctxs[0];")
-cjs=rep(cjs,"c.update();drvMark(c.el,ctxs[i])","c.update();drvMark(c.el,ctxs[i]);if(exReady)exMark(c.el,ctxs[i])")
-cjs=rep(cjs,"    drvWire(ctx,L,c.el);c.el.addEventListener('contextmenu'","    drvWire(ctx,L,c.el);exWire(ctx,c.el);c.el.addEventListener('contextmenu'")
-cjs=rep(cjs,"drvMark(c.el,ctx)};up();tlLive.push(up)","drvMark(c.el,ctx);if(exReady)exMark(c.el,ctx)};up();tlLive.push(up)")
 cjs=rep(cjs,"st0={x:e.clientX};moved=false;v=ctx.get();","st0={x:e.clientX};moved=false;v=(ctx.raw||ctx.get)();")
 cjs=rep(cjs,"const inp=el('input');inp.value=fmtNum(ctx.get(),p);","const raw=ctx.raw||ctx.get,inp=el('input');inp.value=fmtNum(raw(),p); /* typing edits the value without the expression */")
 cjs=rep(cjs,"if(/^[+*/]/.test(s2))s2=ctx.get()+s2;","if(/^[+*/]/.test(s2))s2=raw()+s2;")

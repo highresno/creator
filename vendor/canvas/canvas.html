@@ -1225,7 +1225,7 @@ const LABELS={
   'category.blur':'Blur','category.color':'Color',
   'section.transform':'Transform','section.effects':'Effects','section.output':'Effect output',
   'param.anchor':'Anchor','param.position':'Position','param.scale':'Scale','param.rotation':'Rotation','param.opacity':'Opacity',
-  'param.anchor_x':'Anchor X','param.anchor_y':'Anchor Y','param.position_x':'Position X','param.position_y':'Position Y',
+  'param.rotation_turns':'Rotation turns','param.rotation_deg':'Rotation','param.volume':'Volume','param.anchor_x':'Anchor X','param.anchor_y':'Anchor Y','param.position_x':'Position X','param.position_y':'Position Y',
   'help.anchor':'The point the layer scales and rotates around, in layer pixels. Changing it keeps the layer where it is. Drag it on the canvas too.',
   'help.position':'Where the anchor sits in the comp, in comp pixels. G on the canvas.',
   'help.scale':'Size around the anchor. Drag a corner on the canvas, or S.',
@@ -1536,6 +1536,21 @@ const CONTROLS={
 };
 /* one row = keyframe marker + label + control(s). Same everywhere. */
 let clip=null,hoverReset=null; // hoverReset: what Backspace resets (the value under the pointer)
+// ONE VALUE COMPONENT (Magnus 2026-12-21): every number field in Properties, the timeline value rows and Effect Nodes is
+// built here: the controls, a pair with its units rule, the link toggle (by key group, XF_LINK), drivers, expressions,
+// hover+Backspace reset and the right-click value menu. Change it here and it changes everywhere.
+// o.L = the layer the values belong to (default: the selected one), o.kg = key group, o.link = [key, what] to force a link.
+function valueFields(ctxs,o={}){const L=o.L||sel;
+  const cs=ctxs.map(c=>CONTROLS[c.p.type](c));
+  ctxs.forEach((c,i)=>{if(o.kg&&c.kg===undefined)c.kg=o.kg;if(typeof drvWire==='function'&&L)drvWire(c,L,cs[i].el);if(typeof exWire==='function')exWire(c,cs[i].el)});
+  let ctl=cs[0].el;
+  if(cs.length>1){ctl=el('div','pair');const same=new Set(ctxs.map(c=>c.p.unit)).size===1; // a pair keeps its units only when they differ (rotation: x and °)
+    cs.forEach(c=>{if(same)c.el.querySelector('.unit')?.remove();ctl.append(c.el)})}
+  const lk=o.link||(o.kg&&XF_LINK[o.kg]);if(cs.length===2&&lk&&L)linkToggle(ctl,L,lk[0],lk[1]);
+  cs.forEach((c,i)=>{c.el.addEventListener('pointerenter',()=>{hoverReset=ctxs[i].reset});c.el.addEventListener('pointerleave',()=>{if(hoverReset===ctxs[i].reset)hoverReset=null});
+    c.el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paramMenu(e.clientX,e.clientY,ctxs[i])})});
+  const update=()=>cs.forEach((c,i)=>{c.update();if(typeof drvMark==='function')drvMark(c.el,ctxs[i]);if(typeof exReady!=='undefined'&&exReady)exMark(c.el,ctxs[i])});
+  return {el:ctl,cs,update}}
 function makeRow(label,help,ctxs,o={}){
   const row=el('div','prow');
   const kf=el('button','kf',ICON.diamond);kf.setAttribute('aria-label','Keyframe');ctxs.forEach(c=>c.kg=o.kg);
@@ -1543,22 +1558,18 @@ function makeRow(label,help,ctxs,o={}){
   const lab=el('span','plabel'+(ctxs.length===1&&ctxs[0].p.type==='number'?' num':''));
   lab.innerHTML=`<span class="dot" aria-hidden="true"></span><span></span>`;
   lab.children[1].textContent=label;lab.dataset.tip=help;
-  const cs=ctxs.map(c=>CONTROLS[c.p.type](c));
-  let ctl=cs[0].el;
-  if(cs.length>1){ctl=el('div','pair');const same=new Set(ctxs.map(c=>c.p.unit)).size===1; // a pair keeps its units only when they differ (rotation: x and °)
-    cs.forEach(c=>{if(same)c.el.querySelector('.unit')?.remove();ctl.append(c.el)})}
+  const vf=valueFields(ctxs,o),cs=vf.cs,ctl=vf.el;row._ctx=ctxs[0];
   if(ctxs.length===1&&ctxs[0].p.type==='number')attachDrag(lab,ctxs[0],null);
   row.append(lab,ctl);if(cs.some(c=>c.wide))row.classList.add('pwide'); // a graph / ramp takes the whole row
   // no keyframe button (Magnus): a keyed value's field turns yellow instead; I keys it
   // Blender: hover a value and press Backspace to reset it. Over a pair's field = that field; over the row's name = the whole row
   const resetRow=o.resetAll||(()=>ctxs.forEach(c=>c.reset()));
-  cs.forEach((c,i)=>c.el.addEventListener('pointerenter',()=>{hoverReset=ctxs[i].reset}));
   lab.addEventListener('pointerenter',()=>{hoverReset=ctxs.length>1?resetRow:ctxs[0].reset});
   row.addEventListener('pointerleave',()=>{hoverReset=null;hoverKey=null});
   if(o.kg)row.addEventListener('pointerenter',()=>{hoverKey=()=>keyGroup(sel,o.kg,true)});
-  cs.forEach((c,i)=>{c.el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paramMenu(e.clientX,e.clientY,ctxs[i])});if(c.edit&&o.editKey)editors[o.editKey]=c.edit});
+  cs.forEach(c=>{if(c.edit&&o.editKey)editors[o.editKey]=c.edit});
   row.addEventListener('contextmenu',e=>{e.preventDefault();paramMenu(e.clientX,e.clientY,ctxs[0])});
-  const update=()=>{cs.forEach(c=>c.update());if(o.kg){row.classList.toggle('keyed',keyAt(sel,o.kg,T));row.classList.toggle('anim',animated(sel,o.kg));kf.classList.toggle('anim',animated(sel,o.kg))}row.classList.toggle('changed',ctxs.some(c=>!eq(c.get(),c.base())));
+  const update=()=>{vf.update();if(o.kg){row.classList.toggle('keyed',keyAt(sel,o.kg,T));row.classList.toggle('anim',animated(sel,o.kg));kf.classList.toggle('anim',animated(sel,o.kg))}row.classList.toggle('changed',ctxs.some(c=>!eq(c.get(),c.base())));
     if(o.act)row.classList.toggle('act',o.act());o.extra&&o.extra(cs)};
   live.push(update);update();
   return row;
@@ -1641,48 +1652,55 @@ function showView(uid){P.selected=uid;if(sel)sel.view=uid;fxFocus=true;panelBuil
 const rotTurns=r=>Math.trunc((+r||0)/360),rotDeg=r=>+((+r||0)-rotTurns(r)*360).toFixed(1);
 // LINK TOGGLE (one shared component, Magnus): a button between the two numbers of a pair; linked = editing one moves the
 // other too (scale by the same factor, position/anchor by the same offset). Its own hit area: a press never starts a value drag.
-function linkRow(r,L,key,what){
+function linkToggle(pr,L,key,what){
   if(L[key]===undefined)L[key]=key==='slink';
-  const b=el('button','slink');const upd=()=>{b.innerHTML=L[key]?ICON.link:ICON.unlink;b.classList.toggle('on',!!L[key]);b.setAttribute('aria-pressed',String(!!L[key]));b.dataset.tip=L[key]?'Linked':'Unlinked'};
+  const b=el('button','slink');const upd=()=>{if(b._on===!!L[key])return;b._on=!!L[key];b.innerHTML=L[key]?ICON.link:ICON.unlink;b.classList.toggle('on',!!L[key]);b.setAttribute('aria-pressed',String(!!L[key]));b.dataset.tip=L[key]?'Linked':'Unlinked'};
   b.setAttribute('aria-label','Link '+what);upd();
   b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault()});
-  b.addEventListener('click',e=>{e.stopPropagation();L[key]=!L[key];upd()});
-  const pr=r.querySelector('.pair');pr.classList.add('linked');pr.insertBefore(b,pr.children[1]);
-  // the link sits in the MIDDLE of the empty space between the two numbers (Magnus), wherever their widths put it
-  const place=()=>{const v1=pr.children[0].querySelector('.val'),v2=pr.children[2].querySelector('.val');if(!v1||!v2||!pr.isConnected)return;
+  b.addEventListener('click',e=>{e.stopPropagation();L[key]=!L[key];upd();panelRefresh()});
+  pr.classList.add('linked');pr.insertBefore(b,pr.children[1]);
+  // Properties: the link sits in the MIDDLE of the empty space between the two numbers (Magnus), wherever their widths put it.
+  // Where the pair is a plain row of boxes (timeline) it simply sits between them. Both follow the same L[key].
+  const place=()=>{upd();const v1=pr.children[0].querySelector('.val'),v2=pr.children[2].querySelector('.val');if(!v1||!v2||!pr.isConnected||getComputedStyle(b).position!=='absolute')return;
     const a=v1.getBoundingClientRect(),c=v2.getBoundingClientRect(),q=pr.getBoundingClientRect();b.style.left=((a.right+c.left)/2-q.left-b.offsetWidth/2)+'px'};
-  live.push(place);new ResizeObserver(place).observe(pr);requestAnimationFrame(place);return r}
+  live.push(place);if(typeof tlLive!=='undefined')tlLive.push(place);new ResizeObserver(place).observe(pr);requestAnimationFrame(place);return b}
+// which pairs carry a link toggle: key group -> [layer field, what it links]
+const XF_LINK={anchor:['alink','X and Y'],position:['plink','X and Y'],scale:['slink','width and height']};
+// TRANSFORM VALUES: ONE table for Properties and the timeline (Magnus 2026-12-21). Per key group its fields:
+// id, unit, lo, soft max (L), drag per px, Ctrl step, decimals, get, set, default (L), [hard min, hard max, ruler]
+// RULE (Magnus 2026-12-19): the ruler only shows on values with a natural range (opacity). Open-ended values are plain fields.
+const XF_VALS={
+  opacity:[['opacity','%',0,()=>100,.5,5,0,L=>L.op*100,(L,v)=>L.op=Math.round(v*10)/1000,()=>100,0,100,true]],
+  anchor:[['anchor_x','px',0,L=>L.w,1,10,1,L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.alink?round1(L.ay+v-L.ax):L.ay),L=>L.w/2],
+          ['anchor_y','px',0,L=>L.h,1,10,1,L=>L.ay,(L,v)=>setAnchorKeep(L,L.alink?round1(L.ax+v-L.ay):L.ax,round1(v)),L=>L.h/2]],
+  position:[['position_x','px',0,()=>comp.w,1,10,1,L=>L.px,(L,v)=>{if(L.plink)L.py=round1(L.py+v-L.px);L.px=round1(v)},()=>comp.w/2],
+            ['position_y','px',0,()=>comp.h,1,10,1,L=>L.py,(L,v)=>{if(L.plink)L.px=round1(L.px+v-L.py);L.py=round1(v)},()=>comp.h/2]],
+  // Scale: width and height; linked = changing one scales the other by the same factor
+  scale:[['scale_x','%',0,()=>200,.5,5,1,L=>L.sx*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sx)L.sy*=n/L.sx;L.sx=n},()=>100,-1e4,1e4],
+         ['scale_y','%',0,()=>200,.5,5,1,L=>L.sy*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sy)L.sx*=n/L.sy;L.sy=n},()=>100,-1e4,1e4]],
+  rotation:[['rotation_turns','x',-2,()=>2,.02,1,0,L=>rotTurns(L.rot),(L,v)=>L.rot=round1(Math.round(v)*360+rotDeg(L.rot)),()=>0],
+            ['rotation_deg','°',-180,()=>180,.5,15,1,L=>rotDeg(L.rot),(L,v)=>L.rot=round1(rotTurns(L.rot)*360+v),()=>0]],
+  volume:[['volume','dB',-60,()=>12,.1,1,1,L=>L.vol||0,(L,v)=>L.vol=round1(v),()=>0,-60,12]]};
+// a field's schema for a layer: the same p in every panel
+function xfParam(L,d){const [id,unit,lo,soft,drag,snap,decimals,,,base,min=-1e5,hardMax=1e5,ruler=false]=d;
+  return {id,type:'number',unit,lo,min,softMax:soft(L),hardMax,curve:'linear',step:.1,drag,snap,decimals,ruler,default:base(L)}}
 function transformRows(box){
-  const L=sel,big=1e5;
-  // RULE (Magnus 2026-12-19): the ruler only shows on values with a natural range (0-100 %, amount, radius).
-  // Open-ended values (position, anchor, scale, rotation) are a plain number field.
-  const num=(id,unit,lo,softMax,drag,snap,decimals,min=-big,hardMax=big,ruler=false)=>({id,type:'number',unit,lo,min,softMax,hardMax,curve:'linear',step:.1,drag,snap,decimals,ruler});
+  const L=sel;
   const tc=(p,label,get,set,base)=>({p,label,get:()=>get(L),base:()=>base(L),
     set:v=>{set(L,v);panelRefresh()},begin:pBegin,commit:()=>pCommit(label),
     change:v=>pChange(label,()=>set(L,v)),reset:()=>pChange('reset '+label,()=>set(L,base(L)))});
+  const xf=g=>XF_VALS[g].map(d=>tc(xfParam(L,d),lbl('param.'+d[0]).toLowerCase(),d[7],d[8],d[9]));
   const isOp=(...ops)=>()=>!!(mv&&mv.L===L&&ops.includes(mv.op))||(ops.includes('anchor')&&!!(drag&&drag.kind==='anchor'&&drag.L===L));
-  const ax=tc(num('anchor_x','px',0,L.w,1,10,1),'anchor X',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.alink?round1(L.ay+v-L.ax):L.ay),L=>L.w/2);
-  const ay=tc(num('anchor_y','px',0,L.h,1,10,1),'anchor Y',L=>L.ay,(L,v)=>setAnchorKeep(L,L.alink?round1(L.ax+v-L.ay):L.ax,round1(v)),L=>L.h/2);
-  const px=tc(num('position_x','px',0,comp.w,1,10,1),'position X',L=>L.px,(L,v)=>{if(L.plink)L.py=round1(L.py+v-L.px);L.px=round1(v)},()=>comp.w/2);
-  const py=tc(num('position_y','px',0,comp.h,1,10,1),'position Y',L=>L.py,(L,v)=>{if(L.plink)L.px=round1(L.px+v-L.py);L.py=round1(v)},()=>comp.h/2);
-  // Scale: width and height with a link toggle (Magnus). Linked = changing one scales the other by the same factor.
-  if(L.slink===undefined)L.slink=true;
-  const setS=(a,b)=>(L,v)=>{const nv=v/100;if(L.slink&&L[a]){L[b]*=nv/L[a]}L[a]=nv};
-  const scx=tc(num('scale_x','%',0,200,.5,5,1,-1e4,1e4),'scale width',L=>L.sx*100,setS('sx','sy'),()=>100);
-  const scy=tc(num('scale_y','%',0,200,.5,5,1,-1e4,1e4),'scale height',L=>L.sy*100,setS('sy','sx'),()=>100);
-  const rt=tc(num('rotation_turns','x',-2,2,.02,1,0),'rotation turns',L=>rotTurns(L.rot),(L,v)=>L.rot=round1(Math.round(v)*360+rotDeg(L.rot)),()=>0);
-  const rd=tc(num('rotation_deg','°',-180,180,.5,15,1),'rotation',L=>rotDeg(L.rot),(L,v)=>L.rot=round1(rotTurns(L.rot)*360+v),()=>0);
-  const op=tc(num('opacity','%',0,100,.5,5,0,0,100,true),'opacity',L=>L.op*100,(L,v)=>L.op=Math.round(v*10)/1000,()=>100);
-  const both=(a,b,label)=>()=>pChange('reset '+label,()=>{a.p.id==='anchor_x'?setAnchorKeep(L,L.w/2,L.h/2):(L.px=comp.w/2,L.py=comp.h/2)});
-  box.append(
-    linkRow(makeRow(lbl('param.anchor'),lbl('help.anchor'),[ax,ay],{kg:'anchor',act:isOp('anchor'),resetAll:both(ax,ay,'anchor')}),L,'alink','X and Y'),
-    linkRow(makeRow(lbl('param.position'),lbl('help.position'),[px,py],{kg:'position',act:isOp('move'),resetAll:both(px,py,'position')}),L,'plink','X and Y'),
-    linkRow(makeRow(lbl('param.scale'),lbl('help.scale'),[scx,scy],{kg:'scale',act:isOp('scale'),resetAll:()=>pChange('reset scale',()=>{L.sx=L.sy=1})}),L,'slink','width and height'),
-    makeRow(lbl('param.rotation'),lbl('help.rotation'),[rt,rd],{kg:'rotation',act:isOp('rotate'),resetAll:()=>pChange('reset rotation',()=>{L.rot=0})}),
-  );
   const bm=tc({id:'blend',type:'enum',default:'normal',options:LAYER_BLENDS},'blend mode',L=>L.blend,(L,v)=>{L.blend=v;dirty=true},()=>'normal');
-  // RULE (Magnus): blend mode + opacity are their own block, ALWAYS first (before transform), on every layer
-  box.prepend(makeRow(lbl('param.blend'),'',[bm]),makeRow(lbl('param.opacity'),lbl('help.opacity'),[op],{kg:'opacity'}),el('div','rowgap'));
+  // RULE (Magnus 2026-12-21): no separate Layer block; Blend mode and Opacity are the first rows of Transform
+  const rows=[makeRow(lbl('param.blend'),'',[bm]),makeRow(lbl('param.opacity'),lbl('help.opacity'),xf('opacity'),{kg:'opacity'}),
+    ...(L.kind==='Solid'&&typeof lySolidRow==='function'?[lySolidRow(L)]:[]),
+    makeRow(lbl('param.anchor'),lbl('help.anchor'),xf('anchor'),{kg:'anchor',act:isOp('anchor'),resetAll:()=>pChange('reset anchor',()=>setAnchorKeep(L,L.w/2,L.h/2))}),
+    makeRow(lbl('param.position'),lbl('help.position'),xf('position'),{kg:'position',act:isOp('move'),resetAll:()=>pChange('reset position',()=>{L.px=comp.w/2;L.py=comp.h/2})}),
+    makeRow(lbl('param.scale'),lbl('help.scale'),xf('scale'),{kg:'scale',act:isOp('scale'),resetAll:()=>pChange('reset scale',()=>{L.sx=L.sy=1})}),
+    makeRow(lbl('param.rotation'),lbl('help.rotation'),xf('rotation'),{kg:'rotation',act:isOp('rotate'),resetAll:()=>pChange('reset rotation',()=>{L.rot=0})})];
+  if(box)box.append(...rows);
+  return {tfRows:rows};
 }
 function effectRows(box){
   sel.effects.forEach(e=>box.append(effectBlock(e)));

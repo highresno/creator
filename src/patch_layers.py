@@ -17,13 +17,9 @@ cjs=rep(cjs,"    if(!inTime(L))continue; // outside its in..out on the timeline\
 cjs=rep(cjs,"  drawOverlay(c,ox,oy);\n  dirty=false;","  drawOverlay(c,ox,oy);lyOverlay(c,ox,oy);\n  dirty=false;")
 # Properties: fields know their value's address (drivers), driven fields are locked and purple, masters get a dot
 cjs=rep(cjs,"function panelRefresh(){live.forEach(f=>f());dirty=true}","function panelRefresh(){drvApply();live.forEach(f=>f());dirty=true}")
-cjs=rep(cjs,"  const cs=ctxs.map(c=>CONTROLS[c.p.type](c));\n","  const cs=ctxs.map(c=>CONTROLS[c.p.type](c));\n  ctxs.forEach((c,i)=>drvWire(c,sel,cs[i].el)); // copy drivers (layers.js)\n")
-cjs=rep(cjs,"  const update=()=>{cs.forEach(c=>c.update());if(o.kg)","  const update=()=>{cs.forEach((c,i)=>{c.update();drvMark(c.el,ctxs[i])});if(o.kg)")
 cjs=rep(cjs,"{label:'Copy value',action:()=>{clip={type:p.type,unit:p.unit,value:ctx.get()};","{label:'Copy value',action:()=>{drvCopy(ctx);clip={type:p.type,unit:p.unit,value:ctx.get()};")
 cjs=rep(cjs,"    {label:'Clear keyframes',disabled:!ctx.kg||!(sel&&sel.keys&&sel.keys[ctx.kg]),action:()=>clearKeys(sel,ctx.kg)},\n  ];","    {label:'Clear keyframes',disabled:!ctx.kg||!(sel&&sel.keys&&sel.keys[ctx.kg]),action:()=>clearKeys(sel,ctx.kg)},\n    ...drvMenuItems(ctx),\n  ];")
-# Solid: its colour in the Layer block
-cjs=rep(cjs,"box.prepend(makeRow(lbl('param.blend'),'',[bm]),makeRow(lbl('param.opacity'),lbl('help.opacity'),[op],{kg:'opacity'}),el('div','rowgap'));",
-"return {layerRows:[makeRow(lbl('param.blend'),'',[bm]),makeRow(lbl('param.opacity'),lbl('help.opacity'),[op],{kg:'opacity'}),...(L.kind==='Solid'?[lySolidRow(L)]:[])],tfRows:[...box.children]};")
+# Solid: its colour row sits in Transform under Opacity (vendor transformRows calls lySolidRow); drivers/expressions: valueFields
 # Properties head: the Parent row under the layer name
 cjs=rep(cjs,"[L.kind,`${L.w} × ${L.h}`]])}","[L.kind,`${L.w} × ${L.h}`]]);lyParentRow(L)}")
 cjs = append_canvas_script(cjs, 'layers.js')

@@ -12,7 +12,7 @@ var tlRV=new WeakMap();
 var tlRowSet=L=>{let s=tlRV.get(L);if(!s){s=new Set();tlRV.set(L,s)}return s};
 var tlPinned=L=>!!trkOf(L.track).pin;
 function tlGroups(L){const out=[];
-  const tf=L.audioOnly?['volume']:KORDER.filter(g=>g!=='volume'||L.audio);
+  const tf=L.audioOnly?['volume']:['blend','opacity',...KORDER.filter(g=>g!=='opacity'&&(g!=='volume'||L.audio))]; // Blend mode + Opacity first in Transform (Magnus 2026-12-21)
   out.push({id:'tf',label:L.audioOnly?'Audio':'Transform',vals:tf});
   for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:effectRowKeys(e)});
   return out}
@@ -110,7 +110,7 @@ function tlSortBox(items){let v=0;const list=items(),r=names.getBoundingClientRe
     done(){if(v){tl.fit=false;tl.y0+=v/ry()}tlRender(true)}}}
 // the label of a value row: inside its group header only the value, alone "Effect · Value" for effect values
 // as parts, so every name in it can be renamed on its own: [text, [kind, id]]
-function tlRowParts(L,g,inG){if(!g.startsWith('fx.'))return [[KLABEL[g]]];const e=fxKInst(L,g),k=fxKG(g),G=e&&e.effect==='effect_nodes'&&ngOf(e),inp=G&&G.inputs.find(x=>x.pid===k.pid);
+function tlRowParts(L,g,inG){if(g==='blend')return [[lbl('param.blend')]];if(!g.startsWith('fx.'))return [[KLABEL[g]]];const e=fxKInst(L,g),k=fxKG(g),G=e&&e.effect==='effect_nodes'&&ngOf(e),inp=G&&G.inputs.find(x=>x.pid===k.pid);
   return [...(!inG&&e?[[fxName(e),['fx',e.uid]]]:[]),[KLABEL[g],inp&&['input',G.id+'/'+inp.id]]]}
 function tlNameParts(box,L,parts){if(L)parts=[[L.name,['layer',L.uid]],...parts];
   parts.forEach(([text,key],i)=>{if(i)box.append(' · ');const s=el('span');s.textContent=text;if(key)InlineName.mark(s,...key);box.append(s)})}
