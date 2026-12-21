@@ -624,7 +624,7 @@ function update(wx,wy,e){ // apply the transform in progress for pointer (wx,wy)
     for(const o of mv.others){o.L.px=o.start.px+(L.px-t.px);o.L.py=o.start.py+(L.py-t.py)} // G moves every selected layer
   }else if(mv.op==='rotate'){
     let a=(Math.atan2(wy-t.py,wx-t.px)-Math.atan2(mv.wy-t.py,mv.wx-t.px))/D2R;
-    let r=n!==null?n:t.rot+a;              // typed: the rotation it should show, in degrees
+    let r=n!==null?t.rot+n:t.rot+a;        // typed: degrees ADDED to the start rotation, like Blender (Magnus: 45 + R 25 = 70)
     if(ctrl&&n===null)r=Math.round(r/15)*15;   // Ctrl: 15° steps
     L.rot=Math.round(r*10)/10;
   }else{ // scale, around the anchor
