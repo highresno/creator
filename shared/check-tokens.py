@@ -38,7 +38,10 @@ def main(args):
     files = [pathlib.Path(a) for a in args] or sorted(ROOT.glob("*/index.html")) + [ROOT / "shared" / "components.css"]
     found = []
     for f in files:
-        if f.name in SKIP_FILES or not f.exists():
+        if not f.is_file():
+            found.append(f"Missing design input: {f}")
+            continue
+        if f.name in SKIP_FILES:
             continue
         found += check(f.resolve())
     for b in found:

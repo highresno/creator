@@ -36,7 +36,12 @@ function mkDeleteAll(o){if(!mkList(o).length)return;for(const k of [...mkSel])if
 function mkSetField(ps,fn,label){const ch=new Map();for(const {o,m} of ps){if(!mkCanEdit(o))continue;ch.set(o,(ch.get(o)||mkList(o)).map(x=>x.id===m.id?fn({...x}):x))}if(ch.size)mkCommit(ch,label)}
 // ---------- move: drag or G. Live preview, one undo step, Ctrl snaps, right-click / Esc cancels ----------
 const mkEdgeT=()=>[T,comp.rs,comp.re+1,...layers.filter(o=>!tlHidden(o)).flatMap(o=>[o.in,o.out])];
-function mkTargets(skip){const out=[];for(const o of mkOwners())for(const m of mkList(o)){if(skip&&skip.has(mkKey(o,m)))continue;const a=mkAbs(o,m);out.push(a);if(m.d)out.push(a+m.d)}return out}
+function visibleMarkers(owner){
+  const markers=mkList(owner);
+  if(owner===comp)return markers;
+  return markers.filter(marker=>marker.f>=0 && marker.f<owner.out-owner.in);
+}
+function mkTargets(skip){const out=[];for(const o of mkOwners())for(const m of visibleMarkers(o)){if(skip&&skip.has(mkKey(o,m)))continue;const a=mkAbs(o,m);out.push(a);if(m.d)out.push(a+m.d)}return out}
 function mkMove(opt){const ps=mkPicked().filter(p=>mkCanEdit(p.o));if(!ps.length||mkBusy)return;play(false);
   const from=new Map(),skip=new Set(ps.map(p=>mkKey(p.o,p.m)));for(const p of ps)from.set(p.o,p.o.markers);
   const x0=opt.x0,refs=ps.flatMap(p=>{const a=mkAbs(p.o,p.m);return p.m.d?[a,a+p.m.d]:[a]}),targets=[...mkEdgeT(),...tlKeyTargets(new Set()),...mkTargets(skip)];
@@ -78,7 +83,7 @@ function mkPick(ps,x,y){if(!window.CreatePicker)return;const from=new Map(ps.map
   CreatePicker.open({anchor:a,hex:hex0,onChange:paint,onClose:ok=>{a.remove();const ch=new Map([...from.keys()].map(o=>[o,o.markers]));for(const [o,arr] of from)o.markers=arr;if(ok)mkCommit(ch,'marker colour');else mkDraw(true)}})}
 // ---------- go to, next / previous, Start/End from a range ----------
 function mkGo(o,m){play(false);setT(mkAbs(o,m));tlRender(true)}
-function mkAll(){const out=[];for(const o of mkOwners())for(const m of mkList(o))out.push({o,m,a:mkAbs(o,m)});return out.sort((x,y)=>x.a-y.a)}
+function mkAll(){const out=[];for(const o of mkOwners())for(const m of visibleMarkers(o))out.push({o,m,a:mkAbs(o,m)});return out.sort((x,y)=>x.a-y.a)}
 function mkStep(dir){const all=mkAll(),f=dir>0?all.find(p=>p.a>T):[...all].reverse().find(p=>p.a<T);if(!f){toast(dir>0?'No marker after the playhead':'No marker before the playhead');return}mkSel=new Set([mkKey(f.o,f.m)]);mkGo(f.o,f.m)}
 function mkGotoMenu(x,y){const all=mkAll();if(!all.length){toast('No markers');return}
   openMenu(x,y,all.map(p=>({label:(p.m.name||'Marker')+(p.o===comp?'':' · '+p.o.name),kbd:tc(p.a),swatch:p.m.color?labelCss(p.m.color):'',action:()=>{mkSel=new Set([mkKey(p.o,p.m)]);mkGo(p.o,p.m)}})))}

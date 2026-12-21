@@ -1,5 +1,5 @@
 // generates cmdicons.js: one Hugeicons Free 4.5.0 icon per search command (Magnus: icons on everything in search)
-const m=require('/tmp/hi/node_modules/@hugeicons/core-free-icons');
+const m=require('@hugeicons/core-free-icons');
 const MAP={ // exact id, or a prefix ending in '.' / '_'
  'view.frame_comp':'CenterFocus','view.frame_selected':'FocusPoint','view.frame_all':'ArrowExpand01','view.actual_pixels':'ZoomInArea',
  'view.rulers':'Ruler','view.outlines':'BoundingBox','view.pixel_grid':'Grid','view.dots':'DashedLineCircle','view.clean':'ViewOff',

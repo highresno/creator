@@ -1,14 +1,15 @@
+cjs=rep(cjs,"sel.fxShow=true;","tlRowSet(sel).add('grp:fx:'+inst.uid);")
 # Effect Nodes (Magnus 2026-12-21): effectnodes.js (graph data, renderer, Properties body, Nodes panel) + its hooks
 cjs=rep(cjs,"const key=JSON.stringify(list.map(e=>[e.effect,e.values]))+","const key=JSON.stringify(list.map(e=>[e.effect,e.values,e.effect==='effect_nodes'?ngKey(e):0]))+")
 cjs=rep(cjs,"  closeSearch();\n  if(it.kind==='command'||it.kind==='media'){it.run();return}\n  const inst=instFromItem(it);","  closeSearch();\n  if(it.kind==='command'||it.kind==='media'){it.run();return}\n  if(ngSearchHook(it))return; // over the Nodes panel an effect becomes a node\n  const inst=instFromItem(it);ngAttach(inst);")
 cjs=rep(cjs,"function fxPick(uid,open){if(!sel)return;","function fxPick(uid,open){if(!sel)return;if(open){const f=sel.effects.find(x=>x.uid===uid);if(f&&f.effect==='effect_nodes')requestAnimationFrame(ngShow)} /* opening Effect Nodes shows its graph in the Nodes panel */")
 cjs=rep(cjs,"{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}","{const e=fxKInst(L,g);if(e)v.v=fxVal(e,fxKG(g).pid)}")
-_k=cjs.rindex('\n}')
-cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'effectnodes.js')).read()+cjs[_k:]
+cjs = append_canvas_script(cjs, 'nodecanvas.js')
+cjs = append_canvas_script(cjs, 'effectnodes.js')
 ccss+='\n'+open(os.path.join(HERE,'effectnodes.css')).read()
 # colour effects (Magnus 2026-12-21): Curves, Gradient Map, Map Range + their widgets, after the nodes (they add node types)
-_k=cjs.rindex('\n}')
-cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'fxcolor.js')).read()+'\n'+open(os.path.join(HERE,'nodetools.js')).read()+cjs[_k:] # nodetools.js: Inputs/Math/Reroute/Frame, insert on noodle, Arrange, knife, picker, preview, layer inputs
+cjs = append_canvas_script(cjs, 'fxcolor.js')
+cjs = append_canvas_script(cjs, 'nodetools.js')
 ccss+='\n'+open(os.path.join(HERE,'fxcolor.css')).read()
 # the Nodes editor type (layouts): icon WorkflowSquare01, and a way to show it from the canvas script
 ljs=rep(ljs,"const EDITORS = ['viewer','properties','timeline','media'];","const EDITORS = ['viewer','properties','timeline','media','nodes'];")

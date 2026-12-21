@@ -87,3 +87,21 @@
 .ng-lf.drop{border-color:var(--accent);color:var(--accent)}
 .ng-chip{position:fixed;z-index:1000;pointer-events:none;padding:var(--space-1) var(--space-2);background:var(--surface-overlay);border:var(--hairline) solid var(--accent-edge);border-radius:var(--radius-control);font-size:var(--text-sm);color:var(--text)}
 body.ng-dragging,body.ng-dragging *{cursor:copy!important}
+
+.ng-view{
+  background-image:radial-gradient(circle, var(--border-control) 0.8px, transparent 1px);
+}
+.ng-sock.target{
+  background:var(--accent);
+  outline:var(--hairline) solid var(--accent);
+  outline-offset:var(--space-1);
+}
+.ng-links path{stroke-linecap:round;stroke-linejoin:round}
+.ng-io span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ng-links path.detached{opacity:0.2}
+.ng-selection{
+  position:absolute;
+  pointer-events:none;
+  border:var(--hairline) solid var(--accent);
+  background:color-mix(in srgb,var(--accent) 12%,transparent);
+}
