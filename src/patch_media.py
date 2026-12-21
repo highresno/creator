@@ -156,7 +156,7 @@ cjs=rep(cjs,"const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]
 cjs=rep(cjs,"rot:L.rot,op:L.op,blend:L.blend,","rot:L.rot,op:L.op,vol:L.vol,blend:L.blend,")
 cjs=rep(cjs,"  if(!sel||!S.outlines)return null; // no handles while outlines are hidden","  if(!sel||!S.outlines||sel.audioOnly)return null; // no handles while outlines are hidden; sound has no place in the picture")
 cjs=rep(cjs,"  if(S.outlines)for(const L of selSet)if(L!==sel){oc.strokeStyle=col.sel;poly(L)}","  if(S.outlines)for(const L of selSet)if(L!==sel&&!L.audioOnly){oc.strokeStyle=col.sel;poly(L)}")
-cjs=rep(cjs,"  if(sel&&S.outlines){\n    oc.strokeStyle=col.sel;poly(sel);","  if(sel&&S.outlines&&!sel.audioOnly){\n    oc.strokeStyle=col.sel;poly(sel);")
+cjs=rep(cjs,"  if(sel&&S.outlines){\n    drawGizmoPro(","  if(sel&&S.outlines&&!sel.audioOnly){\n    drawGizmoPro(")
 
 # names (Magnus): a layer from the media browser shows its Media name (set in the browser, global) and its Source name
 # (the file) in Properties. The layer name follows the media name until the layer itself is renamed (F2, or double-click
