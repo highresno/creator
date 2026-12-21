@@ -79,7 +79,7 @@ function setT(f,seek=true){f=Math.max(0,Math.round(f));if(f===T&&seek)return;T=f
 function vidSync(){const fps=comp.fps||25;
   for(const L of layers){const v=L.video;if(!v)continue;const t=(T-L.in)/fps+0.5/fps,d=v.duration,inR=T>=L.in&&T<L.out&&t>=0&&(!isFinite(d)||t<d);
     if(playing&&inR){if(v.paused)v.play().catch(()=>{});if(Math.abs(v.currentTime-t)>0.25)try{v.currentTime=t}catch(e){}}
-    else{if(!v.paused)v.pause();if(inR&&Math.abs(v.currentTime-t)>0.4/fps)try{v.currentTime=t}catch(e){}}}}
+    else{if(!v.paused)v.pause();if(inR&&Math.abs(v.currentTime-t)>0.4/fps){if(v.seeking){if(!v._resync){v._resync=1;v.addEventListener('seeked',()=>{v._resync=0;vidSync()},{once:true})}}else try{v.currentTime=t}catch(e){}}}}} // one seek at a time: piling seeks flooded the server
 {const ea=evalAll;evalAll=function(){ea();vidSync()}}
 function play(on){
   if(on===undefined)on=!playing;

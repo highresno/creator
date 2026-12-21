@@ -5,5 +5,5 @@ const st=()=>pg.evaluate(()=>{const L=__d.layers[0];return {T:__d.T,in:L.in,paus
 console.log('idle',await st());await sl(1000);console.log('idle 1s later',await st());
 await pg.evaluate(()=>__d.setT(__d.layers[0].in+50));await sl(600);console.log('seek +50f',await st());
 await pg.mouse.move(700,750);await pg.keyboard.press('Space');await sl(1500);console.log('playing',await st());
-await pg.keyboard.press('Space');await sl(400);console.log('stopped',await st());
+await pg.keyboard.press('Space');await sl(1500);console.log('stopped',await st());
 console.log(errs.length?errs:'no errors');await b.close()})();

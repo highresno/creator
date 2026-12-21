@@ -15,6 +15,7 @@ while ($l.IsListening) {
     if ($r -match '^bytes=(\d*)-(\d*)$') { # video seeking needs byte ranges
       if ($matches[1] -ne '') { $s = [int64]$matches[1]; $end = $(if ($matches[2] -ne '') { [Math]::Min([int64]$matches[2], $b.Length - 1) } else { $b.Length - 1 }) }
       else { $s = [Math]::Max(0, $b.Length - [int64]$matches[2]); $end = $b.Length - 1 }
+      $end = [Math]::Min($end, $s + 2097151) # at most 2 MB per answer: one big write blocked every other request (the page hung while the video seeked)
       $n = $end - $s + 1; $c.Response.StatusCode = 206; $c.Response.Headers.Add('Content-Range', "bytes $s-$end/$($b.Length)")
     }
     $c.Response.ContentLength64 = $n
