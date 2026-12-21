@@ -41,6 +41,7 @@ tracks.addEventListener('dragover',e=>{if(!tlMediaDrag(e))return;e.preventDefaul
 tracks.addEventListener('dragleave',e=>{if(!tracks.contains(e.relatedTarget)){tlGhostHide();tlRepShow(null)}});
 addEventListener('dragend',()=>{tlGhostHide();tlRepShow(null)});
 tracks.addEventListener('drop',async e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();tlRepShow(null);
+  if(!COMPS.length){compFromMedia(e.dataTransfer.getData('text/x-create-media').split(','));return} // no comp yet (Magnus): anywhere = a new comp, every item at frame 0, stacked
   const rep=tlReplaceAt(e);if(rep){const m=tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(','))[0];if(m)tlReplaceSource(rep,m);return}
   const plan=tlMediaPlan(tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(',')),e);if(!plan.length)return;
   tlPlaceMedia(plan)});
@@ -80,4 +81,5 @@ function tlMediaPlanViewer(items){const t=layers.reduce((m,L)=>Math.max(m,L.trac
     if(plan.length&&tracks.isConnected&&tracks.getBoundingClientRect().width){tlGhostShow(plan)}});
   vh.addEventListener('dragleave',e=>{if(!vh.contains(e.relatedTarget))tlGhostHide()});
   vh.addEventListener('drop',e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();
+    if(!COMPS.length){compFromMedia(e.dataTransfer.getData('text/x-create-media').split(','));return} // no comp yet: a new comp, stacked at frame 0
     const plan=tlMediaPlanViewer(tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(',')));if(plan.length)tlPlaceMedia(plan)})}

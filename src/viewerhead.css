@@ -5,6 +5,6 @@ body.nocomp #hud,body.nocomp #complabel,body.nocomp #compbar,body.nocomp #propsH
 
 /* no comp yet (Magnus): the empty timeline is one big drop zone; drop media = a new comp made from it */
 .tl-nocomp{display:none}
-body.nocomp .tl-nocomp{display:grid;place-items:center;position:absolute;inset:var(--space-3);z-index:5;border:var(--hairline) dashed var(--border-control);border-radius:var(--radius-panel);color:var(--text-muted)}
-.tl-nocomp svg{width:var(--tile);height:var(--tile)}
+body.nocomp .tl-nocomp{display:grid;place-items:center;position:absolute;inset:0;z-index:5;border:var(--hairline) dashed var(--border-control);border-radius:var(--radius-panel);color:var(--text-muted)}
+.tl-nocomp svg{width:var(--tile);height:var(--tile);pointer-events:none}
 .tl-nocomp.drop{background:var(--ghost-fill);border-color:var(--ghost-line);color:var(--accent)}
