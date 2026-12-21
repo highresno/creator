@@ -178,6 +178,8 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .mi:disabled{cursor:default}
 .mi:disabled .ml{opacity:.45}
 .mi .mic{width:var(--icon);display:grid;place-items:center;color:var(--accent);flex:none}
+.mi .mic:empty{display:none}
+.mi[aria-checked=true] .ml,.mi.cur>span:first-child{color:var(--accent)} /* the chosen option = accent text, no check mark (Magnus) */
 .mi .msw{width:var(--label-swatch);height:var(--label-swatch);flex:none;border-radius:var(--radius-key)}
 .mi .mtx{flex:1;display:flex;flex-direction:column}
 .mi .mc{color:var(--text-muted);font-size:var(--text-xs);line-height:14px}
@@ -1765,7 +1767,7 @@ function openMenu(x,y,items,o={}){
     const b=el('button','mi'+(it.danger?' danger':''));b.setAttribute('role',it.checked!=null?'menuitemradio':'menuitem');
     if(it.checked!=null)b.setAttribute('aria-checked',String(!!it.checked));
     b.disabled=!!it.disabled;
-    b.innerHTML=`<span class="mic">${it.checked?ICON.check:''}</span><span class="mtx"><span class="ml"></span><span class="mc"></span></span><span class="mk"></span>`;
+    b.innerHTML=`<span class="mic"></span><span class="mtx"><span class="ml"></span><span class="mc"></span></span><span class="mk"></span>`;
     b.querySelector('.ml').textContent=it.label;if(it.swatch){const w=el('span','msw');w.style.background=it.swatch;b.insertBefore(w,b.querySelector('.mtx'))}b.querySelector('.mc').textContent=it.caption||'';b.querySelector('.mk').textContent=it.kbd||'';
     if(it.extra){const x2=el('span','mx',it.extra.icon);x2.setAttribute('role','button');x2.setAttribute('aria-label',it.extra.label);x2.dataset.tip=it.extra.label;
       x2.addEventListener('click',ev=>{ev.stopPropagation();it.extra.run()});b.append(x2)}

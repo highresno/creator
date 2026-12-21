@@ -43,7 +43,7 @@ function layoutRow(l, on){
   const t = h('span', 'ltxt'), nm = h('b'); nm.textContent = l.name; t.append(nm);
   if (dirty(l)){ const e = h('em'); e.textContent = 'Edited'; nm.append(e); }
   const sub = h('small'); const names = eds.map(edName); sub.textContent = names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : ''); t.append(sub);
-  b.append(pv, t); if (on) b.insertAdjacentHTML('beforeend', ICON.check);
+  b.append(pv, t); // the current one = accent name, no check mark (Magnus)
   return b;
 }
 """+ljs[j:]
@@ -59,7 +59,7 @@ assert 'tabSw' not in ljs and 'newL' not in ljs, [x for x in ('tabSw','newL') if
 lcss+="""
 .lrow{height:auto;padding:var(--space-2);gap:var(--space-3)}
 .lrow.on{background:var(--accent-tint)}
-.lrow>svg{margin-left:auto;color:var(--accent)}
+.lrow.on .ltxt b{color:var(--accent)}
 .lmap{position:relative;width:calc(var(--tile) * 1.75);height:var(--tile);flex:none;border-radius:var(--radius-control);background:var(--bg);border:var(--hairline) solid var(--border-control)}
 .lrow.on .lmap{border-color:var(--accent-edge)}
 .lmap i{position:absolute;box-sizing:border-box;border:var(--hairline) solid var(--bg);background:var(--surface-raised);border-radius:var(--radius-key)}

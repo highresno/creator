@@ -66,7 +66,7 @@ function ngDrop(e,x,y,w){closeMenu();const box=el('div','menu c-menu ngdrop');bo
   const inp=el('input','ngq');inp.spellcheck=false;inp.placeholder='Search';inp.setAttribute('aria-label','Search graphs');const list=el('div','ngl');box.append(inp,list);
   const close=()=>{box.remove();removeEventListener('pointerdown',out,true)};const out=ev=>{if(!box.contains(ev.target))close()};
   const draw=()=>{list.innerHTML='';const q=inp.value.trim().toLowerCase();
-    const add=(label,act,cur,ctx)=>{const it=el('button','mi'+(cur?' cur':''));it.innerHTML=`<span></span>${cur?ICON.check:''}`;it.firstChild.textContent=label;it.addEventListener('click',()=>{close();act()});if(ctx)it.addEventListener('contextmenu',ctx);list.append(it)};
+    const add=(label,act,cur,ctx)=>{const it=el('button','mi'+(cur?' cur':''));it.innerHTML=`<span></span>`;it.firstChild.textContent=label;it.addEventListener('click',()=>{close();act()});if(ctx)it.addEventListener('contextmenu',ctx);list.append(it)};
     add('New',()=>{const g=ngNew();pChange('new node graph',()=>{e.values.graph=g.id},true);ngShow()});
     for(const g of NG.filter(g=>!q||g.name.toLowerCase().includes(q))){const n=ngUsers(g);
       add(g.name+(n?'  ·  '+n:''),()=>pChange('use node graph',()=>{e.values.graph=g.id},true),e.values.graph===g.id,ev=>{ev.preventDefault();ev.stopPropagation();close();

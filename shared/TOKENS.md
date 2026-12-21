@@ -37,3 +37,6 @@ One system for every Create prototype now and the real app later. Change a value
 ## Reference
 - Live page: https://claude.ai/artifact/Cak85rKB7TWKi2Pu65vhzk
 - Imagine (highresno/photocraft) is the reference for pointer, tool box, dots and tooltip delay.
+
+## Dropdowns (Magnus 2026-12-21)
+- No check marks in dropdown menus. The chosen option (or options, in a checklist menu) shows as accent text. Built into `.c-menuitem[aria-checked]` in components.css; the canvas menu (`.mi`) follows the same rule.

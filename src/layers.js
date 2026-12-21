@@ -119,7 +119,7 @@ function lyParentDrop(list,x,y){closeMenu();const box=el('div','menu c-menu ngdr
   const close=()=>{box.remove();removeEventListener('pointerdown',out,true)};const out=ev=>{if(!box.contains(ev.target))close()};
   const cur=list.length===1?list[0].parent||null:undefined;
   const draw=()=>{lst.innerHTML='';const q=inp.value.trim().toLowerCase();
-    const add=(label,uid)=>{const it=el('button','mi'+(cur===uid?' cur':''));it.innerHTML=`<span></span>${cur===uid?ICON.check:''}`;it.firstChild.textContent=label;it.addEventListener('click',()=>{close();lyParentTo(list,uid)});lst.append(it)};
+    const add=(label,uid)=>{const it=el('button','mi'+(cur===uid?' cur':''));it.innerHTML=`<span></span>`;it.firstChild.textContent=label;it.addEventListener('click',()=>{close();lyParentTo(list,uid)});lst.append(it)};
     if(!q||'none'.includes(q))add('None',null);
     for(const o of [...layers].reverse())if(!list.some(L=>lyDescends(o,L))&&(!q||o.name.toLowerCase().includes(q)))add(o.name,o.uid)};
   inp.addEventListener('input',draw);inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')close();if(ev.key==='Enter'){const f=lst.querySelector('.mi');if(f)f.click()}});
