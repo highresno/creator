@@ -12,4 +12,7 @@ const ren=async(n,loc,name,{key='Enter',shot}={})=>{loc=typeof loc==='string'?pg
  if(shot)await pg.screenshot({path:(process.env.SHOTS||'/tmp')+'/'+shot+'.png'});
  ok(n+' opens in place',f&&f.foc&&f.al==='left'&&Math.abs(f.tx-tx)<2&&!f.menus&&f.n===1,{f,tx});if(!f)return;
  await pg.keyboard.type(name);if(key==='out'){await pg.mouse.click(700,300)}else await pg.keyboard.press(key);await sl(400)};
-try{await fn({pg,sl,add,ok,ren,ev:f=>pg.evaluate(f)})}catch(e){ok('crash',false,e.message.slice(0,300))}ok('no page errors',!errs.length,errs.slice(0,3));await b.close()}
+// the pointer rests on a name, Backspace: the name must read `want`
+const back=async(n,loc,want)=>{let bb;try{bb=await loc.boundingBox()}catch(e){ok(n+' (not found)',false);return}await pg.mouse.move(bb.x+Math.min(bb.width/2,12),bb.y+bb.height/2);await sl(80);await pg.keyboard.press('Backspace');await sl(400);
+ const t=await loc.count()?await loc.textContent():'';ok('Backspace: '+n,t===want,[t,want])};
+try{await fn({pg,sl,add,ok,ren,back,ev:f=>pg.evaluate(f)})}catch(e){ok('crash',false,e.message.slice(0,300))}ok('no page errors',!errs.length,errs.slice(0,3));await b.close()}

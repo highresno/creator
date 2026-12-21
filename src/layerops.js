@@ -40,7 +40,14 @@ function renameLayer(L,name){
   afterLayerEdit();
 }
 // inline, where the name stands: on the clip or in Properties, whichever panel the pointer is over (rename.js)
-InlineName.kind('layer',{start:()=>tlGrpKeep(),get:uid=>{const L=layers.find(x=>x.uid===uid);return L&&!tlLocked(L)?L.name:null},set:(uid,name)=>{const L=layers.find(x=>x.uid===uid);if(L)renameLayer(L,name)}});
+const layerOf=uid=>layers.find(x=>x.uid===uid);
+// the original of a layer: its media's name, a text layer's text, else the name it was made with
+function layerOrig(L){const m=L.mid&&window.CreateMedia&&CreateMedia.item?CreateMedia.item(L.mid):null;
+  if(m)return m.name;if(L.kind==='Text')return txAutoName(txValues(L));
+  return L.name0??(L.nameOwn&&LY_KINDS[L.kind]?lyName(L.kind):null)}
+InlineName.kind('layer',{obj:layerOf,orig:uid=>{const L=layerOf(uid);return L&&layerOrig(L)},
+  reset:(uid,name)=>{const L=layerOf(uid),from={name:L.name,nameOwn:L.nameOwn},to={name,nameOwn:false};Object.assign(L,to);pushMulti([{L,from,to}],'reset name');afterLayerEdit()},
+  start:()=>tlGrpKeep(),get:uid=>{const L=layers.find(x=>x.uid===uid);return L&&!tlLocked(L)?L.name:null},set:(uid,name)=>{const L=layers.find(x=>x.uid===uid);if(L)renameLayer(L,name)}});
 function layerRename(L){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);
   if(tlLocked(L)){toast('Track is locked');return}
   InlineName.open('layer',L.uid,{within:at&&at.closest('#timelineHost')?'.tl-tracks':'#props',at:lastPtr})}
@@ -100,7 +107,7 @@ COMMANDS.push({id:'key.clear',name:'Clear keyframes',aliases:['clear','remove','
 COMMANDS.push({id:'track.colour',name:'Track colour…',aliases:['track','colour','color','label','tint'],run:()=>{if(sel)trackColorMenu(sel.track,ptrCss.x,ptrCss.y)}});
 
 // renaming what has no key of its own is a command too (every action is a command)
-InlineName.kind('fx',{empty:true,start:()=>tlGrpKeep(),get:uid=>{const f=fxOwner(uid);return f?fxName(f.e):null},set:(uid,v)=>{const f=fxOwner(uid);if(!f)return;if(sel!==f.L)selOnly(f.L);
+InlineName.kind('fx',{orig:uid=>{const f=fxOwner(uid);return f?lbl('effect.'+f.e.effect):null},empty:true,start:()=>tlGrpKeep(),get:uid=>{const f=fxOwner(uid);return f?fxName(f.e):null},set:(uid,v)=>{const f=fxOwner(uid);if(!f)return;if(sel!==f.L)selOnly(f.L);
   const e=f.e,name=v&&v!==lbl('effect.'+e.effect)?v:null;if(name===(e.name||null))return;pChange('rename '+lbl('effect.'+e.effect),()=>{e.name=name},true);tlRender(true)}});
 function fxOwner(uid){for(const L of layers){const e=(L.effects||[]).find(x=>x.uid===uid);if(e)return tlLocked(L)||e.effect==='text'?null:{L,e}}return null} // the Text row of a text layer has no name of its own
 function renameFx(e){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);InlineName.open('fx',e.uid,{within:at&&at.closest('#timelineHost')?'#timelineHost':'#props',at:lastPtr})}

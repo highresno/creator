@@ -31,7 +31,7 @@ function ngNewNode(g,type,x,y){const n={id:'n'+(g.nN=(g.nN||0)+1),type,x:ngOrigi
 function ngFreeName(base){let n=1;while(NG.some(x=>x.name===base+' '+n))n++;return base+' '+n}
 function ngNew(name){const g={id:'g'+(++ngN),name:name||ngFreeName('Effect Nodes'),nodes:[],inputs:[],nN:0,iN:0};
   const a=ngNewNode(g,'in',0,0),b=ngNewNode(g,'out',320,0);b.inp.in=a.id;NG.push(g);return g}
-function ngClone(g){const c=JSON.parse(JSON.stringify(g));c.id='g'+(++ngN);let n=2,base=g.name.replace(/ \d+$/,'');while(NG.some(x=>x.name===base+' '+n))n++;c.name=base+' '+n;NG.push(c);return c}
+function ngClone(g){const c=JSON.parse(JSON.stringify(g));delete c.name0;c.id='g'+(++ngN);let n=2,base=g.name.replace(/ \d+$/,'');while(NG.some(x=>x.name===base+' '+n))n++;c.name=base+' '+n;NG.push(c);return c}
 // older graphs: exposed = [{nid,pid,name}] (one value each) -> inputs on an Inputs node. The layer's value keeps its id.
 function ngMigrate(g){for(const n of g.nodes){n.inp=n.inp||{};n.vin=n.vin||{}}g.iN=g.iN||0;if(g.inputs)return;g.inputs=[];
   const xs=(g.exposed||[]).filter(x=>ngNode(g,x.nid));delete g.exposed;if(!xs.length)return;
@@ -102,10 +102,10 @@ function ngPickerEl(o){const row=el('div','ngpick'),g=o.g();
 // names in Effect Nodes: the graph, its inputs and its frames (rename.js). Undo = the graph's own history
 var ngDropClose=()=>{closeMenu();document.querySelectorAll('.ngdrop').forEach(x=>x.remove())};
 function ngRenamed(g,label,fn){const before=JSON.stringify(g);fn();ngRecord(g,before,label);ngHeadSig='';dirty=true;ngDraw(true);panelBuild();tlRender(true)}
-InlineName.kind('graph',{get:id=>ngById(id)?.name??null,set:(id,v)=>{const g=ngById(id);if(g)ngRenamed(g,'rename Effect Nodes',()=>{g.name=v})},start:()=>ngDropClose()}); // the first press opened the list
+InlineName.kind('graph',{obj:id=>ngById(id),get:id=>ngById(id)?.name??null,set:(id,v)=>{const g=ngById(id);if(g)ngRenamed(g,'rename Effect Nodes',()=>{g.name=v})},start:()=>ngDropClose()}); // the first press opened the list
 var ngNamed=(id,list)=>{const [gid,x]=id.split('/'),g=ngById(gid);return {g,x:g&&g[list].find(o=>o.id===x)}};
-InlineName.kind('input',{get:id=>ngNamed(id,'inputs').x?.name??null,set:(id,v)=>{const {g,x}=ngNamed(id,'inputs');if(x)ngRenamed(g,'rename input',()=>{x.name=v})}});
-InlineName.kind('frame',{get:id=>{const {x}=ngNamed(id,'nodes');return x?x.label||'Frame':null},set:(id,v)=>{const {g,x}=ngNamed(id,'nodes');if(x)ngRenamed(g,'rename frame',()=>{x.label=v})}});
+InlineName.kind('input',{obj:id=>ngNamed(id,'inputs').x,get:id=>ngNamed(id,'inputs').x?.name??null,set:(id,v)=>{const {g,x}=ngNamed(id,'inputs');if(x)ngRenamed(g,'rename input',()=>{x.name=v})}});
+InlineName.kind('frame',{orig:()=>'Frame',get:id=>{const {x}=ngNamed(id,'nodes');return x?x.label||'Frame':null},set:(id,v)=>{const {g,x}=ngNamed(id,'nodes');if(x)ngRenamed(g,'rename frame',()=>{x.label=v})}});
 function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);ngShow()},
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it

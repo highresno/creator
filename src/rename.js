@@ -4,6 +4,9 @@
 //   InlineName.kind('layer', {get(id) -> name or null (= cannot be renamed), set(id, name), empty, start(id)}) start = take back what the first press began
 //   InlineName.mark(el, 'layer', id)   the element that shows the name (or data-rn="layer:id" in HTML strings)
 //   InlineName.open('layer', id, {el, within, at}) from F2, menus and commands
+// Everything renamed remembers its original name: hover the name, Backspace = the original again (same gesture as values).
+//   obj(id) -> the object that carries the name; its first name is kept there as name0 (saved with the project)
+//   orig(id) -> the original when it is known without that (an effect's type, T1); undefined = use name0. reset(id, name) = more than set()
 // The field lies on top of the text (never inside the row), so a panel may rebuild under it without losing what is typed.
 // Panels rebuild between the two presses, so a double-click is two presses on the same NAME, not on the same element.
 window.InlineName=(()=>{
@@ -40,7 +43,7 @@ window.InlineName=(()=>{
     document.body.append(inp);const fit=place(inp,src,o.at);fit();inp.addEventListener('input',fit);
     let ready=false,done=false;
     const end=ok=>{if(done)return;done=true;cur=null;removeEventListener('wheel',away,true);removeEventListener('resize',away);
-      const v=inp.value.trim();inp.remove();if(ok&&v!==value&&(v||kd.empty))kd.set(id,v)};
+      const v=inp.value.trim();inp.remove();if(ok&&v!==value&&(v||kd.empty)){keep(kd,id,value);kd.set(id,v)}};
     const away=e=>{if(e.target!==inp)end(true)};
     cur=end;end.inp=inp;
     inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.isComposing)return;
@@ -51,6 +54,16 @@ window.InlineName=(()=>{
     inp.focus();inp.select();
     requestAnimationFrame(()=>{if(done)return;if(document.activeElement!==inp){inp.focus();inp.select()}ready=true});
     return true}
+  function keep(kd,id,name){const o=kd.obj&&kd.obj(id);if(o&&o.name0==null)o.name0=name}
+  const orig=(kd,id)=>(kd.orig&&kd.orig(id))??(kd.obj&&kd.obj(id)?.name0)??null;
+  // back to the original name; false = nothing to reset (not renamed, locked, original unknown)
+  function reset(type,id){const kd=kinds[type],now=kd?kd.get(id):null;if(now==null||cur)return false;const o=orig(kd,id);if(o==null||o===now)return false;
+    (kd.reset||kd.set)(id,o);return true}
+  // the name under a point, also inside the media browser's shadow roots
+  function at(x,y){let el=document.elementFromPoint(x,y);while(el&&el.shadowRoot){const i=el.shadowRoot.elementFromPoint(x,y);if(!i||i===el)break;el=i}
+    const n=el&&el.closest('[data-rn]');return n?{el:n,type:split(n.dataset.rn)[0],id:split(n.dataset.rn)[1]}:null}
+  // Backspace over a name. The label of a value row in Properties resets its VALUE, as every other row there
+  function resetAt(x,y){const n=at(x,y);return !!n&&!n.el.closest('.plabel')&&reset(n.type,n.id)}
   const mods=e=>e.ctrlKey||e.metaKey||e.altKey||e.shiftKey;
   addEventListener('pointerdown',e=>{
     eat=null;if(cur){if(e.composedPath()[0]===cur.inp){e.stopImmediatePropagation();return}cur(true)} // a press outside keeps the name, then does its own thing
@@ -64,5 +77,5 @@ window.InlineName=(()=>{
     if(!eat)return;
     if(t!=='pointerup')e.preventDefault();e.stopImmediatePropagation();
     if(t==='mouseup'){const p=eat,at=[e.clientX,e.clientY];setTimeout(()=>{const kd=kinds[p.type];if(kd.start)kd.start(p.id);open(p.type,p.id,{at})})}},true);
-  return {kind:(type,o)=>{kinds[type]=o},open,find,mark:(el,type,id)=>{el.dataset.rn=type+':'+id;return el},get active(){return !!cur}}
+  return {kind:(type,o)=>{kinds[type]=o},open,find,at,reset,resetAt,mark:(el,type,id)=>{el.dataset.rn=type+':'+id;return el},get active(){return !!cur}}
 })();

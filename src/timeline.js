@@ -670,7 +670,7 @@ for(const g of tlHost.querySelectorAll('.tl-rg'))g.addEventListener('pointerdown
 
 // track names (Magnus): T1, T2 ... until you name them
 const tlTrackName=tr=>(tlTrk[tr]&&tlTrk[tr].name)||'T'+(tr+1);
-InlineName.kind('track',{empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{const from=JSON.stringify(tlTrk),st=tlTrk[tr]=tlTrk[tr]||{};if(v&&v!=='T'+(+tr+1))st.name=v;else delete st.name;
+InlineName.kind('track',{orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{const from=JSON.stringify(tlTrk),st=tlTrk[tr]=tlTrk[tr]||{};if(v&&v!=='T'+(+tr+1))st.name=v;else delete st.name;
   const to=JSON.stringify(tlTrk);if(to!==from){undo.push({L:sel||comp,multi:[],label:'rename track',trk:{from,to}});redo.length=0}tlRender(true)}});
 const trackRename=tr=>InlineName.open('track',tr,{within:'.tl-names'});
 let tlKeyTap={t:0,f:null};

@@ -66,7 +66,7 @@ function mkLength(o,m,e){if(!mkCanEdit(o))return;play(false);const from=new Map(
     const now=o.markers;o.markers=from.get(o);if(ok&&d!==m.d)mkCommit(new Map([[o,now]]),'marker length');else{dirty=true;tlRender(true)}};
   const up=()=>end(true);mkBusy={end};opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true)}
 // ---------- rename inline, where the name stands ----------
-InlineName.kind('marker',{empty:true,get:k=>{const p=mkFind(k);return p&&mkCanEdit(p.o)?p.m.name||'':null},set:(k,v)=>{const p=mkFind(k);if(p)mkSetField([p],x=>(x.name=v,x),'rename marker')}});
+InlineName.kind('marker',{orig:()=>'',empty:true,get:k=>{const p=mkFind(k);return p&&mkCanEdit(p.o)?p.m.name||'':null},set:(k,v)=>{const p=mkFind(k);if(p)mkSetField([p],x=>(x.name=v,x),'rename marker')}});
 function mkRename(k){const p=mkFind(k);if(!p||!mkCanEdit(p.o))return;mkSel=new Set([k]);mkDraw(true);
   InlineName.open('marker',k,{el:document.querySelector(`.mk[data-k="${CSS.escape(k)}"] .mk-n`)})}
 // ---------- colour: the clip label colours + the ONE colour picker ----------

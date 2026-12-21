@@ -2,7 +2,7 @@
 // with the legacy graph library, leaving that library untouched for recovery.
 const PROJ_KEY='create.proto.project.v2';
 const LAYER_FIELDS=[
-  'uid','name','nameOwn','kind','mid','srcRef','w','h','audio','audioOnly','solid',
+  'uid','name','nameOwn','name0','kind','mid','srcRef','w','h','audio','audioOnly','solid',
   'tw','ax','ay','px','py','sx','sy','slink','plink','alink','rot','op','vol','blend','parent','drv',
   'track','in','out','sourceStart','muted','color','colorAuto','effects','keys','exp','markers',
   'pick','view','fxExp'
@@ -118,7 +118,7 @@ function projRestore(go){
       if(!window.CreateMedia?.addComp){setTimeout(link,50);return}
       COMPS.forEach((c,i)=>{
         const f=i===compCur?comp:c.data.fields;
-        c.mid=CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps,quiet:true});
+        c.mid=CreateMedia.addComp({name:f.name,name0:f.name0,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps,quiet:true});
       });
     }
     link();

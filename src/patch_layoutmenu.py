@@ -43,7 +43,7 @@ function layoutRow(l, on){
 """+ljs[j:]
 i=ljs.index("ltabs.addEventListener('click'");j=ljs.index("function dupLayout(")
 ljs=ljs[:i]+"""ltabs.addEventListener('click', e => { const b = e.target.closest('.ltab'); if (!b) return; if (b.classList.contains('lmore')){ layoutMenu(b); return; } const k = +b.dataset.k; if (k !== S.active) switchLayout(k); });
-InlineName.kind('layout', {get:k => S.layouts[k]?.name ?? null, set:(k, v) => { S.layouts[k].name = v; persist(); renderTop(); }}); // double-click a tab's name = rename it right there (rename.js)
+InlineName.kind('layout', {obj:k => S.layouts[k], get:k => S.layouts[k]?.name ?? null, set:(k, v) => { S.layouts[k].name = v; persist(); renderTop(); }}); // double-click a tab's name = rename it right there (rename.js)
 ltabs.addEventListener('contextmenu', e => { const b = e.target.closest('.ltab:not(.lmore)'); if (!b) return; e.preventDefault(); const k = +b.dataset.k; if (k !== S.active) switchLayout(k); layoutMenu(ltabs.querySelector('.ltab.cur') || b); }); // right-click a tab = the layout menu
 """+ljs[j:]
 ljs=rep(ljs,"document.getElementById('newL').addEventListener('click', () => dupLayout(S.active));\n","")

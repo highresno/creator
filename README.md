@@ -68,8 +68,9 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 
 - Double-click a NAME = rename it where the text stands, left aligned. Double-click the rest of the thing keeps its own meaning. Enter, Tab or a press outside keeps, Esc cancels. Never a dialog, never your own input.
 - New thing with a name: `InlineName.kind('thing', {get(id), set(id, name)})` and `InlineName.mark(el, 'thing', id)` on the element that shows only the name (or `data-rn="thing:id"` in an HTML string). F2, menus and commands call `InlineName.open('thing', id)`. `get` returning null = cannot be renamed now.
+- Reset: hover a renamed name + Backspace = the original again (`InlineName.reset`, command `name.reset`). A new kind gives `obj(id)` (its first name is kept there as `name0`) or `orig(id)` when the original is known (effect type, `T1`). A name on a value row's label in Properties resets the value, not the name.
 - Kinds: layer, fx, track, marker, comp, media, bin, smart, graph, input, frame, layout, folder, swatch. A comp and its media item share one name (`compNamesSync`).
-- Test: `tests/wrename.js` (`node wrename.js timeline props comp media nodes text shell`).
+- Tests: `tests/wreset.js` (Backspace) and `tests/wrename.js` (`node wrename.js timeline props comp media nodes text shell`).
 
 ## Expressions (src/expr.js, src/exprlang.js, src/patch_expr.py)
 
