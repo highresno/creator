@@ -57,6 +57,7 @@ html,body{height:100%;overflow:hidden}
 /* new comp drop field (Magnus): small dashed field in the bottom-right corner; drop media on it = a new comp made from it (drop only, no click) */
 .ncz{position:absolute;right:var(--space-3);bottom:var(--space-3);z-index:3;display:grid;place-items:center;width:calc(var(--tile) * 2);height:var(--tile);
   border:var(--hairline) dashed var(--border-control);border-radius:var(--radius-control);color:var(--text-muted);background:var(--surface)}
+.ncz .i{pointer-events:none}
 .ncz.drop{background:var(--ghost-fill);border-color:var(--ghost-line);color:var(--accent)}
 #content{flex:1;min-width:0;overflow:auto;position:relative;scrollbar-width:thin;scrollbar-color:var(--surface-overlay) transparent;outline:none}
 #content.dropping{outline:var(--focus-w) dashed var(--accent-edge);outline-offset:calc(var(--focus-w) * -2)}
@@ -670,8 +671,8 @@ $('side').addEventListener('drop',e=>{const r=dropTarget(e);if(!r)return;e.preve
 /* ---------- new comp drop zone (Magnus): the app makes the comp (CreateMedia.onNewComp(ids)) ---------- */
 {const z=$('bNewComp'),ok=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('text/x-create-media');
   const go=ids=>{ids=ids.filter(id=>{const i=ITEMS.find(x=>x.id===id);return i&&i.type!=='comp'&&!i.offline});if(ids.length&&typeof window.CreateMedia.onNewComp==='function')window.CreateMedia.onNewComp(ids)};
-  z.addEventListener('dragover',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';z.classList.add('drop')});
-  z.addEventListener('dragleave',()=>z.classList.remove('drop'));
+  z.addEventListener('dragover',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='move';z.classList.add('drop')});
+  z.addEventListener('dragleave',e=>{if(!z.contains(e.relatedTarget))z.classList.remove('drop')});
   z.addEventListener('drop',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();z.classList.remove('drop');go(e.dataTransfer.getData('text/x-create-media').split(','))});}
 /* ---------- events: content ---------- */
 const C=$('content');

@@ -12,7 +12,9 @@ function compLoad(d){for(const k of Object.keys(comp))if(!(k in d.fields))delete
 const compStash=()=>{if(COMPS[compCur])COMPS[compCur].data=compSnap()};
 function compSwitch(i){if(i===compCur)return;compStash();compCur=i;compLoad(COMPS[i].data)}
 function compNew(o={}){compStash();compN=Math.max(compN,COMPS.length)+1;
-  const f={...comp,name:'Comp '+compN,...o},mid=window.CreateMedia&&CreateMedia.addComp?CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps}):undefined; // it shows in the media browser's Comps bin too
+  const used=new Set(COMPS.map((c,i)=>compNameOf(i))),fr=window.CreateMedia&&CreateMedia.list?CreateMedia.list().filter(m=>m.type==='comp').map(m=>m.name):[];for(const n of fr)used.add(n);
+  let n=1;while(used.has('Comp '+n))n++; // name = the lowest free number (Magnus: no 'Comp 3' when it is the only one); compN stays the unique id counter
+  const f={...comp,name:'Comp '+n,...o},mid=window.CreateMedia&&CreateMedia.addComp?CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps}):undefined; // it shows in the media browser's Comps bin too
   COMPS.push({id:'c'+compN,mid,data:{fields:f,layers:[],undo:[],redo:[],T:0,trk:{}}});compCur=COMPS.length-1;compLoad(COMPS[compCur].data)}
 const compNameOf=i=>i===compCur?comp.name:COMPS[i].data.fields.name;
 const vhComp=el('button','vh-comp');vhComp.setAttribute('aria-label','Comp');vhComp.dataset.tip='Comp';
@@ -70,6 +72,6 @@ window.CreateMedia=Object.assign(window.CreateMedia||{},{onNewComp:ids=>compFrom
 setTimeout(()=>{const h=document.getElementById('timelineHost');if(h){if(getComputedStyle(h).position==='static')h.style.position='relative';
   const z=el('div','tl-nocomp');z.innerHTML=cmdIcon('comp.switch')||'';z.dataset.tip='Drop media here for a new comp';h.append(z);
   const ok=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('text/x-create-media');
-  z.addEventListener('dragover',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';z.classList.add('drop')});
+  z.addEventListener('dragover',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='move';z.classList.add('drop')});
   z.addEventListener('dragleave',()=>z.classList.remove('drop'));
   z.addEventListener('drop',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();z.classList.remove('drop');compFromMedia(e.dataTransfer.getData('text/x-create-media').split(','))})}},0); // after the icons are defined
