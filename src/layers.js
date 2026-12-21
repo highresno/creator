@@ -46,7 +46,7 @@ function lySolidPaint(L){upload(L,lyCanvas(L.w,L.h,L.solid));L.solidUp=L.solid;L
 // the picture of a new or restored layer of one of these kinds
 function lySource(L){if(L.kind==='Solid')lySolidPaint(L);else upload(L,lyCanvas(1,1,null))}
 function lyName(kind){let n=1;const base=LY_KINDS[kind].name;while(layers.some(o=>o.name===base+' '+n))n++;return base+' '+n}
-function lyNew(kind){
+function lyNew(kind,init){ // init(L): the rest of a new layer (text.js), inside the same undo step
   if(typeof compEnsure==='function')compEnsure({w:comp.w,h:comp.h,video:null}); // no comp yet: one with the default size
   const tracksBefore=JSON.stringify(tlTrk);
   const before=[...layers],sb=[...selSet],mods=[],a=comp.rs||0,b=comp.re!=null?comp.re+1:comp.dur;
@@ -59,7 +59,7 @@ function lyNew(kind){
   const L=addLayer(lyName(kind),lyCanvas(1,1,null),w,h,(comp.w-w)/2,(comp.h-h)/2);
   L.kind=kind;L.track=tr;L.in=a;L.out=b;L.srcRef={ly:LY_KINDS[kind].id};L.colorAuto=true;
   if(kind==='Solid')L.solid=lySolidLast();
-  lySource(L);tlSort();selList([L]);pushStruct(before,sb,mods,'new '+LY_KINDS[kind].name.toLowerCase(),tracksBefore);afterLayerEdit()}
+  lySource(L);if(init)init(L);tlSort();selList([L]);pushStruct(before,sb,mods,'new '+LY_KINDS[kind].name.toLowerCase(),tracksBefore);afterLayerEdit()}
 // Solid colour: one row in the Layer block, the one colour picker (Magnus); clicking the solid's thumbnail in the Properties head opens it too
 function lyPickSolid(L,anchor,show){if(!window.CreatePicker)return;const from=L.solid;const paint=hex=>{L.solid=hex;show&&show(hex);lySolidPaint(L);if(sel===L&&typeof drawThumb==='function')drawThumb(L)};
   CreatePicker.open({anchor,hex:L.solid,title:'Solid colour',onChange:paint,
@@ -210,5 +210,5 @@ COMMANDS.push(
   {id:'value.paste_driver',name:'Paste as driver',aliases:['driver','link','paste','follow','copy driver'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr&&drvClip)drvPaste(drvHover.addr,drvClip.a)}},
   {id:'value.remove_driver',name:'Remove driver',aliases:['driver','unlink','remove'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvRemove(drvHover.addr)}},
   {id:'value.select_driven',name:'Select driven',aliases:['driver','driven','select','followers'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvSelectDriven(drvOf(drvHover.addr)||drvHover.addr)}});
-const LY_NEW_ITEMS=()=>[{label:'New adjustment layer',action:()=>lyNew('Adjustment')},{label:'New empty',action:()=>lyNew('Empty')},{label:'New solid',action:()=>lyNew('Solid')}];
+const LY_NEW_ITEMS=()=>[{label:'New adjustment layer',action:()=>lyNew('Adjustment')},{label:'New empty',action:()=>lyNew('Empty')},{label:'New solid',action:()=>lyNew('Solid')},{label:'New text',action:()=>txNew(null)}];
 lyReady=true;

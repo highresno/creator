@@ -1,6 +1,6 @@
 // Effect rows use the same schema as Properties, including exposed node inputs.
 function effectRowKeys(effect){
-  return fxParams(effect).filter(param=>param.type==='number').map(param=>{
+  return fxParams(effect).filter(param=>param.type==='number'||param.type==='color').map(param=>{
     const key='fx.'+effect.uid+'.'+param.id;
     fxKReg(key,lbl('param.'+param.id));
     return key;

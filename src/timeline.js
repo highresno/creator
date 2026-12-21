@@ -148,8 +148,8 @@ const TL_VALS={
   anchor:[['anchor_x','px',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.alink?round1(L.ay+v-L.ax):L.ay),-1e5,1e5,1,10],['anchor_y','px',L=>L.ay,(L,v)=>setAnchorKeep(L,L.alink?round1(L.ax+v-L.ay):L.ax,round1(v)),-1e5,1e5,1,10]]};
 let tlLive=[],tlLastFrame=null;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
-  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
-function tlValFields(L,g){const out=[];
+  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
+function tlValFields(L,g){const out=[],tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
   for(const [id,unit,get,set,min,max,drag,snap,schema] of TL_VALS[g]||(typeof tlFxVals==='function'?tlFxVals(L,g):[])){let from=null;
     const p=schema??{id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false};
     const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
@@ -292,7 +292,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const ti=el('span','tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
     {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)
     // type icon before the thumbnail, same icons as the media browser (Magnus)
-    lab.append(th,nn); // no sticky label: out of view is out of view (Magnus, like Premiere)
+    if(L.kind!=='Text')lab.append(th);lab.append(nn); // (letters are unreadable this small) no sticky label: out of view is out of view (Magnus, like Premiere)
     if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
     bar.append(lab);
     if(L.keys){const fs=new Set();for(const g in L.keys)for(const k of L.keys[g])fs.add(k.f);

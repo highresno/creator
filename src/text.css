@@ -1,0 +1,18 @@
+/* ===== text layers (text.js) ===== */
+#view.txtool{cursor:text!important}
+#view.txrange{cursor:ew-resize!important}
+/* the field that takes the typing; the letters themselves are drawn on the canvas */
+.txta{position:fixed;left:0;top:0;width:1px;height:16px;padding:0;border:0;opacity:0;resize:none;overflow:hidden;white-space:pre;pointer-events:none;z-index:-1}
+.txadd{display:flex;align-items:center;gap:var(--space-2);height:var(--tile);padding:0 var(--space-2) 0 var(--space-3);width:100%;border:0;background:none;color:var(--text-muted);font-size:var(--text-sm);cursor:pointer}
+.txadd:hover{background:var(--surface-overlay);color:var(--text)}
+.txadd .i{width:var(--icon);height:var(--icon)}
+.txoff{opacity:.45} /* an axis this font does not have: kept, without effect */
+.txmiss .dd span{color:var(--warning)} /* the font is not on this computer */
+.txdrop .mi{flex:none;content-visibility:auto;contain-intrinsic-height:var(--control-h)}
+.txdrop .mi span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:18px;max-width:320px}
+.txdrop .mi.hot{background:var(--surface-overlay)!important}
+.txdrop .mi:hover:not(.hot){background:none!important}
+.pbool .lysw,.tl-pc .lysw{background:var(--sw)!important}
+.pbool .lysw{width:var(--control-h);height:var(--icon);border:var(--hairline) solid var(--border-control)}
+.tl-pc .lysw{width:var(--control-h-sm);height:calc(var(--control-h-sm) * .6);flex:none}
+.prow.keyed .lysw{border-color:var(--key)} /* a colour with a key on this frame */
