@@ -24,8 +24,7 @@ ljs=ljs[:i]+r"""function renderTop(){ // Magnus 2026-12-21: layouts as a row of 
 }
 function layoutMenu(btn){ // reference: Magnus's Imagine layout menu (preview, name, Edited, editors; then actions)
   const i = S.active, l = curL(), r = btn.getBoundingClientRect();
-  menu([{head:'Layouts'}, ...S.layouts.map((x, k) => ({row:layoutRow(x, k === i), act:() => switchLayout(k)})),
-    {sep:true},
+  menu([ // the layouts themselves are the tabs (Magnus): the menu holds only the actions
     {label:'Save changes to “' + l.name + '”', icon:'save', hint:'Ctrl S', dis:!dirty(l), act:() => saveLayout(i)},
     {label:'Revert to saved', icon:'reset', dis:!dirty(l), act:() => commit('revert layout', () => { l.live = JSON.parse(l.saved); })},
     {label:'Save as new layout…', icon:'plus', act:() => dupLayout(i)},
