@@ -53,3 +53,11 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Marker = `{id, f, d, name, color}` (`d` = length in frames). Comp markers: `comp.markers` (comp frames, in the ruler). Layer markers: `L.markers` (frames from the clip start, move with the clip). Arrays are replaced, never changed in place, so undo keeps the old one.
 - Shift+M adds (over the ruler = comp, else selected clips under the playhead, else comp; a marker already there is selected). Click selects, drag or G moves (Ctrl snaps), X/Delete deletes, F2 or double-click the name renames inline, double-click the marker = playhead, drag the end handle = length, right-click = menu.
 - Commands: `marker.*` (go to…, next, previous, select all, colour, Start/End from marker, delete all). Test: `tests/wmarkers.js`.
+
+## Expressions (src/expr.js, src/exprlang.js, src/patch_expr.py)
+
+- A value row (the same groups as keyframes: position, scale, rotation, `fx.<uid>.<pid>`…) can have code: `L.exp={group:{src,on}}`. Replaced, never changed in place, so undo keeps the old one.
+- The layer always holds the values WITHOUT the expression. The result is put on only while painting (`exSwapIn` / `exSwapOut`). Ask for the shown value with `exVals(L,group,frame)`, `exView(L)` (a whole layer) or `exGet({u,k})`. Never write a result back to the layer.
+- Language: JavaScript with After Effects names, read by the small interpreter in `exprlang.js` (no page globals, step limit). Has time, value, wiggle, loopIn/loopOut, valueAtTime, key, ease, linear, random, thisComp.layer("…"), effect("…")(…). The real app gets a real engine; keep the names.
+- An error or a circle shows the plain value and the message on hover of the code line. Renaming a layer follows into the code. An expression replaces a driver on the same row, and the other way round.
+- Commands: `value.expression`, `value.expression_toggle`, `value.expression_bake`, `value.expression_remove`. No keys. `=` typed first in a number field opens the code line. Test: `tests/wexpr.js`.
