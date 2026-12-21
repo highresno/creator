@@ -190,3 +190,6 @@ span.c-swatch{cursor:inherit}
 .c-search svg{width:var(--icon);height:var(--icon);flex:none}
 .c-search input{flex:1;min-width:0;height:100%;background:none;border:0;outline:none;color:var(--text);font:400 var(--text-md)/1 var(--font-sans);padding:0}
 .c-search input::placeholder{color:var(--text-muted)}
+
+/* The ONE inline rename field (src/rename.js): lies on the name it edits, same font, text left aligned where it stood */
+.c-rename{position:fixed;z-index:var(--z-loupe);box-sizing:border-box;margin:0;padding-block:0;border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);background:var(--surface-raised);color:var(--text);text-align:left;font:400 var(--text-sm)/1 var(--font-sans);outline:none}

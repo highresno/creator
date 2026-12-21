@@ -85,7 +85,6 @@ html,body{height:100%;overflow:hidden}
 .shead .hb{width:var(--p-z-20);height:var(--p-z-20)}
 .shead .hb .i{width:14px;height:14px}
 .ssep{height:var(--hairline);background:var(--border);margin:var(--space-1) var(--space-2)}
-.rn{width:100%;height:calc(var(--mb-row) - 4px);padding:0 var(--space-1);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:400 var(--text-sm)/1 var(--font-sans);outline:none}
 
 /* groups */
 .gh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:var(--space-2);height:var(--mb-row);padding:0 var(--space-3);background:var(--surface);border-bottom:var(--hairline) solid var(--border);color:var(--text-muted);font-size:var(--text-sm);cursor:pointer}
@@ -390,7 +389,7 @@ function renderTypes(){
   $('types').innerHTML=`<button class="hb" id="bTypes" aria-pressed="${S.types.length>0}" data-tip="${S.types.length?S.types.map(t=>LABELS[t]).join(', '):'Type'}">${ic(one?TYPE_ICON[one]:TYPE_ICON_ANY)}</button>`;
 }
 function sideRow(scope,icon,name,count,lv=0,cls='',attr=''){
-  return `<div class="si${isCur(scope)?' cur':''}${cls}" data-scope="${scope}"${attr} style="--lv:${lv}">${icon}<span class="nm">${esc(name)}</span><span class="ct">${count}</span></div>`;
+  return `<div class="si${isCur(scope)?' cur':''}${cls}" data-scope="${scope}"${attr} style="--lv:${lv}">${icon}<span class="nm"${scope.startsWith('smart:')?` data-rn="${scope}"`:''}>${esc(name)}</span><span class="ct">${count}</span></div>`;
 }
 function renderSide(){
   let h='';
@@ -404,7 +403,7 @@ function renderSide(){
   h+=`<div class="shead" data-binroot><span>Bins</span><button class="hb" id="bNewBin" data-tip="New bin">${ic('FolderAdd')}</button></div>`;
   const walk=(parent,lv)=>{for(const b of BINS.filter(b=>b.parent===parent)){
     const has=kids(b.id).length,open=S.open.includes(b.id);const scope='bin:'+b.id;
-    h+=`<div class="si${isCur(scope)?' cur':''}" data-scope="${scope}" data-bin="${b.id}" draggable="true" style="--lv:${lv}"><span class="tw${has?'':' none'}" data-tw="${b.id}">${ic(open?'ArrowDown01':'ArrowRight01')}</span>${ic(isCur(scope)||open&&has?'FolderOpen':'Folder01')}<span class="nm">${esc(b.name)}</span><span class="ct">${n(scope)}</span></div>`;
+    h+=`<div class="si${isCur(scope)?' cur':''}" data-scope="${scope}" data-bin="${b.id}" draggable="true" style="--lv:${lv}"><span class="tw${has?'':' none'}" data-tw="${b.id}">${ic(open?'ArrowDown01':'ArrowRight01')}</span>${ic(isCur(scope)||open&&has?'FolderOpen':'Folder01')}<span class="nm" data-rn="bin:${b.id}">${esc(b.name)}</span><span class="ct">${n(scope)}</span></div>`;
     if(has&&open)walk(b.id,lv+1);
   }};
   walk(null,0);
@@ -422,13 +421,13 @@ function tileHTML(i){
     <div class="${thClass(i)}"${scrubbable(i)?' data-scrub':''}>${thumbInner(i)}<i class="ph"></i>
       <span class="bd l">${ic(TYPE_ICON[i.type])}</span>${i.dur?`<span class="bd r">${fmtDur(i.dur)}</span>`:''}${i.fav?`<span class="bd f">${ic('Favourite')}</span>`:''}
       ${i.offline?`<div class="offm">${ic('Alert02')}Offline</div>`:''}</div>
-    <div class="tn">${i.label?`<i class="lbl" style="--lc:var(--label-${i.label})"></i>`:''}<span>${hl(dn(i))}</span></div>
+    <div class="tn">${i.label?`<i class="lbl" style="--lc:var(--label-${i.label})"></i>`:''}<span data-rn="media:${i.id}">${hl(dn(i))}</span></div>
     <div class="ti">${esc(info(i))}</div></div>`;
 }
 /* list columns (Magnus 2026-12-20): Name is fixed first; the rest can be hidden (right-click the header) and dragged into any order */
 const COLS={
   label:{l:'Label',w:'max-content',cell:i=>`<div class="c lblc">${i.label?`<i class="lbl" style="--lc:var(--label-${i.label})"></i>`:''}</div>`},
-  name:{l:'Name',w:'max-content',cell:i=>`<div class="c name"><div class="mini ${thClass(i).replace('th','')}">${thumbInner(i)}</div><span>${hl(dn(i))}</span></div>`},
+  name:{l:'Name',w:'max-content',cell:i=>`<div class="c name"><div class="mini ${thClass(i).replace('th','')}">${thumbInner(i)}</div><span data-rn="media:${i.id}">${hl(dn(i))}</span></div>`},
   type:{l:'Type',w:'max-content',cell:i=>`<div class="ty" data-tip="${LABELS[i.type]}">${ic(TYPE_ICON[i.type])}</div>`,menu:'Type'},
   dur:{l:'Duration',w:'64px',num:1,cell:i=>i.dur?fmtDur(i.dur):''},
   res:{l:'Resolution',w:'92px',num:1,cell:i=>fmtRes(i)},
@@ -492,7 +491,7 @@ function renderDetail(){
   const row=(k,v,num)=>v?`<div class="dr"><span class="k">${k}</span><span class="v${num?' num':''}" data-tip="${esc(v)}">${esc(v)}</span></div>`:'';
   let h=`<div class="pv ${thClass(i).replace('th','')}${i.offline?' off':''}" id="pv"${scrubbable(i)?' data-scrub':''}>${thumbInner(i)}<i class="ph"></i>${i.offline?`<div class="offm">${ic('Alert02')}Offline</div>`:''}</div>`;
   if(i.dur)h+=`<div class="pvbar"><button class="hb" id="bPlay" data-tip="Play">${ic('Play')}</button><span class="tc" id="pvtc">${fmtTC(0,i.fps)}</span><span class="du">${fmtTC(i.dur,i.fps)}</span></div>`;
-  h+=`<div class="dn">${i.label?`<i class="lbl" style="--lc:var(--label-${i.label})"></i>`:''}${ic(TYPE_ICON[i.type])}<span data-tip="${esc(dn(i))}">${esc(dn(i))}</span></div>`;
+  h+=`<div class="dn">${i.label?`<i class="lbl" style="--lc:var(--label-${i.label})"></i>`:''}${ic(TYPE_ICON[i.type])}<span data-rn="media:${i.id}" data-tip="${esc(dn(i))}">${esc(dn(i))}</span></div>`;
   if(i.orig&&i.orig!==i.name)h+=`<div class="dr"><span class="k">${S.origNames?'Set name':'Source name'}</span><span class="v" data-tip="${esc(S.origNames?i.name:i.orig)}">${esc(S.origNames?i.name:i.orig)}</span></div>`;
   h+=row('Type',LABELS[i.type])+row('Resolution',fmtRes(i),1)+row('Frame rate',i.fps?i.fps+' fps':'',1)+row('Duration',i.dur?fmtTC(i.dur,i.fps):'',1)+
      (i.type==='sequence'?row('Frames',String(Math.round(i.dur*i.fps)),1):'')+
@@ -596,8 +595,6 @@ function applySug(r){
 
 /* ---------- events: bins column ---------- */
 $('side').addEventListener('click',e=>{
-  if(e.detail===2&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('[data-tw]')){const b=e.target.closest('[data-bin]'),sm=e.target.closest('[data-smart]'); // double-click a bin = rename it right on the name (Magnus); the first click re-rendered, so no dblclick event
-    if(b){renameBin(b.dataset.bin);return}if(sm){renameSmart(sm.dataset.smart);return}}
   if(e.target.closest('#bNewBin')){newBin(null);return}
   if(e.target.closest('[data-offline]')){S.scope='offline';save();render();return}
   if(e.target.closest('[data-libmenu]')){libMenu();return}
@@ -629,23 +626,17 @@ function libMenu(x,y){
 }
 function newBin(parent){
   let id;doit(()=>{id='b'+Date.now().toString(36);BINS.push({id,name:'New bin',parent});if(parent&&!S.open.includes(parent))S.open.push(parent)});
-  renameBin(id,true);
+  renameBin(id);
 }
 // remove the selected items from the project; the app hears it (CreateMedia.onRemove(ids)) so a removed comp is really gone (Magnus)
 function removeSel(){const ids=[...sel];doit(()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()});if(typeof window.CreateMedia.onRemove==='function')window.CreateMedia.onRemove(ids)}
-function inlineRename(el,value,done){
-  const inp=document.createElement('input');inp.className='rn';inp.value=value;inp.spellcheck=false;el.replaceWith(inp);inp.focus();inp.select();
-  let fin=false;const end=ok=>{if(fin)return;fin=true;const v=inp.value.trim();if(ok&&v&&v!==value)done(v);else render()};
-  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')end(true);if(e.key==='Escape')end(false)});
-  inp.addEventListener('blur',()=>end(true));inp.addEventListener('pointerdown',e=>e.stopPropagation());
-}
-function renameBin(id,fresh){const el=$('side').querySelector(`[data-bin="${id}"] .nm`);if(!el)return;
-  inlineRename(el,binById(id).name,v=>{if(fresh){binById(id).name=v;save();render()}else doit(()=>binById(id).name=v)})}
-function renameSmart(id){const el=$('side').querySelector(`[data-smart="${id}"] .nm`);if(!el)return;inlineRename(el,S.smart.find(s=>s.id===id).name,v=>doit(()=>S.smart.find(s=>s.id===id).name=v))}
-function renameItem(id){
-  const el=$('content').querySelector(`[data-id="${id}"] .tn span, [data-id="${id}"] .name span`);if(!el)return;const i=ITEMS.find(i=>i.id===id);
-  inlineRename(el,i.name,v=>doit(()=>{i.name=v;S.origNames=false}));
-}
+// names are renamed in place by the app's ONE rename field (InlineName, src/rename.js): double-click the name, F2 or the menu
+const smartById=id=>S.smart.find(x=>x.id===id),itemById=id=>ITEMS.find(i=>i.id===id);
+InlineName.kind('bin',{get:id=>binById(id)?.name??null,set:(id,v)=>doit(()=>binById(id).name=v)});
+InlineName.kind('smart',{get:id=>smartById(id)?.name??null,set:(id,v)=>doit(()=>smartById(id).name=v)});
+InlineName.kind('media',{get:id=>itemById(id)?.name??null,set:(id,v)=>doit(()=>{itemById(id).name=v;S.origNames=false})});
+const renameBin=id=>InlineName.open('bin',id),renameSmart=id=>InlineName.open('smart',id);
+const renameItem=id=>InlineName.open('media',id,{el:$('content').querySelector(`[data-rn="media:${id}"]`)});
 // drag media onto a bin
 /* bins selected with Ctrl+click act together (drag, delete) */
 const pickedBins=id=>{const sel=scopeList().filter(x=>x.startsWith('bin:')).map(x=>x.slice(4));return sel.includes(id)?sel:[id]};

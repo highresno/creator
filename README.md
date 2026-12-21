@@ -54,6 +54,13 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Shift+M adds (over the ruler = comp, else selected clips under the playhead, else comp; a marker already there is selected). Click selects, drag or G moves (Ctrl snaps), X/Delete deletes, F2 or double-click the name renames inline, double-click the marker = playhead, drag the end handle = length, right-click = menu.
 - Commands: `marker.*` (go to…, next, previous, select all, colour, Start/End from marker, delete all). Test: `tests/wmarkers.js`.
 
+## Renaming (src/rename.js): one inline field for every name (rule for every agent)
+
+- Double-click a NAME = rename it where the text stands, left aligned. Double-click the rest of the thing keeps its own meaning. Enter, Tab or a press outside keeps, Esc cancels. Never a dialog, never your own input.
+- New thing with a name: `InlineName.kind('thing', {get(id), set(id, name)})` and `InlineName.mark(el, 'thing', id)` on the element that shows only the name (or `data-rn="thing:id"` in an HTML string). F2, menus and commands call `InlineName.open('thing', id)`. `get` returning null = cannot be renamed now.
+- Kinds: layer, fx, track, marker, comp, media, bin, smart, graph, input, frame, layout, folder, swatch. A comp and its media item share one name (`compNamesSync`).
+- Test: `tests/wrename.js` (`node wrename.js timeline props comp media nodes shell`).
+
 ## Expressions (src/expr.js, src/exprlang.js, src/patch_expr.py)
 
 - A value row (the same groups as keyframes: position, scale, rotation, `fx.<uid>.<pid>`…) can have code: `L.exp={group:{src,on}}`. Replaced, never changed in place, so undo keeps the old one.

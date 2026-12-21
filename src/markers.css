@@ -12,7 +12,6 @@ div.mk{ /* div: the menus use span.mk for key hints */ position:absolute;bottom:
 .mk:not(.rng) .mk-e{right:auto;left:calc(var(--mk-tri) / 2)}
 .mk-e::after{content:"";position:absolute;left:50%;top:2px;bottom:0;width:var(--hairline);background:var(--mk-c)}
 .mk.sel .mk-e::after{background:var(--text)}
-.mk-in{position:absolute;left:calc(var(--mk-tri) / 2 + 2px);bottom:0;width:var(--mk-name-max);height:var(--mk-h);padding:0 var(--space-1);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);background:var(--surface-overlay);color:var(--text);font:500 var(--text-xs)/1 var(--font-sans);outline:none;z-index:3}
 /* the line through the tracks (comp markers) */
 .mk-lines{position:absolute;left:0;right:0;bottom:0;pointer-events:none;z-index:1;overflow:hidden}
 .mk-line{position:absolute;top:0;bottom:0;width:var(--hairline);background:var(--mk-c);opacity:var(--mk-line-opacity)}
@@ -21,4 +20,3 @@ div.mk{ /* div: the menus use span.mk for key hints */ position:absolute;bottom:
 /* layer markers sit on the clip's bottom edge */
 .tl-bar>.mk.lay{bottom:0;height:var(--mk-h);z-index:2}
 .tl-bar>.mk.lay .mk-n{background:transparent;color:var(--text)}
-.tl-bar>.mk.lay .mk-in{bottom:0}

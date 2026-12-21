@@ -248,7 +248,6 @@ function tlRender(force){
   rangeOk();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
   const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),tlQ,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,tlDrop,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
-  if(tlRenaming&&!force)return; // keep the track-name field while you type
   if(force||sig!==tlSig){tlSig=sig;
     tlHost.style.setProperty('--tl-z',ry());
     names.textContent='';tracks.textContent='';tlLive=[];
@@ -275,12 +274,12 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
   const matches=tlQuery(tlQ)?.names; // a search that names a layer greys every other clip (Magnus)
   const tr=n-1,on=onTrack(tr).filter(tlSoloOn),used=on.length>0;
   const nm=el('div','tl-name'+(used?'':' empty')+(on.some(isSel)?' on':'')+(tlDrop===n?' drop':''));nm.dataset.track=tr;place(nm,top,RH);if(tlTrackColor(tr)){nm.classList.add('tc');nm.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
-  const t=el('span','tl-tn');t.textContent=tlTrackName(tr);nm.append(t);if(used)nm.append(tlTrkBtns(tr));names.append(nm);
+  const t=el('span','tl-tn');t.textContent=tlTrackName(tr);InlineName.mark(t,'track',tr);nm.append(t);if(used)nm.append(tlTrkBtns(tr));names.append(nm);
   const row=el('div','tl-row'+(used?'':' empty'));row.dataset.track=tr;place(row,top,RH);if(tlTrackColor(tr)){row.classList.add('tc');row.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   for(const L of on){
     const bar=el('div','tl-bar'+(tlLocked(L)?' lk':'')+(tlHidden(L)?' hid':'')+(isSel(L)?' on':'')+(L===sel?' act':'')+(matches?.size&&!matches.has(L)?' dim':''));bar.dataset.uid=L.uid;if(L.color)bar.style.setProperty('--lc',labelCss(L.color));
     const lx=fx2px(L.in);bar.style.left=lx+'px';bar.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';
-    const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name; // sharp also when zoomed in
+    const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name;InlineName.mark(nn,'layer',L.uid); // sharp also when zoomed in
     {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}
     if(thumbAlpha(L))th.classList.add('al'); // a see-through picture gets a frame so the thumbnail reads (Magnus)
     const ti=el('span','tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
@@ -296,7 +295,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
   let y=top+RH;
   for(const {L,g,inG} of subsOf(tr)){
     if(g.startsWith('grp:')){tlGrpRow(L,g,y,on.length>1,tr);y+=SH;continue} // a group header (tlrows.js)
-    const sn=el('div','tl-name sub'+(inG?' in':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');st.textContent=(on.length>1?L.name+' · ':'')+tlRowLabel(L,g,inG);sn.append(tlPropBtns(L,g,st));names.append(sn);
+    const sn=el('div','tl-name sub'+(inG?' in':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');tlNameParts(st,on.length>1&&L,tlRowParts(L,g,inG));sn.append(tlPropBtns(L,g,st));names.append(sn);
     const sr=el('div','tl-row sub');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
     if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))} // the track colour, faded, on its keyframe rows (Magnus)
     if(g==='volume'&&L.audio&&!L.audioOnly){const w=tlWave(L);w.style.left=fx2px(L.in)+'px';w.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';sr.append(w)}
@@ -664,15 +663,10 @@ for(const g of tlHost.querySelectorAll('.tl-rg'))g.addEventListener('pointerdown
 
 // track names (Magnus): T1, T2 ... until you name them
 const tlTrackName=tr=>(tlTrk[tr]&&tlTrk[tr].name)||'T'+(tr+1);
-function trackRename(tr){const nm=names.querySelector(`.tl-name[data-track="${tr}"]:not(.sub) .tl-tn`);if(!nm)return;
-  const inp=el('input','tl-rn');inp.value=tlTrackName(tr);inp.spellcheck=false;nm.replaceWith(inp);inp.focus();inp.select();tlRenaming=true;
-  for(const ev of ['pointerdown','dblclick','click'])inp.addEventListener(ev,e=>e.stopPropagation());
-  let done=false;const end=ok=>{if(done)return;done=true;tlRenaming=false;if(ok){const v=inp.value.trim(),st=tlTrk[tr]=tlTrk[tr]||{};if(v&&v!=='T'+(tr+1))st.name=v;else delete st.name}tlRender(true)};
-  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')end(true);else if(e.key==='Escape')end(false)});inp.addEventListener('blur',()=>end(true))}
-var tlRenaming=false; // var: tlRender reads it before this line runs
+InlineName.kind('track',{empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{const from=JSON.stringify(tlTrk),st=tlTrk[tr]=tlTrk[tr]||{};if(v&&v!=='T'+(+tr+1))st.name=v;else delete st.name;
+  const to=JSON.stringify(tlTrk);if(to!==from){undo.push({L:sel||comp,multi:[],label:'rename track',trk:{from,to}});redo.length=0}tlRender(true)}});
+const trackRename=tr=>InlineName.open('track',tr,{within:'.tl-names'});
 let tlKeyTap={t:0,f:null};
-let tlNameTap={t:0,tr:-1};names.addEventListener('pointerdown',e=>{if(e.button!==0)return;const n=e.target.closest('.tl-name[data-track]:not(.sub)');if(!n||!e.target.closest('.tl-tn'))return;const tr=+n.dataset.track,now=performance.now(); // (pointer events carry no click count)
-  if(tlNameTap.tr===tr&&now-tlNameTap.t<400){tlNameTap={t:0,tr:-1};e.preventDefault();e.stopPropagation();setTimeout(()=>trackRename(tr))}else tlNameTap={t:now,tr}},true); // double-click the name renames
 // a clip's sound, drawn as a waveform (stand-in shape until real audio decoding)
 function tlWave(L){const d=el('div','tl-wave'),c=el('canvas');
   // bars at a fixed screen spacing from the clip's start, only across the visible part (long clips stay crisp)
