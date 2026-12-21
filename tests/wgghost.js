@@ -1,0 +1,10 @@
+const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const addMedia=require('./_media.js');
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);await addMedia(pg,'Overlay');await sl(500);
+const p=await pg.$$eval('.tl-bar',x=>{const r=x[0].getBoundingClientRect();return [r.left+30,r.top+r.height/2]});await pg.mouse.click(p[0],p[1]);await sl(300);
+const in0=await pg.evaluate(()=>__d.layers[0].in);
+await pg.keyboard.press('g');await sl(100);await pg.mouse.move(p[0]+80,p[1]);await sl(300);
+const mid=await pg.evaluate(()=>({ghosts:[...document.querySelectorAll('.tl-ghost')].filter(g=>g.style.display=='flex').length,in:__d.layers[0].in}));
+await pg.mouse.click(p[0]+80,p[1]);await sl(300);
+const end=await pg.evaluate(()=>({ghosts:[...document.querySelectorAll('.tl-ghost')].filter(g=>g.style.display=='flex').length,in:__d.layers[0].in}));
+console.log('in0',in0,'during',JSON.stringify(mid),'after',JSON.stringify(end),errs.length?errs:'no errors');await b.close()})();

@@ -378,7 +378,7 @@ function tlGrab(opt={}){
   const Ls=keysMode?[...new Set(picks.map(p=>p.L))]:clips,
     snaps=Ls.map(L=>({L,from:snapT(L),kj:JSON.stringify(L.keys||null),in:L.in,out:L.out,tr:L.track}));
   const v0=vAt(cy2wy(p0[1]));let last={df:0,dv:0};
-  const dup=!!opt.drag&&!keysMode&&!!opt.dup,ghost=dup,stay=!!opt.drag&&!keysMode&&!dup; // Alt+drag: ghosts show where the copies land. Plain drag (Magnus, inverted): the clip itself moves with its keys, a ghost stays at the original place // Alt+drag (Magnus): the clips stay, copies land where the ghost is // dragging clips (Magnus): they stay put, a ghost shows where they land; release = there, right-click = cancel
+  const dup=!!opt.drag&&!keysMode&&!!opt.dup,ghost=dup,stay=!keysMode&&!dup; // G moves clips the same way as a plain drag (Magnus): ghost stays at the original place; // Alt+drag: ghosts show where the copies land. Plain drag (Magnus, inverted): the clip itself moves with its keys, a ghost stays at the original place // Alt+drag (Magnus): the clips stay, copies land where the ghost is // dragging clips (Magnus): they stay put, a ghost shows where they land; release = there, right-click = cancel
   document.body.classList.add('tl-drag');
   const fits=(df,dv)=>snaps.every(o=>{const tr=o.tr+dv;if(tr<0)return false;
     return !layers.some(x=>(dup||!clips.includes(x))&&x.track===tr&&o.in+df<x.out&&o.out+df>x.in)});
