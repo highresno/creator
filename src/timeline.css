@@ -244,3 +244,6 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-bar.tl-rep{outline:var(--hairline) dashed var(--ghost-line);outline-offset:calc(var(--hairline) * -1);background:var(--ghost-fill)}
 /* see-through thumbnails get a frame so they read (Magnus): timeline clips + Properties tile */
 .tl-th.al,.tg.thumb.al{outline:var(--hairline) solid var(--border-control);outline-offset:calc(var(--hairline) * -1)}
+/* Properties head, first row (Magnus): the layer name as the title, the media name beside it small and grey, cut with … */
+.lname .srcname.ttl .v{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:flex-start;gap:var(--space-2);text-align:left;overflow:hidden}
+.lname .srcname.ttl .v>.lnsub{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font:400 var(--text-sm)/18px var(--font-sans)}

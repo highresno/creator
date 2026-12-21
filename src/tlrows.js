@@ -47,12 +47,13 @@ function tlRowsTick(){
   if(performance.now()-tlBarTap.t>400)for(const L of layers)if(!selSet.has(L)&&!tlPinned(L)){const s=tlRV.get(L);if(s&&s.size)s.clear()}}
 function tlRowsSig(){return layers.map(L=>{const s=tlRV.get(L);return s&&s.size?L.uid+':'+[...s].join('.'):''}).join()+'|'+layers.map(L=>(L.effects||[]).map(e=>e.uid+(e.enabled?'':'-')+(e.name||'')).join('.')).join()+'|'+(sel?sel.uid+'@'+(typeof P!=='undefined'?P.selected:''):'')}
 // double-click a clip: open its keyed values, or close everything open (Magnus)
-function tlDblOpen(set){const anyOpen=set.some(L=>tlRowSet(L).size);
-  for(const L of set){const s=tlRowSet(L);s.clear();if(!anyOpen)for(const g of tlKeyed(L))s.add(g)}
+// a PINNED layer never closes this way (Magnus): double-click only adds its keyed values; unpin to close
+function tlDblOpen(set){const anyOpen=set.some(L=>!tlPinned(L)&&tlRowSet(L).size);
+  for(const L of set){const s=tlRowSet(L);if(tlPinned(L)){for(const g of tlKeyed(L))s.add(g);continue}s.clear();if(!anyOpen)for(const g of tlKeyed(L))s.add(g)}
   tlRender(true)}
 // Ctrl+double-click: every group of the layer, closed (Magnus). Again = close.
-function tlCtrlDblOpen(set){const anyOpen=set.some(L=>tlRowSet(L).has('grp:tf'));
-  for(const L of set){const s=tlRowSet(L);s.clear();if(!anyOpen)for(const G of tlGroups(L))s.add('grp:'+G.id)}
+function tlCtrlDblOpen(set){const anyOpen=set.some(L=>!tlPinned(L)&&tlRowSet(L).has('grp:tf'));
+  for(const L of set){const s=tlRowSet(L);if(tlPinned(L)){for(const G of tlGroups(L))s.add('grp:'+G.id);continue}s.clear();if(!anyOpen)for(const G of tlGroups(L))s.add('grp:'+G.id)}
   tlRender(true)}
 function tlRowClose(L,g){const s=tlRowSet(L);
   if(g.startsWith('grp:')){const id=g.slice(4),G=tlGroups(L).find(x=>x.id===id);s.delete(g);s.delete('exp:'+id);if(G)for(const v of G.vals)s.delete(v)}

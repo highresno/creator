@@ -119,7 +119,12 @@ function rgEditOpen(g){if(!g)return;rgEditClose(false);rgSel=g.id;
   f.addEventListener('blur',()=>rgEditClose(true));f.addEventListener('pointerdown',ev=>ev.stopPropagation())}
 function rgEditClose(ok){const e=rgEdit;if(!e)return;rgEdit=null;
   const g=rgList().find(x=>x.id===e.id),t=e.f.value.trim();e.f.remove();cv.focus({preventScroll:true});if(!ok||!g)return;
-  let v=parseFloat(t);if(!Number.isFinite(v))return;if(/%$/.test(t))v=v/100*(g.axis==='x'?comp.w:comp.h); // 50% = the comp's centre
+  // the shared calculator of every value field (calc): 10+50, 1920/2, (10+2)*3; a leading + - * / works on the current value;
+  // a trailing % = percent of the comp (50% = centre, 100/4% = a quarter)
+  let e2=t.replace(/px/gi,'').replace(',','.').trim();const pct=/%$/.test(e2);if(pct)e2=e2.slice(0,-1).trim();
+  if(!pct&&/^[+*/]/.test(e2))e2=g.v+e2;
+  let v;try{v=calc(e2)}catch(_){toast('Type a number, like 960 or 1920/2');return}if(!Number.isFinite(v))return;
+  if(pct)v=v/100*(g.axis==='x'?comp.w:comp.h);
   const before=rgList().map(x=>({...x}));rgSet(rgList().map(x=>x.id===g.id?{...x,v:Math.round(v)}:x));rgCommit(before,'move guide')}
 cv.addEventListener('dblclick',e=>{const [sx,sy]=dev(e),g=rgAt(sx,sy);if(!g)return;e.preventDefault();e.stopImmediatePropagation();rgEditOpen(g)});
 // ---------- right-click a guide ----------
@@ -128,7 +133,7 @@ $('viewerHost').addEventListener('contextmenu',e=>{if(e.target!==cv||mv||drag||r
   openMenu(e.clientX,e.clientY,[
     {label:'Edit position',disabled:rgLocked(),action:()=>rgEditOpen(rgList().find(x=>x.id===g.id))},
     {label:'Delete guide',kbd:'X',danger:true,disabled:rgLocked(),action:()=>rgDelete(g.id)},'sep',
-    {label:'Lock guides',checked:rgLocked(),action:rgLockToggle},
+    {label:rgLocked()?'Unlock guides':'Lock guides',action:rgLockToggle},
     {label:'Delete all guides',danger:true,action:rgClear}])},true);
 // ---------- actions (each one a command too) ----------
 function rgDelete(id){const before=rgList().map(x=>({...x}));rgSet(rgList().filter(x=>x.id!==id));if(rgSel===id)rgSel=null;rgCommit(before,'delete guide')}

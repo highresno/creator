@@ -59,14 +59,17 @@ function lyNew(kind){
   L.kind=kind;L.track=tr;L.in=a;L.out=b;L.srcRef={ly:LY_KINDS[kind].id};L.colorAuto=true;
   if(kind==='Solid')L.solid=lySolidLast();
   lySource(L);tlSort();selList([L]);pushStruct(before,sb,mods,'new '+LY_KINDS[kind].name.toLowerCase());afterLayerEdit()}
-// Solid colour: one row in the Layer block, the one colour picker (Magnus)
+// Solid colour: one row in the Layer block, the one colour picker (Magnus); clicking the solid's thumbnail in the Properties head opens it too
+function lyPickSolid(L,anchor,show){if(!window.CreatePicker)return;const from=L.solid;const paint=hex=>{L.solid=hex;show&&show(hex);lySolidPaint(L);if(sel===L&&typeof drawThumb==='function')drawThumb(L)};
+  CreatePicker.open({anchor,hex:L.solid,title:'Solid colour',onChange:paint,
+    onClose:ok=>{if(!ok||L.solid===from){paint(from);return}
+      try{localStorage.setItem(LY_SOLID_KEY,L.solid)}catch(e){}
+      undo.push({L,multi:[{L,from:{solid:from},to:{solid:L.solid}}],label:'solid colour'});redo.length=0;panelBuild();if(typeof tlRender==='function')tlRender(true)}})}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.thumb');if(!t||!t.closest('#props')||!sel||sel.kind!=='Solid')return;e.stopPropagation();lyPickSolid(sel,t)});
+
 function lySolidRow(L){const row=el('div','prow lysolid'),lab=el('span','plabel');lab.innerHTML='<span class="dot" aria-hidden="true"></span><span>Colour</span>';
   const b=el('button','lysw');b.setAttribute('aria-label','Solid colour');b.dataset.tip='Colour';b.style.setProperty('--sw',L.solid);
-  b.addEventListener('click',()=>{if(!window.CreatePicker)return;const from=L.solid;
-    CreatePicker.open({anchor:b,hex:L.solid,onChange:hex=>{L.solid=hex;b.style.setProperty('--sw',hex);lySolidPaint(L)},
-      onClose:ok=>{if(!ok||L.solid===from){L.solid=from;b.style.setProperty('--sw',from);lySolidPaint(L);return}
-        try{localStorage.setItem(LY_SOLID_KEY,L.solid)}catch(e){}
-        undo.push({L,multi:[{L,from:{solid:from},to:{solid:L.solid}}],label:'solid colour'});redo.length=0;if(typeof tlRender==='function')tlRender(true)}})});
+  b.addEventListener('click',()=>lyPickSolid(L,b,hex=>b.style.setProperty('--sw',hex)));
   const w=el('div','pbool');w.append(b);row.append(lab,w);return row}
 
 // ---------- Adjustment layers: everything drawn so far goes through the layer's effects ----------

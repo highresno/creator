@@ -601,7 +601,7 @@ const Picker = (() => {
 
 // Main Prototype hook: pick any colour for something that is not one of the picker's own slots
 let _view=null;
-window.CreatePicker={open({anchor,hex,onChange,onClose}){S.colors.label=C.fromHex(hex||'808080');if(_view)views.delete(_view);
+window.CreatePicker={open({anchor,hex,onChange,onClose,title}){S.colors.label=C.fromHex(hex||'808080');TARGETS.label.label=title||'Label colour';if(_view)views.delete(_view);
   _view={el:null,update(){const c=S.colors.label;if(c&&onChange)onChange(C.hex(c))}};views.add(_view);
   Picker.open({key:'label',anchor,onClose:commit=>{views.delete(_view);_view=null;onClose&&onClose(commit,C.hex(S.colors.label))}})},
   close(commit){Picker.close(commit)}};

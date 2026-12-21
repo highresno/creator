@@ -583,7 +583,13 @@ function tlKey(e,plain){
   fi.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
   fi.addEventListener('blur',()=>done(true))}
 qIn.addEventListener('input',()=>{tlQ=qIn.value;tlRender(true)});
-qIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){qIn.value='';tlQ='';qIn.blur();tlRender(true)}if(e.key==='Enter')qIn.blur()});
+qIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){qIn.value='';tlQ='';qIn.blur();tlRender(true)}if(e.key==='Enter'){e.preventDefault();tlSearchCommit();qIn.blur()}});
+// Enter (Magnus): the values found are opened for real and the field is cleared. Layers outside the selection that got hits
+// are selected, so their rows stay open (rows of unselected, unpinned layers close by themselves).
+function tlSearchCommit(){const q=tlQ;if(!q){return}const got=[];
+  for(const L of layers){const h=tlSearchHits(L,q);if(h&&h.length){for(const g of h)tlRowSet(L).add(g);got.push(L)}}
+  const add=got.filter(L=>!selSet.has(L));if(add.length){const keep=sel;selList(add,true);if(keep)sel=keep;panelBuild()}
+  qIn.value='';tlQ='';tlQWas='';tlRender(true)}
 // solo button: shows only while solo is on; a click ends it
 tlSoloBox.querySelector('.tl-solov').addEventListener('click',tlSoloViewToggle);const soloB=tlSoloBox.querySelector('.tl-solo');soloB.addEventListener('click',()=>{tlSolo=null;if(tlSoloPrev){Object.assign(tl,tlSoloPrev);tlSoloPrev=null}dirty=true;tlRender(true)});
 // clip mode button
@@ -666,3 +672,8 @@ addEventListener('pointermove',e=>{if(e.button===2&&(e.buttons&2))opRightPress(e
 const opRelease=e=>{if(e.button===2&&opEatMenu)setTimeout(()=>{opEatMenu=false},250)}; // Windows opens the menu on release
 addEventListener('mouseup',opRelease,true);addEventListener('pointerup',opRelease,true);
 addEventListener('contextmenu',e=>{if(opEatMenu||performance.now()-opCancelAt<800||(e.buttons&5)){e.preventDefault();e.stopImmediatePropagation()}},true);
+// I over a value row in the timeline keys that value, the same as over the value in Properties (Magnus)
+{const tlRowKey=e=>{const n=e.target.closest&&e.target.closest('.tl-name.sub[data-g]');if(!n)return null;const g=n.dataset.g;if(!g||g.startsWith('grp:')||g.startsWith('exp:'))return null;
+  const L=layers.find(x=>x.uid===n.dataset.uid);return L?()=>keyGroup(L,g,true):null};
+  names.addEventListener('pointerover',e=>{const k=tlRowKey(e);if(k)hoverKey=k});
+  names.addEventListener('pointerout',e=>{if(tlRowKey(e)&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.tl-name.sub[data-g]')))hoverKey=null})}

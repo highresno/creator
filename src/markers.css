@@ -1,6 +1,6 @@
 /* ===== markers (markers.js): comp markers in the time ruler, layer markers on their clip ===== */
 .mk-lane{position:absolute;top:0;bottom:0;right:0;overflow:hidden;pointer-events:none;z-index:2}
-.mk{position:absolute;bottom:0;height:var(--mk-h);min-width:0;pointer-events:auto;cursor:var(--cur-ew-resize,ew-resize);--mk-c:var(--accent)}
+div.mk{ /* div: the menus use span.mk for key hints */ position:absolute;bottom:0;height:var(--mk-h);min-width:0;pointer-events:auto;cursor:var(--cur-ew-resize,ew-resize);--mk-c:var(--accent)}
 .mk-t{position:absolute;left:calc(var(--mk-tri) / -2);bottom:0;width:var(--mk-tri);height:var(--mk-tri);background:var(--mk-c);clip-path:polygon(0 0,100% 0,50% 100%)}
 .mk.sel .mk-t{background:var(--text)}
 .mk-r{position:absolute;left:0;right:0;bottom:0;height:var(--mk-range-h);background:color-mix(in srgb,var(--mk-c) 55%,transparent)}
