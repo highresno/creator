@@ -194,3 +194,5 @@ var ngHead=el('div','ng-head');ngHead.innerHTML='<b></b><span></span>';document.
 (function ngPlace(){requestAnimationFrame(ngPlace);const a=ngHost.closest('.area'),head=a&&a.querySelector('.ahead');
   if(head){const asp=head.querySelector('.asp');if(asp&&ngHead.nextElementSibling!==asp)asp.before(ngHead)}else if(ngHead.parentElement!==document.getElementById('hold'))document.getElementById('hold').append(ngHead);
   const t=ngTarget(),b=ngHead.firstChild,s=ngHead.lastChild,nb=t?t.g.name:'',ns=t&&t.e&&sel?sel.name:'';if(b.textContent!==nb)b.textContent=nb;if(s.textContent!==ns)s.textContent=ns})();
+// how far a graph reaches past the layer: its blur nodes with Transparent edges, added up (the buffer grows by that)
+FX_GROW.effect_nodes=(v,e)=>{const g=ngOf(e);let x=0,y=0;if(g)for(const n of g.nodes)if(FX_GROW[n.type]){const vals={};for(const p of nodeParams(n))vals[p.id]=ngVal(e,n,p.id);const r=FX_GROW[n.type](vals);x+=r[0];y+=r[1]}return [x,y]};
