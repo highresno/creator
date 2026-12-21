@@ -35,10 +35,12 @@ function ngMathImg(A,e,g,n,w,h){const d=target('ng_'+g.id+'_'+n.id,w,h);
 // ---------- layer inputs: another layer as an image, as it sits in the comp (effects + transform) or its source 1:1 ----------
 // same comp time as the frame being rendered (Magnus). The layer still renders unless you turn its eye off.
 // Only Comp inputs need the other layer's rendered effect chain.
-const fxRevisions=new WeakMap();
-let renderRevision=0;
-let cycleWarning=false;
+// var, not const/let: the canvas paints once while the page loads, before this file has run (TDZ broke the whole page)
+var fxRevisions=new WeakMap();
+var renderRevision=0;
+var cycleWarning=false;
 function renderLayerEffects(zoom){
+  if(!fxRevisions)fxRevisions=new WeakMap();renderRevision=renderRevision||0;
   const done=new Set(),visiting=new Set(),cyclic=new Set();
   const lookup=new Map(layers.map(layer=>[layer.uid,layer]));
   function visit(layer){
@@ -82,7 +84,7 @@ function ngLayerImg(e,inp,w,h,key){const O=lyByUid(ngInVal(e,inp)),L=ngHostOf(e)
   const d=target(key,w,h);pass('ng_layer',d,{u_t:src.tex,u_m0:[T2[0],T2[1],T2[2],T2[3]],u_m1:[T2[4],T2[5],0,0]});return d}
 // what a layer input depends on, for the effect's render key: the other layer's place, source and effects, and this layer's place
 function ngLayerSig(e,g){const ls=g.inputs.filter(x=>x.type==='layer');if(!ls.length)return 0;const L=ngHostOf(e);
-  return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,x.mode==='source'?0:fxRevisions.get(O)]:0]})]}
+  return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,x.mode==='source'||!fxRevisions?0:fxRevisions.get(O)]:0]})]}
 // the layer field in Properties: a searchable list of the comp's layers, or drag a clip from the timeline onto it (Magnus)
 CONTROLS.layer=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span></span>${ICON.chev}`;b._ngctx=ctx;b.setAttribute('aria-label',ctx.label||'Layer');
   const host=()=>ctx.inst?layers.find(L=>(L.effects||[]).includes(ctx.inst)):null;

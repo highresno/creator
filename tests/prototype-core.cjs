@@ -42,7 +42,7 @@ function editor(saved, graphs = []) {
   run(section('const PROJ_KEY=', '// a picture dropped'));
   run(section('function newProject()', "COMMANDS.push({id:'file.new_project'"));
   run(section('const pendingReplacements=', "tracks.addEventListener('dragover'"));
-  run(section('const fxRevisions=', 'var NG_HOST='));
+  run(section('var fxRevisions=', 'var NG_HOST='));
   return {run, context, stored:()=>JSON.parse(store.get(key))};
 }
 
