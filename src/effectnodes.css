@@ -81,15 +81,13 @@
 /* the Inputs list: name + the input's default */
 .ng-inrow .nf,.ng-inrow .dd,.ng-inrow .sw{flex:none;width:84px}
 /* preview of a graph no shown layer uses */
-.ng-prev{position:absolute;left:var(--space-2);bottom:var(--space-2);max-width:40%;border:var(--hairline) solid var(--border-control);border-radius:var(--radius-panel);pointer-events:none;
-  background:repeating-conic-gradient(var(--surface-raised) 0 25%,var(--surface) 0 50%) 0 0/16px 16px}
 /* layer field: a clip dragged from the timeline lights the field it will land on */
 .ng-lf.drop{border-color:var(--accent);color:var(--accent)}
 .ng-chip{position:fixed;z-index:1000;pointer-events:none;padding:var(--space-1) var(--space-2);background:var(--surface-overlay);border:var(--hairline) solid var(--accent-edge);border-radius:var(--radius-control);font-size:var(--text-sm);color:var(--text)}
 body.ng-dragging,body.ng-dragging *{cursor:copy!important}
 
 .ng-view{
-  background-image:radial-gradient(circle, var(--border-control) 0.8px, transparent 1px);
+  background-image:radial-gradient(circle, var(--canvas-dot) 0.45px, transparent 1.1px); /* same dots as the viewer (--canvas-dot) */
 }
 .ng-sock.target{
   background:var(--accent);

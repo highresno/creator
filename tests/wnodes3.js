@@ -25,7 +25,7 @@ await pg.mouse.click(nb[0]+nb[2]-300,nb[1]+nb[3]-40);await sl(200);
 await add('add math node',nb[0]+nb[2]-300,nb[1]+nb[3]-120);await sl(400);
 console.log('after math add',await st());
 const mh=await pg.evaluate(()=>{const d=[...document.querySelectorAll('.ng-node')].find(x=>x.querySelector('.ng-nm')&&x.querySelector('.ng-nm').textContent==='Math');const r=d.querySelector('.ng-hd').getBoundingClientRect();return [r.left+40,r.top+r.height/2]});
-const lk=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='gaussian_blur');const p=L.pts[12];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
+const lk=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='gaussian_blur');const p=L.pts[Math.floor(L.pts.length/2)];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
 await pg.mouse.move(mh[0],mh[1]);await pg.mouse.down();await pg.mouse.move(lk[0],lk[1],{steps:10});await sl(100);
 console.log('hot path:',await pg.evaluate(()=>!!document.querySelector('.ng-links path.hot')));
 await pg.mouse.up();await sl(400);console.log('after insert',await st());
@@ -37,13 +37,13 @@ const box=await pg.evaluate(()=>{const r=document.querySelector('#nodesHost .ng-
 const before=(await st()).links;
 await pg.keyboard.down('Control');await pg.mouse.move(box[0]+box[2]*0.1,box[1]+box[3]*0.5);await pg.mouse.down({button:'right'});
 // figure a link midpoint to cut
-const mid=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[12];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
+const mid=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[Math.floor(L.pts.length/2)];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
 await pg.mouse.up({button:'right'});await pg.keyboard.up('Control');await sl(200);
 await pg.keyboard.down('Control');await pg.mouse.move(mid[0],mid[1]-40);await pg.mouse.down({button:'right'});await pg.mouse.move(mid[0],mid[1]+40,{steps:5});await pg.mouse.up({button:'right'});await pg.keyboard.up('Control');await sl(400);
 console.log('links before/after knife',before,(await st()).links,'menu open?',await pg.evaluate(()=>!!document.querySelector('.menu:not(.ngdrop)')));
 await pg.keyboard.press('Control+z');await sl(300);console.log('after undo',(await st()).links);
 // shift+rmb reroute on the out link
-const mid2=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[12];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
+const mid2=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[Math.floor(L.pts.length/2)];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
 await pg.keyboard.down('Shift');await pg.mouse.move(mid2[0],mid2[1]-40);await pg.mouse.down({button:'right'});await pg.mouse.move(mid2[0],mid2[1]+40,{steps:5});await pg.mouse.up({button:'right'});await pg.keyboard.up('Shift');await sl(400);
 console.log('after reroute',await st());
 await add('add frame',nb[0]+100,nb[1]+100);console.log('after frame',(await st()).nodes.split('|').length);
@@ -68,9 +68,9 @@ await pg.screenshot({path:'/tmp/n4.png'});
 await pg.mouse.click(nb[0]+nb[2]-200,nb[1]+20);await pg.keyboard.press('f');await sl(400);
 const mh2=await pg.evaluate(()=>{const d=[...document.querySelectorAll('.ng-node')].find(x=>x.querySelector('.ng-nm')&&x.querySelector('.ng-nm').textContent==='Math');const r=d.querySelector('.ng-hd').getBoundingClientRect();return [r.left+40,r.top+r.height/2]});
 console.log('mh2',mh2,await pg.evaluate(([x,y])=>{const e=document.elementFromPoint(x,y);return e&&e.className+' / '+(e.closest('[data-id]')||{}).className},mh2));await pg.mouse.click(mh2[0],mh2[1]);await sl(200);console.log('sel after click',await pg.evaluate(()=>[...document.querySelectorAll('.ng-node.sel,.ng-frame.sel')].map(x=>x.className).join('|')));await pg.keyboard.press('x');await sl(400);console.log('after X math',await st());
-// pin + select other layer -> preview
+// pin + select other layer: the panel keeps the pinned graph (no preview window, Magnus)
 await pg.evaluate(()=>{[...document.querySelectorAll('.ng-head .ngib')].pop().click()});await sl(300);
 await pg.evaluate(()=>__d.run('x.sel=__d.layers.find(l=>l.name==="Overlay");x.selSet.clear();x.selSet.add(x.sel);x.panelBuild()'));await sl(800);
-console.log('dbg',await pg.evaluate(()=>[__ng.pin(),!!(__ng.t()&&__ng.t().e),__ng.prev()]));console.log('preview visible:',await pg.evaluate(()=>{const c=document.querySelector('.ng-prev');return !c.hidden&&c.width+'x'+c.height}),'head:',await pg.evaluate(()=>document.querySelector('.ng-head').textContent));
+console.log('dbg',await pg.evaluate(()=>[__ng.pin(),!!(__ng.t()&&__ng.t().e)]));console.log('no preview:',await pg.evaluate(()=>!document.querySelector('.ng-prev')),'head:',await pg.evaluate(()=>document.querySelector('.ng-head').textContent));
 await pg.screenshot({path:'/tmp/n5.png'});
 console.log([...new Set(errs)].slice(0,15).join('\n')||'no errors');await b.close()})();

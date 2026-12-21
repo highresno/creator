@@ -14,7 +14,7 @@ ccss+='\n'+open(os.path.join(HERE,'fxcolor.css')).read()
 # the Nodes editor type (layouts): icon WorkflowSquare01, and a way to show it from the canvas script
 ljs=rep(ljs,"const EDITORS = ['viewer','properties','timeline','media'];","const EDITORS = ['viewer','properties','timeline','media','nodes'];")
 ljs=ljs.replace("Shift+F1–F4","Shift+F1–F5").replace("Shift F1 – F4","Shift F1 – F5")
-ljs=rep(ljs,"  'editor.media':'Media',","  'editor.media':'Media', 'editor.nodes':'Nodes',")
+ljs=rep(ljs,"  'editor.media':'Media',","  'editor.media':'Media', 'editor.nodes':'Effect Nodes',")
 ljs=rep(ljs,"media:'media', scopes:'scopes',","media:'media', nodes:'nodes', scopes:'scopes',")
 ljs=rep(ljs,"const ICON = {\n","const ICON = {\n  nodes:"+_json.dumps('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+open(os.path.join(HERE,'nodes_icon.txt')).read().strip()+'</svg>')+", // WorkflowSquare01Icon\n")
 ljs=rep(ljs,"window.CreateMaximize = () => toggleMax(MAX || HOT);","""window.CreateMaximize = () => toggleMax(MAX || HOT);
