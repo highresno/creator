@@ -150,7 +150,7 @@ function drvAddrOf(ctx,L){if(!L||L===comp||!ctx||!ctx.p||ctx.p.type!=='number')r
 function drvFx(L,k){const f=fxKG(k);return f&&L.effects?{e:L.effects.find(x=>x.uid===f.uid),pid:f.pid}:null}
 function drvGet(a){const L=lyByUid(a.u);if(!L)return undefined;
   if(a.k.startsWith('fx.')){const f=drvFx(L,a.k);if(!f||!f.e)return undefined;const v=f.e.values[f.pid];if(v!==undefined)return v;
-    const p=typeof fxParams==='function'?fxParams(f.e).find(x=>x.id===f.pid):null;return p&&p.ngNode&&typeof ngVal==='function'?ngVal(f.e,ngNode(ngOf(f.e),p.ngNode),p.ngPid):undefined}
+    const p=typeof fxParams==='function'?fxParams(f.e).find(x=>x.id===f.pid):null;return p&&p.ngIn&&typeof fxVal==='function'?fxVal(f.e,f.pid):undefined}
   const v=a.k==='vol'?(L.vol||0):L[a.k];return DRV_PCT[a.k]?v*100:v}
 function drvSet(L,k,v){if(typeof v!=='number'||!isFinite(v))return;
   if(k.startsWith('fx.')){const f=drvFx(L,k);if(f&&f.e)f.e.values[f.pid]=v;return}

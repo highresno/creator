@@ -46,5 +46,44 @@
 .ng-ren{flex:1;min-width:0;height:var(--stack-row-h);background:var(--surface-raised);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);color:var(--text);font-size:var(--text-sm);padding:0 var(--space-1);outline:none}
 #nodesHost button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 #nodesHost .dd{font-size:var(--text-sm);font-weight:500}
-.ng-head{display:flex;align-items:baseline;gap:var(--space-2);padding:0 var(--space-2);font-size:var(--text-sm);color:var(--text);white-space:nowrap;user-select:none}
-.ng-head span{color:var(--text-muted)}
+.ng-head{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;user-select:none;z-index:1}
+.ahead.ng-hashead{position:relative}
+.ng-head .ngpick{margin:0;min-width:220px}
+.ngib{display:grid;place-items:center;width:var(--control-h);height:var(--control-h);flex:none;border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control);background:var(--surface-raised);color:var(--text-muted);cursor:pointer;padding:0}
+.ngib:hover{color:var(--text);border-color:var(--accent-edge)}
+.ngib.on{color:var(--accent);border-color:var(--accent-edge)}
+.ngib svg{width:var(--icon);height:var(--icon)}
+.ngsel .ng-ren{height:calc(var(--control-h) - 4px)}
+/* value sockets (one per value row), value links, the lit noodle while a node is dragged over it, knife line */
+.ng-sock.val{width:calc(var(--tl-key,9px) - 2px);height:calc(var(--tl-key,9px) - 2px);border-radius:var(--radius-key)}
+.ng-node .prow{position:relative}
+.ng-node .prow>.ng-sock.in{left:calc(var(--tl-key,9px) / -2 - var(--hairline))}
+.ng-node .prow.ng-lock .nf,.ng-node .prow.ng-lock .dd{pointer-events:none;opacity:.6}
+.ng-node .prow.ng-off{opacity:.45}
+.ng-links path.val{stroke-width:1;stroke-dasharray:3 2}
+.ng-links path.hot{stroke:var(--accent);stroke-width:3}
+.ng-links path.cut{stroke:var(--text);stroke-width:1.5;stroke-dasharray:var(--zero-dash) var(--zero-dash)}
+.ng-in.ng-io{justify-content:flex-end;padding:0 var(--space-3);color:var(--text)}
+.ng-in.ng-io .ng-sock.out{right:calc(var(--tl-key,9px) / -2);left:auto}
+/* reroute: a small dot that passes anything on */
+.ng-node.ng-rr{width:14px;height:14px;padding:0;border-radius:var(--radius-pill);border-color:var(--text-muted);background:var(--surface-raised);cursor:grab}
+.ng-node.ng-rr.sel{border-color:var(--accent)}
+.ng-node.ng-rr .ng-sock{top:50%;transform:translateY(-50%);width:6px;height:6px;opacity:0}
+.ng-node.ng-rr:hover .ng-sock{opacity:1}
+.ng-node.ng-rr .ng-sock.in{left:-4px}
+.ng-node.ng-rr .ng-sock.out{right:-4px}
+/* frames: behind the nodes, a title bar to move, a corner to resize */
+.ng-frame{position:absolute;background:var(--surface-sunken,var(--surface));border:var(--hairline) solid var(--border);border-radius:var(--radius-panel);opacity:.9}
+.ng-frame.sel{border-color:var(--accent-edge)}
+.ng-fhd{height:var(--stack-row-h);padding:0 var(--space-2);display:flex;align-items:center;font-size:var(--text-sm);color:var(--text-muted);cursor:grab}
+.ng-frame.sel .ng-fhd{color:var(--accent)}
+.ng-fz{position:absolute;right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize}
+/* the Inputs list: name + the input's default */
+.ng-inrow .nf,.ng-inrow .dd,.ng-inrow .sw{flex:none;width:84px}
+/* preview of a graph no shown layer uses */
+.ng-prev{position:absolute;left:var(--space-2);bottom:var(--space-2);max-width:40%;border:var(--hairline) solid var(--border-control);border-radius:var(--radius-panel);pointer-events:none;
+  background:repeating-conic-gradient(var(--surface-raised) 0 25%,var(--surface) 0 50%) 0 0/16px 16px}
+/* layer field: a clip dragged from the timeline lights the field it will land on */
+.ng-lf.drop{border-color:var(--accent);color:var(--accent)}
+.ng-chip{position:fixed;z-index:1000;pointer-events:none;padding:var(--space-1) var(--space-2);background:var(--surface-overlay);border:var(--hairline) solid var(--accent-edge);border-radius:var(--radius-control);font-size:var(--text-sm);color:var(--text)}
+body.ng-dragging,body.ng-dragging *{cursor:copy!important}

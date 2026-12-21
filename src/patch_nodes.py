@@ -8,7 +8,7 @@ cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'effectnodes.js')).read()+cjs[_k:]
 ccss+='\n'+open(os.path.join(HERE,'effectnodes.css')).read()
 # colour effects (Magnus 2026-12-21): Curves, Gradient Map, Map Range + their widgets, after the nodes (they add node types)
 _k=cjs.rindex('\n}')
-cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'fxcolor.js')).read()+cjs[_k:]
+cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'fxcolor.js')).read()+'\n'+open(os.path.join(HERE,'nodetools.js')).read()+cjs[_k:] # nodetools.js: Inputs/Math/Reroute/Frame, insert on noodle, Arrange, knife, picker, preview, layer inputs
 ccss+='\n'+open(os.path.join(HERE,'fxcolor.css')).read()
 # the Nodes editor type (layouts): icon WorkflowSquare01, and a way to show it from the canvas script
 ljs=rep(ljs,"const EDITORS = ['viewer','properties','timeline','media'];","const EDITORS = ['viewer','properties','timeline','media','nodes'];")

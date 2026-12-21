@@ -7,8 +7,8 @@ cjs=rep(cjs,"const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&","const inTime=L=>
 # Num / on effects: only the soloed effects of a layer render
 cjs=rep(cjs,"const list=(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect]);","const list=(L.preview||L.effects).filter(e=>e.enabled&&kmFxOn(L,e)&&RENDERERS[e.effect]);")
 # nodes: a muted node (or one outside the solo) passes its first input through
-cjs=rep(cjs,"    else if(n.type==='blend'){const A=ev(n.inp.a)","    else if(kmNgBypass(g,n))r=ev(n.inp[NODE_TYPES[n.type].ins[0]]);\n    else if(n.type==='blend'){const A=ev(n.inp.a)")
-cjs=rep(cjs,"var ngKey=e=>{const g=ngOf(e);return g?JSON.stringify([g.nodes,g.exposed]):''};","var ngKey=e=>{const g=ngOf(e);return g?JSON.stringify([g.nodes,g.exposed,[...kmNgSolo].filter(k=>k.startsWith(g.id+':'))]):''};")
+# (the bypass line itself now lives in effectnodes.js ngRender)
+cjs=rep(cjs,"var ngKey=e=>{const g=ngOf(e);return g?JSON.stringify([g.nodes,g.inputs,ngLayerSig(e,g)]):''};","var ngKey=e=>{const g=ngOf(e);return g?JSON.stringify([g.nodes,g.inputs,ngLayerSig(e,g),[...kmNgSolo].filter(k=>k.startsWith(g.id+':'))]):''};")
 # the dashed solo frame also goes round Properties / Nodes while an effect or node is soloed
 cjs=rep(cjs,"function tlSoloFrame(){const want=new Set();","function tlSoloFrame(){const want=new Set(kmSoloAreas());")
 # Settings > Keys is wide

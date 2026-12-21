@@ -1,0 +1,17 @@
+const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const addMedia=require('./_media.js');
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);await addMedia(pg,'Test video');await addMedia(pg,'Overlay');await pg.evaluate(()=>__d.setT(__d.layers[0].in+30));await sl(600);
+const bar=async n=>pg.$$eval('.tl-bar',(x,n)=>{const b=x.find(b=>b.textContent==n);const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2]},n);
+let p=await bar('Test video');await pg.mouse.click(p[0],p[1]);await sl(300);
+const add=async(q,x,y)=>{await pg.mouse.move(x,y);await sl(50);await pg.keyboard.press('Control+Space');await sl(300);await pg.keyboard.type(q);await sl(300);await pg.keyboard.press('Enter');await sl(600)};
+await add('effect nodes',600,300);await add('show effect nodes',600,300);
+const nb=await pg.evaluate(()=>{const r=document.querySelector('#nodesHost .ng-view').getBoundingClientRect();return [r.left,r.top,r.width,r.height]});
+await add('add layer input',nb[0]+nb[2]/2,nb[1]+nb[3]/2);
+await pg.evaluate(()=>{const t=[...document.querySelectorAll('.atab,[data-act=tab]')].find(x=>x.textContent.trim().startsWith('Timeline'));t&&t.click()});await sl(500);
+p=await bar('Overlay');const f=await pg.$('#propsHost .ng-lf');const fb=await f.boundingBox();const in0=await pg.evaluate(()=>__d.layers.map(l=>l.name+':'+l.in+':'+l.track).join(','));
+await pg.mouse.move(p[0],p[1]);await pg.mouse.down();await pg.mouse.move(p[0]+50,p[1]-100,{steps:5});await pg.mouse.move(fb.x+30,fb.y+fb.height/2,{steps:10});await sl(100);
+console.log('chip:',await pg.evaluate(()=>{const c=document.querySelector('.ng-chip');return c&&c.textContent}),'drop lit:',await pg.evaluate(()=>!!document.querySelector('.ng-lf.drop')));
+await pg.mouse.up();await sl(500);
+console.log('field:',await pg.evaluate(()=>document.querySelector('#propsHost .ng-lf').textContent),'sel:',await pg.evaluate(()=>__d.run('return x.sel.name')));
+console.log('layers unchanged:',in0===await pg.evaluate(()=>__d.layers.map(l=>l.name+':'+l.in+':'+l.track).join(',')));
+console.log([...new Set(errs)].join('\n')||'no errors');await b.close()})();

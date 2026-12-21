@@ -26,6 +26,14 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - An effect = `EFFECTS[id]` (params) + `RENDERERS[id]` (GPU pass, then `pass('shell',…)`) + `NODE_TYPES[id]` + a `nodes.add_<id>` command + icons in `gen_cmdicons.js`. A control type that needs the whole row returns `wide:true`. Blur and others that reach past the layer add `FX_GROW[id]`.
 - Built: Gaussian Blur (canvas.html), Effect Nodes (effectnodes.js), Curves, Gradient Map, Map Range (fxcolor.js).
 
+## Effect Nodes (src/effectnodes.js, src/nodetools.js)
+
+- Graph `g = {nodes, inputs}`. A link is a string: `'n3'` (node output) or `'n5:i2'` (socket `i2` of Inputs node `n5`). Image links in `n.inp`, value links in `n.vin[paramId]`.
+- Inputs: `g.inputs[] = {id, pid, name, type, p, def, mode}`. Every value row has a socket; drag it to empty board (or right-click > Expose) = new input. On the layer the value is `e.values[pid]`; untouched = `def`. Type `layer` = another layer as an image (`mode` comp | source).
+- Node types: Input, Output, effects, Blend, Inputs, Math (numbers, or per pixel when Image is linked), Reroute, Frame.
+- Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
+- Nodes panel header: the graph picker (same component as in Properties). A graph the shown layer does not use previews in the panel. Tests: `tests/wnodes3.js`, `tests/wnodes4.js`.
+
 ## Layer types, parenting, drivers (src/layers.js)
 
 - Adjustment / Empty / Solid: `L.kind`, made by `lyNew(kind)` (commands `layer.new_*`, right-click on empty timeline). `L.srcRef={ly:…}` restores them.

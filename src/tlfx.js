@@ -14,7 +14,7 @@ function tlFxLabel(L,g){const e=fxKInst(L,g);return (!L.fxShow&&e?fxName(e)+' ·
 // value fields on an effect's keyframe row, like TL_VALS for transform (timeline.js tlValFields)
 function tlFxVals(L,g){const k=fxKG(g),e=k&&fxKInst(L,g),p=e&&fxParams(e).find(x=>x.id===k.pid);if(!p)return [];
   const hi=p.hardMax??p.softMax??1e5,lo=p.min??-1e5;
-  return [[p.id,p.unit||'',()=>p.ngNode?ngVal(e,ngNode(ngOf(e),p.ngNode),p.ngPid):e.values[p.id],(L2,v)=>{e.values[p.id]=clamp(v,lo,hi)},lo,hi,p.drag||(hi-lo>200?1:.1),p.snap||(hi-lo>200?10:1)]]}
+  return [[p.id,p.unit||'',()=>p.ngIn?fxVal(e,p.id):e.values[p.id],(L2,v)=>{e.values[p.id]=clamp(v,lo,hi)},lo,hi,p.drag||(hi-lo>200?1:.1),p.snap||(hi-lo>200?10:1)]]}
 let tlFxSel=null; // selection the rows were opened for; any other selection closes them (same as tlShowSel for P)
 function tlFxClose(){tlFxSel=null;let any=false;for(const L of layers)if(L.fxShow){L.fxShow=false;any=true}return any}
 function tlFxToggle(){const ls=selSet.size?[...selSet]:sel?[sel]:[];if(!ls.length)return;const open=!ls.every(L=>L.fxShow);tlFxClose();if(open){for(const L of ls)L.fxShow=true;tlFxSel=tlSelKey()}tlRender(true)}
