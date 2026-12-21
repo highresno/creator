@@ -19,7 +19,7 @@ cjs=rep(cjs,"function panelRefresh(){drvApply();","function panelRefresh(){if(ex
 cjs=rep(cjs,"ctxs.forEach((c,i)=>drvWire(c,sel,cs[i].el));","ctxs.forEach((c,i)=>{drvWire(c,sel,cs[i].el);exWire(c,cs[i].el)});row._ctx=ctxs[0];")
 cjs=rep(cjs,"c.update();drvMark(c.el,ctxs[i])","c.update();drvMark(c.el,ctxs[i]);if(exReady)exMark(c.el,ctxs[i])")
 cjs=rep(cjs,"    drvWire(ctx,L,c.el);c.el.addEventListener('contextmenu'","    drvWire(ctx,L,c.el);exWire(ctx,c.el);c.el.addEventListener('contextmenu'")
-cjs=rep(cjs,"const up=()=>{c.update();drvMark(c.el,ctx)};","const up=()=>{c.update();drvMark(c.el,ctx);if(exReady)exMark(c.el,ctx)};")
+cjs=rep(cjs,"drvMark(c.el,ctx)};up();tlLive.push(up)","drvMark(c.el,ctx);if(exReady)exMark(c.el,ctx)};up();tlLive.push(up)")
 cjs=rep(cjs,"st0={x:e.clientX};moved=false;v=ctx.get();","st0={x:e.clientX};moved=false;v=(ctx.raw||ctx.get)();")
 cjs=rep(cjs,"const inp=el('input');inp.value=fmtNum(ctx.get(),p);","const raw=ctx.raw||ctx.get,inp=el('input');inp.value=fmtNum(raw(),p); // typing edits the value without the expression")
 cjs=rep(cjs,"if(/^[+*/]/.test(s2))s2=ctx.get()+s2;","if(/^[+*/]/.test(s2))s2=raw()+s2;")
@@ -36,6 +36,6 @@ cjs=rep(cjs,"  f.append(sw,label,...tlValFields(L,g),nav);return f}","  f.append
 cjs=rep(cjs,"    for(const k of (L.keys&&L.keys[g])||[]){const d=el('i','tl-key'","    {const cu=exReady&&exCurve(L,g);if(cu)sr.append(cu)}\n    for(const k of (L.keys&&L.keys[g])||[]){const d=el('i','tl-key'")
 cjs=rep(cjs,"filter(g=>L.keys&&L.keys[g]&&L.keys[g].length);\n// search: terms","filter(g=>L.exp&&L.exp[g]||L.keys&&L.keys[g]&&L.keys[g].length);\n// search: terms")
 cjs=rep(cjs,"tlSoloView,tlRowsSig(),","tlSoloView,tlRowsSig(),exReady&&exSig(),")
-_k=cjs.rindex('\n}')
-cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'exprlang.js')).read()+open(os.path.join(HERE,'expr.js')).read()+cjs[_k:]
+cjs = append_canvas_script(cjs, 'exprlang.js')
+cjs = append_canvas_script(cjs, 'expr.js')
 ccss+='\n'+open(os.path.join(HERE,'expr.css')).read()

@@ -69,6 +69,9 @@ const before=await ev(()=>[10,33,77].map(f=>__d.ex.vals(BX,'rotation',f)[0]));aw
 await ev(()=>{__d.run('x.sel=x.sel')});await pg.mouse.move(...at);await pg.keyboard.press('Control+Space');await sl(200);await pg.keyboard.type('Gaussian');await sl(200);await pg.keyboard.press('Enter');await sl(500);
 const g=await ev(()=>{const e=BX.effects[0];return e?'fx.'+e.uid+'.'+Object.keys(e.values).find(k=>/radius/.test(k)):null});ok('blur added',!!g,g);
 if(g){await set('BX',g,'10+time*2');ok('effect value',near((await val('BX',g))[0],10+77/25*2),await val('BX',g));await set('BX','opacity','effect("Gaussian Blur")(1)>0?50:100');ok('effect() reads',(await val('BX','opacity'))[0]===50,[await val('BX','opacity'),await err('BX','opacity')]);await sl(300);await pg.screenshot({path:'/tmp/t/fx.png'})}
+// ---- a duplicate takes its expressions along (effects get new ids there)
+await pg.evaluate(()=>{const b=document.querySelector('.tl-bar[data-uid="'+BX.uid+'"]').getBoundingClientRect();window.bb=[b.left+60,b.top+b.height/2]});{const p=await ev(()=>bb);await pg.mouse.click(...p);await sl(200);await pg.keyboard.press('Control+Space');await sl(200);await pg.keyboard.type('Duplicate');await sl(200);await pg.keyboard.press('Enter');await sl(500)}
+const D=await ev(()=>{const n=__d.layers.filter(l=>l.exp&&l.exp.position);return n.map(l=>[l.name,Object.keys(l.exp),l.effects.map(e=>e.uid)])});ok('duplicate keeps them, on its own effect',D.length===2&&D.every(d=>d[1].some(k=>k.startsWith('fx.'+d[2][0]+'.'))),D);
 // ---- survives a reload
 await sl(1500);await pg.reload({waitUntil:'networkidle'});await sl(1800);ok('survives a reload',await ev(()=>__d.layers.some(l=>l.exp&&l.exp.position&&l.exp.position.src==='value+[100,0]')));
 console.log(errs.length?errs:'no page errors',fails+' failed');await b.close()})();
