@@ -206,4 +206,13 @@
   --tl-fx-indent:52px;              /* effect rows under a layer in the timeline: icons line up with the layer's kind icon */
   --tl-fx-line:var(--p-s-1);        /* the thin line an effect row draws across the timeline */
   --mini-tl-row:var(--p-z-28);      /* layer row in the small timeline of this prototype */
+
+  /* ---------- colour effects: Curves graph, Gradient Map ramp (fxcolor.js, 2026-12-21) ---------- */
+  --fx-ch-m:var(--text);            /* Curves: the master (RGB) curve */
+  --fx-ch-r:var(--p-label-red); --fx-ch-g:var(--p-label-green); --fx-ch-b:var(--p-label-blue); /* Curves: one colour per channel */
+  --fx-grid:var(--border);          /* the graph's quarter lines and diagonal */
+  --fx-hist:var(--surface-overlay); /* the layer's histogram behind the curve */
+  --fx-ramp-h:var(--p-z-20);        /* the Gradient Map ramp strip */
+  --fx-stop:12px;          /* one stop handle under the ramp */
+  --fx-hit:8px;                     /* how close (px) a press must be to a curve point */
 }

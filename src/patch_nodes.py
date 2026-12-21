@@ -6,6 +6,10 @@ cjs=rep(cjs,"{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}","{const e=fx
 _k=cjs.rindex('\n}')
 cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'effectnodes.js')).read()+cjs[_k:]
 ccss+='\n'+open(os.path.join(HERE,'effectnodes.css')).read()
+# colour effects (Magnus 2026-12-21): Curves, Gradient Map, Map Range + their widgets, after the nodes (they add node types)
+_k=cjs.rindex('\n}')
+cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'fxcolor.js')).read()+cjs[_k:]
+ccss+='\n'+open(os.path.join(HERE,'fxcolor.css')).read()
 # the Nodes editor type (layouts): icon WorkflowSquare01, and a way to show it from the canvas script
 ljs=rep(ljs,"const EDITORS = ['viewer','properties','timeline','media'];","const EDITORS = ['viewer','properties','timeline','media','nodes'];")
 ljs=ljs.replace("Shift+F1–F4","Shift+F1–F5").replace("Shift F1 – F4","Shift F1 – F5")

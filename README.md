@@ -17,3 +17,11 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Keys belong to the panel type and act on the selection in the panel under the pointer.
 - Every action is a command in `COMMANDS` (with `panels` where it fits), so search finds it, greys it elsewhere and shows its key.
 - Never add a key without Magnus approving it. When you build something new, follow this system, add its entry to `KEYMAP`, and tell Magnus which keys and commands you added.
+
+## Effects (rule for every agent)
+
+- No presets. Search lists only effects that are built. Every effect: own params, then Mix (`amount`) + Blend from the shared shell.
+- Black = 0, white = 1 (display values) everywhere, like Blender, so image data can drive values in nodes.
+- Direct manipulation: click a graph / ramp to add a point / stop, drag it, drag it off to remove it; the picked one shows small typed fields. Plain numbers stay normal fields (keyable, exposable in Effect Nodes).
+- An effect = `EFFECTS[id]` (params) + `RENDERERS[id]` (GPU pass, then `pass('shell',…)`) + `NODE_TYPES[id]` + a `nodes.add_<id>` command + icons in `gen_cmdicons.js`. A control type that needs the whole row returns `wide:true`. Blur and others that reach past the layer add `FX_GROW[id]`.
+- Built: Gaussian Blur (canvas.html), Effect Nodes (effectnodes.js), Curves, Gradient Map, Map Range (fxcolor.js).
