@@ -84,7 +84,7 @@ var KEYMAP=[
   {verb:'Rulers',k:'Ctrl+R',do:{viewer:'Rulers'}},
 ];
 // mouse (approved, shown under the keys in Settings)
-var KM_MOUSE=[['Wheel','Zoom'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click clip','Open its keyed values'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Ctrl+double-click clip','Open every value group'],['Right-click during an operation','Cancel it']];
+var KM_MOUSE=[['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click clip','Open its keyed values'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Ctrl+double-click clip','Open every value group'],['Right-click during an operation','Cancel it']];
 var kmParts=s=>s.split('+').flatMap(x=>/^Num /.test(x)?[x]:x.split(' ')).filter(Boolean);
 var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
 // ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------
