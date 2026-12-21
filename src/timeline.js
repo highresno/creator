@@ -72,6 +72,12 @@ function tlParseTime(t){t=String(t).trim().toLowerCase().replace(',','.');const 
   if((m=t.match(/^(?:(\d+(?:\.\d+)?)h)?\s*(?:(\d+(?:\.\d+)?)m)?\s*(?:(\d+(?:\.\d+)?)s)?\s*(?:(\d+)f)?$/))&&(m[1]||m[2]||m[3]||m[4]))return Math.round(((n(m[1]||0)*60+n(m[2]||0))*60+n(m[3]||0))*r+n(m[4]||0));
   const p=t.split(':');if(p.length>=2&&p.length<=4&&p.every(x=>/^\d+(\.\d+)?$/.test(x))){const v=p.map(n);if(p.length===4)return Math.round(((v[0]*60+v[1])*60+v[2])*r+v[3]);if(p.length===3)return Math.round(((v[0]*60+v[1])*60+v[2])*r);return Math.round((v[0]*60+v[1])*r)}
   return null}
+// typed time with maths (Magnus): every time field (playhead frame, Start, End) takes frames, 2s, 1m30s, 1:30, timecode,
+// and sums of them ("2s+10", "1:00-12f"); starting with + * / works on the current value ("+2s", "*2")
+function tlTimeIn(raw,cur){let t=String(raw).trim().toLowerCase().replace(/,/g,'.');if(!t)return null;const d=tlParseTime(t);if(d!=null)return d;
+  if(/^[+*/]/.test(t))t=cur+t;
+  t=t.replace(/\d+(?::\d+(?:\.\d+)?){1,3}|(?:\d+(?:\.\d+)?[hms]\s*)+(?:\d+f)?|\d+(?:\.\d+)?f/g,m=>{const v=tlParseTime(m.trim());return v==null?'NaN':'('+v+')'});
+  if(!/^[\d.\s+\-*/()]+$/.test(t))return null;try{const v=Function('return ('+t+')')();return isFinite(v)?Math.round(v):null}catch(_){return null}}
 function tc(f){const r=Math.round(comp.fps),neg=f<0;f=Math.abs(f);const s=Math.floor(f/r),ff=f-s*r,p=n=>String(n).padStart(2,'0');
   return (neg?'-':'')+`${p(Math.floor(s/3600))}:${p(Math.floor(s/60)%60)}:${p(s%60)}:${p(ff)}`}
 function setT(f,seek=true){f=Math.max(0,Math.round(f));if(f===T&&seek)return;T=f;
@@ -611,7 +617,7 @@ function tlSoloFrame(){const want=new Set();if(tlSolo){const a=tlHost.closest('.
       if(moved)return;fi.classList.add('edit');fi.contentEditable='true';fi.focus();document.getSelection().selectAllChildren(fi)};
     fi.addEventListener('pointermove',mvh);fi.addEventListener('pointerup',up)});
   const done=ok=>{if(!fi.classList.contains('edit'))return;fi.classList.remove('edit');fi.contentEditable='false';
-    const v=parseFloat(fi.textContent);if(ok&&isFinite(v))setT(v);fi.textContent=String(T)};
+    const v=tlTimeIn(fi.textContent,T);if(ok&&v!=null)setT(v);fi.textContent=String(T)};
   fi.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
   fi.addEventListener('blur',()=>done(true))}
 qIn.addEventListener('input',()=>{tlQ=qIn.value;tlRender(true)});
@@ -638,7 +644,7 @@ for(const f of rangeEls){const k=f.dataset.k,b=f.querySelector('b');
       f.classList.add('edit');b.contentEditable='true';b.focus();document.getSelection().selectAllChildren(b)};
     f.addEventListener('pointermove',mvh);f.addEventListener('pointerup',up)});
   const done=ok=>{if(!f.classList.contains('edit'))return;f.classList.remove('edit');b.contentEditable='false';
-    const from={rs:comp.rs,re:comp.re},raw=b.textContent,pv=tlParseTime(raw),v=pv==null?NaN:(k==='re'&&/[a-z:]/i.test(raw.replace(/f\s*$/i,''))?pv-1:pv);if(ok&&isFinite(v)){setV(v);pushUndo(comp,from,{rs:comp.rs,re:comp.re},k==='rs'?'start':'end')}b.textContent=String(comp[k])};
+    const from={rs:comp.rs,re:comp.re},raw=b.textContent,pv=tlTimeIn(raw,comp[k]),v=pv==null?NaN:(k==='re'&&/[a-z:]/i.test(raw.replace(/f\s*$/i,''))?pv-1:pv);if(ok&&isFinite(v)){setV(v);pushUndo(comp,from,{rs:comp.rs,re:comp.re},k==='rs'?'start':'end')}b.textContent=String(comp[k])};
   b.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
   b.addEventListener('blur',()=>done(true))}
 
