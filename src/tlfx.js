@@ -43,5 +43,3 @@ function tlFxRow(L,g,y,several,tr){
     x.addEventListener('click',ev=>ev.stopPropagation());x.addEventListener('dblclick',ev=>ev.stopPropagation());
     x.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();tlFxOpen(L,uid);const f=findFx(uid);if(f)effectMenu(f,ev.clientX,ev.clientY)})}
 }
-// search is god (Magnus): the same toggle as a command
-if(typeof COMMANDS!=='undefined')COMMANDS.push({id:'timeline.show_effects',name:'Show effects',kbd:'E',aliases:['effects','fx','stack','show effects','e'],run:()=>tlFxToggle(),checked:()=>!!(sel&&sel.fxShow)});

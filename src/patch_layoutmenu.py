@@ -109,7 +109,7 @@ lcss+="""
 """
 # ---------- timeline editor (timeline.js / timeline.css), lives in the canvas script so it shares layers, sel and undo
 _k=cjs.rindex('\n}')
-cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'timeline.js')).read()+'\n'+open(os.path.join(HERE,'layerops.js')).read()+'\n'+open(os.path.join(HERE,'tltools.js')).read()+'\n'+open(os.path.join(HERE,'tlfx.js')).read()+'\n'+open(os.path.join(HERE,'mediadrop.js')).read()+'\n'+open(os.path.join(HERE,'viewerhead.js')).read()+'\n'+open(os.path.join(HERE,'persist.js')).read()+cjs[_k:]
+cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'timeline.js')).read()+'\n'+open(os.path.join(HERE,'layerops.js')).read()+'\n'+open(os.path.join(HERE,'tltools.js')).read()+'\n'+open(os.path.join(HERE,'tlfx.js')).read()+'\n'+open(os.path.join(HERE,'tlrows.js')).read()+'\n'+open(os.path.join(HERE,'panelsearch.js')).read()+'\n'+open(os.path.join(HERE,'mediadrop.js')).read()+'\n'+open(os.path.join(HERE,'viewerhead.js')).read()+'\n'+open(os.path.join(HERE,'persist.js')).read()+cjs[_k:]
 ccss+='\n'+open(os.path.join(HERE,'timeline.css')).read()+'\n'+open(os.path.join(HERE,'tlfx.css')).read()
 _k=cjs.rindex('\n}')
 cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'settings.js')).read()+cjs[_k:]

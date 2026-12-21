@@ -13,4 +13,8 @@
 .tl-row.sub.fxr.off .tl-fxl{opacity:var(--stack-off-opacity)}
 .tl-row.sub.fxr.act .tl-fxl{background:color-mix(in srgb,var(--lc,var(--accent)) var(--label-edge),var(--surface-overlay))}
 .tl-name.sub.fxr .tl-fxn .tl-fxt{font-style:normal;color:var(--text-muted);padding-left:var(--space-2)}
-.tl-name.sub[data-g^="fx."]>.tl-pc{padding-left:var(--stack-indent)} /* an effect's keyframe rows sit under its row */
+.tl-name.sub.in>.tl-pc{padding-left:var(--stack-indent)} /* values under an open group header sit indented (tlrows.js) */
+/* group headers (Ctrl+double-click a clip): chevron turns when the group is open */
+.tl-name.sub.grp .tl-chev{display:grid;place-items:center;color:var(--text-muted);flex:none;transition:transform var(--duration-micro)}
+.tl-name.sub.grp .tl-chev svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
+.tl-name.sub.grp.exp .tl-chev{transform:rotate(90deg)}
