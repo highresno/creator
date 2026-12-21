@@ -7,7 +7,7 @@ cjs=rep(cjs,"function localToWorld(L,u,v){\n  const c=Math.cos(L.rot*D2R),s=Math
 "function localToParent(L,u,v){\n  const c=Math.cos(L.rot*D2R),s=Math.sin(L.rot*D2R),x=(u-L.ax)*L.sx,y=(v-L.ay)*L.sy;\n  return[L.px+x*c-y*s,L.py+x*s+y*c];\n}\nfunction localToWorld(L,u,v){const [x,y]=localToParent(L,u,v);return lyReady?lyToWorld(L,x,y):[x,y]}")
 cjs=rep(cjs,"function unrotate(L,wx,wy,t=L){","function unrotate(L,wx,wy,t=L){if(lyReady)[wx,wy]=lyFromWorld(L,wx,wy);")
 cjs=rep(cjs,"function setAnchorKeep(L,u,v){const [wx,wy]=localToWorld(L,u,v);","function setAnchorKeep(L,u,v){const [wx,wy]=localToParent(L,u,v);")
-cjs=rep(cjs,"scr([sel.px,sel.py])","scr(localToWorld(sel,sel.ax,sel.ay))",2)
+cjs=rep(cjs,"scr([sel.px,sel.py])","scr(localToWorld(sel,sel.ax,sel.ay))",1)
 cjs=rep(cjs,"    L.px=Math.round(nx);L.py=Math.round(ny);\n    for(const o of mv.others){o.L.px=o.start.px+(L.px-t.px);o.L.py=o.start.py+(L.py-t.py)} // G moves every selected layer",
 "    {const dW=[nx-t.px,ny-t.py],d=lyDelta(L,dW);L.px=Math.round(t.px+d[0]);L.py=Math.round(t.py+d[1]); // a child moves in its parent's space\n    for(const o of mv.others){const e2=lyDelta(o.L,dW);o.L.px=Math.round(o.start.px+e2[0]);o.L.py=Math.round(o.start.py+e2[1])}} // G moves every selected layer")
 cjs=rep(cjs,"    let a=(Math.atan2(wy-t.py,wx-t.px)-Math.atan2(mv.wy-t.py,mv.wx-t.px))/D2R;","    const aw=lyToWorld(L,t.px,t.py);let a=(Math.atan2(wy-aw[1],wx-aw[0])-Math.atan2(mv.wy-aw[1],mv.wx-aw[0]))/D2R;")

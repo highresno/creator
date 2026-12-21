@@ -547,7 +547,7 @@ function hex(v){v=v.trim();const n=parseInt(v.slice(1),16);return[(n>>16&255)/25
 function readTheme(){
   const cs=getComputedStyle(document.documentElement),v=n=>cs.getPropertyValue(n).trim();
   col={board:hex(v('--bg')),ca:hex(v('--checker-a')),cb:hex(v('--checker-b')),dot:hex(v('--canvas-dot')),
-       edge:v('--comp-edge'),halo:v('--overlay-halo'),line:v('--overlay-line'),dim:v('--frame-dim'),bgCss:v('--bg'),surfaceCss:v('--surface'),borderCss:v('--border'),accent:v('--accent'),sel:v('--selection'),muted:v('--text-muted'),onAccent:v('--on-accent')};
+       edge:v('--comp-edge'),halo:v('--overlay-halo'),line:v('--overlay-line'),dim:v('--frame-dim'),bgCss:v('--bg'),surfaceCss:v('--surface'),borderCss:v('--border'),accent:v('--accent'),sel:v('--selection'),muted:v('--text-muted'),onAccent:v('--on-accent'),ghostFill:v('--ghost-fill'),ghostLine:v('--ghost-line'),tint:v('--accent-tint'),floating:v('--floating'),text:v('--text'),mono:v('--font-mono'),textSm:parseFloat(v('--text-sm'))||12};
   dirty=true;
 }
 
@@ -589,7 +589,10 @@ function gizmoAt(sx,sy){
   const hs=HANDLES(sel).map(([u,v])=>scr(localToWorld(sel,u,v)));
   const r=7*dpr,rr=24*dpr;
   { const [ax,ay]=scr([sel.px,sel.py]);if(Math.hypot(sx-ax,sy-ay)<=r+2*dpr)return{op:'anchor',at:[ax,ay]} }
-  for(let i=0;i<8;i++)if(Math.hypot(sx-hs[i][0],sy-hs[i][1])<=r)return{op:'scale',handle:i,at:hs[i]};
+  for(let i=0;i<4;i++)if(Math.hypot(sx-hs[i][0],sy-hs[i][1])<=r)return{op:'scale',handle:i,at:hs[i]};
+  // gizmo Pro (Magnus 2026-12-21): the whole edge is the edge handle, the pill only marks it
+  for(let i=0;i<4;i++){const a=hs[i],b=hs[(i+1)%4],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((sx-a[0])*dx+(sy-a[1])*dy)/(dx*dx+dy*dy||1)));
+    if(Math.hypot(sx-a[0]-t*dx,sy-a[1]-t*dy)<=5*dpr)return{op:'scale',handle:4+i,at:hs[4+i]}}
   const [wx,wy]=toWorld(c,sx,sy);
   if(!inside(sel,wx,wy))for(let i=0;i<4;i++)if(Math.hypot(sx-hs[i][0],sy-hs[i][1])<=rr)return{op:'rotate',handle:i,at:hs[i]};
   return null;
@@ -754,6 +757,53 @@ function draw(now){
 }
 // comp edge, hover and selection boxes, snap guides: crisp 1 px lines on a 2D layer above the GL canvas
 let clean=false; // Tab: no overlays at all
+// ---------- gizmo "Pro" (Magnus picked it from gizmo-v1, 2026-12-21) ----------
+// L-shaped corners, pills on the edges, the anchor with the layer's own X and Y axes; while transforming a ghost of the
+// start box (shared ghost style), a sweep around the anchor while rotating, and the value next to the pointer.
+function drawGizmoPro(c,ox,oy,scr,lw){
+  const L=sel,d=dpr,cs=cornersOf(L).map(scr),adrag=drag&&drag.kind==='anchor',busy=mv||adrag,start=mv&&mv.L===L?mv.start:adrag?drag.from:null;
+  const halo=(path,w,color,hw=2)=>{oc.save();path();oc.lineJoin='round';oc.lineCap='round';oc.lineWidth=(w+hw)*d;oc.strokeStyle=col.halo;oc.stroke();oc.lineWidth=w*d;oc.strokeStyle=color;oc.stroke();oc.restore()};
+  const poly=(p,close=true)=>()=>{oc.beginPath();p.forEach(([x,y],i)=>i?oc.lineTo(x,y):oc.moveTo(x,y));if(close)oc.closePath()};
+  const hot=(op,i)=>mv?mv.op===op&&mv.handle===i:gizHot&&gizHot.op===op&&gizHot.handle===i;
+  if(start){ // ghost of where the layer was
+    const g=cornersOf({...L,...start}).map(scr);oc.save();poly(g)();oc.fillStyle=col.ghostFill;oc.fill();oc.setLineDash([4*d,4*d]);oc.lineWidth=lw;oc.strokeStyle=col.ghostLine;oc.stroke();oc.restore()}
+  halo(poly(cs.map(([x,y])=>[Math.round(x)+.5,Math.round(y)+.5])),1,col.sel,1.5);
+  if((!mv||mv.op!=='move')&&!adrag){
+    for(let i=0;i<4;i++){const p=cs[i],n=cs[(i+1)%4],m=[(p[0]+n[0])/2,(p[1]+n[1])/2],h=hot('scale',4+i);
+      oc.save();oc.translate(m[0],m[1]);oc.rotate(Math.atan2(n[1]-p[1],n[0]-p[0]));oc.beginPath();oc.roundRect(-9*d,-3*d,18*d,6*d,3*d);
+      oc.lineWidth=2*d;oc.strokeStyle=col.halo;oc.stroke();oc.fillStyle=h?col.line:col.sel;oc.fill();oc.restore()}
+    for(let i=0;i<4;i++){const p=cs[i],n=cs[(i+1)%4],q=cs[(i+3)%4],k=11*d,h=hot('scale',i),
+      d1=[n[0]-p[0],n[1]-p[1]],l1=Math.hypot(...d1)||1,d2=[q[0]-p[0],q[1]-p[1]],l2=Math.hypot(...d2)||1;
+      halo(poly([[p[0]+d1[0]/l1*k,p[1]+d1[1]/l1*k],p,[p[0]+d2[0]/l2*k,p[1]+d2[1]/l2*k]],false),3.5,h?col.line:col.sel)}
+    if(!busy&&gizHot&&gizHot.op==='rotate'){ // a short double arrow around the corner that will rotate
+      const i=gizHot.handle,p=cs[i],m=cs.reduce((a,q)=>[a[0]+q[0]/4,a[1]+q[1]/4],[0,0]),o=Math.atan2(p[1]-m[1],p[0]-m[0]),r=20*d,a0=o-.7,a1=o+.7;
+      halo(()=>{oc.beginPath();oc.arc(p[0],p[1],r,a0,a1);for(const [a,s] of[[a0,-1],[a1,1]]){const x=p[0]+Math.cos(a)*r,y=p[1]+Math.sin(a)*r,t=a+s*Math.PI/2,k=4.5*d;
+        oc.moveTo(x+Math.cos(t+2.5)*k,y+Math.sin(t+2.5)*k);oc.lineTo(x,y);oc.lineTo(x+Math.cos(t-2.5)*k,y+Math.sin(t-2.5)*k)}},2,col.sel)}
+  }
+  const aw=localToWorld(L,L.ax,L.ay),a=scr(aw); // anchor in the world (through any parent)
+  if(mv&&mv.op==='rotate'&&mv.L===L){ // sweep from where the rotation began
+    const t=mv.start,a0=Math.atan2(mv.wy-aw[1],mv.wx-aw[0]),a1=a0+(L.rot-t.rot)*Math.PI/180,r=96*d,ccw=a1<a0;
+    oc.save();oc.beginPath();oc.moveTo(a[0],a[1]);oc.arc(a[0],a[1],r,a0,a1,ccw);oc.closePath();oc.fillStyle=col.tint;oc.fill();oc.restore();
+    halo(()=>{oc.beginPath();oc.arc(a[0],a[1],r,a0,a1,ccw)},1.5,col.sel);
+    oc.save();oc.setLineDash([3*d,3*d]);halo(()=>{oc.beginPath();oc.moveTo(a[0],a[1]);oc.lineTo(a[0]+Math.cos(a0)*r,a[1]+Math.sin(a0)*r)},1,col.line);oc.restore();
+    halo(()=>{oc.beginPath();oc.moveTo(a[0],a[1]);oc.lineTo(a[0]+Math.cos(a1)*(r+10*d),a[1]+Math.sin(a1)*(r+10*d))},1.5,col.sel)}
+  if(adrag){ // the 9 points the anchor can snap to (Ctrl)
+    for(const [u,v] of[[0,0],[L.w/2,0],[L.w,0],[0,L.h/2],[L.w/2,L.h/2],[L.w,L.h/2],[0,L.h],[L.w/2,L.h],[L.w,L.h]]){
+      const [x,y]=scr(localToWorld(L,u,v));oc.beginPath();oc.arc(x,y,2.5*d,0,Math.PI*2);oc.fillStyle=col.halo;oc.fill();oc.lineWidth=lw;oc.strokeStyle=col.sel;oc.stroke()}}
+  // anchor: ring plus the layer's own X (accent) and Y (light) axes
+  const ux=scr(localToWorld(L,L.ax+1,L.ay)),uy=scr(localToWorld(L,L.ax,L.ay+1)),dir=q=>{const x=q[0]-a[0],y=q[1]-a[1],l=Math.hypot(x,y)||1;return[x/l,y/l]},k=26*d;
+  for(const [v,colr] of[[dir(ux),col.sel],[dir(uy),col.line]])halo(()=>{oc.beginPath();oc.moveTo(a[0]+v[0]*7*d,a[1]+v[1]*7*d);const e=[a[0]+v[0]*k,a[1]+v[1]*k],t=Math.atan2(v[1],v[0]);
+    oc.lineTo(...e);oc.moveTo(e[0]+Math.cos(t+2.6)*5*d,e[1]+Math.sin(t+2.6)*5*d);oc.lineTo(...e);oc.lineTo(e[0]+Math.cos(t-2.6)*5*d,e[1]+Math.sin(t-2.6)*5*d)},1.5,colr);
+  const big=adrag;oc.beginPath();oc.arc(a[0],a[1],(big?7:5)*d,0,Math.PI*2);oc.lineWidth=3.5*d;oc.strokeStyle=col.halo;oc.stroke();oc.fillStyle=col.halo;oc.fill();oc.lineWidth=1.5*d;oc.strokeStyle=col.sel;oc.stroke();
+  oc.beginPath();oc.arc(a[0],a[1],1.6*d,0,Math.PI*2);oc.fillStyle=(adrag&&drag.snapped)?col.line:col.sel;oc.fill();
+  // the value next to the pointer while transforming
+  if(busy&&start&&mouse){const f=(n,k)=>(Math.round(n*10**k)/10**k).toFixed(k),op=adrag?'anchor':mv.op;
+    const txt=op==='move'?`Δ ${f(L.px-start.px,0)}, ${f(L.py-start.py,0)} px`:op==='rotate'?`${f(L.rot,1)}°  (Δ ${f(L.rot-start.rot,1)}°)`:
+      op==='anchor'?`${f(L.ax,0)}, ${f(L.ay,0)} px`:`${f(L.sx*100,1)} %  ${f(L.sy*100,1)} %`;
+    oc.save();oc.font=`500 ${col.textSm*d}px ${col.mono}`;const w=oc.measureText(txt).width+14*d,h=22*d,x=mouse[0]+18*d,y=mouse[1]+18*d;
+    oc.beginPath();oc.roundRect(x,y,w,h,6*d);oc.fillStyle=col.floating;oc.fill();oc.lineWidth=lw;oc.strokeStyle=col.borderCss;oc.stroke();
+    oc.fillStyle=col.text;oc.textBaseline='middle';oc.fillText(txt,x+7*d,y+h/2+.5);oc.restore()}
+}
 function drawOverlay(c,ox,oy){
   oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,W,H);if(clean)return;
   const lw=Math.max(1,Math.round(dpr));oc.lineWidth=lw;
@@ -769,25 +819,7 @@ function drawOverlay(c,ox,oy){
     oc.restore()}
   if(S.outlines)for(const L of selSet)if(L!==sel){oc.strokeStyle=col.sel;poly(L)}
   if(sel&&S.outlines){
-    oc.strokeStyle=col.sel;poly(sel);
-    // anchor point: accent ring + cross on a dark halo, so it reads on any image
-    const [mx0,my0]=scr([sel.px,sel.py]),mx=Math.round(mx0)+.5,my=Math.round(my0)+.5,k=9*dpr;
-    const adrag=drag&&drag.kind==='anchor';
-    if(adrag){ // the 9 points it can snap to (Ctrl)
-      for(const [u,v] of[[0,0],[sel.w/2,0],[sel.w,0],[0,sel.h/2],[sel.w/2,sel.h/2],[sel.w,sel.h/2],[0,sel.h],[sel.w/2,sel.h],[sel.w,sel.h]]){
-        const [x,y]=scr(localToWorld(sel,u,v));oc.beginPath();oc.arc(Math.round(x)+.5,Math.round(y)+.5,3*dpr,0,Math.PI*2);
-        oc.fillStyle=col.halo;oc.fill();oc.lineWidth=lw;oc.strokeStyle=col.sel;oc.stroke()}
-    }
-    const anc=()=>{oc.beginPath();oc.arc(mx,my,k*.5,0,Math.PI*2);oc.moveTo(mx-k,my);oc.lineTo(mx-k*.5,my);oc.moveTo(mx+k*.5,my);oc.lineTo(mx+k,my);
-      oc.moveTo(mx,my-k);oc.lineTo(mx,my-k*.5);oc.moveTo(mx,my+k*.5);oc.lineTo(mx,my+k);oc.moveTo(mx+1.5*dpr,my);oc.arc(mx,my,1.5*dpr,0,Math.PI*2)};
-    oc.save();anc();oc.lineWidth=lw*3.5;oc.strokeStyle=col.halo;oc.stroke();oc.restore();
-    oc.save();anc();oc.lineWidth=lw*1.5;oc.strokeStyle=col.sel;oc.stroke();oc.restore();
-    if(adrag&&drag.snapped){oc.save();oc.beginPath();oc.arc(mx,my,k*.5,0,Math.PI*2);oc.fillStyle=col.sel;oc.fill();oc.restore()}
-    if((!mv||mv.op!=='move')&&!adrag){ // scale handles (hidden while the anchor is dragged: its snap points show instead): small squares, filled with the board colour
-      const hs=4*dpr;oc.fillStyle=col.bgCss;
-      for(const [u,v] of HANDLES(sel)){const [x,y]=scr(localToWorld(sel,u,v)),X=Math.round(x),Y=Math.round(y);
-        oc.fillRect(X-hs,Y-hs,hs*2,hs*2);oc.strokeRect(X-hs+.5,Y-hs+.5,hs*2-1,hs*2-1)}
-    }
+    drawGizmoPro(c,ox,oy,scr,lw);
   }
   if(guides.length){
     oc.strokeStyle=col.accent;oc.setLineDash([4*dpr,4*dpr]);
@@ -957,6 +989,7 @@ function rotCursor(a){ // a = degrees from the layer's centre to the pointer; co
   return ROT_CUR[a]=`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate('+a+' 12 12)"><g stroke="'+ink+'" stroke-width="4">'+ROT_PATHS+'</g><g stroke="'+lt+'">'+ROT_PATHS+'</g></g></svg>')}") 12 12, crosshair`;
 }
 function setGizmoCursor(g){
+  if((gizHot&&gizHot.op)!==(g&&g.op)||(gizHot&&gizHot.handle)!==(g&&g.handle))dirty=true;gizHot=g;
   toolOp=g?g.op:null;updToolBox();
   if(!g||spaceDown||g.op==='anchor'){cv.style.cursor='';return}
   const c=shown(performance.now()),[ox,oy]=originOf(c),[cx,cy]=localToWorld(sel,sel.w/2,sel.h/2),mx=ox+cx*c.zoom,my=oy+cy*c.zoom;
@@ -971,7 +1004,7 @@ const TOOL_ICONS={
   rotate:'<path d="M3 12C3 16.971 7.029 21 12 21C16.971 21 21 16.971 21 12C21 7.029 16.971 3 12 3C8.793 3 5.977 4.678 4.383 7.203M3.293 3.001L3.466 5.055C3.59 6.534 3.652 7.273 4.134 7.689C4.616 8.105 5.327 8.032 6.749 7.886L8.793 7.676"/>',
   anchor:'<circle cx="12" cy="12" r="10"/><path d="M12 2V5M12 19V22M22 12H19M5 12H2M12 10V14M14 12H10"/>'
 };
-let toolOp=null,ptr=null,btnDown=false,shownIcon='';
+let gizHot=null,toolOp=null,ptr=null,btnDown=false,shownIcon='';
 function updToolBox(){
   const b=$('toolbox');
   const op=mv?mv.op:(drag&&drag.kind==='anchor')?'anchor':toolOp||'move';
