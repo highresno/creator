@@ -12,7 +12,7 @@
 .plrow.sel{background:var(--accent-tint)}
 .plrow.sel .plname,.plrow.sel .plico{color:var(--accent)}
 .plrow.off>:not(.pleye){opacity:var(--stack-off-opacity)}
-.plrow[data-key="transform"]{margin-bottom:var(--space-1)}
+.pldiv{height:var(--hairline);background:var(--border-control);margin:var(--space-1) 0} /* above: the fixed section (Layer, Transform); below: the effects */
 .plico{display:grid;place-items:center;color:var(--text-muted);flex:none}
 .plico svg{width:var(--icon);height:var(--icon)}
 .plname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

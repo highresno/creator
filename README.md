@@ -18,6 +18,16 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Every action is a command in `COMMANDS` (with `panels` where it fits), so search finds it, greys it elsewhere and shows its key.
 - Never add a key without Magnus approving it. When you build something new, follow this system, add its entry to `KEYMAP`, and tell Magnus which keys and commands you added.
 
+## Sorting a list: one component (rule for every agent)
+
+`sortDrag(ev, o)` in `src/reorder.js` (look: `reorder.css`) is the only way a list is reordered. Never use HTML5 drag for it.
+
+- The whole row is the handle (not its value fields or buttons). It lifts after 4 px, follows the pointer, the others slide aside, a dashed ghost shows the landing place. A row gives way when half of it is covered.
+- Right-click or Esc puts everything back; other keys do nothing during the drag. One drag = one undo step. Lists scroll near their edges. Picked rows travel together (`moved`).
+- A fixed row is simply not in `items()`: it can't be dragged and nothing lands above it (Layer, Transform, Text).
+- `sortApply(list, keyOf, order)` puts the new order back; `out` = a second drop place (an input dropped on the node canvas).
+- Used by: effects in Properties, effect rows and tracks in the timeline, Effect Nodes inputs. Speed = token `--sort-ms`. Test: `tests/wsort.js`.
+
 ## Effects (rule for every agent)
 
 - No presets. Search lists only effects that are built. Every effect: own params, then Mix (`amount`) + Blend from the shared shell.

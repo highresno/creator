@@ -82,13 +82,28 @@ function tlGrpRow(L,g,y,several,tr){
   tracks.append(sr);
   for(const x of [sn,sr]){
     x.addEventListener('pointerdown',ev=>{if(ev.button===0)ev.stopPropagation()});
-    x.addEventListener('mousedown',ev=>{if(ev.button!==0)return;ev.stopPropagation();if(tlLocked(L))return;if(!selSet.has(L))tlSelect(L);
-      exp?s.delete('exp:'+id):s.add('exp:'+id);if(e){L.view=e.uid;fxPress(e.uid)}tlRender(true)});
+    // press = open / close on release (so a drag never toggles it); drag an effect = sort the layer's effects (reorder.js)
+    const press=()=>{exp?s.delete('exp:'+id):s.add('exp:'+id);if(e){L.view=e.uid;fxPress(e.uid)}tlRender(true)};
+    x.addEventListener('mousedown',ev=>{if(ev.button===0)ev.stopPropagation()});
+    x.addEventListener('pointerdown',ev=>{if(ev.button!==0||tlLocked(L))return;if(!selSet.has(L))tlSelect(L);
+      if(!e||e.effect==='text'){press();return}
+      sortDrag(ev,{key:id,tap:press,items:()=>tlFxItems(L),box:()=>tlSortBox(()=>tlFxItems(L)),drop:order=>fxReorder(L,order.map(k=>k.slice(3)))})});
     x.addEventListener('click',ev=>ev.stopPropagation());x.addEventListener('dblclick',ev=>ev.stopPropagation());
     x.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();
       const close={label:'Close group',action:()=>tlRowClose(L,g)};
       if(e){L.view=e.uid;if(sel!==L)tlSelect(L);fxPick(e.uid,false);const f=findFx(e.uid);if(f){effectMenu(f,ev.clientX,ev.clientY);return}}
       openMenu(ev.clientX,ev.clientY,[close])})}
 }
+// the layer's effects as they stand in the timeline: a header with its open value rows, name column and lane together
+function tlFxItems(L){const out=new Map();
+  for(const n of [...names.children,...tracks.children]){if(n.dataset.uid!==L.uid||!n.dataset.g)continue;const g=n.dataset.g,G=g.startsWith('grp:')?tlGroups(L).find(q=>q.id===g.slice(4)):tlGroupOf(L,g);
+    if(!G||!G.e||G.e.effect==='text')continue;if(!out.has(G.id))out.set(G.id,{key:G.id,els:[]});out.get(G.id).els.push(n)}
+  return [...out.values()]}
+// the timeline's rows are placed, not scrolled: while sorting this moves them, and the view follows when it is done
+function tlSortBox(items){let v=0;const list=items(),r=names.getBoundingClientRect(),q=list.flatMap(x=>x.els.map(n=>n.getBoundingClientRect())),
+    lo=Math.min(0,...q.map(b=>b.top-r.top)),hi=Math.max(0,...q.map(b=>b.bottom-r.bottom));
+  return {getBoundingClientRect:()=>names.getBoundingClientRect(),get scrollTop(){return v},
+    set scrollTop(to){to=Math.max(lo,Math.min(hi,to));const d=v-to;v=to;for(const n of [...names.children,...tracks.children])if(n.matches('.tl-name,.tl-row,.sr-slot'))n.style.top=(parseFloat(n.style.top)||0)+d+'px'},
+    done(){if(v){tl.fit=false;tl.y0+=v/ry()}tlRender(true)}}}
 // the label of a value row: inside its group header only the value, alone "Effect · Value" for effect values
 function tlRowLabel(L,g,inG){if(!g.startsWith('fx.'))return KLABEL[g];const e=fxKInst(L,g);return (!inG&&e?fxName(e)+' · ':'')+KLABEL[g]}

@@ -21,7 +21,6 @@
 .tl-row{position:absolute;left:0;right:0;box-sizing:border-box;border-bottom:var(--hairline) solid var(--border);background:var(--surface)}
 .tl-row.empty,.tl-name.empty{background:transparent;border-bottom-color:var(--track-empty-line)}
 .tl-name.empty{color:var(--text-faint);opacity:var(--track-empty-opacity)}
-.tl-name.drop{outline:var(--hairline) solid var(--text-muted);outline-offset:calc(var(--hairline) * -1)}
 .tl-div{position:absolute;left:0;right:0;background:var(--border)}
 .tl-bar{position:absolute;top:calc(3px * var(--tl-z));bottom:calc(3px * var(--tl-z));overflow:visible;display:flex;align-items:center;background:var(--surface-raised);border:var(--hairline) solid var(--border-control);cursor:var(--cur-grab,grab)}
 .tl-bar[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),var(--surface-raised));border-color:color-mix(in srgb,var(--lc) var(--label-edge),var(--surface-raised))}

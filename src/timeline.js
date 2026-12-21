@@ -244,7 +244,7 @@ function tlDeleteKeys(){if(!tlKsel.size)return false;const by=new Map();
   const list=[];for(const [L,ks] of by){const from=stateOf(L);for(const [g,f] of ks)for(const gg of (g?[g]:Object.keys(L.keys||{})))delKey(L,gg,f);list.push({L,from,to:stateOf(L)})}
   tlKsel.clear();if(list.length)pushMulti(list,'delete keyframes');evalAll();tlRender(true);return true}
 const kid=(L,g,f)=>L.uid+'~'+(g||'')+'~'+f;
-let tlSig='',tlDrop=null,tlBoxEl=null; // tlDrop: V number highlighted while a track header is dragged
+let tlSig='',tlBoxEl=null;
 function place(e,top,h){e.style.top=wy2px(top)+'px';e.style.height=(h*ry())+'px'}
 function tlRender(force){
   if(!tlHost.isConnected||!tlHost.offsetParent)return;
@@ -253,7 +253,8 @@ function tlRender(force){
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
   rangeOk();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
-  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),tlQ,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,tlDrop,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
+  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),tlQ,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
+  if(srOn)return; // a list is being sorted: its rows must stay
   if(tlRenaming&&!force)return; // keep the track-name field while you type
   if(force||sig!==tlSig){tlSig=sig;
     tlHost.style.setProperty('--tl-z',ry());
@@ -280,7 +281,7 @@ function tlRender(force){
 function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe rows
   const matches=tlQuery(tlQ)?.names; // a search that names a layer greys every other clip (Magnus)
   const tr=n-1,on=onTrack(tr).filter(tlSoloOn),used=on.length>0;
-  const nm=el('div','tl-name'+(used?'':' empty')+(on.some(isSel)?' on':'')+(tlDrop===n?' drop':''));nm.dataset.track=tr;place(nm,top,RH);if(tlTrackColor(tr)){nm.classList.add('tc');nm.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
+  const nm=el('div','tl-name'+(used?'':' empty')+(on.some(isSel)?' on':''));nm.dataset.track=tr;place(nm,top,RH);if(tlTrackColor(tr)){nm.classList.add('tc');nm.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   const t=el('span','tl-tn');t.textContent=tlTrackName(tr);nm.append(t);if(used)nm.append(tlTrkBtns(tr));names.append(nm);
   const row=el('div','tl-row'+(used?'':' empty'));row.dataset.track=tr;place(row,top,RH);if(tlTrackColor(tr)){row.classList.add('tc');row.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   for(const L of on){
@@ -325,23 +326,23 @@ ruler.addEventListener('pointerdown',e=>{if(e.button)return;play(false);ruler.se
   ruler.addEventListener('pointermove',mvh);ruler.addEventListener('pointerup',up)});
 const cy2wy=cy=>px2wy(cy-tracks.getBoundingClientRect().top);
 function tlSelect(L){if(sel!==L||selSet.size!==1)selOnly(L)}
-// track header: click selects (the clip under the playhead, else the first); drag onto another V track = swap the two
+// track header: click selects (the clip under the playhead, else the first); drag = move the track, the others slide aside (reorder.js)
 names.addEventListener('pointerdown',e=>{const n=e.target.closest('.tl-name');if(!n||e.button||n.classList.contains('empty')&&!n.dataset.track)return;
   const add=e.ctrlKey||e.metaKey;
   if(n.classList.contains('sub')){const L=layers.find(x=>x.uid===n.dataset.uid);if(L)add?selToggle(L):selOnly(L);return}
   const tr=+n.dataset.track,on=onTrack(tr).filter(L=>!tlLocked(L));if(!on.length)return;
   {const act=on.find(inTime)||on[0];selList([...on.filter(L=>L!==act),act],add)} // click a track = all its clips, keyframes open
-  const y0=e.clientY;let moved=false;tl.fit=false;
-  names.setPointerCapture(e.pointerId);
-  const mvh=ev=>{if(!moved&&Math.abs(ev.clientY-y0)<4)return;moved=true;document.body.classList.add('tl-drag');
-    const v=vAt(cy2wy(ev.clientY));tlDrop=v>0?v:null};
-  const up=()=>{names.removeEventListener('pointermove',mvh);names.removeEventListener('pointerup',up);document.body.classList.remove('tl-drag');
-    const to=tlDrop;tlDrop=null;if(!moved||!to||to-1===tr){tlRender(true);return}
+  tl.fit=false;
+  // every visible track with its open rows, name column and lane together
+  const items=()=>{const out=new Map();for(const x of [...names.children,...tracks.children]){let k=x.dataset.track;
+      if(k==null){const L=x.dataset.uid&&layers.find(q=>q.uid===x.dataset.uid);if(!L)continue;k=L.track}
+      k=+k;if(!out.has(k))out.set(k,{key:k,els:[]});out.get(k).els.push(x)}
+    return [...out.values()].sort((p,q)=>q.key-p.key)};
+  sortDrag(e,{key:tr,items,box:()=>tlSortBox(items),drop:order=>{const was=[...order].sort((p,q)=>q-p),to=new Map(order.map((k,i)=>[k,was[i]])); // track -> its new number
     const snap=layers.map(L=>({L,from:snapT(L)}));
-    for(const L of layers){if(L.track===tr)L.track=to-1;else if(L.track===to-1)L.track=tr}
-    const tf=JSON.stringify(tlTrk),ta=tlTrk[tr],tb=tlTrk[to-1];delete tlTrk[tr];delete tlTrk[to-1];if(ta)tlTrk[to-1]=ta;if(tb)tlTrk[tr]=tb; // the name, colour and switches travel with the track
-    const u0=undo[undo.length-1];tlSort();pushMulti(snap.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),'swap tracks');if(undo[undo.length-1]!==u0)undo[undo.length-1].trk={from:tf,to:JSON.stringify(tlTrk)};dirty=true;tlRender(true)};
-  names.addEventListener('pointermove',mvh);names.addEventListener('pointerup',up)});
+    for(const L of layers)if(to.has(L.track))L.track=to.get(L.track);
+    const tf=JSON.stringify(tlTrk),old={...tlTrk};for(const k of to.keys())delete tlTrk[k];for(const [k,v] of to)if(old[k])tlTrk[v]=old[k]; // the name, colour and switches travel with the track
+    const u0=undo[undo.length-1];tlSort();pushMulti(snap.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),'move track');if(undo[undo.length-1]!==u0)undo[undo.length-1].trk={from:tf,to:JSON.stringify(tlTrk)};dirty=true;tlRender(true)}})});
 // clips and keys: click selects (Ctrl adds / removes); a drag ALWAYS draws a box (Magnus) that selects the clips and
 // keyframes it touches; G moves. Only a clip's ends still drag (trim, Ctrl snaps).
 tracks.addEventListener('pointerdown',e=>{

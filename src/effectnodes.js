@@ -223,12 +223,12 @@ function ngDraw(force){const t=ngTarget();const g=t&&t.g;
   for(const n of g.nodes){for(const k in n.inp)link(n.inp[k],n,'in',k);for(const k in n.vin)link(n.vin[k],n,'v',k)}
   ngSideDraw(g);if(g.id!==ngLastG&&ngView.clientWidth){ngLastG=g.id;requestAnimationFrame(ngFrame)}} // a graph shown for the first time is framed
 // the Inputs list (Properties order): drag to reorder, double-click renames, the field = the input's default, right-click = menu
-function ngSideDraw(g){g.inputs.forEach((x,i)=>{const r=el('div','ng-inrow');r.draggable=true;const nm=el('span','ng-inn');nm.textContent=x.name;r.append(nm);
+function ngSideDraw(g){g.inputs.forEach(x=>{const r=el('div','ng-inrow');r.dataset.id=x.id;const nm=el('span','ng-inn');nm.textContent=x.name;r.append(nm);
     if(x.type==='layer'){const s=el('span','ng-ins-src');s.textContent=x.mode==='source'?'Layer source':'Layer';r.append(s)}
     else if(x.type==='number'||x.type==='enum'||x.type==='bool'){const p=ngInpParam(x),ctx={p,label:x.name,get:()=>x.def,base:()=>x.p.default,set:v=>{x.def=v;dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
       commit:()=>{if(ctx._f){ngRecord(g,ctx._f,x.name);ctx._f=null}ngDraw(true);panelBuild()},change:v=>ngEdit(x.name,()=>{x.def=v}),reset:()=>ngEdit('reset '+x.name,()=>{x.def=x.p.default})};
       const c=CONTROLS[p.type](ctx);c.el.classList.add('ng-indef');c.el.addEventListener('pointerenter',()=>{hoverReset=ctx.reset});c.el.addEventListener('pointerleave',()=>{hoverReset=null});
-      c.update();live.push(c.update);r.append(c.el);r.draggable=false;nm.draggable=true;nm.addEventListener('dragstart',ev=>{ev.dataTransfer.setData('text/x-ng-in',String(i))})}
+      c.update();live.push(c.update);r.append(c.el)}
     nm.addEventListener('dblclick',()=>{const f=el('input','ng-ren');f.value=x.name;nm.replaceWith(f);f.focus();f.select();const done=ok=>{if(ok&&f.value.trim()&&f.value.trim()!==x.name)ngEdit('rename input',()=>{x.name=f.value.trim()});else ngDraw(true)};
       f.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')f.blur();if(ev.key==='Escape'){f.onblur=null;done(false)}});f.onblur=()=>done(true)});
     r.addEventListener('contextmenu',ev=>{ev.preventDefault();openMenu(ev.clientX,ev.clientY,[
@@ -238,8 +238,12 @@ function ngSideDraw(g){g.inputs.forEach((x,i)=>{const r=el('div','ng-inrow');r.d
         ngInputView(graph,x,(bounds.width/2-ngCam.x)/ngCam.z-56,(bounds.height/2-ngCam.y)/ngCam.z);
       })},
       {label:'Delete input',action:()=>ngEdit('delete input',g2=>ngInputDelete(g2,x.id))}])});
-    if(r.draggable)r.addEventListener('dragstart',ev=>{ev.dataTransfer.setData('text/x-ng-in',String(i))});r.addEventListener('dragover',ev=>ev.preventDefault());
-    r.addEventListener('drop',ev=>{ev.preventDefault();const from=+ev.dataTransfer.getData('text/x-ng-in');if(from===i||isNaN(from))return;ngEdit('reorder inputs',g2=>{const [m]=g2.inputs.splice(from,1);g2.inputs.splice(i,0,m)})});
+    // drag the row: sort the list, or carry it out onto the canvas = an input node there
+    r.addEventListener('pointerdown',ev=>{if(ev.target.closest('.ng-indef,input,button'))return;
+      sortDrag(ev,{key:x.id,items:()=>[...ngIns.children].filter(n=>n.dataset.id).map(n=>({key:n.dataset.id,els:[n]})),box:()=>ngIns.parentNode,
+        drop:order=>ngEdit('reorder inputs',g2=>{g2.inputs=sortApply(g2.inputs,q=>q.id,order)}),
+        out:{label:x.name,over:e2=>ngView.contains(document.elementFromPoint(e2.clientX,e2.clientY)),
+          drop:e2=>{const [wx,wy]=ngWorldAt(e2);ngEdit('place input',graph=>ngInputView(graph,graph.inputs.find(q=>q.id===x.id),wx-56,wy-24))}}})});
     ngIns.append(r)})}
 function ngInputDelete(g,id){for(const node of g.nodes)if(node.onlyInput===id)delete node.onlyInput;g.inputs=g.inputs.filter(x=>x.id!==id);for(const n of g.nodes){for(const k in n.vin)if(ngRef(n.vin[k])[1]===id)delete n.vin[k];for(const k in n.inp)if(ngRef(n.inp[k])[1]===id)delete n.inp[k]}}
 // expose a value = a new input (named and ranged after the value) on the Inputs node (made if there is none), linked to it
@@ -266,16 +270,6 @@ function ngNodeMenu(x,y,node){
   }
   openMenu(x,y,items);
 }
-ngView.addEventListener('dragover',event=>{
-  if(event.dataTransfer.types.includes('text/x-ng-in'))event.preventDefault();
-});
-ngView.addEventListener('drop',event=>{
-  const index=event.dataTransfer.getData('text/x-ng-in');
-  if(!index||!ngTarget()?.g.inputs[index])return;
-  event.preventDefault();
-  const [x,y]=ngWorldAt(event);
-  ngEdit('place input',graph=>ngInputView(graph,graph.inputs[index],x-56,y-24));
-});
 ngView.addEventListener('dblclick',event=>{
   if(event.target.closest('.ng-node,.ng-fhd')||!ngTarget())return;
   const point=ngWorldAt(event);
