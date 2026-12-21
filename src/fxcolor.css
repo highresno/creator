@@ -1,0 +1,25 @@
+/* colour effects (fxcolor.js): a graph or ramp takes the whole row, its picked point / stop shows small fields under it */
+.prow.pwide{display:block;height:auto;padding:var(--space-2)}
+.prow.pwide:hover{background:none}
+.prow.pwide>.plabel{display:none}
+.fxc,.fxr{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+.fxc-bar{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-h-sm)}
+.fxc-chips{display:flex;gap:var(--space-1);margin-right:auto}
+.fxc .fxc-chip{height:var(--control-h-sm);min-width:var(--control-h-sm);padding:0 var(--space-2);border-radius:var(--radius-control);color:var(--text-muted);font-size:var(--text-xs);background:var(--surface-raised);border:var(--hairline) solid transparent;position:relative}
+.fxc .fxc-chip:hover{color:var(--text)}
+.fxc .fxc-chip[aria-pressed=true]{color:var(--text);border-color:var(--accent)}
+.fxc-chip.fxc-r{color:var(--fx-ch-r)} .fxc-chip.fxc-g{color:var(--fx-ch-g)} .fxc-chip.fxc-b{color:var(--fx-ch-b)}
+.fxc-chip.mod::after{content:'';position:absolute;top:2px;right:2px;width:4px;height:4px;border-radius:var(--radius-pill);background:var(--key)}
+.fxc-graph{display:block;width:100%;aspect-ratio:1;background:var(--surface);border-radius:var(--radius-control);cursor:crosshair;touch-action:none}
+.fxc-num{display:flex;align-items:center;gap:var(--space-1);color:var(--text-muted);font-size:var(--text-xs)}
+.fxc-num input{width:40px;height:var(--control-h-sm);padding:0 var(--space-1);text-align:right;font-family:var(--num-font);font-size:var(--text-xs);color:var(--text);background:var(--surface-raised);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control)}
+.fxc-num input:disabled{color:var(--text-faint)}
+.fxr-strip{height:var(--fx-ramp-h);border-radius:var(--radius-control);border:var(--hairline) solid var(--border);cursor:copy;touch-action:none}
+.fxr-stops{position:relative;height:var(--fx-stop);margin:calc(var(--space-1) * -1) 0 0}
+.fxr .fxr-stop{position:absolute;top:0;width:var(--fx-stop);height:var(--fx-stop);margin-left:calc(var(--fx-stop) / -2);border-radius:var(--radius-key);border:var(--hairline) solid var(--text-muted);cursor:ew-resize;touch-action:none}
+.fxr-stop.sel{border-color:var(--accent);outline:var(--hairline) solid var(--accent)}
+.fxr-stop.gone{opacity:.3}
+.fxr .fxc-bar,.fxc-nums{justify-content:flex-end}
+.fxr .fxr-swatch{width:var(--control-h);height:var(--control-h-sm);border-radius:var(--radius-control);border:var(--hairline) solid var(--border-control)}
+.fxr-swatch:disabled{opacity:.3}
+.ng-node .prow.pwide{padding:var(--space-1) var(--space-2)}

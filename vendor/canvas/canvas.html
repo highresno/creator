@@ -1250,7 +1250,7 @@ function newInstance(effect){
 }
 function resetValues(inst){for(const p of paramsOf(inst.effect))inst.values[p.id]=EFFECTS[inst.effect].init?EFFECTS[inst.effect].init(p):JSON.parse(JSON.stringify(p.default))}
 const baseOf=(inst,p)=>p.default;
-const eq=(a,b)=>typeof a==='number'?Math.abs(a-b)<1e-6:a===b;
+const eq=(a,b)=>typeof a==='number'?Math.abs(a-b)<1e-6:a&&typeof a==='object'?JSON.stringify(a)===JSON.stringify(b):a===b;
 const isModified=inst=>paramsOf(inst.effect).some(p=>!eq(inst.values[p.id],baseOf(inst,p)));
 const findFx=uid=>sel&&sel.effects.find(e=>e.uid===uid);
 // panel changes use the canvas's undo stack: one drag or one click = one step
@@ -1513,7 +1513,8 @@ function makeRow(label,help,ctxs,o={}){
   let ctl=cs[0].el;
   if(cs.length>1){ctl=el('div','pair');cs.forEach(c=>{c.el.querySelector('.unit')?.remove();ctl.append(c.el)})}
   if(ctxs.length===1&&ctxs[0].p.type==='number')attachDrag(lab,ctxs[0],null);
-  row.append(lab,ctl); // no keyframe button (Magnus): a keyed value's field turns yellow instead; I keys it
+  row.append(lab,ctl);if(cs.some(c=>c.wide))row.classList.add('pwide'); // a graph / ramp takes the whole row
+  // no keyframe button (Magnus): a keyed value's field turns yellow instead; I keys it
   // Blender: hover a value and press Backspace to reset it. Over a pair's field = that field; over the row's name = the whole row
   const resetRow=o.resetAll||(()=>ctxs.forEach(c=>c.reset()));
   cs.forEach((c,i)=>c.el.addEventListener('pointerenter',()=>{hoverReset=ctxs[i].reset}));
