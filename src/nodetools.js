@@ -17,7 +17,6 @@ Object.assign(NODE_TYPES,{
 });
 Object.assign(LABELS,{'param.math_op':'Operation','param.math_a':'A','param.math_b':'B','param.math_clamp':'Clamp'});
 for(const o of NG_MATH_OPS)LABELS['enum.math_op.'+o]=o.replace('_',' ').replace(/^./,c=>c.toUpperCase());
-NG.forEach(ngMigrate); // older graphs (one exposed value each) -> inputs on an Inputs node
 // Blender's Math: on two numbers, or (an image in Image) per pixel on display values, black = 0, white = 1
 function ngMathVal(op,a,b,c){a=+a||0;b=+b||0;const f={add:a+b,subtract:a-b,multiply:a*b,divide:b?a/b:0,power:Math.pow(a,b),logarithm:a>0&&b>0&&b!==1?Math.log(a)/Math.log(b):0,
   sqrt:a>0?Math.sqrt(a):0,absolute:Math.abs(a),exponent:Math.exp(a),minimum:Math.min(a,b),maximum:Math.max(a,b),less_than:a<b?1:0,greater_than:a>b?1:0,sign:Math.sign(a),

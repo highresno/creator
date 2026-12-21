@@ -1,16 +1,18 @@
 // Layer edits from the right-click menu (Magnus 2026-12-20: "a proper dropdown with the usual things, like Duplicate").
 // They act on every selected layer. One undo step keeps the layer list before/after plus each changed layer's state.
-function layerClone(L, copyPlayback=true){const N={};for(const k in L)if(!['fxOut','fxBuf','fxKey','preview','video','tex','src','srcVer'].includes(k))N[k]=L[k];
-  N.uid='layer'+(layerN++);N.effects=JSON.parse(JSON.stringify(L.effects||[]));N.keys=L.keys?JSON.parse(JSON.stringify(L.keys)):null;N.drv=L.drv?JSON.parse(JSON.stringify(L.drv)):null;
+function layerClone(L, copyPlayback=true){const N=structuredClone(projLayer(L));
+  N.uid='layer'+(layerN++);
   N.tex=makeTex();
   if(copyPlayback){
     upload(N,L.src);
     if(L.video)copyVideo(N,L.video);
   }
   if(N.kind==='Solid')N.solidUp=null;return N}
-function pushStruct(before,selBefore,mods,label){
+function pushStruct(before,selBefore,mods,label,tracksBefore){
   const list=mods.filter(o=>JSON.stringify(o.from)!==JSON.stringify(o.to));
-  undo.push({L:null,struct:{from:before,to:[...layers],sel:{from:selBefore,to:[...selSet]}},multi:list,label});
+  const tracksAfter=tracksBefore && JSON.stringify(tlTrk);
+  const trk=tracksBefore!==tracksAfter?{from:tracksBefore,to:tracksAfter}:null;
+  undo.push({L:null,trk,struct:{from:before,to:[...layers],sel:{from:selBefore,to:[...selSet]}},multi:list,label});
   if(undo.length>300)undo.shift();redo.length=0}
 const layerTargets=()=>layers.filter(L=>selSet.has(L));
 const trackFree=(t,a,b,skip)=>!layers.some(o=>o!==skip&&o.track===t&&o.in<b&&a<o.out);
@@ -29,9 +31,16 @@ function layersTrim(end){const f=Math.round(T),list=[];
 function layersDelete(){const ts=layerTargets();if(!ts.length)return;const before=[...layers],sb=[...selSet],mods=[];
   for(const o of layers)if(!ts.includes(o)&&o.parent&&ts.some(L=>L.uid===o.parent)){const from=lyParState(o);lySetParent(o,null);o.parent=null;mods.push({L:o,from,to:lyParState(o)})} // children stay where they are (AE)
   for(const L of ts){L.video?.pause();layers.splice(layers.indexOf(L),1)}selList([]);pushStruct(before,sb,mods,ts.length>1?'delete layers':'delete layer');afterLayerEdit()}
+function renameLayer(L,name){
+  if(!name || name===L.name)return;
+  const from={name:L.name,nameOwn:L.nameOwn};
+  const to={name,nameOwn:true};
+  Object.assign(L,to);
+  pushMulti([{L,from,to}],'rename');
+  afterLayerEdit();
+}
 function layerRename(L){const f=el('input','field');f.value=L.name;f.setAttribute('aria-label','Name');
-  dialog('Rename',[f],[{label:'Cancel'},{label:'Rename',primary:true,run:()=>{const n=f.value.trim();if(!n||n===L.name)return;
-    undo.push({L,multi:[{L,from:{name:L.name},to:{name:n}}],label:'rename'});redo.length=0;L.name=n;L.nameOwn=true;afterLayerEdit()}}]);
+  dialog('Rename',[f],[{label:'Cancel'},{label:'Rename',primary:true,run:()=>renameLayer(L,f.value.trim())}]);
   requestAnimationFrame(()=>f.select())}
 function afterLayerEdit(){if(typeof T==='number')for(const L of layers)evalAnim(L,T);vidSync();panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
 function layerMenu(L,x,y,frame){

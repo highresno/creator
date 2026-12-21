@@ -9,9 +9,7 @@
 // Everything not driven by an input is edited inside the graph and applies to every layer that uses it.
 // Graphs are never deleted by themselves (only by hand in the dropdown). Saved in this browser like the project.
 // Editing tools (insert on a noodle, Arrange, frames, reroutes, knife, preview, layer inputs): nodetools.js.
-var NG=(()=>{try{const a=JSON.parse(localStorage.getItem('create.proto.nodes.v1')||'[]');return Array.isArray(a)?a:[]}catch(e){return []}})();
-var ngN=NG.reduce((m,g)=>Math.max(m,+String(g.id).slice(1)||0),0),ngLast='';
-setInterval(()=>{let s;try{s=JSON.stringify(NG)}catch(e){return}if(s!==ngLast){try{localStorage.setItem('create.proto.nodes.v1',s);ngLast=s}catch(e){}}},1000);
+var NG=[],ngN=0; // restored with the project in persist.js
 EFFECTS.effect_nodes={version:1,category:'utility',kind:'graph',main:null,ownShell:true,body:(e,b)=>ngBody(e,b),aliases:['nodes','node','graph','effect nodes','node group','group','chain','tree'],params:[]};
 LABELS['effect.effect_nodes']='Effect Nodes';LABELS['category.utility']='Utility';
 // node types: what a node does, its image inputs (ins) and values (params). Inputs, Math, Reroute and Frame: nodetools.js
