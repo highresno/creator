@@ -1,8 +1,13 @@
 // Layer edits from the right-click menu (Magnus 2026-12-20: "a proper dropdown with the usual things, like Duplicate").
 // They act on every selected layer. One undo step keeps the layer list before/after plus each changed layer's state.
-function layerClone(L){const N={};for(const k in L)if(!['fxOut','fxBuf','fxKey','preview','tex','src','srcVer'].includes(k))N[k]=L[k];
+function layerClone(L, copyPlayback=true){const N={};for(const k in L)if(!['fxOut','fxBuf','fxKey','preview','video','tex','src','srcVer'].includes(k))N[k]=L[k];
   N.uid='layer'+(layerN++);N.effects=JSON.parse(JSON.stringify(L.effects||[]));N.keys=L.keys?JSON.parse(JSON.stringify(L.keys)):null;N.drv=L.drv?JSON.parse(JSON.stringify(L.drv)):null;
-  N.tex=makeTex();upload(N,L.src);if(N.kind==='Solid')N.solidUp=null;return N}
+  N.tex=makeTex();
+  if(copyPlayback){
+    upload(N,L.src);
+    if(L.video)copyVideo(N,L.video);
+  }
+  if(N.kind==='Solid')N.solidUp=null;return N}
 function pushStruct(before,selBefore,mods,label){
   const list=mods.filter(o=>JSON.stringify(o.from)!==JSON.stringify(o.to));
   undo.push({L:null,struct:{from:before,to:[...layers],sel:{from:selBefore,to:[...selSet]}},multi:list,label});
@@ -15,20 +20,20 @@ function layersDuplicate(){const ts=layerTargets();if(!ts.length)return;const be
   tlSort();selList(made);pushStruct(before,sb,[],ts.length>1?'duplicate layers':'duplicate layer');afterLayerEdit()}
 function splitLayersAt(list,f,selectNew=true){const ts=list.filter(L=>L.in<f&&f<L.out);if(!ts.length)return;
   const before=[...layers],sb=[...selSet],mods=[],made=[];
-  for(const L of ts){const from=stateOf(L),N=layerClone(L);N.in=f;L.out=f;mods.push({L,from,to:stateOf(L)});layers.splice(layers.indexOf(L)+1,0,N);made.push(N)}
+  for(const L of ts){const from=clipState(L),N=layerClone(L);splitClip(L,N,f,from);mods.push({L,from,to:clipState(L)});layers.splice(layers.indexOf(L)+1,0,N);made.push(N)}
   tlSort();if(selectNew)selList(made);pushStruct(before,sb,mods,'split');afterLayerEdit()}
 function layersSplit(){splitLayersAt(layerTargets(),Math.round(T))}
 function layersTrim(end){const f=Math.round(T),list=[];
-  for(const L of layerTargets())if(L.in<f&&f<L.out){const from=stateOf(L);if(end)L.out=f;else L.in=f;list.push({L,from,to:stateOf(L)})}
+  for(const L of layerTargets())if(L.in<f&&f<L.out){const from=clipState(L);if(end)L.out=f;else trimStart(L,f,from);list.push({L,from,to:clipState(L)})}
   if(list.length){pushMulti(list,end?'trim end':'trim start');afterLayerEdit()}}
 function layersDelete(){const ts=layerTargets();if(!ts.length)return;const before=[...layers],sb=[...selSet],mods=[];
   for(const o of layers)if(!ts.includes(o)&&o.parent&&ts.some(L=>L.uid===o.parent)){const from=lyParState(o);lySetParent(o,null);o.parent=null;mods.push({L:o,from,to:lyParState(o)})} // children stay where they are (AE)
-  for(const L of ts)layers.splice(layers.indexOf(L),1);selList([]);pushStruct(before,sb,mods,ts.length>1?'delete layers':'delete layer');afterLayerEdit()}
+  for(const L of ts){L.video?.pause();layers.splice(layers.indexOf(L),1)}selList([]);pushStruct(before,sb,mods,ts.length>1?'delete layers':'delete layer');afterLayerEdit()}
 function layerRename(L){const f=el('input','field');f.value=L.name;f.setAttribute('aria-label','Name');
   dialog('Rename',[f],[{label:'Cancel'},{label:'Rename',primary:true,run:()=>{const n=f.value.trim();if(!n||n===L.name)return;
     undo.push({L,multi:[{L,from:{name:L.name},to:{name:n}}],label:'rename'});redo.length=0;L.name=n;L.nameOwn=true;afterLayerEdit()}}]);
   requestAnimationFrame(()=>f.select())}
-function afterLayerEdit(){if(typeof T==='number')for(const L of layers)evalAnim(L,T);panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
+function afterLayerEdit(){if(typeof T==='number')for(const L of layers)evalAnim(L,T);vidSync();panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
 function layerMenu(L,x,y,frame){
   if(!selSet.has(L))selOnly(L);else sel=L;
   const ts=layerTargets(),f=typeof T==='number'?Math.round(T):0,inside=ts.some(o=>o.in<f&&f<o.out);

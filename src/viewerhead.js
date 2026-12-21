@@ -6,6 +6,7 @@
 const COMPS=[];let compCur=-1,compN=0;
 const compSnap=()=>({fields:{...comp},layers:[...layers],undo:[...undo],redo:[...redo],T,trk:JSON.parse(JSON.stringify(tlTrk))});
 function compLoad(d){for(const k of Object.keys(comp))if(!(k in d.fields))delete comp[k];Object.assign(comp,d.fields);
+  for(const layer of layers)layer.video?.pause();
   layers.length=0;layers.push(...d.layers);undo.length=0;undo.push(...d.undo);redo.length=0;redo.push(...d.redo);
   for(const k of Object.keys(tlTrk))delete tlTrk[k];Object.assign(tlTrk,d.trk);
   selSet=new Set();sel=null;T=d.T;compChanged();panelBuild();evalAll();if(typeof frameComp==='function')frameComp();dirty=true;tlRender(true)}

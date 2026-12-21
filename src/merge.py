@@ -121,6 +121,12 @@ ljs=re.sub(r"  return \[\n    mk\('Edit'.*?\n  \];","""  return [
   ];""",ljs,count=1,flags=re.S)
 ljs=rep(ljs,"const STORE = 'create.layouts.v1';","const STORE = 'create.canvasprops.layouts.v2';")
 ljs=ljs.replace("Shift+F1–F8","Shift+F1–F2").replace("Shift F1 – F8","Shift F1 – F2")
+def append_canvas_script(script, name):
+    with open(os.path.join(HERE, name), encoding='utf-8') as source:
+        end = script.rindex('\n}')
+        return script[:end] + '\n' + source.read() + '\n' + script[end:]
+
+cjs = append_canvas_script(cjs, 'cliptime.js')
 exec(open(__file__.rsplit('/',1)[0]+'/patch_layoutmenu.py' if '/' in __file__ else 'patch_layoutmenu.py').read())
 exec(open(os.path.join(HERE,'patch_keys.py')).read())
 exec(open(os.path.join(HERE,'patch_media.py')).read())

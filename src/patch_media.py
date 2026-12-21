@@ -141,7 +141,7 @@ cjs=rep(cjs,"      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(co
 # G over the timeline moves what is selected: keys if any are picked, else the clips (Magnus 2026-12-20; P/S/R/T/A show rows)
 cjs=rep(cjs,"  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide","  if(overTimeline&&!mv&&!drag&&plain&&!e.shiftKey&&e.code==='KeyG'){e.preventDefault();if(!e.repeat)tlGrab();return}\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide")
 
-cjs=rep(cjs,"  if(u.struct){layers.length=0;layers.push(...u.struct[key])}","  if(u.struct){layers.length=0;layers.push(...u.struct[key])}\n  if(u.trk&&typeof tlTrk==='object'){for(const k in tlTrk)delete tlTrk[k];Object.assign(tlTrk,JSON.parse(u.trk[key]))} // track names, colours, switches")
+cjs=rep(cjs,"  if(u.struct){layers.length=0;layers.push(...u.struct[key])}","  if(u.struct){for(const layer of layers)layer.video?.pause();layers.length=0;layers.push(...u.struct[key])}\n  vidSync();\n  if(u.trk&&typeof tlTrk==='object'){for(const k in tlTrk)delete tlTrk[k];Object.assign(tlTrk,JSON.parse(u.trk[key]))} // track names, colours, switches")
 
 # rotation like AE (Magnus): whole turns as a counter, "1x +45" = 405 degrees, everywhere a rotation number shows or is typed
 cjs=rep(cjs,"const fmtNum=(v,p)=>{const r=+v.toFixed(p.decimals);return Number.isInteger(r)?String(r):r.toFixed(p.decimals)};",

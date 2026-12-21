@@ -78,8 +78,18 @@ function setT(f,seek=true){f=Math.max(0,Math.round(f));if(f===T&&seek)return;T=f
   evalAll()}
 // video follows the playhead (Magnus: it played by itself and ignored the timeline). Stopped = paused on the frame
 // at T; playing = runs in step with the comp clock, corrected when it drifts. Runs after every evalAll.
+const syncedPlayers=new WeakSet();
+function watchVideo(layer,video){
+  if(syncedPlayers.has(video))return;
+  syncedPlayers.add(video);
+  video.addEventListener('seeked',()=>{
+    if(layer.video!==video || video.readyState<2)return;
+    upload(layer,video);
+    dirty=true;
+  });
+}
 function vidSync(){const fps=comp.fps||25;
-  for(const L of layers){const v=L.video;if(!v)continue;const t=(T-L.in)/fps+0.5/fps,d=v.duration,inR=T>=L.in&&T<L.out&&t>=0&&(!isFinite(d)||t<d);
+  for(const L of layers){const v=L.video;if(!v)continue;watchVideo(L,v);const t=sourceTime(L,T+0.5,fps),d=v.duration,inR=T>=L.in&&T<L.out&&t>=0&&(!isFinite(d)||t<d);
     if(playing&&inR){if(v.paused)v.play().catch(()=>{});if(Math.abs(v.currentTime-t)>0.25)try{v.currentTime=t}catch(e){}}
     else{if(!v.paused)v.pause();if(inR&&Math.abs(v.currentTime-t)>0.4/fps){if(v.seeking){if(!v._resync){v._resync=1;v.addEventListener('seeked',()=>{v._resync=0;vidSync()},{once:true})}}else try{v.currentTime=t}catch(e){}}}}} // one seek at a time: piling seeks flooded the server
 {const ea=evalAll;evalAll=function(){ea();vidSync()}}
@@ -365,18 +375,19 @@ const tlWasEl=el('div','tl-was');document.body.append(tlWasEl); // trimming (Mag
 function tlWasShow(i0,o0,tr){if(i0==null){tlWasEl.style.display='none';return}const r=tracks.getBoundingClientRect(),x0=Math.max(r.left,r.left+fx2px(i0)),x1=Math.min(r.right,r.left+fx2px(o0)),y=r.top+wy2px(vTop(tr+1));
   tlWasEl.style.display=x1>x0?'block':'none';tlWasEl.style.left=x0+'px';tlWasEl.style.width=(x1-x0)+'px';tlWasEl.style.top=(y+3*ry())+'px';tlWasEl.style.height=Math.max(2,(RH-6)*ry())+'px'}
 function tlTrim(e,L,kind){ // drag a clip's end (Ctrl snaps to the playhead, Start/End and other clips' ends)
-  const snaps=[{L,from:snapT(L)}],x0=e.clientX,i0=L.in,o0=L.out;if(!isSel(L))selOnly(L);
+  const snaps=[{L,from:clipState(L)}],x0=e.clientX,i0=L.in,o0=L.out;if(!isSel(L))selOnly(L);
   tl.fit=false;tracks.setPointerCapture(e.pointerId);document.body.classList.add('tl-drag');
   const targets=()=>[comp.rs,comp.re+1,T,...layers.filter(o=>o!==L).flatMap(o=>[o.in,o.out])];
   const snap=(f,ev)=>{if(!ev.ctrlKey){tlSnapShow(null);return f}const b=tlBestSnap([f],[...targets(),...tlKeyTargets(new Set())]);tlSnapShow(b&&b.at);return b?f+b.d:f};
   const mvh=ev=>{const df=Math.round((ev.clientX-x0)/ppf());
-    if(kind==='in'){const v=Math.min(L.out-1,snap(i0+df,ev));if(!overlaps(L,L.track,v,L.out))L.in=v}
+    if(kind==='in'){const v=Math.min(L.out-1,snap(i0+df,ev));if(!overlaps(L,L.track,v,L.out))trimStart(L,v,snaps[0].from)}
     else{const v=Math.max(L.in+1,snap(o0+df,ev));if(!overlaps(L,L.track,L.in,v))L.out=v}
     tlWasShow(i0,o0,L.track);dirty=true};
-  const clean=()=>{opCancel=null;tracks.removeEventListener('pointermove',mvh);tracks.removeEventListener('pointerup',up);document.body.classList.remove('tl-drag');tlSnapShow(null);tlWasShow(null)};
-  opCancel=()=>{clean();L.in=i0;L.out=o0;dirty=true;tlRender(true)}; // right-click cancels the trim (Magnus)
+  const clean=()=>{opCancel=null;tracks.removeEventListener('pointercancel',cancelTrim);tracks.removeEventListener('pointermove',mvh);tracks.removeEventListener('pointerup',up);document.body.classList.remove('tl-drag');tlSnapShow(null);tlWasShow(null)};
+  const cancelTrim=opCancel=()=>{clean();applyState(L,snaps[0].from);vidSync();dirty=true;tlRender(true)}; // right-click cancels the trim (Magnus)
+  tracks.addEventListener("pointercancel",cancelTrim);
   const up=()=>{clean();
-    pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),'trim '+L.name);dirty=true;tlRender(true)};
+    pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:clipState(o.L)})),'trim '+L.name);vidSync();dirty=true;tlRender(true)};
   tracks.addEventListener('pointermove',mvh);tracks.addEventListener('pointerup',up)}
 // G over the timeline (Magnus): selected keyframes move in time; with no keys selected the selected clips move,
 // in time with X and to other V tracks with Y. Click / Enter = keep, Esc / right-click = cancel, Ctrl snaps.
