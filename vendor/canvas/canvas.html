@@ -460,67 +460,10 @@ function layerBlend(m){
   else gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 }
 function addLayer(name,source,w,h,x,y,video=null){
+  if(typeof compEnsure==='function'&&compEnsure({w,h,video}))x=(comp.w-w)/2,y=(comp.h-h)/2; // no comp yet: the first layer makes one
   const L={uid:'layer'+(layerN++),name,kind:video?'Video':'Image',w,h,ax:w/2,ay:h/2,px:Math.round(x+w/2),py:Math.round(y+h/2),sx:1,sy:1,rot:0,op:1,blend:'normal',in:comp.rs||0,out:(comp.re!=null?comp.re+1:comp.dur),track:layers.reduce((m,o)=>Math.max(m,o.track+1),0),color:null,effects:[],tex:makeTex(),video};
   upload(L,source);layers.push(L);dirty=true;return L;
 }
-// ---------- test chart, 3840 × 2160 ---------- (content, not UI: tokens-ok-begin)
-function testChart(){
-  const W=3840,H=2160,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  // backdrop: deep gradient
-  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#0d1b2a');g.addColorStop(.55,'#1b263b');g.addColorStop(1,'#3a2a4d');
-  x.fillStyle=g;x.fillRect(0,0,W,H);
-  // 100 px grid with labels
-  x.strokeStyle='rgba(255,255,255,.08)';x.lineWidth=1;
-  for(let i=0;i<=W;i+=100){x.beginPath();x.moveTo(i+.5,0);x.lineTo(i+.5,H);x.stroke()}
-  for(let j=0;j<=H;j+=100){x.beginPath();x.moveTo(0,j+.5);x.lineTo(W,j+.5);x.stroke()}
-  x.fillStyle='rgba(255,255,255,.35)';x.font='500 18px "Google Sans Flex", system-ui, sans-serif';
-  for(let i=200;i<W;i+=400)x.fillText(String(i),i+6,24);
-  for(let j=200;j<H;j+=400)x.fillText(String(j),6,j-6);
-  // colour bars
-  const bars=['#c0c0c0','#c0c000','#00c0c0','#00c000','#c000c0','#c00000','#0000c0'];
-  const bx=240,by=160,bw=1440,bh=520;bars.forEach((b,i)=>{x.fillStyle=b;x.fillRect(bx+i*bw/7,by,bw/7+1,bh)});
-  const sub=['#0000c0','#131313','#c000c0','#131313','#00c0c0','#131313','#c0c0c0'];
-  sub.forEach((b,i)=>{x.fillStyle=b;x.fillRect(bx+i*bw/7,by+bh,bw/7+1,70)});
-  // grey ramp, 0..255 in 256 steps + smooth
-  for(let i=0;i<256;i++){x.fillStyle=`rgb(${i},${i},${i})`;x.fillRect(bx+i*bw/256,by+bh+90,bw/256+1,90)}
-  const r=x.createLinearGradient(bx,0,bx+bw,0);r.addColorStop(0,'#000');r.addColorStop(1,'#fff');x.fillStyle=r;x.fillRect(bx,by+bh+180,bw,90);
-  // hue sweep
-  for(let i=0;i<bw;i+=2){x.fillStyle=`hsl(${i/bw*360},90%,55%)`;x.fillRect(bx+i,by+bh+290,2,90)}
-  // zone plate (fine detail; aliasing tells you how the view samples)
-  const zs=900,zx=2040,zy=160,id=x.createImageData(zs,zs),k=Math.PI/zs*1.15;
-  for(let j=0;j<zs;j++)for(let i=0;i<zs;i++){const dx=i-zs/2,dy=j-zs/2,v=Math.round(127.5+127.5*Math.cos(k*(dx*dx+dy*dy)/2));const p=(j*zs+i)*4;id.data[p]=id.data[p+1]=id.data[p+2]=v;id.data[p+3]=255}
-  x.putImageData(id,zx,zy);
-  // 1 px line pairs and single-pixel checkers
-  const lx=3040,ly=160;x.fillStyle='#000';x.fillRect(lx,ly,560,900);
-  for(let w=1;w<=4;w++){for(let i=0;i<60;i+=2*w){x.fillStyle='#fff';x.fillRect(lx+20+(w-1)*135+i,ly+20,w,300)}}
-  for(let w=1;w<=4;w++){for(let i=0;i<60;i+=2*w){x.fillStyle='#fff';x.fillRect(lx+20+(w-1)*135,ly+340+i,120,w)}}
-  const pc=x.createImageData(520,500);for(let j=0;j<500;j++)for(let i=0;i<520;i++){const p=(j*520+i)*4,v=((i+j)&1)?255:0;const q=(i>>3)+(j>>3)&1;pc.data[p]=q?v:255-v;pc.data[p+1]=v;pc.data[p+2]=q?255-v:v;pc.data[p+3]=255}
-  x.putImageData(pc,lx+20,ly+420);
-  // circles + crosshair at the exact centre
-  x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=2;
-  for(const rr of[120,240,480,960]){x.beginPath();x.arc(W/2,H/2+260,rr,0,Math.PI*2);x.stroke()}
-  x.strokeStyle='#ff4a1c';x.lineWidth=1;x.beginPath();x.moveTo(W/2-40,H/2+.5);x.lineTo(W/2+40,H/2+.5);x.moveTo(W/2+.5,H/2-40);x.lineTo(W/2+.5,H/2+40);x.stroke();
-  // soft lit sphere (a smooth gradient to judge banding)
-  const sp=x.createRadialGradient(900,1640,20,1000,1720,340);sp.addColorStop(0,'#fff6e0');sp.addColorStop(.35,'#f2a65a');sp.addColorStop(1,'rgba(40,20,60,0)');
-  x.fillStyle=sp;x.beginPath();x.arc(1000,1720,340,0,Math.PI*2);x.fill();
-  // type at several sizes
-  x.fillStyle='#eeeef2';x.font='600 120px "Google Sans Flex", system-ui, sans-serif';x.fillText('Create',1600,1760);
-  x.font='400 40px "Google Sans Flex", system-ui, sans-serif';x.fillStyle='rgba(238,238,242,.75)';x.fillText('Canvas test chart · 3840 × 2160 · UHD',1600,1830);
-  [24,16,12,9,7,5].forEach((s,i)=>{x.font=`400 ${s}px "Google Sans Code", monospace`;x.fillText(`${s}px  The quick brown fox jumps over the lazy dog 0123456789`,1600,1890+i*34)});
-  // title safe and action safe frames, corner marks
-  x.strokeStyle='rgba(255,255,255,.25)';x.setLineDash([12,10]);x.strokeRect(W*.05+.5,H*.05+.5,W*.9,H*.9);x.strokeRect(W*.1+.5,H*.1+.5,W*.8,H*.8);x.setLineDash([]);
-  x.fillStyle='#ff4a1c';x.fillRect(0,0,40,4);x.fillRect(0,0,4,40);x.fillRect(W-40,H-4,40,4);x.fillRect(W-4,H-40,4,40);
-  x.fillStyle='#3dd6a6';x.fillRect(W-40,0,40,4);x.fillRect(W-4,0,4,40);x.fillRect(0,H-4,40,4);x.fillRect(0,H-40,4,40);
-  // overscan: the layer is 320 px larger than the comp on every side
-  const O=320,oc=document.createElement('canvas');oc.width=W+2*O;oc.height=H+2*O;const ox=oc.getContext('2d');
-  const og=ox.createLinearGradient(0,0,oc.width,oc.height);og.addColorStop(0,'#0d1b2a');og.addColorStop(.55,'#1b263b');og.addColorStop(1,'#3a2a4d');
-  ox.fillStyle=og;ox.fillRect(0,0,oc.width,oc.height);
-  ox.strokeStyle='rgba(255,255,255,.08)';
-  for(let i=O%100;i<=oc.width;i+=100){ox.beginPath();ox.moveTo(i+.5,0);ox.lineTo(i+.5,oc.height);ox.stroke()}
-  for(let j=O%100;j<=oc.height;j+=100){ox.beginPath();ox.moveTo(0,j+.5);ox.lineTo(oc.width,j+.5);ox.stroke()}
-  ox.drawImage(c,O,O);
-  return {canvas:oc,o:O};
-} // tokens-ok-end
 
 
 // ---------- camera ----------
@@ -536,7 +479,7 @@ const ease=t=>1-Math.pow(1-t,3);
 function resize(){
   dpr=window.devicePixelRatio||1;
   const w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);
-  if(w!==W||h!==H){W=cv.width=ov.width=w;H=cv.height=ov.height=h;if(fitMode&&layers.length){anim=null;cam=fitRect(0,0,comp.w,comp.h)}dirty=true}
+  if(w!==W||h!==H){W=cv.width=ov.width=w;H=cv.height=ov.height=h;if(fitMode){anim=null;cam=fitRect(0,0,comp.w,comp.h)}dirty=true}
 }
 const ro=new ResizeObserver(resize);ro.observe(cv);
 
@@ -583,7 +526,7 @@ let DOCK=0;
 function setDock(){
   const p=$('props'),d=(!p.hidden&&!clean)?Math.round(p.getBoundingClientRect().width)+2*12:0;
   if(d===DOCK)return;DOCK=d;document.documentElement.style.setProperty('--dock',d+'px');
-  if(fitMode&&layers.length)go(fitRect(0,0,comp.w,comp.h),true);dirty=true;
+  if(fitMode)go(fitRect(0,0,comp.w,comp.h),true);dirty=true;
 }
 addEventListener('resize',()=>setDock());
 const frameComp=()=>go(fitRect(0,0,comp.w,comp.h),true);
@@ -2030,39 +1973,10 @@ document.addEventListener('pointerdown',tipHide,true);addEventListener('keydown'
 // ---------- start ----------
 syncUI();readTheme();resize();
 const start=()=>{
-  // the background is one of 5 ordinary UHD photos (Ctrl+click on ? swaps them); a title layer sits in front
+  // Magnus 2026-12-21: the project opens EMPTY, no comps and no demo layers; he makes comps himself
   const go=()=>{setDock();cam=fitRect(0,0,comp.w,comp.h);fitMode=true;dirty=true;requestAnimationFrame(draw);cv.focus({preventScroll:true})};
-  // two plain shape layers in front (Magnus: no title text, it read as a watermark); opens with the star selected
-  loadPhoto(0,()=>{const q=squareLayer(),st=starLayer();
-    const Q=addLayer('Square',q,q.width,q.height,820,780);Q.kind='Shape';
-    sel=addLayer('Star',st,st.width,st.height,2300,680);sel.kind='Shape';
-    // Square then Star side by side on one track (Magnus wants to see layers next to each other); no demo keys, he sets them
-    Q.out=125;sel.in=125;sel.track=Q.track;
-    evalAll();go()})};
-const PHOTOS=[['photo1.jpg','Portrait'],['photo2.jpg','City'],['photo3.jpg','Beach'],['photo4.jpg','Lake'],['photo5.jpg','Night sky']];
-let photoIx=0;
-function loadPhoto(i,done){
-  const [file,name]=PHOTOS[i],img=new Image();img.decoding='async';
-  img.onload=()=>{const w=img.naturalWidth,h=img.naturalHeight,k=Math.max(comp.w/w,comp.h/h);
-    let L=layers.find(l=>l.bg);
-    if(L){L.w=w;L.h=h;L.name=name;upload(L,img);Object.assign(L,{ax:w/2,ay:h/2,px:comp.w/2,py:comp.h/2,sx:k,sy:k,rot:0})}
-    else{L=addLayer(name,img,w,h,(comp.w-w)/2,(comp.h-h)/2);L.bg=true;L.sx=L.sy=k;L.track=layers.reduce((m,o)=>Math.min(m,o.track),0)-1;layers.unshift(layers.pop())}
-    photoIx=i;dirty=true;panelFor=undefined;done&&done()};
-  img.onerror=()=>{if(!layers.length){const t=testChart();addLayer('Test chart',t.canvas,t.canvas.width,t.canvas.height,-t.o,-t.o)}done&&done()};
-  img.src=file;
-}
-function nextPhoto(){const i=(photoIx+1)%PHOTOS.length;loadPhoto(i,()=>toast(`Photo ${i+1} of ${PHOTOS.length}: ${PHOTOS[i][1]}`))}
-// two shape layers with alpha (content, not UI: tokens-ok-begin)
-function squareLayer(){
-  const c=document.createElement('canvas');c.width=c.height=640;const x=c.getContext('2d');
-  x.fillStyle='#FF8F66';x.fillRect(0,0,640,640);return c;
-}
-function starLayer(){
-  const S=800,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),R=S/2,r=R*.42;
-  x.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,d=k%2?r:R;x.lineTo(R+d*Math.cos(a),R+d*Math.sin(a))}x.closePath();
-  x.fillStyle='#F2B84B';x.fill();return c;
-} // tokens-ok-end
-// the test layers are drawn with the fonts, so wait for both families before drawing them
+  evalAll();go()};
+// wait for both font families before the first frame
 (document.fonts?Promise.all(['400 40px "Google Sans Flex"','600 40px "Google Sans Flex"','400 20px "Google Sans Code"'].map(f=>document.fonts.load(f))).catch(()=>{}):Promise.resolve()).then(start);
 }
 </script>
