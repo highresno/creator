@@ -237,25 +237,6 @@ function ngPinToggle(){const t=ngTarget();ngPin=ngPin?null:t?t.g.id:null;ngHeadS
   if(!head)return;const t=ngTarget(),sig=JSON.stringify([t&&t.g.id,t&&t.g.name,t&&t.e&&t.e.uid,ngPin,t?ngUsers(t.g):0,NG.length]);if(sig===ngHeadSig)return;ngHeadSig=sig;
   ngHead.innerHTML='';ngHead.append(ngPickerEl({g:()=>t&&t.g,pick:ngHeadPick,newG:ngNewOnLayers,users:()=>t&&t.e?ngUsers(t.g):0,
     single:()=>{if(t&&t.e){const c=ngClone(t.g);pChange('make single user',()=>{t.e.values.graph=c.id},true);ngHeadSig=''}},pin:ngPinToggle}))})();
-// ---------- preview (Magnus): a graph that the shown layer does not use runs on the selected layer (or a test image) here only ----------
-var ngPrevCv=ngHost.querySelector('.ng-prev'),ngPrevSig='',ngP8=null,ngTestTex=null;
-function ngTestTexture(){if(ngTestTex)return ngTestTex;const c=document.createElement('canvas');c.width=512;c.height=288;const x=c.getContext('2d');
-  const gr=x.createLinearGradient(0,0,512,0);gr.addColorStop(0,'#000');gr.addColorStop(1,'#fff');x.fillStyle=gr;x.fillRect(0,0,512,96); // tokens-ok: content (the test image)
-  ['#e5484d','#f5d90a','#30a46c','#0091ff','#8e4ec6','#ffffff'].forEach((cl,i)=>{x.fillStyle=cl;x.fillRect(i*512/6,96,512/6+1,96)}); // tokens-ok: content
-  for(let i=0;i<16;i++)for(let j=0;j<3;j++){x.fillStyle=(i+j)%2?'#202020':'#c8c8c8';x.fillRect(i*32,192+j*32,32,32)} // tokens-ok: content
-  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  return ngTestTex={tex:t,w:512,h:288}}
-function ngPreviewTick(){if(!ngPrevCv)return;const t=ngTarget(),show=!!(t&&!t.e);if(ngPrevCv.hidden===show)ngPrevCv.hidden=!show;if(!show){ngPrevSig='';return}
-  const L=sel&&sel.tex&&sel.w?sel:null,sig=JSON.stringify([t.g.nodes,t.g.inputs,L&&L.uid,L&&L.srcVer,T]);if(sig===ngPrevSig)return;ngPrevSig=sig;try{ngPreviewDraw(t.g,L)}catch(err){console.warn('preview',err)}}
-function ngPreviewDraw(g,L){if(!fxInit())return;const src=L?{tex:L.tex,w:L.w,h:L.h}:ngTestTexture(),W=Math.max(1,Math.round(Math.min(320,src.w))),H=Math.max(1,Math.round(W*src.h/src.w));
-  gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-  const r0=FXR.rect;FXR.rect=[0,0,1,1];NG_HOST=L;let out;
-  try{const a=target('ngp_a',W,H);pass('decode',a,{u_t:src.tex,u_rect:[0,0,1,1]});out=ngRender(a,{effect:'effect_nodes',uid:'ngprev',values:{graph:g.id,amount:100,blend:'normal'}},W,H,'ngp_o',W/src.w)}
-  finally{NG_HOST=null;FXR.rect=r0}
-  if(!ngP8||ngP8.w!==W||ngP8.h!==H){freeTarget(ngP8);ngP8=makeTarget(W,H,true)}
-  pass('encode',ngP8,{u_t:out.tex});const px=new Uint8Array(W*H*4);gl.bindFramebuffer(gl.FRAMEBUFFER,ngP8.fb);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  ngPrevCv.width=W;ngPrevCv.height=H;ngPrevCv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer),W,H),0,0);dirty=true}
 // ---------- commands (search; no new keys) ----------
 var ngCmd=(id,name,aliases,run)=>COMMANDS.push({id,name,aliases:[...aliases,'node','nodes'],panels:['nodes'],run});
 ngCmd('nodes.add_math','Add Math node',['math','add','subtract','multiply','divide','power','calculate','operation','value'],()=>{ngSelPrev=new Set(ngSel);ngAddNode('math')});
@@ -267,4 +248,5 @@ ngCmd('nodes.arrange','Arrange nodes',['arrange','align','tidy','clean up','layo
 ngCmd('nodes.pull_out','Pull out of chain',['pull','detach','extract','disconnect','remove from chain','take out'],ngPullOut);
 ngCmd('nodes.new_graph','New Effect Nodes',['new','graph','node graph','create','data block','effect nodes'],ngNewOnLayers);
 ngCmd('nodes.duplicate_graph','Duplicate Effect Nodes',['duplicate','copy','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t)ngHeadPick(ngClone(t.g))});
+ngCmd('nodes.delete_graph','Delete Effect Nodes',['delete','remove','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t)ngDeleteGraph(t.g)});
 ngCmd('nodes.pin','Pin Effect Nodes',['pin','lock','keep','graph','node graph','effect nodes'],ngPinToggle);

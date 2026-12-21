@@ -27,7 +27,9 @@ var nodeParams=n=>{const t=NODE_TYPES[n.type];return t&&t.params?t.params(n):[]}
 var ngRef=r=>{const i=String(r).indexOf(':');return i<0?[r,'out']:[r.slice(0,i),r.slice(i+1)]};
 var ngRefNode=(g,r)=>r?ngNode(g,ngRef(r)[0]):null;
 function ngNewNode(g,type,x,y){const n={id:'n'+(g.nN=(g.nN||0)+1),type,x:ngOrigin(type,x),y:ngOrigin(type,y),values:{},inp:{},vin:{}};for(const p of nodeParams(n))n.values[p.id]=p.default;g.nodes.push(n);return n}
-function ngNew(name){const g={id:'g'+(++ngN),name:name||('Effect Nodes '+ngN),nodes:[],inputs:[],nN:0,iN:0};
+// default name = lowest free number (Magnus: deleted numbers come back)
+function ngFreeName(base){let n=1;while(NG.some(x=>x.name===base+' '+n))n++;return base+' '+n}
+function ngNew(name){const g={id:'g'+(++ngN),name:name||ngFreeName('Effect Nodes'),nodes:[],inputs:[],nN:0,iN:0};
   const a=ngNewNode(g,'in',0,0),b=ngNewNode(g,'out',320,0);b.inp.in=a.id;NG.push(g);return g}
 function ngClone(g){const c=JSON.parse(JSON.stringify(g));c.id='g'+(++ngN);let n=2,base=g.name.replace(/ \d+$/,'');while(NG.some(x=>x.name===base+' '+n))n++;c.name=base+' '+n;NG.push(c);return c}
 // older graphs: exposed = [{nid,pid,name}] (one value each) -> inputs on an Inputs node. The layer's value keeps its id.
@@ -103,13 +105,16 @@ function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effe
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it
 function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',q=>NG.filter(g=>!q||g.name.toLowerCase().includes(q)).map(g=>{const n=ngUsers(g);
-  return {label:g.name+(n?'  ·  '+n:''),cur:cur===g,act:()=>o.pick(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Delete Effect Nodes',action:()=>{if(ngUsers(g)){toast('Used by '+ngUsers(g)+' layers');return}NG.splice(NG.indexOf(g),1);if(ngPin===g.id)ngPin=null;if(ngCur===g.id)ngCur=null;ngHeadSig='';panelBuild();ngDraw(true)}}])}}))}
+  return {label:g.name+(n?'  ·  '+n:''),cur:cur===g,act:()=>o.pick(g),del:()=>ngDeleteGraph(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Delete Effect Nodes',action:()=>ngDeleteGraph(g)}])}}))}
+// delete a graph (dropdown: X over it, right-click, or the search command). A graph a layer still uses stays.
+function ngDeleteGraph(g){if(!g||NG.indexOf(g)<0)return false;const u=ngUsers(g);if(u){toast('Used by '+u+(u>1?' layers':' layer'));return false}
+  NG.splice(NG.indexOf(g),1);if(ngPin===g.id)ngPin=null;if(ngCur===g.id)ngCur=null;ngHeadSig='';panelBuild();ngDraw(true);return true}
 function ngSearchMenu(x,y,w,ph,items){closeMenu();document.querySelectorAll('.ngdrop').forEach(b=>b.remove());const box=el('div','menu c-menu ngdrop');box.style.minWidth=Math.max(220,w)+'px';
   const inp=el('input','ngq');inp.spellcheck=false;inp.placeholder='Search';inp.setAttribute('aria-label',ph);const list=el('div','ngl');box.append(inp,list);
   const close=()=>{box.remove();removeEventListener('pointerdown',out,true)};const out=ev=>{if(!box.contains(ev.target))close()};
   const draw=()=>{list.innerHTML='';for(const it of items(inp.value.trim().toLowerCase())){const b=el('button','mi'+(it.cur?' cur':''));b.innerHTML='<span></span>';b.firstChild.textContent=it.label;
-    b.addEventListener('click',()=>{close();it.act()});if(it.ctx)b.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();close();it.ctx(ev)});list.append(b)}};
-  inp.addEventListener('input',draw);inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')close();if(ev.key==='Enter'){const f=list.querySelector('.mi');if(f)f.click()}});
+    b.addEventListener('click',()=>{close();it.act()});if(it.del)b._del=it.del;if(it.ctx)b.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();close();it.ctx(ev)});list.append(b)}};
+  inp.addEventListener('input',draw);inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.code==='KeyX'&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey){const h=list.querySelector('.mi:hover');if(h&&h._del){ev.preventDefault();if(h._del())draw();return}}if(ev.key==='Escape')close();if(ev.key==='Enter'){const f=list.querySelector('.mi');if(f)f.click()}});
   document.body.append(box);draw();box.style.left=Math.min(x,innerWidth-box.offsetWidth-8)+'px';box.style.top=Math.min(y,innerHeight-box.offsetHeight-8)+'px';inp.focus();
   setTimeout(()=>addEventListener('pointerdown',out,true),0)}
 function ngBody(e,body){body.append(ngPicker(e));
@@ -123,7 +128,7 @@ function ngBody(e,body){body.append(ngPicker(e));
     const kg=p.type==='number'?'fx.'+e.uid+'.'+p.id:null;if(kg)fxKReg(kg,label);
     const r=makeRow(label,'',[ctx],{editKey:e.uid+'.'+p.id,kg});if(e.values[p.id]!==undefined)r.classList.add('own');body.append(r)}}
 // ---------- the Nodes panel ----------
-var ngHost=el('div','');ngHost.id='nodesHost';ngHost.innerHTML='<div class="ng-view"><div class="ng-world"><svg class="ng-links"></svg></div><canvas class="ng-prev" hidden></canvas></div><div class="ng-side"><div class="ng-sh">Inputs</div><div class="ng-ins"></div></div>';
+var ngHost=el('div','');ngHost.id='nodesHost';ngHost.innerHTML='<div class="ng-view"><div class="ng-world"><svg class="ng-links"></svg></div></div><div class="ng-side"><div class="ng-sh">Inputs</div><div class="ng-ins"></div></div>';
 document.getElementById('hold').append(ngHost); // CreateEditors.nodes is set where the canvas script lists its editors (patch_nodes.py)
 var ngView=ngHost.querySelector('.ng-view'),ngWorld=ngHost.querySelector('.ng-world'),ngSvg=ngHost.querySelector('.ng-links'),ngIns=ngHost.querySelector('.ng-ins');
 var ngCam={x:40,y:120,z:1},ngSel=new Set(),ngCur=null,ngPin=null,ngSide=(()=>{try{return localStorage.getItem('create.proto.nodes.side')!=='0'}catch(e){return true}})(),ngUndo=[],ngRedo=[],ngSig='';
@@ -458,7 +463,7 @@ function toggleNodeInputs(){
   try{localStorage.setItem('create.proto.nodes.side',ngSide?'1':'0')}catch{}
   ngDraw(true);
 }
-(function ngLoop(){requestAnimationFrame(ngLoop);if(ngDragging||!ngHost.isConnected||document.body.classList.contains('scrubbing'))return;const a=document.activeElement;if(a&&ngHost.contains(a)&&a.matches('input'))return;ngDraw(false);ngPreviewTick()})(); // never rebuild under a drag or typing
+(function ngLoop(){requestAnimationFrame(ngLoop);if(ngDragging||!ngHost.isConnected||document.body.classList.contains('scrubbing'))return;const a=document.activeElement;if(a&&ngHost.contains(a)&&a.matches('input'))return;ngDraw(false);})(); // never rebuild under a drag or typing
 // a value of any effect instance as the keys see it (an input that was never changed reads its default)
 function fxVal(e,pid){if(e.effect==='effect_nodes'&&e.values[pid]===undefined){const g=ngOf(e),inp=g&&g.inputs.find(x=>x.pid===pid);if(inp)return inp.def}return e.values[pid]}
 // how far a graph reaches past the layer: its blur nodes with Transparent edges, added up (the buffer grows by that)

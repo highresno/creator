@@ -68,9 +68,9 @@ await pg.screenshot({path:'/tmp/n4.png'});
 await pg.mouse.click(nb[0]+nb[2]-200,nb[1]+20);await pg.keyboard.press('f');await sl(400);
 const mh2=await pg.evaluate(()=>{const d=[...document.querySelectorAll('.ng-node')].find(x=>x.querySelector('.ng-nm')&&x.querySelector('.ng-nm').textContent==='Math');const r=d.querySelector('.ng-hd').getBoundingClientRect();return [r.left+40,r.top+r.height/2]});
 console.log('mh2',mh2,await pg.evaluate(([x,y])=>{const e=document.elementFromPoint(x,y);return e&&e.className+' / '+(e.closest('[data-id]')||{}).className},mh2));await pg.mouse.click(mh2[0],mh2[1]);await sl(200);console.log('sel after click',await pg.evaluate(()=>[...document.querySelectorAll('.ng-node.sel,.ng-frame.sel')].map(x=>x.className).join('|')));await pg.keyboard.press('x');await sl(400);console.log('after X math',await st());
-// pin + select other layer -> preview
+// pin + select other layer: the panel keeps the pinned graph (no preview window, Magnus)
 await pg.evaluate(()=>{[...document.querySelectorAll('.ng-head .ngib')].pop().click()});await sl(300);
 await pg.evaluate(()=>__d.run('x.sel=__d.layers.find(l=>l.name==="Overlay");x.selSet.clear();x.selSet.add(x.sel);x.panelBuild()'));await sl(800);
-console.log('dbg',await pg.evaluate(()=>[__ng.pin(),!!(__ng.t()&&__ng.t().e),__ng.prev()]));console.log('preview visible:',await pg.evaluate(()=>{const c=document.querySelector('.ng-prev');return !c.hidden&&c.width+'x'+c.height}),'head:',await pg.evaluate(()=>document.querySelector('.ng-head').textContent));
+console.log('dbg',await pg.evaluate(()=>[__ng.pin(),!!(__ng.t()&&__ng.t().e)]));console.log('no preview:',await pg.evaluate(()=>!document.querySelector('.ng-prev')),'head:',await pg.evaluate(()=>document.querySelector('.ng-head').textContent));
 await pg.screenshot({path:'/tmp/n5.png'});
 console.log([...new Set(errs)].slice(0,15).join('\n')||'no errors');await b.close()})();

@@ -32,7 +32,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Inputs: `g.inputs[] = {id, pid, name, type, p, def, mode}`. Every value row has a socket; drag it to empty board (or right-click > Expose) = new input. On the layer the value is `e.values[pid]`; untouched = `def`. Type `layer` = another layer as an image (`mode` comp | source).
 - Node types: Input, Output, effects, Blend, Inputs, Math (numbers, or per pixel when Image is linked), Reroute, Frame.
 - Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
-- Nodes panel header: the graph picker (same component as in Properties). A graph the shown layer does not use previews in the panel. Tests: `tests/wnodes3.js`, `tests/wnodes4.js`.
+- Effect Nodes panel header: the graph picker (same component as in Properties); its New (and command nodes.new_graph) puts the new graph on every selected layer. No preview window in the panel (Magnus). UI says "Effect Nodes" for a graph; code keeps ng/graph ids (Output Nodes come later). Tests: `tests/wnodes3.js`, `tests/wnodes4.js`, `tests/wnodes5.js`.
 
 ### Node canvas
 
