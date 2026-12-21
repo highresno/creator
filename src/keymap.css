@@ -1,0 +1,43 @@
+/* ===== global shortcut system (keymap.js) ===== */
+/* muted = out of the result: the clip / node fades, like an effect that is turned off */
+.tl-bar.km-muted{opacity:var(--km-muted-opacity)}
+.ng-node.km-muted{opacity:var(--km-muted-opacity)}
+/* soloed items carry the same dashed solo line as the panel */
+.plrow.solo-frame{position:relative}
+/* markers: comp markers on the ruler, clip markers on the clip bar */
+.km-marks{position:absolute;inset:0;pointer-events:none}
+.km-mk{position:absolute;top:0;bottom:0;width:var(--hairline);background:var(--accent);pointer-events:none}
+.km-marks .km-mk{bottom:auto;height:100%}
+.km-marks .km-mk::after,.tl-bar>.km-mk::after{content:"";position:absolute;top:0;left:calc(var(--km-mk) / -2);width:var(--km-mk);height:var(--km-mk);background:var(--accent);transform:rotate(45deg) translate(-25%,-25%)}
+.tl-bar>.km-mk{z-index:1}
+/* search context: the panel the search acts on */
+.area.km-ctx{outline:var(--hairline) solid var(--accent);outline-offset:calc(var(--hairline) * -1)}
+.km-solobox[hidden]{display:none}
+/* Settings > Keys */
+.settings.wide{width:var(--settings-wide-w);height:var(--settings-wide-h)}
+.km-keys{display:flex;flex-direction:column;gap:var(--space-2);min-height:100%}
+.km-seg{display:flex;gap:2px;flex:none}
+.km-segb{height:var(--control-h-sm);padding:0 var(--space-2);border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-muted);font:400 var(--text-sm)/1 var(--font-sans);cursor:pointer}
+.km-segb:hover{background:var(--surface-raised);color:var(--text)}
+.km-segb.cur{background:var(--surface-raised);color:var(--text)}
+.km-tw{overflow:auto}
+.km-t{border-collapse:collapse;width:100%;font-size:var(--text-sm)}
+.km-t th{position:sticky;top:0;background:var(--surface-overlay);color:var(--text-muted);font-weight:500;text-align:left;padding:var(--space-1) var(--space-2);border-bottom:var(--hairline) solid var(--border);white-space:nowrap}
+.km-t td{padding:var(--space-1) var(--space-2);border-top:var(--hairline) solid var(--border);color:var(--text);vertical-align:top}
+.km-t td.km-k{white-space:nowrap}
+.km-t td.km-k .c-key{margin-right:2px}
+.km-t td.km-v{color:var(--text-muted);white-space:nowrap}
+.km-t td.km-none{background:transparent}
+.km-t tr.km-mouse td.km-k{color:var(--text)}
+.km-kbw{display:flex;flex-direction:column;gap:var(--space-2)}
+.km-kb{display:flex;gap:var(--space-3);overflow-x:auto;padding:var(--space-2);background:var(--surface-raised);border-radius:var(--radius-panel)}
+.km-blk{display:grid;gap:3px;align-content:start}
+.km-row{display:flex;gap:3px;min-height:var(--km-key)}
+.km-key{--w:1;width:calc(var(--w) * var(--km-key) + (var(--w) - 1) * 3px);height:var(--km-key);flex:none;display:grid;place-items:center;border:var(--hairline) solid var(--border);border-radius:var(--radius-control);background:var(--surface-overlay);color:var(--text-muted);font:500 var(--text-xs)/1 var(--font-sans);cursor:pointer;padding:0}
+span.km-key{visibility:hidden}
+.km-key.on{background:color-mix(in srgb,var(--accent) 22%,var(--surface-overlay));border-color:color-mix(in srgb,var(--accent) 60%,transparent);color:var(--text)}
+.km-key.cur{outline:var(--hairline) solid var(--text);outline-offset:1px}
+.km-key:hover{color:var(--text);border-color:var(--border-control)}
+.km-det{display:flex;flex-direction:column;gap:2px}
+.km-dr{display:flex;gap:var(--space-2);align-items:center;min-height:var(--control-h-sm);padding:0 var(--space-2);background:var(--surface-raised);font-size:var(--text-sm);color:var(--text)}
+.km-dr .c-key{flex:none}

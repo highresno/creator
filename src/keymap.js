@@ -1,0 +1,200 @@
+// ===== GLOBAL SHORTCUT SYSTEM (Magnus 2026-12-21, thread "Plan one global shortcut system") =====
+// RULES (every agent follows these unless Magnus asks for a specific change, and always tells him which keys it added):
+// 1. One key per action, never two. Rare actions have no key: they live in Ctrl+Space search.
+// 2. A plain key means the same verb in every panel (G move, S scale, R rotate, X delete, M mute, F focus, Num / solo).
+//    A panel where a verb makes no sense may borrow that key for something of its own. Shift/Alt/Ctrl + key are free keys.
+// 3. Keys belong to the PANEL TYPE (not the layout) and act on the selection in the panel under the pointer.
+// 4. KEYMAP below is the one list of every key. Settings > Keys reads it. An entry with run{} is dispatched here
+//    (km = keymap); one without run is still handled by older code and is listed so the docs stay complete.
+//    Every action is also a command (COMMANDS) so search finds it.
+var KM_PANELS=[['viewer','Viewer'],['timeline','Timeline'],['properties','Properties'],['nodes','Nodes'],['media','Media']];
+var kmPanelName=p=>(KM_PANELS.find(x=>x[0]===p)||[0,'this panel'])[1];
+function kmPanelAt(x,y){const at=document.elementFromPoint(x,y);if(!at)return null;
+  for(const [id,p] of [['viewerHost','viewer'],['timelineHost','timeline'],['propsHost','properties'],['nodesHost','nodes'],['mediaHost','media']])if(at.closest('#'+id))return p;return null}
+var kmSelLayers=()=>selSet.size?[...selSet]:sel&&sel!==comp?[sel]:[];
+function kmFxSel(){if(!sel||sel===comp||!sel.effects)return [];const ids=new Set(sel.effects.map(e=>e.uid));
+  let p=(sel.pick||[]).filter(k=>ids.has(k));if(!p.length&&P.selected&&ids.has(P.selected))p=[P.selected];return p.map(u=>sel.effects.find(e=>e.uid===u))}
+var kmRefresh=()=>{dirty=true;panelBuild();if(typeof tlRender==='function')tlRender(true)};
+// ---------- M = MUTE: out of the result (picture and sound). Layers, effects and nodes share the same verb ----------
+function kmMuteLayers(){const ls=kmSelLayers().filter(L=>!tlLocked(L));if(!ls.length)return;const to=!ls.every(L=>L.muted);
+  pushMulti(ls.map(L=>({L,from:{muted:!!L.muted},to:{muted:to}})),to?'mute':'unmute');for(const L of ls)L.muted=to;kmRefresh()}
+function kmMuteFx(){const fx=kmFxSel();if(!fx.length)return;const to=fx.some(e=>e.enabled); // any on = turn all off
+  pChange(to?'turn off effects':'turn on effects',()=>{for(const e of fx)e.enabled=!to},true);kmRefresh()}
+function kmMuteNodes(){if(!ngSel.size)return;ngEdit('mute nodes',g=>{const ns=g.nodes.filter(n=>ngSel.has(n.id)&&n.type!=='in'&&n.type!=='out');const to=!ns.every(n=>n.muted);for(const n of ns)n.muted=to})}
+// ---------- Num / = SOLO: everything selected alone, the rest off for now. Several solos can be on at once ----------
+var kmFxSolo=new Set(),kmNgSolo=new Set(); // effect uids; graph id + ':' + node id
+var kmFxOn=(L,e)=>!kmFxSolo||!kmFxSolo.size||!L.effects.some(x=>kmFxSolo.has(x.uid))||kmFxSolo.has(e.uid);
+function kmSoloFx(){const fx=kmFxSel();if(!fx.length)return;const ids=fx.map(e=>e.uid);
+  if(ids.every(u=>kmFxSolo.has(u)))for(const u of ids)kmFxSolo.delete(u);else{for(const e of sel.effects)kmFxSolo.delete(e.uid);for(const u of ids)kmFxSolo.add(u)}kmRefresh()}
+function kmSoloNodes(){const t=ngTarget();if(!t||!ngSel.size)return;const ids=[...ngSel].map(id=>t.g.id+':'+id);
+  if(ids.every(k=>kmNgSolo.has(k)))for(const k of ids)kmNgSolo.delete(k);else{for(const n of t.g.nodes)kmNgSolo.delete(t.g.id+':'+n.id);for(const k of ids)kmNgSolo.add(k)}dirty=true;ngDraw(true)}
+function kmNgBypass(g,n){if(!kmNgSolo)return false;if(n.type==='in'||n.type==='out')return false;if(n.muted)return true;
+  return kmNgSolo.size&&g.nodes.some(x=>kmNgSolo.has(g.id+':'+x.id))&&!kmNgSolo.has(g.id+':'+n.id)}
+function kmSoloEndFx(){kmFxSolo.clear();kmRefresh()}
+function kmSoloEndNodes(){kmNgSolo.clear();dirty=true;ngDraw(true)}
+// the areas that show the dashed solo frame (timeline.js draws it, layer solo included)
+function kmSoloAreas(){const out=[];if(!kmFxSolo)return out;const live=layers.some(L=>(L.effects||[]).some(e=>kmFxSolo.has(e.uid)));
+  const pa=live&&document.getElementById('propsHost').closest('.area');if(pa)out.push(pa);
+  const na=kmNgSolo.size&&document.getElementById('nodesHost').closest('.area');if(na)out.push(na);return out}
+// ---------- F = FOCUS: frame the selection; nothing selected (or F F) = everything ----------
+var kmLastF=0;const kmFF=()=>{const now=performance.now(),two=now-kmLastF<350;kmLastF=two?0:now;return two};
+function kmFocusNodes(){const all=kmFF()||!ngSel.size,t=ngTarget();if(all||!t)return ngFrame();
+  const ds=[...ngWorld.querySelectorAll('.ng-node')].filter(d=>ngSel.has(d.dataset.id));if(!ds.length)return ngFrame();
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const d of ds){const n=ngNode(t.g,d.dataset.id);x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+d.offsetWidth);y1=Math.max(y1,n.y+d.offsetHeight)}
+  const W=ngView.clientWidth,H=ngView.clientHeight,m=40,z=Math.min(1.5,Math.max(.2,Math.min((W-2*m)/(x1-x0),(H-2*m)/(y1-y0))));ngCam={z,x:(W-(x1-x0)*z)/2-x0*z,y:(H-(y1-y0)*z)/2-y0*z};ngApplyCam()}
+function kmFocusProps(){const all=kmFF(),h=document.getElementById('propsHost');
+  const r=!all&&(h.querySelector('.plrow.sel:not([data-key="transform"]):not([data-key="layer"])')||h.querySelector('.plrow.sel'));
+  if(r){r.scrollIntoView({block:'nearest'});const b=h.querySelector('.fx.sel,.fx:not(.collapsed)');if(b)b.scrollIntoView({block:'nearest'})}
+  else for(const s of h.querySelectorAll('*'))if(s.scrollHeight>s.clientHeight+1&&getComputedStyle(s).overflowY!=='visible')s.scrollTop=0}
+// ---------- Shift+M = MARKER at the playhead: on the selected clips, else on the comp. Again on the same frame removes it ----------
+function kmMarker(){const ls=kmSelLayers().filter(L=>!tlLocked(L)&&T>=L.in&&T<L.out);
+  if(ls.length){const list=ls.map(L=>{const f=T-L.in,m=[...(L.markers||[])],i=m.indexOf(f);i>=0?m.splice(i,1):m.push(f);return {L,from:{markers:L.markers||[]},to:{markers:m}}});
+    pushMulti(list,'marker');for(const o of list)o.L.markers=o.to.markers}
+  else{const m=comp.markers||(comp.markers=[]),i=m.indexOf(T);i>=0?m.splice(i,1):m.push(T)}
+  kmRefresh()}
+// ---------- THE KEY LIST: verb, key, what it does in each panel. do{} = shown in Settings, run{} = handled here ----------
+var KEYMAP=[
+  {verb:'Search',k:'Ctrl+Space',do:{'*':'Search for this panel'}},
+  {verb:'Search',k:'Ctrl+Space Space',do:{timeline:'Search value rows',properties:'Search values',media:'Search media','*':'Global search'}},
+  {verb:'Undo',k:'Ctrl+Z',do:{'*':'Undo'}},
+  {verb:'Redo',k:'Ctrl+Shift+Z',do:{'*':'Redo'}},
+  {verb:'Play',k:'Space',do:{'*':'Play / stop'}},
+  {verb:'Maximize',k:'Tab',do:{viewer:'Maximize panel / back',timeline:'Maximize panel / back',properties:'Maximize panel / back',nodes:'Maximize panel / back',media:'Maximize panel / back'}},
+  {verb:'Side panels',k:'N',do:{viewer:'Hide UI and overlays',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
+  {verb:'Select tool',k:'A',do:{viewer:'Selection tool',timeline:'Selection tool'}},
+  {verb:'Tools',k:'Q',do:{timeline:'Tool list at the pointer'}},
+  {verb:'Move',k:'G',do:{viewer:'Move selected layers',timeline:'Move selected keys, else clips'}},
+  {verb:'Scale',k:'S',do:{viewer:'Scale selected layers',timeline:'Scale selected keys around the playhead'}},
+  {verb:'Rotate',k:'R',do:{viewer:'Rotate selected layers'}},
+  {verb:'Reset',k:'Alt+G',do:{viewer:'Reset position'}},{verb:'Reset',k:'Alt+S',do:{viewer:'Reset scale'}},{verb:'Reset',k:'Alt+R',do:{viewer:'Reset rotation'}},
+  {verb:'Reset value',k:'Backspace',do:{viewer:'Reset the value under the pointer',timeline:'Reset the value under the pointer',properties:'Reset the value under the pointer',nodes:'Reset the value under the pointer'}},
+  {verb:'Delete',k:'X',do:{viewer:'Delete selected layers',timeline:'Delete selected keys, else clips',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected media'}},
+  {verb:'Mute',k:'M',code:'KeyM',mods:'',own:true,cmd:'km.mute',name:'Mute selected',
+    do:{viewer:'Mute selected layers',timeline:'Mute selected clips',properties:'Turn selected effects off / on',nodes:'Mute selected nodes'},
+    run:{viewer:kmMuteLayers,timeline:kmMuteLayers,properties:kmMuteFx,nodes:kmMuteNodes}},
+  {verb:'Solo',k:'Num /',code:'NumpadDivide',mods:'',own:true,cmd:'layer.solo',name:'Solo selected',
+    do:{viewer:'Solo selected layers',timeline:'Solo selected layers',properties:'Solo selected effects',nodes:'Solo selected nodes'},
+    run:{viewer:()=>tlSoloToggle(),timeline:()=>tlSoloToggle(),properties:kmSoloFx,nodes:kmSoloNodes}},
+  {verb:'Focus',k:'F',code:'KeyF',mods:'',cmd:'view.frame_selected',
+    do:{viewer:'Frame selection, nothing selected = all',timeline:'Frame selection, nothing selected = all',properties:'Scroll to selected effect',nodes:'Frame selected nodes, nothing selected = all'},
+    run:{properties:kmFocusProps,nodes:kmFocusNodes}},
+  {verb:'Focus',k:'F F',do:{viewer:'Frame all',timeline:'Frame all',properties:'Scroll to the top',nodes:'Frame all nodes'}},
+  {verb:'Marker',k:'Shift+M',code:'KeyM',mods:'Shift+',own:true,cmd:'km.marker',name:'Add marker',
+    do:{viewer:'Marker at the playhead',timeline:'Marker at the playhead (on selected clips, else the comp)'},run:{viewer:kmMarker,timeline:kmMarker}},
+  {verb:'Keyframe',k:'I',do:{viewer:'Key menu for the selected layer',timeline:'Key the value under the pointer',properties:'Key the value under the pointer'}},
+  {verb:'Rename',k:'F2',do:{viewer:'Rename the selected layer',timeline:'Rename the selected layer',properties:'Rename the selected layer'}},
+  {verb:'Deselect',k:'Esc',do:{'*':'Cancel / deselect'}},
+  {verb:'Time',k:'← →',do:{timeline:'One frame back / forward'}},{verb:'Time',k:'Shift+← →',do:{timeline:'Ten frames back / forward'}},
+  {verb:'Time',k:'End',do:{timeline:'Go to End'}},
+  {verb:'Zoom',k:'Num 1',do:{viewer:'100%'}},{verb:'Zoom',k:'Num 2 4 8',do:{viewer:'Zoom 200 / 400 / 800% (Ctrl = 1/n)'}},
+  {verb:'Rulers',k:'Ctrl+R',do:{viewer:'Rulers'}},
+];
+// mouse (approved, shown under the keys in Settings)
+var KM_MOUSE=[['Wheel','Zoom'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click clip','Open its keyed values'],['Ctrl+double-click clip','Open every value group'],['Right-click during an operation','Cancel it']];
+var kmParts=s=>s.split('+').flatMap(x=>/^Num /.test(x)?[x]:x.split(' ')).filter(Boolean);
+var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
+// ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------
+function kmDown(e){if(!KEYMAP)return;const t=e.composedPath?e.composedPath()[0]:e.target;
+  if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]'))return;
+  if(srch||dlgEl||settingsEl||mv||drag)return;
+  const mods=(e.ctrlKey||e.metaKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'');
+  // one key per action (Magnus): X deletes, F frames, Tab maximizes. Delete, Home, Num . and Alt+Space do nothing.
+  if((!mods&&(e.code==='Delete'||e.code==='Home'||e.code==='NumpadDecimal'))||(mods==='Alt+'&&e.code==='Space')){e.preventDefault();e.stopImmediatePropagation();return}
+  const panel=kmPanelAt(lastPtr[0],lastPtr[1]);
+  for(const k of KEYMAP){if(!k.code||k.code!==e.code||(k.mods||'')!==mods)continue;const fn=k.run&&k.run[panel];
+    if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(fn&&!e.repeat)fn(e);return}}
+// every key action is a command too (search finds it, its key shows beside it). panels = where it fits; elsewhere it shows greyed
+var kmCtx=null;
+function kmRunCmd(code,mods){const k=KEYMAP.find(x=>x.code===code&&(x.mods||'')===mods);const fn=k&&(k.run[kmCtx]||k.run.timeline);if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}
+{const panelsOf=k=>Object.keys(k.run||k.do).filter(p=>p!=='*');
+  for(const k of KEYMAP){if(!k.cmd)continue;const c=COMMANDS.find(x=>x.id===k.cmd),run=()=>kmRunCmd(k.code,k.mods||'');
+    if(k.cmd==='view.frame_selected'){if(c)c.panels=['viewer'];continue}
+    if(c)Object.assign(c,{name:k.name,kbd:k.k,run,panels:panelsOf(k)});else COMMANDS.push({id:k.cmd,name:k.name,kbd:k.k,aliases:[k.verb.toLowerCase()],run,panels:panelsOf(k)})}
+  const fa=COMMANDS.find(c=>c.id==='view.frame_all');if(fa)delete fa.kbd;
+  for(const c of COMMANDS){if(c.panels)continue;
+    if(/^(view\.(frame|actual|rulers|outlines|pixel|dots)|guide\.)/.test(c.id))c.panels=['viewer'];
+    else if(/^nodes\.add/.test(c.id))c.panels=['nodes'];
+    else if(/^media\./.test(c.id))c.panels=['media'];}
+  COMMANDS.push({id:'km.solo_end',name:'End solo',aliases:['solo','unsolo','off'],run:()=>{if(tlSolo){tlSolo=null;tlRender(true)}kmSoloEndFx();kmSoloEndNodes()}},
+    {id:'app.keys',name:'Keyboard shortcuts',aliases:['keys','shortcuts','hotkeys','keymap','settings'],run:()=>{settingsTab='keys';openSettings()}});}
+// ---------- contextual search (Magnus): the panel under the pointer decides. Top: 3 recent + 5 pinned for that panel.
+// Things that don't fit the panel still show, greyed, below the ones you can use. Right-click an item = pin / unpin it here.
+var KM_PIN_DEF={viewer:['c:view.frame_selected','c:km.mute','c:layer.solo','c:view.rulers','c:view.outlines'],timeline:['c:layer.solo','c:km.mute','c:km.marker','c:km.solo_end','c:app.keys'],
+  properties:['c:km.mute','c:layer.solo','c:km.solo_end','c:layer.remove_all_effects','c:app.keys'],nodes:['c:nodes.add_blend','c:nodes.add_gaussian_blur','c:km.mute','c:layer.solo','c:km.solo_end'],media:['c:app.keys']};
+var kmStore=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}},kmSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+var kmRecentS=kmStore('create.proto.search.recent',{}),kmPinS=kmStore('create.proto.search.pins',null)||JSON.parse(JSON.stringify(KM_PIN_DEF));
+var kmItemKey=it=>it.kind==='command'?'c:'+it.id:it.kind==='effect'?'e:'+it.id:it.kind==='preset'?'p:'+it.id:null;
+function kmRecent(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a=(kmRecentS[p]||[]).filter(x=>x!==k);a.unshift(k);kmRecentS[p]=a.slice(0,3);kmSave('create.proto.search.recent',kmRecentS)}
+function kmPinToggle(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a=kmPinS[p]||(kmPinS[p]=[]),i=a.indexOf(k);
+  if(i>=0)a.splice(i,1);else{if(a.length>=5)a.pop();a.unshift(k)}kmSave('create.proto.search.pins',kmPinS);toast((i>=0?'Unpinned in ':'Pinned in ')+kmPanelName(p))}
+function kmCmdItem(id){const c=COMMANDS.find(x=>x.id===id);if(!c||c.hidden)return null;
+  return {kind:'command',id:c.id,name:c.name||lbl('cmd.'+c.id),icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,caption:'',run:c.run,score:0}}
+function kmFits(it){const ctx=kmCtx;if(!ctx)return true;
+  if(it.kind==='effect'||it.kind==='preset')return ctx!=='media';
+  if(it.kind==='command'){const c=COMMANDS.find(x=>x.id===it.id);return !c||!c.panels||c.panels.includes(ctx)}return true}
+function kmSearchPost(out,text){if(!kmPinS)return out.sort((a,b)=>b.score-a.score).slice(0,14);
+  let top=[];
+  if(!text){const seen=new Set(),pick=(keys,cap)=>{for(const k of keys||[]){if(seen.has(k))continue;const id=k.slice(2);
+      const it=k[0]==='c'?kmCmdItem(id):out.find(x=>kmItemKey(x)===k);if(!it)continue;seen.add(k);top.push({...it,caption:cap,km:true})}};
+    pick(kmRecentS[kmCtx||'none'],'Recent');pick(kmPinS[kmCtx||'none'],'Pinned');out=out.filter(x=>!seen.has(kmItemKey(x)))}
+  for(const it of [...top,...out])if(!it.disabled&&!kmFits(it))it.disabled='Not in '+kmPanelName(kmCtx);
+  out.sort((a,b)=>(!!a.disabled-!!b.disabled)||b.score-a.score);
+  top.sort((a,b)=>!!a.disabled-!!b.disabled);
+  return [...top,...out].slice(0,14)}
+function kmSearchOpen(){kmCtx=kmPanelAt(lastPtr[0],lastPtr[1]);for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx');
+  const h={viewer:'viewerHost',timeline:'timelineHost',properties:'propsHost',nodes:'nodesHost',media:'mediaHost'}[kmCtx],a=h&&document.getElementById(h)&&document.getElementById(h).closest('.area');if(a)a.classList.add('km-ctx')}
+function kmSearchClose(){for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx')}
+// mode corner: one button for effect / node solo (layer solo keeps its own); click = end them
+var kmSoloBox=el('div','modes-item km-solobox');kmSoloBox.hidden=true;const kmSoloB=el('button','tl-solo');kmSoloB.dataset.tip='End effect and node solo';kmSoloB.setAttribute('aria-label','End effect and node solo');
+var kmSoloT=el('span','');kmSoloB.append(kmSoloT);kmSoloBox.append(kmSoloB);(document.getElementById('modes')||document.body).append(kmSoloBox);
+kmSoloB.addEventListener('click',()=>{kmSoloEndFx();kmSoloEndNodes()});
+// ---------- marks that follow state every frame: muted clips/nodes, soloed effects/nodes, markers ----------
+var kmMk=document.createElement('div');kmMk.className='km-marks';
+(function kmLoop(){requestAnimationFrame(kmLoop);
+  const tlh=document.getElementById('timelineHost');
+  if(tlh&&tlh.isConnected){for(const b of tlh.querySelectorAll('.tl-bar[data-uid]')){const L=layers.find(x=>x.uid===b.dataset.uid);if(!L)continue;b.classList.toggle('km-muted',!!L.muted);
+      const want=(L.markers||[]).filter(f=>f>=0&&f<L.out-L.in),have=[...b.querySelectorAll(':scope>.km-mk')];
+      if(have.length!==want.length||have.some((m,i)=>m.dataset.f!==String(want[i]))){have.forEach(m=>m.remove());for(const f of want){const m=el('i','km-mk');m.dataset.f=f;m.style.left=(f/(L.out-L.in)*100)+'%';b.append(m)}}}
+    const head=tlh.querySelector('.tl-head');if(head&&kmMk.parentElement!==head)head.append(kmMk);
+    const ms=comp.markers||[];while(kmMk.children.length<ms.length)kmMk.append(el('i','km-mk'));while(kmMk.children.length>ms.length)kmMk.lastChild.remove();
+    ms.forEach((f,i)=>{const x=tlNameW()+fx2px(f),c=kmMk.children[i];c.style.left=x+'px';c.hidden=x<tlNameW()})}
+  const ph=document.getElementById('propsHost');if(ph)for(const r of ph.querySelectorAll('.plrow[data-key]'))r.classList.toggle('solo-frame',kmFxSolo.has(r.dataset.key));
+  const t=ngTarget();if(t)for(const d of ngWorld.querySelectorAll('.ng-node[data-id]')){const n=ngNode(t.g,d.dataset.id);d.classList.toggle('km-muted',!!(n&&n.muted));d.classList.toggle('solo-frame',kmNgSolo.has(t.g.id+':'+d.dataset.id))}
+  kmSoloBox.hidden=!(kmFxSolo.size||kmNgSolo.size);if(!kmSoloBox.hidden){const n=kmFxSolo.size+kmNgSolo.size,s='Solo '+n;if(kmSoloT.textContent!==s)kmSoloT.textContent=s}})();
+
+// ---------- Settings > Keys: a table (verbs × panels) and a keyboard (pick a panel, click a key) ----------
+var kmView='table',kmKbPanel='viewer',kmKbKey=null;
+function kmKeysBody(){const box=el('div','km-keys');
+  const seg=el('div','km-seg');for(const [id,l] of [['table','Table'],['keyboard','Keyboard']]){const b=el('button','km-segb'+(kmView===id?' cur':''));b.textContent=l;b.addEventListener('click',()=>{kmView=id;settingsRender()});seg.append(b)}
+  box.append(seg);box.append(kmView==='table'?kmTable():kmKeyboard());return box}
+function kmTable(){const w=el('div','km-tw'),t=el('table','km-t'),hr=el('tr');
+  for(const h of ['Key','',...KM_PANELS.map(p=>p[1])]){const th=el('th');th.textContent=h;hr.append(th)}const th=el('thead');th.append(hr);t.append(th);const tb=el('tbody');
+  for(const k of KEYMAP){const tr=el('tr'),kc=el('td','km-k');for(const part of kmParts(k.k)){const c=el('span','c-key');c.textContent=part;kc.append(c)}
+    const vb=el('td','km-v');vb.textContent=k.verb;tr.append(kc,vb);
+    for(const [p] of KM_PANELS){const td=el('td');const d=kmDo(k,p);td.textContent=d;if(!d)td.className='km-none';tr.append(td)}tb.append(tr)}
+  for(const [m,d] of KM_MOUSE){const tr=el('tr','km-mouse'),a=el('td','km-k'),b=el('td','km-v'),c=el('td');a.textContent=m;b.textContent='Mouse';c.colSpan=KM_PANELS.length;c.textContent=d;tr.append(a,b,c);tb.append(tr)}
+  t.append(tb);w.append(t);return w}
+// Norwegian keyboard, bound by physical position (e.code)
+var KM_KB=[[['Escape','Esc'],['F1'],['F2'],['F3'],['F4'],['F5'],['F6'],['F7'],['F8'],['F9'],['F10'],['F11'],['F12']],
+  [['Backquote','|'],...'1234567890'.split('').map(d=>['Digit'+d,d]),['Minus','+'],['Equal','\\'],['Backspace','⌫',2]],
+  [['Tab','Tab',1.5],...'QWERTYUIOP'.split('').map(c=>['Key'+c,c]),['BracketLeft','Å'],['BracketRight','¨'],['Enter','Enter',1.5]],
+  [['CapsLock','Caps',1.75],...'ASDFGHJKL'.split('').map(c=>['Key'+c,c]),['Semicolon','Ø'],['Quote','Æ'],['Backslash',"'"],['_','',1.25]],
+  [['ShiftLeft','Shift',1.25],['IntlBackslash','<'],...'ZXCVBNM'.split('').map(c=>['Key'+c,c]),['Comma',','],['Period','.'],['Slash','-'],['ShiftRight','Shift',2.75]],
+  [['ControlLeft','Ctrl',1.5],['MetaLeft','Win'],['AltLeft','Alt',1.25],['Space','Space',6.25],['AltRight','AltGr',1.25],['ControlRight','Ctrl',1.5]]];
+var KM_NAV=[[['Insert','Ins'],['Home'],['PageUp','PgUp']],[['Delete','Del'],['End'],['PageDown','PgDn']],[],[['_',''],['ArrowUp','↑'],['_','']],[['ArrowLeft','←'],['ArrowDown','↓'],['ArrowRight','→']]];
+var KM_NUM=[[['NumLock','Num'],['NumpadDivide','/'],['NumpadMultiply','*'],['NumpadSubtract','−']],[['Numpad7','7'],['Numpad8','8'],['Numpad9','9'],['NumpadAdd','+']],[['Numpad4','4'],['Numpad5','5'],['Numpad6','6'],['_','']],[['Numpad1','1'],['Numpad2','2'],['Numpad3','3'],['NumpadEnter','Ent']],[['Numpad0','0',2],['NumpadDecimal','.'],['_','']]];
+// which physical key a KEYMAP entry uses (from its label)
+function kmCodes(k){const last=k.k.replace(/^(Ctrl\+|Alt\+|Shift\+)+/,'').split(' ')[0];
+  const map={'Space':'Space','Tab':'Tab','Esc':'Escape','Backspace':'Backspace','End':'End','Num':'Numpad','←':'ArrowLeft'};
+  if(k.code)return [k.code];if(/^Num/.test(k.k))return k.k==='Num 1'?['Numpad1']:k.k.startsWith('Num 2')?['Numpad2','Numpad4','Numpad8']:[];
+  if(last==='←')return ['ArrowLeft','ArrowRight'];if(map[last])return [map[last]];if(/^F\d+$/.test(last))return [last];if(/^[A-Z]$/.test(last))return ['Key'+last];return []}
+function kmKeyboard(){const w=el('div','km-kbw'),pk=el('div','km-seg');
+  for(const [id,l] of KM_PANELS){const b=el('button','km-segb'+(kmKbPanel===id?' cur':''));b.textContent=l;b.addEventListener('click',()=>{kmKbPanel=id;settingsRender()});pk.append(b)}
+  const uses={};for(const k of KEYMAP){const d=kmDo(k,kmKbPanel);if(!d)continue;for(const c of kmCodes(k))(uses[c]=uses[c]||[]).push([k.k,d])}
+  const kb=el('div','km-kb'),blk=rows=>{const b=el('div','km-blk');for(const r of rows){const row=el('div','km-row');
+      for(const [code,label,wd] of r){const x=el(code==='_'?'span':'button','km-key'+(uses[code]?' on':'')+(kmKbKey===code?' cur':''));x.style.setProperty('--w',wd||1);x.textContent=label===undefined?code:label;
+        if(code!=='_')x.addEventListener('click',()=>{kmKbKey=code;settingsRender()});row.append(x)}b.append(row)}return b};
+  kb.append(blk(KM_KB),blk(KM_NAV),blk(KM_NUM));
+  const det=el('div','km-det');for(const [k,d] of uses[kmKbKey]||[]){const r=el('div','km-dr'),a=el('span','c-key'),b=el('span');a.textContent=k;b.textContent=d;r.append(a,b);det.append(r)}
+  w.append(pk,kb,det);return w}
+SETTINGS_TABS.push({id:'keys',label:'Keys',body:kmKeysBody});
