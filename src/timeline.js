@@ -73,13 +73,18 @@ function tlParseTime(t){t=String(t).trim().toLowerCase().replace(',','.');const 
 function tc(f){const r=Math.round(comp.fps),neg=f<0;f=Math.abs(f);const s=Math.floor(f/r),ff=f-s*r,p=n=>String(n).padStart(2,'0');
   return (neg?'-':'')+`${p(Math.floor(s/3600))}:${p(Math.floor(s/60)%60)}:${p(s%60)}:${p(ff)}`}
 function setT(f,seek=true){f=Math.max(0,Math.round(f));if(f===T&&seek)return;T=f;
-  for(const L of layers)if(L.video&&seek){const t=(T-L.in)/comp.fps;if(t>=0&&t<L.video.duration)try{L.video.currentTime=t}catch(e){}}
   evalAll()}
+// video follows the playhead (Magnus: it played by itself and ignored the timeline). Stopped = paused on the frame
+// at T; playing = runs in step with the comp clock, corrected when it drifts. Runs after every evalAll.
+function vidSync(){const fps=comp.fps||25;
+  for(const L of layers){const v=L.video;if(!v)continue;const t=(T-L.in)/fps+0.5/fps,d=v.duration,inR=T>=L.in&&T<L.out&&t>=0&&(!isFinite(d)||t<d);
+    if(playing&&inR){if(v.paused)v.play().catch(()=>{});if(Math.abs(v.currentTime-t)>0.25)try{v.currentTime=t}catch(e){}}
+    else{if(!v.paused)v.pause();if(inR&&Math.abs(v.currentTime-t)>0.4/fps)try{v.currentTime=t}catch(e){}}}}
+{const ea=evalAll;evalAll=function(){ea();vidSync()}}
 function play(on){
   if(on===undefined)on=!playing;
-  if(!on){if(playing){cancelAnimationFrame(playing.raf);playing=null;for(const L of layers)L.video&&L.video.pause()}return}
+  if(!on){if(playing){cancelAnimationFrame(playing.raf);playing=null;vidSync()}return}
   rangeOk();const start=performance.now(),t0=T<comp.rs||T>=comp.re?comp.rs:T;setT(t0);
-  for(const L of layers)if(L.video&&inTime(L))L.video.play().catch(()=>{});
   const step=now=>{const f=t0+Math.floor((now-start)/1000*comp.fps);
     if(f>comp.re){setT(comp.rs);play(false);play(true);return} // loop the comp
     if(f!==T){T=f;evalAll()}playing.raf=requestAnimationFrame(step)};

@@ -11,7 +11,7 @@ function projSave(){if(!COMPS.length)return;let s;try{s=JSON.stringify(projState
   if(s===projLast)return;try{localStorage.setItem(PROJ_KEY,s);projLast=s}catch(e){}}
 setInterval(projSave,1000);addEventListener('pagehide',projSave);
 function projSource(L){const r=L.srcRef;if(r&&r.ly){lySource(L);if(typeof tlRender==='function')tlRender(true);return} // Solid / Adjustment / Empty (layers.js)
-  const set=s=>{if(!s)return;upload(L,s.src);if(s.video){L.video=s.video;s.video.play().catch(()=>{})}dirty=true;if(typeof tlRender==='function')tlRender(true)};
+  const set=s=>{if(!s)return;upload(L,s.src);if(s.video){L.video=s.video;vidSync()}dirty=true;if(typeof tlRender==='function')tlRender(true)};
   mediaSource({kind:r.kind||'image',url:r.url||r.data}).then(set)}
 function projRestore(go){let st;try{st=JSON.parse(localStorage.getItem(PROJ_KEY)||'null')}catch(e){}
   if(!st||!Array.isArray(st.comps)||!st.comps.length)return false;

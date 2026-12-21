@@ -1207,7 +1207,7 @@ async function importFile(f){
   if(f.type.startsWith('video/')){
     const v=document.createElement('video');v.src=url;v.muted=true;v.loop=true;v.playsInline=true;
     v.addEventListener('loadeddata',()=>{const w=v.videoWidth,h=v.videoHeight;
-      sel=addLayer(f.name,v,w,h,(comp.w-w)/2,(comp.h-h)/2,v);v.play().catch(()=>{});toast(`${f.name} added`)},{once:true});
+      sel=addLayer(f.name,v,w,h,(comp.w-w)/2,(comp.h-h)/2,v);v.loop=false;if(typeof vidSync==='function')vidSync();toast(`${f.name} added`)},{once:true});
     v.addEventListener('error',()=>toast('Cannot play '+f.name),{once:true});
   }else{
     try{const b=await createImageBitmap(f,{premultiplyAlpha:'none',colorSpaceConversion:'none'});

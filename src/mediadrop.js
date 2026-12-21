@@ -5,7 +5,7 @@
 const TL_STILL_S=5; // a dropped still lasts 5 s, like Premiere
 function mediaSource(m){return new Promise(res=>{
   if(m.kind==='audio'){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#8a8a93';for(let i=0;i<16;i++){const h=8+((i*37)%40);x.fillRect(4+i*3.6,32-h/2,2,h)}res({src:c,w:64,h:64,audioOnly:true});return} // content, not UI: tokens-ok
-  if(m.kind==='video'){const v=document.createElement('video');v.src=m.url;v.muted=true;v.loop=true;v.playsInline=true;
+  if(m.kind==='video'){const v=document.createElement('video');v.src=m.url;v.muted=true;v.loop=false;v.preload='auto';v.playsInline=true;
     v.addEventListener('loadeddata',()=>res({src:v,video:v,w:v.videoWidth,h:v.videoHeight}),{once:true});v.addEventListener('error',()=>res(null),{once:true})}
   else{if(!m.url){res(null);return}const i=new Image();i.onload=()=>createImageBitmap(i,{premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(b=>res({src:b,w:b.width,h:b.height}),()=>res(null));i.onerror=()=>res(null);i.src=m.url}})}
 const tlMediaDrag=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('text/x-create-media');
