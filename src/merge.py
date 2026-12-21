@@ -39,7 +39,6 @@ cjs=cut(C,'<script>','</script>')
 cjs="\n'use strict';"+cjs
 for a,b in [("$('toast')","$('vtoast')")]:
     cjs=cjs.replace(a,b)
-cjs=rep(cjs,"el('button','chip',","el('button','pchip',")
 cjs=rep(cjs,"el('div','scrim')","el('div','pscrim')")
 cjs=rep(cjs,"el('button','ghost',","el('button','addfx',")
 cjs=cjs.replace("classList.add('dragging')","classList.add('scrubbing')").replace("classList.remove('dragging')","classList.remove('scrubbing')").replace("classList.contains('dragging')","classList.contains('scrubbing')")

@@ -123,14 +123,14 @@ var KM_PIN_DEF={viewer:['c:view.frame_selected','c:km.mute','c:layer.solo','c:vi
   properties:['c:km.mute','c:layer.solo','c:km.solo_end','c:layer.remove_all_effects','c:app.keys'],nodes:['c:nodes.add_blend','c:nodes.add_gaussian_blur','c:km.mute','c:layer.solo','c:km.solo_end'],media:['c:app.keys']};
 var kmStore=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}},kmSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 var kmRecentS=kmStore('create.proto.search.recent',{}),kmPinS=kmStore('create.proto.search.pins',null)||JSON.parse(JSON.stringify(KM_PIN_DEF));
-var kmItemKey=it=>it.kind==='command'?'c:'+it.id:it.kind==='effect'?'e:'+it.id:it.kind==='preset'?'p:'+it.id:null;
+var kmItemKey=it=>it.kind==='command'?'c:'+it.id:it.kind==='effect'?'e:'+it.id:null;
 function kmRecent(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a=(kmRecentS[p]||[]).filter(x=>x!==k);a.unshift(k);kmRecentS[p]=a.slice(0,3);kmSave('create.proto.search.recent',kmRecentS)}
 function kmPinToggle(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a=kmPinS[p]||(kmPinS[p]=[]),i=a.indexOf(k);
   if(i>=0)a.splice(i,1);else{if(a.length>=5)a.pop();a.unshift(k)}kmSave('create.proto.search.pins',kmPinS);toast((i>=0?'Unpinned in ':'Pinned in ')+kmPanelName(p))}
 function kmCmdItem(id){const c=COMMANDS.find(x=>x.id===id);if(!c||c.hidden)return null;
   return {kind:'command',id:c.id,name:c.name||lbl('cmd.'+c.id),icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,caption:'',run:c.run,score:0}}
 function kmFits(it){const ctx=kmCtx;if(!ctx)return true;
-  if(it.kind==='effect'||it.kind==='preset')return ctx!=='media';
+  if(it.kind==='effect')return ctx!=='media';
   if(it.kind==='command'){const c=COMMANDS.find(x=>x.id===it.id);return !c||!c.panels||c.panels.includes(ctx)}return true}
 function kmSearchPost(out,text){if(!kmPinS)return out.sort((a,b)=>b.score-a.score).slice(0,14);
   let top=[];

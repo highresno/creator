@@ -21,7 +21,7 @@ function tlFxToggle(){const ls=selSet.size?[...selSet]:sel?[sel]:[];if(!ls.lengt
 addEventListener('keydown',e=>{if(e.key==='Escape'&&layers.some(L=>L.fxShow)){tlFxClose();tlRender(true)}});
 function tlFxSig(){
   if(layers.some(L=>L.fxShow)){if(tlFxSel===null)tlFxSel=tlSelKey();else if(tlSelKey()!==tlFxSel)tlFxClose()}else tlFxSel=null;
-  return layers.map(L=>L.fxShow?L.uid+':'+L.effects.map(e=>e.uid+(e.enabled?'':'-')+(e.preset||'')+(e.name||'')).join('.')+(L===sel?'@'+P.selected+'/'+(L.fxExp||''):''):'').join()}
+  return layers.map(L=>L.fxShow?L.uid+':'+L.effects.map(e=>e.uid+(e.enabled?'':'-')+(e.name||'')).join('.')+(L===sel?'@'+P.selected+'/'+(L.fxExp||''):''):'').join()}
 function tlFxOpen(L,uid,open){if(tlLocked(L))return;L.view=uid;tlSelect(L);if(L.fxShow)tlFxSel=tlSelKey();fxPick(uid,!!open)}
 function tlFxRow(L,g,y,several,tr){
   const uid=g.slice(3),e=L.effects.find(x=>x.uid===uid);if(!e)return;

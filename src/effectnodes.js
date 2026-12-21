@@ -9,7 +9,7 @@
 var NG=(()=>{try{const a=JSON.parse(localStorage.getItem('create.proto.nodes.v1')||'[]');return Array.isArray(a)?a:[]}catch(e){return []}})();
 var ngN=NG.reduce((m,g)=>Math.max(m,+String(g.id).slice(1)||0),0),ngLast='';
 setInterval(()=>{let s;try{s=JSON.stringify(NG)}catch(e){return}if(s!==ngLast){try{localStorage.setItem('create.proto.nodes.v1',s);ngLast=s}catch(e){}}},1000);
-EFFECTS.effect_nodes={version:1,category:'utility',kind:'graph',main:null,aliases:['nodes','node','graph','effect nodes','node group','group','chain','tree'],params:[]};
+EFFECTS.effect_nodes={version:1,category:'utility',kind:'graph',main:null,ownShell:true,body:(e,b)=>ngBody(e,b),aliases:['nodes','node','graph','effect nodes','node group','group','chain','tree'],params:[]};
 LABELS['effect.effect_nodes']='Effect Nodes';LABELS['category.utility']='Utility';
 // node types: what a node does and which values it has (the effect's own params + the shell's Amount/Blend)
 var NODE_TYPES={
