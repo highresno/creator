@@ -3,7 +3,7 @@
 # Isolation: the browser runs in its own function scope and three shadow roots (panel body, area-header tools,
 # popovers on <body>), so its CSS, ids and keys never collide with the canvas/timeline/layouts code.
 import json as _json, re as _re
-_MB=os.environ.get('CREATE_MB','/mnt/project-files/prototypes/media-browser-v1/build/')
+_MB=os.environ.get('CREATE_MB',os.path.join(ROOT,'vendor','media-browser',''))
 _s=open(_MB+'src.html').read()
 _icons=open(_MB+'icons.js').read().strip()
 _d=_json.loads(_icons[len('const ICONS='):-1])
@@ -141,7 +141,7 @@ cjs=rep(cjs,"      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(co
 # G over the timeline moves what is selected: keys if any are picked, else the clips (Magnus 2026-12-20; P/S/R/T/A show rows)
 cjs=rep(cjs,"  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide","  if(overTimeline&&!mv&&!drag&&plain&&!e.shiftKey&&e.code==='KeyG'){e.preventDefault();if(!e.repeat)tlGrab();return}\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide")
 
-cjs=rep(cjs,"  if(u.struct){layers.length=0;layers.push(...u.struct[key])}","  if(u.struct){layers.length=0;layers.push(...u.struct[key])}\n  if(u.trk&&typeof tlTrk==='object'){for(const k in tlTrk)delete tlTrk[k];Object.assign(tlTrk,JSON.parse(u.trk[key]))} // track names, colours, switches")
+cjs=rep(cjs,"  if(u.struct){layers.length=0;layers.push(...u.struct[key])}","  if(u.struct){for(const layer of layers)layer.video?.pause();layers.length=0;layers.push(...u.struct[key])}\n  vidSync();\n  if(u.trk&&typeof tlTrk==='object'){for(const k in tlTrk)delete tlTrk[k];Object.assign(tlTrk,JSON.parse(u.trk[key]))} // track names, colours, switches")
 
 # rotation like AE (Magnus): whole turns as a counter, "1x +45" = 405 degrees, everywhere a rotation number shows or is typed
 cjs=rep(cjs,"const fmtNum=(v,p)=>{const r=+v.toFixed(p.decimals);return Number.isInteger(r)?String(r):r.toFixed(p.decimals)};",
@@ -163,7 +163,7 @@ cjs=rep(cjs,"  if(sel&&S.outlines){\n    drawGizmoPro(","  if(sel&&S.outlines&&!
 # the name in Properties): then it is the layer's own.
 cjs=rep(cjs,"  $('layerName').textContent=sel.name;$('layerSub').textContent=`${sel.kind} · ${sel.w} × ${sel.h}`;drawThumb(sel);","""  $('layerName').textContent=sel.name;$('layerSub').textContent=`${sel.kind} · ${sel.w} × ${sel.h}`;drawThumb(sel);
   {const m=sel.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(sel.mid):null; // Media + Source name under the layer name, kind + size last, values right-aligned (Magnus)
-    const L=sel;lnRows([[null,L.name,null,n=>{undo.push({L,multi:[{L,from:{name:L.name},to:{name:n}}],label:'rename'});redo.length=0;L.name=n;L.nameOwn=true;afterLayerEdit()},null,m&&m.name!==L.name?m.name:null],[L.kind,`${L.w} × ${L.h}`]])}""")
+    const L=sel;lnRows([[null,L.name,null,n=>renameLayer(L,n),null,m&&m.name!==L.name?m.name:null],[L.kind,`${L.w} × ${L.h}`]])}""")
 
 cjs=rep(cjs,"$('layerSub').textContent=`Comp · ${layers.length} layers`;","lnRows([[null,comp.name],['Layers',`${layers.length}`]]);")
 cjs=rep(cjs,"\nfunction panelBuild(){","\nfunction lnRows(rows){const ln=$('layerName').parentNode;$('layerSub').hidden=true;for(const x of ln.querySelectorAll('.srcname'))x.remove(); // label left, value right (Magnus)\n  for(const [k,v0,tip,edit,ctrl,sub] of rows){const r=el('div','srcname'+(rows[0][0]===k?' main':'')+(sub?' hassub':'')),a=el('span'),b=el('span','v'+(edit?' edit':''));a.textContent=k;b.textContent=v0;const v=k==null?v0:(sub||v0);if(tip)b.dataset.tip=tip+': '+v0;\n    if(sub){const s1=el('span','lnsub');s1.textContent=k==null?sub:'· '+sub;b.append(s1)} // Media row (Magnus): file name, then the media name small and grey, cut with … when space runs out; double-click renames the media name\n    if(edit)b.addEventListener('dblclick',e=>{e.stopPropagation();const f=el('input','lninput');f.value=v;f.setAttribute('aria-label',k+' name');b.replaceWith(f);f.focus();f.select(); // rename right where the text is (Magnus: no dialog)\n      let done=false;const end=ok=>{if(done)return;done=true;const n=f.value.trim();if(ok&&n&&n!==v)edit(n);else f.replaceWith(b)};\n      f.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter'){ev.preventDefault();end(true)}else if(ev.key==='Escape'){ev.preventDefault();end(false)}});\n      f.addEventListener('blur',()=>end(true));for(const t of ['pointerdown','dblclick'])f.addEventListener(t,ev=>ev.stopPropagation())});\n    if(ctrl)r.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();e.stopPropagation();ctrl()}});\n    if(k==null){r.classList.add('ttl');r.append(b)}else r.append(a,b);ln.append(r)}} // k null = title row: the name itself, left (Magnus)\nfunction panelBuild(){")

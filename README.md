@@ -6,7 +6,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - `src/`: Main Prototype code. `merge.py` stitches the canvas, the layouts shell and the media browser, then runs the `patch_*.py` files and injects the `*.js` / `*.css` editors.
 - `vendor/`: the standalone prototypes it is built from. `vendor/media-browser` is a copy of the media browser prototype's source; change it there, not here.
 - `shared/`: design tokens. `shared/check-tokens.py` must print `OK: tokens only`.
-- `tests/`: throwaway puppeteer checks (serve `dist/` on port 8766). Some are outdated.
+- `tests/`: run `node --test tests/prototype-core.cjs` after building for the core regression suite (Node 20+). Browser checks such as `wnodes4.js` use Playwright with `build.py --test` and `dist/` served on port 8766. Some older checks are outdated.
 
 ## Shortcuts: one system for every panel (rule for every agent)
 
@@ -23,7 +23,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - No presets. Search lists only effects that are built. Every effect: own params, then Mix (`amount`) + Blend from the shared shell.
 - Black = 0, white = 1 (display values) everywhere, like Blender, so image data can drive values in nodes.
 - Direct manipulation: click a graph / ramp to add a point / stop, drag it, drag it off to remove it; the picked one shows small typed fields. Plain numbers stay normal fields (keyable, exposable in Effect Nodes).
-- An effect = `EFFECTS[id]` (params) + `RENDERERS[id]` (GPU pass, then `pass('shell',…)`) + `NODE_TYPES[id]` + a `nodes.add_<id>` command + icons in `gen_cmdicons.js`. A control type that needs the whole row returns `wide:true`. Blur and others that reach past the layer add `FX_GROW[id]`.
+- For a standard effect call `registerEffect(id, {params, aliases, version, category, render, grow, ...})` after installing its labels. This also registers its renderer, optional growth, node and search command. Add its icon to gen_cmdicons.js (requires @hugeicons/core-free-icons 4.5.0). New control types that need the whole row return `wide:true`.
 - Built: Gaussian Blur (canvas.html), Effect Nodes (effectnodes.js), Curves, Gradient Map, Map Range (fxcolor.js).
 
 ## Effect Nodes (src/effectnodes.js, src/nodetools.js)
@@ -33,6 +33,14 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Node types: Input, Output, effects, Blend, Inputs, Math (numbers, or per pixel when Image is linked), Reroute, Frame.
 - Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
 - Nodes panel header: the graph picker (same component as in Properties). A graph the shown layer does not use previews in the panel. Tests: `tests/wnodes3.js`, `tests/wnodes4.js`.
+
+### Node canvas
+
+- Drag a node header or a group to snap to the 16-unit canvas. Nearby connected sockets align before grid snapping. Arrange nodes aligns actual ports.
+- Drag empty space to box-select. Shift or Ctrl adds to the selection. Drag a frame header to move its contents.
+- Drag a value or image input into empty space to expose it on a dedicated Inputs view. Drag an existing name from the Inputs sidebar onto the canvas to reuse it.
+- Right-click Inputs for Duplicate Inputs and Hide unused inputs / Show all inputs. Right-click an output row for Copy as single input. These views share the same graph input IDs and layer overrides.
+- Double-click a cable for a reroute. Shift + right drag adds reroutes across cables and Ctrl + right drag cuts them. Drop a cable near a compatible socket to connect. Escape cancels a drag.
 
 ## Layer types, parenting, drivers (src/layers.js)
 

@@ -25,7 +25,7 @@ await pg.mouse.click(nb[0]+nb[2]-300,nb[1]+nb[3]-40);await sl(200);
 await add('add math node',nb[0]+nb[2]-300,nb[1]+nb[3]-120);await sl(400);
 console.log('after math add',await st());
 const mh=await pg.evaluate(()=>{const d=[...document.querySelectorAll('.ng-node')].find(x=>x.querySelector('.ng-nm')&&x.querySelector('.ng-nm').textContent==='Math');const r=d.querySelector('.ng-hd').getBoundingClientRect();return [r.left+40,r.top+r.height/2]});
-const lk=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='gaussian_blur');const p=L.pts[12];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
+const lk=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='gaussian_blur');const p=L.pts[Math.floor(L.pts.length/2)];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
 await pg.mouse.move(mh[0],mh[1]);await pg.mouse.down();await pg.mouse.move(lk[0],lk[1],{steps:10});await sl(100);
 console.log('hot path:',await pg.evaluate(()=>!!document.querySelector('.ng-links path.hot')));
 await pg.mouse.up();await sl(400);console.log('after insert',await st());
@@ -37,13 +37,13 @@ const box=await pg.evaluate(()=>{const r=document.querySelector('#nodesHost .ng-
 const before=(await st()).links;
 await pg.keyboard.down('Control');await pg.mouse.move(box[0]+box[2]*0.1,box[1]+box[3]*0.5);await pg.mouse.down({button:'right'});
 // figure a link midpoint to cut
-const mid=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[12];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
+const mid=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[Math.floor(L.pts.length/2)];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
 await pg.mouse.up({button:'right'});await pg.keyboard.up('Control');await sl(200);
 await pg.keyboard.down('Control');await pg.mouse.move(mid[0],mid[1]-40);await pg.mouse.down({button:'right'});await pg.mouse.move(mid[0],mid[1]+40,{steps:5});await pg.mouse.up({button:'right'});await pg.keyboard.up('Control');await sl(400);
 console.log('links before/after knife',before,(await st()).links,'menu open?',await pg.evaluate(()=>!!document.querySelector('.menu:not(.ngdrop)')));
 await pg.keyboard.press('Control+z');await sl(300);console.log('after undo',(await st()).links);
 // shift+rmb reroute on the out link
-const mid2=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[12];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
+const mid2=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[Math.floor(L.pts.length/2)];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
 await pg.keyboard.down('Shift');await pg.mouse.move(mid2[0],mid2[1]-40);await pg.mouse.down({button:'right'});await pg.mouse.move(mid2[0],mid2[1]+40,{steps:5});await pg.mouse.up({button:'right'});await pg.keyboard.up('Shift');await sl(400);
 console.log('after reroute',await st());
 await add('add frame',nb[0]+100,nb[1]+100);console.log('after frame',(await st()).nodes.split('|').length);

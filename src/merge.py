@@ -1,11 +1,15 @@
 import re,os
 HERE=os.path.dirname(os.path.abspath(__file__))
+ROOT=os.path.dirname(HERE)
 E=os.environ.get
-C=open(E('CREATE_CANVAS','/tmp/cp/canvas.html')).read()
-Lf=open(E('CREATE_LAYOUTS','/mnt/project-files/prototypes/layouts-v1/index.html')).read()
+C=open(E('CREATE_CANVAS',os.path.join(ROOT,'vendor','canvas','canvas.html'))).read()
+Lf=open(E('CREATE_LAYOUTS',os.path.join(ROOT,'vendor','layouts','index.html'))).read()
 def cut(s,a,b): i=s.index(a);j=s.index(b,i);return s[i+len(a):j]
 def rep(s,a,b,n=1):
-    assert s.count(a)==n,(s.count(a),a[:80]);return s.replace(a,b)
+    matches=s.count(a)
+    if matches!=n:
+        raise ValueError(f"Expected {n} matches, found {matches} for {a[:80]!r}")
+    return s.replace(a,b)
 # ---------- canvas CSS ----------
 ccss=cut(C,'<style>','</style>')
 for a,b in [('.chip','.pchip'),('.scrim{','.pscrim{'),('\n.row{','\n.frow{'),('\n.row output','\n.frow output'),('.ghost','.addfx'),('\n.sec{','\n.psec{'),('\n.sec[hidden]','\n.psec[hidden]'),('body.dragging','body.scrubbing')]:
@@ -121,6 +125,12 @@ ljs=re.sub(r"  return \[\n    mk\('Edit'.*?\n  \];","""  return [
   ];""",ljs,count=1,flags=re.S)
 ljs=rep(ljs,"const STORE = 'create.layouts.v1';","const STORE = 'create.canvasprops.layouts.v2';")
 ljs=ljs.replace("Shift+F1–F8","Shift+F1–F2").replace("Shift F1 – F8","Shift F1 – F2")
+def append_canvas_script(script, name):
+    with open(os.path.join(HERE, name), encoding='utf-8') as source:
+        end = script.rindex('\n}')
+        return script[:end] + '\n' + source.read() + '\n' + script[end:]
+
+cjs = append_canvas_script(cjs, 'cliptime.js')
 exec(open(__file__.rsplit('/',1)[0]+'/patch_layoutmenu.py' if '/' in __file__ else 'patch_layoutmenu.py').read())
 exec(open(os.path.join(HERE,'patch_keys.py')).read())
 exec(open(os.path.join(HERE,'patch_media.py')).read())
@@ -138,5 +148,5 @@ out=head+'<style>\n'+lcss+'\n</style>\n<style>\n'+ccss+'\n</style>\n</head>\n<bo
 # fonts: the VARIABLE Google Sans Flex with its optical-size axis (opsz follows the font size; the static request froze it
 # at 18, too tight and thin for 12-13 px UI text) + Google Sans Code with its full weight range
 out=out.replace('Google+Sans+Flex:wght@400;500;600&family=Google+Sans+Code:wght@400;500','Google+Sans+Flex:opsz,wght@6..144,300..700&family=Google+Sans+Code:wght@300..800')
-open(E('CREATE_OUT','/tmp/ws/index.html'),'w').write(out)
+open(E('CREATE_OUT',os.path.join(ROOT,'dist','index.html')),'w').write(out)
 print(len(out))
