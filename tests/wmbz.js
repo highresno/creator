@@ -9,7 +9,7 @@ const R=()=>[...document.querySelectorAll('*')].find(h=>h.shadowRoot&&h.shadowRo
 const z=await pg.evaluate(R=>{const s=eval(R)();const r=s.getElementById('bNewComp').getBoundingClientRect();const c=s.getElementById('content').getBoundingClientRect();return [r.right,r.bottom,r.width,c.right,c.bottom]},'('+R.toString()+')');console.log('tile',z);
 // click tile with Test video selected -> new comp
 const tv=await pg.evaluate(R=>{const s=eval(R)();const t=[...s.querySelectorAll('[data-id]')].find(x=>/Test video/.test(x.textContent));const r=t.getBoundingClientRect();return [r.left+20,r.top+10]},'('+R.toString()+')');
-await pg.mouse.click(tv[0],tv[1]);await sl(200);await pg.mouse.click(z[0]-10,z[1]-10);await sl(1500);
+await pg.mouse.click(tv[0],tv[1]);await sl(200);await pg.mouse.click(z[0]-10,z[1]-10);await sl(500);console.log('click makes no comp',await pg.evaluate(()=>__d.run('return x.COMPS.length')));await pg.evaluate(()=>CreateMedia.onNewComp([CreateMedia.selected()[0]]));await sl(1500);
 console.log('comp after tile',await pg.evaluate(()=>__d.run('return x.COMPS.length+" "+x.comp.name')),await pg.evaluate(()=>__d.layers.length));
 // bin rename by dblclick
 await pg.evaluate(R=>{eval(R)().getElementById('bNewBin').click()},'('+R.toString()+')');await sl(300);await pg.keyboard.press('Enter');await sl(300);

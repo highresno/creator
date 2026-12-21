@@ -68,7 +68,7 @@ var KEYMAP=[
   {verb:'Rotate',k:'R',do:{viewer:'Rotate selected layers'}},
   {verb:'Reset',k:'Alt+G',do:{viewer:'Reset position'}},{verb:'Reset',k:'Alt+S',do:{viewer:'Reset scale'}},{verb:'Reset',k:'Alt+R',do:{viewer:'Reset rotation'}},
   {verb:'Reset value',k:'Backspace',do:{viewer:'Reset the value under the pointer',timeline:'Reset the value under the pointer',properties:'Reset the value under the pointer',nodes:'Reset the value under the pointer'}},
-  {verb:'Delete',k:'X',do:{viewer:'Delete selected layers',timeline:'Delete selected keys, else clips',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected media'}},
+  {verb:'Delete',k:'X Delete',do:{viewer:'Delete selected layers',timeline:'Delete selected keys, else clips',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected media'}},
   {verb:'Mute',k:'M',code:'KeyM',mods:'',own:true,cmd:'km.mute',name:'Mute selected',
     do:{viewer:'Mute selected layers',timeline:'Mute selected clips',properties:'Turn selected effects off / on',nodes:'Mute selected nodes'},
     run:{viewer:kmMuteLayers,timeline:kmMuteLayers,properties:kmMuteFx,nodes:kmMuteNodes}},
@@ -98,8 +98,8 @@ function kmDown(e){if(!KEYMAP)return;const t=e.composedPath?e.composedPath()[0]:
   if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]'))return;
   if(srch||dlgEl||settingsEl||mv||drag)return;
   const mods=(e.ctrlKey||e.metaKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'');
-  // one key per action (Magnus): X deletes, F frames, Tab maximizes. Delete, Home, Num . and Alt+Space do nothing.
-  if((!mods&&(e.code==='Delete'||e.code==='Home'||e.code==='NumpadDecimal'))||(mods==='Alt+'&&e.code==='Space')){e.preventDefault();e.stopImmediatePropagation();return}
+  // one key per action (Magnus): F frames, Tab maximizes; Home, Num . and Alt+Space do nothing. The ONE exception: X and Delete both delete (Magnus 2026-12-21, both are muscle memory).
+  if((!mods&&(e.code==='Home'||e.code==='NumpadDecimal'))||(mods==='Alt+'&&e.code==='Space')){e.preventDefault();e.stopImmediatePropagation();return}
   const panel=kmPanelAt(lastPtr[0],lastPtr[1]);
   for(const k of KEYMAP){if(!k.code||k.code!==e.code||(k.mods||'')!==mods)continue;const fn=k.run&&k.run[panel];
     if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(fn&&!e.repeat)fn(e);return}}
@@ -186,7 +186,7 @@ var KM_NUM=[[['NumLock','Num'],['NumpadDivide','/'],['NumpadMultiply','*'],['Num
 // which physical key a KEYMAP entry uses (from its label)
 function kmCodes(k){const last=k.k.replace(/^(Ctrl\+|Alt\+|Shift\+)+/,'').split(' ')[0];
   const map={'Space':'Space','Tab':'Tab','Esc':'Escape','Backspace':'Backspace','End':'End','Num':'Numpad','←':'ArrowLeft'};
-  if(k.code)return [k.code];if(/^Num/.test(k.k))return k.k==='Num 1'?['Numpad1']:k.k.startsWith('Num 2')?['Numpad2','Numpad4','Numpad8']:[];
+  if(k.code)return [k.code];if(k.verb==='Delete')return ['KeyX','Delete'];if(/^Num/.test(k.k))return k.k==='Num 1'?['Numpad1']:k.k.startsWith('Num 2')?['Numpad2','Numpad4','Numpad8']:[];
   if(last==='←')return ['ArrowLeft','ArrowRight'];if(map[last])return [map[last]];if(/^F\d+$/.test(last))return [last];if(/^[A-Z]$/.test(last))return ['Key'+last];return []}
 function kmKeyboard(){const w=el('div','km-kbw'),pk=el('div','km-seg');
   for(const [id,l] of KM_PANELS){const b=el('button','km-segb'+(kmKbPanel===id?' cur':''));b.textContent=l;b.addEventListener('click',()=>{kmKbPanel=id;settingsRender()});pk.append(b)}

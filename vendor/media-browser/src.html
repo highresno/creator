@@ -54,9 +54,10 @@ html,body{height:100%;overflow:hidden}
 #mb.noside #rzS:hover,#mb.nodetail #rzD:hover{background:var(--surface-overlay)}
 .rz{flex:none;width:var(--space-1);margin:0 calc(var(--space-1) / -2);cursor:col-resize;position:relative;z-index:4}
 .cwrap{flex:1;min-width:0;display:flex;position:relative}
-/* new comp drop zone (Magnus): small tile in the bottom-right corner; drop media on it (or click with media selected) = a new comp made from it */
-.ncz{position:absolute;right:var(--space-3);bottom:var(--space-3);z-index:3;background:var(--surface-overlay);border:var(--hairline) solid var(--border)}
-.ncz.drop{background:var(--ghost-fill);border:var(--hairline) dashed var(--ghost-line);color:var(--accent)}
+/* new comp drop field (Magnus): small dashed field in the bottom-right corner; drop media on it = a new comp made from it (drop only, no click) */
+.ncz{position:absolute;right:var(--space-3);bottom:var(--space-3);z-index:3;display:grid;place-items:center;width:calc(var(--tile) * 2);height:var(--tile);
+  border:var(--hairline) dashed var(--border-control);border-radius:var(--radius-control);color:var(--text-muted);background:var(--surface)}
+.ncz.drop{background:var(--ghost-fill);border-color:var(--ghost-line);color:var(--accent)}
 #content{flex:1;min-width:0;overflow:auto;position:relative;scrollbar-width:thin;scrollbar-color:var(--surface-overlay) transparent;outline:none}
 #content.dropping{outline:var(--focus-w) dashed var(--accent-edge);outline-offset:calc(var(--focus-w) * -2)}
 
@@ -159,6 +160,7 @@ mark{background:none;color:var(--accent);font-weight:600}
 .lr .ty,.lr .lblc{display:flex;justify-content:center}
 .lr.off .name span{color:var(--mb-offline)}
 .mini{position:relative;width:var(--mb-mini-w);height:var(--mb-mini-h);flex:none;border-radius:var(--radius-key);overflow:hidden;background:var(--bg)}
+.mini.gfx{outline:var(--hairline) solid var(--border-control);outline-offset:calc(var(--hairline) * -1)} /* see-through = framed (Magnus) */
 .mini .wv{left:4%;width:92%}
 
 /* details */
@@ -218,7 +220,7 @@ mark{background:none;color:var(--accent);font-weight:600}
   <div class="mbody">
     <div class="col" id="side"></div>
     <div class="rz" id="rzS"></div>
-    <div class="cwrap"><div id="content" tabindex="-1"></div><button class="hb ncz" id="bNewComp" data-tip="New comp from media"><svg class="i" viewBox="0 0 24 24">__ICON_Layers01__</svg></button></div>
+    <div class="cwrap"><div id="content" tabindex="-1"></div><div class="ncz" id="bNewComp" data-tip="Drop media here for a new comp"><svg class="i" viewBox="0 0 24 24">__ICON_Layers01__</svg></div></div>
     <div class="rz" id="rzD"></div>
     <div class="col" id="detail"></div>
   </div>
@@ -670,8 +672,7 @@ $('side').addEventListener('drop',e=>{const r=dropTarget(e);if(!r)return;e.preve
   const go=ids=>{ids=ids.filter(id=>{const i=ITEMS.find(x=>x.id===id);return i&&i.type!=='comp'&&!i.offline});if(ids.length&&typeof window.CreateMedia.onNewComp==='function')window.CreateMedia.onNewComp(ids)};
   z.addEventListener('dragover',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';z.classList.add('drop')});
   z.addEventListener('dragleave',()=>z.classList.remove('drop'));
-  z.addEventListener('drop',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();z.classList.remove('drop');go(e.dataTransfer.getData('text/x-create-media').split(','))});
-  z.addEventListener('click',()=>go([...sel]));}
+  z.addEventListener('drop',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();z.classList.remove('drop');go(e.dataTransfer.getData('text/x-create-media').split(','))});}
 /* ---------- events: content ---------- */
 const C=$('content');
 C.addEventListener('click',e=>{

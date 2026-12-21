@@ -65,3 +65,11 @@ function compFromMedia(ids){const items=tlMediaItems(ids);if(!items.length)retur
   compNew({name:v.name,w:v.w||comp.w,h:v.h||comp.h,fps,rs:0,re:len-1});
   tlPlaceMedia(items.map((m,k)=>({m,t:items.length-1-k,in:0,out:Math.max(1,Math.round((m.dur||TL_STILL_S)*fps))})))}
 window.CreateMedia=Object.assign(window.CreateMedia||{},{onNewComp:ids=>compFromMedia(ids),onRemove:ids=>compRemoveMedia(ids),onOpenComp:id=>{const m=mediaComps().find(x=>x.id===id);if(m)compOpenMedia(m)}}); // the browser script runs after this one and keeps it
+
+// no comp yet (Magnus): the empty timeline shows a drop zone; media dropped there makes a new comp from it
+setTimeout(()=>{const h=document.getElementById('timelineHost');if(h){if(getComputedStyle(h).position==='static')h.style.position='relative';
+  const z=el('div','tl-nocomp');z.innerHTML=cmdIcon('comp.switch')||'';z.dataset.tip='Drop media here for a new comp';h.append(z);
+  const ok=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('text/x-create-media');
+  z.addEventListener('dragover',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='copy';z.classList.add('drop')});
+  z.addEventListener('dragleave',()=>z.classList.remove('drop'));
+  z.addEventListener('drop',e=>{if(!ok(e))return;e.preventDefault();e.stopPropagation();z.classList.remove('drop');compFromMedia(e.dataTransfer.getData('text/x-create-media').split(','))})}},0); // after the icons are defined

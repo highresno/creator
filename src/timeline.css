@@ -242,3 +242,5 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .lname .srcname.hassub .v>.lnsub{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);font-size:var(--text-xs)}
 /* Alt+drop media on a clip replaces its source (Magnus, like AE): the target clip wears the ghost look */
 .tl-bar.tl-rep{outline:var(--hairline) dashed var(--ghost-line);outline-offset:calc(var(--hairline) * -1);background:var(--ghost-fill)}
+/* see-through thumbnails get a frame so they read (Magnus): timeline clips + Properties tile */
+.tl-th.al,.tg.thumb.al{outline:var(--hairline) solid var(--border-control);outline-offset:calc(var(--hairline) * -1)}

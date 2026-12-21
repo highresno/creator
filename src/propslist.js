@@ -34,6 +34,7 @@ function propsList(body){const L=sel,pick=plPick(L);
     if(k==='layer'){const b=el('div','plblock');b.append(plHead('Layer'),...layerRows);det.append(b)}
     else if(k==='transform'){const b=el('div','plblock');b.append(plHead(lbl('section.transform')),...tfRows);det.append(b)}
     else{const e=L.effects.find(x=>x.uid===k);if(e){plForce=true;try{det.append(effectBlock(e))}finally{plForce=false}}}}
+  if(plOpen&&pick.length===1)for(const h of det.querySelectorAll('.plhead,.fxhead'))h.remove(); // the title is already in the list (Magnus): values start right at the top; on/off is the eye in the list
   sp.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.preventDefault();ev.stopPropagation();const x0=ev.clientX,w0=list.offsetWidth;document.body.classList.add('scrubbing');
     const mv=e2=>{plW=Math.max(96,Math.min(body.clientWidth-160,w0+e2.clientX-x0));w.style.setProperty('--plist-w',plW+'px')};
     const end=ok=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);document.body.classList.remove('scrubbing');if(typeof opCancel!=='undefined')opCancel=null;

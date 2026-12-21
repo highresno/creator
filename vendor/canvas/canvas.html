@@ -1693,6 +1693,7 @@ function drawThumb(L){
   const t=$('thumb'),c=t.getContext('2d');c.clearRect(0,0,t.width,t.height);
   const a=L.w/L.h,tw=t.width,th=t.height;let w=tw,hh=tw/a;if(hh<th){hh=th;w=th*a} // cover: a square tile, filled (Magnus)
   try{c.drawImage(L.src,(tw-w)/2,(th-hh)/2,w,hh)}catch(e){}
+  t.closest('.thumb')?.classList.toggle('al',typeof thumbAlpha==='function'&&thumbAlpha(L)); // see-through = framed (Magnus)
 }
 function togglePropsPanel(force){const p=$('props');p.hidden=force!=null?!force:!p.hidden;if(p.hidden){closeMenu();fxFocus=false}setDock()}
 $('props').addEventListener('pointerdown',()=>{fxFocus=true},true);

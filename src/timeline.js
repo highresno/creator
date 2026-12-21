@@ -188,6 +188,10 @@ function tlSort(){layers.sort((a,b)=>a.track-b.track)} // V1 drawn first; layers
 function tlNormalize(){const m=Math.min(0,...layers.map(L=>L.track));for(const L of layers)L.track=Math.round(L.track-m);tlSort()} // fixed track numbers, never compacted; only lifts everything when something sits below V1
 const overlaps=(L,tr,a,b)=>layers.some(o=>o!==L&&o.track===tr&&a<o.out&&b>o.in);
 let tlKsel=new Set(); // selected keyframes: 'uid~group~frame' (group '' = the summary on the bar)
+// does the layer's picture have see-through pixels? (checked once per source on a tiny copy; videos count as solid)
+function thumbAlpha(L){if(!L.src||L.video||L.audioOnly)return false;if(L._alphaOf===L.src)return L._alpha;L._alphaOf=L.src;L._alpha=false;
+  try{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(L.src,0,0,32,32);const d=x.getImageData(0,0,32,32).data;for(let i=3;i<d.length;i+=4)if(d[i]<250){L._alpha=true;break}}catch(e){}
+  return L._alpha}
 // X or Delete removes the selected keyframes (Magnus 2026-12-20), one undo step
 function tlDeleteKeys(){if(!tlKsel.size)return false;const by=new Map();
   for(const k of tlKsel){const [u,g,f]=k.split('~'),L=layers.find(x=>x.uid===u);if(!L||!L.keys||tlLocked(L))continue;if(!by.has(L))by.set(L,[]);by.get(L).push([g,+f])}
@@ -233,6 +237,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const lx=fx2px(L.in);bar.style.left=lx+'px';bar.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';
     const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name; // sharp also when zoomed in
     {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}
+    if(thumbAlpha(L))th.classList.add('al'); // a see-through picture gets a frame so the thumbnail reads (Magnus)
     const ti=el('span','tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
     {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)
     // type icon before the thumbnail, same icons as the media browser (Magnus)
