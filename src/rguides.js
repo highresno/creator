@@ -26,7 +26,8 @@ function rgSet(list){comp.rguides=list;dirty=true}
 function rgScr(c,axis,v){const [ox,oy]=originOf(c);return axis==='x'?ox+v*c.zoom:oy+v*c.zoom}
 function rgVal(c,axis,sx,sy){const [wx,wy]=toWorld(c,sx,sy);return axis==='x'?wx:wy}
 // the guide under a screen point (4 css px either side), none when locked or hidden
-function rgAt(sx,sy){if(!rgShown()||rgLocked()||clean)return null;const c=shown(performance.now()),T=rgT();if(sx<T||sy<T)return null;
+// any: a locked guide is still found by its right-click menu (to unlock it there)
+function rgAt(sx,sy,any){if(!rgShown()||(rgLocked()&&!any)||clean)return null;const c=shown(performance.now()),T=rgT();if(sx<T||sy<T)return null;
   let best=null,bd=4*dpr;
   for(const g of rgList()){const p=rgScr(c,g.axis,g.v),d=Math.abs((g.axis==='x'?sx:sy)-p);if(d<=bd){bd=d;best=g}}
   return best}
@@ -122,11 +123,11 @@ function rgEditClose(ok){const e=rgEdit;if(!e)return;rgEdit=null;
   const before=rgList().map(x=>({...x}));rgSet(rgList().map(x=>x.id===g.id?{...x,v:Math.round(v)}:x));rgCommit(before,'move guide')}
 cv.addEventListener('dblclick',e=>{const [sx,sy]=dev(e),g=rgAt(sx,sy);if(!g)return;e.preventDefault();e.stopImmediatePropagation();rgEditOpen(g)});
 // ---------- right-click a guide ----------
-$('viewerHost').addEventListener('contextmenu',e=>{if(e.target!==cv||mv||drag||rgDrag)return;const [sx,sy]=dev(e),g=rgAt(sx,sy);if(!g)return;
-  e.preventDefault();e.stopPropagation();rgSel=g.id;dirty=true;
+$('viewerHost').addEventListener('contextmenu',e=>{if(e.target!==cv||mv||drag||rgDrag)return;const [sx,sy]=dev(e),g=rgAt(sx,sy,true);if(!g)return;
+  e.preventDefault();e.stopPropagation();if(!rgLocked())rgSel=g.id;dirty=true;
   openMenu(e.clientX,e.clientY,[
-    {label:'Edit position',action:()=>rgEditOpen(rgList().find(x=>x.id===g.id))},
-    {label:'Delete guide',kbd:'X',danger:true,action:()=>rgDelete(g.id)},'sep',
+    {label:'Edit position',disabled:rgLocked(),action:()=>rgEditOpen(rgList().find(x=>x.id===g.id))},
+    {label:'Delete guide',kbd:'X',danger:true,disabled:rgLocked(),action:()=>rgDelete(g.id)},'sep',
     {label:'Lock guides',checked:rgLocked(),action:rgLockToggle},
     {label:'Delete all guides',danger:true,action:rgClear}])},true);
 // ---------- actions (each one a command too) ----------
