@@ -1,0 +1,11 @@
+const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1200);
+const tabs=()=>pg.evaluate(()=>[...document.querySelectorAll('.ltab')].map(t=>(t.classList.contains('cur')?'*':'')+t.textContent));
+console.log('tabs',await tabs());
+const t2=await pg.evaluate(()=>{const t=document.querySelectorAll('.ltab:not(.lmore)')[1];const r=t.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
+await pg.mouse.click(t2[0],t2[1]);await sl(400);console.log('after click',await tabs());
+await pg.mouse.dblclick(t2[0],t2[1]);await sl(200);await pg.keyboard.type('Grade');await pg.keyboard.press('Enter');await sl(300);console.log('after rename',await tabs());
+const m=await pg.evaluate(()=>{const t=document.querySelector('.ltab.lmore');const r=t.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});await pg.mouse.click(m[0],m[1]);await sl(300);
+console.log('menu',await pg.evaluate(()=>!!document.querySelector('.c-menu .lrow')));await pg.keyboard.press('Escape');
+await pg.screenshot({path:'/tmp/t/ltabs.png',clip:{x:0,y:0,width:900,height:44}});console.log(errs.length?errs:'no errors');await b.close()})();

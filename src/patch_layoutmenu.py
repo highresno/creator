@@ -4,20 +4,19 @@ lbody=re.sub(r'  <span class="vsep"></span>\n  <span class="lbl" data-tip="Tabs 
 assert 'tabSw' not in lbody
 ljs=rep(ljs,"let S = load();","let S = load();\nS.tabs = false; // Magnus: no tabs in areas (the header space is for other things)")
 i=ljs.index("function renderTop(){");j=ljs.index("function switchLayout(")
-ljs=ljs[:i]+r"""function renderTop(){
+ljs=ljs[:i]+r"""function renderTop(){ // Magnus 2026-12-21: layouts as a row of tabs along the top bar (Blender workspaces), so they get used
   ltabs.textContent = '';
-  const l = curL(), b = h('button', 'chip cur lchip'); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-label', 'Layout');
-  if (RENAMING >= 0){ const inp = h('input'); inp.value = l.name; b.append(inp);
-    setTimeout(() => { inp.focus(); inp.select(); });
-    const done = ok => { if (RENAMING < 0) return; RENAMING = -1; if (ok && inp.value.trim()){ l.name = inp.value.trim(); persist(); } renderTop(); };
-    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
-    inp.addEventListener('blur', () => done(true));
-  } else {
-    b.innerHTML = ICON.layout + '<span></span>' + (dirty(l) ? '<i class="dirty"></i>' : '') + ICON.chev.replace('<svg', '<svg class="chev"');
-    b.querySelector('span').textContent = l.name;
-    b.dataset.tip = dirty(l) ? 'Layout, changed since last save (Ctrl+PageUp/PageDown)' : 'Layout (Ctrl+PageUp/PageDown)';
-  }
+  S.layouts.forEach((l, k) => { const on = k === S.active, b = h('button', 'ltab' + (on ? ' cur' : '')); b.dataset.k = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(on));
+    if (RENAMING === k){ const inp = h('input'); inp.value = l.name; b.append(inp);
+      setTimeout(() => { inp.focus(); inp.select(); });
+      const done = ok => { if (RENAMING < 0) return; RENAMING = -1; if (ok && inp.value.trim()){ l.name = inp.value.trim(); persist(); } renderTop(); };
+      inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
+      inp.addEventListener('blur', () => done(true)); for (const t of ['click', 'dblclick', 'pointerdown']) inp.addEventListener(t, e => e.stopPropagation());
+    } else { const sp = h('span'); sp.textContent = l.name; b.append(sp); if (dirty(l)) b.insertAdjacentHTML('beforeend', '<i class="dirty"></i>'); }
+    ltabs.append(b); });
+  const b = h('button', 'ltab lmore'); b.innerHTML = ICON.chev; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-label', 'Layouts'); b.dataset.tip = 'Layouts';
   ltabs.append(b);
+  const l = curL();
   document.getElementById('saveB').setAttribute('aria-pressed', dirty(l));
   const st = stack();
   document.getElementById('undoB').style.opacity = st.u.length ? 1 : .4;
@@ -49,8 +48,9 @@ function layoutRow(l, on){
 }
 """+ljs[j:]
 i=ljs.index("ltabs.addEventListener('click'");j=ljs.index("function dupLayout(")
-ljs=ljs[:i]+"""ltabs.addEventListener('click', e => { const b = e.target.closest('.lchip'); if (b && RENAMING < 0) layoutMenu(b); });
-ltabs.addEventListener('dblclick', e => { if (e.target.closest('.lchip')){ closeMenu(); RENAMING = S.active; renderTop(); } });
+ljs=ljs[:i]+"""ltabs.addEventListener('click', e => { const b = e.target.closest('.ltab'); if (!b || RENAMING >= 0) return; if (b.classList.contains('lmore')){ layoutMenu(b); return; } const k = +b.dataset.k; if (k !== S.active) switchLayout(k); });
+ltabs.addEventListener('dblclick', e => { const b = e.target.closest('.ltab:not(.lmore)'); if (b){ closeMenu(); RENAMING = +b.dataset.k; renderTop(); } }); // double-click a tab = rename it right there
+ltabs.addEventListener('contextmenu', e => { const b = e.target.closest('.ltab:not(.lmore)'); if (!b) return; e.preventDefault(); const k = +b.dataset.k; if (k !== S.active) switchLayout(k); layoutMenu(ltabs.querySelector('.ltab.cur') || b); }); // right-click a tab = the layout menu
 """+ljs[j:]
 ljs=rep(ljs,"document.getElementById('newL').addEventListener('click', () => dupLayout(S.active));\n","")
 ljs=re.sub(r"document.getElementById\('tabSw'\).addEventListener\('click'.*?\n","",ljs,count=1)
@@ -69,9 +69,14 @@ lcss+="""
 .ltxt em{font-style:normal;font-size:var(--text-xs);color:var(--accent)}
 .ltxt small{font-size:var(--text-xs);color:var(--text-muted)}
 .ltabs{overflow:visible}
-.lchip{color:var(--text)}
-.lchip .dirty{width:6px;height:6px;border-radius:50%;background:var(--text-muted);flex:none}
-.lchip input{width:120px;height:var(--control-h-sm);padding:0 var(--space-2);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:500 var(--text-sm)/1 var(--font-sans);outline:none}
+.ltabs{display:flex;align-items:center;gap:2px;margin-left:var(--space-2);padding-left:var(--space-2);border-left:var(--hairline) solid var(--border);min-width:0}
+.ltab{height:var(--control-h);padding:0 var(--space-3);display:flex;align-items:center;gap:var(--space-2);border:0;border-radius:var(--radius-control);background:none;color:var(--text-muted);font:400 var(--text-md)/1 var(--font-sans);white-space:nowrap;cursor:pointer}
+.ltab:hover{color:var(--text);background:var(--surface-raised)}
+.ltab.cur{color:var(--text);background:var(--surface-raised)}
+.ltab.lmore{padding:0 var(--space-1)}
+.ltab.lmore svg{width:var(--icon);height:var(--icon)}
+.ltab .dirty{width:6px;height:6px;border-radius:50%;background:var(--text-muted);flex:none}
+.ltab input{width:120px;height:var(--control-h-sm);padding:0 var(--space-2);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:500 var(--text-sm)/1 var(--font-sans);outline:none}
 """
 # own pointer shapes everywhere (Magnus: system resize/hand cursors look pixelated): cursor:kw -> var(--cur-kw, kw), set by the canvas script
 for _k in ['col-resize','row-resize','ew-resize','ns-resize','nwse-resize','nesw-resize','grabbing','grab','crosshair']:
@@ -92,7 +97,7 @@ lcss+="""
 # Magnus: app icon instead of the word (like Imagine), File/Edit menus next to it, layout chip at the far right
 lbody=rep(lbody,'  <span class="brand">Create</span>\n','  <span class="brand" aria-label="Create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"/><path d="M16 12C16 16.6326 12.5 20.4476 8 20.9451M11.9998 16C7.3672 16 3.55213 12.5 3.05469 8M12 8C16.6326 8 20.4476 11.5 20.9451 16M8 11.9998C8 7.3672 11.5 3.55213 16 3.05469"/></svg></span>\n  <nav class="mbar" id="mbar"><button class="mb" data-m="file">File</button><button class="mb" data-m="edit">Edit</button></nav>\n')
 lbody=rep(lbody,'  <div class="ltabs" id="ltabs" role="tablist"></div>\n','')
-lbody=rep(lbody,'  <div class="sp"></div>\n','  <div class="sp"></div>\n  <div class="ltabs" id="ltabs"></div>\n')
+lbody=rep(lbody,'  <div class="sp"></div>\n','  <div class="ltabs" id="ltabs" role="tablist"></div>\n  <div class="sp"></div>\n') # layout tabs right after the menus (Magnus, like Blender)
 ljs+=r"""
 // menu bar: File, Edit (Magnus fills these as the app grows). Items are the same commands as search.
 const MENUS = {file:['file.import'], edit:['edit.undo', 'edit.redo', 'sep', 'edit.deselect']};

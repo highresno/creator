@@ -46,7 +46,6 @@ hold=hold.replace('aria-label="Layer outlines (Ctrl+Shift+H)"','aria-label="Laye
 ljs=rep(ljs,"b.dataset.tip = on ? edName(e) + ' (Shift+F1–F3)' : edName(e);","b.dataset.tip = edName(e);")
 ljs=rep(ljs,"maxB.dataset.tip = 'Restore layout (Ctrl+Alt+Space)'","maxB.dataset.tip = 'Restore layout'")
 ljs=rep(ljs,"icon:'save', hint:'Ctrl S', dis:!dirty(l)","icon:'save', dis:!dirty(l)")
-ljs=rep(ljs,"b.dataset.tip = dirty(l) ? 'Layout, changed since last save (Ctrl+PageUp/PageDown)' : 'Layout (Ctrl+PageUp/PageDown)';","b.dataset.tip = 'Layout';")
 # Magnus 2026-12-19: Space (tap) = play/stop the timeline everywhere; Space held + drag still pans the viewer.
 # Alt+Space = maximize / restore the area under the pointer, everywhere.
 cjs=rep(cjs,"  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide","""  if(e.code==='Space'&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();if(!e.repeat&&window.CreateMaximize)CreateMaximize();return}
