@@ -25,13 +25,13 @@ const compNameOf=i=>i===compCur?comp.name:COMPS[i].data.fields.name;
 // renaming a comp: one name, shown in the viewer head, Properties and the media browser (rename.js)
 const compField=i=>i===compCur?comp:COMPS[i].data.fields;
 const compIx=id=>id==='@'?(COMPS[compCur]?compCur:-1):COMPS.findIndex(c=>c.id===id); // '@' = the open comp
-InlineName.kind('comp',{get:id=>{const i=compIx(id);return i<0?null:compNameOf(i)},start:()=>closeMenu(),set:(id,name)=>{const i=compIx(id);if(i<0)return;
+InlineName.kind('comp',{obj:id=>{const i=compIx(id);return i<0?null:compField(i)},get:id=>{const i=compIx(id);return i<0?null:compNameOf(i)},start:()=>closeMenu(),set:(id,name)=>{const i=compIx(id);if(i<0)return;
   const f=compField(i),from={name:f.name};f.name=name;if(i===compCur)pushMulti([{L:comp,from,to:{name}}],'rename comp');compNamesSync();panelBuild();dirty=true;tlRender(true)}});
 // the comp and its media item are the same thing, so whichever changed last (also by undo) names the other
 let compNamesAt=0;
 function compNamesSync(){compNamesAt=performance.now();if(!window.CreateMedia||!CreateMedia.rename||!CreateMedia.list)return;const ms=mediaComps();
   COMPS.forEach((c,i)=>{const m=c.mid&&ms.find(x=>x.id===c.mid);if(!m)return;const f=compField(i);if(c.nameWas==null)c.nameWas=f.name;
-    if(m.name!==c.nameWas&&m.name!==f.name){f.name=m.name;if(i===compCur)panelBuild()}
+    if(m.name!==c.nameWas&&m.name!==f.name){f.name0??=c.nameWas;f.name=m.name;if(i===compCur)panelBuild()}
     else if(f.name!==m.name)CreateMedia.rename(m.id,f.name);
     c.nameWas=f.name})}
 const vhComp=el('button','vh-comp');vhComp.setAttribute('aria-label','Comp');vhComp.dataset.tip='Comp';
@@ -55,7 +55,7 @@ function compRemoveMedia(ids){let cur=false;for(let i=COMPS.length-1;i>=0;i--){c
   if(cur){if(COMPS.length){compCur=-1;compSwitch(0)}else{compLoad({fields:{...compDefaults(),name:'Comp 1'},layers:[],undo:[],redo:[],T:0,trk:{}});compCur=-1;vhCompSync()}}
   else vhCompSync();dirty=true;tlRender(true)}
 function compOpenMedia(m){let i=compLinked(m);if(i<0&&compGone[m.id]){compStash();COMPS.push(compGone[m.id]);delete compGone[m.id];i=COMPS.length-1;compCur=i;compLoad(COMPS[i].data);return}if(i<0){compStash();compN=Math.max(compN,COMPS.length)+1;
-    const f={...compDefaults(),name:m.name,w:m.w||comp.w,h:m.h||comp.h,fps:m.fps||comp.fps,rs:0,re:Math.max(1,Math.round((m.secs||10)*(m.fps||comp.fps)))-1};
+    const f={...compDefaults(),name:m.name,...(m.name0!=null&&{name0:m.name0}),w:m.w||comp.w,h:m.h||comp.h,fps:m.fps||comp.fps,rs:0,re:Math.max(1,Math.round((m.secs||10)*(m.fps||comp.fps)))-1};
     COMPS.push({id:'c'+compN,mid:m.id,data:{fields:f,layers:[],undo:[],redo:[],T:0,trk:{}}});i=COMPS.length-1;compCur=i;compLoad(COMPS[i].data);return}
   if(!COMPS[i].mid)COMPS[i].mid=m.id;compSwitch(i)}
 function compMenu(x,y){const ms=mediaComps(),items=[];

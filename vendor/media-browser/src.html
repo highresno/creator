@@ -632,9 +632,9 @@ function newBin(parent){
 function removeSel(){const ids=[...sel];doit(()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()});if(typeof window.CreateMedia.onRemove==='function')window.CreateMedia.onRemove(ids)}
 // names are renamed in place by the app's ONE rename field (InlineName, src/rename.js): double-click the name, F2 or the menu
 const smartById=id=>S.smart.find(x=>x.id===id),itemById=id=>ITEMS.find(i=>i.id===id);
-InlineName.kind('bin',{get:id=>binById(id)?.name??null,set:(id,v)=>doit(()=>binById(id).name=v)});
-InlineName.kind('smart',{get:id=>smartById(id)?.name??null,set:(id,v)=>doit(()=>smartById(id).name=v)});
-InlineName.kind('media',{get:id=>itemById(id)?.name??null,set:(id,v)=>doit(()=>{itemById(id).name=v;S.origNames=false})});
+InlineName.kind('bin',{obj:id=>binById(id),get:id=>binById(id)?.name??null,set:(id,v)=>doit(()=>binById(id).name=v)});
+InlineName.kind('smart',{obj:id=>smartById(id),get:id=>smartById(id)?.name??null,set:(id,v)=>doit(()=>smartById(id).name=v)});
+InlineName.kind('media',{obj:id=>itemById(id),get:id=>itemById(id)?.name??null,set:(id,v)=>doit(()=>{itemById(id).name=v;S.origNames=false})});
 const renameBin=id=>InlineName.open('bin',id),renameSmart=id=>InlineName.open('smart',id);
 const renameItem=id=>InlineName.open('media',id,{el:$('content').querySelector(`[data-rn="media:${id}"]`)});
 // drag media onto a bin
@@ -726,7 +726,7 @@ function linkFile(id,f,replace){
   undoS.push(snap());redoS.length=0;
   const url=URL.createObjectURL(f),real={kind,url};REALS.set(id,real);
   Object.assign(i,{real,offline:false,mb:f.size/1e6,gfx:undefined});
-  i.orig=f.name;if(replace){i.name=f.name;i.type=kind;i.codec=(f.name.split('.').pop()||'').toUpperCase();i.cs='';if(kind!=='video')i.fps=0}
+  i.orig=f.name;if(replace){i.name=f.name;delete i.name0;i.type=kind;i.codec=(f.name.split('.').pop()||'').toUpperCase();i.cs='';if(kind!=='video')i.fps=0}
   waveCache.delete(id);
   const fin=()=>{render();reload([i])};
   if(kind==='image'){const im=new Image();im.onload=()=>{i.w=im.naturalWidth;i.h=im.naturalHeight;i.dur=0;fin()};im.onerror=fin;im.src=url}
@@ -892,9 +892,9 @@ if(S.scope.startsWith('bin:')&&!binById(S.scope.slice(4))||S.scope.startsWith('s
    CreateMedia.onNewComp(ids) : set by the app; called when media is dropped on the New comp tile (or it is clicked with media selected). */
 window.CreateMedia=Object.assign(window.CreateMedia||{},{
   setRowTint(on){S.rowTint=!!on;save();render()}, // Settings toggle: list rows tinted by media type
-  rename(id,name){const i=ITEMS.find(x=>x.id===id);name=String(name||'').trim();if(!i||!name||name===i.name)return false;doit(()=>{i.name=name});return true},
-  addComp({name='Comp',w=3840,h=2160,fps=25,secs=10,quiet=false}={}){let id; // quiet: no undo step (the app re-adds its saved comps after a reload)
-    (quiet?f=>{f();render()}:doit)(()=>{add('comp',name,binById('comps')?'comps':null,{w,h,fps,dur:secs,codec:'Comp',cs:'Linear Rec.709',imported:Date.now(),gfx:'blank'});const i=ITEMS[ITEMS.length-1];i.orig=i.name;id=i.id});return id}});
+  rename(id,name){const i=ITEMS.find(x=>x.id===id);name=String(name||'').trim();if(!i||!name||name===i.name)return false;i.name0??=i.name;doit(()=>{i.name=name});return true},
+  addComp({name='Comp',name0,w=3840,h=2160,fps=25,secs=10,quiet=false}={}){let id; // quiet: no undo step (the app re-adds its saved comps after a reload)
+    (quiet?f=>{f();render()}:doit)(()=>{add('comp',name,binById('comps')?'comps':null,{w,h,fps,dur:secs,codec:'Comp',cs:'Linear Rec.709',imported:Date.now(),gfx:'blank'});const i=ITEMS[ITEMS.length-1];i.orig=i.name;if(name0!=null)i.name0=name0;id=i.id});return id}});
 C.addEventListener('dblclick',e=>{const t=e.target.closest('[data-id]');if(!t)return;const i=ITEMS.find(x=>x.id===t.dataset.id);
   if(i&&i.type==='comp'&&typeof window.CreateMedia.onOpenComp==='function')window.CreateMedia.onOpenComp(i.id)});
 render();

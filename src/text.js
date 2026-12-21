@@ -43,13 +43,14 @@ const txSt=L=>{let s=txState.get(L);if(!s){s={cv:document.createElement('canvas'
 const txAnims=L=>(L.preview||L.effects).filter(e=>e.effect==='text_animator'&&e.enabled&&kmFxOn(L,e)&&(e.values.on||[]).length);
 // layout + box. The box follows the text; an align other than left keeps its own edge still, so the anchor follows along.
 // L.tw = the width the anchor (ax) belongs to: ax and tw always travel together (undo keeps both)
+const txAutoName=v=>(v.text||'').trim().split('\n')[0].slice(0,40)||'Text'; // until the layer is renamed
 function txMeasureLayer(L){const s=txSt(L),v=txValues(L),an=txAnims(L),split=an.some(e=>e.values.unit==='char');
   const sig=txEpoch+'|'+split+'|'+JSON.stringify(v);if(sig===s.laySig)return s;
   const lay=txLayout(v,split);if(!lay)return s;s.lay=lay;s.laySig=sig;s.sig='';for(const it of lay.items){it.adv0=it.adv;it.dx=0}
   const k=v.box==='point'?{center:.5,right:1}[v.align]||0:0,w=Math.max(1,Math.round(lay.w*100)/100),h=Math.max(1,Math.round(lay.h*100)/100);
   if(L.tw!==undefined&&L.tw!==w&&k){const held=exIn&&exSaved.find(r=>r[0]===L&&r[1]==='ax');if(held)held[3]+=k*(w-L.tw);else L.ax+=k*(w-L.tw)} // held: an expression drives the anchor in this frame
   L.tw=w;L.w=w;L.h=h;
-  if(!L.nameOwn){const n=(v.text||'').trim().split('\n')[0].slice(0,40)||'Text';if(n!==L.name){L.name=n;if(sel===L&&$('layerName')&&!$('layerName').querySelector('input'))requestAnimationFrame(()=>{if(sel===L&&!txEd)panelBuild()});tlRender(true)}}
+  if(!L.nameOwn){const n=txAutoName(v);if(n!==L.name){L.name=n;if(sel===L&&$('layerName')&&!$('layerName').querySelector('input'))requestAnimationFrame(()=>{if(sel===L&&!txEd)panelBuild()});tlRender(true)}}
   return s}
 // every glyph of an item, in layer px. how: 'fill' | 'stroke'
 function txGlyphs(g,it,how){const F=it.F,at=it.at2||it.at,key=it.key2&&it.at2?it.key2:it.key,sc=it.px/F.upem,X=it.x+it.dx,Y=it.ln.y-it.dy;

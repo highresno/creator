@@ -17,7 +17,7 @@ const L = {
   recent:'Recent', swatches:'Swatches', addSwatch:'Add current color to this folder',
   folders:'Swatch folders', newFolder:'New folder', folderName:'Folder name', renameFolder:'Rename folder',
   deleteFolder:'Delete folder', deleteFolderSure:'Click again to delete ({n} swatches)',
-  rename:'Rename', replaceWith:'Replace with current color', copyHex:'Copy hex', moveTo:'Move to {f}', remove:'Delete swatch',
+  rename:'Rename', resetName:'Reset name', replaceWith:'Replace with current color', copyHex:'Copy hex', moveTo:'Move to {f}', remove:'Delete swatch',
   colorModel:'Color model', cmykNote:'FOGRA39 · simulated',
   badValue:'Not a valid color',
 };
@@ -480,14 +480,15 @@ const Picker = (() => {
   }
   $('.lib-folder').onclick = () => menuFor ? closeMenu() : folderMenu();
   /* names: the app's one inline rename (src/rename.js). A swatch shows no name, so F2 or its menu opens the field on it */
-  InlineName.kind('folder', { get: id => Lib.data.folders.find(f => f.id === id)?.name ?? null, set: (id, v) => Lib.renameFolder(v), start: () => closeMenu() });
-  InlineName.kind('swatch', { get: id => Lib.folder().items.find(x => x.id === id)?.name ?? null, set: (id, v) => Lib.rename(id, v) });
+  InlineName.kind('folder', { obj: id => Lib.data.folders.find(f => f.id === id), get: id => Lib.data.folders.find(f => f.id === id)?.name ?? null, set: (id, v) => Lib.renameFolder(v), start: () => closeMenu() });
+  InlineName.kind('swatch', { obj: id => Lib.folder().items.find(x => x.id === id), get: id => Lib.folder().items.find(x => x.id === id)?.name ?? null, set: (id, v) => Lib.rename(id, v) });
   const renameSwatch = item => { const r = pop.querySelector(`[data-swatch="${item.id}"]`).getBoundingClientRect(); InlineName.open('swatch', item.id, { at: [r.left + 6, r.top + r.height / 2] }); };
   function swatchMenu(el, item, rename) {
     if (rename) return renameSwatch(item);
     openMenu(el, [
       { hdr: `${item.name} · ${C.hex(item.c, true)}` },
       { label: L.rename, icon: 'pen', right: 'F2', onClick: () => { closeMenu(); renameSwatch(item); } },
+      ...(item.name0 != null && item.name0 !== item.name ? [{ label: L.resetName, icon: 'reset', onClick: () => InlineName.reset('swatch', item.id) }] : []), // a swatch has no name on screen to hover
       { label: L.replaceWith, icon: 'reset', onClick: () => Lib.replace(item.id, S.colors[st.key]) },
       { label: L.copyHex, icon: 'copy', onClick: () => { navigator.clipboard?.writeText(C.hex(item.c, true)).catch(() => {}); } },
       ...Lib.data.folders.filter(f => f.id !== Lib.folder().id).map(f => ({ label: L.moveTo.replace('{f}', f.name), icon: 'folder', onClick: () => Lib.move(item.id, f.id) })),

@@ -63,7 +63,7 @@ var KEYMAP=[
   {verb:'Scale',k:'S',do:{viewer:'Scale selected layers',timeline:'Scale selected keys around the playhead'}},
   {verb:'Rotate',k:'R',do:{viewer:'Rotate selected layers'}},
   {verb:'Reset',k:'Alt+G',do:{viewer:'Reset position'}},{verb:'Reset',k:'Alt+S',do:{viewer:'Reset scale'}},{verb:'Reset',k:'Alt+R',do:{viewer:'Reset rotation'}},
-  {verb:'Reset value',k:'Backspace',do:{viewer:'Reset the value under the pointer',timeline:'Reset the value under the pointer',properties:'Reset the value under the pointer',nodes:'Reset the value under the pointer'}},
+  {verb:'Reset value',k:'Backspace',do:{viewer:'Reset the comp name under the pointer',timeline:'Reset the value or name under the pointer',properties:'Reset the value or name under the pointer',nodes:'Reset the value or name under the pointer',media:'Reset the name under the pointer'}},
   {verb:'Delete',k:'X Delete',do:{viewer:'Delete selected layers',timeline:'Delete selected markers, else keys, else clips',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected media'}},
   {verb:'Mute',k:'M',code:'KeyM',mods:'',own:true,cmd:'km.mute',name:'Mute selected',
     do:{viewer:'Mute selected layers',timeline:'Mute selected clips',properties:'Turn selected effects off / on',nodes:'Mute selected nodes'},
@@ -97,12 +97,13 @@ function kmDown(e){if(!KEYMAP)return;if(sortKey(e))return; // a row is being dra
   const mods=(e.ctrlKey||e.metaKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'');
   // one key per action (Magnus): F frames, Tab maximizes; Home, Num . and Alt+Space do nothing. The ONE exception: X and Delete both delete (Magnus 2026-12-21, both are muscle memory).
   if((!mods&&(e.code==='Home'||e.code==='NumpadDecimal'))||(mods==='Alt+'&&e.code==='Space')){e.preventDefault();e.stopImmediatePropagation();return}
+  if(!mods&&e.code==='Backspace'&&!opBusy(e)&&InlineName.resetAt(lastPtr[0],lastPtr[1])){e.preventDefault();e.stopImmediatePropagation();return} // over a renamed thing's name (rename.js)
   const panel=kmPanelAt(lastPtr[0],lastPtr[1]);
   if(typeof mkKeyDown==='function'&&mkKeyDown(e,mods,panel)){e.stopImmediatePropagation();return} // markers.js: G / X / F2 on selected markers
   for(const k of KEYMAP){if(!k.code||k.code!==e.code||(k.mods||'')!==mods)continue;const fn=k.run&&k.run[panel];
     if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(fn&&!e.repeat)fn(e);return}}
 // every key action is a command too (search finds it, its key shows beside it). panels = where it fits; elsewhere it shows greyed
-var kmCtx=null;
+var kmCtx=null,kmName=null; // the panel and the name under the pointer when search opened
 function kmRunCmd(code,mods){const k=KEYMAP.find(x=>x.code===code&&(x.mods||'')===mods);const fn=k&&(k.run[kmCtx]||k.run.timeline);if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}
 {const panelsOf=k=>Object.keys(k.run||k.do).filter(p=>p!=='*');
   for(const k of KEYMAP){if(!k.cmd)continue;const c=COMMANDS.find(x=>x.id===k.cmd),run=()=>kmRunCmd(k.code,k.mods||'');
@@ -113,7 +114,8 @@ function kmRunCmd(code,mods){const k=KEYMAP.find(x=>x.code===code&&(x.mods||'')=
     if(/^(view\.(frame|actual|rulers|outlines|pixel|dots)|guide\.)/.test(c.id))c.panels=['viewer'];
     else if(/^nodes\.add/.test(c.id))c.panels=['nodes'];
     else if(/^media\./.test(c.id))c.panels=['media'];}
-  COMMANDS.push({id:'km.solo_end',name:'End solo',aliases:['solo','unsolo','off'],run:()=>{if(tlSolo){tlSolo=null;tlRender(true)}kmSoloEndFx();kmSoloEndNodes()}},
+  COMMANDS.push({id:'name.reset',name:'Reset name',kbd:'Backspace',aliases:['original','name','rename','default'],run:()=>{if(!kmName||!InlineName.reset(kmName.type,kmName.id))toast('No renamed name under the pointer')}},
+    {id:'km.solo_end',name:'End solo',aliases:['solo','unsolo','off'],run:()=>{if(tlSolo){tlSolo=null;tlRender(true)}kmSoloEndFx();kmSoloEndNodes()}},
     {id:'app.keys',name:'Keyboard shortcuts',aliases:['keys','shortcuts','hotkeys','keymap','settings'],run:()=>{settingsTab='keys';openSettings()}});}
 // ---------- contextual search (Magnus): the panel under the pointer decides. Top: 3 recent + 5 pinned for that panel.
 // Things that don't fit the panel still show, greyed, below the ones you can use. Right-click an item = pin / unpin it here.
@@ -139,7 +141,7 @@ function kmSearchPost(out,text){if(!kmPinS)return out.sort((a,b)=>b.score-a.scor
   out.sort((a,b)=>(!!a.disabled-!!b.disabled)||b.score-a.score);
   top.sort((a,b)=>!!a.disabled-!!b.disabled);
   return [...top,...out].slice(0,14)}
-function kmSearchOpen(){kmCtx=kmPanelAt(lastPtr[0],lastPtr[1]);for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx');
+function kmSearchOpen(){kmName=InlineName.at(lastPtr[0],lastPtr[1]);kmCtx=kmPanelAt(lastPtr[0],lastPtr[1]);for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx');
   const h={viewer:'viewerHost',timeline:'timelineHost',properties:'propsHost',nodes:'nodesHost',media:'mediaHost'}[kmCtx],a=h&&document.getElementById(h)&&document.getElementById(h).closest('.area');if(a)a.classList.add('km-ctx')}
 function kmSearchClose(){for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx')}
 // mode corners (Magnus): effect solo shows in the Properties corner, node solo in the Nodes corner; click = end it
