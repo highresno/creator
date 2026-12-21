@@ -127,6 +127,7 @@ exec(open(os.path.join(HERE,'patch_media.py')).read())
 exec(open(os.path.join(HERE,'patch_tabs.py')).read())
 exec(open(os.path.join(HERE,'patch_props.py')).read())
 exec(open(os.path.join(HERE,'patch_nodes.py')).read())
+exec(open(os.path.join(HERE,'patch_layers.py')).read())
 exec(open(os.path.join(HERE,'patch_keymap.py')).read())
 head=Lf[:Lf.index('<style>')]
 head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>')

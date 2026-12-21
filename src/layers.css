@@ -1,0 +1,24 @@
+/* ===== new layer types, parenting, copy drivers (layers.js) ===== */
+/* a driven field: darker purple, locked (Magnus: edit it in the master) */
+.nf.drv,.prow.keyed .nf.drv,.prow.anim .nf.drv,.tl-pc .nf.tl-val.drv{background-color:color-mix(in srgb,var(--driver) var(--driver-fill),var(--surface-raised));cursor:not-allowed}
+.nf.drv .fill{display:none}
+.nf.drv .val,.nf.drv .unit{color:var(--text)}
+/* a master: a small dot in the field's left edge */
+.nf.drvm::after{content:"";position:absolute;left:var(--space-1);top:50%;width:var(--driver-dot);height:var(--driver-dot);margin-top:calc(var(--driver-dot) / -2);border-radius:50%;background:var(--driver);pointer-events:none}
+/* Solid colour swatch (Layer block) */
+.lysw{width:calc(var(--control-h) * 2);height:var(--control-h);border-radius:var(--radius-control);border:var(--hairline) solid var(--border-control);background:var(--sw);cursor:pointer;padding:0}
+.lysw:hover{border-color:var(--text-muted)}
+/* Parent row in the Properties head: value opens the searchable list, the icon is the pick-whip */
+.lname .srcname.lypar{align-items:center}
+.lname .srcname.lypar .lypv{cursor:pointer}
+.lname .srcname.lypar .lypv:hover{color:var(--text)}
+.lywhip{display:grid;place-items:center;width:18px;height:18px;padding:0;margin-left:calc(var(--space-1) * -1);border:0;background:none;color:var(--text-muted);cursor:crosshair;border-radius:var(--radius-control)}
+.lywhip:hover{color:var(--accent);background:var(--surface-raised)}
+.lywhip svg{width:14px;height:14px}
+body.lywhipping,body.lywhipping *{cursor:crosshair!important}
+.lywhipline{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999}
+.lywhipline line{stroke:var(--text-muted);stroke-width:1.5;stroke-dasharray:var(--zero-dash) var(--zero-dash)}
+.lywhipline.ok line{stroke:var(--accent)}
+/* a child clip in the timeline: a small link icon, the parent's name in the tooltip */
+.tl-par{display:inline-grid;place-items:center;flex:none;color:var(--text-muted)}
+.tl-bn .tl-par svg{width:calc(var(--tl-btn-icon) * var(--tl-z));height:calc(var(--tl-btn-icon) * var(--tl-z));display:block}

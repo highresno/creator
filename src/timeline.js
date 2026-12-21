@@ -121,14 +121,17 @@ const TL_VALS={
   anchor:[['anchor_x','px',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.ay),-1e5,1e5,1,10],['anchor_y','px',L=>L.ay,(L,v)=>setAnchorKeep(L,L.ax,round1(v)),-1e5,1e5,1,10]]};
 let tlLive=[];
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
-  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
+  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValFields(L,g){const out=[];
   for(const [id,unit,get,set,min,max,drag,snap] of TL_VALS[g]||(typeof tlFxVals==='function'?tlFxVals(L,g):[])){let from=null;
     const p={id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false};
     const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
     const ctx={p,label:KLABEL[g],get:()=>get(L),base:()=>get(L),begin:()=>{if(!from)from=stateOf(L)},set:v=>{set(L,v);dirty=true;if(typeof panelRefresh==='function')panelRefresh()},
       commit:()=>commit(KLABEL[g]),change:v=>{ctx.begin();set(L,v);commit(KLABEL[g])},reset:()=>{}};
-    const c=CONTROLS.number(ctx);c.el.classList.add('tl-val');if(keyAt(L,g,T))c.el.classList.add('k');c.el.addEventListener('pointerdown',e=>e.stopPropagation());c.update();tlLive.push(c.update);out.push(c.el)}
+    if(g.startsWith('fx.'))ctx.inst=fxKInst(L,g);
+    const c=CONTROLS.number(ctx);c.el.classList.add('tl-val');if(keyAt(L,g,T))c.el.classList.add('k');c.el.addEventListener('pointerdown',e=>e.stopPropagation());
+    drvWire(ctx,L,c.el);c.el.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();paramMenu(ev.clientX,ev.clientY,ctx)}); // Copy value / Paste as driver here too (layers.js)
+    const up=()=>{c.update();drvMark(c.el,ctx)};up();tlLive.push(up);out.push(c.el)}
   return out}
 function tlPropBtns(L,g,label){const f=el('div','tl-pc'),a=(L.keys&&L.keys[g])||[],anim=a.length>0,here=keyAt(L,g,T),
     prev=[...a].reverse().find(k=>k.f<T),next=a.find(k=>k.f>T);
@@ -230,7 +233,9 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const lx=fx2px(L.in);bar.style.left=lx+'px';bar.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';
     const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name; // sharp also when zoomed in
     {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}
-    const ti=el('span','tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti); // type icon before the thumbnail, same icons as the media browser (Magnus)
+    const ti=el('span','tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
+    {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)
+    // type icon before the thumbnail, same icons as the media browser (Magnus)
     lab.append(th,nn); // no sticky label: out of view is out of view (Magnus, like Premiere)
     if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
     bar.append(lab);
@@ -488,7 +493,7 @@ const tlTrackColor=tr=>(tlTrk[tr]||{}).color||null;
 tlHost.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-bar');
   {const r=e.target.closest('.tl-name.sub,.tl-row.sub');const L=r&&layers.find(x=>x.uid===r.dataset.uid);if(L&&r.dataset.g&&!r.dataset.g.startsWith('grp:')){e.preventDefault();openMenu(e.clientX,e.clientY,[{label:'Close row',action:()=>tlRowClose(L,r.dataset.g)}]);return}}
   {const nm=e.target.closest('.tl-name[data-track]');if(nm){e.preventDefault();trackColorMenu(+nm.dataset.track,e.clientX,e.clientY);return}}
-  if(!b){if(e.target.closest('.tl-tracks')){e.preventDefault();openMenu(e.clientX,e.clientY,[{label:'Frame all',kbd:'Home',action:tlFit},{label:'Frame selected',kbd:'F',action:tlFrameSel}])}return}
+  if(!b){if(e.target.closest('.tl-tracks')){e.preventDefault();openMenu(e.clientX,e.clientY,[...LY_NEW_ITEMS(),'sep',{label:'Frame all',kbd:'Home',action:tlFit},{label:'Frame selected',kbd:'F',action:tlFrameSel}])}return}
   e.preventDefault();const L=layers.find(x=>x.uid===b.dataset.uid);if(L){layerMenu(L,e.clientX,e.clientY,()=>{tlFrameSel();tlRender(true)});tlRender(true)}});
 // ---------- the view ----------
 const tvM=()=>cssPx('--tl-margin')||24;
