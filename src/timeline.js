@@ -72,6 +72,12 @@ function tlParseTime(t){t=String(t).trim().toLowerCase().replace(',','.');const 
   if((m=t.match(/^(?:(\d+(?:\.\d+)?)h)?\s*(?:(\d+(?:\.\d+)?)m)?\s*(?:(\d+(?:\.\d+)?)s)?\s*(?:(\d+)f)?$/))&&(m[1]||m[2]||m[3]||m[4]))return Math.round(((n(m[1]||0)*60+n(m[2]||0))*60+n(m[3]||0))*r+n(m[4]||0));
   const p=t.split(':');if(p.length>=2&&p.length<=4&&p.every(x=>/^\d+(\.\d+)?$/.test(x))){const v=p.map(n);if(p.length===4)return Math.round(((v[0]*60+v[1])*60+v[2])*r+v[3]);if(p.length===3)return Math.round(((v[0]*60+v[1])*60+v[2])*r);return Math.round((v[0]*60+v[1])*r)}
   return null}
+// typed time with maths (Magnus): every time field (playhead frame, Start, End) takes frames, 2s, 1m30s, 1:30, timecode,
+// and sums of them ("2s+10", "1:00-12f"); starting with + * / works on the current value ("+2s", "*2")
+function tlTimeIn(raw,cur){let t=String(raw).trim().toLowerCase().replace(/,/g,'.');if(!t)return null;const d=tlParseTime(t);if(d!=null)return d;
+  if(/^[+*/]/.test(t))t=cur+t;
+  t=t.replace(/\d+(?::\d+(?:\.\d+)?){1,3}|(?:\d+(?:\.\d+)?[hms]\s*)+(?:\d+f)?|\d+(?:\.\d+)?f/g,m=>{const v=tlParseTime(m.trim());return v==null?'NaN':'('+v+')'});
+  if(!/^[\d.\s+\-*/()]+$/.test(t))return null;try{const v=Function('return ('+t+')')();return isFinite(v)?Math.round(v):null}catch(_){return null}}
 function tc(f){const r=Math.round(comp.fps),neg=f<0;f=Math.abs(f);const s=Math.floor(f/r),ff=f-s*r,p=n=>String(n).padStart(2,'0');
   return (neg?'-':'')+`${p(Math.floor(s/3600))}:${p(Math.floor(s/60)%60)}:${p(s%60)}:${p(ff)}`}
 function setT(f,seek=true){f=Math.max(0,Math.round(f));if(f===T&&seek)return;T=f;
@@ -142,8 +148,8 @@ const TL_VALS={
   anchor:[['anchor_x','px',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.alink?round1(L.ay+v-L.ax):L.ay),-1e5,1e5,1,10],['anchor_y','px',L=>L.ay,(L,v)=>setAnchorKeep(L,L.alink?round1(L.ax+v-L.ay):L.ax,round1(v)),-1e5,1e5,1,10]]};
 let tlLive=[],tlLastFrame=null;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
-  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
-function tlValFields(L,g){const out=[];
+  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
+function tlValFields(L,g){const out=[],tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
   for(const [id,unit,get,set,min,max,drag,snap,schema] of TL_VALS[g]||(typeof tlFxVals==='function'?tlFxVals(L,g):[])){let from=null;
     const p=schema??{id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false};
     const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
@@ -286,7 +292,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const ti=el('span','tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
     {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)
     // type icon before the thumbnail, same icons as the media browser (Magnus)
-    lab.append(th,nn); // no sticky label: out of view is out of view (Magnus, like Premiere)
+    if(L.kind!=='Text')lab.append(th);lab.append(nn); // (letters are unreadable this small) no sticky label: out of view is out of view (Magnus, like Premiere)
     if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
     bar.append(lab);
     if(L.keys){const fs=new Set();for(const g in L.keys)for(const k of L.keys[g])fs.add(k.f);
@@ -611,7 +617,7 @@ function tlSoloFrame(){const want=new Set();if(tlSolo){const a=tlHost.closest('.
       if(moved)return;fi.classList.add('edit');fi.contentEditable='true';fi.focus();document.getSelection().selectAllChildren(fi)};
     fi.addEventListener('pointermove',mvh);fi.addEventListener('pointerup',up)});
   const done=ok=>{if(!fi.classList.contains('edit'))return;fi.classList.remove('edit');fi.contentEditable='false';
-    const v=parseFloat(fi.textContent);if(ok&&isFinite(v))setT(v);fi.textContent=String(T)};
+    const v=tlTimeIn(fi.textContent,T);if(ok&&v!=null)setT(v);fi.textContent=String(T)};
   fi.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
   fi.addEventListener('blur',()=>done(true))}
 qIn.addEventListener('input',()=>{tlQ=qIn.value;tlRender(true)});
@@ -638,7 +644,7 @@ for(const f of rangeEls){const k=f.dataset.k,b=f.querySelector('b');
       f.classList.add('edit');b.contentEditable='true';b.focus();document.getSelection().selectAllChildren(b)};
     f.addEventListener('pointermove',mvh);f.addEventListener('pointerup',up)});
   const done=ok=>{if(!f.classList.contains('edit'))return;f.classList.remove('edit');b.contentEditable='false';
-    const from={rs:comp.rs,re:comp.re},raw=b.textContent,pv=tlParseTime(raw),v=pv==null?NaN:(k==='re'&&/[a-z:]/i.test(raw.replace(/f\s*$/i,''))?pv-1:pv);if(ok&&isFinite(v)){setV(v);pushUndo(comp,from,{rs:comp.rs,re:comp.re},k==='rs'?'start':'end')}b.textContent=String(comp[k])};
+    const from={rs:comp.rs,re:comp.re},raw=b.textContent,pv=tlTimeIn(raw,comp[k]),v=pv==null?NaN:(k==='re'&&/[a-z:]/i.test(raw.replace(/f\s*$/i,''))?pv-1:pv);if(ok&&isFinite(v)){setV(v);pushUndo(comp,from,{rs:comp.rs,re:comp.re},k==='rs'?'start':'end')}b.textContent=String(comp[k])};
   b.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
   b.addEventListener('blur',()=>done(true))}
 
