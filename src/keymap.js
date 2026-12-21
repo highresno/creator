@@ -90,7 +90,8 @@ var KM_MOUSE=[['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+ri
 var kmParts=s=>s.split('+').flatMap(x=>/^Num /.test(x)?[x]:x.split(' ')).filter(Boolean);
 var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
 // ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------
-function kmDown(e){if(!KEYMAP)return;const t=e.composedPath?e.composedPath()[0]:e.target;
+function kmDown(e){if(!KEYMAP)return;if(sortKey(e))return; // a row is being dragged (reorder.js)
+  const t=e.composedPath?e.composedPath()[0]:e.target;
   if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]'))return;
   if(srch||dlgEl||settingsEl||mv||drag)return;
   const mods=(e.ctrlKey||e.metaKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'');

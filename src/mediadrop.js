@@ -25,7 +25,7 @@ function tlGhostShow(plan){const r=tracks.getBoundingClientRect();tlLandShow(pla
     const x0=Math.max(r.left,r.left+fx2px(p.in)),x1=Math.min(r.right,r.left+fx2px(p.out)),y=r.top+wy2px(vTop(p.t+1));
     g.style.display=x1>x0?'flex':'none';g.style.left=x0+'px';g.style.width=(x1-x0)+'px';g.style.top=(y+3*ry())+'px';g.style.height=Math.max(2,(RH-6)*ry())+'px';
     if(g.textContent!==p.m.name)g.textContent=p.m.name})}
-function tlGhostHide(){tlGhosts.forEach(g=>g.style.display='none');tlSnapShow(null);tlLandShow(null);tlDrop=null}
+function tlGhostHide(){tlGhosts.forEach(g=>g.style.display='none');tlSnapShow(null);tlLandShow(null)}
 // Alt+drop media on a clip = REPLACE that clip's source, like AE (Magnus): transform, timing, keys, effects stay
 const tlReplaceAt=e=>{if(!e.altKey)return null;const b=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&x.classList.contains('tl-bar'));return b?layers.find(L=>L.uid===b.dataset.uid&&!tlLocked(L))||null:null};
 let tlRepBar=null;const tlRepShow=L=>{const b=L?tracks.querySelector(`.tl-bar[data-uid="${L.uid}"]`):null;if(tlRepBar&&tlRepBar!==b)tlRepBar.classList.remove('tl-rep');tlRepBar=b;if(b)b.classList.add('tl-rep')};

@@ -1,7 +1,8 @@
 // ---------- Properties = the LIST version (Magnus 2026-12-21, V2 of "Prototype - Properties") ----------
 // Under the layer head: a list on the left (Layer = Blend + Opacity, Transform, then every effect in render order) and the
 // picked block(s) on the right, always open. Click = show that one, Ctrl+click = add / remove. Picking an effect in the
-// timeline (its group header) picks it here too. The list's width is dragged at its edge; N over Properties hides/shows it.
+// timeline (its group header) picks it here too. Layer, Transform and a text layer's Text are a fixed section above the divider;
+// the effects below it are sorted by dragging (reorder.js), all picked ones together. The list's width is dragged at its edge; N over Properties hides/shows it.
 let plOpen=(()=>{try{return localStorage.getItem('create.proto.plist')!=='0'}catch(e){return true}})();
 let plW=(()=>{try{return +localStorage.getItem('create.proto.plistw')||168}catch(e){return 168}})();
 let plForce=false; // effectBlock draws open while the list builds its blocks
@@ -13,6 +14,7 @@ function plHead(txt){const h=el('div','plhead');h.textContent=txt;return h}
 function propsList(body){const L=sel,pick=plPick(L);
   const w=el('div','plist'+(plOpen?'':' nolist'));w.style.setProperty('--plist-w',plW+'px');
   const list=el('div','pllist'),sp=el('div','plsplit'),det=el('div','pldet');w.append(list,sp,det);body.append(w);body.classList.add('haslist');
+  const movable=e=>!!e&&e.effect!=='text';
   const item=(key,icon,name,e)=>{const r=el('div','plrow'+(pick.includes(key)?' sel':'')+(e&&!e.enabled?' off':''));r.dataset.key=key;
     const ic=el('span','plico');ic.innerHTML=icon||'';const nm=el('span','plname');{const t=el('span');t.textContent=name;if(e)InlineName.mark(t,'fx',e.uid);nm.append(t)}r.append(ic,nm);
     if(e&&e.effect!=='text'){const mix=e.values?.amount;if(typeof mix==='number'&&mix<100){const m=el('span','plmix');m.textContent=Math.round(mix)+'%';r.append(m)}
@@ -20,13 +22,25 @@ function propsList(body){const L=sel,pick=plPick(L);
       eye.addEventListener('mousedown',ev=>ev.stopPropagation());
       eye.addEventListener('click',ev=>{ev.stopPropagation();pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true);panelBuild();if(typeof tlRender==='function')tlRender(true)});r.append(eye)}
     r.addEventListener('mousedown',ev=>{if(ev.button!==0)return;ev.stopPropagation();
+      if(!ev.ctrlKey&&!ev.metaKey&&pick.length>1&&pick.includes(key))return; // one of several picked: maybe a drag of them all, picked alone on release
       if(ev.ctrlKey||ev.metaKey){const i=pick.indexOf(key);if(i>=0&&pick.length>1)pick.splice(i,1);else if(i<0)pick.push(key)}else pick.splice(0,pick.length,key);
-      const fx=pick.filter(k=>k!=='layer'&&k!=='transform');P.selected=fx.includes(key)?key:(fx[fx.length-1]||null);sel.view=P.selected;fxFocus=true;
-      panelBuild();if(typeof tlRender==='function')tlRender(true)});
+      picked()});
+    const picked=()=>{const fx=pick.filter(k=>k!=='layer'&&k!=='transform');P.selected=fx.includes(key)?key:(fx[fx.length-1]||null);sel.view=P.selected;fxFocus=true;
+      panelBuild();if(typeof tlRender==='function')tlRender(true)};
+    r.addEventListener('pointerdown',ev=>{if(ev.ctrlKey||ev.metaKey||ev.target.closest('button'))return;
+      const several=pick.length>1&&pick.includes(key),alone=()=>{if(several){pick.splice(0,pick.length,key);picked()}};
+      if(!movable(e)){if(several)r.addEventListener('click',alone,{once:true});return}
+      const uids=several?pick.filter(k=>movable(L.effects.find(x=>x.uid===k))):[key];
+      sortDrag(ev,{key,moved:()=>uids,tap:alone,box:()=>document.querySelector('.pllist'),
+        items:()=>[...document.querySelectorAll('.pllist .plrow')].filter(n=>movable(L.effects.find(x=>x.uid===n.dataset.key))).map(n=>({key:n.dataset.key,els:[n]})),
+        drop:order=>fxReorder(L,order)})});
     if(e)r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();selectFx(e.uid);effectMenu(e,ev.clientX,ev.clientY)});
     list.append(r)};
   item('layer',cmdIcon('comp.switch'),'Layer');item('transform',cmdIcon('layer.reset_position'),lbl('section.transform'));
-  for(const e of L.effects)item(e.uid,cmdIcon('effect.'+e.effect),fxName(e),e);
+  const fixed=L.effects.filter(e=>!movable(e)),free=L.effects.filter(movable);
+  for(const e of fixed)item(e.uid,cmdIcon('effect.'+e.effect),fxName(e),e);
+  if(free.length)list.append(el('div','pldiv'));
+  for(const e of free)item(e.uid,cmdIcon('effect.'+e.effect),fxName(e),e);
   const {layerRows,tfRows}=transformRows(el('div'));
   for(const k of plKeys(L).filter(k=>pick.includes(k))){
     if(k==='layer'){const b=el('div','plblock');b.append(plHead('Layer'),...layerRows);det.append(b)}

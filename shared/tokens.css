@@ -24,7 +24,7 @@
   /* type sizes */
   --p-t-11:11px; --p-t-12:12px; --p-t-13:13px; --p-t-15:15px;
   /* motion */
-  --p-d-120:120ms; --p-d-200:200ms; --p-d-260:260ms; --p-d-350:350ms;
+  --p-d-120:120ms; --p-d-160:160ms; --p-d-200:200ms; --p-d-260:260ms; --p-d-350:350ms;
 
   /* ---------- 2. semantic ---------- */
   /* surfaces, darkest at the back */
@@ -101,6 +101,7 @@
   /* motion */
   --easing-out:cubic-bezier(.2,0,0,1);
   --duration-micro:var(--p-d-120); --duration-standard:var(--p-d-200); --duration-panel:var(--p-d-260);
+  --sort-ms:var(--p-d-160);        /* rows sliding aside / into place while a list is sorted (reorder.js; read by JS too) */
   --tooltip-delay:var(--p-d-350);  /* read by JS too */
 
   /* tooltip (locked 2026-12-19, look C) */
