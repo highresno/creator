@@ -129,6 +129,7 @@ exec(open(os.path.join(HERE,'patch_props.py')).read())
 exec(open(os.path.join(HERE,'patch_nodes.py')).read())
 exec(open(os.path.join(HERE,'patch_layers.py')).read())
 exec(open(os.path.join(HERE,'patch_keymap.py')).read())
+exec(open(os.path.join(HERE,'patch_markers.py')).read())
 head=Lf[:Lf.index('<style>')]
 head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>')
 head=re.sub(r'<meta name="claude:search" content="[^"]*">','<meta name="claude:search" content="A dark Blender-style workspace prototype for a video and compositing app. Panels are areas you split, join, swap, dock and float; one area is a WebGL canvas with a photo and a title layer you move, scale and rotate, another is a properties panel with the selected layer\'s transform and effects such as a live Gaussian Blur, added through a search menu.">',head)

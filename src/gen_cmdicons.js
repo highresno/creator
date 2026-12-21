@@ -15,6 +15,7 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'media.bins':'SidebarLeft','media.details':'SidebarRight','media.grid':'GridView','media.list':'ListView',
  'effect.gaussian_blur':'Blur','effect.effect_nodes':'WorkflowSquare01','nodes.add_blend':'Blend','nodes.add_gaussian_blur':'Blur','nodes.expose':'Plug01','nodes.':'WorkflowSquare01','effect.curves':'EaseCurveControlPoints','effect.gradient_map':'Colors','effect.map_range':'SlidersHorizontal','nodes.add_curves':'EaseCurveControlPoints','nodes.add_gradient_map':'Colors','nodes.add_map_range':'SlidersHorizontal','effect.':'MagicWand01',
  'layer.new_adjustment':'Contrast','layer.new_empty':'Crosshair','layer.new_solid':'PaintBucket','layer.parent':'Link01','layer.clear_parent':'Unlink01',
+ 'km.marker':'Flag02','marker.delete':'Delete02','marker.delete_':'Delete02','marker.rename':'Edit02','marker.colour':'Tag01','marker.next':'Next','marker.prev':'Previous','marker.range':'PathfinderTrim','marker.':'Flag02',
  'value.copy_value':'Copy01','value.paste_driver':'Link04','value.remove_driver':'Unlink04','value.select_driven':'Target03',
  'media.adjustment':'Contrast','media.empty':'Crosshair','media.solid':'PaintBucket',
  'media.video':'Video01','media.sequence':'FilmRoll01','media.image':'Image01','media.audio':'MusicNote01','media.comp':'Layers01','media.shape':'Shapes',

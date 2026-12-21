@@ -198,7 +198,8 @@
   --settings-w:560px; --settings-h:360px; --settings-nav-w:140px; --settings-label-w:84px; --settings-value-w:20px;
   --settings-track:4px; --settings-thumb:12px; --settings-tick:4px;
   /* global shortcut system (keymap.js): Settings > Keys, muted things, markers */
-  --settings-wide-w:1100px; --settings-wide-h:660px; --km-key:30px; --km-muted-opacity:.35; --km-mk:7px;
+  --settings-wide-w:1100px; --settings-wide-h:660px; --km-key:30px; --km-muted-opacity:.35;
+  --mk-tri:9px; --mk-h:14px; --mk-range-h:4px; --mk-handle-w:6px; --mk-line-opacity:.5; --mk-band:5%; --mk-name-max:160px;
 
   /* ---------- effect stack (effect-stack-v1, 2026-12-20) ---------- */
   --stack-row-h:var(--p-z-24);      /* one effect / group row (E in the timeline) */

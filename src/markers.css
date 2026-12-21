@@ -1,0 +1,24 @@
+/* ===== markers (markers.js): comp markers in the time ruler, layer markers on their clip ===== */
+.mk-lane{position:absolute;top:0;bottom:0;right:0;overflow:hidden;pointer-events:none;z-index:2}
+.mk{position:absolute;bottom:0;height:var(--mk-h);min-width:0;pointer-events:auto;cursor:var(--cur-ew-resize,ew-resize);--mk-c:var(--accent)}
+.mk-t{position:absolute;left:calc(var(--mk-tri) / -2);bottom:0;width:var(--mk-tri);height:var(--mk-tri);background:var(--mk-c);clip-path:polygon(0 0,100% 0,50% 100%)}
+.mk.sel .mk-t{background:var(--text)}
+.mk-r{position:absolute;left:0;right:0;bottom:0;height:var(--mk-range-h);background:color-mix(in srgb,var(--mk-c) 55%,transparent)}
+.mk.sel .mk-r{background:color-mix(in srgb,var(--text) 55%,transparent)}
+.mk-n{position:absolute;left:calc(var(--mk-tri) / 2 + 2px);bottom:var(--mk-range-h);max-width:var(--mk-name-max);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 var(--text-xs)/1 var(--font-sans);color:var(--text-muted);user-select:none;padding:0 2px;background:var(--surface)}
+.mk-n:empty{display:none}
+.mk.sel .mk-n{color:var(--text)}
+.mk-e{position:absolute;right:calc(var(--mk-handle-w) / -2);bottom:0;width:var(--mk-handle-w);height:var(--mk-h);cursor:var(--cur-col-resize,col-resize)}
+.mk:not(.rng) .mk-e{right:auto;left:calc(var(--mk-tri) / 2)}
+.mk-e::after{content:"";position:absolute;left:50%;top:2px;bottom:0;width:var(--hairline);background:var(--mk-c)}
+.mk.sel .mk-e::after{background:var(--text)}
+.mk-in{position:absolute;left:calc(var(--mk-tri) / 2 + 2px);bottom:0;width:var(--mk-name-max);height:var(--mk-h);padding:0 var(--space-1);border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);background:var(--surface-overlay);color:var(--text);font:500 var(--text-xs)/1 var(--font-sans);outline:none;z-index:3}
+/* the line through the tracks (comp markers) */
+.mk-lines{position:absolute;left:0;right:0;bottom:0;pointer-events:none;z-index:1;overflow:hidden}
+.mk-line{position:absolute;top:0;bottom:0;width:var(--hairline);background:var(--mk-c);opacity:var(--mk-line-opacity)}
+.mk-line.sel{background:var(--text)}
+.mk-band{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--mk-c) var(--mk-band),transparent)}
+/* layer markers sit on the clip's bottom edge */
+.tl-bar>.mk.lay{bottom:0;height:var(--mk-h);z-index:2}
+.tl-bar>.mk.lay .mk-n{background:transparent;color:var(--text)}
+.tl-bar>.mk.lay .mk-in{bottom:0}
