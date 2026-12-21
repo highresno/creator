@@ -194,7 +194,7 @@ function exBoxOpen(L,g,anchor,txt){exBoxClose();const rc=anchor.getBoundingClien
 function exOpen(ctx,txt){const a=ctx&&ctx.addr,L=a&&lyByUid(a.u),g=L&&exGroupOf(a.k);if(!g||!exCan(ctx)||tlLocked(L))return;
   const row=ctx.elx&&ctx.elx.closest('#props .prow');if(!row){exBoxOpen(L,g,ctx.elx,txt);return}
   let s=row.nextElementSibling;if(!s||!s.classList.contains('exrow')){s=exStrip(L,g);row.after(s)}s._exEdit(txt)}
-var exCan=ctx=>{const a=ctx&&ctx.addr,L=a&&lyByUid(a.u);return !!L&&(!a.k.startsWith('fx.')||!!fxKInst(L,a.k))};
+var exCan=ctx=>{const a=ctx&&ctx.addr,L=a&&lyByUid(a.u);return !!L&&(!ctx.p||ctx.p.type!=='color')&&(!a.k.startsWith('fx.')||!!fxKInst(L,a.k))}; // numbers only
 // Properties: each row's code line under it, after every panelBuild
 function exRows(){const L=sel;if(!L||L===comp||!L.exp)return;for(const row of $('pbody').querySelectorAll('.prow')){const c=row._ctx;if(!c||!c.addr||c.addr.u!==L.uid||!exCan(c))continue;const g=exGroupOf(c.addr.k);if(!exOf(L,g))continue;
     exVals(L,g);const s=exStrip(L,g);row.after(s);s._exErr();live.push(()=>s._exErr())}}

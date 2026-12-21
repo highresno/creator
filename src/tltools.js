@@ -54,7 +54,7 @@ const TL_TOOLS=[
   {id:'slide',label:'Slide',icon:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.99982 12.0002H10.9998"/><path d="M13.9998 5.00015L20.9998 5.00015"/><path d="M11.9998 19.0002L20.9998 19.0002"/><path d="M2.99982 5.00015H9.99982M9.99982 5.00015V3.00015M9.99982 5.00015V7.00015"/><path d="M2.99982 19.0002H7.99982M7.99982 19.0002V17.0002M7.99982 19.0002V21.0002"/><path d="M14.9998 12.0002L20.9998 12.0002M14.9998 12.0002V10.0002M14.9998 12.0002V14.0002"/></svg>'},
   {id:'track',label:'Track select forward',icon:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 18C12.5 18 18.5 13.5811 18.5 12C18.5 10.4188 12.5 6 12.5 6"/><path d="M5.50005 18C5.50005 18 11.5 13.5811 11.5 12C11.5 10.4188 5.5 6 5.5 6"/></svg>'}];
 let tlTool='select';
-function setTlTool(id){tlTool=id;tracks.dataset.tool=id;const t=TL_TOOLS.find(x=>x.id===id);tlToolBtn.innerHTML=t.icon;tlToolBtn.dataset.tip='Tool: '+t.label+' (Q)';tlToolBtn.setAttribute('aria-label','Tool: '+t.label);tlCutHide()}
+function setTlTool(id){if(txReady)txTool(false);tlTool=id;tracks.dataset.tool=id;const t=TL_TOOLS.find(x=>x.id===id);tlToolBtn.innerHTML=t.icon;tlToolBtn.dataset.tip='Tool: '+t.label+' (Q)';tlToolBtn.setAttribute('aria-label','Tool: '+t.label);tlCutHide()}
 const TL_TOOL_SECTIONS=[{head:'Select',groups:[['select','track']]},{head:'Edit',groups:[['razor'],['ripple','roll','slide']]}];
 function tlPie(at){toolList(tlHost,TL_TOOL_SECTIONS.map(s=>({head:s.head,groups:s.groups.map(g=>g.map(id=>TL_TOOLS.find(t=>t.id===id)))})),tlTool,t=>setTlTool(t.id),at&&at.el?null:'KeyQ',at||(tlPtr?{x:tlPtr[0],y:tlPtr[1]}:null))}
 const tlToolBtn=el('button','tl-pb tl-toolbtn');tlSearch.append(tlToolBtn); // right of the search field (Magnus)

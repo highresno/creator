@@ -59,7 +59,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Double-click a NAME = rename it where the text stands, left aligned. Double-click the rest of the thing keeps its own meaning. Enter, Tab or a press outside keeps, Esc cancels. Never a dialog, never your own input.
 - New thing with a name: `InlineName.kind('thing', {get(id), set(id, name)})` and `InlineName.mark(el, 'thing', id)` on the element that shows only the name (or `data-rn="thing:id"` in an HTML string). F2, menus and commands call `InlineName.open('thing', id)`. `get` returning null = cannot be renamed now.
 - Kinds: layer, fx, track, marker, comp, media, bin, smart, graph, input, frame, layout, folder, swatch. A comp and its media item share one name (`compNamesSync`).
-- Test: `tests/wrename.js` (`node wrename.js timeline props comp media nodes shell`).
+- Test: `tests/wrename.js` (`node wrename.js timeline props comp media nodes text shell`).
 
 ## Expressions (src/expr.js, src/exprlang.js, src/patch_expr.py)
 
@@ -68,3 +68,12 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Language: JavaScript with After Effects names, read by the small interpreter in `exprlang.js` (no page globals, step limit). Has time, value, wiggle, loopIn/loopOut, valueAtTime, key, ease, linear, random, thisComp.layer("…"), effect("…")(…). The real app gets a real engine; keep the names.
 - An error or a circle shows the plain value and the message on hover of the code line. Renaming a layer follows into the code. An expression replaces a driver on the same row, and the other way round.
 - Commands: `value.expression`, `value.expression_toggle`, `value.expression_bake`, `value.expression_remove`. No keys. `=` typed first in a number field opens the code line. Test: `tests/wexpr.js`.
+
+## Text layers (src/textfont.js, src/textanim.js, src/text.js, src/patch_text.py)
+
+- `L.kind='Text'`. The text and its values are `L.effects[0]` = effect id `text`, always first, never listed or removed. A Text Animator is the effect `text_animator`. Neither has a renderer, so keys, drivers, expressions, undo and saving work as for any effect value. `noShell` = no Blend; the animator has only Amount.
+- `textfont.js`: fonts (built-in Google Sans Flex, installed fonts, font files), shaping with HarfBuzz (`assets/text/`), lines, caret. A project stores family + style + PostScript name + axes, not the file. Used font files are cached in this browser (IndexedDB). A missing font keeps its name and is marked. Font axes are the values `ax_<tag>`.
+- `v.spans` = `{a,b,k,v}`: a value on part of the text. Set through `txPut`, read through `txGet` / `txStyleAt`.
+- Every paint `txUpdate` lays out, animates and draws changed text layers at screen size into `L.tex` (premultiplied, `L.txPre`), with a margin `L.txg` for letters outside the box. Effects run on top. `L.tw` = the width the anchor belongs to; `ax` and `tw` always change together.
+- `textanim.js`: values (`TXA_VALS` + font axes) and a timing (`stagger`, `range`, `wave`, `wiggle`) that gives each unit a weight. New value: add it to `TXA_VALS`, use it in `txAnimate`, add an icon.
+- Key: T (approved). Commands: `text.new`, `text.tool`, `text.edit`, `text.load_font`, `text.animate_*`, effect Text Animator. Tests: `tests/wtext.js` to `wtext5.js` (`TXFONT` = a variable font file for wtext3).

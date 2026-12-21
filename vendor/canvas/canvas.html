@@ -1916,7 +1916,7 @@ function runItem(it,ev){
   sel.fxExp=inst.uid; // a new effect opens once, so it can be set right away
   pChange('add '+it.name,()=>{sel.effects.push(inst);P.selected=inst.uid},true);sel.fxShow=true;if(typeof tlRender==='function')tlRender(true); // the new effect shows as a row under its layer
   fxFocus=true;
-  if(it.kind==='effect'&&it.num==null){const ed=editors[inst.uid+'.'+EFFECTS[it.id].main];ed&&setTimeout(ed,30)}
+  // no field opens for typing after an effect is added (Magnus): he picks what to change himself
 }
 function closeSearch(){if(!srch)return;srch.box.remove();srch=null;for(const L of layers)L.preview=null;dirty=true}
 document.addEventListener('pointerdown',e=>{if(srch&&!srch.box.contains(e.target))closeSearch()},true);

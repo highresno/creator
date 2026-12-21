@@ -15,7 +15,7 @@ function propsList(body){const L=sel,pick=plPick(L);
   const list=el('div','pllist'),sp=el('div','plsplit'),det=el('div','pldet');w.append(list,sp,det);body.append(w);body.classList.add('haslist');
   const item=(key,icon,name,e)=>{const r=el('div','plrow'+(pick.includes(key)?' sel':'')+(e&&!e.enabled?' off':''));r.dataset.key=key;
     const ic=el('span','plico');ic.innerHTML=icon||'';const nm=el('span','plname');{const t=el('span');t.textContent=name;if(e)InlineName.mark(t,'fx',e.uid);nm.append(t)}r.append(ic,nm);
-    if(e){const mix=e.values?.amount;if(typeof mix==='number'&&mix<100){const m=el('span','plmix');m.textContent=Math.round(mix)+'%';r.append(m)}
+    if(e&&e.effect!=='text'){const mix=e.values?.amount;if(typeof mix==='number'&&mix<100){const m=el('span','plmix');m.textContent=Math.round(mix)+'%';r.append(m)}
       const eye=el('button','tl-pb pleye');eye.innerHTML=e.enabled?TL_EYE:TL_EYE_OFF;const tip=e.enabled?'Turn effect off':'Turn effect on';eye.dataset.tip=tip;eye.setAttribute('aria-label',tip);
       eye.addEventListener('mousedown',ev=>ev.stopPropagation());
       eye.addEventListener('click',ev=>{ev.stopPropagation();pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true);panelBuild();if(typeof tlRender==='function')tlRender(true)});r.append(eye)}
