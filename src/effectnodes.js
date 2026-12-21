@@ -133,8 +133,35 @@ function ngTarget(){
   const e=sel&&(sel.effects.find(x=>x.uid===P.selected&&x.effect==='effect_nodes')||sel.effects.find(x=>x.effect==='effect_nodes'));if(e&&ngOf(e))return {e,g:ngOf(e)};
   const g=ngCur&&ngById(ngCur);return g?{e:null,g}:null}
 function ngShow(){const t=ngTarget();if(t)ngCur=t.g.id;if(window.CreateShowEditor)CreateShowEditor('nodes');ngDraw(true)}
-function ngEdit(label,fn){const t=ngTarget();if(!t)return;ngUndo.push({id:t.g.id,s:JSON.stringify(t.g),label});ngRedo.length=0;fn(t.g);ngDraw(true);dirty=true;panelBuild()}
-function ngUndoDo(from,to){const u=from.pop();if(!u)return;const g=ngById(u.id);if(!g)return;to.push({id:g.id,s:JSON.stringify(g),label:u.label});Object.assign(g,JSON.parse(u.s));ngDraw(true);dirty=true;panelBuild();toast((from===ngUndo?'Undo ':'Redo ')+u.label)}
+// Graphs may be shared by several comps. Keep their history scoped to the
+// graph under edit, including when a graph is pinned or changed via Properties.
+function ngRecord(graph,before,label){
+  if(before===JSON.stringify(graph))return;
+  ngUndo.push({id:graph.id,s:before,label});
+  if(ngUndo.length>300)ngUndo.shift();
+  ngRedo=ngRedo.filter(entry=>entry.id!==graph.id);
+}
+function ngEdit(label,fn){
+  const target=ngTarget();
+  if(!target)return;
+  const before=JSON.stringify(target.g);
+  fn(target.g);
+  ngRecord(target.g,before,label);
+  ngDraw(true);dirty=true;panelBuild();
+}
+function ngUndoDo(from,to){
+  const graph=ngTarget()?.g;
+  if(!graph)return;
+  const index=from.findLastIndex(entry=>entry.id===graph.id);
+  if(index<0)return;
+  const [entry]=from.splice(index,1);
+  to.push({id:graph.id,s:JSON.stringify(graph),label:entry.label});
+  const restored=JSON.parse(entry.s);
+  for(const key of Object.keys(graph))if(!Object.hasOwn(restored,key))delete graph[key];
+  Object.assign(graph,restored);
+  ngDraw(true);dirty=true;panelBuild();
+  toast((from===ngUndo?'Undo ':'Redo ')+entry.label);
+}
 var NG_W=188;
 // sockets: kind 'out' (data-n = 'out' or an input id), 'in' (an image input), 'v' (a value row, data-n = param id)
 function ngSockPos(n,kind,name){const el2=ngWorld.querySelector(`[data-id="${n.id}"] .ng-sock[data-k="${kind}"][data-n="${name}"]`);if(!el2)return [n.x,n.y];
@@ -163,7 +190,7 @@ function ngDraw(force){const t=ngTarget();const g=t&&t.g;
     for(const p of nodeParams(n)){const lr=n.vin[p.id],li=lr&&ngRefNode(g,lr),inp=li&&li.type==='inputs'?ngInput(g,ngRef(lr)[1]):null;
       const ctx={p,label:lbl('param.'+p.id),get:()=>ngVal(t.e,n,p.id,g),base:()=>inp?inp.p.default:p.default,
         set:v=>{if(lr&&!inp)return;if(inp)inp.def=v;else n.values[p.id]=v;dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
-        commit:()=>{if(ctx._f){ngUndo.push({id:g.id,s:ctx._f,label:ctx.label});ngRedo.length=0;ctx._f=null}ngDraw(true);panelBuild()},
+        commit:()=>{if(ctx._f){ngRecord(g,ctx._f,ctx.label);ctx._f=null}ngDraw(true);panelBuild()},
         change:v=>{if(lr&&!inp)return;ngEdit(ctx.label,()=>{if(inp)inp.def=v;else n.values[p.id]=v})},
         reset:()=>{if(lr&&!inp)return;ngEdit('reset '+ctx.label,()=>{if(inp)inp.def=inp.p.default;else n.values[p.id]=p.default})}};
       const r=makeRow(lbl('param.'+p.id),'',[ctx],{});r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr&&!inp)r.classList.add('ng-lock');r.dataset.pid=p.id;
@@ -183,7 +210,7 @@ function ngDraw(force){const t=ngTarget();const g=t&&t.g;
 function ngSideDraw(g){g.inputs.forEach((x,i)=>{const r=el('div','ng-inrow');r.draggable=true;const nm=el('span','ng-inn');nm.textContent=x.name;r.append(nm);
     if(x.type==='layer'){const s=el('span','ng-ins-src');s.textContent=x.mode==='source'?'Layer source':'Layer';r.append(s)}
     else if(x.type==='number'||x.type==='enum'||x.type==='bool'){const p=ngInpParam(x),ctx={p,label:x.name,get:()=>x.def,base:()=>x.p.default,set:v=>{x.def=v;dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
-      commit:()=>{if(ctx._f){ngUndo.push({id:g.id,s:ctx._f,label:x.name});ngRedo.length=0;ctx._f=null}ngDraw(true);panelBuild()},change:v=>ngEdit(x.name,()=>{x.def=v}),reset:()=>ngEdit('reset '+x.name,()=>{x.def=x.p.default})};
+      commit:()=>{if(ctx._f){ngRecord(g,ctx._f,x.name);ctx._f=null}ngDraw(true);panelBuild()},change:v=>ngEdit(x.name,()=>{x.def=v}),reset:()=>ngEdit('reset '+x.name,()=>{x.def=x.p.default})};
       const c=CONTROLS[p.type](ctx);c.el.classList.add('ng-indef');c.el.addEventListener('pointerenter',()=>{hoverReset=ctx.reset});c.el.addEventListener('pointerleave',()=>{hoverReset=null});
       c.update();live.push(c.update);r.append(c.el);r.draggable=false;nm.draggable=true;nm.addEventListener('dragstart',ev=>{ev.dataTransfer.setData('text/x-ng-in',String(i))})}
     nm.addEventListener('dblclick',()=>{const f=el('input','ng-ren');f.value=x.name;nm.replaceWith(f);f.focus();f.select();const done=ok=>{if(ok&&f.value.trim()&&f.value.trim()!==x.name)ngEdit('rename input',()=>{x.name=f.value.trim()});else ngDraw(true)};
@@ -215,7 +242,7 @@ ngView.addEventListener('pointerdown',ev=>{const t=ngTarget();if(!t)return;const
     const mv=e2=>{const dx=(e2.clientX-x0)/ngCam.z,dy=(e2.clientY-y0)/ngCam.z;if(!moved&&Math.hypot(dx,dy)<3)return;moved=true;moving.forEach((n,i)=>{n.x=Math.round(p0[i][0]+dx);n.y=Math.round(p0[i][1]+dy)});
       ngHot=one?ngLinkAt(g,ngWorldAt(e2),one):null;ngDraw(true)};
     const end=ok=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);opCancel=null;const hot=ngHot;ngHot=null;
-      if(!ok){moving.forEach((n,i)=>{n.x=p0[i][0];n.y=p0[i][1]})}else if(moved){ngUndo.push({id:g.id,s:s0,label:hot?'insert node':'move nodes'});ngRedo.length=0;if(hot)ngInsert(g,one,hot);dirty=true;panelBuild()}ngDraw(true)};
+      if(!ok){moving.forEach((n,i)=>{n.x=p0[i][0];n.y=p0[i][1]})}else if(moved){if(hot)ngInsert(g,one,hot);ngRecord(g,s0,hot?'insert node':'move nodes');dirty=true;panelBuild()}ngDraw(true)};
     const up=()=>end(true);opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);ngDraw(true);return}
   if(!nd){ngSel.clear();ngDraw(true)}});
 var ngWorldAt=e2=>{const w=ngWorld.getBoundingClientRect();return [(e2.clientX-w.left)/ngCam.z,(e2.clientY-w.top)/ngCam.z]};
@@ -231,7 +258,7 @@ function ngSockDrag(ev,g,sock){ev.preventDefault();ev.stopPropagation();const n=
   const end=(ok,e2)=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);opCancel=null;p.remove();
     if(!ok){Object.assign(g,JSON.parse(s0));ngDraw(true);return}
     const hit=document.elementFromPoint(e2.clientX,e2.clientY),s=hit&&hit.closest('.ng-sock'),sn=s&&ngNode(g,s.closest('[data-id]').dataset.id);
-    const commit=(label,fn)=>{ngUndo.push({id:g.id,s:s0,label});ngRedo.length=0;fn();ngDraw(true);dirty=true;panelBuild()};
+    const commit=(label,fn)=>{fn();ngRecord(g,s0,label);ngDraw(true);dirty=true;panelBuild()};
     if(from){ // to an input socket or a value row
       if(s&&sn&&s.dataset.k!=='out'&&ngRefNode(g,from)!==sn&&ngLinkOk(g,from,sn,s.dataset.k,s.dataset.n))commit('link',()=>{(s.dataset.k==='v'?sn.vin:sn.inp)[s.dataset.n]=from});
       else if(JSON.stringify(g)!==s0)commit('unlink',()=>{});else ngDraw(true);return}

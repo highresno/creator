@@ -3,7 +3,7 @@
 # Isolation: the browser runs in its own function scope and three shadow roots (panel body, area-header tools,
 # popovers on <body>), so its CSS, ids and keys never collide with the canvas/timeline/layouts code.
 import json as _json, re as _re
-_MB=os.environ.get('CREATE_MB','/mnt/project-files/prototypes/media-browser-v1/build/')
+_MB=os.environ.get('CREATE_MB',os.path.join(ROOT,'vendor','media-browser',''))
 _s=open(_MB+'src.html').read()
 _icons=open(_MB+'icons.js').read().strip()
 _d=_json.loads(_icons[len('const ICONS='):-1])

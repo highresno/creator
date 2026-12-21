@@ -170,8 +170,9 @@ function tlPropBtns(L,g,label){const f=el('div','tl-pc'),a=(L.keys&&L.keys[g])||
     if(lastFrame===T)return;
     lastFrame=T;
     here=keyAt(L,g,T);
-    prev=[...a].reverse().find(k=>k.f<T);
-    next=a.find(k=>k.f>T);
+    const keys=L.keys?.[g]||[];
+    prev=keys.findLast(k=>k.f<T);
+    next=keys.find(k=>k.f>T);
     back.disabled=!prev;
     forward.disabled=!next;
     toggle.classList.toggle('on',!!here);
@@ -598,15 +599,6 @@ function tlSoloFrame(){const want=new Set();if(tlSolo){const a=tlHost.closest('.
     const v=tlSoloView&&document.getElementById('viewerHost');const va=v&&v.closest('.area');if(va)want.add(va)}
   for(const a of document.querySelectorAll('.solo-frame'))if(!want.has(a))a.classList.remove('solo-frame');for(const a of want)a.classList.add('solo-frame');
   const t=tlSoloBox.querySelector('.tl-solo-t'),txt=tlSolo?'Solo '+tlSolo.size:'Solo';if(t.textContent!==txt)t.textContent=txt}
-// keys while the pointer is over the timeline (called from the one keydown handler)
-function tlKey(e,plain){
-  if(e.code==='KeyG'&&plain&&!e.shiftKey){e.preventDefault();tlGrab();return true}
-  if(e.code==='Space'&&plain){e.preventDefault();if(!e.repeat)play();return true}
-  if((e.code==='ArrowLeft'||e.code==='ArrowRight')&&!e.ctrlKey&&!e.altKey){e.preventDefault();play(false);setT(T+(e.code==='ArrowLeft'?-1:1)*(e.shiftKey?10:1));return true}
-  if(e.code==='Home'&&plain&&!e.shiftKey){e.preventDefault();tlFit();tlRender(true);return true}
-  if(e.code==='End'&&plain){e.preventDefault();rangeOk();setT(comp.re);return true}
-  return false;
-}
 
 // the frame number in the timecode cell (Magnus): a Blender number field. Drag sideways = scrub the playhead
 // (Shift fine, Ctrl every 5th frame), click = type a frame, Enter keeps, Esc cancels.

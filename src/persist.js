@@ -21,12 +21,19 @@ function projState(){
   return {v:2,cur:compCur,layerN,comps,graphs:NG};
 }
 let projLast='',projReady=false,projFailed=false;
+let savedSnapshot=null;
 function projSave(){
   if(!projReady)return;
   try{
     const data=JSON.stringify(projState());
     if(data===projLast)return;
+    if((localStorage.getItem(PROJ_KEY)??null)!==savedSnapshot){
+      projReady=false;
+      toast('Project changed in another tab. Autosave paused.');
+      return;
+    }
     localStorage.setItem(PROJ_KEY,data);
+    savedSnapshot=data;
     projLast=data;
     if(projFailed)toast('Project saved');
     projFailed=false;
@@ -76,7 +83,8 @@ function restoredCounters(comps){
 }
 function projRestore(go){
   try{
-    const saved=JSON.parse(localStorage.getItem(PROJ_KEY)||'null');
+    savedSnapshot=localStorage.getItem(PROJ_KEY)??null;
+    const saved=JSON.parse(savedSnapshot||'null');
     if(saved && (![1,2].includes(saved.v)||!Array.isArray(saved.comps)))throw Error('Unsupported project');
     const graphs=saved?.v===2?saved.graphs:JSON.parse(localStorage.getItem('create.proto.nodes.v1')||'[]');
     if(!Array.isArray(graphs))throw Error('Invalid graph library');
@@ -88,7 +96,11 @@ function projRestore(go){
     compN=counters.compMax;
     layerN=Math.max(layerN,counters.layerMax+1,saved?.layerN||0);
     fxN=Math.max(fxN,counters.effectMax+1);
-    if(!comps.length){projReady=true;return false}
+    if(!comps.length){
+      projReady=true;
+      projLast=saved?.v===1?'':JSON.stringify(projState());
+      return false;
+    }
     const restoreLayer=data=>{
       const layer={...projLayer(data),effects:data.effects||[],tex:makeTex()};
       upload(layer,lyCanvas(1,1,null));
@@ -110,6 +122,7 @@ function projRestore(go){
       });
     }
     link();
+    projLast=saved?.v===1?'':JSON.stringify(projState());
     projReady=true;
   }catch(error){
     console.error(error);

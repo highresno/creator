@@ -160,7 +160,7 @@ function ngFramePointer(ev,g){const fe=ev.target.closest('.ng-frame');if(!fe||ev
   const mv=e2=>{const dx=(e2.clientX-x0)/ngCam.z,dy=(e2.clientY-y0)/ngCam.z;if(!moved&&Math.hypot(dx,dy)<3)return;moved=true;
     if(z){f.w=Math.max(120,Math.round(f0.w+dx));f.h=Math.max(80,Math.round(f0.h+dy))}else{f.x=Math.round(f0.x+dx);f.y=Math.round(f0.y+dy);kids.forEach((n,i)=>{n.x=Math.round(k0[i][0]+dx);n.y=Math.round(k0[i][1]+dy)})}ngDraw(true)};
   const end=ok=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);opCancel=null;
-    if(!ok){Object.assign(g,JSON.parse(s0))}else if(moved){ngUndo.push({id:g.id,s:s0,label:z?'resize frame':'move frame'});ngRedo.length=0;dirty=true}ngDraw(true)};
+    if(!ok){Object.assign(g,JSON.parse(s0))}else if(moved){ngRecord(g,s0,z?'resize frame':'move frame');dirty=true}ngDraw(true)};
   const up=()=>end(true);opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);ngDraw(true);return true}
 function ngAddFrame(){const t=ngTarget();if(!t)return;ngEdit('add frame',g=>{const kids=g.nodes.filter(n=>ngSel.has(n.id)&&n.type!=='frame');
   const r=ngView.getBoundingClientRect(),f=ngNewNode(g,'frame',Math.round((lastPtr[0]-r.left-ngCam.x)/ngCam.z),Math.round((lastPtr[1]-r.top-ngCam.y)/ngCam.z));f.w=360;f.h=220;f.label='Frame';
