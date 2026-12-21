@@ -116,11 +116,15 @@ const tlSelKey=()=>[...selSet].map(L=>L.uid).join();
 // terms joined with + (Magnus: "layer1 + layer2 + position"): a term that hits a layer name picks layers, a term that
 // hits a property name picks properties. Layers only = all their keyed rows; properties only = those on every clip;
 // both = those properties on those layers. Never an empty (unkeyed) row.
-function tlQuery(){const terms=tlQ.split('+').map(t=>t.trim().toLowerCase()).filter(Boolean);if(!terms.length)return null;
-  const names=new Set(),props=new Set();
-  for(const t of terms){for(const L of layers)if(L.name.toLowerCase().includes(t))names.add(L);for(const g of KORDER)if(KLABEL[g].toLowerCase().includes(t))props.add(g)}
-  return {names,props}}
-const qName=L=>{const q=tlQuery();return !!q&&q.names.has(L)};
+let tlCachedQuery;
+function tlQuery(text){
+  if(!text)return null;
+  if(tlCachedQuery?.text===text)return tlCachedQuery;
+  const terms=text.toLowerCase().split('+').map(t=>t.trim()).filter(Boolean);
+  if(!terms.length)return null;
+  const names=new Set(layers.filter(layer=>terms.some(term=>layer.name.toLowerCase().includes(term))));
+  return tlCachedQuery={text,terms,names};
+}
 const subsOf=tr=>onTrack(tr).filter(tlSoloOn).flatMap(tlRowsFor); // the rows each layer shows (tlrows.js): solo shows them as they were (Magnus 2026-12-21)
 // AE property controls on every property row (Magnus 2026-12-20): stopwatch (animate on/off), then the name, then
 // the keyframe navigator: previous key, add/remove a key here, next key
@@ -136,28 +140,46 @@ const TL_VALS={
   volume:[['volume','dB',L=>L.vol||0,(L,v)=>L.vol=round1(v),-60,12,.1,1]],
   rotation:[['rotation','°',L=>L.rot,(L,v)=>L.rot=round1(v),-1e5,1e5,.5,15]],
   anchor:[['anchor_x','px',L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.ay),-1e5,1e5,1,10],['anchor_y','px',L=>L.ay,(L,v)=>setAnchorKeep(L,L.ax,round1(v)),-1e5,1e5,1,10]]};
-let tlLive=[];
+let tlLive=[],tlLastFrame=null;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValFields(L,g){const out=[];
-  for(const [id,unit,get,set,min,max,drag,snap] of TL_VALS[g]||(typeof tlFxVals==='function'?tlFxVals(L,g):[])){let from=null;
-    const p={id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false};
+  for(const [id,unit,get,set,min,max,drag,snap,schema] of TL_VALS[g]||(typeof tlFxVals==='function'?tlFxVals(L,g):[])){let from=null;
+    const p=schema??{id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false};
     const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
-    const ctx={p,label:KLABEL[g],get:()=>get(L),base:()=>get(L),begin:()=>{if(!from)from=stateOf(L)},set:v=>{set(L,v);dirty=true;if(typeof panelRefresh==='function')panelRefresh()},
-      commit:()=>commit(KLABEL[g]),change:v=>{ctx.begin();set(L,v);commit(KLABEL[g])},reset:()=>{}};
+    const ctx={p,label:KLABEL[g],get:()=>get(L),base:()=>schema?.default??get(L),begin:()=>{if(!from)from=stateOf(L)},set:v=>{set(L,v);dirty=true;if(typeof panelRefresh==='function')panelRefresh()},
+      commit:()=>commit(KLABEL[g]),change:v=>{ctx.begin();set(L,v);commit(KLABEL[g])},reset:()=>{if(schema)ctx.change(schema.default)}};
     if(g.startsWith('fx.'))ctx.inst=fxKInst(L,g);
     const c=CONTROLS.number(ctx);c.el.classList.add('tl-val');if(keyAt(L,g,T))c.el.classList.add('k');c.el.addEventListener('pointerdown',e=>e.stopPropagation());
     drvWire(ctx,L,c.el);c.el.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();paramMenu(ev.clientX,ev.clientY,ctx)}); // Copy value / Paste as driver here too (layers.js)
-    const up=()=>{c.update();drvMark(c.el,ctx)};up();tlLive.push(up);out.push(c.el)}
+    const up=()=>{c.update();c.el.classList.toggle("k",!!keyAt(L,g,T));drvMark(c.el,ctx)};up();tlLive.push(up);out.push(c.el)}
   return out}
-function tlPropBtns(L,g,label){const f=el('div','tl-pc'),a=(L.keys&&L.keys[g])||[],anim=a.length>0,here=keyAt(L,g,T),
-    prev=[...a].reverse().find(k=>k.f<T),next=a.find(k=>k.f>T);
+function tlPropBtns(L,g,label){const f=el('div','tl-pc'),a=(L.keys&&L.keys[g])||[],anim=a.length>0;
+  let here,prev,next;
   const b=(cls,html,tip,run,off)=>{const x=el('button','tl-pb '+cls);x.innerHTML=html;x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.disabled=!!off;
     x.addEventListener('pointerdown',e=>e.stopPropagation());x.addEventListener('click',e=>{e.stopPropagation();run()});return x};
   const sw=b('sw'+(anim?' on':''),TL_SW,'Stopwatch',()=>{const from=stateOf(L);if(anim){if(L.keys){delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}}else setKey(L,g,T);
     pushUndo(L,from,stateOf(L),(anim?'stop animating ':'animate ')+KLABEL[g]);evalAll();tlRender(true)});
   const nav=el('div','tl-nav');
-  nav.append(b('',TL_PREV,'Previous keyframe',()=>setT(prev.f),!prev),b('kd'+(here?' on':''),'<i></i>',here?'Remove keyframe':'Add keyframe',()=>{keyGroup(L,g,!here);tlRender(true)}),b('',TL_NEXT,'Next keyframe',()=>setT(next.f),!next));
+  const back=b('',TL_PREV,'Previous keyframe',()=>setT(prev.f),!prev);
+  const toggle=b('kd','<i></i>','Add keyframe',()=>{keyGroup(L,g,!here);tlRender(true)});
+  const forward=b('',TL_NEXT,'Next keyframe',()=>setT(next.f),!next);
+  nav.append(back,toggle,forward);
+  let lastFrame;
+  function syncNav(){
+    if(lastFrame===T)return;
+    lastFrame=T;
+    here=keyAt(L,g,T);
+    prev=[...a].reverse().find(k=>k.f<T);
+    next=a.find(k=>k.f>T);
+    back.disabled=!prev;
+    forward.disabled=!next;
+    toggle.classList.toggle('on',!!here);
+    toggle.dataset.tip=here?'Remove keyframe':'Add keyframe';
+    toggle.setAttribute('aria-label',toggle.dataset.tip);
+  }
+  syncNav();
+  tlLive.push(syncNav);
   f.append(sw,label,...tlValFields(L,g),nav);return f}
 // Hugeicons View / ViewOffSlash / SquareLock02 / SquareUnlock02 / Pin
 const TL_EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.544 11.045C21.848 11.4713 22 11.6845 22 12C22 12.3155 21.848 12.5287 21.544 12.955C20.1779 14.8706 16.6892 19 12 19C7.31078 19 3.8221 14.8706 2.45604 12.955C2.15201 12.5287 2 12.3155 2 12C2 11.6845 2.15201 11.4713 2.45604 11.045C3.8221 9.12944 7.31078 5 12 5C16.6892 5 20.1779 9.12944 21.544 11.045Z"/><path d="M15 12C15 10.3431 13.6569 9 12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12Z"/></svg>',TL_EYE_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.439 15.439C20.3636 14.5212 21.0775 13.6091 21.544 12.955C21.848 12.5287 22 12.3155 22 12C22 11.6845 21.848 11.4713 21.544 11.045C20.1779 9.12944 16.6892 5 12 5C11.0922 5 10.2294 5.15476 9.41827 5.41827M6.74742 6.74742C4.73118 8.1072 3.24215 9.94266 2.45604 11.045C2.15201 11.4713 2 11.6845 2 12C2 12.3155 2.15201 12.5287 2.45604 12.955C3.8221 14.8706 7.31078 19 12 19C13.9908 19 15.7651 18.2557 17.2526 17.2526"/><path d="M9.85786 10C9.32783 10.53 9 11.2623 9 12.0711C9 13.6887 10.3113 15 11.9289 15C12.7377 15 13.47 14.6722 14 14.1421"/><path d="M3 3L21 21"/></svg>',TL_LOCK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V17.5M13 14.5C13 15.0523 12.5523 15.5 12 15.5C11.4477 15.5 11 15.0523 11 14.5C11 13.9477 11.4477 13.5 12 13.5C12.5523 13.5 13 13.9477 13 14.5Z"/><path d="M16.5 9V6.5C16.5 4.01472 14.4853 2 12 2C9.51471 2 7.49999 4.01472 7.49999 6.5V9"/><path d="M4.2678 18.8447C4.49268 20.515 5.87612 21.8235 7.55965 21.9009C8.97627 21.966 10.4153 22 12 22C13.5847 22 15.0237 21.966 16.4403 21.9009C18.1239 21.8235 19.5073 20.515 19.7322 18.8447C19.8789 17.7547 20 16.6376 20 15.5C20 14.3624 19.8789 13.2453 19.7322 12.1553C19.5073 10.485 18.1239 9.17649 16.4403 9.09909C15.0237 9.03397 13.5847 9 12 9C10.4153 9 8.97627 9.03397 7.55965 9.09909C5.87612 9.17649 4.49268 10.485 4.2678 12.1553C4.12104 13.2453 3.99999 14.3624 3.99999 15.5C3.99999 16.6376 4.12104 17.7547 4.2678 18.8447Z"/></svg>',TL_UNLOCK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V17.5M13 14.5C13 15.0523 12.5523 15.5 12 15.5C11.4477 15.5 11 15.0523 11 14.5C11 13.9477 11.4477 13.5 12 13.5C12.5523 13.5 13 13.9477 13 14.5Z"/><path d="M7.5 9V6.5C7.5 4.01472 9.51472 2 12 2C13.9593 2 15.8664 3.25221 16.5 5"/><path d="M4.26781 18.8447C4.49269 20.515 5.87613 21.8235 7.55966 21.9009C8.97627 21.966 10.4153 22 12 22C13.5847 22 15.0237 21.966 16.4403 21.9009C18.1239 21.8235 19.5073 20.515 19.7322 18.8447C19.879 17.7547 20 16.6376 20 15.5C20 14.3624 19.879 13.2453 19.7322 12.1553C19.5073 10.485 18.1239 9.17649 16.4403 9.09909C15.0237 9.03397 13.5847 9 12 9C10.4153 9 8.97627 9.03397 7.55966 9.09909C5.87613 9.17649 4.49269 10.485 4.26781 12.1553C4.12104 13.2453 4 14.3624 4 15.5C4 16.6376 4.12104 17.7547 4.26781 18.8447Z"/></svg>',TL_PIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21L8 16"/><path d="M13.2585 18.8714C9.51516 18.0215 5.97844 14.4848 5.12853 10.7415C4.99399 10.1489 4.92672 9.85266 5.12161 9.37197C5.3165 8.89129 5.55457 8.74255 6.03071 8.44509C7.10705 7.77265 8.27254 7.55888 9.48209 7.66586C11.1793 7.81598 12.0279 7.89104 12.4512 7.67048C12.8746 7.44991 13.1622 6.93417 13.7376 5.90269L14.4664 4.59604C14.9465 3.73528 15.1866 3.3049 15.7513 3.10202C16.316 2.89913 16.6558 3.02199 17.3355 3.26771C18.9249 3.84236 20.1576 5.07505 20.7323 6.66449C20.978 7.34417 21.1009 7.68401 20.898 8.2487C20.6951 8.8134 20.2647 9.05346 19.4039 9.53358L18.0672 10.2792C17.0376 10.8534 16.5229 11.1406 16.3024 11.568C16.0819 11.9955 16.162 12.8256 16.3221 14.4859C16.4399 15.7068 16.2369 16.88 15.5555 17.9697C15.2577 18.4458 15.1088 18.6839 14.6283 18.8786C14.1477 19.0733 13.8513 19.006 13.2585 18.8714Z"/></svg>';
@@ -219,11 +241,12 @@ let tlSig='',tlDrop=null,tlBoxEl=null; // tlDrop: V number highlighted while a t
 function place(e,top,h){e.style.top=wy2px(top)+'px';e.style.height=(h*ry())+'px'}
 function tlRender(force){
   if(!tlHost.isConnected||!tlHost.offsetParent)return;
+  tlCachedQuery=null;
   RH=cssPx('--tl-row')||24;SH=cssPx('--tl-sub')||18;GAP=cssPx('--tl-gap')||8;
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
   rangeOk();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
-  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),tlQ,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,T,sel&&sel.uid,comp.fps,tlDrop,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
+  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),tlQ,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,tlDrop,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
   if(tlRenaming&&!force)return; // keep the track-name field while you type
   if(force||sig!==tlSig){tlSig=sig;
     tlHost.style.setProperty('--tl-z',ry());
@@ -237,20 +260,24 @@ function tlRender(force){
     const o1=el('div','tl-out');o1.style.left='0';o1.style.width=Math.max(0,Math.min(W,fx2px(comp.rs)))+'px';
     const o2=el('div','tl-out');const r1=Math.max(0,fx2px(comp.re+1));o2.style.left=r1+'px';o2.style.width=Math.max(0,W-r1)+'px';tracks.append(o1,o2);
     if(tlBoxEl)tracks.append(tlBoxEl);
-    tlRuler()}
+    tlRuler();tlLastFrame=null}
+  if(tlLastFrame!==T){
+    for(const dot of tracks.querySelectorAll(".tl-key[data-f]"))dot.classList.toggle("now",Number(dot.dataset.f)===T);
+    tlLastFrame=T;
+  }
   {const [b,i]=tcEl.children,t=tlGInfo?(tlGInfo[0]==='×'?'S':'G'):tc(T),f=tlGInfo||String(T);if(b.textContent!==t)b.textContent=t;if(i.textContent!==f&&!i.classList.contains('edit'))i.textContent=f} // timecode + frame
   for(const f of rangeEls){const v=String(comp[f.dataset.k]);const b=f.querySelector('b');if(b.textContent!==v&&!f.classList.contains('edit'))b.textContent=v}
   akB.classList.toggle('on',autoKeyOn);akB.setAttribute('aria-pressed',String(autoKeyOn));
   const x=fx2px(T);ph.style.transform=`translateX(${tlNameW()+x}px)`;ph.hidden=x<0||x>W;{const z=fx2px(0);zeroEl.style.transform=`translateX(${tlNameW()+z}px)`;zeroEl.hidden=z<0||z>W}
 }
 function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe rows
-  const nameHit=layers.some(qName); // a search that names a layer greys every other clip (Magnus)
+  const matches=tlQuery(tlQ)?.names; // a search that names a layer greys every other clip (Magnus)
   const tr=n-1,on=onTrack(tr).filter(tlSoloOn),used=on.length>0;
   const nm=el('div','tl-name'+(used?'':' empty')+(on.some(isSel)?' on':'')+(tlDrop===n?' drop':''));nm.dataset.track=tr;place(nm,top,RH);if(tlTrackColor(tr)){nm.classList.add('tc');nm.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   const t=el('span','tl-tn');t.textContent=tlTrackName(tr);nm.append(t);if(used)nm.append(tlTrkBtns(tr));names.append(nm);
   const row=el('div','tl-row'+(used?'':' empty'));row.dataset.track=tr;place(row,top,RH);if(tlTrackColor(tr)){row.classList.add('tc');row.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   for(const L of on){
-    const bar=el('div','tl-bar'+(tlLocked(L)?' lk':'')+(tlHidden(L)?' hid':'')+(isSel(L)?' on':'')+(L===sel?' act':'')+(nameHit&&!qName(L)?' dim':''));bar.dataset.uid=L.uid;if(L.color)bar.style.setProperty('--lc',labelCss(L.color));
+    const bar=el('div','tl-bar'+(tlLocked(L)?' lk':'')+(tlHidden(L)?' hid':'')+(isSel(L)?' on':'')+(L===sel?' act':'')+(matches?.size&&!matches.has(L)?' dim':''));bar.dataset.uid=L.uid;if(L.color)bar.style.setProperty('--lc',labelCss(L.color));
     const lx=fx2px(L.in);bar.style.left=lx+'px';bar.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';
     const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name; // sharp also when zoomed in
     {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}

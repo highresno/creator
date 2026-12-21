@@ -16,7 +16,6 @@ LABELS['effect.effect_nodes']='Effect Nodes';LABELS['category.utility']='Utility
 var NODE_TYPES={
   in:{label:'Input',ins:[],out:true},
   out:{label:'Output',ins:['in'],out:false},
-  gaussian_blur:{label:'Gaussian Blur',ins:['in'],out:true,params:()=>paramsOf('gaussian_blur')},
   blend:{label:'Blend',ins:['a','b'],out:true,params:()=>SHELL_PARAMS},
 };
 var NODE_IN_LABEL={in:'',a:'Base',b:'Top'};
@@ -74,7 +73,14 @@ function ngRender(inT,e,w,h,outKey,res){const g=ngOf(e),v=e.values,amount=(v.amo
   const r=ev(outN.id);if(!r||r===inT)return inT;
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:BLEND_INDEX[v.blend]||0}});return out}
 RENDERERS.effect_nodes=ngRender;
-var ngKey=e=>{const g=ngOf(e);return g?JSON.stringify([g.nodes,g.inputs,ngLayerSig(e,g)]):''};
+function ngKey(effect){
+  const graph=ngOf(effect);
+  if(!graph)return '';
+  // Editing the layout of the graph does not change its pixels.
+  const nodes=graph.nodes.map(({x,y,...data})=>data);
+  const solo=[...kmNgSolo].filter(key=>key.startsWith(graph.id+':'));
+  return [nodes,graph.inputs,ngLayerSig(effect,graph),solo];
+}
 // a new Effect Nodes gets a new graph (Input → Output) the first time it is added (Magnus: or pick one in the dropdown)
 function ngAttach(inst){if(inst.effect==='effect_nodes'&&!ngById(inst.values.graph)){const g=ngNew();inst.values.graph=g.id}}
 // ---------- the graph picker: ONE component, in Properties and at the top of the Nodes panel (Magnus) ----------
@@ -266,7 +272,6 @@ var ngSelPrev=new Set(),ngSearchOver=false;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='Space'&&!e.repeat){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);ngSearchOver=!!(at&&at.closest('#nodesHost'));ngSelPrev=new Set(ngSel)}},true);
 function ngSearchHook(it){if(!ngSearchOver||it.kind!=='effect'||!NODE_TYPES[it.id])return false;ngAddNode(it.id,it.num);return true}
 COMMANDS.push({id:'nodes.add_blend',name:'Add Blend node',aliases:['blend','merge','mix','combine','node','nodes'],run:()=>{ngSelPrev=new Set(ngSel);ngAddNode('blend')}},
-  {id:'nodes.add_gaussian_blur',name:'Add Gaussian Blur node',aliases:['blur','gaussian','node','nodes'],run:()=>{ngSelPrev=new Set(ngSel);ngAddNode('gaussian_blur')}},
   {id:'nodes.show',name:'Show Effect Nodes',aliases:['nodes','graph','effect nodes','node editor'],run:ngShow});
 // keys over the Nodes panel: X removes selected nodes (Input/Output stay) and joins the chain around them, Ctrl+Z / Ctrl+Shift+Z
 // its own undo, F = frame all nodes, N = the Inputs side panel
@@ -277,7 +282,12 @@ addEventListener('keydown',e=>{const at=document.elementFromPoint(lastPtr[0],las
     ngEdit('delete nodes',g=>{const gone=new Set(g.nodes.filter(n=>ngSel.has(n.id)&&n.type!=='in'&&n.type!=='out').map(n=>n.id));for(const id of gone)ngDetach(g,ngNode(g,id));
       g.nodes=g.nodes.filter(n=>!gone.has(n.id));ngSel.clear()});return}
   if(plain&&e.code==='KeyF'){e.preventDefault();e.stopImmediatePropagation();ngFrame();return}
-  if(plain&&e.code==='KeyN'){e.preventDefault();e.stopImmediatePropagation();ngSide=!ngSide;try{localStorage.setItem('create.proto.nodes.side',ngSide?'1':'0')}catch(x){}ngDraw(true);return}},true);
+},true);
+function toggleNodeInputs(){
+  ngSide=!ngSide;
+  try{localStorage.setItem('create.proto.nodes.side',ngSide?'1':'0')}catch{}
+  ngDraw(true);
+}
 (function ngLoop(){requestAnimationFrame(ngLoop);if(!ngHost.isConnected||document.body.classList.contains('scrubbing'))return;const a=document.activeElement;if(a&&ngHost.contains(a)&&a.matches('input'))return;ngDraw(false);ngPreviewTick()})(); // never rebuild under a drag or typing
 // a value of any effect instance as the keys see it (an input that was never changed reads its default)
 function fxVal(e,pid){if(e.effect==='effect_nodes'&&e.values[pid]===undefined){const g=ngOf(e),inp=g&&g.inputs.find(x=>x.pid===pid);if(inp)return inp.def}return e.values[pid]}

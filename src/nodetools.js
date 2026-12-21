@@ -34,6 +34,42 @@ function ngMathImg(A,e,g,n,w,h){const d=target('ng_'+g.id+'_'+n.id,w,h);
   pass('ng_math',d,{u_t:A.tex,u_op:{i:Math.max(0,NG_MATH_OPS.indexOf(ngVal(e,n,'math_op',g)))},u_b:+ngVal(e,n,'math_b',g)||0,u_c:{i:ngVal(e,n,'math_clamp',g)?1:0}});return d}
 // ---------- layer inputs: another layer as an image, as it sits in the comp (effects + transform) or its source 1:1 ----------
 // same comp time as the frame being rendered (Magnus). The layer still renders unless you turn its eye off.
+// Only Comp inputs need the other layer's rendered effect chain.
+const fxRevisions=new WeakMap();
+let renderRevision=0;
+let cycleWarning=false;
+function renderLayerEffects(zoom){
+  const done=new Set(),visiting=new Set(),cyclic=new Set();
+  const lookup=new Map(layers.map(layer=>[layer.uid,layer]));
+  function visit(layer){
+    if(!layer || done.has(layer) || layer.kind==='Adjustment' || layer.kind==='Empty')return;
+    if(visiting.has(layer)){
+      const path=[...visiting];
+      for(const member of path.slice(path.indexOf(layer)))cyclic.add(member);
+      return;
+    }
+    visiting.add(layer);
+    for(const effect of layer.preview||layer.effects){
+      if(!effect.enabled||!kmFxOn(layer,effect)||effect.values.amount===0)continue;
+      const graph=ngOf(effect);
+      if(!graph)continue;
+      for(const input of graph.inputs){
+        if(input.type==='layer' && input.mode!=='source')visit(lookup.get(ngInVal(effect,input)));
+      }
+    }
+    visiting.delete(layer);
+    const oldKey=layer.fxKey;
+    if(cyclic.has(layer)){
+      layer.fxOut=null;
+      layer.fxKey='';
+    }else runEffects(layer,zoom);
+    if(oldKey!==layer.fxKey || !fxRevisions.has(layer))fxRevisions.set(layer,++renderRevision);
+    done.add(layer);
+  }
+  layers.forEach(visit);
+  if(cyclic.size&&!cycleWarning)toast('Circular layer inputs. Effects bypassed on affected layers.');
+  cycleWarning=cyclic.size>0;
+}
 var NG_HOST=null; // the layer a graph renders for when that is not the layer holding the effect (the preview)
 var ngHostOf=e=>NG_HOST||layers.find(L=>(L.effects||[]).includes(e))||null;
 var ngWorldM=X=>lyMul(lyPM(X),lyLocal(X));
@@ -46,7 +82,7 @@ function ngLayerImg(e,inp,w,h,key){const O=lyByUid(ngInVal(e,inp)),L=ngHostOf(e)
   const d=target(key,w,h);pass('ng_layer',d,{u_t:src.tex,u_m0:[T2[0],T2[1],T2[2],T2[3]],u_m1:[T2[4],T2[5],0,0]});return d}
 // what a layer input depends on, for the effect's render key: the other layer's place, source and effects, and this layer's place
 function ngLayerSig(e,g){const ls=g.inputs.filter(x=>x.type==='layer');if(!ls.length)return 0;const L=ngHostOf(e);
-  return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,O.fxKey]:0]})]}
+  return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,x.mode==='source'?0:fxRevisions.get(O)]:0]})]}
 // the layer field in Properties: a searchable list of the comp's layers, or drag a clip from the timeline onto it (Magnus)
 CONTROLS.layer=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span></span>${ICON.chev}`;b._ngctx=ctx;b.setAttribute('aria-label',ctx.label||'Layer');
   const host=()=>ctx.inst?layers.find(L=>(L.effects||[]).includes(ctx.inst)):null;

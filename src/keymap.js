@@ -23,9 +23,10 @@ function kmMuteFx(){const fx=kmFxSel();if(!fx.length)return;const to=fx.some(e=>
 function kmMuteNodes(){if(!ngSel.size)return;ngEdit('mute nodes',g=>{const ns=g.nodes.filter(n=>ngSel.has(n.id)&&n.type!=='in'&&n.type!=='out');const to=!ns.every(n=>n.muted);for(const n of ns)n.muted=to})}
 // ---------- Num / = SOLO: everything selected alone, the rest off for now. Several solos can be on at once ----------
 var kmFxSolo=new Set(),kmNgSolo=new Set(); // effect uids; graph id + ':' + node id
-var kmFxOn=(L,e)=>!kmFxSolo||!kmFxSolo.size||!L.effects.some(x=>kmFxSolo.has(x.uid))||kmFxSolo.has(e.uid);
-function kmSoloFx(){const fx=kmFxSel();if(!fx.length)return;const ids=fx.map(e=>e.uid);
-  if(ids.every(u=>kmFxSolo.has(u)))for(const u of ids)kmFxSolo.delete(u);else{for(const e of sel.effects)kmFxSolo.delete(e.uid);for(const u of ids)kmFxSolo.add(u)}kmRefresh()}
+const soloEffectId=(layer,id)=>layer?.uid+':'+id;
+var kmFxOn=(L,e)=>!kmFxSolo||!kmFxSolo.size||!L.effects.some(x=>kmFxSolo.has(soloEffectId(L,x.uid)))||kmFxSolo.has(soloEffectId(L,e.uid));
+function kmSoloFx(){const fx=kmFxSel();if(!fx.length)return;const ids=fx.map(e=>soloEffectId(sel,e.uid));
+  if(ids.every(u=>kmFxSolo.has(u)))for(const u of ids)kmFxSolo.delete(u);else{for(const e of sel.effects)kmFxSolo.delete(soloEffectId(sel,e.uid));for(const u of ids)kmFxSolo.add(u)}kmRefresh()}
 function kmSoloNodes(){const t=ngTarget();if(!t||!ngSel.size)return;const ids=[...ngSel].map(id=>t.g.id+':'+id);
   if(ids.every(k=>kmNgSolo.has(k)))for(const k of ids)kmNgSolo.delete(k);else{for(const n of t.g.nodes)kmNgSolo.delete(t.g.id+':'+n.id);for(const k of ids)kmNgSolo.add(k)}dirty=true;ngDraw(true)}
 function kmNgBypass(g,n){if(!kmNgSolo)return false;if(n.type==='in'||n.type==='out')return false;if(n.muted)return true;
@@ -33,7 +34,7 @@ function kmNgBypass(g,n){if(!kmNgSolo)return false;if(n.type==='in'||n.type==='o
 function kmSoloEndFx(){kmFxSolo.clear();kmRefresh()}
 function kmSoloEndNodes(){kmNgSolo.clear();dirty=true;ngDraw(true)}
 // the areas that show the dashed solo frame (timeline.js draws it, layer solo included)
-function kmSoloAreas(){const out=[];if(!kmFxSolo)return out;const live=layers.some(L=>(L.effects||[]).some(e=>kmFxSolo.has(e.uid)));
+function kmSoloAreas(){const out=[];if(!kmFxSolo)return out;const live=layers.some(L=>(L.effects||[]).some(e=>kmFxSolo.has(soloEffectId(L,e.uid))));
   const pa=live&&document.getElementById('propsHost').closest('.area');if(pa)out.push(pa);
   const na=kmNgSolo.size&&document.getElementById('nodesHost').closest('.area');if(na)out.push(na);return out}
 // ---------- F = FOCUS: frame the selection; nothing selected (or F F) = everything ----------
@@ -54,7 +55,7 @@ var KEYMAP=[
   {verb:'Redo',k:'Ctrl+Shift+Z',do:{'*':'Redo'}},
   {verb:'Play',k:'Space',do:{'*':'Play / stop'}},
   {verb:'Maximize',k:'Tab',do:{viewer:'Maximize panel / back',timeline:'Maximize panel / back',properties:'Maximize panel / back',nodes:'Maximize panel / back',media:'Maximize panel / back'}},
-  {verb:'Side panels',k:'N',do:{viewer:'Hide UI and overlays',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
+  {verb:'Side panels',k:'N',code:'KeyN',run:{properties:togglePropertiesList,nodes:toggleNodeInputs},do:{viewer:'Hide UI and overlays',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
   {verb:'Select tool',k:'A',do:{viewer:'Selection tool',timeline:'Selection tool'}},
   {verb:'Tools',k:'Q',do:{timeline:'Tool list at the pointer'}},
   {verb:'Move',k:'G',do:{viewer:'Move selected layers',timeline:'Move selected markers, else keys, else clips'}},
@@ -148,7 +149,7 @@ function kmModeSet(box,n,host){box.hidden=!n;if(n){const s='Solo '+n;if(box.t.te
 (function kmLoop(){requestAnimationFrame(kmLoop);
   const tlh=document.getElementById('timelineHost');
   if(tlh&&tlh.isConnected){for(const b of tlh.querySelectorAll('.tl-bar[data-uid]')){const L=layers.find(x=>x.uid===b.dataset.uid);if(!L)continue;b.classList.toggle('km-muted',!!L.muted)}}
-  const ph=document.getElementById('propsHost');if(ph)for(const r of ph.querySelectorAll('.plrow[data-key]'))r.classList.toggle('solo-frame',kmFxSolo.has(r.dataset.key));
+  const ph=document.getElementById('propsHost');if(ph)for(const r of ph.querySelectorAll('.plrow[data-key]'))r.classList.toggle('solo-frame',kmFxSolo.has(soloEffectId(sel,r.dataset.key)));
   const t=ngTarget();if(t)for(const d of ngWorld.querySelectorAll('.ng-node[data-id]')){const n=ngNode(t.g,d.dataset.id);d.classList.toggle('km-muted',!!(n&&n.muted));d.classList.toggle('solo-frame',kmNgSolo.has(t.g.id+':'+d.dataset.id))}
   kmModeSet(kmFxBox,kmFxSolo.size,'propsHost');kmModeSet(kmNgBox,kmNgSolo.size,'nodesHost')})();
 
