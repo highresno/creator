@@ -372,10 +372,10 @@ void main(){
 // pass 2: one quad per layer, bottom to top, with its own transform (anchor in layer px)
 const L_VS=`#version 300 es
 in vec2 p; // 0..1 unit quad
-uniform vec2 res, origin, size, pos, scl, pad, anc; uniform float zoom; uniform vec2 rot; // rot = (cos, sin)
+uniform vec2 res, origin, size, pos, scl, pad, anc, grow; uniform float zoom; uniform vec2 rot; // rot = (cos, sin); grow = layer px the effects reach past the layer
 out vec2 vUV; out vec2 vW;
 void main(){
-  vec2 uv=mix(-pad,size+pad,p);            // one screen px of margin for the soft edge
+  vec2 uv=mix(-pad-grow,size+pad+grow,p);            // one screen px of margin for the soft edge
   vec2 l=(uv-anc)*scl;
   vec2 w=pos+vec2(l.x*rot.x-l.y*rot.y,l.x*rot.y+l.y*rot.x);
   vec2 s=origin+w*zoom;
@@ -385,17 +385,17 @@ void main(){
 const L_FS=`#version 300 es
 precision highp float;
 uniform sampler2D tex;
-uniform vec2 csize, size;
+uniform vec2 csize, size, grow;
 uniform float nearest, outside, grid, ezoom, op, premul; // premul: blend modes other than Normal want premultiplied colour // ezoom = screen px per source px, op = layer opacity
 uniform vec2 tscale; // texture px per layer px (below 1 when the effects ran at a lower resolution)
 in vec2 vUV; in vec2 vW;
 out vec4 o;
 void main(){
   vec2 fw=max(fwidth(vUV),vec2(1e-6));
-  vec2 e=min(vUV,size-vUV)/fw;
+  vec2 e=min(vUV+grow,size+grow-vUV)/fw;
   float cov=clamp(min(e.x,e.y)+.5,0.,1.);   // analytic edge coverage, smooth when rotated
   if(cov<=0.)discard;
-  vec4 t=(nearest>.5&&ezoom>=1.&&tscale.x>.999)?texelFetch(tex,ivec2(clamp(floor(vUV),vec2(0.),size-1.)),0):texture(tex,vUV/size);
+  vec4 t=(nearest>.5&&ezoom>=1.&&tscale.x>.999&&grow.x+grow.y==0.)?texelFetch(tex,ivec2(clamp(floor(vUV),vec2(0.),size-1.)),0):texture(tex,(vUV+grow)/(size+2.*grow));
   t.a*=cov*op;
   bool inComp=all(greaterThanEqual(vW,vec2(0.)))&&all(lessThan(vW,csize));
   if(!inComp)t.a*=outside;
@@ -413,7 +413,7 @@ function program(vs,fs,names){
   const u={};for(const n of names)u[n]=gl.getUniformLocation(p,n);return{p,u,a:gl.getAttribLocation(p,'p')};
 }
 const BG=program(BG_VS,BG_FS,['res','origin','csize','zoom','dots','dpr','board','ca','cb','dotc']);
-const LP=program(L_VS,L_FS,['tex','res','origin','csize','size','pos','scl','pad','anc','rot','zoom','ezoom','nearest','outside','grid','op','tscale','premul']);
+const LP=program(L_VS,L_FS,['tex','res','origin','csize','size','pos','scl','pad','anc','rot','zoom','ezoom','nearest','outside','grid','op','tscale','premul','grow']);
 const fullQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,fullQuad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
 const unitQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);
 gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -789,7 +789,7 @@ function draw(now){
     const ez=c.zoom*Math.min(Math.abs(L.sx),Math.abs(L.sy));
     const fxOn=!!L.fxOut;
     gl.bindTexture(gl.TEXTURE_2D,fxOn?L.fxOut.tex:L.tex);
-    gl.uniform2f(LP.u.tscale,fxOn?L.fxOut.w/L.w:1,fxOn?L.fxOut.h/L.h:1);gl.uniform1f(LP.u.op,L.op);layerBlend(L.blend);
+    gl.uniform2f(LP.u.tscale,fxOn?L.fxOut.w/(L.w+2*L.fxGrow[0]):1,fxOn?L.fxOut.h/(L.h+2*L.fxGrow[1]):1);gl.uniform2f(LP.u.grow,fxOn?L.fxGrow[0]:0,fxOn?L.fxGrow[1]:0);gl.uniform1f(LP.u.op,L.op);layerBlend(L.blend);
     gl.uniform2f(LP.u.size,L.w,L.h);gl.uniform2f(LP.u.pos,L.px,L.py);gl.uniform2f(LP.u.anc,L.ax,L.ay);gl.uniform2f(LP.u.scl,L.sx,L.sy);
     gl.uniform2f(LP.u.rot,Math.cos(L.rot*D2R),Math.sin(L.rot*D2R));
     gl.uniform2f(LP.u.pad,1/(c.zoom*Math.abs(L.sx)||1),1/(c.zoom*Math.abs(L.sy)||1));
@@ -1258,7 +1258,8 @@ const LABELS={
   'param.amount':'Amount','param.blend':'Blend mode',
   'help.radius':'Size of the blur, in layer pixels (like AE). Drag, or click to type. Shift for fine, Ctrl to snap.',
   'help.dimensions':'Blur in both directions, or only one.',
-  'help.edges':'What the blur sees outside the layer.',
+  'help.edges':'What the blur sees outside the layer. Transparent lets the blur spread past the layer edge.',
+  'param.blur_alpha':'Blur alpha','help.blur_alpha':'Off keeps the layer\'s own edges: only the colours inside are blurred.',
   'help.linear_light':'Blur in linear light. Off blurs display values, which darkens bright edges.',
   'help.amount':'Master amount: how much of the finished effect is used. Every effect has it.',
   'help.blend':'How the finished effect is combined with the layer under it. Every effect has it.',
@@ -1285,9 +1286,10 @@ const EFFECTS={
   gaussian_blur:{version:1,category:'blur',kind:'neighborhood',main:'radius',
     aliases:['blur','gaussian','soften','soft','defocus','smooth','fast box blur','box blur','camera blur','haze'],
     params:[
-      {id:'radius',type:'number',unit:'px',default:10,min:0,softMax:250,hardMax:1000,curve:'log',k:8,step:0.1,drag:0.5,snap:10,decimals:1,spatial:true},
+      {id:'radius',type:'number',unit:'px',default:10,min:0,softMax:250,hardMax:2000,curve:'log',k:8,step:0.1,drag:0.5,snap:10,decimals:1,spatial:true},
       {id:'dimensions',type:'enum',default:'both',options:['both','horizontal','vertical']},
       {id:'edges',type:'enum',default:'extend',options:['extend','mirror','transparent']},
+      {id:'blur_alpha',type:'bool',default:true},
       {id:'linear_light',type:'bool',default:true},
     ]},
 };
@@ -1362,16 +1364,25 @@ const FX_HEAD='#version 300 es\nprecision highp float;in vec2 uv;out vec4 o;\n'+
   'vec3 toLin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}\n'+
   'vec3 toSrgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}\n';
 const FX_FS={
-  decode:'uniform sampler2D u_t;void main(){vec4 c=texture(u_t,uv);o=vec4(toLin(c.rgb)*c.a,c.a);}',
+  // the layer into the effect buffer, with a transparent margin when the effects grow it (u_rect = layer in uv)
+  decode:'uniform sampler2D u_t;uniform vec4 u_rect;void main(){vec2 p=(uv-u_rect.xy)/(u_rect.zw-u_rect.xy);if(p.x<0.||p.y<0.||p.x>1.||p.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,p);o=vec4(toLin(c.rgb)*c.a,c.a);}',
   copy:'uniform sampler2D u_t;void main(){o=texture(u_t,uv);}',
-  blur:`uniform sampler2D u_t;uniform vec2 u_dir;uniform float u_sigma;uniform int u_edge;uniform int u_perc;
+  // one separable pass. u_rect = the layer inside the (maybe grown) buffer, in uv; u_half = half a texel, in uv.
+  // Extend / Mirror read only inside the layer and leave what is outside it alone; Transparent reads 0 past the buffer.
+  blur:`uniform sampler2D u_t;uniform vec2 u_dir;uniform float u_sigma;uniform int u_edge;uniform int u_perc;uniform vec4 u_rect;uniform vec2 u_half;
     vec4 samp(vec2 p){
       if(u_edge==2){if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)return vec4(0);}
-      else if(u_edge==1){p=1.-abs(1.-mod(p,2.));}
+      else{vec2 lo=u_rect.xy,sz=u_rect.zw-u_rect.xy;
+        if(u_edge==1){vec2 q=(p-lo)/sz;q=1.-abs(1.-mod(q,2.));p=lo+q*sz;}
+        p=clamp(p,lo+u_half,u_rect.zw-u_half);}
       vec4 c=texture(u_t,p);if(u_perc==1)c.rgb=pow(max(c.rgb,0.),vec3(1./2.2));return c;}
-    void main(){int r=int(ceil(u_sigma*3.));float tw=0.;vec4 a=vec4(0);
-      for(int i=-r;i<=r;i++){float f=float(i);float w=exp(-f*f/(2.*u_sigma*u_sigma));a+=samp(uv+u_dir*f)*w;tw+=w;}
+    void main(){
+      if(u_edge!=2&&(uv.x<u_rect.x||uv.y<u_rect.y||uv.x>u_rect.z||uv.y>u_rect.w)){o=texture(u_t,uv);return;}
+      int r=int(ceil(u_sigma*3.5));float tw=0.;vec4 a=vec4(0);float k=-.5/(u_sigma*u_sigma);
+      for(int i=-r;i<=r;i++){float f=float(i);float w=exp(f*f*k);a+=samp(uv+u_dir*f)*w;tw+=w;}
       a/=tw;if(u_perc==1)a.rgb=pow(max(a.rgb,0.),vec3(2.2));o=a;}`,
+  // Blur alpha off: the blurred colour inside the layer's own alpha
+  keepa:`uniform sampler2D u_in;uniform sampler2D u_b;void main(){vec4 a=texture(u_in,uv),b=texture(u_b,uv);o=vec4(b.a>0.?b.rgb/b.a*a.a:vec3(0),a.a);}`,
   shell:`uniform sampler2D u_in;uniform sampler2D u_b;uniform float u_amount;uniform int u_blend;
     vec3 g(vec3 c){return pow(clamp(c,0.,1.),vec3(1./2.2));} vec3 lg(vec3 c){return pow(max(c,0.),vec3(2.2));}
     void main(){vec4 a=texture(u_in,uv),b=texture(u_b,uv);vec4 r;
@@ -1417,47 +1428,58 @@ function pass(name,dst,uni){
   for(const [k,v] of Object.entries(uni)){
     const loc=pr.u[k]??(pr.u[k]=gl.getUniformLocation(pr.p,k));
     if(v instanceof WebGLTexture){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,v);gl.uniform1i(loc,unit++)}
-    else if(Array.isArray(v))gl.uniform2f(loc,v[0],v[1]);
+    else if(Array.isArray(v))v.length===4?gl.uniform4f(loc,v[0],v[1],v[2],v[3]):gl.uniform2f(loc,v[0],v[1]);
     else if(typeof v==='object')gl.uniform1i(loc,v.i);
     else gl.uniform1f(loc,v);
   }
   gl.drawArrays(gl.TRIANGLES,0,3);
 }
+// Gaussian Blur (Magnus 2026-12-21: the best version). Exact separable Gaussian up to sigma 6 px; above that the image is
+// halved (2x2 box) until the rest is small, and the blur that halving already did is taken off the remaining sigma, so the
+// look stays the same and animating the radius does not jump between levels. Radius = 3 sigma, in layer pixels.
+const BLUR_T=6;
 function gaussianBlur(inT,e,w0,h0,outKey,res){
   const v=e.values,amount=v.amount/100,sigma=v.radius*res/3; // radius is in layer px; res = processed px per layer px
-  if(amount<=0)return inT;
+  if(amount<=0||sigma<0.15)return inT;
   const hx=v.dimensions!=='vertical',vy=v.dimensions!=='horizontal';
-  const lvl=s=>Math.max(0,Math.ceil(Math.log2(s/4)));
+  const lvl=s=>Math.max(0,Math.ceil(Math.log2(s/BLUR_T)));
   const kx=hx?lvl(sigma):0,ky=vy?lvl(sigma):0;
   let src=inT,w=w0,hh=h0;
   for(let i=0;i<Math.max(kx,ky);i++){
     if(i<kx)w=Math.max(1,Math.ceil(w/2));if(i<ky)hh=Math.max(1,Math.ceil(hh/2));
     const d=target(`d${w}x${hh}`,w,hh);pass('copy',d,{u_t:src.tex});src=d;
   }
-  const edge={i:{extend:0,mirror:1,transparent:2}[v.edges]},perc={i:v.linear_light?0:1};
-  if(sigma>=0.2){
-    if(hx){const d=target('bh',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[1/w,0],u_sigma:sigma/2**kx,u_edge:edge,u_perc:perc});src=d}
-    if(vy){const d=target('bv',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[0,1/hh],u_sigma:sigma/2**ky,u_edge:edge,u_perc:perc});src=d}
-  }
+  // what the halving (boxes) and the bilinear upscale already blurred, in full-res px²; the rest is the pass's sigma
+  const pre=k=>k?.25*(4**k-1)/3+4**k/6:0,rest=k=>Math.sqrt(Math.max(.04,sigma*sigma-pre(k)))/2**k;
+  const edge={i:{extend:0,mirror:1,transparent:2}[v.edges]},perc={i:v.linear_light?0:1},rect=FXR.rect;
+  if(hx){const d=target('bh',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[1/w,0],u_sigma:rest(kx),u_edge:edge,u_perc:perc,u_rect:rect,u_half:[.5/w,.5/hh]});src=d}
+  if(vy){const d=target('bv',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[0,1/hh],u_sigma:rest(ky),u_edge:edge,u_perc:perc,u_rect:rect,u_half:[.5/w,.5/hh]});src=d}
+  if(v.blur_alpha===false){const d=target('ka',w0,h0);pass('keepa',d,{u_in:inT.tex,u_b:src.tex});src=d}
   const out=target(outKey,w0,h0); // the shared effect shell: blend mode + master amount, the same for every effect
   pass('shell',out,{u_in:inT.tex,u_b:src.tex,u_amount:amount,u_blend:{i:BLEND_INDEX[v.blend]}});
   return out;
 }
+// how far past the layer an effect reaches, in layer px [x, y] (only a blur with Transparent edges does)
+const FX_GROW={gaussian_blur:v=>v.edges!=='transparent'||!v.amount?[0,0]:[v.dimensions!=='vertical'?v.radius*3.5/3:0,v.dimensions!=='horizontal'?v.radius*3.5/3:0]};
+const FXR={rect:[0,0,1,1]}; // where the layer sits in the effect buffer, for the stack being rendered
 const RENDERERS={gaussian_blur:gaussianBlur};
 // renders a layer's effect stack into L.fxOut (8-bit, mipmapped) only when the stack, the resolution or the source changed
 function runEffects(L,zoom){
   const list=(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect]);
   if(!list.length||!fxInit()){L.fxOut=null;L.fxKey='';return}
+  // the buffer grows (in steps of 32 layer px, so an animated radius does not resize it every frame) when a blur spreads past the layer
+  let gx=0,gy=0;for(const e of list){const g=FX_GROW[e.effect]?FX_GROW[e.effect](e.values,e):[0,0];gx+=g[0];gy+=g[1]}
+  gx=Math.ceil(gx/32)*32;gy=Math.ceil(gy/32)*32;const GW=L.w+2*gx,GH=L.h+2*gy;
   const ez=zoom*Math.max(Math.abs(L.sx),Math.abs(L.sy));
-  const res=Math.min(1,Math.pow(2,Math.ceil(Math.log2(Math.max(ez,1/64)))),FX_MAX/Math.max(L.w,L.h));
-  const w=Math.max(1,Math.round(L.w*res)),h=Math.max(1,Math.round(L.h*res));
+  const res=Math.min(1,Math.pow(2,Math.ceil(Math.log2(Math.max(ez,1/64)))),FX_MAX/Math.max(GW,GH));
+  const w=Math.max(1,Math.round(GW*res)),h=Math.max(1,Math.round(GH*res));
   const key=JSON.stringify(list.map(e=>[e.effect,e.values]))+'|'+w+'x'+h+'|'+L.srcVer;
   if(key===L.fxKey&&L.fxOut)return;
-  L.fxKey=key;
+  L.fxKey=key;L.fxGrow=[gx,gy];FXR.rect=[gx/GW,gy/GH,1-gx/GW,1-gy/GH];
   gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   let cur=target('a',w,h),alt='b';
-  pass('decode',cur,{u_t:L.tex});
-  for(const e of list){const out=RENDERERS[e.effect](cur,e,w,h,alt,w/L.w);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
+  pass('decode',cur,{u_t:L.tex,u_rect:FXR.rect});
+  for(const e of list){const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
   if(!L.fxBuf||L.fxBuf.w!==w||L.fxBuf.h!==h){freeTarget(L.fxBuf);L.fxBuf=makeTarget(w,h,true,true)}
   pass('encode',L.fxBuf,{u_t:cur.tex});
   gl.bindTexture(gl.TEXTURE_2D,L.fxBuf.tex);gl.generateMipmap(gl.TEXTURE_2D);
