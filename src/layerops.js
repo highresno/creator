@@ -39,9 +39,11 @@ function renameLayer(L,name){
   pushMulti([{L,from,to}],'rename');
   afterLayerEdit();
 }
-function layerRename(L){const f=el('input','field');f.value=L.name;f.setAttribute('aria-label','Name');
-  dialog('Rename',[f],[{label:'Cancel'},{label:'Rename',primary:true,run:()=>renameLayer(L,f.value.trim())}]);
-  requestAnimationFrame(()=>f.select())}
+// inline, where the name stands: on the clip or in Properties, whichever panel the pointer is over (rename.js)
+InlineName.kind('layer',{start:()=>tlGrpKeep(),get:uid=>{const L=layers.find(x=>x.uid===uid);return L&&!tlLocked(L)?L.name:null},set:(uid,name)=>{const L=layers.find(x=>x.uid===uid);if(L)renameLayer(L,name)}});
+function layerRename(L){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);
+  if(tlLocked(L)){toast('Track is locked');return}
+  InlineName.open('layer',L.uid,{within:at&&at.closest('#timelineHost')?'.tl-tracks':'#props',at:lastPtr})}
 function afterLayerEdit(){if(typeof T==='number')for(const L of layers)evalAnim(L,T);vidSync();panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
 function layerMenu(L,x,y,frame){
   if(!selSet.has(L))selOnly(L);else sel=L;
@@ -97,4 +99,10 @@ COMMANDS.push({id:'key.clear',name:'Clear keyframes',aliases:['clear','remove','
 
 COMMANDS.push({id:'track.colour',name:'Track colour…',aliases:['track','colour','color','label','tint'],run:()=>{if(sel)trackColorMenu(sel.track,ptrCss.x,ptrCss.y)}});
 
-$('layerName').addEventListener('dblclick',()=>{if(sel&&sel!==comp)layerRename(sel)}); // double-click the name in Properties = rename this layer only
+// renaming what has no key of its own is a command too (every action is a command)
+InlineName.kind('fx',{empty:true,start:()=>tlGrpKeep(),get:uid=>{const f=fxOwner(uid);return f?fxName(f.e):null},set:(uid,v)=>{const f=fxOwner(uid);if(!f)return;if(sel!==f.L)selOnly(f.L);
+  const e=f.e,name=v&&v!==lbl('effect.'+e.effect)?v:null;if(name===(e.name||null))return;pChange('rename '+lbl('effect.'+e.effect),()=>{e.name=name},true);tlRender(true)}});
+function fxOwner(uid){for(const L of layers){const e=(L.effects||[]).find(x=>x.uid===uid);if(e)return tlLocked(L)||e.effect==='text'?null:{L,e}}return null} // the Text row of a text layer has no name of its own
+function renameFx(e){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);InlineName.open('fx',e.uid,{within:at&&at.closest('#timelineHost')?'#timelineHost':'#props',at:lastPtr})}
+COMMANDS.push({id:'effect_name.rename',name:'Rename effect',aliases:['effect','name','rename'],panels:['properties','timeline'],run:()=>{const e=sel&&sel.effects.find(x=>x.uid===P.selected);if(e)renameFx(e);else toast('No effect selected')}},
+  {id:'track.rename',name:'Rename track',aliases:['track','name','rename'],panels:['timeline'],run:()=>{if(sel)trackRename(sel.track)}});

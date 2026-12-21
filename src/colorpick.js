@@ -409,6 +409,7 @@ const Picker = (() => {
     const ch = ColorChip(() => item.c, { onClick: () => { if (dragged) return; setFrom(item.c); } , label: () => item.name || C.hex(item.c, true) });
     const el = ch.el; el.dataset.i = i; el.classList.toggle('cur', C.same(item.c, S.colors[st.key]));
     if (!inLib) return el;
+    el.dataset.swatch = item.id;
     el.addEventListener('contextmenu', e => { e.preventDefault(); swatchMenu(el, item); });
     el.addEventListener('keydown', e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); Lib.remove(item.id); } if (e.key === 'F2') { e.preventDefault(); swatchMenu(el, item, true); } });
     el.addEventListener('pointerdown', e => startDrag(e, el, i));
@@ -431,7 +432,7 @@ const Picker = (() => {
     S.recent.slice(0, 24).forEach((c, i) => rec.append(swatchTile({ c }, i, false)));
     const cols = getComputedStyle(rec).gridTemplateColumns.split(' ').length; [...rec.children].slice(cols).forEach(x => x.remove());   /* one full row */
     const f = Lib.folder(), fb = $('.lib-folder');
-    fb.innerHTML = `${esc(f.name)} <span class="n">${f.items.length}</span>${icon('chev')}`; tip(fb, L.folders);
+    fb.innerHTML = `<span data-rn="folder:${f.id}">${esc(f.name)}</span> <span class="n">${f.items.length}</span>${icon('chev')}`; tip(fb, L.folders);
     const lib = $('.lib'); lib.innerHTML = '';
     f.items.forEach((it, i) => lib.append(swatchTile(it, i, true)));
     const add = h('button', 'add', icon('plus')); add.type = 'button'; tip(add, L.addSwatch);
@@ -473,17 +474,20 @@ const Picker = (() => {
       ...Lib.data.folders.map(f => ({ label: f.name, right: f.items.length, strip: strip(f), checked: f.id === cur.id, onClick: () => Lib.open(f.id) })),
       { sep: 1 },
       { label: L.newFolder, icon: 'plus', onClick: () => (openMenu(fb, [{ hdr: L.newFolder }, { input: { placeholder: L.folderName, submit: v => Lib.newFolder(v) } }]), true) },
-      { label: L.renameFolder, icon: 'pen', onClick: () => (openMenu(fb, [{ hdr: L.renameFolder }, { input: { value: cur.name, submit: v => Lib.renameFolder(v) } }]), true) },
+      { label: L.renameFolder, icon: 'pen', onClick: () => InlineName.open('folder', cur.id) },
       ...(Lib.data.folders.length > 1 ? [{ label: L.deleteFolder, icon: 'trash', danger: 1, onClick: b => { if (b.dataset.arm) { Lib.deleteFolder(); return false; } b.dataset.arm = 1; b.querySelector('span').textContent = L.deleteFolderSure.replace('{n}', cur.items.length); return true; } }] : []),
     ]);
   }
   $('.lib-folder').onclick = () => menuFor ? closeMenu() : folderMenu();
+  /* names: the app's one inline rename (src/rename.js). A swatch shows no name, so F2 or its menu opens the field on it */
+  InlineName.kind('folder', { get: id => Lib.data.folders.find(f => f.id === id)?.name ?? null, set: (id, v) => Lib.renameFolder(v), start: () => closeMenu() });
+  InlineName.kind('swatch', { get: id => Lib.folder().items.find(x => x.id === id)?.name ?? null, set: (id, v) => Lib.rename(id, v) });
+  const renameSwatch = item => { const r = pop.querySelector(`[data-swatch="${item.id}"]`).getBoundingClientRect(); InlineName.open('swatch', item.id, { at: [r.left + 6, r.top + r.height / 2] }); };
   function swatchMenu(el, item, rename) {
-    const ren = { input: { value: item.name, submit: v => Lib.rename(item.id, v) } };
-    if (rename) return openMenu(el, [{ hdr: L.rename }, ren]);
+    if (rename) return renameSwatch(item);
     openMenu(el, [
       { hdr: `${item.name} · ${C.hex(item.c, true)}` },
-      { label: L.rename, icon: 'pen', right: 'F2', onClick: () => (openMenu(el, [{ hdr: L.rename }, ren]), true) },
+      { label: L.rename, icon: 'pen', right: 'F2', onClick: () => { closeMenu(); renameSwatch(item); } },
       { label: L.replaceWith, icon: 'reset', onClick: () => Lib.replace(item.id, S.colors[st.key]) },
       { label: L.copyHex, icon: 'copy', onClick: () => { navigator.clipboard?.writeText(C.hex(item.c, true)).catch(() => {}); } },
       ...Lib.data.folders.filter(f => f.id !== Lib.folder().id).map(f => ({ label: L.moveTo.replace('{f}', f.name), icon: 'folder', onClick: () => Lib.move(item.id, f.id) })),

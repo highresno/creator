@@ -7,12 +7,7 @@ i=ljs.index("function renderTop(){");j=ljs.index("function switchLayout(")
 ljs=ljs[:i]+r"""function renderTop(){ // Magnus 2026-12-21: layouts as a row of tabs along the top bar (Blender workspaces), so they get used
   ltabs.textContent = '';
   S.layouts.forEach((l, k) => { const on = k === S.active, b = h('button', 'ltab' + (on ? ' cur' : '')); b.dataset.k = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(on));
-    if (RENAMING === k){ const inp = h('input'); inp.value = l.name; b.append(inp);
-      setTimeout(() => { inp.focus(); inp.select(); });
-      const done = ok => { if (RENAMING < 0) return; RENAMING = -1; if (ok && inp.value.trim()){ l.name = inp.value.trim(); persist(); } renderTop(); };
-      inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
-      inp.addEventListener('blur', () => done(true)); for (const t of ['click', 'dblclick', 'pointerdown']) inp.addEventListener(t, e => e.stopPropagation());
-    } else { const sp = h('span'); sp.textContent = l.name; b.append(sp); if (dirty(l)) b.insertAdjacentHTML('beforeend', '<i class="dirty"></i>'); }
+    { const sp = h('span'); sp.textContent = l.name; InlineName.mark(sp, 'layout', k); b.append(sp); if (dirty(l)) b.insertAdjacentHTML('beforeend', '<i class="dirty"></i>'); }
     ltabs.append(b); });
   const b = h('button', 'ltab lmore'); b.innerHTML = ICON.chev; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-label', 'Layouts'); b.dataset.tip = 'Layouts';
   ltabs.append(b);
@@ -29,7 +24,7 @@ function layoutMenu(btn){ // reference: Magnus's Imagine layout menu (preview, n
     {label:'Revert to saved', icon:'reset', dis:!dirty(l), act:() => commit('revert layout', () => { l.live = JSON.parse(l.saved); })},
     {label:'Save as new layout…', icon:'plus', act:() => dupLayout(i)},
     {sep:true},
-    {label:'Rename…', icon:'edit', act:() => { RENAMING = i; renderTop(); }},
+    {label:'Rename…', icon:'edit', act:() => InlineName.open('layout', i)},
     {label:'Delete…', icon:'del', danger:true, dis:S.layouts.length < 2, act:() => { S.layouts.splice(i, 1); S.active = Math.min(S.active, S.layouts.length - 1); persist(); render(); toast('Deleted ' + l.name); }},
   ], {x:r.left, y:r.bottom + 4}, btn);
 }
@@ -47,8 +42,8 @@ function layoutRow(l, on){
 }
 """+ljs[j:]
 i=ljs.index("ltabs.addEventListener('click'");j=ljs.index("function dupLayout(")
-ljs=ljs[:i]+"""ltabs.addEventListener('click', e => { const b = e.target.closest('.ltab'); if (!b || RENAMING >= 0) return; if (b.classList.contains('lmore')){ layoutMenu(b); return; } const k = +b.dataset.k; if (k !== S.active) switchLayout(k); });
-ltabs.addEventListener('dblclick', e => { const b = e.target.closest('.ltab:not(.lmore)'); if (b){ closeMenu(); RENAMING = +b.dataset.k; renderTop(); } }); // double-click a tab = rename it right there
+ljs=ljs[:i]+"""ltabs.addEventListener('click', e => { const b = e.target.closest('.ltab'); if (!b) return; if (b.classList.contains('lmore')){ layoutMenu(b); return; } const k = +b.dataset.k; if (k !== S.active) switchLayout(k); });
+InlineName.kind('layout', {get:k => S.layouts[k]?.name ?? null, set:(k, v) => { S.layouts[k].name = v; persist(); renderTop(); }}); // double-click a tab's name = rename it right there (rename.js)
 ltabs.addEventListener('contextmenu', e => { const b = e.target.closest('.ltab:not(.lmore)'); if (!b) return; e.preventDefault(); const k = +b.dataset.k; if (k !== S.active) switchLayout(k); layoutMenu(ltabs.querySelector('.ltab.cur') || b); }); // right-click a tab = the layout menu
 """+ljs[j:]
 ljs=rep(ljs,"document.getElementById('newL').addEventListener('click', () => dupLayout(S.active));\n","")
@@ -75,7 +70,6 @@ lcss+="""
 .ltab.lmore{padding:0 var(--space-1)}
 .ltab.lmore svg{width:var(--icon);height:var(--icon)}
 .ltab .dirty{width:6px;height:6px;border-radius:50%;background:var(--text-muted);flex:none}
-.ltab input{width:120px;height:var(--control-h-sm);padding:0 var(--space-2);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control);background:var(--bg);color:var(--text);font:500 var(--text-sm)/1 var(--font-sans);outline:none}
 """
 # own pointer shapes everywhere (Magnus: system resize/hand cursors look pixelated): cursor:kw -> var(--cur-kw, kw), set by the canvas script
 for _k in ['col-resize','row-resize','ew-resize','ns-resize','nwse-resize','nesw-resize','grabbing','grab','crosshair']:
@@ -156,3 +150,6 @@ ljs=rep(ljs,"""  items.push({sep:true}, {label:'Close area', icon:'close', dange
 ljs=rep(ljs,"""  menu([{head:addTab ? 'Add a tab' : 'Editor type'}, ...EDITORS.map((k, i) => ({label:edName(k), icon:edIcon(k), hint:'Shift F' + (i + 1), cur:!addTab && k === curE, act:() => setEditor(id, k, addTab)}))],""",
 """  menu([{head:addTab ? 'Add a tab' : 'Editor type'}, ...EDITORS.map((k, i) => ({label:edName(k), icon:edIcon(k), cur:!addTab && k === curE, act:() => setEditor(id, k, addTab)})), ...(addTab ? [] : [{sep:true}, ...areaItems(id, btn)])],""")
 lcss+="\n.ahead [data-act=menu]{display:none}\n"
+# every layout name is renamed by the one inline field (rename.js)
+ljs=rep(ljs,"let RENAMING = -1;\n","")
+ljs=rep(ljs,"RENAMING = i + 1; persist(); render(); }","persist(); render(); InlineName.open('layout', i + 1); }")

@@ -174,10 +174,8 @@ function ngArrange(){ngEdit('arrange nodes',g=>{const ns=g.nodes.filter(n=>n.typ
 // ---------- frames: a named box behind nodes. Its title moves it with the nodes inside, its corner resizes it ----------
 function ngFrameEl(g,n){const d=el('div','ng-frame'+(ngSel.has(n.id)?' sel':''));d.dataset.id=n.id;Object.assign(d.style,{left:n.x+'px',top:n.y+'px',width:(n.w||360)+'px',height:(n.h||220)+'px'});
   const hd=el('div','ng-fhd'),nm=el('span');nm.textContent=n.label||'Frame';hd.append(nm);d.append(hd,el('div','ng-fz'));
-  nm.addEventListener('dblclick',ev=>{ev.stopPropagation();const f=el('input','ng-ren');f.value=nm.textContent;nm.replaceWith(f);f.focus();f.select();let done=false;
-    const end=ok=>{if(done)return;done=true;if(ok&&f.value.trim())ngEdit('rename frame',()=>{n.label=f.value.trim()});else ngDraw(true)};
-    f.addEventListener('keydown',e2=>{e2.stopPropagation();if(e2.key==='Enter')end(true);if(e2.key==='Escape')end(false)});f.addEventListener('blur',()=>end(true));f.addEventListener('pointerdown',e2=>e2.stopPropagation())});
-  d.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;openMenu(ev.clientX,ev.clientY,[{label:'Fit to nodes',action:()=>ngEdit('fit frame',()=>ngFrameFit(n,ngFrameKids(g,n)))},{label:'Delete frame',action:()=>ngEdit('delete frame',g2=>{g2.nodes=g2.nodes.filter(x=>x!==n)})}])});
+  InlineName.mark(nm,'frame',g.id+'/'+n.id);
+  d.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;openMenu(ev.clientX,ev.clientY,[{label:'Rename…',action:()=>InlineName.open('frame',g.id+'/'+n.id,{within:'#nodesHost'})},{label:'Fit to nodes',action:()=>ngEdit('fit frame',()=>ngFrameFit(n,ngFrameKids(g,n)))},{label:'Delete frame',action:()=>ngEdit('delete frame',g2=>{g2.nodes=g2.nodes.filter(x=>x!==n)})}])});
   return d}
 function ngFrameKids(g,f){const w=f.w||360,h=f.h||220;return g.nodes.filter(n=>n.type!=='frame'&&n.x>=f.x&&n.y>=f.y&&n.x+ngWOf(n)<=f.x+w&&n.y+Math.min(ngHOf(n),40)<=f.y+h)}
 function ngFrameFit(f,kids){if(!kids.length)return;const x0=Math.min(...kids.map(n=>n.x)),y0=Math.min(...kids.map(n=>n.y)),x1=Math.max(...kids.map(n=>n.x+ngWOf(n))),y1=Math.max(...kids.map(n=>n.y+ngHOf(n)));
@@ -246,6 +244,7 @@ ngCmd('nodes.add_inputs','Add Inputs node',['inputs','input','group input','expo
 ngCmd('nodes.add_layer_input','Add layer input',['layer','matte','track matte','image input','input'],()=>ngEdit('layer input',g=>{ngInputsNode(g,g.nodes.find(n=>n.type==='in'));ngNewInput(g,{name:'Layer',type:'layer',p:{id:'layer',type:'layer'},def:null,mode:'comp'})}));
 ngCmd('nodes.arrange','Arrange nodes',['arrange','align','tidy','clean up','layout','auto','straighten','organize'],ngArrange);
 ngCmd('nodes.pull_out','Pull out of chain',['pull','detach','extract','disconnect','remove from chain','take out'],ngPullOut);
+ngCmd('nodes.rename_graph','Rename Effect Nodes',['name','rename','graph','effect nodes'],()=>{const t=ngTarget();if(t)InlineName.open('graph',t.g.id,{at:lastPtr})});
 ngCmd('nodes.new_graph','New Effect Nodes',['new','graph','node graph','create','data block','effect nodes'],ngNewOnLayers);
 ngCmd('nodes.duplicate_graph','Duplicate Effect Nodes',['duplicate','copy','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t)ngHeadPick(ngClone(t.g))});
 ngCmd('nodes.delete_graph','Delete Effect Nodes',['delete','remove','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t)ngDeleteGraph(t.g)});

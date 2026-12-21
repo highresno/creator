@@ -89,9 +89,9 @@ function ngAttach(inst){if(inst.effect==='effect_nodes'&&!ngById(inst.values.gra
 // ---------- the graph picker: ONE component, in Properties and at the top of the Nodes panel (Magnus) ----------
 // o: {g:()=>graph, pick(g), users:()=>count, single() (click the count), pin() (Nodes panel only)}
 function ngPickerEl(o){const row=el('div','ngpick'),g=o.g();
-  const b=el('button','ngsel');b.innerHTML=`<span class="ngn"></span>${ICON.chev}`;b.querySelector('.ngn').textContent=g?g.name:'None';b.dataset.tip='Effect Nodes';b.setAttribute('aria-label','Effect Nodes');
-  b.addEventListener('mousedown',ev=>ev.stopPropagation());b.addEventListener('click',ev=>{ev.stopPropagation();if(ev.detail>1)return;const r=b.getBoundingClientRect();ngDrop(o,r.left,r.bottom+4,r.width)});
-  b.addEventListener('dblclick',ev=>{ev.stopPropagation();closeMenu();document.querySelectorAll('.ngdrop').forEach(x=>x.remove());if(g)ngRenameInline(b.querySelector('.ngn'),g)});row.append(b);
+  const b=el('button','ngsel');b.innerHTML=`<span class="ngn"></span>${ICON.chev}`;{const s=b.querySelector('.ngn');s.textContent=g?g.name:'None';if(g)InlineName.mark(s,'graph',g.id)}b.dataset.tip='Effect Nodes';b.setAttribute('aria-label','Effect Nodes');
+  b.addEventListener('mousedown',ev=>ev.stopPropagation());b.addEventListener('click',ev=>{ev.stopPropagation();const r=b.getBoundingClientRect();ngDrop(o,r.left,r.bottom+4,r.width)});
+  row.append(b);
   const n=g&&o.users?o.users():0;if(n>1){const u=el('button','ngusers');u.textContent=n;u.dataset.tip='Users: make a copy only for this layer';u.setAttribute('aria-label','Make single user');
     u.addEventListener('mousedown',ev=>ev.stopPropagation());u.addEventListener('click',ev=>{ev.stopPropagation();o.single()});row.append(u)}
   const ib=(cmd,tip,fn,on)=>{const x=el('button','ngib'+(on?' on':''),cmdIcon(cmd)||'');x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.addEventListener('mousedown',ev=>ev.stopPropagation());x.addEventListener('click',ev=>{ev.stopPropagation();fn()});row.append(x)};
@@ -99,9 +99,13 @@ function ngPickerEl(o){const row=el('div','ngpick'),g=o.g();
   if(g)ib('nodes.duplicate_graph','Duplicate Effect Nodes',()=>o.pick(ngClone(g)));
   if(o.pin)ib('nodes.pin',ngPin?'Unpin':'Pin these Effect Nodes',o.pin,!!ngPin);
   return row}
-function ngRenameInline(span,g){const f=el('input','ng-ren');f.value=g.name;span.replaceWith(f);f.focus();f.select();let done=false;
-  const end=ok=>{if(done)return;done=true;const v=f.value.trim();if(ok&&v&&v!==g.name){g.name=v;dirty=true}ngHeadSig='';panelBuild();ngDraw(true)};
-  f.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')end(true);if(ev.key==='Escape')end(false)});f.addEventListener('blur',()=>end(true));f.addEventListener('mousedown',ev=>ev.stopPropagation())}
+// names in Effect Nodes: the graph, its inputs and its frames (rename.js). Undo = the graph's own history
+var ngDropClose=()=>{closeMenu();document.querySelectorAll('.ngdrop').forEach(x=>x.remove())};
+function ngRenamed(g,label,fn){const before=JSON.stringify(g);fn();ngRecord(g,before,label);ngHeadSig='';dirty=true;ngDraw(true);panelBuild();tlRender(true)}
+InlineName.kind('graph',{get:id=>ngById(id)?.name??null,set:(id,v)=>{const g=ngById(id);if(g)ngRenamed(g,'rename Effect Nodes',()=>{g.name=v})},start:()=>ngDropClose()}); // the first press opened the list
+var ngNamed=(id,list)=>{const [gid,x]=id.split('/'),g=ngById(gid);return {g,x:g&&g[list].find(o=>o.id===x)}};
+InlineName.kind('input',{get:id=>ngNamed(id,'inputs').x?.name??null,set:(id,v)=>{const {g,x}=ngNamed(id,'inputs');if(x)ngRenamed(g,'rename input',()=>{x.name=v})}});
+InlineName.kind('frame',{get:id=>{const {x}=ngNamed(id,'nodes');return x?x.label||'Frame':null},set:(id,v)=>{const {g,x}=ngNamed(id,'nodes');if(x)ngRenamed(g,'rename frame',()=>{x.label=v})}});
 function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);ngShow()},
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it
@@ -127,7 +131,7 @@ function ngBody(e,body){body.append(ngPicker(e));
       change:v=>pChange(label,()=>{e.values[p.id]=v}),
       reset:()=>pChange('reset '+label,()=>{delete e.values[p.id]})};
     const kg=p.type==='number'?'fx.'+e.uid+'.'+p.id:null;if(kg)fxKReg(kg,label);
-    const r=makeRow(label,'',[ctx],{editKey:e.uid+'.'+p.id,kg});if(e.values[p.id]!==undefined)r.classList.add('own');body.append(r)}}
+    const r=makeRow(label,'',[ctx],{editKey:e.uid+'.'+p.id,kg});if(e.values[p.id]!==undefined)r.classList.add('own');InlineName.mark(r.querySelector('.plabel').children[1],'input',g.id+'/'+inp.id);body.append(r)}}
 // ---------- the Nodes panel ----------
 var ngHost=el('div','');ngHost.id='nodesHost';ngHost.innerHTML='<div class="ng-view"><div class="ng-world"><svg class="ng-links"></svg></div></div><div class="ng-side"><div class="ng-sh">Inputs</div><div class="ng-ins"></div></div>';
 document.getElementById('hold').append(ngHost); // CreateEditors.nodes is set where the canvas script lists its editors (patch_nodes.py)
@@ -190,7 +194,7 @@ function ngDraw(force){const t=ngTarget();const g=t&&t.g;
     const nm=el('span','ng-nm');nm.textContent=T2.label;hd.append(ic,nm);
     if(T2.out)hd.append(ngSock('out','out','out'));
     d.append(hd);
-    if(n.type==='inputs')for(const inp of ngVisibleInputs(g,n)){const r=el('div','ng-in ng-io');const l=el('span');l.textContent=l.title=inp.name;
+    if(n.type==='inputs')for(const inp of ngVisibleInputs(g,n)){const r=el('div','ng-in ng-io');const l=el('span');l.textContent=l.title=inp.name;InlineName.mark(l,'input',g.id+'/'+inp.id);
       r.addEventListener('contextmenu',event=>{
         event.preventDefault();
         event.stopPropagation();
@@ -223,20 +227,19 @@ function ngDraw(force){const t=ngTarget();const g=t&&t.g;
   for(const n of g.nodes){for(const k in n.inp)link(n.inp[k],n,'in',k);for(const k in n.vin)link(n.vin[k],n,'v',k)}
   ngSideDraw(g);if(g.id!==ngLastG&&ngView.clientWidth){ngLastG=g.id;requestAnimationFrame(ngFrame)}} // a graph shown for the first time is framed
 // the Inputs list (Properties order): drag to reorder, double-click renames, the field = the input's default, right-click = menu
-function ngSideDraw(g){g.inputs.forEach(x=>{const r=el('div','ng-inrow');r.dataset.id=x.id;const nm=el('span','ng-inn');nm.textContent=x.name;r.append(nm);
+function ngSideDraw(g){g.inputs.forEach(x=>{const r=el('div','ng-inrow');r.dataset.id=x.id;const nm=el('span','ng-inn');nm.textContent=x.name;InlineName.mark(nm,'input',g.id+'/'+x.id);r.append(nm);
     if(x.type==='layer'){const s=el('span','ng-ins-src');s.textContent=x.mode==='source'?'Layer source':'Layer';r.append(s)}
     else if(x.type==='number'||x.type==='enum'||x.type==='bool'){const p=ngInpParam(x),ctx={p,label:x.name,get:()=>x.def,base:()=>x.p.default,set:v=>{x.def=v;dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
       commit:()=>{if(ctx._f){ngRecord(g,ctx._f,x.name);ctx._f=null}ngDraw(true);panelBuild()},change:v=>ngEdit(x.name,()=>{x.def=v}),reset:()=>ngEdit('reset '+x.name,()=>{x.def=x.p.default})};
       const c=CONTROLS[p.type](ctx);c.el.classList.add('ng-indef');c.el.addEventListener('pointerenter',()=>{hoverReset=ctx.reset});c.el.addEventListener('pointerleave',()=>{hoverReset=null});
       c.update();live.push(c.update);r.append(c.el)}
-    nm.addEventListener('dblclick',()=>{const f=el('input','ng-ren');f.value=x.name;nm.replaceWith(f);f.focus();f.select();const done=ok=>{if(ok&&f.value.trim()&&f.value.trim()!==x.name)ngEdit('rename input',()=>{x.name=f.value.trim()});else ngDraw(true)};
-      f.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')f.blur();if(ev.key==='Escape'){f.onblur=null;done(false)}});f.onblur=()=>done(true)});
     r.addEventListener('contextmenu',ev=>{ev.preventDefault();openMenu(ev.clientX,ev.clientY,[
       ...(x.type==='layer'?[{label:'Layer as in comp',checked:x.mode!=='source',action:()=>ngEdit('layer input',()=>{x.mode='comp'})},{label:'Layer source',checked:x.mode==='source',action:()=>ngEdit('layer input',()=>{x.mode='source'})},'sep']:[]),
       {label:'Add as input node',action:()=>ngEdit('add input node',graph=>{
         const bounds=ngView.getBoundingClientRect();
         ngInputView(graph,x,(bounds.width/2-ngCam.x)/ngCam.z-56,(bounds.height/2-ngCam.y)/ngCam.z);
       })},
+      {label:'Rename…',action:()=>InlineName.open('input',g.id+'/'+x.id,{el:nm})},
       {label:'Delete input',action:()=>ngEdit('delete input',g2=>ngInputDelete(g2,x.id))}])});
     // drag the row: sort the list, or carry it out onto the canvas = an input node there
     r.addEventListener('pointerdown',ev=>{if(ev.target.closest('.ng-indef,input,button'))return;
@@ -429,6 +432,7 @@ function ngFrame(){const t=ngTarget();if(!t||!t.g.nodes.length)return;const ns=[
 // adding nodes: search only (Magnus). Over the Nodes panel an effect picked in search becomes a node at the pointer.
 // With a node selected the new one goes right after it; put on a noodle it goes into that noodle (nodetools.js).
 function ngAddNode(type,num){const t=ngTarget();if(!t){toast('No Effect Nodes');return}
+  const vr=ngView.getBoundingClientRect();if(ngView.isConnected&&vr.width&&lastPtr[0]>=vr.left&&lastPtr[0]<=vr.right&&lastPtr[1]>=vr.top&&lastPtr[1]<=vr.bottom){ngGrabNew(t.g,type,num);return} // pointer over the panel: the node follows it (Magnus)
   const r=ngView.getBoundingClientRect(),px=Math.min(Math.max(lastPtr[0],r.left+40),r.right-NG_W),py=Math.min(Math.max(lastPtr[1],r.top+40),r.bottom-80);
   ngEdit('add node',g=>{const n=ngNewNode(g,type,Math.round((px-r.left-ngCam.x)/ngCam.z),Math.round((py-r.top-ngCam.y)/ngCam.z));ngSel=new Set([n.id]);const mp=EFFECTS[type]&&EFFECTS[type].main&&nodeParams(n).find(q=>q.id===EFFECTS[type].main);if(mp&&num!=null)n.values[mp.id]=clamp(num,mp.min,mp.hardMax); // "blur 80" in search
     if(type==='frame'||type==='inputs')return;
@@ -437,6 +441,21 @@ function ngAddNode(type,num){const t=ngTarget();if(!t){toast('No Effect Nodes');
       for(const o of g.nodes)if(o!==n)for(const kk in o.inp)if(o.inp[kk]===prev.id)o.inp[kk]=n.id;
       n.inp[k]=prev.id;n.x=ngGridUp(prev.x+ngWOf(prev)+60);ngDraw(true);n.y=ngFeedY(g,prev.id,n,'in',k);ngMakeRoom(g,n);return}
     ngDraw(true);const hot=ngCanInsert(g,n)&&ngLinkAt(g,[n.x+20,n.y+12],n);if(hot)ngInsert(g,n,hot)})}
+// a node from search follows the pointer (Blender grab): a noodle under it lights up, a click places it (on the noodle = inserted), Esc or right-click = no node
+function ngGrabNew(g,type,num){const before=JSON.stringify(g),w=ngWorldAt({clientX:lastPtr[0],clientY:lastPtr[1]});
+  const n=ngNewNode(g,type,w[0]-24,w[1]-14);const mp=EFFECTS[type]&&EFFECTS[type].main&&nodeParams(n).find(q=>q.id===EFFECTS[type].main);if(mp&&num!=null)n.values[mp.id]=clamp(num,mp.min,mp.hardMax);
+  ngSel=new Set([n.id]);ngDraw(true);ngDragging=true;const x0=lastPtr[0],y0=lastPtr[1],can=ngCanInsert(g,n);let apply=ngMovePlan(n,[n]);
+  const ctl=new AbortController(),o={capture:true,signal:ctl.signal};
+  const hot=e=>{if(!can)return;ngHot?.path.classList.remove('hot');ngHot=ngLinkAt(g,ngWorldAt(e),n);ngHot?.path.classList.add('hot')};
+  const stop=ok=>{ctl.abort();opCancel=null;ngDragging=false;const h=ngHot;ngHot=null;
+    if(!ok){g.nodes.splice(g.nodes.indexOf(n),1);ngSel.clear();ngDraw(true);return}
+    if(h)ngInsert(g,n,h);ngRecord(g,before,h?'insert node':'add node');dirty=true;panelBuild();ngDraw(true)};
+  opCancel=()=>stop(false);
+  addEventListener('pointermove',e=>{apply((e.clientX-x0)/ngCam.z,(e.clientY-y0)/ngCam.z);hot(e)},o);
+  addEventListener('pointerdown',e=>{e.preventDefault();e.stopImmediatePropagation();if(e.button===0)stop(ngTarget()?.g===g);else{if(e.button===2){ngEatMenu=true;setTimeout(()=>{ngEatMenu=false},400)}stop(false)}},o);
+  addEventListener('contextmenu',e=>{e.preventDefault();e.stopImmediatePropagation()},o);
+  addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stop(false)}},o);
+  addEventListener('blur',()=>stop(false),o)}
 var ngSelPrev=new Set(),ngSearchOver=false;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='Space'&&!e.repeat){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);ngSearchOver=!!(at&&at.closest('#nodesHost'));ngSelPrev=new Set(ngSel)}},true);
 function ngSearchHook(it){if(!ngSearchOver||it.kind!=='effect'||!NODE_TYPES[it.id])return false;ngAddNode(it.id,it.num);return true}

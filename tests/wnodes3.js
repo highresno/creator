@@ -1,10 +1,10 @@
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'||m.type()==='warning')errs.push('console: '+m.text())});
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:1400}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'||m.type()==='warning')errs.push('console: '+m.text())});
 await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);await require('./_media.js')(pg,'Test video');await require('./_media.js')(pg,'Overlay');await pg.evaluate(()=>__d.setT(__d.layers[0].in+30));await sl(600);
 const bar=async n=>pg.$$eval('.tl-bar',(x,n)=>{const b=x.find(b=>b.textContent==n);const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2]},n);
 console.log('bars',await pg.$$eval('.tl-bar',x=>x.map(b=>b.textContent).join('|')));
 let p=await bar('Test video');await pg.mouse.click(p[0],p[1]);await sl(400);
-const add=async(q,x,y)=>{await pg.mouse.move(x,y);await sl(50);await pg.keyboard.press('Control+Space');await sl(300);await pg.keyboard.type(q);await sl(300);await pg.keyboard.press('Enter');await sl(600)};
+const add=async(q,x,y,at)=>{await pg.mouse.move(x,y);await sl(50);await pg.keyboard.press('Control+Space');await sl(300);await pg.keyboard.type(q);await sl(300);await pg.keyboard.press('Enter');await sl(300);if(await pg.evaluate(()=>__ng.grabbing())){const c=at?await at():[x,y];await pg.mouse.move(c[0],c[1],{steps:4});await sl(100);await pg.mouse.click(c[0],c[1])}await sl(600)};
 await add('effect nodes',600,300);
 await add('show effect nodes',600,300);await sl(500);
 const st=()=>pg.evaluate(()=>{const t=__ng.t();return t?{nodes:t.g.nodes.map(n=>n.type+'@'+n.x+','+n.y+' inp='+JSON.stringify(n.inp)+' vin='+JSON.stringify(n.vin)).join(' | '),inputs:t.g.inputs.map(i=>i.name+':'+i.type).join(','),links:__ng.links().length}:null});
@@ -12,7 +12,7 @@ console.log('head picker:',await pg.evaluate(()=>{const h=document.querySelector
 // select Input node, add blur (goes after it)
 const inHd=await pg.$('.ng-node.io .ng-hd');const ib=await inHd.boundingBox();await pg.mouse.click(ib.x+20,ib.y+ib.height/2);await sl(200);
 const nb=await pg.evaluate(()=>{const r=document.querySelector('#nodesHost .ng-view').getBoundingClientRect();return [r.left,r.top,r.width,r.height]});
-await add('blur 30',nb[0]+nb[2]/2,nb[1]+nb[3]/2);await sl(500);
+await add('blur 30',nb[0]+nb[2]/2,nb[1]+nb[3]/2,()=>pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[Math.floor(L.pts.length/2)];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]}));await sl(500);
 console.log('after blur',await st());
 // expose radius by dragging its socket to empty space
 let s=await pg.evaluate(()=>{const e=document.querySelector('.ng-node .prow[data-pid=radius] .ng-sock');const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
@@ -35,10 +35,8 @@ await add('arrange nodes',nb[0]+nb[2]/2,nb[1]+nb[3]/2);console.log('after arrang
 // knife across all
 const box=await pg.evaluate(()=>{const r=document.querySelector('#nodesHost .ng-view').getBoundingClientRect();return [r.left,r.top,r.width,r.height]});
 const before=(await st()).links;
-await pg.keyboard.down('Control');await pg.mouse.move(box[0]+box[2]*0.1,box[1]+box[3]*0.5);await pg.mouse.down({button:'right'});
 // figure a link midpoint to cut
-const mid=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='out');const p=L.pts[Math.floor(L.pts.length/2)];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
-await pg.mouse.up({button:'right'});await pg.keyboard.up('Control');await sl(200);
+const mid=await pg.evaluate(()=>{const L=__ng.links().find(l=>__ng.node(__ng.t().g,l.to).type==='gaussian_blur'&&l.k==='in');const p=L.pts[Math.floor(L.pts.length/2)];const w=__ng.world().getBoundingClientRect();return [w.left+p[0]*__ng.cam().z,w.top+p[1]*__ng.cam().z]});
 await pg.keyboard.down('Control');await pg.mouse.move(mid[0],mid[1]-40);await pg.mouse.down({button:'right'});await pg.mouse.move(mid[0],mid[1]+40,{steps:5});await pg.mouse.up({button:'right'});await pg.keyboard.up('Control');await sl(400);
 console.log('links before/after knife',before,(await st()).links,'menu open?',await pg.evaluate(()=>!!document.querySelector('.menu:not(.ngdrop)')));
 await pg.keyboard.press('Control+z');await sl(300);console.log('after undo',(await st()).links);
