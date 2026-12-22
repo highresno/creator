@@ -53,6 +53,7 @@ var NEEDS={
   binPicked:()=>window.CreateMedia&&CreateMedia.pickedBins().length>0||'No bin selected',
   smartRule:()=>window.CreateMedia&&CreateMedia.canSaveSmart()||'No media search to save',
   mediaPicked:()=>ndMedia().length>0||'No media selected',
+  mediaPicture:()=>window.CreateMedia&&CreateMedia.colorItems().length>0||'No media selected',
   unlocked:()=>!tlLocked(sel)||'Track is locked',
   // Nodes
   graph:()=>!!ndGraph()||'No Nodes',
@@ -93,7 +94,7 @@ var NEEDS={
 };
 // command -> needs, checked in this order (space = and, name:arg). A panel map when the key does something else per panel.
 var CMD_NEEDS={
-  'app.settings':'always','app.keys':'always','area.maximize':'always','file.import':'always','file.new_project':'always','view.clean':'always',
+  'app.settings':'always','app.keys':'always','area.maximize':'always','file.import':'always','file.new_project':'always','view.clean':'always','view.transform':'comp',
   'edit.undo':'undo','edit.redo':'redo','edit.deselect':'active',
   'comp.new':'always','comp.switch':'comps','comp.rename':'comp','comp.close':'comp','comp.close_others':'comp otherTabs','comp.close_all':'comp',
   'view.frame_selected':{properties:'always',nodes:'graph','*':'comp'},'view.frame_comp':'comp','view.frame_all':'comp','view.actual_pixels':'comp',
@@ -119,7 +120,7 @@ var CMD_NEEDS={
   'value.copy_value':'value','value.paste_driver':'value valuePaste','value.remove_driver':'value driver','value.select_driven':'value driven',
   'value.expression':'exValue','value.expression_toggle':'exValue expression','value.expression_bake':'exValue expressionOn','value.expression_remove':'exValue expression',
   'name.reset':'name',
-  'media.new_comp':'mediaPicked','media.delete_bin':'media binPicked','media.save_smart_bin':'media smartRule','media.save_smart_bin_new':'media smartRule','media.bins':'media','media.details':'media','media.grid':'media','media.list':'media',
+  'media.new_comp':'mediaPicked','media.color_profile':'mediaPicture','media.delete_bin':'media binPicked','media.save_smart_bin':'media smartRule','media.save_smart_bin_new':'media smartRule','media.bins':'media','media.details':'media','media.grid':'media','media.list':'media',
   'nodes.open_panel':'always','nodes.new_graph':'always','nodes.palette':'graph','nodes.add_':'graph','nodes.arrange':'graph','nodes.select_all':'graph',
   'nodes.rename_graph':'graph','nodes.delete_graph':'graph','nodes.duplicate_graph':'ownGraph','nodes.pin':'graphOrPin','nodes.library_save':'graph','nodes.library_remove':'library',
   'nodes.show':'nodeShow','nodes.pull_out':'nodeNot:in,out,frame','nodes.link_picked':'nodes2','nodes.select_linked':'node','nodes.group':'nodeNot:in,out,inputs',

@@ -285,7 +285,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const bar=el('div','tl-bar'+(tlLocked(L)?' lk':'')+(tlHidden(L)?' hid':'')+(isSel(L)?' on':'')+(L===sel?' act':''));bar.dataset.uid=L.uid;if(L.color)bar.style.setProperty('--lc',labelCss(L.color));
     const lx=fx2px(L.in);bar.style.left=lx+'px';bar.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';
     const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name;InlineName.mark(nn,'layer',L.uid); // sharp also when zoomed in
-    {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}
+    {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);cpFilter(c,L);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}
     if(thumbAlpha(L))th.classList.add('al'); // a see-through picture gets a frame so the thumbnail reads (Magnus)
     const ti=el('span','tl-ico tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
     {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-ico tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)

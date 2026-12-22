@@ -79,15 +79,12 @@ function lySolidRow(L){const row=el('div','prow lysolid'),lab=el('span','plabel'
 let lyScr=null;
 function lyAdjust(L,c,ox,oy){
   if(!(L.preview||L.effects).some(e=>e.enabled&&RENDERERS[e.effect])||!fxInit())return;
-  if(!lyScr){lyScr={tex:gl.createTexture(),P:null};gl.bindTexture(gl.TEXTURE_2D,lyScr.tex);
-    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)}
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,lyScr.tex);
-  gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,W,H,0); // the screen as it is now = every layer below
-  // the screen as a stand-in layer in comp px; sy -1 because GL rows start at the bottom
-  const z=c.zoom,P=lyScr.P||(lyScr.P={uid:'adj',effects:[],srcVer:0});
-  Object.assign(P,{tex:lyScr.tex,w:W/z,h:H/z,ax:W/z/2,ay:H/z/2,px:(W/2-ox)/z,py:(H/2-oy)/z,sx:1,sy:-1,rot:0,effects:L.effects,preview:L.preview,fxRest:L.fxRest,srcVer:P.srcVer+1});
+  const to=SCENE,below=target('below',to.w,to.h);gl.disable(gl.BLEND);fxQuad();pass('copy',below,{u_t:to.tex}); // SCENE as it is now = every layer below
+  // SCENE as a stand-in layer in comp px; sy -1 because GL rows start at the bottom
+  const z=c.zoom,P=lyScr||(lyScr={uid:'adj',effects:[],srcVer:0,linTex:true});
+  Object.assign(P,{tex:below.tex,w:W/z,h:H/z,ax:W/z/2,ay:H/z/2,px:(W/2-ox)/z,py:(H/2-oy)/z,sx:1,sy:-1,rot:0,effects:L.effects,preview:L.preview,fxRest:L.fxRest,srcVer:P.srcVer+1});
   runEffects(P,z);L.fxRest=P.fxRest;
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(LP.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,to.fb);gl.viewport(0,0,W,H);gl.useProgram(LP.p);
   gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.enableVertexAttribArray(LP.a);gl.vertexAttribPointer(LP.a,2,gl.FLOAT,false,0,0);
   gl.enable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);
   if(!P.fxOut)return;
@@ -97,10 +94,11 @@ function lyAdjust(L,c,ox,oy){
   gl.enable(gl.SCISSOR_TEST);gl.scissor(x0,H-y1,x1-x0,y1-y0);
   gl.bindTexture(gl.TEXTURE_2D,P.fxOut.tex);
   gl.uniform2f(LP.u.tscale,P.fxOut.w/(P.w+2*P.fxGrow[0]),P.fxOut.h/(P.h+2*P.fxGrow[1]));gl.uniform2f(LP.u.grow,P.fxGrow[0],P.fxGrow[1]);
-  gl.uniform1f(LP.u.op,L.op);layerBlend('normal');
+  cpLayer(P,true);gl.uniform1f(LP.u.op,1);gl.uniform1f(LP.u.cap,0);gl.uniform1f(LP.u.outside,S.outside?1:0);
+  gl.blendColor(0,0,0,L.op);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA); // the result takes the place of what was below, see-through parts too
   gl.uniform2f(LP.u.size,P.w,P.h);gl.uniform2f(LP.u.pos,P.px,P.py);gl.uniform2f(LP.u.anc,P.ax,P.ay);gl.uniform2f(LP.u.scl,1,-1);gl.uniform2f(LP.u.rot,1,0);
   gl.uniform2f(LP.u.pad,0,0);gl.uniform1f(LP.u.ezoom,0);gl.uniform1f(LP.u.grid,0);gl.uniform3f(LP.u.pm0,1,0,0);gl.uniform3f(LP.u.pm1,0,1,0);
-  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST)}
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST);gl.uniform1f(LP.u.outside,S.outside?S.outsideOp/100:0)}
 // per layer in the draw loop: the parent matrix (identity without a parent)
 function lyUniforms(L){const m=lyReady?lyPM(L):[1,0,0,1,0,0];gl.uniform3f(LP.u.pm0,m[0],m[2],m[4]);gl.uniform3f(LP.u.pm1,m[1],m[3],m[5])}
 

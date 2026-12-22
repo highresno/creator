@@ -35,7 +35,7 @@ function fxcLut(key,fill){let t=fxcLuts.get(key);if(t){fxcLuts.delete(key);fxcLu
   fxcLuts.set(key,t);while(fxcLuts.size>48){const [k,o]=fxcLuts.entries().next().value;gl.deleteTexture(o);fxcLuts.delete(k)}return t}
 // every colour effect works on straight display values (0 black .. 1 white) and goes back to linear premultiplied
 const FXC_LUT='uniform sampler2D u_lut;vec4 lut(float x){float f=clamp(x,0.,1.)*1023.;int i=int(floor(f));vec4 a=texelFetch(u_lut,ivec2(i,0),0),b=texelFetch(u_lut,ivec2(min(i+1,1023),0),0);return mix(a,b,f-float(i));}\n'+
-  'vec4 disp(vec4 c){return vec4(c.a>0.?toSrgb(c.rgb/c.a):vec3(0),c.a);} vec4 back(vec3 d,float a){return vec4(toLin(clamp(d,0.,1.))*a,a);}\n';
+  'vec4 disp(vec4 c){return vec4(c.a>0.?toSrgb(c.rgb/c.a):vec3(0),c.a);} vec4 back(vec3 d,float a){return vec4(toLin(max(d,0.))*a,a);}\n';
 // Map Range. px = the variant that reads its five numbers from pictures (u_on: which ones; the rest stay plain numbers)
 const FXC_RANGE=px=>`uniform sampler2D u_t;uniform vec4 u_r;uniform int u_mode;uniform float u_steps;uniform int u_clamp;
     ${px?'uniform sampler2D u_p0;uniform sampler2D u_p1;uniform sampler2D u_p2;uniform sampler2D u_p3;uniform sampler2D u_p4;uniform vec4 u_on;uniform float u_on4;':''}
@@ -49,7 +49,7 @@ const FXC_RANGE=px=>`uniform sampler2D u_t;uniform vec4 u_r;uniform int u_mode;u
       vec3 r=R.z+f*(R.w-R.z);if(u_clamp==1)r=clamp(r,min(R.z,R.w),max(R.z,R.w));
       o=vec4(toLin(r)*c.a,c.a);}`;
 Object.assign(FX_FS,{
-  curves:'uniform sampler2D u_t;'+FXC_LUT+'void main(){vec4 c=disp(texture(u_t,uv));vec3 m=vec3(lut(c.r).a,lut(c.g).a,lut(c.b).a);o=back(vec3(lut(m.r).r,lut(m.g).g,lut(m.b).b),c.a);}',
+  curves:'uniform sampler2D u_t;'+FXC_LUT+'void main(){vec4 c=disp(texture(u_t,uv));vec3 m=vec3(lut(c.r).a,lut(c.g).a,lut(c.b).a);o=back(vec3(lut(m.r).r,lut(m.g).g,lut(m.b).b)+max(c.rgb-1.,0.),c.a);}',
   gradmap:'uniform sampler2D u_t;'+FXC_LUT+'void main(){vec4 c=disp(texture(u_t,uv));o=back(lut(dot(c.rgb,vec3(.2126,.7152,.0722))).rgb,c.a);}',
   maprange:FXC_RANGE(false),
   maprange_px:FXC_RANGE(true),
@@ -129,9 +129,9 @@ function fxcDrag(ev,move,end){ev.preventDefault();ev.stopPropagation();document.
   addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);opCancel=()=>fin(false)}
 // the selected layer's histogram (luma + r, g, b in 256 bins), kept until the picture changes; at most 5 a second while a video plays
 const fxcHists=new WeakMap();
-function fxcHist(){const L=sel;if(!L||!L.src)return null;const old=fxcHists.get(L),now=performance.now();if(old&&old.src===L.src&&(old.ver===L.srcVer||L.video&&!L.video.paused&&now-old.t<200))return old.h;
+function fxcHist(){const L=sel; /* the picture as the effects get it: through its colour profile */if(!L||!L.src)return null;const old=fxcHists.get(L),now=performance.now();if(old&&old.src===L.src&&(old.ver===L.srcVer||L.video&&!L.video.paused&&now-old.t<200))return old.h;
   let h=null;try{const c=document.createElement('canvas'),s=Math.min(1,160/Math.max(L.w,L.h));c.width=Math.max(1,Math.round(L.w*s));c.height=Math.max(1,Math.round(L.h*s));
-    const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(L.src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data;
+    const x=c.getContext('2d',{willReadFrequently:true});cpFilter(x,L);x.drawImage(L.src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data;
     h={master:new Float32Array(256),r:new Float32Array(256),g:new Float32Array(256),b:new Float32Array(256)};
     for(let i=0;i<d.length;i+=4){if(d[i+3]<8)continue;h.r[d[i]]++;h.g[d[i+1]]++;h.b[d[i+2]]++;h.master[Math.round(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])]++}
     for(const a of Object.values(h)){let m=0;for(const v of a)m=Math.max(m,v);for(let i=0;i<256;i++)a[i]=m?Math.sqrt(a[i]/m):0}}catch(e){h=null}

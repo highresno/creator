@@ -51,14 +51,14 @@ function layerRename(L){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]
   if(tlLocked(L)){toast('Track is locked');return}
   InlineName.open('layer',L.uid,{within:at&&at.closest('#timelineHost')?'.tl-tracks':'#props',at:lastPtr})}
 function afterLayerEdit(){if(typeof T==='number')for(const L of layers)evalAnim(L,T);vidSync();panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
-function layerMenu(L,x,y,frame){
+function layerMenu(L,x,y,frame,more=[]){
   if(!selSet.has(L))selOnly(L);else sel=L;
   const ts=layerTargets();
   openMenu(x,y,[
     {cmd:'layer.duplicate',label:'Duplicate'},{cmd:'layer.split'},{cmd:'layer.trim_start'},{cmd:'layer.trim_end'},
     'sep',
     {cmd:'key.clear'},{cmd:'layer.rename',label:'Rename…',disabled:ts.length!==1},{cmd:'layer.label_colour',action:()=>colorMenu(L,x,y)},
-    {label:'Frame selected',kbd:'F',action:frame},
+    {label:'Frame selected',kbd:'F',action:frame},...more,
     'sep',
     {cmd:'layer.delete',label:'Delete',danger:true}]);
   panelBuild();dirty=true}
