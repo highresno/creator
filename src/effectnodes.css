@@ -113,6 +113,7 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
 .ng-head{display:flex;align-items:center;gap:var(--space-1)}
 .ng-node .ngusers{height:18px;margin-left:auto}
 .ng-node .ng-lock>*:not(.ng-sock){pointer-events:none;opacity:.7}
+.ng-node .ng-lock .plabel [data-rn]{pointer-events:auto}
 .ng-range-warning{border-left:2px solid var(--accent)}
 .ngsel.ng-empty .ngn{cursor:pointer;text-align:center;font-weight:600}
 .ng-place-ghost{
