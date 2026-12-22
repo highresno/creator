@@ -57,26 +57,33 @@ function ngMovePlan(anchor,nodes){
   const selected=new Set(nodes.map(node=>node.id));
   const origin=nodes.map(node=>[node.x,node.y]);
   const index=nodes.indexOf(anchor);
+  // Magnus: the main image stream is straight. A link between two header sockets (image out -> first image in)
+  // pulls harder (18 screen px) than a value or side link (10 px), and wins when both are in reach.
   const align=[];
+  const onHead=(id,kind,name)=>!!ngEl({id})?.querySelector?.('.ng-hd>.ng-sock[data-k="'+kind+'"][data-n="'+name+'"]');
   for(const link of ngLinks){
     const left=selected.has(ngRef(link.from)[0]),right=selected.has(link.to);
     link.moveFrom=left;
     link.moveTo=right;
     if(left!==right){
       const a=link.points[0],b=link.points.at(-1);
-      align.push(left?b[1]-a[1]:a[1]-b[1]);
+      const [from,port]=ngRef(link.from);
+      const main=!link.path?.classList?.contains('val')&&onHead(from,'out',port)&&onHead(link.to,link.kind,link.k);
+      align.push({d:left?b[1]-a[1]:a[1]-b[1],main});
     }
   }
   return (dx,dy)=>{
     const [x,y]=origin[index];
     const shiftX=ngOrigin(anchor.type,x+dx)-x;
     let shiftY=ngOrigin(anchor.type,y+dy)-y;
-    let distance=Math.min(NG_GRID,10/ngCam.z);
-    for(const candidate of align){
-      if(Math.abs(candidate-dy)<distance){
-        shiftY=candidate;
-        distance=Math.abs(candidate-dy);
+    let snapped=false;
+    for(const main of [true,false]){
+      let distance=main?18/ngCam.z:Math.min(NG_GRID,10/ngCam.z);
+      for(const candidate of align){
+        if(candidate.main!==main||Math.abs(candidate.d-dy)>=distance)continue;
+        shiftY=candidate.d;distance=Math.abs(candidate.d-dy);snapped=true;
       }
+      if(snapped)break;
     }
     nodes.forEach((node,i)=>{
       node.x=origin[i][0]+shiftX;
