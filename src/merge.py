@@ -140,6 +140,7 @@ exec(open(os.path.join(HERE,'patch_markers.py')).read())
 exec(open(os.path.join(HERE,'patch_rguides.py')).read())
 exec(open(os.path.join(HERE,'patch_expr.py')).read())
 exec(open(os.path.join(HERE,'patch_text.py')).read())
+cjs = append_canvas_script(cjs, 'color.js') # profiles, linear blending, the view (Magnus 2026-12-22)
 exec(open(os.path.join(HERE,'patch_nest.py')).read())
 exec(open(os.path.join(HERE,'patch_tools.py')).read())
 exec(open(os.path.join(HERE,'patch_paint.py')).read())
@@ -147,7 +148,7 @@ exec(open(os.path.join(HERE,'patch_cmdneeds.py')).read())
 head=Lf[:Lf.index('<style>')]
 head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>\n<link rel="icon" type="image/svg+xml" href="icon/create-small.svg">')
 head=re.sub(r'<meta name="claude:search" content="[^"]*">','<meta name="claude:search" content="A dark Blender-style workspace prototype for a video and compositing app. Panels are areas you split, join, swap, dock and float; one area is a WebGL canvas with a photo and a title layer you move, scale and rotate, another is a properties panel with the selected layer\'s transform and effects such as a live Gaussian Blur, added through a search menu.">',head)
-out=head+'<style>\n'+lcss+'\n</style>\n<style>\n'+ccss+'\n</style>\n</head>\n<body>\n'+lbody+hold+'<script>'+open(os.path.join(HERE,'history.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'match.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'submenu.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'rename.js'),encoding='utf-8').read()+'</script>\n<script>'+cjs+'</script>\n'+MBJS+'<script>'+ljs+'</script>\n<script>'+open(os.path.join(HERE,'colorpick.js')).read()+'</script>\n</body>\n</html>\n'
+out=head+'<style>\n'+lcss+'\n</style>\n<style>\n'+ccss+'\n</style>\n</head>\n<body>\n'+lbody+hold+'<script>'+open(os.path.join(HERE,'history.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'match.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'colorprofiles.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'submenu.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'rename.js'),encoding='utf-8').read()+'</script>\n<script>'+cjs+'</script>\n'+MBJS+'<script>'+ljs+'</script>\n<script>'+open(os.path.join(HERE,'colorpick.js')).read()+'</script>\n</body>\n</html>\n'
 # fonts: the VARIABLE Google Sans Flex with its optical-size axis (opsz follows the font size; the static request froze it
 # at 18, too tight and thin for 12-13 px UI text) + Google Sans Code with its full weight range
 out=out.replace('Google+Sans+Flex:wght@400;500;600&family=Google+Sans+Code:wght@400;500','Google+Sans+Flex:opsz,wght@6..144,300..700&family=Google+Sans+Code:wght@300..800')

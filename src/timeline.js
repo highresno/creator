@@ -240,7 +240,7 @@ const overlaps=(L,tr,a,b)=>layers.some(o=>o!==L&&o.track===tr&&a<o.out&&b>o.in);
 let tlKsel=new Set(); // selected keyframes: 'uid~group~frame' (group '' = the summary on the bar)
 // does the layer's picture have see-through pixels? (checked once per source on a tiny copy; videos count as solid)
 // a clip's small picture on its bar
-function tlThumb(th,L){const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);c.clearRect(0,0,128,128);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}
+function tlThumb(th,L){const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);c.clearRect(0,0,128,128);cpFilter(c,L);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}
   th.classList.toggle('al',thumbAlpha(L))}
 function thumbAlpha(L){if(!L.src||L.video||L.audioOnly)return false;if(L._alphaOf===L.src)return L._alpha;L._alphaOf=L.src;L._alpha=false;
   try{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(L.src,0,0,32,32);const d=x.getImageData(0,0,32,32).data;for(let i=3;i<d.length;i+=4)if(d[i]<250){L._alpha=true;break}}catch(e){}

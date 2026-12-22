@@ -28,8 +28,8 @@
   await sl(900);await pg.mouse.click(X(.5),Y(.5),{button:'right'});await sl(100);ok('right-click = the settings',await ev('!!pdPop&&!menuEl')&&(await ev("[...pdPop.querySelectorAll('.plabel')].map(x=>x.textContent).join()"))==='Colour,Size,Hardness,Opacity,Flow,Smoothing');await pg.screenshot({path:'/tmp/pd2.png'});
   const nf=await pg.locator('.pdpop .nf').nth(2).boundingBox();await pg.mouse.move(nf.x+nf.width-10,nf.y+8);await pg.mouse.down();await pg.mouse.move(nf.x+nf.width-60,nf.y+8,{steps:5});await pg.mouse.up();ok('a slider in it',await ev('pdSet.brush.op')<100,await ev('pdSet.brush.op'));
   const st=await ev('AppHistory.done.length');await pg.mouse.click(X(.2),Y(.8));await sl(80);ok('a click outside only closes it',await ev('!pdPop')&&await ev('AppHistory.done.length')===st);
-  // opacity counts once per stroke, however often it crosses itself
-  await ev("Object.assign(pdSet.brush,{size:80,hard:100,op:50,flow:100});void(pdSet.color='#FFFFFF')");await drag([X(.35),Y(.6)],[X(.45),Y(.6)],[X(.35),Y(.6)],[X(.45),Y(.6)]);const half=await see(X(.4),Y(.6));ok('opacity is per stroke',/^#[78]\w[78]\wFF$/.test(half),half);
+  // opacity counts once per stroke (half white in linear light = BC), however often it crosses itself
+  await ev("Object.assign(pdSet.brush,{size:80,hard:100,op:50,flow:100});void(pdSet.color='#FFFFFF')");await drag([X(.35),Y(.6)],[X(.45),Y(.6)],[X(.35),Y(.6)],[X(.45),Y(.6)]);const half=await see(X(.4),Y(.6));ok('opacity is per stroke',/^#B[BCD]B[BCD]FF$/.test(half),half);
   await ev("Object.assign(pdSet.brush,{size:24,op:100});void(pdSet.color='#FF0000')");await pg.keyboard.press('Escape');await sl(60);
   await pg.mouse.move(X(.2),Y(.2));await ev("ViewTools.set('brush')");await pg.mouse.down();await pg.mouse.move(X(.3),Y(.3),{steps:3});const s1=await ev('AppHistory.done.length');await pg.keyboard.press('Escape');await pg.mouse.up();await sl(60);ok('Esc drops the stroke',await ev('AppHistory.done.length')===s1&&await ev('!pdLive'));
   // drawings in time
@@ -51,8 +51,14 @@
   await ev("autoKeyOn=false;const u=pdOf(sel);tlKsel.clear();sel.keys=null;pdStep(sel,'t',()=>{pdOf(sel).values.drawing='@1';pdOf(sel).values.drawings={'@1':pdIds(sel,'@1').slice(0,1)}});setT(10);const g='fx.'+u.uid+'.end';fxKReg(g,'End');u.values.end=0;setKey(sel,g,10);u.values.end=100;setKey(sel,g,20);evalAll();undefined");
   await sl(100);const pt=k=>[X(.4)+(X(.6)-X(.4))*k,Y(.5)];ok('End 0 = nothing',await see(...pt(.1))==='#0000FF');await ev('setT(15)');await sl(100);ok('End 50 % = the first half',await see(...pt(.4))==='#FF0000'&&await see(...pt(.6))==='#0000FF',[await see(...pt(.4)),await see(...pt(.6))]);await ev('setT(25)');await sl(100);ok('End 100 % = all',await see(...pt(.95))==='#FF0000');
   await ev('P.selected=pdOf(sel).uid;panelBuild()');await sl(100);ok('Start and End in Properties',(await ev("[...document.querySelectorAll('#propsHost .plabel')].map(x=>x.textContent.trim()).join()")).includes('Start,End'));
+  // a pen: pressure = size; a turned and scaled layer: the paint lands where the pointer is
+  await ev("Object.assign(pdSet.brush,{size:200,hard:100,op:100,flow:100,smooth:0});ViewTools.set('brush');setT(25);undefined");
+  const pen=async(...ps)=>pg.evaluate(ps=>{const v=document.getElementById('view');ps.forEach(([x,y,p],i)=>v.dispatchEvent(new PointerEvent(i?i===ps.length-1?'pointerup':'pointermove':'pointerdown',{bubbles:true,cancelable:true,clientX:x,clientY:y,pressure:p,pointerType:'pen',pointerId:7,button:i&&i<ps.length-1?-1:0,buttons:1})))},ps);
+  await pen([X(.4),Y(.6),.2],[X(.45),Y(.6),.2],[X(.5),Y(.6),.2],[X(.55),Y(.6),1],[X(.6),Y(.6),1],[X(.6),Y(.6),1]);await sl(120);const q=await ev("(()=>{const s=Strokes.get(pdIds(sel,pdAt(sel)).at(-1));return [s.pts[2],s.pts.at(-1)].map(v=>+v.toFixed(2))})()");ok('pen pressure = size',q[0]===.2&&q[1]===1,q);await undo();
+  await ev("sel.rot=30;sel.sx=sel.sy=1.3;evalAll();undefined");await drag([X(.45),Y(.62)],[X(.55),Y(.62)]);ok('on a turned, scaled layer it lands under the pointer',await see(X(.5),Y(.62))==='#FF0000');await undo();await ev("sel.rot=0;sel.sx=sel.sy=2;evalAll();undefined");
   // split, duplicate, nested comp, reload
   await ev('selOnly(layers.find(pdIs));setT(40);layersSplit()');await sl(150);ok('split keeps the paint',await see(...pt(.5))==='#FF0000');await undo();
   await ev('setT(25);selList([...layers]);ncPrecompose()');await sl(400);ok('inside a nested comp',await ev('layers.length')===1&&await see(...pt(.5))==='#FF0000',await see(...pt(.5)));
   await sl(1300);await pg.reload();await sl(2500);const back=await see(...pt(.5));ok('paint is back after a reload',back==='#FF0000',back);
+  await ev("compTabClose(compTabs().map(c=>c.id));autoKeyOn=true;ViewTools.set('brush');undefined");await sl(200);await drag([X(.4),Y(.5)],[X(.6),Y(.5)]);ok('no comp open: the stroke makes one, its first drawing is marked',await n()===1&&await ev("pdIs(sel)&&pdMarks(sel).length")===1);await undo();
   await done()})();

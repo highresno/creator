@@ -25,7 +25,7 @@ let pdWant=0;function pdFetch(){clearTimeout(pdWant);pdWant=setTimeout(()=>{cons
 // ---------- the picture: drawn at the size it has on screen, in steps of two, with room for paint outside the layer ----------
 const PD_MAX=Math.min(4096,TX_MAX),pdState=new WeakMap();
 const pdSt=L=>{let s=pdState.get(L);if(!s)pdState.set(L,s={pic:Strokes.pic(),sig:''});return s};
-const pdScale=L=>{const m=lyMul(lyPM(L),lyLocal(L));return Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]))||1}; // layer px -> comp px
+const pdScale=L=>{const m=lyMul(lyPM(L),lyLocal(exView(L)));return Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]))||1}; // layer px -> comp px
 function pdRoom(w,h,ids,live){let [x0,y0,x1,y1]=Strokes.bounds(ids);if(live&&live.w.d.length){const b=Strokes.box(live.w.d);x0=Math.min(x0,b[0]);y0=Math.min(y0,b[1]);x1=Math.max(x1,b[2]);y1=Math.max(y1,b[3])}
   const step=v=>v>0?Math.ceil(v/256)*256:0;return [Math.min(w,step(Math.max(-x0,x1-w))),Math.min(h,step(Math.max(-y0,y1-h)))]}
 function pdDraw(st,w,h,ids,need,o={}){const [rx,ry]=pdRoom(w,h,ids,o.live),W2=w+2*rx,H2=h+2*ry,k=Math.min(2**Math.ceil(Math.log2(Math.max(1/32,need))-1e-6),PD_MAX/W2,PD_MAX/H2);
@@ -61,10 +61,11 @@ function pdStep(L,label,fn){const from=stateOf(L);fn();stepPush({L,from,to:state
 // ---------- drawings from search and from the right-click menu on a mark ----------
 // the drawing Duplicate copies: a selected mark, else the one that shows
 function pdPicked(L){for(const k of tlKsel){const [u,g,f]=k.split('~');if(u===L.uid&&g===pdKey(L)){const m=pdMarks(L).find(q=>q.f===+f);if(m)return m.v.v}}return pdAt(L)}
+const pdCanAdd=()=>pdIs(sel)&&!tlLocked(sel)&&NEEDS.drawingHere()===true;
 let pdOnion=(()=>{try{return localStorage.getItem('create.proto.onion')==='1'}catch(e){return false}})();
 COMMANDS.push(
-  {id:'paint.new_drawing',name:'New drawing',aliases:['paint','frame','cel','blank','empty','brush'],run:()=>pdStep(sel,'new drawing',()=>pdPlace(sel,{id:null},[]))},
-  {id:'paint.duplicate_drawing',name:'Duplicate drawing to playhead',aliases:['copy','paint','frame','cel','brush'],run:()=>{const ids=pdIds(sel,pdPicked(sel));pdStep(sel,'duplicate drawing',()=>pdPlace(sel,{id:null},[...ids]))}},
+  {id:'paint.new_drawing',name:'New drawing',aliases:['paint','frame','cel','blank','empty','brush'],run:()=>pdCanAdd()&&pdStep(sel,'new drawing',()=>pdPlace(sel,{id:null},[]))},
+  {id:'paint.duplicate_drawing',name:'Duplicate drawing to playhead',aliases:['copy','paint','frame','cel','brush'],run:()=>{if(!pdCanAdd())return;const ids=pdIds(sel,pdPicked(sel));pdStep(sel,'duplicate drawing',()=>pdPlace(sel,{id:null},[...ids]))}},
   {id:'paint.onion',name:'Onion skin',aliases:['paint','ghost','previous','next','drawing','frames','light table'],checked:()=>pdOnion,run:()=>{pdOnion=!pdOnion;try{localStorage.setItem('create.proto.onion',pdOnion?'1':'0')}catch(e){}dirty=true}});
 tlHost.addEventListener('contextmenu',e=>{const m=e.target.closest('.tl-key.drw'),L=m&&lyByUid(m.closest('.tl-bar').dataset.uid);if(!L)return;e.preventDefault();e.stopPropagation();if(tlLocked(L))return;
   if(sel!==L)selOnly(L);const id=kid(L,pdKey(L),+m.dataset.f);if(!tlKsel.has(id))tlKsel=new Set([id]);tlRender(true);
@@ -77,6 +78,6 @@ function pdLayOver(st,m,w,h,ids,c,ox,oy,op,o){const p=pdDraw(st,w,h,ids,c.zoom*M
 function pdOverlay(c,ox,oy){
   if(pdLive&&!pdLive.L)pdLayOver(pdOver[2],LY_I,comp.w,comp.h,[],c,ox,oy,1,{live:pdLive}); // the first stroke: its layer is made when you let go
   if(!pdOnion||clean||playing||!pdIs(sel)||!layers.includes(sel)||!inTime(sel)||tlHidden(sel))return;
-  const ks=pdMarks(sel);let i=ks.findLastIndex(k=>k.f<=T),m=lyMul(lyPM(sel),lyLocal(sel));const fresh=pdLive&&pdLive.L===sel&&!pdLive.where.id&&!pdLive.s.erase;
+  const ks=pdMarks(sel);let i=ks.findLastIndex(k=>k.f<=T),m=lyMul(lyPM(sel),lyLocal(exView(sel)));const fresh=pdLive&&pdLive.L===sel&&!pdLive.where.id&&!pdLive.s.erase;
   [ks[fresh?i:i-1],ks[i+1]].forEach((k,n)=>{if(k)pdLayOver(pdOver[n],m,sel.w,sel.h,pdIds(sel,k.v.v),c,ox,oy,.25)})}
 pdReady=true;

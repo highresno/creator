@@ -406,12 +406,29 @@ void main(){
   vUV=uv;vW=w;
   gl_Position=vec4(s.x/res.x*2.-1.,1.-s.y/res.y*2.,0.,1.);
 }`;
+// display <-> linear, and a layer's own profile -> linear (src/color.js sets the uniforms; u_cp 0 = sRGB / Rec.709).
+// A picture in Nodes also carries numbers below 0 and above 1: straight lines there, so 128 comes back as 128
+// (the plain curve would pass what a 16-bit float can hold)
+const COLOR_GLSL=`
+vec3 toLin(vec3 c){return mix(mix(c/12.92,pow(max(c+.055,0.)/1.055,vec3(2.4)),step(.04045,c)),1.+(c-1.)*2.275,step(1.,c));}
+vec3 toSrgb(vec3 c){return mix(mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c)),1.+(c-1.)/2.275,step(1.,c));}
+uniform int u_cp;uniform highp sampler2D u_cl;uniform float u_cs;uniform vec4 u_cm0,u_cm1,u_cm2;
+float cpAt(float x){float f=clamp(x,0.,1.)*1023.;int i=int(f);return mix(texelFetch(u_cl,ivec2(i,0),0).r,texelFetch(u_cl,ivec2(min(i+1,1023),0),0).r,f-float(i));}
+vec3 cpLin(vec3 c){
+  if(u_cp==0)return toLin(c);
+  vec3 v=vec3(cpAt(c.r),cpAt(c.g),cpAt(c.b));v=vec3(dot(u_cm0.xyz,v),dot(u_cm1.xyz,v),dot(u_cm2.xyz,v));
+  float m=max(v.r,max(v.g,v.b));if(u_cs>.5&&m>.7){float t=(m-.7)/.3;v*=(.7+.3*t/(t+1.))/m;} // Soft highlights, KNEE in colorprofiles.js
+  return v;
+}
+`;
 const L_FS=`#version 300 es
 precision highp float;
 uniform sampler2D tex;
 uniform vec2 csize, size, grow;
-uniform float nearest, outside, grid, ezoom, op, premul; // premul: blend modes other than Normal want premultiplied colour // ezoom = screen px per source px, op = layer opacity
-uniform vec2 tscale; // texture px per layer px (below 1 when the effects ran at a lower resolution)
+uniform float nearest, outside, grid, ezoom, op, cap; // ezoom = screen px per source px, op = layer opacity, cap = Screen: light above white counts as white
+uniform float u_tp; // what tex holds: 0 colours as in the file, 1 the same premultiplied, 2 linear light premultiplied
+${COLOR_GLSL}
+uniform vec2 tscale; // texture px per layer px (below 1 when the effects or a nested comp were drawn at a lower resolution)
 in vec2 vUV; in vec2 vW;
 out vec4 o;
 void main(){
@@ -420,16 +437,19 @@ void main(){
   float cov=clamp(min(e.x,e.y)+.5,0.,1.);   // analytic edge coverage, smooth when rotated
   if(cov<=0.)discard;
   vec4 t=(nearest>.5&&ezoom>=1.&&tscale.x>.999&&grow.x+grow.y==0.)?texelFetch(tex,ivec2(clamp(floor(vUV),vec2(0.),size-1.)),0):texture(tex,(vUV+grow)/(size+2.*grow));
+  if(u_tp>.5&&t.a>0.)t.rgb/=t.a;
+  if(u_tp<1.5)t.rgb=cpLin(t.rgb); // linear light from here on
   t.a*=cov*op;
   bool inComp=all(greaterThanEqual(vW,vec2(0.)))&&all(lessThan(vW,csize));
   if(!inComp)t.a*=outside;
   else if(grid>0.){
     vec2 fr=fract(vUV);
     float g=max(step(fr.x,fw.x),step(fr.y,fw.y));
-    float l=dot(t.rgb,vec3(.2126,.7152,.0722));
-    t.rgb=mix(t.rgb,l>.5?vec3(0.):vec3(1.),g*grid*.22);
+    vec3 d=toSrgb(clamp(t.rgb,0.,1.));float l=dot(d,vec3(.2126,.7152,.0722));
+    if(g*grid>0.)t.rgb=toLin(mix(d,l>.5?vec3(0.):vec3(1.),g*grid*.22));
   }
-  o=premul>.5?vec4(t.rgb*t.a,t.a):t;
+  if(cap>.5)t.rgb=min(t.rgb,1.);
+  o=vec4(t.rgb*t.a,t.a);
 }`;
 function shader(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s}
 function program(vs,fs,names){
@@ -437,7 +457,7 @@ function program(vs,fs,names){
   const u={};for(const n of names)u[n]=gl.getUniformLocation(p,n);return{p,u,a:gl.getAttribLocation(p,'p')};
 }
 const BG=program(BG_VS,BG_FS,['res','origin','csize','zoom','dots','dpr','board','ca','cb','dotc']);
-const LP=program(L_VS,L_FS,['tex','res','origin','csize','size','pos','scl','pad','anc','rot','zoom','ezoom','nearest','outside','grid','op','tscale','premul','grow']);
+const LP=program(L_VS,L_FS,['tex','res','origin','csize','size','pos','scl','pad','anc','rot','zoom','ezoom','nearest','outside','grid','op','tscale','cap','grow','u_tp','u_cp','u_cl','u_cs','u_cm0','u_cm1','u_cm2']);
 const fullQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,fullQuad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
 const unitQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);
 gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
@@ -470,15 +490,8 @@ function upload(L,source){
 }
 // Effects are OFF for now (Magnus 2026-12-19: effects are not mapped yet). The engine code stays; nothing can add them.
 const FX_ON=true; // Magnus 2026-12-20: effects on (rows under the layer with E in the timeline, values in Properties)
-// layer blend modes the GPU blender can do in one pass (premultiplied source); more come with the compositor
+// layer blend modes (layerQuad in src/color.js); more come with the compositor
 const LAYER_BLENDS=['normal','multiply','screen','add','lighten'];
-function layerBlend(m){
-  const pm=m&&m!=='normal';gl.uniform1f(LP.u.premul,pm?1:0);gl.blendEquation(m==='lighten'?gl.MAX:gl.FUNC_ADD);
-  if(m==='multiply')gl.blendFuncSeparate(gl.DST_COLOR,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  else if(m==='screen')gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_COLOR,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  else if(m==='add'||m==='lighten')gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  else gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-}
 function addLayer(name,source,w,h,x,y,video=null){
   if(typeof compEnsure==='function'&&compEnsure({w,h,video}))x=(comp.w-w)/2,y=(comp.h-h)/2; // no comp yet: the first layer makes one
   const L={uid:'layer'+(layerN++),name,kind:video?'Video':'Image',w,h,ax:w/2,ay:h/2,px:Math.round(x+w/2),py:Math.round(y+h/2),sx:1,sy:1,rot:0,op:1,blend:'normal',in:comp.rs||0,out:(comp.re!=null?comp.re+1:comp.dur),track:layers.reduce((m,o)=>Math.max(m,o.track+1),0),color:null,effects:[],tex:makeTex(),video};
@@ -760,19 +773,21 @@ function draw(now){
   requestAnimationFrame(draw);
   for(const L of layers)if(L.video&&!L.video.paused&&L.video.readyState>=2&&vidFresh(L.video)){upload(L,L.video);dirty=true}
   if(fxHalf&&!document.body.classList.contains('dragging'))dirty=true; // the drag is over: back to full resolution
-  if(!dirty&&!anim)return;
+  if(!dirty&&!anim||!cpReady)return; // cpReady: src/color.js has loaded
   fxHalf=false;const t0=performance.now(),c=shown(now),[ox,oy]=originOf(c);
   for(const L of layers)runEffects(L,c.zoom); // each layer's effect stack renders into its own texture first
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.viewport(0,0,W,H);
-  // pass 1
+  // pass 1: board, dots and the comp's checker, straight on the screen
   gl.disable(gl.BLEND);gl.useProgram(BG.p);
   gl.bindBuffer(gl.ARRAY_BUFFER,fullQuad);gl.enableVertexAttribArray(BG.a);gl.vertexAttribPointer(BG.a,2,gl.FLOAT,false,0,0);
   gl.uniform2f(BG.u.res,W,H);gl.uniform2f(BG.u.origin,ox,oy);gl.uniform2f(BG.u.csize,comp.w,comp.h);gl.uniform1f(BG.u.zoom,c.zoom);
   gl.uniform1f(BG.u.dots,S.dots?1:0);gl.uniform1f(BG.u.dpr,dpr);gl.uniform3fv(BG.u.board,col.board);gl.uniform3fv(BG.u.ca,col.ca);gl.uniform3fv(BG.u.cb,col.cb);gl.uniform3fv(BG.u.dotc,col.dot);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  // pass 2
-  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  // pass 2: the layers into SCENE, one picture in linear light (src/color.js)
+  sceneBegin();
+  // the stack
+  gl.enable(gl.BLEND);
   gl.useProgram(LP.p);
   gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.enableVertexAttribArray(LP.a);gl.vertexAttribPointer(LP.a,2,gl.FLOAT,false,0,0);
   gl.uniform2f(LP.u.res,W,H);gl.uniform2f(LP.u.origin,ox,oy);gl.uniform2f(LP.u.csize,comp.w,comp.h);gl.uniform1f(LP.u.zoom,c.zoom);
@@ -784,14 +799,15 @@ function draw(now){
     const ez=c.zoom*Math.min(Math.abs(L.sx),Math.abs(L.sy));
     const fxOn=!!L.fxOut;
     gl.bindTexture(gl.TEXTURE_2D,fxOn?L.fxOut.tex:L.tex);
-    gl.uniform2f(LP.u.tscale,fxOn?L.fxOut.w/(L.w+2*L.fxGrow[0]):1,fxOn?L.fxOut.h/(L.h+2*L.fxGrow[1]):1);gl.uniform2f(LP.u.grow,fxOn?L.fxGrow[0]:0,fxOn?L.fxGrow[1]:0);gl.uniform1f(LP.u.op,L.op);layerBlend(L.blend);
+    gl.uniform2f(LP.u.tscale,fxOn?L.fxOut.w/(L.w+2*L.fxGrow[0]):L.linTex===1?.5:1,fxOn?L.fxOut.h/(L.h+2*L.fxGrow[1]):1);gl.uniform2f(LP.u.grow,fxOn?L.fxGrow[0]:0,fxOn?L.fxGrow[1]:0);gl.uniform1f(LP.u.op,L.op);cpLayer(L,fxOn);
     gl.uniform2f(LP.u.size,L.w,L.h);gl.uniform2f(LP.u.pos,L.px,L.py);gl.uniform2f(LP.u.anc,L.ax,L.ay);gl.uniform2f(LP.u.scl,L.sx,L.sy);
     gl.uniform2f(LP.u.rot,Math.cos(L.rot*D2R),Math.sin(L.rot*D2R));
     gl.uniform2f(LP.u.pad,1/(c.zoom*Math.abs(L.sx)||1),1/(c.zoom*Math.abs(L.sy)||1));
     gl.uniform1f(LP.u.ezoom,L.rot%360===0?ez:0); // sharp pixels only when not rotated
     gl.uniform1f(LP.u.grid,S.grid?Math.min(1,Math.max(0,(ez-6)/4)):0);
-    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    layerQuad(L.blend);
   }
+  sceneShow(); // pass 3: SCENE over the board, through the comp's view
   drawOverlay(c,ox,oy);
   dirty=false;
   const pct=c.zoom*100;
@@ -1140,7 +1156,7 @@ const endPointer=e=>{
 };
 cv.addEventListener('pointerup',endPointer);cv.addEventListener('pointercancel',endPointer);
 cv.addEventListener('pointerleave',()=>{if(!mv){mouse=null;hover=null;dirty=true;updatePos(cam)}});
-cv.addEventListener('contextmenu',e=>{e.preventDefault();if(mv||drag||typeof layerMenu!=='function')return;const [sx,sy]=dev(e),[wx,wy]=worldAt(sx,sy),L=hit(wx,wy);if(L)layerMenu(L,e.clientX,e.clientY,frameSelected)}); // right-click a layer = layer menu (Magnus)
+cv.addEventListener('contextmenu',e=>{e.preventDefault();if(mv||drag||typeof layerMenu!=='function')return;const [sx,sy]=dev(e),[wx,wy]=worldAt(sx,sy),L=hit(wx,wy);if(L)layerMenu(L,e.clientX,e.clientY,frameSelected,[{cmd:'view.transform'}]);else if(COMPS[compCur])openMenu(e.clientX,e.clientY,viewItems())}); // right-click a layer = layer menu (Magnus)
 cv.addEventListener('auxclick',e=>e.preventDefault());
 cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
 
@@ -1309,6 +1325,7 @@ const LABELS={
   'cmd.file.import':'Import…','cmd.app.settings':'Settings…','cmd.edit.deselect':'Select none','cmd.edit.undo':'Undo','cmd.edit.redo':'Redo','cmd.layer.remove_all_effects':'Remove all effects',
 };
 const lbl=k=>LABELS[k]??k;
+const enumName=(p,v)=>p.names?p.names[v]??p.names[p.options[0]]:lbl(`enum.${p.id}.${v}`); // names = a dropdown with names of its own (Menu Switch)
 
 /* 2. REGISTRY: effects are data. Each param type has ONE control. */
 const SHELL_PARAMS=[ // every effect gets these from the shared effect shell (Magnus: master Mix + blend mode on every effect; Blend mode above Mix, like Blend above Opacity)
@@ -1378,7 +1395,7 @@ const toNorm=(v,p)=>(v-p.min)/(p.hardMax-p.min);
 const fmtNum=(v,p)=>{const r=+v.toFixed(p.decimals);return Number.isInteger(r)?String(r):r.toFixed(p.decimals)};
 const fmtValue=(effect,pid,v)=>{const p=pdef(effect,pid);if(!p)return String(v);
   if(p.type==='number')return fmtNum(v,p)+(p.unit?' '+p.unit:'');
-  if(p.type==='enum')return lbl(`enum.${p.id}.${v}`);
+  if(p.type==='enum')return enumName(p,v);
   return lbl(v?'bool.on':'bool.off')};
 const describe=(effect,values)=>Object.entries(values).map(([k,v])=>`${lbl('param.'+k)} ${fmtValue(effect,k,v)}`).join(' · ');
 function calc(src){ // tiny calculator for typed values (20*2, +5, (10+2)/3)
@@ -1397,13 +1414,10 @@ function calc(src){ // tiny calculator for typed values (20*2, +5, (10+2)/3)
 const FX_MAX=4096;
 let FLOAT=false;const fxProg={};let fxTri=null;
 const FX_HEAD='#version 300 es\nprecision highp float;in vec2 uv;out vec4 o;\n'+
-  // display <-> linear. A picture in Effect Nodes also carries numbers below 0 and above 1: straight lines there, so 128 comes back
-  // as 128 (the plain curve would pass what a 16-bit float can hold)
-  'vec3 toLin(vec3 c){return mix(mix(c/12.92,pow(max(c+.055,0.)/1.055,vec3(2.4)),step(.04045,c)),1.+(c-1.)*2.275,step(1.,c));}\n'+
-  'vec3 toSrgb(vec3 c){return mix(mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c)),1.+(c-1.)/2.275,step(1.,c));}\n';
+  COLOR_GLSL;
 const FX_FS={
   // the layer into the effect buffer, with a transparent margin when the effects grow it (u_rect = layer in uv)
-  decode:'uniform sampler2D u_t;uniform vec4 u_rect;void main(){vec2 p=(uv-u_rect.xy)/(u_rect.zw-u_rect.xy);if(p.x<0.||p.y<0.||p.x>1.||p.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,p);o=vec4(toLin(c.rgb)*c.a,c.a);}',
+  decode:'uniform sampler2D u_t;uniform vec4 u_rect;uniform float u_tp;void main(){vec2 p=(uv-u_rect.xy)/(u_rect.zw-u_rect.xy);if(p.x<0.||p.y<0.||p.x>1.||p.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,p);if(u_tp>1.5){o=c;return;}if(u_tp>.5&&c.a>0.)c.rgb/=c.a;o=vec4(cpLin(c.rgb)*c.a,c.a);}',
   copy:'uniform sampler2D u_t;void main(){o=texture(u_t,uv);}',
   // one separable pass. u_rect = the layer inside the (maybe grown) buffer, in uv; u_half = half a texel, in uv.
   // Extend / Mirror read only inside the layer and leave what is outside it alone; Transparent reads 0 past the buffer.
@@ -1430,8 +1444,8 @@ const FX_FS={
         else{vec3 x=g(A),y=g(B);vec3 z=u_blend==6?mix(2.*x*y,1.-2.*(1.-x)*(1.-y),step(.5,x)):mix(2.*x*y+x*x*(1.-2.*y),sqrt(x)*(2.*y-1.)+2.*x*(1.-y),step(.5,y));c=lg(z);}
         r=vec4(c,a.a+b.a*(1.-a.a));}
       o=mix(a,r,u_amount);}`,
-  // back to what the layer shader reads: sRGB, straight alpha
-  encode:'uniform sampler2D u_t;void main(){vec4 c=texture(u_t,uv);vec3 rgb=c.a>0.?c.rgb/c.a:vec3(0);o=vec4(toSrgb(clamp(rgb,0.,1.)),c.a);}',
+  // the finished stack for the layer shader: still linear and premultiplied, light above white kept, nothing below black
+  finish:'uniform sampler2D u_t;void main(){o=clamp(texture(u_t,uv),0.,6e4);}',
 };
 const BLEND_INDEX={normal:0,screen:1,add:2,multiply:3,lighten:4,darken:5,overlay:6,soft_light:7};
 function fxInit(){
@@ -1504,7 +1518,7 @@ const FX_GROW={gaussian_blur:v=>v.edges!=='transparent'||!v.amount?[0,0]:[v.dime
 const FXR={rect:[0,0,1,1],host:null,root:''};
 const RENDERERS={gaussian_blur:gaussianBlur};
 function fxGrowOf(L,list){let gx=0,gy=0;FXR.host=L;for(const e of list){const g=FX_GROW[e.effect]?FX_GROW[e.effect](e.values,e,[gx,gy]):[0,0];gx+=g[0];gy+=g[1]}return [Math.ceil(gx/32)*32,Math.ceil(gy/32)*32]}
-// renders a layer's effect stack into L.fxOut (8-bit, mipmapped) only when the stack, the resolution or the source changed
+// renders a layer's effect stack into L.fxOut (linear, premultiplied, mipmapped) only when the stack, the resolution or the source changed
 function runEffects(L,zoom){
   const list=(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect]);
   if(!list.length||!fxInit()){L.fxOut=null;L.fxKey='';return}
@@ -1517,15 +1531,15 @@ function runEffects(L,zoom){
   const drag=document.body.classList.contains('dragging');if(!drag||!L.fxRest)L.fxRest=sig;
   if(drag&&sig!==L.fxRest&&Math.max(GW,GH)*res>1024){res/=2;fxHalf=true}
   const w=Math.max(1,Math.round(GW*res)),h=Math.max(1,Math.round(GH*res));
-  const key=sig+'|'+w+'x'+h+'|'+L.srcVer;
+  const key=sig+'|'+w+'x'+h+'|'+L.srcVer+'|'+cpKey(L);
   if(key===L.fxKey&&L.fxOut)return;
   L.fxKey=key;L.fxGrow=[gx,gy];FXR.rect=[gx/GW,gy/GH,1-gx/GW,1-gy/GH];
   gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   let cur=target('a',w,h),alt='b';
-  pass('decode',cur,{u_t:L.tex,u_rect:FXR.rect});
-  FXR.host=L;for(const [i,e] of list.entries()){FXR.root=[w,h,GW,GH,gx,gy,L.srcVer,...parts.slice(0,i)].join('|');const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
-  if(!L.fxBuf||L.fxBuf.w!==w||L.fxBuf.h!==h){freeTarget(L.fxBuf);L.fxBuf=makeTarget(w,h,true,true)}
-  pass('encode',L.fxBuf,{u_t:cur.tex});
+  pass('decode',cur,{u_t:L.tex,...cpUni(L),u_rect:FXR.rect});
+  FXR.host=L;FXR.list=list;for(const [i,e] of list.entries()){FXR.root=[w,h,GW,GH,gx,gy,L.srcVer,...parts.slice(0,i)].join('|');const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
+  if(!L.fxBuf||L.fxBuf.w!==w||L.fxBuf.h!==h){freeTarget(L.fxBuf);L.fxBuf=makeTarget(w,h,false,true)}
+  pass('finish',L.fxBuf,{u_t:cur.tex});
   gl.bindTexture(gl.TEXTURE_2D,L.fxBuf.tex);gl.generateMipmap(gl.TEXTURE_2D);
   L.fxOut=L.fxBuf;
 }
@@ -1584,10 +1598,10 @@ const CONTROLS={
   enum(ctx){
     const p=ctx.p,b=el('button',p.options.every(o=>isFinite(o))?'dd num':'dd'); /* numbers (frame rate) sit right like every other number */b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-label',lbl('param.'+p.id));
     b.innerHTML=`<span></span>${ICON.chev}`;
-    const update=()=>{b.firstChild.textContent=lbl(`enum.${p.id}.${ctx.get()}`)};
+    const update=()=>{b.firstChild.textContent=enumName(p,ctx.get())};
     b.addEventListener('click',()=>{
       const r=b.getBoundingClientRect(),v0=ctx.get();
-      openMenu(r.left,r.bottom+4,p.options.map(o=>({label:lbl(`enum.${p.id}.${o}`),checked:o===v0,
+      openMenu(r.left,r.bottom+4,p.options.map(o=>({label:enumName(p,o),checked:o===v0,
         hover:()=>ctx.set(o),action:()=>{ctx.set(v0);ctx.change(o)}})),
         {minWidth:r.width,values:true,num:p.options.every(o=>isFinite(o)),onLeave:()=>ctx.set(v0),onClose:chosen=>{if(!chosen)ctx.set(v0)}});
     });
@@ -1815,7 +1829,7 @@ function selectFx(uid){P.selected=uid;if(sel)sel.view=uid;document.querySelector
 function drawThumb(L){
   const t=$('thumb'),c=t.getContext('2d');c.clearRect(0,0,t.width,t.height);
   const a=L.w/L.h,tw=t.width,th=t.height;let w=tw,hh=tw/a;if(hh<th){hh=th;w=th*a} // cover: a square tile, filled (Magnus)
-  try{c.drawImage(L.src,(tw-w)/2,(th-hh)/2,w,hh)}catch(e){}
+  cpFilter(c,L);try{c.drawImage(L.src,(tw-w)/2,(th-hh)/2,w,hh)}catch(e){}c.filter='none';
   t.closest('.thumb')?.classList.toggle('al',typeof thumbAlpha==='function'&&thumbAlpha(L)); // see-through = framed (Magnus)
   document.body.classList.toggle('solidsel',L.kind==='Solid'); // a solid's thumbnail opens the colour picker (layers.js)
 }

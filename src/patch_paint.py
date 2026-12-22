@@ -3,7 +3,7 @@
 cjs=rep(cjs,"typeof A.v[p]==='string'?txaMix(","typeof A.v[p]==='string'?A.v[p][0]==='@'?A.v[p]:txaMix(") # '@…' names a drawing: held until the next key
 cjs=rep(cjs,"  if(txReady)txUpdate(c.zoom,!!anim);\n","  if(txReady)txUpdate(c.zoom,!!anim);\n  if(pdReady)pdUpdate(c.zoom,!!anim);\n")
 cjs=rep(cjs,"txUpdate(res,false);renderLayerEffects(res);","txUpdate(res,false);pdUpdate(res,false);renderLayerEffects(res);") # nestcomp.js
-cjs=rep(cjs,"  drawStack(c,ox,oy);\n  drawOverlay","  drawStack(c,ox,oy);if(pdReady)pdPickRead();\n  drawOverlay")
+cjs=rep(cjs,"  sceneShow(); // pass 3","  sceneShow();if(pdReady)pdPickRead(); // pass 3")
 cjs=rep(cjs,"if(typeof ViewTools==='object')ViewTools.draw(oc,","if(pdReady)pdOverlay(c,ox,oy);if(typeof ViewTools==='object')ViewTools.draw(oc,")
 cjs=rep(cjs,"&&inside(layers[i],wx,wy))return layers[i];","&&lyHit(layers[i],wx,wy))return layers[i];")
 for _f in ('paintstroke.js','paintlayer.js','brushtool.js'): cjs=append_canvas_script(cjs,_f)

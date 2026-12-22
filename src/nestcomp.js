@@ -76,7 +76,7 @@ function ncDraw(L,frame,need,still){
   const c=ncOf(L),d=c&&c.data,F=d&&d.fields,none=!c||ncOn>16||frame<(F.rs||0)||frame>ncEnd(F);
   const size=Math.max(need,1/64),res=none?1:Math.min(1,anim||playing||still?2**Math.ceil(Math.log2(size)):size, // at rest exactly the size on screen, so it is as sharp as without the comp; steps while it moves
     FX_MAX/Math.max(F.w,F.h)),w=none?1:Math.max(1,Math.round(F.w*res)),h=none?1:Math.max(1,Math.round(F.h*res));
-  const begin=()=>{if(!inst.out||inst.out.w!==w||inst.out.h!==h){freeTarget(inst.out);inst.out=makeTarget(w,h,true,true)}
+  const begin=()=>{if(!inst.out||inst.out.w!==w||inst.out.h!==h){freeTarget(inst.out);inst.out=makeTarget(w,h,false,true)} // linear, light above white kept (color.js)
     gl.bindFramebuffer(gl.FRAMEBUFFER,inst.out.fb);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)};
   const end=sig=>{inst.sig=sig;gl.bindTexture(gl.TEXTURE_2D,inst.out.tex);gl.generateMipmap(gl.TEXTURE_2D);L.srcVer=(L.srcVer||0)+1};
   if(none){if(inst.sig!=='none'){begin();end('none')}}
@@ -85,23 +85,19 @@ function ncDraw(L,frame,need,still){
       for(const S of layers)evalAnim(S,T);ngKeysEval(T);if(!still)vidSync();
       for(const S of layers)if(S.kind==='Text')txFitLayer(S);
       drvApply();exSwapIn();ncPaint(res,still);txUpdate(res,false);renderLayerEffects(res);
-      const sig=JSON.stringify([w,h,F.w,F.h,S.nearest,layers.filter(inTime).map(S=>S.kind==='Empty'?0:[S.uid,S.kind,S.srcVer,S.fxOut?S.fxKey:0,S.op,S.blend,S.w,S.h,S.txg,...lyMul(lyPM(S),lyLocal(S)),
+      const sig=JSON.stringify([w,h,F.w,F.h,S.nearest,layers.filter(inTime).map(S=>S.kind==='Empty'?0:[S.uid,S.kind,S.srcVer,cpKey(S),S.fxOut?S.fxKey:0,S.op,S.blend,S.w,S.h,S.txg,...lyMul(lyPM(S),lyLocal(S)),
         S.kind==='Adjustment'?S.effects.map(e=>[e.effect,e.enabled,kmFxOn(S,e),e.values,e.effect==='effect_nodes'?ngKey(e):0]):0])]);
       if(sig===inst.sig)return;
-      begin();ncFB=inst.out.fb;drawStack({zoom:res},0,0);end(sig)});
+      begin();const was=SCENE;SCENE=inst.out;ncFB=inst.out.fb;try{drawStack({zoom:res},0,0)}finally{SCENE=was}end(sig)});
     inst.scr=o.scr}
-  L.tex=inst.out.tex;L.txPre=res===1&&!none?2:1} // premultiplied; 2 = one texture pixel per comp pixel, so it stays crisp zoomed in
+  L.tex=inst.out.tex;L.linTex=res===1&&!none?2:1} // linear and premultiplied; 2 = one texture pixel per comp pixel, so it stays crisp zoomed in
 // every comp layer of the comp that is drawn now
 function ncPaint(zoom,still){const inputs=layers.some(L=>L.effects?.some(e=>e.effect==='effect_nodes')); // a hidden layer can still be an input in Nodes
   for(const L of layers){if(!ncIs(L))continue;ncSize(L);if(!inTime(L)&&!(inputs&&T>=L.in&&T<L.out))continue;
     const m=lyMul(lyPM(L),lyLocal(L));ncDraw(L,ncOf(L)?ncIn(L,T,comp.fps):0,zoom*Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3])),still)}}
-// one quad of drawStack. The backdrop of a nested comp can be see-through, which multiply needs a second pass for
-function ncQuad(L){if(ncFB&&L.blend==='multiply'){gl.colorMask(true,true,true,false);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.colorMask(true,true,true,true);
-    gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
-  gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
 // before a paint: videos inside comps that play. After it: the ones no picture needed stop
 function ncBefore(){for(const S of ncVids)if(S.video&&!S.video.paused&&S.video.readyState>=2&&vidFresh(S.video)){upload(S,S.video);dirty=true}}
-function ncPaintAll(zoom){ncTick++;ncPaint(zoom,false);for(const S of ncVids)if(S.tick!==ncTick){S.video?.pause();ncVids.delete(S)}ncThumbs()}
+function ncPaintAll(zoom){cpHdrOpen=cpHdr();ncTick++;ncPaint(zoom,false);for(const S of ncVids)if(S.tick!==ncTick){S.video?.pause();ncVids.delete(S)}ncThumbs()}
 {const p=play;play=function(on){p(on);dirty=true}} // stopped: the videos inside stop too
 
 // ---------- the small picture (timeline, Properties): the comp as it stood when you were last in it ----------
@@ -111,8 +107,8 @@ function ncThumbs(){if(playing)return;const ids=layers.filter(ncIs).map(L=>L.com
   if(stamp===ncThumbStamp)return;ncThumbStamp=stamp;clearTimeout(ncThumbT);ncThumbT=setTimeout(()=>{for(const id of new Set(layers.filter(ncIs).map(L=>L.comp)))ncThumb(id)},250)}
 function ncThumb(id){const c=ncById(id);if(!c)return;const F=ncFields(c);if(c===COMPS[compCur])return;
   let L=ncThumbL.get(id);if(!L)ncThumbL.set(id,L={kind:'Comp',comp:id});const ver=L.srcVer;ncDraw(L,clamp(ncT(c),F.rs||0,ncEnd(F)),160/Math.max(F.w,F.h),true);
-  if(L.srcVer!==ver||!L.src){const {w,h,fb}=ncInst.get(L).out,px=new Uint8ClampedArray(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    for(let i=0;i<px.length;i+=4){const a=px[i+3];if(a&&a<255)for(let j=0;j<3;j++)px[i+j]=px[i+j]*255/a}
+  if(L.srcVer!==ver||!L.src){const {w,h,fb}=ncInst.get(L).out,f=new Float32Array(w*h*4),px=new Uint8ClampedArray(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.readPixels(0,0,w,h,gl.RGBA,gl.FLOAT,f);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    for(let i=0;i<px.length;i+=4){const a=f[i+3];px[i+3]=a*255;if(a>0)for(let j=0;j<3;j++)px[i+j]=255*CP.enc(f[i+j]/a)}
     L.src=lyCanvas(w,h,null);L.src.getContext('2d').putImageData(new ImageData(px,w,h),0,0)}
   for(const o of layers)if(o.comp===id&&ncIs(o)&&o.src!==L.src){o.src=L.src;const t=tracks.querySelector(`.tl-bar[data-uid="${o.uid}"] .tl-th`);if(t)tlThumb(t,o);if(sel===o)drawThumb(o)}}
 

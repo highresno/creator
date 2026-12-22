@@ -99,7 +99,7 @@ for(const [type,aliases] of Object.entries(NG_ALIASES))ngCmd('nodes.add_'+type,'
 // what a utility node may use while it draws (ngRender)
 function ngDrawCtx(o,e,g,n,sock,ev,name,rev,w,h){
   const id=n.id+(sock==='out'?'':'_'+sock),val=pid=>ngVal(e,n,pid,g);
-  return {n,sock,val,rev,img:k=>ev(n.inp[k]),
+  return {n,sock,val,rev,raw:pid=>n.vin[pid]?ngValOf(e,g,n.vin[pid]):n.values[pid],img:k=>ev(n.inp[k]),
     px:(pid,def=0)=>{const t=ngImgLink(g,n,pid)?ev(n.vin[pid]):null,v=t?0:+(val(pid)??def)||0;return {t,v,k:t?rev(t):v}},
     keep:(key,draw)=>ngKept(name(id),[n.type,key],k=>{const d=target(k,w,h);draw(d);return d}),
     solid:(k2,c)=>ngFill(name(id+'_'+k2),c,w,h)};

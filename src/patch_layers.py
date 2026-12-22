@@ -2,7 +2,7 @@
 # Parenting: the layer shader gets the parent chain's matrix (pm0, pm1); localToWorld / unrotate go through it.
 cjs=rep(cjs,"uniform vec2 res, origin, size, pos, scl, pad, anc, grow; uniform float zoom;","uniform vec2 res, origin, size, pos, scl, pad, anc, grow; uniform vec3 pm0, pm1; uniform float zoom;")
 cjs=rep(cjs,"  vec2 w=pos+vec2(l.x*rot.x-l.y*rot.y,l.x*rot.y+l.y*rot.x);\n","  vec2 w=pos+vec2(l.x*rot.x-l.y*rot.y,l.x*rot.y+l.y*rot.x);\n  w=vec2(dot(pm0,vec3(w,1.)),dot(pm1,vec3(w,1.))); // the parent chain (identity without a parent)\n")
-cjs=rep(cjs,"'premul','grow']);","'premul','grow','pm0','pm1']);")
+cjs=rep(cjs,"'u_cm2']);","'u_cm2','pm0','pm1']);")
 cjs=rep(cjs,"function localToWorld(L,u,v){\n  const c=Math.cos(L.rot*D2R),s=Math.sin(L.rot*D2R),x=(u-L.ax)*L.sx,y=(v-L.ay)*L.sy;\n  return[L.px+x*c-y*s,L.py+x*s+y*c];\n}",
 "function localToParent(L,u,v){\n  const c=Math.cos(L.rot*D2R),s=Math.sin(L.rot*D2R),x=(u-L.ax)*L.sx,y=(v-L.ay)*L.sy;\n  return[L.px+x*c-y*s,L.py+x*s+y*c];\n}\nfunction localToWorld(L,u,v){const [x,y]=localToParent(L,u,v);return lyReady?lyToWorld(L,x,y):[x,y]}")
 cjs=rep(cjs,"function unrotate(L,wx,wy,t=L){","function unrotate(L,wx,wy,t=L){if(lyReady)[wx,wy]=lyFromWorld(L,wx,wy);")

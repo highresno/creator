@@ -11,7 +11,7 @@ await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await
 await require('./_media.js')(pg,'Test video');await sl(300);
 await E(()=>{sel=layers[0];if(sel.video)sel.video.pause();
   // the picture of the selected layer with these effects, as numbers. Small: quick, and sizes in px must follow
-  window.pic=list=>{sel.effects=list;sel.fxKey='';runEffects(sel,.2);const t=sel.fxOut;if(!t)return null;gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);const a=new Uint8Array(t.w*t.h*4);gl.readPixels(0,0,t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,a);return {w:t.w,h:t.h,a}};
+  window.pic=list=>{sel.effects=list;sel.fxKey='';runEffects(sel,.2);const t=sel.fxOut;if(!t)return null;gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);const a=new Uint8Array(t.w*t.h*4);fxRead(0,0,t.w,t.h,a);return {w:t.w,h:t.h,a}};
   window.inst=(id,v={})=>{const e=newInstance(id);Object.assign(e.values,v);return e};
   // how different two pictures are: [largest difference, share of the values that differ by more than 3]
   window.diff=(p,q)=>{if(p.w!==q.w||p.h!==q.h)return ['size',p.w,p.h,q.w,q.h];let m=0,n=0;for(let i=0;i<p.a.length;i++){const d=Math.abs(p.a[i]-q.a[i]);if(d>m)m=d;if(d>3)n++}return [m,n/p.a.length]};

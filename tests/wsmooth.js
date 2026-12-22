@@ -4,10 +4,12 @@ const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:1400}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
 let pass=0,fail=0;const ok=(n,c,x='')=>{c?pass++:fail++;console.log((c?'ok   ':'FAIL ')+n,x)};
 await pg.addInitScript(()=>{const P=WebGL2RenderingContext.prototype,C=window.__c={passes:0,max:0,video:0,vframes:0};let scr=true,w=0;
-  const bf=P.bindFramebuffer;P.bindFramebuffer=function(t,f){scr=!f;return bf.apply(this,arguments)};const vp=P.viewport;P.viewport=function(x,y,a){w=a;return vp.apply(this,arguments)};
+  const bf=P.bindFramebuffer;P.bindFramebuffer=function(t,f){scr=!f||f===window.__scene;return bf.apply(this,arguments)};const vp=P.viewport;P.viewport=function(x,y,a){w=a;return vp.apply(this,arguments)};
   const da=P.drawArrays;P.drawArrays=function(){if(!scr){C.passes++;C.max=Math.max(C.max,w)}return da.apply(this,arguments)};
   const ti=P.texImage2D;P.texImage2D=function(...a){if(a[a.length-1] instanceof HTMLVideoElement)C.video++;return ti.apply(this,a)}});
 await pg.goto((process.argv[2]||'http://localhost:8766')+'/test.html',{waitUntil:'networkidle'});await sl(1200);
+await pg.evaluate(()=>{window.__scene=__ng.ev('SCENE&&SCENE.fb')}); // where the layers land: as large as the viewer, not an effect
+
 await media(pg,'Test video');await media(pg,'Overlay');await pg.evaluate(()=>__d.setT(__d.layers[0].in+30));await sl(700);
 // one graph (blur > curves > map range, blended with the input) on both layers, blur exposed on none
 await pg.evaluate(()=>{const g=__ng.make(['gaussian_blur','curves','map_range']);__ng.use(g)});await sl(1200);

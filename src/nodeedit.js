@@ -102,7 +102,7 @@ function ngSelectLinked(){
 }
 // Link the picked nodes from left to right: the first output that fits the next node's first free socket (Blender's J)
 var ngInSocks=n=>[...(n.type==='out'?ngGraphOfNode(n)?.outputs?.map(o=>o.id)||['in']:ngSpec(n)?.ins||[]).map(k=>['in',k]),
-  ...nodeParams(n).filter(p=>!['curves','ramp'].includes(p.type)).map(p=>['v',p.id])];
+  ...nodeParams(n).map(p=>['v',p.id])];
 function ngLinkPicked(){
   const g=ngTarget()?.g;if(!g)return;
   if(ngPicked(g).length<2)return toast('Select two or more nodes');
@@ -178,7 +178,7 @@ function ngSwap(g,n,type,child){
   const old={...n,outs:ngOutRefs(g,n),ins:ngInSocks(n).filter(([k])=>k==='in').map(([,k])=>n.inp[k])};
   for(const key of ['group','muted','fold','tidy'])if(key==='group'||!old[key])delete n[key];
   n.type=type;if(child)n.group=child.id;
-  n.values={};n.inp={};n.vin={};delete n.keys;
+  n.values={};n.inp={};n.vin={};delete n.keys;delete n.items;
   for(const p of nodeParams(n)){
     const same=old.values[p.id]!==undefined&&ngSameParam(old,p);
     n.values[p.id]=structuredClone(same?old.values[p.id]:p.default);
