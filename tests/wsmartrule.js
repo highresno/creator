@@ -34,8 +34,8 @@ ok('fully typed word is still offered',(await sug()).some(t=>t.startsWith('Type:
 await pick('Type: Comp');s=await st();ok('pick',[s.chips,s.q],[['Type: Comp'],'']);
 await q.press('Backspace');await sl(100);s=await st();ok('Backspace takes the last chip',s.chips,[]);
 await q.pressSequentially('3840x2160');await sl(100);s=await st();ok('resolution is marked',s.marks[0],'3840×2160');await q.press('Escape');await q.press('Escape');
-// different fields = and, type button, save
-await pg.locator('#mediaHead #bTypes').click();await pg.locator('#mediaPop .c-menuitem',{hasText:'Video'}).first().click();await q.click();await q.pressSequentially('4k');await sl(100);await pick('Resolution: 4K');
+// different fields = and, save
+await q.click();await q.pressSequentially('type');await sl(100);ok('"type" offers every type in use',(await sug()).map(t=>t.replace(/\d+$/,'')),['Type: Video','Type: Still','Type: Comp']);await pick('Type: Video');await q.pressSequentially('4k');await sl(100);await pick('Resolution: 4K');
 s=await st();ok('and',[s.chips,s.names],[['Type: Video','Resolution: 4K'],['Test video']]);
 await pg.locator('#mediaHead #bSave').click();await sl(150);s=await st();ok('saved with every chip',[s.smart[2],s.chips],['Video 4K1',['Type: Video','Resolution: 4K']]);
 // save as new from the right-click menu

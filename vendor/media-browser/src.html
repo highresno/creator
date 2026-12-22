@@ -25,7 +25,6 @@ html,body{height:100%;overflow:hidden}
 .hb:hover{color:var(--text);background:var(--surface-raised)}
 .hb[aria-pressed=true]{color:var(--accent);background:var(--accent-tint);border-color:var(--accent-edge)}
 .hb.chip{color:var(--text);background:var(--tile-bg);border-color:var(--tile-border)}
-.hsep{width:var(--hairline);height:var(--icon);background:var(--border);margin:0 var(--space-1);flex:none}
 .asp{flex:1;min-width:var(--space-2)}
 .search{flex:0 1 var(--search-w);min-width:var(--search-min-w); /* same tokens as .c-search (media look is the master, Magnus) */ height:var(--control-h-sm);display:flex;align-items:center;gap:var(--space-1);padding:0 2px 0 var(--space-2);margin-left:var(--space-1);
   border-radius:var(--radius-control);background:var(--bg);border:var(--hairline) solid var(--border);color:var(--text-muted)}
@@ -208,8 +207,6 @@ mark{background:none;color:var(--accent);font-weight:600}
       <button class="hb q-only" id="bSave" data-tip="Save as smart bin"><svg class="i" viewBox="0 0 24 24">__ICON_Bookmark02__</svg></button>
       <button class="hb q-only" id="bClear" data-tip="Clear (Esc)"><svg class="i" viewBox="0 0 24 24">__ICON_Cancel01__</svg></button>
     </label>
-    <div class="hsep"></div>
-    <div id="types" style="display:flex;gap:2px"></div>
     <div class="asp"></div>
   </div>
   <div class="mbody">
@@ -233,7 +230,6 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const LABELS={video:'Video',image:'Still',sequence:'Image sequence',audio:'Audio',comp:'Comp',
   all:'All media',unsorted:'Unsorted',recent:'Recent',fav:'Favourites',unused:'Unused',offline:'Offline'};
 const LIB=[['all','FolderLibrary'],['unsorted','Inbox'],['recent','Clock01'],['fav','Favourite'],['unused','DashedLineCircle'],['offline','Alert02']];
-const TYPE_ICON_ANY='FilterHorizontal';
 const TYPE_ICON={video:'Video01',image:'Image01',sequence:'FilmRoll01',audio:'MusicNote01',comp:'Layers01'};
 const TYPES=['video','sequence','image','audio','comp'];
 const LABEL_COLOURS=['red','orange','yellow','green','cyan','blue','violet','pink'];
@@ -274,7 +270,7 @@ function binPath(id){const p=[];let b=binById(id);while(b){p.unshift(b.name);b=b
 
 /* ---------- search: text + filter chips (Magnus 2026-12-22) ----------
    ONE rule, {q, chips}, for the search field and for smart bins: what the field shows is exactly what is saved.
-   Typed text is always a text search. An exact filter is a chip {k, v}, made by picking a suggestion or a type.
+   Typed text is always a text search. An exact filter is a chip {k, v}, made by picking a suggestion.
    Chips of the same field = or, different fields = and. */
 const FIELD={type:'Type',res:'Resolution',format:'Format',fps:'FPS',min:'Duration',max:'Duration',used:'',fav:'',offline:'',alpha:'',imported:'Imported',label:'Label',bin:'Bin'}; // '' = the value says it all
 const VALUE={'4k':'4K','6k':'6K',hd:'HD',vertical:'Vertical',today:'Today',recent:'Recent',used:'Used',unused:LABELS.unused,fav:LABELS.fav,offline:LABELS.offline,alpha:'Alpha',unsorted:LABELS.unsorted};
@@ -417,7 +413,7 @@ function render(){
   mb.classList.toggle('list',S.view==='list');mb.classList.toggle('noside',!S.side);mb.classList.toggle('nodetail',!S.detail);mb.classList.toggle('info',S.info);mb.classList.toggle('notint',S.rowTint===false);
   mb.style.setProperty('--tile-w',S.size+'px');mb.style.setProperty('--side-w',S.sideW+'px');mb.style.setProperty('--detail-w',S.detailW+'px');
   renderSearch();
-  renderTypes();renderSide();renderContent();renderDetail();
+  renderSide();renderContent();renderDetail();
 }
 function renderSearch(){
   const s=ruleBin(),f=$('search'),any=!!q.trim()||S.chips.length>0;
@@ -425,13 +421,6 @@ function renderSearch(){
   const h=S.chips.map((c,k)=>`<span class="c-chip">${esc(chipText(c))}<button data-chip="${k}" tabindex="-1">${ic('Cancel01')}</button></span>`).join('');
   if($('chips')._h!==h){$('chips').innerHTML=h;$('chips')._h=h;$('chips').scrollLeft=1e6}
   $('bSave').hidden=!any||!scopeChips();$('bSave').dataset.tip=s?'Update smart bin':'Save as smart bin';$('bClear').dataset.tip=s?'Revert (Esc)':'Clear (Esc)';
-}
-const pickedTypes=()=>S.chips.filter(c=>c.k==='type').map(c=>c.v);
-function renderTypes(){
-  const types=pickedTypes(),base=results(q,S.scope,S.chips.filter(c=>c.k!=='type'));
-  /* Magnus 2026-12-20: the type filters are ONE button with a dropdown; it shows the picked type's icon */
-  typeBase=base;const one=types.length===1?types[0]:null;
-  $('types').innerHTML=`<button class="hb" id="bTypes" aria-pressed="${types.length>0}" data-tip="${types.length?types.map(t=>LABELS[t]).join(', '):'Type'}">${ic(one?TYPE_ICON[one]:TYPE_ICON_ANY)}</button>`;
 }
 function sideRow(scope,icon,name,count,lv=0,cls='',attr=''){
   return `<div class="si${isCur(scope)?' cur':''}${cls}" data-scope="${scope}"${attr} style="--lv:${lv}">${icon}<span class="nm"${scope.startsWith('smart:')?` data-rn="${scope}"`:''}>${esc(name)}</span><span class="ct">${count}</span></div>`;
@@ -581,8 +570,8 @@ function setChips(list){S.chips=list.map(plain);save();render()}
 function clearSearch(){loadRule(ruleBin());save();render()}
 $('chips').addEventListener('click',e=>{const b=e.target.closest('[data-chip]');e.preventDefault();if(b)setChips(S.chips.filter((c,k)=>k!==+b.dataset.chip));qi.focus()});
 qi.addEventListener('input',()=>{q=qi.value;sugI=-1;render();openSug()});
-qi.addEventListener('focus',()=>{sugI=-1;openSug()});
-qi.addEventListener('blur',()=>{setTimeout(closeSug,120);rememberQ()});
+let sugT=null;qi.addEventListener('focus',()=>{clearTimeout(sugT);sugI=-1;openSug()}); // back in the field at once: the list stays
+qi.addEventListener('blur',()=>{sugT=setTimeout(closeSug,120);rememberQ()});
 qi.addEventListener('keydown',e=>{
   const rows=sugRows;
   if(e.key==='ArrowDown'&&rows.length){e.preventDefault();sugI=(sugI+1)%rows.length;drawSug()}
@@ -602,14 +591,6 @@ function saveSmart(asNew){
 $('bSave').addEventListener('click',e=>{e.preventDefault();saveSmart()});
 $('bSave').addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();
   menu([...(ruleBin()?[{label:'Update smart bin',icon:'Bookmark02',act:()=>saveSmart()}]:[]),{label:'Save as new smart bin',icon:'FolderSearch',act:()=>saveSmart(true)}],e.clientX,e.clientY)});
-let typeBase=[],typeCtrl=false;addEventListener('pointerdown',e=>{typeCtrl=e.ctrlKey||e.metaKey},true);
-function typesMenu(){const r=$('bTypes').getBoundingClientRect();
-  const types=pickedTypes(),rest=S.chips.filter(c=>c.k!=='type');
-  const pick=t=>{const to=t===null?[]:typeCtrl?(types.includes(t)?types.filter(x=>x!==t):[...types,t]):types.length===1&&types[0]===t?[]:[t];
-    setChips([...rest,...to.map(v=>({k:'type',v}))]);if(typeCtrl&&t!==null)typesMenu()};
-  menu([{label:'All types',checked:!types.length,right:typeBase.length,act:()=>pick(null)},{sep:true},
-    ...TYPES.map(t=>({label:LABELS[t],checked:types.includes(t),right:typeBase.filter(i=>i.type===t).length,act:()=>pick(t)}))],r.left,r.bottom+4)}
-$('types').addEventListener('click',e=>{if(e.target.closest('#bTypes'))typesMenu()});
 /* APPROVED (Magnus 2026-12-20): N over a panel opens/closes its side panels (no buttons). Either open -> close both; both closed -> open both. */
 /* N remembers WHICH columns were open (Magnus): N hides the open ones and stores that set; the next N reopens only those (none stored = both) */
 function toggleSidePanels(){
