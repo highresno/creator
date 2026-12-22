@@ -38,7 +38,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Pre-compose (`ncPrecompose`, Ctrl+G over the timeline and the viewer) moves the same layer objects into a new comp, one undo step, and the picture stays the same. A comp removed in the media browser takes its layers along everywhere (`ncDrop`).
 - The path row under the ruler (src/nestpath.js) is static: `npRoute` stays while you move along it, only the mark moves. It is a view, never an undo step.
 ## Tools in the viewer: one registry (src/tools.js, rule for every agent)
-- `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, key, overlay, quiet})`; the comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
+- `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, keydown, overlay, quiet})`; `key` is the letter, `keydown(ev)` the handler. The comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
 - The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and A, go back to Selection.
 - `ViewTools.list()`, `.cur`, `.set(id)`, `.onChange(fn)` are for whatever shows the tools. How the pointer looks is not the tool's job.
 - Test: `tests/wtools.js`.
@@ -272,3 +272,11 @@ Test: `tests/wtlsearch.js`.
 - Every paint `txUpdate` lays out, animates and draws changed text layers at screen size into `L.tex` (premultiplied, `L.txPre`), with a margin `L.txg` for letters outside the box. Effects run on top. `L.tw` = the width the anchor belongs to; `ax` and `tw` always change together.
 - `textanim.js`: values (`TXA_VALS` + font axes) and a timing (`stagger`, `range`, `wave`, `wiggle`) that gives each unit a weight. New value: add it to `TXA_VALS`, use it in `txAnimate`, add an icon.
 - Key: T (approved). Commands: `text.new`, `text.tool`, `text.edit`, `text.load_font`, `text.animate_*`, effect Text Animator. Tests: `tests/wtext.js` to `wtext5.js` (`TXFONT` = a variable font file for wtext3).
+
+## Paint layers and the brush (src/paintstroke.js, src/paintlayer.js, src/brushtool.js, src/patch_paint.py)
+- `L.kind='Paint'`, built like Text: `L.effects[0]` = effect id `paint`, `fixed` (never removed, copied, moved or listed; ask `EFFECTS[id].fixed`, never compare with `'text'`). `start` / `end` (0-100 %) are ordinary keyed values: how much of the drawing is painted, strokes in painted order.
+- A stroke is data and never changes: `{id, erase, size, hard, op, flow, color, pts}`. It lives in the browser's IndexedDB (`create.paint`); the project holds only ids in `values.drawings`. Undo, copies, split clips and nested comps therefore share strokes. Strokes no project uses are cleared when a project opens, a day after they were made.
+- Drawings in time: `values.drawing` is keyed as `fx.<uid>.drawing` with `'@n'` values, which `keyValue` holds instead of blending. Its keys are the marks on the clip (`.tl-key.drw`), and the timeline's own key code moves, snaps, deletes and undoes them. `pdAt(L)` = the drawing that shows, `pdWhere` = the one a new stroke goes on (auto key on: a new empty one per frame; the eraser takes a copy).
+- To draw strokes anywhere else (a mask, a thumbnail): `Strokes.pic().draw({ids, w, h, k, gx, gy, start, end})` gives a canvas. Keep one `pic` per place.
+- A stroke goes through `pdStep`, one undo step with the layer or drawing it started. The layer is taken in the viewer only on its paint (`lyHit`).
+- Keys (approved): B, E, and while one of them is the tool Shift, Alt+click, Alt+right-drag, Ctrl+right-drag, right-click. Commands: `paint.*`. Test: `tests/wpaint.js`.

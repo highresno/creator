@@ -105,7 +105,7 @@ COMMANDS.push({id:'track.colour',name:'Track colour…',aliases:['track','colour
 // renaming what has no key of its own is a command too (every action is a command)
 InlineName.kind('fx',{orig:uid=>{const f=fxOwner(uid);return f?lbl('effect.'+f.e.effect):null},empty:true,start:()=>tlGrpKeep(),get:uid=>{const f=fxOwner(uid);return f?fxName(f.e):null},set:(uid,v)=>{const f=fxOwner(uid);if(!f)return;if(sel!==f.L)selOnly(f.L);
   const e=f.e,name=v&&v!==lbl('effect.'+e.effect)?v:null;if(name===(e.name||null))return;pChange('rename '+lbl('effect.'+e.effect),()=>{e.name=name},true);tlRender(true)}});
-function fxOwner(uid){for(const L of layers){const e=(L.effects||[]).find(x=>x.uid===uid);if(e)return tlLocked(L)||e.effect==='text'?null:{L,e}}return null} // the Text row of a text layer has no name of its own
+function fxOwner(uid){for(const L of layers){const e=(L.effects||[]).find(x=>x.uid===uid);if(e)return tlLocked(L)||EFFECTS[e.effect].fixed?null:{L,e}}return null} // the Text row of a text layer has no name of its own
 function renameFx(e){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);InlineName.open('fx',e.uid,{within:at&&at.closest('#timelineHost')?'#timelineHost':'#props',at:lastPtr})}
 COMMANDS.push({id:'effect_name.rename',name:'Rename effect',aliases:['effect','name','rename'],panels:['properties','timeline'],run:()=>{const e=sel&&sel.effects.find(x=>x.uid===P.selected);if(e)renameFx(e);else toast('No effect selected')}},
   {id:'track.rename',name:'Rename track',aliases:['track','name','rename'],panels:['timeline'],run:()=>{if(sel)trackRename(sel.track)}});

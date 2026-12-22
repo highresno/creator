@@ -60,7 +60,7 @@ function ncStand(inst,b,still){let S=inst.stand.get(b);if(!S){S={nc:true,fxs:new
   S.effects=(b.effects||[]).map(e=>{let c=S.fxs.get(e);if(!c)S.fxs.set(e,c={});for(const k in c)if(!(k in e))delete c[k];return Object.assign(c,e,{values:{...e.values}})});
   if(b.kind==='Solid'&&b.solidUp!==b.solid)lySolidPaint(b);
   S.solidUp=b.solidUp;
-  if(b.kind==='Text'){S.tex??=makeTex();return S}
+  if(b.kind==='Text'||b.kind==='Paint'){S.tex??=makeTex();return S}
   if(ncIs(b)){S.src=b.src;return S} // ncDraw gives it its picture
   if(b.video&&!still){ncVids.add(S);S.tick=ncTick;
     if(S.of!==b.video){S.of=b.video;S.video?.pause();S.video=null;const v=b.video.cloneNode(false);v.muted=true;v.autoplay=false;
