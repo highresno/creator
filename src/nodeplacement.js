@@ -34,7 +34,7 @@ function ngPlacementHit(g,n,p,source){
 function ngBranchOutput(g,n,source){
   const kind=ngOutKind(g,source);
   if(n.group){
-    const port=ngById(n.group)?.outputs.find(p=>p.kind===kind);
+    const port=ngOutsOf(ngById(n.group)).find(p=>p.kind===kind);
     return port&&n.id+':'+port.id;
   }
   return ngOutRefs(g,n).find(ref=>ngKindFit(ngOutKind(g,ref),kind))||null;

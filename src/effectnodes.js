@@ -50,7 +50,7 @@ function ngMergeInputs(g){const to=g.nodes.find(n=>n.type==='in'&&!n.onlyInput);
 // every Effect Nodes instance in every comp (for the user count and "used by")
 function ngInstances(){const out=[];const comps=typeof COMPS!=='undefined'?COMPS.map((c,i)=>i===compCur?layers:(c.data?c.data.layers:[])):[layers];
   for(const ls of comps)for(const L of ls)for(const e of L.effects||[])if(e.effect==='effect_nodes')out.push({L,e});return out}
-var ngUsers=g=>g?.outputs?ngGroupUsers(g).length:g?ngInstances().filter(x=>x.e.values.graph===g.id).length:0;
+var ngUsers=g=>g?ngGroupUsers(g).length+(g.outputs?0:ngInstances().filter(x=>x.e.values.graph===g.id).length):0;
 // ---------- inputs: one per g.inputs entry; on the layer its value sits at inp.pid ----------
 var ngInput=(g,id)=>g&&g.inputs.find(x=>x.id===id);
 function ngInpParam(inp){const p={...inp.p,type:inp.type,id:inp.pid,ngIn:inp.id,ngName:inp.name,ngSec:inp.sec,ngTip:inp.tip,ngHide:inp.hide,default:inp.def};LABELS['param.'+inp.pid]=inp.name;
@@ -168,7 +168,8 @@ function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effe
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it
 function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',q=>NG.filter(g=>(ngIsRoot(g)||o.pin)&&(!q||g.name.toLowerCase().includes(q))).map(g=>{const n=ngUsers(g);
-  return {label:g.name+(n?'  ·  '+n:''),cur:cur===g,act:()=>o.pick(g),del:()=>ngDeleteGraph(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:g.outputs?'Delete group':'Delete Effect Nodes',action:()=>ngDeleteGraph(g)}])}}))}
+  return {label:g.name+(n?'  ·  '+n:''),cur:cur===g,act:()=>o.pick(g),del:()=>ngDeleteGraph(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Save to library',action:()=>ngLibrarySave(g)},{label:g.outputs?'Delete group':'Delete Effect Nodes',action:()=>ngDeleteGraph(g)}])}}).concat(
+    ngLibraryRest().filter(x=>(!x.graphs[0].outputs||o.pin)&&(!q||x.name.toLowerCase().includes(q))).map(x=>({label:x.name+'  ·  Library',act:()=>o.pick(()=>ngLibraryLoad(x,g=>ngLib('add from library',g))),del:()=>ngLibraryDrop(x),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Remove from library',action:()=>ngLibraryDrop(x)}])}))))}
 function ngDeleteGraph(g){
   if(!g||!NG.includes(g))return false;
   const users=ngInstances().filter(x=>x.e.values.graph===g.id);
@@ -389,6 +390,7 @@ function ngExpose(g,n,p,point){const inp=ngNewInput(g,{name:lbl('param.'+p.id),t
 }
 function ngNodeMenu(x,y,node){
   const items=node?.group?[...ngGroupActions(node),'sep']:node&&ngIsIo(node)?[...ngInputMenu(node),'sep']:[];
+  if(node&&ngTarget()?.g.outputs&&!ngIsIo(node)&&node.type!=='out')items.push({label:'Separate from group',action:ngSeparate});
   for(const id of ['nodes.pull_out','nodes.arrange','nodes.add_frame']){
     const command=COMMANDS.find(c=>c.id===id);
     if(command)items.push({label:command.name,action:command.run});
@@ -506,7 +508,7 @@ var ngImgLink=(g,n,pid,d=0)=>!!n.vin?.[pid]&&ngOutKind(g,n.vin[pid],d+1)==='imag
 // what kind of thing flows out of a socket: 'image', 'value:<type>' (number, enum, bool…) or 'any' (an empty reroute)
 function ngOutKind(g,r,d=0){const [id,s]=ngRef(r),n=ngNode(g,id);if(!n||d>64)return 'any';
   if(ngIsIo(n)&&!(n.type==='in'&&s==='out')){const inp=ngInput(g,s);return !inp?'any':inp.type==='layer'?'image':'value:'+inp.type}
-  if(n.group)return ngById(n.group)?.outputs.find(x=>x.id===s)?.kind||'any';
+  if(n.group)return ngOutsOf(ngById(n.group)).find(x=>x.id===s)?.kind||'any';
   if(n.type==='reroute')return n.inp.in?ngOutKind(g,n.inp.in,d+1):'any';
   if(n.type==='math')return n.inp.in||ngImgLink(g,n,'math_a',d)||ngImgLink(g,n,'math_b',d)?'image':'value:number';return NODE_TYPES[n.type]?.kind?.(g,n,s,d)||'image'}
 // may a go into b? The same kind, a value into an image socket, or number / on-off / colour into each other

@@ -377,12 +377,13 @@ function paletteEditor(){
   run(section('function ngCanInsert(', 'function ngDetach('));
   run('var ngPin=null,ngCur=null,ngPath=[],isSel=()=>false,compShow=()=>{};if(typeof ngRootTarget==="undefined")var ngRootTarget=()=>ngTarget();');
   run(section('function ngAt(', 'function ngEdit('));
-  run(section('function ngCrossesBox(', '// ---------- New layer types'));
+  run(section('function ngCrossesBox(', '// ---------- nodes in and out of a group'));
   run(`function wire(from,to,k,y){
     const pts=[[120,y],[500,y]];
     ngLinks.push({from,to,k,kind:'in',pts,points:pts,path:{classList:{add(){},remove(){}},setAttribute(){}}});
   }`);
   run(section('function scoreText(', 'function searchItems('));
+  run('var ngLibraryRest=()=>[];'); // the library: tests/wnodegroupedit.js
   run(section('function ngAddSearch(', 'function ngGroupRows('));
   run(section('function ngPlaceOutlet(', 'function ngNodeMenu('));
   run("NODE_TYPES.blur.label='Blur';NODE_TYPES.inputs.label='Inputs';NODE_TYPES.reroute.label='Reroute'");

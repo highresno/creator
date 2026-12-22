@@ -2,17 +2,20 @@
 // sorting and single-user copies. Only the instance owns parameter values.
 NODE_TYPES.group={label:'Group',ins:[],out:false,icon:'nodes.add_inputs'};
 var ngPath=[];
+// A whole Effect Nodes can stand inside another one, like a group (Magnus 2026-12-22). It is the same graph, so an edit
+// lands everywhere. Its layer picture is then an ordinary image input ('src') and its result one image output ('in').
+var ngOutsOf=g=>g?.outputs||(g?[{id:'in',kind:'image',name:'Image'}]:[]);
 function ngSpec(n){
   if(n.type!=='group')return NODE_TYPES[n.type];
   const child=ngById(n.group);
   if(!child)return NODE_TYPES.group;
   const images=child.inputs.filter(x=>x.type==='layer');
-  return {...NODE_TYPES.group,label:child.name,ins:images.map(x=>x.id),
-    inLabel:Object.fromEntries(images.map(x=>[x.id,x.name])),
+  return {...NODE_TYPES.group,label:child.name,ins:[...(child.outputs?[]:['src']),...images.map(x=>x.id)],
+    inLabel:{src:'Image',...Object.fromEntries(images.map(x=>[x.id,x.name]))},
     params:()=>child.inputs.filter(x=>x.type!=='layer').map(ngInpParam)};
 }
 // every output of a node as link references
-var ngOutRefs=(g,n)=>ngIsIo(n)?[...(n.type==='in'?[n.id]:[]),...ngVisibleInputs(g,n).map(i=>n.id+':'+i.id)]:n.group?(ngById(n.group)?.outputs||[]).map(o=>n.id+':'+o.id):ngSpec(n)?.outs?ngSpec(n).outs(n).map(o=>n.id+':'+o.id):ngSpec(n)?.out?[n.id]:[];
+var ngOutRefs=(g,n)=>ngIsIo(n)?[...(n.type==='in'?[n.id]:[]),...ngVisibleInputs(g,n).map(i=>n.id+':'+i.id)]:n.group?ngOutsOf(ngById(n.group)).map(o=>n.id+':'+o.id):ngSpec(n)?.outs?ngSpec(n).outs(n).map(o=>n.id+':'+o.id):ngSpec(n)?.out?[n.id]:[];
 function ngGroupUsers(g){
   return NG.flatMap(parent=>parent.nodes.filter(n=>n.group===g.id).map(node=>({parent,node})));
 }
@@ -124,6 +127,7 @@ function ngUnpack(g,n,render=false,extra=null){
   }
   const resolve=ref=>{
     const [id,s]=ngRef(ref);
+    if(s==='out'&&ngNode(child,id)?.type==='in')return n.inp.src; // an Effect Nodes used as a group: its layer picture
     if(ids.has(id))return ids.get(id)+(s==='out'?'':':'+s);
     const input=ngInput(child,s);
     return input&&(input.type==='layer'?n.inp[s]:n.vin[input.pid]);
@@ -167,7 +171,9 @@ function ngGroupActions(n){
   return [{label:'Edit group',kbd:'Tab',action:()=>ngEnter(n)},
     {label:'Rename…',action:()=>InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`})},
     {label:'Make single user',action:()=>ngSingleUser(n)},
-    {label:'Ungroup',kbd:'Ctrl+Alt+G',action:ngUngroup}];
+    {label:'Ungroup',kbd:'Ctrl+Alt+G',action:ngUngroup},
+    ...(ngSel.size>1&&ngSel.has(n.id)?[{label:'Insert into group',action:ngInsertIntoGroup}]:[]),
+    {label:'Save to library',action:()=>ngLibrarySave(ngById(n.group))}];
 }
 
 // Only offer automatic insertion when a compatible path exists from one
@@ -175,8 +181,8 @@ function ngGroupActions(n){
 function ngGroupRoute(n,kind){
   const group=ngById(n.group);
   if(!group)return null;
-  const output=group.outputs.find(p=>p.kind===kind);
-  const input=group.inputs.find(p=>(p.type==='layer'?'image':'value:'+p.type)===kind);
+  const output=ngOutsOf(group).find(p=>p.kind===kind);
+  const input=!group.outputs&&kind==='image'?{id:'src'}:group.inputs.find(p=>(p.type==='layer'?'image':'value:'+p.type)===kind);
   if(!input||!output)return null;
   return {field:kind==='image'?'inp':'vin',key:kind==='image'?input.id:input.pid,ref:n.id+':'+output.id};
 }

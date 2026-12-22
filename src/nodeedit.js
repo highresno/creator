@@ -208,7 +208,7 @@ function ngSwapSearch(){
   const items=[],add=(name,caption,icon,type,child)=>items.push({kind:'command',id:'nodes.swap.'+(child?.id||type),name,caption,aliases:EFFECTS[type]?.aliases||[type],
     icon:cmdIcon(icon)||'',run:()=>{if(ngTarget()?.g===g)ngEdit('swap node',g2=>{for(const n of ngPicked(g2).filter(can))ngSwap(g2,n,type,child)})}});
   for(const [type,spec] of Object.entries(NODE_TYPES))if(can({type})&&type!=='group')add(spec.label,'Node',type==='blend'?'nodes.add_blend':spec.icon||'effect.'+type,type);
-  for(const child of NG)if(child.outputs&&!ngContains(child,g.id))add(child.name,'Group','nodes.group','group',child);
+  for(const child of NG)if(!ngContains(child,g.id))add(child.name,child.outputs?'Group':'Effect Nodes',child.outputs?'nodes.group':'effect.effect_nodes','group',child);
   ngListSearch(items,'Swap to');
 }
 // ---------- an empty group from Shift+A: an image straight through, ready to fill ----------
