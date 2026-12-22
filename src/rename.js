@@ -57,8 +57,9 @@ window.InlineName=(()=>{
   function keep(kd,id,name){const o=kd.obj&&kd.obj(id);if(o&&o.name0==null)o.name0=name}
   const orig=(kd,id)=>(kd.orig&&kd.orig(id))??(kd.obj&&kd.obj(id)?.name0)??null;
   // back to the original name; false = nothing to reset (not renamed, locked, original unknown)
-  function reset(type,id){const kd=kinds[type],now=kd?kd.get(id):null;if(now==null||cur)return false;const o=orig(kd,id);if(o==null||o===now)return false;
-    (kd.reset||kd.set)(id,o);return true}
+  function canReset(type,id){const kd=kinds[type],now=kd?kd.get(id):null;if(now==null||cur)return false;const o=orig(kd,id);return o!=null&&o!==now}
+  function reset(type,id){if(!canReset(type,id))return false;const kd=kinds[type];(kd.reset||kd.set)(id,orig(kd,id));return true}
+  const can=(type,id)=>kinds[type]?.get(id)!=null; // false = it has no name that can be changed now
   // the name under a point, also inside the media browser's shadow roots
   function at(x,y){let el=document.elementFromPoint(x,y);while(el&&el.shadowRoot){const i=el.shadowRoot.elementFromPoint(x,y);if(!i||i===el)break;el=i}
     const n=el&&el.closest('[data-rn]');return n?{el:n,type:split(n.dataset.rn)[0],id:split(n.dataset.rn)[1]}:null}
@@ -79,5 +80,5 @@ window.InlineName=(()=>{
     if(!eat)return;
     if(t!=='pointerup')e.preventDefault();e.stopImmediatePropagation();
     if(t==='mouseup'){const p=eat,at=[e.clientX,e.clientY];setTimeout(()=>{const kd=kinds[p.type];if(kd.start)kd.start(p.id);open(p.type,p.id,{at})})}},true);
-  return {kind:(type,o)=>{kinds[type]=o},open,find,at,reset,resetAt,mark:(el,type,id)=>{el.dataset.rn=type+':'+id;return el},get active(){return !!cur}}
+  return {kind:(type,o)=>{kinds[type]=o},open,find,at,can,canReset,reset,resetAt,mark:(el,type,id)=>{el.dataset.rn=type+':'+id;return el},get active(){return !!cur}}
 })();

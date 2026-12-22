@@ -423,10 +423,9 @@ function ngExpose(g,n,p,point){const inp=ngNewInput(g,{name:lbl('param.'+p.id),t
 }
 function ngNodeMenu(x,y,node){
   const items=node?.group?[...ngGroupActions(node),'sep']:node&&ngIsIo(node)?[...ngInputMenu(node),'sep']:[];
-  if(node&&ngTarget()?.g.outputs&&!ngIsIo(node)&&node.type!=='out')items.push({label:'Separate from group',action:ngSeparate});
+  if(node&&ngTarget()?.g.outputs&&!ngIsIo(node)&&node.type!=='out')items.push({cmd:'nodes.separate'});
   for(const id of ['nodes.pull_out','nodes.arrange','nodes.add_frame']){
-    const command=COMMANDS.find(c=>c.id===id);
-    if(command)items.push({label:command.name,action:command.run});
+    items.push({cmd:id});
   }
   openMenu(x,y,items);
 }
@@ -605,7 +604,7 @@ var ngSelPrev=new Set(),ngSearchOver=false;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='Space'&&!e.repeat){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);ngSearchOver=!!(at&&at.closest('#nodesHost'));ngSelPrev=new Set(ngSel)}},true);
 function ngSearchHook(it){if(!ngSearchOver||it.kind!=='effect'||!NODE_TYPES[it.id])return false;ngAddNode(it.id,it.num);return true}
 COMMANDS.push({id:'nodes.add_blend',name:'Add Blend node',aliases:['blend','merge','mix','combine','node','nodes'],run:()=>{ngSelPrev=new Set(ngSel);ngAddNode('blend')}},
-  {id:'nodes.show',name:'Show Effect Nodes',aliases:['nodes','graph','effect nodes','node editor'],run:ngShow});
+  {id:'nodes.open_panel',name:'Show Effect Nodes',aliases:['nodes','graph','effect nodes','node editor'],run:ngShow});
 // keys over the Nodes panel: X removes selected nodes (Input/Output stay) and joins the chain around them, F = frame all nodes, N = the Inputs side panel
 addEventListener('keydown',e=>{const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);if(!at||!at.closest('#nodesHost'))return;
   if(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))return;const plain=!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey;

@@ -546,7 +546,7 @@ const tlTrackColor=tr=>(tlTrk[tr]||{}).color||null;
 tlHost.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-bar');
   {const r=e.target.closest('.tl-name.sub,.tl-row.sub');const L=r&&layers.find(x=>x.uid===r.dataset.uid);if(L&&r.dataset.g&&!r.dataset.g.startsWith('grp:')){e.preventDefault();openMenu(e.clientX,e.clientY,[{label:'Close row',action:()=>tlRowClose(L,r.dataset.g)}]);return}}
   {const nm=e.target.closest('.tl-name[data-track]');if(nm){e.preventDefault();trackColorMenu(+nm.dataset.track,e.clientX,e.clientY);return}}
-  if(!b){if(e.target.closest('.tl-tracks')){e.preventDefault();openMenu(e.clientX,e.clientY,[...LY_NEW_ITEMS(),'sep',{label:'Frame all',kbd:'Home',action:tlFit},{label:'Frame selected',kbd:'F',action:tlFrameSel}])}return}
+  if(!b){if(e.target.closest('.tl-tracks')){e.preventDefault();openMenu(e.clientX,e.clientY,[...LY_NEW_ITEMS(),'sep',{cmd:'timeline.frame_all',label:'Frame all'},{cmd:'timeline.frame_selected',label:'Frame selected'}])}return}
   e.preventDefault();const L=layers.find(x=>x.uid===b.dataset.uid);if(L){layerMenu(L,e.clientX,e.clientY,()=>{tlFrameSel();tlRender(true)});tlRender(true)}});
 // ---------- the view ----------
 const tvM=()=>cssPx('--tl-margin')||24;
