@@ -36,7 +36,7 @@
 .ng-io span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 /* values: the same row and fields as in Properties */
 .ng-node .prow{position:relative;grid-template-columns:auto minmax(0,1fr);padding:0 var(--node-pad)}
-.ng-node .prow:has(>.pair){grid-template-columns:auto minmax(min-content,1fr)}
+.ng-node{--val-room:var(--node-w)} /* the room the value columns share (canvas.html) */
 .ng-node .prow>.ng-sock.in{left:calc(var(--node-sock) / -2 - var(--hairline))}
 .ng-node .prow.ng-x .plabel{color:var(--node-on)}
 .ng-node .prow.ng-off{opacity:var(--node-off)}

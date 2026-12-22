@@ -91,6 +91,10 @@
   --tile:var(--p-z-32);           /* icon button: a filled square tile */
   --tile-icon:var(--p-z-18);
   --val-w:64px;                  /* the box of a number field (Properties, Nodes, timeline) */
+  --val-rest:112px;              /* what a narrow row keeps for its name and link before the boxes get narrower */
+  --val-link:var(--p-z-32);      /* the link icon's own column between two boxes (empty when there is no link) */
+  --val-link-min:var(--p-z-20);
+  --val-link-from:190px;         /* above this room the link column grows to its full width */
   --icon-stroke:1.5;              /* Hugeicons Free 4.5.0, stroke icons */
   --hairline:1px;
 

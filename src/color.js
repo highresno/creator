@@ -43,9 +43,9 @@ FX_FS.view=`uniform sampler2D u_t;uniform int u_view;
     x=u_view==1?agx(x):toSrgb(clamp(u_view==2?x/4.926108:u_view==3?x/3.774118:x,0.,1.));o=vec4(clamp(x,0.,1.)*a,a);}`;
 let SCENE=null;
 function sceneBegin(){fxInit();SCENE=target('scene',Math.max(1,W),Math.max(1,H));gl.bindFramebuffer(gl.FRAMEBUFFER,SCENE.fb);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
-function fxQuad(){gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)}
+function fxTriBind(){gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)}
 const viewOf=()=>Math.max(0,CP.views.findIndex(v=>v.id===comp.viewTransform));
-function sceneShow(){fxQuad();gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);pass('view',{fb:null,w:W,h:H},{u_t:SCENE.tex,u_view:{i:viewOf()}})}
+function sceneShow(){fxTriBind();gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);pass('view',{fb:null,w:W,h:H},{u_t:SCENE.tex,u_view:{i:viewOf()}})}
 
 // ---------- a layer follows its media item ----------
 const cpAllLayers=()=>[...new Set([...layers,...COMPS.flatMap(c=>c.data.layers)])];

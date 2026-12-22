@@ -22,4 +22,4 @@
 .plblock{display:flex;flex-direction:column}
 .plhead{font-size:var(--text-sm);font-weight:500;color:var(--text);padding:var(--space-1) 0 var(--space-2);user-select:none}
 .pldet .prow{grid-template-columns:auto minmax(0,1fr)} /* narrow detail: the label keeps its words, the value takes the rest */
-.pldet .prow:has(>.pair){grid-template-columns:auto minmax(min-content,1fr)}
+.pldet{container-type:inline-size} /* the room the value columns share (canvas.html) */

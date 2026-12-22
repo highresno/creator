@@ -138,6 +138,11 @@ const TL_NEXT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.00005 6C9
 // Properties (units, pairs, link toggle, drivers, expressions, hover+Backspace, right-click menu) from the same XF_VALS table.
 // On a key frame the edit changes that key; elsewhere it acts like the same field in Properties.
 let tlLive=[],tlLastFrame=null;
+// one box width for every value row: as wide as the longest number on show. It only grows until the rows are built again, so it never jitters in play
+let tlValCh=0,tlFitOf=null;
+function tlFitVals(fresh){let n=fresh?0:tlValCh;
+  for(const f of tlHost.querySelectorAll('.tl-pc .nf.tl-val')){const u=f.querySelector('.unit')?.textContent.length||0;n=Math.max(n,f.querySelector('.val').textContent.length+(u?u+1:0)+.5)} // + the air before a unit
+  if(n!==tlValCh){tlValCh=n;tlHost.style.setProperty('--tl-val-ch',n)}}
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[5],d[6],xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
@@ -317,7 +322,7 @@ function tlNamesFollow(){if(!window.CreateMedia||typeof CreateMedia.item!=='func
   if(m&&m.name!==L.name){L.name=m.name;if(L===sel&&typeof panelBuild==='function')panelBuild()}}}
 (function tlLoop(){requestAnimationFrame(tlLoop); // scheduled first: one bad frame must never stop the timeline
   selSync();tlNamesFollow(); // open rows stay until U closes them (Magnus 2026-12-22)
-  if(tlSolo){for(const L of [...tlSolo])if(!layers.includes(L))tlSolo.delete(L);if(!tlSolo.size)tlSolo=null}tlSoloBox.querySelector('.tl-solo').hidden=!tlSolo;tlSoloFrame();{const v=tlSoloBox.querySelector('.tl-solov');v.hidden=!tlSolo;v.classList.toggle('on',tlSoloView);v.setAttribute('aria-pressed',String(tlSoloView))}for(const u of tlLive)u();if(sel!==tlLastSel){tlLastSel=sel;panelBuild();dirty=true}tlPlaceTools();modePlace(tlSoloBox,'timelineHost');tlRender();})();
+  if(tlSolo){for(const L of [...tlSolo])if(!layers.includes(L))tlSolo.delete(L);if(!tlSolo.size)tlSolo=null}tlSoloBox.querySelector('.tl-solo').hidden=!tlSolo;tlSoloFrame();{const v=tlSoloBox.querySelector('.tl-solov');v.hidden=!tlSolo;v.classList.toggle('on',tlSoloView);v.setAttribute('aria-pressed',String(tlSoloView))}for(const u of tlLive)u();tlFitVals(tlLive!==tlFitOf);tlFitOf=tlLive;if(sel!==tlLastSel){tlLastSel=sel;panelBuild();dirty=true}tlPlaceTools();modePlace(tlSoloBox,'timelineHost');tlRender();})();
 new ResizeObserver(()=>tlRender(true)).observe(tlHost);
 // scrub on the ruler (Ctrl: every 5th frame, Magnus)
 ruler.addEventListener('pointerdown',e=>{if(e.button)return;play(false);ruler.setPointerCapture(e.pointerId);

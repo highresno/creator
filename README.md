@@ -88,6 +88,11 @@ range and it gets the right control in every panel.
 - A slider shows the truth: straight from `min` to `hardMax`, halfway is the middle value. No curves, no softer max on the ruler.
 - `hardMax` is where the value stops having an effect in the renderer. Min / Max of an input cannot go past what it drives (`ngInputLimit`).
 - Timeline rows are always number fields (`field:true`). Test: `tests/wslider.js`.
+- Value columns: rows line up at any width. The first box, the link icon and the second box each have their own column, shared by every row of
+  the block; no link = that column stays empty; a single number box sits in the second box's column. Too narrow: the boxes get narrower
+  together, then the name gets "…", never a digit. The rule is `:has(>.prow>.pair)` in canvas.html, so rows must be direct children of their
+  block; a new kind of block says how much room it has with `--val-room` or is inside a size container. The timeline's rows have no shared
+  parent: there `tlFitVals` gives every box one width. Test: `tests/wvalcols.js`.
 
 ## Searching: one matcher (rule for every agent, src/match.js)
 - Every search field and searchable dropdown matches through `SearchMatch`: `list(text, items, nameOf, aliasesOf)` for a dropdown (best first,
@@ -133,7 +138,10 @@ Test: `tests/wtlsearch.js`.
 - Black = 0, white = 1 (display values) everywhere, like Blender, so image data can drive values in nodes.
 - Direct manipulation: click a graph / ramp to add a point / stop, drag it, drag it off to remove it; the picked one shows small typed fields. Plain numbers stay normal fields (keyable, exposable in Nodes).
 - For a standard effect call `registerEffect(id, {params, aliases, version, category, render, grow, ...})` after installing its labels. This also registers its renderer, optional growth, node and search command. Add its icon to gen_cmdicons.js (requires @hugeicons/core-free-icons 4.5.0). New control types that need the whole row return `wide:true`.
-- Built: Gaussian Blur (canvas.html), Nodes (effectnodes.js), Curves, Gradient Map, Map Range (fxcolor.js).
+- Built: Gaussian Blur (canvas.html), Nodes (effectnodes.js), Curves, Gradient Map, Map Range (fxcolor.js); colour, blur and light (fxlook.js), keying (fxkey.js), distort (fxwarp.js), pictures from nothing and Grain (fxgen.js).
+- A new effect is ONE `fxAdd(id, {name, category, aliases, labels, enums, params, main, render, grow, timed})` (fxlook.js): the effect on a layer, the node, its sockets, keys, search entry and command follow. Param helpers: `fxNum`, `fxPct`, `fxPx`, `fxDeg`, `fxEnum`, `fxBool`, `fxColor`. Edges outside the picture: `FX_EDGE` + `fxEdgeU`. Icon: one line in `FX_ICONS` (gen_cmdicons.js), used for both. Add a line in `tests/wfx.js`, which tests every effect the same way (fails for one without a line).
+- An effect that makes a picture from nothing: `fxGen` (fxgen.js). It covers the layer as an effect; as a node it has no picture going in. `timed` = the picture depends on the frame too (Grain).
+- A shader is compiled the first time it is used, so more effects do not make the start slower.
 
 ## Nodes (src/effectnodes.js, src/nodetools.js)
 
@@ -162,7 +170,7 @@ Test: `tests/wtlsearch.js`.
 ### Utility nodes and kinds (src/nodeutils.js, test: `tests/wnodeutils.js`)
 
 - A node type may have `outs(n)` (several outputs, link `'n5:r'`), `kind(g,n,sock,d)` (`'image'` or `'value:<type>'`), `value(val,sock)` and `draw(c)` (`c.keep(key,draw)`: everything the picture depends on goes in the key), `off(n)` (rows that do nothing now), `numKey` (the value a number cable goes into when the node is dropped on it).
-- Value, Color, Switch, Compare, Combine / Separate Color, Scene Time (`T` is in frames), Noise. Math and Map Range work on numbers, or per pixel when a picture is linked.
+- Value, Color, Switch, Compare, Combine / Separate Color (with Alpha), Set Alpha (src/nodealpha.js), Scene Time (`T` is in frames), Noise. Math and Map Range work on numbers, or per pixel when a picture is linked.
 - Any value in an image socket fills the picture. A picture on one of a node's numbers makes the node draw a picture (`ngOutKind`): `c.px(pid)` is that picture or the plain number.
 - Ctrl+Shift+click a node (or command `nodes.show`) = its result in the viewer (`ngShown`, not saved); again = next output, then off.
 
@@ -170,7 +178,7 @@ Test: `tests/wtlsearch.js`.
 
 - RULE (Magnus 2026-12-22): everything is a number, black 0, white 1, and every output fits every value. A new effect or node follows this by itself; do not write own conversions. `ngFlow` = a value as it leaves its field, `ngConv` = as the next value reads it: 1 = 100 %, on above 0.5, a dropdown = its index (0 = top, rounded, clamped), a colour from a number = grey. Only curves and gradients are not numbers.
 - A picture holds any number, also below 0 and above 1 (`toLin` / `toSrgb` are straight lines there). Never clamp in a node shader; only the last pass to the screen does (`sceneShow`, src/color.js).
-- A picture on a number counts per pixel. A renderer that reads its numbers from pictures sets `render.pics=true` and gets `e.pics` (Map Range); any other effect is drawn at some levels of the value and mixed per pixel (`ngSweep`), so it needs nothing. `spatial:true` on a size in px picks finer levels.
+- A picture on a number counts per pixel. A renderer that reads its numbers from pictures sets `render.pics=true`, or a list of the ids it reads (Displace), and gets `e.pics` (Map Range); any other effect is drawn at some levels of the value and mixed per pixel (`ngSweep`), so it needs nothing. `spatial:true` on a size in px picks finer levels.
 - On/off, dropdown and colour are one for the whole picture: the average of what is visible (`ngPicNum`, read back once per picture). The panel shows the last one drawn. Average is the same as a node.
 - `free:true` on a param = a linked number is not held to its range (Math, Value, Compare).
 
