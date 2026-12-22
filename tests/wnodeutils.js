@@ -15,7 +15,7 @@ await add('effect nodes');await add('show effect nodes');await sl(400);
 // build: fn(g, new node, in, out) edits a graph holding only Input and Output
 const build=(fn,...a)=>E('(...a)=>{ngPath=[];ngShown=null;ngEdit("t",g=>{g.nodes=g.nodes.filter(n=>["in","out"].includes(n.type));const o=g.nodes.find(n=>n.type==="out"),i=g.nodes.find(n=>n.type==="in");o.inp={};('+fn+')(g,(t,v={},vin={},inp={})=>{const n=ngNewNode(g,t,300,0);Object.assign(n.values,v);n.vin=vin;n.inp=inp;return n},i,o)})}',...a);
 // display values (0..255) at the middle and near the left edge of the layer's picture
-const px=async()=>{await sl(350);return E(()=>{const L=sel,at=(x,y)=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(Math.floor(L.fxOut.w*x),Math.floor(L.fxOut.h*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);return [...a]};return L.fxOut?[at(.5,.5),at(.1,.3)]:null})};
+const px=async()=>{await sl(350);return E(()=>{const L=sel,at=(x,y)=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(Math.floor(L.fxOut.w*x),Math.floor(L.fxOut.h*y),1,1,a);return [...a]};return L.fxOut?[at(.5,.5),at(.1,.3)]:null})};
 const near=(a,c,t=3)=>!!a&&a.every((v,i)=>Math.abs(v-c[i])<=t);
 
 await build((g,n,i,o)=>{o.inp.in=n('color',{color_v:'#FF8000'}).id});let c=await px();ok('Color fills the picture',near(c&&c[0],[255,128,0,255]),true);
@@ -29,7 +29,7 @@ ok('what may be linked',await E(()=>{const g=ngTarget().g,n=t=>ngNewNode(g,t,0,9
 const half=`(g,n)=>{const q=n('noise',{noise_scale:1});return n('compare',{cmp_op:'greater_than',cmp_b:.5},{cmp_a:q.id})}`;
 await build(`(g,n,i,o)=>{const m=(${half})(g,n);const bl=n('blend',{},{amount:m.id},{a:n('color',{color_v:'#FF0000'}).id,b:n('color',{color_v:'#0000FF'}).id});o.inp.in=bl.id}`);
 await sl(400);
-const seen=await E(()=>{const L=sel,w=L.fxOut.w,h=L.fxOut.h,a=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a);let r=0,b=0;for(let i=0;i<a.length;i+=4)if(a[i]>250&&a[i+2]<5)r++;else if(a[i]<5&&a[i+2]>250)b++;return [r/(w*h)>.15,b/(w*h)>.15,(r+b)/(w*h)>.95]});
+const seen=await E(()=>{const L=sel,w=L.fxOut.w,h=L.fxOut.h,a=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(0,0,w,h,a);let r=0,b=0;for(let i=0;i<a.length;i+=4)if(a[i]>250&&a[i+2]<5)r++;else if(a[i]<5&&a[i+2]>250)b++;return [r/(w*h)>.15,b/(w*h)>.15,(r+b)/(w*h)>.95]});
 ok('a picture drives Mix per pixel',seen,[true,true,true]);
 await build((g,n,i,o)=>{const m=n('math',{math_op:'multiply'},{math_a:n('color',{color_v:'#808080'}).id,math_b:n('noise').id});o.inp.in=m.id});
 ok('Math takes a picture in B',await E(()=>ngOutKind(ngTarget().g,ngTarget().g.nodes.find(n=>n.type==='math').id)),'image');c=await px();ok('  and draws it',c[0][3]===255&&c[0][0]<130,true);
@@ -39,7 +39,7 @@ c=await px();await E(()=>{T=5*comp.fps;evalAll()});const c2=await px();ok('Scene
 await build(`(g,n,i,o)=>{const cu=n('gradient_map',{ramp:{stops:[{p:0,c:'#00FF00'},{p:1,c:'#00FF00'}]}});cu.inp.in=n('color',{color_v:'#FF0000'}).id;o.inp.in=cu.id;ngSel=new Set([cu.id])}`);
 await E(()=>{ngMakeGroup();const g=ngTarget().g;ngExpose(g,g.nodes.find(n=>n.type==='gradient_map'),nodeParams({type:'gradient_map'}).find(p=>p.id==='amount'));ngLeave()});
 await E(`()=>ngEdit('t',g=>{const n=(t,v={},vin={},inp={})=>{const x=ngNewNode(g,t,300,0);Object.assign(x.values,v);x.vin=vin;x.inp=inp;return x};const m=(${half})(g,n),gr=g.nodes.find(x=>x.group),pid=nodeParams(gr)[0].id;window.__fits=ngLinkOk(g,m.id,gr,'v',pid);gr.vin[pid]=m.id})`);
-await sl(500);ok('a picture into a group value',await E(()=>{const L=sel,w=L.fxOut.w,h=L.fxOut.h,a=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a);let r=0,b=0;for(let i=0;i<a.length;i+=4)if(a[i]>250)r++;else if(a[i+1]>250)b++;return [window.__fits,r>0,b>0]}),[true,true,true]);
+await sl(500);ok('a picture into a group value',await E(()=>{const L=sel,w=L.fxOut.w,h=L.fxOut.h,a=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(0,0,w,h,a);let r=0,b=0;for(let i=0;i<a.length;i+=4)if(a[i]>250)r++;else if(a[i+1]>250)b++;return [window.__fits,r>0,b>0]}),[true,true,true]);
 // Ctrl+Shift+click: a node in the viewer, at the top and inside a group
 await E(()=>{ngFrame()});await sl(300);const before=await px();
 const click=async id=>{const q=await E(id=>{const r=ngEl({id}).querySelector('.ng-nm').getBoundingClientRect();return [r.left+4,r.top+r.height/2]},id);await pg.keyboard.down('Control');await pg.keyboard.down('Shift');await pg.mouse.click(...q);await pg.keyboard.up('Shift');await pg.keyboard.up('Control');await sl(300)};

@@ -35,7 +35,7 @@ function fxcLut(key,fill){let t=fxcLuts.get(key);if(t){fxcLuts.delete(key);fxcLu
   fxcLuts.set(key,t);while(fxcLuts.size>48){const [k,o]=fxcLuts.entries().next().value;gl.deleteTexture(o);fxcLuts.delete(k)}return t}
 // every colour effect works on straight display values (0 black .. 1 white) and goes back to linear premultiplied
 const FXC_LUT='uniform sampler2D u_lut;vec4 lut(float x){float f=clamp(x,0.,1.)*1023.;int i=int(floor(f));vec4 a=texelFetch(u_lut,ivec2(i,0),0),b=texelFetch(u_lut,ivec2(min(i+1,1023),0),0);return mix(a,b,f-float(i));}\n'+
-  'vec4 disp(vec4 c){return vec4(c.a>0.?toSrgb(c.rgb/c.a):vec3(0),c.a);} vec4 back(vec3 d,float a){return vec4(toLin(clamp(d,0.,1.))*a,a);}\n';
+  'vec4 disp(vec4 c){return vec4(c.a>0.?toSrgb(c.rgb/c.a):vec3(0),c.a);} vec4 back(vec3 d,float a){return vec4(toLin(max(d,0.))*a,a);}\n';
 // Map Range. px = the variant that reads its five numbers from pictures (u_on: which ones; the rest stay plain numbers)
 const FXC_RANGE=px=>`uniform sampler2D u_t;uniform vec4 u_r;uniform int u_mode;uniform float u_steps;uniform int u_clamp;
     ${px?'uniform sampler2D u_p0;uniform sampler2D u_p1;uniform sampler2D u_p2;uniform sampler2D u_p3;uniform sampler2D u_p4;uniform vec4 u_on;uniform float u_on4;':''}
@@ -49,7 +49,7 @@ const FXC_RANGE=px=>`uniform sampler2D u_t;uniform vec4 u_r;uniform int u_mode;u
       vec3 r=R.z+f*(R.w-R.z);if(u_clamp==1)r=clamp(r,min(R.z,R.w),max(R.z,R.w));
       o=vec4(toLin(r)*c.a,c.a);}`;
 Object.assign(FX_FS,{
-  curves:'uniform sampler2D u_t;'+FXC_LUT+'void main(){vec4 c=disp(texture(u_t,uv));vec3 m=vec3(lut(c.r).a,lut(c.g).a,lut(c.b).a);o=back(vec3(lut(m.r).r,lut(m.g).g,lut(m.b).b),c.a);}',
+  curves:'uniform sampler2D u_t;'+FXC_LUT+'void main(){vec4 c=disp(texture(u_t,uv));vec3 m=vec3(lut(c.r).a,lut(c.g).a,lut(c.b).a);o=back(vec3(lut(m.r).r,lut(m.g).g,lut(m.b).b)+max(c.rgb-1.,0.),c.a);}',
   gradmap:'uniform sampler2D u_t;'+FXC_LUT+'void main(){vec4 c=disp(texture(u_t,uv));o=back(lut(dot(c.rgb,vec3(.2126,.7152,.0722))).rgb,c.a);}',
   maprange:FXC_RANGE(false),
   maprange_px:FXC_RANGE(true),
@@ -129,9 +129,9 @@ function fxcDrag(ev,move,end){ev.preventDefault();ev.stopPropagation();document.
   addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);opCancel=()=>fin(false)}
 // the selected layer's histogram (luma + r, g, b in 256 bins), kept until the picture changes; at most 5 a second while a video plays
 const fxcHists=new WeakMap();
-function fxcHist(){const L=sel;if(!L||!L.src)return null;const old=fxcHists.get(L),now=performance.now();if(old&&old.src===L.src&&(old.ver===L.srcVer||L.video&&!L.video.paused&&now-old.t<200))return old.h;
+function fxcHist(){const L=sel; /* the picture as the effects get it: through its colour profile */if(!L||!L.src)return null;const old=fxcHists.get(L),now=performance.now();if(old&&old.src===L.src&&(old.ver===L.srcVer||L.video&&!L.video.paused&&now-old.t<200))return old.h;
   let h=null;try{const c=document.createElement('canvas'),s=Math.min(1,160/Math.max(L.w,L.h));c.width=Math.max(1,Math.round(L.w*s));c.height=Math.max(1,Math.round(L.h*s));
-    const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(L.src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data;
+    const x=c.getContext('2d',{willReadFrequently:true});cpFilter(x,L);x.drawImage(L.src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data;
     h={master:new Float32Array(256),r:new Float32Array(256),g:new Float32Array(256),b:new Float32Array(256)};
     for(let i=0;i<d.length;i+=4){if(d[i+3]<8)continue;h.r[d[i]]++;h.g[d[i+1]]++;h.b[d[i+2]]++;h.master[Math.round(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])]++}
     for(const a of Object.values(h)){let m=0;for(const v of a)m=Math.max(m,v);for(let i=0;i<256;i++)a[i]=m?Math.sqrt(a[i]/m):0}}catch(e){h=null}
@@ -149,9 +149,10 @@ CONTROLS.curves=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxc');
   const cv2=document.createElement('canvas');cv2.className='fxc-graph';cv2.setAttribute('aria-label',lbl('param.curves'));
   const pts=()=>ctx.get()[ui.ch],selPt=()=>{const p=pts();return ui.sel>=0&&ui.sel<p.length?p[ui.sel]:null};
   const setPt=(i,x,y)=>{const v=fxcClone(ctx.get()),a=v[ui.ch];a[i]=[x,y];return v};
-  const fIn=fxcField('In',()=>selPt()?Math.round(selPt()[0]*255):null,n=>{const p=pts(),i=ui.sel,lo=i>0?p[i-1][0]+.004:0,hi=i<p.length-1?p[i+1][0]-.004:1;ctx.change(setPt(i,clamp(n/255,lo,hi),p[i][1]))},255);
-  const fOut=fxcField('Out',()=>selPt()?Math.round(selPt()[1]*255):null,n=>{const p=pts(),i=ui.sel;ctx.change(setPt(i,p[i][0],n/255))},255);
-  const nums=el('div','fxc-bar fxc-nums');nums.append(fIn.el,fOut.el);wrap.append(bar,cv2,nums);
+  const one=!!ctx.p.single,top=one?1:255,num=x=>one?Math.round(x*1000)/1000:Math.round(x*255); // single = one curve for a number: no channels, no histogram, 0 to 1
+  const fIn=fxcField('In',()=>selPt()?num(selPt()[0]):null,n=>{const p=pts(),i=ui.sel,lo=i>0?p[i-1][0]+.004:0,hi=i<p.length-1?p[i+1][0]-.004:1;ctx.change(setPt(i,clamp(n/top,lo,hi),p[i][1]))},top);
+  const fOut=fxcField('Out',()=>selPt()?num(selPt()[1]):null,n=>{const p=pts(),i=ui.sel;ctx.change(setPt(i,p[i][0],n/top))},top);
+  const nums=el('div','fxc-bar fxc-nums');nums.append(fIn.el,fOut.el);wrap.append(...(one?[]:[bar]),cv2,nums);
   for(const [id,name] of FXC_CH){const b=el('button','fxc-chip fxc-'+id);b.textContent=name;b.dataset.ch=id;b.setAttribute('aria-label',name);
     b.addEventListener('pointerdown',ev=>ev.stopPropagation());b.addEventListener('click',ev=>{ev.stopPropagation();ui.ch=id;ui.sel=-1;draw()});chips.append(b)}
   let ghost=-1; // a point being dragged off (it goes on release)
@@ -159,9 +160,9 @@ CONTROLS.curves=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxc');
   const toPx=(x,y,g)=>[M+x*g.s,M+(1-y)*g.s],fromEv=(ev,g)=>[(ev.clientX-g.r.left-M)/g.s,1-(ev.clientY-g.r.top-M)/g.s];
   function draw(){const dpr=devicePixelRatio||1,W=cv2.clientWidth;if(!W)return;if(cv2.width!==Math.round(W*dpr)){cv2.width=cv2.height=Math.round(W*dpr)}
     const x=cv2.getContext('2d'),s=W-2*M;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,W);
-    const h=fxcHist();if(h){x.fillStyle=fxcCss('--fx-hist');x.beginPath();x.moveTo(M,M+s);for(let i=0;i<256;i++)x.lineTo(M+i/255*s,M+s-h[ui.ch][i]*s*.9);x.lineTo(M+s,M+s);x.fill()}
+    const h=!one&&fxcHist();if(h){x.fillStyle=fxcCss('--fx-hist');x.beginPath();x.moveTo(M,M+s);for(let i=0;i<256;i++)x.lineTo(M+i/255*s,M+s-h[ui.ch][i]*s*.9);x.lineTo(M+s,M+s);x.fill()}
     x.strokeStyle=fxcCss('--fx-grid');x.lineWidth=1;x.beginPath();for(let i=0;i<=4;i++){const q=Math.round(M+i/4*s)+.5;x.moveTo(q,M);x.lineTo(q,M+s);x.moveTo(M,q);x.lineTo(M+s,q)}x.moveTo(M,M+s);x.lineTo(M+s,M);x.stroke();
-    const v=ctx.get();for(const [id] of [...FXC_CH.filter(c=>c[0]!==ui.ch),FXC_CH.find(c=>c[0]===ui.ch)]){const a=v[id].filter((p,i)=>!(id===ui.ch&&i===ghost)),f=fxcSpline(a),act=id===ui.ch;
+    const v=ctx.get();for(const [id] of [...(one?[]:FXC_CH.filter(c=>c[0]!==ui.ch)),FXC_CH.find(c=>c[0]===ui.ch)]){const a=v[id].filter((p,i)=>!(id===ui.ch&&i===ghost)),f=fxcSpline(a),act=id===ui.ch;
       x.strokeStyle=fxcCss('--fx-ch-'+(id==='master'?'m':id));x.globalAlpha=act?1:.35;x.lineWidth=act?1.5:1;x.beginPath();
       for(let i=0;i<=s;i+=1){const yy=clamp(f(i/s),0,1);i?x.lineTo(M+i,M+(1-yy)*s):x.moveTo(M,M+(1-yy)*s)}x.stroke();x.globalAlpha=1;
       if(act)v[id].forEach((p,i)=>{const [px,py]=toPx(p[0],p[1],{s});x.globalAlpha=i===ghost?.3:1;x.fillStyle=i===ui.sel?fxcCss('--accent'):fxcCss('--surface');x.strokeStyle=fxcCss('--fx-ch-'+(id==='master'?'m':id));
@@ -182,7 +183,7 @@ CONTROLS.curves=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxc');
     const i=p.findIndex(q=>{const [a,b]=toPx(q[0],q[1],g);return Math.hypot(a-(ev.clientX-g.r.left),b-(ev.clientY-g.r.top))<=hit});
     const resetCh=()=>{const v=fxcClone(ctx.get());v[ui.ch]=FXC_CURVE_ID()[ui.ch];ui.sel=-1;ctx.change(v);draw()};
     openMenu(ev.clientX,ev.clientY,[{label:'Delete point',disabled:i<0||p.length<=2,action:()=>{const v=fxcClone(ctx.get());v[ui.ch].splice(i,1);ui.sel=-1;ctx.change(v);draw()}},'sep',
-      {label:'Reset channel',kbd:'Backspace',action:resetCh},{label:'Reset all',action:()=>{ui.sel=-1;ctx.change(FXC_CURVE_ID());draw()}}])});
+      {label:one?'Reset curve':'Reset channel',kbd:'Backspace',action:resetCh},...(one?[]:[{label:'Reset all',action:()=>{ui.sel=-1;ctx.change(FXC_CURVE_ID());draw()}}])])});
   cv2.addEventListener('pointerenter',()=>{hoverReset=()=>{const v=fxcClone(ctx.get());v[ui.ch]=FXC_CURVE_ID()[ui.ch];ui.sel=-1;ctx.change(v);draw()}});
   new ResizeObserver(()=>draw()).observe(cv2);
   return {el:wrap,update:draw,wide:true}};

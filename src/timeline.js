@@ -162,7 +162,7 @@ function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);const tc=
   return [vf.el]}
 // Blend mode: not keyable, so no stopwatch or key buttons; the same dropdown as in Properties (one value component)
 function tlBlendRow(L,label){const f=el('div','tl-pc tl-nokey'),from=()=>stateOf(L);
-  const ctx={p:{id:'blend',type:'enum',default:'normal',options:LAYER_BLENDS},label:'blend mode',get:()=>L.blend||'normal',base:()=>'normal',begin(){},set(v){L.blend=v;dirty=true},commit(){},
+  const ctx={p:BLEND_PARAM,label:'blend mode',get:()=>L.blend||'normal',base:()=>'normal',begin(){},set(v){L.blend=v;dirty=true},commit(){},
     change:v=>{const f0=from();L.blend=v;dirty=true;pushUndo(L,f0,stateOf(L),'blend mode');panelRefresh();tlRender(true)},reset:()=>ctx.change('normal')};
   const vf=valueFields([ctx],{L});vf.el.classList.add('tl-dd');vf.el.addEventListener('pointerdown',e=>e.stopPropagation());vf.update();tlLive.push(vf.update);
   f.append(el('i','tl-sw-gap'),label,vf.el,el('i','tl-nav-gap'));return f}
@@ -240,7 +240,7 @@ const overlaps=(L,tr,a,b)=>layers.some(o=>o!==L&&o.track===tr&&a<o.out&&b>o.in);
 let tlKsel=new Set(); // selected keyframes: 'uid~group~frame' (group '' = the summary on the bar)
 // does the layer's picture have see-through pixels? (checked once per source on a tiny copy; videos count as solid)
 // a clip's small picture on its bar
-function tlThumb(th,L){const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);c.clearRect(0,0,128,128);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}
+function tlThumb(th,L){const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);c.clearRect(0,0,128,128);cpFilter(c,L);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}
   th.classList.toggle('al',thumbAlpha(L))}
 function thumbAlpha(L){if(!L.src||L.video||L.audioOnly)return false;if(L._alphaOf===L.src)return L._alpha;L._alphaOf=L.src;L._alpha=false;
   try{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(L.src,0,0,32,32);const d=x.getImageData(0,0,32,32).data;for(let i=3;i<d.length;i+=4)if(d[i]<250){L._alpha=true;break}}catch(e){}
