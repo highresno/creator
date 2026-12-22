@@ -178,7 +178,7 @@ function ngSwap(g,n,type,child){
   const old={...n,outs:ngOutRefs(g,n),ins:ngInSocks(n).filter(([k])=>k==='in').map(([,k])=>n.inp[k])};
   for(const key of ['group','muted','fold','tidy'])if(key==='group'||!old[key])delete n[key];
   n.type=type;if(child)n.group=child.id;
-  n.values={};n.inp={};n.vin={};delete n.keys;
+  n.values={};n.inp={};n.vin={};delete n.keys;delete n.items;
   for(const p of nodeParams(n)){
     const same=old.values[p.id]!==undefined&&ngSameParam(old,p);
     n.values[p.id]=structuredClone(same?old.values[p.id]:p.default);

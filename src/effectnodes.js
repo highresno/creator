@@ -58,8 +58,10 @@ function ngInstances(){const out=[];const comps=typeof COMPS!=='undefined'?COMPS
 var ngUsers=g=>g?ngGroupUsers(g).length+(g.outputs?0:ngInstances().filter(x=>x.e.values.graph===g.id).length):0;
 // ---------- inputs: one per g.inputs entry; on the layer its value sits at inp.pid ----------
 var ngInput=(g,id)=>g&&g.inputs.find(x=>x.id===id);
-function ngInpParam(inp){const p={...inp.p,type:inp.type,id:inp.pid,ngIn:inp.id,ngName:inp.name,ngSec:inp.sec,ngTip:inp.tip,ngHide:inp.hide,default:inp.def};LABELS['param.'+inp.pid]=inp.name;
-  if(inp.type==='enum')for(const o of p.options||[])LABELS[`enum.${inp.pid}.${o}`]=lbl(`enum.${inp.p.id}.${o}`);return p}
+// what an input's value is like. A dropdown from a Menu Switch has the menu's items as they are now
+var ngInpP=inp=>{const menu=inp.p?.names&&ngMenuLive(inp);return {...inp.p,type:inp.type,...(menu?{options:menu.options,names:menu.names}:{})}};
+function ngInpParam(inp){const p={...ngInpP(inp),type:inp.type,id:inp.pid,ngIn:inp.id,ngName:inp.name,ngSec:inp.sec,ngTip:inp.tip,ngHide:inp.hide,default:inp.def};LABELS['param.'+inp.pid]=inp.name;
+  if(inp.type==='enum'&&!p.names)for(const o of p.options||[])LABELS[`enum.${inp.pid}.${o}`]=lbl(`enum.${inp.p.id}.${o}`);return p}
 function ngExposedParams(e){const g=ngOf(e);return g?g.inputs.map(ngInpParam):[]}
 var ngInVal=(e,inp)=>e&&e.values[inp.pid]!==undefined?e.values[inp.pid]:inp.def;
 // the params of ANY effect instance (Nodes adds its inputs): used by the timeline rows and keys
@@ -75,10 +77,10 @@ function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
     return ngValOf(e,copy,ngNode(copy,'probe').inp.in,d+1);
   }
   if(ngOutKind(g,r)==='image')return ngPicNum(e,g,r);
-  if(ngIsIo(n)){const inp=ngInput(g,ngRef(r)[1]);return inp?ngFlow(ngInVal(e,inp),{...inp.p,type:inp.type}):undefined}
+  if(ngIsIo(n)){const inp=ngInput(g,ngRef(r)[1]);return inp?ngFlow(ngInVal(e,inp),ngInpP(inp)):undefined}
   if(n.type==='reroute')return n.inp.in?ngValOf(e,g,n.inp.in,d+1):undefined;
   const pic=k=>ngConv(n.inp[k]?ngValOf(e,g,n.inp[k],d+1)??0:0,{type:'number'}); // the average of an image input (Average)
-  return NODE_TYPES[n.type]?.value?.(p=>ngVal(e,n,p,g,d+1),ngRef(r)[1],pic)}
+  return NODE_TYPES[n.type]?.value?.(p=>ngVal(e,n,p,g,d+1),ngRef(r)[1],pic,p=>n.vin[p]?ngValOf(e,g,n.vin[p],d+1):n.values[p])}
 // Every value turns into every other through one number (Magnus, the whole rule is in nodevalues.js): 1 = 100 % = white = on.
 // ngFlow = a value as it leaves its field (a dropdown is its index, 100 % is 1), ngConv = what arrives, as value p reads it.
 var ngScale=p=>p.unit==='%'?100:1;
@@ -136,14 +138,14 @@ function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.val
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:g.view?0:BLEND_INDEX[v.blend]||0}});return out}
 RENDERERS.effect_nodes=ngRender;
 // an effect whose picture also depends on the frame (Grain): its own key gets the time. v = its values, when known
-var fxTimed=(type,v)=>{const f=EFFECTS[type]?.timed;return !!f&&(!v||f(v))};
+var fxTimed=(type,v)=>{const f=(EFFECTS[type]||NODE_TYPES[type])?.timed;return !!f&&(!v||f(v))};
 function ngKey(effect){
   const graph=ngExpanded(ngOf(effect),true);
   if(!graph)return '';
   // Editing the layout of the graph does not change its pixels.
   const nodes=graph.nodes.map(({x,y,compact,onlyInput,fold,tidy,closed,keys,...data})=>data);
   const solo=[...kmNgSolo];
-  return [nodes,graph.inputs,ngLayerSig(effect,graph),solo,graph.view,graph.nodes.some(n=>n.type==='scene_time'||fxTimed(n.type))?T:0];
+  return [nodes,graph.inputs,ngLayerSig(effect,graph),solo,graph.view,graph.nodes.some(n=>n.type==='scene_time'||fxTimed(n.type,Object.keys(n.vin).length?null:n.values))?T:0];
 }
 // Only root graphs can be assigned to a clip. A project with just nested
 // groups still needs its first root. Later effects wait for an explicit choice.
@@ -483,7 +485,7 @@ function ngOutKind(g,r,d=0){const [id,s]=ngRef(r),n=ngNode(g,id);if(!n||d>64)ret
   if(n.type==='reroute')return n.inp.in?ngOutKind(g,n.inp.in,d+1):'any';
   // a node that makes a number makes a picture once a picture sits on one of its numbers
   const T2=NODE_TYPES[n.type],kind=T2?.kind?.(g,n,s,d)||'image';
-  return kind.startsWith('value')&&(T2.draw||RENDERERS[n.type])&&nodeParams(n).some(p=>p.type==='number'&&ngImgLink(g,n,p.id,d))?'image':kind}
+  return kind.startsWith('value')&&(T2.draw||RENDERERS[n.type])&&nodeParams(n).some(p=>(p.type==='number'||p.px)&&ngImgLink(g,n,p.id,d))?'image':kind}
 // may a go into b? Everything into everything (Magnus): only a curve and a gradient are not numbers
 var ngNoNumber=k=>['value:curves','value:ramp','value:text','value:file'].includes(k);
 var ngKindFit=(a,b)=>a==='any'||b==='any'||a===b||!ngNoNumber(a)&&!ngNoNumber(b);

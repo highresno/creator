@@ -149,9 +149,10 @@ CONTROLS.curves=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxc');
   const cv2=document.createElement('canvas');cv2.className='fxc-graph';cv2.setAttribute('aria-label',lbl('param.curves'));
   const pts=()=>ctx.get()[ui.ch],selPt=()=>{const p=pts();return ui.sel>=0&&ui.sel<p.length?p[ui.sel]:null};
   const setPt=(i,x,y)=>{const v=fxcClone(ctx.get()),a=v[ui.ch];a[i]=[x,y];return v};
-  const fIn=fxcField('In',()=>selPt()?Math.round(selPt()[0]*255):null,n=>{const p=pts(),i=ui.sel,lo=i>0?p[i-1][0]+.004:0,hi=i<p.length-1?p[i+1][0]-.004:1;ctx.change(setPt(i,clamp(n/255,lo,hi),p[i][1]))},255);
-  const fOut=fxcField('Out',()=>selPt()?Math.round(selPt()[1]*255):null,n=>{const p=pts(),i=ui.sel;ctx.change(setPt(i,p[i][0],n/255))},255);
-  const nums=el('div','fxc-bar fxc-nums');nums.append(fIn.el,fOut.el);wrap.append(bar,cv2,nums);
+  const one=!!ctx.p.single,top=one?1:255,num=x=>one?Math.round(x*1000)/1000:Math.round(x*255); // single = one curve for a number: no channels, no histogram, 0 to 1
+  const fIn=fxcField('In',()=>selPt()?num(selPt()[0]):null,n=>{const p=pts(),i=ui.sel,lo=i>0?p[i-1][0]+.004:0,hi=i<p.length-1?p[i+1][0]-.004:1;ctx.change(setPt(i,clamp(n/top,lo,hi),p[i][1]))},top);
+  const fOut=fxcField('Out',()=>selPt()?num(selPt()[1]):null,n=>{const p=pts(),i=ui.sel;ctx.change(setPt(i,p[i][0],n/top))},top);
+  const nums=el('div','fxc-bar fxc-nums');nums.append(fIn.el,fOut.el);wrap.append(...(one?[]:[bar]),cv2,nums);
   for(const [id,name] of FXC_CH){const b=el('button','fxc-chip fxc-'+id);b.textContent=name;b.dataset.ch=id;b.setAttribute('aria-label',name);
     b.addEventListener('pointerdown',ev=>ev.stopPropagation());b.addEventListener('click',ev=>{ev.stopPropagation();ui.ch=id;ui.sel=-1;draw()});chips.append(b)}
   let ghost=-1; // a point being dragged off (it goes on release)
@@ -159,9 +160,9 @@ CONTROLS.curves=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxc');
   const toPx=(x,y,g)=>[M+x*g.s,M+(1-y)*g.s],fromEv=(ev,g)=>[(ev.clientX-g.r.left-M)/g.s,1-(ev.clientY-g.r.top-M)/g.s];
   function draw(){const dpr=devicePixelRatio||1,W=cv2.clientWidth;if(!W)return;if(cv2.width!==Math.round(W*dpr)){cv2.width=cv2.height=Math.round(W*dpr)}
     const x=cv2.getContext('2d'),s=W-2*M;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,W);
-    const h=fxcHist();if(h){x.fillStyle=fxcCss('--fx-hist');x.beginPath();x.moveTo(M,M+s);for(let i=0;i<256;i++)x.lineTo(M+i/255*s,M+s-h[ui.ch][i]*s*.9);x.lineTo(M+s,M+s);x.fill()}
+    const h=!one&&fxcHist();if(h){x.fillStyle=fxcCss('--fx-hist');x.beginPath();x.moveTo(M,M+s);for(let i=0;i<256;i++)x.lineTo(M+i/255*s,M+s-h[ui.ch][i]*s*.9);x.lineTo(M+s,M+s);x.fill()}
     x.strokeStyle=fxcCss('--fx-grid');x.lineWidth=1;x.beginPath();for(let i=0;i<=4;i++){const q=Math.round(M+i/4*s)+.5;x.moveTo(q,M);x.lineTo(q,M+s);x.moveTo(M,q);x.lineTo(M+s,q)}x.moveTo(M,M+s);x.lineTo(M+s,M);x.stroke();
-    const v=ctx.get();for(const [id] of [...FXC_CH.filter(c=>c[0]!==ui.ch),FXC_CH.find(c=>c[0]===ui.ch)]){const a=v[id].filter((p,i)=>!(id===ui.ch&&i===ghost)),f=fxcSpline(a),act=id===ui.ch;
+    const v=ctx.get();for(const [id] of [...(one?[]:FXC_CH.filter(c=>c[0]!==ui.ch)),FXC_CH.find(c=>c[0]===ui.ch)]){const a=v[id].filter((p,i)=>!(id===ui.ch&&i===ghost)),f=fxcSpline(a),act=id===ui.ch;
       x.strokeStyle=fxcCss('--fx-ch-'+(id==='master'?'m':id));x.globalAlpha=act?1:.35;x.lineWidth=act?1.5:1;x.beginPath();
       for(let i=0;i<=s;i+=1){const yy=clamp(f(i/s),0,1);i?x.lineTo(M+i,M+(1-yy)*s):x.moveTo(M,M+(1-yy)*s)}x.stroke();x.globalAlpha=1;
       if(act)v[id].forEach((p,i)=>{const [px,py]=toPx(p[0],p[1],{s});x.globalAlpha=i===ghost?.3:1;x.fillStyle=i===ui.sel?fxcCss('--accent'):fxcCss('--surface');x.strokeStyle=fxcCss('--fx-ch-'+(id==='master'?'m':id));
@@ -182,7 +183,7 @@ CONTROLS.curves=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxc');
     const i=p.findIndex(q=>{const [a,b]=toPx(q[0],q[1],g);return Math.hypot(a-(ev.clientX-g.r.left),b-(ev.clientY-g.r.top))<=hit});
     const resetCh=()=>{const v=fxcClone(ctx.get());v[ui.ch]=FXC_CURVE_ID()[ui.ch];ui.sel=-1;ctx.change(v);draw()};
     openMenu(ev.clientX,ev.clientY,[{label:'Delete point',disabled:i<0||p.length<=2,action:()=>{const v=fxcClone(ctx.get());v[ui.ch].splice(i,1);ui.sel=-1;ctx.change(v);draw()}},'sep',
-      {label:'Reset channel',kbd:'Backspace',action:resetCh},{label:'Reset all',action:()=>{ui.sel=-1;ctx.change(FXC_CURVE_ID());draw()}}])});
+      {label:one?'Reset curve':'Reset channel',kbd:'Backspace',action:resetCh},...(one?[]:[{label:'Reset all',action:()=>{ui.sel=-1;ctx.change(FXC_CURVE_ID());draw()}}])])});
   cv2.addEventListener('pointerenter',()=>{hoverReset=()=>{const v=fxcClone(ctx.get());v[ui.ch]=FXC_CURVE_ID()[ui.ch];ui.sel=-1;ctx.change(v);draw()}});
   new ResizeObserver(()=>draw()).observe(cv2);
   return {el:wrap,update:draw,wide:true}};
