@@ -75,7 +75,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
 {const has=()=>selSet.size>0;
  const reset=(p,label)=>()=>{if(sel)commitSet(sel,p(sel),label)};
  COMMANDS.push(
-  {id:'layer.sound',name:'Mute sound',aliases:['sound','audio','mute','silence','unmute','volume'],run:()=>tlSoundToggle()},
+  {id:'layer.sound',name:'Mute audio',aliases:['sound','audio','mute','silence','unmute','volume'],run:()=>tlSoundToggle()},
   {id:'layer.duplicate',name:'Duplicate layer',aliases:['copy','clone','duplicate'],run:()=>has()&&layersDuplicate()},
   {id:'layer.split',name:'Split at playhead',aliases:['cut','razor','split','blade'],run:()=>has()&&layersSplit()},
   {id:'layer.trim_start',name:'Trim start to playhead',aliases:['trim','in point','cut'],run:()=>has()&&layersTrim(false)},

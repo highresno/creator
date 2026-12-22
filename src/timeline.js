@@ -116,10 +116,9 @@ function play(on){
 const KORDER=['volume','opacity','anchor','position','scale','rotation'];
 const tlOpen=L=>selSet.has(L); // keyframe rows show only for what is selected (Magnus)
 // an audio clip opens with its Volume row even before it has keys (Magnus); a video's sound shows with A
-const tlRowsOf=L=>L.audioOnly&&!(L.keys&&L.keys.volume&&L.keys.volume.length)?['volume',...kgList(L)]:kgList(L);
 const kgList=L=>L.keys?[...KORDER.filter(g=>L.keys[g]&&L.keys[g].length),...(typeof tlFxKeyed==='function'?tlFxKeyed(L):[])]:[]; // keyed effect values after transform (tlfx.js)
 const onTrack=tr=>layers.filter(L=>L.track===tr);
-let tlCtrlTap={t:0,uid:null,prev:[]};
+
 const tlSelKey=()=>[...selSet].map(L=>L.uid).join();
 const subsOf=tr=>onTrack(tr).filter(tlSoloOn).flatMap(tlRowsFor); // the rows each layer shows (tlrows.js): solo shows them as they were (Magnus 2026-12-21)
 // AE property controls on every property row (Magnus 2026-12-20): stopwatch (animate on/off), then the name, then
@@ -284,17 +283,18 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const ti=el('span','tl-ico tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
     {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-ico tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)
     // type icon before the thumbnail, same icons as the media browser (Magnus)
-    if(L.kind!=='Text')lab.append(th);if(L.audio||L.audioOnly)lab.append(tlSoundBtn(L));lab.append(nn); // (letters are unreadable this small) no sticky label: out of view is out of view (Magnus, like Premiere)
+    if(L.kind!=='Text')lab.append(th);lab.append(nn); // (letters are unreadable this small) no sticky label: out of view is out of view (Magnus, like Premiere)
     if(L.soundOff)bar.classList.add('snd-off');if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
     bar.append(lab);
     if(L.keys){const fs=new Set();for(const g in L.keys)for(const k of L.keys[g])fs.add(k.f);
-      for(const f of fs){if(tlKeyOut(L,f))continue;const d=el('i','tl-key sum'+(f===T?' now':'')+(tlKsel.has(kid(L,'',f))?' on':''));d.dataset.f=f;d.style.left=((f-L.in)*ppf())+'px';bar.append(d)}}
+      for(const f of fs){if(tlKeyOut(L,f))continue;const d=el('i','tl-key sum'+(f===T?' now':''));/* display only (Magnus 2026-12-22): open the rows to move keys */d.dataset.f=f;d.style.left=((f-L.in)*ppf())+'px';bar.append(d)}}
     bar.append(el('i','tl-trim l'),el('i','tl-trim r'));row.append(bar)}
   tracks.append(row);
   let y=top+RH;
   for(const {L,g,inG} of subsOf(tr)){
     if(g.startsWith('grp:')){tlGrpRow(L,g,y,on.length>1,tr);y+=SH;continue} // a group header (tlrows.js)
-    const sn=el('div','tl-name sub'+(inG?' in':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');tlNameParts(st,on.length>1&&L,tlRowParts(L,g,inG));sn.append(tlPropBtns(L,g,st));names.append(sn);
+    const sn=el('div','tl-name sub'+(inG?' in':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');if(g==='volume')st.append(tlSoundBtn(L));tlNameParts(st,on.length>1&&L,tlRowParts(L,g,inG)); // the speaker sits on the Audio row (Magnus)
+    sn.append(tlPropBtns(L,g,st));names.append(sn);
     const sr=el('div','tl-row sub');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
     if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))} // the track colour, faded, on its keyframe rows (Magnus)
     if(g==='volume'&&L.audio&&!L.audioOnly){const w=tlWave(L);w.style.left=fx2px(L.in)+'px';w.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';sr.append(w)}
@@ -345,10 +345,6 @@ tracks.addEventListener('pointerdown',e=>{
   const r0=tracks.getBoundingClientRect(),x0=e.clientX,y0=e.clientY;let box=null,x1=x0,y1=y0;
   // Magnus: a plain drag on a clip or key MOVES it (Premiere); from empty space, or with Ctrl, it draws a box
   const onKey=e.target.closest('.tl-key'),onBar=e.target.closest('.tl-bar');
-  if((e.ctrlKey||e.metaKey)&&onBar&&!onKey){const uid=onBar.dataset.uid,now=performance.now(),L=layers.find(x=>x.uid===uid);
-    if(L&&tlCtrlTap.uid===uid&&now-tlCtrlTap.t<400){const prev=tlCtrlTap.prev;tlCtrlTap={t:0,uid:null};e.preventDefault();
-      const set=prev.includes(L)?prev:[L];selList([...set.filter(x=>x!==L),L]);tlBarTap.t=now;tlCtrlDblOpen(set);return}
-    tlCtrlTap={t:now,uid,prev:[...selSet]}}
   if(!(e.ctrlKey||e.metaKey)&&(onKey||onBar)){
     const mv0=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);
       const sr=e.target.closest('.tl-row.sub'),L=layers.find(x=>x.uid===(onBar||sr).dataset.uid);if(!L)return;
@@ -357,9 +353,7 @@ tracks.addEventListener('pointerdown',e=>{
       tlGrab({p0:[x0,y0],drag:true,dup:e.altKey&&!onKey});tlG&&tlG.move(ev)};
     const up0=()=>{tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);const prevSel=[...selSet];tlClick(e,add);
       if(onKey){const f=+onKey.dataset.f,now=performance.now();if(tlKeyTap.f===f&&now-tlKeyTap.t<400){tlKeyTap={t:0,f:null};setT(f);tlRender(true)}else tlKeyTap={t:now,f}}
-      else if(onBar){const uid=onBar.dataset.uid,now=performance.now();if(tlBarTap.uid===uid&&now-tlBarTap.t<400){const L=layers.find(x=>x.uid===uid),prev=tlBarTap.prev;tlBarTap={t:0,uid:null};
-        if(L){const set=prev.includes(L)?prev:add?[...prev,L]:[L];selList(set.includes(L)?[...set.filter(x=>x!==L),L]:set); // double-click inside a multi-selection keeps it (Magnus)
-          tlDblOpen(set)}}else tlBarTap={t:now,uid,prev:prevSel}}}; // double-click a clip = open/close its keyframe rows; double-click a key = playhead to it (Magnus)
+      else if(onBar)tlBarTap={t:performance.now(),uid:onBar.dataset.uid,prev:prevSel}}; // rows open with U / U U now (Magnus 2026-12-22), not double-click; double-click a key = playhead to it
     tracks.setPointerCapture(e.pointerId);tracks.addEventListener('pointermove',mv0);tracks.addEventListener('pointerup',up0);return}
   tracks.setPointerCapture(e.pointerId);
   const mvh=ev=>{if(!box&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;
@@ -371,7 +365,7 @@ tracks.addEventListener('pointerdown',e=>{
     const R={left:Math.min(x0,x1),right:Math.max(x0,x1),top:Math.min(y0,y1),bottom:Math.max(y0,y1)};box.remove();tlBoxEl=null;
     const hitR=q=>q.right>=R.left&&q.left<=R.right&&q.bottom>=R.top&&q.top<=R.bottom;
     const got=new Set(),ks=new Set();
-    for(const k of tracks.querySelectorAll('.tl-key')){if(!hitR(k.getBoundingClientRect()))continue;
+    for(const k of tracks.querySelectorAll('.tl-key:not(.sum)')){if(!hitR(k.getBoundingClientRect()))continue;
       const bar=k.closest('.tl-bar'),sr=k.closest('.tl-row.sub'),L=layers.find(x=>x.uid===(bar||sr).dataset.uid);if(!L||tlLocked(L))continue;
       ks.add(kid(L,sr?sr.dataset.g:'',+k.dataset.f));got.add(L)} // a key's layer stays selected, so its rows stay open
     for(const b of tracks.querySelectorAll('.tl-bar'))if(hitR(b.getBoundingClientRect())){const L=layers.find(x=>x.uid===b.dataset.uid);if(L&&!tlLocked(L))got.add(L)}
@@ -669,11 +663,11 @@ let tlKeyTap={t:0,f:null};
 // (L.soundOff), for every selected clip when it is one of them. Separate from M (M takes the whole layer out). The muted
 // look (crossed speaker, faded wave) is the same wherever that layer's sound shows. Command: Mute sound (no key).
 function tlSoundBtn(L){const b=el('button','tl-ico tl-snd'+(L.soundOff?' off':''));b.innerHTML=cmdIcon(L.soundOff?'layer.sound_off':'layer.sound');
-  const tip=L.soundOff?'Sound off (click: on)':'Sound on (click: off)';b.dataset.tip=tip;b.setAttribute('aria-label',tip);
+  const tip=L.soundOff?'Audio off (click: on)':'Audio on (click: off)';b.dataset.tip=tip;b.setAttribute('aria-label',tip);
   b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('dblclick',e=>e.stopPropagation());
   b.addEventListener('click',e=>{e.stopPropagation();tlSoundToggle(selSet.has(L)?null:[L])});return b}
-function tlSoundToggle(only){const ls=(only||[...selSet]).filter(L=>(L.audio||L.audioOnly)&&!tlLocked(L));if(!ls.length){if(!only)toast('No sound on the selected clips');return}
-  const to=!ls.every(L=>L.soundOff);pushMulti(ls.map(L=>({L,from:{soundOff:!!L.soundOff},to:{soundOff:to}})),to?'sound off':'sound on');for(const L of ls)L.soundOff=to;dirty=true;tlRender(true)}
+function tlSoundToggle(only){const ls=(only||[...selSet]).filter(L=>(L.audio||L.audioOnly)&&!tlLocked(L));if(!ls.length){if(!only)toast('No audio on the selected clips');return}
+  const to=!ls.every(L=>L.soundOff);pushMulti(ls.map(L=>({L,from:{soundOff:!!L.soundOff},to:{soundOff:to}})),to?'audio off':'audio on');for(const L of ls)L.soundOff=to;dirty=true;tlRender(true)}
 function tlWave(L){const d=el('div','tl-wave'+(L.soundOff?' off':'')),c=el('canvas');
   // bars at a fixed screen spacing from the clip's start, only across the visible part (long clips stay crisp)
   const W=tracks.clientWidth,x0=fx2px(L.in),x1=fx2px(L.out),a=Math.max(0,-x0),b=Math.min(x1-x0,W-x0),wpx=Math.max(1,Math.ceil(b-a));

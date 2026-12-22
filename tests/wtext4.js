@@ -6,7 +6,7 @@
   const R=await pg.evaluate(()=>{const r=__d.txr;return r&&__d.toScr(r.at.x,r.at.y0+(r.at.y1-r.at.y0)*.2)}),z=await pg.evaluate(()=>__d.cam.zoom);console.log(R);const [x,y]=R;await pg.mouse.move(x,y);await sl(100);await pg.mouse.down();await pg.mouse.move(x+t.w*z*.25,y,{steps:5});await pg.mouse.up();await sl(300);
   let e=await pg.evaluate(()=>__d.run('return x.sel').effects[1].values.end);ok('range handle',Math.abs(e-75)<9,e);await pg.keyboard.press('Control+z');await sl(300);e=await pg.evaluate(()=>__d.run('return x.sel').effects[1].values.end);ok('undo handle',e===50,e);
   // timeline: every value as rows
-  const bar=await pg.evaluate(()=>{const r=document.querySelector('.tl-bar').getBoundingClientRect();return [r.left+200,r.top+6]});await pg.keyboard.down('Control');await pg.mouse.dblclick(...bar);await pg.keyboard.up('Control');await sl(500);await shot('rows0');
+  const bar=await pg.evaluate(()=>{const r=document.querySelector('.tl-bar').getBoundingClientRect();return [r.left+200,r.top+6]});await pg.mouse.click(...bar);await sl(150);await pg.keyboard.press('u');await sl(60);await pg.keyboard.press('u');await sl(500);await shot('rows0');
   const g=await pg.evaluate(()=>{const g=[...document.querySelectorAll('.tl-names *')].filter(e=>e.children.length===0&&e.textContent.trim()==='Text').pop().getBoundingClientRect();return [g.left+4,g.top+5]});await pg.mouse.click(...g);await sl(500);await shot('rows');
   await pg.mouse.move(X(.5),Y(.2));await search('actual pixels');await sl(900);await shot('sharp');
   // speed

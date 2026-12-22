@@ -1,0 +1,22 @@
+// summary keys on a clip are display only (Magnus 2026-12-22): a press acts on the clip, they are never selected, box select skips them
+const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const addMedia=require('./_media.js');
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+let fails=0;const ok=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(x!==undefined?' '+JSON.stringify(x):''));if(!c)fails++};
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);
+await addMedia(pg,'Overlay');await sl(600);
+await pg.evaluate(()=>{const L=__d.layers[0];L.keys={opacity:[{f:L.in+20,v:1},{f:L.in+60,v:.5}]};__d.setT(L.in+5)});await sl(400);await pg.mouse.move(800,750);
+const L0=await pg.evaluate(()=>[__d.layers[0].in,__d.layers[0].out]);
+const k=await pg.evaluate(()=>{const e=document.querySelector('.tl-bar .tl-key.sum');const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
+await pg.mouse.move(...k);await pg.mouse.down();await pg.mouse.move(k[0]+60,k[1],{steps:6});await pg.mouse.up();await sl(400);
+const a=await pg.evaluate(()=>({io:[__d.layers[0].in,__d.layers[0].out],keys:__d.layers[0].keys.opacity.map(k=>k.f)}));
+ok('drag on a summary key moves the clip, keys travel with it',a.io[0]!==L0[0]&&a.keys[0]-a.io[0]===20,a);
+ok('no summary key selected',await pg.evaluate(()=>!document.querySelector('.tl-key.on')));
+const k2=await pg.evaluate(()=>{const e=document.querySelector('.tl-bar .tl-key.sum');const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
+await pg.mouse.dblclick(...k2);await sl(700);ok('double-click on the clip opens no rows',await pg.evaluate(()=>!document.querySelector('.tl-name.sub')));
+await pg.keyboard.press('u');await sl(500);const r1=await pg.evaluate(()=>[...document.querySelectorAll('.tl-name.sub')].map(n=>n.dataset.g));ok('U opens the keyed values',r1.join()==='opacity',r1);
+await pg.keyboard.press('u');await sl(500);ok('U again closes',await pg.evaluate(()=>!document.querySelector('.tl-name.sub')));
+await pg.keyboard.press('u');await sl(80);await pg.keyboard.press('u');await sl(500);const r2=await pg.evaluate(()=>[...document.querySelectorAll('.tl-name.sub')].map(n=>n.dataset.g));ok('U U opens every group, closed',r2.length>0&&r2.every(g=>g.startsWith('grp:')),r2);
+await sl(500);await pg.keyboard.press('u');await sl(80);await pg.keyboard.press('u');await sl(500);ok('U U again closes',await pg.evaluate(()=>!document.querySelector('.tl-name.sub')));
+const nm=await pg.evaluate(()=>{const s=[...document.querySelectorAll('.tl-bar .tl-bn span')].find(x=>x.dataset.rn);const r=s.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});await pg.mouse.dblclick(...nm);await sl(400);
+ok('double-click on the clip name renames',await pg.evaluate(()=>!!document.querySelector('.c-rename')));await pg.keyboard.press('Escape');
+console.log(errs.length?errs:'no errors',fails+' failed');await b.close()})();

@@ -1,22 +1,21 @@
-// a clip with sound shows a speaker; click = sound off/on (all selected), crossed + faded wave, undo, command, persists
+// the speaker sits on the clip's Audio row (not on the bar); click = audio off/on (all selected), undo, command Mute audio, persists (Magnus 2026-12-22)
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const addMedia=require('./_media.js');
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
-let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
+let fails=0;const ok=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(x!==undefined?' '+JSON.stringify(x):''));if(!c)fails++};
 await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);
 await addMedia(pg,'Test video');await sl(400);await addMedia(pg,'Overlay');await sl(600);
-const st=()=>pg.evaluate(()=>__d.layers.map(L=>({n:L.name,audio:!!L.audio,off:!!L.soundOff,btn:!!document.querySelector(`.tl-bar[data-uid="${L.uid}"] .tl-snd`)})));
-let s=await st();console.log(JSON.stringify(s));
-ok('speaker only on the clip with sound',s.every(x=>x.btn===x.audio)&&s.some(x=>x.btn));
-const btn=async()=>pg.evaluate(()=>{const r=document.querySelector('.tl-snd').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
-let p=await btn();await pg.mouse.click(...p);await sl(300);s=await st();
-ok('click = sound off',s.find(x=>x.audio).off);
-ok('crossed speaker',await pg.evaluate(()=>document.querySelector('.tl-snd').classList.contains('off')));
-ok('M untouched',await pg.evaluate(()=>__d.layers.every(L=>!L.muted)));
-await pg.mouse.move(800,800);await pg.keyboard.press('Control+z');await sl(300);ok('undo = on again',!(await st()).find(x=>x.audio).off);
-// command over the selected clip
-const bar=await pg.evaluate(()=>{const L=__d.layers.find(L=>L.audio);const r=document.querySelector(`.tl-bar[data-uid="${L.uid}"]`).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
-await pg.mouse.click(...bar);await sl(200);await pg.keyboard.press('Control+Space');await sl(250);await pg.keyboard.type('Mute sound');await sl(300);await pg.keyboard.press('Enter');await sl(400);
-ok('command Mute sound',(await st()).find(x=>x.audio).off);
-await sl(1500);await pg.reload({waitUntil:'networkidle'});await sl(2500);ok('kept after reload',(await st()).find(x=>x.audio)?.off===true);
-const r=await pg.evaluate(()=>{const b=document.querySelector('.tl-snd').closest('.tl-bar').getBoundingClientRect();return [b.x,b.y,Math.min(b.width,500),b.height]});await pg.screenshot({path:'sound.png',clip:{x:r[0]-5,y:r[1]-5,width:r[2]+10,height:r[3]+10}});
+const vid=()=>pg.evaluate(()=>__d.layers.find(L=>L.audio).uid);const uid=await vid();
+const barAt=()=>pg.evaluate(u=>{const r=document.querySelector(`.tl-bar[data-uid="${u}"]`).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]},uid);
+ok('no speaker on any bar',await pg.evaluate(()=>!document.querySelector('.tl-bar .tl-snd')));
+await pg.mouse.click(...await barAt());await sl(300);await pg.keyboard.press('u');await sl(500);
+const row=()=>pg.evaluate(u=>{const n=document.querySelector(`.tl-name.sub[data-uid="${u}"][data-g="volume"]`);return n&&{txt:n.textContent.trim(),snd:!!n.querySelector('.tl-snd')}},uid);
+let r=await row();ok('U opens the Audio row with the speaker',r&&/Audio/.test(r.txt)&&r.snd,r);
+const off=()=>pg.evaluate(u=>!!__d.layers.find(L=>L.uid===u).soundOff,uid);
+const btn=()=>pg.evaluate(u=>{const q=document.querySelector(`.tl-name.sub[data-uid="${u}"] .tl-snd`).getBoundingClientRect();return [q.x+q.width/2,q.y+q.height/2]},uid);
+await pg.mouse.click(...await btn());await sl(300);ok('click = audio off',await off());
+ok('crossed speaker',await pg.evaluate(()=>document.querySelector('.tl-name .tl-snd').classList.contains('off')));
+await pg.mouse.move(800,800);await pg.keyboard.press('Control+z');await sl(300);ok('undo = on again',!(await off()));
+await pg.mouse.click(...await barAt());await sl(200);await pg.keyboard.press('Control+Space');await sl(250);await pg.keyboard.type('Mute audio');await sl(300);await pg.keyboard.press('Enter');await sl(400);
+ok('command Mute audio',await off());
+await sl(1500);await pg.reload({waitUntil:'networkidle'});await sl(2500);ok('kept after reload',await off());
 console.log(errs.length?errs:'no errors',fails+' failed');await b.close()})();
