@@ -52,7 +52,7 @@ function projSource(L){
   mediaSource({kind:ref.kind||'image',url:ref.url||ref.data}).then(source=>{
     if(!source){L.missing=true;toast('Missing media: '+L.name);return}
     upload(L,source.src);
-    if(source.video){L.video=source.video;vidSync()}
+    if(source.video){L.video=source.video;tlVidLate(L,source.video);vidSync()}
     dirty=true;
     tlRender(true);
   });

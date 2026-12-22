@@ -1223,7 +1223,7 @@ addEventListener('drop',e=>{
 const picker=Object.assign(document.createElement('input'),{type:'file',accept:'image/*,video/*'});
 picker.addEventListener('change',()=>{if(picker.files[0])importFile(picker.files[0]);picker.value=''});
 // a file dropped in = one step, with the comp it may have made
-function importLayer(m,add){AppHistory.group('add media',()=>{compEnsure(m);const before=[...layers],sb=[...selSet];const L=add();selSet=new Set([L]);sel=L;pushStruct(before,sb,[],'add media')})}
+function importLayer(m,add){const empty=!layers.length;AppHistory.group('add media',()=>{compEnsure(m);const before=[...layers],sb=[...selSet];const L=add();selSet=new Set([L]);sel=L;pushStruct(before,sb,[],'add media')});if(empty&&typeof tlFit==='function')tlFit()} /* first media in an empty timeline: frame all (Magnus) */
 async function importFile(f){
   const url=URL.createObjectURL(f);
   if(f.type.startsWith('video/')){

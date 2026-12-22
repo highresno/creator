@@ -1,0 +1,13 @@
+const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});
+const errs=[];pg.on('pageerror',e=>errs.push(e.message));let bad=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)bad++};
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);
+const vis=()=>pg.evaluate(()=>{const tl=__ng.ev('tl'),W=__ng.ev('tlW()'),ppf=__ng.ev('ppf()');return {a:tl.f0,b:tl.f0+W/ppf,z:tl.z}});
+await pg.evaluate(()=>{const tl=__ng.ev('tl');tl.z=3;tl.f0=40;tl.fit=false});
+await pg.evaluate(()=>CreateMedia.onNewComp([CreateMedia.list().find(x=>x.name==='Test video').id]));await sl(1500);
+let v=await vis();ok(v.a<=0&&v.b>=250,'empty drop frames 0..250 '+JSON.stringify(v));
+const pic=await pg.evaluate(()=>{const L=__d.layers[0];return L.src===L.video&&L.video.readyState>=2});ok(pic,'real video frame uploaded after load');
+await pg.evaluate(()=>{const tl=__ng.ev('tl');tl.z=3;tl.f0=40;tl.fit=false});
+await pg.evaluate(()=>__ng.ev('tlPlaceMedia')([{m:CreateMedia.item(CreateMedia.list().find(x=>x.name==='Overlay').id),t:1,in:20,out:60}]));await sl(800);
+v=await vis();ok(Math.abs(v.a-40)<1&&v.z===3,'drop into a timeline with content keeps the view');
+ok(!errs.length,'no errors '+errs.join('|'));console.log(bad?bad+' failed':'all ok');await b.close()})();
