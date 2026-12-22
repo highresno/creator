@@ -27,6 +27,12 @@ and the right-click value menu. Transform values (Blend, Opacity, Anchor, Positi
 feature to valueFields or XF_VALS so it shows in every panel at once. Blend mode and Opacity are the first rows of Transform
 (there is no Layer section).
 
+## Finding values in the timeline (src/tlsearch.js)
+Shift+A over the timeline (command `timeline.search_values`) opens the shared `openSearch` popup with every value and effect of
+the selected layers (nothing selected = all layers, plus the layers). A pick opens the row, purple = already open, a new pick
+closes it; Shift+Enter / Shift+click keeps the list open (`stay` on the item). The timeline has no search field of its own.
+Test: `tests/wtlsearch.js`.
+
 ## Sorting a list: one component (rule for every agent)
 
 `sortDrag(ev, o)` in `src/reorder.js` (look: `reorder.css`) is the only way a list is reordered. Never use HTML5 drag for it.

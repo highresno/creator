@@ -117,12 +117,12 @@ cjs=rep(cjs,"  return out.sort((a,b)=>b.score-a.score).slice(0,14);","""  if(fil
     out.push({kind:'media',id:m.id,name:m.name,icon:cmdIcon('media.'+m.type),caption:'Media · '+m.typeLabel+(m.dur?' · '+m.dur:''),run:()=>tlCarry([m.id]),score:sc.s-5})}
   return out.sort((a,b)=>b.score-a.score).slice(0,14);""")
 cjs=rep(cjs,"<span class=\"t\"><b></b><small></small></span>${it.kbd?","<span class=\"t\"><b></b><small></small></span>${it.on?`<span class=\"son\">${ICON.check}</span>`:''}${it.kbd?")
-cjs=rep(cjs,"const b=el('button','si'+(i===srch.i?' hi':'')+(it.disabled?' dis':''));","const b=el('button','si'+(i===srch.i?' hi':'')+(it.disabled?' dis':'')+(it.on?' on':''));")
+cjs=rep(cjs,"const b=el('button','si'+(i===srch.i?' hi':'')+(it.disabled?' dis':''));","const b=el('button','si'+(i===srch.i?' hi':'')+(it.disabled?' dis':'')+(it.on?' on':'')+(it.open?' open':''));")
 cjs=rep(cjs,"if(it.kind==='command'){it.run();return}","if(it.kind==='command'||it.kind==='media'){it.run();return}")
 cjs=rep(cjs,"if(sel&&it&&!it.disabled&&it.kind!=='command')","if(sel&&it&&!it.disabled&&it.kind!=='command'&&it.kind!=='media')")
 ccss+="""
 .si .ico svg{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
-.si.on .ico{color:var(--accent)}
+.si.on .ico,.si.open .ico,.si.open .t b{color:var(--accent)} /* open = already showing (Magnus: chosen is purple text, no check mark) */
 .si .son{display:grid;color:var(--accent)}
 .si .son svg{width:var(--icon);height:var(--icon)}
 """
