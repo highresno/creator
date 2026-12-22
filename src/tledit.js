@@ -46,7 +46,7 @@ function tlSetRange(end){rangeOk();const from={rs:comp.rs,re:comp.re};if(end)com
 // ---------- select ----------
 // the clip at the playhead: on the track under the pointer, else the topmost one
 function tlAtHead(){const at=layers.filter(L=>tlFree(L)&&L.in<=T&&T<L.out),tr=tlPtrTrack();return at.filter(L=>L.track===tr).pop()||at[at.length-1]||null}
-function tlPick(list){tlKsel.clear();selList(list);panelBuild();dirty=true;tlRender(true)}
+function tlPick(list){list=list.filter(Boolean);if(!list.length)return;tlKsel.clear();selList(list);panelBuild();dirty=true;tlRender(true)}
 
 // ---------- copy, cut, paste: whole clips with keys and effects, also into another comp ----------
 var tlClip=null; // the clips as they were when copied
