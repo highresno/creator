@@ -140,6 +140,7 @@ exec(open(os.path.join(HERE,'patch_markers.py')).read())
 exec(open(os.path.join(HERE,'patch_rguides.py')).read())
 exec(open(os.path.join(HERE,'patch_expr.py')).read())
 exec(open(os.path.join(HERE,'patch_text.py')).read())
+exec(open(os.path.join(HERE,'patch_nest.py')).read())
 exec(open(os.path.join(HERE,'patch_cmdneeds.py')).read())
 head=Lf[:Lf.index('<style>')]
 head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>\n<link rel="icon" type="image/svg+xml" href="icon/create-small.svg">')

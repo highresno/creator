@@ -98,7 +98,7 @@ function exGlobals(L,g,f){const E={L,g,f,seed:0,timeless:false,n:0},own=exRef(L,
 
 // ---------- the drawn frame holds the results ----------
 var exSaved=[];
-function exSwapIn(){if(exIn)return;exMemo.clear();exFollowNames();const jobs=[];
+function exSwapIn(){if(exIn)return;exMemo.clear();if(!ncOn)exFollowNames();const jobs=[];
   for(const L of layers)if(L.exp)for(const g in L.exp){if(!exOn(L,g))continue;if(g.startsWith('fx.')&&!fxKInst(L,g))continue;jobs.push([L,g,exVals(L,g)])}
   if(!jobs.length)return;exIn=true;
   for(const [L,g,r] of jobs)exKeysOf(g).forEach((k,i)=>{const f=k.startsWith('fx.')?drvFx(L,k):null,o=f?f.e.values:L,key=f?f.pid:k;exSaved.push([o,key,xlOwn(o,key),o[key]]);o[key]=DRV_PCT[k]?r[i]/100:r[i]})}
