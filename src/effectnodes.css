@@ -44,6 +44,9 @@
 .ng-inn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ng-ins-src{color:var(--text-muted);font-size:var(--text-xs)}
 #nodesHost button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+#nodesHost .slink{color:var(--text-muted)}
+#nodesHost .slink:hover{color:var(--text)}
+#nodesHost .slink.on{color:var(--accent)}
 #nodesHost .dd{font-size:var(--text-sm);font-weight:500}
 .ng-head{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;user-select:none;z-index:1}
 .ahead.ng-hashead{position:relative}
@@ -58,6 +61,7 @@
 .ng-node .prow>.ng-sock.in{left:calc(var(--tl-key,9px) / -2 - var(--hairline))}
 .ng-node .prow.ng-lock .nf,.ng-node .prow.ng-lock .dd{pointer-events:none;opacity:.6}
 .ng-node .prow.ng-off{opacity:.45}
+.ng-node .ng-locked{pointer-events:none;opacity:.6} /* one field of a pair is driven */
 .ng-node .prow.ng-pic .nf{visibility:hidden} /* a picture drives it per pixel: there is no one number to show */
 .ng-links path.val{stroke-width:1;stroke-dasharray:3 2}
 .ng-links path.hot{stroke:var(--accent);stroke-width:3}

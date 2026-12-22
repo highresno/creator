@@ -49,6 +49,7 @@ var NEEDS={
   time:to=>T!==(to==='start'?comp.rs:comp.re)||'Already there',
   timeline:()=>ndShown('timelineHost')||'Timeline is not open',
   media:()=>ndShown('mediaHost')||'Media is not open',
+  binPicked:()=>window.CreateMedia&&CreateMedia.pickedBins().length>0||'No bin selected',
   mediaPicked:()=>ndMedia().length>0||'No media selected',
   unlocked:()=>!tlLocked(sel)||'Track is locked',
   // Effect Nodes
@@ -116,7 +117,7 @@ var CMD_NEEDS={
   'value.copy_value':'value','value.paste_driver':'value valuePaste','value.remove_driver':'value driver','value.select_driven':'value driven',
   'value.expression':'exValue','value.expression_toggle':'exValue expression','value.expression_bake':'exValue expressionOn','value.expression_remove':'exValue expression',
   'name.reset':'name',
-  'media.new_comp':'mediaPicked','media.bins':'media','media.details':'media','media.grid':'media','media.list':'media',
+  'media.new_comp':'mediaPicked','media.delete_bin':'media binPicked','media.bins':'media','media.details':'media','media.grid':'media','media.list':'media',
   'nodes.open_panel':'always','nodes.new_graph':'always','nodes.palette':'graph','nodes.add_':'graph','nodes.arrange':'graph','nodes.select_all':'graph',
   'nodes.rename_graph':'graph','nodes.delete_graph':'graph','nodes.duplicate_graph':'ownGraph','nodes.pin':'graphOrPin','nodes.library_save':'graph','nodes.library_remove':'library',
   'nodes.show':'nodeShow','nodes.pull_out':'nodeNot:in,out,frame','nodes.link_picked':'nodes2','nodes.select_linked':'node','nodes.group':'nodeNot:in,out,inputs',

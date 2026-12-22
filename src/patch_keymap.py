@@ -13,7 +13,7 @@ cjs=rep(cjs,"  body.append(SETTINGS_TABS.find(t=>t.id===settingsTab).body());","
 # contextual search
 cjs=rep(cjs,"function openSearch(filter,x,y){\n  closeMenu();closeSearch();tipHide();","function openSearch(filter,x,y){\n  closeMenu();closeSearch();tipHide();kmSearchOpen(); // the panel under the pointer, before the box covers it")
 cjs=rep(cjs,"function closeSearch(){if(!srch)return;","function closeSearch(){if(!srch)return;kmSearchClose();")
-cjs=rep(cjs,"  return out.sort((a,b)=>b.score-a.score).slice(0,14);\n}\nfunction instFromItem","  return kmSearchPost(out,text);\n}\nfunction instFromItem")
+cjs=rep(cjs,"  return out.sort((a,b)=>b.score-a.score).slice(0,full?Infinity:14);\n}\nfunction instFromItem","  return kmSearchPost(out,full);\n}\nfunction instFromItem")
 cjs=rep(cjs,"      b.addEventListener('click',ev=>runItem(it,ev));","      b.addEventListener('click',ev=>runItem(it,ev));b.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();kmPinToggle(it);update()}); // right-click = pin / unpin in this panel")
 cjs=rep(cjs,"function runItem(it,ev){\n  if(it.disabled){toast(it.disabled);return}","function runItem(it,ev){\n  if(it.disabled){toast(it.disabled);return}\n  kmRecent(it);")
 # one key per action: the layout menu shows Tab for maximize (Alt+Space dropped)

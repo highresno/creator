@@ -20,7 +20,7 @@ function toolList(host,sections,current,onPick,holdCode,at){if(tlistEl){closeToo
         const n=rows.length;rows.push({it,b});b.addEventListener('pointerenter',()=>{hover=n});b.addEventListener('pointerleave',()=>{if(hover===n)hover=-1});
         b.addEventListener('click',ev=>{ev.stopPropagation();pick(n)});col.append(b)}});
     cols.append(col)}
-  const hits=()=>{const v=q.value.trim().toLowerCase();return rows.map(r=>!v||r.it.label.toLowerCase().includes(v)||(r.it.kbd||'').toLowerCase()===v)};
+  const hits=()=>{const v=SearchMatch.norm(q.value);return rows.map(r=>!!SearchMatch.hit(v,r.it.label).s||SearchMatch.norm(r.it.kbd)===v)};
   const paint=()=>{const h=hits();rows.forEach((r,i)=>{r.b.classList.toggle('miss',!h[i]);r.b.classList.toggle('sel',i===sel)})};
   q.addEventListener('input',()=>{const h=hits();sel=q.value.trim()?h.indexOf(true):-1;paint()});
   const step=(dx,dy)=>{const h=hits(),from=sel>=0?sel:Math.max(0,rows.findIndex(r=>r.it.id===current));const me=rows[from].b.getBoundingClientRect();

@@ -41,7 +41,7 @@ Nothing in the UI may look usable and then do nothing. `src/cmdneeds.js` is the 
 - In a menu, write `{cmd:'layer.rename'}` instead of a label and an action: name, key, run and grey come along. A menu row that is not a command sets `disabled` itself.
 - A new command also needs its own icon in `src/gen_cmdicons.js`.
 - `build.py` runs `src/check-commands.py` and stops on a command without a condition or an icon, or with an id that exists twice.
-- Test: `tests/wneeds.js [scene ...]` runs EVERY command in 18 projects (empty, unselected, selected, locked, graph ...). A white one must change something, a grey one must change nothing. New commands are covered by themselves; a new kind of state gets a scene.
+- Test: `tests/wneeds.js [scene ...]` runs EVERY command in 20 projects (empty, unselected, selected, locked, graph ...). A white one must change something, a grey one must change nothing. New commands are covered by themselves; a new kind of state gets a scene.
 
 ## Values: one component (rule for every agent)
 Every value field, in Properties, the timeline value rows and Effect Nodes, is built by `valueFields(ctxs, o)` in
@@ -51,6 +51,18 @@ and the right-click value menu. Transform values (Blend, Opacity, Anchor, Positi
 `XF_VALS`; Properties and the timeline both read it. Never build a value field, a pair or a link button anywhere else: add the
 feature to valueFields or XF_VALS so it shows in every panel at once. Blend mode and Opacity are the first rows of Transform
 (there is no Layer section).
+
+## Searching: one matcher (rule for every agent, src/match.js)
+- Every search field and searchable dropdown matches through `SearchMatch`: `list(text, items, nameOf, aliasesOf)` for a dropdown (best first,
+  exact name on top), `score` where weak hits count too (Ctrl+Space, Shift+A), `norm` for own fields. Never compare search text with
+  `toLowerCase().includes` or `startsWith` yourself.
+- A hit never disappears because the word was typed to its end, and what fits is never cut off by a maximum. Case, extra spaces and word order do not matter.
+- `ngSearchMenu(…, items)`: `items()` returns every row, the menu filters.
+- Media Browser (`parse`): a word finds its text AND what the filter word it is (the start of) finds. The dropdown keeps its line when the word is complete.
+- Test: `tests/wsearch.js` types every word letter by letter. Add a new search field to it.
+
+## Deleting in the Media Browser
+X / Delete, the right-click menu and `media.delete_bin` go through `delSide`. X acts on what was picked last (left column or media). Media in a deleted bin moves up, it is never deleted.
 
 ## Finding values in the timeline (src/tlsearch.js)
 Shift+A over the timeline (command `timeline.search_values`) opens the shared `openSearch` popup with every value and effect of
@@ -113,6 +125,12 @@ Test: `tests/wtlsearch.js`.
 - A picture on a number counts per pixel. A renderer that reads its numbers from pictures sets `render.pics=true` and gets `e.pics` (Map Range); any other effect is drawn at some levels of the value and mixed per pixel (`ngSweep`), so it needs nothing. `spatial:true` on a size in px picks finer levels.
 - On/off, dropdown and colour are one for the whole picture: the average of what is visible (`ngPicNum`, read back once per picture). The panel shows the last one drawn. Average is the same as a node.
 - `free:true` on a param = a linked number is not held to its range (Math, Value, Compare).
+
+### Transform node (src/nodetransform.js, test: `tests/wnodetransform.js`)
+
+- A transform of its own on top of the layer's (Magnus 2026-12-22); never reads or writes the layer. Position 0, 0 = not moved, Anchor 0, 0 = the middle (a pure pivot), in layer pixels. No Blend mode.
+- Several values in one row: give the params the same `row`. The fields come from `NG_XF` = `XF_VALS` of Properties, read and written through `ngXfView`, the link is kept in `n.links`. `one:true` = a picture counts as its average, not per pixel.
+- Nothing is cut: `FX_GROW.effect_nodes` follows the graph and grows the buffer as far as the comp can show (`ngSeenPast`). After a Transform an effect's edge is the end of the buffer (`ngMoved`).
 
 ### Inputs and sections (src/nodesections.js, test: `tests/wnodesections.js`)
 

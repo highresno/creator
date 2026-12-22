@@ -119,7 +119,7 @@ function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.val
       const src=ev(n.inp.in)||(num&&!n.inp.in?ngImgLink(g,n,num)?ev(n.vin[num]):ngFill(name(id+'_num'),ngFillColor(ngVal(e,n,num,g)),w,h):null);
       if(src)r2=masked(src,ngDrawEffect(e,g,n,src,ev,rev,name(n.id),w,h,res,!!mask))}
     busy.delete(r);return memo[r]=r2};
-  let r;try{ngNow={e,g,ev,rev};r=(g.view&&ev(g.view))||ev(outN.id)}finally{ngNow=was}if(!r||r===inT)return inT;
+  let r;try{FXR.layer=FXR.rect;ngNow={e,g,ev,rev};r=(g.view&&ev(g.view))||ev(outN.id)}finally{ngNow=was}if(!r||r===inT)return inT;
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:g.view?0:BLEND_INDEX[v.blend]||0}});return out}
 RENDERERS.effect_nodes=ngRender;
 function ngKey(effect){
@@ -178,9 +178,9 @@ InlineName.kind('frame',{orig:()=>'Frame',get:id=>{const {x}=ngNamed(id,'nodes')
 function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);ngShow()},
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it
-function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',q=>NG.filter(g=>(ngIsRoot(g)||o.pin)&&(!q||g.name.toLowerCase().includes(q))).map(g=>{const n=ngUsers(g);
+function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',()=>NG.filter(g=>ngIsRoot(g)||o.pin).map(g=>{const n=ngUsers(g);
   return {label:g.name,count:n,cur:cur===g,act:()=>o.pick(g),del:()=>ngDeleteGraph(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Save to library',action:()=>ngLibrarySave(g)},{label:g.outputs?'Delete group':'Delete Effect Nodes',action:()=>ngDeleteGraph(g)}])}}).concat(
-    ngLibraryRest().filter(x=>(!x.graphs[0].outputs||o.pin)&&(!q||x.name.toLowerCase().includes(q))).map(x=>({label:x.name,note:'Library',act:()=>o.pick(()=>ngLibraryLoad(x,g=>ngLib('add from library',g))),del:()=>ngLibraryDrop(x),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Remove from library',action:()=>ngLibraryDrop(x)}])}))))}
+    ngLibraryRest().filter(x=>!x.graphs[0].outputs||o.pin).map(x=>({label:x.name,note:'Library',act:()=>o.pick(()=>ngLibraryLoad(x,g=>ngLib('add from library',g))),del:()=>ngLibraryDrop(x),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Remove from library',action:()=>ngLibraryDrop(x)}])}))))}
 function ngDeleteGraph(g){
   if(!g||!NG.includes(g))return false;
   const users=ngInstances().filter(x=>x.e.values.graph===g.id);
@@ -202,10 +202,11 @@ function ngDeleteGraph(g){
   if(ngCur===g.id)ngCur=null;
   ngHeadSig='';dirty=true;panelBuild();ngDraw(true);tlRender(true);return true;
 }
+// items() gives every row; what is typed filters them here (src/match.js)
 function ngSearchMenu(x,y,w,ph,items){closeMenu();document.querySelectorAll('.ngdrop').forEach(b=>b.remove());const box=el('div','menu c-menu ngdrop');box.style.minWidth=Math.max(220,w)+'px';
   const inp=el('input','ngq');inp.spellcheck=false;inp.placeholder='Search';inp.setAttribute('aria-label',ph);const list=el('div','ngl');box.append(inp,list);
   const close=()=>{box.remove();removeEventListener('pointerdown',out,true)};const out=ev=>{if(!box.contains(ev.target))close()};
-  const draw=()=>{list.innerHTML='';for(const it of items(inp.value.trim().toLowerCase())){const b=el('button','mi'+(it.cur?' cur':''));b.innerHTML='<span></span>';b.firstChild.textContent=it.label;
+  const draw=()=>{list.innerHTML='';for(const it of SearchMatch.list(inp.value,items())){const b=el('button','mi'+(it.cur?' cur':''));b.innerHTML='<span></span>';b.firstChild.textContent=it.label;
     if(it.note)b.append(el('span','ng-note',it.note));if(it.count)b.append(ngCountEl(it.count));
     b.addEventListener('click',()=>{close();it.act()});if(it.del){
       b._del=it.del;
@@ -336,20 +337,26 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
       d.append(ngNewSockRow('in'));
     }else for(const [i,k] of T2.ins.entries()){if(i===0){ngTop(k,(T2.inLabel||NODE_IN_LABEL)[k]);continue}const r=el('div','ng-in');r.append(ngSock('in',k,'in'));const lb=(T2.inLabel||NODE_IN_LABEL)[k];if(lb){r.append(n.group?ngNameEl('input',n.group+'/'+k,lb):Object.assign(el('span'),{textContent:lb}))}d.append(r)}
     const child=n.group&&ngById(n.group);let sec=null; // a group's sections fold on the node too
-    for(const p of nodeParams(n)){const lr=n.vin[p.id];
-      const ctx={p,label:p.ngName||lbl('param.'+p.id),get:()=>ngVal(t.e,n,p.id,g)??p.default,base:()=>p.default,
-        set:v=>{if(lr)return;n.values[p.id]=v;ngFieldsRefresh(field);dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
+    const params=nodeParams(n),rowOf=p=>p.row?params.filter(q=>q.row===p.row):[p]; // values that share a row (nodetransform.js)
+    for(const p of params){const own1=rowOf(p);if(own1[0]!==p)continue;const lr=own1.every(q=>n.vin[q.id]),xf=p.row&&ngXfRow(t.e,n,g,p.row);
+      const mk=(q,x)=>{const lr=n.vin[q.id],ctx={p:x?x.p:q,label:x?lbl('param.'+x.p.id):p.ngName||lbl('param.'+q.id),get:x?x.get:()=>ngVal(t.e,n,q.id,g)??q.default,base:x?x.base:()=>q.default,
+        set:v=>{if(lr)return;if(x)x.set(v);else n.values[q.id]=v;ngFieldsRefresh(field);dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
         commit:()=>{if(ctx._f){ngRecord(g,ctx._f,ctx.label);ctx._f=null}ngDraw(true);panelBuild()},
-        change:v=>{if(lr)return;ngEdit(ctx.label,()=>{n.values[p.id]=v})},
-        reset:()=>{if(lr)return;ngEdit('reset '+ctx.label,()=>{n.values[p.id]=structuredClone(p.default)})}};
-      const n0=live.length,kg=ngCanKey(p)&&!lr&&!draft?ngKeyId(g,n,p.id):null;if(kg)KLABEL[kg]=ctx.label;const r=makeRow(ctx.label,p.ngTip||'',[ctx],kg?{kg}:{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');if(p.type==='number'&&ngImgLink(g,n,p.id))r.classList.add('ng-pic');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
+        change:v=>{if(lr)return;ngEdit(ctx.label,()=>{if(x)x.set(v);else n.values[q.id]=v})},
+        reset:()=>{if(lr)return;ngEdit('reset '+ctx.label,()=>{if(x)x.set(x.base());else n.values[q.id]=structuredClone(q.default)})}};return ctx};
+      const ctxs=xf?xf.fields.map(x=>mk(params.find(q=>q.id===x.pid),x)):[mk(p)],ctx=ctxs[0];
+      const n0=live.length,keyOf=q=>ngCanKey(q)&&!n.vin[q.id]&&!draft?ngKeyId(g,n,q.id):null,kgs=own1.map(keyOf),kg=kgs.find(Boolean)||null;own1.forEach((q,i)=>{if(kgs[i])KLABEL[kgs[i]]=q.ngName||lbl('param.'+q.id)});
+      const r=makeRow(xf?lbl('param.'+p.row):ctx.label,p.ngTip||'',ctxs,xf?{kgs:xf.fields.map(x=>kgs[own1.findIndex(q=>q.id===x.pid)]),link:xf.link}:kg?{kg}:{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');if(p.type==='number'&&!p.one&&ngImgLink(g,n,p.id))r.classList.add('ng-pic');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
       const own=n.group&&ngById(n.group)?.inputs.find(x=>x.pid===p.id); // a group's value: its name is the group input's
       if(own){let lab=r.querySelector('.plabel');
         if(lr){const plain=lab.cloneNode(true);plain.inert=false;lab.replaceWith(plain);lab=plain} // linked: the name can be changed, the value can't be dragged
         InlineName.mark(lab.children[1],'input',n.group+'/'+own.id)}
       if(T2.off?.(n).includes(p.id))r.classList.add('ng-off');
-      if(p.type!=='curves'&&p.type!=='ramp')r.append(ngSock('v',p.id,'in val'));
-      r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[...(kg?[{label:'Add keyframe',kbd:'I',disabled:keyAt(null,kg,T),action:()=>keyGroup(null,kg,true)},{label:'Delete keyframe',disabled:!keyAt(null,kg,T),action:()=>keyGroup(null,kg,false)},{label:'Clear keyframes',disabled:!animated(null,kg),action:()=>clearKeys(null,kg)},'sep']:[]),lr?{label:'Unlink',action:()=>ngEdit('unlink',()=>{delete n.vin[p.id]})}:{label:'Expose',action:()=>ngEdit('expose',g2=>ngExpose(g2,n,p))}])});
+      if(xf&&!lr)xf.fields.forEach((x,i)=>{if(n.vin[x.pid]){const c=r.querySelectorAll('.nf')[i];r.classList.add('ng-x');c.inert=true;c.classList.add('ng-locked')}});
+      if(p.type!=='curves'&&p.type!=='ramp')own1.forEach((q,i)=>{const s=ngSock('v',q.id,'in val');if(own1.length>1){s.style.top=(own1.length>2?100*(i+1)/(own1.length+1):28+44*i)+'%';s.title=lbl('param.'+q.id)}r.append(s)});
+      const each=kgs.filter(Boolean),all=(label,fn)=>each.length>1?AppHistory.group(label,()=>each.forEach(fn)):each.forEach(fn);
+      r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[...(kg?[{label:'Add keyframe',kbd:'I',disabled:each.every(k=>keyAt(null,k,T)),action:()=>all('keyframe',k=>keyGroup(null,k,true))},{label:'Delete keyframe',disabled:!each.some(k=>keyAt(null,k,T)),action:()=>all('delete keyframe',k=>keyGroup(null,k,false))},{label:'Clear keyframes',disabled:!each.some(k=>animated(null,k)),action:()=>all('clear keyframes',k=>clearKeys(null,k))},'sep']:[]),
+        ...own1.map(q=>{const of=own1.length>1?' '+lbl('param.'+q.id):'';return n.vin[q.id]?{label:'Unlink'+of,action:()=>ngEdit('unlink',()=>{delete n.vin[q.id]})}:{label:'Expose'+of,action:()=>ngEdit('expose',g2=>ngExpose(g2,n,q))}})])});
       if(child&&p.ngSec){if(sec?.id!==p.ngSec){sec=ngSecOnNode(child,n,p.ngSec);d.append(sec.el)}if(sec.add(r,p,ctx,lr))continue}
       d.append(r)}
     d.addEventListener('contextmenu',ev=>{if(ev.defaultPrevented)return;ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;if(!ngSel.has(n.id)){ngSel=new Set([n.id]);ngDraw(true)}ngNodeMenu(ev.clientX,ev.clientY,n)});
@@ -386,7 +393,8 @@ function ngSideDraw(g){ngInputDetails(g);ngOutsDraw(g);ngSecList(g,x=>{const r=e
 function ngInputDelete(g,id){const old=ngInput(g,id);for(const {node} of ngGroupUsers(g)){delete node.inp[id];delete node.vin[old.pid];delete node.values[old.pid]}for(const node of g.nodes)if(node.onlyInput===id)delete node.onlyInput;g.inputs=g.inputs.filter(x=>x.id!==id);for(const n of g.nodes){for(const k in n.vin)if(ngIsIo(ngRefNode(g,n.vin[k])||{})&&ngRef(n.vin[k])[1]===id)delete n.vin[k];for(const k in n.inp)if(ngIsIo(ngRefNode(g,n.inp[k])||{})&&ngRef(n.inp[k])[1]===id)delete n.inp[k]}}
 // expose a value = a new input (named and ranged after the value) on the Inputs node (a full one if there is one), linked to it
 function ngInputsNode(g,near){let io=g.nodes.find(n=>ngIsIo(n)&&!ngTidyInputs(n))||g.nodes.find(ngIsIo);if(!io)io=ngNewNode(g,'in',(near?near.x:0)-260,near?near.y:0);return io}
-function ngNewInput(g,o){g.iN=(g.iN||0)+1;const inp={id:'i'+g.iN,pid:'i_'+g.id+'_'+g.iN,...o};let nm=inp.name,k=2;while(g.inputs.some(x=>x.name===nm))nm=inp.name+' '+k++;inp.name=nm;g.inputs.push(inp);ngPickedInput=inp.id;return inp}
+function ngNewInput(g,o){if(o.p?.row){o={...o,p:{...o.p}};delete o.p.row} // a field out of a shared row stands alone as an input
+  g.iN=(g.iN||0)+1;const inp={id:'i'+g.iN,pid:'i_'+g.id+'_'+g.iN,...o};let nm=inp.name,k=2;while(g.inputs.some(x=>x.name===nm))nm=inp.name+' '+k++;inp.name=nm;g.inputs.push(inp);ngPickedInput=inp.id;return inp}
 function ngPlaceOutlet(graph,node,kind,key,input,point){
   const view=ngInputView(graph,input,point[0]-112,point[1]-32);
   const map=kind==='v'?node.vin:node.inp;
@@ -599,5 +607,3 @@ function toggleNodeInputs(){
 requestAnimationFrame(function ngLoop(){requestAnimationFrame(ngLoop);if(ngDragging||!ngHost.isConnected||document.body.classList.contains('scrubbing'))return;const a=document.activeElement;if(a&&ngHost.contains(a)&&a.matches('input'))return;ngDraw(false);if(ngPicNew){ngPicNew=false;ngFieldsRefresh()}}); // never rebuild under a drag or typing
 // a value of any effect instance as the keys see it (an input that was never changed reads its default)
 function fxVal(e,pid){if(e.effect==='effect_nodes'&&e.values[pid]===undefined){const g=ngOf(e),inp=g&&g.inputs.find(x=>x.pid===pid);if(inp)return inp.def}return e.values[pid]}
-// how far a graph reaches past the layer: its blur nodes with Transparent edges, added up (the buffer grows by that)
-FX_GROW.effect_nodes=(v,e)=>{const g=ngExpanded(ngOf(e));let x=0,y=0;if(g)for(const n of g.nodes)if(FX_GROW[n.type]){const vals={};for(const p of nodeParams(n)){const top=p.type==='number'&&ngImgLink(g,n,p.id)&&ngPicNum(e,g,n.vin[p.id],'range');vals[p.id]=top?ngConv(top[1],p):ngVal(e,n,p.id,g)}const r=FX_GROW[n.type](vals);x+=r[0];y+=r[1]}return [x,y]};

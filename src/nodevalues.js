@@ -56,7 +56,7 @@ function ngSweep(type,src,values,pics,w,h,key,res,depth=0){
   if(levels.length===1)return draw(hi,key);
   const names=['sw0_'+depth,'sw1_'+depth];let cur=draw(levels[0],names[0]);
   for(let i=1;i<levels.length;i++){const next=draw(levels[i],'sl_'+depth),d=target(i===levels.length-1?key:names[i%2],w,h);
-    pass('ng_step',d,{u_a:cur.tex,u_b:next.tex,u_m:t.tex,u_rect:FXR.rect,u_r:[at(levels[i-1]),at(levels[i]),ngScale(p),sq]});cur=d}
+    pass('ng_step',d,{u_a:cur.tex,u_b:next.tex,u_m:t.tex,u_rect:FXR.layer,u_r:[at(levels[i-1]),at(levels[i]),ngScale(p),sq]});cur=d}
   return cur}
 // the effect node n on src, with whatever pictures sit on its numbers. ev = the picture of a link, rev = its version
 function ngDrawEffect(e,g,n,src,ev,rev,name,w,h,res,masked){
@@ -68,11 +68,13 @@ function ngDrawEffect(e,g,n,src,ev,rev,name,w,h,res,masked){
     if(t||p.id==='amount'&&masked)values[p.id]=p.default;else values[p.id]=ngVal(e,n,p.id,g);
   }
   if(masked)values.amount=100;
-  return ngKept(name,[n.type,values,rev(src),...pics.map(x=>[x.p.id,rev(x.t),FXR.rect])],k=>pics.length&&!render.pics?ngSweep(n.type,src,values,pics,w,h,k,res):
-    render(src,{effect:n.type,values,pics:pics.length?Object.fromEntries(pics.map(x=>[x.p.id,x.t])):null},w,h,k,res))}
+  // after a Transform the picture is no longer the layer's rectangle: an edge is where the buffer ends
+  const rect=ngMoved(g,n)?[0,0,1,1]:FXR.rect,whole=draw=>{const was=FXR.rect;FXR.rect=rect;try{return draw()}finally{FXR.rect=was}};
+  return ngKept(name,[n.type,values,rev(src),...pics.map(x=>[x.p.id,rev(x.t),FXR.rect])],k=>whole(()=>pics.length&&!render.pics?ngSweep(n.type,src,values,pics,w,h,k,res):
+    render(src,{effect:n.type,values,pics:pics.length?Object.fromEntries(pics.map(x=>[x.p.id,x.t])):null},w,h,k,res)))}
 // a layer whose buffer turned out too small or too big for what the pictures in its graphs said: drawn once more
 function ngGrowAgain(L,zoom){if(!L.fxOut||!L.fxGrow||!(L.effects||[]).some(e=>e.effect==='effect_nodes'))return;
-  const g=fxGrowOf((L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect])),m=L.txg||[0,0];if(g[0]+m[0]!==L.fxGrow[0]||g[1]+m[1]!==L.fxGrow[1]){L.fxKey='';runEffects(L,zoom)}}
+  const g=fxGrowOf(L,(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect])),m=L.txg||[0,0];if(g[0]+m[0]!==L.fxGrow[0]||g[1]+m[1]!==L.fxGrow[1]){L.fxKey='';runEffects(L,zoom)}}
 // ---------- Average: a picture in, one number out. For a value that shall not follow the picture pixel by pixel ----------
 NODE_TYPES.average={label:'Average',ins:['in'],inLabel:{in:'Image'},out:true,icon:'nodes.add_average',params:()=>[],kind:()=>'value:number',value:(v,s,pic)=>pic('in')};
 NG_ALIASES.average=['mean','luminance','brightness','statistics','picture to number'];

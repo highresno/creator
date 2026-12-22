@@ -1,6 +1,6 @@
 // A command that can do nothing now is grey (src/cmdneeds.js). In several projects, over each panel, EVERY command is run:
 // a white one must change something, a grey one must change nothing. New commands are covered by themselves.
-// Usage: node wneeds.js [scene ...] (none = all; build with build.py --test, dist/ on port 8766)
+// Usage: node wneeds.js [scene ...] (none = all, a few minutes; build with build.py --test, dist/ on port 8766)
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const SOLID="compNew();lyNew('Solid');",KEYS="setT(20);for(const g of ['position','scale'])keyGroup(sel,g,true);setT(40);";
 const GRAPH="CreateShowEditor('nodes');ngNewOnLayers();ngDraw(true);";
@@ -19,19 +19,21 @@ const SCENES={ // panel under the pointer, how to get there, only = just the com
   locked:['timeline',SOLID+"tlTrkToggle([sel.track],'locked')"],
   nograph:['nodes',"compNew();CreateShowEditor('nodes')",1],
   graph:['nodes',SOLID+GRAPH,1],
+  media:['media',"CreateShowEditor('media')",1],
+  bin:['media',"CreateShowEditor('media');document.getElementById('mediaHost').shadowRoot.querySelector('[data-bin]').click()",1],
   io:['nodes',SOLID+GRAPH+"ngSel=new Set(ngTarget().g.nodes.map(n=>n.id));ngDraw(true)",1],
   node:['nodes',SOLID+GRAPH+"ngEdit('add',g=>{const n=ngNewNode(g,'gaussian_blur',320,0);n.inp.in=g.nodes[0].id;ngSel=new Set([ngNewNode(g,'math',320,200).id]);ngCopy();ngSel=new Set([n.id])})",1],
   nodes:['nodes',SOLID+GRAPH+"ngEdit('add',g=>{const a=ngNewNode(g,'gaussian_blur',320,0),b=ngNewNode(g,'math',320,200),c=ngNewNode(g,'gaussian_blur',620,0);a.inp.in=g.nodes[0].id;ngSel=new Set([a.id,c.id])})",1],
   group:['nodes',SOLID+GRAPH+"ngEdit('add',g=>{const a=ngNewNode(g,'gaussian_blur',320,0);a.inp.in=g.nodes[0].id;ngSel=new Set([a.id])});ngMakeGroup();ngLeave()",1],
 };
-const HOST={timeline:'#timelineHost',viewer:'#viewerHost',properties:'#propsHost',nodes:'#nodesHost'};
+const HOST={media:'#mediaHost',timeline:'#timelineHost',viewer:'#viewerHost',properties:'#propsHost',nodes:'#nodesHost'};
 // grey although the bare function would still flip a setting nobody can see now, or open a list with nothing in it to pick
 const SETTING=/^(view\.(rulers|outlines|pixel_grid|dots|frame|actual)|guide\.|rguide\.|layer\.solo_viewer|text\.tool|media\.|time\.|timeline\.frame|edit\.deselect|(comp\.switch|layer\.parent|km\.marker)$)/;
 // white on purpose: whether it moves anything depends on what is there
 const MAYBE=/^(nodes\.(arrange|link_picked|select_linked|select_all|open_panel)|marker\.select_all|view\.frame|view\.actual|timeline\.frame|tool\.)/;
 const SIG=`(()=>{const q=document.body.cloneNode(true);for(const x of q.querySelectorAll('#toast,#vtoast,#tip,script,style,canvas,video'))x.remove();
   const mb=document.getElementById('mediaHost');
-  return JSON.stringify([__h.state(),q.innerHTML.replace(/ (style|data-mk)="[^"]*"/g,''),mb&&mb.shadowRoot.querySelector('#mb').className,JSON.stringify({...localStorage}),T,!!playing,JSON.stringify(cam),JSON.stringify(tl),
+  return JSON.stringify([__h.state(),q.innerHTML.replace(/ (style|data-mk)="[^"]*"/g,''),mb&&mb.shadowRoot.querySelector('#mb').className,mb&&mb.shadowRoot.querySelector('#side')?.innerHTML,JSON.stringify({...localStorage}),T,!!playing,JSON.stringify(cam),JSON.stringify(tl),
     [...selSet].map(L=>L.uid),sel&&sel.uid,[...ngSel],[...mkSel],[...kmFxSolo],[...kmNgSolo],tlSolo&&[...tlSolo].map(L=>L.uid),JSON.stringify(ngClip),JSON.stringify(drvClip),ngPin,JSON.stringify(S),!!tlG,!!mv,txToolOn,window.__calls,JSON.stringify(anim)])})()`;
 const PAGES=4; // pages at work at the same time; each command that changed something gets a fresh page
 (async()=>{

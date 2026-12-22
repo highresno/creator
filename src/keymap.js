@@ -82,7 +82,7 @@ var KEYMAP=[
   {verb:'Rotate',k:'R',do:{viewer:'Rotate selected layers'}},
   {verb:'Reset',k:'Alt+G',do:{viewer:'Reset position'}},{verb:'Reset',k:'Alt+S',do:{viewer:'Reset scale'}},{verb:'Reset',k:'Alt+R',do:{viewer:'Reset rotation'}},
   {verb:'Reset value',k:'Backspace',do:{viewer:'Reset the comp name under the pointer',timeline:'Reset the value or name under the pointer',properties:'Reset the value or name under the pointer',nodes:'Reset the value or name under the pointer',media:'Reset the name under the pointer'}},
-  {verb:'Delete',k:'X Delete',do:{viewer:'Delete selected layers',timeline:'Delete selected markers, else keys, else clips',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected media'}},
+  {verb:'Delete',k:'X Delete',do:{viewer:'Delete selected layers',timeline:'Delete selected markers, else keys, else clips',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected bins or media'}},
   {verb:'Mute',k:'M',code:'KeyM',mods:'',own:true,cmd:'km.mute',name:'Mute selected',
     do:{viewer:'Mute selected layers',timeline:'Mute selected clips',properties:'Turn selected effects off / on',nodes:'Mute selected nodes'},
     run:{viewer:kmMuteLayers,timeline:kmMuteLayers,properties:kmMuteFx,nodes:kmMuteNodes}},
@@ -166,7 +166,7 @@ function kmSearchPost(out,text){if(!kmPinS)return out.sort((a,b)=>b.score-a.scor
   // one place decides what is grey (cmdneeds.js), also for Recent and Pinned; grey ones sit below everything that can run (Magnus)
   for(const it of [...top,...out]){it.disabled=kmItemWhy(it)||null;if(it.disabled)it.caption=it.km?it.caption+' · '+it.disabled:it.disabled}
   out.sort((a,b)=>b.score-a.score);const all=[...top,...out];
-  return [...all.filter(it=>!it.disabled),...all.filter(it=>it.disabled)].slice(0,14)}
+  const sorted=[...all.filter(it=>!it.disabled),...all.filter(it=>it.disabled)];return text?sorted:sorted.slice(0,14)}
 function kmSearchOpen(){if(drvHover&&!drvHover.elx?.matches(':hover'))drvHover=null; // value commands: the value under the pointer, never one it left
   kmName=InlineName.at(lastPtr[0],lastPtr[1]);kmCtx=kmPanelAt(lastPtr[0],lastPtr[1]);for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx');
   const h={viewer:'viewerHost',timeline:'timelineHost',properties:'propsHost',nodes:'nodesHost',media:'mediaHost'}[kmCtx],a=h&&document.getElementById(h)&&document.getElementById(h).closest('.area');if(a)a.classList.add('km-ctx')}
