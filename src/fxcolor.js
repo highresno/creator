@@ -71,7 +71,7 @@ render_map_range.pics=true; // reads its numbers from pictures itself (nodevalue
 // ---------- the effects (data) ----------
 const FXC_CURVE_ID=()=>({master:[[0,0],[1,1]],r:[[0,0],[1,1]],g:[[0,0],[1,1]],b:[[0,0],[1,1]]});
 const FXC_RAMP_ID=()=>({stops:[{p:0,c:'#000000'},{p:1,c:'#FFFFFF'}]}); // tokens-ok: content (the ramp's own colours)
-const fxcNum=(id,def,o={})=>({id,type:'number',unit:'',default:def,min:-10,lo:0,softMax:1,hardMax:10,curve:'linear',step:0.001,drag:0.004,snap:0.05,decimals:3,...o});
+const fxcNum=(id,def,o={})=>({id,type:'number',unit:'',default:def,min:-10,hardMax:10,step:0.001,drag:0.004,snap:0.05,decimals:3,...o});
 // Standard effects expose the same metadata to Properties, search, nodes and animation.
 function registerEffect(id,definition){
   const {render,grow,...effect}=definition;
@@ -104,9 +104,9 @@ const colorEffects={
   gradient_map:{render:render_gradient_map,version:1,category:'color',kind:'per_pixel',main:null,aliases:['gradient','ramp','color ramp','colour ramp','map','tint','duotone','false color'],
     params:[{id:'ramp',type:'ramp',default:FXC_RAMP_ID()},{id:'ramp_interp',type:'enum',default:'linear',options:['linear','smooth','constant']}]},
   map_range:{render:render_map_range,version:1,category:'color',kind:'per_pixel',main:null,aliases:['range','remap','map','levels','contrast','normalize','fit','clamp','posterize'],
-    params:[...[['from_min',0],['from_max',1],['to_min',0],['to_max',1]].map(([id,def])=>fxcNum(id,def,{min:-10000,hardMax:10000,ruler:false})), // white can become any number
+    params:[...[['from_min',0],['from_max',1],['to_min',0],['to_max',1]].map(([id,def])=>fxcNum(id,def,{min:-10000,hardMax:10000})), // white can become any number
       {id:'mr_interp',type:'enum',default:'linear',options:['linear','stepped','smooth','smoother']},
-      {id:'steps',type:'number',unit:'',default:4,min:1,softMax:16,hardMax:256,curve:'linear',step:1,drag:0.1,snap:1,decimals:0},
+      {id:'steps',type:'number',unit:'',default:4,min:1,hardMax:256,step:1,drag:0.1,snap:1,decimals:0},
       {id:'clamp',type:'bool',default:true}]},
 };
 Object.assign(LABELS,{'effect.curves':'Curves','effect.gradient_map':'Gradient Map','effect.map_range':'Map Range',

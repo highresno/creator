@@ -145,12 +145,12 @@ function ngInputDetails(g){
     const row=el('label','ng-setting',label),field=el('input','ngsel');
     field.type='number';field.step='any';field.value=x.p[k]??'';
     field.onchange=()=>{
-      const v=field.valueAsNumber;
+      const lim=ngInputLimit(g,x),v=clamp(field.valueAsNumber,...lim);
       if(!Number.isFinite(v)|| (k==='min'?v>=x.p.hardMax:v<=x.p.min)){
         field.value=x.p[k];toast('Min must be below Max');return;
       }
       ngEdit('change input range',()=>{
-        ngSeed(g);x.p[k]=v;x.p.lo=x.p.min;x.p.softMax=x.p.hardMax;
+        ngSeed(g);x.p[k]=v;x.p.own=true;
         x.def=clamp(x.def,x.p.min,x.p.hardMax);
       });
     };

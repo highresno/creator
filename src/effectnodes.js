@@ -43,7 +43,12 @@ function ngMigrate(g){for(const n of g.nodes){n.inp=n.inp||{};n.vin=n.vin||{}}g.
     const inp={id:'i'+(++g.iN),pid:'x_'+x.nid+'_'+x.pid,name:x.name,type:p.type,p:{...p},def:n.values[x.pid]};g.inputs.push(inp);n.vin[x.pid]=io.id+':'+inp.id}
   ngMergeInputs(g)}
 // Input (the picture, type 'in') and Inputs (the values, type 'inputs') were two nodes until 2026-12-22: now one, type 'in'
-function ngMergeInputs(g){const to=g.nodes.find(n=>n.type==='in'&&!n.onlyInput),old=new Set(g.nodes.filter(n=>n.type==='inputs'&&!n.onlyInput&&!n.compact).map(n=>n.id));
+// ranges saved before 2026-12-22 carry what drew the old ruler. Both ends equal to it = a Min / Max set by hand; -10..10 = the
+// old range of Map Range
+function ngMigrateRange(p){if(!p||!('softMax' in p))return;
+  if(p.softMax===p.hardMax&&p.lo===p.min)p.own=true;else if(p.min===-10&&p.hardMax===10){p.min=-10000;p.hardMax=10000}
+  for(const k of ['lo','softMax','curve','k','ruler'])delete p[k]}
+function ngMergeInputs(g){g.inputs.forEach(x=>ngMigrateRange(x.p));const to=g.nodes.find(n=>n.type==='in'&&!n.onlyInput),old=new Set(g.nodes.filter(n=>n.type==='inputs'&&!n.onlyInput&&!n.compact).map(n=>n.id));
   if(to&&old.size){for(const n of g.nodes)for(const map of [n.inp,n.vin])for(const k in map){const [id,s]=ngRef(map[k]);if(old.has(id))map[k]=to.id+':'+s}
     g.nodes=g.nodes.filter(n=>!old.has(n.id))}
   for(const n of g.nodes)if(n.type==='inputs')n.type='in'}
@@ -77,6 +82,14 @@ function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
 // Every value turns into every other through one number (Magnus, the whole rule is in nodevalues.js): 1 = 100 % = white = on.
 // ngFlow = a value as it leaves its field (a dropdown is its index, 100 % is 1), ngConv = what arrives, as value p reads it.
 var ngScale=p=>p.unit==='%'?100:1;
+// how far an input's Min / Max can go: the widest range of the values it drives, since past that nothing happens.
+// No end when it drives nothing, a picture, or a number that takes any value (free).
+function ngInputLimit(g,x){let lo=Infinity,hi=-Infinity;const any=[-Infinity,Infinity],refs=new Set(g.nodes.filter(ngIsIo).map(n=>n.id+':'+x.id));
+  for(let more=true;more;){more=false;for(const n of g.nodes)if(n.type==='reroute'&&refs.has(n.inp.in)&&!refs.has(n.id)){refs.add(n.id);more=true}}
+  for(const n of g.nodes){
+    if(n.type!=='reroute'&&Object.values(n.inp||{}).some(r=>refs.has(r)))return any;
+    for(const p of nodeParams(n))if(refs.has(n.vin?.[p.id])){if(p.type!=='number'||p.free)return any;const s=ngScale(x.p)/ngScale(p);lo=Math.min(lo,p.min*s);hi=Math.max(hi,p.hardMax*s)}}
+  return hi<lo?any:[lo,hi]}
 var ngFlow=(v,p)=>p.type==='enum'?Math.max(0,(p.options||[]).indexOf(v)):p.type==='number'?v/ngScale(p):v;
 function ngConv(v,p){
   if(!['number','bool','color','enum'].includes(p.type))return v; // a curve or a gradient is itself

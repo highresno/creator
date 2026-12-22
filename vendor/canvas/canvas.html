@@ -113,12 +113,11 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .subhead{height:26px;display:flex;align-items:flex-end;padding:0 var(--space-2) var(--space-1) 28px;color:var(--text-muted);font-size:var(--text-xs);line-height:14px}
 /* a parameter row: keyframe marker + label + control(s); the same for transform and effects */
 .prow{display:grid;grid-template-columns:minmax(0,1fr) var(--param-w);align-items:center;gap:var(--space-2);height:var(--tile);padding:0 var(--space-2) 0 var(--space-3);
-  border-radius:0;background:var(--surface-raised);transition:background var(--duration-micro) var(--easing-out)} /* square rows (Magnus) */
-.prow:hover{background:var(--surface-overlay)}
+  border-radius:0;border-bottom:var(--hairline) solid var(--border)} /* square rows (Magnus), a hairline apart; the number boxes stand out on them like in the timeline */
+.prow:last-child{border-bottom-color:transparent}
 .pbool{display:flex;justify-content:flex-end}
-.pair{display:grid;grid-template-columns:1fr 18px 1fr;gap:2px;align-items:center} /* middle slot = the link toggle (Scale), kept on every pair so the columns line up */
-.pair>:first-child{grid-column:1}.pair>:last-child{grid-column:3}
-.pair{position:relative}.pair .slink{margin:0;position:absolute;top:50%;transform:translateY(-50%);z-index:2}
+.pair{display:flex;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
+.pair:not(.linked){gap:calc(var(--control-h) + 4px)} /* the room of a link toggle, so the boxes of every pair line up */
 .kf{width:20px;height:20px;display:grid;place-items:center;color:var(--text-muted);opacity:.35;border-radius:var(--radius-key)}
 .kf:hover,.prow:hover .kf{opacity:.9}
 .kf .i{width:12px;height:12px}
@@ -135,7 +134,7 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .plabel .pin .i{width:12px;height:12px}
 /* no 'changed from default' marking (Magnus): labels stay muted, no dot */
 .plabel .dot{display:none}
-.slink{width:var(--control-h);height:var(--control-h);margin-left:auto;display:grid;place-items:center;border:0;background:none;color:var(--text-muted);border-radius:var(--radius-key);cursor:pointer;flex:none}
+.slink{width:var(--control-h);height:var(--control-h);display:grid;place-items:center;border:0;background:none;color:var(--text-muted);border-radius:var(--radius-key);cursor:pointer;flex:none}
 .slink:hover{background:var(--surface-overlay);color:var(--text)}
 .slink.on{color:var(--accent)} /* linked = accent (Magnus) */
 .slink .i{width:14px;height:14px}
@@ -145,13 +144,16 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 /* number: the shared value field (mono, drag sideways, click to type) over a ruler with an accent position mark (Instrument) */
 .nf{position:relative;height:var(--control-h);border-radius:var(--radius-control);border:var(--hairline) solid transparent;cursor:ew-resize;
   display:flex;align-items:flex-start;justify-content:flex-end;gap:3px;padding:3px var(--space-1) 0;font:var(--num-font);line-height:16px;font-variant-numeric:tabular-nums;color:var(--text);
-  background-image:linear-gradient(var(--border-control),var(--border-control)),repeating-linear-gradient(90deg,var(--border-control) 0 1px,transparent 1px 10%);
-  background-repeat:no-repeat;background-position:var(--space-1) calc(100% - 2px),var(--space-1) calc(100% - 2px);background-size:calc(100% - 8px) 1px,calc(100% - 8px) 4px;
+  /* the line, a tick at every tenth from 0 to 100 % (both ends included), a taller one at the middle (Magnus) */
+  background-image:linear-gradient(var(--border-control),var(--border-control)),repeating-linear-gradient(90deg,var(--border-control) 0 1px,transparent 1px calc((100% - 1px) / 10)),linear-gradient(var(--border-control),var(--border-control));
+  background-repeat:no-repeat;background-position:var(--space-1) calc(100% - 2px),var(--space-1) calc(100% - 2px),50% calc(100% - 2px);background-size:calc(100% - 8px) 1px,calc(100% - 8px) 4px,1px 7px;
   transition:background-color var(--duration-micro) var(--easing-out),border-color var(--duration-micro) var(--easing-out)}
 .nf:hover{background-color:var(--surface-overlay)}
-.nf.plain{background-image:none;align-items:center;padding-top:0} /* no ruler: values without a natural range (position, anchor, scale, rotation) */
+.nf.plain{background:var(--surface-raised);align-items:center;padding-top:0;width:max-content;min-width:var(--val-w);max-width:100%;flex:0 0 auto;margin-left:auto} /* a number field: the timeline's value box, at the right; it grows for a long number */
+.pair .nf.plain{margin-left:0;width:auto;min-width:min-content;flex:0 1 var(--val-w)} /* a narrow node or panel: the boxes give way first, never the digits */
+.nf:where(.plain):hover{background-color:var(--surface-overlay)}
 .nf.plain .fill{display:none}
-.nf .fill{position:absolute;left:var(--space-1);bottom:2px;height:7px;max-width:calc(100% - 8px);border-right:2px solid var(--accent);pointer-events:none}
+.nf .fill{position:absolute;left:calc(var(--space-1) + (100% - 10px) * var(--v,0));bottom:2px;height:9px;width:2px;background:var(--accent);pointer-events:none} /* 10px = both sides + its own width: it covers the tick of its value from end to end */
 .nf .val,.nf .unit{position:relative;pointer-events:none}
 .nf .unit{color:var(--text-muted)}
 .nf.drag .val{color:var(--accent)}
@@ -928,7 +930,7 @@ function buildGuideMenu(){
 // Opacity + Colour for all composition guides (Magnus 2026-12-22): the shared value field and the shared colour swatch/picker; remembered in S
 function guideStyleRows(m){LABELS['param.guide_opacity']='Guide opacity';
   const row=(label,ctl)=>{const r=el('div','grow');const t=el('span');t.textContent=label;r.append(t,ctl);m.append(r)};
-  const op={p:{id:'guide_opacity',type:'number',unit:'%',default:100,min:0,softMax:100,hardMax:100,curve:'linear',step:1,drag:0.5,snap:5,decimals:0,ruler:true},label:'Opacity',
+  const op={p:{id:'guide_opacity',type:'number',unit:'%',default:100,min:0,hardMax:100,step:1,drag:0.5,snap:5,decimals:0},label:'Opacity',
     get:()=>S.guideOp??100,base:()=>100,begin:()=>{},set:v=>{S.guideOp=Math.max(0,Math.min(100,v));dirty=true},commit:()=>save(),
     change:v=>{op.set(v);op.commit();vf.update()},reset:()=>op.change(100)};
   const vf=valueFields([op]);vf.update();row('Opacity',vf.el);
@@ -1293,13 +1295,13 @@ const lbl=k=>LABELS[k]??k;
 /* 2. REGISTRY: effects are data. Each param type has ONE control. */
 const SHELL_PARAMS=[ // every effect gets these from the shared effect shell (Magnus: master Mix + blend mode on every effect; Blend mode above Mix, like Blend above Opacity)
   {id:'blend',type:'enum',default:'normal',options:['normal','screen','add','multiply','lighten','darken','overlay','soft_light']},
-  {id:'amount',type:'number',unit:'%',default:100,min:0,softMax:100,hardMax:100,curve:'linear',step:0.1,drag:0.5,snap:5,decimals:0},
+  {id:'amount',type:'number',unit:'%',default:100,min:0,hardMax:100,step:0.1,drag:0.5,snap:5,decimals:0},
 ];
 const EFFECTS={
   gaussian_blur:{version:1,category:'blur',kind:'neighborhood',main:'radius',
     aliases:['blur','gaussian','soften','soft','defocus','smooth','fast box blur','box blur','camera blur','haze'],
     params:[
-      {id:'radius',type:'number',unit:'px',default:10,min:0,softMax:250,hardMax:2000,curve:'log',k:8,step:0.1,drag:0.5,snap:10,decimals:1,spatial:true},
+      {id:'radius',type:'number',unit:'px',default:10,min:0,hardMax:2000,step:0.1,drag:0.5,snap:10,decimals:1,spatial:true},
       {id:'dimensions',type:'enum',default:'both',options:['both','horizontal','vertical']},
       {id:'edges',type:'enum',default:'extend',options:['extend','mirror','transparent']},
       {id:'blur_alpha',type:'bool',default:true},
@@ -1350,8 +1352,11 @@ const ICON={
 };
 const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const loOf=p=>p.lo??p.min;
-const toNorm=(v,p)=>p.curve==='log'?Math.log1p(v/p.k)/Math.log1p(p.softMax/p.k):(v-loOf(p))/(p.softMax-loOf(p));
+// SLIDER OR NUMBER FIELD (Magnus 2026-12-22): decided here from the param's own data, never per value. A slider when both ends
+// are known: a range of at most 256 (0..100 %, 0..1, -60..12 dB), a font axis (axis), or a Min / Max you set yourself (own).
+// Everything else is a number field. A slider is always straight from min to hardMax: halfway is the middle value.
+const isSlider=p=>!p.field&&(!!p.own||!!p.axis||p.hardMax-p.min<=256); // field: too little room (a timeline row)
+const toNorm=(v,p)=>(v-p.min)/(p.hardMax-p.min);
 const fmtNum=(v,p)=>{const r=+v.toFixed(p.decimals);return Number.isInteger(r)?String(r):r.toFixed(p.decimals)};
 const fmtValue=(effect,pid,v)=>{const p=pdef(effect,pid);if(!p)return String(v);
   if(p.type==='number')return fmtNum(v,p)+(p.unit?' '+p.unit:'');
@@ -1530,12 +1535,12 @@ function attachDrag(target,ctx,onClick){
 }
 const CONTROLS={
   number(ctx){
-    const p=ctx.p,f=el('div','nf'+(p.ruler===false?' plain':''));
+    const p=ctx.p,f=el('div','nf'+(isSlider(p)?'':' plain'));
     f.tabIndex=0;f.setAttribute('role','spinbutton');f.setAttribute('aria-label',lbl('param.'+p.id));
     f.innerHTML='<span class="fill"></span><span class="val"></span><span class="unit"></span>';
     const [fill,val,unit]=f.children;unit.textContent=p.unit||'';
     const update=()=>{if(f.classList.contains('editing'))return;const v=ctx.get();
-      val.textContent=fmtNum(v,p);fill.style.width=clamp(toNorm(v,p)*100,0,100)+'%';f.setAttribute('aria-valuenow',v)};
+      val.textContent=fmtNum(v,p);fill.style.setProperty('--v',clamp(toNorm(v,p),0,1));f.setAttribute('aria-valuenow',v)};
     const edit=()=>{
       if(f.classList.contains('editing'))return;
       f.classList.add('editing');const inp=el('input');inp.value=fmtNum(ctx.get(),p);inp.setAttribute('aria-label',lbl('param.'+p.id));
@@ -1675,7 +1680,7 @@ function panelBuild(){
   bar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   panelRefresh();
 }
-// comp settings: plain number fields (no natural range, so no ruler) + frame rate; one undo step per change
+// comp settings: number fields + frame rate; one undo step per change
 function compChanged(){$('compName').textContent=comp.name;$('compInfo').textContent=`${comp.w} × ${comp.h} · ${comp.fps} fps`;if(fitMode)go(fitRect(0,0,comp.w,comp.h),true);dirty=true}
 function compRows(box){
   const cs=()=>({w:comp.w,h:comp.h,fps:comp.fps});
@@ -1683,7 +1688,7 @@ function compRows(box){
     const push=()=>{if(!from)return;const f=from;from=null;pushUndo(comp,f,cs(),label);panelRefresh()};
     return {p,label,get:()=>key==='fps'?String(comp[key]):comp[key],base:()=>base,set,begin:()=>{if(!from)from=cs()},commit:push,
       change:v=>{from=cs();set(v);push()},reset:()=>{from=cs();set(base);push()}}};
-  const num=id=>({id,type:'number',unit:'px',min:16,hardMax:16384,lo:16,softMax:7680,step:1,drag:1,snap:8,decimals:0,ruler:false});
+  const num=id=>({id,type:'number',unit:'px',min:16,hardMax:16384,step:1,drag:1,snap:8,decimals:0});
   const w=cc(num('comp_w'),'comp width','w',3840),hh=cc(num('comp_h'),'comp height','h',2160);
   const fps=cc({id:'fps',type:'enum',default:'25',options:['23.976','24','25','29.97','30','50','59.94','60']},'frame rate','fps','25');
   // no Duration (Magnus): the timeline is endless, Start / End are the comp
@@ -1692,7 +1697,7 @@ function compRows(box){
     makeRow(lbl('param.fps'),lbl('help.fps'),[fps]));
 }
 function showView(uid){P.selected=uid;if(sel)sel.view=uid;fxFocus=true;panelBuild()}
-// transform: AE-like. Number params use the same field as effects; their ruler spans a sensible range (lo..softMax)
+// transform: AE-like. Number params use the same field as effects
 // rotation as AE shows it: whole turns + the degrees left over (-30 = 0x -30, 405 = 1x +45)
 const rotTurns=r=>Math.trunc((+r||0)/360),rotDeg=r=>+((+r||0)-rotTurns(r)*360).toFixed(1);
 // LINK TOGGLE (one shared component, Magnus): a button between the two numbers of a pair; linked = editing one moves the
@@ -1704,37 +1709,32 @@ function linkToggle(pr,L,key,what){
   b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault()});
   b.addEventListener('click',e=>{e.stopPropagation();const from={[key]:!!L[key]};L[key]=!L[key];if(L.ng){upd();return} /* a node: the setter is its own undo step */pushMulti([{L,from,to:{[key]:L[key]}}],(L[key]?'link ':'unlink ')+what);upd();panelRefresh()});
   pr.classList.add('linked');pr.insertBefore(b,pr.children[1]);
-  // Properties: the link sits in the MIDDLE of the empty space between the two numbers (Magnus), wherever their widths put it.
-  // Where the pair is a plain row of boxes (timeline) it simply sits between them. Both follow the same L[key].
-  const place=()=>{upd();const v1=pr.children[0].querySelector('.val'),v2=pr.children[2].querySelector('.val');if(!v1||!v2||!pr.isConnected||getComputedStyle(b).position!=='absolute')return;
-    const a=v1.getBoundingClientRect(),c=v2.getBoundingClientRect(),q=pr.getBoundingClientRect();const z=q.width/pr.offsetWidth||1;b.style.left=(((a.right+c.left)/2-q.left)/z-b.offsetWidth/2)+'px'}; // z: a node is zoomed with its panel
-  live.push(place);if(typeof tlLive!=='undefined')tlLive.push(place);new ResizeObserver(place).observe(pr);requestAnimationFrame(place);return b}
+  live.push(upd);if(typeof tlLive!=='undefined')tlLive.push(upd);return b}
 // which pairs carry a link toggle: key group -> [layer field, what it links]
 const XF_LINK={anchor:['alink','X and Y'],position:['plink','X and Y'],scale:['slink','width and height']};
 // TRANSFORM VALUES: ONE table for Properties and the timeline (Magnus 2026-12-21). Per key group its fields:
-// id, unit, lo, soft max (L), drag per px, Ctrl step, decimals, get, set, default (L), [hard min, hard max, ruler]
-// RULE (Magnus 2026-12-19): the ruler only shows on values with a natural range (opacity). Open-ended values are plain fields.
+// id, unit, drag per px, Ctrl step, decimals, get, set, default (L), [min, max]. Slider or number field: isSlider decides.
 const XF_VALS={
-  opacity:[['opacity','%',0,()=>100,.5,5,0,L=>L.op*100,(L,v)=>L.op=Math.round(v*10)/1000,()=>100,0,100,true]],
-  anchor:[['anchor_x','px',0,L=>L.w,1,10,1,L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.alink?round1(L.ay+v-L.ax):L.ay),L=>L.w/2],
-          ['anchor_y','px',0,L=>L.h,1,10,1,L=>L.ay,(L,v)=>setAnchorKeep(L,L.alink?round1(L.ax+v-L.ay):L.ax,round1(v)),L=>L.h/2]],
-  position:[['position_x','px',0,()=>comp.w,1,10,1,L=>L.px,(L,v)=>{if(L.plink)L.py=round1(L.py+v-L.px);L.px=round1(v)},()=>comp.w/2],
-            ['position_y','px',0,()=>comp.h,1,10,1,L=>L.py,(L,v)=>{if(L.plink)L.px=round1(L.px+v-L.py);L.py=round1(v)},()=>comp.h/2]],
+  opacity:[['opacity','%',.5,5,0,L=>L.op*100,(L,v)=>L.op=Math.round(v*10)/1000,()=>100,0,100]],
+  anchor:[['anchor_x','px',1,10,1,L=>L.ax,(L,v)=>setAnchorKeep(L,round1(v),L.alink?round1(L.ay+v-L.ax):L.ay),L=>L.w/2],
+          ['anchor_y','px',1,10,1,L=>L.ay,(L,v)=>setAnchorKeep(L,L.alink?round1(L.ax+v-L.ay):L.ax,round1(v)),L=>L.h/2]],
+  position:[['position_x','px',1,10,1,L=>L.px,(L,v)=>{if(L.plink)L.py=round1(L.py+v-L.px);L.px=round1(v)},()=>comp.w/2],
+            ['position_y','px',1,10,1,L=>L.py,(L,v)=>{if(L.plink)L.px=round1(L.px+v-L.py);L.py=round1(v)},()=>comp.h/2]],
   // Scale: width and height; linked = changing one scales the other by the same factor
-  scale:[['scale_x','%',0,()=>200,.5,5,1,L=>L.sx*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sx)L.sy*=n/L.sx;L.sx=n},()=>100,-1e4,1e4],
-         ['scale_y','%',0,()=>200,.5,5,1,L=>L.sy*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sy)L.sx*=n/L.sy;L.sy=n},()=>100,-1e4,1e4]],
-  rotation:[['rotation_turns','x',-2,()=>2,.02,1,0,L=>rotTurns(L.rot),(L,v)=>L.rot=round1(Math.round(v)*360+rotDeg(L.rot)),()=>0],
-            ['rotation_deg','°',-180,()=>180,.5,15,1,L=>rotDeg(L.rot),(L,v)=>L.rot=round1(rotTurns(L.rot)*360+v),()=>0]],
-  volume:[['volume','dB',-60,()=>12,.1,1,1,L=>L.vol||0,(L,v)=>L.vol=round1(v),()=>0,-60,12]]};
+  scale:[['scale_x','%',.5,5,1,L=>L.sx*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sx)L.sy*=n/L.sx;L.sx=n},()=>100,-1e4,1e4],
+         ['scale_y','%',.5,5,1,L=>L.sy*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sy)L.sx*=n/L.sy;L.sy=n},()=>100,-1e4,1e4]],
+  rotation:[['rotation_turns','x',.02,1,0,L=>rotTurns(L.rot),(L,v)=>L.rot=round1(Math.round(v)*360+rotDeg(L.rot)),()=>0],
+            ['rotation_deg','°',.5,15,1,L=>rotDeg(L.rot),(L,v)=>L.rot=round1(rotTurns(L.rot)*360+v),()=>0]],
+  volume:[['volume','dB',.1,1,1,L=>L.vol||0,(L,v)=>L.vol=round1(v),()=>0,-60,12]]};
 // a field's schema for a layer: the same p in every panel
-function xfParam(L,d){const [id,unit,lo,soft,drag,snap,decimals,,,base,min=-1e5,hardMax=1e5,ruler=false]=d;
-  return {id,type:'number',unit,lo,min,softMax:soft(L),hardMax,curve:'linear',step:.1,drag,snap,decimals,ruler,default:base(L)}}
+function xfParam(L,d){const [id,unit,drag,snap,decimals,,,base,min=-1e5,hardMax=1e5]=d;
+  return {id,type:'number',unit,min,hardMax,step:.1,drag,snap,decimals,default:base(L)}}
 function transformRows(box){
   const L=sel;
   const tc=(p,label,get,set,base)=>({p,label,get:()=>get(L),base:()=>base(L),
     set:v=>{set(L,v);panelRefresh()},begin:pBegin,commit:()=>pCommit(label),
     change:v=>pChange(label,()=>set(L,v)),reset:()=>pChange('reset '+label,()=>set(L,base(L)))});
-  const xf=g=>XF_VALS[g].map(d=>tc(xfParam(L,d),lbl('param.'+d[0]).toLowerCase(),d[7],d[8],d[9]));
+  const xf=g=>XF_VALS[g].map(d=>tc(xfParam(L,d),lbl('param.'+d[0]).toLowerCase(),d[5],d[6],d[7]));
   const isOp=(...ops)=>()=>!!(mv&&mv.L===L&&ops.includes(mv.op))||(ops.includes('anchor')&&!!(drag&&drag.kind==='anchor'&&drag.L===L));
   const bm=tc({id:'blend',type:'enum',default:'normal',options:LAYER_BLENDS},'blend mode',L=>L.blend,(L,v)=>{L.blend=v;dirty=true},()=>'normal');
   // RULE (Magnus 2026-12-21): no separate Layer block; Blend mode and Opacity are the first rows of Transform

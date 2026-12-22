@@ -86,6 +86,7 @@
   --icon:var(--p-z-16);           /* icon inside a control */
   --tile:var(--p-z-32);           /* icon button: a filled square tile */
   --tile-icon:var(--p-z-18);
+  --val-w:64px;                  /* the box of a number field (Properties, Nodes, timeline) */
   --icon-stroke:1.5;              /* Hugeicons Free 4.5.0, stroke icons */
   --hairline:1px;
 

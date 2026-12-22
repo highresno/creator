@@ -1,5 +1,5 @@
 /* timeline editor */
-#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:2px;--tl-sel-head:28%;--tl-clip-fill:28%;--tl-sel-label:72%;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:45%;--tl-val-w:64px;--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
+#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:2px;--tl-sel-head:28%;--tl-clip-fill:28%;--tl-sel-label:72%;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:45%;--tl-val-w:var(--val-w);--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
 .tl{display:flex;flex-direction:column}
 /* mode corners: bottom-right of the panel the mode belongs to (Magnus 2026-12-21) */
 .modes{position:absolute;right:var(--space-3);bottom:var(--space-3);z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);pointer-events:none}
@@ -252,7 +252,7 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 
 /* one value component (valueFields): a pair in a timeline row is two boxes with the link button between them */
 .tl-pc .pair{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0}
-.tl-pc .pair .slink{position:static;transform:none;width:calc(var(--tl-sub) - 4px);height:calc(var(--tl-sub) - 4px)}
+.tl-pc .pair .slink{width:calc(var(--tl-sub) - 4px);height:calc(var(--tl-sub) - 4px)}
 .tl-pc .pair .slink .i{width:var(--tl-btn-icon);height:var(--tl-btn-icon)}
 .tl-pc .tl-sw-gap{width:var(--tl-btn);flex:none}
 .tl-pc .dd.tl-dd{height:calc(var(--tl-sub) - 4px);min-width:calc(var(--tl-val-w) * 2);font-size:var(--text-xs);margin-left:auto}

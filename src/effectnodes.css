@@ -36,6 +36,7 @@
 .ng-in{position:relative;display:flex;align-items:center;height:var(--stack-row-h);padding:0 var(--space-3);font-size:var(--text-xs);color:var(--text-muted)}
 .ng-sock.in{left:calc(var(--tl-key,9px) / -2);top:50%;transform:translateY(-50%)}
 .ng-node .prow{grid-template-columns:auto minmax(0,1fr);padding:0 var(--space-2)}
+.ng-node .prow:has(>.pair){grid-template-columns:auto minmax(min-content,1fr)}
 .ng-node .prow.ng-x .plabel{color:var(--accent)}
 .ng-side{border-left:var(--hairline) solid var(--border);background:var(--surface);overflow:auto;min-width:0}
 .ng-sh{font-size:var(--text-sm);font-weight:500;color:var(--text);padding:var(--space-2)}

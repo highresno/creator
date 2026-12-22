@@ -7,7 +7,7 @@
 var svgNS='http://www.w3.org/2000/svg';
 // ---------- node types ----------
 var NG_MATH_OPS=['add','subtract','multiply','divide','power','logarithm','sqrt','absolute','exponent','minimum','maximum','less_than','greater_than','sign','round','floor','ceil','fraction','modulo','snap','sine','cosine','tangent'];
-var ngMNum=(id,def)=>({id,type:'number',unit:'',default:def,min:-10000,lo:0,softMax:1,hardMax:10000,curve:'linear',step:0.001,drag:0.004,snap:0.05,decimals:3,ruler:false,free:true}); // free: a number from a link is not held to the range
+var ngMNum=(id,def)=>({id,type:'number',unit:'',default:def,min:-10000,hardMax:10000,step:0.001,drag:0.004,snap:0.05,decimals:3,free:true}); // free: a number from a link is not held to the range
 var NG_MATH_PARAMS=[{id:'math_op',type:'enum',default:'add',options:NG_MATH_OPS},ngMNum('math_a',0.5),ngMNum('math_b',0.5),{id:'math_clamp',type:'bool',default:false}];
 Object.assign(NODE_TYPES,{
   math:{label:'Math',ins:['in'],out:true,params:()=>NG_MATH_PARAMS,inLabel:{in:'Image'},icon:'nodes.add_math',kind:(g,n)=>n.inp.in?'image':'value:number',

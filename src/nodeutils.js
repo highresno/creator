@@ -61,7 +61,7 @@ Object.assign(NODE_TYPES,{
     draw:c=>{const A=c.px('cmp_a'),B=c.px('cmp_b'),op=c.val('cmp_op'),e=c.px('cmp_e',0.001),any=A.t||B.t||e.t;
       return any&&c.keep([op,e.k,A.k,B.k],d=>pass('ng_compare',d,{u_a:(A.t||any).tex,u_b:(B.t||any).tex,u_et:(e.t||any).tex,u_eon:e.t?1:0,u_v:[A.t?1:0,A.v,B.t?1:0,B.v],u_e:e.v,u_op:{i:NG_CMP.indexOf(op)}}))}},
   combine_color:{label:'Combine Color',ins:[],out:true,icon:'nodes.add_combine_color',
-    params:n=>[{id:'cc_mode',type:'enum',default:'rgb',options:['rgb','hsv']},...NG_CH.map((c,i)=>({...ngMNum('cc_'+c.id,0),min:0,hardMax:1,ruler:undefined,free:false,ngName:ngHsvOn(n||{values:{}})?NG_HSV[i]:c.name}))],
+    params:n=>[{id:'cc_mode',type:'enum',default:'rgb',options:['rgb','hsv']},...NG_CH.map((c,i)=>({...ngMNum('cc_'+c.id,0),min:0,hardMax:1,free:false,ngName:ngHsvOn(n||{values:{}})?NG_HSV[i]:c.name}))],
     kind:()=>'value:color',
     value:v=>{const c=['cc_r','cc_g','cc_b'].map(p=>+v(p)||0);return fxcToHex(ngHsvOn(null,v('cc_mode'))?ngHsvRgb(c):c)},
     draw:c=>{const p=['cc_r','cc_g','cc_b'].map(k=>c.px(k)),any=p.find(x=>x.t),hsv=ngHsvOn(null,c.val('cc_mode'))?1:0;
@@ -76,7 +76,7 @@ Object.assign(NODE_TYPES,{
   scene_time:{label:'Scene Time',ins:[],out:false,icon:'nodes.add_scene_time',outs:()=>[{id:'sec',name:'Seconds'},{id:'frame',name:'Frame'}],
     kind:()=>'value:number',value:(v,s)=>s==='frame'?Math.floor(T):T/comp.fps},
   noise:{label:'Noise',ins:[],out:true,icon:'nodes.add_noise',
-    params:()=>[fxcNum('noise_scale',5,{min:0,softMax:20,hardMax:1000,drag:0.03,step:0.01,snap:1,decimals:2}),fxcNum('noise_detail',2,{min:0,softMax:8,hardMax:12,drag:0.02,step:0.01,snap:1,decimals:2}),
+    params:()=>[fxcNum('noise_scale',5,{min:0,hardMax:1000,drag:0.03,step:0.01,snap:1,decimals:2}),fxcNum('noise_detail',2,{min:0,hardMax:12,drag:0.02,step:0.01,snap:1,decimals:2}),
       fxcNum('noise_rough',0.5,{min:0,hardMax:1}),{...ngMNum('noise_w',0),drag:0.01},{...ngMNum('noise_seed',0),step:1,snap:1,drag:0.1,decimals:0}],
     kind:()=>'image',draw:c=>{const x=['noise_scale','noise_detail','noise_rough','noise_w','noise_seed'].map(p=>c.px(p)),v=x.map(p=>p.v),any=x.find(p=>p.t),L=FXR.host;
       const pics=any?{...Object.fromEntries(x.map((p,i)=>['u_p'+i,(p.t||any.t).tex])),u_on:x.slice(0,4).map(p=>p.t?1:0),u_on4:x[4].t?1:0}:{};

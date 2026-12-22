@@ -6,12 +6,12 @@
 // A param with row:'position' shares one row with the others of that row; the fields of the row come from NG_XF.
 var NG_XF={
   opacity:XF_VALS.opacity,
-  anchor:XF_VALS.anchor.map((d,i)=>{const a=i?'ay':'ax',b=i?'ax':'ay',f=[...d];f[8]=(L,v)=>{if(L.alink)L[b]=round1(L[b]+v-L[a]);L[a]=round1(v)};return f}), // no picture to hold still
+  anchor:XF_VALS.anchor.map((d,i)=>{const a=i?'ay':'ax',b=i?'ax':'ay',f=[...d];f[6]=(L,v)=>{if(L.alink)L[b]=round1(L[b]+v-L[a]);L[a]=round1(v)};return f}), // no picture to hold still
   position:XF_VALS.position,scale:XF_VALS.scale,rotation:XF_VALS.rotation};
 var NG_XF_IDS=[['opacity','op','opacity',100],['anchor_x','ax','anchor',1],['anchor_y','ay','anchor',1],['position_x','px','position',1],['position_y','py','position',1],
   ['scale_x','sx','scale',100],['scale_y','sy','scale',100],['rotation','rot','rotation',1]]; // param id, the layer field it stands for, row, factor
 var ngXfParams=()=>NG_XF_IDS.map(([id,,row,k])=>{const d=NG_XF[row].find(d=>d[0]===id)||NG_XF[row][1],p=xfParam({w:comp.w,h:comp.h},d);
-  return {...p,id,row,one:true,default:k,...(k===1?{default:0,lo:-p.softMax}:{}),...(id==='rotation'?{lo:-180,softMax:180}:{})}});
+  return {...p,id,row,one:true,default:k,...(k===1?{default:0}:{})}});
 // the node's values under the names a layer has, so the fields of Properties read and write them. A linked value stays
 function ngXfView(e,n,g){const o={};
   for(const [id,f,,k] of NG_XF_IDS)Object.defineProperty(o,f,{get:()=>ngVal(e,n,id,g)/k,set:v=>{if(!n.vin[id])n.values[id]=+(v*k).toFixed(4)}});
@@ -21,7 +21,7 @@ function ngXfView(e,n,g){const o={};
 function ngXfRow(e,n,g,row){const view=ngXfView(e,n,g),ids=NG_XF_IDS.filter(x=>x[2]===row).map(x=>x[0]),ps=ngXfParams();
   return {view,link:XF_LINK[row]&&[...XF_LINK[row],view],
     fields:NG_XF[row].map((d,i)=>{const id=ids[i]||ids[0],p=ps.find(p=>p.id===id);
-      return {pid:id,p:ids.length===NG_XF[row].length?p:{...xfParam({w:0,h:0},d),default:0},get:()=>d[7](view),set:v=>d[8](view,v),base:()=>ids.length===NG_XF[row].length?p.default:0}})}}
+      return {pid:id,p:ids.length===NG_XF[row].length?p:{...xfParam({w:0,h:0},d),default:0},get:()=>d[5](view),set:v=>d[6](view,v),base:()=>ids.length===NG_XF[row].length?p.default:0}})}}
 // where the node puts a point, from the middle of the layer: [a, b, c, d, x, y]
 function ngXfMat(v){const a=v.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a),sx=v.scale_x/100,sy=v.scale_y/100,m=[c*sx,s*sx,-s*sy,c*sy];
   return [...m,v.anchor_x+v.position_x-m[0]*v.anchor_x-m[2]*v.anchor_y,v.anchor_y+v.position_y-m[1]*v.anchor_x-m[3]*v.anchor_y]}

@@ -14,8 +14,8 @@ function tlFxVals(layer,key){
   const effect=address&&fxKInst(layer,key);
   const param=effect&&fxParams(effect).find(p=>p.id===address.pid);
   if(!param)return [];
-  const lo=param.min??-1e5,hi=param.hardMax??param.softMax??1e5;
+  const lo=param.min??-1e5,hi=param.hardMax??1e5;
   const get=()=>fxVal(effect,param.id);
   const set=(_,value)=>{effect.values[param.id]=clamp(value,lo,hi)};
-  return [[param.id,param.unit||'',get,set,lo,hi,param.drag??0.1,param.snap??1,param]];
+  return [[get,set,param]];
 }
