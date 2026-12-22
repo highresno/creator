@@ -142,6 +142,7 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .prow>.pair>:last-child{grid-column:3}
 .prow>.pair>.slink{grid-column:2;justify-self:center;width:min(100%,var(--control-h))}
 :has(>.prow>.pair)>.prow>.nf.plain{grid-column:4;width:auto;min-width:0;margin-left:0}
+:has(>.prow>.pair)>.prow:has(>.nf.plain)>.plabel{grid-column:1/4} /* one number: its name may use the room of the first box */
 .plabel>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .kf .i{width:12px;height:12px}
 .kf.off{visibility:hidden}
