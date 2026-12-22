@@ -1,5 +1,5 @@
 /* timeline editor */
-#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:1px;--tl-sel-head:10%;--tl-sel-act:60%;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:20%;--tl-val-w:64px;--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
+#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:2px;--tl-sel-head:28%;--tl-clip-fill:28%;--tl-sel-label:72%;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:45%;--tl-val-w:64px;--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
 .tl{display:flex;flex-direction:column}
 /* mode corners: bottom-right of the panel the mode belongs to (Magnus 2026-12-21) */
 .modes{position:absolute;right:var(--space-3);bottom:var(--space-3);z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);pointer-events:none}
@@ -24,7 +24,7 @@
 .tl-name:not(.sub){color:var(--text)}
 .tl-div{position:absolute;left:0;right:0;background:var(--border)}
 .tl-bar{position:absolute;top:calc(3px * var(--tl-z));bottom:calc(3px * var(--tl-z));overflow:visible;display:flex;align-items:center;background:var(--surface-raised);border:var(--hairline) solid var(--border-control);cursor:var(--cur-grab,grab)}
-.tl-bar[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),var(--surface-raised));border-color:color-mix(in srgb,var(--lc) var(--label-edge),var(--surface-raised))}
+.tl-bar[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--tl-clip-fill),var(--surface-raised));border-color:color-mix(in srgb,var(--lc) var(--label-edge),var(--surface-raised))}
 .tl-bn{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:calc(var(--space-2) * var(--tl-z));padding:0 calc(var(--space-1) * var(--tl-z));line-height:1.25;font-size:calc(var(--text-xs) * var(--tl-z));color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none}
 .tl-bn span{overflow:hidden;text-overflow:ellipsis;line-height:1.25} /* relative, so zoomed-in text is never cut (Magnus) */
 .tl-bn .tl-th{width:calc(var(--tl-th) * var(--tl-z));height:calc(var(--tl-th) * var(--tl-z))}
@@ -171,7 +171,7 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 #complabel{display:none}
 .tl-wave{position:absolute;top:var(--hairline);bottom:var(--hairline);background:var(--surface-raised);border:var(--hairline) solid var(--border-control);box-sizing:border-box;overflow:hidden}
 .tl-bn .tl-snd{padding:0;border:0;background:none;cursor:pointer;pointer-events:auto}
-.tl-name .tl-snd{display:inline-grid;vertical-align:middle;margin-right:var(--space-1);padding:0;border:0;background:none;cursor:pointer}
+.tl-name .tl-snd{display:inline-grid;vertical-align:middle;margin-left:var(--space-1);padding:0;border:0;background:none;cursor:pointer}
 .tl-name .tl-snd svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon)}
 .tl-wave.off{opacity:var(--wave-off-opacity)}
 .tl-wave.in.off{opacity:var(--wave-off-opacity)}
@@ -204,9 +204,11 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
   background:repeating-linear-gradient(to right,var(--c) 0 var(--d),transparent var(--d) calc(var(--d) * 2)) top/100% var(--w) no-repeat,repeating-linear-gradient(to right,var(--c) 0 var(--d),transparent var(--d) calc(var(--d) * 2)) bottom/100% var(--w) no-repeat,repeating-linear-gradient(to bottom,var(--c) 0 var(--d),transparent var(--d) calc(var(--d) * 2)) left/var(--w) 100% no-repeat,repeating-linear-gradient(to bottom,var(--c) 0 var(--d),transparent var(--d) calc(var(--d) * 2)) right/var(--w) 100% no-repeat} /* solo is on in this panel (Magnus: must be obvious) */
 /* selection must read at a glance (Magnus): selected clips get a strong accent fill and a 2px accent edge,
    the active one a light edge; their track headers get an accent strip */
-.tl-bar.on{background:color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised));border-color:transparent;outline:var(--tl-sel-w) solid var(--selection);outline-offset:calc(var(--tl-sel-w) * -1);z-index:2}
-.tl-bar.on[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised)));border-color:transparent}
-.tl-bar.on.act{outline-color:color-mix(in srgb,var(--text) var(--tl-sel-act),var(--selection))} /* calmer selection (Magnus 2026-12-22): thin outline, active a softer light */
+/* STRONG selection (Magnus 2026-12-22: "alt for svakt"): a selected clip's own colour turns rich (--tl-sel-label) while unselected clips
+   stay quiet (--tl-clip-fill); 2px accent outline; the active clip's outline is white. Selected clips sit above the dimmed area outside Start/End. */
+.tl-bar.on{background:color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised));border-color:transparent;outline:var(--tl-sel-w) solid var(--selection);outline-offset:calc(var(--tl-sel-w) * -1);z-index:4}
+.tl-bar.on[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--tl-sel-label),var(--surface-raised));border-color:transparent}
+.tl-bar.on.act{outline-color:var(--text)}
 .tl-bar.on .tl-bn{color:var(--text)}
 .tl-name.on:not(.sub){color:var(--text);background:color-mix(in srgb,var(--selection) var(--tl-sel-head),var(--surface-raised));box-sizing:border-box;border-left:var(--tl-sel-w) solid var(--selection)}
 /* trim ends (Magnus, like Premiere): nearing an end with the pointer lights it up smoothly, a bracket + a soft fade inward,

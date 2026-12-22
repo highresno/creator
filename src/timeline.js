@@ -300,7 +300,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
   let y=top+RH;
   for(const {L,g,inG} of subsOf(tr)){
     if(g.startsWith('grp:')){tlGrpRow(L,g,y,on.length>1,tr);y+=SH;continue} // a group header (tlrows.js)
-    const sn=el('div','tl-name sub'+(inG?' in':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');if(g==='volume')st.append(tlSoundBtn(L));tlNameParts(st,on.length>1&&L,tlRowParts(L,g,inG));if(g.startsWith('ng.'))st.prepend(ngKeyMark(g)); // the speaker sits on the Audio row (Magnus)
+    const sn=el('div','tl-name sub'+(inG?' in':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');tlNameParts(st,on.length>1&&L,tlRowParts(L,g,inG));if(g==='volume')st.append(tlSoundBtn(L)); /* speaker AFTER the name so all row names start flush (Magnus 2026-12-22) */if(g.startsWith('ng.'))st.prepend(ngKeyMark(g)); // the speaker sits on the Audio row (Magnus)
     sn.append(tlPropBtns(L,g,st));names.append(sn);
     const sr=el('div','tl-row sub');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
     if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))} // the track colour, faded, on its keyframe rows (Magnus)
