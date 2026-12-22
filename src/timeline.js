@@ -105,7 +105,7 @@ function vidSync(){const fps=comp.fps||25;
 {const ea=evalAll;evalAll=function(){ea();vidSync()}}
 function play(on){
   if(on===undefined)on=!playing;
-  if(!on){if(playing){cancelAnimationFrame(playing.raf);playing=null;vidSync()}return}
+  if(!on){if(playing){cancelAnimationFrame(playing.raf);playing=null;vidSync();panelRefresh()}return}
   rangeOk();const start=performance.now(),t0=T<comp.rs||T>=comp.re?comp.rs:T;setT(t0);
   const step=now=>{const f=t0+Math.floor((now-start)/1000*comp.fps);
     if(f>comp.re){setT(comp.rs);play(false);play(true);return} // loop the comp

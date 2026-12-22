@@ -30,7 +30,7 @@ FX_FS.ng_math=`uniform sampler2D u_t;uniform int u_op;uniform float u_b;uniform 
     if(u_op==14)return floor(a+.5);if(u_op==15)return floor(a);if(u_op==16)return ceil(a);if(u_op==17)return fract(a);if(u_op==18)return b!=0.?a-b*trunc(a/b):0.;
     if(u_op==19)return b!=0.?floor(a/b)*b:a;if(u_op==20)return sin(a);if(u_op==21)return cos(a);return tan(a);}
   void main(){vec4 c=texture(u_t,uv);vec3 d=c.a>0.?toSrgb(clamp(c.rgb/c.a,0.,1.)):vec3(0);vec3 r=vec3(m(d.r,u_b),m(d.g,u_b),m(d.b,u_b));if(u_c==1)r=clamp(r,0.,1.);o=vec4(toLin(max(r,0.))*c.a,c.a);}`;
-function ngMathImg(A,e,g,n,w,h){const d=target('ng_'+g.id+'_'+n.id,w,h);
+function ngMathImg(A,e,g,n,w,h,key){const d=target(key,w,h);
   pass('ng_math',d,{u_t:A.tex,u_op:{i:Math.max(0,NG_MATH_OPS.indexOf(ngVal(e,n,'math_op',g)))},u_b:+ngVal(e,n,'math_b',g)||0,u_c:{i:ngVal(e,n,'math_clamp',g)?1:0}});return d}
 // ---------- layer inputs: another layer as an image, as it sits in the comp (effects + transform) or its source 1:1 ----------
 // same comp time as the frame being rendered (Magnus). The layer still renders unless you turn its eye off.
@@ -83,7 +83,7 @@ function ngLayerImg(e,inp,w,h,key){const O=lyByUid(ngInVal(e,inp)),L=ngHostOf(e)
   const ow=O.w+2*src.g[0],oh=O.h+2*src.g[1],B=[1/ow,0,0,1/oh,src.g[0]/ow,src.g[1]/oh],T2=lyMul(B,lyMul(M,A));
   const d=target(key,w,h);pass('ng_layer',d,{u_t:src.tex,u_tp:src.pre?1:0,u_m0:[T2[0],T2[1],T2[2],T2[3]],u_m1:[T2[4],T2[5],0,0]});return d}
 // what a layer input depends on, for the effect's render key: the other layer's place, source and effects, and this layer's place
-function ngLayerSig(e,g){const ls=g.inputs.filter(x=>x.type==='layer');if(!ls.length)return 0;const L=ngHostOf(e);
+function ngLayerSig(e,g,only){const ls=only?[only]:g.inputs.filter(x=>x.type==='layer');if(!ls.length)return 0;const L=ngHostOf(e);
   return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,x.mode==='source'||!fxRevisions?0:fxRevisions.get(O)]:0]})]}
 // the layer field in Properties: a searchable list of the comp's layers, or drag a clip from the timeline onto it (Magnus)
 CONTROLS.layer=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span></span>${ICON.chev}`;b._ngctx=ctx;b.setAttribute('aria-label',ctx.label||'Layer');

@@ -50,7 +50,7 @@ Object.assign(FX_FS,{
 });
 // one per-pixel pass, then the shared shell (Mix + Blend), like every effect
 function fxcRun(prog,uni,inT,e,w,h,outKey){const amount=(e.values.amount??100)/100;if(amount<=0)return inT;
-  const d=target(outKey+'_px',w,h);pass(prog,d,{u_t:inT.tex,...uni});
+  const d=target('px',w,h);pass(prog,d,{u_t:inT.tex,...uni});
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:d.tex,u_amount:amount,u_blend:{i:BLEND_INDEX[e.values.blend]||0}});return out}
 const render_curves=(inT,e,w,h,k)=>{const c=e.values.curves||{};
   const f={m:fxcSpline(c.master||[]),r:fxcSpline(c.r||[]),g:fxcSpline(c.g||[]),b:fxcSpline(c.b||[])};
@@ -119,15 +119,15 @@ const fxcClone=v=>JSON.parse(JSON.stringify(v));
 function fxcDrag(ev,move,end){ev.preventDefault();ev.stopPropagation();document.body.classList.add('scrubbing');
   const mv=e2=>move(e2),up=e2=>fin(true,e2),fin=(ok,e2)=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);document.body.classList.remove('scrubbing');opCancel=null;end(ok,e2)};
   addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);opCancel=()=>fin(false)}
-// the selected layer's histogram (luma + r, g, b in 256 bins), cached per source
-const fxcHists=new Map();
-function fxcHist(){const L=sel;if(!L||!L.src)return null;const k=L.uid+':'+(L.srcVer||0);if(fxcHists.has(k))return fxcHists.get(k);
+// the selected layer's histogram (luma + r, g, b in 256 bins), kept until the picture changes; at most 5 a second while a video plays
+const fxcHists=new WeakMap();
+function fxcHist(){const L=sel;if(!L||!L.src)return null;const old=fxcHists.get(L),now=performance.now();if(old&&old.src===L.src&&(old.ver===L.srcVer||L.video&&!L.video.paused&&now-old.t<200))return old.h;
   let h=null;try{const c=document.createElement('canvas'),s=Math.min(1,160/Math.max(L.w,L.h));c.width=Math.max(1,Math.round(L.w*s));c.height=Math.max(1,Math.round(L.h*s));
     const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(L.src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data;
     h={master:new Float32Array(256),r:new Float32Array(256),g:new Float32Array(256),b:new Float32Array(256)};
     for(let i=0;i<d.length;i+=4){if(d[i+3]<8)continue;h.r[d[i]]++;h.g[d[i+1]]++;h.b[d[i+2]]++;h.master[Math.round(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])]++}
     for(const a of Object.values(h)){let m=0;for(const v of a)m=Math.max(m,v);for(let i=0;i<256;i++)a[i]=m?Math.sqrt(a[i]/m):0}}catch(e){h=null}
-  if(!L.video)fxcHists.set(k,h);return h}
+  fxcHists.set(L,{src:L.src,ver:L.srcVer,t:now,h});return h}
 const FXC_CH=[['master','RGB'],['r','R'],['g','G'],['b','B']];
 // a small typed number (0–255 for curve points, 0–100 % for stop positions) for the picked point / stop
 function fxcField(label,get,set,max){const w=el('label','fxc-num');const s=el('span');s.textContent=label;const i=el('input');i.spellcheck=false;i.setAttribute('aria-label',label);w.append(s,i);

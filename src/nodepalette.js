@@ -121,6 +121,7 @@ function ngSeed(g){
 function ngInputDetails(g){
   const side=ngIns.parentElement;
   side.querySelector('.ng-details')?.remove();
+  ngDefField=null;
   const x=ngInput(g,ngPickedInput)||g.inputs[0];
   if(!x)return;
   ngPickedInput=x.id;
@@ -133,13 +134,13 @@ function ngInputDetails(g){
     box.append(mode);return;
   }
   const p=ngInpParam(x);
-  const set=v=>{ngSeed(g);x.def=structuredClone(v);dirty=true};
+  const set=v=>{ngSeed(g);x.def=structuredClone(v);ngFieldsRefresh();dirty=true};
   const ctx={p,label:x.name,get:()=>x.def,base:()=>x.p.default,
     begin:()=>{ctx.before=JSON.stringify(g)},set,
     commit:()=>{if(ctx.before)ngRecord(g,ctx.before,'change default');ngDraw(true);panelBuild()},
     change:v=>ngEdit('change default',()=>set(v)),reset:()=>ctx.change(x.p.default)};
   if(CONTROLS[p.type]){
-    const control=CONTROLS[p.type](ctx);control.update();
+    const control=CONTROLS[p.type](ctx);control.update();ngDefField=control.update;
     const row=el('label','ng-setting','Default');row.append(control.el);box.append(row);
   }
   if(x.type!=='number')return;
