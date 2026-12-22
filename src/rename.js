@@ -45,7 +45,7 @@ window.InlineName=(()=>{
     const end=ok=>{if(done)return;done=true;cur=null;removeEventListener('wheel',away,true);removeEventListener('resize',away);
       const v=inp.value.trim();inp.remove();if(ok&&v!==value&&(v||kd.empty)){keep(kd,id,value);kd.set(id,v)}};
     const away=e=>{if(e.target!==inp)end(true)};
-    cur=end;end.inp=inp;
+    cur=end;end.inp=inp;end.at=performance.now();
     inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.isComposing)return;
       if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();end(true)}else if(e.key==='Escape'){e.preventDefault();end(false)}});
     inp.addEventListener('keyup',e=>e.stopPropagation());
@@ -62,11 +62,13 @@ window.InlineName=(()=>{
   // the name under a point, also inside the media browser's shadow roots
   function at(x,y){let el=document.elementFromPoint(x,y);while(el&&el.shadowRoot){const i=el.shadowRoot.elementFromPoint(x,y);if(!i||i===el)break;el=i}
     const n=el&&el.closest('[data-rn]');return n?{el:n,type:split(n.dataset.rn)[0],id:split(n.dataset.rn)[1]}:null}
-  // Backspace over a name. The label of a value row in Properties resets its VALUE, as every other row there
-  function resetAt(x,y){const n=at(x,y);return !!n&&!n.el.closest('.plabel')&&reset(n.type,n.id)}
+  // Backspace over a name. The label of a value row in Properties resets its VALUE, as every other row there (a linked value has nothing to reset, so there it is the name)
+  function resetAt(x,y){const n=at(x,y);return !!n&&!n.el.closest('.prow:not(.ng-lock) .plabel')&&reset(n.type,n.id)}
   const mods=e=>e.ctrlKey||e.metaKey||e.altKey||e.shiftKey;
   addEventListener('pointerdown',e=>{
-    eat=null;if(cur){if(e.composedPath()[0]===cur.inp){e.stopImmediatePropagation();return}cur(true)} // a press outside keeps the name, then does its own thing
+    eat=null;if(cur){if(e.composedPath()[0]===cur.inp){e.stopImmediatePropagation();
+      if(performance.now()-cur.at<DBL){const p=cur.inp;p.addEventListener('mousedown',ev=>{ev.preventDefault();p.select()},{once:true})}return} // where one click already opens the name, the second press of a double-click keeps it all selected
+    cur(true)} // a press outside keeps the name, then does its own thing
     const el=e.button===0&&!mods(e)?nameAt(e):null,k=el?el.dataset.rn:'',now=performance.now();
     if(!k||tap.k!==k||now-tap.t>=DBL||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>SLOP){tap={k,t:now,x:e.clientX,y:e.clientY};return}
     const [type,id]=split(k);tap={k:'',t:0,x:0,y:0};

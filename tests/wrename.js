@@ -58,7 +58,7 @@ nodes:async({pg,sl,add,ok,ren})=>{await add(pg,'Overlay');const b=await pg.locat
   await cmd('effect nodes');await pg.evaluate(()=>CreateShowEditor('nodes'));await sl(900);const G=pg.locator('#props [data-rn^="graph:"]'),H=pg.locator('.ng-head [data-rn^="graph:"]');
   await ren('graph in Properties',G,'Look');ok('graph renamed in both',await G.textContent()==='Look'&&await H.textContent()==='Look');
   await ren('graph in the panel head',H,'Grade');ok('graph renamed again',await G.textContent()==='Grade',await G.textContent());
-  await H.click();await sl(600);ok('one click still opens the list',await pg.locator('.ngdrop').count()===1);await pg.keyboard.press('Escape');
+  await pg.locator('.ng-head .ngsel svg').first().click();await sl(600);ok('the arrow still opens the list',await pg.locator('.ngdrop').count()===1);await pg.keyboard.press('Escape');
   const v=await pg.locator('.ng-view').boundingBox();await cmd('gaussian',v.x+v.width*.5,v.y+50);await pg.locator('.ng-p .plabel').first().click({button:'right'});await sl(200);await pg.locator('.menu .ml',{hasText:'Expose'}).click();await sl(500);
   const inN=()=>pg.locator('#props [data-rn^="input:"]').textContent();
   await ren('input in Properties',pg.locator('#props [data-rn^="input:"]'),'Softness');ok('input renamed',await inN()==='Softness');
