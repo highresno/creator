@@ -1515,7 +1515,7 @@ function runEffects(L,zoom){
   gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   let cur=target('a',w,h),alt='b';
   pass('decode',cur,{u_t:L.tex,u_rect:FXR.rect});
-  FXR.host=L;for(const [i,e] of list.entries()){FXR.root=[w,h,GW,GH,gx,gy,L.srcVer,...parts.slice(0,i)].join('|');const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
+  FXR.host=L;FXR.list=list;for(const [i,e] of list.entries()){FXR.root=[w,h,GW,GH,gx,gy,L.srcVer,...parts.slice(0,i)].join('|');const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
   if(!L.fxBuf||L.fxBuf.w!==w||L.fxBuf.h!==h){freeTarget(L.fxBuf);L.fxBuf=makeTarget(w,h,true,true)}
   pass('encode',L.fxBuf,{u_t:cur.tex});
   gl.bindTexture(gl.TEXTURE_2D,L.fxBuf.tex);gl.generateMipmap(gl.TEXTURE_2D);

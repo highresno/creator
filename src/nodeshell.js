@@ -58,7 +58,7 @@ function ngValueRow(t,g,n,ps,T2,draft){
     InlineName.mark(lab.children[1],...mark)}
   if(T2.off?.(n).includes(p.id))r.classList.add('ng-off');
   if(xf&&!linked)xf.fields.forEach((x,i)=>{if(n.vin[x.pid]){const c=r.querySelectorAll('.nf')[i];r.classList.add('ng-x');c.inert=true;c.classList.add('ng-locked')}});
-  if(p.type!=='curves'&&p.type!=='ramp')ps.forEach((q,i)=>{const s=ngSock('v',q.id,'in val');if(ps.length>1){s.style.top=(ps.length>2?100*(i+1)/(ps.length+1):28+44*i)+'%';s.title=lbl('param.'+q.id)}r.append(s)});
+  ps.forEach((q,i)=>{const s=ngSock('v',q.id,'in val');if(ps.length>1){s.style.top=(ps.length>2?100*(i+1)/(ps.length+1):28+44*i)+'%';s.title=lbl('param.'+q.id)}r.append(s)});
   const each=kgs.filter(Boolean),all=(label,fn)=>each.length>1?AppHistory.group(label,()=>each.forEach(fn)):each.forEach(fn);
   r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[...(kg?[{label:'Add keyframe',kbd:'I',disabled:each.every(k=>keyAt(null,k,T)),action:()=>all('keyframe',k=>keyGroup(null,k,true))},{label:'Delete keyframe',disabled:!each.some(k=>keyAt(null,k,T)),action:()=>all('delete keyframe',k=>keyGroup(null,k,false))},{label:'Clear keyframes',disabled:!each.some(k=>animated(null,k)),action:()=>all('clear keyframes',k=>clearKeys(null,k))},'sep']:[]),
     ...ps.map(q=>{const of=ps.length>1?' '+lbl('param.'+q.id):'';return n.vin[q.id]?{label:'Unlink'+of,action:()=>ngEdit('unlink',()=>{delete n.vin[q.id]})}:{label:'Expose'+of,action:()=>ngEdit('expose',g2=>ngExpose(g2,n,q))}}),...(p.menu?['sep',...p.menu()]:[])])});

@@ -102,7 +102,7 @@ function ngSelectLinked(){
 }
 // Link the picked nodes from left to right: the first output that fits the next node's first free socket (Blender's J)
 var ngInSocks=n=>[...(n.type==='out'?ngGraphOfNode(n)?.outputs?.map(o=>o.id)||['in']:ngSpec(n)?.ins||[]).map(k=>['in',k]),
-  ...nodeParams(n).filter(p=>!['curves','ramp'].includes(p.type)).map(p=>['v',p.id])];
+  ...nodeParams(n).map(p=>['v',p.id])];
 function ngLinkPicked(){
   const g=ngTarget()?.g;if(!g)return;
   if(ngPicked(g).length<2)return toast('Select two or more nodes');
