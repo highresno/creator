@@ -22,16 +22,19 @@ function ngMathVal(op,a,b,c){a=+a||0;b=+b||0;const f={add:a+b,subtract:a-b,multi
   sqrt:a>0?Math.sqrt(a):0,absolute:Math.abs(a),exponent:Math.exp(a),minimum:Math.min(a,b),maximum:Math.max(a,b),less_than:a<b?1:0,greater_than:a>b?1:0,sign:Math.sign(a),
   round:Math.round(a),floor:Math.floor(a),ceil:Math.ceil(a),fraction:a-Math.floor(a),modulo:b?a%b:0,snap:b?Math.floor(a/b)*b:a,sine:Math.sin(a),cosine:Math.cos(a),tangent:Math.tan(a)}[op];
   let v=isFinite(f)?f:0;if(c)v=Math.min(1,Math.max(0,v));return v}
-FX_FS.ng_math=`uniform sampler2D u_t;uniform int u_op;uniform float u_b;uniform int u_c;
+FX_FS.ng_math=`uniform sampler2D u_t;uniform sampler2D u_bt;uniform vec2 u_on;uniform int u_op;uniform float u_a;uniform float u_b;uniform int u_c;
   float m(float a,float b){
     if(u_op==0)return a+b;if(u_op==1)return a-b;if(u_op==2)return a*b;if(u_op==3)return b!=0.?a/b:0.;if(u_op==4)return pow(max(a,0.),b);
     if(u_op==5)return (a>0.&&b>0.&&b!=1.)?log(a)/log(b):0.;if(u_op==6)return a>0.?sqrt(a):0.;if(u_op==7)return abs(a);if(u_op==8)return exp(a);
     if(u_op==9)return min(a,b);if(u_op==10)return max(a,b);if(u_op==11)return a<b?1.:0.;if(u_op==12)return a>b?1.:0.;if(u_op==13)return sign(a);
     if(u_op==14)return floor(a+.5);if(u_op==15)return floor(a);if(u_op==16)return ceil(a);if(u_op==17)return fract(a);if(u_op==18)return b!=0.?a-b*trunc(a/b):0.;
     if(u_op==19)return b!=0.?floor(a/b)*b:a;if(u_op==20)return sin(a);if(u_op==21)return cos(a);return tan(a);}
-  void main(){vec4 c=texture(u_t,uv);vec3 d=c.a>0.?toSrgb(clamp(c.rgb/c.a,0.,1.)):vec3(0);vec3 r=vec3(m(d.r,u_b),m(d.g,u_b),m(d.b,u_b));if(u_c==1)r=clamp(r,0.,1.);o=vec4(toLin(max(r,0.))*c.a,c.a);}`;
-function ngMathImg(A,e,g,n,w,h,key){const d=target(key,w,h);
-  pass('ng_math',d,{u_t:A.tex,u_op:{i:Math.max(0,NG_MATH_OPS.indexOf(ngVal(e,n,'math_op',g)))},u_b:+ngVal(e,n,'math_b',g)||0,u_c:{i:ngVal(e,n,'math_clamp',g)?1:0}});return d}
+  vec3 dv(vec4 c){return c.a>0.?toSrgb(clamp(c.rgb/c.a,0.,1.)):vec3(0);}
+  void main(){vec4 A=texture(u_t,uv),B=texture(u_bt,uv);vec3 d=u_on.x>.5?dv(A):vec3(u_a),b=u_on.y>.5?dv(B):vec3(u_b);float al=u_on.x>.5?A.a:B.a;
+    vec3 r=vec3(m(d.r,b.r),m(d.g,b.g),m(d.b,b.b));if(u_c==1)r=clamp(r,0.,1.);o=vec4(toLin(max(r,0.))*al,al);}`;
+NODE_TYPES.math.draw=c=>{const image=c.img('in'),A=image?{t:image,v:0,k:c.rev(image)}:c.px('math_a'),B=c.px('math_b'),any=A.t||B.t;
+  const op=c.val('math_op'),clip=c.val('math_clamp')?1:0;
+  return any&&c.keep([op,clip,A.k,B.k],d=>pass('ng_math',d,{u_t:(A.t||any).tex,u_bt:(B.t||any).tex,u_on:[A.t?1:0,B.t?1:0],u_op:{i:Math.max(0,NG_MATH_OPS.indexOf(op))},u_a:A.v,u_b:B.v,u_c:{i:clip}}))};
 // ---------- layer inputs: another layer as an image, as it sits in the comp (effects + transform) or its source 1:1 ----------
 // same comp time as the frame being rendered (Magnus). The layer still renders unless you turn its eye off.
 // Only Comp inputs need the other layer's rendered effect chain.
@@ -118,7 +121,7 @@ function ngDownstream(g,n){const out=new Set(),q=[n.id];while(q.length){const id
 function ngCanInsert(g,n){if(!n||['in','out','inputs','frame'].includes(n.type))return false;if(ngRefs(n).length||ngConsumers(g,n.id).length)return false;
   if(n.group)return ngById(n.group)?.outputs.some(o=>ngGroupRoute(n,o.kind));
   return n.type==='reroute'||n.type==='math'||!!(NODE_TYPES[n.type].ins.length&&NODE_TYPES[n.type].out)}
-function ngFits(g,n,L2){const k=ngOutKind(g,L2.from);if(n.group)return !!ngGroupRoute(n,k);if(n.type==='reroute')return true;if(k==='image'||(k==='any'&&L2.kind==='in'))return NODE_TYPES[n.type].ins.length>0;return n.type==='math'&&(k==='value:number'||k==='any')}
+function ngFits(g,n,L2){const k=ngOutKind(g,L2.from);if(n.group)return !!ngGroupRoute(n,k);if(n.type==='reroute')return true;if(k==='image'||(k==='any'&&L2.kind==='in'))return NODE_TYPES[n.type].ins.length>0;return !!NODE_TYPES[n.type].numKey&&(k==='value:number'||k==='any')}
 function ngSegDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
 function ngLinkAt(g,p,n,source){let best=null,bd=28/ngCam.z;for(const L2 of ngLinks){if((source&&source!==L2.from)||L2.to===n.id||ngRef(L2.from)[0]===n.id||!ngFits(g,n,L2))continue;
   for(let i=1;i<L2.pts.length;i++){const d=ngSegDist(p,L2.pts[i-1],L2.pts[i]);if(d<bd){bd=d;best=L2}}}return best}
@@ -130,7 +133,7 @@ function ngInsert(g,n,L2,source){const to=ngNode(g,L2.to);if(!to)return;const k=
   const field=source?(Object.values(n.inp).includes(source)?'inp':'vin'):
     route?.field||(numeric&&n.type!=='reroute'?'vin':'inp');
   const key=source?Object.keys(n[field]).find(id=>n[field][id]===source):
-    route?.key||(field==='vin'?'math_a':ngSpec(n).ins[0]);
+    route?.key||(field==='vin'?ngSpec(n).numKey||'math_a':ngSpec(n).ins[0]);
   const ref=source?ngBranchOutput(g,n,source):route?.ref||n.id;
   if(!key||!ref)return;
   n[field][key]=L2.from;

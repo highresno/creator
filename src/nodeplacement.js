@@ -37,7 +37,7 @@ function ngBranchOutput(g,n,source){
     const port=ngById(n.group)?.outputs.find(p=>p.kind===kind);
     return port&&n.id+':'+port.id;
   }
-  return ngSpec(n).out&&ngOutKind(g,n.id)===kind?n.id:null;
+  return ngOutRefs(g,n).find(ref=>ngKindFit(ngOutKind(g,ref),kind))||null;
 }
 // Shift bypasses only the stream passing through the node. Parameter drivers
 // stay with the node. Never guess between two image inputs or two outputs.

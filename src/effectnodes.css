@@ -131,3 +131,7 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
 .ng-node.fold .ng-sock.in{left:calc(var(--tl-key,9px) / -2)}
 .ng-outs{flex:none;max-height:30%;overflow:auto}
 .ng-side [hidden]{display:none}
+/* the node shown in the viewer */
+.ng-eye{display:grid;place-items:center;width:16px;height:16px;margin-left:auto;padding:0;border:0;background:none;color:var(--accent);cursor:pointer}
+.ng-eye svg{width:14px;height:14px}
+.ng-node.shown{border-color:var(--accent)}

@@ -30,6 +30,7 @@ cjs=rep(cjs,"timeline:document.getElementById('timelineHost')}","timeline:docume
 # Supply context-specific results to the existing command palette.
 cjs = append_canvas_script(cjs, 'nodegroups.js')
 cjs = append_canvas_script(cjs, 'nodepalette.js')
+cjs = append_canvas_script(cjs, 'nodeutils.js')
 cjs=rep(cjs,"srch.items=searchItems(inp.value,filter)","srch.items=typeof filter==='function'?filter(inp.value):searchItems(inp.value,filter)")
 
 cjs = append_canvas_script(cjs, 'nodeedit.js')

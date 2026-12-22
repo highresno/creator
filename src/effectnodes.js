@@ -64,8 +64,15 @@ function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
   if(n.type==='inputs'){const inp=ngInput(g,ngRef(r)[1]);return inp&&inp.type!=='layer'?ngInVal(e,inp):undefined}
   if(n.type==='reroute')return n.inp.in?ngValOf(e,g,n.inp.in,d+1):undefined;
   if(n.type==='math'&&!n.inp.in)return ngMathVal(ngVal(e,n,'math_op',g,d+1),ngVal(e,n,'math_a',g,d+1),ngVal(e,n,'math_b',g,d+1),ngVal(e,n,'math_clamp',g,d+1));
+  const T2=NODE_TYPES[n.type];if(T2.value&&ngOutKind(g,r).startsWith('value'))return T2.value(p=>ngVal(e,n,p,g,d+1),ngRef(r)[1]);
   return undefined}
-function ngVal(e,n,pid,g,d=0){const r=n&&n.vin&&n.vin[pid];if(r){const v=ngValOf(e,g||ngOf(e)||ngGraphOfNode(n),r,d);if(v!==undefined)return v}return n.values[pid]}
+// number, on/off and colour turn into each other (Blender: on = above 0, a colour's number is its brightness)
+function ngConv(v,p){const is=typeof v;
+  if(p.type==='number'&&is!=='number')return is==='boolean'?+v:fxcHex(v).reduce((a,c,i)=>a+c*[.2126,.7152,.0722][i],0);
+  if(p.type==='bool'&&is!=='boolean')return ngConv(v,{type:'number'})>0;
+  if(p.type==='color'&&is!=='string')return fxcToHex([+v,+v,+v]);
+  return p.type==='enum'&&p.options&&!p.options.includes(v)?undefined:v}
+function ngVal(e,n,pid,g,d=0){const r=n&&n.vin&&n.vin[pid];if(r){const v=ngValOf(e,g||ngOf(e)||ngGraphOfNode(n),r,d);if(v!==undefined){const p=nodeParams(n).find(q=>q.id===pid),c=p?ngConv(v,p):v;if(c!==undefined)return c}}return n.values[pid]}
 var ngGraphOfNode=n=>NG.find(g=>g.nodes.includes(n));
 // ---------- render: walk the graph from Output; every node renders into its own target and KEEPS it ----------
 // A node is drawn again only when its values or a picture going into it changed. Targets are per layer (a graph can be shared)
@@ -78,31 +85,34 @@ function ngKept(name,key,draw){key=JSON.stringify(key);const old=RT[name];if(old
 function ngTrim(){const kept=Object.keys(RT).filter(k=>k.startsWith('ng_'));let size=kept.reduce((a,k)=>a+RT[k].w*RT[k].h*8,0);
   if(size>NG_KEEP)for(const k of kept.sort((a,b)=>(RT[a].used||0)-(RT[b].used||0))){if(size<=NG_KEEP||RT[k].used===ngTick)break;size-=RT[k].w*RT[k].h*8;freeTarget(RT[k]);delete RT[k]}
   ngTick++}
-function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e)),v=e.values,amount=(v.amount??100)/100;if(!g||amount<=0)return inT;
+function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.values,amount=g?.view?1:(v.amount??100)/100;if(!g||amount<=0)return inT;
   const outN=g.nodes.find(n=>n.type==='out');if(!outN)return inT;const memo={},busy=new Set();
   const name=id=>`ng_${ngHostKey(FXR.host)}_${e.uid}_${id}_${w}x${h}`,rev=t=>t===inT?FXR.root:t.rev;
   const ev=r=>{if(!r)return null;if(memo[r])return memo[r];const [id,sock]=ngRef(r),n=ngNode(g,id);if(!n||busy.has(r))return null;busy.add(r);let r2=null;
+    const T2=NODE_TYPES[n.type],mask=n.vin.amount&&ngImgLink(g,n,'amount')&&n.type!=='reroute'?ev(n.vin.amount):null; // Mix from a picture
+    const masked=(A,B)=>mask&&A&&B&&A!==B?ngKept(name(n.id+'_mix'),['mix',rev(A),rev(B),rev(mask),FXR.rect],k=>{const d=target(k,w,h);pass('ng_mask',d,{u_in:A.tex,u_b:B.tex,u_m:mask.tex,u_rect:FXR.rect});return d}):B;
     if(n.type==='in')r2=inT;
+    else if(ngOutKind(g,r).startsWith('value')){const v2=ngValOf(e,g,r);r2=v2===undefined?null:ngFill(name(id+'_'+sock+'_fill'),ngFillColor(v2),w,h)} // a value in an image socket fills the picture
     else if(n.type==='out')r2=ev(n.inp.in);
     else if(n.type==='inputs'){const inp=ngInput(g,sock);r2=inp&&inp.type==='layer'?ngKept(name(id+'_'+sock),[FXR.root,ngLayerSig(e,g,inp)],k=>ngLayerImg(e,inp,w,h,k)):null}
     else if(n.type==='reroute')r2=ev(n.inp.in);
     else if(n.type==='frame')r2=null;
     else if(kmNgBypass(g,n))r2=ev(n.inp[NODE_TYPES[n.type].ins[0]]);
-    else if(n.type==='blend'){const A=ev(n.inp.a),B=ev(n.inp.b);if(A&&B){const mix=(ngVal(e,n,'amount',g)??100)/100,bl=BLEND_INDEX[ngVal(e,n,'blend',g)]||0;
-      r2=ngKept(name(n.id),['blend',mix,bl,rev(A),rev(B)],k=>{const d=target(k,w,h);pass('shell',d,{u_in:A.tex,u_b:B.tex,u_amount:mix,u_blend:{i:bl}});return d})}else r2=A||B}
-    else if(n.type==='math'){const A=ev(n.inp.in);if(A)r2=ngKept(name(n.id),['math',...['math_op','math_b','math_clamp'].map(p=>ngVal(e,n,p,g)),rev(A)],k=>ngMathImg(A,e,g,n,w,h,k))}
-    else if(RENDERERS[n.type]){const src=ev(n.inp.in);if(src){const vals={};for(const p of nodeParams(n))vals[p.id]=ngVal(e,n,p.id,g);r2=ngKept(name(n.id),[n.type,vals,rev(src)],k=>RENDERERS[n.type](src,{effect:n.type,values:vals},w,h,k,res))}}
+    else if(n.type==='blend'){const A=ev(n.inp.a),B=ev(n.inp.b);if(A&&B){const mix=mask?1:(ngVal(e,n,'amount',g)??100)/100,bl=BLEND_INDEX[ngVal(e,n,'blend',g)]||0;
+      r2=ngKept(name(n.id),['blend',mix,bl,rev(A),rev(B)],k=>{const d=target(k,w,h);pass('shell',d,{u_in:A.tex,u_b:B.tex,u_amount:mix,u_blend:{i:bl}});return d});r2=masked(A,r2)}else r2=A||B}
+    else if(T2.draw)r2=T2.draw(ngDrawCtx(null,e,g,n,sock,ev,name,rev,w,h))||null
+    else if(RENDERERS[n.type]){const src=ev(n.inp.in);if(src){const vals={};for(const p of nodeParams(n))vals[p.id]=ngVal(e,n,p.id,g);if(mask)vals.amount=100;r2=ngKept(name(n.id),[n.type,vals,rev(src)],k=>RENDERERS[n.type](src,{effect:n.type,values:vals},w,h,k,res));r2=masked(src,r2)}}
     busy.delete(r);return memo[r]=r2};
-  const r=ev(outN.id);if(!r||r===inT)return inT;
-  const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:BLEND_INDEX[v.blend]||0}});return out}
+  const r=(g.view&&ev(g.view))||ev(outN.id);if(!r||r===inT)return inT;
+  const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:g.view?0:BLEND_INDEX[v.blend]||0}});return out}
 RENDERERS.effect_nodes=ngRender;
 function ngKey(effect){
-  const graph=ngExpanded(ngOf(effect));
+  const graph=ngExpanded(ngOf(effect),true);
   if(!graph)return '';
   // Editing the layout of the graph does not change its pixels.
   const nodes=graph.nodes.map(({x,y,compact,onlyInput,fold,tidy,...data})=>data);
   const solo=[...kmNgSolo];
-  return [nodes,graph.inputs,ngLayerSig(effect,graph),solo];
+  return [nodes,graph.inputs,ngLayerSig(effect,graph),solo,graph.view,graph.nodes.some(n=>n.type==='scene_time')?T:0];
 }
 // Only root graphs can be assigned to a clip. A project with just nested
 // groups still needs its first root. Later effects wait for an explicit choice.
@@ -269,7 +279,8 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
     const d=el('div','ng-node'+(ngSel.has(n.id)?' sel':'')+(n.type==='in'||n.type==='out'||n.type==='inputs'?' io':''));d.dataset.id=n.id;d.style.left=n.x+'px';d.style.top=n.y+'px';
     const hd=el('div','ng-hd');const ic=el('span','ng-ico');ic.innerHTML=cmdIcon(n.type==='blend'?'nodes.add_blend':T2.icon||(n.type==='in'||n.type==='out'?'nodes.':'effect.'+n.type))||'';
     const nm=el('span','ng-nm');if(n.group&&ngById(n.group))nm.append(ngNameEl('graph',n.group,T2.label));else nm.textContent=T2.label;hd.append(ic,nm);
-    if(T2.out)hd.append(ngSock('out','out','out'));
+    if(T2.out)hd.append(ngSock('out','out','out'+(ngOutKind(g,n.id).startsWith('value')?' val':'')));
+    if(ngIsShown(g,n)){const eye=el('button','ng-eye',cmdIcon('nodes.show'));eye.dataset.tip='End showing this node';eye.onpointerdown=ev=>ev.stopPropagation();eye.onclick=()=>ngShowEnd();nm.after(eye);d.classList.add('shown')}
     d.append(hd);
     if(n.type==='inputs')for(const inp of ngVisibleInputs(g,n)){const r=el('div','ng-in ng-io');const l=el('span');l.textContent=l.title=inp.name;InlineName.mark(l,'input',g.id+'/'+inp.id);
       r.addEventListener('contextmenu',event=>{
@@ -289,6 +300,7 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
     }
     if(n.type==='inputs'&&!n.compact&&!n.onlyInput)d.append(ngNewSockRow('out'));
     if(n.group)ngGroupRows(n,d,hd);
+    if(T2.outs)for(const port of T2.outs(n)){const r=el('div','ng-in ng-io'),l=el('span');l.textContent=port.name;r.append(l,ngSock('out',port.id,'out'+(ngOutKind(g,n.id+':'+port.id).startsWith('value')?' val':'')));d.append(r)}
     // Magnus: the main image stream is straight. The first image input sits on the header, level with the image output
     const ngTop=(k,name)=>{const sk=ngSock('in',k,'in');if(name)sk.title=name;hd.prepend(sk)};
     if(n.type==='out'&&g.outputs){
@@ -312,7 +324,7 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
       if(own){let lab=r.querySelector('.plabel');
         if(lr){const plain=lab.cloneNode(true);plain.inert=false;lab.replaceWith(plain);lab=plain} // linked: the name can be changed, the value can't be dragged
         InlineName.mark(lab.children[1],'input',n.group+'/'+own.id)}
-      if(n.type==='math'&&p.id==='math_a'&&n.inp.in)r.classList.add('ng-off');
+      if(T2.off?.(n).includes(p.id))r.classList.add('ng-off');
       if(p.type!=='curves'&&p.type!=='ramp')r.append(ngSock('v',p.id,'in val'));
       r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[lr?{label:'Unlink',action:()=>ngEdit('unlink',()=>{delete n.vin[p.id]})}:{label:'Expose',action:()=>ngEdit('expose',g2=>ngExpose(g2,n,p))}])});
       d.append(r)}
@@ -321,7 +333,7 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
   // links: image links (inp) and value links (vin), from an output socket to an input socket
   ngApplyCam();
   const link=(r,n,kind,k)=>{const [aid,sock]=ngRef(r),a=ngNode(g,aid);if(!a)return;const A=ngSockPos(a,'out',sock),B=ngSockPos(n,kind,k);
-    const p=document.createElementNS('http://www.w3.org/2000/svg','path');const route=ngRoute(A,B);p.setAttribute('d',route.path);p.dataset.to=n.id;p.dataset.k=k;if(kind==='v'||ngOutKind(g,r).startsWith('value'))p.classList.add('val');
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');const route=ngRoute(A,B);p.setAttribute('d',route.path);p.dataset.to=n.id;p.dataset.k=k;if(ngOutKind(g,r)!=='image'&&(kind==='v'||ngOutKind(g,r)!=='any'))p.classList.add('val');
     const L2={from:r,to:n.id,kind,k,path:p,points:route.points,pts:route.points};if(ngHot&&ngHot.to===L2.to&&ngHot.k===k&&ngHot.kind===kind)p.classList.add('hot');ngLinks.push(L2);ngSvg.append(p)};
   for(const n of g.nodes){for(const k in n.inp)link(n.inp[k],n,'in',k);for(const k in n.vin)link(n.vin[k],n,'v',k)}
   ngSideDraw(g);if(g.id!==ngLastG&&ngView.clientWidth){ngLastG=g.id;requestAnimationFrame(ngFrame)}} // a graph shown for the first time is framed
@@ -477,17 +489,20 @@ function ngSockDrag(ev,g,sock){
     ngAddSearch(event,{g,node,kind,key,from,point});
   });
 }
+var ngImgLink=(g,n,pid,d=0)=>!!n.vin?.[pid]&&ngOutKind(g,n.vin[pid],d+1)==='image';
 // what kind of thing flows out of a socket: 'image', 'value:<type>' (number, enum, bool…) or 'any' (an empty reroute)
 function ngOutKind(g,r,d=0){const [id,s]=ngRef(r),n=ngNode(g,id);if(!n||d>64)return 'any';
   if(n.type==='inputs'){const inp=ngInput(g,s);return !inp?'any':inp.type==='layer'?'image':'value:'+inp.type}
   if(n.group)return ngById(n.group)?.outputs.find(x=>x.id===s)?.kind||'any';
   if(n.type==='reroute')return n.inp.in?ngOutKind(g,n.inp.in,d+1):'any';
-  if(n.type==='math')return n.inp.in?'image':'value:number';return 'image'}
+  if(n.type==='math')return n.inp.in||ngImgLink(g,n,'math_a',d)||ngImgLink(g,n,'math_b',d)?'image':'value:number';return NODE_TYPES[n.type]?.kind?.(g,n,s,d)||'image'}
+// may a go into b? The same kind, a value into an image socket, or number / on-off / colour into each other
+var ngKindFit=(a,b)=>{const c=k=>['value:number','value:bool','value:color'].includes(k);return a==='any'||b==='any'||a===b||c(a)&&(c(b)||b==='image')};
 const NG_NEW='+'; // the empty socket that makes a new input or output (nodeedit.js)
 function ngInKind(n,k,nm){if(nm===NG_NEW)return 'any';if(n.type==='reroute')return 'any';if(n.type==='out'&&nm!=='in')return ngGraphOfNode(n)?.outputs?.find(x=>x.id===nm)?.kind||'image';if(k==='in')return 'image';const p=nodeParams(n).find(q=>q.id===nm);return p?'value:'+p.type:'any'}
 function ngLinkOk(g,r,n,k,nm){
   if(!ngRefNode(g,r))return false;
-  const a=ngOutKind(g,r),b=ngInKind(n,k,nm);if(a!=='any'&&b!=='any'&&a!==b)return false;
+  const a=ngOutKind(g,r),b=ngInKind(n,k,nm);if(!ngKindFit(a,b)&&!(a==='image'&&k==='v'&&ngPx(n,nm)))return false;
   const up=(x,seen=new Set())=>{if(!x||seen.has(x.id))return false;if(x===n)return true;seen.add(x.id);return [...Object.values(x.inp),...Object.values(x.vin)].some(q=>up(ngRefNode(g,q),seen))};
   if(up(ngRefNode(g,r)))return false;
   // An unconnected reroute can already feed several typed sockets.
@@ -503,7 +518,7 @@ function ngLinkOk(g,r,n,k,nm){
         }
         for(const [kind,map] of [['in',consumer.inp],['v',consumer.vin]]){
           for(const [name,ref] of Object.entries(map)){
-            if(ref===source.id&&ngInKind(consumer,kind,name)!==a)return false;
+            if(ref===source.id&&!ngKindFit(a,ngInKind(consumer,kind,name)))return false;
           }
         }
       }

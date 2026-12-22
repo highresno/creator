@@ -108,7 +108,7 @@ var KEYMAP=[
   {verb:'Rulers',k:'Ctrl+R',do:{viewer:'Rulers'}},
 ];
 // mouse (approved, shown under the keys in Settings)
-var KM_MOUSE=[['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Shift+click','Value search in the timeline: pick and keep the list open'],['Right-click during an operation','Cancel it']];
+var KM_MOUSE=[['Ctrl+Shift+click','Nodes: show the node in the viewer (again = its next output, then off)'],['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Shift+click','Value search in the timeline: pick and keep the list open'],['Right-click during an operation','Cancel it']];
 var kmParts=s=>s.split('+').flatMap(x=>/^Num /.test(x)?[x]:x.split(' ')).filter(Boolean);
 var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
 // ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------
@@ -170,15 +170,15 @@ function kmSearchClose(){for(const a of document.querySelectorAll('.km-ctx'))a.c
 // mode corners (Magnus): effect solo shows in the Properties corner, node solo in the Nodes corner; click = end it
 function kmModeBox(tip,end){const box=el('div','modes-item');box.hidden=true;const b=el('button','tl-solo');b.dataset.tip=tip;b.setAttribute('aria-label',tip);
   const t=el('span','');b.append(t);box.append(b);b.addEventListener('click',end);box.t=t;return box}
-var kmFxBox=kmModeBox('End effect solo',()=>kmSoloEndFx()),kmNgBox=kmModeBox('End node solo',()=>kmSoloEndNodes());
-function kmModeSet(box,n,host){box.hidden=!n;if(n){const s='Solo '+n;if(box.t.textContent!==s)box.t.textContent=s}modePlace(box,host)}
+var kmFxBox=kmModeBox('End effect solo',()=>kmSoloEndFx()),kmNgBox=kmModeBox('End node solo',()=>kmSoloEndNodes()),kmShowBox=kmModeBox('End showing a node',()=>ngShowEnd());
+function kmModeSet(box,n,host,text){box.hidden=!n;if(n){const s=text||'Solo '+n;if(box.t.textContent!==s)box.t.textContent=s}modePlace(box,host)}
 // ---------- marks that follow state every frame: muted clips/nodes, soloed effects/nodes (markers: markers.js) ----------
 (function kmLoop(){requestAnimationFrame(kmLoop);
   const tlh=document.getElementById('timelineHost');
   if(tlh&&tlh.isConnected){for(const b of tlh.querySelectorAll('.tl-bar[data-uid]')){const L=layers.find(x=>x.uid===b.dataset.uid);if(!L)continue;b.classList.toggle('km-muted',!!L.muted)}}
   const ph=document.getElementById('propsHost');if(ph)for(const r of ph.querySelectorAll('.plrow[data-key]'))r.classList.toggle('solo-frame',kmFxSolo.has(soloEffectId(sel,r.dataset.key)));
   const t=ngTarget();if(t)for(const d of ngWorld.querySelectorAll('.ng-node[data-id]')){const n=ngNode(t.g,d.dataset.id);d.classList.toggle('km-muted',!!(n&&n.muted));d.classList.toggle('solo-frame',kmNgSolo.has(t.g.id+':'+d.dataset.id))}
-  kmModeSet(kmFxBox,kmFxSolo.size,'propsHost');kmModeSet(kmNgBox,kmNgSolo.size,'nodesHost')})();
+  kmModeSet(kmFxBox,kmFxSolo.size,'propsHost');kmModeSet(kmNgBox,kmNgSolo.size,'nodesHost');kmModeSet(kmShowBox,ngShown?1:0,'nodesHost','Viewing node')})();
 
 // ---------- Settings > Keys: a table (verbs × panels) and a keyboard (pick a panel, click a key) ----------
 var kmView='table',kmKbPanel='viewer',kmKbKey=null;
