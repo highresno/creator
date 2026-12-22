@@ -78,16 +78,16 @@ function renderLayerEffects(zoom){
 var NG_HOST=null; // the layer a graph renders for when that is not the layer holding the effect (the preview)
 var ngHostOf=e=>NG_HOST||layers.find(L=>(L.effects||[]).includes(e))||null;
 var ngWorldM=X=>lyMul(lyPM(X),lyLocal(X));
-FX_FS.ng_layer='uniform sampler2D u_t;uniform vec4 u_m0;uniform vec4 u_m1;uniform float u_tp;void main(){vec2 q=vec2(u_m0.x*uv.x+u_m0.z*uv.y+u_m1.x,u_m0.y*uv.x+u_m0.w*uv.y+u_m1.y);if(q.x<0.||q.y<0.||q.x>1.||q.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,q);if(u_tp>.5&&c.a>0.)c.rgb/=c.a;o=vec4(toLin(c.rgb)*c.a,c.a);}';
+FX_FS.ng_layer='uniform sampler2D u_t;uniform vec4 u_m0;uniform vec4 u_m1;uniform float u_tp;void main(){vec2 q=vec2(u_m0.x*uv.x+u_m0.z*uv.y+u_m1.x,u_m0.y*uv.x+u_m0.w*uv.y+u_m1.y);if(q.x<0.||q.y<0.||q.x>1.||q.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,q);if(u_tp>1.5){o=c;return;}if(u_tp>.5&&c.a>0.)c.rgb/=c.a;o=vec4(cpLin(c.rgb)*c.a,c.a);}';
 function ngLayerImg(e,inp,w,h,key){const O=lyByUid(ngInVal(e,inp)),L=ngHostOf(e);if(!O||!L||O===L)return null;
-  const src=inp.mode==='source'||!O.fxOut?{tex:O.tex,g:O.txg||[0,0],pre:O.txPre}:{tex:O.fxOut.tex,g:O.fxGrow||[0,0]};if(!src.tex)return null;
+  const src=inp.mode==='source'||!O.fxOut?{tex:O.tex,g:O.txg||[0,0]}:{tex:O.fxOut.tex,g:O.fxGrow||[0,0],done:true};if(!src.tex)return null;
   const r=FXR.rect,sx=L.w/(r[2]-r[0]),sy=L.h/(r[3]-r[1]),A=[sx,0,0,sy,-r[0]*sx,-r[1]*sy]; // buffer uv -> this layer's px
   const M=inp.mode==='source'?LY_I:lyMul(lyInv(ngWorldM(O)),ngWorldM(L)); // this layer's px -> the other layer's px (through the comp)
   const ow=O.w+2*src.g[0],oh=O.h+2*src.g[1],B=[1/ow,0,0,1/oh,src.g[0]/ow,src.g[1]/oh],T2=lyMul(B,lyMul(M,A));
-  const d=target(key,w,h);pass('ng_layer',d,{u_t:src.tex,u_tp:src.pre?1:0,u_m0:[T2[0],T2[1],T2[2],T2[3]],u_m1:[T2[4],T2[5],0,0]});return d}
+  const d=target(key,w,h);pass('ng_layer',d,{u_t:src.tex,...cpUni(O,src.done),u_m0:[T2[0],T2[1],T2[2],T2[3]],u_m1:[T2[4],T2[5],0,0]});return d}
 // what a layer input depends on, for the effect's render key: the other layer's place, source and effects, and this layer's place
 function ngLayerSig(e,g,only){const ls=only?[only]:g.inputs.filter(x=>x.type==='layer');if(!ls.length)return 0;const L=ngHostOf(e);
-  return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,x.mode==='source'||!fxRevisions?0:fxRevisions.get(O)]:0]})]}
+  return [L?ngWorldM(L):0,...ls.map(x=>{const O=lyByUid(ngInVal(e,x));return [x.mode,O?[O.uid,ngWorldM(O),O.srcVer,cpKey(O),x.mode==='source'||!fxRevisions?0:fxRevisions.get(O)]:0]})]}
 // the layer field in Properties: a searchable list of the comp's layers, or drag a clip from the timeline onto it (Magnus)
 CONTROLS.layer=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span></span>${ICON.chev}`;b._ngctx=ctx;b.setAttribute('aria-label',ctx.label||'Layer');
   const host=()=>ctx.inst?layers.find(L=>(L.effects||[]).includes(ctx.inst)):null;

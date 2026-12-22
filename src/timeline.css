@@ -163,6 +163,7 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .vh-comp .mono{color:var(--text-muted);font:var(--num-font);font-size:var(--text-xs)}
 .ahead #compbar{position:static;transform:none!important;flex-direction:row;gap:2px;opacity:1;pointer-events:auto}
 .ahead #compbar .c-iconbtn{width:var(--control-h-sm);height:var(--control-h-sm);background:none;border-color:transparent;color:var(--text-muted)}
+.ahead #compbar .vbtn{width:auto;padding:0 var(--space-2);white-space:nowrap}
 .ahead #compbar .c-iconbtn:hover{color:var(--text);background:var(--surface-raised)}
 .ahead #compbar .c-iconbtn[aria-pressed=true]{color:var(--accent);background:var(--accent-tint);border-color:var(--accent-edge)}
 .ahead #compbar .c-iconbtn svg{width:var(--icon);height:var(--icon)}

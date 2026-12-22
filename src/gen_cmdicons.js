@@ -2,7 +2,7 @@
 const m=require('@hugeicons/core-free-icons');
 const MAP={ // exact id, or a prefix ending in '.' / '_'
  'view.frame_comp':'CenterFocus','view.frame_selected':'FocusPoint','view.frame_all':'ArrowExpand01','view.actual_pixels':'ZoomInArea',
- 'view.rulers':'Ruler','view.pixel_grid':'Grid','view.dots':'DashedLineCircle','view.clean':'ViewOff',
+ 'view.rulers':'Ruler','view.pixel_grid':'Grid','view.dots':'DashedLineCircle','view.clean':'ViewOff','view.transform':'ColorPicker',
  'guide.off':'GridOff','guide.':'GridTable',
  'edit.undo':'Undo02','edit.redo':'Redo02','edit.deselect':'CursorRemoveSelection01','file.import':'FileImport','file.new_project':'FileAdd','app.settings':'Settings01',
  'layer.duplicate':'Copy01','layer.split':'Scissor','layer.solo':'Target02','area.maximize':'ArrowExpand01','layer.solo_viewer':'Image01','layer.trim_start':'PathfinderTrim','layer.trim_end':'PathfinderTrim','layer.rename':'Edit02','comp.rename':'Edit02','track.rename':'Edit02','name.reset':'Undo02','effect_name.rename':'Edit02','nodes.rename_graph':'Edit02','nodes.rename_group':'Edit02',
@@ -20,7 +20,7 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'value.pick':'Link01','value.expression_toggle':'ViewOff','value.expression_bake':'Diamond','value.expression_remove':'Delete02','value.expression':'SourceCode', 'value.copy_value':'Copy01','value.paste_driver':'Link04','value.remove_driver':'Unlink04','value.select_driven':'Target03',
  'timeline.search_values':'Search01','layer.sound':'VolumeHigh','layer.sound_off':'VolumeOff',
  'media.adjustment':'Contrast','media.empty':'Crosshair','media.solid':'PaintBucket',
- 'media.delete_bin':'Delete02',
+ 'media.delete_bin':'Delete02','media.color_profile':'Colors',
  'media.video':'Video01','media.sequence':'FilmRoll01','media.image':'Image01','media.audio':'MusicNote01','media.comp':'Layers01','media.shape':'Shapes',
 };
 // an effect that is also a node: one icon for both (effect.x and nodes.add_x)

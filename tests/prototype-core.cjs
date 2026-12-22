@@ -30,7 +30,7 @@ function editor(saved, graphs = []) {
     lyCanvas:noop, lySource:noop, makeTex:noop, upload:noop, mkId:()=> 'tail',
     mkList:layer=>layer.markers||[], stateOf:layer=>({in:layer.in,out:layer.out}),
     tlSort:noop, selList:noop, afterLayerEdit:noop, panelBuild:noop, tlRender:noop,
-    ncFits:()=>true, ncOf:()=>null, ncLayers:c=>c.data.layers,
+    cpGiveBack:noop, ncFits:()=>true, ncOf:()=>null, ncLayers:c=>c.data.layers,
     evalAll:noop, FX_FS:{}, RENDERERS:{}, FX_GROW:{}, NODE_TYPES:{},
     kmFxOn:()=>true, ngOf:effect=>effect.graph, ngInVal:(e,input)=>input.def,
     runEffects:layer=>context.order.push(layer.uid), order:[]
