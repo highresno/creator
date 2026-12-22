@@ -305,9 +305,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:var(--control-h)}
 
 
 <div id="compbar" role="toolbar" aria-label="Comp view options">
-  <button class="c-iconbtn" id="searchbtn" aria-label="Search (Ctrl+K)" data-tip="Search effects and commands (Ctrl+K)"><svg viewBox="0 0 24 24"><path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/></svg></button>
   <button class="c-iconbtn" id="rulerbtn" aria-pressed="false" aria-label="Rulers (Ctrl+R)" data-tip="Rulers (Ctrl+R)"><svg viewBox="0 0 24 24"><path d="M17.5 10.5L19.5 12.5M14 14L16 16M10.5 17.5L12.5 19.5"/><path d="M10.5355 4.67767C11.9002 3.31296 12.5826 2.6306 13.3438 2.3153C14.3587 1.8949 15.4991 1.8949 16.5141 2.3153C17.2753 2.6306 17.9576 3.31296 19.3223 4.67767C20.687 6.04238 21.3694 6.72474 21.6847 7.48594C22.1051 8.50088 22.1051 9.64126 21.6847 10.6562C21.3694 11.4174 20.687 12.0998 19.3223 13.4645L13.4645 19.3223C12.0998 20.687 11.4174 21.3694 10.6562 21.6847C9.64126 22.1051 8.50088 22.1051 7.48594 21.6847C6.72474 21.3694 6.04238 20.687 4.67767 19.3223C3.31296 17.9576 2.6306 17.2753 2.3153 16.5141C1.8949 15.4991 1.8949 14.3587 2.3153 13.3438C2.6306 12.5826 3.31296 11.9002 4.67767 10.5355L10.5355 4.67767Z"/></svg></button>
-  <button class="c-iconbtn" id="outlinebtn" aria-pressed="true" aria-label="Layer outlines (Ctrl+Shift+H)" data-tip="Layer outlines (Ctrl+Shift+H)"><svg viewBox="0 0 24 24"><path d="M20 6V18M18 4H6M18 20H6M4 18V6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><path d="M22 4C22 5.10457 21.1046 6 20 6C18.8954 6 18 5.10457 18 4C18 2.89543 18.8954 2 20 2C21.1046 2 22 2.89543 22 4Z" stroke="currentColor" stroke-width="1.5"/><path d="M6 4C6 5.10457 5.10457 6 4 6C2.89543 6 2 5.10457 2 4C2 2.89543 2.89543 2 4 2C5.10457 2 6 2.89543 6 4Z" stroke="currentColor" stroke-width="1.5"/><path d="M22 20C22 21.1046 21.1046 22 20 22C18.8954 22 18 21.1046 18 20C18 18.8954 18.8954 18 20 18C21.1046 18 22 18.8954 22 20Z" stroke="currentColor" stroke-width="1.5"/><path d="M6 20C6 21.1046 5.10457 22 4 22C2.89543 22 2 21.1046 2 20C2 18.8954 2.89543 18 4 18C5.10457 18 6 18.8954 6 20Z" stroke="currentColor" stroke-width="1.5"/></svg></button>
   <button class="c-iconbtn" id="guidebtn" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-controls="guidemenu" aria-label="Guides" data-tip="Guides (Ctrl+click picks several)"><svg viewBox="0 0 24 24"><path d="M9.00034 3.50019V20.5311M15.0003 3.03125V20.5311M20.5 15L3.5 15M20.5 9L3.5 9.00004"/><path d="M4.31802 19.682C5.63604 21 7.75736 21 12 21C16.2426 21 18.364 21 19.682 19.682C21 18.364 21 16.2426 21 12C21 7.75736 21 5.63604 19.682 4.31802C18.364 3 16.2426 3 12 3C7.75736 3 5.63604 3 4.31802 4.31802C3 5.63604 3 7.75736 3 12C3 16.2426 3 18.364 4.31802 19.682Z"/></svg></button>
   
 </div>
@@ -330,7 +328,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:var(--control-h)}
 <script>
 {
 // ---------- settings (feel), remembered per browser ----------
-const DEFAULTS={step:1.1,wheelms:140,framems:260,margin:6,nearest:true,grid:true,imagine:false,outside:false,outsideOp:35,dots:true,snapPx:8,rulers:false,guides:[],guideOp:100,guideCol:'',outlines:true};
+const DEFAULTS={step:1.1,wheelms:140,framems:260,margin:6,nearest:true,grid:true,imagine:false,outside:false,outsideOp:35,dots:true,snapPx:8,rulers:false,guides:[],guideOp:100,guideCol:''};
 let S={...DEFAULTS};
 try{Object.assign(S,JSON.parse(localStorage.getItem('create.canvas.feel')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('create.canvas.feel',JSON.stringify(S))}catch(e){}};
@@ -587,7 +585,7 @@ function hit(wx,wy){ // topmost layer under the point; outside the comp too, so 
 const HANDLES=L=>[[0,0],[L.w,0],[L.w,L.h],[0,L.h],[L.w/2,0],[L.w,L.h/2],[L.w/2,L.h],[0,L.h/2]];
 // what the pointer is over on the selected layer: a scale handle, the rotate zone just outside a corner, or nothing
 function gizmoAt(sx,sy){
-  if(!sel||!S.outlines)return null; // no handles while outlines are hidden
+  if(!sel||clean)return null; // clean view: what you can't see can't be grabbed
   const c=shown(performance.now()),[ox,oy]=originOf(c),scr=([x,y])=>[ox+x*c.zoom,oy+y*c.zoom];
   const hs=HANDLES(sel).map(([u,v])=>scr(localToWorld(sel,u,v)));
   const r=7*dpr,rr=24*dpr;
@@ -836,14 +834,14 @@ function drawOverlay(c,ox,oy){
   oc.strokeStyle=col.edge;box(-1/c.zoom,-1/c.zoom,comp.w+2/c.zoom,comp.h+2/c.zoom);
   const scr=([x,y])=>[ox+x*c.zoom,oy+y*c.zoom];
   const poly=L=>{const p=cornersOf(L).map(scr);oc.beginPath();p.forEach(([x,y],i)=>{const X=Math.round(x)+.5,Y=Math.round(y)+.5;i?oc.lineTo(X,Y):oc.moveTo(X,Y)});oc.closePath();oc.stroke()};
-  if(S.outlines&&hover&&hover!==sel&&!mv){oc.strokeStyle=col.muted;poly(hover)}
+  if(hover&&hover!==sel&&!mv){oc.strokeStyle=col.muted;poly(hover)}
   // a layer wholly off the comp shows its pixels nowhere, so it keeps a faint dashed outline you can find and grab
-  if(S.outlines){oc.save();oc.setLineDash([4*dpr,4*dpr]);oc.strokeStyle=col.muted;
+  {oc.save();oc.setLineDash([4*dpr,4*dpr]);oc.strokeStyle=col.muted;
     for(const L of layers){if(L===sel||L===hover||selSet.has(L))continue;const b=aabb(L);
       if(b.x>=comp.w||b.y>=comp.h||b.x+b.w<=0||b.y+b.h<=0)poly(L)}
     oc.restore()}
-  if(S.outlines)for(const L of selSet)if(L!==sel){oc.strokeStyle=col.sel;poly(L)}
-  if(sel&&S.outlines){
+  for(const L of selSet)if(L!==sel){oc.strokeStyle=col.sel;poly(L)}
+  if(sel){
     drawGizmoPro(c,ox,oy,scr,lw);
   }
   if(guides.length){
@@ -1178,7 +1176,6 @@ addEventListener('keydown',e=>{
   if(e.code==='Backspace'&&plain&&!e.shiftKey&&hoverReset&&!document.body.classList.contains('dragging')){e.preventDefault();hoverReset();return}
   if((e.code==='KeyX'||e.code==='Delete')&&plain&&!e.shiftKey&&fxFocus&&P.selected){e.preventDefault();removeFx(P.selected);return}
   if(e.code==='KeyD'&&e.shiftKey&&plain&&fxFocus&&P.selected){e.preventDefault();duplicateFx(P.selected);return}
-  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'){e.preventDefault();toggleOutlines();return}
   if(e.ctrlKey&&e.code==='KeyR'){e.preventDefault();toggleRulers();return}
   // Blender: G grab, R rotate, S scale the selected layer; Alt+G/R/S resets
   if(['KeyG','KeyR','KeyS'].includes(e.code)&&!e.ctrlKey&&!e.metaKey&&!(e.code==='KeyG'&&e.shiftKey)){
@@ -1213,13 +1210,11 @@ addEventListener('blur',()=>{spaceDown=false;drag=null;cv.className='';if(mv)end
 
 // ---------- UI ----------
 $('fitbtn').addEventListener('click',frameComp);
-const toggleOutlines=()=>{S.outlines=!S.outlines;save();syncUI();dirty=true};
-$('outlinebtn').addEventListener('click',()=>{toggleOutlines();cv.focus({preventScroll:true})});
 const toggleRulers=()=>{S.rulers=!S.rulers;save();syncUI();if(fitMode)frameComp();dirty=true};
 $('rulerbtn').addEventListener('click',()=>{toggleRulers();cv.focus({preventScroll:true})});
 $('onebtn').addEventListener('click',()=>setZoom(1));
 function syncUI(){
-  $('rulerbtn').setAttribute('aria-pressed',S.rulers);$('outlinebtn').setAttribute('aria-pressed',S.outlines);document.body.classList.toggle('rulers',S.rulers);if(Array.isArray(S.guides))setGuideBtn();
+  $('rulerbtn').setAttribute('aria-pressed',S.rulers);document.body.classList.toggle('rulers',S.rulers);if(Array.isArray(S.guides))setGuideBtn();
 }
 let tt;function toast(msg,withUndo){$('toastText').textContent=msg;$('toastAct').hidden=!withUndo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),withUndo?4200:1800)}
 $('toastAct').addEventListener('click',()=>{AppHistory.undo();$('toast').classList.remove('on')});
@@ -1287,7 +1282,7 @@ const LABELS={
   'help.comp_size':'Width and height of the comp in pixels. The frame on the canvas follows.','help.fps':'Frames per second of the comp.',
   'enum.fps.23.976':'23.976','enum.fps.24':'24','enum.fps.25':'25','enum.fps.29.97':'29.97','enum.fps.30':'30','enum.fps.50':'50','enum.fps.59.94':'59.94','enum.fps.60':'60',
   'cmd.view.frame_comp':'Fit the comp','cmd.view.frame_selected':'Frame the selection','cmd.view.frame_all':'Frame everything','cmd.view.actual_pixels':'100%, actual pixels',
-  'cmd.view.rulers':'Rulers','cmd.view.outlines':'Layer outlines and handles','cmd.view.pixel_grid':'Pixel grid','cmd.view.dots':'Canvas dots','cmd.view.properties':'Show or hide properties',
+  'cmd.view.rulers':'Rulers','cmd.view.pixel_grid':'Pixel grid','cmd.view.dots':'Canvas dots','cmd.view.properties':'Show or hide properties',
   'cmd.file.import':'Import…','cmd.app.settings':'Settings…','cmd.edit.deselect':'Select none','cmd.edit.undo':'Undo','cmd.edit.redo':'Redo','cmd.layer.remove_all_effects':'Remove all effects',
 };
 const lbl=k=>LABELS[k]??k;
@@ -1880,7 +1875,6 @@ const COMMANDS=[
   {id:'view.frame_all',kbd:'Home',aliases:['frame','everything','all'],run:()=>frameAll()},
   {id:'view.actual_pixels',kbd:'Num 1',aliases:['100%','1:1','zoom','actual'],run:()=>setZoom(1)},
   {id:'view.rulers',kbd:'Ctrl R',checked:()=>S.rulers,aliases:['ruler'],run:()=>toggleRulers()},
-  {id:'view.outlines',kbd:'Ctrl Shift H',checked:()=>S.outlines,aliases:['handles','bounding box','gizmo','outline'],run:()=>toggleOutlines()},
   {id:'view.pixel_grid',kbd:'Shift G',checked:()=>S.grid,aliases:['grid','pixels'],run:()=>{S.grid=!S.grid;save();syncUI();dirty=true}},
   {id:'view.dots',kbd:'D',checked:()=>S.dots,aliases:['dots','background','board'],run:()=>{S.dots=!S.dots;save();syncUI();dirty=true}},
   {id:'view.properties',kbd:'N',aliases:['panel','sidebar','inspector','properties'],run:()=>togglePropsPanel()},
@@ -1977,7 +1971,6 @@ function runItem(it,ev){
 }
 function closeSearch(){if(!srch)return;srch.box.remove();srch=null;for(const L of layers)L.preview=null;dirty=true}
 document.addEventListener('pointerdown',e=>{if(srch&&!srch.box.contains(e.target))closeSearch()},true);
-$('searchbtn').addEventListener('click',()=>{const r=$('searchbtn').getBoundingClientRect();openSearch(null,r.left-540-8,r.top)});
 
 // ---------- tooltips: any [data-tip]; "Label (Shortcut)" shows the shortcut apart. 350 ms like Imagine ----------
 const tip=$('tip');let tipT=0,tipEl=null;

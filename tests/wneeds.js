@@ -31,7 +31,7 @@ const SCENES={ // panel under the pointer, how to get there, only = just the com
 };
 const HOST={media:'#mediaHost',timeline:'#timelineHost',viewer:'#viewerHost',properties:'#propsHost',nodes:'#nodesHost'};
 // grey although the bare function would still flip a setting nobody can see now, or open a list with nothing in it to pick
-const SETTING=/^(view\.(rulers|outlines|pixel_grid|dots|frame|actual)|guide\.|rguide\.|layer\.solo_viewer|text\.tool|media\.|time\.|timeline\.frame|edit\.deselect|(comp\.switch|layer\.parent|km\.marker)$)/;
+const SETTING=/^(view\.(rulers|pixel_grid|dots|frame|actual)|guide\.|rguide\.|layer\.solo_viewer|text\.tool|media\.|time\.|timeline\.frame|edit\.deselect|(comp\.switch|layer\.parent|km\.marker)$)/;
 // white on purpose: whether it moves anything depends on what is there
 const MAYBE=/^(nodes\.(arrange|link_picked|select_linked|select_all|open_panel)|marker\.select_all|view\.frame|view\.actual|timeline\.frame|tool\.)/;
 const SIG=`(()=>{const q=document.body.cloneNode(true);for(const x of q.querySelectorAll('#toast,#vtoast,#tip,script,style,canvas,video'))x.remove();
