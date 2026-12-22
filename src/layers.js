@@ -83,8 +83,8 @@ function lyAdjust(L,c,ox,oy){
   gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,W,H,0); // the screen as it is now = every layer below
   // the screen as a stand-in layer in comp px; sy -1 because GL rows start at the bottom
   const z=c.zoom,P=lyScr.P||(lyScr.P={uid:'adj',effects:[],srcVer:0});
-  Object.assign(P,{tex:lyScr.tex,w:W/z,h:H/z,ax:W/z/2,ay:H/z/2,px:(W/2-ox)/z,py:(H/2-oy)/z,sx:1,sy:-1,rot:0,effects:L.effects,preview:L.preview,srcVer:P.srcVer+1});
-  runEffects(P,z);
+  Object.assign(P,{tex:lyScr.tex,w:W/z,h:H/z,ax:W/z/2,ay:H/z/2,px:(W/2-ox)/z,py:(H/2-oy)/z,sx:1,sy:-1,rot:0,effects:L.effects,preview:L.preview,fxRest:L.fxRest,srcVer:P.srcVer+1});
+  runEffects(P,z);L.fxRest=P.fxRest;
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(LP.p);
   gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.enableVertexAttribArray(LP.a);gl.vertexAttribPointer(LP.a,2,gl.FLOAT,false,0,0);
   gl.enable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);

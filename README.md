@@ -59,6 +59,12 @@ Test: `tests/wtlsearch.js`.
 - Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
 - Effect Nodes panel header: the graph picker (same component as in Properties); its New (and command nodes.new_graph) puts the new graph on every selected layer. No preview window in the panel (Magnus). UI says "Effect Nodes" for a graph; code keeps ng/graph ids (Output Nodes come later). Tests: `tests/wnodes3.js`, `tests/wnodes4.js`, `tests/wnodes5.js`.
 
+### Speed (test: `tests/wsmooth.js`)
+
+- A node keeps its picture (`ngKept`) and is drawn again only when its values or an input picture changed. The key must hold everything the picture depends on. Kept per layer and size; `ngTrim` caps the memory.
+- While a value is dragged, the effects it changes render at half resolution (`runEffects`), full on release.
+- Fields on nodes are refreshed by `ngFieldsRefresh`, never through `live`. A playing video uploads per video frame (`vidFresh`).
+
 ### Node canvas
 
 - Drag a node header or a group to snap to the 16-unit canvas. Nearby connected sockets align before grid snapping. Arrange nodes aligns actual ports.

@@ -12,11 +12,11 @@ cjs=rep(cjs,"    L.px=Math.round(nx);L.py=Math.round(ny);\n    for(const o of mv
 "    {const dW=[nx-t.px,ny-t.py],d=lyDelta(L,dW);L.px=Math.round(t.px+d[0]);L.py=Math.round(t.py+d[1]); // a child moves in its parent's space\n    for(const o of mv.others){const e2=lyDelta(o.L,dW);o.L.px=Math.round(o.start.px+e2[0]);o.L.py=Math.round(o.start.py+e2[1])}} // G moves every selected layer")
 cjs=rep(cjs,"    let a=(Math.atan2(wy-t.py,wx-t.px)-Math.atan2(mv.wy-t.py,mv.wx-t.px))/D2R;","    const aw=lyToWorld(L,t.px,t.py);let a=(Math.atan2(wy-aw[1],wx-aw[0])-Math.atan2(mv.wy-aw[1],mv.wx-aw[0]))/D2R;")
 # draw: drivers first, Solid repaint after undo, Adjustment layers act on what is below, Empty is never drawn
-cjs=rep(cjs,"  for(const L of layers)runEffects(L,c.zoom);","  drvApply();for(const L of layers)if(L.kind==='Solid'&&L.solidUp!==L.solid)lySolidPaint(L);\n  renderLayerEffects(c.zoom);")
+cjs=rep(cjs,"  for(const L of layers)runEffects(L,c.zoom);","  drvApply();for(const L of layers)if(L.kind==='Solid'&&L.solidUp!==L.solid)lySolidPaint(L);\n  renderLayerEffects(c.zoom);ngTrim();")
 cjs=rep(cjs,"    if(!inTime(L))continue; // outside its in..out on the timeline\n","    if(!inTime(L))continue; // outside its in..out on the timeline\n    if(L.kind==='Empty')continue;if(L.kind==='Adjustment'){lyAdjust(L,c,ox,oy);continue}\n    lyUniforms(L);\n")
 cjs=rep(cjs,"  drawOverlay(c,ox,oy);\n  dirty=false;","  drawOverlay(c,ox,oy);lyOverlay(c,ox,oy);\n  dirty=false;")
 # Properties: fields know their value's address (drivers), driven fields are locked and purple, masters get a dot
-cjs=rep(cjs,"function panelRefresh(){live.forEach(f=>f());dirty=true}","function panelRefresh(){drvApply();live.forEach(f=>f());dirty=true}")
+cjs=rep(cjs,"function panelRefresh(){live.forEach(f=>f());dirty=true}","function panelRefresh(){drvApply();live.forEach(f=>f());if(ngFields)ngFieldsRefresh();dirty=true}")
 cjs=rep(cjs,"{label:'Copy value',action:()=>{clip={type:p.type,unit:p.unit,value:ctx.get()};","{label:'Copy value',action:()=>{drvCopy(ctx);clip={type:p.type,unit:p.unit,value:ctx.get()};")
 cjs=rep(cjs,"    {label:'Clear keyframes',disabled:!ctx.kg||!(sel&&sel.keys&&sel.keys[ctx.kg]),action:()=>clearKeys(sel,ctx.kg)},\n  ];","    {label:'Clear keyframes',disabled:!ctx.kg||!(sel&&sel.keys&&sel.keys[ctx.kg]),action:()=>clearKeys(sel,ctx.kg)},\n    ...drvMenuItems(ctx),\n  ];")
 # Solid: its colour row sits in Transform under Opacity (vendor transformRows calls lySolidRow); drivers/expressions: valueFields

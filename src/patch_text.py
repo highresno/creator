@@ -14,7 +14,7 @@ cjs=rep(cjs,"gl.uniform1f(LP.u.op,L.op);layerBlend('normal');","gl.uniform1f(LP.
 cjs=rep(cjs,"decode:'uniform sampler2D u_t;uniform vec4 u_rect;","decode:'uniform sampler2D u_t;uniform vec4 u_rect;uniform float u_tp;")
 cjs=rep(cjs,"vec4 c=texture(u_t,p);o=vec4(toLin(c.rgb)*c.a,c.a);}',\n  copy:","vec4 c=texture(u_t,p);if(u_tp>.5&&c.a>0.)c.rgb/=c.a;o=vec4(toLin(c.rgb)*c.a,c.a);}',\n  copy:")
 cjs=rep(cjs,"const GW=L.w+2*gx,GH=L.h+2*gy;","const tg=L.txg||[0,0],GW=L.w+2*tg[0]+2*gx,GH=L.h+2*tg[1]+2*gy;")
-cjs=rep(cjs,"const res=Math.min(1,Math.pow(2,","const res=Math.min(L.txPre?4:1,Math.pow(2,") # curves have no pixels of their own: effects stay sharp when the text is scaled up
+cjs=rep(cjs,"let res=Math.min(1,Math.pow(2,","let res=Math.min(L.txPre?4:1,Math.pow(2,") # curves have no pixels of their own: effects stay sharp when the text is scaled up
 cjs=rep(cjs,"L.fxKey=key;L.fxGrow=[gx,gy];","L.fxKey=key;L.fxGrow=[gx+tg[0],gy+tg[1]];")
 cjs=rep(cjs,"pass('decode',cur,{u_t:L.tex,","pass('decode',cur,{u_t:L.tex,u_tp:L.txPre?1:0,")
 cjs=rep(cjs,"  renderLayerEffects(c.zoom);","  if(txReady)txUpdate(c.zoom,!!anim);\n  renderLayerEffects(c.zoom);")

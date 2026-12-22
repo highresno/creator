@@ -63,19 +63,31 @@ function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
   return undefined}
 function ngVal(e,n,pid,g,d=0){const r=n&&n.vin&&n.vin[pid];if(r){const v=ngValOf(e,g||ngOf(e)||ngGraphOfNode(n),r,d);if(v!==undefined)return v}return n.values[pid]}
 var ngGraphOfNode=n=>NG.find(g=>g.nodes.includes(n));
-// ---------- render: walk the graph from Output; every node renders once into its own target ----------
+// ---------- render: walk the graph from Output; every node renders into its own target and KEEPS it ----------
+// A node is drawn again only when its values or a picture going into it changed. Targets are per layer (a graph can be shared)
+// and per size, so the full-size pictures are still there after a drag at half resolution. ngTrim drops the oldest ones.
+var NG_KEEP=768*1024*1024; // bytes of kept node pictures
+var ngHosts=new WeakMap(),ngHostN=0,ngRev=0,ngTick=1;
+var ngHostKey=L=>{if(!ngHosts.has(L))ngHosts.set(L,++ngHostN);return ngHosts.get(L)};
+function ngKept(name,key,draw){key=JSON.stringify(key);const old=RT[name];if(old&&old.key===key){old.used=ngTick;return old}
+  if(old)old.key=null;const t=draw(name);if(t&&t===RT[name]){t.key=key;t.rev=++ngRev;t.used=ngTick}return t}
+function ngTrim(){const kept=Object.keys(RT).filter(k=>k.startsWith('ng_'));let size=kept.reduce((a,k)=>a+RT[k].w*RT[k].h*8,0);
+  if(size>NG_KEEP)for(const k of kept.sort((a,b)=>(RT[a].used||0)-(RT[b].used||0))){if(size<=NG_KEEP||RT[k].used===ngTick)break;size-=RT[k].w*RT[k].h*8;freeTarget(RT[k]);delete RT[k]}
+  ngTick++}
 function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e)),v=e.values,amount=(v.amount??100)/100;if(!g||amount<=0)return inT;
   const outN=g.nodes.find(n=>n.type==='out');if(!outN)return inT;const memo={},busy=new Set();
+  const name=id=>`ng_${ngHostKey(FXR.host)}_${e.uid}_${id}_${w}x${h}`,rev=t=>t===inT?FXR.root:t.rev;
   const ev=r=>{if(!r)return null;if(memo[r])return memo[r];const [id,sock]=ngRef(r),n=ngNode(g,id);if(!n||busy.has(r))return null;busy.add(r);let r2=null;
     if(n.type==='in')r2=inT;
     else if(n.type==='out')r2=ev(n.inp.in);
-    else if(n.type==='inputs'){const inp=ngInput(g,sock);r2=inp&&inp.type==='layer'?ngLayerImg(e,inp,w,h,'ng_'+g.id+'_'+id+'_'+sock):null}
+    else if(n.type==='inputs'){const inp=ngInput(g,sock);r2=inp&&inp.type==='layer'?ngKept(name(id+'_'+sock),[FXR.root,ngLayerSig(e,g,inp)],k=>ngLayerImg(e,inp,w,h,k)):null}
     else if(n.type==='reroute')r2=ev(n.inp.in);
     else if(n.type==='frame')r2=null;
     else if(kmNgBypass(g,n))r2=ev(n.inp[NODE_TYPES[n.type].ins[0]]);
-    else if(n.type==='blend'){const A=ev(n.inp.a),B=ev(n.inp.b);if(A&&B){const d=target('ng_'+g.id+'_'+n.id,w,h);pass('shell',d,{u_in:A.tex,u_b:B.tex,u_amount:(ngVal(e,n,'amount',g)??100)/100,u_blend:{i:BLEND_INDEX[ngVal(e,n,'blend',g)]||0}});r2=d}else r2=A||B}
-    else if(n.type==='math'){const A=ev(n.inp.in);if(A)r2=ngMathImg(A,e,g,n,w,h)}
-    else if(RENDERERS[n.type]){const src=ev(n.inp.in);if(src){const vals={};for(const p of nodeParams(n))vals[p.id]=ngVal(e,n,p.id,g);r2=RENDERERS[n.type](src,{effect:n.type,values:vals},w,h,'ng_'+g.id+'_'+n.id,res)}}
+    else if(n.type==='blend'){const A=ev(n.inp.a),B=ev(n.inp.b);if(A&&B){const mix=(ngVal(e,n,'amount',g)??100)/100,bl=BLEND_INDEX[ngVal(e,n,'blend',g)]||0;
+      r2=ngKept(name(n.id),['blend',mix,bl,rev(A),rev(B)],k=>{const d=target(k,w,h);pass('shell',d,{u_in:A.tex,u_b:B.tex,u_amount:mix,u_blend:{i:bl}});return d})}else r2=A||B}
+    else if(n.type==='math'){const A=ev(n.inp.in);if(A)r2=ngKept(name(n.id),['math',...['math_op','math_b','math_clamp'].map(p=>ngVal(e,n,p,g)),rev(A)],k=>ngMathImg(A,e,g,n,w,h,k))}
+    else if(RENDERERS[n.type]){const src=ev(n.inp.in);if(src){const vals={};for(const p of nodeParams(n))vals[p.id]=ngVal(e,n,p.id,g);r2=ngKept(name(n.id),[n.type,vals,rev(src)],k=>RENDERERS[n.type](src,{effect:n.type,values:vals},w,h,k,res))}}
     busy.delete(r);return memo[r]=r2};
   const r=ev(outN.id);if(!r||r===inT)return inT;
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:BLEND_INDEX[v.blend]||0}});return out}
@@ -230,10 +242,15 @@ function ngSockPos(n,kind,name){
 function ngApplyCam(){ngGridPaint();ngWorld.style.transform=`translate(${ngCam.x}px,${ngCam.y}px) scale(${ngCam.z})`}
 var ngLinks=[],ngHot=null,ngLastG=null; // the drawn links (for hit tests: insert on a noodle, knife), the one lit while a node is dragged over it
 var ngSock=(kind,name,cls)=>{const s=el('i','ng-sock '+cls);s.dataset.k=kind;s.dataset.n=name;return s};
+// the value fields shown on the nodes: they follow a drag and the playhead. A graph / ramp (wide) redraws only for its own edit or a new picture
+var ngFields=[],ngDefField=null;
+function ngFieldsRefresh(own){if(!ngHost.isConnected)return;const ver=sel?sel.uid+':'+sel.srcVer:'';
+  for(const f of ngFields)if(!f.wide||f===own||f.ver!==ver){f.ver=ver;f.update()}
+  if(ngDefField)ngDefField()}
 function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
   const sig=g?JSON.stringify([ngView.clientWidth,ngView.clientHeight,g.id,g.nodes,g.inputs,[...ngSel],t.e&&t.e.uid,t.e&&t.e.values,ngSide,ngHot&&[ngHot.to,ngHot.k]]):'none';if(!force&&sig===ngSig)return;ngSig=sig;
   ngHost.classList.toggle('noside',!ngSide);
-  for(const x of [...ngWorld.querySelectorAll('.ng-node,.ng-frame')])x.remove();ngSvg.innerHTML='';ngIns.innerHTML='';ngLinks=[];
+  for(const x of [...ngWorld.querySelectorAll('.ng-node,.ng-frame')])x.remove();ngSvg.innerHTML='';ngIns.innerHTML='';ngLinks=[];ngFields=[];ngDefField=null;
   if(!g){ngIns.parentElement.querySelector('.ng-details')?.remove();return}
   for(const n of g.nodes.filter(n=>n.type==='frame'))ngWorld.insertBefore(ngFrameEl(g,n),ngSvg);
   for(const n of g.nodes){const T2=ngSpec(n);if(!T2||n.type==='frame')continue;
@@ -269,11 +286,11 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
     }else for(const k of T2.ins){const r=el('div','ng-in');r.append(ngSock('in',k,'in'));const lb=(T2.inLabel||NODE_IN_LABEL)[k];if(lb){const l=el('span');l.textContent=lb;r.append(l)}d.append(r)}
     for(const p of nodeParams(n)){const lr=n.vin[p.id];
       const ctx={p,label:p.ngName||lbl('param.'+p.id),get:()=>ngVal(t.e,n,p.id,g)??p.default,base:()=>p.default,
-        set:v=>{if(lr)return;n.values[p.id]=v;dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
+        set:v=>{if(lr)return;n.values[p.id]=v;ngFieldsRefresh(field);dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
         commit:()=>{if(ctx._f){ngRecord(g,ctx._f,ctx.label);ctx._f=null}ngDraw(true);panelBuild()},
         change:v=>{if(lr)return;ngEdit(ctx.label,()=>{n.values[p.id]=v})},
         reset:()=>{if(lr)return;ngEdit('reset '+ctx.label,()=>{n.values[p.id]=structuredClone(p.default)})}};
-      const r=makeRow(ctx.label,'',[ctx],{});r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
+      const n0=live.length,r=makeRow(ctx.label,'',[ctx],{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
       if(n.type==='math'&&p.id==='math_a'&&n.inp.in)r.classList.add('ng-off');
       if(p.type!=='curves'&&p.type!=='ramp')r.append(ngSock('v',p.id,'in val'));
       r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[lr?{label:'Unlink',action:()=>ngEdit('unlink',()=>{delete n.vin[p.id]})}:{label:'Expose',action:()=>ngEdit('expose',g2=>ngExpose(g2,n,p))}])});

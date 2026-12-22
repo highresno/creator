@@ -708,12 +708,19 @@ function updateProps(){panelRefresh()}
 const showReadout=()=>updateProps();
 
 // ---------- draw (only when something changed) ----------
+let fxHalf=false; // some effects were drawn at half resolution because a value is being dragged (runEffects)
+// a playing video is uploaded once per new video frame, not once per screen frame
+function vidFresh(v){
+  if(!v.requestVideoFrameCallback)return true;
+  if(!v._watched){v._watched=v._fresh=true;const next=()=>{v._fresh=true;v.requestVideoFrameCallback(next)};v.requestVideoFrameCallback(next)}
+  const fresh=v._fresh;v._fresh=false;return fresh}
 let last=performance.now(),frames=[],perfOn=false,mouse=null;
 function draw(now){
   requestAnimationFrame(draw);
-  for(const L of layers)if(L.video&&!L.video.paused&&L.video.readyState>=2){upload(L,L.video);dirty=true}
+  for(const L of layers)if(L.video&&!L.video.paused&&L.video.readyState>=2&&vidFresh(L.video)){upload(L,L.video);dirty=true}
+  if(fxHalf&&!document.body.classList.contains('dragging'))dirty=true; // the drag is over: back to full resolution
   if(!dirty&&!anim)return;
-  const t0=performance.now(),c=shown(now),[ox,oy]=originOf(c);
+  fxHalf=false;const t0=performance.now(),c=shown(now),[ox,oy]=originOf(c);
   for(const L of layers)runEffects(L,c.zoom); // each layer's effect stack renders into its own texture first
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.viewport(0,0,W,H);
@@ -1436,7 +1443,8 @@ function gaussianBlur(inT,e,w0,h0,outKey,res){
 }
 // how far past the layer an effect reaches, in layer px [x, y] (only a blur with Transparent edges does)
 const FX_GROW={gaussian_blur:v=>v.edges!=='transparent'||!v.amount?[0,0]:[v.dimensions!=='vertical'?v.radius*3.5/3:0,v.dimensions!=='horizontal'?v.radius*3.5/3:0]};
-const FXR={rect:[0,0,1,1]}; // where the layer sits in the effect buffer, for the stack being rendered
+// for the stack being rendered: rect = where the layer sits in the effect buffer, host = the layer, root = what the picture going into this effect depends on
+const FXR={rect:[0,0,1,1],host:null,root:''};
 const RENDERERS={gaussian_blur:gaussianBlur};
 // renders a layer's effect stack into L.fxOut (8-bit, mipmapped) only when the stack, the resolution or the source changed
 function runEffects(L,zoom){
@@ -1446,15 +1454,19 @@ function runEffects(L,zoom){
   let gx=0,gy=0;for(const e of list){const g=FX_GROW[e.effect]?FX_GROW[e.effect](e.values,e):[0,0];gx+=g[0];gy+=g[1]}
   gx=Math.ceil(gx/32)*32;gy=Math.ceil(gy/32)*32;const GW=L.w+2*gx,GH=L.h+2*gy;
   const ez=zoom*Math.max(Math.abs(L.sx),Math.abs(L.sy));
-  const res=Math.min(1,Math.pow(2,Math.ceil(Math.log2(Math.max(ez,1/64)))),FX_MAX/Math.max(GW,GH));
+  let res=Math.min(1,Math.pow(2,Math.ceil(Math.log2(Math.max(ez,1/64)))),FX_MAX/Math.max(GW,GH));
+  const parts=list.map(e=>JSON.stringify([e.effect,e.values])),sig=parts.join('|');
+  // while a value is dragged the effects it changes are drawn at half resolution; full again on release (Magnus 2026-12-22)
+  const drag=document.body.classList.contains('dragging');if(!drag||!L.fxRest)L.fxRest=sig;
+  if(drag&&sig!==L.fxRest&&Math.max(GW,GH)*res>1024){res/=2;fxHalf=true}
   const w=Math.max(1,Math.round(GW*res)),h=Math.max(1,Math.round(GH*res));
-  const key=JSON.stringify(list.map(e=>[e.effect,e.values]))+'|'+w+'x'+h+'|'+L.srcVer;
+  const key=sig+'|'+w+'x'+h+'|'+L.srcVer;
   if(key===L.fxKey&&L.fxOut)return;
   L.fxKey=key;L.fxGrow=[gx,gy];FXR.rect=[gx/GW,gy/GH,1-gx/GW,1-gy/GH];
   gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   let cur=target('a',w,h),alt='b';
   pass('decode',cur,{u_t:L.tex,u_rect:FXR.rect});
-  for(const e of list){const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
+  FXR.host=L;for(const [i,e] of list.entries()){FXR.root=[w,h,GW,GH,gx,gy,L.srcVer,...parts.slice(0,i)].join('|');const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
   if(!L.fxBuf||L.fxBuf.w!==w||L.fxBuf.h!==h){freeTarget(L.fxBuf);L.fxBuf=makeTarget(w,h,true,true)}
   pass('encode',L.fxBuf,{u_t:cur.tex});
   gl.bindTexture(gl.TEXTURE_2D,L.fxBuf.tex);gl.generateMipmap(gl.TEXTURE_2D);
