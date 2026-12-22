@@ -16,11 +16,11 @@ await add('effect nodes');await add('show effect nodes');await sl(400);
 const build=(fn,...a)=>E('(...a)=>{ngPath=[];ngShown=null;ngEdit("t",g=>{g.nodes=g.nodes.filter(n=>["in","out"].includes(n.type));const o=g.nodes.find(n=>n.type==="out"),i=g.nodes.find(n=>n.type==="in");o.inp={};('+fn+')(g,(t,v={},vin={},inp={})=>{const n=ngNewNode(g,t,300,0);Object.assign(n.values,v);n.vin=vin;n.inp=inp;return n},i,o)})}',...a);
 const drawn=()=>pg.evaluate(()=>new Promise(r=>{let k=4;const f=()=>k--?requestAnimationFrame(f):r();f()})); // some frames later, however slow they are
 // display values (0..255) at the middle and near the left edge of the layer's picture
-const at=async(...pts)=>{await drawn();return E(pts=>{const L=sel;return pts.map(([x,y])=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(Math.min(L.fxOut.w-1,Math.floor(L.fxOut.w*x)),Math.floor(L.fxOut.h*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);return [...a]})},pts)};
+const at=async(...pts)=>{await drawn();return E(pts=>{const L=sel;return pts.map(([x,y])=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(Math.min(L.fxOut.w-1,Math.floor(L.fxOut.w*x)),Math.floor(L.fxOut.h*y),1,1,a);return [...a]})},pts)};
 const near=(a,c,t=3)=>!!a&&a.every((v,i)=>Math.abs(v-c[i])<=t);
 const like=(a,b,t=4)=>a.every((c,i)=>near(c,b[i],t))||a;
 // the whole picture as a short list of numbers
-const sig=async()=>{await drawn();return E(()=>{const t=sel.fxOut,a=new Uint8Array(t.w*t.h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);gl.readPixels(0,0,t.w,t.h,gl.RGBA,gl.UNSIGNED_BYTE,a);const o=[];for(let i=0;i<a.length;i+=4*9973)o.push(a[i],a[i+1],a[i+2]);return o})};
+const sig=async()=>{await drawn();return E(()=>{const t=sel.fxOut,a=new Uint8Array(t.w*t.h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);fxRead(0,0,t.w,t.h,a);const o=[];for(let i=0;i<a.length;i+=4*9973)o.push(a[i],a[i+1],a[i+2]);return o})};
 const far=(a,b)=>a.reduce((s,v,i)=>s+Math.abs(v-b[i]),0)/a.length;
 // until every video stands on its frame: decoding is slow here
 const still=async()=>{for(let i=0,ok=0;i<60&&ok<3;i++){await sl(100);await drawn();ok=await E(()=>[sel.video,...[...ngPlayers.values()].filter(p=>performance.now()-p.used<3000).map(p=>p.video)].every(v=>!v||!v.seeking&&v.readyState>=2))?ok+1:0}};

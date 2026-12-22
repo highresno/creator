@@ -16,10 +16,10 @@ await add('effect nodes');await add('show effect nodes');await sl(400);
 const build=(fn,...a)=>E('(...a)=>{ngPath=[];ngShown=null;ngEdit("t",g=>{g.nodes=g.nodes.filter(n=>["in","out"].includes(n.type));const o=g.nodes.find(n=>n.type==="out"),i=g.nodes.find(n=>n.type==="in");o.inp={};('+fn+')(g,(t,v={},vin={},inp={})=>{const n=ngNewNode(g,t,300,0);Object.assign(n.values,v);n.vin=vin;n.inp=inp;return n},i,o)})}',...a);
 const drawn=()=>pg.evaluate(()=>new Promise(r=>{let k=4;const f=()=>k--?requestAnimationFrame(f):r();f()})); // some frames later, however slow they are
 // display values (0..255) at the middle and near the left edge of the layer's picture
-const px=async()=>{await sl(350);return E(()=>{const L=sel,at=(x,y)=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(Math.floor(L.fxOut.w*x),Math.floor(L.fxOut.h*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);return [...a]};return L.fxOut?[at(.5,.5),at(.1,.3)]:null})};
+const px=async()=>{await sl(350);return E(()=>{const L=sel,at=(x,y)=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(Math.floor(L.fxOut.w*x),Math.floor(L.fxOut.h*y),1,1,a);return [...a]};return L.fxOut?[at(.5,.5),at(.1,.3)]:null})};
 const near=(a,c,t=3)=>!!a&&a.every((v,i)=>Math.abs(v-c[i])<=t);
 const val=type=>E(t=>{const {e,g}=ngTarget();return ngValOf(e,g,g.nodes.find(n=>n.type===t).id)},type);
-const at=async(...pts)=>{await drawn();return E(pts=>{const L=sel;return pts.map(([x,y])=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(Math.min(L.fxOut.w-1,Math.floor(L.fxOut.w*x)),Math.floor(L.fxOut.h*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);return [...a]})},pts)};
+const at=async(...pts)=>{await drawn();return E(pts=>{const L=sel;return pts.map(([x,y])=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(Math.min(L.fxOut.w-1,Math.floor(L.fxOut.w*x)),Math.floor(L.fxOut.h*y),1,1,a);return [...a]})},pts)};
 const like=(a,b,t=4)=>a.every((c,i)=>near(c,b[i],t))||a;
 const G=v=>[v,v,v,255];
 // ---------- Coordinates ----------
@@ -41,7 +41,7 @@ for(const v of [{rnd_id:1},{rnd_id:1},{rnd_id:2},{rnd_seed:5},{rnd_min:5,rnd_max
 ok('Random: same ID the same, another ID or seed another, inside Min and Max',[seen[0]===seen[1],seen[0]!==seen[2],seen[2]!==seen[3],seen[4]>=5&&seen[4]<=6],[true,true,true,true]);
 await rnd({rnd_anim:true});{const a=await val('random');await E(()=>{T=7;evalAll()});ok('New every frame',a!==await val('random'),true);await E(()=>{T=0;evalAll()})}
 ok('spread evenly',await E(()=>{const a=Array.from({length:4000},(_,i)=>ngRandom(i,0,0)),h=[0,0,0,0];a.forEach(x=>h[Math.min(3,Math.floor(x*4))]++);return h.every(n=>n>850&&n<1150)||h}),true);
-await build("(g,n,i,o)=>{const c=n('voronoi',{vor_out:'color'});o.inp.in=n('random',{},{rnd_id:c.id}).id}");ok('a picture on ID = random per pixel',await E(()=>{const L=sel,a=new Uint8Array(L.fxOut.w*L.fxOut.h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(0,0,L.fxOut.w,L.fxOut.h,gl.RGBA,gl.UNSIGNED_BYTE,a);const s=new Set();for(let i=0;i<a.length;i+=404)s.add(a[i]);return s.size>30}),true);
+await build("(g,n,i,o)=>{const c=n('voronoi',{vor_out:'color'});o.inp.in=n('random',{},{rnd_id:c.id}).id}");ok('a picture on ID = random per pixel',await E(()=>{const L=sel,a=new Uint8Array(L.fxOut.w*L.fxOut.h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(0,0,L.fxOut.w,L.fxOut.h,a);const s=new Set();for(let i=0;i<a.length;i+=404)s.add(a[i]);return s.size>30}),true);
 // ---------- Boolean Math ----------
 const tab={and:'0001',or:'0111',not:'1100',xor:'0110',xnor:'1001',nand:'1110',nor:'1000',nimply:'0010',imply:'1101'};
 ok('every operation',await E(()=>Object.fromEntries(Object.keys(NG_BOOLS).map(k=>[k,[[false,false],[false,true],[true,false],[true,true]].map(([a,b])=>+NODE_TYPES.boolean_math.value(p=>({bm_op:k,bm_a:a,bm_b:b})[p])).join('')]))),tab);

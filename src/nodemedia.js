@@ -27,7 +27,7 @@ var ngTimedNode=n=>['image','time_offset'].includes(n.type);
 
 // ---------- the media field: a searchable list, or drop a file from the Media Browser on it ----------
 Object.assign(LABELS,{'param.im_src':'Media','param.im_fit':'Size','enum.im_fit.fit':'Fit','enum.im_fit.fill':'Fill','enum.im_fit.stretch':'Stretch','enum.im_fit.original':'Original','param.im_start':'Start','param.im_speed':'Speed','param.im_loop':'Loop','param.to_frames':'Offset'});
-var ngMediaVal=m=>m&&{id:m.id,name:m.name,url:m.url,kind:m.kind},ngMediaOk=m=>m&&m.url&&['image','video'].includes(m.kind);
+var ngMediaVal=m=>m&&{id:m.id,name:m.name,url:m.url,kind:m.kind,cp:m.cp},ngMediaOk=m=>m&&m.url&&['image','video'].includes(m.kind);
 var ngMediaDropped=ev=>(ev.dataTransfer?.getData('text/x-create-media')||'').split(',').map(id=>window.CreateMedia?.item(id)).filter(ngMediaOk);
 CONTROLS.media=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span></span>${ICON.chev}`;b.setAttribute('aria-label',ctx.label||'Media');
   const update=()=>{const v=ctx.get(),now=v&&window.CreateMedia?.item(v.id);b.firstChild.textContent=v?now?.name||v.name:'None'};
@@ -40,7 +40,7 @@ CONTROLS.media=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span>
 
 // ---------- Image: a picture or a video from Media, placed on the layer ----------
 // A video starts at the start of the clip the graph sits on, from Start, and holds its last frame unless Loop is on.
-FX_FS.ng_media='uniform sampler2D u_t;uniform vec4 u_m;void main(){vec2 q=(uv-.5)*u_m.xy+.5;vec2 e=clamp(min(q,1.-q)/max(fwidth(q),vec2(1e-6))+.5,0.,1.);vec4 c=texture(u_t,clamp(q,0.,1.));o=vec4(toLin(c.rgb)*c.a,c.a)*e.x*e.y;}';
+FX_FS.ng_media='uniform sampler2D u_t;uniform vec4 u_m;void main(){vec2 q=(uv-.5)*u_m.xy+.5;vec2 e=clamp(min(q,1.-q)/max(fwidth(q),vec2(1e-6))+.5,0.,1.);vec4 c=texture(u_t,clamp(q,0.,1.));o=vec4(cpLin(c.rgb)*c.a,c.a)*e.x*e.y;}';
 NODE_TYPES.image={label:'Image',ins:[],out:true,icon:'nodes.add_image',kind:()=>'image',
   params:n=>[{id:'im_src',type:'media',default:null},fxEnum('im_fit',['fit','fill','stretch','original']),
     ...(n?.values?.im_src?.kind==='video'?[{...fxNum('im_start',0,0,1e5,{step:.01,drag:.02,snap:.5,decimals:2}),unit:'s',one:true},{...fxPct('im_speed',100,0,1600),one:true},fxBool('im_loop',true)]:[])],
@@ -49,7 +49,8 @@ NODE_TYPES.image={label:'Image',ins:[],out:true,icon:'nodes.add_image',kind:()=>
     if(p.video){const rate=(+(c.val('im_speed')??100))/100,d=p.video.duration;let t=(+c.val('im_start')||0)+(T+.5-(L.in||0))/(comp.fps||25)*rate;if((c.val('im_loop')??true)&&isFinite(d)&&d>0)t=((t%d)+d)%d;ngPlayerAt(p,t,rate)}
     if(!p.tex)return c.solid('none',[0,0,0,0]);
     const fit=c.val('im_fit'),r=FXR.rect,W=L.w/(r[2]-r[0]),H=L.h/(r[3]-r[1]),k=fit==='original'?1:(fit==='fill'?Math.max:Math.min)(L.w/p.w,L.h/p.h),w=fit==='stretch'?L.w:p.w*k,h=fit==='stretch'?L.h:p.h*k;
-    return c.keep([m.url,p.srcVer,w,h,W,H],d=>pass('ng_media',d,{u_t:p.tex,u_m:[W/w,H/h,0,0]}))}};
+    const as={cp:window.CreateMedia?.item(m.id)?.cp??m.cp,video:p.video}; // its colour profile, as on a layer
+    return c.keep([m.url,p.srcVer,cpKey(as),w,h,W,H],d=>pass('ng_media',d,{u_t:p.tex,...cpUni(as),u_m:[W/w,H/h,0,0]}))}};
 ngAddCmd('image',['media','video','file','picture','photo','footage','texture','logo']);
 // media dropped on the board = Image nodes there
 ngView.addEventListener('dragover',ev=>{if(!tlMediaDrag(ev)||!ngTarget())return;ev.preventDefault();ev.dataTransfer.dropEffect='move'});
@@ -78,7 +79,7 @@ function ngInputAt(e,w,h,res,tag){const L=FXR.host,at=`ng_${ngHostKey(L)}_${e.ui
   if(ncIs(L))S=ngShadow(at,L);
   else if(L.video){S=ngPlayer(at,{kind:'video',url:L.video.currentSrc||L.video.src});ngPlayerAt(S,sourceTime(L,T+.5,comp.fps||25))}
   if(!S.tex)S=L; // not ready yet: the picture now
-  let cur=ngKept(at+'src',[S===L?0:1,S.srcVer,w,h,FXR.layer],k=>{const d=target(k,w,h);pass('decode',d,{u_t:S.tex,u_tp:S.txPre?1:0,u_rect:FXR.layer});return d});
+  let cur=ngKept(at+'src',[S===L?0:1,S.srcVer,cpKey(L),w,h,FXR.layer],k=>{const d=target(k,w,h);pass('decode',d,{u_t:S.tex,...cpUni(ncIs(L)?S:L),u_rect:FXR.layer});return d});
   const list=FXR.list||[],was=[FXR.tag,FXR.root,FXR.rect];
   try{for(const [i,x] of list.slice(0,Math.max(0,list.indexOf(e))).entries()){FXR.tag=tag;FXR.root='@'+cur.rev;FXR.rect=FXR.layer;
     const from=cur;cur=ngKept(at+'fx'+i,[x.effect,x.values,from.rev,x.effect==='effect_nodes'?ngKey(x):fxTimed(x.effect,x.values)?T:0],k=>RENDERERS[x.effect](from,x,w,h,k,res))}}

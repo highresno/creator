@@ -187,8 +187,8 @@ Test: `tests/wtlsearch.js`.
 
 ### One number logic (src/nodevalues.js, test: `tests/wnodevalues.js`)
 
-- RULE (Magnus 2026-12-22): everything is a number, black 0, white 1, and every output fits every value. A new effect or node follows this by itself; do not write own conversions. `ngFlow` = a value as it leaves its field, `ngConv` = as the next value reads it: 1 = 100 %, on above 0.5, a dropdown = its index (0 = top, rounded, clamped), a colour from a number = grey. Only curves, gradients and media are not numbers; they fit only an input of their own kind.
-- A picture holds any number, also below 0 and above 1 (`toLin` / `toSrgb` are straight lines there). Never clamp in a node shader; the final `encode` does.
+- RULE (Magnus 2026-12-22): everything is a number, black 0, white 1, and every output fits every value. A new effect or node follows this by itself; do not write own conversions. `ngFlow` = a value as it leaves its field, `ngConv` = as the next value reads it: 1 = 100 %, on above 0.5, a dropdown = its index (0 = top, rounded, clamped), a colour from a number = grey. Only curves and gradients are not numbers.
+- A picture holds any number, also below 0 and above 1 (`toLin` / `toSrgb` are straight lines there). Never clamp in a node shader; only the last pass to the screen does (`sceneShow`, src/color.js).
 - A picture on a number counts per pixel. A renderer that reads its numbers from pictures sets `render.pics=true`, or a list of the ids it reads (Displace), and gets `e.pics` (Map Range); any other effect is drawn at some levels of the value and mixed per pixel (`ngSweep`), so it needs nothing. `spatial:true` on a size in px picks finer levels.
 - On/off, dropdown and colour are one for the whole picture: the average of what is visible (`ngPicNum`, read back once per picture). The panel shows the last one drawn. Average is the same as a node.
 - `free:true` on a param = a linked number is not held to its range (Math, Value, Compare).
@@ -269,6 +269,16 @@ Test: `tests/wtlsearch.js`.
 - Kinds: layer, fx, track, marker, comp, media, bin, smart, graph (also a group), input, output, frame, layout, folder, swatch. A comp and its media item share one name (`compNamesSync`).
 - Tests: `tests/wreset.js` (Backspace) and `tests/wrename.js` (`node wrename.js timeline props comp media nodes text shell`).
 
+## Colour (src/colorprofiles.js, src/color.js, test: `tests/wcolorprofiles.js`; rule for every agent, Magnus 2026-12-22)
+- ONE list of profiles, `ColorProfiles` (names, curves, matrices, what a file says about itself). Every panel reads it; never write a second list or an own conversion.
+- The whole project is linear light with Rec.709 primaries, unbounded: no choice per comp. Layers go into `SCENE`, an RGBA16F picture, linear and PREMULTIPLIED, transparent where the comp is empty. `sceneBegin()`, then `drawStack`, then `sceneShow()` = the only pass that turns it into screen colours.
+- New drawing code (masks, brush, 3D) writes linear premultiplied light into `SCENE` and never to the screen before `sceneShow()`. Handles, outlines and guides are drawn after it, in plain screen colours. Nested comps draw the same way: `SCENE` is their own picture meanwhile. `L.fxOut` is linear and premultiplied too.
+- `drawStack` runs with the layer shader and its corner array bound: a pass inside it that needs other state puts it back, or copies with `blitFramebuffer`.
+- A layer's own texture says how it is stored: straight sRGB by default, `L.txPre` = premultiplied sRGB, `L.linTex` = linear premultiplied. `L.cp` = the profile of its media ({pick, file, tag, soft}); replace it, never change it in place, undo compares it.
+- A picked profile (`pick`) beats the one read from the file. A log clip gets normal colours at once, and its light above white rolls off softly unless Soft highlights is off or the comp's view is HDR.
+- The view (Standard, AgX, HDR PQ, HDR HLG) is `viewTransform` on the comp; the viewer header names it only when it is not Standard. The comps inside keep out of it. HDR in the browser is a dimmed preview, not real HDR.
+- The profile of an output file is chosen in Render, which comes after the real app is built (Magnus 2026-12-23). Nothing for it is in the code yet.
+
 ## Expressions (src/expr.js, src/exprlang.js, src/patch_expr.py)
 
 - A value row (the same groups as keyframes: position, scale, rotation, `fx.<uid>.<pid>`…) can have code: `L.exp={group:{src,on}}`. Replaced, never changed in place, so undo keeps the old one.
@@ -282,6 +292,6 @@ Test: `tests/wtlsearch.js`.
 - `L.kind='Text'`. The text and its values are `L.effects[0]` = effect id `text`, always first, never listed or removed. A Text Animator is the effect `text_animator`. Neither has a renderer, so keys, drivers, expressions, undo and saving work as for any effect value. `noShell` = no Blend; the animator has only Amount.
 - `textfont.js`: fonts (built-in Google Sans Flex, installed fonts, font files), shaping with HarfBuzz (`assets/text/`), lines, caret. A project stores family + style + PostScript name + axes, not the file. Used font files are cached in this browser (IndexedDB). A missing font keeps its name and is marked. Font axes are the values `ax_<tag>`.
 - `v.spans` = `{a,b,k,v}`: a value on part of the text. Set through `txPut`, read through `txGet` / `txStyleAt`.
-- Every paint `txUpdate` lays out, animates and draws changed text layers at screen size into `L.tex` (premultiplied, `L.txPre`), with a margin `L.txg` for letters outside the box. Effects run on top. `L.tw` = the width the anchor belongs to; `ax` and `tw` always change together.
+- Every paint `txUpdate` lays out, animates and draws changed text layers at screen size into `L.tex` (premultiplied sRGB, `L.txPre`), with a margin `L.txg` for letters outside the box. Effects run on top. `L.tw` = the width the anchor belongs to; `ax` and `tw` always change together.
 - `textanim.js`: values (`TXA_VALS` + font axes) and a timing (`stagger`, `range`, `wave`, `wiggle`) that gives each unit a weight. New value: add it to `TXA_VALS`, use it in `txAnimate`, add an icon.
 - Key: T (approved). Commands: `text.new`, `text.tool`, `text.edit`, `text.load_font`, `text.animate_*`, effect Text Animator. Tests: `tests/wtext.js` to `wtext5.js` (`TXFONT` = a variable font file for wtext3).
