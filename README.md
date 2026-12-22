@@ -135,6 +135,13 @@ Test: `tests/wtlsearch.js`.
 - Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
 - Nodes panel header: the graph picker (same component as in Properties); its New (and command nodes.new_graph) puts the new graph on every selected layer. No preview window in the panel (Magnus). UI says "Nodes" for a graph; code keeps ng/graph ids (Output Nodes come later). Tests: `tests/wnodes3.js`, `tests/wnodes4.js`, `tests/wnodes5.js`.
 
+### Building blocks (src/nodeshell.js, src/nodeshell.css)
+
+- RULE (Magnus 2026-12-22): every node, in every panel that has nodes, is made of the same blocks, so a visual change is made in ONE place and shows on all of them. A node type only declares what it is: `NODE_TYPES.x = {label, icon, ins, inLabel, out / outs(n), params(n), kind, value, draw, off, blocks}`. It never makes its own elements, classes or CSS.
+- Blocks: `ngShellBox`, `ngShellHead` (icon, name, main picture in and out), `ngPortRow` (name + socket), `ngValueRow` (value, the row from Properties), `ngBlockRow`. `ngNodeEl` puts them together.
+- `blocks(n,g,t)` = rows of a type's own, made from shared parts: `{text()}`, `{text(),run(),icon}` = a button, `{progress()}` = a bar from 0 to 1 (null hides it). They refresh with the fields.
+- All sizes and colours of a node are the `--node-*` values at the top of nodeshell.css. JS reads them with `ngToken`. Something new that a node must show is a new block here, for all types.
+
 ### Like Geometry Nodes (src/nodeedit.js, test: `tests/wnodeedit.js`)
 
 - Group outputs `g.outputs[] = {id,kind,name}`: listed under Inputs at the side (rename, drag to sort, right-click > Delete output). The empty socket (`NG_NEW`) at the end of Inputs and of a group's Output makes a new input / output (`ngMakePorts`).

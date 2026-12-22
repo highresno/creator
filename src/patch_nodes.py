@@ -8,7 +8,8 @@ cjs=rep(cjs,"function fxPick(uid,open){if(!sel)return;","function fxPick(uid,ope
 cjs=rep(cjs,"{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}","{const e=fxKInst(L,g);if(e)v.v=fxVal(e,fxKG(g).pid)}")
 cjs = append_canvas_script(cjs, 'nodecanvas.js')
 cjs = append_canvas_script(cjs, 'effectnodes.js')
-ccss+='\n'+open(os.path.join(HERE,'effectnodes.css')).read()
+cjs = append_canvas_script(cjs, 'nodeshell.js') # how every node is drawn, in one place
+ccss+='\n'+open(os.path.join(HERE,'effectnodes.css')).read()+'\n'+open(os.path.join(HERE,'nodeshell.css')).read()
 # colour effects (Magnus 2026-12-21): Curves, Gradient Map, Map Range + their widgets, after the nodes (they add node types)
 cjs = append_canvas_script(cjs, 'fxcolor.js')
 cjs = append_canvas_script(cjs, 'nodetools.js')

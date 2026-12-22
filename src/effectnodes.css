@@ -1,4 +1,4 @@
-/* Effect Nodes (effectnodes.js): the graph dropdown in Properties and the Nodes panel */
+/* Nodes (effectnodes.js): the graph dropdown in Properties and the Nodes panel. How a node itself looks: nodeshell.css */
 .ngpick{display:flex;align-items:center;gap:var(--space-1);margin-bottom:var(--space-2)}
 .ngsel{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);height:var(--control-h);padding:0 var(--space-2);
   background:var(--surface-raised);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control);color:var(--text);font-size:var(--text-sm)}
@@ -14,7 +14,7 @@
 .ngdrop .mi{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
 .ngdrop .mi svg{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);color:var(--accent)}
 .prow.own .plabel{color:var(--text)}
-#nodesHost{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) var(--ng-side-w);background:var(--canvas-board);--ng-side-w:200px;--ng-node-w:188px;user-select:none}
+#nodesHost{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) var(--ng-side-w);background:var(--canvas-board);--ng-side-w:200px;user-select:none}
 #nodesHost.noside{grid-template-columns:minmax(0,1fr) 0}
 #nodesHost.noside .ng-side{display:none}
 .ng-view{position:relative;overflow:hidden;min-width:0}
@@ -22,22 +22,6 @@
 .ng-links{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
 .ng-links path{fill:none;stroke:var(--text-muted);stroke-width:1.5}
 .ng-links path.live{stroke:var(--accent);stroke-dasharray:var(--zero-dash) var(--zero-dash)}
-.ng-node{position:absolute;width:var(--ng-node-w);background:var(--surface);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-panel);padding-bottom:var(--space-1)}
-.ng-node.sel{border-color:var(--accent)}
-.ng-node.io{width:calc(var(--ng-node-w) * .6)}
-.ng-hd{display:flex;align-items:center;gap:var(--space-2);height:var(--stack-row-h);padding:0 var(--space-2);border-bottom:var(--hairline) solid var(--border);cursor:grab;position:relative;font-size:var(--text-sm);color:var(--text)}
-.ng-node.sel .ng-hd{color:var(--accent)}
-.ng-ico{display:grid;place-items:center;color:var(--text-muted)}
-.ng-ico svg{width:var(--icon);height:var(--icon)}
-.ng-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ng-sock{position:absolute;width:var(--tl-key,9px);height:var(--tl-key,9px);border-radius:var(--radius-pill);background:var(--surface-overlay);border:var(--hairline) solid var(--text-muted);cursor:crosshair}
-.ng-sock:hover{border-color:var(--accent);background:var(--accent)}
-.ng-sock.out{right:calc(var(--tl-key,9px) / -2);top:50%;transform:translateY(-50%)}
-.ng-in{position:relative;display:flex;align-items:center;height:var(--stack-row-h);padding:0 var(--space-3);font-size:var(--text-xs);color:var(--text-muted)}
-.ng-sock.in{left:calc(var(--tl-key,9px) / -2);top:50%;transform:translateY(-50%)}
-.ng-node .prow{grid-template-columns:auto minmax(0,1fr);padding:0 var(--space-2)}
-.ng-node .prow:has(>.pair){grid-template-columns:auto minmax(min-content,1fr)}
-.ng-node .prow.ng-x .plabel{color:var(--accent)}
 .ng-side{border-left:var(--hairline) solid var(--border);background:var(--surface);overflow:auto;min-width:0}
 .ng-sh{font-size:var(--text-sm);font-weight:500;color:var(--text);padding:var(--space-2)}
 .ng-inrow{display:flex;align-items:center;gap:var(--space-2);height:var(--stack-row-h);padding:0 var(--space-2);font-size:var(--text-sm);color:var(--text);cursor:grab}
@@ -56,35 +40,13 @@
 .ngib:hover{color:var(--text);border-color:var(--accent-edge)}
 .ngib.on{color:var(--accent);border-color:var(--accent-edge)}
 .ngib svg{width:var(--icon);height:var(--icon)}
-/* value sockets (one per value row), value links, the lit noodle while a node is dragged over it, knife line */
-.ng-sock.val{width:calc(var(--tl-key,9px) - 2px);height:calc(var(--tl-key,9px) - 2px);border-radius:var(--radius-key)}
-.ng-node .prow{position:relative}
-.ng-node .prow>.ng-sock.in{left:calc(var(--tl-key,9px) / -2 - var(--hairline))}
-.ng-node .prow.ng-lock .nf,.ng-node .prow.ng-lock .dd{pointer-events:none;opacity:.6}
-.ng-node .prow.ng-off{opacity:.45}
-.ng-node .ng-locked{pointer-events:none;opacity:.6} /* one field of a pair is driven */
-.ng-node .prow.ng-pic .nf{visibility:hidden} /* a picture drives it per pixel: there is no one number to show */
+/* value links, the lit noodle while a node is dragged over it, knife line */
+ /* a picture drives it per pixel: there is no one number to show */
 .ng-links path.val{stroke-width:1;stroke-dasharray:3 2}
 .ng-links path.hot{stroke:var(--accent);stroke-width:3}
 .ng-links path.cut{stroke:var(--text);stroke-width:1.5;stroke-dasharray:var(--zero-dash) var(--zero-dash)}
-.ng-in.ng-io{justify-content:flex-end;padding:0 var(--space-3);color:var(--text)}
-.ng-in.ng-io .ng-sock.out{right:calc(var(--tl-key,9px) / -2);left:auto}
-/* reroute: a small dot that passes anything on */
-.ng-node.ng-rr{width:14px;height:14px;padding:0;border-radius:var(--radius-pill);border-color:var(--text-muted);background:var(--surface-raised);cursor:grab}
-.ng-node.ng-rr.sel{border-color:var(--accent)}
-.ng-node.ng-rr .ng-sock{top:50%;transform:translateY(-50%);width:6px;height:6px;opacity:0}
-.ng-node.ng-rr:hover .ng-sock{opacity:1}
-.ng-node.ng-rr .ng-sock.in{left:-4px}
-.ng-node.ng-rr .ng-sock.out{right:-4px}
-/* frames: behind the nodes, a title bar to move, a corner to resize */
-.ng-frame{position:absolute;background:var(--surface-sunken,var(--surface));border:var(--hairline) solid var(--border);border-radius:var(--radius-panel);opacity:.9}
-.ng-frame.sel{border-color:var(--accent-edge)}
-.ng-fhd{height:var(--stack-row-h);padding:0 var(--space-2);display:flex;align-items:center;font-size:var(--text-sm);color:var(--text-muted);cursor:grab}
-.ng-frame.sel .ng-fhd{color:var(--accent)}
-.ng-fz{position:absolute;right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize}
 /* the Inputs list: name + the input's default */
 .ng-inrow .nf,.ng-inrow .dd,.ng-inrow .sw{flex:none;width:84px}
-/* preview of a graph no shown layer uses */
 /* layer field: a clip dragged from the timeline lights the field it will land on */
 .ng-lf.drop{border-color:var(--accent);color:var(--accent)}
 .ng-chip{position:fixed;z-index:1000;pointer-events:none;padding:var(--space-1) var(--space-2);background:var(--surface-overlay);border:var(--hairline) solid var(--accent-edge);border-radius:var(--radius-control);font-size:var(--text-sm);color:var(--text)}
@@ -93,13 +55,7 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
 .ng-view{
   background-image:radial-gradient(circle, var(--canvas-dot) 0.45px, transparent 1.1px); /* same dots as the viewer (--canvas-dot) */
 }
-.ng-sock.target{
-  background:var(--accent);
-  outline:var(--hairline) solid var(--accent);
-  outline-offset:var(--space-1);
-}
 .ng-links path{stroke-linecap:round;stroke-linejoin:round}
-.ng-io span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .ng-links path.detached{opacity:0.2}
 .ng-selection{
   position:absolute;
@@ -117,15 +73,12 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
 .ng-setting{display:grid;grid-template-columns:55px minmax(0,1fr);align-items:center;gap:var(--space-2);margin:var(--space-1) 0;font-size:var(--text-sm);color:var(--text-muted)}
 .ng-setting>*{width:100%;min-width:0}
 .ng-head{display:flex;align-items:center;gap:var(--space-1)}
-#nodesHost .ng-node .ng-count{margin-left:auto}
 /* how many places use a graph: a round badge (ngCountEl), apart from the name. The id beats the panels' own button rules */
 :is(#nodesHost,body) .ng-count{flex:none;box-sizing:border-box;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;align-self:center;border:0;border-radius:var(--radius-pill);background:color-mix(in srgb,var(--text-muted) 28%,transparent);color:var(--text);font:inherit;font-size:var(--text-xs);line-height:1;font-variant-numeric:tabular-nums}
 button.ng-count{cursor:pointer}
 :is(#nodesHost,body) button.ng-count:hover{color:var(--accent)}
 .ngdrop .mi>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ng-note{color:var(--text-muted);font-size:var(--text-xs)}
-.ng-node .ng-lock>*:not(.ng-sock){pointer-events:none;opacity:.7}
-.ng-node .ng-lock .plabel [data-rn]{pointer-events:auto}
 .ng-range-warning{border-left:2px solid var(--accent)}
 .ngsel.ng-empty .ngn{cursor:pointer;text-align:center;font-weight:600}
 .ng-place-ghost{
@@ -134,25 +87,9 @@ button.ng-count{cursor:pointer}
   background:var(--surface-raised);color:var(--accent);opacity:.45;
   overflow:hidden;white-space:nowrap;font-size:var(--text-xs);padding:var(--space-1);
 }
-/* the empty socket that makes a new input / output, folded nodes, the outputs of a group */
-.ng-in.ng-new{height:calc(var(--stack-row-h) * .7)}
-.ng-sock.new{opacity:.7;border-style:dashed}
-.ng-sock.new:hover,.ng-sock.new.target{opacity:1}
-.ng-node.fold{padding-bottom:0}
-.ng-node.fold .ng-hd{border-bottom:0}
-.ng-node.fold .ng-sock.in{left:calc(var(--tl-key,9px) / -2)}
 .ng-outs{flex:none;max-height:30%;overflow:auto}
 .ng-side [hidden]{display:none}
-/* the node shown in the viewer */
-.ng-eye{display:grid;place-items:center;width:16px;height:16px;margin-left:auto;padding:0;border:0;background:none;color:var(--accent);cursor:pointer}
-.ng-eye svg{width:14px;height:14px}
-.ng-node.shown{border-color:var(--accent)}
-/* sections of inputs: in Properties, on a group node and in the list */
-.ng-sec{position:relative;display:flex;align-items:center;gap:var(--space-1);height:26px;padding:0 var(--space-2);color:var(--text);cursor:default}
-.ng-sec .ng-secon{margin-left:auto}
-.ng-secarrow{display:grid;place-items:center;width:14px;height:14px;padding:0;border:0;background:none;color:var(--text-muted);cursor:pointer;transform:rotate(-90deg)}
-.ng-sec.open .ng-secarrow{transform:none}
-.ng-secarrow svg{width:12px;height:12px}
+/* sections in the list */
 .ng-secrow{border-top:var(--hairline) solid var(--border)}
 .ng-secrow .ng-inn{color:var(--text)}
 .ng-inrow.in-sec{padding-left:var(--space-4)}

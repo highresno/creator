@@ -43,11 +43,6 @@ function ngOutsDraw(g){
 }
 // ---------- the empty socket at the end of Inputs and of a group's Output (Blender's Group Input / Group Output) ----------
 var ngIsNew=ref=>String(ref).endsWith(':'+NG_NEW);
-function ngNewSockRow(kind){
-  const row=el('div','ng-in ng-new'+(kind==='out'?' ng-io':''));
-  row.append(ngSock(kind,NG_NEW,kind+' new'));
-  return row;
-}
 // A link that starts or ends in an empty socket makes the input or output first. Returns [ref, socket name].
 function ngMakePorts(g,ref,node,kind,key){
   if(ngIsNew(ref)){

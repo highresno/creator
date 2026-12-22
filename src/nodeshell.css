@@ -1,0 +1,77 @@
+/* The node shell (nodeshell.js): how EVERY node looks, in one place (Magnus 2026-12-22). Change a --node value and all nodes follow. */
+:root{
+  --node-w:188px;--node-io-scale:.6;--node-row-h:var(--stack-row-h);--node-new-scale:.7;--node-sec-h:26px;
+  --node-pad:var(--space-2);--node-port-pad:var(--space-3);--node-radius:var(--radius-panel);
+  --node-bg:var(--surface);--node-edge:var(--border-control);--node-line:var(--border);--node-on:var(--accent);
+  --node-title:var(--text);--node-title-size:var(--text-sm);--node-label:var(--text-muted);--node-label-size:var(--text-xs);
+  --node-sock:var(--tl-key,9px);--node-sock-val:calc(var(--node-sock) - 2px);--node-sock-bg:var(--surface-overlay);--node-sock-edge:var(--text-muted);
+  --node-dot:14px;--node-off:.45;--node-locked:.6;--node-eye:16px;--node-eye-icon:14px;--node-arrow:12px;
+}
+/* box */
+.ng-node{position:absolute;width:var(--node-w);background:var(--node-bg);border:var(--hairline) solid var(--node-edge);border-radius:var(--node-radius);padding-bottom:var(--space-1)}
+.ng-node.sel,.ng-node.shown{border-color:var(--node-on)}
+.ng-node.io{width:calc(var(--node-w) * var(--node-io-scale))}
+/* header */
+.ng-hd{display:flex;align-items:center;gap:var(--space-2);height:var(--node-row-h);padding:0 var(--node-pad);border-bottom:var(--hairline) solid var(--node-line);cursor:grab;position:relative;font-size:var(--node-title-size);color:var(--node-title)}
+.ng-node.sel .ng-hd{color:var(--node-on)}
+.ng-ico{display:grid;place-items:center;color:var(--node-label)}
+.ng-ico svg{width:var(--icon);height:var(--icon)}
+.ng-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#nodesHost,body) .ng-node .ng-count{margin-left:auto}
+.ng-eye{display:grid;place-items:center;width:var(--node-eye);height:var(--node-eye);margin-left:auto;padding:0;border:0;background:none;color:var(--node-on);cursor:pointer}
+.ng-eye svg{width:var(--node-eye-icon);height:var(--node-eye-icon)}
+/* sockets: round = picture, square = value, dashed = makes a new one */
+.ng-sock{position:absolute;width:var(--node-sock);height:var(--node-sock);border-radius:var(--radius-pill);background:var(--node-sock-bg);border:var(--hairline) solid var(--node-sock-edge);cursor:crosshair;top:50%;transform:translateY(-50%)}
+.ng-sock.in{left:calc(var(--node-sock) / -2)}
+.ng-sock.out{right:calc(var(--node-sock) / -2)}
+.ng-sock.val{width:var(--node-sock-val);height:var(--node-sock-val);border-radius:var(--radius-key)}
+.ng-sock:hover{border-color:var(--node-on);background:var(--node-on)}
+.ng-sock.target{background:var(--node-on);outline:var(--hairline) solid var(--node-on);outline-offset:var(--space-1)}
+.ng-sock.new{opacity:.7;border-style:dashed}
+.ng-sock.new:hover,.ng-sock.new.target{opacity:1}
+/* rows with a name and a socket */
+.ng-in{position:relative;display:flex;align-items:center;height:var(--node-row-h);padding:0 var(--node-port-pad);font-size:var(--node-label-size);color:var(--node-label)}
+.ng-in.ng-io{justify-content:flex-end;color:var(--node-title)}
+.ng-in.ng-new{height:calc(var(--node-row-h) * var(--node-new-scale))}
+.ng-io span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+/* values: the same row and fields as in Properties */
+.ng-node .prow{position:relative;grid-template-columns:auto minmax(0,1fr);padding:0 var(--node-pad)}
+.ng-node .prow:has(>.pair){grid-template-columns:auto minmax(min-content,1fr)}
+.ng-node .prow>.ng-sock.in{left:calc(var(--node-sock) / -2 - var(--hairline))}
+.ng-node .prow.ng-x .plabel{color:var(--node-on)}
+.ng-node .prow.ng-off{opacity:var(--node-off)}
+.ng-node .prow.ng-lock .nf,.ng-node .prow.ng-lock .dd,.ng-node .ng-locked{pointer-events:none;opacity:var(--node-locked)} /* .ng-locked = one field of a pair is driven */
+.ng-node .prow.ng-pic .nf{visibility:hidden} /* a picture drives it per pixel: there is no one number to show */
+.ng-node .ng-lock>*:not(.ng-sock){pointer-events:none;opacity:.7}
+.ng-node .ng-lock .plabel [data-rn]{pointer-events:auto}
+/* a type's own rows: text, button, progress */
+.ng-block{display:flex;align-items:center;gap:var(--space-2);min-height:var(--node-row-h);padding:0 var(--node-pad);font-size:var(--node-label-size);color:var(--node-label)}
+.ng-blocktext{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#nodesHost,body) .ng-node .ng-blockbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:var(--space-1);height:var(--control-h);background:var(--surface-raised);border:var(--hairline) solid var(--node-edge);border-radius:var(--radius-control);color:var(--node-title);cursor:pointer}
+:is(#nodesHost,body) .ng-node .ng-blockbtn:hover{border-color:var(--node-on)}
+.ng-blockbtn svg{width:var(--icon);height:var(--icon)}
+.ng-blockbar{flex:1;height:var(--space-1);border-radius:var(--radius-pill);background:var(--surface-overlay);overflow:hidden}
+.ng-blockbar[hidden]{display:none}
+.ng-blockbar i{display:block;height:100%;background:var(--node-on)}
+/* a group's sections (also in Properties and in the list) */
+.ng-sec{position:relative;display:flex;align-items:center;gap:var(--space-1);height:var(--node-sec-h);padding:0 var(--node-pad);color:var(--node-title);cursor:default}
+.ng-sec .ng-secon{margin-left:auto}
+.ng-secarrow{display:grid;place-items:center;width:var(--node-dot);height:var(--node-dot);padding:0;border:0;background:none;color:var(--node-label);cursor:pointer;transform:rotate(-90deg)}
+.ng-sec.open .ng-secarrow{transform:none}
+.ng-secarrow svg{width:var(--node-arrow);height:var(--node-arrow)}
+/* folded: only the header */
+.ng-node.fold{padding-bottom:0}
+.ng-node.fold .ng-hd{border-bottom:0}
+/* reroute: a small dot that passes anything on */
+.ng-node.ng-rr{width:var(--node-dot);height:var(--node-dot);padding:0;border-radius:var(--radius-pill);border-color:var(--node-sock-edge);background:var(--surface-raised);cursor:grab}
+.ng-node.ng-rr.sel{border-color:var(--node-on)}
+.ng-node.ng-rr .ng-sock{width:6px;height:6px;opacity:0}
+.ng-node.ng-rr:hover .ng-sock{opacity:1}
+.ng-node.ng-rr .ng-sock.in{left:-4px}
+.ng-node.ng-rr .ng-sock.out{right:-4px}
+/* frame: a named box behind the nodes, a title to move it, a corner to resize it */
+.ng-frame{position:absolute;background:var(--surface-sunken,var(--surface));border:var(--hairline) solid var(--node-line);border-radius:var(--node-radius);opacity:.9}
+.ng-frame.sel{border-color:var(--accent-edge)}
+.ng-fhd{height:var(--node-row-h);padding:0 var(--node-pad);display:flex;align-items:center;font-size:var(--node-title-size);color:var(--node-label);cursor:grab}
+.ng-frame.sel .ng-fhd{color:var(--node-on)}
+.ng-fz{position:absolute;right:0;bottom:0;width:var(--node-arrow);height:var(--node-arrow);cursor:nwse-resize}
