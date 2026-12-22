@@ -20,6 +20,10 @@ const st="JSON.stringify([cam,fitMode,tl.z,tl.f0,[...selSet].map(L=>L.uid),sel&&
 await tab('Comp 2').click();await sl(500);ok('another comp has its own view',await ev('fitMode&&!sel&&!selSet.size&&tl.fit')===true);
 await pg.mouse.move(700,300);await pg.keyboard.press('Alt+1');await sl(500);ok('Alt+1 comes back to the same place',await ev(st)===was,[was,await ev(st)]);
 await pg.keyboard.press('Alt+9');await is('Alt+9 without a tab does nothing','*Comp 1 Comp 2 Comp 3 Comp 4');
+// one line: app icon, comp tabs, layouts at the far right; the icon opens File and Edit
+const L=await pg.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect(),m=r('.lmore'),c=r('.ctab'),b=r('.brand');return [Math.abs(c.top+c.height/2-m.top-m.height/2)<1,innerWidth-m.right<=8,c.left-b.right<20,r('#ws').top<=44]});ok('one line, layouts at the far right',L.every(Boolean),L);
+const rows=()=>pg.locator('.c-menu .c-menu-head,.c-menu .c-menuitem').allInnerTexts();await pg.locator('.brand').click();await sl(150);await shot('app-menu',300);const r0=(await rows()).map(x=>x.split('\n')[0].trim());ok('icon opens File and Edit',r0.length===7&&r0[0]==='File'&&r0[3]==='Edit',r0);
+await pg.locator('.brand').click();await sl(150);ok('a second click closes it',(await rows()).length===0);await pg.locator('.brand').click();await sl(150);await pg.locator('.c-menuitem',{hasText:'Settings'}).click();await sl(200);ok('a row runs',await ev('!!settingsEl'));await ev('closeSettings()');
 // closing
 await shot('tabs');await tab('Comp 3').locator('.ctx').click();await is('x closes a tab beside','*Comp 1 Comp 2 Comp 4');ok('the comps are still in media',await media()===4&&await ev('COMPS.length')===4);
 await tab('Comp 1').click({button:'middle'});await is('middle click closes the open one, right neighbour takes over','*Comp 2 Comp 4');

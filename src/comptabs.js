@@ -1,4 +1,4 @@
-// ---------- open comps as tabs, in a row of their own under File / Edit (Magnus 2026-12-22, like Imagine) ----------
+// ---------- open comps as tabs, in the top bar between the app icon and the layouts (Magnus 2026-12-22) ----------
 // A tab is only a view: closing it never touches the comp, which stays in the media browser. compOpen (viewerhead.js) holds the
 // tabs; the comp you are in always has one, however it was opened (compLoad adds it). Tabs are not undo steps.
 // The last tab closed = no comp open (compCur -1), the same empty view as a new project.
