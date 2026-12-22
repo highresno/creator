@@ -30,6 +30,7 @@ function editor(saved, graphs = []) {
     lyCanvas:noop, lySource:noop, makeTex:noop, upload:noop, mkId:()=> 'tail',
     mkList:layer=>layer.markers||[], stateOf:layer=>({in:layer.in,out:layer.out}),
     tlSort:noop, selList:noop, afterLayerEdit:noop, panelBuild:noop, tlRender:noop,
+    cpGiveBack:noop, ncFits:()=>true, ncOf:()=>null, ncLayers:c=>c.data.layers,
     evalAll:noop, FX_FS:{}, RENDERERS:{}, FX_GROW:{}, NODE_TYPES:{},
     kmFxOn:()=>true, ngOf:effect=>effect.graph, ngInVal:(e,input)=>input.def,
     runEffects:layer=>context.order.push(layer.uid), order:[]
@@ -146,7 +147,7 @@ test('undo is one history: graphs and other panels in the order things were done
   context.value=0;
   run('var ngPin=null,ngCur=null,ngPath=[],ngSel=new Set(),ngHeadSig="";var ngDraw=()=>{},isSel=()=>false,compShow=()=>{},selList=()=>{};');
   run('var ngTarget=()=>({g:active}),ngRootTarget=ngTarget,ngNode=()=>null,ngKeysTouch=()=>{},ngKeysEval=()=>{},T=0;'); // keys: tests/wnodekeys.js
-  run(section('function ngAt(', 'var NG_W='));
+  run(section('function ngAt(', '// the sizes come from the shell'));
   run("ngEdit('first',g=>g.x=8)");
   run("value=1;AppHistory.push({label:'other panel',run(k){value=k==='from'?0:1}})");
   context.active=second;
@@ -385,7 +386,7 @@ function paletteEditor(){
   run(scripts.find(script => script.includes('var SearchMatch='))); // src/match.js
   run(section('function scoreText(', 'function searchItems('));
   run('var ngLibraryRest=()=>[];'); // the library: tests/wnodegroupedit.js
-  run(section('function ngAddSearch(', 'function ngGroupRows('));
+  run(section('function ngAddSearch(', 'function ngBreadcrumbs('));
   run(section('function ngPlaceOutlet(', 'function ngNodeMenu('));
   run("NODE_TYPES.blur.label='Blur';NODE_TYPES.in.label='Inputs';NODE_TYPES.reroute.label='Reroute'");
   run('undo.length=0');

@@ -234,6 +234,9 @@ function tlNormalize(){const m=Math.min(0,...layers.map(L=>L.track));for(const L
 const overlaps=(L,tr,a,b)=>layers.some(o=>o!==L&&o.track===tr&&a<o.out&&b>o.in);
 let tlKsel=new Set(); // selected keyframes: 'uid~group~frame' (group '' = the summary on the bar)
 // does the layer's picture have see-through pixels? (checked once per source on a tiny copy; videos count as solid)
+// a clip's small picture on its bar
+function tlThumb(th,L){const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);c.clearRect(0,0,128,128);cpFilter(c,L);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}
+  th.classList.toggle('al',thumbAlpha(L))}
 function thumbAlpha(L){if(!L.src||L.video||L.audioOnly)return false;if(L._alphaOf===L.src)return L._alpha;L._alphaOf=L.src;L._alpha=false;
   try{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(L.src,0,0,32,32);const d=x.getImageData(0,0,32,32).data;for(let i=3;i<d.length;i+=4)if(d[i]<250){L._alpha=true;break}}catch(e){}
   return L._alpha}
@@ -285,8 +288,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const bar=el('div','tl-bar'+(tlLocked(L)?' lk':'')+(tlHidden(L)?' hid':'')+(isSel(L)?' on':'')+(L===sel?' act':''));bar.dataset.uid=L.uid;if(L.color)bar.style.setProperty('--lc',labelCss(L.color));
     const lx=fx2px(L.in);bar.style.left=lx+'px';bar.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';
     const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name;InlineName.mark(nn,'layer',L.uid); // sharp also when zoomed in
-    {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);cpFilter(c,L);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}
-    if(thumbAlpha(L))th.classList.add('al'); // a see-through picture gets a frame so the thumbnail reads (Magnus)
+    tlThumb(th,L); // a see-through picture gets a frame so the thumbnail reads (Magnus)
     const ti=el('span','tl-ico tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
     {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-ico tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)
     // type icon before the thumbnail, same icons as the media browser (Magnus)
@@ -358,7 +360,8 @@ tracks.addEventListener('pointerdown',e=>{
       if(onKey){const id=kid(L,sr?sr.dataset.g:'',+onKey.dataset.f);if(!tlKsel.has(id))tlKsel=new Set([id]);if(!isSel(L))selOnly(L)}
       else{if(!isSel(L))selOnly(L);tlKsel.clear()}
       tlGrab({p0:[x0,y0],drag:true,dup:e.altKey&&!onKey});tlG&&tlG.move(ev)};
-    const up0=()=>{tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);const prevSel=[...selSet];tlClick(e,add);
+    const up0=()=>{tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);tlClick(e,add);
+      if(ncClipTap(!add&&!onKey&&onBar?layers.find(x=>x.uid===onBar.dataset.uid):null))return; // double-click a comp clip = into it
       if(onKey){const f=+onKey.dataset.f,now=performance.now();if(tlKeyTap.f===f&&now-tlKeyTap.t<400){tlKeyTap={t:0,f:null};setT(f);tlRender(true)}else tlKeyTap={t:now,f}}
       }; // rows open with U (Magnus 2026-12-22), not double-click; double-click a key = playhead to it
     tracks.setPointerCapture(e.pointerId);tracks.addEventListener('pointermove',mv0);tracks.addEventListener('pointerup',up0);return}

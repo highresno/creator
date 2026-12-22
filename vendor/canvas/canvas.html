@@ -405,7 +405,7 @@ uniform vec2 csize, size, grow;
 uniform float nearest, outside, grid, ezoom, op, cap; // ezoom = screen px per source px, op = layer opacity, cap = Screen: light above white counts as white
 uniform float u_tp; // what tex holds: 0 colours as in the file, 1 the same premultiplied, 2 linear light premultiplied
 ${COLOR_GLSL}
-uniform vec2 tscale; // texture px per layer px (below 1 when the effects ran at a lower resolution)
+uniform vec2 tscale; // texture px per layer px (below 1 when the effects or a nested comp were drawn at a lower resolution)
 in vec2 vUV; in vec2 vW;
 out vec4 o;
 void main(){
@@ -762,7 +762,9 @@ function draw(now){
   gl.uniform1f(BG.u.dots,S.dots?1:0);gl.uniform1f(BG.u.dpr,dpr);gl.uniform3fv(BG.u.board,col.board);gl.uniform3fv(BG.u.ca,col.ca);gl.uniform3fv(BG.u.cb,col.cb);gl.uniform3fv(BG.u.dotc,col.dot);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   // pass 2: the layers into SCENE, one picture in linear light (src/color.js)
-  sceneBegin();gl.enable(gl.BLEND);
+  sceneBegin();
+  // the stack
+  gl.enable(gl.BLEND);
   gl.useProgram(LP.p);
   gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.enableVertexAttribArray(LP.a);gl.vertexAttribPointer(LP.a,2,gl.FLOAT,false,0,0);
   gl.uniform2f(LP.u.res,W,H);gl.uniform2f(LP.u.origin,ox,oy);gl.uniform2f(LP.u.csize,comp.w,comp.h);gl.uniform1f(LP.u.zoom,c.zoom);
@@ -774,7 +776,7 @@ function draw(now){
     const ez=c.zoom*Math.min(Math.abs(L.sx),Math.abs(L.sy));
     const fxOn=!!L.fxOut;
     gl.bindTexture(gl.TEXTURE_2D,fxOn?L.fxOut.tex:L.tex);
-    gl.uniform2f(LP.u.tscale,fxOn?L.fxOut.w/(L.w+2*L.fxGrow[0]):1,fxOn?L.fxOut.h/(L.h+2*L.fxGrow[1]):1);gl.uniform2f(LP.u.grow,fxOn?L.fxGrow[0]:0,fxOn?L.fxGrow[1]:0);gl.uniform1f(LP.u.op,L.op);cpLayer(L,fxOn);
+    gl.uniform2f(LP.u.tscale,fxOn?L.fxOut.w/(L.w+2*L.fxGrow[0]):L.linTex===1?.5:1,fxOn?L.fxOut.h/(L.h+2*L.fxGrow[1]):1);gl.uniform2f(LP.u.grow,fxOn?L.fxGrow[0]:0,fxOn?L.fxGrow[1]:0);gl.uniform1f(LP.u.op,L.op);cpLayer(L,fxOn);
     gl.uniform2f(LP.u.size,L.w,L.h);gl.uniform2f(LP.u.pos,L.px,L.py);gl.uniform2f(LP.u.anc,L.ax,L.ay);gl.uniform2f(LP.u.scl,L.sx,L.sy);
     gl.uniform2f(LP.u.rot,Math.cos(L.rot*D2R),Math.sin(L.rot*D2R));
     gl.uniform2f(LP.u.pad,1/(c.zoom*Math.abs(L.sx)||1),1/(c.zoom*Math.abs(L.sy)||1));

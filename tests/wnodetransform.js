@@ -14,7 +14,7 @@ const add=async q=>{await pg.mouse.move(600,300);await pg.keyboard.press('Contro
 await add('effect nodes');await add('show effect nodes');await sl(400);
 const build=async(fn,...a)=>{await E('(...a)=>{ngPath=[];ngShown=null;ngEdit("t",g=>{g.nodes=g.nodes.filter(n=>["in","out"].includes(n.type));g.inputs=[];const o=g.nodes.find(n=>n.type==="out"),i=g.nodes.find(n=>n.type==="in");o.inp={};('+fn+')(g,(t,v={},vin={},inp={})=>{const n=ngNewNode(g,t,300,0);Object.assign(n.values,v);n.vin=vin;n.inp=inp;return n},i,o)})}',...a);await sl(350)};
 // display values (0..255) at points of the layer's picture
-const px=(...at)=>E(at=>{const L=sel;return at.map(([x,y])=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(Math.floor(L.fxOut.w*x),Math.floor(L.fxOut.h*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);return [...a]})},at);
+const px=(...at)=>E(at=>{const L=sel;return at.map(([x,y])=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(Math.floor(L.fxOut.w*x),Math.floor(L.fxOut.h*y),1,1,a);return [...a]})},at);
 const grey=async(v,name)=>{const [c]=await px([.5,.5]);ok(name,Math.abs(c[0]-v*255)<=2||c,true)};
 const val=(t,pid)=>E((t,pid)=>{const g=ngTarget().g;return ngVal(ngTarget().e,g.nodes.find(n=>n.type===t),pid,g)},t,pid);
 

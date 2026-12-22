@@ -55,7 +55,8 @@ function layerMenu(L,x,y,frame,more=[]){
   if(!selSet.has(L))selOnly(L);else sel=L;
   const ts=layerTargets();
   openMenu(x,y,[
-    {cmd:'layer.duplicate',label:'Duplicate'},{cmd:'layer.split'},{cmd:'layer.trim_start'},{cmd:'layer.trim_end'},
+    ...(ncIs(L)?[{cmd:'layer.open_comp'},'sep']:[]),
+    {cmd:'layer.duplicate',label:'Duplicate'},{cmd:'layer.precompose'},{cmd:'layer.split'},{cmd:'layer.trim_start'},{cmd:'layer.trim_end'},
     'sep',
     {cmd:'key.clear'},{cmd:'layer.rename',label:'Rename…',disabled:ts.length!==1},{cmd:'layer.label_colour',action:()=>colorMenu(L,x,y)},
     {label:'Frame selected',kbd:'F',action:frame},...more,

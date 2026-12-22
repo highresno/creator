@@ -16,7 +16,7 @@ const box=(t,d)=>{const n=Buffer.alloc(4);n.writeUInt32BE(d.length+8);return Buf
 const nclx=(p,t)=>box('colr',Buffer.concat([Buffer.from('nclx'),Buffer.from([0,p,0,t,0,1,0])]));
 const sony=(g,p)=>Buffer.from(`<Item name="CaptureGammaEquation" value="${g}"/><Item name="CaptureColorPrimaries" value="${p}"/>`);
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1500,height:900}});
-const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(/WebGL|GL_INVALID/i.test(m.text()))errs.push(m.text())});
+const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(/GL_INVALID|INVALID_|shader/i.test(m.text()))errs.push(m.text())});
 await pg.goto('http://localhost:8766/test.html');await sl(1500);const ev=s=>pg.evaluate(s=>__ng.ev(s),s);
 const off=await pg.evaluate(([X,REF])=>Object.entries(REF).filter(([k,v])=>v.some((r,i)=>Math.abs(ColorProfiles.CURVES[k](X[i])-r)>1e-5*Math.max(1,Math.abs(r)*3))).map(x=>x[0]),[X,REF]);ok('curves match the reference',!off.length,off);
 // ---------- read from the file ----------
@@ -34,7 +34,7 @@ const imp=async(name,buf)=>{const [f]=[await pg.evaluateHandle(()=>document.getE
 await imp('grey.png',png(105,105,105));await imp('red.png',png(255,0,0));
 const px=()=>ev(`(()=>{dirty=true;anim=null;const was=clean;clean=true;paint(performance.now());clean=was;const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(W>>1,H>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);return [...a].slice(0,3)})()`);
 const near=(a,b,t=2)=>a.every((v,i)=>Math.abs(v-b[i])<=t);
-await add(pg,'grey');let p=await px();ok('ordinary picture is unchanged',near(p,[105,105,105],1),p);
+await add(pg,'grey');await ev(`(T=layers[0].in+1,evalAll(),1)`);let p=await px();ok('ordinary picture is unchanged',near(p,[105,105,105],1),p);
 const id=await ev(`layers[0].mid`),set=o=>ev(`(CreateMedia.setColor(['${id}'],${JSON.stringify(o)}),1)`);
 await set({pick:'slog3_sgamut3cine'});p=await px();ok('S-Log3 grey card = 18 % light = display 118',near(p,[118,118,118],2),p); // code 105/255 is about the grey card (420/1023)
 ok('Properties and media agree',await ev(`JSON.stringify(layers[0].cp)===JSON.stringify(CreateMedia.item('${id}').cp)`));

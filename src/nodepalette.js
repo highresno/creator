@@ -82,19 +82,6 @@ function ngTab(){
   else if(ngPath.length)ngLeave();
   else window.CreateMaximize?.();
 }
-function ngGroupRows(n,d,hd){
-  const child=ngById(n.group);if(!child)return;
-  if(ngUsers(child)>1){ // one user = no number (Blender)
-    hd.append(ngCountEl(ngUsers(child),()=>ngSingleUser(n)));
-  }
-  const outs=ngOutsOf(child),main=outs.find(port=>!port.kind.startsWith('value')); // the main image output sits on the header (straight stream)
-  for(const port of outs){
-    if(port===main){const sk=ngSock('out',port.id,'out');sk.title=port.name;hd.append(sk);continue}
-    const row=el('div','ng-in ng-io');
-    row.append(ngNameEl('output',child.id+'/'+port.id,port.name),ngSock('out',port.id,'out'+(port.kind.startsWith('value')?' val':'')));
-    d.append(row);
-  }
-}
 function ngBreadcrumbs(g){
   ngPath.forEach((step,i)=>{
     const b=el('button','ngusers');b.textContent=ngById(step.parent).name+' ›';

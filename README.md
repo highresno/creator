@@ -28,7 +28,15 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Open a comp with `compShow(id)`, close with `compTabClose(ids)`. `compLoad` gives the comp you are in a tab. Order and open tabs are saved with the project (`tabs`).
 - Each comp keeps its zoom, timeline view and selection while the app is open (`compView`).
 - Sorted with `sortDrag` and `axis:'x'` (sideways). Test: `tests/wcomptabs.js`.
+- Layout tabs: the chosen one is a violet field, the open comp a grey card. No arrow and no mark for unsaved changes; right-click a tab has the whole menu. Test: `tests/wltabs.js`.
 
+## A comp inside a comp (src/nestcomp.js, src/patch_nest.py, test: `tests/wnest.js`, Magnus 2026-12-22)
+- A comp layer is an ordinary layer `{kind:'Comp', comp:<comp id>, mid}`. The same comp may lie in many places: one edit shows everywhere. A comp never holds itself, also not through others: ask `ncFits(item)` before a comp goes in anywhere.
+- `drawStack(c,ox,oy)` is the ONE layer loop. It draws the comp that is in place now (the globals `layers`, `comp`, `T`, `tlTrk`, `W`, `H`) to the screen, or to `ncFB`. `ncSwap(data,list,frame,target,fn)` puts another comp in place while fn runs. `ncDraw(L,frame,need)` does both for a comp layer. Never write a second loop.
+- The inner layers are not touched while drawing: stand-ins (`ncStand`) copy `LAYER_FIELDS`. A new layer field that shows in the picture must be in `LAYER_FIELDS` (persist.js), and in the signature in `ncDraw` when it is not part of the values already there; a new global the drawing reads must be in `ncSwap`.
+- Time follows seconds: `ncIn` (outer frame to inner) and `ncOut` (back). The picture is cropped at the inner frame and never sharper than the comp's own size.
+- Pre-compose (`ncPrecompose`, Ctrl+G over the timeline and the viewer) moves the same layer objects into a new comp, one undo step, and the picture stays the same. A comp removed in the media browser takes its layers along everywhere (`ncDrop`).
+- The path row under the ruler (src/nestpath.js) is static: `npRoute` stays while you move along it, only the mark moves. It is a view, never an undo step.
 ## Submenus (src/submenu.js, Magnus 2026-12-22)
 - A menu row that holds more choices opens them beside it on hover, through `SubMenu.attach`. Never write hover handling for a menu yourself.
 - In the layouts script: `{label, sub:[rows]}`. In the media browser: the same `sub`. The app icon's menu is `MENUS` in `src/patch_layoutmenu.py`.
@@ -135,6 +143,13 @@ Test: `tests/wtlsearch.js`.
 - Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
 - Nodes panel header: the graph picker (same component as in Properties); its New (and command nodes.new_graph) puts the new graph on every selected layer. No preview window in the panel (Magnus). UI says "Nodes" for a graph; code keeps ng/graph ids (Output Nodes come later). Tests: `tests/wnodes3.js`, `tests/wnodes4.js`, `tests/wnodes5.js`.
 
+### Building blocks (src/nodeshell.js, src/nodeshell.css)
+
+- RULE (Magnus 2026-12-22): every node, in every panel that has nodes, is made of the same blocks, so a visual change is made in ONE place and shows on all of them. A node type only declares what it is: `NODE_TYPES.x = {label, icon, ins, inLabel, out / outs(n), params(n), kind, value, draw, off, blocks}`. It never makes its own elements, classes or CSS.
+- Blocks: `ngShellBox`, `ngShellHead` (icon, name, main picture in and out), `ngPortRow` (name + socket), `ngValueRow` (value, the row from Properties), `ngBlockRow`. `ngNodeEl` puts them together.
+- `blocks(n,g,t)` = rows of a type's own, made from shared parts: `{text()}`, `{text(),run(),icon}` = a button, `{progress()}` = a bar from 0 to 1 (null hides it). They refresh with the fields.
+- All sizes and colours of a node are the `--node-*` values at the top of nodeshell.css. JS reads them with `ngToken`. Something new that a node must show is a new block here, for all types.
+
 ### Like Geometry Nodes (src/nodeedit.js, test: `tests/wnodeedit.js`)
 
 - Group outputs `g.outputs[] = {id,kind,name}`: listed under Inputs at the side (rename, drag to sort, right-click > Delete output). The empty socket (`NG_NEW`) at the end of Inputs and of a group's Output makes a new input / output (`ngMakePorts`).
@@ -154,7 +169,7 @@ Test: `tests/wtlsearch.js`.
 ### One number logic (src/nodevalues.js, test: `tests/wnodevalues.js`)
 
 - RULE (Magnus 2026-12-22): everything is a number, black 0, white 1, and every output fits every value. A new effect or node follows this by itself; do not write own conversions. `ngFlow` = a value as it leaves its field, `ngConv` = as the next value reads it: 1 = 100 %, on above 0.5, a dropdown = its index (0 = top, rounded, clamped), a colour from a number = grey. Only curves and gradients are not numbers.
-- A picture holds any number, also below 0 and above 1 (`toLin` / `toSrgb` are straight lines there). Never clamp in a node shader; the final `encode` does.
+- A picture holds any number, also below 0 and above 1 (`toLin` / `toSrgb` are straight lines there). Never clamp in a node shader; only the last pass to the screen does (`sceneShow`, src/color.js).
 - A picture on a number counts per pixel. A renderer that reads its numbers from pictures sets `render.pics=true` and gets `e.pics` (Map Range); any other effect is drawn at some levels of the value and mixed per pixel (`ngSweep`), so it needs nothing. `spatial:true` on a size in px picks finer levels.
 - On/off, dropdown and colour are one for the whole picture: the average of what is visible (`ngPicNum`, read back once per picture). The panel shows the last one drawn. Average is the same as a node.
 - `free:true` on a param = a linked number is not held to its range (Math, Value, Compare).
@@ -222,6 +237,16 @@ Test: `tests/wtlsearch.js`.
 - Kinds: layer, fx, track, marker, comp, media, bin, smart, graph (also a group), input, output, frame, layout, folder, swatch. A comp and its media item share one name (`compNamesSync`).
 - Tests: `tests/wreset.js` (Backspace) and `tests/wrename.js` (`node wrename.js timeline props comp media nodes text shell`).
 
+## Colour (src/colorprofiles.js, src/color.js, test: `tests/wcolorprofiles.js`; rule for every agent, Magnus 2026-12-22)
+- ONE list of profiles, `ColorProfiles` (names, curves, matrices, what a file says about itself, what Render offers). Media, viewer and Render read it; never write a second list or an own conversion.
+- The whole project is linear light with Rec.709 primaries, unbounded: no choice per comp. Layers go into `SCENE`, an RGBA16F picture, linear and PREMULTIPLIED, transparent where the comp is empty. `sceneBegin()`, then `drawStack`, then `sceneShow()` = the only pass that turns it into screen colours.
+- New drawing code (masks, brush, 3D) writes linear premultiplied light into `SCENE` and never to the screen before `sceneShow()`. Handles, outlines and guides are drawn after it, in plain screen colours. Nested comps draw the same way: `SCENE` is their own picture meanwhile. `L.fxOut` is linear and premultiplied too.
+- `drawStack` runs with the layer shader and its corner array bound: a pass inside it that needs other state puts it back, or copies with `blitFramebuffer`.
+- A layer's own texture says how it is stored: straight sRGB by default, `L.txPre` = premultiplied sRGB, `L.linTex` = linear premultiplied. `L.cp` = the profile of its media ({pick, file, tag, soft}); replace it, never change it in place, undo compares it.
+- A picked profile (`pick`) beats the one read from the file. A log clip gets normal colours at once, and its light above white rolls off softly unless Soft highlights is off or the comp's view is HDR.
+- The view (Standard, AgX, HDR PQ, HDR HLG) is `viewTransform` on the comp; the viewer header names it only when it is not Standard. The comps inside keep out of it. HDR in the browser is a dimmed preview, not real HDR.
+- Render: `ColorProfiles.output` = the choices of the Output node, `ColorProfiles.autoFor(...)` = what Auto means for a file type.
+
 ## Expressions (src/expr.js, src/exprlang.js, src/patch_expr.py)
 
 - A value row (the same groups as keyframes: position, scale, rotation, `fx.<uid>.<pid>`…) can have code: `L.exp={group:{src,on}}`. Replaced, never changed in place, so undo keeps the old one.
@@ -235,6 +260,6 @@ Test: `tests/wtlsearch.js`.
 - `L.kind='Text'`. The text and its values are `L.effects[0]` = effect id `text`, always first, never listed or removed. A Text Animator is the effect `text_animator`. Neither has a renderer, so keys, drivers, expressions, undo and saving work as for any effect value. `noShell` = no Blend; the animator has only Amount.
 - `textfont.js`: fonts (built-in Google Sans Flex, installed fonts, font files), shaping with HarfBuzz (`assets/text/`), lines, caret. A project stores family + style + PostScript name + axes, not the file. Used font files are cached in this browser (IndexedDB). A missing font keeps its name and is marked. Font axes are the values `ax_<tag>`.
 - `v.spans` = `{a,b,k,v}`: a value on part of the text. Set through `txPut`, read through `txGet` / `txStyleAt`.
-- Every paint `txUpdate` lays out, animates and draws changed text layers at screen size into `L.tex` (premultiplied, `L.txPre`), with a margin `L.txg` for letters outside the box. Effects run on top. `L.tw` = the width the anchor belongs to; `ax` and `tw` always change together.
+- Every paint `txUpdate` lays out, animates and draws changed text layers at screen size into `L.tex` (premultiplied sRGB, `L.txPre`), with a margin `L.txg` for letters outside the box. Effects run on top. `L.tw` = the width the anchor belongs to; `ax` and `tw` always change together.
 - `textanim.js`: values (`TXA_VALS` + font axes) and a timing (`stagger`, `range`, `wave`, `wiggle`) that gives each unit a weight. New value: add it to `TXA_VALS`, use it in `txAnimate`, add an icon.
 - Key: T (approved). Commands: `text.new`, `text.tool`, `text.edit`, `text.load_font`, `text.animate_*`, effect Text Animator. Tests: `tests/wtext.js` to `wtext5.js` (`TXFONT` = a variable font file for wtext3).

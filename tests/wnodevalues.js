@@ -15,13 +15,13 @@ const add=async q=>{await pg.mouse.move(600,300);await pg.keyboard.press('Contro
 await add('effect nodes');await add('show effect nodes');await sl(400);
 const build=async(fn,...a)=>{await E('(...a)=>{ngPath=[];ngShown=null;ngEdit("t",g=>{g.nodes=g.nodes.filter(n=>["in","out"].includes(n.type));g.inputs=[];const o=g.nodes.find(n=>n.type==="out"),i=g.nodes.find(n=>n.type==="in");o.inp={};('+fn+')(g,(t,v={},vin={},inp={})=>{const n=ngNewNode(g,t,300,0);Object.assign(n.values,v);n.vin=vin;n.inp=inp;return n},i,o)})}',...a);await sl(350)};
 // display values (0..255) at points of the layer's picture
-const px=(...at)=>E(at=>{const L=sel;return at.map(([x,y])=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(Math.floor(L.fxOut.w*x),Math.floor(L.fxOut.h*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);return [...a]})},at);
+const px=(...at)=>E(at=>{const L=sel;return at.map(([x,y])=>{const a=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(Math.floor(L.fxOut.w*x),Math.floor(L.fxOut.h*y),1,1,a);return [...a]})},at);
 const grey=async(v,name)=>{const [c]=await px([.5,.5]);ok(name,Math.abs(c[0]-v*255)<=2||c,true)};
 const val=(t,pid)=>E((t,pid)=>{const g=ngTarget().g;return ngVal(ngTarget().e,g.nodes.find(n=>n.type===t),pid,g)},t,pid);
 
 const flat=(v,to=v)=>`n('gradient_map',{ramp:{stops:[{p:0,c:'${v}'},{p:1,c:'${to}'}]}},{},{in:i.id})`;
 if(process.argv[2]==='speed'){
-  const time=()=>E(()=>{const L=sel;const one=()=>{for(const k in RT)if(k.startsWith('ng_')){RT[k].key=null}L.fxKey='';const t=performance.now();runEffects(L,.25);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));return performance.now()-t};one();return one()});
+  const time=()=>E(()=>{const L=sel;const one=()=>{for(const k in RT)if(k.startsWith('ng_')){RT[k].key=null}L.fxKey='';const t=performance.now();runEffects(L,.25);fxRead(0,0,1,1,new Uint8Array(4));return performance.now()-t};one();return one()});
   for(const r of [60,250]){await build(`(g,n,i,o)=>{o.inp.in=n('gaussian_blur',{radius:${r}},{},{in:i.id}).id}`);const plain=await time();
     await build(`(g,n,i,o)=>{const m=n('math',{math_op:'multiply',math_b:${r}},{},{in:${flat('#000000','#FFFFFF')}.id});o.inp.in=n('gaussian_blur',{},{radius:m.id},{in:i.id}).id}`);console.log('radius',r,'number',plain.toFixed(1),'ms, picture',(await time()).toFixed(1),'ms, size',await E(()=>[sel.fxOut.w,sel.fxOut.h]))}
   await b.close();process.exit(0);
@@ -42,7 +42,7 @@ await build(`(g,n,i,o)=>{const w=${flat('#808080')},m=n('math',{math_op:'subtrac
 // stripes: black and white columns. The map is black on the left half and white on the right
 const scene=`const st=n('map_range',{clamp:true,from_min:.5,from_max:.50001},{},{in:n('noise',{noise_scale:40,noise_detail:0}).id});
   const map=n('compare',{cmp_op:'greater_than',cmp_b:.5},{cmp_a:n('noise',{noise_scale:1.2,noise_detail:0,noise_seed:3}).id});`;
-const read=()=>E(()=>{const L=sel,w=L.fxOut.w,h=L.fxOut.h,a=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a);window.__was=window.__pics||[];return window.__pic=a,a.length});
+const read=()=>E(()=>{const L=sel,w=L.fxOut.w,h=L.fxOut.h,a=new Uint8Array(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,L.fxOut.fb);fxRead(0,0,w,h,a);window.__was=window.__pics||[];return window.__pic=a,a.length});
 await build(`(g,n,i,o)=>{${scene}o.inp.in=map.id}`);await read();await E(()=>{window.__map=window.__pic});
 await build(`(g,n,i,o)=>{${scene}o.inp.in=st.id}`);await read();await E(()=>{window.__sharp=window.__pic});
 await build(`(g,n,i,o)=>{${scene}o.inp.in=n('gaussian_blur',{radius:60},{},{in:st.id}).id}`);await read();await E(()=>{window.__soft=window.__pic});

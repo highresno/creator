@@ -64,6 +64,7 @@ var KEYMAP=[
   {verb:'Search',k:'Shift+A',code:'KeyA',mods:'Shift+',cmd:'timeline.search_values',name:'Search layer values',run:{timeline:e=>{if(!e||!opBusy(e))tlValueSearch()}},do:{timeline:'Search the values and effects of the selected layers'}},
   {verb:'Search',k:'Shift+Enter',do:{timeline:'In the value search: pick and keep the list open'}},
   {verb:'Group',k:'Ctrl+G',code:'KeyG',mods:'Ctrl+',cmd:'nodes.group',name:'Group selected nodes',run:{nodes:()=>{if(!ngDragging)ngMakeGroup()}},do:{nodes:'Group selected nodes'}},
+  {verb:'Group',k:'Ctrl+G',code:'KeyG',mods:'Ctrl+',cmd:'layer.precompose',name:'Pre-compose',run:{timeline:e=>{if(!e||!opBusy(e))ncPrecompose()},viewer:e=>{if(!e||!opBusy(e))ncPrecompose()}},do:{timeline:'Selected layers into a new comp',viewer:'Selected layers into a new comp'}},
   {verb:'Hide unused',k:'Ctrl+H',code:'KeyH',mods:'Ctrl+',cmd:'nodes.hide_unused',name:'Toggle unused sockets',run:{nodes:()=>ngHideUnused()},do:{nodes:'Hide / show unused sockets'}},
   {verb:'Fold',k:'H',code:'KeyH',mods:'',cmd:'nodes.fold',name:'Fold nodes',run:{nodes:()=>ngFold()},do:{nodes:'Fold selected nodes to their title'}},
   {verb:'Group',k:'Ctrl+Alt+G',code:'KeyG',mods:'Ctrl+Alt+',cmd:'nodes.ungroup',name:'Ungroup',run:{nodes:()=>ngUngroup()},do:{nodes:'Ungroup'}},
@@ -109,7 +110,7 @@ var KEYMAP=[
   {verb:'Rulers',k:'Ctrl+R',do:{viewer:'Rulers'}},
 ];
 // mouse (approved, shown under the keys in Settings)
-var KM_MOUSE=[['Ctrl+Shift+click','Nodes: show the node in the viewer (again = its next output, then off)'],['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways · Media: thumbnail size, smallest = list'],['Shift+wheel','Media: sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Shift+click','Value search in the timeline: pick and keep the list open'],['Right-click during an operation','Cancel it']];
+var KM_MOUSE=[['Ctrl+Shift+click','Nodes: show the node in the viewer (again = its next output, then off)'],['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways · Media: thumbnail size, smallest = list'],['Shift+wheel','Media: sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click a comp layer','Go into the comp'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Shift+click','Value search in the timeline: pick and keep the list open'],['Right-click during an operation','Cancel it']];
 var kmParts=s=>s.split('+').flatMap(x=>/^Num /.test(x)?[x]:x.split(' ')).filter(Boolean);
 var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
 // ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------

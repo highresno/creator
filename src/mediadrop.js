@@ -4,6 +4,7 @@
 // Audio goes on any track (Magnus): an audio-only clip shows a waveform on its bar and is never in the picture.
 const TL_STILL_S=5; // a dropped still lasts 5 s, like Premiere
 function mediaSource(m){return new Promise(res=>{
+  if(m.kind==='comp'){res(ncSource(m));return}
   if(m.kind==='audio'){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#8a8a93';for(let i=0;i<16;i++){const h=8+((i*37)%40);x.fillRect(4+i*3.6,32-h/2,2,h)}res({src:c,w:64,h:64,audioOnly:true});return} // content, not UI: tokens-ok
   if(m.kind==='video'&&!m.url){res(null);return}
   if(m.kind==='video'){const v=document.createElement('video');v.src=m.url;v.muted=true;v.loop=false;v.preload='auto';v.playsInline=true;
@@ -12,10 +13,10 @@ function mediaSource(m){return new Promise(res=>{
     v.addEventListener('loadedmetadata',()=>{const c=document.createElement('canvas');c.width=c.height=1;res({src:v.readyState>=2?v:c,video:v,w:v.videoWidth,h:v.videoHeight})},{once:true});v.addEventListener('error',()=>res(null),{once:true})}
   else{if(!m.url){res(null);return}const i=new Image();i.onload=()=>createImageBitmap(i,{premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(b=>res({src:b,w:b.width,h:b.height}),()=>res(null));i.onerror=()=>res(null);i.src=m.url}})}
 const tlMediaDrag=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('text/x-create-media');
-const tlMediaItems=ids=>ids.map(id=>CreateMedia.item(id)).filter(m=>m&&(m.url||m.kind==='audio'));
+const tlMediaItems=ids=>ids.map(id=>CreateMedia.item(id)).map(m=>m&&m.type==='comp'?ncItem(m):m).filter(m=>m&&(m.url||m.kind==='audio'||m.kind==='comp'));
 // where each item lands: [{m,t,in,out}], back to back from f0, each on the first free track from tr0 up
 function tlMediaPlan(items,e){const v=vAt(cy2wy(e.clientY)),tr0=v>0?v-1:0;let f=Math.max(0,Math.round(px2f(e.clientX-tracks.getBoundingClientRect().left)));
-  return items.map(m=>{const len=Math.max(1,Math.round((m.dur||TL_STILL_S)*comp.fps));let t=tr0;while(!trackFree(t,f,f+len,null))t++;const p={m,t,in:f,out:f+len};f+=len;return p})}
+  return items.filter(ncFits).map(m=>{const len=Math.max(1,Math.round((m.dur||TL_STILL_S)*comp.fps));let t=tr0;while(!trackFree(t,f,f+len,null))t++;const p={m,t,in:f,out:f+len};f+=len;return p})}
 const tlGhosts=[];
 // landing line (Magnus): a quiet dashed line through every track where the dragged clips start, so you see where they land against the other tracks
 const tlLandEl=el('div','tl-landline');document.body.append(tlLandEl);
@@ -40,6 +41,7 @@ function releaseMedia(source){
   }else source?.src?.close?.();
 }
 async function tlReplaceSource(L,m){
+  if(!ncFits(m)){toast(NC_SELF);return}
   const owner=COMPS[compCur];
   const request={};
   pendingReplacements.set(L,request);
@@ -52,8 +54,8 @@ async function tlReplaceSource(L,m){
   pendingReplacements.delete(L);
   if(!s){toast('Could not load '+m.name);return}
   const before=[...layers],sb=[...selSet];
-  const N=layerClone(L,false);N.uid=L.uid;upload(N,s.src);N.video=s.video||null;if(s.video)tlVidLate(N,s.video);N.ax=L.ax/L.w*s.w;N.ay=L.ay/L.h*s.h;N.w=s.w;N.h=s.h;N.kind=s.video?'Video':'Image';
-  N.mid=m.id;N.cp=m.cp;N.srcRef=m.url?{url:m.url,kind:m.kind}:{kind:'audio'};N.audio=!!m.audio;N.audioOnly=!!s.audioOnly;if(s.audioOnly)N.kind='Audio';if(!N.nameOwn)N.name=m.name;
+  const N=layerClone(L,false);N.uid=L.uid;upload(N,s.src);N.video=s.video||null;if(s.video)tlVidLate(N,s.video);N.ax=L.ax/L.w*s.w;N.ay=L.ay/L.h*s.h;N.w=s.w;N.h=s.h;N.kind=s.video?'Video':'Image';delete N.comp;
+  N.mid=m.id;N.cp=m.cp;N.srcRef=m.url?{url:m.url,kind:m.kind}:{kind:'audio'};N.audio=!!m.audio;N.audioOnly=!!s.audioOnly;if(s.audioOnly)N.kind='Audio';if(s.comp)ncMark(N,s.comp);if(!N.nameOwn)N.name=m.name;
   if(L.video&&L.video!==N.video)L.video.pause();
   layers.splice(index,1,N);if(selSet.has(L)){selSet.delete(L);selSet.add(N)}if(sel===L)sel=N;
   pushStruct(before,sb,[],'replace source');afterLayerEdit();panelBuild();evalAll();dirty=true;tlRender(true)}
@@ -66,7 +68,7 @@ addEventListener('dragend',()=>{tlGhostHide();tlRepShow(null)});
 tracks.addEventListener('drop',async e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();tlRepShow(null);
   if(!COMPS[compCur]){compFromMedia(e.dataTransfer.getData('text/x-create-media').split(','));return} // no comp yet (Magnus): anywhere = a new comp, every item at frame 0, stacked
   const rep=tlReplaceAt(e);if(rep){const m=tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(','))[0];if(m)tlReplaceSource(rep,m);return}
-  const plan=tlMediaPlan(tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(',')),e);if(!plan.length)return;
+  const plan=tlMediaPlan(ncDropItems(e.dataTransfer.getData('text/x-create-media').split(',')),e);if(!plan.length)return;
   tlPlaceMedia(plan)});
 
 async function tlPlaceMedia(plan,step){ // step: the new comp these layers belong to; they join its undo step
@@ -87,7 +89,7 @@ function tlPutMedia(plan,srcs){
     L.track=p.t;
     while(!trackFree(L.track,p.in,p.out,L))L.track++;
     if(s.video)tlVidLate(L,s.video);
-    L.in=p.in;L.out=p.out;if(p.m.id)L.mid=p.m.id;L.cp=p.m.cp;if(p.m.audio)L.audio=true;L.srcRef=p.m.url?{url:p.m.url,kind:p.m.kind}:{kind:'audio'};if(s.audioOnly){L.audioOnly=true;L.kind='Audio';L.sx=L.sy=1}made.push(L)});
+    L.in=p.in;L.out=p.out;if(p.m.id)L.mid=p.m.id;L.cp=p.m.cp;if(p.m.audio)L.audio=true;L.srcRef=p.m.url?{url:p.m.url,kind:p.m.kind}:{kind:'audio'};if(s.audioOnly){L.audioOnly=true;L.kind='Audio';L.sx=L.sy=1}if(s.comp){ncMark(L,s.comp);L.sx=L.sy=1}made.push(L)});
   if(!made.length)return;
   selSet=new Set(made);sel=made[made.length-1];
   pushStruct(before,sb,[],'add media');panelBuild();evalAll();dirty=true;
@@ -110,7 +112,7 @@ addEventListener('keydown',e=>{if(tlCarryIds&&e.key==='Escape'){e.preventDefault
 // that is empty above all others (on top). The timeline shows the ghost while you drag over the viewer.
 function tlMediaPlanViewer(items){const t=layers.reduce((m,L)=>Math.max(m,L.track+1),0); // first empty track above everything (Magnus)
  let f=Math.max(0,Math.round(T));
-  return items.map(m=>{const len=Math.max(1,Math.round((m.dur||TL_STILL_S)*comp.fps));const p={m,t,in:f,out:f+len};f+=len;return p})}
+  return items.filter(ncFits).map(m=>{const len=Math.max(1,Math.round((m.dur||TL_STILL_S)*comp.fps));const p={m,t,in:f,out:f+len};f+=len;return p})}
 {const vh=document.getElementById('viewerHost');
   vh.addEventListener('dragover',e=>{if(!tlMediaDrag(e))return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='move';
     const plan=window.CreateMedia&&CreateMedia.drag?tlMediaPlanViewer(tlMediaItems(CreateMedia.drag)):[];
@@ -118,4 +120,4 @@ function tlMediaPlanViewer(items){const t=layers.reduce((m,L)=>Math.max(m,L.trac
   vh.addEventListener('dragleave',e=>{if(!vh.contains(e.relatedTarget))tlGhostHide()});
   vh.addEventListener('drop',e=>{if(!tlMediaDrag(e)||!window.CreateMedia)return;e.preventDefault();e.stopPropagation();tlGhostHide();
     if(!COMPS[compCur]){compFromMedia(e.dataTransfer.getData('text/x-create-media').split(','));return} // no comp yet: a new comp, stacked at frame 0
-    const plan=tlMediaPlanViewer(tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(',')));if(plan.length)tlPlaceMedia(plan)})}
+    const plan=tlMediaPlanViewer(ncDropItems(e.dataTransfer.getData('text/x-create-media').split(',')));if(plan.length)tlPlaceMedia(plan)})}

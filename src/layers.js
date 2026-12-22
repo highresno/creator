@@ -48,14 +48,16 @@ function lySource(L){if(L.kind==='Solid')lySolidPaint(L);else upload(L,lyCanvas(
 function lyName(kind){let n=1;const base=LY_KINDS[kind].name;while(layers.some(o=>o.name===base+' '+n))n++;return base+' '+n}
 // one undo step, with the comp it may have to make first
 function lyNew(kind,init){AppHistory.group('new '+LY_KINDS[kind].name.toLowerCase(),()=>lyMake(kind,init))}
+// room on track tr from a to b: whatever is there and above moves up one track, with the tracks' own settings
+function tlLift(tr,a,b){if(trackFree(tr,a,b,null))return;for(const o of layers)if(o.track>=tr)o.track++;
+  const keys=Object.keys(tlTrk).map(Number).filter(k=>k>=tr).sort((x,y)=>y-x);for(const k of keys){tlTrk[k+1]=tlTrk[k];delete tlTrk[k]}}
 function lyMake(kind,init){ // init(L): the rest of a new layer (text.js), inside the same undo step
   if(typeof compEnsure==='function')compEnsure({w:comp.w,h:comp.h,video:null}); // no comp yet: one with the default size
   const tracksBefore=JSON.stringify(tlTrk);
   const before=[...layers],sb=[...selSet],mods=[],a=comp.rs||0,b=comp.re!=null?comp.re+1:comp.dur;
   const s=sel&&sel!==comp&&layers.includes(sel)?sel:null;let tr;
-  if(s){tr=s.track+1;if(!trackFree(tr,a,b,null)){ // right above the selected layer: make room by lifting the tracks above
-      for(const o of layers)if(o.track>=tr){const from=stateOf(o);o.track++;mods.push({L:o,from,to:stateOf(o)})}
-      const keys=Object.keys(tlTrk).map(Number).filter(k=>k>=tr).sort((x,y)=>y-x);for(const k of keys){tlTrk[k+1]=tlTrk[k];delete tlTrk[k]}}}
+  if(s){tr=s.track+1;const up=layers.filter(o=>o.track>=tr).map(o=>({L:o,from:stateOf(o)})); // right above the selected layer
+    tlLift(tr,a,b);for(const m of up)mods.push({...m,to:stateOf(m.L)})}
   else tr=usedMax(); // nothing selected: on top
   const w=kind==='Empty'?100:comp.w,h=kind==='Empty'?100:comp.h;
   const L=addLayer(lyName(kind),lyCanvas(1,1,null),w,h,(comp.w-w)/2,(comp.h-h)/2);
@@ -79,10 +81,11 @@ function lySolidRow(L){const row=el('div','prow lysolid'),lab=el('span','plabel'
 let lyScr=null;
 function lyAdjust(L,c,ox,oy){
   if(!(L.preview||L.effects).some(e=>e.enabled&&RENDERERS[e.effect])||!fxInit())return;
-  const to=SCENE,below=target('below',to.w,to.h);gl.disable(gl.BLEND);fxQuad();pass('copy',below,{u_t:to.tex}); // SCENE as it is now = every layer below
-  // SCENE as a stand-in layer in comp px; sy -1 because GL rows start at the bottom
+  const to=SCENE,below=target(ncFB?'below_nc':'below',to.w,to.h);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,to.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,below.fb);
+  gl.blitFramebuffer(0,0,to.w,to.h,0,0,to.w,to.h,gl.COLOR_BUFFER_BIT,gl.NEAREST); // SCENE as it is now = every layer below
+  // SCENE as a stand-in layer in comp px; sy -1 because the viewer's rows start at the bottom (a nested comp's at the top)
   const z=c.zoom,P=lyScr||(lyScr={uid:'adj',effects:[],srcVer:0,linTex:true});
-  Object.assign(P,{tex:below.tex,w:W/z,h:H/z,ax:W/z/2,ay:H/z/2,px:(W/2-ox)/z,py:(H/2-oy)/z,sx:1,sy:-1,rot:0,effects:L.effects,preview:L.preview,fxRest:L.fxRest,srcVer:P.srcVer+1});
+  Object.assign(P,{tex:below.tex,w:W/z,h:H/z,ax:W/z/2,ay:H/z/2,px:(W/2-ox)/z,py:(H/2-oy)/z,sx:1,sy:ncFB?1:-1,rot:0,effects:L.effects,preview:L.preview,fxRest:L.fxRest,srcVer:P.srcVer+1});
   runEffects(P,z);L.fxRest=P.fxRest;
   gl.bindFramebuffer(gl.FRAMEBUFFER,to.fb);gl.viewport(0,0,W,H);gl.useProgram(LP.p);
   gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.enableVertexAttribArray(LP.a);gl.vertexAttribPointer(LP.a,2,gl.FLOAT,false,0,0);
@@ -91,14 +94,14 @@ function lyAdjust(L,c,ox,oy){
   // only inside the adjustment layer's box (its transform decides where it acts)
   const bb=aabb(L),x0=Math.max(0,Math.floor(ox+bb.x*z)),x1=Math.min(W,Math.ceil(ox+(bb.x+bb.w)*z)),y0=Math.max(0,Math.floor(oy+bb.y*z)),y1=Math.min(H,Math.ceil(oy+(bb.y+bb.h)*z));
   if(x1<=x0||y1<=y0)return;
-  gl.enable(gl.SCISSOR_TEST);gl.scissor(x0,H-y1,x1-x0,y1-y0);
+  gl.enable(gl.SCISSOR_TEST);gl.scissor(x0,ncFB?y0:H-y1,x1-x0,y1-y0);
   gl.bindTexture(gl.TEXTURE_2D,P.fxOut.tex);
   gl.uniform2f(LP.u.tscale,P.fxOut.w/(P.w+2*P.fxGrow[0]),P.fxOut.h/(P.h+2*P.fxGrow[1]));gl.uniform2f(LP.u.grow,P.fxGrow[0],P.fxGrow[1]);
-  cpLayer(P,true);gl.uniform1f(LP.u.op,1);gl.uniform1f(LP.u.cap,0);gl.uniform1f(LP.u.outside,S.outside?1:0);
+  cpLayer(P,true);gl.uniform1f(LP.u.op,1);gl.uniform1f(LP.u.cap,0);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?1:0);
   gl.blendColor(0,0,0,L.op);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA); // the result takes the place of what was below, see-through parts too
-  gl.uniform2f(LP.u.size,P.w,P.h);gl.uniform2f(LP.u.pos,P.px,P.py);gl.uniform2f(LP.u.anc,P.ax,P.ay);gl.uniform2f(LP.u.scl,1,-1);gl.uniform2f(LP.u.rot,1,0);
+  gl.uniform2f(LP.u.size,P.w,P.h);gl.uniform2f(LP.u.pos,P.px,P.py);gl.uniform2f(LP.u.anc,P.ax,P.ay);gl.uniform2f(LP.u.scl,1,P.sy);gl.uniform2f(LP.u.rot,1,0);
   gl.uniform2f(LP.u.pad,0,0);gl.uniform1f(LP.u.ezoom,0);gl.uniform1f(LP.u.grid,0);gl.uniform3f(LP.u.pm0,1,0,0);gl.uniform3f(LP.u.pm1,0,1,0);
-  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST);gl.uniform1f(LP.u.outside,S.outside?S.outsideOp/100:0)}
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?S.outsideOp/100:0)}
 // per layer in the draw loop: the parent matrix (identity without a parent)
 function lyUniforms(L){const m=lyReady?lyPM(L):[1,0,0,1,0,0];gl.uniform3f(LP.u.pm0,m[0],m[2],m[4]);gl.uniform3f(LP.u.pm1,m[1],m[3],m[5])}
 

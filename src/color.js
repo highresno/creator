@@ -1,11 +1,13 @@
 // ---------- colour in the picture (Magnus 2026-12-22): profiles in, one linear picture, a view out ----------
 // Every layer goes from its own profile (colorprofiles.js) to linear light and is blended there, in SCENE: an RGBA16F picture,
 // premultiplied, transparent where the comp is empty, light above white kept. The last pass shows SCENE through the comp's view.
-// L.cp = the profile of the layer's media ({pick, file, tag, soft}); without one it is sRGB. L.linTex = L.tex is linear and premultiplied already.
+// L.cp = the profile of the layer's media ({pick, file, tag, soft}); without one it is sRGB. L.linTex = L.tex is linear and premultiplied already (a comp layer;
+// 2 = with one texture pixel per layer pixel).
 const CP=ColorProfiles;
 document.body.insertAdjacentHTML('beforeend',CP.defs());
 const cpKind=L=>L.video||L.kind==='Video'?'video':'image';
-const cpHdr=()=>/^hdr/.test(comp.viewTransform||''); // an HDR view shows the light above white, so it is not rolled off
+var cpHdrOpen=false; // the open comp's, for the comps inside it (ncPaintAll): their own view does not count
+const cpHdr=()=>ncOn?cpHdrOpen:/^hdr/.test(comp.viewTransform||''); // an HDR view shows the light above white, so it is not rolled off
 const cpId=L=>L.cp?CP.mathOf(L.cp,cpKind(L)):'srgb',cpSoft=L=>!!L.cp&&!cpHdr()&&CP.softOn(L.cp,cpKind(L));
 const cpKey=L=>L.cp?cpId(L)+(cpSoft(L)?'~':''):''; // what the effects of a layer depend on
 // the GPU side: a 1024-step table per curve, a matrix per profile
@@ -40,7 +42,7 @@ FX_FS.view=`uniform sampler2D u_t;uniform int u_view;
     float a=clamp(c.a,0.,1.);vec3 x=c.rgb/max(a,1e-4);
     x=u_view==1?agx(x):toSrgb(clamp(u_view==2?x/4.926108:u_view==3?x/3.774118:x,0.,1.));o=vec4(clamp(x,0.,1.)*a,a);}`;
 let SCENE=null;
-function sceneBegin(){fxInit();SCENE=target('scene',W,H);gl.bindFramebuffer(gl.FRAMEBUFFER,SCENE.fb);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
+function sceneBegin(){fxInit();SCENE=target('scene',Math.max(1,W),Math.max(1,H));gl.bindFramebuffer(gl.FRAMEBUFFER,SCENE.fb);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
 function fxQuad(){gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)}
 const viewOf=()=>Math.max(0,CP.views.findIndex(v=>v.id===comp.viewTransform));
 function sceneShow(){fxQuad();gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);pass('view',{fb:null,w:W,h:H},{u_t:SCENE.tex,u_view:{i:viewOf()}})}

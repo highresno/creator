@@ -158,6 +158,7 @@
 
   /* ---------- areas: Blender-style layout, split/join/swap/dock (layouts-v1, 2026-12-19) ---------- */
   --ctab-h:26px; --ctab-max-w:220px; --ctab-x:18px; --ctab-x-icon:12px; /* open comps as tabs in the top bar (Magnus 2026-12-22, from Imagine) */
+  --ncp-row-h:34px; --ncp-h:22px; --ncp-radius:11px; --ncp-pad:6px; --ncp-text:11px; --ncp-line-w:16px; --ncp-line-hot:3px; --ncp-ruler:20px; /* the path of comps under the viewer's ruler (nestpath.css, Magnus 2026-12-22) */
   --area-gap:var(--p-s-1);          /* space between areas; the divider lives in it */
   --area-header-h:var(--p-z-28);    /* area header: thin, like Blender (Magnus 2026-12-19) */
   --area-min-w:160px; --area-min-h:84px;

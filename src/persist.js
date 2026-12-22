@@ -2,7 +2,7 @@
 // with the legacy graph library, leaving that library untouched for recovery.
 const PROJ_KEY='create.proto.project.v2';
 const LAYER_FIELDS=[
-  'uid','name','nameOwn','name0','kind','mid','srcRef','cp','w','h','audio','audioOnly','solid',
+  'uid','name','nameOwn','name0','kind','comp','mid','srcRef','cp','w','h','audio','audioOnly','solid',
   'tw','ax','ay','px','py','sx','sy','slink','plink','alink','rot','op','vol','blend','parent','drv',
   'track','in','out','sourceStart','muted','soundOff','color','colorAuto','effects','keys','exp','markers',
   'pick','view','fxExp'
@@ -48,6 +48,7 @@ addEventListener('pagehide',projSave);
 function projSource(L){
   const ref=L.srcRef;
   if(ref?.ly){lySource(L);return}
+  if(ref?.comp)return; // drawn from its comp (nestcomp.js)
   if(!ref || ref.missing){L.missing=true;return}
   mediaSource({kind:ref.kind||'image',url:ref.url||ref.data}).then(source=>{
     if(!source){L.missing=true;toast('Missing media: '+L.name);return}
@@ -121,6 +122,7 @@ function projRestore(go){
         const f=i===compCur?comp:c.data.fields;
         c.mid=CreateMedia.addComp({name:f.name,name0:f.name0,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps,quiet:true});
       });
+      for(const c of COMPS)for(const L of ncLayers(c))if(ncOf(L))L.mid=ncOf(L).mid; // the browser gave its items new ids
       cpGiveBack();
     }
     link();

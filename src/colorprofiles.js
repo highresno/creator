@@ -89,5 +89,5 @@ window.ColorProfiles=(()=>{
       at+=n}
     return sony&&byId[sony].group==='log'?{id:sony,tag:false}:tag||sony?{id:tag||sony,tag:!!tag}:null}
   async function detect(blob,kind){try{if(kind==='video')return await video(blob);if(kind==='image'){const id=await image(blob);return id?{id,tag:false}:null}}catch(e){}return null}
-  return {list,byId,label,input:list.map(p=>p.id),output,autoFor,views,CURVES,KNEE,soft,idOf,mathOf,bright,softOn,css,defs,detect};
+  return {list,byId,label,input:list.map(p=>p.id),output,autoFor,views,CURVES,enc,KNEE,soft,idOf,mathOf,bright,softOn,css,defs,detect};
 })();

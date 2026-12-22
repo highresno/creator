@@ -7,13 +7,11 @@ i=ljs.index("function renderTop(){");j=ljs.index("function switchLayout(")
 ljs=ljs[:i]+r"""function renderTop(){ // Magnus 2026-12-21: layouts as a row of tabs along the top bar (Blender workspaces), so they get used
   ltabs.textContent = '';
   S.layouts.forEach((l, k) => { const on = k === S.active, b = h('button', 'ltab' + (on ? ' cur' : '')); b.dataset.k = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(on));
-    { const sp = h('span'); sp.textContent = l.name; InlineName.mark(sp, 'layout', k); b.append(sp); if (dirty(l)) b.insertAdjacentHTML('beforeend', '<i class="dirty"></i>'); }
+    { const sp = h('span'); sp.textContent = l.name; InlineName.mark(sp, 'layout', k); b.append(sp); } // unsaved changes show only in the right-click menu (Magnus 2026-12-22): they are kept either way
     b.addEventListener('pointerdown', ev => { if (typeof sortDrag === 'function' && !ev.target.closest('.c-rename')) sortDrag(ev, {axis:'x', key:k, // drag a layout tab sideways = its place in the row (Magnus 2026-12-22)
-      items:() => [...ltabs.querySelectorAll('.ltab:not(.lmore)')].map(t => ({key:+t.dataset.k, els:[t]})),
+      items:() => [...ltabs.querySelectorAll('.ltab')].map(t => ({key:+t.dataset.k, els:[t]})),
       drop:order => { const cur = S.layouts[S.active]; S.layouts = order.map(i => S.layouts[i]); S.active = S.layouts.indexOf(cur); persist(); render(); }}); });
     ltabs.append(b); });
-  const b = h('button', 'ltab lmore'); b.innerHTML = ICON.chev; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-label', 'Layouts'); b.dataset.tip = 'Layouts';
-  ltabs.append(b);
   const l = curL();
   document.getElementById('saveB').setAttribute('aria-pressed', dirty(l));
   const st = stack();
@@ -45,9 +43,9 @@ function layoutRow(l, on){
 }
 """+ljs[j:]
 i=ljs.index("ltabs.addEventListener('click'");j=ljs.index("function dupLayout(")
-ljs=ljs[:i]+"""ltabs.addEventListener('click', e => { const b = e.target.closest('.ltab'); if (!b) return; if (b.classList.contains('lmore')){ layoutMenu(b); return; } const k = +b.dataset.k; if (k !== S.active) switchLayout(k); });
+ljs=ljs[:i]+"""ltabs.addEventListener('click', e => { const b = e.target.closest('.ltab'); if (!b) return; const k = +b.dataset.k; if (k !== S.active) switchLayout(k); });
 InlineName.kind('layout', {obj:k => S.layouts[k], get:k => S.layouts[k]?.name ?? null, set:(k, v) => { S.layouts[k].name = v; persist(); renderTop(); }}); // double-click a tab's name = rename it right there (rename.js)
-ltabs.addEventListener('contextmenu', e => { const b = e.target.closest('.ltab:not(.lmore)'); if (!b) return; e.preventDefault(); const k = +b.dataset.k; if (k !== S.active) switchLayout(k); layoutMenu(ltabs.querySelector('.ltab.cur') || b); }); // right-click a tab = the layout menu
+ltabs.addEventListener('contextmenu', e => { const b = e.target.closest('.ltab'); if (!b) return; e.preventDefault(); const k = +b.dataset.k; if (k !== S.active) switchLayout(k); layoutMenu(ltabs.querySelector('.ltab.cur') || b); }); // right-click a tab = the layout menu
 """+ljs[j:]
 ljs=rep(ljs,"document.getElementById('newL').addEventListener('click', () => dupLayout(S.active));\n","")
 ljs=re.sub(r"document.getElementById\('tabSw'\).addEventListener\('click'.*?\n","",ljs,count=1)
@@ -69,10 +67,7 @@ lcss+="""
 .ltabs{display:flex;flex:none;align-items:center;gap:2px;padding-left:var(--space-2);border-left:var(--hairline) solid var(--border)}
 .ltab{height:var(--control-h);padding:0 var(--space-3);display:flex;align-items:center;gap:var(--space-2);border:0;border-radius:var(--radius-control);background:none;color:var(--text-muted);font:400 var(--text-md)/1 var(--font-sans);white-space:nowrap;cursor:pointer}
 .ltab:hover{color:var(--text);background:var(--surface-raised)}
-.ltab.cur{color:var(--text);background:var(--surface-raised)}
-.ltab.lmore{padding:0 var(--space-1)}
-.ltab.lmore svg{width:var(--icon);height:var(--icon)}
-.ltab .dirty{width:6px;height:6px;border-radius:50%;background:var(--text-muted);flex:none}
+.ltab.cur{color:var(--accent);background:var(--accent-tint)} /* the chosen layout: violet field, so it never looks like the open comp's grey card (Magnus 2026-12-22) */
 """
 # own pointer shapes everywhere (Magnus: system resize/hand cursors look pixelated): cursor:kw -> var(--cur-kw, kw), set by the canvas script
 for _k in ['col-resize','row-resize','ew-resize','ns-resize','nwse-resize','nesw-resize','grabbing','grab','crosshair']:

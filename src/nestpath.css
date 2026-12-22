@@ -1,0 +1,16 @@
+/* the path of comps under the viewer's ruler (nestpath.js, Magnus 2026-12-22): pills joined by a thin line, the open comp filled */
+.ncpath{position:absolute;z-index:var(--z-ui);left:0;right:0;top:0;height:var(--ncp-row-h);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;pointer-events:none}
+.ncpath.ruled{left:var(--ncp-ruler);top:var(--ncp-ruler)}
+.ncpath[hidden]{display:none}
+.ncp-in{display:flex;align-items:center;width:max-content;height:100%;padding:0 var(--ncp-pad);box-sizing:border-box}
+.ncp-in>*{flex:none;pointer-events:auto}
+.ncp{display:flex;align-items:center;box-sizing:border-box;height:var(--ncp-h);border:var(--hairline) solid var(--border-control);border-radius:var(--ncp-radius);background:var(--surface);color:var(--text-muted)}
+.ncp:hover{color:var(--text)}
+.ncp.cur{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ncp button{height:100%;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.ncp .ncp-n{padding:0 var(--ncp-text);font:500 var(--text-sm)/1 var(--font-sans);white-space:nowrap}
+.ncp .ncp-w{display:grid;place-items:center;padding-right:var(--space-2)}
+.ncp-w svg{width:var(--ctab-x-icon);height:var(--ctab-x-icon)}
+.ncp-line{position:relative;width:var(--ncp-line-w);height:var(--ncp-h);padding:0;border:0;background:none;cursor:pointer}
+.ncp-line::before{content:"";position:absolute;left:0;right:0;top:50%;height:var(--hairline);background:var(--border-control)}
+.ncp-line:hover::before{height:var(--ncp-line-hot);margin-top:calc(var(--hairline)*-1);background:var(--accent)}
