@@ -1,4 +1,4 @@
-// Effect Nodes: keyframes on values inside a graph. Comp time, shared by every layer that uses the graph.
+// Nodes: keyframes on values inside a graph. Comp time, shared by every layer that uses the graph.
 // Needs dist/ on 8766 (see README).
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
@@ -31,7 +31,7 @@ await E(()=>CreateShowEditor('timeline'));await sl(400);await pg.hover('#timelin
 const rows=()=>pg.$$eval('.tl-name.sub',x=>x.map(n=>n.dataset.g).filter(g=>g.startsWith('ng.')).length),dots=()=>pg.$$eval('.tl-row.sub .tl-key',x=>x.map(d=>[+d.dataset.f,d.classList.contains('on')]));
 ok('U shows the row under both layers',await rows(),2);
 ok('same comp frames under both',(await dots()).map(x=>x[0]),await E(()=>[10,30,10,30].map(f=>layers[0].in+f)));
-ok('shared mark',await pg.$eval('.tl-ng',n=>n.dataset.tip),'Gaussian Blur · Radius in Effect Nodes 1, shared by 2 layers');
+ok('shared mark',await pg.$eval('.tl-ng',n=>n.dataset.tip),'Gaussian Blur · Radius in Nodes 1, shared by 2 layers');
 ok('row label',await pg.$eval('.tl-name.sub .tl-ng',n=>n.parentNode.textContent),'Gaussian Blur · Radius');
 await pg.locator('.tl-row.sub .tl-key').nth(1).click();await sl(200);
 ok('a key picked under one layer is picked under both',(await dots()).map(x=>x[1]),[false,true,false,true]);

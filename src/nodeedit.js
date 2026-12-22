@@ -1,4 +1,4 @@
-// ---------- Effect Nodes that work like Geometry Nodes (Magnus 2026-12-22, thread "Match Effect Nodes to Geometry Nodes") ----------
+// ---------- Nodes that work like Geometry Nodes (Magnus 2026-12-22, thread "Match Nodes to Geometry Nodes") ----------
 // The outputs of a group (add, delete, sort), the empty socket that makes a new input or output, duplicate / copy / paste,
 // fold, hide unused sockets, select all, ungroup, swap node type, link and select linked, double-click to enter and leave.
 // ---------- the outputs of a group. Their ids survive renaming and sorting; every parent links to them by id ----------
@@ -211,7 +211,7 @@ function ngSwapSearch(){
   const items=[],add=(name,caption,icon,type,child)=>items.push({kind:'command',id:'nodes.swap.'+(child?.id||type),name,caption,aliases:EFFECTS[type]?.aliases||[type],
     icon:cmdIcon(icon)||'',run:()=>{if(ngTarget()?.g===g)ngEdit('swap node',g2=>{for(const n of ngPicked(g2).filter(can))ngSwap(g2,n,type,child)})}});
   for(const [type,spec] of Object.entries(NODE_TYPES))if(can({type})&&type!=='group')add(spec.label,'Node',type==='blend'?'nodes.add_blend':spec.icon||'effect.'+type,type);
-  for(const child of NG)if(!ngContains(child,g.id))add(child.name,child.outputs?'Group':'Effect Nodes',child.outputs?'nodes.group':'effect.effect_nodes','group',child);
+  for(const child of NG)if(!ngContains(child,g.id))add(child.name,child.outputs?'Group':'Nodes',child.outputs?'nodes.group':'effect.effect_nodes','group',child);
   ngListSearch(items,'Swap to');
 }
 // ---------- an empty group from Shift+A: an image straight through, ready to fill ----------
