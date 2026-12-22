@@ -49,14 +49,14 @@ function modePlace(box,hostId){const h=document.getElementById(hostId),a=h&&h.is
   if(!a){if(box.parentElement)box.remove();return}
   let c=a.querySelector(':scope>.modes');if(!c){c=el('div','modes');a.append(c)}if(box.parentElement!==c)c.append(box)}
 const tlSoloBox=el('div','modes-item tl-solobox');tlSoloBox.append(tlTools.querySelector('.tl-solov'),tlTools.querySelector('.tl-solo'));
-const tlSearch=el('div','tl-search');tlSearch.innerHTML='<label class="tl-q c-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 17.5L22 22"/><path d="M20 11C20 6.02944 15.9706 2 11 2C6.02944 2 2 6.02944 2 11C2 15.9706 6.02944 20 11 20C15.9706 20 20 15.9706 20 11Z"/></svg><input spellcheck="false" placeholder="Search" aria-label="Search"></label>';document.getElementById('hold').append(tlSearch); // left of the header (Magnus)
-for(const ev of ['pointerdown','dblclick','contextmenu'])tlSearch.addEventListener(ev,e=>e.stopPropagation());
+const tlLead=el('div','tl-lead');document.getElementById('hold').append(tlLead); // left of the header: the tool button (tltools.js)
+for(const ev of ['pointerdown','dblclick','contextmenu'])tlLead.addEventListener(ev,e=>e.stopPropagation());
 for(const ev of ['pointerdown','dblclick','contextmenu'])tlTools.addEventListener(ev,e=>e.stopPropagation());
 function tlPlaceTools(){const a=tlHost.closest('.area'),head=a&&a.querySelector('.ahead');
   if(head){const after=head.querySelector('.asp');if(tlTools.parentElement!==head||tlTools.previousElementSibling!==after)after.after(tlTools);
-    if(tlSearch.parentElement!==head||tlSearch.nextElementSibling!==after)after.before(tlSearch)}
-  else{const h=document.getElementById('hold');if(tlTools.parentElement!==h)h.append(tlTools);if(tlSearch.parentElement!==h)h.append(tlSearch)}}
-const qIn=tlSearch.querySelector('.tl-q input'),tlq=s=>tlHost.querySelector(s),akB=tlTools.querySelector('.tl-ak'),rangeEls=[...tlTools.querySelectorAll('.tl-rf')],ruler=tlq('.tl-ruler'),names=tlq('.tl-names'),tracks=tlq('.tl-tracks'),ph=tlq('.tl-ph'),zeroEl=tlq('.tl-zero'),tcEl=tlq('.tl-tc');
+    if(tlLead.parentElement!==head||tlLead.nextElementSibling!==after)after.before(tlLead)}
+  else{const h=document.getElementById('hold');if(tlTools.parentElement!==h)h.append(tlTools);if(tlLead.parentElement!==h)h.append(tlLead)}}
+const tlq=s=>tlHost.querySelector(s),akB=tlTools.querySelector('.tl-ak'),rangeEls=[...tlTools.querySelectorAll('.tl-rf')],ruler=tlq('.tl-ruler'),names=tlq('.tl-names'),tracks=tlq('.tl-tracks'),ph=tlq('.tl-ph'),zeroEl=tlq('.tl-zero'),tcEl=tlq('.tl-tc');
 const tlNameW=()=>names.offsetWidth;
 const tlW=()=>Math.max(1,tracks.clientWidth),tlH=()=>Math.max(1,tracks.clientHeight);
 const cssPx=n=>parseFloat(getComputedStyle(tlHost).getPropertyValue(n))||0;
@@ -115,22 +115,8 @@ const tlOpen=L=>selSet.has(L); // keyframe rows show only for what is selected (
 const tlRowsOf=L=>L.audioOnly&&!(L.keys&&L.keys.volume&&L.keys.volume.length)?['volume',...kgList(L)]:kgList(L);
 const kgList=L=>L.keys?[...KORDER.filter(g=>L.keys[g]&&L.keys[g].length),...(typeof tlFxKeyed==='function'?tlFxKeyed(L):[])]:[]; // keyed effect values after transform (tlfx.js)
 const onTrack=tr=>layers.filter(L=>L.track===tr);
-// property search (Magnus): typing e.g. "pos" shows that property on EVERY clip that has keys for it (never empty rows)
-let tlQ='';
 let tlCtrlTap={t:0,uid:null,prev:[]};
 const tlSelKey=()=>[...selSet].map(L=>L.uid).join();
-// terms joined with + (Magnus: "layer1 + layer2 + position"): a term that hits a layer name picks layers, a term that
-// hits a property name picks properties. Layers only = all their keyed rows; properties only = those on every clip;
-// both = those properties on those layers. Never an empty (unkeyed) row.
-let tlCachedQuery;
-function tlQuery(text){
-  if(!text)return null;
-  if(tlCachedQuery?.text===text)return tlCachedQuery;
-  const terms=text.toLowerCase().split('+').map(t=>t.trim()).filter(Boolean);
-  if(!terms.length)return null;
-  const names=new Set(layers.filter(layer=>terms.some(term=>layer.name.toLowerCase().includes(term))));
-  return tlCachedQuery={text,terms,names};
-}
 const subsOf=tr=>onTrack(tr).filter(tlSoloOn).flatMap(tlRowsFor); // the rows each layer shows (tlrows.js): solo shows them as they were (Magnus 2026-12-21)
 // AE property controls on every property row (Magnus 2026-12-20): stopwatch (animate on/off), then the name, then
 // the keyframe navigator: previous key, add/remove a key here, next key
@@ -252,12 +238,11 @@ let tlSig='',tlBoxEl=null;
 function place(e,top,h){e.style.top=wy2px(top)+'px';e.style.height=(h*ry())+'px'}
 function tlRender(force){
   if(!tlHost.isConnected||!tlHost.offsetParent)return;
-  tlCachedQuery=null;
   RH=cssPx('--tl-row')||24;SH=cssPx('--tl-sub')||18;GAP=cssPx('--tl-gap')||8;
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
   rangeOk();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
-  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),tlQ,JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
+  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
   if(srOn)return; // a list is being sorted: its rows must stay
   if(force||sig!==tlSig){tlSig=sig;
     tlHost.style.setProperty('--tl-z',ry());
@@ -282,13 +267,12 @@ function tlRender(force){
   const x=fx2px(T);ph.style.transform=`translateX(${tlNameW()+x}px)`;ph.hidden=x<0||x>W;{const z=fx2px(0);zeroEl.style.transform=`translateX(${tlNameW()+z}px)`;zeroEl.hidden=z<0||z>W}
 }
 function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe rows
-  const matches=tlQuery(tlQ)?.names; // a search that names a layer greys every other clip (Magnus)
   const tr=n-1,on=onTrack(tr).filter(tlSoloOn),used=on.length>0;
   const nm=el('div','tl-name'+(used?'':' empty')+(on.some(isSel)?' on':''));nm.dataset.track=tr;place(nm,top,RH);if(tlTrackColor(tr)){nm.classList.add('tc');nm.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   const t=el('span','tl-tn');t.textContent=tlTrackName(tr);InlineName.mark(t,'track',tr);nm.append(t);if(used)nm.append(tlTrkBtns(tr));names.append(nm);
   const row=el('div','tl-row'+(used?'':' empty'));row.dataset.track=tr;place(row,top,RH);if(tlTrackColor(tr)){row.classList.add('tc');row.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   for(const L of on){
-    const bar=el('div','tl-bar'+(tlLocked(L)?' lk':'')+(tlHidden(L)?' hid':'')+(isSel(L)?' on':'')+(L===sel?' act':'')+(matches?.size&&!matches.has(L)?' dim':''));bar.dataset.uid=L.uid;if(L.color)bar.style.setProperty('--lc',labelCss(L.color));
+    const bar=el('div','tl-bar'+(tlLocked(L)?' lk':'')+(tlHidden(L)?' hid':'')+(isSel(L)?' on':'')+(L===sel?' act':''));bar.dataset.uid=L.uid;if(L.color)bar.style.setProperty('--lc',labelCss(L.color));
     const lx=fx2px(L.in);bar.style.left=lx+'px';bar.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';
     const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name;InlineName.mark(nn,'layer',L.uid); // sharp also when zoomed in
     {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}
@@ -627,14 +611,6 @@ function tlSoloFrame(){const want=new Set();if(tlSolo){const a=tlHost.closest('.
     const v=tlTimeIn(fi.textContent,T);if(ok&&v!=null)setT(v);fi.textContent=String(T)};
   fi.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
   fi.addEventListener('blur',()=>done(true))}
-qIn.addEventListener('input',()=>{tlQ=qIn.value;tlRender(true)});
-qIn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){qIn.value='';tlQ='';qIn.blur();tlRender(true)}if(e.key==='Enter'){e.preventDefault();tlSearchCommit();qIn.blur()}});
-// Enter (Magnus): the values found are opened for real and the field is cleared. Layers outside the selection that got hits
-// are selected, so their rows stay open (rows of unselected, unpinned layers close by themselves).
-function tlSearchCommit(){const q=tlQ;if(!q){return}const got=[];
-  for(const L of layers){const h=tlSearchHits(L,q);if(h&&h.length){for(const g of h)tlRowSet(L).add(g);got.push(L)}}
-  const add=got.filter(L=>!selSet.has(L));if(add.length){const keep=sel;selList(add,true);if(keep)sel=keep;panelBuild()}
-  qIn.value='';tlQ='';tlQWas='';tlRender(true)}
 // solo button: shows only while solo is on; a click ends it
 tlSoloBox.querySelector('.tl-solov').addEventListener('click',tlSoloViewToggle);const soloB=tlSoloBox.querySelector('.tl-solo');soloB.addEventListener('click',()=>{tlSolo=null;if(tlSoloPrev){Object.assign(tl,tlSoloPrev);tlSoloPrev=null}dirty=true;tlRender(true)});
 // clip mode button

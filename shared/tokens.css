@@ -39,7 +39,7 @@
   --text-muted:var(--p-grey-11);
   --text-key:var(--p-grey-12);       /* text on a keycap */
   --text-faint:var(--p-grey-9);      /* names of empty (greyed) tracks */
-  --search-miss-opacity:.14;         /* timeline clips a name search does not hit */
+  --wave-off-opacity:.14;            /* the wave of a clip whose sound is off */
   --track-empty-opacity:.45;         /* an empty timeline track recedes (Magnus: much more greyed) */
   --tl-land-opacity:.35;             /* timeline landing line while dragging media or clips (Magnus) */
   --track-empty-line:color-mix(in srgb,var(--border) 35%,transparent);
@@ -170,7 +170,7 @@
   /* ---------- media browser (media-browser-v1, 2026-12-20) ---------- */
   --mb-side-w:200px;              /* bins column (drag-resizable); the list is never taller than its rows */
   --mb-detail-w:280px;            /* details column (drag-resizable); the list is never taller than its rows */
-  --search-w:360px;               /* search field in a panel header (media + timeline, one look) */
+  --search-w:360px;               /* search field in a panel header */
   --search-min-w:140px;
   --ghost-fill:var(--accent-tint);  /* ghost frames: where something lands / was (one look everywhere) */
   --ghost-line:var(--accent);

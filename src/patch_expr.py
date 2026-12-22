@@ -30,7 +30,7 @@ cjs=rep(cjs,"function fxKeysCopy(L,from,to){","function fxKeysCopy(L,from,to){ex
 # timeline: = on the row, the curve, double-click opens values with an expression too
 cjs=rep(cjs,"  f.append(sw,label,...tlValFields(L,g),nav);return f}","  f.append(sw,label,...[exReady&&exTlBtn(L,g)].filter(Boolean),...tlValFields(L,g),nav);return f}")
 cjs=rep(cjs,"    for(const k of (L.keys&&L.keys[g])||[]){const d=el('i','tl-key'","    {const cu=exReady&&exCurve(L,g);if(cu)sr.append(cu)}\n    for(const k of (L.keys&&L.keys[g])||[]){const d=el('i','tl-key'")
-cjs=rep(cjs,"filter(g=>L.keys&&L.keys[g]&&L.keys[g].length);\n// search: terms","filter(g=>L.exp&&L.exp[g]||L.keys&&L.keys[g]&&L.keys[g].length);\n// search: terms")
+cjs=rep(cjs,"filter(g=>L.keys&&L.keys[g]&&L.keys[g].length);\n// what the timeline draws","filter(g=>L.exp&&L.exp[g]||L.keys&&L.keys[g]&&L.keys[g].length);\n// what the timeline draws")
 cjs=rep(cjs,"tlSoloView,tlRowsSig(),","tlSoloView,tlRowsSig(),exReady&&exSig(),")
 cjs = append_canvas_script(cjs, 'exprlang.js')
 cjs = append_canvas_script(cjs, 'expr.js')

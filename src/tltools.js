@@ -57,7 +57,7 @@ let tlTool='select';
 function setTlTool(id){if(txReady)txTool(false);tlTool=id;tracks.dataset.tool=id;const t=TL_TOOLS.find(x=>x.id===id);tlToolBtn.innerHTML=t.icon;tlToolBtn.dataset.tip='Tool: '+t.label+' (Q)';tlToolBtn.setAttribute('aria-label','Tool: '+t.label);tlCutHide()}
 const TL_TOOL_SECTIONS=[{head:'Select',groups:[['select','track']]},{head:'Edit',groups:[['razor'],['ripple','roll','slide']]}];
 function tlPie(at){toolList(tlHost,TL_TOOL_SECTIONS.map(s=>({head:s.head,groups:s.groups.map(g=>g.map(id=>TL_TOOLS.find(t=>t.id===id)))})),tlTool,t=>setTlTool(t.id),at&&at.el?null:'KeyQ',at||(tlPtr?{x:tlPtr[0],y:tlPtr[1]}:null))}
-const tlToolBtn=el('button','tl-pb tl-toolbtn');tlSearch.append(tlToolBtn); // right of the search field (Magnus)
+const tlToolBtn=el('button','tl-pb tl-toolbtn');tlLead.append(tlToolBtn);
 tlToolBtn.addEventListener('click',e=>{e.stopPropagation();tlPie({el:tlToolBtn})});
 
 const tlFAt=cx=>Math.round(px2f(cx-tracks.getBoundingClientRect().left));

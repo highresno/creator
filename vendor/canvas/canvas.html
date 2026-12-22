@@ -1918,6 +1918,7 @@ function openSearch(filter,x,y){
     else if(e.key==='Escape'){e.preventDefault();closeSearch();cv.focus({preventScroll:true})}
     e.stopPropagation();
   });
+  srch.redraw=()=>{const y=list.scrollTop;drawList();list.scrollTop=y;inp.focus()};
   update();inp.focus();
 }
 function previewItem(it){ // the highlighted effect shows on the selected layer before you pick it
@@ -1927,6 +1928,7 @@ function previewItem(it){ // the highlighted effect shows on the selected layer 
 }
 function runItem(it,ev){
   if(it.disabled){toast(it.disabled);return}
+  if(it.stay&&ev&&ev.shiftKey){it.run(true);srch.redraw();return} // Shift = pick and keep the list open (Magnus)
   closeSearch();
   if(it.kind==='command'){it.run();return}
   const inst=instFromItem(it);

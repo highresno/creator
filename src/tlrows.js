@@ -4,10 +4,8 @@
 //   'grp:<id>'                                     = the group's header row shows (Ctrl+double-click)
 //   'exp:<id>'                                     = the group is expanded: every value in it, keyed or not
 // Groups: 'tf' (Transform, or Audio for an audio clip) and 'fx:<uid>' per effect, in render order.
-// Double-click a clip = its keyed values. Ctrl+double-click = every group, closed. No P/S/R/T/E keys: search finds values.
+// Double-click a clip = its keyed values. Ctrl+double-click = every group, closed. No P/S/R/T/E keys: Shift+A finds values (tlsearch.js).
 // Pin (track) keeps the rows that are open; while pinned more can be opened. Unpinned rows close when the layer is deselected.
-// Search acts on the selected layers (all layers when nothing is selected) and shows every value that matches, keyed or not.
-// On a pinned layer the hits are ADDED to its open rows and stay when the search is cleared; elsewhere it is a live filter.
 var tlRV=new WeakMap();
 var tlRowSet=L=>{let s=tlRV.get(L);if(!s){s=new Set();tlRV.set(L,s)}return s};
 var tlPinned=L=>!!trkOf(L.track).pin;
@@ -24,29 +22,9 @@ function tlRowsFrom(L,set){const out=[];
     for(const g of G.vals)if(exp||set.has(g))out.push({L,g,inG:hdr})}
   return out}
 var tlKeyed=L=>tlGroups(L).flatMap(G=>G.vals).filter(g=>L.keys&&L.keys[g]&&L.keys[g].length);
-// search: terms joined with + ("layer1 + position"). A term hitting a layer name picks layers, one hitting a value or an
-// effect name picks values. Layers only = their keyed values. Never applies outside the scope (selected, else all).
-function tlSearchHits(L,qs){
-  const query=tlQuery(qs);
-  if(!query)return null;
-  const {terms,names}=query;
-  const inScope=selSet.size?selSet.has(L):true;if(!inScope)return null;
-  const G=tlGroups(L),vals=new Set();
-  for(const t of terms){
-    for(const gr of G){const gl=gr.label.toLowerCase().includes(t);for(const g of gr.vals)if(gl||(KLABEL[g]||g).toLowerCase().includes(t))vals.add(g)}}
-  if(names.size&&!names.has(L))return [];
-  if(!vals.size)return names.has(L)?tlKeyed(L):[];
-  return [...vals]}
 // what the timeline draws under a layer now
-function tlRowsFor(L){const set=tlRowSet(L),hits=tlSearchHits(L,tlQ);
-  if(!hits)return tlRowsFrom(L,set);
-  if(tlPinned(L))return tlRowsFrom(L,new Set([...set,...hits]));
-  return tlRowsFrom(L,new Set(hits))}
-// a cleared search keeps its hits on pinned layers (Magnus)
-var tlQWas='';
+function tlRowsFor(L){return tlRowsFrom(L,tlRowSet(L))}
 function tlRowsTick(){
-  if(tlQWas&&!tlQ){for(const L of layers)if(tlPinned(L)){const h=tlSearchHits(L,tlQWas);if(h)for(const g of h)tlRowSet(L).add(g)}}
-  if(tlQ)tlQWas=tlQ;else tlQWas='';
   if(performance.now()-tlBarTap.t>400)for(const L of layers)if(!selSet.has(L)&&!tlPinned(L)){const s=tlRV.get(L);if(s&&s.size)s.clear()}}
 function tlRowsSig(){return layers.map(L=>{const s=tlRV.get(L);return s&&s.size?L.uid+':'+[...s].join('.'):''}).join()+'|'+layers.map(L=>(L.effects||[]).map(e=>e.uid+(e.enabled?'':'-')+(e.name||'')).join('.')).join()+'|'+(sel?sel.uid+'@'+(typeof P!=='undefined'?P.selected:''):'')}
 // double-click a clip: open its keyed values, or close everything open (Magnus)
@@ -60,7 +38,8 @@ function tlCtrlDblOpen(set){const anyOpen=set.some(L=>!tlPinned(L)&&tlRowSet(L).
   tlRender(true)}
 function tlRowClose(L,g){const s=tlRowSet(L);
   if(g.startsWith('grp:')){const id=g.slice(4),G=tlGroups(L).find(x=>x.id===id);s.delete(g);s.delete('exp:'+id);if(G)for(const v of G.vals)s.delete(v)}
-  else s.delete(g);
+  else{const G=tlGroupOf(L,g); // closing one row of an open group: the others stay open on their own
+    if(G&&s.has('grp:'+G.id)&&s.delete('exp:'+G.id))for(const v of G.vals)s.add(v);s.delete(g)}
   tlRender(true)}
 var TL_CHEV='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18"/></svg>'; // ArrowRight01Icon
 // a group header row: chevron, (effect icon), name, (eye for effects). Click = open/close the group; for an effect also picks it

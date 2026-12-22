@@ -51,11 +51,13 @@ function kmFocusProps(){const all=kmFF(),h=document.getElementById('propsHost');
 // ---------- THE KEY LIST: verb, key, what it does in each panel. do{} = shown in Settings, run{} = handled here ----------
 var KEYMAP=[
   {verb:'Search',k:'Ctrl+Space',do:{'*':'Search for this panel'}},
-  {verb:'Search',k:'Ctrl+Space Space',do:{timeline:'Search value rows',properties:'Search values',media:'Search media','*':'Global search'}},
+  {verb:'Search',k:'Ctrl+Space Space',do:{properties:'Search values',media:'Search media','*':'Global search'}},
   {verb:'Undo',k:'Ctrl+Z',do:{'*':'Undo'}},
   {verb:'Redo',k:'Ctrl+Shift+Z',do:{'*':'Redo'}},
   {verb:'Play',k:'Space',do:{'*':'Play / stop'}},
   {verb:'Add node',k:'Shift+A',code:'KeyA',mods:'Shift+',cmd:'nodes.palette',name:'Add node',run:{nodes:()=>{if(!ngDragging)ngAddSearch({clientX:lastPtr[0],clientY:lastPtr[1]})}},do:{nodes:'Search nodes and groups'}},
+  {verb:'Search',k:'Shift+A',code:'KeyA',mods:'Shift+',cmd:'timeline.search_values',name:'Search layer values',run:{timeline:e=>{if(!e||!opBusy(e))tlValueSearch()}},do:{timeline:'Search the values and effects of the selected layers'}},
+  {verb:'Search',k:'Shift+Enter',do:{timeline:'In the value search: pick and keep the list open'}},
   {verb:'Group',k:'Ctrl+G',code:'KeyG',mods:'Ctrl+',cmd:'nodes.group',name:'Group selected nodes',run:{nodes:()=>{if(!ngDragging)ngMakeGroup()}},do:{nodes:'Group selected nodes'}},
   {verb:'Hide unused',k:'Ctrl+H',code:'KeyH',mods:'Ctrl+',cmd:'nodes.hide_unused',name:'Toggle unused sockets',run:{nodes:ngToggleSockets},do:{nodes:'Toggle unused input sockets'}},
   {verb:'Maximize',k:'Tab',code:'Tab',run:{nodes:ngTab},do:{viewer:'Maximize panel / back',timeline:'Maximize panel / back',properties:'Maximize panel / back',nodes:'Enter or leave group, otherwise maximize',media:'Maximize panel / back'}},
@@ -91,7 +93,7 @@ var KEYMAP=[
   {verb:'Rulers',k:'Ctrl+R',do:{viewer:'Rulers'}},
 ];
 // mouse (approved, shown under the keys in Settings)
-var KM_MOUSE=[['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click clip','Open its keyed values'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Ctrl+double-click clip','Open every value group'],['Right-click during an operation','Cancel it']];
+var KM_MOUSE=[['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click clip','Open its keyed values'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Ctrl+double-click clip','Open every value group'],['Shift+click','Value search in the timeline: pick and keep the list open'],['Right-click during an operation','Cancel it']];
 var kmParts=s=>s.split('+').flatMap(x=>/^Num /.test(x)?[x]:x.split(' ')).filter(Boolean);
 var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
 // ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------
@@ -109,9 +111,9 @@ function kmDown(e){if(!KEYMAP)return;if(sortKey(e))return; // a row is being dra
     if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(fn&&!e.repeat)fn(e);return}}
 // every key action is a command too (search finds it, its key shows beside it). panels = where it fits; elsewhere it shows greyed
 var kmCtx=null,kmName=null; // the panel and the name under the pointer when search opened
-function kmRunCmd(code,mods){const k=KEYMAP.find(x=>x.code===code&&(x.mods||'')===mods);const fn=k&&(k.run[kmCtx]||k.run.timeline);if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}
+function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[kmCtx]||k.run.timeline);if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}
 {const panelsOf=k=>Object.keys(k.run||k.do).filter(p=>p!=='*');
-  for(const k of KEYMAP){if(!k.cmd)continue;const c=COMMANDS.find(x=>x.id===k.cmd),run=()=>kmRunCmd(k.code,k.mods||'');
+  for(const k of KEYMAP){if(!k.cmd)continue;const c=COMMANDS.find(x=>x.id===k.cmd),run=()=>kmRunCmd(k.cmd);
     if(k.cmd==='view.frame_selected'){if(c)c.panels=['viewer'];continue}
     if(c)Object.assign(c,{name:k.name,kbd:k.k,run,panels:panelsOf(k)});else COMMANDS.push({id:k.cmd,name:k.name,kbd:k.k,aliases:[k.verb.toLowerCase()],run,panels:panelsOf(k)})}
   const fa=COMMANDS.find(c=>c.id==='view.frame_all');if(fa)delete fa.kbd;
@@ -128,7 +130,7 @@ var KM_PIN_DEF={viewer:['c:view.frame_selected','c:km.mute','c:layer.solo','c:vi
   properties:['c:km.mute','c:layer.solo','c:km.solo_end','c:layer.remove_all_effects','c:app.keys'],nodes:['c:nodes.add_blend','c:nodes.add_gaussian_blur','c:km.mute','c:layer.solo','c:km.solo_end'],media:['c:app.keys']};
 var kmStore=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}},kmSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 var kmRecentS=kmStore('create.proto.search.recent',{}),kmPinS=kmStore('create.proto.search.pins',null)||JSON.parse(JSON.stringify(KM_PIN_DEF));
-var kmItemKey=it=>it.kind==='command'?'c:'+it.id:it.kind==='effect'?'e:'+it.id:null;
+var kmItemKey=it=>it.kind==='command'?(COMMANDS.some(c=>c.id===it.id)?'c:'+it.id:null):it.kind==='effect'?'e:'+it.id:null;
 function kmRecent(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a=(kmRecentS[p]||[]).filter(x=>x!==k);a.unshift(k);kmRecentS[p]=a.slice(0,3);kmSave('create.proto.search.recent',kmRecentS)}
 function kmPinToggle(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a=kmPinS[p]||(kmPinS[p]=[]),i=a.indexOf(k);
   if(i>=0)a.splice(i,1);else{if(a.length>=5)a.pop();a.unshift(k)}kmSave('create.proto.search.pins',kmPinS);toast((i>=0?'Unpinned in ':'Pinned in ')+kmPanelName(p))}
@@ -185,7 +187,7 @@ var KM_NAV=[[['Insert','Ins'],['Home'],['PageUp','PgUp']],[['Delete','Del'],['En
 var KM_NUM=[[['NumLock','Num'],['NumpadDivide','/'],['NumpadMultiply','*'],['NumpadSubtract','−']],[['Numpad7','7'],['Numpad8','8'],['Numpad9','9'],['NumpadAdd','+']],[['Numpad4','4'],['Numpad5','5'],['Numpad6','6'],['_','']],[['Numpad1','1'],['Numpad2','2'],['Numpad3','3'],['NumpadEnter','Ent']],[['Numpad0','0',2],['NumpadDecimal','.'],['_','']]];
 // which physical key a KEYMAP entry uses (from its label)
 function kmCodes(k){const last=k.k.replace(/^(Ctrl\+|Alt\+|Shift\+)+/,'').split(' ')[0];
-  const map={'Space':'Space','Tab':'Tab','Esc':'Escape','Backspace':'Backspace','End':'End','Num':'Numpad','←':'ArrowLeft'};
+  const map={'Space':'Space','Tab':'Tab','Esc':'Escape','Backspace':'Backspace','Enter':'Enter','End':'End','Num':'Numpad','←':'ArrowLeft'};
   if(k.code)return [k.code];if(k.verb==='Delete')return ['KeyX','Delete'];if(/^Num/.test(k.k))return k.k==='Num 1'?['Numpad1']:k.k.startsWith('Num 2')?['Numpad2','Numpad4','Numpad8']:[];
   if(last==='←')return ['ArrowLeft','ArrowRight'];if(map[last])return [map[last]];if(/^F\d+$/.test(last))return [last];if(/^[A-Z]$/.test(last))return ['Key'+last];return []}
 function kmKeyboard(){const w=el('div','km-kbw'),pk=el('div','km-seg');
