@@ -10,12 +10,12 @@ function tlValueEntries(ls){
   const groups=new Map(),values=new Map(),TF=['blend','opacity',...KORDER];
   const add=(map,key,make,L,g)=>{let x=map.get(key);if(!x)map.set(key,x=make());x.at.push({L,g});return x};
   for(const L of ls){const nth=new Map();
-    for(const G of tlGroups(L)){let key=G.id,name=G.label;
+    for(const G of tlGroups(L)){let key=G.id,name=G.label;const fam=G.e?[G.e.effect,G.e.values.graph||''].join('|'):'layer';
       if(G.e){key=[G.e.effect,G.e.values.graph||'',name].join('|');const n=(nth.get(key)||0)+1;nth.set(key,n);if(n>1){key+='|'+n;name+=' '+n}} // two equal effects on one layer = two lines
       else key=name;
-      const gr=add(groups,key,()=>({name,group:true,rank:G.e?2:(G.id==='au'||L.audioOnly)?-1:0,icon:G.e?'effect.'+G.e.effect:'layer.reset_position',at:[],vals:[]}),L,'grp:'+G.id);
+      const gr=add(groups,key,()=>({name,k:fam+'|*'+(G.e?'':name),plain:G.label,group:true,rank:G.e?2:(G.id==='au'||L.audioOnly)?-1:0,icon:G.e?'effect.'+G.e.effect:'layer.reset_position',at:[],vals:[]}),L,'grp:'+G.id);
       for(const g of G.vals){const vk=G.e?key+'|'+(fxKG(g)?.pid||g):g,had=values.has(vk);
-        const v=add(values,vk,()=>({name:tlValueName(g),of:name,tf:G.e?-1:TF.indexOf(g),icon:G.e?'effect.'+G.e.effect:TL_VALUE_ICON[g],at:[]}),L,g);
+        const v=add(values,vk,()=>({name:tlValueName(g),k:fam+'|'+(G.e&&fxKG(g)?.pid||g),of:name,plainOf:G.label,tf:G.e?-1:TF.indexOf(g),icon:G.e?'effect.'+G.e.effect:TL_VALUE_ICON[g],at:[]}),L,g);
         if(!had)gr.vals.push(v)}}}
   return [...groups.values()].sort((a,b)=>a.rank-b.rank).flatMap(x=>[x,...x.vals.sort((a,b)=>a.tf-b.tf)])}
 function tlValueOpen({L,g}){const s=tlRowSet(L);
@@ -27,14 +27,15 @@ function tlValuePick(x){
   const add=x.at.map(o=>o.L).filter(L=>!selSet.has(L)); // the layers whose rows open are selected too
   if(add.length){const keep=sel;selList(add,true);if(keep)sel=keep;panelBuild()}
   tlRender(true)}
-function tlValueSearch(){
-  const all=!selSet.size,ls=all?layers.filter(tlSoloOn):[...selSet];if(!ls.length)return;
+function tlValueSearch(o={}){
+  const all=!selSet.size,ls=ssScope();if(!ls.length)return;
   const items=tlValueEntries(ls).map(x=>{
     const on=[...new Set(x.at.map(o=>o.L))],some=on.length<ls.length?(on.length>3?on.length+' of '+ls.length+' layers':on.map(L=>L.name).join(', ')):'';
     return {kind:'command',name:x.name,caption:[x.group?'All values':x.of,some].filter(Boolean).join(' · '),icon:cmdIcon(x.icon)||'',
       aliases:x.group?[]:[(x.of+' '+x.name).toLowerCase()],get open(){return x.at.every(tlValueOpen)},stay:true,run:()=>tlValuePick(x)}});
+  for(const s of ssList)items.push({kind:'command',name:s.name,caption:ssText(s)===s.name?'Saved search':'Saved search · '+ssText(s),icon:SS_MARK,aliases:[ssText(s).toLowerCase()],get open(){return ssOn(s)},disabled:ssHits(s).length?'':SS_NONE,run:()=>ssRun(s)});
   if(all)for(const L of ls)items.push({kind:'command',name:L.name,caption:'Layer',icon:cmdIcon('media.'+tlTypeOf(L))||'',aliases:[],stay:true,
     run:keep=>{selList([L],keep);panelBuild();tlFrameSel()}});
   openSearch(q=>{
-    return items.map(it=>({it,s:scoreText(q,it.name,it.aliases).s})).filter(x=>x.s).sort((a,b)=>b.s-a.s).map(x=>x.it)},lastPtr[0]-36,lastPtr[1]-28);
-  srch.box.querySelector('input').placeholder='Search';srch.box.querySelector('.sfoot').remove()}
+    return items.map(it=>({it,s:scoreText(q,it.name,it.aliases).s})).filter(x=>x.s).sort((a,b)=>!!a.it.disabled-!!b.it.disabled||b.s-a.s).map(x=>x.it)},lastPtr[0]-36,lastPtr[1]-28);
+  srch.box.querySelector('input').placeholder='Search';srch.box.querySelector('.sfoot').remove();ssField(o)}

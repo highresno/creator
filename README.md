@@ -37,6 +37,10 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Time follows seconds: `ncIn` (outer frame to inner) and `ncOut` (back). The picture is cropped at the inner frame and never sharper than the comp's own size.
 - Pre-compose (`ncPrecompose`, Ctrl+G over the timeline and the viewer) moves the same layer objects into a new comp, one undo step, and the picture stays the same. A comp removed in the media browser takes its layers along everywhere (`ncDrop`).
 - The path row under the ruler (src/nestpath.js) is static: `npRoute` stays while you move along it, only the mark moves. It is a view, never an undo step.
+## Adjustment layers (src/layers.js, Magnus 2026-12-23)
+- Effects act only inside the layer's own shape (its transform and parents), always with a sharp edge. The effects see the comp's frame as one layer: Edges, Crop, Gradient and so on count from the comp, the same at every zoom.
+- Zoomed in, `lyAdjustAhead` first draws the layers up to the last Adjustment as a whole comp. `ly_adjust` mixes the result with what lies below; a mask belongs in that mix. Test: `tests/wadjust.js`.
+
 ## Tools in the viewer: one registry (src/tools.js, rule for every agent)
 - `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, keydown, overlay, quiet})`; the comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
 - The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and A, go back to Selection.
@@ -123,9 +127,16 @@ X / Delete, the right-click menu and `media.delete_bin` go through `delSide`. X 
 
 ## Finding values in the timeline (src/tlsearch.js)
 Shift+A over the timeline (command `timeline.search_values`) opens the shared `openSearch` popup with every value and effect of
-the selected layers (nothing selected = all layers, plus the layers). A pick opens the row, purple = already open, a new pick
+the selected layers (nothing selected = all layers, plus the layers). The field shows what is open as chips. A pick opens the row, purple = already open, a new pick
 closes it; Shift+Enter / Shift+click keeps the list open (`stay` on the item). The timeline has no search field of its own.
 Test: `tests/wtlsearch.js`.
+
+## Saved searches in the timeline header (src/savedsearch.js, Magnus 2026-12-23)
+- After the tool button: a search icon (no visible search field, Magnus chose that), then the saved searches; what does not fit is behind an arrow.
+- `{id, name, items, q}`: the chips (open values, by effect type, never by layer) and the text, exactly what the field shows. The bookmark
+  in the field saves it, command `timeline.save_search` saves what is open. Shared by all projects (localStorage).
+- Press = show only this on the selected layers (none = all), Shift+press = add, press an active one = close. Grey = the layers lack it.
+- The list changes only through `ssChange` (one undo step). Test: `tests/wsavedsearch.js`.
 
 ## Timeline value rows (src/tlrows.js; rule for every agent, Magnus 2026-12-22)
 - U over the timeline opens / closes the keyed values of the selected layers (plus the Audio row of a clip with sound, always first).
@@ -260,6 +271,7 @@ Test: `tests/wtlsearch.js`.
 
 - `L.kind='Vector'`. Every shape is an entry in `L.effects` with effect id `vshape` (above the effects, never mixed with them: `vcFixed(e)`), so keys, drivers, expressions, undo and saving work as for any effect value. `vshape` is not an effect: it has no renderer and is not in search.
 - Any object with `effects`, `keys` and the transform fields can hold shapes ("host", `H`). Masks use the same tools and the same editor through `vcHost()`; never write a second pen or point editor.
+- `vcW(H)` / `vcSM(H,e)` are perspective on a 3D layer: use `vcAp` (point), `vcInv`, `vcMul` and `vcBy` (a move on the screen as a move in the shape), never the six numbers.
 - A path is `{c: closed, p: [[x, y, inX, inY, outX, outY, feather], ...]}` (vecpath.js) and is never changed in place. One keyframe holds the whole path (type `vpath`). An edit that adds or removes points goes through `vcPathAll`, which does it in every key.
 - Order for a shape: form, round corners, Combine, Offset path, Trim path, Repeater (`vcGeo`, cached). Add, cut and offset use Clipper (`assets/vector/`), fills are non-zero.
 - `vcUpdate` draws each changed Vector layer at screen size into `L.tex` before a paint; `boxOf(L)` is what the handles, the outline and snapping follow. Use it instead of `0,0,L.w,L.h`.
@@ -273,6 +285,7 @@ Test: `tests/wtlsearch.js`.
 - Every 3D layer has one 3x3 matrix, `c3H(L)`: layer px to the picture, in perspective. Use `localToWorld`, `worldToLocal`, `cornersOf`, `aabb`, `inside`, `hit` as for any layer: they answer in the picture for 3D layers too. `c3Anc(L)` = the anchor on screen, `c3World(L)` = where it stands in space, `c3Mag(L)` = how large it is drawn.
 - A new layer value that is only for some layers: say so in `c3Has(L,group)`. It decides the rows in Properties, the timeline and the value search. Z has key groups of its own (`position_z`, `rotation_x` ...); keying Position, Scale or Rotation as a whole takes them along (`c3KeyAll`).
 - Drawing: `c3Stack(zoom)` gives `drawStack` its order. 3D layers next to each other are sorted by distance and cut where they cross; a 2D or Adjustment layer between them starts a new group. New drawing code for a layer must work for a piece of it (`it.pts`).
+- Only part of the layers (`lyAdjustAhead`): set `lyCut`, never shorten `layers`, or the camera above goes missing.
 - Depth of field is one Gaussian blur per layer, last in its effects (`c3Fx`).
 - The free 3D view (`c3FreeNow()`) is a way of looking: not saved, never an undo step. It shows only 3D layers and cameras. What belongs to the flat picture (guides, rulers, drawing tools) is off there: need `flatView` in cmdneeds.js.
 - Moving: `c3Begin` / `c3Op`. X, Y, Z are the comp's axes; an axis that points straight at you is dragged up and to the right.

@@ -1,5 +1,5 @@
 // 3D layers and cameras (src/space3d.js), with a real mouse, real keys and real pixels.
-// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|vector|ui] (none = all). SHOT=dir also saves pictures.
+// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|adjust|vector|ui] (none = all). SHOT=dir also saves pictures.
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const SHOT=process.env.SHOT;
 const T={};
 async function start(tag){const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),cx=await b.newContext({viewport:{width:1500,height:900},deviceScaleFactor:SHOT?2:1}),pg=await cx.newPage();pg.setDefaultTimeout(4000);
@@ -166,6 +166,12 @@ T.nest=async()=>{const t=await start('nest'),{ok,run,pic,diff,px,near}=t;
   await run("const n=layers.length;AppHistory.undo()");
   await t.b.close()};
 
+// an Adjustment layer over 3D layers with the camera above it: the same zoomed in, where the comp is drawn once more (lyAdjustAhead)
+T.adjust=async()=>{const t=await start('adjust'),{ok,run,px,near}=t;
+  await run(solid('a','#ff0000',300,200,D3+'sel.ry=35;sel.pz=-100;')+solid('b','#00aa44',300,200,D3+'sel.pz=60;sel.px=620;')+"lyNew('Adjustment');const e=newInstance('invert');sel.effects=[e];c3NewCamera();sel.px=560;sel.ry=-8;selOnly(null)");
+  const P=await run("return ['a','b'].flatMap(n=>{const L=layers.find(L=>L.name===n);return [[.2,.3],[.8,.7]].map(([u,v])=>localToWorld(L,L.w*u,L.h*v))})"),one=await px(P);await run("layers.find(L=>L.kind==='Adjustment').effects[0].enabled=false");const raw=await px(P);ok('the effect shows on the 3D layers',one.filter((c,i)=>!near(c,raw[i],30)).length>=3,[raw,one]);
+  await run("layers.find(L=>L.kind==='Adjustment').effects[0].enabled=true;anim=null;fitMode=false;cam={cx:680,cy:250,zoom:cam.zoom*2.2}");const two=await px(P);await t.shot('adjust');ok('zoomed in: the same picture',one.every((c,i)=>near(c,two[i],4)),[one,two,P]);
+  ok('the layer list is whole again',await run("return layers.length===4&&!lyCut&&!!c3Active()"));await t.b.close()};
 // Vector layers and blend modes in space (vectortool.js: vcW is a view in perspective on a 3D layer)
 T.vector=async()=>{const t=await start('vector'),{ok,ev,run,pic,diff,near,px,shot,labels,at,move,key,pg}=t;
   const drag=async(a,b)=>{await move(...a);await pg.mouse.down();await move((a[0]+b[0])/2,(a[1]+b[1])/2);await move(...b);await pg.mouse.up();await sl(80)};

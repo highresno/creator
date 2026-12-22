@@ -122,9 +122,9 @@ function c3Sort(list,v){
     return c3Dot(q.n,v.C)-q.d>=0?[...walk(B),...on,...walk(F)]:[...walk(F),...on,...walk(B)]};
   return walk(list)}
 // what drawStack draws, bottom to top: {L}, or {L, pts} for a (piece of a) 3D layer
-function c3Stack(zoom){if(!layers.some(c3On))return layers.map(L=>({L}));
+function c3Stack(zoom){const ls=lyCut?layers.slice(0,lyCut):layers;if(!ls.some(c3On))return ls.map(L=>({L}));
   const v=c3View(),out=[];let g=[];const flush=()=>{if(g.length)out.push(...c3Sort(g.map(([L,i])=>c3Quad(L,i,v,zoom)).filter(p=>p.pts.length),v));g=[]};
-  layers.forEach((L,i)=>{if(!inTime(L)||L.kind==='Empty'||c3IsCam(L))return;if(L.d3)g.push([L,i]);else if(!v.free){flush();out.push({L})}});flush();return out}
+  ls.forEach((L,i)=>{if(!inTime(L)||L.kind==='Empty'||c3IsCam(L))return;if(L.d3)g.push([L,i]);else if(!v.free){flush();out.push({L})}});flush();return out}
 let c3Buf=null;const c3Aniso=gl.getExtension('EXT_texture_filter_anisotropic');
 function c3Draw({L,pts},c){const h=c3H(L);
   if(!c3Buf)c3Buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,c3Buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pts.flatMap(p=>p.uv)),gl.DYNAMIC_DRAW);gl.vertexAttribPointer(LP.a,2,gl.FLOAT,false,0,0);
