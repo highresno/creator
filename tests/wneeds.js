@@ -18,6 +18,7 @@ const SCENES={ // panel under the pointer, how to get there, only = just the com
   rich:['timeline',SOLID+"lyNew('Solid');"+KEYS+"sel.px+=30;sel.rot=20;sel.sx=.5;setAnchorKeep(sel,3,3);lyParentTo([sel],layers[0].uid);sel.muted=false;mkAdd();sel.effects.push(newInstance('gaussian_blur'));P.selected=sel.effects[0].uid;tlKsel=new Set([kid(sel,'position',20)]);tlSoloToggle();panelBuild();setT(41)"],
   props:['properties',SOLID+"sel.effects.push(newInstance('gaussian_blur'));const u=sel.effects[0].uid;exPut(sel,exGroupOf('fx.'+u+'.radius'),{src:'50',on:true});P.selected=u;panelBuild()",1],
   nested:['timeline',SOLID+"ncPrecompose();setT(15)"],
+  layergroup:['timeline',SOLID+"lyNew('Solid');tgNew();lyNew('Solid');setT(15)"],
   text:['viewer',"compNew();txNew(null);txEnd();setT(15)",1],
   locked:['timeline',SOLID+"tlTrkToggle([sel.track],'locked')"],
   nograph:['nodes',"compNew();CreateShowEditor('nodes')",1],
