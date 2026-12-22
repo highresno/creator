@@ -107,7 +107,7 @@ function lyUniforms(L){const m=lyReady?lyPM(L):[1,0,0,1,0,0];gl.uniform3f(LP.u.p
 // ---------- Empty: a small cross in its label colour, hidden with the overlays (N) ----------
 const lyColCache={};
 function lyCss(v){if(lyColCache[v])return lyColCache[v];const p=el('i');p.style.color=v;document.body.append(p);const c=getComputedStyle(p).color;p.remove();return lyColCache[v]=c}
-function lyOverlay(c,ox,oy){if(!lyReady||clean||!S.outlines)return;const k=Math.round(8*dpr),lw=Math.max(1,Math.round(dpr));
+function lyOverlay(c,ox,oy){if(!lyReady||clean)return;const k=Math.round(8*dpr),lw=Math.max(1,Math.round(dpr));
   for(const L of layers){if(L.kind!=='Empty'||!inTime(L))continue;const [wx,wy]=localToWorld(L,L.ax,L.ay),x=Math.round(ox+wx*c.zoom)+.5,y=Math.round(oy+wy*c.zoom)+.5;
     oc.strokeStyle=lyCss(L.color?labelCss(L.color):'var(--accent)');oc.lineWidth=(selSet.has(L)?2:1)*lw;
     oc.beginPath();oc.moveTo(x-k,y);oc.lineTo(x+k,y);oc.moveTo(x,y-k);oc.lineTo(x,y+k);oc.stroke()}}

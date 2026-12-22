@@ -208,6 +208,7 @@
   --appearance-default:5;
   --appearance-darken:.09;   /* per step below 5: OKLab lightness x (1 - this) */
   --appearance-lighten:.025; /* per step above 5: OKLab lightness + this */
+  --scrollbar-thumb:var(--surface-overlay); --scrollbar-thumb-hover:var(--border-control); /* the ONE scrollbar (components.css) */
   --settings-w:560px; --settings-h:360px; --settings-nav-w:140px; --settings-label-w:84px; --settings-value-w:20px;
   --settings-track:4px; --settings-thumb:12px; --settings-tick:4px;
   /* global shortcut system (keymap.js): Settings > Keys, muted things, markers */

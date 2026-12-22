@@ -248,7 +248,7 @@ function txBoxDrag(L,h,wx,wy){txTyped();const e=txOf(L),from=stateOf(L),fx=[1,0,
       txMeasureLayer(L);L.ax=ka[0]*L.w;L.ay=ka[1]*L.h;const q=localToParent(L,fx*L.w,fy*L.h);L.px+=keep[0]-q[0];L.py+=keep[1]-q[1];dirty=true;panelRefresh()},
     ok=>{document.body.classList.remove('scrubbing');if(ok)pushUndo(L,from,stateOf(L),'text box');else{applyState(L,from);txMeasureLayer(L)}panelBuild()})}
 // Range: its start and end stand over the text and can be dragged
-function txRangeOf(){const L=sel;if(!L||L.kind!=='Text'||txEd||clean||!S.outlines||!inTime(L))return null;const e=L.effects.find(x=>x.uid===P.selected);if(!e||e.effect!=='text_animator'||e.values.timing!=='range'||e.values.order!=='forward')return null;
+function txRangeOf(){const L=sel;if(!L||L.kind!=='Text'||txEd||clean||!inTime(L))return null;const e=L.effects.find(x=>x.uid===P.selected);if(!e||e.effect!=='text_animator'||e.values.timing!=='range'||e.values.order!=='forward')return null;
   const lay=txSt(L).lay;if(!lay)return null;const U=txaUnits(lay,e.values.unit);if(!U.us.length)return null;txaBoxes(U.us);
   const at=q=>{const n=U.us.length,x=clamp((q+(e.values.roffset||0))/100,0,1)*n,i=Math.min(n-1,Math.floor(x)),u=U.us[i],f=x-i,l=u.items[0].ln,l2=u.items[u.items.length-1].ln;return {x:u.x0+(u.x1-u.x0)*f,y0:l.y-l.asc,y1:l2.y+l2.desc}};
   return {L,e,U,at}}

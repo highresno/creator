@@ -155,9 +155,9 @@ cjs=rep(cjs,"const KGROUPS={opacity:['op'],position:['px','py'],scale:['sx','sy'
 cjs=rep(cjs,"const KLABEL={opacity:'Opacity',position:'Position',scale:'Scale',rotation:'Rotation',anchor:'Anchor'};","const KLABEL={opacity:'Opacity',position:'Position',scale:'Scale',rotation:'Rotation',anchor:'Anchor',volume:'Volume'};")
 cjs=rep(cjs,"const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p];","const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p]??0;")
 cjs=rep(cjs,"rot:L.rot,op:L.op,blend:L.blend,","rot:L.rot,op:L.op,vol:L.vol,blend:L.blend,")
-cjs=rep(cjs,"  if(!sel||!S.outlines)return null; // no handles while outlines are hidden","  if(!sel||!S.outlines||sel.audioOnly)return null; // no handles while outlines are hidden; sound has no place in the picture")
-cjs=rep(cjs,"  if(S.outlines)for(const L of selSet)if(L!==sel){oc.strokeStyle=col.sel;poly(L)}","  if(S.outlines)for(const L of selSet)if(L!==sel&&!L.audioOnly){oc.strokeStyle=col.sel;poly(L)}")
-cjs=rep(cjs,"  if(sel&&S.outlines){\n    drawGizmoPro(","  if(sel&&S.outlines&&!sel.audioOnly){\n    drawGizmoPro(")
+cjs=rep(cjs,"  if(!sel||clean)return null; // clean view: what you can't see can't be grabbed","  if(!sel||clean||sel.audioOnly)return null; // clean view: what you can't see can't be grabbed; sound has no place in the picture")
+cjs=rep(cjs,"  for(const L of selSet)if(L!==sel){oc.strokeStyle=col.sel;poly(L)}","  for(const L of selSet)if(L!==sel&&!L.audioOnly){oc.strokeStyle=col.sel;poly(L)}")
+cjs=rep(cjs,"  if(sel){\n    drawGizmoPro(","  if(sel&&!sel.audioOnly){\n    drawGizmoPro(")
 
 # names (Magnus): a layer from the media browser shows its Media name (set in the browser, global) and its Source name
 # (the file) in Properties. The layer name follows the media name until the layer itself is renamed (F2, or double-click
@@ -176,5 +176,5 @@ cjs=rep(cjs,"  if(e.code==='Space'&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKe
 cjs=rep(cjs,"  if(e.code==='Tab'&&plain&&!e.shiftKey){e.preventDefault();if(e.repeat)return;clean=!clean;$('viewerHost').classList.toggle('clean',clean);\n    tipHide();closeMenu();closeSearch();dirty=true;resize();setDock();return}",
 "  if(e.code==='KeyN'&&plain&&!e.shiftKey){e.preventDefault();if(!e.repeat)cleanToggle();return} // N over the viewer: hide every overlay (was Tab)")
 cjs=rep(cjs,"let clean=false;","let clean=false;function cleanToggle(){clean=!clean;$('viewerHost').classList.toggle('clean',clean);tipHide();closeMenu();closeSearch();dirty=true;resize();setDock()}")
-cjs=rep(cjs,"{id:'view.clean',name:'Hide UI and overlays',kbd:'Tab',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}))},",
-"{id:'view.clean',name:'Hide UI and overlays',kbd:'N',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>cleanToggle()},{id:'area.maximize',name:'Maximize panel',kbd:'Tab',aliases:['maximize','fullscreen','zoom panel','area','restore'],run:()=>window.CreateMaximize&&CreateMaximize()},")
+cjs=rep(cjs,"{id:'view.clean',name:'Clean view',kbd:'Tab',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}))},",
+"{id:'view.clean',name:'Clean view',kbd:'N',aliases:['clean','clean view','preview','hide','overlays','outlines','handles','guides','gizmo','fullscreen','presentation'],checked:()=>clean,run:()=>cleanToggle()},{id:'area.maximize',name:'Maximize panel',kbd:'Tab',aliases:['maximize','fullscreen','zoom panel','area','restore'],run:()=>window.CreateMaximize&&CreateMaximize()},")

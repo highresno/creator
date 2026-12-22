@@ -90,7 +90,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
   {id:'time.end',name:'Go to end',aliases:['last frame','end'],run:()=>setT(comp.re)},
   {id:'timeline.frame_all',name:'Timeline: frame all',kbd:'F F',aliases:['fit','frame','timeline','zoom'],run:()=>tlFit()},
   {id:'timeline.frame_selected',name:'Timeline: frame selected',kbd:'F',aliases:['frame','timeline','zoom','focus'],run:()=>{tlFrameSel();tlRender(true)}},
-  {id:'view.clean',name:'Hide UI and overlays',kbd:'Tab',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}))},
+  {id:'view.clean',name:'Clean view',kbd:'Tab',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}))},
  )}
 // track switches in search too (they act on the tracks of the selected layers)
 COMMANDS.push(...[['hidden','Hide / show track',['eye','visible','hide','show','solo','track']],['locked','Lock / unlock track',['lock','unlock','protect','track']]].map(([k,name,aliases])=>({id:'track.'+k,name,aliases,

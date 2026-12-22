@@ -1,5 +1,5 @@
 /* ===== Settings window (File > Settings…) ===== */
-.settings{position:fixed;z-index:var(--z-menu);left:50%;top:50%;transform:translate(-50%,-50%);width:var(--settings-w);height:var(--settings-h);display:flex;flex-direction:column;overflow:hidden}
+.settings{position:fixed;z-index:var(--z-menu);left:50%;top:50%;transform:translate(-50%,-50%);width:min(var(--settings-wide-w),calc(100vw - var(--space-6) * 2));height:min(var(--settings-wide-h),calc(100vh - var(--space-6) * 2));display:flex;flex-direction:column;overflow:hidden}
 .set-head{height:var(--area-header-h);flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 var(--space-1) 0 var(--space-3);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-md);color:var(--text)}
 .set-head .c-iconbtn{width:var(--control-h-sm);height:var(--control-h-sm);border-color:transparent;background:transparent}
 .set-head .c-iconbtn:hover{background:var(--surface-raised)}

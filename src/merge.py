@@ -54,7 +54,7 @@ cjs=rep(cjs,"document.body.classList.toggle('clean',clean)","$('viewerHost').cla
 cjs=rep(cjs,"else if(r.right>innerWidth-DOCK-80&&r.right<=innerWidth-DOCK+4&&r.top>60&&r.bottom<innerHeight-60){","else if(el.closest('#compbar')){")
 # keys: global ones first, then (Blender) only when the pointer is over the viewer
 cjs=rep(cjs,"  if(e.code==='KeyN'&&plain&&!e.shiftKey){e.preventDefault();togglePropsPanel();return}\n","")
-cjs=rep(cjs,"  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'){","  // Blender: every other key goes to the area under the pointer (undo and redo are global: keymap.js)\n  if(!mv&&!drag&&!overViewer)return;\n  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'){")
+cjs=rep(cjs,"  if(e.ctrlKey&&e.code==='KeyR'){","  // Blender: every other key goes to the area under the pointer (undo and redo are global: keymap.js)\n  if(!mv&&!drag&&!overViewer)return;\n  if(e.ctrlKey&&e.code==='KeyR'){")
 _g=[l for l in cjs.split('\n') if l.startswith("  if((e.ctrlKey||e.metaKey)&&e.code==='Key") and '!e.altKey' in l or l.startswith("  if(e.code==='Backspace'&&plain") or 'fxFocus&&P.selected' in l]
 assert len(_g)==4,_g
 for l in _g: cjs=cjs.replace(l+'\n','',1)
