@@ -64,9 +64,14 @@ function ngAddSearch(event,context){
     option(type);
   }
   for(const child of NG)if(child.outputs&&!ngContains(child,g.id))option('group',child);
-  openSearch(q=>menus.map(it=>({...it,score:scoreText(q.trim().toLowerCase(),it.name,it.aliases).s}))
-    .filter(it=>it.score).sort((a,b)=>b.score-a.score),event.clientX-36,event.clientY-28);
-  srch.box.querySelector('input').placeholder=context?'Connect compatible node':'Add node';
+  if(!context)item('New group','Empty group',(draft,[x,y])=>ngGroupNode(draft,ngEmptyGroup(),x-24,y-14),['group','empty','new'],'nodes.group');
+  ngListSearch(menus,context?'Connect compatible node':'Add node',[event.clientX,event.clientY]);
+}
+// the one list popup for nodes: Shift+A, a dragged cable and Shift+S
+function ngListSearch(items,placeholder,at=lastPtr){
+  openSearch(q=>items.map(it=>({...it,score:scoreText(q.trim().toLowerCase(),it.name,it.aliases).s}))
+    .filter(it=>it.score).sort((a,b)=>b.score-a.score),at[0]-36,at[1]-28);
+  srch.box.querySelector('input').placeholder=placeholder;
   srch.box.querySelector('.sfoot span').lastChild.textContent='Select';
 }
 function ngToggleSockets(){
@@ -87,11 +92,13 @@ function ngTab(){
 }
 function ngGroupRows(n,d,hd){
   const child=ngById(n.group);if(!child)return;
-  const count=el('button','ngusers');count.textContent=ngUsers(child);
-  count.title='Make single user';
-  count.onpointerdown=e=>e.stopPropagation();
-  count.onclick=()=>ngSingleUser(n);
-  hd.append(count);
+  if(ngUsers(child)>1){ // one user = no number (Blender)
+    const count=el('button','ngusers');count.textContent=ngUsers(child);
+    count.title='Make single user';
+    count.onpointerdown=e=>e.stopPropagation();
+    count.onclick=()=>ngSingleUser(n);
+    hd.append(count);
+  }
   const main=child.outputs.find(port=>!port.kind.startsWith('value')); // the main image output sits on the header (straight stream)
   for(const port of child.outputs){
     if(port===main){const sk=ngSock('out',port.id,'out');sk.title=port.name;hd.append(sk);continue}

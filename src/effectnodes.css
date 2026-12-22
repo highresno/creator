@@ -122,3 +122,12 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
   background:var(--surface-raised);color:var(--accent);opacity:.45;
   overflow:hidden;white-space:nowrap;font-size:var(--text-xs);padding:var(--space-1);
 }
+/* the empty socket that makes a new input / output, folded nodes, the outputs of a group */
+.ng-in.ng-new{height:calc(var(--stack-row-h) * .7)}
+.ng-sock.new{opacity:.7;border-style:dashed}
+.ng-sock.new:hover,.ng-sock.new.target{opacity:1}
+.ng-node.fold{padding-bottom:0}
+.ng-node.fold .ng-hd{border-bottom:0}
+.ng-node.fold .ng-sock.in{left:calc(var(--tl-key,9px) / -2)}
+.ng-outs{flex:none;max-height:30%;overflow:auto}
+.ng-side [hidden]{display:none}

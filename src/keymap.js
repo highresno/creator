@@ -31,7 +31,9 @@ function kmSoloFx(){const fx=kmFxSel();if(!fx.length)return;const ids=fx.map(e=>
 function kmSoloNodes(){const t=ngTarget();if(!t||!ngSel.size)return;const ids=[...ngSel].map(id=>t.g.id+':'+id);
   if(ids.every(k=>kmNgSolo.has(k)))for(const k of ids)kmNgSolo.delete(k);else{for(const n of t.g.nodes)kmNgSolo.delete(t.g.id+':'+n.id);for(const k of ids)kmNgSolo.add(k)}dirty=true;ngDraw(true)}
 function kmNgBypass(g,n){if(!kmNgSolo)return false;if(n.type==='in'||n.type==='out')return false;if(n.muted)return true;
-  return kmNgSolo.size&&g.nodes.some(x=>kmNgSolo.has(g.id+':'+x.id))&&!kmNgSolo.has(g.id+':'+n.id)}
+  // a node inside a group is off when it, or the group it sits in, is left out by a solo in its own graph
+  return kmNgSolo.size>0&&[n._src||g.id+':'+n.id,...(n._in||[])].some(key=>!kmNgSolo.has(key)&&kmNgSoloIn(key.split(':')[0]))}
+function kmNgSoloIn(id){return [...kmNgSolo].some(k=>k.startsWith(id+':')&&ngNode(ngById(id),k.slice(id.length+1)))}
 function kmSoloEndFx(){kmFxSolo.clear();kmRefresh()}
 function kmSoloEndNodes(){kmNgSolo.clear();dirty=true;ngDraw(true)}
 // the areas that show the dashed solo frame (timeline.js draws it, layer solo included)
@@ -59,7 +61,15 @@ var KEYMAP=[
   {verb:'Search',k:'Shift+A',code:'KeyA',mods:'Shift+',cmd:'timeline.search_values',name:'Search layer values',run:{timeline:e=>{if(!e||!opBusy(e))tlValueSearch()}},do:{timeline:'Search the values and effects of the selected layers'}},
   {verb:'Search',k:'Shift+Enter',do:{timeline:'In the value search: pick and keep the list open'}},
   {verb:'Group',k:'Ctrl+G',code:'KeyG',mods:'Ctrl+',cmd:'nodes.group',name:'Group selected nodes',run:{nodes:()=>{if(!ngDragging)ngMakeGroup()}},do:{nodes:'Group selected nodes'}},
-  {verb:'Hide unused',k:'Ctrl+H',code:'KeyH',mods:'Ctrl+',cmd:'nodes.hide_unused',name:'Toggle unused sockets',run:{nodes:ngToggleSockets},do:{nodes:'Toggle unused input sockets'}},
+  {verb:'Hide unused',k:'Ctrl+H',code:'KeyH',mods:'Ctrl+',cmd:'nodes.hide_unused',name:'Toggle unused sockets',run:{nodes:()=>ngHideUnused()},do:{nodes:'Hide / show unused sockets'}},
+  {verb:'Fold',k:'H',code:'KeyH',mods:'',cmd:'nodes.fold',name:'Fold nodes',run:{nodes:()=>ngFold()},do:{nodes:'Fold selected nodes to their title'}},
+  {verb:'Group',k:'Ctrl+Alt+G',code:'KeyG',mods:'Ctrl+Alt+',cmd:'nodes.ungroup',name:'Ungroup',run:{nodes:()=>ngUngroup()},do:{nodes:'Ungroup'}},
+  {verb:'Frame box',k:'Ctrl+J',code:'KeyJ',mods:'Ctrl+',cmd:'nodes.add_frame',name:'Add Frame',run:{nodes:()=>{if(!ngDragging)ngAddFrame()}},do:{nodes:'Frame around selected nodes'}},
+  {verb:'Swap',k:'Shift+S',code:'KeyS',mods:'Shift+',cmd:'nodes.swap',name:'Swap node type',run:{nodes:()=>ngSwapSearch()},do:{nodes:'Swap to another node, links stay'}},
+  {verb:'Select all',k:'Ctrl+A',code:'KeyA',mods:'Ctrl+',cmd:'nodes.select_all',name:'Select all nodes',run:{nodes:()=>ngSelectAll()},do:{nodes:'Select all nodes'}},
+  {verb:'Copy',k:'Ctrl+C',code:'KeyC',mods:'Ctrl+',cmd:'nodes.copy',name:'Copy nodes',run:{nodes:()=>ngCopy()},do:{nodes:'Copy selected nodes'}},
+  {verb:'Cut',k:'Ctrl+X',code:'KeyX',mods:'Ctrl+',cmd:'nodes.cut',name:'Cut nodes',run:{nodes:()=>ngCut()},do:{nodes:'Cut selected nodes, the chain is joined'}},
+  {verb:'Paste',k:'Ctrl+V',code:'KeyV',mods:'Ctrl+',cmd:'nodes.paste',name:'Paste nodes',run:{nodes:()=>ngPaste()},do:{nodes:'Paste nodes at the pointer'}},
   {verb:'Maximize',k:'Tab',code:'Tab',run:{nodes:ngTab},do:{viewer:'Maximize panel / back',timeline:'Maximize panel / back',properties:'Maximize panel / back',nodes:'Enter or leave group, otherwise maximize',media:'Maximize panel / back'}},
   {verb:'Side panels',k:'N',code:'KeyN',run:{properties:togglePropertiesList,nodes:toggleNodeInputs},do:{viewer:'Hide UI and overlays',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
   {verb:'Select tool',k:'A',do:{viewer:'Selection tool',timeline:'Selection tool'}},
@@ -84,7 +94,7 @@ var KEYMAP=[
   {verb:'Show values',k:'U U',do:{timeline:'Every value of the selected layers, as closed groups'}},
   {verb:'Focus',k:'F F',do:{viewer:'Frame all',timeline:'Frame all',properties:'Scroll to the top',nodes:'Frame all nodes'}},
   {verb:'Duplicate',k:'Shift+D',code:'KeyD',mods:'Shift+',own:true,cmd:'km.duplicate_move',name:'Duplicate and move',
-    do:{timeline:'Duplicate selected clips; the copies follow the pointer (G), click places, Esc or right-click cancels'},run:{timeline:()=>tlDupMove()}},
+    do:{nodes:'Duplicate selected nodes; the copies follow the pointer',timeline:'Duplicate selected clips; the copies follow the pointer (G), click places, Esc or right-click cancels'},run:{timeline:()=>tlDupMove(),nodes:()=>ngDuplicate()}},
   {verb:'Marker',k:'Shift+M',code:'KeyM',mods:'Shift+',own:true,cmd:'km.marker',name:'Add marker',
     do:{viewer:'Marker at the playhead (on selected clips, else the comp)',timeline:'Marker at the playhead (over the ruler: comp; else selected clips, else comp)'},run:{viewer:()=>mkAdd(),timeline:()=>mkAdd()}},
   {verb:'Keyframe',k:'I',do:{viewer:'Key menu for the selected layer',timeline:'Key the value under the pointer',properties:'Key the value under the pointer'}},

@@ -59,6 +59,15 @@ Test: `tests/wtlsearch.js`.
 - Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
 - Effect Nodes panel header: the graph picker (same component as in Properties); its New (and command nodes.new_graph) puts the new graph on every selected layer. No preview window in the panel (Magnus). UI says "Effect Nodes" for a graph; code keeps ng/graph ids (Output Nodes come later). Tests: `tests/wnodes3.js`, `tests/wnodes4.js`, `tests/wnodes5.js`.
 
+### Like Geometry Nodes (src/nodeedit.js, test: `tests/wnodeedit.js`)
+
+- Group outputs `g.outputs[] = {id,kind,name}`: listed under Inputs at the side (rename, drag to sort, right-click > Delete output). The empty socket (`NG_NEW`) at the end of Inputs and of a group's Output makes a new input / output (`ngMakePorts`).
+- Keys (approved): Shift+D duplicate (follows the pointer, groups stay shared), Ctrl+X / C / V (also between graphs: used inputs come along or join the one with the same name and type), H fold (`n.fold`), Ctrl+H hide unused sockets (`n.tidy`; Inputs keeps its own), Ctrl+A all, Ctrl+Alt+G ungroup, Ctrl+J frame, Shift+S swap type. No key: `nodes.link_picked`, `nodes.select_linked`.
+- Double-click a group = enter, empty board inside a group = leave. A name still renames, a cable still gets a reroute.
+- `fold`, `tidy` and positions are layout only: they are left out of `ngKey`. Nodes from inside a group carry `_src` / `_in` (graph:node) when rendered, so solo works on both levels.
+- Everything placed with the pointer goes through `ngPlace(g,{create,ids,label})`. Lists at the pointer go through `ngListSearch`.
+- The graph picker in the panel head also lists groups (user count, delete when unused); the one in Properties lists only Effect Nodes.
+
 ### Speed (test: `tests/wsmooth.js`)
 
 - A node keeps its picture (`ngKept`) and is drawn again only when its values or an input picture changed. The key must hold everything the picture depends on. Kept per layer and size; `ngTrim` caps the memory.

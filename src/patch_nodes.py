@@ -31,4 +31,5 @@ cjs = append_canvas_script(cjs, 'nodegroups.js')
 cjs = append_canvas_script(cjs, 'nodepalette.js')
 cjs=rep(cjs,"srch.items=searchItems(inp.value,filter)","srch.items=typeof filter==='function'?filter(inp.value):searchItems(inp.value,filter)")
 
+cjs = append_canvas_script(cjs, 'nodeedit.js')
 cjs = append_canvas_script(cjs, 'nodeplacement.js')

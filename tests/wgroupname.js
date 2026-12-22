@@ -13,15 +13,15 @@ run('groups',async({pg,sl,add,ok,ren,back})=>{await add(pg,'Overlay');const b=aw
   ok('undo took only the name',await pg.evaluate(()=>__ng.t().g.nodes.filter(n=>n.group).length)===2);
   await pg.keyboard.press('Control+Shift+z');await sl(400);ok('redo',(await names())[0]==='Softener',await names());
   await back('group',N(1),g0);ok('both back',(await names()).join()===[g0,g0].join(),await names());
-  const hb=await node.nth(0).locator('.ng-nm').boundingBox();await pg.mouse.dblclick(hb.x+hb.width-4,hb.y+hb.height/2,{delay:30});await sl(300);ok('rest of the header does not rename',await pg.locator('.c-rename').count()===0);
-  await ren('group output',node.nth(0).locator('[data-rn^="output:"]'),'Result');ok('output on both',(await pg.locator('.ng-node [data-rn^="output:"]').allTextContents()).join()==='Result,Result');await back('group output',node.nth(1).locator('[data-rn^="output:"]'),'Image 1');
-  const im=node.nth(0).locator('.ng-in:not(.ng-io) [data-rn^="input:"]');await ren('image input',im,'Plate');await back('image input',im,'Image');
+  const hb=await node.nth(0).locator('.ng-nm').boundingBox();await pg.mouse.dblclick(hb.x+hb.width-4,hb.y+hb.height/2,{delay:30});await sl(300);ok('rest of the header does not rename',await pg.locator('.c-rename').count()===0);await pg.keyboard.press('Tab');await sl(500); // it goes into the group; Tab goes out
+  // the main image output has no row on the node (its socket sits on the header): it is renamed in the Outputs list inside
+  // (the same for the main image input: Inputs list inside the group)
   // inside the group: its values become inputs
   await node.nth(0).locator('.ng-nm').click();await pg.keyboard.press('Tab');await sl(700);
-  await ren('group name in the head',pg.locator('.ng-head [data-rn^="graph:"]'),'Inner');await ren('output inside the group',pg.locator('.ng-node [data-rn^="output:"]'),'Out A');
+  await ren('group name in the head',pg.locator('.ng-head [data-rn^="graph:"]'),'Inner');await ren('output inside the group',pg.locator('.ng-outs [data-rn^="output:"]'),'Out A');
   await pg.locator('.ng-p .plabel').first().click({button:'right'});await sl(200);await pg.locator('.menu .ml',{hasText:'Expose'}).click();await sl(500);
   await ren('input in the details',pg.locator('.ng-details .ng-sh [data-rn]'),'First');
-  await pg.mouse.move(v.x+20,v.y+v.height-20);await pg.keyboard.press('Tab');await sl(700);await fit();ok('names seen outside',(await names())[0]==='Inner'&&await node.nth(0).locator('[data-rn^="output:"]').textContent()==='Out A',await names());
+  await pg.mouse.move(v.x+20,v.y+v.height-20);await pg.keyboard.press('Tab');await sl(700);await fit();ok('names seen outside',(await names())[0]==='Inner'&&await node.nth(0).locator('.ng-hd .ng-sock.out').getAttribute('title')==='Out A',await names());
   const val=node.nth(0).locator('.plabel [data-rn^="input:"]').first();await ren('value input on the group',val,'Softness');ok('value input on both',(await node.locator('.plabel [data-rn^="input:"]').allTextContents()).filter(t=>t==='Softness').length===2);
   // a linked value (as in Magnus's screenshot) can be renamed too, but not dragged
   await pg.evaluate(()=>{const x=__ng.grp;x.edit('link',g=>{const n=g.nodes.find(q=>q.group),c=x.by(n.group),i=c.inputs.find(q=>q.type!=='layer');const m=x.node(g,'math',0,300);n.vin[i.pid]=m.id})});await sl(400);await fit();

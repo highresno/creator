@@ -116,6 +116,7 @@ function ngUnpack(g,n,render=false){
   const dx=n.x-Math.min(n.x,...body.map(x=>x.x)),dy=n.y-Math.min(n.y,...body.map(x=>x.y));
   for(const c of copies){
     const id=render?n.id+'_'+c.id:'n'+(++g.nN);
+    if(render){c._src=child.id+':'+c.id;c._in=[...(n._in||[]),n._src||g.id+':'+n.id]}
     ids.set(c.id,id);c.id=id;c.x+=dx;c.y+=dy;
   }
   const resolve=ref=>{
@@ -154,12 +155,10 @@ function ngExpanded(graph){
 }
 function ngSingleUser(n){ngEdit('make single user',()=>{n.group=ngClone(ngById(n.group)).id})}
 function ngGroupActions(n){
-  return [{label:'Edit group  ·  Tab',action:()=>ngEnter(n)},
+  return [{label:'Edit group',kbd:'Tab',action:()=>ngEnter(n)},
     {label:'Rename…',action:()=>InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`})},
     {label:'Make single user',action:()=>ngSingleUser(n)},
-    {label:'Unpack group',action:()=>ngEdit('unpack group',g=>{
-      ngSel=new Set(ngUnpack(g,n).map(c=>c.id));
-    })}];
+    {label:'Ungroup',kbd:'Ctrl+Alt+G',action:ngUngroup}];
 }
 
 // Only offer automatic insertion when a compatible path exists from one
