@@ -106,6 +106,12 @@ Test: `tests/wtlsearch.js`.
 - Key group `'ng.<graph>.<node>.<pid>'`. `kOwn(layer, group)` gives who holds the keys: the layer, or the graph's key holder (`ngKeyHolder`, stands in for a layer: `uid`, `keys`). `keyAt`, `animated`, `setKey`, `delKey`, `keyGroup`, `clearKeys`, `kid` all go through it. New code that reads `L.keys[g]` must too.
 - Rows: `ngKeyRows(effect)` under every layer using the graph, with the mark `ngKeyMark`. They do not move with a clip.
 
+### In and out of groups, library (src/nodegroupedit.js, test: `tests/wnodegroupedit.js`)
+
+- A node's `group` can also be a whole Effect Nodes (no `outputs`). Its layer picture is then the image input `src`, its result the output `in`. Always read a group's outputs with `ngOutsOf(graph)`.
+- `ngInsertIntoGroup` (selected nodes into the selected group) and `ngSeparate` (out again, beside every use of the group) keep the picture. No keys: commands `nodes.insert_group`, `nodes.separate`.
+- Library = `localStorage['create.proto.nodes.library.v1']`: `[{id,name,graphs}]`, not part of the project or of undo. Commands `nodes.library_save` (again = update, by `g.lib`), `nodes.library_remove`. Entries show in Shift+A and in the graph picker with the word Library.
+
 ### Speed (test: `tests/wsmooth.js`)
 
 - A node keeps its picture (`ngKept`) and is drawn again only when its values or an input picture changed. The key must hold everything the picture depends on. Kept per layer and size; `ngTrim` caps the memory.
