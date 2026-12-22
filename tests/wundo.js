@@ -70,6 +70,10 @@ T.nodes=async()=>{const t=await start('nodes'),{pg}=t;await add(pg,'Overlay');co
   pg.on('dialog',d=>d.accept());const s4=await t.st();await t.cmd('new comp');await pg.evaluate(()=>{window.confirm=()=>true});
   const n=(await t.labels()).length;await pg.evaluate(()=>__h.delGraph());await sl(300);t.ok('delete a used graph = one step',(await t.labels()).length===n+1,await t.labels());
   await pg.keyboard.press('Control+z');await pg.keyboard.press('Control+z');await sl(400);t.ok('graph and effect are back',await t.st()===s4&&await shown()===root,t.diff(s4,await t.st()));
+  // a new empty group placed from Shift+A = one step, and the group itself goes with it
+  const s5=await t.st(),n5=(await t.labels()).length,c5=await pg.evaluate(()=>__ng.all().length);await t.over('#nodesHost');await pg.keyboard.press('Shift+A');await pg.keyboard.type('new group');await sl(250);await pg.keyboard.press('Enter');await sl(300);const nb=await t.box('#nodesHost');await pg.mouse.move(nb.x+nb.width*.5,nb.y+nb.height*.8,{steps:3});await pg.mouse.down();await pg.mouse.up();await sl(400);
+  const s6=await t.st();t.ok('new empty group = one step',(await t.labels()).length===n5+1&&await pg.evaluate(()=>__ng.all().length)===c5+1,(await t.labels()).slice(n5));
+  await pg.keyboard.press('Control+z');await sl(300);t.ok('undo takes the empty group out',await t.st()===s5,t.diff(s5,await t.st()));await pg.keyboard.press('Control+Shift+z');await sl(300);t.ok('redo brings it back',await t.st()===s6,t.diff(s6,await t.st()));
   await t.end()};
 
 T.text=async()=>{const t=await start('text'),{pg}=t;await add(pg,'Overlay');await t.over('#viewerHost');const s0=await t.st(),n0=(await t.labels()).length;

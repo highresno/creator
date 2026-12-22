@@ -108,8 +108,9 @@ function ngGrabNew(g,type,num){
 }
 // Keep all edits, including auto-exposed inputs and new IDs, off the live
 // project until confirmation. Rebuild the draft only when Shift changes mode.
-function ngPlace(g,{create,ids,source}){
+function ngPlace(g,{create,ids,source,label}){
   if(ngDragging)return;
+  const graphs=new Set(NG); // a new group joins the project only when it is placed
   const before=JSON.stringify(g),selection=new Set(ngSel),picked=ngPickedInput;
   const [x,y]=lastPtr,origin=ngWorldAt({clientX:x,clientY:y});
   let draft,moving,one,apply,splice=false,canInsert=false;
@@ -119,8 +120,9 @@ function ngPlace(g,{create,ids,source}){
     ngClearPreview();
     draft=structuredClone(g);
     if(create){
-      const n=create(draft,origin);
-      ids=new Set([n.id]);ngSel=new Set(ids);
+      const made=[create(draft,origin)].flat();
+      if(!made.length){finish(false);return}
+      ids=new Set(made.map(n=>n.id));ngSel=new Set(ids);
     }
     moving=draft.nodes.filter(n=>ids.has(n.id));
     one=moving.length===1?moving[0]:null;
@@ -148,13 +150,20 @@ function ngPlace(g,{create,ids,source}){
     if(ok&&ngTarget()?.g===g&&JSON.stringify(g)===before){
       if(hit)ngInsert(draft,one,hit,source);
       Object.assign(g,draft);
-      ngRecord(g,before,hit?'insert node':create?'add node':'move nodes');
+      const name=label||(hit?'insert node':create?'add node':'move nodes'),made=NG.filter(x=>create&&!graphs.has(x));
+      AppHistory.group(name,()=>{
+        for(const child of made){NG.splice(NG.indexOf(child),1);ngLib(name,child)} // a new group = part of the same step
+        ngRecord(g,before,name);
+      });
       dirty=true;panelBuild();
-    }else{ngSel=selection;ngPickedInput=picked}
+    }else{
+      for(const child of NG.filter(x=>create&&!graphs.has(x)))NG.splice(NG.indexOf(child),1);
+      ngSel=selection;ngPickedInput=picked;
+    }
     ngDraw(true);
   }
   ngDragging=true;opCancel=()=>finish(false);
-  try{prepare(false);move(pointer)}
+  try{prepare(false);if(ctl.signal.aborted)return;move(pointer)}
   catch(error){finish(false);throw error}
   addEventListener('pointermove',move,options);
   addEventListener('pointerdown',e=>{
