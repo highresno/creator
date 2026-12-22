@@ -1,0 +1,173 @@
+// A group is a project graph. Its input IDs and output keys survive renaming,
+// sorting and single-user copies. Only the instance owns parameter values.
+NODE_TYPES.group={label:'Group',ins:[],out:false,icon:'nodes.add_inputs'};
+var ngPath=[];
+function ngSpec(n){
+  if(n.type!=='group')return NODE_TYPES[n.type];
+  const child=ngById(n.group);
+  if(!child)return NODE_TYPES.group;
+  const images=child.inputs.filter(x=>x.type==='layer');
+  return {...NODE_TYPES.group,label:child.name,ins:images.map(x=>x.id),
+    inLabel:Object.fromEntries(images.map(x=>[x.id,x.name])),
+    params:()=>child.inputs.filter(x=>x.type!=='layer').map(ngInpParam)};
+}
+function ngGroupUsers(g){
+  return NG.flatMap(parent=>parent.nodes.filter(n=>n.group===g.id).map(node=>({parent,node})));
+}
+function ngContains(g,id,seen=new Set()){
+  if(!g||seen.has(g.id))return false;
+  seen.add(g.id);
+  return g.id===id||g.nodes.some(n=>n.group&&ngContains(ngById(n.group),id,seen));
+}
+function ngGroupNode(g,child,x,y){
+  if(ngContains(child,g.id))throw Error('Recursive node group');
+  const n=ngNewNode(g,'group',x,y);
+  n.group=child.id;
+  for(const p of nodeParams(n))n.values[p.id]=structuredClone(p.default);
+  return n;
+}
+function ngEnter(n){
+  const parent=ngTarget()?.g,child=ngById(n.group);
+  if(!child||!parent||!parent.nodes.includes(n)||ngContains(child,parent.id))return;
+  ngPath.push({parent:parent.id,node:n.id,child:child.id});
+  ngSel.clear();ngHeadSig='';ngDraw(true);
+}
+function ngLeave(i=ngPath.length-1){
+  const step=ngPath[i];if(!step)return;
+  ngPath.length=i;ngSel=new Set([step.node]);ngHeadSig='';ngDraw(true);
+}
+function ngTarget(){
+  const root=ngRootTarget();
+  let g=root?.g;
+  for(let i=0;i<ngPath.length;i++){
+    const step=ngPath[i],child=ngById(step.child);
+    if(!child||g?.id!==step.parent||ngNode(g,step.node)?.group!==child.id){
+      ngPath.length=i;ngSel.clear();break;
+    }
+    g=child;
+  }
+  return ngPath.length?{g,e:null}:root;
+}
+function ngEachWire(nodes,fn){
+  for(const n of nodes)for(const map of [n.inp,n.vin])
+    for(const [key,ref] of Object.entries(map))if(ref)fn(n,map,key,ref);
+}
+function ngMakeGroup(){
+  const g=ngTarget()?.g;if(!g)return;
+  const members=g.nodes.filter(n=>ngSel.has(n.id)&&!['in','out','inputs'].includes(n.type));
+  if(!members.length)return toast('Select nodes to group');
+  const inside=new Set(members);
+  // A path leaving and returning to this selection would form a cycle.
+  if(members.some(n=>ngConsumers(g,n.id).some(c=>!inside.has(c)&&
+    [...ngDownstream(g,c)].some(x=>inside.has(x)))))return toast('Include the nodes between your selections');
+  const x=Math.min(...members.map(n=>n.x)),y=Math.min(...members.map(n=>n.y));
+  const right=Math.max(...members.map(n=>n.x+ngWOf(n)));
+  const child={id:'g'+(++ngN),name:ngFreeName('Group'),outputs:[],nodes:structuredClone(members),inputs:[],nN:g.nN,iN:0};
+  const io=ngNewNode(child,'inputs',x-256,y),out=ngNewNode(child,'out',right+96,y);
+  const incoming=new Map(),outgoing=new Map();
+  ngEachWire(child.nodes,(n,map,key,ref)=>{
+    if(inside.has(ngRefNode(g,ref)))return;
+    if(!incoming.has(ref)){
+      const src=ngRefNode(g,ref),kind=ngOutKind(g,ref);
+      const p=nodeParams(n).find(p=>p.id===key)||
+        (kind==='image'||kind==='any'?{id:'layer',type:'layer'}:ngMNum('value',0));
+      const name=src.type==='inputs'?ngInput(g,ngRef(ref)[1])?.name:
+        p.type==='layer'?'Image':lbl('param.'+p.id);
+      incoming.set(ref,ngNewInput(child,{name:name||'Input',type:p.type,p:{...p},def:n.values[key]??p.default??null}));
+    }
+    map[key]=io.id+':'+incoming.get(ref).id;
+  });
+  function expose(ref){
+    if(!outgoing.has(ref)){
+      const id='o'+(outgoing.size+1),kind=ngOutKind(g,ref);
+      child.outputs.push({id,kind,name:(kind==='image'?'Image':'Value')+' '+(outgoing.size+1)});
+      out.inp[id]=ref;outgoing.set(ref,id);
+    }
+    return outgoing.get(ref);
+  }
+  const remaining=g.nodes.filter(n=>!inside.has(n));
+  ngEachWire(remaining,(n,map,key,ref)=>{if(inside.has(ngRefNode(g,ref)))expose(ref)});
+  if(!outgoing.size)for(const n of members){
+    if(ngConsumers(g,n.id).length)continue;
+    if(n.group)for(const port of ngById(n.group).outputs)expose(n.id+':'+port.id);
+    else if(ngSpec(n).out)expose(n.id);
+  }
+  let instance;
+  ngEdit('group nodes',()=>{
+    NG.push(child);
+    instance=ngGroupNode(g,child,x,y);
+    for(const [ref,input] of incoming){
+      if(input.type==='layer')instance.inp[input.id]=ref;
+      else instance.vin[input.pid]=ref;
+    }
+    ngEachWire(remaining,(n,map,key,ref)=>{
+      if(outgoing.has(ref))map[key]=instance.id+':'+outgoing.get(ref);
+    });
+    g.nodes=[...remaining,instance];
+  });
+  ngEnter(instance);
+}
+// Inline by reference substitution, shared by rendering and Unpack.
+// Prefix render IDs so two instances never write into the same GPU target.
+function ngUnpack(g,n,render=false){
+  const child=ngById(n.group);if(!child)return;
+  const body=child.nodes.filter(x=>!['inputs','out','in'].includes(x.type));
+  const copies=structuredClone(body),ids=new Map();
+  const dx=n.x-Math.min(n.x,...body.map(x=>x.x)),dy=n.y-Math.min(n.y,...body.map(x=>x.y));
+  for(const c of copies){
+    const id=render?n.id+'_'+c.id:'n'+(++g.nN);
+    ids.set(c.id,id);c.id=id;c.x+=dx;c.y+=dy;
+  }
+  const resolve=ref=>{
+    const [id,s]=ngRef(ref);
+    if(ids.has(id))return ids.get(id)+(s==='out'?'':':'+s);
+    const input=ngInput(child,s);
+    return input&&(input.type==='layer'?n.inp[s]:n.vin[input.pid]);
+  };
+  ngEachWire(copies,(c,map,key,ref)=>{
+    const next=resolve(ref);
+    if(next)map[key]=next;
+    else{
+      const input=ngInput(child,ngRef(ref)[1]);
+      if(input&&input.type!=='layer')c.values[key]=n.values[input.pid]??input.def;
+      delete map[key];
+    }
+  });
+  const out=child.nodes.find(c=>c.type==='out');
+  ngEachWire(g.nodes,(c,map,key,ref)=>{
+    const [id,s]=ngRef(ref);if(id!==n.id)return;
+    const next=n.muted?Object.values(n.inp)[0]:resolve(out?.inp[s]);
+    if(next)map[key]=next;else delete map[key];
+  });
+  g.nodes.splice(g.nodes.indexOf(n),1,...copies);
+  return copies;
+}
+function ngExpanded(graph){
+  if(!graph?.nodes.some(n=>n.group))return graph;
+  const g={...graph,nodes:structuredClone(graph.nodes)};
+  function expand(n,stack){
+    if(!n.group||stack.includes(n.group)||!ngById(n.group))return;
+    for(const c of ngUnpack(g,n,true))expand(c,[...stack,n.group]);
+  }
+  for(const n of [...g.nodes])expand(n,[g.id]);
+  return g;
+}
+function ngGroupActions(n){
+  const child=ngById(n.group);
+  return [{label:'Edit group  ·  Tab',action:()=>ngEnter(n)},
+    {label:'Make single user',action:()=>ngEdit('make single user',()=>{n.group=ngClone(child).id})},
+    {label:'Unpack group',action:()=>ngEdit('unpack group',g=>{
+      ngSel=new Set(ngUnpack(g,n).map(c=>c.id));
+    })}];
+}
+
+// Only offer automatic insertion when a compatible path exists from one
+// boundary port to another. Other outputs and other branches stay untouched.
+function ngGroupRoute(n,kind){
+  const group=ngById(n.group);
+  if(!group)return null;
+  const output=group.outputs.find(p=>p.kind===kind);
+  const input=group.inputs.find(p=>(p.type==='layer'?'image':'value:'+p.type)===kind);
+  if(!input||!output)return null;
+  return {field:kind==='image'?'inp':'vin',key:kind==='image'?input.id:input.pid,ref:n.id+':'+output.id};
+}

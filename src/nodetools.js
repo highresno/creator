@@ -116,13 +116,22 @@ var ngConsumers=(g,id)=>g.nodes.filter(o=>ngRefs(o).some(r=>ngRef(r)[0]===id));
 function ngDownstream(g,n){const out=new Set(),q=[n.id];while(q.length){const id=q.pop();for(const o of ngConsumers(g,id))if(!out.has(o)&&o!==n){out.add(o);q.push(o.id)}}return out}
 // a node can go into a noodle when it is free (no links yet) and can take what flows in it
 function ngCanInsert(g,n){if(!n||['in','out','inputs','frame'].includes(n.type))return false;if(ngRefs(n).length||ngConsumers(g,n.id).length)return false;
+  if(n.group)return ngById(n.group)?.outputs.some(o=>ngGroupRoute(n,o.kind));
   return n.type==='reroute'||n.type==='math'||!!(NODE_TYPES[n.type].ins.length&&NODE_TYPES[n.type].out)}
-function ngFits(g,n,L2){const k=ngOutKind(g,L2.from);if(n.type==='reroute')return true;if(k==='image'||(k==='any'&&L2.kind==='in'))return NODE_TYPES[n.type].ins.length>0;return n.type==='math'&&(k==='value:number'||k==='any')}
+function ngFits(g,n,L2){const k=ngOutKind(g,L2.from);if(n.group)return !!ngGroupRoute(n,k);if(n.type==='reroute')return true;if(k==='image'||(k==='any'&&L2.kind==='in'))return NODE_TYPES[n.type].ins.length>0;return n.type==='math'&&(k==='value:number'||k==='any')}
 function ngSegDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
-function ngLinkAt(g,p,n){let best=null,bd=14/ngCam.z;for(const L2 of ngLinks){if(L2.to===n.id||ngRef(L2.from)[0]===n.id||!ngFits(g,n,L2))continue;
+function ngLinkAt(g,p,n,source){let best=null,bd=28/ngCam.z;for(const L2 of ngLinks){if((source&&source!==L2.from)||L2.to===n.id||ngRef(L2.from)[0]===n.id||!ngFits(g,n,L2))continue;
   for(let i=1;i<L2.pts.length;i++){const d=ngSegDist(p,L2.pts[i-1],L2.pts[i]);if(d<bd){bd=d;best=L2}}}return best}
 function ngInsert(g,n,L2){const to=ngNode(g,L2.to);if(!to)return;const k=ngOutKind(g,L2.from);
-  if(n.type==='reroute')n.inp.in=L2.from;else if(k==='image'||L2.kind==='in')n.inp[NODE_TYPES[n.type].ins[0]]=L2.from;else n.vin.math_a=L2.from;
+  if(n.group){
+    const route=ngGroupRoute(n,k);if(!route)return;
+    n[route.field][route.key]=L2.from;
+    (L2.kind==='v'?to.vin:to.inp)[L2.k]=route.ref;
+    n.x=ngGridUp(Math.max(n.x,ngRefNode(g,L2.from).x+ngWOf(ngRefNode(g,L2.from))+48));
+    n.y=ngFeedY(g,L2.from,n,route.field==='vin'?'v':'in',route.key);
+    ngMakeRoom(g,n);return;
+  }
+  if(n.type==='reroute')n.inp.in=L2.from;else if(k==='image'||(k==='any'&&L2.kind==='in'))n.inp[NODE_TYPES[n.type].ins[0]]=L2.from;else n.vin.math_a=L2.from;
   (L2.kind==='v'?to.vin:to.inp)[L2.k]=n.id;
   const src=ngRefNode(g,L2.from);
   if(!src)return;
@@ -139,7 +148,7 @@ function ngInsert(g,n,L2){const to=ngNode(g,L2.to);if(!to)return;const k=ngOutKi
 // what comes after n moves right until it clears n (the live auto-align when inserting)
 function ngMakeRoom(g,n){const D=[...ngDownstream(g,n)].filter(o=>o.type!=='frame');if(!D.length)return;const need=n.x+ngWOf(n)+60-Math.min(...D.map(o=>o.x));if(need>0)for(const o of D)o.x+=ngGridUp(need)}
 // take a node out: what fed it is joined to what it fed (same kind only), then it has no links (X and Pull out of chain)
-function ngDetach(g,n){const T2=NODE_TYPES[n.type]||{},img=n.type==='reroute'?n.inp.in:T2.ins&&T2.ins.length?n.inp[T2.ins[0]]:null,val=n.type==='reroute'?n.inp.in:n.type==='math'?n.vin.math_a:null;
+function ngDetach(g,n){const T2=(n.group?ngSpec(n):NODE_TYPES[n.type])||{},img=n.type==='reroute'?n.inp.in:T2.ins&&T2.ins.length?n.inp[T2.ins[0]]:null,val=n.type==='reroute'?n.inp.in:n.type==='math'?n.vin.math_a:null;
   for(const o of g.nodes){if(o===n)continue;for(const kind of ['in','v']){const map=kind==='v'?o.vin:o.inp;for(const k in map){if(ngRef(map[k])[0]!==n.id)continue;const s=kind==='v'?val:img;
     delete map[k];if(s&&ngLinkOk(g,s,o,kind,k))map[k]=s}}}
   n.inp={};n.vin={}}
@@ -223,17 +232,17 @@ function ngCutLine(ev,g,mode){ev.preventDefault();ev.stopPropagation();ngEatMenu
 ngHost.addEventListener('contextmenu',ev=>{if(ngEatMenu){ev.preventDefault();ev.stopPropagation()}},true); // no menu after a knife / reroute line
 // ---------- the graph picker at the top of the Nodes panel (Magnus: like Blender's data block, also with no layer) ----------
 var ngHead=el('div','ng-head'),ngHeadSig='';document.getElementById('hold').append(ngHead);
-function ngHeadPick(g){const t=ngTarget();if(ngPin)ngPin=g.id;else if(t&&t.e)pChange('use Effect Nodes',()=>{t.e.values.graph=g.id},true);ngCur=g.id;ngHeadSig='';ngDraw(true);panelBuild()}
+function ngHeadPick(g){ngPath=[];const t=ngTarget();if(!t&&sel)return ngNewOnLayers(g);if(ngPin)ngPin=g.id;else if(t&&t.e)pChange('use Effect Nodes',()=>{t.e.values.graph=g.id},true);ngCur=g.id;ngHeadSig='';ngDraw(true);panelBuild()}
 // New Effect Nodes (Magnus): the new graph goes on every selected layer as an Effect Nodes effect (one undo step); no layer = just the graph
-function ngNewOnLayers(){const g=ngNew(),ls=(selSet&&selSet.size?[...selSet]:sel?[sel]:[]).filter(L=>L&&Array.isArray(L.effects));
+function ngNewOnLayers(g=ngNew()){ngPath=[];const ls=(selSet&&selSet.size?[...selSet]:sel?[sel]:[]).filter(L=>L&&Array.isArray(L.effects));
   if(ls.length){const mods=[];let mine=null;for(const L of ls){const from={fx:JSON.stringify(L.effects)},inst=newInstance('effect_nodes');inst.values.graph=g.id;L.effects=[...L.effects,inst];mods.push({L,from,to:{fx:JSON.stringify(L.effects)}});if(L===sel)mine=inst}
     pushMulti(mods,'new Effect Nodes');if(mine){P.selected=mine.uid;sel.fxExp=mine.uid}dirty=true;panelBuild();if(typeof tlRender==='function')tlRender(true)}
   if(ngPin)ngPin=g.id;ngCur=g.id;ngHeadSig='';ngDraw(true)}
 function ngPinToggle(){const t=ngTarget();ngPin=ngPin?null:t?t.g.id:null;ngHeadSig='';ngDraw(true)}
 (function ngPlace(){requestAnimationFrame(ngPlace);const a=ngHost.closest('.area'),head=a&&a.querySelector('.ahead'),hold=document.getElementById('hold');
   if(head){if(ngHead.parentElement!==head){head.append(ngHead);head.classList.add('ng-hashead')}}else if(ngHead.parentElement!==hold)hold.append(ngHead);
-  if(!head)return;const t=ngTarget(),sig=JSON.stringify([t&&t.g.id,t&&t.g.name,t&&t.e&&t.e.uid,ngPin,t?ngUsers(t.g):0,NG.length]);if(sig===ngHeadSig)return;ngHeadSig=sig;
-  ngHead.innerHTML='';ngHead.append(ngPickerEl({g:()=>t&&t.g,pick:ngHeadPick,newG:ngNewOnLayers,users:()=>t&&t.e?ngUsers(t.g):0,
+  if(!head)return;const t=ngTarget(),sig=JSON.stringify([t&&t.g.id,t&&t.g.name,t&&t.e&&t.e.uid,ngPin,t?ngUsers(t.g):0,NG.length,ngPath]);if(sig===ngHeadSig)return;ngHeadSig=sig;
+  ngHead.innerHTML='';if(ngPath.length){ngBreadcrumbs(t.g);return}ngHead.append(ngPickerEl({g:()=>t&&t.g,pick:ngHeadPick,newG:ngNewOnLayers,users:()=>t&&t.e?ngUsers(t.g):0,
     single:()=>{if(t&&t.e){const c=ngClone(t.g);pChange('make single user',()=>{t.e.values.graph=c.id},true);ngHeadSig=''}},pin:ngPinToggle}))})();
 // ---------- commands (search; no new keys) ----------
 var ngCmd=(id,name,aliases,run)=>COMMANDS.push({id,name,aliases:[...aliases,'node','nodes'],panels:['nodes'],run});
@@ -246,6 +255,6 @@ ngCmd('nodes.arrange','Arrange nodes',['arrange','align','tidy','clean up','layo
 ngCmd('nodes.pull_out','Pull out of chain',['pull','detach','extract','disconnect','remove from chain','take out'],ngPullOut);
 ngCmd('nodes.rename_graph','Rename Effect Nodes',['name','rename','graph','effect nodes'],()=>{const t=ngTarget();if(t)InlineName.open('graph',t.g.id,{at:lastPtr})});
 ngCmd('nodes.new_graph','New Effect Nodes',['new','graph','node graph','create','data block','effect nodes'],ngNewOnLayers);
-ngCmd('nodes.duplicate_graph','Duplicate Effect Nodes',['duplicate','copy','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t)ngHeadPick(ngClone(t.g))});
+ngCmd('nodes.duplicate_graph','Duplicate Effect Nodes',['duplicate','copy','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t&&!t.g.outputs)ngHeadPick(ngClone(t.g))});
 ngCmd('nodes.delete_graph','Delete Effect Nodes',['delete','remove','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t)ngDeleteGraph(t.g)});
 ngCmd('nodes.pin','Pin Effect Nodes',['pin','lock','keep','graph','node graph','effect nodes'],ngPinToggle);

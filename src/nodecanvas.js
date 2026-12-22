@@ -47,7 +47,7 @@ function ngPortOffset(node,kind,name){
 }
 function ngFeedY(graph,ref,target,kind,key){
   const source=ngRefNode(graph,ref);
-  const socket=source.type==='inputs'?ngRef(ref)[1]:'out';
+  const socket=ngRef(ref)[1];
   return source.y+ngPortOffset(source,'out',socket)-ngPortOffset(target,kind,key);
 }
 

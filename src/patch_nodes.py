@@ -25,3 +25,8 @@ window.CreateShowEditor = e => { const ids = [...document.querySelectorAll('.are
   const tl = nn.find(([, n]) => n.tabs[n.ti] === 'timeline'); if (!tl) return false;
   commit('add tab', () => { const n = locate(tl[0]).n; n.tabbed = true; n.tabs.push(e); n.ti = n.tabs.length - 1; }, true); return true; };""")
 cjs=rep(cjs,"timeline:document.getElementById('timelineHost')}","timeline:document.getElementById('timelineHost'),nodes:document.getElementById('nodesHost')}")
+
+# Supply context-specific results to the existing command palette.
+cjs = append_canvas_script(cjs, 'nodegroups.js')
+cjs = append_canvas_script(cjs, 'nodepalette.js')
+cjs=rep(cjs,"srch.items=searchItems(inp.value,filter)","srch.items=typeof filter==='function'?filter(inp.value):searchItems(inp.value,filter)")
