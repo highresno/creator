@@ -28,7 +28,7 @@ const HOST={timeline:'#timelineHost',viewer:'#viewerHost',properties:'#propsHost
 // grey although the bare function would still flip a setting nobody can see now, or open a list with nothing in it to pick
 const SETTING=/^(view\.(rulers|outlines|pixel_grid|dots|frame|actual)|guide\.|rguide\.|layer\.solo_viewer|text\.tool|media\.|time\.|timeline\.frame|edit\.deselect|(comp\.switch|layer\.parent|km\.marker)$)/;
 // white on purpose: whether it moves anything depends on what is there
-const MAYBE=/^(nodes\.(arrange|link_picked|select_linked|select_all|open_panel)|view\.frame|view\.actual|timeline\.frame|tool\.)/;
+const MAYBE=/^(nodes\.(arrange|link_picked|select_linked|select_all|open_panel)|marker\.select_all|view\.frame|view\.actual|timeline\.frame|tool\.)/;
 const SIG=`(()=>{const q=document.body.cloneNode(true);for(const x of q.querySelectorAll('#toast,#vtoast,#tip,script,style,canvas,video'))x.remove();
   const mb=document.getElementById('mediaHost');
   return JSON.stringify([__h.state(),q.innerHTML.replace(/ (style|data-mk)="[^"]*"/g,''),mb&&mb.shadowRoot.querySelector('#mb').className,JSON.stringify({...localStorage}),T,!!playing,JSON.stringify(cam),JSON.stringify(tl),
