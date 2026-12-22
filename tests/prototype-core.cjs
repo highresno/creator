@@ -287,3 +287,86 @@ test('moving a selection snaps connected ports and preserves internal offsets',(
   assert.equal(run('b.y-a.y'),96);
   assert.equal(run('ngLinks[0].pts.length'),2);
 });
+
+function groupEditor(){
+  const {run,context}=nodeEditor();
+  Object.assign(context,{ngWOf:()=>180,ngDraw:()=>{},ngHeadSig:'',ngPickedInput:null,
+    ngRootTarget:()=>run('({g:graph})'),ngN:1,ngById:id=>context.NG.find(g=>g.id===id)});
+  run(section('function ngNew(name)', '// older graphs:'));
+  run(section('function ngInpParam(', 'function ngExposedParams('));
+  run(section('function ngNewInput(', 'function ngPlaceOutlet('));
+  run(section('NODE_TYPES.group=', '// The same palette'));
+  run(section('function ngSeed(', 'function ngInputDetails('));
+  run(`graph.id='g1';NG.push(graph);NODE_TYPES.in={ins:[],out:true};NODE_TYPES.out={ins:['in']};
+    const start=add('in'),blur=add('blur'),end=add('out'),io=add('inputs');
+    graph.inputs[1].name='Gain';graph.inputs[0].name='Radius';graph.inputs[0].p={id:'radius'};
+    blur.inp.in=start.id;blur.vin.radius=io.id+':i1';end.inp.in=blur.id;
+    ngSel.add(blur.id);ngMakeGroup();
+    const child=NG[1],inst=graph.nodes.find(n=>n.group);ngLeave();`);
+  return {run,context};
+}
+test('group boundaries preserve pixels, per-layer inputs and independent instance IDs',()=>{
+  const {run}=groupEditor();
+  assert.equal(run('child.inputs.length'),2);
+  assert.equal(run('ngExpanded(graph).nodes.find(n=>n.type==="blur").inp.in'), 'n1');
+  assert.equal(run(`const flat=ngExpanded(graph);
+    ngVal({values:{radius:41}},flat.nodes.find(n=>n.type==='blur'),'radius',flat)`),41);
+  assert.equal(run('ngGroupNode(graph,child,100,100);ngGroupUsers(child).length'),2);
+  assert.equal(run('const expanded=ngExpanded(graph);new Set(expanded.nodes.map(n=>n.id)).size===expanded.nodes.length'),true);
+  assert.equal(run('JSON.stringify(ngExpanded(JSON.parse(JSON.stringify(graph))))===JSON.stringify(expanded)'),true);
+});
+test('nested group round trip, single user and cycle prevention',()=>{
+  const {run}=groupEditor();
+  run('ngSel=new Set([inst.id]);ngMakeGroup();ngLeave()');
+  assert.equal(run('ngExpanded(graph).nodes.filter(n=>n.type==="blur").length'),1);
+  assert.throws(()=>run('ngGroupNode(child,NG[2],0,0)'),/Recursive/);
+  run('const unpacked=ngUnpack(graph,graph.nodes.find(n=>n.group))[0];unpacked.group=ngClone(child).id');
+  assert.equal(run('ngGroupUsers(child)[0].parent===NG[2]'),true);
+  assert.equal(run('ngUnpack(graph,unpacked)[0].vin.radius'), 'n4:i1');
+  assert.equal(run('ngRefNode(graph,end.inp.in).type'),'blur');
+});
+test('changing a default preserves previously unset and edited instance values',()=>{
+  const {run}=groupEditor();
+  run(`const input=child.inputs[1],other=ngGroupNode(graph,child,0,0);
+    delete inst.values[input.pid];other.values[input.pid]=31;
+    ngSeed(child);input.def=82;`);
+  assert.equal(run('inst.values[input.pid]'),1);
+  assert.equal(run('other.values[input.pid]'),31);
+  assert.equal(run('ngGroupNode(graph,child,0,0).values[input.pid]'),82);
+});
+
+function paletteEditor(){
+  const {run,context}=groupEditor();
+  Object.assign(context,{NODE_IN_LABEL:{},cmdIcon:()=>'',ngAddFrame:()=>{},ngLinkAt:()=>null,
+    ngFeedY:()=>48,ngPortOffset:()=>12,ngMakeRoom:()=>{},ngCanInsert:()=>false,
+    srch:{box:{querySelector:()=>({lastChild:{}})}},openSearch:fn=>{context.results=fn('')}});
+  run(section('function scoreText(', 'function searchItems('));
+  run(section('function ngAddSearch(', 'function ngGroupRows('));
+  run(section('function ngPlaceOutlet(', 'function ngNodeMenu('));
+  run("NODE_TYPES.blur.label='Blur';NODE_TYPES.inputs.label='Inputs';NODE_TYPES.reroute.label='Reroute'");
+  return {run,context};
+}
+
+test('node palette branches from an output without replacing an existing wire',()=>{
+  const {run}=paletteEditor();
+  run(`const fromStart={g:graph,node:start,kind:'out',key:'out',from:start.id,point:[40,48]};
+    ngAddSearch({},fromStart);results.find(x=>x.name==='Blur').run()`);
+  assert.equal(run('graph.nodes.at(-1).inp.in'), 'n1');
+  assert.equal(run('inst.inp.i1'), 'n1');
+  assert.equal(run('results.some(x=>x.name===child.name)'),true);
+});
+test('node palette inserts on one chosen wire and reuses an existing value input',()=>{
+  const {run,context}=paletteEditor();
+  context.ngLinkAt=()=>({from:'n1',to:'n5',kind:'in',k:'i1'});
+  run(`ngAddSearch({},{g:graph,node:start,kind:'out',key:'out',from:start.id,point:[40,48]});
+    results.find(x=>x.name==='Blur').run();const inserted=graph.nodes.at(-1)`);
+  assert.equal(run('inst.inp.i1===inserted.id'),true);
+  run(`ngAddSearch({},{g:graph,node:inserted,kind:'v',key:'radius',point:[10,10]});
+    results.find(x=>x.name==='Radius').run()`);
+  assert.equal(run('graph.inputs.length'),2);
+  assert.equal(run('ngRef(inserted.vin.radius)[1]'),'i1');
+  run('ngToggleSockets()');
+  assert.equal(run('ngVisibleInputs(graph,graph.nodes.at(-1)).length'),2);
+  run('ngToggleSockets()');
+  assert.equal(run('ngVisibleInputs(graph,graph.nodes.at(-1)).length'),1);
+});
