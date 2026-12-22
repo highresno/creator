@@ -13,7 +13,7 @@ function tlValueEntries(ls){
     for(const G of tlGroups(L)){let key=G.id,name=G.label;
       if(G.e){key=[G.e.effect,G.e.values.graph||'',name].join('|');const n=(nth.get(key)||0)+1;nth.set(key,n);if(n>1){key+='|'+n;name+=' '+n}} // two equal effects on one layer = two lines
       else key=name;
-      const gr=add(groups,key,()=>({name,group:true,rank:G.e?2:L.audioOnly?1:0,icon:G.e?'effect.'+G.e.effect:'layer.reset_position',at:[],vals:[]}),L,'grp:'+G.id);
+      const gr=add(groups,key,()=>({name,group:true,rank:G.e?2:(G.id==='au'||L.audioOnly)?-1:0,icon:G.e?'effect.'+G.e.effect:'layer.reset_position',at:[],vals:[]}),L,'grp:'+G.id);
       for(const g of G.vals){const vk=G.e?key+'|'+fxKG(g).pid:g,had=values.has(vk);
         const v=add(values,vk,()=>({name:tlValueName(g),of:name,tf:G.e?-1:TF.indexOf(g),icon:G.e?'effect.'+G.e.effect:TL_VALUE_ICON[g],at:[]}),L,g);
         if(!had)gr.vals.push(v)}}}

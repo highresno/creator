@@ -14,6 +14,8 @@ ok('no summary key selected',await pg.evaluate(()=>!document.querySelector('.tl-
 const k2=await pg.evaluate(()=>{const e=document.querySelector('.tl-bar .tl-key.sum');const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
 await pg.mouse.dblclick(...k2);await sl(700);ok('double-click on the clip opens no rows',await pg.evaluate(()=>!document.querySelector('.tl-name.sub')));
 await pg.keyboard.press('u');await sl(500);const r1=await pg.evaluate(()=>[...document.querySelectorAll('.tl-name.sub')].map(n=>n.dataset.g));ok('U opens the keyed values',r1.join()==='opacity',r1);
+ok('U rows stay when the layer is deselected',await (async()=>{await pg.mouse.click(800,860);await sl(700);return pg.evaluate(()=>!!document.querySelector('.tl-name.sub'))})());
+const bb=await pg.evaluate(()=>{const q=document.querySelector('.tl-bar').getBoundingClientRect();return [q.x+q.width-20,q.y+q.height/2]});await pg.mouse.click(...bb);await sl(300);
 await pg.keyboard.press('u');await sl(500);ok('U again closes',await pg.evaluate(()=>!document.querySelector('.tl-name.sub')));
 await pg.keyboard.press('u');await sl(80);await pg.keyboard.press('u');await sl(500);const r2=await pg.evaluate(()=>[...document.querySelectorAll('.tl-name.sub')].map(n=>n.dataset.g));ok('U U opens every group, closed',r2.length>0&&r2.every(g=>g.startsWith('grp:')),r2);
 await sl(500);await pg.keyboard.press('u');await sl(80);await pg.keyboard.press('u');await sl(500);ok('U U again closes',await pg.evaluate(()=>!document.querySelector('.tl-name.sub')));
