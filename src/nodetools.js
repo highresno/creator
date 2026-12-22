@@ -122,27 +122,26 @@ function ngFits(g,n,L2){const k=ngOutKind(g,L2.from);if(n.group)return !!ngGroup
 function ngSegDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
 function ngLinkAt(g,p,n,source){let best=null,bd=28/ngCam.z;for(const L2 of ngLinks){if((source&&source!==L2.from)||L2.to===n.id||ngRef(L2.from)[0]===n.id||!ngFits(g,n,L2))continue;
   for(let i=1;i<L2.pts.length;i++){const d=ngSegDist(p,L2.pts[i-1],L2.pts[i]);if(d<bd){bd=d;best=L2}}}return best}
-function ngInsert(g,n,L2){const to=ngNode(g,L2.to);if(!to)return;const k=ngOutKind(g,L2.from);
-  if(n.group){
-    const route=ngGroupRoute(n,k);if(!route)return;
-    n[route.field][route.key]=L2.from;
-    (L2.kind==='v'?to.vin:to.inp)[L2.k]=route.ref;
-    n.x=ngGridUp(Math.max(n.x,ngRefNode(g,L2.from).x+ngWOf(ngRefNode(g,L2.from))+48));
-    n.y=ngFeedY(g,L2.from,n,route.field==='vin'?'v':'in',route.key);
-    ngMakeRoom(g,n);return;
-  }
-  if(n.type==='reroute')n.inp.in=L2.from;else if(k==='image'||(k==='any'&&L2.kind==='in'))n.inp[NODE_TYPES[n.type].ins[0]]=L2.from;else n.vin.math_a=L2.from;
-  (L2.kind==='v'?to.vin:to.inp)[L2.k]=n.id;
+function ngInsert(g,n,L2,source){const to=ngNode(g,L2.to);if(!to)return;const k=ngOutKind(g,L2.from);
   const src=ngRefNode(g,L2.from);
   if(!src)return;
+  const numeric=k==='value:number';
+  const route=n.group?ngGroupRoute(n,k):null;
+  const field=source?(Object.values(n.inp).includes(source)?'inp':'vin'):
+    route?.field||(numeric&&n.type!=='reroute'?'vin':'inp');
+  const key=source?Object.keys(n[field]).find(id=>n[field][id]===source):
+    route?.key||(field==='vin'?'math_a':ngSpec(n).ins[0]);
+  const ref=source?ngBranchOutput(g,n,source):route?.ref||n.id;
+  if(!key||!ref)return;
+  n[field][key]=L2.from;
+  (L2.kind==='v'?to.vin:to.inp)[L2.k]=ref;
   if(n.type==='reroute'){
     const start=L2.pts[0],end=L2.pts.at(-1);
     if(Math.abs(start[1]-end[1])<0.25)n.y=start[1]-7;
     return;
   }
-  const numeric=k==='value:number';
   n.x=ngGridUp(Math.max(n.x,src.x+ngWOf(src)+48));
-  n.y=ngFeedY(g,L2.from,n,numeric?'v':'in',numeric?'math_a':NODE_TYPES[n.type].ins[0]);
+  n.y=ngFeedY(g,L2.from,n,field==='vin'?'v':'in',key);
   ngMakeRoom(g,n);
 }
 // what comes after n moves right until it clears n (the live auto-align when inserting)
@@ -210,9 +209,20 @@ function ngFramePointer(ev,g){const fe=ev.target.closest('.ng-frame');if(!fe||ev
   });
   return true;
 }
-function ngAddFrame(){const t=ngTarget();if(!t)return;ngEdit('add frame',g=>{const kids=g.nodes.filter(n=>ngSel.has(n.id)&&n.type!=='frame');
-  const r=ngView.getBoundingClientRect(),f=ngNewNode(g,'frame',Math.round((lastPtr[0]-r.left-ngCam.x)/ngCam.z),Math.round((lastPtr[1]-r.top-ngCam.y)/ngCam.z));f.w=360;f.h=220;f.label='Frame';
-  g.nodes.splice(g.nodes.indexOf(f),1);g.nodes.unshift(f);if(kids.length)ngFrameFit(f,kids);ngSel=new Set([f.id])})}
+function ngCreateFrame(g,x,y,kids){
+  const f=ngNewNode(g,'frame',x,y);
+  f.w=360;f.h=220;f.label='Frame';
+  g.nodes.splice(g.nodes.indexOf(f),1);g.nodes.unshift(f);
+  if(kids.length)ngFrameFit(f,kids);
+  return f;
+}
+function ngAddFrame(){
+  ngEdit('add frame',g=>{
+    const kids=g.nodes.filter(n=>ngSel.has(n.id)&&n.type!=='frame');
+    const [x,y]=ngWorldAt({clientX:lastPtr[0],clientY:lastPtr[1]});
+    ngSel=new Set([ngCreateFrame(g,x,y,kids).id]);
+  });
+}
 // ---------- Ctrl+right drag = knife (cuts the links it crosses), Shift+right drag = a reroute on each link it crosses ----------
 function ngSegX(a,b,c,d){const r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],den=r[0]*s[1]-r[1]*s[0];if(Math.abs(den)<1e-9)return null;
   const t=((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/den,u=((c[0]-a[0])*r[1]-(c[1]-a[1])*r[0])/den;return t>=0&&t<=1&&u>=0&&u<=1?[a[0]+t*r[0],a[1]+t*r[1]]:null}
@@ -239,7 +249,7 @@ function ngNewOnLayers(g=ngNew()){ngPath=[];const ls=(selSet&&selSet.size?[...se
     pushMulti(mods,'new Effect Nodes');if(mine){P.selected=mine.uid;sel.fxExp=mine.uid}dirty=true;panelBuild();if(typeof tlRender==='function')tlRender(true)}
   if(ngPin)ngPin=g.id;ngCur=g.id;ngHeadSig='';ngDraw(true)}
 function ngPinToggle(){const t=ngTarget();ngPin=ngPin?null:t?t.g.id:null;ngHeadSig='';ngDraw(true)}
-(function ngPlace(){requestAnimationFrame(ngPlace);const a=ngHost.closest('.area'),head=a&&a.querySelector('.ahead'),hold=document.getElementById('hold');
+(function ngPlaceHeader(){requestAnimationFrame(ngPlaceHeader);const a=ngHost.closest('.area'),head=a&&a.querySelector('.ahead'),hold=document.getElementById('hold');
   if(head){if(ngHead.parentElement!==head){head.append(ngHead);head.classList.add('ng-hashead')}}else if(ngHead.parentElement!==hold)hold.append(ngHead);
   if(!head)return;const t=ngTarget(),sig=JSON.stringify([t&&t.g.id,t&&t.g.name,t&&t.e&&t.e.uid,ngPin,t?ngUsers(t.g):0,NG.length,ngPath]);if(sig===ngHeadSig)return;ngHeadSig=sig;
   ngHead.innerHTML='';if(ngPath.length){ngBreadcrumbs(t.g);return}ngHead.append(ngPickerEl({g:()=>t&&t.g,pick:ngHeadPick,newG:ngNewOnLayers,users:()=>t&&t.e?ngUsers(t.g):0,

@@ -216,7 +216,7 @@ function ngSockPos(n,kind,name){
 function ngApplyCam(){ngGridPaint();ngWorld.style.transform=`translate(${ngCam.x}px,${ngCam.y}px) scale(${ngCam.z})`}
 var ngLinks=[],ngHot=null,ngLastG=null; // the drawn links (for hit tests: insert on a noodle, knife), the one lit while a node is dragged over it
 var ngSock=(kind,name,cls)=>{const s=el('i','ng-sock '+cls);s.dataset.k=kind;s.dataset.n=name;return s};
-function ngDraw(force){const t=ngTarget();const g=t&&t.g;
+function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
   const sig=g?JSON.stringify([ngView.clientWidth,ngView.clientHeight,g.id,g.nodes,g.inputs,[...ngSel],t.e&&t.e.uid,t.e&&t.e.values,ngSide,ngHot&&[ngHot.to,ngHot.k]]):'none';if(!force&&sig===ngSig)return;ngSig=sig;
   ngHost.classList.toggle('noside',!ngSide);
   for(const x of [...ngWorld.querySelectorAll('.ng-node,.ng-frame')])x.remove();ngSvg.innerHTML='';ngIns.innerHTML='';ngLinks=[];
@@ -349,14 +349,10 @@ ngView.addEventListener('pointerdown',ev=>{if(ngDragging)return;const t=ngTarget
       if(!moved&&Math.hypot(dx,dy)<3)return;
       moved=true;
       apply(dx/ngCam.z,dy/ngCam.z);
-      if(one){
-        ngHot?.path.classList.remove('hot');
-        ngHot=event.altKey?null:ngLinkAt(g,ngWorldAt(event),one);
-        ngHot?.path.classList.add('hot');
-      }
+      ngPlacementPreview(g,event.altKey?null:one,ngWorldAt(event));
     },ok=>{
       const hot=ngHot;
-      ngHot=null;
+      ngClearPreview();
       if(!ok)moving.forEach((node,i)=>{[node.x,node.y]=start[i]});
       else if(moved){
         if(hot)ngInsert(g,one,hot);
@@ -482,21 +478,6 @@ function ngAddNode(type,num){const t=ngTarget();if(!t){toast('No Effect Nodes');
       for(const o of g.nodes)if(o!==n)for(const kk in o.inp)if(o.inp[kk]===prev.id)o.inp[kk]=n.id;
       n.inp[k]=prev.id;n.x=ngGridUp(prev.x+ngWOf(prev)+60);ngDraw(true);n.y=ngFeedY(g,prev.id,n,'in',k);ngMakeRoom(g,n);return}
     ngDraw(true);const hot=ngCanInsert(g,n)&&ngLinkAt(g,[n.x+20,n.y+12],n);if(hot)ngInsert(g,n,hot)})}
-// a node from search follows the pointer (Blender grab): a noodle under it lights up, a click places it (on the noodle = inserted), Esc or right-click = no node
-function ngGrabNew(g,type,num){const before=JSON.stringify(g),w=ngWorldAt({clientX:lastPtr[0],clientY:lastPtr[1]});
-  const n=ngNewNode(g,type,w[0]-24,w[1]-14);const mp=EFFECTS[type]&&EFFECTS[type].main&&nodeParams(n).find(q=>q.id===EFFECTS[type].main);if(mp&&num!=null)n.values[mp.id]=clamp(num,mp.min,mp.hardMax);
-  ngSel=new Set([n.id]);ngDraw(true);ngDragging=true;const x0=lastPtr[0],y0=lastPtr[1],can=ngCanInsert(g,n);let apply=ngMovePlan(n,[n]);
-  const ctl=new AbortController(),o={capture:true,signal:ctl.signal};
-  const hot=e=>{if(!can)return;ngHot?.path.classList.remove('hot');ngHot=e.altKey?null:ngLinkAt(g,ngWorldAt(e),n);ngHot?.path.classList.add('hot')};
-  const stop=ok=>{ctl.abort();opCancel=null;ngDragging=false;const h=ngHot;ngHot=null;
-    if(!ok){g.nodes.splice(g.nodes.indexOf(n),1);ngSel.clear();ngDraw(true);return}
-    if(h)ngInsert(g,n,h);ngRecord(g,before,h?'insert node':'add node');dirty=true;panelBuild();ngDraw(true)};
-  opCancel=()=>stop(false);
-  addEventListener('pointermove',e=>{apply((e.clientX-x0)/ngCam.z,(e.clientY-y0)/ngCam.z);hot(e)},o);
-  addEventListener('pointerdown',e=>{e.preventDefault();e.stopImmediatePropagation();if(e.button===0)stop(ngTarget()?.g===g);else{if(e.button===2){ngEatMenu=true;setTimeout(()=>{ngEatMenu=false},400)}stop(false)}},o);
-  addEventListener('contextmenu',e=>{e.preventDefault();e.stopImmediatePropagation()},o);
-  addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stop(false)}},o);
-  addEventListener('blur',()=>stop(false),o)}
 var ngSelPrev=new Set(),ngSearchOver=false;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='Space'&&!e.repeat){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);ngSearchOver=!!(at&&at.closest('#nodesHost'));ngSelPrev=new Set(ngSel)}},true);
 function ngSearchHook(it){if(!ngSearchOver||it.kind!=='effect'||!NODE_TYPES[it.id])return false;ngAddNode(it.id,it.num);return true}
