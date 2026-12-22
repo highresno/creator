@@ -67,7 +67,7 @@ function ngNodeShape(g,n,d){
   ngEachWire(g.nodes,(o,map,key,ref)=>{if(ngRef(ref)[0]===n.id)used.add(ngRef(ref)[1])});
   const linked=s=>s.dataset.k==='out'?used.has(s.dataset.n):!!(s.dataset.k==='v'?n.vin:n.inp)[s.dataset.n];
   if(!n.fold){
-    for(const s of d.querySelectorAll('.ng-in .ng-sock,.prow>.ng-sock'))if(!linked(s))s.parentElement.remove();
+    for(const s of d.querySelectorAll('.ng-in .ng-sock,.prow>.ng-sock'))if(!linked(s))([...s.parentElement.querySelectorAll('.ng-sock')].some(linked)?s:s.parentElement).remove(); // a pair stays while one of the two is linked
     for(const row of d.querySelectorAll('.prow'))if(!row.querySelector('.ng-sock'))row.remove();
     return;
   }
