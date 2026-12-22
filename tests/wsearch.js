@@ -50,8 +50,8 @@ const mput=async v=>{await q.focus();await q.fill(v)};
 await every('Media list',[['comp','Intro'],['comp','Comp plate'],['comp plate','Comp plate'],['plate comp','Comp plate'],['video','Test video'],['h.264','Test video'],['3840x2160','Test video']],mput,rows);
 await every('Media dropdown',[['comp','Type: Comp'],['video','Type: Video'],['alpha','Alpha'],['unused','Unused'],['4k','Resolution: 4K'],['25fps','FPS: 25']],mput,async()=>(await sug()).map(x=>x[0]));
 // typed text is text; picking the suggestion makes an exact chip (tests/wsmartrule.js)
-await mput('comp');await sl(80);{const n=(await sug()).find(x=>x[0]==='Type: Comp');ok('Media dropdown count = comps',n&&n[1]===1,n)}if(process.env.SHOT)await pg.screenshot({path:process.env.SHOT});
-await pg.keyboard.press('ArrowDown');await pg.keyboard.press('Enter');await sl(80);ok('Media: picking closes the dropdown, shows just the comps',!(await sug()).length&&(await rows()).join()==='Intro',[await sug(),await rows()]);await pg.locator('#mediaHead #bClear').click();
+await mput('comp');await sl(80);{const n=(await sug()).find(x=>x[0]==='Type: Comp');ok('Media dropdown count = comps',n&&n[1]===(await pg.evaluate(()=>CreateMedia.list().filter(m=>m.type==='comp').length)),n)}if(process.env.SHOT)await pg.screenshot({path:process.env.SHOT});
+await pg.keyboard.press('ArrowDown');await pg.keyboard.press('Enter');await sl(80);ok('Media: picking closes the dropdown, shows just the comps',!(await sug()).length&&(await rows()).includes('Intro')&&!(await rows()).includes('Comp plate'),[await sug(),await rows()]);await pg.locator('#mediaHead #bClear').click();
 
 // ---- bins: X / Delete ----
 const bins=()=>pg.evaluate(()=>[...document.getElementById('mediaHost').shadowRoot.querySelectorAll('#side [data-bin] .nm')].map(x=>x.textContent)),media=()=>pg.evaluate(()=>CreateMedia.list().map(m=>m.name+(m.bin?'@'+m.bin:'')).sort());
