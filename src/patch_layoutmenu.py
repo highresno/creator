@@ -107,10 +107,10 @@ lcss+="""
 """
 # ---------- timeline editor (timeline.js / timeline.css), lives in the canvas script so it shares layers, sel and undo
 for script in ('reorder.js', 'timeline.js', 'layerops.js', 'tltools.js', 'tlfx.js', 'tlrows.js', 'tlsearch.js',
-               'panelsearch.js', 'mediadrop.js', 'viewerhead.js', 'persist.js'):
+               'panelsearch.js', 'mediadrop.js', 'viewerhead.js', 'comptabs.js', 'persist.js'):
     cjs = append_canvas_script(cjs, script)
 ccss+='\n'+open(os.path.join(HERE,'timeline.css')).read()+'\n'+open(os.path.join(HERE,'tlfx.css')).read()+'\n'+open(os.path.join(HERE,'reorder.css')).read()
-ccss+='\n'+open(os.path.join(HERE,'viewerhead.css')).read()
+ccss+='\n'+open(os.path.join(HERE,'viewerhead.css')).read()+'\n'+open(os.path.join(HERE,'comptabs.css')).read()
 cjs = append_canvas_script(cjs, 'settings.js')
 ccss+='\n'+open(os.path.join(HERE,'settings.css')).read()
 cjs=rep(cjs,"properties:document.getElementById('propsHost')}","properties:document.getElementById('propsHost'),timeline:document.getElementById('timelineHost')}")

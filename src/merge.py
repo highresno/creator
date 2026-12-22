@@ -88,6 +88,7 @@ lcss+="""
 .ahead .c-iconbtn[aria-pressed=true]{color:var(--text);background:var(--surface-raised);border-color:var(--border-control)}
 """
 lbody=cut(Lf,'<body>\n','<script>')
+lbody=rep(lbody,'<div id="ws">','<div class="ctabs" id="ctabs" role="tablist" aria-label="Open comps"></div>\n<div id="ws">') # comptabs.js
 lbody=rep(lbody,'data-tip="Undo layout change (Ctrl+Z)"','data-tip="Undo layout change (Ctrl+Alt+Z)"')
 lbody=rep(lbody,'data-tip="Redo (Ctrl+Shift+Z)"','data-tip="Redo layout change (Ctrl+Alt+Shift+Z)"')
 ljs=cut(Lf,'<script>','</script>')

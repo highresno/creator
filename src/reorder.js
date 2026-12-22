@@ -6,6 +6,7 @@
 //
 // sortDrag(ev, o) goes in a row's pointerdown. Rows are looked up when the drag really starts, so a press may redraw the list.
 //   o.key     the pressed row
+//   o.axis    'x' = a row of tabs, sorted sideways (default: a list, top to bottom)
 //   o.items() the rows that can be sorted, top to bottom: [{key, els:[elements that move together]}]. A fixed row is simply not
 //             in here: it can't be dragged and nothing lands above it.
 //   o.moved() keys that travel together (default: only o.key)
@@ -22,6 +23,7 @@ function sortApply(list,keyOf,order){const by=new Map(list.map(x=>[keyOf(x),x]))
 // where a lifted block with its top at `top` lands among the resting rows: past a row once the block covers half of it
 function sortIndex(heights,start,top){let y=start,i=0;for(const h of heights){if(y+h/2>=top)break;y+=h;i++}return i}
 function sortDrag(ev,o){if(ev.button!==0||srOn)return;
+  const X=o.axis==='x',lo=r=>X?r.left:r.top,hi=r=>X?r.right:r.bottom,pos=m=>X?m.clientX:m.clientY,move2=v=>`translate${X?'X':'Y'}(${v}px)`;
   const x0=ev.clientX,y0=ev.clientY;let e=ev,d=null,raf=0,last=0;
   const listen=on=>{const f=on?addEventListener:removeEventListener;f('pointermove',move,true);f('pointerup',up,true);f('pointercancel',stop,true);f('blur',stop)};
   const move=m=>{if(m.buttons&2)return;e=m;if(!d&&Math.hypot(m.clientX-x0,m.clientY-y0)>=SR_SLOP)lift();if(d)m.stopPropagation()};
@@ -32,26 +34,27 @@ function sortDrag(ev,o){if(ev.button!==0||srOn)return;
   const scrollY=()=>d.box?d.box.scrollTop:0;
   function lift(){const items=o.items(),me=items.findIndex(x=>x.key===o.key);if(me<0||items.some(x=>!x.els.length)){listen(false);return}
     const box=o.box?o.box():null,sy=box?box.scrollTop:0;
-    for(const x of items){const r=x.els.map(n=>n.getBoundingClientRect());x.y=Math.min(...r.map(q=>q.top))+sy;x.b=Math.max(...r.map(q=>q.bottom))+sy}
+    for(const x of items){const r=x.els.map(n=>n.getBoundingClientRect());x.y=Math.min(...r.map(lo))+sy;x.b=Math.max(...r.map(hi))+sy}
     items.forEach((x,i)=>{x.h=i<items.length-1?items[i+1].y-x.y:x.b-x.y}); // a row's height includes the gap below it
+    const gap=X&&items.length>1?items[1].y-items[0].b:0;items[items.length-1].h+=gap; // tabs have air between them, also after the last one
     const mv=new Set(o.moved?o.moved():[o.key]);mv.add(o.key);
     const moved=items.filter(x=>mv.has(x.key)),rest=items.filter(x=>!mv.has(x.key));
     d={items,moved,rest,box,start:items[0].y,H:moved.reduce((a,x)=>a+x.h,0),i:-1,out:false,slots:[]};
     let y=0;for(const x of moved){x.o=y;y+=x.h} // place inside the lifted block
-    const mine=items[me];d.grab=y0+sy-mine.y+mine.o;d.top=mine.y-mine.o;
+    const mine=items[me];d.grab=pos(ev)+sy-mine.y+mine.o;d.top=mine.y-mine.o;
     for(const x of moved)x.join=x.y-(d.top+x.o); // rows picked elsewhere in the list glide in to the pressed one
     d.first=rest.length?sortIndex(rest.map(x=>x.h),d.start,moved[0].y):0;
     for(const x of rest)for(const n of x.els)n.classList.add('sr-item');
     for(const x of moved)for(const n of x.els){n.classList.add('sr-lift');if(getComputedStyle(n).position==='static')n.style.position='relative'}
     for(const h of new Set(items.flatMap(x=>x.els.map(n=>n.parentNode)))){const s=el('div','sr-slot');h.classList.add('sr-host');h.append(s);
-      s.style.height=d.H+'px';d.slots.push({s,y0:h.getBoundingClientRect().top+h.clientTop-h.scrollTop+sy})}
+      s.classList.toggle('x',X);s.style[X?'width':'height']=d.H-gap+'px';const r=h.getBoundingClientRect();d.slots.push({s,y0:(X?r.left+h.clientLeft-h.scrollLeft:r.top+h.clientTop-h.scrollTop)+sy})}
     if(o.out){d.chip=el('div','sr-chip');d.chip.textContent=o.out.label;d.chip.hidden=true;document.body.append(d.chip)}
     document.body.classList.add('sorting');srOn={cancel:stop};opCancel=stop;tipHide();last=performance.now();frame(last)}
-  function shift(x,y){for(const n of x.els)n.style.transform=y?`translateY(${y}px)`:''}
+  function shift(x,y){for(const n of x.els)n.style.transform=y?move2(y):''}
   // rest rows and the ghost for landing place i (they slide: CSS transition)
   function arrange(i){if(i===d.i)return;const fresh=d.i<0;d.i=i;let y=d.start,at=null;
     d.rest.forEach((x,k)=>{if(k===i){at=y;y+=d.H}shift(x,y-x.y);y+=x.h});if(at==null)at=y;d.at=at;
-    for(const q of d.slots){q.s.style.transform=`translateY(${at-q.y0}px)`;if(fresh){q.s.offsetHeight;q.s.classList.add('on')}}}
+    for(const q of d.slots){q.s.style.transform=move2(at-q.y0);if(fresh){q.s.offsetHeight;q.s.classList.add('on')}}}
   function frame(now){raf=requestAnimationFrame(frame);if(!d.items.every(x=>x.els[0].isConnected)){stop();return} // the list was redrawn under us
     const dt=Math.min(50,now-last);last=now;
     d.out=!!(o.out&&o.out.over(e));
@@ -59,7 +62,7 @@ function sortDrag(ev,o){if(ev.button!==0||srOn)return;
     if(d.box&&!d.out){const r=d.box.getBoundingClientRect(),a=r.top+SR_EDGE-e.clientY,b=e.clientY-r.bottom+SR_EDGE,p=Math.min(1,Math.max(a,b,0)/SR_EDGE);if(p)d.box.scrollTop+=(a>b?-1:1)*p*p*SR_SPEED*dt}
     const room=d.rest.reduce((a,x)=>a+x.h,0),home=d.moved.find(x=>x.key===o.key);
     // outside, over the other drop place: the row waits at home and only the ghost chip follows
-    d.top=d.out?home.y-home.o:Math.max(d.start,Math.min(d.start+room,e.clientY+scrollY()-d.grab));
+    d.top=d.out?home.y-home.o:Math.max(d.start,Math.min(d.start+room,pos(e)+scrollY()-d.grab));
     const k=Math.pow(.5,dt/30);for(const x of d.moved){x.join*=k;if(Math.abs(x.join)<.5)x.join=0;shift(x,d.top+x.o+x.join-x.y)}
     arrange(d.out?d.first:sortIndex(d.rest.map(x=>x.h),d.start,d.top))}
   // glide to the final place, then hand over

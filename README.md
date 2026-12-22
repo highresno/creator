@@ -21,6 +21,13 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Ctrl+Z in a text field undoes the typing there. A search field gets `data-app-undo`, which passes the key on to the app.
 - Test: `tests/wundo.js` (`mix`, `comps`, `nodes`, `text`, `media`). Add the new action to it.
 
+## Open comps are tabs (src/comptabs.js, Magnus 2026-12-22)
+- The row under File / Edit holds the open comps. A tab is only a view: closing it never removes the comp, and tabs are not undo steps.
+- `compCur` is -1 when every tab is closed, also when `COMPS` is not empty. "Is a comp open?" is `COMPS[compCur]`, never `COMPS.length`.
+- Open a comp with `compShow(id)`, close with `compTabClose(ids)`. `compLoad` gives the comp you are in a tab. Order and open tabs are saved with the project (`tabs`).
+- Each comp keeps its zoom, timeline view and selection while the app is open (`compView`).
+- Sorted with `sortDrag` and `axis:'x'` (sideways). Test: `tests/wcomptabs.js`.
+
 ## Media search and smart bins (rule for every agent, Magnus 2026-12-22)
 - One rule `{q, chips}` for the search field and for smart bins (`ruleTest`). What the field shows is exactly what a smart bin saves; a picked smart bin loads its rule into the field.
 - Typed text is ALWAYS a text search. An exact filter is a chip `{k, v}` (`.c-chip`), made only by picking a suggestion or a type. New filter = a line in `FIELD`, `CHIP_TEST` and `allChips`.

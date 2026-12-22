@@ -34,9 +34,9 @@ props:async({pg,sl,add,ok,ren})=>{await add(pg,'Overlay');const b=await pg.locat
 comp:async({pg,sl,add,ok,ren})=>{await add(pg,'Overlay');const names=()=>pg.evaluate(()=>[document.querySelector('.vh-comp b').textContent,CreateMedia.list().find(m=>m.type==='comp').name].join('|'));
   await pg.evaluate(()=>{__d.selSet.clear();__d.run('x.sel=null;x.panelBuild()')});await sl(300);
   await ren('comp title in Properties',pg.locator('#props .srcname.ttl .lnt'),'Intro',{shot:'comptitle'});ok('comp + media follow',await names()==='Intro|Intro',await names());
-  await ren('comp picker over the viewer',pg.locator('.vh-comp b'),'Main',{shot:'comppicker'});ok('all follow',await names()==='Main|Main',await names());
+  await ren('comp title over the viewer',pg.locator('.vh-comp b'),'Main',{shot:'comppicker'});ok('all follow',await names()==='Main|Main',await names());
   ok('Properties follows',await pg.locator('#props .srcname.ttl .lnt').textContent()==='Main');
-  await pg.locator('.vh-comp b').click();await sl(700);ok('one click still opens the list',await pg.locator('.menu').count()===1);await pg.keyboard.press('Escape');await pg.mouse.click(700,700);await sl(200);
+  await pg.locator('.vh-comp b').click();await sl(700);ok('one click does nothing (a title, comptabs.js)',await pg.locator('.menu').count()===0);await pg.keyboard.press('Escape');await pg.mouse.click(700,700);await sl(200);
   await pg.evaluate(()=>CreateMedia.rename(CreateMedia.list().find(m=>m.type==='comp').id,'FromMedia'));await sl(500);ok('renamed in media, viewer follows',await names()==='FromMedia|FromMedia',await names());
   await sl(1500);await pg.reload();await sl(2000);ok('name survives a reload',await names()==='FromMedia|FromMedia',await names())},
 media:async({pg,sl,add,ok,ren})=>{await add(pg,'Overlay');await pg.evaluate(()=>CreateShowEditor('media'));await sl(900);const list=()=>pg.evaluate(()=>CreateMedia.list().map(m=>m.name).join());

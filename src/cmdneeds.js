@@ -19,8 +19,9 @@ var ndNear=(a,b)=>Math.abs(a-b)<1e-6;
 // each need: (arg) => true, or the reason
 var NEEDS={
   always:()=>true,
-  comp:()=>COMPS.length>0||'No comp',
-  comps:()=>COMPS.length+mediaComps().filter(m=>compLinked(m)<0).length>1||'No other comp',
+  comp:()=>!!COMPS[compCur]||'No comp',
+  comps:()=>COMPS.length+mediaComps().filter(m=>compLinked(m)<0).length>(COMPS[compCur]?1:0)||'No other comp',
+  otherTabs:()=>compTabs().length>1||'No other tab',
   undo:()=>AppHistory.done.length>0||'Nothing to undo',
   redo:()=>AppHistory.undone.length>0||'Nothing to redo',
   layers:()=>layers.some(tlSoloOn)||'No layers',
@@ -94,7 +95,7 @@ var NEEDS={
 var CMD_NEEDS={
   'app.settings':'always','app.keys':'always','area.maximize':'always','file.import':'always','file.new_project':'always','view.clean':'always',
   'edit.undo':'undo','edit.redo':'redo','edit.deselect':'active',
-  'comp.new':'always','comp.switch':'comps','comp.rename':'comp',
+  'comp.new':'always','comp.switch':'comps','comp.rename':'comp','comp.close':'comp','comp.close_others':'comp otherTabs','comp.close_all':'comp',
   'view.frame_selected':{properties:'always',nodes:'graph','*':'comp'},'view.frame_comp':'comp','view.frame_all':'comp','view.actual_pixels':'comp',
   'view.rulers':'comp','view.outlines':'comp','view.pixel_grid':'comp','view.dots':'comp','guide.off':'comp overlay','guide._':'comp',
   'rguide.add_':'comp','rguide.show':'comp','rguide.lock':'comp','rguide.edit':'comp guide','rguide.clear':'comp guides',

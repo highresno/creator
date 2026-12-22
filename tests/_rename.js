@@ -1,7 +1,7 @@
 // shared by wrename.js: start the app, and ren() = a real double-click on a name, checks the field, types, Enter
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
-module.exports=async(tag,fn)=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});pg.setDefaultTimeout(3000);const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>m.type()==='error'&&!/ERR_|Failed to load/.test(m.text())&&errs.push(m.text()));
-await pg.goto('http://localhost:8766/test.html');await sl(1500);
+module.exports=async(tag,fn)=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});pg.setDefaultTimeout(3000);pg.setDefaultNavigationTimeout(30000);const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>m.type()==='error'&&!/ERR_|Failed to load/.test(m.text())&&errs.push(m.text()));
+await pg.route('**/*',r=>r.request().url().startsWith('http://localhost')?r.continue():r.abort());await pg.goto('http://localhost:8766/test.html');await sl(1500);
 const add=require('./_media.js');
 const ok=(n,c,x)=>console.log((c?'PASS ':'FAIL ')+tag+' '+n+(c?'':'  '+JSON.stringify(x)));
 // real double-click on a name; checks: field opens, left aligned, text starts where it stood; types a new name, Enter
