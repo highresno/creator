@@ -20,7 +20,8 @@
 .tl-tracks{flex:1;min-width:0;position:relative;background:var(--canvas-board)}
 .tl-row{position:absolute;left:0;right:0;box-sizing:border-box;border-bottom:var(--hairline) solid var(--border);background:var(--surface)}
 .tl-row.empty,.tl-name.empty{background:transparent;border-bottom-color:var(--track-empty-line)}
-.tl-name.empty{color:var(--text-faint);opacity:var(--track-empty-opacity)}
+/* track names (T1, T2 …) are always white, used or empty (Magnus 2026-12-22); only the background tells used from empty */
+.tl-name:not(.sub){color:var(--text)}
 .tl-div{position:absolute;left:0;right:0;background:var(--border)}
 .tl-bar{position:absolute;top:calc(3px * var(--tl-z));bottom:calc(3px * var(--tl-z));overflow:visible;display:flex;align-items:center;background:var(--surface-raised);border:var(--hairline) solid var(--border-control);cursor:var(--cur-grab,grab)}
 .tl-bar[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),var(--surface-raised));border-color:color-mix(in srgb,var(--lc) var(--label-edge),var(--surface-raised))}
@@ -170,6 +171,8 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 #complabel{display:none}
 .tl-wave{position:absolute;top:var(--hairline);bottom:var(--hairline);background:var(--surface-raised);border:var(--hairline) solid var(--border-control);box-sizing:border-box;overflow:hidden}
 .tl-bn .tl-snd{padding:0;border:0;background:none;cursor:pointer;pointer-events:auto}
+.tl-name .tl-snd{display:inline-grid;vertical-align:middle;margin-right:var(--space-1);padding:0;border:0;background:none;cursor:pointer}
+.tl-name .tl-snd svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon)}
 .tl-wave.off{opacity:var(--wave-off-opacity)}
 .tl-wave.in.off{opacity:var(--wave-off-opacity)}
 .tl-wave.in{inset:0;border:0;background:none;opacity:.5;pointer-events:none}
@@ -177,9 +180,7 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 
 /* the keys on a clip only mark that keys are there (Magnus): smaller, grey, quiet; the coloured keys live in the property rows */
 /* keys on a clip bar (Magnus 2026-12-20): very faint white diamonds, centred, BEHIND the clip's text, icons and thumbnail */
-.tl-bar .tl-key.sum{--tl-key:var(--tl-key-sum);z-index:-1;background:color-mix(in srgb,var(--text) 22%,transparent);border-color:transparent}
-.tl-bar .tl-key.sum:hover{background:color-mix(in srgb,var(--text) 45%,transparent)}
-.tl-bar .tl-key.sum.on{background:var(--accent)}
+.tl-bar .tl-key.sum{--tl-key:var(--tl-key-sum);z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--text) 22%,transparent);border-color:transparent}
 
 /* keyframe rows: the track colour, faded (Magnus) */
 .tl-name.sub.tc,.tl-row.sub.tc{background:color-mix(in srgb,var(--tc) var(--track-color-sub-fill),var(--surface))}

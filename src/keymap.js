@@ -79,6 +79,9 @@ var KEYMAP=[
   {verb:'Focus',k:'F',code:'KeyF',mods:'',cmd:'view.frame_selected',
     do:{viewer:'Frame selection, nothing selected = all',timeline:'Frame selection, nothing selected = all',properties:'Scroll to selected effect',nodes:'Frame selected nodes, nothing selected = all'},
     run:{properties:kmFocusProps,nodes:kmFocusNodes}},
+  {verb:'Show values',k:'U',code:'KeyU',mods:'',own:true,cmd:'km.show_keyed',name:'Show keyed values',
+    do:{timeline:'Open or close the keyed values of the selected layers'},run:{timeline:()=>tlUKey()}},
+  {verb:'Show values',k:'U U',do:{timeline:'Every value of the selected layers, as closed groups'}},
   {verb:'Focus',k:'F F',do:{viewer:'Frame all',timeline:'Frame all',properties:'Scroll to the top',nodes:'Frame all nodes'}},
   {verb:'Duplicate',k:'Shift+D',code:'KeyD',mods:'Shift+',own:true,cmd:'km.duplicate_move',name:'Duplicate and move',
     do:{timeline:'Duplicate selected clips; the copies follow the pointer (G), click places, Esc or right-click cancels'},run:{timeline:()=>tlDupMove()}},
@@ -93,7 +96,7 @@ var KEYMAP=[
   {verb:'Rulers',k:'Ctrl+R',do:{viewer:'Rulers'}},
 ];
 // mouse (approved, shown under the keys in Settings)
-var KM_MOUSE=[['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click clip','Open its keyed values'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Ctrl+double-click clip','Open every value group'],['Shift+click','Value search in the timeline: pick and keep the list open'],['Right-click during an operation','Cancel it']];
+var KM_MOUSE=[['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Shift+click','Value search in the timeline: pick and keep the list open'],['Right-click during an operation','Cancel it']];
 var kmParts=s=>s.split('+').flatMap(x=>/^Num /.test(x)?[x]:x.split(' ')).filter(Boolean);
 var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
 // ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------

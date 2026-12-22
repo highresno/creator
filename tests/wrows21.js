@@ -8,8 +8,8 @@ console.log(bars.map(x=>x[2]).join('|'));
 const bar=async n=>{const r=await pg.$$eval('.tl-bar',(x,n)=>{const b=x.find(b=>b.textContent==n);const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2]},n);return r};
 const n0=bars[0][2];let p=await bar(n0);
 await pg.mouse.click(p[0],p[1]);await sl(450);console.log('click',await st());
-await pg.mouse.dblclick(p[0],p[1]);await sl(450);console.log('dbl',await st());
-await pg.mouse.dblclick(p[0],p[1]);await sl(450);console.log('dbl again',await st());
+await pg.mouse.click(p[0],p[1]);await sl(150);await pg.keyboard.press('u');await sl(450);console.log('dbl',await st());
+await pg.mouse.click(p[0],p[1]);await sl(150);await pg.keyboard.press('u');await sl(450);console.log('dbl again',await st());
 await pg.keyboard.down('Control');await pg.mouse.click(p[0],p[1]);await sl(100);await pg.mouse.click(p[0],p[1]);await pg.keyboard.up('Control');await sl(450);console.log('ctrl dbl',await st());
 // expand transform
 await pg.click('.tl-name.sub.grp[data-g="grp:tf"]');await sl(300);console.log('expand tf',await st());await pg.click('.tl-name.sub.grp[data-g="grp:tf"]');await sl(300);console.log('collapse',await st());

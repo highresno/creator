@@ -3,9 +3,9 @@ const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,
 await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);await addMedia(pg,'Overlay');await sl(500);
 await pg.evaluate(()=>{const L=__d.layers[0];__d.setKey(L,'opacity',L.in)});await sl(200);
 const bar=async()=>pg.$$eval('.tl-bar',x=>{const r=x[0].getBoundingClientRect();return [r.left+30,r.top+r.height/2]});
-let p=await bar();await pg.mouse.dblclick(p[0],p[1]);await sl(600);const rows=()=>pg.evaluate(()=>document.querySelectorAll('.tl-name.sub').length);
+let p=await bar();await pg.mouse.click(p[0],p[1]);await sl(150);await pg.keyboard.press('u');await sl(600);const rows=()=>pg.evaluate(()=>document.querySelectorAll('.tl-name.sub').length);
 console.log('open',await rows());await pg.evaluate(()=>__d.pinTrack(__d.layers[0].track));await sl(300);
-p=await bar();await pg.mouse.dblclick(p[0],p[1]);await sl(700);console.log('pinned after dbl',await rows());
-await pg.keyboard.down('Control');await pg.mouse.dblclick(p[0],p[1]);await pg.keyboard.up('Control');await sl(700);console.log('pinned after ctrl dbl',await rows());
-p=await bar();await pg.mouse.dblclick(p[0],p[1]);await sl(700);console.log('pinned after dbl again',await rows());
+p=await bar();await pg.mouse.click(p[0],p[1]);await sl(150);await pg.keyboard.press('u');await sl(700);console.log('pinned after dbl',await rows());
+await pg.mouse.click(p[0],p[1]);await sl(150);await pg.keyboard.press('u');await sl(60);await pg.keyboard.press('u');await sl(700);console.log('pinned after ctrl dbl',await rows());
+p=await bar();await pg.mouse.click(p[0],p[1]);await sl(150);await pg.keyboard.press('u');await sl(700);console.log('pinned after dbl again',await rows());
 console.log(errs.length?errs:'no errors');await b.close()})();

@@ -8,8 +8,7 @@ timeline:async({pg,sl,add,ok,ren})=>{await add(pg,'Overlay');const L=()=>pg.eval
   await ren('clip name, click outside keeps',clip,'Beta',{key:'out'});ok('outside keeps',await L()==='Beta',await L());
   await ren('clip name, Esc',clip,'Nope',{key:'Escape'});ok('Esc cancels',await L()==='Beta',await L());
   const b=await pg.locator('.tl-bar').boundingBox();await pg.evaluate(()=>{__d.setT(100);__d.setKey(__d.layers[0],'position',100)});
-  await pg.mouse.dblclick(b.x+b.width-60,b.y+b.height/2,{delay:30});await sl(500);ok('rest of the clip still opens its rows',await pg.locator('.tl-name.sub').count()>0);
-  await pg.mouse.dblclick(b.x+b.width-60,b.y+b.height/2,{delay:30});await sl(500);
+  await pg.mouse.dblclick(b.x+b.width-60,b.y+b.height/2,{delay:30});await sl(500);ok('rest of the clip does not rename',await pg.locator('.c-rename').count()===0);
   await pg.mouse.move(b.x+b.width-60,b.y+8);await pg.keyboard.press('F2');await sl(200);const at=await pg.evaluate(()=>[!!document.querySelector('.c-rename'),!!document.querySelector('.dlg')]);ok('F2 inline, no dialog',at[0]&&!at[1],at);await pg.keyboard.type('Gamma');await pg.keyboard.press('Enter');await sl(300);ok('F2 renamed',await L()==='Gamma',await L());
   await pg.keyboard.press('Control+z');await sl(300);ok('undo',await L()==='Beta',await L());
   const b2=await pg.locator('.tl-bar').boundingBox();await pg.mouse.click(b2.x+b2.width-60,b2.y+8,{button:'right'});await sl(200);await pg.locator('.menu .ml',{hasText:'Rename'}).click();await sl(250);ok('clip menu Rename inline',await pg.locator('.c-rename').count()===1);await pg.keyboard.press('Escape');
