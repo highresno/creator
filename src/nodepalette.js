@@ -70,7 +70,7 @@ function ngAddSearch(event,context){
 }
 // the one list popup for nodes: Shift+A, a dragged cable and Shift+S
 function ngListSearch(items,placeholder,at=lastPtr){
-  openSearch(q=>items.map(it=>({...it,score:scoreText(q.trim().toLowerCase(),it.name,it.aliases).s}))
+  openSearch(q=>items.map(it=>({...it,score:scoreText(q,it.name,it.aliases).s}))
     .filter(it=>it.score).sort((a,b)=>b.score-a.score),at[0]-36,at[1]-28);
   srch.box.querySelector('input').placeholder=placeholder;
   srch.box.querySelector('.sfoot span').lastChild.textContent='Select';

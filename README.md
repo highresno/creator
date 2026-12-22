@@ -40,6 +40,18 @@ and the right-click value menu. Transform values (Blend, Opacity, Anchor, Positi
 feature to valueFields or XF_VALS so it shows in every panel at once. Blend mode and Opacity are the first rows of Transform
 (there is no Layer section).
 
+## Searching: one matcher (rule for every agent, src/match.js)
+- Every search field and searchable dropdown matches through `SearchMatch`: `list(text, items, nameOf, aliasesOf)` for a dropdown (best first,
+  exact name on top), `score` where weak hits count too (Ctrl+Space, Shift+A), `norm` for own fields. Never compare search text with
+  `toLowerCase().includes` or `startsWith` yourself.
+- A hit never disappears because the word was typed to its end, and what fits is never cut off by a maximum. Case, extra spaces and word order do not matter.
+- `ngSearchMenu(…, items)`: `items()` returns every row, the menu filters.
+- Media Browser (`parse`): a word finds its text AND what the filter word it is (the start of) finds. The dropdown keeps its line when the word is complete.
+- Test: `tests/wsearch.js` types every word letter by letter. Add a new search field to it.
+
+## Deleting in the Media Browser
+X / Delete, the right-click menu and `media.delete_bin` go through `delSide`. X acts on what was picked last (left column or media). Media in a deleted bin moves up, it is never deleted.
+
 ## Finding values in the timeline (src/tlsearch.js)
 Shift+A over the timeline (command `timeline.search_values`) opens the shared `openSearch` popup with every value and effect of
 the selected layers (nothing selected = all layers, plus the layers). A pick opens the row, purple = already open, a new pick

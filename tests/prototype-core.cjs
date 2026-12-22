@@ -382,6 +382,7 @@ function paletteEditor(){
     const pts=[[120,y],[500,y]];
     ngLinks.push({from,to,k,kind:'in',pts,points:pts,path:{classList:{add(){},remove(){}},setAttribute(){}}});
   }`);
+  run(scripts.find(script => script.includes('var SearchMatch='))); // src/match.js
   run(section('function scoreText(', 'function searchItems('));
   run('var ngLibraryRest=()=>[];'); // the library: tests/wnodegroupedit.js
   run(section('function ngAddSearch(', 'function ngGroupRows('));

@@ -82,7 +82,7 @@ var KEYMAP=[
   {verb:'Rotate',k:'R',do:{viewer:'Rotate selected layers'}},
   {verb:'Reset',k:'Alt+G',do:{viewer:'Reset position'}},{verb:'Reset',k:'Alt+S',do:{viewer:'Reset scale'}},{verb:'Reset',k:'Alt+R',do:{viewer:'Reset rotation'}},
   {verb:'Reset value',k:'Backspace',do:{viewer:'Reset the comp name under the pointer',timeline:'Reset the value or name under the pointer',properties:'Reset the value or name under the pointer',nodes:'Reset the value or name under the pointer',media:'Reset the name under the pointer'}},
-  {verb:'Delete',k:'X Delete',do:{viewer:'Delete selected layers',timeline:'Delete selected markers, else keys, else clips',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected media'}},
+  {verb:'Delete',k:'X Delete',do:{viewer:'Delete selected layers',timeline:'Delete selected markers, else keys, else clips',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected bins or media'}},
   {verb:'Mute',k:'M',code:'KeyM',mods:'',own:true,cmd:'km.mute',name:'Mute selected',
     do:{viewer:'Mute selected layers',timeline:'Mute selected clips',properties:'Turn selected effects off / on',nodes:'Mute selected nodes'},
     run:{viewer:kmMuteLayers,timeline:kmMuteLayers,properties:kmMuteFx,nodes:kmMuteNodes}},
@@ -163,7 +163,7 @@ function kmSearchPost(out,text){if(!kmPinS)return out.sort((a,b)=>b.score-a.scor
   for(const it of [...top,...out])if(!it.disabled&&!kmFits(it))it.disabled='Not in '+kmPanelName(kmCtx);
   out.sort((a,b)=>(!!a.disabled-!!b.disabled)||b.score-a.score);
   top.sort((a,b)=>!!a.disabled-!!b.disabled);
-  return [...top,...out].slice(0,14)}
+  return text?[...top,...out]:[...top,...out].slice(0,14)}
 function kmSearchOpen(){kmName=InlineName.at(lastPtr[0],lastPtr[1]);kmCtx=kmPanelAt(lastPtr[0],lastPtr[1]);for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx');
   const h={viewer:'viewerHost',timeline:'timelineHost',properties:'propsHost',nodes:'nodesHost',media:'mediaHost'}[kmCtx],a=h&&document.getElementById(h)&&document.getElementById(h).closest('.area');if(a)a.classList.add('km-ctx')}
 function kmSearchClose(){for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx')}

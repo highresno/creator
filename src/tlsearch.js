@@ -35,6 +35,6 @@ function tlValueSearch(){
       aliases:x.group?[]:[(x.of+' '+x.name).toLowerCase()],get open(){return x.at.every(tlValueOpen)},stay:true,run:()=>tlValuePick(x)}});
   if(all)for(const L of ls)items.push({kind:'command',name:L.name,caption:'Layer',icon:cmdIcon('media.'+tlTypeOf(L))||'',aliases:[],stay:true,
     run:keep=>{selList([L],keep);panelBuild();tlFrameSel()}});
-  openSearch(q=>{const t=q.trim().toLowerCase();
-    return items.map(it=>({it,s:scoreText(t,it.name,it.aliases).s})).filter(x=>x.s).sort((a,b)=>b.s-a.s).map(x=>x.it)},lastPtr[0]-36,lastPtr[1]-28);
+  openSearch(q=>{
+    return items.map(it=>({it,s:scoreText(q,it.name,it.aliases).s})).filter(x=>x.s).sort((a,b)=>b.s-a.s).map(x=>x.it)},lastPtr[0]-36,lastPtr[1]-28);
   srch.box.querySelector('input').placeholder='Search';srch.box.querySelector('.sfoot').remove()}
