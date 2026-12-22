@@ -75,6 +75,8 @@ var KEYMAP=[
     do:{viewer:'Frame selection, nothing selected = all',timeline:'Frame selection, nothing selected = all',properties:'Scroll to selected effect',nodes:'Frame selected nodes, nothing selected = all'},
     run:{properties:kmFocusProps,nodes:kmFocusNodes}},
   {verb:'Focus',k:'F F',do:{viewer:'Frame all',timeline:'Frame all',properties:'Scroll to the top',nodes:'Frame all nodes'}},
+  {verb:'Duplicate',k:'Shift+D',code:'KeyD',mods:'Shift+',own:true,cmd:'km.duplicate_move',name:'Duplicate and move',
+    do:{timeline:'Duplicate selected clips; the copies follow the pointer (G), click places, Esc or right-click cancels'},run:{timeline:()=>tlDupMove()}},
   {verb:'Marker',k:'Shift+M',code:'KeyM',mods:'Shift+',own:true,cmd:'km.marker',name:'Add marker',
     do:{viewer:'Marker at the playhead (on selected clips, else the comp)',timeline:'Marker at the playhead (over the ruler: comp; else selected clips, else comp)'},run:{viewer:()=>mkAdd(),timeline:()=>mkAdd()}},
   {verb:'Keyframe',k:'I',do:{viewer:'Key menu for the selected layer',timeline:'Key the value under the pointer',properties:'Key the value under the pointer'}},

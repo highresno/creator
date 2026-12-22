@@ -431,6 +431,9 @@ function tlTrim(e,L,kind){ // drag a clip's end (Ctrl snaps to the playhead, Sta
 // in time with X and to other V tracks with Y. Click / Enter = keep, Esc / right-click = cancel, Ctrl snaps.
 let tlPtr=null,tlG=null,tlGInfo=null; // tlGInfo: the G readout, shown in the timecode cell (no floating labels)
 tlHost.addEventListener('pointermove',e=>{tlPtr=[e.clientX,e.clientY]});
+// Shift+D (Magnus 2026-12-22, like Blender): duplicate the selected clips; the copies follow the pointer in the G move and a
+// click places them (keys, snapping, X/Y, typed offsets as G). Esc / right-click = no copy. One undo step.
+function tlDupMove(){tlKsel=new Set();if(!selSet.size)return;tlGrab({dup:true})}
 function tlGrab(opt={}){
   if(tlG)return;
   const picks=[...tlKsel].map(k=>{const [u,gg,ff]=k.split('~');return {L:layers.find(x=>x.uid===u),g:gg,f:+ff}}).filter(p=>p.L&&p.L.keys);
@@ -439,7 +442,7 @@ function tlGrab(opt={}){
   const Ls=keysMode?[...new Set(picks.map(p=>p.L))]:clips,
     snaps=Ls.map(L=>({L,from:snapT(L),kj:JSON.stringify(L.keys||null),in:L.in,out:L.out,tr:L.track}));
   const v0=vAt(cy2wy(p0[1]));let last={df:0,dv:0};
-  const dup=!!opt.drag&&!keysMode&&!!opt.dup,ghost=dup,stay=!keysMode&&!dup; // G moves clips the same way as a plain drag (Magnus): ghost stays at the original place; // Alt+drag: ghosts show where the copies land. Plain drag (Magnus, inverted): the clip itself moves with its keys, a ghost stays at the original place // Alt+drag (Magnus): the clips stay, copies land where the ghost is // dragging clips (Magnus): they stay put, a ghost shows where they land; release = there, right-click = cancel
+  const dup=!keysMode&&!!opt.dup,ghost=dup,stay=!keysMode&&!dup; // G moves clips the same way as a plain drag (Magnus): ghost stays at the original place; // Alt+drag: ghosts show where the copies land. Plain drag (Magnus, inverted): the clip itself moves with its keys, a ghost stays at the original place // Alt+drag (Magnus): the clips stay, copies land where the ghost is // dragging clips (Magnus): they stay put, a ghost shows where they land; release = there, right-click = cancel
   document.body.classList.add('tl-drag');
   const fits=(df,dv)=>snaps.every(o=>{const tr=o.tr+dv;if(tr<0)return false;
     return !layers.some(x=>(dup||!clips.includes(x))&&x.track===tr&&o.in+df<x.out&&o.out+df>x.in)});
