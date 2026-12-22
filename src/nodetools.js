@@ -112,7 +112,7 @@ addEventListener('pointerup',e=>{const d=ngTl;ngTl=null;if(!d||!d.on)return;e.st
   if(typeof tlRender==='function')tlRender(true)},true);
 // ---------- insert on a noodle, make room, arrange, pull out ----------
 var ngEl=n=>ngWorld.querySelector(`[data-id="${n.id}"]`);
-var ngWOf=n=>{const d=ngEl(n);return d?d.offsetWidth:n.type==='reroute'?14:NG_W};
+var ngWOf=n=>{const d=ngEl(n);return d?d.offsetWidth:n.type==='reroute'?NG_DOT:NG_W};
 var ngHOf=n=>{const d=ngEl(n);return d?d.offsetHeight:80};
 var ngRefs=n=>[...Object.values(n.inp||{}),...Object.values(n.vin||{})];
 var ngConsumers=(g,id)=>g.nodes.filter(o=>ngRefs(o).some(r=>ngRef(r)[0]===id));
