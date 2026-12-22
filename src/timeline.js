@@ -296,8 +296,8 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const ti=el('span','tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
     {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)
     // type icon before the thumbnail, same icons as the media browser (Magnus)
-    if(L.kind!=='Text')lab.append(th);lab.append(nn); // (letters are unreadable this small) no sticky label: out of view is out of view (Magnus, like Premiere)
-    if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
+    if(L.kind!=='Text')lab.append(th);if(L.audio||L.audioOnly)lab.append(tlSoundBtn(L));lab.append(nn); // (letters are unreadable this small) no sticky label: out of view is out of view (Magnus, like Premiere)
+    if(L.soundOff)bar.classList.add('snd-off');if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
     bar.append(lab);
     if(L.keys){const fs=new Set();for(const g in L.keys)for(const k of L.keys[g])fs.add(k.f);
       for(const f of fs){if(f<L.in||f>L.out)continue;const d=el('i','tl-key sum'+(f===T?' now':'')+(tlKsel.has(kid(L,'',f))?' on':''));d.dataset.f=f;d.style.left=((f-L.in)*ppf())+'px';bar.append(d)}}
@@ -682,7 +682,16 @@ InlineName.kind('track',{orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr
 const trackRename=tr=>InlineName.open('track',tr,{within:'.tl-names'});
 let tlKeyTap={t:0,f:null};
 // a clip's sound, drawn as a waveform (stand-in shape until real audio decoding)
-function tlWave(L){const d=el('div','tl-wave'),c=el('canvas');
+// SOUND (Magnus 2026-12-22): a clip with sound shows a speaker before its name; clicking it turns the layer's sound off / on
+// (L.soundOff), for every selected clip when it is one of them. Separate from M (M takes the whole layer out). The muted
+// look (crossed speaker, faded wave) is the same wherever that layer's sound shows. Command: Mute sound (no key).
+function tlSoundBtn(L){const b=el('button','tl-snd'+(L.soundOff?' off':''));b.innerHTML=cmdIcon(L.soundOff?'layer.sound_off':'layer.sound');
+  const tip=L.soundOff?'Sound off (click: on)':'Sound on (click: off)';b.dataset.tip=tip;b.setAttribute('aria-label',tip);
+  b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('dblclick',e=>e.stopPropagation());
+  b.addEventListener('click',e=>{e.stopPropagation();tlSoundToggle(selSet.has(L)?null:[L])});return b}
+function tlSoundToggle(only){const ls=(only||[...selSet]).filter(L=>(L.audio||L.audioOnly)&&!tlLocked(L));if(!ls.length){if(!only)toast('No sound on the selected clips');return}
+  const to=!ls.every(L=>L.soundOff);pushMulti(ls.map(L=>({L,from:{soundOff:!!L.soundOff},to:{soundOff:to}})),to?'sound off':'sound on');for(const L of ls)L.soundOff=to;dirty=true;tlRender(true)}
+function tlWave(L){const d=el('div','tl-wave'+(L.soundOff?' off':'')),c=el('canvas');
   // bars at a fixed screen spacing from the clip's start, only across the visible part (long clips stay crisp)
   const W=tracks.clientWidth,x0=fx2px(L.in),x1=fx2px(L.out),a=Math.max(0,-x0),b=Math.min(x1-x0,W-x0),wpx=Math.max(1,Math.ceil(b-a));
   const H=Math.max(8,Math.round(RH*ry())),dpr=devicePixelRatio||1;c.width=Math.ceil(wpx*dpr);c.height=Math.ceil(H*dpr);

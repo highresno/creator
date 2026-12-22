@@ -170,6 +170,11 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .ahead #compbar .c-iconbtn svg{width:var(--icon);height:var(--icon)}
 #complabel{display:none}
 .tl-wave{position:absolute;top:var(--hairline);bottom:var(--hairline);background:var(--surface-raised);border:var(--hairline) solid var(--border-control);box-sizing:border-box;overflow:hidden}
+.tl-bn .tl-snd{flex:none;display:grid;place-items:center;width:var(--tl-btn-icon);height:var(--tl-btn-icon);padding:0;border:0;background:none;color:var(--text);cursor:pointer;pointer-events:auto}
+.tl-bn .tl-snd svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon)}
+.tl-bn .tl-snd.off{color:var(--text-muted)}
+.tl-wave.off{opacity:var(--search-miss-opacity)}
+.tl-wave.in.off{opacity:var(--search-miss-opacity)}
 .tl-wave.in{inset:0;border:0;background:none;opacity:.5;pointer-events:none}
 .tl-bar .tl-bn{position:relative}
 
