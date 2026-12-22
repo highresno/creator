@@ -277,8 +277,8 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const lab=el('span','tl-bn'),th=el('canvas','tl-th'),nn=el('span');th.width=th.height=128;nn.textContent=L.name;InlineName.mark(nn,'layer',L.uid); // sharp also when zoomed in
     {const c=th.getContext('2d'),k=Math.max(128/L.w,128/L.h);try{c.drawImage(L.src,(128-L.w*k)/2,(128-L.h*k)/2,L.w*k,L.h*k)}catch(e){}}
     if(thumbAlpha(L))th.classList.add('al'); // a see-through picture gets a frame so the thumbnail reads (Magnus)
-    const ti=el('span','tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
-    {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)
+    const ti=el('span','tl-ico tl-ti');ti.innerHTML=cmdIcon('media.'+tlTypeOf(L));ti.dataset.tip=tlTypeOf(L);lab.append(ti);
+    {const P=L.parent&&lyByUid(L.parent);if(P){const pi=el('span','tl-ico tl-par');pi.innerHTML=cmdIcon('layer.parent');pi.dataset.tip='Parent: '+P.name;lab.append(pi)}} // a child shows a link (Magnus)
     // type icon before the thumbnail, same icons as the media browser (Magnus)
     if(L.kind!=='Text')lab.append(th);if(L.audio||L.audioOnly)lab.append(tlSoundBtn(L));lab.append(nn); // (letters are unreadable this small) no sticky label: out of view is out of view (Magnus, like Premiere)
     if(L.soundOff)bar.classList.add('snd-off');if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
@@ -661,7 +661,7 @@ let tlKeyTap={t:0,f:null};
 // SOUND (Magnus 2026-12-22): a clip with sound shows a speaker before its name; clicking it turns the layer's sound off / on
 // (L.soundOff), for every selected clip when it is one of them. Separate from M (M takes the whole layer out). The muted
 // look (crossed speaker, faded wave) is the same wherever that layer's sound shows. Command: Mute sound (no key).
-function tlSoundBtn(L){const b=el('button','tl-snd'+(L.soundOff?' off':''));b.innerHTML=cmdIcon(L.soundOff?'layer.sound_off':'layer.sound');
+function tlSoundBtn(L){const b=el('button','tl-ico tl-snd'+(L.soundOff?' off':''));b.innerHTML=cmdIcon(L.soundOff?'layer.sound_off':'layer.sound');
   const tip=L.soundOff?'Sound off (click: on)':'Sound on (click: off)';b.dataset.tip=tip;b.setAttribute('aria-label',tip);
   b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('dblclick',e=>e.stopPropagation());
   b.addEventListener('click',e=>{e.stopPropagation();tlSoundToggle(selSet.has(L)?null:[L])});return b}

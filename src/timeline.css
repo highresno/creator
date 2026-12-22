@@ -27,8 +27,9 @@
 .tl-bn{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:calc(var(--space-2) * var(--tl-z));padding:0 calc(var(--space-1) * var(--tl-z));line-height:1.25;font-size:calc(var(--text-xs) * var(--tl-z));color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none}
 .tl-bn span{overflow:hidden;text-overflow:ellipsis;line-height:1.25} /* relative, so zoomed-in text is never cut (Magnus) */
 .tl-bn .tl-th{width:calc(var(--tl-th) * var(--tl-z));height:calc(var(--tl-th) * var(--tl-z))}
-.tl-bn .tl-ti{flex:none;display:grid;place-items:center;color:var(--text-muted)}
-.tl-bn .tl-ti svg{width:calc(var(--tl-btn-icon) * var(--tl-z));height:calc(var(--tl-btn-icon) * var(--tl-z));display:block}
+/* ONE rule for every icon on a clip (type, parent link, speaker): same size, same scaling with the row, same colour (Magnus) */
+.tl-bn .tl-ico{flex:none;display:grid;place-items:center;color:var(--text-muted)}
+.tl-bn .tl-ico svg{width:calc(var(--tl-btn-icon) * var(--tl-z));height:calc(var(--tl-btn-icon) * var(--tl-z));display:block}
 .tl-lc{width:3px;align-self:stretch;margin:4px 0;flex:none;background:var(--lc,transparent)}
 .tl-ins{position:absolute;left:0;right:0;height:2px;margin-top:-1px;background:var(--text-muted);pointer-events:none}
 .tl-names{position:relative}
@@ -168,9 +169,7 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .ahead #compbar .c-iconbtn svg{width:var(--icon);height:var(--icon)}
 #complabel{display:none}
 .tl-wave{position:absolute;top:var(--hairline);bottom:var(--hairline);background:var(--surface-raised);border:var(--hairline) solid var(--border-control);box-sizing:border-box;overflow:hidden}
-.tl-bn .tl-snd{flex:none;display:grid;place-items:center;width:var(--tl-btn-icon);height:var(--tl-btn-icon);padding:0;border:0;background:none;color:var(--text);cursor:pointer;pointer-events:auto}
-.tl-bn .tl-snd svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon)}
-.tl-bn .tl-snd.off{color:var(--text-muted)}
+.tl-bn .tl-snd{padding:0;border:0;background:none;cursor:pointer;pointer-events:auto}
 .tl-wave.off{opacity:var(--wave-off-opacity)}
 .tl-wave.in.off{opacity:var(--wave-off-opacity)}
 .tl-wave.in{inset:0;border:0;background:none;opacity:.5;pointer-events:none}

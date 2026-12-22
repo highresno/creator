@@ -776,10 +776,7 @@ function drawGizmoPro(c,ox,oy,scr,lw){
     for(let i=0;i<4;i++){const p=cs[i],n=cs[(i+1)%4],q=cs[(i+3)%4],k=11*d,h=hot('scale',i),
       d1=[n[0]-p[0],n[1]-p[1]],l1=Math.hypot(...d1)||1,d2=[q[0]-p[0],q[1]-p[1]],l2=Math.hypot(...d2)||1;
       halo(poly([[p[0]+d1[0]/l1*k,p[1]+d1[1]/l1*k],p,[p[0]+d2[0]/l2*k,p[1]+d2[1]/l2*k]],false),3.5,h?col.line:col.sel)}
-    if(!busy&&gizHot&&gizHot.op==='rotate'){ // a short double arrow around the corner that will rotate
-      const i=gizHot.handle,p=cs[i],m=cs.reduce((a,q)=>[a[0]+q[0]/4,a[1]+q[1]/4],[0,0]),o=Math.atan2(p[1]-m[1],p[0]-m[0]),r=20*d,a0=o-.7,a1=o+.7;
-      halo(()=>{oc.beginPath();oc.arc(p[0],p[1],r,a0,a1);for(const [a,s] of[[a0,-1],[a1,1]]){const x=p[0]+Math.cos(a)*r,y=p[1]+Math.sin(a)*r,t=a+s*Math.PI/2,k=4.5*d;
-        oc.moveTo(x+Math.cos(t+2.5)*k,y+Math.sin(t+2.5)*k);oc.lineTo(x,y);oc.lineTo(x+Math.cos(t-2.5)*k,y+Math.sin(t-2.5)*k)}},2,col.sel)}
+    // no drawn rotate arrow at the corner (Magnus 2026-12-22): the pointer already turns into the rotate icon there
   }
   const aw=localToWorld(L,L.ax,L.ay),a=scr(aw); // anchor in the world (through any parent)
   if(mv&&mv.op==='rotate'&&mv.L===L){ // sweep from where the rotation began

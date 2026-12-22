@@ -20,6 +20,4 @@ body.lywhipping,body.lywhipping *{cursor:crosshair!important}
 .lywhipline line{stroke:var(--text-muted);stroke-width:1.5;stroke-dasharray:var(--zero-dash) var(--zero-dash)}
 .lywhipline.ok line{stroke:var(--accent)}
 /* a child clip in the timeline: a small link icon, the parent's name in the tooltip */
-.tl-par{display:inline-grid;place-items:center;flex:none;color:var(--text-muted)}
-.tl-bn .tl-par svg{width:calc(var(--tl-btn-icon) * var(--tl-z));height:calc(var(--tl-btn-icon) * var(--tl-z));display:block}
 body.solidsel #props .thumb{cursor:pointer}
