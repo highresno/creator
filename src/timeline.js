@@ -10,6 +10,7 @@
 // =====================================================================
 let T=0,playing=null,overTimeline=false;
 // play range = the comp (Blender's Start / End, Magnus): comp.rs..comp.re, end inclusive, Start >= 0 (Magnus)
+const rangeGet=k=>(rangeOk(),k==='len'?comp.re-comp.rs+1:comp[k]);
 const rangeOk=()=>{if(comp.rs==null)comp.rs=0;if(comp.re==null)comp.re=(comp.dur||250)-1;comp.rs=Math.max(0,Math.round(comp.rs));comp.re=Math.max(comp.rs,Math.round(comp.re));comp.dur=comp.re+1};
 // auto keying (Blender's record button, Magnus 2026-12-19): on = a changed property that ALREADY has keys gets a key at the playhead; never a first key (Magnus 2026-12-20)
 // SOLO (Magnus, Num /): one layer alone, in the timeline and the viewer; the timeline shows ALL its properties, keyed or not.
@@ -41,7 +42,7 @@ document.getElementById('hold').append(tlHost);
 tlHost.addEventListener('pointerenter',()=>{overTimeline=true});tlHost.addEventListener('pointerleave',()=>{overTimeline=false});
 // header tools (Magnus: on the same line as the area's editor chip): collapse all, auto keying, Start / End
 const tlTools=el('div','tl-tools');
-tlTools.innerHTML='<button class="tl-solov" aria-label="Solo in the viewer too" data-tip="Solo in the viewer too" aria-pressed="true" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="7.5" r="1.5"/><path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z"/><path d="M5 21C9.37246 15.775 14.2741 8.88406 21.4975 13.5424"/></svg></button><button class="tl-solo" aria-label="Solo" data-tip="Solo (Num /)" aria-pressed="true" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12C7 9.23858 9.23858 7 12 7"/><path d="M14 2.20004C13.3538 2.06886 12.6849 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 11.3151 21.9311 10.6462 21.8 10"/><path d="M12.0303 11.9625L16.5832 7.4096M19.7404 4.34462L19.1872 2.35748C19.0853 2.03011 18.6914 1.89965 18.4259 2.11662C16.9898 3.29018 15.4254 4.87091 16.703 7.36419C19.2771 8.56455 20.7466 6.94584 21.8733 5.5853C22.0975 5.3146 21.9623 4.90767 21.6247 4.81005L19.7404 4.34462Z"/></svg><span class="tl-solo-t">Solo</span></button><button class="tl-ak" aria-label="Auto keying" data-tip="Auto keying"><i></i></button><div class="tl-range"><label class="tl-rf" data-k="rs"><span>Start</span><b></b></label><label class="tl-rf" data-k="re"><span>End</span><b></b></label></div>';
+tlTools.innerHTML='<button class="tl-solov" aria-label="Solo in the viewer too" data-tip="Solo in the viewer too" aria-pressed="true" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="7.5" r="1.5"/><path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z"/><path d="M5 21C9.37246 15.775 14.2741 8.88406 21.4975 13.5424"/></svg></button><button class="tl-solo" aria-label="Solo" data-tip="Solo (Num /)" aria-pressed="true" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12C7 9.23858 9.23858 7 12 7"/><path d="M14 2.20004C13.3538 2.06886 12.6849 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 11.3151 21.9311 10.6462 21.8 10"/><path d="M12.0303 11.9625L16.5832 7.4096M19.7404 4.34462L19.1872 2.35748C19.0853 2.03011 18.6914 1.89965 18.4259 2.11662C16.9898 3.29018 15.4254 4.87091 16.703 7.36419C19.2771 8.56455 20.7466 6.94584 21.8733 5.5853C22.0975 5.3146 21.9623 4.90767 21.6247 4.81005L19.7404 4.34462Z"/></svg><span class="tl-solo-t">Solo</span></button><button class="tl-ak" aria-label="Auto keying" data-tip="Auto keying"><i></i></button><div class="tl-range"><label class="tl-rf" data-k="rs"><span>Start</span><b></b></label><label class="tl-rf" data-k="re"><span>End</span><b></b></label><label class="tl-rf" data-k="len"><span>Length</span><b></b></label></div>';
 document.getElementById('hold').append(tlTools);
 // MODE CORNERS (Magnus 2026-12-21, replaces the one global corner): an active mode shows in the bottom-right corner
 // of ITS OWN panel (timeline solo in the timeline, effect solo in Properties, node solo in Nodes). Empty = hidden.
@@ -262,7 +263,7 @@ function tlRender(force){
     tlLastFrame=T;
   }
   {const [b,i]=tcEl.children,t=tlGInfo?(tlGInfo[0]==='×'?'S':'G'):tc(T),f=tlGInfo||String(T);if(b.textContent!==t)b.textContent=t;if(i.textContent!==f&&!i.classList.contains('edit'))i.textContent=f} // timecode + frame
-  for(const f of rangeEls){const v=String(comp[f.dataset.k]);const b=f.querySelector('b');if(b.textContent!==v&&!f.classList.contains('edit'))b.textContent=v}
+  for(const f of rangeEls){const v=String(rangeGet(f.dataset.k));const b=f.querySelector('b');if(b.textContent!==v&&!f.classList.contains('edit'))b.textContent=v}
   akB.classList.toggle('on',autoKeyOn);akB.setAttribute('aria-pressed',String(autoKeyOn));
   const x=fx2px(T);ph.style.transform=`translateX(${tlNameW()+x}px)`;ph.hidden=x<0||x>W;{const z=fx2px(0);zeroEl.style.transform=`translateX(${tlNameW()+z}px)`;zeroEl.hidden=z<0||z>W}
 }
@@ -616,18 +617,21 @@ tlSoloBox.querySelector('.tl-solov').addEventListener('click',tlSoloViewToggle);
 // clip mode button
 // auto keying button
 akB.addEventListener('click',()=>{autoKeyOn=!autoKeyOn;try{localStorage.setItem('create.proto.autokey',autoKeyOn?'1':'0')}catch(e){}tlRender(true)});
-// Start / End fields: drag sideways = scrub (Shift fine, Ctrl every 5), click = type. One undo step each.
-for(const f of rangeEls){const k=f.dataset.k,b=f.querySelector('b');
-  const setV=v=>{rangeOk();v=Math.round(v);if(k==='rs')comp.rs=Math.max(0,Math.min(comp.re,v));else comp.re=Math.max(comp.rs,v);rangeOk();tlRender(true)};
+// Start / End / Length fields: drag sideways = scrub (Shift fine, Ctrl every 5), click = type. One undo step each.
+// RULE (Magnus 2026-12-22, also for the render): frames start at 0 and End is the LAST frame included, so the comp is
+// Start..End and Length = End - Start + 1 frames. A typed time in End is a position (1s at 25 fps = the last frame before 1 s = 24);
+// a typed time in Length is a duration (1s = 25 frames, End moves to Start + 24).
+for(const f of rangeEls){const k=f.dataset.k,b=f.querySelector('b'),uk=k==='rs'?'start':k==='re'?'end':'length';
+  const setV=v=>{rangeOk();v=Math.round(v);if(k==='rs')comp.rs=Math.max(0,Math.min(comp.re,v));else if(k==='len')comp.re=comp.rs+Math.max(1,v)-1;else comp.re=Math.max(comp.rs,v);rangeOk();tlRender(true)};
   f.addEventListener('pointerdown',e=>{if(e.button||f.classList.contains('edit'))return;e.preventDefault();rangeOk();
-    const from={rs:comp.rs,re:comp.re},x0=e.clientX,v0=comp[k];let moved=false;f.setPointerCapture(e.pointerId);
+    const from={rs:comp.rs,re:comp.re},x0=e.clientX,v0=rangeGet(k);let moved=false;f.setPointerCapture(e.pointerId);
     const mvh=ev=>{const dx=ev.clientX-x0;if(!moved&&Math.abs(dx)<3)return;moved=true;let v=v0+dx/(ev.shiftKey?16:4);if(ev.ctrlKey)v=Math.round(v/5)*5;setV(v)};
     const up=()=>{f.removeEventListener('pointermove',mvh);f.removeEventListener('pointerup',up);
-      if(moved){pushUndo(comp,from,{rs:comp.rs,re:comp.re},k==='rs'?'start':'end');return}
+      if(moved){pushUndo(comp,from,{rs:comp.rs,re:comp.re},uk);return}
       f.classList.add('edit');b.contentEditable='true';b.focus();document.getSelection().selectAllChildren(b)};
     f.addEventListener('pointermove',mvh);f.addEventListener('pointerup',up)});
   const done=ok=>{if(!f.classList.contains('edit'))return;f.classList.remove('edit');b.contentEditable='false';
-    const from={rs:comp.rs,re:comp.re},raw=b.textContent,pv=tlTimeIn(raw,comp[k]),v=pv==null?NaN:(k==='re'&&/[a-z:]/i.test(raw.replace(/f\s*$/i,''))?pv-1:pv);if(ok&&isFinite(v)){setV(v);pushUndo(comp,from,{rs:comp.rs,re:comp.re},k==='rs'?'start':'end')}b.textContent=String(comp[k])};
+    const from={rs:comp.rs,re:comp.re},raw=b.textContent,pv=tlTimeIn(raw,rangeGet(k)),v=pv==null?NaN:(k==='re'&&/[a-z:]/i.test(raw.replace(/f\s*$/i,''))?pv-1:pv);if(ok&&isFinite(v)){setV(v);pushUndo(comp,from,{rs:comp.rs,re:comp.re},uk)}b.textContent=String(rangeGet(k))};
   b.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
   b.addEventListener('blur',()=>done(true))}
 
