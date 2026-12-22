@@ -15,7 +15,7 @@ function ngSpec(n){
     params:()=>child.inputs.filter(x=>x.type!=='layer').map(ngInpParam)};
 }
 // every output of a node as link references
-var ngOutRefs=(g,n)=>ngIsIo(n)?[...(n.type==='in'?[n.id]:[]),...ngVisibleInputs(g,n).map(i=>n.id+':'+i.id)]:n.group?ngOutsOf(ngById(n.group)).map(o=>n.id+':'+o.id):ngSpec(n)?.outs?ngSpec(n).outs(n).map(o=>n.id+':'+o.id):ngSpec(n)?.out?[n.id]:[];
+var ngOutRefs=(g,n)=>ngIsIo(n)?[...(ngPicShown(g,n)?[n.id]:[]),...ngVisibleInputs(g,n).map(i=>n.id+':'+i.id)]:n.group?ngOutsOf(ngById(n.group)).map(o=>n.id+':'+o.id):ngSpec(n)?.outs?ngSpec(n).outs(n).map(o=>n.id+':'+o.id):ngSpec(n)?.out?[n.id]:[];
 function ngGroupUsers(g){
   return NG.flatMap(parent=>parent.nodes.filter(n=>n.group===g.id).map(node=>({parent,node})));
 }
@@ -59,7 +59,7 @@ function ngEachWire(nodes,fn){
 }
 function ngMakeGroup(){
   const g=ngTarget()?.g;if(!g)return;
-  const members=g.nodes.filter(n=>ngSel.has(n.id)&&!['in','out','inputs'].includes(n.type));
+  const members=g.nodes.filter(n=>ngSel.has(n.id)&&!['in','out'].includes(n.type));
   if(!members.length)return toast('Select nodes to group');
   const inside=new Set(members);
   // A path leaving and returning to this selection would form a cycle.
@@ -68,7 +68,7 @@ function ngMakeGroup(){
   const x=Math.min(...members.map(n=>n.x)),y=Math.min(...members.map(n=>n.y));
   const right=Math.max(...members.map(n=>n.x+ngWOf(n)));
   const child={id:'g'+(++ngN),name:ngFreeName('Group'),outputs:[],nodes:structuredClone(members),inputs:[],nN:g.nN,iN:0};
-  const io=ngNewNode(child,'inputs',x-256,y),out=ngNewNode(child,'out',right+96,y);
+  const io=ngNewNode(child,'in',x-256,y),out=ngNewNode(child,'out',right+96,y);
   const incoming=new Map(),outgoing=new Map();
   ngEachWire(child.nodes,(n,map,key,ref)=>{
     if(inside.has(ngRefNode(g,ref)))return;
@@ -113,11 +113,13 @@ function ngMakeGroup(){
   });
   ngEnter(instance);
 }
+// an input's own value on the value it drives inside: through the same conversion as a link
+function ngCarry(input,v,node,key){const p=nodeParams(node).find(p=>p.id===key);return p?ngConv(ngFlow(v,{...input.p,type:input.type}),p):v}
 // Inline by reference substitution, shared by rendering and Unpack.
 // Prefix render IDs so two instances never write into the same GPU target.
 function ngUnpack(g,n,render=false,extra=null){
   const child=ngById(n.group);if(!child)return;
-  const body=child.nodes.filter(x=>!['inputs','out','in'].includes(x.type));
+  const body=child.nodes.filter(x=>!['out','in'].includes(x.type));
   const copies=structuredClone(extra?[...body,extra]:body),ids=new Map();
   const dx=n.x-Math.min(n.x,...body.map(x=>x.x)),dy=n.y-Math.min(n.y,...body.map(x=>x.y));
   for(const c of copies){
@@ -137,7 +139,7 @@ function ngUnpack(g,n,render=false,extra=null){
     if(next)map[key]=next;
     else{
       const input=ngInput(child,ngRef(ref)[1]);
-      if(input&&input.type!=='layer')c.values[key]=n.values[input.pid]??input.def;
+      if(input&&input.type!=='layer')c.values[key]=ngCarry(input,n.values[input.pid]??input.def,c,key);
       delete map[key];
     }
   });

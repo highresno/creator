@@ -242,7 +242,7 @@ function nodeEditor(){
     const ngEdit=(label,fn)=>fn(graph);
     NODE_TYPES.blur={ins:['in'],out:true,params:()=>[{id:'radius',type:'number',default:1}]};
     NODE_TYPES.reroute={ins:['in'],out:true};
-    NODE_TYPES.inputs={ins:[],out:false};
+    NODE_TYPES.in={ins:[],out:true};const NG_ALIASES={},ngPicNum=()=>undefined,ngPre=()=>'';
     const add=(type,x=0,y=0)=>ngNewNode(graph,type,x,y);`);
   return {run,context};
 }
@@ -275,14 +275,14 @@ test('multiple Inputs views share values and independently hide unused outputs',
 
 test('reroutes preserve value links, reconnect on removal and reject loops',()=>{
   const {run}=nodeEditor();
-  run(`const source=add('inputs'),target=add('blur');
+  run(`const source=add('in'),target=add('blur');
     target.vin.radius=source.id+':i1';
     ngRerouteAt(graph,{from:target.vin.radius,to:target.id,k:'radius',kind:'v',pts:[[0,40],[200,40]]},[96,40]);
     const dot=graph.nodes.at(-1);`);
   assert.equal(run('dot.y+7'),40);
   assert.equal(run("ngVal(null,target,'radius',graph)"),6);
   assert.equal(run("ngLinkOk(graph,target.id,dot,'in','in')"),false);
-  assert.equal(run("ngLinkOk(graph,add('blur').id,dot,'in','in')"),false);
+  assert.equal(run("ngLinkOk(graph,add('blur').id,dot,'in','in')"),true); // a picture fits a number too
   run('ngDetach(graph,dot)');
   assert.equal(run('target.vin.radius'),'n1:i1');
 });
@@ -323,8 +323,8 @@ function groupEditor(){
   run(section('function ngNewInput(', 'function ngPlaceOutlet('));
   run(section('NODE_TYPES.group=', '// The same palette'));
   run(section('function ngSeed(', 'function ngInputDetails('));
-  run(`graph.id='g1';NG.push(graph);NODE_TYPES.in={ins:[],out:true};NODE_TYPES.out={ins:['in']};
-    const start=add('in'),blur=add('blur'),end=add('out'),io=add('inputs');
+  run(`graph.id='g1';NG.push(graph);NODE_TYPES.out={ins:['in']};
+    const start=add('in'),blur=add('blur'),end=add('out'),io=add('in');
     graph.inputs[1].name='Gain';graph.inputs[0].name='Radius';graph.inputs[0].p={id:'radius'};
     blur.inp.in=start.id;blur.vin.radius=io.id+':i1';end.inp.in=blur.id;
     ngSel.add(blur.id);ngMakeGroup();
@@ -386,7 +386,7 @@ function paletteEditor(){
   run('var ngLibraryRest=()=>[];'); // the library: tests/wnodegroupedit.js
   run(section('function ngAddSearch(', 'function ngGroupRows('));
   run(section('function ngPlaceOutlet(', 'function ngNodeMenu('));
-  run("NODE_TYPES.blur.label='Blur';NODE_TYPES.inputs.label='Inputs';NODE_TYPES.reroute.label='Reroute'");
+  run("NODE_TYPES.blur.label='Blur';NODE_TYPES.in.label='Inputs';NODE_TYPES.reroute.label='Reroute'");
   run('undo.length=0');
   return {run,context};
 }

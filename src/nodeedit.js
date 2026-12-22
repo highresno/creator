@@ -116,18 +116,18 @@ function ngLinkPicked(){
     for(let i=1;i<list.length;i++){
       const to=list[i],free=ngInSocks(to).filter(([k,key])=>!(k==='v'?to.vin:to.inp)[key]);
       hit:for(const ref of ngOutRefs(g2,list[i-1]))for(const [k,key] of free)
-        if(ngLinkOk(g2,ref,to,k,key)){(k==='v'?to.vin:to.inp)[key]=ref;break hit}
+        if(ngKindNear(ngOutKind(g2,ref),ngInKind(to,k,key))&&ngLinkOk(g2,ref,to,k,key)){(k==='v'?to.vin:to.inp)[key]=ref;break hit}
     }
   });
 }
 // ---------- duplicate, copy, cut, paste. Links between the copied nodes stay, links to the rest are dropped (Blender) ----------
 var ngClip=null;
 function ngTakePicked(g){
-  const ids=new Set(ngPicked(g).filter(n=>!['in','out'].includes(n.type)).map(n=>n.id));
-  for(const f of g.nodes)if(ids.has(f.id)&&f.type==='frame')for(const kid of ngFrameKids(g,f))if(!['in','out'].includes(kid.type))ids.add(kid.id);
+  const ids=new Set(ngPicked(g).filter(n=>n.type!=='out').map(n=>n.id));
+  for(const f of g.nodes)if(ids.has(f.id)&&f.type==='frame')for(const kid of ngFrameKids(g,f))if(kid.type!=='out')ids.add(kid.id);
   const nodes=structuredClone(g.nodes.filter(n=>ids.has(n.id)));
   ngEachWire(nodes,(n,map,key,ref)=>{if(!ids.has(ngRef(ref)[0]))delete map[key]});
-  const used=new Set(nodes.filter(n=>n.type==='inputs').flatMap(n=>n.onlyInput?[n.onlyInput]:g.inputs.map(i=>i.id)));
+  const used=new Set(nodes.filter(ngIsIo).flatMap(n=>n.onlyInput?[n.onlyInput]:g.inputs.map(i=>i.id)));
   return nodes.length?{graph:g.id,nodes,inputs:structuredClone(g.inputs.filter(i=>used.has(i.id)))}:null;
 }
 function ngPutNodes(g,take,dx=0,dy=0){
@@ -147,7 +147,7 @@ function ngPutNodes(g,take,dx=0,dy=0){
   ngEachWire(out,(n,map,key,ref)=>{
     const [id,s]=ngRef(ref),to=ids.get(id),from=take.nodes.find(o=>o.id===id);
     if(!to){delete map[key];return}
-    map[key]=s==='out'?to:to+':'+(from.type==='inputs'&&ports.get(s)||s);
+    map[key]=s==='out'?to:to+':'+(ngIsIo(from)&&ports.get(s)||s);
   });
   g.nodes=[...out.filter(n=>n.type==='frame'),...g.nodes,...out.filter(n=>n.type!=='frame')];
   return out;
@@ -163,11 +163,13 @@ function ngPaste(){
   const x=Math.min(...ngClip.nodes.map(n=>n.x)),y=Math.min(...ngClip.nodes.map(n=>n.y));
   ngPlace(g,{label:'paste nodes',create:(draft,at)=>ngPutNodes(draft,ngClip,at[0]-24-x,at[1]-14-y)});
 }
-// X: delete and join what is left of the chain (Magnus). Input and Output stay
+// X: delete and join what is left of the chain (Magnus). Output stays, and one Inputs node
 function ngDeletePicked(label='delete nodes'){
   if(!ngSel.size)return;
   ngEdit(label,g=>{
-    const gone=new Set(ngPicked(g).filter(n=>n.type!=='out'&&!(n.type==='in'&&!n.onlyInput)).map(n=>n.id));
+    const list=ngPicked(g).filter(n=>n.type!=='out'),io=g.nodes.filter(ngIsIo);
+    const last=io.every(n=>list.includes(n))&&(io.find(n=>!ngTidyInputs(n))||io[0]);
+    const gone=new Set(list.filter(n=>n!==last).map(n=>n.id));
     for(const id of gone)ngDetach(g,ngNode(g,id));
     g.nodes=g.nodes.filter(n=>!gone.has(n.id));ngSel.clear();
   });
@@ -204,7 +206,7 @@ function ngSameParam(old,p){
 }
 function ngSwapSearch(){
   const g=ngTarget()?.g;if(!g||ngDragging)return;
-  const can=n=>!['in','out','inputs','frame','reroute'].includes(n.type);
+  const can=n=>!['in','out','frame','reroute'].includes(n.type);
   if(!ngPicked(g).some(can))return toast('Select a node to swap');
   const items=[],add=(name,caption,icon,type,child)=>items.push({kind:'command',id:'nodes.swap.'+(child?.id||type),name,caption,aliases:EFFECTS[type]?.aliases||[type],
     icon:cmdIcon(icon)||'',run:()=>{if(ngTarget()?.g===g)ngEdit('swap node',g2=>{for(const n of ngPicked(g2).filter(can))ngSwap(g2,n,type,child)})}});
@@ -215,7 +217,7 @@ function ngSwapSearch(){
 // ---------- an empty group from Shift+A: an image straight through, ready to fill ----------
 function ngEmptyGroup(){
   const child={id:'g'+(++ngN),name:ngFreeName('Group'),outputs:[],nodes:[],inputs:[],nN:0,iN:0};
-  const io=ngNewNode(child,'inputs',0,0),out=ngNewNode(child,'out',416,0);
+  const io=ngNewNode(child,'in',0,0),out=ngNewNode(child,'out',416,0);
   const input=ngNewInput(child,{name:'Image',type:'layer',p:{id:'layer',type:'layer'},def:null,mode:'comp'});
   out.inp[ngOutputAdd(child).id]=io.id+':'+input.id;
   NG.push(child);

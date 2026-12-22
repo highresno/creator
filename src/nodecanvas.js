@@ -163,8 +163,8 @@ function ngRerouteAt(graph,link,point){
   ngSel.add(node.id);
 }
 
-// Inputs nodes are views over shared graph.inputs. Hidden outlets are local
-// to each view. A connected outlet stays visible even after undo or relinking.
+// There is ONE Inputs node, placed as often as you like (Magnus): the layer's picture and every input. What a copy hides is
+// its own: compact = only what is linked, onlyInput = also that input ('src' = the picture). A connected outlet stays visible even after undo or relinking.
 function ngVisibleInputs(graph,node){
   const connected=new Set();
   for(const target of graph.nodes){
@@ -176,8 +176,12 @@ function ngVisibleInputs(graph,node){
   return graph.inputs.filter(input=>connected.has(input.id)||
     (!node.compact && (!node.onlyInput||input.id===node.onlyInput)));
 }
+// the picture on the header. A group has none: its pictures are inputs
+function ngPicShown(graph,node){
+  return !graph.outputs&&(!ngTidyInputs(node)||node.onlyInput==='src'||graph.nodes.some(n=>ngRefs(n).includes(node.id)));
+}
 function ngInputView(graph,input,x,y){
-  const node=ngNewNode(graph,'inputs',x,y);
+  const node=ngNewNode(graph,'in',x,y);
   if(input)node.onlyInput=input.id;
   ngSel=new Set([node.id]);
   return node;
@@ -188,7 +192,7 @@ function ngInputMenu(node){
   return [
     {label:'Duplicate Inputs',action:()=>ngEdit('duplicate inputs',graph=>{
       const copy=ngInputView(graph,null,node.x+ngWOf(node)+48,node.y);
-      if(node.onlyInput)copy.onlyInput=node.onlyInput;
+      for(const key of ['onlyInput','compact'])if(node[key])copy[key]=node[key];
     })},
     {label:ngTidyInputs(node)?'Show all inputs':'Hide unused inputs',
       action:()=>ngEdit('change visible inputs',()=>ngTidyInputsSet(node,!ngTidyInputs(node)))}

@@ -1,5 +1,5 @@
 // ---------- Effect Nodes tools (Magnus 2026-12-21, grill "Improve Effect Nodes from Encoder", borrowed from his Encoder) ----------
-// Node types Inputs, Math, Reroute, Frame; drop a node on a noodle = it goes in (the noodle lights up); inserting pushes what
+// Node types Math, Reroute, Frame; drop a node on a noodle = it goes in (the noodle lights up); inserting pushes what
 // comes after to the right so nothing overlaps; Arrange nodes tidies the whole graph; X joins the chain around what it
 // deletes; Pull out of chain takes a node out without deleting it; frames; reroutes; Ctrl+right drag cuts links and
 // Shift+right drag puts reroutes on the links it crosses (approved keys); the graph picker at the top of the Nodes panel
@@ -7,11 +7,11 @@
 var svgNS='http://www.w3.org/2000/svg';
 // ---------- node types ----------
 var NG_MATH_OPS=['add','subtract','multiply','divide','power','logarithm','sqrt','absolute','exponent','minimum','maximum','less_than','greater_than','sign','round','floor','ceil','fraction','modulo','snap','sine','cosine','tangent'];
-var ngMNum=(id,def)=>({id,type:'number',unit:'',default:def,min:-10000,lo:0,softMax:1,hardMax:10000,curve:'linear',step:0.001,drag:0.004,snap:0.05,decimals:3,ruler:false});
+var ngMNum=(id,def)=>({id,type:'number',unit:'',default:def,min:-10000,lo:0,softMax:1,hardMax:10000,curve:'linear',step:0.001,drag:0.004,snap:0.05,decimals:3,ruler:false,free:true}); // free: a number from a link is not held to the range
 var NG_MATH_PARAMS=[{id:'math_op',type:'enum',default:'add',options:NG_MATH_OPS},ngMNum('math_a',0.5),ngMNum('math_b',0.5),{id:'math_clamp',type:'bool',default:false}];
 Object.assign(NODE_TYPES,{
-  inputs:{label:'Inputs',ins:[],out:false,icon:'nodes.add_inputs'},
-  math:{label:'Math',ins:['in'],out:true,params:()=>NG_MATH_PARAMS,inLabel:{in:'Image'},icon:'nodes.add_math'},
+  math:{label:'Math',ins:['in'],out:true,params:()=>NG_MATH_PARAMS,inLabel:{in:'Image'},icon:'nodes.add_math',kind:(g,n)=>n.inp.in?'image':'value:number',
+    value:v=>ngMathVal(v('math_op'),v('math_a'),v('math_b'),v('math_clamp'))},
   reroute:{label:'Reroute',ins:['in'],out:true},
   frame:{label:'Frame',ins:[],out:false},
 });
@@ -29,9 +29,9 @@ FX_FS.ng_math=`uniform sampler2D u_t;uniform sampler2D u_bt;uniform vec2 u_on;un
     if(u_op==9)return min(a,b);if(u_op==10)return max(a,b);if(u_op==11)return a<b?1.:0.;if(u_op==12)return a>b?1.:0.;if(u_op==13)return sign(a);
     if(u_op==14)return floor(a+.5);if(u_op==15)return floor(a);if(u_op==16)return ceil(a);if(u_op==17)return fract(a);if(u_op==18)return b!=0.?a-b*trunc(a/b):0.;
     if(u_op==19)return b!=0.?floor(a/b)*b:a;if(u_op==20)return sin(a);if(u_op==21)return cos(a);return tan(a);}
-  vec3 dv(vec4 c){return c.a>0.?toSrgb(clamp(c.rgb/c.a,0.,1.)):vec3(0);}
+  vec3 dv(vec4 c){return c.a>0.?toSrgb(c.rgb/c.a):vec3(0);}
   void main(){vec4 A=texture(u_t,uv),B=texture(u_bt,uv);vec3 d=u_on.x>.5?dv(A):vec3(u_a),b=u_on.y>.5?dv(B):vec3(u_b);float al=u_on.x>.5?A.a:B.a;
-    vec3 r=vec3(m(d.r,b.r),m(d.g,b.g),m(d.b,b.b));if(u_c==1)r=clamp(r,0.,1.);o=vec4(toLin(max(r,0.))*al,al);}`;
+    vec3 r=vec3(m(d.r,b.r),m(d.g,b.g),m(d.b,b.b));if(u_c==1)r=clamp(r,0.,1.);o=vec4(toLin(r)*al,al);}`;
 NODE_TYPES.math.draw=c=>{const image=c.img('in'),A=image?{t:image,v:0,k:c.rev(image)}:c.px('math_a'),B=c.px('math_b'),any=A.t||B.t;
   const op=c.val('math_op'),clip=c.val('math_clamp')?1:0;
   return any&&c.keep([op,clip,A.k,B.k],d=>pass('ng_math',d,{u_t:(A.t||any).tex,u_bt:(B.t||any).tex,u_on:[A.t?1:0,B.t?1:0],u_op:{i:Math.max(0,NG_MATH_OPS.indexOf(op))},u_a:A.v,u_b:B.v,u_c:{i:clip}}))};
@@ -67,7 +67,7 @@ function renderLayerEffects(zoom){
     if(cyclic.has(layer)){
       layer.fxOut=null;
       layer.fxKey='';
-    }else runEffects(layer,zoom);
+    }else{runEffects(layer,zoom);if(oldKey!==layer.fxKey)ngGrowAgain(layer,zoom)}
     if(oldKey!==layer.fxKey || !fxRevisions.has(layer))fxRevisions.set(layer,++renderRevision);
     done.add(layer);
   }
@@ -118,7 +118,7 @@ var ngRefs=n=>[...Object.values(n.inp||{}),...Object.values(n.vin||{})];
 var ngConsumers=(g,id)=>g.nodes.filter(o=>ngRefs(o).some(r=>ngRef(r)[0]===id));
 function ngDownstream(g,n){const out=new Set(),q=[n.id];while(q.length){const id=q.pop();for(const o of ngConsumers(g,id))if(!out.has(o)&&o!==n){out.add(o);q.push(o.id)}}return out}
 // a node can go into a noodle when it is free (no links yet) and can take what flows in it
-function ngCanInsert(g,n){if(!n||['in','out','inputs','frame'].includes(n.type))return false;if(ngRefs(n).length||ngConsumers(g,n.id).length)return false;
+function ngCanInsert(g,n){if(!n||['in','out','frame'].includes(n.type))return false;if(ngRefs(n).length||ngConsumers(g,n.id).length)return false;
   if(n.group)return ngOutsOf(ngById(n.group)).some(o=>ngGroupRoute(n,o.kind));
   return n.type==='reroute'||n.type==='math'||!!(NODE_TYPES[n.type].ins.length&&NODE_TYPES[n.type].out)}
 function ngFits(g,n,L2){const k=ngOutKind(g,L2.from);if(n.group)return !!ngGroupRoute(n,k);if(n.type==='reroute')return true;if(k==='image'||(k==='any'&&L2.kind==='in'))return NODE_TYPES[n.type].ins.length>0;return !!NODE_TYPES[n.type].numKey&&(k==='value:number'||k==='any')}
@@ -275,7 +275,7 @@ var ngCmd=(id,name,aliases,run)=>COMMANDS.push({id,name,aliases:[...aliases,'nod
 ngCmd('nodes.add_math','Add Math node',['math','add','subtract','multiply','divide','power','calculate','operation','value'],()=>{ngSelPrev=new Set(ngSel);ngAddNode('math')});
 ngCmd('nodes.add_reroute','Add Reroute',['reroute','route','dot','knot','elbow'],()=>{ngSelPrev=new Set();ngAddNode('reroute')});
 ngCmd('nodes.add_frame','Add Frame',['frame','box','organize','comment','group'],ngAddFrame);
-ngCmd('nodes.add_inputs','Add Inputs node',['inputs','input','group input','exposed','expose'],()=>{ngSelPrev=new Set();ngAddNode('inputs')});
+ngCmd('nodes.add_inputs','Add Inputs node',['inputs','input','group input','exposed','expose'],()=>{ngSelPrev=new Set();ngAddNode('in')});
 ngCmd('nodes.add_layer_input','Add layer input',['layer','matte','track matte','image input','input'],()=>ngEdit('layer input',g=>{ngInputsNode(g,g.nodes.find(n=>n.type==='in'));ngNewInput(g,{name:'Layer',type:'layer',p:{id:'layer',type:'layer'},def:null,mode:'comp'})}));
 ngCmd('nodes.arrange','Arrange nodes',['arrange','align','tidy','clean up','layout','auto','straighten','organize'],ngArrange);
 ngCmd('nodes.pull_out','Pull out of chain',['pull','detach','extract','disconnect','remove from chain','take out'],ngPullOut);
