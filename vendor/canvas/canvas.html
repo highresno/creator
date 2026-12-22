@@ -117,9 +117,23 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .prow:last-child{border-bottom-color:transparent}
 .pbool{display:flex;justify-content:flex-end}
 .pair{display:flex;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
-.pair:not(.linked){gap:calc(var(--control-h) + 4px)} /* the room of a link toggle, so the boxes of every pair line up */
 .kf{width:20px;height:20px;display:grid;place-items:center;color:var(--text-muted);opacity:.35;border-radius:var(--radius-key)}
 .kf:hover,.prow:hover .kf{opacity:.9}
+/* value columns (Magnus): in a block with two-number rows every row shares name / box / link / box, so the boxes line up at any width.
+   Too narrow: the boxes get narrower together, then the name is cut, never a digit. The block says how much room it has: --val-room */
+:has(>.prow>.pair){--val-c:clamp(0px,(var(--val-room,100cqw) - var(--val-rest)) / 2,var(--val-w));
+  display:grid;align-content:start;
+  grid-template-columns:minmax(0,1fr) minmax(min-content,var(--val-c)) clamp(var(--val-link-min),var(--val-room,100cqw) - var(--val-link-from),var(--val-link)) minmax(min-content,calc(var(--val-c) + var(--space-2)))}
+:has(>.prow>.pair)>*{grid-column:1/-1}
+:has(>.prow>.pair)>.prow:has(>.pair,>.nf.plain){grid-template-columns:subgrid;column-gap:0}
+:has(>.prow>.pair)>.prow:has(>.pair,>.nf.plain)>.plabel{margin-right:var(--space-2)}
+.prow>.pair{grid-column:2/-1;display:grid;grid-template-columns:subgrid;column-gap:0}
+.prow>.pair>*{grid-row:1}
+.prow>.pair>:first-child{grid-column:1}
+.prow>.pair>:last-child{grid-column:3}
+.prow>.pair>.slink{grid-column:2;justify-self:center;width:min(100%,var(--control-h))}
+:has(>.prow>.pair)>.prow>.nf.plain{grid-column:4;width:auto;min-width:0;margin-left:0}
+.plabel>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .kf .i{width:12px;height:12px}
 .kf.off{visibility:hidden}
 .kf.anim{color:var(--key);opacity:.8}
@@ -134,7 +148,7 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .plabel .pin .i{width:12px;height:12px}
 /* no 'changed from default' marking (Magnus): labels stay muted, no dot */
 .plabel .dot{display:none}
-.slink{width:var(--control-h);height:var(--control-h);display:grid;place-items:center;border:0;background:none;color:var(--text-muted);border-radius:var(--radius-key);cursor:pointer;flex:none}
+.slink{width:var(--control-h);height:var(--control-h);padding:0;display:grid;place-items:center;border:0;background:none;color:var(--text-muted);border-radius:var(--radius-key);cursor:pointer;flex:none}
 .slink:hover{background:var(--surface-overlay);color:var(--text)}
 .slink.on{color:var(--accent)} /* linked = accent (Magnus) */
 .slink .i{width:14px;height:14px}
@@ -150,7 +164,7 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
   transition:background-color var(--duration-micro) var(--easing-out),border-color var(--duration-micro) var(--easing-out)}
 .nf:hover{background-color:var(--surface-overlay)}
 .nf.plain{background:var(--surface-raised);align-items:center;padding-top:0;width:max-content;min-width:var(--val-w);max-width:100%;flex:0 0 auto;margin-left:auto} /* a number field: the timeline's value box, at the right; it grows for a long number */
-.pair .nf.plain{margin-left:0;width:auto;min-width:min-content;flex:0 1 var(--val-w)} /* a narrow node or panel: the boxes give way first, never the digits */
+.pair .nf.plain{margin-left:0;width:auto;min-width:min-content}
 .nf:where(.plain):hover{background-color:var(--surface-overlay)}
 .nf.plain .fill{display:none}
 .nf .fill{position:absolute;left:calc(var(--space-1) + (100% - 10px) * var(--v,0));bottom:2px;height:9px;width:2px;background:var(--accent);pointer-events:none} /* 10px = both sides + its own width: it covers the tick of its value from end to end */
@@ -1414,13 +1428,6 @@ const BLEND_INDEX={normal:0,screen:1,add:2,multiply:3,lighten:4,darken:5,overlay
 function fxInit(){
   if(fxTri)return true;
   FLOAT=!!gl.getExtension('EXT_color_buffer_float');
-  const vs='#version 300 es\nin vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}';
-  for(const [k,src] of Object.entries(FX_FS)){
-    const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,FX_HEAD+src));
-    gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);
-    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
-    fxProg[k]={p,u:{}};
-  }
   fxTri=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   return true;
 }
@@ -1436,8 +1443,16 @@ function makeTarget(w,h,fmt8,mips){
 }
 const freeTarget=t=>{if(t){gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb)}};
 function target(key,w,h){let t=RT[key];if(t&&t.w===w&&t.h===h)return t;freeTarget(t);return RT[key]=makeTarget(w,h)}
+// a shader is built the first time it is used, so many effects do not slow the start
+function fxProgOf(name){
+  if(fxProg[name])return fxProg[name];
+  const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,'#version 300 es\nin vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}'));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,FX_HEAD+FX_FS[name]));
+  gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(name+': '+gl.getProgramInfoLog(p));
+  return fxProg[name]={p,u:{}};
+}
 function pass(name,dst,uni){
-  const pr=fxProg[name];gl.useProgram(pr.p);
+  const pr=fxProgOf(name);gl.useProgram(pr.p);
   gl.bindFramebuffer(gl.FRAMEBUFFER,dst.fb);gl.viewport(0,0,dst.w,dst.h);
   let unit=0;
   for(const [k,v] of Object.entries(uni)){

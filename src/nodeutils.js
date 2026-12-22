@@ -25,10 +25,10 @@ const NG_HSV_GL=`vec3 rgb2hsv(vec3 c){float v=max(c.r,max(c.g,c.b)),d=v-min(c.r,
     if(d>0.)h=v==c.r?mod((c.g-c.b)/d+6.,6.):v==c.g?(c.b-c.r)/d+2.:(c.r-c.g)/d+4.;return vec3(h/6.,v>0.?d/v:0.,v);}
   vec3 hsv2rgb(vec3 c){vec3 k=mod(vec3(5,3,1)+c.x*6.,6.);return c.z-c.z*c.y*max(vec3(0),min(min(k,4.-k),vec3(1)));}\n`;
 FX_FS.ng_split='uniform sampler2D u_t;uniform int u_ch;uniform int u_hsv;'+NG_DISP+NG_HSV_GL+
-  'void main(){vec4 c=disp(texture(u_t,uv));vec3 v=u_hsv==1?rgb2hsv(c.rgb):c.rgb;o=vec4(toLin(vec3(v[u_ch]))*c.a,c.a);}';
-FX_FS.ng_join='uniform sampler2D u_x;uniform sampler2D u_y;uniform sampler2D u_z;uniform vec4 u_c;uniform vec4 u_on;uniform int u_hsv;'+NG_DISP+NG_HSV_GL+
+  'void main(){vec4 c=disp(texture(u_t,uv));vec3 v=u_hsv==1?rgb2hsv(c.rgb):c.rgb;if(u_ch==3){o=vec4(toLin(vec3(c.a)),1);return;}o=vec4(toLin(vec3(v[u_ch]))*c.a,c.a);}';
+FX_FS.ng_join='uniform sampler2D u_x;uniform sampler2D u_y;uniform sampler2D u_z;uniform vec4 u_c;uniform vec4 u_on;uniform int u_hsv;uniform sampler2D u_w;'+NG_DISP+NG_HSV_GL+
   `void main(){vec4 x=texture(u_x,uv),y=texture(u_y,uv),z=texture(u_z,uv);vec3 c=vec3(u_on.x>.5?lum(x):u_c.x,u_on.y>.5?lum(y):u_c.y,u_on.z>.5?lum(z):u_c.z);
-    float a=max(max(x.a*u_on.x,y.a*u_on.y),z.a*u_on.z);if(u_hsv==1)c=hsv2rgb(c);o=vec4(toLin(c)*a,a);}`;
+    float a=max(max(x.a*u_on.x,y.a*u_on.y),z.a*u_on.z);if(a==0.&&u_on.x+u_on.y+u_on.z==0.)a=1.;a=u_on.w>.5?clamp(lum(texture(u_w,uv)),0.,1.):a*clamp(u_c.w,0.,1.);if(u_hsv==1)c=hsv2rgb(c);o=vec4(toLin(c)*a,a);}`;
 // Perlin noise in three dimensions, layered (fractal), 0..1 around 0.5. The third dimension is Evolution
 // px = the variant whose five numbers may come from pictures (u_on), read inside the layer
 const NG_NOISE=px=>`uniform vec4 u_rect;uniform vec2 u_size;uniform vec4 u_n;uniform float u_seed;
@@ -61,18 +61,18 @@ Object.assign(NODE_TYPES,{
     draw:c=>{const A=c.px('cmp_a'),B=c.px('cmp_b'),op=c.val('cmp_op'),e=c.px('cmp_e',0.001),any=A.t||B.t||e.t;
       return any&&c.keep([op,e.k,A.k,B.k],d=>pass('ng_compare',d,{u_a:(A.t||any).tex,u_b:(B.t||any).tex,u_et:(e.t||any).tex,u_eon:e.t?1:0,u_v:[A.t?1:0,A.v,B.t?1:0,B.v],u_e:e.v,u_op:{i:NG_CMP.indexOf(op)}}))}},
   combine_color:{label:'Combine Color',ins:[],out:true,icon:'nodes.add_combine_color',
-    params:n=>[{id:'cc_mode',type:'enum',default:'rgb',options:['rgb','hsv']},...NG_CH.map((c,i)=>({...ngMNum('cc_'+c.id,0),min:0,hardMax:1,free:false,ngName:ngHsvOn(n||{values:{}})?NG_HSV[i]:c.name}))],
-    kind:()=>'value:color',
+    params:n=>[{id:'cc_mode',type:'enum',default:'rgb',options:['rgb','hsv']},...NG_CH.map((c,i)=>({...ngMNum('cc_'+c.id,0),min:0,hardMax:1,free:false,ngName:ngHsvOn(n||{values:{}})?NG_HSV[i]:c.name})),{...ngMNum('cc_a',1),min:0,hardMax:1,free:false}],
+    kind:()=>'value:color',off:n=>['cc_r','cc_g','cc_b','cc_a'].some(p=>n.vin[p])?[]:['cc_a'], // a plain colour has no alpha
     value:v=>{const c=['cc_r','cc_g','cc_b'].map(p=>+v(p)||0);return fxcToHex(ngHsvOn(null,v('cc_mode'))?ngHsvRgb(c):c)},
-    draw:c=>{const p=['cc_r','cc_g','cc_b'].map(k=>c.px(k)),any=p.find(x=>x.t),hsv=ngHsvOn(null,c.val('cc_mode'))?1:0;
-      return any&&c.keep([hsv,...p.map(x=>x.k)],d=>pass('ng_join',d,{u_x:(p[0].t||any.t).tex,u_y:(p[1].t||any.t).tex,u_z:(p[2].t||any.t).tex,u_c:[...p.map(x=>x.v),0],u_on:[...p.map(x=>x.t?1:0),0],u_hsv:{i:hsv}}))}},
+    draw:c=>{const p=['cc_r','cc_g','cc_b','cc_a'].map(k=>c.px(k)),any=p.find(x=>x.t),hsv=ngHsvOn(null,c.val('cc_mode'))?1:0;
+      return any&&c.keep([hsv,...p.map(x=>x.k)],d=>pass('ng_join',d,{u_x:(p[0].t||any.t).tex,u_y:(p[1].t||any.t).tex,u_z:(p[2].t||any.t).tex,u_w:(p[3].t||any.t).tex,u_c:p.map(x=>x.v),u_on:p.map(x=>x.t?1:0),u_hsv:{i:hsv}}))}},
   separate_color:{label:'Separate Color',ins:['in'],inLabel:{in:'Image'},out:false,icon:'nodes.add_separate_color',
-    outs:n=>NG_CH.map((c,i)=>({id:c.id,name:ngHsvOn(n)?NG_HSV[i]:c.name})),
+    outs:n=>[...NG_CH.map((c,i)=>({id:c.id,name:ngHsvOn(n)?NG_HSV[i]:c.name})),{id:'a',name:'Alpha'}],
     params:()=>[{id:'cc_mode',type:'enum',default:'rgb',options:['rgb','hsv']},ngColor('color_v','#FFFFFF')], // tokens-ok: content colour
     kind:(g,n)=>n.inp?.in?'image':'value:number',off:n=>n.inp.in?['color_v']:[],
-    value:(v,s)=>{const c=fxcHex(v('color_v')),i=NG_CH.findIndex(x=>x.id===s);return (ngHsvOn(null,v('cc_mode'))?ngRgbHsv(c):c)[Math.max(0,i)]},
+    value:(v,s)=>{if(s==='a')return 1;const c=fxcHex(v('color_v')),i=NG_CH.findIndex(x=>x.id===s);return (ngHsvOn(null,v('cc_mode'))?ngRgbHsv(c):c)[Math.max(0,i)]},
     draw:c=>{const A=c.img('in'),hsv=ngHsvOn(null,c.val('cc_mode'))?1:0;
-      return A&&c.keep([hsv,c.rev(A)],d=>pass('ng_split',d,{u_t:A.tex,u_ch:{i:Math.max(0,NG_CH.findIndex(x=>x.id===c.sock))},u_hsv:{i:hsv}}))}},
+      return A&&c.keep([hsv,c.rev(A)],d=>pass('ng_split',d,{u_t:A.tex,u_ch:{i:c.sock==='a'?3:Math.max(0,NG_CH.findIndex(x=>x.id===c.sock))},u_hsv:{i:hsv}}))}},
   scene_time:{label:'Scene Time',ins:[],out:false,icon:'nodes.add_scene_time',outs:()=>[{id:'sec',name:'Seconds'},{id:'frame',name:'Frame'}],
     kind:()=>'value:number',value:(v,s)=>s==='frame'?Math.floor(T):T/comp.fps},
   noise:{label:'Noise',ins:[],out:true,icon:'nodes.add_noise',
@@ -90,7 +90,7 @@ Object.assign(NODE_TYPES,{
 NODE_TYPES.math.numKey='math_a';
 NODE_TYPES.math.off=n=>n.inp.in?['math_a']:[];
 Object.assign(LABELS,{'param.value':'Value','param.mr_value':'Value','param.color_v':'Color','param.sw_on':'Switch','param.sw_a':'Off','param.sw_b':'On',
-  'param.cmp_op':'Operation','param.cmp_a':'A','param.cmp_b':'B','param.cmp_e':'Epsilon','param.cc_mode':'Mode','param.cc_r':'Red','param.cc_g':'Green','param.cc_b':'Blue','enum.cc_mode.rgb':'RGB','enum.cc_mode.hsv':'HSV',
+  'param.cmp_op':'Operation','param.cmp_a':'A','param.cmp_b':'B','param.cmp_e':'Epsilon','param.cc_mode':'Mode','param.cc_r':'Red','param.cc_g':'Green','param.cc_b':'Blue','param.cc_a':'Alpha','enum.cc_mode.rgb':'RGB','enum.cc_mode.hsv':'HSV',
   'param.noise_scale':'Scale','param.noise_detail':'Detail','param.noise_rough':'Roughness','param.noise_w':'Evolution','param.noise_seed':'Seed',
   'enum.cmp_op.less_than':'Less than','enum.cmp_op.less_equal':'Less or equal','enum.cmp_op.greater_than':'Greater than','enum.cmp_op.greater_equal':'Greater or equal','enum.cmp_op.equal':'Equal','enum.cmp_op.not_equal':'Not equal'});
 var NG_ALIASES={value:['number','float','constant'],color:['colour','rgb','solid'],switch:['if','choose','on','off','toggle'],compare:['greater','less','equal','threshold','condition'],
