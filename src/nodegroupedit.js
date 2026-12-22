@@ -21,7 +21,7 @@ function ngInsertIntoGroup(){
   const outside=[];ngEachWire(g.nodes,(n,map,key,ref)=>{if(!all.has(n)&&inside.has(ngRefNode(g,ref))&&!outside.includes(ref))outside.push(ref)});
   const used=id=>g.nodes.some(n=>!all.has(n)&&ngRefs(n).includes(inst.id+':'+id));
   const freeOut=sole?ngOutsOf(child).filter(o=>!used(o.id)):[];
-  if(!child.outputs&&outside.length>freeOut.length)return toast('Effect Nodes has one output');
+  if(!child.outputs&&outside.length>freeOut.length)return toast('Nodes has one output');
   ngEdit('insert into group',()=>{
     const body=child.nodes.filter(n=>!ngIsIo(n)&&n.type!=='out'),box=body.length?ngBox(body):{x:0,y:0,r:0};
     const {copies,has,map:to}=ngCopyInto(child,members);
@@ -111,7 +111,7 @@ function ngSeparate(){
   });
   if(ngPath.length){ngLeave();if(back)ngSel=new Set(back.ids);ngDraw(true)}
 }
-// ---------- the library: groups and Effect Nodes kept in the app, for every project ----------
+// ---------- the library: groups and Nodes kept in the app, for every project ----------
 // An entry = {id, name, graphs}: the graph first, then the groups inside it. A graph remembers its entry (g.lib), so saving
 // it again updates the entry. Adding one copies it into the project; what the project then does to it stays in the project.
 var NG_LIB_KEY='create.proto.nodes.library.v1';
@@ -143,7 +143,7 @@ function ngLibraryDrop(e){
 }
 function ngLibraryRemove(){
   const list=ngLibrary();if(!list.length)return toast('The library is empty');
-  ngListSearch(list.map(e=>({kind:'command',id:'nodes.library.'+e.id,name:e.name,caption:e.graphs[0].outputs?'Group':'Effect Nodes',aliases:[],icon:cmdIcon('nodes.group')||'',
+  ngListSearch(list.map(e=>({kind:'command',id:'nodes.library.'+e.id,name:e.name,caption:e.graphs[0].outputs?'Group':'Nodes',aliases:[],icon:cmdIcon('nodes.group')||'',
     run:()=>ngLibraryDrop(e)})),'Remove from library');
 }
 ngCmd('nodes.insert_group','Insert into group',['insert','add','move','group','into'],ngInsertIntoGroup);

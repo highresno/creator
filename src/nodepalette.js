@@ -42,7 +42,7 @@ function ngAddSearch(event,context){
     const sinks=from?inputs.filter(i=>ngKindFit(source,i.kind)):[null];
     const outs=wanted?ports.filter(p=>ngKindFit(p.kind,wanted)):[null];
     for(const sink of sinks)for(const output of outs){
-      const desc=[child?(child.outputs?'Group':'Effect Nodes'):'Node',sink?.label||output?.name].filter(Boolean).join(' · ');
+      const desc=[child?(child.outputs?'Group':'Nodes'):'Node',sink?.label||output?.name].filter(Boolean).join(' · ');
       item(name,desc,(draft,[px,py])=>{
         const x=px-24,y=py-14;
         const n=child?ngGroupNode(draft,child,x,y):ngNewNode(draft,type,x,y);

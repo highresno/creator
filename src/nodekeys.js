@@ -36,7 +36,7 @@ function ngKeysTouch(graph,before){
       else if(!autoKeyOn)keyNoteAdd(h,k)}}}
 // the graphs an effect draws: its own, then the groups inside it, each once
 function ngGraphsOf(e){const out=new Set(),go=g=>{if(!g||out.has(g))return;out.add(g);for(const n of g.nodes)if(n.group)go(ngById(n.group))};go(ngOf(e));return [...out]}
-// the timeline rows of an Effect Nodes effect: every keyed value in its graphs
+// the timeline rows of a Nodes effect: every keyed value in its graphs
 function ngKeyRows(e){if(e.effect!=='effect_nodes')return [];const out=[];
   for(const g of ngGraphsOf(e))for(const n of g.nodes)if(n.keys)for(const p of nodeParams(n))if(n.keys[p.id]?.length){const id=ngKeyId(g,n,p.id);KLABEL[id]=p.ngName||lbl('param.'+p.id);out.push(id)}
   return out}
@@ -44,7 +44,7 @@ function ngKeyRow(g){const [h,k]=ngKeyOwn(null,g),at=ngKeyAddr(h.ng,k),p=at&&nod
 var ngKeyUsers=id=>layers.filter(L=>(L.effects||[]).some(e=>e.effect==='effect_nodes'&&ngGraphsOf(e).some(g=>g.id===id)));
 // the mark on a row whose keys are shared
 function ngKeyMark(g){const [h]=ngKeyOwn(null,g),r=ngKeyRow(g),n=ngKeyUsers(h.ng).length,m=el('span','tl-ico tl-ng');m.innerHTML=cmdIcon('effect.effect_nodes');
-  m.dataset.tip=(r?ngSpec(r.n).label+' · '+KLABEL[g]:'Value')+' in '+(ngById(h.ng)?.name||'Effect Nodes')+', shared by '+n+(n===1?' layer':' layers');return m}
+  m.dataset.tip=(r?ngSpec(r.n).label+' · '+KLABEL[g]:'Value')+' in '+(ngById(h.ng)?.name||'Nodes')+', shared by '+n+(n===1?' layer':' layers');return m}
 // the value field on the row: the same value as on the node
 function ngKeyFields(id){const r=ngKeyRow(id);if(!r)return [];const {g,n,p,pid}=r;let from=null;
   const ctx={p:{...p,field:true},label:KLABEL[id],kg:id,get:()=>ngVal(null,n,pid,g)??p.default,base:()=>p.default,

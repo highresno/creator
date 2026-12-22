@@ -12,7 +12,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Ctrl+Z / Ctrl+Shift+Z follow the order things were done in, across every panel and comp. The pointer's panel does not matter. `src/history.js` (`AppHistory`) is the ONLY history: never keep an own undo stack, never listen for Ctrl+Z.
 - Everything that changes the project is a step. Record it with what fits, after the change:
   - layers in the comp: `pushUndo`, `pushMulti`, or `pushStruct` when layers or tracks come and go
-  - Effect Nodes: `ngEdit(label, fn)` (any graph, also graphs added or removed), `ngLib` for a new or deleted graph
+  - Nodes: `ngEdit(label, fn)` (any graph, also graphs added or removed), `ngLib` for a new or deleted graph
   - Media Browser: `doit(label, fn)` in vendor/media-browser/src.html
   - anything else: `AppHistory.push({label, run(k)})`; `k==='from'` undoes, `k==='to'` redoes
 - One action = one step: wrap several records in `AppHistory.group(label, fn)`. One drag = one step. A cancelled action (right-click, Esc) or one that changed nothing leaves none.
@@ -50,7 +50,7 @@ Nothing in the UI may look usable and then do nothing. `src/cmdneeds.js` is the 
 - Test: `tests/wneeds.js [scene ...]` runs EVERY command in 21 projects (empty, unselected, selected, locked, graph ...). A white one must change something, a grey one must change nothing. New commands are covered by themselves; a new kind of state gets a scene.
 
 ## Values: one component (rule for every agent)
-Every value field, in Properties, the timeline value rows and Effect Nodes, is built by `valueFields(ctxs, o)` in
+Every value field, in Properties, the timeline value rows and Nodes, is built by `valueFields(ctxs, o)` in
 vendor/canvas/canvas.html (makeRow uses it for Properties and Nodes; tlValFields uses it for the timeline). It owns the
 controls, pairs and their units rule, the link toggle (`XF_LINK` by key group), drivers, expressions, hover + Backspace reset
 and the right-click value menu. Transform values (Blend, Opacity, Anchor, Position, Scale, Rotation, Volume) are defined ONCE in
@@ -100,23 +100,23 @@ Test: `tests/wtlsearch.js`.
 - Right-click or Esc puts everything back; other keys do nothing during the drag. One drag = one undo step. Lists scroll near their edges. Picked rows travel together (`moved`).
 - A fixed row is simply not in `items()`: it can't be dragged and nothing lands above it (Layer, Transform, Text).
 - `sortApply(list, keyOf, order)` puts the new order back; `out` = a second drop place (an input dropped on the node canvas).
-- Used by: effects in Properties, effect rows and tracks in the timeline, Effect Nodes inputs. Speed = token `--sort-ms`. Test: `tests/wsort.js`.
+- Used by: effects in Properties, effect rows and tracks in the timeline, Nodes inputs. Speed = token `--sort-ms`. Test: `tests/wsort.js`.
 
 ## Effects (rule for every agent)
 
 - No presets. Search lists only effects that are built. Every effect: own params, then Mix (`amount`) + Blend from the shared shell.
 - Black = 0, white = 1 (display values) everywhere, like Blender, so image data can drive values in nodes.
-- Direct manipulation: click a graph / ramp to add a point / stop, drag it, drag it off to remove it; the picked one shows small typed fields. Plain numbers stay normal fields (keyable, exposable in Effect Nodes).
+- Direct manipulation: click a graph / ramp to add a point / stop, drag it, drag it off to remove it; the picked one shows small typed fields. Plain numbers stay normal fields (keyable, exposable in Nodes).
 - For a standard effect call `registerEffect(id, {params, aliases, version, category, render, grow, ...})` after installing its labels. This also registers its renderer, optional growth, node and search command. Add its icon to gen_cmdicons.js (requires @hugeicons/core-free-icons 4.5.0). New control types that need the whole row return `wide:true`.
-- Built: Gaussian Blur (canvas.html), Effect Nodes (effectnodes.js), Curves, Gradient Map, Map Range (fxcolor.js).
+- Built: Gaussian Blur (canvas.html), Nodes (effectnodes.js), Curves, Gradient Map, Map Range (fxcolor.js).
 
-## Effect Nodes (src/effectnodes.js, src/nodetools.js)
+## Nodes (src/effectnodes.js, src/nodetools.js)
 
 - Graph `g = {nodes, inputs}`. A link is a string: `'n3'` (node output) or `'n5:i2'` (socket `i2` of Inputs node `n5`). Image links in `n.inp`, value links in `n.vin[paramId]`.
 - Inputs: `g.inputs[] = {id, pid, name, type, p, def, mode}`. Every value row has a socket; drag it to empty board (or right-click > Expose) = new input. On the layer the value is `e.values[pid]`; untouched = `def`. Type `layer` = another layer as an image (`mode` comp | source).
 - Node types: Input, Output, effects, Blend, Inputs, Math (numbers, or per pixel when Image is linked), Reroute, Frame.
 - Drop a free node on a noodle = inserted (lit noodle), what follows moves right. X deletes and joins the chain. Commands: `nodes.arrange`, `nodes.pull_out`, `nodes.add_*`, `nodes.new_graph`, `nodes.duplicate_graph`, `nodes.pin`. Keys (approved): Ctrl+right drag = knife, Shift+right drag = reroutes.
-- Effect Nodes panel header: the graph picker (same component as in Properties); its New (and command nodes.new_graph) puts the new graph on every selected layer. No preview window in the panel (Magnus). UI says "Effect Nodes" for a graph; code keeps ng/graph ids (Output Nodes come later). Tests: `tests/wnodes3.js`, `tests/wnodes4.js`, `tests/wnodes5.js`.
+- Nodes panel header: the graph picker (same component as in Properties); its New (and command nodes.new_graph) puts the new graph on every selected layer. No preview window in the panel (Magnus). UI says "Nodes" for a graph; code keeps ng/graph ids (Output Nodes come later). Tests: `tests/wnodes3.js`, `tests/wnodes4.js`, `tests/wnodes5.js`.
 
 ### Like Geometry Nodes (src/nodeedit.js, test: `tests/wnodeedit.js`)
 
@@ -125,7 +125,7 @@ Test: `tests/wtlsearch.js`.
 - Double-click a group = enter, empty board inside a group = leave. A name still renames, a cable still gets a reroute.
 - `fold`, `tidy` and positions are layout only: they are left out of `ngKey`. Nodes from inside a group carry `_src` / `_in` (graph:node) when rendered, so solo works on both levels.
 - Everything placed with the pointer goes through `ngPlace(g,{create,ids,label})`. Lists at the pointer go through `ngListSearch`.
-- The graph picker in the panel head also lists groups (user count, delete when unused); the one in Properties lists only Effect Nodes.
+- The graph picker in the panel head also lists groups (user count, delete when unused); the one in Properties lists only Nodes.
 
 ### Utility nodes and kinds (src/nodeutils.js, test: `tests/wnodeutils.js`)
 
@@ -167,7 +167,7 @@ Test: `tests/wtlsearch.js`.
 
 ### In and out of groups, library (src/nodegroupedit.js, test: `tests/wnodegroupedit.js`)
 
-- A node's `group` can also be a whole Effect Nodes (no `outputs`). Its layer picture is then the image input `src`, its result the output `in`. Always read a group's outputs with `ngOutsOf(graph)`.
+- A node's `group` can also be a whole Nodes (no `outputs`). Its layer picture is then the image input `src`, its result the output `in`. Always read a group's outputs with `ngOutsOf(graph)`.
 - `ngInsertIntoGroup` (selected nodes into the selected group) and `ngSeparate` (out again, beside every use of the group) keep the picture. No keys: commands `nodes.insert_group`, `nodes.separate`.
 - Library = `localStorage['create.proto.nodes.library.v1']`: `[{id,name,graphs}]`, not part of the project or of undo. Commands `nodes.library_save` (again = update, by `g.lib`), `nodes.library_remove`. Entries show in Shift+A and in the graph picker with the word Library.
 

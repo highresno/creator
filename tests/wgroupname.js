@@ -1,4 +1,4 @@
-// Names on group nodes in Effect Nodes: double-click = rename in place for every use, hover + Backspace = original (src/rename.js).
+// Names on group nodes in Nodes: double-click = rename in place for every use, hover + Backspace = original (src/rename.js).
 const run=require('./_rename.js');
 run('groups',async({pg,sl,add,ok,ren,back})=>{await add(pg,'Overlay');const b=await pg.locator('.tl-bar').boundingBox();await pg.mouse.click(b.x+b.width-60,b.y+8);await sl(400);
   const cmd=async(q,x=600,y=300)=>{await pg.mouse.move(x,y);await pg.keyboard.press('Control+Space');await sl(300);await pg.keyboard.type(q);await sl(400);await pg.locator('.search .si').first().click();await sl(600)};

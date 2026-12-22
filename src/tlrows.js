@@ -1,4 +1,4 @@
-// ---------- which value rows a layer shows in the timeline (Magnus 2026-12-21, thread "Plan Effect Nodes and layer values") ----------
+// ---------- which value rows a layer shows in the timeline (Magnus 2026-12-21, thread "Pla Nodes and layer values") ----------
 // Every layer keeps its own set of open rows (view state, never saved, never undo):
 //   a value id (KORDER entry or 'fx.<uid>.<pid>')  = that value's row is open
 //   'grp:<id>'                                     = the group's header row shows (Shift+A on a whole group)
@@ -84,7 +84,7 @@ function tlSortBox(items){let v=0;const list=items(),r=names.getBoundingClientRe
     done(){if(v){tl.fit=false;tl.y0+=v/ry()}tlRender(true)}}}
 // the label of a value row: inside its group header only the value, alone "Effect · Value" for effect values
 // as parts, so every name in it can be renamed on its own: [text, [kind, id]]
-function tlRowParts(L,g,inG){if(g==='blend')return [[lbl('param.blend')]];/* the sound row is called Audio (Magnus 2026-12-22); its value is still Volume */if(g==='volume')return [[inG?'Volume':'Audio']];if(g.startsWith('ng.')){const r=ngKeyRow(g);return r?[[ngSpec(r.n).label],[KLABEL[g]]]:[]} // its mark says Effect Nodes
+function tlRowParts(L,g,inG){if(g==='blend')return [[lbl('param.blend')]];/* the sound row is called Audio (Magnus 2026-12-22); its value is still Volume */if(g==='volume')return [[inG?'Volume':'Audio']];if(g.startsWith('ng.')){const r=ngKeyRow(g);return r?[[ngSpec(r.n).label],[KLABEL[g]]]:[]} // its mark says Nodes
   if(!g.startsWith('fx.'))return [[KLABEL[g]]];const e=fxKInst(L,g),k=fxKG(g),G=e&&e.effect==='effect_nodes'&&ngOf(e),inp=G&&G.inputs.find(x=>x.pid===k.pid);
   return [...(!inG&&e?[[fxName(e),['fx',e.uid]]]:[]),[KLABEL[g],inp&&['input',G.id+'/'+inp.id]]]}
 function tlNameParts(box,L,parts){if(L)parts=[[L.name,['layer',L.uid]],...parts];

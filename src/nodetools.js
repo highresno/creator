@@ -1,4 +1,4 @@
-// ---------- Effect Nodes tools (Magnus 2026-12-21, grill "Improve Effect Nodes from Encoder", borrowed from his Encoder) ----------
+// ---------- Nodes tools (Magnus 2026-12-21, grill "Improve Nodes from Encoder", borrowed from his Encoder) ----------
 // Node types Math, Reroute, Frame; drop a node on a noodle = it goes in (the noodle lights up); inserting pushes what
 // comes after to the right so nothing overlaps; Arrange nodes tidies the whole graph; X joins the chain around what it
 // deletes; Pull out of chain takes a node out without deleting it; frames; reroutes; Ctrl+right drag cuts links and
@@ -250,19 +250,19 @@ function ngHeadPick(g){
   if(g.outputs){ngPin=g.id;ngSel.clear();ngHeadSig='';ngDraw(true);return} // a group opens by itself: the panel is pinned to it
   const e=ngSelectedEffect();
   if(ngPin)ngPin=g.id;
-  else if(e)pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);
+  else if(e)pChange('use Nodes',()=>{e.values.graph=g.id},true);
   else if(sel)return ngNewOnLayers(g);
   ngCur=g.id;ngHeadSig='';ngDraw(true);panelBuild();
 }
 // Fill a pending effect before appending another effect to the layer stack.
-function ngNewOnLayers(g){AppHistory.group('new Effect Nodes',()=>ngPutOnLayers(g||ngNew()))} // the graph and its use = one step
+function ngNewOnLayers(g){AppHistory.group('new Nodes',()=>ngPutOnLayers(g||ngNew()))} // the graph and its use = one step
 function ngPutOnLayers(g){
   const pending=ngSelectedEffect();
   if(!ngPin&&pending&&!ngOf(pending))return ngHeadPick(g);
   ngPath=[];
   const ls=(selSet&&selSet.size?[...selSet]:sel?[sel]:[]).filter(L=>L&&Array.isArray(L.effects));
   if(ls.length){const mods=[];let mine=null;for(const L of ls){const from={fx:JSON.stringify(L.effects)},inst=newInstance('effect_nodes');inst.values.graph=g.id;L.effects=[...L.effects,inst];mods.push({L,from,to:{fx:JSON.stringify(L.effects)}});if(L===sel)mine=inst}
-    pushMulti(mods,'new Effect Nodes');if(mine){P.selected=mine.uid;sel.fxExp=mine.uid}dirty=true;panelBuild();if(typeof tlRender==='function')tlRender(true)}
+    pushMulti(mods,'new Nodes');if(mine){P.selected=mine.uid;sel.fxExp=mine.uid}dirty=true;panelBuild();if(typeof tlRender==='function')tlRender(true)}
   if(ngPin)ngPin=g.id;ngCur=g.id;ngHeadSig='';ngDraw(true)}
 function ngPinToggle(){const t=ngTarget();ngPin=ngPin?null:t?t.g.id:null;ngHeadSig='';ngDraw(true)}
 (function ngPlaceHeader(){requestAnimationFrame(ngPlaceHeader);const a=ngHost.closest('.area'),head=a&&a.querySelector('.ahead'),hold=document.getElementById('hold');
@@ -281,8 +281,8 @@ ngCmd('nodes.arrange','Arrange nodes',['arrange','align','tidy','clean up','layo
 ngCmd('nodes.pull_out','Pull out of chain',['pull','detach','extract','disconnect','remove from chain','take out'],ngPullOut);
 ngCmd('nodes.rename_group','Rename group',['name','rename','group'],()=>{const g=ngTarget()?.g,n=ngSel.size===1&&g&&ngNode(g,[...ngSel][0]);
   if(n?.group)InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`});else if(g?.outputs)InlineName.open('graph',g.id,{within:'.ng-head'});else toast('Select one group')});
-ngCmd('nodes.rename_graph','Rename Effect Nodes',['name','rename','graph','effect nodes'],()=>{const t=ngTarget();if(t)InlineName.open('graph',t.g.id,{at:lastPtr})});
-ngCmd('nodes.new_graph','New Effect Nodes',['new','graph','node graph','create','data block','effect nodes'],ngNewOnLayers);
-ngCmd('nodes.duplicate_graph','Duplicate Effect Nodes',['duplicate','copy','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t&&!t.g.outputs)AppHistory.group('duplicate Effect Nodes',()=>ngHeadPick(ngClone(t.g)))});
-ngCmd('nodes.delete_graph','Delete Effect Nodes',['delete','remove','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t)ngDeleteGraph(t.g)});
-ngCmd('nodes.pin','Pin Effect Nodes',['pin','lock','keep','graph','node graph','effect nodes'],ngPinToggle);
+ngCmd('nodes.rename_graph','Rename Nodes',['name','rename','graph','effect nodes'],()=>{const t=ngTarget();if(t)InlineName.open('graph',t.g.id,{at:lastPtr})});
+ngCmd('nodes.new_graph','New Nodes',['new','graph','node graph','create','data block','effect nodes'],ngNewOnLayers);
+ngCmd('nodes.duplicate_graph','Duplicate Nodes',['duplicate','copy','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t&&!t.g.outputs)AppHistory.group('duplicate Nodes',()=>ngHeadPick(ngClone(t.g)))});
+ngCmd('nodes.delete_graph','Delete Nodes',['delete','remove','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t)ngDeleteGraph(t.g)});
+ngCmd('nodes.pin','Pin Nodes',['pin','lock','keep','graph','node graph','effect nodes'],ngPinToggle);

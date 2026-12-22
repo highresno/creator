@@ -7,7 +7,7 @@
 // 4. KEYMAP below is the one list of every key. Settings > Keys reads it. An entry with run{} is dispatched here
 //    (km = keymap); one without run is still handled by older code and is listed so the docs stay complete.
 //    Every action is also a command (COMMANDS) so search finds it.
-var KM_PANELS=[['viewer','Viewer'],['timeline','Timeline'],['properties','Properties'],['nodes','Effect Nodes'],['media','Media']];
+var KM_PANELS=[['viewer','Viewer'],['timeline','Timeline'],['properties','Properties'],['nodes','Nodes'],['media','Media']];
 var kmPanelName=p=>(KM_PANELS.find(x=>x[0]===p)||[0,'this panel'])[1];
 function kmPanelAt(x,y){const at=document.elementFromPoint(x,y);if(!at)return null;
   for(const [id,p] of [['viewerHost','viewer'],['timelineHost','timeline'],['propsHost','properties'],['nodesHost','nodes'],['mediaHost','media']])if(at.closest('#'+id))return p;return null}

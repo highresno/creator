@@ -1,5 +1,5 @@
 // ---------- Shift+A over the timeline = search the layers' values (Magnus 2026-12-22, replaces the search field in the header) ----------
-// The same popup as Shift+A in Effect Nodes. It lists every value and effect of the selected layers, in Properties order. With nothing
+// The same popup as Shift+A in Nodes. It lists every value and effect of the selected layers, in Properties order. With nothing
 // selected it covers every layer, and lists the layers too. The same value on several layers is one line; it names the layers when only
 // some have it. A pick OPENS the row on every layer that has it, on top of the rows already open; a line that is open everywhere is
 // purple and a pick closes it. An effect or Transform opens its whole group. Shift+Enter / Shift+click picks and keeps the list open.

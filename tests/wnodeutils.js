@@ -1,4 +1,4 @@
-// Effect Nodes: utility nodes, conversion between number / on-off / colour, a picture driving Mix, a node shown in the viewer.
+// Nodes: utility nodes, conversion between number / on-off / colour, a picture driving Mix, a node shown in the viewer.
 // Needs dist/ on 8766 (see README).
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{

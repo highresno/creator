@@ -3,8 +3,8 @@
 // Direct manipulation: Curves = one graph, all channels overlaid, chips pick the channel you edit; click adds a point,
 // drag moves it, drag it off the graph removes it. Gradient Map = one ramp: click adds a stop, drag moves it, drag it off
 // removes it, double-click a stop picks its colour. The picked point/stop shows its numbers under the widget to type them.
-// Every plain number (Map Range, Mix) is a normal field: keyable and exposable in Effect Nodes. Curve shapes and ramps are
-// exposable in Effect Nodes too (the widget then sits in Properties), but not keyable yet.
+// Every plain number (Map Range, Mix) is a normal field: keyable and exposable in Nodes. Curve shapes and ramps are
+// exposable in Nodes too (the widget then sits in Properties), but not keyable yet.
 
 // ---------- shared maths ----------
 // monotone cubic through the points (Fritsch-Carlson): never overshoots, flat past the ends

@@ -2,7 +2,7 @@
 // sorting and single-user copies. Only the instance owns parameter values.
 NODE_TYPES.group={label:'Group',ins:[],out:false,icon:'nodes.add_inputs'};
 var ngPath=[];
-// A whole Effect Nodes can stand inside another one, like a group (Magnus 2026-12-22). It is the same graph, so an edit
+// A whole Nodes can stand inside another one, like a group (Magnus 2026-12-22). It is the same graph, so an edit
 // lands everywhere. Its layer picture is then an ordinary image input ('src') and its result one image output ('in').
 var ngOutsOf=g=>g?.outputs||(g?[{id:'in',kind:'image',name:'Image'}]:[]);
 function ngSpec(n){
@@ -129,7 +129,7 @@ function ngUnpack(g,n,render=false,extra=null){
   }
   const resolve=ref=>{
     const [id,s]=ngRef(ref);
-    if(s==='out'&&ngNode(child,id)?.type==='in')return n.inp.src; // an Effect Nodes used as a group: its layer picture
+    if(s==='out'&&ngNode(child,id)?.type==='in')return n.inp.src; // a Nodes used as a group: its layer picture
     if(ids.has(id))return ids.get(id)+(s==='out'?'':':'+s);
     const input=ngInput(child,s);
     return input&&(input.type==='layer'?n.inp[s]:n.vin[input.pid]);

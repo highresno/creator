@@ -1,4 +1,4 @@
-// Effect Nodes that work like Geometry Nodes: group outputs, empty sockets, solo in groups, double-click in and out,
+// Nodes that work like Geometry Nodes: group outputs, empty sockets, solo in groups, double-click in and out,
 // duplicate, copy / paste, fold, hide unused sockets, select all, ungroup, frame, swap. Needs dist/ on 8766 (see README).
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
