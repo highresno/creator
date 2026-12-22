@@ -1,5 +1,5 @@
 /* timeline editor */
-#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:2px;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:32%;--tl-val-w:64px;--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
+#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:1px;--tl-sel-head:10%;--tl-sel-act:60%;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:20%;--tl-val-w:64px;--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
 .tl{display:flex;flex-direction:column}
 /* mode corners: bottom-right of the panel the mode belongs to (Magnus 2026-12-21) */
 .modes{position:absolute;right:var(--space-3);bottom:var(--space-3);z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);pointer-events:none}
@@ -206,9 +206,9 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
    the active one a light edge; their track headers get an accent strip */
 .tl-bar.on{background:color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised));border-color:transparent;outline:var(--tl-sel-w) solid var(--selection);outline-offset:calc(var(--tl-sel-w) * -1);z-index:2}
 .tl-bar.on[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--label-fill),color-mix(in srgb,var(--selection) var(--tl-sel-fill),var(--surface-raised)));border-color:transparent}
-.tl-bar.on.act{outline-color:var(--text)}
+.tl-bar.on.act{outline-color:color-mix(in srgb,var(--text) var(--tl-sel-act),var(--selection))} /* calmer selection (Magnus 2026-12-22): thin outline, active a softer light */
 .tl-bar.on .tl-bn{color:var(--text)}
-.tl-name.on:not(.sub){color:var(--text);background:color-mix(in srgb,var(--selection) 18%,var(--surface-raised));box-sizing:border-box;border-left:var(--tl-sel-w) solid var(--selection)}
+.tl-name.on:not(.sub){color:var(--text);background:color-mix(in srgb,var(--selection) var(--tl-sel-head),var(--surface-raised));box-sizing:border-box;border-left:var(--tl-sel-w) solid var(--selection)}
 /* trim ends (Magnus, like Premiere): nearing an end with the pointer lights it up smoothly, a bracket + a soft fade inward,
    so you see a drag there trims instead of moving the clip */
 .tl-trim{width:var(--tl-trim-hit);z-index:2}

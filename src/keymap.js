@@ -91,7 +91,6 @@ var KEYMAP=[
     run:{properties:kmFocusProps,nodes:kmFocusNodes}},
   {verb:'Show values',k:'U',code:'KeyU',mods:'',own:true,cmd:'km.show_keyed',name:'Show keyed values',
     do:{timeline:'Open or close the keyed values of the selected layers'},run:{timeline:()=>tlUKey()}},
-  {verb:'Show values',k:'U U',do:{timeline:'Every value of the selected layers, as closed groups'}},
   {verb:'Focus',k:'F F',do:{viewer:'Frame all',timeline:'Frame all',properties:'Scroll to the top',nodes:'Frame all nodes'}},
   {verb:'Duplicate',k:'Shift+D',code:'KeyD',mods:'Shift+',own:true,cmd:'km.duplicate_move',name:'Duplicate and move',
     do:{nodes:'Duplicate selected nodes; the copies follow the pointer',timeline:'Duplicate selected clips; the copies follow the pointer (G), click places, Esc or right-click cancels'},run:{timeline:()=>tlDupMove(),nodes:()=>ngDuplicate()}},

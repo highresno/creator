@@ -8,7 +8,7 @@ const plist=await pg.evaluate(()=>[...document.querySelectorAll('.pllist .plrow'
 const prows=await pg.evaluate(()=>[...document.querySelectorAll('#props .prow .plabel')].map(x=>x.textContent.trim()));ok('Transform rows '+JSON.stringify(prows),prows[0]==='Blend mode'&&prows[1]==='Opacity'&&prows.includes('Anchor'));
 // timeline: open Transform expanded
 const p=await pg.$$eval('.tl-bar',x=>{const r=x[0].getBoundingClientRect();return [r.left+30,r.top+r.height/2]});
-await pg.mouse.click(p[0],p[1]);await sl(150);await pg.keyboard.press('u');await sl(60);await pg.keyboard.press('u');await sl(600);
+await pg.mouse.click(p[0],p[1]);await sl(150);await pg.evaluate(()=>__d.openGroups());await sl(600);
 const hdr=await pg.evaluate(()=>{const h=[...document.querySelectorAll('.tl-name.grp')].find(n=>/Transform/.test(n.textContent));const r=h.querySelector('.tl-chev').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
 await pg.mouse.click(...hdr);await sl(600);
 const tl=await pg.evaluate(()=>[...document.querySelectorAll('.tl-name.sub[data-g]')].filter(n=>!n.classList.contains('grp')).map(n=>[n.dataset.g,n.querySelectorAll('.slink').length,n.querySelectorAll('.nf').length,n.querySelectorAll('.dd').length,[...n.querySelectorAll('.unit')].map(u=>u.textContent).join('/')]));

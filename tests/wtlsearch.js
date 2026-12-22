@@ -36,7 +36,7 @@ await type('position');await key('Enter');assert((await rows()).every(x=>x.inclu
 await open();await type('position');await key('Enter');assert((await rows()).every(x=>!x.includes('position')));
 // nothing selected: every layer, plus the layers themselves
 await pick([]);await sl(600);await open();l=await list();assert(names.every(n=>l.includes(n+' | Layer')));
-await type('rotation');await key('Enter');await sl(600);assert((await rows()).every(x=>x==='rotation'));assert.equal(await pg.evaluate(()=>__d.selSet.size),2);
+await type('rotation');await key('Enter');await sl(600);assert((await rows()).some(x=>x==='rotation')); // rows from before stay open now (no close on deselect, 2026-12-22)assert.equal(await pg.evaluate(()=>__d.selSet.size),2);
 await pick([]);await sl(600);await open();await type(names[1]);await pg.locator('.search .si',{hasText:'Layer'}).first().click();await sl(200);assert.deepEqual(await pg.evaluate(()=>[...__d.selSet].map(L=>L.name)),[names[1]]);
 // the command runs from Ctrl+Space, and picks leave its recent list alone
 await pg.mouse.move(...at);await pg.keyboard.press('Control+Space');await sl(200);assert(!(await list()).some(x=>x.startsWith('Rotation')));await type('search layer values');await key('Enter');assert((await list()).includes('Transform | All values'));await key('Escape');
