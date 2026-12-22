@@ -74,7 +74,7 @@ var KEYMAP=[
   {verb:'Cut',k:'Ctrl+X',code:'KeyX',mods:'Ctrl+',cmd:'nodes.cut',name:'Cut nodes',run:{nodes:()=>ngCut()},do:{nodes:'Cut selected nodes, the chain is joined'}},
   {verb:'Paste',k:'Ctrl+V',code:'KeyV',mods:'Ctrl+',cmd:'nodes.paste',name:'Paste nodes',run:{nodes:()=>ngPaste()},do:{nodes:'Paste nodes at the pointer'}},
   {verb:'Maximize',k:'Tab',code:'Tab',run:{nodes:ngTab},do:{viewer:'Maximize panel / back',timeline:'Maximize panel / back',properties:'Maximize panel / back',nodes:'Enter or leave group, otherwise maximize',media:'Maximize panel / back'}},
-  {verb:'Side panels',k:'N',code:'KeyN',run:{properties:togglePropertiesList,nodes:toggleNodeInputs},do:{viewer:'Hide UI and overlays',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
+  {verb:'Side panels',k:'N',code:'KeyN',run:{properties:togglePropertiesList,nodes:toggleNodeInputs},do:{viewer:'Clean view',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
   ...Array.from({length:9},(_,i)=>({verb:'Comp tab',k:'Alt+'+(i+1),code:'Digit'+(i+1),mods:'Alt+',run:{'*':()=>compTabGo(i)},row:'Alt+1–9',more:i>0,do:{'*':'Go to that comp tab'}})), // Magnus 2026-12-22 (the browser owns Ctrl+1..9)
   {verb:'Select tool',k:'A',do:{viewer:'Selection tool',timeline:'Selection tool'}},
   {verb:'Tools',k:'Q',do:{timeline:'Tool list at the pointer'}},
@@ -136,7 +136,7 @@ function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[km
     if(c)Object.assign(c,{name:k.name,kbd:k.k,run,panels:panelsOf(k)});else COMMANDS.push({id:k.cmd,name:k.name,kbd:k.k,aliases:[k.verb.toLowerCase()],run,panels:panelsOf(k)})}
   const fa=COMMANDS.find(c=>c.id==='view.frame_all');if(fa)delete fa.kbd;
   for(const c of COMMANDS){if(c.panels)continue;
-    if(/^(view\.(frame|actual|rulers|outlines|pixel|dots)|guide\.)/.test(c.id))c.panels=['viewer'];
+    if(/^(view\.(frame|actual|rulers|pixel|dots|clean)|guide\.)/.test(c.id))c.panels=['viewer'];
     else if(/^nodes\.add/.test(c.id))c.panels=['nodes'];
     else if(c.id==='media.new_comp')c.panels=['media'];}
   COMMANDS.push({id:'name.reset',name:'Reset name',kbd:'Backspace',aliases:['original','name','rename','default'],run:()=>{if(!kmName||!InlineName.reset(kmName.type,kmName.id))toast('No renamed name under the pointer')}},
@@ -144,7 +144,7 @@ function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[km
     {id:'app.keys',name:'Keyboard shortcuts',aliases:['keys','shortcuts','hotkeys','keymap','settings'],run:()=>{settingsTab='keys';openSettings()}});}
 // ---------- contextual search (Magnus): the panel under the pointer decides. Top: 3 recent + 5 pinned for that panel.
 // Things that don't fit the panel still show, greyed, below the ones you can use. Right-click an item = pin / unpin it here.
-var KM_PIN_DEF={viewer:['c:view.frame_selected','c:km.mute','c:layer.solo','c:view.rulers','c:view.outlines'],timeline:['c:layer.solo','c:km.mute','c:km.marker','c:km.solo_end','c:app.keys'],
+var KM_PIN_DEF={viewer:['c:view.frame_selected','c:km.mute','c:layer.solo','c:view.rulers','c:view.clean'],timeline:['c:layer.solo','c:km.mute','c:km.marker','c:km.solo_end','c:app.keys'],
   properties:['c:km.mute','c:layer.solo','c:km.solo_end','c:layer.remove_all_effects','c:app.keys'],nodes:['c:nodes.add_blend','c:nodes.add_gaussian_blur','c:km.mute','c:layer.solo','c:km.solo_end'],media:['c:app.keys']};
 var kmStore=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}},kmSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 var kmRecentS=kmStore('create.proto.search.recent',{}),kmPinS=kmStore('create.proto.search.pins',null)||JSON.parse(JSON.stringify(KM_PIN_DEF));

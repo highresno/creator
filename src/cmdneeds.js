@@ -97,7 +97,7 @@ var CMD_NEEDS={
   'edit.undo':'undo','edit.redo':'redo','edit.deselect':'active',
   'comp.new':'always','comp.switch':'comps','comp.rename':'comp','comp.close':'comp','comp.close_others':'comp otherTabs','comp.close_all':'comp',
   'view.frame_selected':{properties:'always',nodes:'graph','*':'comp'},'view.frame_comp':'comp','view.frame_all':'comp','view.actual_pixels':'comp',
-  'view.rulers':'comp','view.outlines':'comp','view.pixel_grid':'comp','view.dots':'comp','guide.off':'comp overlay','guide._':'comp',
+  'view.rulers':'comp','view.pixel_grid':'comp','view.dots':'comp','guide.off':'comp overlay','guide._':'comp',
   'rguide.add_':'comp','rguide.show':'comp','rguide.lock':'comp','rguide.edit':'comp guide','rguide.clear':'comp guides',
   'time.play':'comp','time.start':'comp time:start','time.end':'comp time:end','time.auto_key':'always',
   'timeline.frame_all':'timeline comp','timeline.frame_selected':'timeline comp','timeline.search_values':'timeline layers','tool._':'always',

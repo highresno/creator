@@ -8,7 +8,6 @@ cjs=rep(cjs,"(e.code==='KeyK'||e.code==='Space')&&!mv","e.code==='Space'&&!mv")
 for _l in ["  if((e.ctrlKey||e.metaKey)&&e.code==='KeyI'&&!e.altKey&&!e.shiftKey){e.preventDefault();picker.click();return}\n",
            "  if((e.code==='KeyX'||e.code==='Delete')&&plain&&!e.shiftKey&&fxFocus&&P.selected){e.preventDefault();removeFx(P.selected);return}\n",
            "  if(e.code==='KeyD'&&e.shiftKey&&plain&&fxFocus&&P.selected){e.preventDefault();duplicateFx(P.selected);return}\n",
-           "  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'){e.preventDefault();toggleOutlines();return}\n",
            "  if(e.code==='KeyG'&&e.shiftKey&&plain){S.grid=!S.grid;save();syncUI();dirty=true;toast(S.grid?'Pixel grid on':'Pixel grid off');return}\n",
            "  if(e.code==='NumpadAdd'||(e.ctrlKey&&(e.key==='+'||e.key==='='))){e.preventDefault();zoomAt(at[0],at[1],1.25,true);return}\n",
            "  if(e.code==='NumpadSubtract'||(e.ctrlKey&&e.key==='-')){e.preventDefault();zoomAt(at[0],at[1],0.8,true);return}\n",
@@ -22,7 +21,7 @@ cjs=re.sub(r"  if\(e\.code\.startsWith\('Arrow'\)&&!mv&&sel\)\{.*?return\}\n",""
 cjs=re.sub(r"  if\(e\.code==='Home'&&e\.ctrlKey&&e\.altKey\)\{.*?\n","",cjs,count=1)
 assert "startsWith('Arrow')&&!mv&&sel" not in cjs and "e.code==='Home'&&e.ctrlKey&&e.altKey" not in cjs
 # kbd hints shown in search / menus for keys that no longer exist
-for a,b in [("{id:'file.import',kbd:'Ctrl I',","{id:'file.import',"),("{id:'view.outlines',kbd:'Ctrl Shift H',","{id:'view.outlines',"),
+for a,b in [("{id:'file.import',kbd:'Ctrl I',","{id:'file.import',"),
             ("{id:'view.pixel_grid',kbd:'Shift G',","{id:'view.pixel_grid',"),("{id:'view.dots',kbd:'D',","{id:'view.dots',")]:
     cjs=rep(cjs,a,b)
 # layouts: only Esc (cancel/close) stays
@@ -38,9 +37,8 @@ _rows=[r'    <span><kbd>Ctrl</kbd><kbd>K</kbd></span>.*?\n',r'    <span><kbd>O</
 _vb=hold
 for _r in _rows:
     _n=len(re.findall(_r,hold)); hold=re.sub(_r,'',hold)
-hold=hold.replace('data-tip="Layer outlines (Ctrl+Shift+H)"','data-tip="Layer outlines"').replace('data-tip="Controls and feel settings (?)"','data-tip="Controls and feel settings"').replace('(Ctrl+K)','(Ctrl+Space)')
+hold=hold.replace('data-tip="Controls and feel settings (?)"','data-tip="Controls and feel settings"').replace('(Ctrl+K)','(Ctrl+Space)')
 cjs=cjs.replace("'Add effect (Ctrl+K)'","'Add effect (Ctrl+Space)'")
-hold=hold.replace('aria-label="Layer outlines (Ctrl+Shift+H)"','aria-label="Layer outlines"')
 ljs=rep(ljs,"b.dataset.tip = on ? edName(e) + ' (Shift+F1–F3)' : edName(e);","b.dataset.tip = edName(e);")
 ljs=rep(ljs,"maxB.dataset.tip = 'Restore layout (Ctrl+Alt+Space)'","maxB.dataset.tip = 'Restore layout'")
 ljs=rep(ljs,"icon:'save', hint:'Ctrl S', dis:!dirty(l)","icon:'save', dis:!dirty(l)")
