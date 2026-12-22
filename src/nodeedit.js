@@ -90,7 +90,7 @@ function ngToggle(label,key,types){
 var ngFold=()=>ngToggle('fold nodes','fold',n=>!['frame','reroute'].includes(n.type));
 function ngHideUnused(){
   const g=ngTarget()?.g;if(!g||!ngSel.size)return;
-  const inputs=ngPicked(g).some(n=>n.type==='inputs');
+  const inputs=ngPicked(g).some(ngIsIo);
   if(inputs)return ngToggleSockets();
   ngToggle('hide unused sockets','tidy',n=>!['frame','reroute','in','out'].includes(n.type));
 }
@@ -166,7 +166,7 @@ function ngPaste(){
 function ngDeletePicked(label='delete nodes'){
   if(!ngSel.size)return;
   ngEdit(label,g=>{
-    const gone=new Set(ngPicked(g).filter(n=>!['in','out'].includes(n.type)).map(n=>n.id));
+    const gone=new Set(ngPicked(g).filter(n=>n.type!=='out'&&!(n.type==='in'&&!n.onlyInput)).map(n=>n.id));
     for(const id of gone)ngDetach(g,ngNode(g,id));
     g.nodes=g.nodes.filter(n=>!gone.has(n.id));ngSel.clear();
   });

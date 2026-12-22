@@ -94,6 +94,12 @@ Test: `tests/wtlsearch.js`.
 - Conversion: number, on/off and colour go into each other (`ngConv`, `ngKindFit`); any of them in an image socket fills the picture. A param with `px:true` (Mix everywhere, Math A/B, Compare, Combine Color) also takes a picture, black 0, white 1.
 - Ctrl+Shift+click a node (or command `nodes.show`) = its result in the viewer (`ngShown`, not saved); again = next output, then off.
 
+### Inputs and sections (src/nodesections.js, test: `tests/wnodesections.js`)
+
+- One Inputs node: type `in` holds the layer's picture (header socket, link `'n1'`) and every input (`'n1:i2'`). Type `inputs` is an extra view of them (one input, or inside groups). Check either with `ngIsIo(n)`. Old graphs are merged by `ngMergeInputs` on load.
+- `g.sections = [{id,name,closed,toggle}]`, `input.sec`. Shown in the list, in Properties (`ngSecBody`) and on group nodes (`ngSecOnNode`). `toggle` = an on/off input in the header; off dims the rows, what it switches is up to the links. Keep the order with `ngSecOrder` / `ngSecSort`.
+- `input.hide` = not in Properties or the timeline rows, `input.tip` = its tooltip.
+
 ### Speed (test: `tests/wsmooth.js`)
 
 - A node keeps its picture (`ngKept`) and is drawn again only when its values or an input picture changed. The key must hold everything the picture depends on. Kept per layer and size; `ngTrim` caps the memory.
