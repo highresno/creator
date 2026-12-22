@@ -40,6 +40,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 ## Submenus (src/submenu.js, Magnus 2026-12-22)
 - A menu row that holds more choices opens them beside it on hover, through `SubMenu.attach`. Never write hover handling for a menu yourself.
 - In the layouts script: `{label, sub:[rows]}`. In the media browser: the same `sub`. The app icon's menu is `MENUS` in `src/patch_layoutmenu.py`.
+- It shares its edge line with the menu: no gap. Colours and square corners of every menu are the `--menu-*` and `--radius-menu` tokens.
 - Test: `tests/wsubmenu.js`.
 
 ## Media search and smart bins (rule for every agent, Magnus 2026-12-22)
