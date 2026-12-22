@@ -782,7 +782,7 @@ function stepPush(u){if(!u.struct&&!u.trk&&(u.multi||[u]).every(o=>JSON.stringif
 function stepRun(u,key){if(u.comp)compShow(u.comp);
   if(u.multi)for(const o of u.multi)applyState(o.L,o[key]);else applyState(u.L,u[key]);
   if(u.struct){layers.length=0;layers.push(...u.struct[key])}
-  if(typeof tlSort==='function')tlSort();if(typeof T==='number')for(const L of layers)evalAnim(L,T);if(typeof ngKeysEval==='function')ngKeysEval(T);if(!u.L?.ng)sel=u.L===comp?null:u.L;if(u.L===comp)compChanged();if(u.struct)selList(u.struct.sel[key].filter(L=>layers.includes(L)));else if(u.L===null)sel=null;panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
+  if(typeof tlSort==='function')tlSort();if(typeof T==='number')for(const L of layers)evalAnim(L,T);if(typeof ngKeysEval==='function')ngKeysEval(T);if(!u.L?.ng&&!u.keepSel)sel=u.L===comp?null:u.L;if(u.L===comp)compChanged();if(u.struct)selList(u.struct.sel[key].filter(L=>layers.includes(L)));else if(u.L===null)sel=null;panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
 AppHistory.toast=m=>toast(m);
 function updateProps(){panelRefresh()}
 const showReadout=()=>updateProps();
