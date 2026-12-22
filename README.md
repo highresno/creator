@@ -28,6 +28,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Open a comp with `compShow(id)`, close with `compTabClose(ids)`. `compLoad` gives the comp you are in a tab. Order and open tabs are saved with the project (`tabs`).
 - Each comp keeps its zoom, timeline view and selection while the app is open (`compView`).
 - Sorted with `sortDrag` and `axis:'x'` (sideways). Test: `tests/wcomptabs.js`.
+- Layout tabs: the chosen one is a violet field, the open comp a grey card. No arrow and no mark for unsaved changes; right-click a tab has the whole menu. Test: `tests/wltabs.js`.
 
 ## A comp inside a comp (src/nestcomp.js, src/patch_nest.py, test: `tests/wnest.js`, Magnus 2026-12-22)
 - A comp layer is an ordinary layer `{kind:'Comp', comp:<comp id>, mid}`. The same comp may lie in many places: one edit shows everywhere. A comp never holds itself, also not through others: ask `ncFits(item)` before a comp goes in anywhere.

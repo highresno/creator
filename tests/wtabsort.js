@@ -17,8 +17,8 @@ ok(await area.locator('.atrow > :last-child').evaluate(e=>e.classList.contains('
 const a=await area.locator('.ttab').nth(0).boundingBox();await pg.mouse.move(a.x+20,a.y+a.height/2);await pg.mouse.down();await pg.mouse.move(a.x+200,a.y+a.height/2,{steps:10});await pg.mouse.down({button:'right'});await pg.mouse.up({button:'right'});await pg.mouse.up();await sl(500);
 ok(JSON.stringify(await names())===JSON.stringify(n1),'right-click cancels');{const a2=await area.locator('.ttab').nth(1).boundingBox();await pg.mouse.move(a2.x+10,a2.y+a2.height+40);await pg.evaluate(()=>document.getElementById('undoB').click());await sl(400);const n2=await names();console.log('undo',n2);ok(JSON.stringify(n2)===JSON.stringify(n0),'layout undo puts the tab order back')}
 // layout tabs
-const lt=()=>pg.locator('.ltab:not(.lmore) span').allTextContents();const l0=await lt();console.log(l0);
-const L0=await pg.locator('.ltab:not(.lmore)').nth(0).boundingBox(),L1=await pg.locator('.ltab:not(.lmore)').nth(1).boundingBox();
+const lt=()=>pg.locator('.ltab span').allTextContents();const l0=await lt();console.log(l0);
+const L0=await pg.locator('.ltab').nth(0).boundingBox(),L1=await pg.locator('.ltab').nth(1).boundingBox();
 await pg.mouse.move(L0.x+10,L0.y+L0.height/2);await pg.mouse.down();await pg.mouse.move(L0.x+30,L0.y+L0.height/2,{steps:3});await pg.mouse.move(L1.x+L1.width-3,L0.y+L0.height/2,{steps:10});await sl(200);await pg.mouse.up();await sl(500);
 const l1=await lt();console.log(l1);ok(l1.indexOf(l0[0])>0,'layout tab moved');
 await pg.reload({waitUntil:'networkidle'});await sl(1500);ok(JSON.stringify(await lt())===JSON.stringify(l1),'layout order kept after reload');
