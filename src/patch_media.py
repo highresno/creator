@@ -82,10 +82,11 @@ C.addEventListener('dragend',()=>{CreateMedia.drag=null});
 window.CreateMedia=Object.assign(window.CreateMedia||{},{item(id){const i=ITEMS.find(x=>x.id===id);if(!i||i.offline)return null;
   const kind=i.real?i.real.kind:(i.type==='audio'?'audio':'image');const url=i.real?i.real.url:(i.img?SRC(i.img):null);
   return {id:i.id,name:i.name,name0:i.name0,orig:i.orig||i.name,type:i.type,kind,url,w:i.w,h:i.h,fps:i.fps,audio:!!i.audio||kind==='audio',dur:i.type==='video'||i.type==='sequence'||i.type==='audio'||kind==='video'||kind==='audio'?i.dur:0}},drag:null,
-  selected(){return [...sel]},
+  selected(){return [...sel]},pickedBins(){return pickedSide()},
   list(){return ITEMS.filter(i=>!i.offline).map(i=>({id:i.id,name:i.name,name0:i.name0,orig:i.orig||'',type:i.type,typeLabel:LABELS[i.type],bin:i.bin?binPath(i.bin).join(' '):'',dur:i.dur?fmtDur(i.dur):'',secs:i.dur||0,w:i.w,h:i.h,fps:i.fps}))}});
 // search is god (Magnus): the browser's switches are search commands too
 window.CreateAddCmds&&CreateAddCmds([
+  {id:'media.delete_bin',label:'Media: Delete bin',aliases:['media','delete','remove','bin','folder','smart bin'],run:()=>{const p=pickedSide();if(p.length)delSide(p)}},
   {id:'media.bins',label:'Media: Bins',aliases:['media','bins','sidebar'],checked:()=>S.side,run:()=>{S.side=!S.side;save();render()}},
   {id:'media.details',label:'Media: Details',aliases:['media','details','info'],checked:()=>S.detail,run:()=>{S.detail=!S.detail;save();render()}},
   {id:'media.grid',label:'Media: Grid',aliases:['media','grid','thumbnails'],checked:()=>S.view==='grid',run:()=>{S.view='grid';save();render()}},
@@ -114,9 +115,9 @@ assert 'FolderLibraryIcon (as' in ljs
 cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'cmdicons.js')).read()+cjs[_k:]
 cjs=rep(cjs,"icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,","icon:(c.id.startsWith('tool.')&&TL_TOOLS.find(t=>'tool.'+t.id===c.id)||{}).icon||cmdIcon(c.id)||ICON.terminal,on:!!(c.checked&&c.checked()),kbd:c.kbd,")
 cjs=rep(cjs,"""    out.push({kind:'command',""","""    out.push({kind:'command',""")
-cjs=rep(cjs,"  return out.sort((a,b)=>b.score-a.score).slice(0,14);","""  if(filter!=='effects'&&text&&window.CreateMedia)for(const m of CreateMedia.list()){const sc=scoreText(text,m.name,['media',m.type,m.typeLabel.toLowerCase(),m.orig.toLowerCase(),...m.bin.toLowerCase().split(' ').filter(Boolean)]);if(!sc.s)continue;
+cjs=rep(cjs,"  return out.sort((a,b)=>b.score-a.score).slice(0,full?Infinity:14);","""  if(filter!=='effects'&&full&&window.CreateMedia)for(const m of CreateMedia.list()){const sc=scoreText(full,m.name,['media',m.type,m.typeLabel.toLowerCase(),m.orig.toLowerCase(),...m.bin.toLowerCase().split(' ').filter(Boolean)]);if(!sc.s)continue;
     out.push({kind:'media',id:m.id,name:m.name,icon:cmdIcon('media.'+m.type),caption:'Media · '+m.typeLabel+(m.dur?' · '+m.dur:''),run:()=>tlCarry([m.id]),score:sc.s-5})}
-  return out.sort((a,b)=>b.score-a.score).slice(0,14);""")
+  return out.sort((a,b)=>b.score-a.score).slice(0,full?Infinity:14);""")
 cjs=rep(cjs,"<span class=\"t\"><b></b><small></small></span>${it.kbd?","<span class=\"t\"><b></b><small></small></span>${it.on?`<span class=\"son\">${ICON.check}</span>`:''}${it.kbd?")
 cjs=rep(cjs,"const b=el('button','si'+(i===srch.i?' hi':'')+(it.disabled?' dis':''));","const b=el('button','si'+(i===srch.i?' hi':'')+(it.disabled?' dis':'')+(it.on?' on':'')+(it.open?' open':''));")
 cjs=rep(cjs,"if(it.kind==='command'){it.run();return}","if(it.kind==='command'||it.kind==='media'){it.run();return}")

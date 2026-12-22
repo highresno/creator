@@ -1896,31 +1896,23 @@ const COMMANDS=[
 window.CreateCmd=id=>{const c=COMMANDS.find(c=>c.id===id);return c&&{label:lbl('cmd.'+id),kbd:c.kbd,run:c.run,checked:c.checked&&c.checked()}}; // the menu bar uses the same commands as search
 let srch=null;const ptrCss={x:innerWidth/2,y:innerHeight/3};
 addEventListener('pointermove',e=>{ptrCss.x=e.clientX;ptrCss.y=e.clientY},{passive:true});
-function scoreText(text,name,aliases){
-  if(!text)return {s:1};
-  const n=name.toLowerCase();
-  if(n.startsWith(text))return {s:100};
-  if(n.split(/[\s:·]+/).some(w=>w.startsWith(text)))return {s:90};
-  if(n.includes(text))return {s:70};
-  for(const a of aliases){if(a.startsWith(text))return {s:60,alias:a};if(a.includes(text))return {s:50,alias:a}}
-  let i=0;for(const ch of n)if(ch===text[i])i++;
-  return i===text.length?{s:30}:{s:0};
-}
+function scoreText(text,name,aliases){return SearchMatch.score(text,name,aliases)} // src/match.js
 function searchItems(q,filter){
   const m=q.trim().match(/^(.*?)\s*(\d+(?:\.\d+)?)?$/),text=(m[1]||'').toLowerCase().trim(),num=m[2]!=null?+m[2]:null;
+  const full=q.trim(); // what fits a typed text is never cut off (the list scrolls); the number at the end belongs to an effect's value; every name is also matched with it ("Comp 2")
   const out=[],noLayer=!sel?'Select a layer on the canvas first':null;
   if(FX_ON)for(const [id,def] of Object.entries(EFFECTS)){
-    const name=lbl('effect.'+id),sc=scoreText(text,name,def.aliases);if(!sc.s)continue;
+    const name=lbl('effect.'+id),s1=scoreText(text,name,def.aliases),s2=scoreText(full,name,def.aliases),sc=s2.s>s1.s?s2:s1;if(!sc.s)continue;
     const main=def.main&&pdef(id,def.main),why=def.disabled?lbl(def.disabled):noLayer;
     out.push({kind:'effect',id,name,icon:ICON.sparkles,disabled:why,num:main?num:null,
       caption:why?why:num!=null&&main?`Adds it with ${lbl('param.'+main.id)} ${fmtNum(num,main)} ${main.unit}`:sc.alias?`Effect · matches “${sc.alias}”`:'Effect · '+lbl('category.'+def.category),
       score:sc.s+20-(def.disabled?15:0)});
   }
   if(filter!=='effects')for(const c of COMMANDS){if(c.hidden)continue;
-    const name=c.name||lbl('cmd.'+c.id),sc=scoreText(text,name,c.aliases);if(!sc.s||!text)continue;
+    const name=c.name||lbl('cmd.'+c.id),sc=scoreText(full,name,c.aliases);if(!sc.s||!full)continue;
     out.push({kind:'command',id:c.id,name,icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,caption:'',run:c.run,score:sc.s}); // a switch that is on shows a check
   }
-  return out.sort((a,b)=>b.score-a.score).slice(0,14);
+  return out.sort((a,b)=>b.score-a.score).slice(0,full?Infinity:14);
 }
 function instFromItem(it){
   const inst=newInstance(it.id);

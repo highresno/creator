@@ -8,9 +8,7 @@ await pg.goto(URL,{waitUntil:'networkidle'});
 await pg.evaluate(()=>{localStorage.clear();localStorage.setItem('create.proto.media',JSON.stringify({view:'list',scope:'all',types:['video'],detailW:240,cols:['label','type','name','dur','res','fps','codec','bin'],smart:[{id:'s1',name:'Comp',q:'Comp'},{id:'s2',name:'Old',q:'overlay 4k'}]}))});
 await pg.reload({waitUntil:'networkidle'});await sl(1200);
 await pg.evaluate(()=>{CreateMedia.addComp({name:'Test'});const v=document.getElementById('mediaHost');const a=document.querySelector('.area');});
-// show the Media editor in the biggest area
-await pg.evaluate(()=>{const h=document.getElementById('mediaHost');if(!h.closest('.area')){const box=document.createElement('div');box.id='tbox';box.style.cssText='position:fixed;inset:60px 300px 300px 20px;z-index:50;display:flex;flex-direction:column;background:var(--bg)';box.className='area';
-  box.innerHTML='<div class="ahead" style="display:flex;height:36px"><span class="asp"></span></div><div style="position:relative;flex:1" id="tbody"></div>';document.body.append(box);box.querySelector('#tbody').append(h)}});await sl(500);
+await pg.evaluate(()=>CreateShowEditor('media'));await sl(500);
 const st=()=>pg.evaluate(()=>{const B=document.getElementById('mediaHost').shadowRoot,H=document.getElementById('mediaHead').shadowRoot;const vis=id=>{const e=H.getElementById(id);return !!e&&e.offsetWidth>0};
   return {chips:[...H.querySelectorAll('.c-chip')].map(c=>c.textContent),q:H.getElementById('q').value,names:[...B.querySelectorAll('#content .name span')].map(e=>e.textContent).sort(),marks:[...B.querySelectorAll('#content mark')].map(e=>e.textContent),smart:[...B.querySelectorAll('[data-smart]')].map(e=>e.textContent),save:vis('bSave'),clear:vis('bClear'),tip:H.getElementById('bSave').dataset.tip}});
 const q=pg.locator('#mediaHead #q');const smart=n=>pg.locator('#mediaHost [data-smart]').nth(n);const sug=()=>pg.locator('#mediaPop #sug .c-menuitem').allTextContents();

@@ -178,9 +178,9 @@ InlineName.kind('frame',{orig:()=>'Frame',get:id=>{const {x}=ngNamed(id,'nodes')
 function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);ngShow()},
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it
-function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',q=>NG.filter(g=>(ngIsRoot(g)||o.pin)&&(!q||g.name.toLowerCase().includes(q))).map(g=>{const n=ngUsers(g);
+function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',()=>NG.filter(g=>ngIsRoot(g)||o.pin).map(g=>{const n=ngUsers(g);
   return {label:g.name,count:n,cur:cur===g,act:()=>o.pick(g),del:()=>ngDeleteGraph(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Save to library',action:()=>ngLibrarySave(g)},{label:g.outputs?'Delete group':'Delete Effect Nodes',action:()=>ngDeleteGraph(g)}])}}).concat(
-    ngLibraryRest().filter(x=>(!x.graphs[0].outputs||o.pin)&&(!q||x.name.toLowerCase().includes(q))).map(x=>({label:x.name,note:'Library',act:()=>o.pick(()=>ngLibraryLoad(x,g=>ngLib('add from library',g))),del:()=>ngLibraryDrop(x),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Remove from library',action:()=>ngLibraryDrop(x)}])}))))}
+    ngLibraryRest().filter(x=>!x.graphs[0].outputs||o.pin).map(x=>({label:x.name,note:'Library',act:()=>o.pick(()=>ngLibraryLoad(x,g=>ngLib('add from library',g))),del:()=>ngLibraryDrop(x),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Remove from library',action:()=>ngLibraryDrop(x)}])}))))}
 function ngDeleteGraph(g){
   if(!g||!NG.includes(g))return false;
   const users=ngInstances().filter(x=>x.e.values.graph===g.id);
@@ -202,10 +202,11 @@ function ngDeleteGraph(g){
   if(ngCur===g.id)ngCur=null;
   ngHeadSig='';dirty=true;panelBuild();ngDraw(true);tlRender(true);return true;
 }
+// items() gives every row; what is typed filters them here (src/match.js)
 function ngSearchMenu(x,y,w,ph,items){closeMenu();document.querySelectorAll('.ngdrop').forEach(b=>b.remove());const box=el('div','menu c-menu ngdrop');box.style.minWidth=Math.max(220,w)+'px';
   const inp=el('input','ngq');inp.spellcheck=false;inp.placeholder='Search';inp.setAttribute('aria-label',ph);const list=el('div','ngl');box.append(inp,list);
   const close=()=>{box.remove();removeEventListener('pointerdown',out,true)};const out=ev=>{if(!box.contains(ev.target))close()};
-  const draw=()=>{list.innerHTML='';for(const it of items(inp.value.trim().toLowerCase())){const b=el('button','mi'+(it.cur?' cur':''));b.innerHTML='<span></span>';b.firstChild.textContent=it.label;
+  const draw=()=>{list.innerHTML='';for(const it of SearchMatch.list(inp.value,items())){const b=el('button','mi'+(it.cur?' cur':''));b.innerHTML='<span></span>';b.firstChild.textContent=it.label;
     if(it.note)b.append(el('span','ng-note',it.note));if(it.count)b.append(ngCountEl(it.count));
     b.addEventListener('click',()=>{close();it.act()});if(it.del){
       b._del=it.del;
