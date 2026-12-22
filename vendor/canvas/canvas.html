@@ -1624,7 +1624,7 @@ function paramMenu(x,y,ctx){
   const {p,inst}=ctx,label=ctx.label,fv=v=>inst?fmtValue(inst.effect,p.id,v):(p.type==='number'?fmtNum(v,p)+(p.unit?' '+p.unit:''):String(v));
   const canPaste=clip&&clip.type===p.type&&(p.type!=='enum'||p.options.includes(clip.value))&&(p.type!=='number'||clip.unit===p.unit);
   const items=[
-    {label:'Reset',kbd:'Backspace',action:ctx.reset},
+    {label:'Reset',kbd:'Backspace',disabled:eq(ctx.get(),ctx.base()),action:ctx.reset},
     {label:'Copy value',action:()=>{clip={type:p.type,unit:p.unit,value:ctx.get()};try{navigator.clipboard.writeText(String(ctx.get()))}catch(e){}toast('Copied '+label+' '+fv(ctx.get()))}},
     {label:'Paste value',disabled:!canPaste,caption:canPaste?fv(clip.value):'',action:()=>ctx.change(clamp(clip.value,p.min??-Infinity,p.hardMax??Infinity))},
     'sep',
@@ -1807,10 +1807,10 @@ $('props').addEventListener('pointerdown',()=>{fxFocus=true},true);
 function effectMenu(e,x,y){
   const list=sel.effects,i=list.indexOf(e),n=lbl('effect.'+e.effect);
   openMenu(x,y,[
-    {label:'Reset all values',action:()=>pChange('reset '+n,()=>resetValues(e),true)},
+    {label:'Reset all values',disabled:!isModified(e),action:()=>pChange('reset '+n,()=>resetValues(e),true)},
     'sep',
     {label:'Rename…',action:()=>{if(sel.fxExp!==e.uid&&P.selected!==e.uid)fxPick(e.uid,false);renameFx(e)}},
-    {label:'Duplicate',kbd:'Shift D',action:()=>duplicateFx(e.uid)},
+    {label:'Duplicate',action:()=>duplicateFx(e.uid)},
     {label:'Move up',disabled:i===0,action:()=>pChange('move '+n,()=>{[list[i-1],list[i]]=[list[i],list[i-1]]},true)},
     {label:'Move down',disabled:i===list.length-1,action:()=>pChange('move '+n,()=>{[list[i+1],list[i]]=[list[i],list[i+1]]},true)},
     'sep',
