@@ -124,7 +124,7 @@ function play(on){
 const KORDER=['volume','opacity','anchor','position','scale','rotation'];
 const tlOpen=L=>selSet.has(L); // keyframe rows show only for what is selected (Magnus)
 // an audio clip opens with its Volume row even before it has keys (Magnus); a video's sound shows with A
-const kgList=L=>L.keys?[...KORDER.filter(g=>L.keys[g]&&L.keys[g].length),...(typeof tlFxKeyed==='function'?tlFxKeyed(L):[])]:[]; // keyed effect values after transform (tlfx.js)
+const kgList=L=>L.keys?[...KORDER.filter(g=>L.keys[g]&&L.keys[g].length&&c3Has(L,g)),...(typeof tlFxKeyed==='function'?tlFxKeyed(L):[])]:[]; // keyed effect values after transform (tlfx.js)
 const onTrack=tr=>layers.filter(L=>L.track===tr);
 
 const tlSelKey=()=>[...selSet].map(L=>L.uid).join();
@@ -144,7 +144,7 @@ function tlFitVals(fresh){let n=fresh?0:tlValCh;
   for(const f of tlHost.querySelectorAll('.tl-pc .nf.tl-val')){const u=f.querySelector('.unit')?.textContent.length||0;n=Math.max(n,f.querySelector('.val').textContent.length+(u?u+1:0)+.5)} // + the air before a unit
   if(n!==tlValCh){tlValCh=n;tlHost.style.setProperty('--tl-val-ch',n)}}
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
-  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
+  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Camera'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[5],d[6],xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
 function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);const tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
   const ctxs=[];let from=null;

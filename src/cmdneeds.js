@@ -32,10 +32,15 @@ var NEEDS={
   axis:tag=>txaChoices(sel).some(x=>x.id===TXA_AX+tag)||'Not in this font',
   sound:()=>!ndPick().length?ndNoLayer():ndPick().some(L=>(L.audio||L.audioOnly)&&!tlLocked(L))||'No audio',
   inside:()=>{const f=Math.round(T);return !ndPick().length?ndNoLayer():ndPick().some(L=>L.in<f&&f<L.out)||'Playhead is outside'},
-  reset:p=>({position:()=>!ndNear(sel.px,comp.w/2)||!ndNear(sel.py,comp.h/2),rotation:()=>!ndNear(sel.rot,0),scale:()=>!ndNear(sel.sx,1)||!ndNear(sel.sy,1),
-    anchor:()=>!ndNear(sel.ax,sel.w/2)||!ndNear(sel.ay,sel.h/2)})[p]()||'Already reset',
-  unkeyed:g=>!keyAt(sel,g,T)||'Already keyed here',
-  keyed:g=>!ndPick().length?ndNoLayer():ndPick().some(L=>g?animated(L,g):L.keys)||'No keyframes',
+  reset:p=>(p==='anchor'?!c3IsCam(sel)&&(!ndNear(sel.ax,sel.w/2)||!ndNear(sel.ay,sel.h/2)||!!sel.d3&&!ndNear(sel.az||0,0)):!c3IsReset(sel,p))||'Already reset',
+  unkeyed:g=>!c3All(sel,g).length?'Not for a camera':c3All(sel,g).some(x=>!keyAt(sel,x,T))||'Already keyed here',
+  keyed:g=>!ndPick().length?ndNoLayer():ndPick().some(L=>g?c3All(L,g).some(x=>animated(L,x)):L.keys)||'No keyframes',
+  // 3D layers and cameras (space3d.js)
+  threeD:()=>ndPick().some(L=>c3Can(L)&&!tlLocked(L))||(ndPick().some(c3Can)?'Track is locked':'Not for this layer'),
+  space:()=>c3Some()||'No 3D layers',
+  flatView:()=>!c3FreeNow()||'In the 3D view',
+  cameraHere:()=>!c3Active()?'No camera':!c3FreeNow()?'Already the camera view':!tlLocked(c3Active())||'Track is locked',
+  notCamera:()=>!c3IsCam(sel)||'Not for a camera',
   keys:()=>[...tlKsel].some(k=>{const [u,g,f]=k.split('~'),L=kidL(u);return L&&L.keys&&!tlLocked(L)})||'No keyframe selected',
   rows:()=>!ndPick().length?ndNoLayer():ndPick().some(L=>tlRowSet(L).size||tlUVals(L).length)||'No keyframes',
   solo:()=>!!tlSolo||'No solo',
@@ -101,12 +106,12 @@ var CMD_NEEDS={
   'edit.undo':'undo','edit.redo':'redo','edit.deselect':'active',
   'comp.new':'always','comp.switch':'comps','comp.rename':'comp','comp.close':'comp','comp.close_others':'comp otherTabs','comp.close_all':'comp',
   'view.frame_selected':{properties:'always',nodes:'graph','*':'comp'},'view.frame_comp':'comp','view.frame_all':'comp','view.actual_pixels':'comp',
-  'view.rulers':'comp','view.pixel_grid':'comp','view.dots':'comp','guide.off':'comp overlay','guide._':'comp',
-  'rguide.add_':'comp','rguide.show':'comp','rguide.lock':'comp','rguide.edit':'comp guide','rguide.clear':'comp guides',
+  'view.rulers':'comp flatView','view.pixel_grid':'comp flatView','view.dots':'comp','guide.off':'comp flatView overlay','guide._':'comp flatView','view.free_3d':'comp space','view.camera_here':'comp space cameraHere','layer.three_d':'layer threeD',
+  'rguide.add_':'comp flatView','rguide.show':'comp flatView','rguide.lock':'comp flatView','rguide.edit':'comp flatView guide','rguide.clear':'comp flatView guides',
   'time.play':'comp','time.start':'comp time:start','time.end':'comp time:end','time.auto_key':'always',
   'timeline.frame_all':'timeline comp','timeline.frame_selected':'timeline comp','timeline.search_values':'timeline layers','tool._':'always',
   'layer.new_':'always','layer.duplicate':'layer','layer.delete':'layer','layer.split':'inside','layer.trim_':'inside','layer.sound':'sound',
-  'layer.rename':'active unlocked','layer.label_colour':'active','layer.solo_viewer':'solo','layer.replace_source':'active unlocked mediaFits','layer.precompose':'layer unlockedAny','layer.open_comp':'active compLayer',
+  'layer.rename':'active unlocked','layer.label_colour':'active','layer.solo_viewer':'solo','layer.replace_source':'active notCamera unlocked mediaFits','layer.precompose':'layer unlockedAny','layer.open_comp':'active compLayer',
   'layer.reset_position':'picture reset:position','layer.reset_rotation':'picture reset:rotation','layer.reset_scale':'picture reset:scale','layer.center_anchor':'picture reset:anchor',
   'layer.parent':'parentable','layer.clear_parent':'parented','layer.remove_all_effects':'effects','effect_name.rename':'effectNamed',
   'layer.solo':{properties:'effect',nodes:'node','*':'soloLayer'},'km.solo_end':'anySolo',
@@ -141,7 +146,7 @@ function kmItemWhy(it){
   if(!kmFits(it))return 'Not in '+kmPanelName(kmCtx);
   if(it.kind==='media')return kmNeedWhy('timeline');
   if(it.kind==='effect'){const def=EFFECTS[it.id];if(def&&def.disabled)return lbl(def.disabled);
-    if(kmCtx==='nodes'&&NODE_TYPES[it.id])return kmNeedWhy('graph');return kmNeedWhy('active')||(def&&def.needs&&def.needs(sel))||''}
+    if(kmCtx==='nodes'&&NODE_TYPES[it.id])return kmNeedWhy('graph');return kmNeedWhy('active notCamera')||(def&&def.needs&&def.needs(sel))||''}
   return it.kind==='command'?kmWhy(it.id,kmCtx):''}
 // a menu item {cmd:'id'}: name, key, action and grey come from the command; anything given beside it wins
 function kmMenuItem(it){const c=COMMANDS.find(x=>x.id===it.cmd);if(!c)return it;

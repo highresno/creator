@@ -27,7 +27,8 @@ function cpLayer(L,done){const u=cpUni(L,done);gl.uniform1f(LP.u.u_tp,u.u_tp);gl
   gl.uniform1f(LP.u.u_cs,u.u_cs);for(const k of ['u_cm0','u_cm1','u_cm2'])gl.uniform4f(LP.u[k],...u[k]);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,u.u_cl);gl.activeTexture(gl.TEXTURE0)}
 // blend modes on premultiplied linear light. Multiply needs two passes, so it also is right where nothing lies below
-function layerQuad(mode){const q=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4),A=[gl.ONE,gl.ONE_MINUS_SRC_ALPHA];
+// fan: the corners of a piece of a 3D layer (space3d.js), else the whole layer
+function layerQuad(mode,fan){const q=()=>fan?gl.drawArrays(gl.TRIANGLE_FAN,0,fan):gl.drawArrays(gl.TRIANGLE_STRIP,0,4),A=[gl.ONE,gl.ONE_MINUS_SRC_ALPHA];
   gl.uniform1f(LP.u.cap,mode==='screen'?1:0);gl.blendEquation(mode==='lighten'?gl.MAX:gl.FUNC_ADD);
   if(mode==='multiply'){gl.blendFuncSeparate(gl.DST_COLOR,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);q();gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE);q()}
   else{if(mode==='screen')gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_COLOR,...A);else if(mode==='add')gl.blendFuncSeparate(gl.ONE,gl.ONE,...A);else gl.blendFunc(...A);q()}

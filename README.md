@@ -242,6 +242,19 @@ Test: `tests/wtlsearch.js`.
 - Parenting: `L.parent` = uid. The layer shader gets the parent chain's matrix (`pm0`, `pm1`); `localToWorld` / `unrotate` go through `lyPM`.
 - Copy drivers: `L.drv={key:{u,k}}`, 1:1 on the displayed value, same comp. `drvWire` / `drvMark` on every number field (Properties + timeline value fields).
 
+## 3D layers and cameras (src/space3d.js, src/patch_space.py, test: `tests/wspace3d.js`, Magnus 2026-12-23)
+
+- 2.5D: a 3D layer is a flat picture that stands in space. `L.d3` = the 3D switch in Transform; it adds `az pz sz rx ry`. Off keeps the values. Adjustment layers and sound are never 3D. x right, y down, z away from you, in comp px.
+- A camera is a layer: `kind:'Camera'` with `focal` (mm on 36 mm film), `lookAt` / `focusOn` (layer uid), `dof`, `focus`, `dofAmt`. The topmost camera at the playhead is the view (`c3Active`); none = a still 50 mm camera in front, where depth 0 is exactly the 2D picture. An inner comp uses its own camera.
+- Every 3D layer has one 3x3 matrix, `c3H(L)`: layer px to the picture, in perspective. Use `localToWorld`, `worldToLocal`, `cornersOf`, `aabb`, `inside`, `hit` as for any layer: they answer in the picture for 3D layers too. `c3Anc(L)` = the anchor on screen, `c3World(L)` = where it stands in space, `c3Mag(L)` = how large it is drawn.
+- A new layer value that is only for some layers: say so in `c3Has(L,group)`. It decides the rows in Properties, the timeline and the value search. Z has key groups of its own (`position_z`, `rotation_x` ...); keying Position, Scale or Rotation as a whole takes them along (`c3KeyAll`).
+- Drawing: `c3Stack(zoom)` gives `drawStack` its order. 3D layers next to each other are sorted by distance and cut where they cross; a 2D or Adjustment layer between them starts a new group. New drawing code for a layer must work for a piece of it (`it.pts`).
+- Depth of field is one Gaussian blur per layer, last in its effects (`c3Fx`).
+- The free 3D view (`c3FreeNow()`) is a way of looking: not saved, never an undo step. It shows only 3D layers and cameras. What belongs to the flat picture (guides, rulers, drawing tools) is off there: need `flatView` in cmdneeds.js.
+- Moving: `c3Begin` / `c3Op`. X, Y, Z are the comp's axes; an axis that points straight at you is dragged up and to the right.
+- Not in it: a layer used as an input in Nodes is placed by its flat Transform.
+- Keys (approved): Num 0, Shift+middle drag, Ctrl+Alt+Num 0, Z during G, R and S. Commands: `layer.new_camera`, `layer.three_d`, `view.free_3d`, `view.camera_here`.
+
 ## Markers (src/markers.js)
 
 - Marker = `{id, f, d, name, color}` (`d` = length in frames). Comp markers: `comp.markers` (comp frames, in the ruler). Layer markers: `L.markers` (frames from the clip start, move with the clip). Arrays are replaced, never changed in place, so undo keeps the old one.

@@ -72,14 +72,15 @@ function txReach(L,v,lay){let x0=0,y0=0,x1=L.w,y1=L.h;
   for(const it of lay.items){if(it.nl||it.sp)continue;const f=it.fx,w=(f?f.sw:it.st.stroke_w||0)+(f?f.blur*1.6:0)+it.size*.15,l=it.ln,X=it.x+it.dx;if(f&&f.op<=0)continue;
     for(const [x,y] of [[X-w,l.y-l.asc-w],[X+it.adv+w,l.y-l.asc-w],[X+it.adv+w,l.y+l.desc+w],[X-w,l.y+l.desc+w]]){const p=f?lyApply(f.m,x,y):[x,y];x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}}
   let gx=Math.max(-x0,x1-L.w),gy=Math.max(-y0,y1-L.h);
-  const c=[[0,0],[comp.w,0],[comp.w,comp.h],[0,comp.h]].map(p=>worldToLocal(L,...p)),m=Math.max(L.w,L.h)*.02+64; // the comp's corners on the layer
-  gx=Math.min(gx,Math.max(0,m+Math.max(-Math.min(...c.map(p=>p[0])),Math.max(...c.map(p=>p[0]))-L.w)));gy=Math.min(gy,Math.max(0,m+Math.max(-Math.min(...c.map(p=>p[1])),Math.max(...c.map(p=>p[1]))-L.h)));
+  if(c3On(L))gx=Math.min(gx,comp.w),gy=Math.min(gy,comp.h);
+  else{const c=[[0,0],[comp.w,0],[comp.w,comp.h],[0,comp.h]].map(p=>worldToLocal(L,...p)),m=Math.max(L.w,L.h)*.02+64; // the comp's corners on the layer
+  gx=Math.min(gx,Math.max(0,m+Math.max(-Math.min(...c.map(p=>p[0])),Math.max(...c.map(p=>p[0]))-L.w)));gy=Math.min(gy,Math.max(0,m+Math.max(-Math.min(...c.map(p=>p[1])),Math.max(...c.map(p=>p[1]))-L.h)))}
   return [Math.ceil(gx/32)*32,Math.ceil(gy/32)*32]}
 const TX_MAX=Math.min(8192,gl.getParameter(gl.MAX_TEXTURE_SIZE));
 // before every paint: lay out, animate and draw the text layers whose picture changed
 function txUpdate(zoom,moving){for(const L of layers){if(L.kind!=='Text')continue;const s=txMeasureLayer(L);if(!s.lay||!inTime(L))continue;
     const v=txValues(L),an=txEd&&txEd.L===L?[]:txAnims(L); // while you type the letters stand still
-    const pm=lyPM(L),up=Math.max(Math.hypot(pm[0],pm[1]),Math.hypot(pm[2],pm[3]));let k=Math.max(1/64,zoom*up*Math.max(Math.abs(L.sx),Math.abs(L.sy)));
+    const pm=lyPM(L),up=Math.max(Math.hypot(pm[0],pm[1]),Math.hypot(pm[2],pm[3]));let k=Math.max(1/64,zoom*(c3On(L)?c3Mag(L):up*Math.max(Math.abs(L.sx),Math.abs(L.sy))));
     if(moving&&s.k&&k/s.k<2&&k/s.k>.4)k=s.k; // the view is zooming: sharp again when it lands
     const sig=JSON.stringify([an.map(e=>e.values),an.some(txaTimed)?[T,L.in,L.out,comp.fps]:0,k,an.length?[L.px,L.py,L.sx,L.sy,L.rot,L.ax,L.ay,comp.w,comp.h]:0]);
     if(sig===s.sig)continue;s.sig=sig;
@@ -264,7 +265,7 @@ function txRangeDrag(R){const {L,e,U,k}=R;pBegin();document.body.classList.add('
     ok=>{document.body.classList.remove('scrubbing');if(!ok)e.values[k]=v0;pCommit(lbl('param.'+k))})}
 cv.addEventListener('pointermove',e=>{if(e.buttons||mv)return;let c='';
   if(txToolOn)c='text';else if(txEd&&inside(txEd.L,...worldAt(...dev(e)))&&!txGiz(gizmoAt(...dev(e))))c='text';else if(txRangeAt(e))c='ew-resize';cv.classList.toggle('txtool',c==='text');cv.classList.toggle('txrange',c==='ew-resize')},true);
-function txOverlay(c,ox,oy){if(!lyReady)return;const scr=(L,x,y)=>{const p=localToWorld(L,x,y);return [ox+p[0]*c.zoom,oy+p[1]*c.zoom]},poly=ps=>{oc.beginPath();ps.forEach((p,i)=>i?oc.lineTo(...p):oc.moveTo(...p))};
+function txOverlay(c,ox,oy){if(!lyReady||sel&&c3NoBox(sel))return;const scr=(L,x,y)=>{const p=localToWorld(L,x,y);return [ox+p[0]*c.zoom,oy+p[1]*c.zoom]},poly=ps=>{oc.beginPath();ps.forEach((p,i)=>i?oc.lineTo(...p):oc.moveTo(...p))};
   if(txDragBox&&txDragBox.on){const b=txDragBox,x=ox+Math.min(b.x0,b.x1)*c.zoom,y=oy+Math.min(b.y0,b.y1)*c.zoom,w=Math.abs(b.x1-b.x0)*c.zoom,h=Math.abs(b.y1-b.y0)*c.zoom;oc.strokeStyle=col.sel;oc.lineWidth=Math.max(1,Math.round(dpr));oc.strokeRect(Math.round(x)+.5,Math.round(y)+.5,Math.round(w),Math.round(h))}
   if(txEd){const L=txEd.L,lay=txSt(L).lay;if(!layers.includes(L)){txEd=null;txTa.blur();return}if(sel!==L){txEnd();return}if(!lay)return;const {a,b}=txEd;
     if(b>a){oc.save();oc.globalAlpha=.35;oc.fillStyle=col.sel;for(const l of lay.lines){if(l.b<=a||l.a>=b)continue;const x0=a<=l.a?l.x:txCaret(lay,a).x,x1=b>=l.b?Math.max(l.x1,l.x+l.size*.15):txCaret(lay,b).x,y0=l.y-l.asc,y1=l.y+l.desc;poly([scr(L,x0,y0),scr(L,x1,y0),scr(L,x1,y1),scr(L,x0,y1)]);oc.fill()}oc.restore()}

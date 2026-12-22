@@ -1,0 +1,183 @@
+// 3D layers and cameras (src/space3d.js), with a real mouse, real keys and real pixels.
+// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|ui] (none = all). SHOT=dir also saves pictures.
+const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const SHOT=process.env.SHOT;
+const T={};
+async function start(tag){const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),cx=await b.newContext({viewport:{width:1500,height:900},deviceScaleFactor:SHOT?2:1}),pg=await cx.newPage();pg.setDefaultTimeout(4000);
+  const ok=(n,c,x)=>{if(!c)process.exitCode=1;console.log((c?'ok   ':'FAIL ')+tag+' '+n+(c||x===undefined?'':'  '+JSON.stringify(x)))};
+  pg.on('pageerror',e=>ok('page error '+e.message+(e.stack||'').slice(0,400),false));
+  await pg.route('**/*',r=>r.request().url().startsWith('http://localhost')||SHOT?r.continue():r.abort());
+  await pg.goto('http://localhost:8766/test.html');await pg.waitForFunction(()=>window.__ng&&window.CreateMedia&&CreateMedia.list);await sl(400);
+  const ev=s=>pg.evaluate(s=>__ng.ev(s),s),run=s=>ev('(()=>{'+s+'})()');
+  await run("S.framems=0;S.wheelms=0;compNew({w:1000,h:500,fps:25,rs:0,re:99})");
+  const px=pts=>run(`dirty=true;paint(performance.now());const c=shown(performance.now()),[ox,oy]=originOf(c),o=new Uint8Array(4);return ${JSON.stringify(pts)}.map(([x,y])=>{gl.readPixels(Math.floor(ox+x*c.zoom),H-1-Math.floor(oy+y*c.zoom),1,1,gl.RGBA,gl.UNSIGNED_BYTE,o);return [...o].slice(0,3)})`);
+  const pic=()=>run(`dirty=true;paint(performance.now());const a=new Uint8Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,a);let s='';for(let i=0;i<a.length;i+=4)s+=String.fromCharCode(a[i],a[i+1],a[i+2]);return btoa(s)`);
+  const diff=(a,b)=>{a=Buffer.from(a,'base64');b=Buffer.from(b,'base64');let m=0,n=0;for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);if(d>m)m=d;if(d>6)n++}return {max:m,share:+(n/a.length).toFixed(5)}};
+  const near=(a,b,t=4)=>a.every((v,i)=>Math.abs(v-b[i])<=t);
+  const shot=async n=>{if(SHOT)await pg.screenshot({path:SHOT+'/'+n+'.png'})};
+  // comp px -> css px on the page
+  const at=(x,y)=>run(`const c=shown(performance.now()),[ox,oy]=originOf(c),r=cv.getBoundingClientRect();return [r.left+(ox+${x}*c.zoom)/dpr,r.top+(oy+${y}*c.zoom)/dpr]`);
+  const move=async(x,y)=>pg.mouse.move(...await at(x,y)),key=async k=>{await pg.keyboard.press(k);await sl(60)};
+  const get=(i,ks)=>run(`const L=layers.find(L=>L.name===${JSON.stringify(i)});return ${JSON.stringify(ks)}.map(k=>L[k]??0)`);
+  const labels=()=>pg.evaluate(()=>AppHistory.done.map(u=>u.label)),st=()=>pg.evaluate(()=>__h.state());
+  return {b,pg,ok,ev,run,px,pic,diff,near,shot,labels,st,at,move,key,get}}
+// a solid of its own size and colour, in the middle of the comp
+const solid=(n,c,w,h,more='')=>`lyNew('Solid');sel.name='${n}';sel.solid='${c}';sel.w=${w};sel.h=${h};sel.ax=${w/2};sel.ay=${h/2};sel.px=500;sel.py=250;lySolidPaint(sel);${more}`;
+const D3="c3Set(sel,true);";
+const R=[255,0,0],G=[0,255,0],B=[0,0,255];
+
+T.layer=async()=>{const t=await start('layer'),{ok,run,px,pic,diff,near,get}=t;
+  await run(solid('a','#ff0000',300,200,'sel.rot=20;sel.sx=1.3;sel.px=420;')+"c3Toggle([sel])");
+  ok('3D on is one undo step',(await t.labels()).at(-1)==='3D layer on');
+  await run('sel=null;selList([])');const a=await pic();await run("AppHistory.undo();selList([]);sel=null");const b=await pic();ok('the picture does not change when 3D is switched on',diff(a,b).share<.0005,diff(a,b));
+  await run('AppHistory.redo();selList([layers[0]]);Object.assign(sel,{rot:0,sx:1,px:500,rx:0,ry:0})');
+  await run('sel.pz=c3Dist(50)');let p=await px([[500,250],[430,250],[420,250],[580,250]]);ok('twice as far away = half as big',near(p[0],R)&&near(p[1],R)&&!near(p[2],R)&&!near(p[3],R),p);
+  await run('sel.pz=0;sel.ry=60');const c=await run('return cornersOf(sel)');ok('turned: the right side comes nearer and gets bigger (After Effects)',c[1][1]<c[0][1]&&c[2][1]-c[1][1]>c[3][1]-c[0][1]&&c[1][0]-c[0][0]<170,c);
+  ok('the shader draws where the handles are',await run(`dirty=true;const [x0,y0]=localToWorld(sel,3,100),[x1]=localToWorld(sel,297,100),o=[];for(const x of [x0,x1,x0-6,x1+6]){dirty=true;paint(performance.now());const c=shown(performance.now()),[ox,oy]=originOf(c),q=new Uint8Array(4);gl.readPixels(Math.floor(ox+x*c.zoom),H-1-Math.floor(oy+250*c.zoom),1,1,gl.RGBA,gl.UNSIGNED_BYTE,q);o.push(q[0]>200&&q[1]<60)}return o.join()==='true,true,false,false'`));
+  ok('and back again',await run(`const p=localToWorld(sel,40,60),q=worldToLocal(sel,...p);return Math.hypot(q[0]-40,q[1]-60)<1e-6`));
+  await run('Object.assign(sel,{rx:30,ry:-40,rot:25,pz:200})');const k0=await run('return cornersOf(sel).flat()');await run('setAnchorKeep(sel,10,20)');const k1=await run('return cornersOf(sel).flat()');ok('moving the anchor keeps the picture',k0.every((v,i)=>Math.abs(v-k1[i])<.05),[k0,k1]);
+  // parents
+  await run("lyNew('Empty');sel.name='e';Object.assign(sel,{px:300,py:100});c3Set(sel,true);sel.ry=35;sel.pz=-150;lyParentTo([layers.find(L=>L.name==='a')],sel.uid)");
+  const k2=await run("return cornersOf(layers.find(L=>L.name==='a')).flat()");ok('a parent leaves it where it is in space',k1.every((v,i)=>Math.abs(v-k2[i])<.5),[k1,k2]);
+  await run("sel.ry=90");const k3=await run("return cornersOf(layers.find(L=>L.name==='a')).flat()");ok('and turns it along',Math.abs(k3[0]-k2[0])>20);
+  await run("sel.ry=35;lyParentTo([layers.find(L=>L.name==='a')],null)");const k4=await run("return cornersOf(layers.find(L=>L.name==='a')).flat()");ok('and lets it go where it is',k2.every((v,i)=>Math.abs(v-k4[i])<.5),[k2,k4]);
+  await run("selList([layers.find(L=>L.name==='a')]);c3Toggle([sel],false)");ok('3D off keeps the values',(await get('a',['pz','ry','d3'])).every((v,i)=>i<2?v!==0:v===false));
+  ok('and is flat',await run('return !c3On(sel)&&Math.abs(cornersOf(sel)[0][0]-localToParent(sel,0,0)[0])<1e-6'));
+  await run('c3Toggle([sel],true)');const k5=await run("return cornersOf(sel).flat()");ok('on again: as it was',k4.every((v,i)=>Math.abs(v-k5[i])<1e-6));
+  await t.b.close()};
+
+T.depth=async()=>{const t=await start('depth'),{ok,run,px,near}=t;
+  await run(solid('back','#ff0000',300,300,D3)+solid('front','#00ff00',200,200,D3+'sel.pz=200;')+'selList([]);sel=null');
+  let p=await px([[500,250]]);ok('the nearest one is in front, whatever the timeline says',near(p[0],R),p);
+  await run("layers[1].pz=0");p=await px([[500,250]]);ok('same distance: the timeline decides',near(p[0],G),p);
+  await run("layers[0].ry=45;layers[1].ry=-45");p=await px([[440,250],[560,250]]);
+  // red turned one way, green the other: each is in front on one side
+  ok('two that cross cut through each other',near(p[0],R)&&near(p[1],G)||near(p[0],G)&&near(p[1],R),p);
+  await run("layers[0].ry=layers[1].ry=0;layers[1].pz=300;"+solid('flat','#0000ff',60,60)+"sel.track=1;sel.px=500;for(const L of layers)if(L.name==='front')L.track=2;tlSort();selList([]);sel=null");
+  p=await px([[500,250],[450,250]]);ok('a 2D layer between them splits them: the timeline decides across it',near(p[0],G)&&near(p[1],G),p);
+  ok('a click picks what you see',await run("return hit(500,250).name==='front'&&hit(380,250).name==='back'"));
+  await run("layers.find(L=>L.name==='flat').track=9;tlSort()");ok('… nearest first in a group',await run("return hit(450,250).name==='back'&&hit(500,250).name==='flat'"));
+  // many that cross: no hole in the middle, no page error
+  await run("layersDelete;layers.length=0;"+Array.from({length:12},(_,i)=>solid('s'+i,'#ffffff',400,300,D3+`sel.ry=${i*15};sel.rx=${i*7};`)).join('')+'selList([]);sel=null');
+  p=await px([[500,250],[500,249],[499,251],[510,240]]);ok('twelve through one point: no gaps',p.every(q=>near(q,[255,255,255],8)),p);
+  await t.shot('depth');await t.b.close()};
+
+T.camera=async()=>{const t=await start('camera'),{ok,run,px,pic,diff,near}=t;
+  await run(solid('a','#ff0000',300,200,'sel.px=420;')+solid('b','#0000ff',100,100)+'selList([]);sel=null');const a=await pic();
+  const n=(await t.labels()).length;await run('c3NewCamera()');ok('a new camera is one undo step',(await t.labels()).length===n+1,await t.labels());
+  ok('it lies on top, and the layers became 3D',await run("return layers.at(-1).name==='Camera 1'&&layers.every(L=>L.d3)"));
+  await run('selList([]);sel=null');const b=await pic();ok('the picture is the same until something moves',diff(a,b).share<.0005,diff(a,b));
+  await run("AppHistory.undo()");ok('undo takes all of it back',await run('return layers.length===2&&!layers.some(L=>L.d3)'));await run('AppHistory.redo()');
+  await run("layers.at(-1).px+=100");let p=await px([[270,250],[160,250],[195,250]]);ok('the camera to the right = the picture to the left',near(p[0],R)&&near(p[2],R)&&!near(p[1],R),p);
+  await run("layers.at(-1).px-=100;layers.at(-1).focal=100;layers.at(-1).pz=-c3Dist(100)");p=await run('return cornersOf(layers[0])');ok('a longer lens from further away: same size at depth 0',Math.abs(p[0][0]-270)<.1&&Math.abs(p[1][0]-570)<.1,p);
+  await run("layers.at(-1).focal=50;layers.at(-1).pz=-c3Dist(50);layers.at(-1).px=1500;layers.at(-1).lookAt=layers[1].uid");p=await run('return c3Anc(layers[1])');ok('Look at: the layer stays in the middle',Math.abs(p[0]-500)<.01&&Math.abs(p[1]-250)<.01,p);
+  // two cameras: the topmost at the playhead; cut by trimming
+  await run("layers.at(-1).lookAt=null;layers.at(-1).px=500;const c=layers.at(-1);c3NewCamera();sel.name='c2';sel.px=800;sel.in=50;evalAll()");
+  ok('before the cut: the lower camera',await run("T=10;return c3Active().name==='Camera 1'"));ok('after the cut: the upper one',await run("T=60;return c3Active().name==='c2'"));ok('muted: the next one',await run("layers.at(-1).muted=true;return c3Active().name==='Camera 1'"));
+  await run("T=0;layers.at(-1).muted=false;evalAll()");
+  // keys on the camera
+  await run("const c=layers.find(L=>L.name==='Camera 1');selList([c]);c3KeyAll(c,'position');T=20;evalAll();c.pz+=500;c3KeyAll(c,'position');T=10;evalAll()");ok('the camera moves between keys',await run("const c=layers.find(L=>L.name==='Camera 1');return Math.abs(c.pz-(-c3Dist(50)+250))<1"));
+  // cameras given to an Empty that turns
+  await run("T=0;evalAll();layers.find(L=>L.name==='Camera 1').keys=null;lyNew('Empty');c3Set(sel,true);Object.assign(sel,{px:500,py:250});const e=sel,c=layers.find(L=>L.name==='Camera 1');lyParentTo([c],e.uid);e.ry=90");
+  p=await run("return c3Anchor(layers.find(L=>L.name==='Camera 1'))");ok('parented to an Empty it swings round',Math.abs(p[2])<1&&Math.abs(p[0]-500)>1300,p);
+  ok('saved and read back',await run("const s=JSON.parse(JSON.stringify(projState())),L=s.comps.flatMap(c=>c.layers).find(L=>L.name==='Camera 1');return L.kind==='Camera'&&L.focal===50&&L.d3===true&&L.srcRef.ly==='camera'"));
+  await t.b.close()};
+
+T.move=async()=>{const t=await start('move'),{ok,run,pg,move,key,get,at}=t;
+  await run(solid('a','#ff0000',300,200,D3));
+  await move(500,250);await key('g');await move(560,280);await pg.mouse.click(...await at(560,280));let g=await get('a',['px','py','pz']);ok('G moves along the picture',Math.abs(g[0]-560)<=1&&Math.abs(g[1]-280)<=1&&g[2]===0,g);
+  await key('Control+z');await move(500,250);await key('g');await key('z');for(const k of '300')await key(k);await key('Enter');g=await get('a',['px','py','pz']);ok('G Z 300 moves it 300 away',g.join()==='500,250,300',g);
+  await move(500,250);await key('g');await key('z');await move(560,190);await key('Enter');g=await get('a',['pz']);ok('G Z up and right = away',g[0]>330,g);
+  await run('Object.assign(sel,{pz:0})');await key('r');await key('x');for(const k of '30')await key(k);await key('Enter');await key('r');await key('y');for(const k of '45')await key(k);await key('Enter');await key('r');for(const k of '10')await key(k);await key('Enter');
+  g=await get('a',['rx','ry','rot']);ok('R X 30, R Y 45, R 10',g.join()==='30,45,10',g);
+  await key('Alt+r');g=await get('a',['rx','ry','rot']);ok('Alt+R resets all three',g.join()==='0,0,0',g);
+  // on a turned layer the pointer stays on it
+  await run('sel.ry=50;sel.pz=400;dirty=true');await move(500,250);await key('g');await move(600,300);await key('Enter');let c=await run('return c3Anc(sel)');ok('further away it still follows the pointer',Math.abs(c[0]-600)<1.5&&Math.abs(c[1]-300)<1.5,c);
+  await key('s');for(const k of '50')await key(k);await key('Enter');g=await get('a',['sx','sy']);ok('S 50',g.join()==='0.5,0.5',g);
+  await key('s');await key('z');const toast=await pg.textContent('#toastText');await key('Escape');ok('S Z on a flat layer says why not',/no depth/.test(toast),toast);
+  // the arrows
+  await run('Object.assign(sel,{px:500,py:250,pz:0,rx:0,ry:0,rot:0,sx:1,sy:1});dirty=true');const arrows=await run("const c=shown(performance.now()),r=cv.getBoundingClientRect();return c3Arrows(c,...originOf(c)).map(g=>[r.left+(g.a[0]+g.d[0]*35*dpr)/dpr,r.top+(g.a[1]+g.d[1]*35*dpr)/dpr,g.k])");
+  for(const [i,k,f] of [[0,'px',1],[1,'py',1],[2,'pz',1]]){await run('Object.assign(sel,{px:500,py:250,pz:0});dirty=true');const [x,y]=arrows[i],d=[[60,0],[0,40],[40,-40]][i];await pg.mouse.move(x,y);await sl(50);await pg.mouse.down();await pg.mouse.move(x+d[0],y+d[1],{steps:4});if(i===2)await t.shot('gizmo');await pg.mouse.up();await sl(50);
+    g=await get('a',['px','py','pz']);const w=[500,250,0],moved=g.map((v,j)=>v-w[j]);ok('drag the '+'XYZ'[i]+' arrow',moved[i]>20&&moved.every((v,j)=>j===i||v===0),g)}
+  // 2D as before
+  await run(solid('flat','#00ff00',100,100));await move(500,250);await key('g');await key('z');await move(520,260);await key('Enter');g=await get('flat',['px','py']);ok('a 2D layer is not affected by Z',Math.abs(g[0]-520)<=1,g);
+  await run("selList(layers.filter(L=>L.kind==='Solid'));Object.assign(layers.find(L=>L.name==='a'),{px:500,py:250,pz:c3Dist(50)})");await move(500,250);await key('g');await move(530,250);await key('Enter');g=[await get('a',['px']),await get('flat',['px'])];ok('several: each follows the pointer at its own depth',Math.abs(g[0][0]-560)<=1&&Math.abs(g[1][0]-550)<=2,g);
+  // a camera through its own lens
+  await run('c3NewCamera()');const c0=await get('Camera 1',['px','py','pz','rot']);await move(500,250);await key('g');await move(550,250);await key('Escape');ok('Esc puts the camera back',(await get('Camera 1',['px','py','pz','rot'])).join()===c0.join());
+  await move(500,250);await key('g');await move(550,250);await key('Enter');g=await get('Camera 1',['px','pz']);ok('G moves the camera you look through',Math.abs(g[0]-c0[0]-50)<=1&&Math.abs(g[1]-c0[2])<1,g);
+  await run('sel.lookAt=layers[0].uid');await key('r');await key('x');ok('Look at: R X says why not',/Look at/.test(await pg.textContent('#toastText')));await key('Escape');
+  await key('s');ok('S on a camera says why not',/no size/.test(await pg.textContent('#toastText')));
+  await t.b.close()};
+
+T.free=async()=>{const t=await start('free'),{ok,run,pg,move,key,pic,diff,at}=t;
+  await run(solid('a','#ff0000',300,200,D3+'sel.pz=300;')+solid('b','#00ff00',200,200,D3+'sel.px=300;')+solid('flat','#0000ff',900,60,'sel.py=40;'));
+  await run('c3NewCamera();selList([]);sel=null');const p0=await pic(),cam0=await run('return JSON.stringify(cam)');
+  await move(500,250);await key('Numpad0');ok('Num 0 opens the free view',await run('return !!c3FreeNow()'));await sl(100);await t.shot('free');
+  ok('2D layers are not in it',await run("return hit(...toWorld(cam,W/2,H/2))?.name!=='flat'&&!c3Stack(1).some(x=>x.L.name==='flat')"));
+  ok('everything is in sight',await run("return layers.filter(c3On).every(L=>{const b=aabb(L),c=shown(performance.now()),[ox,oy]=originOf(c);return ox+b.x*c.zoom>=-1&&oy+b.y*c.zoom>=-1&&ox+(b.x+b.w)*c.zoom<=W+1&&oy+(b.y+b.h)*c.zoom<=H+1})"));
+  // pick the camera on its lines
+  const g=await run("const [a,b]=c3Glyph(layers.find(c3IsCam),c3View())[0];return [(a[0]+b[0])/2,(a[1]+b[1])/2]");await pg.mouse.click(...await at(...g));await sl(60);ok('a click on its lines picks the camera',await run("return sel?.name==='Camera 1'"));await t.shot('free-camera');
+  const pose=()=>run('const f=c3FreeNow();return [f.rx,f.ry]'),r0=await pose(),mid=await at(...await run('return c3Proj(c3View(),c3Bounds(layers.filter(L=>c3On(L)&&!c3IsCam(L))).mid).slice(0,2)'));
+  const pivot=()=>run('return c3Proj(c3View(),c3Bounds(layers.filter(L=>c3On(L)&&!c3IsCam(L))).mid).slice(0,2)'),q0=await pivot();
+  await run('selList([]);sel=null');await pg.keyboard.down('Shift');await pg.mouse.move(700,300);await pg.mouse.down({button:'middle'});await pg.mouse.move(800,340,{steps:4});await pg.mouse.up({button:'middle'});await pg.keyboard.up('Shift');
+  const r1=await pose(),q1=await pivot();ok('Shift + middle drag orbits',r1[1]>r0[1]+20&&r1[0]<r0[0]-8,[r0,r1]);ok('round the middle of the layers',Math.hypot(q1[0]-q0[0],q1[1]-q0[1])<.01,[q0,q1]);
+  ok('looking is not an undo step',!(await t.labels()).some(l=>/view|orbit/.test(l)));
+  await key('Numpad0');ok('Num 0 goes back to the same picture',diff(await pic(),p0).share<.0005&&await run('return JSON.stringify(cam)')===cam0,diff(await pic(),p0));
+  // orbit straight from the camera: no jump
+  const c1=await run('return c3Anc(layers[0])');await run('c3OrbitStart(300,300);c3Orbit(300,300);drag=null');const c2=await run('return c3Anc(layers[0])');ok('orbit from the camera starts where it stands',Math.hypot(c1[0]-c2[0],c1[1]-c2[1])<.01,[c1,c2]);
+  // the camera to this view
+  await run('c3OrbitStart(300,300);c3Orbit(420,360);drag=null;dirty=true');const f0=await run("const c=shown(performance.now()),[ox,oy]=originOf(c);return cornersOf(layers[0]).map(p=>[ox+p[0]*c.zoom,oy+p[1]*c.zoom]).flat()");
+  await move(500,250);await key('Control+Alt+Numpad0');ok('Ctrl+Alt+Num 0 goes to the camera view',await run('return !c3FreeNow()'));ok('one undo step',(await t.labels()).at(-1)==='camera to this view');
+  const f1=await run("const c=shown(performance.now()),[ox,oy]=originOf(c);return cornersOf(layers[0]).map(p=>[ox+p[0]*c.zoom,oy+p[1]*c.zoom]).flat()"),w=Math.abs(f0[2]-f0[0]);ok('with nearly the same picture',f0.every((v,i)=>Math.abs(v-f1[i])<w*.12),[f0,f1]);
+  await run('AppHistory.undo()');ok('undo puts the camera back',diff(await pic(),p0).share<.001);
+  await run("for(const L of layers)L.d3=false;layers.find(c3IsCam).d3=false;dirty=true;paint(performance.now())");ok('no 3D: no button',await run('return c3B.hidden'));
+  await t.b.close()};
+
+T.keys=async()=>{const t=await start('keys'),{ok,run,ev}=t;
+  await run(solid('a','#ff0000',300,200,D3)+"sel.pz=100;c3KeyAll(sel,'position');T=20;evalAll();sel.pz=300;sel.px=600;c3KeyAll(sel,'position');T=10;evalAll()");
+  ok('keying Position takes Z along',await run('return sel.pz===200&&sel.px===550'));
+  ok('the timeline has the rows',await run("return tlUVals(sel).join()==='position,position_z'&&tlGroups(sel).find(G=>G.id==='tf').vals.join()==='blend,opacity,anchor,anchor_z,position,position_z,scale,rotation,rotation_x,rotation_y'"),await run('return [tlUVals(sel),tlGroups(sel)[0].vals]'));
+  await run('T=0;evalAll();c3Toggle([sel],false)');ok('2D: the Z rows are gone, the keys are kept',await run("return tlUVals(sel).join()==='position'&&!!sel.keys.position_z"));await run('c3Toggle([sel],true)');
+  await run("exSet(sel,'rotation_y','time*10+5')");ok('an expression on Rotation Y',await run('T=25;evalAll();return Math.abs(exView(sel).ry-15)<1e-6'));
+  await run("exSet(sel,'rotation_x','yRotation*2')");ok('and one that reads it',await run('return Math.abs(exView(sel).rx-30)<1e-6'),await run('return exView(sel).rx'));
+  await run(solid('b','#00ff00',100,100,D3)+"drvPaste({u:sel.uid,k:'pz'},{u:layers[0].uid,k:'pz'})");ok('a driver on Position Z',await run('T=20;evalAll();return sel.pz===300'),await run('return sel.pz'));
+  await run("T=0;evalAll();AppHistory.done.length;selList([layers[0]]);kmCtx='viewer'");
+  await t.b.close()};
+
+T.dof=async()=>{const t=await start('dof'),{ok,run,px,near}=t;
+  await run(solid('near','#ff0000',200,300,D3+'sel.px=300;')+solid('far','#00ff00',200,300,D3+'sel.px=700;sel.pz=900;')+'c3NewCamera();sel.dof=true;sel.dofAmt=60;const c=sel;selList([]);sel=null;');
+  const w=()=>run("dirty=true;paint(performance.now());return layers.slice(0,2).map(c3Blur)");
+  let b=await w();ok('in focus: sharp; far away: blurred',b[0]===0&&b[1]>5,b);await t.shot('dof');
+  ok('the blur is in the picture',await run('return !layers[0].fxOut&&!!layers[1].fxOut'));
+  await run("layers.find(c3IsCam).focusOn=layers[1].uid");b=await w();ok('Focus on a layer turns it round',b[1]===0&&b[0]>5,b);
+  await run("layers.find(c3IsCam).dof=false");b=await w();ok('off: nothing is blurred',b.join()==='0,0'&&await run('return !layers[0].fxOut&&!layers[1].fxOut'),b);
+  await t.b.close()};
+
+T.nest=async()=>{const t=await start('nest'),{ok,run,pic,diff,px,near}=t;
+  await run(solid('bg','#444444',1000,500)+solid('a','#ff0000',300,200,D3+'sel.ry=40;sel.px=400;')+solid('b','#00ff00',200,200,D3+'sel.pz=300;sel.px=600;')+"c3NewCamera();sel.px=700;sel.ry=-8;selList([]);sel=null");
+  const p0=await pic();await run("selList(layers.filter(L=>L.name==='a'||L.name==='b'));ncPrecompose();selList([]);sel=null");const d=diff(await pic(),p0);
+  ok('pre-compose without the camera: the picture stays (only the edges are smoothed once more)',d.share<.003,d);ok('the camera is copied in',await run("const L=layers.find(ncIs);return ncOf(L).data.layers.filter(c3IsCam).length===1&&layers.some(c3IsCam)"));
+  const inner=()=>run("dirty=true;paint(performance.now());return ncInst.get(layers.find(ncIs)).sig");const s0=await inner();
+  await run("const c=ncOf(layers.find(ncIs)).data.layers.find(c3IsCam);c.px+=200");ok('the inner camera moves the inner picture',await inner()!==s0);
+  const s1=await inner();await run("layers.find(c3IsCam).px+=100");ok('the outer camera does not touch it',await inner()===s1);
+  await run("const L=layers.find(ncIs);selList([L]);c3Toggle([L]);L.ry=50;selList([]);sel=null");ok('the inner comp is a flat picture that can be a 3D layer',await run("return c3Stack(1).some(x=>ncIs(x.L)&&x.pts)")&&diff(await pic(),p0).share>.01);await t.shot('nest');
+  // an adjustment layer over 3D layers, a text layer, a solid with an effect
+  await run("lyNew('Adjustment');const e=newInstance('invert');sel.effects.push(e);const A=sel;selList([]);sel=null");const q=await px([[20,20]]);ok('Adjustment works on the 3D layers below',q[0][0]>150,q);
+  ok('Adjustment cannot be 3D',await run("return !c3Can(layers.find(L=>L.kind==='Adjustment'))"));
+  await run("const n=layers.length;AppHistory.undo()");
+  await t.b.close()};
+
+T.ui=async()=>{const t=await start('ui'),{ok,run,pg,key,move}=t;
+  await run(solid('a','#ff0000',300,200)+'panelBuild();tlRender(true)');await sl(200);
+  const rows=()=>pg.$$eval('#props .pldet .plabel',e=>e.map(x=>x.textContent.trim()));
+  let r=await rows();ok('2D: a 3D switch, no Z',r.includes('3D')&&!r.includes('Position Z'),r);
+  await pg.locator('#props .prow',{has:pg.locator('.plabel',{hasText:/^3D$/})}).locator('button[role=switch],.c-switch').first().click();await sl(150);r=await rows();
+  ok('3D: the new rows',r.join().endsWith(',Colour,3D,Anchor,Anchor Z,Position,Position Z,Scale,Rotation,Rotation X,Rotation Y'),r);await t.shot('ui-layer');
+  ok('the 3D view button is there',await run('return !c3B.hidden'));
+  await run('c3NewCamera();panelBuild();tlRender(true)');await sl(200);r=await rows();ok('camera rows',r.join()==='Position,Position Z,Rotation X,Rotation Y,Rotation,Focal length,Look at,Depth of field',r);await t.shot('ui-camera');
+  await run("sel.lookAt=layers[0].uid;sel.dof=true;panelBuild()");r=await rows();ok('Look at and depth of field',r.join()==='Position,Position Z,Rotation,Focal length,Look at,Depth of field,Focus on,Focus distance,Blur amount',r);await t.shot('ui-camera-dof');
+  await pg.locator('.pldet .ng-lf').first().click();await sl(80);const list=await pg.$$eval('.ngdrop .mi',e=>e.map(x=>x.textContent.trim()));ok('Look at lists the layers, not itself',list.join()==='None,a',list);await key('Escape');
+  await pg.mouse.click(...await pg.evaluate(()=>{const r=document.getElementById('c3btn').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}));await sl(150);ok('the button opens the free view',await run("return !!c3FreeNow()&&c3B.getAttribute('aria-pressed')==='true'&&$('rulerbtn').disabled"));await t.shot('ui-free');
+  ok('Settings lists the keys',await run("return KEYMAP.filter(k=>/Num 0/.test(k.k)).length===2&&KEYMAP.some(k=>k.k==='Z')"));
+  await t.b.close()};
+
+(async()=>{for(const k of process.argv.length>2?process.argv.slice(2):Object.keys(T))try{await T[k]()}catch(e){process.exitCode=1;console.log('FAIL '+k+' stopped: '+e.message.slice(0,500))}process.exit()})();

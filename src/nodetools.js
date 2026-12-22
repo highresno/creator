@@ -47,7 +47,7 @@ function renderLayerEffects(zoom){
   const done=new Set(),visiting=new Set(),cyclic=new Set();
   const lookup=new Map(layers.map(layer=>[layer.uid,layer]));
   function visit(layer){
-    if(!layer || done.has(layer) || layer.kind==='Adjustment' || layer.kind==='Empty')return;
+    if(!layer || done.has(layer) || layer.kind==='Adjustment' || layer.kind==='Empty' || layer.kind==='Camera')return;
     if(visiting.has(layer)){
       const path=[...visiting];
       for(const member of path.slice(path.indexOf(layer)))cyclic.add(member);
@@ -93,7 +93,7 @@ CONTROLS.layer=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span>
   const host=()=>ctx.inst?layers.find(L=>(L.effects||[]).includes(ctx.inst)):null;
   const update=()=>{const O=lyByUid(ctx.get());b.firstChild.textContent=O?O.name:'None'};
   b.addEventListener('click',()=>{const r=b.getBoundingClientRect(),hL=host();ngSearchMenu(r.left,r.bottom+4,r.width,'Search layers',()=>[{label:'None',cur:!ctx.get(),act:()=>ctx.change(null)},
-    ...layers.filter(L=>L!==hL).map(L=>({label:L.name,cur:ctx.get()===L.uid,act:()=>ctx.change(L.uid)}))])});
+    ...layers.filter(L=>L!==hL&&(!ctx.fits||ctx.fits(L))).map(L=>({label:L.name,cur:ctx.get()===L.uid,act:()=>ctx.change(L.uid)}))])});
   return {el:b,update}};
 // drag a clip out of the timeline onto a layer field: once the pointer leaves the timeline the clip move is cancelled, the
 // selection goes back to what it was (so Properties keeps showing the field) and a chip with the layer's name follows the pointer
@@ -108,7 +108,7 @@ addEventListener('pointermove',e=>{const d=ngTl;if(!d)return;const tl=document.g
   document.querySelectorAll('.ng-lf.drop').forEach(x=>x!==lf&&x.classList.remove('drop'));if(lf)lf.classList.add('drop')},true);
 addEventListener('pointerup',e=>{const d=ngTl;ngTl=null;if(!d||!d.on)return;e.stopPropagation();d.chip.remove();document.body.classList.remove('ng-dragging');
   document.querySelectorAll('.ng-lf.drop').forEach(x=>x.classList.remove('drop'));const at=document.elementFromPoint(e.clientX,e.clientY),lf=at&&at.closest&&at.closest('.ng-lf');
-  Object.assign(d.L,d.s);if(lf&&lf._ngctx){const h=lf._ngctx.inst&&layers.find(L=>(L.effects||[]).includes(lf._ngctx.inst));if(h===d.L)toast('A layer cannot be its own input');else lf._ngctx.change(d.L.uid)}
+  Object.assign(d.L,d.s);if(lf&&lf._ngctx){const h=lf._ngctx.inst&&layers.find(L=>(L.effects||[]).includes(lf._ngctx.inst));if(h===d.L)toast('A layer cannot be its own input');else if(!lf._ngctx.fits||lf._ngctx.fits(d.L))lf._ngctx.change(d.L.uid)}
   if(typeof tlRender==='function')tlRender(true)},true);
 // ---------- insert on a noodle, make room, arrange, pull out ----------
 var ngEl=n=>ngWorld.querySelector(`[data-id="${n.id}"]`);
