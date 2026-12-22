@@ -293,16 +293,17 @@ function filters(){
 }
 function parse(str){
   const F=filters();const terms=[];
-  for(const raw of str.toLowerCase().split(/[\s+]+/).filter(Boolean)){ // space or + = AND, like the timeline search
-    const f=F.find(f=>f.tok===raw);if(f){terms.push({test:f.test});continue}
+  // space or + = AND. A word finds everything the text finds, AND what the filters it is (the start of) find: "comp" gives the comps and
+  // everything named comp…, and finishing a word can never lose a hit that its first letters had (Magnus)
+  for(const raw of SearchMatch.norm(str).split(/[\s+]+/).filter(Boolean)){
     let m=raw.match(/^([<>])(\d+(?:\.\d+)?)(s|m)?$/);
     if(m){const v=+m[2]*(m[3]==='m'?60:1);terms.push({test:m[1]==='>'?i=>i.dur>v:i=>i.dur>0&&i.dur<v});continue}
-    m=raw.match(/^(\d+(?:\.\d+)?)(fps|p)$/);if(m){const v=+m[1];terms.push({test:i=>i.fps===v});continue}
-    terms.push({text:raw,test:i=>hay(i).includes(raw)});
+    m=raw.match(/^(\d+(?:\.\d+)?)(fps|p)$/);const fps=m&&+m[1],exact=F.filter(f=>f.tok===raw),fs=exact.length?exact:F.filter(f=>f.tok.startsWith(raw));
+    terms.push({text:raw,test:i=>hay(i).includes(raw)||(m&&i.fps===fps)||fs.some(f=>f.test(i))});
   }
   return terms;
 }
-function hay(i){return (i.name+' '+(i.orig||'')+' '+binPath(i.bin).join(' ')+' '+i.codec+' '+i.cs+' '+(i.w?i.w+'x'+i.h:'')+' '+LABELS[i.type]+' '+i.used.join(' ')).toLowerCase()}
+function hay(i){return (i.name+' '+(i.orig||'')+' '+binPath(i.bin).join(' ')+' '+i.codec+' '+i.cs+' '+(i.w?i.w+'x'+i.h:'')+' '+LABELS[i.type]+' '+i.used.join(' ')).normalize('NFC').toLowerCase()}
 function inScope(i,scope){
   if(scope==='all')return true;if(scope==='unsorted')return !i.bin;if(scope==='recent')return NOW-i.imported<2*D;if(scope==='fav')return i.fav;
   if(scope==='unused')return !i.used.length&&i.type!=='comp';if(scope==='offline')return i.offline;
@@ -570,12 +571,12 @@ function viewItems(){
 /* ---------- suggestions under the search field ---------- */
 let sugEl=null,sugRows=[],sugI=-1;
 function openSug(){
-  const v=qi.value,lastRaw=v.match(/[^\s+]*$/)[0],last=lastRaw.toLowerCase();let rows=[];
+  const v=qi.value.replace(/[\s+]+$/,''),lastRaw=v.match(/[^\s+]*$/)[0],last=SearchMatch.norm(lastRaw);let rows=[];
   if(!v.trim()){rows=S.recent.slice(0,6).map(r=>({kind:'recent',label:r,icon:'Clock01',n:results(r).length}))}
   else if(last){
     const base=v.slice(0,v.length-lastRaw.length);
-    for(const f of filters())if(f.tok.startsWith(last)&&f.tok!==last){const nq=base+f.tok;rows.push({kind:'tok',label:f.tok,icon:f.icon,q:nq+' ',n:results(nq).length})}
-    for(const b of BINS)if(b.name.toLowerCase().includes(last))rows.push({kind:'bin',label:binPath(b.id).join(' / '),icon:'Folder01',bin:b.id,q:base.replace(/[\s+]+$/,'')+(base.trim()?' ':''),n:results(base,'bin:'+b.id).length});
+    for(const f of filters())if(f.tok.startsWith(last)){const nq=base+f.tok;rows.push({kind:'tok',label:f.tok,icon:f.icon,q:nq+' ',n:results(nq).length})}
+    for(const b of BINS)if(SearchMatch.hit(last,b.name).s)rows.push({kind:'bin',label:binPath(b.id).join(' / '),icon:'Folder01',bin:b.id,q:base.replace(/[\s+]+$/,'')+(base.trim()?' ':''),n:results(base,'bin:'+b.id).length});
     rows=rows.filter(r=>r.n>0).slice(0,8);
   }
   sugRows=rows;if(!rows.length){closeSug();return}
@@ -589,7 +590,7 @@ function closeSug(){if(sugEl){sugEl.remove();sugEl=null}sugRows=[];sugI=-1}
 function applySug(r){
   if(r.kind==='bin'){S.scope='bin:'+r.bin;let p=r.bin;while(p){const b=binById(p);if(b&&b.parent&&!S.open.includes(b.parent))S.open.push(b.parent);p=b&&b.parent}save();setQ(r.q)}
   else setQ(r.kind==='recent'?r.label:r.q);
-  sugI=-1;qi.focus();openSug();
+  qi.focus();closeSug(); // picked: the list shows it
 }
 
 /* ---------- events: bins column ---------- */
@@ -610,10 +611,8 @@ $('side').addEventListener('click',e=>{
 $('side').addEventListener('contextmenu',e=>{
   const r=e.target.closest('[data-scope]');e.preventDefault();
   if(r&&r.dataset.bin){const id=r.dataset.bin;menu([{label:'New bin inside',icon:'FolderAdd',act:()=>newBin(id)},{label:'Rename…',icon:'Edit02',act:()=>renameBin(id)},{sep:1},
-    {label:pickedBins(id).length>1?`Delete ${pickedBins(id).length} bins`:'Delete bin',icon:'Delete02',danger:1,act:()=>doit('delete bin',()=>{for(const bid of pickedBins(id)){if(!binById(bid))continue;const gone=binDesc(bid);const to=binById(bid).parent;
-      ITEMS.forEach(i=>{if(gone.has(i.bin))i.bin=to||null});for(let k=BINS.length-1;k>=0;k--)if(gone.has(BINS[k].id))BINS.splice(k,1)}
-      if(!binById(S.scope.slice(4))&&S.scope.startsWith('bin:'))S.scope='all';extra=[];extraFor=null})}],e.clientX,e.clientY)}
-  else if(r&&r.dataset.smart){const id=r.dataset.smart;menu([{label:'Rename…',icon:'Edit02',act:()=>renameSmart(id)},{label:'Delete smart bin',icon:'Delete02',danger:1,act:()=>doit('delete smart bin',()=>{S.smart=S.smart.filter(s=>s.id!==id);if(S.scope==='smart:'+id)S.scope='all'})}],e.clientX,e.clientY)}
+    {label:pickedBins(id).length>1?`Delete ${pickedBins(id).length} bins`:'Delete bin',icon:'Delete02',danger:1,act:()=>delSide(pickedBins(id).map(x=>'bin:'+x))}],e.clientX,e.clientY)}
+  else if(r&&r.dataset.smart){const id=r.dataset.smart;menu([{label:'Rename…',icon:'Edit02',act:()=>renameSmart(id)},{label:'Delete smart bin',icon:'Delete02',danger:1,act:()=>delSide(['smart:'+id])}],e.clientX,e.clientY)}
   else if(r&&r.classList.contains('lib'))libMenu(e.clientX,e.clientY);
   else menu([{label:'New bin',icon:'FolderAdd',act:()=>newBin(null)},{label:'Views…',icon:'FolderLibrary',act:()=>libMenu(e.clientX,e.clientY)}],e.clientX,e.clientY);
 });
@@ -623,6 +622,24 @@ function libMenu(x,y){
   menu([{head:'Views'},...LIB.filter(([k])=>k!=='all').map(([k])=>({label:LABELS[k],checked:show.includes(k),right:n(k),
     act:()=>{S.libShow=show.includes(k)?show.filter(x=>x!==k):[...show,k];if(!S.libShow.includes(S.scope)&&S.scope===k)S.scope='all';save();render();libMenu(x,y)}}))],x,y);
 }
+/* delete bins and smart bins (scopes, "bin:<id>" / "smart:<id>"): one undo step. Media is never deleted with its bin: it moves to the bin above, or to
+   no bin. Bins inside go with it. X / Delete, the right-click menu and the command media.delete_bin all end here. */
+function delSide(list){doit(list.length>1?'delete bins':'delete bin',()=>{
+  for(const sc of list){const id=sc.slice(sc.indexOf(':')+1);
+    if(sc.startsWith('smart:')){S.smart=S.smart.filter(s=>s.id!==id);continue}
+    if(!binById(id))continue;const gone=binDesc(id),to=binById(id).parent||null;
+    ITEMS.forEach(i=>{if(gone.has(i.bin))i.bin=to});for(let k=BINS.length-1;k>=0;k--)if(gone.has(BINS[k].id))BINS.splice(k,1)}
+  scopeCheck();extra=[];extraFor=null})}
+// the bins and smart bins picked in the left column
+const pickedSide=()=>S.side?scopeList().filter(x=>x.startsWith('bin:')&&binById(x.slice(4))||x.startsWith('smart:')&&smartById(x.slice(6))):[];
+// X / Delete acts on what was picked LAST: the left column or the media. So a bin never goes when the media was meant, and the other way round
+let lastPick=null,overSide=false;
+$('side').addEventListener('pointerdown',e=>{if(e.target.closest('[data-scope]'))lastPick='side'},true);
+$('content').addEventListener('pointerdown',()=>{lastPick='media'},true);
+$('side').addEventListener('pointerenter',()=>overSide=true);$('side').addEventListener('pointerleave',()=>overSide=false);
+function delTarget(){ // {side:[scopes]} | {media:true} | null
+  const p=pickedSide();if((lastPick==='side'||!lastPick&&overSide)&&p.length)return {side:p};
+  return lastPick!=='side'&&sel.size?{media:true}:null}
 function newBin(parent){
   let id;doit('new bin',()=>{id='b'+Date.now().toString(36);BINS.push({id,name:'New bin',parent});if(parent&&!S.open.includes(parent))S.open.push(parent)});
   renameBin(id);
@@ -775,7 +792,7 @@ $('file').addEventListener('change',e=>{const fs=[...e.target.files];e.target.va
 function importFiles(files){
   const bin=S.scope.startsWith('bin:')?S.scope.slice(4):null; // outside a bin, new media lands in Unsorted
   record('import media',snap());const added=[];let pending=files.length;
-  const done=()=>{if(--pending>0)return;sel=new Set(added);anchor=added[0];render()};
+  const done=()=>{if(--pending>0)return;sel=new Set(added);anchor=added[0];lastPick='media';render()};
   for(const f of files){
     const kind=f.type.startsWith('video')?'video':f.type.startsWith('image')?'image':f.type.startsWith('audio')?'audio':null;if(!kind){done();continue}
     const url=URL.createObjectURL(f);const id='m'+(nextId++);const real={kind,url};REALS.set(id,real);
@@ -857,8 +874,8 @@ addEventListener('keydown',e=>{
   /* Ctrl+Z is the app's (src/keymap.js), also while the search field has focus (data-app-undo). Search letters and view changes are never undo steps. */
   if(e.key==='Escape'){if(menuEl){closeMenu();return}if(!typing&&q){setQ('');return}if(!typing&&sel.size){sel.clear();renderSelection()}return}
   if(!typing&&!ctrl&&!e.altKey&&e.key.toLowerCase()==='n'&&overMB){e.preventDefault();toggleSidePanels();return}
-  /* APPROVED (Magnus 2026-12-20): X or Delete = remove the selected media from the project (one undo step), never while typing */
-  if(!typing&&!ctrl&&!e.altKey&&(e.key==='Delete'||e.key.toLowerCase()==='x')&&sel.size){e.preventDefault();removeSel();return}
+  /* APPROVED (Magnus 2026-12-20): X or Delete = delete the picked bins, or remove the selected media from the project (one undo step), never while typing */
+  if(!typing&&!ctrl&&!e.altKey&&(e.key==='Delete'||e.key.toLowerCase()==='x')){const t=delTarget();if(t){e.preventDefault();t.side?delSide(t.side):removeSel()}return}
   if(!S.keys||typing)return;
   if(ctrl&&e.key.toLowerCase()==='f'){e.preventDefault();qi.focus();qi.select();return}
   if(ctrl&&e.key.toLowerCase()==='a'){e.preventDefault();sel=new Set(vis);renderSelection();return}

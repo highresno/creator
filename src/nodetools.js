@@ -92,8 +92,8 @@ function ngLayerSig(e,g,only){const ls=only?[only]:g.inputs.filter(x=>x.type==='
 CONTROLS.layer=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span></span>${ICON.chev}`;b._ngctx=ctx;b.setAttribute('aria-label',ctx.label||'Layer');
   const host=()=>ctx.inst?layers.find(L=>(L.effects||[]).includes(ctx.inst)):null;
   const update=()=>{const O=lyByUid(ctx.get());b.firstChild.textContent=O?O.name:'None'};
-  b.addEventListener('click',()=>{const r=b.getBoundingClientRect(),hL=host();ngSearchMenu(r.left,r.bottom+4,r.width,'Search layers',q=>[...(q?[]:[{label:'None',cur:!ctx.get(),act:()=>ctx.change(null)}]),
-    ...layers.filter(L=>L!==hL&&(!q||String(L.name).toLowerCase().includes(q))).map(L=>({label:L.name,cur:ctx.get()===L.uid,act:()=>ctx.change(L.uid)}))])});
+  b.addEventListener('click',()=>{const r=b.getBoundingClientRect(),hL=host();ngSearchMenu(r.left,r.bottom+4,r.width,'Search layers',()=>[{label:'None',cur:!ctx.get(),act:()=>ctx.change(null)},
+    ...layers.filter(L=>L!==hL).map(L=>({label:L.name,cur:ctx.get()===L.uid,act:()=>ctx.change(L.uid)}))])});
   return {el:b,update}};
 // drag a clip out of the timeline onto a layer field: once the pointer leaves the timeline the clip move is cancelled, the
 // selection goes back to what it was (so Properties keeps showing the field) and a chip with the layer's name follows the pointer
