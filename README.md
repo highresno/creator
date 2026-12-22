@@ -29,6 +29,13 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Each comp keeps its zoom, timeline view and selection while the app is open (`compView`).
 - Sorted with `sortDrag` and `axis:'x'` (sideways). Test: `tests/wcomptabs.js`.
 
+## A comp inside a comp (src/nestcomp.js, src/patch_nest.py, test: `tests/wnest.js`, Magnus 2026-12-22)
+- A comp layer is an ordinary layer `{kind:'Comp', comp:<comp id>, mid}`. The same comp may lie in many places: one edit shows everywhere. A comp never holds itself, also not through others: ask `ncFits(item)` before a comp goes in anywhere.
+- `drawStack(c,ox,oy)` is the ONE layer loop. It draws the comp that is in place now (the globals `layers`, `comp`, `T`, `tlTrk`, `W`, `H`) to the screen, or to `ncFB`. `ncSwap(data,list,frame,target,fn)` puts another comp in place while fn runs. `ncDraw(L,frame,need)` does both for a comp layer. Never write a second loop.
+- The inner layers are not touched while drawing: stand-ins (`ncStand`) copy `LAYER_FIELDS`. A new layer field that shows in the picture must be in `LAYER_FIELDS` (persist.js), and in the signature in `ncDraw` when it is not part of the values already there; a new global the drawing reads must be in `ncSwap`.
+- Time follows seconds: `ncIn` (outer frame to inner) and `ncOut` (back). The picture is cropped at the inner frame and never sharper than the comp's own size.
+- Pre-compose (`ncPrecompose`, Ctrl+G over the timeline and the viewer) moves the same layer objects into a new comp, one undo step, and the picture stays the same. A comp removed in the media browser takes its layers along everywhere (`ncDrop`).
+- The path row under the ruler (src/nestpath.js) is static: `npRoute` stays while you move along it, only the mark moves. It is a view, never an undo step.
 ## Submenus (src/submenu.js, Magnus 2026-12-22)
 - A menu row that holds more choices opens them beside it on hover, through `SubMenu.attach`. Never write hover handling for a menu yourself.
 - In the layouts script: `{label, sub:[rows]}`. In the media browser: the same `sub`. The app icon's menu is `MENUS` in `src/patch_layoutmenu.py`.

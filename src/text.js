@@ -44,13 +44,16 @@ const txAnims=L=>(L.preview||L.effects).filter(e=>e.effect==='text_animator'&&e.
 // layout + box. The box follows the text; an align other than left keeps its own edge still, so the anchor follows along.
 // L.tw = the width the anchor (ax) belongs to: ax and tw always travel together (undo keeps both)
 const txAutoName=v=>(v.text||'').trim().split('\n')[0].slice(0,40)||'Text'; // until the layer is renamed
+function txFit(L,s){const [k,w,h]=s.fit;
+  if(L.tw!==undefined&&L.tw!==w&&k){const held=exIn&&exSaved.find(r=>r[0]===L&&r[1]==='ax');if(held)held[3]+=k*(w-L.tw);else L.ax+=k*(w-L.tw)} // held: an expression drives the anchor in this frame
+  L.tw=w;L.w=w;L.h=h}
+// a stand-in in a nested comp (nestcomp.js) gets its layer's own box back before every picture, so it is fitted every time
+function txFitLayer(L){const s=txMeasureLayer(L);if(s.fit)txFit(L,s)}
 function txMeasureLayer(L){const s=txSt(L),v=txValues(L),an=txAnims(L),split=an.some(e=>e.values.unit==='char');
   const sig=txEpoch+'|'+split+'|'+JSON.stringify(v);if(sig===s.laySig)return s;
   const lay=txLayout(v,split);if(!lay)return s;s.lay=lay;s.laySig=sig;s.sig='';for(const it of lay.items){it.adv0=it.adv;it.dx=0}
-  const k=v.box==='point'?{center:.5,right:1}[v.align]||0:0,w=Math.max(1,Math.round(lay.w*100)/100),h=Math.max(1,Math.round(lay.h*100)/100);
-  if(L.tw!==undefined&&L.tw!==w&&k){const held=exIn&&exSaved.find(r=>r[0]===L&&r[1]==='ax');if(held)held[3]+=k*(w-L.tw);else L.ax+=k*(w-L.tw)} // held: an expression drives the anchor in this frame
-  L.tw=w;L.w=w;L.h=h;
-  if(!L.nameOwn){const n=txAutoName(v);if(n!==L.name){L.name=n;if(sel===L&&$('layerName')&&!$('layerName').querySelector('input'))requestAnimationFrame(()=>{if(sel===L&&!txEd)panelBuild()});tlRender(true)}}
+  s.fit=[v.box==='point'?{center:.5,right:1}[v.align]||0:0,Math.max(1,Math.round(lay.w*100)/100),Math.max(1,Math.round(lay.h*100)/100)];txFit(L,s);
+  if(!L.nameOwn&&!L.nc){const n=txAutoName(v);if(n!==L.name){L.name=n;if(sel===L&&$('layerName')&&!$('layerName').querySelector('input'))requestAnimationFrame(()=>{if(sel===L&&!txEd)panelBuild()});tlRender(true)}}
   return s}
 // every glyph of an item, in layer px. how: 'fill' | 'stroke'
 function txGlyphs(g,it,how){const F=it.F,at=it.at2||it.at,key=it.key2&&it.at2?it.key2:it.key,sc=it.px/F.upem,X=it.x+it.dx,Y=it.ln.y-it.dy;
@@ -90,7 +93,7 @@ function txUpdate(zoom,moving){for(const L of layers){if(L.kind!=='Text')continu
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,L.tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv2);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);L.txPre=1;L.srcVer=(L.srcVer||0)+1;txThumb(L,s,v)}}
 // the small picture for the timeline and Properties: the text as it stands, never mid-animation
-function txThumb(L,s,v){if(s.thumbSig===s.laySig||s.thumbT)return;s.thumbT=setTimeout(()=>{s.thumbT=0;s.thumbSig=s.laySig;const lay=txLayout(txValues(L),false),t=s.thumb;if(!lay)return;for(const o of lay.items)o.dx=0; // at most a few times a second
+function txThumb(L,s,v){if(L.nc||s.thumbSig===s.laySig||s.thumbT)return;s.thumbT=setTimeout(()=>{s.thumbT=0;s.thumbSig=s.laySig;const lay=txLayout(txValues(L),false),t=s.thumb;if(!lay)return;for(const o of lay.items)o.dx=0; // at most a few times a second
   const k=Math.min(1,256/Math.max(L.w,L.h));t.width=Math.max(1,Math.round(L.w*k));t.height=Math.max(1,Math.round(L.h*k));txPaint(t.getContext('2d'),txValues(L),lay,k,0,0);L.src=t;if(sel===L)drawThumb(L)},200)}
 
 // ---------- making one ----------
@@ -229,6 +232,7 @@ cv.addEventListener('pointerdown',e=>{if(e.button!==0||mv||e.altKey)return;const
     if(g&&g.op==='scale'&&txValues(sel).box!=='point'){take();txBoxDrag(sel,g.handle,wx,wy);return}
     if(txEd&&txEd.L===sel&&inside(sel,wx,wy)){take();txPress(e);return}}
   if(txEd&&!g){txEnd();if(!txToolOn&&!hit(wx,wy)){take();return}}
+  if(!txToolOn&&txTap.n===2&&(!g||g.op==='anchor')){const c=hit(wx,wy);if(c&&c===sel&&ncIs(c)){take();txTap.n=0;ncEnter(c);return}} // double-click = into the comp
   const L=txTextAt(wx,wy);
   if(txToolOn){take();if(L){txEditAt(L,e);return}
     txDragBox={x0:wx,y0:wy,x1:wx,y1:wy,px:e.clientX,py:e.clientY};
