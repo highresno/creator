@@ -1414,13 +1414,6 @@ const BLEND_INDEX={normal:0,screen:1,add:2,multiply:3,lighten:4,darken:5,overlay
 function fxInit(){
   if(fxTri)return true;
   FLOAT=!!gl.getExtension('EXT_color_buffer_float');
-  const vs='#version 300 es\nin vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}';
-  for(const [k,src] of Object.entries(FX_FS)){
-    const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,FX_HEAD+src));
-    gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);
-    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
-    fxProg[k]={p,u:{}};
-  }
   fxTri=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   return true;
 }
@@ -1436,8 +1429,16 @@ function makeTarget(w,h,fmt8,mips){
 }
 const freeTarget=t=>{if(t){gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fb)}};
 function target(key,w,h){let t=RT[key];if(t&&t.w===w&&t.h===h)return t;freeTarget(t);return RT[key]=makeTarget(w,h)}
+// a shader is built the first time it is used, so many effects do not slow the start
+function fxProgOf(name){
+  if(fxProg[name])return fxProg[name];
+  const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,'#version 300 es\nin vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}'));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,FX_HEAD+FX_FS[name]));
+  gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(name+': '+gl.getProgramInfoLog(p));
+  return fxProg[name]={p,u:{}};
+}
 function pass(name,dst,uni){
-  const pr=fxProg[name];gl.useProgram(pr.p);
+  const pr=fxProgOf(name);gl.useProgram(pr.p);
   gl.bindFramebuffer(gl.FRAMEBUFFER,dst.fb);gl.viewport(0,0,dst.w,dst.h);
   let unit=0;
   for(const [k,v] of Object.entries(uni)){
