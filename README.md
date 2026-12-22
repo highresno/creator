@@ -29,6 +29,14 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Each comp keeps its zoom, timeline view and selection while the app is open (`compView`).
 - Sorted with `sortDrag` and `axis:'x'` (sideways). Test: `tests/wcomptabs.js`.
 
+## A comp inside a comp (src/nestcomp.js, src/patch_nest.py, test: `tests/wnest.js`, Magnus 2026-12-22)
+- A comp layer is an ordinary layer `{kind:'Comp', comp:<comp id>, mid}`. The same comp may lie in many places: one edit shows everywhere. A comp never holds itself, also not through others: ask `ncFits(item)` before a comp goes in anywhere.
+- `drawStack(c,ox,oy)` is the ONE layer loop. It draws the comp that is in place now (the globals `layers`, `comp`, `T`, `tlTrk`, `W`, `H`) to the screen, or to `ncFB`. `ncSwap(data,list,frame,target,fn)` puts another comp in place while fn runs. `ncDraw(L,frame,need)` does both for a comp layer. Never write a second loop.
+- The inner layers are not touched while drawing: stand-ins (`ncStand`) copy `LAYER_FIELDS`. A new layer field that shows in the picture must be in `LAYER_FIELDS` (persist.js), and in the signature in `ncDraw` when it is not part of the values already there; a new global the drawing reads must be in `ncSwap`.
+- Time follows seconds: `ncIn` (outer frame to inner) and `ncOut` (back). The picture is cropped at the inner frame and never sharper than the comp's own size.
+- Pre-compose (`ncPrecompose`, Ctrl+G over the timeline and the viewer) moves the same layer objects into a new comp, one undo step, and the picture stays the same. A comp removed in the media browser takes its layers along everywhere (`ncDrop`).
+- The path row under the ruler (src/nestpath.js) is static: `npRoute` stays while you move along it, only the mark moves. It is a view, never an undo step.
+
 ## Media search and smart bins (rule for every agent, Magnus 2026-12-22)
 - One rule `{q, chips}` for the search field and for smart bins (`ruleTest`). What the field shows is exactly what a smart bin saves; a picked smart bin loads its rule into the field.
 - Typed text is ALWAYS a text search. An exact filter is a chip `{k, v}` (`.c-chip`), made only by picking a suggestion or a type. New filter = a line in `FIELD`, `CHIP_TEST` and `allChips`.

@@ -33,11 +33,11 @@ function compDefaults(){
   const {w,h,fps,dur,rs,re}=comp;
   return {w,h,fps,dur,rs,re,rguides:[],markers:[]};
 }
+// name = the lowest free number (Magnus: no 'Comp 3' when it is the only one)
+function compFreeName(){const used=new Set([...COMPS.map((c,i)=>compNameOf(i)),...mediaComps().map(m=>m.name)]);let n=1;while(used.has('Comp '+n))n++;return 'Comp '+n}
 function compNew(o={}){AppHistory.group('new comp',()=>compMake(o))}
 function compMake(o){compStash();const was=COMPS[compCur],blank=COMPS[compCur]?null:compSnap();compN=Math.max(compN,COMPS.length)+1;
-  const used=new Set(COMPS.map((c,i)=>compNameOf(i))),fr=window.CreateMedia&&CreateMedia.list?CreateMedia.list().filter(m=>m.type==='comp').map(m=>m.name):[];for(const n of fr)used.add(n);
-  let n=1;while(used.has('Comp '+n))n++; // name = the lowest free number (Magnus: no 'Comp 3' when it is the only one); compN stays the unique id counter
-  const f={...compDefaults(),name:'Comp '+n,...o},mid=window.CreateMedia&&CreateMedia.addComp?CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps}):undefined; // it shows in the media browser's Comps bin too
+  const f={...compDefaults(),name:compFreeName(),...o},mid=window.CreateMedia&&CreateMedia.addComp?CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps}):undefined; // it shows in the media browser's Comps bin too
   COMPS.push({id:'c'+compN,mid,data:{fields:f,layers:[],T:0,trk:{}}});compCur=COMPS.length-1;compLoad(COMPS[compCur].data);
   compListStep('new comp',[{c:COMPS[compCur],i:compCur}],[],was,COMPS[compCur],blank)}
 const compNameOf=i=>i===compCur?comp.name:COMPS[i].data.fields.name;
@@ -57,7 +57,7 @@ const vhComp=el('div','vh-comp');
 vhComp.innerHTML='<b></b><span class="mono"></span>';
 function vhCompSync(){const b=vhComp.querySelector('b'),s=vhComp.querySelector('span'),none=!COMPS[compCur];if(performance.now()-compNamesAt>150)compNamesSync();if(none)delete b.dataset.rn;else InlineName.mark(b,'comp',COMPS[compCur].id);document.body.classList.toggle('nocomp',none);
   const n=none?'':comp.name;if(b.textContent!==n)b.textContent=n;
-  const i=none?'':`${comp.w} × ${comp.h} · ${comp.fps} fps`;if(s.textContent!==i)s.textContent=i;compTabsSync()}
+  const i=none?'':`${comp.w} × ${comp.h} · ${comp.fps} fps`;if(s.textContent!==i)s.textContent=i;compTabsSync();if(ncReady)npSync()}
 // the media browser's comps are the project's comps (Magnus): the picker lists them all; one that has no layers yet
 // becomes a real comp (its name, size, fps and length) the first time you open it. Linked by media id, else by name.
 const mediaComps=()=>window.CreateMedia&&CreateMedia.list?CreateMedia.list().filter(m=>m.type==='comp'):[];
@@ -70,10 +70,12 @@ function compEnsure({w,h,video}){if(COMPS[compCur])return false;const o={};
 function compRemoveMedia(ids){let cur=false;const was=COMPS[compCur],gone=[];compStash();for(let i=COMPS.length-1;i>=0;i--){const c=COMPS[i];if(!c.mid||!ids.includes(c.mid))continue;
     if(i===compCur)cur=true;for(const L of c.data.layers)if(L.video)L.video.pause();gone.push({c,i});COMPS.splice(i,1);if(i<compCur)compCur--}
   if(cur){const next=compTabs()[0];compCur=-1;if(next)compSwitch(COMPS.indexOf(next));else{compLoad(compBlank());vhCompSync()}}
-  else vhCompSync();if(gone.length)compListStep('remove comp',[],gone,was,COMPS[compCur]);dirty=true;tlRender(true)}
-function compOpenMedia(m){let i=compLinked(m);if(i<0){compStash();compN=Math.max(compN,COMPS.length)+1;
+  else vhCompSync();if(gone.length){compListStep('remove comp',[],gone,was,COMPS[compCur]);ncDrop(gone.map(o=>o.c.id))}dirty=true;tlRender(true)}
+// a comp that so far is only an item in the media browser becomes a real one (not opened)
+function compFromItem(m){compN=Math.max(compN,COMPS.length)+1;
     const f={...compDefaults(),name:m.name,...(m.name0!=null&&{name0:m.name0}),w:m.w||comp.w,h:m.h||comp.h,fps:m.fps||comp.fps,rs:0,re:Math.max(1,Math.round((m.secs||10)*(m.fps||comp.fps)))-1};
-    COMPS.push({id:'c'+compN,mid:m.id,data:{fields:f,layers:[],T:0,trk:{}}});i=COMPS.length-1;compCur=i;compLoad(COMPS[i].data);return}
+    COMPS.push({id:'c'+compN,mid:m.id,data:{fields:f,layers:[],T:0,trk:{}}});return COMPS.length-1}
+function compOpenMedia(m){let i=compLinked(m);if(i<0)i=compFromItem(m);
   if(!COMPS[i].mid)COMPS[i].mid=m.id;compSwitch(i)}
 function compMenu(x,y){const ms=mediaComps(),items=[];
   for(const m of ms){const i=compLinked(m);items.push({label:m.name,checked:i===compCur,action:()=>compOpenMedia(m)})}
@@ -100,7 +102,7 @@ COMMANDS.push({id:'comp.switch',name:'Switch comp…',aliases:['comp','compositi
 // length = the longest item; every item becomes a layer from frame 0, the first one on top
 function compFromMedia(ids){const items=tlMediaItems(ids);if(!items.length)return;const v=items.find(m=>m.kind!=='audio')||items[0];const fps=v.fps||comp.fps;
   const len=Math.max(...items.map(m=>Math.max(1,Math.round((m.dur||TL_STILL_S)*fps))));
-  compNew({name:v.name,w:v.w||comp.w,h:v.h||comp.h,fps,rs:0,re:len-1});
+  compNew({...(v.kind!=='comp'&&{name:v.name}),w:v.w||comp.w,h:v.h||comp.h,fps,rs:0,re:len-1});
   tlPlaceMedia(items.map((m,k)=>({m,t:items.length-1-k,in:0,out:Math.max(1,Math.round((m.dur||TL_STILL_S)*fps))})),AppHistory.last())}
 window.CreateMedia=Object.assign(window.CreateMedia||{},{onNewComp:ids=>compFromMedia(ids),onRemove:ids=>compRemoveMedia(ids),onOpenComp:id=>{const m=mediaComps().find(x=>x.id===id);if(m)compOpenMedia(m)}}); // the browser script runs after this one and keeps it
 
