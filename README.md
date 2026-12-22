@@ -37,6 +37,12 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Time follows seconds: `ncIn` (outer frame to inner) and `ncOut` (back). The picture is cropped at the inner frame and never sharper than the comp's own size.
 - Pre-compose (`ncPrecompose`, Ctrl+G over the timeline and the viewer) moves the same layer objects into a new comp, one undo step, and the picture stays the same. A comp removed in the media browser takes its layers along everywhere (`ncDrop`).
 - The path row under the ruler (src/nestpath.js) is static: `npRoute` stays while you move along it, only the mark moves. It is a view, never an undo step.
+## Tools in the viewer: one registry (src/tools.js, rule for every agent)
+- `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, key, overlay, quiet})`; the comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
+- The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and A, go back to Selection.
+- `ViewTools.list()`, `.cur`, `.set(id)`, `.onChange(fn)` are for whatever shows the tools. How the pointer looks is not the tool's job.
+- Test: `tests/wtools.js`.
+
 ## Submenus (src/submenu.js, Magnus 2026-12-22)
 - A menu row that holds more choices opens them beside it on hover, through `SubMenu.attach`. Never write hover handling for a menu yourself.
 - In the layouts script: `{label, sub:[rows]}`. In the media browser: the same `sub`. The app icon's menu is `MENUS` in `src/patch_layoutmenu.py`.
@@ -88,6 +94,10 @@ range and it gets the right control in every panel.
 - Number field: everything else (px, degrees, counts, time, free numbers). Looks like the timeline's value box (`--val-w`), drag sideways.
 - A slider shows the truth: straight from `min` to `hardMax`, halfway is the middle value. No curves, no softer max on the ruler.
 - `hardMax` is where the value stops having an effect in the renderer. Min / Max of an input cannot go past what it drives (`ngInputLimit`).
+- Name column (Magnus 2026-12-23): the names of a block share one column, as wide as the longest name and at most half the row (`--name-max`), so
+  every slider starts at the same place. One line; too narrow = "…". In a block with two-number rows a slider starts where the first box starts.
+  The rule is `:has(>.prow>.plabel)` in canvas.html; Settings uses the same one with `.set-group`. Never give a label a fixed width.
+  The timeline has its own fixed name column. Test: `tests/wsetmove.js`.
 - Timeline rows are always number fields (`field:true`). Test: `tests/wslider.js`.
 - Value columns: rows line up at any width. The first box, the link icon and the second box each have their own column, shared by every row of
   the block; no link = that column stays empty; a single number box sits in the second box's column. Too narrow: the boxes get narrower

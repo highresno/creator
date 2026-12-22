@@ -1,6 +1,6 @@
 /* ===== Settings window (File > Settings…) ===== */
-.settings{position:fixed;z-index:var(--z-menu);left:50%;top:50%;transform:translate(-50%,-50%);width:min(var(--settings-wide-w),calc(100vw - var(--space-6) * 2));height:min(var(--settings-wide-h),calc(100vh - var(--space-6) * 2));display:flex;flex-direction:column;overflow:hidden}
-.set-head{height:var(--area-header-h);flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 var(--space-1) 0 var(--space-3);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-md);color:var(--text)}
+.settings{position:fixed;z-index:var(--z-menu);width:min(var(--settings-wide-w),calc(100vw - var(--space-6) * 2));height:min(var(--settings-wide-h),calc(100vh - var(--space-6) * 2));display:flex;flex-direction:column;overflow:hidden}
+.set-head{height:var(--area-header-h);flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 var(--space-1) 0 var(--space-3);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-md);color:var(--text);user-select:none;touch-action:none}
 .set-head .c-iconbtn{width:var(--control-h-sm);height:var(--control-h-sm);border-color:transparent;background:transparent}
 .set-head .c-iconbtn:hover{background:var(--surface-raised)}
 .set-head .c-iconbtn svg{width:var(--icon);height:var(--icon)}
@@ -11,8 +11,8 @@
 .set-tab.cur{background:var(--surface-raised);color:var(--text)}
 .set-body{flex:1;padding:var(--space-2);overflow:auto}
 .set-row{display:flex;align-items:center;gap:var(--space-3);min-height:var(--control-h);padding:0 var(--space-2);background:var(--surface-raised)}
-.set-row label{width:var(--settings-label-w);flex:none;font-size:var(--text-sm);color:var(--text-muted)}
-.set-row output{width:var(--settings-value-w);flex:none;text-align:right;font:var(--num-font);font-variant-numeric:tabular-nums;color:var(--text)}
+.set-row label{font-size:var(--text-sm);color:var(--text-muted)}
+.set-row output{min-width:var(--settings-value-w);text-align:right;font:var(--num-font);font-variant-numeric:tabular-nums;color:var(--text)}
 .set-slider{flex:1;position:relative;height:var(--control-h);display:flex;align-items:center}
 .set-slider input{position:relative;z-index:1;width:100%;margin:0;height:var(--control-h);background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
 .set-slider input::-webkit-slider-runnable-track{height:var(--settings-track);background:var(--surface-overlay);border-radius:var(--radius-key)}
@@ -24,5 +24,9 @@
 .set-ticks{position:absolute;left:calc(var(--settings-thumb) / 2);right:calc(var(--settings-thumb) / 2);top:calc(50% + var(--settings-thumb) / 2 + 2px);display:flex;justify-content:space-between;pointer-events:none}
 .set-ticks i{width:var(--hairline);height:var(--settings-tick);background:var(--border-control)}
 .set-ticks i.def{background:var(--text-muted)}
+/* the name column: the same rule as the value rows (canvas.html) */
+.set-group{display:grid;grid-template-columns:fit-content(var(--name-max)) minmax(0,1fr) auto}
+.set-group>.set-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid}
+.set-group label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .set-list{display:flex;flex-direction:column;gap:var(--space-1)}
 .set-list .set-row label{width:auto;flex:1;white-space:nowrap}
