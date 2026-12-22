@@ -127,9 +127,16 @@ X / Delete, the right-click menu and `media.delete_bin` go through `delSide`. X 
 
 ## Finding values in the timeline (src/tlsearch.js)
 Shift+A over the timeline (command `timeline.search_values`) opens the shared `openSearch` popup with every value and effect of
-the selected layers (nothing selected = all layers, plus the layers). A pick opens the row, purple = already open, a new pick
+the selected layers (nothing selected = all layers, plus the layers). The field shows what is open as chips. A pick opens the row, purple = already open, a new pick
 closes it; Shift+Enter / Shift+click keeps the list open (`stay` on the item). The timeline has no search field of its own.
 Test: `tests/wtlsearch.js`.
+
+## Saved searches in the timeline header (src/savedsearch.js, Magnus 2026-12-23)
+- After the tool button: a search icon (no visible search field, Magnus chose that), then the saved searches; what does not fit is behind an arrow.
+- `{id, name, items, q}`: the chips (open values, by effect type, never by layer) and the text, exactly what the field shows. The bookmark
+  in the field saves it, command `timeline.save_search` saves what is open. Shared by all projects (localStorage).
+- Press = show only this on the selected layers (none = all), Shift+press = add, press an active one = close. Grey = the layers lack it.
+- The list changes only through `ssChange` (one undo step). Test: `tests/wsavedsearch.js`.
 
 ## Timeline value rows (src/tlrows.js; rule for every agent, Magnus 2026-12-22)
 - U over the timeline opens / closes the keyed values of the selected layers (plus the Audio row of a clip with sound, always first).
