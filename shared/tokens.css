@@ -157,7 +157,7 @@
   --z-ui:10; --z-menu:200; --z-tooltip:300;
 
   /* ---------- areas: Blender-style layout, split/join/swap/dock (layouts-v1, 2026-12-19) ---------- */
-  --ctab-row-h:34px; --ctab-h:26px; --ctab-max-w:220px; --ctab-x:18px; --ctab-x-icon:12px; /* open comps as tabs under the top bar (Magnus 2026-12-22, from Imagine) */
+  --ctab-h:26px; --ctab-max-w:220px; --ctab-x:18px; --ctab-x-icon:12px; /* open comps as tabs in the top bar (Magnus 2026-12-22, from Imagine) */
   --area-gap:var(--p-s-1);          /* space between areas; the divider lives in it */
   --area-header-h:var(--p-z-28);    /* area header: thin, like Blender (Magnus 2026-12-19) */
   --area-min-w:160px; --area-min-h:84px;

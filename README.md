@@ -23,7 +23,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Test: `tests/wundo.js` (`mix`, `comps`, `nodes`, `text`, `media`). Add the new action to it.
 
 ## Open comps are tabs (src/comptabs.js, Magnus 2026-12-22)
-- The row under File / Edit holds the open comps. A tab is only a view: closing it never removes the comp, and tabs are not undo steps.
+- The top bar is one line: the app icon (its menu holds File and Edit), the open comps, and the layouts at the far right. A tab is only a view: closing it never removes the comp, and tabs are not undo steps.
 - `compCur` is -1 when every tab is closed, also when `COMPS` is not empty. "Is a comp open?" is `COMPS[compCur]`, never `COMPS.length`.
 - Open a comp with `compShow(id)`, close with `compTabClose(ids)`. `compLoad` gives the comp you are in a tab. Order and open tabs are saved with the project (`tabs`).
 - Each comp keeps its zoom, timeline view and selection while the app is open (`compView`).

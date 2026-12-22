@@ -66,7 +66,7 @@ lcss+="""
 .ltxt em{font-style:normal;font-size:var(--text-xs);color:var(--accent)}
 .ltxt small{font-size:var(--text-xs);color:var(--text-muted)}
 .ltabs{overflow:visible}
-.ltabs{display:flex;align-items:center;gap:2px;margin-left:var(--space-2);padding-left:var(--space-2);border-left:var(--hairline) solid var(--border);min-width:0}
+.ltabs{display:flex;flex:none;align-items:center;gap:2px;padding-left:var(--space-2);border-left:var(--hairline) solid var(--border)}
 .ltab{height:var(--control-h);padding:0 var(--space-3);display:flex;align-items:center;gap:var(--space-2);border:0;border-radius:var(--radius-control);background:none;color:var(--text-muted);font:400 var(--text-md)/1 var(--font-sans);white-space:nowrap;cursor:pointer}
 .ltab:hover{color:var(--text);background:var(--surface-raised)}
 .ltab.cur{color:var(--text);background:var(--surface-raised)}
@@ -102,23 +102,23 @@ def brand_svg():
     assert raw in s,raw
     s=re.sub(r'(fill|stroke)="%s"'%raw,lambda m:'class="%s%s"'%(m[1][0],token[7:]),s)
   return s.replace('class="f-1" class="s-1"','class="f-1 s-1"')
-lbody=rep(lbody,'  <span class="brand">Create</span>\n','  <span class="brand" aria-label="Create">'+brand_svg()+'</span>\n  <nav class="mbar" id="mbar"><button class="mb" data-m="file">File</button><button class="mb" data-m="edit">Edit</button></nav>\n')
+lbody=rep(lbody,'  <span class="brand">Create</span>\n','  <button class="brand" id="appB" aria-label="Create" aria-haspopup="menu">'+brand_svg()+'</button>\n')
 lbody=rep(lbody,'  <div class="ltabs" id="ltabs" role="tablist"></div>\n','')
-lbody=rep(lbody,'  <div class="sp"></div>\n','  <div class="ltabs" id="ltabs" role="tablist"></div>\n  <div class="sp"></div>\n') # layout tabs right after the menus (Magnus, like Blender)
+lbody=rep(lbody,'  <div class="sp"></div>\n','  <div class="ctabs" id="ctabs" role="tablist" aria-label="Open comps"></div>\n  <div class="ltabs" id="ltabs" role="tablist"></div>\n') # one line (Magnus 2026-12-22): app icon, comp tabs (comptabs.js), layout tabs at the far right
 ljs+=r"""
-// menu bar: File, Edit (Magnus fills these as the app grows). Items are the same commands as search.
+// the app icon opens the menu: File and Edit in one list (Magnus 2026-12-22). Items are the same commands as search.
 const MENUS = {file:['file.import'], edit:['edit.undo', 'edit.redo', 'sep', 'edit.deselect']};
-document.getElementById('mbar').addEventListener('click', e => { const b = e.target.closest('.mb'); if (!b || !window.CreateCmd) return;
-  const r = b.getBoundingClientRect();
-  menu(MENUS[b.dataset.m].map(id => { if (id === 'sep') return {sep:true}; const c = CreateCmd(id); return {label:c.label, hint:c.kbd, act:c.run}; }), {x:r.left, y:r.bottom + 4}, b); });
+const appB = document.getElementById('appB'); let appWasOpen = false; // a press closes any menu first, so remember that it was this one: a second click only closes it
+addEventListener('pointerdown', () => { appWasOpen = !!MENU && MENU.from === appB; }, true);
+appB.addEventListener('click', () => { const b = appB; if (!window.CreateCmd || appWasOpen){ appWasOpen = false; return; }
+  const r = b.getBoundingClientRect(), row = (id => { if (id === 'sep') return {sep:true}; const c = CreateCmd(id); return {label:c.label, hint:c.kbd, act:c.run}; });
+  menu([{head:'File'}, ...MENUS.file.map(row), {sep:true}, {head:'Edit'}, ...MENUS.edit.map(row)], {x:r.left, y:r.bottom + 4}, b); });
 """
 lcss+="""
-.brand{width:var(--tile);height:var(--tile);padding:0;margin-right:var(--space-2);display:grid;place-items:center;border-radius:var(--radius-tile);overflow:hidden}
+.brand{flex:none;width:var(--tile);height:var(--tile);padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;border-radius:var(--radius-tile);overflow:hidden}
 .brand svg{display:block;width:100%;height:100%}
 .brand .f-tile{fill:var(--brand-tile)}.brand .f-1{fill:var(--brand-1)}.brand .s-1{stroke:var(--brand-1)}.brand .f-2{fill:var(--brand-2)}.brand .f-3{fill:var(--brand-3)}
-.mbar{display:flex;gap:2px}
-.mb{height:var(--control-h);padding:0 var(--space-2);border:0;border-radius:var(--radius-control);background:none;color:var(--text-muted);font:400 var(--text-md)/1 var(--font-sans);cursor:pointer}
-.mb:hover,.mb.open{color:var(--text);background:var(--surface-raised)}
+.brand:hover,.brand.open{outline:var(--hairline) solid var(--border-control)}
 """
 # ---------- timeline editor (timeline.js / timeline.css), lives in the canvas script so it shares layers, sel and undo
 for script in ('reorder.js', 'timeline.js', 'layerops.js', 'tltools.js', 'tlfx.js', 'tlrows.js', 'tlsearch.js',
