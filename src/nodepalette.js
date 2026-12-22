@@ -5,9 +5,9 @@ function ngAddSearch(event,context){
   const {node,kind,key,from}=context||{};
   const source=from&&ngOutKind(g,from);
   const wanted=node&&!from&&ngInKind(node,kind,key);
-  const menus=[];
-  function item(name,caption,action,aliases=[],icon='nodes.add_inputs'){
-    menus.push({kind:'command',id:'nodes.palette.'+name+'.'+caption,name,caption,
+  const near=[],rest=[]; // what fits as it is comes before what is turned into a number first
+  function item(name,caption,action,aliases=[],icon='nodes.add_inputs',list=near){
+    list.push({kind:'command',id:'nodes.palette.'+name+'.'+caption,name,caption,
       aliases,icon:cmdIcon(icon)||'',run:()=>{
         if(ngTarget()?.g!==g)return;
         ngPlace(g,{create:action,source:from});
@@ -26,40 +26,39 @@ function ngAddSearch(event,context){
     };
     if(p||wanted==='image')item('Group Input','Expose a new input',outlet(),['expose','new input','layer']);
     for(const input of g.inputs){
-      if((input.type==='layer'?'image':'value:'+input.type)!==wanted)continue;
-      if(input.type==='enum'&&JSON.stringify(input.p.options)!==JSON.stringify(p?.options))continue;
-      item(input.name,'Group Input · reuse',outlet(input),['group input','reuse']);
+      const from=input.type==='layer'?'image':'value:'+input.type;
+      if(!ngKindFit(from,wanted))continue;
+      item(input.name,'Group Input · reuse',outlet(input),['group input','reuse'],undefined,from===wanted?near:rest);
     }
   }
-  const match=(a,b)=>a===b||a==='any'||b==='any',util=type=>!!NODE_TYPES[type].value||type==='math'; // utility nodes also take what they can convert
   function option(type,child){
     const sample={type,group:child?.id,inp:{},vin:{},values:{}};
-    const spec=ngSpec(sample),name=type==='inputs'?'Group Input':type==='in'?'Layer image':spec.label;
+    const spec=ngSpec(sample),name=type==='in'?(context?'Layer image':'Group Input'):spec.label;
     const icon=spec.icon||'effect.'+type;
-    const ports=child?ngOutsOf(child):(spec.outs?spec.outs(sample).map(o=>({...o,kind:spec.kind(g,sample,o.id)})):[{id:'out',kind:type==='reroute'?'any':type==='math'?'value:number':type==='in'?'image':spec.kind?.(g,sample,'out')||'image'}]);
+    const ports=child?ngOutsOf(child):(spec.outs?spec.outs(sample).map(o=>({...o,kind:spec.kind(g,sample,o.id)})):[{id:'out',kind:type==='reroute'?'any':type==='in'?'image':spec.kind?.(g,sample,'out')||'image'}]);
     const inputs=[...spec.ins.map(id=>({id,kind:'image',label:spec.inLabel?.[id]||NODE_IN_LABEL[id]})),
-      ...nodeParams(sample).filter(p=>!['curves','ramp'].includes(p.type)).map(p=>({id:p.id,px:p.px,kind:'value:'+p.type,label:p.ngName||lbl('param.'+p.id)}))];
+      ...nodeParams(sample).filter(p=>!['curves','ramp'].includes(p.type)).map(p=>({id:p.id,kind:'value:'+p.type,label:p.ngName||lbl('param.'+p.id)}))];
     if(type==='reroute')inputs[0].kind='any';
-    const sinks=from?inputs.filter(i=>match(source,i.kind)||(util(type)?ngKindFit(source,i.kind):false)||source==='image'&&i.px):[null];
-    const outs=wanted?ports.filter(p=>match(wanted,p.kind)||wanted!=='image'&&ngKindFit(p.kind,wanted)||wanted==='image'&&util(type)&&spec.ins.length):[null];
+    const sinks=from?inputs.filter(i=>ngKindFit(source,i.kind)):[null];
+    const outs=wanted?ports.filter(p=>ngKindFit(p.kind,wanted)):[null];
     for(const sink of sinks)for(const output of outs){
       const desc=[child?(child.outputs?'Group':'Effect Nodes'):'Node',sink?.label||output?.name].filter(Boolean).join(' · ');
       item(name,desc,(draft,[px,py])=>{
         const x=px-24,y=py-14;
         const n=child?ngGroupNode(draft,child,x,y):ngNewNode(draft,type,x,y);
-        if(type==='in')n.onlyInput='src'; // only the layer's picture
+        if(type==='in'&&context)n.onlyInput='src'; // shows the picture, hides the rest until asked for
         if(sink)n[sink.kind.startsWith('value')?'vin':'inp'][sink.id]=from;
         else if(wanted){
           const target=ngNode(draft,node.id);
           (kind==='v'?target.vin:target.inp)[key]=n.id+(child||spec.outs?':'+output.id:'');
         }
         return n;
-      },[...(EFFECTS[type]?.aliases||[]),type,desc.toLowerCase()],icon);
+      },[...(EFFECTS[type]?.aliases||[]),...(NG_ALIASES[type]||[]),type,desc.toLowerCase()],icon,
+        sink?ngKindNear(source,sink.kind)?near:rest:output&&!ngKindNear(output.kind,wanted)?rest:near);
     }
   }
   for(const type of Object.keys(NODE_TYPES)){
-    if(['out','group'].includes(type)||type==='in'&&(g.outputs||!wanted))continue;
-    if(context&&['inputs','frame'].includes(type))continue;
+    if(['out','group'].includes(type)||type==='in'&&context&&(g.outputs||!wanted)||context&&type==='frame')continue;
     if(type==='frame'){item('Frame','Add frame',(draft,[x,y])=>ngCreateFrame(draft,x-24,y-14,[]));continue}
     option(type);
   }
@@ -67,7 +66,7 @@ function ngAddSearch(event,context){
   if(!context)for(const entry of ngLibraryRest())
     item(entry.name,'Library',(draft,[x,y])=>ngGroupNode(draft,ngLibraryLoad(entry),x-24,y-14),['library','group'],'nodes.group');
   if(!context)item('New group','Empty group',(draft,[x,y])=>ngGroupNode(draft,ngEmptyGroup(),x-24,y-14),['group','empty','new'],'nodes.group');
-  ngListSearch(menus,context?'Connect compatible node':'Add node',[event.clientX,event.clientY]);
+  ngListSearch([...near,...rest],context?'Connect compatible node':'Add node',[event.clientX,event.clientY]);
 }
 // the one list popup for nodes: Shift+A, a dragged cable and Shift+S
 function ngListSearch(items,placeholder,at=lastPtr){

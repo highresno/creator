@@ -24,7 +24,7 @@ await build((g,n,i,o)=>{const a=n('separate_color',{color_v:'#3060C0',cc_mode:'h
 await build((g,n,i,o)=>{const a=n('compare',{cmp_a:2,cmp_b:1}),s=n('switch',{sw_a:.2,sw_b:.6},{sw_on:a.id}),m=n('map_range',{to_max:.5},{mr_value:s.id});o.inp.in=m.id});c=await px();ok('Compare > Switch > Map Range on numbers',[near(c[0],[77,77,77,255]),c[0]],[true,c[0]]);
 ok('conversions',await E(()=>[ngConv('#FFFFFF',{type:'number'}),ngConv('#000000',{type:'bool'}),ngConv(true,{type:'number'}),ngConv(.5,{type:'color'})].map(v=>typeof v==='number'?+v.toFixed(3):v)),[1,false,1,'#808080']);
 ok('what may be linked',await E(()=>{const g=ngTarget().g,n=t=>ngNewNode(g,t,0,900),v=n('value'),b=n('blend'),bl=n('gaussian_blur'),col=n('color'),cu=n('curves');
-  const r=[ngLinkOk(g,v.id,bl,'v','blur_alpha'),ngLinkOk(g,col.id,bl,'v','radius'),ngLinkOk(g,cu.id,b,'v','amount'),ngLinkOk(g,cu.id,bl,'v','radius'),ngLinkOk(g,v.id,bl,'v','edges'),ngLinkOk(g,v.id,b,'in','a')];return r}),[true,true,true,false,false,true]);
+  const r=[ngLinkOk(g,v.id,bl,'v','blur_alpha'),ngLinkOk(g,col.id,bl,'v','radius'),ngLinkOk(g,cu.id,b,'v','amount'),ngLinkOk(g,cu.id,bl,'v','radius'),ngLinkOk(g,v.id,bl,'v','edges'),ngLinkOk(g,v.id,b,'in','a')];return r}),[true,true,true,true,true,true]);
 // a picture (black left, white right) drives Mix on Blend and on an effect
 const half=`(g,n)=>{const q=n('noise',{noise_scale:1});return n('compare',{cmp_op:'greater_than',cmp_b:.5},{cmp_a:q.id})}`;
 await build(`(g,n,i,o)=>{const m=(${half})(g,n);const bl=n('blend',{},{amount:m.id},{a:n('color',{color_v:'#FF0000'}).id,b:n('color',{color_v:'#0000FF'}).id});o.inp.in=bl.id}`);

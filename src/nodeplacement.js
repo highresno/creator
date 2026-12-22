@@ -37,12 +37,12 @@ function ngBranchOutput(g,n,source){
     const port=ngOutsOf(ngById(n.group)).find(p=>p.kind===kind);
     return port&&n.id+':'+port.id;
   }
-  return ngOutRefs(g,n).find(ref=>ngKindFit(ngOutKind(g,ref),kind))||null;
+  return ngOutRefs(g,n).find(ref=>ngKindNear(ngOutKind(g,ref),kind))||null;
 }
 // Shift bypasses only the stream passing through the node. Parameter drivers
 // stay with the node. Never guess between two image inputs or two outputs.
 function ngSpliceOut(g,n){
-  if(['in','out','inputs','frame'].includes(n.type))return false;
+  if(['in','out','frame'].includes(n.type))return false;
   const uses=[];
   ngEachWire(g.nodes,(other,map,key,ref)=>{
     if(ngRef(ref)[0]===n.id)uses.push({map,key,ref});

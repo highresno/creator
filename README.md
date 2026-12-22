@@ -91,12 +91,20 @@ Test: `tests/wtlsearch.js`.
 
 - A node type may have `outs(n)` (several outputs, link `'n5:r'`), `kind(g,n,sock,d)` (`'image'` or `'value:<type>'`), `value(val,sock)` and `draw(c)` (`c.keep(key,draw)`: everything the picture depends on goes in the key), `off(n)` (rows that do nothing now), `numKey` (the value a number cable goes into when the node is dropped on it).
 - Value, Color, Switch, Compare, Combine / Separate Color, Scene Time (`T` is in frames), Noise. Math and Map Range work on numbers, or per pixel when a picture is linked.
-- Conversion: number, on/off and colour go into each other (`ngConv`, `ngKindFit`); any of them in an image socket fills the picture. A param with `px:true` (Mix everywhere, Math A/B, Compare, Combine Color) also takes a picture, black 0, white 1.
+- Any value in an image socket fills the picture. A picture on one of a node's numbers makes the node draw a picture (`ngOutKind`): `c.px(pid)` is that picture or the plain number.
 - Ctrl+Shift+click a node (or command `nodes.show`) = its result in the viewer (`ngShown`, not saved); again = next output, then off.
+
+### One number logic (src/nodevalues.js, test: `tests/wnodevalues.js`)
+
+- RULE (Magnus 2026-12-22): everything is a number, black 0, white 1, and every output fits every value. A new effect or node follows this by itself; do not write own conversions. `ngFlow` = a value as it leaves its field, `ngConv` = as the next value reads it: 1 = 100 %, on above 0.5, a dropdown = its index (0 = top, rounded, clamped), a colour from a number = grey. Only curves and gradients are not numbers.
+- A picture holds any number, also below 0 and above 1 (`toLin` / `toSrgb` are straight lines there). Never clamp in a node shader; the final `encode` does.
+- A picture on a number counts per pixel. A renderer that reads its numbers from pictures sets `render.pics=true` and gets `e.pics` (Map Range); any other effect is drawn at some levels of the value and mixed per pixel (`ngSweep`), so it needs nothing. `spatial:true` on a size in px picks finer levels.
+- On/off, dropdown and colour are one for the whole picture: the average of what is visible (`ngPicNum`, read back once per picture). The panel shows the last one drawn. Average is the same as a node.
+- `free:true` on a param = a linked number is not held to its range (Math, Value, Compare).
 
 ### Inputs and sections (src/nodesections.js, test: `tests/wnodesections.js`)
 
-- One Inputs node: type `in` holds the layer's picture (header socket, link `'n1'`) and every input (`'n1:i2'`). Type `inputs` is an extra view of them (one input, or inside groups). Check either with `ngIsIo(n)`. Old graphs are merged by `ngMergeInputs` on load.
+- One Inputs node, type `in`, placed as many times as you like: the layer's picture (header socket, link `'n1'`; not in a group) and every input (`'n1:i2'`). What a copy hides is its own: `compact` (unused hidden), `onlyInput` (that input stays; `'src'` = the picture). Never make a second type for it. Old `inputs` nodes become `in` on load (`ngMergeInputs`).
 - `g.sections = [{id,name,closed,toggle}]`, `input.sec`. Shown in the list, in Properties (`ngSecBody`) and on group nodes (`ngSecOnNode`). `toggle` = an on/off input in the header; off dims the rows, what it switches is up to the links. Keep the order with `ngSecOrder` / `ngSecSort`.
 - `input.hide` = not in Properties or the timeline rows, `input.tip` = its tooltip.
 
