@@ -1,14 +1,13 @@
 // ---------- which value rows a layer shows in the timeline (Magnus 2026-12-21, thread "Plan Effect Nodes and layer values") ----------
 // Every layer keeps its own set of open rows (view state, never saved, never undo):
 //   a value id (KORDER entry or 'fx.<uid>.<pid>')  = that value's row is open
-//   'grp:<id>'                                     = the group's header row shows (U U)
+//   'grp:<id>'                                     = the group's header row shows (Shift+A on a whole group)
 //   'exp:<id>'                                     = the group is expanded: every value in it, keyed or not
 // Groups: 'au' (Audio, first, clips with sound), 'tf' (Transform, or Audio for an audio clip) and 'fx:<uid>' per effect, in render order.
-// U = keyed values of the selected layers. U U = every group, closed. No P/S/R/T/E keys: Shift+A finds values (tlsearch.js).
-// Pin (track) keeps the rows that are open; while pinned more can be opened. Unpinned rows close when the layer is deselected.
+// U = keyed values of the selected layers. No P/S/R/T/E keys, no U U: Shift+A finds values (tlsearch.js).
+// Open rows stay open until U closes them (Magnus 2026-12-22: no pin, no close on deselect). Shift+A opens any other value.
 var tlRV=new WeakMap();
 var tlRowSet=L=>{let s=tlRV.get(L);if(!s){s=new Set();tlRV.set(L,s)}return s};
-var tlPinned=L=>!!trkOf(L.track).pin;
 function tlGroups(L){const out=[];
   const tf=L.audioOnly?['volume']:['blend','opacity',...KORDER.filter(g=>g!=='opacity'&&g!=='volume')]; // Blend mode + Opacity first in Transform (Magnus 2026-12-21)
   if(L.audio&&!L.audioOnly)out.push({id:'au',label:'Audio',vals:['volume']}); // Audio always first, right under the layer (Magnus 2026-12-22)
@@ -27,17 +26,10 @@ var tlUVals=L=>{const k=tlKeyed(L);return (L.audio||L.audioOnly)&&!k.includes('v
 var tlKeyed=L=>tlGroups(L).flatMap(G=>G.vals).filter(g=>L.keys&&L.keys[g]&&L.keys[g].length);
 // what the timeline draws under a layer now
 function tlRowsFor(L){return tlRowsFrom(L,tlRowSet(L))}
-function tlRowsTick(){
-  if(performance.now()-tlBarTap.t>400)for(const L of layers)if(!selSet.has(L)&&!tlPinned(L)&&!tlUHeld.has(L)){const s=tlRV.get(L);if(s&&s.size)s.clear()}}
 function tlRowsSig(){return layers.map(L=>{const s=tlRV.get(L);return s&&s.size?L.uid+':'+[...s].join('.'):''}).join()+'|'+layers.map(L=>(L.effects||[]).map(e=>e.uid+(e.enabled?'':'-')+(e.name||'')).join('.')).join()+'|'+(sel?sel.uid+'@'+(typeof P!=='undefined'?P.selected:''):'')}
-// U over the timeline (was double-click a clip, Magnus 2026-12-22): open the keyed values of the selected layers, or close everything open
-// a PINNED layer never closes this way (Magnus): double-click only adds its keyed values; unpin to close
-function tlDblOpen(set){const anyOpen=set.some(L=>!tlPinned(L)&&tlRowSet(L).size);
-  for(const L of set){const s=tlRowSet(L);if(tlPinned(L)){for(const g of tlUVals(L))s.add(g);continue}s.clear();if(!anyOpen)for(const g of tlUVals(L))s.add(g)}
-  tlRender(true)}
-// U U (was Ctrl+double-click): every group of the layer, closed (Magnus). Again = close.
-function tlCtrlDblOpen(set){const anyOpen=set.some(L=>!tlPinned(L)&&tlRowSet(L).has('grp:tf'));
-  for(const L of set){const s=tlRowSet(L);if(tlPinned(L)){for(const G of tlGroups(L))s.add('grp:'+G.id);continue}s.clear();if(!anyOpen)for(const G of tlGroups(L))s.add('grp:'+G.id)}
+// U over the timeline (Magnus 2026-12-22, like After Effects): open the keyed values of the selected layers (plus Audio), or close everything open on them
+function tlDblOpen(set){const anyOpen=set.some(L=>tlRowSet(L).size);
+  for(const L of set){const s=tlRowSet(L);s.clear();if(!anyOpen)for(const g of tlUVals(L))s.add(g)}
   tlRender(true)}
 function tlRowClose(L,g){const s=tlRowSet(L);
   if(g.startsWith('grp:')){const id=g.slice(4),G=tlGroups(L).find(x=>x.id===id);s.delete(g);s.delete('exp:'+id);if(G)for(const v of G.vals)s.delete(v)}
@@ -97,12 +89,5 @@ function tlRowParts(L,g,inG){if(g==='blend')return [[lbl('param.blend')]];/* the
 function tlNameParts(box,L,parts){if(L)parts=[[L.name,['layer',L.uid]],...parts];
   parts.forEach(([text,key],i)=>{if(i)box.append(' · ');const s=el('span');s.textContent=text;if(key)InlineName.mark(s,...key);box.append(s)})}
 
-// U = keyed values, U U = every group closed (Magnus 2026-12-22, like After Effects). The first U acts at once;
-// a second U within 350 ms puts the rows back as they were before the first and opens the groups instead.
-var tlULast=0,tlUSnap=null;
-// rows opened with U / U U stay open until U closes them, also when the layer is deselected (Magnus 2026-12-22)
-var tlUHeld=new WeakSet();
-function tlUHold(set){for(const L of set){if(tlRowSet(L).size)tlUHeld.add(L);else tlUHeld.delete(L)}}
-function tlUKey(){const set=[...selSet].filter(L=>L&&L!==comp&&layers.includes(L));if(!set.length)return;const now=performance.now();
-  if(tlUSnap&&now-tlULast<350){for(const [L,s] of tlUSnap)tlRV.set(L,new Set(s));tlUSnap=null;tlULast=0;tlCtrlDblOpen(set);tlUHold(set);return}
-  tlUSnap=set.map(L=>[L,[...tlRowSet(L)]]);tlULast=now;tlDblOpen(set);tlUHold(set)}
+// U = open / close the keyed values of the selected layers (Magnus 2026-12-22). U U was dropped: Shift+A finds every other value.
+function tlUKey(){const set=[...selSet].filter(L=>L&&L!==comp&&layers.includes(L));if(set.length)tlDblOpen(set)}

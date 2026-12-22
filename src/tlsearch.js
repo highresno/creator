@@ -24,7 +24,7 @@ function tlValueOpen({L,g}){const s=tlRowSet(L);
 function tlValuePick(x){
   if(x.at.every(tlValueOpen)){for(const {L,g} of x.at)tlRowClose(L,g);return}
   for(const {L,g} of x.at){if(tlValueOpen({L,g}))continue;const s=tlRowSet(L);s.add(g);if(x.group)s.add('exp:'+g.slice(4))}
-  const add=x.at.map(o=>o.L).filter(L=>!selSet.has(L)); // rows only stay on selected layers
+  const add=x.at.map(o=>o.L).filter(L=>!selSet.has(L)); // the layers whose rows open are selected too
   if(add.length){const keep=sel;selList(add,true);if(keep)sel=keep;panelBuild()}
   tlRender(true)}
 function tlValueSearch(){

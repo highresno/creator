@@ -98,7 +98,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
   {id:'view.clean',name:'Hide UI and overlays',kbd:'Tab',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}))},
  )}
 // track switches in search too (they act on the tracks of the selected layers)
-COMMANDS.push(...[['hidden','Hide / show track',['eye','visible','hide','show','solo','track']],['locked','Lock / unlock track',['lock','unlock','protect','track']],['pin','Keep keyframes open',['pin','keyframes','open','track','expand']]].map(([k,name,aliases])=>({id:'track.'+k,name,aliases,
+COMMANDS.push(...[['hidden','Hide / show track',['eye','visible','hide','show','solo','track']],['locked','Lock / unlock track',['lock','unlock','protect','track']]].map(([k,name,aliases])=>({id:'track.'+k,name,aliases,
   run:()=>{tlTrkToggle([...new Set([...selSet].map(L=>L.track))],k)}})));
 COMMANDS.push({id:'key.scale_selected',name:'Scale selected keyframes',kbd:'S',aliases:['scale','stretch','time','keyframes','keys','playhead'],run:()=>tlScaleKeys()});
 COMMANDS.push({id:'key.delete_selected',name:'Delete selected keyframes',kbd:'X',aliases:['delete','remove','keyframes','keys','clear'],run:()=>tlDeleteKeys()});

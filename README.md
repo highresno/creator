@@ -17,7 +17,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
   - anything else: `AppHistory.push({label, run(k)})`; `k==='from'` undoes, `k==='to'` redoes
 - One action = one step: wrap several records in `AppHistory.group(label, fn)`. One drag = one step. A cancelled action (right-click, Esc) or one that changed nothing leaves none.
 - `run` first opens the place the step belongs to (comp, graph, group), so what changes is always on screen. The helpers above do this.
-- NOT steps: selection, search text, zoom and scroll, playhead, pin, panels and layout, settings, saved swatches.
+- NOT steps: selection, search text, zoom and scroll, playhead, open rows, panels and layout, settings, saved swatches.
 - Ctrl+Z in a text field undoes the typing there. A search field gets `data-app-undo`, which passes the key on to the app.
 - Test: `tests/wundo.js` (`mix`, `comps`, `nodes`, `text`, `media`). Add the new action to it.
 

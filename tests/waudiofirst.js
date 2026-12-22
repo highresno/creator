@@ -8,5 +8,4 @@ await pg.evaluate(()=>{const L=__d.layers.find(L=>L.audio);L.keys={opacity:[{f:L
 const bb=await pg.evaluate(()=>{const q=document.querySelector('.tl-bar').getBoundingClientRect();return [q.x+q.width/2,q.y+q.height/2]});await pg.mouse.click(...bb);await sl(200);
 const rows=()=>pg.evaluate(()=>[...document.querySelectorAll('.tl-name.sub')].map(n=>n.dataset.g));
 await pg.keyboard.press('u');await sl(500);let r=await rows();ok('U: Audio first',r[0]==='volume'&&r.length===3,r);
-await pg.keyboard.press('u');await sl(500);await pg.keyboard.press('u');await sl(60);await pg.keyboard.press('u');await sl(500);r=await rows();ok('U U: Audio group first',r[0]==='grp:au',r);
 console.log(errs.length?errs:'no errors',fails+' failed');await b.close()})();
