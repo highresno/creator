@@ -77,10 +77,10 @@ T.edit=async()=>{const t=await start('edit'),{pg,ok,ev,run}=t;await run(TWO);awa
   // reload
   const s2=await t.st();await run('projSave()');await pg.reload();await t.ready();await sl(600);ok('it comes back after a reload',JSON.stringify(await run("return [layers[0].kind,layers[0].comp,layers[0].mid===COMPS[0].mid]"))==='["Comp","c1",true]');const p=await t.px([[250,250]]);ok('with its picture',t.near(p[0],[255,0,0]),p);
   // removed in the media browser
-  await run("lyNew('Empty');sel.parent=layers.find(L=>L.kind==='Comp').uid;const c=layers.find(L=>L.kind==='Comp');c.px+=40;compNew();"+drop('Logo',VIEW));await sl(400);const s3=await t.st(),n3=(await t.labels()).length;
+  await run("lyNew('Empty');sel.parent=layers.find(L=>L.kind==='Comp').uid;const c=layers.find(L=>L.kind==='Comp');c.px+=40;compNew();"+drop('Logo',VIEW));await pg.waitForFunction(()=>__d.layers[0]&&__d.layers[0].color);const s3=await t.st(),n3=(await t.labels()).length;
   await run("AppHistory.group('remove media',()=>{const id=COMPS[0].mid;compRemoveMedia([id])})");await sl(200);ok('a removed comp is gone everywhere, one step',await run("return COMPS.every(c=>!ncLayers(c).some(ncIs))")&&(await t.labels()).length===n3+1);
   ok('its child stays where it was',await run("const E=ncLayers(COMPS[0]).find(L=>L.kind==='Empty');return !E.parent&&E.px===540||[E.parent,E.px]")===true,await run("const E=ncLayers(COMPS[0]).find(L=>L.kind==='Empty');return [E.parent,E.px]"));
-  await t.undo();ok('undo puts all of it back',await t.st()===s3);await t.b.close()};
+  await t.undo();{const s=await t.st();let i=0;while(i<s.length&&s[i]===s3[i])i++;ok('undo puts all of it back',s===s3,[s3.slice(i-80,i+60),s.slice(i-80,i+60)])};await t.b.close()};
 
 T.pre=async()=>{const t=await start('pre'),{pg,ok,ev,run}=t;
   await run("compNew({w:1000,h:500,fps:25,rs:0,re:199});const add=(c,x,y,s,a,b)=>{lyNew('Solid');const L=sel;L.solid=c;lySolidPaint(L);L.sx=L.sy=s;L.px=x;L.py=y;L.in=a;L.out=b;selList([]);sel=null;return L};"+

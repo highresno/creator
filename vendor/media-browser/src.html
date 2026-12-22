@@ -860,8 +860,8 @@ function importFiles(files){
 }
 
 /* ---------- menus (c-menu) ---------- */
-let menuEl=null,subEl=null;
-function closeMenu(){if(menuEl){menuEl.remove();menuEl=null}if(subEl){subEl.remove();subEl=null}}
+let menuEl=null,subs=null; // subs = the submenus of the open menu (src/submenu.js)
+function closeMenu(){if(subs){subs.close();subs=null}if(menuEl){menuEl.remove();menuEl=null}}
 function buildMenu(items,x,y,o={}){
   const m=document.createElement('div');m.className='c-menu';
   m.innerHTML=items.map((it,k)=>{
@@ -877,13 +877,11 @@ function buildMenu(items,x,y,o={}){
   m.style.left=Math.max(4,L)+'px';m.style.top=T+'px';
   m.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const it=items[+b.dataset.k];if(it.sub)return;
     closeMenu();if(it.labels)it.act(b.dataset.c||null);else it.act&&it.act();o.after&&o.after()});
-  m.addEventListener('pointerover',e=>{const b=e.target.closest('[data-k]');if(!b||m!==menuEl)return;const it=items[+b.dataset.k];
-    if(subEl&&!subEl.contains(e.target)){subEl.remove();subEl=null}
-    if(it&&it.sub){const r=b.getBoundingClientRect();subEl=buildMenu(it.sub,r.right+2,r.top-4,{after:o.after})}});
   return m;
 }
-function menu(items,x,y,o={}){closeMenu();tipHide();menuEl=buildMenu(items,x,y,o)}
-addEventListener('pointerdown',e=>{if(menuEl&&!menuEl.contains(e.target)&&!(subEl&&subEl.contains(e.target)))closeMenu()},true);
+function menu(items,x,y,o={}){closeMenu();tipHide();menuEl=buildMenu(items,x,y,o);
+  subs=window.SubMenu?SubMenu.attach(menuEl,{row:t=>t.closest('[data-k]'),open:b=>{const it=items[+b.dataset.k];return it.sub?buildMenu(it.sub,0,0,{after:o.after}):null}}):null}
+addEventListener('pointerdown',e=>{if(menuEl&&!menuEl.contains(e.target)&&!(subs&&subs.has(e.target)))closeMenu()},true);
 
 /* ---------- resizable columns ---------- */
 /* drag a column edge to resize; drag it past half its minimum width = close it (same as N), and N opens it again at its old width (Magnus) */
