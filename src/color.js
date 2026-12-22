@@ -13,9 +13,10 @@ const cpKey=L=>L.cp?cpId(L)+(cpSoft(L)?'~':''):''; // what the effects of a laye
 // the GPU side: a 1024-step table per curve, a matrix per profile
 const cpLuts={};
 function cpLut(curve){if(cpLuts[curve])return cpLuts[curve];const n=1024,a=new Float32Array(n*4);for(let i=0;i<n;i++)a[i*4]=CP.CURVES[curve](i/(n-1));
+  const was=gl.getParameter(gl.TEXTURE_BINDING_2D); // made in the middle of a drawing: the layer's picture is bound
   const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,n,1,0,gl.RGBA,gl.FLOAT,a);
   for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,gl.NEAREST);
-  for(const w of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE);return cpLuts[curve]=t}
+  for(const w of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE);gl.bindTexture(gl.TEXTURE_2D,was);return cpLuts[curve]=t}
 const CP_I=[1,0,0,0,1,0,0,0,1];
 // uniforms for an effect pass that reads a layer's own texture (decode, ng_layer). u_tp: 0 straight, 1 premultiplied, 2 linear premultiplied
 function cpUni(L,done){if(done||L.linTex)return {u_tp:2,u_cp:{i:0}};const p=CP.byId[cpId(L)],u={u_tp:L.txPre?1:0,u_cp:{i:0}};

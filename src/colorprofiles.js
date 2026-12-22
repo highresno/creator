@@ -1,8 +1,7 @@
-// ---------- colour profiles: the ONE list for media, viewer and Render (Magnus 2026-12-22) ----------
-// Loads early (own script), so the canvas, the media browser and the Render panel read the same names. Ids never change, labels may.
+// ---------- colour profiles: the ONE list for every panel (Magnus 2026-12-22) ----------
+// Loads early (own script), so the canvas and the media browser read the same names. Ids never change, labels may.
 //   ColorProfiles.list        every profile: {id, label, group, curve, m}. group: display | hdr | log
 //   ColorProfiles.input       ids a media item can have, in menu order (S-Log3 first of the logs: his camera is a Sony)
-//   ColorProfiles.output      ids an output file can have; 'auto' = autoFor(format)
 //   ColorProfiles.views       what the viewer can show (stored on the comp as viewTransform)
 //   ColorProfiles.detect(blob, kind) -> Promise<{id, tag} | null>: read from the file. tag = the browser already converts it to sRGB
 //   ColorProfiles.defs()      svg filters for small pictures (thumbnails); css(cp, kind) the matching style value
@@ -45,8 +44,6 @@ window.ColorProfiles=(()=>{
     {id:'panasonic_vlog',label:'Panasonic V-Log',group:'log',curve:'vlog',m:[1.806574,-.695698,-.110879,-.170089,1.305955,-.135865,-.025206,-.154468,1.179674]},
     {id:'dji_dlog',label:'DJI D-Log',group:'log',curve:'dlog',m:[1.674842,-.579967,-.094927,-.098125,1.334046,-.235877,-.041009,-.243022,1.283755]}];
   const byId=Object.fromEntries(list.map(p=>[p.id,p])),label=id=>id==='auto'?'Auto':byId[id]?.label||'';
-  const output=['auto','rec709','srgb','display_p3','rec2020','linear','rec2100_pq','rec2100_hlg'];
-  const autoFor=format=>/exr/i.test(format)?'linear':/png|jpe?g|webp|tiff?/i.test(format)?'srgb':'rec709';
   const views=[{id:'standard',label:'Standard'},{id:'agx',label:'AgX'},{id:'hdr_pq',label:'HDR PQ'},{id:'hdr_hlg',label:'HDR HLG'}];
 
   // ---------- what a media item has: cp = {pick, file, tag, soft}. pick = chosen by hand, file = read from the file ----------
@@ -89,5 +86,5 @@ window.ColorProfiles=(()=>{
       at+=n}
     return sony&&byId[sony].group==='log'?{id:sony,tag:false}:tag||sony?{id:tag||sony,tag:!!tag}:null}
   async function detect(blob,kind){try{if(kind==='video')return await video(blob);if(kind==='image'){const id=await image(blob);return id?{id,tag:false}:null}}catch(e){}return null}
-  return {list,byId,label,input:list.map(p=>p.id),output,autoFor,views,CURVES,enc,KNEE,soft,idOf,mathOf,bright,softOn,css,defs,detect};
+  return {list,byId,label,input:list.map(p=>p.id),views,CURVES,enc,KNEE,soft,idOf,mathOf,bright,softOn,css,defs,detect};
 })();

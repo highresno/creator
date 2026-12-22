@@ -37,6 +37,7 @@ const near=(a,b,t=2)=>a.every((v,i)=>Math.abs(v-b[i])<=t);
 await add(pg,'grey');await ev(`(T=layers[0].in+1,evalAll(),1)`);let p=await px();ok('ordinary picture is unchanged',near(p,[105,105,105],1),p);
 const id=await ev(`layers[0].mid`),set=o=>ev(`(CreateMedia.setColor(['${id}'],${JSON.stringify(o)}),1)`);
 await set({pick:'slog3_sgamut3cine'});p=await px();ok('S-Log3 grey card = 18 % light = display 118',near(p,[118,118,118],2),p); // code 105/255 is about the grey card (420/1023)
+ok('a profile used for the first time shows at once',await ev(`(()=>{const L=layers[0],was=L.cp,o=[];for(const p of ['red_log3g10','red_log3g10']){L.cp={pick:p};dirty=true;paint(performance.now());const a=new Float32Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,SCENE.fb);gl.readPixels(W>>1,H>>1,1,1,gl.RGBA,gl.FLOAT,a);o.push([...a].join())}gl.bindFramebuffer(gl.FRAMEBUFFER,null);L.cp=was;dirty=true;return o[0]===o[1]&&!o[0].startsWith('0,0,0')})()`));
 ok('Properties and media agree',await ev(`JSON.stringify(layers[0].cp)===JSON.stringify(CreateMedia.item('${id}').cp)`));
 await pg.mouse.move(700,300);await pg.keyboard.press('Control+z');await sl(300);p=await px();ok('Ctrl+Z',near(p,[105,105,105],1),p);await pg.keyboard.press('Control+Shift+z');await sl(300);p=await px();ok('Ctrl+Shift+Z',near(p,[118,118,118],2),p);
 await pg.reload();await sl(2500);
