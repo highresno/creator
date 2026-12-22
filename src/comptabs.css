@@ -1,0 +1,15 @@
+/* open comps as tabs under the top bar (Magnus 2026-12-22, like Imagine): small cards; the open one is filled, with an accent comp icon */
+.ctabs{position:relative;flex:none;display:flex;align-items:center;gap:var(--space-1);height:var(--ctab-row-h);padding:0 var(--space-2);overflow:hidden}
+.ctab{flex:none;display:flex;align-items:center;gap:var(--space-2);box-sizing:border-box;height:var(--ctab-h);max-width:var(--ctab-max-w);padding:0 var(--space-1) 0 var(--space-2);border:var(--hairline) solid transparent;border-radius:var(--radius-control);color:var(--text-muted);font:400 var(--text-md)/1 var(--font-sans);white-space:nowrap;cursor:pointer}
+.ctab[hidden]{display:none}
+.ctab:hover{color:var(--text);background:var(--surface-raised)}
+.ctab.cur{color:var(--text);background:var(--surface-raised);border-color:var(--border)}
+.ctab>svg{width:var(--icon);height:var(--icon);flex:none}
+.ctab.cur>svg{color:var(--accent)}
+.ctab>span{overflow:hidden;text-overflow:ellipsis;line-height:var(--ctab-h)}
+.ctx{display:grid;place-items:center;flex:none;width:var(--ctab-x);height:var(--ctab-x);padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--text-muted);cursor:pointer}
+.ctx:hover{color:var(--text);background:var(--surface-overlay)}
+.ctx svg{width:var(--ctab-x-icon);height:var(--ctab-x-icon)}
+.ctbtn{flex:none;width:var(--ctab-h);height:var(--ctab-h);background:none;border-color:transparent;color:var(--text-muted)}
+.ctbtn:hover{color:var(--text);background:var(--surface-raised)}
+.ctmore{margin-left:auto}

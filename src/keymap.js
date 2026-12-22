@@ -75,6 +75,7 @@ var KEYMAP=[
   {verb:'Paste',k:'Ctrl+V',code:'KeyV',mods:'Ctrl+',cmd:'nodes.paste',name:'Paste nodes',run:{nodes:()=>ngPaste()},do:{nodes:'Paste nodes at the pointer'}},
   {verb:'Maximize',k:'Tab',code:'Tab',run:{nodes:ngTab},do:{viewer:'Maximize panel / back',timeline:'Maximize panel / back',properties:'Maximize panel / back',nodes:'Enter or leave group, otherwise maximize',media:'Maximize panel / back'}},
   {verb:'Side panels',k:'N',code:'KeyN',run:{properties:togglePropertiesList,nodes:toggleNodeInputs},do:{viewer:'Hide UI and overlays',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
+  ...Array.from({length:9},(_,i)=>({verb:'Comp tab',k:'Alt+'+(i+1),code:'Digit'+(i+1),mods:'Alt+',run:{'*':()=>compTabGo(i)},do:{'*':'Go to comp tab '+(i+1)}})), // Magnus 2026-12-22 (the browser owns Ctrl+1..9)
   {verb:'Select tool',k:'A',do:{viewer:'Selection tool',timeline:'Selection tool'}},
   {verb:'Tools',k:'Q',do:{timeline:'Tool list at the pointer'}},
   {verb:'Move',k:'G',code:'KeyG',run:{nodes:ngGrabSelected},do:{nodes:'Move nodes · hold Shift to rewire',viewer:'Move selected layers',timeline:'Move selected markers, else keys, else clips'}},

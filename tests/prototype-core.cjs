@@ -20,7 +20,7 @@ function editor(saved, graphs = []) {
   if (saved) store.set(key, JSON.stringify(saved));
   const noop = () => {};
   const context = vm.createContext({
-    structuredClone, COMPS: [], comp: {fps:25}, compCur:0, layerN:1, compN:0,
+    structuredClone, COMPS: [], compOpen:[], compTabs:()=>[], compBlank:()=>({fields:{},layers:[]}), comp: {fps:25}, compCur:0, layerN:1, compN:0,
     layers:[], selSet:new Set(), sel:null, dirty:false,
     addEventListener:noop, setInterval:noop, toast:noop, location:{reload:noop},
     localStorage:{getItem:k=>store.get(k), setItem:(k,v)=>store.set(k,v)},

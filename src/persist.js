@@ -18,7 +18,7 @@ function projState(){
     const data=i===compCur?current:c.data;
     return {id:c.id,mid:c.mid,fields:data.fields,T:data.T,trk:data.trk,layers:data.layers.map(projLayer)};
   });
-  return {v:2,cur:compCur,layerN,comps,graphs:NG};
+  return {v:2,cur:compCur,tabs:compTabs().map(c=>c.id),layerN,comps,graphs:NG};
 }
 let projLast='',projReady=false,projFailed=false;
 let savedSnapshot=null;
@@ -111,8 +111,9 @@ function projRestore(go){
       fields:c.fields,layers:c.layers.map(restoreLayer),T:c.T||0,trk:c.trk||{}
     }}));
     COMPS.splice(0,COMPS.length,...restored);
-    compCur=COMPS[saved.cur]?saved.cur:0;
-    compLoad(COMPS[compCur].data);
+    compOpen=Array.isArray(saved.tabs)?saved.tabs:[]; // an older project has no tabs: the comp you were in gets one
+    compCur=COMPS[saved.cur]?saved.cur:compOpen.length||!saved.tabs?0:-1;
+    compLoad(compCur<0?compBlank():COMPS[compCur].data);
     if(layers.some(L=>L.missing))toast('Missing media. Replace the source to reconnect.');
     function link(){
       if(!window.CreateMedia?.addComp){setTimeout(link,50);return}

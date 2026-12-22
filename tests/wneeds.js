@@ -7,6 +7,8 @@ const GRAPH="CreateShowEditor('nodes');ngNewOnLayers();ngDraw(true);";
 const SCENES={ // panel under the pointer, how to get there, only = just the commands that belong to that panel
   nocomp:['timeline',''],
   empty:['timeline','compNew();setT(15)'],
+  closed:['timeline','compNew();compNew();compTabClose(compTabs().map(c=>c.id))'],
+  tabs:['timeline','compNew();compNew()',0],
   emptyviewer:['viewer','compNew()',1],
   emptyprops:['properties','compNew()',1],
   unselected:['timeline',SOLID+"lyNew('Empty');selList([]);sel=null;panelBuild();setT(15)"],

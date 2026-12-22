@@ -1,22 +1,31 @@
-// Viewer header (Magnus 2026-12-20): the comp picker sits next to the editor chip, and the view buttons
+// Viewer header (Magnus 2026-12-20): the name of the open comp sits next to the editor chip (Magnus 2026-12-22: a title, no dropdown;
+// the open comps are tabs under the top bar, comptabs.js), and the view buttons
 // (search, rulers, outlines, guides, ?) sit at the right of the header instead of floating on the canvas.
-// The picker switches between the project's comps; each comp keeps its own layers, tracks and playhead. Undo is one history for the whole app (history.js).
+// Each comp keeps its own layers, tracks, playhead, zoom and selection. Undo is one history for the whole app (history.js).
 // Magnus 2026-12-21: the project starts with NO comps; he makes them (New comp), or the first layer dropped in makes one.
 // With none, `comp` only holds the settings a new comp starts from, and body.nocomp hides the empty viewer, timeline and Properties.
-const COMPS=[];let compCur=-1,compN=0;
+const COMPS=[];let compCur=-1,compN=0; // compCur -1 = no comp is open: there is none, or every tab is closed
+let compOpen=[]; // ids of the comps that have a tab, in tab order (comptabs.js). An id whose comp is gone is skipped, so undo brings the tab back too
 const compSnap=()=>({fields:{...comp},layers:[...layers],T,trk:JSON.parse(JSON.stringify(tlTrk))});
-function compLoad(d){for(const k of Object.keys(comp))if(!(k in d.fields))delete comp[k];Object.assign(comp,d.fields);
+// where you were in a comp: zoom in the viewer and the timeline, and what was selected. Not part of the project, only kept while the app is open
+const compView=()=>({cam:{...(anim?anim.kind==='free'?anim.to:shown(performance.now()):cam)},fit:fitMode,tl:{f0:tl.f0,y0:tl.y0,z:tl.z,fit:tl.fit},pick:[...selSet].map(L=>L.uid),sel:sel&&sel!==comp?sel.uid:null});
+function compLoad(d){const view=d.view;const open=COMPS[compCur];if(open&&!compOpen.includes(open.id))compOpen.push(open.id); // the comp you are in always has a tab
+  for(const k of Object.keys(comp))if(!(k in d.fields))delete comp[k];Object.assign(comp,d.fields);
   for(const layer of layers)layer.video?.pause();
   layers.length=0;layers.push(...d.layers);
   for(const k of Object.keys(tlTrk))delete tlTrk[k];Object.assign(tlTrk,d.trk);
-  selSet=new Set();sel=null;T=d.T;compChanged();panelBuild();evalAll();if(typeof frameComp==='function')frameComp();dirty=true;tlRender(true)}
-const compStash=()=>{if(COMPS[compCur])COMPS[compCur].data=compSnap()};
+  selSet=new Set(view?layers.filter(L=>view.pick.includes(L.uid)):[]);sel=view&&layers.find(L=>L.uid===view.sel)||null;T=d.T;compChanged();panelBuild();evalAll();
+  if(view&&!view.fit){anim=null;cam={...view.cam};fitMode=false}else if(typeof frameComp==='function')frameComp();
+  if(view&&!view.tl.fit)Object.assign(tl,view.tl);else{tl.fit=true;tl.fitWH=''}
+  dirty=true;tlRender(true)}
+const compStash=()=>{if(COMPS[compCur])COMPS[compCur].data={...compSnap(),view:compView()}};
 // open the comp a step was made in, so undo and redo show what they change
 function compShow(id){const i=COMPS.findIndex(c=>c.id===id);if(i>=0&&i!==compCur)compSwitch(i)}
 // a comp made or removed = one undo step. The comps themselves are kept in the step, so their layers come back as they were
 function compListStep(label,added,removed,was,now,blank){const put=(add,rem,open)=>{compStash();const cur=COMPS[compCur];
     for(const {c} of rem){const i=COMPS.indexOf(c);if(i>=0)COMPS.splice(i,1)}for(const {c,i} of [...add].sort((a,b)=>a.i-b.i))COMPS.splice(i,0,c);
-    const go=COMPS.includes(open)?open:COMPS.includes(cur)?cur:COMPS[0];if(go!==cur||!go){compCur=go?COMPS.indexOf(go):-1;compLoad(go?go.data:blank||compBlank())}else compCur=COMPS.indexOf(cur);vhCompSync()};
+    const tabs=compTabs(),go=COMPS.includes(open)&&tabs.includes(open)?open:COMPS.includes(cur)?cur:tabs[0]; // a closed tab stays closed
+    if(go!==cur||!go){compCur=go?COMPS.indexOf(go):-1;compLoad(go?go.data:blank||compBlank())}else compCur=COMPS.indexOf(cur);vhCompSync()};
   AppHistory.push({label,run:k=>k==='from'?put(removed,added,was):put(added,removed,now)})}
 const compBlank=()=>({fields:{...compDefaults(),name:'Comp 1'},layers:[],T:0,trk:{}}); // no comp: only the settings the next one starts from
 function compSwitch(i){if(i===compCur)return;compStash();compCur=i;compLoad(COMPS[i].data)}
@@ -25,7 +34,7 @@ function compDefaults(){
   return {w,h,fps,dur,rs,re,rguides:[],markers:[]};
 }
 function compNew(o={}){AppHistory.group('new comp',()=>compMake(o))}
-function compMake(o){compStash();const was=COMPS[compCur],blank=COMPS.length?null:compSnap();compN=Math.max(compN,COMPS.length)+1;
+function compMake(o){compStash();const was=COMPS[compCur],blank=COMPS[compCur]?null:compSnap();compN=Math.max(compN,COMPS.length)+1;
   const used=new Set(COMPS.map((c,i)=>compNameOf(i))),fr=window.CreateMedia&&CreateMedia.list?CreateMedia.list().filter(m=>m.type==='comp').map(m=>m.name):[];for(const n of fr)used.add(n);
   let n=1;while(used.has('Comp '+n))n++; // name = the lowest free number (Magnus: no 'Comp 3' when it is the only one); compN stays the unique id counter
   const f={...compDefaults(),name:'Comp '+n,...o},mid=window.CreateMedia&&CreateMedia.addComp?CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:((f.re??249)+1)/f.fps}):undefined; // it shows in the media browser's Comps bin too
@@ -44,23 +53,23 @@ function compNamesSync(){compNamesAt=performance.now();if(!window.CreateMedia||!
     if(m.name!==c.nameWas&&m.name!==f.name){f.name0??=c.nameWas;f.name=m.name;if(i===compCur)panelBuild()}
     else if(f.name!==m.name)CreateMedia.rename(m.id,f.name,true); // no step of its own
     c.nameWas=f.name})}
-const vhComp=el('button','vh-comp');vhComp.setAttribute('aria-label','Comp');vhComp.dataset.tip='Comp';
-vhComp.innerHTML='<b></b><span class="mono"></span>'+ICON.chev;
-function vhCompSync(){const b=vhComp.querySelector('b'),s=vhComp.querySelector('span'),none=!COMPS.length;if(performance.now()-compNamesAt>150)compNamesSync();if(none)delete b.dataset.rn;else InlineName.mark(b,'comp',COMPS[compCur].id);document.body.classList.toggle('nocomp',none);
-  const n=none?'New comp':comp.name;if(b.textContent!==n)b.textContent=n;
-  const i=none?'':`${comp.w} × ${comp.h} · ${comp.fps} fps`;if(s.textContent!==i)s.textContent=i}
+const vhComp=el('div','vh-comp');
+vhComp.innerHTML='<b></b><span class="mono"></span>';
+function vhCompSync(){const b=vhComp.querySelector('b'),s=vhComp.querySelector('span'),none=!COMPS[compCur];if(performance.now()-compNamesAt>150)compNamesSync();if(none)delete b.dataset.rn;else InlineName.mark(b,'comp',COMPS[compCur].id);document.body.classList.toggle('nocomp',none);
+  const n=none?'':comp.name;if(b.textContent!==n)b.textContent=n;
+  const i=none?'':`${comp.w} × ${comp.h} · ${comp.fps} fps`;if(s.textContent!==i)s.textContent=i;compTabsSync()}
 // the media browser's comps are the project's comps (Magnus): the picker lists them all; one that has no layers yet
 // becomes a real comp (its name, size, fps and length) the first time you open it. Linked by media id, else by name.
 const mediaComps=()=>window.CreateMedia&&CreateMedia.list?CreateMedia.list().filter(m=>m.type==='comp'):[];
 function compLinked(m){return COMPS.findIndex((c,i)=>c.mid===m.id||(!c.mid&&compNameOf(i)===m.name))}
 // the first layer in a project with no comp makes one: a video's size and length, else the default settings (like Premiere)
-function compEnsure({w,h,video}){if(COMPS.length)return false;const o={};
+function compEnsure({w,h,video}){if(COMPS[compCur])return false;const o={};
   if(video&&w&&h){o.w=w;o.h=h;const d=video.duration;if(isFinite(d)&&d>0){o.rs=0;o.re=Math.max(1,Math.round(d*comp.fps))-1}}
   compNew(o);return true}
 // removing a comp in the media browser removes the real comp (Magnus), in the same undo step
 function compRemoveMedia(ids){let cur=false;const was=COMPS[compCur],gone=[];compStash();for(let i=COMPS.length-1;i>=0;i--){const c=COMPS[i];if(!c.mid||!ids.includes(c.mid))continue;
     if(i===compCur)cur=true;for(const L of c.data.layers)if(L.video)L.video.pause();gone.push({c,i});COMPS.splice(i,1);if(i<compCur)compCur--}
-  if(cur){if(COMPS.length){compCur=-1;compSwitch(0)}else{compLoad(compBlank());compCur=-1;vhCompSync()}}
+  if(cur){const next=compTabs()[0];compCur=-1;if(next)compSwitch(COMPS.indexOf(next));else{compLoad(compBlank());vhCompSync()}}
   else vhCompSync();if(gone.length)compListStep('remove comp',[],gone,was,COMPS[compCur]);dirty=true;tlRender(true)}
 function compOpenMedia(m){let i=compLinked(m);if(i<0){compStash();compN=Math.max(compN,COMPS.length)+1;
     const f={...compDefaults(),name:m.name,...(m.name0!=null&&{name0:m.name0}),w:m.w||comp.w,h:m.h||comp.h,fps:m.fps||comp.fps,rs:0,re:Math.max(1,Math.round((m.secs||10)*(m.fps||comp.fps)))-1};
@@ -70,8 +79,8 @@ function compMenu(x,y){const ms=mediaComps(),items=[];
   for(const m of ms){const i=compLinked(m);items.push({label:m.name,checked:i===compCur,action:()=>compOpenMedia(m)})}
   COMPS.forEach((c,i)=>{if(!ms.some(m=>compLinked(m)===i))items.push({label:compNameOf(i),checked:i===compCur,action:()=>compSwitch(i)})});
   openMenu(x,y,[...items,'sep',{label:'New comp',action:compNew}])}
-vhComp.addEventListener('click',()=>{if(!COMPS.length&&!mediaComps().length){compNew();return}const r=vhComp.getBoundingClientRect();compMenu(r.left,r.bottom+4)}); // no comp yet: the button makes the first one
-for(const ev of ['pointerdown','dblclick','contextmenu'])vhComp.addEventListener(ev,e=>e.stopPropagation());
+for(const ev of ['pointerdown','dblclick'])vhComp.addEventListener(ev,e=>e.stopPropagation());
+vhComp.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();if(COMPS[compCur])compTabMenu(e.clientX,e.clientY,COMPS[compCur].id,'.vh-comp')});
 const vhBar=$('compbar');for(const ev of ['pointerdown','dblclick','contextmenu'])vhBar.addEventListener(ev,e=>e.stopPropagation());
 document.getElementById('hold').append(vhComp);
 function vhPlace(){const a=$('viewerHost').closest('.area'),head=a&&a.querySelector('.ahead');

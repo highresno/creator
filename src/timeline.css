@@ -158,11 +158,9 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-ghost,.tl-was{background:var(--ghost-fill);border:var(--hairline) dashed var(--ghost-line)}
 .tl-name.tc,.tl-row.tc{background:color-mix(in srgb,var(--tc) var(--track-color-fill),var(--surface))}
 .tl-name.tc.on{background:color-mix(in srgb,var(--tc) var(--track-color-fill),var(--surface-raised))}
-/* viewer header: comp picker + view buttons (Magnus) */
-.vh-comp{height:var(--control-h-sm);display:flex;align-items:baseline;gap:var(--space-2);padding:0 var(--space-2);margin-left:var(--space-1);border:var(--hairline) solid transparent;border-radius:var(--radius-control);background:none;color:var(--text);font:500 var(--text-sm)/var(--control-h-sm) var(--font-sans);cursor:pointer;white-space:nowrap;flex:none}
-.vh-comp:hover{background:var(--surface-raised)}
+/* viewer header: comp name + view buttons (Magnus) */
+.vh-comp{height:var(--control-h-sm);display:flex;align-items:baseline;gap:var(--space-2);padding:0 var(--space-2);margin-left:var(--space-1);border:var(--hairline) solid transparent;border-radius:var(--radius-control);background:none;color:var(--text);font:500 var(--text-sm)/var(--control-h-sm) var(--font-sans);white-space:nowrap;flex:none}
 .vh-comp .mono{color:var(--text-muted);font:var(--num-font);font-size:var(--text-xs)}
-.vh-comp svg{width:var(--tl-btn-icon,14px);height:var(--tl-btn-icon,14px);align-self:center;color:var(--text-muted)}
 .ahead #compbar{position:static;transform:none!important;flex-direction:row;gap:2px;opacity:1;pointer-events:auto}
 .ahead #compbar .c-iconbtn{width:var(--control-h-sm);height:var(--control-h-sm);background:none;border-color:transparent;color:var(--text-muted)}
 .ahead #compbar .c-iconbtn:hover{color:var(--text);background:var(--surface-raised)}
