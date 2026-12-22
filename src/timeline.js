@@ -68,6 +68,9 @@ const fx2px=f=>(f-tl.f0)*ppf(),px2f=x=>x/ppf()+tl.f0;
 const ry=()=>Math.min(2,Math.max(1,tl.z));
 const wy2px=y=>(y-tl.y0)*ry(),px2wy=p=>p/ry()+tl.y0;
 // typed time -> frames at the comp fps: 120 = frames, 55s, 1.5m, 2m30s, 1:30 (m:s), 00:00:55:10 (timecode). null if not a time.
+// ONE rule for "key outside its clip" (Magnus 2026-12-22): a key on either EDGE of the clip is inside, like the start;
+// red only from one frame further out (L.out is the clip's right edge)
+function tlKeyOut(L,f){return f<L.in||f>L.out}
 function tlParseTime(t){t=String(t).trim().toLowerCase().replace(',','.');const r=comp.fps,n=Number;let m;
   if(/^-?\d+(\.\d+)?f?$/.test(t))return Math.round(parseFloat(t));
   if((m=t.match(/^(?:(\d+(?:\.\d+)?)h)?\s*(?:(\d+(?:\.\d+)?)m)?\s*(?:(\d+(?:\.\d+)?)s)?\s*(?:(\d+)f)?$/))&&(m[1]||m[2]||m[3]||m[4]))return Math.round(((n(m[1]||0)*60+n(m[2]||0))*60+n(m[3]||0))*r+n(m[4]||0));
@@ -285,7 +288,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     if(L.soundOff)bar.classList.add('snd-off');if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
     bar.append(lab);
     if(L.keys){const fs=new Set();for(const g in L.keys)for(const k of L.keys[g])fs.add(k.f);
-      for(const f of fs){if(f<L.in||f>L.out)continue;const d=el('i','tl-key sum'+(f===T?' now':'')+(tlKsel.has(kid(L,'',f))?' on':''));d.dataset.f=f;d.style.left=((f-L.in)*ppf())+'px';bar.append(d)}}
+      for(const f of fs){if(tlKeyOut(L,f))continue;const d=el('i','tl-key sum'+(f===T?' now':'')+(tlKsel.has(kid(L,'',f))?' on':''));d.dataset.f=f;d.style.left=((f-L.in)*ppf())+'px';bar.append(d)}}
     bar.append(el('i','tl-trim l'),el('i','tl-trim r'));row.append(bar)}
   tracks.append(row);
   let y=top+RH;
@@ -295,7 +298,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     const sr=el('div','tl-row sub');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
     if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))} // the track colour, faded, on its keyframe rows (Magnus)
     if(g==='volume'&&L.audio&&!L.audioOnly){const w=tlWave(L);w.style.left=fx2px(L.in)+'px';w.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';sr.append(w)}
-    for(const k of (L.keys&&L.keys[g])||[]){const d=el('i','tl-key'+(k.f===T?' now':'')+(k.f<L.in||k.f>=L.out?' out':'')+(tlKsel.has(kid(L,g,k.f))||tlKsel.has(kid(L,'',k.f))?' on':''));d.dataset.f=k.f;d.style.left=fx2px(k.f)+'px';sr.append(d)}
+    for(const k of (L.keys&&L.keys[g])||[]){const d=el('i','tl-key'+(k.f===T?' now':'')+(tlKeyOut(L,k.f)?' out':'')+(tlKsel.has(kid(L,g,k.f))||tlKsel.has(kid(L,'',k.f))?' on':''));d.dataset.f=k.f;d.style.left=fx2px(k.f)+'px';sr.append(d)}
     tracks.append(sr);y+=SH}
 }
 // ONE selection (Magnus): viewer, timeline and Properties always show the same object, whoever changed it
