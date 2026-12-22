@@ -43,9 +43,22 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 
 ## Tools in the viewer: one registry (src/tools.js, rule for every agent)
 - `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, keydown, overlay, quiet})`; `key` is the letter, `keydown(ev)` the handler. The comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
-- The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and A, go back to Selection.
+- The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and V, go back to Selection.
 - `ViewTools.list()`, `.cur`, `.set(id)`, `.onChange(fn)` are for whatever shows the tools. How the pointer looks is not the tool's job.
 - Test: `tests/wtools.js`.
+
+## Q = the tool pie (src/toolpie.js, test: `tests/wpie.js`, Magnus 2026-12-23)
+- One pie for every panel that has tools: `ToolPie.open({slots, cur, pick, x, y, code})`. Hold Q, point, let go; a quick tap leaves it open for a click. The timeline's slots are `TL_TOOLS` (src/tltools.js), the viewer's `VIEW_PIE` (src/tools.js); a slot with several tools opens them as an outer arc. A new `ViewTools` tool shows up by itself, before Text: give it an `icon`. Never move a tool that is there, the hand remembers the direction.
+- The tool button in a panel's header is `toolBtn(openAt)`. While the pie is open it gets every key.
+
+## One pointer (rule for every agent, Magnus 2026-12-23)
+- Over the viewer and the timeline the pointer is always the same arrow (`--cur-arrow`) and hits at its tip. The box beside it (`#toolbox`, `updToolBox` in vendor/canvas/canvas.html) shows the active tool; Selection has none. No tool sets a cursor. What a press will take lights up instead (`tlHover`). Only the handles that scale and rotate a layer, and text being typed in, have their own pointer.
+- With an edit tool (Razor, Ripple, Rolling, Slip, Slide) the clip under it shows a ruler with its own SOURCE time instead of its name (`tlClipRuler`), drawn by the same `tlTicks` as the timeline's ruler.
+
+## Editing keys in the timeline (src/tledit.js, test: `tests/wtledit.js`, Magnus 2026-12-23)
+- As in Premiere; the keys are in `KEYMAP`. V = Selection in every panel.
+- Split and trim act on the selected clips at the playhead, else on the clip at the playhead on the track under the pointer (`tlCutTargets`), never on another track. Locked tracks are left alone.
+- A held arrow key is one undo step (`tlStep`). Nudging stops at the next clip, a move to another track takes the nearest one with room.
 
 ## Submenus (src/submenu.js, Magnus 2026-12-22)
 - A menu row that holds more choices opens them beside it on hover, through `SubMenu.attach`. Never write hover handling for a menu yourself.
