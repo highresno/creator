@@ -337,9 +337,24 @@ test('changing a default preserves previously unset and edited instance values',
 
 function paletteEditor(){
   const {run,context}=groupEditor();
-  Object.assign(context,{NODE_IN_LABEL:{},cmdIcon:()=>'',ngAddFrame:()=>{},ngLinkAt:()=>null,
-    ngFeedY:()=>48,ngPortOffset:()=>12,ngMakeRoom:()=>{},ngCanInsert:()=>false,
-    srch:{box:{querySelector:()=>({lastChild:{}})}},openSearch:fn=>{context.results=fn('')}});
+  const listeners={},ghosts=[];
+  Object.assign(context,{NODE_IN_LABEL:{},cmdIcon:()=>'',AbortController,
+    ngHOf:()=>100,ngEl:()=>({style:{},querySelector:()=>null}),ngHot:null,lastPtr:[20,20],
+    ngWorldAt:e=>[e.clientX,e.clientY],opCancel:null,ngEatMenu:false,setTimeout:()=>{},
+    addEventListener:(key,fn)=>listeners[key]=fn,
+    fire:(type,props={})=>listeners[type]({type,button:0,clientX:20,clientY:20,
+      preventDefault(){},stopImmediatePropagation(){},...props}),
+    ngWorld:{querySelectorAll:()=>[...ghosts],append:g=>ghosts.push(g)},
+    el:()=>({style:{},remove(){ghosts.splice(ghosts.indexOf(this),1)}}),ghosts,
+    ngUndo:[],ngRedo:[],srch:{box:{querySelector:()=>({lastChild:{}})}},
+    openSearch:fn=>{context.results=fn('')}});
+  run(section('function ngCanInsert(', 'function ngDetach('));
+  run(section('function ngRecord(', 'function ngEdit('));
+  run(section('function ngCrossesBox(', '// ---------- New layer types'));
+  run(`function wire(from,to,k,y){
+    const pts=[[120,y],[500,y]];
+    ngLinks.push({from,to,k,kind:'in',pts,points:pts,path:{classList:{add(){},remove(){}},setAttribute(){}}});
+  }`);
   run(section('function scoreText(', 'function searchItems('));
   run(section('function ngAddSearch(', 'function ngGroupRows('));
   run(section('function ngPlaceOutlet(', 'function ngNodeMenu('));
@@ -347,24 +362,109 @@ function paletteEditor(){
   return {run,context};
 }
 
+test('moving off a highlighted wire leaves a branch and does not move its siblings',()=>{
+  const {run}=paletteEditor();
+  run(`wire('n1','n5','i1',70);
+    ngAddSearch({},{node:start,kind:'out',key:'out',from:start.id});
+    results.find(x=>x.name==='Blur').run()`);
+  assert.equal(run('ngHot.to'),'n5');
+  run("fire('pointermove',{clientY:350});fire('pointerdown',{clientY:350})");
+  assert.equal(run("ngNode(graph,'n5').inp.i1"),'n1');
+  assert.equal(run('graph.nodes.at(-1).inp.in'),'n1');
+  assert.equal(run('ghosts.length'),0);
+});
+test('Escape and right click discard pending nodes, exposed inputs, selection changes and undo',()=>{
+  const {run}=paletteEditor();
+  run(`const original=JSON.stringify(graph),selected=[...ngSel].join();
+    ngAddSearch({});results.find(x=>x.name==='Blur').run();
+    fire('keydown',{key:'Escape'});
+    ngAddSearch({},{node:inst,kind:'v',key:child.inputs[1].pid});
+    results.find(x=>x.name==='Group Input').run();fire('pointerdown',{button:2})`);
+  assert.equal(run('JSON.stringify(graph)'),run('original'));
+  assert.equal(run('[...ngSel].join()'),run('selected'));
+  assert.equal(run('ngUndo.length'),0);
+  assert.equal(run('ngDragging'),false);
+});
+test('G moves without rewiring, Shift rejoins every consumer and preserves parameter drivers',()=>{
+  const {run}=paletteEditor();
+  run(`const mover=add('blur');mover.inp.in=start.id;mover.vin.radius='n4:i1';
+    const consumers=[add('blur'),add('blur'),add('blur')];
+    for(const c of consumers)c.inp.in=mover.id;
+    ngSel=new Set([mover.id]);ngGrabSelected();fire('pointerdown',{clientX:100})`);
+  assert.equal(run("consumers.every(c=>ngNode(graph,c.id).inp.in===mover.id)"),true);
+  run(`ngGrabSelected();fire('keydown',{key:'Shift',shiftKey:true});
+    fire('pointerdown',{shiftKey:true,clientX:200})`);
+  assert.equal(run("consumers.every(c=>ngNode(graph,c.id).inp.in===start.id)"),true);
+  assert.equal(run("ngNode(graph,mover.id).vin.radius"),'n4:i1');
+});
+test('Shift refuses to bypass ambiguous multi-input nodes',()=>{
+  const {run}=paletteEditor();
+  run(`const mixer=add('blur');mixer.inp={a:start.id,b:inst.id+':o1'};end.inp.in=mixer.id;
+    const before=JSON.stringify(graph)`);
+  assert.equal(run('ngSpliceOut(graph,mixer)'),false);
+  assert.equal(run('JSON.stringify(graph)'),run('before'));
+});
+
+test('Shift moves a node into a different wire and bridges its old connection in one undo step',()=>{
+  const {run}=paletteEditor();
+  run(`const moving=add('blur'),oldTarget=add('blur'),newSource=add('in'),newTarget=add('blur');
+    moving.inp.in=start.id;oldTarget.inp.in=moving.id;newTarget.inp.in=newSource.id;
+    wire(newSource.id,newTarget.id,'in',70);
+    ngSel=new Set([moving.id]);ngGrabSelected();
+    fire('pointermove',{clientX:170,clientY:52,shiftKey:true})`);
+  assert.equal(run('ngHot.to===newTarget.id'),true);
+  assert.equal(run('oldTarget.inp.in===moving.id'),true);
+  run("fire('pointerdown',{clientX:170,clientY:52,shiftKey:true})");
+  assert.equal(run('ngNode(graph,oldTarget.id).inp.in===start.id'),true);
+  assert.equal(run('ngNode(graph,moving.id).inp.in===newSource.id'),true);
+  assert.equal(run('ngNode(graph,newTarget.id).inp.in===moving.id'),true);
+  assert.equal(run('ngUndo.length'),1);
+});
+
+test('exact output socket restricts insertion and Alt suppresses a pending highlight',()=>{
+  const {run}=paletteEditor();
+  run(`graph.inputs[0].type=graph.inputs[1].type='layer';
+    wire('n4:i2','n2','in',20);wire('n4:i1','n5','i1',80);
+    ngAddSearch({},{node:io,kind:'out',key:'i1',from:'n4:i1'});
+    results.find(x=>x.name==='Blur').run()`);
+  assert.equal(run('ngHot.from'),'n4:i1');
+  run("fire('keydown',{key:'Alt',altKey:true})");
+  assert.equal(run('ngHot'),null);
+  run("fire('pointerdown',{altKey:true})");
+  assert.equal(run('graph.nodes.at(-1).inp.in'),'n4:i1');
+  assert.equal(run("ngNode(graph,'n5').inp.i1"),'n1');
+});
+
 test('node palette branches from an output without replacing an existing wire',()=>{
   const {run}=paletteEditor();
   run(`const fromStart={g:graph,node:start,kind:'out',key:'out',from:start.id,point:[40,48]};
     ngAddSearch({},fromStart);results.find(x=>x.name==='Blur').run()`);
+  assert.equal(run('ngDragging'),true);
+  assert.equal(run('graph.nodes.length'),4);
+  run("fire('pointerdown')");
   assert.equal(run('graph.nodes.at(-1).inp.in'), 'n1');
-  assert.equal(run('inst.inp.i1'), 'n1');
+  assert.equal(run("ngNode(graph,'n5').inp.i1"), 'n1');
   assert.equal(run('results.some(x=>x.name===child.name)'),true);
 });
-test('node palette inserts on one chosen wire and reuses an existing value input',()=>{
-  const {run,context}=paletteEditor();
-  context.ngLinkAt=()=>({from:'n1',to:'n5',kind:'in',k:'i1'});
-  run(`ngAddSearch({},{g:graph,node:start,kind:'out',key:'out',from:start.id,point:[40,48]});
-    results.find(x=>x.name==='Blur').run();const inserted=graph.nodes.at(-1)`);
-  assert.equal(run('inst.inp.i1===inserted.id'),true);
-  run(`ngAddSearch({},{g:graph,node:inserted,kind:'v',key:'radius',point:[10,10]});
-    results.find(x=>x.name==='Radius').run()`);
+test('body overlap inserts on the selected branch only and previews downstream spacing',()=>{
+  const {run}=paletteEditor();
+  run(`wire('n4:i2','n2','in',30);wire('n1','n5','i1',180);
+    ngAddSearch({},{node:start,kind:'out',key:'out',from:start.id});
+    results.find(x=>x.name==='Blur').run();
+    fire('pointermove',{clientX:160,clientY:110})`);
+  assert.equal(run('ngHot.to'),'n5');
+  assert.equal(run('ghosts.length>0'),true);
+  assert.equal(run('inst.x'),0);
+  assert.equal(run('inst.inp.i1'),'n1');
+  run(`fire('pointerdown',{clientX:160,clientY:110});const inserted=graph.nodes.at(-1)`);
+  assert.equal(run("ngNode(graph,'n5').inp.i1===inserted.id"),true);
+  assert.equal(run("ngNode(graph,'n5').x>inserted.x"),true);
+  assert.equal(run('ghosts.length'),0);
+  assert.equal(run('ngUndo.length'),1);
+  run(`ngAddSearch({},{node:inserted,kind:'v',key:'radius'});
+    results.find(x=>x.name==='Radius').run();fire('pointerdown')`);
   assert.equal(run('graph.inputs.length'),2);
-  assert.equal(run('ngRef(inserted.vin.radius)[1]'),'i1');
+  assert.equal(run('ngRef(ngNode(graph,inserted.id).vin.radius)[1]'),'i1');
   run('ngToggleSockets()');
   assert.equal(run('ngVisibleInputs(graph,graph.nodes.at(-1)).length'),2);
   run('ngToggleSockets()');

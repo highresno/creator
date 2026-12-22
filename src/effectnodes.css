@@ -115,3 +115,9 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
 .ng-node .ng-lock>*:not(.ng-sock){pointer-events:none;opacity:.7}
 .ng-range-warning{border-left:2px solid var(--accent)}
 .ngsel.ng-empty .ngn{cursor:pointer;text-align:center;font-weight:600}
+.ng-place-ghost{
+  position:absolute;pointer-events:none;box-sizing:border-box;
+  border:var(--hairline) dashed var(--accent);border-radius:var(--radius-panel);
+  background:var(--surface-raised);color:var(--accent);opacity:.45;
+  overflow:hidden;white-space:nowrap;font-size:var(--text-xs);padding:var(--space-1);
+}

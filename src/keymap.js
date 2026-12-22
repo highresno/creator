@@ -64,7 +64,7 @@ var KEYMAP=[
   {verb:'Side panels',k:'N',code:'KeyN',run:{properties:togglePropertiesList,nodes:toggleNodeInputs},do:{viewer:'Hide UI and overlays',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
   {verb:'Select tool',k:'A',do:{viewer:'Selection tool',timeline:'Selection tool'}},
   {verb:'Tools',k:'Q',do:{timeline:'Tool list at the pointer'}},
-  {verb:'Move',k:'G',do:{viewer:'Move selected layers',timeline:'Move selected markers, else keys, else clips'}},
+  {verb:'Move',k:'G',code:'KeyG',run:{nodes:ngGrabSelected},do:{nodes:'Move nodes · hold Shift to rewire',viewer:'Move selected layers',timeline:'Move selected markers, else keys, else clips'}},
   {verb:'Scale',k:'S',do:{viewer:'Scale selected layers',timeline:'Scale selected keys around the playhead'}},
   {verb:'Rotate',k:'R',do:{viewer:'Rotate selected layers'}},
   {verb:'Reset',k:'Alt+G',do:{viewer:'Reset position'}},{verb:'Reset',k:'Alt+S',do:{viewer:'Reset scale'}},{verb:'Reset',k:'Alt+R',do:{viewer:'Reset rotation'}},
@@ -97,7 +97,7 @@ var KM_MOUSE=[['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+ri
 var kmParts=s=>s.split('+').flatMap(x=>/^Num /.test(x)?[x]:x.split(' ')).filter(Boolean);
 var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
 // ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------
-function kmDown(e){if(!KEYMAP)return;if(sortKey(e))return; // a row is being dragged (reorder.js)
+function kmDown(e){if(!KEYMAP||ngDragging)return;if(sortKey(e))return; // a row is being dragged (reorder.js)
   const t=e.composedPath?e.composedPath()[0]:e.target;
   if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]'))return;
   if(srch||dlgEl||settingsEl||mv||drag)return;

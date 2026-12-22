@@ -1,8 +1,8 @@
 // The same palette, keyboard handling and fuzzy scoring as Ctrl+Space.
-// A connection is committed only after the user chooses a compatible port.
+// A connection is committed only when the user confirms placement.
 function ngAddSearch(event,context){
   const g=ngTarget()?.g;if(!g)return;
-  const {node,kind,key,from,point}=context||{point:ngWorldAt(event)};
+  const {node,kind,key,from}=context||{};
   const source=from&&ngOutKind(g,from);
   const wanted=node&&!from&&ngInKind(node,kind,key);
   const menus=[];
@@ -10,25 +10,28 @@ function ngAddSearch(event,context){
     menus.push({kind:'command',id:'nodes.palette.'+name+'.'+caption,name,caption,
       aliases,icon:cmdIcon(icon)||'',run:()=>{
         if(ngTarget()?.g!==g)return;
-        if(action===ngAddFrame)action();else ngEdit('add '+name,()=>action());
+        ngPlace(g,{create:action,source:from});
       }});
   }
   if(wanted&&node.type!=='reroute'){
     const p=kind==='v'&&nodeParams(node).find(p=>p.id===key);
-    if(p||wanted==='image')item('Group Input','Expose a new input',()=>{
-      if(p)ngExpose(g,node,p,point);
-      else ngPlaceOutlet(g,node,kind,key,ngNewInput(g,{name:'Layer',type:'layer',p:{id:'layer',type:'layer'},def:null,mode:'comp'}),point);
-    },['expose','new input','layer']);
+    const outlet=input=>(draft,[x,y])=>{
+      const target=ngNode(draft,node.id);
+      const port=input||ngNewInput(draft,p?
+        {name:lbl('param.'+p.id),type:p.type,p:{...p},def:ngVal(null,target,p.id,draft)}:
+        {name:'Layer',type:'layer',p:{id:'layer',type:'layer'},def:null,mode:'comp'});
+      const view=ngInputView(draft,port,x-24,y-14);
+      (kind==='v'?target.vin:target.inp)[key]=view.id+':'+port.id;
+      return view;
+    };
+    if(p||wanted==='image')item('Group Input','Expose a new input',outlet(),['expose','new input','layer']);
     for(const input of g.inputs){
       if((input.type==='layer'?'image':'value:'+input.type)!==wanted)continue;
       if(input.type==='enum'&&JSON.stringify(input.p.options)!==JSON.stringify(p?.options))continue;
-      item(input.name,'Group Input · reuse',()=>ngPlaceOutlet(g,node,kind,key,input,point),['group input','reuse']);
+      item(input.name,'Group Input · reuse',outlet(input),['group input','reuse']);
     }
   }
   const match=(a,b)=>a===b||a==='any'||b==='any';
-  // A drag off a connected output creates a branch unless released on
-  // one of that socket's own wires. A different branch is never rewired.
-  const wire=from&&!event.altKey&&ngLinkAt(g,point,{type:'reroute'},from);
   function option(type,child){
     const sample={type,group:child?.id,inp:{},vin:{},values:{}};
     const spec=ngSpec(sample),name=type==='inputs'?'Group Input':spec.label;
@@ -38,49 +41,32 @@ function ngAddSearch(event,context){
     const inputs=[...spec.ins.map(id=>({id,kind:'image',label:spec.inLabel?.[id]||NODE_IN_LABEL[id]})),
       ...nodeParams(sample).filter(p=>!['curves','ramp'].includes(p.type)).map(p=>({id:p.id,kind:'value:'+p.type,label:lbl('param.'+p.id)}))];
     if(type==='reroute')inputs[0].kind='any';
-    const sinks=from?inputs.filter(i=>match(source,i.kind)&&
-      !(wire&&type==='math'&&source==='image'&&i.id!=='in')):[null];
-    const outs=wanted?ports.filter(p=>match(wanted,p.kind)):wire?ports.filter(p=>match(source,p.kind)).slice(0,1):[null];
+    const sinks=from?inputs.filter(i=>match(source,i.kind)):[null];
+    const outs=wanted?ports.filter(p=>match(wanted,p.kind)):[null];
     for(const sink of sinks)for(const output of outs){
-      const desc=[wire?'Insert':child?'Group':'Node',sink?.label||output?.name].filter(Boolean).join(' · ');
-      item(name,desc,()=>{
-        const x=point[0]-(wanted?190:24),y=point[1]-12;
-        const n=child?ngGroupNode(g,child,x,y):ngNewNode(g,type,x,y);
-        ngSel=new Set([n.id]);
-        if(sink){
-          const field=sink.kind.startsWith('value')?'vin':'inp';
-          n[field][sink.id]=from;
-          if(wire){
-            const to=ngNode(g,wire.to);
-            (wire.kind==='v'?to.vin:to.inp)[wire.k]=n.id+(child?':'+output.id:'');
-          }
-          ngDraw(true);
-          if(wire&&n.type!=='reroute')n.x=ngGridUp(Math.max(n.x,node.x+ngWOf(node)+48));
-          n.y=ngFeedY(g,from,n,field==='vin'?'v':'in',sink.id);
-          if(wire)ngMakeRoom(g,n);
-        }else if(wanted){
-          const ref=n.id+(child?':'+output.id:'');
-          (kind==='v'?node.vin:node.inp)[key]=ref;
-          ngDraw(true);
-          n.y=node.y+ngPortOffset(node,kind,key)-ngPortOffset(n,'out',output.id);
-        }else{
-          ngDraw(true);
-          const hot=!event.altKey&&ngCanInsert(g,n)&&ngLinkAt(g,point,n);
-          if(hot)ngInsert(g,n,hot);
+      const desc=[child?'Group':'Node',sink?.label||output?.name].filter(Boolean).join(' · ');
+      item(name,desc,(draft,[px,py])=>{
+        const x=px-24,y=py-14;
+        const n=child?ngGroupNode(draft,child,x,y):ngNewNode(draft,type,x,y);
+        if(sink)n[sink.kind.startsWith('value')?'vin':'inp'][sink.id]=from;
+        else if(wanted){
+          const target=ngNode(draft,node.id);
+          (kind==='v'?target.vin:target.inp)[key]=n.id+(child?':'+output.id:'');
         }
+        return n;
       },[...(EFFECTS[type]?.aliases||[]),type,desc.toLowerCase()],icon);
     }
   }
   for(const type of Object.keys(NODE_TYPES)){
     if(['out','group'].includes(type)||type==='in'&&(g.outputs||!wanted))continue;
     if(context&&['inputs','frame'].includes(type))continue;
-    if(type==='frame'){item('Frame','Frame selected nodes',ngAddFrame);continue}
+    if(type==='frame'){item('Frame','Add frame',(draft,[x,y])=>ngCreateFrame(draft,x-24,y-14,[]));continue}
     option(type);
   }
   for(const child of NG)if(child.outputs&&!ngContains(child,g.id))option('group',child);
   openSearch(q=>menus.map(it=>({...it,score:scoreText(q.trim().toLowerCase(),it.name,it.aliases).s}))
     .filter(it=>it.score).sort((a,b)=>b.score-a.score),event.clientX-36,event.clientY-28);
-  srch.box.querySelector('input').placeholder=wire?'Insert on connection':context?'Connect compatible node':'Add node';
+  srch.box.querySelector('input').placeholder=context?'Connect compatible node':'Add node';
   srch.box.querySelector('.sfoot span').lastChild.textContent='Select';
 }
 function ngToggleSockets(){
