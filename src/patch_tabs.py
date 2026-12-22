@@ -10,6 +10,9 @@ ljs=rep(ljs,"  o.maxB.hidden = MAX !== n.id;\n}","""  o.maxB.hidden = MAX !== n.
       const b = h('button', 'ttb', ICON[edIcon(e)] + `<span>${edName(e)}</span>`); b.dataset.act = 'tab'; b.dataset.ti = i; b.setAttribute('aria-label', edName(e));
       w.append(b);
       if (n.tabs.length > 1){ const x = h('button', 'ttx', ICON.close); x.dataset.act = 'tabx'; x.dataset.ti = i; x.dataset.tip = 'Close tab'; x.setAttribute('aria-label', 'Close tab'); w.append(x); }
+      w.addEventListener('pointerdown', ev => { if (ev.target.closest('.ttx') || typeof sortDrag !== 'function') return; sortDrag(ev, {axis:'x', key:i, // drag a panel tab sideways = its place in the row (Magnus 2026-12-22); + stays last
+        items:() => [...o.trow.querySelectorAll('.ttab')].map((t, k) => ({key:k, els:[t]})),
+        drop:order => commit('reorder tabs', () => { const was = n.tabs.slice(), cur = n.ti; n.tabs = order.map(k => was[k]); n.ti = order.indexOf(cur); }, true)}); });
       o.trow.append(w); });
     const p = h('button', 'c-iconbtn small tta', ICON.plus); p.dataset.act = 'addtab'; p.dataset.tip = 'Add a tab'; p.setAttribute('aria-label', 'Add tab'); o.trow.append(p);
   }

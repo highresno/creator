@@ -85,3 +85,4 @@ function sortKey(e){if(!srOn)return false;e.preventDefault();e.stopImmediateProp
 // the effects of a layer, sorted the same way from Properties and the timeline (one undo step); Text always stays first
 function fxReorder(L,order){if(sel!==L)tlSelect(L);
   pChange('reorder effects',()=>{sel.effects=sortApply(sel.effects,e=>e.uid,order)},true);dirty=true;tlRender(true)}
+window.sortDrag=sortDrag; // the layout manager (its own script) sorts its tabs with it too

@@ -8,6 +8,9 @@ ljs=ljs[:i]+r"""function renderTop(){ // Magnus 2026-12-21: layouts as a row of 
   ltabs.textContent = '';
   S.layouts.forEach((l, k) => { const on = k === S.active, b = h('button', 'ltab' + (on ? ' cur' : '')); b.dataset.k = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(on));
     { const sp = h('span'); sp.textContent = l.name; InlineName.mark(sp, 'layout', k); b.append(sp); if (dirty(l)) b.insertAdjacentHTML('beforeend', '<i class="dirty"></i>'); }
+    b.addEventListener('pointerdown', ev => { if (typeof sortDrag === 'function' && !ev.target.closest('.c-rename')) sortDrag(ev, {axis:'x', key:k, // drag a layout tab sideways = its place in the row (Magnus 2026-12-22)
+      items:() => [...ltabs.querySelectorAll('.ltab:not(.lmore)')].map(t => ({key:+t.dataset.k, els:[t]})),
+      drop:order => { const cur = S.layouts[S.active]; S.layouts = order.map(i => S.layouts[i]); S.active = S.layouts.indexOf(cur); persist(); render(); }}); });
     ltabs.append(b); });
   const b = h('button', 'ltab lmore'); b.innerHTML = ICON.chev; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-label', 'Layouts'); b.dataset.tip = 'Layouts';
   ltabs.append(b);
