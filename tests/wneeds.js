@@ -20,7 +20,7 @@ const SCENES={ // panel under the pointer, how to get there, only = just the com
   nograph:['nodes',"compNew();CreateShowEditor('nodes')",1],
   graph:['nodes',SOLID+GRAPH,1],
   media:['media',"CreateShowEditor('media')",1],
-  bin:['media',"CreateShowEditor('media');document.getElementById('mediaHost').shadowRoot.querySelector('[data-bin]').click()",1],
+  bin:['media',"CreateShowEditor('media');return new Promise(ok=>setTimeout(()=>{const r=document.getElementById('mediaHost').shadowRoot;r.getElementById('bNewBin').click();r.querySelector('[data-bin]').click();ok()},300))",0],
   io:['nodes',SOLID+GRAPH+"ngSel=new Set(ngTarget().g.nodes.map(n=>n.id));ngDraw(true)",1],
   node:['nodes',SOLID+GRAPH+"ngEdit('add',g=>{const n=ngNewNode(g,'gaussian_blur',320,0);n.inp.in=g.nodes[0].id;ngSel=new Set([ngNewNode(g,'math',320,200).id]);ngCopy();ngSel=new Set([n.id])})",1],
   nodes:['nodes',SOLID+GRAPH+"ngEdit('add',g=>{const a=ngNewNode(g,'gaussian_blur',320,0),b=ngNewNode(g,'math',320,200),c=ngNewNode(g,'gaussian_blur',620,0);a.inp.in=g.nodes[0].id;ngSel=new Set([a.id,c.id])})",1],
