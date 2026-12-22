@@ -31,6 +31,14 @@ let autoKeyOn=(()=>{try{return localStorage.getItem('create.proto.autokey')==='1
 // per-track switches (Magnus 2026-12-20): eye = shown in the viewer, lock = can't be picked or changed, pin = its
 // keyframe rows stay open even when nothing on it is selected. View state, keyed by track number.
 const tlTrk={},trkOf=tr=>tlTrk[tr]||{};
+// one field of some tracks (name, colour, hidden, locked) = one undo step. pin only keeps rows open: a view, so no step.
+function tlTrkSet(trs,k,v,label){const old=trs.map(tr=>trkOf(tr)[k]),comp0=COMPS[compCur]&&COMPS[compCur].id;
+  const put=vals=>{trs.forEach((tr,i)=>{const s=tlTrk[tr]=tlTrk[tr]||{};if(vals[i]===undefined)delete s[k];else s[k]=vals[i]});
+    if(k==='locked'){for(const L of [...selSet])if(tlLocked(L))selSet.delete(L);if(sel&&sel!==comp&&tlLocked(sel))sel=[...selSet].pop()||null}panelBuild();dirty=true;tlRender(true)};
+  const to=trs.map((tr,i)=>typeof v==='function'?v(old[i]):v);put(to);
+  if(label&&JSON.stringify(old)!==JSON.stringify(to))AppHistory.push({label,run(key){if(comp0)compShow(comp0);put(key==='from'?old:to)}})}
+const TL_TRK_LABEL={hidden:'show / hide track',locked:'lock / unlock track'};
+const tlTrkToggle=(trs,k)=>tlTrkSet(trs,k,x=>x?undefined:true,TL_TRK_LABEL[k]);
 const tlHidden=L=>!!trkOf(L.track).hidden,tlLocked=L=>!!trkOf(L.track).locked;
 const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&!L.audioOnly&&(!tlSolo||!tlSoloView||tlSolo.has(L)); // audio-only clips are never in the picture
 // the view: f0 = frame at the left edge of the tracks, y0 = world y (unscaled px) at their top, z = zoom.
@@ -186,9 +194,7 @@ const TL_EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.544 11.04
 function tlTrkBtns(tr){const st=trkOf(tr),f=el('div','tl-tb');f.addEventListener('pointerdown',e=>e.stopPropagation()); // the switches never select the track
   const b=(k,html,tip,on)=>{const x=el('button','tl-pb');x.innerHTML=html;x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.setAttribute('aria-pressed',String(!!on));
     x.addEventListener('pointerdown',e=>e.stopPropagation());
-    x.addEventListener('click',e=>{e.stopPropagation();const s2=tlTrk[tr]=tlTrk[tr]||{};s2[k]=!s2[k];
-      if(k==='locked'&&s2[k]){for(const L of onTrack(tr))selSet.delete(L);if(sel&&sel.track===tr)sel=[...selSet].pop()||null;panelBuild()}
-      dirty=true;tlRender(true)});return x};
+    x.addEventListener('click',e=>{e.stopPropagation();tlTrkToggle([tr],k)});return x};
   f.append(b('hidden',st.hidden?TL_EYE_OFF:TL_EYE,st.hidden?'Show track':'Hide track',st.hidden),b('locked',st.locked?TL_LOCK:TL_UNLOCK,st.locked?'Unlock track':'Lock track',st.locked),b('pin',TL_PIN,'Keep keyframes open',st.pin));
   return f}
 let tlKeep=null; // tracks kept at their size during a drag
@@ -533,7 +539,7 @@ function colorPick(L,x,y){if(!window.CreatePicker)return;const ts=selSet.has(L)?
     onClose:(ok)=>{a.remove();if(!ok){for(const s of snaps)s.o.color=s.c}else pushMulti(snaps.map(s=>({L:s.o,from:s.from,to:snapT(s.o)})),'label colour');tlRender(true)}})}
 // track colour: right-click a track header (Magnus). It tints the track's background, never the clips.
 function trackColorMenu(tr,x,y){const st=tlTrk[tr]=tlTrk[tr]||{};
-  const set=c=>{st.color=c;dirty=true;tlRender(true)};
+  const set=c=>tlTrkSet([tr],'color',c||undefined,'track colour');
   openMenu(x,y,[{label:'Rename…',action:()=>trackRename(tr)},'sep',{label:'None',checked:!st.color,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:st.color===c,action:()=>set(c)}))])}
 const tlTrackColor=tr=>(tlTrk[tr]||{}).color||null;
 tlHost.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-bar');
@@ -654,8 +660,7 @@ for(const g of tlHost.querySelectorAll('.tl-rg'))g.addEventListener('pointerdown
 
 // track names (Magnus): T1, T2 ... until you name them
 const tlTrackName=tr=>(tlTrk[tr]&&tlTrk[tr].name)||'T'+(tr+1);
-InlineName.kind('track',{orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{const from=JSON.stringify(tlTrk),st=tlTrk[tr]=tlTrk[tr]||{};if(v&&v!=='T'+(+tr+1))st.name=v;else delete st.name;
-  const to=JSON.stringify(tlTrk);if(to!==from){undo.push({L:sel||comp,multi:[],label:'rename track',trk:{from,to}});redo.length=0}tlRender(true)}});
+InlineName.kind('track',{orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
 const trackRename=tr=>InlineName.open('track',tr,{within:'.tl-names'});
 let tlKeyTap={t:0,f:null};
 // a clip's sound, drawn as a waveform (stand-in shape until real audio decoding)

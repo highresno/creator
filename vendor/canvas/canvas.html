@@ -556,7 +556,7 @@ function readTheme(){
 // A layer is AE-like: source size w×h, Anchor (ax,ay) in its own px (centre by default), Position (px,py) in comp px, Scale (sx,sy), Rotation in degrees.
 // mv = the transform in progress: {L, op:'move'|'scale'|'rotate', kind:'drag'|'modal', start:{px,py,sx,sy,rot}, wx,wy, axis, handle, typed}
 let mv=null,guides=[];
-const undo=[],redo=[];
+const undo=AppHistory.done,redo=AppHistory.undone; // the app's ONE history (src/history.js), read only here: record with pushUndo / pushMulti / stepPush
 const D2R=Math.PI/180;
 const snapT=L=>({ax:L.ax,ay:L.ay,px:L.px,py:L.py,sx:L.sx,sy:L.sy,rot:L.rot,op:L.op,blend:L.blend,in:L.in,out:L.out,track:L.track,color:L.color,kj:L.keys?JSON.stringify(L.keys):''});
 function localToWorld(L,u,v){
@@ -689,21 +689,25 @@ function autoKey(L,from,to){if(!L||L===comp||typeof T!=='number')return to;const
 function keyGroup(L,g,on){if(!L)return;const from=stateOf(L);if(on)setKey(L,g,T);else delKey(L,g,T);pushUndo(L,from,stateOf(L),(on?'key ':'remove key ')+KLABEL[g]);evalAll()}
 // Clear keyframes (Magnus 2026-12-20): every key of one property (or all when g is null); the value stays where it is now
 function clearKeys(L,g){if(!L||!L.keys)return;const from=stateOf(L);if(g){delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}else L.keys=null;
-  undo.push({L,from,to:stateOf(L),label:'clear keyframes'});if(undo.length>300)undo.shift();redo.length=0;panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
+  stepPush({L,from,to:stateOf(L),label:'clear keyframes'});panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
 function keyMenu(x,y){const L=sel;if(!L)return;
   openMenu(x,y,['position','scale','rotation','opacity'].map(g=>({label:KLABEL[g],checked:keyAt(L,g,T),action:()=>keyGroup(L,g,true)})))}
 let hoverKey=null; // what I keys (the value under the pointer)
-function pushUndo(L,from,to,label){to=autoKey(L,from,to);if(JSON.stringify(from)===JSON.stringify(to))return;undo.push({L,from,to,label});if(undo.length>300)undo.shift();redo.length=0}
+function pushUndo(L,from,to,label){to=autoKey(L,from,to);if(JSON.stringify(from)===JSON.stringify(to))return;stepPush({L,from,to,label})}
 function commitSet(L,patch,label){const from=snapT(L);Object.assign(L,patch);pushUndo(L,from,snapT(L),label);updateProps();dirty=true}
 const nudge=(dx,dy)=>sel&&commitSet(sel,{px:sel.px+dx,py:sel.py+dy},'nudge');
 function applyState(L,s){const {fx,kj,...t}=s;Object.assign(L,t);if(fx!==undefined)L.effects=JSON.parse(fx);if(kj!==undefined)L.keys=kj?JSON.parse(kj):null}
 // several layers in one step (timeline: tracks reorder, a move that shifts other tracks)
 function pushMulti(list,label){list=list.filter(o=>JSON.stringify(o.from)!==JSON.stringify(o.to));if(!list.length)return;
-  const L=(list.find(o=>o.L===sel)||list[0]).L;undo.push({L,multi:list,label});if(undo.length>300)undo.shift();redo.length=0}
-function doUndo(stack,other,key){const u=stack.pop();if(!u){toast(key==='from'?'Nothing to undo':'Nothing to redo');return}
+  const L=(list.find(o=>o.L===sel)||list[0]).L;stepPush({L,multi:list,label})}
+// a step of a comp: its layers, tracks or settings. comp = where it was made (compShow, viewerhead.js), opened again before it is taken back
+function stepPush(u){if(!u.struct&&!u.trk&&(u.multi||[u]).every(o=>JSON.stringify(o.from)===JSON.stringify(o.to)))return; // nothing changed: no empty step
+  if(typeof COMPS!=='undefined'&&!u.comp&&COMPS[compCur])u.comp=COMPS[compCur].id;u.run=k=>stepRun(u,k);AppHistory.push(u)}
+function stepRun(u,key){if(u.comp)compShow(u.comp);
   if(u.multi)for(const o of u.multi)applyState(o.L,o[key]);else applyState(u.L,u[key]);
   if(u.struct){layers.length=0;layers.push(...u.struct[key])}
-  if(typeof tlSort==='function')tlSort();other.push(u);if(typeof T==='number')for(const L of layers)evalAnim(L,T);sel=u.L===comp?null:u.L;if(u.L===comp)compChanged();if(u.struct)selList(u.struct.sel[key].filter(L=>layers.includes(L)));else if(u.L===null)sel=null;panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true);if(u.label)toast((key==='from'?'Undid ':'Redid ')+u.label)}
+  if(typeof tlSort==='function')tlSort();if(typeof T==='number')for(const L of layers)evalAnim(L,T);sel=u.L===comp?null:u.L;if(u.L===comp)compChanged();if(u.struct)selList(u.struct.sel[key].filter(L=>layers.includes(L)));else if(u.L===null)sel=null;panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
+AppHistory.toast=m=>toast(m);
 function updateProps(){panelRefresh()}
 const showReadout=()=>updateProps();
 
@@ -1075,11 +1079,12 @@ cv.addEventListener('pointermove',e=>{
   updatePos(shown(performance.now()));
 });
 const endPointer=e=>{
+  if(typeof opCancel!=='undefined'&&(drag||mv&&mv.kind==='drag'))opCancel=null; // the drag is over: nothing left for a right-click or Ctrl+Z to wait for
   if(drag&&drag.kind==='box'){const d=drag;drag=null;
     if(!d.moved){if(d.L)d.add?selToggle(d.L):selOnly(d.L);else if(!d.add)selOnly(null)}
     // a drag in the viewer does nothing (Magnus 2026-12-20: no selection box on the canvas); click selects, G moves
     dirty=true;return}
-  if(drag){if(drag.kind==='anchor'){const to=snapT(drag.L);if(JSON.stringify(to)!==JSON.stringify(drag.from)){undo.push({L:drag.L,from:drag.from,to});redo.length=0}}
+  if(drag){if(drag.kind==='anchor'){const to=snapT(drag.L);if(JSON.stringify(to)!==JSON.stringify(drag.from)){stepPush({L:drag.L,from:drag.from,to,label:'move anchor'})}}
     drag=null;cv.className=spaceDown?'grab':'';return}
   if(mv&&mv.kind==='drag')endMove(true);
   setGizmoCursor(null);
@@ -1145,10 +1150,8 @@ addEventListener('keydown',e=>{
   if(e.code==='Backspace'&&plain&&!e.shiftKey&&hoverReset&&!document.body.classList.contains('dragging')){e.preventDefault();hoverReset();return}
   if((e.code==='KeyX'||e.code==='Delete')&&plain&&!e.shiftKey&&fxFocus&&P.selected){e.preventDefault();removeFx(P.selected);return}
   if(e.code==='KeyD'&&e.shiftKey&&plain&&fxFocus&&P.selected){e.preventDefault();duplicateFx(P.selected);return}
-  if(e.ctrlKey&&e.code==='KeyZ'){e.preventDefault();if(e.shiftKey)doUndo(redo,undo,'to');else doUndo(undo,redo,'from');return}
   if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'){e.preventDefault();toggleOutlines();return}
   if(e.ctrlKey&&e.code==='KeyR'){e.preventDefault();toggleRulers();return}
-  if(e.ctrlKey&&e.code==='KeyY'){e.preventDefault();doUndo(redo,undo,'to');return}
   // Blender: G grab, R rotate, S scale the selected layer; Alt+G/R/S resets
   if(['KeyG','KeyR','KeyS'].includes(e.code)&&!e.ctrlKey&&!e.metaKey&&!(e.code==='KeyG'&&e.shiftKey)){
     e.preventDefault();if(!sel){toast('Select a layer first');return}
@@ -1162,7 +1165,7 @@ addEventListener('keydown',e=>{
     // one tap frames the selection right away; a second tap within 350 ms goes to Fit (the comp)
     const now=performance.now();if(now-(lastF||0)<350){lastF=0;frameComp()}else{lastF=now;frameSelected()}return}
   if(e.code==='NumpadDecimal'){e.preventDefault();frameSelected();return}
-  if(e.code==='Home'&&e.ctrlKey&&e.altKey){e.preventDefault();if(sel){const from=snapT(sel);setAnchorKeep(sel,sel.w/2,sel.h/2);undo.push({L:sel,from,to:snapT(sel)});redo.length=0;updateProps();dirty=true;toast('Anchor centred')}return}
+  if(e.code==='Home'&&e.ctrlKey&&e.altKey){e.preventDefault();if(sel){const from=snapT(sel);setAnchorKeep(sel,sel.w/2,sel.h/2);stepPush({L:sel,from,to:snapT(sel),label:'centre anchor'});updateProps();dirty=true;toast('Anchor centred')}return}
   if(e.code==='Home'){e.preventDefault();frameAll();return}
   if(e.code==='Numpad1'){e.preventDefault();setZoom(1,...at);return}
   if(num&&['Numpad2','Numpad4','Numpad8'].includes(e.code)){e.preventDefault();const n=+e.code.slice(-1);setZoom(e.ctrlKey?1/n:n,...at);return}
@@ -1191,7 +1194,7 @@ function syncUI(){
   $('rulerbtn').setAttribute('aria-pressed',S.rulers);$('outlinebtn').setAttribute('aria-pressed',S.outlines);document.body.classList.toggle('rulers',S.rulers);if(Array.isArray(S.guides))setGuideBtn();
 }
 let tt;function toast(msg,withUndo){$('toastText').textContent=msg;$('toastAct').hidden=!withUndo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),withUndo?4200:1800)}
-$('toastAct').addEventListener('click',()=>{doUndo(undo,redo,'from');$('toast').classList.remove('on')});
+$('toastAct').addEventListener('click',()=>{AppHistory.undo();$('toast').classList.remove('on')});
 
 // ---------- drop an image or video: it becomes a new layer, centred in the comp ----------
 let depth=0;
@@ -1205,16 +1208,18 @@ addEventListener('drop',e=>{
 // one way in for media: drop or File > Import (Ctrl+I)
 const picker=Object.assign(document.createElement('input'),{type:'file',accept:'image/*,video/*'});
 picker.addEventListener('change',()=>{if(picker.files[0])importFile(picker.files[0]);picker.value=''});
+// a file dropped in = one step, with the comp it may have made
+function importLayer(m,add){AppHistory.group('add media',()=>{compEnsure(m);const before=[...layers],sb=[...selSet];const L=add();selSet=new Set([L]);sel=L;pushStruct(before,sb,[],'add media')})}
 async function importFile(f){
   const url=URL.createObjectURL(f);
   if(f.type.startsWith('video/')){
     const v=document.createElement('video');v.src=url;v.muted=true;v.loop=true;v.playsInline=true;
     v.addEventListener('loadeddata',()=>{const w=v.videoWidth,h=v.videoHeight;
-      sel=addLayer(f.name,v,w,h,(comp.w-w)/2,(comp.h-h)/2,v);v.loop=false;if(typeof vidSync==='function')vidSync();toast(`${f.name} added`)},{once:true});
+      importLayer({w,h,video:v},()=>addLayer(f.name,v,w,h,(comp.w-w)/2,(comp.h-h)/2,v));v.loop=false;if(typeof vidSync==='function')vidSync();toast(`${f.name} added`)},{once:true});
     v.addEventListener('error',()=>toast('Cannot play '+f.name),{once:true});
   }else{
     try{const b=await createImageBitmap(f,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
-      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2);toast(`${f.name} added`)}
+      importLayer({w:b.width,h:b.height},()=>addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2));toast(`${f.name} added`)}
     catch(err){toast('Cannot open '+f.name)}
   }
 }
@@ -1667,7 +1672,7 @@ function linkToggle(pr,L,key,what){
   const b=el('button','slink');const upd=()=>{if(b._on===!!L[key])return;b._on=!!L[key];b.innerHTML=L[key]?ICON.link:ICON.unlink;b.classList.toggle('on',!!L[key]);b.setAttribute('aria-pressed',String(!!L[key]));b.dataset.tip=L[key]?'Linked':'Unlinked'};
   b.setAttribute('aria-label','Link '+what);upd();
   b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault()});
-  b.addEventListener('click',e=>{e.stopPropagation();L[key]=!L[key];upd();panelRefresh()});
+  b.addEventListener('click',e=>{e.stopPropagation();const from={[key]:!!L[key]};L[key]=!L[key];pushMulti([{L,from,to:{[key]:L[key]}}],(L[key]?'link ':'unlink ')+what);upd();panelRefresh()});
   pr.classList.add('linked');pr.insertBefore(b,pr.children[1]);
   // Properties: the link sits in the MIDDLE of the empty space between the two numbers (Magnus), wherever their widths put it.
   // Where the pair is a plain row of boxes (timeline) it simply sits between them. Both follow the same L[key].
@@ -1854,8 +1859,8 @@ const COMMANDS=[
   {id:'app.settings',aliases:['preferences','appearance','brightness','options'],run:()=>openSettings()},
   {id:'file.import',kbd:'Ctrl I',aliases:['open','add','media','image','video','footage'],run:()=>picker.click()},
   {id:'edit.deselect',kbd:'Esc',aliases:['select none','clear selection'],run:()=>{sel=null;panelBuild();dirty=true}},
-  {id:'edit.undo',kbd:'Ctrl Z',aliases:['back'],run:()=>doUndo(undo,redo,'from')},
-  {id:'edit.redo',kbd:'Ctrl Shift Z',aliases:[],run:()=>doUndo(redo,undo,'to')},
+  {id:'edit.undo',kbd:'Ctrl Z',aliases:['back'],run:()=>AppHistory.undo()},
+  {id:'edit.redo',kbd:'Ctrl Shift Z',aliases:[],run:()=>AppHistory.redo()},
   {id:'layer.remove_all_effects',hidden:!FX_ON,aliases:['clear','delete','effects'],run:()=>{if(sel&&sel.effects.length)pChange('remove all effects',()=>{sel.effects=[];P.selected=null},true)}},
 ];
 window.CreateCmd=id=>{const c=COMMANDS.find(c=>c.id===id);return c&&{label:lbl('cmd.'+id),kbd:c.kbd,run:c.run,checked:c.checked&&c.checked()}}; // the menu bar uses the same commands as search

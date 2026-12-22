@@ -6,11 +6,9 @@ def drop(s,line):
     assert s.count(line)==1,(s.count(line),line[:70]); return s.replace(line,'')
 cjs=rep(cjs,"(e.code==='KeyK'||e.code==='Space')&&!mv","e.code==='Space'&&!mv")
 for _l in ["  if((e.ctrlKey||e.metaKey)&&e.code==='KeyI'&&!e.altKey&&!e.shiftKey){e.preventDefault();picker.click();return}\n",
-           "  if((e.ctrlKey||e.metaKey)&&e.code==='KeyY'&&!e.altKey){e.preventDefault();doUndo(redo,undo,'to');return}\n",
            "  if((e.code==='KeyX'||e.code==='Delete')&&plain&&!e.shiftKey&&fxFocus&&P.selected){e.preventDefault();removeFx(P.selected);return}\n",
            "  if(e.code==='KeyD'&&e.shiftKey&&plain&&fxFocus&&P.selected){e.preventDefault();duplicateFx(P.selected);return}\n",
            "  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'){e.preventDefault();toggleOutlines();return}\n",
-           "  if(e.ctrlKey&&e.code==='KeyY'){e.preventDefault();doUndo(redo,undo,'to');return}\n",
            "  if(e.code==='KeyG'&&e.shiftKey&&plain){S.grid=!S.grid;save();syncUI();dirty=true;toast(S.grid?'Pixel grid on':'Pixel grid off');return}\n",
            "  if(e.code==='NumpadAdd'||(e.ctrlKey&&(e.key==='+'||e.key==='='))){e.preventDefault();zoomAt(at[0],at[1],1.25,true);return}\n",
            "  if(e.code==='NumpadSubtract'||(e.ctrlKey&&e.key==='-')){e.preventDefault();zoomAt(at[0],at[1],0.8,true);return}\n",

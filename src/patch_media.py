@@ -41,8 +41,7 @@ _js=rep(_js,"\n});\nfunction moveSel(","""
 // keys reach the browser only while the pointer is over it or you type in it; what it handles stops there.
 // Ctrl+Space (search) and Alt+Space (maximize) stay global.
 const mbKeyGo=(e,typing)=>{if((e.ctrlKey||e.altKey)&&e.code==='Space')return;mbKeys(e);if(e.defaultPrevented||typing||e.key==='Escape')e.stopPropagation()};
-for(const hh of [host,headHost,popHost])hh.addEventListener('keydown',e=>{const x=_ev(e);if(!overMB&&(x.ctrlKey||x.metaKey)&&x.code==='KeyZ')return; // Ctrl+Z belongs to the panel under the pointer (Magnus), even while the browser's search keeps focus
-  mbKeyGo(x,x.target.matches('input[type=text],input:not([type]),.rn'))});
+for(const hh of [host,headHost,popHost])hh.addEventListener('keydown',e=>{const x=_ev(e);mbKeyGo(x,x.target.matches('input[type=text],input:not([type]),.rn'))});
 window.addEventListener('keydown',e=>{if(overMB&&!inMB(e.composedPath()[0])&&!(e.composedPath()[0]===host||e.composedPath()[0]===headHost||e.composedPath()[0]===popHost))mbKeyGo(_ev(e),false)},true);
 function moveSel(""")
 _pre="""
@@ -137,7 +136,7 @@ cjs=rep(cjs,"  const h=document.createElement('div');h.className='ghint';h.textC
 
 # the project survives a reload (Magnus): every layer gets a recipe for its picture (srcRef), persist.js saves and restores
 cjs=rep(cjs,"  evalAll();go()};","  if(projRestore(go))return;\n  evalAll();go()};")
-cjs=rep(cjs,"      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2);toast(`${f.name} added`)}","      sel=addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2);projKeepImage(sel,b);toast(`${f.name} added`)}")
+cjs=rep(cjs,"      importLayer({w:b.width,h:b.height},()=>addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2));toast(`${f.name} added`)}","      importLayer({w:b.width,h:b.height},()=>addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2));projKeepImage(sel,b);toast(`${f.name} added`)}")
 # G over the timeline moves what is selected: keys if any are picked, else the clips (Magnus 2026-12-20; P/S/R/T/A show rows)
 cjs=rep(cjs,"  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide","  if(overTimeline&&!mv&&!drag&&plain&&!e.shiftKey&&e.code==='KeyG'){e.preventDefault();if(!e.repeat)tlGrab();return}\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide")
 

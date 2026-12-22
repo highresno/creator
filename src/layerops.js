@@ -12,8 +12,7 @@ function pushStruct(before,selBefore,mods,label,tracksBefore){
   const list=mods.filter(o=>JSON.stringify(o.from)!==JSON.stringify(o.to));
   const tracksAfter=tracksBefore && JSON.stringify(tlTrk);
   const trk=tracksBefore!==tracksAfter?{from:tracksBefore,to:tracksAfter}:null;
-  undo.push({L:null,trk,struct:{from:before,to:[...layers],sel:{from:selBefore,to:[...selSet]}},multi:list,label});
-  if(undo.length>300)undo.shift();redo.length=0}
+  stepPush({L:null,trk,struct:{from:before,to:[...layers],sel:{from:selBefore,to:[...selSet]}},multi:list,label})}
 const layerTargets=()=>layers.filter(L=>selSet.has(L));
 const trackFree=(t,a,b,skip)=>!layers.some(o=>o!==skip&&o.track===t&&o.in<b&&a<o.out);
 function layersDuplicate(){const ts=layerTargets();if(!ts.length)return;const before=[...layers],sb=[...selSet],made=[];
@@ -86,7 +85,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
   {id:'layer.reset_position',name:'Reset position',kbd:'Alt G',aliases:['center','centre','reset','move'],run:reset(()=>({px:comp.w/2,py:comp.h/2}),'reset position')},
   {id:'layer.reset_rotation',name:'Reset rotation',kbd:'Alt R',aliases:['reset','rotate','angle'],run:reset(()=>({rot:0}),'reset rotation')},
   {id:'layer.reset_scale',name:'Reset scale',kbd:'Alt S',aliases:['reset','size','100%'],run:reset(()=>({sx:1,sy:1}),'reset scale')},
-  {id:'layer.center_anchor',name:'Centre anchor',kbd:'Ctrl Alt Home',aliases:['anchor','pivot','origin','center'],run:()=>{if(!sel)return;const from=snapT(sel);setAnchorKeep(sel,sel.w/2,sel.h/2);undo.push({L:sel,from,to:snapT(sel)});redo.length=0;updateProps();dirty=true}},
+  {id:'layer.center_anchor',name:'Centre anchor',kbd:'Ctrl Alt Home',aliases:['anchor','pivot','origin','center'],run:()=>{if(!sel)return;const from=snapT(sel);setAnchorKeep(sel,sel.w/2,sel.h/2);stepPush({L:sel,from,to:snapT(sel),label:'centre anchor'});updateProps();dirty=true}},
   ...['position','scale','rotation','opacity'].map(g=>({id:'key.'+g,name:'Keyframe '+KLABEL[g],kbd:'I',aliases:['key','keyframe','insert','animate',g],run:()=>sel&&keyGroup(sel,g,true)})),
   {id:'time.play',name:'Play / stop',kbd:'Space',aliases:['play','stop','pause','preview'],run:()=>play(!playing)},
   {id:'layer.solo_viewer',name:'Solo: also in the viewer',aliases:['solo','viewer','canvas','isolate'],checked:()=>tlSoloView,run:()=>tlSoloViewToggle()},
@@ -100,7 +99,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
  )}
 // track switches in search too (they act on the tracks of the selected layers)
 COMMANDS.push(...[['hidden','Hide / show track',['eye','visible','hide','show','solo','track']],['locked','Lock / unlock track',['lock','unlock','protect','track']],['pin','Keep keyframes open',['pin','keyframes','open','track','expand']]].map(([k,name,aliases])=>({id:'track.'+k,name,aliases,
-  run:()=>{const trs=new Set([...selSet].map(L=>L.track));for(const tr of trs){const s=tlTrk[tr]=tlTrk[tr]||{};s[k]=!s[k]}if(k==='locked'){for(const L of [...selSet])if(tlLocked(L))selSet.delete(L);if(sel&&tlLocked(sel))sel=[...selSet].pop()||null;panelBuild()}dirty=true;tlRender(true)}})));
+  run:()=>{tlTrkToggle([...new Set([...selSet].map(L=>L.track))],k)}})));
 COMMANDS.push({id:'key.scale_selected',name:'Scale selected keyframes',kbd:'S',aliases:['scale','stretch','time','keyframes','keys','playhead'],run:()=>tlScaleKeys()});
 COMMANDS.push({id:'key.delete_selected',name:'Delete selected keyframes',kbd:'X',aliases:['delete','remove','keyframes','keys','clear'],run:()=>tlDeleteKeys()});
 COMMANDS.push({id:'key.clear',name:'Clear keyframes',aliases:['clear','remove','delete','keyframes','keys','animation'],run:()=>{for(const L of [...selSet])clearKeys(L,null)}},...['position','scale','rotation','opacity','anchor'].map(g=>({id:'key.clear_'+g,name:'Clear '+KLABEL[g]+' keyframes',aliases:['clear','keyframes','keys',g],run:()=>{for(const L of [...selSet])clearKeys(L,g)}})));

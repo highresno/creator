@@ -94,7 +94,7 @@ function ngMakeGroup(){
   }
   let instance;
   ngEdit('group nodes',()=>{
-    NG.push(child);
+    ngLib('group nodes',child);
     instance=ngGroupNode(g,child,x,y);
     for(const [ref,input] of incoming){
       if(input.type==='layer')instance.inp[input.id]=ref;

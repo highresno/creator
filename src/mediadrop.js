@@ -67,7 +67,7 @@ tracks.addEventListener('drop',async e=>{if(!tlMediaDrag(e)||!window.CreateMedia
   const plan=tlMediaPlan(tlMediaItems(e.dataTransfer.getData('text/x-create-media').split(',')),e);if(!plan.length)return;
   tlPlaceMedia(plan)});
 
-async function tlPlaceMedia(plan){
+async function tlPlaceMedia(plan,step){ // step: the new comp these layers belong to; they join its undo step
   const owner=COMPS[compCur];
   const srcs=await Promise.all(plan.map(p=>mediaSource(p.m)));
   if(owner!==COMPS[compCur] || srcs.some(s=>!s)){
@@ -75,7 +75,9 @@ async function tlPlaceMedia(plan){
     toast('Media drop cancelled');
     return;
   }
-  const before=[...layers],sb=[...selSet],made=[];
+  AppHistory.join(step,()=>AppHistory.group('add media',()=>tlPutMedia(plan,srcs)))} // with the comp the first layer makes
+function tlPutMedia(plan,srcs){
+  compEnsure({w:srcs[0].w,h:srcs[0].h,video:srcs[0].video||null});const before=[...layers],sb=[...selSet],made=[];
   plan.forEach((p,k)=>{const s=srcs[k];if(!s)return;
     const k2=Math.max(comp.w/s.w,comp.h/s.h); // cover the comp, like the first photo layer
     const L=addLayer(p.m.name,s.src,s.w,s.h,(comp.w-s.w)/2,(comp.h-s.h)/2,s.video||null);L.sx=L.sy=k2;

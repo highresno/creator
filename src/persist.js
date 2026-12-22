@@ -108,7 +108,7 @@ function projRestore(go){
       return layer;
     };
     const restored=comps.map(c=>({id:c.id,mid:c.mid,data:{
-      fields:c.fields,layers:c.layers.map(restoreLayer),undo:[],redo:[],T:c.T||0,trk:c.trk||{}
+      fields:c.fields,layers:c.layers.map(restoreLayer),T:c.T||0,trk:c.trk||{}
     }}));
     COMPS.splice(0,COMPS.length,...restored);
     compCur=COMPS[saved.cur]?saved.cur:0;

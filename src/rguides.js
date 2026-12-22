@@ -18,9 +18,9 @@ function rgShown(){return S.rguideShow!==false}
 function rgLocked(){return !!S.rguideLock}
 function rgId(){return 'g'+Date.now().toString(36)+(rgN++)}
 function rgT(){return S.rulers?RULER*dpr:0} // ruler strip in device px
-// one undo step per change, on the comp (doUndo puts comp.rguides back)
+// one undo step per change, on the comp (stepRun puts comp.rguides back)
 function rgCommit(before,label){const to=rgList();if(JSON.stringify(before)===JSON.stringify(to))return;
-  undo.push({L:comp,from:{rguides:before},to:{rguides:to},label});if(undo.length>300)undo.shift();redo.length=0}
+  stepPush({L:comp,from:{rguides:before},to:{rguides:to},label})}
 function rgSet(list){comp.rguides=list;dirty=true}
 // screen (device px) of a guide value, and the value under a screen point
 function rgScr(c,axis,v){const [ox,oy]=originOf(c);return axis==='x'?ox+v*c.zoom:oy+v*c.zoom}
