@@ -10,7 +10,7 @@
 .txmiss .dd span{color:var(--warning)} /* the font is not on this computer */
 .txdrop .mi{flex:none;content-visibility:auto;contain-intrinsic-height:var(--control-h)}
 .txdrop .mi span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:18px;max-width:320px}
-.txdrop .mi.hot{background:var(--surface-overlay)!important}
+.txdrop .mi.hot{background:var(--menu-hover)!important}
 .txdrop .mi:hover:not(.hot){background:none!important}
 .pbool .lysw,.tl-pc .lysw{background:var(--sw)!important}
 .pbool .lysw{width:var(--control-h);height:var(--icon);border:var(--hairline) solid var(--border-control)}
