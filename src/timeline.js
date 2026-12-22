@@ -140,12 +140,12 @@ const TL_NEXT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.00005 6C9
 let tlLive=[],tlLastFrame=null;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
-function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[0],d[1],d[7],d[8],0,0,0,0,xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
+function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[5],d[6],xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
 function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);const tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
   const ctxs=[];let from=null;
   const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
-  for(const [id,unit,get,set,min,max,drag,snap,schema] of tlValDefs(L,g)){
-    const p=schema?{...schema,ruler:false}:{id,type:'number',unit,lo:min,min,softMax:max,hardMax:max,curve:'linear',step:.1,drag,snap,decimals:1,ruler:false}; // a timeline row is too small for a ruler
+  for(const [get,set,schema] of tlValDefs(L,g)){
+    const p={...schema,field:true}; // a timeline row is too small for a slider
     const ctx={p,label:KLABEL[g],kg:g,get:()=>get(L),base:()=>p.default??get(L),begin:()=>{if(!from)from=stateOf(L)},set:v=>{set(L,v);dirty=true;if(typeof panelRefresh==='function')panelRefresh()},
       commit:()=>commit(KLABEL[g]),change:v=>{ctx.begin();set(L,v);commit(KLABEL[g])},reset:()=>{if(p.default!==undefined)ctx.change(p.default)}};
     if(g.startsWith('fx.'))ctx.inst=fxKInst(L,g);ctxs.push(ctx)}

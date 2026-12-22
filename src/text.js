@@ -11,11 +11,11 @@ const txSpans=id=>TX_SPANNED.has(id)||id.startsWith('ax_');
 EFFECTS.text={version:1,category:'text',kind:'text',main:null,noShell:true,hidden:true,aliases:[],body:txBody,params:[
   {id:'text',type:'text',default:''},{id:'spans',type:'text',default:[]},
   {id:'font',type:'txfont',default:{...TX_BUILTIN}},
-  txaNum('size','px',200,{min:1,softMax:500,hardMax:1e4,drag:1,snap:10}),
+  txaNum('size','px',200,{min:1,hardMax:1e4,drag:1,snap:10}),
   {id:'fill',type:'color',default:'#FFFFFF'},{id:'stroke',type:'color',default:'#000000'}, // tokens-ok: content colours
-  txaNum('stroke_w','px',0,{min:0,softMax:50,hardMax:1000,drag:.2,snap:1}),{id:'stroke_pos',type:'enum',default:'outside',options:['outside','center','inside']},{id:'stroke_join',type:'enum',default:'round',options:['round','miter','bevel']},
+  txaNum('stroke_w','px',0,{min:0,hardMax:1000,drag:.2,snap:1}),{id:'stroke_pos',type:'enum',default:'outside',options:['outside','center','inside']},{id:'stroke_join',type:'enum',default:'round',options:['round','miter','bevel']},
   {id:'align',type:'enum',default:'left',options:['left','center','right','justify']},
-  txaNum('tracking','',0,{drag:1,snap:10,decimals:0}),txaNum('line','%',110,{min:0,softMax:200,snap:10}),txaNum('word','%',0,{snap:5}),txaNum('baseline','px',0,{snap:10}),txaNum('para','px',0,{snap:10}),txaNum('indent','px',0,{snap:10}),
+  txaNum('tracking','',0,{drag:1,snap:10,decimals:0}),txaNum('line','%',110,{min:0,snap:10}),txaNum('word','%',0,{snap:5}),txaNum('baseline','px',0,{snap:10}),txaNum('para','px',0,{snap:10}),txaNum('indent','px',0,{snap:10}),
   {id:'kern',type:'bool',default:true},{id:'liga',type:'bool',default:true},
   {id:'caps',type:'enum',default:'normal',options:['normal','upper','lower','small']},{id:'script',type:'enum',default:'normal',options:['normal','super','sub']},
   {id:'feats',type:'txfeats',default:[]},
@@ -34,7 +34,7 @@ const txOf=L=>L&&L.kind==='Text'?L.effects.find(e=>e.effect==='text'):null;
 const txValues=L=>{const e=txOf(L);return e?e.values:{}};
 const txLayerFont=L=>txFont(txValues(L).font);
 function txTextParams(e){const F=txFont(e.values.font),axes=(F?F.axes:[]).map(a=>{const id='ax_'+a.tag;LABELS['param.'+id]=a.name;
-    return txaNum(id,'',a.def,{min:a.min,lo:a.min,softMax:a.max,hardMax:a.max,ruler:true,drag:Math.max(.01,(a.max-a.min)/400),snap:a.max-a.min>=100?50:1,decimals:a.max-a.min<20?1:0})});
+    return txaNum(id,'',a.def,{min:a.min,hardMax:a.max,axis:true,drag:Math.max(.01,(a.max-a.min)/400),snap:a.max-a.min>=100?50:1,decimals:a.max-a.min<20?1:0})});
   const b=e.values.box,ps=paramsOf('text').filter(p=>!(p.id==='box_w'&&b==='point')&&!((p.id==='box_h'||p.id==='valign')&&(b==='point'||b==='auto')));return [...ps.slice(0,4),...axes,...ps.slice(4)]}
 
 // ---------- the picture ----------

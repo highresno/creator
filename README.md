@@ -58,6 +58,16 @@ and the right-click value menu. Transform values (Blend, Opacity, Anchor, Positi
 feature to valueFields or XF_VALS so it shows in every panel at once. Blend mode and Opacity are the first rows of Transform
 (there is no Layer section).
 
+### Slider or number field (rule for every agent, Magnus 2026-12-22)
+`isSlider(p)` in canvas.html decides, from the param's own `min` and `hardMax`. Never choose it per value: give a new value its true
+range and it gets the right control in every panel.
+- Slider: both ends are known. A range of at most 256 (0..100 %, 0..1, -60..12 dB, 1..256 steps), a font axis (`axis:true`), or a Min / Max
+  set by hand on an input in Nodes (`own:true`).
+- Number field: everything else (px, degrees, counts, time, free numbers). Looks like the timeline's value box (`--val-w`), drag sideways.
+- A slider shows the truth: straight from `min` to `hardMax`, halfway is the middle value. No curves, no softer max on the ruler.
+- `hardMax` is where the value stops having an effect in the renderer. Min / Max of an input cannot go past what it drives (`ngInputLimit`).
+- Timeline rows are always number fields (`field:true`). Test: `tests/wslider.js`.
+
 ## Searching: one matcher (rule for every agent, src/match.js)
 - Every search field and searchable dropdown matches through `SearchMatch`: `list(text, items, nameOf, aliasesOf)` for a dropdown (best first,
   exact name on top), `score` where weak hits count too (Ctrl+Space, Shift+A), `norm` for own fields. Never compare search text with

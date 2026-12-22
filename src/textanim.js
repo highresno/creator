@@ -6,8 +6,8 @@
 // renderer: text.js applies all of a layer's animators, top to bottom, when it draws the letters.
 // A new animator is empty; values are added one by one (v.on) and only those show.
 
-const txaNum=(id,unit,def,o={})=>({id,type:'number',unit,default:def,min:-1e5,lo:0,softMax:100,hardMax:1e5,curve:'linear',step:.1,drag:.5,snap:5,decimals:1,ruler:false,...o});
-const TXA_PCT={min:0,softMax:100,hardMax:100,ruler:true,decimals:0};
+const txaNum=(id,unit,def,o={})=>({id,type:'number',unit,default:def,min:-1e5,hardMax:1e5,step:.1,drag:.5,snap:5,decimals:1,...o});
+const TXA_PCT={min:0,hardMax:100,decimals:0};
 // the values an animator can hold: n = name in the list, p = its params, start = what it begins with so you see it at once
 const TXA_VALS=[
   {id:'pos',n:'Position',p:[txaNum('a_x','px',0,{drag:1,snap:10}),txaNum('a_y','px',0,{drag:1,snap:10})],start:(v,s)=>({a_y:Math.round(s.size*.6)})},
@@ -15,10 +15,10 @@ const TXA_VALS=[
   {id:'rot',n:'Rotation',p:[txaNum('a_rot','°',0,{snap:15})],start:()=>({a_rot:45})},
   {id:'skew',n:'Skew',p:[txaNum('a_skew','°',0,{min:-85,hardMax:85})],start:()=>({a_skew:30})},
   {id:'op',n:'Opacity',p:[txaNum('a_op','%',100,TXA_PCT)],start:()=>({a_op:0})},
-  {id:'blur',n:'Blur',p:[txaNum('a_blur','px',0,{min:0,softMax:200,hardMax:1000})],start:(v,s)=>({a_blur:Math.round(s.size*.2)})},
+  {id:'blur',n:'Blur',p:[txaNum('a_blur','px',0,{min:0,hardMax:1000})],start:(v,s)=>({a_blur:Math.round(s.size*.2)})},
   {id:'clip',n:'Clip to own box',p:[{id:'a_clip',type:'bool',default:true}],start:()=>({a_clip:true})},
   {id:'fill',n:'Fill colour',p:[{id:'a_fill',type:'color',default:'#B9A5F6'}],start:()=>({a_fill:'#B9A5F6'})}, // tokens-ok: content colour
-  {id:'stroke',n:'Stroke width',p:[txaNum('a_sw','px',0,{min:0,softMax:50,hardMax:1000})],start:(v,s)=>({a_sw:Math.max(2,Math.round(s.size*.03))})},
+  {id:'stroke',n:'Stroke width',p:[txaNum('a_sw','px',0,{min:0,hardMax:1000})],start:(v,s)=>({a_sw:Math.max(2,Math.round(s.size*.03))})},
   {id:'strokec',n:'Stroke colour',p:[{id:'a_stroke',type:'color',default:'#B9A5F6'}],start:()=>({a_stroke:'#B9A5F6'})}, // tokens-ok: content colour
   {id:'track',n:'Tracking',p:[txaNum('a_track','',0,{drag:2,snap:10,decimals:0})],start:()=>({a_track:200})},
   {id:'line',n:'Line height',p:[txaNum('a_line','%',0)],start:()=>({a_line:40})},
@@ -30,9 +30,9 @@ const TXA_BASE=[
   {id:'dir',type:'enum',default:'in',options:['in','out','inout'],t:'stagger'},
   {id:'unit',type:'enum',default:'char',options:TXA_UNITS},
   {id:'order',type:'enum',default:'forward',options:TXA_ORDER},
-  txaNum('delay','f',2,{min:0,softMax:20,hardMax:1e4,drag:.1,snap:1,t:'stagger'}),
+  txaNum('delay','f',2,{min:0,hardMax:1e4,drag:.1,snap:1,t:'stagger'}),
   {id:'spread',type:'enum',default:'each',options:['each','total'],t:'stagger'},
-  txaNum('dur','f',15,{min:0,softMax:60,hardMax:1e4,drag:.2,snap:5,t:'stagger'}),
+  txaNum('dur','f',15,{min:0,hardMax:1e4,drag:.2,snap:5,t:'stagger'}),
   txaNum('offset','f',0,{drag:.2,snap:5,t:'stagger'}),
   {id:'ease',type:'enum',default:'out',options:['linear','out','in','both','overshoot','spring','bounce'],t:'stagger'},
   txaNum('ease_amt','%',50,{...TXA_PCT,t:'stagger'}),
@@ -43,7 +43,7 @@ const TXA_BASE=[
   txaNum('anch_x','%',50,{min:-1e4,hardMax:1e4,t:'anchor'}),txaNum('anch_y','%',50,{min:-1e4,hardMax:1e4,t:'anchor'}),
   {id:'keep',type:'bool',default:false,t:'keep'},
 ];
-const TXA_MIX={id:'amount',type:'number',unit:'%',default:100,min:0,softMax:100,hardMax:100,curve:'linear',step:.1,drag:.5,snap:5,decimals:0};
+const TXA_MIX={id:'amount',type:'number',unit:'%',default:100,min:0,hardMax:100,step:.1,drag:.5,snap:5,decimals:0};
 EFFECTS.text_animator={version:1,category:'text',kind:'text',main:null,noShell:true,aliases:['text','animate','letters','characters','words','type on','typewriter','stagger','reveal','title'],
   params:[...TXA_BASE,...TXA_VALS.flatMap(x=>x.p),TXA_MIX],needs:L=>L&&L.kind==='Text'?null:'Select a text layer first',added:e=>txaAddDrop(e),body:txaBody};
 Object.assign(LABELS,{'effect.text_animator':'Text Animator','category.text':'Text','param.timing':'Timing','param.dir':'Plays','param.unit':'Unit','param.order':'Order','param.delay':'Delay','param.spread':'Delay is','param.dur':'Duration','param.offset':'Offset',
@@ -58,7 +58,7 @@ const txaHas=(e,id)=>(e.values.on||[]).includes(id);
 const txaAxes=e=>(e.values.on||[]).filter(x=>x.startsWith(TXA_AX)).map(x=>x.slice(3));
 const txaTurns=e=>['scale','rot','skew'].some(x=>txaHas(e,x));
 function txaAxParam(tag,F){const a=F&&F.axes.find(x=>x.tag===tag),id='a_ax_'+tag;LABELS['param.'+id]=a?a.name:tag;
-  return txaNum(id,'',a?a.max:0,{min:a?a.min:-1e5,lo:a?a.min:0,softMax:a?a.max:1000,hardMax:a?a.max:1e5,ruler:!!a,drag:a?Math.max(.01,(a.max-a.min)/400):1,snap:a&&a.max-a.min>=100?50:1,decimals:a&&a.max-a.min<20?1:0,off:!a})}
+  return txaNum(id,'',a?a.max:0,{min:a?a.min:-1e5,hardMax:a?a.max:1e5,axis:!!a,drag:a?Math.max(.01,(a.max-a.min)/400):1,snap:a&&a.max-a.min>=100?50:1,decimals:a&&a.max-a.min<20?1:0,off:!a})}
 function txaParams(e){const v=e.values,t=v.timing,L=typeof COMPS!=='undefined'?layers.find(x=>(x.effects||[]).includes(e)):null,F=L&&txLayerFont(L);
   const show=p=>!p.t||p.t.split(' ').includes(t)||(p.t==='seed'&&(v.order==='random'||t==='wiggle'))||(p.t==='anchor'&&txaTurns(e))||(p.t==='keep'&&(txaAxes(e).length>0));
   return [...TXA_BASE.filter(show),...TXA_VALS.filter(x=>txaHas(e,x.id)).flatMap(x=>x.p),...txaAxes(e).map(tag=>txaAxParam(tag,F)),TXA_MIX]}

@@ -47,7 +47,7 @@ function ngKeyMark(g){const [h]=ngKeyOwn(null,g),r=ngKeyRow(g),n=ngKeyUsers(h.ng
   m.dataset.tip=(r?ngSpec(r.n).label+' · '+KLABEL[g]:'Value')+' in '+(ngById(h.ng)?.name||'Nodes')+', shared by '+n+(n===1?' layer':' layers');return m}
 // the value field on the row: the same value as on the node
 function ngKeyFields(id){const r=ngKeyRow(id);if(!r)return [];const {g,n,p,pid}=r;let from=null;
-  const ctx={p:{...p,ruler:false},label:KLABEL[id],kg:id,get:()=>ngVal(null,n,pid,g)??p.default,base:()=>p.default,
+  const ctx={p:{...p,field:true},label:KLABEL[id],kg:id,get:()=>ngVal(null,n,pid,g)??p.default,base:()=>p.default,
     begin:()=>{if(!from)from=JSON.stringify(g)},set:v=>{n.values[pid]=v;dirty=true;panelRefresh()},
     commit:()=>{if(!from)return;const was=from;from=null;ngRecord(g,was,ctx.label);tlRender(true)},
     change:v=>{ctx.begin();ctx.set(v);ctx.commit()},reset:()=>ctx.change(structuredClone(p.default))};
