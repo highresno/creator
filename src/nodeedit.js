@@ -105,7 +105,6 @@ function ngSelectLinked(){
   ngSel=seen;ngDraw(true);
 }
 // Link the picked nodes from left to right: the first output that fits the next node's first free socket (Blender's J)
-var ngOutRefs=(g,n)=>n.type==='inputs'?ngVisibleInputs(g,n).map(i=>n.id+':'+i.id):n.group?(ngById(n.group)?.outputs||[]).map(o=>n.id+':'+o.id):ngSpec(n)?.out?[n.id]:[];
 var ngInSocks=n=>[...(n.type==='out'?ngGraphOfNode(n)?.outputs?.map(o=>o.id)||['in']:ngSpec(n)?.ins||[]).map(k=>['in',k]),
   ...nodeParams(n).filter(p=>!['curves','ramp'].includes(p.type)).map(p=>['v',p.id])];
 function ngLinkPicked(){

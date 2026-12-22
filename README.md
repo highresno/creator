@@ -81,6 +81,13 @@ Test: `tests/wtlsearch.js`.
 - Everything placed with the pointer goes through `ngPlace(g,{create,ids,label})`. Lists at the pointer go through `ngListSearch`.
 - The graph picker in the panel head also lists groups (user count, delete when unused); the one in Properties lists only Effect Nodes.
 
+### Utility nodes and kinds (src/nodeutils.js, test: `tests/wnodeutils.js`)
+
+- A node type may have `outs(n)` (several outputs, link `'n5:r'`), `kind(g,n,sock,d)` (`'image'` or `'value:<type>'`), `value(val,sock)` and `draw(c)` (`c.keep(key,draw)`: everything the picture depends on goes in the key), `off(n)` (rows that do nothing now), `numKey` (the value a number cable goes into when the node is dropped on it).
+- Value, Color, Switch, Compare, Combine / Separate Color, Scene Time (`T` is in frames), Noise. Math and Map Range work on numbers, or per pixel when a picture is linked.
+- Conversion: number, on/off and colour go into each other (`ngConv`, `ngKindFit`); any of them in an image socket fills the picture. A param with `px:true` (Mix everywhere, Math A/B, Compare, Combine Color) also takes a picture, black 0, white 1.
+- Ctrl+Shift+click a node (or command `nodes.show`) = its result in the viewer (`ngShown`, not saved); again = next output, then off.
+
 ### Speed (test: `tests/wsmooth.js`)
 
 - A node keeps its picture (`ngKept`) and is drawn again only when its values or an input picture changed. The key must hold everything the picture depends on. Kept per layer and size; `ngTrim` caps the memory.

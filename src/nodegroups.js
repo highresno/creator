@@ -11,6 +11,8 @@ function ngSpec(n){
     inLabel:Object.fromEntries(images.map(x=>[x.id,x.name])),
     params:()=>child.inputs.filter(x=>x.type!=='layer').map(ngInpParam)};
 }
+// every output of a node as link references
+var ngOutRefs=(g,n)=>n.type==='inputs'?ngVisibleInputs(g,n).map(i=>n.id+':'+i.id):n.group?(ngById(n.group)?.outputs||[]).map(o=>n.id+':'+o.id):ngSpec(n)?.outs?ngSpec(n).outs(n).map(o=>n.id+':'+o.id):ngSpec(n)?.out?[n.id]:[];
 function ngGroupUsers(g){
   return NG.flatMap(parent=>parent.nodes.filter(n=>n.group===g.id).map(node=>({parent,node})));
 }
@@ -67,15 +69,16 @@ function ngMakeGroup(){
   const incoming=new Map(),outgoing=new Map();
   ngEachWire(child.nodes,(n,map,key,ref)=>{
     if(inside.has(ngRefNode(g,ref)))return;
-    if(!incoming.has(ref)){
-      const src=ngRefNode(g,ref),kind=ngOutKind(g,ref);
-      const p=nodeParams(n).find(p=>p.id===key)||
-        (kind==='image'||kind==='any'?{id:'layer',type:'layer'}:ngMNum('value',0));
+    // One input per source and kind of socket: a colour can feed a picture and a value at the same time.
+    const image=map===n.inp&&(n.type!=='reroute'||!ngOutKind(g,ref).startsWith('value')),port=(image?'in ':'v ')+ref;
+    if(!incoming.has(port)){
+      const src=ngRefNode(g,ref);
+      const p=image?{id:'layer',type:'layer'}:nodeParams(n).find(p=>p.id===key)||{...ngMNum('value',0),type:ngOutKind(g,ref).slice(6)};
       const name=src.type==='inputs'?ngInput(g,ngRef(ref)[1])?.name:
         p.type==='layer'?'Image':lbl('param.'+p.id);
-      incoming.set(ref,ngNewInput(child,{name:name||'Input',type:p.type,p:{...p},def:n.values[key]??p.default??null}));
+      incoming.set(port,ngNewInput(child,{name:name||'Input',type:p.type,p:{...p},def:n.values[key]??p.default??null}));
     }
-    map[key]=io.id+':'+incoming.get(ref).id;
+    map[key]=io.id+':'+incoming.get(port).id;
   });
   function expose(ref){
     if(!outgoing.has(ref)){
@@ -89,14 +92,14 @@ function ngMakeGroup(){
   ngEachWire(remaining,(n,map,key,ref)=>{if(inside.has(ngRefNode(g,ref)))expose(ref)});
   if(!outgoing.size)for(const n of members){
     if(ngConsumers(g,n.id).length)continue;
-    if(n.group)for(const port of ngById(n.group).outputs)expose(n.id+':'+port.id);
-    else if(ngSpec(n).out)expose(n.id);
+    for(const ref of ngOutRefs(g,n))expose(ref);
   }
   let instance;
   ngEdit('group nodes',()=>{
     ngLib('group nodes',child);
     instance=ngGroupNode(g,child,x,y);
-    for(const [ref,input] of incoming){
+    for(const [port,input] of incoming){
+      const ref=port.slice(port.indexOf(' ')+1);
       if(input.type==='layer')instance.inp[input.id]=ref;
       else instance.vin[input.pid]=ref;
     }
@@ -109,10 +112,10 @@ function ngMakeGroup(){
 }
 // Inline by reference substitution, shared by rendering and Unpack.
 // Prefix render IDs so two instances never write into the same GPU target.
-function ngUnpack(g,n,render=false){
+function ngUnpack(g,n,render=false,extra=null){
   const child=ngById(n.group);if(!child)return;
   const body=child.nodes.filter(x=>!['inputs','out','in'].includes(x.type));
-  const copies=structuredClone(body),ids=new Map();
+  const copies=structuredClone(extra?[...body,extra]:body),ids=new Map();
   const dx=n.x-Math.min(n.x,...body.map(x=>x.x)),dy=n.y-Math.min(n.y,...body.map(x=>x.y));
   for(const c of copies){
     const id=render?n.id+'_'+c.id:'n'+(++g.nN);
@@ -143,14 +146,20 @@ function ngUnpack(g,n,render=false){
   g.nodes.splice(g.nodes.indexOf(n),1,...copies);
   return copies;
 }
-function ngExpanded(graph){
-  if(!graph?.nodes.some(n=>n.group))return graph;
+// view: also carry the node that is shown in the viewer (nodeutils.js); g.view = the node to look at
+function ngExpanded(graph,view=false){
+  const shown=view&&graph&&ngShown?.root===graph.id?ngShown:null;
+  if(!shown&&!graph?.nodes.some(n=>n.group))return graph;
   const g={...graph,nodes:structuredClone(graph.nodes)};
+  const probe=shown&&{id:'view',type:'reroute',x:0,y:0,values:{},inp:{in:shown.ref},vin:{}},at=shown?.path.join('_');
+  if(shown&&!at)g.nodes.push(probe);
   function expand(n,stack){
     if(!n.group||stack.includes(n.group)||!ngById(n.group))return;
-    for(const c of ngUnpack(g,n,true))expand(c,[...stack,n.group]);
+    for(const c of ngUnpack(g,n,true,shown&&n.id===at?probe:null))expand(c,[...stack,n.group]);
   }
   for(const n of [...g.nodes])expand(n,[g.id]);
+  const seen=shown&&g.nodes.find(n=>n.id===(at?at+'_':'')+'view');
+  if(seen?.inp.in&&ngRefNode(g,seen.inp.in))g.view=seen.id;
   return g;
 }
 function ngSingleUser(n){ngEdit('make single user',()=>{n.group=ngClone(ngById(n.group)).id})}

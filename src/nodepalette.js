@@ -31,18 +31,17 @@ function ngAddSearch(event,context){
       item(input.name,'Group Input · reuse',outlet(input),['group input','reuse']);
     }
   }
-  const match=(a,b)=>a===b||a==='any'||b==='any';
+  const match=(a,b)=>a===b||a==='any'||b==='any',util=type=>!!NODE_TYPES[type].value||type==='math'; // utility nodes also take what they can convert
   function option(type,child){
     const sample={type,group:child?.id,inp:{},vin:{},values:{}};
     const spec=ngSpec(sample),name=type==='inputs'?'Group Input':spec.label;
     const icon=spec.icon||'effect.'+type;
-    const ports=child?.outputs||[{id:'out'}];
-    if(!child)ports[0].kind=type==='reroute'?'any':type==='math'&&source!=='image'?'value:number':'image';
+    const ports=child?.outputs||(spec.outs?spec.outs(sample).map(o=>({...o,kind:spec.kind(g,sample,o.id)})):[{id:'out',kind:type==='reroute'?'any':type==='math'?'value:number':type==='in'?'image':spec.kind?.(g,sample,'out')||'image'}]);
     const inputs=[...spec.ins.map(id=>({id,kind:'image',label:spec.inLabel?.[id]||NODE_IN_LABEL[id]})),
-      ...nodeParams(sample).filter(p=>!['curves','ramp'].includes(p.type)).map(p=>({id:p.id,kind:'value:'+p.type,label:lbl('param.'+p.id)}))];
+      ...nodeParams(sample).filter(p=>!['curves','ramp'].includes(p.type)).map(p=>({id:p.id,px:p.px,kind:'value:'+p.type,label:p.ngName||lbl('param.'+p.id)}))];
     if(type==='reroute')inputs[0].kind='any';
-    const sinks=from?inputs.filter(i=>match(source,i.kind)):[null];
-    const outs=wanted?ports.filter(p=>match(wanted,p.kind)):[null];
+    const sinks=from?inputs.filter(i=>match(source,i.kind)||(util(type)?ngKindFit(source,i.kind):false)||source==='image'&&i.px):[null];
+    const outs=wanted?ports.filter(p=>match(wanted,p.kind)||wanted!=='image'&&ngKindFit(p.kind,wanted)||wanted==='image'&&util(type)&&spec.ins.length):[null];
     for(const sink of sinks)for(const output of outs){
       const desc=[child?'Group':'Node',sink?.label||output?.name].filter(Boolean).join(' · ');
       item(name,desc,(draft,[px,py])=>{
@@ -51,7 +50,7 @@ function ngAddSearch(event,context){
         if(sink)n[sink.kind.startsWith('value')?'vin':'inp'][sink.id]=from;
         else if(wanted){
           const target=ngNode(draft,node.id);
-          (kind==='v'?target.vin:target.inp)[key]=n.id+(child?':'+output.id:'');
+          (kind==='v'?target.vin:target.inp)[key]=n.id+(child||spec.outs?':'+output.id:'');
         }
         return n;
       },[...(EFFECTS[type]?.aliases||[]),type,desc.toLowerCase()],icon);
