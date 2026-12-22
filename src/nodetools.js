@@ -244,6 +244,7 @@ ngHost.addEventListener('contextmenu',ev=>{if(ngEatMenu){ev.preventDefault();ev.
 var ngHead=el('div','ng-head'),ngHeadSig='';document.getElementById('hold').append(ngHead);
 function ngHeadPick(g){
   ngPath=[];
+  if(g.outputs){ngPin=g.id;ngSel.clear();ngHeadSig='';ngDraw(true);return} // a group opens by itself: the panel is pinned to it
   const e=ngSelectedEffect();
   if(ngPin)ngPin=g.id;
   else if(e)pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);
