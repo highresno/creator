@@ -176,14 +176,13 @@
   --ghost-fill:var(--accent-tint);  /* ghost frames: where something lands / was (one look everywhere) */
   --ghost-line:var(--accent);
   --mb-search-w:var(--search-w);  /* search field in the header */
-  --mb-tile-min:96px; --mb-tile-max:360px; --mb-tile-default:168px; /* grid tile width (size slider) */
+  --mb-tile-min:96px; --mb-tile-max:360px; --mb-tile-default:168px; /* grid tile width (Ctrl+wheel steps between min and max) */
   --mb-row:var(--p-z-24);         /* list rows, bin rows, detail rows */
   --mb-indent:12px;               /* bin tree indent per level */
   --mb-badge-h:16px;              /* duration / type badges on a thumbnail */
   --mb-badge-icon:12px;
   --mb-badge-bg:var(--overlay-halo);
   --mb-mini-w:32px; --mb-mini-h:18px; /* thumbnail in a list row */
-  --mb-slider-w:88px;             /* thumbnail size slider */
   --guide-field-w:72px;          /* ruler guides: the exact-value field on the ruler */
   --mb-detail-key-w:84px;
   --mb-offline:var(--danger);     /* media whose file is missing */

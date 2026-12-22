@@ -77,6 +77,10 @@ range and it gets the right control in every panel.
 - Media Browser (`parse`): typed words are text only; what they could mean as a filter stays in the dropdown, also when the word is complete (see Media search and smart bins).
 - Test: `tests/wsearch.js` types every word letter by letter. Add a new search field to it.
 
+## Thumbnail size in the Media Browser
+Ctrl+wheel over the panel steps the tile size (`TILE_STEPS`), and below the smallest the list opens; there is no slider or grid/list button.
+This is the one exception to "Ctrl+wheel = sideways in every panel": sideways is Shift+wheel here. `media.grid` / `media.list` switch from search. Test: `tests/wmbzoom.js`.
+
 ## Deleting in the Media Browser
 X / Delete, the right-click menu and `media.delete_bin` go through `delSide`. X acts on what was picked last (left column or media). Media in a deleted bin moves up, it is never deleted.
 

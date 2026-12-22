@@ -40,13 +40,6 @@ html,body{height:100%;overflow:hidden}
 .search .hb{width:var(--p-z-20);height:var(--p-z-20)}
 .search .hb .i{width:14px;height:14px}
 .search:not(.has) .q-only,.search .hb[hidden]{display:none}
-.sz{appearance:none;-webkit-appearance:none;width:var(--mb-slider-w);height:var(--control-h-sm);background:none;margin:0 var(--space-2);cursor:pointer}
-.sz::-webkit-slider-runnable-track{height:var(--settings-track);border-radius:var(--radius-pill);background:var(--surface-overlay)}
-.sz::-moz-range-track{height:var(--settings-track);border-radius:var(--radius-pill);background:var(--surface-overlay)}
-.sz::-webkit-slider-thumb{-webkit-appearance:none;width:var(--settings-thumb);height:var(--settings-thumb);margin-top:calc((var(--settings-track) - var(--settings-thumb)) / 2);border-radius:var(--radius-pill);background:var(--text-muted);border:0}
-.sz::-moz-range-thumb{width:var(--settings-thumb);height:var(--settings-thumb);border-radius:var(--radius-pill);background:var(--text-muted);border:0}
-.sz:hover::-webkit-slider-thumb{background:var(--text)}
-#mb.list .sz{display:none}
 
 .mbody{flex:1;min-height:0;display:flex}
 .col{position:relative;flex:none;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--surface-overlay) transparent}
@@ -218,8 +211,6 @@ mark{background:none;color:var(--accent);font-weight:600}
     <div class="hsep"></div>
     <div id="types" style="display:flex;gap:2px"></div>
     <div class="asp"></div>
-    <input class="sz" id="size" type="range" min="96" max="360" step="1" data-tip="Thumbnail size">
-    <button class="hb" id="bViewMode"></button>
   </div>
   <div class="mbody">
     <div class="col" id="side"></div>
@@ -425,10 +416,6 @@ function render(){
   const mb=$('mb');
   mb.classList.toggle('list',S.view==='list');mb.classList.toggle('noside',!S.side);mb.classList.toggle('nodetail',!S.detail);mb.classList.toggle('info',S.info);mb.classList.toggle('notint',S.rowTint===false);
   mb.style.setProperty('--tile-w',S.size+'px');mb.style.setProperty('--side-w',S.sideW+'px');mb.style.setProperty('--detail-w',S.detailW+'px');
-  $('size').value=S.size;
-  /* Magnus 2026-12-20: one button toggles grid/list; it shows the view you switch TO */
-  const vm=$('bViewMode'),to=S.view==='grid'?'list':'grid';vm.innerHTML=ic(to==='list'?'ListView':'GridView');vm.dataset.tip=to==='list'?'List view':'Grid view';
-
   renderSearch();
   renderTypes();renderSide();renderContent();renderDetail();
 }
@@ -623,14 +610,12 @@ function typesMenu(){const r=$('bTypes').getBoundingClientRect();
   menu([{label:'All types',checked:!types.length,right:typeBase.length,act:()=>pick(null)},{sep:true},
     ...TYPES.map(t=>({label:LABELS[t],checked:types.includes(t),right:typeBase.filter(i=>i.type===t).length,act:()=>pick(t)}))],r.left,r.bottom+4)}
 $('types').addEventListener('click',e=>{if(e.target.closest('#bTypes'))typesMenu()});
-$('bViewMode').onclick=()=>{S.view=S.view==='grid'?'list':'grid';save();render()};
 /* APPROVED (Magnus 2026-12-20): N over a panel opens/closes its side panels (no buttons). Either open -> close both; both closed -> open both. */
 /* N remembers WHICH columns were open (Magnus): N hides the open ones and stores that set; the next N reopens only those (none stored = both) */
 function toggleSidePanels(){
   if(S.side||S.detail){S.nOpen={side:S.side,detail:S.detail};S.side=S.detail=false}
   else{const m=S.nOpen&&(S.nOpen.side||S.nOpen.detail)?S.nOpen:{side:true,detail:true};S.side=m.side;S.detail=m.detail}
   save();render()}
-$('size').addEventListener('input',e=>{S.size=+e.target.value;$('mb').style.setProperty('--tile-w',S.size+'px');save()});
 /* no Sort button (Magnus 2026-12-20): the list sorts by clicking a column name; grid sorting + view toggles sit in the empty-space right-click menu */
 function viewItems(){
   const s=(id,l)=>({label:l,checked:S.sort===id,act:()=>{S.sortOrig=S.origNames;S.sort===id?S.dir*=-1:(S.sort=id,S.dir=id==='imported'||id==='used'?-1:1)},right:S.sort===id?ic(S.dir>0?'ArrowUp01':'ArrowDown01'):''});
@@ -934,7 +919,7 @@ addEventListener('pointerover',e=>{const el=e.target.closest('[data-tip]');if(el
 addEventListener('pointerdown',tipHide,true);addEventListener('wheel',tipHide,{passive:true});
 
 /* ---------- keys ----------
-   Approved (Magnus): Esc, Ctrl+wheel scroll sideways, N side panels, X/Delete remove.
+   Approved (Magnus): Esc, Ctrl+wheel thumbnail size / list, Shift+wheel sideways, N side panels, X/Delete remove.
    PROPOSED, only active when "Proposed keys" is ticked in the Group and sort menu (not approved yet):
    Ctrl+F search, type to search, arrows move the selection (Shift extends), Ctrl+A select all,
    F2 rename, Space play the preview, Enter in search selects the first hit. */
@@ -964,9 +949,36 @@ function moveSel(key,ext){
   if(ext){sel.add(id)}else sel=new Set([id]);anchor=id;renderSelection();
   C.querySelector(`[data-id="${id}"]`)?.scrollIntoView({block:'nearest'});
 }
-/* APPROVED (Magnus 2026-12-20, same in every panel): Ctrl+wheel moves SIDEWAYS (was Alt+wheel; Alt+wheel now steps the playhead app-wide) */
-C.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();C.scrollLeft+=e.deltaY||e.deltaX},{passive:false});
-/* thumbnail size by wheel: dropped (Ctrl+wheel is sideways everywhere); the size slider stays */
+/* APPROVED (Magnus 2026-12-22): in the media browser Ctrl+wheel is the thumbnail size, as in Windows Explorer, and below the smallest size the list.
+   No slider or grid/list button. The exception to "Ctrl+wheel = sideways in every panel": here Shift+wheel (the browser's own) goes sideways. */
+const TILE_STEPS=[96,120,144,168,208,256,304,360];
+const gridCols=()=>{const g=C.querySelector('.grid');return g?getComputedStyle(g).gridTemplateColumns.split(' ').length:0};
+function zoomStep(dir){ // 1 = bigger, -1 = smaller; false = already at the end
+  if(S.view==='list'){if(dir<0)return false;S.view='grid';S.size=TILE_STEPS[0];render();return true}
+  // tiles stretch to fill the row, so a size with the same number of columns looks the same: pass it, every notch must show
+  const n=gridCols(),tiles=dir>0?TILE_STEPS.filter(s=>s>S.size):TILE_STEPS.filter(s=>s<S.size).reverse();
+  for(const s of tiles){$('mb').style.setProperty('--tile-w',s+'px');if(gridCols()!==n){S.size=s;return true}}
+  $('mb').style.setProperty('--tile-w',S.size+'px');
+  if(dir>0)return false;
+  S.view='list';render();return true}
+let zoomAt=null,zoomAcc=0; // the item under the pointer stays at the pointer's height while the wheel turns
+function zoomAnchor(e){
+  if(zoomAt&&zoomAt.x===e.clientX&&zoomAt.y===e.clientY&&e.timeStamp-zoomAt.t<1500){zoomAt.t=e.timeStamp;return}
+  zoomAt=null;let best=Infinity;
+  for(const el of C.querySelectorAll('[data-id]')){const r=el.getBoundingClientRect(),dx=Math.max(r.left-e.clientX,0,e.clientX-r.right),dy=Math.max(r.top-e.clientY,0,e.clientY-r.bottom),d=dx*dx+dy*dy;
+    if(d<best){best=d;zoomAt={id:el.dataset.id,f:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),x:e.clientX,y:e.clientY,t:e.timeStamp}}}}
+$('mb').addEventListener('wheel',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey){zoomAt=null;return}
+  e.preventDefault();if(e.buttons)return;
+  // a wheel notch is one step; a touchpad pinch sends many small ones, added up
+  if(e.deltaMode||Math.abs(e.deltaY)>=50)zoomAcc=Math.sign(e.deltaY)*50;else zoomAcc+=e.deltaY;
+  if(Math.abs(zoomAcc)<50)return;
+  const dir=zoomAcc<0?1:-1;zoomAcc=0;zoomAnchor(e);
+  if(!zoomStep(dir))return;
+  save();
+  const el=zoomAt&&C.querySelector(`[data-id="${zoomAt.id}"]`);
+  if(el){const r=el.getBoundingClientRect();C.scrollTop+=r.top+zoomAt.f*r.height-zoomAt.y}
+},{passive:false});
 
 ITEMS.forEach(i=>{i.orig=i.orig||i.name});
 S.smart.forEach(s=>{if(!s.chips)oldRule(s)});

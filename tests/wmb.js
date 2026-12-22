@@ -9,10 +9,6 @@ console.log('menu item',it);await pg.mouse.click(it[0],it[1]);await sl(800);
 console.log(await pg.evaluate(()=>{const h=document.getElementById('mediaHost');const a=h.closest('.area');return {inArea:!!a,headIn:!!document.getElementById('mediaHead').closest('.area'),tiles:h.shadowRoot.querySelectorAll('.tile').length,size:[h.offsetWidth,h.offsetHeight]}}));
 const ar=await pg.evaluate(()=>{const r=document.getElementById('mediaHost').closest('.area').getBoundingClientRect();return [r.left,r.top,r.width,r.height]});
 await pg.screenshot({path:'mb1.png',clip:{x:ar[0],y:ar[1],width:ar[2],height:ar[3]}});
-// tooltip on a header button
-const bt=await pg.evaluate(()=>{const r=document.getElementById('mediaHead').shadowRoot.getElementById('bViewMode').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
-await pg.mouse.move(bt[0],bt[1]);await sl(700);console.log('tip',await pg.evaluate(()=>{const t=document.getElementById('mediaPop').shadowRoot.getElementById('tip');return t.classList.contains('on')+' '+t.textContent}));
-await pg.mouse.click(bt[0],bt[1]);await sl(400);
 await pg.screenshot({path:'mb2.png',clip:{x:ar[0],y:ar[1],width:ar[2],height:ar[3]}});
 // typing into search must not trigger canvas keys
 const q=await pg.evaluate(()=>{const r=document.getElementById('mediaHead').shadowRoot.getElementById('q').getBoundingClientRect();return [r.left+20,r.top+r.height/2]});
