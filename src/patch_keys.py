@@ -56,7 +56,7 @@ ljs=rep(ljs,"function toggleMax(id){ if (!id) return; MAX = MAX === id ? null : 
 ljs=rep(ljs,"hint:'Ctrl Alt Space', act:() => toggleMax(id)","hint:'Alt Space', act:() => toggleMax(id)")
 
 # Magnus 2026-12-19: I = keyframe. Over a value (Properties row) = key that value; over the viewer = menu Position/Scale/Rotation/Opacity
-cjs=rep(cjs,"  if(e.code==='Space'&&e.altKey&&!e.ctrlKey","  if(e.code==='KeyI'&&plain&&!e.shiftKey&&!mv){if(hoverKey){e.preventDefault();hoverKey();return}if(overViewer&&sel){e.preventDefault();keyMenu(lastPtr[0],lastPtr[1]);return}}\n  if(e.code==='Space'&&e.altKey&&!e.ctrlKey")
+cjs=rep(cjs,"  if(e.code==='Space'&&e.altKey&&!e.ctrlKey","  if(e.code==='KeyI'&&plain&&!e.shiftKey&&!mv){if(hoverKey){e.preventDefault();hoverKey();return}if(keyPending()){e.preventDefault();return}if(overViewer&&sel){e.preventDefault();keyMenu(lastPtr[0],lastPtr[1]);return}}\n  if(e.code==='Space'&&e.altKey&&!e.ctrlKey")
 cjs=rep(cjs,"let DOCK=0,overViewer=false;","let DOCK=0,overViewer=false,lastPtr=[0,0];addEventListener('pointermove',e=>{lastPtr=[e.clientX,e.clientY]},true);")
 
 # Magnus 2026-12-19 (timeline like the canvas): F frames the selection, Home frames all, over the timeline

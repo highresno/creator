@@ -678,7 +678,7 @@ function evalAnim(L,f){if(!L.keys)return;
     for(const p in A.v)o[p]=A.v[p]+(B.v[p]-A.v[p])*t;kWrite(L,g,o)}}
 function evalAll(){for(const L of layers)evalAnim(L,typeof T==='number'?T:0);if(typeof panelRefresh==='function')panelRefresh();dirty=true}
 function autoKey(L,from,to){if(!L||L===comp||typeof T!=='number')return to;const ak=typeof autoKeyOn!=='undefined'&&autoKeyOn;
-  if(!ak)return to; // auto keying OFF = nothing is keyed by an edit, like Blender (Magnus); I sets keys
+  if(!ak){keyNote(L,from,to);return to} // auto keying OFF = nothing is keyed by an edit, like Blender (Magnus); I sets keys
   let ch=false;
   // RULE (Magnus 2026-12-20): auto key only touches properties that ALREADY have one or more keys; never starts animating a property
   for(const g of Object.keys(KGROUPS))if(!fxKG(g)&&L.keys&&L.keys[g]&&L.keys[g].length&&KGROUPS[g].some(p=>from[p]!==undefined&&from[p]!==to[p])){setKey(L,g,T);ch=true}
@@ -686,6 +686,17 @@ function autoKey(L,from,to){if(!L||L===comp||typeof T!=='number')return to;const
     for(const g in L.keys){const k=fxKG(g);if(!k||!L.keys[g].length)continue;const a=fa.find(e=>e.uid===k.uid),b=fb.find(e=>e.uid===k.uid);
       if(a&&b&&a.values[k.pid]!==b.values[k.pid]){fxKReg(g,KLABEL[g]||lbl('param.'+k.pid));setKey(L,g,T);ch=true}}}
   return ch?{...to,kj:JSON.stringify(L.keys)}:to}
+// I with auto key OFF (Magnus 2026-12-22): every value changed on THIS frame (since the playhead last moved) is remembered,
+// and I keys all of them at the playhead on the selected layers, in one undo step. Moving the playhead forgets them.
+const keyPend=new Map();let keyPendT=null;
+function keyNote(L,from,to){if(keyPendT!==T){keyPend.clear();keyPendT=T}let s=keyPend.get(L);
+  const add=g=>{if(!s)keyPend.set(L,s=new Set());s.add(g)};
+  for(const g of Object.keys(KGROUPS))if(!fxKG(g)&&KGROUPS[g].some(p=>from[p]!==undefined&&from[p]!==to[p]))add(g);
+  if(from.fx!==undefined&&to.fx!==undefined&&from.fx!==to.fx){const fa=JSON.parse(from.fx),fb=JSON.parse(to.fx);
+    for(const b of fb){const a=fa.find(e=>e.uid===b.uid);if(!a)continue;for(const pid in b.values){const v=b.values[pid];if(typeof v==='number'&&a.values[pid]!==v){const g='fx.'+b.uid+'.'+pid;fxKReg(g,KLABEL[g]||lbl('param.'+pid));add(g)}}}}}
+function keyPending(){if(keyPendT!==T){keyPend.clear();return false}const list=[];
+  for(const [L,gs] of keyPend){if(!selSet.has(L)||!layers.includes(L)||!gs.size)continue;const from=stateOf(L);for(const g of gs)setKey(L,g,T);list.push({L,from,to:stateOf(L)})}
+  if(!list.length)return false;keyPend.clear();pushMulti(list,'key changed values');evalAll();if(typeof tlRender==='function')tlRender(true);return true}
 function keyGroup(L,g,on){if(!L)return;const from=stateOf(L);if(on)setKey(L,g,T);else delKey(L,g,T);pushUndo(L,from,stateOf(L),(on?'key ':'remove key ')+KLABEL[g]);evalAll()}
 // Clear keyframes (Magnus 2026-12-20): every key of one property (or all when g is null); the value stays where it is now
 function clearKeys(L,g){if(!L||!L.keys)return;const from=stateOf(L);if(g){delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}else L.keys=null;
