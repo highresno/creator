@@ -51,17 +51,17 @@ function ngValueRow(t,g,n,ps,T2,draft){
   const n0=live.length,r=makeRow(xf?lbl('param.'+p.row):ctx.label,p.ngTip||'',ctxs,xf?{kgs:xf.fields.map(x=>kgs[ps.findIndex(q=>q.id===x.pid)]),link:xf.link}:kg?{kg}:{}),ups=live.splice(n0);
   field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);
   r.classList.add('ng-p');r.dataset.pid=p.id;r.ctx=ctx;
-  if(linked){r.classList.add('ng-x','ng-lock');if(p.type==='number'&&!p.one&&ngImgLink(g,n,p.id))r.classList.add('ng-pic');for(const c of r.children)c.inert=true}
-  const own=n.group&&ngById(n.group)?.inputs.find(x=>x.pid===p.id); // a group's value: its name is the group input's
-  if(own){let lab=r.querySelector('.plabel');
+  if(linked){r.classList.add('ng-x','ng-lock');if((p.type==='number'||p.px)&&!p.one&&ngImgLink(g,n,p.id))r.classList.add('ng-pic');for(const c of r.children)c.inert=true}
+  const own=n.group&&ngById(n.group)?.inputs.find(x=>x.pid===p.id),mark=own?['input',n.group+'/'+own.id]:p.mark; // a name you can change: a group's value has its input's name, a param may say mark
+  if(mark){let lab=r.querySelector('.plabel');
     if(linked){const plain=lab.cloneNode(true);plain.inert=false;lab.replaceWith(plain);lab=plain} // linked: the name can be changed, the value can't be dragged
-    InlineName.mark(lab.children[1],'input',n.group+'/'+own.id)}
+    InlineName.mark(lab.children[1],...mark)}
   if(T2.off?.(n).includes(p.id))r.classList.add('ng-off');
   if(xf&&!linked)xf.fields.forEach((x,i)=>{if(n.vin[x.pid]){const c=r.querySelectorAll('.nf')[i];r.classList.add('ng-x');c.inert=true;c.classList.add('ng-locked')}});
-  if(p.type!=='curves'&&p.type!=='ramp')ps.forEach((q,i)=>{const s=ngSock('v',q.id,'in val');if(ps.length>1){s.style.top=(ps.length>2?100*(i+1)/(ps.length+1):28+44*i)+'%';s.title=lbl('param.'+q.id)}r.append(s)});
+  ps.forEach((q,i)=>{const s=ngSock('v',q.id,'in val');if(ps.length>1){s.style.top=(ps.length>2?100*(i+1)/(ps.length+1):28+44*i)+'%';s.title=lbl('param.'+q.id)}r.append(s)});
   const each=kgs.filter(Boolean),all=(label,fn)=>each.length>1?AppHistory.group(label,()=>each.forEach(fn)):each.forEach(fn);
   r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[...(kg?[{label:'Add keyframe',kbd:'I',disabled:each.every(k=>keyAt(null,k,T)),action:()=>all('keyframe',k=>keyGroup(null,k,true))},{label:'Delete keyframe',disabled:!each.some(k=>keyAt(null,k,T)),action:()=>all('delete keyframe',k=>keyGroup(null,k,false))},{label:'Clear keyframes',disabled:!each.some(k=>animated(null,k)),action:()=>all('clear keyframes',k=>clearKeys(null,k))},'sep']:[]),
-    ...ps.map(q=>{const of=ps.length>1?' '+lbl('param.'+q.id):'';return n.vin[q.id]?{label:'Unlink'+of,action:()=>ngEdit('unlink',()=>{delete n.vin[q.id]})}:{label:'Expose'+of,action:()=>ngEdit('expose',g2=>ngExpose(g2,n,q))}})])});
+    ...ps.map(q=>{const of=ps.length>1?' '+lbl('param.'+q.id):'';return n.vin[q.id]?{label:'Unlink'+of,action:()=>ngEdit('unlink',()=>{delete n.vin[q.id]})}:{label:'Expose'+of,action:()=>ngEdit('expose',g2=>ngExpose(g2,n,q))}}),...(p.menu?['sep',...p.menu()]:[])])});
   return r}
 
 // ---------- the whole node ----------

@@ -36,7 +36,7 @@ function ngStat(t,rev,kind){if(t.stat?.rev!==rev)t.stat={rev};
 var ngNow=null,ngPicNums=new Map(),ngPicNew=false;
 var ngPre=g=>g.pre??(ngTarget()?.g===g?ngPathIds().join('_'):''); // where a group in the panel sits in the drawn graph
 function ngPicNum(e,g,r,kind='avg'){
-  if(ngNow?.g===g){const t=ngNow.ev(r),v=t?ngStat(t,ngNow.rev(t),kind):kind==='avg'?[0,0,0]:[0,0],key=ngNow.e.uid+'|'+r+'|'+kind;
+  if(ngNow?.g===g){const t=ngNow.ev(r),v=t?ngStat(t,ngNow.rev(t),kind):kind==='avg'?[0,0,0]:[0,0],key=ngNow.e.uid+'|'+(ngNow.tag||'')+r+'|'+kind;
     if(String(ngPicNums.get(key))!==String(v)){ngPicNums.set(key,v);ngPicNew=true}return v}
   e=e||ngRootTarget()?.e;const pre=e&&ngPre(g);return e?ngPicNums.get(e.uid+'|'+(pre?pre+'_':'')+r+'|'+kind):undefined}
 // ---------- an effect with a picture on its numbers ----------

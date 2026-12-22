@@ -193,6 +193,19 @@ Test: `tests/wtlsearch.js`.
 - On/off, dropdown and colour are one for the whole picture: the average of what is visible (`ngPicNum`, read back once per picture). The panel shows the last one drawn. Average is the same as a node.
 - `free:true` on a param = a linked number is not held to its range (Math, Value, Compare).
 
+### Numbers and logic (src/nodenumbers.js, test: `tests/wnodenumbers.js`)
+
+- Coordinates (0 to 1, -1 to 1, or pixels from the middle), Number Curve, Random (same ID and Seed = same number), Boolean Math, Menu Switch.
+- `px:true` on an on/off value = a picture on it counts per pixel (Boolean Math), instead of its average.
+- `names:{option: text}` on a dropdown = names of its own (`enumName` reads them everywhere). Menu Switch keeps them in `n.items`; a dropdown exposed from it follows new items and names (`ngMenuLive`). `mark:[kind,id]` on a param = its name can be renamed, `menu()` = extra lines in its right-click menu.
+- `value(v,sock,pic,raw)`: `raw(pid)` = what comes in before it is turned into a number (so a colour stays a colour).
+
+### Media and time (src/nodemedia.js, test: `tests/wnodemedia.js`)
+
+- Image = a picture or video from Media on the layer (Fit, Fill, Stretch, Original). A video has Start, Speed, Loop and starts with the clip. Media dropped on the board makes Image nodes. Param type `media` + `CONTROLS.media`.
+- `ngPlayer(key, media)` = a file open for one purpose, `ngPlayerAt(p, seconds, rate)` puts it at a moment. The same file can stand at several moments at once.
+- Time Offset works out everything before it at another frame (`ngAtFrame`, `ngOffset`): keys, Scene Time, Grain, videos, comps, and the effects above on the layer. Other layers stay at now. `ngWalk` draws any link of a graph; its `tag` keeps the pictures of another moment apart.
+
 ### Transform node (src/nodetransform.js, test: `tests/wnodetransform.js`)
 
 - A transform of its own on top of the layer's (Magnus 2026-12-22); never reads or writes the layer. Position 0, 0 = not moved, Anchor 0, 0 = the middle (a pure pivot), in layer pixels. No Blend mode.

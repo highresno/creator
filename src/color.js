@@ -51,7 +51,8 @@ function sceneShow(){fxTriBind();gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_
 // ---------- a layer follows its media item ----------
 const cpAllLayers=()=>[...new Set([...layers,...COMPS.flatMap(c=>c.data.layers)])];
 const cpItem=L=>{const m=L.mid&&window.CreateMedia?.item?.(L.mid);return m&&m.url&&m.url===L.srcRef?.url?m:null};
-function cpSync(){let n=0;for(const L of cpAllLayers()){const m=cpItem(L);if(!m||JSON.stringify(m.cp||null)===JSON.stringify(L.cp||null))continue;L.cp=m.cp;L.srcVer=(L.srcVer||0)+1;n++}
+function cpSync(){let n=0;ngMedVer++; // Image nodes read it too (nodemedia.js)
+  for(const L of cpAllLayers()){const m=cpItem(L);if(!m||JSON.stringify(m.cp||null)===JSON.stringify(L.cp||null))continue;L.cp=m.cp;L.srcVer=(L.srcVer||0)+1;n++}
   if(n){dirty=true;panelBuild();if(typeof tlRender==='function')tlRender(true)}}
 window.CreateMedia=Object.assign(window.CreateMedia||{},{onColor:cpSync});
 AppHistory.after(cpSync);

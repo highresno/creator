@@ -68,6 +68,7 @@ var NEEDS={
   nodeNot:types=>ndNodes(n=>!types.split(',').includes(n.type))||ndNoNode(),
   nodeOff:()=>ndNodes(n=>n.type!=='out'&&!(n.type==='in'&&!n.onlyInput))||ndNoNode(),
   nodeShow:()=>!!ngShown||(ndGraph()&&ngPicked(ndGraph()).length>1?'Several nodes selected':ndNodes(n=>!['out','frame'].includes(n.type))||ndNoNode()),
+  nodeMenu:()=>ndNodes(n=>n.type==='menu_switch')||(ndGraph()?'No Menu Switch selected':'No Nodes'),
   nodeGroup:()=>ndNodes(n=>n.group)||(ndGraph()?'No group selected':'No Nodes'),
   groupName:()=>!!ndGraph()&&(!!ndGraph().outputs||ngPicked(ndGraph()).length===1&&ndNodes(n=>n.group))||(ndGraph()?'No group selected':'No Nodes'),
   inGroup:()=>!!ndGraph()?.outputs&&ngGroupUsers(ndGraph()).length>0||'Not in a group',
@@ -127,7 +128,7 @@ var CMD_NEEDS={
   'nodes.open_panel':'always','nodes.new_graph':'always','nodes.palette':'graph','nodes.add_':'graph','nodes.arrange':'graph','nodes.select_all':'graph',
   'nodes.rename_graph':'graph','nodes.delete_graph':'graph','nodes.duplicate_graph':'ownGraph','nodes.pin':'graphOrPin','nodes.library_save':'graph','nodes.library_remove':'library',
   'nodes.show':'nodeShow','nodes.pull_out':'nodeNot:in,out,frame','nodes.link_picked':'nodes2','nodes.select_linked':'node','nodes.group':'nodeNot:in,out,inputs',
-  'nodes.ungroup':'nodeGroup','nodes.rename_group':'groupName','nodes.insert_group':'nodeGroup toInsert','nodes.separate':'inGroup nodeNot:in,out,inputs',
+  'nodes.menu_item':'nodeMenu','nodes.ungroup':'nodeGroup','nodes.rename_group':'groupName','nodes.insert_group':'nodeGroup toInsert','nodes.separate':'inGroup nodeNot:in,out,inputs',
   'nodes.fold':'nodeNot:frame,reroute','nodes.hide_unused':'nodeNot:frame,reroute,out','nodes.swap':'nodeNot:in,out,inputs,frame,reroute',
   'nodes.copy':'nodeNot:out','nodes.cut':'nodeNot:out','nodes.paste':'graph nodesCopied',
 };
