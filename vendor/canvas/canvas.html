@@ -119,12 +119,21 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .pair{display:flex;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
 .kf{width:20px;height:20px;display:grid;place-items:center;color:var(--text-muted);opacity:.35;border-radius:var(--radius-key)}
 .kf:hover,.prow:hover .kf{opacity:.9}
+/* name column (Magnus 2026-12-23): in a block of rows the names share one column, as wide as the longest one (at most --name-max of the row),
+   so every slider starts at the same place. One line; too narrow = "...". Settings follows the same rule (.set-group, settings.css) */
+:has(>.prow>.plabel){display:grid;align-content:start;grid-template-columns:fit-content(var(--name-max)) minmax(0,1fr)}
+:has(>.prow>.plabel)>*{grid-column:1/-1}
+:has(>.prow>.plabel)>.prow{grid-template-columns:subgrid;column-gap:var(--space-2)}
+:has(>.prow>.plabel)>.prow>.nf.plain{min-width:min(100%,var(--val-w))}
 /* value columns (Magnus): in a block with two-number rows every row shares name / box / link / box, so the boxes line up at any width.
    Too narrow: the boxes get narrower together, then the name is cut, never a digit. The block says how much room it has: --val-room */
 :has(>.prow>.pair){--val-c:clamp(0px,(var(--val-room,100cqw) - var(--val-rest)) / 2,var(--val-w));
   display:grid;align-content:start;
   grid-template-columns:minmax(0,1fr) minmax(min-content,var(--val-c)) clamp(var(--val-link-min),var(--val-room,100cqw) - var(--val-link-from),var(--val-link)) minmax(min-content,calc(var(--val-c) + var(--space-2)))}
-:has(>.prow>.pair)>*{grid-column:1/-1}
+:has(>.prow>.pair)>.prow:has(>.nf:not(.plain)){column-gap:0}
+:has(>.prow>.pair)>.prow:has(>.nf:not(.plain))>.plabel{margin-right:var(--space-2)}
+:has(>.prow>.pair)>.prow>.nf:not(.plain){grid-column:2/-1} /* a slider starts where the first box starts */
+:has(>.prow>.pair)>.prow:not(:has(>.nf,>.pair)){grid-template-columns:auto minmax(0,1fr)} /* a dropdown or switch is right-aligned: its name may use the free room */
 :has(>.prow>.pair)>.prow:has(>.pair,>.nf.plain){grid-template-columns:subgrid;column-gap:0}
 :has(>.prow>.pair)>.prow:has(>.pair,>.nf.plain)>.plabel{margin-right:var(--space-2)}
 .prow>.pair{grid-column:2/-1;display:grid;grid-template-columns:subgrid;column-gap:0}

@@ -87,6 +87,10 @@ range and it gets the right control in every panel.
 - Number field: everything else (px, degrees, counts, time, free numbers). Looks like the timeline's value box (`--val-w`), drag sideways.
 - A slider shows the truth: straight from `min` to `hardMax`, halfway is the middle value. No curves, no softer max on the ruler.
 - `hardMax` is where the value stops having an effect in the renderer. Min / Max of an input cannot go past what it drives (`ngInputLimit`).
+- Name column (Magnus 2026-12-23): the names of a block share one column, as wide as the longest name and at most half the row (`--name-max`), so
+  every slider starts at the same place. One line; too narrow = "…". In a block with two-number rows a slider starts where the first box starts.
+  The rule is `:has(>.prow>.plabel)` in canvas.html; Settings uses the same one with `.set-group`. Never give a label a fixed width.
+  The timeline has its own fixed name column. Test: `tests/wsetmove.js`.
 - Timeline rows are always number fields (`field:true`). Test: `tests/wslider.js`.
 - Value columns: rows line up at any width. The first box, the link icon and the second box each have their own column, shared by every row of
   the block; no link = that column stays empty; a single number box sits in the second box's column. Too narrow: the boxes get narrower
