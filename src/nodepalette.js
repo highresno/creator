@@ -34,7 +34,7 @@ function ngAddSearch(event,context){
   const match=(a,b)=>a===b||a==='any'||b==='any',util=type=>!!NODE_TYPES[type].value||type==='math'; // utility nodes also take what they can convert
   function option(type,child){
     const sample={type,group:child?.id,inp:{},vin:{},values:{}};
-    const spec=ngSpec(sample),name=type==='inputs'?'Group Input':spec.label;
+    const spec=ngSpec(sample),name=type==='inputs'?'Group Input':type==='in'?'Layer image':spec.label;
     const icon=spec.icon||'effect.'+type;
     const ports=child?.outputs||(spec.outs?spec.outs(sample).map(o=>({...o,kind:spec.kind(g,sample,o.id)})):[{id:'out',kind:type==='reroute'?'any':type==='math'?'value:number':type==='in'?'image':spec.kind?.(g,sample,'out')||'image'}]);
     const inputs=[...spec.ins.map(id=>({id,kind:'image',label:spec.inLabel?.[id]||NODE_IN_LABEL[id]})),
@@ -47,6 +47,7 @@ function ngAddSearch(event,context){
       item(name,desc,(draft,[px,py])=>{
         const x=px-24,y=py-14;
         const n=child?ngGroupNode(draft,child,x,y):ngNewNode(draft,type,x,y);
+        if(type==='in')n.onlyInput='src'; // only the layer's picture
         if(sink)n[sink.kind.startsWith('value')?'vin':'inp'][sink.id]=from;
         else if(wanted){
           const target=ngNode(draft,node.id);
@@ -76,7 +77,7 @@ function ngListSearch(items,placeholder,at=lastPtr){
 function ngToggleSockets(){
   if(ngDragging)return;
   ngEdit('toggle sockets',g=>{
-    for(const n of g.nodes.filter(n=>ngSel.has(n.id)&&n.type==='inputs')){
+    for(const n of g.nodes.filter(n=>ngSel.has(n.id)&&ngIsIo(n))){
       if(n.onlyInput||n.compact){delete n.onlyInput;delete n.compact}
       else n.compact=true;
     }
@@ -136,6 +137,7 @@ function ngInputDetails(g){
   for(const row of ngIns.children)row.classList.toggle('cur',row.dataset.id===x.id);
   const box=el('div','ng-details'),title=el('div','ng-sh');
   title.append(ngNameEl('input',g.id+'/'+x.id,x.name));box.append(title);side.append(box);
+  ngInputOptions(g,x,box);
   if(x.type==='layer'){
     const mode=el('button','ngusers');mode.textContent=x.mode==='source'?'Layer source':'Layer in comp';
     mode.onclick=()=>ngEdit('layer mode',()=>{x.mode=x.mode==='source'?'comp':'source'});

@@ -12,7 +12,7 @@ EFFECTS.effect_nodes={version:1,category:'utility',kind:'graph',main:null,ownShe
 LABELS['effect.effect_nodes']='Effect Nodes';LABELS['category.utility']='Utility';
 // node types: what a node does, its image inputs (ins) and values (params). Inputs, Math, Reroute and Frame: nodetools.js
 var NODE_TYPES={
-  in:{label:'Input',ins:[],out:true},
+  in:{label:'Inputs',ins:[],out:true,icon:'nodes.add_inputs'}, // the layer's own picture (header socket) + the graph's inputs, like Group Input
   out:{label:'Output',ins:['in'],out:false},
   blend:{label:'Blend',ins:['a','b'],out:true,params:()=>SHELL_PARAMS},
 };
@@ -20,6 +20,7 @@ var NODE_IN_LABEL={in:'',a:'Base',b:'Top'};
 var ngById=id=>NG.find(g=>g.id===id);
 var ngOf=e=>e&&e.effect==='effect_nodes'?ngById(e.values.graph):null;
 var ngNode=(g,id)=>g&&g.nodes.find(n=>n.id===id);
+var ngIsIo=n=>n.type==='inputs'||n.type==='in'; // a node that shows the inputs of its graph
 var nodeParams=n=>{const t=n.group?ngSpec(n):NODE_TYPES[n.type];return t&&t.params?t.params(n):[]};
 // a link is a string: 'n3' (node n3's output) or 'n5:i2' (socket i2 of node n5, an Inputs node)
 var ngRef=r=>{const i=String(r).indexOf(':');return i<0?[r,'out']:[r.slice(0,i),r.slice(i+1)]};
@@ -35,18 +36,24 @@ function ngLib(label,add,drop){const put=(a,d)=>{if(d&&NG.includes(d.g))NG.splic
   AppHistory.push({label,run:k=>k==='from'?put(D,A):put(A,D)});return add}
 function ngClone(g){const c=JSON.parse(JSON.stringify(g));delete c.name0;c.id='g'+(++ngN);let n=2,base=g.name.replace(/ \d+$/,'');while(NG.some(x=>x.name===base+' '+n))n++;c.name=base+' '+n;return ngLib('duplicate Effect Nodes',c)}
 // older graphs: exposed = [{nid,pid,name}] (one value each) -> inputs on an Inputs node. The layer's value keeps its id.
-function ngMigrate(g){for(const n of g.nodes){n.inp=n.inp||{};n.vin=n.vin||{}}g.iN=g.iN||0;if(g.inputs)return;g.inputs=[];
+function ngMigrate(g){for(const n of g.nodes){n.inp=n.inp||{};n.vin=n.vin||{}}g.iN=g.iN||0;if(g.inputs)return ngMergeInputs(g);g.inputs=[];
   const xs=(g.exposed||[]).filter(x=>ngNode(g,x.nid));delete g.exposed;if(!xs.length)return;
   const x0=Math.min(...g.nodes.map(n=>n.x)),y0=Math.min(...g.nodes.map(n=>n.y)),io=ngNewNode(g,'inputs',x0-260,y0);
   for(const x of xs){const n=ngNode(g,x.nid),p=nodeParams(n).find(q=>q.id===x.pid);if(!p)continue;
-    const inp={id:'i'+(++g.iN),pid:'x_'+x.nid+'_'+x.pid,name:x.name,type:p.type,p:{...p},def:n.values[x.pid]};g.inputs.push(inp);n.vin[x.pid]=io.id+':'+inp.id}}
+    const inp={id:'i'+(++g.iN),pid:'x_'+x.nid+'_'+x.pid,name:x.name,type:p.type,p:{...p},def:n.values[x.pid]};g.inputs.push(inp);n.vin[x.pid]=io.id+':'+inp.id}
+  ngMergeInputs(g)}
+// Input (the picture) and Inputs (the values) were two nodes until 2026-12-22: now one
+function ngMergeInputs(g){const to=g.nodes.find(n=>n.type==='in'&&!n.onlyInput);if(!to)return;
+  const old=new Set(g.nodes.filter(n=>n.type==='inputs'&&!n.onlyInput&&!n.compact).map(n=>n.id));if(!old.size)return;
+  for(const n of g.nodes)for(const map of [n.inp,n.vin])for(const k in map){const [id,s]=ngRef(map[k]);if(old.has(id))map[k]=to.id+':'+s}
+  g.nodes=g.nodes.filter(n=>!old.has(n.id))}
 // every Effect Nodes instance in every comp (for the user count and "used by")
 function ngInstances(){const out=[];const comps=typeof COMPS!=='undefined'?COMPS.map((c,i)=>i===compCur?layers:(c.data?c.data.layers:[])):[layers];
   for(const ls of comps)for(const L of ls)for(const e of L.effects||[])if(e.effect==='effect_nodes')out.push({L,e});return out}
 var ngUsers=g=>g?.outputs?ngGroupUsers(g).length:g?ngInstances().filter(x=>x.e.values.graph===g.id).length:0;
 // ---------- inputs: one per g.inputs entry; on the layer its value sits at inp.pid ----------
 var ngInput=(g,id)=>g&&g.inputs.find(x=>x.id===id);
-function ngInpParam(inp){const p={...inp.p,type:inp.type,id:inp.pid,ngIn:inp.id,ngName:inp.name,default:inp.def};LABELS['param.'+inp.pid]=inp.name;
+function ngInpParam(inp){const p={...inp.p,type:inp.type,id:inp.pid,ngIn:inp.id,ngName:inp.name,ngSec:inp.sec,ngTip:inp.tip,ngHide:inp.hide,default:inp.def};LABELS['param.'+inp.pid]=inp.name;
   if(inp.type==='enum')for(const o of p.options||[])LABELS[`enum.${inp.pid}.${o}`]=lbl(`enum.${inp.p.id}.${o}`);return p}
 function ngExposedParams(e){const g=ngOf(e);return g?g.inputs.map(ngInpParam):[]}
 var ngInVal=(e,inp)=>e&&e.values[inp.pid]!==undefined?e.values[inp.pid]:inp.def;
@@ -61,7 +68,7 @@ function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
     const copy=ngExpanded({...g,nodes:[...g.nodes,probe]});
     return ngValOf(e,copy,ngNode(copy,'probe').inp.in,d+1);
   }
-  if(n.type==='inputs'){const inp=ngInput(g,ngRef(r)[1]);return inp&&inp.type!=='layer'?ngInVal(e,inp):undefined}
+  if(ngIsIo(n)){const inp=ngInput(g,ngRef(r)[1]);return inp&&inp.type!=='layer'?ngInVal(e,inp):undefined}
   if(n.type==='reroute')return n.inp.in?ngValOf(e,g,n.inp.in,d+1):undefined;
   if(n.type==='math'&&!n.inp.in)return ngMathVal(ngVal(e,n,'math_op',g,d+1),ngVal(e,n,'math_a',g,d+1),ngVal(e,n,'math_b',g,d+1),ngVal(e,n,'math_clamp',g,d+1));
   const T2=NODE_TYPES[n.type];if(T2.value&&ngOutKind(g,r).startsWith('value'))return T2.value(p=>ngVal(e,n,p,g,d+1),ngRef(r)[1]);
@@ -91,10 +98,10 @@ function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.val
   const ev=r=>{if(!r)return null;if(memo[r])return memo[r];const [id,sock]=ngRef(r),n=ngNode(g,id);if(!n||busy.has(r))return null;busy.add(r);let r2=null;
     const T2=NODE_TYPES[n.type],mask=n.vin.amount&&ngImgLink(g,n,'amount')&&n.type!=='reroute'?ev(n.vin.amount):null; // Mix from a picture
     const masked=(A,B)=>mask&&A&&B&&A!==B?ngKept(name(n.id+'_mix'),['mix',rev(A),rev(B),rev(mask),FXR.rect],k=>{const d=target(k,w,h);pass('ng_mask',d,{u_in:A.tex,u_b:B.tex,u_m:mask.tex,u_rect:FXR.rect});return d}):B;
-    if(n.type==='in')r2=inT;
+    if(n.type==='in'&&sock==='out')r2=inT;
     else if(ngOutKind(g,r).startsWith('value')){const v2=ngValOf(e,g,r);r2=v2===undefined?null:ngFill(name(id+'_'+sock+'_fill'),ngFillColor(v2),w,h)} // a value in an image socket fills the picture
     else if(n.type==='out')r2=ev(n.inp.in);
-    else if(n.type==='inputs'){const inp=ngInput(g,sock);r2=inp&&inp.type==='layer'?ngKept(name(id+'_'+sock),[FXR.root,ngLayerSig(e,g,inp)],k=>ngLayerImg(e,inp,w,h,k)):null}
+    else if(ngIsIo(n)){const inp=ngInput(g,sock);r2=inp&&inp.type==='layer'?ngKept(name(id+'_'+sock),[FXR.root,ngLayerSig(e,g,inp)],k=>ngLayerImg(e,inp,w,h,k)):null}
     else if(n.type==='reroute')r2=ev(n.inp.in);
     else if(n.type==='frame')r2=null;
     else if(kmNgBypass(g,n))r2=ev(n.inp[NODE_TYPES[n.type].ins[0]]);
@@ -110,7 +117,7 @@ function ngKey(effect){
   const graph=ngExpanded(ngOf(effect),true);
   if(!graph)return '';
   // Editing the layout of the graph does not change its pixels.
-  const nodes=graph.nodes.map(({x,y,compact,onlyInput,fold,tidy,...data})=>data);
+  const nodes=graph.nodes.map(({x,y,compact,onlyInput,fold,tidy,closed,...data})=>data);
   const solo=[...kmNgSolo];
   return [nodes,graph.inputs,ngLayerSig(effect,graph),solo,graph.view,graph.nodes.some(n=>n.type==='scene_time')?T:0];
 }
@@ -197,17 +204,18 @@ function ngSearchMenu(x,y,w,ph,items){closeMenu();document.querySelectorAll('.ng
   setTimeout(()=>addEventListener('pointerdown',out,true),0)}
 function ngBody(e,body){body.append(ngPicker(e));
   for(const p of SHELL_PARAMS)body.append(paramRow(e,p)); // Mix + Blend first, like every effect
-  const g=ngOf(e);if(!g||!g.inputs.length)return;body.append(el('div','subhead','Inputs'));
-  for(const inp of g.inputs){const p=ngInpParam(inp),label=inp.name;
+  const g=ngOf(e);if(!g||!g.inputs.some(i=>!i.hide))return;body.append(el('div','subhead','Inputs'));
+  ngSecBody(g,e,body,(inp,only)=>{const p=ngInpParam(inp),label=inp.name;
     const ctx={p,inst:e,label,get:()=>ngInVal(e,inp),base:()=>inp.def,
       set:v=>{e.values[p.id]=v;panelRefresh();dirty=true},begin:pBegin,commit:()=>pCommit(label),
       change:v=>pChange(label,()=>{e.values[p.id]=v}),
       reset:()=>pChange('reset '+label,()=>{e.values[p.id]=structuredClone(inp.def)})};
+    if(only)return ctx;
     const kg=p.type==='number'?'fx.'+e.uid+'.'+p.id:null;if(kg)fxKReg(kg,label);
-    const r=makeRow(label,'',[ctx],{editKey:e.uid+'.'+p.id,kg});if(e.values[p.id]!==undefined&&JSON.stringify(e.values[p.id])!==JSON.stringify(inp.def))r.classList.add('own');if(p.type==='number'&&(ctx.get()<p.min||ctx.get()>p.hardMax)){
+    const r=makeRow(label,inp.tip||'',[ctx],{editKey:e.uid+'.'+p.id,kg});if(e.values[p.id]!==undefined&&JSON.stringify(e.values[p.id])!==JSON.stringify(inp.def))r.classList.add('own');if(p.type==='number'&&(ctx.get()<p.min||ctx.get()>p.hardMax)){
       r.classList.add('ng-range-warning');r.title='Outside the new range. Edit or reset to bring it into range.';
     }
-    InlineName.mark(r.querySelector('.plabel').children[1],'input',g.id+'/'+inp.id);body.append(r)}}
+    InlineName.mark(r.querySelector('.plabel').children[1],'input',g.id+'/'+inp.id);return r})}
 // ---------- the Nodes panel ----------
 var ngHost=el('div','');ngHost.id='nodesHost';ngHost.innerHTML='<div class="ng-view"><div class="ng-world"><svg class="ng-links"></svg></div></div><div class="ng-side"><div class="ng-sh">Inputs</div><div class="ng-ins"></div></div>';
 document.getElementById('hold').append(ngHost); // CreateEditors.nodes is set where the canvas script lists its editors (patch_nodes.py)
@@ -269,7 +277,7 @@ function ngFieldsRefresh(own){if(!ngHost.isConnected)return;const ver=sel?sel.ui
   for(const f of ngFields)if(!f.wide||f===own||f.ver!==ver){f.ver=ver;f.update()}
   if(ngDefField)ngDefField()}
 function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
-  const sig=g?JSON.stringify([ngView.clientWidth,ngView.clientHeight,g.id,g.nodes,g.inputs,g.outputs,[...ngSel],t.e&&t.e.uid,t.e&&t.e.values,ngSide,ngHot&&[ngHot.to,ngHot.k]]):'none';if(!force&&sig===ngSig)return;ngSig=sig;
+  const sig=g?JSON.stringify([ngView.clientWidth,ngView.clientHeight,g.id,g.nodes,g.inputs,g.outputs,g.sections,[...ngSel],t.e&&t.e.uid,t.e&&t.e.values,ngSide,ngHot&&[ngHot.to,ngHot.k]]):'none';if(!force&&sig===ngSig)return;ngSig=sig;
   ngHost.classList.toggle('noside',!ngSide);
   for(const x of [...ngWorld.querySelectorAll('.ng-node,.ng-frame')])x.remove();ngSvg.innerHTML='';ngIns.innerHTML='';ngLinks=[];ngFields=[];ngDefField=null;
   if(!g){ngOutsDraw(null);ngIns.parentElement.querySelector('.ng-details')?.remove();return}
@@ -282,7 +290,7 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
     if(T2.out)hd.append(ngSock('out','out','out'+(ngOutKind(g,n.id).startsWith('value')?' val':'')));
     if(ngIsShown(g,n)){const eye=el('button','ng-eye',cmdIcon('nodes.show'));eye.dataset.tip='End showing this node';eye.onpointerdown=ev=>ev.stopPropagation();eye.onclick=()=>ngShowEnd();nm.after(eye);d.classList.add('shown')}
     d.append(hd);
-    if(n.type==='inputs')for(const inp of ngVisibleInputs(g,n)){const r=el('div','ng-in ng-io');const l=el('span');l.textContent=l.title=inp.name;InlineName.mark(l,'input',g.id+'/'+inp.id);
+    if(ngIsIo(n))for(const inp of ngVisibleInputs(g,n)){const r=el('div','ng-in ng-io');const l=el('span');l.textContent=l.title=inp.name;InlineName.mark(l,'input',g.id+'/'+inp.id);
       r.addEventListener('contextmenu',event=>{
         event.preventDefault();
         event.stopPropagation();
@@ -293,12 +301,12 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
         ]);
       });
       r.append(l,ngSock('out',inp.id,'out'+(inp.type==='layer'?'':' val')));d.append(r)}
-    if(n.type==='inputs'){
+    if(ngIsIo(n)){
       const measure=document.createElement('canvas').getContext('2d');
       measure.font=getComputedStyle(ngIns).font||'13px sans-serif';
       d.style.width=Math.ceil(Math.max(113,...ngVisibleInputs(g,n).map(i=>measure.measureText(i.name).width+40)))+'px';
     }
-    if(n.type==='inputs'&&!n.compact&&!n.onlyInput)d.append(ngNewSockRow('out'));
+    if(ngIsIo(n)&&!n.compact&&!n.onlyInput)d.append(ngNewSockRow('out'));
     if(n.group)ngGroupRows(n,d,hd);
     if(T2.outs)for(const port of T2.outs(n)){const r=el('div','ng-in ng-io'),l=el('span');l.textContent=port.name;r.append(l,ngSock('out',port.id,'out'+(ngOutKind(g,n.id+':'+port.id).startsWith('value')?' val':'')));d.append(r)}
     // Magnus: the main image stream is straight. The first image input sits on the header, level with the image output
@@ -313,13 +321,14 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
       }
       d.append(ngNewSockRow('in'));
     }else for(const [i,k] of T2.ins.entries()){if(i===0){ngTop(k,(T2.inLabel||NODE_IN_LABEL)[k]);continue}const r=el('div','ng-in');r.append(ngSock('in',k,'in'));const lb=(T2.inLabel||NODE_IN_LABEL)[k];if(lb){r.append(n.group?ngNameEl('input',n.group+'/'+k,lb):Object.assign(el('span'),{textContent:lb}))}d.append(r)}
+    const child=n.group&&ngById(n.group);let sec=null; // a group's sections fold on the node too
     for(const p of nodeParams(n)){const lr=n.vin[p.id];
       const ctx={p,label:p.ngName||lbl('param.'+p.id),get:()=>ngVal(t.e,n,p.id,g)??p.default,base:()=>p.default,
         set:v=>{if(lr)return;n.values[p.id]=v;ngFieldsRefresh(field);dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
         commit:()=>{if(ctx._f){ngRecord(g,ctx._f,ctx.label);ctx._f=null}ngDraw(true);panelBuild()},
         change:v=>{if(lr)return;ngEdit(ctx.label,()=>{n.values[p.id]=v})},
         reset:()=>{if(lr)return;ngEdit('reset '+ctx.label,()=>{n.values[p.id]=structuredClone(p.default)})}};
-      const n0=live.length,r=makeRow(ctx.label,'',[ctx],{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
+      const n0=live.length,r=makeRow(ctx.label,p.ngTip||'',[ctx],{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
       const own=n.group&&ngById(n.group)?.inputs.find(x=>x.pid===p.id); // a group's value: its name is the group input's
       if(own){let lab=r.querySelector('.plabel');
         if(lr){const plain=lab.cloneNode(true);plain.inert=false;lab.replaceWith(plain);lab=plain} // linked: the name can be changed, the value can't be dragged
@@ -327,6 +336,7 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
       if(T2.off?.(n).includes(p.id))r.classList.add('ng-off');
       if(p.type!=='curves'&&p.type!=='ramp')r.append(ngSock('v',p.id,'in val'));
       r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[lr?{label:'Unlink',action:()=>ngEdit('unlink',()=>{delete n.vin[p.id]})}:{label:'Expose',action:()=>ngEdit('expose',g2=>ngExpose(g2,n,p))}])});
+      if(child&&p.ngSec){if(sec?.id!==p.ngSec){sec=ngSecOnNode(child,n,p.ngSec);d.append(sec.el)}if(sec.add(r,p,ctx,lr))continue}
       d.append(r)}
     d.addEventListener('contextmenu',ev=>{if(ev.defaultPrevented)return;ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;if(!ngSel.has(n.id)){ngSel=new Set([n.id]);ngDraw(true)}ngNodeMenu(ev.clientX,ev.clientY,n)});
     ngNodeShape(g,n,d);ngWorld.append(d)}
@@ -338,7 +348,7 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
   for(const n of g.nodes){for(const k in n.inp)link(n.inp[k],n,'in',k);for(const k in n.vin)link(n.vin[k],n,'v',k)}
   ngSideDraw(g);if(g.id!==ngLastG&&ngView.clientWidth){ngLastG=g.id;requestAnimationFrame(ngFrame)}} // a graph shown for the first time is framed
 // the Inputs list (Properties order): drag to reorder, double-click renames, the field = the input's default, right-click = menu
-function ngSideDraw(g){ngInputDetails(g);ngOutsDraw(g);g.inputs.forEach(x=>{const r=el('div','ng-inrow');r.dataset.id=x.id;const nm=el('span','ng-inn');nm.textContent=x.name;InlineName.mark(nm,'input',g.id+'/'+x.id);r.append(nm);
+function ngSideDraw(g){ngInputDetails(g);ngOutsDraw(g);ngSecList(g,x=>{const r=el('div','ng-inrow'+(x.sec?' in-sec':'')+(x.hide?' hid':''));r.dataset.id=x.id;const nm=el('span','ng-inn');nm.textContent=x.name;InlineName.mark(nm,'input',g.id+'/'+x.id);r.append(nm);
     if(x.type==='layer'){const s=el('span','ng-ins-src');s.textContent=x.mode==='source'?'Layer source':'Layer';r.append(s)}
     r.classList.toggle('cur',ngPickedInput===x.id);
     r.addEventListener('click',()=>{ngPickedInput=x.id;ngInputDetails(g)});
@@ -349,17 +359,19 @@ function ngSideDraw(g){ngInputDetails(g);ngOutsDraw(g);g.inputs.forEach(x=>{cons
         ngInputView(graph,x,(bounds.width/2-ngCam.x)/ngCam.z-56,(bounds.height/2-ngCam.y)/ngCam.z);
       })},
       {label:'Rename…',action:()=>InlineName.open('input',g.id+'/'+x.id,{el:nm})},
+      {label:'Hide in Properties',checked:!!x.hide,action:()=>ngEdit('hide input',()=>{if(x.hide)delete x.hide;else x.hide=true})},
+      {label:'New section',action:()=>ngNewSection(x.id)},
       {label:'Delete input',action:()=>ngEdit('delete input',g2=>ngInputDelete(g2,x.id))}])});
     // drag the row: sort the list, or carry it out onto the canvas = an input node there
     r.addEventListener('pointerdown',ev=>{if(ev.target.closest('.ng-indef,input,button'))return;
       sortDrag(ev,{key:x.id,items:()=>[...ngIns.children].filter(n=>n.dataset.id).map(n=>({key:n.dataset.id,els:[n]})),box:()=>ngIns.parentNode,
-        drop:order=>ngEdit('reorder inputs',g2=>{g2.inputs=sortApply(g2.inputs,q=>q.id,order)}),
+        drop:order=>ngEdit('reorder inputs',g2=>ngSecOrder(g2,order)),
         out:{label:x.name,over:e2=>ngView.contains(document.elementFromPoint(e2.clientX,e2.clientY)),
           drop:e2=>{const [wx,wy]=ngWorldAt(e2);ngEdit('place input',graph=>ngInputView(graph,graph.inputs.find(q=>q.id===x.id),wx-56,wy-24))}}})});
     ngIns.append(r)})}
-function ngInputDelete(g,id){const old=ngInput(g,id);for(const {node} of ngGroupUsers(g)){delete node.inp[id];delete node.vin[old.pid];delete node.values[old.pid]}for(const node of g.nodes)if(node.onlyInput===id)delete node.onlyInput;g.inputs=g.inputs.filter(x=>x.id!==id);for(const n of g.nodes){for(const k in n.vin)if(ngRefNode(g,n.vin[k])?.type==='inputs'&&ngRef(n.vin[k])[1]===id)delete n.vin[k];for(const k in n.inp)if(ngRefNode(g,n.inp[k])?.type==='inputs'&&ngRef(n.inp[k])[1]===id)delete n.inp[k]}}
+function ngInputDelete(g,id){const old=ngInput(g,id);for(const {node} of ngGroupUsers(g)){delete node.inp[id];delete node.vin[old.pid];delete node.values[old.pid]}for(const node of g.nodes)if(node.onlyInput===id)delete node.onlyInput;g.inputs=g.inputs.filter(x=>x.id!==id);for(const n of g.nodes){for(const k in n.vin)if(ngIsIo(ngRefNode(g,n.vin[k])||{})&&ngRef(n.vin[k])[1]===id)delete n.vin[k];for(const k in n.inp)if(ngIsIo(ngRefNode(g,n.inp[k])||{})&&ngRef(n.inp[k])[1]===id)delete n.inp[k]}}
 // expose a value = a new input (named and ranged after the value) on the Inputs node (made if there is none), linked to it
-function ngInputsNode(g,near){let io=g.nodes.find(n=>n.type==='inputs'&&!n.compact&&!n.onlyInput);if(!io)io=ngNewNode(g,'inputs',(near?near.x:0)-260,near?near.y:0);return io}
+function ngInputsNode(g,near){let io=g.nodes.find(n=>ngIsIo(n)&&!n.compact&&!n.onlyInput)||g.nodes.find(n=>n.type==='in'&&!n.onlyInput);if(!io)io=ngNewNode(g,'inputs',(near?near.x:0)-260,near?near.y:0);return io}
 function ngNewInput(g,o){g.iN=(g.iN||0)+1;const inp={id:'i'+g.iN,pid:'i_'+g.id+'_'+g.iN,...o};let nm=inp.name,k=2;while(g.inputs.some(x=>x.name===nm))nm=inp.name+' '+k++;inp.name=nm;g.inputs.push(inp);ngPickedInput=inp.id;return inp}
 function ngPlaceOutlet(graph,node,kind,key,input,point){
   const view=ngInputView(graph,input,point[0]-112,point[1]-32);
@@ -375,7 +387,7 @@ function ngExpose(g,n,p,point){const inp=ngNewInput(g,{name:lbl('param.'+p.id),t
   return inp;
 }
 function ngNodeMenu(x,y,node){
-  const items=node?.group?[...ngGroupActions(node),'sep']:node?.type==='inputs'?[...ngInputMenu(node),'sep']:[];
+  const items=node?.group?[...ngGroupActions(node),'sep']:node&&ngIsIo(node)?[...ngInputMenu(node),'sep']:[];
   for(const id of ['nodes.pull_out','nodes.arrange','nodes.add_frame']){
     const command=COMMANDS.find(c=>c.id===id);
     if(command)items.push({label:command.name,action:command.run});
@@ -492,7 +504,7 @@ function ngSockDrag(ev,g,sock){
 var ngImgLink=(g,n,pid,d=0)=>!!n.vin?.[pid]&&ngOutKind(g,n.vin[pid],d+1)==='image';
 // what kind of thing flows out of a socket: 'image', 'value:<type>' (number, enum, bool…) or 'any' (an empty reroute)
 function ngOutKind(g,r,d=0){const [id,s]=ngRef(r),n=ngNode(g,id);if(!n||d>64)return 'any';
-  if(n.type==='inputs'){const inp=ngInput(g,s);return !inp?'any':inp.type==='layer'?'image':'value:'+inp.type}
+  if(ngIsIo(n)&&!(n.type==='in'&&s==='out')){const inp=ngInput(g,s);return !inp?'any':inp.type==='layer'?'image':'value:'+inp.type}
   if(n.group)return ngById(n.group)?.outputs.find(x=>x.id===s)?.kind||'any';
   if(n.type==='reroute')return n.inp.in?ngOutKind(g,n.inp.in,d+1):'any';
   if(n.type==='math')return n.inp.in||ngImgLink(g,n,'math_a',d)||ngImgLink(g,n,'math_b',d)?'image':'value:number';return NODE_TYPES[n.type]?.kind?.(g,n,s,d)||'image'}

@@ -12,7 +12,7 @@ function ngSpec(n){
     params:()=>child.inputs.filter(x=>x.type!=='layer').map(ngInpParam)};
 }
 // every output of a node as link references
-var ngOutRefs=(g,n)=>n.type==='inputs'?ngVisibleInputs(g,n).map(i=>n.id+':'+i.id):n.group?(ngById(n.group)?.outputs||[]).map(o=>n.id+':'+o.id):ngSpec(n)?.outs?ngSpec(n).outs(n).map(o=>n.id+':'+o.id):ngSpec(n)?.out?[n.id]:[];
+var ngOutRefs=(g,n)=>ngIsIo(n)?[...(n.type==='in'?[n.id]:[]),...ngVisibleInputs(g,n).map(i=>n.id+':'+i.id)]:n.group?(ngById(n.group)?.outputs||[]).map(o=>n.id+':'+o.id):ngSpec(n)?.outs?ngSpec(n).outs(n).map(o=>n.id+':'+o.id):ngSpec(n)?.out?[n.id]:[];
 function ngGroupUsers(g){
   return NG.flatMap(parent=>parent.nodes.filter(n=>n.group===g.id).map(node=>({parent,node})));
 }
@@ -74,8 +74,8 @@ function ngMakeGroup(){
     if(!incoming.has(port)){
       const src=ngRefNode(g,ref);
       const p=image?{id:'layer',type:'layer'}:nodeParams(n).find(p=>p.id===key)||{...ngMNum('value',0),type:ngOutKind(g,ref).slice(6)};
-      const name=src.type==='inputs'?ngInput(g,ngRef(ref)[1])?.name:
-        p.type==='layer'?'Image':lbl('param.'+p.id);
+      const name=(ngIsIo(src)&&ngInput(g,ngRef(ref)[1])?.name)||(
+        p.type==='layer'?'Image':lbl('param.'+p.id));
       incoming.set(port,ngNewInput(child,{name:name||'Input',type:p.type,p:{...p},def:n.values[key]??p.default??null}));
     }
     map[key]=io.id+':'+incoming.get(port).id;

@@ -135,3 +135,17 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
 .ng-eye{display:grid;place-items:center;width:16px;height:16px;margin-left:auto;padding:0;border:0;background:none;color:var(--accent);cursor:pointer}
 .ng-eye svg{width:14px;height:14px}
 .ng-node.shown{border-color:var(--accent)}
+/* sections of inputs: in Properties, on a group node and in the list */
+.ng-sec{position:relative;display:flex;align-items:center;gap:var(--space-1);height:26px;padding:0 var(--space-2);color:var(--text);cursor:default}
+.ng-sec .ng-secon{margin-left:auto}
+.ng-secarrow{display:grid;place-items:center;width:14px;height:14px;padding:0;border:0;background:none;color:var(--text-muted);cursor:pointer;transform:rotate(-90deg)}
+.ng-sec.open .ng-secarrow{transform:none}
+.ng-secarrow svg{width:12px;height:12px}
+.ng-secrow{border-top:var(--hairline) solid var(--border)}
+.ng-secrow .ng-inn{color:var(--text)}
+.ng-inrow.in-sec{padding-left:var(--space-4)}
+.ng-inrow.hid .ng-inn{opacity:.5}
+.prow.ng-off{opacity:.45}
+/* the switch keeps its track in this panel too (the panel clears every button's background) */
+#nodesHost .c-switch{background:var(--surface-overlay)}
+#nodesHost .c-switch[aria-checked=true]{background:var(--accent)}
