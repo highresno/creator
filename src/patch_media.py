@@ -91,6 +91,8 @@ window.CreateAddCmds&&CreateAddCmds([
   {id:'media.details',label:'Media: Details',aliases:['media','details','info'],checked:()=>S.detail,run:()=>{S.detail=!S.detail;save();render()}},
   {id:'media.grid',label:'Media: Grid',aliases:['media','grid','thumbnails'],checked:()=>S.view==='grid',run:()=>{S.view='grid';save();render()}},
   {id:'media.list',label:'Media: List',aliases:['media','list'],checked:()=>S.view==='list',run:()=>{S.view='list';save();render()}},
+  {id:'media.save_smart_bin',label:'Media: Save smart bin',aliases:['media','smart','bin','search','filter','update'],run:()=>saveSmart()},
+  {id:'media.save_smart_bin_new',label:'Media: Save as new smart bin',aliases:['media','smart','bin','search','filter'],run:()=>saveSmart(true)},
 ]);
 """
 _js=_js.replace("'use strict';","",1)
