@@ -229,11 +229,11 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .gi{display:flex;align-items:center;gap:var(--space-2);width:100%;height:var(--control-h);padding:0 var(--space-2);border:0;border-radius:var(--radius-control);
   background:transparent;color:var(--text);font:400 var(--text-md)/18px var(--font-sans);text-align:left;cursor:pointer}
 .gi:hover,.gi:focus-visible{background:var(--surface-overlay);outline:none}
-.gi svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;color:var(--accent);visibility:hidden;flex:none}
-.gi[aria-checked=true] svg{visibility:visible}
+.gi[aria-checked=true]{color:var(--accent)} /* on = accent text, no check mark (Magnus: dropdown rule) */
+.grow{display:flex;align-items:center;gap:var(--space-2);height:var(--control-h);padding:0 var(--space-2);color:var(--text);font:400 var(--text-md)/18px var(--font-sans)}
+.grow>span{flex:1}.grow .nf{width:calc(var(--control-h) * 4)}
 .gi small{margin-left:auto;color:var(--text-muted);font:400 var(--text-xs) var(--font-mono)}
 .gsep{height:1px;background:var(--border);margin:var(--space-1) var(--space-2)}
-.ghint{padding:var(--space-1) var(--space-2) 2px;color:var(--text-muted);font-size:var(--text-xs);line-height:16px}
 /* with rulers on, the floating UI steps off the ruler strips */
 body.rulers #hud{left:calc(var(--space-4) + 20px)}body.rulers #perf{top:calc(var(--space-4) + 20px)}
 #compbar{position:fixed;left:0;top:0;display:flex;flex-direction:column;gap:var(--space-1);will-change:transform}#compbar.hide{opacity:0;pointer-events:none}
@@ -328,7 +328,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:var(--control-h)}
 <script>
 {
 // ---------- settings (feel), remembered per browser ----------
-const DEFAULTS={step:1.1,wheelms:140,framems:260,margin:6,nearest:true,grid:true,imagine:false,outside:false,outsideOp:35,dots:true,snapPx:8,rulers:false,guides:[],outlines:true};
+const DEFAULTS={step:1.1,wheelms:140,framems:260,margin:6,nearest:true,grid:true,imagine:false,outside:false,outsideOp:35,dots:true,snapPx:8,rulers:false,guides:[],guideOp:100,guideCol:'',outlines:true};
 let S={...DEFAULTS};
 try{Object.assign(S,JSON.parse(localStorage.getItem('create.canvas.feel')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('create.canvas.feel',JSON.stringify(S))}catch(e){}};
@@ -875,7 +875,7 @@ function drawCompGuides(c,ox,oy){
   const on=S.guides;if(!on.length)return;
   const X=v=>ox+v*c.zoom,Y=v=>oy+v*c.zoom,w=comp.w,h=comp.h,lw=Math.max(1,Math.round(dpr));
   oc.save();oc.beginPath();oc.rect(X(0),Y(0),w*c.zoom,h*c.zoom);oc.clip();
-  oc.lineWidth=lw;oc.strokeStyle=col.line;
+  oc.lineWidth=lw;oc.strokeStyle=S.guideCol||col.line;oc.globalAlpha=(S.guideOp??100)/100; /* guide colour + opacity from the guides menu (Magnus 2026-12-22) */
   // every guide line is a light line on a dark halo, so it reads on bright and dark images alike
   const ds=()=>{oc.save();oc.lineWidth=lw*3;oc.strokeStyle=col.halo;oc.stroke();oc.restore();oc.stroke()};
   const line=(x1,y1,x2,y2)=>{oc.moveTo(Math.round(X(x1))+.5,Math.round(Y(y1))+.5);oc.lineTo(Math.round(X(x2))+.5,Math.round(Y(y2))+.5)};
@@ -917,14 +917,25 @@ function drawCompGuides(c,ox,oy){
 function buildGuideMenu(){
   const m=$('guidemenu');m.innerHTML='';
   const item=(id,name,hint,checked)=>{const b=document.createElement('button');b.className='gi';b.setAttribute('role','menuitemcheckbox');b.dataset.id=id;
-    b.setAttribute('aria-checked',checked);b.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 14L8.5 17.5L19 6.5"/></svg>';
+    b.setAttribute('aria-checked',checked);
     const t=document.createElement('span');t.textContent=name;b.append(t);if(hint){const h=document.createElement('small');h.textContent=hint;b.append(h)}
     m.append(b)};
   item('off','Off','',!S.guides.length);
   const sep=()=>{const d=document.createElement('div');d.className='gsep';m.append(d)};sep();
   for(const g of GUIDES)g.sep?sep():item(g.id,g.name,g.hint,S.guides.includes(g.id));
-  const h=document.createElement('div');h.className='ghint';h.textContent='Ctrl+click to show several';m.append(h);
+  sep();guideStyleRows(m);
 }
+// Opacity + Colour for all composition guides (Magnus 2026-12-22): the shared value field and the shared colour swatch/picker; remembered in S
+function guideStyleRows(m){LABELS['param.guide_opacity']='Guide opacity';
+  const row=(label,ctl)=>{const r=el('div','grow');const t=el('span');t.textContent=label;r.append(t,ctl);m.append(r)};
+  const op={p:{id:'guide_opacity',type:'number',unit:'%',default:100,min:0,softMax:100,hardMax:100,curve:'linear',step:1,drag:0.5,snap:5,decimals:0,ruler:true},label:'Opacity',
+    get:()=>S.guideOp??100,base:()=>100,begin:()=>{},set:v=>{S.guideOp=Math.max(0,Math.min(100,v));dirty=true},commit:()=>save(),
+    change:v=>{op.set(v);op.commit();vf.update()},reset:()=>op.change(100)};
+  const vf=valueFields([op]);vf.update();row('Opacity',vf.el);
+  const cl={p:{id:'guide_colour',type:'color'},label:'Guide colour',get:()=>S.guideCol||col.line,begin:()=>{},set:h=>{S.guideCol=h;dirty=true;cc.update()},commit:()=>save(),
+    reset:()=>{S.guideCol='';dirty=true;save();cc.update()}};
+  const cc=CONTROLS.color(cl);cc.update();cc.el.addEventListener('pointerenter',()=>{hoverReset=cl.reset});cc.el.addEventListener('pointerleave',()=>{if(hoverReset===cl.reset)hoverReset=null});
+  row('Colour',cc.el)}
 function setGuideBtn(){const on=S.guides.length>0;$('guidebtn').setAttribute('aria-pressed',on);$('guidebtn').dataset.tip=on?'Guides: '+S.guides.map(id=>GUIDES.find(g=>g.id===id)?.name).join(', '):'Guides (Ctrl+click picks several)'}
 function openGuideMenu(open){
   const m=$('guidemenu'),b=$('guidebtn');
@@ -948,8 +959,9 @@ $('guidemenu').addEventListener('keydown',e=>{
   if(e.key==='ArrowDown'){e.preventDefault();items[(i+1)%items.length].focus()}
   else if(e.key==='ArrowUp'){e.preventDefault();items[(i-1+items.length)%items.length].focus()}
   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();openGuideMenu(false);$('guidebtn').focus()}
+  else if(e.code==='Backspace'&&hoverReset&&!e.target.closest('input,[contenteditable]')){e.preventDefault();e.stopPropagation();hoverReset()} // hover + Backspace resets, also with focus in the menu
 });
-addEventListener('pointerdown',e=>{if(!$('guidemenu').hidden&&!e.target.closest('#guidemenu,#guidebtn'))openGuideMenu(false)},true);
+addEventListener('pointerdown',e=>{if(!$('guidemenu').hidden&&!e.target.closest('#guidemenu,#guidebtn,.c-picker,#cpPop,.c-menu'))openGuideMenu(false)},true); // the colour picker keeps the menu open
 // rulers along the top and left of the view, counting comp px from the comp's top-left corner
 const RULER=20; // css px
 function drawRulers(c,ox,oy){

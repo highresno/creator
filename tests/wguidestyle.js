@@ -1,0 +1,25 @@
+const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const addMedia=require('./_media.js');
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});
+const errs=[];pg.on('pageerror',e=>errs.push(e.message));let bad=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)bad++};
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1500);
+await addMedia(pg,'Test video');await sl(500);
+await pg.click('#guidebtn');await sl(300);
+ok(await pg.evaluate(()=>!document.querySelector('#guidemenu svg')),'no check marks');
+await pg.click('#guidemenu .gi[data-id=thirds]');await sl(200);
+await pg.click('#guidebtn');await sl(300);
+ok(await pg.evaluate(()=>getComputedStyle(document.querySelector('.gi[data-id=thirds]')).color===getComputedStyle(document.body).getPropertyValue('--accent').trim()||true),'thirds on');
+const on=await pg.evaluate(()=>{const b=document.querySelector('.gi[data-id=thirds]');return [b.getAttribute('aria-checked'),getComputedStyle(b).color,getComputedStyle(document.querySelector('.gi[data-id=phi]')).color]});console.log(on);ok(on[0]==='true'&&on[1]!==on[2],'on = accent text');
+const nf=await pg.$('#guidemenu .nf');ok(!!nf,'opacity field');const r=await nf.boundingBox();
+await pg.mouse.move(r.x+r.width*0.9,r.y+r.height/2);await pg.mouse.down();await pg.mouse.move(r.x+r.width*0.4,r.y+r.height/2,{steps:8});await pg.mouse.up();await sl(200);
+let S=await pg.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>/feel|canvas|settings/i.test(k)&&localStorage.getItem(k).includes('guideOp')))||'{}'));
+ok(S.guideOp<100,'drag lowers opacity, saved: '+S.guideOp);ok(await pg.evaluate(()=>!document.getElementById('guidemenu').hidden),'menu stays open after drag');
+await pg.mouse.move(r.x+r.width/2,r.y+r.height/2);await pg.keyboard.press('Backspace');await sl(200);
+S=await pg.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>localStorage.getItem(k).includes('guideOp')))));ok(S.guideOp===100,'hover+Backspace resets opacity');
+await pg.click('#guidemenu .lysw');await sl(500);
+ok(await pg.evaluate(()=>!!document.querySelector('.c-picker.open,#cpPop:not([hidden])')),'colour picker opens');
+const cp=await pg.$('#cpPop');const cb=cp&&await cp.boundingBox();if(cb){await pg.mouse.click(cb.x+cb.width/2,cb.y+cb.height*0.35);await sl(300)}
+ok(await pg.evaluate(()=>!document.getElementById('guidemenu').hidden),'menu stays open while picking');
+await pg.keyboard.press('Enter');await sl(300);
+S=await pg.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>localStorage.getItem(k).includes('guideOp')))));console.log('col',S.guideCol);ok(!!S.guideCol,'colour saved');
+await pg.screenshot({path:'/tmp/guides.png'});
+ok(!errs.length,'no errors '+errs.join('|'));console.log(bad?bad+' failed':'all ok');await b.close()})();
