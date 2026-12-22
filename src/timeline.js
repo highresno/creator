@@ -685,7 +685,7 @@ function tlWave(L){const d=el('div','tl-wave'+(L.soundOff?' off':'')),c=el('canv
   for(let px=Math.floor(a/step)*step;px<b;px+=step){const hh=Math.max(1,amp(px/step|0)*(H-4));x.fillRect(px-a,(H-hh)/2,1,hh)}
   d.append(c);return d}
 
-// Ctrl+wheel = sideways in every panel (Magnus): panels without their own handling scroll the nearest wide box; never the browser's page zoom
+// Ctrl+wheel = sideways in every panel but the media browser, where it is the thumbnail size (Magnus): panels without their own handling scroll the nearest wide box; never the browser's page zoom
 addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.defaultPrevented||isPinch(e))return;e.preventDefault();
   for(const n of e.composedPath()){if(n instanceof Element&&n.scrollWidth>n.clientWidth+1&&/(auto|scroll)/.test(getComputedStyle(n).overflowX)){n.scrollLeft+=e.deltaY||e.deltaX;break}}},{passive:false});
 
