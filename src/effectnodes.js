@@ -293,13 +293,17 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
       d.style.width=Math.ceil(Math.max(113,...ngVisibleInputs(g,n).map(i=>measure.measureText(i.name).width+40)))+'px';
     }
     if(n.group)ngGroupRows(n,d,hd);
+    // Magnus: the main image stream is straight. The first image input sits on the header, level with the image output
+    const ngTop=(k,name)=>{const sk=ngSock('in',k,'in');if(name)sk.title=name;hd.prepend(sk)};
     if(n.type==='out'&&g.outputs){
+      const main=g.outputs.find(port=>!port.kind.startsWith('value'));
       for(const port of g.outputs){
+        if(port===main){ngTop(port.id,port.name);continue}
         const row=el('div','ng-in');
         row.append(ngSock('in',port.id,'in'+(port.kind.startsWith('value')?' val':'')),ngNameEl('output',g.id+'/'+port.id,port.name));
         d.append(row);
       }
-    }else for(const k of T2.ins){const r=el('div','ng-in');r.append(ngSock('in',k,'in'));const lb=(T2.inLabel||NODE_IN_LABEL)[k];if(lb){r.append(n.group?ngNameEl('input',n.group+'/'+k,lb):Object.assign(el('span'),{textContent:lb}))}d.append(r)}
+    }else for(const [i,k] of T2.ins.entries()){if(i===0){ngTop(k,(T2.inLabel||NODE_IN_LABEL)[k]);continue}const r=el('div','ng-in');r.append(ngSock('in',k,'in'));const lb=(T2.inLabel||NODE_IN_LABEL)[k];if(lb){r.append(n.group?ngNameEl('input',n.group+'/'+k,lb):Object.assign(el('span'),{textContent:lb}))}d.append(r)}
     for(const p of nodeParams(n)){const lr=n.vin[p.id];
       const ctx={p,label:p.ngName||lbl('param.'+p.id),get:()=>ngVal(t.e,n,p.id,g)??p.default,base:()=>p.default,
         set:v=>{if(lr)return;n.values[p.id]=v;ngFieldsRefresh(field);dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},

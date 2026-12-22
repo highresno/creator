@@ -92,7 +92,9 @@ function ngGroupRows(n,d,hd){
   count.onpointerdown=e=>e.stopPropagation();
   count.onclick=()=>ngSingleUser(n);
   hd.append(count);
+  const main=child.outputs.find(port=>!port.kind.startsWith('value')); // the main image output sits on the header (straight stream)
   for(const port of child.outputs){
+    if(port===main){const sk=ngSock('out',port.id,'out');sk.title=port.name;hd.append(sk);continue}
     const row=el('div','ng-in ng-io');
     row.append(ngNameEl('output',child.id+'/'+port.id,port.name),ngSock('out',port.id,'out'+(port.kind.startsWith('value')?' val':'')));
     d.append(row);
