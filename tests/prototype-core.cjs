@@ -40,6 +40,7 @@ function editor(saved, graphs = []) {
   run(scripts.find(script=>script.startsWith('// ---------- ONE undo history')));
   context.undo=context.AppHistory.done;context.redo=context.AppHistory.undone;
   run(section('function stepPush(','function stepRun('));
+  run(section('const BLENDS=[','// blendOver:'));
   run(section('const LABELS={','const baseOf='));
   run(section('function sourceTime(', 'function copyVideo('));
   run(section('function layerClone(', 'function layersSplit('));
