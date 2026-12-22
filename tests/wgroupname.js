@@ -28,4 +28,4 @@ run('groups',async({pg,sl,add,ok,ren,back})=>{await add(pg,'Overlay');const b=aw
   const lk=node.nth(0).locator('.ng-lock .plabel [data-rn]');await ren('linked value',lk,'Amount X');await back('linked value',lk,'Radius');
   await node.nth(0).locator('.ng-nm').click({button:'right'});await sl(200);await pg.locator('.menu .ml',{hasText:'Rename'}).click();await sl(300);ok('menu Rename',await pg.locator('.c-rename').count()===1);await pg.keyboard.type('Menu name');await pg.keyboard.press('Enter');await sl(300);ok('menu renamed',(await names())[1]==='Menu name',await names());
   await node.nth(0).locator('.ng-nm').click();await cmd('rename group',v.x+30,v.y+v.height-30);ok('command Rename group',await pg.locator('.c-rename').count()===1);await pg.keyboard.press('Escape');
-  await node.nth(0).locator('.ngusers').click();await sl(400);ok('user count still makes it single user',new Set(await names()).size===2,await names())});
+  await node.nth(0).locator('.ng-count').click();await sl(400);ok('user count still makes it single user',new Set(await names()).size===2,await names())});

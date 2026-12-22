@@ -106,6 +106,11 @@ Test: `tests/wtlsearch.js`.
 - Key group `'ng.<graph>.<node>.<pid>'`. `kOwn(layer, group)` gives who holds the keys: the layer, or the graph's key holder (`ngKeyHolder`, stands in for a layer: `uid`, `keys`). `keyAt`, `animated`, `setKey`, `delKey`, `keyGroup`, `clearKeys`, `kid` all go through it. New code that reads `L.keys[g]` must too.
 - Rows: `ngKeyRows(effect)` under every layer using the graph, with the mark `ngKeyMark`. They do not move with a clip.
 
+### Counts and toggles
+
+- How many places use a graph = `ngCountEl(n, run)`, one round badge in the list, the picker and on group nodes. Never put a count or a source as text beside a name: `ngSearchMenu` rows take `count` and `note`.
+- A toggle on several nodes goes through `ngToggle` and gives all of them the same state (on for all if one is off).
+
 ### In and out of groups, library (src/nodegroupedit.js, test: `tests/wnodegroupedit.js`)
 
 - A node's `group` can also be a whole Effect Nodes (no `outputs`). Its layer picture is then the image input `src`, its result the output `in`. Always read a group's outputs with `ngOutsOf(graph)`.

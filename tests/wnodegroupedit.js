@@ -68,7 +68,7 @@ await pg.mouse.move(v.x+v.width/2,v.y+60);await pg.keyboard.press('Shift+A');awa
 ok('added from the library',await E(()=>[NG.map(g=>g.name),ngLibraryRest().map(e=>e.name)]),[['Effect Nodes 1','Glow set'],['Look']]);
 await pg.keyboard.press('Control+z');await sl(250);ok('undo takes it out',await E(()=>NG.map(g=>g.name)),['Effect Nodes 1']);
 await pg.locator('.ng-head .ngsel svg').first().click();await sl(250);await pg.screenshot({path:'/tmp/g4.png'});
-ok('the picker lists it',await pg.$$eval('.ngdrop .ngl > *',x=>x.map(n=>n.textContent.trim()).filter(t=>/Library/.test(t)).map(t=>t.split(' ')[0])),['Glow','Look']);
+ok('the picker lists it',await pg.$$eval('.ngdrop .ngl > *',x=>x.filter(n=>n.querySelector('.ng-note')).map(n=>n.firstChild.textContent)),['Glow set','Look']);
 await pg.locator('.ngdrop .ngl > *',{hasText:'Look'}).first().click();await sl(300);ok('and a pick uses it',await E(()=>ngTarget().g.name),'Look');
 }
 ok('page errors',errs,[]);console.log(bad?bad+' failed':'all good');await b.close();process.exit(bad?1:0)})();

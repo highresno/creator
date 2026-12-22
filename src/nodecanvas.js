@@ -182,18 +182,16 @@ function ngInputView(graph,input,x,y){
   ngSel=new Set([node.id]);
   return node;
 }
+var ngTidyInputs=node=>!!(node.compact||node.onlyInput); // an Inputs node that does not show every input
+function ngTidyInputsSet(node,on){if(on)node.compact=true;else{delete node.compact;delete node.onlyInput}}
 function ngInputMenu(node){
-  const compact=!!node.compact;
   return [
     {label:'Duplicate Inputs',action:()=>ngEdit('duplicate inputs',graph=>{
       const copy=ngInputView(graph,null,node.x+ngWOf(node)+48,node.y);
       if(node.onlyInput)copy.onlyInput=node.onlyInput;
     })},
-    {label:compact||node.onlyInput?'Show all inputs':'Hide unused inputs',
-      action:()=>ngEdit('change visible inputs',()=>{
-        if(compact||node.onlyInput){delete node.compact;delete node.onlyInput}
-        else node.compact=true;
-      })}
+    {label:ngTidyInputs(node)?'Show all inputs':'Hide unused inputs',
+      action:()=>ngEdit('change visible inputs',()=>ngTidyInputsSet(node,!ngTidyInputs(node)))}
   ];
 }
 

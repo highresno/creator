@@ -44,7 +44,7 @@ await pg.mouse.dblclick(...await empty());await sl(300);
 ok('double-click on empty space leaves',await E(()=>ngPath.length),0);
 const gid=await E(()=>ngTarget().g.nodes.find(n=>n.group).id);
 await E(()=>ngFrame());await sl(200);
-ok('no user count with one user',await E(id=>!!ngEl({id}).querySelector('.ngusers'),gid),false);
+ok('no user count with one user',await E(id=>!!ngEl({id}).querySelector('.ng-count'),gid),false);
 await E(id=>{ngSel=new Set([id]);ngDraw(true)},gid);await key('NumpadDivide');ok('solo on a group keeps the group on',await sum()===full,true);await key('NumpadDivide');
 const hd=await E(id=>{const r=ngEl({id}).querySelector('.ng-hd').getBoundingClientRect();return [r.right-10,r.top+r.height/2]},gid);
 await pg.mouse.dblclick(...hd);await sl(300);ok('double-click on a group enters',await E(()=>ngPath.length),1);
@@ -54,7 +54,7 @@ await E(id=>{ngSel=new Set([id]);ngDraw(true)},gid);
 const n0=await count();await key('Shift+D');await pg.keyboard.press('Escape');await sl(200);ok('Shift+D then Esc = nothing',await count(),n0);
 await key('Shift+D');await pg.mouse.down();await pg.mouse.up();await sl(300);
 ok('Shift+D shares the group',await E(()=>{const g=ngTarget().g.nodes.filter(n=>n.group);return [g.length,new Set(g.map(n=>n.group)).size,NG.filter(x=>x.outputs).length]}),[2,1,1]);
-ok('user count with two users',await E(id=>ngEl({id}).querySelector('.ngusers')?.textContent,gid),'2');
+ok('user count with two users',await E(id=>ngEl({id}).querySelector('.ng-count')?.textContent,gid),'2');
 await key('Control+z');ok('undo duplicate',await count(),n0);
 // copy between graphs
 await E(id=>{ngEnter(ngNode(ngTarget().g,id));const n=ngTarget().g.nodes;ngSel=new Set(n.filter(x=>x.type!=='out').map(x=>x.id));ngDraw(true)},gid);
@@ -66,6 +66,13 @@ await E(()=>{ngSel=new Set([ngTarget().g.nodes.find(n=>n.type==='gaussian_blur')
 const h=()=>E(()=>ngEl(ngTarget().g.nodes.find(n=>n.type==='gaussian_blur')).offsetHeight),h0=await h();
 await key('h');const h1=await h();await pg.screenshot({path:'/tmp/wnodeedit.png'});await key('h');ok('H folds and unfolds',[h1<50,await h()],[true,h0]);
 await key('Control+h');const h2=await h();await key('Control+h');ok('Ctrl+H hides unused sockets',[h2<h0,await h()],[true,h0]);
+// several nodes: the same state for all, also when they start different
+await E(()=>ngEdit('mixed',g=>{const io=g.nodes.find(ngIsIo),view=ngInputView(g,null,io.x,io.y+200),blur=g.nodes.find(n=>n.type==='gaussian_blur');io.compact=true;blur.fold=true;ngSel=new Set([io.id,view.id,blur.id])}));
+const all3=()=>E(()=>ngPicked(ngTarget().g).map(n=>[ngIsIo(n)?ngTidyInputs(n):!!n.tidy,!!n.fold,!!n.muted].map(Number).join('')));
+await key('Control+h');ok('Ctrl+H hides on all',(await all3()).map(x=>x[0]),['1','1','1']);await key('Control+h');ok('and shows on all',(await all3()).map(x=>x[0]),['0','0','0']);
+await key('h');ok('H folds all',(await all3()).map(x=>x[1]),['1','1','1']);await key('h');ok('and unfolds all',(await all3()).map(x=>x[1]),['0','0','0']);
+for(let i=0;i<5;i++)await key('Control+z');
+await E(()=>{ngSel=new Set([ngTarget().g.nodes.find(n=>n.type==='gaussian_blur').id]);ngDraw(true)});
 // frame, ungroup, swap, cut, select all
 await key('Control+j');ok('Ctrl+J = frame',(await types()).includes('frame'),true);
 await key('Control+z');

@@ -24,6 +24,6 @@ await pg.screenshot({path:'/tmp/t/en.png'});
 p=await bar('Square');await pg.mouse.click(p[0],p[1]);await sl(400);await add('effect nodes',600,300);
 await pg.click('.ngsel');await sl(300);console.log('drop',await pg.evaluate(()=>[...document.querySelectorAll('.ngdrop .mi')].map(x=>x.textContent).join('|')));
 await pg.evaluate(()=>{const m=[...document.querySelectorAll('.ngdrop .mi')].find(x=>x.textContent.startsWith('Nodes 1'));m.click()});await sl(400);
-console.log('users chip',await pg.evaluate(()=>document.querySelector('.ngusers')&&document.querySelector('.ngusers').textContent),'props rows',await pg.evaluate(()=>[...document.querySelectorAll('.pldet .prow .plabel')].map(x=>x.textContent).join('|')));
+console.log('users chip',await pg.evaluate(()=>document.querySelector('.ng-count')&&document.querySelector('.ng-count').textContent),'props rows',await pg.evaluate(()=>[...document.querySelectorAll('.pldet .prow .plabel')].map(x=>x.textContent).join('|')));
 await pg.screenshot({path:'/tmp/t/en2.png'});
 console.log(errs.join('\n')||'no errors');await b.close()})();

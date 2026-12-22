@@ -494,9 +494,9 @@ test('body overlap inserts on the selected branch only and previews downstream s
     results.find(x=>x.name==='Radius').run();fire('pointerdown')`);
   assert.equal(run('graph.inputs.length'),2);
   assert.equal(run('ngRef(ngNode(graph,inserted.id).vin.radius)[1]'),'i1');
-  run('ngToggleSockets()');
+  run('ngTidyInputsSet(graph.nodes.at(-1),!ngTidyInputs(graph.nodes.at(-1)))');
   assert.equal(run('ngVisibleInputs(graph,graph.nodes.at(-1)).length'),2);
-  run('ngToggleSockets()');
+  run('ngTidyInputsSet(graph.nodes.at(-1),!ngTidyInputs(graph.nodes.at(-1)))');
   assert.equal(run('ngVisibleInputs(graph,graph.nodes.at(-1)).length'),1);
 });
 
