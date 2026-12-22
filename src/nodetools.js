@@ -232,9 +232,20 @@ function ngCutLine(ev,g,mode){ev.preventDefault();ev.stopPropagation();ngEatMenu
 ngHost.addEventListener('contextmenu',ev=>{if(ngEatMenu){ev.preventDefault();ev.stopPropagation()}},true); // no menu after a knife / reroute line
 // ---------- the graph picker at the top of the Nodes panel (Magnus: like Blender's data block, also with no layer) ----------
 var ngHead=el('div','ng-head'),ngHeadSig='';document.getElementById('hold').append(ngHead);
-function ngHeadPick(g){ngPath=[];const t=ngTarget();if(!t&&sel)return ngNewOnLayers(g);if(ngPin)ngPin=g.id;else if(t&&t.e)pChange('use Effect Nodes',()=>{t.e.values.graph=g.id},true);ngCur=g.id;ngHeadSig='';ngDraw(true);panelBuild()}
-// New Effect Nodes (Magnus): the new graph goes on every selected layer as an Effect Nodes effect (one undo step); no layer = just the graph
-function ngNewOnLayers(g=ngNew()){ngPath=[];const ls=(selSet&&selSet.size?[...selSet]:sel?[sel]:[]).filter(L=>L&&Array.isArray(L.effects));
+function ngHeadPick(g){
+  ngPath=[];
+  const e=ngSelectedEffect();
+  if(ngPin)ngPin=g.id;
+  else if(e)pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);
+  else if(sel)return ngNewOnLayers(g);
+  ngCur=g.id;ngHeadSig='';ngDraw(true);panelBuild();
+}
+// Fill a pending effect before appending another effect to the layer stack.
+function ngNewOnLayers(g=ngNew()){
+  const pending=ngSelectedEffect();
+  if(!ngPin&&pending&&!ngOf(pending))return ngHeadPick(g);
+  ngPath=[];
+  const ls=(selSet&&selSet.size?[...selSet]:sel?[sel]:[]).filter(L=>L&&Array.isArray(L.effects));
   if(ls.length){const mods=[];let mine=null;for(const L of ls){const from={fx:JSON.stringify(L.effects)},inst=newInstance('effect_nodes');inst.values.graph=g.id;L.effects=[...L.effects,inst];mods.push({L,from,to:{fx:JSON.stringify(L.effects)}});if(L===sel)mine=inst}
     pushMulti(mods,'new Effect Nodes');if(mine){P.selected=mine.uid;sel.fxExp=mine.uid}dirty=true;panelBuild();if(typeof tlRender==='function')tlRender(true)}
   if(ngPin)ngPin=g.id;ngCur=g.id;ngHeadSig='';ngDraw(true)}

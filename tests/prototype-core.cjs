@@ -370,3 +370,38 @@ test('node palette inserts on one chosen wire and reuses an existing value input
   run('ngToggleSockets()');
   assert.equal(run('ngVisibleInputs(graph,graph.nodes.at(-1)).length'),1);
 });
+
+function attachmentEditor(){
+  const {run,context}=nodeEditor();
+  Object.assign(context,{P:{selected:'second'},ngPin:null,ngPath:[],ngDraw:()=>{},
+    ngHeadSig:'',ngCur:null,pChange:(_,fn)=>fn()});
+  run(section('var ngById=', 'var ngNode='));
+  run(section('function ngNew(name)', '// older graphs:'));
+  run(section('function ngIsRoot(', '// ---------- the graph picker'));
+  run(section('function ngSelectedEffect(', 'function ngShow('));
+  run(section('function ngHeadPick(', 'function ngPinToggle('));
+  run(`const first={uid:'first',effect:'effect_nodes',values:{}};
+    const second={uid:'second',effect:'effect_nodes',values:{}};
+    sel={effects:[first,second]};P.selected=second.uid;`);
+  return run;
+}
+
+test('only the first Effect Nodes attachment creates a root, ignoring nested groups',()=>{
+  const run=attachmentEditor();
+  run("NG.push({id:'nested',outputs:[]});ngAttach(first);ngAttach(second)");
+  assert.equal(run('NG.filter(ngIsRoot).length'),1);
+  assert.equal(run('ngOf(first)===NG[1]'),true);
+  assert.equal(run('ngRootTarget()'),null);
+  run('ngHeadPick(NG[1])');
+  assert.equal(run('ngOf(first)===ngOf(second)'),true);
+  assert.equal(run('sel.effects.length'),2);
+  assert.equal(run('NG.length'),2);
+});
+
+test('explicit New fills the selected pending effect without duplicating it',()=>{
+  const run=attachmentEditor();
+  run('ngAttach(first);ngAttach(second);ngNewOnLayers()');
+  assert.equal(run('NG.length'),2);
+  assert.equal(run('sel.effects.length'),2);
+  assert.equal(run('ngOf(first)===NG[0]&&ngOf(second)===NG[1]'),true);
+});
