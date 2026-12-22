@@ -1,5 +1,5 @@
 /* timeline editor */
-#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:2px;--tl-sel-head:28%;--tl-clip-fill:28%;--tl-sel-label:72%;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:45%;--tl-val-w:var(--val-w);--tl-val-min:44px;--tl-label-min:40px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
+#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:2px;--tl-sel-head:28%;--tl-clip-fill:28%;--tl-sel-label:72%;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:45%;--tl-val-w:var(--val-w);--tl-val-rest:204px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
 .tl{display:flex;flex-direction:column}
 /* mode corners: bottom-right of the panel the mode belongs to (Magnus 2026-12-21) */
 .modes{position:absolute;right:var(--space-3);bottom:var(--space-3);z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);pointer-events:none}
@@ -183,12 +183,12 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 /* keyframe rows: the track colour, faded (Magnus) */
 .tl-name.sub.tc,.tl-row.sub.tc{background:color-mix(in srgb,var(--tc) var(--track-color-sub-fill),var(--surface))}
 /* value fields on a keyframe row: compact Blender fields, mono, right-aligned */
-.tl-pc .nf.tl-val{height:calc(var(--tl-sub) - 4px);width:var(--tl-val-w);min-width:var(--tl-val-min);flex:0 1 auto;overflow:hidden;display:flex;align-items:center;justify-content:flex-end;gap:2px;padding:0 var(--space-1);box-sizing:border-box;font:var(--num-font);font-size:var(--text-xs);color:var(--text);background:var(--surface-raised)}
+.tl-pc .nf.tl-val{height:calc(var(--tl-sub) - 4px);width:max(var(--tl-val-ch,0) * 1ch + var(--space-1) * 2,clamp(0px,(var(--tl-name-w) - var(--tl-val-rest)) / 2,var(--tl-val-w)));min-width:0;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:flex-end;gap:2px;padding:0 var(--space-1);box-sizing:border-box;font:var(--num-font);font-size:var(--text-xs);color:var(--text);background:var(--surface-raised)}
 .tl-pc .nf.tl-val .unit{font-size:var(--text-xs)}
 .tl-pc .nf.tl-val input{position:absolute;inset:0;width:100%;box-sizing:border-box;border:0;outline:0;background:transparent;color:var(--text);font:inherit;text-align:right;padding:0 var(--space-1)}
 .tl-pc .nf.tl-val.k{background-color:color-mix(in srgb,var(--key) var(--key-fill),var(--surface-raised))} /* on a key: yellow like Properties */
 .tl-pc .nf.tl-val.drag .val{color:var(--accent)}
-.tl-pc>span{min-width:var(--tl-label-min)}
+.tl-pc{justify-content:flex-end} /* the name gives way before the boxes leave their columns */
 .tl-pc .tl-nav{flex:none}
 /* clip mode button (left of Auto keying) */
 .tl-solov,.tl-solo{width:var(--control-h-sm);height:var(--control-h-sm);display:grid;place-items:center;border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-muted);cursor:pointer}
@@ -249,7 +249,8 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-bar .tl-bn [data-rn]{pointer-events:auto} /* the clip's name takes a double-click (rename), the rest of the label does not */
 
 /* one value component (valueFields): a pair in a timeline row is two boxes with the link button between them */
-.tl-pc .pair{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0}
+.tl-pc .pair{display:flex;align-items:center;gap:2px;flex:none} /* every box has the same width (tlFitVals), so the columns line up in every row */
+.tl-pc .pair:not(.linked){gap:var(--tl-sub)} /* the link icon's column stays, empty */
 .tl-pc .pair .slink{width:calc(var(--tl-sub) - 4px);height:calc(var(--tl-sub) - 4px)}
 .tl-pc .pair .slink .i{width:var(--tl-btn-icon);height:var(--tl-btn-icon)}
 .tl-pc .tl-sw-gap{width:var(--tl-btn);flex:none}
