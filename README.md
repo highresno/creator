@@ -88,6 +88,11 @@ range and it gets the right control in every panel.
 - A slider shows the truth: straight from `min` to `hardMax`, halfway is the middle value. No curves, no softer max on the ruler.
 - `hardMax` is where the value stops having an effect in the renderer. Min / Max of an input cannot go past what it drives (`ngInputLimit`).
 - Timeline rows are always number fields (`field:true`). Test: `tests/wslider.js`.
+- Value columns: rows line up at any width. The first box, the link icon and the second box each have their own column, shared by every row of
+  the block; no link = that column stays empty; a single number box sits in the second box's column. Too narrow: the boxes get narrower
+  together, then the name gets "…", never a digit. The rule is `:has(>.prow>.pair)` in canvas.html, so rows must be direct children of their
+  block; a new kind of block says how much room it has with `--val-room` or is inside a size container. The timeline's rows have no shared
+  parent: there `tlFitVals` gives every box one width. Test: `tests/wvalcols.js`.
 
 ## Searching: one matcher (rule for every agent, src/match.js)
 - Every search field and searchable dropdown matches through `SearchMatch`: `list(text, items, nameOf, aliasesOf)` for a dropdown (best first,
