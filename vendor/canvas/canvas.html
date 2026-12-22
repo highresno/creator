@@ -1325,6 +1325,7 @@ const LABELS={
   'cmd.file.import':'Import…','cmd.app.settings':'Settings…','cmd.edit.deselect':'Select none','cmd.edit.undo':'Undo','cmd.edit.redo':'Redo','cmd.layer.remove_all_effects':'Remove all effects',
 };
 const lbl=k=>LABELS[k]??k;
+const enumName=(p,v)=>p.names?p.names[v]??p.names[p.options[0]]:lbl(`enum.${p.id}.${v}`); // names = a dropdown with names of its own (Menu Switch)
 
 /* 2. REGISTRY: effects are data. Each param type has ONE control. */
 const SHELL_PARAMS=[ // every effect gets these from the shared effect shell (Magnus: master Mix + blend mode on every effect; Blend mode above Mix, like Blend above Opacity)
@@ -1394,7 +1395,7 @@ const toNorm=(v,p)=>(v-p.min)/(p.hardMax-p.min);
 const fmtNum=(v,p)=>{const r=+v.toFixed(p.decimals);return Number.isInteger(r)?String(r):r.toFixed(p.decimals)};
 const fmtValue=(effect,pid,v)=>{const p=pdef(effect,pid);if(!p)return String(v);
   if(p.type==='number')return fmtNum(v,p)+(p.unit?' '+p.unit:'');
-  if(p.type==='enum')return lbl(`enum.${p.id}.${v}`);
+  if(p.type==='enum')return enumName(p,v);
   return lbl(v?'bool.on':'bool.off')};
 const describe=(effect,values)=>Object.entries(values).map(([k,v])=>`${lbl('param.'+k)} ${fmtValue(effect,k,v)}`).join(' · ');
 function calc(src){ // tiny calculator for typed values (20*2, +5, (10+2)/3)
@@ -1536,7 +1537,7 @@ function runEffects(L,zoom){
   gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   let cur=target('a',w,h),alt='b';
   pass('decode',cur,{u_t:L.tex,...cpUni(L),u_rect:FXR.rect});
-  FXR.host=L;for(const [i,e] of list.entries()){FXR.root=[w,h,GW,GH,gx,gy,L.srcVer,...parts.slice(0,i)].join('|');const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
+  FXR.host=L;FXR.list=list;for(const [i,e] of list.entries()){FXR.root=[w,h,GW,GH,gx,gy,L.srcVer,...parts.slice(0,i)].join('|');const out=RENDERERS[e.effect](cur,e,w,h,alt,w/GW);if(out!==cur){cur=out;alt=alt==='a'?'b':'a'}}
   if(!L.fxBuf||L.fxBuf.w!==w||L.fxBuf.h!==h){freeTarget(L.fxBuf);L.fxBuf=makeTarget(w,h,false,true)}
   pass('finish',L.fxBuf,{u_t:cur.tex});
   gl.bindTexture(gl.TEXTURE_2D,L.fxBuf.tex);gl.generateMipmap(gl.TEXTURE_2D);
@@ -1597,10 +1598,10 @@ const CONTROLS={
   enum(ctx){
     const p=ctx.p,b=el('button',p.options.every(o=>isFinite(o))?'dd num':'dd'); /* numbers (frame rate) sit right like every other number */b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-label',lbl('param.'+p.id));
     b.innerHTML=`<span></span>${ICON.chev}`;
-    const update=()=>{b.firstChild.textContent=lbl(`enum.${p.id}.${ctx.get()}`)};
+    const update=()=>{b.firstChild.textContent=enumName(p,ctx.get())};
     b.addEventListener('click',()=>{
       const r=b.getBoundingClientRect(),v0=ctx.get();
-      openMenu(r.left,r.bottom+4,p.options.map(o=>({label:lbl(`enum.${p.id}.${o}`),checked:o===v0,
+      openMenu(r.left,r.bottom+4,p.options.map(o=>({label:enumName(p,o),checked:o===v0,
         hover:()=>ctx.set(o),action:()=>{ctx.set(v0);ctx.change(o)}})),
         {minWidth:r.width,values:true,num:p.options.every(o=>isFinite(o)),onLeave:()=>ctx.set(v0),onClose:chosen=>{if(!chosen)ctx.set(v0)}});
     });

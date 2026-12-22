@@ -37,7 +37,7 @@ function ngAddSearch(event,context){
     const icon=spec.icon||'effect.'+type;
     const ports=child?ngOutsOf(child):(spec.outs?spec.outs(sample).map(o=>({...o,kind:spec.kind(g,sample,o.id)})):[{id:'out',kind:type==='reroute'?'any':type==='in'?'image':spec.kind?.(g,sample,'out')||'image'}]);
     const inputs=[...spec.ins.map(id=>({id,kind:'image',label:spec.inLabel?.[id]||NODE_IN_LABEL[id]})),
-      ...nodeParams(sample).filter(p=>!['curves','ramp'].includes(p.type)).map(p=>({id:p.id,kind:'value:'+p.type,label:p.ngName||lbl('param.'+p.id)}))];
+      ...nodeParams(sample).map(p=>({id:p.id,kind:'value:'+p.type,label:p.ngName||lbl('param.'+p.id)}))];
     if(type==='reroute')inputs[0].kind='any';
     const sinks=from?inputs.filter(i=>ngKindFit(source,i.kind)):[null];
     const outs=wanted?ports.filter(p=>ngKindFit(p.kind,wanted)):[null];
