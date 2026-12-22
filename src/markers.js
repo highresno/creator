@@ -52,6 +52,7 @@ function mkMove(opt){const ps=mkPicked().filter(p=>mkCanEdit(p.o));if(!ps.length
     if(e.ctrlKey){const s=tlBestSnap(refs.map(r=>r+df),targets);if(s){df+=s.d;tlSnapShow(s.at)}else tlSnapShow(null)}else tlSnapShow(null);apply()};
   const end=ok=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);removeEventListener('pointerdown',pd,true);
     document.body.classList.remove('tl-drag');tlSnapShow(null);opCancel=null;mkBusy=null;
+    if(moved)mkTap={k:'',t:0}; // a press that moved a marker never starts a double-click
     if(!ok||!df){for(const [o,a] of from)o.markers=a;dirty=true;tlRender(true);return}
     const ch=new Map();for(const o of from.keys())ch.set(o,o.markers);for(const [o,a] of from)o.markers=a;mkCommit(ch,ps.length>1?'move markers':'move marker')};
   const up=()=>{if(opt.drag)end(true)},pd=e=>{if(!opt.drag&&e.button===0){e.preventDefault();e.stopPropagation();end(true)}};
@@ -89,7 +90,7 @@ function mkRange(p){if(!p||!p.m.d)return;const a=mkAbs(p.o,p.m),from={rs:comp.rs
 function mkMenu(o,m,x,y){const k=mkKey(o,m);if(!mkSel.has(k)){mkSel=new Set([k]);mkDraw(true)}const ps=mkPicked(),one=ps.length===1;
   openMenu(x,y,[{label:'Rename…',kbd:'F2',disabled:!one,action:()=>mkRename(k)},{label:'Colour…',action:()=>mkColorMenu(ps,x,y)},{label:'Go to marker',action:()=>mkGo(o,m)},
     {label:'Set Start/End from marker',disabled:!(one&&m.d),action:()=>mkRange({o,m})},{label:'Remove length',disabled:!ps.some(p=>p.m.d),action:()=>mkSetField(ps,x=>(x.d=0,x),'marker length')},'sep',
-    {label:ps.length>1?'Delete markers':'Delete marker',kbd:'X',action:()=>mkDelete()},{label:o===comp?'Delete all comp markers':'Delete all markers on this clip',action:()=>mkDeleteAll(o)}])}
+    {label:ps.length>1?'Delete markers':'Delete marker',kbd:'X',action:()=>mkDelete()},{label:o===comp?'Delete all comp markers':'Delete all markers on this layer',action:()=>mkDeleteAll(o)}])}
 // ---------- drawing: comp markers in the ruler + a line through the tracks, layer markers on their clips ----------
 const mkHost=()=>document.getElementById('timelineHost');
 let mkLane=null,mkLines=null,mkSig='';
@@ -113,12 +114,16 @@ function mkDraw(force){const h=mkHost();if(!h||!h.isConnected||!comp)return;cons
 addEventListener('pointerdown',e=>{if(e.button!==0||mkBusy)return;const h=mkHost();if(!h||!e.target.closest||!e.target.closest('#timelineHost'))return;
   const d=e.target.closest('.mk');if(!d){if(mkSel.size){mkSel.clear();mkDraw(true)}return}
   e.preventDefault();e.stopPropagation();const k=d.dataset.k,p=mkFind(k);if(!p)return;
+  if(e.target.closest('.mk-e')){mkSel=new Set([k]);mkTap={k:'',t:0};mkLength(p.o,p.m,e);return} // the length handle never counts as a double-click
   const now=performance.now(),dbl=mkTap.k===k&&now-mkTap.t<400;mkTap={k,t:now};
   if(dbl){mkTap={k:'',t:0};mkGo(p.o,p.m);return}
-  if(e.target.closest('.mk-e')){mkSel=new Set([k]);mkLength(p.o,p.m,e);return}
   const add=e.shiftKey||e.ctrlKey||e.metaKey;if(add){mkSel.has(k)?mkSel.delete(k):mkSel.add(k);mkDraw(true);if(!mkSel.has(k))return}else if(!mkSel.has(k))mkSel=new Set([k]);
   tlKsel.clear();mkDraw(true);mkMove({drag:true,x0:e.clientX})},true);
-addEventListener('contextmenu',e=>{const d=e.target.closest&&e.target.closest('#timelineHost .mk');if(d){const p=mkFind(d.dataset.k);e.preventDefault();e.stopPropagation();if(p)mkMenu(p.o,p.m,e.clientX,e.clientY);return}
+// right-click a marker = the ONE marker menu, comp or layer alike (Magnus 2026-12-22). Capture phase: a layer marker sits on
+// its clip, and the clip's own menu (tlHost) must never take the press first.
+addEventListener('contextmenu',e=>{const d=e.target.closest&&e.target.closest('#timelineHost div.mk');if(!d)return;const p=mkFind(d.dataset.k);
+  e.preventDefault();e.stopPropagation();if(p)mkMenu(p.o,p.m,e.clientX,e.clientY)},true);
+addEventListener('contextmenu',e=>{
   const hd=e.target.closest&&e.target.closest('#timelineHost .tl-head');if(!hd||!comp||e.target.closest('.tl-tc'))return;e.preventDefault();e.stopPropagation();
   const r=hd.querySelector('.tl-ruler').getBoundingClientRect(),f=Math.max(0,Math.round(px2f(e.clientX-r.left)));
   openMenu(e.clientX,e.clientY,[{label:'Add marker here',action:()=>{const old=T;T=f;mkAddComp();T=old;tlRender(true)}},{label:'Go to marker…',action:()=>mkGotoMenu(e.clientX,e.clientY)},'sep',
