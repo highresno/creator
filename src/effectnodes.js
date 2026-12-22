@@ -132,13 +132,20 @@ function ngPickerEl(o){const row=el('div','ngpick'),g=o.g();
   if(g)ib('nodes.duplicate_graph','Duplicate Effect Nodes',()=>o.pick(ngClone(g)));
   if(o.pin)ib('nodes.pin',ngPin?'Unpin':'Pin these Effect Nodes',o.pin,!!ngPin);
   return row}
-// names in Effect Nodes: the graph, its inputs and its frames (rename.js). Undo = the graph's own history
+// names in Effect Nodes: a graph or group, its inputs, outputs and frames (rename.js). Undo = the history of the graph the panel shows.
+// A group renamed from outside is another graph, so that step holds only the name: undo must not take back edits made inside it.
 var ngDropClose=()=>{closeMenu();document.querySelectorAll('.ngdrop').forEach(x=>x.remove())};
-function ngRenamed(g,label,fn){const before=JSON.stringify(g);fn();ngRecord(g,before,label);ngHeadSig='';dirty=true;ngDraw(true);panelBuild();tlRender(true)}
-InlineName.kind('graph',{obj:id=>ngById(id),get:id=>ngById(id)?.name??null,set:(id,v)=>{const g=ngById(id);if(g)ngRenamed(g,'rename Effect Nodes',()=>{g.name=v})},start:()=>ngDropClose()}); // the first press opened the list
-var ngNamed=(id,list)=>{const [gid,x]=id.split('/'),g=ngById(gid);return {g,x:g&&g[list].find(o=>o.id===x)}};
-InlineName.kind('input',{obj:id=>ngNamed(id,'inputs').x,get:id=>ngNamed(id,'inputs').x?.name??null,set:(id,v)=>{const {g,x}=ngNamed(id,'inputs');if(x)ngRenamed(g,'rename input',()=>{x.name=v})}});
-InlineName.kind('frame',{orig:()=>'Frame',get:id=>{const {x}=ngNamed(id,'nodes');return x?x.label||'Frame':null},set:(id,v)=>{const {g,x}=ngNamed(id,'nodes');if(x)ngRenamed(g,'rename frame',()=>{x.label=v})}});
+function ngRenamed(g,label,o,v,key='name'){const shown=ngTarget()?.g;
+  if(!shown||shown===g){const before=JSON.stringify(g);o[key]=v;ngRecord(g,before,label)}
+  else{const list=['inputs','outputs','nodes'].find(k=>g[k]?.includes(o));
+    ngUndo.push({id:shown.id,label,name:{g:g.id,list,x:o.id,key,v:o[key]}});ngRedo=ngRedo.filter(entry=>entry.id!==shown.id);o[key]=v}
+  ngHeadSig='';dirty=true;ngDraw(true);panelBuild();tlRender(true)}
+InlineName.kind('graph',{obj:id=>ngById(id),get:id=>ngById(id)?.name??null,set:(id,v)=>{const g=ngById(id);if(g)ngRenamed(g,g.outputs?'rename group':'rename Effect Nodes',g,v)},start:()=>ngDropClose()}); // the first press opened the list
+var ngNamed=(id,list)=>{const [gid,x]=id.split('/'),g=ngById(gid);return {g,x:g&&g[list]?.find(o=>o.id===x)}};
+InlineName.kind('input',{obj:id=>ngNamed(id,'inputs').x,get:id=>ngNamed(id,'inputs').x?.name??null,set:(id,v)=>{const {g,x}=ngNamed(id,'inputs');if(x)ngRenamed(g,'rename input',x,v)}});
+InlineName.kind('output',{obj:id=>ngNamed(id,'outputs').x,get:id=>ngNamed(id,'outputs').x?.name??null,set:(id,v)=>{const {g,x}=ngNamed(id,'outputs');if(x)ngRenamed(g,'rename output',x,v)}});
+var ngNameEl=(type,id,text)=>{const s=el('span');s.textContent=text;return InlineName.mark(s,type,id)};
+InlineName.kind('frame',{orig:()=>'Frame',get:id=>{const {x}=ngNamed(id,'nodes');return x?x.label||'Frame':null},set:(id,v)=>{const {g,x}=ngNamed(id,'nodes');if(x)ngRenamed(g,'rename frame',x,v,'label')}});
 function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);ngShow()},
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it
@@ -156,7 +163,7 @@ function ngDeleteGraph(g){
   for(const {L,e} of users)L.effects=L.effects.filter(x=>x!==e);
   for(const {parent,node} of groups)ngUnpack(parent,node);
   // Do not restore dangling group instances from a local undo stack.
-  const valid=entry=>entry.id!==g.id&&!JSON.parse(entry.s).nodes.some(n=>n.group===g.id);
+  const valid=entry=>entry.id!==g.id&&(entry.name?entry.name.g!==g.id:!JSON.parse(entry.s).nodes.some(n=>n.group===g.id));
   ngUndo=ngUndo.filter(valid);ngRedo=ngRedo.filter(valid);
   NG.splice(NG.indexOf(g),1);
   if(ngPin===g.id)ngPin=null;
@@ -226,6 +233,15 @@ function ngUndoDo(from,to){
   const index=from.findLastIndex(entry=>entry.id===graph.id);
   if(index<0)return;
   const [entry]=from.splice(index,1);
+  if(entry.name){
+    const {g,list,x,key}=entry.name,owner=ngById(g),o=list?owner?.[list].find(q=>q.id===x):owner;
+    if(!o)return ngUndoDo(from,to);
+    to.push({...entry,name:{...entry.name,v:o[key]}});
+    o[key]=entry.name.v;
+    ngHeadSig='';ngDraw(true);dirty=true;panelBuild();tlRender(true);
+    toast((from===ngUndo?'Undo ':'Redo ')+entry.label);
+    return;
+  }
   to.push({id:graph.id,s:JSON.stringify(graph),label:entry.label});
   const restored=JSON.parse(entry.s);
   for(const key of Object.keys(graph))if(!Object.hasOwn(restored,key))delete graph[key];
@@ -257,7 +273,7 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
     if(n.type==='reroute'){const d=el('div','ng-node ng-rr ng-hd'+(ngSel.has(n.id)?' sel':''));d.dataset.id=n.id;d.style.left=n.x+'px';d.style.top=n.y+'px';d.append(ngSock('in','in','in'),ngSock('out','out','out'));ngWorld.append(d);continue}
     const d=el('div','ng-node'+(ngSel.has(n.id)?' sel':'')+(n.type==='in'||n.type==='out'||n.type==='inputs'?' io':''));d.dataset.id=n.id;d.style.left=n.x+'px';d.style.top=n.y+'px';
     const hd=el('div','ng-hd');const ic=el('span','ng-ico');ic.innerHTML=cmdIcon(n.type==='blend'?'nodes.add_blend':T2.icon||(n.type==='in'||n.type==='out'?'nodes.':'effect.'+n.type))||'';
-    const nm=el('span','ng-nm');nm.textContent=T2.label;hd.append(ic,nm);
+    const nm=el('span','ng-nm');if(n.group&&ngById(n.group))nm.append(ngNameEl('graph',n.group,T2.label));else nm.textContent=T2.label;hd.append(ic,nm);
     if(T2.out)hd.append(ngSock('out','out','out'));
     d.append(hd);
     if(n.type==='inputs')for(const inp of ngVisibleInputs(g,n)){const r=el('div','ng-in ng-io');const l=el('span');l.textContent=l.title=inp.name;InlineName.mark(l,'input',g.id+'/'+inp.id);
@@ -280,10 +296,10 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
     if(n.type==='out'&&g.outputs){
       for(const port of g.outputs){
         const row=el('div','ng-in');
-        row.append(ngSock('in',port.id,'in'+(port.kind.startsWith('value')?' val':'')),document.createTextNode(port.name));
+        row.append(ngSock('in',port.id,'in'+(port.kind.startsWith('value')?' val':'')),ngNameEl('output',g.id+'/'+port.id,port.name));
         d.append(row);
       }
-    }else for(const k of T2.ins){const r=el('div','ng-in');r.append(ngSock('in',k,'in'));const lb=(T2.inLabel||NODE_IN_LABEL)[k];if(lb){const l=el('span');l.textContent=lb;r.append(l)}d.append(r)}
+    }else for(const k of T2.ins){const r=el('div','ng-in');r.append(ngSock('in',k,'in'));const lb=(T2.inLabel||NODE_IN_LABEL)[k];if(lb){r.append(n.group?ngNameEl('input',n.group+'/'+k,lb):Object.assign(el('span'),{textContent:lb}))}d.append(r)}
     for(const p of nodeParams(n)){const lr=n.vin[p.id];
       const ctx={p,label:p.ngName||lbl('param.'+p.id),get:()=>ngVal(t.e,n,p.id,g)??p.default,base:()=>p.default,
         set:v=>{if(lr)return;n.values[p.id]=v;ngFieldsRefresh(field);dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
@@ -291,6 +307,10 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
         change:v=>{if(lr)return;ngEdit(ctx.label,()=>{n.values[p.id]=v})},
         reset:()=>{if(lr)return;ngEdit('reset '+ctx.label,()=>{n.values[p.id]=structuredClone(p.default)})}};
       const n0=live.length,r=makeRow(ctx.label,'',[ctx],{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
+      const own=n.group&&ngById(n.group)?.inputs.find(x=>x.pid===p.id); // a group's value: its name is the group input's
+      if(own){let lab=r.querySelector('.plabel');
+        if(lr){const plain=lab.cloneNode(true);plain.inert=false;lab.replaceWith(plain);lab=plain} // linked: the name can be changed, the value can't be dragged
+        InlineName.mark(lab.children[1],'input',n.group+'/'+own.id)}
       if(n.type==='math'&&p.id==='math_a'&&n.inp.in)r.classList.add('ng-off');
       if(p.type!=='curves'&&p.type!=='ramp')r.append(ngSock('v',p.id,'in val'));
       r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[lr?{label:'Unlink',action:()=>ngEdit('unlink',()=>{delete n.vin[p.id]})}:{label:'Expose',action:()=>ngEdit('expose',g2=>ngExpose(g2,n,p))}])});

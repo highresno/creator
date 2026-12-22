@@ -187,9 +187,15 @@
   --mb-detail-key-w:84px;
   --mb-offline:var(--danger);     /* media whose file is missing */
   --mb-offline-opacity:.3;
-  /* row tint by media type (Magnus 2026-12-20): opacity = --track-color-fill, the SAME token as track colours; more types later */
-  --mb-type-video:var(--label-orange);  /* footage: video + image sequences */
-  --mb-type-image:var(--label-yellow);  /* stills */
+  /* row tint by media type (Magnus 2026-12-22): EVERY type has a colour, almost invisible, only to tell rows apart.
+     Same type colours as auto layer colours. Own strength token, so track colours in the timeline don't change with it. */
+  --mb-row-tint:5%;
+  --mb-type-video:var(--label-orange);     /* footage */
+  --mb-type-sequence:var(--label-orange);  /* image sequences = footage */
+  --mb-type-image:var(--label-yellow);     /* stills */
+  --mb-type-audio:var(--label-green);
+  --mb-type-comp:var(--label-violet);
+  --mb-type-default:var(--label-cyan);     /* any type added later */
 
   /* ---------- appearance: Settings > Appearance brightness, 11 steps 0..10 (Magnus 2026-12-19) ----------
      JS moves the surface greys (--p-grey-0..9, not the text greys) darker below the default and

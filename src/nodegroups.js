@@ -152,10 +152,11 @@ function ngExpanded(graph){
   for(const n of [...g.nodes])expand(n,[g.id]);
   return g;
 }
+function ngSingleUser(n){ngEdit('make single user',()=>{n.group=ngClone(ngById(n.group)).id})}
 function ngGroupActions(n){
-  const child=ngById(n.group);
   return [{label:'Edit group  ·  Tab',action:()=>ngEnter(n)},
-    {label:'Make single user',action:()=>ngEdit('make single user',()=>{n.group=ngClone(child).id})},
+    {label:'Rename…',action:()=>InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`})},
+    {label:'Make single user',action:()=>ngSingleUser(n)},
     {label:'Unpack group',action:()=>ngEdit('unpack group',g=>{
       ngSel=new Set(ngUnpack(g,n).map(c=>c.id));
     })}];

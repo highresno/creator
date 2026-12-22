@@ -90,11 +90,11 @@ function ngGroupRows(n,d,hd){
   const count=el('button','ngusers');count.textContent=ngUsers(child);
   count.title='Make single user';
   count.onpointerdown=e=>e.stopPropagation();
-  count.onclick=()=>ngGroupActions(n)[1].action();
+  count.onclick=()=>ngSingleUser(n);
   hd.append(count);
   for(const port of child.outputs){
     const row=el('div','ng-in ng-io');
-    row.append(document.createTextNode(port.name),ngSock('out',port.id,'out'+(port.kind.startsWith('value')?' val':'')));
+    row.append(ngNameEl('output',child.id+'/'+port.id,port.name),ngSock('out',port.id,'out'+(port.kind.startsWith('value')?' val':'')));
     d.append(row);
   }
 }
@@ -103,7 +103,7 @@ function ngBreadcrumbs(g){
     const b=el('button','ngusers');b.textContent=ngById(step.parent).name+' ›';
     b.onclick=()=>ngLeave(i);ngHead.append(b);
   });
-  const name=el('button','ngusers');name.textContent=g.name;
+  const name=el('button','ngusers');name.append(ngNameEl('graph',g.id,g.name));
   name.onclick=()=>InlineName.open('graph',g.id,{el:name});
   const del=el('button','ngusers','×');del.title='Delete group and unpack all instances';
   del.onclick=()=>ngDeleteGraph(g);
@@ -127,7 +127,7 @@ function ngInputDetails(g){
   ngPickedInput=x.id;
   for(const row of ngIns.children)row.classList.toggle('cur',row.dataset.id===x.id);
   const box=el('div','ng-details'),title=el('div','ng-sh');
-  title.textContent=x.name;box.append(title);side.append(box);
+  title.append(ngNameEl('input',g.id+'/'+x.id,x.name));box.append(title);side.append(box);
   if(x.type==='layer'){
     const mode=el('button','ngusers');mode.textContent=x.mode==='source'?'Layer source':'Layer in comp';
     mode.onclick=()=>ngEdit('layer mode',()=>{x.mode=x.mode==='source'?'comp':'source'});

@@ -274,6 +274,8 @@ ngCmd('nodes.add_inputs','Add Inputs node',['inputs','input','group input','expo
 ngCmd('nodes.add_layer_input','Add layer input',['layer','matte','track matte','image input','input'],()=>ngEdit('layer input',g=>{ngInputsNode(g,g.nodes.find(n=>n.type==='in'));ngNewInput(g,{name:'Layer',type:'layer',p:{id:'layer',type:'layer'},def:null,mode:'comp'})}));
 ngCmd('nodes.arrange','Arrange nodes',['arrange','align','tidy','clean up','layout','auto','straighten','organize'],ngArrange);
 ngCmd('nodes.pull_out','Pull out of chain',['pull','detach','extract','disconnect','remove from chain','take out'],ngPullOut);
+ngCmd('nodes.rename_group','Rename group',['name','rename','group'],()=>{const g=ngTarget()?.g,n=ngSel.size===1&&g&&ngNode(g,[...ngSel][0]);
+  if(n?.group)InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`});else if(g?.outputs)InlineName.open('graph',g.id,{within:'.ng-head'});else toast('Select one group')});
 ngCmd('nodes.rename_graph','Rename Effect Nodes',['name','rename','graph','effect nodes'],()=>{const t=ngTarget();if(t)InlineName.open('graph',t.g.id,{at:lastPtr})});
 ngCmd('nodes.new_graph','New Effect Nodes',['new','graph','node graph','create','data block','effect nodes'],ngNewOnLayers);
 ngCmd('nodes.duplicate_graph','Duplicate Effect Nodes',['duplicate','copy','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t&&!t.g.outputs)ngHeadPick(ngClone(t.g))});
