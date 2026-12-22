@@ -46,6 +46,12 @@ the selected layers (nothing selected = all layers, plus the layers). A pick ope
 closes it; Shift+Enter / Shift+click keeps the list open (`stay` on the item). The timeline has no search field of its own.
 Test: `tests/wtlsearch.js`.
 
+## Timeline value rows (src/tlrows.js; rule for every agent, Magnus 2026-12-22)
+- U over the timeline opens / closes the keyed values of the selected layers (plus the Audio row of a clip with sound, always first).
+  Everything else is opened with Shift+A. Open rows stay until U closes them; they do not close on deselect.
+- DROPPED, do not bring back: U U (all values as closed groups), the timeline/track PIN, double-click on a clip to open rows.
+- Small keys drawn on a clip bar are display only. I with auto key off keys every value changed on this frame on the selected layers.
+
 ## Sorting a list: one component (rule for every agent)
 
 `sortDrag(ev, o)` in `src/reorder.js` (look: `reorder.css`) is the only way a list is reordered. Never use HTML5 drag for it.
