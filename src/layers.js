@@ -19,7 +19,7 @@ const lyApply=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
 function lyLocal(L){const c=Math.cos(L.rot*D2R),s=Math.sin(L.rot*D2R),a=c*L.sx,b=s*L.sx,cc=-s*L.sy,d=c*L.sy;return [a,b,cc,d,L.px-(a*L.ax+cc*L.ay),L.py-(b*L.ax+d*L.ay)]}
 function lyByUid(u){return u?layers.find(o=>o.uid===u)||null:null}
 // the parent chain's matrix: the parent's layer px -> comp px (identity without a parent)
-function lyPM(L,depth=0){const P=L&&L.parent&&depth<32?lyByUid(L.parent):null;if(!P||P===L)return LY_I;return lyMul(lyPM(P,depth+1),lyLocal(P))}
+function lyPM(L,depth=0){if(L&&L._pm)return L._pm();/* handles on a shape (vectortool.js) */const P=L&&L.parent&&depth<32?lyByUid(L.parent):null;if(!P||P===L)return LY_I;return lyMul(lyPM(P,depth+1),lyLocal(P))}
 const lyToWorld=(L,x,y)=>L&&L.parent?lyApply(lyPM(L),x,y):[x,y];   // parent space -> comp
 const lyFromWorld=(L,x,y)=>L&&L.parent?lyApply(lyInv(lyPM(L)),x,y):[x,y]; // comp -> parent space
 function lyDelta(L,d){if(!L||!L.parent)return d;const m=lyInv(lyPM(L));return [m[0]*d[0]+m[2]*d[1],m[1]*d[0]+m[3]*d[1]]} // a comp-space move in the parent's space
@@ -97,11 +97,11 @@ function lyAdjust(L,c,ox,oy){
   gl.enable(gl.SCISSOR_TEST);gl.scissor(x0,ncFB?y0:H-y1,x1-x0,y1-y0);
   gl.bindTexture(gl.TEXTURE_2D,P.fxOut.tex);
   gl.uniform2f(LP.u.tscale,P.fxOut.w/(P.w+2*P.fxGrow[0]),P.fxOut.h/(P.h+2*P.fxGrow[1]));gl.uniform2f(LP.u.grow,P.fxGrow[0],P.fxGrow[1]);
-  cpLayer(P,true);gl.uniform1f(LP.u.op,1);gl.uniform1f(LP.u.cap,0);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?1:0);
+  const own=L.blend&&L.blend!=='normal';cpLayer(P,true);gl.uniform1f(LP.u.op,own?L.op:1);gl.uniform1i(LP.u.u_bm,0);gl.uniform1f(LP.u.cap,0);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?1:0);
   gl.blendColor(0,0,0,L.op);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA); // the result takes the place of what was below, see-through parts too
   gl.uniform2f(LP.u.size,P.w,P.h);gl.uniform2f(LP.u.pos,P.px,P.py);gl.uniform2f(LP.u.anc,P.ax,P.ay);gl.uniform2f(LP.u.scl,1,P.sy);gl.uniform2f(LP.u.rot,1,0);
   gl.uniform2f(LP.u.pad,0,0);gl.uniform1f(LP.u.ezoom,0);gl.uniform1f(LP.u.grid,0);gl.uniform3f(LP.u.pm0,1,0,0);gl.uniform3f(LP.u.pm1,0,1,0);
-  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?S.outsideOp/100:0)}
+  if(own)layerQuad(L.blend);else gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?S.outsideOp/100:0)}
 // per layer in the draw loop: the parent matrix (identity without a parent)
 function lyUniforms(L){const m=lyReady?lyPM(L):[1,0,0,1,0,0];gl.uniform3f(LP.u.pm0,m[0],m[2],m[4]);gl.uniform3f(LP.u.pm1,m[1],m[3],m[5])}
 
@@ -212,5 +212,5 @@ COMMANDS.push(
   {id:'value.paste_driver',name:'Paste as driver',aliases:['driver','link','paste','follow','copy driver'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr&&drvClip)drvPaste(drvHover.addr,drvClip.a)}},
   {id:'value.remove_driver',name:'Remove driver',aliases:['driver','unlink','remove'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvRemove(drvHover.addr)}},
   {id:'value.select_driven',name:'Select driven',aliases:['driver','driven','select','followers'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvSelectDriven(drvOf(drvHover.addr)||drvHover.addr)}});
-const LY_NEW_ITEMS=()=>['layer.new_adjustment','layer.new_empty','layer.new_solid','text.new'].map(cmd=>({cmd}));
+const LY_NEW_ITEMS=()=>['layer.new_adjustment','layer.new_empty','layer.new_solid','layer.new_vector','text.new'].map(cmd=>({cmd}));
 lyReady=true;

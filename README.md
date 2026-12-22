@@ -43,7 +43,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - A layer that solo hides is deselected, so X and G never hit something you can't see. A greyed layer in the list has a + that puts it in the group in solo; dragging it onto a group works too. Over the groups X / Delete and F2 act on the group last clicked (`tgCur`).
 
 ## Tools in the viewer: one registry (src/tools.js, rule for every agent)
-- `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, key, overlay, quiet})`; the comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
+- `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, keydown, overlay, quiet})`; the comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
 - The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and A, go back to Selection.
 - `ViewTools.list()`, `.cur`, `.set(id)`, `.onChange(fn)` are for whatever shows the tools. How the pointer looks is not the tool's job.
 - Test: `tests/wtools.js`.
@@ -128,9 +128,16 @@ X / Delete, the right-click menu and `media.delete_bin` go through `delSide`. X 
 
 ## Finding values in the timeline (src/tlsearch.js)
 Shift+A over the timeline (command `timeline.search_values`) opens the shared `openSearch` popup with every value and effect of
-the selected layers (nothing selected = all layers, plus the layers). A pick opens the row, purple = already open, a new pick
+the selected layers (nothing selected = all layers, plus the layers). The field shows what is open as chips. A pick opens the row, purple = already open, a new pick
 closes it; Shift+Enter / Shift+click keeps the list open (`stay` on the item). The timeline has no search field of its own.
 Test: `tests/wtlsearch.js`.
+
+## Saved searches in the timeline header (src/savedsearch.js, Magnus 2026-12-23)
+- After the tool button: a search icon (no visible search field, Magnus chose that), then the saved searches; what does not fit is behind an arrow.
+- `{id, name, items, q}`: the chips (open values, by effect type, never by layer) and the text, exactly what the field shows. The bookmark
+  in the field saves it, command `timeline.save_search` saves what is open. Shared by all projects (localStorage).
+- Press = show only this on the selected layers (none = all), Shift+press = add, press an active one = close. Grey = the layers lack it.
+- The list changes only through `ssChange` (one undo step). Test: `tests/wsavedsearch.js`.
 
 ## Timeline value rows (src/tlrows.js; rule for every agent, Magnus 2026-12-22)
 - U over the timeline opens / closes the keyed values of the selected layers (plus the Audio row of a clip with sound, always first).
@@ -151,6 +158,7 @@ Test: `tests/wtlsearch.js`.
 ## Effects (rule for every agent)
 
 - No presets. Search lists only effects that are built. Every effect: own params, then Mix (`amount`) + Blend from the shared shell.
+- Blend modes = `BLENDS` in canvas.html: ONE list and ONE formula per mode for layers, effects and the Blend node (After Effects' names and order; no Dissolve, no stencils). Light modes mix linear light; the ones built around middle grey (Overlay, Burn, Hue ...) mix display values. A new mode is one line there. The GPU mixes Normal, Add, Screen and Multiply on layers itself, the rest read a copy of what lies below (`layerQuad`). Normal: an effect replaces the layer, a layer and the Blend node lie over. Test `tests/wblend.js`.
 - Black = 0, white = 1 (display values) everywhere, like Blender, so image data can drive values in nodes.
 - Direct manipulation: click a graph / ramp to add a point / stop, drag it, drag it off to remove it; the picked one shows small typed fields. Plain numbers stay normal fields (keyable, exposable in Nodes).
 - For a standard effect call `registerEffect(id, {params, aliases, version, category, render, grow, ...})` after installing its labels. This also registers its renderer, optional growth, node and search command. Add its icon to gen_cmdicons.js (requires @hugeicons/core-free-icons 4.5.0). New control types that need the whole row return `wide:true`.
@@ -259,6 +267,16 @@ Test: `tests/wtlsearch.js`.
 - Adjustment / Empty / Solid: `L.kind`, made by `lyNew(kind)` (commands `layer.new_*`, right-click on empty timeline). `L.srcRef={ly:…}` restores them.
 - Parenting: `L.parent` = uid. The layer shader gets the parent chain's matrix (`pm0`, `pm1`); `localToWorld` / `unrotate` go through `lyPM`.
 - Copy drivers: `L.drv={key:{u,k}}`, 1:1 on the displayed value, same comp. `drvWire` / `drvMark` on every number field (Properties + timeline value fields).
+
+## Vector shapes (src/vecpath.js, src/vector.js, src/vectorui.js, src/vectortool.js, src/patch_vector.py, test: `tests/wvector.js`, Magnus 2026-12-22)
+
+- `L.kind='Vector'`. Every shape is an entry in `L.effects` with effect id `vshape` (above the effects, never mixed with them: `vcFixed(e)`), so keys, drivers, expressions, undo and saving work as for any effect value. `vshape` is not an effect: it has no renderer and is not in search.
+- Any object with `effects`, `keys` and the transform fields can hold shapes ("host", `H`). Masks use the same tools and the same editor through `vcHost()`; never write a second pen or point editor.
+- A path is `{c: closed, p: [[x, y, inX, inY, outX, outY, feather], ...]}` (vecpath.js) and is never changed in place. One keyframe holds the whole path (type `vpath`). An edit that adds or removes points goes through `vcPathAll`, which does it in every key.
+- Order for a shape: form, round corners, Combine, Offset path, Trim path, Repeater (`vcGeo`, cached). Add, cut and offset use Clipper (`assets/vector/`), fills are non-zero.
+- `vcUpdate` draws each changed Vector layer at screen size into `L.tex` before a paint; `boxOf(L)` is what the handles, the outline and snapping follow. Use it instead of `0,0,L.w,L.h`.
+- `gizSel()` is what the transform handles act on: the layer, or a stand-in for the picked shape(s) or points.
+- Keys (approved): P = Pen, A = Direct selection, V = Selection, all in the viewer. Commands: `tool.*`, `shape.*`, `layer.new_vector`.
 
 ## Markers (src/markers.js)
 

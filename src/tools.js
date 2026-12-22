@@ -4,7 +4,7 @@
 //     on(), off(), changed(),          switched to / away from; changed = another comp or layer was picked while it is active
 //     down(ev,p), right(ev,p),         a left / right press. Return {move(ev,p), up(ev,p), cancel()} to follow the drag
 //     hover(ev,p), leave(), dbl(ev,p), menu(ev,p),   no button down; the pointer left; double-click; right-click
-//     key(ev),                         a key before the app's own keys: return true when it was used
+//     keydown(ev),                     a key before the app's own keys: return true when it was used
 //     overlay(oc,p,scr), quiet})       draws over the picture (scr: comp px -> screen px); quiet = the layer's handles are away
 //   ViewTools.set(id), .cur, .get(id), .list() in the order added, .onChange(fn), .busy()
 // p = {x, y} in comp px, {sx, sy} in screen px, zoom. The tool gets the pointer before handles, layers and menus, with every
@@ -44,7 +44,7 @@ var ViewTools=(()=>{
   // called first by kmDown (keymap.js)
   function key(ev,panel){if(!own())return false;
     if(op){if(ev.key==='Escape')op.end(false);ev.preventDefault();return true}
-    if(now().key&&now().key(ev))return ev.preventDefault(),true;
+    if(now().keydown&&now().keydown(ev))return ev.preventDefault(),true;
     if(ev.key==='Escape'&&(panel==='viewer'||!panel)){ev.preventDefault();set('select');return true}
     return false}
   // called by every paint
@@ -53,5 +53,5 @@ var ViewTools=(()=>{
   function add(t){all.push(t);if(!t.cmd)return t;
     const run=()=>set(t.id);COMMANDS.push({id:t.cmd,name:t.name||t.label,...(t.key?{kbd:t.key}:{}),aliases:t.aliases||[],panels:['viewer'],checked:()=>cur===t.id,run});
     if(t.key)KEYMAP.push({verb:t.label,k:t.key,code:'Key'+t.key,mods:'',run:{viewer:run},do:{viewer:t.does||t.label}});return t}
-  add({id:'select',label:'Selection',key:'A'});add({id:'text',label:'Text',key:'T'});
+  add({id:'select',label:'Selection',key:'V'});add({id:'text',label:'Text',key:'T'});
   return {add,set,get,note,key,draw,list:()=>[...all],get cur(){return cur},busy:()=>!!op,quiet:()=>own()&&!!now().quiet,onChange:f=>{subs.push(f)}}})();

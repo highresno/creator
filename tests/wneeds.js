@@ -20,6 +20,8 @@ const SCENES={ // panel under the pointer, how to get there, only = just the com
   nested:['timeline',SOLID+"ncPrecompose();setT(15)"],
   layergroup:['timeline',SOLID+"lyNew('Solid');tgNew();lyNew('Solid');setT(15)"],
   text:['viewer',"compNew();txNew(null);txEnd();setT(15)",1],
+  shape:['viewer',"compNew();lyNew('Vector');vcAddShape(sel,'rect',()=>({sh_x:900,sh_y:700,sh_w:400,sh_h:300}),'new rectangle');setT(15)",1],
+  path:['viewer',"compNew();lyNew('Vector');vcAddShape(sel,'path',()=>({sh_x:900,sh_y:700,sh_path:vpRect(400,300)}),'new path');setT(15)",1],
   locked:['timeline',SOLID+"tlTrkToggle([sel.track],'locked')"],
   nograph:['nodes',"compNew();CreateShowEditor('nodes')",1],
   graph:['nodes',SOLID+GRAPH,1],

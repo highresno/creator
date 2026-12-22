@@ -1,6 +1,6 @@
 // the viewer's tool registry (src/tools.js): press, drag, cancel, right-click, hover, keys, Esc, switching, T and comp change
 (async()=>{const {pg,sl,X,Y,ok,done}=await require('./_text')();const ev=s=>pg.evaluate(s=>__ng.ev(s),s);
-  await ev("compNew();lyNew('Solid');window.__l=[];const say=(...a)=>window.__l.push(a.join(' '));ViewTools.onChange(id=>say('now',id));ViewTools.add({id:'probe',label:'Probe',group:'g',on:()=>say('on'),off:()=>say('off'),changed:()=>say('changed'),hover:()=>say('hover'),dbl:()=>say('dbl'),menu:()=>say('menu'),leave:()=>say('leave'),quiet:true,key:e=>e.code==='KeyX'&&(say('x'),true),down:(e,p)=>{say('down',Math.round(p.x),e.altKey);return {move:()=>say('move'),up:()=>say('up'),cancel:()=>say('cancel')}},right:e=>e.altKey&&{move:()=>say('rmove'),up:()=>say('rup'),cancel:()=>say('rcancel')},overlay:()=>say('overlay')});void 0");
+  await ev("compNew();lyNew('Solid');window.__l=[];const say=(...a)=>window.__l.push(a.join(' '));ViewTools.onChange(id=>say('now',id));ViewTools.add({id:'probe',label:'Probe',group:'g',on:()=>say('on'),off:()=>say('off'),changed:()=>say('changed'),hover:()=>say('hover'),dbl:()=>say('dbl'),menu:()=>say('menu'),leave:()=>say('leave'),quiet:true,keydown:e=>e.code==='KeyX'&&(say('x'),true),down:(e,p)=>{say('down',Math.round(p.x),e.altKey);return {move:()=>say('move'),up:()=>say('up'),cancel:()=>say('cancel')}},right:e=>e.altKey&&{move:()=>say('rmove'),up:()=>say('rup'),cancel:()=>say('rcancel')},overlay:()=>say('overlay')});void 0");
   const log=async()=>{const l=await ev('window.__l.splice(0)');return l.filter((x,i)=>x!=='overlay'&&x!==l[i-1])};
   const n0=await ev('layers.length');await ev("ViewTools.set('probe')");ok('switch tells',(await log()).join()==='on,now probe');
   await pg.mouse.move(X(.5),Y(.5));await sl(100);ok('hover',(await log()).includes('hover'));
@@ -15,7 +15,7 @@
   await ev("lyNew('Solid')");await sl(200);l=await log();ok('another layer is told',l.includes('changed'),l);
   await pg.keyboard.press('t');await sl(50);l=await log();ok('T takes over',l.join()==='off,now text'||l.join().includes('off')&&l.includes('now text'),l);ok('text tool on',await ev('txToolOn&&ViewTools.cur')==='text');
   await pg.keyboard.press('t');await sl(50);ok('T again = Selection',await ev('ViewTools.cur')==='select');
-  await ev("ViewTools.set('probe')");await pg.keyboard.press('a');await sl(50);ok('A = Selection',await ev('ViewTools.cur')==='select');
+  await ev("ViewTools.set('probe')");await pg.keyboard.press('v');await sl(50);ok('V = Selection',await ev('ViewTools.cur')==='select');
   await ev("ViewTools.set('probe')");await pg.keyboard.press('Escape');await sl(50);ok('Esc = Selection',await ev('ViewTools.cur')==='select');
-  await pg.mouse.click(X(.5),Y(.5));ok('Selection picks layers as before',await ev('!!sel'));ok('list',(await ev('ViewTools.list().map(t=>t.id).join()'))==='select,text,probe');
+  await pg.mouse.click(X(.5),Y(.5));ok('Selection picks layers as before',await ev('!!sel'));ok('list',(await ev('ViewTools.list().map(t=>t.id).join()'))==='select,text,pen,direct,rect,ellipse,polygon,star,probe');
   await done()})();
