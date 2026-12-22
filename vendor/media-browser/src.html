@@ -146,9 +146,8 @@ mark{background:none;color:var(--accent);font-weight:600}
 .lh>div[data-col]{cursor:grab}
 .lh .i{width:12px;height:12px}
 .lh .num{justify-content:flex-end}
-.lr{background:var(--rt,transparent);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-sm);cursor:pointer;color:var(--text-muted)}
-.lr.t-video,.lr.t-sequence{--rt:color-mix(in srgb,var(--mb-type-video) var(--track-color-fill),transparent)}
-.lr.t-image{--rt:color-mix(in srgb,var(--mb-type-image) var(--track-color-fill),transparent)}
+.lr{--rt:color-mix(in srgb,var(--rtc,var(--mb-type-default)) var(--mb-row-tint),transparent);background:var(--rt,transparent);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-sm);cursor:pointer;color:var(--text-muted)}
+/* every type has a tint (Magnus 2026-12-22): --rtc is set per row from --mb-type-<type>, a new type falls back to --mb-type-default */
 #mb.notint .lr{--rt:transparent}
 .lr:hover{background:color-mix(in srgb,var(--surface-raised) 70%,var(--rt,transparent))}
 .lr.sel{background:var(--accent-tint)}
@@ -444,7 +443,7 @@ const COLS_DEFAULT=['label','name','type','dur','res','fps','codec','bin','used'
 if(S.cols&&!S.cols.includes('label')&&!S.colsLbl){S.cols=['label',...S.cols];S.colsLbl=1}
 const cols=()=>{const c=(S.cols||COLS_DEFAULT).filter(k=>COLS[k]);return c.includes('name')?c:['name',...c]}; // Name can move, never hide
 function rowHTML(i){
-  return `<div class="lr t-${i.type}${sel.has(i.id)?' sel':''}${i.offline?' off':''}" data-id="${i.id}" draggable="true">
+  return `<div class="lr t-${i.type}${sel.has(i.id)?' sel':''}${i.offline?' off':''}" style="--rtc:var(--mb-type-${i.type},var(--mb-type-default))" data-id="${i.id}" draggable="true">
     ${cols().map(k=>k==='type'||k==='name'?COLS[k].cell(i):`<div class="c${COLS[k].num?' num':''}">${COLS[k].cell(i)}</div>`).join('')}</div>`;
 }
 function headHTML(){
