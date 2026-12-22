@@ -88,7 +88,6 @@ lcss+="""
 .ahead .c-iconbtn[aria-pressed=true]{color:var(--text);background:var(--surface-raised);border-color:var(--border-control)}
 """
 lbody=cut(Lf,'<body>\n','<script>')
-lbody=rep(lbody,'<div id="ws">','<div class="ctabs" id="ctabs" role="tablist" aria-label="Open comps"></div>\n<div id="ws">') # comptabs.js
 lbody=rep(lbody,'data-tip="Undo layout change (Ctrl+Z)"','data-tip="Undo layout change (Ctrl+Alt+Z)"')
 lbody=rep(lbody,'data-tip="Redo (Ctrl+Shift+Z)"','data-tip="Redo layout change (Ctrl+Alt+Shift+Z)"')
 ljs=cut(Lf,'<script>','</script>')
@@ -143,7 +142,7 @@ exec(open(os.path.join(HERE,'patch_expr.py')).read())
 exec(open(os.path.join(HERE,'patch_text.py')).read())
 exec(open(os.path.join(HERE,'patch_cmdneeds.py')).read())
 head=Lf[:Lf.index('<style>')]
-head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>')
+head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>\n<link rel="icon" type="image/svg+xml" href="icon/create-small.svg">')
 head=re.sub(r'<meta name="claude:search" content="[^"]*">','<meta name="claude:search" content="A dark Blender-style workspace prototype for a video and compositing app. Panels are areas you split, join, swap, dock and float; one area is a WebGL canvas with a photo and a title layer you move, scale and rotate, another is a properties panel with the selected layer\'s transform and effects such as a live Gaussian Blur, added through a search menu.">',head)
 out=head+'<style>\n'+lcss+'\n</style>\n<style>\n'+ccss+'\n</style>\n</head>\n<body>\n'+lbody+hold+'<script>'+open(os.path.join(HERE,'history.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'match.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'rename.js'),encoding='utf-8').read()+'</script>\n<script>'+cjs+'</script>\n'+MBJS+'<script>'+ljs+'</script>\n<script>'+open(os.path.join(HERE,'colorpick.js')).read()+'</script>\n</body>\n</html>\n'
 # fonts: the VARIABLE Google Sans Flex with its optical-size axis (opsz follows the font size; the static request froze it

@@ -1,5 +1,5 @@
 // Viewer header (Magnus 2026-12-20): the name of the open comp sits next to the editor chip (Magnus 2026-12-22: a title, no dropdown;
-// the open comps are tabs under the top bar, comptabs.js), and the view buttons
+// the open comps are tabs in the top bar, comptabs.js), and the view buttons
 // (rulers, guides) sit at the right of the header instead of floating on the canvas.
 // Each comp keeps its own layers, tracks, playhead, zoom and selection. Undo is one history for the whole app (history.js).
 // Magnus 2026-12-21: the project starts with NO comps; he makes them (New comp), or the first layer dropped in makes one.

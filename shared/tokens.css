@@ -50,7 +50,11 @@
   --active:var(--accent);
   --selection:var(--accent);
   --playhead:var(--accent);
-  --brand:var(--accent);
+  /* the app icon (Magnus 2026-12-22): dark tile, film reel in three violets that follow the accent. assets/icon/*.svg hold the same colours as fixed values */
+  --brand-tile:color-mix(in srgb,var(--accent) 13%,var(--on-accent));
+  --brand-1:oklch(from var(--accent) calc(l - .108) calc(c + .037) h); /* play mark, strongest segments */
+  --brand-2:var(--accent);
+  --brand-3:color-mix(in srgb,var(--accent) 50%,var(--p-white));
   --key:var(--p-role-yellow);        /* keyframes, and a value that has a key on this frame */
   --record:var(--p-role-red);        /* auto keying on */
   --driver:var(--p-role-driver);     /* copy drivers: a darker purple than the accent (Magnus 2026-12-21) */
@@ -153,7 +157,7 @@
   --z-ui:10; --z-menu:200; --z-tooltip:300;
 
   /* ---------- areas: Blender-style layout, split/join/swap/dock (layouts-v1, 2026-12-19) ---------- */
-  --ctab-row-h:34px; --ctab-h:26px; --ctab-max-w:220px; --ctab-x:18px; --ctab-x-icon:12px; /* open comps as tabs under the top bar (Magnus 2026-12-22, from Imagine) */
+  --ctab-h:26px; --ctab-max-w:220px; --ctab-x:18px; --ctab-x-icon:12px; /* open comps as tabs in the top bar (Magnus 2026-12-22, from Imagine) */
   --area-gap:var(--p-s-1);          /* space between areas; the divider lives in it */
   --area-header-h:var(--p-z-28);    /* area header: thin, like Blender (Magnus 2026-12-19) */
   --area-min-w:160px; --area-min-h:84px;

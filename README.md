@@ -5,6 +5,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - `python3 build.py` writes `dist/` (open `dist/index.html`, or serve the folder). `--test` also writes `dist/test.html`.
 - `src/`: Main Prototype code. `merge.py` stitches the canvas, the layouts shell and the media browser, then runs the `patch_*.py` files and injects the `*.js` / `*.css` editors.
 - `vendor/`: the standalone prototypes it is built from. `vendor/media-browser` is a copy of the media browser prototype's source; change it there, not here.
+- `assets/icon/`: the app icon. `create.svg` = 32 px and up, `create-small.svg` = browser tab and the tile at the top left (merged in with `--brand-*` tokens). Every other icon is Hugeicons.
 - `shared/`: design tokens. `shared/check-tokens.py` must print `OK: tokens only`.
 - `tests/`: run `node --test tests/prototype-core.cjs` after building for the core regression suite (Node 20+). Browser checks such as `wnodes4.js` use Playwright with `build.py --test` and `dist/` served on port 8766. Some older checks are outdated.
 
@@ -22,7 +23,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Test: `tests/wundo.js` (`mix`, `comps`, `nodes`, `text`, `media`). Add the new action to it.
 
 ## Open comps are tabs (src/comptabs.js, Magnus 2026-12-22)
-- The row under File / Edit holds the open comps. A tab is only a view: closing it never removes the comp, and tabs are not undo steps.
+- The top bar is one line: the app icon (its menu holds File and Edit), the open comps, and the layouts at the far right. A tab is only a view: closing it never removes the comp, and tabs are not undo steps.
 - `compCur` is -1 when every tab is closed, also when `COMPS` is not empty. "Is a comp open?" is `COMPS[compCur]`, never `COMPS.length`.
 - Open a comp with `compShow(id)`, close with `compTabClose(ids)`. `compLoad` gives the comp you are in a tab. Order and open tabs are saved with the project (`tabs`).
 - Each comp keeps its zoom, timeline view and selection while the app is open (`compView`).
