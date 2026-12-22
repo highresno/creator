@@ -143,6 +143,11 @@ Test: `tests/wtlsearch.js`.
 - Press = show only this on the selected layers (none = all), Shift+press = add, press an active one = close. Grey = the layers lack it.
 - The list changes only through `ssChange` (one undo step). Test: `tests/wsavedsearch.js`.
 
+## Row height in the timeline (`rowHeight` in src/timeline.js, test: `tests/wrowzoom.js`, Magnus 2026-12-23)
+- No setting. Clip rows are `--tl-row` tall and get lower as you zoom out, always down to `--tl-sub`, also with few tracks. With many tracks it starts earlier, so F F shows as many as possible.
+- `RH` is the height now. World y is px: read it through `vTop`, `vH`, `wy2px`, never scale it yourself. Value rows, text and icons never change size with the zoom.
+- The number of tracks is held while something is dragged (`body.tl-drag`), so a new track never moves the rows under the pointer.
+
 ## Timeline value rows (src/tlrows.js; rule for every agent, Magnus 2026-12-22)
 - U over the timeline opens / closes the keyed values of the selected layers (plus the Audio row of a clip with sound, always first).
   Everything else is opened with Shift+A. Open rows stay until U closes them; they do not close on deselect.

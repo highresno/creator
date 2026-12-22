@@ -1,12 +1,11 @@
 /* timeline editor */
-#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:24px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:2px;--tl-sel-head:28%;--tl-clip-fill:28%;--tl-sel-label:72%;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:45%;--tl-val-w:var(--val-w);--tl-val-rest:204px;--tl-th:14px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
+#timelineHost{--tl-cv:14px;position:absolute;inset:0;overflow:hidden;--tl-name-w:280px;--tl-row:48px;--tl-sub:22px;--tl-btn:var(--p-z-20);--tl-btn-icon:14px;--tl-key:9px;--tl-key-sum:8px;--tl-sel-w:2px;--tl-sel-head:28%;--tl-clip-fill:28%;--tl-sel-label:72%;--tl-trim-hit:10px;--tl-trim-bar:3px;--tl-trim-glow:18px;--tl-sel-fill:45%;--tl-val-w:var(--val-w);--tl-val-rest:204px;--tl-th:28px;--tl-gap:8px;--tl-margin:24px;--tl-rg-hit:10px;--tl-rg-tab:6px;background:var(--canvas-board)}
 .tl{display:flex;flex-direction:column}
 /* mode corners: bottom-right of the panel the mode belongs to (Magnus 2026-12-21) */
 .modes{position:absolute;right:var(--space-3);bottom:var(--space-3);z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);pointer-events:none}
 .modes-item{pointer-events:auto;display:flex;gap:var(--space-1);padding:var(--space-1);background:var(--surface-overlay);border:var(--hairline) solid var(--border);border-radius:var(--radius-panel);--tl-btn-icon:var(--icon)}
 .modes-item:not(:has(>:not([hidden]))),.modes-item[hidden]{display:none}
 .tl-solobox:not(:has(.tl-solo:not([hidden]))){display:none}
-#timelineHost{--tl-z:1}
 .tl-head{display:flex;height:var(--control-h);flex:none;border-bottom:var(--hairline) solid var(--border)}
 .tl-tc{width:var(--tl-name-w);flex:none;display:flex;align-items:center;padding:0 var(--space-3);font:var(--num-font);color:var(--text);font-variant-numeric:tabular-nums}
 .tl-ruler{flex:1;min-width:0;height:100%;display:block;cursor:var(--cur-ew-resize,ew-resize)}
@@ -23,14 +22,14 @@
 /* track names (T1, T2 …) are always white, used or empty (Magnus 2026-12-22); only the background tells used from empty */
 .tl-name:not(.sub){color:var(--text)}
 .tl-div{position:absolute;left:0;right:0;background:var(--border)}
-.tl-bar{position:absolute;top:calc(3px * var(--tl-z));bottom:calc(3px * var(--tl-z));overflow:visible;display:flex;align-items:center;background:var(--surface-raised);border:var(--hairline) solid var(--border-control);cursor:var(--cur-grab,grab)}
+.tl-bar{position:absolute;top:3px;bottom:3px;overflow:visible;display:flex;align-items:center;background:var(--surface-raised);border:var(--hairline) solid var(--border-control);cursor:var(--cur-grab,grab)}
 .tl-bar[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--tl-clip-fill),var(--surface-raised));border-color:color-mix(in srgb,var(--lc) var(--label-edge),var(--surface-raised))}
-.tl-bn{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:calc(var(--space-2) * var(--tl-z));padding:0 calc(var(--space-1) * var(--tl-z));line-height:1.25;font-size:calc(var(--text-xs) * var(--tl-z));color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none}
+.tl-bn{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-1);line-height:1.25;font-size:var(--text-xs);color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none}
 .tl-bn span{overflow:hidden;text-overflow:ellipsis;line-height:1.25} /* relative, so zoomed-in text is never cut (Magnus) */
-.tl-bn .tl-th{width:calc(var(--tl-th) * var(--tl-z) * var(--tl-rowk,1));height:calc(var(--tl-th) * var(--tl-z) * var(--tl-rowk,1))} /* the thumbnail grows with the row height setting (settings.js) */
+.tl-bn .tl-th{width:calc(var(--tl-th) * var(--tl-rowk,1));height:calc(var(--tl-th) * var(--tl-rowk,1))} /* the thumbnail follows the row height (rowSync) */
 /* ONE rule for every icon on a clip (type, parent link, speaker): same size, same scaling with the row, same colour (Magnus) */
 .tl-bn .tl-ico{flex:none;display:grid;place-items:center;color:var(--text-muted)}
-.tl-bn .tl-ico svg{width:calc(var(--tl-btn-icon) * var(--tl-z));height:calc(var(--tl-btn-icon) * var(--tl-z));display:block}
+.tl-bn .tl-ico svg{width:var(--tl-btn-icon);height:var(--tl-btn-icon);display:block}
 .tl-lc{width:3px;align-self:stretch;margin:4px 0;flex:none;background:var(--lc,transparent)}
 .tl-ins{position:absolute;left:0;right:0;height:2px;margin-top:-1px;background:var(--text-muted);pointer-events:none}
 .tl-names{position:relative}
@@ -44,7 +43,7 @@
 #timelineHost{display:flex;flex-direction:column}
 body.tl-drag,body.tl-drag *{cursor:var(--cur-grabbing,grabbing)!important}
 
-.tl-key{--k:calc(var(--tl-key) * var(--tl-z));position:absolute;top:50%;width:var(--k);height:var(--k);margin:calc(var(--k) / -2) 0 0 calc(var(--k) / -2);transform:rotate(45deg);background:var(--text-muted);border:var(--hairline) solid var(--surface);cursor:pointer;z-index:1}
+.tl-key{--k:var(--tl-key);position:absolute;top:50%;width:var(--k);height:var(--k);margin:calc(var(--k) / -2) 0 0 calc(var(--k) / -2);transform:rotate(45deg);background:var(--text-muted);border:var(--hairline) solid var(--surface);cursor:pointer;z-index:1}
 .tl-key:hover{background:var(--text)}
 .tl-key{background:color-mix(in srgb,var(--key) 45%,var(--surface-raised))}
 .tl-key.on{background:var(--key)}
