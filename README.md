@@ -21,6 +21,12 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Ctrl+Z in a text field undoes the typing there. A search field gets `data-app-undo`, which passes the key on to the app.
 - Test: `tests/wundo.js` (`mix`, `comps`, `nodes`, `text`, `media`). Add the new action to it.
 
+## Media search and smart bins (rule for every agent, Magnus 2026-12-22)
+- One rule `{q, chips}` for the search field and for smart bins (`ruleTest`). What the field shows is exactly what a smart bin saves; a picked smart bin loads its rule into the field.
+- Typed text is ALWAYS a text search. An exact filter is a chip `{k, v}` (`.c-chip`), made only by picking a suggestion or a type. New filter = a line in `FIELD`, `CHIP_TEST` and `allChips`.
+- Chips of the same field = or, different fields = and. Edits with a smart bin picked are a trial until the save button (`saveSmart`); Esc puts the rule back.
+- Typed words are marked in every cell that shows them (`hl`). Test: `tests/wsmartrule.js`.
+
 ## Shortcuts: one system for every panel (rule for every agent)
 
 `src/keymap.js` holds `KEYMAP`, the one list of every key, and the dispatcher every key goes through first. Settings > Keys is generated from it.
@@ -41,7 +47,7 @@ Nothing in the UI may look usable and then do nothing. `src/cmdneeds.js` is the 
 - In a menu, write `{cmd:'layer.rename'}` instead of a label and an action: name, key, run and grey come along. A menu row that is not a command sets `disabled` itself.
 - A new command also needs its own icon in `src/gen_cmdicons.js`.
 - `build.py` runs `src/check-commands.py` and stops on a command without a condition or an icon, or with an id that exists twice.
-- Test: `tests/wneeds.js [scene ...]` runs EVERY command in 20 projects (empty, unselected, selected, locked, graph ...). A white one must change something, a grey one must change nothing. New commands are covered by themselves; a new kind of state gets a scene.
+- Test: `tests/wneeds.js [scene ...]` runs EVERY command in 21 projects (empty, unselected, selected, locked, graph ...). A white one must change something, a grey one must change nothing. New commands are covered by themselves; a new kind of state gets a scene.
 
 ## Values: one component (rule for every agent)
 Every value field, in Properties, the timeline value rows and Effect Nodes, is built by `valueFields(ctxs, o)` in
@@ -58,7 +64,7 @@ feature to valueFields or XF_VALS so it shows in every panel at once. Blend mode
   `toLowerCase().includes` or `startsWith` yourself.
 - A hit never disappears because the word was typed to its end, and what fits is never cut off by a maximum. Case, extra spaces and word order do not matter.
 - `ngSearchMenu(…, items)`: `items()` returns every row, the menu filters.
-- Media Browser (`parse`): a word finds its text AND what the filter word it is (the start of) finds. The dropdown keeps its line when the word is complete.
+- Media Browser (`parse`): typed words are text only; what they could mean as a filter stays in the dropdown, also when the word is complete (see Media search and smart bins).
 - Test: `tests/wsearch.js` types every word letter by letter. Add a new search field to it.
 
 ## Deleting in the Media Browser

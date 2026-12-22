@@ -31,10 +31,15 @@ html,body{height:100%;overflow:hidden}
   border-radius:var(--radius-control);background:var(--bg);border:var(--hairline) solid var(--border);color:var(--text-muted)}
 .search:focus-within{border-color:var(--accent)}
 .search input{flex:1;height:100%;background:none;border:0;outline:none;color:var(--text);font:400 var(--text-md)/1 var(--font-sans);padding:0}
+.search.chipped{flex-basis:auto;overflow:hidden}
+.search.chipped input{flex:1 0 var(--search-min-w);width:var(--search-min-w);min-width:0}
+#chips{display:flex;gap:var(--space-1);min-width:0;overflow-x:auto;scrollbar-width:none}
+#chips:empty{display:none}
+.ty.hit,.c.hit{color:var(--accent)}
 .search .n{font:var(--num-font);color:var(--text-muted);padding:0 var(--space-1)}
 .search .hb{width:var(--p-z-20);height:var(--p-z-20)}
 .search .hb .i{width:14px;height:14px}
-.search:not(.has) .q-only{display:none}
+.search:not(.has) .q-only,.search .hb[hidden]{display:none}
 .sz{appearance:none;-webkit-appearance:none;width:var(--mb-slider-w);height:var(--control-h-sm);background:none;margin:0 var(--space-2);cursor:pointer}
 .sz::-webkit-slider-runnable-track{height:var(--settings-track);border-radius:var(--radius-pill);background:var(--surface-overlay)}
 .sz::-moz-range-track{height:var(--settings-track);border-radius:var(--radius-pill);background:var(--surface-overlay)}
@@ -191,7 +196,6 @@ mark{background:none;color:var(--accent);font-weight:600}
 .c-menu .c-menu-head{padding-top:var(--space-2)}
 .c-menuitem .ct{margin-left:auto;font:var(--num-font);color:var(--text-muted)}
 .c-menuitem.act{background:var(--surface-overlay)}
-.c-menuitem .tok{font:var(--num-font)}
 .lrow{display:flex;gap:var(--space-1);padding:var(--space-1) var(--space-2)}
 .lrow button{width:var(--p-z-18);height:var(--p-z-18);border-radius:var(--radius-key);border:var(--hairline) solid transparent;background:var(--lc);cursor:pointer;padding:0}
 .lrow button.none{background:var(--surface-raised);border-color:var(--border-control)}
@@ -205,6 +209,7 @@ mark{background:none;color:var(--accent);font-weight:600}
     <button class="hb chip" data-tip="Media"><svg class="i" viewBox="0 0 24 24">__ICON_FolderLibrary__</svg></button>
     <label class="search" id="search">
       <svg class="i" viewBox="0 0 24 24">__ICON_Search01__</svg>
+      <span id="chips"></span>
       <input id="q" data-app-undo type="text" spellcheck="false" autocomplete="off" placeholder="Search">
       <span class="n" id="hits"></span>
       <button class="hb q-only" id="bSave" data-tip="Save as smart bin"><svg class="i" viewBox="0 0 24 24">__ICON_Bookmark02__</svg></button>
@@ -255,10 +260,10 @@ add('image','Overlay',null,{orig:'overlay.png',w:3840,h:2160,fps:0,dur:0,codec:'
 
 /* ---------- view state (saved) ---------- */
 const PREF_KEY='create.proto.media';
-const S=Object.assign({scope:'all',types:[],view:'grid',size:168,group:'bin',sort:'name',dir:1,side:true,detail:true,info:false,keys:false,shut:[],open:[],sideW:200,detailW:280,
+const S=Object.assign({scope:'all',chips:null,view:'grid',size:168,group:'bin',sort:'name',dir:1,side:true,detail:true,info:false,keys:false,shut:[],open:[],sideW:200,detailW:280,
   smart:[],recent:[]},(()=>{try{return JSON.parse(localStorage.getItem(PREF_KEY))||{}}catch(e){return {}}})());
-const save=()=>{const {scope,types,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen,rowTint}=S;
-  try{localStorage.setItem(PREF_KEY,JSON.stringify({scope,types,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen,rowTint}))}catch(e){}};
+const save=()=>{const {scope,chips,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen,rowTint}=S;
+  try{localStorage.setItem(PREF_KEY,JSON.stringify({scope,chips,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen,rowTint}))}catch(e){}};
 let sel=new Set(),anchor=null,vis=[],q='';
 
 /* ---------- undo: every edit is a step in the app's ONE history (AppHistory, src/history.js), in the order things were done ---------- */
@@ -276,52 +281,96 @@ const kids=id=>BINS.filter(b=>b.parent===id);
 function binDesc(id){const out=new Set([id]);let grew=true;while(grew){grew=false;for(const b of BINS)if(b.parent&&out.has(b.parent)&&!out.has(b.id)){out.add(b.id);grew=true}}return out}
 function binPath(id){const p=[];let b=binById(id);while(b){p.unshift(b.name);b=binById(b.parent)}return p}
 
-/* ---------- search: free text + filter words ---------- */
+/* ---------- search: text + filter chips (Magnus 2026-12-22) ----------
+   ONE rule, {q, chips}, for the search field and for smart bins: what the field shows is exactly what is saved.
+   Typed text is always a text search. An exact filter is a chip {k, v}, made by picking a suggestion or a type.
+   Chips of the same field = or, different fields = and. */
+const FIELD={type:'Type',res:'Resolution',format:'Format',fps:'FPS',min:'Duration',max:'Duration',used:'',fav:'',offline:'',alpha:'',imported:'Imported',label:'Label',bin:'Bin'}; // '' = the value says it all
+const VALUE={'4k':'4K','6k':'6K',hd:'HD',vertical:'Vertical',today:'Today',recent:'Recent',used:'Used',unused:LABELS.unused,fav:LABELS.fav,offline:LABELS.offline,alpha:'Alpha',unsorted:LABELS.unsorted};
+const FIELD_ICON={res:'GridView',format:'GridView',fps:'Clock01',min:'Clock01',max:'Clock01',used:'Layers01',fav:'Favourite',offline:'Alert02',alpha:'Layers01',imported:'Clock01',label:'Tag01',bin:'Folder01'};
+const CHIP_TEST={type:(i,v)=>i.type===v,
+  res:(i,v)=>v==='4k'?i.w>=3840&&i.w<5000:v==='6k'?i.w>=5000&&i.type!=='image':i.w===1920||i.h===1920,
+  format:i=>i.h>i.w,fps:(i,v)=>i.fps===v,min:(i,v)=>i.dur>v,max:(i,v)=>i.dur>0&&i.dur<v,
+  used:(i,v)=>v==='used'?i.used.length>0:!i.used.length&&i.type!=='comp',fav:i=>i.fav,offline:i=>i.offline,alpha:i=>i.alpha,
+  imported:(i,v)=>NOW-i.imported<(v==='today'?1:2)*D,label:(i,v)=>i.label===v,bin:(i,v)=>v==='unsorted'?!i.bin:binDesc(v).has(i.bin)};
+const chipIcon=c=>c.k==='type'?TYPE_ICON[c.v]:c.v==='unused'?'DashedLineCircle':c.v==='unsorted'?'Inbox':FIELD_ICON[c.k];
+function chipValue({k,v,n}){
+  if(k==='type')return LABELS[v];if(k==='label')return v[0].toUpperCase()+v.slice(1);
+  if(k==='min'||k==='max')return (k==='min'?'>':'<')+(v>=60&&v%60===0?v/60+'m':v+'s');
+  if(k==='bin'&&v!=='unsorted')return binById(v)?binPath(v).join(' / '):n||''; // n = its name when picked, for a bin that is gone
+  return VALUE[v]||String(v)}
+const chipText=c=>(FIELD[c.k]?FIELD[c.k]+': ':'')+chipValue(c);
+const sameChip=(a,b)=>a.k===b.k&&a.v===b.v,hasChip=(list,c)=>list.some(x=>sameChip(x,c));
 const fpsList=()=>[...new Set(ITEMS.filter(i=>i.fps).map(i=>i.fps))].sort((a,b)=>a-b);
-function filters(){
-  const F=[];
-  const t=(tok,test,icon)=>F.push({tok,test,icon});
-  t('video',i=>i.type==='video',TYPE_ICON.video);t('still',i=>i.type==='image',TYPE_ICON.image);t('sequence',i=>i.type==='sequence',TYPE_ICON.sequence);
-  t('audio',i=>i.type==='audio',TYPE_ICON.audio);t('comp',i=>i.type==='comp',TYPE_ICON.comp);
-  t('4k',i=>i.w>=3840&&i.w<5000,'GridView');t('6k',i=>i.w>=5000&&i.type!=='image','GridView');t('hd',i=>i.w===1920||i.h===1920,'GridView');t('vertical',i=>i.h>i.w,'GridView');
-  fpsList().forEach(f=>t(f+'fps',i=>i.fps===f,'Clock01'));
-  t('>10s',i=>i.dur>10,'Clock01');t('<5s',i=>i.dur>0&&i.dur<5,'Clock01');t('>1m',i=>i.dur>60,'Clock01');
-  t('unused',i=>!i.used.length&&i.type!=='comp','DashedLineCircle');t('used',i=>i.used.length>0,'Layers01');t('fav',i=>i.fav,'Favourite');
-  t('offline',i=>i.offline,'Alert02');t('alpha',i=>i.alpha,'Layers01');t('today',i=>NOW-i.imported<D,'Clock01');t('unsorted',i=>!i.bin,'Inbox');
-  LABEL_COLOURS.filter(c=>ITEMS.some(i=>i.label===c)).forEach(c=>t(c,i=>i.label===c,'Tag01'));
-  return F;
+const chip=(k,v,...words)=>({k,v,words}); // words = what you can type to be offered it, besides its field and value
+function allChips(){
+  return [...TYPES.map(t=>chip('type',t,t)),chip('res','4k'),chip('res','6k'),chip('res','hd'),chip('format','vertical'),
+    ...fpsList().map(f=>chip('fps',f,f+'fps')),chip('min',10),chip('max',5),chip('min',60),
+    chip('used','unused'),chip('used','used'),chip('fav','fav','fav'),chip('offline','offline'),chip('alpha','alpha'),
+    chip('imported','today'),chip('bin','unsorted'),...LABEL_COLOURS.filter(c=>ITEMS.some(i=>i.label===c)).map(c=>chip('label',c)),
+    ...BINS.map(b=>({k:'bin',v:b.id,n:b.name,words:[]}))];
 }
-function parse(str){
-  const F=filters();const terms=[];
-  // space or + = AND. A word finds everything the text finds, AND what the filters it is (the start of) find: "comp" gives the comps and
-  // everything named comp…, and finishing a word can never lose a hit that its first letters had (Magnus)
-  for(const raw of SearchMatch.norm(str).split(/[\s+]+/).filter(Boolean)){
-    let m=raw.match(/^([<>])(\d+(?:\.\d+)?)(s|m)?$/);
-    if(m){const v=+m[2]*(m[3]==='m'?60:1);terms.push({test:m[1]==='>'?i=>i.dur>v:i=>i.dur>0&&i.dur<v});continue}
-    m=raw.match(/^(\d+(?:\.\d+)?)(fps|p)$/);const fps=m&&+m[1],exact=F.filter(f=>f.tok===raw),fs=exact.length?exact:F.filter(f=>f.tok.startsWith(raw));
-    terms.push({text:raw,test:i=>hay(i).includes(raw)||(m&&i.fps===fps)||fs.some(f=>f.test(i))});
-  }
-  return terms;
-}
+// typed numbers: >30s, <2m, 24fps
+function numberChip(w){
+  let m=w.match(/^([<>])(\d+(?:\.\d+)?)(s|m)?$/);if(m)return chip(m[1]==='>'?'min':'max',+m[2]*(m[3]==='m'?60:1),w);
+  m=w.match(/^(\d+(?:\.\d+)?)(fps|p)$/);return m?chip('fps',+m[1],w):null}
+// the chips offered for a word being typed
+function chipsFor(w){
+  const n=numberChip(w),out=n?[n]:[];
+  for(const c of allChips())if(!hasChip(out,c)&&[...c.words,FIELD[c.k],...chipValue(c).split(/[\s/]+/)].some(x=>x&&SearchMatch.norm(x).startsWith(w)))out.push(c);
+  return out}
+const parse=str=>SearchMatch.norm(str).split(/[\s+]+/).filter(Boolean).map(w=>({text:w,test:i=>hay(i).includes(w)})); // space or + = and
+function ruleTest({q='',chips=[]}){
+  const terms=parse(q),by={};for(const c of chips)(by[c.k]??=[]).push(c);
+  return i=>terms.every(t=>t.test(i))&&Object.values(by).every(cs=>cs.some(c=>CHIP_TEST[c.k](i,c.v)))}
+const ruleKey=r=>JSON.stringify([parse(r.q||'').map(t=>t.text),(r.chips||[]).map(c=>c.k+':'+c.v).sort()]);
+const ruleName=r=>[...r.chips.map(chipValue),r.q].filter(Boolean).join(' ');
+const plain=({k,v,n})=>n===undefined?{k,v}:{k,v,n};
+// smart bins saved before chips: a whole filter word was a filter, so it becomes that chip
+function oldRule(s){
+  const old={still:'image',...Object.fromEntries(TYPES.filter(t=>t!=='image').map(t=>[t,t]))},chips=[],text=[];
+  for(const w of (s.q||'').split(/[\s+]+/).filter(Boolean)){const l=w.toLowerCase();
+    const c=old[l]?chip('type',old[l]):numberChip(l)||allChips().find(c=>c.k!=='type'&&!c.n&&(c.v===l||c.words.includes(l)))||(LABEL_COLOURS.includes(l)?chip('label',l):null);
+    if(c)chips.push(plain(c));else text.push(w)}
+  s.q=text.join(' ');s.chips=chips}
 function hay(i){return (i.name+' '+(i.orig||'')+' '+binPath(i.bin).join(' ')+' '+i.codec+' '+i.cs+' '+(i.w?i.w+'x'+i.h:'')+' '+LABELS[i.type]+' '+i.used.join(' ')).normalize('NFC').toLowerCase()}
 function inScope(i,scope){
   if(scope==='all')return true;if(scope==='unsorted')return !i.bin;if(scope==='recent')return NOW-i.imported<2*D;if(scope==='fav')return i.fav;
   if(scope==='unused')return !i.used.length&&i.type!=='comp';if(scope==='offline')return i.offline;
   if(scope.startsWith('bin:'))return binDesc(scope.slice(4)).has(i.bin);
-  if(scope.startsWith('smart:')){const s=S.smart.find(s=>'smart:'+s.id===scope);return s?parse(s.q).every(t=>t.test(i)):true}
+  if(scope.startsWith('smart:')){const s=S.smart.find(s=>'smart:'+s.id===scope);return s?ruleTest(s)(i):true}
   return true;
 }
 /* Ctrl+click in the bins column picks several views/bins; the middle shows them all (union) */
 let extra=[],extraFor=null;
 const scopeList=()=>extraFor===S.scope?[S.scope,...extra]:[S.scope];
 const isCur=sc=>scopeList().includes(sc);
-function results(str=q,scope=S.scope,types=S.types){
-  const terms=parse(str);const sc=scope===S.scope?scopeList():[scope];
-  return ITEMS.filter(i=>sc.some(x=>inScope(i,x))&&(!types.length||types.includes(i.type))&&terms.every(t=>t.test(i)));
+/* the smart bin whose rule stands in the field: the only thing picked. Editing the field is a trial until it is saved. */
+const ruleBin=()=>S.scope.startsWith('smart:')&&scopeList().length===1?S.smart.find(s=>'smart:'+s.id===S.scope)||null:null;
+let ruleOn=null; // {id,key} of the rule now in the field
+const fieldRule=()=>({q:q.trim(),chips:S.chips});
+const ruleDirty=()=>{const s=ruleBin();return !!s&&ruleKey(s)!==ruleKey(fieldRule())};
+function loadRule(s){q=s?s.q:'';S.chips=s?s.chips.map(c=>({...c})):[];$('q').value=q;ruleOn=s?{id:s.id,key:ruleKey(s)}:null}
+function syncRule(){const s=ruleBin();
+  if(s){if(!ruleOn||ruleOn.id!==s.id||ruleOn.key!==ruleKey(s))loadRule(s)}
+  else if(ruleOn)loadRule(null)} // leaving a smart bin takes its rule along out of the field
+/* the place you search in, as chips, so a saved smart bin finds just what is on screen. null = chips can't say it */
+function scopeChips(){
+  if(ruleBin())return [];const out=[];
+  for(const sc of scopeList()){if(sc==='all')return [];
+    const c=sc.startsWith('bin:')?{k:'bin',v:sc.slice(4),n:binById(sc.slice(4))?.name}:{unsorted:chip('bin','unsorted'),recent:chip('imported','recent'),fav:chip('fav','fav'),unused:chip('used','unused'),offline:chip('offline','offline')}[sc];
+    if(!c)return null;out.push(plain(c))}
+  if(new Set(out.map(c=>c.k)).size>1||S.chips.some(c=>out.some(o=>o.k===c.k&&!sameChip(o,c))))return null;
+  return out.filter(c=>!hasChip(S.chips,c))}
+function results(str=q,scope=S.scope,chips=S.chips){
+  const sc=scope!==S.scope?[scope]:ruleBin()?['all']:scopeList(),ok=ruleTest({q:str,chips});
+  return ITEMS.filter(i=>sc.some(x=>inScope(i,x))&&ok(i));
 }
+/* why a row matched: the typed words are marked in every cell that shows them */
+const hits=text=>{const low=String(text).toLowerCase().replace(/×/g,'x');return parse(q).some(t=>low.includes(t.text))};
 function hl(name){
-  const words=parse(q).filter(t=>t.text).map(t=>t.text);if(!words.length)return esc(name);
-  const low=name.toLowerCase();const mark=new Array(name.length).fill(false);
+  name=String(name);const words=parse(q).map(t=>t.text);if(!words.length)return esc(name);
+  const low=name.toLowerCase().replace(/×/g,'x');const mark=new Array(name.length).fill(false);
   for(const w of words){let k=low.indexOf(w);while(k>=0){for(let j=k;j<k+w.length;j++)mark[j]=true;k=low.indexOf(w,k+1)}}
   let out='',on=false;for(let k=0;k<name.length;k++){if(mark[k]!==on){out+=on?'</mark>':'<mark>';on=mark[k]}out+=esc(name[k])}return out+(on?'</mark>':'');
 }
@@ -372,6 +421,7 @@ const scrubbable=i=>i.dur>0&&!i.offline;
 
 /* ---------- render ---------- */
 function render(){
+  syncRule();
   const mb=$('mb');
   mb.classList.toggle('list',S.view==='list');mb.classList.toggle('noside',!S.side);mb.classList.toggle('nodetail',!S.detail);mb.classList.toggle('info',S.info);mb.classList.toggle('notint',S.rowTint===false);
   mb.style.setProperty('--tile-w',S.size+'px');mb.style.setProperty('--side-w',S.sideW+'px');mb.style.setProperty('--detail-w',S.detailW+'px');
@@ -379,14 +429,22 @@ function render(){
   /* Magnus 2026-12-20: one button toggles grid/list; it shows the view you switch TO */
   const vm=$('bViewMode'),to=S.view==='grid'?'list':'grid';vm.innerHTML=ic(to==='list'?'ListView':'GridView');vm.dataset.tip=to==='list'?'List view':'Grid view';
 
-  $('search').classList.toggle('has',!!q);
+  renderSearch();
   renderTypes();renderSide();renderContent();renderDetail();
 }
+function renderSearch(){
+  const s=ruleBin(),f=$('search'),any=!!q.trim()||S.chips.length>0;
+  f.classList.toggle('has',s?ruleDirty():any);f.classList.toggle('chipped',S.chips.length>0);
+  const h=S.chips.map((c,k)=>`<span class="c-chip">${esc(chipText(c))}<button data-chip="${k}" tabindex="-1">${ic('Cancel01')}</button></span>`).join('');
+  if($('chips')._h!==h){$('chips').innerHTML=h;$('chips')._h=h;$('chips').scrollLeft=1e6}
+  $('bSave').hidden=!any||!scopeChips();$('bSave').dataset.tip=s?'Update smart bin':'Save as smart bin';$('bClear').dataset.tip=s?'Revert (Esc)':'Clear (Esc)';
+}
+const pickedTypes=()=>S.chips.filter(c=>c.k==='type').map(c=>c.v);
 function renderTypes(){
-  const base=results(q,S.scope,[]);
+  const types=pickedTypes(),base=results(q,S.scope,S.chips.filter(c=>c.k!=='type'));
   /* Magnus 2026-12-20: the type filters are ONE button with a dropdown; it shows the picked type's icon */
-  typeBase=base;const one=S.types.length===1?S.types[0]:null;
-  $('types').innerHTML=`<button class="hb" id="bTypes" aria-pressed="${S.types.length>0}" data-tip="${S.types.length?S.types.map(t=>LABELS[t]).join(', '):'Type'}">${ic(one?TYPE_ICON[one]:TYPE_ICON_ANY)}</button>`;
+  typeBase=base;const one=types.length===1?types[0]:null;
+  $('types').innerHTML=`<button class="hb" id="bTypes" aria-pressed="${types.length>0}" data-tip="${types.length?types.map(t=>LABELS[t]).join(', '):'Type'}">${ic(one?TYPE_ICON[one]:TYPE_ICON_ANY)}</button>`;
 }
 function sideRow(scope,icon,name,count,lv=0,cls='',attr=''){
   return `<div class="si${isCur(scope)?' cur':''}${cls}" data-scope="${scope}"${attr} style="--lv:${lv}">${icon}<span class="nm"${scope.startsWith('smart:')?` data-rn="${scope}"`:''}>${esc(name)}</span><span class="ct">${count}</span></div>`;
@@ -422,30 +480,30 @@ function tileHTML(i){
       <span class="bd l">${ic(TYPE_ICON[i.type])}</span>${i.dur?`<span class="bd r">${fmtDur(i.dur)}</span>`:''}${i.fav?`<span class="bd f">${ic('Favourite')}</span>`:''}
       ${i.offline?`<div class="offm">${ic('Alert02')}Offline</div>`:''}</div>
     <div class="tn">${i.label?`<i class="lbl" style="--lc:var(--label-${i.label})"></i>`:''}<span data-rn="media:${i.id}">${hl(dn(i))}</span></div>
-    <div class="ti">${esc(info(i))}</div></div>`;
+    <div class="ti">${hl(info(i))}</div></div>`;
 }
 /* list columns (Magnus 2026-12-20): Name is fixed first; the rest can be hidden (right-click the header) and dragged into any order */
 const COLS={
   label:{l:'Label',w:'max-content',cell:i=>`<div class="c lblc">${i.label?`<i class="lbl" style="--lc:var(--label-${i.label})"></i>`:''}</div>`},
   name:{l:'Name',w:'max-content',cell:i=>`<div class="c name"><div class="mini ${thClass(i).replace('th','')}">${thumbInner(i)}</div><span data-rn="media:${i.id}">${hl(dn(i))}</span></div>`},
-  type:{l:'Type',w:'max-content',cell:i=>`<div class="ty" data-tip="${LABELS[i.type]}">${ic(TYPE_ICON[i.type])}</div>`,menu:'Type'},
+  type:{l:'Type',w:'max-content',cell:i=>`<div class="ty${hits(LABELS[i.type])?' hit':''}" data-tip="${LABELS[i.type]}">${ic(TYPE_ICON[i.type])}</div>`,menu:'Type'},
   dur:{l:'Duration',w:'64px',num:1,cell:i=>i.dur?fmtDur(i.dur):''},
-  res:{l:'Resolution',w:'92px',num:1,cell:i=>fmtRes(i)},
+  res:{l:'Resolution',w:'92px',num:1,cell:i=>hl(fmtRes(i))},
   fps:{l:'FPS',w:'52px',num:1,cell:i=>i.fps||''},
-  codec:{l:'Codec',w:'minmax(90px,1fr)',cell:i=>esc(i.codec)},
-  cs:{l:'Colour',w:'minmax(80px,.8fr)',cell:i=>esc(i.cs)},
-  audio:{l:'Audio',w:'minmax(90px,.8fr)',cell:i=>esc(i.audio)},
-  bin:{l:'Bin',w:'minmax(80px,.8fr)',cell:i=>esc(i.bin?binById(i.bin)?.name||'':LABELS.unsorted)},
-  used:{l:'Used',w:'44px',num:1,cell:i=>i.used.length||''},
+  codec:{l:'Codec',w:'minmax(90px,1fr)',cell:i=>hl(i.codec)},
+  cs:{l:'Colour',w:'minmax(80px,.8fr)',cell:i=>hl(i.cs)},
+  audio:{l:'Audio',w:'minmax(90px,.8fr)',cell:i=>hl(i.audio)},
+  bin:{l:'Bin',w:'minmax(80px,.8fr)',cell:i=>i.bin?hl(binById(i.bin)?.name||''):LABELS.unsorted},
+  used:{l:'Used',w:'44px',num:1,cell:i=>i.used.length||'',hit:i=>hits(i.used.join(' '))},
   size:{l:'Size',w:'72px',num:1,cell:i=>i.mb?fmtSize(i.mb):''},
   imported:{l:'Imported',w:'92px',num:1,cell:i=>fmtWhen(i.imported)},
-  file:{l:'File',w:'minmax(120px,1.2fr)',cell:i=>`<span style="direction:rtl;display:block;overflow:hidden;text-overflow:ellipsis">${esc(filePath(i))}</span>`}};
+  file:{l:'File',w:'minmax(120px,1.2fr)',cell:i=>`<span style="direction:rtl;display:block;overflow:hidden;text-overflow:ellipsis">${hl(filePath(i))}</span>`}};
 const COLS_DEFAULT=['label','name','type','dur','res','fps','codec','bin','used','imported'];
 if(S.cols&&!S.cols.includes('label')&&!S.colsLbl){S.cols=['label',...S.cols];S.colsLbl=1}
 const cols=()=>{const c=(S.cols||COLS_DEFAULT).filter(k=>COLS[k]);return c.includes('name')?c:['name',...c]}; // Name can move, never hide
 function rowHTML(i){
   return `<div class="lr t-${i.type}${sel.has(i.id)?' sel':''}${i.offline?' off':''}" style="--rtc:var(--mb-type-${i.type},var(--mb-type-default))" data-id="${i.id}" draggable="true">
-    ${cols().map(k=>k==='type'||k==='name'?COLS[k].cell(i):`<div class="c${COLS[k].num?' num':''}">${COLS[k].cell(i)}</div>`).join('')}</div>`;
+    ${cols().map(k=>k==='type'||k==='name'?COLS[k].cell(i):`<div class="c${COLS[k].num?' num':''}${COLS[k].hit&&COLS[k].hit(i)?' hit':''}">${COLS[k].cell(i)}</div>`).join('')}</div>`;
 }
 function headHTML(){
   const cell=(k,l,num)=>`<div class="${num?'num':''}${S.sort===k?' on':''}" data-sort="${k}" data-col="${k}"${k==='name'?` data-tip="${S.origNames?'Show set names':'Show source names'} (Ctrl+Click)"`:''}>${k==='name'&&S.origNames?'Source name':l}${S.sort===k?ic(S.dir>0?'ArrowUp01':'ArrowDown01'):''}</div>`;
@@ -469,7 +527,7 @@ function renderContent(){
   if(S.view==='list')h+='</div>';
   if(!list.length)h+=`<div class="empty">${ic('Search01')}</div>`;
   const c=$('content'),st=c.scrollTop;c.innerHTML=h;c.scrollTop=st;
-  $('hits').textContent=(q||S.types.length)?list.length:'';
+  $('hits').textContent=(q||S.chips.length)?list.length:'';
   c.querySelectorAll('video').forEach(v=>v.addEventListener('loadeddata',()=>{if(v.currentTime===0)v.currentTime=Math.min(.1,v.duration/2)},{once:true}));
 }
 
@@ -531,6 +589,10 @@ function renderSelection(){
 /* ---------- events: header ---------- */
 const qi=$('q');
 function setQ(v){q=v;qi.value=v;render();}
+function setChips(list){S.chips=list.map(plain);save();render()}
+// empty the field, or put a smart bin's saved rule back
+function clearSearch(){loadRule(ruleBin());save();render()}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-chip]');e.preventDefault();if(b)setChips(S.chips.filter((c,k)=>k!==+b.dataset.chip));qi.focus()});
 qi.addEventListener('input',()=>{q=qi.value;sugI=-1;render();openSug()});
 qi.addEventListener('focus',()=>{sugI=-1;openSug()});
 qi.addEventListener('blur',()=>{setTimeout(closeSug,120);rememberQ()});
@@ -539,18 +601,27 @@ qi.addEventListener('keydown',e=>{
   if(e.key==='ArrowDown'&&rows.length){e.preventDefault();sugI=(sugI+1)%rows.length;drawSug()}
   else if(e.key==='ArrowUp'&&rows.length){e.preventDefault();sugI=(sugI-1+rows.length)%rows.length;drawSug()}
   else if(e.key==='Enter'){if(sugI>=0&&rows[sugI]){e.preventDefault();applySug(rows[sugI])}else{rememberQ();closeSug();if(S.keys&&vis.length){sel=new Set([vis[0]]);anchor=vis[0];renderSelection()}}}
-  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(sugEl){closeSug()}else if(q){setQ('')}else qi.blur()}
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(sugEl){closeSug()}else if($('search').classList.contains('has'))clearSearch();else qi.blur()}
+  else if(e.key==='Backspace'&&!q&&S.chips.length){e.preventDefault();setChips(S.chips.slice(0,-1));openSug()}
 });
 function rememberQ(){const v=q.trim();if(!v)return;S.recent=[v,...S.recent.filter(x=>x!==v)].slice(0,6);save()}
-$('bClear').addEventListener('click',e=>{e.preventDefault();setQ('');qi.focus()});
-$('bSave').addEventListener('click',e=>{e.preventDefault();const v=q.trim();if(!v)return;
-  doit('save smart bin',()=>{const id='s'+Date.now().toString(36);S.smart.push({id,name:v,q:v});S.scope='smart:'+id;q='';qi.value=''})});
+$('bClear').addEventListener('click',e=>{e.preventDefault();clearSearch();qi.focus()});
+/* save what the field shows. A picked smart bin is updated; asNew (or no smart bin picked) makes a new one */
+const canSaveSmart=()=>$('search').classList.contains('has')&&!$('bSave').hidden;
+function saveSmart(asNew){
+  if(!canSaveSmart())return;const s=ruleBin(),r=fieldRule();r.chips=[...scopeChips(),...r.chips].map(plain);
+  if(s&&!asNew)doit('update smart bin',()=>{s.q=r.q;s.chips=r.chips;ruleOn={id:s.id,key:ruleKey(s)}});
+  else doit('save smart bin',()=>{const id='s'+Date.now().toString(36);S.smart.push({id,name:ruleName(r),...r});extra=[];extraFor=null;S.scope='smart:'+id})}
+$('bSave').addEventListener('click',e=>{e.preventDefault();saveSmart()});
+$('bSave').addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();
+  menu([...(ruleBin()?[{label:'Update smart bin',icon:'Bookmark02',act:()=>saveSmart()}]:[]),{label:'Save as new smart bin',icon:'FolderSearch',act:()=>saveSmart(true)}],e.clientX,e.clientY)});
 let typeBase=[],typeCtrl=false;addEventListener('pointerdown',e=>{typeCtrl=e.ctrlKey||e.metaKey},true);
 function typesMenu(){const r=$('bTypes').getBoundingClientRect();
-  const pick=t=>{if(t===null)S.types=[];else if(typeCtrl)S.types=S.types.includes(t)?S.types.filter(x=>x!==t):[...S.types,t];else S.types=(S.types.length===1&&S.types[0]===t)?[]:[t];
-    save();render();if(typeCtrl&&t!==null)typesMenu()};
-  menu([{label:'All types',checked:!S.types.length,right:typeBase.length,act:()=>pick(null)},{sep:true},
-    ...TYPES.map(t=>({label:LABELS[t],checked:S.types.includes(t),right:typeBase.filter(i=>i.type===t).length,act:()=>pick(t)}))],r.left,r.bottom+4)}
+  const types=pickedTypes(),rest=S.chips.filter(c=>c.k!=='type');
+  const pick=t=>{const to=t===null?[]:typeCtrl?(types.includes(t)?types.filter(x=>x!==t):[...types,t]):types.length===1&&types[0]===t?[]:[t];
+    setChips([...rest,...to.map(v=>({k:'type',v}))]);if(typeCtrl&&t!==null)typesMenu()};
+  menu([{label:'All types',checked:!types.length,right:typeBase.length,act:()=>pick(null)},{sep:true},
+    ...TYPES.map(t=>({label:LABELS[t],checked:types.includes(t),right:typeBase.filter(i=>i.type===t).length,act:()=>pick(t)}))],r.left,r.bottom+4)}
 $('types').addEventListener('click',e=>{if(e.target.closest('#bTypes'))typesMenu()});
 $('bViewMode').onclick=()=>{S.view=S.view==='grid'?'list':'grid';save();render()};
 /* APPROVED (Magnus 2026-12-20): N over a panel opens/closes its side panels (no buttons). Either open -> close both; both closed -> open both. */
@@ -575,8 +646,7 @@ function openSug(){
   if(!v.trim()){rows=S.recent.slice(0,6).map(r=>({kind:'recent',label:r,icon:'Clock01',n:results(r).length}))}
   else if(last){
     const base=v.slice(0,v.length-lastRaw.length);
-    for(const f of filters())if(f.tok.startsWith(last)){const nq=base+f.tok;rows.push({kind:'tok',label:f.tok,icon:f.icon,q:nq+' ',n:results(nq).length})}
-    for(const b of BINS)if(SearchMatch.hit(last,b.name).s)rows.push({kind:'bin',label:binPath(b.id).join(' / '),icon:'Folder01',bin:b.id,q:base.replace(/[\s+]+$/,'')+(base.trim()?' ':''),n:results(base,'bin:'+b.id).length});
+    rows=chipsFor(last).filter(c=>!hasChip(S.chips,c)).map(c=>({kind:'chip',label:chipText(c),icon:chipIcon(c),chip:c,q:base,n:results(base,c.k==='bin'&&!ruleBin()?'all':S.scope,[...S.chips.filter(x=>x.k!==c.k),c]).length}));
     rows=rows.filter(r=>r.n>0).slice(0,8);
   }
   sugRows=rows;if(!rows.length){closeSug();return}
@@ -585,11 +655,11 @@ function openSug(){
   const rc=$('search').getBoundingClientRect();sugEl.style.left=rc.left+'px';sugEl.style.top=(rc.bottom+4)+'px';drawSug();
 }
 function drawSug(){if(!sugEl)return;
-  sugEl.innerHTML=sugRows.map((r,k)=>`<button class="c-menuitem${k===sugI?' act':''}" data-k="${k}">${ic(r.icon)}<span class="${r.kind==='tok'?'tok':''}">${esc(r.label)}</span><span class="ct">${r.n}</span></button>`).join('')}
+  sugEl.innerHTML=sugRows.map((r,k)=>`<button class="c-menuitem${k===sugI?' act':''}" data-k="${k}">${ic(r.icon)}<span>${esc(r.label)}</span><span class="ct">${r.n}</span></button>`).join('')}
 function closeSug(){if(sugEl){sugEl.remove();sugEl=null}sugRows=[];sugI=-1}
 function applySug(r){
-  if(r.kind==='bin'){S.scope='bin:'+r.bin;let p=r.bin;while(p){const b=binById(p);if(b&&b.parent&&!S.open.includes(b.parent))S.open.push(b.parent);p=b&&b.parent}save();setQ(r.q)}
-  else setQ(r.kind==='recent'?r.label:r.q);
+  if(r.kind==='chip'){q=r.q;qi.value=q;if(r.chip.k==='bin'&&!ruleBin()){extra=[];extraFor=null;S.scope='all'}setChips([...S.chips,r.chip])}
+  else setQ(r.label);
   qi.focus();closeSug(); // picked: the list shows it
 }
 
@@ -605,6 +675,7 @@ $('side').addEventListener('click',e=>{
     else{extra=[...cur.slice(1),sc];extraFor=S.scope}
     save();render();return}
   extra=[];extraFor=null;S.scope=sc;
+  if(r.dataset.bin||sc==='unsorted')S.chips=S.chips.filter(c=>c.k!=='bin'); // the place picked last wins
   if(r.dataset.bin&&kids(r.dataset.bin).length&&!S.open.includes(r.dataset.bin))S.open.push(r.dataset.bin);
   save();render();
 });
@@ -758,7 +829,7 @@ C.addEventListener('contextmenu',e=>{
     {labels:true,cur:one?one.label:undefined,act:c=>doit('media label',()=>its.forEach(i=>i.label=c))},
     {sep:1},
     one&&{label:'Rename…',icon:'Edit02',hint:'',act:()=>renameItem(one.id)},
-    {label:'Reveal in bin',icon:'FolderSearch',act:()=>{const b=its[0].bin;S.scope=b?'bin:'+b:'unsorted';q='';qi.value='';S.types=[];let p=binById(b);while(p&&p.parent){if(!S.open.includes(p.parent))S.open.push(p.parent);p=binById(p.parent)}save();render();
+    {label:'Reveal in bin',icon:'FolderSearch',act:()=>{const b=its[0].bin;S.scope=b?'bin:'+b:'unsorted';loadRule(null);let p=binById(b);while(p&&p.parent){if(!S.open.includes(p.parent))S.open.push(p.parent);p=binById(p.parent)}save();render();
       C.querySelector(`[data-id="${its[0].id}"]`)?.scrollIntoView({block:'nearest'})}},
     {label:'Move to bin',icon:'Folder01',sub:[{label:LABELS.unsorted,icon:'Inbox',act:()=>doit('move to bin',()=>its.forEach(i=>i.bin=null))},{sep:1},...BINS.map(b=>({label:binPath(b.id).join(' / '),act:()=>doit('move to bin',()=>its.forEach(i=>i.bin=b.id))}))]},
     ...srcItems(its,one),
@@ -872,7 +943,7 @@ addEventListener('keydown',e=>{
   const typing=e.target.matches('input[type=text],input:not([type]),.rn');
   const ctrl=e.ctrlKey||e.metaKey;
   /* Ctrl+Z is the app's (src/keymap.js), also while the search field has focus (data-app-undo). Search letters and view changes are never undo steps. */
-  if(e.key==='Escape'){if(menuEl){closeMenu();return}if(!typing&&q){setQ('');return}if(!typing&&sel.size){sel.clear();renderSelection()}return}
+  if(e.key==='Escape'){if(menuEl){closeMenu();return}if(!typing&&$('search').classList.contains('has')){clearSearch();return}if(!typing&&sel.size){sel.clear();renderSelection()}return}
   if(!typing&&!ctrl&&!e.altKey&&e.key.toLowerCase()==='n'&&overMB){e.preventDefault();toggleSidePanels();return}
   /* APPROVED (Magnus 2026-12-20): X or Delete = delete the picked bins, or remove the selected media from the project (one undo step), never while typing */
   if(!typing&&!ctrl&&!e.altKey&&(e.key==='Delete'||e.key.toLowerCase()==='x')){const t=delTarget();if(t){e.preventDefault();t.side?delSide(t.side):removeSel()}return}
@@ -898,6 +969,8 @@ C.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefaul
 /* thumbnail size by wheel: dropped (Ctrl+wheel is sideways everywhere); the size slider stays */
 
 ITEMS.forEach(i=>{i.orig=i.orig||i.name});
+S.smart.forEach(s=>{if(!s.chips)oldRule(s)});
+if(!S.chips)S.chips=(S.types||[]).map(v=>({k:'type',v})); // saved before chips
 scopeCheck(); // a saved view can point at a bin that is gone
 /* ---------- hooks for the merged app (Main Prototype) ----------
    CreateMedia.addComp({name,w,h,fps,secs,quiet}) -> id : a new comp in the Comps bin (one undo step, or part of the app's open group).

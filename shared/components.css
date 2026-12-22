@@ -193,3 +193,9 @@ span.c-swatch{cursor:inherit}
 
 /* The ONE inline rename field (src/rename.js): lies on the name it edits, same font, text left aligned where it stood */
 .c-rename{position:fixed;z-index:var(--z-loupe);box-sizing:border-box;margin:0;padding-block:0;border:var(--hairline) solid var(--accent);border-radius:var(--radius-control);background:var(--surface-raised);color:var(--text);text-align:left;font:400 var(--text-sm)/1 var(--font-sans);outline:none}
+
+/* chip: one exact filter in a search field (Type: Comp), with its remove button */
+.c-chip{display:inline-flex;align-items:center;flex:none;height:var(--p-z-18);padding-left:var(--space-1);border-radius:var(--radius-key);background:var(--accent-tint);color:var(--accent);font:500 var(--text-sm)/1 var(--font-sans);white-space:nowrap;cursor:default}
+.c-chip button{display:grid;place-items:center;width:var(--p-z-16);height:100%;padding:0;border:0;background:none;color:inherit;opacity:.6;cursor:pointer}
+.c-chip button:hover{opacity:1}
+.c-chip svg{width:10px;height:10px}

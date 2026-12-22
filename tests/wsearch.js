@@ -47,11 +47,11 @@ await pg.evaluate(()=>CreateShowEditor('media'));await sl(600);
 const q=pg.locator('#mediaHead #q'),rows=()=>pg.evaluate(()=>[...document.getElementById('mediaHost').shadowRoot.querySelectorAll('#content [data-id]')].map(x=>CreateMedia.list().find(m=>m.id===x.dataset.id).name)),
   sug=()=>pg.evaluate(()=>[...document.getElementById('mediaPop').shadowRoot.querySelectorAll('#sug .c-menuitem')].map(x=>[x.children[1].textContent,+x.querySelector('.ct').textContent]));
 const mput=async v=>{await q.focus();await q.fill(v)};
-await every('Media list',[['comp','Intro'],['comp','Comp plate'],['comp plate','Comp plate'],['plate comp','Comp plate'],['video','Test video'],['unused','Comp plate'],['alpha','Comp plate'],['h.264','Test video'],['3840x2160','Test video']],mput,rows);
-await every('Media dropdown',[['comp','comp'],['video','video'],['alpha','alpha'],['4k','4k'],['25fps','25fps']],mput,async()=>(await sug()).map(x=>x[0]));
-for(const w of ['com','comp','COMP','comp ']){await mput(w);await sl(80);const s=(await sug()).find(x=>x[0]==='comp'),n=(await rows()).length;ok('Media "'+w+'": dropdown count = list',s&&s[1]===n,[s,n])}
-await mput('comp');await sl(80);if(process.env.SHOT)await pg.screenshot({path:process.env.SHOT});
-await pg.keyboard.press('ArrowDown');await pg.keyboard.press('Enter');await sl(80);ok('Media: picking closes the dropdown, keeps the hits',!(await sug()).length&&(await rows()).includes('Intro'),[await sug(),await rows()]);
+await every('Media list',[['comp','Intro'],['comp','Comp plate'],['comp plate','Comp plate'],['plate comp','Comp plate'],['video','Test video'],['h.264','Test video'],['3840x2160','Test video']],mput,rows);
+await every('Media dropdown',[['comp','Type: Comp'],['video','Type: Video'],['alpha','Alpha'],['unused','Unused'],['4k','Resolution: 4K'],['25fps','FPS: 25']],mput,async()=>(await sug()).map(x=>x[0]));
+// typed text is text; picking the suggestion makes an exact chip (tests/wsmartrule.js)
+await mput('comp');await sl(80);{const n=(await sug()).find(x=>x[0]==='Type: Comp');ok('Media dropdown count = comps',n&&n[1]===(await pg.evaluate(()=>CreateMedia.list().filter(m=>m.type==='comp').length)),n)}if(process.env.SHOT)await pg.screenshot({path:process.env.SHOT});
+await pg.keyboard.press('ArrowDown');await pg.keyboard.press('Enter');await sl(80);ok('Media: picking closes the dropdown, shows just the comps',!(await sug()).length&&(await rows()).includes('Intro')&&!(await rows()).includes('Comp plate'),[await sug(),await rows()]);await pg.locator('#mediaHead #bClear').click();
 
 // ---- bins: X / Delete ----
 const bins=()=>pg.evaluate(()=>[...document.getElementById('mediaHost').shadowRoot.querySelectorAll('#side [data-bin] .nm')].map(x=>x.textContent)),media=()=>pg.evaluate(()=>CreateMedia.list().map(m=>m.name+(m.bin?'@'+m.bin:'')).sort());
