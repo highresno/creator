@@ -26,12 +26,17 @@ function cpUni(L,done){if(done||L.linTex)return {u_tp:2,u_cp:{i:0}};const p=CP.b
 function cpLayer(L,done){const u=cpUni(L,done);gl.uniform1f(LP.u.u_tp,u.u_tp);gl.uniform1i(LP.u.u_cp,u.u_cp.i);gl.uniform1i(LP.u.u_cl,1);if(!u.u_cp.i)return;
   gl.uniform1f(LP.u.u_cs,u.u_cs);for(const k of ['u_cm0','u_cm1','u_cm2'])gl.uniform4f(LP.u[k],...u[k]);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,u.u_cl);gl.activeTexture(gl.TEXTURE0)}
-// blend modes on premultiplied linear light. Multiply needs two passes, so it also is right where nothing lies below
-function layerQuad(mode){const q=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4),A=[gl.ONE,gl.ONE_MINUS_SRC_ALPHA];
-  gl.uniform1f(LP.u.cap,mode==='screen'?1:0);gl.blendEquation(mode==='lighten'?gl.MAX:gl.FUNC_ADD);
+// a layer into SCENE with its blend mode (BLENDS, canvas.html). The GPU mixes normal, add, screen and multiply by itself, on
+// premultiplied linear light; multiply in two passes, so it also is right where nothing lies below. Every other mode reads
+// a copy of what lies below in the layer shader.
+function layerQuad(mode){const q=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4),A=[gl.ONE,gl.ONE_MINUS_SRC_ALPHA],own=!!mode&&!['normal','add','screen','multiply'].includes(mode);
+  gl.uniform1f(LP.u.cap,mode==='screen'?1:0);gl.uniform1i(LP.u.u_bd,2);gl.uniform1i(LP.u.u_bm,own?BLEND_INDEX[mode]||0:0);
+  if(own){gl.activeTexture(gl.TEXTURE2);const to=SCENE,d=target(ncFB?'backdrop_nc':'backdrop',to.w,to.h);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,to.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,d.fb);
+    gl.blitFramebuffer(0,0,to.w,to.h,0,0,to.w,to.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,to.fb);
+    gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.activeTexture(gl.TEXTURE0)}
   if(mode==='multiply'){gl.blendFuncSeparate(gl.DST_COLOR,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);q();gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE);q()}
   else{if(mode==='screen')gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_COLOR,...A);else if(mode==='add')gl.blendFuncSeparate(gl.ONE,gl.ONE,...A);else gl.blendFunc(...A);q()}
-  gl.blendEquation(gl.FUNC_ADD)}
+  if(own){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(LP.u.u_bm,0)}}
 // ---------- SCENE and the view ----------
 // AgX = the fit of Blender's AgX base by B. Wrensch. HDR on an ordinary screen: the whole range is dimmed to fit, so white is grey and brighter light shows
 FX_FS.view=`uniform sampler2D u_t;uniform int u_view;

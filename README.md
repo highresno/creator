@@ -153,6 +153,7 @@ Test: `tests/wtlsearch.js`.
 ## Effects (rule for every agent)
 
 - No presets. Search lists only effects that are built. Every effect: own params, then Mix (`amount`) + Blend from the shared shell.
+- Blend modes = `BLENDS` in canvas.html: ONE list and ONE formula per mode for layers, effects and the Blend node (After Effects' names and order; no Dissolve, no stencils). Light modes mix linear light; the ones built around middle grey (Overlay, Burn, Hue ...) mix display values. A new mode is one line there. The GPU mixes Normal, Add, Screen and Multiply on layers itself, the rest read a copy of what lies below (`layerQuad`). Normal: an effect replaces the layer, a layer and the Blend node lie over. Test `tests/wblend.js`.
 - Black = 0, white = 1 (display values) everywhere, like Blender, so image data can drive values in nodes.
 - Direct manipulation: click a graph / ramp to add a point / stop, drag it, drag it off to remove it; the picked one shows small typed fields. Plain numbers stay normal fields (keyable, exposable in Nodes).
 - For a standard effect call `registerEffect(id, {params, aliases, version, category, render, grow, ...})` after installing its labels. This also registers its renderer, optional growth, node and search command. Add its icon to gen_cmdicons.js (requires @hugeicons/core-free-icons 4.5.0). New control types that need the whole row return `wide:true`.

@@ -133,7 +133,7 @@ function ngWalk(e,g,inT,w,h,res,tag,root){const memo={},busy=new Set();
     else if(n.type==='frame')r2=null;
     else if(kmNgBypass(g,n))r2=ev(n.inp[NODE_TYPES[n.type].ins[0]]);
     else if(n.type==='blend'){const A=ev(n.inp.a),B=ev(n.inp.b);if(A&&B){const mix=mask?1:(ngVal(e,n,'amount',g)??100)/100,bl=BLEND_INDEX[ngVal(e,n,'blend',g)]||0;
-      r2=ngKept(name(n.id),['blend',mix,bl,rev(A),rev(B)],k=>{const d=target(k,w,h);pass('shell',d,{u_in:A.tex,u_b:B.tex,u_amount:mix,u_blend:{i:bl}});return d});r2=masked(A,r2)}else r2=A||B}
+      r2=ngKept(name(n.id),['blend',mix,bl,rev(A),rev(B)],k=>{const d=target(k,w,h);pass('shell',d,{u_in:A.tex,u_b:B.tex,u_amount:mix,u_blend:{i:bl||-1}});return d});r2=masked(A,r2)}else r2=A||B}
     else if(n.type==='time_offset'){const off=Math.round(+ngVal(e,n,'to_frames',g)||0);r2=off?ngOffset(e,n,off,w,h,res,tag):ev(n.inp.in)}
     else if(T2.draw)r2=T2.draw(ngDrawCtx(null,e,g,n,sock,ev,name,rev,w,h))||null
     else if(RENDERERS[n.type]){const num=T2.numKey; // no picture in Image but one on its numbers: its own number is the picture
