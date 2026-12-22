@@ -124,10 +124,11 @@ function kmDown(e){if(!KEYMAP||ngDragging)return;if(sortKey(e))return; // a row 
   const panel=kmPanelAt(lastPtr[0],lastPtr[1]);
   if(typeof mkKeyDown==='function'&&mkKeyDown(e,mods,panel)){e.stopImmediatePropagation();return} // markers.js: G / X / F2 on selected markers
   for(const k of KEYMAP){if(!k.code||k.code!==e.code||(k.mods||'')!==mods)continue;const fn=k.run&&(k.run[panel]||k.run['*']);
-    if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(fn&&(!e.repeat||k.run['*']))fn(e);return}}
+    if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(!fn||e.repeat&&!k.run['*'])return;
+    const why=k.cmd&&kmWhy(k.cmd,panel);if(why)toast(why);else fn(e);return}} // the key and its grey row follow the same condition (cmdneeds.js)
 // every key action is a command too (search finds it, its key shows beside it). panels = where it fits; elsewhere it shows greyed
 var kmCtx=null,kmName=null; // the panel and the name under the pointer when search opened
-function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[kmCtx]||k.run.timeline);if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}
+function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[kmCtx]||!kmCtx&&(k.run.timeline||Object.values(k.run)[0]));if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}
 {const panelsOf=k=>Object.keys(k.run||k.do).filter(p=>p!=='*');
   for(const k of KEYMAP){if(!k.cmd)continue;const c=COMMANDS.find(x=>x.id===k.cmd),run=()=>kmRunCmd(k.cmd);
     if(k.cmd==='view.frame_selected'){if(c)c.panels=['viewer'];continue}
@@ -136,7 +137,7 @@ function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[km
   for(const c of COMMANDS){if(c.panels)continue;
     if(/^(view\.(frame|actual|rulers|outlines|pixel|dots)|guide\.)/.test(c.id))c.panels=['viewer'];
     else if(/^nodes\.add/.test(c.id))c.panels=['nodes'];
-    else if(/^media\./.test(c.id))c.panels=['media'];}
+    else if(c.id==='media.new_comp')c.panels=['media'];}
   COMMANDS.push({id:'name.reset',name:'Reset name',kbd:'Backspace',aliases:['original','name','rename','default'],run:()=>{if(!kmName||!InlineName.reset(kmName.type,kmName.id))toast('No renamed name under the pointer')}},
     {id:'km.solo_end',name:'End solo',aliases:['solo','unsolo','off'],run:()=>{if(tlSolo){tlSolo=null;tlRender(true)}kmSoloEndFx();kmSoloEndNodes()}},
     {id:'app.keys',name:'Keyboard shortcuts',aliases:['keys','shortcuts','hotkeys','keymap','settings'],run:()=>{settingsTab='keys';openSettings()}});}
@@ -150,8 +151,10 @@ var kmItemKey=it=>it.kind==='command'?(COMMANDS.some(c=>c.id===it.id)?'c:'+it.id
 function kmRecent(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a=(kmRecentS[p]||[]).filter(x=>x!==k);a.unshift(k);kmRecentS[p]=a.slice(0,3);kmSave('create.proto.search.recent',kmRecentS)}
 function kmPinToggle(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a=kmPinS[p]||(kmPinS[p]=[]),i=a.indexOf(k);
   if(i>=0)a.splice(i,1);else{if(a.length>=5)a.pop();a.unshift(k)}kmSave('create.proto.search.pins',kmPinS);toast((i>=0?'Unpinned in ':'Pinned in ')+kmPanelName(p))}
+// how a command looks in every list: its own icon, and whether it is on. The one place for it
+var kmCmdLook=c=>({icon:(c.id.startsWith('tool.')&&TL_TOOLS.find(t=>'tool.'+t.id===c.id)||{}).icon||cmdIcon(c.id)||ICON.terminal,on:!!(c.checked&&c.checked())});
 function kmCmdItem(id){const c=COMMANDS.find(x=>x.id===id);if(!c||c.hidden)return null;
-  return {kind:'command',id:c.id,name:c.name||lbl('cmd.'+c.id),icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,caption:'',run:c.run,score:0}}
+  return {kind:'command',id:c.id,name:c.name||lbl('cmd.'+c.id),...kmCmdLook(c),kbd:c.kbd,caption:'',run:c.run,score:0}}
 function kmFits(it){const ctx=kmCtx;if(!ctx)return true;
   if(it.kind==='effect')return ctx!=='media';
   if(it.kind==='command'){const c=COMMANDS.find(x=>x.id===it.id);return !c||!c.panels||c.panels.includes(ctx)}return true}
@@ -160,11 +163,12 @@ function kmSearchPost(out,text){if(!kmPinS)return out.sort((a,b)=>b.score-a.scor
   if(!text){const seen=new Set(),pick=(keys,cap)=>{for(const k of keys||[]){if(seen.has(k))continue;const id=k.slice(2);
       const it=k[0]==='c'?kmCmdItem(id):out.find(x=>kmItemKey(x)===k);if(!it)continue;seen.add(k);top.push({...it,caption:cap,km:true})}};
     pick(kmRecentS[kmCtx||'none'],'Recent');pick(kmPinS[kmCtx||'none'],'Pinned');out=out.filter(x=>!seen.has(kmItemKey(x)))}
-  for(const it of [...top,...out])if(!it.disabled&&!kmFits(it))it.disabled='Not in '+kmPanelName(kmCtx);
-  out.sort((a,b)=>(!!a.disabled-!!b.disabled)||b.score-a.score);
-  top.sort((a,b)=>!!a.disabled-!!b.disabled);
-  return [...top,...out].slice(0,14)}
-function kmSearchOpen(){kmName=InlineName.at(lastPtr[0],lastPtr[1]);kmCtx=kmPanelAt(lastPtr[0],lastPtr[1]);for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx');
+  // one place decides what is grey (cmdneeds.js), also for Recent and Pinned; grey ones sit below everything that can run (Magnus)
+  for(const it of [...top,...out]){it.disabled=kmItemWhy(it)||null;if(it.disabled)it.caption=it.km?it.caption+' · '+it.disabled:it.disabled}
+  out.sort((a,b)=>b.score-a.score);const all=[...top,...out];
+  return [...all.filter(it=>!it.disabled),...all.filter(it=>it.disabled)].slice(0,14)}
+function kmSearchOpen(){if(drvHover&&!drvHover.elx?.matches(':hover'))drvHover=null; // value commands: the value under the pointer, never one it left
+  kmName=InlineName.at(lastPtr[0],lastPtr[1]);kmCtx=kmPanelAt(lastPtr[0],lastPtr[1]);for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx');
   const h={viewer:'viewerHost',timeline:'timelineHost',properties:'propsHost',nodes:'nodesHost',media:'mediaHost'}[kmCtx],a=h&&document.getElementById(h)&&document.getElementById(h).closest('.area');if(a)a.classList.add('km-ctx')}
 function kmSearchClose(){for(const a of document.querySelectorAll('.km-ctx'))a.classList.remove('km-ctx')}
 // mode corners (Magnus): effect solo shows in the Properties corner, node solo in the Nodes corner; click = end it

@@ -1,0 +1,141 @@
+// ===== WHEN A COMMAND CAN RUN (Magnus 2026-12-22: what would do nothing now is grey, everywhere) =====
+// RULE: every command says here what it needs. One answer, kmWhy(id, panel), is used by the search (Recent and Pinned too),
+// the key, right-click menus ({cmd:'id'} in openMenu) and the File / Edit menus. A header button with a command: disabled=!!kmWhy(id).
+// '' = it can run now; otherwise the short reason, shown on the grey row.
+// New command: add its id to CMD_NEEDS ('always' when it always does something). A key ending in _ covers all ids that start
+// with it. build.py stops on a command without a line here or without an icon, and tests/wneeds.js runs every command in
+// several projects: a white one must change something, a grey one must not.
+// Test the thing the command really works on (the same list its run() uses), not something that is usually true.
+var ndGraph=()=>ngTarget()?.g,ndNodes=ok=>{const g=ndGraph();return !!g&&ngPicked(g).some(ok)};
+var ndPick=()=>[...selSet].filter(L=>layers.includes(L)); // what the layer commands work on
+var ndActive=()=>sel&&sel!==comp&&layers.includes(sel)?sel:null; // what the one-layer commands work on
+var ndNoLayer=()=>layers.length?'No layer selected':'No layers';
+var ndNoNode=ok=>!ndGraph()?'No Effect Nodes':ndNodes(()=>true)?'Not for this node':'No node selected';
+var ndVal=()=>drvHover&&drvHover.addr&&lyByUid(drvHover.addr.u)?drvHover.addr:null; // the value under the pointer
+var ndEx=()=>{const a=ndVal();return a&&exCan(drvHover)&&!tlLocked(lyByUid(a.u))?[lyByUid(a.u),exGroupOf(a.k)]:null};
+var ndShown=id=>{const h=document.getElementById(id);return !!h&&h.isConnected&&h.getClientRects().length>0};
+var ndMedia=()=>window.CreateMedia&&CreateMedia.selected?tlMediaItems(CreateMedia.selected()):[];
+var ndNear=(a,b)=>Math.abs(a-b)<1e-6;
+// each need: (arg) => true, or the reason
+var NEEDS={
+  always:()=>true,
+  comp:()=>COMPS.length>0||'No comp',
+  comps:()=>COMPS.length+mediaComps().filter(m=>compLinked(m)<0).length>1||'No other comp',
+  undo:()=>AppHistory.done.length>0||'Nothing to undo',
+  redo:()=>AppHistory.undone.length>0||'Nothing to redo',
+  layers:()=>layers.some(tlSoloOn)||'No layers',
+  layer:()=>ndPick().length>0||ndNoLayer(),
+  active:()=>!!ndActive()||ndNoLayer(),
+  picture:()=>!ndActive()?ndNoLayer():!sel.audioOnly||'Audio only',
+  text:()=>ndActive()?.kind==='Text'||'No text layer selected',
+  axis:tag=>txaChoices(sel).some(x=>x.id===TXA_AX+tag)||'Not in this font',
+  sound:()=>!ndPick().length?ndNoLayer():ndPick().some(L=>(L.audio||L.audioOnly)&&!tlLocked(L))||'No audio',
+  inside:()=>{const f=Math.round(T);return !ndPick().length?ndNoLayer():ndPick().some(L=>L.in<f&&f<L.out)||'Playhead is outside'},
+  reset:p=>({position:()=>!ndNear(sel.px,comp.w/2)||!ndNear(sel.py,comp.h/2),rotation:()=>!ndNear(sel.rot,0),scale:()=>!ndNear(sel.sx,1)||!ndNear(sel.sy,1),
+    anchor:()=>!ndNear(sel.ax,sel.w/2)||!ndNear(sel.ay,sel.h/2)})[p]()||'Already reset',
+  unkeyed:g=>!keyAt(sel,g,T)||'Already keyed here',
+  keyed:g=>!ndPick().length?ndNoLayer():ndPick().some(L=>g?animated(L,g):L.keys)||'No keyframes',
+  keys:()=>[...tlKsel].some(k=>{const [u,g,f]=k.split('~'),L=kidL(u);return L&&L.keys&&!tlLocked(L)})||'No keyframe selected',
+  rows:()=>!ndPick().length?ndNoLayer():ndPick().some(L=>tlRowSet(L).size||tlUVals(L).length)||'No keyframes',
+  solo:()=>!!tlSolo||'No solo',
+  anySolo:()=>!!tlSolo||kmFxSolo.size>0||kmNgSolo.size>0||'No solo',
+  soloLayer:()=>!!tlSolo||kmSelLayers().length>0||ndNoLayer(),
+  parentable:()=>!ndPick().length?ndNoLayer():ndPick().some(L=>L.parent)||layers.some(o=>!ndPick().some(L=>lyDescends(o,L)))||'No other layer',
+  parented:()=>!ndPick().length?ndNoLayer():ndPick().some(L=>L.parent)||'No parent',
+  effect:()=>kmFxSel().length>0||'No effect selected',
+  effectNotText:()=>kmFxSel().some(e=>e.effect!=='text')||'No effect selected',
+  effectNamed:()=>!!(ndActive()&&P.selected&&InlineName.can('fx',P.selected)&&findFx(P.selected))||'No effect selected',
+  effects:()=>!ndActive()?ndNoLayer():(sel.effects||[]).some(e=>e.effect!=='text')||'No effects',
+  time:to=>T!==(to==='start'?comp.rs:comp.re)||'Already there',
+  timeline:()=>ndShown('timelineHost')||'Timeline is not open',
+  media:()=>ndShown('mediaHost')||'Media is not open',
+  mediaPicked:()=>ndMedia().length>0||'No media selected',
+  unlocked:()=>!tlLocked(sel)||'Track is locked',
+  // Effect Nodes
+  graph:()=>!!ndGraph()||'No Effect Nodes',
+  ownGraph:()=>!ndGraph()?'No Effect Nodes':!ndGraph().outputs||'Not for a group',
+  graphOrPin:()=>!!(ngPin||ndGraph())||'No Effect Nodes',
+  node:()=>ndNodes(()=>true)||ndNoNode(),
+  nodes2:()=>ndGraph()&&ngPicked(ndGraph()).length>1||(ndGraph()?'Fewer than two nodes selected':'No Effect Nodes'),
+  toInsert:()=>ngPicked(ndGraph()).filter(n=>!['in','out','inputs'].includes(n.type)).length>1||'Only the group is selected',
+  nodeNot:types=>ndNodes(n=>!types.split(',').includes(n.type))||ndNoNode(),
+  nodeOff:()=>ndNodes(n=>n.type!=='out'&&!(n.type==='in'&&!n.onlyInput))||ndNoNode(),
+  nodeShow:()=>!!ngShown||(ndGraph()&&ngPicked(ndGraph()).length===1?ndNodes(n=>!['out','frame'].includes(n.type)):false)||ndNoNode(),
+  nodeGroup:()=>ndNodes(n=>n.group)||(ndGraph()?'No group selected':'No Effect Nodes'),
+  groupName:()=>!!ndGraph()&&(!!ndGraph().outputs||ngPicked(ndGraph()).length===1&&ndNodes(n=>n.group))||(ndGraph()?'No group selected':'No Effect Nodes'),
+  inGroup:()=>!!ndGraph()?.outputs&&ngGroupUsers(ndGraph()).length>0||'Not in a group',
+  nodesCopied:()=>!!ngClip||'Nothing copied',
+  library:()=>ngLibrary().length>0||'The library is empty',
+  // markers and ruler guides
+  markers:()=>mkAll().length>0||'No markers',
+  marker:()=>mkPicked().length>0||'No marker selected',
+  markerEdit:()=>mkPicked().some(p=>mkCanEdit(p.o))||'No marker selected',
+  markerLong:()=>mkPicked().some(p=>p.m.d)||'No marker with a length selected',
+  markerNext:()=>mkAll().some(p=>p.a>T)||'No marker after the playhead',
+  markerPrev:()=>mkAll().some(p=>p.a<T)||'No marker before the playhead',
+  markersComp:()=>mkList(comp).length>0||'No comp markers',
+  markersClip:()=>!kmSelLayers().length?ndNoLayer():kmSelLayers().some(L=>mkCanEdit(L)&&mkList(L).length)||'No markers',
+  guide:()=>rgList().some(g=>g.id===rgSel)&&!rgLocked()||'No guide selected',
+  guides:()=>rgList().length>0||'No guides',
+  overlay:()=>S.guides.length>0||'No guide is on',
+  // the value or name under the pointer
+  value:()=>!!ndVal()||'No value under the pointer',
+  valuePaste:()=>{const a=ndVal(),d=a&&drvOf(a);return !!drvClip&&drvClip.comp===compCur&&!!lyByUid(drvClip.a.u)&&!drvSame(drvClip.a,a)&&!(d&&drvSame(d,drvClip.a))||'No value copied'},
+  driver:()=>!!drvOf(ndVal())||'No driver',
+  driven:()=>drvIsMaster(drvOf(ndVal())||ndVal())||'Drives nothing',
+  exValue:()=>!!ndEx()||'No value under the pointer',
+  expression:()=>!!exOf(...ndEx())||'No expression',
+  expressionOn:()=>exOn(...ndEx())||'No expression',
+  name:()=>!!kmName&&InlineName.canReset(kmName.type,kmName.id)||'No renamed name under the pointer',
+};
+// command -> needs, checked in this order (space = and, name:arg). A panel map when the key does something else per panel.
+var CMD_NEEDS={
+  'app.settings':'always','app.keys':'always','area.maximize':'always','file.import':'always','file.new_project':'always','view.clean':'always',
+  'edit.undo':'undo','edit.redo':'redo','edit.deselect':'active',
+  'comp.new':'always','comp.switch':'comps','comp.rename':'comp',
+  'view.frame_selected':{properties:'always',nodes:'graph','*':'comp'},'view.frame_comp':'comp','view.frame_all':'comp','view.actual_pixels':'comp',
+  'view.rulers':'comp','view.outlines':'comp','view.pixel_grid':'comp','view.dots':'comp','guide.off':'comp overlay','guide._':'comp',
+  'rguide.add_':'comp','rguide.show':'comp','rguide.lock':'comp','rguide.edit':'comp guide','rguide.clear':'comp guides',
+  'time.play':'comp','time.start':'comp time:start','time.end':'comp time:end','time.auto_key':'always',
+  'timeline.frame_all':'timeline comp','timeline.frame_selected':'timeline comp','timeline.search_values':'timeline layers','tool._':'always',
+  'layer.new_':'always','layer.duplicate':'layer','layer.delete':'layer','layer.split':'inside','layer.trim_':'inside','layer.sound':'sound',
+  'layer.rename':'active unlocked','layer.label_colour':'active','layer.solo_viewer':'solo','layer.replace_source':'active unlocked mediaPicked',
+  'layer.reset_position':'picture reset:position','layer.reset_rotation':'picture reset:rotation','layer.reset_scale':'picture reset:scale','layer.center_anchor':'picture reset:anchor',
+  'layer.parent':'parentable','layer.clear_parent':'parented','layer.remove_all_effects':'effects','effect_name.rename':'effectNamed',
+  'layer.solo':{properties:'effect',nodes:'node','*':'soloLayer'},'km.solo_end':'anySolo',
+  'km.mute':{properties:'effectNotText',nodes:'nodeNot:in,out','*':'layer'},'km.show_keyed':'rows','km.marker':'comp',
+  'km.duplicate_move':{nodes:'nodeNot:in,out','*':'timeline layer'},
+  'key.position':'picture unkeyed:position','key.scale':'picture unkeyed:scale','key.rotation':'picture unkeyed:rotation','key.opacity':'picture unkeyed:opacity',
+  'key.clear':'keyed','key.clear_position':'keyed:position','key.clear_scale':'keyed:scale','key.clear_rotation':'keyed:rotation','key.clear_opacity':'keyed:opacity','key.clear_anchor':'keyed:anchor',
+  'key.scale_selected':'timeline keys','key.delete_selected':'keys',
+  'track.hidden':'layer','track.locked':'layer','track.colour':'active','track.rename':'active',
+  'text.new':'always','text.tool':'comp','text.edit':'text','text.load_font':'text','text.animate_':'text',
+  'text.animate_ax_wght':'text axis:wght','text.animate_ax_wdth':'text axis:wdth','text.animate_ax_slnt':'text axis:slnt',
+  'marker.delete':'markerEdit','marker.rename':'markerEdit','marker.colour':'markerEdit','marker.goto':'markers','marker.next':'markerNext','marker.prev':'markerPrev',
+  'marker.select_all':'markers','marker.range':'markerLong','marker.delete_comp':'markersComp','marker.delete_clips':'markersClip',
+  'value.copy_value':'value','value.paste_driver':'value valuePaste','value.remove_driver':'value driver','value.select_driven':'value driven',
+  'value.expression':'exValue','value.expression_toggle':'exValue expression','value.expression_bake':'exValue expressionOn','value.expression_remove':'exValue expression',
+  'name.reset':'name',
+  'media.new_comp':'mediaPicked','media.bins':'media','media.details':'media','media.grid':'media','media.list':'media',
+  'nodes.open_panel':'always','nodes.new_graph':'always','nodes.palette':'graph','nodes.add_':'graph','nodes.arrange':'graph','nodes.select_all':'graph',
+  'nodes.rename_graph':'graph','nodes.delete_graph':'graph','nodes.duplicate_graph':'ownGraph','nodes.pin':'graphOrPin','nodes.library_save':'graph','nodes.library_remove':'library',
+  'nodes.show':'nodeShow','nodes.pull_out':'nodeNot:in,out,frame','nodes.link_picked':'nodes2','nodes.select_linked':'node','nodes.group':'nodeNot:in,out,inputs',
+  'nodes.ungroup':'nodeGroup','nodes.rename_group':'groupName','nodes.insert_group':'nodeGroup toInsert','nodes.separate':'inGroup nodeNot:in,out,inputs',
+  'nodes.fold':'nodeNot:frame,reroute','nodes.hide_unused':'nodeNot:frame,reroute,out','nodes.swap':'nodeNot:in,out,inputs,frame,reroute',
+  'nodes.copy':'nodeNot:in,out','nodes.cut':'nodeNot:in,out','nodes.paste':'graph nodesCopied',
+};
+// the line for an id: its own, else the longest prefix ('guide._' = every id under guide.)
+function kmNeedOf(id){if(Object.hasOwn(CMD_NEEDS,id))return CMD_NEEDS[id];let best=null,n=0;
+  for(const k in CMD_NEEDS){if(!k.endsWith('_'))continue;const p=k.endsWith('._')?k.slice(0,-1):k;if(id.startsWith(p)&&p.length>n){best=CMD_NEEDS[k];n=p.length}}return best}
+function kmNeedWhy(need){for(const part of need.split(' ')){const i=part.indexOf(':'),r=i<0?NEEDS[part]():NEEDS[part.slice(0,i)](part.slice(i+1));if(r!==true)return r||'Not now'}return ''}
+function kmWhy(id,panel){const n=kmNeedOf(id);return n?kmNeedWhy(typeof n==='string'?n:n[panel]||n['*']):''}
+// a found item (search): panel first, then what it needs. Effects go on the selected layer, over the Nodes panel into the graph
+function kmItemWhy(it){
+  if(!kmFits(it))return 'Not in '+kmPanelName(kmCtx);
+  if(it.kind==='media')return kmNeedWhy('timeline');
+  if(it.kind==='effect'){const def=EFFECTS[it.id];if(def&&def.disabled)return lbl(def.disabled);
+    if(kmCtx==='nodes'&&NODE_TYPES[it.id])return kmNeedWhy('graph');return kmNeedWhy('active')||(def&&def.needs&&def.needs(sel))||''}
+  return it.kind==='command'?kmWhy(it.id,kmCtx):''}
+// a menu item {cmd:'id'}: name, key, action and grey come from the command; anything given beside it wins
+function kmMenuItem(it){const c=COMMANDS.find(x=>x.id===it.cmd);if(!c)return it;
+  return {label:c.name||lbl('cmd.'+c.id),kbd:c.kbd,action:c.run,...it,disabled:!!it.disabled||!!kmWhy(it.cmd,it.panel)}}

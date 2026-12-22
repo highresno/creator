@@ -53,19 +53,14 @@ function layerRename(L){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]
 function afterLayerEdit(){if(typeof T==='number')for(const L of layers)evalAnim(L,T);vidSync();panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
 function layerMenu(L,x,y,frame){
   if(!selSet.has(L))selOnly(L);else sel=L;
-  const ts=layerTargets(),f=typeof T==='number'?Math.round(T):0,inside=ts.some(o=>o.in<f&&f<o.out);
+  const ts=layerTargets();
   openMenu(x,y,[
-    {label:'Duplicate',action:layersDuplicate},
-    {label:'Split at playhead',disabled:!inside,action:layersSplit},
-    {label:'Trim start to playhead',disabled:!inside,action:()=>layersTrim(false)},
-    {label:'Trim end to playhead',disabled:!inside,action:()=>layersTrim(true)},
+    {cmd:'layer.duplicate',label:'Duplicate'},{cmd:'layer.split'},{cmd:'layer.trim_start'},{cmd:'layer.trim_end'},
     'sep',
-    {label:'Clear keyframes',disabled:!ts.some(o=>o.keys),action:()=>{for(const o of ts)clearKeys(o,null)}},
-    {label:'Rename…',kbd:'F2',disabled:ts.length!==1,action:()=>layerRename(L)},
-    {label:'Label colour…',action:()=>typeof colorMenu==='function'&&colorMenu(L,x,y)},
+    {cmd:'key.clear'},{cmd:'layer.rename',label:'Rename…',disabled:ts.length!==1},{cmd:'layer.label_colour',action:()=>colorMenu(L,x,y)},
     {label:'Frame selected',kbd:'F',action:frame},
     'sep',
-    {label:'Delete',danger:true,action:layersDelete}]);
+    {cmd:'layer.delete',label:'Delete',danger:true}]);
   panelBuild();dirty=true}
 // F2 = rename the active layer (Magnus 2026-12-20, approved key)
 addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey||e.metaKey||!sel||sel===comp||mv||drag||dlgEl)return;
@@ -85,7 +80,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
   {id:'layer.reset_position',name:'Reset position',kbd:'Alt G',aliases:['center','centre','reset','move'],run:reset(()=>({px:comp.w/2,py:comp.h/2}),'reset position')},
   {id:'layer.reset_rotation',name:'Reset rotation',kbd:'Alt R',aliases:['reset','rotate','angle'],run:reset(()=>({rot:0}),'reset rotation')},
   {id:'layer.reset_scale',name:'Reset scale',kbd:'Alt S',aliases:['reset','size','100%'],run:reset(()=>({sx:1,sy:1}),'reset scale')},
-  {id:'layer.center_anchor',name:'Centre anchor',kbd:'Ctrl Alt Home',aliases:['anchor','pivot','origin','center'],run:()=>{if(!sel)return;const from=snapT(sel);setAnchorKeep(sel,sel.w/2,sel.h/2);stepPush({L:sel,from,to:snapT(sel),label:'centre anchor'});updateProps();dirty=true}},
+  {id:'layer.center_anchor',name:'Centre anchor',aliases:['anchor','pivot','origin','center'],run:()=>{if(!sel)return;const from=snapT(sel);setAnchorKeep(sel,sel.w/2,sel.h/2);stepPush({L:sel,from,to:snapT(sel),label:'centre anchor'});updateProps();dirty=true}},
   ...['position','scale','rotation','opacity'].map(g=>({id:'key.'+g,name:'Keyframe '+KLABEL[g],kbd:'I',aliases:['key','keyframe','insert','animate',g],run:()=>sel&&keyGroup(sel,g,true)})),
   {id:'time.play',name:'Play / stop',kbd:'Space',aliases:['play','stop','pause','preview'],run:()=>play(!playing)},
   {id:'layer.solo_viewer',name:'Solo: also in the viewer',aliases:['solo','viewer','canvas','isolate'],checked:()=>tlSoloView,run:()=>tlSoloViewToggle()},
@@ -93,7 +88,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
   {id:'time.auto_key',name:'Auto keying',aliases:['record','auto key','keyframe','animate'],checked:()=>autoKeyOn,run:()=>akB.click()},
   {id:'time.start',name:'Go to start',aliases:['first frame','beginning','rewind'],run:()=>setT(comp.rs)},
   {id:'time.end',name:'Go to end',aliases:['last frame','end'],run:()=>setT(comp.re)},
-  {id:'timeline.frame_all',name:'Timeline: frame all',kbd:'Home',aliases:['fit','frame','timeline','zoom'],run:()=>tlFit()},
+  {id:'timeline.frame_all',name:'Timeline: frame all',kbd:'F F',aliases:['fit','frame','timeline','zoom'],run:()=>tlFit()},
   {id:'timeline.frame_selected',name:'Timeline: frame selected',kbd:'F',aliases:['frame','timeline','zoom','focus'],run:()=>{tlFrameSel();tlRender(true)}},
   {id:'view.clean',name:'Hide UI and overlays',kbd:'Tab',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}))},
  )}

@@ -10,6 +10,7 @@ env = dict(os.environ,
   CREATE_OUT=os.path.join(DIST, 'index.html'))
 os.makedirs(DIST, exist_ok=True)
 subprocess.run([sys.executable, os.path.join(ROOT, 'src/merge.py')], env=env, check=True)
+subprocess.run([sys.executable, os.path.join(ROOT, 'src/check-commands.py'), os.path.join(DIST, 'index.html')], check=True)
 if '--test' in sys.argv:
   subprocess.run([sys.executable, os.path.join(ROOT, 'src/mktest.py')], env=env, check=True)
 for name in os.listdir(os.path.join(ROOT, 'assets')):

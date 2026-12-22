@@ -212,5 +212,5 @@ COMMANDS.push(
   {id:'value.paste_driver',name:'Paste as driver',aliases:['driver','link','paste','follow','copy driver'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr&&drvClip)drvPaste(drvHover.addr,drvClip.a)}},
   {id:'value.remove_driver',name:'Remove driver',aliases:['driver','unlink','remove'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvRemove(drvHover.addr)}},
   {id:'value.select_driven',name:'Select driven',aliases:['driver','driven','select','followers'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvSelectDriven(drvOf(drvHover.addr)||drvHover.addr)}});
-const LY_NEW_ITEMS=()=>[{label:'New adjustment layer',action:()=>lyNew('Adjustment')},{label:'New empty',action:()=>lyNew('Empty')},{label:'New solid',action:()=>lyNew('Solid')},{label:'New text',action:()=>txNew(null)}];
+const LY_NEW_ITEMS=()=>['layer.new_adjustment','layer.new_empty','layer.new_solid','text.new'].map(cmd=>({cmd}));
 lyReady=true;

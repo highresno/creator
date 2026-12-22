@@ -110,7 +110,7 @@ assert 'FolderLibraryIcon (as' in ljs
 
 # search: an icon on every command (Magnus), and media items you can carry to the timeline
 cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'cmdicons.js')).read()+cjs[_k:]
-cjs=rep(cjs,"icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,","icon:(c.id.startsWith('tool.')&&TL_TOOLS.find(t=>'tool.'+t.id===c.id)||{}).icon||cmdIcon(c.id)||ICON.terminal,on:!!(c.checked&&c.checked()),kbd:c.kbd,")
+cjs=rep(cjs,"icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,","...kmCmdLook(c),kbd:c.kbd,")
 cjs=rep(cjs,"""    out.push({kind:'command',""","""    out.push({kind:'command',""")
 cjs=rep(cjs,"  return out.sort((a,b)=>b.score-a.score).slice(0,14);","""  if(filter!=='effects'&&text&&window.CreateMedia)for(const m of CreateMedia.list()){const sc=scoreText(text,m.name,['media',m.type,m.typeLabel.toLowerCase(),m.orig.toLowerCase(),...m.bin.toLowerCase().split(' ').filter(Boolean)]);if(!sc.s)continue;
     out.push({kind:'media',id:m.id,name:m.name,icon:cmdIcon('media.'+m.type),caption:'Media · '+m.typeLabel+(m.dur?' · '+m.dur:''),run:()=>tlCarry([m.id]),score:sc.s-5})}

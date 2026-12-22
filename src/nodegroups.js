@@ -170,9 +170,9 @@ function ngSingleUser(n){ngEdit('make single user',()=>{n.group=ngClone(ngById(n
 function ngGroupActions(n){
   return [{label:'Edit group',kbd:'Tab',action:()=>ngEnter(n)},
     {label:'Rename…',action:()=>InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`})},
-    {label:'Make single user',action:()=>ngSingleUser(n)},
+    {label:'Make single user',disabled:ngUsers(ngById(n.group))<2,action:()=>ngSingleUser(n)},
     {label:'Ungroup',kbd:'Ctrl+Alt+G',action:ngUngroup},
-    ...(ngSel.size>1&&ngSel.has(n.id)?[{label:'Insert into group',action:ngInsertIntoGroup}]:[]),
+    ...(ngSel.size>1&&ngSel.has(n.id)?[{cmd:'nodes.insert_group'}]:[]),
     {label:'Save to library',action:()=>ngLibrarySave(ngById(n.group))}];
 }
 

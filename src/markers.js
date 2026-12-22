@@ -126,8 +126,8 @@ addEventListener('contextmenu',e=>{const d=e.target.closest&&e.target.closest('#
 addEventListener('contextmenu',e=>{
   const hd=e.target.closest&&e.target.closest('#timelineHost .tl-head');if(!hd||!comp||e.target.closest('.tl-tc'))return;e.preventDefault();e.stopPropagation();
   const r=hd.querySelector('.tl-ruler').getBoundingClientRect(),f=Math.max(0,Math.round(px2f(e.clientX-r.left)));
-  openMenu(e.clientX,e.clientY,[{label:'Add marker here',action:()=>{const old=T;T=f;mkAddComp();T=old;tlRender(true)}},{label:'Go to marker…',action:()=>mkGotoMenu(e.clientX,e.clientY)},'sep',
-    {label:'Delete all comp markers',disabled:!mkList(comp).length,action:()=>mkDeleteAll(comp)}])});
+  openMenu(e.clientX,e.clientY,[{label:'Add marker here',action:()=>{const old=T;T=f;mkAddComp();T=old;tlRender(true)}},{cmd:'marker.goto',action:()=>mkGotoMenu(e.clientX,e.clientY)},'sep',
+    {cmd:'marker.delete_comp'}])});
 function mkAddComp(){const a=mkList(comp),hit=a.find(m=>m.f===T);if(hit){mkSel=new Set([mkKey(comp,hit)]);mkDraw(true);return}const m={id:mkId(),f:T,d:0,name:'',color:null};mkSel=new Set([mkKey(comp,m)]);mkCommit(new Map([[comp,[...a,m].sort((x,y)=>x.f-y.f)]]),'add marker')}
 // ---------- keys (called first by kmDown): only while markers are selected, over the timeline ----------
 function mkKeyDown(e,mods,panel){

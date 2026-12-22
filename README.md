@@ -28,8 +28,20 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - One key per action, never two. Rare actions get no key: they live in Ctrl+Space search.
 - A plain key means the same verb in every panel: G move, S scale, R rotate, X delete, M mute (out of the result), F focus (F F = all), Num / solo. A panel where a verb makes no sense may borrow the key. Shift/Alt/Ctrl + key are free keys.
 - Keys belong to the panel type and act on the selection in the panel under the pointer.
-- Every action is a command in `COMMANDS` (with `panels` where it fits), so search finds it, greys it elsewhere and shows its key.
+- Every action is a command in `COMMANDS` (with `panels` where it fits), so search finds it, greys it elsewhere and shows its key, and a line in `CMD_NEEDS` (next section).
 - Never add a key without Magnus approving it. When you build something new, follow this system, add its entry to `KEYMAP`, and tell Magnus which keys and commands you added.
+
+## Grey when it would do nothing (rule for every agent, Magnus 2026-12-22)
+
+Nothing in the UI may look usable and then do nothing. `src/cmdneeds.js` is the one place that says when a command can run.
+
+- Every command has a line in `CMD_NEEDS`: its id (or a prefix ending in `_` or `._`) and the conditions from `NEEDS` it needs, such as `selected` or `keys`. `'always'` is only for commands that always do something. Need a new condition? Add it to `NEEDS`; it returns `true` or a short reason ("No layer selected").
+- State what the command really needs, not which panel it belongs to: `layer.rename` needs a selected layer, `layer.new_solid` does not.
+- Search (Recent and Pinned too), the key, right-click menus and the File / Edit menus all ask the same `kmWhy(id)`. Grey rows show the reason, sit below every usable row, and never run. A key that cannot run shows the same reason.
+- In a menu, write `{cmd:'layer.rename'}` instead of a label and an action: name, key, run and grey come along. A menu row that is not a command sets `disabled` itself.
+- A new command also needs its own icon in `src/gen_cmdicons.js`.
+- `build.py` runs `src/check-commands.py` and stops on a command without a condition or an icon, or with an id that exists twice.
+- Test: `tests/wneeds.js [scene ...]` runs EVERY command in 18 projects (empty, unselected, selected, locked, graph ...). A white one must change something, a grey one must change nothing. New commands are covered by themselves; a new kind of state gets a scene.
 
 ## Values: one component (rule for every agent)
 Every value field, in Properties, the timeline value rows and Effect Nodes, is built by `valueFields(ctxs, o)` in
