@@ -180,10 +180,11 @@ function ngSwap(g,n,type,child){
   const old={...n,outs:ngOutRefs(g,n),ins:ngInSocks(n).filter(([k])=>k==='in').map(([,k])=>n.inp[k])};
   for(const key of ['group','muted','fold','tidy'])if(key==='group'||!old[key])delete n[key];
   n.type=type;if(child)n.group=child.id;
-  n.values={};n.inp={};n.vin={};
+  n.values={};n.inp={};n.vin={};delete n.keys;
   for(const p of nodeParams(n)){
     const same=old.values[p.id]!==undefined&&ngSameParam(old,p);
     n.values[p.id]=structuredClone(same?old.values[p.id]:p.default);
+    if(same&&old.keys?.[p.id])(n.keys=n.keys||{})[p.id]=old.keys[p.id];
     if(old.vin[p.id]&&ngLinkOk(g,old.vin[p.id],n,'v',p.id))n.vin[p.id]=old.vin[p.id];
   }
   const images=old.ins.filter(Boolean);

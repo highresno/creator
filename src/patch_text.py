@@ -2,7 +2,7 @@
 # (Text Animator), text.js (layer, picture, Properties, typing). Runs last of all (needs KEYMAP, layers.js, fxcolor.js).
 # undo keeps the width the anchor belongs to; keys may hold colours
 cjs=rep(cjs,"const snapT=L=>({ax:L.ax,ay:L.ay,","const snapT=L=>({ax:L.ax,ay:L.ay,tw:L.tw,")
-cjs=rep(cjs,"for(const p in A.v)o[p]=A.v[p]+(B.v[p]-A.v[p])*t;kWrite","for(const p in A.v)o[p]=typeof A.v[p]==='string'?txaMix(A.v[p],B.v[p],t):A.v[p]+(B.v[p]-A.v[p])*t;kWrite")
+cjs=rep(cjs,"for(const p in A.v)o[p]=A.v[p]+(B.v[p]-A.v[p])*t;return o","for(const p in A.v)o[p]=typeof A.v[p]==='string'?txaMix(A.v[p],B.v[p],t):A.v[p]+(B.v[p]-A.v[p])*t;return o")
 cjs=rep(cjs,"const kg=p.type==='number'?'fx.'","const kg=p.type==='number'||p.type==='color'?'fx.'",2)
 # the texture of a text layer is premultiplied, at screen size and with a margin (L.txg)
 cjs=rep(cjs,"uniform float nearest, outside, grid, ezoom, op, premul;","uniform float nearest, outside, grid, ezoom, op, premul, tpre;")

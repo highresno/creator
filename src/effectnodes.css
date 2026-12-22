@@ -149,3 +149,6 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
 /* the switch keeps its track in this panel too (the panel clears every button's background) */
 #nodesHost .c-switch{background:var(--surface-overlay)}
 #nodesHost .c-switch[aria-checked=true]{background:var(--accent)}
+/* the mark on a timeline row whose keys are inside a graph, so shared by its layers (nodekeys.js) */
+.tl-ng{display:inline-flex;vertical-align:middle;margin-right:4px;color:var(--text-muted)}
+.tl-ng svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5}
