@@ -37,6 +37,12 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Time follows seconds: `ncIn` (outer frame to inner) and `ncOut` (back). The picture is cropped at the inner frame and never sharper than the comp's own size.
 - Pre-compose (`ncPrecompose`, Ctrl+G over the timeline and the viewer) moves the same layer objects into a new comp, one undo step, and the picture stays the same. A comp removed in the media browser takes its layers along everywhere (`ncDrop`).
 - The path row under the ruler (src/nestpath.js) is static: `npRoute` stays while you move along it, only the mark moves. It is a view, never an undo step.
+## Tools in the viewer: one registry (src/tools.js, rule for every agent)
+- `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, key, overlay, quiet})`; the comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
+- The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and A, go back to Selection.
+- `ViewTools.list()`, `.cur`, `.set(id)`, `.onChange(fn)` are for whatever shows the tools. How the pointer looks is not the tool's job.
+- Test: `tests/wtools.js`.
+
 ## Submenus (src/submenu.js, Magnus 2026-12-22)
 - A menu row that holds more choices opens them beside it on hover, through `SubMenu.attach`. Never write hover handling for a menu yourself.
 - In the layouts script: `{label, sub:[rows]}`. In the media browser: the same `sub`. The app icon's menu is `MENUS` in `src/patch_layoutmenu.py`.
