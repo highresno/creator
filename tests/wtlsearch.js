@@ -23,7 +23,7 @@ await type('rot');await key('Enter');assert.equal(await isOpen(),false);assert.e
 await open();await type('position');await key('Enter');assert.equal((await rows())[0],'position,rotation');
 await open();l=await list();assert(l.includes('Rotation | Transform *'));await type('rot');await key('Enter');assert.equal((await rows())[0],'position');
 // Shift+Enter and Shift+click keep it open
-await open();await type('scale');await key('Shift+Enter');assert.equal(await isOpen(),true);assert.deepEqual((await list())[0],'Scale | Transform *');
+await open();await type('scale');await key('Shift+Enter');assert.equal(await isOpen(),true);assert((await list()).includes('Scale | Transform *'));assert.equal(await pg.inputValue('.search input'),'');
 await pg.keyboard.press('Control+A');await type('opacity');await pg.click('.search .si',{modifiers:['Shift']});await sl(100);assert.equal(await isOpen(),true);await key('Escape');
 assert.equal((await rows())[0],'opacity,position,scale');
 // an effect opens as a whole; closing one value keeps the others
