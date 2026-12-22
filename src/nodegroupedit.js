@@ -12,7 +12,7 @@ function ngCopyInto(to,nodes){
 function ngInsertIntoGroup(){
   const g=ngTarget()?.g;if(!g||ngDragging)return;
   const inst=[...ngSel].reverse().map(id=>ngNode(g,id)).find(n=>n?.group),child=inst&&ngById(inst.group);
-  const members=ngPicked(g).filter(n=>n!==inst&&!['in','out','inputs'].includes(n.type)),inside=new Set(members);
+  const members=ngPicked(g).filter(n=>n!==inst&&!['in','out'].includes(n.type)),inside=new Set(members);
   if(!child||!members.length)return toast('Select nodes and the group they go into');
   if(members.some(n=>n.group&&ngContains(ngById(n.group),child.id)))return toast('A group cannot contain itself');
   const all=new Set([inst,...members]);
@@ -67,7 +67,7 @@ function ngInsertIntoGroup(){
 // Separate from group: the selected nodes move out, beside the group, in every place the group is used, so no picture changes.
 function ngSeparate(){
   const g=ngTarget()?.g;if(!g||ngDragging)return;
-  const users=g.outputs?ngGroupUsers(g):[],members=ngPicked(g).filter(n=>!['in','out','inputs'].includes(n.type)),inside=new Set(members);
+  const users=g.outputs?ngGroupUsers(g):[],members=ngPicked(g).filter(n=>!['in','out'].includes(n.type)),inside=new Set(members);
   if(!users.length)return toast('Open a group first');
   if(!members.length)return toast('Select nodes to separate');
   const rest=n=>n&&!inside.has(n)&&!ngIsIo(n)&&n.type!=='out',fed=n=>[...ngUp(g,n)].some(rest);
@@ -97,7 +97,7 @@ function ngSeparate(){
         if(has(ref)){map[key]=to(ref);return}
         if(outs.has(ref)){map[key]=inst.id+':'+outs.get(ref);return}
         const input=ngInput(g,ngRef(ref)[1]),link=input&&(input.type==='layer'?inst.inp[input.id]:inst.vin[input.pid]);
-        if(link)map[key]=link;else{delete map[key];if(input&&input.type!=='layer'){c.values[key]=structuredClone(inst.values[input.pid]??input.def);if(inst.keys?.[input.pid])(c.keys=c.keys||{})[key]=structuredClone(inst.keys[input.pid])}}
+        if(link)map[key]=link;else{delete map[key];if(input&&input.type!=='layer'){const to=v=>structuredClone(ngCarry(input,v,c,key));c.values[key]=to(inst.values[input.pid]??input.def);if(inst.keys?.[input.pid])(c.keys=c.keys||{})[key]=inst.keys[input.pid].map(k=>({...structuredClone(k),v:{v:to(k.v.v)}}))}}
       });
       ngEachWire(parent.nodes,(n,map,key,ref)=>{const [id,s]=ngRef(ref);if(id===inst.id&&gone.has(s))map[key]=to(gone.get(s))});
       for(const [k,input] of ins){const ref=to(k.slice(k.indexOf(' ')+1));if(input.type==='layer')inst.inp[input.id]=ref;else{inst.vin[input.pid]=ref;inst.values[input.pid]=structuredClone(input.def)}}

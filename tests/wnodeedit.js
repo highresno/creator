@@ -29,7 +29,7 @@ await E(()=>ngFrame());await sl(200);
 const ids=await E(()=>Object.fromEntries(ngTarget().g.nodes.map(n=>[n.type,n.id])));
 await drag(await mid(ids.gaussian_blur,'.ng-sock.out'),await mid(ids.out,'.ng-sock.new'));
 ok('cable on the empty Output socket = new output',await E(()=>{const g=ngTarget().g,o=g.nodes.find(n=>n.type==='out');return [g.outputs.map(x=>x.name),!!o.inp.o2]}),[['Image 1','Image 2'],true]);
-await drag(await mid(ids.inputs,'.ng-sock.new'),await mid(ids.gaussian_blur,'.prow .ng-sock'));
+await drag(await mid(ids.in,'.ng-sock.new'),await mid(ids.gaussian_blur,'.prow .ng-sock'));
 ok('cable from the empty Inputs socket = new input',await E(()=>{const g=ngTarget().g,i=g.inputs.at(-1),n=g.nodes.find(n=>n.type==='gaussian_blur');return [i.name,i.type,Object.values(n.vin)[0].endsWith(i.id)]}),['Radius','number',true]);
 ok('outputs listed at the side',await E(()=>[...ngOuts.children].map(r=>r.innerText.trim())),['Image 1','Image 2']);
 await pg.locator('.ng-outs .ng-inrow').nth(1).click({button:'right'});await sl(200);await pg.locator('.menu .mi',{hasText:'Delete output'}).click();await sl(200);

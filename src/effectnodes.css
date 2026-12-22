@@ -58,6 +58,7 @@
 .ng-node .prow>.ng-sock.in{left:calc(var(--tl-key,9px) / -2 - var(--hairline))}
 .ng-node .prow.ng-lock .nf,.ng-node .prow.ng-lock .dd{pointer-events:none;opacity:.6}
 .ng-node .prow.ng-off{opacity:.45}
+.ng-node .prow.ng-pic .nf{visibility:hidden} /* a picture drives it per pixel: there is no one number to show */
 .ng-links path.val{stroke-width:1;stroke-dasharray:3 2}
 .ng-links path.hot{stroke:var(--accent);stroke-width:3}
 .ng-links path.cut{stroke:var(--text);stroke-width:1.5;stroke-dasharray:var(--zero-dash) var(--zero-dash)}

@@ -1223,7 +1223,7 @@ addEventListener('drop',e=>{
 const picker=Object.assign(document.createElement('input'),{type:'file',accept:'image/*,video/*'});
 picker.addEventListener('change',()=>{if(picker.files[0])importFile(picker.files[0]);picker.value=''});
 // a file dropped in = one step, with the comp it may have made
-function importLayer(m,add){AppHistory.group('add media',()=>{compEnsure(m);const before=[...layers],sb=[...selSet];const L=add();selSet=new Set([L]);sel=L;pushStruct(before,sb,[],'add media')})}
+function importLayer(m,add){const empty=!layers.length;AppHistory.group('add media',()=>{compEnsure(m);const before=[...layers],sb=[...selSet];const L=add();selSet=new Set([L]);sel=L;pushStruct(before,sb,[],'add media')});if(empty&&typeof tlFit==='function')tlFit()} /* first media in an empty timeline: frame all (Magnus) */
 async function importFile(f){
   const url=URL.createObjectURL(f);
   if(f.type.startsWith('video/')){
@@ -1362,8 +1362,10 @@ function calc(src){ // tiny calculator for typed values (20*2, +5, (10+2)/3)
 const FX_MAX=4096;
 let FLOAT=false;const fxProg={};let fxTri=null;
 const FX_HEAD='#version 300 es\nprecision highp float;in vec2 uv;out vec4 o;\n'+
-  'vec3 toLin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}\n'+
-  'vec3 toSrgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}\n';
+  // display <-> linear. A picture in Effect Nodes also carries numbers below 0 and above 1: straight lines there, so 128 comes back
+  // as 128 (the plain curve would pass what a 16-bit float can hold)
+  'vec3 toLin(vec3 c){return mix(mix(c/12.92,pow(max(c+.055,0.)/1.055,vec3(2.4)),step(.04045,c)),1.+(c-1.)*2.275,step(1.,c));}\n'+
+  'vec3 toSrgb(vec3 c){return mix(mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c)),1.+(c-1.)/2.275,step(1.,c));}\n';
 const FX_FS={
   // the layer into the effect buffer, with a transparent margin when the effects grow it (u_rect = layer in uv)
   decode:'uniform sampler2D u_t;uniform vec4 u_rect;void main(){vec2 p=(uv-u_rect.xy)/(u_rect.zw-u_rect.xy);if(p.x<0.||p.y<0.||p.x>1.||p.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,p);o=vec4(toLin(c.rgb)*c.a,c.a);}',
@@ -1465,13 +1467,13 @@ const FX_GROW={gaussian_blur:v=>v.edges!=='transparent'||!v.amount?[0,0]:[v.dime
 // for the stack being rendered: rect = where the layer sits in the effect buffer, host = the layer, root = what the picture going into this effect depends on
 const FXR={rect:[0,0,1,1],host:null,root:''};
 const RENDERERS={gaussian_blur:gaussianBlur};
+function fxGrowOf(list){let gx=0,gy=0;for(const e of list){const g=FX_GROW[e.effect]?FX_GROW[e.effect](e.values,e):[0,0];gx+=g[0];gy+=g[1]}return [Math.ceil(gx/32)*32,Math.ceil(gy/32)*32]}
 // renders a layer's effect stack into L.fxOut (8-bit, mipmapped) only when the stack, the resolution or the source changed
 function runEffects(L,zoom){
   const list=(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect]);
   if(!list.length||!fxInit()){L.fxOut=null;L.fxKey='';return}
   // the buffer grows (in steps of 32 layer px, so an animated radius does not resize it every frame) when a blur spreads past the layer
-  let gx=0,gy=0;for(const e of list){const g=FX_GROW[e.effect]?FX_GROW[e.effect](e.values,e):[0,0];gx+=g[0];gy+=g[1]}
-  gx=Math.ceil(gx/32)*32;gy=Math.ceil(gy/32)*32;const GW=L.w+2*gx,GH=L.h+2*gy;
+  const [gx,gy]=fxGrowOf(list);const GW=L.w+2*gx,GH=L.h+2*gy;
   const ez=zoom*Math.max(Math.abs(L.sx),Math.abs(L.sy));
   let res=Math.min(1,Math.pow(2,Math.ceil(Math.log2(Math.max(ez,1/64)))),FX_MAX/Math.max(GW,GH));
   const parts=list.map(e=>JSON.stringify([e.effect,e.values])),sig=parts.join('|');

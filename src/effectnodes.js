@@ -12,15 +12,15 @@ EFFECTS.effect_nodes={version:1,category:'utility',kind:'graph',main:null,ownShe
 LABELS['effect.effect_nodes']='Effect Nodes';LABELS['category.utility']='Utility';
 // node types: what a node does, its image inputs (ins) and values (params). Inputs, Math, Reroute and Frame: nodetools.js
 var NODE_TYPES={
-  in:{label:'Inputs',ins:[],out:true,icon:'nodes.add_inputs'}, // the layer's own picture (header socket) + the graph's inputs, like Group Input
-  out:{label:'Output',ins:['in'],out:false},
+  in:{label:'Inputs',ins:[],out:true,icon:'nodes.add_inputs'}, // the ONE Inputs node, as many times as you like: the layer's own picture (header socket) + the graph's inputs, like Group Input
+  out:{label:'Output',ins:['in'],out:false,icon:'nodes.output'},
   blend:{label:'Blend',ins:['a','b'],out:true,params:()=>SHELL_PARAMS},
 };
 var NODE_IN_LABEL={in:'',a:'Base',b:'Top'};
 var ngById=id=>NG.find(g=>g.id===id);
 var ngOf=e=>e&&e.effect==='effect_nodes'?ngById(e.values.graph):null;
 var ngNode=(g,id)=>g&&g.nodes.find(n=>n.id===id);
-var ngIsIo=n=>n.type==='inputs'||n.type==='in'; // a node that shows the inputs of its graph
+var ngIsIo=n=>n.type==='in'; // a node that shows the inputs of its graph
 var nodeParams=n=>{const t=n.group?ngSpec(n):NODE_TYPES[n.type];return t&&t.params?t.params(n):[]};
 // a link is a string: 'n3' (node n3's output) or 'n5:i2' (socket i2 of node n5, an Inputs node)
 var ngRef=r=>{const i=String(r).indexOf(':');return i<0?[r,'out']:[r.slice(0,i),r.slice(i+1)]};
@@ -36,17 +36,17 @@ function ngLib(label,add,drop){const put=(a,d)=>{if(d&&NG.includes(d.g))NG.splic
   AppHistory.push({label,run:k=>k==='from'?put(D,A):put(A,D)});return add}
 function ngClone(g){const c=JSON.parse(JSON.stringify(g));delete c.name0;c.id='g'+(++ngN);let n=2,base=g.name.replace(/ \d+$/,'');while(NG.some(x=>x.name===base+' '+n))n++;c.name=base+' '+n;return ngLib('duplicate Effect Nodes',c)}
 // older graphs: exposed = [{nid,pid,name}] (one value each) -> inputs on an Inputs node. The layer's value keeps its id.
-function ngMigrate(g){for(const n of g.nodes){n.inp=n.inp||{};n.vin=n.vin||{}}g.iN=g.iN||0;if(g.inputs)return ngMergeInputs(g);g.inputs=[];
-  const xs=(g.exposed||[]).filter(x=>ngNode(g,x.nid));delete g.exposed;if(!xs.length)return;
+function ngMigrate(g){for(const n of g.nodes){n.inp=n.inp||{};n.vin=n.vin||{}}g.iN=g.iN||0;if(g.inputs)return ngMergeInputs(g);g.inputs=[]; // an 'inputs' node below becomes an Inputs node there
+  const xs=(g.exposed||[]).filter(x=>ngNode(g,x.nid));delete g.exposed;if(!xs.length)return ngMergeInputs(g);
   const x0=Math.min(...g.nodes.map(n=>n.x)),y0=Math.min(...g.nodes.map(n=>n.y)),io=ngNewNode(g,'inputs',x0-260,y0);
   for(const x of xs){const n=ngNode(g,x.nid),p=nodeParams(n).find(q=>q.id===x.pid);if(!p)continue;
     const inp={id:'i'+(++g.iN),pid:'x_'+x.nid+'_'+x.pid,name:x.name,type:p.type,p:{...p},def:n.values[x.pid]};g.inputs.push(inp);n.vin[x.pid]=io.id+':'+inp.id}
   ngMergeInputs(g)}
-// Input (the picture) and Inputs (the values) were two nodes until 2026-12-22: now one
-function ngMergeInputs(g){const to=g.nodes.find(n=>n.type==='in'&&!n.onlyInput);if(!to)return;
-  const old=new Set(g.nodes.filter(n=>n.type==='inputs'&&!n.onlyInput&&!n.compact).map(n=>n.id));if(!old.size)return;
-  for(const n of g.nodes)for(const map of [n.inp,n.vin])for(const k in map){const [id,s]=ngRef(map[k]);if(old.has(id))map[k]=to.id+':'+s}
-  g.nodes=g.nodes.filter(n=>!old.has(n.id))}
+// Input (the picture, type 'in') and Inputs (the values, type 'inputs') were two nodes until 2026-12-22: now one, type 'in'
+function ngMergeInputs(g){const to=g.nodes.find(n=>n.type==='in'&&!n.onlyInput),old=new Set(g.nodes.filter(n=>n.type==='inputs'&&!n.onlyInput&&!n.compact).map(n=>n.id));
+  if(to&&old.size){for(const n of g.nodes)for(const map of [n.inp,n.vin])for(const k in map){const [id,s]=ngRef(map[k]);if(old.has(id))map[k]=to.id+':'+s}
+    g.nodes=g.nodes.filter(n=>!old.has(n.id))}
+  for(const n of g.nodes)if(n.type==='inputs')n.type='in'}
 // every Effect Nodes instance in every comp (for the user count and "used by")
 function ngInstances(){const out=[];const comps=typeof COMPS!=='undefined'?COMPS.map((c,i)=>i===compCur?layers:(c.data?c.data.layers:[])):[layers];
   for(const ls of comps)for(const L of ls)for(const e of L.effects||[])if(e.effect==='effect_nodes')out.push({L,e});return out}
@@ -60,25 +60,32 @@ var ngInVal=(e,inp)=>e&&e.values[inp.pid]!==undefined?e.values[inp.pid]:inp.def;
 // the params of ANY effect instance (Effect Nodes adds its inputs): used by the timeline rows and keys
 function fxParams(e){if(e.effect==='text')return txTextParams(e);if(e.effect==='text_animator')return txaParams(e); // values that come and go (text.js, textanim.js)
   return e.effect==='effect_nodes'?[...ngExposedParams(e),...SHELL_PARAMS]:paramsOf(e.effect)}
-// a value that a link drives: an input, a Math node's result, or whatever a reroute passes on
+// what a link carries, as a number, on/off or colour: an input, a node's result, whatever a reroute passes on, or (a picture)
+// the average of what is visible in it, as [r, g, b]
 function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
   if(n.group){
     if(!ngById(n.group))return undefined;
     const probe={id:'probe',type:'out',inp:{in:r},vin:{}};
-    const copy=ngExpanded({...g,nodes:[...g.nodes,probe]});
+    const copy=ngExpanded({...g,pre:ngPre(g),nodes:[...g.nodes,probe]});
     return ngValOf(e,copy,ngNode(copy,'probe').inp.in,d+1);
   }
-  if(ngIsIo(n)){const inp=ngInput(g,ngRef(r)[1]);return inp&&inp.type!=='layer'?ngInVal(e,inp):undefined}
+  if(ngOutKind(g,r)==='image')return ngPicNum(e,g,r);
+  if(ngIsIo(n)){const inp=ngInput(g,ngRef(r)[1]);return inp?ngFlow(ngInVal(e,inp),{...inp.p,type:inp.type}):undefined}
   if(n.type==='reroute')return n.inp.in?ngValOf(e,g,n.inp.in,d+1):undefined;
-  if(n.type==='math'&&!n.inp.in)return ngMathVal(ngVal(e,n,'math_op',g,d+1),ngVal(e,n,'math_a',g,d+1),ngVal(e,n,'math_b',g,d+1),ngVal(e,n,'math_clamp',g,d+1));
-  const T2=NODE_TYPES[n.type];if(T2.value&&ngOutKind(g,r).startsWith('value'))return T2.value(p=>ngVal(e,n,p,g,d+1),ngRef(r)[1]);
-  return undefined}
-// number, on/off and colour turn into each other (Blender: on = above 0, a colour's number is its brightness)
-function ngConv(v,p){const is=typeof v;
-  if(p.type==='number'&&is!=='number')return is==='boolean'?+v:fxcHex(v).reduce((a,c,i)=>a+c*[.2126,.7152,.0722][i],0);
-  if(p.type==='bool'&&is!=='boolean')return ngConv(v,{type:'number'})>0;
-  if(p.type==='color'&&is!=='string')return fxcToHex([+v,+v,+v]);
-  return p.type==='enum'&&p.options&&!p.options.includes(v)?undefined:v}
+  const pic=k=>ngConv(n.inp[k]?ngValOf(e,g,n.inp[k],d+1)??0:0,{type:'number'}); // the average of an image input (Average)
+  return NODE_TYPES[n.type]?.value?.(p=>ngVal(e,n,p,g,d+1),ngRef(r)[1],pic)}
+// Every value turns into every other through one number (Magnus, the whole rule is in nodevalues.js): 1 = 100 % = white = on.
+// ngFlow = a value as it leaves its field (a dropdown is its index, 100 % is 1), ngConv = what arrives, as value p reads it.
+var ngScale=p=>p.unit==='%'?100:1;
+var ngFlow=(v,p)=>p.type==='enum'?Math.max(0,(p.options||[]).indexOf(v)):p.type==='number'?v/ngScale(p):v;
+function ngConv(v,p){
+  if(!['number','bool','color','enum'].includes(p.type))return v; // a curve or a gradient is itself
+  if(p.type==='color')return typeof v==='string'?v:fxcToHex(Array.isArray(v)?v:[+v,+v,+v]);
+  const x=typeof v==='object'||typeof v==='string'?(Array.isArray(v)?v:fxcHex(v)).reduce((a,c,i)=>a+c*[.2126,.7152,.0722][i],0):+v||0;
+  if(p.type==='bool')return x>.5;
+  if(p.type==='enum')return p.options[Math.min(p.options.length-1,Math.max(0,Math.round(x)))];
+  const y=ngScale(p)===1?x:+(x*ngScale(p)).toFixed(6);
+  return p.free?y:Math.min(p.hardMax??Infinity,Math.max(p.min??-Infinity,y))}
 function ngVal(e,n,pid,g,d=0){const r=n&&n.vin&&n.vin[pid];if(r){const v=ngValOf(e,g||ngOf(e)||ngGraphOfNode(n),r,d);if(v!==undefined){const p=nodeParams(n).find(q=>q.id===pid),c=p?ngConv(v,p):v;if(c!==undefined)return c}}return n.values[pid]}
 var ngGraphOfNode=n=>NG.find(g=>g.nodes.includes(n));
 // ---------- render: walk the graph from Output; every node renders into its own target and KEEPS it ----------
@@ -92,11 +99,11 @@ function ngKept(name,key,draw){key=JSON.stringify(key);const old=RT[name];if(old
 function ngTrim(){const kept=Object.keys(RT).filter(k=>k.startsWith('ng_'));let size=kept.reduce((a,k)=>a+RT[k].w*RT[k].h*8,0);
   if(size>NG_KEEP)for(const k of kept.sort((a,b)=>(RT[a].used||0)-(RT[b].used||0))){if(size<=NG_KEEP||RT[k].used===ngTick)break;size-=RT[k].w*RT[k].h*8;freeTarget(RT[k]);delete RT[k]}
   ngTick++}
-function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.values,amount=g?.view?1:(v.amount??100)/100;if(!g||amount<=0)return inT;
+function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.values,amount=g?.view?1:(v.amount??100)/100;if(!g||amount<=0)return inT;const was=ngNow;
   const outN=g.nodes.find(n=>n.type==='out');if(!outN)return inT;const memo={},busy=new Set();
   const name=id=>`ng_${ngHostKey(FXR.host)}_${e.uid}_${id}_${w}x${h}`,rev=t=>t===inT?FXR.root:t.rev;
   const ev=r=>{if(!r)return null;if(memo[r])return memo[r];const [id,sock]=ngRef(r),n=ngNode(g,id);if(!n||busy.has(r))return null;busy.add(r);let r2=null;
-    const T2=NODE_TYPES[n.type],mask=n.vin.amount&&ngImgLink(g,n,'amount')&&n.type!=='reroute'?ev(n.vin.amount):null; // Mix from a picture
+    const T2=NODE_TYPES[n.type],mask=n.vin.amount&&ngImgLink(g,n,'amount')?ev(n.vin.amount):null; // Mix from a picture
     const masked=(A,B)=>mask&&A&&B&&A!==B?ngKept(name(n.id+'_mix'),['mix',rev(A),rev(B),rev(mask),FXR.rect],k=>{const d=target(k,w,h);pass('ng_mask',d,{u_in:A.tex,u_b:B.tex,u_m:mask.tex,u_rect:FXR.rect});return d}):B;
     if(n.type==='in'&&sock==='out')r2=inT;
     else if(ngOutKind(g,r).startsWith('value')){const v2=ngValOf(e,g,r);r2=v2===undefined?null:ngFill(name(id+'_'+sock+'_fill'),ngFillColor(v2),w,h)} // a value in an image socket fills the picture
@@ -108,9 +115,11 @@ function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.val
     else if(n.type==='blend'){const A=ev(n.inp.a),B=ev(n.inp.b);if(A&&B){const mix=mask?1:(ngVal(e,n,'amount',g)??100)/100,bl=BLEND_INDEX[ngVal(e,n,'blend',g)]||0;
       r2=ngKept(name(n.id),['blend',mix,bl,rev(A),rev(B)],k=>{const d=target(k,w,h);pass('shell',d,{u_in:A.tex,u_b:B.tex,u_amount:mix,u_blend:{i:bl}});return d});r2=masked(A,r2)}else r2=A||B}
     else if(T2.draw)r2=T2.draw(ngDrawCtx(null,e,g,n,sock,ev,name,rev,w,h))||null
-    else if(RENDERERS[n.type]){const src=ev(n.inp.in);if(src){const vals={};for(const p of nodeParams(n))vals[p.id]=ngVal(e,n,p.id,g);if(mask)vals.amount=100;r2=ngKept(name(n.id),[n.type,vals,rev(src)],k=>RENDERERS[n.type](src,{effect:n.type,values:vals},w,h,k,res));r2=masked(src,r2)}}
+    else if(RENDERERS[n.type]){const num=T2.numKey; // no picture in Image but one on its numbers: its own number is the picture
+      const src=ev(n.inp.in)||(num&&!n.inp.in?ngImgLink(g,n,num)?ev(n.vin[num]):ngFill(name(id+'_num'),ngFillColor(ngVal(e,n,num,g)),w,h):null);
+      if(src)r2=masked(src,ngDrawEffect(e,g,n,src,ev,rev,name(n.id),w,h,res,!!mask))}
     busy.delete(r);return memo[r]=r2};
-  const r=(g.view&&ev(g.view))||ev(outN.id);if(!r||r===inT)return inT;
+  let r;try{ngNow={e,g,ev,rev};r=(g.view&&ev(g.view))||ev(outN.id)}finally{ngNow=was}if(!r||r===inT)return inT;
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:g.view?0:BLEND_INDEX[v.blend]||0}});return out}
 RENDERERS.effect_nodes=ngRender;
 function ngKey(effect){
@@ -289,10 +298,10 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
   for(const n of g.nodes.filter(n=>n.type==='frame'))ngWorld.insertBefore(ngFrameEl(g,n),ngSvg);
   for(const n of g.nodes){const T2=ngSpec(n);if(!T2||n.type==='frame')continue;
     if(n.type==='reroute'){const d=el('div','ng-node ng-rr ng-hd'+(ngSel.has(n.id)?' sel':''));d.dataset.id=n.id;d.style.left=n.x+'px';d.style.top=n.y+'px';d.append(ngSock('in','in','in'),ngSock('out','out','out'));ngWorld.append(d);continue}
-    const d=el('div','ng-node'+(ngSel.has(n.id)?' sel':'')+(n.type==='in'||n.type==='out'||n.type==='inputs'?' io':''));d.dataset.id=n.id;d.style.left=n.x+'px';d.style.top=n.y+'px';
-    const hd=el('div','ng-hd');const ic=el('span','ng-ico');ic.innerHTML=cmdIcon(n.type==='blend'?'nodes.add_blend':T2.icon||(n.type==='in'||n.type==='out'?'nodes.':'effect.'+n.type))||'';
+    const d=el('div','ng-node'+(ngSel.has(n.id)?' sel':'')+(n.type==='in'||n.type==='out'?' io':''));d.dataset.id=n.id;d.style.left=n.x+'px';d.style.top=n.y+'px';
+    const hd=el('div','ng-hd');const ic=el('span','ng-ico');ic.innerHTML=cmdIcon(n.type==='blend'?'nodes.add_blend':T2.icon||'effect.'+n.type)||'';
     const nm=el('span','ng-nm');if(n.group&&ngById(n.group))nm.append(ngNameEl('graph',n.group,T2.label));else nm.textContent=T2.label;hd.append(ic,nm);
-    if(T2.out)hd.append(ngSock('out','out','out'+(ngOutKind(g,n.id).startsWith('value')?' val':'')));
+    if(T2.out&&(n.type!=='in'||ngPicShown(g,n)))hd.append(ngSock('out','out','out'+(ngOutKind(g,n.id).startsWith('value')?' val':'')));
     if(ngIsShown(g,n)){const eye=el('button','ng-eye',cmdIcon('nodes.show'));eye.dataset.tip='End showing this node';eye.onpointerdown=ev=>ev.stopPropagation();eye.onclick=()=>ngShowEnd();nm.after(eye);d.classList.add('shown')}
     d.append(hd);
     if(ngIsIo(n))for(const inp of ngVisibleInputs(g,n)){const r=el('div','ng-in ng-io');const l=el('span');l.textContent=l.title=inp.name;InlineName.mark(l,'input',g.id+'/'+inp.id);
@@ -311,7 +320,7 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
       measure.font=getComputedStyle(ngIns).font||'13px sans-serif';
       d.style.width=Math.ceil(Math.max(113,...ngVisibleInputs(g,n).map(i=>measure.measureText(i.name).width+40)))+'px';
     }
-    if(ngIsIo(n)&&!n.compact&&!n.onlyInput)d.append(ngNewSockRow('out'));
+    if(ngIsIo(n)&&!ngTidyInputs(n))d.append(ngNewSockRow('out'));
     if(n.group)ngGroupRows(n,d,hd);
     if(T2.outs)for(const port of T2.outs(n)){const r=el('div','ng-in ng-io'),l=el('span');l.textContent=port.name;r.append(l,ngSock('out',port.id,'out'+(ngOutKind(g,n.id+':'+port.id).startsWith('value')?' val':'')));d.append(r)}
     // Magnus: the main image stream is straight. The first image input sits on the header, level with the image output
@@ -333,7 +342,7 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
         commit:()=>{if(ctx._f){ngRecord(g,ctx._f,ctx.label);ctx._f=null}ngDraw(true);panelBuild()},
         change:v=>{if(lr)return;ngEdit(ctx.label,()=>{n.values[p.id]=v})},
         reset:()=>{if(lr)return;ngEdit('reset '+ctx.label,()=>{n.values[p.id]=structuredClone(p.default)})}};
-      const n0=live.length,kg=ngCanKey(p)&&!lr&&!draft?ngKeyId(g,n,p.id):null;if(kg)KLABEL[kg]=ctx.label;const r=makeRow(ctx.label,p.ngTip||'',[ctx],kg?{kg}:{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
+      const n0=live.length,kg=ngCanKey(p)&&!lr&&!draft?ngKeyId(g,n,p.id):null;if(kg)KLABEL[kg]=ctx.label;const r=makeRow(ctx.label,p.ngTip||'',[ctx],kg?{kg}:{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');if(p.type==='number'&&ngImgLink(g,n,p.id))r.classList.add('ng-pic');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
       const own=n.group&&ngById(n.group)?.inputs.find(x=>x.pid===p.id); // a group's value: its name is the group input's
       if(own){let lab=r.querySelector('.plabel');
         if(lr){const plain=lab.cloneNode(true);plain.inert=false;lab.replaceWith(plain);lab=plain} // linked: the name can be changed, the value can't be dragged
@@ -375,8 +384,8 @@ function ngSideDraw(g){ngInputDetails(g);ngOutsDraw(g);ngSecList(g,x=>{const r=e
           drop:e2=>{const [wx,wy]=ngWorldAt(e2);ngEdit('place input',graph=>ngInputView(graph,graph.inputs.find(q=>q.id===x.id),wx-56,wy-24))}}})});
     ngIns.append(r)})}
 function ngInputDelete(g,id){const old=ngInput(g,id);for(const {node} of ngGroupUsers(g)){delete node.inp[id];delete node.vin[old.pid];delete node.values[old.pid]}for(const node of g.nodes)if(node.onlyInput===id)delete node.onlyInput;g.inputs=g.inputs.filter(x=>x.id!==id);for(const n of g.nodes){for(const k in n.vin)if(ngIsIo(ngRefNode(g,n.vin[k])||{})&&ngRef(n.vin[k])[1]===id)delete n.vin[k];for(const k in n.inp)if(ngIsIo(ngRefNode(g,n.inp[k])||{})&&ngRef(n.inp[k])[1]===id)delete n.inp[k]}}
-// expose a value = a new input (named and ranged after the value) on the Inputs node (made if there is none), linked to it
-function ngInputsNode(g,near){let io=g.nodes.find(n=>ngIsIo(n)&&!n.compact&&!n.onlyInput)||g.nodes.find(n=>n.type==='in'&&!n.onlyInput);if(!io)io=ngNewNode(g,'inputs',(near?near.x:0)-260,near?near.y:0);return io}
+// expose a value = a new input (named and ranged after the value) on the Inputs node (a full one if there is one), linked to it
+function ngInputsNode(g,near){let io=g.nodes.find(n=>ngIsIo(n)&&!ngTidyInputs(n))||g.nodes.find(ngIsIo);if(!io)io=ngNewNode(g,'in',(near?near.x:0)-260,near?near.y:0);return io}
 function ngNewInput(g,o){g.iN=(g.iN||0)+1;const inp={id:'i'+g.iN,pid:'i_'+g.id+'_'+g.iN,...o};let nm=inp.name,k=2;while(g.inputs.some(x=>x.name===nm))nm=inp.name+' '+k++;inp.name=nm;g.inputs.push(inp);ngPickedInput=inp.id;return inp}
 function ngPlaceOutlet(graph,node,kind,key,input,point){
   const view=ngInputView(graph,input,point[0]-112,point[1]-32);
@@ -509,17 +518,22 @@ function ngSockDrag(ev,g,sock){
 var ngImgLink=(g,n,pid,d=0)=>!!n.vin?.[pid]&&ngOutKind(g,n.vin[pid],d+1)==='image';
 // what kind of thing flows out of a socket: 'image', 'value:<type>' (number, enum, bool…) or 'any' (an empty reroute)
 function ngOutKind(g,r,d=0){const [id,s]=ngRef(r),n=ngNode(g,id);if(!n||d>64)return 'any';
-  if(ngIsIo(n)&&!(n.type==='in'&&s==='out')){const inp=ngInput(g,s);return !inp?'any':inp.type==='layer'?'image':'value:'+inp.type}
+  if(ngIsIo(n)){if(s==='out')return 'image';const inp=ngInput(g,s);return !inp?'any':inp.type==='layer'?'image':'value:'+inp.type}
   if(n.group)return ngOutsOf(ngById(n.group)).find(x=>x.id===s)?.kind||'any';
   if(n.type==='reroute')return n.inp.in?ngOutKind(g,n.inp.in,d+1):'any';
-  if(n.type==='math')return n.inp.in||ngImgLink(g,n,'math_a',d)||ngImgLink(g,n,'math_b',d)?'image':'value:number';return NODE_TYPES[n.type]?.kind?.(g,n,s,d)||'image'}
-// may a go into b? The same kind, a value into an image socket, or number / on-off / colour into each other
-var ngKindFit=(a,b)=>{const c=k=>['value:number','value:bool','value:color'].includes(k);return a==='any'||b==='any'||a===b||c(a)&&(c(b)||b==='image')};
+  // a node that makes a number makes a picture once a picture sits on one of its numbers
+  const T2=NODE_TYPES[n.type],kind=T2?.kind?.(g,n,s,d)||'image';
+  return kind.startsWith('value')&&(T2.draw||RENDERERS[n.type])&&nodeParams(n).some(p=>p.type==='number'&&ngImgLink(g,n,p.id,d))?'image':kind}
+// may a go into b? Everything into everything (Magnus): only a curve and a gradient are not numbers
+var ngNoNumber=k=>['value:curves','value:ramp','value:text','value:file'].includes(k);
+var ngKindFit=(a,b)=>a==='any'||b==='any'||a===b||!ngNoNumber(a)&&!ngNoNumber(b);
+// the closer fit, for what links by itself (link selected nodes, drop on a cable) and for what a list shows first
+var ngKindNear=(a,b)=>{const c=k=>['value:number','value:bool','value:color'].includes(k);return a==='any'||b==='any'||a===b||c(a)&&(c(b)||b==='image')};
 const NG_NEW='+'; // the empty socket that makes a new input or output (nodeedit.js)
 function ngInKind(n,k,nm){if(nm===NG_NEW)return 'any';if(n.type==='reroute')return 'any';if(n.type==='out'&&nm!=='in')return ngGraphOfNode(n)?.outputs?.find(x=>x.id===nm)?.kind||'image';if(k==='in')return 'image';const p=nodeParams(n).find(q=>q.id===nm);return p?'value:'+p.type:'any'}
 function ngLinkOk(g,r,n,k,nm){
   if(!ngRefNode(g,r))return false;
-  const a=ngOutKind(g,r),b=ngInKind(n,k,nm);if(!ngKindFit(a,b)&&!(a==='image'&&k==='v'&&ngPx(n,nm)))return false;
+  const a=ngOutKind(g,r),b=ngInKind(n,k,nm);if(!ngKindFit(a,b))return false;
   const up=(x,seen=new Set())=>{if(!x||seen.has(x.id))return false;if(x===n)return true;seen.add(x.id);return [...Object.values(x.inp),...Object.values(x.vin)].some(q=>up(ngRefNode(g,q),seen))};
   if(up(ngRefNode(g,r)))return false;
   // An unconnected reroute can already feed several typed sockets.
@@ -559,7 +573,7 @@ function ngAddNode(type,num){const t=ngTarget();if(!t){toast('No Effect Nodes');
   const vr=ngView.getBoundingClientRect();if(ngView.isConnected&&vr.width&&lastPtr[0]>=vr.left&&lastPtr[0]<=vr.right&&lastPtr[1]>=vr.top&&lastPtr[1]<=vr.bottom){ngGrabNew(t.g,type,num);return} // pointer over the panel: the node follows it (Magnus)
   const r=ngView.getBoundingClientRect(),px=Math.min(Math.max(lastPtr[0],r.left+40),r.right-NG_W),py=Math.min(Math.max(lastPtr[1],r.top+40),r.bottom-80);
   ngEdit('add node',g=>{const n=ngNewNode(g,type,Math.round((px-r.left-ngCam.x)/ngCam.z),Math.round((py-r.top-ngCam.y)/ngCam.z));ngSel=new Set([n.id]);const mp=EFFECTS[type]&&EFFECTS[type].main&&nodeParams(n).find(q=>q.id===EFFECTS[type].main);if(mp&&num!=null)n.values[mp.id]=clamp(num,mp.min,mp.hardMax); // "blur 80" in search
-    if(type==='frame'||type==='inputs')return;
+    if(type==='frame'||type==='in')return;
     const prev=g.nodes.find(x=>x.id!==n.id&&ngSelPrev.has(x.id)&&NODE_TYPES[x.type].out&&ngOutKind(g,x.id)==='image');
     if(prev&&NODE_TYPES[type].ins.length){const k=NODE_TYPES[type].ins[0];
       for(const o of g.nodes)if(o!==n)for(const kk in o.inp)if(o.inp[kk]===prev.id)o.inp[kk]=n.id;
@@ -582,8 +596,8 @@ function toggleNodeInputs(){
   try{localStorage.setItem('create.proto.nodes.side',ngSide?'1':'0')}catch{}
   ngDraw(true);
 }
-requestAnimationFrame(function ngLoop(){requestAnimationFrame(ngLoop);if(ngDragging||!ngHost.isConnected||document.body.classList.contains('scrubbing'))return;const a=document.activeElement;if(a&&ngHost.contains(a)&&a.matches('input'))return;ngDraw(false);}); // never rebuild under a drag or typing
+requestAnimationFrame(function ngLoop(){requestAnimationFrame(ngLoop);if(ngDragging||!ngHost.isConnected||document.body.classList.contains('scrubbing'))return;const a=document.activeElement;if(a&&ngHost.contains(a)&&a.matches('input'))return;ngDraw(false);if(ngPicNew){ngPicNew=false;ngFieldsRefresh()}}); // never rebuild under a drag or typing
 // a value of any effect instance as the keys see it (an input that was never changed reads its default)
 function fxVal(e,pid){if(e.effect==='effect_nodes'&&e.values[pid]===undefined){const g=ngOf(e),inp=g&&g.inputs.find(x=>x.pid===pid);if(inp)return inp.def}return e.values[pid]}
 // how far a graph reaches past the layer: its blur nodes with Transparent edges, added up (the buffer grows by that)
-FX_GROW.effect_nodes=(v,e)=>{const g=ngExpanded(ngOf(e));let x=0,y=0;if(g)for(const n of g.nodes)if(FX_GROW[n.type]){const vals={};for(const p of nodeParams(n))vals[p.id]=ngVal(e,n,p.id,g);const r=FX_GROW[n.type](vals);x+=r[0];y+=r[1]}return [x,y]};
+FX_GROW.effect_nodes=(v,e)=>{const g=ngExpanded(ngOf(e));let x=0,y=0;if(g)for(const n of g.nodes)if(FX_GROW[n.type]){const vals={};for(const p of nodeParams(n)){const top=p.type==='number'&&ngImgLink(g,n,p.id)&&ngPicNum(e,g,n.vin[p.id],'range');vals[p.id]=top?ngConv(top[1],p):ngVal(e,n,p.id,g)}const r=FX_GROW[n.type](vals);x+=r[0];y+=r[1]}return [x,y]};

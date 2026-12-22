@@ -35,18 +35,24 @@ function fxcLut(key,fill){let t=fxcLuts.get(key);if(t){fxcLuts.delete(key);fxcLu
   fxcLuts.set(key,t);while(fxcLuts.size>48){const [k,o]=fxcLuts.entries().next().value;gl.deleteTexture(o);fxcLuts.delete(k)}return t}
 // every colour effect works on straight display values (0 black .. 1 white) and goes back to linear premultiplied
 const FXC_LUT='uniform sampler2D u_lut;vec4 lut(float x){float f=clamp(x,0.,1.)*1023.;int i=int(floor(f));vec4 a=texelFetch(u_lut,ivec2(i,0),0),b=texelFetch(u_lut,ivec2(min(i+1,1023),0),0);return mix(a,b,f-float(i));}\n'+
-  'vec4 disp(vec4 c){return vec4(c.a>0.?toSrgb(clamp(c.rgb/c.a,0.,1.)):vec3(0),c.a);} vec4 back(vec3 d,float a){return vec4(toLin(clamp(d,0.,1.))*a,a);}\n';
+  'vec4 disp(vec4 c){return vec4(c.a>0.?toSrgb(c.rgb/c.a):vec3(0),c.a);} vec4 back(vec3 d,float a){return vec4(toLin(clamp(d,0.,1.))*a,a);}\n';
+// Map Range. px = the variant that reads its five numbers from pictures (u_on: which ones; the rest stay plain numbers)
+const FXC_RANGE=px=>`uniform sampler2D u_t;uniform vec4 u_r;uniform int u_mode;uniform float u_steps;uniform int u_clamp;
+    ${px?'uniform sampler2D u_p0;uniform sampler2D u_p1;uniform sampler2D u_p2;uniform sampler2D u_p3;uniform sampler2D u_p4;uniform vec4 u_on;uniform float u_on4;':''}
+    vec4 disp(vec4 c){return vec4(c.a>0.?toSrgb(c.rgb/c.a):vec3(0),c.a);} float num(sampler2D t){return dot(disp(texture(t,uv)).rgb,vec3(.2126,.7152,.0722));}
+    void main(){vec4 c=disp(texture(u_t,uv)),R=u_r;float S=u_steps;
+      ${px?'if(u_on.x>.5)R.x=num(u_p0);if(u_on.y>.5)R.y=num(u_p1);if(u_on.z>.5)R.z=num(u_p2);if(u_on.w>.5)R.w=num(u_p3);if(u_on4>.5)S=max(num(u_p4),1.);':''}
+      float d=R.y-R.x;if(abs(d)<1e-5)d=1e-5;vec3 f=(c.rgb-R.x)/d;
+      if(u_mode==1)f=floor(f*(S+1.))/max(S,1.); // like Blender's Stepped
+      else if(u_mode==2){f=clamp(f,0.,1.);f=f*f*(3.-2.*f);}
+      else if(u_mode==3){f=clamp(f,0.,1.);f=f*f*f*(f*(f*6.-15.)+10.);}
+      vec3 r=R.z+f*(R.w-R.z);if(u_clamp==1)r=clamp(r,min(R.z,R.w),max(R.z,R.w));
+      o=vec4(toLin(r)*c.a,c.a);}`;
 Object.assign(FX_FS,{
   curves:'uniform sampler2D u_t;'+FXC_LUT+'void main(){vec4 c=disp(texture(u_t,uv));vec3 m=vec3(lut(c.r).a,lut(c.g).a,lut(c.b).a);o=back(vec3(lut(m.r).r,lut(m.g).g,lut(m.b).b),c.a);}',
   gradmap:'uniform sampler2D u_t;'+FXC_LUT+'void main(){vec4 c=disp(texture(u_t,uv));o=back(lut(dot(c.rgb,vec3(.2126,.7152,.0722))).rgb,c.a);}',
-  maprange:`uniform sampler2D u_t;uniform vec4 u_r;uniform int u_mode;uniform float u_steps;uniform int u_clamp;
-    vec4 disp(vec4 c){return vec4(c.a>0.?toSrgb(clamp(c.rgb/c.a,0.,1.)):vec3(0),c.a);}
-    void main(){vec4 c=disp(texture(u_t,uv));float d=u_r.y-u_r.x;if(abs(d)<1e-5)d=1e-5;vec3 f=(c.rgb-u_r.x)/d;
-      if(u_mode==1)f=floor(f*(u_steps+1.))/max(u_steps,1.); // like Blender's Stepped
-      else if(u_mode==2){f=clamp(f,0.,1.);f=f*f*(3.-2.*f);}
-      else if(u_mode==3){f=clamp(f,0.,1.);f=f*f*f*(f*(f*6.-15.)+10.);}
-      vec3 r=u_r.z+f*(u_r.w-u_r.z);if(u_clamp==1)r=clamp(r,min(u_r.z,u_r.w),max(u_r.z,u_r.w));
-      o=vec4(toLin(max(r,0.))*c.a,c.a);}`,
+  maprange:FXC_RANGE(false),
+  maprange_px:FXC_RANGE(true),
 });
 // one per-pixel pass, then the shared shell (Mix + Blend), like every effect
 function fxcRun(prog,uni,inT,e,w,h,outKey){const amount=(e.values.amount??100)/100;if(amount<=0)return inT;
@@ -57,8 +63,10 @@ const render_curves=(inT,e,w,h,k)=>{const c=e.values.curves||{};
   return fxcRun('curves',{u_lut:fxcLut('c'+JSON.stringify(c),x=>[f.r(x),f.g(x),f.b(x),f.m(x)])},inT,e,w,h,k)};
 const render_gradient_map=(inT,e,w,h,k)=>{const r=e.values.ramp||{stops:[]},ip=e.values.ramp_interp||'linear';
   return fxcRun('gradmap',{u_lut:fxcLut('g'+ip+JSON.stringify(r.stops),x=>[...fxcRampAt(r.stops,ip,x),1])},inT,e,w,h,k)};
-const render_map_range=(inT,e,w,h,k)=>{const v=e.values;
-  return fxcRun('maprange',{u_r:[v.from_min,v.from_max,v.to_min,v.to_max],u_mode:{i:['linear','stepped','smooth','smoother'].indexOf(v.mr_interp)},u_steps:v.steps,u_clamp:{i:v.clamp?1:0}},inT,e,w,h,k)};
+const FXC_RANGE_IDS=['from_min','from_max','to_min','to_max','steps'];
+const render_map_range=(inT,e,w,h,k)=>{const v=e.values,P=e.pics,on=FXC_RANGE_IDS.map(id=>P?.[id]?1:0);
+  return fxcRun(P?'maprange_px':'maprange',{...(P?{...Object.fromEntries(FXC_RANGE_IDS.map((id,i)=>['u_p'+i,(P[id]||inT).tex])),u_on:on.slice(0,4),u_on4:on[4]}:{}),u_r:[v.from_min,v.from_max,v.to_min,v.to_max],u_mode:{i:['linear','stepped','smooth','smoother'].indexOf(v.mr_interp)},u_steps:v.steps,u_clamp:{i:v.clamp?1:0}},inT,e,w,h,k)};
+render_map_range.pics=true; // reads its numbers from pictures itself (nodevalues.js)
 
 // ---------- the effects (data) ----------
 const FXC_CURVE_ID=()=>({master:[[0,0],[1,1]],r:[[0,0],[1,1]],g:[[0,0],[1,1]],b:[[0,0],[1,1]]});
@@ -96,7 +104,7 @@ const colorEffects={
   gradient_map:{render:render_gradient_map,version:1,category:'color',kind:'per_pixel',main:null,aliases:['gradient','ramp','color ramp','colour ramp','map','tint','duotone','false color'],
     params:[{id:'ramp',type:'ramp',default:FXC_RAMP_ID()},{id:'ramp_interp',type:'enum',default:'linear',options:['linear','smooth','constant']}]},
   map_range:{render:render_map_range,version:1,category:'color',kind:'per_pixel',main:null,aliases:['range','remap','map','levels','contrast','normalize','fit','clamp','posterize'],
-    params:[fxcNum('from_min',0),fxcNum('from_max',1),fxcNum('to_min',0),fxcNum('to_max',1),
+    params:[...[['from_min',0],['from_max',1],['to_min',0],['to_max',1]].map(([id,def])=>fxcNum(id,def,{min:-10000,hardMax:10000,ruler:false})), // white can become any number
       {id:'mr_interp',type:'enum',default:'linear',options:['linear','stepped','smooth','smoother']},
       {id:'steps',type:'number',unit:'',default:4,min:1,softMax:16,hardMax:256,curve:'linear',step:1,drag:0.1,snap:1,decimals:0},
       {id:'clamp',type:'bool',default:true}]},
