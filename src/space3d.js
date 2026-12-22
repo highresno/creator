@@ -72,7 +72,7 @@ const C3_KEYS=['px','py','pz','ax','ay','az','rot','rx','ry','sx','sy','sz'];
 // the same layer with other transform values (a move in progress); an expression on top stays on top
 function c3With(L,t){const V=c3Seen(L),o=Object.create(V);for(const k of C3_KEYS)if(t[k]!=null)Object.defineProperty(o,k,{value:(V[k]??0)+t[k]-(L[k]??0),writable:true});return o}
 function c3Unrotate(L,x,y,t){const o=t===L?c3Seen(L):c3With(L,t),[u,v]=c3From(t===L?L:o,x,y);return [((isFinite(u)?u:o.ax)-o.ax)*o.sx,((isFinite(v)?v:o.ay)-o.ay)*o.sy]}
-function c3Inside(L,x,y){if(c3IsCam(L))return false;const [u,v,w]=c3From(L,x,y);if(!(w>C3_NEAR))return false;if(L.kind==='Vector')return vcInside(L,u,v)?w:false;const b=boxOf(L);return u>=b[0]&&v>=b[1]&&u<b[2]&&v<b[3]?w:false}
+function c3Inside(L,x,y){if(c3IsCam(L))return false;const [u,v,w]=c3From(L,x,y);if(!(w>C3_NEAR))return false;if(L.kind==='Vector')return vcInside(L,u,v)?w:false;if(pdReady&&pdIs(L))return pdOn(L,u,v)?w:false;const b=boxOf(L);return u>=b[0]&&v>=b[1]&&u<b[2]&&v<b[3]?w:false}
 // how many picture px one layer px takes, where the layer is nearest
 function c3Mag(L){const v=c3View(),m=c3World(L),s=Math.max(c3Len(m.slice(0,3)),c3Len(m.slice(3,6)));
   return clamp(s/Math.max(C3_NEAR,Math.min(...c3Corners(L).map(([a,b])=>c3Cam(v,c3Pt(m,[a,b,0]))[2]))/v.D),1/64,16)}
@@ -134,6 +134,14 @@ function c3Draw({L,pts},c){const h=c3H(L);
   if(c3Aniso&&!flat)gl.texParameterf(gl.TEXTURE_2D,c3Aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
   layerQuad(L.blend,pts.length);
   gl.uniform1f(LP.u.sp,0);gl.bindBuffer(gl.ARRAY_BUFFER,unitQuad);gl.vertexAttribPointer(LP.a,2,gl.FLOAT,false,0,0)}
+// a canvas over the viewer, in perspective (onion skin): in small flat pieces. p = {k, gx, gy}: how the canvas lies on the layer
+const c3Tmp=document.createElement('canvas');
+function c3Warp(cv2,h,p,c,ox,oy,op,N=14){const g=c3Tmp.getContext('2d');c3Tmp.width=oc.canvas.width;c3Tmp.height=oc.canvas.height;
+  const at=(x,y)=>{const u=x/p.k-p.gx,v=y/p.k-p.gy,w=h[2]*u+h[5]*v+h[8];return w>C3_NEAR?[ox+(h[0]*u+h[3]*v+h[6])/w*c.zoom,oy+(h[1]*u+h[4]*v+h[7])/w*c.zoom]:null},sx=cv2.width/N,sy=cv2.height/N;
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=i*sx,y=j*sy,q=[[0,0],[1,0],[1,1],[0,1]].map(([a,b])=>at(x+a*sx,y+b*sy));if(q.some(v=>!v))continue;
+    const m=[0,1].map(k=>q.reduce((s,v)=>s+v[k],0)/4);g.save();g.beginPath();q.forEach(v=>{const d=Math.hypot(v[0]-m[0],v[1]-m[1])||1;g.lineTo(v[0]+(v[0]-m[0])/d*.7,v[1]+(v[1]-m[1])/d*.7)});g.clip();
+    const X=[0,1].map(k=>(q[1][k]-q[0][k]+q[2][k]-q[3][k])/2/sx),Y=[0,1].map(k=>(q[3][k]-q[0][k]+q[2][k]-q[1][k])/2/sy);g.setTransform(X[0],X[1],Y[0],Y[1],m[0]-X[0]*(x+sx/2)-Y[0]*(y+sy/2),m[1]-X[1]*(x+sx/2)-Y[1]*(y+sy/2));g.drawImage(cv2,0,0);g.restore()}
+  const f=[[0,0],[comp.w,comp.h]].map(([x,y])=>[ox+x*c.zoom,oy+y*c.zoom]);oc.save();oc.setTransform(1,0,0,1,0,0);oc.beginPath();oc.rect(...f[0],f[1][0]-f[0][0],f[1][1]-f[0][1]);oc.clip();oc.globalAlpha=op;oc.drawImage(c3Tmp,0,0);oc.restore()}
 // what a nested comp's picture depends on
 const c3Sig=L=>c3On(L)?c3H(L):lyMul(lyPM(L),lyLocal(L));
 
@@ -223,7 +231,7 @@ function c3Hit(x,y){const free=c3FreeNow(),ok=L=>inTime(L)&&!tlLocked(L);
   if(free){const z=shown(performance.now()).zoom,v=c3View();for(const L of layers)if(c3IsCam(L)&&!tlLocked(L)&&!tlHidden(L)&&T>=L.in&&T<L.out)for(const [a,b] of c3Glyph(L,v)){const dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1);if(Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)*z<6*dpr)return L}}
   let best=null;for(let i=layers.length-1;i>=0;i--){const L=layers[i];if(!inTime(L)||c3IsCam(L))continue;
     if(c3On(L)){const w=!tlLocked(L)&&c3Inside(L,x,y);if(w&&(!best||w<best.w-1e-5))best={w,L};continue}
-    if(free)continue;if(best){if(L.kind!=='Empty')return best.L}else if(ok(L)&&inside(L,x,y))return L}
+    if(free)continue;if(best){if(L.kind!=='Empty')return best.L}else if(ok(L)&&lyHit(L,x,y))return L}
   return best&&best.L}
 // lines in space, cut behind the view: [[x,y],[x,y]] in the picture
 function c3Line(v,A,B){const w=P=>c3Cam(v,P)[2]/v.D-C3_NEAR,a=w(A),b=w(B);if(a<0&&b<0)return null;const at=t=>A.map((x,i)=>x+(B[i]-x)*t);if(a<0)A=at(a/(a-b));else if(b<0)B=at(a/(a-b));return [c3Proj(v,A).slice(0,2),c3Proj(v,B).slice(0,2)]}

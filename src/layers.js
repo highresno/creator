@@ -51,11 +51,12 @@ function lyNew(kind,init){AppHistory.group('new '+LY_KINDS[kind].name.toLowerCas
 // room on track tr from a to b: whatever is there and above moves up one track, with the tracks' own settings
 function tlLift(tr,a,b){if(trackFree(tr,a,b,null))return;for(const o of layers)if(o.track>=tr)o.track++;
   const keys=Object.keys(tlTrk).map(Number).filter(k=>k>=tr).sort((x,y)=>y-x);for(const k of keys){tlTrk[k+1]=tlTrk[k];delete tlTrk[k]}}
-function lyMake(kind,init){ // init(L): the rest of a new layer (text.js), inside the same undo step
+// o.over = the layer it goes right above (null = on top), o.span = [in, out]: the room it takes on that track (brushtool.js)
+function lyMake(kind,init,o={}){ // init(L): the rest of a new layer (text.js), inside the same undo step
   if(typeof compEnsure==='function')compEnsure({w:comp.w,h:comp.h,video:null}); // no comp yet: one with the default size
   const tracksBefore=JSON.stringify(tlTrk);
-  const before=[...layers],sb=[...selSet],mods=[],a=comp.rs||0,b=comp.re!=null?comp.re+1:comp.dur;
-  const s=kind!=='Camera'&&sel&&sel!==comp&&layers.includes(sel)?sel:null;let tr; // a camera always on top: the topmost one is the view
+  const before=[...layers],sb=[...selSet],mods=[],[a,b]=o.span||[comp.rs||0,comp.re!=null?comp.re+1:comp.dur];
+  const s=o.over!==undefined?o.over:kind!=='Camera'&&sel&&sel!==comp&&layers.includes(sel)?sel:null;let tr; // a camera always on top: the topmost one is the view
   if(s){tr=s.track+1;const up=layers.filter(o=>o.track>=tr).map(o=>({L:o,from:stateOf(o)})); // right above the selected layer
     tlLift(tr,a,b);for(const m of up)mods.push({...m,to:stateOf(m.L)})}
   else tr=usedMax(); // nothing selected: on top

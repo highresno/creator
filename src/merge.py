@@ -144,6 +144,9 @@ cjs = append_canvas_script(cjs, 'color.js') # profiles, linear blending, the vie
 exec(open(os.path.join(HERE,'patch_nest.py')).read())
 exec(open(os.path.join(HERE,'patch_tools.py')).read())
 exec(open(os.path.join(HERE,'patch_vector.py')).read())
+exec(open(os.path.join(HERE,'patch_paint.py')).read())
+cjs = append_canvas_script(cjs, 'layergroups.js') # layer groups: N over the timeline (Magnus 2026-12-22)
+ccss+='\n'+open(os.path.join(HERE,'layergroups.css')).read()
 exec(open(os.path.join(HERE,'patch_space.py')).read())
 exec(open(os.path.join(HERE,'patch_cmdneeds.py')).read())
 head=Lf[:Lf.index('<style>')]

@@ -37,12 +37,17 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Time follows seconds: `ncIn` (outer frame to inner) and `ncOut` (back). The picture is cropped at the inner frame and never sharper than the comp's own size.
 - Pre-compose (`ncPrecompose`, Ctrl+G over the timeline and the viewer) moves the same layer objects into a new comp, one undo step, and the picture stays the same. A comp removed in the media browser takes its layers along everywhere (`ncDrop`).
 - The path row under the ruler (src/nestpath.js) is static: `npRoute` stays while you move along it, only the mark moves. It is a view, never an undo step.
+## Layer groups (src/layergroups.js, test: `tests/wlayergroups.js`, Magnus 2026-12-22)
+- N over the timeline opens a panel with saved groups of layers and the list of all layers. Click a group = exactly its layers in solo, again = off, Ctrl+click = one more group. It is the SAME solo as Num / (`tlSolo`); `tgSync` drops the marks when solo changes elsewhere.
+- A group is only a choice of layers: `comp.tgroups = [{id,name,l:[uids]}]`, replaced and never changed in place, every change one undo step (`tgSet`). Nothing moves; a layer may be in several groups. Not the same as pre-compose.
+- A layer that solo hides is deselected, so X and G never hit something you can't see. A greyed layer in the list has a + that puts it in the group in solo; dragging it onto a group works too. Over the groups X / Delete and F2 act on the group last clicked (`tgCur`).
+
 ## Adjustment layers (src/layers.js, Magnus 2026-12-23)
 - Effects act only inside the layer's own shape (its transform and parents), always with a sharp edge. The effects see the comp's frame as one layer: Edges, Crop, Gradient and so on count from the comp, the same at every zoom.
 - Zoomed in, `lyAdjustAhead` first draws the layers up to the last Adjustment as a whole comp. `ly_adjust` mixes the result with what lies below; a mask belongs in that mix. Test: `tests/wadjust.js`.
 
 ## Tools in the viewer: one registry (src/tools.js, rule for every agent)
-- `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, keydown, overlay, quiet})`; the comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
+- `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, keydown, overlay, quiet})`; `key` is the letter, `keydown(ev)` the handler. The comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
 - The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and A, go back to Selection.
 - `ViewTools.list()`, `.cur`, `.set(id)`, `.onChange(fn)` are for whatever shows the tools. How the pointer looks is not the tool's job.
 - Test: `tests/wtools.js`.
@@ -289,6 +294,7 @@ Test: `tests/wtlsearch.js`.
 - Depth of field is one Gaussian blur per layer, last in its effects (`c3Fx`).
 - The free 3D view (`c3FreeNow()`) is a way of looking: not saved, never an undo step. It shows only 3D layers and cameras. What belongs to the flat picture (guides, rulers, drawing tools) is off there: need `flatView` in cmdneeds.js.
 - Moving: `c3Begin` / `c3Op`. X, Y, Z are the comp's axes; an axis that points straight at you is dragged up and to the right.
+- Paint on a 3D layer (brush) makes a 3D paint layer in the same plane, with the layer as parent. `c3Warp` puts a flat canvas over the viewer in perspective (onion skin).
 - Not in it: a layer used as an input in Nodes is placed by its flat Transform.
 - Keys (approved): Num 0, Shift+middle drag, Ctrl+Alt+Num 0, Z during G, R and S. Commands: `layer.new_camera`, `layer.three_d`, `view.free_3d`, `view.camera_here`.
 
@@ -332,3 +338,11 @@ Test: `tests/wtlsearch.js`.
 - Every paint `txUpdate` lays out, animates and draws changed text layers at screen size into `L.tex` (premultiplied sRGB, `L.txPre`), with a margin `L.txg` for letters outside the box. Effects run on top. `L.tw` = the width the anchor belongs to; `ax` and `tw` always change together.
 - `textanim.js`: values (`TXA_VALS` + font axes) and a timing (`stagger`, `range`, `wave`, `wiggle`) that gives each unit a weight. New value: add it to `TXA_VALS`, use it in `txAnimate`, add an icon.
 - Key: T (approved). Commands: `text.new`, `text.tool`, `text.edit`, `text.load_font`, `text.animate_*`, effect Text Animator. Tests: `tests/wtext.js` to `wtext5.js` (`TXFONT` = a variable font file for wtext3).
+
+## Paint layers and the brush (src/paintstroke.js, src/paintlayer.js, src/brushtool.js, src/patch_paint.py)
+- `L.kind='Paint'`, built like Text: `L.effects[0]` = effect id `paint`, `fixed` (never removed, copied, moved or listed; ask `EFFECTS[id].fixed`, never compare with `'text'`). `start` / `end` (0-100 %) are ordinary keyed values: how much of the drawing is painted, strokes in painted order.
+- A stroke is data and never changes: `{id, erase, size, hard, op, flow, color, pts}`. It lives in the browser's IndexedDB (`create.paint`); the project holds only ids in `values.drawings`. Undo, copies, split clips and nested comps therefore share strokes. Strokes no project uses are cleared when a project opens, a day after they were made.
+- Drawings in time: `values.drawing` is keyed as `fx.<uid>.drawing` with `'@n'` values, which `keyValue` holds instead of blending. Its keys are the marks on the clip (`.tl-key.drw`), and the timeline's own key code moves, snaps, deletes and undoes them. `pdAt(L)` = the drawing that shows, `pdWhere` = the one a new stroke goes on (auto key on: a new empty one per frame; the eraser takes a copy).
+- To draw strokes anywhere else (a mask, a thumbnail): `Strokes.pic().draw({ids, w, h, k, gx, gy, start, end})` gives a canvas. Keep one `pic` per place.
+- A stroke goes through `pdStep`, one undo step with the layer or drawing it started. The layer is taken in the viewer only on its paint (`lyHit`).
+- Keys (approved): B, E, and while one of them is the tool Shift, Alt+click, Alt+right-drag, Ctrl+right-drag, right-click. Commands: `paint.*`. Test: `tests/wpaint.js`.

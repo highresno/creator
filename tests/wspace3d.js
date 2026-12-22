@@ -1,5 +1,5 @@
 // 3D layers and cameras (src/space3d.js), with a real mouse, real keys and real pixels.
-// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|adjust|vector|ui] (none = all). SHOT=dir also saves pictures.
+// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|adjust|paint|vector|ui] (none = all). SHOT=dir also saves pictures.
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const SHOT=process.env.SHOT;
 const T={};
 async function start(tag){const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),cx=await b.newContext({viewport:{width:1500,height:900},deviceScaleFactor:SHOT?2:1}),pg=await cx.newPage();pg.setDefaultTimeout(4000);
@@ -172,6 +172,18 @@ T.adjust=async()=>{const t=await start('adjust'),{ok,run,px,near}=t;
   const P=await run("return ['a','b'].flatMap(n=>{const L=layers.find(L=>L.name===n);return [[.2,.3],[.8,.7]].map(([u,v])=>localToWorld(L,L.w*u,L.h*v))})"),one=await px(P);await run("layers.find(L=>L.kind==='Adjustment').effects[0].enabled=false");const raw=await px(P);ok('the effect shows on the 3D layers',one.filter((c,i)=>!near(c,raw[i],30)).length>=3,[raw,one]);
   await run("layers.find(L=>L.kind==='Adjustment').effects[0].enabled=true;anim=null;fitMode=false;cam={cx:680,cy:250,zoom:cam.zoom*2.2}");const two=await px(P);await t.shot('adjust');ok('zoomed in: the same picture',one.every((c,i)=>near(c,two[i],4)),[one,two,P]);
   ok('the layer list is whole again',await run("return layers.length===4&&!lyCut&&!!c3Active()"));await t.b.close()};
+// the brush on 3D layers: paint lands under the pointer, on the layer's plane
+T.paint=async()=>{const t=await start('paint'),{ok,run,px,near,at,move,key,pg,shot}=t,W3=c=>Math.max(...c);
+  const line=async(...ps)=>{await move(...ps[0]);await pg.mouse.down();for(const p of ps.slice(1)){const a=await at(...p);await pg.mouse.move(...a,{steps:5})}await pg.mouse.up();await sl(120)};
+  await run(solid('s','#0000ff',400,300,D3+'sel.ry=40;sel.rx=10;')+"localStorage.removeItem('create.proto.brush');pdSet.color='#FF0000';autoKeyOn=false;ViewTools.set('brush')");
+  await line([420,230],[520,280]);await run("const p=layers.find(pdIs);window.__p=[p.d3,p.parent===layers.find(L=>L.name==='s').uid]");
+  ok('a stroke on a 3D layer makes 3D paint on it',(await pg.evaluate(()=>__p)).every(Boolean));let c=await px([[470,255],[420,300]]);ok('it lies under the pointer, on top of the layer',c[0][0]>200&&c[0][2]<80&&c[1][2]>200,c);
+  await run("selOnly(layers.find(pdIs))");await line([480,330],[560,220]);c=await px([[520,275]]);ok('the next stroke too',c[0][0]>200,c);ok('no more layers',await run("return layers.length===2"));await shot('paint');
+  await run("const s=layers.find(L=>L.name==='s');s.ry=-35;s.pz=200;dirty=true");const q=await run("const L=layers.find(pdIs),s=Strokes.bounds(pdIds(L,pdAt(L)));const a=pdIds(L,pdAt(L));return [[...localToWorld(L,...(()=>{const u=layers.find(L=>L.name==='s');return [u.w*.5,u.h*.45]})())],a.length]");ok('it follows the layer',q[1]===2);
+  // the onion skin lies on the same plane as the paint it shows
+  await run("const s=layers.find(L=>L.name==='s');s.ry=40;s.pz=0;const L=layers.find(pdIs);selOnly(L);setT(20);COMMANDS.find(c=>c.id==='paint.new_drawing').run();if(!pdOnion)COMMANDS.find(c=>c.id==='paint.onion').run()");await sl(100);
+  const on=await run("dirty=true;paint(performance.now());const c=shown(performance.now()),[ox,oy]=originOf(c);return [[470,255],[520,275],[420,340]].map(([x,y])=>[...oc.getImageData(Math.round(ox+x*c.zoom),Math.round(oy+y*c.zoom),1,1).data])");ok('onion skin in perspective',on[0][3]>40&&on[0][0]>150&&on[1][3]>40&&on[2][3]<40,on);await shot('onion');
+  await t.b.close()};
 // Vector layers and blend modes in space (vectortool.js: vcW is a view in perspective on a 3D layer)
 T.vector=async()=>{const t=await start('vector'),{ok,ev,run,pic,diff,near,px,shot,labels,at,move,key,pg}=t;
   const drag=async(a,b)=>{await move(...a);await pg.mouse.down();await move((a[0]+b[0])/2,(a[1]+b[1])/2);await move(...b);await pg.mouse.up();await sl(80)};

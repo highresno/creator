@@ -41,7 +41,7 @@ LY_KINDS.Vector={id:'vector',name:'Vector'};
 
 const vcIs=L=>!!L&&(L.kind==='Vector'||!!L.mask);
 const vcShapes=H=>vcIs(H)?H.effects.filter(e=>e.effect==='vshape'):[];
-const vcFixed=e=>!!e&&(e.effect==='text'||e.effect==='vshape'); // stands above the divider in Properties and is not an effect
+const vcFixed=e=>!!e&&(!!EFFECTS[e.effect].fixed||e.effect==='vshape'); // stands above the divider in Properties and is not an effect
 const vcHas=(v,m)=>v.sh_mods.includes(m);
 const vcTone=v=>v.sh_combine==='own'; // it has a fill and a stroke of its own
 // the values that count for a shape as it is now, in the order they are shown (fxParams: rows, keys, search, expressions)

@@ -48,7 +48,7 @@ addEventListener('pagehide',projSave);
 
 function projSource(L){
   const ref=L.srcRef;
-  if(ref?.ly){lySource(L);return}
+  if(ref?.ly){lySource(L);if(L.kind==='Paint')pdFetch();return} // its strokes are in IndexedDB (paintstroke.js)
   if(ref?.comp)return; // drawn from its comp (nestcomp.js)
   if(!ref || ref.missing){L.missing=true;return}
   mediaSource({kind:ref.kind||'image',url:ref.url||ref.data}).then(source=>{
