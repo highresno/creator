@@ -1467,13 +1467,13 @@ const FX_GROW={gaussian_blur:v=>v.edges!=='transparent'||!v.amount?[0,0]:[v.dime
 // for the stack being rendered: rect = where the layer sits in the effect buffer, host = the layer, root = what the picture going into this effect depends on
 const FXR={rect:[0,0,1,1],host:null,root:''};
 const RENDERERS={gaussian_blur:gaussianBlur};
-function fxGrowOf(list){let gx=0,gy=0;for(const e of list){const g=FX_GROW[e.effect]?FX_GROW[e.effect](e.values,e):[0,0];gx+=g[0];gy+=g[1]}return [Math.ceil(gx/32)*32,Math.ceil(gy/32)*32]}
+function fxGrowOf(L,list){let gx=0,gy=0;FXR.host=L;for(const e of list){const g=FX_GROW[e.effect]?FX_GROW[e.effect](e.values,e,[gx,gy]):[0,0];gx+=g[0];gy+=g[1]}return [Math.ceil(gx/32)*32,Math.ceil(gy/32)*32]}
 // renders a layer's effect stack into L.fxOut (8-bit, mipmapped) only when the stack, the resolution or the source changed
 function runEffects(L,zoom){
   const list=(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect]);
   if(!list.length||!fxInit()){L.fxOut=null;L.fxKey='';return}
   // the buffer grows (in steps of 32 layer px, so an animated radius does not resize it every frame) when a blur spreads past the layer
-  const [gx,gy]=fxGrowOf(list);const GW=L.w+2*gx,GH=L.h+2*gy;
+  const [gx,gy]=fxGrowOf(L,list);const GW=L.w+2*gx,GH=L.h+2*gy;
   const ez=zoom*Math.max(Math.abs(L.sx),Math.abs(L.sy));
   let res=Math.min(1,Math.pow(2,Math.ceil(Math.log2(Math.max(ez,1/64)))),FX_MAX/Math.max(GW,GH));
   const parts=list.map(e=>JSON.stringify([e.effect,e.values])),sig=parts.join('|');
@@ -1577,15 +1577,17 @@ function valueFields(ctxs,o={}){const L=o.L||sel;
   let ctl=cs[0].el;
   if(cs.length>1){ctl=el('div','pair');const same=new Set(ctxs.map(c=>c.p.unit)).size===1; // a pair keeps its units only when they differ (rotation: x and °)
     cs.forEach(c=>{if(same)c.el.querySelector('.unit')?.remove();ctl.append(c.el)})}
-  const lk=o.link||(o.kg&&XF_LINK[o.kg]);if(cs.length===2&&lk&&L)linkToggle(ctl,L,lk[0],lk[1]);
+  const lk=o.link||(o.kg&&XF_LINK[o.kg]);if(cs.length===2&&lk&&(lk[2]||L))linkToggle(ctl,lk[2]||L,lk[0],lk[1]); // lk[2]: who holds the link when it is not the layer (a node)
   cs.forEach((c,i)=>{c.el.addEventListener('pointerenter',()=>{hoverReset=ctxs[i].reset});c.el.addEventListener('pointerleave',()=>{if(hoverReset===ctxs[i].reset)hoverReset=null});
     c.el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paramMenu(e.clientX,e.clientY,ctxs[i])})});
   const update=()=>cs.forEach((c,i)=>{c.update();if(typeof drvMark==='function')drvMark(c.el,ctxs[i]);if(typeof exReady!=='undefined'&&exReady)exMark(c.el,ctxs[i])});
   return {el:ctl,cs,update}}
 function makeRow(label,help,ctxs,o={}){
   const row=el('div','prow');
-  const kf=el('button','kf',ICON.diamond);kf.setAttribute('aria-label','Keyframe');ctxs.forEach(c=>c.kg=o.kg);
-  if(o.kg){kf.dataset.tip='Keyframe (I)';kf.addEventListener('click',()=>keyGroup(sel,o.kg,!keyAt(sel,o.kg,T)))}else kf.classList.add('off');
+  const kf=el('button','kf',ICON.diamond);kf.setAttribute('aria-label','Keyframe');const kgs=o.kgs||(o.kg?[o.kg]:[]),keyed=()=>kgs.some(k=>keyAt(sel,k,T)),anim=()=>kgs.some(k=>animated(sel,k)); // o.kgs: a row whose fields are keyed one by one
+  ctxs.forEach((c,i)=>c.kg=o.kgs?o.kgs[i]:o.kg);
+  const keyRow=on=>{if(kgs.length===1)keyGroup(sel,kgs[0],on);else AppHistory.group('keyframe',()=>new Set(kgs).forEach(k=>k&&keyGroup(sel,k,on)))};
+  if(kgs.length){kf.dataset.tip='Keyframe (I)';kf.addEventListener('click',()=>keyRow(!keyed()))}else kf.classList.add('off');
   const lab=el('span','plabel'+(ctxs.length===1&&ctxs[0].p.type==='number'?' num':''));
   lab.innerHTML=`<span class="dot" aria-hidden="true"></span><span></span>`;
   lab.children[1].textContent=label;lab.dataset.tip=help;
@@ -1597,10 +1599,10 @@ function makeRow(label,help,ctxs,o={}){
   const resetRow=o.resetAll||(()=>ctxs.forEach(c=>c.reset()));
   lab.addEventListener('pointerenter',()=>{hoverReset=ctxs.length>1?resetRow:ctxs[0].reset});
   row.addEventListener('pointerleave',()=>{hoverReset=null;hoverKey=null});
-  if(o.kg)row.addEventListener('pointerenter',()=>{hoverKey=()=>keyGroup(sel,o.kg,true)});
+  if(kgs.length)row.addEventListener('pointerenter',()=>{hoverKey=()=>keyRow(true)});
   cs.forEach(c=>{if(c.edit&&o.editKey)editors[o.editKey]=c.edit});
   row.addEventListener('contextmenu',e=>{e.preventDefault();paramMenu(e.clientX,e.clientY,ctxs[0])});
-  const update=()=>{vf.update();if(o.kg){row.classList.toggle('keyed',keyAt(sel,o.kg,T));row.classList.toggle('anim',animated(sel,o.kg));kf.classList.toggle('anim',animated(sel,o.kg))}row.classList.toggle('changed',ctxs.some(c=>!eq(c.get(),c.base())));
+  const update=()=>{vf.update();if(kgs.length){row.classList.toggle('keyed',keyed());row.classList.toggle('anim',anim());kf.classList.toggle('anim',anim())}row.classList.toggle('changed',ctxs.some(c=>!eq(c.get(),c.base())));
     if(o.act)row.classList.toggle('act',o.act());o.extra&&o.extra(cs)};
   live.push(update);update();
   return row;
@@ -1688,12 +1690,12 @@ function linkToggle(pr,L,key,what){
   const b=el('button','slink');const upd=()=>{if(b._on===!!L[key])return;b._on=!!L[key];b.innerHTML=L[key]?ICON.link:ICON.unlink;b.classList.toggle('on',!!L[key]);b.setAttribute('aria-pressed',String(!!L[key]));b.dataset.tip=L[key]?'Linked':'Unlinked'};
   b.setAttribute('aria-label','Link '+what);upd();
   b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault()});
-  b.addEventListener('click',e=>{e.stopPropagation();const from={[key]:!!L[key]};L[key]=!L[key];pushMulti([{L,from,to:{[key]:L[key]}}],(L[key]?'link ':'unlink ')+what);upd();panelRefresh()});
+  b.addEventListener('click',e=>{e.stopPropagation();const from={[key]:!!L[key]};L[key]=!L[key];if(L.ng){upd();return} /* a node: the setter is its own undo step */pushMulti([{L,from,to:{[key]:L[key]}}],(L[key]?'link ':'unlink ')+what);upd();panelRefresh()});
   pr.classList.add('linked');pr.insertBefore(b,pr.children[1]);
   // Properties: the link sits in the MIDDLE of the empty space between the two numbers (Magnus), wherever their widths put it.
   // Where the pair is a plain row of boxes (timeline) it simply sits between them. Both follow the same L[key].
   const place=()=>{upd();const v1=pr.children[0].querySelector('.val'),v2=pr.children[2].querySelector('.val');if(!v1||!v2||!pr.isConnected||getComputedStyle(b).position!=='absolute')return;
-    const a=v1.getBoundingClientRect(),c=v2.getBoundingClientRect(),q=pr.getBoundingClientRect();b.style.left=((a.right+c.left)/2-q.left-b.offsetWidth/2)+'px'};
+    const a=v1.getBoundingClientRect(),c=v2.getBoundingClientRect(),q=pr.getBoundingClientRect();const z=q.width/pr.offsetWidth||1;b.style.left=(((a.right+c.left)/2-q.left)/z-b.offsetWidth/2)+'px'}; // z: a node is zoomed with its panel
   live.push(place);if(typeof tlLive!=='undefined')tlLive.push(place);new ResizeObserver(place).observe(pr);requestAnimationFrame(place);return b}
 // which pairs carry a link toggle: key group -> [layer field, what it links]
 const XF_LINK={anchor:['alink','X and Y'],position:['plink','X and Y'],scale:['slink','width and height']};
