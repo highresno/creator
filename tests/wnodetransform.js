@@ -1,4 +1,4 @@
-// Effect Nodes: the Transform node. Its own transform on top of the layer's, the rows of Properties, sockets per field, nothing cut.
+// Nodes: the Transform node. Its own transform on top of the layer's, the rows of Properties, sockets per field, nothing cut.
 // Needs dist/ on 8766 (see README).
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{

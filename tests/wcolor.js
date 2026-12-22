@@ -34,7 +34,7 @@ console.log('stops after drag-off',await pg.evaluate(()=>__d.layers.find(l=>l.na
 console.log('search map range:',await add('map range'));
 console.log('rows',await pg.evaluate(()=>[...document.querySelectorAll('.pldet .prow .plabel')].map(x=>x.textContent).join('|')));
 await pg.screenshot({path:'/tmp/t/maprange.png'});
-// nodes: Effect Nodes + add the three nodes over the Nodes panel
+// nodes: Nodes + add the three nodes over the Nodes panel
 console.log('search en:',await add('effect nodes'));
 const hd=await pg.$$('.pldet .fxhead');const r=await hd[hd.length-1].boundingBox();await pg.mouse.click(r.x+60,r.y+r.height/2);await sl(60);await pg.mouse.click(r.x+60,r.y+r.height/2);await sl(800);
 const nb=await pg.evaluate(()=>{const r=document.getElementById('nodesHost').getBoundingClientRect();return [r.left,r.top,r.width,r.height]});

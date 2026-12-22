@@ -10,7 +10,7 @@ var ndGraph=()=>ngTarget()?.g,ndNodes=ok=>{const g=ndGraph();return !!g&&ngPicke
 var ndPick=()=>[...selSet].filter(L=>layers.includes(L)); // what the layer commands work on
 var ndActive=()=>sel&&sel!==comp&&layers.includes(sel)?sel:null; // what the one-layer commands work on
 var ndNoLayer=()=>layers.length?'No layer selected':'No layers';
-var ndNoNode=ok=>!ndGraph()?'No Effect Nodes':ndNodes(()=>true)?'Not for this node':'No node selected';
+var ndNoNode=ok=>!ndGraph()?'No Nodes':ndNodes(()=>true)?'Not for this node':'No node selected';
 var ndVal=()=>drvHover&&drvHover.addr&&lyByUid(drvHover.addr.u)?drvHover.addr:null; // the value under the pointer
 var ndEx=()=>{const a=ndVal();return a&&exCan(drvHover)&&!tlLocked(lyByUid(a.u))?[lyByUid(a.u),exGroupOf(a.k)]:null};
 var ndShown=id=>{const h=document.getElementById(id);return !!h&&h.isConnected&&h.getClientRects().length>0};
@@ -53,18 +53,18 @@ var NEEDS={
   smartRule:()=>window.CreateMedia&&CreateMedia.canSaveSmart()||'No media search to save',
   mediaPicked:()=>ndMedia().length>0||'No media selected',
   unlocked:()=>!tlLocked(sel)||'Track is locked',
-  // Effect Nodes
-  graph:()=>!!ndGraph()||'No Effect Nodes',
-  ownGraph:()=>!ndGraph()?'No Effect Nodes':!ndGraph().outputs||'Not for a group',
-  graphOrPin:()=>!!(ngPin||ndGraph())||'No Effect Nodes',
+  // Nodes
+  graph:()=>!!ndGraph()||'No Nodes',
+  ownGraph:()=>!ndGraph()?'No Nodes':!ndGraph().outputs||'Not for a group',
+  graphOrPin:()=>!!(ngPin||ndGraph())||'No Nodes',
   node:()=>ndNodes(()=>true)||ndNoNode(),
-  nodes2:()=>ndGraph()&&ngPicked(ndGraph()).length>1||(ndGraph()?'Fewer than two nodes selected':'No Effect Nodes'),
+  nodes2:()=>ndGraph()&&ngPicked(ndGraph()).length>1||(ndGraph()?'Fewer than two nodes selected':'No Nodes'),
   toInsert:()=>ngPicked(ndGraph()).filter(n=>!['in','out','inputs'].includes(n.type)).length>1||'Only the group is selected',
   nodeNot:types=>ndNodes(n=>!types.split(',').includes(n.type))||ndNoNode(),
   nodeOff:()=>ndNodes(n=>n.type!=='out'&&!(n.type==='in'&&!n.onlyInput))||ndNoNode(),
   nodeShow:()=>!!ngShown||(ndGraph()&&ngPicked(ndGraph()).length>1?'Several nodes selected':ndNodes(n=>!['out','frame'].includes(n.type))||ndNoNode()),
-  nodeGroup:()=>ndNodes(n=>n.group)||(ndGraph()?'No group selected':'No Effect Nodes'),
-  groupName:()=>!!ndGraph()&&(!!ndGraph().outputs||ngPicked(ndGraph()).length===1&&ndNodes(n=>n.group))||(ndGraph()?'No group selected':'No Effect Nodes'),
+  nodeGroup:()=>ndNodes(n=>n.group)||(ndGraph()?'No group selected':'No Nodes'),
+  groupName:()=>!!ndGraph()&&(!!ndGraph().outputs||ngPicked(ndGraph()).length===1&&ndNodes(n=>n.group))||(ndGraph()?'No group selected':'No Nodes'),
   inGroup:()=>!!ndGraph()?.outputs&&ngGroupUsers(ndGraph()).length>0||'Not in a group',
   nodesCopied:()=>!!ngClip||'Nothing copied',
   library:()=>ngLibrary().length>0||'The library is empty',

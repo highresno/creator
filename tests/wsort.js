@@ -1,4 +1,4 @@
-// drag to reorder (src/reorder.js) with a real mouse: Properties effects, timeline effect rows, tracks, Effect Nodes inputs
+// drag to reorder (src/reorder.js) with a real mouse: Properties effects, timeline effect rows, tracks, Nodes inputs
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const SHOT=process.env.SHOT; // SHOT=dir also saves pictures
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
 await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1200);
@@ -48,7 +48,7 @@ const tr=()=>pg.evaluate(()=>__d.layers.map(L=>L.name+L.track).sort().join());co
 H=(await at('.tl-name[data-track="0"]'))[2];await drag(await at('.tl-name[data-track="0"]',.3),-H*2,{mid:()=>shot('tracks')});
 ok('T1 up two: the others slide down (not a swap)',t0==='Overlay1,Test video0'&&await tr()==='Overlay0,Test video2',await tr());
 await pg.evaluate(()=>__d.undo());await sl(200);ok('undo tracks',await tr()===t0);
-// ---- Effect Nodes inputs
+// ---- Nodes inputs
 await pg.evaluate(()=>{__ng.sel([__d.layers[0]]);__ng.cmd('nodes.new_graph').run();__ng.show()});await sl(600);
 await pg.evaluate(()=>{const g=__ng.t().g;for(let i=1;i<=30;i++)g.inputs.push({id:'z'+i,pid:'z_'+i,name:'Value '+i,type:'number',p:{id:'radius',type:'number',default:10,min:0,softMax:100,unit:'px'},def:i});__ng.draw()});await sl(300);
 const inp=()=>pg.evaluate(()=>__ng.t().g.inputs.map(x=>x.id).join());const i0=await inp();const ir=i=>`.ng-inrow[data-id="z${i}"]`;H=(await at(ir(1)))[2];

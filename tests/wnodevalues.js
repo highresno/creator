@@ -1,4 +1,4 @@
-// Effect Nodes: one Inputs node, and one number logic (black 0, white 1, every output into every value): a picture drives a
+// Nodes: one Inputs node, and one number logic (black 0, white 1, every output into every value): a picture drives a
 // blur's Radius per pixel, on/off and dropdowns read the average of what is visible, Average, numbers above 1 in a picture.
 // Needs dist/ on 8766 (see README). "speed" as argument also prints what a Radius from a picture costs.
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));

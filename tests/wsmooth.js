@@ -1,4 +1,4 @@
-// Effect Nodes stay smooth: the number on a node follows the drag, only changed nodes are drawn again, half resolution
+// Nodes stay smooth: the number on a node follows the drag, only changed nodes are drawn again, half resolution
 // while dragging and full after, kept pictures give the same image as a fresh render, a playing video uploads per video frame
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const media=require('./_media.js');
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:1400}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));

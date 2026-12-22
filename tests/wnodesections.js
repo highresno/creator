@@ -1,4 +1,4 @@
-// Effect Nodes: one Inputs node, sections (fold, on/off switch, order), hide in Properties, tooltip, new inputs from the list.
+// Nodes: one Inputs node, sections (fold, on/off switch, order), hide in Properties, tooltip, new inputs from the list.
 // Needs dist/ on 8766 (see README).
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{

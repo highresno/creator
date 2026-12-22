@@ -1,4 +1,4 @@
-// Effect Nodes: a whole Effect Nodes used as a group, insert into / separate from a group, the library across projects.
+// Nodes: a whole Nodes used as a group, insert into / separate from a group, the library across projects.
 // Needs dist/ on 8766 (see README). Usage: node wnodegroupedit.js [edit|nested|library] (none = all)
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const part=process.argv[2],on=n=>!part||part===n;
@@ -44,12 +44,12 @@ ok('an outside value becomes an input',await E(()=>{const g=ngTarget().g,n=g.nod
 }
 const v=await pg.locator('#nodesHost .ng-view').boundingBox();
 if(on('nested')){
-// a whole Effect Nodes inside another
+// a whole Nodes inside another
 await E(()=>{const g=ngNew('Look');ngHeadPick(g)});await sl(200);await chain([7,8]);await E(()=>ngEdit('e',g=>ngExpose(g,g.nodes.find(n=>n.values.radius===8),nodeParams(g.nodes.find(n=>n.values.radius===8)).find(p=>p.id==='radius'))));
 await E(()=>ngHeadPick(ngNew('Main')));await sl(200);await chain([]);
 await pg.hover('#nodesHost .ng-view');await pg.mouse.move(v.x+v.width/2,v.y+60);
 await pg.keyboard.press('Shift+A');await sl(250);await pg.keyboard.type('Look');await sl(250);await pg.keyboard.press('Enter');await sl(200);await pg.mouse.click(v.x+v.width/2,v.y+60);await sl(300);
-ok('Shift+A adds an Effect Nodes',await E(()=>ngTarget().g.nodes.filter(n=>n.group).map(n=>ngById(n.group).name)),['Look']);
+ok('Shift+A adds a Nodes',await E(()=>ngTarget().g.nodes.filter(n=>n.group).map(n=>ngById(n.group).name)),['Look']);
 await E(()=>ngEdit('wire',g=>{const n=g.nodes.find(n=>n.group),i=g.nodes.find(n=>n.type==='in'),o=g.nodes.find(n=>n.type==='out');delete n.inp.src;if(!ngLinkOk(g,i.id,n,'in','src'))throw 1;n.inp.src=i.id;const r=ngOutRefs(g,n)[0];o.inp.in=null;if(!ngLinkOk(g,r,o,'in','in'))throw 2;o.inp.in=r;n.values[nodeParams(n)[0].id]=50}));
 const main=await E(()=>ngTarget().g.id);ok('its picture and its input',await does(main),'in>g7>g50>');
 await E(()=>ngFrame());await sl(200);await pg.screenshot({path:'/tmp/g2.png'});
@@ -65,8 +65,8 @@ await sl(1200);await E(()=>{projReady=false;localStorage.removeItem(PROJ_KEY)});
 ok('a new project',await E(()=>NG.length),0);
 await E(()=>CreateShowEditor('timeline'));await sl(300);await require('./_media.js')(pg,'Overlay');await sl(400);await E(()=>{selList([layers[0]]);panelBuild()});await add('effect nodes');await add('show effect nodes');await sl(400);
 await pg.mouse.move(v.x+v.width/2,v.y+60);await pg.keyboard.press('Shift+A');await sl(250);await pg.keyboard.type('Glow set');await sl(250);await pg.screenshot({path:'/tmp/g3.png'});await pg.keyboard.press('Enter');await sl(200);await pg.mouse.click(v.x+v.width/2,v.y+60);await sl(300);
-ok('added from the library',await E(()=>[NG.map(g=>g.name),ngLibraryRest().map(e=>e.name)]),[['Effect Nodes 1','Glow set'],['Look']]);
-await pg.keyboard.press('Control+z');await sl(250);ok('undo takes it out',await E(()=>NG.map(g=>g.name)),['Effect Nodes 1']);
+ok('added from the library',await E(()=>[NG.map(g=>g.name),ngLibraryRest().map(e=>e.name)]),[['Nodes 1','Glow set'],['Look']]);
+await pg.keyboard.press('Control+z');await sl(250);ok('undo takes it out',await E(()=>NG.map(g=>g.name)),['Nodes 1']);
 await pg.locator('.ng-head .ngsel svg').first().click();await sl(250);await pg.screenshot({path:'/tmp/g4.png'});
 ok('the picker lists it',await pg.$$eval('.ngdrop .ngl > *',x=>x.filter(n=>n.querySelector('.ng-note')).map(n=>n.firstChild.textContent)),['Glow set','Look']);
 await pg.locator('.ngdrop .ngl > *',{hasText:'Look'}).first().click();await sl(300);ok('and a pick uses it',await E(()=>ngTarget().g.name),'Look');

@@ -56,7 +56,7 @@ T.comps=async()=>{const t=await start('comps'),{pg}=t;const cur=()=>pg.evaluate(
   await t.end()};
 
 T.nodes=async()=>{const t=await start('nodes'),{pg}=t;await add(pg,'Overlay');const s0=await t.st();const shown=()=>pg.evaluate(()=>__ng.t()?.g.id);
-  await t.cmd('effect nodes');t.ok('adding Effect Nodes with its new graph = one step',(await t.labels()).length===2,await t.labels());await pg.keyboard.press('Control+z');await sl(300);t.ok('undo takes effect and graph',await t.st()===s0,t.diff(s0,await t.st()));await pg.keyboard.press('Control+Shift+z');await sl(300);
+  await t.cmd('effect nodes');t.ok('adding Nodes with its new graph = one step',(await t.labels()).length===2,await t.labels());await pg.keyboard.press('Control+z');await sl(300);t.ok('undo takes effect and graph',await t.st()===s0,t.diff(s0,await t.st()));await pg.keyboard.press('Control+Shift+z');await sl(300);
   await pg.evaluate(()=>{CreateShowEditor('nodes')});await sl(500);await t.blurGraph();const s1=await t.st(),root=await shown();
   await t.over('#nodesHost');await pg.keyboard.press('Control+g');await sl(400);const inner=await shown();t.ok('group made and entered',inner!==root);const s2=await t.st();
   await pg.evaluate(()=>__ng.grp.edit('inside',g=>{g.nodes.find(n=>n.type==='gaussian_blur').values.radius=77}));const s3=await t.st();

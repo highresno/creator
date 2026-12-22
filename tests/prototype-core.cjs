@@ -229,7 +229,7 @@ test('a stale tab cannot overwrite a newer project snapshot',()=>{
 
 function nodeEditor(){
   const {run,context}=editor();
-  run(section('const NG_GRID=', '// ---------- Effect Nodes').trim());
+  run(section('const NG_GRID=', '// ---------- Nodes').trim());
   run(section('var ngNode=', 'function ngNew(name)'));
   run(section('var ngInput=', 'function ngInpParam'));
   run(section('var ngInVal=', 'function ngRender('));
@@ -516,7 +516,7 @@ function attachmentEditor(){
   return run;
 }
 
-test('only the first Effect Nodes attachment creates a root, ignoring nested groups',()=>{
+test('only the first Nodes attachment creates a root, ignoring nested groups',()=>{
   const run=attachmentEditor();
   run("NG.push({id:'nested',outputs:[]});ngAttach(first);ngAttach(second)");
   assert.equal(run('NG.filter(ngIsRoot).length'),1);
