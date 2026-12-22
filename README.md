@@ -29,6 +29,11 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Each comp keeps its zoom, timeline view and selection while the app is open (`compView`).
 - Sorted with `sortDrag` and `axis:'x'` (sideways). Test: `tests/wcomptabs.js`.
 
+## Submenus (src/submenu.js, Magnus 2026-12-22)
+- A menu row that holds more choices opens them beside it on hover, through `SubMenu.attach`. Never write hover handling for a menu yourself.
+- In the layouts script: `{label, sub:[rows]}`. In the media browser: the same `sub`. The app icon's menu is `MENUS` in `src/patch_layoutmenu.py`.
+- Test: `tests/wsubmenu.js`.
+
 ## Media search and smart bins (rule for every agent, Magnus 2026-12-22)
 - One rule `{q, chips}` for the search field and for smart bins (`ruleTest`). What the field shows is exactly what a smart bin saves; a picked smart bin loads its rule into the field.
 - Typed text is ALWAYS a text search. An exact filter is a chip `{k, v}` (`.c-chip`), made only by picking a suggestion or a type. New filter = a line in `FIELD`, `CHIP_TEST` and `allChips`.
