@@ -711,6 +711,7 @@ addEventListener('mousedown',e=>{if(e.button===2)opRightPress(e)},true);
 addEventListener('pointermove',e=>{if(e.button===2&&(e.buttons&2))opRightPress(e)},true); // a right press while the left is held comes as a pointermove
 const opRelease=e=>{if(e.button===2&&opEatMenu)setTimeout(()=>{opEatMenu=false},250)}; // Windows opens the menu on release
 addEventListener('mouseup',opRelease,true);addEventListener('pointerup',opRelease,true);
+addEventListener('pointermove',e=>{if(!(e.buttons&2))opRelease(e)},true); // the right button let go while the left is still held comes as a pointermove
 addEventListener('contextmenu',e=>{if(opEatMenu||performance.now()-opCancelAt<800||(e.buttons&5)){e.preventDefault();e.stopImmediatePropagation()}},true);
 // I over a value row in the timeline keys that value, the same as over the value in Properties (Magnus)
 {const tlRowKey=e=>{const n=e.target.closest&&e.target.closest('.tl-name.sub[data-g]');if(!n)return null;const g=n.dataset.g;if(!g||g==='blend'||g.startsWith('grp:')||g.startsWith('exp:'))return null;

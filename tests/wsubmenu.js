@@ -22,6 +22,6 @@ await pg.mouse.click(icon[0],icon[1]);await pg.mouse.move(f[0],f[1]);await sl(50
 // the media browser uses the same one
 await ev("CreateShowEditor('media')");await sl(500);const row=pg.locator('#mediaHost').getByText('Test video').first();await row.click({button:'right'});await sl(150);
 const mv=await mid(item('Move to bin'));await pg.mouse.move(mv[0],mv[1]);await sl(60);m=await menus();ok('Move to bin opens beside it',m.length===2,m);const n=m.length>1&&m[1];
-const boxes=await pg.locator('.c-menu').evaluateAll(a=>a.filter(m=>m.getClientRects().length).map(m=>{const r=m.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}));ok('the two never overlap, both inside the window',(boxes[1][0]>=boxes[0][2]||boxes[1][2]<=boxes[0][0])&&boxes[1][2]<=1600&&boxes[1][3]<=900,boxes);
+const boxes=await pg.locator('.c-menu').evaluateAll(a=>a.filter(m=>m.getClientRects().length).map(m=>{const r=m.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}));ok('the two share one edge, no gap, both inside the window',(Math.abs(boxes[1][0]-boxes[0][2]+1)<.6||Math.abs(boxes[1][2]-boxes[0][0]-1)<.6)&&boxes[1][2]<=1600&&boxes[1][3]<=900,boxes);
 const o=await mid(item('Add to favourites'));await pg.mouse.move(o[0],o[1],{steps:3});await sl(300);ok('another row closes it',(await menus())[1]!==n);
 await pg.keyboard.press('Escape');console.log(bad?bad+' failed':'all ok');await b.close()})();
