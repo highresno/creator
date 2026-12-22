@@ -38,7 +38,7 @@ function appearanceBody(){
   const out=document.createElement('output');out.textContent=String(appearStep);
   r.addEventListener('input',()=>{out.textContent=r.value;applyAppearance(+r.value)});
   wrap.append(r,ticks);row.append(lab,wrap,out);
-  const box=document.createElement('div');box.append(row,rowHeightRow());return box;
+  const box=document.createElement('div');box.className='set-group';box.append(row,rowHeightRow());return box;
 }
 // TIMELINE ROW HEIGHT (Magnus 2026-12-22): 0 = today's height (default), 5 steps up, +20 % each (5 = double). Only clip/track rows grow,
 // value rows stay compact; the clip thumbnail grows with the row, icons and name keep their size. Zoom still grows rows on top (ry).
@@ -75,14 +75,33 @@ function openSettings(){
   if(settingsEl)return;
   settingsEl=document.createElement('div');settingsEl.className='settings c-float';settingsEl.setAttribute('role','dialog');settingsEl.setAttribute('aria-label','Settings');
   settingsEl.innerHTML='<div class="set-head"><span>Settings</span><button class="c-iconbtn set-x" aria-label="Close">'+ICON.x+'</button></div><div class="set-main"><nav class="set-nav"></nav><div class="set-body"></div></div>';
-  document.body.append(settingsEl);settingsRender();
+  document.body.append(settingsEl);settingsRender();settingsPlace();settingsDrag(settingsEl.querySelector('.set-head'));
   settingsEl.querySelector('.set-x').addEventListener('click',closeSettings);
   setTimeout(()=>addEventListener('pointerdown',settingsOutside,true));
   addEventListener('keydown',settingsEsc,true);
 }
+// MOVE (Magnus 2026-12-23): drag the title bar; it opens where it was last dropped (first time: the middle). Some of the
+// title bar always stays on screen. Esc or right-click while dragging puts it back.
+const SET_POS='create.proto.settingspos';
+let settingsPos=(()=>{try{const p=JSON.parse(localStorage.getItem(SET_POS));if(p&&isFinite(p[0])&&isFinite(p[1]))return p}catch(e){}return null})(),settingsMove=null;
+function settingsPlace(){if(!settingsEl)return;const w=settingsEl.offsetWidth,h=settingsEl.offsetHeight,g=appearTok('--settings-grip'),hd=settingsEl.querySelector('.set-head').offsetHeight;
+  const [x,y]=settingsPos||[(innerWidth-w)/2,(innerHeight-h)/2];
+  settingsEl.style.left=Math.round(Math.max(g-w,Math.min(innerWidth-g,x)))+'px';settingsEl.style.top=Math.round(Math.max(0,Math.min(innerHeight-hd,y)))+'px'}
+addEventListener('resize',settingsPlace);
+function settingsDrag(head){
+  const end=keep=>{const m=settingsMove;if(!m)return;settingsMove=null;if(head.hasPointerCapture(m.id))head.releasePointerCapture(m.id);
+    if(!keep)settingsPos=m.old;else if(m.moved){settingsPos=[settingsEl.offsetLeft,settingsEl.offsetTop];try{localStorage.setItem(SET_POS,JSON.stringify(settingsPos))}catch(e){}}
+    settingsPlace()};
+  head.addEventListener('pointerdown',e=>{if(settingsMove){if(e.button===2)end(false);return}if(e.button||e.target.closest('button'))return;
+    head.setPointerCapture(e.pointerId);settingsMove={id:e.pointerId,dx:e.clientX-settingsEl.offsetLeft,dy:e.clientY-settingsEl.offsetTop,old:settingsPos,end}});
+  // a second button while one is down comes as a pointermove, not a pointerdown
+  head.addEventListener('pointermove',e=>{const m=settingsMove;if(!m)return;if(e.buttons&2){end(false);return}m.moved=true;settingsPos=[e.clientX-m.dx,e.clientY-m.dy];settingsPlace()});
+  head.addEventListener('pointerup',()=>end(true));head.addEventListener('pointercancel',()=>end(false));
+  head.addEventListener('contextmenu',e=>e.preventDefault());
+}
 function settingsOutside(e){if(settingsEl&&!settingsEl.contains(e.target)&&!e.target.closest('.c-menu,.menu'))closeSettings()}
-function settingsEsc(e){if(e.key==='Escape'&&settingsEl){e.preventDefault();e.stopPropagation();closeSettings()}}
-function closeSettings(){if(!settingsEl)return;settingsEl.remove();settingsEl=null;removeEventListener('pointerdown',settingsOutside,true);removeEventListener('keydown',settingsEsc,true)}
+function settingsEsc(e){if(e.key==='Escape'&&settingsEl){e.preventDefault();e.stopPropagation();if(settingsMove)settingsMove.end(false);else closeSettings()}}
+function closeSettings(){if(!settingsEl)return;settingsMove=null;settingsEl.remove();settingsEl=null;removeEventListener('pointerdown',settingsOutside,true);removeEventListener('keydown',settingsEsc,true)}
 
 // ===== Files (Magnus 2026-12-20) =====
 // Auto layer colours: a new layer takes the main colour of its thumbnail (any hue, label lightness); a layer with
