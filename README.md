@@ -287,6 +287,16 @@ Test: `tests/wtlsearch.js`.
 - `gizSel()` is what the transform handles act on: the layer, or a stand-in for the picked shape(s) or points.
 - Keys (approved): P = Pen, A = Direct selection, V = Selection, all in the viewer. Commands: `tool.*`, `shape.*`, `layer.new_vector`.
 
+## Masks (src/mask.js, src/maskui.js, src/patch_mask.py, tests: `tests/wmask.js`, `tests/wmask2.js`, Magnus 2026-12-20 and 2026-12-22)
+
+- `comp.masks = [M]`. A mask is its own data and shared: any effect points at it with `values.mask = M.uid`. The Mask effect cuts its layer at its place in the list; every other effect works only inside the mask in its Mask field.
+- `M` is built like a layer (parent, transform, `effects` = its sources, `keys`), so the shape editor, keys, parenting and undo take it as they take a Vector layer. Shared: the sources, their mode and their keys. Local, on each user: `mask_feather`, `mask_expand`, `mask_invert`, `mask_op`.
+- Never change `comp.masks` in place: make a new array. The next undo step takes the difference along by itself (`mskTake` in `stepPush`). A change that only touches masks: `mskStep(label, fn)`.
+- Drawing: an effect in a layer's list is rendered through `mskRender`, never `RENDERERS[...]` directly. `mskSig` belongs in every key that caches the result. A new effect gets the Mask field without doing anything.
+- A new kind of source: a `sh_form` in `VC_SRC` (vector.js), its values in `vcParams`, and its picture in `mskItem` (canvas) or `mskTex` (GPU). A source that reads another layer goes in `mskSrcOf`, so that layer is drawn first, also when it is hidden.
+- Adjustment layers have no picture to cut: their Mask effects go into the mix with what lies below (`mskAdjust`).
+- Drawing on a picked layer = a new mask that follows it. While an effect with a mask is picked, drawing adds to that mask. Copies of a layer get copies of the masks that follow it. No keys. Commands: `mask.*`.
+
 ## Markers (src/markers.js)
 
 - Marker = `{id, f, d, name, color}` (`d` = length in frames). Comp markers: `comp.markers` (comp frames, in the ruler). Layer markers: `L.markers` (frames from the clip start, move with the clip). Arrays are replaced, never changed in place, so undo keeps the old one.

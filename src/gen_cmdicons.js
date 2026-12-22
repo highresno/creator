@@ -22,7 +22,7 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'timeline.groups':'SidebarRight','layer.group_new':'AddSquare','layer.group_solo':'Target02','layer.group_select':'CursorRectangleSelection01','layer.group_add':'Add01','layer.group_remove':'Remove01','layer.group_rename':'Edit02','layer.group_delete':'Delete02',
  'timeline.search_values':'Search01','timeline.save_search':'Bookmark02','layer.sound':'VolumeHigh','layer.sound_off':'VolumeOff',
  'layer.new_vector':'VectorSquare','media.vector':'VectorSquare','shape.trim':'PathfinderTrim','shape.repeat':'GridTable','shape.offset':'ArrowShrink02','shape.to_path':'PenTool03','shape.close':'Route01','shape.reverse':'Exchange01',
- 'tool.pen':'PenTool03','tool.direct':'SplinePointer','tool.rect':'Square','tool.ellipse':'Circle','tool.polygon':'Hexagon','tool.star':'Star','effect.vshape':'Shapes',
+ 'tool.pen':'PenTool03','tool.direct':'SplinePointer','tool.rect':'Square','tool.ellipse':'Circle','tool.polygon':'Hexagon','tool.star':'Star','effect.vshape':'Shapes','effect.mask':'LayerMask01','mask.new':'LayerMask01','mask.gradient':'Transparency','mask.layer':'LayerMask02','mask.link':'Link04','mask.follow':'Anchor','mask.purge':'Clean',
  'media.adjustment':'Contrast','media.empty':'Crosshair','media.solid':'PaintBucket',
  'media.delete_bin':'Delete02','media.color_profile':'Colors',
  'media.video':'Video01','media.sequence':'FilmRoll01','media.image':'Image01','media.audio':'MusicNote01','media.comp':'Layers01','media.shape':'Shapes',
