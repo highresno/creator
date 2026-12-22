@@ -5,6 +5,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - `python3 build.py` writes `dist/` (open `dist/index.html`, or serve the folder). `--test` also writes `dist/test.html`.
 - `src/`: Main Prototype code. `merge.py` stitches the canvas, the layouts shell and the media browser, then runs the `patch_*.py` files and injects the `*.js` / `*.css` editors.
 - `vendor/`: the standalone prototypes it is built from. `vendor/media-browser` is a copy of the media browser prototype's source; change it there, not here.
+- `assets/icon/`: the app icon. `create.svg` = 32 px and up, `create-small.svg` = browser tab and the tile at the top left (merged in with `--brand-*` tokens). Every other icon is Hugeicons.
 - `shared/`: design tokens. `shared/check-tokens.py` must print `OK: tokens only`.
 - `tests/`: run `node --test tests/prototype-core.cjs` after building for the core regression suite (Node 20+). Browser checks such as `wnodes4.js` use Playwright with `build.py --test` and `dist/` served on port 8766. Some older checks are outdated.
 

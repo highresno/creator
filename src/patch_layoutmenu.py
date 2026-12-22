@@ -91,7 +91,18 @@ lcss+="""
 #undoB,#redoB,#saveB,#helpB,.top .vsep{display:none}
 """
 # Magnus: app icon instead of the word (like Imagine), File/Edit menus next to it, layout chip at the far right
-lbody=rep(lbody,'  <span class="brand">Create</span>\n','  <span class="brand" aria-label="Create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"/><path d="M16 12C16 16.6326 12.5 20.4476 8 20.9451M11.9998 16C7.3672 16 3.55213 12.5 3.05469 8M12 8C16.6326 8 20.4476 11.5 20.9451 16M8 11.9998C8 7.3672 11.5 3.55213 16 3.05469"/></svg></span>\n  <nav class="mbar" id="mbar"><button class="mb" data-m="file">File</button><button class="mb" data-m="edit">Edit</button></nav>\n')
+# The app icon: its shape lives in assets/icon/create-small.svg (also the browser tab icon); here its colours become tokens.
+def brand_svg():
+  import os
+  s=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../assets/icon/create-small.svg'),encoding='utf-8').read()
+  # only the drawing: the file's metadata describes the file itself, not this recoloured copy
+  s='<svg viewBox="0 0 16 16" aria-hidden="true">'+''.join(re.findall(r'<(?:rect|path)\b[^>]*/>',s))+'</svg>'
+  s=rep(s,' rx="3"','') # the tile's own corners
+  for raw,token in {'#292538':'--brand-tile','#9B7FE8':'--brand-1','#B9A5F6':'--brand-2','#DCD2FB':'--brand-3'}.items():
+    assert raw in s,raw
+    s=re.sub(r'(fill|stroke)="%s"'%raw,lambda m:'class="%s%s"'%(m[1][0],token[7:]),s)
+  return s.replace('class="f-1" class="s-1"','class="f-1 s-1"')
+lbody=rep(lbody,'  <span class="brand">Create</span>\n','  <span class="brand" aria-label="Create">'+brand_svg()+'</span>\n  <nav class="mbar" id="mbar"><button class="mb" data-m="file">File</button><button class="mb" data-m="edit">Edit</button></nav>\n')
 lbody=rep(lbody,'  <div class="ltabs" id="ltabs" role="tablist"></div>\n','')
 lbody=rep(lbody,'  <div class="sp"></div>\n','  <div class="ltabs" id="ltabs" role="tablist"></div>\n  <div class="sp"></div>\n') # layout tabs right after the menus (Magnus, like Blender)
 ljs+=r"""
@@ -102,8 +113,9 @@ document.getElementById('mbar').addEventListener('click', e => { const b = e.tar
   menu(MENUS[b.dataset.m].map(id => { if (id === 'sep') return {sep:true}; const c = CreateCmd(id); return {label:c.label, hint:c.kbd, act:c.run}; }), {x:r.left, y:r.bottom + 4}, b); });
 """
 lcss+="""
-.brand{width:var(--tile);height:var(--tile);padding:0;margin-right:var(--space-2);display:grid;place-items:center;border-radius:var(--radius-tile);background:var(--brand);color:var(--on-accent)}
-.brand svg{width:var(--icon);height:var(--icon)}
+.brand{width:var(--tile);height:var(--tile);padding:0;margin-right:var(--space-2);display:grid;place-items:center;border-radius:var(--radius-tile);overflow:hidden}
+.brand svg{display:block;width:100%;height:100%}
+.brand .f-tile{fill:var(--brand-tile)}.brand .f-1{fill:var(--brand-1)}.brand .s-1{stroke:var(--brand-1)}.brand .f-2{fill:var(--brand-2)}.brand .f-3{fill:var(--brand-3)}
 .mbar{display:flex;gap:2px}
 .mb{height:var(--control-h);padding:0 var(--space-2);border:0;border-radius:var(--radius-control);background:none;color:var(--text-muted);font:400 var(--text-md)/1 var(--font-sans);cursor:pointer}
 .mb:hover,.mb.open{color:var(--text);background:var(--surface-raised)}
