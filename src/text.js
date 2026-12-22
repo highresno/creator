@@ -8,7 +8,7 @@
 var txReady=false; // a resize may paint before this part of the script has run
 const TX_SPANNED=new Set(['font','size','fill','stroke','stroke_w','tracking','baseline','kern','liga','caps','script','feats']); // can differ inside the text
 const txSpans=id=>TX_SPANNED.has(id)||id.startsWith('ax_');
-EFFECTS.text={version:1,category:'text',kind:'text',main:null,noShell:true,hidden:true,aliases:[],body:txBody,params:[
+EFFECTS.text={version:1,category:'text',kind:'text',main:null,noShell:true,hidden:true,fixed:true,aliases:[],body:txBody,params:[
   {id:'text',type:'text',default:''},{id:'spans',type:'text',default:[]},
   {id:'font',type:'txfont',default:{...TX_BUILTIN}},
   txaNum('size','px',200,{min:1,hardMax:1e4,drag:1,snap:10}),
@@ -76,6 +76,9 @@ function txReach(L,v,lay){let x0=0,y0=0,x1=L.w,y1=L.h;
   gx=Math.min(gx,Math.max(0,m+Math.max(-Math.min(...c.map(p=>p[0])),Math.max(...c.map(p=>p[0]))-L.w)));gy=Math.min(gy,Math.max(0,m+Math.max(-Math.min(...c.map(p=>p[1])),Math.max(...c.map(p=>p[1]))-L.h)));
   return [Math.ceil(gx/32)*32,Math.ceil(gy/32)*32]}
 const TX_MAX=Math.min(8192,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+// a picture drawn on a 2D canvas becomes the layer's texture, premultiplied (text and vector shapes)
+function txPut2D(L,c){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,L.tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);L.txPre=1;L.srcVer=(L.srcVer||0)+1}
 // before every paint: lay out, animate and draw the text layers whose picture changed
 function txUpdate(zoom,moving){for(const L of layers){if(L.kind!=='Text')continue;const s=txMeasureLayer(L);if(!s.lay||!inTime(L))continue;
     const v=txValues(L),an=txEd&&txEd.L===L?[]:txAnims(L); // while you type the letters stand still
@@ -90,8 +93,7 @@ function txUpdate(zoom,moving){for(const L of layers){if(L.kind!=='Text')continu
     const g=cv2.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);txPaint(g,v,s.lay,k,gx,gy);
     L.txg=[w/k/2-L.w/2,h/k/2-L.h/2]; // whole pixels: the texture covers exactly this
     if(L.txg[0]!==gx||L.txg[1]!==gy){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);txPaint(g,v,s.lay,k,L.txg[0],L.txg[1])}
-    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,L.tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv2);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);L.txPre=1;L.srcVer=(L.srcVer||0)+1;txThumb(L,s,v)}}
+    txPut2D(L,cv2);txThumb(L,s,v)}}
 // the small picture for the timeline and Properties: the text as it stands, never mid-animation
 function txThumb(L,s,v){if(L.nc||s.thumbSig===s.laySig||s.thumbT)return;s.thumbT=setTimeout(()=>{s.thumbT=0;s.thumbSig=s.laySig;const lay=txLayout(txValues(L),false),t=s.thumb;if(!lay)return;for(const o of lay.items)o.dx=0; // at most a few times a second
   const k=Math.min(1,256/Math.max(L.w,L.h));t.width=Math.max(1,Math.round(L.w*k));t.height=Math.max(1,Math.round(L.h*k));txPaint(t.getContext('2d'),txValues(L),lay,k,0,0);L.src=t;if(sel===L)drawThumb(L)},200)}
@@ -218,7 +220,7 @@ addEventListener('pointerup',e=>{if(txEd&&e.target.closest&&e.target.closest('#p
 let txToolOn=false,txDragBox=null,txTap={t:0,n:0};
 function txTool(on){txToolOn=on;if(!on)txDragBox=null;dirty=true}
 const txLocalAt=(L,ev)=>worldToLocal(L,...worldAt(...dev(ev)));
-const txTextAt=(wx,wy)=>{for(let i=layers.length-1;i>=0;i--){const L=layers[i];if(inTime(L)&&!tlLocked(L)&&inside(L,wx,wy))return L.kind==='Text'?L:null}return null};
+const txTextAt=(wx,wy)=>{for(let i=layers.length-1;i>=0;i--){const L=layers[i];if(inTime(L)&&!tlLocked(L)&&lyHit(L,wx,wy))return L.kind==='Text'?L:null}return null};
 // follow the pointer until release; right-click cancels like every other operation
 // while typing only the edges of a text box can be dragged; the other handles are away
 const txGiz=g=>g&&txEd&&txEd.L===sel&&!(g.op==='scale'&&txValues(sel).box!=='point')?null:g;

@@ -57,7 +57,7 @@ const vhComp=el('div','vh-comp');
 vhComp.innerHTML='<b></b><span class="mono"></span>';
 function vhCompSync(){const b=vhComp.querySelector('b'),s=vhComp.querySelector('span'),none=!COMPS[compCur];if(performance.now()-compNamesAt>150)compNamesSync();if(none)delete b.dataset.rn;else InlineName.mark(b,'comp',COMPS[compCur].id);document.body.classList.toggle('nocomp',none);
   const n=none?'':comp.name;if(b.textContent!==n)b.textContent=n;
-  const i=none?'':`${comp.w} × ${comp.h} · ${comp.fps} fps`;if(s.textContent!==i)s.textContent=i;if(cpReady)viewHead();compTabsSync();if(ncReady)npSync()}
+  const i=none?'':`${comp.w} × ${comp.h} · ${comp.fps} fps`;if(s.textContent!==i)s.textContent=i;if(cpReady)viewHead();compTabsSync();ssSync();if(ncReady)npSync()}
 // the media browser's comps are the project's comps (Magnus): the picker lists them all; one that has no layers yet
 // becomes a real comp (its name, size, fps and length) the first time you open it. Linked by media id, else by name.
 const mediaComps=()=>window.CreateMedia&&CreateMedia.list?CreateMedia.list().filter(m=>m.type==='comp'):[];

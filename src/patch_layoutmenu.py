@@ -116,10 +116,10 @@ lcss+="""
 .brand:hover,.brand.open{outline:var(--hairline) solid var(--border-control)}
 """
 # ---------- timeline editor (timeline.js / timeline.css), lives in the canvas script so it shares layers, sel and undo
-for script in ('cmdicons.js', 'reorder.js', 'timeline.js', 'layerops.js', 'toolpie.js', 'tltools.js', 'tlfx.js', 'tlrows.js', 'tlsearch.js',
+for script in ('cmdicons.js', 'reorder.js', 'timeline.js', 'layerops.js', 'toolpie.js', 'tltools.js', 'tlfx.js', 'tlrows.js', 'tlsearch.js', 'savedsearch.js',
                'panelsearch.js', 'mediadrop.js', 'viewerhead.js', 'comptabs.js', 'persist.js'):
     cjs = append_canvas_script(cjs, script)
-ccss+='\n'+open(os.path.join(HERE,'timeline.css')).read()+'\n'+open(os.path.join(HERE,'toolpie.css')).read()+'\n'+open(os.path.join(HERE,'tlfx.css')).read()+'\n'+open(os.path.join(HERE,'reorder.css')).read()
+ccss+='\n'+open(os.path.join(HERE,'timeline.css')).read()+'\n'+open(os.path.join(HERE,'toolpie.css')).read()+'\n'+open(os.path.join(HERE,'tlfx.css')).read()+'\n'+open(os.path.join(HERE,'savedsearch.css')).read()+'\n'+open(os.path.join(HERE,'reorder.css')).read()
 ccss+='\n'+open(os.path.join(HERE,'viewerhead.css')).read()+'\n'+open(os.path.join(HERE,'comptabs.css')).read()
 cjs = append_canvas_script(cjs, 'settings.js')
 ccss+='\n'+open(os.path.join(HERE,'settings.css')).read()

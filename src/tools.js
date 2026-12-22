@@ -4,13 +4,13 @@
 //     on(), off(), changed(),          switched to / away from; changed = another comp or layer was picked while it is active
 //     down(ev,p), right(ev,p),         a left / right press. Return {move(ev,p), up(ev,p), cancel()} to follow the drag
 //     hover(ev,p), leave(), dbl(ev,p), menu(ev,p),   no button down; the pointer left; double-click; right-click
-//     key(ev),                         a key before the app's own keys: return true when it was used
+//     keydown(ev),                     a key before the app's own keys: return true when it was used
 //     overlay(oc,p,scr), quiet})       draws over the picture (scr: comp px -> screen px); quiet = the layer's handles are away
 //   ViewTools.set(id), .cur, .get(id), .list() in the order added, .onChange(fn), .busy()
 // p = {x, y} in comp px, {sx, sy} in screen px, zoom. The tool gets the pointer before handles, layers and menus, with every
 // modifier. Middle button, wheel and the panel's own buttons stay the viewer's. Esc or a right-click cancels a drag (opCancel);
 // Esc without a drag goes back to Selection. The pointer is always the arrow with the tool's icon in a box beside it (canvas.html): a tool
-// never sets a cursor, but its overlay may draw round the tip. The tools show in the pie on Q (viewPie) by themselves, in PIE_ORDER.
+// never sets a cursor, but its overlay may draw round the tip. The tools show in the pie on Q (viewPie) by themselves (VIEW_PIE).
 var ViewTools=(()=>{
   const all=[],subs=[];let cur='select',op=null,stamp='',last=null,eat=false;
   const host=$('viewerHost'),get=id=>all.find(t=>t.id===id),now=()=>get(cur);
@@ -45,7 +45,7 @@ var ViewTools=(()=>{
   // called first by kmDown (keymap.js)
   function key(ev,panel){if(!own())return false;
     if(op){if(ev.key==='Escape')op.end(false);ev.preventDefault();return true}
-    if(now().key&&now().key(ev))return ev.preventDefault(),true;
+    if(now().keydown&&now().keydown(ev))return ev.preventDefault(),true;
     if(ev.key==='Escape'&&(panel==='viewer'||!panel)){ev.preventDefault();set('select');return true}
     return false}
   // called by every paint
@@ -58,10 +58,10 @@ var ViewTools=(()=>{
   const icon=id=>{const t=get(id);return t.icon||(t.cmd?cmdIcon(t.cmd):'')};
   return {add,set,get,icon,note,key,draw,list:()=>[...all],get cur(){return cur},busy:()=>!!op,quiet:()=>own()&&!!now().quiet,onChange:f=>{subs.push(f)}}})();
 // ---------- Q over the viewer: the same pie as in the timeline (toolpie.js), and a button in the viewer's header ----------
-// The place of each tool, by id or group; tools with the same group share a slot. A tool not named here comes before Text.
-const PIE_ORDER=['select','points','pen','shapes','brush','eraser'];
-function viewPie(at,code){const slots=[],rank=t=>{if(t.id==='text')return 99;const i=PIE_ORDER.findIndex(k=>k===t.id||k===t.group);return i<0?50:i};
-  for(const t of ViewTools.list().sort((a,b)=>rank(a)-rank(b))){const it={id:t.id,label:t.label,key:t.key||'',icon:ViewTools.icon(t.id)},s=t.group&&slots.find(s=>s.group===t.group);if(s)s.push(it);else slots.push(Object.assign([it],{group:t.group}))}
+// The slots, clockwise from the top; several tools in one slot open as an outer arc. A tool not named here gets a slot before Text.
+const VIEW_PIE=[['select'],['direct'],['pen'],['rect','ellipse','polygon','star'],['brush'],['eraser'],['text']];
+function viewPie(at,code){const named=VIEW_PIE.flat(),more=ViewTools.list().filter(t=>!named.includes(t.id)).map(t=>[t.id]);
+  const slots=[...VIEW_PIE.slice(0,-1),...more,...VIEW_PIE.slice(-1)].map(ids=>ids.map(ViewTools.get).filter(Boolean).map(t=>({id:t.id,label:t.label,key:t.key||'',icon:ViewTools.icon(t.id)}))).filter(s=>s.length);
   ToolPie.open({slots,cur:ViewTools.cur,pick:ViewTools.set,...at,code})}
 const vhTool=toolBtn(at=>viewPie(at)),vhToolShow=()=>{vhTool.show({...ViewTools.get(ViewTools.cur),icon:ViewTools.icon(ViewTools.cur)});updToolBox()};
 ViewTools.onChange(vhToolShow);vhToolShow();vhComp.before(vhTool);

@@ -39,6 +39,9 @@
   await ev('setT(30)');await key('Control+v');ok('no room: together on free tracks',(await st()).includes('B2:30-60 C2:70-90'),await st());
   await fresh('B');await at(30,0);await key('Control+x');ok('cut',await st()==='A0:0-20 C0:60-80 D1:10-70',await st());await ev('compNew()');await key('Control+v');ok('paste into another comp',await ev("layers.map(l=>l.name).join()")==='B',await st());
   await fresh('AB');await ev("lyParentTo([layers.find(l=>l.name==='B')],layers.find(l=>l.name==='A').uid);void 0");await at(30,0);await key('Control+c');await ev('setT(100)');await key('Control+v');ok('a parent among the copies stays among them',await ev("(()=>{const [a,b]=['A','B'].map(n=>[...selSet].find(l=>l.name===n));return !!b.parent&&b.parent===a.uid})()"));
+  // from the right-click menu: the track that was under the pointer when it opened
+  await fresh('');await at(65,0);await pg.mouse.click(...await ev('lastPtr'),{button:'right'});await sl(80);{const m=pg.locator('.menu .mi',{hasText:'Split at playhead'}).first();const b=await m.boundingBox();await pg.mouse.move(b.x+20,b.y+8,{steps:6});await m.click()}await sl(80);
+  ok('split from the menu',await st()==='A0:0-20 B0:20-30 B0:30-50 C0:60-80 D1:10-70',await st());
   // locked
   await fresh('');await ev("tlTrkToggle([0],'locked')");await at(30,0);for(const k of ['Control+k','w','e','Shift+X'])await key(k);ok('a locked track is left alone',await st()===START,await st());await ev("tlTrkToggle([0],'locked')");
   // the editing keys work on a selected clip while the pointer is over the timeline only

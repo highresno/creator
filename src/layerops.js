@@ -81,7 +81,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
   {id:'layer.reset_position',name:'Reset position',kbd:'Alt G',aliases:['center','centre','reset','move'],run:reset(()=>({px:comp.w/2,py:comp.h/2}),'reset position')},
   {id:'layer.reset_rotation',name:'Reset rotation',kbd:'Alt R',aliases:['reset','rotate','angle'],run:reset(()=>({rot:0}),'reset rotation')},
   {id:'layer.reset_scale',name:'Reset scale',kbd:'Alt S',aliases:['reset','size','100%'],run:reset(()=>({sx:1,sy:1}),'reset scale')},
-  {id:'layer.center_anchor',name:'Centre anchor',aliases:['anchor','pivot','origin','center'],run:()=>{if(!sel)return;const from=snapT(sel);setAnchorKeep(sel,sel.w/2,sel.h/2);stepPush({L:sel,from,to:snapT(sel),label:'centre anchor'});updateProps();dirty=true}},
+  {id:'layer.center_anchor',name:'Centre anchor',aliases:['anchor','pivot','origin','center'],run:()=>{if(!sel)return;const from=snapT(sel),b=boxOf(sel);setAnchorKeep(sel,(b[0]+b[2])/2,(b[1]+b[3])/2);stepPush({L:sel,from,to:snapT(sel),label:'centre anchor'});updateProps();dirty=true}},
   ...['position','scale','rotation','opacity'].map(g=>({id:'key.'+g,name:'Keyframe '+KLABEL[g],kbd:'I',aliases:['key','keyframe','insert','animate',g],run:()=>sel&&keyGroup(sel,g,true)})),
   {id:'time.play',name:'Play / stop',kbd:'Space',aliases:['play','stop','pause','preview'],run:()=>play(!playing)},
   {id:'layer.solo_viewer',name:'Solo: also in the viewer',aliases:['solo','viewer','canvas','isolate'],checked:()=>tlSoloView,run:()=>tlSoloViewToggle()},
@@ -105,7 +105,7 @@ COMMANDS.push({id:'track.colour',name:'Track colour…',aliases:['track','colour
 // renaming what has no key of its own is a command too (every action is a command)
 InlineName.kind('fx',{orig:uid=>{const f=fxOwner(uid);return f?lbl('effect.'+f.e.effect):null},empty:true,start:()=>tlGrpKeep(),get:uid=>{const f=fxOwner(uid);return f?fxName(f.e):null},set:(uid,v)=>{const f=fxOwner(uid);if(!f)return;if(sel!==f.L)selOnly(f.L);
   const e=f.e,name=v&&v!==lbl('effect.'+e.effect)?v:null;if(name===(e.name||null))return;pChange('rename '+lbl('effect.'+e.effect),()=>{e.name=name},true);tlRender(true)}});
-function fxOwner(uid){for(const L of layers){const e=(L.effects||[]).find(x=>x.uid===uid);if(e)return tlLocked(L)||e.effect==='text'?null:{L,e}}return null} // the Text row of a text layer has no name of its own
+function fxOwner(uid){for(const L of layers){const e=(L.effects||[]).find(x=>x.uid===uid);if(e)return tlLocked(L)||EFFECTS[e.effect].fixed?null:{L,e}}return null} // the Text row of a text layer has no name of its own
 function renameFx(e){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);InlineName.open('fx',e.uid,{within:at&&at.closest('#timelineHost')?'#timelineHost':'#props',at:lastPtr})}
 COMMANDS.push({id:'effect_name.rename',name:'Rename effect',aliases:['effect','name','rename'],panels:['properties','timeline'],run:()=>{const e=sel&&sel.effects.find(x=>x.uid===P.selected);if(e)renameFx(e);else toast('No effect selected')}},
   {id:'track.rename',name:'Rename track',aliases:['track','name','rename'],panels:['timeline'],run:()=>{if(sel)trackRename(sel.track)}});

@@ -1,7 +1,9 @@
 // ---------- the timeline's editing keys, as in Premiere (Magnus 2026-12-23). The keys are in KEYMAP, the conditions in CMD_NEEDS ----------
 // They act on the selected clips; the ones at the playhead (split, trim) also reach the clip on the track under the pointer when no
 // selected clip is there, and never a clip on another track (Magnus' rule from the prototype). Locked tracks are left alone.
-var tlPtrTrack=()=>{const r=tracks.getBoundingClientRect(),y=lastPtr[1];if(!tlHost.isConnected||y<r.top||y>r.bottom)return null;const v=vAt(cy2wy(y));return v>0?v-1:null};
+// where the pointer was when a menu or the search opened, so a row does what it said when it was white
+var tlAim=[0,0];addEventListener('pointermove',e=>{if(!menuEl&&!srch)tlAim=[e.clientX,e.clientY]},true);
+var tlPtrTrack=()=>{const r=tracks.getBoundingClientRect(),y=tlAim[1];if(!tlHost.isConnected||y<r.top||y>r.bottom)return null;const v=vAt(cy2wy(y));return v>0?v-1:null};
 var tlFree=L=>!tlLocked(L)&&tlSoloOn(L);
 var tlUnder=()=>{const f=Math.round(T);return layers.filter(L=>tlFree(L)&&L.in<f&&f<L.out)}; // clips the playhead cuts through
 function tlCutTargets(){const u=tlUnder(),s=u.filter(isSel);if(s.length)return s;const tr=tlPtrTrack();return tr==null?[]:u.filter(L=>L.track===tr)}
@@ -20,7 +22,7 @@ function tlRippleTrim(end){const f=Math.round(T),list=[],to=[];
 
 // ---------- ripple delete ----------
 // the empty space under the pointer, when there is a clip after it
-function tlGapAt(){const tr=tlPtrTrack();if(tr==null)return null;const f=px2f(lastPtr[0]-tracks.getBoundingClientRect().left),on=layers.filter(L=>L.track===tr);
+function tlGapAt(){const tr=tlPtrTrack();if(tr==null)return null;const f=px2f(tlAim[0]-tracks.getBoundingClientRect().left),on=layers.filter(L=>L.track===tr);
   if(!on.length||tlLocked(on[0])||on.some(L=>L.in<=f&&f<L.out))return null;
   const next=on.filter(L=>L.in>f),a=Math.max(0,...on.filter(L=>L.out<=f).map(L=>L.out)),d=next.length?Math.min(...next.map(L=>L.in))-a:0;return d>0?{next,d}:null}
 function tlRippleDelete(){const gone=tlPicked(),gap=gone.length?null:tlGapAt();if(!gone.length&&!gap)return;
