@@ -19,7 +19,7 @@ const lyApply=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
 function lyLocal(L){const c=Math.cos(L.rot*D2R),s=Math.sin(L.rot*D2R),a=c*L.sx,b=s*L.sx,cc=-s*L.sy,d=c*L.sy;return [a,b,cc,d,L.px-(a*L.ax+cc*L.ay),L.py-(b*L.ax+d*L.ay)]}
 function lyByUid(u){return u?layers.find(o=>o.uid===u)||null:null}
 // the parent chain's matrix: the parent's layer px -> comp px (identity without a parent)
-function lyPM(L,depth=0){const P=L&&L.parent&&depth<32?lyByUid(L.parent):null;if(!P||P===L)return LY_I;return lyMul(lyPM(P,depth+1),lyLocal(P))}
+function lyPM(L,depth=0){if(L&&L._pm)return L._pm();/* handles on a shape (vectortool.js) */const P=L&&L.parent&&depth<32?lyByUid(L.parent):null;if(!P||P===L)return LY_I;return lyMul(lyPM(P,depth+1),lyLocal(P))}
 const lyToWorld=(L,x,y)=>L&&L.parent?lyApply(lyPM(L),x,y):[x,y];   // parent space -> comp
 const lyFromWorld=(L,x,y)=>L&&L.parent?lyApply(lyInv(lyPM(L)),x,y):[x,y]; // comp -> parent space
 function lyDelta(L,d){if(!L||!L.parent)return d;const m=lyInv(lyPM(L));return [m[0]*d[0]+m[2]*d[1],m[1]*d[0]+m[3]*d[1]]} // a comp-space move in the parent's space
@@ -229,5 +229,5 @@ COMMANDS.push(
   {id:'value.paste_driver',name:'Paste as driver',aliases:['driver','link','paste','follow','copy driver'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr&&drvClip)drvPaste(drvHover.addr,drvClip.a)}},
   {id:'value.remove_driver',name:'Remove driver',aliases:['driver','unlink','remove'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvRemove(drvHover.addr)}},
   {id:'value.select_driven',name:'Select driven',aliases:['driver','driven','select','followers'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvSelectDriven(drvOf(drvHover.addr)||drvHover.addr)}});
-const LY_NEW_ITEMS=()=>['layer.new_adjustment','layer.new_empty','layer.new_solid','text.new'].map(cmd=>({cmd}));
+const LY_NEW_ITEMS=()=>['layer.new_adjustment','layer.new_empty','layer.new_solid','layer.new_vector','text.new'].map(cmd=>({cmd}));
 lyReady=true;

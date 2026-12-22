@@ -19,6 +19,8 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'km.mute':'Unavailable','km.solo_end':'CancelCircle','app.keys':'Keyboard','nodes.open_panel':'HierarchySquare04','nodes.palette':'Add01','km.marker':'Flag02','km.duplicate_move':'Copy01','km.show_keyed':'KeyframesMultiple','marker.delete':'Delete02','marker.delete_':'Delete02','marker.rename':'Edit02','marker.colour':'Tag01','marker.next':'Next','marker.prev':'Previous','marker.range':'PathfinderTrim','marker.':'Flag02',
  'value.pick':'Link01','value.expression_toggle':'ViewOff','value.expression_bake':'Diamond','value.expression_remove':'Delete02','value.expression':'SourceCode', 'value.copy_value':'Copy01','value.paste_driver':'Link04','value.remove_driver':'Unlink04','value.select_driven':'Target03',
  'timeline.search_values':'Search01','layer.sound':'VolumeHigh','layer.sound_off':'VolumeOff',
+ 'layer.new_vector':'VectorSquare','media.vector':'VectorSquare','shape.trim':'PathfinderTrim','shape.repeat':'GridTable','shape.offset':'ArrowShrink02','shape.to_path':'PenTool03','shape.close':'Route01','shape.reverse':'Exchange01',
+ 'tool.pen':'PenTool03','tool.direct':'SplinePointer','tool.rect':'Square','tool.ellipse':'Circle','tool.polygon':'Hexagon','tool.star':'Star','effect.vshape':'Shapes',
  'media.adjustment':'Contrast','media.empty':'Crosshair','media.solid':'PaintBucket',
  'media.delete_bin':'Delete02','media.color_profile':'Colors',
  'media.video':'Video01','media.sequence':'FilmRoll01','media.image':'Image01','media.audio':'MusicNote01','media.comp':'Layers01','media.shape':'Shapes',

@@ -1,0 +1,38 @@
+# Vector shapes (Magnus 2026-12-22, thread "Build masks and vector shapes"): vecpath.js (maths), vector.js (data, picture, Vector
+# layer), vectorui.js (values, commands), vectortool.js (tools). After tools.js. Clipper (assets/vector) does add, cut and offset.
+cjs=rep(cjs,"function txUpdate(zoom,moving){","function txUpdate(zoom,moving){if(vcReady)vcUpdate(zoom,moving);")
+# the handles, the outline and clicks follow the shapes, not the layer's whole area (boxOf, vector.js)
+cjs=rep(cjs,"const cornersOf=L=>[[0,0],[L.w,0],[L.w,L.h],[0,L.h]].map(([u,v])=>localToWorld(L,u,v));","const cornersOf=L=>{const [a,b,c,d]=boxOf(L);return [[a,b],[c,b],[c,d],[a,d]].map(([u,v])=>localToWorld(L,u,v))};")
+cjs=rep(cjs,"const [u,v]=worldToLocal(L,wx,wy);return u>=0&&v>=0&&u<L.w&&v<L.h}","const [u,v]=worldToLocal(L,wx,wy);if(vcReady&&L.kind==='Vector')return vcInside(L,u,v);const b=boxOf(L);return u>=b[0]&&v>=b[1]&&u<b[2]&&v<b[3]}")
+cjs=rep(cjs,"const HANDLES=L=>[[0,0],[L.w,0],[L.w,L.h],[0,L.h],[L.w/2,0],[L.w,L.h/2],[L.w/2,L.h],[0,L.h/2]];","const HANDLES=L=>{const [a,b,c,d]=boxOf(L),x=(a+c)/2,y=(b+d)/2;return [[a,b],[c,b],[c,d],[a,d],[x,b],[c,y],[x,d],[a,y]]};")
+cjs=rep(cjs,"  for(const a of[0,L.w/2,L.w])for(const c of[0,L.h/2,L.h]){","  const q=boxOf(L);for(const a of[q[0],(q[0]+q[2])/2,q[2]])for(const c of[q[1],(q[1]+q[3])/2,q[3]]){")
+cjs=rep(cjs,"    for(const [u,v] of[[0,0],[L.w/2,0],[L.w,0],[0,L.h/2],[L.w/2,L.h/2],[L.w,L.h/2],[0,L.h],[L.w/2,L.h],[L.w,L.h]]){","    for(const [u,v] of[...HANDLES(L),[(boxOf(L)[0]+boxOf(L)[2])/2,(boxOf(L)[1]+boxOf(L)[3])/2]]){")
+# handles on a picked shape: gizSel() gives a stand-in for the layer (vectortool.js)
+cjs=rep(cjs,"function gizmoAt(sx,sy){\n","function gizmoAt(sx,sy){const sel=gizSel();\n")
+cjs=rep(cjs,"  const L=sel,d=dpr,cs=cornersOf(L)","  const L=gizSel(),d=dpr,cs=cornersOf(L)")
+cjs=rep(cjs,"[cx,cy]=localToWorld(sel,sel.w/2,sel.h/2)","sel=gizSel(),gb=boxOf(sel),[cx,cy]=localToWorld(sel,(gb[0]+gb[2])/2,(gb[1]+gb[3])/2)")
+cjs=rep(cjs,"begin(sel,g.op,'drag',wx,wy,g.handle)","begin(gizSel(),g.op,'drag',wx,wy,g.handle)")
+cjs=rep(cjs,"begin(sel,op,'modal',...worldAt(...at));","begin(gizSel(),op,'modal',...worldAt(...at));")
+cjs=rep(cjs,"others:op==='move'&&kind==='modal'?","others:op==='move'&&kind==='modal'&&!L.giz?")
+cjs=rep(cjs,"typed:'',others:","typed:'',giz:!!L.giz,others:")
+cjs=rep(cjs,":[]};sel=L;cv.classList.add('moving')",":[]};if(L.giz)L.from=stateOf(L.H);else sel=L;cv.classList.add('moving')")
+cjs=rep(cjs,"  const others=mv.others||[];\n","  if(L.giz){const op=mv.op;mv=null;guides=[];cv.classList.remove('moving');if(!commit)Object.assign(L,{px:from.px});L.done(commit,op+' '+(L.pts?'points':'shape'));updateProps();return}\n  const others=mv.others||[];\n")
+cjs=rep(cjs,"  const L=hit(wx,wy);\n  // RULE (Magnus): a plain drag","  if(vcReady&&vcDown(e,wx,wy))return; // a shape on the selected layer or mask\n  const L=hit(wx,wy);\n  // RULE (Magnus): a plain drag")
+cjs=rep(cjs,"else if(!d.add)selOnly(null)}","else if(!d.add)selOnly(null);if(d.L&&d.L!==panelFor&&d.L.kind==='Vector'){d.L.view=null;d.L.pick=['transform']}}") # picked in the viewer = the whole layer first, its shapes with the next click
+cjs=rep(cjs,"else if(selSet.size||sel){e.preventDefault();layersDelete();return}}","else if(zid==='viewerHost'&&vcReady&&vcDelKey()){e.preventDefault();return}\n    else if(selSet.size||sel){e.preventDefault();layersDelete();return}}")
+cjs=rep(cjs,"if(typeof ViewTools==='object')ViewTools.draw(oc,c,ox,oy);","vcOverlay(c,ox,oy);if(typeof ViewTools==='object')ViewTools.draw(oc,c,ox,oy);")
+# exView makes a copy with the expressions' values: a stand-in has none
+# keys: a path is a value like a number; an unchanged path in a changed effect list is not an edit
+cjs=rep(cjs,"typeof A.v[p]==='string'?txaMix(A.v[p],B.v[p],t):","typeof A.v[p]==='string'?txaMix(A.v[p],B.v[p],t):A.v[p]&&A.v[p].p?vpMix(A.v[p],B.v[p],t):")
+cjs=rep(cjs,"if(a&&b&&a.values[k.pid]!==b.values[k.pid]){","if(a&&b&&JSON.stringify(a.values[k.pid])!==JSON.stringify(b.values[k.pid])){")
+cjs=rep(cjs,"if(typeof v==='number'&&a.values[pid]!==v){","if(typeof v==='number'&&a.values[pid]!==v||pid==='sh_path'&&JSON.stringify(a.values[pid])!==JSON.stringify(v)){")
+# timeline and Properties: thumbnail, type, menus; shapes are not effects
+cjs=rep(cjs,"L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase()","L.kind==='Empty'||L.kind==='Text'||L.kind==='Vector')return L.kind.toLowerCase()")
+cjs=rep(cjs,"function tlThumb(th,L){const c=th.getContext('2d'),","function tlThumb(th,L){if(L.kind==='Vector')L={src:L.src,w:1,h:1};const c=th.getContext('2d'),")
+cjs=rep(cjs,"  const t=$('thumb'),c=t.getContext('2d');","  if(L.kind==='Vector')L={src:L.src,w:1,h:1,kind:L.kind};const t=$('thumb'),c=t.getContext('2d');")
+cjs=rep(cjs,"()=>{sel.effects=sel.effects.filter(e=>e.effect==='text');P.selected=null}","()=>{sel.effects=sel.effects.filter(vcFixed);P.selected=null}")
+cjs=rep(cjs,"function removeFx(uid){","function removeFx(uid){{const e=findFx(uid);if(e&&e.effect==='vshape'){vcDelete(sel,vcPicked(sel));return}}")
+cjs=rep(cjs,"function duplicateFx(uid){","function duplicateFx(uid){{const e=findFx(uid);if(e&&e.effect==='vshape'){vcDuplicate(sel,vcPicked(sel));return}}")
+cjs=rep(cjs,"function effectMenu(e,x,y){\n","function effectMenu(e,x,y){\n  if(e.effect==='vshape'){vcMenu(sel,e,x,y);return}\n")
+cjs=rep(cjs,"disabled:i===0||list[i-1].effect==='text',","disabled:i===0||vcFixed(list[i-1]),")
+for f in ('vecpath.js','vector.js','vectorui.js','vectortool.js'): cjs = append_canvas_script(cjs, f)
