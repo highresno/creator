@@ -133,7 +133,6 @@ cjs=rep(cjs,"addEventListener('dragenter',e=>{e.preventDefault();depth++;$('drop
 cjs=rep(cjs,"  b.style.transform=`translate(${cv.clientWidth-pad-(b.offsetWidth||32)}px,${ru+pad}px)`;","")
 cjs=rep(cjs,"  else if(el.closest('#compbar')){x=r.left-tw-g;y=r.top+(r.height-th)/2} // view-button column: to the left\n","")
 cjs=rep(cjs,"m.style.transform=`translate(${Math.max(8,r.left-m.offsetWidth-6)}px,${Math.max(8,Math.min(r.top,innerHeight-m.offsetHeight-8))}px)`;","m.style.transform=`translate(${Math.max(8,r.right-m.offsetWidth)}px,${r.bottom+4}px)`; // under the header button")
-cjs=rep(cjs,"  const h=document.createElement('div');h.className='ghint';h.textContent='Ctrl+click to show several';m.append(h);\n","") # no help text (Magnus)
 
 # the project survives a reload (Magnus): every layer gets a recipe for its picture (srcRef), persist.js saves and restores
 cjs=rep(cjs,"  evalAll();go()};","  if(projRestore(go))return;\n  evalAll();go()};")
