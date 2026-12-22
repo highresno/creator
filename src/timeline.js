@@ -4,7 +4,7 @@
 // numbers are fixed places (L.track 0 = V1; nothing compacts); every track that has no clip is drawn greyed, forever in
 // both directions. Time is endless too: grey before 0 and outside Start..End. Start/End ARE the comp (no Duration).
 // The ruler + timecode stay pinned on top and the track names pinned left; under them the view moves like a picture
-// on a canvas: ONE zoom for time and row height (clip contents scale with it), wheel zooms at the pointer, MMB /
+// on a canvas: wheel zooms time at the pointer, and zooming out also makes the clip rows lower (rowHeight), MMB /
 // Space+drag pans, Ctrl+MMB drag zooms, Home = Start..End + every used track, F = the selected clip.
 // Alt+wheel ANYWHERE steps the playhead one frame per notch, Ctrl+wheel moves sideways (Magnus).
 // =====================================================================
@@ -42,7 +42,7 @@ const tlTrkToggle=(trs,k)=>tlTrkSet(trs,k,x=>x?undefined:true,TL_TRK_LABEL[k]);
 const tlHidden=L=>!!trkOf(L.track).hidden,tlLocked=L=>!!trkOf(L.track).locked;
 const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&!L.audioOnly&&(!tlSolo||!tlSoloView||tlSolo.has(L)); // audio-only clips are never in the picture
 // the view: f0 = frame at the left edge of the tracks, y0 = world y (unscaled px) at their top, z = zoom.
-// World units at z=1: TL_PPF px per frame, rows from the CSS (--tl-row, --tl-sub); y 0 = the video/audio divider.
+// x: TL_PPF px per frame at z=1; y: px, rows from rowHeight() and the CSS (--tl-row, --tl-sub); y 0 = the bottom of T1.
 const TL_PPF=6,tl={f0:0,y0:0,z:1,fit:true};
 const tlHost=el('div','tl');tlHost.id='timelineHost';
 tlHost.innerHTML='<div class="tl-head"><span class="tl-tc"><b></b><i></i></span><canvas class="tl-ruler"></canvas><div class="tl-rh"><i class="tl-rg" data-k="rs"></i><i class="tl-rg" data-k="re"></i></div></div><div class="tl-rows"><div class="tl-names"></div><div class="tl-tracks"></div></div><div class="tl-zero"></div><div class="tl-ph"></div>';
@@ -69,12 +69,21 @@ const tlq=s=>tlHost.querySelector(s),akB=tlTools.querySelector('.tl-ak'),rangeEl
 const tlNameW=()=>names.offsetWidth;
 const tlW=()=>Math.max(1,tracks.clientWidth),tlH=()=>Math.max(1,tracks.clientHeight);
 const cssPx=n=>parseFloat(getComputedStyle(tlHost).getPropertyValue(n))||0;
-let RH=24,SH=18,GAP=8; // unscaled row / sub-row height and the divider gap, read from the CSS tokens
+let RH=48,SH=22,GAP=8; // clip row (rowSync), value row and divider gap, in px
 const ppf=()=>TL_PPF*tl.z;
 const fx2px=f=>(f-tl.f0)*ppf(),px2f=x=>x/ppf()+tl.f0;
-// Magnus: zooming out in TIME must never squash tracks and clips: rows keep at least their normal height (they still grow when zooming in, up to 2x)
-const ry=()=>Math.min(2,Math.max(1,tl.z));
-const wy2px=y=>(y-tl.y0)*ry(),px2wy=p=>p/ry()+tl.y0;
+// ROW HEIGHT (Magnus 2026-12-23, replaces the setting and the 1-2x growth): clip rows are --tl-row tall and get lower as you
+// zoom out, never under a value row (--tl-sub), so names and buttons always fit. Value rows, text and icons keep one size.
+// It follows from the zoom, the panel height and the number of tracks alone, so the same view always looks the same.
+// Two halves meet where Start..End fills the width (F F): twice as far in = tallest; there = low enough for every track
+// to fit; twice as far out = lowest. Clips outside Start..End do not count, so moving one never changes a height.
+let rowTracks=1; // the number of tracks, kept while something is dragged: a new track must not move the rows under the pointer
+function rowHeight(){const max=cssPx('--tl-row')||48,min=cssPx('--tl-sub')||22,m=tvM();
+  if(!document.body.classList.contains('tl-drag'))rowTracks=Math.max(1,usedMax());
+  const all=Math.max(min,Math.min(max,(tlH()-2*m)/rowTracks)),fit=(tlW()-2*m)/((comp.re+1-comp.rs)*TL_PPF);
+  const t=Math.max(-1,Math.min(1,Math.log2(tl.z/Math.max(fit,1e-6))));return all*Math.pow((t<0?min:max)/all,Math.abs(t))}
+function rowSync(){RH=rowHeight();SH=cssPx('--tl-sub')||22;GAP=cssPx('--tl-gap')||8;tlHost.style.setProperty('--tl-rowk',RH/(cssPx('--tl-row')||48))}
+const wy2px=y=>y-tl.y0,px2wy=p=>p+tl.y0;
 // typed time -> frames at the comp fps: 120 = frames, 55s, 1.5m, 2m30s, 1:30 (m:s), 00:00:55:10 (timecode). null if not a time.
 // ONE rule for "key outside its clip" (Magnus 2026-12-22): a key on either EDGE of the clip is inside, like the start;
 // red only from one frame further out (L.out is the clip's right edge)
@@ -253,17 +262,15 @@ function tlDeleteKeys(){if(!tlKsel.size)return false;const by=new Map();
 const kid=(L,g,f)=>{[L,g]=kOwn(L,g);return L.uid+'~'+(g||'')+'~'+f};
 const kidL=u=>u.startsWith('ng:')?ngKeyHolder(u.slice(3)):layers.find(x=>x.uid===u); // whose key it is: a layer's or a graph's
 let tlSig='',tlBoxEl=null;
-function place(e,top,h){e.style.top=wy2px(top)+'px';e.style.height=(h*ry())+'px'}
+function place(e,top,h){e.style.top=wy2px(top)+'px';e.style.height=h+'px'}
 function tlRender(force){
   if(!tlHost.isConnected||!tlHost.offsetParent)return;
-  RH=cssPx('--tl-row')||24;SH=cssPx('--tl-sub')||18;GAP=cssPx('--tl-gap')||8;
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
-  rangeOk();const W=tlW(),H=tlH();
+  rangeOk();rowSync();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
   const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):'')),JSON.stringify(NG.map(g=>g.nodes.map(n=>n.keys)))].join('|');
   if(srOn)return; // a list is being sorted: its rows must stay
   if(force||sig!==tlSig){tlSig=sig;
-    tlHost.style.setProperty('--tl-z',ry());
     names.textContent='';tracks.textContent='';tlLive=[];
     const y0=tl.y0,y1=px2wy(H),M=usedMax();
     // video: V1 up from the divider; past the highest used track every row is a plain grey RH row
@@ -409,7 +416,7 @@ const tlEdgeTargets=skip=>[T,comp.rs,comp.re+1,...layers.filter(o=>!skip.include
 const tlKeyTargets=skipIds=>[...layers,...NG.filter(g=>ngKeyUsers(g.id).length).map(g=>ngKeyHolder(g.id))].filter(o=>!tlHidden(o)&&o.keys).flatMap(o=>Object.entries(o.keys).flatMap(([g,a])=>a.filter(k=>!skipIds.has(kid(o,g,k.f))&&!skipIds.has(kid(o,'',k.f))).map(k=>k.f)));
 const tlWasEl=el('div','tl-was');document.body.append(tlWasEl); // trimming (Magnus): an outline of the clip as it was, until release
 function tlWasShow(i0,o0,tr){if(i0==null){tlWasEl.style.display='none';return}const r=tracks.getBoundingClientRect(),x0=Math.max(r.left,r.left+fx2px(i0)),x1=Math.min(r.right,r.left+fx2px(o0)),y=r.top+wy2px(vTop(tr+1));
-  tlWasEl.style.display=x1>x0?'block':'none';tlWasEl.style.left=x0+'px';tlWasEl.style.width=(x1-x0)+'px';tlWasEl.style.top=(y+3*ry())+'px';tlWasEl.style.height=Math.max(2,(RH-6)*ry())+'px'}
+  tlWasEl.style.display=x1>x0?'block':'none';tlWasEl.style.left=x0+'px';tlWasEl.style.width=(x1-x0)+'px';tlWasEl.style.top=(y+3)+'px';tlWasEl.style.height=(RH-6)+'px'}
 function tlTrim(e,L,kind){ // drag a clip's end (Ctrl snaps to the playhead, Start/End and other clips' ends)
   const snaps=[{L,from:clipState(L)}],x0=e.clientX,i0=L.in,o0=L.out;if(!isSel(L))selOnly(L);
   tl.fit=false;tracks.setPointerCapture(e.pointerId);document.body.classList.add('tl-drag');
@@ -560,24 +567,26 @@ tlHost.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-bar');
 // ---------- the view ----------
 const tvM=()=>cssPx('--tl-margin')||24;
 const ZMIN=.001,ZMAX=12,zc=z=>Math.min(ZMAX,Math.max(ZMIN,z));
-function tlFrame(f0,f1,ya,yb){ // fit frames f0..f1 and world y ya..yb into the tracks view
+function tlFrame(f0,f1,rows){ // fit frames f0..f1 and the world y range rows() into the tracks view
   const W=tlW(),H=tlH(),m=tvM();
-  tl.z=zc((W-2*m)/((f1-f0)*TL_PPF)); // time alone decides the zoom; rows have their own floor (ry)
-  const r=ry(),h=(yb-ya)*r;tl.f0=(f0+f1)/2-W/2/ppf();tl.y0=h<=H-2*m?(ya+yb)/2-H/2/r:yb-(H-m)/r} // too tall: keep the bottom (T1 side) in view, scroll up for the rest
-function tlFitCalc(){rangeOk();const M=usedMax();let f0=comp.rs,f1=comp.re+1;for(const L of layers){f0=Math.min(f0,L.in);f1=Math.max(f1,L.out)}tlFrame(f0,f1,M?vTop(M):-RH,0)} // Home / F F: frame ALL, the comp + every clip + every used track (Magnus)
+  tl.z=zc((W-2*m)/((f1-f0)*TL_PPF));rowSync(); // time alone decides the zoom, the zoom decides the row height, then the rows are measured
+  const [ya,yb]=rows(),h=yb-ya;tl.f0=(f0+f1)/2-W/2/ppf();tl.y0=h<=H-2*m?(ya+yb)/2-H/2:yb-(H-m)} // too tall: keep the bottom (T1 side) in view, scroll up for the rest
+function tlFitCalc(){rangeOk();const M=usedMax();let f0=comp.rs,f1=comp.re+1;for(const L of layers){f0=Math.min(f0,L.in);f1=Math.max(f1,L.out)}tlFrame(f0,f1,()=>[M?vTop(M):-RH,0])} // Home / F F: frame ALL, the comp + every clip + every used track (Magnus)
 function tlFit(){tl.fit=true;tl.fitWH=tlW()+'x'+tlH();tlFitCalc();tlRender(true)}
 function tlFrameSel(){ // F: every selected clip with its keyframe rows, plus selected keys; nothing selected = Home
   const list=[...selSet];
   const keys=[...tlKsel].map(k=>{const [u,,ff]=k.split('~');return {L:kidL(u),f:+ff}}).filter(p=>p.L);
   if(!list.length&&!keys.length){tlFit();return}
-  let f0=Infinity,f1=-Infinity,ya=Infinity,yb=-Infinity;
-  for(const L of [...list,...keys.map(p=>p.L)]){const n=L.track+1,top=vTop(n);ya=Math.min(ya,top);yb=Math.max(yb,top+vH(n))}
+  let f0=Infinity,f1=-Infinity;
+  const ns=[...list,...keys.map(p=>p.L)].map(L=>L.track+1),rows=()=>[Math.min(...ns.map(vTop)),Math.max(...ns.map(n=>vTop(n)+vH(n)))];
   for(const L of list){f0=Math.min(f0,L.in);f1=Math.max(f1,L.out)}
   for(const p of keys){f0=Math.min(f0,p.f-1);f1=Math.max(f1,p.f+1)}
-  tl.fit=false;tlFrame(f0,f1,ya,yb);tlRender(true)}
-function tvZoomAt(cx,cy,k){const r=tracks.getBoundingClientRect(),x=cx-r.left,y=cy-r.top,f=px2f(x),wy=px2wy(y);
-  tl.z=zc(tl.z*k);tl.f0=f-x/ppf();tl.y0=wy-y/ry();tl.fit=false;tlRender(true)}
-function tvPan(dx,dy){tl.f0-=dx/ppf();tl.y0-=dy/ry();tl.fit=false;tlRender(true)}
+  tl.fit=false;tlFrame(f0,f1,rows);tlRender(true)}
+// what lies at world y, found again after the rows changed height: a track and the share of its clip row, or px into its value rows
+function rowGrab(wy){const n=vAt(wy);if(!n)return ()=>wy;const d=wy-vTop(n),k=d/RH,over=d-RH;return ()=>vTop(n)+(over<0?k*RH:RH+over)}
+function tvZoomAt(cx,cy,k){const r=tracks.getBoundingClientRect(),x=cx-r.left,y=cy-r.top,f=px2f(x),at=rowGrab(px2wy(y));
+  tl.z=zc(tl.z*k);tl.f0=f-x/ppf();rowSync();tl.y0=at()-y;tl.fit=false;tlRender(true)}
+function tvPan(dx,dy){tl.f0-=dx/ppf();tl.y0-=dy;tl.fit=false;tlRender(true)}
 const navEls=[tracks,names,ruler];
 tlHost.addEventListener('wheel',e=>{
   if(e.shiftKey||e.altKey)return;e.preventDefault(); // wheel = zoom (Magnus)
@@ -686,7 +695,7 @@ function tlSoundToggle(only){const ls=(only||[...selSet]).filter(L=>(L.audio||L.
 function tlWave(L){const d=el('div','tl-wave'+(L.soundOff?' off':'')),c=el('canvas');
   // bars at a fixed screen spacing from the clip's start, only across the visible part (long clips stay crisp)
   const W=tracks.clientWidth,x0=fx2px(L.in),x1=fx2px(L.out),a=Math.max(0,-x0),b=Math.min(x1-x0,W-x0),wpx=Math.max(1,Math.ceil(b-a));
-  const H=Math.max(8,Math.round(RH*ry())),dpr=devicePixelRatio||1;c.width=Math.ceil(wpx*dpr);c.height=Math.ceil(H*dpr);
+  const H=Math.max(8,Math.round(RH)),dpr=devicePixelRatio||1;c.width=Math.ceil(wpx*dpr);c.height=Math.ceil(H*dpr);
   c.style.cssText=`position:absolute;left:${a}px;width:${wpx}px;height:100%`;const x=c.getContext('2d');x.scale(dpr,dpr);
   let h0=0;for(const ch of L.uid)h0=(h0*31+ch.charCodeAt(0))>>>0;
   x.fillStyle=getComputedStyle(tlHost).getPropertyValue('--text-muted')||'grey';
