@@ -71,6 +71,7 @@ function restoredCounters(comps){
   for(const c of comps){
     compMax=Math.max(compMax,suffix(c.id,'c',compIds));
     if(!c.fields||!Array.isArray(c.layers))throw Error('Invalid composition');
+    for(const M of c.fields.masks||[])for(const e of M.effects||[])effectMax=Math.max(effectMax,+String(e.uid).slice(2)||0); // the shapes of masks
     const layerIds=new Set();
     for(const layer of c.layers){
       layerMax=Math.max(layerMax,suffix(layer.uid,'layer',layerIds));

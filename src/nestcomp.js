@@ -86,14 +86,14 @@ function ncDraw(L,frame,need,still){
       for(const S of layers)if(S.kind==='Text')txFitLayer(S);
       drvApply();exSwapIn();ncPaint(res,still);txUpdate(res,false);renderLayerEffects(res);
       const sig=JSON.stringify([w,h,F.w,F.h,S.nearest,layers.filter(inTime).map(S=>S.kind==='Empty'?0:[S.uid,S.kind,S.srcVer,cpKey(S),S.fxOut?S.fxKey:0,S.op,S.blend,S.w,S.h,S.txg,...lyMul(lyPM(S),lyLocal(S)),
-        S.kind==='Adjustment'?S.effects.map(e=>[e.effect,e.enabled,kmFxOn(S,e),e.values,e.effect==='effect_nodes'?ngKey(e):0]):0])]);
+        S.kind==='Adjustment'?S.effects.map(e=>[e.effect,e.enabled,kmFxOn(S,e),e.values,e.effect==='effect_nodes'?ngKey(e):0,mskSig(S,e)]):0])]);
       if(sig===inst.sig)return;
       begin();const was=SCENE;SCENE=inst.out;ncFB=inst.out.fb;try{drawStack({zoom:res},0,0)}finally{SCENE=was}end(sig)});
     inst.scr=o.scr}
   L.tex=inst.out.tex;L.linTex=res===1&&!none?2:1} // linear and premultiplied; 2 = one texture pixel per comp pixel, so it stays crisp zoomed in
 // every comp layer of the comp that is drawn now
 function ncPaint(zoom,still){const inputs=layers.some(L=>L.effects?.some(e=>e.effect==='effect_nodes')); // a hidden layer can still be an input in Nodes
-  for(const L of layers){if(!ncIs(L))continue;ncSize(L);if(!inTime(L)&&!(inputs&&T>=L.in&&T<L.out))continue;
+  for(const L of layers){if(!ncIs(L))continue;ncSize(L);if(!inTime(L)&&!mskFeeds(L)&&!(inputs&&T>=L.in&&T<L.out))continue;
     const m=lyMul(lyPM(L),lyLocal(L));ncDraw(L,ncOf(L)?ncIn(L,T,comp.fps):0,zoom*Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3])),still)}}
 // before a paint: videos inside comps that play. After it: the ones no picture needed stop
 function ncBefore(){for(const S of ncVids)if(S.video&&!S.video.paused&&S.video.readyState>=2&&vidFresh(S.video)){upload(S,S.video);dirty=true}}
@@ -146,6 +146,7 @@ function ncPrecompose(){const ts=ncPick();if(!ts.length)return;AppHistory.group(
   const f={...compDefaults(),name:compFreeName(),rs:a-shift,re:b-shift-1},c={id:'c'+(compN=Math.max(compN,COMPS.length)+1),data:{fields:f,layers:before.filter(L=>ts.includes(L)),T:clamp(T-shift,a-shift,b-shift-1),trk}};
   c.mid=window.CreateMedia&&CreateMedia.addComp?CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:(b-a)/f.fps}):undefined;
   COMPS.push(c);compListStep('new comp',[{c,i:COMPS.length-1}],[],cur,cur);
+  mskMove(ts,f,shift);mskOrphan(ts); // masks (maskui.js)
   // the layer that shows it
   for(const L of ts){L.video?.pause();layers.splice(layers.indexOf(L),1)}
   let tr=top;if(!trackFree(tr,a,b,null)){tr++;for(const L of layers)if(L.track>=tr&&!out.some(m=>m.L===L))note(L);tlLift(tr,a,b)}

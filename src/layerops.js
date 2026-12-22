@@ -7,7 +7,7 @@ function layerClone(L, copyPlayback=true){const N=structuredClone(projLayer(L));
     upload(N,L.src);
     if(L.video)copyVideo(N,L.video);
   }
-  if(N.kind==='Solid')N.solidUp=null;return N}
+  if(N.kind==='Solid')N.solidUp=null;if(copyPlayback)mskCopyFor(L,N);return N}
 function pushStruct(before,selBefore,mods,label,tracksBefore){
   const list=mods.filter(o=>JSON.stringify(o.from)!==JSON.stringify(o.to));
   const tracksAfter=tracksBefore && JSON.stringify(tlTrk);
@@ -29,7 +29,7 @@ function layersTrim(end){const f=Math.round(T),list=[];
   if(list.length){pushMulti(list,end?'trim end':'trim start');afterLayerEdit()}}
 function layersDelete(){const ts=layerTargets();if(!ts.length)return;const before=[...layers],sb=[...selSet],mods=[];
   for(const o of layers)if(!ts.includes(o)&&o.parent&&ts.some(L=>L.uid===o.parent)){const from=lyParState(o);lySetParent(o,null);o.parent=null;mods.push({L:o,from,to:lyParState(o)})} // children stay where they are (AE)
-  for(const L of ts){L.video?.pause();layers.splice(layers.indexOf(L),1)}selList([]);pushStruct(before,sb,mods,ts.length>1?'delete layers':'delete layer');afterLayerEdit()}
+  mskOrphan(ts);for(const L of ts){L.video?.pause();layers.splice(layers.indexOf(L),1)}selList([]);pushStruct(before,sb,mods,ts.length>1?'delete layers':'delete layer');afterLayerEdit()}
 function renameLayer(L,name){
   if(!name || name===L.name)return;
   const from={name:L.name,nameOwn:L.nameOwn};

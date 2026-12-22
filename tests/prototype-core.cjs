@@ -33,7 +33,7 @@ function editor(saved, graphs = []) {
     cpGiveBack:noop, ncFits:()=>true, ncOf:()=>null, ncLayers:c=>c.data.layers,
     evalAll:noop, FX_FS:{}, RENDERERS:{}, FX_GROW:{}, NODE_TYPES:{},
     kmFxOn:()=>true, ngOf:effect=>effect.graph, ngInVal:(e,input)=>input.def,
-    runEffects:layer=>context.order.push(layer.uid), order:[]
+    runEffects:layer=>context.order.push(layer.uid), order:[], mskReady:false, mskCopyFor(){}, mskOrphan(){}
   });
   context.window=context;
   const run = code => vm.runInContext(code, context);
