@@ -95,12 +95,12 @@ function txThumb(L,s,v){if(s.thumbSig===s.laySig||s.thumbT)return;s.thumbT=setTi
 
 // ---------- making one ----------
 // at: {x,y} in the comp = the click, {x,y,w,h} = a dragged box, null = the middle of the comp
-function txNew(at){if(!txHB)txStart.then(()=>{});let made=null;const u0=undo.length;
+function txNew(at){if(!txHB)txStart.then(()=>{});let made=null;
   lyNew('Text',L=>{const e=newInstance('text');made=L;L.effects=[e];const v=e.values;v.size=Math.max(8,Math.round(comp.h*.1));v.fill=txLast('fill','#FFFFFF');v.font=txLast('font',{...TX_BUILTIN}); // tokens-ok: content colour
     txFillAxes(v);if(!at)v.align='center';if(at&&at.w){v.box='auto';v.box_w=Math.round(at.w);v.box_h=Math.round(at.h)}
     const s=txMeasureLayer(L);if(!s.lay){L.w=1;L.h=v.size*1.2}
     L.ax=L.w/2;L.ay=L.h/2;if(at)[L.px,L.py]=[at.x+L.ax,(at.w?at.y:at.y-L.h/2)+L.ay];else{L.px=comp.w/2;L.py=comp.h/2}});
-  if(made)txEdit(made,{fresh:u0,all:true});return made}
+  if(made)txEdit(made,{fresh:AppHistory.last(),all:true});return made}
 const txLast=(k,d)=>{try{const s=JSON.parse(localStorage.getItem('create.proto.textlast')||'{}');return s[k]??d}catch(e){return d}};
 const txKeep=(k,v)=>{try{const s=JSON.parse(localStorage.getItem('create.proto.textlast')||'{}');s[k]=v;localStorage.setItem('create.proto.textlast',JSON.stringify(s))}catch(e){}};
 // a font that was just picked or loaded: give every axis a value (optical size follows the size)
@@ -187,10 +187,10 @@ function txEdit(L,o={}){if(txEd&&txEd.L===L)return;if(txEd)txEnd();if(tlLocked(L
 function txSync(){const e=txOf(txEd.L);if(txTa.value!==e.values.text)txTa.value=e.values.text;txTa.setSelectionRange(clamp(txEd.a,0,txTa.value.length),clamp(txEd.b,0,txTa.value.length))}
 function txEnd(){if(!txEd)return;txTyped();const s=txEd,L=s.L;txEd=null;txTa.blur();dirty=true;
   if(layers.includes(L)&&!txValues(L).text){ // nothing written: the layer goes; a new one leaves no trace in undo either
-    if(s.fresh!==undefined&&undo.length>s.fresh&&undo[s.fresh].struct){const st=undo[s.fresh].struct,mods=undo[s.fresh].multi||[];undo.length=s.fresh;for(const m of mods)applyState(m.L,m.from);layers.length=0;layers.push(...st.from);tlSort();selList(st.sel.from.filter(x=>layers.includes(x)));afterLayerEdit()}
+    if(s.fresh&&undo.slice(undo.indexOf(s.fresh)+1).every(u=>u.L===L)&&AppHistory.dropTo(s.fresh))afterLayerEdit();
     else{selOnly(L);layersDelete()}return}
   if(s.center&&layers.includes(L)){txMeasureLayer(L);const to=[L.w/2,L.h/2];if(Math.abs(L.ax-to[0])>.01||Math.abs(L.ay-to[1])>.01){const from=stateOf(L);setAnchorKeep(L,...to);
-      const last=undo[undo.length-1];if(last&&last.L===L&&last.label==='typing'&&last.to)last.to={...last.to,...snapT(L)};else pushUndo(L,from,stateOf(L),'typing')}} // the anchor stays in the middle of what was typed
+      const last=AppHistory.last();if(last&&last.L===L&&last.label==='typing'&&last.to)last.to={...last.to,...snapT(L)};else pushUndo(L,from,stateOf(L),'typing')}} // the anchor stays in the middle of what was typed
   if(sel===L)panelBuild();tlRender(true)}
 const txSelTo=(a,b=a)=>{txEd.a=Math.min(a,b);txEd.b=Math.max(a,b);txEd.back=b<a;txTa.setSelectionRange(txEd.a,txEd.b,b<a?'backward':'forward');txEd.t0=performance.now();dirty=true;panelRefresh()};
 document.addEventListener('selectionchange',()=>{if(!txEd||document.activeElement!==txTa)return;const a=txTa.selectionStart,b=txTa.selectionEnd;if(a===txEd.a&&b===txEd.b)return;txEd.a=a;txEd.b=b;txEd.back=txTa.selectionDirection==='backward';txEd.t0=performance.now();dirty=true;panelRefresh()});
@@ -203,7 +203,7 @@ txTa.addEventListener('input',()=>{if(!txEd)return;const e=txOf(txEd.L),v=e.valu
 txTa.addEventListener('keydown',e=>{if(!txEd)return;if(e.ctrlKey&&e.code==='Space')return; // search works while typing
   e.stopPropagation();if(e.isComposing)return;const lay=txSt(txEd.L).lay,stop=()=>e.preventDefault(),k=e.key;
   if(k==='Escape'){stop();txEnd();return}if(k==='Tab'){stop();return}
-  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){stop();txTyped();const L=txEd.L;e.shiftKey?doUndo(redo,undo,'to'):doUndo(undo,redo,'from');if(txEd){if(!layers.includes(L)){txEd=null;txTa.blur()}else{const n=txValues(L).text.length;txEd.a=txEd.b=Math.min(txEd.b,n);sel=L;selSync();txSync()}}dirty=true;return}
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){stop();txTyped();const L=txEd.L;e.shiftKey?AppHistory.redo():AppHistory.undo();if(txEd){if(!layers.includes(L)){txEd=null;txTa.blur()}else{const n=txValues(L).text.length;txEd.a=txEd.b=Math.min(txEd.b,n);sel=L;selSync();txSync()}}dirty=true;return}
   if(!lay)return;const head=txEd.back?txEd.a:txEd.b,tail=txEd.back?txEd.b:txEd.a,go=i=>{stop();txSelTo(e.shiftKey?tail:i,i)};
   if(k==='ArrowUp'||k==='ArrowDown'){const c=txCaret(lay,head),i=lay.lines.indexOf(c.l)+(k==='ArrowUp'?-1:1);go(i<0?0:i>=lay.lines.length?lay.text.length:txIndexAt(lay,c.x,0,lay.lines[i]))}
   else if(!e.ctrlKey&&(k==='Home'||k==='End')){const l=txLineOf(lay,head),last=l.items[l.items.length-1];go(k==='Home'?l.a:last&&(last.nl||l.soft)?last.a:l.b)}});

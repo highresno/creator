@@ -8,6 +8,19 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - `shared/`: design tokens. `shared/check-tokens.py` must print `OK: tokens only`.
 - `tests/`: run `node --test tests/prototype-core.cjs` after building for the core regression suite (Node 20+). Browser checks such as `wnodes4.js` use Playwright with `build.py --test` and `dist/` served on port 8766. Some older checks are outdated.
 
+## Undo: one history (rule for every agent)
+- Ctrl+Z / Ctrl+Shift+Z follow the order things were done in, across every panel and comp. The pointer's panel does not matter. `src/history.js` (`AppHistory`) is the ONLY history: never keep an own undo stack, never listen for Ctrl+Z.
+- Everything that changes the project is a step. Record it with what fits, after the change:
+  - layers in the comp: `pushUndo`, `pushMulti`, or `pushStruct` when layers or tracks come and go
+  - Effect Nodes: `ngEdit(label, fn)` (any graph, also graphs added or removed), `ngLib` for a new or deleted graph
+  - Media Browser: `doit(label, fn)` in vendor/media-browser/src.html
+  - anything else: `AppHistory.push({label, run(k)})`; `k==='from'` undoes, `k==='to'` redoes
+- One action = one step: wrap several records in `AppHistory.group(label, fn)`. One drag = one step. A cancelled action (right-click, Esc) or one that changed nothing leaves none.
+- `run` first opens the place the step belongs to (comp, graph, group), so what changes is always on screen. The helpers above do this.
+- NOT steps: selection, search text, zoom and scroll, playhead, open rows, panels and layout, settings, saved swatches.
+- Ctrl+Z in a text field undoes the typing there. A search field gets `data-app-undo`, which passes the key on to the app.
+- Test: `tests/wundo.js` (`mix`, `comps`, `nodes`, `text`, `media`). Add the new action to it.
+
 ## Shortcuts: one system for every panel (rule for every agent)
 
 `src/keymap.js` holds `KEYMAP`, the one list of every key, and the dispatcher every key goes through first. Settings > Keys is generated from it.

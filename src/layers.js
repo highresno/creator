@@ -46,7 +46,9 @@ function lySolidPaint(L){upload(L,lyCanvas(L.w,L.h,L.solid));L.solidUp=L.solid;L
 // the picture of a new or restored layer of one of these kinds
 function lySource(L){if(L.kind==='Solid')lySolidPaint(L);else upload(L,lyCanvas(1,1,null))}
 function lyName(kind){let n=1;const base=LY_KINDS[kind].name;while(layers.some(o=>o.name===base+' '+n))n++;return base+' '+n}
-function lyNew(kind,init){ // init(L): the rest of a new layer (text.js), inside the same undo step
+// one undo step, with the comp it may have to make first
+function lyNew(kind,init){AppHistory.group('new '+LY_KINDS[kind].name.toLowerCase(),()=>lyMake(kind,init))}
+function lyMake(kind,init){ // init(L): the rest of a new layer (text.js), inside the same undo step
   if(typeof compEnsure==='function')compEnsure({w:comp.w,h:comp.h,video:null}); // no comp yet: one with the default size
   const tracksBefore=JSON.stringify(tlTrk);
   const before=[...layers],sb=[...selSet],mods=[],a=comp.rs||0,b=comp.re!=null?comp.re+1:comp.dur;
@@ -65,7 +67,7 @@ function lyPickSolid(L,anchor,show){if(!window.CreatePicker)return;const from=L.
   CreatePicker.open({anchor,hex:L.solid,title:'Solid colour',onChange:paint,
     onClose:ok=>{if(!ok||L.solid===from){paint(from);return}
       try{localStorage.setItem(LY_SOLID_KEY,L.solid)}catch(e){}
-      undo.push({L,multi:[{L,from:{solid:from},to:{solid:L.solid}}],label:'solid colour'});redo.length=0;panelBuild();if(typeof tlRender==='function')tlRender(true)}})}
+      pushMulti([{L,from:{solid:from},to:{solid:L.solid}}],'solid colour');panelBuild();if(typeof tlRender==='function')tlRender(true)}})}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.thumb');if(!t||!t.closest('#props')||!sel||sel.kind!=='Solid')return;e.stopPropagation();lyPickSolid(sel,t)});
 
 function lySolidRow(L){const row=el('div','prow lysolid'),lab=el('span','plabel');lab.innerHTML='<span class="dot" aria-hidden="true"></span><span>Colour</span>';

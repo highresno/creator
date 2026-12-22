@@ -115,7 +115,7 @@ function exFollowNames(){const c=typeof compCur!=='undefined'?compCur:0;if(c!==e
     exNames.set(L.uid,L.name)}}
 
 // ---------- changing them (each = one undo step) ----------
-function exEdit(L,g,label,fn){if(tlLocked(L))return;const from=stateOf(L);fn();undo.push({L,from,to:stateOf(L),label});if(undo.length>300)undo.shift();redo.length=0;exMemo.clear();afterLayerEdit()}
+function exEdit(L,g,label,fn){if(tlLocked(L))return;const from=stateOf(L);fn();stepPush({L,from,to:stateOf(L),label});exMemo.clear();afterLayerEdit()}
 function exSet(L,g,src){src=src.trim();const x=exOf(L,g);if((x?x.src:'')===src)return;
   if(!src){exEdit(L,g,'remove expression',()=>exPut(L,g,null));return}
   exEdit(L,g,x?'edit expression':'add expression',()=>{exPut(L,g,{src,on:true});if(L.drv){const d={...L.drv};for(const k of exKeysOf(g))delete d[k];L.drv=Object.keys(d).length?d:null}})} // one owner per value: a driver on it goes
@@ -217,14 +217,14 @@ function exTlBtn(L,g,host){const x=exOf(L,g);if(!x)return null;const b=el('butto
   b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const r=b.getBoundingClientRect();openMenu(e.clientX,e.clientY,exMenuItems(L,g,{addr:{u:L.uid,k:exKeysOf(g)[0]},elx:{closest:()=>null,getBoundingClientRect:()=>r}}))});return b}
 var exCurves=new Map();
 function exCurve(L,g){if(!exOn(L,g))return null;const w=tracks.clientWidth,a=Math.max(L.in,px2f(0)),b=Math.min(L.out,px2f(w)+1);if(b<=a)return null;
-  const u=undo[undo.length-1],id=L.uid+'|'+g,key=[a,b,ppf(),undo.length,redo.length,L.exp[g].src,comp.fps].join('~');let c=exCurves.get(id);
+  const u=AppHistory.last(),id=L.uid+'|'+g,key=[a,b,ppf(),AppHistory.rev,L.exp[g].src,comp.fps].join('~');let c=exCurves.get(id);
   if(!c||c.key!==key||c.u!==u||exDraft){const n=Math.max(2,Math.min(400,Math.round((b-a)*Math.min(1,ppf())),Math.round((b-a)*ppf()/2))),N=Math.max(n,Math.min(400,Math.ceil(b-a))),rows=[];
     try{for(let i=0;i<=N;i++){const f=Math.min(b-.001,a+(b-a)*i/N);rows.push([f,exVals(L,g,Math.floor(f)===Math.floor(T)?T:Math.floor(f))])}}catch(e){return null}
     const all=rows.flatMap(r=>r[1]),lo=Math.min(...all),hi=Math.max(...all),H=100,y=v=>hi-lo<1e-9?H/2:H-(v-lo)/(hi-lo)*H;
     c={key,u,a,b,d:exKeysOf(g).map((k,j)=>rows.map((r,i)=>(i?'L':'M')+((r[0]-a)/(b-a)*1000).toFixed(1)+' '+y(r[1][j]).toFixed(1)).join(''))};exCurves.set(id,c);if(exCurves.size>200)exCurves.clear()}
   const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','excurve');s.setAttribute('viewBox','0 0 1000 100');s.setAttribute('preserveAspectRatio','none');s.setAttribute('aria-hidden','true');s.style.left=fx2px(c.a)+'px';s.style.width=(c.b-c.a)*ppf()+'px';
   for(const d of c.d){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);s.append(p)}return s}
-var exSig=()=>layers.map(L=>L.exp?L.uid+JSON.stringify(L.exp):'').join()+(undo.length+'/'+redo.length);
+var exSig=()=>layers.map(L=>L.exp?L.uid+JSON.stringify(L.exp):'').join()+AppHistory.rev;
 
 // ---------- commands (search + right-click; no keys) ----------
 var exHov=f=>()=>{const c=drvHover;if(c&&exCan(c))f(lyByUid(c.addr.u),exGroupOf(c.addr.k),c)};

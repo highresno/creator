@@ -205,7 +205,7 @@ mark{background:none;color:var(--accent);font-weight:600}
     <button class="hb chip" data-tip="Media"><svg class="i" viewBox="0 0 24 24">__ICON_FolderLibrary__</svg></button>
     <label class="search" id="search">
       <svg class="i" viewBox="0 0 24 24">__ICON_Search01__</svg>
-      <input id="q" type="text" spellcheck="false" autocomplete="off" placeholder="Search">
+      <input id="q" data-app-undo type="text" spellcheck="false" autocomplete="off" placeholder="Search">
       <span class="n" id="hits"></span>
       <button class="hb q-only" id="bSave" data-tip="Save as smart bin"><svg class="i" viewBox="0 0 24 24">__ICON_Bookmark02__</svg></button>
       <button class="hb q-only" id="bClear" data-tip="Clear (Esc)"><svg class="i" viewBox="0 0 24 24">__ICON_Cancel01__</svg></button>
@@ -261,14 +261,14 @@ const save=()=>{const {scope,types,view,size,group,sort,dir,side,detail,info,key
   try{localStorage.setItem(PREF_KEY,JSON.stringify({scope,types,view,size,group,sort,dir,side,detail,info,keys,shut,open,sideW,detailW,smart,recent,cols,lib,libShow,origNames,sortOrig,colsLbl,nOpen,rowTint}))}catch(e){}};
 let sel=new Set(),anchor=null,vis=[],q='';
 
-/* ---------- undo (Ctrl+Z / Ctrl+Shift+Z, approved) ---------- */
-const undoS=[],redoS=[];
+/* ---------- undo: every edit is a step in the app's ONE history (AppHistory, src/history.js), in the order things were done ---------- */
 const snap=()=>JSON.stringify({ITEMS:ITEMS.map(i=>{const c={...i};delete c.real;return c}),real:ITEMS.map(i=>i.real||null),BINS,smart:S.smart});
 function restore(s){const o=JSON.parse(s);ITEMS=o.ITEMS;ITEMS.forEach((i,k)=>{if(o.real[k])i.real=REALS.get(i.id)});BINS.length=0;BINS.push(...o.BINS);S.smart=o.smart;}
 const REALS=new Map();for(const i of ITEMS)if(i.real)REALS.set(i.id,i.real);
-function doit(f){undoS.push(snap());redoS.length=0;f();save();render();}
-function undo(){if(!undoS.length)return;redoS.push(snap());restore(undoS.pop());render()}
-function redo(){if(!redoS.length)return;undoS.push(snap());restore(redoS.pop());render()}
+// record: call with snap() from BEFORE the edit. The step swaps with the state it finds, so file details read later are kept
+function record(label,s){AppHistory.push({label,run(){const now=snap();restore(s);s=now;scopeCheck();save();render()}})}
+function doit(label,f){const s=snap();f();if(snap()!==s)record(label,s);save();render();}
+const scopeCheck=()=>{if(S.scope.startsWith('bin:')&&!binById(S.scope.slice(4))||S.scope.startsWith('smart:')&&!S.smart.some(x=>'smart:'+x.id===S.scope))S.scope='all'};
 
 /* ---------- bins ---------- */
 const binById=id=>BINS.find(b=>b.id===id);
@@ -543,7 +543,7 @@ qi.addEventListener('keydown',e=>{
 function rememberQ(){const v=q.trim();if(!v)return;S.recent=[v,...S.recent.filter(x=>x!==v)].slice(0,6);save()}
 $('bClear').addEventListener('click',e=>{e.preventDefault();setQ('');qi.focus()});
 $('bSave').addEventListener('click',e=>{e.preventDefault();const v=q.trim();if(!v)return;
-  doit(()=>{const id='s'+Date.now().toString(36);S.smart.push({id,name:v,q:v});S.scope='smart:'+id;q='';qi.value=''})});
+  doit('save smart bin',()=>{const id='s'+Date.now().toString(36);S.smart.push({id,name:v,q:v});S.scope='smart:'+id;q='';qi.value=''})});
 let typeBase=[],typeCtrl=false;addEventListener('pointerdown',e=>{typeCtrl=e.ctrlKey||e.metaKey},true);
 function typesMenu(){const r=$('bTypes').getBoundingClientRect();
   const pick=t=>{if(t===null)S.types=[];else if(typeCtrl)S.types=S.types.includes(t)?S.types.filter(x=>x!==t):[...S.types,t];else S.types=(S.types.length===1&&S.types[0]===t)?[]:[t];
@@ -610,10 +610,10 @@ $('side').addEventListener('click',e=>{
 $('side').addEventListener('contextmenu',e=>{
   const r=e.target.closest('[data-scope]');e.preventDefault();
   if(r&&r.dataset.bin){const id=r.dataset.bin;menu([{label:'New bin inside',icon:'FolderAdd',act:()=>newBin(id)},{label:'Rename…',icon:'Edit02',act:()=>renameBin(id)},{sep:1},
-    {label:pickedBins(id).length>1?`Delete ${pickedBins(id).length} bins`:'Delete bin',icon:'Delete02',danger:1,act:()=>doit(()=>{for(const bid of pickedBins(id)){if(!binById(bid))continue;const gone=binDesc(bid);const to=binById(bid).parent;
+    {label:pickedBins(id).length>1?`Delete ${pickedBins(id).length} bins`:'Delete bin',icon:'Delete02',danger:1,act:()=>doit('delete bin',()=>{for(const bid of pickedBins(id)){if(!binById(bid))continue;const gone=binDesc(bid);const to=binById(bid).parent;
       ITEMS.forEach(i=>{if(gone.has(i.bin))i.bin=to||null});for(let k=BINS.length-1;k>=0;k--)if(gone.has(BINS[k].id))BINS.splice(k,1)}
       if(!binById(S.scope.slice(4))&&S.scope.startsWith('bin:'))S.scope='all';extra=[];extraFor=null})}],e.clientX,e.clientY)}
-  else if(r&&r.dataset.smart){const id=r.dataset.smart;menu([{label:'Rename…',icon:'Edit02',act:()=>renameSmart(id)},{label:'Delete smart bin',icon:'Delete02',danger:1,act:()=>doit(()=>{S.smart=S.smart.filter(s=>s.id!==id);if(S.scope==='smart:'+id)S.scope='all'})}],e.clientX,e.clientY)}
+  else if(r&&r.dataset.smart){const id=r.dataset.smart;menu([{label:'Rename…',icon:'Edit02',act:()=>renameSmart(id)},{label:'Delete smart bin',icon:'Delete02',danger:1,act:()=>doit('delete smart bin',()=>{S.smart=S.smart.filter(s=>s.id!==id);if(S.scope==='smart:'+id)S.scope='all'})}],e.clientX,e.clientY)}
   else if(r&&r.classList.contains('lib'))libMenu(e.clientX,e.clientY);
   else menu([{label:'New bin',icon:'FolderAdd',act:()=>newBin(null)},{label:'Views…',icon:'FolderLibrary',act:()=>libMenu(e.clientX,e.clientY)}],e.clientX,e.clientY);
 });
@@ -624,16 +624,16 @@ function libMenu(x,y){
     act:()=>{S.libShow=show.includes(k)?show.filter(x=>x!==k):[...show,k];if(!S.libShow.includes(S.scope)&&S.scope===k)S.scope='all';save();render();libMenu(x,y)}}))],x,y);
 }
 function newBin(parent){
-  let id;doit(()=>{id='b'+Date.now().toString(36);BINS.push({id,name:'New bin',parent});if(parent&&!S.open.includes(parent))S.open.push(parent)});
+  let id;doit('new bin',()=>{id='b'+Date.now().toString(36);BINS.push({id,name:'New bin',parent});if(parent&&!S.open.includes(parent))S.open.push(parent)});
   renameBin(id);
 }
 // remove the selected items from the project; the app hears it (CreateMedia.onRemove(ids)) so a removed comp is really gone (Magnus)
-function removeSel(){const ids=[...sel];doit(()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()});if(typeof window.CreateMedia.onRemove==='function')window.CreateMedia.onRemove(ids)}
+function removeSel(){const ids=[...sel];AppHistory.group('remove media',()=>{doit('remove media',()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()});if(typeof window.CreateMedia.onRemove==='function')window.CreateMedia.onRemove(ids)})}
 // names are renamed in place by the app's ONE rename field (InlineName, src/rename.js): double-click the name, F2 or the menu
 const smartById=id=>S.smart.find(x=>x.id===id),itemById=id=>ITEMS.find(i=>i.id===id);
-InlineName.kind('bin',{obj:id=>binById(id),get:id=>binById(id)?.name??null,set:(id,v)=>doit(()=>binById(id).name=v)});
-InlineName.kind('smart',{obj:id=>smartById(id),get:id=>smartById(id)?.name??null,set:(id,v)=>doit(()=>smartById(id).name=v)});
-InlineName.kind('media',{obj:id=>itemById(id),get:id=>itemById(id)?.name??null,set:(id,v)=>doit(()=>{itemById(id).name=v;S.origNames=false})});
+InlineName.kind('bin',{obj:id=>binById(id),get:id=>binById(id)?.name??null,set:(id,v)=>doit('rename bin',()=>binById(id).name=v)});
+InlineName.kind('smart',{obj:id=>smartById(id),get:id=>smartById(id)?.name??null,set:(id,v)=>doit('rename smart bin',()=>smartById(id).name=v)});
+InlineName.kind('media',{obj:id=>itemById(id),get:id=>itemById(id)?.name??null,set:(id,v)=>doit('rename media',()=>{itemById(id).name=v;S.origNames=false})});
 const renameBin=id=>InlineName.open('bin',id),renameSmart=id=>InlineName.open('smart',id);
 const renameItem=id=>InlineName.open('media',id,{el:$('content').querySelector(`[data-rn="media:${id}"]`)});
 // drag media onto a bin
@@ -655,9 +655,9 @@ $('side').addEventListener('dragover',e=>{const r=dropTarget(e);$('side').queryS
 $('side').addEventListener('dragleave',e=>{const r=e.target.closest('.drop');if(r&&!r.contains(e.relatedTarget))r.classList.remove('drop')});
 $('side').addEventListener('drop',e=>{const r=dropTarget(e);if(!r)return;e.preventDefault();r.classList.remove('drop');
   if(e.dataTransfer.types.includes('text/x-create-bin')){const to=r.dataset.bin||null,ids=dragBins;
-    doit(()=>{for(const id of ids){if(id!==to)binById(id).parent=to}if(to&&!S.open.includes(to))S.open.push(to)});return}
+    doit('move bin',()=>{for(const id of ids){if(id!==to)binById(id).parent=to}if(to&&!S.open.includes(to))S.open.push(to)});return}
   const ids=e.dataTransfer.getData('text/x-create-media').split(',');
-  doit(()=>ITEMS.forEach(i=>{if(ids.includes(i.id))i.bin=r.dataset.bin||null}))});
+  doit('move to bin',()=>ITEMS.forEach(i=>{if(ids.includes(i.id))i.bin=r.dataset.bin||null}))});
 /* ---------- new comp drop zone (Magnus): the app makes the comp (CreateMedia.onNewComp(ids)) ---------- */
 {const z=$('bNewComp'),ok=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('text/x-create-media');
   const go=ids=>{ids=ids.filter(id=>{const i=ITEMS.find(x=>x.id===id);return i&&i.type!=='comp'&&!i.offline});if(ids.length&&typeof window.CreateMedia.onNewComp==='function')window.CreateMedia.onNewComp(ids)};
@@ -722,7 +722,7 @@ function reload(list){
 function linkFile(id,f,replace){
   const i=ITEMS.find(x=>x.id===id);if(!i)return;
   const kind=f.type.startsWith('video')?'video':f.type.startsWith('image')?'image':f.type.startsWith('audio')?'audio':null;if(!kind)return;
-  undoS.push(snap());redoS.length=0;
+  record(replace?'replace file':'relink file',snap());
   const url=URL.createObjectURL(f),real={kind,url};REALS.set(id,real);
   Object.assign(i,{real,offline:false,mb:f.size/1e6,gfx:undefined});
   i.orig=f.name;if(replace){i.name=f.name;delete i.name0;i.type=kind;i.codec=(f.name.split('.').pop()||'').toUpperCase();i.cs='';if(kind!=='video')i.fps=0}
@@ -737,13 +737,13 @@ C.addEventListener('contextmenu',e=>{
   if(!sel.has(t.dataset.id)){sel=new Set([t.dataset.id]);anchor=t.dataset.id;renderSelection()}
   const ids=[...sel],its=ITEMS.filter(i=>sel.has(i.id)),one=its.length===1?its[0]:null,allFav=its.every(i=>i.fav);
   menu([
-    {label:allFav?'Remove from favourites':'Add to favourites',icon:'Favourite',act:()=>doit(()=>its.forEach(i=>i.fav=!allFav))},
-    {labels:true,cur:one?one.label:undefined,act:c=>doit(()=>its.forEach(i=>i.label=c))},
+    {label:allFav?'Remove from favourites':'Add to favourites',icon:'Favourite',act:()=>doit('favourite',()=>its.forEach(i=>i.fav=!allFav))},
+    {labels:true,cur:one?one.label:undefined,act:c=>doit('media label',()=>its.forEach(i=>i.label=c))},
     {sep:1},
     one&&{label:'Rename…',icon:'Edit02',hint:'',act:()=>renameItem(one.id)},
     {label:'Reveal in bin',icon:'FolderSearch',act:()=>{const b=its[0].bin;S.scope=b?'bin:'+b:'unsorted';q='';qi.value='';S.types=[];let p=binById(b);while(p&&p.parent){if(!S.open.includes(p.parent))S.open.push(p.parent);p=binById(p.parent)}save();render();
       C.querySelector(`[data-id="${its[0].id}"]`)?.scrollIntoView({block:'nearest'})}},
-    {label:'Move to bin',icon:'Folder01',sub:[{label:LABELS.unsorted,icon:'Inbox',act:()=>doit(()=>its.forEach(i=>i.bin=null))},{sep:1},...BINS.map(b=>({label:binPath(b.id).join(' / '),act:()=>doit(()=>its.forEach(i=>i.bin=b.id))}))]},
+    {label:'Move to bin',icon:'Folder01',sub:[{label:LABELS.unsorted,icon:'Inbox',act:()=>doit('move to bin',()=>its.forEach(i=>i.bin=null))},{sep:1},...BINS.map(b=>({label:binPath(b.id).join(' / '),act:()=>doit('move to bin',()=>its.forEach(i=>i.bin=b.id))}))]},
     ...srcItems(its,one),
     {sep:1},
     {label:ids.length>1?`Remove ${ids.length} from project`:'Remove from project',icon:'Delete02',danger:1,act:()=>removeSel()}
@@ -774,7 +774,7 @@ $('file').addEventListener('change',e=>{const fs=[...e.target.files];e.target.va
   if(fileMode.kind==='import')importFiles(fs);else linkFile(fileMode.id,fs[0],fileMode.kind==='replace');fileMode={kind:'import'}});
 function importFiles(files){
   const bin=S.scope.startsWith('bin:')?S.scope.slice(4):null; // outside a bin, new media lands in Unsorted
-  undoS.push(snap());redoS.length=0;const added=[];let pending=files.length;
+  record('import media',snap());const added=[];let pending=files.length;
   const done=()=>{if(--pending>0)return;sel=new Set(added);anchor=added[0];render()};
   for(const f of files){
     const kind=f.type.startsWith('video')?'video':f.type.startsWith('image')?'image':f.type.startsWith('audio')?'audio':null;if(!kind){done();continue}
@@ -846,7 +846,7 @@ addEventListener('pointerover',e=>{const el=e.target.closest('[data-tip]');if(el
 addEventListener('pointerdown',tipHide,true);addEventListener('wheel',tipHide,{passive:true});
 
 /* ---------- keys ----------
-   Approved (Magnus): Ctrl+Z / Ctrl+Shift+Z undo/redo, Esc, Ctrl+wheel scroll sideways, N side panels, X/Delete remove.
+   Approved (Magnus): Esc, Ctrl+wheel scroll sideways, N side panels, X/Delete remove.
    PROPOSED, only active when "Proposed keys" is ticked in the Group and sort menu (not approved yet):
    Ctrl+F search, type to search, arrows move the selection (Shift extends), Ctrl+A select all,
    F2 rename, Space play the preview, Enter in search selects the first hit. */
@@ -854,9 +854,7 @@ let overMB=false;$('mb').addEventListener('pointerenter',()=>overMB=true);$('mb'
 addEventListener('keydown',e=>{
   const typing=e.target.matches('input[type=text],input:not([type]),.rn');
   const ctrl=e.ctrlKey||e.metaKey;
-  /* Ctrl+Z (Magnus 2026-12-20): undo is ONLY real edits (rename, label, move, remove, bins, relink...). Search letters and view changes are never undo steps,
-     so Ctrl+Z in the search field also undoes the last edit instead of eating letters. Only an inline rename field keeps its own text undo. */
-  if(ctrl&&e.key.toLowerCase()==='z'&&!e.target.matches('.rn')){e.preventDefault();e.shiftKey?redo():undo();return}
+  /* Ctrl+Z is the app's (src/keymap.js), also while the search field has focus (data-app-undo). Search letters and view changes are never undo steps. */
   if(e.key==='Escape'){if(menuEl){closeMenu();return}if(!typing&&q){setQ('');return}if(!typing&&sel.size){sel.clear();renderSelection()}return}
   if(!typing&&!ctrl&&!e.altKey&&e.key.toLowerCase()==='n'&&overMB){e.preventDefault();toggleSidePanels();return}
   /* APPROVED (Magnus 2026-12-20): X or Delete = remove the selected media from the project (one undo step), never while typing */
@@ -883,17 +881,18 @@ C.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefaul
 /* thumbnail size by wheel: dropped (Ctrl+wheel is sideways everywhere); the size slider stays */
 
 ITEMS.forEach(i=>{i.orig=i.orig||i.name});
-if(S.scope.startsWith('bin:')&&!binById(S.scope.slice(4))||S.scope.startsWith('smart:')&&!S.smart.some(x=>'smart:'+x.id===S.scope))S.scope='all'; // a saved view can point at a bin that is gone
+scopeCheck(); // a saved view can point at a bin that is gone
 /* ---------- hooks for the merged app (Main Prototype) ----------
-   CreateMedia.addComp({name,w,h,fps,secs,quiet}) -> id : a new comp in the Comps bin (one undo step).
+   CreateMedia.addComp({name,w,h,fps,secs,quiet}) -> id : a new comp in the Comps bin (one undo step, or part of the app's open group).
+   CreateMedia.rename(id,name,quiet) : quiet = no undo step (the app's own step already covers it).
    CreateMedia.onOpenComp(id) : set by the app; called when a comp is double-clicked here.
    CreateMedia.onRemove(ids) : set by the app; called after items are removed from the project.
    CreateMedia.onNewComp(ids) : set by the app; called when media is dropped on the New comp tile (or it is clicked with media selected). */
 window.CreateMedia=Object.assign(window.CreateMedia||{},{
   setRowTint(on){S.rowTint=!!on;save();render()}, // Settings toggle: list rows tinted by media type
-  rename(id,name){const i=ITEMS.find(x=>x.id===id);name=String(name||'').trim();if(!i||!name||name===i.name)return false;i.name0??=i.name;doit(()=>{i.name=name});return true},
+  rename(id,name,quiet){const i=ITEMS.find(x=>x.id===id);name=String(name||'').trim();if(!i||!name||name===i.name)return false;i.name0??=i.name;if(quiet){i.name=name;render()}else doit('rename media',()=>{i.name=name});return true},
   addComp({name='Comp',name0,w=3840,h=2160,fps=25,secs=10,quiet=false}={}){let id; // quiet: no undo step (the app re-adds its saved comps after a reload)
-    (quiet?f=>{f();render()}:doit)(()=>{add('comp',name,binById('comps')?'comps':null,{w,h,fps,dur:secs,codec:'Comp',cs:'Linear Rec.709',imported:Date.now(),gfx:'blank'});const i=ITEMS[ITEMS.length-1];i.orig=i.name;if(name0!=null)i.name0=name0;id=i.id});return id}});
+    (quiet?f=>{f();render()}:f=>doit('new comp',f))(()=>{add('comp',name,binById('comps')?'comps':null,{w,h,fps,dur:secs,codec:'Comp',cs:'Linear Rec.709',imported:Date.now(),gfx:'blank'});const i=ITEMS[ITEMS.length-1];i.orig=i.name;if(name0!=null)i.name0=name0;id=i.id});return id}});
 C.addEventListener('dblclick',e=>{const t=e.target.closest('[data-id]');if(!t)return;const i=ITEMS.find(x=>x.id===t.dataset.id);
   if(i&&i.type==='comp'&&typeof window.CreateMedia.onOpenComp==='function')window.CreateMedia.onOpenComp(i.id)});
 render();

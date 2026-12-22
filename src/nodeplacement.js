@@ -150,7 +150,11 @@ function ngPlace(g,{create,ids,source,label}){
     if(ok&&ngTarget()?.g===g&&JSON.stringify(g)===before){
       if(hit)ngInsert(draft,one,hit,source);
       Object.assign(g,draft);
-      ngRecord(g,before,label||(hit?'insert node':create?'add node':'move nodes'));
+      const name=label||(hit?'insert node':create?'add node':'move nodes'),made=NG.filter(x=>create&&!graphs.has(x));
+      AppHistory.group(name,()=>{
+        for(const child of made){NG.splice(NG.indexOf(child),1);ngLib(name,child)} // a new group = part of the same step
+        ngRecord(g,before,name);
+      });
       dirty=true;panelBuild();
     }else{
       for(const child of NG.filter(x=>create&&!graphs.has(x)))NG.splice(NG.indexOf(child),1);

@@ -50,12 +50,15 @@ function kmFocusProps(){const all=kmFF(),h=document.getElementById('propsHost');
   const r=!all&&(h.querySelector('.plrow.sel:not([data-key="transform"]):not([data-key="layer"])')||h.querySelector('.plrow.sel'));
   if(r){r.scrollIntoView({block:'nearest'});const b=h.querySelector('.fx.sel,.fx:not(.collapsed)');if(b)b.scrollIntoView({block:'nearest'})}
   else for(const s of h.querySelectorAll('*'))if(s.scrollHeight>s.clientHeight+1&&getComputedStyle(s).overflowY!=='visible')s.scrollTop=0}
+// ---------- UNDO / REDO: one history for the whole app (history.js), so the pointer's panel does not matter (Magnus 2026-12-22) ----------
+function kmHistory(e,go){if(!opBusy(e))AppHistory[go]()} // never in the middle of a drag or a move
+AppHistory.before(()=>{if(window.CreatePicker)CreatePicker.close(true);if(typeof txTyped==='function')txTyped()}); // an open colour or typing becomes a step first
 // ---------- THE KEY LIST: verb, key, what it does in each panel. do{} = shown in Settings, run{} = handled here ----------
 var KEYMAP=[
   {verb:'Search',k:'Ctrl+Space',do:{'*':'Search for this panel'}},
   {verb:'Search',k:'Ctrl+Space Space',do:{properties:'Search values',media:'Search media','*':'Global search'}},
-  {verb:'Undo',k:'Ctrl+Z',do:{'*':'Undo'}},
-  {verb:'Redo',k:'Ctrl+Shift+Z',do:{'*':'Redo'}},
+  {verb:'Undo',k:'Ctrl+Z',code:'KeyZ',mods:'Ctrl+',run:{'*':e=>kmHistory(e,'undo')},do:{'*':'Take back the last thing done, in any panel'}},
+  {verb:'Redo',k:'Ctrl+Shift+Z',code:'KeyZ',mods:'Ctrl+Shift+',run:{'*':e=>kmHistory(e,'redo')},do:{'*':'Do it again, in the same order'}},
   {verb:'Play',k:'Space',do:{'*':'Play / stop'}},
   {verb:'Add node',k:'Shift+A',code:'KeyA',mods:'Shift+',cmd:'nodes.palette',name:'Add node',run:{nodes:()=>{if(!ngDragging)ngAddSearch({clientX:lastPtr[0],clientY:lastPtr[1]})}},do:{nodes:'Search nodes and groups'}},
   {verb:'Search',k:'Shift+A',code:'KeyA',mods:'Shift+',cmd:'timeline.search_values',name:'Search layer values',run:{timeline:e=>{if(!e||!opBusy(e))tlValueSearch()}},do:{timeline:'Search the values and effects of the selected layers'}},
@@ -111,7 +114,8 @@ var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
 // ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------
 function kmDown(e){if(!KEYMAP||ngDragging)return;if(sortKey(e))return; // a row is being dragged (reorder.js)
   const t=e.composedPath?e.composedPath()[0]:e.target;
-  if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]'))return;
+  // a text field undoes its own text; a search field that keeps focus (data-app-undo) leaves undo to the app
+  if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]')&&!((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'&&t.closest('[data-app-undo]')))return;
   if(srch||dlgEl||settingsEl||mv||drag)return;
   const mods=(e.ctrlKey||e.metaKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'');
   // one key per action (Magnus): F frames, Tab maximizes; Home, Num . and Alt+Space do nothing. The ONE exception: X and Delete both delete (Magnus 2026-12-21, both are muscle memory).
@@ -119,8 +123,8 @@ function kmDown(e){if(!KEYMAP||ngDragging)return;if(sortKey(e))return; // a row 
   if(!mods&&e.code==='Backspace'&&!opBusy(e)&&InlineName.resetAt(lastPtr[0],lastPtr[1])){e.preventDefault();e.stopImmediatePropagation();return} // over a renamed thing's name (rename.js)
   const panel=kmPanelAt(lastPtr[0],lastPtr[1]);
   if(typeof mkKeyDown==='function'&&mkKeyDown(e,mods,panel)){e.stopImmediatePropagation();return} // markers.js: G / X / F2 on selected markers
-  for(const k of KEYMAP){if(!k.code||k.code!==e.code||(k.mods||'')!==mods)continue;const fn=k.run&&k.run[panel];
-    if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(fn&&!e.repeat)fn(e);return}}
+  for(const k of KEYMAP){if(!k.code||k.code!==e.code||(k.mods||'')!==mods)continue;const fn=k.run&&(k.run[panel]||k.run['*']);
+    if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(fn&&(!e.repeat||k.run['*']))fn(e);return}}
 // every key action is a command too (search finds it, its key shows beside it). panels = where it fits; elsewhere it shows greyed
 var kmCtx=null,kmName=null; // the panel and the name under the pointer when search opened
 function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[kmCtx]||k.run.timeline);if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}

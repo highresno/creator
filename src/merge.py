@@ -53,13 +53,10 @@ cjs=rep(cjs,"b.style.transform=`translate(${innerWidth-DOCK-pad-(b.offsetWidth||
 cjs=rep(cjs,"document.body.classList.toggle('clean',clean)","$('viewerHost').classList.toggle('clean',clean)")
 cjs=rep(cjs,"else if(r.right>innerWidth-DOCK-80&&r.right<=innerWidth-DOCK+4&&r.top>60&&r.bottom<innerHeight-60){","else if(el.closest('#compbar')){")
 # keys: global ones first, then (Blender) only when the pointer is over the viewer
-cjs=rep(cjs,"  if(e.code==='Backspace'&&plain","""  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'&&!e.altKey){e.preventDefault();if(e.shiftKey)doUndo(redo,undo,'to');else doUndo(undo,redo,'from');return}
-  if((e.ctrlKey||e.metaKey)&&e.code==='KeyY'&&!e.altKey){e.preventDefault();doUndo(redo,undo,'to');return}
-  if(e.code==='Backspace'&&plain""")
 cjs=rep(cjs,"  if(e.code==='KeyN'&&plain&&!e.shiftKey){e.preventDefault();togglePropsPanel();return}\n","")
-cjs=rep(cjs,"  if(e.ctrlKey&&e.code==='KeyZ'){","  // Blender: every other key goes to the area under the pointer\n  if(!mv&&!drag&&!overViewer)return;\n  if(e.ctrlKey&&e.code==='KeyZ'){")
+cjs=rep(cjs,"  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'){","  // Blender: every other key goes to the area under the pointer (undo and redo are global: keymap.js)\n  if(!mv&&!drag&&!overViewer)return;\n  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'){")
 _g=[l for l in cjs.split('\n') if l.startswith("  if((e.ctrlKey||e.metaKey)&&e.code==='Key") and '!e.altKey' in l or l.startswith("  if(e.code==='Backspace'&&plain") or 'fxFocus&&P.selected' in l]
-assert len(_g)==6,_g
+assert len(_g)==4,_g
 for l in _g: cjs=cjs.replace(l+'\n','',1)
 cjs=rep(cjs,"  // Tab: hide every overlay","\n".join(_g)+"\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide every overlay")
 cjs=rep(cjs,"  {id:'view.properties',kbd:'N',aliases:['panel','sidebar','inspector','properties'],run:()=>togglePropsPanel()},\n","")
@@ -146,7 +143,7 @@ exec(open(os.path.join(HERE,'patch_text.py')).read())
 head=Lf[:Lf.index('<style>')]
 head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>')
 head=re.sub(r'<meta name="claude:search" content="[^"]*">','<meta name="claude:search" content="A dark Blender-style workspace prototype for a video and compositing app. Panels are areas you split, join, swap, dock and float; one area is a WebGL canvas with a photo and a title layer you move, scale and rotate, another is a properties panel with the selected layer\'s transform and effects such as a live Gaussian Blur, added through a search menu.">',head)
-out=head+'<style>\n'+lcss+'\n</style>\n<style>\n'+ccss+'\n</style>\n</head>\n<body>\n'+lbody+hold+'<script>'+open(os.path.join(HERE,'rename.js'),encoding='utf-8').read()+'</script>\n<script>'+cjs+'</script>\n'+MBJS+'<script>'+ljs+'</script>\n<script>'+open(os.path.join(HERE,'colorpick.js')).read()+'</script>\n</body>\n</html>\n'
+out=head+'<style>\n'+lcss+'\n</style>\n<style>\n'+ccss+'\n</style>\n</head>\n<body>\n'+lbody+hold+'<script>'+open(os.path.join(HERE,'history.js'),encoding='utf-8').read()+'</script>\n<script>'+open(os.path.join(HERE,'rename.js'),encoding='utf-8').read()+'</script>\n<script>'+cjs+'</script>\n'+MBJS+'<script>'+ljs+'</script>\n<script>'+open(os.path.join(HERE,'colorpick.js')).read()+'</script>\n</body>\n</html>\n'
 # fonts: the VARIABLE Google Sans Flex with its optical-size axis (opsz follows the font size; the static request froze it
 # at 18, too tight and thin for 12-13 px UI text) + Google Sans Code with its full weight range
 out=out.replace('Google+Sans+Flex:wght@400;500;600&family=Google+Sans+Code:wght@400;500','Google+Sans+Flex:opsz,wght@6..144,300..700&family=Google+Sans+Code:wght@300..800')

@@ -21,7 +21,7 @@ function editor(saved, graphs = []) {
   const noop = () => {};
   const context = vm.createContext({
     structuredClone, COMPS: [], comp: {fps:25}, compCur:0, layerN:1, compN:0,
-    layers:[], selSet:new Set(), sel:null, undo:[], redo:[], dirty:false,
+    layers:[], selSet:new Set(), sel:null, dirty:false,
     addEventListener:noop, setInterval:noop, toast:noop, location:{reload:noop},
     localStorage:{getItem:k=>store.get(k), setItem:(k,v)=>store.set(k,v)},
     COMMANDS:[], NG:[], ngN:0, ngMigrate:noop, CreateMedia:{addComp:noop},
@@ -36,6 +36,9 @@ function editor(saved, graphs = []) {
   });
   context.window=context;
   const run = code => vm.runInContext(code, context);
+  run(scripts.find(script=>script.startsWith('// ---------- ONE undo history')));
+  context.undo=context.AppHistory.done;context.redo=context.AppHistory.undone;
+  run(section('function stepPush(','function stepRun('));
   run(section('const LABELS={','const baseOf='));
   run(section('function sourceTime(', 'function copyVideo('));
   run(section('function layerClone(', 'function layersSplit('));
@@ -64,7 +67,7 @@ test('split preserves source time, partitions point markers and splits spans', (
   assert.deepEqual(Array.from(right.markers,m=>m.f),[0,0,20]);
   assert.equal(right.markers[0].d,5);
   assert.notEqual(right.markers[0].id,left.markers[1].id);
-  assert.equal(context.undo.length,1);
+  assert.equal(run('undo.length'),1);
   assert.equal(context.undo[0].multi[0].from.markers.length,4);
   run('trimStart(layers[1],55)');
   assert.ok(Math.abs(run('sourceTime(layers[1],60.5,25)')-2.42)<1e-10);
@@ -106,7 +109,7 @@ test('late replacement cannot overwrite a different layer',async()=>{
   finish({src:{}});
   await task;
   assert.deepEqual(context.layers,[keep]);
-  assert.equal(context.undo.length,0);
+  assert.equal(run('undo.length'),0);
 });
 
 test('Comp inputs render first, Source bypasses dependencies, cycles recover',()=>{
@@ -136,22 +139,45 @@ test('one registration creates a renderer, node, search command and precise fiel
   assert.throws(()=>run("registerEffect('curves',{})"),/Invalid effect/);
 });
 
-test('node undo and redo follow the active graph and ignore no-ops',()=>{
+test('undo is one history: graphs and other panels in the order things were done',()=>{
   const {run,context}=editor();
-  const first={id:'g1'},second={id:'g2'};
+  const first={id:'g1',nodes:[]},second={id:'g2',nodes:[]};
   context.active=first;
-  context.ngDraw=()=>{};
-  run('var ngUndo=[],ngRedo=[],ngTarget=()=>({g:active});');
-  run(section('function ngRecord(', 'var NG_W='));
+  context.value=0;
+  run('var ngPin=null,ngCur=null,ngPath=[],ngSel=new Set(),ngHeadSig="";var ngDraw=()=>{},isSel=()=>false,compShow=()=>{},selList=()=>{};');
+  run('var ngTarget=()=>({g:active}),ngRootTarget=ngTarget,ngNode=()=>null;');
+  run(section('function ngAt(', 'var NG_W='));
   run("ngEdit('first',g=>g.x=8)");
+  run("value=1;AppHistory.push({label:'other panel',run(k){value=k==='from'?0:1}})");
   context.active=second;
   run("ngEdit('second',g=>g.x=4)");
-  context.active=first;
-  run('ngUndoDo(ngUndo,ngRedo)');
+  run("ngEdit('noop',()=>{})");
+  assert.equal(context.undo.length,3);
+  context.active=first; // what the panel shows does not matter
+  run('AppHistory.undo()');
+  assert.deepEqual([first.x,context.value,second.x],[8,1,undefined]);
+  run('AppHistory.undo()');
+  assert.deepEqual([first.x,context.value,second.x],[8,0,undefined]);
+  run('AppHistory.undo()');
   assert.equal(first.x,undefined);
-  assert.equal(second.x,4);
-  run("ngEdit('noop',()=>{});ngUndoDo(ngRedo,ngUndo)");
-  assert.equal(first.x,8);
+  run('AppHistory.redo();AppHistory.redo();AppHistory.redo()');
+  assert.deepEqual([first.x,context.value,second.x],[8,1,4]);
+  run("AppHistory.undo();ngEdit('new',g=>g.x=9)");
+  assert.equal(context.redo.length,0); // a new edit anywhere ends redo everywhere
+});
+
+test('a group is one step, late work joins it, a cancelled new thing leaves no trace',()=>{
+  const {run,context}=editor();
+  run("var log=[],step=n=>AppHistory.push({label:n,run(k){log.push(n+k)}})");
+  run("AppHistory.group('both',()=>{step('a');AppHistory.group(null,()=>step('b'))})");
+  assert.equal(run('undo.length'),1);
+  run("AppHistory.join(AppHistory.last(),()=>step('c'))");
+  assert.equal(run('undo.length'),1);
+  run('AppHistory.undo()');
+  assert.deepEqual([...context.log],['cfrom','bfrom','afrom']);
+  run("log=[];step('d');var d=AppHistory.last();step('e');AppHistory.dropTo(d)");
+  assert.deepEqual([...context.log],['efrom','dfrom']);
+  assert.equal(run('undo.length'),0);
 });
 
 test('new comps do not inherit content from the current comp',()=>{
@@ -176,7 +202,7 @@ test('latest media request wins even when the first completes last',async()=>{
   pending[0]({src:{},w:1,h:1});
   await older;
   assert.equal(context.layers[0].name,'second');
-  assert.equal(context.undo.length,1);
+  assert.equal(run('undo.length'),1);
 });
 
 test('save failure keeps the previous snapshot and retries successfully',()=>{
@@ -346,10 +372,11 @@ function paletteEditor(){
       preventDefault(){},stopImmediatePropagation(){},...props}),
     ngWorld:{querySelectorAll:()=>[...ghosts],append:g=>ghosts.push(g)},
     el:()=>({style:{},remove(){ghosts.splice(ghosts.indexOf(this),1)}}),ghosts,
-    ngUndo:[],ngRedo:[],srch:{box:{querySelector:()=>({lastChild:{}})}},
+    srch:{box:{querySelector:()=>({lastChild:{}})}},
     openSearch:fn=>{context.results=fn('')}});
   run(section('function ngCanInsert(', 'function ngDetach('));
-  run(section('function ngRecord(', 'function ngEdit('));
+  run('var ngPin=null,ngCur=null,ngPath=[],isSel=()=>false,compShow=()=>{};if(typeof ngRootTarget==="undefined")var ngRootTarget=()=>ngTarget();');
+  run(section('function ngAt(', 'function ngEdit('));
   run(section('function ngCrossesBox(', '// ---------- New layer types'));
   run(`function wire(from,to,k,y){
     const pts=[[120,y],[500,y]];
@@ -359,6 +386,7 @@ function paletteEditor(){
   run(section('function ngAddSearch(', 'function ngGroupRows('));
   run(section('function ngPlaceOutlet(', 'function ngNodeMenu('));
   run("NODE_TYPES.blur.label='Blur';NODE_TYPES.inputs.label='Inputs';NODE_TYPES.reroute.label='Reroute'");
+  run('undo.length=0');
   return {run,context};
 }
 
@@ -382,7 +410,7 @@ test('Escape and right click discard pending nodes, exposed inputs, selection ch
     results.find(x=>x.name==='Group Input').run();fire('pointerdown',{button:2})`);
   assert.equal(run('JSON.stringify(graph)'),run('original'));
   assert.equal(run('[...ngSel].join()'),run('selected'));
-  assert.equal(run('ngUndo.length'),0);
+  assert.equal(run('undo.length'),0);
   assert.equal(run('ngDragging'),false);
 });
 test('G moves without rewiring, Shift rejoins every consumer and preserves parameter drivers',()=>{
@@ -418,7 +446,7 @@ test('Shift moves a node into a different wire and bridges its old connection in
   assert.equal(run('ngNode(graph,oldTarget.id).inp.in===start.id'),true);
   assert.equal(run('ngNode(graph,moving.id).inp.in===newSource.id'),true);
   assert.equal(run('ngNode(graph,newTarget.id).inp.in===moving.id'),true);
-  assert.equal(run('ngUndo.length'),1);
+  assert.equal(run('undo.length'),1);
 });
 
 test('exact output socket restricts insertion and Alt suppresses a pending highlight',()=>{
@@ -460,7 +488,7 @@ test('body overlap inserts on the selected branch only and previews downstream s
   assert.equal(run("ngNode(graph,'n5').inp.i1===inserted.id"),true);
   assert.equal(run("ngNode(graph,'n5').x>inserted.x"),true);
   assert.equal(run('ghosts.length'),0);
-  assert.equal(run('ngUndo.length'),1);
+  assert.equal(run('undo.length'),1);
   run(`ngAddSearch({},{node:inserted,kind:'v',key:'radius'});
     results.find(x=>x.name==='Radius').run();fire('pointerdown')`);
   assert.equal(run('graph.inputs.length'),2);
