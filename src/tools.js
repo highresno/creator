@@ -53,5 +53,5 @@ var ViewTools=(()=>{
   function add(t){all.push(t);if(!t.cmd)return t;
     const run=()=>set(t.id);COMMANDS.push({id:t.cmd,name:t.name||t.label,...(t.key?{kbd:t.key}:{}),aliases:t.aliases||[],panels:['viewer'],checked:()=>cur===t.id,run});
     if(t.key)KEYMAP.push({verb:t.label,k:t.key,code:'Key'+t.key,mods:'',run:{viewer:run},do:{viewer:t.does||t.label}});return t}
-  add({id:'select',label:'Selection',key:'A'});add({id:'text',label:'Text',key:'T'});
+  add({id:'select',label:'Selection',key:'V'});add({id:'text',label:'Text',key:'T'});
   return {add,set,get,note,key,draw,list:()=>[...all],get cur(){return cur},busy:()=>!!op,quiet:()=>own()&&!!now().quiet,onChange:f=>{subs.push(f)}}})();

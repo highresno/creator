@@ -15,7 +15,7 @@
   await ev("lyNew('Solid')");await sl(200);l=await log();ok('another layer is told',l.includes('changed'),l);
   await pg.keyboard.press('t');await sl(50);l=await log();ok('T takes over',l.join()==='off,now text'||l.join().includes('off')&&l.includes('now text'),l);ok('text tool on',await ev('txToolOn&&ViewTools.cur')==='text');
   await pg.keyboard.press('t');await sl(50);ok('T again = Selection',await ev('ViewTools.cur')==='select');
-  await ev("ViewTools.set('probe')");await pg.keyboard.press('a');await sl(50);ok('A = Selection',await ev('ViewTools.cur')==='select');
+  await ev("ViewTools.set('probe')");await pg.keyboard.press('v');await sl(50);ok('V = Selection',await ev('ViewTools.cur')==='select');
   await ev("ViewTools.set('probe')");await pg.keyboard.press('Escape');await sl(50);ok('Esc = Selection',await ev('ViewTools.cur')==='select');
-  await pg.mouse.click(X(.5),Y(.5));ok('Selection picks layers as before',await ev('!!sel'));ok('list',(await ev('ViewTools.list().map(t=>t.id).join()'))==='select,text,brush,eraser,probe');
+  await pg.mouse.click(X(.5),Y(.5));ok('Selection picks layers as before',await ev('!!sel'));ok('list',(await ev('ViewTools.list().map(t=>t.id).join()'))==='select,text,pen,direct,rect,ellipse,polygon,star,brush,eraser,probe');
   await done()})();
