@@ -10,7 +10,7 @@ cjs=rep(cjs,"  try{T=f;evalAnim(L,f);ngKeysEval(f);return fn()}","  for(const M 
 # undo: a step takes along what happened to the comp's list of masks since the last one
 cjs=rep(cjs,"function stepPush(u){if(!u.struct&&!u.trk&&","function stepPush(u){if(mskReady&&!u.msk)u.msk=mskTake();if(!u.msk&&!u.struct&&!u.trk&&")
 cjs=rep(cjs,"function stepRun(u,key){if(u.comp)compShow(u.comp);","function stepRun(u,key){if(u.comp)compShow(u.comp);if(u.msk)comp.masks=mskSeen=u.msk[key];")
-cjs=rep(cjs,"if(!u.L?.ng)sel=","if(!u.L?.ng&&!u.L?.mask)sel=")
+cjs=rep(cjs,"if(!u.L?.ng&&!u.keepSel)sel=","if(!u.L?.ng&&!u.L?.mask&&!u.keepSel)sel=")
 cjs=rep(cjs,"delete comp[k];Object.assign(comp,d.fields);\n  for(const layer of layers)layer.video?.pause();","delete comp[k];Object.assign(comp,d.fields);mskSeen=comp.masks;\n  for(const layer of layers)layer.video?.pause();")
 cjs=rep(cjs,"if(!L.ng&&(!selSet.has(L)","if(!L.ng&&!L.mask&&(!selSet.has(L)")
 # timeline
