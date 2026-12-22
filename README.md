@@ -100,6 +100,12 @@ Test: `tests/wtlsearch.js`.
 - `g.sections = [{id,name,closed,toggle}]`, `input.sec`. Shown in the list, in Properties (`ngSecBody`) and on group nodes (`ngSecOnNode`). `toggle` = an on/off input in the header; off dims the rows, what it switches is up to the links. Keep the order with `ngSecOrder` / `ngSecSort`.
 - `input.hide` = not in Properties or the timeline rows, `input.tip` = its tooltip.
 
+### Keyframes inside a graph (src/nodekeys.js, test: `tests/wnodekeys.js`)
+
+- `n.keys = {pid:[{f,v:{v}}]}` on the node, in COMP frames, shared by every layer that uses the graph. `ngKeysEval(T)` writes the value at the playhead into `n.values`, so the renderer and the fields know nothing about keys.
+- Key group `'ng.<graph>.<node>.<pid>'`. `kOwn(layer, group)` gives who holds the keys: the layer, or the graph's key holder (`ngKeyHolder`, stands in for a layer: `uid`, `keys`). `keyAt`, `animated`, `setKey`, `delKey`, `keyGroup`, `clearKeys`, `kid` all go through it. New code that reads `L.keys[g]` must too.
+- Rows: `ngKeyRows(effect)` under every layer using the graph, with the mark `ngKeyMark`. They do not move with a clip.
+
 ### Speed (test: `tests/wsmooth.js`)
 
 - A node keeps its picture (`ngKept`) and is drawn again only when its values or an input picture changed. The key must hold everything the picture depends on. Kept per layer and size; `ngTrim` caps the memory.

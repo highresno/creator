@@ -665,18 +665,20 @@ const fxKG=g=>{if(!g||!g.startsWith('fx.'))return null;const i=g.indexOf('.',3);
 const fxKInst=(L,g)=>{const k=fxKG(g);return k&&L.effects?L.effects.find(e=>e.uid===k.uid):null};
 function fxKReg(g,label){if(!KGROUPS[g])KGROUPS[g]=[];KLABEL[g]=label}
 function kWrite(L,g,v){const k=fxKG(g);if(!k){Object.assign(L,v);return}const e=fxKInst(L,g);if(e)e.values[k.pid]=v.v}
-const keyAt=(L,g,f)=>!!(L&&L.keys&&L.keys[g]&&L.keys[g].some(k=>k.f===f));
-const animated=(L,g)=>!!(L&&L.keys&&L.keys[g]&&L.keys[g].length);
-function setKey(L,g,f){L.keys=L.keys||{};const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p];{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}
+// a value inside an Effect Nodes graph has its keys in the graph, not on the layer (nodekeys.js)
+const kOwn=(L,g)=>typeof ngKeyOwn==='function'?ngKeyOwn(L,g):[L,g];
+const keyAt=(L,g,f)=>{[L,g]=kOwn(L,g);return !!(L&&L.keys&&L.keys[g]&&L.keys[g].some(k=>k.f===f))};
+const animated=(L,g)=>{[L,g]=kOwn(L,g);return !!(L&&L.keys&&L.keys[g]&&L.keys[g].length)};
+function setKey(L,g,f){[L,g]=kOwn(L,g);if(L.ng)return ngKeySet(L,g,f);L.keys=L.keys||{};const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p];{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}
   const k=a.find(k=>k.f===f);if(k)k.v=v;else{a.push({f,v});a.sort((x,y)=>x.f-y.f)}}
-function delKey(L,g,f){const a=L.keys&&L.keys[g];if(!a)return;const i=a.findIndex(k=>k.f===f);if(i>=0)a.splice(i,1);if(!a.length)delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}
+function delKey(L,g,f){[L,g]=kOwn(L,g);const a=L.keys&&L.keys[g];if(!a)return;const i=a.findIndex(k=>k.f===f);if(i>=0)a.splice(i,1);if(!a.length)delete L.keys[g];if(L.keys&&!Object.keys(L.keys).length)L.keys=null}
+// what a list of keys gives at frame f
+function keyValue(a,f){if(f<=a[0].f||a.length===1)return a[0].v;if(f>=a[a.length-1].f)return a[a.length-1].v;
+  let i=0;while(a[i+1].f<=f)i++;const A=a[i],B=a[i+1],t=(f-A.f)/(B.f-A.f),o={};
+  for(const p in A.v)o[p]=A.v[p]+(B.v[p]-A.v[p])*t;return o}
 function evalAnim(L,f){if(!L.keys)return;
-  for(const g in L.keys){const a=L.keys[g];if(!a.length)continue;
-    if(f<=a[0].f||a.length===1){kWrite(L,g,a[0].v);continue}
-    if(f>=a[a.length-1].f){kWrite(L,g,a[a.length-1].v);continue}
-    let i=0;while(a[i+1].f<=f)i++;const A=a[i],B=a[i+1],t=(f-A.f)/(B.f-A.f),o={};
-    for(const p in A.v)o[p]=A.v[p]+(B.v[p]-A.v[p])*t;kWrite(L,g,o)}}
-function evalAll(){for(const L of layers)evalAnim(L,typeof T==='number'?T:0);if(typeof panelRefresh==='function')panelRefresh();dirty=true}
+  for(const g in L.keys)if(L.keys[g].length)kWrite(L,g,keyValue(L.keys[g],f))}
+function evalAll(){for(const L of layers)evalAnim(L,typeof T==='number'?T:0);if(typeof ngKeysEval==='function')ngKeysEval(typeof T==='number'?T:0);if(typeof panelRefresh==='function')panelRefresh();dirty=true}
 function autoKey(L,from,to){if(!L||L===comp||typeof T!=='number')return to;const ak=typeof autoKeyOn!=='undefined'&&autoKeyOn;
   if(!ak){keyNote(L,from,to);return to} // auto keying OFF = nothing is keyed by an edit, like Blender (Magnus); I sets keys
   let ch=false;
@@ -694,12 +696,13 @@ function keyNote(L,from,to){if(keyPendT!==T){keyPend.clear();keyPendT=T}let s=ke
   for(const g of Object.keys(KGROUPS))if(!fxKG(g)&&KGROUPS[g].some(p=>from[p]!==undefined&&from[p]!==to[p]))add(g);
   if(from.fx!==undefined&&to.fx!==undefined&&from.fx!==to.fx){const fa=JSON.parse(from.fx),fb=JSON.parse(to.fx);
     for(const b of fb){const a=fa.find(e=>e.uid===b.uid);if(!a)continue;for(const pid in b.values){const v=b.values[pid];if(typeof v==='number'&&a.values[pid]!==v){const g='fx.'+b.uid+'.'+pid;fxKReg(g,KLABEL[g]||lbl('param.'+pid));add(g)}}}}}
+function keyNoteAdd(L,g){if(keyPendT!==T){keyPend.clear();keyPendT=T}if(!keyPend.has(L))keyPend.set(L,new Set());keyPend.get(L).add(g)}
 function keyPending(){if(keyPendT!==T){keyPend.clear();return false}const list=[];
-  for(const [L,gs] of keyPend){if(!selSet.has(L)||!layers.includes(L)||!gs.size)continue;const from=stateOf(L);for(const g of gs)setKey(L,g,T);list.push({L,from,to:stateOf(L)})}
+  for(const [L,gs] of keyPend){if(!L.ng&&(!selSet.has(L)||!layers.includes(L))||!gs.size)continue;const from=stateOf(L);for(const g of gs)setKey(L,g,T);list.push({L,from,to:stateOf(L)})}
   if(!list.length)return false;keyPend.clear();pushMulti(list,'key changed values');evalAll();if(typeof tlRender==='function')tlRender(true);return true}
-function keyGroup(L,g,on){if(!L)return;const from=stateOf(L);if(on)setKey(L,g,T);else delKey(L,g,T);pushUndo(L,from,stateOf(L),(on?'key ':'remove key ')+KLABEL[g]);evalAll()}
+function keyGroup(L,g,on){const name=KLABEL[g];[L,g]=kOwn(L,g);if(!L)return;const from=stateOf(L);if(on)setKey(L,g,T);else delKey(L,g,T);pushUndo(L,from,stateOf(L),(on?'key ':'remove key ')+name);evalAll()}
 // Clear keyframes (Magnus 2026-12-20): every key of one property (or all when g is null); the value stays where it is now
-function clearKeys(L,g){if(!L||!L.keys)return;const from=stateOf(L);if(g){delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}else L.keys=null;
+function clearKeys(L,g){[L,g]=kOwn(L,g);if(!L||!L.keys)return;const from=stateOf(L);if(g){delete L.keys[g];if(L.keys&&!Object.keys(L.keys).length)L.keys=null}else L.keys=null;
   stepPush({L,from,to:stateOf(L),label:'clear keyframes'});panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
 function keyMenu(x,y){const L=sel;if(!L)return;
   openMenu(x,y,['position','scale','rotation','opacity'].map(g=>({label:KLABEL[g],checked:keyAt(L,g,T),action:()=>keyGroup(L,g,true)})))}
@@ -717,7 +720,7 @@ function stepPush(u){if(!u.struct&&!u.trk&&(u.multi||[u]).every(o=>JSON.stringif
 function stepRun(u,key){if(u.comp)compShow(u.comp);
   if(u.multi)for(const o of u.multi)applyState(o.L,o[key]);else applyState(u.L,u[key]);
   if(u.struct){layers.length=0;layers.push(...u.struct[key])}
-  if(typeof tlSort==='function')tlSort();if(typeof T==='number')for(const L of layers)evalAnim(L,T);sel=u.L===comp?null:u.L;if(u.L===comp)compChanged();if(u.struct)selList(u.struct.sel[key].filter(L=>layers.includes(L)));else if(u.L===null)sel=null;panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
+  if(typeof tlSort==='function')tlSort();if(typeof T==='number')for(const L of layers)evalAnim(L,T);if(typeof ngKeysEval==='function')ngKeysEval(T);if(!u.L?.ng)sel=u.L===comp?null:u.L;if(u.L===comp)compChanged();if(u.struct)selList(u.struct.sel[key].filter(L=>layers.includes(L)));else if(u.L===null)sel=null;panelBuild();dirty=true;if(typeof tlRender==='function')tlRender(true)}
 AppHistory.toast=m=>toast(m);
 function updateProps(){panelRefresh()}
 const showReadout=()=>updateProps();
@@ -1611,7 +1614,7 @@ function paramMenu(x,y,ctx){
     'sep',
     {label:'Add keyframe',kbd:'I',disabled:!ctx.kg||keyAt(sel,ctx.kg,T),action:()=>ctx.kg&&keyGroup(sel,ctx.kg,true)},
     {label:'Delete keyframe',disabled:!ctx.kg||!keyAt(sel,ctx.kg,T),action:()=>ctx.kg&&keyGroup(sel,ctx.kg,false)},
-    {label:'Clear keyframes',disabled:!ctx.kg||!(sel&&sel.keys&&sel.keys[ctx.kg]),action:()=>clearKeys(sel,ctx.kg)},
+    {label:'Clear keyframes',disabled:!ctx.kg||!animated(sel,ctx.kg),action:()=>clearKeys(sel,ctx.kg)},
   ];
   openMenu(x,y,items);
 }

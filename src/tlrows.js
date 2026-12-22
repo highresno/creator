@@ -12,7 +12,7 @@ function tlGroups(L){const out=[];
   const tf=L.audioOnly?['volume']:['blend','opacity',...KORDER.filter(g=>g!=='opacity'&&g!=='volume')]; // Blend mode + Opacity first in Transform (Magnus 2026-12-21)
   if(L.audio&&!L.audioOnly)out.push({id:'au',label:'Audio',vals:['volume']}); // Audio always first, right under the layer (Magnus 2026-12-22)
   out.push({id:'tf',label:L.audioOnly?'Audio':'Transform',vals:tf});
-  for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:effectRowKeys(e)});
+  for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:[...effectRowKeys(e),...ngKeyRows(e)]});
   return out}
 var tlGroupOf=(L,g)=>tlGroups(L).find(G=>G.vals.includes(g));
 // the rows for a set, in fixed order: per group its header, then all its values (expanded) or the ones in the set
@@ -23,7 +23,7 @@ function tlRowsFrom(L,set){const out=[];
   return out}
 // what U opens: the keyed values, plus the Audio row of a clip with sound, which holds its speaker (Magnus 2026-12-22)
 var tlUVals=L=>{const k=tlKeyed(L);return (L.audio||L.audioOnly)&&!k.includes('volume')?['volume',...k]:k};
-var tlKeyed=L=>tlGroups(L).flatMap(G=>G.vals).filter(g=>L.keys&&L.keys[g]&&L.keys[g].length);
+var tlKeyed=L=>tlGroups(L).flatMap(G=>G.vals).filter(g=>animated(L,g));
 // what the timeline draws under a layer now
 function tlRowsFor(L){return tlRowsFrom(L,tlRowSet(L))}
 function tlRowsSig(){return layers.map(L=>{const s=tlRV.get(L);return s&&s.size?L.uid+':'+[...s].join('.'):''}).join()+'|'+layers.map(L=>(L.effects||[]).map(e=>e.uid+(e.enabled?'':'-')+(e.name||'')).join('.')).join()+'|'+(sel?sel.uid+'@'+(typeof P!=='undefined'?P.selected:''):'')}
@@ -84,7 +84,8 @@ function tlSortBox(items){let v=0;const list=items(),r=names.getBoundingClientRe
     done(){if(v){tl.fit=false;tl.y0+=v/ry()}tlRender(true)}}}
 // the label of a value row: inside its group header only the value, alone "Effect · Value" for effect values
 // as parts, so every name in it can be renamed on its own: [text, [kind, id]]
-function tlRowParts(L,g,inG){if(g==='blend')return [[lbl('param.blend')]];/* the sound row is called Audio (Magnus 2026-12-22); its value is still Volume */if(g==='volume')return [[inG?'Volume':'Audio']];if(!g.startsWith('fx.'))return [[KLABEL[g]]];const e=fxKInst(L,g),k=fxKG(g),G=e&&e.effect==='effect_nodes'&&ngOf(e),inp=G&&G.inputs.find(x=>x.pid===k.pid);
+function tlRowParts(L,g,inG){if(g==='blend')return [[lbl('param.blend')]];/* the sound row is called Audio (Magnus 2026-12-22); its value is still Volume */if(g==='volume')return [[inG?'Volume':'Audio']];if(g.startsWith('ng.')){const r=ngKeyRow(g);return r?[[ngSpec(r.n).label],[KLABEL[g]]]:[]} // its mark says Effect Nodes
+  if(!g.startsWith('fx.'))return [[KLABEL[g]]];const e=fxKInst(L,g),k=fxKG(g),G=e&&e.effect==='effect_nodes'&&ngOf(e),inp=G&&G.inputs.find(x=>x.pid===k.pid);
   return [...(!inG&&e?[[fxName(e),['fx',e.uid]]]:[]),[KLABEL[g],inp&&['input',G.id+'/'+inp.id]]]}
 function tlNameParts(box,L,parts){if(L)parts=[[L.name,['layer',L.uid]],...parts];
   parts.forEach(([text,key],i)=>{if(i)box.append(' · ');const s=el('span');s.textContent=text;if(key)InlineName.mark(s,...key);box.append(s)})}

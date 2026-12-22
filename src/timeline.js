@@ -141,7 +141,7 @@ let tlLive=[],tlLastFrame=null;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[0],d[1],d[7],d[8],0,0,0,0,xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
-function tlValFields(L,g){const tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
+function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);const tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
   const ctxs=[];let from=null;
   const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
   for(const [id,unit,get,set,min,max,drag,snap,schema] of tlValDefs(L,g)){
@@ -161,12 +161,12 @@ function tlBlendRow(L,label){const f=el('div','tl-pc tl-nokey'),from=()=>stateOf
     change:v=>{const f0=from();L.blend=v;dirty=true;pushUndo(L,f0,stateOf(L),'blend mode');panelRefresh();tlRender(true)},reset:()=>ctx.change('normal')};
   const vf=valueFields([ctx],{L});vf.el.classList.add('tl-dd');vf.el.addEventListener('pointerdown',e=>e.stopPropagation());vf.update();tlLive.push(vf.update);
   f.append(el('i','tl-sw-gap'),label,vf.el,el('i','tl-nav-gap'));return f}
-function tlPropBtns(L,g,label){if(g==='blend')return tlBlendRow(L,label);const f=el('div','tl-pc'),a=(L.keys&&L.keys[g])||[],anim=a.length>0;
+function tlPropBtns(L,g,label){if(g==='blend')return tlBlendRow(L,label);const f=el('div','tl-pc'),[O,k]=kOwn(L,g),a=(O.keys&&O.keys[k])||[],anim=a.length>0; // O = who holds the keys
   let here,prev,next;
   const b=(cls,html,tip,run,off)=>{const x=el('button','tl-pb '+cls);x.innerHTML=html;x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.disabled=!!off;
     x.addEventListener('pointerdown',e=>e.stopPropagation());x.addEventListener('click',e=>{e.stopPropagation();run()});return x};
-  const sw=b('sw'+(anim?' on':''),TL_SW,'Stopwatch',()=>{const from=stateOf(L);if(anim){if(L.keys){delete L.keys[g];if(!Object.keys(L.keys).length)L.keys=null}}else setKey(L,g,T);
-    pushUndo(L,from,stateOf(L),(anim?'stop animating ':'animate ')+KLABEL[g]);evalAll();tlRender(true)});
+  const sw=b('sw'+(anim?' on':''),TL_SW,'Stopwatch',()=>{const from=stateOf(O);if(anim){if(O.keys)delete O.keys[k];if(O.keys&&!Object.keys(O.keys).length)O.keys=null}else setKey(O,k,T);
+    pushUndo(O,from,stateOf(O),(anim?'stop animating ':'animate ')+KLABEL[g]);evalAll();tlRender(true)});
   const nav=el('div','tl-nav');
   const back=b('',TL_PREV,'Previous keyframe',()=>setT(prev.f),!prev);
   const toggle=b('kd','<i></i>','Add keyframe',()=>{keyGroup(L,g,!here);tlRender(true)});
@@ -177,7 +177,7 @@ function tlPropBtns(L,g,label){if(g==='blend')return tlBlendRow(L,label);const f
     if(lastFrame===T)return;
     lastFrame=T;
     here=keyAt(L,g,T);
-    const keys=L.keys?.[g]||[];
+    const keys=O.keys?.[k]||[];
     prev=keys.findLast(k=>k.f<T);
     next=keys.find(k=>k.f>T);
     back.disabled=!prev;
@@ -239,10 +239,11 @@ function thumbAlpha(L){if(!L.src||L.video||L.audioOnly)return false;if(L._alphaO
   return L._alpha}
 // X or Delete removes the selected keyframes (Magnus 2026-12-20), one undo step
 function tlDeleteKeys(){if(!tlKsel.size)return false;const by=new Map();
-  for(const k of tlKsel){const [u,g,f]=k.split('~'),L=layers.find(x=>x.uid===u);if(!L||!L.keys||tlLocked(L))continue;if(!by.has(L))by.set(L,[]);by.get(L).push([g,+f])}
+  for(const k of tlKsel){const [u,g,f]=k.split('~'),L=kidL(u);if(!L||!L.keys||tlLocked(L))continue;if(!by.has(L))by.set(L,[]);by.get(L).push([g,+f])}
   const list=[];for(const [L,ks] of by){const from=stateOf(L);for(const [g,f] of ks)for(const gg of (g?[g]:Object.keys(L.keys||{})))delKey(L,gg,f);list.push({L,from,to:stateOf(L)})}
   tlKsel.clear();if(list.length)pushMulti(list,'delete keyframes');evalAll();tlRender(true);return true}
-const kid=(L,g,f)=>L.uid+'~'+(g||'')+'~'+f;
+const kid=(L,g,f)=>{[L,g]=kOwn(L,g);return L.uid+'~'+(g||'')+'~'+f};
+const kidL=u=>u.startsWith('ng:')?ngKeyHolder(u.slice(3)):layers.find(x=>x.uid===u); // whose key it is: a layer's or a graph's
 let tlSig='',tlBoxEl=null;
 function place(e,top,h){e.style.top=wy2px(top)+'px';e.style.height=(h*ry())+'px'}
 function tlRender(force){
@@ -251,7 +252,7 @@ function tlRender(force){
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
   rangeOk();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
-  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):''))].join('|');
+  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):'')),JSON.stringify(NG.map(g=>g.nodes.map(n=>n.keys)))].join('|');
   if(srOn)return; // a list is being sorted: its rows must stay
   if(force||sig!==tlSig){tlSig=sig;
     tlHost.style.setProperty('--tl-z',ry());
@@ -299,12 +300,12 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
   let y=top+RH;
   for(const {L,g,inG} of subsOf(tr)){
     if(g.startsWith('grp:')){tlGrpRow(L,g,y,on.length>1,tr);y+=SH;continue} // a group header (tlrows.js)
-    const sn=el('div','tl-name sub'+(inG?' in':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');if(g==='volume')st.append(tlSoundBtn(L));tlNameParts(st,on.length>1&&L,tlRowParts(L,g,inG)); // the speaker sits on the Audio row (Magnus)
+    const sn=el('div','tl-name sub'+(inG?' in':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);const st=el('span');if(g==='volume')st.append(tlSoundBtn(L));tlNameParts(st,on.length>1&&L,tlRowParts(L,g,inG));if(g.startsWith('ng.'))st.prepend(ngKeyMark(g)); // the speaker sits on the Audio row (Magnus)
     sn.append(tlPropBtns(L,g,st));names.append(sn);
     const sr=el('div','tl-row sub');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
     if(tlTrackColor(tr))for(const x of [sn,sr]){x.classList.add('tc');x.style.setProperty('--tc',labelCss(tlTrackColor(tr)))} // the track colour, faded, on its keyframe rows (Magnus)
     if(g==='volume'&&L.audio&&!L.audioOnly){const w=tlWave(L);w.style.left=fx2px(L.in)+'px';w.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';sr.append(w)}
-    for(const k of (L.keys&&L.keys[g])||[]){const d=el('i','tl-key'+(k.f===T?' now':'')+(tlKeyOut(L,k.f)?' out':'')+(tlKsel.has(kid(L,g,k.f))||tlKsel.has(kid(L,'',k.f))?' on':''));d.dataset.f=k.f;d.style.left=fx2px(k.f)+'px';sr.append(d)}
+    for(const k of (([O,q])=>O.keys&&O.keys[q]||[])(kOwn(L,g))){const d=el('i','tl-key'+(k.f===T?' now':'')+(tlKeyOut(L,k.f)?' out':'')+(tlKsel.has(kid(L,g,k.f))||tlKsel.has(kid(L,'',k.f))?' on':''));d.dataset.f=k.f;d.style.left=fx2px(k.f)+'px';sr.append(d)}
     tracks.append(sr);y+=SH}
 }
 // ONE selection (Magnus): viewer, timeline and Properties always show the same object, whoever changed it
@@ -396,7 +397,7 @@ function tlSnapShow(f){if(f==null){tlSnapEl.style.display='none';return}const r=
 // best offset that puts any of refs on any of targets (within TL_SNAP_PX); null when nothing is near
 function tlBestSnap(refs,targets){let best=null;for(const t of targets)for(const r of refs){const d=t-r;if(Math.abs(d*ppf())<TL_SNAP_PX&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,at:t}}return best}
 const tlEdgeTargets=skip=>[T,comp.rs,comp.re+1,...layers.filter(o=>!skip.includes(o)&&!tlHidden(o)).flatMap(o=>[o.in,o.out])];
-const tlKeyTargets=skipIds=>layers.filter(o=>!tlHidden(o)&&o.keys).flatMap(o=>Object.entries(o.keys).flatMap(([g,a])=>a.filter(k=>!skipIds.has(kid(o,g,k.f))&&!skipIds.has(kid(o,'',k.f))).map(k=>k.f)));
+const tlKeyTargets=skipIds=>[...layers,...NG.filter(g=>ngKeyUsers(g.id).length).map(g=>ngKeyHolder(g.id))].filter(o=>!tlHidden(o)&&o.keys).flatMap(o=>Object.entries(o.keys).flatMap(([g,a])=>a.filter(k=>!skipIds.has(kid(o,g,k.f))&&!skipIds.has(kid(o,'',k.f))).map(k=>k.f)));
 const tlWasEl=el('div','tl-was');document.body.append(tlWasEl); // trimming (Magnus): an outline of the clip as it was, until release
 function tlWasShow(i0,o0,tr){if(i0==null){tlWasEl.style.display='none';return}const r=tracks.getBoundingClientRect(),x0=Math.max(r.left,r.left+fx2px(i0)),x1=Math.min(r.right,r.left+fx2px(o0)),y=r.top+wy2px(vTop(tr+1));
   tlWasEl.style.display=x1>x0?'block':'none';tlWasEl.style.left=x0+'px';tlWasEl.style.width=(x1-x0)+'px';tlWasEl.style.top=(y+3*ry())+'px';tlWasEl.style.height=Math.max(2,(RH-6)*ry())+'px'}
@@ -424,7 +425,7 @@ tlHost.addEventListener('pointermove',e=>{tlPtr=[e.clientX,e.clientY]});
 function tlDupMove(){tlKsel=new Set();if(!selSet.size)return;tlGrab({dup:true})}
 function tlGrab(opt={}){
   if(tlG)return;
-  const picks=[...tlKsel].map(k=>{const [u,gg,ff]=k.split('~');return {L:layers.find(x=>x.uid===u),g:gg,f:+ff}}).filter(p=>p.L&&p.L.keys);
+  const picks=[...tlKsel].map(k=>{const [u,gg,ff]=k.split('~');return {L:kidL(u),g:gg,f:+ff}}).filter(p=>p.L&&p.L.keys);
   const clips=[...selSet];if(!picks.length&&!clips.length)return;
   const keysMode=picks.length>0,p0=opt.p0||tlPtr||[0,0];tl.fit=false;play(false);
   const Ls=keysMode?[...new Set(picks.map(p=>p.L))]:clips,
@@ -494,7 +495,7 @@ function tlGrab(opt={}){
 // Enter/click keep, Esc/right-click cancel. Keys that land on the same frame merge (the moved one wins).
 function tlScaleKeys(){
   if(tlG||!tlKsel.size)return;
-  const picks=[...tlKsel].map(k=>{const [u,gg,ff]=k.split('~');return {L:layers.find(x=>x.uid===u),g:gg,f:+ff}}).filter(p=>p.L&&p.L.keys);if(!picks.length)return;
+  const picks=[...tlKsel].map(k=>{const [u,gg,ff]=k.split('~');return {L:kidL(u),g:gg,f:+ff}}).filter(p=>p.L&&p.L.keys);if(!picks.length)return;
   play(false);const piv=T,Ls=[...new Set(picks.map(p=>p.L))],snaps=Ls.map(L=>({L,from:snapT(L),kj:JSON.stringify(L.keys)}));
   const px=()=>tracks.getBoundingClientRect().left+fx2px(piv);const p0=tlPtr||[px()+100,0];let d0=p0[0]-px();if(Math.abs(d0)<8)d0=d0<0?-8:8;
   let typed='',fac=1,lastEv={clientX:p0[0],ctrlKey:false};
@@ -558,7 +559,7 @@ function tlFitCalc(){rangeOk();const M=usedMax();let f0=comp.rs,f1=comp.re+1;for
 function tlFit(){tl.fit=true;tl.fitWH=tlW()+'x'+tlH();tlFitCalc();tlRender(true)}
 function tlFrameSel(){ // F: every selected clip with its keyframe rows, plus selected keys; nothing selected = Home
   const list=[...selSet];
-  const keys=[...tlKsel].map(k=>{const [u,,ff]=k.split('~');return {L:layers.find(x=>x.uid===u),f:+ff}}).filter(p=>p.L);
+  const keys=[...tlKsel].map(k=>{const [u,,ff]=k.split('~');return {L:kidL(u),f:+ff}}).filter(p=>p.L);
   if(!list.length&&!keys.length){tlFit();return}
   let f0=Infinity,f1=-Infinity,ya=Infinity,yb=-Infinity;
   for(const L of [...list,...keys.map(p=>p.L)]){const n=L.track+1,top=vTop(n);ya=Math.min(ya,top);yb=Math.max(yb,top+vH(n))}

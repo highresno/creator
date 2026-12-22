@@ -117,7 +117,7 @@ function ngKey(effect){
   const graph=ngExpanded(ngOf(effect),true);
   if(!graph)return '';
   // Editing the layout of the graph does not change its pixels.
-  const nodes=graph.nodes.map(({x,y,compact,onlyInput,fold,tidy,closed,...data})=>data);
+  const nodes=graph.nodes.map(({x,y,compact,onlyInput,fold,tidy,closed,keys,...data})=>data);
   const solo=[...kmNgSolo];
   return [nodes,graph.inputs,ngLayerSig(effect,graph),solo,graph.view,graph.nodes.some(n=>n.type==='scene_time')?T:0];
 }
@@ -241,6 +241,7 @@ function ngReveal(at){if(!at||ngTarget()?.g.id===at.id)return;
   if(ngPin)ngPin=at.root; // a pinned panel stays pinned, on the graph the step belongs to
   ngCur=at.root;ngPath=at.path.map(x=>({...x}));ngHeadSig=''}
 function ngRecord(graph,before,label){
+  if(before!==JSON.stringify(graph))ngKeysTouch(graph,before); // a changed value may be keyed (nodekeys.js)
   if(before===JSON.stringify(graph))return;
   const at=ngAt();let state=before;
   AppHistory.push({label,run(){
@@ -249,7 +250,7 @@ function ngRecord(graph,before,label){
     for(const key of Object.keys(graph))if(!Object.hasOwn(restored,key))delete graph[key];
     Object.assign(graph,restored);
     ngSel=new Set([...ngSel].filter(id=>ngNode(ngTarget()?.g,id)));
-    ngHeadSig='';ngDraw(true);dirty=true;panelBuild();tlRender(true);
+    ngKeysEval(T);ngHeadSig='';ngDraw(true);dirty=true;panelBuild();tlRender(true);
   }});
 }
 function ngEdit(label,fn){
@@ -277,7 +278,7 @@ function ngFieldsRefresh(own){if(!ngHost.isConnected)return;const ver=sel?sel.ui
   for(const f of ngFields)if(!f.wide||f===own||f.ver!==ver){f.ver=ver;f.update()}
   if(ngDefField)ngDefField()}
 function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
-  const sig=g?JSON.stringify([ngView.clientWidth,ngView.clientHeight,g.id,g.nodes,g.inputs,g.outputs,g.sections,[...ngSel],t.e&&t.e.uid,t.e&&t.e.values,ngSide,ngHot&&[ngHot.to,ngHot.k]]):'none';if(!force&&sig===ngSig)return;ngSig=sig;
+  const sig=g?JSON.stringify([ngView.clientWidth,ngView.clientHeight,g.id,g.nodes.map(n=>n.keys?{...n,values:{...n.values,...Object.fromEntries(Object.keys(n.keys).map(k=>[k,0]))}}:n)/* keyed values follow the playhead in their fields */,g.inputs,g.outputs,g.sections,[...ngSel],t.e&&t.e.uid,t.e&&t.e.values,ngSide,ngHot&&[ngHot.to,ngHot.k]]):'none';if(!force&&sig===ngSig)return;ngSig=sig;
   ngHost.classList.toggle('noside',!ngSide);
   for(const x of [...ngWorld.querySelectorAll('.ng-node,.ng-frame')])x.remove();ngSvg.innerHTML='';ngIns.innerHTML='';ngLinks=[];ngFields=[];ngDefField=null;
   if(!g){ngOutsDraw(null);ngIns.parentElement.querySelector('.ng-details')?.remove();return}
@@ -328,14 +329,14 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
         commit:()=>{if(ctx._f){ngRecord(g,ctx._f,ctx.label);ctx._f=null}ngDraw(true);panelBuild()},
         change:v=>{if(lr)return;ngEdit(ctx.label,()=>{n.values[p.id]=v})},
         reset:()=>{if(lr)return;ngEdit('reset '+ctx.label,()=>{n.values[p.id]=structuredClone(p.default)})}};
-      const n0=live.length,r=makeRow(ctx.label,p.ngTip||'',[ctx],{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
+      const n0=live.length,kg=ngCanKey(p)&&!lr&&!draft?ngKeyId(g,n,p.id):null;if(kg)KLABEL[kg]=ctx.label;const r=makeRow(ctx.label,p.ngTip||'',[ctx],kg?{kg}:{}),ups=live.splice(n0),field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);r.classList.add('ng-p');if(lr)r.classList.add('ng-x');if(lr){r.classList.add('ng-lock');for(const c of r.children)c.inert=true}r.dataset.pid=p.id;
       const own=n.group&&ngById(n.group)?.inputs.find(x=>x.pid===p.id); // a group's value: its name is the group input's
       if(own){let lab=r.querySelector('.plabel');
         if(lr){const plain=lab.cloneNode(true);plain.inert=false;lab.replaceWith(plain);lab=plain} // linked: the name can be changed, the value can't be dragged
         InlineName.mark(lab.children[1],'input',n.group+'/'+own.id)}
       if(T2.off?.(n).includes(p.id))r.classList.add('ng-off');
       if(p.type!=='curves'&&p.type!=='ramp')r.append(ngSock('v',p.id,'in val'));
-      r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[lr?{label:'Unlink',action:()=>ngEdit('unlink',()=>{delete n.vin[p.id]})}:{label:'Expose',action:()=>ngEdit('expose',g2=>ngExpose(g2,n,p))}])});
+      r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[...(kg?[{label:'Add keyframe',kbd:'I',disabled:keyAt(null,kg,T),action:()=>keyGroup(null,kg,true)},{label:'Delete keyframe',disabled:!keyAt(null,kg,T),action:()=>keyGroup(null,kg,false)},{label:'Clear keyframes',disabled:!animated(null,kg),action:()=>clearKeys(null,kg)},'sep']:[]),lr?{label:'Unlink',action:()=>ngEdit('unlink',()=>{delete n.vin[p.id]})}:{label:'Expose',action:()=>ngEdit('expose',g2=>ngExpose(g2,n,p))}])});
       if(child&&p.ngSec){if(sec?.id!==p.ngSec){sec=ngSecOnNode(child,n,p.ngSec);d.append(sec.el)}if(sec.add(r,p,ctx,lr))continue}
       d.append(r)}
     d.addEventListener('contextmenu',ev=>{if(ev.defaultPrevented)return;ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;if(!ngSel.has(n.id)){ngSel=new Set([n.id]);ngDraw(true)}ngNodeMenu(ev.clientX,ev.clientY,n)});

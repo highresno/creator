@@ -145,7 +145,7 @@ test('undo is one history: graphs and other panels in the order things were done
   context.active=first;
   context.value=0;
   run('var ngPin=null,ngCur=null,ngPath=[],ngSel=new Set(),ngHeadSig="";var ngDraw=()=>{},isSel=()=>false,compShow=()=>{},selList=()=>{};');
-  run('var ngTarget=()=>({g:active}),ngRootTarget=ngTarget,ngNode=()=>null;');
+  run('var ngTarget=()=>({g:active}),ngRootTarget=ngTarget,ngNode=()=>null,ngKeysTouch=()=>{},ngKeysEval=()=>{},T=0;'); // keys: tests/wnodekeys.js
   run(section('function ngAt(', 'var NG_W='));
   run("ngEdit('first',g=>g.x=8)");
   run("value=1;AppHistory.push({label:'other panel',run(k){value=k==='from'?0:1}})");
