@@ -24,4 +24,5 @@ await add('math',free[0],free[1]);const n2=await cnt();await pg.mouse.move(free[
 await add('math',free[0],free[1]);await pg.mouse.move(free[0]+80,free[1]+30,{steps:3});await pg.mouse.click(free[0]+80,free[1]+30,{button:'right'});await sl(300);const n4=await cnt();const menu=await pg.evaluate(()=>!!document.querySelector('.menu:not(.ngdrop)'));
 await add('math',free[0],free[1]);await pg.mouse.move(free[0]+200,free[1]+20,{steps:3});await pg.mouse.click(free[0]+200,free[1]+20);await sl(300);const n5=await cnt();
 console.log(JSON.stringify({n0,n1,hot,chain,n2,n3,n4,menu,n5}),errs.slice(0,3));
-const ok=n1===n0+1&&hot&&chain==='gaussian_blur<-in'&&n3===n1&&n4===n1&&!menu&&n5===n1+1&&!errs.filter(e=>!/GL Driver/.test(e)).length;console.log(ok?'PASS':'FAIL');await b.close()})();
+// PR 36: a node from search is a draft until it is placed, so it is not in the graph yet
+const ok=n1===n0&&n2===n0+1&&hot&&chain==='gaussian_blur<-in'&&n3===n2&&n4===n2&&!menu&&n5===n2+1&&!errs.filter(e=>!/GL Driver/.test(e)).length;console.log(ok?'PASS':'FAIL');await b.close()})();

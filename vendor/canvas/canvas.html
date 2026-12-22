@@ -137,7 +137,7 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .plabel .dot{display:none}
 .slink{width:var(--control-h);height:var(--control-h);margin-left:auto;display:grid;place-items:center;border:0;background:none;color:var(--text-muted);border-radius:var(--radius-key);cursor:pointer;flex:none}
 .slink:hover{background:var(--surface-overlay);color:var(--text)}
-.slink.on{color:var(--text)}
+.slink.on{color:var(--accent)} /* linked = accent (Magnus) */
 .slink .i{width:14px;height:14px}
 .prow.haskf{grid-template-columns:minmax(0,1fr) var(--param-w) 20px;padding-right:2px} /* keyframe diamond at the far right, only on keyable rows (Magnus) */
 .prow.exposed .plabel .pin{display:inline-flex}
@@ -1229,7 +1229,8 @@ const LABELS={
   'help.rotation':'Degrees around the anchor. Drag just outside a corner on the canvas, or R.',
   'help.opacity':'How see-through the whole layer is.',
   'param.radius':'Radius','param.dimensions':'Dimensions','param.edges':'Edges','param.linear_light':'Linear light',
-  'param.amount':'Amount','param.blend':'Blend mode',
+  'param.amount':'Mix', // display name only (Magnus 2026-12-22); the id stays 'amount' so saved projects load
+  'param.blend':'Blend mode',
   'help.radius':'Size of the blur, in layer pixels (like AE). Drag, or click to type. Shift for fine, Ctrl to snap.',
   'help.dimensions':'Blur in both directions, or only one.',
   'help.edges':'What the blur sees outside the layer. Transparent lets the blur spread past the layer edge.',
@@ -1252,9 +1253,9 @@ const LABELS={
 const lbl=k=>LABELS[k]??k;
 
 /* 2. REGISTRY: effects are data. Each param type has ONE control. */
-const SHELL_PARAMS=[ // every effect gets these from the shared effect shell (Magnus: master amount + blend mode on every effect)
-  {id:'amount',type:'number',unit:'%',default:100,min:0,softMax:100,hardMax:100,curve:'linear',step:0.1,drag:0.5,snap:5,decimals:0},
+const SHELL_PARAMS=[ // every effect gets these from the shared effect shell (Magnus: master Mix + blend mode on every effect; Blend mode above Mix, like Blend above Opacity)
   {id:'blend',type:'enum',default:'normal',options:['normal','screen','add','multiply','lighten','darken','overlay','soft_light']},
+  {id:'amount',type:'number',unit:'%',default:100,min:0,softMax:100,hardMax:100,curve:'linear',step:0.1,drag:0.5,snap:5,decimals:0},
 ];
 const EFFECTS={
   gaussian_blur:{version:1,category:'blur',kind:'neighborhood',main:'radius',
