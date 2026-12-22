@@ -102,6 +102,12 @@ Test: `tests/wtlsearch.js`.
 - On/off, dropdown and colour are one for the whole picture: the average of what is visible (`ngPicNum`, read back once per picture). The panel shows the last one drawn. Average is the same as a node.
 - `free:true` on a param = a linked number is not held to its range (Math, Value, Compare).
 
+### Transform node (src/nodetransform.js, test: `tests/wnodetransform.js`)
+
+- A transform of its own on top of the layer's (Magnus 2026-12-22); never reads or writes the layer. Position 0, 0 = not moved, Anchor 0, 0 = the middle (a pure pivot), in layer pixels. No Blend mode.
+- Several values in one row: give the params the same `row`. The fields come from `NG_XF` = `XF_VALS` of Properties, read and written through `ngXfView`, the link is kept in `n.links`. `one:true` = a picture counts as its average, not per pixel.
+- Nothing is cut: `FX_GROW.effect_nodes` follows the graph and grows the buffer as far as the comp can show (`ngSeenPast`). After a Transform an effect's edge is the end of the buffer (`ngMoved`).
+
 ### Inputs and sections (src/nodesections.js, test: `tests/wnodesections.js`)
 
 - One Inputs node, type `in`, placed as many times as you like: the layer's picture (header socket, link `'n1'`; not in a group) and every input (`'n1:i2'`). What a copy hides is its own: `compact` (unused hidden), `onlyInput` (that input stays; `'src'` = the picture). Never make a second type for it. Old `inputs` nodes become `in` on load (`ngMergeInputs`).
