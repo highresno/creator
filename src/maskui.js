@@ -1,0 +1,98 @@
+// ---------- Masks 2/2: Properties, the Mask field, commands (Magnus 2026-12-20 and 2026-12-22) ----------
+// There is no mask panel: a mask is found in the Mask field's list (name + number of users) and in search.
+// Works on a mask M through the same functions as a Vector layer (vector.js, vectorui.js), M is the host.
+
+// ---------- changes to the list of masks. Each runs inside an undo step on a layer, or as its own ----------
+const mskAdd=M=>{comp.masks=[...mskAll(),M];return M};
+const mskSwap=(M,N)=>{comp.masks=mskAll().map(x=>x===M?N:x);return N};
+// a step that only changes masks
+function mskStep(label,fn){fn();stepPush({L:sel,multi:[],label});afterLayerEdit()}
+// point effect e of layer L at a mask (null = none)
+function mskSetOn(L,e,uid,label){const from=stateOf(L);e.values.mask=uid;pushUndo(L,from,stateOf(L),label);afterLayerEdit()}
+// a mask drawn or made on layer L: it goes into the picked empty Mask effect, or a new one last in the list
+function mskDraw(L,form,vals,label){let M,s;AppHistory.group(label||'new mask',()=>{const from=stateOf(L);M=mskMake({parent:L.uid});if(form){s=vcMakeShape(M,form,vals);M.effects=[s]}mskAdd(M);
+    let e=L.effects.find(x=>x.uid===P.selected);if(!(e&&e.effect==='mask'&&!mskOf(e))){e=newInstance('mask');L.effects=[...L.effects,e]}e.values.mask=M.uid;P.selected=e.uid;L.pick=[e.uid];L.view=e.uid;pushUndo(L,from,stateOf(L),label||'new mask')});
+  vcMaskPick.set(M,s?[s.uid]:[]);afterLayerEdit();return {H:M,e:s}}
+// a source that is not drawn: into the active mask, or a new mask on the selected layer
+function mskSource(form,label){const M=mskActive(),L=sel,F=M||L,g=()=>{const k=M?lyMul(lyInv(vcW(M)),vcW(L)):LY_I,a=lyApply(k,L.w/2,L.h/2);return {sh_x:round1(a[0]),sh_y:round1(a[1]),sh_w:round1(L.w*Math.hypot(k[0],k[1])/2),sh_h:round1(L.h*Math.hypot(k[2],k[3])/2)}};
+  return M?vcAddShape(M,form,g,label):mskDraw(L,form,g(),label)}
+// free from its parent, or tied to a layer: it stays where it is
+function mskParent(M,uid){const N={...M,parent:uid};if((M.parent||null)===(uid||null))return;Object.assign(N,lyParState(M));N.effects=M.effects;lySetParent(N,uid);if(!N.parent)N.parent=null;const p=vcMaskPick.get(M);mskStep(uid?'parent mask':'clear mask parent',()=>{mskSwap(M,N);if(p)vcMaskPick.set(N,p)})}
+// layers that go away (deleted, moved into a comp): the masks tied to them stay where they are
+function mskOrphan(gone){const g=new Set(gone.map(L=>L.uid));for(const M of mskAll())if(M.parent&&g.has(M.parent)){const N={...M};lySetParent(N,null);N.parent=null;mskSwap(M,N)}}
+// a layer is copied (duplicate, split, Alt+drag): masks that follow it are copied along, so each layer can move with its own
+function mskCopyFor(L,N){for(const M of mskAll().filter(M=>M.parent===L.uid)){const es=(N.effects||[]).filter(e=>e.values.mask===M.uid);if(!es.length)continue;
+    const C=mskAdd(mskMake({...structuredClone(M),uid:undefined,name:undefined}));C.parent=N.uid;for(const e of es)e.values.mask=C.uid}}
+{const f=mskMake;mskMake=function(o){const M=f({});for(const k in o)if(o[k]!==undefined)M[k]=o[k];return M}}
+// pre-compose: what the moved layers use goes along; a mask the others still use is there twice after that
+function mskMove(ts,fields,shift){const uids=new Set(ts.flatMap(L=>(L.effects||[]).map(e=>e.values.mask).filter(Boolean))),used=mskAll().filter(M=>uids.has(M.uid));if(!used.length)return;
+  fields.masks=used.map(M=>{const N=structuredClone(M);if(N.parent&&!ts.some(L=>L.uid===N.parent)){lySetParent(N,null);N.parent=null}if(shift&&N.keys)for(const g in N.keys)for(const k of N.keys[g])k.f-=shift;return N});
+  const left=new Set(layers.filter(L=>!ts.includes(L)).flatMap(L=>(L.effects||[]).map(e=>e.values.mask)));comp.masks=mskAll().filter(M=>!uids.has(M.uid)||left.has(M.uid))}
+
+// ---------- the Mask field ----------
+function mskMenu(x,y,w,cur,pick,o={}){ngSearchMenu(x,y,w,'Search masks',()=>[...(o.none===false?[]:[{label:'None',cur:!cur,act:()=>pick(null)}]),
+  ...mskAll().map(M=>({label:M.name,cur:M.uid===cur,count:mskUsers(M).length||undefined,act:()=>pick(M.uid)})),...(o.make?[{label:'New mask',act:o.make}]:[])])}
+CONTROLS.mask=function(ctx){const b=el('button','dd');b.innerHTML=`<span></span>${ICON.chev}`;b.setAttribute('aria-label','Mask');const update=()=>{const M=mskGet(ctx.get());b.firstChild.textContent=M?M.name:'None'};
+  b.addEventListener('click',()=>{const r=b.getBoundingClientRect(),L=sel,e=ctx.inst;mskMenu(r.left,r.bottom+4,r.width,ctx.get(),uid=>mskSetOn(L,e,uid,'mask'),{make:()=>mskNewOn(L,e)})});
+  b.addEventListener('contextmenu',ev=>{const M=mskGet(ctx.get());if(!M)return;ev.preventDefault();ev.stopPropagation();const r=b.getBoundingClientRect();
+    openMenu(ev.clientX,ev.clientY,[{label:'Rename…',action:()=>InlineName.open('mask',M.uid,{el:b.firstChild})},{label:'Make a copy for this one',disabled:mskUsers(M).length<2,action:()=>mskSingle(sel,ctx.inst)},'sep',{label:'Remove mask',danger:true,action:()=>mskSetOn(sel,ctx.inst,null,'remove mask')}])});
+  return {el:b,update}};
+// an empty mask for effect e: what is drawn next goes into it
+function mskNewOn(L,e){AppHistory.group('new mask',()=>{const from=stateOf(L),M=mskAdd(mskMake({parent:L.uid}));e.values.mask=M.uid;pushUndo(L,from,stateOf(L),'new mask')});afterLayerEdit()}
+function mskSingle(L,e){const M=mskOf(e);if(!M)return;AppHistory.group('copy mask',()=>{const from=stateOf(L),C=mskAdd(mskMake({...structuredClone(M),uid:undefined,name:undefined}));e.values.mask=C.uid;pushUndo(L,from,stateOf(L),'copy mask')});afterLayerEdit()}
+InlineName.kind('mask',{obj:mskGet,get:id=>mskGet(id)?.name??null,set:(id,v)=>{const M=mskGet(id);if(M)mskStep('rename mask',()=>{const N=mskSwap(M,{...M,name:v});vcMaskPick.set(N,vcMaskPick.get(M)||[])})}});
+const mskShapeAt=uid=>{for(const M of mskAll()){const e=M.effects.find(x=>x.uid===uid);if(e)return {M:mskActive()?.effects.some(x=>x.uid===uid)?mskActive():M,e}}return null};
+InlineName.kind('mskshape',{orig:uid=>{const a=mskShapeAt(uid);return a?lbl('enum.sh_form.'+a.e.values.sh_form):null},get:uid=>mskShapeAt(uid)?.e.name??null,set:(uid,v)=>{const a=mskShapeAt(uid);if(a)vcEdit(a.M,'rename shape',()=>{vcShape(a.M,uid).name=v})}});
+
+// ---------- in Properties: the field, this user's own values, then the shapes everybody shares ----------
+const mskP=id=>MASK_PARAMS.find(p=>p.id===id);
+function mskRows(e,box){box.append(paramRow(e,mskP('mask')));if(!mskOf(e))return;for(const id of ['mask_feather','mask_expand','mask_invert','mask_op'])box.append(paramRow(e,mskP(id)))}
+function mskBody(e,box){mskRows(e,box);const M=mskOf(e);if(M)mskShared(M,box)}
+function mskShared(M,box){const pick=vcPicked(M),es=vcShapes(M);
+  if(es.length){const list=el('div','msklist');
+    for(const e of es){const r=el('div','plrow'+(pick.includes(e.uid)?' sel':'')+(e.enabled?'':' off'));r.dataset.key=e.uid;const ic=el('span','plico');ic.innerHTML=vcIcon(e);const nm=el('span','plname'),t=el('span');t.textContent=fxName(e);InlineName.mark(t,'mskshape',e.uid);nm.append(t);
+      const mode=el('button','dd mskmode');mode.innerHTML=`<span></span>${ICON.chev}`;mode.firstChild.textContent=lbl('enum.sh_combine.'+e.values.sh_combine);mode.setAttribute('aria-label','Mode of '+fxName(e));
+      const stop=ev=>ev.stopPropagation();mode.addEventListener('pointerdown',stop);mode.addEventListener('mousedown',stop);
+      mode.addEventListener('click',ev=>{ev.stopPropagation();const q=mode.getBoundingClientRect(),v0=e.values.sh_combine,put=v=>{e.values.sh_combine=v;dirty=true};
+        openMenu(q.right-120,q.bottom+4,MSK_MODES.map(m=>({label:lbl('enum.sh_combine.'+m),checked:m===v0,hover:()=>put(m),action:()=>{put(v0);vcEdit(M,'mask mode',()=>{for(const x of vcSet(M,vcShape(M,e.uid)))x.values.sh_combine=m})}})),{values:true,onLeave:()=>put(v0),onClose:c=>{if(!c)put(v0)}})});
+      const eye=el('button','tl-pb pleye');eye.innerHTML=e.enabled?TL_EYE:TL_EYE_OFF;eye.dataset.tip=e.enabled?'Turn shape off':'Turn shape on';eye.setAttribute('aria-label',eye.dataset.tip);eye.addEventListener('pointerdown',stop);eye.addEventListener('mousedown',stop);
+      eye.addEventListener('click',ev=>{ev.stopPropagation();vcEdit(M,e.enabled?'turn off shape':'turn on shape',()=>{const x=vcShape(M,e.uid);x.enabled=!x.enabled})});r.append(ic,nm,mode,eye);
+      r.addEventListener('mousedown',ev=>{if(ev.button===0)ev.stopPropagation()});
+      r.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;fxFocus=true;const add=ev.ctrlKey||ev.metaKey,was=vcPicked(M);if(add){vcPick(M,was.includes(e.uid)?was.filter(u=>u!==e.uid):[...was,e.uid]);return}
+        const uids=was.includes(e.uid)?was:[e.uid];sortDrag(ev,{key:e.uid,moved:()=>uids,tap:()=>vcPick(M,[e.uid]),box:()=>document.querySelector('.pldet'),items:()=>[...document.querySelectorAll('.msklist .plrow')].map(n=>({key:n.dataset.key,els:[n]})),
+          drop:order=>vcEdit(M,'move shape',()=>{M.effects=sortApply(M.effects,x=>x.uid,order)})})});
+      r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();vcMenu(M,vcShape(M,e.uid),ev.clientX,ev.clientY)});list.append(r)}
+    box.append(list);const e=es.findLast(x=>pick.includes(x.uid));if(e)vcBody(M,e,box)}
+  box.append(el('div','rowgap'));const O=()=>mskGet(M.uid)||M;
+  box.append(makeRow('Mask parent','',[{p:{id:'mask_parent',type:'layer',default:null},label:'Mask parent',get:()=>O().parent,base:()=>null,begin(){},set(){},commit(){},change:v=>mskParent(O(),v),reset:()=>mskParent(O(),null)}]))}
+// feather of the picked points (Direct selection): shared by all users, their own Feather comes on top
+function mskPointRow(H,e,box){const on=()=>vcShapes(H).filter(x=>vcSelOf(H,x).size&&!x.values.sh_mods.length);if(!on().length)return;let from=null;
+  const get=()=>{const x=on()[0];if(!x)return 0;return vcBase(x.values).p[[...vcSelOf(H,x)][0]]?.[6]||0},set=v=>{for(const x of on()){const s=vcSelOf(H,x);vcToPath(H,x);const Q=x.values.sh_path;x.values.sh_path={c:Q.c,p:Q.p.map((q,i)=>s.has(i)?[...q.slice(0,6),Math.max(0,v)]:q)}}dirty=true;panelRefresh()};
+  const c={p:txaNum('point_feather','px',0,{min:0,snap:5}),label:'Point feather',get,base:()=>0,begin:()=>{from??=stateOf(H)},set,commit:()=>{if(!from)return;const f=from;from=null;pushUndo(H,f,stateOf(H),'point feather');panelRefresh();tlRender(true)},change:v=>{c.begin();set(v);c.commit()},reset:()=>c.change(0)};
+  box.append(makeRow('Point feather','',[c]))}
+LABELS['param.point_feather']='Point feather';
+// in the viewer: how far the points' feather reaches
+function mskOverlay(H,scr){for(const e of vcShapes(H)){if(!e.enabled||!mskFeathered(e.values)||e.values.sh_mods.length)continue;const cv2=[],g={beginPath(){this.p=[]},moveTo(x,y){this.p.push([x,y])},lineTo(x,y){this.p.push([x,y])},closePath(){},fill(){cv2.push(this.p)}};mskRings(g,vcSM(H,e),e.values.sh_path);
+    oc.beginPath();cv2[0].forEach((q,i)=>oc[i?'lineTo':'moveTo'](...scr(...q)));oc.closePath();oc.lineWidth=dpr;oc.strokeStyle=col.muted;oc.stroke()}}
+
+// ---------- the timeline: a mask's keys are rows of every effect that uses it, and can be edited in any of them ----------
+const mskKeyG=(M,g)=>'msk.'+M.uid+'.'+g;
+function mskKeyOwn(L,g){if(typeof g!=='string'||!g.startsWith('msk.'))return [L,g];const i=g.indexOf('.',4);return [mskGet(g.slice(4,i)),g.slice(i+1)]}
+{const f=ngKeyOwn;ngKeyOwn=(L,g)=>typeof g==='string'&&g.startsWith('msk.')?mskKeyOwn(L,g):f(L,g)}
+// the rows: every path, and what else is keyed
+function mskKeyRows(e){const M=mskFx(e)?mskOf(e):null;if(!M)return [];return vcShapes(M).flatMap(s=>effectRowKeys(s).filter(g=>g.endsWith('.sh_path')||M.keys&&M.keys[g]?.length).map(g=>{fxKReg(mskKeyG(M,g),KLABEL[g]);return mskKeyG(M,g)}))}
+function mskRowParts(g){const [M,k]=mskKeyOwn(null,g),s=M&&fxKInst(M,k);return s?[[fxName(s),['mskshape',s.uid]],[KLABEL[k]]]:[]}
+function mskRowMark(g){const [M]=mskKeyOwn(null,g),n=M?mskUsers(M).length:0;if(n<2)return null;const m=el('span','tl-ico tl-ng');m.innerHTML=cmdIcon('effect.mask');m.dataset.tip=M.name+', shared by '+n+' effects';return m}
+const mskKeyed=()=>mskAll().filter(M=>M.keys&&mskUsers(M).length);
+const mskRowsSig=()=>mskReady?JSON.stringify(mskAll().map(M=>[M.uid,M.keys,mskUsers(M).length,M.effects.map(e=>[e.uid,e.name,e.values.sh_form])])):'';
+
+// ---------- commands ----------
+const mskFree=()=>mskAll().filter(M=>!mskUsers(M).length);
+function mskLink(){const L=sel,[x,y]=lastPtr;mskMenu(x-110,y,220,null,uid=>{const from=stateOf(L),e=newInstance('mask');e.values.mask=uid;L.effects=[...L.effects,e];P.selected=e.uid;L.pick=[e.uid];L.view=e.uid;pushUndo(L,from,stateOf(L),'link mask');afterLayerEdit()},{none:false})}
+{const panels=['viewer','timeline','properties'];COMMANDS.push(
+  {id:'mask.new',name:'New mask',aliases:['mask','matte','cut','roto','add'],panels,run:()=>{const L=sel,b=boxOf(L);mskDraw(L,'rect',{sh_x:round1((b[0]+b[2])/2),sh_y:round1((b[1]+b[3])/2),sh_w:round1(b[2]-b[0]),sh_h:round1(b[3]-b[1])})}},
+  {id:'mask.gradient',name:'Gradient mask',aliases:['mask','gradient','fade','ramp','soft'],panels,run:()=>mskSource('gradient','gradient mask')},
+  {id:'mask.layer',name:'Mask from layer',aliases:['mask','matte','track matte','luma','alpha','brightness','layer'],panels,run:()=>mskSource('layer','mask from layer')},
+  {id:'mask.link',name:'Link existing mask',aliases:['mask','link','share','reuse','same'],panels,run:mskLink},
+  {id:'mask.follow',name:'Mask follows the layer',aliases:['mask','parent','unlink','attach','stick','free'],panels,checked:()=>{const M=mskActive();return !!M&&M.parent===sel.uid},run:()=>{const M=mskActive();if(M)mskParent(M,M.parent===sel.uid?null:sel.uid)}},
+  {id:'mask.purge',name:'Purge unused masks',aliases:['mask','delete','clean','remove','unused'],panels,run:()=>{const n=mskFree();if(n.length)mskStep(n.length>1?'purge masks':'purge mask',()=>{comp.masks=mskAll().filter(M=>!n.includes(M))})}})}

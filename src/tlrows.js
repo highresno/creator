@@ -12,7 +12,7 @@ function tlGroups(L){const out=[];
   const tf=L.audioOnly?['volume']:['blend','opacity',...KORDER.filter(g=>g!=='opacity'&&g!=='volume')]; // Blend mode + Opacity first in Transform (Magnus 2026-12-21)
   if(L.audio&&!L.audioOnly)out.push({id:'au',label:'Audio',vals:['volume']}); // Audio always first, right under the layer (Magnus 2026-12-22)
   out.push({id:'tf',label:L.audioOnly?'Audio':'Transform',vals:tf});
-  for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:[...effectRowKeys(e),...ngKeyRows(e)]});
+  for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:[...effectRowKeys(e),...ngKeyRows(e),...mskKeyRows(e)]});
   return out}
 var tlGroupOf=(L,g)=>tlGroups(L).find(G=>G.vals.includes(g));
 // the rows for a set, in fixed order: per group its header, then all its values (expanded) or the ones in the set
@@ -84,7 +84,7 @@ function tlSortBox(items){let v=0;const list=items(),r=names.getBoundingClientRe
     done(){if(v){tl.fit=false;tl.y0+=v/ry()}tlRender(true)}}}
 // the label of a value row: inside its group header only the value, alone "Effect · Value" for effect values
 // as parts, so every name in it can be renamed on its own: [text, [kind, id]]
-function tlRowParts(L,g,inG){if(g==='blend')return [[lbl('param.blend')]];/* the sound row is called Audio (Magnus 2026-12-22); its value is still Volume */if(g==='volume')return [[inG?'Volume':'Audio']];if(g.startsWith('ng.')){const r=ngKeyRow(g);return r?[[ngSpec(r.n).label],[KLABEL[g]]]:[]} // its mark says Nodes
+function tlRowParts(L,g,inG){if(g==='blend')return [[lbl('param.blend')]];/* the sound row is called Audio (Magnus 2026-12-22); its value is still Volume */if(g==='volume')return [[inG?'Volume':'Audio']];if(g.startsWith('msk.'))return mskRowParts(g);if(g.startsWith('ng.')){const r=ngKeyRow(g);return r?[[ngSpec(r.n).label],[KLABEL[g]]]:[]} // its mark says Nodes
   if(!g.startsWith('fx.'))return [[KLABEL[g]]];const e=fxKInst(L,g),k=fxKG(g),G=e&&e.effect==='effect_nodes'&&ngOf(e),inp=G&&G.inputs.find(x=>x.pid===k.pid);
   return [...(!inG&&e?[[fxName(e),['fx',e.uid]]]:[]),[KLABEL[g],inp&&['input',G.id+'/'+inp.id]]]}
 function tlNameParts(box,L,parts){if(L)parts=[[L.name,['layer',L.uid]],...parts];

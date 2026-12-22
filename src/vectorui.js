@@ -2,12 +2,12 @@
 // Works on a host H (a Vector layer or a mask), never on `sel`. Several picked shapes are changed together (Magnus 2026-12-22):
 // Position and Rotation by the same amount, every other value to the same value.
 const VC_MODS={trim:'Trim path',repeat:'Repeater',offset:'Offset path'},VC_BYSTEP=new Set(['sh_x','sh_y','sh_rot']);
-const vcIcon=e=>cmdIcon('tool.'+(e.values.sh_form==='path'?'pen':e.values.sh_form));
+const vcIcon=e=>cmdIcon({path:'tool.pen',gradient:'mask.gradient',layer:'mask.layer'}[e.values.sh_form]||'tool.'+e.values.sh_form);
 var fxIcon=e=>e.effect==='vshape'?vcIcon(e):cmdIcon('effect.'+e.effect);
 // one undo step on a host; the timeline and the panel follow
 function vcEdit(H,label,fn){if(!H)return;const from=stateOf(H);fn();pushUndo(H,from,stateOf(H),label);panelBuild();dirty=true;tlRender(true)}
 const vcSet=(H,e)=>{const u=vcPicked(H);return u.includes(e.uid)?vcShapes(H).filter(x=>u.includes(x.uid)):[e]}; // the shapes an edit of e reaches
-const vcKg=(H,e,pid)=>{const g=(H.mask?'mk.'+H.uid+'.':'')+'fx.'+e.uid+'.'+pid;fxKReg('fx.'+e.uid+'.'+pid,lbl('param.'+pid));fxKReg(g,lbl('param.'+pid));return g};
+const vcKg=(H,e,pid)=>{const g=(H.mask?'msk.'+H.uid+'.':'')+'fx.'+e.uid+'.'+pid;fxKReg('fx.'+e.uid+'.'+pid,lbl('param.'+pid));fxKReg(g,lbl('param.'+pid));return g};
 function vcCtx(H,e,p){const label=lbl('param.'+p.id),id=p.id;let from=null;
   const put=(x,v)=>{if(VC_BYSTEP.has(id))x.values[id]=+(x.values[id]+v-e.values[id]).toFixed(4);else x.values[id]=v&&typeof v==='object'?JSON.parse(JSON.stringify(v)):v},
     link=id==='sh_sx'?'sh_sy':id==='sh_sy'?'sh_sx':null;
@@ -16,21 +16,22 @@ function vcCtx(H,e,p){const label=lbl('param.'+p.id),id=p.id;let from=null;
     commit=()=>{if(!from)return;const f0=from;from=null;pushUndo(H,f0,stateOf(H),label);if(VC_KEPT.includes(id)&&!H.mask)vcKeep(id,e.values[id]);panelRefresh();tlRender(true)},begin=()=>{if(!from)from=stateOf(H)};
   const c={p,label,get:()=>e.values[id]??p.default,base:()=>p.default,set,begin,commit,change:v=>{begin();set(v);commit()},reset:()=>c.change(JSON.parse(JSON.stringify(p.default)))};
   if(!H.mask)c.inst=e; // a driver or an expression needs a layer
-  if(id==='sh_form'){c.set=v=>{if(v!=='path')e.values.sh_form=v;dirty=true};c.base=c.get; // hovering the list shows it; picking it moves the size along
+  if(id==='sh_form'){c.set=v=>{if(v!=='path'&&!VC_SRC.includes(v))e.values.sh_form=v;dirty=true};c.base=c.get; // hovering the list shows it; picking it moves the size along
     c.change=v=>vcEdit(H,'shape type',()=>{for(const x of vcSet(H,e))vcForm(H,x,v)})}
   return c}
 function vcForm(H,e,form){const v=e.values;if(form===v.sh_form)return;if(form==='path')return vcToPath(H,e);
   if(v.sh_form==='path'){const b=vpBox(vpFlat(v.sh_path,1).l);if(b){const m=lyApply(vcMat(v),(b[0]+b[2])/2,(b[1]+b[3])/2);v.sh_w=round1(b[2]-b[0]);v.sh_h=round1(b[3]-b[1]);v.sh_x=m[0];v.sh_y=m[1]}if(H.keys)delete H.keys['fx.'+e.uid+'.sh_path'];if(H.keys&&!Object.keys(H.keys).length)H.keys=null}
   v.sh_form=form}
 function vcBody(H,e,box){const ps=()=>vcParams(e),all=EFFECTS.vshape.params,P2=id=>all.find(p=>p.id===id),on=new Set(ps().map(p=>p.id)),v=e.values;
-  const row=(label,...ids)=>{if(!ids.some(i=>on.has(i)))return;const cs=ids.map(i=>vcCtx(H,e,H.mask&&i==='sh_combine'?{...P2(i),default:'add',options:['add','subtract','intersect','exclude']}:P2(i))),kgs=ids.map(i=>['number','color'].includes(P2(i).type)?vcKg(H,e,i):null);
+  const row=(label,...ids)=>{if(!ids.some(i=>on.has(i)))return;const cs=ids.map(i=>vcCtx(H,e,H.mask&&i==='sh_combine'?{...P2(i),default:'add',options:MSK_MODES}:!H.mask&&i==='sh_form'?{...P2(i),options:VC_FORMS}:P2(i))),kgs=ids.map(i=>['number','color'].includes(P2(i).type)?vcKg(H,e,i):null);
     const link=ids[0]==='sh_sx'?['sh_link','width and height',vcLinkOf(H,e)]:undefined;
     box.append(makeRow(label,'',cs,{...(kgs[0]?{kgs}:{}),link}))},gap=()=>box.append(el('div','rowgap'));
   const one=(...ids)=>ids.forEach(i=>row(lbl('param.'+i),i));
-  one('sh_form');row('Size','sh_w','sh_h');one('sh_sides','sh_inner','sh_round','sh_combine');
-  if(H.mask&&typeof mkPointRow==='function')mkPointRow(H,e,box);
+  one('sh_form','sh_layer','sh_use','sh_gtype');row('Size','sh_w','sh_h');one('sh_sides','sh_inner','sh_round');if(!H.mask)one('sh_combine'); // in a mask the mode stands in its list (maskui.js)
+  if(H.mask)mskPointRow(H,e,box);
   if(!H.mask&&vcTone(v)){gap();one('sh_fill','sh_color','sh_ramp','sh_fill_op');gap();one('sh_stroke','sh_scolor','sh_sramp','sh_width','sh_pos','sh_join','sh_cap');row('Dash and gap','sh_dash','sh_gap');one('sh_doff');
-    if(on.has('sh_gx0')){gap();row('Gradient start','sh_gx0','sh_gy0');row('Gradient end','sh_gx1','sh_gy1')}}
+  }
+  if(on.has('sh_gx0')){gap();row('Gradient start','sh_gx0','sh_gy0');row('Gradient end','sh_gx1','sh_gy1')}
   gap();row('Position','sh_x','sh_y');row('Scale','sh_sx','sh_sy');one('sh_rot','sh_op');
   for(const m of ['offset','trim','repeat']){if(!vcHas(v,m))continue;const h=el('div','subhead',VC_MODS[m]);h.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[{label:'Remove '+VC_MODS[m].toLowerCase(),danger:true,action:()=>vcMod(m,H,[e.uid],false)}])});box.append(h);
     if(m==='offset')one('sh_off','sh_ojoin');else if(m==='trim')one('sh_t0','sh_t1','sh_toff');else{one('sh_n');row('Copy offset','sh_rx','sh_ry');one('sh_rrot','sh_rs','sh_rop')}}
@@ -52,7 +53,7 @@ function vcShift(H,uid,d){const es=vcShapes(H),i=es.findIndex(e=>e.uid===uid),o=
 const vcPaths=(H,uids)=>vcShapes(H).filter(e=>uids.includes(e.uid)&&e.values.sh_form==='path');
 function vcMenu(H,e,x,y){if(!vcPicked(H).includes(e.uid))vcPick(H,[e.uid]);const u=vcPicked(H),es=vcShapes(H),i=es.indexOf(vcShape(H,e.uid)),one=u.length===1;
   openMenu(x,y,[{cmd:'shape.trim'},{cmd:'shape.repeat'},{cmd:'shape.offset'},'sep',{cmd:'shape.to_path'},{cmd:'shape.close'},{cmd:'shape.reverse'},'sep',
-    {label:'Rename…',disabled:!one||!!H.mask&&!document.querySelector('.mklist'),action:()=>InlineName.open(H.mask?'mkshape':'fx',e.uid,{within:'#props'})},{label:'Duplicate',action:()=>vcDuplicate(H,u)},
+    {label:'Rename…',disabled:!one||!!H.mask&&!document.querySelector('.msklist'),action:()=>InlineName.open(H.mask?'mskshape':'fx',e.uid,{within:'#props'})},{label:'Duplicate',action:()=>vcDuplicate(H,u)},
     {label:'Move up',disabled:!one||i<=0,action:()=>vcShift(H,e.uid,-1)},{label:'Move down',disabled:!one||i===es.length-1,action:()=>vcShift(H,e.uid,1)},'sep',{label:'Delete',kbd:'X',danger:true,action:()=>vcDelete(H,u)}])}
 
 COMMANDS.push(

@@ -146,7 +146,7 @@ function tlFitVals(fresh){let n=fresh?0:tlValCh;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text'||L.kind==='Paint')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[5],d[6],xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
-function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);const tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
+function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);if(g.startsWith('msk.'))return tlValFields(...kOwn(L,g));const tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
   const ctxs=[];let from=null;
   const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
   for(const [get,set,schema] of tlValDefs(L,g)){
@@ -251,7 +251,7 @@ function tlDeleteKeys(){if(!tlKsel.size)return false;const by=new Map();
   const list=[];for(const [L,ks] of by){const from=stateOf(L);for(const [g,f] of ks)for(const gg of (g?[g]:Object.keys(L.keys||{})))delKey(L,gg,f);list.push({L,from,to:stateOf(L)})}
   tlKsel.clear();if(list.length)pushMulti(list,'delete keyframes');evalAll();tlRender(true);return true}
 const kid=(L,g,f)=>{[L,g]=kOwn(L,g);return L.uid+'~'+(g||'')+'~'+f};
-const kidL=u=>u.startsWith('ng:')?ngKeyHolder(u.slice(3)):layers.find(x=>x.uid===u); // whose key it is: a layer's or a graph's
+const kidL=u=>u.startsWith('ng:')?ngKeyHolder(u.slice(3)):u.startsWith('mask')?mskGet(u):layers.find(x=>x.uid===u); // whose key it is: a layer's or a graph's
 let tlSig='',tlBoxEl=null;
 function place(e,top,h){e.style.top=wy2px(top)+'px';e.style.height=(h*ry())+'px'}
 function tlRender(force){
@@ -260,7 +260,7 @@ function tlRender(force){
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
   rangeOk();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
-  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):'')),JSON.stringify(NG.map(g=>g.nodes.map(n=>n.keys)))].join('|');
+  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),mskRowsSig(),JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):'')),JSON.stringify(NG.map(g=>g.nodes.map(n=>n.keys)))].join('|');
   if(srOn)return; // a list is being sorted: its rows must stay
   if(force||sig!==tlSig){tlSig=sig;
     tlHost.style.setProperty('--tl-z',ry());
