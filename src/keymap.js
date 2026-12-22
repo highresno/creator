@@ -75,7 +75,7 @@ var KEYMAP=[
   {verb:'Cut',k:'Ctrl+X',code:'KeyX',mods:'Ctrl+',cmd:'nodes.cut',name:'Cut nodes',run:{nodes:()=>ngCut()},do:{nodes:'Cut selected nodes, the chain is joined'}},
   {verb:'Paste',k:'Ctrl+V',code:'KeyV',mods:'Ctrl+',cmd:'nodes.paste',name:'Paste nodes',run:{nodes:()=>ngPaste()},do:{nodes:'Paste nodes at the pointer'}},
   {verb:'Maximize',k:'Tab',code:'Tab',run:{nodes:ngTab},do:{viewer:'Maximize panel / back',timeline:'Maximize panel / back',properties:'Maximize panel / back',nodes:'Enter or leave group, otherwise maximize',media:'Maximize panel / back'}},
-  {verb:'Side panels',k:'N',code:'KeyN',run:{properties:togglePropertiesList,nodes:toggleNodeInputs},do:{viewer:'Clean view',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
+  {verb:'Side panels',k:'N',code:'KeyN',run:{properties:togglePropertiesList,nodes:toggleNodeInputs,timeline:e=>{if(!opBusy(e))tgToggle()}},do:{viewer:'Clean view',timeline:'Show / hide layer groups',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
   ...Array.from({length:9},(_,i)=>({verb:'Comp tab',k:'Alt+'+(i+1),code:'Digit'+(i+1),mods:'Alt+',run:{'*':()=>compTabGo(i)},row:'Alt+1–9',more:i>0,do:{'*':'Go to that comp tab'}})), // Magnus 2026-12-22 (the browser owns Ctrl+1..9)
   {verb:'Tool',k:'V',code:'KeyV',mods:'',run:{viewer:toolSelect,timeline:toolSelect,properties:toolSelect,nodes:toolSelect},do:{viewer:'Selection',timeline:'Selection',properties:'Selection',nodes:'Selection'}}, // everywhere (Magnus 2026-12-23, was A)
   {verb:'Tools',k:'Q',code:'KeyQ',mods:'',cmd:'tool.menu',name:'Tool menu',run:{viewer:e=>viewPie({x:lastPtr[0],y:lastPtr[1]},e&&e.code),timeline:e=>tlPie({x:lastPtr[0],y:lastPtr[1]},e&&e.code)},do:{viewer:'Tool menu: hold, point, let go',timeline:'Tool menu: hold, point, let go'}},
@@ -104,7 +104,7 @@ var KEYMAP=[
   {verb:'Rotate',k:'R',do:{viewer:'Rotate selected layers'}},
   {verb:'Reset',k:'Alt+G',do:{viewer:'Reset position'}},{verb:'Reset',k:'Alt+S',do:{viewer:'Reset scale'}},{verb:'Reset',k:'Alt+R',do:{viewer:'Reset rotation'}},
   {verb:'Reset value',k:'Backspace',do:{viewer:'Reset the comp name under the pointer',timeline:'Reset the value or name under the pointer',properties:'Reset the value or name under the pointer',nodes:'Reset the value or name under the pointer',media:'Reset the name under the pointer'}},
-  {verb:'Delete',k:'X Delete',do:{viewer:'Delete selected layers',timeline:'Delete selected markers, else keys, else clips',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected bins or media'}},
+  {verb:'Delete',k:'X Delete',do:{viewer:'Delete selected layers',timeline:'Delete selected markers, else keys, else clips · over the groups: the group',properties:'Delete selected effect',nodes:'Delete selected nodes',media:'Delete selected bins or media'}},
   {verb:'Mute',k:'M',code:'KeyM',mods:'',own:true,cmd:'km.mute',name:'Mute selected',
     do:{viewer:'Mute selected layers',timeline:'Mute selected clips',properties:'Turn selected effects off / on',nodes:'Mute selected nodes'},
     run:{viewer:kmMuteLayers,timeline:kmMuteLayers,properties:kmMuteFx,nodes:kmMuteNodes}},
@@ -122,7 +122,7 @@ var KEYMAP=[
   {verb:'Marker',k:'Shift+M',code:'KeyM',mods:'Shift+',own:true,cmd:'km.marker',name:'Add marker',
     do:{viewer:'Marker at the playhead (on selected clips, else the comp)',timeline:'Marker at the playhead (over the ruler: comp; else selected clips, else comp)'},run:{viewer:()=>mkAdd(),timeline:()=>mkAdd()}},
   {verb:'Keyframe',k:'I',do:{viewer:'Key menu for the selected layer',timeline:'Key the value under the pointer',properties:'Key the value under the pointer'}},
-  {verb:'Rename',k:'F2',do:{viewer:'Rename the selected layer',timeline:'Rename the selected marker, else the layer',properties:'Rename the selected layer'}},
+  {verb:'Rename',k:'F2',do:{viewer:'Rename the selected layer',timeline:'Rename the selected marker, else the layer · over the groups: the group',properties:'Rename the selected layer'}},
   {verb:'Deselect',k:'Esc',do:{'*':'Cancel / deselect'}},
   {verb:'Time',k:'←',code:'ArrowLeft',mods:'',any:true,rep:true,cmd:'time.prev_frame',name:'Previous frame',run:{timeline:()=>tlGo(T-1)},do:{timeline:'One frame back'}},
   {verb:'Time',k:'→',code:'ArrowRight',mods:'',any:true,rep:true,cmd:'time.next_frame',name:'Next frame',run:{timeline:()=>tlGo(T+1)},do:{timeline:'One frame forward'}},
@@ -138,7 +138,7 @@ var KEYMAP=[
   {verb:'Rulers',k:'Ctrl+R',do:{viewer:'Rulers'}},
 ];
 // mouse (approved, shown under the keys in Settings)
-var KM_MOUSE=[['Ctrl+Shift+click','Nodes: show the node in the viewer (again = its next output, then off)'],['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways · Media: thumbnail size, smallest = list'],['Shift+wheel','Media: sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click a comp layer','Go into the comp'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Shift+click','Value search in the timeline: pick and keep the list open'],['Right-click during an operation','Cancel it']];
+var KM_MOUSE=[['Ctrl+Shift+click','Nodes: show the node in the viewer (again = its next output, then off)'],['Ctrl+click','Layer groups: add the group to the solo'],['Wheel','Zoom'],['Ctrl+right drag','Nodes: cut links'],['Shift+right drag','Nodes: reroute points on the links it crosses'],['Middle drag','Pan'],['Alt+wheel','Move in time'],['Ctrl+wheel','Pan sideways · Media: thumbnail size, smallest = list'],['Shift+wheel','Media: sideways'],['Alt+drag','Viewer: move anchor · Timeline: duplicate'],['Double-click a comp layer','Go into the comp'],['Double-click marker','Go to it (on its name: rename)'],['Drag marker end','Marker length'],['Shift+click','Value search in the timeline: pick and keep the list open'],['Right-click during an operation','Cancel it']];
 var kmParts=s=>s.split('+').flatMap(x=>/^Num /.test(x)?[x]:x.split(' ')).filter(Boolean);
 var kmDo=(k,p)=>k.do[p]||k.do['*']||'';
 // ---------- the one dispatcher, first in line (registered at the top of the canvas script) ----------
@@ -153,6 +153,7 @@ function kmDown(e){if(!KEYMAP||ngDragging)return;if(sortKey(e))return; // a row 
   // one key per action (Magnus): F frames, Tab maximizes; Num . and Alt+Space do nothing, and Home only in the timeline (Go to Start). The ONE exception: X and Delete both delete (Magnus 2026-12-21, both are muscle memory).
   if((!mods&&(e.code==='Home'&&kmPanelAt(lastPtr[0],lastPtr[1])!=='timeline'||e.code==='NumpadDecimal'))||(mods==='Alt+'&&e.code==='Space')){e.preventDefault();e.stopImmediatePropagation();return}
   if(!mods&&e.code==='Backspace'&&!opBusy(e)&&InlineName.resetAt(lastPtr[0],lastPtr[1])){e.preventDefault();e.stopImmediatePropagation();return} // over a renamed thing's name (rename.js)
+  if(typeof tgKeyDown==='function'&&tgKeyDown(e,mods)){e.stopImmediatePropagation();return} // layergroups.js: X / F2 on the group last clicked
   const panel=kmPanelAt(lastPtr[0],lastPtr[1]);
   if(typeof mkKeyDown==='function'&&mkKeyDown(e,mods,panel)){e.stopImmediatePropagation();return} // markers.js: G / X / F2 on selected markers
   if(typeof ViewTools==='object'&&ViewTools.key(e,panel)){e.stopImmediatePropagation();return} // the viewer's active tool (tools.js)

@@ -49,8 +49,14 @@ function tlAtHead(){const at=layers.filter(L=>tlFree(L)&&L.in<=T&&T<L.out),tr=tl
 function tlPick(list){list=list.filter(Boolean);if(!list.length)return;tlKsel.clear();selList(list);panelBuild();dirty=true;tlRender(true)}
 
 // ---------- copy, cut, paste: whole clips with keys and effects, also into another comp ----------
-var tlClip=null; // the clips as they were when copied
-function tlCopy(){const ls=tlPicked();if(!ls.length)return false;tlClip=ls.map(L=>({...structuredClone(projLayer(L)),src:L.src,video:L.video}));return true}
+var tlClip=null,tlClipMasks=[]; // the clips as they were when copied, and the masks they use
+function tlCopy(){const ls=tlPicked();if(!ls.length)return false;tlClip=ls.map(L=>({...structuredClone(projLayer(L)),src:L.src,video:L.video}));
+  const used=new Set(ls.flatMap(L=>(L.effects||[]).map(e=>e.values.mask).filter(Boolean)));
+  tlClipMasks=mskAll().filter(M=>used.has(M.uid)).map(M=>{const N=structuredClone(M);if(N.parent&&!ls.some(L=>L.uid===N.parent)){lySetParent(N,null);N.parent=null}return N});return true}
+// a mask that is not here any more (another comp, or its layer was cut) comes along with the clips; layerClone copies the others
+function tlPasteMasks(made,uids){for(const S of tlClipMasks){const here=mskGet(S.uid);if(here&&(!uids.has(S.parent)||here.parent===S.parent))continue;
+  const es=made.flatMap(N=>N.effects||[]).filter(e=>e.values.mask===S.uid);if(!es.length)continue;
+  const C=mskAdd(mskMake({...structuredClone(S),uid:undefined,name:undefined}));C.parent=uids.get(S.parent)||null;for(const e of es)e.values.mask=C.uid}}
 function tlCutClips(){const ls=tlPicked();if(!tlCopy())return;selList(ls);layersDelete()}
 var tlPasteOk=()=>(tlClip||[]).filter(c=>ncFits({kind:c.kind==='Comp'?'comp':'',comp:c.comp})); // a comp never goes into itself
 function tlPaste(){const list=tlPasteOk();if(!list.length)return;AppHistory.group('paste clips',()=>{
@@ -59,4 +65,4 @@ function tlPaste(){const list=tlPasteOk();if(!list.length)return;AppHistory.grou
   const made=list.map(c=>{const N=layerClone(c);uids.set(c.uid,N.uid);tlShift(N,d);N.track=c.track+up;return N});
   const owner=u=>uids.get(u)||(lyByUid(u)?u:null); // links between the copies stay between the copies; one to a layer that is not here goes
   for(const N of made){if(N.parent){N.parent=owner(N.parent);if(!N.parent)delete N.parent}if(N.drv)for(const k in N.drv){const u=owner(N.drv[k].u);if(u)N.drv[k].u=u;else delete N.drv[k]}}
-  layers.push(...made);tlSort();tlKsel.clear();selList(made);pushStruct(before,sb,[],'paste clips')});afterLayerEdit()}
+  tlPasteMasks(made,uids);layers.push(...made);tlSort();tlKsel.clear();selList(made);pushStruct(before,sb,[],'paste clips')});afterLayerEdit()}

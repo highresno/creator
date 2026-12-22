@@ -1,0 +1,4 @@
+/* Masks: the shapes of a mask, in Properties under the mask's own values. Rows are .plrow (propslist.css) */
+.msklist{border-top:var(--hairline) solid var(--border);border-bottom:var(--hairline) solid var(--border)}
+.msklist .mskmode{margin-left:auto;flex:none;width:auto}
+.msklist .plrow:not(:hover):not(.off) .pleye{display:none} /* the name gets the room */
