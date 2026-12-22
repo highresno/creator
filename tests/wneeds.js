@@ -20,7 +20,7 @@ const SCENES={ // panel under the pointer, how to get there, only = just the com
   nograph:['nodes',"compNew();CreateShowEditor('nodes')",1],
   graph:['nodes',SOLID+GRAPH,1],
   io:['nodes',SOLID+GRAPH+"ngSel=new Set(ngTarget().g.nodes.map(n=>n.id));ngDraw(true)",1],
-  node:['nodes',SOLID+GRAPH+"ngEdit('add',g=>{const n=ngNewNode(g,'gaussian_blur',320,0);n.inp.in=g.nodes[0].id;ngSel=new Set([n.id])});ngCopy()",1],
+  node:['nodes',SOLID+GRAPH+"ngEdit('add',g=>{const n=ngNewNode(g,'gaussian_blur',320,0);n.inp.in=g.nodes[0].id;ngSel=new Set([ngNewNode(g,'math',320,200).id]);ngCopy();ngSel=new Set([n.id])})",1],
   nodes:['nodes',SOLID+GRAPH+"ngEdit('add',g=>{const a=ngNewNode(g,'gaussian_blur',320,0),b=ngNewNode(g,'math',320,200),c=ngNewNode(g,'gaussian_blur',620,0);a.inp.in=g.nodes[0].id;ngSel=new Set([a.id,c.id])})",1],
   group:['nodes',SOLID+GRAPH+"ngEdit('add',g=>{const a=ngNewNode(g,'gaussian_blur',320,0);a.inp.in=g.nodes[0].id;ngSel=new Set([a.id])});ngMakeGroup();ngLeave()",1],
 };
@@ -32,7 +32,7 @@ const MAYBE=/^(nodes\.(arrange|link_picked|select_linked|select_all|open_panel)|
 const SIG=`(()=>{const q=document.body.cloneNode(true);for(const x of q.querySelectorAll('#toast,#vtoast,#tip,script,style,canvas,video'))x.remove();
   const mb=document.getElementById('mediaHost');
   return JSON.stringify([__h.state(),q.innerHTML.replace(/ (style|data-mk)="[^"]*"/g,''),mb&&mb.shadowRoot.querySelector('#mb').className,JSON.stringify({...localStorage}),T,!!playing,JSON.stringify(cam),JSON.stringify(tl),
-    [...selSet].map(L=>L.uid),sel&&sel.uid,[...ngSel],[...mkSel],!!ngClip,JSON.stringify(drvClip),ngPin,JSON.stringify(S),!!tlG,!!mv,txToolOn,window.__calls,JSON.stringify(anim)])})()`;
+    [...selSet].map(L=>L.uid),sel&&sel.uid,[...ngSel],[...mkSel],[...kmFxSolo],[...kmNgSolo],tlSolo&&[...tlSolo].map(L=>L.uid),JSON.stringify(ngClip),JSON.stringify(drvClip),ngPin,JSON.stringify(S),!!tlG,!!mv,txToolOn,window.__calls,JSON.stringify(anim)])})()`;
 const PAGES=4; // pages at work at the same time; each command that changed something gets a fresh page
 (async()=>{
   const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),want=process.argv.slice(2);let bad=0,ran=0;
@@ -43,7 +43,7 @@ const PAGES=4; // pages at work at the same time; each command that changed some
     await pg.goto('http://localhost:8766/test.html');await pg.waitForFunction(()=>window.__ng&&window.CreateMedia&&CreateMedia.list);
     const ev=s=>pg.evaluate(s=>__ng.ev(s),s);
     await pg.evaluate(()=>{window.__calls=0;const c=()=>{window.__calls++};window.confirm=()=>{c();return false};HTMLInputElement.prototype.click=c});
-    await ev('(()=>{'+setup+'})()');await sl(350);const r=await pg.locator(HOST[panel]).boundingBox();
+    await ev('(()=>{'+setup+'})()');if(panel==='nodes')await ev('void(ngTarget()&&ngDraw(true))');await sl(350);const r=await pg.locator(HOST[panel]).boundingBox();
     const f=name==='props'&&await ev("(()=>{const r=[...document.querySelectorAll('#propsHost .prow')].find(r=>r._ctx&&r._ctx.addr&&r._ctx.addr.k.endsWith('.radius')).querySelector('.num,input').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()");
     await pg.mouse.move(5,5);await pg.mouse.move(...(f||[r.x+r.width*.6,r.y+r.height*.7]));await sl(80);await ev('kmSearchOpen()');await ev('kmSearchClose()');
     for(let last='',same=0,i=0;same<3&&i<60;i++){await sl(60);const now=await ev(SIG);same=now===last?same+1:0;last=now} // the page is at rest before anything is measured

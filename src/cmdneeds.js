@@ -60,7 +60,7 @@ var NEEDS={
   toInsert:()=>ngPicked(ndGraph()).filter(n=>!['in','out','inputs'].includes(n.type)).length>1||'Only the group is selected',
   nodeNot:types=>ndNodes(n=>!types.split(',').includes(n.type))||ndNoNode(),
   nodeOff:()=>ndNodes(n=>n.type!=='out'&&!(n.type==='in'&&!n.onlyInput))||ndNoNode(),
-  nodeShow:()=>!!ngShown||(ndGraph()&&ngPicked(ndGraph()).length===1?ndNodes(n=>!['out','frame'].includes(n.type)):false)||ndNoNode(),
+  nodeShow:()=>!!ngShown||(ndGraph()&&ngPicked(ndGraph()).length>1?'Several nodes selected':ndNodes(n=>!['out','frame'].includes(n.type))||ndNoNode()),
   nodeGroup:()=>ndNodes(n=>n.group)||(ndGraph()?'No group selected':'No Effect Nodes'),
   groupName:()=>!!ndGraph()&&(!!ndGraph().outputs||ngPicked(ndGraph()).length===1&&ndNodes(n=>n.group))||(ndGraph()?'No group selected':'No Effect Nodes'),
   inGroup:()=>!!ndGraph()?.outputs&&ngGroupUsers(ndGraph()).length>0||'Not in a group',
@@ -104,7 +104,7 @@ var CMD_NEEDS={
   'layer.parent':'parentable','layer.clear_parent':'parented','layer.remove_all_effects':'effects','effect_name.rename':'effectNamed',
   'layer.solo':{properties:'effect',nodes:'node','*':'soloLayer'},'km.solo_end':'anySolo',
   'km.mute':{properties:'effectNotText',nodes:'nodeNot:in,out','*':'layer'},'km.show_keyed':'rows','km.marker':'comp',
-  'km.duplicate_move':{nodes:'nodeNot:in,out','*':'timeline layer'},
+  'km.duplicate_move':{nodes:'nodeNot:out','*':'timeline layer'},
   'key.position':'picture unkeyed:position','key.scale':'picture unkeyed:scale','key.rotation':'picture unkeyed:rotation','key.opacity':'picture unkeyed:opacity',
   'key.clear':'keyed','key.clear_position':'keyed:position','key.clear_scale':'keyed:scale','key.clear_rotation':'keyed:rotation','key.clear_opacity':'keyed:opacity','key.clear_anchor':'keyed:anchor',
   'key.scale_selected':'timeline keys','key.delete_selected':'keys',
@@ -122,7 +122,7 @@ var CMD_NEEDS={
   'nodes.show':'nodeShow','nodes.pull_out':'nodeNot:in,out,frame','nodes.link_picked':'nodes2','nodes.select_linked':'node','nodes.group':'nodeNot:in,out,inputs',
   'nodes.ungroup':'nodeGroup','nodes.rename_group':'groupName','nodes.insert_group':'nodeGroup toInsert','nodes.separate':'inGroup nodeNot:in,out,inputs',
   'nodes.fold':'nodeNot:frame,reroute','nodes.hide_unused':'nodeNot:frame,reroute,out','nodes.swap':'nodeNot:in,out,inputs,frame,reroute',
-  'nodes.copy':'nodeNot:in,out','nodes.cut':'nodeNot:in,out','nodes.paste':'graph nodesCopied',
+  'nodes.copy':'nodeNot:out','nodes.cut':'nodeNot:out','nodes.paste':'graph nodesCopied',
 };
 // the line for an id: its own, else the longest prefix ('guide._' = every id under guide.)
 function kmNeedOf(id){if(Object.hasOwn(CMD_NEEDS,id))return CMD_NEEDS[id];let best=null,n=0;
