@@ -21,6 +21,12 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Ctrl+Z in a text field undoes the typing there. A search field gets `data-app-undo`, which passes the key on to the app.
 - Test: `tests/wundo.js` (`mix`, `comps`, `nodes`, `text`, `media`). Add the new action to it.
 
+## Media search and smart bins (rule for every agent, Magnus 2026-12-22)
+- One rule `{q, chips}` for the search field and for smart bins (`ruleTest`). What the field shows is exactly what a smart bin saves; a picked smart bin loads its rule into the field.
+- Typed text is ALWAYS a text search. An exact filter is a chip `{k, v}` (`.c-chip`), made only by picking a suggestion or a type. New filter = a line in `FIELD`, `CHIP_TEST` and `allChips`.
+- Chips of the same field = or, different fields = and. Edits with a smart bin picked are a trial until the save button (`saveSmart`); Esc puts the rule back.
+- Typed words are marked in every cell that shows them (`hl`). Test: `tests/wsmartrule.js`.
+
 ## Shortcuts: one system for every panel (rule for every agent)
 
 `src/keymap.js` holds `KEYMAP`, the one list of every key, and the dispatcher every key goes through first. Settings > Keys is generated from it.
