@@ -88,17 +88,26 @@ function ngKey(effect){
   const solo=[...kmNgSolo].filter(key=>key.startsWith(graph.id+':'));
   return [nodes,graph.inputs,ngLayerSig(effect,graph),solo];
 }
-// a new Effect Nodes gets a new graph (Input → Output) the first time it is added (Magnus: or pick one in the dropdown)
-function ngAttach(inst){if(inst.effect==='effect_nodes'&&!ngById(inst.values.graph)){const g=ngNew();inst.values.graph=g.id}}
+// Only root graphs can be assigned to a clip. A project with just nested
+// groups still needs its first root. Later effects wait for an explicit choice.
+function ngIsRoot(g){return !g.outputs}
+function ngAttach(inst){
+  if(inst.effect!=='effect_nodes'||ngOf(inst)||NG.some(ngIsRoot))return;
+  inst.values.graph=ngNew().id;
+}
 // ---------- the graph picker: ONE component, in Properties and at the top of the Nodes panel (Magnus) ----------
 // o: {g:()=>graph, pick(g), users:()=>count, single() (click the count), pin() (Nodes panel only)}
 function ngPickerEl(o){const row=el('div','ngpick'),g=o.g();
+  const choose=!g&&NG.some(ngIsRoot);
   const b=el('button','ngsel'+(g?'':' ng-empty'));b.innerHTML=`<span class="ngn"></span>${ICON.chev}`;{const s=b.querySelector('.ngn');s.textContent=g?g.name:'None';if(g)InlineName.mark(s,'graph',g.id)}b.dataset.tip='Effect Nodes';b.setAttribute('aria-label','Effect Nodes');
   b.addEventListener('mousedown',ev=>ev.stopPropagation());b.addEventListener('click',ev=>{ev.stopPropagation();const r=b.getBoundingClientRect();ngDrop(o,r.left,r.bottom+4,r.width)});
   if(g){
     const name=b.querySelector('.ngn');
     name.addEventListener('click',ev=>{ev.stopPropagation();InlineName.open('graph',g.id,{at:[ev.clientX,ev.clientY]})});
     name.title='Rename · use the arrow to switch graphs';
+  }else if(choose){
+    b.querySelector('.ngn').textContent='Select Effect Nodes';
+    b.setAttribute('aria-label','Select Effect Nodes');
   }else{
     b.querySelector('.ngn').textContent='+  New';
     b.querySelector('.ngn').onclick=e=>{e.stopPropagation();o.newG?o.newG():o.pick(ngNew())};
@@ -107,7 +116,7 @@ function ngPickerEl(o){const row=el('div','ngpick'),g=o.g();
   const n=g&&o.users?o.users():0;if(n>1){const u=el('button','ngusers');u.textContent=n;u.dataset.tip='Users: make a copy only for this layer';u.setAttribute('aria-label','Make single user');
     u.addEventListener('mousedown',ev=>ev.stopPropagation());u.addEventListener('click',ev=>{ev.stopPropagation();o.single()});row.append(u)}
   const ib=(cmd,tip,fn,on)=>{const x=el('button','ngib'+(on?' on':''),cmdIcon(cmd)||'');x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.addEventListener('mousedown',ev=>ev.stopPropagation());x.addEventListener('click',ev=>{ev.stopPropagation();fn()});row.append(x)};
-  if(g)ib('nodes.new_graph','New Effect Nodes',()=>o.newG?o.newG():o.pick(ngNew()));
+  if(g||choose)ib('nodes.new_graph','New Effect Nodes',()=>o.newG?o.newG():o.pick(ngNew()));
   if(g)ib('nodes.duplicate_graph','Duplicate Effect Nodes',()=>o.pick(ngClone(g)));
   if(o.pin)ib('nodes.pin',ngPin?'Unpin':'Pin these Effect Nodes',o.pin,!!ngPin);
   return row}
@@ -121,7 +130,7 @@ InlineName.kind('frame',{orig:()=>'Frame',get:id=>{const {x}=ngNamed(id,'nodes')
 function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effect Nodes',()=>{e.values.graph=g.id},true);ngShow()},
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it
-function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',q=>NG.filter(g=>!g.outputs&&(!q||g.name.toLowerCase().includes(q))).map(g=>{const n=ngUsers(g);
+function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',q=>NG.filter(g=>ngIsRoot(g)&&(!q||g.name.toLowerCase().includes(q))).map(g=>{const n=ngUsers(g);
   return {label:g.name+(n?'  ·  '+n:''),cur:cur===g,act:()=>o.pick(g),del:()=>ngDeleteGraph(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Delete Effect Nodes',action:()=>ngDeleteGraph(g)}])}}))}
 function ngDeleteGraph(g){
   if(!g||!NG.includes(g))return false;
@@ -173,9 +182,14 @@ document.getElementById('hold').append(ngHost); // CreateEditors.nodes is set wh
 var ngView=ngHost.querySelector('.ng-view'),ngWorld=ngHost.querySelector('.ng-world'),ngSvg=ngHost.querySelector('.ng-links'),ngIns=ngHost.querySelector('.ng-ins');
 var ngCam={x:40,y:120,z:1},ngSel=new Set(),ngCur=null,ngPin=null,ngSide=(()=>{try{return localStorage.getItem('create.proto.nodes.side')!=='0'}catch(e){return true}})(),ngUndo=[],ngRedo=[],ngSig='';
 // which graph the panel shows (Magnus): the selected layer's Effect Nodes, unless the panel is PINNED to a graph; else the last shown
+function ngSelectedEffect(){
+  const effects=sel?.effects||[];
+  return effects.find(x=>x.uid===P.selected&&x.effect==='effect_nodes')||
+    effects.find(x=>x.effect==='effect_nodes');
+}
 function ngRootTarget(){
   if(ngPin){const g=ngById(ngPin);if(g){const e=sel&&sel.effects.find(x=>x.effect==='effect_nodes'&&x.values.graph===g.id);return {e:e||null,g}}ngPin=null}
-  const e=sel&&(sel.effects.find(x=>x.uid===P.selected&&x.effect==='effect_nodes')||sel.effects.find(x=>x.effect==='effect_nodes'));if(e&&ngOf(e))return {e,g:ngOf(e)};
+  const e=ngSelectedEffect();if(e&&ngOf(e))return {e,g:ngOf(e)};
   const g=!sel&&ngCur&&ngById(ngCur);return g&&!g.outputs?{e:null,g}:null}
 function ngShow(){const t=ngTarget();if(t)ngCur=ngRootTarget().g.id;if(window.CreateShowEditor)CreateShowEditor('nodes');ngDraw(true)}
 // Graphs may be shared by several comps. Keep their history scoped to the
