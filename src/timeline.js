@@ -39,7 +39,7 @@ function tlTrkSet(trs,k,v,label){const old=trs.map(tr=>trkOf(tr)[k]),comp0=COMPS
   if(label&&JSON.stringify(old)!==JSON.stringify(to))AppHistory.push({label,run(key){if(comp0)compShow(comp0);put(key==='from'?old:to)}})}
 const TL_TRK_LABEL={hidden:'show / hide track',locked:'lock / unlock track'};
 const tlTrkToggle=(trs,k)=>tlTrkSet(trs,k,x=>x?undefined:true,TL_TRK_LABEL[k]);
-const tlHidden=L=>!!trkOf(L.track).hidden,tlLocked=L=>!!trkOf(L.track).locked;
+const tlHidden=L=>!!trkOf(L.track).hidden,tlLocked=L=>!L.ng&&!!trkOf(L.track).locked;
 const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&!L.audioOnly&&(!tlSolo||!tlSoloView||tlSolo.has(L)); // audio-only clips are never in the picture
 // the view: f0 = frame at the left edge of the tracks, y0 = world y (unscaled px) at their top, z = zoom.
 // World units at z=1: TL_PPF px per frame, rows from the CSS (--tl-row, --tl-sub); y 0 = the video/audio divider.
@@ -146,7 +146,7 @@ function tlFitVals(fresh){let n=fresh?0:tlValCh;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[5],d[6],xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
-function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);const tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
+function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);const tc=g.startsWith('fx.')&&tlFxControl(L,g);if(tc)return [tc];
   const ctxs=[];let from=null;
   const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
   for(const [get,set,schema] of tlValDefs(L,g)){

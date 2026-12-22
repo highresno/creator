@@ -148,6 +148,7 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .kf.anim{color:var(--key);opacity:.8}
 .kf.on{color:var(--key);opacity:1}
 .prow.anim .nf{background-color:color-mix(in srgb,var(--key) var(--key-anim-fill),var(--surface-raised))} /* animated: faint yellow field */
+.prow.anim .fxc-graph,.prow.anim .fxr-strip{border-color:color-mix(in srgb,var(--key) 55%,var(--border))} .prow.keyed .fxc-graph,.prow.keyed .fxr-strip{border-color:var(--key)}
 .prow.keyed .nf{background-color:color-mix(in srgb,var(--key) var(--key-fill),var(--surface-raised))} /* key on this frame: yellow field (Magnus) */
 .kf.on .i{fill:currentColor}
 .plabel{color:var(--text-muted);font-size:var(--text-sm);line-height:16px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
@@ -722,21 +723,24 @@ const KGROUPS={opacity:['op'],position:['px','py'],scale:['sx','sy'],rotation:['
 const KLABEL={opacity:'Opacity',position:'Position',scale:'Scale',rotation:'Rotation',anchor:'Anchor'};
 // effect values key too (Magnus 2026-12-20 "må kunne animere bluren"): group 'fx.<effect uid>.<param id>', v={v:value},
 // in L.keys like transform, so the timeline, clip moves, undo and persistence treat them the same. fxKReg names the group.
+// what can have keyframes. A curve or a ramp is one value: its whole shape sits in the key
+const canKey=p=>p.type==='number'||p.type==='color'||p.type==='curves'||p.type==='ramp';
+const keyable=v=>typeof v==='number'||typeof v==='string'&&v[0]==='#'||!!v&&typeof v==='object'&&!!(v.stops||v.master); // the same, seen from the value
 const fxKG=g=>{if(!g||!g.startsWith('fx.'))return null;const i=g.indexOf('.',3);return i<0?null:{uid:g.slice(3,i),pid:g.slice(i+1)}};
-const fxKInst=(L,g)=>{const k=fxKG(g);return k&&L.effects?L.effects.find(e=>e.uid===k.uid):null};
+const fxKInst=(L,g)=>{const k=fxKG(g);if(k&&L.ng)return ngInst(L,k.uid);return k&&L.effects?L.effects.find(e=>e.uid===k.uid):null};
 function fxKReg(g,label){if(!KGROUPS[g])KGROUPS[g]=[];KLABEL[g]=label}
 function kWrite(L,g,v){const k=fxKG(g);if(!k){Object.assign(L,v);return}const e=fxKInst(L,g);if(e)e.values[k.pid]=v.v}
 // a value inside an Effect Nodes graph has its keys in the graph, not on the layer (nodekeys.js)
 const kOwn=(L,g)=>typeof ngKeyOwn==='function'?ngKeyOwn(L,g):[L,g];
 const keyAt=(L,g,f)=>{[L,g]=kOwn(L,g);return !!(L&&L.keys&&L.keys[g]&&L.keys[g].some(k=>k.f===f))};
 const animated=(L,g)=>{[L,g]=kOwn(L,g);return !!(L&&L.keys&&L.keys[g]&&L.keys[g].length)};
-function setKey(L,g,f){[L,g]=kOwn(L,g);if(L.ng)return ngKeySet(L,g,f);L.keys=L.keys||{};const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p];{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}
+function setKey(L,g,f){[L,g]=kOwn(L,g);if(L.ng)return ngKeySet(L,g,f);L.keys=L.keys||{};const a=L.keys[g]=L.keys[g]||[],v={};for(const p of KGROUPS[g])v[p]=L[p];{const e=fxKInst(L,g);if(e)v.v=structuredClone(e.values[fxKG(g).pid])}
   const k=a.find(k=>k.f===f);if(k)k.v=v;else{a.push({f,v});a.sort((x,y)=>x.f-y.f)}}
 function delKey(L,g,f){[L,g]=kOwn(L,g);const a=L.keys&&L.keys[g];if(!a)return;const i=a.findIndex(k=>k.f===f);if(i>=0)a.splice(i,1);if(!a.length)delete L.keys[g];if(L.keys&&!Object.keys(L.keys).length)L.keys=null}
 // what a list of keys gives at frame f
 function keyValue(a,f){if(f<=a[0].f||a.length===1)return a[0].v;if(f>=a[a.length-1].f)return a[a.length-1].v;
   let i=0;while(a[i+1].f<=f)i++;const A=a[i],B=a[i+1],t=(f-A.f)/(B.f-A.f),o={};
-  for(const p in A.v)o[p]=A.v[p]+(B.v[p]-A.v[p])*t;return o}
+  for(const p in A.v)o[p]=fxcMix(A.v[p],B.v[p],t);return o}
 function evalAnim(L,f){if(!L.keys)return;
   for(const g in L.keys)if(L.keys[g].length)kWrite(L,g,keyValue(L.keys[g],f))}
 function evalAll(){for(const L of layers)evalAnim(L,typeof T==='number'?T:0);if(typeof ngKeysEval==='function')ngKeysEval(typeof T==='number'?T:0);if(typeof panelRefresh==='function')panelRefresh();dirty=true}
@@ -747,7 +751,7 @@ function autoKey(L,from,to){if(!L||L===comp||typeof T!=='number')return to;const
   for(const g of Object.keys(KGROUPS))if(!fxKG(g)&&L.keys&&L.keys[g]&&L.keys[g].length&&KGROUPS[g].some(p=>from[p]!==undefined&&from[p]!==to[p])){setKey(L,g,T);ch=true}
   if(L.keys&&from.fx!==undefined&&to.fx!==undefined&&from.fx!==to.fx){const fa=JSON.parse(from.fx),fb=JSON.parse(to.fx); // keyed effect values too
     for(const g in L.keys){const k=fxKG(g);if(!k||!L.keys[g].length)continue;const a=fa.find(e=>e.uid===k.uid),b=fb.find(e=>e.uid===k.uid);
-      if(a&&b&&a.values[k.pid]!==b.values[k.pid]){fxKReg(g,KLABEL[g]||lbl('param.'+k.pid));setKey(L,g,T);ch=true}}}
+      if(a&&b&&!eq(a.values[k.pid],b.values[k.pid])){fxKReg(g,KLABEL[g]||lbl('param.'+k.pid));setKey(L,g,T);ch=true}}}
   return ch?{...to,kj:JSON.stringify(L.keys)}:to}
 // I with auto key OFF (Magnus 2026-12-22): every value changed on THIS frame (since the playhead last moved) is remembered,
 // and I keys all of them at the playhead on the selected layers, in one undo step. Moving the playhead forgets them.
@@ -756,7 +760,7 @@ function keyNote(L,from,to){if(keyPendT!==T){keyPend.clear();keyPendT=T}let s=ke
   const add=g=>{if(!s)keyPend.set(L,s=new Set());s.add(g)};
   for(const g of Object.keys(KGROUPS))if(!fxKG(g)&&KGROUPS[g].some(p=>from[p]!==undefined&&from[p]!==to[p]))add(g);
   if(from.fx!==undefined&&to.fx!==undefined&&from.fx!==to.fx){const fa=JSON.parse(from.fx),fb=JSON.parse(to.fx);
-    for(const b of fb){const a=fa.find(e=>e.uid===b.uid);if(!a)continue;for(const pid in b.values){const v=b.values[pid];if(typeof v==='number'&&a.values[pid]!==v){const g='fx.'+b.uid+'.'+pid;fxKReg(g,KLABEL[g]||lbl('param.'+pid));add(g)}}}}}
+    for(const b of fb){const a=fa.find(e=>e.uid===b.uid);if(!a)continue;for(const pid in b.values){const v=b.values[pid];if(keyable(v)&&!eq(a.values[pid],v)){const g='fx.'+b.uid+'.'+pid;fxKReg(g,KLABEL[g]||lbl('param.'+pid));add(g)}}}}}
 function keyNoteAdd(L,g){if(keyPendT!==T){keyPend.clear();keyPendT=T}if(!keyPend.has(L))keyPend.set(L,new Set());keyPend.get(L).add(g)}
 function keyPending(){if(keyPendT!==T){keyPend.clear();return false}const list=[];
   for(const [L,gs] of keyPend){if(!L.ng&&(!selSet.has(L)||!layers.includes(L))||!gs.size)continue;const from=stateOf(L);for(const g of gs)setKey(L,g,T);list.push({L,from,to:stateOf(L)})}
@@ -1640,7 +1644,7 @@ let clip=null,hoverReset=null; // hoverReset: what Backspace resets (the value u
 // o.L = the layer the values belong to (default: the selected one), o.kg = key group, o.link = [key, what] to force a link.
 function valueFields(ctxs,o={}){const L=o.L||sel;
   const cs=ctxs.map(c=>CONTROLS[c.p.type](c));
-  ctxs.forEach((c,i)=>{if(o.kg&&c.kg===undefined)c.kg=o.kg;if(typeof drvWire==='function'&&L)drvWire(c,L,cs[i].el);if(typeof exWire==='function')exWire(c,cs[i].el)});
+  ctxs.forEach((c,i)=>{if(o.kg&&c.kg===undefined)c.kg=o.kg;if(typeof drvWire==='function'&&(L||c.ng))drvWire(c,L,cs[i].el);if(typeof exWire==='function')exWire(c,cs[i].el)});
   let ctl=cs[0].el;
   if(cs.length>1){ctl=el('div','pair');const same=new Set(ctxs.map(c=>c.p.unit)).size===1; // a pair keeps its units only when they differ (rotation: x and °)
     cs.forEach(c=>{if(same)c.el.querySelector('.unit')?.remove();ctl.append(c.el)})}
@@ -1676,17 +1680,19 @@ function makeRow(label,help,ctxs,o={}){
 }
 /* the same right-click menu on every field */
 function paramMenu(x,y,ctx){
-  const {p,inst}=ctx,label=ctx.label,fv=v=>inst?fmtValue(inst.effect,p.id,v):(p.type==='number'?fmtNum(v,p)+(p.unit?' '+p.unit:''):String(v));
+  const {p,inst}=ctx,label=ctx.label,fv=v=>inst?fmtValue(inst.effect,p.id,v):(p.type==='number'?fmtNum(v,p)+(p.unit?' '+p.unit:''):typeof v==='object'?'':String(v));
   const canPaste=clip&&clip.type===p.type&&(p.type!=='enum'||p.options.includes(clip.value))&&(p.type!=='number'||clip.unit===p.unit);
-  const items=[
+  const own=ctx.own;ctx.own=null; // what the control itself adds for the spot that was clicked (a point on a curve)
+  const items=[...(own?[...own,'sep']:[]),
     {label:'Reset',kbd:'Backspace',disabled:eq(ctx.get(),ctx.base()),action:ctx.reset},
-    {label:'Copy value',action:()=>{clip={type:p.type,unit:p.unit,value:ctx.get()};try{navigator.clipboard.writeText(String(ctx.get()))}catch(e){}toast('Copied '+label+' '+fv(ctx.get()))}},
-    {label:'Paste value',disabled:!canPaste,caption:canPaste?fv(clip.value):'',action:()=>ctx.change(clamp(clip.value,p.min??-Infinity,p.hardMax??Infinity))},
+    {label:'Copy value',action:()=>{clip={type:p.type,unit:p.unit,value:structuredClone(ctx.get())};try{const v=ctx.get();navigator.clipboard.writeText(typeof v==='object'?JSON.stringify(v):String(v)).catch(()=>{})}catch(e){}toast('Copied '+label+' '+fv(ctx.get()))}},
+    {label:'Paste value',disabled:!canPaste,caption:canPaste?fv(clip.value):'',action:()=>ctx.change(typeof clip.value==='number'?clamp(clip.value,p.min??-Infinity,p.hardMax??Infinity):structuredClone(clip.value))},
     'sep',
     {label:'Add keyframe',kbd:'I',disabled:!ctx.kg||keyAt(sel,ctx.kg,T),action:()=>ctx.kg&&keyGroup(sel,ctx.kg,true)},
     {label:'Delete keyframe',disabled:!ctx.kg||!keyAt(sel,ctx.kg,T),action:()=>ctx.kg&&keyGroup(sel,ctx.kg,false)},
     {label:'Clear keyframes',disabled:!ctx.kg||!animated(sel,ctx.kg),action:()=>clearKeys(sel,ctx.kg)},
   ];
+  if(ctx.more)items.push('sep',...ctx.more());
   openMenu(x,y,items);
 }
 
@@ -1810,7 +1816,7 @@ function paramRow(inst,p){
     begin:pBegin,commit:()=>pCommit(label),
     change:v=>pChange(label,()=>{inst.values[p.id]=v}),
     reset:()=>pChange('reset '+label,()=>{inst.values[p.id]=baseOf(inst,p)})};
-  const kg=p.type==='number'?'fx.'+inst.uid+'.'+p.id:null;if(kg)fxKReg(kg,label);
+  const kg=canKey(p)?'fx.'+inst.uid+'.'+p.id:null;if(kg)fxKReg(kg,label);
   return makeRow(label,lbl('help.'+p.id),[ctx],{editKey:inst.uid+'.'+p.id,kg});
 }
 function effectBlock(e){

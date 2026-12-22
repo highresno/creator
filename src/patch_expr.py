@@ -13,7 +13,7 @@ cjs=rep(cjs,"return lyMul(lyPM(P,depth+1),lyLocal(P))","return lyMul(lyPM(P,dept
 # drivers follow the result; one owner per value
 cjs=rep(cjs,"const v=drvGet(L.drv[k]);if(v!==undefined)drvSet(L,k,v)","const v=(exReady?exGet:drvGet)(L.drv[k]);if(v!==undefined)drvSet(L,k,v)")
 cjs=rep(cjs,"kj:L.keys?JSON.stringify(L.keys):''});\n// Paste as driver","kj:L.keys?JSON.stringify(L.keys):'',exp:L.exp||null});\n// Paste as driver")
-cjs=rep(cjs,"  T0.drv=T0.drv||{};T0.drv[t.k]=","  {const g=exGroupOf(t.k);if(exOf(T0,g))exPut(T0,g,null)}\n  T0.drv=T0.drv||{};T0.drv[t.k]=")
+cjs=rep(cjs,"  T0.drv={...T0.drv,[t.k]:","  {const g=exGroupOf(t.k);if(exOf(T0,g))exPut(T0,g,null)}\n  T0.drv={...T0.drv,[t.k]:")
 # fields
 cjs=rep(cjs,"function panelRefresh(){drvApply();","function panelRefresh(){if(exReady)exMemo.clear();drvApply();")
 cjs=rep(cjs,"st0={x:e.clientX};moved=false;v=ctx.get();","st0={x:e.clientX};moved=false;v=(ctx.raw||ctx.get)();")
@@ -28,10 +28,11 @@ cjs=rep(cjs,"function panelBuild(){","function panelBuild(){panelBuildAll();if(e
 cjs=rep(cjs,"function fxKeysDrop(L,uid){","function fxKeysDrop(L,uid){exFxDrop(L,uid);")
 cjs=rep(cjs,"function fxKeysCopy(L,from,to){","function fxKeysCopy(L,from,to){exFxCopy(L,from,to);")
 # timeline: = on the row, the curve, double-click opens values with an expression too
-cjs=rep(cjs,"  f.append(sw,label,...tlValFields(L,g),nav);return f}","  f.append(sw,label,...[exReady&&!g.startsWith('ng.')&&exTlBtn(L,g)].filter(Boolean),...tlValFields(L,g),nav);return f}")
-cjs=rep(cjs,"    for(const k of (([O,q])=>O.keys&&O.keys[q]||[])(kOwn(L,g))){const d=el('i','tl-key'","    {const cu=exReady&&!g.startsWith('ng.')&&exCurve(L,g);if(cu)sr.append(cu)}\n    for(const k of (([O,q])=>O.keys&&O.keys[q]||[])(kOwn(L,g))){const d=el('i','tl-key'")
+cjs=rep(cjs,"  f.append(sw,label,...tlValFields(L,g),nav);return f}","  f.append(sw,label,...[exReady&&exTlBtn(...exOwn(L,g))].filter(Boolean),...tlValFields(L,g),nav);return f}")
+cjs=rep(cjs,"    for(const k of (([O,q])=>O.keys&&O.keys[q]||[])(kOwn(L,g))){const d=el('i','tl-key'","    {const cu=exReady&&exCurve(L,g);if(cu)sr.append(cu)}\n    for(const k of (([O,q])=>O.keys&&O.keys[q]||[])(kOwn(L,g))){const d=el('i','tl-key'")
 cjs=rep(cjs,"filter(g=>animated(L,g));\n// what the timeline draws","filter(g=>L.exp&&L.exp[g]||animated(L,g));\n// what the timeline draws")
 cjs=rep(cjs,"tlSoloView,tlRowsSig(),","tlSoloView,tlRowsSig(),exReady&&exSig(),")
 cjs = append_canvas_script(cjs, 'exprlang.js')
+cjs = append_canvas_script(cjs, 'nodedrive.js')
 cjs = append_canvas_script(cjs, 'expr.js')
 ccss+='\n'+open(os.path.join(HERE,'expr.css')).read()

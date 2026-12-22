@@ -1,6 +1,6 @@
 // Effect rows use the same schema as Properties, including exposed node inputs.
 function effectRowKeys(effect){
-  return fxParams(effect).filter(param=>!param.ngHide&&(param.type==='number'||param.type==='color')).map(param=>{
+  return fxParams(effect).filter(param=>!param.ngHide&&canKey(param)).map(param=>{
     const key='fx.'+effect.uid+'.'+param.id;
     fxKReg(key,lbl('param.'+param.id));
     return key;
@@ -9,6 +9,13 @@ function effectRowKeys(effect){
 function tlFxKeyed(layer){
   return (layer.effects||[]).flatMap(effectRowKeys).filter(key=>layer.keys[key]?.length);
 }
+// a value that is no number: a colour is its swatch, a curve or a ramp a small picture of it that opens the control
+function tlFxControl(L,g){const k=fxKG(g),e=k&&fxKInst(L,g),p=e&&fxParams(e).find(x=>x.id===k.pid);if(!p||p.type==='number'||!canKey(p))return null;let from=null;
+  const ctx={p,inst:e,label:KLABEL[g],get:()=>fxVal(e,k.pid)??p.default,base:()=>p.default,begin:()=>{if(!from)from=stateOf(L)},set:v=>{e.values[k.pid]=v;dirty=true;panelRefresh()},
+    commit:()=>{if(!from)return;const f0=from;from=null;if(JSON.stringify(f0)===JSON.stringify(stateOf(L)))return;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),KLABEL[g]);tlRender(true)},change:v=>{ctx.begin();ctx.set(v);ctx.commit()}};
+  return tlControl(ctx)}
+function tlControl(ctx){const c=ctx.p.type==='color'?CONTROLS.color(ctx):fxcMini(ctx);
+  c.el.addEventListener('pointerdown',ev=>ev.stopPropagation());c.update();tlLive.push(c.update);return c.el}
 function tlFxVals(layer,key){
   const address=fxKG(key);
   const effect=address&&fxKInst(layer,key);

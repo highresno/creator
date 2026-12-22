@@ -124,7 +124,7 @@ function txSetFont(e,font,over){txTyped();const F=txFont(font);pChange('font',()
 
 // ---------- the Text block in Properties ----------
 function txBody(e,box){const L=sel,ps=txTextParams(e),P2=id=>ps.find(p=>p.id===id),v=()=>e.values;
-  const row=id=>{const p=P2(id);if(!p)return null;const kg=(p.type==='number'||p.type==='color')?'fx.'+e.uid+'.'+id:null;if(kg)fxKReg(kg,lbl('param.'+id));const c=txCtx(e,p),r=makeRow(lbl('param.'+id),'',[c],{kg});if(id==='font')r.classList.toggle('txmiss',txMissing(txGet(e,'font')));return r};
+  const row=id=>{const p=P2(id);if(!p)return null;const kg=canKey(p)?'fx.'+e.uid+'.'+id:null;if(kg)fxKReg(kg,lbl('param.'+id));const c=txCtx(e,p),r=makeRow(lbl('param.'+id),'',[c],{kg});if(id==='font')r.classList.toggle('txmiss',txMissing(txGet(e,'font')));return r};
   const add=(...ids)=>{for(const i of ids){const r=row(i);if(r)box.append(r)}},gap=()=>box.append(el('div','rowgap'));
   add('font');{const c={p:{id:'style',type:'txstyle'},inst:e,label:'Style',get:()=>txStyleName(e),base:()=>txStyleName(e),set(){},begin(){},commit(){},change(){},reset(){}};box.append(makeRow('Style','',[c]))}
   add('size',...ps.filter(p=>p.id.startsWith('ax_')).map(p=>p.id));gap();
@@ -173,11 +173,6 @@ function txStyleName(e){const f=txGet(e,'font'),F=txFont(f);if(!F||F.ps!==f.ps||
 function txStyleDrop(e,b){const f=txGet(e,'font'),F=txFont(f),r=b.getBoundingClientRect();if(!F)return;const now=txStyleName(e);
   const items=F.ps===f.ps&&F.instances.length?F.instances.map(i=>({label:i.name,cur:i.name===now,run:()=>txSetFont(e,f,i.at)})):((txLocal&&txLocal.get(f.family))||[f]).map(x=>({label:x.style,cur:x.ps===f.ps,run:async()=>{const n={family:f.family,style:x.style,ps:x.ps};if(await txLoad(n))txSetFont(e,n,null)}}));
   txDrop(r.left,r.bottom+4,r.width,items,{label:'Search styles'})}
-// a colour value row in the timeline shows its swatch
-function txTlColor(L,g){const k=fxKG(g),e=k&&fxKInst(L,g),p=e&&fxParams(e).find(x=>x.id===k.pid);if(!p||p.type!=='color')return null;let from=null;
-  const c=CONTROLS.color({p,label:KLABEL[g],get:()=>e.values[k.pid],begin:()=>{from=stateOf(L)},set:v=>{e.values[k.pid]=v;dirty=true;panelRefresh()},commit:()=>{if(!from)return;const f0=from;from=null;if(JSON.stringify(f0)===JSON.stringify(stateOf(L)))return;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),KLABEL[g]);tlRender(true)}});
-  c.el.addEventListener('pointerdown',ev=>ev.stopPropagation());c.update();tlLive.push(c.update);return c.el}
-
 // ---------- typing in the viewer ----------
 let txEd=null; // {L, a, b, fresh, moved, anchor0}: the text being typed in; a..b = the selection
 const txTa=el('textarea','txta');txTa.spellcheck=false;txTa.setAttribute('aria-label','Text');document.body.append(txTa);

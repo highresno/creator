@@ -219,6 +219,13 @@ Test: `tests/wtlsearch.js`.
 - `g.sections = [{id,name,closed,toggle}]`, `input.sec`. Shown in the list, in Properties (`ngSecBody`) and on group nodes (`ngSecOnNode`). `toggle` = an on/off input in the header; off dims the rows, what it switches is up to the links. Keep the order with `ngSecOrder` / `ngSecSort`.
 - `input.hide` = not in Properties or the timeline rows, `input.tip` = its tooltip.
 
+### Drivers and expressions inside a graph (src/nodedrive.js, test: `tests/wnodedrive.js`)
+
+- The same code as on a layer (layers.js, expr.js) with the same right-click menu (`paramMenu`; a node adds Expose / Unlink through `ctx.more`, a control its own lines through `ctx.own`). The graph's key holder stands in for the layer: a value's address is `{u:'ng:<graph>', k:'fx.<node>.<param>'}` (`ctx.ng`).
+- Stored on the node: `n.drv={pid:address}`, `n.exp={pid:{src,on}}`. Copies, groups and the library keep them; nodes that move to another graph take along what points at them (`ngDrvFollow`).
+- A driver writes `n.values`. An expression is worked out when the value is read (`ngVal`), once per layer that uses the graph: `thisLayer` is that layer. `ngRaw(fn)` reads without expressions. `node("Blur")("Radius")` = a value in the same graph, `nodes("Nodes 1").node(...)` from anywhere.
+- What can have keys = `canKey(p)` (canvas.html): numbers, colours, curves and ramps. A curve or a ramp is ONE value, its whole shape sits in the key; `fxcMix` mixes two of them. On a timeline row it is a small picture that opens the control.
+
 ### Keyframes inside a graph (src/nodekeys.js, test: `tests/wnodekeys.js`)
 
 - `n.keys = {pid:[{f,v:{v}}]}` on the node, in COMP frames, shared by every layer that uses the graph. `ngKeysEval(T)` writes the value at the playhead into `n.values`, so the renderer and the fields know nothing about keys.

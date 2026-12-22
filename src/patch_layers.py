@@ -17,7 +17,7 @@ cjs=rep(cjs,"    if(!inTime(L))continue; // outside its in..out on the timeline\
 cjs=rep(cjs,"  drawOverlay(c,ox,oy);\n  dirty=false;","  drawOverlay(c,ox,oy);lyOverlay(c,ox,oy);\n  dirty=false;")
 # Properties: fields know their value's address (drivers), driven fields are locked and purple, masters get a dot
 cjs=rep(cjs,"function panelRefresh(){live.forEach(f=>f());dirty=true}","function panelRefresh(){drvApply();live.forEach(f=>f());if(ngFields)ngFieldsRefresh();dirty=true}")
-cjs=rep(cjs,"{label:'Copy value',action:()=>{clip={type:p.type,unit:p.unit,value:ctx.get()};","{label:'Copy value',action:()=>{drvCopy(ctx);clip={type:p.type,unit:p.unit,value:ctx.get()};")
+cjs=rep(cjs,"{label:'Copy value',action:()=>{clip={type:p.type,unit:p.unit,value:structuredClone(ctx.get())};","{label:'Copy value',action:()=>{drvCopy(ctx);clip={type:p.type,unit:p.unit,value:structuredClone(ctx.get())};")
 cjs=rep(cjs,"    {label:'Clear keyframes',disabled:!ctx.kg||!animated(sel,ctx.kg),action:()=>clearKeys(sel,ctx.kg)},\n  ];","    {label:'Clear keyframes',disabled:!ctx.kg||!animated(sel,ctx.kg),action:()=>clearKeys(sel,ctx.kg)},\n    ...drvMenuItems(ctx),\n  ];")
 # Solid: its colour row sits in Transform under Opacity (vendor transformRows calls lySolidRow); drivers/expressions: valueFields
 # Properties head: the Parent row under the layer name
