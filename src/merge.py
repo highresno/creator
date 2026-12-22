@@ -144,6 +144,7 @@ cjs = append_canvas_script(cjs, 'color.js') # profiles, linear blending, the vie
 exec(open(os.path.join(HERE,'patch_nest.py')).read())
 exec(open(os.path.join(HERE,'patch_tools.py')).read())
 exec(open(os.path.join(HERE,'patch_vector.py')).read())
+exec(open(os.path.join(HERE,'patch_paint.py')).read())
 exec(open(os.path.join(HERE,'patch_cmdneeds.py')).read())
 head=Lf[:Lf.index('<style>')]
 head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>\n<link rel="icon" type="image/svg+xml" href="icon/create-small.svg">')

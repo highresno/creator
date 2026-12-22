@@ -8,7 +8,7 @@
 var txReady=false; // a resize may paint before this part of the script has run
 const TX_SPANNED=new Set(['font','size','fill','stroke','stroke_w','tracking','baseline','kern','liga','caps','script','feats']); // can differ inside the text
 const txSpans=id=>TX_SPANNED.has(id)||id.startsWith('ax_');
-EFFECTS.text={version:1,category:'text',kind:'text',main:null,noShell:true,hidden:true,aliases:[],body:txBody,params:[
+EFFECTS.text={version:1,category:'text',kind:'text',main:null,noShell:true,hidden:true,fixed:true,aliases:[],body:txBody,params:[
   {id:'text',type:'text',default:''},{id:'spans',type:'text',default:[]},
   {id:'font',type:'txfont',default:{...TX_BUILTIN}},
   txaNum('size','px',200,{min:1,hardMax:1e4,drag:1,snap:10}),
@@ -220,7 +220,7 @@ addEventListener('pointerup',e=>{if(txEd&&e.target.closest&&e.target.closest('#p
 let txToolOn=false,txDragBox=null,txTap={t:0,n:0};
 function txTool(on){txToolOn=on;cv.classList.toggle('txtool',on);if(!on)txDragBox=null;dirty=true}
 const txLocalAt=(L,ev)=>worldToLocal(L,...worldAt(...dev(ev)));
-const txTextAt=(wx,wy)=>{for(let i=layers.length-1;i>=0;i--){const L=layers[i];if(inTime(L)&&!tlLocked(L)&&inside(L,wx,wy))return L.kind==='Text'?L:null}return null};
+const txTextAt=(wx,wy)=>{for(let i=layers.length-1;i>=0;i--){const L=layers[i];if(inTime(L)&&!tlLocked(L)&&lyHit(L,wx,wy))return L.kind==='Text'?L:null}return null};
 // follow the pointer until release; right-click cancels like every other operation
 // while typing only the edges of a text box can be dragged; the other handles are away
 const txGiz=g=>g&&txEd&&txEd.L===sel&&!(g.op==='scale'&&txValues(sel).box!=='point')?null:g;
