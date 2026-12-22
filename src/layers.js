@@ -98,11 +98,11 @@ function lyAdjust(L,c,ox,oy){
   gl.enable(gl.SCISSOR_TEST);gl.scissor(x0,ncFB?y0:H-y1,x1-x0,y1-y0);
   gl.bindTexture(gl.TEXTURE_2D,P.fxOut.tex);
   gl.uniform2f(LP.u.tscale,P.fxOut.w/(P.w+2*P.fxGrow[0]),P.fxOut.h/(P.h+2*P.fxGrow[1]));gl.uniform2f(LP.u.grow,P.fxGrow[0],P.fxGrow[1]);
-  cpLayer(P,true);gl.uniform1f(LP.u.op,1);gl.uniform1f(LP.u.cap,0);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?1:0);
+  const own=L.blend&&L.blend!=='normal';cpLayer(P,true);gl.uniform1f(LP.u.op,own?L.op:1);gl.uniform1i(LP.u.u_bm,0);gl.uniform1f(LP.u.cap,0);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?1:0);
   gl.blendColor(0,0,0,L.op);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA); // the result takes the place of what was below, see-through parts too
   gl.uniform2f(LP.u.size,P.w,P.h);gl.uniform2f(LP.u.pos,P.px,P.py);gl.uniform2f(LP.u.anc,P.ax,P.ay);gl.uniform2f(LP.u.scl,1,P.sy);gl.uniform2f(LP.u.rot,1,0);
   gl.uniform2f(LP.u.pad,0,0);gl.uniform1f(LP.u.ezoom,0);gl.uniform1f(LP.u.grid,0);gl.uniform3f(LP.u.pm0,1,0,0);gl.uniform3f(LP.u.pm1,0,1,0);
-  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?S.outsideOp/100:0)}
+  if(own)layerQuad(L.blend);else gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST);gl.uniform1f(LP.u.outside,S.outside&&!ncFB?S.outsideOp/100:0)}
 // per layer in the draw loop: the parent matrix (identity without a parent)
 function lyUniforms(L){const m=lyReady?lyPM(L):[1,0,0,1,0,0];gl.uniform3f(LP.u.pm0,m[0],m[2],m[4]);gl.uniform3f(LP.u.pm1,m[1],m[3],m[5])}
 

@@ -162,7 +162,7 @@ function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);const tc=
   return [vf.el]}
 // Blend mode: not keyable, so no stopwatch or key buttons; the same dropdown as in Properties (one value component)
 function tlBlendRow(L,label){const f=el('div','tl-pc tl-nokey'),from=()=>stateOf(L);
-  const ctx={p:{id:'blend',type:'enum',default:'normal',options:LAYER_BLENDS},label:'blend mode',get:()=>L.blend||'normal',base:()=>'normal',begin(){},set(v){L.blend=v;dirty=true},commit(){},
+  const ctx={p:BLEND_PARAM,label:'blend mode',get:()=>L.blend||'normal',base:()=>'normal',begin(){},set(v){L.blend=v;dirty=true},commit(){},
     change:v=>{const f0=from();L.blend=v;dirty=true;pushUndo(L,f0,stateOf(L),'blend mode');panelRefresh();tlRender(true)},reset:()=>ctx.change('normal')};
   const vf=valueFields([ctx],{L});vf.el.classList.add('tl-dd');vf.el.addEventListener('pointerdown',e=>e.stopPropagation());vf.update();tlLive.push(vf.update);
   f.append(el('i','tl-sw-gap'),label,vf.el,el('i','tl-nav-gap'));return f}
