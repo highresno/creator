@@ -1,5 +1,5 @@
 // 3D layers and cameras (src/space3d.js), with a real mouse, real keys and real pixels.
-// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|ui] (none = all). SHOT=dir also saves pictures.
+// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|vector|ui] (none = all). SHOT=dir also saves pictures.
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const SHOT=process.env.SHOT;
 const T={};
 async function start(tag){const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),cx=await b.newContext({viewport:{width:1500,height:900},deviceScaleFactor:SHOT?2:1}),pg=await cx.newPage();pg.setDefaultTimeout(4000);
@@ -166,6 +166,34 @@ T.nest=async()=>{const t=await start('nest'),{ok,run,pic,diff,px,near}=t;
   await run("const n=layers.length;AppHistory.undo()");
   await t.b.close()};
 
+// Vector layers and blend modes in space (vectortool.js: vcW is a view in perspective on a 3D layer)
+T.vector=async()=>{const t=await start('vector'),{ok,ev,run,pic,diff,near,px,shot,labels,at,move,key,pg}=t;
+  const drag=async(a,b)=>{await move(...a);await pg.mouse.down();await move((a[0]+b[0])/2,(a[1]+b[1])/2);await move(...b);await pg.mouse.up();await sl(80)};
+  await run("lyNew('Vector');ViewTools.set('rect')");await drag([350,150],[650,350]);await run("ViewTools.set('select');vcPick(sel,[]);selOnly(null)");
+  const flat=await pic();await run("selOnly(layers[0]);vcPick(sel,[]);c3Toggle([sel]);selOnly(null)");const in3=await pic();ok('3D on changes nothing',diff(flat,in3).max<=6,diff(flat,in3));
+  await run("selOnly(layers[0]);sel.ry=40;sel.rx=15;sel.pz=150;panelBuild()");
+  // where the picture says the shape's corners are, and where the shape says so
+  const corner=i=>run(`const e=vcShapes(sel)[0],m=vcSM(sel,e),q=vcBase(e.values).p[${i}];return vcAp(m,q[0],q[1])`),mid=()=>run("const e=vcShapes(sel)[0];return vcAp(vcSM(sel,e),0,0)");
+  const cs=[];for(let i=0;i<4;i++)cs.push(await corner(i));const M=await mid();
+  const step=(p,k)=>[p[0]+(M[0]-p[0])*k,p[1]+(M[1]-p[1])*k];
+  await run("selOnly(null)");const lit=(await px([...cs.map(p=>step(p,.08)),...cs.map(p=>step(p,-.08))])).map(c=>Math.max(...c));ok('the points stand on the picture',lit.slice(0,4).every(v=>v>90)&&lit.slice(4).every(v=>v<60),lit);
+  await run("selOnly(layers[0]);vcPick(sel,[vcShapes(sel)[0].uid]);panelBuild()");await sl(100);await shot('vector-shape');
+  const val=ks=>run(`const v=vcShapes(sel)[0].values;return ${JSON.stringify(ks)}.map(k=>v[k])`);
+  const v0=await val(['sh_x','sh_y']),to=[M[0]+90,M[1]+40];await drag(M,to);const M2=await mid();ok('V: a dragged shape follows the pointer',near(M2,to,2),[M2,to]);
+  ok('it moved in the layer, not the layer',(await run("return [sel.px,sel.py,sel.pz]"))[2]===150&&(await val(['sh_x']))[0]>v0[0]+50);
+  await key('Control+z');ok('one undo',near(await val(['sh_x','sh_y']),v0,.01));
+  await move(...M);await key('g');await move(M[0]+60,M[1]-30);await key('x');await sl(50);const lk=await val(['sh_x','sh_y']);ok('G X: along the layer, its Y stays',lk[1]===v0[1]&&lk[0]!==v0[0],lk);await pg.mouse.click(...await at(M[0]+60,M[1]-30),{button:'right'});await sl(80);ok('right-click cancels',near(await val(['sh_x','sh_y']),v0,.01));
+  await move(M[0]+60,M[1]);await key('s');await move(M[0]+120,M[1]);await pg.mouse.click(...await at(M[0]+120,M[1]));await sl(80);const sc=await val(['sh_sx','sh_sy']);ok('S scales the shape',Math.abs(sc[0]-200)<3&&Math.abs(sc[1]-200)<3,sc);await key('Control+z');
+  await move(M[0]+60,M[1]);await key('r');await move(M[0],M[1]+60);await pg.mouse.click(...await at(M[0],M[1]+60));await sl(80);const r=await val(['sh_rot']);ok('R turns the shape',Math.abs(r[0]-90)<1,r);await key('Control+z');
+  // single points
+  await key('a');const c1=await corner(1),c1b=[c1[0]+30,c1[1]-25];await drag(c1,c1b);const c1c=await corner(1);ok('A: a dragged point follows the pointer',near(c1c,c1b,1.5),[c1c,c1b]);await shot('vector-point');
+  // a new shape in the tilted layer
+  await run("ViewTools.set('ellipse')");const a=[M[0]-60,M[1]-60],b=[M[0]+40,M[1]+40];await drag(a,b);const two=await run("const e=vcShapes(sel)[1],m=vcW(sel),v=e.values;return [vcAp(m,v.sh_x-v.sh_w/2,v.sh_y-v.sh_h/2),vcAp(m,v.sh_x+v.sh_w/2,v.sh_y+v.sh_h/2)]");ok('a new shape is drawn where the pointer goes',near(two[0],a,2)&&near(two[1],b,2),two);
+  await run("ViewTools.set('select')");
+  // blend modes: straight in front a 3D layer mixes as a 2D one, also cut in pieces
+  await run("compNew({w:1000,h:500,fps:25,rs:0,re:99})");await run(solid('low','#3366aa',900,400));await run(solid('up','#cc8844',300,200,''));
+  for(const m of ['multiply','overlay','difference','screen','darken']){await run(`for(const L of layers)c3Set(L,false);const u=layers.at(-1);u.blend='${m}';selOnly(null)`);const x=await px([[500,250],[200,250]]);await run("for(const L of layers)c3Set(L,true);dirty=true");const y=await px([[500,250],[200,250]]);await run("const u=layers.at(-1);u.ry=30;dirty=true");const z=await px([[470,250],[530,250]]);await run("layers.at(-1).ry=0");ok(m+' in 3D = in 2D, and the half behind is hidden',near(x[0],y[0],2)&&near(x[1],y[1],2)&&z.some(c=>near(c,x[0],3))&&z.some(c=>near(c,x[1],3)),[x,y,z])}
+  await t.b.close()};
 T.ui=async()=>{const t=await start('ui'),{ok,run,pg,key,move}=t;
   await run(solid('a','#ff0000',300,200)+'panelBuild();tlRender(true)');await sl(200);
   const rows=()=>pg.$$eval('#props .pldet .plabel',e=>e.map(x=>x.textContent.trim()));

@@ -114,7 +114,7 @@ function ngMakeGroup(){
   ngEnter(instance);
 }
 // an input's own value on the value it drives inside: through the same conversion as a link
-function ngCarry(input,v,node,key){const p=nodeParams(node).find(p=>p.id===key);return p?ngConv(ngFlow(v,{...input.p,type:input.type}),p):v}
+function ngCarry(input,v,node,key){const p=nodeParams(node).find(p=>p.id===key);return p?ngConv(ngFlow(v,ngInpP(input)),p):v}
 // Inline by reference substitution, shared by rendering and Unpack.
 // Prefix render IDs so two instances never write into the same GPU target.
 function ngUnpack(g,n,render=false,extra=null){

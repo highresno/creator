@@ -41,15 +41,15 @@ cjs=rep(cjs,"n=typedNum();\n  guides=[];\n","n=typedNum();\n  guides=[];\n  if(c
 cjs=rep(cjs,"if(mv.kind==='modal'){const r=Math.hypot(dx,dy)/Math.max(1e-6,Math.hypot(d0x,d0y));fx=fy=r}","if(mv.kind==='modal'){const r=c3On(L)?c3ScaleBy(L,wx,wy):Math.hypot(dx,dy)/Math.max(1e-6,Math.hypot(d0x,d0y));fx=fy=r}")
 cjs=rep(cjs,"    if(mv.axis==='x')fy=1;if(mv.axis==='y')fx=1;\n","    const tz=t.sz??1,deep=c3On(L)&&c3Deep(L);let fz=deep&&!mv.axis&&fx===fy?fx:1;if(mv.axis==='z'){fz=n!==null?n/100/(tz||1):fx;fx=fy=1;if(ctrl&&n===null)fz=Math.round(fz*tz*20)/20/(tz||1)}\n    if(mv.axis==='x')fy=1;if(mv.axis==='y')fx=1;\n")
 cjs=rep(cjs,"L.sy=Math.round(t.sy*fy*1000)/1000;\n","L.sy=Math.round(t.sy*fy*1000)/1000;if(L.d3)L.sz=Math.round(tz*fz*1000)/1000;\n")
-cjs=rep(cjs,"others:op==='move'&&kind==='modal'?[...selSet].filter(o=>o!==L)","others:op==='move'?[...selSet].filter(o=>o!==L&&!(c3FreeNow()&&!c3On(o)))")
+cjs=rep(cjs,"others:op==='move'&&kind==='modal'&&!L.giz?[...selSet].filter(o=>o!==L)","others:op==='move'&&!L.giz?[...selSet].filter(o=>o!==L&&!(c3FreeNow()&&!c3On(o)))")
 cjs=rep(cjs,"sel=L;cv.classList.add('moving');updateProps()}","sel=L;c3Begin();cv.classList.add('moving');updateProps()}")
-cjs=rep(cjs,"begin(sel,g.op,'drag',wx,wy,g.handle);","begin(sel,g.op,'drag',wx,wy,g.handle);if(g.axis)mv.axis=g.axis;")
+cjs=rep(cjs,"begin(gizSel(),g.op,'drag',wx,wy,g.handle);","begin(gizSel(),g.op,'drag',wx,wy,g.handle);if(g.axis)mv.axis=g.axis;")
 cjs=rep(cjs,"if((e.code==='KeyX'||e.code==='KeyY')&&plain&&mv.op!=='rotate'){e.preventDefault();const a=e.code==='KeyX'?'x':'y';","if(['KeyX','KeyY','KeyZ'].includes(e.code)&&plain){e.preventDefault();const a=e.code[3].toLowerCase(),why=c3AxisWhy(a);if(why){if(why.trim())toast(why);return}")
 cjs=rep(cjs,"&&['KeyG','KeyR','KeyS'].includes(e.code)){e.preventDefault();\n","&&['KeyG','KeyR','KeyS'].includes(e.code)){e.preventDefault();if(e.code==='KeyS'&&c3IsCam(mv.L))return;\n      for(const o of mv.others)Object.assign(o.L,o.start); // only G takes the others along\n")
 cjs=rep(cjs,"if(e.altKey){commitSet(sel,op==='move'?{px:comp.w/2,py:comp.h/2}:op==='rotate'?{rot:0}:{sx:1,sy:1});return}","if(e.altKey){commitSet(sel,c3Reset(sel,{move:'position',rotate:'rotation',scale:'scale'}[op]));return}\n    if(op==='scale'&&c3IsCam(sel)){toast('A camera has no size');return}if(c3FreeNow()&&!c3On(sel)){toast('Not in the 3D view');return}")
 for _o in ["{px:comp.w/2,py:comp.h/2}),'reset position'","{rot:0}),'reset rotation'","{sx:1,sy:1}),'reset scale'"]:
     cjs=rep(cjs,"reset(()=>("+_o,"reset(L=>c3Reset(L,'"+_o.split("'reset ")[1][:-1]+"'),'reset "+_o.split("'reset ")[1])
-cjs=rep(cjs,"setAnchorKeep(sel,sel.w/2,sel.h/2);stepPush(","c3On(sel)?c3AnchorKeep(sel,sel.w/2,sel.h/2,0):setAnchorKeep(sel,sel.w/2,sel.h/2);stepPush(")
+cjs=rep(cjs,"setAnchorKeep(sel,(b[0]+b[2])/2,(b[1]+b[3])/2);stepPush(","c3On(sel)?c3AnchorKeep(sel,(b[0]+b[2])/2,(b[1]+b[3])/2,0):setAnchorKeep(sel,(b[0]+b[2])/2,(b[1]+b[3])/2);stepPush(")
 # --- the pointer: Shift + middle drag orbits; Alt + drag has nothing to move on a camera
 cjs=rep(cjs,"    if(mid&&e.ctrlKey){drag={kind:'zoom'","    if(mid&&e.shiftKey&&!e.ctrlKey){c3OrbitStart(sx,sy);return}\n    if(mid&&e.ctrlKey){drag={kind:'zoom'")
 cjs=rep(cjs,"    else if(drag.kind==='anchor'){const L=drag.L,[wx,wy]=worldAt(sx,sy);","    else if(drag.kind==='orbit')c3Orbit(sx,sy);\n    else if(drag.kind==='anchor'){const L=drag.L,[wx,wy]=worldAt(sx,sy);")

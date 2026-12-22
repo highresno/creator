@@ -44,7 +44,7 @@ function tlGrpRow(L,g,y,several,tr){
   const act=e&&L===sel&&P.selected===e.uid;
   const sn=el('div','tl-name sub fxr grp'+(exp?' exp':'')+(e&&!e.enabled?' off':'')+(act?' act':''));sn.dataset.uid=L.uid;sn.dataset.g=g;place(sn,y,SH);
   const ch=el('span','tl-chev');ch.innerHTML=TL_CHEV;sn.append(ch);
-  if(e){const ic=el('span','tl-fxi');ic.innerHTML=cmdIcon('effect.'+e.effect)||'';sn.append(ic)}
+  if(e){const ic=el('span','tl-fxi');ic.innerHTML=fxIcon(e)||'';sn.append(ic)}
   const nm=el('span','tl-fxn');tlNameParts(nm,several&&L,[[G.label,e&&['fx',e.uid]]]);if(e&&e.name){const ty=el('i','tl-fxt');ty.textContent=lbl('effect.'+e.effect);nm.append(ty)}sn.append(nm);
   if(e){const eye=el('button','tl-pb');eye.innerHTML=e.enabled?TL_EYE:TL_EYE_OFF;const tip=e.enabled?'Turn effect off':'Turn effect on';eye.dataset.tip=tip;eye.setAttribute('aria-label',tip);
     eye.addEventListener('pointerdown',ev=>ev.stopPropagation());eye.addEventListener('mousedown',ev=>ev.stopPropagation());
@@ -62,7 +62,7 @@ function tlGrpRow(L,g,y,several,tr){
     x.addEventListener('mousedown',ev=>{if(ev.button===0)ev.stopPropagation()});
     x.addEventListener('pointerdown',ev=>{if(ev.button!==0||tlLocked(L))return;tlGrpKeep();if(!selSet.has(L))tlSelect(L);
       if(!e||e.effect==='text'){press(ev);return}
-      sortDrag(ev,{key:id,tap:()=>press(ev),items:()=>tlFxItems(L),box:()=>tlSortBox(()=>tlFxItems(L)),drop:order=>fxReorder(L,order.map(k=>k.slice(3)))})});
+      sortDrag(ev,{key:id,tap:()=>press(ev),items:()=>tlFxItems(L,e),box:()=>tlSortBox(()=>tlFxItems(L,e)),drop:order=>fxReorder(L,order.map(k=>k.slice(3)))})});
     x.addEventListener('click',ev=>ev.stopPropagation());x.addEventListener('dblclick',ev=>ev.stopPropagation());
     x.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();
       const close={label:'Close group',action:()=>tlRowClose(L,g)};
@@ -72,9 +72,9 @@ function tlGrpRow(L,g,y,several,tr){
 // opening a group moves the rows, so a press on a NAME in its header waits until it cannot be a double-click (rename.js) any more
 let tlGrpWait=0;const tlGrpKeep=()=>clearTimeout(tlGrpWait);
 // the layer's effects as they stand in the timeline: a header with its open value rows, name column and lane together
-function tlFxItems(L){const out=new Map();
+function tlFxItems(L,of){const out=new Map();
   for(const n of [...names.children,...tracks.children]){if(n.dataset.uid!==L.uid||!n.dataset.g)continue;const g=n.dataset.g,G=g.startsWith('grp:')?tlGroups(L).find(q=>q.id===g.slice(4)):tlGroupOf(L,g);
-    if(!G||!G.e||G.e.effect==='text')continue;if(!out.has(G.id))out.set(G.id,{key:G.id,els:[]});out.get(G.id).els.push(n)}
+    if(!G||!G.e||G.e.effect==='text'||of&&vcFixed(G.e)!==vcFixed(of))continue;if(!out.has(G.id))out.set(G.id,{key:G.id,els:[]});out.get(G.id).els.push(n)}
   return [...out.values()]}
 // the timeline's rows are placed, not scrolled: while sorting this moves them, and the view follows when it is done
 function tlSortBox(items){let v=0;const list=items(),r=names.getBoundingClientRect(),q=list.flatMap(x=>x.els.map(n=>n.getBoundingClientRect())),

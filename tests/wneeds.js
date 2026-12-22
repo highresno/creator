@@ -21,6 +21,8 @@ const SCENES={ // panel under the pointer, how to get there, only = just the com
   props:['properties',SOLID+"sel.effects.push(newInstance('gaussian_blur'));const u=sel.effects[0].uid;exPut(sel,exGroupOf('fx.'+u+'.radius'),{src:'50',on:true});P.selected=u;panelBuild()",1],
   nested:['timeline',SOLID+"ncPrecompose();setT(15)"],
   text:['viewer',"compNew();txNew(null);txEnd();setT(15)",1],
+  shape:['viewer',"compNew();lyNew('Vector');vcAddShape(sel,'rect',()=>({sh_x:900,sh_y:700,sh_w:400,sh_h:300}),'new rectangle');setT(15)",1],
+  path:['viewer',"compNew();lyNew('Vector');vcAddShape(sel,'path',()=>({sh_x:900,sh_y:700,sh_path:vpRect(400,300)}),'new path');setT(15)",1],
   locked:['timeline',SOLID+"tlTrkToggle([sel.track],'locked')"],
   nograph:['nodes',"compNew();CreateShowEditor('nodes')",1],
   graph:['nodes',SOLID+GRAPH,1],

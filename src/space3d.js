@@ -38,10 +38,12 @@ function c3Angles(r,old=[0,0,0]){const x=Math.asin(clamp(-r[7],-1,1))/D2R;let y,
 function c3Local(L){const r=c3Rot(L.rx||0,L.ry||0,L.rot||0),s=[L.sx,L.sy,L.sz??1],m=r.map((v,i)=>v*s[Math.floor(i/3)]);
   const a=c3Dir(m,[L.ax,L.ay,L.az||0]);return [...m,L.px-a[0],L.py-a[1],(L.pz||0)-a[2]]}
 const c3Flat=([a,b,c,d,e,f])=>[a,b,0,c,d,0,0,0,1,e,f,0]; // a 2D matrix as one in space
-const c3Seen=L=>exReady?exView(L):L;
+const c3Corners=L=>{const [a,b,c,d]=boxOf(L);return [[a,b],[c,b],[c,d],[a,d]]}; // where the handles stand
+const c3Seen=L=>exReady&&!L.giz?exView(L):L;
 // the layer (and its parents) in the comp's space. A 2D parent moves its 3D child in the picture plane only
-function c3World(L,depth=0){const V=c3Seen(L),m=V.d3?c3Local(V):c3Flat(lyLocal(V)),P=V.parent&&depth<32?lyByUid(V.parent):null;return P&&P!==L?c3Mul(c3World(P,depth+1),m):m}
-const c3PM=L=>{const P=L&&L.parent?lyByUid(L.parent):null;return P&&P!==L?c3World(P,1):c3Flat(LY_I)};
+function c3World(L,depth=0){if(L.giz)return c3Mul(c3World(L.H),c3Local(L)); // the handles on a shape of a 3D layer (vectortool.js)
+  const V=c3Seen(L),m=V.d3?c3Local(V):c3Flat(lyLocal(V)),P=V.parent&&depth<32?lyByUid(V.parent):null;return P&&P!==L?c3Mul(c3World(P,depth+1),m):m}
+const c3PM=L=>{if(L&&L.giz)return c3World(L.H);const P=L&&L.parent?lyByUid(L.parent):null;return P&&P!==L?c3World(P,1):c3Flat(LY_I)};
 function c3Anchor(L){const V=c3Seen(L);return c3Pt(c3PM(L),[V.px,V.py,V.d3?V.pz||0:0])} // its anchor in the comp's space
 
 // ---------- the view: where it is seen from. D = how far away a thing is its own size ----------
@@ -68,16 +70,16 @@ const c3Anc=L=>c3On(L)?c3Proj(c3View(),c3Anchor(L)).slice(0,2):localToWorld(L,L.
 function c3From(L,x,y){const h=c3H(L),q=c3Inv3(h);if(!q)return [NaN,NaN,0,0];const u=q[0]*x+q[3]*y+q[6],v=q[1]*x+q[4]*y+q[7],k=q[2]*x+q[5]*y+q[8],U=u/k,V=v/k;return [U,V,h[2]*U+h[5]*V+h[8]]}
 const C3_KEYS=['px','py','pz','ax','ay','az','rot','rx','ry','sx','sy','sz'];
 // the same layer with other transform values (a move in progress); an expression on top stays on top
-function c3With(L,t){const V=c3Seen(L),o=Object.create(V);for(const k of C3_KEYS)if(t[k]!=null)o[k]=(V[k]??0)+t[k]-(L[k]??0);return o}
+function c3With(L,t){const V=c3Seen(L),o=Object.create(V);for(const k of C3_KEYS)if(t[k]!=null)Object.defineProperty(o,k,{value:(V[k]??0)+t[k]-(L[k]??0),writable:true});return o}
 function c3Unrotate(L,x,y,t){const o=t===L?c3Seen(L):c3With(L,t),[u,v]=c3From(t===L?L:o,x,y);return [((isFinite(u)?u:o.ax)-o.ax)*o.sx,((isFinite(v)?v:o.ay)-o.ay)*o.sy]}
-function c3Inside(L,x,y){if(c3IsCam(L))return false;const [u,v,w]=c3From(L,x,y);return w>C3_NEAR&&u>=0&&v>=0&&u<L.w&&v<L.h?w:false}
+function c3Inside(L,x,y){if(c3IsCam(L))return false;const [u,v,w]=c3From(L,x,y);if(!(w>C3_NEAR))return false;if(L.kind==='Vector')return vcInside(L,u,v)?w:false;const b=boxOf(L);return u>=b[0]&&v>=b[1]&&u<b[2]&&v<b[3]?w:false}
 // how many picture px one layer px takes, where the layer is nearest
 function c3Mag(L){const v=c3View(),m=c3World(L),s=Math.max(c3Len(m.slice(0,3)),c3Len(m.slice(3,6)));
-  return clamp(s/Math.max(C3_NEAR,Math.min(...[[0,0],[L.w,0],[L.w,L.h],[0,L.h]].map(([a,b])=>c3Cam(v,c3Pt(m,[a,b,0]))[2]))/v.D),1/64,16)}
+  return clamp(s/Math.max(C3_NEAR,Math.min(...c3Corners(L).map(([a,b])=>c3Cam(v,c3Pt(m,[a,b,0]))[2]))/v.D),1/64,16)}
 // the outline as it shows: cut where it passes behind the view
-function c3Edge(L){const v=c3View(),m=c3World(L);return c3Near([[0,0],[L.w,0],[L.w,L.h],[0,L.h]].map(([a,b])=>({P:c3Pt(m,[a,b,0])})),v).map(p=>c3Proj(v,p.P).slice(0,2))}
+function c3Edge(L){const v=c3View(),m=c3World(L);return c3Near(c3Corners(L).map(([a,b])=>({P:c3Pt(m,[a,b,0])})),v).map(p=>c3Proj(v,p.P).slice(0,2))}
 
-const c3Behind=L=>{const v=c3View(),m=c3World(L);return [[0,0],[L.w,0],[L.w,L.h],[0,L.h]].some(([a,b])=>c3Cam(v,c3Pt(m,[a,b,0]))[2]/v.D<C3_NEAR)};
+const c3Behind=L=>{const v=c3View(),m=c3World(L);return c3Corners(L).some(([a,b])=>c3Cam(v,c3Pt(m,[a,b,0]))[2]/v.D<C3_NEAR)};
 // the points its box in the picture goes round (aabb): a camera is the frame it films, or its drawing in the free view
 function c3Outline(L){if(c3IsCam(L)&&!c3FreeNow())return [[0,0],[comp.w,comp.h]];const p=c3IsCam(L)?c3Glyph(L,c3View()).flat():c3Edge(L);return p.length?p:[[0,0],[comp.w,comp.h]]}
 
@@ -146,7 +148,7 @@ var c3Frees=new Map(); // comp id -> {on, C, rx, ry, D, was: where the viewer st
 var c3Some=()=>layers.some(L=>L.d3);
 function c3FreeNow(){if(ncOn||!c3Ready||!COMPS[compCur])return null;const f=c3Frees.get(COMPS[compCur].id);return f&&f.on&&c3Some()?f:null}
 // the middle and reach of everything in space
-function c3Bounds(ls=layers.filter(c3On)){const ps=ls.flatMap(L=>{const m=c3World(L);return c3IsCam(L)||L.kind==='Empty'?[c3Anchor(L)]:[[0,0],[L.w,0],[L.w,L.h],[0,L.h]].map(([a,b])=>c3Pt(m,[a,b,0]))});if(!ps.length)ps.push([0,0,0],[comp.w,comp.h,0]);
+function c3Bounds(ls=layers.filter(c3On)){const ps=ls.flatMap(L=>{const m=c3World(L);return c3IsCam(L)||L.kind==='Empty'?[c3Anchor(L)]:c3Corners(L).map(([a,b])=>c3Pt(m,[a,b,0]))});if(!ps.length)ps.push([0,0,0],[comp.w,comp.h,0]);
   const lo=[0,1,2].map(k=>Math.min(...ps.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...ps.map(p=>p[k]))),mid=lo.map((v,k)=>(v+hi[k])/2);return {mid,r:Math.max(comp.w/2,...ps.map(p=>c3Len(c3Sub(p,mid))))}}
 function c3FreeStart(from){ViewTools.set('select');const id=COMPS[compCur].id,was={cam:{...shown(performance.now())},fit:fitMode};let f=c3Frees.get(id);
   if(from){const a=c3Angles(from.R);f={C:from.C,rx:clamp(a[0],-89,89),ry:a[1],D:from.D}}
@@ -180,7 +182,7 @@ function c3Begin(){if(!c3Ready||!mv)return;const v=c3View();mv.v3=v;mv.at=new Ma
 const c3Moves=()=>!!mv&&(c3On(mv.L)||mv.others.some(o=>c3On(o.L)));
 const C3_AX={x:[1,0,0],y:[0,1,0],z:[0,0,1]},C3_OUT=[Math.SQRT1_2,-Math.SQRT1_2]; // C3_OUT: how an axis that points straight away from you is drawn and dragged
 // how an axis runs in the picture at point P: k = picture distance per unit, dir, away = it points (almost) straight at or from you
-function c3Axis(v,P,a){const e=C3_AX[a],self=c3Cam(v,P)[2]<=v.D*C3_NEAR,at=self?P.map((x,i)=>x+v.R[6+i]*v.D):P,k=c3Cam(v,at)[2]/v.D,p=c3Proj(v,at),q=c3Proj(v,at.map((x,i)=>x+e[i]*k*.01)),J=[(q[0]-p[0])/(k*.01),(q[1]-p[1])/(k*.01)];
+function c3Axis(v,P,a){const e=C3_AX[a]||a,self=c3Cam(v,P)[2]<=v.D*C3_NEAR,at=self?P.map((x,i)=>x+v.R[6+i]*v.D):P,k=c3Cam(v,at)[2]/v.D,p=c3Proj(v,at),q=c3Proj(v,at.map((x,i)=>x+e[i]*k*.01)),J=[(q[0]-p[0])/(k*.01),(q[1]-p[1])/(k*.01)];
   if(Math.hypot(...J)*k<.3){const s=c3Dot(v.R.slice(6,9),e)>=0?1:-1;return {k,away:true,J:C3_OUT.map(x=>x*s/k)}}return {k,J}}
 function c3Op(x,y,e,n){if(!c3Ready||!mv||!mv.v3)return false;const L=mv.L,t=mv.start,v=mv.v3,ctrl=e&&e.ctrlKey,shift=e&&e.shiftKey;
   if(mv.op==='rotate'){if(!c3On(L))return false;Object.assign(L,{rot:t.rot,rx:t.rx,ry:t.ry});const ch={x:'rx',y:'ry'}[mv.axis]||'rot',own=v.L===L,a=own?[comp.w/2,comp.h/2]:c3Proj(v,mv.at.get(L));
@@ -188,6 +190,8 @@ function c3Op(x,y,e,n){if(!c3Ready||!mv||!mv.v3)return false;const L=mv.L,t=mv.s
     d=((d+180)%360+360)%360-180;let s=1;if(ch==='rot'&&!c3IsCam(L)){const h=c3H(c3With(L,t),0,v);if(h[0]*h[4]-h[1]*h[3]<0)d*=s=-1} // seen from behind it turns the other way
     let r=(t[ch]||0)+(n!==null?n:d);if(ctrl&&n===null)r=Math.round(r/15)*15;L[ch]=c3R1(r);mv.turn=(L[ch]-(t[ch]||0))*s;return true}
   if(mv.op!=='move'||!c3Moves())return false;
+  if(L.giz){const at=(a,b)=>c3From(L.H,a,b),p=at(mv.wx,mv.wy),q=at(x,y),d=[q[0]-p[0],q[1]-p[1]];if(!d.every(isFinite))return true; // a shape stays in its layer's plane
+    if(shift&&!mv.axis)d[Math.abs(d[0])>=Math.abs(d[1])?1:0]=0;if(mv.axis){const i=mv.axis==='x'?0:1;d[1-i]=0;if(n!==null)d[i]=n}L.px=c3Add(t.px,d[0]);L.py=c3Add(t.py,d[1]);return true}
   let dx=x-mv.wx,dy=y-mv.wy,ax=mv.axis,D=null;if(!ax&&shift){if(Math.abs(dx)>=Math.abs(dy))dy=0;else dx=0}
   if(ax){let s=n;if(s===null){const {J}=c3Axis(v,mv.at.get(L),ax);s=(dx*J[0]+dy*J[1])/(J[0]*J[0]+J[1]*J[1]);if(ctrl)s=Math.round(s/10)*10}D=C3_AX[ax].map(q=>q*s)}
   else{
@@ -202,16 +206,16 @@ function c3Slide(v,P,dx,dy){const z=c3Cam(v,P)[2]/v.D,k=z<=C3_NEAR?1:z;return c3
 function c3ScaleBy(L,x,y){const a=c3Proj(mv.v3,mv.at.get(L));return Math.hypot(x-a[0],y-a[1])/Math.max(1e-6,Math.hypot(mv.wx-a[0],mv.wy-a[1]))}
 const c3Deep=L=>L.kind==='Empty'||lyChildren(L).some(c3On); // Scale Z shows only where there is something to spread
 // X, Y or Z while something moves. Answers why not, or '' when it may
-function c3AxisWhy(a){const L=mv.L;if(mv.op==='rotate')return !c3On(L)?' ':a!=='z'&&c3IsCam(L)&&c3Target(L)?'Look at aims the camera':'';
+function c3AxisWhy(a){const L=mv.L;if(L.giz&&(a==='z'||mv.op==='rotate'))return ' ';if(mv.op==='rotate')return !c3On(L)?' ':a!=='z'&&c3IsCam(L)&&c3Target(L)?'Look at aims the camera':'';
   if(a!=='z')return '';if(mv.op==='move')return c3Moves()?'':' ';return !c3On(L)?' ':c3Deep(L)?'':'A flat layer has no depth to scale'}
 
 // ---------- the viewer: handles, picking, outlines ----------
 const c3NoBox=L=>c3IsCam(L)||!!c3FreeNow()&&!c3On(L); // no box round it: a camera, and 2D layers in the free view (they are not in space)
 const c3Own=L=>c3IsCam(L)&&!c3FreeNow()&&c3Active()===L; // the camera you look through
-function c3Arrows(c,ox,oy){if(!sel||!c3On(sel)||c3IsCam(sel)&&!c3FreeNow())return [];const v=c3View(),P=c3Anchor(sel),p=c3Proj(v,P);if(p[2]<C3_NEAR)return [];const a=[ox+p[0]*c.zoom,oy+p[1]*c.zoom];
-  return ['x','y','z'].map(k=>{const {J}=c3Axis(v,P,k),l=Math.hypot(...J),d=[J[0]/l,J[1]/l];return {k,a,d,e:[a[0]+d[0]*46*dpr,a[1]+d[1]*46*dpr]}})}
+function c3Arrows(c,ox,oy){const sel=gizSel();if(!sel||!c3On(sel)||c3IsCam(sel)&&!c3FreeNow())return [];const v=c3View(),P=c3Anchor(sel),p=c3Proj(v,P);if(p[2]<C3_NEAR)return [];const a=[ox+p[0]*c.zoom,oy+p[1]*c.zoom];
+  return (sel.giz?['x','y']:['x','y','z']).map(k=>{const {J}=c3Axis(v,P,sel.giz?c3Unit(c3World(sel.H).slice(k==='x'?0:3,k==='x'?3:6)):k),l=Math.hypot(...J),d=[J[0]/l,J[1]/l];return {k,a,d,e:[a[0]+d[0]*46*dpr,a[1]+d[1]*46*dpr]}})}
 // undefined = nothing special here, the ordinary handles decide
-function c3GizmoAt(sx,sy,c,ox,oy){if(!c3Ready)return undefined;if(!c3On(sel))return c3NoBox(sel)?null:undefined;
+function c3GizmoAt(sx,sy,c,ox,oy){const sel=gizSel();if(!c3Ready)return undefined;if(!c3On(sel))return c3NoBox(sel)?null:undefined;
   for(const g of c3Arrows(c,ox,oy)){const t=clamp((sx-g.a[0])*g.d[0]+(sy-g.a[1])*g.d[1],14*dpr,52*dpr);if(Math.hypot(sx-g.a[0]-g.d[0]*t,sy-g.a[1]-g.d[1]*t)<=6*dpr)return {op:'move',axis:g.k,handle:'ax'+g.k,at:g.e}}
   return c3NoBox(sel)||c3Behind(sel)?null:undefined}
 // the nearest 3D layer of its group, or the 2D layer on top; cameras are caught on their lines in the free view
