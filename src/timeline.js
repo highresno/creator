@@ -211,22 +211,26 @@ const aTop=n=>GAP+(n-1)*RH; // audio An goes down from the divider
 function vAt(wy){if(wy>=0)return 0; // the V number at world y (0 = not video)
   const M=usedMax();let c=0;for(let k=1;k<=M;k++){c+=vH(k);if(-c<=wy)return k}return M+Math.ceil((-wy-c)/RH)}
 // ---------- ruler ----------
+// ONE set of ticks for the timeline's ruler and the ruler on a clip (tltools.js): seconds, and frame numbers when zoomed in.
+// Drawn at the timeline's zoom from frame f0 at x = 0; ty = the top of the numbers
+function tlTicks(x,w,h,f0,color,ty){
+  const fps=Math.round(comp.fps),steps=[1,2,5,10,fps,2*fps,5*fps,10*fps,30*fps,60*fps,300*fps,600*fps,1800*fps,3600*fps];
+  let st=steps[steps.length-1];for(const s of steps)if(s*ppf()>=64){st=s;break}
+  let minor=st>=fps?st/(st===fps?5:st/fps>=10?10:st/fps):Math.max(1,st/5);
+  x.strokeStyle=color;x.fillStyle=color;x.lineWidth=1;x.font='10px "Google Sans Code", monospace';x.textBaseline='top';
+  x.beginPath();
+  const a=Math.floor(f0/minor)*minor,b=f0+w/ppf();
+  for(let f=a;f<=b;f+=minor){const p=Math.round((f-f0)*ppf())+.5,major=Math.abs(f/st-Math.round(f/st))<1e-6;if(p<0)continue;
+    x.moveTo(p,h);x.lineTo(p,h-(major?8:4));
+    if(major)x.fillText(st>=fps?(Math.round(f/fps))+'s':String(Math.round(f)),p+3,ty)}
+  x.stroke()}
 function tlRuler(){
   const d=devicePixelRatio||1,w=ruler.clientWidth,h=ruler.clientHeight;if(!w||!h)return;
   if(ruler.width!==Math.round(w*d)||ruler.height!==Math.round(h*d)){ruler.width=Math.round(w*d);ruler.height=Math.round(h*d)}
   const x=ruler.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);
   rangeOk();const r0=fx2px(comp.rs),r1=fx2px(comp.re+1);
   x.fillStyle=col.dim;if(r0>0)x.fillRect(0,0,Math.min(w,r0),h);if(r1<w)x.fillRect(Math.max(0,r1),0,w-Math.max(0,r1),h);
-  const fps=Math.round(comp.fps),steps=[1,2,5,10,fps,2*fps,5*fps,10*fps,30*fps,60*fps,300*fps,600*fps,1800*fps,3600*fps];
-  let st=steps[steps.length-1];for(const s of steps)if(s*ppf()>=64){st=s;break}
-  let minor=st>=fps?st/(st===fps?5:st/fps>=10?10:st/fps):Math.max(1,st/5);
-  x.strokeStyle=col.muted;x.fillStyle=col.muted;x.lineWidth=1;x.font='10px "Google Sans Code", monospace';x.textBaseline='top';
-  x.beginPath();
-  const a=Math.floor(tl.f0/minor)*minor,b=px2f(w);
-  for(let f=a;f<=b;f+=minor){const p=Math.round(fx2px(f))+.5;if(p<0)continue;const major=Math.abs(f/st-Math.round(f/st))<1e-6;
-    x.moveTo(p,h);x.lineTo(p,h-(major?8:4));
-    if(major)x.fillText(st>=fps?(Math.round(f/fps))+'s':String(f),p+3,3)}
-  x.stroke();
+  tlTicks(x,w,h,tl.f0,col.muted,3);
   for(const g of tlHost.querySelectorAll('.tl-rg'))g.style.left=(g.dataset.k==='rs'?r0:r1)+'px'; // Start / End handles
 }
 // ---------- tracks ----------
@@ -260,7 +264,7 @@ function tlRender(force){
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
   rangeOk();const W=tlW(),H=tlH();
   if(tl.fit&&tl.fitWH!==W+'x'+H){tl.fitWH=W+'x'+H;tlFitCalc()} // Fit holds on resize; selecting never moves the view
-  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):'')),JSON.stringify(NG.map(g=>g.nodes.map(n=>n.keys)))].join('|');
+  const sig=[tlSolo&&[...tlSolo].map(L=>L.uid).join(),tlSoloView,tlRowsSig(),JSON.stringify(tlTrk),W,H,tl.f0,tl.y0,tl.z,[...selSet].map(L=>L.uid).join(),[...tlKsel].join(),comp.rs,comp.re,sel&&sel.uid,comp.fps,...layers.map(L=>L.uid+L.name+L.in+':'+L.out+':'+(L.sourceStart||0)+':'+L.track+':'+L.color+':'+(L.keys?JSON.stringify(L.keys):'')),JSON.stringify(NG.map(g=>g.nodes.map(n=>n.keys)))].join('|');
   if(srOn)return; // a list is being sorted: its rows must stay
   if(force||sig!==tlSig){tlSig=sig;
     tlHost.style.setProperty('--tl-z',ry());
@@ -302,7 +306,7 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     bar.append(lab);
     if(L.keys){const fs=new Set();for(const g in L.keys)for(const k of L.keys[g])fs.add(k.f);
       for(const f of fs){if(tlKeyOut(L,f))continue;const d=el('i','tl-key sum'+(f===T?' now':''));/* display only (Magnus 2026-12-22): open the rows to move keys */d.dataset.f=f;d.style.left=((f-L.in)*ppf())+'px';bar.append(d)}}
-    bar.append(el('i','tl-trim l'),el('i','tl-trim r'));row.append(bar)}
+    bar.append(el('i','tl-trim l'+(tlHotOn(L,'in')?' hot':'')),el('i','tl-trim r'+(tlHotOn(L,'out')?' hot':'')));tlClipRuler(bar,L);row.append(bar)}
   tracks.append(row);
   let y=top+RH;
   for(const {L,g,inG} of subsOf(tr)){
@@ -431,6 +435,9 @@ tlHost.addEventListener('pointermove',e=>{tlPtr=[e.clientX,e.clientY]});
 // Shift+D (Magnus 2026-12-22, like Blender): duplicate the selected clips; the copies follow the pointer in the G move and a
 // click places them (keys, snapping, X/Y, typed offsets as G). Esc / right-click = no copy. One undo step.
 function tlDupMove(){tlKsel=new Set();if(!selSet.size)return;tlGrab({dup:true})}
+// is there room for clips {in, out, tr} moved df frames and dv tracks? skip = clips that are not in the way
+const tlFits=(list,df,dv,skip)=>list.every(o=>o.tr+dv>=0&&!layers.some(x=>!skip.includes(x)&&x.track===o.tr+dv&&o.in+df<x.out&&o.out+df>x.in));
+// opt.by = [frames, tracks]: move that far at once, no pointer (the arrow keys, tledit.js)
 function tlGrab(opt={}){
   if(tlG)return;
   const picks=[...tlKsel].map(k=>{const [u,gg,ff]=k.split('~');return {L:kidL(u),g:gg,f:+ff}}).filter(p=>p.L&&p.L.keys);
@@ -440,9 +447,8 @@ function tlGrab(opt={}){
     snaps=Ls.map(L=>({L,from:snapT(L),kj:JSON.stringify(L.keys||null),in:L.in,out:L.out,tr:L.track}));
   const v0=vAt(cy2wy(p0[1]));let last={df:0,dv:0};
   const dup=!keysMode&&!!opt.dup,ghost=dup,stay=!keysMode&&!dup; // G moves clips the same way as a plain drag (Magnus): ghost stays at the original place; // Alt+drag: ghosts show where the copies land. Plain drag (Magnus, inverted): the clip itself moves with its keys, a ghost stays at the original place // Alt+drag (Magnus): the clips stay, copies land where the ghost is // dragging clips (Magnus): they stay put, a ghost shows where they land; release = there, right-click = cancel
-  document.body.classList.add('tl-drag');
-  const fits=(df,dv)=>snaps.every(o=>{const tr=o.tr+dv;if(tr<0)return false;
-    return !layers.some(x=>(dup||!clips.includes(x))&&x.track===tr&&o.in+df<x.out&&o.out+df>x.in)});
+  if(!opt.by)document.body.classList.add('tl-drag');
+  const fits=(df,dv)=>tlFits(snaps,df,dv,dup?[]:clips);
   const apply=(df,dv)=>{if(keysMode){
       for(const o of snaps){o.L.keys=JSON.parse(o.kj);
         for(const gg in o.L.keys){const mine=new Set(picks.filter(p=>p.L===o.L&&(!p.g||p.g===gg)).map(p=>p.f));if(!mine.size)continue;
@@ -453,6 +459,8 @@ function tlGrab(opt={}){
         o.L.keys=JSON.parse(o.kj);if(o.L.keys)for(const gg in o.L.keys)for(const k of o.L.keys[gg])k.f+=df} // the keys travel with their clip (Magnus)
       tlSort();evalAll()}
     last={df,dv};dirty=true};
+  const save=()=>pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),keysMode?'move keys':'move clips');
+  if(opt.by){apply(...opt.by);save();tlRender(true);return}
   // the same modal grammar as G in the viewer: X / Y lock an axis (again = free), Shift = the main direction,
   // typed numbers = exact offset (frames, or tracks with Y), Backspace edits, Ctrl snaps
   let axis=null,typed='',lastEv={clientX:p0[0],clientY:p0[1],ctrlKey:false,shiftKey:false};
@@ -483,7 +491,7 @@ function tlGrab(opt={}){
     if(ghost){tlGhostHide();if(ok)apply(last.df,last.dv)}
     if(stay)tlGhostHide();
     if(!ok){for(const o of snaps){o.L.keys=JSON.parse(o.kj);o.L.in=o.in;o.L.out=o.out;o.L.track=o.tr}if(keysMode)tlKsel=new Set(picks.map(p=>kid(p.L,p.g,p.f)));tlSort();evalAll()}
-    else pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),keysMode?'move keys':'move clips');
+    else save();
     dirty=true;tlRender(true)};
   const pd=ev=>{ev.preventDefault();ev.stopPropagation();done(ev.button===0)};
   const pu=ev=>{if(opt.drag&&ev.button===0){ev.preventDefault();ev.stopPropagation();done(true)}}; // a drag keeps on release

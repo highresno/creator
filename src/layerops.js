@@ -23,9 +23,9 @@ function splitLayersAt(list,f,selectNew=true){const ts=list.filter(L=>L.in<f&&f<
   const before=[...layers],sb=[...selSet],mods=[],made=[];
   for(const L of ts){const from=clipState(L),N=layerClone(L);splitClip(L,N,f,from);mods.push({L,from,to:clipState(L)});layers.splice(layers.indexOf(L)+1,0,N);made.push(N)}
   tlSort();if(selectNew)selList(made);pushStruct(before,sb,mods,'split');afterLayerEdit()}
-function layersSplit(){splitLayersAt(layerTargets(),Math.round(T))}
+function layersSplit(){const ts=tlCutTargets();splitLayersAt(ts,Math.round(T),ts.some(isSel))} // which clips: tledit.js
 function layersTrim(end){const f=Math.round(T),list=[];
-  for(const L of layerTargets())if(L.in<f&&f<L.out){const from=clipState(L);if(end)L.out=f;else trimStart(L,f,from);list.push({L,from,to:clipState(L)})}
+  for(const L of tlCutTargets()){const from=clipState(L);if(end)L.out=f;else trimStart(L,f,from);list.push({L,from,to:clipState(L)})}
   if(list.length){pushMulti(list,end?'trim end':'trim start');afterLayerEdit()}}
 function layersDelete(){const ts=layerTargets();if(!ts.length)return;const before=[...layers],sb=[...selSet],mods=[];
   for(const o of layers)if(!ts.includes(o)&&o.parent&&ts.some(L=>L.uid===o.parent)){const from=lyParState(o);lySetParent(o,null);o.parent=null;mods.push({L:o,from,to:lyParState(o)})} // children stay where they are (AE)
@@ -72,9 +72,9 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
  COMMANDS.push(
   {id:'layer.sound',name:'Mute audio',aliases:['sound','audio','mute','silence','unmute','volume'],run:()=>tlSoundToggle()},
   {id:'layer.duplicate',name:'Duplicate layer',aliases:['copy','clone','duplicate'],run:()=>has()&&layersDuplicate()},
-  {id:'layer.split',name:'Split at playhead',aliases:['cut','razor','split','blade'],run:()=>has()&&layersSplit()},
-  {id:'layer.trim_start',name:'Trim start to playhead',aliases:['trim','in point','cut'],run:()=>has()&&layersTrim(false)},
-  {id:'layer.trim_end',name:'Trim end to playhead',aliases:['trim','out point','cut'],run:()=>has()&&layersTrim(true)},
+  {id:'layer.split',name:'Split at playhead',aliases:['cut','razor','split','blade'],run:()=>layersSplit()},
+  {id:'layer.trim_start',name:'Trim start to playhead',aliases:['trim','in point','cut'],run:()=>layersTrim(false)},
+  {id:'layer.trim_end',name:'Trim end to playhead',aliases:['trim','out point','cut'],run:()=>layersTrim(true)},
   {id:'layer.rename',name:'Rename layer…',kbd:'F2',aliases:['name','rename','label'],run:()=>sel&&sel!==comp&&layerRename(sel)},
   {id:'layer.label_colour',name:'Label colour…',aliases:['color','colour','label','tag'],run:()=>{if(!sel||typeof colorMenu!=='function')return;colorMenu(sel,ptrCss.x,ptrCss.y)}},
   {id:'layer.delete',name:'Delete layer',aliases:['remove','delete','clear'],run:()=>has()&&layersDelete()},
@@ -87,8 +87,8 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
   {id:'layer.solo_viewer',name:'Solo: also in the viewer',aliases:['solo','viewer','canvas','isolate'],checked:()=>tlSoloView,run:()=>tlSoloViewToggle()},
   {id:'layer.solo',name:'Solo selected layers',kbd:'Num /',aliases:['solo','isolate','local view','only this','focus'],checked:()=>!!tlSolo,run:()=>tlSoloToggle()},
   {id:'time.auto_key',name:'Auto keying',aliases:['record','auto key','keyframe','animate'],checked:()=>autoKeyOn,run:()=>akB.click()},
-  {id:'time.start',name:'Go to start',aliases:['first frame','beginning','rewind'],run:()=>setT(comp.rs)},
-  {id:'time.end',name:'Go to end',aliases:['last frame','end'],run:()=>setT(comp.re)},
+  {id:'time.start',name:'Go to start',aliases:['first frame','beginning','rewind'],run:()=>tlGo(comp.rs)},
+  {id:'time.end',name:'Go to end',aliases:['last frame','end'],run:()=>tlGo(comp.re)},
   {id:'timeline.frame_all',name:'Timeline: frame all',kbd:'F F',aliases:['fit','frame','timeline','zoom'],run:()=>tlFit()},
   {id:'timeline.frame_selected',name:'Timeline: frame selected',kbd:'F',aliases:['frame','timeline','zoom','focus'],run:()=>{tlFrameSel();tlRender(true)}},
   {id:'view.clean',name:'Clean view',kbd:'Tab',aliases:['clean','hide','overlays','fullscreen','presentation'],run:()=>dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}))},

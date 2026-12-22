@@ -1,5 +1,5 @@
 /* ===== text layers (text.js) ===== */
-#view.txtool{cursor:text!important}
+#view.txtype{cursor:text!important} /* over the text being typed in; the tool itself keeps the arrow */
 #view.txrange{cursor:ew-resize!important}
 /* the field that takes the typing; the letters themselves are drawn on the canvas */
 .txta{position:fixed;left:0;top:0;width:1px;height:16px;padding:0;border:0;opacity:0;resize:none;overflow:hidden;white-space:pre;pointer-events:none;z-index:-1}

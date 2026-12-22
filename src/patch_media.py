@@ -113,7 +113,7 @@ ljs=_re.sub(r'  media:"<svg[^\n]*?</svg>", // Folder01Icon','  media:'+_json.dum
 assert 'FolderLibraryIcon (as' in ljs
 
 # search: an icon on every command (Magnus), and media items you can carry to the timeline
-cjs=cjs[:_k]+'\n'+open(os.path.join(HERE,'cmdicons.js')).read()+cjs[_k:]
+# (cmdicons.js itself goes in before the timeline: patch_layoutmenu.py)
 cjs=rep(cjs,"icon:c.checked&&c.checked()?ICON.check:ICON.terminal,kbd:c.kbd,","...kmCmdLook(c),kbd:c.kbd,")
 cjs=rep(cjs,"""    out.push({kind:'command',""","""    out.push({kind:'command',""")
 cjs=rep(cjs,"  return out.sort((a,b)=>b.score-a.score).slice(0,full?Infinity:14);","""  if(filter!=='effects'&&full&&window.CreateMedia)for(const m of CreateMedia.list()){const sc=scoreText(full,m.name,['media',m.type,m.typeLabel.toLowerCase(),m.orig.toLowerCase(),...m.bin.toLowerCase().split(' ').filter(Boolean)]);if(!sc.s)continue;

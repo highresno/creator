@@ -38,7 +38,7 @@ const MAYBE=/^(nodes\.(arrange|link_picked|select_linked|select_all|open_panel)|
 const SIG=`(()=>{const q=document.body.cloneNode(true);for(const x of q.querySelectorAll('#toast,#vtoast,#tip,script,style,canvas,video'))x.remove();
   const mb=document.getElementById('mediaHost');
   return JSON.stringify([__h.state(),q.innerHTML.replace(/ (style|data-mk)="[^"]*"/g,''),mb&&mb.shadowRoot.querySelector('#mb').className,mb&&mb.shadowRoot.querySelector('#side')?.innerHTML,JSON.stringify({...localStorage}),T,!!playing,JSON.stringify(cam),JSON.stringify(tl),
-    [...selSet].map(L=>L.uid),sel&&sel.uid,[...ngSel],[...mkSel],[...kmFxSolo],[...kmNgSolo],tlSolo&&[...tlSolo].map(L=>L.uid),JSON.stringify(ngClip),JSON.stringify(drvClip),ngPin,JSON.stringify(S),!!tlG,!!mv,txToolOn,window.__calls,JSON.stringify(anim)])})()`;
+    [...selSet].map(L=>L.uid),sel&&sel.uid,[...ngSel],[...mkSel],[...kmFxSolo],[...kmNgSolo],tlSolo&&[...tlSolo].map(L=>L.uid),JSON.stringify(ngClip),JSON.stringify(drvClip),tlClip&&tlClip.length,ToolPie.on,comp.rs,comp.re,ngPin,JSON.stringify(S),!!tlG,!!mv,txToolOn,window.__calls,JSON.stringify(anim)])})()`;
 const PAGES=4; // pages at work at the same time; each command that changed something gets a fresh page
 (async()=>{
   const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),want=process.argv.slice(2);let bad=0,ran=0;

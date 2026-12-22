@@ -216,7 +216,7 @@ addEventListener('pointerup',e=>{if(txEd&&e.target.closest&&e.target.closest('#p
 
 // ---------- the T tool, clicks, box edges and Range handles in the viewer ----------
 let txToolOn=false,txDragBox=null,txTap={t:0,n:0};
-function txTool(on){txToolOn=on;cv.classList.toggle('txtool',on);if(!on)txDragBox=null;dirty=true}
+function txTool(on){txToolOn=on;if(!on)txDragBox=null;dirty=true}
 const txLocalAt=(L,ev)=>worldToLocal(L,...worldAt(...dev(ev)));
 const txTextAt=(wx,wy)=>{for(let i=layers.length-1;i>=0;i--){const L=layers[i];if(inTime(L)&&!tlLocked(L)&&inside(L,wx,wy))return L.kind==='Text'?L:null}return null};
 // follow the pointer until release; right-click cancels like every other operation
@@ -263,7 +263,7 @@ function txRangeDrag(R){const {L,e,U,k}=R;pBegin();document.body.classList.add('
       let x=(bi+f)/n*100;if(ev.ctrlKey)x=Math.round(x/100*n)/n*100;e.values[k]=Math.round(clamp(x-(e.values.roffset||0),0,100)*10)/10;panelRefresh();dirty=true},
     ok=>{document.body.classList.remove('scrubbing');if(!ok)e.values[k]=v0;pCommit(lbl('param.'+k))})}
 cv.addEventListener('pointermove',e=>{if(e.buttons||mv)return;let c='';
-  if(txToolOn)c='text';else if(txEd&&inside(txEd.L,...worldAt(...dev(e)))&&!txGiz(gizmoAt(...dev(e))))c='text';else if(txRangeAt(e))c='ew-resize';cv.classList.toggle('txtool',c==='text');cv.classList.toggle('txrange',c==='ew-resize')},true);
+  if(txEd&&inside(txEd.L,...worldAt(...dev(e)))&&!txGiz(gizmoAt(...dev(e))))c='text';else if(txRangeAt(e))c='ew-resize';cv.classList.toggle('txtype',c==='text');cv.classList.toggle('txrange',c==='ew-resize')},true);
 function txOverlay(c,ox,oy){if(!lyReady)return;const scr=(L,x,y)=>{const p=localToWorld(L,x,y);return [ox+p[0]*c.zoom,oy+p[1]*c.zoom]},poly=ps=>{oc.beginPath();ps.forEach((p,i)=>i?oc.lineTo(...p):oc.moveTo(...p))};
   if(txDragBox&&txDragBox.on){const b=txDragBox,x=ox+Math.min(b.x0,b.x1)*c.zoom,y=oy+Math.min(b.y0,b.y1)*c.zoom,w=Math.abs(b.x1-b.x0)*c.zoom,h=Math.abs(b.y1-b.y0)*c.zoom;oc.strokeStyle=col.sel;oc.lineWidth=Math.max(1,Math.round(dpr));oc.strokeRect(Math.round(x)+.5,Math.round(y)+.5,Math.round(w),Math.round(h))}
   if(txEd){const L=txEd.L,lay=txSt(L).lay;if(!layers.includes(L)){txEd=null;txTa.blur();return}if(sel!==L){txEnd();return}if(!lay)return;const {a,b}=txEd;

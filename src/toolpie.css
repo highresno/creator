@@ -1,0 +1,19 @@
+/* the tool pie on Q (toolpie.js): a menu, so the menu colours; flat, no shadow */
+.pie{position:fixed;inset:0;z-index:var(--z-menu);cursor:var(--cur-arrow);touch-action:none}
+.pie svg{position:absolute;overflow:visible;transform-origin:0 0;animation:pie-in var(--pie-ms) var(--easing-out)}
+@keyframes pie-in{from{opacity:0;transform:scale(.9)}}
+@media(prefers-reduced-motion:reduce){.pie svg{animation:none}}
+.pie .disc{fill:var(--menu-bg);stroke:var(--menu-border)}
+.pie .s{fill:transparent}
+.pie .s.sub{fill:var(--menu-bg);stroke:var(--menu-border)}
+.pie .s.hot{fill:var(--menu-hover)}
+.pie .s.on{fill:var(--accent-tint);stroke:var(--accent-edge)}
+.pie .s.sub.on{fill:color-mix(in srgb,var(--accent) 14%,var(--menu-bg))}
+.pie .s.on.hot{fill:color-mix(in srgb,var(--accent) 26%,var(--menu-bg))}
+.pie .hub{fill:var(--surface);stroke:var(--menu-border)}
+.pie .more{fill:var(--text-muted)}
+.pie .ic{color:var(--text-muted);fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.pie .ic.hot{color:var(--text)}
+.pie .ic.on{color:var(--accent)}
+.pie text{fill:var(--text);font:500 var(--text-md)/1 var(--font-sans);text-anchor:middle;pointer-events:none}
+.pie .k{fill:var(--text-muted);font:var(--num-font)}

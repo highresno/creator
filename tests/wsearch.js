@@ -30,11 +30,6 @@ await every('Fonts',[['inter','Inter'],['inter tight','Inter Tight'],['tight','I
 await pg.evaluate(()=>{__ng.sel([__d.layers[0]]);__h.cmds().find(c=>c.id==='nodes.new_graph').run();__ng.ev("NG[0].name='Glow Look'")});
 await pg.evaluate(()=>__ng.ev("ngDrop({g:()=>NG[0],pin:true,pick(){}},300,300,200)"));await every('Graph picker',[['glow look','Glow Look']],dfill,dd);await shut();
 await pg.evaluate(()=>__ng.ev("{const c=CONTROLS.layer({get:()=>null,change(){},label:'Layer'});document.body.append(c.el);c.el.click();c.el.remove()}"));await every('Layer field',[['title text','Title Text'],['none','None']],dfill,dd);await shut();
-// tool list
-await pg.evaluate(()=>__ng.ev("toolList(document.body,[{head:'T',groups:[TL_TOOLS]}],tlTool,()=>{},'')"));
-const tl=await pg.evaluate(()=>[...document.querySelectorAll('.tlist-row span')].map(x=>x.textContent));
-await every('Tools',tl.map(t=>[t.toLowerCase(),t]),v=>pg.locator('.tlist-q').fill(v),()=>pg.evaluate(()=>[...document.querySelectorAll('.tlist-row:not(.miss) span')].map(x=>x.textContent)));
-await pg.keyboard.press('Escape');
 // Nodes: Shift+A and swap use ngListSearch
 await pg.evaluate(()=>__ng.ev("ngListSearch([{kind:'command',name:'Map Range',aliases:['remap'],icon:'',caption:'',run(){}},{kind:'command',name:'Math',aliases:[],icon:'',caption:'',run(){}}],'x',[400,300])"));
 await every('Shift+A nodes',[['map range','Map Range'],['remap','Map Range'],['math','Math']],fill,pop);await pg.keyboard.press('Escape');
