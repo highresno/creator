@@ -8,7 +8,7 @@
 .area.km-ctx{outline:var(--hairline) solid var(--accent);outline-offset:calc(var(--hairline) * -1)}
 .km-solobox[hidden]{display:none}
 /* Settings > Keys */
-.settings.wide{width:var(--settings-wide-w);height:var(--settings-wide-h)}
+/* .settings.wide: no own size any more, every tab has the same (settings.css) */
 .km-keys{display:flex;flex-direction:column;gap:var(--space-2);min-height:100%}
 .km-seg{display:flex;gap:2px;flex:none}
 .km-segb{height:var(--control-h-sm);padding:0 var(--space-2);border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-muted);font:400 var(--text-sm)/1 var(--font-sans);cursor:pointer}

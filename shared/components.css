@@ -199,3 +199,8 @@ span.c-swatch{cursor:inherit}
 .c-chip button{display:grid;place-items:center;width:var(--p-z-16);height:100%;padding:0;border:0;background:none;color:inherit;opacity:.6;cursor:pointer}
 .c-chip button:hover{opacity:1}
 .c-chip svg{width:10px;height:10px}
+
+/* SCROLLBAR (Magnus 2026-12-22): one thin dark scrollbar for everything that scrolls, also inside the media browser's shadow roots.
+   Places that hide theirs on purpose (menus, search list, tab rows) set scrollbar-width:none and keep it hidden. */
+*{scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb) transparent}
+*:hover{scrollbar-color:var(--scrollbar-thumb-hover) transparent}
