@@ -51,11 +51,12 @@ body{margin:0;background:var(--bg);color:var(--text);font:400 var(--text-md)/1.4
   background:var(--floating);border:var(--hairline) solid var(--border)}
 .c-menuitem{display:flex;align-items:center;gap:var(--space-2);width:100%;height:var(--control-h);padding:0 var(--space-2);border:0;
   border-radius:var(--radius-control);background:transparent;color:var(--text);font:400 var(--text-md)/1 var(--font-sans);text-align:left;cursor:pointer}
-.c-menuitem:hover,.c-menuitem:focus-visible{background:var(--surface-overlay);outline:none}
+.c-menuitem:hover,.c-menuitem:focus-visible,.c-menuitem.open{background:var(--surface-overlay);outline:none}
 /* RULE (Magnus 2026-12-21): no check marks in dropdowns; the chosen option is accent text */
 .c-menuitem[aria-checked]>svg:first-child{display:none}
 .c-menuitem[aria-checked=true]{color:var(--accent)}
 .c-menuitem .c-hint{margin-left:auto;color:var(--text-muted);font:400 var(--text-xs) var(--font-mono)}
+.c-menuitem .c-more{display:grid;margin-left:auto;color:var(--text-muted);transform:rotate(-90deg)} /* the row opens a submenu */
 .c-menusep{height:var(--hairline);background:var(--border);margin:var(--space-1) var(--space-2)}
 
 /* switch */

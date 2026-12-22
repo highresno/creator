@@ -873,25 +873,31 @@ function ghost(e, x, y){ if (!e){ if (GH){ GH.remove(); GH = null; } return; }
    10. MENUS (area menu, editor menu, divider menu)
    ===================================================================== */
 let MENU = null;
-function closeMenu(){ if (MENU){ MENU.el.remove(); if (MENU.from) MENU.from.classList.remove('open'); MENU = null; } }
-function menu(items, at, from){
-  closeMenu();
+function closeMenu(){ if (MENU){ MENU.sub.close(); MENU.el.remove(); if (MENU.from) MENU.from.classList.remove('open'); MENU = null; } }
+// the element of a menu; a row with sub:[items] opens them beside it on hover (src/submenu.js)
+function menuBox(items){
   const m = h('div', 'c-menu'); m.setAttribute('role', 'menu');
   for (const it of items){
     if (it.sep){ m.append(h('div', 'c-menusep')); continue; }
     if (it.head){ m.append(h('div', 'c-menu-head', it.head)); continue; }
     const b = h('button', 'c-menuitem' + (it.cur ? ' cur' : '') + (it.danger ? ' danger' : ''), (it.icon ? ICON[it.icon] : '<span class="ph"></span>') + `<span>${it.label}</span>` + (it.hint ? `<span class="c-hint">${it.hint}</span>` : ''));
     b.setAttribute('role', 'menuitem'); if (it.dis) b.disabled = true;
-    b.addEventListener('click', () => { closeMenu(); it.act(); });
+    if (it.sub){ b._sub = it.sub; b.setAttribute('aria-haspopup', 'menu'); b.insertAdjacentHTML('beforeend', '<span class="c-more">' + ICON.chev + '</span>'); }
+    else b.addEventListener('click', () => { closeMenu(); it.act(); });
     m.append(b);
   }
   document.body.append(m);
+  return m;
+}
+function menu(items, at, from){
+  closeMenu();
+  const m = menuBox(items);
   const w = m.offsetWidth, hh = m.offsetHeight;
   let x = at.x, y = at.y; if (x + w > innerWidth - 4) x = innerWidth - w - 4; if (y + hh > innerHeight - 4) y = Math.max(4, at.y0 != null ? at.y0 - hh - 4 : innerHeight - hh - 4);
   m.style.left = x + 'px'; m.style.top = y + 'px';
-  MENU = {el:m, from}; if (from) from.classList.add('open');
+  MENU = {el:m, from, sub:SubMenu.attach(m, {row:t => t.closest('.c-menuitem'), open:r => r._sub ? menuBox(r._sub) : null})}; if (from) from.classList.add('open');
 }
-document.addEventListener('pointerdown', e => { if (MENU && !MENU.el.contains(e.target)) closeMenu(); }, true);
+document.addEventListener('pointerdown', e => { if (MENU && !MENU.el.contains(e.target) && !MENU.sub.has(e.target)) closeMenu(); }, true);
 function editorMenu(id, btn, addTab){
   const n = locate(id).n, curE = n.tabs[n.ti], r = btn.getBoundingClientRect();
   menu([{head:addTab ? 'Add a tab' : 'Editor type'}, ...EDITORS.map((k, i) => ({label:edName(k), icon:edIcon(k), hint:'Shift F' + (i + 1), cur:!addTab && k === curE, act:() => setEditor(id, k, addTab)}))],

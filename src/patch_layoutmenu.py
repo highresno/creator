@@ -106,13 +106,13 @@ lbody=rep(lbody,'  <span class="brand">Create</span>\n','  <button class="brand"
 lbody=rep(lbody,'  <div class="ltabs" id="ltabs" role="tablist"></div>\n','')
 lbody=rep(lbody,'  <div class="sp"></div>\n','  <div class="ctabs" id="ctabs" role="tablist" aria-label="Open comps"></div>\n  <div class="ltabs" id="ltabs" role="tablist"></div>\n') # one line (Magnus 2026-12-22): app icon, comp tabs (comptabs.js), layout tabs at the far right
 ljs+=r"""
-// the app icon opens the menu: File and Edit in one list (Magnus 2026-12-22). Items are the same commands as search.
+// the app icon opens the menu: File and Edit, each opens on hover (Magnus 2026-12-22). Items are the same commands as search.
 const MENUS = {file:['file.import'], edit:['edit.undo', 'edit.redo', 'sep', 'edit.deselect']};
 const appB = document.getElementById('appB'); let appWasOpen = false; // a press closes any menu first, so remember that it was this one: a second click only closes it
 addEventListener('pointerdown', () => { appWasOpen = !!MENU && MENU.from === appB; }, true);
 appB.addEventListener('click', () => { const b = appB; if (!window.CreateCmd || appWasOpen){ appWasOpen = false; return; }
   const r = b.getBoundingClientRect(), row = (id => { if (id === 'sep') return {sep:true}; const c = CreateCmd(id); return {label:c.label, hint:c.kbd, act:c.run}; });
-  menu([{head:'File'}, ...MENUS.file.map(row), {sep:true}, {head:'Edit'}, ...MENUS.edit.map(row)], {x:r.left, y:r.bottom + 4}, b); });
+  menu([{label:'File', sub:MENUS.file.map(row)}, {label:'Edit', sub:MENUS.edit.map(row)}], {x:r.left, y:r.bottom + 4}, b); });
 """
 lcss+="""
 .brand{flex:none;width:var(--tile);height:var(--tile);padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;border-radius:var(--radius-tile);overflow:hidden}
