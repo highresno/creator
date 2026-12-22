@@ -125,6 +125,7 @@ function kmDown(e){if(!KEYMAP||ngDragging)return;if(sortKey(e))return; // a row 
   if(!mods&&e.code==='Backspace'&&!opBusy(e)&&InlineName.resetAt(lastPtr[0],lastPtr[1])){e.preventDefault();e.stopImmediatePropagation();return} // over a renamed thing's name (rename.js)
   const panel=kmPanelAt(lastPtr[0],lastPtr[1]);
   if(typeof mkKeyDown==='function'&&mkKeyDown(e,mods,panel)){e.stopImmediatePropagation();return} // markers.js: G / X / F2 on selected markers
+  if(typeof ViewTools==='object'&&ViewTools.key(e,panel)){e.stopImmediatePropagation();return} // the viewer's active tool (tools.js)
   for(const k of KEYMAP){if(!k.code||k.code!==e.code||(k.mods||'')!==mods)continue;const fn=k.run&&(k.run[panel]||k.run['*']);
     if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(!fn||e.repeat&&!k.run['*'])return;
     const why=k.cmd&&kmWhy(k.cmd,panel);if(why)toast(why);else fn(e);return}} // the key and its grey row follow the same condition (cmdneeds.js)
