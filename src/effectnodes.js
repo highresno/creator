@@ -130,6 +130,9 @@ function ngAttach(inst){
 }
 // ---------- the graph picker: ONE component, in Properties and at the top of the Nodes panel (Magnus) ----------
 // o: {g:()=>graph, pick(g), users:()=>count, single() (click the count), pin() (Nodes panel only)}
+// how many places use a graph: ONE round badge everywhere (Magnus), never text beside the name. run = a click makes a single-user copy
+function ngCountEl(n,run){const u=el(run?'button':'span','ng-count');u.textContent=n;u.dataset.tip=run?'Used in '+n+' places: make a copy only for this one':'Used in '+n+(n===1?' place':' places');
+  if(run){u.setAttribute('aria-label','Make single user');for(const t of ['mousedown','pointerdown'])u.addEventListener(t,ev=>ev.stopPropagation());u.addEventListener('click',ev=>{ev.stopPropagation();run()})}return u}
 function ngPickerEl(o0){const o={...o0};for(const k of ['pick','newG','single'])if(o0[k])o[k]=(...a)=>AppHistory.group(null,()=>o0[k](...a.map(x=>typeof x==='function'?x():x))); // a new or copied graph and its use = one step
   const row=el('div','ngpick'),g=o.g();
   const choose=!g&&NG.some(ngIsRoot);
@@ -147,8 +150,7 @@ function ngPickerEl(o0){const o={...o0};for(const k of ['pick','newG','single'])
     b.querySelector('.ngn').onclick=e=>{e.stopPropagation();o.newG?o.newG():o.pick(()=>ngNew())};
   }
   row.append(b);
-  const n=g&&o.users?o.users():0;if(n>1){const u=el('button','ngusers');u.textContent=n;u.dataset.tip='Users: make a copy only for this layer';u.setAttribute('aria-label','Make single user');
-    u.addEventListener('mousedown',ev=>ev.stopPropagation());u.addEventListener('click',ev=>{ev.stopPropagation();o.single()});row.append(u)}
+  const n=g&&o.users?o.users():0;if(n>1)row.append(ngCountEl(n,()=>o.single()));
   const ib=(cmd,tip,fn,on)=>{const x=el('button','ngib'+(on?' on':''),cmdIcon(cmd)||'');x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.addEventListener('mousedown',ev=>ev.stopPropagation());x.addEventListener('click',ev=>{ev.stopPropagation();fn()});row.append(x)};
   if(g||choose)ib('nodes.new_graph','New Effect Nodes',()=>o.newG?o.newG():o.pick(()=>ngNew()));
   if(g)ib('nodes.duplicate_graph','Duplicate Effect Nodes',()=>o.pick(()=>ngClone(g)));
@@ -168,8 +170,8 @@ function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Effe
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it
 function ngDrop(o,x,y,w){const cur=o.g();ngSearchMenu(x,y,w,'Search Effect Nodes',q=>NG.filter(g=>(ngIsRoot(g)||o.pin)&&(!q||g.name.toLowerCase().includes(q))).map(g=>{const n=ngUsers(g);
-  return {label:g.name+(n?'  ·  '+n:''),cur:cur===g,act:()=>o.pick(g),del:()=>ngDeleteGraph(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Save to library',action:()=>ngLibrarySave(g)},{label:g.outputs?'Delete group':'Delete Effect Nodes',action:()=>ngDeleteGraph(g)}])}}).concat(
-    ngLibraryRest().filter(x=>(!x.graphs[0].outputs||o.pin)&&(!q||x.name.toLowerCase().includes(q))).map(x=>({label:x.name+'  ·  Library',act:()=>o.pick(()=>ngLibraryLoad(x,g=>ngLib('add from library',g))),del:()=>ngLibraryDrop(x),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Remove from library',action:()=>ngLibraryDrop(x)}])}))))}
+  return {label:g.name,count:n,cur:cur===g,act:()=>o.pick(g),del:()=>ngDeleteGraph(g),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Save to library',action:()=>ngLibrarySave(g)},{label:g.outputs?'Delete group':'Delete Effect Nodes',action:()=>ngDeleteGraph(g)}])}}).concat(
+    ngLibraryRest().filter(x=>(!x.graphs[0].outputs||o.pin)&&(!q||x.name.toLowerCase().includes(q))).map(x=>({label:x.name,note:'Library',act:()=>o.pick(()=>ngLibraryLoad(x,g=>ngLib('add from library',g))),del:()=>ngLibraryDrop(x),ctx:ev=>openMenu(ev.clientX,ev.clientY,[{label:'Remove from library',action:()=>ngLibraryDrop(x)}])}))))}
 function ngDeleteGraph(g){
   if(!g||!NG.includes(g))return false;
   const users=ngInstances().filter(x=>x.e.values.graph===g.id);
@@ -195,6 +197,7 @@ function ngSearchMenu(x,y,w,ph,items){closeMenu();document.querySelectorAll('.ng
   const inp=el('input','ngq');inp.spellcheck=false;inp.placeholder='Search';inp.setAttribute('aria-label',ph);const list=el('div','ngl');box.append(inp,list);
   const close=()=>{box.remove();removeEventListener('pointerdown',out,true)};const out=ev=>{if(!box.contains(ev.target))close()};
   const draw=()=>{list.innerHTML='';for(const it of items(inp.value.trim().toLowerCase())){const b=el('button','mi'+(it.cur?' cur':''));b.innerHTML='<span></span>';b.firstChild.textContent=it.label;
+    if(it.note)b.append(el('span','ng-note',it.note));if(it.count)b.append(ngCountEl(it.count));
     b.addEventListener('click',()=>{close();it.act()});if(it.del){
       b._del=it.del;
       const del=el('span','ng-delete','×');del.title='Delete '+it.label;

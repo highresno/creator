@@ -76,15 +76,6 @@ function ngListSearch(items,placeholder,at=lastPtr){
   srch.box.querySelector('input').placeholder=placeholder;
   srch.box.querySelector('.sfoot span').lastChild.textContent='Select';
 }
-function ngToggleSockets(){
-  if(ngDragging)return;
-  ngEdit('toggle sockets',g=>{
-    for(const n of g.nodes.filter(n=>ngSel.has(n.id)&&ngIsIo(n))){
-      if(n.onlyInput||n.compact){delete n.onlyInput;delete n.compact}
-      else n.compact=true;
-    }
-  });
-}
 function ngTab(){
   if(ngDragging)return;
   const g=ngTarget()?.g,n=ngSel.size===1&&ngNode(g,[...ngSel][0]);
@@ -95,11 +86,7 @@ function ngTab(){
 function ngGroupRows(n,d,hd){
   const child=ngById(n.group);if(!child)return;
   if(ngUsers(child)>1){ // one user = no number (Blender)
-    const count=el('button','ngusers');count.textContent=ngUsers(child);
-    count.title='Make single user';
-    count.onpointerdown=e=>e.stopPropagation();
-    count.onclick=()=>ngSingleUser(n);
-    hd.append(count);
+    hd.append(ngCountEl(ngUsers(child),()=>ngSingleUser(n)));
   }
   const outs=ngOutsOf(child),main=outs.find(port=>!port.kind.startsWith('value')); // the main image output sits on the header (straight stream)
   for(const port of outs){

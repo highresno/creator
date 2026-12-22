@@ -80,19 +80,20 @@ function ngNodeShape(g,n,d){
   d.classList.add('fold');
 }
 var ngPicked=g=>g.nodes.filter(n=>ngSel.has(n.id));
-function ngToggle(label,key,types){
+// A toggle on several nodes gives them all the SAME state (Magnus): on for all when one is off, else off for all.
+function ngToggle(label,types,is,set){
   if(ngDragging||!ngSel.size)return;
   ngEdit(label,g=>{
-    const list=ngPicked(g).filter(types),on=!list.every(n=>n[key]);
-    for(const n of list)if(on)n[key]=true;else delete n[key];
+    const list=ngPicked(g).filter(types),on=!list.every(is);
+    for(const n of list)if(is(n)!==on)set(n,on);
   });
 }
-var ngFold=()=>ngToggle('fold nodes','fold',n=>!['frame','reroute'].includes(n.type));
+var ngFlag=key=>[n=>!!n[key],(n,on)=>{if(on)n[key]=true;else delete n[key]}];
+var ngFold=()=>ngToggle('fold nodes',n=>!['frame','reroute'].includes(n.type),...ngFlag('fold'));
 function ngHideUnused(){
-  const g=ngTarget()?.g;if(!g||!ngSel.size)return;
-  const inputs=ngPicked(g).some(ngIsIo);
-  if(inputs)return ngToggleSockets();
-  ngToggle('hide unused sockets','tidy',n=>!['frame','reroute','in','out'].includes(n.type));
+  const [tidy,setTidy]=ngFlag('tidy');
+  ngToggle('hide unused sockets',n=>!['frame','reroute','out'].includes(n.type),n=>ngIsIo(n)?ngTidyInputs(n):tidy(n),
+    (n,on)=>ngIsIo(n)?ngTidyInputsSet(n,on):setTidy(n,on));
 }
 function ngSelectAll(){const g=ngTarget()?.g;if(g){ngSel=new Set(g.nodes.map(n=>n.id));ngDraw(true)}}
 function ngSelectLinked(){

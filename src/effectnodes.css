@@ -102,7 +102,7 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
   background:color-mix(in srgb,var(--accent) 12%,transparent);
 }
 .ngsel .ngn{flex:1;text-align:left;cursor:text}
-.ng-delete{margin-left:auto;padding:0 var(--space-2);font-size:var(--text-lg)}
+.ng-delete{padding:0 var(--space-2);font-size:var(--text-lg)}
 .ng-delete:hover,.ng-inrow.cur{color:var(--accent);background:var(--surface-raised)}
 .ng-side{display:flex;flex-direction:column}
 .ng-ins{flex:1;min-height:48px;overflow:auto}
@@ -111,7 +111,13 @@ body.ng-dragging,body.ng-dragging *{cursor:copy!important}
 .ng-setting{display:grid;grid-template-columns:55px minmax(0,1fr);align-items:center;gap:var(--space-2);margin:var(--space-1) 0;font-size:var(--text-sm);color:var(--text-muted)}
 .ng-setting>*{width:100%;min-width:0}
 .ng-head{display:flex;align-items:center;gap:var(--space-1)}
-.ng-node .ngusers{height:18px;margin-left:auto}
+#nodesHost .ng-node .ng-count{margin-left:auto}
+/* how many places use a graph: a round badge (ngCountEl), apart from the name. The id beats the panels' own button rules */
+:is(#nodesHost,body) .ng-count{flex:none;box-sizing:border-box;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;align-self:center;border:0;border-radius:var(--radius-pill);background:color-mix(in srgb,var(--text-muted) 28%,transparent);color:var(--text);font:inherit;font-size:var(--text-xs);line-height:1;font-variant-numeric:tabular-nums}
+button.ng-count{cursor:pointer}
+:is(#nodesHost,body) button.ng-count:hover{color:var(--accent)}
+.ngdrop .mi>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ng-note{color:var(--text-muted);font-size:var(--text-xs)}
 .ng-node .ng-lock>*:not(.ng-sock){pointer-events:none;opacity:.7}
 .ng-node .ng-lock .plabel [data-rn]{pointer-events:auto}
 .ng-range-warning{border-left:2px solid var(--accent)}
