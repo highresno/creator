@@ -33,6 +33,9 @@
   --surface-raised:var(--p-grey-5);  /* hover on a surface, inputs */
   --surface-overlay:var(--p-grey-7); /* hover inside menus, keycaps */
   --floating:var(--p-grey-2);        /* tooltips, menus, HUD */
+  --menu-bg:var(--p-grey-7);         /* every menu and dropdown: clearly lighter than the panels under it (Magnus 2026-12-22) */
+  --menu-hover:var(--p-grey-9);      /* the row you are on */
+  --menu-border:var(--p-grey-9);     /* its edge and the lines between groups */
   --border:var(--p-grey-8);          /* hairlines between things */
   --border-control:var(--p-grey-10); /* the edge of a control (3:1) */
   --text:var(--p-grey-13);
@@ -76,7 +79,8 @@
   /* radius: pick by ROLE, never by look */
   --radius-key:var(--p-r-1);      /* keycaps, tiny chips */
   --radius-control:var(--p-r-2);  /* buttons, icon buttons, fields, menu items, rows */
-  --radius-popover:var(--p-r-3);  /* tooltips, menus, popovers, the pointer's tool box */
+  --radius-popover:var(--p-r-3);  /* tooltips, popovers, the pointer's tool box */
+  --radius-menu:var(--p-r-0);     /* menus, dropdowns and their rows: square (Magnus 2026-12-22) */
   --radius-panel:var(--p-r-2);    /* panels, dialogs: same as the editor dropdown (Magnus 2026-12-19) */
   --radius-pill:var(--p-r-pill);  /* switches only */
   --radius-tile:var(--p-r-2);     /* icon buttons (tiles): same as controls and panels (Magnus 2026-12-19) */

@@ -19,7 +19,7 @@ One system for every Create prototype now and the real app later. Change a value
 
 ## Rules
 1. No raw values outside `tokens.css`. Need a new value? Add a semantic token (and a primitive if the scale lacks it), then use it.
-2. Pick tokens by ROLE, not by look: a menu uses `--radius-popover` even if another token has the same px.
+2. Pick tokens by ROLE, not by look: a tooltip uses `--radius-popover` even if another token has the same px.
 3. Reuse a `c-` component before writing a new one. A new component goes in `components.css`, not in a prototype.
 4. Content is not UI: test images and demo layers may use raw colours between `tokens-ok-begin` and `tokens-ok-end` markers.
 5. Dark only. No shadows (`box-shadow` only `none`). Separate by tone and hairlines.
@@ -27,7 +27,7 @@ One system for every Create prototype now and the real app later. Change a value
 7. UI text is never selectable; only a field being typed in.
 
 ## Locked decisions (Magnus, 2026-12-19)
-- Radius scale "Tight, like Blocks": keycap 2px (`--radius-key`), buttons/icon buttons/fields/menu items 3px (`--radius-control`), tooltips/menus/popovers/tool box 6px (`--radius-popover`), panels/dialogs 3px like controls (`--radius-panel`, Magnus 2026-12-19), pill only for switches (`--radius-pill`).
+- Radius scale "Tight, like Blocks": keycap 2px (`--radius-key`), buttons/icon buttons/fields 3px (`--radius-control`), tooltips/popovers/tool box 6px (`--radius-popover`), panels/dialogs 3px like controls (`--radius-panel`, Magnus 2026-12-19), pill only for switches (`--radius-pill`).
 - Tooltip look C: dark box, hairline, label in Google Sans Flex, shortcut as small mono keycaps; 350 ms delay (Imagine).
 - Fonts: Google Sans Flex (UI), Google Sans Code (numbers, keys). Icons: Hugeicons Free 4.5.0, stroke 1.5, 16 px in controls.
 - Pointer: Imagine's light arrow + white 28 px tool box (`--toolbox-*`).
@@ -40,3 +40,4 @@ One system for every Create prototype now and the real app later. Change a value
 
 ## Dropdowns (Magnus 2026-12-21)
 - No check marks in dropdown menus. The chosen option (or options, in a checklist menu) shows as accent text. Built into `.c-menuitem[aria-checked]` in components.css; the canvas menu (`.mi`) follows the same rule.
+- Menus and dropdowns (Magnus 2026-12-22): square (`--radius-menu`), `--menu-bg` is clearly lighter than the panels under it, `--menu-hover` for the row you are on, `--menu-border` for the edge and lines. A submenu shares its edge line with the menu, never a gap.
