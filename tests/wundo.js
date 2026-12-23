@@ -95,7 +95,7 @@ T.media=async()=>{const t=await start('media'),{pg}=t;await add(pg,'Overlay');
     ['media: rename',async()=>{await pg.evaluate(()=>{const id=CreateMedia.list().find(m=>m.name==='Overlay').id;InlineName.open('media',id)});await pg.keyboard.type('Plate');await pg.keyboard.press('Enter')}],
     ['viewer: rotate',async()=>{await t.over(V);await pg.keyboard.press('r');await pg.keyboard.type('30');await pg.keyboard.press('Enter')}],
     ['media: favourite',async()=>{await item('Test video').click({button:'right'});await sl(200);await pg.locator('#mediaPop .c-menuitem',{hasText:'favourites'}).click()}],
-    ['comp renamed',async()=>{await pg.evaluate(()=>InlineName.open('comp','@',{within:'.vh-comp'}));await pg.keyboard.type('Intro');await pg.keyboard.press('Enter')}],
+    ['comp renamed',async()=>{await pg.evaluate(()=>InlineName.open('comp',document.querySelector('.ctab.cur [data-rn^="comp:"]').dataset.rn.slice(5),{within:'.vh-comp'}));await pg.keyboard.type('Intro');await pg.keyboard.press('Enter')}],
     ['media: remove the comp',async()=>{await item('Intro').click();await pg.keyboard.press('x')}],
   ],[V,M,'.vh-comp']);
   await pg.keyboard.press('Control+z');await sl(300);t.ok('comp is back with its layer',await pg.evaluate(()=>__d.layers.length===1&&__h.comps()===1));t.ok('comp and media share the name',(await names()).includes('Intro'),await names());

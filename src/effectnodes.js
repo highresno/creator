@@ -191,12 +191,15 @@ function ngPickerEl(o0){const o={...o0};for(const k of ['pick','newG','single'])
 var ngDropClose=()=>{closeMenu();document.querySelectorAll('.ngdrop').forEach(x=>x.remove())};
 function ngRenamed(g,label,o,v,key='name'){const before=JSON.stringify(g);o[key]=v;ngRecord(g,before,label);
   ngHeadSig='';dirty=true;ngDraw(true);panelBuild();tlRender(true)}
-InlineName.kind('graph',{obj:id=>ngById(id),get:id=>ngById(id)?.name??null,set:(id,v)=>{const g=ngById(id);if(g)ngRenamed(g,g.outputs?'rename group':'rename Nodes',g,v)},start:()=>ngDropClose()}); // the first press opened the list
+// the selected groups and frames of the graph on screen, left to right
+var ngNamesPicked=()=>{const g=ngTarget()?.g,was=new Set(ngSel);return {keys:[...new Set(g?ngPicked(g).filter(n=>n.group||n.type==='frame').sort((a,b)=>a.x-b.x||a.y-b.y).map(n=>n.group?'graph:'+n.group:'frame:'+g.id+'/'+n.id):[])],
+  back:()=>{ngSel=was;ngDraw(true)}}};
+InlineName.kind('graph',{show:()=>ngFrame(),picked:ngNamesPicked,obj:id=>ngById(id),get:id=>ngById(id)?.name??null,set:(id,v)=>{const g=ngById(id);if(g)ngRenamed(g,g.outputs?'rename group':'rename Nodes',g,v)},start:()=>ngDropClose()}); // the first press opened the list
 var ngNamed=(id,list)=>{const [gid,x]=id.split('/'),g=ngById(gid);return {g,x:g&&g[list]?.find(o=>o.id===x)}};
 InlineName.kind('input',{obj:id=>ngNamed(id,'inputs').x,get:id=>ngNamed(id,'inputs').x?.name??null,set:(id,v)=>{const {g,x}=ngNamed(id,'inputs');if(x)ngRenamed(g,'rename input',x,v)}});
 InlineName.kind('output',{obj:id=>ngNamed(id,'outputs').x,get:id=>ngNamed(id,'outputs').x?.name??null,set:(id,v)=>{const {g,x}=ngNamed(id,'outputs');if(x)ngRenamed(g,'rename output',x,v)}});
 var ngNameEl=(type,id,text)=>{const s=el('span');s.textContent=text;return InlineName.mark(s,type,id)};
-InlineName.kind('frame',{orig:()=>'Frame',get:id=>{const {x}=ngNamed(id,'nodes');return x?x.label||'Frame':null},set:(id,v)=>{const {g,x}=ngNamed(id,'nodes');if(x)ngRenamed(g,'rename frame',x,v,'label')}});
+InlineName.kind('frame',{show:()=>ngFrame(),picked:ngNamesPicked,orig:()=>'Frame',get:id=>{const {x}=ngNamed(id,'nodes');return x?x.label||'Frame':null},set:(id,v)=>{const {g,x}=ngNamed(id,'nodes');if(x)ngRenamed(g,'rename frame',x,v,'label')}});
 function ngPicker(e){return ngPickerEl({g:()=>ngOf(e),pick:g=>{pChange('use Nodes',()=>{e.values.graph=g.id},true);ngShow()},
   users:()=>ngUsers(ngOf(e)),single:()=>{const c=ngClone(ngOf(e));pChange('make single user',()=>{e.values.graph=c.id},true);ngShow()}})}
 // the searchable list (Blender's data-block menu): type to filter, pick a graph, or right-click a graph to delete it

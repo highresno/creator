@@ -171,7 +171,7 @@ function ngExpanded(graph,view=false){
 function ngSingleUser(n){ngEdit('make single user',()=>{n.group=ngClone(ngById(n.group)).id})}
 function ngGroupActions(n){
   return [{label:'Edit group',kbd:'Tab',action:()=>ngEnter(n)},
-    {label:'Rename…',action:()=>InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`})},
+    {label:'Rename…',action:()=>InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`})},...InlineName.numberItem('graph'),
     {label:'Make single user',disabled:ngUsers(ngById(n.group))<2,action:()=>ngSingleUser(n)},
     {label:'Ungroup',kbd:'Ctrl+Alt+G',action:ngUngroup},
     ...(ngSel.size>1&&ngSel.has(n.id)?[{cmd:'nodes.insert_group'}]:[]),

@@ -46,6 +46,9 @@ function layerOrig(L){const m=L.mid&&window.CreateMedia&&CreateMedia.item?Create
   return L.name0??(L.nameOwn&&LY_KINDS[L.kind]?lyName(L.kind):null)}
 InlineName.kind('layer',{obj:layerOf,orig:uid=>{const L=layerOf(uid);return L&&layerOrig(L)},
   reset:(uid,name)=>{const L=layerOf(uid),from={name:L.name,nameOwn:L.nameOwn},to={name,nameOwn:false};Object.assign(L,to);pushMulti([{L,from,to}],'reset name');afterLayerEdit()},
+  // left to right in the timeline, the top one first when they start together
+  picked:()=>{const was=[...selSet],on=sel;return {keys:was.filter(L=>layers.includes(L)).sort((a,b)=>a.in-b.in||b.track-a.track).map(L=>'layer:'+L.uid),back:()=>{selList(was);if(was.includes(on))sel=on;panelBuild();tlRender(true)}}},
+  show:uid=>{const L=layerOf(uid);if(L)tlReveal(L.track,L.in,cssPx('--mk-name-max'))},
   start:()=>tlGrpKeep(),get:uid=>{const L=layers.find(x=>x.uid===uid);return L&&!tlLocked(L)?L.name:null},set:(uid,name)=>{const L=layers.find(x=>x.uid===uid);if(L)renameLayer(L,name)}});
 function layerRename(L){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);
   if(tlLocked(L)){toast('Track is locked');return}
@@ -58,14 +61,16 @@ function layerMenu(L,x,y,frame,more=[]){
     ...(ncIs(L)?[{cmd:'layer.open_comp'},'sep']:[]),
     {cmd:'layer.duplicate',label:'Duplicate'},{cmd:'layer.precompose'},{cmd:'layer.split'},{cmd:'layer.trim_start'},{cmd:'layer.trim_end'},
     'sep',
-    {cmd:'key.clear'},{cmd:'layer.rename',label:'Rename…',disabled:ts.length!==1},{cmd:'layer.label_colour',action:()=>colorMenu(L,x,y)},
+    {cmd:'key.clear'},{cmd:'layer.rename',label:'Rename…'},...InlineName.numberItem('layer'),{cmd:'layer.label_colour',action:()=>colorMenu(L,x,y)},
     {label:'Frame selected',kbd:'F',action:frame},...more,
     'sep',
     {cmd:'layer.delete',label:'Delete',danger:true}]);
   panelBuild();dirty=true}
 // F2 = rename the active layer (Magnus 2026-12-20, approved key)
-addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey||e.metaKey||!sel||sel===comp||mv||drag||dlgEl)return;
-  const t=e.target;if(t&&t.closest&&t.closest('input,textarea,[contenteditable="true"]'))return;e.preventDefault();closeMenu();layerRename(sel)});
+// over the media browser it renames what is selected there (Magnus 2026-12-23), never a layer
+addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey||e.metaKey||mv||drag||dlgEl)return;
+  const t=e.composedPath()[0],media=kmPanelAt(lastPtr[0],lastPtr[1])==='media';if(!media&&(!sel||sel===comp))return;if(t&&t.closest&&t.closest('input,textarea,[contenteditable="true"]'))return;e.preventDefault();closeMenu();
+  if(media){if(!CreateMedia.renamePicked())toast('No media selected')}else layerRename(sel)});
 // Search is the way to reach everything (Magnus 2026-12-20): every layer, timeline and key action is a command too
 {const has=()=>selSet.size>0;
  const reset=(p,label)=>()=>{if(sel)commitSet(sel,p(sel),label)};
@@ -103,7 +108,9 @@ COMMANDS.push({id:'key.clear',name:'Clear keyframes',aliases:['clear','remove','
 COMMANDS.push({id:'track.colour',name:'Track colour…',aliases:['track','colour','color','label','tint'],run:()=>{if(sel)trackColorMenu(sel.track,ptrCss.x,ptrCss.y)}});
 
 // renaming what has no key of its own is a command too (every action is a command)
-InlineName.kind('fx',{orig:uid=>{const f=fxOwner(uid);return f?lbl('effect.'+f.e.effect):null},empty:true,start:()=>tlGrpKeep(),get:uid=>{const f=fxOwner(uid);return f?fxName(f.e):null},set:(uid,v)=>{const f=fxOwner(uid);if(!f)return;if(sel!==f.L)selOnly(f.L);
+InlineName.kind('fx',{picked:()=>{const L=sel,was=kmFxSel().map(e=>e.uid),pick=[...(L?.pick||[])],on=P.selected;return {keys:L?.effects?L.effects.filter(e=>was.includes(e.uid)).map(e=>'fx:'+e.uid):[],
+    back:()=>{if(sel!==L)return;L.pick=pick;P.selected=on;panelBuild();tlRender(true)}}},
+  orig:uid=>{const f=fxOwner(uid);return f?lbl('effect.'+f.e.effect):null},empty:true,start:()=>tlGrpKeep(),get:uid=>{const f=fxOwner(uid);return f?fxName(f.e):null},set:(uid,v)=>{const f=fxOwner(uid);if(!f)return;if(sel!==f.L)selOnly(f.L);
   const e=f.e,name=v&&v!==lbl('effect.'+e.effect)?v:null;if(name===(e.name||null))return;pChange('rename '+lbl('effect.'+e.effect),()=>{e.name=name},true);tlRender(true)}});
 function fxOwner(uid){for(const L of layers){const e=(L.effects||[]).find(x=>x.uid===uid);if(e)return tlLocked(L)||EFFECTS[e.effect].fixed?null:{L,e}}return null} // the Text row of a text layer has no name of its own
 function renameFx(e){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);InlineName.open('fx',e.uid,{within:at&&at.closest('#timelineHost')?'#timelineHost':'#props',at:lastPtr})}
