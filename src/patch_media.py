@@ -81,7 +81,7 @@ C.addEventListener('dragstart',e=>{if(!e.dataTransfer.types.includes('text/x-cre
 C.addEventListener('dragend',()=>{CreateMedia.drag=null});
 window.CreateMedia=Object.assign(window.CreateMedia||{},{item(id){const i=ITEMS.find(x=>x.id===id);if(!i||i.offline)return null;
   const kind=i.real?i.real.kind:(i.type==='audio'?'audio':'image');const url=i.real?i.real.url:(i.img?SRC(i.img):null);
-  return {id:i.id,name:i.name,name0:i.name0,orig:i.orig||i.name,type:i.type,kind,url,cp:i.cp,w:i.w,h:i.h,fps:i.fps,audio:!!i.audio||kind==='audio',dur:i.type==='video'||i.type==='sequence'||i.type==='audio'||kind==='video'||kind==='audio'?i.dur:0}},drag:null,
+  return {id:i.id,fid:i.real?.fid,name:i.name,name0:i.name0,orig:i.orig||i.name,type:i.type,kind,url,cp:i.cp,w:i.w,h:i.h,fps:i.fps,audio:!!i.audio||kind==='audio',dur:i.type==='video'||i.type==='sequence'||i.type==='audio'||kind==='video'||kind==='audio'?i.dur:0}},drag:null,
   selected(){return [...sel]},renamePicked(){return renamePicked()},canRename(){return !!renameTarget()},nameKinds(){return delTarget()?.side?['bin']:['media']},colorItems(){return colorItems()},setColor(ids,cp,quiet){setColor(ids,cp,quiet)},pickedBins(){return pickedSide()},canSaveSmart(){return canSaveSmart()},
   list(){return ITEMS.filter(i=>!i.offline).map(i=>({id:i.id,name:i.name,name0:i.name0,orig:i.orig||'',type:i.type,typeLabel:LABELS[i.type],bin:i.bin?binPath(i.bin).join(' '):'',dur:i.dur?fmtDur(i.dur):'',secs:i.dur||0,w:i.w,h:i.h,fps:i.fps}))}});
 // search is god (Magnus): the browser's switches are search commands too
@@ -140,7 +140,9 @@ cjs=rep(cjs,"m.style.transform=`translate(${Math.max(8,r.left-m.offsetWidth-6)}p
 
 # the project survives a reload (Magnus): every layer gets a recipe for its picture (srcRef), persist.js saves and restores
 cjs=rep(cjs,"  evalAll();go()};","  if(projRestore(go))return;\n  evalAll();go()};")
-cjs=rep(cjs,"      importLayer({w:b.width,h:b.height},()=>addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2));toast(`${f.name} added`)}","      importLayer({w:b.width,h:b.height},()=>addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2));projKeepImage(sel,b);toast(`${f.name} added`)}")
+cjs=rep(cjs,"      importLayer({w:b.width,h:b.height},()=>addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2));toast(`${f.name} added`)}","      importLayer({w:b.width,h:b.height},()=>addLayer(f.name,b,b.width,b.height,(comp.w-b.width)/2,(comp.h-b.height)/2));projKeep(sel,'image',url,fid);toast(`${f.name} added`)}")
+cjs=rep(cjs,"(comp.w-w)/2,(comp.h-h)/2,v));v.loop=false;","(comp.w-w)/2,(comp.h-h)/2,v));projKeep(sel,'video',url,fid);v.loop=false;")
+cjs=rep(cjs,"  const url=URL.createObjectURL(f);\n  if(f.type.startsWith('video/')){","  const fid=MediaFiles.keep(f),url=MediaFiles.url({fid});\n  if(f.type.startsWith('video/')){")
 # G over the timeline moves what is selected: keys if any are picked, else the clips (Magnus 2026-12-20; P/S/R/T/A show rows)
 cjs=rep(cjs,"  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide","  if(overTimeline&&!mv&&!drag&&plain&&!e.shiftKey&&e.code==='KeyG'){e.preventDefault();if(!e.repeat)tlGrab();return}\n  if(!mv&&!drag&&!overViewer)return;\n  // Tab: hide")
 

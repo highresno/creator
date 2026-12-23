@@ -246,6 +246,18 @@ function add(type,name,bin,o){ITEMS.push(Object.assign({id:'m'+(nextId++),type,n
 add('video','Test video',null,{orig:'test-video.mp4',w:3840,h:2160,fps:25,dur:10,codec:'H.264',audio:'48 kHz · 2 ch',mb:11.9,real:{kind:'video',url:'media/test-video.mp4'}});
 add('image','Overlay',null,{orig:'overlay.png',w:3840,h:2160,fps:0,dur:0,codec:'PNG',alpha:true,mb:0.2,real:{kind:'image',url:'media/overlay.png'}});
 
+/* The items and bins come back after a reload (Magnus 2026-12-23). Your own files are copies in the browser (MediaFiles, src/mediastore.js),
+   found by real.fid. Comps are added again by the app from the project. */
+const ITEMS_KEY='create.proto.media.items',ownFile=i=>i.real&&i.real.fid;
+let itemsLast=null;
+{let s=null;try{itemsLast=localStorage.getItem(ITEMS_KEY);s=JSON.parse(itemsLast)}catch(e){}
+  if(s&&Array.isArray(s.items)){ITEMS=s.items;nextId=Math.max(s.nextId||1,...ITEMS.map(i=>+i.id.slice(1)+1||1));BINS.push(...s.bins||[]);
+    for(const i of ITEMS)if(ownFile(i)){i.offline=false;i.real.url=''}}}
+function saveItems(){const text=JSON.stringify({nextId,bins:BINS,items:ITEMS.filter(i=>i.type!=='comp').map(i=>ownFile(i)?{...i,real:{...i.real,url:''}}:i)});if(text===itemsLast)return;
+  try{if(localStorage.getItem(ITEMS_KEY)!==itemsLast)return; // another tab has saved: it owns the list now
+    localStorage.setItem(ITEMS_KEY,text);itemsLast=text}catch(e){}}
+setInterval(saveItems,1000);addEventListener('pagehide',saveItems);
+
 /* ---------- view state (saved) ---------- */
 const PREF_KEY='create.proto.media';
 const S=Object.assign({scope:'all',chips:null,view:'grid',size:168,group:'bin',sort:'name',dir:1,side:true,detail:true,info:false,keys:false,shut:[],open:[],sideW:200,detailW:280,
@@ -801,7 +813,7 @@ function linkFile(id,f,replace){
   const i=ITEMS.find(x=>x.id===id);if(!i)return;
   const kind=f.type.startsWith('video')?'video':f.type.startsWith('image')?'image':f.type.startsWith('audio')?'audio':null;if(!kind)return;
   record(replace?'replace file':'relink file',snap());
-  const url=URL.createObjectURL(f),real={kind,url};REALS.set(id,real);
+  const fid=MediaFiles.keep(f),url=MediaFiles.url({fid}),real={kind,url,fid};REALS.set(id,real);
   Object.assign(i,{real,offline:false,mb:f.size/1e6,gfx:undefined});
   i.orig=f.name;if(replace){i.name=f.name;delete i.name0;i.type=kind;i.codec=(f.name.split('.').pop()||'').toUpperCase();delete i.cp;if(kind!=='video')i.fps=0}
   waveCache.delete(id);readColor(i,f);
@@ -858,7 +870,7 @@ function importFiles(files){
   const done=()=>{if(--pending>0)return;sel=new Set(added);anchor=added[0];lastPick='media';render()};
   for(const f of files){
     const kind=f.type.startsWith('video')?'video':f.type.startsWith('image')?'image':f.type.startsWith('audio')?'audio':null;if(!kind){done();continue}
-    const url=URL.createObjectURL(f);const id='m'+(nextId++);const real={kind,url};REALS.set(id,real);
+    const fid=MediaFiles.keep(f),url=MediaFiles.url({fid});const id='m'+(nextId++);const real={kind,url,fid};REALS.set(id,real);
     const it={id,type:kind,name:f.name,orig:f.name,bin,w:0,h:0,fps:kind==='image'||kind==='audio'?0:25,dur:0,codec:(f.name.split('.').pop()||'').toUpperCase(),audio:'',mb:f.size/1e6,imported:Date.now(),used:[],fav:false,label:null,offline:false,alpha:false,real};
     ITEMS.push(it);added.push(id);readColor(it,f);
     if(kind==='image'){const im=new Image();im.onload=()=>{it.w=im.naturalWidth;it.h=im.naturalHeight;done()};im.onerror=done;im.src=url}
@@ -997,6 +1009,7 @@ scopeCheck(); // a saved view can point at a bin that is gone
    CreateMedia.onRemove(ids) : set by the app; called after items are removed from the project.
    CreateMedia.onNewComp(ids) : set by the app; called when media is dropped on the New comp tile (or it is clicked with media selected). */
 window.CreateMedia=Object.assign(window.CreateMedia||{},{
+  forget(){itemsLast=NaN;try{localStorage.removeItem(ITEMS_KEY)}catch(e){}}, // New project: the list starts over after the reload (NaN: nothing saves it again)
   setRowTint(on){S.rowTint=!!on;save();render()}, // Settings toggle: list rows tinted by media type
   rename(id,name,quiet){const i=ITEMS.find(x=>x.id===id);name=String(name||'').trim();if(!i||!name||name===i.name)return false;i.name0??=i.name;if(quiet){i.name=name;render()}else doit('rename media',()=>{i.name=name});return true},
   addComp({name='Comp',name0,w=3840,h=2160,fps=25,secs=10,quiet=false}={}){let id; // quiet: no undo step (the app re-adds its saved comps after a reload)
@@ -1004,6 +1017,9 @@ window.CreateMedia=Object.assign(window.CreateMedia||{},{
 C.addEventListener('dblclick',e=>{const t=e.target.closest('[data-id]');if(!t)return;const i=ITEMS.find(x=>x.id===t.dataset.id);
   if(i&&i.type==='comp'&&typeof window.CreateMedia.onOpenComp==='function')window.CreateMedia.onOpenComp(i.id)});
 render();
+// read the copies of your own files; one that is gone shows as offline, with Relink
+{const own=ITEMS.filter(ownFile);if(own.length)Promise.all(own.map(i=>MediaFiles.open(i.real.fid).then(u=>{i.real.url=u||'';
+  const now=ITEMS.find(x=>x.id===i.id);if(now&&now.real===i.real&&!u)now.offline=true}))).then(()=>{render();colorNow()})}
 </script>
 </body>
 </html>

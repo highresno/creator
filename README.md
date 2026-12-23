@@ -184,6 +184,11 @@ Test: `tests/wtlsearch.js`.
 - DROPPED, do not bring back: U U (all values as closed groups), the timeline/track PIN, double-click on a clip to open rows.
 - Small keys drawn on a clip bar are display only. I with auto key off keys every value changed on this frame on the selected layers.
 
+## Your own files (`src/mediastore.js`, test: `tests/wkeepmedia.js`, Magnus 2026-12-23)
+- An imported, dropped or relinked file is copied to the browser's IndexedDB with `MediaFiles.keep(file)`. Everything that uses it saves its `fid` beside the url: a media item (`real.fid`), a layer (`srcRef.fid`, through `projKeep`), an Image node (`im_src.fid`). A `blob:` url alone is dead after a reload.
+- The media list and the bins are saved in `create.proto.media.items`, without comps (the project adds them). New project starts it over.
+- A copy no saved text mentions is deleted a day later, so a new place that holds a file must save the fid in localStorage.
+
 ## Sorting a list: one component (rule for every agent)
 
 `sortDrag(ev, o)` in `src/reorder.js` (look: `reorder.css`) is the only way a list is reordered. Never use HTML5 drag for it.

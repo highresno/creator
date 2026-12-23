@@ -51,7 +51,8 @@ function projSource(L){
   if(ref?.ly){lySource(L);if(L.kind==='Paint')pdFetch();return} // its strokes are in IndexedDB (paintstroke.js)
   if(ref?.comp)return; // drawn from its comp (nestcomp.js)
   if(!ref || ref.missing){L.missing=true;return}
-  mediaSource({kind:ref.kind||'image',url:ref.url||ref.data}).then(source=>{
+  // data: a small copy of a picture, from before the files themselves were kept
+  Promise.resolve(ref.fid?MediaFiles.open(ref.fid):ref.url||ref.data).then(url=>{if(ref.fid)ref.url=url||'';return url?mediaSource({kind:ref.kind||'image',url}):null}).then(source=>{
     if(!source){L.missing=true;toast('Missing media: '+L.name);return}
     upload(L,source.src);
     if(source.video){L.video=source.video;tlVidLate(L,source.video);vidSync()}
@@ -140,14 +141,17 @@ function projRestore(go){
   go();
   return true;
 }
-// a picture dropped from the desktop is kept as a copy (max 2048 px) so it comes back after a reload
-function projKeepImage(L,b){try{const k=Math.min(1,2048/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);
-  c.getContext('2d').drawImage(b,0,0,c.width,c.height);L.srcRef={data:c.toDataURL('image/webp',.9)}}catch(e){L.srcRef={missing:true};toast("Image preview could not be saved")}}
+// a layer whose picture is a file: fid = the copy in the browser, when it is your own (mediastore.js)
+function projKeep(L,kind,url,fid){L.srcRef=fid?{url,kind,fid}:{url,kind}}
+MediaFiles.toast=m=>toast(m);MediaFiles.onload=()=>{ngMedVer++;dirty=true};
+// copies nothing saved refers to any more; not before the project is read, and never when it could not be
+setTimeout(()=>{if(!projReady)return;projSave();let all='';for(let i=0;i<localStorage.length;i++)all+=localStorage.getItem(localStorage.key(i));MediaFiles.tidy(all)},20000);
 function newProject(){
   const wasReady=projReady;
   projReady=false;
   try{
     localStorage.setItem(PROJ_KEY,JSON.stringify({v:2,cur:-1,comps:[],graphs:[]}));
+    window.CreateMedia?.forget?.();
   }catch(error){
     projReady=wasReady;
     toast('Could not reset project. Check browser storage.');
