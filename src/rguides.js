@@ -14,10 +14,10 @@ var RG_ICONS={"rguide.add_horizontal":"<svg viewBox=\"0 0 24 24\" fill=\"none\" 
 // The "Guides" button keeps the composition overlays (thirds etc.): those are guide.* commands, these are rguide.*.
 var rgSel=null,rgHover=null,rgDrag=null,rgN=0,rgEdit=null;
 function rgList(){return Array.isArray(comp.rguides)?comp.rguides:[]}
-function rgShown(){return S.rguideShow!==false}
+function rgShown(){return S.rguideShow!==false&&!c3FreeNow()} // the free 3D view has no flat picture to lay guides on
 function rgLocked(){return !!S.rguideLock}
 function rgId(){return 'g'+Date.now().toString(36)+(rgN++)}
-function rgT(){return S.rulers?RULER*dpr:0} // ruler strip in device px
+function rgT(){return S.rulers&&!c3FreeNow()?RULER*dpr:0} // ruler strip in device px
 // one undo step per change, on the comp (stepRun puts comp.rguides back)
 function rgCommit(before,label){const to=rgList();if(JSON.stringify(before)===JSON.stringify(to))return;
   stepPush({L:comp,from:{rguides:before},to:{rguides:to},label})}
@@ -34,7 +34,7 @@ function rgAt(sx,sy,any){if(!rgShown()||(rgLocked()&&!any)||clean)return null;co
 // snap targets on one axis (Ctrl): comp edges + centre, every layer's edges + centre, the other guides
 function rgSnap(axis,v,skip){const c=shown(performance.now()),thr=S.snapPx*dpr/c.zoom,full=axis==='x'?comp.w:comp.h;
   const ts=[0,full/2,full];
-  for(const L of layers){if(L.kind==='Empty')continue;const b=aabb(L),p=b[axis],s=b[axis==='x'?'w':'h'];ts.push(p,p+s/2,p+s)}
+  for(const L of layers){if(L.kind==='Empty'||c3IsCam(L))continue;const b=aabb(L),p=b[axis],s=b[axis==='x'?'w':'h'];ts.push(p,p+s/2,p+s)}
   for(const g of rgList())if(g.axis===axis&&g.id!==skip)ts.push(g.v);
   let best=null;for(const t of ts){const d=Math.abs(t-v);if(d<=thr&&(!best||d<best.d))best={d,t}}
   return best?best.t:null}

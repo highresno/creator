@@ -54,9 +54,9 @@ function tlToolDown(e){const L=barL(e.target),f=tlFAt(e.clientX);
     const lo=A?A.in+1-i0:Math.max(0,...on.filter(o=>o.out<=i0).map(o=>o.out))-i0,hi=B?B.out-1-o0:Math.min(Infinity,...on.filter(o=>o.in>=o0).map(o=>o.in))-o0;
     tlToolDrag(e,[L,A,B].filter(Boolean),(d,ev)=>{d=Math.max(lo,Math.min(hi,tlSnapF(i0+d,ev,[L,A,B].filter(Boolean))-i0));tlShift(L,d);if(A)A.out=L.in;if(B)trimStart(B,L.out)},'slide');return true}
   // Slip: the clip stays where it is, another part of its source shows. Its markers sit on the picture, so they follow
-  if(tlTool==='slip'){const len=tlSrcLen(L);if(len==null)return true; // a still, a solid, text: nothing to slip
-    const s0=L.sourceStart??0,fps=comp.fps,marks=mkList(L),lo=Math.min(0,s0),hi=Math.max(s0,len-(L.out-L.in)/fps);
-    tlToolDrag(e,[L],d=>{L.sourceStart=Math.max(lo,Math.min(hi,s0-d/fps));const by=Math.round((s0-L.sourceStart)*fps);L.markers=marks.map(m=>({...m,f:m.f+by}))},'slip');return true}
+  if(tlTool==='slip'){const fps=comp.fps,ls=layers.filter(o=>isSel(o)&&!tlLocked(o)&&tlSrcLen(o)!=null);if(!ls.length)return true; // a still, a solid, text: nothing to slip
+    const each=ls.map(o=>{const s0=o.sourceStart??0;return {o,s0,marks:mkList(o),lo:Math.min(0,s0),hi:Math.max(s0,tlSrcLen(o)-(o.out-o.in)/fps)}}); // every selected clip, each as far as its source goes
+    tlToolDrag(e,ls,d=>{for(const {o,s0,marks,lo,hi} of each){o.sourceStart=clamp(s0-d/fps,lo,hi);const by=Math.round((s0-o.sourceStart)*fps);o.markers=marks.map(m=>({...m,f:m.f+by}))}},'slip');return true}
   return false}
 // ---------- a clip's own source time ----------
 // how long the source is in seconds; Infinity = unknown, null = it has no time of its own (stills, solids, text ...)

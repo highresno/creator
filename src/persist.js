@@ -5,6 +5,7 @@ const LAYER_FIELDS=[
   'uid','name','nameOwn','name0','kind','comp','mid','srcRef','cp','w','h','audio','audioOnly','solid',
   'tw','ax','ay','px','py','sx','sy','slink','plink','alink','rot','op','vol','blend','parent','drv',
   'track','in','out','sourceStart','muted','soundOff','color','colorAuto','effects','keys','exp','markers',
+  'd3','pz','az','sz','rx','ry','focal','lookAt','dof','focus','focusOn','dofAmt',
   'pick','view','fxExp'
 ];
 function projLayer(layer){
@@ -127,6 +128,7 @@ function projRestore(go){
       cpGiveBack();
     }
     link();
+    if(mskPaintIds().length)pdFetch(); // strokes in masks
     projLast=saved?.v===1?'':JSON.stringify(projState());
     projReady=true;
   }catch(error){

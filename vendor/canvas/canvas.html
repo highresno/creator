@@ -136,7 +136,8 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 :has(>.prow>.pair)>.prow:has(>.nf:not(.plain))>.plabel{margin-right:var(--space-2)}
 :has(>.prow>.pair)>.prow>.nf:not(.plain){grid-column:2/-1} /* a slider starts where the first box starts */
 :has(>.prow>.pair)>.prow:not(:has(>.nf,>.pair)){grid-template-columns:auto minmax(0,1fr)} /* a dropdown or switch is right-aligned: its name may use the free room */
-:has(>.prow>.pair)>.prow:has(>.pair,>.nf.plain){grid-template-columns:subgrid;column-gap:0}
+:has(>.prow>.pair)>.prow:has(>.pair){grid-template-columns:subgrid;column-gap:0}
+:has(>.prow>.pair)>.prow:has(>.nf.plain){grid-template-columns:minmax(0,1fr) auto;column-gap:0} /* one number: its name may use the free room, the box stands under the second box */
 :has(>.prow>.pair)>.prow:has(>.pair,>.nf.plain)>.plabel{margin-right:var(--space-2)}
 .prow>.pair{grid-column:2/-1;display:grid;grid-template-columns:subgrid;column-gap:0}
 .prow>.pair>*{grid-row:1}

@@ -24,6 +24,7 @@
   // slip with a source of 20 s
   await ev("(()=>{const L=layers.find(l=>l.in===0);L.audioOnly=true;L.sourceStart=5;tlRender(true)})()");await ev("setTlTool('slip')");const p=await bar(0,30);await pg.mouse.move(...p);await sl(50);await pg.mouse.down();await pg.mouse.move(p[0]-60,p[1],{steps:4});await sl(50);await shot('slip');const box=await ev("document.getElementById('toolbox').classList.contains('on')");await pg.mouse.up();
   const s=await ev("(()=>{const L=layers.find(l=>l.audioOnly);return [L.sourceStart,L.in,L.out]})()");ok('slip moves the source, not the clip',s[0]>5&&s[1]===0&&s[2]===60,s);ok('the box is gone while dragging',!box);await pg.keyboard.press('Control+z');ok('   one undo',await ev("layers.find(l=>l.audioOnly).sourceStart")===5);
+  await ev("for(const l of layers){l.audioOnly=true;l.sourceStart=5}selList([...layers]);tlRender(true);void 0");await pg.mouse.move(...p);await pg.mouse.down();await pg.mouse.move(p[0]-60,p[1],{steps:4});await pg.mouse.up();ok('slip takes every selected clip',await ev('layers.every(l=>l.sourceStart>5)'));await pg.keyboard.press('Control+z');
   // the viewer
   await ev("setTlTool('razor')");await pg.mouse.move(X(.5),Y(.5));await sl(50);ok("the timeline's tool has no box over the viewer",!(await cs())[2]);
   const slots=()=>ev("[...document.querySelectorAll('.pie path[data-id]:not(.sub)')].map(p=>p.dataset.id).join()");
