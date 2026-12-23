@@ -73,14 +73,11 @@ InlineName.kind('marker',{picked:()=>{const was=new Set(mkSel);return {keys:mkPi
 function mkRename(k){const p=mkFind(k);if(!p||!mkCanEdit(p.o))return;if(!mkSel.has(k)){mkSel=new Set([k]);mkDraw(true)}
   InlineName.open('marker',k,{within:'#timelineHost'})}
 // ---------- colour: the clip label colours + the ONE colour picker ----------
-function mkColorMenu(ps,x,y){if(!ps.length)return;const cur=ps[0].m.color,set=c=>mkSetField(ps,m=>(m.color=c,m),'marker colour'),custom=cur&&cur[0]==='#';
-  openMenu(x,y,[{label:'None',checked:!cur,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:cur===c,action:()=>set(c)})),'sep',
-    {label:'Custom…',swatch:custom?cur:'',checked:custom,action:()=>mkPick(ps,x,y)}])}
-function mkPick(ps,x,y){if(!window.CreatePicker)return;const from=new Map(ps.map(p=>[p.o,p.o.markers])),ids=new Set(ps.map(p=>p.m.id));
-  const a=el('div','tl-pickat');a.style.left=x+'px';a.style.top=y+'px';document.body.append(a);
-  const c0=ps[0].m.color,hex0=c0&&c0[0]==='#'?c0:(()=>{const p=el('i');p.style.color=c0?labelCss(c0):'var(--accent)';document.body.append(p);const m=getComputedStyle(p).color.match(/[\d.]+/g);p.remove();return '#'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('')})();
-  const paint=hex=>{for(const [o,arr] of from)o.markers=arr.map(m=>ids.has(m.id)?{...m,color:hex}:m);mkDraw(true)};
-  CreatePicker.open({anchor:a,hex:hex0,onChange:paint,onClose:ok=>{a.remove();const ch=new Map([...from.keys()].map(o=>[o,o.markers]));for(const [o,arr] of from)o.markers=arr;if(ok)mkCommit(ch,'marker colour');else mkDraw(true)}})}
+function mkColorMenu(ps,x,y){if(!ps.length)return;
+  openMenu(x,y,labelItems(ps[0].m.color,c=>mkSetField(ps,m=>(m.color=c,m),'marker colour'),()=>mkPick(ps,x,y)))}
+function mkPick(ps,x,y){const from=new Map(ps.map(p=>[p.o,p.o.markers])),ids=new Set(ps.map(p=>p.m.id));
+  labelPick(ps[0].m.color,x,y,hex=>{for(const [o,arr] of from)o.markers=arr.map(m=>ids.has(m.id)?{...m,color:hex}:m);mkDraw(true)},
+    ok=>{const ch=new Map([...from.keys()].map(o=>[o,o.markers]));for(const [o,arr] of from)o.markers=arr;if(ok)mkCommit(ch,'marker colour');else mkDraw(true)})}
 // ---------- go to, next / previous, Start/End from a range ----------
 function mkGo(o,m){play(false);setT(mkAbs(o,m));tlRender(true)}
 function mkAll(){const out=[];for(const o of mkOwners())for(const m of visibleMarkers(o))out.push({o,m,a:mkAbs(o,m)});return out.sort((x,y)=>x.a-y.a)}

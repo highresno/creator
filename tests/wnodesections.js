@@ -26,7 +26,7 @@ await E(()=>ngEdit('o',g=>ngSecOrder(g,['i1','s:s1','i2','i3'])));
 ok('order decides the section',await E(()=>ngTarget().g.inputs.map(i=>i.name+(i.sec||''))),['Radius','Mixs1','Blur alphas1']);
 await menu('.ng-secrow','On / off switch');
 ok('on / off switch',await E(()=>{const g=ngTarget().g;return [g.sections[0].toggle,g.inputs.length]}),['i4',4]);
-const props=()=>pg.$$eval('#propsHost .fx-body .prow .plabel,#propsHost .ng-sec [data-rn],#propsHost .prow .plabel',x=>[...new Set(x)].map(n=>n.textContent.trim()).filter(Boolean));
+const props=()=>pg.$$eval('#propsHost .fx-body .prow .plabel,#propsHost .ng-sec [data-rn],#propsHost .prow .plabel',x=>[...new Set(x)].map(n=>n.textContent.trim()).filter(t=>t&&t!=='Mask'));
 const list=await props();ok('Properties shows the section',list.slice(-4),['Radius','Section 1','Mix','Blur alpha']);
 await pg.locator('#propsHost .ng-sec .c-switch').click();await sl(300);
 ok('switch off = only this layer, rows dimmed',await E(()=>{const e=sel.effects.find(x=>x.effect==='effect_nodes'),g=ngOf(e);return [ngInVal(e,ngInput(g,'i4')),document.querySelectorAll('#propsHost .prow.ng-off').length]}),[false,2]);

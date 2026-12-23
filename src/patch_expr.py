@@ -34,5 +34,6 @@ cjs=rep(cjs,"filter(g=>animated(L,g));\n// what the timeline draws","filter(g=>L
 cjs=rep(cjs,"tlSoloView,tlRowsSig(),","tlSoloView,tlRowsSig(),exReady&&exSig(),")
 cjs = append_canvas_script(cjs, 'exprlang.js')
 cjs = append_canvas_script(cjs, 'nodedrive.js')
+cjs = append_canvas_script(cjs, 'nodelook.js')
 cjs = append_canvas_script(cjs, 'expr.js')
 ccss+='\n'+open(os.path.join(HERE,'expr.css')).read()
