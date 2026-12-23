@@ -16,7 +16,7 @@ function mskDraw(L,form,vals,label){let M,s;AppHistory.group(label||'new mask',(
 // a new mask on every selected layer, each its own and in its own size
 const mskEach=(label,fn)=>fwEach(sel,label,L=>{if(mskCan(L))fn(L)});
 // a source that is not drawn: into the active mask, or a new mask on the selected layer
-function mskSource(form,label){if(!sel||!mskCan(sel))return;const M=mskActive();let L=sel;const F=M||L,g=()=>{const k=M?lyMul(lyInv(vcFlat(M)),vcFlat(L)):LY_I,a=lyApply(k,L.w/2,L.h/2);return {sh_x:round1(a[0]),sh_y:round1(a[1]),sh_w:round1(L.w*Math.hypot(k[0],k[1])/2),sh_h:round1(L.h*Math.hypot(k[2],k[3])/2)}};
+function mskSource(form,label){if(!sel||!mskCan(sel))return;const M=mskActive();let L=sel;const F=M||L,g=()=>{const far=M&&mskFar(L,M),k=far?{h:far}:M?lyMul(lyInv(vcFlat(M)),vcFlat(L)):LY_I,a=vcAp(k,L.w/2,L.h/2),by=(x,y)=>round1(Math.hypot(...vcBy(k,L.w/2-x/4,L.h/2-y/4,x/2,y/2)));return {sh_x:round1(a[0]),sh_y:round1(a[1]),sh_w:by(L.w,0),sh_h:by(0,L.h)}};
   return M?vcAddShape(M,form,g,label):mskEach(label,o=>{L=o;mskDraw(L,form,g(),label)})}
 // free from its parent, or tied to a layer: it stays where it is
 function mskParent(M,uid){const N={...M,parent:uid};if((M.parent||null)===(uid||null))return;Object.assign(N,lyParState(M));N.effects=M.effects;lySetParent(N,uid);if(!N.parent)N.parent=null;const p=vcMaskPick.get(M);mskStep(uid?'parent mask':'clear mask parent',()=>{mskSwap(M,N);if(p)vcMaskPick.set(N,p)})}
