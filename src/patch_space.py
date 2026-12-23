@@ -16,7 +16,9 @@ cjs=rep(cjs,"  if(!list.length)return frameComp();\n","  if(!list.length)return 
 cjs=rep(cjs,"const toggleRulers=()=>{","const toggleRulers=()=>{if(c3FreeNow()){toast('In the 3D view');return}")
 # --- handles
 cjs=rep(cjs,"  if(alt){","  if(alt&&!sel.giz&&!c3NoBox(sel)&&!(c3On(sel)&&c3Behind(sel))){") # what has no anchor drawn, or one that is not its own, has none to grab
-cjs=rep(cjs,"return{op:'anchor',at:[ax,ay]}}\n  const hs=","return{op:'anchor',at:[ax,ay]}}\n  {const g=c3GizmoAt(sx,sy,c,ox,oy);if(g!==undefined)return g}\n  const hs=")
+cjs=rep(cjs,"  if(fit.tiny)return null; // only a frame is drawn\n","  if(fit.tiny&&!c3NoBox(sel)&&!(c3On(sel)&&c3Behind(sel)))return null; // only a frame is drawn\n")
+cjs=rep(cjs,"return{op:'anchor',at:[ax,ay]}}\n  const r=","return{op:'anchor',at:[ax,ay]}}\n  {const g=c3GizmoAt(sx,sy,c,ox,oy);if(g!==undefined)return g}\n  const r=")
+cjs=rep(cjs,"function hitBox(L){","function hitBox(L){if(L.audioOnly||pdIs(L)||c3NoBox(L)||c3On(L)&&c3Behind(L))return null;") # no box of its own in the picture
 cjs=rep(cjs,"scr(localToWorld(sel,sel.ax,sel.ay))","scr(c3Anc(sel))")
 cjs=rep(cjs,"  const halo=(path,w,color,hw=2)=>{oc.save();path();oc.lineJoin='round';oc.lineCap='round';oc.lineWidth=(w+hw)*d;oc.strokeStyle=col.halo;oc.stroke();oc.lineWidth=w*d;oc.strokeStyle=color;oc.stroke();oc.restore()};\n","  const halo=gizHalo,cut=c3On(L)&&c3Behind(L); // cut: part of it is behind the view, so its corners are not there to grab\n")
 cjs=rep(cjs,"function drawGizmoPro(","function gizHalo(path,w,color,hw=2){const d=dpr;oc.save();path();oc.lineJoin='round';oc.lineCap='round';oc.lineWidth=(w+hw)*d;oc.strokeStyle=col.halo;oc.stroke();oc.lineWidth=w*d;oc.strokeStyle=color;oc.stroke();oc.restore()}\nfunction gizPill(txt,lw){if(!txt)return;const d=dpr;oc.save();oc.font=`500 ${col.textSm*d}px ${col.mono}`;const w=oc.measureText(txt).width+14*d,h=22*d,x=mouse[0]+18*d,y=mouse[1]+18*d;\n  oc.beginPath();oc.roundRect(x,y,w,h,6*d);oc.fillStyle=col.floating;oc.fill();oc.lineWidth=lw;oc.strokeStyle=col.borderCss;oc.stroke();\n  oc.fillStyle=col.text;oc.textBaseline='middle';oc.fillText(txt,x+7*d,y+h/2+.5);oc.restore()}\nfunction drawGizmoPro(")
@@ -29,7 +31,8 @@ cjs=rep(cjs,"  halo(poly(cs.map(([x,y])","  halo(poly((cut?c3Edge(L).map(scr):cs
 cjs=rep(cjs,"  if((!mv||mv.op!=='move')&&!adrag){","  if((!mv||mv.op!=='move')&&!adrag&&!cut){")
 cjs=rep(cjs,"const aw=localToWorld(L,L.ax,L.ay),a=scr(aw);","const aw=c3Anc(L),a=scr(aw);")
 cjs=rep(cjs,"a1=a0+(L.rot-t.rot)*Math.PI/180","a1=a0+(c3On(L)?mv.turn||0:L.rot-t.rot)*Math.PI/180")
-cjs=rep(cjs,"  for(const [v,colr] of[[dir(ux),col.sel],[dir(uy),col.line]])","  if(c3On(L)){if(!cut)c3DrawArrows(c,ox,oy)}else for(const [v,colr] of[[dir(ux),col.sel],[dir(uy),col.line]])")
+cjs=rep(cjs,"  if(fit.tiny&&!adrag","  if(fit.tiny&&!cut&&!adrag")
+cjs=rep(cjs,"  if(on)for(const [v,colr] of[[dir(ux),col.sel],[dir(uy),col.line]])","  if(c3On(L)){if(!cut)c3DrawArrows(c,ox,oy)}else if(on)for(const [v,colr] of[[dir(ux),col.sel],[dir(uy),col.line]])")
 # --- outlines
 cjs=rep(cjs,"  oc.strokeStyle=col.edge;box(-1/c.zoom,","  const free=!!c3FreeNow();oc.strokeStyle=col.edge;if(!free)box(-1/c.zoom,")
 cjs=rep(cjs,"  const poly=L=>{const p=cornersOf(L).map(scr);oc.beginPath();","  if(free)c3Overlay(scr,lw);\n  const poly=L=>{if(c3NoBox(L))return;const p=(c3On(L)?c3Edge(L):cornersOf(L)).map(scr);oc.beginPath();")

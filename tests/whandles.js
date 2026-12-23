@@ -37,6 +37,19 @@ const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,
   await scene();{const p=await an();await M.move(p[0]+10,p[1]);const o=await E("gizHot&&gizHot.op");await K.down('Alt');await sl(40);const w=await E("gizHot&&gizHot.op");await K.up('Alt');await sl(40);ok('it lights up as Alt goes down',!o&&w==='anchor'&&!await E('gizHot'),[o,w])}
   await scene();{const p=await an(),a=await A();await K.down('Alt');await grab(p);await go(p,40,20);await M.down({button:'right'});await M.up({button:'right'});await M.up();await K.up('Alt');ok('right-click takes the anchor back',near(a,await A(),0))}
   await scene();{const p=await at(2),s=await S();await M.move(p[0]-20,p[1]-20);await K.press('s');await go(p,30,-10);await M.click(p[0]+30,p[1]-10);const t=await S();ok('S scales evenly',same(s,t)&&t[0]!==s[0],{s,t})}
+  // a small layer: the handles give way, a tiny one has only a frame, and it is easy to catch
+  const zoom=async px=>{await E(`(()=>{const b=aabb(gizSel()),z=${px}*dpr/Math.min(b.w,b.h);fitMode=false;settle();cam={zoom:z,cx:b.x+b.w/2,cy:b.y+b.h/2};dirty=true})()`);await M.move(5,5);await sl(350)};
+  const hot=async(p,ox=0,oy=0,k)=>{if(k)await K.down(k);await M.move(p[0]+ox,p[1]+oy);await sl(40);const o=await E('gizHot&&gizHot.op+(gizHot.handle??"")');if(k)await K.up(k);return o},name=()=>E("sel?sel.name:''");
+  await scene();await zoom(120);ok('large: corner, edge, anchor',await hot(await at(2))==='scale2'&&await hot(await at(4))==='scale4'&&await hot(await an(),0,0,'Alt')==='anchor');
+  await zoom(34);ok('small: the corner is there, the short edge is not',await hot(await at(2))==='scale2'&&await hot(await at(5))!=='scale5',[await hot(await at(2)),await hot(await at(5))]);await follows('a small layer',2,9,6);
+  await scene();await zoom(12);ok('tiny: nothing to grab, not even the anchor',!await hot(await at(2))&&!await hot(await at(2),6,6)&&!await hot(await an(),0,0,'Alt'));
+  {const p=await at(1),n0=await name();await E('selOnly(null)');await M.click(p[0]+2,p[1]-2);ok('tiny: a click just outside the picture catches it',await name()===n0,await name())}
+  {await E('selOnly(null)');const r=await E("(()=>{const r=cv.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()");await M.click(r[0]+60,r[1]);ok('tiny: a click further away does not',await name()==='')}
+  await scene();await zoom(12);{const p=await an(),x=await E('sel.px');await M.move(p[0],p[1]);await K.press('g');await go(p,30,0);await M.click(p[0]+30,p[1]);ok('tiny: G moves it',await E('sel.px')>x+20)}
+  await scene();await zoom(12);{const p=await an(),s=await S();await M.move(p[0]+20,p[1]);await K.press('s');await go(p,40,0);await M.click(p[0]+40,p[1]);const t=await S();ok('tiny: S scales it',t[0]>s[0]*1.3,{s,t})}
+  await scene("L.sx=.5;L.sy=.004");ok('a long thin layer keeps its corners',!!await hot(await at(2)),await hot(await at(2)));
+  await scene('',"lyNew('Empty')");await zoom(5);{const p=await an();await E('selOnly(null)');await M.click(p[0]+6,p[1]+5);ok('a tiny Empty is caught in its frame',await E('sel&&sel.kind')==='Empty')}
+  await scene('c3Toggle([L],true)');await zoom(120);ok('3D: the arrows are there',(await E("c3Arrows(shown(performance.now()),...originOf(shown(performance.now()))).length"))===3);await zoom(12);ok('3D: and gone on a tiny layer',(await E("c3Arrows(shown(performance.now()),...originOf(shown(performance.now()))).length"))===0&&!await hot(await at(2)));
   // shapes, masks and text boxes
   const shape="lyNew('Vector');const e=vcMakeShape(sel,'rect',{sh_x:300,sh_y:200,sh_w:220,sh_h:140});sel.effects.push(e);window.__e=e.uid";
   await scene('',shape).catch(e=>ok('scene: shape',false,e.message));await E('void(vcPick(sel,[vcShapes(sel)[0].uid]),dirty=true)');await sl(200);ok('a shape has the handles',await E('!!gizSel().giz'));await follows('a shape');
