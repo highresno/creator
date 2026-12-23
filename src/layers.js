@@ -69,22 +69,29 @@ function lyMake(kind,init,o={}){ // init(L): the rest of a new layer (text.js), 
   L.kind=kind;L.track=tr;L.in=a;L.out=b;L.srcRef={ly:LY_KINDS[kind].id};L.colorAuto=true;
   if(kind==='Solid')L.solid=lySolidLast();
   lySource(L);if(init)init(L);tlSort();selList([L]);pushStruct(before,sb,mods,'new '+LY_KINDS[kind].name.toLowerCase(),tracksBefore);afterLayerEdit()}
-// Solid colour: one row in the Layer block, the one colour picker (Magnus); clicking the solid's thumbnail in the Properties head opens it too
-// Several solids selected: all of them get the colour (Magnus 2026-12-23), a solid on a locked track only when it is the one you picked
-function lyPickSolid(L,anchor,show,closed){if(!window.CreatePicker)return;
-  const was=(selSet.has(L)?[...selSet]:[L]).filter(o=>o.kind==='Solid'&&(o===L||!tlLocked(o))).map(o=>({L:o,from:{solid:o.solid}}));
+// Solid colour: one row in the Layer block, the one colour picker (Magnus); clicking the thumbnail in the Properties head opens it too
+// Several selected: all of them get the colour (Magnus 2026-12-23), one on a locked track only when it is the one you picked
+// lyInk: the colour of a layer that is made of one. Solid: its own. Vector: the picked shapes' fill, else the top fill and every shape
+// that shares it; a layer of lines only: the line's colour the same way. null = no colour of its own (a gradient, a picture)
+function lyInk(L){if(!L)return null;
+  if(L.kind==='Solid')return {hex:L.solid,set:hex=>{L.solid=hex;lySolidPaint(L)},state:()=>({solid:L.solid}),keep:hex=>{try{localStorage.setItem(LY_SOLID_KEY,hex)}catch(e){}}};
+  if(L.kind!=='Vector')return null;const es=vcShapes(L).filter(e=>e.enabled&&vcTone(e.values)),mine=es.filter(e=>vcPicked(L).includes(e.uid));
+  for(const from of mine.length?[mine]:[es])for(const [how,k] of [['sh_fill','sh_color'],['sh_stroke','sh_scolor']]){const on=from.filter(e=>e.values[how]==='color'),top=on.at(-1);if(!top)continue;const hex=top.values[k];
+    const all=mine.length?on:on.filter(e=>e.values[k].toLowerCase()===hex.toLowerCase());return {hex,set:c=>{for(const e of all)e.values[k]=c;dirty=true},state:()=>stateOf(L),keep:c=>vcKeep(k,c)}}
+  return null}
+function lyPickSolid(L,anchor,show,closed){if(!window.CreatePicker||!lyInk(L))return closed&&closed();
+  const was=(selSet.has(L)?[...selSet]:[L]).filter(o=>o===L||!tlLocked(o)).map(o=>({L:o,ink:lyInk(o)})).filter(m=>m.ink).map(m=>({...m,from:m.ink.state(),old:m.ink.hex})),own=was.find(m=>m.L===L);
   const thumb=o=>{const t=tracks.querySelector(`.tl-bar[data-uid="${o.uid}"] .tl-th`);if(t)tlThumb(t,o);if(sel===o){drawThumb(o);document.querySelector('#props .lysw')?.style.setProperty('--sw',o.solid)}};
-  const set=(o,hex)=>{o.solid=hex;lySolidPaint(o);thumb(o)};
-  let moved=false;const paint=hex=>{if(!moved&&hex.toLowerCase()===L.solid.toLowerCase())return; /* the picker only opened */moved=true;for(const m of was)set(m.L,hex);show&&show(hex)};
-  CreatePicker.open({anchor,hex:L.solid,title:'Solid colour',onChange:paint,
-    onClose:ok=>{closed&&closed();const mods=was.map(m=>({...m,to:{solid:m.L.solid}})).filter(m=>m.to.solid!==m.from.solid);
-      if(!ok||!moved||!mods.length){for(const m of was)set(m.L,m.from.solid);show&&show(L.solid);return}
-      try{localStorage.setItem(LY_SOLID_KEY,L.solid)}catch(e){}
-      pushMulti(mods,'solid colour');panelBuild();if(typeof tlRender==='function')tlRender(true)}})}
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.thumb');if(!t||!t.closest('#props')||!sel||sel.kind!=='Solid')return;e.stopPropagation();lyPickSolid(sel,t)});
-// double-click a solid's thumbnail in the timeline (Magnus 2026-12-23). The first click picks only that clip, so the selection it had is put back
+  const set=(m,hex)=>{m.ink.set(hex);if(m.L.kind==='Solid')thumb(m.L);else if(sel===m.L)panelRefresh()}; // a Vector layer draws its thumbnail itself (vector.js)
+  let moved=false,now=own.old;const paint=hex=>{if(!moved&&hex.toLowerCase()===own.old.toLowerCase())return; /* the picker only opened */moved=true;now=hex;for(const m of was)set(m,hex);show&&show(hex)};
+  CreatePicker.open({anchor,hex:own.old,title:L.kind==='Solid'?'Solid colour':'Fill colour',onChange:paint,
+    onClose:ok=>{closed&&closed();
+      if(!ok||!moved){for(const m of was)set(m,m.old);show&&show(own.old);return}
+      own.ink.keep(now);pushMulti(was.map(m=>({L:m.L,from:m.from,to:m.L.kind==='Solid'?m.ink.state():autoKey(m.L,m.from,m.ink.state())})),L.kind==='Solid'?'solid colour':'fill colour');panelBuild();if(typeof tlRender==='function')tlRender(true)}})}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.thumb');if(!t||!t.closest('#props')||!lyInk(sel))return;e.stopPropagation();lyPickSolid(sel,t)});
+// double-click the thumbnail of a Solid or Vector layer in the timeline (Magnus 2026-12-23). The first click picks only that clip, so the selection it had is put back
 var lyTap={uid:null,t:0,sel:[]};
-function lyThumbTap(L,was){const now=performance.now(),two=L&&L.kind==='Solid'&&lyTap.uid===L.uid&&now-lyTap.t<400,list=two&&lyTap.sel.includes(L)?lyTap.sel.filter(o=>layers.includes(o)):[];
+function lyThumbTap(L,was){const now=performance.now(),two=L&&lyInk(L)&&lyTap.uid===L.uid&&now-lyTap.t<400,list=two&&lyTap.sel.includes(L)?lyTap.sel.filter(o=>layers.includes(o)):[];
   lyTap={uid:two||!L?null:L.uid,t:now,sel:was};if(!two)return false;
   if(list.length>1){selList(list);sel=L;tlRender(true)}
   const th=tracks.querySelector(`.tl-bar[data-uid="${L.uid}"] .tl-th`);if(!th)return false;

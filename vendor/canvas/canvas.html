@@ -1914,7 +1914,7 @@ function drawThumb(L){
   const a=L.w/L.h,tw=t.width,th=t.height;let w=tw,hh=tw/a;if(hh<th){hh=th;w=th*a} // cover: a square tile, filled (Magnus)
   cpFilter(c,L);try{c.drawImage(L.src,(tw-w)/2,(th-hh)/2,w,hh)}catch(e){}c.filter='none';
   t.closest('.thumb')?.classList.toggle('al',typeof thumbAlpha==='function'&&thumbAlpha(L)); // see-through = framed (Magnus)
-  document.body.classList.toggle('solidsel',L.kind==='Solid'); // a solid's thumbnail opens the colour picker (layers.js)
+  document.body.classList.toggle('solidsel',L.kind==='Solid'||L.kind==='Vector'); // a solid's thumbnail opens the colour picker (layers.js)
 }
 function togglePropsPanel(force){const p=$('props');p.hidden=force!=null?!force:!p.hidden;if(p.hidden){closeMenu();fxFocus=false}setDock()}
 $('props').addEventListener('pointerdown',()=>{fxFocus=true},true);

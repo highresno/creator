@@ -164,8 +164,6 @@ span.c-swatch{cursor:inherit}
 /* swatch grid: tiles stretch so a row always fills the width (Recent keeps one full row in JS) */
 .c-swatchgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--swatch-grid-min),1fr));gap:var(--swatch-gap)}
 .c-swatchgrid .c-swatch{width:100%;height:auto;aspect-ratio:1}
-.c-swatchgrid .c-swatch.drop{outline:var(--focus-w) dashed var(--text-muted);outline-offset:var(--focus-offset)}
-.c-swatchgrid .c-swatch.dragging{opacity:.35}
 .c-swatchgrid .add{width:100%;aspect-ratio:1;border-radius:var(--radius-swatch);border:var(--hairline) dashed var(--border-control);background:none;color:var(--text-muted);display:grid;place-items:center;cursor:pointer;padding:0}
 .c-swatchgrid .add:hover{color:var(--text);border-color:var(--text-muted)}
 .c-swatchgrid .add svg{width:12px;height:12px}

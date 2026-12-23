@@ -1,0 +1,25 @@
+// Double-click on a Vector layer's thumbnail in the timeline = its fill colour, as on a Solid
+const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});const pg=await b.newPage({viewport:{width:1600,height:900}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+let bad=0;const ok=(n,c,x)=>{console.log((c?'ok   ':'FAIL ')+n,c?'':JSON.stringify(x));if(!c)bad++};const ev=s=>pg.evaluate(s=>__ng.ev(s),s);
+await pg.goto('http://localhost:8766/test.html',{waitUntil:'networkidle'});await pg.evaluate(()=>localStorage.clear());await pg.reload({waitUntil:'networkidle'});await sl(1200);
+await ev(`compNew({w:1000,h:500,fps:25,rs:0,re:99});const mk=(name,...cs)=>{lyNew('Vector');sel.name=name;cs.forEach((c,i)=>{const e=vcAddShape(sel,'rect',()=>({sh_x:200+i*200,sh_y:250,sh_w:150,sh_h:150}),'x');Object.assign(vcShapes(sel).at(-1).values,{sh_fill:'color',sh_stroke:'none'},c)});vcPick(sel,[])};
+ mk('two',{sh_color:'#ff0000'},{sh_color:'#00ff00'},{sh_color:'#ff0000'});mk('one',{sh_color:'#0000ff'});mk('line',{sh_fill:'none',sh_stroke:'color',sh_scolor:'#ffff00',sh_width:20});mk('grad',{sh_fill:'linear'});lyNew('Solid');sel.name='solid';sel.solid='#ffffff';lySolidPaint(sel);selList([]);sel=null;tlFit();0`);await sl(500);
+const L=n=>`layers.find(o=>o.name==='${n}')`,cols=()=>ev(`JSON.stringify([vcShapes(${L('two')}).map(e=>e.values.sh_color.toLowerCase()),vcShapes(${L('one')})[0].values.sh_color.toLowerCase(),vcShapes(${L('line')})[0].values.sh_scolor.toLowerCase(),${L('solid')}.solid.toLowerCase()])`).then(JSON.parse);
+const dbl=async n=>{const p=await ev(`(()=>{const r=tracks.querySelector('.tl-bar[data-uid="'+${L(n)}.uid+'"] .tl-th').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);await sl(500);await pg.mouse.dblclick(...p);await sl(300)};
+const open=()=>pg.evaluate(()=>document.getElementById('cpPop').classList.contains('open')),out=async()=>{await pg.mouse.click(900,300);await sl(300)};
+const pick=async()=>{const r=await pg.evaluate(()=>{const e=[...document.querySelectorAll('#cpPop *')].filter(e=>e.getBoundingClientRect().height>80&&e.getBoundingClientRect().width>150).pop().getBoundingClientRect();return [e.left,e.top,e.width,e.height]});await pg.mouse.move(r[0]+r[2]*.5,r[1]+r[3]*.5);await pg.mouse.down();await pg.mouse.move(r[0]+r[2]*.6,r[1]+r[3]*.3,{steps:4});await pg.mouse.up();await sl(200)};
+const undo=async()=>{await ev("COMMANDS.find(c=>c.id==='edit.undo').run();0");await sl(200)},c0=await cols(),steps=()=>ev('AppHistory.done.length');
+await dbl('one');ok('it opens the colour picker',await open());await pick();let c=await cols();ok('live',c[1]!==c0[1]&&c[0].join()===c0[0].join()&&c[2]===c0[2],c);await pg.keyboard.press('Escape');await sl(300);ok('Esc = as before',(await cols()).join()===c0.join(),await cols());
+let n=await steps();await dbl('one');await out();ok('opened and closed: no step',await steps()===n&&(await cols()).join()===c0.join());
+await dbl('one');await pick();await out();c=await cols();ok('one step',await steps()===n+1&&c[1]!==c0[1],[await steps(),n]);await sl(500);
+ok('the thumbnail follows',await ev(`(()=>{const d=tracks.querySelector('.tl-bar[data-uid="'+${L('one')}.uid+'"] .tl-th').getContext('2d').getImageData(64,64,1,1).data;return '#'+[...d].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('')})()`).then(h=>[1,3,5].every(i=>Math.abs(parseInt(h.slice(i,i+2),16)-parseInt(c[1].slice(i,i+2),16))<5)));
+await undo();ok('undo',(await cols()).join()===c0.join());
+await dbl('two');await pick();await out();c=await cols();ok('shapes that share the top colour change, the others stay',c[0][0]===c[0][2]&&c[0][0]!=='#ff0000'&&c[0][1]==='#00ff00',c);await undo();
+await ev(`selOnly(${L('two')});vcPick(sel,[vcShapes(sel)[1].uid]);panelBuild();0`);await dbl('two');await pick();await out();c=await cols();ok('a picked shape changes alone',c[0][0]==='#ff0000'&&c[0][2]==='#ff0000'&&c[0][1]!=='#00ff00',c);await undo();await ev('vcPick(sel,[]);0');
+await dbl('line');await pick();await out();c=await cols();ok('a line changes its line colour',c[2]!=='#ffff00',c);await undo();
+await dbl('grad');ok('a gradient opens nothing',!(await open()));
+n=await steps();await ev(`selList([${L('one')},${L('line')},${L('solid')}]);tlRender(true);0`);await dbl('one');await pick();await out();c=await cols();ok('all selected get it, Solid too, one step',c[1]===c[2]&&c[2]===c[3]&&c[1]!==c0[1]&&await steps()===n+1,c);await undo();ok('one undo',(await cols()).join()===c0.join(),await cols());
+await ev(`selList([${L('solid')},${L('one')}]);tlRender(true);0`);await dbl('solid');await pick();await out();c=await cols();ok('from the Solid too',c[1]===c[3]&&c[1]!==c0[1],c);await undo();
+await ev(`selOnly(${L('one')});panelBuild();0`);await sl(200);await pg.click('#props .thumb');await sl(300);ok('the thumbnail in Properties too, as on a Solid',await open());await pg.keyboard.press('Escape');
+ok('no errors',!errs.length,errs);console.log(bad?bad+' failed':'all ok');process.exitCode=bad?1:0;await b.close()})();

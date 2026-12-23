@@ -2,9 +2,10 @@
 .sr-host{position:relative}
 .sr-item,.sr-glide{transition:transform var(--sort-ms) var(--easing-out)}
 .sr-lift{z-index:3;opacity:1}
-.sr-lift{background:linear-gradient(var(--ghost-fill),var(--ghost-fill)) var(--surface-overlay)!important}
+.sr-lift:not(.c-swatch){background:linear-gradient(var(--ghost-fill),var(--ghost-fill)) var(--surface-overlay)!important}
 .sr-slot{position:absolute;left:0;right:0;top:0;box-sizing:border-box;pointer-events:none;opacity:0;background:var(--ghost-fill);border:var(--hairline) dashed var(--ghost-line)}
 .sr-slot.x{right:auto;bottom:0}
+.sr-slot.xy{right:auto;border-radius:var(--radius-swatch)}
 .sr-slot.on{opacity:1;transition:transform var(--sort-ms) var(--easing-out)}
 .sr-chip{position:fixed;left:0;top:0;z-index:var(--z-tooltip);pointer-events:none;height:var(--stack-row-h);padding:0 var(--space-2);display:flex;align-items:center;font-size:var(--text-sm);color:var(--text);
   background:var(--ghost-fill);border:var(--hairline) dashed var(--ghost-line)}
