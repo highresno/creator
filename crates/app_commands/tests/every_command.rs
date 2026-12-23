@@ -4,7 +4,7 @@
 #![cfg(test)]
 
 use app_commands::{ActsOn, App, Refused, Registry};
-use app_project::{Address, Family, Project, Thing};
+use app_project::{Address, Family, LayerKind, MediaFacts, MediaKind, Name, Project, Span, Thing};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -46,7 +46,27 @@ const SCENES: &[Scene] = &[
         lock_first(a);
     }),
     ("locked", &["layer.new_solid"], lock_first),
+    ("sound and a solid", &["layer.new_solid"], |a| {
+        add_sounds(a, 1);
+        a.pick(a.comp().unwrap().layers().map(|l| l.id).collect::<Vec<_>>());
+    }),
 ];
+
+/// Clips with only sound, one after the other from frame 100, on the first track of the open comp.
+fn add_sounds(app: &mut App, count: i64) {
+    let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
+    let facts = MediaFacts { kind: MediaKind::Audio, size: [0, 0], fps: None, seconds: 9.0, has_sound: true };
+    let place = app.place();
+    app.store
+        .edit("add", place, |e| {
+            let kind = LayerKind::Audio { media: e.add_media("a.wav", "a.wav", facts) };
+            (0..count).try_for_each(|i| {
+                let span = Span { start: Frame(100 + 20 * i), end: Frame(110 + 20 * i) };
+                e.add_layer(comp, track, span, kind.clone(), Name::Source).map(|_| ())
+            })
+        })
+        .unwrap();
+}
 
 fn lock_first(app: &mut App) {
     let track = app.comp().unwrap().tracks[0].id;
@@ -94,17 +114,18 @@ fn white_does_something_and_grey_does_nothing() {
 fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
     let registry = Registry::default();
     // Each scene: three picked layers and one that is not.
-    let setups: [&[&str]; 2] = [&[], &["key.position", "key.scale", "key.rotation", "key.opacity", "time.next_frame"]];
+    let keyed: &[&str] = &["key.position", "key.scale", "key.rotation", "key.opacity", "time.next_frame"];
+    let solids: &[&str] = &["layer.new_solid", "layer.new_solid", "layer.new_solid", "layer.new_solid"];
+    let setups = [(solids, 0, &[][..], false), (solids, 0, keyed, true), (&["comp.new"], 4, &[], false)];
     for command in registry.iter().filter(|c| c.acts_on == ActsOn::AllSelected) {
         let mut tried = false;
-        for (extra, anchor) in setups.iter().zip([false, true]) {
-            let mut app =
-                scene(&registry, &["layer.new_solid", "layer.new_solid", "layer.new_solid", "layer.new_solid"], |_| {});
+        for (first, sounds, extra, anchor) in setups {
+            let mut app = scene(&registry, first, |a| add_sounds(a, sounds));
             let comp = app.session.comp.unwrap();
             let layers: Vec<_> = app.comp().unwrap().layers().map(|l| l.id).collect();
             let (left_alone, picked) = layers.split_first().unwrap();
             app.pick(picked.iter().copied());
-            for id in *extra {
+            for id in extra {
                 registry.run(id, &mut app).unwrap();
             }
             if anchor {

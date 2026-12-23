@@ -22,6 +22,17 @@ pub fn commands() -> Vec<Command> {
                 Ok(())
             })
         }),
+        // Only the sound; the picture stays. As with mute: any one on = turn all off.
+        Command::new("layer.sound", Need::Check(has_sound), ActsOn::AllSelected, |app| {
+            let targets = with_sound(app);
+            let off = app.selected().iter().any(|l| targets.contains(&l.id) && !l.sound_off);
+            app.store.edit("layer.sound", app.place(), |e| {
+                targets.iter().try_for_each(|l| {
+                    e.layer(*l)?.sound_off = off;
+                    Ok(())
+                })
+            })
+        }),
         nudge("layer.nudge_left", -1, |a| has_room(a, -1)),
         nudge("layer.nudge_right", 1, |a| has_room(a, 1)),
         nudge("layer.nudge_left_10", -10, |a| has_room(a, -10)),
@@ -44,6 +55,18 @@ fn nudge(id: &'static str, by: i64, need: fn(&App) -> Result<(), Reason>) -> Com
         let (targets, step, join) = (app.targets(), Frame(room(app, by)), app.held_key);
         app.store.edit_joined(id, app.place(), join, |e| targets.iter().try_for_each(|l| e.move_layer(*l, step)))
     })
+}
+
+/// The targets that can be heard.
+fn with_sound(app: &App) -> Vec<LayerId> {
+    let project = app.store.project();
+    let heard = |id: &LayerId| project.layer(*id).is_some_and(|l| project.has_sound(&l.kind));
+    app.targets().into_iter().filter(heard).collect()
+}
+
+fn has_sound(app: &App) -> Result<(), Reason> {
+    Need::Targets.check(app)?;
+    if with_sound(app).is_empty() { Err(Reason("no_sound")) } else { Ok(()) }
 }
 
 fn has_room(app: &App, by: i64) -> Result<(), Reason> {

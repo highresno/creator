@@ -900,6 +900,7 @@ reason.nothing_to_undo = Nothing to undo
 reason.nothing_to_redo = Nothing to redo
 reason.nothing_selected = Nothing selected
 reason.no_room = No room there
+reason.no_sound = No audio
 reason.already_there = Already there
 reason.already_selected = Already selected
 reason.no_keyframes = No keyframes
