@@ -144,6 +144,7 @@ function ngPutNodes(g,take,dx=0,dy=0){
     if(!to){delete map[key];return}
     map[key]=s==='out'?to:to+':'+(ngIsIo(from)&&ports.get(s)||s);
   });
+  ngAddrMove(out,take.graph,g.id,ids);
   g.nodes=[...out.filter(n=>n.type==='frame'),...g.nodes,...out.filter(n=>n.type!=='frame')];
   return out;
 }

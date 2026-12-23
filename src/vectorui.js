@@ -53,7 +53,7 @@ function vcShift(H,uid,d){const es=vcShapes(H),i=es.findIndex(e=>e.uid===uid),o=
 const vcPaths=(H,uids)=>vcShapes(H).filter(e=>uids.includes(e.uid)&&e.values.sh_form==='path');
 function vcMenu(H,e,x,y){if(!vcPicked(H).includes(e.uid))vcPick(H,[e.uid]);const u=vcPicked(H),es=vcShapes(H),i=es.indexOf(vcShape(H,e.uid)),one=u.length===1;
   openMenu(x,y,[{cmd:'shape.trim'},{cmd:'shape.repeat'},{cmd:'shape.offset'},'sep',{cmd:'shape.to_path'},{cmd:'shape.close'},{cmd:'shape.reverse'},'sep',
-    {label:'Rename…',disabled:!one||!!H.mask&&!document.querySelector('.msklist'),action:()=>InlineName.open(H.mask?'mskshape':'fx',e.uid,{within:'#props'})},{label:'Duplicate',action:()=>vcDuplicate(H,u)},
+    {label:'Rename…',disabled:!!H.mask&&!document.querySelector('.msklist'),action:()=>InlineName.open(H.mask?'mskshape':'fx',e.uid,{within:'#props'})},...InlineName.numberItem(H.mask?'mskshape':'fx',e.uid),{label:'Duplicate',action:()=>vcDuplicate(H,u)},
     {label:'Move up',disabled:!one||i<=0,action:()=>vcShift(H,e.uid,-1)},{label:'Move down',disabled:!one||i===es.length-1,action:()=>vcShift(H,e.uid,1)},'sep',{label:'Delete',kbd:'X',danger:true,action:()=>vcDelete(H,u)}])}
 
 COMMANDS.push(

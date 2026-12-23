@@ -22,10 +22,6 @@ cjs=rep(cjs,"else if(!d.add)selOnly(null)}","else if(!d.add)selOnly(null);if(d.L
 cjs=rep(cjs,"else if(selSet.size||sel){e.preventDefault();layersDelete();return}}","else if(zid==='viewerHost'&&vcReady&&vcDelKey()){e.preventDefault();return}\n    else if(selSet.size||sel){e.preventDefault();layersDelete();return}}")
 cjs=rep(cjs,"if(typeof ViewTools==='object')ViewTools.draw(oc,c,ox,oy);","vcOverlay(c,ox,oy);if(typeof ViewTools==='object')ViewTools.draw(oc,c,ox,oy);")
 # exView makes a copy with the expressions' values: a stand-in has none
-# keys: a path is a value like a number; an unchanged path in a changed effect list is not an edit
-cjs=rep(cjs,"typeof A.v[p]==='string'?txaMix(A.v[p],B.v[p],t):","typeof A.v[p]==='string'?txaMix(A.v[p],B.v[p],t):A.v[p]&&A.v[p].p?vpMix(A.v[p],B.v[p],t):")
-cjs=rep(cjs,"if(a&&b&&a.values[k.pid]!==b.values[k.pid]){","if(a&&b&&JSON.stringify(a.values[k.pid])!==JSON.stringify(b.values[k.pid])){")
-cjs=rep(cjs,"if(typeof v==='number'&&a.values[pid]!==v){","if(typeof v==='number'&&a.values[pid]!==v||pid==='sh_path'&&JSON.stringify(a.values[pid])!==JSON.stringify(v)){")
 # timeline and Properties: thumbnail, type, menus; shapes are not effects
 cjs=rep(cjs,"L.kind==='Text'||L.kind==='Paint')return L.kind.toLowerCase()","L.kind==='Text'||L.kind==='Paint'||L.kind==='Vector')return L.kind.toLowerCase()")
 cjs=rep(cjs,"function tlThumb(th,L){const c=th.getContext('2d'),","function tlThumb(th,L){if(L.kind==='Vector')L={src:L.src,w:1,h:1};const c=th.getContext('2d'),")

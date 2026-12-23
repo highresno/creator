@@ -39,7 +39,7 @@ function tlTrkSet(trs,k,v,label){const old=trs.map(tr=>trkOf(tr)[k]),comp0=COMPS
   if(label&&JSON.stringify(old)!==JSON.stringify(to))AppHistory.push({label,run(key){if(comp0)compShow(comp0);put(key==='from'?old:to)}})}
 const TL_TRK_LABEL={hidden:'show / hide track',locked:'lock / unlock track'};
 const tlTrkToggle=(trs,k)=>tlTrkSet(trs,k,x=>x?undefined:true,TL_TRK_LABEL[k]);
-const tlHidden=L=>!!trkOf(L.track).hidden,tlLocked=L=>!!trkOf(L.track).locked;
+const tlHidden=L=>!!trkOf(L.track).hidden,tlLocked=L=>!L.ng&&!!trkOf(L.track).locked;
 const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&!L.audioOnly&&(!tlSolo||!tlSoloView||tlSolo.has(L)); // audio-only clips are never in the picture
 // the view: f0 = frame at the left edge of the tracks, y0 = world y (unscaled px) at their top, z = zoom.
 // x: TL_PPF px per frame at z=1; y: px, rows from rowHeight() and the CSS (--tl-row, --tl-sub); y 0 = the bottom of T1.
@@ -155,7 +155,7 @@ function tlFitVals(fresh){let n=fresh?0:tlValCh;
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
   if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text'||L.kind==='Paint')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[5],d[6],xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
-function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);if(g.startsWith('msk.'))return tlValFields(...kOwn(L,g));const tc=g.startsWith('fx.')&&txTlColor(L,g);if(tc)return [tc]; // a colour: its swatch
+function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);if(g.startsWith('msk.'))return tlValFields(...kOwn(L,g));const tc=g.startsWith('fx.')&&tlFxControl(L,g);if(tc)return [tc];
   const ctxs=[];let from=null;
   const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
   for(const [get,set,schema] of tlValDefs(L,g)){
@@ -367,13 +367,15 @@ tracks.addEventListener('pointerdown',e=>{
   const r0=tracks.getBoundingClientRect(),x0=e.clientX,y0=e.clientY;let box=null,x1=x0,y1=y0;
   // Magnus: a plain drag on a clip or key MOVES it (Premiere); from empty space, or with Ctrl, it draws a box
   const onKey=e.target.closest('.tl-key'),onBar=e.target.closest('.tl-bar');
+  const thR=onBar&&onBar.querySelector('.tl-th')?.getBoundingClientRect(),onTh=!!thR&&x0>=thR.left&&x0<=thR.right&&y0>=thR.top&&y0<=thR.bottom; // the label lets the pointer through to the clip
   if(!(e.ctrlKey||e.metaKey)&&(onKey||onBar)){
     const mv0=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);
       const sr=e.target.closest('.tl-row.sub'),L=layers.find(x=>x.uid===(onBar||sr).dataset.uid);if(!L)return;
       if(onKey){const id=kid(L,sr?sr.dataset.g:onKey.dataset.g||'',+onKey.dataset.f);if(!tlKsel.has(id))tlKsel=new Set([id]);if(!isSel(L))selOnly(L)}
       else{if(!isSel(L))selOnly(L);tlKsel.clear()}
       tlGrab({p0:[x0,y0],drag:true,dup:e.altKey&&!onKey});tlG&&tlG.move(ev)};
-    const up0=()=>{tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);tlClick(e,add);
+    const up0=()=>{tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);const was=[...selSet];tlClick(e,add);
+      if(lyThumbTap(!add&&!onKey&&onTh?layers.find(x=>x.uid===onBar.dataset.uid):null,was))return; // double-click a solid's thumbnail = its colour (layers.js)
       if(ncClipTap(!add&&!onKey&&onBar?layers.find(x=>x.uid===onBar.dataset.uid):null))return; // double-click a comp clip = into it
       if(onKey){const f=+onKey.dataset.f,now=performance.now();if(tlKeyTap.f===f&&now-tlKeyTap.t<400){tlKeyTap={t:0,f:null};setT(f);tlRender(true)}else tlKeyTap={t:now,f}}
       }; // rows open with U (Magnus 2026-12-22), not double-click; double-click a key = playhead to it
@@ -484,7 +486,7 @@ function tlGrab(opt={}){
   const done=ok=>{tlSnapShow(null);removeEventListener('pointermove',mv,true);removeEventListener('pointerdown',pd,true);removeEventListener('keydown',kd,true);removeEventListener('keyup',ku,true);removeEventListener('pointerup',pu,true);removeEventListener('contextmenu',cm,true);
     document.body.classList.remove('tl-drag');tlG=null;tlGInfo=null;
     if(dup){tlGhostHide();if(ok&&(last.df||last.dv)&&fits(last.df,last.dv)){const before=[...layers],sb=[...selSet],made=[];
-        for(const o of snaps){const N=layerClone(o.L);N.name=o.L.name;N.in=o.in+last.df;N.out=o.out+last.df;N.track=o.tr+last.dv;if(N.keys)for(const gg in N.keys)for(const k of N.keys[gg])k.f+=last.df;
+        for(const o of snaps){const N=layerClone(o.L);lyCopyName(o.L,N);N.in=o.in+last.df;N.out=o.out+last.df;N.track=o.tr+last.dv;if(N.keys)for(const gg in N.keys)for(const k of N.keys[gg])k.f+=last.df;
           layers.splice(layers.indexOf(o.L)+1,0,N);made.push(N)}
         tlSort();selList(made);pushStruct(before,sb,[],made.length>1?'duplicate clips':'duplicate clip');afterLayerEdit()}
       dirty=true;tlRender(true);return}
@@ -545,19 +547,22 @@ function tlScaleKeys(){
 // label colour: right-click a clip
 function colorMenu(L,x,y){ // acts on every selected clip (Magnus: several picked = the same happens to all)
   const set=c=>{const ts=selSet.has(L)?[...selSet]:[L];pushMulti(ts.map(o=>{const from=snapT(o);o.color=c;return {L:o,from,to:snapT(o)}}),'label colour');tlRender(true)};
-  const custom=L.color&&L.color[0]==='#';
-  openMenu(x,y,[{label:'None',checked:!L.color,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:L.color===c,action:()=>set(c)})),'sep',
-    {label:'Custom…',swatch:custom?L.color:'',checked:custom,action:()=>colorPick(L,x,y)}]); // any colour: our ONE colour picker (Magnus)
+  openMenu(x,y,labelItems(L.color,set,()=>colorPick(L,x,y)));
 }
-function colorPick(L,x,y){if(!window.CreatePicker)return;const ts=selSet.has(L)?[...selSet]:[L],snaps=ts.map(o=>({o,from:snapT(o),c:o.color}));
+// the label colours as menu lines, for a clip, a track, a marker, a node. custom = opens the picker
+const labelItems=(cur,set,custom)=>[{label:'None',checked:!cur,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:cur===c,action:()=>set(c)})),
+  ...(custom?['sep',{label:'Custom…',swatch:cur&&cur[0]==='#'?cur:'',checked:!!cur&&cur[0]==='#',action:custom}]:[])]; // any colour: our ONE colour picker (Magnus)
+function labelPick(cur,x,y,onChange,onClose){if(!window.CreatePicker)return;
   const a=el('div','tl-pickat');a.style.left=x+'px';a.style.top=y+'px';document.body.append(a);
-  const hex0=L.color&&L.color[0]==='#'?L.color:(()=>{const p=el('i');p.style.color=labelCss(L.color||'violet');document.body.append(p);const m=getComputedStyle(p).color.match(/[\d.]+/g);p.remove();return '#'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('')})();
-  CreatePicker.open({anchor:a,hex:hex0,onChange:hex=>{for(const s of snaps){s.o.color=hex;s.o.colorAuto=true}tlRender(true)},
-    onClose:(ok)=>{a.remove();if(!ok){for(const s of snaps)s.o.color=s.c}else pushMulti(snaps.map(s=>({L:s.o,from:s.from,to:snapT(s.o)})),'label colour');tlRender(true)}})}
+  const hex=cur&&cur[0]==='#'?cur:(()=>{const p=el('i');p.style.color=cur?labelCss(cur):'var(--accent)';document.body.append(p);const m=getComputedStyle(p).color.match(/[\d.]+/g);p.remove();return '#'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('')})();
+  CreatePicker.open({anchor:a,hex,onChange,onClose:ok=>{a.remove();onClose(ok)}})}
+function colorPick(L,x,y){const ts=selSet.has(L)?[...selSet]:[L],snaps=ts.map(o=>({o,from:snapT(o),c:o.color}));
+  labelPick(L.color||'violet',x,y,hex=>{for(const s of snaps){s.o.color=hex;s.o.colorAuto=true}tlRender(true)},
+    ok=>{if(!ok){for(const s of snaps)s.o.color=s.c}else pushMulti(snaps.map(s=>({L:s.o,from:s.from,to:snapT(s.o)})),'label colour');tlRender(true)})}
 // track colour: right-click a track header (Magnus). It tints the track's background, never the clips.
 function trackColorMenu(tr,x,y){const st=tlTrk[tr]=tlTrk[tr]||{};
   const set=c=>tlTrkSet([tr],'color',c||undefined,'track colour');
-  openMenu(x,y,[{label:'Rename…',action:()=>trackRename(tr)},'sep',{label:'None',checked:!st.color,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:st.color===c,action:()=>set(c)}))])}
+  openMenu(x,y,[{label:'Rename…',action:()=>trackRename(tr)},'sep',...labelItems(st.color,set)])}
 const tlTrackColor=tr=>(tlTrk[tr]||{}).color||null;
 tlHost.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-bar');
   {const r=e.target.closest('.tl-name.sub,.tl-row.sub');const L=r&&layers.find(x=>x.uid===r.dataset.uid);if(L&&r.dataset.g&&!r.dataset.g.startsWith('grp:')){e.preventDefault();openMenu(e.clientX,e.clientY,[{label:'Close row',action:()=>tlRowClose(L,r.dataset.g)}]);return}}
@@ -573,6 +578,11 @@ function tlFrame(f0,f1,rows){ // fit frames f0..f1 and the world y range rows() 
   const [ya,yb]=rows(),h=yb-ya;tl.f0=(f0+f1)/2-W/2/ppf();tl.y0=h<=H-2*m?(ya+yb)/2-H/2:yb-(H-m)} // too tall: keep the bottom (T1 side) in view, scroll up for the rest
 function tlFitCalc(){rangeOk();const M=usedMax();let f0=comp.rs,f1=comp.re+1;for(const L of layers){f0=Math.min(f0,L.in);f1=Math.max(f1,L.out)}tlFrame(f0,f1,()=>[M?vTop(M):-RH,0])} // Home / F F: frame ALL, the comp + every clip + every used track (Magnus)
 function tlFit(){tl.fit=true;tl.fitWH=tlW()+'x'+tlH();tlFitCalc();tlRender(true)}
+// scroll just enough to see frame f and the clip row of track tr (null = leave that way alone), same zoom; right = room kept beside f
+function tlReveal(tr,f,right=0){const W=tlW(),H=tlH(),m=tvM();
+  if(f!=null){const x=fx2px(f);if(x<0||x>W-right)tl.f0=f-Math.min(m,W/4)/ppf()}
+  if(tr!=null){const y=wy2px(vTop(tr+1));if(y<0)tl.y0+=y-m;else if(y+RH>H)tl.y0+=y+RH-H+m}
+  tl.fit=false;tlRender(true)}
 function tlFrameSel(){ // F: every selected clip with its keyframe rows, plus selected keys; nothing selected = Home
   const list=[...selSet];
   const keys=[...tlKsel].map(k=>{const [u,,ff]=k.split('~');return {L:kidL(u),f:+ff}}).filter(p=>p.L);
@@ -679,7 +689,7 @@ for(const g of tlHost.querySelectorAll('.tl-rg'))g.addEventListener('pointerdown
 
 // track names (Magnus): T1, T2 ... until you name them
 const tlTrackName=tr=>(tlTrk[tr]&&tlTrk[tr].name)||'T'+(tr+1);
-InlineName.kind('track',{orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
+InlineName.kind('track',{show:tr=>tlReveal(+tr,null),orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
 const trackRename=tr=>InlineName.open('track',tr,{within:'.tl-names'});
 let tlKeyTap={t:0,f:null};
 // a clip's sound, drawn as a waveform (stand-in shape until real audio decoding)

@@ -56,7 +56,8 @@ function mskNewOn(L,e){AppHistory.group('new mask',()=>{const from=stateOf(L),M=
 function mskSingle(L,e){const M=mskOf(e);if(!M)return;AppHistory.group('copy mask',()=>{const from=stateOf(L),C=mskAdd(mskMake({...structuredClone(M),uid:undefined,name:undefined}));e.values.mask=C.uid;pushUndo(L,from,stateOf(L),'copy mask')});afterLayerEdit()}
 InlineName.kind('mask',{obj:mskGet,get:id=>mskGet(id)?.name??null,set:(id,v)=>{const M=mskGet(id);if(M)mskStep('rename mask',()=>{const N=mskSwap(M,{...M,name:v});vcMaskPick.set(N,vcMaskPick.get(M)||[])})}});
 const mskShapeAt=uid=>{for(const M of mskAll()){const e=M.effects.find(x=>x.uid===uid);if(e)return {M:mskActive()?.effects.some(x=>x.uid===uid)?mskActive():M,e}}return null};
-InlineName.kind('mskshape',{orig:uid=>{const a=mskShapeAt(uid);return a?lbl('enum.sh_form.'+a.e.values.sh_form):null},get:uid=>mskShapeAt(uid)?.e.name??null,set:(uid,v)=>{const a=mskShapeAt(uid);if(a)vcEdit(a.M,'rename shape',()=>{vcShape(a.M,uid).name=v})}});
+InlineName.kind('mskshape',{picked:uid=>{const M=uid&&mskShapeAt(uid)?.M;if(!M)return null;const was=vcPicked(M);return {keys:was.map(u=>'mskshape:'+u),back:()=>vcPick(mskGet(M.uid)||M,was)}},
+  orig:uid=>{const a=mskShapeAt(uid);return a?lbl('enum.sh_form.'+a.e.values.sh_form):null},get:uid=>mskShapeAt(uid)?.e.name??null,set:(uid,v)=>{const a=mskShapeAt(uid);if(a)vcEdit(a.M,'rename shape',()=>{vcShape(a.M,uid).name=v})}});
 
 // ---------- in Properties: the field, this user's own values, then the shapes everybody shares ----------
 const mskP=id=>MASK_PARAMS.find(p=>p.id===id);

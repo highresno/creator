@@ -240,6 +240,28 @@ Test: `tests/wtlsearch.js`.
 - `g.sections = [{id,name,closed,toggle}]`, `input.sec`. Shown in the list, in Properties (`ngSecBody`) and on group nodes (`ngSecOnNode`). `toggle` = an on/off input in the header; off dims the rows, what it switches is up to the links. Keep the order with `ngSecOrder` / `ngSecSort`.
 - `input.hide` = not in Properties or the timeline rows, `input.tip` = its tooltip.
 
+### Transform as an effect (src/nodetransform.js, test: `tests/wfxtransform.js`)
+
+- `EFFECTS.transform` IS the Transform node: the effect draws a tiny graph (`ngXfGraph`) and its rows come from `ngXfRow`, so a change to the node changes both. No Mix, no Blend mode.
+- After it the picture is no longer the layer's rectangle: `FXR.past`, and `FXR.rect` = the whole buffer (`FXR.layer` stays where the layer is). On an Adjustment layer the frame is the comp, so it moves and fades everything below, seen inside the layer's shape.
+
+### What you can set on a node (src/nodelook.js)
+All of it sits on the node, is drawn by the shell and never changes the result (`NG_LOOK` is left out of `ngKey`).
+- **Name** `n.name`: double-click it (`InlineName` kind `node`); empty or the type's name = no own name. A group shows the group's name.
+  `ngNodeName(n)` is the name to show. Expressions with `node("Old")` or `nodes("Old")` follow a rename (`ngExFollow`).
+- **Colour** `n.col`: the app's label colours, also on frames. `labelItems` / `labelPick` (timeline.js) are the one colour menu for clips, tracks, markers and nodes.
+- **Width** `n.w`: drag the edge; every picked node gets the same.
+- **Picture** `n.pic` and **time** `n.time`: off until switched on. A picture is a hidden reroute after the node (`ngPicProbes`), made small on
+  the graphics card and fetched when it is ready. Time is the node alone, the last time it was drawn; it waits for the card, so only while it is on.
+- `ngLimits`: after every edit, an input's own Min / Max stop where the values it drives stop.
+
+### Drivers and expressions inside a graph (src/nodedrive.js, test: `tests/wnodedrive.js`)
+
+- The same code as on a layer (layers.js, expr.js) with the same right-click menu (`paramMenu`; a node adds Expose / Unlink through `ctx.more`, a control its own lines through `ctx.own`). The graph's key holder stands in for the layer: a value's address is `{u:'ng:<graph>', k:'fx.<node>.<param>'}` (`ctx.ng`).
+- Stored on the node: `n.drv={pid:address}`, `n.exp={pid:{src,on}}`. Copies, groups and the library keep them; nodes that move to another graph take along what points at them (`ngDrvFollow`).
+- A driver writes `n.values`. An expression is worked out when the value is read (`ngVal`), once per layer that uses the graph: `thisLayer` is that layer. `ngRaw(fn)` reads without expressions. `node("Blur")("Radius")` = a value in the same graph, `nodes("Nodes 1").node(...)` from anywhere.
+- What can have keys = `canKey(p)` (canvas.html): numbers, colours, curves and ramps. A curve or a ramp is ONE value, its whole shape sits in the key; `fxcMix` mixes two of them. On a timeline row it is a small picture that opens the control.
+
 ### Keyframes inside a graph (src/nodekeys.js, test: `tests/wnodekeys.js`)
 
 - `n.keys = {pid:[{f,v:{v}}]}` on the node, in COMP frames, shared by every layer that uses the graph. `ngKeysEval(T)` writes the value at the playhead into `n.values`, so the renderer and the fields know nothing about keys.
@@ -274,6 +296,8 @@ Test: `tests/wtlsearch.js`.
 ## Layer types, parenting, drivers (src/layers.js)
 
 - Adjustment / Empty / Solid: `L.kind`, made by `lyNew(kind)` (commands `layer.new_*`, right-click on empty timeline). `L.srcRef={ly:…}` restores them.
+- Solid colour: `lyPickSolid(L, anchor)` is the one way to change it (Colour row and thumbnail in Properties, double-click on the thumbnail in the timeline). Every selected solid gets the colour, one undo step. Test: `tests/wsolidthumb.js`.
+- Copies: `lyCopyName(L, N)`. A default name (`Solid 1`) takes the lowest free number, a name the user wrote stays. A split keeps the name on both halves.
 - Parenting: `L.parent` = uid. The layer shader gets the parent chain's matrix (`pm0`, `pm1`); `localToWorld` / `unrotate` go through `lyPM`.
 - Copy drivers: `L.drv={key:{u,k}}`, 1:1 on the displayed value, same comp. `drvWire` / `drvMark` on every number field (Properties + timeline value fields).
 
@@ -308,6 +332,7 @@ Test: `tests/wtlsearch.js`.
 
 - Double-click a NAME = rename it where the text stands, left aligned. Double-click the rest of the thing keeps its own meaning. Enter, Tab or a press outside keeps, Esc cancels. Never a dialog, never your own input.
 - New thing with a name: `InlineName.kind('thing', {get(id), set(id, name)})` and `InlineName.mark(el, 'thing', id)` on the element that shows only the name (or `data-rn="thing:id"` in an HTML string). F2, menus and commands call `InlineName.open('thing', id)`. `get` returning null = cannot be renamed now.
+- Several selected: renaming one of them renames them all (same name; `#` = a number, `Sky ##` = Sky 01, Sky 02), Backspace resets each to its own original, always ONE undo step. A kind where several can be selected gives `picked()`; menus put `...InlineName.numberItem('thing')` after Rename…, the command is `name.number`. Renaming a name that is not selected changes only that one. Test: `tests/wseveral.js`.
 - Reset: hover a renamed name + Backspace = the original again (`InlineName.reset`, command `name.reset`). A new kind gives `obj(id)` (its first name is kept there as `name0`) or `orig(id)` when the original is known (effect type, `T1`). A name on a value row's label in Properties resets the value, not the name.
 - Kinds: layer, fx, track, marker, comp, media, bin, smart, graph (also a group), input, output, frame, layout, folder, swatch. A comp and its media item share one name (`compNamesSync`).
 - Tests: `tests/wreset.js` (Backspace) and `tests/wrename.js` (`node wrename.js timeline props comp media nodes text shell`).

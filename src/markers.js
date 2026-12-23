@@ -67,18 +67,17 @@ function mkLength(o,m,e){if(!mkCanEdit(o))return;play(false);const from=new Map(
     const now=o.markers;o.markers=from.get(o);if(ok&&d!==m.d)mkCommit(new Map([[o,now]]),'marker length');else{dirty=true;tlRender(true)}};
   const up=()=>end(true);mkBusy={end};opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true)}
 // ---------- rename inline, where the name stands ----------
-InlineName.kind('marker',{orig:()=>'',empty:true,get:k=>{const p=mkFind(k);return p&&mkCanEdit(p.o)?p.m.name||'':null},set:(k,v)=>{const p=mkFind(k);if(p)mkSetField([p],x=>(x.name=v,x),'rename marker')}});
-function mkRename(k){const p=mkFind(k);if(!p||!mkCanEdit(p.o))return;mkSel=new Set([k]);mkDraw(true);
-  InlineName.open('marker',k,{el:document.querySelector(`.mk[data-k="${CSS.escape(k)}"] .mk-n`)})}
+InlineName.kind('marker',{picked:()=>{const was=new Set(mkSel);return {keys:mkPicked().sort((a,b)=>mkAbs(a.o,a.m)-mkAbs(b.o,b.m)).map(p=>'marker:'+mkKey(p.o,p.m)),back:()=>{mkSel=was;mkDraw(true)}}},
+  show:k=>{const p=mkFind(k);if(p){tlReveal(p.o===comp?null:p.o.track,mkAbs(p.o,p.m),cssPx('--mk-name-max'));mkDraw(true)}},
+  orig:()=>'',empty:true,get:k=>{const p=mkFind(k);return p&&mkCanEdit(p.o)?p.m.name||'':null},set:(k,v)=>{const p=mkFind(k);if(p)mkSetField([p],x=>(x.name=v,x),'rename marker')}});
+function mkRename(k){const p=mkFind(k);if(!p||!mkCanEdit(p.o))return;if(!mkSel.has(k)){mkSel=new Set([k]);mkDraw(true)}
+  InlineName.open('marker',k,{within:'#timelineHost'})}
 // ---------- colour: the clip label colours + the ONE colour picker ----------
-function mkColorMenu(ps,x,y){if(!ps.length)return;const cur=ps[0].m.color,set=c=>mkSetField(ps,m=>(m.color=c,m),'marker colour'),custom=cur&&cur[0]==='#';
-  openMenu(x,y,[{label:'None',checked:!cur,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:cur===c,action:()=>set(c)})),'sep',
-    {label:'Custom…',swatch:custom?cur:'',checked:custom,action:()=>mkPick(ps,x,y)}])}
-function mkPick(ps,x,y){if(!window.CreatePicker)return;const from=new Map(ps.map(p=>[p.o,p.o.markers])),ids=new Set(ps.map(p=>p.m.id));
-  const a=el('div','tl-pickat');a.style.left=x+'px';a.style.top=y+'px';document.body.append(a);
-  const c0=ps[0].m.color,hex0=c0&&c0[0]==='#'?c0:(()=>{const p=el('i');p.style.color=c0?labelCss(c0):'var(--accent)';document.body.append(p);const m=getComputedStyle(p).color.match(/[\d.]+/g);p.remove();return '#'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('')})();
-  const paint=hex=>{for(const [o,arr] of from)o.markers=arr.map(m=>ids.has(m.id)?{...m,color:hex}:m);mkDraw(true)};
-  CreatePicker.open({anchor:a,hex:hex0,onChange:paint,onClose:ok=>{a.remove();const ch=new Map([...from.keys()].map(o=>[o,o.markers]));for(const [o,arr] of from)o.markers=arr;if(ok)mkCommit(ch,'marker colour');else mkDraw(true)}})}
+function mkColorMenu(ps,x,y){if(!ps.length)return;
+  openMenu(x,y,labelItems(ps[0].m.color,c=>mkSetField(ps,m=>(m.color=c,m),'marker colour'),()=>mkPick(ps,x,y)))}
+function mkPick(ps,x,y){const from=new Map(ps.map(p=>[p.o,p.o.markers])),ids=new Set(ps.map(p=>p.m.id));
+  labelPick(ps[0].m.color,x,y,hex=>{for(const [o,arr] of from)o.markers=arr.map(m=>ids.has(m.id)?{...m,color:hex}:m);mkDraw(true)},
+    ok=>{const ch=new Map([...from.keys()].map(o=>[o,o.markers]));for(const [o,arr] of from)o.markers=arr;if(ok)mkCommit(ch,'marker colour');else mkDraw(true)})}
 // ---------- go to, next / previous, Start/End from a range ----------
 function mkGo(o,m){play(false);setT(mkAbs(o,m));tlRender(true)}
 function mkAll(){const out=[];for(const o of mkOwners())for(const m of visibleMarkers(o))out.push({o,m,a:mkAbs(o,m)});return out.sort((x,y)=>x.a-y.a)}
@@ -88,14 +87,14 @@ function mkGotoMenu(x,y){const all=mkAll();if(!all.length){toast('No markers');r
 function mkRange(p){if(!p||!p.m.d)return;const a=mkAbs(p.o,p.m),from={rs:comp.rs,re:comp.re},to={rs:a,re:a+p.m.d-1};pushMulti([{L:comp,from,to}],'Start/End from marker');Object.assign(comp,to);compChanged();tlRender(true)}
 // ---------- right-click menus ----------
 function mkMenu(o,m,x,y){const k=mkKey(o,m);if(!mkSel.has(k)){mkSel=new Set([k]);mkDraw(true)}const ps=mkPicked(),one=ps.length===1;
-  openMenu(x,y,[{label:'Rename…',kbd:'F2',disabled:!one,action:()=>mkRename(k)},{label:'Colour…',action:()=>mkColorMenu(ps,x,y)},{label:'Go to marker',action:()=>mkGo(o,m)},
+  openMenu(x,y,[{label:'Rename…',kbd:'F2',action:()=>mkRename(k)},...InlineName.numberItem('marker'),{label:'Colour…',action:()=>mkColorMenu(ps,x,y)},{label:'Go to marker',action:()=>mkGo(o,m)},
     {label:'Set Start/End from marker',disabled:!(one&&m.d),action:()=>mkRange({o,m})},{label:'Remove length',disabled:!ps.some(p=>p.m.d),action:()=>mkSetField(ps,x=>(x.d=0,x),'marker length')},'sep',
     {label:ps.length>1?'Delete markers':'Delete marker',kbd:'X',action:()=>mkDelete()},{label:o===comp?'Delete all comp markers':'Delete all markers on this layer',action:()=>mkDeleteAll(o)}])}
 // ---------- drawing: comp markers in the ruler + a line through the tracks, layer markers on their clips ----------
 const mkHost=()=>document.getElementById('timelineHost');
 let mkLane=null,mkLines=null,mkSig='';
 function mkEl(o,m,box){const k=mkKey(o,m),d=el('div','mk'+(mkSel.has(k)?' sel':'')+(m.d?' rng':''));d.dataset.k=k;d.style.setProperty('--mk-c',mkColor(m));
-  const t=el('i','mk-t'),n=el('span','mk-n');n.textContent=m.name||'';if(m.name)InlineName.mark(n,'marker',k);d.append(t);if(m.d)d.append(el('i','mk-r'));d.append(n);
+  const t=el('i','mk-t'),n=el('span','mk-n');n.textContent=m.name||'';InlineName.mark(n,'marker',k);d.append(t);if(m.d)d.append(el('i','mk-r'));d.append(n);
   if(m.d||mkSel.has(k))d.append(el('i','mk-e'));if(m.name)d.dataset.tip=m.name;return d}
 function mkDraw(force){const h=mkHost();if(!h||!h.isConnected||!comp)return;const head=h.querySelector('.tl-head'),rows=h.querySelector('.tl-rows');if(!head||!rows)return;
   if(!mkLane||!mkLane.isConnected){mkLane=el('div','mk-lane');head.append(mkLane);mkLines=el('div','mk-lines');h.append(mkLines)}

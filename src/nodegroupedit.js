@@ -2,9 +2,10 @@
 var ngUp=(g,n,seen=new Set())=>{for(const r of ngRefs(n)){const a=ngRefNode(g,r);if(a&&!seen.has(a)){seen.add(a);ngUp(g,a,seen)}}return seen};
 var ngBox=ns=>({x:Math.min(...ns.map(n=>n.x)),y:Math.min(...ns.map(n=>n.y)),r:Math.max(...ns.map(n=>n.x+ngWOf(n)))});
 // copies of nodes in another graph, with new ids. map(ref) = the reference there, for links between the copies
-function ngCopyInto(to,nodes){
+function ngCopyInto(to,nodes,from){
   const ids=new Map(),copies=structuredClone(nodes);
   for(const c of copies){const id='n'+(to.nN=(to.nN||0)+1);ids.set(c.id,id);c.id=id}
+  ngDrvFollow(from.id,to.id,ids,copies);
   return {copies,has:ref=>ids.has(ngRef(ref)[0]),map:ref=>{const [id,s]=ngRef(ref);return ids.get(id)+(s==='out'?'':':'+s)}};
 }
 // Insert into group: the other selected nodes move into the selected group. What linked them to the group becomes links
@@ -24,7 +25,7 @@ function ngInsertIntoGroup(){
   if(!child.outputs&&outside.length>freeOut.length)return toast('Nodes has one output');
   ngEdit('insert into group',()=>{
     const body=child.nodes.filter(n=>!ngIsIo(n)&&n.type!=='out'),box=body.length?ngBox(body):{x:0,y:0,r:0};
-    const {copies,has,map:to}=ngCopyInto(child,members);
+    const {copies,has,map:to}=ngCopyInto(child,members,g);
     for(const c of copies){c.x=c.x<inst.x?box.x-(inst.x-c.x):box.r+Math.max(40,c.x-inst.x-ngWOf(inst));c.y=box.y+c.y-inst.y}
     // the sockets of the group a member feeds: inside, the member itself
     const freeIn=[];
@@ -91,7 +92,7 @@ function ngSeparate(){
     });
     const box=ngBox(members),after=members.some(fed)||!ins.size&&g.nodes.some(rest);
     for(const {parent,node:inst} of users){
-      const {copies,has,map:to}=ngCopyInto(parent,members);
+      const {copies,has,map:to}=ngCopyInto(parent,members,g);
       for(const c of copies){c.x=after?inst.x+ngWOf(inst)+64+c.x-box.x:inst.x-64-(box.r-c.x);c.y=inst.y+c.y-box.y}
       ngEachWire(copies,(c,map,key,ref)=>{
         if(has(ref)){map[key]=to(ref);return}
@@ -133,6 +134,7 @@ function ngLibraryLoad(entry,put=g=>NG.push(g)){
   for(const g of graphs){
     g.id=ids.get(g.id);if(NG.some(x=>x.name===g.name))g.name=ngFreeName(g.name.replace(/ \d+$/,''));
     for(const n of g.nodes)if(n.group)n.group=ids.get(n.group);
+    for(const [a,b] of ids)ngAddrMove(g.nodes,a,b);
     ngMigrate(g);put(g);
   }
   graphs[0].lib=entry.id;return graphs[0];
