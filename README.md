@@ -121,6 +121,9 @@ and the right-click value menu. Transform values (Blend, Opacity, Anchor, Positi
 feature to valueFields or XF_VALS so it shows in every panel at once. Blend mode and Opacity are the first rows of Transform
 (there is no Layer section).
 
+Rotation is ONE angle; rounds + degrees are two views of it (`rotTurns`, `rotDeg`). While a field is dragged the setters count from the angle the
+drag began with (`rotFrom`), and R / the corners in the viewer count whole rounds with `rotSpin`. Test: `tests/wrotate.js`.
+
 ### Slider or number field (rule for every agent, Magnus 2026-12-22)
 `isSlider(p)` in canvas.html decides, from the param's own `min` and `hardMax`. Never choose it per value: give a new value its true
 range and it gets the right control in every panel.

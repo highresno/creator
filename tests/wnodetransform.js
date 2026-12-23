@@ -54,6 +54,8 @@ const type=async(row,i,v)=>{const q=await E((row,i)=>{const r=ngEl({id:__t}).que
 await type(3,0,50);ok('Scale is linked',await vals(),[100,0,0,0,0,50,50,0]);
 await type(2,0,120);ok('Position is not',await vals(),[100,0,0,120,0,50,50,0]);
 await type(4,0,1);await type(4,1,45);ok('one turn and 45 degrees',await vals(),[100,0,0,120,0,50,50,405]);
+{const q=await E(()=>{const r=ngEl({id:__t}).querySelectorAll('.prow')[4].querySelectorAll('.nf')[1].getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}),got=[];await pg.mouse.move(...q);await pg.mouse.down(); // past a round and back again: one angle
+  let c=0;for(const t of [800,-900,0]){while(c!==t){c+=Math.sign(t-c)*50;await pg.mouse.move(q[0]+c,q[1])}got.push(await E(()=>ngNode(ngTarget().g,__t).values.rotation))}await pg.mouse.up();await sl(100);ok('dragging the degrees past a round and back',got,[805,-45,405])}
 const link=row=>E(row=>{ngEl({id:__t}).querySelectorAll('.prow')[row].querySelector('.slink').click()},row);
 await link(3);await sl(200);await type(3,0,80);ok('unlinked',await vals(),[100,0,0,120,0,80,50,405]);await pg.keyboard.press('Control+z');await sl(150);await pg.keyboard.press('Control+z');await sl(200);
 ok('undo takes the value, then the link',await E(()=>{const n=ngNode(ngTarget().g,__t);return [n.values.scale_x,n.links?.scale??true]}),[50,true]);
