@@ -1,0 +1,20 @@
+[package]
+name = "app_text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app_geom.workspace = true
+app_project.workspace = true
+app_time.workspace = true
+fontdb.workspace = true
+harfrust.workspace = true
+kurbo.workspace = true
+skrifa.workspace = true
+unicode-linebreak.workspace = true
+unicode-segmentation.workspace = true

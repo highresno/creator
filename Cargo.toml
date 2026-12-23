@@ -14,8 +14,18 @@ app_project = { path = "crates/app_project" }
 app_geom = { path = "crates/app_geom" }
 app_format = { path = "crates/app_format" }
 app_labels = { path = "crates/app_labels" }
+app_text = { path = "crates/app_text" }
+app_path = { path = "crates/app_path" }
+app_paint = { path = "crates/app_paint" }
 app_commands = { path = "crates/app_commands" }
 serde = { version = "1", features = ["derive", "rc"] }
+kurbo = "0.13"
+i_overlay = "9"
+harfrust = "0.16"
+skrifa = "0.50"
+fontdb = "0.24"
+unicode-segmentation = "1"
+unicode-linebreak = "0.1"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 # One place for lint rules. Every crate has `[lints] workspace = true` (cargo xtask check looks).

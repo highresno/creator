@@ -24,7 +24,7 @@ mod value;
 pub use animation::{Driver, Expression, Handle, Key, Prop};
 pub use edit::{CopyTo, Edit};
 pub use error::EditError;
-pub use eval::{Eval, Expressions, Fault, Moment};
+pub use eval::{Eval, Expressions, Fault, Moment, Values};
 pub use id::{AnyId, CompId, GraphId, ItemId, KeyId, LayerId, MaskId, MediaId, TrackId};
 pub use item::{Family, Item, Items, ParamKey, ParamSet};
 pub use layer::{Layer, LayerKind, Span};

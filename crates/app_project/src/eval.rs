@@ -24,6 +24,40 @@ impl Moment {
     }
 }
 
+/// What the values of one layer, effect, shape ... are now. A value that is not there gives nothing: 0, off, no path.
+#[derive(Clone, Copy)]
+pub struct Values<'a> {
+    eval: &'a Eval<'a>,
+    owner: Thing,
+    moment: Moment,
+}
+
+impl Values<'_> {
+    pub fn get(&self, param: &str) -> Option<Value> {
+        self.eval.value(&Address::new(self.owner, param), self.moment)
+    }
+    pub fn number(&self, param: &str) -> f64 {
+        self.eval.number(self.owner, param, self.moment)
+    }
+    pub fn pair(&self, param: &str) -> [f64; 2] {
+        self.eval.pair(self.owner, param, self.moment)
+    }
+    /// For what is kept in percent.
+    pub fn share(&self, param: &str) -> f64 {
+        self.number(param) / 100.0
+    }
+    pub fn is_on(&self, param: &str) -> bool {
+        matches!(self.get(param), Some(Value::Bool(true)))
+    }
+    pub fn color(&self, param: &str) -> [f64; 4] {
+        if let Some(Value::Color(c)) = self.get(param) { c } else { [0.0; 4] }
+    }
+    /// The code name of what is chosen.
+    pub fn choice(&self, param: &str) -> Arc<str> {
+        if let Some(Value::Choice(c)) = self.get(param) { c } else { "".into() }
+    }
+}
+
 /// Runs the code he writes on values. Lives in `app_expr`; without one, expressions do nothing.
 pub trait Expressions {
     /// `value` is what base, keys and drivers gave. `frame` counts in the rate of the owner. Ask `eval` for other
@@ -199,6 +233,11 @@ impl<'a> Eval<'a> {
 
     pub fn pair(&self, owner: Thing, param: &str, moment: Moment) -> [f64; 2] {
         self.value(&Address::new(owner, param), moment).and_then(|v| v.pair()).unwrap_or([0.0; 2])
+    }
+
+    /// All values of one thing at one moment, for code that needs many of them.
+    pub fn values(&'a self, owner: Thing, moment: Moment) -> Values<'a> {
+        Values { eval: self, owner, moment }
     }
 
     /// From the layer's own picture to the comp, parents included. The ONE matrix for the picture, the handles in the

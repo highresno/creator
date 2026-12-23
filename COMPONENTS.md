@@ -14,6 +14,12 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Pointing at a mask, layer, graph or file from a value | `Value::Ref`, `ParamSpec::picker` | `crates/app_project/src/value.rs` |
 | Following every pointer in the project | `Refs` | `crates/app_project/src/refs.rs` |
 | Matrices and corners | `Mat3` | `crates/app_geom/src/lib.rs` |
+| What text, shapes and paint hand over to be drawn | `Drawn` | `crates/app_geom/src/draw.rs` |
+| Many values of one thing at a moment | `Eval::values` | `crates/app_project/src/eval.rs` |
+| What a vector layer or a mask looks like, its box, what is under the pointer | `vector_picture` | `crates/app_path/src/picture.rs` |
+| Finding and changing points and handles, in shapes and masks | `point_at`, `insert`, `bend` ... | `crates/app_path/src/points.rs` |
+| Adding or taking away points of an animated shape | `change_points` | `crates/app_path/src/change.rs` |
+| Adding, cutting, growing and stroking areas | `combine`, `grow`, `stroke_area` | `crates/app_path/src/area.rs` |
 | Something that goes on for a while (drag, scrub, colour picker) | `Store::begin_drag`, `drag`, `end_drag`, `cancel_drag` | `crates/app_project/src/store.rs` |
 | The picked layers an action works on | `App::targets`, `App::target_values` | `crates/app_commands/src/app.rs` |
 | Greying something out | `Registry::why_not` | `crates/app_commands/src/registry.rs` |

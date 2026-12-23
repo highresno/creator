@@ -15,6 +15,11 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `holder` | The layer, mask or graph a part is on | same |
 | `outline` | A shape: made from numbers or from points | `crates/app_project/src/schema/shapes.rs` |
 | `matte` | Another layer's alpha or brightness as a part of a mask | same |
+| `ink` | What an outline is filled or stroked with: a colour or a gradient | `crates/app_geom/src/draw.rs` |
+| `pen` | How a stroke goes: width, side, corners, ends, dashes | same |
+| `contour` | One line of a path, open or closed | `crates/app_project/src/content.rs` |
+| `side` | The curve from one point to the next | `crates/app_path/src/contour.rs` |
+| `modifier` | Offset, trim or repeat on a shape | `crates/app_path/src/change.rs` |
 | `animator` | Moves the letters of a text layer | `crates/app_project/src/schema/text.rs` |
 | `axis` | Something a font can change by a number: weight, width | `crates/app_project/src/content/font.rs` |
 | `drawing`, `brush_stroke` | What is painted, and one movement of the brush | `crates/app_project/src/content/drawing.rs` |

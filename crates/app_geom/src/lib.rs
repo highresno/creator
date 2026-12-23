@@ -1,5 +1,7 @@
 //! Positions and matrices. x to the right, y down, angles clockwise in degrees, as on screen.
 
+pub mod draw;
+
 pub type Point = [f64; 2];
 
 /// Moves flat things around, with perspective when a camera asks for it. Rows first; a point is a column (x, y, 1).
