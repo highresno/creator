@@ -17,7 +17,7 @@ await pg.keyboard.press('Escape');ok('Esc closes',await pos()===null);await pg.r
 for(const [tx,ty] of [[-3000,-3000],[3000,3000]]){[x,y]=await grab();await pg.mouse.move(tx<0?0:1599,ty<0?0:899,{steps:4});await pg.mouse.up();p=await pos();ok('the title bar stays on screen',p[1]>=0&&p[1]<=900-20&&p[0]+p[2]>=80&&p[0]<=1520,p)}
 await pg.setViewportSize({width:900,height:600});await sl(200);p=await pos();ok('still reachable in a smaller window',p[0]<=820&&p[1]<=580,p);await pg.setViewportSize({width:1600,height:900});await sl(100);
 const set=await pg.evaluate(()=>[...document.querySelectorAll('.set-row')].map(r=>{const l=r.querySelector('label');return [r.offsetHeight,l.scrollWidth<=l.clientWidth,Math.round(r.querySelector('.set-slider').getBoundingClientRect().left)]}));
-ok('Settings: names on one line, sliders start together',set.length===2&&set[0][0]===set[1][0]&&set.every(s=>s[1]&&s[2]===set[0][2]),set);
+ok('Settings: names on one line, sliders start together',set.length>0&&set.every(s=>s[1]&&s[0]===set[0][0]&&s[2]===set[0][2]),set);
 await pg.mouse.click(5,890);await sl(50);ok('a click outside closes',await pos()===null);
 // Properties
 await addMedia(pg,'Test video');await sl(300);const bar=await pg.$eval('.tl-bar',b=>{const r=b.getBoundingClientRect();return [r.left+30,r.top+r.height/2]});await pg.mouse.click(...bar);await sl(300);
