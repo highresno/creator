@@ -34,13 +34,23 @@ const tlTrk={},trkOf=tr=>tlTrk[tr]||{};
 // one field of some tracks (name, colour, hidden, locked) = one undo step
 function tlTrkSet(trs,k,v,label){const old=trs.map(tr=>trkOf(tr)[k]),comp0=COMPS[compCur]&&COMPS[compCur].id;
   const put=vals=>{trs.forEach((tr,i)=>{const s=tlTrk[tr]=tlTrk[tr]||{};if(vals[i]===undefined)delete s[k];else s[k]=vals[i]});
-    if(k==='locked'){for(const L of [...selSet])if(tlLocked(L))selSet.delete(L);if(sel&&sel!==comp&&tlLocked(sel))sel=[...selSet].pop()||null}panelBuild();dirty=true;tlRender(true)};
+    if(k==='locked'){const on=tlTrkOn(),held=tlTrkPicked();for(const L of [...selSet])if(tlLocked(L))selSet.delete(L);
+      for(const L of layers)if(trs.includes(L.track)&&held.includes(L.track)&&!tlLocked(L))selSet.add(L); // unlocked again: its clips are selected
+      if(!sel||sel===comp||!selSet.has(sel))sel=[...selSet].pop()||null;tlTrkHold(on)} // locking lets go of the clips, the tracks stay selected
+    panelBuild();dirty=true;tlRender(true)};
   const to=trs.map((tr,i)=>typeof v==='function'?v(old[i]):v);put(to);
   if(label&&JSON.stringify(old)!==JSON.stringify(to))AppHistory.push({label,run(key){if(comp0)compShow(comp0);put(key==='from'?old:to)}})}
 const TL_TRK_LABEL={hidden:'show / hide track',locked:'lock / unlock track'};
-const tlTrkToggle=(trs,k)=>tlTrkSet(trs,k,trs.every(tr=>trkOf(tr)[k])?undefined:true,TL_TRK_LABEL[k]);
-// the selected tracks = those with selected clips. What is done to one of them (switch, colour, name, move) is done to all
-const tlTrkOn=()=>[...new Set([...selSet].filter(L=>layers.includes(L)).map(L=>L.track))].sort((a,b)=>a-b);
+// an empty track shows no switches, so it gets none
+const tlTrkToggle=(trs,k)=>(trs=trs.filter(tr=>onTrack(tr).length)).length&&tlTrkSet(trs,k,trs.every(tr=>trkOf(tr)[k])?undefined:true,TL_TRK_LABEL[k]);
+// the selected tracks: those with selected clips, and those picked by their header that have no clip to select, locked or empty
+// (Magnus 2026-12-23). What is done to one of them (switch, colour, name, move) is done to all. A pick by header lasts until
+// something else is selected.
+let tlTrkPick=new Set(),tlTrkSig='';
+const tlSelSig=()=>compCur+'|'+[...selSet].map(L=>L.uid).sort().join();
+const tlTrkPicked=()=>tlTrkPick.size&&tlTrkSig===tlSelSig()?[...tlTrkPick]:[];
+function tlTrkHold(trs){tlTrkPick=new Set(trs);tlTrkSig=tlSelSig()}
+const tlTrkOn=()=>[...new Set([...[...selSet].filter(L=>layers.includes(L)).map(L=>L.track),...tlTrkPicked()])].sort((a,b)=>a-b);
 const tlTrkAll=tr=>{const ts=tlTrkOn();return ts.includes(tr)?[tr,...ts.filter(t=>t!==tr)]:[tr]};
 const tlHidden=L=>!!trkOf(L.track).hidden,tlLocked=L=>!L.ng&&!!trkOf(L.track).locked;
 const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&!L.audioOnly&&(!tlSolo||!tlSoloView||tlSolo.has(L)); // audio-only clips are never in the picture
@@ -299,7 +309,7 @@ function tlRender(force){
 }
 function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe rows
   const tr=n-1,on=onTrack(tr).filter(tlSoloOn),used=on.length>0;
-  const nm=el('div','tl-name'+(used?'':' empty')+(on.some(isSel)?' on':''));nm.dataset.track=tr;place(nm,top,RH);if(tlTrackColor(tr)){nm.classList.add('tc');nm.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
+  const nm=el('div','tl-name'+(used?'':' empty')+(tlTrkOn().includes(tr)?' on':''));nm.dataset.track=tr;place(nm,top,RH);if(tlTrackColor(tr)){nm.classList.add('tc');nm.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   const t=el('span','tl-tn');t.textContent=tlTrackName(tr);InlineName.mark(t,'track',tr);nm.append(t);if(used)nm.append(tlTrkBtns(tr));names.append(nm);
   const row=el('div','tl-row'+(used?'':' empty'));row.dataset.track=tr;place(row,top,RH);if(tlTrackColor(tr)){row.classList.add('tc');row.style.setProperty('--tc',labelCss(tlTrackColor(tr)))}
   for(const L of on){
@@ -349,8 +359,8 @@ function tlSelect(L){if(sel!==L||selSet.size!==1)selOnly(L)}
 names.addEventListener('pointerdown',e=>{const n=e.target.closest('.tl-name');if(!n||e.button||n.classList.contains('empty')&&!n.dataset.track)return;
   const add=e.ctrlKey||e.metaKey;
   if(n.classList.contains('sub')){const L=layers.find(x=>x.uid===n.dataset.uid);if(L)add?selToggle(L):selOnly(L);return}
-  const tr=+n.dataset.track,on=onTrack(tr).filter(L=>!tlLocked(L));if(!on.length)return;
-  const pick=()=>{const act=on.find(inTime)||on[0];selList([...on.filter(L=>L!==act),act],add)}, // click a track = all its clips, keyframes open
+  const tr=+n.dataset.track,on=onTrack(tr).filter(L=>!tlLocked(L));
+  const pick=()=>{const held=add?tlTrkPicked():[],act=on.find(inTime)||on[0];selList(on.length?[...on.filter(L=>L!==act),act]:[],add);tlTrkHold(on.length?held:[...held,tr]);panelBuild();tlRender(true)}, // click a track = all its clips
     several=!add&&tlTrkAll(tr).length>1; // one of several selected tracks: maybe a drag of them all, selected alone on release
   if(!several)pick();
   tl.fit=false;
@@ -359,15 +369,15 @@ names.addEventListener('pointerdown',e=>{const n=e.target.closest('.tl-name');if
       if(k==null){const L=x.dataset.uid&&layers.find(q=>q.uid===x.dataset.uid);if(!L)continue;k=L.track}
       k=+k;if(!out.has(k))out.set(k,{key:k,els:[]});out.get(k).els.push(x)}
     return [...out.values()].sort((p,q)=>q.key-p.key)};
-  sortDrag(e,{key:tr,moved:()=>tlTrkAll(tr),tap:()=>{if(several){pick();tlRender(true)}},items,box:()=>tlSortBox(items),drop:order=>{const was=[...order].sort((p,q)=>q-p),to=new Map(order.map((k,i)=>[k,was[i]])); // track -> its new number
+  sortDrag(e,{key:tr,moved:()=>tlTrkAll(tr).filter(t=>!tlLocked({track:t})),tap:()=>{if(several)pick()},items:()=>on.length?items():[],box:()=>tlSortBox(items),drop:order=>{const was=[...order].sort((p,q)=>q-p),to=new Map(order.map((k,i)=>[k,was[i]])); // track -> its new number
     const snap=layers.map(L=>({L,from:snapT(L)}));
     for(const L of layers)if(to.has(L.track))L.track=to.get(L.track);
-    const tf=JSON.stringify(tlTrk),old={...tlTrk};for(const k of to.keys())delete tlTrk[k];for(const [k,v] of to)if(old[k])tlTrk[v]=old[k]; // the name, colour and switches travel with the track
+    const tf=JSON.stringify(tlTrk),old={...tlTrk};for(const k of to.keys())delete tlTrk[k];for(const [k,v] of to)if(old[k])tlTrk[v]=old[k];if(tlTrkPicked().length)tlTrkHold(tlTrkPicked().map(t=>to.get(t)??t)); // the name, colour and switches travel with the track
     const u0=undo[undo.length-1];tlSort();pushMulti(snap.map(o=>({L:o.L,from:o.from,to:snapT(o.L)})),'move track');if(undo[undo.length-1]!==u0)undo[undo.length-1].trk={from:tf,to:JSON.stringify(tlTrk)};dirty=true;tlRender(true)}})});
 // clips and keys: click selects (Ctrl adds / removes); a drag ALWAYS draws a box (Magnus) that selects the clips and
 // keyframes it touches; G moves. Only a clip's ends still drag (trim, Ctrl snaps).
 tracks.addEventListener('pointerdown',e=>{
-  if(e.button)return;
+  if(e.button)return;if(!(e.ctrlKey||e.metaKey||e.shiftKey))tlTrkHold([]);
   {const b=e.target.closest('.tl-bar,.tl-row.sub'),L=b&&layers.find(x=>x.uid===b.dataset.uid);if(L&&tlLocked(L)){e.preventDefault();return}} // locked track: hands off
   if(typeof tlTool!=='undefined'&&tlTool!=='select'&&tlToolDown(e)){e.preventDefault();return} // Q tools (razor, ripple, roll, slide, track select)
   const add=e.ctrlKey||e.metaKey||e.shiftKey,trim=e.target.closest('.tl-trim');
@@ -692,8 +702,9 @@ for(const g of tlHost.querySelectorAll('.tl-rg'))g.addEventListener('pointerdown
 
 // track names (Magnus): T1, T2 ... until you name them
 const tlTrackName=tr=>(tlTrk[tr]&&tlTrk[tr].name)||'T'+(tr+1);
-InlineName.kind('track',{picked:()=>{const was=[...selSet],on=sel;return {keys:tlTrkOn().map(t=>'track:'+t),back:()=>{selList(was);if(was.includes(on))sel=on;panelBuild();tlRender(true)}}},
+InlineName.kind('track',{picked:()=>{const was=[...selSet],on=sel,held=tlTrkPicked();return {keys:tlTrkOn().map(t=>'track:'+t),back:()=>{selList(was);tlTrkHold(held);if(was.includes(on))sel=on;panelBuild();tlRender(true)}}},
   show:tr=>tlReveal(+tr,null),orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&tlTrkPicked().length){tlTrkHold([]);tlRender(true)}});
 const trackRename=tr=>InlineName.open('track',tr,{within:'.tl-names'});
 let tlKeyTap={t:0,f:null};
 // a clip's sound, drawn as a waveform (stand-in shape until real audio decoding)
