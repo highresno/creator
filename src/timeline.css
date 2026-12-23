@@ -195,7 +195,7 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-bar.on[style*="--lc"]{background:color-mix(in srgb,var(--lc) var(--tl-sel-label),var(--surface-raised));border-color:transparent}
 .tl-bar.on.act{outline-color:var(--text)}
 .tl-bar.on .tl-bn{color:var(--text)}
-.tl-name.on:not(.sub){color:var(--text);background:color-mix(in srgb,var(--selection) var(--tl-sel-head),var(--surface-raised));box-sizing:border-box;border-left:var(--tl-sel-w) solid var(--selection)}
+.tl-name.on:not(.sub){color:var(--text);background:color-mix(in srgb,var(--selection) var(--tl-sel-head),var(--surface-raised));box-sizing:border-box;border-left:var(--tl-sel-w) solid var(--selection);padding-left:calc(var(--space-2) - var(--tl-sel-w))}
 /* trim ends (Magnus, like Premiere): nearing an end with the pointer lights it up smoothly, a bracket + a soft fade inward,
    so you see a drag there trims instead of moving the clip */
 .tl-trim{width:var(--tl-trim-hit);z-index:2}

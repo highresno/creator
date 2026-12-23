@@ -27,7 +27,10 @@ var NEEDS={
   redo:()=>AppHistory.undone.length>0||'Nothing to redo',
   layers:()=>layers.some(tlSoloOn)||'No layers',
   layer:()=>ndPick().length>0||ndNoLayer(),
+  selected:()=>!!ndActive()||tlTrkOn().length>0||ndNoLayer(),
   active:()=>!!ndActive()||ndNoLayer(),
+  track:()=>tlTrkOn().length>0||'No track selected',
+  trackUsed:()=>tlTrkOn().some(tr=>onTrack(tr).length)||(tlTrkOn().length?'The track is empty':'No track selected'),
   picture:()=>!ndActive()?ndNoLayer():!sel.audioOnly||'Audio only',
   text:()=>ndActive()?.kind==='Text'||'No text layer selected',
   paint:()=>pdIs(ndActive())||'No paint layer selected',
@@ -133,7 +136,7 @@ var NEEDS={
 // command -> needs, checked in this order (space = and, name:arg). A panel map when the key does something else per panel.
 var CMD_NEEDS={
   'app.settings':'always','app.keys':'always','area.maximize':'always','file.import':'always','file.new_project':'always','view.clean':'always','view.transform':'comp',
-  'edit.undo':'undo','edit.redo':'redo','edit.deselect':'active',
+  'edit.undo':'undo','edit.redo':'redo','edit.deselect':'selected',
   'comp.new':'always','comp.switch':'comps','comp.rename':'comp','comp.close':'comp','comp.close_others':'comp otherTabs','comp.close_all':'comp',
   'view.frame_selected':{properties:'always',nodes:'graph','*':'comp'},'view.frame_comp':'comp','view.frame_all':'comp','view.actual_pixels':'comp',
   'view.rulers':'comp flatView','view.pixel_grid':'comp flatView','view.dots':'comp','guide.off':'comp flatView overlay','guide._':'comp flatView','view.free_3d':'comp space','view.camera_here':'comp space cameraHere','layer.three_d':'layer threeD',
@@ -155,7 +158,7 @@ var CMD_NEEDS={
   'key.position':'picture unkeyed:position','key.scale':'picture unkeyed:scale','key.rotation':'picture unkeyed:rotation','key.opacity':'picture unkeyed:opacity',
   'key.clear':'keyed','key.clear_position':'keyed:position','key.clear_scale':'keyed:scale','key.clear_rotation':'keyed:rotation','key.clear_opacity':'keyed:opacity','key.clear_anchor':'keyed:anchor',
   'key.scale_selected':'timeline keys','key.delete_selected':'keys',
-  'track.hidden':'layer','track.locked':'layer','track.colour':'active','track.rename':'active',
+  'track.hidden':'trackUsed','track.locked':'trackUsed','track.colour':'track','track.rename':'track',
   'shape.trim':'shape shapeDrawn','shape.repeat':'shape shapeDrawn','shape.offset':'shape shapeDrawn','shape.to_path':'shape shapeForm','shape.close':'shape shapePath','shape.reverse':'shape shapePath',
   'mask.new':'active unlocked maskable','mask.gradient':'active unlocked maskable','mask.brush':'active unlocked maskable','mask.layer':'active unlocked maskable','mask.link':'active unlocked maskable masks','mask.follow':'active unlocked maskOn','mask.purge':'comp masksFree',
   'text.new':'always','text.tool':'comp','text.edit':'text','text.load_font':'text','text.animate_':'text',
@@ -179,9 +182,9 @@ var CMD_NEEDS={
 // Every command that needs the active layer says here that it does ('all'), or why it is for that one layer. build.py stops when a
 // line is missing, and tests/wselall.js runs the commands with three layers selected.
 var CMD_ACTIVE={
-  'edit.deselect':'the selection itself','layer.rename':'all','layer.label_colour':'all','layer.replace_source':'all','layer.open_comp':'one comp is open at a time',
+  'layer.rename':'all','layer.label_colour':'all','layer.replace_source':'all','layer.open_comp':'one comp is open at a time',
   'layer.reset_position':'all','layer.reset_rotation':'all','layer.reset_scale':'all','layer.center_anchor':'all','layer.remove_all_effects':'all',
-  'effect_name.rename':'all','key.position':'all','key.scale':'all','key.rotation':'all','key.opacity':'all','track.colour':'all','track.rename':'all',
+  'effect_name.rename':'all','key.position':'all','key.scale':'all','key.rotation':'all','key.opacity':'all',
   'mask.new':'all','mask.gradient':'all','mask.layer':'all','mask.link':'all','mask.brush':'drawing','mask.follow':'the mask that is open',
   'shape.trim':'the shapes picked inside the layer','shape.repeat':'the shapes picked inside the layer','shape.offset':'the shapes picked inside the layer','shape.to_path':'the shapes picked inside the layer','shape.close':'the shapes picked inside the layer','shape.reverse':'the shapes picked inside the layer',
   'text.edit':'typing','text.load_font':'all','text.animate_':'all','paint.new_drawing':'all','paint.duplicate_drawing':'all',

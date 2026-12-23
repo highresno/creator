@@ -100,12 +100,13 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
  )}
 // track switches in search too (they act on the tracks of the selected layers)
 COMMANDS.push(...[['hidden','Hide / show track',['eye','visible','hide','show','solo','track']],['locked','Lock / unlock track',['lock','unlock','protect','track']]].map(([k,name,aliases])=>({id:'track.'+k,name,aliases,
-  run:()=>{tlTrkToggle([...new Set([...selSet].map(L=>L.track))],k)}})));
+  run:()=>{tlTrkToggle(tlTrkOn(),k)}})));
 COMMANDS.push({id:'key.scale_selected',name:'Scale selected keyframes',kbd:'S',aliases:['scale','stretch','time','keyframes','keys','playhead'],run:()=>tlScaleKeys()});
 COMMANDS.push({id:'key.delete_selected',name:'Delete selected keyframes',kbd:'X',aliases:['delete','remove','keyframes','keys','clear'],run:()=>tlDeleteKeys()});
 COMMANDS.push({id:'key.clear',name:'Clear keyframes',aliases:['clear','remove','delete','keyframes','keys','animation'],run:()=>{for(const L of [...selSet])clearKeys(L,null)}},...['position','scale','rotation','opacity','anchor'].map(g=>({id:'key.clear_'+g,name:'Clear '+KLABEL[g]+' keyframes',aliases:['clear','keyframes','keys',g],run:()=>{for(const L of [...selSet])clearKeys(L,g)}})));
 
-COMMANDS.push({id:'track.colour',name:'Track colour…',aliases:['track','colour','color','label','tint'],run:()=>{if(sel)trackColorMenu(sel.track,ptrCss.x,ptrCss.y)}});
+const tlTrkLead=()=>{const on=tlTrkOn();return sel&&on.includes(sel.track)?sel.track:on[0]}; // the one a command opens on; all selected tracks follow
+COMMANDS.push({id:'track.colour',name:'Track colour…',aliases:['track','colour','color','label','tint'],run:()=>{const tr=tlTrkLead();if(tr!=null)trackColorMenu(tr,ptrCss.x,ptrCss.y)}});
 
 // renaming what has no key of its own is a command too (every action is a command)
 InlineName.kind('fx',{picked:()=>{const L=sel,was=kmFxSel().map(e=>e.uid),pick=[...(L?.pick||[])],on=P.selected;return {keys:L?.effects?L.effects.filter(e=>was.includes(e.uid)).map(e=>'fx:'+e.uid):[],
@@ -115,4 +116,4 @@ InlineName.kind('fx',{picked:()=>{const L=sel,was=kmFxSel().map(e=>e.uid),pick=[
 function fxOwner(uid){for(const L of layers){const e=(L.effects||[]).find(x=>x.uid===uid);if(e)return tlLocked(L)||EFFECTS[e.effect].fixed?null:{L,e}}return null} // the Text row of a text layer has no name of its own
 function renameFx(e){const at=document.elementFromPoint(lastPtr[0],lastPtr[1]);InlineName.open('fx',e.uid,{within:at&&at.closest('#timelineHost')?'#timelineHost':'#props',at:lastPtr})}
 COMMANDS.push({id:'effect_name.rename',name:'Rename effect',aliases:['effect','name','rename'],panels:['properties','timeline'],run:()=>{const e=sel&&sel.effects.find(x=>x.uid===P.selected);if(e)renameFx(e);else toast('No effect selected')}},
-  {id:'track.rename',name:'Rename track',aliases:['track','name','rename'],panels:['timeline'],run:()=>{if(sel)trackRename(sel.track)}});
+  {id:'track.rename',name:'Rename track',aliases:['track','name','rename'],panels:['timeline'],run:()=>{const tr=tlTrkLead();if(tr!=null)trackRename(tr)}});

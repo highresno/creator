@@ -26,7 +26,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - What is done to one selected layer happens to every selected layer: timeline, viewer and Properties, live while dragging, one undo step. A layer that is not selected, or whose track is locked, is never touched. Pressing a layer outside the selection works on that one.
 - Dragging changes every layer by the same amount; typing, a list or a colour gives all the same value; Backspace gives each its own default. A value of an effect reaches the layers that have the same effect (`fwTwin`).
 - A new value built with `valueFields` / `makeRow`, and a change recorded with `pushUndo`, `pChange` or `stepPush` on the active layer, get this by themselves. Something worked out per layer: `fwEach(L, label, fn)`. Keyframes: `keyEach`. `pushMulti` names its layers itself: start from `fwAll(L)`.
-- Tracks: the selected ones are those with selected clips (`tlTrkOn`). Switches, colour, name and moving go for all of them (`tlTrkAll(tr)`). Selected markers follow the same rule.
+- Tracks: the selected ones (`tlTrkOn`) are those with selected clips, and locked or empty ones picked by their header (`tlTrkHold`). Clips on a locked track stay untouched. Switches, colour, name and moving go for all of them (`tlTrkAll(tr)`). Selected markers follow the same rule.
 - Something that really is for one layer (typing text, drawing, single points) gives its reason as `one` to `pushUndo` / `stepPush`.
 - A command that needs the active layer has a line in `CMD_ACTIVE` (src/cmdneeds.js): `'all'`, or why it is for one. The build stops without it.
 - Test: `tests/wselall.js` (`0/3`, `1/3`, `2/3` side by side). It runs every layer command with three of four layers selected. Add new drags and fields to it.
