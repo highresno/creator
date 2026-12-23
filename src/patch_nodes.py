@@ -5,7 +5,7 @@ cjs=rep(cjs,"const parts=list.map(e=>JSON.stringify([e.effect,e.values]))","cons
 cjs=rep(cjs,"  closeSearch();\n  if(it.kind==='command'||it.kind==='media'){it.run();return}\n  const inst=instFromItem(it);","  closeSearch();\n  if(it.kind==='command'||it.kind==='media'){it.run();return}\n  if(ngSearchHook(it))return; // over the Nodes panel an effect becomes a node\n  const inst=instFromItem(it);")
 cjs=rep(cjs,"  pChange('add '+it.name,()=>{sel.effects.push(inst);P.selected=inst.uid},true);","  AppHistory.group('add '+it.name,()=>{ngAttach(inst);pChange('add '+it.name,()=>{sel.effects.push(inst);P.selected=inst.uid},true)}); // with the graph it may need\n  ")
 cjs=rep(cjs,"function fxPick(uid,open){if(!sel)return;","function fxPick(uid,open){if(!sel)return;if(open){const f=sel.effects.find(x=>x.uid===uid);if(f&&f.effect==='effect_nodes')requestAnimationFrame(ngShow)} /* opening Nodes shows its graph in the Nodes panel */")
-cjs=rep(cjs,"{const e=fxKInst(L,g);if(e)v.v=e.values[fxKG(g).pid]}","{const e=fxKInst(L,g);if(e)v.v=fxVal(e,fxKG(g).pid)}")
+cjs=rep(cjs,"{const e=fxKInst(L,g);if(e)v.v=structuredClone(e.values[fxKG(g).pid])}","{const e=fxKInst(L,g);if(e)v.v=fxVal(e,fxKG(g).pid)}")
 cjs = append_canvas_script(cjs, 'nodecanvas.js')
 cjs = append_canvas_script(cjs, 'effectnodes.js')
 cjs = append_canvas_script(cjs, 'nodeshell.js') # how every node is drawn, in one place

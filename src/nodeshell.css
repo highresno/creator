@@ -75,3 +75,13 @@
 .ng-fhd{height:var(--node-row-h);padding:0 var(--node-pad);display:flex;align-items:center;font-size:var(--node-title-size);color:var(--node-label);cursor:grab}
 .ng-frame.sel .ng-fhd{color:var(--node-on)}
 .ng-fz{position:absolute;right:0;bottom:0;width:var(--node-arrow);height:var(--node-arrow);cursor:nwse-resize}
+/* what is set on a node (nodelook.js): colour, width, small picture, drawing time */
+:root{--node-tint:28%;--node-grip:6px}
+.ng-node.col .ng-hd,.ng-frame.col{background:color-mix(in srgb,var(--nc) var(--node-tint),var(--node-bg))}
+.ng-node.col .ng-hd{border-radius:var(--node-radius) var(--node-radius) 0 0}
+.ng-node.col.fold .ng-hd{border-radius:var(--node-radius)}
+.ng-node.col .ng-ico,.ng-frame.col .ng-fhd{color:var(--node-title)}
+.ng-wz{position:absolute;top:0;bottom:0;right:calc(var(--node-grip) / -2);width:var(--node-grip);cursor:ew-resize}
+.ng-node .ng-sock{z-index:1}
+.ng-pic{display:block;width:calc(100% - 2 * var(--node-pad));height:auto;margin:var(--node-pad);border-radius:var(--radius-control);background:var(--surface-sunken,var(--surface))}
+.ng-ms{position:absolute;left:var(--node-pad);bottom:calc(100% + var(--space-1));font-size:var(--node-label-size);color:var(--node-label);white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}

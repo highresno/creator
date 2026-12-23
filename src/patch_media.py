@@ -82,11 +82,12 @@ C.addEventListener('dragend',()=>{CreateMedia.drag=null});
 window.CreateMedia=Object.assign(window.CreateMedia||{},{item(id){const i=ITEMS.find(x=>x.id===id);if(!i||i.offline)return null;
   const kind=i.real?i.real.kind:(i.type==='audio'?'audio':'image');const url=i.real?i.real.url:(i.img?SRC(i.img):null);
   return {id:i.id,name:i.name,name0:i.name0,orig:i.orig||i.name,type:i.type,kind,url,cp:i.cp,w:i.w,h:i.h,fps:i.fps,audio:!!i.audio||kind==='audio',dur:i.type==='video'||i.type==='sequence'||i.type==='audio'||kind==='video'||kind==='audio'?i.dur:0}},drag:null,
-  selected(){return [...sel]},colorItems(){return colorItems()},setColor(ids,cp,quiet){setColor(ids,cp,quiet)},pickedBins(){return pickedSide()},canSaveSmart(){return canSaveSmart()},
+  selected(){return [...sel]},renamePicked(){return renamePicked()},canRename(){return !!renameTarget()},nameKinds(){return delTarget()?.side?['bin']:['media']},colorItems(){return colorItems()},setColor(ids,cp,quiet){setColor(ids,cp,quiet)},pickedBins(){return pickedSide()},canSaveSmart(){return canSaveSmart()},
   list(){return ITEMS.filter(i=>!i.offline).map(i=>({id:i.id,name:i.name,name0:i.name0,orig:i.orig||'',type:i.type,typeLabel:LABELS[i.type],bin:i.bin?binPath(i.bin).join(' '):'',dur:i.dur?fmtDur(i.dur):'',secs:i.dur||0,w:i.w,h:i.h,fps:i.fps}))}});
 // search is god (Magnus): the browser's switches are search commands too
 window.CreateAddCmds&&CreateAddCmds([
   {id:'media.delete_bin',label:'Media: Delete bin',aliases:['media','delete','remove','bin','folder','smart bin'],run:()=>{const p=pickedSide();if(p.length)delSide(p)}},
+  {id:'media.rename',label:'Media: Rename',aliases:['media','rename','name','bin'],run:()=>renamePicked()},
   {id:'media.bins',label:'Media: Bins',aliases:['media','bins','sidebar'],checked:()=>S.side,run:()=>{S.side=!S.side;save();render()}},
   {id:'media.details',label:'Media: Details',aliases:['media','details','info'],checked:()=>S.detail,run:()=>{S.detail=!S.detail;save();render()}},
   {id:'media.grid',label:'Media: Grid',aliases:['media','grid','thumbnails'],checked:()=>S.view==='grid',run:()=>{S.view='grid';save();render()}},

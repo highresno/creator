@@ -81,7 +81,7 @@ function tlSortBox(items){let v=0;const list=items(),r=names.getBoundingClientRe
     lo=Math.min(0,...q.map(b=>b.top-r.top)),hi=Math.max(0,...q.map(b=>b.bottom-r.bottom));
   return {getBoundingClientRect:()=>names.getBoundingClientRect(),get scrollTop(){return v},
     set scrollTop(to){to=Math.max(lo,Math.min(hi,to));const d=v-to;v=to;for(const n of [...names.children,...tracks.children])if(n.matches('.tl-name,.tl-row,.sr-slot'))n.style.top=(parseFloat(n.style.top)||0)+d+'px'},
-    done(){if(v){tl.fit=false;tl.y0+=v/ry()}tlRender(true)}}}
+    done(){if(v){tl.fit=false;tl.y0+=v}tlRender(true)}}}
 // the label of a value row: inside its group header only the value, alone "Effect · Value" for effect values
 // as parts, so every name in it can be renamed on its own: [text, [kind, id]]
 function tlRowParts(L,g,inG){if(g==='blend')return [[lbl('param.blend')]];/* the sound row is called Audio (Magnus 2026-12-22); its value is still Volume */if(g==='volume')return [[inG?'Volume':'Audio']];if(g.startsWith('msk.'))return mskRowParts(g);if(g.startsWith('ng.')){const r=ngKeyRow(g);return r?[[ngSpec(r.n).label],[KLABEL[g]]]:[]} // its mark says Nodes

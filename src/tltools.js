@@ -71,7 +71,7 @@ const TL_CLIP_TOOLS=new Set(['razor','ripple','roll','slip','slide']);
 function tlRulerOn(L){if(!TL_CLIP_TOOLS.has(tlTool))return false;if(!tlToolOp)return L.uid===tlOver;if(L===tlToolOp.L)return true;
   const o=tlToolOp.snaps.find(o=>o.L===L);return !!o&&(o.from.sourceStart!==(L.sourceStart??0)||o.from.out-o.from.in!==L.out-L.in)}
 function tlClipRuler(bar,L){const on=tlRulerOn(L),old=bar.querySelector('.tl-cr');if(on===!!old)return;bar.classList.toggle('ruled',on);if(!on){old.remove();return}
-  const x0=fx2px(L.in),a=Math.max(0,-x0),w=Math.min((L.out-L.in)*ppf(),tlW()-x0)-a,h=(RH-6)*ry(),d=devicePixelRatio||1;if(w<1)return;
+  const x0=fx2px(L.in),a=Math.max(0,-x0),w=Math.min((L.out-L.in)*ppf(),tlW()-x0)-a,h=RH-6,d=devicePixelRatio||1;if(w<1)return;
   const c=el('canvas','tl-cr');c.width=Math.ceil(w*d);c.height=Math.ceil(h*d);c.style.left=a+'px';c.style.width=w+'px';
   const x=c.getContext('2d');x.scale(d,d);tlTicks(x,w,h,tlSrcIn(L)+a/ppf(),col.text,(h-10)/2);bar.append(c)}
 // ---------- what the pointer is over: the clip, and the edge a press would take (it lights up, the pointer never changes) ----------

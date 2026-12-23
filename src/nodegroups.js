@@ -99,7 +99,7 @@ function ngMakeGroup(){
   }
   let instance;
   ngEdit('group nodes',()=>{
-    ngLib('group nodes',child);
+    ngLib('group nodes',child);ngDrvFollow(g.id,child.id,new Map(members.map(n=>[n.id,n.id])),child.nodes);
     instance=ngGroupNode(g,child,x,y);
     for(const [port,input] of incoming){
       const ref=port.slice(port.indexOf(' ')+1);
@@ -117,16 +117,17 @@ function ngMakeGroup(){
 function ngCarry(input,v,node,key){const p=nodeParams(node).find(p=>p.id===key);return p?ngConv(ngFlow(v,ngInpP(input)),p):v}
 // Inline by reference substitution, shared by rendering and Unpack.
 // Prefix render IDs so two instances never write into the same GPU target.
-function ngUnpack(g,n,render=false,extra=null){
+function ngUnpack(g,n,render=false,extra=[]){
   const child=ngById(n.group);if(!child)return;
   const body=child.nodes.filter(x=>!['out','in'].includes(x.type));
-  const copies=structuredClone(extra?[...body,extra]:body),ids=new Map();
+  const copies=structuredClone([...body,...extra]),ids=new Map();
   const dx=n.x-Math.min(n.x,...body.map(x=>x.x)),dy=n.y-Math.min(n.y,...body.map(x=>x.y));
   for(const c of copies){
     const id=render?n.id+'_'+c.id:'n'+(++g.nN);
     if(render){c._src=child.id+':'+c.id;c._in=[...(n._in||[]),n._src||g.id+':'+n.id]}
     ids.set(c.id,id);c.id=id;c.x+=dx;c.y+=dy;
   }
+  if(!render)ngAddrMove(copies,child.id,g.id,ids);
   const resolve=ref=>{
     const [id,s]=ngRef(ref);
     if(s==='out'&&ngNode(child,id)?.type==='in')return n.inp.src; // a Nodes used as a group: its layer picture
@@ -155,13 +156,16 @@ function ngUnpack(g,n,render=false,extra=null){
 // view: also carry the node that is shown in the viewer (nodeutils.js); g.view = the node to look at
 function ngExpanded(graph,view=false){
   const shown=view&&graph&&ngShown?.root===graph.id?ngShown:null;
-  if(!shown&&!graph?.nodes.some(n=>n.group))return graph;
+  const pics=view&&graph?ngPicProbes(graph):[];
+  if(!shown&&!pics.length&&!graph?.nodes.some(n=>n.group))return graph;
   const g={...graph,nodes:structuredClone(graph.nodes)};
   const probe=shown&&{id:'view',type:'reroute',x:0,y:0,values:{},inp:{in:shown.ref},vin:{}},at=shown?.path.join('_');
-  if(shown&&!at)g.nodes.push(probe);
+  if(probe)pics.push({at,node:probe}); // hidden reroutes after a node: the one in the viewer, and one for each small picture (nodelook.js)
+  const here=at=>pics.filter(p=>p.at===at).map(p=>structuredClone(p.node));
+  g.nodes.push(...here(''));
   function expand(n,stack){
     if(!n.group||stack.includes(n.group)||!ngById(n.group))return;
-    for(const c of ngUnpack(g,n,true,shown&&n.id===at?probe:null))expand(c,[...stack,n.group]);
+    for(const c of ngUnpack(g,n,true,here(n.id)))expand(c,[...stack,n.group]);
   }
   for(const n of [...g.nodes])expand(n,[g.id]);
   const seen=shown&&g.nodes.find(n=>n.id===(at?at+'_':'')+'view');
@@ -171,7 +175,7 @@ function ngExpanded(graph,view=false){
 function ngSingleUser(n){ngEdit('make single user',()=>{n.group=ngClone(ngById(n.group)).id})}
 function ngGroupActions(n){
   return [{label:'Edit group',kbd:'Tab',action:()=>ngEnter(n)},
-    {label:'Rename…',action:()=>InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`})},
+    {label:'Rename…',action:()=>InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`})},...InlineName.numberItem('graph'),
     {label:'Make single user',disabled:ngUsers(ngById(n.group))<2,action:()=>ngSingleUser(n)},
     {label:'Ungroup',kbd:'Ctrl+Alt+G',action:ngUngroup},
     ...(ngSel.size>1&&ngSel.has(n.id)?[{cmd:'nodes.insert_group'}]:[]),

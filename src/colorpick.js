@@ -482,7 +482,7 @@ const Picker = (() => {
   /* names: the app's one inline rename (src/rename.js). A swatch shows no name, so F2 or its menu opens the field on it */
   InlineName.kind('folder', { obj: id => Lib.data.folders.find(f => f.id === id), get: id => Lib.data.folders.find(f => f.id === id)?.name ?? null, set: (id, v) => Lib.renameFolder(v), start: () => closeMenu() });
   InlineName.kind('swatch', { obj: id => Lib.folder().items.find(x => x.id === id), get: id => Lib.folder().items.find(x => x.id === id)?.name ?? null, set: (id, v) => Lib.rename(id, v) });
-  const renameSwatch = item => { const r = pop.querySelector(`[data-swatch="${item.id}"]`).getBoundingClientRect(); InlineName.open('swatch', item.id, { at: [r.left + 6, r.top + r.height / 2] }); };
+  const renameSwatch = item => { const r = pop.querySelector(`[data-swatch="${item.id}"]`).getBoundingClientRect(); InlineName.open('swatch', item.id, { at: [r.left + 6, r.top + r.height / 2], spot: true }); };
   function swatchMenu(el, item, rename) {
     if (rename) return renameSwatch(item);
     openMenu(el, [

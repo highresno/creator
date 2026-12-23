@@ -62,7 +62,7 @@ var tlPasteOk=()=>(tlClip||[]).filter(c=>ncFits({kind:c.kind==='Comp'?'comp':'',
 function tlPaste(){const list=tlPasteOk();if(!list.length)return;AppHistory.group('paste clips',()=>{
   compEnsure({w:comp.w,h:comp.h,video:null});const before=[...layers],sb=[...selSet],d=Math.round(T)-Math.min(...list.map(c=>c.in)),uids=new Map();
   let up=0;while(!list.every(c=>trackFree(c.track+up,c.in+d,c.out+d,null)))up++; // the same tracks, or together on the first ones with room
-  const made=list.map(c=>{const N=layerClone(c);uids.set(c.uid,N.uid);tlShift(N,d);N.track=c.track+up;return N});
+  const made=list.map(c=>{const N=layerClone(c);uids.set(c.uid,N.uid);tlShift(N,d);N.track=c.track+up;lyCopyName(c,N);layers.push(N);return N});
   const owner=u=>uids.get(u)||(lyByUid(u)?u:null); // links between the copies stay between the copies; one to a layer that is not here goes
   for(const N of made){if(N.parent){N.parent=owner(N.parent);if(!N.parent)delete N.parent}if(N.drv)for(const k in N.drv){const u=owner(N.drv[k].u);if(u)N.drv[k].u=u;else delete N.drv[k]}}
-  tlPasteMasks(made,uids);layers.push(...made);tlSort();tlKsel.clear();selList(made);pushStruct(before,sb,[],'paste clips')});afterLayerEdit()}
+  tlPasteMasks(made,uids);tlSort();tlKsel.clear();selList(made);pushStruct(before,sb,[],'paste clips')});afterLayerEdit()}

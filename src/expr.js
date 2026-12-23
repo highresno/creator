@@ -10,28 +10,30 @@ var exKeysOf=g=>g.startsWith('fx.')?[g]:KGROUPS[g]||[]; // the driver addresses 
 var exOf=(L,g)=>L&&L.exp&&L.exp[g]||null;
 var exOn=(L,g)=>{const x=exOf(L,g);return !!x&&x.on!==false};
 function exPut(L,g,x){const n={...(L.exp||{})};if(x)n[g]=x;else delete n[g];L.exp=Object.keys(n).length?n:null;exMemo.clear()}
+var exKeys=(L,g)=>L.keys&&L.keys[L.ng?g.slice(3):g]; // a graph names its keys without the fx. (nodekeys.js)
 var exProgOf=src=>{let p=exProg.get(src);if(!p){try{p={run:xlCompile(src)}}catch(e){p={err:e instanceof XlErr?e.message:'Error'}}if(exProg.size>300)exProg.clear();exProg.set(src,p)}return p};
 
 // ---------- values of a group, as shown (scale and opacity in %) ----------
 // without the expression at frame f: keyframes, a driver, or the plain value
-function exBase(L,g,f){const a=L.keys&&L.keys[g];
+function exBase(L,g,f){const a=exKeys(L,g);
   if(a&&a.length&&f!==T){const v=g.startsWith('fx.')?['v']:KGROUPS[g];let A=a[0],B=null,t=0;
     if(f>=a[a.length-1].f)A=a[a.length-1];else if(f>a[0].f){let i=0;while(a[i+1].f<=f)i++;A=a[i];B=a[i+1];t=(f-A.f)/(B.f-A.f)}
     return v.map(p=>{const x=B?A.v[p]+(B.v[p]-A.v[p])*t:A.v[p];return (x||0)*(DRV_PCT[p]?100:1)})}
   return exKeysOf(g).map(k=>{const d=L.drv&&L.drv[k]&&drvOf({u:L.uid,k});if(d){const M=lyByUid(d.u),mg=exGroupOf(d.k);if(M&&mg)return exVals(M,mg,f)[exKeysOf(mg).indexOf(d.k)]}
     const v=drvGet({u:L.uid,k});return typeof v==='number'?v:0})}
 // the result at frame f. An error (or a circle) falls back to the values without the expression
-function exVals(L,g,f=T){if(!exOn(L,g))return exBase(L,g,f);
-  const id=L.uid+'|'+g,mk=id+'|'+f,hit=exMemo.get(mk);if(hit){if(hit.err&&exBusy.size)throw new XlErr(hit.err);return hit.out}
+// who = the layer a value inside a graph is worked out for
+function exVals(L,g,f=T,who=L.ng?ngExLayer(L):null){if(!exOn(L,g))return exBase(L,g,f);
+  const id=L.uid+'|'+g+(who?'|'+who.uid:''),mk=id+'|'+f,hit=exMemo.get(mk);if(hit){if(hit.err&&exBusy.size)throw new XlErr(hit.err);return hit.out}
   if(exBusy.has(id+'|'+f)||exBusy.size>60)throw new XlErr('This goes in a circle: '+L.name+' · '+(KLABEL[g]||g));
   const base=exBase(L,g,f),x=exOf(L,g);let out=base,err='';
   exBusy.add(id+'|'+f);
-  try{out=exRun(x.src,L,g,f,base)}catch(e){if(!(e instanceof XlErr))console.warn(e);err=e instanceof XlErr?e.message:'Error';out=base;
-    if(exBusy.size>1){exErr.set(id,err);throw new XlErr(err)}} // the one who asked shows it too
+  try{out=exRun(x.src,L,g,f,base,who)}catch(e){if(!(e instanceof XlErr))console.warn(e);err=e instanceof XlErr?e.message:'Error';out=base;
+    if(exBusy.size>1){exErr.set(L.uid+'|'+g,err);throw new XlErr(err)}} // the one who asked shows it too
   finally{exBusy.delete(id+'|'+f)}
-  if(f===T)exErr.set(id,err);if(exMemo.size>20000)exMemo.clear();exMemo.set(mk,{out,err});return out}
-function exRun(src,L,g,f,base){const p=exProgOf(src);if(p.err)throw new XlErr(p.err);
-  let r=p.run(exGlobals(L,g,f));const n=base.length;
+  if(f===T)exErr.set(L.uid+'|'+g,err);if(exMemo.size>20000)exMemo.clear();exMemo.set(mk,{out,err});return out}
+function exRun(src,L,g,f,base,who){const p=exProgOf(src);if(p.err)throw new XlErr(p.err);
+  let r=p.run(exGlobals(L,g,f,who));const n=base.length;
   if(r instanceof XlBag||typeof r==='function')throw new XlErr('This is not a number');
   if(r===undefined||r===null)throw new XlErr('The expression gives no value');
   if(!Array.isArray(r))r=Array(n).fill(r);
@@ -52,7 +54,7 @@ var EX_MATH=(()=>{const t={};for(const k of ['abs','acos','asin','atan','atan2',
 var exSec=f=>f/comp.fps,exFr=t=>+(t*comp.fps).toFixed(6);
 // a value of any layer, live: usable as a number or list, with valueAtTime and friends
 function exRef(L,g,E,own){const one=v=>v.length===1?v[0]:[...v];
-  const at=f=>one(own?exBase(L,g,f):exVals(L,g,f)),sp=t=>{const d=.5/comp.fps,a=at(exFr(t-d)),b=at(exFr(t+d));return Array.isArray(a)?a.map((v,i)=>(b[i]-v)/(2*d)):(b-a)/(2*d)},ks=()=>(L.keys&&L.keys[g])||[];
+  const at=f=>one(own?exBase(L,g,f):L.ng?exVals(L,g,f,E.who||undefined):exVals(L,g,f)),sp=t=>{const d=.5/comp.fps,a=at(exFr(t-d)),b=at(exFr(t+d));return Array.isArray(a)?a.map((v,i)=>(b[i]-v)/(2*d)):(b-a)/(2*d)},ks=()=>exKeys(L,g)||[];
   const keyBag=(k,i)=>new XlBag('key',{time:exSec(k.f),index:i+1,value:at(k.f)});
   const members={value:xlLive(()=>at(E.f)),valueAtTime:t=>at(exFr(xlVal(t))),velocity:xlLive(()=>sp(exSec(E.f))),velocityAtTime:t=>sp(xlVal(t)),
     speed:xlLive(()=>{const v=sp(exSec(E.f));return Array.isArray(v)?Math.hypot(...v):Math.abs(v)}),numKeys:xlLive(()=>ks().length),
@@ -62,7 +64,7 @@ function exRef(L,g,E,own){const one=v=>v.length===1?v[0]:[...v];
   return new XlRef(()=>at(E.f),members)}
 function exWiggle(L,g,E,at,a){const [freq=1,amp=0,oct=1,mul=.5,t=exSec(E.f)]=a.map(xlVal),base=at(exFr(t)),seed=exHash(L.uid+g+'~'+E.seed);
   return exMap(base,(v,i)=>{let s=0,A=1,F=freq;for(let o=0;o<clamp(oct,1,10);o++){s+=exNoise(t*F+o*17.3,seed+i*7919+o*104729)*A;A*=mul;F*=2}return v+s*(Array.isArray(amp)?amp[i]||0:amp)})}
-function exLoop(L,g,E,out){return (type='cycle',n=0)=>{type=String(xlVal(type)).toLowerCase();n=xlVal(n);const at=f=>{const v=exBase(L,g,f);return v.length===1?v[0]:v},ks=(L.keys&&L.keys[g])||[],f=E.f;if(ks.length<2)return at(f);
+function exLoop(L,g,E,out){return (type='cycle',n=0)=>{type=String(xlVal(type)).toLowerCase();n=xlVal(n);const at=f=>{const v=exBase(L,g,f);return v.length===1?v[0]:v},ks=exKeys(L,g)||[],f=E.f;if(ks.length<2)return at(f);
   let a=ks[0].f,b=ks[ks.length-1].f;if(n>0){if(out)a=ks[Math.max(0,ks.length-1-n)].f;else b=ks[Math.min(ks.length-1,n)].f}
   if(out?f<=b:f>=a)return at(f);const len=b-a,d=out?f-b:a-f,i=Math.floor(d/len),r=d-i*len;
   if(type==='continue'){const e=out?b:a,v0=at(e),v1=at(out?e-1:e+1);return exMap(v0,(v,j)=>v+(v-(Array.isArray(v1)?v1[j]:v1))*d)}
@@ -77,13 +79,13 @@ function exLayerBag(L,E){const ref=g=>xlLive(()=>exRef(L,g,E,E.L===L&&E.g===g)),
     ...(L.audio||L.audioOnly?{volume:ref('volume')}:{}),
     effect:n=>{const e=exFindFx(L,n);return m=>{m=xlVal(m);const ps=fxParams(e).filter(p=>p.type==='number'),p=typeof m==='number'?ps[m-1]:ps.find(p=>exParLabel(p).toLowerCase()===String(m).toLowerCase()||p.id===m);
       if(!p)throw new XlErr(fxName(e)+' has no '+m);const g='fx.'+e.uid+'.'+p.id;fxKReg(g,exParLabel(p));return exRef(L,g,E,E.L===L&&E.g===g)}}})}
-function exGlobals(L,g,f){const E={L,g,f,seed:0,timeless:false,n:0},own=exRef(L,g,E,true);
+function exGlobals(L,g,f,who){const E={L,g,f,who:who||(L.ng?null:L),seed:0,timeless:false,n:0},own=exRef(L,g,E,true);
   const rnd=()=>exRnd((exHash(L.uid+g+'~'+E.seed)+Math.imul(E.timeless?0:Math.round(E.f*100),2654435761)+Math.imul(++E.n,40503))|0);
   const range=(r,a)=>{let [x,y]=a.map(xlVal);if(x===undefined)return r();if(y===undefined){y=x;x=exMap(y,()=>0)}return exMap(x,(v,i)=>v+((Array.isArray(y)?y[i]:y)-v)*r())};
-  const LB=exLayerBag(L,E),byRef=(n,o)=>{n=xlVal(n);const top=[...layers].reverse(); // 1 = the top layer (AE)
+  const LB=E.who?exLayerBag(E.who,E):new XlBag('thisLayer',{}),byRef=(n,o)=>{n=xlVal(n);const top=[...layers].reverse(); // 1 = the top layer (AE)
     const M=n instanceof XlBag?top[n.table.index()-1+(xlVal(o)||0)]:typeof n==='number'?top[n-1]:layers.find(l=>l.name===n);if(!M)throw new XlErr('No layer '+(n instanceof XlBag?'there':typeof n==='number'?n:'"'+n+'"'));return exLayerBag(M,E)};
   const len=(a,b)=>{a=xlVal(a);b=xlVal(b);const v=b===undefined?a:exMap(a,(x,i)=>x-(Array.isArray(b)?b[i]:b));return Array.isArray(v)?Math.hypot(...v):Math.abs(v)};
-  return {...LB.table,time:xlLive(()=>exSec(E.f)),frame:xlLive(()=>E.f),value:xlLive(()=>own.get()),
+  return {...LB.table,...(L.ng?{node:ngExNode(L.ng,E)}:{}),nodes:ngExNodes(E),time:xlLive(()=>exSec(E.f)),frame:xlLive(()=>E.f),value:xlLive(()=>own.get()),
     valueAtTime:own.members.valueAtTime,velocity:own.members.velocity,velocityAtTime:own.members.velocityAtTime,speed:own.members.speed,key:own.members.key,numKeys:own.members.numKeys,nearestKey:own.members.nearestKey,
     thisProperty:own,thisLayer:LB,thisComp:new XlBag('thisComp',{name:comp.name,width:comp.w,height:comp.h,duration:exSec(comp.re-comp.rs+1),frameDuration:1/comp.fps,numLayers:layers.length,layer:byRef}),
     wiggle:own.members.wiggle,loopOut:exLoop(L,g,E,true),loopIn:exLoop(L,g,E,false),
@@ -100,6 +102,7 @@ function exGlobals(L,g,f){const E={L,g,f,seed:0,timeless:false,n:0},own=exRef(L,
 var exSaved=[];
 function exSwapIn(){if(exIn)return;exMemo.clear();if(!ncOn)exFollowNames();const jobs=[];
   for(const L of layers)if(L.exp)for(const g in L.exp){if(!exOn(L,g))continue;if(g.startsWith('fx.')&&!fxKInst(L,g))continue;jobs.push([L,g,exVals(L,g)])}
+  for(const h of exHolders())for(const L of ngKeyUsers(h.ng))for(const g in h.exp)exVals(h,g,T,L); // values in graphs: worked out now, while the layers still hold their own values
   if(!jobs.length)return;exIn=true;
   for(const [L,g,r] of jobs)exKeysOf(g).forEach((k,i)=>{const f=k.startsWith('fx.')?drvFx(L,k):null,o=f?f.e.values:L,key=f?f.pid:k;exSaved.push([o,key,xlOwn(o,key),o[key]]);o[key]=DRV_PCT[k]?r[i]/100:r[i]})}
 function exSwapOut(){for(let i=exSaved.length-1;i>=0;i--){const [o,k,had,v]=exSaved[i];if(had)o[k]=v;else delete o[k]}exSaved.length=0;exIn=false}
@@ -111,8 +114,9 @@ var exGet=a=>{const L=lyByUid(a.u),g=L&&exGroupOf(a.k);return !exIn&&g&&exOn(L,g
 var exNames=new Map(),exNamesComp=null;
 function exFollowNames(){const c=typeof compCur!=='undefined'?compCur:0;if(c!==exNamesComp){exNamesComp=c;exNames.clear()}
   for(const L of layers){const o=exNames.get(L.uid);if(o!==undefined&&o!==L.name&&!layers.some(x=>x!==L&&x.name===o))
-      for(const M of layers)if(M.exp)for(const g in M.exp){const s=M.exp[g].src,n=s.split('layer("'+o+'")').join('layer('+JSON.stringify(L.name)+')').split("layer('"+o+"')").join('layer('+JSON.stringify(L.name)+')');if(n!==s)exPut(M,g,{...M.exp[g],src:n})}
-    exNames.set(L.uid,L.name)}}
+      for(const M of [...layers,...exHolders()])if(M.exp)for(const g in M.exp){const s=M.exp[g].src,n=s.split('layer("'+o+'")').join('layer('+JSON.stringify(L.name)+')').split("layer('"+o+"')").join('layer('+JSON.stringify(L.name)+')');if(n!==s)exPut(M,g,{...M.exp[g],src:n})}
+    exNames.set(L.uid,L.name)}
+  ngExFollow()} // and a renamed node or graph (nodelook.js)
 
 // ---------- changing them (each = one undo step) ----------
 function exEdit(L,g,label,fn){if(tlLocked(L))return;const from=stateOf(L);fn();stepPush({L,from,to:stateOf(L),label});exMemo.clear();afterLayerEdit()}
@@ -121,9 +125,9 @@ function exSet(L,g,src){src=src.trim();const x=exOf(L,g);if((x?x.src:'')===src)r
   exEdit(L,g,x?'edit expression':'add expression',()=>{exPut(L,g,{src,on:true});if(L.drv){const d={...L.drv};for(const k of exKeysOf(g))delete d[k];L.drv=Object.keys(d).length?d:null}})} // one owner per value: a driver on it goes
 function exToggle(L,g){const x=exOf(L,g);if(x)exEdit(L,g,x.on===false?'turn on expression':'turn off expression',()=>exPut(L,g,{...x,on:x.on===false}))}
 // the result as keyframes, only where the straight line between two keys is not enough
-function exBake(L,g){if(!exOn(L,g))return;const a=Math.max(0,Math.ceil(L.in)),b=Math.min(L.out-1,comp.re!=null?Math.max(comp.re,a):L.out-1),fs=[];for(let f=a;f<=b;f++)fs.push(exVals(L,g,f));
+function exBake(L,g){if(!exOn(L,g))return;const C=L.ng?ngExLayer(L)||{in:0,out:comp.re+1}:L,a=Math.max(0,Math.ceil(C.in)),b=Math.min(C.out-1,comp.re!=null?Math.max(comp.re,a):C.out-1),fs=[];for(let f=a;f<=b;f++)fs.push(exVals(L,g,f));
   const ps=g.startsWith('fx.')?['v']:KGROUPS[g],keep=fs.map((v,i)=>i===0||i===fs.length-1||v.some((x,j)=>Math.abs(x-(fs[i-1][j]+fs[i+1][j])/2)>1e-4));
-  exEdit(L,g,'expression to keyframes',()=>{L.keys=L.keys?{...L.keys}:{};L.keys[g]=fs.flatMap((v,i)=>keep[i]?[{f:a+i,v:Object.fromEntries(ps.map((p,j)=>[p,DRV_PCT[p]?v[j]/100:v[j]]))}]:[]);exPut(L,g,null)});tlRowSet(L).add(g);tlRender(true)}
+  exEdit(L,g,'expression to keyframes',()=>{L.keys={...L.keys,[L.ng?g.slice(3):g]:fs.flatMap((v,i)=>keep[i]?[{f:a+i,v:Object.fromEntries(ps.map((p,j)=>[p,DRV_PCT[p]?v[j]/100:v[j]]))}]:[])};exPut(L,g,null)});if(!L.ng)tlRowSet(L).add(g);tlRender(true)}
 // removing / copying an effect takes its expressions along (same undo step as its keys)
 function exFxDrop(L,uid){if(L.exp)for(const g of Object.keys(L.exp))if(g.startsWith('fx.'+uid+'.'))exPut(L,g,null)}
 function exFxCopy(L,from,to){if(L.exp)for(const g of Object.keys(L.exp))if(g.startsWith('fx.'+from+'.')){const n='fx.'+to+g.slice(3+from.length);exPut(L,n,{...L.exp[g]});fxKReg(n,KLABEL[g]||n)}}
@@ -170,7 +174,7 @@ function exPick(e,L,g,put,after){const ln=document.createElementNS('http://www.w
   const up=ev=>{if(ev.button===0)end(true)},kd=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();end(false)}};
   opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);addEventListener('keydown',kd,true)}
 var EX_AE={anchor:'transform.anchorPoint',position:'transform.position',scale:'transform.scale',rotation:'transform.rotation',opacity:'transform.opacity',volume:'volume'};
-function exAddrText(a,L,g){const M=lyByUid(a.u),mg=exGroupOf(a.k);let s=M===L?'':layers.filter(o=>o.name===M.name).length>1?'thisComp.layer('+(layers.length-layers.indexOf(M))+').':'thisComp.layer('+JSON.stringify(M.name)+').';
+function exAddrText(a,L,g){if(a.u.startsWith('ng:'))return ngExText(a,L);const M=lyByUid(a.u),mg=exGroupOf(a.k);let s=M===(L.ng?ngExLayer(L):L)?'':layers.filter(o=>o.name===M.name).length>1?'thisComp.layer('+(layers.length-layers.indexOf(M))+').':'thisComp.layer('+JSON.stringify(M.name)+').';
   if(mg.startsWith('fx.')){const e=fxKInst(M,mg),p=fxParams(e).find(p=>p.id===fxKG(mg).pid),dup=M.effects.filter(o=>fxName(o)===fxName(e)).length>1;return s+'effect('+(dup?M.effects.indexOf(e)+1:JSON.stringify(fxName(e)))+')('+JSON.stringify(exParLabel(p))+')'}
   s+=EX_AE[mg];const n=exKeysOf(mg).length;return n>1&&exKeysOf(g).length<2?s+'['+exKeysOf(mg).indexOf(a.k)+']':s}
 // names that fit what is being typed: arrows + Tab or Enter to take one
@@ -194,7 +198,7 @@ function exBoxOpen(L,g,anchor,txt){exBoxClose();const rc=anchor.getBoundingClien
 function exOpen(ctx,txt){const a=ctx&&ctx.addr,L=a&&lyByUid(a.u),g=L&&exGroupOf(a.k);if(!g||!exCan(ctx)||tlLocked(L))return;
   const row=ctx.elx&&ctx.elx.closest('#props .prow');if(!row){exBoxOpen(L,g,ctx.elx,txt);return}
   let s=row.nextElementSibling;if(!s||!s.classList.contains('exrow')){s=exStrip(L,g);row.after(s)}s._exEdit(txt)}
-var exCan=ctx=>{const a=ctx&&ctx.addr,L=a&&lyByUid(a.u);return !!L&&(!ctx.p||ctx.p.type!=='color')&&(!a.k.startsWith('fx.')||!!fxKInst(L,a.k))}; // numbers only
+var exCan=ctx=>{const a=ctx&&ctx.addr,L=a&&lyByUid(a.u);return !!L&&(!ctx.p||ctx.p.type==='number')&&(!a.k.startsWith('fx.')||!!fxKInst(L,a.k))}; // numbers only
 // Properties: each row's code line under it, after every panelBuild
 function exRows(){const L=sel;if(!L||L===comp||!L.exp)return;for(const row of $('pbody').querySelectorAll('.prow')){const c=row._ctx;if(!c||!c.addr||c.addr.u!==L.uid||!exCan(c))continue;const g=exGroupOf(c.addr.k);if(!exOf(L,g))continue;
     exVals(L,g);const s=exStrip(L,g);row.after(s);s._exErr();live.push(()=>s._exErr())}}
@@ -216,21 +220,21 @@ function exTlBtn(L,g,host){const x=exOf(L,g);if(!x)return null;const b=el('butto
   b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();if(!tlLocked(L))exBoxOpen(L,g,b)});
   b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();const r=b.getBoundingClientRect();openMenu(e.clientX,e.clientY,exMenuItems(L,g,{addr:{u:L.uid,k:exKeysOf(g)[0]},elx:{closest:()=>null,getBoundingClientRect:()=>r}}))});return b}
 var exCurves=new Map();
-function exCurve(L,g){if(!exOn(L,g))return null;const w=tracks.clientWidth,a=Math.max(L.in,px2f(0)),b=Math.min(L.out,px2f(w)+1);if(b<=a)return null;
-  const u=AppHistory.last(),id=L.uid+'|'+g,key=[a,b,ppf(),AppHistory.rev,L.exp[g].src,comp.fps].join('~');let c=exCurves.get(id);
+function exCurve(L,g0){const [O,g]=exOwn(L,g0),who=O.ng?L:null;if(!exOn(O,g))return null;const w=tracks.clientWidth,a=Math.max(L.in,px2f(0)),b=Math.min(L.out,px2f(w)+1);if(b<=a)return null;
+  const u=AppHistory.last(),id=L.uid+'|'+O.uid+'|'+g,key=[a,b,ppf(),AppHistory.rev,O.exp[g].src,comp.fps].join('~');let c=exCurves.get(id);
   if(!c||c.key!==key||c.u!==u||exDraft){const n=Math.max(2,Math.min(400,Math.round((b-a)*Math.min(1,ppf())),Math.round((b-a)*ppf()/2))),N=Math.max(n,Math.min(400,Math.ceil(b-a))),rows=[];
-    try{for(let i=0;i<=N;i++){const f=Math.min(b-.001,a+(b-a)*i/N);rows.push([f,exVals(L,g,Math.floor(f)===Math.floor(T)?T:Math.floor(f))])}}catch(e){return null}
+    try{for(let i=0;i<=N;i++){const f=Math.min(b-.001,a+(b-a)*i/N);rows.push([f,exVals(O,g,Math.floor(f)===Math.floor(T)?T:Math.floor(f),who)])}}catch(e){return null}
     const all=rows.flatMap(r=>r[1]),lo=Math.min(...all),hi=Math.max(...all),H=100,y=v=>hi-lo<1e-9?H/2:H-(v-lo)/(hi-lo)*H;
     c={key,u,a,b,d:exKeysOf(g).map((k,j)=>rows.map((r,i)=>(i?'L':'M')+((r[0]-a)/(b-a)*1000).toFixed(1)+' '+y(r[1][j]).toFixed(1)).join(''))};exCurves.set(id,c);if(exCurves.size>200)exCurves.clear()}
   const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','excurve');s.setAttribute('viewBox','0 0 1000 100');s.setAttribute('preserveAspectRatio','none');s.setAttribute('aria-hidden','true');s.style.left=fx2px(c.a)+'px';s.style.width=(c.b-c.a)*ppf()+'px';
   for(const d of c.d){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);s.append(p)}return s}
-var exSig=()=>layers.map(L=>L.exp?L.uid+JSON.stringify(L.exp):'').join()+AppHistory.rev;
+var exSig=()=>[...layers,...exHolders()].map(L=>L.exp?L.uid+JSON.stringify(L.exp):'').join()+AppHistory.rev;
 
 // ---------- commands (search + right-click; no keys) ----------
 var exHov=f=>()=>{const c=drvHover;if(c&&exCan(c))f(lyByUid(c.addr.u),exGroupOf(c.addr.k),c)};
 COMMANDS.push(
-  {id:'value.expression',name:'Edit expression',aliases:['expression','code','javascript','add','wiggle','loop','formula','script'],panels:['properties','timeline'],run:exHov((L,g,c)=>exOpen(c))},
-  {id:'value.expression_toggle',name:'Turn expression on or off',aliases:['expression','disable','enable','mute'],panels:['properties','timeline'],run:exHov(exToggle)},
-  {id:'value.expression_bake',name:'Expression to keyframes',aliases:['expression','bake','convert','keys'],panels:['properties','timeline'],run:exHov(exBake)},
-  {id:'value.expression_remove',name:'Remove expression',aliases:['expression','delete','clear'],panels:['properties','timeline'],run:exHov((L,g)=>exSet(L,g,''))});
+  {id:'value.expression',name:'Edit expression',aliases:['expression','code','javascript','add','wiggle','loop','formula','script'],panels:['properties','timeline','nodes'],run:exHov((L,g,c)=>exOpen(c))},
+  {id:'value.expression_toggle',name:'Turn expression on or off',aliases:['expression','disable','enable','mute'],panels:['properties','timeline','nodes'],run:exHov(exToggle)},
+  {id:'value.expression_bake',name:'Expression to keyframes',aliases:['expression','bake','convert','keys'],panels:['properties','timeline','nodes'],run:exHov(exBake)},
+  {id:'value.expression_remove',name:'Remove expression',aliases:['expression','delete','clear'],panels:['properties','timeline','nodes'],run:exHov((L,g)=>exSet(L,g,''))});
 exReady=true;panelBuild();if(typeof tlRender==='function')tlRender(true);

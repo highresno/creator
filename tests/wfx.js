@@ -21,7 +21,7 @@ await E(()=>{sel=layers[0];if(sel.video)sel.video.pause();
 const T={hue_saturation:[{},{hue:90}],exposure:[{},{exposure:1}],brightness_contrast:[{},{contrast:50}],color_balance:[{},null],white_balance:[{},null],invert:[null,{}],posterize:[null,{}],
   directional_blur:[null,{}],radial_blur:[null,{}],lens_blur:[null,{}],glow:[null,{}],sharpen:[null,{}],chroma_key:[null,null],luma_key:[null,{}],spill_suppressor:[null,null],shrink_grow_matte:[null,null],
   displace:[null,{}],corner_pin:[{},null],lens_distortion:[null,null],mirror_tile:[null,null],pixelate:[null,{}],crop:[{},null],gradient:[null,{}],shape:[null,{}],checker:[null,{}],voronoi:[null,{}],grain:[null,{}],gaussian_blur:[null,{}],curves:[{},{curves:{master:[[0,0],[.5,.8],[1,1]],r:[[0,0],[1,1]],g:[[0,0],[1,1]],b:[[0,0],[1,1]]}}],gradient_map:[null,{}]};
-const ids=await E(()=>Object.keys(EFFECTS).filter(k=>RENDERERS[k]&&!EFFECTS[k].ownShell&&!/^text/.test(k)));
+const ids=await E(()=>Object.keys(EFFECTS).filter(k=>RENDERERS[k]&&!EFFECTS[k].ownShell&&!EFFECTS[k].noShell&&!/^text/.test(k))); // noShell: no Mix (Transform: wfxtransform.js)
 ok('every effect has a line in this test',ids.filter(k=>!T[k]&&k!=='map_range'),[]);
 for(const id of ids.filter(k=>!process.argv[2]||process.argv[2]===k)){const [neutral,changed]=T[id]||[];
   const r=await E((id,neutral,changed)=>{const out={};const close=d=>d[0]!=='size'&&d[1]<.002&&d[0]<40;

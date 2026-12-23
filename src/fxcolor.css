@@ -10,7 +10,7 @@
 .fxc .fxc-chip[aria-pressed=true]{color:var(--text);border-color:var(--accent)}
 .fxc-chip.fxc-r{color:var(--fx-ch-r)} .fxc-chip.fxc-g{color:var(--fx-ch-g)} .fxc-chip.fxc-b{color:var(--fx-ch-b)}
 .fxc-chip.mod::after{content:'';position:absolute;top:2px;right:2px;width:4px;height:4px;border-radius:var(--radius-pill);background:var(--key)}
-.fxc-graph{display:block;width:100%;aspect-ratio:1;background:var(--surface);border-radius:var(--radius-control);cursor:crosshair;touch-action:none}
+.fxc-graph{display:block;box-sizing:border-box;border:var(--hairline) solid transparent;width:100%;aspect-ratio:1;background:var(--surface);border-radius:var(--radius-control);cursor:crosshair;touch-action:none}
 .fxc-num{display:flex;align-items:center;gap:var(--space-1);color:var(--text-muted);font-size:var(--text-xs)}
 .fxc-num input{width:40px;height:var(--control-h-sm);padding:0 var(--space-1);text-align:right;font-family:var(--num-font);font-size:var(--text-xs);color:var(--text);background:var(--surface-raised);border:var(--hairline) solid var(--border-control);border-radius:var(--radius-control)}
 .fxc-num input:disabled{color:var(--text-faint)}
@@ -23,3 +23,10 @@
 .fxramp .fxr-swatch{width:var(--control-h);height:var(--control-h-sm);border-radius:var(--radius-control);border:var(--hairline) solid var(--border-control)}
 .fxr-swatch:disabled{opacity:.3}
 .ng-node .prow.pwide{padding:var(--space-1) var(--space-2)}
+
+/* a curve or a ramp on a timeline row, and the control it opens */
+.fxc-mini{flex:none;width:var(--tl-val-w);height:calc(var(--tl-sub) - 6px);padding:0;border:var(--hairline) solid var(--border);border-radius:var(--radius-control);background:var(--surface);overflow:hidden;cursor:pointer}
+.fxc-mini canvas{display:block;width:100%;height:100%}
+.fxc-mini:hover{border-color:var(--text-muted)}
+.fxc-mini.k{border-color:var(--key)}
+.menu.fxc-pop{width:240px;max-height:none;padding:var(--space-2);box-sizing:border-box}
