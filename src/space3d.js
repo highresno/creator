@@ -12,7 +12,7 @@
 var c3Ready=false;
 const C3_FILM=36,C3_NEAR=.02,C3_FOCAL=50; // near: nothing closer than this share of the picture distance is drawn
 // (functions, not arrows: the paint loop may ask before this script part has run)
-function c3On(L){return !!c3Ready&&!!L&&!!L.d3}
+function c3On(L){return !!c3Ready&&!!L&&(!!L.d3||!!L.mask&&!!L.parent&&!!lyByUid(L.parent)?.d3)} // or a mask that follows a 3D layer: its shapes lie in the layer's plane
 function c3IsCam(L){return !!L&&L.kind==='Camera'}
 function c3Can(L){return !!L&&L!==comp&&!c3IsCam(L)&&L.kind!=='Adjustment'&&!L.audioOnly} // what the 3D switch is for
 
@@ -38,7 +38,7 @@ function c3Angles(r,old=[0,0,0]){const x=Math.asin(clamp(-r[7],-1,1))/D2R;let y,
 function c3Local(L){const r=c3Rot(L.rx||0,L.ry||0,L.rot||0),s=[L.sx,L.sy,L.sz??1],m=r.map((v,i)=>v*s[Math.floor(i/3)]);
   const a=c3Dir(m,[L.ax,L.ay,L.az||0]);return [...m,L.px-a[0],L.py-a[1],(L.pz||0)-a[2]]}
 const c3Flat=([a,b,c,d,e,f])=>[a,b,0,c,d,0,0,0,1,e,f,0]; // a 2D matrix as one in space
-const c3Corners=L=>{const [a,b,c,d]=boxOf(L);return [[a,b],[c,b],[c,d],[a,d]]}; // where the handles stand
+const c3Corners=L=>{const [a,b,c,d]=(L.mask?vcGeo(L).box||[0,0,1,1]:boxOf(L));return [[a,b],[c,b],[c,d],[a,d]]}; // where the handles stand
 const c3Seen=L=>exReady&&!L.giz?exView(L):L;
 // the layer (and its parents) in the comp's space. A 2D parent moves its 3D child in the picture plane only
 function c3World(L,depth=0){if(L.giz)return c3Mul(c3World(L.H),c3Local(L)); // the handles on a shape of a 3D layer (vectortool.js)

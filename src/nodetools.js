@@ -56,6 +56,7 @@ function renderLayerEffects(zoom){
     visiting.add(layer);
     for(const effect of layer.preview||layer.effects){
       if(!effect.enabled||!kmFxOn(layer,effect)||effect.values.amount===0)continue;
+      for(const o of mskReady?mskNeeds(effect):[])visit(o); // a mask made from another layer
       const graph=ngOf(effect);
       if(!graph)continue;
       for(const input of graph.inputs){

@@ -28,8 +28,8 @@ cjs=rep(cjs,"function panelBuild(){","function panelBuild(){panelBuildAll();if(e
 cjs=rep(cjs,"function fxKeysDrop(L,uid){","function fxKeysDrop(L,uid){exFxDrop(L,uid);")
 cjs=rep(cjs,"function fxKeysCopy(L,from,to){","function fxKeysCopy(L,from,to){exFxCopy(L,from,to);")
 # timeline: = on the row, the curve, double-click opens values with an expression too
-cjs=rep(cjs,"  f.append(sw,label,...tlValFields(L,g),nav);return f}","  f.append(sw,label,...[exReady&&!g.startsWith('ng.')&&exTlBtn(L,g)].filter(Boolean),...tlValFields(L,g),nav);return f}")
-cjs=rep(cjs,"    for(const k of (([O,q])=>O.keys&&O.keys[q]||[])(kOwn(L,g))){const d=el('i','tl-key'","    {const cu=exReady&&!g.startsWith('ng.')&&exCurve(L,g);if(cu)sr.append(cu)}\n    for(const k of (([O,q])=>O.keys&&O.keys[q]||[])(kOwn(L,g))){const d=el('i','tl-key'")
+cjs=rep(cjs,"  f.append(sw,label,...tlValFields(L,g),nav);return f}","  f.append(sw,label,...[exReady&&!/^(ng|msk)\\./.test(g)&&exTlBtn(L,g)].filter(Boolean),...tlValFields(L,g),nav);return f}")
+cjs=rep(cjs,"    for(const k of (([O,q])=>O.keys&&O.keys[q]||[])(kOwn(L,g))){const d=el('i','tl-key'","    {const cu=exReady&&!/^(ng|msk)\\./.test(g)&&exCurve(L,g);if(cu)sr.append(cu)}\n    for(const k of (([O,q])=>O.keys&&O.keys[q]||[])(kOwn(L,g))){const d=el('i','tl-key'")
 cjs=rep(cjs,"filter(g=>animated(L,g));\n// what the timeline draws","filter(g=>L.exp&&L.exp[g]||animated(L,g));\n// what the timeline draws")
 cjs=rep(cjs,"tlSoloView,tlRowsSig(),","tlSoloView,tlRowsSig(),exReady&&exSig(),")
 cjs = append_canvas_script(cjs, 'exprlang.js')

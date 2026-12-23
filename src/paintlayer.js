@@ -31,7 +31,7 @@ function pdRoom(w,h,ids,live){let [x0,y0,x1,y1]=Strokes.bounds(ids);if(live&&liv
 function pdDraw(st,w,h,ids,need,o={}){const [rx,ry]=pdRoom(w,h,ids,o.live),W2=w+2*rx,H2=h+2*ry,k=Math.min(2**Math.ceil(Math.log2(Math.max(1/32,need))-1e-6),PD_MAX/W2,PD_MAX/H2);
   const pw=Math.max(1,Math.ceil(W2*k)),ph=Math.max(1,Math.ceil(H2*k)),gx=(pw/k-w)/2,gy=(ph/k-h)/2; // whole pixels: the canvas covers exactly this
   return {k,gx,gy,sig:[pw,ph,k,ids.join('.'),o.start,o.end,Strokes.rev,o.live?o.live.w.d.length:-1].join('|'),run:()=>st.pic.draw({ids,w:pw,h:ph,k,gx,gy,...o})}}
-function pdUpdate(zoom,moving){for(const L of layers){if(!pdIs(L))continue;if(!ncOn)pdThumb(L);if(!inTime(L))continue;
+function pdUpdate(zoom,moving){for(const L of layers){if(!pdIs(L))continue;if(!ncOn)pdThumb(L);if(!inTime(L)&&!mskFeeds(L))continue;
     const s=pdSt(L),v=pdOf(L).values,live=!ncOn&&pdLive&&pdLive.L===L?pdLive:null,ids=live?live.where.ids:pdIds(L,pdAt(L)),m=lyMul(lyPM(L),lyLocal(L));
     let need=zoom*(c3On(L)?c3Mag(L):Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3])));if(moving&&s.need&&need/s.need<4&&need/s.need>.25)need=s.need;s.need=need; // the view is zooming: sharp again when it lands
     const [a,b]=live?[0,100]:[Math.min(v.start,v.end),Math.max(v.start,v.end)]; // while you paint you see all of it

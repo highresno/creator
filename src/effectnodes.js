@@ -66,7 +66,7 @@ function ngExposedParams(e){const g=ngOf(e);return g?g.inputs.map(ngInpParam):[]
 var ngInVal=(e,inp)=>e&&e.values[inp.pid]!==undefined?e.values[inp.pid]:inp.def;
 // the params of ANY effect instance (Nodes adds its inputs): used by the timeline rows and keys
 function fxParams(e){if(e.effect==='text')return txTextParams(e);if(e.effect==='text_animator')return txaParams(e);if(e.effect==='vshape')return vcParams(e); // values that come and go (text.js, textanim.js)
-  return e.effect==='effect_nodes'?[...ngExposedParams(e),...SHELL_PARAMS]:paramsOf(e.effect)}
+  const ps=e.effect==='effect_nodes'?[...ngExposedParams(e),...SHELL_PARAMS,...(mskReady?MASK_PARAMS:[])]:paramsOf(e.effect);return mskReady?mskParams(e,ps):ps}
 // what a link carries, as a number, on/off or colour: an input, a node's result, whatever a reroute passes on, or (a picture)
 // the average of what is visible in it, as [r, g, b]
 function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;

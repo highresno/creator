@@ -26,7 +26,7 @@ function tlGhostShow(plan){const r=tracks.getBoundingClientRect();tlLandShow(pla
   while(tlGhosts.length<plan.length){const g=el('div','tl-ghost');document.body.append(g);tlGhosts.push(g)}
   tlGhosts.forEach((g,k)=>{const p=plan[k];if(!p){g.style.display='none';return}
     const x0=Math.max(r.left,r.left+fx2px(p.in)),x1=Math.min(r.right,r.left+fx2px(p.out)),y=r.top+wy2px(vTop(p.t+1));
-    g.style.display=x1>x0?'flex':'none';g.style.left=x0+'px';g.style.width=(x1-x0)+'px';g.style.top=(y+3*ry())+'px';g.style.height=Math.max(2,(RH-6)*ry())+'px';
+    g.style.display=x1>x0?'flex':'none';g.style.left=x0+'px';g.style.width=(x1-x0)+'px';g.style.top=(y+3)+'px';g.style.height=(RH-6)+'px';
     if(g.textContent!==p.m.name)g.textContent=p.m.name})}
 function tlGhostHide(){tlGhosts.forEach(g=>g.style.display='none');tlSnapShow(null);tlLandShow(null)}
 // Alt+drop media on a clip = REPLACE that clip's source, like AE (Magnus): transform, timing, keys, effects stay

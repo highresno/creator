@@ -26,7 +26,7 @@ function lyDelta(L,d){if(!L||!L.parent)return d;const m=lyInv(lyPM(L));return [m
 function lyChildren(L){return layers.filter(o=>o.parent===L.uid)}
 function lyDescends(o,L){for(let p=o,i=0;p&&i<32;i++){if(p===L)return true;p=lyByUid(p.parent)}return false} // o is L or below it
 // set the parent and keep the layer where it is on screen (AE): the old world matrix in the new parent's space
-function lySetParent(L,uid){if(c3On(L))return c3SetParent(L,uid);
+function lySetParent(L,uid){if(L.d3&&c3On(L))return c3SetParent(L,uid);
   const W0=lyMul(lyPM(L),lyLocal(L));L.parent=uid||null;if(!L.parent)delete L.parent;
   const M=lyMul(lyInv(lyPM(L)),W0),sx=Math.hypot(M[0],M[1])||1e-6,sy=(M[0]*M[3]-M[1]*M[2])/sx;
   let r=Math.atan2(M[1],M[0])/D2R;r+=Math.round((L.rot-r)/360)*360; // closest to the old value: no 360° jump
@@ -81,12 +81,13 @@ function lySolidRow(L){const row=el('div','prow lysolid'),lab=el('span','plabel'
 // ---------- Adjustment layers: everything drawn so far goes through the layer's effects ----------
 // The effects see the comp's frame as one layer (their Edges, Crop, Gradient ... count from it, at any zoom), and the result
 // shows only inside the adjustment layer's own shape: its transform and its parents, always a sharp edge (Magnus 2026-12-23).
-FX_FS.ly_adjust=`uniform sampler2D u_a,u_t;uniform vec4 u_m,u_view,u_fx;uniform vec2 u_o,u_size,u_comp;uniform float u_h,u_op;uniform int u_own;
+FX_FS.ly_adjust=`uniform sampler2D u_a,u_t;uniform vec4 u_m,u_view,u_fx;uniform vec2 u_o,u_size,u_comp;uniform float u_h,u_op;uniform int u_own,u_hasm;uniform sampler2D u_msk;
   void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec2 s=gl_FragCoord.xy;if(u_h>0.)s.y=u_h-s.y; // screen px from the top
     vec2 p=(s-u_view.xy)/u_view.z,d=s-u_o,l=vec2(dot(u_m.xy,d),dot(u_m.zw,d)),e=min(l,u_size-l)/vec2(length(u_m.xy),length(u_m.zw)); // comp px; layer px; px to the edge
     bool inComp=all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,u_comp));
-    vec4 fx=texture(u_t,(p+u_fx.xy)/u_fx.zw);if(u_own==1)fx=texelFetch(u_t,i,0);
-    o=mix(texelFetch(u_a,i,0),fx,inComp?clamp(min(e.x,e.y)+.5,0.,1.)*u_op:0.);}`; // takes the place of what was below, see-through parts too
+    vec4 fx=texture(u_t,(p+u_fx.xy)/u_fx.zw);float k=u_op;if(u_hasm==1)k*=texture(u_msk,(p+u_fx.xy)/u_fx.zw).r; // its Mask effects (mask.js)
+    if(u_own==1)fx=texelFetch(u_t,i,0);
+    o=mix(texelFetch(u_a,i,0),fx,inComp?clamp(min(e.x,e.y)+.5,0.,1.)*k:0.);}`; // takes the place of what was below, see-through parts too
 let lyScr=null,lyAhead=null,lyAdjVer=0;const lyAdjOwn=new WeakMap(); // lyScr = the stand-in that is the comp's frame; lyAdjOwn = one per layer
 const lyAdjusts=L=>L.kind==='Adjustment'&&L.op>0&&inTime(L)&&(L.preview||L.effects).some(e=>e.enabled&&RENDERERS[e.effect]);
 const lyInView=(c,ox,oy)=>ox>=0&&oy>=0&&ox+comp.w*c.zoom<=W&&oy+comp.h*c.zoom<=H;
@@ -118,8 +119,8 @@ function lyAdjust(L,c,ox,oy){
     gl.uniform2f(LP.u.size,P.w,P.h);gl.uniform2f(LP.u.pos,0,0);gl.uniform2f(LP.u.anc,0,0);gl.uniform2f(LP.u.scl,1,1);gl.uniform2f(LP.u.rot,1,0);
     gl.uniform2f(LP.u.pad,0,0);gl.uniform1f(LP.u.ezoom,0);gl.uniform1f(LP.u.grid,0);gl.uniform3f(LP.u.pm0,1,0,0);gl.uniform3f(LP.u.pm1,0,1,0);
     layerQuad(L.blend);t=lyCopy('adj_t',0,0,W,H)}
-  gl.disable(gl.BLEND);fxTriBind();
-  pass('ly_adjust',SCENE,{u_a:a.tex,u_t:t.tex,u_m:[vy/D,-vx/D,-uy/D,ux/D],u_o:o,u_size:[L.w,L.h],u_comp:[comp.w,comp.h],u_view:[ox,oy,z,0],u_fx:[...P.fxGrow,fw,fh],u_h:ncFB?0:H,u_op:L.op,u_own:{i:own?1:0}});
+  gl.disable(gl.BLEND);fxTriBind();const mk=mskAdjust(L,P);
+  pass('ly_adjust',SCENE,{u_a:a.tex,u_t:t.tex,u_m:[vy/D,-vx/D,-uy/D,ux/D],u_o:o,u_size:[L.w,L.h],u_comp:[comp.w,comp.h],u_view:[ox,oy,z,0],u_fx:[...P.fxGrow,fw,fh],u_h:ncFB?0:H,u_op:L.op,u_own:{i:own?1:0},u_hasm:{i:mk?1:0},...(mk?{u_msk:mk.tex}:{})});
   lp()}
 // per layer in the draw loop: the parent matrix (identity without a parent)
 function lyUniforms(L){const m=lyReady?lyPM(L):[1,0,0,1,0,0];gl.uniform3f(LP.u.pm0,m[0],m[2],m[4]);gl.uniform3f(LP.u.pm1,m[1],m[3],m[5])}

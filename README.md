@@ -143,6 +143,11 @@ Test: `tests/wtlsearch.js`.
 - Press = show only this on the selected layers (none = all), Shift+press = add, press an active one = close. Grey = the layers lack it.
 - The list changes only through `ssChange` (one undo step). Test: `tests/wsavedsearch.js`.
 
+## Row height in the timeline (`rowHeight` in src/timeline.js, test: `tests/wrowzoom.js`, Magnus 2026-12-23)
+- No setting. Clip rows are `--tl-row` tall and get lower as you zoom out, always down to `--tl-sub`, also with few tracks. With many tracks it starts earlier, so F F shows as many as possible.
+- `RH` is the height now. World y is px: read it through `vTop`, `vH`, `wy2px`, never scale it yourself. Value rows, text and icons never change size with the zoom.
+- The number of tracks is held while something is dragged (`body.tl-drag`), so a new track never moves the rows under the pointer.
+
 ## Timeline value rows (src/tlrows.js; rule for every agent, Magnus 2026-12-22)
 - U over the timeline opens / closes the keyed values of the selected layers (plus the Audio row of a clip with sound, always first).
   Everything else is opened with Shift+A. Open rows stay until U closes them; they do not close on deselect.
@@ -283,6 +288,16 @@ Test: `tests/wtlsearch.js`.
 - `gizSel()` is what the transform handles act on: the layer, or a stand-in for the picked shape(s) or points.
 - Keys (approved): P = Pen, A = Direct selection, V = Selection, all in the viewer. Commands: `tool.*`, `shape.*`, `layer.new_vector`.
 
+## Masks (src/mask.js, src/maskui.js, src/patch_mask.py, tests: `tests/wmask.js`, `tests/wmask2.js`, Magnus 2026-12-20 and 2026-12-22)
+
+- `comp.masks = [M]`. A mask is its own data and shared: any effect points at it with `values.mask = M.uid`. The Mask effect cuts its layer at its place in the list; every other effect works only inside the mask in its Mask field.
+- `M` is built like a layer (parent, transform, `effects` = its sources, `keys`), so the shape editor, keys, parenting and undo take it as they take a Vector layer. Shared: the sources, their mode and their keys. Local, on each user: `mask_feather`, `mask_expand`, `mask_invert`, `mask_op`.
+- Never change `comp.masks` in place: make a new array. The next undo step takes the difference along by itself (`mskTake` in `stepPush`). A change that only touches masks: `mskStep(label, fn)`.
+- Drawing: an effect in a layer's list is rendered through `mskRender`, never `RENDERERS[...]` directly. `mskSig` belongs in every key that caches the result. A new effect gets the Mask field without doing anything.
+- A new kind of source: a `sh_form` in `VC_SRC` (vector.js), its values in `vcParams`, and its picture in `mskItem` (canvas) or `mskTex` (GPU). A source that reads another layer goes in `mskSrcOf`, so that layer is drawn first, also when it is hidden.
+- Adjustment layers have no picture to cut: their Mask effects go into the mix with what lies below (`mskAdjust`).
+- Drawing on a picked layer = a new mask that follows it. While an effect with a mask is picked, drawing adds to that mask. Copies of a layer get copies of the masks that follow it. No keys. Commands: `mask.*`.
+
 ## 3D layers and cameras (src/space3d.js, src/patch_space.py, test: `tests/wspace3d.js`, Magnus 2026-12-23)
 
 - 2.5D: a 3D layer is a flat picture that stands in space. `L.d3` = the 3D switch in Transform; it adds `az pz sz rx ry`. Off keeps the values. Adjustment layers and sound are never 3D. x right, y down, z away from you, in comp px.
@@ -295,7 +310,8 @@ Test: `tests/wtlsearch.js`.
 - The free 3D view (`c3FreeNow()`) is a way of looking: not saved, never an undo step. It shows only 3D layers and cameras. What belongs to the flat picture (guides, rulers, drawing tools) is off there: need `flatView` in cmdneeds.js.
 - Moving: `c3Begin` / `c3Op`. X, Y, Z are the comp's axes; an axis that points straight at you is dragged up and to the right.
 - Paint on a 3D layer (brush) makes a 3D paint layer in the same plane, with the layer as parent. `c3Warp` puts a flat canvas over the viewer in perspective (onion skin).
-- Not in it: a layer used as an input in Nodes is placed by its flat Transform.
+- A mask that follows a 3D layer lies in its plane (`c3On(M)`, `vcW(M)`); its picture is made flat, with `vcFlat`.
+- Not in it: a layer used as an input in Nodes or as a mask source, and a mask that follows another layer than the 3D one it cuts, are placed by their flat Transform.
 - Keys (approved): Num 0, Shift+middle drag, Ctrl+Alt+Num 0, Z during G, R and S. Commands: `layer.new_camera`, `layer.three_d`, `view.free_3d`, `view.camera_here`.
 
 ## Markers (src/markers.js)

@@ -4,7 +4,8 @@
 // Everything below thinks in SCREEN px for what the pointer can reach, and in the host's own px for what is stored.
 
 // host px -> comp px. On a 3D layer it is a view in perspective: {h: 9 numbers} (c3H), so always go through vcAp, vcMul, vcInv and vcBy, never the numbers
-const vcW=H=>c3On(H)?{h:c3H(H)}:lyMul(lyPM(H),lyLocal(exReady&&H.exp?exView(H):H));
+const vcFlat=H=>lyMul(lyPM(H),lyLocal(exReady&&H.exp?exView(H):H)); // without 3D: how a mask lies on the layer it follows
+const vcW=H=>c3On(H)?{h:c3H(H)}:vcFlat(H);
 const vcAp=(m,x,y)=>{if(!m.h)return lyApply(m,x,y);const h=m.h,w=h[2]*x+h[5]*y+h[8],k=m.inv?w:Math.max(w,C3_NEAR);return [(h[0]*x+h[3]*y+h[6])/k,(h[1]*x+h[4]*y+h[7])/k]};
 const vcMul=(m,n)=>m.h?{h:[0,1,2].flatMap(c=>[0,1,2].map(r=>m.h[r]*n[c*2]+m.h[3+r]*n[c*2+1]+(c===2?m.h[6+r]:0)))}:lyMul(m,n);
 const vcInv=m=>m.h?{h:c3Inv3(m.h)||[1,0,0,0,1,0,0,0,1],inv:true}:lyInv(m);
@@ -17,7 +18,7 @@ const VC_R=8; // css px within which a point is hit
 
 // ---------- picked points: shape uid -> their numbers ----------
 let vcSel=new Map(),vcSelH=null;
-const vcSelOf=(H,e)=>{if(vcSelH!==H)return new Set();const s=vcSel.get(e.uid);if(!s)return new Set();const n=vcBase(e.values).p.length;return new Set([...s].filter(i=>i<n))};
+const vcSelOf=(H,e)=>{if(vcSelH!==H)return new Set();const s=vcSel.get(e.uid);if(!s)return new Set();const n=vcDots(e.values).p.length;return new Set([...s].filter(i=>i<n))};
 const vcSelCount=H=>vcShapes(H).reduce((n,e)=>n+vcSelOf(H,e).size,0);
 function vcSelSet(H,map){vcSelH=H;vcSel=map;dirty=true;if(H&&H.mask)panelBuild()}
 
@@ -27,7 +28,7 @@ function vcGiz(H,uids,pts){const one=!pts&&uids.length===1,at=uid=>vcShape(H,uid
   if(one){const v=()=>at(uids[0]).values;g.box=vpBox(vpFlat(vcBase(v()),.5).l)||[0,0,0,0];
     const f=(k,id,q)=>Object.defineProperty(g,k,{enumerable:true,get:()=>v()[id]/q,set:x=>{v()[id]=x*q}});f('px','sh_x',1);f('py','sh_y',1);f('sx','sh_sx',100);f('sy','sh_sy',100);f('rot','sh_rot',1)}
   else{ // several: one box around them all, turned and scaled around its middle
-    const items=pts?vcShapes(H).filter(e=>pts.get(e.uid)?.size).map(e=>({u:e.uid,m:vcMat(e.values),set:pts.get(e.uid),v:{...e.values,sh_path:vcBase(e.values)}})):uids.map(u=>({u,v:{...at(u).values}}));
+    const items=pts?vcShapes(H).filter(e=>pts.get(e.uid)?.size).map(e=>({u:e.uid,m:vcMat(e.values),set:pts.get(e.uid),v:{...e.values,sh_path:vcDots(e.values)}})):uids.map(u=>({u,v:{...at(u).values}}));
     const b=vpBox(pts?items.flatMap(o=>[...o.set].map(i=>lyApply(o.m,...o.v.sh_path.p[i]))):items.flatMap(o=>vpFlat(vcOutline(o.v),1).l))||[0,0,0,0],cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
     g.box=[b[0]-cx,b[1]-cy,b[2]-cx,b[3]-cy];const s={px:cx,py:cy,sx:1,sy:1,rot:0};
     const put=()=>{const c=Math.cos(s.rot*D2R),n=Math.sin(s.rot*D2R),m=lyMul([c*s.sx,n*s.sx,-n*s.sy,c*s.sy,s.px,s.py],[1,0,0,1,-cx,-cy]);
@@ -38,7 +39,7 @@ function vcGiz(H,uids,pts){const one=!pts&&uids.length===1,at=uid=>vcShape(H,uid
   g.done=(ok,label)=>{if(ok)pushUndo(H,g.from,stateOf(H),label);else applyState(H,g.from);panelBuild();dirty=true;tlRender(true)};return g}
 // what G, R, S and the handles act on: `sel`, or the picked shapes / points on it
 var gizSel=()=>{if(mv&&mv.L.giz)return mv.L;const H=vcReady&&vcHost();if(!H)return sel;if(ViewTools.cur==='direct'&&vcSelCount(H)>1)return vcGiz(H,[],new Map(vcShapes(H).map(e=>[e.uid,vcSelOf(H,e)])));
-  const u=vcPicked(H);return u.length?vcGiz(H,u):sel};
+  const u=vcPicked(H).filter(id=>vcBase(vcShape(H,id).values).p.length);return u.length?vcGiz(H,u):sel};
 
 // ---------- Selection (V) on the shapes of the selected layer or mask: click picks, drag moves ----------
 function vcDown(ev,wx,wy){const H=vcHost();if(!H)return false;const [x,y]=worldToLocal(H,wx,wy),e=vcShapeAt(H,x,y,5*dpr/vcZ(H));if(!e)return false;
@@ -51,18 +52,18 @@ function vcDown(ev,wx,wy){const H=vcHost();if(!H)return false;const [x,y]=worldT
 const vcNearTo=(a,b,r=VC_R)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=r*dpr;
 // {e, i, part: 'point' | 'in' | 'out' | 'grad0' | 'grad1'}
 function vcPointAt(H,p){const scr=vcScr(),me=[p.sx,p.sy],picked=vcPicked(H),es=[...vcShapes(H)].filter(e=>e.enabled).reverse().sort((a,b)=>picked.includes(b.uid)-picked.includes(a.uid));
-  for(const e of es){const m=vcSM(H,e),P=vcBase(e.values).p;for(const i of vcSelOf(H,e)){const q=P[i];for(const [part,k] of [['out',4],['in',2]])if(Math.hypot(q[k],q[k+1])>1e-6&&vcNearTo(scr(...vcAp(m,q[0]+q[k],q[1]+q[k+1])),me))return {e,i,part}}}
-  for(const e of es){const m=vcSM(H,e),P=vcBase(e.values).p;for(let i=P.length-1;i>=0;i--)if(vcNearTo(scr(...vcAp(m,P[i][0],P[i][1])),me))return {e,i,part:'point'}}
+  for(const e of es){const m=vcSM(H,e),P=vcDots(e.values).p;for(const i of vcSelOf(H,e)){const q=P[i];for(const [part,k] of [['out',4],['in',2]])if(Math.hypot(q[k],q[k+1])>1e-6&&vcNearTo(scr(...vcAp(m,q[0]+q[k],q[1]+q[k+1])),me))return {e,i,part}}}
+  for(const e of es){const m=vcSM(H,e),P=vcDots(e.values).p;for(let i=P.length-1;i>=0;i--)if(vcNearTo(scr(...vcAp(m,P[i][0],P[i][1])),me))return {e,i,part:'point'}}
   for(const e of es)if(picked.includes(e.uid)){const g=vcGradLine(H,e);if(g)for(const k of [1,0])if(vcNearTo(scr(...g[k]),me))return {e,part:'grad'+k}}
   return null}
-function vcSegAt(H,p){const scr=vcScr(),picked=vcPicked(H);let best=null;for(const e of vcShapes(H)){if(!e.enabled)continue;const m=vcSM(H,e),n=vpNear(vcBase(e.values),p.sx,p.sy,q=>scr(...vcAp(m,...q)));if(n&&n.d<=6*dpr&&(!best||n.d<best.d-(picked.includes(e.uid)?1:0)))best={e,...n}}return best}
+function vcSegAt(H,p){const scr=vcScr(),picked=vcPicked(H);let best=null;for(const e of vcShapes(H)){if(!e.enabled)continue;const m=vcSM(H,e),n=vpNear(vcDots(e.values),p.sx,p.sy,q=>scr(...vcAp(m,...q)));if(n&&n.d<=6*dpr&&(!best||n.d<best.d-(picked.includes(e.uid)?1:0)))best={e,...n}}return best}
 // the two ends of a shape's gradient line, comp px
-function vcGradLine(H,e){const v=e.values;if(H.mask||!vcTone(v)||![v.sh_fill,v.sh_stroke].some(x=>x==='linear'||x==='radial'))return null;const it=vcGeo(H).list.find(x=>x.e===e);if(!it)return null;const b=it.box,W=vcW(H);
+function vcGradLine(H,e){const v=e.values;if(H.mask?v.sh_form!=='gradient':!vcTone(v)||![v.sh_fill,v.sh_stroke].some(x=>x==='linear'||x==='radial'))return null;const it=vcGeo(H).list.find(x=>x.e===e);if(!it)return null;const b=it.box,W=vcW(H);
   return [[v.sh_gx0,v.sh_gy0],[v.sh_gx1,v.sh_gy1]].map(([x,y])=>vcAp(W,(b[0]+b[2])/2+(b[2]-b[0])*x/100,(b[1]+b[3])/2+(b[3]-b[1])*y/100))}
 
 // Ctrl: snap a comp point to the comp's edges and middle, the ruler guides and the host's other points
 function vcSnap(H,x,y,zoom,skip){const thr=S.snapPx*dpr/zoom,out=[x,y];guides=[];
-  for(const [k,axis,full] of [[0,'x',comp.w],[1,'y',comp.h]]){const ts=[0,full/2,full,...rgTargets(axis)];if(H)for(const e of vcShapes(H)){const m=vcSM(H,e);vcBase(e.values).p.forEach((q,i)=>{if(!(skip&&skip(e,i)))ts.push(vcAp(m,q[0],q[1])[k])})}
+  for(const [k,axis,full] of [[0,'x',comp.w],[1,'y',comp.h]]){const ts=[0,full/2,full,...rgTargets(axis)];if(H)for(const e of vcShapes(H)){const m=vcSM(H,e);vcDots(e.values).p.forEach((q,i)=>{if(!(skip&&skip(e,i)))ts.push(vcAp(m,q[0],q[1])[k])})}
     let b=null;for(const t of ts){const d=Math.abs(t-out[k]);if(d<=thr&&(!b||d<b.d))b={d,t}}if(b){out[k]=b.t;guides.push({[axis]:b.t})}}
   return out}
 const vcLock=(x,y)=>{const l=Math.hypot(x,y),a=Math.round(Math.atan2(y,x)/(Math.PI/4))*Math.PI/4,c=Math.cos(a),s=Math.sin(a),d=x*c+y*s;return [c*d,s*d]}; // Shift: 45° steps
@@ -79,19 +80,19 @@ function vcHandle(q,part,x,y,follow){const a=part==='out'?4:2,b=6-a,r=[...q];r[a
 function vcDirectDown(ev,p){const H=vcHost(),add=ev.shiftKey||ev.ctrlKey||ev.metaKey,hitP=H&&vcPointAt(H,p);
   if(hitP&&hitP.part.startsWith('grad')){const {e,part}=hitP,b=vcGeo(H).list.find(x=>x.e===e).box,k=part[4],uid=e.uid;return vcDrag(H,'gradient',(e2,q)=>{let [x,y]=[q.x,q.y];if(e2.ctrlKey)[x,y]=vcSnap(H,x,y,q.zoom);[x,y]=worldToLocal(H,x,y);const v=vcShape(H,uid).values;
       v['sh_gx'+k]=round1((x-(b[0]+b[2])/2)/(b[2]-b[0]||1)*100);v['sh_gy'+k]=round1((y-(b[1]+b[3])/2)/(b[3]-b[1]||1)*100)})}
-  if(hitP&&hitP.part!=='point'){const {e,i,part}=hitP,uid=e.uid,q0=vcBase(e.values).p[i],smooth=vpSmooth(q0),im=vcInv(vcSM(H,e)),from=stateOf(H);
+  if(hitP&&hitP.part!=='point'){const {e,i,part}=hitP,uid=e.uid,q0=vcDots(e.values).p[i],smooth=vpSmooth(q0),im=vcInv(vcSM(H,e)),from=stateOf(H);
     return vcDrag(H,'handle',(e2,c)=>{const x=vcShape(H,uid);vcToPath(H,x);let [a,b]=vcAp(im,c.x,c.y);a-=q0[0];b-=q0[1];if(e2.shiftKey)[a,b]=vcLock(a,b);vcPut(x,i,vcHandle(q0,part,a,b,smooth&&!e2.altKey))},{from})}
   if(hitP){const {e,i}=hitP,uid=e.uid;if(!vcPicked(H).includes(uid))vcPick(H,add?[...vcPicked(H),uid]:[uid]);
     if(ev.altKey)return vcCorner(H,uid,i);
     let s=vcSelOf(H,e),drop=false;const map=new Map(vcShapes(H).map(x=>[x.uid,vcSelOf(H,x)]));
     if(add){if(s.has(i))drop=true;else s.add(i);map.set(uid,s)}else if(!s.has(i)){map.clear();map.set(uid,new Set([i]))}vcSelSet(H,map);
-    const start=new Map([...map].filter(([,q])=>q.size).map(([u,q])=>{const x=vcShape(H,u);return [u,{set:q,P:vcBase(x.values),im:vcInv(vcSM(H,x))}]})),at0=vcAp(vcSM(H,e),...vcBase(e.values).p[i]);
+    const start=new Map([...map].filter(([,q])=>q.size).map(([u,q])=>{const x=vcShape(H,u);return [u,{set:q,P:vcDots(x.values),im:vcInv(vcSM(H,x))}]})),at0=vcAp(vcSM(H,e),...vcDots(e.values).p[i]);
     return vcDrag(H,'move points',(e2,c)=>{let dx=c.x-p.x,dy=c.y-p.y;if(e2.shiftKey)Math.abs(dx)>Math.abs(dy)?dy=0:dx=0;
         if(e2.ctrlKey){const q=vcSnap(H,at0[0]+dx,at0[1]+dy,c.zoom,(x,k)=>map.get(x.uid)?.has(k));dx=q[0]-at0[0];dy=q[1]-at0[1]}
         for(const [u,o] of start){const x=vcShape(H,u),d=vcBy(o.im,p.x,p.y,dx,dy);vcToPath(H,x);x.values.sh_path={c:o.P.c,p:o.P.p.map((q,k)=>o.set.has(k)?[q[0]+d[0],q[1]+d[1],...q.slice(2)]:q)}}},
       {tap:()=>{if(drop){s=new Set(s);s.delete(i);map.set(uid,s);vcSelSet(H,map)}else if(!add)vcSelSet(H,new Map([[uid,new Set([i])]]))}})}
   const seg=H&&vcSegAt(H,p);
-  if(seg){const {e,i,t}=seg,uid=e.uid;if(!vcPicked(H).includes(uid))vcPick(H,add?[...vcPicked(H),uid]:[uid]);const P=vcBase(e.values),n=P.p.length,j=(i+1)%n,im=vcInv(vcSM(H,e)),line=vpStraight(vpSeg(P,i));
+  if(seg){const {e,i,t}=seg,uid=e.uid;if(!vcPicked(H).includes(uid))vcPick(H,add?[...vcPicked(H),uid]:[uid]);const P=vcDots(e.values),n=P.p.length,j=(i+1)%n,im=vcInv(vcSM(H,e)),line=vpStraight(vpSeg(P,i));
     return vcDrag(H,line?'move segment':'bend',(e2,c)=>{const x=vcShape(H,uid);vcToPath(H,x);let dx=c.x-p.x,dy=c.y-p.y;if(e2.shiftKey)Math.abs(dx)>Math.abs(dy)?dy=0:dx=0;const d=vcBy(im,p.x,p.y,dx,dy),u=clamp(t,.05,.95);
         // a straight side moves with its two ends; a curve bends so that the grabbed spot follows the pointer
         const w=u<=.5?(1-u)<1?Math.pow(1-u,3)/2:1:0,k=u<1/6?0:u<.5?Math.pow((6*u-1)/2,3)/2:u<5/6?(1-Math.pow((6*(1-u)-1)/2,3))/2+.5:1,f0=(1-k)/(3*u*(1-u)*(1-u)),f1=k/(3*u*u*(1-u));
@@ -105,11 +106,11 @@ function vcDirectDown(ev,p){const H=vcHost(),add=ev.shiftKey||ev.ctrlKey||ev.met
   // empty: a box around points
   vcBox={x0:p.x,y0:p.y,x1:p.x,y1:p.y,on:false};const was=H?new Map(vcShapes(H).map(x=>[x.uid,vcSelOf(H,x)])):new Map();
   return {move:(e2,c)=>{vcBox.x1=c.x;vcBox.y1=c.y;vcBox.on=true;dirty=true;if(!H)return;const [a,b,c2,d]=[Math.min(p.x,c.x),Math.min(p.y,c.y),Math.max(p.x,c.x),Math.max(p.y,c.y)],map=new Map();
-      for(const e of vcShapes(H)){if(!e.enabled)continue;const m=vcSM(H,e),s=new Set(add?was.get(e.uid):[]);vcBase(e.values).p.forEach((q,i)=>{const [x,y]=vcAp(m,q[0],q[1]);if(x>=a&&x<=c2&&y>=b&&y<=d)s.add(i)});if(s.size)map.set(e.uid,s)}vcSelH=H;vcSel=map},
+      for(const e of vcShapes(H)){if(!e.enabled)continue;const m=vcSM(H,e),s=new Set(add?was.get(e.uid):[]);vcDots(e.values).p.forEach((q,i)=>{const [x,y]=vcAp(m,q[0],q[1]);if(x>=a&&x<=c2&&y>=b&&y<=d)s.add(i)});if(s.size)map.set(e.uid,s)}vcSelH=H;vcSel=map},
     up:()=>{const on=vcBox.on;vcBox=null;if(!on&&H&&vcSelCount(H))vcSelSet(H,new Map());else if(!on&&!add&&!L)selOnly(null);else if(on&&vcSel.size)vcPick(H,[...vcSel.keys()]);dirty=true},cancel:()=>{vcBox=null;if(H)vcSelSet(H,was)}}}
 let vcBox=null;
 // Alt on a point: a click makes a smooth point sharp or the other way, a drag pulls out two new handles
-function vcCorner(H,uid,i){const e=vcShape(H,uid),im=vcInv(vcSM(H,e)),q0=vcBase(e.values).p[i];vcSelSet(H,new Map([[uid,new Set([i])]]));
+function vcCorner(H,uid,i){const e=vcShape(H,uid),im=vcInv(vcSM(H,e)),q0=vcDots(e.values).p[i];vcSelSet(H,new Map([[uid,new Set([i])]]));
   return vcDrag(H,'handle',(e2,c)=>{const x=vcShape(H,uid);vcToPath(H,x);let [a,b]=vcAp(im,c.x,c.y);a-=q0[0];b-=q0[1];if(e2.shiftKey)[a,b]=vcLock(a,b);vcPut(x,i,[q0[0],q0[1],-a,-b,a,b,q0[6]||0])},{tap:()=>vcFlip(H,uid,i)})}
 function vcFlip(H,uid,i){vcEdit(H,'corner',()=>{const x=vcShape(H,uid);vcToPath(H,x);const P=x.values.sh_path,q=P.p[i];vcPut(x,i,vpCorner(q)?vpMakeSmooth(P,i):[q[0],q[1],0,0,0,0,q[6]||0])})}
 function vcAddPoint(H,uid,i,t){vcEdit(H,'add point',()=>{const x=vcShape(H,uid);vcToPath(H,x);vcPathAll(H,x,P=>vpInsert(P,i,t))});vcSelSet(H,new Map([[uid,new Set([i+1])]]))}
@@ -120,16 +121,16 @@ function vcDelKey(){const H=vcHost();if(!H)return false;if(ViewTools.cur==='dire
 const vcDelCode=ev=>(ev.code==='KeyX'||ev.code==='Delete')&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey&&!ev.shiftKey;
 const vcOver=()=>kmPanelAt(lastPtr[0],lastPtr[1])==='viewer';
 function vcToolMenu(ev,p){const H=vcHost(),at=H&&vcPointAt(H,p);
-  if(at&&at.part==='point'){const {e,i}=at,uid=e.uid;if(!vcSelOf(H,e).has(i)){if(!vcPicked(H).includes(uid))vcPick(H,[uid]);vcSelSet(H,new Map([[uid,new Set([i])]]))}const q=vcBase(e.values).p[i];
+  if(at&&at.part==='point'){const {e,i}=at,uid=e.uid;if(!vcSelOf(H,e).has(i)){if(!vcPicked(H).includes(uid))vcPick(H,[uid]);vcSelSet(H,new Map([[uid,new Set([i])]]))}const q=vcDots(e.values).p[i];
     openMenu(ev.clientX,ev.clientY,[{label:vpCorner(q)?'Make smooth':'Make corner',action:()=>vcFlip(H,uid,i)},{label:'Delete',kbd:'X',danger:true,action:()=>vcDropPoints(H)}]);return}
   const seg=H&&vcSegAt(H,p),e=seg?seg.e:H&&vcShapeAt(H,...worldToLocal(H,p.x,p.y),5*dpr/p.zoom);if(e){vcMenu(H,e,ev.clientX,ev.clientY);return}
   const L=hit(p.x,p.y);if(L)layerMenu(L,ev.clientX,ev.clientY,frameSelected)}
 
 // ---------- where a drawing lands ----------
 // {H} = that Vector layer or mask, {L} = a new mask on that layer, {} = a new Vector layer
-function vcTarget(){const H=vcHost();if(H)return {H,F:H};if(typeof mkDraw==='function'&&sel&&sel!==comp&&layers.includes(sel)&&!tlLocked(sel)&&!sel.audioOnly)return {L:sel,F:sel};return {F:null}}
+function vcTarget(){const H=vcHost();if(H)return {H,F:H};if(sel&&sel!==comp&&layers.includes(sel)&&!tlLocked(sel)&&mskCan(sel))return {L:sel,F:sel};return {F:null}}
 const vcToF=(F,x,y)=>F?worldToLocal(F,x,y):[x,y];
-function vcCreate(t,form,vals,label){if(t.L)return mkDraw(t.L,form,vals);return vcAddShape(t.H||null,form,()=>vals,label)}
+function vcCreate(t,form,vals,label){if(t.L)return mskDraw(t.L,form,vals);return vcAddShape(t.H||null,form,()=>vals,label)}
 
 // ---------- P = Pen: click = corner, drag = curve, Alt = only the new handle, Shift = 45° steps, Ctrl = snap ----------
 let vcPen=null; // {H, uid}: the open path that grows at its last point
@@ -169,11 +170,11 @@ function vcOverlay(c,ox,oy){if(!vcReady||clean)return;const scr=(x,y)=>[ox+x*c.z
   const H=vcHost(),draws=!['select','text'].includes(tool)&&ViewTools.get(tool)?.group==='shape';
   if(H&&(H.mask||draws||vcPicked(H).length)){const W=vcW(H),picked=vcPicked(H),on=vcPenOn();
     for(const e of vcShapes(H)){if(!e.enabled)continue;const p=picked.includes(e.uid);if(!p&&!H.mask&&!draws)continue;line(W,vcOutline(e.values),p?col.sel:col.muted,p?1.5:1)}
-    if(H.mask&&typeof mkOverlay==='function')mkOverlay(H,scr,line,dot,seg);
-    if(direct||pen)for(const e of vcShapes(H)){if(!e.enabled||!picked.includes(e.uid))continue;const m=vcSM(H,e),P=vcBase(e.values),s=vcSelOf(H,e),growing=on&&on.e===e;
+    if(H.mask)mskOverlay(H,scr,line,dot,seg);
+    if(direct||pen)for(const e of vcShapes(H)){if(!e.enabled||!picked.includes(e.uid))continue;const m=vcSM(H,e),P=vcDots(e.values),s=vcSelOf(H,e),growing=on&&on.e===e;
       P.p.forEach((q,i)=>{if(!s.has(i)&&!(growing&&i===P.p.length-1))return;const a=scr(...vcAp(m,q[0],q[1]));for(const k of [2,4])if(Math.hypot(q[k],q[k+1])>1e-6){const b=scr(...vcAp(m,q[0]+q[k],q[1]+q[k+1]));seg(a,b);dot(b,false,3,true)}});
       P.p.forEach((q,i)=>dot(scr(...vcAp(m,q[0],q[1])),s.has(i)||growing&&i===P.p.length-1));
-      const g=direct&&vcGradLine(H,e);if(g){const [a,b]=g.map(q=>scr(...q));seg(a,b);const st=(['linear','radial'].includes(e.values.sh_fill)?e.values.sh_ramp:e.values.sh_sramp).stops,by=[...st].sort((x,y)=>x.p-y.p);
+      const g=direct&&vcGradLine(H,e);if(g){const [a,b]=g.map(q=>scr(...q));seg(a,b);const st=H.mask?MSK_ENDS:(['linear','radial'].includes(e.values.sh_fill)?e.values.sh_ramp:e.values.sh_sramp).stops,by=[...st].sort((x,y)=>x.p-y.p);
         for(const [q,s2] of [[a,by[0]],[b,by[by.length-1]]]){oc.beginPath();oc.arc(q[0],q[1],6*d,0,7);oc.fillStyle=s2.c;oc.fill();oc.lineWidth=4*d;oc.strokeStyle=col.halo;oc.stroke();oc.lineWidth=2*d;oc.strokeStyle=col.sel;oc.stroke()}}}
     if(pen&&on&&vcHover&&!ViewTools.busy()){const m=vcSM(H,on.e),P=on.e.values.sh_path.p,q=P[P.length-1],o=vcAp(m,q[0]+q[4],q[1]+q[5]),a=vcAp(m,q[0],q[1]);let [x,y]=[vcHover.x,vcHover.y];if(vcHover.shift){const l=vcLock(x-a[0],y-a[1]);x=a[0]+l[0];y=a[1]+l[1]}
       const s0=P.length>1&&vcNearTo(scr(...vcAp(m,...P[0])),scr(x,y));let e=[x,y],h=[x,y];if(s0){const z=P[0];e=vcAp(m,z[0],z[1]);h=vcAp(m,z[0]+z[2],z[1]+z[3])} // over the first point: the closing side

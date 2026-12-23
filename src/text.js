@@ -81,7 +81,7 @@ const TX_MAX=Math.min(8192,gl.getParameter(gl.MAX_TEXTURE_SIZE));
 function txPut2D(L,c){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,L.tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);L.txPre=1;L.srcVer=(L.srcVer||0)+1}
 // before every paint: lay out, animate and draw the text layers whose picture changed
-function txUpdate(zoom,moving){for(const L of layers){if(L.kind!=='Text')continue;const s=txMeasureLayer(L);if(!s.lay||!inTime(L))continue;
+function txUpdate(zoom,moving){for(const L of layers){if(L.kind!=='Text')continue;const s=txMeasureLayer(L);if(!s.lay||!inTime(L)&&!mskFeeds(L))continue;
     const v=txValues(L),an=txEd&&txEd.L===L?[]:txAnims(L); // while you type the letters stand still
     const pm=lyPM(L),up=Math.max(Math.hypot(pm[0],pm[1]),Math.hypot(pm[2],pm[3]));let k=Math.max(1/64,zoom*(c3On(L)?c3Mag(L):up*Math.max(Math.abs(L.sx),Math.abs(L.sy))));
     if(moving&&s.k&&k/s.k<2&&k/s.k>.4)k=s.k; // the view is zooming: sharp again when it lands

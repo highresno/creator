@@ -1,5 +1,5 @@
 // 3D layers and cameras (src/space3d.js), with a real mouse, real keys and real pixels.
-// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|adjust|paint|vector|ui] (none = all). SHOT=dir also saves pictures.
+// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|adjust|paint|mask|vector|ui] (none = all). SHOT=dir also saves pictures.
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const SHOT=process.env.SHOT;
 const T={};
 async function start(tag){const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),cx=await b.newContext({viewport:{width:1500,height:900},deviceScaleFactor:SHOT?2:1}),pg=await cx.newPage();pg.setDefaultTimeout(4000);
@@ -183,6 +183,18 @@ T.paint=async()=>{const t=await start('paint'),{ok,run,px,near,at,move,key,pg,sh
   // the onion skin lies on the same plane as the paint it shows
   await run("const s=layers.find(L=>L.name==='s');s.ry=40;s.pz=0;const L=layers.find(pdIs);selOnly(L);setT(20);COMMANDS.find(c=>c.id==='paint.new_drawing').run();if(!pdOnion)COMMANDS.find(c=>c.id==='paint.onion').run()");await sl(100);
   const on=await run("dirty=true;paint(performance.now());const c=shown(performance.now()),[ox,oy]=originOf(c);return [[470,255],[520,275],[420,340]].map(([x,y])=>[...oc.getImageData(Math.round(ox+x*c.zoom),Math.round(oy+y*c.zoom),1,1).data])");ok('onion skin in perspective',on[0][3]>40&&on[0][0]>150&&on[1][3]>40&&on[2][3]<40,on);await shot('onion');
+  await t.b.close()};
+// a mask drawn on a 3D layer lies in its plane: under the pointer, and along when the layer turns
+T.mask=async()=>{const t=await start('mask'),{ok,run,px,near,at,move,key,pg,shot}=t,red=c=>c[0]>200&&c[1]<60;
+  const drag=async(a,b)=>{await move(...a);await pg.mouse.down();await move((a[0]+b[0])/2,(a[1]+b[1])/2);await move(...b);await pg.mouse.up();await sl(120)};
+  await run(solid('s','#ff0000',500,360,D3+'sel.ry=40;sel.rx=12;')+"ViewTools.set('rect')");await drag([440,180],[560,300]);
+  ok('drawing on the layer makes a mask',await run("return mskAll().length===1&&!!mskActive()"));
+  const corners=()=>run("const M=mskActive()||mskAll()[0],e=M.effects[0],m=vcSM(M,e);return vcBase(e.values).p.map(q=>vcAp(m,q[0],q[1]))"),look=async()=>{await run("window.__s=[sel,P.selected];selOnly(null)");const cs=await corners(),c=[0,1].map(k=>cs.reduce((n,p)=>n+p[k],0)/4),to=k=>cs.map(p=>[p[0]+(c[0]-p[0])*k,p[1]+(c[1]-p[1])*k]);
+    const r=await px([c,...to(.12),...to(-.12)]);await run("selOnly(__s[0]);P.selected=__s[1];sel.pick=[P.selected];panelBuild();dirty=true");return {c,in:r.slice(0,5),out:r.slice(5)}};
+  let q=await corners();ok('it lies where the pointer went',near(q[0],[440,180],2)&&near(q[2],[560,300],2),q);
+  let l=await look();ok('the layer shows inside it only',l.in.every(red)&&!l.out.some(red),l);await shot('mask');
+  await run("ViewTools.set('select')");await drag(l.c,[l.c[0]+50,l.c[1]+20]);const l2=await look();ok('V drags it under the pointer',near(l2.c,[l.c[0]+50,l.c[1]+20],4)&&l2.in.every(red)&&!l2.out.some(red),[l.c,l2]);
+  await run("sel.ry=-30;sel.pz=120;sel.rot=15;dirty=true");const l3=await look();ok('it follows when the layer turns',l3.in.every(red)&&!l3.out.some(red),l3);
   await t.b.close()};
 // Vector layers and blend modes in space (vectortool.js: vcW is a view in perspective on a 3D layer)
 T.vector=async()=>{const t=await start('vector'),{ok,ev,run,pic,diff,near,px,shot,labels,at,move,key,pg}=t;
