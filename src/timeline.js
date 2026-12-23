@@ -547,19 +547,22 @@ function tlScaleKeys(){
 // label colour: right-click a clip
 function colorMenu(L,x,y){ // acts on every selected clip (Magnus: several picked = the same happens to all)
   const set=c=>{const ts=selSet.has(L)?[...selSet]:[L];pushMulti(ts.map(o=>{const from=snapT(o);o.color=c;return {L:o,from,to:snapT(o)}}),'label colour');tlRender(true)};
-  const custom=L.color&&L.color[0]==='#';
-  openMenu(x,y,[{label:'None',checked:!L.color,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:L.color===c,action:()=>set(c)})),'sep',
-    {label:'Custom…',swatch:custom?L.color:'',checked:custom,action:()=>colorPick(L,x,y)}]); // any colour: our ONE colour picker (Magnus)
+  openMenu(x,y,labelItems(L.color,set,()=>colorPick(L,x,y)));
 }
-function colorPick(L,x,y){if(!window.CreatePicker)return;const ts=selSet.has(L)?[...selSet]:[L],snaps=ts.map(o=>({o,from:snapT(o),c:o.color}));
+// the label colours as menu lines, for a clip, a track, a marker, a node. custom = opens the picker
+const labelItems=(cur,set,custom)=>[{label:'None',checked:!cur,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:cur===c,action:()=>set(c)})),
+  ...(custom?['sep',{label:'Custom…',swatch:cur&&cur[0]==='#'?cur:'',checked:!!cur&&cur[0]==='#',action:custom}]:[])]; // any colour: our ONE colour picker (Magnus)
+function labelPick(cur,x,y,onChange,onClose){if(!window.CreatePicker)return;
   const a=el('div','tl-pickat');a.style.left=x+'px';a.style.top=y+'px';document.body.append(a);
-  const hex0=L.color&&L.color[0]==='#'?L.color:(()=>{const p=el('i');p.style.color=labelCss(L.color||'violet');document.body.append(p);const m=getComputedStyle(p).color.match(/[\d.]+/g);p.remove();return '#'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('')})();
-  CreatePicker.open({anchor:a,hex:hex0,onChange:hex=>{for(const s of snaps){s.o.color=hex;s.o.colorAuto=true}tlRender(true)},
-    onClose:(ok)=>{a.remove();if(!ok){for(const s of snaps)s.o.color=s.c}else pushMulti(snaps.map(s=>({L:s.o,from:s.from,to:snapT(s.o)})),'label colour');tlRender(true)}})}
+  const hex=cur&&cur[0]==='#'?cur:(()=>{const p=el('i');p.style.color=cur?labelCss(cur):'var(--accent)';document.body.append(p);const m=getComputedStyle(p).color.match(/[\d.]+/g);p.remove();return '#'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('')})();
+  CreatePicker.open({anchor:a,hex,onChange,onClose:ok=>{a.remove();onClose(ok)}})}
+function colorPick(L,x,y){const ts=selSet.has(L)?[...selSet]:[L],snaps=ts.map(o=>({o,from:snapT(o),c:o.color}));
+  labelPick(L.color||'violet',x,y,hex=>{for(const s of snaps){s.o.color=hex;s.o.colorAuto=true}tlRender(true)},
+    ok=>{if(!ok){for(const s of snaps)s.o.color=s.c}else pushMulti(snaps.map(s=>({L:s.o,from:s.from,to:snapT(s.o)})),'label colour');tlRender(true)})}
 // track colour: right-click a track header (Magnus). It tints the track's background, never the clips.
 function trackColorMenu(tr,x,y){const st=tlTrk[tr]=tlTrk[tr]||{};
   const set=c=>tlTrkSet([tr],'color',c||undefined,'track colour');
-  openMenu(x,y,[{label:'Rename…',action:()=>trackRename(tr)},'sep',{label:'None',checked:!st.color,action:()=>set(null)},...TL_LABELS.map(c=>({label:c[0].toUpperCase()+c.slice(1),swatch:labelCss(c),checked:st.color===c,action:()=>set(c)}))])}
+  openMenu(x,y,[{label:'Rename…',action:()=>trackRename(tr)},'sep',...labelItems(st.color,set)])}
 const tlTrackColor=tr=>(tlTrk[tr]||{}).color||null;
 tlHost.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-bar');
   {const r=e.target.closest('.tl-name.sub,.tl-row.sub');const L=r&&layers.find(x=>x.uid===r.dataset.uid);if(L&&r.dataset.g&&!r.dataset.g.startsWith('grp:')){e.preventDefault();openMenu(e.clientX,e.clientY,[{label:'Close row',action:()=>tlRowClose(L,r.dataset.g)}]);return}}

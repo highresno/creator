@@ -115,7 +115,8 @@ var exNames=new Map(),exNamesComp=null;
 function exFollowNames(){const c=typeof compCur!=='undefined'?compCur:0;if(c!==exNamesComp){exNamesComp=c;exNames.clear()}
   for(const L of layers){const o=exNames.get(L.uid);if(o!==undefined&&o!==L.name&&!layers.some(x=>x!==L&&x.name===o))
       for(const M of [...layers,...exHolders()])if(M.exp)for(const g in M.exp){const s=M.exp[g].src,n=s.split('layer("'+o+'")').join('layer('+JSON.stringify(L.name)+')').split("layer('"+o+"')").join('layer('+JSON.stringify(L.name)+')');if(n!==s)exPut(M,g,{...M.exp[g],src:n})}
-    exNames.set(L.uid,L.name)}}
+    exNames.set(L.uid,L.name)}
+  ngExFollow()} // and a renamed node or graph (nodelook.js)
 
 // ---------- changing them (each = one undo step) ----------
 function exEdit(L,g,label,fn){if(tlLocked(L))return;const from=stateOf(L);fn();stepPush({L,from,to:stateOf(L),label});exMemo.clear();afterLayerEdit()}

@@ -7,6 +7,7 @@
 //   ngPortRow      a row with a name and a socket: 'in' on the left, 'out' on the right
 //   ngValueRow     a value: name, field(s) and socket(s). The field is the same as in Properties (makeRow)
 //   ngBlockRow     a type's own body row (NODE_TYPES.x.blocks): text, a button or a progress bar
+//   ngLookEl       what is set on the node itself: colour, width, picture, time (nodelook.js)
 //   ngNodeEl       puts them together from what the type says
 var ngSock=(kind,name,cls)=>{const s=el('i','ng-sock '+cls);s.dataset.k=kind;s.dataset.n=name;return s};
 var ngIsVal=kind=>String(kind).startsWith('value');
@@ -75,7 +76,7 @@ function ngNodeEl(t,g,n,draft){
   const T2=ngSpec(n),io=ngIsIo(n),child=n.group&&ngById(n.group),isVal=sock=>ngIsVal(ngOutKind(g,sock==='out'?n.id:n.id+':'+sock));
   if(n.type==='reroute'){const d=ngShellBox(n,' ng-rr ng-hd');d.append(ngSock('in','in','in'),ngSock('out','out','out'));return d}
   const shown=ngIsShown(g,n),d=ngShellBox(n,(n.type==='in'||n.type==='out'?' io':'')+(shown?' shown':''));
-  const hd=ngShellHead({icon:cmdIcon(T2.icon||'effect.'+n.type),name:child?ngNameEl('graph',n.group,T2.label):T2.label,shown});d.append(hd);
+  const hd=ngShellHead({icon:cmdIcon(T2.icon||'effect.'+n.type),name:child?ngNameEl('graph',n.group,T2.label):ngCanName(n)?ngNameEl('node',g.id+'/'+n.id,ngNodeName(n)):T2.label,shown});d.append(hd);
   if(T2.out&&(n.type!=='in'||ngPicShown(g,n)))hd.main('out','out',{val:isVal('out')});
   // outputs
   if(io){
@@ -110,4 +111,4 @@ function ngNodeEl(t,g,n,draft){
     d.append(r)}
   for(const b of T2.blocks?T2.blocks(n,g,t):[])d.append(ngBlockRow(b));
   d.addEventListener('contextmenu',ev=>{if(ev.defaultPrevented)return;ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;if(!ngSel.has(n.id)){ngSel=new Set([n.id]);ngDraw(true)}ngNodeMenu(ev.clientX,ev.clientY,n)});
-  ngNodeShape(g,n,d);return d}
+  ngNodeShape(g,n,d);ngLookEl(d,hd,g,n);return d}

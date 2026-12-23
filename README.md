@@ -245,6 +245,16 @@ Test: `tests/wtlsearch.js`.
 - `EFFECTS.transform` IS the Transform node: the effect draws a tiny graph (`ngXfGraph`) and its rows come from `ngXfRow`, so a change to the node changes both. No Mix, no Blend mode.
 - After it the picture is no longer the layer's rectangle: `FXR.past`, and `FXR.rect` = the whole buffer (`FXR.layer` stays where the layer is). On an Adjustment layer the frame is the comp, so it moves and fades everything below, seen inside the layer's shape.
 
+### What you can set on a node (src/nodelook.js)
+All of it sits on the node, is drawn by the shell and never changes the result (`NG_LOOK` is left out of `ngKey`).
+- **Name** `n.name`: double-click it (`InlineName` kind `node`); empty or the type's name = no own name. A group shows the group's name.
+  `ngNodeName(n)` is the name to show. Expressions with `node("Old")` or `nodes("Old")` follow a rename (`ngExFollow`).
+- **Colour** `n.col`: the app's label colours, also on frames. `labelItems` / `labelPick` (timeline.js) are the one colour menu for clips, tracks, markers and nodes.
+- **Width** `n.w`: drag the edge; every picked node gets the same.
+- **Picture** `n.pic` and **time** `n.time`: off until switched on. A picture is a hidden reroute after the node (`ngPicProbes`), made small on
+  the graphics card and fetched when it is ready. Time is the node alone, the last time it was drawn; it waits for the card, so only while it is on.
+- `ngLimits`: after every edit, an input's own Min / Max stop where the values it drives stop.
+
 ### Drivers and expressions inside a graph (src/nodedrive.js, test: `tests/wnodedrive.js`)
 
 - The same code as on a layer (layers.js, expr.js) with the same right-click menu (`paramMenu`; a node adds Expose / Unlink through `ctx.more`, a control its own lines through `ctx.own`). The graph's key holder stands in for the layer: a value's address is `{u:'ng:<graph>', k:'fx.<node>.<param>'}` (`ctx.ng`).

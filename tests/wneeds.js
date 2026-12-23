@@ -1,6 +1,6 @@
 // A command that can do nothing now is grey (src/cmdneeds.js). In several projects, over each panel, EVERY command is run:
 // a white one must change something, a grey one must change nothing. New commands are covered by themselves.
-// Usage: node wneeds.js [scene ...] (none = all, a few minutes; build with build.py --test, dist/ on port 8766)
+// Usage: node wneeds.js [scene ...] [1/3 = only the first third] (none = all, a few minutes; build with build.py --test, dist/ on port 8766)
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const SOLID="compNew();lyNew('Solid');",KEYS="setT(20);for(const g of ['position','scale'])keyGroup(sel,g,true);setT(40);";
 const GRAPH="CreateShowEditor('nodes');ngNewOnLayers();ngDraw(true);";
@@ -48,7 +48,7 @@ const SIG=`(()=>{const q=document.body.cloneNode(true);for(const x of q.querySel
     [...selSet].map(L=>L.uid),sel&&sel.uid,[...ngSel],[...mkSel],[...kmFxSolo],[...kmNgSolo],tlSolo&&[...tlSolo].map(L=>L.uid),JSON.stringify(ngClip),JSON.stringify(drvClip),ngPin,JSON.stringify(S),!!tlG,!!mv,txToolOn,window.__calls,JSON.stringify(anim)])})()`;
 const PAGES=4; // pages at work at the same time; each command that changed something gets a fresh page
 (async()=>{
-  const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),want=process.argv.slice(2);let bad=0,ran=0;
+  const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),args=process.argv.slice(2),part=args.find(a=>/^\d+\/\d+$/.test(a)),want=args.filter(a=>a!==part);let bad=0,ran=0;
   const fail=m=>{bad++;process.exitCode=1;console.log('FAIL '+m)};
   async function opened(name){const [panel,setup]=SCENES[name],cx=await b.newContext({viewport:{width:1400,height:900}}),pg=await cx.newPage();
     pg.on('pageerror',e=>fail(name+' page error '+e.message));pg.on('dialog',d=>d.dismiss());
@@ -68,6 +68,7 @@ const PAGES=4; // pages at work at the same time; each command that changed some
     const list=await ev(`COMMANDS.filter(c=>!c.hidden&&kmFits({kind:'command',id:c.id})&&(${!SCENES[name][2]}||c.panels)).map(c=>[c.id,!!kmWhy(c.id,kmCtx)])`);
     console.log(`${name}: ${list.filter(x=>!x[1]).length} white, ${list.filter(x=>x[1]).length} grey`);await close();
     const grey=list.filter(x=>x[1]),white=list.filter(x=>!x[1]);queues.push([name,grey]);for(let i=0;i<white.length;i+=8)queues.push([name,white.slice(i,i+8)])}
+  if(part){const [i,n]=part.split('/').map(Number);queues.splice(0,queues.length,...queues.filter((q,k)=>k%n===i-1))}
   async function work(){for(let q;q=queues.shift();){const [name,list]=q;let p=null;
     for(const [id] of list){p=p||await opened(name);const {ev}=p;
       const why=await ev(`kmWhy('${id}',kmCtx)`),on=await ev(`(c=>!!(c.checked&&c.checked()))(COMMANDS.find(c=>c.id==='${id}'))`);ran++;
