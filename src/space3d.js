@@ -195,7 +195,7 @@ function c3Axis(v,P,a){const e=C3_AX[a]||a,self=c3Cam(v,P)[2]<=v.D*C3_NEAR,at=se
 function c3Op(x,y,e,n){if(!c3Ready||!mv||!mv.v3)return false;const L=mv.L,t=mv.start,v=mv.v3,ctrl=e&&e.ctrlKey,shift=e&&e.shiftKey;
   if(mv.op==='rotate'){if(!c3On(L))return false;Object.assign(L,{rot:t.rot,rx:t.rx,ry:t.ry});const ch={x:'rx',y:'ry'}[mv.axis]||'rot',own=v.L===L,a=own?[comp.w/2,comp.h/2]:c3Proj(v,mv.at.get(L));
     let d=(Math.atan2(y-a[1],x-a[0])-Math.atan2(mv.wy-a[1],mv.wx-a[0]))/D2R;
-    d=((d+180)%360+360)%360-180;let s=1;if(ch==='rot'&&!c3IsCam(L)){const h=c3H(c3With(L,t),0,v);if(h[0]*h[4]-h[1]*h[3]<0)d*=s=-1} // seen from behind it turns the other way
+    d=rotSpin(d);let s=1;if(ch==='rot'&&!c3IsCam(L)){const h=c3H(c3With(L,t),0,v);if(h[0]*h[4]-h[1]*h[3]<0)d*=s=-1} // seen from behind it turns the other way
     let r=(t[ch]||0)+(n!==null?n:d);if(ctrl&&n===null)r=Math.round(r/15)*15;L[ch]=c3R1(r);mv.turn=(L[ch]-(t[ch]||0))*s;return true}
   if(mv.op!=='move'||!c3Moves())return false;
   if(L.giz){const at=(a,b)=>c3From(L.H,a,b),p=at(mv.wx,mv.wy),q=at(x,y),d=[q[0]-p[0],q[1]-p[1]];if(!d.every(isFinite))return true; // a shape stays in its layer's plane

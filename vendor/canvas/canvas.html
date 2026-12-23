@@ -695,6 +695,7 @@ function update(wx,wy,e){ // apply the transform in progress for pointer (wx,wy)
     for(const o of mv.others){o.L.px=o.start.px+(L.px-t.px);o.L.py=o.start.py+(L.py-t.py)} // G moves every selected layer
   }else if(mv.op==='rotate'){
     let a=(Math.atan2(wy-t.py,wx-t.px)-Math.atan2(mv.wy-t.py,mv.wx-t.px))/D2R;
+    a=rotSpin(a);
     let r=n!==null?t.rot+n:t.rot+a;        // typed: degrees ADDED to the start rotation, like Blender (Magnus: 45 + R 25 = 70)
     if(ctrl&&n===null)r=Math.round(r/15)*15;   // Ctrl: 15° steps
     L.rot=Math.round(r*10)/10;
@@ -717,6 +718,8 @@ function update(wx,wy,e){ // apply the transform in progress for pointer (wx,wy)
   }
   showReadout(L);dirty=true;
 }
+// the pointer's angle only says where it is on the circle: count the whole rounds it has made since the rotation began, both ways
+function rotSpin(a){const s=mv.spin||(mv.spin={at:0,sum:0});s.sum+=((a-s.at+180)%360+360)%360-180;s.at=a;return s.sum}
 function begin(L,op,kind,wx,wy,handle){mv={L,op,kind,start:snapT(L),wx,wy,axis:null,handle,typed:'',others:op==='move'&&kind==='modal'?[...selSet].filter(o=>o!==L).map(o=>({L:o,start:snapT(o)})):[]};sel=L;cv.classList.add('moving');updateProps()}
 function endMove(commit){
   if(!mv)return;const L=mv.L,from=mv.start,to=snapT(L);
@@ -1241,7 +1244,7 @@ addEventListener('keydown',e=>{
     if(e.code==='Escape'){e.preventDefault();endMove(false);return}
     // Blender: switch between G, R and S mid-operation, keeping the pointer start
     if(mv.kind==='modal'&&plain&&['KeyG','KeyR','KeyS'].includes(e.code)){e.preventDefault();
-      Object.assign(mv.L,mv.start);mv.op={KeyG:'move',KeyR:'rotate',KeyS:'scale'}[e.code];mv.axis=null;mv.typed='';again();return}
+      Object.assign(mv.L,mv.start);mv.op={KeyG:'move',KeyR:'rotate',KeyS:'scale'}[e.code];mv.axis=null;mv.typed='';mv.spin=null;again();return}
     // typed values: R 90, S 1.5, G X 120
     if(mv.kind==='modal'&&/^[0-9.\-]$/.test(e.key)){e.preventDefault();mv.typed+=e.key;again();return}
     if(mv.kind==='modal'&&e.code==='Backspace'){e.preventDefault();mv.typed=mv.typed.slice(0,-1);again();return}
@@ -1611,13 +1614,13 @@ function attachDrag(target,ctx,onClick){
   target.addEventListener('pointermove',e=>{
     if(!st0)return;const dx=e.clientX-st0.x;
     if(!moved&&Math.abs(dx)<=2)return;
-    if(!moved){moved=true;ctx.begin();document.body.classList.add('dragging');target.classList.add('drag');const v0=ctx.get();opCancel=()=>{if(!st0)return;st0=null;document.body.classList.remove('dragging');target.classList.remove('drag');ctx.set(v0);ctx.commit()}}
+    if(!moved){moved=true;rotDrag=new Map();ctx.begin();document.body.classList.add('dragging');target.classList.add('drag');const v0=ctx.get();opCancel=()=>{if(!st0)return;st0=null;document.body.classList.remove('dragging');target.classList.remove('drag');ctx.set(v0);rotDrag=null;ctx.commit()}}
     st0.x=e.clientX;
     v=clamp(v+dx*p.drag*(e.shiftKey?0.1:1),p.min,p.hardMax);
     const out=e.ctrlKey||e.metaKey?Math.round(v/p.snap)*p.snap:Math.round(v/p.step)*p.step;
     ctx.set(+out.toFixed(4));
   });
-  const end=()=>{if(!st0)return;st0=null;opCancel=null;document.body.classList.remove('dragging');target.classList.remove('drag');if(moved)ctx.commit();else if(onClick)onClick()};
+  const end=()=>{if(!st0)return;st0=null;opCancel=null;rotDrag=null;document.body.classList.remove('dragging');target.classList.remove('drag');if(moved)ctx.commit();else if(onClick)onClick()};
   target.addEventListener('pointerup',end);target.addEventListener('pointercancel',end);
 }
 const CONTROLS={
@@ -1789,6 +1792,10 @@ function showView(uid){P.selected=uid;if(sel)sel.view=uid;fxFocus=true;panelBuil
 // transform: AE-like. Number params use the same field as effects
 // rotation as AE shows it: whole turns + the degrees left over (-30 = 0x -30, 405 = 1x +45)
 const rotTurns=r=>Math.trunc((+r||0)/360),rotDeg=r=>+((+r||0)-rotTurns(r)*360).toFixed(1);
+// The two fields are parts of ONE angle. While one of them is dragged its number runs on past 360, so it is counted from the angle
+// the drag began with (rotFrom), never from the angle the last move gave: that added a round for every move of the mouse.
+let rotDrag=null; // Map: layer -> its angle when the drag began, while a value is dragged
+const rotFrom=L=>{if(!rotDrag)return L.rot;if(!rotDrag.has(L))rotDrag.set(L,L.rot);return rotDrag.get(L)};
 // LINK TOGGLE (one shared component, Magnus): a button between the two numbers of a pair; linked = editing one moves the
 // other too (scale by the same factor, position/anchor by the same offset). Its own hit area: a press never starts a value drag.
 function linkToggle(pr,L,key,what){
@@ -1812,8 +1819,8 @@ const XF_VALS={
   // Scale: width and height; linked = changing one scales the other by the same factor
   scale:[['scale_x','%',.5,5,1,L=>L.sx*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sx)L.sy*=n/L.sx;L.sx=n},()=>100,-1e4,1e4],
          ['scale_y','%',.5,5,1,L=>L.sy*100,(L,v)=>{const n=v/100;if(L.slink!==false&&L.sy)L.sx*=n/L.sy;L.sy=n},()=>100,-1e4,1e4]],
-  rotation:[['rotation_turns','x',.02,1,0,L=>rotTurns(L.rot),(L,v)=>L.rot=round1(Math.round(v)*360+rotDeg(L.rot)),()=>0],
-            ['rotation_deg','°',.5,15,1,L=>rotDeg(L.rot),(L,v)=>L.rot=round1(rotTurns(L.rot)*360+v),()=>0]],
+  rotation:[['rotation_turns','x',.02,1,0,L=>rotTurns(L.rot),(L,v)=>{const r=rotFrom(L);L.rot=round1(r+(Math.round(v)-rotTurns(r))*360)},()=>0],
+            ['rotation_deg','°',.5,15,1,L=>rotDeg(L.rot),(L,v)=>L.rot=round1(rotTurns(rotFrom(L))*360+v),()=>0]],
   volume:[['volume','dB',.1,1,1,L=>L.vol||0,(L,v)=>L.vol=round1(v),()=>0,-60,12]]};
 // a field's schema for a layer: the same p in every panel
 function xfParam(L,d){const [id,unit,drag,snap,decimals,,,base,min=-1e5,hardMax=1e5]=d;
