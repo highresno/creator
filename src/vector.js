@@ -148,7 +148,7 @@ function vcMakeShape(H,form,vals){const e=newInstance('vshape'),v=e.values;if(!H
 // one undo step: a shape in host H, or in a new Vector layer when H is null. vals is a function of the host it lands in
 function vcAddShape(H,form,vals,label){let e;AppHistory.group(label||'new '+lbl('enum.sh_form.'+form).toLowerCase(),()=>{
     if(!H){lyNew('Vector',L=>{H=L;L.ax=comp.w/2;L.ay=comp.h/2;L.px=comp.w/2;L.py=comp.h/2;e=vcMakeShape(L,form,vals(L));L.effects=[e];const b=vcGeo(L).box;if(b&&b[2]>b[0]&&b[3]>b[1])setAnchorKeep(L,round1((b[0]+b[2])/2),round1((b[1]+b[3])/2))})}
-    else{const from=stateOf(H);e=vcMakeShape(H,form,vals(H));const at=H.effects.reduce((n,x,i)=>x.effect==='vshape'?i+1:n,0);H.effects.splice(at,0,e);pushUndo(H,from,stateOf(H),label||'new shape')}});
+    else{const from=stateOf(H);e=vcMakeShape(H,form,vals(H));const at=H.effects.reduce((n,x,i)=>x.effect==='vshape'?i+1:n,0);H.effects.splice(at,0,e);pushUndo(H,from,stateOf(H),label||'new shape','drawn on this layer')}});
   vcPick(H,[e.uid]);return {H,e}}
 
 // ---------- which shapes are picked ----------

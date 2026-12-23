@@ -221,7 +221,9 @@ function drvApply(){if(!lyReady)return;for(const L of drvHolders()){if(!L.drv)co
 const drvState=L=>({drv:L.drv?JSON.parse(JSON.stringify(L.drv)):null,kj:L.keys?JSON.stringify(L.keys):''});
 // Paste as driver (Magnus): the target follows the master 1:1. Its own keys of that value go (no hidden state);
 // fields that followed the target now follow the real master (no chains).
-function drvPaste(t,m){if(!t||!m||drvSame(t,m))return;const T0=lyByUid(t.u);if(!T0)return;
+const drvEach=(t,label,fn)=>{const L=lyByUid(t.u);if(!L||L.ng)return fn(t);fwEach(L,label,o=>{if(o===L)return fn(t);const g=t.k.startsWith('fx.')?t.k:Object.keys(KGROUPS).find(g=>!fxKG(g)&&KGROUPS[g].includes(t.k)),h=fwGroup(L,g,o);if(h)fn({u:o.uid,k:fxKG(h)?h:t.k})})}; // the same value on every selected layer
+function drvPaste(t,m){if(t&&m)drvEach(t,'paste as driver',t=>drvPasteOne(t,m))}
+function drvPasteOne(t,m){if(!t||!m||drvSame(t,m))return;const T0=lyByUid(t.u);if(!T0)return;
   const touched=new Map(),note=L=>{if(!touched.has(L))touched.set(L,drvState(L))};note(T0);
   if(T0.keys){if(t.k.startsWith('fx.')){delete T0.keys[T0.ng?t.k.slice(3):t.k]}
     else for(const g in T0.keys){if(!(KGROUPS[g]||[]).includes(t.k))continue;for(const kf of T0.keys[g])delete kf.v[t.k];if(T0.keys[g].every(kf=>!Object.keys(kf.v).length))delete T0.keys[g]}
@@ -229,7 +231,8 @@ function drvPaste(t,m){if(!t||!m||drvSame(t,m))return;const T0=lyByUid(t.u);if(!
   for(const L of drvHolders())if(L.drv)for(const k in L.drv)if(drvSame(L.drv[k],t)){note(L);L.drv[k]={u:m.u,k:m.k}}
   T0.drv={...T0.drv,[t.k]:{u:m.u,k:m.k}};
   pushMulti([...touched].map(([L,from])=>({L,from,to:drvState(L)})),'paste as driver');drvApply();afterLayerEdit()}
-function drvRemove(t){const L=lyByUid(t.u);if(!L||!L.drv||!L.drv[t.k])return;const from=drvState(L);delete L.drv[t.k];if(L.drv&&!Object.keys(L.drv).length)L.drv=null;
+function drvRemove(t){drvEach(t,'remove driver',drvRemoveOne)}
+function drvRemoveOne(t){const L=lyByUid(t.u);if(!L||!L.drv||!L.drv[t.k])return;const from=drvState(L);delete L.drv[t.k];if(L.drv&&!Object.keys(L.drv).length)L.drv=null;
   pushMulti([{L,from,to:drvState(L)}],'remove driver');afterLayerEdit()} // the value stays where it is on this frame
 function drvSelectDriven(m){const ls=layers.filter(L=>L.drv&&Object.values(L.drv).some(x=>drvSame(x,m)));
   {const g=ngTarget()?.g,ns=g?g.nodes.filter(n=>n.drv&&Object.values(n.drv).some(x=>drvSame(x,m))):[];if(ns.length){ngSel=new Set(ns.map(n=>n.id));ngDraw(true)}}

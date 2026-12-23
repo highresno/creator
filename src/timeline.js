@@ -38,7 +38,9 @@ function tlTrkSet(trs,k,v,label){const old=trs.map(tr=>trkOf(tr)[k]),comp0=COMPS
   const to=trs.map((tr,i)=>typeof v==='function'?v(old[i]):v);put(to);
   if(label&&JSON.stringify(old)!==JSON.stringify(to))AppHistory.push({label,run(key){if(comp0)compShow(comp0);put(key==='from'?old:to)}})}
 const TL_TRK_LABEL={hidden:'show / hide track',locked:'lock / unlock track'};
-const tlTrkToggle=(trs,k)=>tlTrkSet(trs,k,x=>x?undefined:true,TL_TRK_LABEL[k]);
+const tlTrkToggle=(trs,k)=>tlTrkSet(trs,k,trs.every(tr=>trkOf(tr)[k])?undefined:true,TL_TRK_LABEL[k]);
+// a switch or the colour of a track that holds a selected clip goes for every track with selected clips
+const tlTrkAll=tr=>{const ts=[...new Set([...selSet].filter(L=>layers.includes(L)).map(L=>L.track))];return ts.includes(tr)?[tr,...ts.filter(t=>t!==tr)]:[tr]};
 const tlHidden=L=>!!trkOf(L.track).hidden,tlLocked=L=>!L.ng&&!!trkOf(L.track).locked;
 const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&!L.audioOnly&&(!tlSolo||!tlSoloView||tlSolo.has(L)); // audio-only clips are never in the picture
 // the view: f0 = frame at the left edge of the tracks, y0 = world y (unscaled px) at their top, z = zoom.
@@ -160,7 +162,7 @@ function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);if(g.star
   const commit=label=>{if(!from)return;const f0=from;from=null;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),label);tlRender(true)}; // no evalAll: off a key the typed value stays until the frame changes (like Properties)
   for(const [get,set,schema] of tlValDefs(L,g)){
     const p={...schema,field:true}; // a timeline row is too small for a slider
-    const ctx={p,label:KLABEL[g],kg:g,get:()=>get(L),base:()=>p.default??get(L),begin:()=>{if(!from)from=stateOf(L)},set:v=>{set(L,v);dirty=true;if(typeof panelRefresh==='function')panelRefresh()},
+    const ctx={p,label:KLABEL[g],kg:g,onKey:true,get:()=>get(L),base:()=>p.default??get(L),begin:()=>{if(!from)from=stateOf(L)},set:v=>{set(L,v);dirty=true;if(typeof panelRefresh==='function')panelRefresh()},
       commit:()=>commit(KLABEL[g]),change:v=>{ctx.begin();set(L,v);commit(KLABEL[g])},reset:()=>{if(p.default!==undefined)ctx.change(p.default)}};
     if(g.startsWith('fx.'))ctx.inst=fxKInst(L,g);ctxs.push(ctx)}
   if(!ctxs.length)return [];
@@ -179,8 +181,7 @@ function tlPropBtns(L,g,label){if(g==='blend')return tlBlendRow(L,label);const f
   let here,prev,next;
   const b=(cls,html,tip,run,off)=>{const x=el('button','tl-pb '+cls);x.innerHTML=html;x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.disabled=!!off;
     x.addEventListener('pointerdown',e=>e.stopPropagation());x.addEventListener('click',e=>{e.stopPropagation();run()});return x};
-  const sw=b('sw'+(anim?' on':''),TL_SW,'Stopwatch',()=>{const from=stateOf(O);if(anim){if(O.keys)delete O.keys[k];if(O.keys&&!Object.keys(O.keys).length)O.keys=null}else setKey(O,k,T);
-    pushUndo(O,from,stateOf(O),(anim?'stop animating ':'animate ')+KLABEL[g]);evalAll();tlRender(true)});
+  const sw=b('sw'+(anim?' on':''),TL_SW,'Stopwatch',()=>{keyEach(L,[g],(anim?'stop animating ':'animate ')+KLABEL[g],(O,k)=>{if(!anim){if(!O.keys?.[k]?.length)setKey(O,k,T);return}if(O.keys)delete O.keys[k];if(O.keys&&!Object.keys(O.keys).length)O.keys=null});tlRender(true)});
   const nav=el('div','tl-nav');
   const back=b('',TL_PREV,'Previous keyframe',()=>setT(prev.f),!prev);
   const toggle=b('kd','<i></i>','Add keyframe',()=>{keyGroup(L,g,!here);tlRender(true)});
@@ -208,7 +209,7 @@ const TL_EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.544 11.04
 function tlTrkBtns(tr){const st=trkOf(tr),f=el('div','tl-tb');f.addEventListener('pointerdown',e=>e.stopPropagation()); // the switches never select the track
   const b=(k,html,tip,on)=>{const x=el('button','tl-pb');x.innerHTML=html;x.dataset.tip=tip;x.setAttribute('aria-label',tip);x.setAttribute('aria-pressed',String(!!on));
     x.addEventListener('pointerdown',e=>e.stopPropagation());
-    x.addEventListener('click',e=>{e.stopPropagation();tlTrkToggle([tr],k)});return x};
+    x.addEventListener('click',e=>{e.stopPropagation();tlTrkToggle(trkOf(tr)[k]?[tr,...tlTrkAll(tr).filter(t=>t!==tr&&trkOf(t)[k])]:tlTrkAll(tr),k)});return x};
   f.append(b('hidden',st.hidden?TL_EYE_OFF:TL_EYE,st.hidden?'Show track':'Hide track',st.hidden),b('locked',st.locked?TL_LOCK:TL_UNLOCK,st.locked?'Unlock track':'Lock track',st.locked));
   return f}
 let tlKeep=null; // tracks kept at their size during a drag
@@ -420,24 +421,15 @@ function tlSnapShow(f){if(f==null){tlSnapEl.style.display='none';return}const r=
 function tlBestSnap(refs,targets){let best=null;for(const t of targets)for(const r of refs){const d=t-r;if(Math.abs(d*ppf())<TL_SNAP_PX&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,at:t}}return best}
 const tlEdgeTargets=skip=>[T,comp.rs,comp.re+1,...layers.filter(o=>!skip.includes(o)&&!tlHidden(o)).flatMap(o=>[o.in,o.out])];
 const tlKeyTargets=skipIds=>[...layers,...NG.filter(g=>ngKeyUsers(g.id).length).map(g=>ngKeyHolder(g.id))].filter(o=>!tlHidden(o)&&o.keys).flatMap(o=>Object.entries(o.keys).flatMap(([g,a])=>a.filter(k=>!skipIds.has(kid(o,g,k.f))&&!skipIds.has(kid(o,'',k.f))).map(k=>k.f)));
-const tlWasEl=el('div','tl-was');document.body.append(tlWasEl); // trimming (Magnus): an outline of the clip as it was, until release
-function tlWasShow(i0,o0,tr){if(i0==null){tlWasEl.style.display='none';return}const r=tracks.getBoundingClientRect(),x0=Math.max(r.left,r.left+fx2px(i0)),x1=Math.min(r.right,r.left+fx2px(o0)),y=r.top+wy2px(vTop(tr+1));
-  tlWasEl.style.display=x1>x0?'block':'none';tlWasEl.style.left=x0+'px';tlWasEl.style.width=(x1-x0)+'px';tlWasEl.style.top=(y+3)+'px';tlWasEl.style.height=(RH-6)+'px'}
-function tlTrim(e,L,kind){ // drag a clip's end (Ctrl snaps to the playhead, Start/End and other clips' ends)
-  const snaps=[{L,from:clipState(L)}],x0=e.clientX,i0=L.in,o0=L.out;if(!isSel(L))selOnly(L);
-  tl.fit=false;tracks.setPointerCapture(e.pointerId);document.body.classList.add('tl-drag');
-  const targets=()=>[comp.rs,comp.re+1,T,...layers.filter(o=>o!==L).flatMap(o=>[o.in,o.out])];
-  const snap=(f,ev)=>{if(!ev.ctrlKey){tlSnapShow(null);return f}const b=tlBestSnap([f],[...targets(),...tlKeyTargets(new Set())]);tlSnapShow(b&&b.at);return b?f+b.d:f};
-  const mvh=ev=>{const df=Math.round((ev.clientX-x0)/ppf());
-    if(kind==='in'){const v=Math.min(L.out-1,snap(i0+df,ev));if(!overlaps(L,L.track,v,L.out))trimStart(L,v,snaps[0].from)}
-    else{const v=Math.max(L.in+1,snap(o0+df,ev));if(!overlaps(L,L.track,L.in,v))L.out=v}
-    tlWasShow(i0,o0,L.track);dirty=true};
-  const clean=()=>{opCancel=null;tracks.removeEventListener('pointercancel',cancelTrim);tracks.removeEventListener('pointermove',mvh);tracks.removeEventListener('pointerup',up);document.body.classList.remove('tl-drag');tlSnapShow(null);tlWasShow(null)};
-  const cancelTrim=opCancel=()=>{clean();applyState(L,snaps[0].from);vidSync();dirty=true;tlRender(true)}; // right-click cancels the trim (Magnus)
-  tracks.addEventListener("pointercancel",cancelTrim);
-  const up=()=>{clean();
-    pushMulti(snaps.map(o=>({L:o.L,from:o.from,to:clipState(o.L)})),'trim '+L.name);vidSync();dirty=true;tlRender(true)};
-  tracks.addEventListener('pointermove',mvh);tracks.addEventListener('pointerup',up)}
+// A clip end that is dragged (Magnus 2026-12-23): the clips stand still, a dashed ghost shows how each of them WILL be, and what
+// a clip loses goes dark; the change comes on release (tlToolDrag, tltools.js). Every selected clip follows: all ends move the
+// same number of frames, one that meets its neighbour or is down to one frame stops there and the others go on.
+// ends: [{A,B}] = the clip that ends and the clip that starts at the cut; a plain trim has only one of them
+function tlEndsDrag(e,L,ends,label){const own=[...new Set(ends.flatMap(c=>[c.A,c.B]).filter(Boolean))],first=ends[0];
+  for(const c of ends){c.f=c.A?c.A.out:c.B.in;const near=layers.filter(o=>o!==c.A&&o!==c.B&&o.track===(c.A||c.B).track);
+    c.lo=c.A?c.A.in+1:Math.max(-Infinity,...near.filter(o=>o.out<=c.f).map(o=>o.out));c.hi=c.B?c.B.out-1:Math.min(Infinity,...near.filter(o=>o.in>=c.f).map(o=>o.in))}
+  tlToolDrag(e,own,(d,ev)=>{d=tlSnapF(first.f+d,ev,own)-first.f;for(const {A,B,f,lo,hi} of ends){const n=clamp(f+d,lo,hi);if(A)A.out=n;if(B)trimStart(B,n)}},label,L)}
+function tlTrim(e,L,kind){if(!isSel(L))selOnly(L);const ls=fwAll(L);tlEndsDrag(e,L,ls.map(o=>kind==='in'?{B:o}:{A:o}),ls.length>1?'trim '+ls.length+' clips':'trim '+L.name)}
 // G over the timeline (Magnus): selected keyframes move in time; with no keys selected the selected clips move,
 // in time with X and to other V tracks with Y. Click / Enter = keep, Esc / right-click = cancel, Ctrl snaps.
 let tlPtr=null,tlG=null,tlGInfo=null; // tlGInfo: the G readout, shown in the timecode cell (no floating labels)
@@ -569,7 +561,7 @@ function colorPick(L,x,y){const ts=selSet.has(L)?[...selSet]:[L],snaps=ts.map(o=
     ok=>{if(!ok){for(const s of snaps)s.o.color=s.c}else pushMulti(snaps.map(s=>({L:s.o,from:s.from,to:snapT(s.o)})),'label colour');tlRender(true)})}
 // track colour: right-click a track header (Magnus). It tints the track's background, never the clips.
 function trackColorMenu(tr,x,y){const st=tlTrk[tr]=tlTrk[tr]||{};
-  const set=c=>tlTrkSet([tr],'color',c||undefined,'track colour');
+  const set=c=>tlTrkSet(tlTrkAll(tr),'color',c||undefined,'track colour');
   openMenu(x,y,[{label:'Rename…',action:()=>trackRename(tr)},'sep',...labelItems(st.color,set)])}
 const tlTrackColor=tr=>(tlTrk[tr]||{}).color||null;
 tlHost.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-bar');

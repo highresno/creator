@@ -183,7 +183,7 @@ function c3CameraHere(){const K=c3Active(),f=c3FreeNow();if(!K||!f||tlLocked(K))
   const mid=fitRect(0,0,comp.w,comp.h),dx=c.cx-comp.w/2+(comp.w/2-mid.cx)*m,dy=c.cy-comp.h/2+(comp.h/2-mid.cy)*m,away=D*m*z/v.D;
   const Q=[dx*z/v.D,dy*z/v.D,z-away],C=c3Dir([...v.R,0,0,0],Q).map((x,k)=>x+v.C[k]);
   const from=snapT(K),L=K,W=[...v.R,...C],keep=[L.ax,L.ay,L.az];L.ax=L.ay=L.az=0;L.lookAt=null;c3Place(L,W);[L.ax,L.ay,L.az]=keep;
-  pushUndo(K,from,snapT(K),'camera to this view');c3FreeSet(false);frameComp();panelRefresh();tlRender(true)}
+  pushUndo(K,from,snapT(K),'camera to this view','there is one view');c3FreeSet(false);frameComp();panelRefresh();tlRender(true)}
 
 // ---------- moving, scaling and turning ----------
 function c3Begin(){if(!c3Ready||!mv)return;const v=c3View();mv.v3=v;mv.at=new Map([mv.L,...mv.others.map(o=>o.L)].map(L=>[L,c3Anchor(L)]))}
@@ -278,20 +278,21 @@ Object.assign(TL_VALUE_ICON,{anchor_z:'layer.center_anchor',position_z:'layer.re
 // the rows of Transform in Properties. rows = the ordinary ones by key group
 function c3Rows(L,rows,tc,xf,isOp){const act={anchor_z:isOp('anchor'),position_z:isOp('move'),scale_z:isOp('scale'),rotation_x:isOp('rotate'),rotation_y:isOp('rotate')},row=g=>rows[g]||makeRow(lbl('param.'+g),'',xf(g),{kg:g,act:act[g]});
   const sw=(id,key,fn)=>{const c=tc({id,type:'bool',default:false},lbl('param.'+id),L=>!!L[key],(L,v)=>{L[key]=v},()=>false);c.change=fn;c.reset=()=>c.get()&&fn(false);return makeRow(lbl('param.'+id),'',[c])};
-  if(c3IsCam(L)){const flip=v=>{pushMulti([{L,from:{dof:!!L.dof},to:{dof:v}}],'depth of field');L.dof=v;panelBuild();dirty=true;tlRender(true)};
+  if(c3IsCam(L)){const flip=v=>{pushMulti(fwAll(L).filter(c3IsCam).map(o=>{const from={dof:!!o.dof};o.dof=v;return {L:o,from,to:{dof:v}}}),'depth of field');panelBuild();dirty=true;tlRender(true)};
     return ['position','position_z',...(c3Target(L)?[]:['rotation_x','rotation_y']),'rotation','focal'].map(row).concat(c3Pick(L,'lookAt','Look at'),sw('dof','dof',flip),L.dof?[c3Pick(L,'focusOn','Focus on'),...(c3Has(L,'focus')?[row('focus')]:[]),row('dof_amount')]:[])}
   const out=[];for(const g of ['blend','opacity','solid','three_d','anchor','anchor_z','position','position_z','scale','scale_z','rotation','rotation_x','rotation_y']){
-    if(g==='three_d'){if(c3Can(L))out.push(sw('three_d','d3',v=>c3Toggle([L],v)))}else if(g in rows){if(rows[g])out.push(rows[g])}else if(c3Has(L,g))out.push(row(g))}
+    if(g==='three_d'){if(c3Can(L))out.push(sw('three_d','d3',v=>c3Toggle(fwAll(L),v)))}else if(g in rows){if(rows[g])out.push(rows[g])}else if(c3Has(L,g))out.push(row(g))}
   return out}
 // a row that names another layer: Look at, Focus on. The same layer field as in Nodes: a searchable list, or drag a clip onto it
-function c3Pick(L,key,label){const set=uid=>{if((L[key]||null)===(uid||null))return;const from={[key]:L[key]||null};L[key]=uid||null;pushMulti([{L,from,to:{[key]:L[key]}}],label.toLowerCase());panelBuild();dirty=true;tlRender(true)};
-  return makeRow(label,'',[{p:{id:key,type:'layer'},label,get:()=>c3Target(L,key)?.uid||null,base:()=>null,set,change:set,begin(){},commit(){},reset:()=>set(null),fits:o=>o!==L&&!lyDescends(o,L)&&!o.audioOnly&&!c3IsCam(o)&&o.kind!=='Adjustment'}])}
+function c3Pick(L,key,label){const fits=(o,L)=>o!==L&&!lyDescends(o,L)&&!o.audioOnly&&!c3IsCam(o)&&o.kind!=='Adjustment';
+  const set=uid=>{const to={[key]:uid||null};pushMulti(fwAll(L).filter(o=>c3IsCam(o)&&(!uid||fits(lyByUid(uid),o))).map(o=>{const from={[key]:o[key]||null};o[key]=uid||null;return {L:o,from,to}}),label.toLowerCase());panelBuild();dirty=true;tlRender(true)};
+  return makeRow(label,'',[{p:{id:key,type:'layer'},label,get:()=>c3Target(L,key)?.uid||null,base:()=>null,set,change:set,begin(){},commit(){},reset:()=>set(null),fits:o=>fits(o,L)}])}
 // Position, Scale and Rotation keyed as a whole take their 3D values along
 const C3_ALL={position:['position','position_z'],rotation:['rotation','rotation_x','rotation_y'],scale:['scale','scale_z'],anchor:['anchor','anchor_z']};
 // linked, Scale takes the depth along too
 for(const d of XF_VALS.scale){const f=d[6];d[6]=(L,v)=>{const was=d[5](L);f(L,v);if(L.d3&&L.slink!==false&&was&&c3Deep(L))L.sz=c3R3((L.sz??1)*v/was)}}
 const c3All=(L,g)=>(C3_ALL[g]||[g]).filter(x=>c3Has(L,x));
-function c3KeyAll(L,g){const gs=c3All(L,g);if(!gs.length)return;const from=stateOf(L);for(const x of gs)setKey(L,x,T);pushUndo(L,from,stateOf(L),'key '+KLABEL[g]);evalAll()} // all first, then evaluated: a value not keyed yet must not fall back to its last key
+function c3KeyAll(L,g){const gs=[...new Set(fwAll(L).flatMap(o=>c3All(o,g)))].filter(x=>c3Has(L,x));if(gs.length)keyEach(L,gs,'key '+KLABEL[g],(o,x)=>setKey(o,x,T))} // all first, then evaluated: a value not keyed yet must not fall back to its last key
 const c3Reset=(L,g)=>g==='position'?{px:comp.w/2,py:comp.h/2,...(L.d3&&{pz:c3IsCam(L)?-round1(c3Dist(L.focal)):0})}:g==='rotation'?{rot:0,...(L.d3&&{rx:0,ry:0})}:c3IsCam(L)?{}:{sx:1,sy:1,...(L.d3&&{sz:1})};
 const c3IsReset=(L,g)=>Object.entries(c3Reset(L,g)).every(([k,v])=>ndNear(L[k]??0,v));
 

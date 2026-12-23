@@ -37,7 +37,7 @@ function vcGiz(H,uids,pts){const one=!pts&&uids.length===1,at=uid=>vcShape(H,uid
         else{const p=vcAp(m,o.v.sh_x,o.v.sh_y);v.sh_x=p[0];v.sh_y=p[1];v.sh_sx=o.v.sh_sx*s.sx;v.sh_sy=o.v.sh_sy*s.sy;v.sh_rot=o.v.sh_rot+s.rot}}};
     for(const k in s)Object.defineProperty(g,k,{enumerable:true,get:()=>s[k],set:x=>{if(s[k]===x)return;s[k]=x;put()}})}
   g.w=g.box[2]-g.box[0];g.h=g.box[3]-g.box[1];g.pts=!!pts;
-  g.done=(ok,label)=>{if(ok)pushUndo(H,g.from,stateOf(H),label);else applyState(H,g.from);panelBuild();dirty=true;tlRender(true)};return g}
+  g.done=(ok,label)=>{if(ok)pushUndo(H,g.from,stateOf(H),label,'shapes and points on this layer');else applyState(H,g.from);panelBuild();dirty=true;tlRender(true)};return g}
 // what G, R, S and the handles act on: `sel`, or the picked shapes / points on it
 var gizSel=()=>{if(mv&&mv.L.giz)return mv.L;const H=vcReady&&vcHost();if(!H)return sel;if(ViewTools.cur==='direct'&&vcSelCount(H)>1)return vcGiz(H,[],new Map(vcShapes(H).map(e=>[e.uid,vcSelOf(H,e)])));
   const u=vcPicked(H).filter(id=>vcBase(vcShape(H,id).values).p.length);return u.length?vcGiz(H,u):sel};
@@ -71,7 +71,7 @@ const vcLock=(x,y)=>{const l=Math.hypot(x,y),a=Math.round(Math.atan2(y,x)/(Math.
 // one drag on a host = one undo step; cancelled = as it was
 function vcDrag(H,label,move,o={}){const from=o.from||stateOf(H);let moved=!!o.moved;
   return {move:(ev,p)=>{moved=true;guides=[];move(ev,p);dirty=true;panelRefresh()},
-    up:(ev,p)=>{guides=[];if(moved){o.end&&o.end();pushUndo(H,from,stateOf(H),label);if(!H.mask||o.end)panelBuild();else panelRefresh();tlRender(true)}else if(o.tap)o.tap(ev,p)},
+    up:(ev,p)=>{guides=[];if(moved){o.end&&o.end();pushUndo(H,from,stateOf(H),label,'shapes and points on this layer');if(!H.mask||o.end)panelBuild();else panelRefresh();tlRender(true)}else if(o.tap)o.tap(ev,p)},
     cancel:()=>{guides=[];applyState(H,from);o.back&&o.back();panelBuild();tlRender(true)}}}
 const vcPut=(e,i,q)=>{const P=e.values.sh_path;e.values.sh_path={c:P.c,p:P.p.map((x,k)=>k===i?q:x)}};
 // a handle is dragged to (x,y) from its point. Its other side follows on the same line while the point is smooth, unless Alt

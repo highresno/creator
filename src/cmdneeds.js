@@ -31,8 +31,8 @@ var NEEDS={
   picture:()=>!ndActive()?ndNoLayer():!sel.audioOnly||'Audio only',
   text:()=>ndActive()?.kind==='Text'||'No text layer selected',
   paint:()=>pdIs(ndActive())||'No paint layer selected',
-  drawingHere:()=>!inTime(sel)?'Playhead is outside':!pdMarks(sel).some(k=>k.f===T)&&(pdMarks(sel).length>0||T!==sel.in)||'Already a drawing here',
-  drawingPicked:()=>!!pdPicked(sel)||'No drawing to copy',
+  drawingHere:()=>{const l=fwAll(sel).filter(pdIs);return !l.some(inTime)?'Playhead is outside':l.some(L=>inTime(L)&&!pdMarks(L).some(k=>k.f===T)&&(pdMarks(L).length>0||T!==L.in))||'Already a drawing here'},
+  drawingPicked:()=>fwAll(sel).some(L=>pdIs(L)&&pdPicked(L))||'No drawing to copy',
   axis:tag=>txaChoices(sel).some(x=>x.id===TXA_AX+tag)||'Not in this font',
   sound:()=>!ndPick().length?ndNoLayer():ndPick().some(L=>(L.audio||L.audioOnly)&&!tlLocked(L))||'No audio',
   inside:()=>tlCutTargets().length>0||(!layers.length?'No layers':tlUnder().length?'No clip selected or under the pointer':'Playhead is outside'), // tledit.js
@@ -46,8 +46,8 @@ var NEEDS={
   edge:dir=>tlEdge(+dir)!=null||'No clip edge there',
   notFirst:()=>T>0||'Already there',
   setRange:k=>(k==='end'?Math.max(comp.rs,T)!==comp.re:Math.min(T,comp.re)!==comp.rs)||'Already there',
-  reset:p=>(p==='anchor'?!c3IsCam(sel)&&(!ndNear(sel.ax,(boxOf(sel)[0]+boxOf(sel)[2])/2)||!ndNear(sel.ay,(boxOf(sel)[1]+boxOf(sel)[3])/2)||!!sel.d3&&!ndNear(sel.az||0,0)):!c3IsReset(sel,p))||'Already reset',
-  unkeyed:g=>!c3All(sel,g).length?'Not for a camera':c3All(sel,g).some(x=>!keyAt(sel,x,T))||'Already keyed here',
+  reset:p=>fwAll(sel).some(L=>{if(p!=='anchor')return !c3IsReset(L,p);if(c3IsCam(L)||L.audioOnly)return false;const b=boxOf(L);return !ndNear(L.ax,(b[0]+b[2])/2)||!ndNear(L.ay,(b[1]+b[3])/2)||!!L.d3&&!ndNear(L.az||0,0)})||'Already reset',
+  unkeyed:g=>!c3All(sel,g).length?'Not for a camera':fwAll(sel).some(L=>c3All(L,g).some(x=>!keyAt(L,x,T)))||'Already keyed here',
   keyed:g=>!ndPick().length?ndNoLayer():ndPick().some(L=>g?c3All(L,g).some(x=>animated(L,x)):L.keys)||'No keyframes',
   // 3D layers and cameras (space3d.js)
   threeD:()=>ndPick().some(L=>c3Can(L)&&!tlLocked(L))||(ndPick().some(c3Can)?'Track is locked':'Not for this layer'),
@@ -72,7 +72,7 @@ var NEEDS={
   effect:()=>kmFxSel().length>0||'No effect selected',
   effectNotText:()=>kmFxSel().some(e=>!EFFECTS[e.effect].fixed)||'No effect selected',
   effectNamed:()=>!!(ndActive()&&P.selected&&InlineName.can('fx',P.selected)&&findFx(P.selected))||'No effect selected',
-  effects:()=>!ndActive()?ndNoLayer():(sel.effects||[]).some(e=>!vcFixed(e))||'No effects',
+  effects:()=>!ndActive()?ndNoLayer():fwAll(sel).some(L=>(L.effects||[]).some(e=>!vcFixed(e)))||'No effects',
   time:to=>T!==(to==='start'?comp.rs:comp.re)||'Already there',
   timeline:()=>ndShown('timelineHost')||'Timeline is not open',
   media:()=>ndShown('mediaHost')||'Media is not open',
@@ -175,6 +175,18 @@ var CMD_NEEDS={
   'nodes.fold':'nodeNot:frame,reroute','nodes.hide_unused':'nodeNot:frame,reroute,out','nodes.swap':'nodeNot:in,out,inputs,frame,reroute',
   'nodes.copy':'nodeNot:out','nodes.cut':'nodeNot:out','nodes.paste':'graph nodesCopied',
 };
+// Several layers selected (Magnus 2026-12-23, the rule is in follow.js): what a command does to the active layer it does to all of them.
+// Every command that needs the active layer says here that it does ('all'), or why it is for that one layer. build.py stops when a
+// line is missing, and tests/wselall.js runs the commands with three layers selected.
+var CMD_ACTIVE={
+  'edit.deselect':'the selection itself','layer.rename':'all','layer.label_colour':'all','layer.replace_source':'all','layer.open_comp':'one comp is open at a time',
+  'layer.reset_position':'all','layer.reset_rotation':'all','layer.reset_scale':'all','layer.center_anchor':'all','layer.remove_all_effects':'all',
+  'effect_name.rename':'all','key.position':'all','key.scale':'all','key.rotation':'all','key.opacity':'all','track.colour':'all','track.rename':'a track, not a layer: names are told apart',
+  'mask.new':'all','mask.gradient':'all','mask.layer':'all','mask.link':'all','mask.brush':'drawing','mask.follow':'the mask that is open',
+  'shape.trim':'the shapes picked inside the layer','shape.repeat':'the shapes picked inside the layer','shape.offset':'the shapes picked inside the layer','shape.to_path':'the shapes picked inside the layer','shape.close':'the shapes picked inside the layer','shape.reverse':'the shapes picked inside the layer',
+  'text.edit':'typing','text.load_font':'all','text.animate_':'all','paint.new_drawing':'all','paint.duplicate_drawing':'all',
+};
+const ND_ONE=['active','picture','text','paint','reset','unkeyed','effects','effectNamed','compLayer','maskable','maskOn','shape']; // the needs that look at the active layer
 // the line for an id: its own, else the longest prefix ('guide._' = every id under guide.)
 function kmNeedOf(id){if(Object.hasOwn(CMD_NEEDS,id))return CMD_NEEDS[id];let best=null,n=0;
   for(const k in CMD_NEEDS){if(!k.endsWith('_'))continue;const p=k.endsWith('._')?k.slice(0,-1):k;if(id.startsWith(p)&&p.length>n){best=CMD_NEEDS[k];n=p.length}}return best}

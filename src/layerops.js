@@ -86,7 +86,7 @@ addEventListener('keydown',e=>{if(e.key!=='F2'||e.ctrlKey||e.altKey||e.shiftKey|
   {id:'layer.reset_position',name:'Reset position',kbd:'Alt G',aliases:['center','centre','reset','move'],run:reset(()=>({px:comp.w/2,py:comp.h/2}),'reset position')},
   {id:'layer.reset_rotation',name:'Reset rotation',kbd:'Alt R',aliases:['reset','rotate','angle'],run:reset(()=>({rot:0}),'reset rotation')},
   {id:'layer.reset_scale',name:'Reset scale',kbd:'Alt S',aliases:['reset','size','100%'],run:reset(()=>({sx:1,sy:1}),'reset scale')},
-  {id:'layer.center_anchor',name:'Centre anchor',aliases:['anchor','pivot','origin','center'],run:()=>{if(!sel)return;const from=snapT(sel),b=boxOf(sel);setAnchorKeep(sel,(b[0]+b[2])/2,(b[1]+b[3])/2);stepPush({L:sel,from,to:snapT(sel),label:'centre anchor'});updateProps();dirty=true}},
+  {id:'layer.center_anchor',name:'Centre anchor',aliases:['anchor','pivot','origin','center'],run:()=>{if(sel)fwEach(sel,'centre anchor',()=>{if(c3IsCam(sel)||sel.audioOnly)return;const from=snapT(sel),b=boxOf(sel);setAnchorKeep(sel,(b[0]+b[2])/2,(b[1]+b[3])/2);stepPush({L:sel,from,to:snapT(sel),label:'centre anchor'});updateProps();dirty=true})}},
   ...['position','scale','rotation','opacity'].map(g=>({id:'key.'+g,name:'Keyframe '+KLABEL[g],kbd:'I',aliases:['key','keyframe','insert','animate',g],run:()=>sel&&keyGroup(sel,g,true)})),
   {id:'time.play',name:'Play / stop',kbd:'Space',aliases:['play','stop','pause','preview'],run:()=>play(!playing)},
   {id:'layer.solo_viewer',name:'Solo: also in the viewer',aliases:['solo','viewer','canvas','isolate'],checked:()=>tlSoloView,run:()=>tlSoloViewToggle()},

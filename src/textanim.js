@@ -138,8 +138,8 @@ function txaDrop(e,id){pChange('remove value',()=>{e.values.on=e.values.on.filte
 // from search: the value goes on the picked animator, else on a new one
 function txaCommand(id){if(!sel||sel.kind!=='Text'){toast('Select a text layer first');return}
   if(id.startsWith(TXA_AX)&&!txaChoices(sel).some(x=>x.id===id)){toast('This font has no '+id.slice(3)+' axis');return}
-  let e=findFx(P.selected);if(!e||e.effect!=='text_animator'||txaHas(e,id)){e=newInstance('text_animator');pChange('add Text Animator',()=>{sel.effects.push(e);P.selected=e.uid;sel.fxExp=e.uid},true)}
-  txaAdd(e,id)}
+  AppHistory.group('animate text',()=>{let e=findFx(P.selected);if(!e||e.effect!=='text_animator'||txaHas(e,id)){e=newInstance('text_animator');pChange('add Text Animator',()=>{sel.effects.push(e);P.selected=e.uid;sel.fxExp=e.uid},true)}
+    txaAdd(e,id)})}
 function txaAddDrop(e){requestAnimationFrame(()=>{const b=document.querySelector('#props .fx[data-uid="'+e.uid+'"] .txadd');if(!b)return;const r=b.getBoundingClientRect();
   txDrop(r.left,r.bottom+4,r.width,txaChoices(sel).filter(x=>!txaHas(findFx(e.uid)||e,x.id)).map(x=>({label:x.n,run:()=>txaAdd(findFx(e.uid),x.id)})),{label:'Search values'})})}
 function txaBody(e,box){const ps=txaParams(e),row=p=>{const r=paramRow(e,p);if(p.off)r.classList.add('txoff');return r};

@@ -5,7 +5,7 @@ const VC_MODS={trim:'Trim path',repeat:'Repeater',offset:'Offset path'},VC_BYSTE
 const vcIcon=e=>cmdIcon({path:'tool.pen',gradient:'mask.gradient',brush:'paint.brush',layer:'mask.layer'}[e.values.sh_form]||'tool.'+e.values.sh_form);
 var fxIcon=e=>e.effect==='vshape'?vcIcon(e):cmdIcon('effect.'+e.effect);
 // one undo step on a host; the timeline and the panel follow
-function vcEdit(H,label,fn){if(!H)return;const from=stateOf(H);fn();pushUndo(H,from,stateOf(H),label);panelBuild();dirty=true;tlRender(true)}
+function vcEdit(H,label,fn,one){if(!H)return;const from=stateOf(H);fn();pushUndo(H,from,stateOf(H),label,one);panelBuild();dirty=true;tlRender(true)}
 const vcSet=(H,e)=>{const u=vcPicked(H);return u.includes(e.uid)?vcShapes(H).filter(x=>u.includes(x.uid)):[e]}; // the shapes an edit of e reaches
 const vcKg=(H,e,pid)=>{const g=(H.mask?'msk.'+H.uid+'.':'')+'fx.'+e.uid+'.'+pid;fxKReg('fx.'+e.uid+'.'+pid,lbl('param.'+pid));fxKReg(g,lbl('param.'+pid));return g};
 function vcCtx(H,e,p){const label=lbl('param.'+p.id),id=p.id;let from=null;

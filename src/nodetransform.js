@@ -79,8 +79,9 @@ LABELS['effect.transform']='Transform';
 EFFECTS.transform={version:1,category:'utility',kind:'transform',main:null,noShell:true,aliases:NG_ALIASES.transform,params:ngXfParams(),body:ngXfBody};
 FX_GROW.transform=(v,e,had=[0,0],later,spread)=>ngGrow(ngXfGraph(e),e,had,later,spread);
 RENDERERS.transform=(inT,e,w,h,k,res)=>{FXR.rect=FXR.layer;const out=ngWalk(e,ngXfGraph(e),inT,w,h,res,FXR.tag||'',FXR.root).ev('xf')||inT;FXR.rect=[0,0,1,1];FXR.past=true;return out};
-function ngXfBody(e,box){const n={get values(){return e.values},vin:{},get links(){return e.links},set links(v){e.links=v}},g={id:''},at=pid=>'fx.'+e.uid+'.'+pid;
+function ngXfBody(e,box){const as=e=>({get values(){return e.values},vin:{},get links(){return e.links},set links(v){e.links=v}}),n=as(e),g={id:''},L=sel,at=pid=>'fx.'+e.uid+'.'+pid;
   for(const row in NG_XF){const xf=ngXfRow(e,n,g,row,(label,fn)=>pChange(label,fn,true)),label=lbl('param.'+row);
-    const ctxs=xf.fields.map(x=>{const name=lbl('param.'+x.p.id).toLowerCase();fxKReg(at(x.pid),lbl('param.'+x.pid));
-      return {p:x.p,label:name,ng:{u:sel.uid,k:at(x.pid)},get:x.get,base:x.base,set:v=>{x.set(v);panelRefresh()},begin:pBegin,commit:()=>pCommit(name),change:v=>pChange(name,()=>x.set(v)),reset:()=>pChange('reset '+name,()=>x.set(x.base()))}});
+    const peer=i=>o=>{const t=fwTwin(L.effects,e,o),x=t&&ngXfRow(t,as(t),g,row,(l,f)=>f()).fields[i];return x&&{inst:t,p:x.p,get:x.get,set:x.set,base:x.base}}; // the same field on another selected layer
+    const ctxs=xf.fields.map((x,i)=>{const name=lbl('param.'+x.p.id).toLowerCase();fxKReg(at(x.pid),lbl('param.'+x.pid));
+      return {p:x.p,label:name,peer:peer(i),ng:{u:sel.uid,k:at(x.pid)},get:x.get,base:x.base,set:v=>{x.set(v);panelRefresh()},begin:pBegin,commit:()=>pCommit(name),change:v=>pChange(name,()=>x.set(v)),reset:()=>pChange('reset '+name,()=>x.set(x.base()))}});
     box.append(makeRow(label,'',ctxs,ctxs.length>1?{kgs:xf.fields.map(x=>at(x.pid)),link:xf.link}:{kg:at(xf.fields[0].pid)}))}}

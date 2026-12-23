@@ -57,16 +57,18 @@ function pdWhere(L,erase){const ks=pdMarks(L),cur=pdAt(L),ids=pdIds(L,cur);
 function pdPlace(L,w,ids){const v=pdOf(L).values,g=pdKey(L);if(w.id){v.drawings={...v.drawings,[w.id]:ids};if(w.mark){v.drawing=w.id;setKey(L,g,T)}return}
   if(!pdMarks(L).length&&L.in<T)setKey(L,g,L.in); // what was there so far starts with the clip
   let n=1;while(v.drawings['@'+n])n++;v.drawings={...v.drawings,['@'+n]:ids};v.drawing='@'+n;setKey(L,g,T)}
-function pdStep(L,label,fn){const from=stateOf(L);fn();stepPush({L,from,to:stateOf(L),label});evalAll();if(typeof tlRender==='function')tlRender(true)}
+function pdStep(L,label,fn){const from=stateOf(L);fn();stepPush({L,from,to:stateOf(L),label,one:'a drawing'});evalAll();if(typeof tlRender==='function')tlRender(true)}
 
 // ---------- drawings from search and from the right-click menu on a mark ----------
 // the drawing Duplicate copies: a selected mark, else the one that shows
 function pdPicked(L){for(const k of tlKsel){const [u,g,f]=k.split('~');if(u===L.uid&&g===pdKey(L)){const m=pdMarks(L).find(q=>q.f===+f);if(m)return m.v.v}}return pdAt(L)}
 const pdCanAdd=()=>pdIs(sel)&&!tlLocked(sel)&&NEEDS.drawingHere()===true;
+// a drawing at the playhead on every selected paint layer; ids(L) = the strokes it starts with
+const pdDrawEach=(label,ids)=>fwEach(sel,label,L=>{if(!pdCanAdd())return;const from=ids(L);pdStep(L,label,()=>pdPlace(L,{id:null},from))});
 let pdOnion=(()=>{try{return localStorage.getItem('create.proto.onion')==='1'}catch(e){return false}})();
 COMMANDS.push(
-  {id:'paint.new_drawing',name:'New drawing',aliases:['paint','frame','cel','blank','empty','brush'],run:()=>pdCanAdd()&&pdStep(sel,'new drawing',()=>pdPlace(sel,{id:null},[]))},
-  {id:'paint.duplicate_drawing',name:'Duplicate drawing to playhead',aliases:['copy','paint','frame','cel','brush'],run:()=>{if(!pdCanAdd())return;const ids=pdIds(sel,pdPicked(sel));pdStep(sel,'duplicate drawing',()=>pdPlace(sel,{id:null},[...ids]))}},
+  {id:'paint.new_drawing',name:'New drawing',aliases:['paint','frame','cel','blank','empty','brush'],run:()=>pdDrawEach('new drawing',()=>[])},
+  {id:'paint.duplicate_drawing',name:'Duplicate drawing to playhead',aliases:['copy','paint','frame','cel','brush'],run:()=>pdDrawEach('duplicate drawing',L=>[...pdIds(L,pdPicked(L))])},
   {id:'paint.onion',name:'Onion skin',aliases:['paint','ghost','previous','next','drawing','frames','light table'],checked:()=>pdOnion,run:()=>{if(!COMPS[compCur])return;pdOnion=!pdOnion;try{localStorage.setItem('create.proto.onion',pdOnion?'1':'0')}catch(e){}dirty=true}});
 tlHost.addEventListener('contextmenu',e=>{const m=e.target.closest('.tl-key.drw'),L=m&&lyByUid(m.closest('.tl-bar').dataset.uid);if(!L)return;e.preventDefault();e.stopPropagation();if(tlLocked(L))return;
   if(sel!==L)selOnly(L);const id=kid(L,pdKey(L),+m.dataset.f);if(!tlKsel.has(id))tlKsel=new Set([id]);tlRender(true);

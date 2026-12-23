@@ -22,6 +22,18 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Ctrl+Z in a text field undoes the typing there. A search field gets `data-app-undo`, which passes the key on to the app.
 - Test: `tests/wundo.js` (`mix`, `comps`, `nodes`, `text`, `media`). Add the new action to it.
 
+## Several layers selected: the same on all of them (src/follow.js, rule for every agent, Magnus 2026-12-23)
+- What is done to one selected layer happens to every selected layer: timeline, viewer and Properties, live while dragging, one undo step. A layer that is not selected, or whose track is locked, is never touched. Pressing a layer outside the selection works on that one.
+- Dragging changes every layer by the same amount; typing, a list or a colour gives all the same value; Backspace gives each its own default. A value of an effect reaches the layers that have the same effect (`fwTwin`).
+- A new value built with `valueFields` / `makeRow`, and a change recorded with `pushUndo`, `pChange` or `stepPush` on the active layer, get this by themselves. Something worked out per layer: `fwEach(L, label, fn)`. Keyframes: `keyEach`. `pushMulti` names its layers itself: start from `fwAll(L)`.
+- Something that really is for one layer (typing text, drawing, single points) gives its reason as `one` to `pushUndo` / `stepPush`.
+- A command that needs the active layer has a line in `CMD_ACTIVE` (src/cmdneeds.js): `'all'`, or why it is for one. The build stops without it.
+- Test: `tests/wselall.js` (`0/3`, `1/3`, `2/3` side by side). It runs every layer command with three of four layers selected. Add new drags and fields to it.
+
+## A clip edge being dragged: the ghost is what it becomes (src/tltools.js, Magnus 2026-12-23)
+- Trim, Ripple, Rolling, Slide and Slip: the clips and the viewer stand still until the release. The dashed ghost shows each clip as it will be, and the part that goes is dark (`.tl-lost`). One way in: `tlToolDrag`.
+- MOVING a clip is the other way round: the clip follows the pointer and the ghost stays where it was. Do not change that.
+
 ## Open comps are tabs (src/comptabs.js, Magnus 2026-12-22)
 - The top bar is one line: the app icon (its menu holds File and Edit), the open comps, and the layouts at the far right. A tab is only a view: closing it never removes the comp, and tabs are not undo steps.
 - `compCur` is -1 when every tab is closed, also when `COMPS` is not empty. "Is a comp open?" is `COMPS[compCur]`, never `COMPS.length`.

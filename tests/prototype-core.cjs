@@ -40,6 +40,9 @@ function editor(saved, graphs = []) {
   const run = code => vm.runInContext(code, context);
   run(scripts.find(script=>script.startsWith('// ---------- ONE undo history')));
   context.undo=context.AppHistory.done;context.redo=context.AppHistory.undone;
+  context.c3IsCam=()=>false;
+  run(section('var fwSes=null','// the same effect on another layer'));
+  run(section('function fwTo(','// what belongs to the one layer'));
   run(section('function stepPush(','function stepRun('));
   run(section('const BLENDS=[','// blendOver:'));
   run(section('const LABELS={','const baseOf='));

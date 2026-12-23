@@ -134,12 +134,14 @@ body.tl-scrub,body.tl-scrub *{cursor:var(--cur-ew-resize,ew-resize)!important}
 .tl-bar.ruled .tl-bn{opacity:0}
 .tl-tracks:not([data-tool=select]) .tl-trim{pointer-events:none}
 .tl-tools,.tl-lead{--tl-btn:var(--p-z-24);--tl-btn-icon:var(--icon)}
-.tl-was{position:fixed;display:none;box-sizing:border-box;pointer-events:none;z-index:40}
+/* the part a clip loses in a trim that is not released yet */
+.tl-lost{position:fixed;display:none;box-sizing:border-box;background:var(--tl-lost);pointer-events:none;z-index:40}
+.tl-bar.becomes .tl-bn{opacity:0}
 .tl-landline{position:fixed;display:none;width:0;border-left:var(--hairline) dashed var(--text);opacity:var(--tl-land-opacity);pointer-events:none;z-index:40}
 .tl-snapline{position:fixed;display:none;width:var(--hairline);background:var(--accent);pointer-events:none;z-index:41}
-.tl-ghost{position:fixed;display:none;align-items:center;padding:0 var(--space-2);overflow:hidden;white-space:nowrap;font-size:var(--text-sm);color:var(--text);pointer-events:none;z-index:41}
-/* ONE ghost look for every ghost frame in the timeline (Magnus): media drop, clip move/duplicate, trim outline */
-.tl-ghost,.tl-was{background:var(--ghost-fill);border:var(--hairline) dashed var(--ghost-line)}
+.tl-ghost{position:fixed;display:none;align-items:center;box-sizing:border-box;padding:0 var(--space-2);overflow:hidden;white-space:nowrap;font-size:var(--text-sm);color:var(--text);pointer-events:none;z-index:41}
+/* ONE ghost look for every ghost frame in the timeline (Magnus): media drop, clip move/duplicate, what a trim becomes */
+.tl-ghost{background:var(--ghost-fill);border:var(--hairline) dashed var(--ghost-line)}
 .tl-name.tc,.tl-row.tc{background:color-mix(in srgb,var(--tc) var(--track-color-fill),var(--surface))}
 .tl-name.tc.on{background:color-mix(in srgb,var(--tc) var(--track-color-fill),var(--surface-raised))}
 /* viewer header: comp name + view buttons (Magnus) */
