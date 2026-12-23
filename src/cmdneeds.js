@@ -17,7 +17,7 @@ var ndShown=id=>{const h=document.getElementById(id);return !!h&&h.isConnected&&
 var ndMedia=()=>window.CreateMedia&&CreateMedia.selected?tlMediaItems(CreateMedia.selected()):[];
 var ndNear=(a,b)=>Math.abs(a-b)<1e-6;
 // each need: (arg) => true, or the reason
-var ndPicks=l=>selSet.size!==l.length||l.some(L=>!isSel(L)); // selecting just these changes something
+var ndPicks=l=>tlKsel.size>0||selSet.size!==l.length||l.some(L=>!isSel(L)); // selecting just these changes something
 var NEEDS={
   always:()=>true,
   comp:()=>!!COMPS[compCur]||'No comp',
