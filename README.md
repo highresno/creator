@@ -383,8 +383,8 @@ All of it sits on the node, is drawn by the shell and never changes the result (
 - The free 3D view (`c3FreeNow()`) is a way of looking: not saved, never an undo step. It shows only 3D layers and cameras. What belongs to the flat picture (guides, rulers, drawing tools) is off there: need `flatView` in cmdneeds.js.
 - Moving: `c3Begin` / `c3Op`. X, Y, Z are the comp's axes; an axis that points straight at you is dragged up and to the right.
 - Paint on a 3D layer (brush) makes a 3D paint layer in the same plane, with the layer as parent. `c3Warp` puts a flat canvas over the viewer in perspective (onion skin).
-- A mask that follows a 3D layer lies in its plane (`c3On(M)`, `vcW(M)`); its picture is made flat, with `vcFlat`.
-- Not in it: a layer used as an input in Nodes or as a mask source, and a mask that follows another layer than the 3D one it cuts, are placed by their flat Transform.
+- A mask that follows a 3D layer lies in its plane (`c3On(M)`, `vcW(M)`). On the layer it follows its picture is made flat, with `vcFlat`.
+- One layer seen on another (a layer input in Nodes, a layer as a mask source, a mask on another layer than the one it follows): `c3Rel(A,B)` gives A's px on B's, in perspective through the camera, or null when neither is 3D. Draw with `ng_layer` + `ngOnto(m)`, which takes 6 or 9 numbers. A mask from another plane is drawn flat first and laid on (`mskPlane`).
 - Keys (approved): Num 0, Shift+middle drag, Ctrl+Alt+Num 0, Z during G, R and S. Commands: `layer.new_camera`, `layer.three_d`, `view.free_3d`, `view.camera_here`.
 
 ## Markers (src/markers.js)

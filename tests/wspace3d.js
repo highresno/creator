@@ -1,5 +1,5 @@
 // 3D layers and cameras (src/space3d.js), with a real mouse, real keys and real pixels.
-// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|adjust|paint|mask|vector|ui] (none = all). SHOT=dir also saves pictures.
+// Usage: node wspace3d.js [layer|depth|camera|move|free|keys|dof|nest|adjust|paint|mask|onto|vector|ui] (none = all). SHOT=dir also saves pictures.
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));const SHOT=process.env.SHOT;
 const T={};
 async function start(tag){const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),cx=await b.newContext({viewport:{width:1500,height:900},deviceScaleFactor:SHOT?2:1}),pg=await cx.newPage();pg.setDefaultTimeout(4000);
@@ -199,6 +199,41 @@ T.mask=async()=>{const t=await start('mask'),{ok,run,px,near,at,move,key,pg,shot
   const paint=async(a,b)=>{const e=(await px([a]))[0];await run("ViewTools.set('brush')");await drag(a,b);await run("ViewTools.set('select')");const c=await px([a,[(a[0]+b[0])/2,(a[1]+b[1])/2]]);return [e,...c]},spot=(u,v)=>run(`const L=layers[0];return localToWorld(L,L.w*${u},L.h*${v})`);
   const A=await paint(await spot(.12,.2),await spot(.12,.8));ok('the brush adds to the mask under the pointer',!red(A[0])&&A.slice(1).every(red),A);
   await run("comp.masks=[];sel.effects=[newInstance('mask')];P.selected=sel.effects[0].uid;sel.pick=[P.selected];panelBuild();dirty=true");const E0=await spot(.7,.3),F0=await spot(.7,.7),N=await paint(E0,F0);ok('the first stroke makes the mask there',N.slice(1).every(red)&&!red((await px([await spot(.3,.5)]))[0]),N);
+  await t.b.close()};
+// one layer seen on another: as a mask source, as a layer input in Nodes, and a mask on another layer than the one it follows (c3Rel)
+T.onto=async()=>{const t=await start('onto'),{ok,run,px,shot}=t,red=c=>c[0]>200&&c[1]<60,green=c=>c[1]>200&&c[0]<60;
+  const TILT="sel.ry=50;sel.rx=20;sel.rot=10;sel.pz=80;sel.px=430;",look=async(cs,is)=>{const m=[0,1].map(k=>cs.reduce((n,p)=>n+p[k],0)/cs.length),to=k=>cs.map(p=>[p[0]+(m[0]-p[0])*k,p[1]+(m[1]-p[1])*k]),mid=cs.map((p,i)=>{const q=cs[(i+1)%4];return [(p[0]+q[0])/2,(p[1]+q[1])/2]}),edge=k=>mid.map(p=>[p[0]+(m[0]-p[0])*k,p[1]+(m[1]-p[1])*k]);
+    await run("selOnly(null);P.selected=null;evalAll()");const inn=await px([m,...to(.07),...edge(.05)]),out=await px([...to(-.07),...edge(-.05)]);return {good:inn.every(is)&&!out.some(is),inn,out}};
+  const TWO=(base,o,bd='')=>`layers.length=0;comp.masks=[];${solid('base','#ff0000',1000,500,base)}${solid('o','#00ff00',240,180,o)}window.B=layers.find(L=>L.name==='base');window.O=layers.find(L=>L.name==='o');O.muted=true;`;
+  const cut="const e=newInstance('mask');B.effects=[e];selOnly(B);P.selected=e.uid;",asSource=cut+"mskSource('layer','x');const M=mskOf(B.effects[0]);M.effects[0].values.sh_layer=O.uid;";
+  const cornersO=()=>run("return cornersOf(O)");
+  // a 3D layer as the mask of a flat one
+  await run(TWO('',D3+TILT)+asSource);let l=await look(await cornersO(),red);ok('a 3D layer as mask source on a 2D layer',l.good,l);await shot('onto-source');
+  await run("O.ry=-35;O.pz=-60;dirty=true");l=await look(await cornersO(),red);ok('it follows when that layer turns',l.good,l);
+  // a flat layer as the mask of a 3D one, and both 3D at different angles
+  await run(TWO(D3+"sel.ry=35;sel.rx=-10;","sel.rot=15;")+asSource);l=await look(await cornersO(),red);ok('a 2D layer as mask source on a 3D layer',l.good,l);
+  await run(TWO(D3+"sel.ry=35;sel.rx=-10;",D3+TILT)+asSource);l=await look(await cornersO(),red);ok('both 3D',l.good,l);await shot('onto-both');
+  await run("c3NewCamera();sel.px=600;sel.py=200;sel.pz=-1200;sel.ry=-6;evalAll();dirty=true");l=await look(await cornersO(),red);ok('through another camera',l.good,l);
+  await run("layers.splice(layers.findIndex(c3IsCam),1);evalAll()");
+  // a drawn mask that follows O, used by the base; rect, and with feather on another plane
+  const follow=(src)=>cut+`const M=mskMake({parent:O.uid,name:'m'});const s=vcMakeShape(M,'rect',{sh_x:120,sh_y:90,sh_w:160,sh_h:100});M.effects=[s${src||''}];mskAdd(M);e.values.mask=M.uid;`,cornersM=()=>run("const M=mskAll().at(-1),e=M.effects[0],m=vcSM(M,e);return vcBase(e.values).p.map(q=>vcAp(m,q[0],q[1]))");
+  await run(TWO('',D3+TILT)+follow());l=await look(await cornersM(),red);ok('a mask that follows a 3D layer, on a 2D one',l.good,l);await shot('onto-mask');
+  await run(TWO(D3+"sel.ry=35;sel.rx=-10;",D3+TILT)+follow());l=await look(await cornersM(),red);ok('on another 3D layer',l.good,l);
+  await run(TWO(D3+"sel.ry=35;sel.rx=-10;","sel.rot=15;")+follow());l=await look(await cornersM(),red);ok('a mask that follows a 2D layer, on a 3D one',l.good,l);
+  await run("B.effects[0].values.mask_invert=true;dirty=true");l=await look(await cornersM(),c=>!red(c));ok('inverted: everything but that',l.good,l);
+  await run(TWO(D3+"sel.ry=35;","")+cut+"const M=mskMake({parent:null});const s=vcMakeShape(M,'rect',{sh_x:500,sh_y:250,sh_w:200,sh_h:120});M.effects=[s];mskAdd(M);e.values.mask=M.uid;");l=await look([[400,190],[600,190],[600,310],[400,310]],red);ok('a mask that follows nothing stays in the picture',l.good,l);
+  // subtract first = everything but the shape, also outside its canvas; a gradient fills the whole layer
+  await run(TWO('',D3+TILT)+follow()+"M.effects[0].values.sh_combine='subtract';");l=await look(await cornersM(),c=>!red(c));ok('subtract alone leaves the rest',l.good&&(await px([[20,20],[980,480],[20,480]])).every(red),l);
+  await run(TWO('',D3+"sel.ry=50;")+cut+"const M=mskMake({parent:O.uid});const s=vcMakeShape(M,'gradient',{sh_x:120,sh_y:90,sh_w:240,sh_h:180});M.effects=[s];mskAdd(M);e.values.mask=M.uid;");await run("selOnly(null);evalAll()");
+  const g=await run("const M=mskAll().at(-1),s=M.effects[0].values,b=vcGeo(M).list[0].box,m=vcW(M),X=x=>(b[0]+b[2])/2+(b[2]-b[0])*x/100,Y=y=>(b[1]+b[3])/2+(b[3]-b[1])*y/100,a=[X(s.sh_gx0),Y(s.sh_gy0)],c=[X(s.sh_gx1),Y(s.sh_gy1)],at=k=>vcAp(m,a[0]+(c[0]-a[0])*k,a[1]+(c[1]-a[1])*k);return [at(-.3),at(.1),at(.5),at(.9),at(1.4)]"),G=(await px(g)).map(c=>c[0]);
+  await shot('onto-gradient');ok('a gradient lies in the plane it follows',G[0]>245&&G[1]>G[2]&&G[2]>G[3]&&G[4]<50&&G[2]>60&&G[2]<220,[g,G]);
+  // a layer input in Nodes
+  await run(TWO('',D3+TILT)+"selOnly(B);ngNewOnLayers();const g=ngTarget().g,i=ngNewInput(g,{name:'Layer',type:'layer',p:{},def:O.uid,mode:'comp'}),o=g.nodes.find(n=>n.type==='out');o.inp.in=ngInputsNode(g).id+':'+i.id;ngDraw(true);");
+  l=await look(await cornersO(),green);ok('a 3D layer as an input in Nodes',l.good,l);await shot('onto-nodes');
+  await run("c3Set(B,true);B.ry=30;evalAll();dirty=true");l=await look(await cornersO(),green);ok('on a 3D layer too',l.good,l);
+  await run("O.ry=10;evalAll();dirty=true");l=await look(await cornersO(),green);ok('and when it turns',l.good,l);
+  // flat layers: the same picture as without any of this
+  await run(TWO('',"sel.rot=15;")+asSource);l=await look(await cornersO(),red);ok('two 2D layers as before',l.good,l);
   await t.b.close()};
 // Vector layers and blend modes in space (vectortool.js: vcW is a view in perspective on a 3D layer)
 T.vector=async()=>{const t=await start('vector'),{ok,ev,run,pic,diff,near,px,shot,labels,at,move,key,pg}=t;

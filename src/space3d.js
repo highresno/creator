@@ -64,6 +64,15 @@ function c3Proj(v,P){const q=c3Cam(v,P),w=Math.max(q[2]/v.D,C3_NEAR);return [com
 function c3H(L,z=0,v=c3View()){const m=c3World(L),r=v.R,out=[];
   for(const [d,at] of [[m.slice(0,3),0],[m.slice(3,6),0],[c3Pt(m,[0,0,z]),1]]){const q=at?c3Cam(v,d):[c3Dot(r,d),c3Dot(r.slice(3,6),d),c3Dot(r.slice(6,9),d)],w=q[2]/v.D;out.push(comp.w/2*w+q[0],comp.h/2*w+q[1],w)}
   return out}
+// how one layer lies on another in the picture: layer A's px -> layer B's px, through the camera (never the free view), when one of
+// them stands in space. null without 3D: then their flat matrices do. 9 numbers in columns as c3H; the third number of the
+// answer is <= 0 where one of them is behind the view, and all are 0 for a layer seen edge on
+const c3M9=m=>m.length===9?m:[m[0],m[1],0,m[2],m[3],0,m[4],m[5],1];
+const c3Mul9=(...ms)=>ms.map(c3M9).reduce((m,n)=>[0,1,2].flatMap(c=>[0,1,2].map(r=>m[r]*n[c*3]+m[3+r]*n[c*3+1]+m[6+r]*n[c*3+2])));
+function c3Rel(A,B){if(!c3On(A)&&!c3On(B))return null;const v=c3Lens(),at=X=>c3On(X)?c3H(X,0,v):c3M9(ngWorldM(X)),q=c3Inv3(at(B));if(!q)return Array(9).fill(0);
+  const m=c3Mul9(q,at(A)),k=Math.max(...m.map(Math.abs))||1;return m.map(x=>x/k)}
+// what a picture made from another layer depends on: where the two lie
+const c3RelSig=(A,B)=>(c3Rel(A,B)||lyMul(lyInv(ngWorldM(B)),ngWorldM(A))).map(x=>+x.toPrecision(7));
 function c3To(L,u,v,z=0){const p=c3Proj(c3View(),c3Pt(c3World(L),[u,v,z]));return [p[0],p[1]]} // localToWorld of a 3D layer
 const c3Anc=L=>c3On(L)?c3Proj(c3View(),c3Anchor(L)).slice(0,2):localToWorld(L,L.ax,L.ay); // the anchor in the picture
 // the layer px under a point of the picture; w <= 0 = that part is behind the view
