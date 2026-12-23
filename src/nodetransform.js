@@ -13,12 +13,12 @@ var NG_XF_IDS=[['opacity','op','opacity',100],['anchor_x','ax','anchor',1],['anc
 var ngXfParams=()=>NG_XF_IDS.map(([id,,row,k])=>{const d=NG_XF[row].find(d=>d[0]===id)||NG_XF[row][1],p=xfParam({w:comp.w,h:comp.h},d);
   return {...p,id,row,one:true,default:k,...(k===1?{default:0}:{})}});
 // the node's values under the names a layer has, so the fields of Properties read and write them. A linked value stays
-function ngXfView(e,n,g){const o={};
+function ngXfView(e,n,g,link){const o={};
   for(const [id,f,,k] of NG_XF_IDS)Object.defineProperty(o,f,{get:()=>ngVal(e,n,id,g)/k,set:v=>{if(!n.vin[id])n.values[id]=+(v*k).toFixed(4)}});
-  for(const [row,[key]] of Object.entries(XF_LINK))Object.defineProperty(o,key,{get:()=>n.links?.[row]??key==='slink',set:v=>ngEdit((v?'link ':'unlink ')+row,()=>{n.links={...n.links,[row]:v}})});
+  for(const [row,[key]] of Object.entries(XF_LINK))Object.defineProperty(o,key,{get:()=>n.links?.[row]??key==='slink',set:v=>(link||ngEdit)((v?'link ':'unlink ')+row,()=>{n.links={...n.links,[row]:v}})});
   o.ng=true;return o}
 // one row of the node: [{param, field}]. link = the button between the two
-function ngXfRow(e,n,g,row){const view=ngXfView(e,n,g),ids=NG_XF_IDS.filter(x=>x[2]===row).map(x=>x[0]),ps=ngXfParams();
+function ngXfRow(e,n,g,row,link){const view=ngXfView(e,n,g,link),ids=NG_XF_IDS.filter(x=>x[2]===row).map(x=>x[0]),ps=ngXfParams();
   return {view,link:XF_LINK[row]&&[...XF_LINK[row],view],
     fields:NG_XF[row].map((d,i)=>{const id=ids[i]||ids[0],p=ps.find(p=>p.id===id);
       return {pid:id,p:ids.length===NG_XF[row].length?p:{...xfParam({w:0,h:0},d),default:0},get:()=>d[5](view),set:v=>d[6](view,v),base:()=>ids.length===NG_XF[row].length?p.default:0}})}}
@@ -49,14 +49,16 @@ var ngMoved=(g,n)=>[...ngUp(g,n)].some(x=>x.type==='transform'&&!kmNgBypass(g,x)
 function ngSeenPast(L){if(S.outside)return [L.w,L.h];
   const M=lyInv(ngWorldM(L)),q=[[0,0],[comp.w,0],[0,comp.h],[comp.w,comp.h]].map(p=>lyApply(M,...p)),step=v=>Math.max(0,Math.ceil(v/64)*64);
   return [0,1].map(i=>{const v=q.map(p=>p[i]),s=i?L.h:L.w;return step(Math.max(-Math.min(...v),Math.max(...v)-s))})}
-FX_GROW.effect_nodes=(v,e,had=[0,0])=>{
-  const g=ngExpanded(ngOf(e),true),L=FXR.host,out=g?.nodes.find(n=>n.type==='out');if(!out)return [0,0];
+FX_GROW.effect_nodes=(v,e,had=[0,0])=>ngGrow(ngExpanded(ngOf(e),true),e,had);
+// later = another Transform comes after this graph, spread = what blurs after it add
+function ngGrow(g,e,had,later=false,spread=[0,0]){
+  const L=FXR.host,out=g?.nodes.find(n=>n.type==='out');if(!out)return [0,0];
   const need=[...had],busy=new Set();let seen=null;
   const reach=(ref,again,blurs)=>{ // the picture at ref: how far it goes past the layer. again = a Transform comes later
     const n=ngRefNode(g,ref);if(!n||busy.has(n))return had;busy.add(n);
     const off=kmNgBypass(g,n),move=!off&&n.type==='transform';let add=[0,0];
     const vals={};if(!off&&(move||FX_GROW[n.type]))for(const p of nodeParams(n)){const top=p.type==='number'&&!p.one&&ngImgLink(g,n,p.id)&&ngPicNum(e,g,n.vin[p.id],'range');vals[p.id]=top?ngConv(top[1],p):ngVal(e,n,p.id,g)}
-    if(!off&&!move&&FX_GROW[n.type]){if('edges' in vals&&ngMoved(g,n))vals.edges='transparent';add=FX_GROW[n.type](vals)}
+    if(!off&&!move&&FX_GROW[n.type]){if('edges' in vals&&(FXR.moved||ngMoved(g,n)))vals.edges='transparent';add=FX_GROW[n.type](vals)}
     const from=ngRefs(n).map(r=>reach(r,again||move,blurs.map((b,i)=>b+add[i])));
     let far=[0,1].map(i=>Math.max(0,...from.map(f=>f[i]))+add[i]);
     if(ngIsIo(n))far=[...had];
@@ -64,5 +66,18 @@ FX_GROW.effect_nodes=(v,e,had=[0,0])=>{
       far=[Math.abs(m[0])*hx+Math.abs(m[2])*hy+Math.abs(m[4]),Math.abs(m[1])*hx+Math.abs(m[3])*hy+Math.abs(m[5])].map((x,i)=>Math.min(most[i],Math.max(0,x-s[i]/2)))}
     for(const i of [0,1])need[i]=Math.max(need[i],far[i]);
     busy.delete(n);return far};
-  reach(g.view||out.id,false,[0,0]);
-  return need.map((x,i)=>x-had[i])};
+  reach(g.view||out.id,later,spread);
+  return need.map((x,i)=>x-had[i])}
+// ---------- Transform as an effect on a layer (Magnus 2026-12-22): the very same node, as a graph of its own ----------
+// Same values, same drawing, same rows, no Mix and no Blend mode. On an Adjustment layer the layer is the comp's frame, so it
+// moves, scales and fades everything below; the result shows inside the Adjustment layer's shape (lyAdjust).
+var ngXfGraph=e=>({id:'',inputs:[],nodes:[{id:'in',type:'in',values:{},inp:{},vin:{}},{id:'xf',type:'transform',values:e.values,inp:{in:'in'},vin:{}},{id:'out',type:'out',values:{},inp:{in:'xf'},vin:{}}]});
+LABELS['effect.transform']='Transform';
+EFFECTS.transform={version:1,category:'utility',kind:'transform',main:null,noShell:true,aliases:NG_ALIASES.transform,params:ngXfParams(),body:ngXfBody};
+FX_GROW.transform=(v,e,had=[0,0],later,spread)=>ngGrow(ngXfGraph(e),e,had,later,spread);
+RENDERERS.transform=(inT,e,w,h,k,res)=>{FXR.rect=FXR.layer;const out=ngWalk(e,ngXfGraph(e),inT,w,h,res,FXR.tag||'',FXR.root).ev('xf')||inT;FXR.rect=[0,0,1,1];FXR.past=true;return out};
+function ngXfBody(e,box){const n={get values(){return e.values},vin:{},get links(){return e.links},set links(v){e.links=v}},g={id:''},at=pid=>'fx.'+e.uid+'.'+pid;
+  for(const row in NG_XF){const xf=ngXfRow(e,n,g,row,(label,fn)=>pChange(label,fn,true)),label=lbl('param.'+row);
+    const ctxs=xf.fields.map(x=>{const name=lbl('param.'+x.p.id).toLowerCase();fxKReg(at(x.pid),lbl('param.'+x.pid));
+      return {p:x.p,label:name,ng:{u:sel.uid,k:at(x.pid)},get:x.get,base:x.base,set:v=>{x.set(v);panelRefresh()},begin:pBegin,commit:()=>pCommit(name),change:v=>pChange(name,()=>x.set(v)),reset:()=>pChange('reset '+name,()=>x.set(x.base()))}});
+    box.append(makeRow(label,'',ctxs,ctxs.length>1?{kgs:xf.fields.map(x=>at(x.pid)),link:xf.link}:{kg:at(xf.fields[0].pid)}))}}

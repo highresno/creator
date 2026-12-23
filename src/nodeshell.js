@@ -36,17 +36,18 @@ function ngBlockRow(b){
 // what a field on a node reads and writes. x = one field of a shared row (nodetransform.js)
 function ngValueCtx(t,g,n,q,x,field){
   const lr=n.vin[q.id],put=v=>{if(x)x.set(v);else n.values[q.id]=v};
-  const ctx={p:x?x.p:q,label:x?lbl('param.'+x.p.id):q.ngName||lbl('param.'+q.id),get:x?x.get:()=>ngVal(t.e,n,q.id,g)??q.default,base:x?x.base:()=>q.default,
+  const ctx={p:x?x.p:q,n:ngCtxN(n),label:x?lbl('param.'+x.p.id):q.ngName||lbl('param.'+q.id),get:lr?(x?x.get:()=>ngVal(t.e,n,q.id,g)??q.default):()=>ngRaw(x?x.get:()=>ngVal(null,n,q.id,g))??q.default,base:x?x.base:()=>q.default,
     set:v=>{if(lr)return;put(v);ngFieldsRefresh(field());dirty=true},begin:()=>{if(!ctx._f)ctx._f=JSON.stringify(g)},
     commit:()=>{if(ctx._f){ngRecord(g,ctx._f,ctx.label);ctx._f=null}ngDraw(true);panelBuild()},
     change:v=>{if(!lr)ngEdit(ctx.label,()=>put(v))},
     reset:()=>{if(!lr)ngEdit('reset '+ctx.label,()=>put(x?x.base():structuredClone(q.default)))}};
+  if(!lr&&ngById(g.id))ctx.ng=ngAddr(g,n,q.id); // drivers and expressions (nodedrive.js)
   return ctx}
 // ps = the params that share this row (mostly one). Returns the row, with row.ctx = its first field
 function ngValueRow(t,g,n,ps,T2,draft){
   const p=ps[0],linked=ps.every(q=>n.vin[q.id]),xf=p.row&&ngXfRow(t.e,n,g,p.row),params=nodeParams(n);let field=null;
   const ctxs=xf?xf.fields.map(x=>ngValueCtx(t,g,n,params.find(q=>q.id===x.pid),x,()=>field)):[ngValueCtx(t,g,n,p,null,()=>field)],ctx=ctxs[0];
-  const keyOf=q=>ngCanKey(q)&&!n.vin[q.id]&&!draft?ngKeyId(g,n,q.id):null,kgs=ps.map(keyOf),kg=kgs.find(Boolean)||null;
+  const keyOf=q=>canKey(q)&&!n.vin[q.id]&&!draft?ngKeyId(g,n,q.id):null,kgs=ps.map(keyOf),kg=kgs.find(Boolean)||null;
   ps.forEach((q,i)=>{if(kgs[i])KLABEL[kgs[i]]=q.ngName||lbl('param.'+q.id)});
   const n0=live.length,r=makeRow(xf?lbl('param.'+p.row):ctx.label,p.ngTip||'',ctxs,xf?{kgs:xf.fields.map(x=>kgs[ps.findIndex(q=>q.id===x.pid)]),link:xf.link}:kg?{kg}:{}),ups=live.splice(n0);
   field={wide:r.classList.contains('pwide'),ver:sel?sel.uid+':'+sel.srcVer:'',update:()=>ups.forEach(f=>f())};ngFields.push(field);
@@ -59,9 +60,14 @@ function ngValueRow(t,g,n,ps,T2,draft){
   if(T2.off?.(n).includes(p.id))r.classList.add('ng-off');
   if(xf&&!linked)xf.fields.forEach((x,i)=>{if(n.vin[x.pid]){const c=r.querySelectorAll('.nf')[i];r.classList.add('ng-x');c.inert=true;c.classList.add('ng-locked')}});
   ps.forEach((q,i)=>{const s=ngSock('v',q.id,'in val');if(ps.length>1){s.style.top=(ps.length>2?100*(i+1)/(ps.length+1):28+44*i)+'%';s.title=lbl('param.'+q.id)}r.append(s)});
-  const each=kgs.filter(Boolean),all=(label,fn)=>each.length>1?AppHistory.group(label,()=>each.forEach(fn)):each.forEach(fn);
-  r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,[...(kg?[{label:'Add keyframe',kbd:'I',disabled:each.every(k=>keyAt(null,k,T)),action:()=>all('keyframe',k=>keyGroup(null,k,true))},{label:'Delete keyframe',disabled:!each.some(k=>keyAt(null,k,T)),action:()=>all('delete keyframe',k=>keyGroup(null,k,false))},{label:'Clear keyframes',disabled:!each.some(k=>animated(null,k)),action:()=>all('clear keyframes',k=>clearKeys(null,k))},'sep']:[]),
-    ...ps.map(q=>{const of=ps.length>1?' '+lbl('param.'+q.id):'';return n.vin[q.id]?{label:'Unlink'+of,action:()=>ngEdit('unlink',()=>{delete n.vin[q.id]})}:{label:'Expose'+of,action:()=>ngEdit('expose',g2=>ngExpose(g2,n,q))}}),...(p.menu?['sep',...p.menu()]:[])])});
+  // the menu is the one every value has (paramMenu); the node adds Expose / Unlink. A row with several fields: each its own on
+  // the field, and on the name what goes for all of them
+  const wire=q=>{const of=ps.length>1?' '+lbl('param.'+q.id):'';return n.vin[q.id]?{label:'Unlink'+of,action:()=>ngEdit('unlink',()=>{delete n.vin[q.id]})}:{label:'Expose'+of,action:()=>ngEdit('expose',g2=>ngExpose(g2,n,q))}},mine=p.menu?.()||[];
+  ctxs.forEach((c,i)=>c.more=()=>[wire(xf?params.find(q=>q.id===xf.fields[i].pid):p),...(mine.length?['sep',...mine]:[])]);
+  const each=kgs.filter(Boolean),all=(label,fn)=>AppHistory.group(label,()=>each.forEach(fn));
+  r.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();if(ps.length===1&&!linked)return; // makeRow opened it
+    openMenu(ev.clientX,ev.clientY,[...(kg?[{label:'Add keyframe',kbd:'I',disabled:each.every(k=>keyAt(null,k,T)),action:()=>all('keyframe',k=>keyGroup(null,k,true))},{label:'Delete keyframe',disabled:!each.some(k=>keyAt(null,k,T)),action:()=>all('delete keyframe',k=>keyGroup(null,k,false))},{label:'Clear keyframes',disabled:!each.some(k=>animated(null,k)),action:()=>all('clear keyframes',k=>clearKeys(null,k))},'sep']:[]),
+      ...ps.map(wire),...(mine.length?['sep',...mine]:[])])});
   return r}
 
 // ---------- the whole node ----------
