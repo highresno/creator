@@ -24,8 +24,11 @@ await z('Control+Shift+Z');ok('redo',[await name(ids.a),await src(),await val()]
 await E(()=>{InlineName.kind;const G=g.name;ngRenamed(g,'x',g,'Look')});await sl(100);
 await menu(N(ids.a)+' .ng-hd');await pick('Rename');await pg.keyboard.press('Control+a');await pg.keyboard.type('Gaussian Blur');await pg.keyboard.press('Enter');await sl(300);
 ok('the type name back = no own name',await E(a=>N(a).name??null,ids.a),null);ok('and the code follows by id',[await val()],[10]);
+await E((a,d)=>{ngSel=new Set([a,d]);ngDraw(true);COMMANDS.find(c=>c.id==='nodes.rename').run()},ids.a,ids.d);await sl(200);await pg.keyboard.press('Control+a');await pg.keyboard.type('Blur #');await pg.keyboard.press('Enter');await sl(300);
+ok('several at once, numbered',[await name(ids.a),await name(ids.d),await val()],['Blur 1','Blur 2',10]);await z();ok('one undo step',[await name(ids.a),await name(ids.d)],['Gaussian Blur','Gaussian Blur']);
 await E(d=>ngEdit('x',()=>{delete N(d).exp}),ids.d);
 // ---------- colour ----------
+await E(()=>{ngSel.clear();ngDraw(true)});
 await menu(N(ids.a)+' .ng-hd');await pick('Node colour');await pick('Green');
 ok('label colour',await E(a=>N(a).col,ids.a),'green');const bg=id=>pg.$eval(N(id)+' .ng-hd',e=>getComputedStyle(e).backgroundColor);ok('on the header',await bg(ids.a)!==await bg(ids.d));
 await z();ok('undo colour',await E(a=>N(a).col??null,ids.a),null);await z('Control+Shift+Z');

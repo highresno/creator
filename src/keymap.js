@@ -103,7 +103,7 @@ var KEYMAP=[
   {verb:'Marker',k:'Shift+M',code:'KeyM',mods:'Shift+',own:true,cmd:'km.marker',name:'Add marker',
     do:{viewer:'Marker at the playhead (on selected clips, else the comp)',timeline:'Marker at the playhead (over the ruler: comp; else selected clips, else comp)'},run:{viewer:()=>mkAdd(),timeline:()=>mkAdd()}},
   {verb:'Keyframe',k:'I',do:{viewer:'Key menu for the selected layer',timeline:'Key the value under the pointer',properties:'Key the value under the pointer'}},
-  {verb:'Rename',k:'F2',do:{viewer:'Rename the selected layer',timeline:'Rename the selected marker, else the layer · over the groups: the group',properties:'Rename the selected layer'}},
+  {verb:'Rename',k:'F2',do:{viewer:'Rename the selected layers',timeline:'Rename the selected markers, else the layers · over the groups: the group',properties:'Rename the selected layers',media:'Rename the selected media or bins'}},
   {verb:'Deselect',k:'Esc',do:{'*':'Cancel / deselect'}},
   {verb:'Time',k:'← →',do:{timeline:'One frame back / forward'}},{verb:'Time',k:'Shift+← →',do:{timeline:'Ten frames back / forward'}},
   {verb:'Time',k:'End',do:{timeline:'Go to End'}},
@@ -132,6 +132,9 @@ function kmDown(e){if(!KEYMAP||ngDragging)return;if(sortKey(e))return; // a row 
     if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(!fn||e.repeat&&!k.run['*'])return;
     const why=k.cmd&&kmWhy(k.cmd,panel);if(why)toast(why);else fn(e);return}} // the key and its grey row follow the same condition (cmdneeds.js)
 // every key action is a command too (search finds it, its key shows beside it). panels = where it fits; elsewhere it shows greyed
+// what "Number names" works on in a panel: the first of these with several selected
+var KM_NAMED={timeline:['marker','layer'],viewer:['layer'],properties:['fx','layer'],nodes:['graph'],get media(){return CreateMedia.nameKinds()}};
+var kmNumberKind=p=>(KM_NAMED[p]||KM_NAMED.timeline).find(t=>InlineName.several(t))||null;
 var kmCtx=null,kmName=null; // the panel and the name under the pointer when search opened
 function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[kmCtx]||!kmCtx&&(k.run.timeline||Object.values(k.run)[0]));if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}
 {const panelsOf=k=>Object.keys(k.run||k.do).filter(p=>p!=='*');
@@ -144,6 +147,7 @@ function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[km
     else if(/^nodes\.add/.test(c.id))c.panels=['nodes'];
     else if(c.id==='media.new_comp')c.panels=['media'];}
   COMMANDS.push({id:'name.reset',name:'Reset name',kbd:'Backspace',aliases:['original','name','rename','default'],run:()=>{if(!kmName||!InlineName.reset(kmName.type,kmName.id))toast('No renamed name under the pointer')}},
+    {id:'name.number',name:'Number names',aliases:['number','names','rename','sequence','count','several','batch'],run:()=>{const t=kmNumberKind(kmCtx);if(t)InlineName.number(t);else toast('Select several first')}},
     {id:'km.solo_end',name:'End solo',aliases:['solo','unsolo','off'],run:()=>{if(tlSolo){tlSolo=null;tlRender(true)}kmSoloEndFx();kmSoloEndNodes()}},
     {id:'app.keys',name:'Keyboard shortcuts',aliases:['keys','shortcuts','hotkeys','keymap','settings'],run:()=>{settingsTab='keys';openSettings()}});}
 // ---------- contextual search (Magnus): the panel under the pointer decides. Top: 3 recent + 5 pinned for that panel.

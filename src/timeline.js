@@ -367,13 +367,15 @@ tracks.addEventListener('pointerdown',e=>{
   const r0=tracks.getBoundingClientRect(),x0=e.clientX,y0=e.clientY;let box=null,x1=x0,y1=y0;
   // Magnus: a plain drag on a clip or key MOVES it (Premiere); from empty space, or with Ctrl, it draws a box
   const onKey=e.target.closest('.tl-key'),onBar=e.target.closest('.tl-bar');
+  const thR=onBar&&onBar.querySelector('.tl-th')?.getBoundingClientRect(),onTh=!!thR&&x0>=thR.left&&x0<=thR.right&&y0>=thR.top&&y0<=thR.bottom; // the label lets the pointer through to the clip
   if(!(e.ctrlKey||e.metaKey)&&(onKey||onBar)){
     const mv0=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);
       const sr=e.target.closest('.tl-row.sub'),L=layers.find(x=>x.uid===(onBar||sr).dataset.uid);if(!L)return;
       if(onKey){const id=kid(L,sr?sr.dataset.g:onKey.dataset.g||'',+onKey.dataset.f);if(!tlKsel.has(id))tlKsel=new Set([id]);if(!isSel(L))selOnly(L)}
       else{if(!isSel(L))selOnly(L);tlKsel.clear()}
       tlGrab({p0:[x0,y0],drag:true,dup:e.altKey&&!onKey});tlG&&tlG.move(ev)};
-    const up0=()=>{tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);tlClick(e,add);
+    const up0=()=>{tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);const was=[...selSet];tlClick(e,add);
+      if(lyThumbTap(!add&&!onKey&&onTh?layers.find(x=>x.uid===onBar.dataset.uid):null,was))return; // double-click a solid's thumbnail = its colour (layers.js)
       if(ncClipTap(!add&&!onKey&&onBar?layers.find(x=>x.uid===onBar.dataset.uid):null))return; // double-click a comp clip = into it
       if(onKey){const f=+onKey.dataset.f,now=performance.now();if(tlKeyTap.f===f&&now-tlKeyTap.t<400){tlKeyTap={t:0,f:null};setT(f);tlRender(true)}else tlKeyTap={t:now,f}}
       }; // rows open with U (Magnus 2026-12-22), not double-click; double-click a key = playhead to it
@@ -484,7 +486,7 @@ function tlGrab(opt={}){
   const done=ok=>{tlSnapShow(null);removeEventListener('pointermove',mv,true);removeEventListener('pointerdown',pd,true);removeEventListener('keydown',kd,true);removeEventListener('keyup',ku,true);removeEventListener('pointerup',pu,true);removeEventListener('contextmenu',cm,true);
     document.body.classList.remove('tl-drag');tlG=null;tlGInfo=null;
     if(dup){tlGhostHide();if(ok&&(last.df||last.dv)&&fits(last.df,last.dv)){const before=[...layers],sb=[...selSet],made=[];
-        for(const o of snaps){const N=layerClone(o.L);N.name=o.L.name;N.in=o.in+last.df;N.out=o.out+last.df;N.track=o.tr+last.dv;if(N.keys)for(const gg in N.keys)for(const k of N.keys[gg])k.f+=last.df;
+        for(const o of snaps){const N=layerClone(o.L);lyCopyName(o.L,N);N.in=o.in+last.df;N.out=o.out+last.df;N.track=o.tr+last.dv;if(N.keys)for(const gg in N.keys)for(const k of N.keys[gg])k.f+=last.df;
           layers.splice(layers.indexOf(o.L)+1,0,N);made.push(N)}
         tlSort();selList(made);pushStruct(before,sb,[],made.length>1?'duplicate clips':'duplicate clip');afterLayerEdit()}
       dirty=true;tlRender(true);return}
@@ -576,6 +578,11 @@ function tlFrame(f0,f1,rows){ // fit frames f0..f1 and the world y range rows() 
   const [ya,yb]=rows(),h=yb-ya;tl.f0=(f0+f1)/2-W/2/ppf();tl.y0=h<=H-2*m?(ya+yb)/2-H/2:yb-(H-m)} // too tall: keep the bottom (T1 side) in view, scroll up for the rest
 function tlFitCalc(){rangeOk();const M=usedMax();let f0=comp.rs,f1=comp.re+1;for(const L of layers){f0=Math.min(f0,L.in);f1=Math.max(f1,L.out)}tlFrame(f0,f1,()=>[M?vTop(M):-RH,0])} // Home / F F: frame ALL, the comp + every clip + every used track (Magnus)
 function tlFit(){tl.fit=true;tl.fitWH=tlW()+'x'+tlH();tlFitCalc();tlRender(true)}
+// scroll just enough to see frame f and the clip row of track tr (null = leave that way alone), same zoom; right = room kept beside f
+function tlReveal(tr,f,right=0){const W=tlW(),H=tlH(),m=tvM();
+  if(f!=null){const x=fx2px(f);if(x<0||x>W-right)tl.f0=f-Math.min(m,W/4)/ppf()}
+  if(tr!=null){const y=wy2px(vTop(tr+1));if(y<0)tl.y0+=y-m;else if(y+RH>H)tl.y0+=y+RH-H+m}
+  tl.fit=false;tlRender(true)}
 function tlFrameSel(){ // F: every selected clip with its keyframe rows, plus selected keys; nothing selected = Home
   const list=[...selSet];
   const keys=[...tlKsel].map(k=>{const [u,,ff]=k.split('~');return {L:kidL(u),f:+ff}}).filter(p=>p.L);
@@ -682,7 +689,7 @@ for(const g of tlHost.querySelectorAll('.tl-rg'))g.addEventListener('pointerdown
 
 // track names (Magnus): T1, T2 ... until you name them
 const tlTrackName=tr=>(tlTrk[tr]&&tlTrk[tr].name)||'T'+(tr+1);
-InlineName.kind('track',{orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
+InlineName.kind('track',{show:tr=>tlReveal(+tr,null),orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
 const trackRename=tr=>InlineName.open('track',tr,{within:'.tl-names'});
 let tlKeyTap={t:0,f:null};
 // a clip's sound, drawn as a waveform (stand-in shape until real audio decoding)

@@ -5,13 +5,13 @@ var NG_LOOK=['name','col','w','h','label','pic','time'];
 var ngLookPick=ok=>{const g=ngTarget()?.g;return g?ngPicked(g).filter(ok):[]};
 
 // ---------- own name: double-click it, like every other name. The type's name comes back when the field is emptied ----------
-InlineName.kind('node',{orig:id=>{const {x}=ngNamed(id,'nodes');return x&&ngSpec(x)?.label},get:id=>{const {x}=ngNamed(id,'nodes');return x?ngNodeName(x):null},
+InlineName.kind('node',{show:()=>ngFrame(),picked:ngNamesPicked,orig:id=>{const {x}=ngNamed(id,'nodes');return x&&ngSpec(x)?.label},get:id=>{const {x}=ngNamed(id,'nodes');return x?ngNodeName(x):null},
   set:(id,v)=>{const {g,x}=ngNamed(id,'nodes');if(!x)return;const name=v.trim(),own=name&&name!==ngSpec(x)?.label;if((x.name||'')===(own?name:''))return;
     ngEdit('rename node',()=>{if(own)x.name=name;else delete x.name})}});
-var ngNameIn=(g,n)=>({within:`.ng-node[data-id="${n.id}"]`});
-var ngCanName=n=>!['in','out','inputs','frame','reroute'].includes(n.type);
-function ngRenameNode(n){const g=ngTarget()?.g;if(!g||!n)return;if(n.group)InlineName.open('graph',n.group,ngNameIn(g,n));else InlineName.open('node',g.id+'/'+n.id,ngNameIn(g,n))}
-ngCmd('nodes.rename','Rename node…',['name','rename','label'],()=>{const l=ngLookPick(ngCanName);if(l.length===1)ngRenameNode(l[0])});
+var ngNameIn=(g,n)=>({within:n.type==='frame'?'#nodesHost':`.ng-node[data-id="${n.id}"]`});
+var ngHasName=n=>!['in','out','reroute'].includes(n.type),ngCanName=n=>ngHasName(n)&&!n.group&&n.type!=='frame'; // a group's name is the group's own, a frame has a label
+function ngRenameNode(n){const g=ngTarget()?.g;if(!g||!n)return;if(n.group)InlineName.open('graph',n.group,ngNameIn(g,n));else InlineName.open(n.type==='frame'?'frame':'node',g.id+'/'+n.id,ngNameIn(g,n))}
+ngCmd('nodes.rename','Rename node…',['name','rename','label'],()=>ngRenameNode(ngLookPick(ngHasName)[0]));
 // Expressions point at a node by its name, and at a graph by its name: both follow a rename (called with the layers' names in expr.js).
 // A name two nodes share means the first of them, so then the id is written instead.
 var ngExNames=new Map();
@@ -41,7 +41,7 @@ var ngColorOn=(d,n)=>{if(n.col){d.classList.add('col');d.style.setProperty('--nc
 ngCmd('nodes.label_colour','Node colour…',['color','colour','label','tag'],()=>ngColorMenu(...lastPtr));
 
 // ---------- width: drag the edge. Every picked node gets the same width ----------
-var NG_WIDTH=[120,640],ngCanWide=n=>!['in','inputs','frame','reroute'].includes(n.type);
+var NG_WIDTH=[120,640],ngCanWide=n=>!['in','frame','reroute'].includes(n.type);
 function ngWidthGrip(d,n){if(n.w)d.style.setProperty('--node-w',n.w+'px');d.append(el('i','ng-wz'))}
 function ngWidthDrag(ev,g){const z=ev.target.closest('.ng-wz');if(!z)return false;ev.preventDefault();
   const n=ngNode(g,z.closest('.ng-node').dataset.id);if(!n)return true;
@@ -117,7 +117,7 @@ function ngLookEl(d,hd,g,n){
   if(n.time&&ngCanPic(n)){const s=el('span','ng-ms');s.textContent=ngTimeOf(n);d.append(s)}
   if(n.pic&&!n.fold&&ngCanPic(n))hd.after(ngThumb(g.id,n.id).cv)}
 // the lines every node's right-click menu has
-var ngLookMenu=n=>[...(ngCanName(n)&&!n.group?[{label:'Rename…',action:()=>ngRenameNode(n)}]:[]),{cmd:'nodes.label_colour'},
+var ngLookMenu=n=>[...(ngCanName(n)&&!n.group?[{label:'Rename…',action:()=>ngRenameNode(n)},...InlineName.numberItem('node')]:[]),{cmd:'nodes.label_colour'},
   ...(ngCanPic(n)?[{cmd:'nodes.picture',label:n.pic?'Hide picture':'Show picture'},{cmd:'nodes.time',label:n.time?'Hide time':'Show time'}]:[]),...(n.w&&ngCanWide(n)?[{cmd:'nodes.reset_width'}]:[]),'sep'];
 
 // ---------- Min / Max of an input stop where what it drives stops, also when it is wired after they were set ----------

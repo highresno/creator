@@ -664,9 +664,9 @@ $('side').addEventListener('click',e=>{
 });
 $('side').addEventListener('contextmenu',e=>{
   const r=e.target.closest('[data-scope]');e.preventDefault();
-  if(r&&r.dataset.bin){const id=r.dataset.bin;menu([{label:'New bin inside',icon:'FolderAdd',act:()=>newBin(id)},{label:'Rename…',icon:'Edit02',act:()=>renameBin(id)},{sep:1},
+  if(r&&r.dataset.bin){const id=r.dataset.bin;menu([{label:'New bin inside',icon:'FolderAdd',act:()=>newBin(id)},{label:'Rename…',icon:'Edit02',act:()=>renameBin(id)},...numberItems('bin'),{sep:1},
     {label:pickedBins(id).length>1?`Delete ${pickedBins(id).length} bins`:'Delete bin',icon:'Delete02',danger:1,act:()=>delSide(pickedBins(id).map(x=>'bin:'+x))}],e.clientX,e.clientY)}
-  else if(r&&r.dataset.smart){const id=r.dataset.smart;menu([{label:'Rename…',icon:'Edit02',act:()=>renameSmart(id)},{label:'Delete smart bin',icon:'Delete02',danger:1,act:()=>delSide(['smart:'+id])}],e.clientX,e.clientY)}
+  else if(r&&r.dataset.smart){const id=r.dataset.smart;menu([{label:'Rename…',icon:'Edit02',act:()=>renameSmart(id)},...numberItems('smart'),{label:'Delete smart bin',icon:'Delete02',danger:1,act:()=>delSide(['smart:'+id])}],e.clientX,e.clientY)}
   else if(r&&r.classList.contains('lib'))libMenu(e.clientX,e.clientY);
   else menu([{label:'New bin',icon:'FolderAdd',act:()=>newBin(null)},{label:'Views…',icon:'FolderLibrary',act:()=>libMenu(e.clientX,e.clientY)}],e.clientX,e.clientY);
 });
@@ -702,10 +702,17 @@ function newBin(parent){
 function removeSel(){const ids=[...sel];AppHistory.group('remove media',()=>{doit('remove media',()=>{ITEMS=ITEMS.filter(i=>!sel.has(i.id));sel.clear()});if(typeof window.CreateMedia.onRemove==='function')window.CreateMedia.onRemove(ids)})}
 // names are renamed in place by the app's ONE rename field (InlineName, src/rename.js): double-click the name, F2 or the menu
 const smartById=id=>S.smart.find(x=>x.id===id),itemById=id=>ITEMS.find(i=>i.id===id);
-InlineName.kind('bin',{obj:id=>binById(id),get:id=>binById(id)?.name??null,set:(id,v)=>doit('rename bin',()=>binById(id).name=v)});
-InlineName.kind('smart',{obj:id=>smartById(id),get:id=>smartById(id)?.name??null,set:(id,v)=>doit('rename smart bin',()=>smartById(id).name=v)});
-InlineName.kind('media',{obj:id=>itemById(id),get:id=>itemById(id)?.name??null,set:(id,v)=>doit('rename media',()=>{itemById(id).name=v;S.origNames=false})});
+// several selected are renamed together: media in the order they show, bins from the top
+const mediaPicked=()=>{const was=new Set(sel),a=anchor;return {keys:[...vis.filter(id=>sel.has(id)),...[...sel].filter(id=>!vis.includes(id))].map(id=>'media:'+id),back:()=>{sel=was;anchor=a;renderSelection()}}};
+const sidePicked=()=>{const sc=S.scope,ex=[...extra],on=pickedSide();return {keys:[...$('side').querySelectorAll('[data-scope]')].map(r=>r.dataset.scope).filter(x=>on.includes(x)),back:()=>{S.scope=sc;extra=ex;extraFor=ex.length?sc:null;save();render()}}};
+InlineName.kind('bin',{picked:sidePicked,obj:id=>binById(id),get:id=>binById(id)?.name??null,set:(id,v)=>doit('rename bin',()=>binById(id).name=v)});
+InlineName.kind('smart',{picked:sidePicked,obj:id=>smartById(id),get:id=>smartById(id)?.name??null,set:(id,v)=>doit('rename smart bin',()=>smartById(id).name=v)});
+InlineName.kind('media',{picked:mediaPicked,obj:id=>itemById(id),get:id=>itemById(id)?.name??null,set:(id,v)=>doit('rename media',()=>{itemById(id).name=v;S.origNames=false})});
 const renameBin=id=>InlineName.open('bin',id),renameSmart=id=>InlineName.open('smart',id);
+// F2 over this panel and the command media.rename: what was picked last, the left column or the media
+const renameTarget=()=>{const t=delTarget();return !t?null:t.side?t.side[0]:'media:'+(sel.has(anchor)?anchor:[...sel][0])};
+function renamePicked(){const k=renameTarget();if(!k)return false;const i=k.indexOf(':'),id=k.slice(i+1);k.startsWith('media:')?renameItem(id):InlineName.open(k.slice(0,i),id);return true}
+const numberItems=type=>InlineName.numberItem(type).map(x=>({label:x.label,icon:'LeftToRightListNumber',dis:x.disabled,act:x.action}));
 const renameItem=id=>InlineName.open('media',id,{el:$('content').querySelector(`[data-rn="media:${id}"]`)});
 // drag media onto a bin
 /* bins selected with Ctrl+click act together (drag, delete) */
@@ -811,7 +818,7 @@ C.addEventListener('contextmenu',e=>{
     {label:allFav?'Remove from favourites':'Add to favourites',icon:'Favourite',act:()=>doit('favourite',()=>its.forEach(i=>i.fav=!allFav))},
     {labels:true,cur:one?one.label:undefined,act:c=>doit('media label',()=>its.forEach(i=>i.label=c))},
     {sep:1},
-    one&&{label:'Rename…',icon:'Edit02',hint:'',act:()=>renameItem(one.id)},
+    {label:'Rename…',icon:'Edit02',hint:'',act:()=>renameItem(t.dataset.id)},...numberItems('media'),
     {label:'Reveal in bin',icon:'FolderSearch',act:()=>{const b=its[0].bin;S.scope=b?'bin:'+b:'unsorted';loadRule(null);let p=binById(b);while(p&&p.parent){if(!S.open.includes(p.parent))S.open.push(p.parent);p=binById(p.parent)}save();render();
       C.querySelector(`[data-id="${its[0].id}"]`)?.scrollIntoView({block:'nearest'})}},
     {label:'Move to bin',icon:'Folder01',sub:[{label:LABELS.unsorted,icon:'Inbox',act:()=>doit('move to bin',()=>its.forEach(i=>i.bin=null))},{sep:1},...BINS.map(b=>({label:binPath(b.id).join(' / '),act:()=>doit('move to bin',()=>its.forEach(i=>i.bin=b.id))}))]},
@@ -920,7 +927,7 @@ addEventListener('pointerdown',tipHide,true);addEventListener('wheel',tipHide,{p
    Approved (Magnus): Esc, Ctrl+wheel thumbnail size / list, Shift+wheel sideways, N side panels, X/Delete remove.
    PROPOSED, only active when "Proposed keys" is ticked in the Group and sort menu (not approved yet):
    Ctrl+F search, type to search, arrows move the selection (Shift extends), Ctrl+A select all,
-   F2 rename, Space play the preview, Enter in search selects the first hit. */
+   Space play the preview, Enter in search selects the first hit. */
 let overMB=false;$('mb').addEventListener('pointerenter',()=>overMB=true);$('mb').addEventListener('pointerleave',()=>overMB=false);
 addEventListener('keydown',e=>{
   const typing=e.target.matches('input[type=text],input:not([type]),.rn');
@@ -933,7 +940,6 @@ addEventListener('keydown',e=>{
   if(!S.keys||typing)return;
   if(ctrl&&e.key.toLowerCase()==='f'){e.preventDefault();qi.focus();qi.select();return}
   if(ctrl&&e.key.toLowerCase()==='a'){e.preventDefault();sel=new Set(vis);renderSelection();return}
-  if(e.key==='F2'){const i=ITEMS.find(i=>i.id===anchor&&sel.has(i.id))||selItem();if(i){e.preventDefault();renameItem(i.id)}return}
   if(e.key===' '&&selItem()){e.preventDefault();togglePlay();return}
   if(e.key.startsWith('Arrow')&&vis.length){e.preventDefault();moveSel(e.key,e.shiftKey);return}
   if(!ctrl&&!e.altKey&&e.key.length===1&&/\S/.test(e.key)&&overMB){qi.focus();qi.value=q+e.key;q=qi.value;e.preventDefault();render();openSug()}

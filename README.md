@@ -296,6 +296,8 @@ All of it sits on the node, is drawn by the shell and never changes the result (
 ## Layer types, parenting, drivers (src/layers.js)
 
 - Adjustment / Empty / Solid: `L.kind`, made by `lyNew(kind)` (commands `layer.new_*`, right-click on empty timeline). `L.srcRef={ly:…}` restores them.
+- Solid colour: `lyPickSolid(L, anchor)` is the one way to change it (Colour row and thumbnail in Properties, double-click on the thumbnail in the timeline). Every selected solid gets the colour, one undo step. Test: `tests/wsolidthumb.js`.
+- Copies: `lyCopyName(L, N)`. A default name (`Solid 1`) takes the lowest free number, a name the user wrote stays. A split keeps the name on both halves.
 - Parenting: `L.parent` = uid. The layer shader gets the parent chain's matrix (`pm0`, `pm1`); `localToWorld` / `unrotate` go through `lyPM`.
 - Copy drivers: `L.drv={key:{u,k}}`, 1:1 on the displayed value, same comp. `drvWire` / `drvMark` on every number field (Properties + timeline value fields).
 
@@ -329,6 +331,7 @@ All of it sits on the node, is drawn by the shell and never changes the result (
 
 - Double-click a NAME = rename it where the text stands, left aligned. Double-click the rest of the thing keeps its own meaning. Enter, Tab or a press outside keeps, Esc cancels. Never a dialog, never your own input.
 - New thing with a name: `InlineName.kind('thing', {get(id), set(id, name)})` and `InlineName.mark(el, 'thing', id)` on the element that shows only the name (or `data-rn="thing:id"` in an HTML string). F2, menus and commands call `InlineName.open('thing', id)`. `get` returning null = cannot be renamed now.
+- Several selected: renaming one of them renames them all (same name; `#` = a number, `Sky ##` = Sky 01, Sky 02), Backspace resets each to its own original, always ONE undo step. A kind where several can be selected gives `picked()`; menus put `...InlineName.numberItem('thing')` after Rename…, the command is `name.number`. Renaming a name that is not selected changes only that one. Test: `tests/wseveral.js`.
 - Reset: hover a renamed name + Backspace = the original again (`InlineName.reset`, command `name.reset`). A new kind gives `obj(id)` (its first name is kept there as `name0`) or `orig(id)` when the original is known (effect type, `T1`). A name on a value row's label in Properties resets the value, not the name.
 - Kinds: layer, fx, track, marker, comp, media, bin, smart, graph (also a group), input, output, frame, layout, folder, swatch. A comp and its media item share one name (`compNamesSync`).
 - Tests: `tests/wreset.js` (Backspace) and `tests/wrename.js` (`node wrename.js timeline props comp media nodes text shell`).

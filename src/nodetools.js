@@ -187,7 +187,7 @@ function ngArrange(){ngEdit('arrange nodes',g=>{const ns=g.nodes.filter(n=>n.typ
 function ngFrameEl(g,n){const d=el('div','ng-frame'+(ngSel.has(n.id)?' sel':''));d.dataset.id=n.id;Object.assign(d.style,{left:n.x+'px',top:n.y+'px',width:(n.w||360)+'px',height:(n.h||220)+'px'});
   const hd=el('div','ng-fhd'),nm=el('span');nm.textContent=n.label||'Frame';hd.append(nm);d.append(hd,el('div','ng-fz'));
   InlineName.mark(nm,'frame',g.id+'/'+n.id);ngColorOn(d,n);
-  d.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;openMenu(ev.clientX,ev.clientY,[{label:'Rename…',action:()=>InlineName.open('frame',g.id+'/'+n.id,{within:'#nodesHost'})},{label:'Node colour…',action:()=>{ngSel=new Set([n.id]);ngColorMenu(ev.clientX,ev.clientY)}},{label:'Fit to nodes',disabled:!ngFrameKids(g,n).length,action:()=>ngEdit('fit frame',()=>ngFrameFit(n,ngFrameKids(g,n)))},{label:'Delete frame',action:()=>ngEdit('delete frame',g2=>{g2.nodes=g2.nodes.filter(x=>x!==n)})}])});
+  d.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;openMenu(ev.clientX,ev.clientY,[{label:'Rename…',action:()=>InlineName.open('frame',g.id+'/'+n.id,{within:'#nodesHost'})},...InlineName.numberItem('frame'),{label:'Node colour…',action:()=>{ngSel=new Set([n.id]);ngColorMenu(ev.clientX,ev.clientY)}},{label:'Fit to nodes',disabled:!ngFrameKids(g,n).length,action:()=>ngEdit('fit frame',()=>ngFrameFit(n,ngFrameKids(g,n)))},{label:'Delete frame',action:()=>ngEdit('delete frame',g2=>{g2.nodes=g2.nodes.filter(x=>x!==n)})}])});
   return d}
 function ngFrameKids(g,f){const w=f.w||360,h=f.h||220;return g.nodes.filter(n=>n.type!=='frame'&&n.x>=f.x&&n.y>=f.y&&n.x+ngWOf(n)<=f.x+w&&n.y+Math.min(ngHOf(n),40)<=f.y+h)}
 function ngFrameFit(f,kids){if(!kids.length)return;const x0=Math.min(...kids.map(n=>n.x)),y0=Math.min(...kids.map(n=>n.y)),x1=Math.max(...kids.map(n=>n.x+ngWOf(n))),y1=Math.max(...kids.map(n=>n.y+ngHOf(n)));
@@ -280,8 +280,8 @@ ngCmd('nodes.add_inputs','Add Inputs node',['inputs','input','group input','expo
 ngCmd('nodes.add_layer_input','Add layer input',['layer','matte','track matte','image input','input'],()=>ngEdit('layer input',g=>{ngInputsNode(g,g.nodes.find(n=>n.type==='in'));ngNewInput(g,{name:'Layer',type:'layer',p:{id:'layer',type:'layer'},def:null,mode:'comp'})}));
 ngCmd('nodes.arrange','Arrange nodes',['arrange','align','tidy','clean up','layout','auto','straighten','organize'],ngArrange);
 ngCmd('nodes.pull_out','Pull out of chain',['pull','detach','extract','disconnect','remove from chain','take out'],ngPullOut);
-ngCmd('nodes.rename_group','Rename group',['name','rename','group'],()=>{const g=ngTarget()?.g,n=ngSel.size===1&&g&&ngNode(g,[...ngSel][0]);
-  if(n?.group)InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`});else if(g?.outputs)InlineName.open('graph',g.id,{within:'.ng-head'});else toast('Select one group')});
+ngCmd('nodes.rename_group','Rename group',['name','rename','group'],()=>{const g=ngTarget()?.g,n=g&&ngPicked(g).find(n=>n.group);
+  if(n)InlineName.open('graph',n.group,{within:`.ng-node[data-id="${n.id}"]`});else if(g?.outputs)InlineName.open('graph',g.id,{within:'.ng-head'});else toast('No group selected')});
 ngCmd('nodes.rename_graph','Rename Nodes',['name','rename','graph','effect nodes'],()=>{const t=ngTarget();if(t)InlineName.open('graph',t.g.id,{at:lastPtr})});
 ngCmd('nodes.new_graph','New Nodes',['new','graph','node graph','create','data block','effect nodes'],ngNewOnLayers);
 ngCmd('nodes.duplicate_graph','Duplicate Nodes',['duplicate','copy','graph','node graph','effect nodes'],()=>{const t=ngTarget();if(t&&!t.g.outputs)AppHistory.group('duplicate Nodes',()=>ngHeadPick(ngClone(t.g)))});
