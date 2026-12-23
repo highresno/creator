@@ -1,5 +1,5 @@
 // The scale handles in the viewer (Magnus 2026-12-23): a corner follows the pointer, X and Y each by itself; Alt, before or during
-// the drag, scales both by the same factor; Shift does nothing; Alt anywhere else moves the anchor.
+// the drag, scales both by the same factor; Shift does nothing; Alt moves the anchor only from the anchor itself.
 // Usage: node whandles.js (build with build.py --test, dist/ on port 8766)
 const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),pg=await b.newPage({viewport:{width:1400,height:900}});let n=0,fails=0;const errs=[];pg.on('pageerror',e=>errs.push(e.message));
@@ -26,7 +26,16 @@ const {chromium}=require('playwright');const sl=ms=>new Promise(r=>setTimeout(r,
   await scene();{const p=await at(2);await grab(p);await go(p,60,5);const f=await S();await K.down('Shift');await sl(60);const t=await S();await K.up('Shift');await M.up();ok('Shift does nothing',near(f,t,0),{f,t})}
   await scene();{const p=await at(5),s=await S();await grab(p);await go(p,40,30);const f=await S();await K.down('Shift');await sl(50);const sh=await S();await K.up('Shift');await K.down('Alt');await sl(50);const t=await S();await K.up('Alt');await M.up();ok('an edge: one axis, Shift nothing, Alt both',f[0]>s[0]&&f[1]===s[1]&&near(f,sh,0)&&same(s,t)&&t[1]>s[1],{s,f,sh,t})}
   await scene();{const p=await at(2),s=await S();await grab(p);await go(p,60,25);await M.down({button:'right'});await M.up({button:'right'});await M.up();await sl(60);ok('right-click takes it back',near(await S(),s,0)&&await E('AppHistory.done.length')===0,await S())}
-  await scene();{const p=await at(2),a=await E('sel.ax'),s=await S();await K.down('Alt');await grab(p,-60,-40);await go(p,-80,-50);await M.up();await K.up('Alt');ok('Alt inside the layer moves the anchor',await E('sel.ax')!==a&&near(await S(),s,0))}
+  // the anchor: Alt, and only from the anchor itself
+  const an=()=>E(`(()=>{const r=cv.getBoundingClientRect(),q=shown(performance.now()),[ox,oy]=originOf(q),[x,y]=c3Anc(sel);return [r.left+(ox+x*q.zoom)/dpr,r.top+(oy+y*q.zoom)/dpr]})()`),A=()=>E('[sel.ax,sel.ay]'),alt=async(p,ox,oy,dx,dy)=>{await K.down('Alt');await grab(p,ox,oy);if(dx||dy)await go(p,ox+dx,oy+dy);await M.up();await K.up('Alt');await sl(40)};
+  for(const [name,o] of [['plain',''],['turned','L.rot=30'],['3D','c3Toggle([L],true);L.ry=35'],['in a parent',"lyNew('Empty');const P=sel;P.rot=20;L.parent=P.uid;L.px=L.py=0"]]){await scene(o);const p=await an(),c=await at(2),a=await A();
+    await alt(p,8,-6,0,0);ok('Alt+click on the anchor leaves it: '+name,near(a,await A(),0)&&await E('AppHistory.done.length')===0,await A());
+    await alt(p,8,-6,30,18);ok('Alt+drag on the anchor: it follows, the layer stays: '+name,near(await an(),[p[0]+30,p[1]+18])&&near(await at(2),c)&&await E('AppHistory.done.length')===1,{a:await an(),p,c:await at(2)})}
+  await scene();{const p=await an(),a=await A();await alt(p,40,25,30,10);await alt(p,40,25,0,0);ok('Alt anywhere else leaves the anchor',near(a,await A(),0)&&await E('AppHistory.done.length')===0,await A())}
+  await scene("lyNew('Solid');sel.name='other';sel.sx=sel.sy=.1;sel.px=150;sel.py=100");{const r=await E("(()=>{const r=cv.getBoundingClientRect(),q=shown(performance.now()),[ox,oy]=originOf(q);return [r.left+(ox+150*q.zoom)/dpr,r.top+(oy+100*q.zoom)/dpr]})()");await alt(r,0,0,0,0);ok('Alt+click on another layer selects it',await E('sel.name')==='other')}
+  await scene('L.ax=L.w;L.ay=L.h/2');{const p=await an(),a=await A(),s=await S();await grab(p);await go(p,0,0);await go(p,30,0);await M.up();const f=await A();await alt(p,0,0,-30,0);ok('on an edge: without Alt the edge, with Alt the anchor',near(a,f,0)&&!near(a,await A(),1)&&near(await S(),s,.001),{a,f,n:await A(),s:await S()})}
+  await scene();{const p=await an();await M.move(p[0]+10,p[1]);const o=await E("gizHot&&gizHot.op");await K.down('Alt');await sl(40);const w=await E("gizHot&&gizHot.op");await K.up('Alt');await sl(40);ok('it lights up as Alt goes down',!o&&w==='anchor'&&!await E('gizHot'),[o,w])}
+  await scene();{const p=await an(),a=await A();await K.down('Alt');await grab(p);await go(p,40,20);await M.down({button:'right'});await M.up({button:'right'});await M.up();await K.up('Alt');ok('right-click takes the anchor back',near(a,await A(),0))}
   await scene();{const p=await at(2),s=await S();await M.move(p[0]-20,p[1]-20);await K.press('s');await go(p,30,-10);await M.click(p[0]+30,p[1]-10);const t=await S();ok('S scales evenly',same(s,t)&&t[0]!==s[0],{s,t})}
   // shapes, masks and text boxes
   const shape="lyNew('Vector');const e=vcMakeShape(sel,'rect',{sh_x:300,sh_y:200,sh_w:220,sh_h:140});sel.effects.push(e);window.__e=e.uid";

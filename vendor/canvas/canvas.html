@@ -651,12 +651,13 @@ function hit(wx,wy){ // topmost layer under the point; outside the comp too, so 
 // the 8 scale handles (corners, then edge middles) in layer-local px
 const HANDLES=L=>[[0,0],[L.w,0],[L.w,L.h],[0,L.h],[L.w/2,0],[L.w,L.h/2],[L.w/2,L.h],[0,L.h/2]];
 // what the pointer is over on the selected layer: a scale handle, the rotate zone just outside a corner, or nothing
-function gizmoAt(sx,sy){
+// alt: Alt is held. Only then is the anchor there to grab, and it wins over a handle under it (Magnus 2026-12-23)
+function gizmoAt(sx,sy,alt){
   if(!sel||clean)return null; // clean view: what you can't see can't be grabbed
   const c=shown(performance.now()),[ox,oy]=originOf(c),scr=([x,y])=>[ox+x*c.zoom,oy+y*c.zoom];
+  if(alt){const [ax,ay]=scr([sel.px,sel.py]);if(Math.hypot(sx-ax,sy-ay)<=12*dpr)return{op:'anchor',at:[ax,ay]}}
   const hs=HANDLES(sel).map(([u,v])=>scr(localToWorld(sel,u,v)));
   const r=7*dpr,rr=24*dpr;
-  { const [ax,ay]=scr([sel.px,sel.py]);if(Math.hypot(sx-ax,sy-ay)<=r+2*dpr)return{op:'anchor',at:[ax,ay]} }
   for(let i=0;i<4;i++)if(Math.hypot(sx-hs[i][0],sy-hs[i][1])<=r)return{op:'scale',handle:i,at:hs[i]};
   // gizmo Pro (Magnus 2026-12-21): the whole edge is the edge handle, the pill only marks it
   for(let i=0;i<4;i++){const a=hs[i],b=hs[(i+1)%4],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((sx-a[0])*dx+(sy-a[1])*dy)/(dx*dx+dy*dy||1)));
@@ -1148,12 +1149,10 @@ cv.addEventListener('pointerdown',e=>{
     return;
   }
   if(e.button!==0)return;
-  const [wx,wy]=worldAt(sx,sy),g0=gizmoAt(sx,sy),g=g0&&g0.op==='anchor'?null:g0; // RULE (Magnus): only Alt+drag moves the anchor; a plain press on it is an ordinary click
-  if(e.altKey&&!(g&&g.op==='scale')){const T=sel||hit(wx,wy); // on a scale handle Alt scales evenly (Magnus 2026-12-23)
-    // APPROVED (Magnus 2026-12-20): Alt+click/drag puts the anchor under the pointer and drags it
-    if(T){e.preventDefault();if(T!==sel)selOnly(T);try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:T,from:snapT(T)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};
-      const [u,v]=worldToLocal(T,wx,wy);setAnchorKeep(T,Math.round(u),Math.round(v));updateProps();showReadout(T);dirty=true;return}}
-  if(g&&g.op==='anchor'&&false){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:sel,from:snapT(sel)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};showReadout(sel);return}
+  const [wx,wy]=worldAt(sx,sy),g=gizmoAt(sx,sy,e.altKey);
+  if(g&&g.op==='anchor'){const T=sel; // RULE (Magnus 2026-12-23): Alt moves the anchor only from the anchor itself, anywhere else it is an ordinary press
+    e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:T,from:snapT(T)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};
+    const [u,v]=worldToLocal(T,wx,wy);drag.at=[sx,sy];drag.off=[u-T.ax,v-T.ay];showReadout(T);dirty=true;return} // off: it keeps its distance to the pointer, so a click leaves it
   if(g){e.preventDefault();cv.setPointerCapture(e.pointerId);begin(sel,g.op,'drag',wx,wy,g.handle);opCancel=()=>{if(mv)endMove(false)};showReadout(sel);dirty=true;return}
   const L=hit(wx,wy);
   // RULE (Magnus): a plain drag never moves a layer and draws no box: click selects (Ctrl adds/removes), G moves
@@ -1166,7 +1165,7 @@ cv.addEventListener('pointermove',e=>{
   if(drag){
     if(drag.kind==='box'){drag.x1=sx;drag.y1=sy;if(Math.hypot(sx-drag.x0,sy-drag.y0)>4*dpr)drag.moved=true;dirty=true}
     else if(drag.kind==='pan'){panBy(sx-drag.lx,sy-drag.ly);drag.lx=sx;drag.ly=sy}
-    else if(drag.kind==='anchor'){const L=drag.L,[wx,wy]=worldAt(sx,sy);let [u,v]=worldToLocal(L,wx,wy);
+    else if(drag.kind==='anchor'){const L=drag.L,[wx,wy]=worldAt(sx,sy);if(drag.at&&sx===drag.at[0]&&sy===drag.at[1])return;drag.at=null;let [u,v]=worldToLocal(L,wx,wy);u-=drag.off[0];v-=drag.off[1];
       drag.snapped=false;
       if(e.ctrlKey){const q=snapAnchor(L,u,v,shown(performance.now()).zoom);drag.snapped=q[0]!==u||q[1]!==v;[u,v]=q}
       setAnchorKeep(L,Math.round(u),Math.round(v));updateProps();dirty=true}
@@ -1177,7 +1176,7 @@ cv.addEventListener('pointermove',e=>{
   const [wx,wy]=worldAt(sx,sy);
   if(mv){update(wx,wy,e);return}
   if(S.rulers)dirty=true;
-  let g=gizmoAt(sx,sy);if(g&&g.op==='anchor'&&!e.altKey)g=null;setGizmoCursor(g);
+  const g=gizmoAt(sx,sy,e.altKey);setGizmoCursor(g);
   const h=g?null:hit(wx,wy);if(h!==hover){hover=h;dirty=true}
   cv.classList.toggle('over',!!h&&!g&&!spaceDown);
   updatePos(shown(performance.now()));
@@ -1196,6 +1195,8 @@ const endPointer=e=>{
 cv.addEventListener('pointerup',endPointer);cv.addEventListener('pointercancel',endPointer);
 cv.addEventListener('pointerleave',()=>{if(!mv){mouse=null;hover=null;dirty=true;updatePos(cam)}});
 cv.addEventListener('contextmenu',e=>{e.preventDefault();if(mv||drag||typeof layerMenu!=='function')return;const [sx,sy]=dev(e),[wx,wy]=worldAt(sx,sy),L=hit(wx,wy);if(L)layerMenu(L,e.clientX,e.clientY,frameSelected,[{cmd:'view.transform'}]);else if(COMPS[compCur])openMenu(e.clientX,e.clientY,viewItems())}); // right-click a layer = layer menu (Magnus)
+// Alt pressed or let go over the anchor: it lights up at once
+for(const t of['keydown','keyup'])addEventListener(t,e=>{if(e.key==='Alt'&&!e.repeat&&mouse&&!mv&&!drag)setGizmoCursor(gizmoAt(...mouse,t==='keydown'))});
 cv.addEventListener('auxclick',e=>e.preventDefault());
 cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
 

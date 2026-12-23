@@ -97,8 +97,7 @@ $('viewerHost').addEventListener('pointerdown',e=>{
     if(!rgShown()){S.rguideShow=true;save()} // pulling a new one shows the hidden ones again (Affinity)
     try{cv.setPointerCapture(e.pointerId)}catch(_){}
     rgStart(e,sy<T?'y':'x',null);return}
-  if(e.altKey)return; // Alt+drag = anchor
-  const g0=gizmoAt(sx,sy);if(g0&&g0.op!=='anchor')return; // the selected layer's handles win
+  if(gizmoAt(sx,sy,e.altKey))return; // the selected layer's handles win
   const g=rgAt(sx,sy);
   if(!g){if(rgSel){rgSel=null;dirty=true}return}
   e.preventDefault();e.stopPropagation();cv.focus({preventScroll:true});try{cv.setPointerCapture(e.pointerId)}catch(_){}
