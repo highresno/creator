@@ -9,5 +9,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+app_geom.workspace = true
 app_time.workspace = true
 serde.workspace = true

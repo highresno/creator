@@ -1,0 +1,288 @@
+use crate::content::{Curves, Gradient, Path, StyledText};
+use crate::{Name, ParamKey, ThingKind, Value, ValueKind};
+use std::borrow::Cow;
+use std::sync::Arc;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unit {
+    None,
+    Pixels,
+    Percent,
+    Degrees,
+    Decibel,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum DefaultValue {
+    Bool(bool),
+    Number(f64),
+    Pair(f64, f64),
+    Color([f64; 4]),
+    Choice(&'static str),
+    Text(&'static str),
+    /// Points at nothing yet, and may only point at this kind of thing.
+    Ref(ThingKind),
+    NoPath,
+    BlackToWhite,
+    StraightCurves,
+    NoStyledText,
+    /// The middle of the comp.
+    CompCenter,
+    /// The size of the comp.
+    CompSize,
+    /// The middle of the layer's own picture.
+    LayerCenter,
+    /// Decided while the app runs: an input of a graph, an axis of a font.
+    Own(Value),
+}
+
+/// The sizes a default may depend on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sizes {
+    pub comp: [f64; 2],
+    pub layer: [f64; 2],
+}
+
+/// The control a value gets. Never chosen per value: it follows from the kind and the range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Control {
+    Switch,
+    Slider,
+    NumberField,
+    NumberPair,
+    Color,
+    Dropdown,
+    Text,
+    /// Pick a layer, a mask, a file ...
+    Picker(ThingKind),
+    Path,
+    Gradient,
+    Curves,
+    StyledText,
+}
+
+/// The list of a dropdown, by code name.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Choices {
+    /// Named in `app_labels` under `enum.<parameter>.<choice>`.
+    Fixed(&'static [&'static str]),
+    /// Written by him, each with its name.
+    Own(Arc<[(ParamKey, Name)]>),
+}
+
+impl Choices {
+    pub fn has(&self, code: &str) -> bool {
+        match self {
+            Self::Fixed(list) => list.contains(&code),
+            Self::Own(list) => list.iter().any(|(c, _)| c.as_str() == code),
+        }
+    }
+}
+
+/// What one parameter is. Most are in the tables here; graph inputs and font axes make theirs while the app runs, so
+/// always ask `Project::spec` and never a table.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParamSpec {
+    /// Code name: stable for ever, it is in the project files. What Magnus sees is in `app_labels`.
+    pub key: Cow<'static, str>,
+    /// Only for those made while the app runs. `None` = `param.<key>` in `app_labels`.
+    pub name: Option<Name>,
+    pub default: DefaultValue,
+    pub unit: Unit,
+    /// The true range: where the value stops having an effect. `None` = no end.
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    /// How much one pixel of dragging changes it.
+    pub drag: f64,
+    /// Ctrl while dragging goes in these steps.
+    pub snap: f64,
+    pub decimals: u8,
+    pub choices: Choices,
+    pub keyable: bool,
+    /// Has a link button between its two numbers, stored in the switch with this key.
+    pub linked_by: Option<&'static str>,
+    /// Belongs to another value (such as the link switch), so it gets no row of its own.
+    pub hidden: bool,
+}
+
+impl ParamSpec {
+    pub const fn new(key: &'static str, default: DefaultValue) -> Self {
+        Self::with(key, default, Choices::Fixed(&[]))
+    }
+
+    const fn with(key: &'static str, default: DefaultValue, choices: Choices) -> Self {
+        Self {
+            key: Cow::Borrowed(key),
+            name: None,
+            default,
+            unit: Unit::None,
+            min: None,
+            max: None,
+            drag: 1.0,
+            snap: 10.0,
+            decimals: 1,
+            choices,
+            keyable: true,
+            linked_by: None,
+            hidden: false,
+        }
+    }
+
+    pub const fn number(key: &'static str, default: f64) -> Self {
+        Self::new(key, DefaultValue::Number(default))
+    }
+
+    pub const fn color(key: &'static str, default: [f64; 4]) -> Self {
+        Self::new(key, DefaultValue::Color(default))
+    }
+
+    pub const fn switch(key: &'static str, default: bool) -> Self {
+        Self::new(key, DefaultValue::Bool(default)).not_keyable()
+    }
+
+    pub const fn choice(key: &'static str, choices: &'static [&'static str], default: &'static str) -> Self {
+        Self::with(key, DefaultValue::Choice(default), Choices::Fixed(choices)).not_keyable()
+    }
+
+    /// Points at something: the mask of an effect, a layer as input.
+    pub const fn picker(key: &'static str, to: ThingKind) -> Self {
+        Self::new(key, DefaultValue::Ref(to)).not_keyable()
+    }
+
+    pub const fn not_keyable(mut self) -> Self {
+        self.keyable = false;
+        self
+    }
+
+    pub const fn unit(mut self, unit: Unit) -> Self {
+        self.unit = unit;
+        self
+    }
+
+    pub const fn range(mut self, min: f64, max: f64) -> Self {
+        self.min = Some(min);
+        self.max = Some(max);
+        self
+    }
+
+    pub const fn at_least(mut self, min: f64) -> Self {
+        self.min = Some(min);
+        self
+    }
+
+    pub const fn feel(mut self, drag: f64, snap: f64, decimals: u8) -> Self {
+        self.drag = drag;
+        self.snap = snap;
+        self.decimals = decimals;
+        self
+    }
+
+    pub const fn linked_by(mut self, key: &'static str) -> Self {
+        self.linked_by = Some(key);
+        self
+    }
+
+    pub const fn hidden(mut self) -> Self {
+        self.hidden = true;
+        self
+    }
+
+    pub fn default_value(&self, sizes: Sizes) -> Value {
+        let half = |[w, h]: [f64; 2]| Value::Pair([w / 2.0, h / 2.0]);
+        match &self.default {
+            DefaultValue::Bool(b) => Value::Bool(*b),
+            DefaultValue::Number(n) => Value::Number(*n),
+            DefaultValue::Pair(x, y) => Value::Pair([*x, *y]),
+            DefaultValue::Color(c) => Value::Color(*c),
+            DefaultValue::Choice(c) => Value::choice(c),
+            DefaultValue::Text(t) => Value::Text((*t).into()),
+            DefaultValue::Ref(_) => Value::Ref(None),
+            DefaultValue::NoPath => Value::Path(Path::default().into()),
+            DefaultValue::BlackToWhite => Value::Gradient(Gradient::black_to_white().into()),
+            DefaultValue::StraightCurves => Value::Curves(Curves::straight().into()),
+            DefaultValue::NoStyledText => Value::StyledText(StyledText::default().into()),
+            DefaultValue::CompCenter => half(sizes.comp),
+            DefaultValue::CompSize => Value::Pair(sizes.comp),
+            DefaultValue::LayerCenter => half(sizes.layer),
+            DefaultValue::Own(value) => value.clone(),
+        }
+    }
+
+    pub fn kind(&self) -> ValueKind {
+        match &self.default {
+            DefaultValue::Ref(to) => ValueKind::Ref(Some(*to)),
+            other => match other {
+                DefaultValue::Own(value) => value.kind(),
+                _ => self.default_value(Sizes { comp: [0.0; 2], layer: [0.0; 2] }).kind(),
+            },
+        }
+    }
+
+    pub fn control(&self) -> Control {
+        match self.kind() {
+            ValueKind::Bool => Control::Switch,
+            ValueKind::Color => Control::Color,
+            ValueKind::Choice => Control::Dropdown,
+            ValueKind::Text => Control::Text,
+            ValueKind::Pair => Control::NumberPair,
+            ValueKind::Ref(to) => Control::Picker(to.unwrap_or(ThingKind::Layer)),
+            ValueKind::Path => Control::Path,
+            ValueKind::Gradient => Control::Gradient,
+            ValueKind::Curves => Control::Curves,
+            ValueKind::StyledText => Control::StyledText,
+            ValueKind::Number => match (self.min, self.max) {
+                (Some(min), Some(max)) if max - min <= 256.0 => Control::Slider,
+                _ => Control::NumberField,
+            },
+        }
+    }
+
+    /// The nearest value this parameter can really have. `None` when it is of the wrong kind, not a real number,
+    /// or a choice that does not exist.
+    pub fn accept(&self, value: &Value) -> Option<Value> {
+        let kind_fits = match (self.kind(), value.kind()) {
+            (ValueKind::Ref(_), ValueKind::Ref(None)) => true,
+            (wanted, is) => wanted == is,
+        };
+        if !kind_fits || !value.is_finite() {
+            return None;
+        }
+        if let Value::Choice(c) = value {
+            return self.choices.has(c).then(|| value.clone());
+        }
+        let low = self.min.unwrap_or(f64::MIN);
+        let high = self.max.unwrap_or(f64::MAX);
+        Some(value.map(|_, n| n.max(low).min(high)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_range_decides_the_control() {
+        assert_eq!(ParamSpec::number("a", 0.0).range(0.0, 100.0).control(), Control::Slider);
+        assert_eq!(ParamSpec::number("a", 0.0).range(-1e4, 1e4).control(), Control::NumberField);
+        assert_eq!(ParamSpec::number("a", 0.0).at_least(0.0).control(), Control::NumberField);
+    }
+
+    #[test]
+    fn values_are_kept_inside_the_range_and_of_the_right_kind() {
+        let opacity = ParamSpec::number("opacity", 100.0).range(0.0, 100.0);
+        assert_eq!(opacity.accept(&Value::Number(140.0)), Some(Value::Number(100.0)));
+        assert_eq!(opacity.accept(&Value::Number(f64::NAN)), None);
+        assert_eq!(opacity.accept(&Value::Bool(true)), None);
+        let blend = ParamSpec::choice("blend", &["normal", "add"], "normal");
+        assert_eq!(blend.accept(&Value::choice("nope")), None);
+    }
+
+    #[test]
+    fn a_picker_takes_only_its_own_kind_of_thing() {
+        use crate::{AnyId, LayerId, MaskId, Thing};
+        let mask = ParamSpec::picker("mask", ThingKind::Mask);
+        assert!(mask.accept(&Value::Ref(None)).is_some());
+        assert!(mask.accept(&Value::Ref(Some(Thing::Mask(MaskId::from_number(1))))).is_some());
+        assert!(mask.accept(&Value::Ref(Some(Thing::Layer(LayerId::from_number(1))))).is_none());
+    }
+}

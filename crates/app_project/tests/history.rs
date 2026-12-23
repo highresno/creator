@@ -3,8 +3,8 @@
 #![cfg(test)]
 
 use app_project::{
-    Address, CompId, Driver, EditError, EffectId, Key, LayerId, LayerKind, Name, Owner, Place, Prop, Span, Store,
-    TrackId, Value,
+    Address, AnyId, CompId, CopyTo, Driver, Edit, EditError, Eval, Family, Key, KeyId, LayerId, LayerKind, Moment,
+    Name, Place, Prop, Span, Store, Thing, TrackId, Value,
 };
 use app_time::{Fps, Frame};
 use std::sync::Arc;
@@ -36,15 +36,22 @@ fn span(start: i64, end: i64) -> Span {
     Span { start: Frame(start), end: Frame(end) }
 }
 
+fn follow(source: &Address) -> Driver {
+    Driver { component: None, source: source.clone(), source_component: None }
+}
+
 impl Scene {
     fn at(&self, layer: usize, param: &str) -> Address {
-        Address::new(Owner::Layer { comp: self.comp, layer: self.layers[layer] }, param)
+        Address::layer(self.layers[layer], param)
     }
     fn number(&self, at: &Address, frame: i64) -> f64 {
         self.store.project().value(at, Frame(frame)).unwrap().numbers()[0]
     }
     fn set(&mut self, at: &Address, frame: i64, value: Value) -> Result<(), EditError> {
-        self.store.edit("value", Place::default(), |e| e.change_value(at, Frame(frame), &value, false))
+        self.edit(|e| e.change_value(at, Frame(frame), &value, false))
+    }
+    fn edit<T>(&mut self, change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>) -> Result<T, EditError> {
+        self.store.edit("test", Place::default(), change)
     }
 }
 
@@ -61,7 +68,7 @@ impl Dice {
 fn random_change(scene: &mut Scene, dice: &mut Dice) -> Result<(), EditError> {
     let (comp, track) = (scene.comp, scene.track);
     let project = Arc::clone(scene.store.project());
-    let layers: Vec<LayerId> = project.comp(comp).unwrap().layers.keys().copied().collect();
+    let layers: Vec<LayerId> = project.comp(comp).unwrap().layers().map(|l| l.id).collect();
     let pick = |d: &mut Dice| layers.get(d.roll(layers.len().max(1) as u64) as usize).copied();
     let (Some(a), Some(b)) = (pick(dice), pick(dice)) else {
         return scene.store.edit("add", Place::default(), |e| {
@@ -70,18 +77,22 @@ fn random_change(scene: &mut Scene, dice: &mut Dice) -> Result<(), EditError> {
     };
     let frame = Frame(dice.roll(100) as i64);
     let amount = dice.roll(200) as f64;
-    let opacity = Address::new(Owner::Layer { comp, layer: a }, "opacity");
-    let other = Address::new(Owner::Layer { comp, layer: b }, "opacity");
-    let what = dice.roll(10);
-    scene.store.edit("random", Place { comp: Some(comp) }, |e| match what {
+    let opacity = Address::layer(a, "opacity");
+    let other = Address::layer(b, "opacity");
+    let what = dice.roll(14);
+    scene.store.edit("random", Place { comp: Some(comp), graph: None }, |e| match what {
         0 => e.add_layer(comp, track, span(frame.0, frame.0 + 5), LayerKind::Empty, Name::own("E")).map(|_| ()),
-        1 => e.remove_layer(comp, a, frame),
+        1 => e.remove(&[Thing::Layer(a)], frame),
         2 | 3 => e.change_value(&opacity, frame, &Value::Number(amount), what == 3),
         4 => e.add_key(&opacity, frame),
-        5 => e.add_effect(comp, a, "gaussian_blur").map(|_| ()),
-        6 => e.add_driver(&opacity, Driver { component: None, source: other, source_component: None }),
-        7 => e.layer(comp, a).map(|l| l.parent = Some(b)),
-        8 => e.layer(comp, a).map(|l| l.span = span(frame.0, amount as i64)),
+        5 => e.add_item(Thing::Layer(a), Family::Effect, "gaussian_blur").map(|_| ()),
+        6 => e.add_driver(&opacity, follow(&other)),
+        7 => e.set_parent(a, Some(b), frame),
+        9 => e.copy_layers(comp, &[CopyTo { layer: a, track, by: frame }]).map(|_| ()),
+        10 => e.move_layer(a, frame),
+        11 => e.add_mask(comp, Name::own("M"), Some(a)).map(|_| ()),
+        12 => e.rename(Thing::Layer(a), "Mine"),
+        8 => e.layer(a).map(|l| l.span = span(frame.0, amount as i64)),
         _ => e.add_track(comp, Some(track)).map(|_| ()),
     })
 }
@@ -146,56 +157,210 @@ fn a_cancelled_or_empty_change_leaves_no_step() {
 }
 
 #[test]
+fn steps_that_belong_together_become_one() {
+    let mut s = scene(1);
+    let layer = s.layers[0];
+    let mut nudge = |join| {
+        s.store.edit_joined("nudge", Place::default(), Some(join), |e| e.move_layer(layer, Frame(1))).unwrap();
+        s.store.project().layer(layer).unwrap().span.start.0
+    };
+    assert_eq!([nudge(1), nudge(1), nudge(1), nudge(2)], [1, 2, 3, 4]);
+    s.store.undo().unwrap();
+    assert_eq!(s.store.project().layer(layer).unwrap().span, span(3, 253));
+    s.store.undo().unwrap();
+    assert_eq!(s.store.project().layer(layer).unwrap().span, span(0, 250));
+}
+
+#[test]
 fn an_id_is_never_used_again() {
     let mut s = scene(1);
     let (comp, track) = (s.comp, s.track);
-    let add = |store: &mut Store| {
-        store
-            .edit("add", Place::default(), |e| e.add_layer(comp, track, span(0, 5), LayerKind::Empty, Name::own("E")))
-            .unwrap()
+    let mut add = || {
+        let id = s.edit(|e| e.add_layer(comp, track, span(0, 5), LayerKind::Empty, Name::own("E"))).unwrap();
+        s.store.undo().unwrap();
+        id
     };
-    let first = add(&mut s.store);
-    s.store.undo().unwrap();
-    assert_ne!(add(&mut s.store), first);
+    assert_ne!(add(), add());
 }
 
 #[test]
 fn editing_an_animated_value_makes_a_key() {
     let mut s = scene(1);
     let at = s.at(0, "opacity");
-    s.store.edit("key", Place::default(), |e| e.add_key(&at, Frame(0))).unwrap();
+    s.edit(|e| e.add_key(&at, Frame(0))).unwrap();
     s.set(&at, 10, Value::Number(0.0)).unwrap();
     assert_eq!([0, 5, 10].map(|f| s.number(&at, f)), [100.0, 50.0, 0.0]);
 }
 
 #[test]
-fn a_driver_copies_one_number_and_can_not_go_round() {
+fn a_driver_copies_one_number_stays_in_range_and_can_not_go_round() {
     let mut s = scene(2);
     let (position, opacity) = (s.at(0, "position"), s.at(1, "opacity"));
-    let y_from_opacity = Driver { component: Some(1), source: opacity.clone(), source_component: None };
-    s.store.edit("drive", Place::default(), |e| e.add_driver(&position, y_from_opacity)).unwrap();
+    let y_from_opacity = Driver { component: Some(1), ..follow(&opacity) };
+    s.edit(|e| e.add_driver(&position, y_from_opacity)).unwrap();
     assert_eq!(s.store.project().value(&position, Frame(0)), Some(Value::Pair([960.0, 100.0])));
-    let back = Driver { component: None, source: position.clone(), source_component: Some(1) };
-    let round = s.store.edit("drive", Place::default(), |e| e.add_driver(&opacity, back));
-    assert!(matches!(round, Err(EditError::Broken(_))));
+    let back = Driver { source_component: Some(1), ..follow(&position) };
+    assert!(matches!(s.edit(|e| e.add_driver(&opacity, back)), Err(EditError::Broken(_))));
+
+    let (x, other) = (s.at(1, "position"), s.at(0, "opacity"));
+    s.edit(|e| e.add_driver(&other, Driver { source_component: Some(0), ..follow(&x) })).unwrap();
+    assert_eq!(s.number(&other, 0), 100.0, "x is 960, opacity ends at 100");
 }
 
 #[test]
-fn removing_a_layer_frees_what_followed_it() {
+fn a_long_net_of_drivers_is_quick() {
+    let mut s = scene(50);
+    let start = std::time::Instant::now();
+    let places: Vec<Address> = (0..50).map(|i| s.at(i, "position")).collect();
+    s.edit(|e| {
+        for (to, from) in places.iter().skip(1).zip(&places) {
+            e.add_driver(to, Driver { component: Some(0), source_component: Some(0), ..follow(from) })?;
+            e.add_driver(to, Driver { component: Some(1), source_component: Some(0), ..follow(from) })?;
+        }
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(s.store.project().value(&places[49], Frame(0)), Some(Value::Pair([960.0, 960.0])));
+    assert!(start.elapsed().as_millis() < 1000, "{:?}", start.elapsed());
+}
+
+#[test]
+fn a_follower_keeps_its_movement_when_its_source_goes() {
     let mut s = scene(3);
-    let (comp, layers) = (s.comp, s.layers.clone());
     let (master, follower) = (s.at(0, "opacity"), s.at(1, "opacity"));
-    s.set(&master, 0, Value::Number(30.0)).unwrap();
-    s.store
-        .edit("tie", Place::default(), |e| {
-            e.add_driver(&follower, Driver { component: None, source: master.clone(), source_component: None })?;
-            e.layer(comp, layers[1])?.parent = Some(layers[0]);
-            e.remove_layer(comp, layers[0], Frame(0))
-        })
-        .unwrap();
-    assert_eq!(s.number(&follower, 0), 30.0);
+    s.edit(|e| {
+        e.add_key(&follower, Frame(4))?;
+        e.add_key(&master, Frame(0))?;
+        e.change_value(&master, Frame(10), &Value::Number(0.0), false)?;
+        e.add_driver(&follower, follow(&master))
+    })
+    .unwrap();
+    let before = [0, 3, 4, 10, 20].map(|f| s.number(&follower, f));
+    let going = Thing::Layer(s.layers[0]);
+    s.edit(|e| e.remove(&[going], Frame(0))).unwrap();
+    assert_eq!([0, 3, 4, 10, 20].map(|f| s.number(&follower, f)), before);
+    assert!(s.store.project().prop(&follower).unwrap().drivers.is_empty());
     s.store.undo().unwrap();
     assert!(s.store.project().prop(&master).is_some());
+}
+
+fn corner(s: &Scene, layer: usize) -> [i64; 2] {
+    let project = s.store.project();
+    let at = Moment::new(s.comp, Frame(0));
+    let [x, y] = Eval::new(project).layer_matrix(s.layers[layer], at).point([10.0, 20.0]);
+    [x.round() as i64, y.round() as i64]
+}
+
+#[test]
+fn a_child_stays_where_it_is_when_it_gets_or_loses_its_parent() {
+    let mut s = scene(2);
+    let (parent, child) = (s.layers[0], s.layers[1]);
+    let (turn, size, place) = (s.at(0, "rotation"), s.at(0, "scale"), s.at(1, "position"));
+    s.set(&turn, 0, Value::Number(30.0)).unwrap();
+    s.set(&size, 0, Value::Pair([50.0, 50.0])).unwrap();
+    s.set(&place, 0, Value::Pair([300.0, 200.0])).unwrap();
+    let before = corner(&s, 1);
+    s.edit(|e| e.set_parent(child, Some(parent), Frame(0))).unwrap();
+    assert_eq!(corner(&s, 1), before);
+    s.set(&turn, 0, Value::Number(90.0)).unwrap();
+    let moved = corner(&s, 1);
+    assert_ne!(moved, before, "it follows its parent");
+    s.edit(|e| e.remove(&[Thing::Layer(parent)], Frame(0))).unwrap();
+    assert_eq!(corner(&s, 1), moved);
+    assert_eq!(s.store.project().layer(child).unwrap().parent, None);
+}
+
+#[test]
+fn keys_travel_with_their_layer() {
+    let mut s = scene(1);
+    let (layer, at) = (s.layers[0], s.at(0, "opacity"));
+    s.edit(|e| e.add_key(&at, Frame(0))).unwrap();
+    s.edit(|e| e.move_layer(layer, Frame(10))).unwrap();
+    assert_eq!(s.store.project().prop(&at).unwrap().keys[0].frame, Frame(10));
+}
+
+#[test]
+fn a_locked_layer_is_never_changed() {
+    let mut s = scene(2);
+    let (comp, track, layers) = (s.comp, s.track, s.layers.clone());
+    let at = s.at(0, "opacity");
+    let free = s
+        .edit(|e| {
+            let top = e.add_track(comp, None)?;
+            let free = e.add_layer(comp, top, span(0, 9), LayerKind::Solid, Name::own("Free"))?;
+            e.set_parent(layers[0], Some(free), Frame(0))?;
+            e.track(track)?.locked = true;
+            Ok(free)
+        })
+        .unwrap();
+    assert_eq!(s.set(&at, 0, Value::Number(1.0)), Err(EditError::Locked));
+    assert_eq!(s.edit(|e| e.remove(&[Thing::Layer(layers[1])], Frame(0))), Err(EditError::Locked));
+    assert_eq!(s.edit(|e| e.move_layer(layers[1], Frame(3))), Err(EditError::Locked));
+    // Taking its parent away frees it, and that is all.
+    s.edit(|e| e.remove(&[Thing::Layer(free)], Frame(0))).unwrap();
+    assert_eq!(s.store.project().layer(layers[0]).unwrap().parent, None);
+}
+
+#[test]
+fn copies_point_at_each_other_and_share_nothing_with_the_originals() {
+    let mut s = scene(2);
+    let (comp, track) = (s.comp, s.track);
+    let (a, b) = (s.layers[0], s.layers[1]);
+    let (from, to) = (s.at(0, "opacity"), s.at(1, "opacity"));
+    s.edit(|e| {
+        e.set_parent(b, Some(a), Frame(0))?;
+        e.add_driver(&to, follow(&from))?;
+        e.add_key(&from, Frame(0))?;
+        e.add_item(Thing::Layer(a), Family::Effect, "gaussian_blur")?;
+        e.add_mask(comp, Name::own("M"), Some(a))
+    })
+    .unwrap();
+    let copy = |layer, by| CopyTo { layer, track, by: Frame(by) };
+    let new = s.edit(|e| e.copy_layers(comp, &[copy(a, 5), copy(b, 5)])).unwrap();
+    let project = s.store.project();
+    let copied = project.layer(new[1]).unwrap();
+    assert_eq!((copied.parent, copied.span), (Some(new[0]), span(5, 255)));
+    let driver = &project.prop(&Address::layer(new[1], "opacity")).unwrap().drivers[0];
+    assert_eq!(driver.source, Address::layer(new[0], "opacity"));
+    let key = |layer| project.prop(&Address::layer(layer, "opacity")).unwrap().keys[0].clone();
+    assert_ne!(key(a).id, key(new[0]).id);
+    assert_eq!(key(new[0]).frame, Frame(5));
+    let mask_layers: Vec<_> = project.comp(comp).unwrap().masks().map(|m| m.follows).collect();
+    assert_eq!(mask_layers, [Some(a), Some(new[0])]);
+
+    // One of the two alone keeps following the original.
+    let alone = s.edit(|e| e.copy_layers(comp, &[copy(b, 0)])).unwrap()[0];
+    assert_eq!(s.store.project().layer(alone).unwrap().parent, Some(a));
+    // In another comp there is no such parent.
+    let other = s
+        .edit(|e| {
+            let other = e.add_comp(Name::own("Other"), [100, 100], Fps::FPS_25, Frame(9));
+            let track = e.comp(other)?.tracks[0].id;
+            e.copy_layers(other, &[CopyTo { layer: b, track, by: Frame(0) }])
+        })
+        .unwrap()[0];
+    assert_eq!(s.store.project().layer(other).unwrap().parent, None);
+}
+
+#[test]
+fn comps_with_other_rates_meet_at_the_same_second() {
+    let mut s = scene(1);
+    let slow = s.at(0, "opacity");
+    let fast = s
+        .edit(|e| {
+            let comp = e.add_comp(Name::own("Fast"), [100, 100], Fps::new(50, 1).unwrap(), Frame(100));
+            let track = e.comp(comp)?.tracks[0].id;
+            let layer = e.add_layer(comp, track, span(0, 100), LayerKind::Solid, Name::own("S"))?;
+            let at = Address::layer(layer, "opacity");
+            for (frame, value) in [(0, 0.0), (100, 100.0)] {
+                e.change_value(&at, Frame(frame), &Value::Number(value), true)?;
+            }
+            e.add_driver(&slow, follow(&at))?;
+            Ok(at)
+        })
+        .unwrap();
+    assert_eq!(s.number(&fast, 50), 50.0);
+    assert_eq!(s.number(&slow, 25), 50.0, "both are one second in");
 }
 
 #[test]
@@ -203,28 +368,31 @@ fn impossible_projects_are_refused() {
     let mut s = scene(2);
     let (comp, layers) = (s.comp, s.layers.clone());
     let before = Arc::clone(s.store.project());
-    let mut refuse = |why: &str, change: &dyn Fn(&mut app_project::Edit<'_>) -> Result<(), EditError>| {
+    let mut refuse = |why: &str, change: &dyn Fn(&mut Edit<'_>) -> Result<(), EditError>| {
         assert!(s.store.edit("bad", Place::default(), change).is_err(), "{why} was let through");
         assert_eq!(before, *s.store.project(), "{why} left something behind");
     };
-    let opacity = Address::new(Owner::Layer { comp, layer: layers[0] }, "opacity");
-    refuse("a layer that is its own parent", &|e| e.layer(comp, layers[0]).map(|l| l.parent = Some(layers[0])));
-    refuse("a layer without length", &|e| e.layer(comp, layers[0]).map(|l| l.span = span(5, 5)));
+    let opacity = Address::layer(layers[0], "opacity");
+    refuse("a layer that is its own parent", &|e| e.layer(layers[0]).map(|l| l.parent = Some(layers[0])));
+    refuse("a layer without length", &|e| e.layer(layers[0]).map(|l| l.span = span(5, 5)));
     refuse("a comp inside itself", &|e| {
         let track = e.comp(comp)?.tracks[0].id;
         e.add_layer(comp, track, span(0, 1), LayerKind::Comp { comp }, Name::own("C")).map(|_| ())
     });
     refuse("a text as opacity", &|e| e.change_value(&opacity, Frame(0), &Value::choice("add"), false));
     refuse("a number that is none", &|e| e.prop(&opacity).map(|p| p.base = Value::Number(f64::NAN)));
+    refuse("a pointer at nothing", &|e| {
+        e.layer(layers[0]).map(|l| {
+            let gone = Thing::Mask(app_project::MaskId::from_number(99_999));
+            l.params.insert("other", Prop::fixed(Value::Ref(Some(gone))));
+        })
+    });
     refuse("keys out of order", &|e| {
-        let key = |f| Key { frame: Frame(f), value: Value::Number(1.0), interpolation: Default::default() };
-        let prop = e.prop(&opacity)?;
-        prop.set_key(Frame(1), Value::Number(1.0));
-        prop.animation[0].keys = vec![key(5), key(2)];
-        Ok(())
+        let key = |id, f| Key::new(KeyId::from_number(id), Frame(f), Value::Number(1.0));
+        e.prop(&opacity).map(|p| p.keys = vec![key(1, 5), key(2, 2)])
     });
     refuse("a missing value", &|e| {
-        e.layer(comp, layers[0]).map(|l| {
+        e.layer(layers[0]).map(|l| {
             l.params = Default::default();
             l.params.insert("opacity", Prop::fixed(Value::Number(1.0)));
         })
@@ -249,12 +417,10 @@ fn two_thousand_layers_stay_quick_to_change() {
 #[test]
 fn an_effect_gets_its_own_and_the_shared_values() {
     let mut s = scene(1);
-    let (comp, layer) = (s.comp, s.layers[0]);
-    let effect: EffectId =
-        s.store.edit("effect", Place::default(), |e| e.add_effect(comp, layer, "gaussian_blur")).unwrap();
-    let owner = Owner::Effect { comp, layer, effect };
-    for (param, value) in [("radius", Value::Number(10.0)), ("amount", Value::Number(100.0))] {
-        assert_eq!(s.store.project().value(&Address::new(owner, param), Frame(0)), Some(value));
+    let layer = Thing::Layer(s.layers[0]);
+    let effect = s.edit(|e| e.add_item(layer, Family::Effect, "gaussian_blur")).unwrap();
+    for (param, value) in [("radius", 10.0), ("amount", 100.0)] {
+        assert_eq!(s.number(&Address::new(Thing::Item(effect), param), 0), value);
     }
 }
 

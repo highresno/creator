@@ -9,6 +9,8 @@ pub enum EditError {
     BadValue(String),
     /// The change would leave a project that does not hang together. Says what is wrong.
     Broken(String),
+    /// It would change a layer on a locked track.
+    Locked,
     /// Another drag is still going on.
     Busy,
     /// `drag` without `begin_drag`.
@@ -21,6 +23,7 @@ impl fmt::Display for EditError {
             Self::Missing(what) => write!(f, "{what} is not in the project"),
             Self::BadValue(why) => write!(f, "bad value: {why}"),
             Self::Broken(why) => write!(f, "the change would break the project: {why}"),
+            Self::Locked => write!(f, "the track is locked"),
             Self::Busy => write!(f, "another change is still going on"),
             Self::NoDrag => write!(f, "no drag is going on"),
         }

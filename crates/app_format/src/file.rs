@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 #[derive(Serialize)]
 struct Written<'a> {
     format: u64,
+    /// In an autosave: the project file the work belongs to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    work_on: Option<&'a Path>,
     /// The app that wrote it, to find out what went wrong with a file.
     app_version: &'static str,
     project: &'a Project,
@@ -17,6 +20,8 @@ struct Written<'a> {
 #[derive(Deserialize)]
 struct Head {
     format: u64,
+    #[serde(default)]
+    work_on: Option<PathBuf>,
     #[serde(default)]
     app_version: String,
     project: serde_json::Value,
@@ -29,20 +34,31 @@ pub struct Opened {
     /// The format the file had. Lower than `FORMAT` = it was upgraded on the way in.
     pub format: u64,
     pub app_version: String,
+    /// Only in an autosave: the file he was working on, if it had been saved.
+    pub work_on: Option<PathBuf>,
 }
 
 pub fn write(project: &Project) -> Result<String, FileError> {
-    let file = Written { format: FORMAT, app_version: env!("CARGO_PKG_VERSION"), project };
+    write_work(project, None)
+}
+
+pub(crate) fn write_work(project: &Project, work_on: Option<&Path>) -> Result<String, FileError> {
+    let file = Written { format: FORMAT, work_on, app_version: env!("CARGO_PKG_VERSION"), project };
     serde_json::to_string_pretty(&file).map_err(|e| FileError::Unreadable(e.to_string()))
 }
 
 pub fn read(text: &str) -> Result<Opened, FileError> {
     let bad = |e: serde_json::Error| FileError::Unreadable(e.to_string());
-    let Head { format, app_version, mut project } = serde_json::from_str(text).map_err(bad)?;
+    // Something this version has never heard of: a newer app wrote it. Opening it and saving would lose that.
+    let newer = |e: serde_json::Error| {
+        let unknown = e.to_string().starts_with("unknown ");
+        if unknown { FileError::TooNew { what: e.to_string() } } else { bad(e) }
+    };
+    let Head { format, app_version, work_on, mut project } = serde_json::from_str(text).map_err(bad)?;
     upgrade(&mut project, format)?;
-    let project: Project = serde_json::from_value(project).map_err(bad)?;
+    let project: Project = serde_json::from_value(project).map_err(newer)?;
     let store = Store::open(project).map_err(FileError::Broken)?;
-    Ok(Opened { store, format, app_version })
+    Ok(Opened { store, format, app_version, work_on })
 }
 
 pub fn open(path: &Path) -> Result<Opened, FileError> {

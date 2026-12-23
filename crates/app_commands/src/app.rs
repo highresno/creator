@@ -1,4 +1,6 @@
-use app_project::{Address, Comp, CompId, Layer, LayerId, Owner, Place, Store};
+use app_project::{
+    Address, Comp, CompId, Eval, Expressions, Family, Item, Layer, LayerId, Moment, Place, Store, Thing,
+};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -25,11 +27,15 @@ pub enum ViewRequest {
 }
 
 /// The project and what is picked in it. No window, no graphics card: every action can be tested with this alone.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct App {
     pub store: Store,
     pub session: Session,
     pub requests: Vec<ViewRequest>,
+    /// A new number each time a key goes down, `None` when none is held. Steps made while it is held become one.
+    pub held_key: Option<u64>,
+    /// Runs the code he writes on values (`app_expr`).
+    pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
 }
 
 impl App {
@@ -51,13 +57,53 @@ impl App {
 
     /// The addresses of one value on every target that has it.
     pub fn target_values(&self, param: &str) -> Vec<Address> {
-        let Some(comp) = self.session.comp else { return Vec::new() };
-        let all = self.targets().into_iter().map(|layer| Address::new(Owner::Layer { comp, layer }, param));
+        let all = self.targets().into_iter().map(|layer| Address::layer(layer, param));
         all.filter(|a| self.store.project().prop(a).is_some()).collect()
     }
 
+    /// The same value on every target, for a change made to `at`: a field, a drag, a paste. For an effect that is the
+    /// same effect on the others: the second blur here is the second blur there. `at` itself is always among them,
+    /// also when its layer is not picked.
+    pub fn same_value(&self, at: &Address) -> Vec<Address> {
+        let project = self.store.project();
+        let (layer, part) = match at.owner {
+            Thing::Layer(layer) => (layer, None),
+            Thing::Item(id) => match project.holder(id) {
+                Some(Thing::Layer(layer)) => (layer, project.items(Thing::Layer(layer)).and_then(|i| i.get(id))),
+                _ => return vec![at.clone()],
+            },
+            _ => return vec![at.clone()],
+        };
+        let targets = self.targets();
+        if !targets.contains(&layer) {
+            return vec![at.clone()];
+        }
+        let owner_on = |other: LayerId| match part {
+            None => Some(Thing::Layer(other)),
+            Some((family, item)) => {
+                let place = same_kind(project.layer(layer)?, family, item).position(|i| i.id == item.id)?;
+                same_kind(project.layer(other)?, family, item).nth(place).map(|i| Thing::Item(i.id))
+            }
+        };
+        let all = targets.into_iter().filter_map(owner_on).map(|o| Address { owner: o, param: at.param.clone() });
+        all.filter(|a| project.prop(a).is_some()).collect()
+    }
+
+    /// What values are now. For fields and everything else on screen.
+    pub fn eval(&self) -> Eval<'_> {
+        let eval = Eval::new(self.store.project());
+        match &self.expressions {
+            Some(runner) => eval.with_expressions(runner.as_ref()),
+            None => eval,
+        }
+    }
+
+    pub fn now(&self) -> Option<Moment> {
+        Some(Moment::new(self.session.comp?, self.session.frame))
+    }
+
     pub fn place(&self) -> Place {
-        Place { comp: self.session.comp }
+        Place { comp: self.session.comp, graph: None }
     }
 
     pub fn pick(&mut self, layers: impl IntoIterator<Item = LayerId>) {
@@ -69,4 +115,8 @@ impl App {
     pub fn go_to(&mut self, frame: Frame) {
         self.session.frame = frame.max(Frame(0));
     }
+}
+
+fn same_kind<'a>(layer: &'a Layer, family: Family, item: &'a Item) -> impl Iterator<Item = &'a Item> {
+    layer.items.of(family).iter().filter(|i| i.kind == item.kind)
 }

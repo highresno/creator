@@ -23,11 +23,22 @@ impl File {
         self.path.ends_with(".rs")
     }
 
-    /// Code that is in the app: not a test file, and only up to the test module at the end of the file.
+    /// Code that is in the app: not a test file, not the test module, not comments.
     pub fn app_lines(&self) -> impl Iterator<Item = (usize, &str)> {
         let code = self.is_rust() && self.path.contains("/src/");
-        let lines = self.text.lines().take_while(|l| !l.starts_with("#[cfg(test)]"));
-        lines.enumerate().map(|(i, l)| (i + 1, l)).filter(move |(_, l)| code && !l.trim_start().starts_with("//"))
+        let (mut after_mark, mut in_tests) = (false, false);
+        let lines = self.text.lines().enumerate().filter(move |(_, l)| {
+            if l.starts_with("#[cfg(test)]") {
+                after_mark = true;
+                return false;
+            }
+            // `mod tests {` goes on to a `}` at the start of a line; `mod tests;` is only this line.
+            let test = after_mark || in_tests;
+            in_tests = (after_mark && l.ends_with('{')) || (in_tests && !l.starts_with('}'));
+            after_mark = false;
+            !test
+        });
+        lines.map(|(i, l)| (i + 1, l)).filter(move |(_, l)| code && !l.trim_start().starts_with("//"))
     }
 }
 
@@ -51,10 +62,22 @@ fn read(root: &Path, at: &Path, files: &mut Vec<File>) -> io::Result<()> {
         }
         return Ok(());
     }
-    let known = ["rs", "toml", "md", "txt", "tsv"];
+    let known = ["rs", "toml", "md", "txt", "tsv", "create"];
     if at.extension().and_then(|e| e.to_str()).is_some_and(|e| known.contains(&e)) {
         let path = at.strip_prefix(root).unwrap_or(at).to_string_lossy().replace('\\', "/");
         files.push(File { path, text: fs::read_to_string(at)? });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::File;
+
+    #[test]
+    fn only_the_test_module_is_left_out() {
+        let lines = |text| File::new("crates/a/src/x.rs", text).app_lines().map(|(i, _)| i).collect::<Vec<_>>();
+        assert_eq!(lines("#[cfg(test)]\nmod tests;\nfn a() {}"), [3]);
+        assert_eq!(lines("fn a() {}\n#[cfg(test)]\nmod tests {\n    x\n}\nfn b() {}"), [1, 6]);
+    }
 }

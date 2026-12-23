@@ -1,0 +1,75 @@
+use super::Edit;
+use crate::schema;
+use crate::{EditError, Family, Home, Item, ItemId, Items, ParamKey, ParamSet, Thing};
+use std::sync::Arc;
+
+impl Edit<'_> {
+    /// A new effect, shape, node ... at the end of its list, with the default of every value.
+    pub fn add_item(&mut self, holder: Thing, family: Family, kind: &str) -> Result<ItemId, EditError> {
+        let spec = schema::item(family, kind).ok_or(EditError::Missing("that kind of part"))?;
+        let mut params = ParamSet::default();
+        params.add_missing(schema::item_params(family, spec), self.sizes(holder)?);
+        let id = self.new_id();
+        let item = Item { id, kind: ParamKey::new(kind), name: None, enabled: true, params };
+        self.items(holder)?.of_mut(family).push(item);
+        self.file(id, Home::Holder(holder));
+        Ok(id)
+    }
+
+    /// A part, to switch it off or change its values. Adding and removing have their own functions.
+    pub fn item(&mut self, id: ItemId) -> Result<&mut Item, EditError> {
+        let holder = self.project.holder(id).ok_or(EditError::Missing("the part"))?;
+        self.items(holder)?.get_mut(id).ok_or(EditError::Missing("the part"))
+    }
+
+    /// The lists of a layer, mask or graph, for sorting them.
+    pub fn items(&mut self, holder: Thing) -> Result<&mut Items, EditError> {
+        match holder {
+            Thing::Layer(id) => Ok(&mut self.layer(id)?.items),
+            Thing::Mask(id) => Ok(&mut self.mask(id)?.items),
+            Thing::Graph(id) => Ok(&mut self.graph(id)?.items),
+            Thing::Comp(_) | Thing::Track(_) | Thing::Item(_) | Thing::Media(_) => {
+                Err(EditError::Missing("a list of parts"))
+            }
+        }
+    }
+
+    /// Brings a project from a file up to what this version knows: values that came later get their default, and a value
+    /// outside its range is brought inside. Gives the code names of what was changed.
+    pub(crate) fn modernise(&mut self) -> Result<Vec<String>, EditError> {
+        self.project.homes = Arc::new(self.project.work_out_homes());
+        let mut changed = Vec::new();
+        for holder in self.project.holders() {
+            let sizes = self.sizes(holder)?;
+            if let Thing::Layer(id) = holder {
+                let layer = self.layer(id)?;
+                let kind = layer.kind.clone();
+                fit(&mut layer.params, || schema::layer_params(&kind), sizes, &mut changed);
+            }
+            for (family, item) in self.items(holder)?.all_mut() {
+                let Some(spec) = item.spec(family) else { continue }; // `check` says what is wrong
+                fit(&mut item.params, || schema::item_params(family, spec), sizes, &mut changed);
+            }
+        }
+        Ok(changed)
+    }
+}
+
+fn fit<I: Iterator<Item = &'static schema::ParamSpec>>(
+    params: &mut ParamSet,
+    specs: impl Fn() -> I,
+    sizes: schema::Sizes,
+    changed: &mut Vec<String>,
+) {
+    params.add_missing(specs(), sizes);
+    for spec in specs() {
+        let Some(prop) = params.get_mut(&spec.key) else { continue };
+        for value in std::iter::once(&mut prop.base).chain(prop.keys.iter_mut().map(|k| &mut k.value)) {
+            let fits = spec.accept(value).unwrap_or_else(|| spec.default_value(sizes));
+            if fits != *value {
+                changed.push(spec.key.to_string());
+                *value = fits;
+            }
+        }
+    }
+}

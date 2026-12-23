@@ -18,7 +18,7 @@ pub fn upgrade(project: &mut Value, from: u64) -> Result<(), FileError> {
 
 fn run(project: &mut Value, from: u64, to: u64, steps: &[Step]) -> Result<(), FileError> {
     if from > to {
-        return Err(FileError::TooNew { format: from });
+        return Err(FileError::TooNew { what: format!("format {from}") });
     }
     for format in from..to {
         let step = usize::try_from(format).ok().and_then(|f| f.checked_sub(1)).and_then(|i| steps.get(i));
@@ -51,7 +51,7 @@ mod tests {
         assert_eq!(value, Value::from(12));
         run(&mut value, 2, 3, &[one, two]).unwrap();
         assert_eq!(value, Value::from(122));
-        assert!(matches!(run(&mut value, 9, 3, &[one, two]), Err(FileError::TooNew { format: 9 })));
+        assert!(matches!(run(&mut value, 9, 3, &[one, two]), Err(FileError::TooNew { .. })));
         assert!(run(&mut value, 0, 3, &[one, two]).is_err());
     }
 }

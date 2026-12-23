@@ -1,0 +1,85 @@
+use crate::{AnyId, CompId, GraphId, ItemId, LayerId, MaskId, MediaId, ParamKey, TrackId};
+use serde::{Deserialize, Serialize};
+
+/// Anything that can be pointed at, by its id. The ONE type for "which one": the owner of a value, the source of a
+/// driver, the mask of an effect, what an expression names, what a command is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Thing {
+    Comp(CompId),
+    Track(TrackId),
+    Layer(LayerId),
+    /// An effect, a shape, a node ... (`Family`).
+    Item(ItemId),
+    Mask(MaskId),
+    Graph(GraphId),
+    Media(MediaId),
+}
+
+/// The kinds of `Thing`, for a value that may only point at one of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ThingKind {
+    Comp,
+    Track,
+    Layer,
+    Item,
+    Mask,
+    Graph,
+    Media,
+}
+
+impl Thing {
+    pub fn number(self) -> u64 {
+        match self {
+            Self::Comp(id) => id.number(),
+            Self::Track(id) => id.number(),
+            Self::Layer(id) => id.number(),
+            Self::Item(id) => id.number(),
+            Self::Mask(id) => id.number(),
+            Self::Graph(id) => id.number(),
+            Self::Media(id) => id.number(),
+        }
+    }
+
+    pub fn kind(self) -> ThingKind {
+        match self {
+            Self::Comp(_) => ThingKind::Comp,
+            Self::Track(_) => ThingKind::Track,
+            Self::Layer(_) => ThingKind::Layer,
+            Self::Item(_) => ThingKind::Item,
+            Self::Mask(_) => ThingKind::Mask,
+            Self::Graph(_) => ThingKind::Graph,
+            Self::Media(_) => ThingKind::Media,
+        }
+    }
+}
+
+/// Where a thing is kept. Worked out from the project, never saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Home {
+    /// Comps, media and graphs belong to the project itself.
+    Project,
+    /// Tracks, layers and masks.
+    Comp(CompId),
+    /// Items: the layer, mask or graph whose list they are in.
+    Holder(Thing),
+}
+
+/// Where a value is: the ONE way to point at a value, for fields, keys, drivers, expressions and undo. It does not say
+/// which comp, so it stays true when a layer moves to another one.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Address {
+    pub owner: Thing,
+    pub param: ParamKey,
+}
+
+impl Address {
+    pub fn new(owner: Thing, param: &str) -> Self {
+        Self { owner, param: ParamKey::new(param) }
+    }
+
+    pub fn layer(layer: LayerId, param: &str) -> Self {
+        Self::new(Thing::Layer(layer), param)
+    }
+}

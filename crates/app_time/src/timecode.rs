@@ -43,8 +43,8 @@ fn parse_clock(text: &str, fps: Fps) -> Option<f64> {
     let base = fps.timecode_base() as f64;
     match parts.as_slice() {
         [h, m, s, f] => Some(((h * 60.0 + m) * 60.0 + s) * base + f),
-        [h, m, s] => Some(((h * 60.0 + m) * 60.0 + s) * fps.per_second()),
-        [m, s] => Some((m * 60.0 + s) * fps.per_second()),
+        [h, m, s] => Some(((h * 60.0 + m) * 60.0 + s) * base),
+        [m, s] => Some((m * 60.0 + s) * base),
         _ => None,
     }
 }
@@ -106,6 +106,12 @@ mod tests {
         for text in ["", "abc", "2x", "1:2:3:4:5", "s", "2s2s", "1f2s", "inf", "nan", "1e9", "--2", ":", "2é"] {
             assert_eq!(read(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn a_typed_clock_lands_on_what_the_timecode_shows() {
+        let film = Fps::new(24000, 1001).unwrap();
+        assert_eq!(parse_time("1:30", film).map(|f| format_timecode(f, film)).as_deref(), Some("00:01:30:00"));
     }
 
     #[test]

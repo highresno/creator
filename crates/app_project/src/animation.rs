@@ -1,169 +1,220 @@
 //! A parameter over time. The same type for transform, effects, nodes, text, shapes, masks and cameras.
 
-use crate::{Address, Value};
+use crate::{Address, KeyId, Thing, Value};
 use app_time::Frame;
 use serde::{Deserialize, Serialize};
 
-/// How the value gets from this key to the next.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Interpolation {
-    #[default]
-    Linear,
-    Hold,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Key {
+    pub id: KeyId,
     pub frame: Frame,
     pub value: Value,
-    #[serde(default)]
-    pub interpolation: Interpolation,
+    /// Stay on this value until the next key.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hold: bool,
+    /// How the value leaves this key, one handle per number of the value. Empty = straight.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<Handle>,
+    /// How it arrives here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<Handle>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MixMode {
-    #[default]
-    Replace,
-    Add,
-}
-
-/// One layer of keys. Today a value has at most one; the file and the model already hold several, so mixing
-/// animations later does not change either (Blender had to rebuild its animation system for this).
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-pub struct AnimationLayer {
-    #[serde(default)]
-    pub mix: MixMode,
-    /// Sorted by frame, one key per frame. `Edit` keeps it so.
-    pub keys: Vec<Key>,
+/// The end of a curve handle, counted from its key.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Handle {
+    /// 0..1 of the time to the neighbour key, so moving a key keeps the shape.
+    pub time: f64,
+    /// In the numbers of the value. For a value without numbers (a path): the share of the way to the neighbour.
+    pub value: f64,
 }
 
 /// Copies another value, 1:1. `component` picks one number of a pair (0 = x), `None` copies the whole value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Driver {
+    #[serde(default)]
     pub component: Option<u8>,
     pub source: Address,
+    #[serde(default)]
     pub source_component: Option<u8>,
 }
 
-/// A value and everything that can change it over time.
+/// Code he writes to work out a value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Expression {
+    /// Where it names a layer or another thing there is `@0`, `@1` ...: the place in `refs`. The editor shows the names
+    /// they have now, so renaming never breaks it.
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refs: Vec<Option<Thing>>,
+    pub enabled: bool,
+}
+
+/// A value and everything that can change it over time. Worked out in this order: base, keys, drivers, expression.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Prop {
     /// The value when nothing below changes it.
     pub base: Value,
+    /// Sorted by frame, one key per frame. `Edit` keeps it so.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub animation: Vec<AnimationLayer>,
+    pub keys: Vec<Key>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drivers: Vec<Driver>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expression: Option<String>,
+    pub expression: Option<Expression>,
+}
+
+impl Key {
+    pub fn new(id: KeyId, frame: Frame, value: Value) -> Self {
+        Self { id, frame, value, hold: false, after: Vec::new(), before: Vec::new() }
+    }
+
+    fn handles_fit(&self) -> bool {
+        let one_each = self.value.numbers().len().max(1);
+        let fit = |h: &Vec<Handle>| h.is_empty() || h.len() == one_each;
+        let real = |h: &Handle| (0.0..=1.0).contains(&h.time) && h.value.is_finite();
+        fit(&self.after) && fit(&self.before) && self.after.iter().chain(&self.before).all(real)
+    }
 }
 
 impl Prop {
     pub fn fixed(base: Value) -> Self {
-        Self { base, animation: Vec::new(), drivers: Vec::new(), expression: None }
-    }
-
-    /// The keys that fields and the timeline show and edit.
-    pub fn keys(&self) -> &[Key] {
-        self.animation.first().map_or(&[], |layer| &layer.keys)
+        Self { base, keys: Vec::new(), drivers: Vec::new(), expression: None }
     }
 
     pub fn is_animated(&self) -> bool {
-        !self.keys().is_empty()
+        !self.keys.is_empty()
+    }
+
+    pub fn key(&self, id: KeyId) -> Option<&Key> {
+        self.keys.iter().find(|k| k.id == id)
     }
 
     pub fn key_at(&self, frame: Frame) -> Option<&Key> {
-        let keys = self.keys();
-        keys.binary_search_by_key(&frame, |k| k.frame).ok().and_then(|i| keys.get(i))
+        self.keys.binary_search_by_key(&frame, |k| k.frame).ok().and_then(|i| self.keys.get(i))
     }
 
-    /// The value from base and keys. Drivers and expressions need the rest of the project and come on top of this.
-    pub fn keyed_value(&self, frame: Frame) -> Value {
-        self.animation.iter().fold(self.base.clone(), |below, layer| match (layer.value_at(frame), layer.mix) {
-            (None, _) => below,
-            (Some(value), MixMode::Replace) => value,
-            (Some(value), MixMode::Add) => {
-                let add = value.numbers().to_vec();
-                below.map(|i, n| n + add.get(i).copied().unwrap_or(0.0))
-            }
-        })
+    /// The value from base and keys. For fields, engine and export ask `Eval`: drivers and expressions come on top.
+    /// Held before the first key and after the last one.
+    pub fn keyed_value(&self, frame: f64) -> Value {
+        let after = self.keys.partition_point(|k| k.frame.0 as f64 <= frame);
+        let next = self.keys.get(after);
+        let Some(from) = after.checked_sub(1).and_then(|i| self.keys.get(i)) else {
+            return next.map_or_else(|| self.base.clone(), |k| k.value.clone());
+        };
+        let Some(to) = next.filter(|_| !from.hold) else { return from.value.clone() };
+        let amount = (frame - from.frame.0 as f64) / (to.frame - from.frame).0 as f64;
+        between(from, to, amount)
     }
 
-    pub fn set_key(&mut self, frame: Frame, value: Value) {
-        if self.animation.is_empty() {
-            self.animation.push(AnimationLayer::default());
-        }
-        let Some(layer) = self.animation.first_mut() else { return };
-        match layer.keys.binary_search_by_key(&frame, |k| k.frame) {
+    /// Sets the value of the key on this frame. `new` is the id for a key that is not there yet.
+    pub fn set_key(&mut self, frame: Frame, value: Value, new: KeyId) {
+        match self.keys.binary_search_by_key(&frame, |k| k.frame) {
             Ok(i) => {
-                if let Some(key) = layer.keys.get_mut(i) {
+                if let Some(key) = self.keys.get_mut(i) {
                     key.value = value;
                 }
             }
-            Err(i) => layer.keys.insert(i, Key { frame, value, interpolation: Interpolation::default() }),
+            Err(i) => self.keys.insert(i, Key::new(new, frame, value)),
         }
     }
 
-    /// Takes a key away. When it was the last one, the value stays what it was at that key.
-    pub fn remove_key(&mut self, frame: Frame) -> bool {
-        let Some(layer) = self.animation.first_mut() else { return false };
-        let Ok(i) = layer.keys.binary_search_by_key(&frame, |k| k.frame) else { return false };
-        let gone = layer.keys.remove(i);
-        if layer.keys.is_empty() {
-            self.animation.remove(0);
-            self.base = gone.value;
+    /// Takes keys away. When none are left, the value stays what the last one of them was.
+    pub fn remove_keys(&mut self, gone: impl Fn(&Key) -> bool) -> bool {
+        let before = self.keys.len();
+        let last = self.keys.last().map(|k| k.value.clone());
+        self.keys.retain(|k| !gone(k));
+        if let Some(last) = last.filter(|_| self.keys.is_empty()) {
+            self.base = last;
         }
-        true
+        self.keys.len() != before
     }
 
-    /// Puts keys at new frames. Where two land on one frame, the moved one wins.
-    pub fn move_keys(&mut self, to: impl Fn(Frame) -> Option<Frame>) {
-        let Some(layer) = self.animation.first_mut() else { return };
-        let (mut moved, mut keys): (Vec<Key>, Vec<Key>) = (Vec::new(), Vec::new());
-        for key in layer.keys.drain(..) {
-            match to(key.frame) {
+    /// Puts keys on new frames. Where one lands on a key that stays, the moved one wins.
+    pub fn move_keys(&mut self, to: impl Fn(&Key) -> Option<Frame>) {
+        let (mut moved, mut stay) = (Vec::new(), Vec::new());
+        for key in self.keys.drain(..) {
+            match to(&key) {
                 Some(frame) => moved.push(Key { frame, ..key }),
-                None => keys.push(key),
+                None => stay.push(key),
             }
         }
-        keys.retain(|k| moved.iter().all(|m| m.frame != k.frame));
-        keys.append(&mut moved);
-        keys.sort_by_key(|k| k.frame);
-        keys.dedup_by_key(|k| k.frame);
-        layer.keys = keys;
+        stay.retain(|k| moved.iter().all(|m| m.frame != k.frame));
+        stay.append(&mut moved);
+        stay.sort_by_key(|k| k.frame);
+        stay.dedup_by_key(|k| k.frame);
+        self.keys = stay;
+    }
+
+    /// `None` = in order. Else what is wrong.
+    pub(crate) fn fault(&self, fits: impl Fn(&Value) -> bool) -> Option<&'static str> {
+        let sorted = self.keys.iter().zip(self.keys.iter().skip(1)).all(|(a, b)| a.frame < b.frame);
+        match () {
+            () if !fits(&self.base) => Some("a value it can not have"),
+            () if !sorted => Some("keys out of order"),
+            () if !self.keys.iter().all(|k| fits(&k.value)) => Some("a key it can not have"),
+            () if !self.keys.iter().all(Key::handles_fit) => Some("a key with a broken curve"),
+            () => None,
+        }
     }
 }
 
-impl AnimationLayer {
-    /// Held before the first key and after the last one.
-    pub fn value_at(&self, frame: Frame) -> Option<Value> {
-        let after = self.keys.partition_point(|k| k.frame <= frame);
-        let next = self.keys.get(after);
-        let Some(previous) = after.checked_sub(1).and_then(|i| self.keys.get(i)) else {
-            return next.map(|k| k.value.clone());
-        };
-        let Some(next) = next.filter(|_| previous.interpolation == Interpolation::Linear) else {
-            return Some(previous.value.clone());
-        };
-        let length = (next.frame - previous.frame).0 as f64;
-        Some(previous.value.mix(&next.value, (frame - previous.frame).0 as f64 / length))
+fn between(from: &Key, to: &Key, amount: f64) -> Value {
+    if from.after.is_empty() && to.before.is_empty() {
+        return from.value.mix(&to.value, amount);
     }
+    let curve = |i: usize, a: f64, b: f64| {
+        let straight = Handle { time: 0.0, value: 0.0 };
+        let (leave, arrive) = (from.after.get(i), to.before.get(i));
+        // A side without a handle points straight at the other key.
+        let (out, back) = (leave.copied().unwrap_or(straight), arrive.copied().unwrap_or(straight));
+        let t = solve(out.time, 1.0 - back.time, amount);
+        bezier(a, a + out.value, b + back.value, b, t)
+    };
+    if from.value.numbers().is_empty() {
+        return from.value.mix(&to.value, curve(0, 0.0, 1.0));
+    }
+    let goal = to.value.numbers();
+    from.value.map(|i, a| goal.get(i).map_or(a, |b| curve(i, a, *b)))
+}
+
+fn bezier(a: f64, b: f64, c: f64, d: f64, t: f64) -> f64 {
+    let s = 1.0 - t;
+    s * s * s * a + 3.0 * s * s * t * b + 3.0 * s * t * t * c + t * t * t * d
+}
+
+/// Where on the curve the time is `x`. Time only goes forward (handles stay inside 0..1), so halving always finds it.
+fn solve(p1: f64, p2: f64, x: f64) -> f64 {
+    let (mut low, mut high) = (0.0, 1.0);
+    for _ in 0..40 {
+        let middle = f64::midpoint(low, high);
+        if bezier(0.0, p1, p2, 1.0, middle) < x {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    f64::midpoint(low, high)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::AnyId;
 
-    fn number(prop: &Prop, frame: i64) -> f64 {
-        prop.keyed_value(Frame(frame)).numbers()[0]
+    fn number(prop: &Prop, frame: f64) -> f64 {
+        prop.keyed_value(frame).number().unwrap()
     }
 
     fn keyed(keys: &[(i64, f64)]) -> Prop {
         let mut prop = Prop::fixed(Value::Number(7.0));
-        for (frame, n) in keys {
-            prop.set_key(Frame(*frame), Value::Number(*n));
+        for (id, (frame, n)) in (1..).zip(keys) {
+            prop.set_key(Frame(*frame), Value::Number(*n), KeyId::from_number(id));
         }
         prop
     }
@@ -171,41 +222,39 @@ mod tests {
     #[test]
     fn linear_between_keys_and_held_outside() {
         let prop = keyed(&[(20, 200.0), (10, 100.0)]);
-        assert_eq!([0, 10, 15, 20, 99].map(|f| number(&prop, f)), [100.0, 100.0, 150.0, 200.0, 200.0]);
+        assert_eq!([0.0, 10.0, 12.5, 20.0, 99.0].map(|f| number(&prop, f)), [100.0, 100.0, 125.0, 200.0, 200.0]);
     }
 
     #[test]
     fn hold_keeps_the_value_until_the_next_key() {
         let mut prop = keyed(&[(0, 1.0), (10, 2.0)]);
-        prop.animation[0].keys[0].interpolation = Interpolation::Hold;
-        assert_eq!([0, 9, 10].map(|f| number(&prop, f)), [1.0, 1.0, 2.0]);
+        prop.keys[0].hold = true;
+        assert_eq!([0.0, 9.9, 10.0].map(|f| number(&prop, f)), [1.0, 1.0, 2.0]);
+    }
+
+    #[test]
+    fn handles_ease_and_may_shoot_past() {
+        let mut prop = keyed(&[(0, 0.0), (10, 100.0)]);
+        prop.keys[0].after = vec![Handle { time: 0.5, value: 0.0 }];
+        prop.keys[1].before = vec![Handle { time: 0.5, value: 0.0 }];
+        assert!(number(&prop, 2.0) < 15.0 && number(&prop, 8.0) > 85.0);
+        assert!((number(&prop, 5.0) - 50.0).abs() < 1e-6);
+        prop.keys[1].before = vec![Handle { time: 0.5, value: 80.0 }];
+        assert!(number(&prop, 8.0) > 100.0);
     }
 
     #[test]
     fn removing_the_last_key_keeps_the_value() {
         let mut prop = keyed(&[(5, 42.0)]);
-        assert!(prop.remove_key(Frame(5)));
-        assert!(!prop.is_animated());
-        assert_eq!(number(&prop, 0), 42.0);
+        assert!(prop.remove_keys(|k| k.frame == Frame(5)));
+        assert_eq!((prop.is_animated(), number(&prop, 0.0)), (false, 42.0));
     }
 
     #[test]
-    fn a_moved_key_wins_over_the_one_it_lands_on() {
+    fn a_moved_key_wins_and_keeps_its_id() {
         let mut prop = keyed(&[(0, 1.0), (10, 2.0), (20, 3.0)]);
-        prop.move_keys(|f| (f == Frame(0)).then_some(Frame(10)));
-        assert_eq!(
-            prop.keys().iter().map(|k| (k.frame.0, k.value.numbers()[0])).collect::<Vec<_>>(),
-            [(10, 1.0), (20, 3.0)]
-        );
-    }
-
-    #[test]
-    fn a_second_animation_layer_adds() {
-        let mut prop = keyed(&[(0, 10.0)]);
-        prop.animation.push(AnimationLayer {
-            mix: MixMode::Add,
-            keys: vec![Key { frame: Frame(0), value: Value::Number(5.0), interpolation: Interpolation::Linear }],
-        });
-        assert_eq!(number(&prop, 3), 15.0);
+        prop.move_keys(|k| (k.frame == Frame(0)).then_some(Frame(10)));
+        let left: Vec<_> = prop.keys.iter().map(|k| (k.id.number(), k.frame.0, k.value.clone())).collect();
+        assert_eq!(left, [(1, 10, Value::Number(1.0)), (3, 20, Value::Number(3.0))]);
     }
 }

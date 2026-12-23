@@ -31,13 +31,7 @@ fn key(id: &'static str, param: &'static str, need: Check) -> Command {
 fn clear(id: &'static str, param: &'static str, need: Check) -> Command {
     Command::new(id, Need::Check(need), ActsOn::AllSelected, move |app| {
         let (values, frame) = (app.target_values(param), app.session.frame);
-        app.store.edit(id, app.place(), |e| {
-            values.iter().try_for_each(|at| {
-                let prop = e.prop(at)?;
-                *prop = Prop { base: prop.keyed_value(frame), animation: Vec::new(), ..prop.clone() };
-                Ok(())
-            })
-        })
+        app.store.edit(id, app.place(), |e| values.iter().try_for_each(|at| e.clear_keys(at, frame)))
     })
 }
 

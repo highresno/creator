@@ -16,7 +16,7 @@ pub const LAYERS: &[&[&str]] = &[
 ];
 
 /// Only these may know about the window.
-const WINDOW: &[&str] = &["app_ui_kit", "app_panels", "video_app"];
+const WINDOW: &[&str] = &["app_ui_kit", "video_app"];
 
 const MAX_LINES: usize = 800;
 
@@ -35,13 +35,14 @@ pub fn layers(files: &[File]) -> Vec<Problem> {
         };
         let deps = file.text.split("[dev-dependencies]").next().unwrap_or_default();
         for (i, line) in deps.lines().enumerate() {
+            let line = line.strip_prefix("[dependencies.").map_or(line, |l| l.trim_end_matches(']'));
             let used = line.split(['.', ' ', '=']).next().unwrap_or_default();
             if layer_of(used).is_some_and(|l| l >= own) && used != krate {
                 let fix = "move the shared part down a layer; never reach up or sideways";
                 out.push(Problem::new(&file.path, i + 1, format!("{krate} may not use {used}"), fix));
             }
             if ["egui", "eframe", "egui_wgpu", "winit"].contains(&used) && !WINDOW.contains(&krate) {
-                let fix = "ask for it with a ViewRequest, or do it in app_ui_kit / app_panels";
+                let fix = "panels use what app_ui_kit exports; others ask for it with a ViewRequest";
                 out.push(Problem::new(&file.path, i + 1, format!("{krate} may not know about the window"), fix));
             }
         }
@@ -54,7 +55,11 @@ pub fn lints_are_on(files: &[File]) -> Vec<Problem> {
     let off = manifests.filter(|f| !f.text.contains("[lints]\nworkspace = true"));
     let manifest =
         off.map(|f| Problem::new(&f.path, 1, "the shared lint rules are not on", "add [lints] workspace = true"));
-    let allow = lines(files, |f| f.is_rust(), |l| l.contains("#[allow(") || l.contains("#![allow("));
+    let allow = lines(
+        files,
+        |f| f.is_rust(),
+        |l| ["#[allow(", "#![allow(", "#[expect(", "#![expect("].iter().any(|w| l.contains(w)),
+    );
     manifest
         .chain(allow.map(|(f, i)| {
             Problem::new(&f.path, i, "a lint is switched off", "fix what it says, or change the rule for all of us")
@@ -111,6 +116,51 @@ pub fn named_files_exist(files: &[File]) -> Vec<Problem> {
     out
 }
 
+const FINGERPRINTS: &str = "crates/app_format/tests/files/fingerprints.tsv";
+
+/// Project files of old versions are never changed: they stand for the files he has.
+pub fn old_files_are_unchanged(files: &[File]) -> Vec<Problem> {
+    let known = files.iter().find(|f| f.path == FINGERPRINTS).map_or("", |f| f.text.as_str());
+    let old = files.iter().filter(|f| f.path.ends_with(".create"));
+    let mut lines: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    for file in old {
+        let name = file.path.rsplit('/').next().unwrap_or_default();
+        let line = format!("{name}\t{:016x}", fingerprint(&file.text));
+        if !known.lines().any(|l| l == line) {
+            let fix = "put the old file back with git; only a NEW file gets a new line in fingerprints.tsv";
+            out.push(Problem::new(&file.path, 1, format!("not the file that was written then ({line})"), fix));
+        }
+        lines.push(name.to_owned());
+    }
+    for (i, line) in known.lines().enumerate() {
+        if !lines.iter().any(|n| line.starts_with(n.as_str())) {
+            out.push(Problem::new(FINGERPRINTS, i + 1, format!("{line} is gone"), "put the old file back with git"));
+        }
+    }
+    out
+}
+
+/// FNV-1a: the same on every machine and in every version of Rust.
+fn fingerprint(text: &str) -> u64 {
+    let bytes = text.bytes().filter(|b| *b != b'\r');
+    bytes.fold(0xcbf2_9ce4_8422_2325, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
+}
+
+/// Text from him becomes a name in one place, so a word of the app never ends up in a project.
+pub fn names_are_made_in_one_place(files: &[File]) -> Vec<Problem> {
+    let mut out = Vec::new();
+    for file in files.iter().filter(|f| f.krate().is_some_and(|k| k != "app_project")) {
+        for (i, line) in file.app_lines() {
+            if line.contains("Name::own(") || line.contains("Name::Own(") && !line.contains("=>") {
+                let fix = "he typed it: Edit::rename. The app made it up: Name::next, Name::Word or Name::Source";
+                out.push(Problem::new(&file.path, i, "a name made outside Edit::rename", fix));
+            }
+        }
+    }
+    out
+}
+
 fn lines<'a>(
     files: &'a [File],
     which: impl Fn(&File) -> bool + 'a,
@@ -134,6 +184,8 @@ mod tests {
             ("app_time", "app_project.workspace = true"),
             ("app_format", "app_labels = { path = \"../app_labels\" }"),
             ("app_render", "egui.workspace = true"),
+            ("app_render", "[dependencies.app_panels]"),
+            ("app_panels", "egui.workspace = true"),
             ("app_new", ""),
         ];
         for (krate, dep) in bad {
@@ -149,7 +201,24 @@ mod tests {
         assert_eq!(lints_are_on(&[File::new("crates/a/Cargo.toml", "[package]")]).len(), 1);
         assert!(lints_are_on(&[File::new("crates/a/Cargo.toml", LINTS)]).is_empty());
         assert_eq!(lints_are_on(&[File::new("crates/a/src/lib.rs", "#[allow(dead_code)]")]).len(), 1);
+        assert_eq!(lints_are_on(&[File::new("crates/a/src/lib.rs", "#![expect(clippy::panic)]")]).len(), 1);
         assert_eq!(no_switched_off_tests(&[File::new("crates/a/src/lib.rs", "    #[ignore = \"later\"]")]).len(), 1);
+    }
+
+    #[test]
+    fn a_changed_or_missing_old_file_is_noticed() {
+        let file = File::new("crates/app_format/tests/files/format-1.create", "a");
+        let list = |hash: &str| File::new(FINGERPRINTS, &format!("format-1.create\t{hash}"));
+        let good = list(&format!("{:016x}", fingerprint("a")));
+        assert!(old_files_are_unchanged(&[file.clone(), good.clone()]).is_empty());
+        assert_eq!(old_files_are_unchanged(&[file, list("0")]).len(), 1);
+        assert_eq!(old_files_are_unchanged(&[good]).len(), 1);
+    }
+
+    #[test]
+    fn a_word_of_the_app_can_not_become_a_name() {
+        let line = "let n = Name::own(text(\"param.radius\"));";
+        assert_eq!(names_are_made_in_one_place(&[File::new("crates/app_panels/src/x.rs", line)]).len(), 1);
     }
 
     #[test]

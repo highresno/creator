@@ -11,7 +11,7 @@ logic properly here, and never copy a fault. Read its README section for your fe
 1. **Backend names never show and never change.** Every command, effect, value, choice and layer type has a generic code
    name. What Magnus sees is in ONE file, `crates/app_labels/src/labels.txt`. Never save, compare or search for a
    display name. A project stores `Name::Numbered { kind: "solid", .. }`, not "Solid 1". An expression that names a
-   layer stores its id.
+   layer stores its id. A name he types goes through `Edit::rename`.
 2. **One thing, one place.** Before you build a field, row, menu, list, picker or helper: look in `COMPONENTS.md` and
    search the code. Add what is missing to the shared one, so every panel gets it. Never a second version.
 3. **The project changes through `Store::edit` or `Store::drag`, nowhere else.** That is what makes undo complete.
@@ -38,7 +38,7 @@ logic properly here, and never copy a fault. Read its README section for your fe
 - What fits where: `docs/architecture.md`. How things feel: `FEEL.md`. What words mean: `GLOSSARY.md`.
 - A new value: one `ParamSpec` in `crates/app_project/src/schema/`. It then has a field in every panel, keys, drivers,
   undo and a place in the file by itself. Give it its true range; the range picks the control.
-- A new effect: one `EffectSpec` there, one drawing function in the engine. Not one line in any panel.
+- A new effect, shape, animator or node: one `ItemSpec` there, one drawing function in the engine. Not one line in any panel.
 - A new command: a line in its family file in `crates/app_commands/src/`, with what it needs and what several picked
   layers mean. Search, menus, keys and the tests find it by themselves.
 - A change to what is saved: `crates/app_format/src/lib.rs` says how. Files in its `tests/files/` are never changed.

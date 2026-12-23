@@ -23,6 +23,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_geom"
+version = "0.1.0"
+
+[[package]]
 name = "app_labels"
 version = "0.1.0"
 dependencies = [
@@ -33,6 +37,7 @@ dependencies = [
 name = "app_project"
 version = "0.1.0"
 dependencies = [
+ "app_geom",
  "app_time",
  "serde",
 ]

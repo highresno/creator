@@ -20,4 +20,4 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 A key, menu, button or field asks for a command or a drag. The `Store` makes a new project out of the old one and shares
 all that did not change, checks that it hangs together, and remembers the old one as the undo step. The engine and the
 autosave get an `Arc` of the project and work on it on their own threads. Nobody waits, and nobody sees a half-made
-change. The viewer, the timeline and the export read the same project through `Project::value`, so they can not disagree.
+change. The viewer, the timeline and the export read the same project through `Eval`, so they can not disagree.

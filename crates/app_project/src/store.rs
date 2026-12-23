@@ -1,20 +1,25 @@
 //! Holds the project and its one history. Ctrl+Z follows the order things were done in, across every panel and comp.
 
 use crate::check::check;
-use crate::{CompId, Edit, EditError, Project};
+use crate::{CompId, Edit, EditError, GraphId, LayerId, Project};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
-/// Where a step was made, so undo can show it before it takes it back.
+/// What was open, so undo and redo can show where something happened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Place {
     pub comp: Option<CompId>,
+    pub graph: Option<GraphId>,
 }
 
 /// One thing that was done. `name` is a code name; the words are in `app_labels`.
 #[derive(Debug, Clone)]
 pub struct Step {
     pub name: &'static str,
-    pub place: Place,
+    before: Place,
+    after: Place,
+    /// Joined with the next one that has the same number.
+    join: Option<u64>,
     other: Arc<Project>,
 }
 
@@ -32,15 +37,21 @@ pub struct Store {
     undone: Vec<Step>,
     drag: Option<Drag>,
     revision: u64,
+    /// What had to be changed in the file that was opened: code names of values.
+    repaired: Vec<String>,
 }
 
 impl Store {
-    /// Starts with a project from a file, with an empty history. Refused when it does not hang together.
-    /// Values the file does not have yet, because they came to the app later, get their default.
+    /// Starts with a project from a file, with an empty history. Refused when it does not hang together. Values the
+    /// file does not have, or that are outside what this version allows, are put right first (`repaired`).
     pub fn open(mut project: Project) -> Result<Self, EditError> {
-        Edit { project: &mut project }.add_missing_values();
-        check(&project)?;
-        Ok(Self { now: Arc::new(project), ..Self::default() })
+        let repaired = Edit::new(&mut project).modernise()?;
+        project.homes = Arc::new(check(&project)?);
+        Ok(Self { now: Arc::new(project), repaired, ..Self::default() })
+    }
+
+    pub fn repaired(&self) -> &[String] {
+        &self.repaired
     }
 
     /// The project as it is now, a running drag included. Keep the `Arc` as long as you like; it never changes.
@@ -61,13 +72,25 @@ impl Store {
         place: Place,
         change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>,
     ) -> Result<T, EditError> {
+        self.edit_joined(name, place, None, change)
+    }
+
+    /// Like `edit`, but steps with the same `join` right after each other become one: a held arrow key, a wheel being
+    /// turned. Use a new number each time the key goes down.
+    pub fn edit_joined<T>(
+        &mut self,
+        name: &'static str,
+        place: Place,
+        join: Option<u64>,
+        change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>,
+    ) -> Result<T, EditError> {
         if self.drag.is_some() {
             return Err(EditError::Busy);
         }
         let before = Arc::clone(&self.now);
         let (after, result) = changed(&before, change)?;
         self.show(after);
-        self.remember(name, place, before);
+        self.remember(name, place, join, before);
         Ok(result)
     }
 
@@ -92,7 +115,7 @@ impl Store {
     /// Let go: the drag becomes one step.
     pub fn end_drag(&mut self) -> Result<(), EditError> {
         let drag = self.drag.take().ok_or(EditError::NoDrag)?;
-        self.remember(drag.name, drag.place, drag.before);
+        self.remember(drag.name, drag.place, None, drag.before);
         Ok(())
     }
 
@@ -116,15 +139,22 @@ impl Store {
         self.undone.last()
     }
 
+    /// Says what is open after the last step, when that step changed it (a new comp is opened). Redo goes there.
+    pub fn moved_to(&mut self, place: Place) {
+        if let Some(step) = self.done.last_mut().filter(|_| self.undone.is_empty()) {
+            step.after = place;
+        }
+    }
+
     /// Takes back the last thing done and says where it was. Never in the middle of a drag.
     pub fn undo(&mut self) -> Option<Place> {
         if self.drag.is_some() {
             return None;
         }
         let step = self.done.pop()?;
-        let back = self.swap(step);
-        let place = back.place;
-        self.undone.push(back);
+        let step = self.swap(step);
+        let place = step.before;
+        self.undone.push(step);
         Some(place)
     }
 
@@ -133,23 +163,27 @@ impl Store {
             return None;
         }
         let step = self.undone.pop()?;
-        let back = self.swap(step);
-        let place = back.place;
-        self.done.push(back);
+        let step = self.swap(step);
+        let place = step.after;
+        self.done.push(step);
         Some(place)
     }
 
     fn swap(&mut self, step: Step) -> Step {
         let now = Arc::clone(&self.now);
         self.go_to(&step.other);
-        Step { other: now, ..step }
+        Step { other: now, join: None, ..step }
     }
 
-    fn remember(&mut self, name: &'static str, place: Place, before: Arc<Project>) {
-        if !before.same_content(&self.now) {
-            self.done.push(Step { name, place, other: before });
-            self.undone.clear();
+    fn remember(&mut self, name: &'static str, place: Place, join: Option<u64>, before: Arc<Project>) {
+        if before.same_content(&self.now) {
+            return;
         }
+        let joins = join.is_some() && self.undone.is_empty() && self.done.last().is_some_and(|s| s.join == join);
+        if !joins {
+            self.done.push(Step { name, before: place, after: place, join, other: before });
+        }
+        self.undone.clear();
     }
 
     /// Back to an earlier project, but ids that were used stay used.
@@ -171,7 +205,28 @@ fn changed<T>(
     change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>,
 ) -> Result<(Project, T), EditError> {
     let mut project = before.clone();
-    let result = change(&mut Edit { project: &mut project })?;
-    check(&project)?;
+    let mut edit = Edit::new(&mut project);
+    let result = change(&mut edit)?;
+    let freed = std::mem::take(&mut edit.freed);
+    project.homes = Arc::new(check(&project)?);
+    locked_are_left_alone(before, &project, &freed)?;
     Ok((project, result))
+}
+
+/// A layer on a locked track is never changed, whoever asks. Only setting it free from something that goes is allowed.
+fn locked_are_left_alone(before: &Project, after: &Project, freed: &BTreeSet<LayerId>) -> Result<(), EditError> {
+    for (old, new) in before.comps().filter_map(|c| Some((c, after.comp(c.id)?))) {
+        for track in old.tracks.iter().filter(|t| t.locked) {
+            if new.track(track.id).is_some_and(|t| !t.locked) {
+                continue;
+            }
+            for layer in old.layers().filter(|l| l.track == track.id && !freed.contains(&l.id)) {
+                let same = new.layer(layer.id).is_some_and(|l| Arc::ptr_eq(l, layer) || l == layer);
+                if !same {
+                    return Err(EditError::Locked);
+                }
+            }
+        }
+    }
+    Ok(())
 }

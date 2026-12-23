@@ -34,7 +34,7 @@ impl Need {
             Self::Comp => when(app.comp().is_some(), "no_comp"),
             Self::Layers => {
                 Self::Comp.check(app)?;
-                when(app.comp().is_some_and(|c| !c.layers.is_empty()), "no_layers")
+                when(app.comp().is_some_and(|c| c.layers().next().is_some()), "no_layers")
             }
             Self::Targets => {
                 Self::Layers.check(app)?;

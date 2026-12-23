@@ -1,62 +1,11 @@
-use crate::schema::{self, ParamSpec, Sizes};
-use crate::{CompId, EffectId, LayerId, MediaId, Name, Prop, TrackId, Value};
-use app_time::Frame;
+use crate::schema::{self, ParamSpec};
+use crate::{CompId, Items, LayerId, MediaId, Name, ParamSet, TrackId};
+use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
-use std::borrow::Borrow;
-use std::collections::BTreeMap;
-use std::sync::Arc;
-
-/// The code name of a parameter.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct ParamKey(Arc<str>);
-
-impl ParamKey {
-    pub fn new(key: &str) -> Self {
-        Self(key.into())
-    }
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl Borrow<str> for ParamKey {
-    fn borrow(&self) -> &str {
-        &self.0
-    }
-}
-
-/// Values by code name. A key this version does not know is kept, so a file from a newer app loses nothing.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct ParamSet(BTreeMap<ParamKey, Prop>);
-
-impl ParamSet {
-    pub fn get(&self, key: &str) -> Option<&Prop> {
-        self.0.get(key)
-    }
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut Prop> {
-        self.0.get_mut(key)
-    }
-    pub fn insert(&mut self, key: &str, prop: Prop) {
-        self.0.insert(ParamKey::new(key), prop);
-    }
-    /// The default for every value that is not there.
-    pub fn add_missing(&mut self, specs: impl Iterator<Item = &'static ParamSpec>, sizes: Sizes) {
-        for spec in specs.filter(|s| self.get(s.key).is_none()).collect::<Vec<_>>() {
-            self.insert(spec.key, Prop::fixed(spec.default_value(sizes)));
-        }
-    }
-    pub fn iter(&self) -> impl Iterator<Item = (&ParamKey, &Prop)> {
-        self.0.iter()
-    }
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&ParamKey, &mut Prop)> {
-        self.0.iter_mut()
-    }
-}
 
 /// When a layer is there: frames of its comp, `end` is the first frame without it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Span {
     pub start: Frame,
     pub end: Frame,
@@ -66,13 +15,16 @@ impl Span {
     pub fn contains(self, frame: Frame) -> bool {
         self.start <= frame && frame < self.end
     }
+    pub fn moved(self, by: Frame) -> Self {
+        Self { start: self.start + by, end: self.end + by }
+    }
     pub fn overlaps(self, other: Self) -> bool {
         self.start < other.end && other.start < self.end
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", tag = "type")]
+#[serde(rename_all = "snake_case", tag = "type", deny_unknown_fields)]
 pub enum LayerKind {
     Solid,
     Empty,
@@ -107,24 +59,7 @@ impl LayerKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Effect {
-    pub id: EffectId,
-    /// Which effect: the key in `schema::EFFECTS`.
-    pub kind: ParamKey,
-    /// Magnus's own name for it, if he gave one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    pub enabled: bool,
-    pub params: ParamSet,
-}
-
-impl Effect {
-    pub fn spec(&self, key: &str) -> Option<&'static ParamSpec> {
-        schema::effect_params(schema::effect(self.kind.as_str())?).find(|s| s.key == key)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Layer {
     pub id: LayerId,
     pub kind: LayerKind,
@@ -132,6 +67,7 @@ pub struct Layer {
     pub track: TrackId,
     pub span: Span,
     /// Where in the source `span.start` is, in seconds. Seconds, because the source has its own frame rate.
+    /// Never count with it yourself: ask `Layer::source_time`.
     #[serde(default)]
     pub source_start: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -143,9 +79,9 @@ pub struct Layer {
     #[serde(default)]
     pub sound_off: bool,
     pub params: ParamSet,
-    /// First in the list is worked out first.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub effects: Vec<Effect>,
+    /// Effects, shapes, animators.
+    #[serde(default, skip_serializing_if = "Items::is_empty")]
+    pub items: Items,
 }
 
 impl Layer {
@@ -153,21 +89,18 @@ impl Layer {
         schema::layer_params(&self.kind).find(|s| s.key == key)
     }
 
-    pub fn effect(&self, id: EffectId) -> Option<&Effect> {
-        self.effects.iter().find(|e| e.id == id)
-    }
-
-    /// Every set of values on the layer: its own and those of its effects.
+    /// Every set of values on the layer: its own and those of its parts.
     pub fn param_sets(&self) -> impl Iterator<Item = &ParamSet> {
-        std::iter::once(&self.params).chain(self.effects.iter().map(|e| &e.params))
+        std::iter::once(&self.params).chain(self.items.all().map(|(_, i)| &i.params))
     }
 
     pub fn param_sets_mut(&mut self) -> impl Iterator<Item = &mut ParamSet> {
-        std::iter::once(&mut self.params).chain(self.effects.iter_mut().map(|e| &mut e.params))
+        std::iter::once(&mut self.params).chain(self.items.all_mut().map(|(_, i)| &mut i.params))
     }
 
-    /// The value from base and keys, without drivers, expressions or an open drag.
-    pub fn keyed_value(&self, key: &str, frame: Frame) -> Option<Value> {
-        self.params.get(key).map(|p| p.keyed_value(frame))
+    /// The moment in the source, in seconds, that is on screen at `frame` of the comp. The ONE place for this, for
+    /// picture, sound, thumbnails, nested comps and export; speed belongs here when it comes.
+    pub fn source_time(&self, frame: f64, comp: Fps) -> f64 {
+        self.source_start + (frame - self.span.start.0 as f64) / comp.per_second()
     }
 }

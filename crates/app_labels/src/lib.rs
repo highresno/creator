@@ -28,11 +28,12 @@ pub fn all() -> impl Iterator<Item = (&'static str, &'static Label)> {
     table().iter().map(|(k, l)| (*k, l))
 }
 
-/// What a layer or comp is called on screen. `source` = the name of the media or comp it shows.
+/// What something is called on screen. `source` = the name of what it shows: the file, the comp, the text.
 pub fn name(name: &Name, source: Option<&str>) -> String {
     match name {
         Name::Own(own) => own.clone(),
         Name::Numbered { kind, number } => format!("{} {number}", text(&format!("name.{kind}"))),
+        Name::Word(key) => text(key).to_owned(),
         Name::Source => source.unwrap_or_default().to_owned(),
     }
 }
@@ -63,7 +64,8 @@ fn parse_line(line: &'static str) -> Option<(&'static str, Label)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use app_project::schema;
+    use app_project::Family;
+    use app_project::schema::{self, Choices};
     use std::collections::BTreeSet;
 
     #[test]
@@ -80,13 +82,22 @@ mod tests {
     fn everything_described_in_the_schema_has_a_name() {
         let layer = schema::TRANSFORM.iter().chain(schema::VOLUME).chain(schema::SOLID);
         let mut wanted = BTreeSet::new();
-        for spec in layer.chain(schema::EFFECTS.iter().flat_map(schema::effect_params)).filter(|s| !s.hidden) {
+        for spec in layer
+            .chain(
+                Family::ALL
+                    .into_iter()
+                    .flat_map(|f| schema::items(f).iter().flat_map(move |i| schema::item_params(f, i))),
+            )
+            .filter(|s| !s.hidden)
+        {
             wanted.insert(format!("param.{}", spec.key));
-            wanted.extend(spec.choices.iter().map(|c| format!("enum.{}.{c}", spec.key)));
+            if let Choices::Fixed(choices) = spec.choices {
+                wanted.extend(choices.iter().map(|c| format!("enum.{}.{c}", spec.key)));
+            }
         }
-        for effect in schema::EFFECTS {
-            wanted.insert(format!("effect.{}", effect.key));
-            wanted.insert(format!("category.{}", effect.category));
+        for (family, item) in Family::ALL.into_iter().flat_map(|f| schema::items(f).iter().map(move |i| (f, i))) {
+            wanted.insert(format!("{}.{}", family.code(), item.key));
+            wanted.insert(format!("category.{}", item.category));
         }
         let missing: Vec<_> = wanted.iter().filter(|k| get(k).is_none()).collect();
         assert!(missing.is_empty(), "add to labels.txt: {missing:?}");

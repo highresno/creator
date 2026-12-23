@@ -12,6 +12,8 @@
 
 Every status but `open` and `dropped` names the test that proves it. `cargo xtask ledger` counts them per step.
 A row covers what the prototype does with it, small details included: read the README section on branch `prototype`.
+The prototype is frozen as the reference at commit `fa1509d` of branch `prototype` (24 December 2026). Pictures of it are in
+`reference/pictures/`, made by `reference/pictures.js`.
 Rules that are not commands, effects or nodes (feel, drags, menus) get rows of their own when you find them: `rule.<name>`.
 
 `reference/prototype.json` holds every command, key, value, effect, node and label of the prototype, read from the running

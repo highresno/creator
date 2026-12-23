@@ -2,23 +2,15 @@
 //! timeline, and the entry in search. How it is drawn is in the engine, found by `key`.
 
 use super::transform::BLEND_MODES;
-use super::{ParamSpec, Unit};
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct EffectSpec {
-    /// Code name: stable for ever, it is in the project files.
-    pub key: &'static str,
-    pub category: &'static str,
-    pub params: &'static [ParamSpec],
-}
+use super::{ItemSpec, ParamSpec, Unit};
 
 /// Every effect has these, after its own.
-pub const COMMON: &[ParamSpec] = &[
+pub static COMMON: &[ParamSpec] = &[
     ParamSpec::choice("blend", BLEND_MODES, "normal"),
     ParamSpec::number("amount", 100.0).range(0.0, 100.0).unit(Unit::Percent).feel(0.5, 5.0, 0),
 ];
 
-pub const EFFECTS: &[EffectSpec] = &[EffectSpec {
+pub static EFFECTS: &[ItemSpec] = &[ItemSpec {
     key: "gaussian_blur",
     category: "blur",
     params: &[
@@ -30,7 +22,3 @@ pub const EFFECTS: &[EffectSpec] = &[EffectSpec {
         ParamSpec::switch("linear_light", true),
     ],
 }];
-
-pub fn effect(key: &str) -> Option<&'static EffectSpec> {
-    EFFECTS.iter().find(|e| e.key == key)
-}

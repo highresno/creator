@@ -21,7 +21,7 @@ pub fn commands() -> Vec<Command> {
             Ok(())
         }),
         Command::new("layer.select_all", Need::Check(something_unpicked), ActsOn::NotLayers, |app| {
-            let all: Vec<_> = app.comp().into_iter().flat_map(|c| c.layers.keys().copied()).collect();
+            let all: Vec<_> = app.comp().into_iter().flat_map(|c| c.layers().map(|l| l.id)).collect();
             app.pick(all);
             Ok(())
         }),
@@ -46,6 +46,6 @@ fn something_picked(app: &App) -> Result<(), Reason> {
 
 fn something_unpicked(app: &App) -> Result<(), Reason> {
     Need::Layers.check(app)?;
-    let all = app.comp().is_some_and(|c| c.layers.keys().all(|l| app.session.picked.contains(l)));
+    let all = app.comp().is_some_and(|c| c.layers().all(|l| app.session.picked.contains(&l.id)));
     if all { Err(Reason("already_selected")) } else { Ok(()) }
 }

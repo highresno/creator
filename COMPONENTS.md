@@ -4,7 +4,15 @@ Look here before you build. A new shared part gets a row in the same commit.
 
 | For | Use | Where |
 | --- | --- | --- |
-| A value of any kind, in any panel | `Address` + `Project::value` / `Edit::change_value` | `crates/app_project/src/edit.rs` |
+| What a value is now, on screen or in the engine | `App::eval`, `Eval::value` | `crates/app_project/src/eval.rs` |
+| Changing a value, in any panel | `Address` + `Edit::change_value` on every `App::same_value` | `crates/app_project/src/edit/values.rs` |
+| Where a layer is, for drawing, handles and hits | `Eval::layer_matrix` | `crates/app_project/src/eval.rs` |
+| Which moment of a clip is shown | `Layer::source_time` | `crates/app_project/src/layer.rs` |
+| Adding, sorting, removing effects, shapes, nodes | `Edit::add_item`, `Edit::items`, `Edit::remove` | `crates/app_project/src/edit/parts.rs` |
+| Copying layers with all that belongs to them | `Edit::copy_layers` | `crates/app_project/src/edit/copies.rs` |
+| Pointing at a mask, layer, graph or file from a value | `Value::Ref`, `ParamSpec::picker` | `crates/app_project/src/value.rs` |
+| Following every pointer in the project | `Refs` | `crates/app_project/src/refs.rs` |
+| Matrices and corners | `Mat3` | `crates/app_geom/src/lib.rs` |
 | Something that goes on for a while (drag, scrub, colour picker) | `Store::begin_drag`, `drag`, `end_drag`, `cancel_drag` | `crates/app_project/src/store.rs` |
 | The picked layers an action works on | `App::targets`, `App::target_values` | `crates/app_commands/src/app.rs` |
 | Greying something out | `Registry::why_not` | `crates/app_commands/src/registry.rs` |

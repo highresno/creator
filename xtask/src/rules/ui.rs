@@ -3,6 +3,7 @@ use crate::source::File;
 
 /// Where raw values and egui's own controls are allowed: the building blocks themselves.
 const TOKENS: &str = "crates/app_ui_kit/src/tokens";
+const KEYS: &str = "crates/app_ui_kit/src/keys";
 const KIT: &str = "app_ui_kit";
 const UI: &[&str] = &[KIT, "app_panels", "video_app"];
 
@@ -75,23 +76,45 @@ pub fn only_our_own_controls(files: &[File]) -> Vec<Problem> {
     )
 }
 
-/// A sentence or a capitalised word in the code of a panel is something Magnus would see.
+/// A key read in a panel is a key he has not approved.
+pub fn keys_go_through_the_list(files: &[File]) -> Vec<Problem> {
+    let own = ["key_pressed(", "key_down(", "key_released(", "consume_key(", "consume_shortcut(", "Key::"];
+    find(
+        files,
+        |f| in_ui(f) && !f.path.starts_with(KEYS),
+        &own,
+        |hit| {
+            (
+                format!("a key read here: {hit}"),
+                "keys are only in app_commands/approved-keys.tsv; ui_kit's keys file sends them on",
+            )
+        },
+    )
+}
+
+/// Whatever is written in a panel and is not a code name is something Magnus would see.
 pub fn words_come_from_the_table(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
     for file in files.iter().filter(|f| in_ui(f)) {
-        for (i, line) in file.app_lines().filter(|(_, l)| !l.contains("panic!") && !l.contains("tracing::")) {
-            for text in line.split('"').skip(1).step_by(2) {
-                let mut letters = text.chars();
-                let word =
-                    letters.next().is_some_and(char::is_uppercase) && letters.next().is_some_and(char::is_lowercase);
-                if word && text.chars().all(|c| c.is_alphabetic() || " .,…".contains(c)) {
-                    let fix = "put it in crates/app_labels/src/labels.txt and use app_labels::text(\"code.name\")";
-                    out.push(Problem::new(&file.path, i, format!("a word in the code: \"{text}\""), fix));
-                }
+        for (i, line) in file.app_lines().filter(|(_, l)| !l.contains("log::") && !l.contains("include_")) {
+            for text in line.split('"').skip(1).step_by(2).filter(|t| !is_code(t)) {
+                let fix = "put it in crates/app_labels/src/labels.txt and use app_labels::text(\"code.name\")";
+                out.push(Problem::new(&file.path, i, format!("a word in the code: \"{text}\""), fix));
             }
         }
     }
     out
+}
+
+/// Code names, and text without letters such as "{} x {}" for numbers.
+fn is_code(text: &str) -> bool {
+    let name = text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_.{}:?".contains(c));
+    let mut depth = 0;
+    let letters = text.chars().filter(|c| {
+        depth += i32::from(*c == '{') - i32::from(*c == '}');
+        depth == 0 && c.is_alphabetic()
+    });
+    name || letters.count() == 0
 }
 
 pub fn english_only(files: &[File]) -> Vec<Problem> {
@@ -148,7 +171,11 @@ mod tests {
     #[test]
     fn words_in_a_panel_are_stopped() {
         assert_eq!(words_come_from_the_table(&panel("kit.row(\"Blend mode\");")).len(), 1);
+        assert_eq!(words_come_from_the_table(&panel("format!(\"Frame {n}\")")).len(), 1);
+        assert_eq!(words_come_from_the_table(&panel("kit.row(\"none yet\");")).len(), 1);
         assert!(words_come_from_the_table(&panel("kit.row(text(\"param.blend\"));")).is_empty());
+        assert!(words_come_from_the_table(&panel("format!(\"{w} \u{d7} {h}\")")).is_empty());
+        assert_eq!(keys_go_through_the_list(&panel("if ui.input(|i| i.key_pressed(k))")).len(), 1);
         assert_eq!(english_only(&panel("// l\u{e5}st")).len(), 1);
     }
 }

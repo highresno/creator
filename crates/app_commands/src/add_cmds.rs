@@ -1,7 +1,7 @@
 //! New comps, layers and effects.
 
 use crate::{ActsOn, App, Command, Need};
-use app_project::{EditError, LayerKind, Name, schema};
+use app_project::{EditError, Family, LayerKind, Name, Thing, schema};
 use app_time::{Fps, Frame};
 
 pub fn commands() -> Vec<Command> {
@@ -13,8 +13,8 @@ pub fn commands() -> Vec<Command> {
     ] {
         out.push(Command::new(id, Need::Always, ActsOn::NotLayers, move |app| new_layer(app, &kind)));
     }
-    for effect in schema::EFFECTS {
-        let id = format!("effect.{}", effect.key);
+    for effect in schema::items(Family::Effect) {
+        let id = format!("{}.{}", Family::Effect.code(), effect.key);
         out.push(Command::new(id, Need::Targets, ActsOn::AllSelected, |app| add_effect(app, effect.key)));
     }
     out
@@ -43,12 +43,12 @@ fn new_layer(app: &mut App, kind: &LayerKind) -> Result<(), EditError> {
             }
         };
         let home = e.project().comp(comp).cloned().ok_or(EditError::Missing("the comp"))?;
-        let below = active.and_then(|a| home.layers.get(&a)).map(|l| l.track);
+        let below = active.and_then(|a| home.layer(a)).map(|l| l.track);
         let track = match home.tracks.first() {
-            Some(first) if home.layers.is_empty() => first.id,
+            Some(first) if home.layers().next().is_none() => first.id,
             _ => e.add_track(comp, below)?,
         };
-        let name = Name::next(kind.code(), home.layers.values().map(|l| &l.name));
+        let name = Name::next(kind.code(), home.layers().map(|l| &l.name));
         Ok((comp, e.add_layer(comp, track, home.range, kind.clone(), name)?))
     })?;
     app.session.comp = Some(comp);
@@ -57,8 +57,8 @@ fn new_layer(app: &mut App, kind: &LayerKind) -> Result<(), EditError> {
 }
 
 fn add_effect(app: &mut App, kind: &str) -> Result<(), EditError> {
-    let (targets, Some(comp)) = (app.targets(), app.session.comp) else { return Ok(()) };
+    let targets = app.targets();
     app.store.edit("effect.add", app.place(), |e| {
-        targets.iter().try_for_each(|layer| e.add_effect(comp, *layer, kind).map(|_| ()))
+        targets.iter().try_for_each(|layer| e.add_item(Thing::Layer(*layer), Family::Effect, kind).map(|_| ()))
     })
 }

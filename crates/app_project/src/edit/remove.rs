@@ -1,0 +1,154 @@
+use super::Edit;
+use crate::refs::Refs;
+use crate::{Address, EditError, Eval, Key, Prop, Thing};
+use app_time::Frame;
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+impl Edit<'_> {
+    /// Takes things away, with all that is in them. What pointed at them is set free first: a value that followed one
+    /// keeps looking the way it did, a child stays where it is at `frame`, a mask field becomes empty.
+    /// Media and comps that a layer shows can not go before the layer does.
+    pub fn remove(&mut self, things: &[Thing], frame: Frame) -> Result<(), EditError> {
+        let mut going: BTreeSet<Thing> = things.iter().copied().collect();
+        for thing in things {
+            going.extend(self.project.inside(*thing));
+        }
+        self.set_free(&going, frame)?;
+        for thing in things {
+            self.take_out(*thing)?;
+        }
+        let homes = Arc::make_mut(&mut self.project.homes);
+        for thing in &going {
+            homes.remove(&thing.number());
+        }
+        Ok(())
+    }
+
+    fn take_out(&mut self, thing: Thing) -> Result<(), EditError> {
+        let gone = match thing {
+            Thing::Comp(id) => self.project.comps.remove(&id).is_some(),
+            Thing::Media(id) => self.project.media.remove(&id).is_some(),
+            Thing::Graph(id) => self.project.graphs.remove(&id).is_some(),
+            Thing::Layer(id) => {
+                let comp = self.home_comp(thing)?;
+                self.comp(comp)?.layers.remove(&id).is_some()
+            }
+            Thing::Mask(id) => {
+                let comp = self.home_comp(thing)?;
+                self.comp(comp)?.masks.remove(&id).is_some()
+            }
+            Thing::Track(id) => {
+                let comp = self.home_comp(thing)?;
+                let tracks = &mut self.comp(comp)?.tracks;
+                let before = tracks.len();
+                tracks.retain(|t| t.id != id);
+                tracks.len() < before
+            }
+            Thing::Item(id) => {
+                let holder = self.project.holder(id).ok_or(EditError::Missing("the part"))?;
+                self.items(holder)?.remove(id).is_some()
+            }
+        };
+        if gone { Ok(()) } else { Err(EditError::Missing("the thing to remove")) }
+    }
+
+    fn set_free(&mut self, going: &BTreeSet<Thing>, frame: Frame) -> Result<(), EditError> {
+        let points = |thing| going.contains(&thing);
+        let stays = |thing: Thing| (!going.contains(&thing)).then_some(thing);
+        let before = self.project.clone();
+        for holder in before.holders().into_iter().filter(|h| !going.contains(h)) {
+            if !before.points_at(holder, points) {
+                continue;
+            }
+            if let Thing::Layer(id) = holder {
+                let parent = before.layer(id).and_then(|l| l.parent);
+                if parent.is_some_and(|p| points(Thing::Layer(p))) {
+                    self.set_parent(id, None, frame)?;
+                }
+                self.freed.insert(id);
+            }
+            for owner in before.owners_in(holder).into_iter().filter(|o| !going.contains(o)) {
+                for (key, prop) in before.params(owner).into_iter().flat_map(|p| p.iter()) {
+                    if prop.drivers.iter().any(|d| points(d.source.owner)) {
+                        let at = Address { owner, param: key.clone() };
+                        let kept = self.without_drivers(&before, &at, prop, frame);
+                        *self.prop(&at)? = kept;
+                    }
+                }
+            }
+            match holder {
+                Thing::Layer(id) => self.layer(id)?.change_refs(&stays),
+                Thing::Mask(id) => self.mask(id)?.change_refs(&stays),
+                Thing::Graph(id) => self.graph(id)?.change_refs(&stays),
+                Thing::Comp(_) | Thing::Track(_) | Thing::Item(_) | Thing::Media(_) => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// The same movement without what it follows: a key wherever it or a source has one.
+    fn without_drivers(&mut self, before: &crate::Project, at: &Address, prop: &Prop, frame: Frame) -> Prop {
+        let eval = Eval::new(before);
+        let mut frames = BTreeSet::new();
+        key_frames(before, at, before.fps_of(at.owner), &mut frames);
+        let value = |f| eval.on_frame(at, f).unwrap_or_else(|| prop.keyed_value(frame.0 as f64));
+        let shape = |f: Frame| prop.drivers.first().and_then(|d| before.prop(&d.source)?.key_at(f).cloned());
+        let keys = frames.into_iter().map(|f| {
+            let key = Key::new(self.new_id(), f, value(f));
+            match shape(f).or_else(|| prop.key_at(f).cloned()) {
+                Some(from) if from.value.numbers().len() == key.value.numbers().len() => {
+                    Key { id: key.id, frame: f, value: key.value, ..from }
+                }
+                _ => key,
+            }
+        });
+        Prop { base: value(frame), keys: keys.collect(), ..prop.clone() }
+    }
+}
+
+fn key_frames(project: &crate::Project, at: &Address, to: Option<app_time::Fps>, out: &mut BTreeSet<Frame>) {
+    let (Some(prop), Some(own), Some(to)) = (project.prop(at), project.fps_of(at.owner), to) else { return };
+    out.extend(prop.keys.iter().map(|k| own.convert(k.frame, to)));
+    prop.drivers.iter().for_each(|d| key_frames(project, &d.source, Some(to), out));
+}
+
+impl crate::Project {
+    /// Everything that has a list of parts: layers, masks and graphs.
+    pub(crate) fn holders(&self) -> Vec<Thing> {
+        let in_comps = self
+            .comps
+            .values()
+            .flat_map(|c| c.layers.keys().map(|l| Thing::Layer(*l)).chain(c.masks.keys().map(|m| Thing::Mask(*m))));
+        in_comps.chain(self.graphs.keys().map(|g| Thing::Graph(*g))).collect()
+    }
+
+    /// The holder itself and its parts: everything on it that can own a value.
+    pub(crate) fn owners_in(&self, holder: Thing) -> Vec<Thing> {
+        let parts = self.items(holder).into_iter().flat_map(|i| i.all()).map(|(_, i)| Thing::Item(i.id));
+        std::iter::once(holder).chain(parts).collect()
+    }
+
+    /// Whatever goes with a thing when it goes.
+    pub(crate) fn inside(&self, thing: Thing) -> Vec<Thing> {
+        match thing {
+            Thing::Layer(_) | Thing::Mask(_) | Thing::Graph(_) => self.owners_in(thing),
+            Thing::Comp(id) => {
+                let Some(comp) = self.comp(id) else { return Vec::new() };
+                let tracks = comp.tracks.iter().map(|t| Thing::Track(t.id));
+                let layers = comp.layers.keys().flat_map(|l| self.owners_in(Thing::Layer(*l)));
+                tracks.chain(layers).chain(comp.masks.keys().flat_map(|m| self.owners_in(Thing::Mask(*m)))).collect()
+            }
+            Thing::Track(_) | Thing::Item(_) | Thing::Media(_) => Vec::new(),
+        }
+    }
+
+    pub(crate) fn points_at(&self, holder: Thing, wanted: impl Fn(Thing) -> bool) -> bool {
+        match holder {
+            Thing::Layer(id) => self.layer(id).is_some_and(|l| l.points_at(wanted)),
+            Thing::Mask(id) => self.mask(id).is_some_and(|m| m.points_at(wanted)),
+            Thing::Graph(id) => self.graph(id).is_some_and(|g| g.points_at(wanted)),
+            Thing::Comp(_) | Thing::Track(_) | Thing::Item(_) | Thing::Media(_) => false,
+        }
+    }
+}

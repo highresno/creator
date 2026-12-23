@@ -33,12 +33,18 @@ pub trait AnyId: Copy {
 ids!(
     /// A comp.
     CompId,
-    /// A layer in a comp.
-    LayerId,
-    /// An effect on a layer.
-    EffectId,
     /// A track in a comp's timeline.
     TrackId,
-    /// A file or a comp in the Media panel.
+    /// A layer in a comp.
+    LayerId,
+    /// An effect, a shape, a node or another part in a list.
+    ItemId,
+    /// A mask, shared by everything in its comp.
+    MaskId,
+    /// A node graph, shared by the whole project.
+    GraphId,
+    /// A file in the Media panel.
     MediaId,
+    /// A keyframe. It keeps its id when it moves in time.
+    KeyId,
 );

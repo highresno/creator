@@ -1,11 +1,12 @@
 //! Work is written down while it goes on, so a crash costs seconds. One running app = one autosave file; it is removed
 //! when the app closes the normal way, so whatever is left at start is from a crash.
 
-use crate::file::{read, write, write_whole};
+use crate::file::{read, write_whole, write_work};
 use crate::{EXTENSION, FileError, Opened};
 use app_project::{Project, Store};
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 /// How long a change may wait before it is written.
@@ -14,8 +15,18 @@ const WAIT: Duration = Duration::from_secs(5);
 #[derive(Debug)]
 pub struct Autosave {
     file: PathBuf,
+    /// Held for as long as the app runs. The system lets go of it when the app dies, in whatever way.
+    lock: File,
     saved: u64,
     waiting: Option<Instant>,
+}
+
+/// Something to write down. Give it to another thread and call `write` there: the window never waits for the disk.
+#[derive(Debug, Clone)]
+pub struct Work {
+    file: PathBuf,
+    project: Arc<Project>,
+    work_on: Option<PathBuf>,
 }
 
 /// Work left behind by an app that did not close the normal way.
@@ -27,16 +38,25 @@ pub struct Recovered {
 }
 
 impl Autosave {
-    /// `folder` is the app's own; `session` must differ between apps running at once (the process id).
-    pub fn start(folder: &Path, session: u32, store: &Store) -> Result<Self, FileError> {
+    /// `folder` is the app's own.
+    pub fn start(folder: &Path, store: &Store) -> Result<Self, FileError> {
         fs::create_dir_all(folder)?;
-        let file = folder.join(format!("session-{session}.{EXTENSION}"));
-        Ok(Self { file, saved: store.revision(), waiting: None })
+        let mut number = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |t| t.as_nanos());
+        loop {
+            let file = folder.join(format!("work-{number}.{EXTENSION}"));
+            match File::create_new(lock_of(&file)) {
+                Ok(lock) => {
+                    lock.lock()?;
+                    return Ok(Self { file, lock, saved: store.revision(), waiting: None });
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => number += 1,
+                Err(e) => return Err(e.into()),
+            }
+        }
     }
 
-    /// Call it every frame. `Some` = this project should be written now, with [`Autosave::write`], on another thread:
-    /// the window never waits for the disk.
-    pub fn due(&mut self, store: &Store, now: Instant) -> Option<std::sync::Arc<Project>> {
+    /// Call it every frame. `Some` = this should be written now. `work_on` = the project file, if there is one yet.
+    pub fn due(&mut self, store: &Store, work_on: Option<&Path>, now: Instant) -> Option<Work> {
         if store.revision() == self.saved || store.is_dragging() {
             return None;
         }
@@ -46,7 +66,8 @@ impl Autosave {
         }
         self.saved = store.revision();
         self.waiting = None;
-        Some(store.project().clone())
+        let work_on = work_on.map(Path::to_path_buf);
+        Some(Work { file: self.file.clone(), project: Arc::clone(store.project()), work_on })
     }
 
     /// The write did not work (full disk, for example): try again soon.
@@ -54,33 +75,28 @@ impl Autosave {
         self.saved = self.saved.wrapping_sub(1);
     }
 
-    pub fn file(&self) -> &Path {
-        &self.file
-    }
-
-    pub fn write(file: &Path, project: &Project) -> Result<(), FileError> {
-        write_whole(file, &write(project)?)
-    }
-
     /// The app closes the normal way: nothing to recover.
     pub fn finish(self) -> Result<(), FileError> {
-        match fs::remove_file(&self.file) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
-            _ => Ok(()),
+        let lock = lock_of(&self.file);
+        drop(self.lock);
+        for file in [&self.file, &lock] {
+            match fs::remove_file(file) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
         }
+        Ok(())
     }
 
-    /// What crashed apps left behind, newest first. `running` tells which sessions are still alive.
+    /// What crashed apps left behind, newest first. Work of an app that still runs is not among it.
     /// Nothing is removed here: that is for the person to decide.
-    pub fn left_behind(folder: &Path, running: impl Fn(u32) -> bool) -> Vec<Recovered> {
+    pub fn left_behind(folder: &Path) -> Vec<Recovered> {
         let Ok(entries) = fs::read_dir(folder) else { return Vec::new() };
         let mut found: Vec<Recovered> = entries
             .filter_map(|e| {
                 let entry = e.ok()?;
                 let file = entry.path();
-                let name = file.file_stem()?.to_str()?;
-                let session: u32 = name.strip_prefix("session-")?.parse().ok()?;
-                if file.extension()?.to_str()? != EXTENSION || running(session) {
+                if file.extension()?.to_str()? != EXTENSION || is_running(&file) {
                     return None;
                 }
                 let changed = entry.metadata().ok()?.modified().ok()?;
@@ -91,4 +107,18 @@ impl Autosave {
         found.sort_by_key(|r| std::cmp::Reverse(r.changed));
         found
     }
+}
+
+impl Work {
+    pub fn write(&self) -> Result<(), FileError> {
+        write_whole(&self.file, &write_work(&self.project, self.work_on.as_deref())?)
+    }
+}
+
+fn lock_of(file: &Path) -> PathBuf {
+    file.with_extension("lock")
+}
+
+fn is_running(file: &Path) -> bool {
+    File::open(lock_of(file)).is_ok_and(|lock| lock.try_lock().is_err())
 }

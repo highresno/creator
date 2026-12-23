@@ -7,9 +7,9 @@ pub enum FileError {
     Disk(io::Error),
     /// Not one of our files, or damaged.
     Unreadable(String),
-    /// Made by a newer version of the app.
+    /// Made by a newer version of the app: in a newer format, or with something in it that is unknown here.
     TooNew {
-        format: u64,
+        what: String,
     },
     /// It can be read, but does not hang together.
     Broken(EditError),
@@ -20,7 +20,7 @@ impl fmt::Display for FileError {
         match self {
             Self::Disk(e) => write!(f, "disk: {e}"),
             Self::Unreadable(why) => write!(f, "not a readable project: {why}"),
-            Self::TooNew { format } => write!(f, "made by a newer version (format {format})"),
+            Self::TooNew { what } => write!(f, "made by a newer version ({what})"),
             Self::Broken(e) => write!(f, "damaged project: {e}"),
         }
     }

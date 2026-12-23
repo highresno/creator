@@ -1,38 +1,76 @@
 //! Does the project hang together? Runs after every change; a change that fails is refused as a whole.
 
+use crate::eval::MAX_CHAIN;
+use crate::project::Homes;
+use crate::refs::Refs;
 use crate::schema;
-use crate::{Address, AnyId, Comp, CompId, EditError, Layer, LayerId, LayerKind, Owner, ParamSet, Project};
-use std::collections::BTreeSet;
+use crate::{
+    Address, AnyId, Comp, CompId, EditError, Family, Graph, GraphId, Home, Items, Layer, LayerId, LayerKind, ParamSet,
+    Project, Thing, Value,
+};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-pub fn check(project: &Project) -> Result<(), EditError> {
-    let mut ids = Ids { next: project.next_id, seen: BTreeSet::new() };
+/// Checks everything and works out where each id is kept.
+pub fn check(project: &Project) -> Result<Homes, EditError> {
+    let mut ids = Ids { next: project.next_id, homes: HashMap::with_capacity(project.homes.len()) };
     for (id, item) in &project.media {
-        ids.take(item.id, "media")?;
+        ids.take(item.id, Home::Project, "media")?;
         same(id == &item.id, || format!("media {} is filed under another id", item.id.number()))?;
+        let length = item.facts.seconds;
+        same(length.is_finite() && length >= 0.0, || format!("media {} has no real length", item.id.number()))?;
+    }
+    for (id, graph) in &project.graphs {
+        ids.take(graph.id, Home::Project, "graph")?;
+        same(id == &graph.id, || format!("graph {} is filed under another id", graph.id.number()))?;
+        check_graph(graph, &mut ids)?;
     }
     for (id, comp) in &project.comps {
-        ids.take(comp.id, "comp")?;
+        ids.take(comp.id, Home::Project, "comp")?;
         same(id == &comp.id, || format!("comp {} is filed under another id", comp.id.number()))?;
-        check_comp(project, comp, &mut ids)?;
+        check_comp(comp, &mut ids)?;
     }
+    check_refs(project, &ids.homes)?;
     let mut fine = BTreeSet::new();
     for id in project.comps.keys() {
-        check_nesting(project, *id, &mut Vec::new(), &mut fine)?;
+        check_nesting(*id, &|c| comps_in(project, c), &mut Vec::new(), &mut fine)?;
     }
-    check_drivers(project)
+    let mut fine = BTreeSet::new();
+    for id in project.graphs.keys() {
+        check_nesting(*id, &|g| graphs_in(project, g), &mut Vec::new(), &mut fine)?;
+    }
+    check_drivers(project)?;
+    Ok(ids.homes)
 }
 
 struct Ids {
     next: u64,
-    seen: BTreeSet<u64>,
+    homes: Homes,
 }
 
 impl Ids {
-    fn take(&mut self, id: impl AnyId, what: &str) -> Result<(), EditError> {
+    fn take(&mut self, id: impl AnyId, home: Home, what: &str) -> Result<(), EditError> {
         let number = id.number();
         same(number < self.next, || format!("{what} {number} has an id that was never given out"))?;
-        let new = self.seen.insert(number);
+        let new = self.homes.insert(number, home).is_none();
         same(new, || format!("{what} {number} has the id of something else"))
+    }
+
+    fn take_items(&mut self, items: &Items, holder: Thing) -> Result<(), EditError> {
+        for (family, item) in items.all() {
+            self.take(item.id, Home::Holder(holder), family.code())?;
+            let name = item.id.number();
+            let spec = item.spec(family).ok_or_else(|| {
+                EditError::Broken(format!("{} {name} is of an unknown kind: {}", family.code(), item.kind.as_str()))
+            })?;
+            check_params(&item.params, name, |key, value| {
+                let known = schema::item_params(family, spec).find(|s| s.key == key);
+                known.map(|s| s.accept(value).as_ref() == Some(value))
+            })?;
+            for wanted in schema::item_params(family, spec) {
+                same(item.params.get(&wanted.key).is_some(), || format!("part {name} lacks {}", wanted.key))?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -40,40 +78,50 @@ fn same(ok: bool, why: impl FnOnce() -> String) -> Result<(), EditError> {
     if ok { Ok(()) } else { Err(EditError::Broken(why())) }
 }
 
-fn check_comp(project: &Project, comp: &Comp, ids: &mut Ids) -> Result<(), EditError> {
-    let name = comp.id.number();
+fn check_comp(comp: &Comp, ids: &mut Ids) -> Result<(), EditError> {
+    let (name, home) = (comp.id.number(), Home::Comp(comp.id));
     same(comp.size.iter().all(|s| (1..=32768).contains(s)), || format!("comp {name} has an impossible size"))?;
     same(comp.range.start < comp.range.end, || format!("comp {name} has no length"))?;
     for track in &comp.tracks {
-        ids.take(track.id, "track")?;
+        ids.take(track.id, home, "track")?;
     }
     for (id, layer) in &comp.layers {
-        ids.take(layer.id, "layer")?;
+        ids.take(layer.id, home, "layer")?;
         same(id == &layer.id, || format!("layer {} is filed under another id", layer.id.number()))?;
-        check_layer(project, comp, layer, ids)?;
+        check_layer(comp, layer)?;
+        ids.take_items(&layer.items, Thing::Layer(layer.id))?;
+    }
+    for (id, mask) in &comp.masks {
+        ids.take(mask.id, home, "mask")?;
+        same(id == &mask.id, || format!("mask {} is filed under another id", mask.id.number()))?;
+        let there = mask.follows.is_none_or(|l| comp.layers.contains_key(&l));
+        same(there, || format!("mask {} follows a layer that is not in its comp", mask.id.number()))?;
+        check_params(&mask.params, mask.id.number(), |_, _| None)?;
+        ids.take_items(&mask.items, Thing::Mask(mask.id))?;
     }
     Ok(())
 }
 
-fn check_layer(project: &Project, comp: &Comp, layer: &Layer, ids: &mut Ids) -> Result<(), EditError> {
+fn check_graph(graph: &Graph, ids: &mut Ids) -> Result<(), EditError> {
+    let name = graph.id.number();
+    ids.take_items(&graph.items, Thing::Graph(graph.id))?;
+    let nodes: BTreeSet<_> = graph.items.of(Family::Node).iter().map(|n| n.id).collect();
+    let ends = graph.links.iter().flat_map(|l| [l.from.node, l.to.node]);
+    let known = ends.chain(graph.places.keys().copied()).all(|n| nodes.contains(&n));
+    same(known, || format!("graph {name} has a line or a place for a node that is not there"))?;
+    let inputs: BTreeSet<_> = graph.links.iter().map(|l| &l.to).collect();
+    same(inputs.len() == graph.links.len(), || format!("graph {name} has two lines into one input"))
+}
+
+fn check_layer(comp: &Comp, layer: &Layer) -> Result<(), EditError> {
     let name = layer.id.number();
     same(comp.track(layer.track).is_some(), || format!("layer {name} is on a track that does not exist"))?;
     same(layer.span.start < layer.span.end, || format!("layer {name} has no length"))?;
     same(layer.source_start.is_finite(), || format!("layer {name} starts at no real time"))?;
-    if let Some(media) = layer.kind.media() {
-        same(project.media.contains_key(&media), || format!("layer {name} shows media that does not exist"))?;
-    }
-    if let LayerKind::Comp { comp } = &layer.kind {
-        same(project.comps.contains_key(comp), || format!("layer {name} shows a comp that does not exist"))?;
-    }
     check_parents(comp, layer)?;
-    check_params(&layer.params, name, |key| layer.spec(key))?;
+    check_params(&layer.params, name, |key, value| layer.spec(key).map(|s| s.accept(value).as_ref() == Some(value)))?;
     for spec in schema::layer_params(&layer.kind) {
-        same(layer.params.get(spec.key).is_some(), || format!("layer {name} lacks {}", spec.key))?;
-    }
-    for effect in &layer.effects {
-        ids.take(effect.id, "effect")?;
-        check_params(&effect.params, name, |key| effect.spec(key))?;
+        same(layer.params.get(&spec.key).is_some(), || format!("layer {name} lacks {}", spec.key))?;
     }
     Ok(())
 }
@@ -83,100 +131,143 @@ fn check_parents(comp: &Comp, layer: &Layer) -> Result<(), EditError> {
     let mut next = layer.parent;
     while let Some(id) = next {
         same(seen.insert(id), || format!("layer {} is its own parent", layer.id.number()))?;
+        same(seen.len() <= MAX_CHAIN, || format!("layer {} has too many parents above it", layer.id.number()))?;
         let parent = comp.layers.get(&id);
-        same(parent.is_some(), || format!("layer {} has a parent that does not exist", layer.id.number()))?;
+        same(parent.is_some(), || format!("layer {} has a parent that is not in its comp", layer.id.number()))?;
         next = parent.and_then(|p| p.parent);
     }
     Ok(())
 }
 
-fn check_params(
-    params: &ParamSet,
-    layer: u64,
-    spec: impl Fn(&str) -> Option<&'static schema::ParamSpec>,
-) -> Result<(), EditError> {
+/// `fits`: may the value with this name be this? `None` = the name is not known here (a newer app wrote it, or it is
+/// described while the app runs): then it only has to be well formed.
+fn check_params(params: &ParamSet, owner: u64, fits: impl Fn(&str, &Value) -> Option<bool>) -> Result<(), EditError> {
     for (key, prop) in params.iter() {
         let key = key.as_str();
-        // A value this version does not know (from a newer app) only has to be well formed.
-        let fits = |value: &crate::Value| match spec(key) {
-            Some(spec) => spec.accept(value).as_ref() == Some(value),
-            None => value.is_finite() && value.same_kind(&prop.base),
-        };
-        same(fits(&prop.base), || format!("{key} of layer {layer} has a value it can not have"))?;
-        for keys in prop.animation.iter().map(|a| &a.keys) {
-            same(!keys.is_empty(), || format!("{key} of layer {layer} has an empty animation"))?;
-            let sorted = keys.iter().zip(keys.iter().skip(1)).all(|(a, b)| a.frame < b.frame);
-            same(sorted, || format!("{key} of layer {layer} has keys out of order"))?;
-            same(keys.iter().all(|k| fits(&k.value)), || format!("{key} of layer {layer} has a key it can not have"))?;
+        let ok = |v: &Value| fits(key, v).unwrap_or_else(|| v.is_finite() && v.same_kind(&prop.base));
+        if let Some(fault) = prop.fault(ok) {
+            return Err(EditError::Broken(format!("{key} of {owner} has {fault}")));
         }
     }
     Ok(())
 }
 
-/// A comp never holds itself, also not through others.
-fn check_nesting(
-    project: &Project,
-    id: CompId,
-    path: &mut Vec<CompId>,
-    fine: &mut BTreeSet<CompId>,
+/// Whatever is pointed at must be there.
+fn check_refs(project: &Project, homes: &Homes) -> Result<(), EditError> {
+    let mut lost = None;
+    let mut see = |thing: Thing| {
+        let there = match thing {
+            Thing::Comp(id) => project.comps.contains_key(&id),
+            Thing::Media(id) => project.media.contains_key(&id),
+            Thing::Graph(id) => project.graphs.contains_key(&id),
+            Thing::Track(id) => homes.contains_key(&id.number()),
+            Thing::Layer(id) => homes.contains_key(&id.number()),
+            Thing::Mask(id) => homes.contains_key(&id.number()),
+            Thing::Item(id) => homes.contains_key(&id.number()),
+        };
+        if !there {
+            lost = Some(thing);
+        }
+    };
+    project.graphs.values().for_each(|g| g.refs(&mut see));
+    for comp in project.comps.values() {
+        comp.layers.values().for_each(|l| l.refs(&mut see));
+        comp.masks.values().for_each(|m| m.refs(&mut see));
+    }
+    lost.map_or(Ok(()), |thing| Err(EditError::Broken(format!("something points at {thing:?}, which is not there"))))
+}
+
+fn comps_in(project: &Project, comp: CompId) -> Vec<CompId> {
+    let inside = |l: &Layer| if let LayerKind::Comp { comp } = l.kind { Some(comp) } else { None };
+    project.comps.get(&comp).map_or(Vec::new(), |c| c.layers.values().filter_map(|l| inside(l)).collect())
+}
+
+fn graphs_in(project: &Project, graph: GraphId) -> Vec<GraphId> {
+    let mut out = Vec::new();
+    if let Some(graph) = project.graphs.get(&graph) {
+        graph.items.refs(&mut |t| {
+            if let Thing::Graph(id) = t {
+                out.push(id)
+            }
+        });
+    }
+    out
+}
+
+/// Nothing holds itself, also not through others.
+fn check_nesting<T: Copy + Ord>(
+    id: T,
+    inside: &dyn Fn(T) -> Vec<T>,
+    path: &mut Vec<T>,
+    fine: &mut BTreeSet<T>,
 ) -> Result<(), EditError> {
-    same(!path.contains(&id), || "a comp would hold itself".to_owned())?;
+    same(!path.contains(&id), || "a comp or graph would hold itself".to_owned())?;
+    same(path.len() < MAX_CHAIN, || "comps or graphs lie too deep inside each other".to_owned())?;
     if fine.contains(&id) {
         return Ok(());
     }
-    let Some(comp) = project.comps.get(&id) else { return Ok(()) };
     path.push(id);
-    let inside: BTreeSet<CompId> = comp
-        .layers
-        .values()
-        .filter_map(|l| if let LayerKind::Comp { comp } = l.kind { Some(comp) } else { None })
-        .collect();
-    for inner in inside {
-        check_nesting(project, inner, path, fine)?;
+    for inner in inside(id) {
+        check_nesting(inner, inside, path, fine)?;
     }
     path.pop();
     fine.insert(id);
     Ok(())
 }
 
-fn check_drivers(project: &Project) -> Result<(), EditError> {
-    for address in driven(project) {
-        for driver in project.prop(&address).into_iter().flat_map(|p| &p.drivers) {
-            let known = project.prop(&driver.source).is_some();
-            same(known, || format!("{} follows a value that does not exist", address.param.as_str()))?;
+/// Every value that follows others, and which.
+fn driven(project: &Project) -> BTreeMap<Address, Vec<Address>> {
+    let mut out = BTreeMap::new();
+    let mut look = |owner: Thing, params: &ParamSet| {
+        for (key, prop) in params.iter().filter(|(_, p)| !p.drivers.is_empty()) {
+            let sources = prop.drivers.iter().map(|d| d.source.clone()).collect();
+            out.insert(Address { owner, param: key.clone() }, sources);
         }
-        let mut path = Vec::new();
-        follow_drivers(project, &address, &mut path)?;
+    };
+    let mut look_at = |holder: Thing, params: Option<&ParamSet>, items: &Items| {
+        params.into_iter().for_each(|p| look(holder, p));
+        items.all().for_each(|(_, i)| look(Thing::Item(i.id), &i.params));
+    };
+    for comp in project.comps.values() {
+        comp.layers.values().for_each(|l| look_at(Thing::Layer(l.id), Some(&l.params), &l.items));
+        comp.masks.values().for_each(|m| look_at(Thing::Mask(m.id), Some(&m.params), &m.items));
+    }
+    project.graphs.values().for_each(|g| look_at(Thing::Graph(g.id), None, &g.items));
+    out
+}
+
+fn check_drivers(project: &Project) -> Result<(), EditError> {
+    let driven = driven(project);
+    let mut depth = BTreeMap::new();
+    for (address, sources) in &driven {
+        for source in sources {
+            // `prop` needs the finished index of the project; a new thing is there too, `Edit` keeps it up to date.
+            let there = project.prop(source).is_some();
+            same(there, || format!("{} follows a value that does not exist", address.param.as_str()))?;
+        }
+        chain_length(address, &driven, &mut Vec::new(), &mut depth)?;
     }
     Ok(())
 }
 
-fn follow_drivers(project: &Project, address: &Address, path: &mut Vec<Address>) -> Result<(), EditError> {
-    same(!path.contains(address), || format!("{} would follow itself", address.param.as_str()))?;
-    same(path.len() < 64, || format!("{} is at the end of too many drivers", address.param.as_str()))?;
-    path.push(address.clone());
-    for driver in project.prop(address).into_iter().flat_map(|p| &p.drivers) {
-        follow_drivers(project, &driver.source, path)?;
+fn chain_length<'a>(
+    address: &'a Address,
+    driven: &'a BTreeMap<Address, Vec<Address>>,
+    path: &mut Vec<&'a Address>,
+    known: &mut BTreeMap<&'a Address, usize>,
+) -> Result<usize, EditError> {
+    if let Some(length) = known.get(address) {
+        return Ok(*length);
+    }
+    same(!path.contains(&address), || format!("{} would follow itself", address.param.as_str()))?;
+    same(path.len() <= MAX_CHAIN, || format!("{} is in a chain of too many drivers", address.param.as_str()))?;
+    path.push(address);
+    let mut longest = 0;
+    for source in driven.get(address).into_iter().flatten() {
+        longest = longest.max(chain_length(source, driven, path, known)? + 1);
     }
     path.pop();
-    Ok(())
-}
-
-/// Every value that follows another one.
-pub fn driven(project: &Project) -> Vec<Address> {
-    let mut out = Vec::new();
-    for comp in project.comps.values() {
-        for layer in comp.layers.values() {
-            let on_layer = Owner::Layer { comp: comp.id, layer: layer.id };
-            let on_effects = layer
-                .effects
-                .iter()
-                .map(|e| (Owner::Effect { comp: comp.id, layer: layer.id, effect: e.id }, &e.params));
-            for (owner, params) in std::iter::once((on_layer, &layer.params)).chain(on_effects) {
-                let props = params.iter().filter(|(_, p)| !p.drivers.is_empty());
-                out.extend(props.map(|(k, _)| Address { owner, param: k.clone() }));
-            }
-        }
-    }
-    out
+    same(longest <= MAX_CHAIN, || format!("{} is at the end of too many drivers", address.param.as_str()))?;
+    known.insert(address, longest);
+    Ok(longest)
 }

@@ -4,26 +4,32 @@
 //! can change one, and both always leave an undo step. There is no other way in, by construction:
 //! nothing public returns a `&mut` to anything inside a project except an `Edit`.
 
-mod address;
 mod animation;
 mod check;
+pub mod content;
 mod edit;
 mod error;
+mod eval;
 mod id;
+mod item;
 mod layer;
 mod name;
 mod project;
+pub mod refs;
 pub mod schema;
 mod store;
+mod thing;
 mod value;
 
-pub use address::{Address, Owner};
-pub use animation::{AnimationLayer, Driver, Interpolation, Key, MixMode, Prop};
-pub use edit::Edit;
+pub use animation::{Driver, Expression, Handle, Key, Prop};
+pub use edit::{CopyTo, Edit};
 pub use error::EditError;
-pub use id::{AnyId, CompId, EffectId, LayerId, MediaId, TrackId};
-pub use layer::{Effect, Layer, LayerKind, ParamKey, ParamSet, Span};
+pub use eval::{Eval, Expressions, Moment};
+pub use id::{AnyId, CompId, GraphId, ItemId, KeyId, LayerId, MaskId, MediaId, TrackId};
+pub use item::{Family, Item, Items, ParamKey, ParamSet};
+pub use layer::{Layer, LayerKind, Span};
 pub use name::Name;
-pub use project::{Comp, MediaItem, MediaKind, Project, Track};
+pub use project::{Comp, Graph, Link, Mask, MediaFacts, MediaItem, MediaKind, Project, Socket, Track};
 pub use store::{Place, Step, Store};
-pub use value::Value;
+pub use thing::{Address, Home, Thing, ThingKind};
+pub use value::{Value, ValueKind};

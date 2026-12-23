@@ -4,7 +4,7 @@
 #![cfg(test)]
 
 use app_commands::{ActsOn, App, Refused, Registry};
-use app_project::Project;
+use app_project::{Address, Family, Project, Thing};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -41,11 +41,17 @@ const SCENES: &[Scene] = &[
         a.store.edit("key", a.place(), |e| values.iter().try_for_each(|v| e.add_key(v, Frame(0)))).unwrap();
     }),
     ("at the end", &["layer.new_solid", "time.end"], |_| {}),
-    ("locked", &["layer.new_solid"], |a| {
-        let comp = a.session.comp.unwrap();
-        a.store.edit("lock", a.place(), |e| e.comp(comp).map(|c| c.tracks[0].locked = true)).unwrap();
+    ("one of three locked", &["layer.new_solid", "layer.new_solid", "layer.new_solid", "layer.select_all"], |a| {
+        a.go_to(Frame(15));
+        lock_first(a);
     }),
+    ("locked", &["layer.new_solid"], lock_first),
 ];
+
+fn lock_first(app: &mut App) {
+    let track = app.comp().unwrap().tracks[0].id;
+    app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
+}
 
 type Seen = (Arc<Project>, app_commands::Session, usize);
 
@@ -95,7 +101,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             let mut app =
                 scene(&registry, &["layer.new_solid", "layer.new_solid", "layer.new_solid", "layer.new_solid"], |_| {});
             let comp = app.session.comp.unwrap();
-            let layers: Vec<_> = app.comp().unwrap().layers.keys().copied().collect();
+            let layers: Vec<_> = app.comp().unwrap().layers().map(|l| l.id).collect();
             let (left_alone, picked) = layers.split_first().unwrap();
             app.pick(picked.iter().copied());
             for id in *extra {
@@ -113,14 +119,59 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             registry.run(&command.id, &mut app).unwrap();
             let (old, new) = (before.comp(comp).unwrap(), app.store.project().comp(comp).unwrap().clone());
             for layer in picked {
-                assert_ne!(old.layers.get(layer), new.layers.get(layer), "{} skipped a picked layer", command.id);
+                assert_ne!(old.layer(*layer), new.layer(*layer), "{} skipped a picked layer", command.id);
             }
-            assert_eq!(old.layers.get(left_alone), new.layers.get(left_alone), "{} touched another layer", command.id);
+            assert_eq!(old.layer(*left_alone), new.layer(*left_alone), "{} touched another layer", command.id);
             app.store.undo().unwrap();
             assert!(app.store.project().same_content(&before), "{} is more than one step", command.id);
         }
         assert!(tried, "{} could not run with three picked layers: extend this test", command.id);
     }
+}
+
+/// A command that says it is not about picked layers must not change some of them and forget the rest.
+#[test]
+fn a_command_that_is_not_for_all_picked_changes_none_or_says_it_is_for_one() {
+    let registry = Registry::default();
+    for command in registry.iter().filter(|c| c.acts_on != ActsOn::AllSelected) {
+        for (name, setup, then) in SCENES {
+            let mut app = scene(&registry, setup, then);
+            let before = Arc::clone(app.store.project());
+            if registry.run(&command.id, &mut app).is_err() || command.id == "edit.undo" || command.id == "edit.redo" {
+                continue;
+            }
+            let layers = before.comps().flat_map(|c| c.layers().cloned().collect::<Vec<_>>());
+            let changed = layers.filter(|l| app.store.project().layer(l.id) != Some(l)).count();
+            let allowed = usize::from(matches!(command.acts_on, ActsOn::One(_)));
+            assert!(changed <= allowed, "{} changed {changed} layers in '{name}'", command.id);
+        }
+    }
+}
+
+#[test]
+fn a_changed_effect_value_goes_to_the_same_effect_on_the_other_picked_layers() {
+    let registry = Registry::default();
+    let two = ["layer.new_solid", "layer.new_solid", "layer.new_empty", "layer.select_all"];
+    let mut app = scene(&registry, &two, |_| {});
+    registry.run("effect.gaussian_blur", &mut app).unwrap();
+    registry.run("effect.gaussian_blur", &mut app).unwrap();
+    let nth = |app: &App, layer: usize, n: usize| app.selected()[layer].items.of(Family::Effect)[n].id;
+    let wanted: Vec<_> = (0..3).map(|l| Address::new(Thing::Item(nth(&app, l, 1)), "radius")).collect();
+    assert_eq!(app.same_value(&wanted[1]), wanted);
+    let own = app.selected()[0].id;
+    app.pick([own]);
+    assert_eq!(app.same_value(&wanted[1]), wanted[1..2], "not picked: only itself");
+}
+
+#[test]
+fn undo_and_redo_open_the_comp_it_happened_in() {
+    let registry = Registry::default();
+    let mut app = scene(&registry, &["comp.new", "comp.new"], |_| {});
+    let second = app.session.comp;
+    registry.run("edit.undo", &mut app).unwrap();
+    assert!(app.session.comp.is_some() && app.session.comp != second);
+    registry.run("edit.redo", &mut app).unwrap();
+    assert_eq!(app.session.comp, second);
 }
 
 #[test]
