@@ -9,7 +9,8 @@
 //   ViewTools.set(id), .cur, .get(id), .list() in the order added, .onChange(fn), .busy()
 // p = {x, y} in comp px, {sx, sy} in screen px, zoom. The tool gets the pointer before handles, layers and menus, with every
 // modifier. Middle button, wheel and the panel's own buttons stay the viewer's. Esc or a right-click cancels a drag (opCancel);
-// Esc without a drag goes back to Selection. Pointer looks are not the tool's job.
+// Esc without a drag goes back to Selection. The pointer is always the arrow with the tool's icon in a box beside it (canvas.html): a tool
+// never sets a cursor, but its overlay may draw round the tip. The tools show in the pie on Q (viewPie) by themselves (VIEW_PIE).
 var ViewTools=(()=>{
   const all=[],subs=[];let cur='select',op=null,stamp='',last=null,eat=false;
   const host=$('viewerHost'),get=id=>all.find(t=>t.id===id),now=()=>get(cur);
@@ -53,5 +54,14 @@ var ViewTools=(()=>{
   function add(t){all.push(t);if(!t.cmd)return t;
     const run=()=>set(t.id);COMMANDS.push({id:t.cmd,name:t.name||t.label,...(t.key?{kbd:t.key}:{}),aliases:t.aliases||[],panels:['viewer'],checked:()=>cur===t.id,run});
     if(t.key)KEYMAP.push({verb:t.label,k:t.key,code:'Key'+t.key,mods:'',run:{viewer:run},do:{viewer:t.does||t.label}});return t}
-  add({id:'select',label:'Selection',key:'V'});add({id:'text',label:'Text',key:'T'});
-  return {add,set,get,note,key,draw,list:()=>[...all],get cur(){return cur},busy:()=>!!op,quiet:()=>own()&&!!now().quiet,onChange:f=>{subs.push(f)}}})();
+  add({id:'select',label:'Selection',key:'V',icon:cmdIcon('tool.select')});add({id:'text',label:'Text',key:'T',icon:cmdIcon('text.new')});
+  const icon=id=>{const t=get(id);return t.icon||(t.cmd?cmdIcon(t.cmd):'')};
+  return {add,set,get,icon,note,key,draw,list:()=>[...all],get cur(){return cur},busy:()=>!!op,quiet:()=>own()&&!!now().quiet,onChange:f=>{subs.push(f)}}})();
+// ---------- Q over the viewer: the same pie as in the timeline (toolpie.js), and a button in the viewer's header ----------
+// The slots, clockwise from the top; several tools in one slot open as an outer arc. A tool not named here gets a slot before Text.
+const VIEW_PIE=[['select'],['direct'],['pen'],['rect','ellipse','polygon','star'],['brush'],['eraser'],['text']];
+function viewPie(at,code){const named=VIEW_PIE.flat(),more=ViewTools.list().filter(t=>!named.includes(t.id)).map(t=>[t.id]);
+  const slots=[...VIEW_PIE.slice(0,-1),...more,...VIEW_PIE.slice(-1)].map(ids=>ids.map(ViewTools.get).filter(Boolean).map(t=>({id:t.id,label:t.label,key:t.key||'',icon:ViewTools.icon(t.id)}))).filter(s=>s.length);
+  ToolPie.open({slots,cur:ViewTools.cur,pick:ViewTools.set,...at,code})}
+const vhTool=toolBtn(at=>viewPie(at)),vhToolShow=()=>{vhTool.show({...ViewTools.get(ViewTools.cur),icon:ViewTools.icon(ViewTools.cur)});updToolBox()};
+ViewTools.onChange(vhToolShow);vhToolShow();vhComp.before(vhTool);

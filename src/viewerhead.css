@@ -1,7 +1,7 @@
 /* no comp yet (Magnus 2026-12-21: the project starts empty): the viewer, timeline and Properties show nothing.
    Opacity, not display, so media can still be dropped on the viewer and the timeline (the first layer makes a comp). */
 body.nocomp #view,body.nocomp #overlay,body.nocomp #timelineHost>*:not(.tl-nocomp){opacity:0}
-body.nocomp #hud,body.nocomp #complabel,body.nocomp #compbar,body.nocomp #propsHost>*,body.nocomp .tl-tools,body.nocomp .tl-lead{visibility:hidden}
+body.nocomp #hud,body.nocomp #complabel,body.nocomp #compbar,body.nocomp #propsHost>*,body.nocomp .tl-tools,body.nocomp .tl-lead,body.nocomp .tl-toolbtn{visibility:hidden}
 
 /* no comp yet (Magnus): the empty timeline is one big drop zone; drop media = a new comp made from it */
 .tl-nocomp{display:none}

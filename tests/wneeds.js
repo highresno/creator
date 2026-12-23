@@ -39,13 +39,13 @@ const SCENES={ // panel under the pointer, how to get there, only = just the com
 };
 const HOST={media:'#mediaHost',timeline:'#timelineHost',viewer:'#viewerHost',properties:'#propsHost',nodes:'#nodesHost'};
 // grey although the bare function would still flip a setting nobody can see now, or open a list with nothing in it to pick
-const SETTING=/^(view\.(rulers|pixel_grid|dots|frame|actual)|guide\.|rguide\.|layer\.solo_viewer|text\.tool|media\.|time\.|timeline\.frame|edit\.deselect|(comp\.switch|layer\.parent|km\.marker)$)/;
+const SETTING=/^(view\.(rulers|pixel_grid|dots|frame|actual)|guide\.|rguide\.|layer\.solo_viewer|text\.tool|media\.|time\.|timeline\.frame|edit\.deselect|paint\.onion|(comp\.switch|layer\.parent|km\.marker)$)/;
 // white on purpose: whether it moves anything depends on what is there
 const MAYBE=/^(nodes\.(arrange|link_picked|select_linked|select_all|open_panel)|marker\.select_all|view\.frame|view\.actual|timeline\.frame|tool\.)/;
 const SIG=`(()=>{const q=document.body.cloneNode(true);for(const x of q.querySelectorAll('#toast,#vtoast,#tip,script,style,canvas,video'))x.remove();
   const mb=document.getElementById('mediaHost');
   return JSON.stringify([__h.state(),q.innerHTML.replace(/ (style|data-mk)="[^"]*"/g,''),mb&&mb.shadowRoot.querySelector('#mb').className,mb&&mb.shadowRoot.querySelector('#side')?.innerHTML,JSON.stringify({...localStorage}),T,!!playing,JSON.stringify(cam),JSON.stringify(tl),
-    [...selSet].map(L=>L.uid),sel&&sel.uid,[...ngSel],[...mkSel],[...kmFxSolo],[...kmNgSolo],tlSolo&&[...tlSolo].map(L=>L.uid),JSON.stringify(ngClip),JSON.stringify(drvClip),ngPin,JSON.stringify(S),!!tlG,!!mv,txToolOn,window.__calls,JSON.stringify(anim)])})()`;
+    [...selSet].map(L=>L.uid),sel&&sel.uid,[...ngSel],[...mkSel],[...kmFxSolo],[...kmNgSolo],tlSolo&&[...tlSolo].map(L=>L.uid),JSON.stringify(ngClip),JSON.stringify(drvClip),tlClip&&tlClip.length,ToolPie.on,comp.rs,comp.re,ngPin,JSON.stringify(S),!!tlG,!!mv,txToolOn,window.__calls,JSON.stringify(anim)])})()`;
 const PAGES=4; // pages at work at the same time; each command that changed something gets a fresh page
 (async()=>{
   const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}),args=process.argv.slice(2),part=args.find(a=>/^\d+\/\d+$/.test(a)),only=args.filter(a=>a[0]==='/').map(a=>a.slice(1)),want=args.filter(a=>a!==part&&a[0]!=='/');let bad=0,ran=0;

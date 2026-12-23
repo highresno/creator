@@ -86,8 +86,8 @@ vhComp.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation()
 const vhBar=$('compbar');for(const ev of ['pointerdown','dblclick','contextmenu'])vhBar.addEventListener(ev,e=>e.stopPropagation());
 document.getElementById('hold').append(vhComp);
 function vhPlace(){const a=$('viewerHost').closest('.area'),head=a&&a.querySelector('.ahead');
-  if(head){const asp=head.querySelector('.asp');if(vhComp.nextElementSibling!==asp)asp.before(vhComp);if(vhBar.previousElementSibling!==asp)asp.after(vhBar)}
-  else{const h=document.getElementById('hold');if(vhComp.parentElement!==h)h.append(vhComp);if(vhBar.parentElement!==$('viewerHost'))$('viewerHost').append(vhBar)}
+  if(head){const asp=head.querySelector('.asp');if(vhComp.nextElementSibling!==asp)asp.before(vhComp);if(vhComp.previousElementSibling!==vhTool)vhComp.before(vhTool);if(vhBar.previousElementSibling!==asp)asp.after(vhBar)}
+  else{const h=document.getElementById('hold');if(vhComp.parentElement!==h)h.append(vhTool,vhComp);if(vhBar.parentElement!==$('viewerHost'))$('viewerHost').append(vhBar)}
   vhCompSync();requestAnimationFrame(vhPlace)}
 vhPlace();
 AppHistory.after(()=>compNamesSync()); // a comp and its media item keep one name, also after undo

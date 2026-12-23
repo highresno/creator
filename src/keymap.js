@@ -77,9 +77,28 @@ var KEYMAP=[
   {verb:'Maximize',k:'Tab',code:'Tab',run:{nodes:ngTab},do:{viewer:'Maximize panel / back',timeline:'Maximize panel / back',properties:'Maximize panel / back',nodes:'Enter or leave group, otherwise maximize',media:'Maximize panel / back'}},
   {verb:'Side panels',k:'N',code:'KeyN',run:{properties:togglePropertiesList,nodes:toggleNodeInputs,timeline:e=>{if(!opBusy(e))tgToggle()}},do:{viewer:'Clean view',timeline:'Show / hide layer groups',properties:'Show / hide the list',nodes:'Show / hide Inputs',media:'Show / hide side panels'}},
   ...Array.from({length:9},(_,i)=>({verb:'Comp tab',k:'Alt+'+(i+1),code:'Digit'+(i+1),mods:'Alt+',run:{'*':()=>compTabGo(i)},row:'Alt+1–9',more:i>0,do:{'*':'Go to that comp tab'}})), // Magnus 2026-12-22 (the browser owns Ctrl+1..9)
-  {verb:'Select tool',k:'V',code:'KeyV',mods:'',run:{viewer:()=>ViewTools.set('select')},do:{viewer:'Selection tool'}}, // V everywhere (Magnus); the timeline gets it with the tool menu
-  {verb:'Select tool',k:'A',do:{timeline:'Selection tool'}},
-  {verb:'Tools',k:'Q',do:{timeline:'Tool list at the pointer'}},
+  {verb:'Tool',k:'V',code:'KeyV',mods:'',run:{viewer:toolSelect,timeline:toolSelect,properties:toolSelect,nodes:toolSelect},do:{viewer:'Selection',timeline:'Selection',properties:'Selection',nodes:'Selection'}}, // everywhere (Magnus 2026-12-23, was A)
+  {verb:'Tools',k:'Q',code:'KeyQ',mods:'',cmd:'tool.menu',name:'Tool menu',run:{viewer:e=>viewPie({x:lastPtr[0],y:lastPtr[1]},e&&e.code),timeline:e=>tlPie({x:lastPtr[0],y:lastPtr[1]},e&&e.code)},do:{viewer:'Tool menu: hold, point, let go',timeline:'Tool menu: hold, point, let go'}},
+  // the timeline's tools (TL_TOOLS, tltools.js) and its editing keys (tledit.js), as in Premiere (Magnus 2026-12-23)
+  ...TL_TOOLS.filter(t=>t.id!=='select').map(t=>({verb:'Tool',k:t.key,code:'Key'+t.key.slice(-1),mods:t.key.slice(0,-1),run:{timeline:()=>setTlTool(t.id)},do:{timeline:t.label}})),
+  {verb:'Split',k:'Ctrl+K',code:'KeyK',mods:'Ctrl+',any:true,cmd:'layer.split',name:'Split at playhead',run:{timeline:()=>layersSplit()},do:{timeline:'Split at the playhead: selected clips, else the one under the pointer'}},
+  {verb:'Split',k:'Ctrl+Shift+K',code:'KeyK',mods:'Ctrl+Shift+',any:true,cmd:'layer.split_all',name:'Split all tracks at playhead',run:{timeline:()=>tlSplitAll()},do:{timeline:'Split every track at the playhead'}},
+  {verb:'Trim',k:'W',code:'KeyW',mods:'',any:true,cmd:'layer.ripple_start',name:'Ripple trim start to playhead',run:{timeline:()=>tlRippleTrim(false)},do:{timeline:'Trim the start to the playhead and close the gap'}},
+  {verb:'Trim',k:'E',code:'KeyE',mods:'',any:true,cmd:'layer.ripple_end',name:'Ripple trim end to playhead',run:{timeline:()=>tlRippleTrim(true)},do:{timeline:'Trim the end to the playhead and close the gap'}},
+  {verb:'Trim',k:'Shift+W',code:'KeyW',mods:'Shift+',any:true,cmd:'layer.trim_start',name:'Trim start to playhead',run:{timeline:()=>layersTrim(false)},do:{timeline:'Trim the start to the playhead'}},
+  {verb:'Trim',k:'Shift+E',code:'KeyE',mods:'Shift+',any:true,cmd:'layer.trim_end',name:'Trim end to playhead',run:{timeline:()=>layersTrim(true)},do:{timeline:'Trim the end to the playhead'}},
+  {verb:'Delete',k:'Shift+X',code:'KeyX',mods:'Shift+',any:true,cmd:'layer.ripple_delete',name:'Ripple delete',run:{timeline:()=>tlRippleDelete()},do:{timeline:'Delete clips and close the gap, nothing selected = close the gap under the pointer'}},
+  {verb:'Copy',k:'Ctrl+C',code:'KeyC',mods:'Ctrl+',any:true,cmd:'layer.copy',name:'Copy clips',run:{timeline:()=>tlCopy()},do:{timeline:'Copy selected clips'}},
+  {verb:'Cut',k:'Ctrl+X',code:'KeyX',mods:'Ctrl+',any:true,cmd:'layer.cut',name:'Cut clips',run:{timeline:()=>tlCutClips()},do:{timeline:'Cut selected clips'}},
+  {verb:'Paste',k:'Ctrl+V',code:'KeyV',mods:'Ctrl+',any:true,cmd:'layer.paste',name:'Paste clips',run:{timeline:()=>tlPaste()},do:{timeline:'Paste clips at the playhead'}},
+  {verb:'Select all',k:'Ctrl+A',code:'KeyA',mods:'Ctrl+',any:true,cmd:'layer.select_all',name:'Select all clips',run:{timeline:()=>tlPick(layers.filter(tlFree))},do:{timeline:'Select all clips'}},
+  {verb:'Select',k:'D',code:'KeyD',mods:'',any:true,cmd:'layer.select_at_playhead',name:'Select clip at playhead',run:{timeline:()=>tlPick([tlAtHead()])},do:{timeline:'Select the clip at the playhead'}},
+  {verb:'Nudge',k:'Alt+←',code:'ArrowLeft',mods:'Alt+',any:true,rep:true,cmd:'layer.nudge_left',name:'Nudge left',run:{timeline:e=>tlStep(-1,0,e)},do:{timeline:'Move clips or keys one frame back'}},
+  {verb:'Nudge',k:'Alt+→',code:'ArrowRight',mods:'Alt+',any:true,rep:true,cmd:'layer.nudge_right',name:'Nudge right',run:{timeline:e=>tlStep(1,0,e)},do:{timeline:'Move clips or keys one frame forward'}},
+  {verb:'Nudge',k:'Alt+Shift+←',code:'ArrowLeft',mods:'Alt+Shift+',any:true,rep:true,cmd:'layer.nudge_left_10',name:'Nudge left 10 frames',run:{timeline:e=>tlStep(-10,0,e)},do:{timeline:'Move clips or keys ten frames back'}},
+  {verb:'Nudge',k:'Alt+Shift+→',code:'ArrowRight',mods:'Alt+Shift+',any:true,rep:true,cmd:'layer.nudge_right_10',name:'Nudge right 10 frames',run:{timeline:e=>tlStep(10,0,e)},do:{timeline:'Move clips or keys ten frames forward'}},
+  {verb:'Track',k:'Alt+↑',code:'ArrowUp',mods:'Alt+',any:true,cmd:'layer.track_up',name:'Move clips a track up',run:{timeline:e=>tlStep(0,1,e)},do:{timeline:'Move clips to the track above'}},
+  {verb:'Track',k:'Alt+↓',code:'ArrowDown',mods:'Alt+',any:true,cmd:'layer.track_down',name:'Move clips a track down',run:{timeline:e=>tlStep(0,-1,e)},do:{timeline:'Move clips to the track below'}},
   {verb:'Move',k:'G',code:'KeyG',run:{nodes:ngGrabSelected},do:{nodes:'Move nodes · hold Shift to rewire',viewer:'Move selected layers',timeline:'Move selected markers, else keys, else clips'}},
   {verb:'Scale',k:'S',do:{viewer:'Scale selected layers',timeline:'Scale selected keys around the playhead'}},
   {verb:'Rotate',k:'R',do:{viewer:'Rotate selected layers'}},
@@ -105,8 +124,16 @@ var KEYMAP=[
   {verb:'Keyframe',k:'I',do:{viewer:'Key menu for the selected layer',timeline:'Key the value under the pointer',properties:'Key the value under the pointer'}},
   {verb:'Rename',k:'F2',do:{viewer:'Rename the selected layers',timeline:'Rename the selected markers, else the layers · over the groups: the group',properties:'Rename the selected layers',media:'Rename the selected media or bins'}},
   {verb:'Deselect',k:'Esc',do:{'*':'Cancel / deselect'}},
-  {verb:'Time',k:'← →',do:{timeline:'One frame back / forward'}},{verb:'Time',k:'Shift+← →',do:{timeline:'Ten frames back / forward'}},
-  {verb:'Time',k:'End',do:{timeline:'Go to End'}},
+  {verb:'Time',k:'←',code:'ArrowLeft',mods:'',any:true,rep:true,cmd:'time.prev_frame',name:'Previous frame',run:{timeline:()=>tlGo(T-1)},do:{timeline:'One frame back'}},
+  {verb:'Time',k:'→',code:'ArrowRight',mods:'',any:true,rep:true,cmd:'time.next_frame',name:'Next frame',run:{timeline:()=>tlGo(T+1)},do:{timeline:'One frame forward'}},
+  {verb:'Time',k:'Shift+←',code:'ArrowLeft',mods:'Shift+',any:true,rep:true,cmd:'time.back_10',name:'Back 10 frames',run:{timeline:()=>tlGo(Math.max(0,T-10))},do:{timeline:'Ten frames back'}},
+  {verb:'Time',k:'Shift+→',code:'ArrowRight',mods:'Shift+',any:true,rep:true,cmd:'time.forward_10',name:'Forward 10 frames',run:{timeline:()=>tlGo(T+10)},do:{timeline:'Ten frames forward'}},
+  {verb:'Time',k:'↑',code:'ArrowUp',mods:'',any:true,rep:true,cmd:'time.prev_edge',name:'Previous clip edge',run:{timeline:()=>tlGo(tlEdge(-1))},do:{timeline:'Previous clip edge'}},
+  {verb:'Time',k:'↓',code:'ArrowDown',mods:'',any:true,rep:true,cmd:'time.next_edge',name:'Next clip edge',run:{timeline:()=>tlGo(tlEdge(1))},do:{timeline:'Next clip edge'}},
+  {verb:'Time',k:'Home',code:'Home',mods:'',any:true,cmd:'time.start',name:'Go to start',run:{timeline:()=>tlGo(comp.rs)},do:{timeline:'Go to Start'}},
+  {verb:'Time',k:'End',code:'End',mods:'',any:true,cmd:'time.end',name:'Go to end',run:{timeline:()=>tlGo(comp.re)},do:{timeline:'Go to End'}},
+  {verb:'Start / End',k:'Ctrl+Home',code:'Home',mods:'Ctrl+',any:true,cmd:'time.set_start',name:'Set Start at playhead',run:{timeline:()=>tlSetRange(false)},do:{timeline:'Set Start at the playhead'}},
+  {verb:'Start / End',k:'Ctrl+End',code:'End',mods:'Ctrl+',any:true,cmd:'time.set_end',name:'Set End at playhead',run:{timeline:()=>tlSetRange(true)},do:{timeline:'Set End at the playhead'}},
   {verb:'Zoom',k:'Num 1',do:{viewer:'100%'}},{verb:'Zoom',k:'Num 2 4 8',do:{viewer:'Zoom 200 / 400 / 800% (Ctrl = 1/n)'}},
   {verb:'Rulers',k:'Ctrl+R',do:{viewer:'Rulers'}},
 ];
@@ -120,27 +147,31 @@ function kmDown(e){if(!KEYMAP||ngDragging)return;if(sortKey(e))return; // a row 
   // a text field undoes its own text; a search field that keeps focus (data-app-undo) leaves undo to the app
   if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]')&&!((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'&&t.closest('[data-app-undo]')))return;
   if(srch||dlgEl||settingsEl||mv||drag)return;
+  if(ToolPie.on){ToolPie.key(e);return}
+  if(menuEl&&e.code!=='KeyZ')return; // an open menu has the keys
   const mods=(e.ctrlKey||e.metaKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'');
-  // one key per action (Magnus): F frames, Tab maximizes; Home, Num . and Alt+Space do nothing. The ONE exception: X and Delete both delete (Magnus 2026-12-21, both are muscle memory).
-  if((!mods&&(e.code==='Home'||e.code==='NumpadDecimal'))||(mods==='Alt+'&&e.code==='Space')){e.preventDefault();e.stopImmediatePropagation();return}
+  // one key per action (Magnus): F frames, Tab maximizes; Num . and Alt+Space do nothing, and Home only in the timeline (Go to Start). The ONE exception: X and Delete both delete (Magnus 2026-12-21, both are muscle memory).
+  if((!mods&&(e.code==='Home'&&kmPanelAt(lastPtr[0],lastPtr[1])!=='timeline'||e.code==='NumpadDecimal'))||(mods==='Alt+'&&e.code==='Space')){e.preventDefault();e.stopImmediatePropagation();return}
   if(!mods&&e.code==='Backspace'&&!opBusy(e)&&InlineName.resetAt(lastPtr[0],lastPtr[1])){e.preventDefault();e.stopImmediatePropagation();return} // over a renamed thing's name (rename.js)
   if(typeof tgKeyDown==='function'&&tgKeyDown(e,mods)){e.stopImmediatePropagation();return} // layergroups.js: X / F2 on the group last clicked
   const panel=kmPanelAt(lastPtr[0],lastPtr[1]);
   if(typeof mkKeyDown==='function'&&mkKeyDown(e,mods,panel)){e.stopImmediatePropagation();return} // markers.js: G / X / F2 on selected markers
   if(typeof ViewTools==='object'&&ViewTools.key(e,panel)){e.stopImmediatePropagation();return} // the viewer's active tool (tools.js)
+  if(opBusy(e)&&e.code!=='KeyZ')return; // a drag or a move runs: its own keys (X, Y, numbers ...) come first
   for(const k of KEYMAP){if(!k.code||k.code!==e.code||(k.mods||'')!==mods)continue;const fn=k.run&&(k.run[panel]||k.run['*']);
-    if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(!fn||e.repeat&&!k.run['*'])return;
+    if(!fn&&!k.own)continue;e.preventDefault();e.stopImmediatePropagation();if(!fn||e.repeat&&!k.run['*']&&!k.rep)return; // rep: goes on while the key is held
     const why=k.cmd&&kmWhy(k.cmd,panel);if(why)toast(why);else fn(e);return}} // the key and its grey row follow the same condition (cmdneeds.js)
-// every key action is a command too (search finds it, its key shows beside it). panels = where it fits; elsewhere it shows greyed
+// every key action is a command too (search finds it, its key shows beside it). panels = where it fits; elsewhere it shows greyed.
+// any = the key belongs to one panel, but the command does the same wherever it is run (search, a menu in the viewer)
 // what "Number names" works on in a panel: the first of these with several selected
 var KM_NAMED={timeline:['marker','layer'],viewer:['layer'],properties:['fx','layer'],nodes:['graph'],get media(){return CreateMedia.nameKinds()}};
 var kmNumberKind=p=>(KM_NAMED[p]||KM_NAMED.timeline).find(t=>InlineName.several(t))||null;
 var kmCtx=null,kmName=null; // the panel and the name under the pointer when search opened
-function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[kmCtx]||!kmCtx&&(k.run.timeline||Object.values(k.run)[0]));if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}
+function kmRunCmd(cmd){const k=KEYMAP.find(x=>x.cmd===cmd);const fn=k&&(k.run[kmCtx]||(k.any||!kmCtx)&&(k.run.timeline||Object.values(k.run)[0]));if(fn)fn();else toast('Not in '+kmPanelName(kmCtx))}
 {const panelsOf=k=>Object.keys(k.run||k.do).filter(p=>p!=='*');
   for(const k of KEYMAP){if(!k.cmd)continue;const c=COMMANDS.find(x=>x.id===k.cmd),run=()=>kmRunCmd(k.cmd);
     if(k.cmd==='view.frame_selected'){if(c)c.panels=['viewer'];continue}
-    if(c)Object.assign(c,{name:k.name,kbd:k.k,run,panels:panelsOf(k)});else COMMANDS.push({id:k.cmd,name:k.name,kbd:k.k,aliases:[k.verb.toLowerCase()],run,panels:panelsOf(k)})}
+    const more=k.any?{}:{panels:panelsOf(k)};if(c)Object.assign(c,{name:k.name,kbd:k.k,run,...more});else COMMANDS.push({id:k.cmd,name:k.name,kbd:k.k,aliases:[k.verb.toLowerCase(),...(k.any?['clip']:[])],run,...more})}
   const fa=COMMANDS.find(c=>c.id==='view.frame_all');if(fa)delete fa.kbd;
   for(const c of COMMANDS){if(c.panels)continue;
     if(/^(view\.(frame|actual|rulers|pixel|dots|clean)|guide\.)/.test(c.id))c.panels=['viewer'];
@@ -161,7 +192,7 @@ function kmRecent(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a
 function kmPinToggle(it){const k=kmItemKey(it),p=kmCtx||'none';if(!k)return;const a=kmPinS[p]||(kmPinS[p]=[]),i=a.indexOf(k);
   if(i>=0)a.splice(i,1);else{if(a.length>=5)a.pop();a.unshift(k)}kmSave('create.proto.search.pins',kmPinS);toast((i>=0?'Unpinned in ':'Pinned in ')+kmPanelName(p))}
 // how a command looks in every list: its own icon, and whether it is on. The one place for it
-var kmCmdLook=c=>({icon:(c.id.startsWith('tool.')&&TL_TOOLS.find(t=>'tool.'+t.id===c.id)||{}).icon||cmdIcon(c.id)||ICON.terminal,on:!!(c.checked&&c.checked())});
+var kmCmdLook=c=>({icon:cmdIcon(c.id)||ICON.terminal,on:!!(c.checked&&c.checked())});
 function kmCmdItem(id){const c=COMMANDS.find(x=>x.id===id);if(!c||c.hidden)return null;
   return {kind:'command',id:c.id,name:c.name||lbl('cmd.'+c.id),...kmCmdLook(c),kbd:c.kbd,caption:'',run:c.run,score:0}}
 function kmFits(it){const ctx=kmCtx;if(!ctx)return true;
@@ -217,9 +248,9 @@ var KM_NAV=[[['Insert','Ins'],['Home'],['PageUp','PgUp']],[['Delete','Del'],['En
 var KM_NUM=[[['NumLock','Num'],['NumpadDivide','/'],['NumpadMultiply','*'],['NumpadSubtract','−']],[['Numpad7','7'],['Numpad8','8'],['Numpad9','9'],['NumpadAdd','+']],[['Numpad4','4'],['Numpad5','5'],['Numpad6','6'],['_','']],[['Numpad1','1'],['Numpad2','2'],['Numpad3','3'],['NumpadEnter','Ent']],[['Numpad0','0',2],['NumpadDecimal','.'],['_','']]];
 // which physical key a KEYMAP entry uses (from its label)
 function kmCodes(k){const last=k.k.replace(/^(Ctrl\+|Alt\+|Shift\+)+/,'').split(' ')[0];
-  const map={'Space':'Space','Tab':'Tab','Esc':'Escape','Backspace':'Backspace','Enter':'Enter','End':'End','Num':'Numpad','←':'ArrowLeft'};
+  const map={'Space':'Space','Tab':'Tab','Esc':'Escape','Backspace':'Backspace','Enter':'Enter','End':'End','Home':'Home','Num':'Numpad'};
   if(k.code)return [k.code];if(k.verb==='Delete')return ['KeyX','Delete'];if(/^Num/.test(k.k))return k.k==='Num 1'?['Numpad1']:k.k.startsWith('Num 2')?['Numpad2','Numpad4','Numpad8']:[];
-  if(last==='←')return ['ArrowLeft','ArrowRight'];if(map[last])return [map[last]];if(/^F\d+$/.test(last))return [last];if(/^[A-Z]$/.test(last))return ['Key'+last];return []}
+  if(map[last])return [map[last]];if(/^F\d+$/.test(last))return [last];if(/^[A-Z]$/.test(last))return ['Key'+last];return []}
 function kmKeyboard(){const w=el('div','km-kbw'),pk=el('div','km-seg');
   for(const [id,l] of KM_PANELS){const b=el('button','km-segb'+(kmKbPanel===id?' cur':''));b.textContent=l;b.addEventListener('click',()=>{kmKbPanel=id;settingsRender()});pk.append(b)}
   const uses={};for(const k of KEYMAP){const d=kmDo(k,kmKbPanel);if(!d)continue;for(const c of kmCodes(k))(uses[c]=uses[c]||[]).push([k.k,d])}

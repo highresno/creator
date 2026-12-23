@@ -23,15 +23,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 #overlay{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 /* Imagine's pointer: a light arrow (the click lands on its tip) and a white box with what you are doing */
-#view{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%22%3E%3Cpath%20d%3D%22M3.1%202.3C2.5%202%201.9%202.6%202.2%203.2L8.3%2017.6C8.6%2018.3%209.6%2018.2%209.8%2017.5L11.4%2011.9C11.5%2011.5%2011.8%2011.2%2012.2%2011.1L17.8%209.5C18.5%209.3%2018.6%208.3%2017.9%208Z%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23111111%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E") 2 2, default}
-#toolbox{position:fixed;left:0;top:0;width:var(--toolbox-size);height:var(--toolbox-size);border-radius:var(--radius-popover);background:var(--toolbox-bg);border:var(--hairline) solid var(--toolbox-edge);
+/* ONE pointer (Magnus 2026-12-23, as in Imagine): this arrow over the viewer and the timeline, whatever tool is on; it hits at its tip.
+   Only the handles that scale and rotate a layer have their own. No tool sets a cursor. */
+:root{--cur-arrow:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%22%3E%3Cpath%20d%3D%22M3.1%202.3C2.5%202%201.9%202.6%202.2%203.2L8.3%2017.6C8.6%2018.3%209.6%2018.2%209.8%2017.5L11.4%2011.9C11.5%2011.5%2011.8%2011.2%2012.2%2011.1L17.8%209.5C18.5%209.3%2018.6%208.3%2017.9%208Z%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23111111%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E") 2 2, default}
+#view{cursor:var(--cur-arrow)}
+#toolbox{position:fixed;z-index:var(--z-tooltip);left:0;top:0;width:var(--toolbox-size);height:var(--toolbox-size);border-radius:var(--radius-popover);background:var(--toolbox-bg);border:var(--hairline) solid var(--toolbox-edge);
   outline:var(--hairline) solid var(--toolbox-ring);display:grid;place-items:center;pointer-events:none;opacity:0;
   transition:opacity var(--duration-micro) var(--easing-out);will-change:transform}
 #toolbox.on{opacity:1}
 #toolbox svg{width:var(--toolbox-icon);height:var(--toolbox-icon);fill:none;stroke:var(--toolbox-ink);stroke-width:var(--toolbox-stroke);stroke-linecap:round;stroke-linejoin:round}
 /* Tab: clean view, every overlay hidden */
 body.clean>*:not(#view):not(#overlay):not(#toast){visibility:hidden!important}
-#view.grab{cursor:grab}#view.grabbing{cursor:grabbing}#view.zooming{cursor:zoom-in}
 
 .glass{background:var(--floating);border:var(--hairline) solid var(--border)}
 .mono{font-family:var(--font-mono);font-size:var(--text-sm);line-height:16px;font-variant-numeric:tabular-nums}
@@ -1109,20 +1111,24 @@ const TOOL_ICONS={
   rotate:'<path d="M3 12C3 16.971 7.029 21 12 21C16.971 21 21 16.971 21 12C21 7.029 16.971 3 12 3C8.793 3 5.977 4.678 4.383 7.203M3.293 3.001L3.466 5.055C3.59 6.534 3.652 7.273 4.134 7.689C4.616 8.105 5.327 8.032 6.749 7.886L8.793 7.676"/>',
   anchor:'<circle cx="12" cy="12" r="10"/><path d="M12 2V5M12 19V22M22 12H19M5 12H2M12 10V14M14 12H10"/>'
 };
-let gizHot=null,toolOp=null,ptr=null,btnDown=false,shownIcon='';
+let gizHot=null,toolOp=null,ptr=null,ptrOn=null,btnDown=false,shownIcon='';
+// the box beside the arrow: the active tool of the panel under it. Selection has none; G / R / S and the anchor show what they do.
+// It goes away while a button is held, and over the scale and rotate handles, where the pointer itself says it
+function toolBoxIcon(){
+  if(ptrOn==='timeline')return typeof tlTool==='string'&&tlTool!=='select'?TL_TOOLS.find(t=>t.id===tlTool).icon:'';
+  if(ptrOn!=='viewer')return '';
+  const op=mv?mv.op:toolOp==='anchor'?'anchor':'';if(op)return '<svg viewBox="0 0 24 24">'+TOOL_ICONS[op]+'</svg>';
+  return typeof ViewTools==='object'&&ViewTools.cur!=='select'?ViewTools.icon(ViewTools.cur):''}
 function updToolBox(){
-  const b=$('toolbox');
-  const op=mv?mv.op:(drag&&drag.kind==='anchor')?'anchor':toolOp||'move';
-  // over a scale handle or the rotate zone the pointer itself says it, so no box there (as before v15)
-  const hidden=!ptr||btnDown||spaceDown||(drag&&drag.kind!=='anchor')||(!mv&&!toolOp&&!(drag&&drag.kind==='anchor'))||(!mv&&(toolOp==='scale'||toolOp==='rotate'));
-  if(op!==shownIcon){b.innerHTML='<svg viewBox="0 0 24 24">'+TOOL_ICONS[op]+'</svg>';shownIcon=op}
+  const b=$('toolbox'),icon=ptr&&!btnDown&&!spaceDown&&!(typeof ToolPie==='object'&&ToolPie.on)?toolBoxIcon():'';
+  if(icon&&icon!==shownIcon){b.innerHTML=icon;shownIcon=icon}
   if(ptr)b.style.transform=`translate(${ptr[0]+16}px,${ptr[1]+18}px)`;
-  b.classList.toggle('on',!hidden);
+  b.classList.toggle('on',!!icon);
 }
-cv.addEventListener('pointermove',e=>{ptr=[e.clientX,e.clientY];updToolBox()});
-cv.addEventListener('pointerdown',()=>{btnDown=true;updToolBox()});
-addEventListener('pointerup',()=>{btnDown=false;updToolBox()});
-cv.addEventListener('pointerleave',()=>{ptr=null;updToolBox()});
+addEventListener('pointermove',e=>{ptr=[e.clientX,e.clientY];ptrOn=e.target===cv?'viewer':e.target.closest&&e.target.closest('.tl-tracks')?'timeline':null;updToolBox()},true);
+addEventListener('pointerdown',()=>{btnDown=true;updToolBox()},true);
+for(const t of ['pointerup','pointercancel'])addEventListener(t,()=>{btnDown=false;updToolBox()},true);
+document.documentElement.addEventListener('pointerleave',()=>{ptr=null;updToolBox()});
 addEventListener('keydown',()=>requestAnimationFrame(updToolBox));addEventListener('keyup',()=>requestAnimationFrame(updToolBox));
 
 // ---------- input ----------
