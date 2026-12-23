@@ -43,7 +43,7 @@ NODE_TYPES.transform={label:'Transform',ins:['in'],out:true,icon:'nodes.add_tran
 NG_ALIASES.transform=['move','position','scale','rotate','rotation','anchor','opacity','translate','offset'];
 ngCmd('nodes.add_transform','Add Transform node',[...NG_ALIASES.transform,'node'],()=>{ngSelPrev=new Set(ngSel);ngAddNode('transform')});
 // ---------- how far a graph reaches past the layer: the buffer grows by that, so nothing is cut ----------
-var ngMoved=(g,n)=>[...ngUp(g,n)].some(x=>x.type==='transform'&&!kmNgBypass(g,x));
+var ngMoved=(g,n)=>{const by=x=>x.type==='transform'&&!kmNgBypass(g,x);return [...ngUp(g,n)].some(by)||g.nodes.some(x=>x.type==='repeat_out')&&ngZonesOf(g).some(z=>z.body.has(n.id)&&g.nodes.some(x=>z.body.has(x.id)&&by(x)))}; // in a Repeat: also one later in the round
 // What a Transform moves off the comp can not be seen, so it does not grow the buffer (unless layers outside the comp are
 // shown, or another Transform may bring it back: then at most by the size of the layer).
 function ngSeenPast(L){if(S.outside)return [L.w,L.h];
@@ -62,6 +62,9 @@ function ngGrow(g,e,had,later=false,spread=[0,0]){
     const from=ngRefs(n).map(r=>reach(r,again||move,blurs.map((b,i)=>b+add[i])));
     let far=[0,1].map(i=>Math.max(0,...from.map(f=>f[i]))+add[i]);
     if(ngIsIo(n))far=[...had];
+    if(n.type==='repeat_out'){const start=ngZoneStart(g,n);if(start&&!ngZoneOff(g,{start,end:n})){const N=ngZoneCount(e,g,start),v0=ngZoneVals(e,g,start),most=ngSeenPast(L); // what one round adds, as many times: at most what can be seen
+      const base=reach(start.id,again,blurs),one=i=>ngRoundDo(start.id,{i,vals:v0,last:true},()=>ngRefs(n).map(r=>reach(r,again||N>1,blurs))); // a round comes back in the next one
+      if(N){const all=[...one(0),...one(N-1)];far=[0,1].map(i=>{const top=Math.max(0,...all.map(f=>f[i])),d=top-base[i];return Math.max(top,Math.min(base[i]+d*N,Math.max(most[i],[L.w,L.h][i])))})}else far=base}}
     if(move){const m=ngXfMat(vals),hx=L.w/2+far[0],hy=L.h/2+far[1],s=[L.w,L.h],most=again?s:(seen=seen||ngSeenPast(L)).map((c,i)=>c+blurs[i]);
       far=[Math.abs(m[0])*hx+Math.abs(m[2])*hy+Math.abs(m[4]),Math.abs(m[1])*hx+Math.abs(m[3])*hy+Math.abs(m[5])].map((x,i)=>Math.min(most[i],Math.max(0,x-s[i]/2)))}
     for(const i of [0,1])need[i]=Math.max(need[i],far[i]);

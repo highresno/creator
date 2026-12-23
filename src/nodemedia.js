@@ -87,4 +87,4 @@ function ngInputAt(e,w,h,res,tag){const L=FXR.host,at=`ng_${ngHostKey(L)}_${e.ui
   return cur}
 function ngOffset(e,n,off,w,h,res,tag){return ngAtFrame(FXR.host,T+off,()=>{const t=tag+n.id+'~',wasTag=FXR.tag,wasNow=ngNow;
   const g=ngExpanded(ngOf(e),true),inT=ngInputAt(e,w,h,res,t),W=ngWalk(e,g,inT,w,h,res,t,'@'+inT.rev),ref=ngNode(g,n.id)?.inp.in;
-  try{FXR.tag=t;ngNow={e,g,ev:W.ev,rev:W.rev,tag:t};return ref?W.ev(ref):null}finally{FXR.tag=wasTag;ngNow=wasNow}})}
+  try{FXR.tag=t;ngNow={e,g,ev:W.ev,rev:W.rev,zone:W.zone,tag:t};return ref?W.ev(ref):null}finally{FXR.tag=wasTag;ngNow=wasNow}})}

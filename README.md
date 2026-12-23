@@ -258,6 +258,13 @@ Test: `tests/wtlsearch.js`.
 - `EFFECTS.transform` IS the Transform node: the effect draws a tiny graph (`ngXfGraph`) and its rows come from `ngXfRow`, so a change to the node changes both. No Mix, no Blend mode.
 - After it the picture is no longer the layer's rectangle: `FXR.past`, and `FXR.rect` = the whole buffer (`FXR.layer` stays where the layer is). On an Adjustment layer the frame is the comp, so it moves and fades everything below, seen inside the layer's shape.
 
+### Repeat (src/nodezone.js, test: `tests/wnoderepeat.js`)
+`repeat_in` and `repeat_out` are a pair (Blender's repeat zone): what lies between them is done `rep_count` times, and what reaches the end of a round starts the next. `Iteration` counts from 0.
+- What goes round is `n.items` (picture, number, on/off, colour), the same list on both nodes; a link on the empty socket adds one. The pair is the wire `end.inp.zone` (never drawn), so copying, grouping and "what comes before" need no special case; `ngZonePairs` makes the two go together.
+- A round is `ngWalk` with a `Z`: its own memory, pictures under the name of the round (even / odd, so memory does not grow with the count). `ngZoneRun` keeps the result until something in it or into it changes. Numbers read the round from `ngRounds`.
+- Seen from outside (small picture, viewer) a node in the zone is as it is in the last round. Muting either node = no rounds.
+- New code that draws or reads a node must go through `ev` / `ngVal`, never keep something per node id alone: in a zone a node is many.
+
 ### What you can set on a node (src/nodelook.js)
 All of it sits on the node, is drawn by the shell and never changes the result (`NG_LOOK` is left out of `ngKey`).
 - **Name** `n.name`: double-click it (`InlineName` kind `node`); empty or the type's name = no own name. A group shows the group's name.

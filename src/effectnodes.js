@@ -79,6 +79,7 @@ function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
   if(ngOutKind(g,r)==='image')return ngPicNum(e,g,r);
   if(ngIsIo(n)){const inp=ngInput(g,ngRef(r)[1]);return inp?ngFlow(ngInVal(e,inp),ngInpP(inp)):undefined}
   if(n.type==='reroute')return n.inp.in?ngValOf(e,g,n.inp.in,d+1):undefined;
+  if(ngZoneType(n))return ngZoneValOf(e,g,n,ngRef(r)[1]);
   const pic=k=>ngConv(n.inp[k]?ngValOf(e,g,n.inp[k],d+1)??0:0,{type:'number'}); // the average of an image input (Average)
   return NODE_TYPES[n.type]?.value?.(p=>ngVal(e,n,p,g,d+1),ngRef(r)[1],pic,p=>n.vin[p]?ngValOf(e,g,n.vin[p],d+1):ngVal(e,n,p,g))}
 // Every value turns into every other through one number (Magnus, the whole rule is in nodevalues.js): 1 = 100 % = white = on.
@@ -113,20 +114,31 @@ var ngHostKey=L=>{if(!ngHosts.has(L))ngHosts.set(L,++ngHostN);return ngHosts.get
 function ngKept(name,key,draw){key=JSON.stringify(key);const old=RT[name];if(old&&old.key===key&&!ngClockFresh()){old.used=ngTick;return old}
   if(old)old.key=null;const t=ngClock?ngClocked(()=>draw(name)):draw(name);if(t&&t===RT[name]){t.key=key;t.rev=++ngRev;t.used=ngTick}return t}
 function ngTrim(){const kept=Object.keys(RT).filter(k=>k.startsWith('ng_'));let size=kept.reduce((a,k)=>a+RT[k].w*RT[k].h*8,0);
-  if(size>NG_KEEP)for(const k of kept.sort((a,b)=>(RT[a].used||0)-(RT[b].used||0))){if(size<=NG_KEEP||RT[k].used===ngTick)break;size-=RT[k].w*RT[k].h*8;freeTarget(RT[k]);delete RT[k]}
+  if(size>NG_KEEP)for(const k of kept.sort((a,b)=>(RT[a].used||0)-(RT[b].used||0))){if(size<=NG_KEEP||RT[k].used===ngTick)break;size-=RT[k].w*RT[k].h*8;RT[k].rev=null;freeTarget(RT[k]);delete RT[k]}
   ngTick++}
 function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.values,amount=g?.view?1:(v.amount??100)/100;if(!g||amount<=0)return inT;const was=ngNow;
-  const outN=g.nodes.find(n=>n.type==='out');if(!outN)return inT;const {ev,rev}=ngWalk(e,g,inT,w,h,res,FXR.tag||'',FXR.root);
-  let r;const at=FXR.rect,cl=ngClock;try{FXR.rect=FXR.layer;ngNow={e,g,ev,rev,tag:FXR.tag};ngClock=ngClockFor(e)||cl;r=(g.view&&ev(g.view))||ev(outN.id);ngLookDrawn(e,g,ev,rev)}finally{if(ngClock!==cl)ngClockEnd(ngClock);ngClock=cl;ngNow=was;FXR.rect=at}if(!r||r===inT)return inT;
+  const outN=g.nodes.find(n=>n.type==='out');if(!outN)return inT;const {ev,rev,zone}=ngWalk(e,g,inT,w,h,res,FXR.tag||'',FXR.root);
+  let r;const at=FXR.rect,cl=ngClock;try{FXR.rect=FXR.layer;ngNow={e,g,ev,rev,zone,tag:FXR.tag};ngClock=ngClockFor(e)||cl;r=(g.view&&ev(g.view))||ev(outN.id);ngLookDrawn(e,g,ev,rev)}finally{if(ngClock!==cl)ngClockEnd(ngClock);ngClock=cl;ngNow=was;FXR.rect=at}if(!r||r===inT)return inT;
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:g.view?0:BLEND_INDEX[v.blend]||0}});return out}
 // draws the picture of any link in graph g of effect e: ev(link). inT = the picture going into the effect, root = what that
 // depends on, tag = another moment in time (nodemedia.js), so its pictures are kept apart
-function ngWalk(e,g,inT,w,h,res,tag,root){const memo={},busy=new Set();
-  const name=id=>`ng_${ngHostKey(FXR.host)}_${e.uid}_${tag}${id}_${w}x${h}`,rev=t=>t===inT?root:t.rev;
-  const ev=r=>{if(!r)return null;if(memo[r])return memo[r];const [id,sock]=ngRef(r),n=ngNode(g,id);if(!n||busy.has(r))return null;busy.add(r);let r2=null;const up=ngClock?.at;if(ngClock){ngClock.at=id;ngClock.seen.add(ngClockId())}
+// Z = one round of a Repeat (nodezone.js): {zone, states, sfx, zones, chain (the zones it is in), ev and outer (the walk around it)}
+function ngWalk(e,g,inT,w,h,res,tag,root,Z){const memo={},busy=new Set(),sfx=Z?Z.sfx:'';
+  const name=id=>`ng_${ngHostKey(FXR.host)}_${e.uid}_${tag}${id}${sfx}_${w}x${h}`,rev=t=>t===inT?root:t.rev;
+  const ran=new Map(),zones=Z?Z.zones:g.nodes.some(n=>n.type==='repeat_out')?ngZonesOf(g):[];
+  const zone=n=>{if(Z&&!Z.zone.body.has(n.id))return n===Z.zone.end?null:Z.outer(n);
+    if(!ran.has(n.id)){const up=ngClock?.zone;if(ngClock)ngClock.zone=[...(up||[]),n.id];
+      ran.set(n.id,ngZoneRun({e,g,end:n,ev,rev,name,sfx,sub:(z,states,sfx)=>ngWalk(e,g,inT,w,h,res,tag,root,{zone:z,states,sfx,zones,ev,outer:zone,chain:[...(Z?Z.chain:[]),z.end]})}));if(ngClock)ngClock.zone=up}
+    return ran.get(n.id)};
+  const ev=r=>{if(!r)return null;if(memo[r])return memo[r];const [id,sock]=ngRef(r),n=ngNode(g,id);if(!n||busy.has(r))return null;
+    if(Z&&id!==Z.zone.start.id&&!Z.zone.body.has(id))return Z.ev(r); // from outside the zone: the same in every round
+    {const z=zones.find(z=>!Z?.chain.includes(z.end)&&(z.body.has(id)||z.start.id===id)),t=z&&zone(z.end)?.at?.(r);if(t)return memo[r]=t} // asked for from outside: as it is in the last round
+busy.add(r);let r2=null;const up=ngClock?.at;if(ngClock){ngClock.at=id;for(const c of ngClockIds())ngClock.seen.add(c)}
     const T2=NODE_TYPES[n.type],mask=n.vin.amount&&ngImgLink(g,n,'amount')?ev(n.vin.amount):null; // Mix from a picture
     const masked=(A,B)=>mask&&A&&B&&A!==B?ngKept(name(n.id+'_mix'),['mix',rev(A),rev(B),rev(mask),FXR.rect],k=>{const d=target(k,w,h);pass('ng_mask',d,{u_in:A.tex,u_b:B.tex,u_m:mask.tex,u_rect:FXR.rect});return d}):B;
     if(n.type==='in'&&sock==='out')r2=inT;
+    else if(n.type==='repeat_in'&&ngOutKind(g,r)==='image')r2=Z?.zone.start.id===id?Z.states.get(sock)||null:ev(n.inp[sock]);
+    else if(n.type==='repeat_out'&&ngOutKind(g,r)==='image')r2=zone(n).states.get(sock)||null;
     else if(ngOutKind(g,r).startsWith('value')){const v2=ngValOf(e,g,r);r2=v2===undefined?null:ngFill(name(id+'_'+sock+'_fill'),ngFillColor(v2),w,h)} // a value in an image socket fills the picture
     else if(n.type==='out')r2=ev(n.inp.in);
     else if(ngIsIo(n)){const inp=ngInput(g,sock);r2=inp&&inp.type==='layer'?ngKept(name(id+'_'+sock),[FXR.root,ngLayerSig(e,g,inp)],k=>ngLayerImg(e,inp,w,h,k)):null}
@@ -135,13 +147,13 @@ function ngWalk(e,g,inT,w,h,res,tag,root){const memo={},busy=new Set();
     else if(kmNgBypass(g,n))r2=ev(n.inp[NODE_TYPES[n.type].ins[0]]);
     else if(n.type==='blend'){const A=ev(n.inp.a),B=ev(n.inp.b);if(A&&B){const mix=mask?1:(ngVal(e,n,'amount',g)??100)/100,bl=BLEND_INDEX[ngVal(e,n,'blend',g)]||0;
       r2=ngKept(name(n.id),['blend',mix,bl,rev(A),rev(B)],k=>{const d=target(k,w,h);pass('shell',d,{u_in:A.tex,u_b:B.tex,u_amount:mix,u_blend:{i:bl||-1}});return d});r2=masked(A,r2)}else r2=A||B}
-    else if(n.type==='time_offset'){const off=Math.round(+ngVal(e,n,'to_frames',g)||0);r2=off?ngOffset(e,n,off,w,h,res,tag):ev(n.inp.in)}
+    else if(n.type==='time_offset'){const off=Math.round(+ngVal(e,n,'to_frames',g)||0);r2=off?ngOffset(e,n,off,w,h,res,tag+sfx):ev(n.inp.in)}
     else if(T2.draw)r2=T2.draw(ngDrawCtx(null,e,g,n,sock,ev,name,rev,w,h))||null
     else if(RENDERERS[n.type]){const num=T2.numKey; // no picture in Image but one on its numbers: its own number is the picture
       const src=ev(n.inp.in)||(num&&!n.inp.in?ngImgLink(g,n,num)?ev(n.vin[num]):ngFill(name(id+'_num'),ngFillColor(ngVal(e,n,num,g)),w,h):T2.gen?ngFill(name(id+'_none'),[0,0,0,0],w,h):null); // gen = makes a picture from nothing (fxgen.js)
       if(src)r2=masked(src,ngDrawEffect(e,g,n,src,ev,rev,name(n.id),w,h,res,!!mask))}
     if(ngClock)ngClock.at=up;busy.delete(r);return memo[r]=r2};
-  return {ev,rev}}
+  return {ev,rev,zone}}
 RENDERERS.effect_nodes=ngRender;
 // an effect whose picture also depends on the frame (Grain): its own key gets the time. v = its values, when known
 var fxTimed=(type,v)=>{const f=(EFFECTS[type]||NODE_TYPES[type])?.timed;return !!f&&(!v||f(v))};
@@ -322,7 +334,7 @@ function ngFieldsRefresh(own){if(!ngHost.isConnected)return;const ver=sel?sel.ui
 function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
   const sig=g?JSON.stringify([ngView.clientWidth,ngView.clientHeight,g.id,g.nodes.map(n=>n.keys?{...n,values:{...n.values,...Object.fromEntries(Object.keys(n.keys).map(k=>[k,0]))}}:n)/* keyed values follow the playhead in their fields */,g.inputs,g.outputs,g.sections,[...ngSel],t.e&&t.e.uid,t.e&&t.e.values,ngSide,ngHot&&[ngHot.to,ngHot.k]]):'none';if(!force&&sig===ngSig)return;ngSig=sig;
   ngHost.classList.toggle('noside',!ngSide);
-  for(const x of [...ngWorld.querySelectorAll('.ng-node,.ng-frame')])x.remove();ngSvg.innerHTML='';ngIns.innerHTML='';ngLinks=[];ngFields=[];ngDefField=null;
+  for(const x of [...ngWorld.querySelectorAll('.ng-node,.ng-frame,.ng-zone')])x.remove();ngSvg.innerHTML='';ngIns.innerHTML='';ngLinks=[];ngFields=[];ngDefField=null;
   if(!g){ngOutsDraw(null);ngIns.parentElement.querySelector('.ng-details')?.remove();return}
   for(const n of g.nodes.filter(n=>n.type==='frame'))ngWorld.insertBefore(ngFrameEl(g,n),ngSvg);
   for(const n of g.nodes)if(n.type!=='frame'&&ngSpec(n))ngWorld.append(ngNodeEl(t,g,n,draft)); // nodeshell.js draws every node
@@ -331,8 +343,8 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
   const link=(r,n,kind,k)=>{const [aid,sock]=ngRef(r),a=ngNode(g,aid);if(!a)return;const A=ngSockPos(a,'out',sock),B=ngSockPos(n,kind,k);
     const p=document.createElementNS('http://www.w3.org/2000/svg','path');const route=ngRoute(A,B);p.setAttribute('d',route.path);p.dataset.to=n.id;p.dataset.k=k;if(ngOutKind(g,r)!=='image'&&(kind==='v'||ngOutKind(g,r)!=='any'))p.classList.add('val');
     const L2={from:r,to:n.id,kind,k,path:p,points:route.points,pts:route.points};if(ngHot&&ngHot.to===L2.to&&ngHot.k===k&&ngHot.kind===kind)p.classList.add('hot');ngLinks.push(L2);ngSvg.append(p)};
-  for(const n of g.nodes){for(const k in n.inp)link(n.inp[k],n,'in',k);for(const k in n.vin)link(n.vin[k],n,'v',k)}
-  ngSideDraw(g);if(g.id!==ngLastG&&ngView.clientWidth){ngLastG=g.id;requestAnimationFrame(ngFrame)}} // a graph shown for the first time is framed
+  for(const n of g.nodes){for(const k in n.inp)if(k!=='zone')link(n.inp[k],n,'in',k);for(const k in n.vin)link(n.vin[k],n,'v',k)}
+  ngZoneBoxes(g);ngSideDraw(g);if(g.id!==ngLastG&&ngView.clientWidth){ngLastG=g.id;requestAnimationFrame(ngFrame)}} // a graph shown for the first time is framed
 // the Inputs list (Properties order): drag to reorder, double-click renames, the field = the input's default, right-click = menu
 function ngSideDraw(g){ngInputDetails(g);ngOutsDraw(g);ngSecList(g,x=>{const r=el('div','ng-inrow'+(x.sec?' in-sec':'')+(x.hide?' hid':''));r.dataset.id=x.id;const nm=el('span','ng-inn');nm.textContent=x.name;InlineName.mark(nm,'input',g.id+'/'+x.id);r.append(nm);
     if(x.type==='layer'){const s=el('span','ng-ins-src');s.textContent=x.mode==='source'?'Layer source':'Layer';r.append(s)}

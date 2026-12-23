@@ -95,20 +95,23 @@ function ngNodeEl(t,g,n,draft){
     const outs=ngOutsOf(child),main=outs.find(port=>!ngIsVal(port.kind));
     for(const port of outs)if(port===main)hd.main('out',port.id,{tip:port.name});else d.append(ngPortRow('out',port.id,ngNameEl('output',child.id+'/'+port.id,port.name),{val:ngIsVal(port.kind)}));
   }
-  for(const port of T2.outs?T2.outs(n):[])d.append(ngPortRow('out',port.id,port.name,{val:isVal(port.id)}));
+  const portName=(id,name)=>{const m=T2.mark?.(id);return m?ngNameEl(...m,name):name},zoneMenu=(r,id)=>{if(T2.zone)r.addEventListener('contextmenu',ev=>{const l=ngZoneLines(n,id);if(!l.length)return;ev.preventDefault();ev.stopPropagation();openMenu(ev.clientX,ev.clientY,l)});return r};
+  {const outs=T2.outs?T2.outs(n):[],main=T2.zone&&outs.find(port=>!isVal(port.id));
+    for(const port of outs)if(port===main)hd.main('out',port.id,{tip:port.name});else d.append(zoneMenu(ngPortRow('out',port.id,portName(port.id,port.name),{val:isVal(port.id)}),port.id))}
   // inputs. The first picture sits on the header, level with the picture going out: the main stream is straight (Magnus)
   if(n.type==='out'&&g.outputs){
     const main=g.outputs.find(port=>!ngIsVal(port.kind));
     for(const port of g.outputs)if(port===main)hd.main('in',port.id,{tip:port.name});else d.append(ngPortRow('in',port.id,ngNameEl('output',g.id+'/'+port.id,port.name),{val:ngIsVal(port.kind)}));
     d.append(ngPortRow('in',NG_NEW));
   }else T2.ins.forEach((k,i)=>{const name=(T2.inLabel||NODE_IN_LABEL)[k];
-    if(i===0)hd.main('in',k,{tip:name});else d.append(ngPortRow('in',k,name&&n.group?ngNameEl('input',n.group+'/'+k,name):name))});
+    if(i===0)hd.main('in',k,{tip:name});else d.append(zoneMenu(ngPortRow('in',k,name&&n.group?ngNameEl('input',n.group+'/'+k,name):portName(k,name)),k))});
   // values. Those with the same row name share a row; a group's sections fold on the node too
   const params=nodeParams(n);let sec=null;
   for(const p of params){const ps=p.row?params.filter(q=>q.row===p.row):[p];if(ps[0]!==p)continue;
     const r=ngValueRow(t,g,n,ps,T2,draft);
     if(child&&p.ngSec){if(sec?.id!==p.ngSec){sec=ngSecOnNode(child,n,p.ngSec);d.append(sec.el)}if(sec.add(r,p,r.ctx,ps.every(q=>n.vin[q.id])))continue}
     d.append(r)}
+  if(T2.zone)d.append(ngPortRow('in',NG_NEW)); // link something here: it goes round too
   for(const b of T2.blocks?T2.blocks(n,g,t):[])d.append(ngBlockRow(b));
   d.addEventListener('contextmenu',ev=>{if(ev.defaultPrevented)return;ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;if(!ngSel.has(n.id)){ngSel=new Set([n.id]);ngDraw(true)}ngNodeMenu(ev.clientX,ev.clientY,n)});
   ngNodeShape(g,n,d);ngLookEl(d,hd,g,n);return d}

@@ -6,7 +6,7 @@ var ngPath=[];
 // lands everywhere. Its layer picture is then an ordinary image input ('src') and its result one image output ('in').
 var ngOutsOf=g=>g?.outputs||(g?[{id:'in',kind:'image',name:'Image'}]:[]);
 function ngSpec(n){
-  if(n.type!=='group')return NODE_TYPES[n.type];
+  if(n.type!=='group')return NODE_TYPES[n.type]?.spec?.(n)||NODE_TYPES[n.type]; // spec = its sockets depend on the node (Repeat)
   const child=ngById(n.group);
   if(!child)return NODE_TYPES.group;
   const images=child.inputs.filter(x=>x.type==='layer');
@@ -59,7 +59,7 @@ function ngEachWire(nodes,fn){
 }
 function ngMakeGroup(){
   const g=ngTarget()?.g;if(!g)return;
-  const members=g.nodes.filter(n=>ngSel.has(n.id)&&!['in','out'].includes(n.type));
+  const members=ngZonePairs(g,g.nodes.filter(n=>ngSel.has(n.id)&&!['in','out'].includes(n.type)));
   if(!members.length)return toast('Select nodes to group');
   const inside=new Set(members);
   // A path leaving and returning to this selection would form a cycle.

@@ -98,10 +98,10 @@ var ngTimeKey=(e,id)=>e.uid+'|'+id,ngTimeDrop=id=>{for(const k of [...ngTimes.ke
 function ngSync(){ngClockT=ngClockT||makeTarget(1,1,true);gl.bindFramebuffer(gl.FRAMEBUFFER,ngClockT.fb);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));return performance.now()}
 function ngClockFor(e){if(FXR.tag||!ngIsPanelFx(e))return null;const ids=ngLookWant(ngOf(e),'time').map(x=>x.id);
   return ids.length?{e,ids,at:null,on:false,sum:new Map(),seen:new Set(),fresh:new Set(ids.filter(id=>!ngTimes.has(ngTimeKey(e,id))))}:null}
-var ngClockId=()=>ngClock&&!ngClock.on&&ngClock.at&&ngClock.ids.find(id=>ngClock.at===id||ngClock.at.startsWith(id+'_'))||null;
-var ngClockFresh=()=>!!ngClock&&ngClock.fresh.has(ngClockId()); // never measured: drawn once more, though it is kept
-function ngClocked(draw){const id=ngClockId();if(!id)return draw();
-  const c=ngClock,a=ngSync();c.on=true;try{return draw()}finally{const b=ngSync(),d=ngSync();c.on=false;c.sum.set(id,(c.sum.get(id)||0)+Math.max(0,2*b-a-d))}}
+var ngClockIds=()=>ngClock&&!ngClock.on&&ngClock.at?ngClock.ids.filter(id=>ngClock.at===id||ngClock.at.startsWith(id+'_')||ngClock.zone?.includes(id)):[]; // a Repeat Output shows the time of all its rounds
+var ngClockFresh=()=>!!ngClock&&ngClockIds().some(id=>ngClock.fresh.has(id)); // never measured: drawn once more, though it is kept
+function ngClocked(draw){const ids=ngClockIds();if(!ids.length)return draw();
+  const c=ngClock,a=ngSync();c.on=true;try{return draw()}finally{const b=ngSync(),d=ngSync();c.on=false;for(const id of ids)c.sum.set(id,(c.sum.get(id)||0)+Math.max(0,2*b-a-d))}}
 function ngClockEnd(c){if(!c)return;
   for(const id of c.ids)if(c.sum.has(id))ngTimes.set(ngTimeKey(c.e,id),c.sum.get(id));else if(c.fresh.has(id)&&c.seen.has(id))ngTimes.set(ngTimeKey(c.e,id),0);
   ngTimeShow()}

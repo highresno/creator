@@ -100,6 +100,7 @@ function ngMovePlan(anchor,nodes){
       link.path.setAttribute('d',route.path);
       link.pts=route.points;
     }
+    ngZoneBoxes();
   };
 }
 
