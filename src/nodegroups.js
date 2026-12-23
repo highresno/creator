@@ -117,10 +117,10 @@ function ngMakeGroup(){
 function ngCarry(input,v,node,key){const p=nodeParams(node).find(p=>p.id===key);return p?ngConv(ngFlow(v,ngInpP(input)),p):v}
 // Inline by reference substitution, shared by rendering and Unpack.
 // Prefix render IDs so two instances never write into the same GPU target.
-function ngUnpack(g,n,render=false,extra=null){
+function ngUnpack(g,n,render=false,extra=[]){
   const child=ngById(n.group);if(!child)return;
   const body=child.nodes.filter(x=>!['out','in'].includes(x.type));
-  const copies=structuredClone(extra?[...body,extra]:body),ids=new Map();
+  const copies=structuredClone([...body,...extra]),ids=new Map();
   const dx=n.x-Math.min(n.x,...body.map(x=>x.x)),dy=n.y-Math.min(n.y,...body.map(x=>x.y));
   for(const c of copies){
     const id=render?n.id+'_'+c.id:'n'+(++g.nN);
@@ -156,13 +156,16 @@ function ngUnpack(g,n,render=false,extra=null){
 // view: also carry the node that is shown in the viewer (nodeutils.js); g.view = the node to look at
 function ngExpanded(graph,view=false){
   const shown=view&&graph&&ngShown?.root===graph.id?ngShown:null;
-  if(!shown&&!graph?.nodes.some(n=>n.group))return graph;
+  const pics=view&&graph?ngPicProbes(graph):[];
+  if(!shown&&!pics.length&&!graph?.nodes.some(n=>n.group))return graph;
   const g={...graph,nodes:structuredClone(graph.nodes)};
   const probe=shown&&{id:'view',type:'reroute',x:0,y:0,values:{},inp:{in:shown.ref},vin:{}},at=shown?.path.join('_');
-  if(shown&&!at)g.nodes.push(probe);
+  if(probe)pics.push({at,node:probe}); // hidden reroutes after a node: the one in the viewer, and one for each small picture (nodelook.js)
+  const here=at=>pics.filter(p=>p.at===at).map(p=>structuredClone(p.node));
+  g.nodes.push(...here(''));
   function expand(n,stack){
     if(!n.group||stack.includes(n.group)||!ngById(n.group))return;
-    for(const c of ngUnpack(g,n,true,shown&&n.id===at?probe:null))expand(c,[...stack,n.group]);
+    for(const c of ngUnpack(g,n,true,here(n.id)))expand(c,[...stack,n.group]);
   }
   for(const n of [...g.nodes])expand(n,[g.id]);
   const seen=shown&&g.nodes.find(n=>n.id===(at?at+'_':'')+'view');

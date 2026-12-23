@@ -110,20 +110,20 @@ var ngGraphOfNode=n=>NG.find(g=>g.nodes.includes(n));
 var NG_KEEP=768*1024*1024; // bytes of kept node pictures
 var ngHosts=new WeakMap(),ngHostN=0,ngRev=0,ngTick=1;
 var ngHostKey=L=>{if(!ngHosts.has(L))ngHosts.set(L,++ngHostN);return ngHosts.get(L)};
-function ngKept(name,key,draw){key=JSON.stringify(key);const old=RT[name];if(old&&old.key===key){old.used=ngTick;return old}
-  if(old)old.key=null;const t=draw(name);if(t&&t===RT[name]){t.key=key;t.rev=++ngRev;t.used=ngTick}return t}
+function ngKept(name,key,draw){key=JSON.stringify(key);const old=RT[name];if(old&&old.key===key&&!ngClockFresh()){old.used=ngTick;return old}
+  if(old)old.key=null;const t=ngClock?ngClocked(()=>draw(name)):draw(name);if(t&&t===RT[name]){t.key=key;t.rev=++ngRev;t.used=ngTick}return t}
 function ngTrim(){const kept=Object.keys(RT).filter(k=>k.startsWith('ng_'));let size=kept.reduce((a,k)=>a+RT[k].w*RT[k].h*8,0);
   if(size>NG_KEEP)for(const k of kept.sort((a,b)=>(RT[a].used||0)-(RT[b].used||0))){if(size<=NG_KEEP||RT[k].used===ngTick)break;size-=RT[k].w*RT[k].h*8;freeTarget(RT[k]);delete RT[k]}
   ngTick++}
 function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.values,amount=g?.view?1:(v.amount??100)/100;if(!g||amount<=0)return inT;const was=ngNow;
   const outN=g.nodes.find(n=>n.type==='out');if(!outN)return inT;const {ev,rev}=ngWalk(e,g,inT,w,h,res,FXR.tag||'',FXR.root);
-  let r;const at=FXR.rect;try{FXR.rect=FXR.layer;ngNow={e,g,ev,rev,tag:FXR.tag};r=(g.view&&ev(g.view))||ev(outN.id)}finally{ngNow=was;FXR.rect=at}if(!r||r===inT)return inT;
+  let r;const at=FXR.rect,cl=ngClock;try{FXR.rect=FXR.layer;ngNow={e,g,ev,rev,tag:FXR.tag};ngClock=ngClockFor(e)||cl;r=(g.view&&ev(g.view))||ev(outN.id);ngLookDrawn(e,g,ev,rev)}finally{if(ngClock!==cl)ngClockEnd(ngClock);ngClock=cl;ngNow=was;FXR.rect=at}if(!r||r===inT)return inT;
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:g.view?0:BLEND_INDEX[v.blend]||0}});return out}
 // draws the picture of any link in graph g of effect e: ev(link). inT = the picture going into the effect, root = what that
 // depends on, tag = another moment in time (nodemedia.js), so its pictures are kept apart
 function ngWalk(e,g,inT,w,h,res,tag,root){const memo={},busy=new Set();
   const name=id=>`ng_${ngHostKey(FXR.host)}_${e.uid}_${tag}${id}_${w}x${h}`,rev=t=>t===inT?root:t.rev;
-  const ev=r=>{if(!r)return null;if(memo[r])return memo[r];const [id,sock]=ngRef(r),n=ngNode(g,id);if(!n||busy.has(r))return null;busy.add(r);let r2=null;
+  const ev=r=>{if(!r)return null;if(memo[r])return memo[r];const [id,sock]=ngRef(r),n=ngNode(g,id);if(!n||busy.has(r))return null;busy.add(r);let r2=null;const up=ngClock?.at;if(ngClock){ngClock.at=id;ngClock.seen.add(ngClockId())}
     const T2=NODE_TYPES[n.type],mask=n.vin.amount&&ngImgLink(g,n,'amount')?ev(n.vin.amount):null; // Mix from a picture
     const masked=(A,B)=>mask&&A&&B&&A!==B?ngKept(name(n.id+'_mix'),['mix',rev(A),rev(B),rev(mask),FXR.rect],k=>{const d=target(k,w,h);pass('ng_mask',d,{u_in:A.tex,u_b:B.tex,u_m:mask.tex,u_rect:FXR.rect});return d}):B;
     if(n.type==='in'&&sock==='out')r2=inT;
@@ -140,7 +140,7 @@ function ngWalk(e,g,inT,w,h,res,tag,root){const memo={},busy=new Set();
     else if(RENDERERS[n.type]){const num=T2.numKey; // no picture in Image but one on its numbers: its own number is the picture
       const src=ev(n.inp.in)||(num&&!n.inp.in?ngImgLink(g,n,num)?ev(n.vin[num]):ngFill(name(id+'_num'),ngFillColor(ngVal(e,n,num,g)),w,h):T2.gen?ngFill(name(id+'_none'),[0,0,0,0],w,h):null); // gen = makes a picture from nothing (fxgen.js)
       if(src)r2=masked(src,ngDrawEffect(e,g,n,src,ev,rev,name(n.id),w,h,res,!!mask))}
-    busy.delete(r);return memo[r]=r2};
+    if(ngClock)ngClock.at=up;busy.delete(r);return memo[r]=r2};
   return {ev,rev}}
 RENDERERS.effect_nodes=ngRender;
 // an effect whose picture also depends on the frame (Grain): its own key gets the time. v = its values, when known
@@ -149,10 +149,10 @@ function ngKey(effect){
   const graph=ngExpanded(ngOf(effect),true);
   if(!graph)return '';
   // Editing the layout of the graph does not change its pixels.
-  const nodes=graph.nodes.map(({x,y,compact,onlyInput,fold,tidy,closed,keys,...data})=>data);
+  const nodes=graph.nodes.map(({x,y,compact,onlyInput,fold,tidy,closed,keys,...data})=>{for(const k of NG_LOOK)delete data[k];return data});
   const solo=[...kmNgSolo];
   const ex=graph.nodes.filter(n=>n.exp).map(n=>Object.keys(n.exp).map(p=>ngVal(effect,n,p,graph)));
-  return [nodes,ex,graph.inputs,ngLayerSig(effect,graph),solo,graph.view,graph.nodes.some(n=>n.type==='scene_time'||fxTimed(n.type,Object.keys(n.vin).length?null:n.values))?T:0,graph.nodes.some(ngTimedNode)?[T,ngMedVer,!!playing]:0];
+  return [nodes,ngLookKey(effect,ngOf(effect)),ex,graph.inputs,ngLayerSig(effect,graph),solo,graph.view,graph.nodes.some(n=>n.type==='scene_time'||fxTimed(n.type,Object.keys(n.vin).length?null:n.values))?T:0,graph.nodes.some(ngTimedNode)?[T,ngMedVer,!!playing]:0];
 }
 // Only root graphs can be assigned to a clip. A project with just nested
 // groups still needs its first root. Later effects wait for an explicit choice.
@@ -279,6 +279,7 @@ function ngReveal(at){if(!at||ngTarget()?.g.id===at.id)return;
   if(ngPin)ngPin=at.root; // a pinned panel stays pinned, on the graph the step belongs to
   ngCur=at.root;ngPath=at.path.map(x=>({...x}));ngHeadSig=''}
 function ngRecord(graph,before,label){
+  ngLimits(graph);
   if(before!==JSON.stringify(graph))ngKeysTouch(graph,before); // a changed value may be keyed (nodekeys.js)
   if(before===JSON.stringify(graph))return;
   const at=ngAt();let state=before;
@@ -296,7 +297,7 @@ function ngEdit(label,fn){
   if(!target)return;
   // the step holds every graph fn changes, adds to NG or takes out of it, not only the one in the panel
   AppHistory.group(label,()=>{const list=[...NG],was=[...new Set([target.g,...NG])].map(g=>[g,JSON.stringify(g)]);
-    fn(target.g);
+    fn(target.g);for(const g of NG)ngLimits(g);
     const now=[...NG];if(now.length!==list.length||now.some((g,i)=>g!==list[i]))AppHistory.push({label,run:k=>{NG.splice(0,NG.length,...(k==='from'?list:now));ngHeadSig=''}});
     for(const [g,before] of was)ngRecord(g,before,label)});
   ngDraw(true);dirty=true;panelBuild();
@@ -372,6 +373,7 @@ function ngExpose(g,n,p,point){const inp=ngNewInput(g,{name:lbl('param.'+p.id),t
 function ngNodeMenu(x,y,node){
   const items=node?.group?[...ngGroupActions(node),'sep']:node&&ngIsIo(node)?[...ngInputMenu(node),'sep']:[];
   if(node&&ngTarget()?.g.outputs&&!ngIsIo(node)&&node.type!=='out')items.push({cmd:'nodes.separate'});
+  if(node)items.push(...ngLookMenu(node));
   for(const id of ['nodes.pull_out','nodes.arrange','nodes.add_frame']){
     items.push({cmd:id});
   }
@@ -393,6 +395,7 @@ ngView.addEventListener('pointerdown',ev=>{if(ngDragging)return;const t=ngTarget
   if(ev.button===2&&(ev.ctrlKey||ev.shiftKey)){ngCutLine(ev,g,ev.ctrlKey?'cut':'reroute');return} // nodetools.js (Magnus: approved keys)
   if(ev.button!==0)return;
   const sock=ev.target.closest('.ng-sock')||(!ev.target.closest('input,button,.nf,.dd,.ng-rr')&&ngSnapSocket(ev,g,()=>true)?.socket);if(sock){ngSockDrag(ev,g,sock);return}
+  if(ngWidthDrag(ev,g))return; // nodelook.js: the edge of a node
   if(ngFramePointer(ev,g))return; // nodetools.js: a frame's title moves it with its nodes, its corner resizes it
   const nd=ev.target.closest('.ng-node');
   if(nd&&ev.target.closest('.ng-hd')){ev.preventDefault();const id=nd.dataset.id;if(ev.ctrlKey||ev.shiftKey){ngSel.has(id)?ngSel.delete(id):ngSel.add(id)}else if(!ngSel.has(id))ngSel=new Set([id]);

@@ -186,8 +186,8 @@ function ngArrange(){ngEdit('arrange nodes',g=>{const ns=g.nodes.filter(n=>n.typ
 // ---------- frames: a named box behind nodes. Its title moves it with the nodes inside, its corner resizes it ----------
 function ngFrameEl(g,n){const d=el('div','ng-frame'+(ngSel.has(n.id)?' sel':''));d.dataset.id=n.id;Object.assign(d.style,{left:n.x+'px',top:n.y+'px',width:(n.w||360)+'px',height:(n.h||220)+'px'});
   const hd=el('div','ng-fhd'),nm=el('span');nm.textContent=n.label||'Frame';hd.append(nm);d.append(hd,el('div','ng-fz'));
-  InlineName.mark(nm,'frame',g.id+'/'+n.id);
-  d.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;openMenu(ev.clientX,ev.clientY,[{label:'Rename…',action:()=>InlineName.open('frame',g.id+'/'+n.id,{within:'#nodesHost'})},{label:'Fit to nodes',disabled:!ngFrameKids(g,n).length,action:()=>ngEdit('fit frame',()=>ngFrameFit(n,ngFrameKids(g,n)))},{label:'Delete frame',action:()=>ngEdit('delete frame',g2=>{g2.nodes=g2.nodes.filter(x=>x!==n)})}])});
+  InlineName.mark(nm,'frame',g.id+'/'+n.id);ngColorOn(d,n);
+  d.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();if(ngEatMenu)return;openMenu(ev.clientX,ev.clientY,[{label:'Rename…',action:()=>InlineName.open('frame',g.id+'/'+n.id,{within:'#nodesHost'})},{label:'Node colour…',action:()=>{ngSel=new Set([n.id]);ngColorMenu(ev.clientX,ev.clientY)}},{label:'Fit to nodes',disabled:!ngFrameKids(g,n).length,action:()=>ngEdit('fit frame',()=>ngFrameFit(n,ngFrameKids(g,n)))},{label:'Delete frame',action:()=>ngEdit('delete frame',g2=>{g2.nodes=g2.nodes.filter(x=>x!==n)})}])});
   return d}
 function ngFrameKids(g,f){const w=f.w||360,h=f.h||220;return g.nodes.filter(n=>n.type!=='frame'&&n.x>=f.x&&n.y>=f.y&&n.x+ngWOf(n)<=f.x+w&&n.y+Math.min(ngHOf(n),40)<=f.y+h)}
 function ngFrameFit(f,kids){if(!kids.length)return;const x0=Math.min(...kids.map(n=>n.x)),y0=Math.min(...kids.map(n=>n.y)),x1=Math.max(...kids.map(n=>n.x+ngWOf(n))),y1=Math.max(...kids.map(n=>n.y+ngHOf(n)));
