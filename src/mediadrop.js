@@ -61,7 +61,7 @@ async function tlReplaceSource(L,m){
 function tlPutSource(L,m,s){const index=layers.indexOf(L);
   const before=[...layers],sb=[...selSet];
   const N=layerClone(L,false);N.uid=L.uid;upload(N,s.src);N.video=s.video||null;if(s.video)tlVidLate(N,s.video);N.ax=L.ax/L.w*s.w;N.ay=L.ay/L.h*s.h;N.w=s.w;N.h=s.h;N.kind=s.video?'Video':'Image';delete N.comp;
-  N.mid=m.id;N.cp=m.cp;N.srcRef=m.url?{url:m.url,kind:m.kind}:{kind:'audio'};N.audio=!!m.audio;N.audioOnly=!!s.audioOnly;if(s.audioOnly)N.kind='Audio';if(s.comp)ncMark(N,s.comp);if(!N.nameOwn)N.name=m.name;
+  N.mid=m.id;N.cp=m.cp;if(m.url)projKeep(N,m.kind,m.url,m.fid);else N.srcRef={kind:'audio'};N.audio=!!m.audio;N.audioOnly=!!s.audioOnly;if(s.audioOnly)N.kind='Audio';if(s.comp)ncMark(N,s.comp);if(!N.nameOwn)N.name=m.name;
   if(L.video&&L.video!==N.video)L.video.pause();
   layers.splice(index,1,N);if(selSet.has(L)){selSet.delete(L);selSet.add(N)}if(sel===L)sel=N;
   pushStruct(before,sb,[],'replace source');afterLayerEdit();panelBuild();evalAll();dirty=true;tlRender(true)}
@@ -95,7 +95,7 @@ function tlPutMedia(plan,srcs){
     L.track=p.t;
     while(!trackFree(L.track,p.in,p.out,L))L.track++;
     if(s.video)tlVidLate(L,s.video);
-    L.in=p.in;L.out=p.out;if(p.m.id)L.mid=p.m.id;L.cp=p.m.cp;if(p.m.audio)L.audio=true;L.srcRef=p.m.url?{url:p.m.url,kind:p.m.kind}:{kind:'audio'};if(s.audioOnly){L.audioOnly=true;L.kind='Audio';L.sx=L.sy=1}if(s.comp){ncMark(L,s.comp);L.sx=L.sy=1}made.push(L)});
+    L.in=p.in;L.out=p.out;if(p.m.id)L.mid=p.m.id;L.cp=p.m.cp;if(p.m.audio)L.audio=true;if(p.m.url)projKeep(L,p.m.kind,p.m.url,p.m.fid);else L.srcRef={kind:'audio'};if(s.audioOnly){L.audioOnly=true;L.kind='Audio';L.sx=L.sy=1}if(s.comp){ncMark(L,s.comp);L.sx=L.sy=1}made.push(L)});
   if(!made.length)return;
   selSet=new Set(made);sel=made[made.length-1];
   pushStruct(before,sb,[],'add media');panelBuild();evalAll();dirty=true;

@@ -58,7 +58,7 @@ T.draw=async()=>{const t=await start('draw'),{ok,ev,run,px,near}=t;await run(TWO
   await t.b.close()};
 
 T.edit=async()=>{const t=await start('edit'),{pg,ok,ev,run}=t;await run(TWO);await sl(200);
-  const s0=await t.st(),n0=(await t.labels()).length;await run(drop('Comp 1',LINE));await sl(500);const s1=await t.st();ok('dropped on the timeline, one step',await ev('layers.length')===1&&(await t.labels()).length===n0+1&&s1!==s0);
+  const s0=await t.st(),n0=(await t.labels()).length;await run(drop('Comp 1',LINE));await pg.waitForFunction(()=>__d.layers[0]&&__d.layers[0].color);const s1=await t.st();ok('dropped on the timeline, one step',await ev('layers.length')===1&&(await t.labels()).length===n0+1&&s1!==s0);
   await t.undo();ok('undo',await t.st()===s0);await t.undo('Control+Shift+z');ok('redo',await t.st()===s1);
   // never into itself
   await run(drop('Comp 2',LINE));await sl(300);ok('not into itself',await ev('layers.length')===1);ok('it says why',(await ev("document.getElementById('vtoast')?.textContent||document.getElementById('toast')?.textContent")).includes('contain itself'));

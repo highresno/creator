@@ -27,7 +27,7 @@ var ngTimedNode=n=>['image','time_offset'].includes(n.type);
 
 // ---------- the media field: a searchable list, or drop a file from the Media Browser on it ----------
 Object.assign(LABELS,{'param.im_src':'Media','param.im_fit':'Size','enum.im_fit.fit':'Fit','enum.im_fit.fill':'Fill','enum.im_fit.stretch':'Stretch','enum.im_fit.original':'Original','param.im_start':'Start','param.im_speed':'Speed','param.im_loop':'Loop','param.to_frames':'Offset'});
-var ngMediaVal=m=>m&&{id:m.id,name:m.name,url:m.url,kind:m.kind,cp:m.cp},ngMediaOk=m=>m&&m.url&&['image','video'].includes(m.kind);
+var ngMediaVal=m=>m&&{id:m.id,name:m.name,url:m.url,fid:m.fid,kind:m.kind,cp:m.cp},ngMediaOk=m=>m&&m.url&&['image','video'].includes(m.kind);
 var ngMediaDropped=ev=>(ev.dataTransfer?.getData('text/x-create-media')||'').split(',').map(id=>window.CreateMedia?.item(id)).filter(ngMediaOk);
 CONTROLS.media=function(ctx){const b=el('button','dd ng-lf');b.innerHTML=`<span></span>${ICON.chev}`;b.setAttribute('aria-label',ctx.label||'Media');
   const update=()=>{const v=ctx.get(),now=v&&window.CreateMedia?.item(v.id);b.firstChild.textContent=v?now?.name||v.name:'None'};
@@ -44,7 +44,7 @@ FX_FS.ng_media='uniform sampler2D u_t;uniform vec4 u_m;void main(){vec2 q=(uv-.5
 NODE_TYPES.image={label:'Image',ins:[],out:true,icon:'nodes.add_image',kind:()=>'image',
   params:n=>[{id:'im_src',type:'media',default:null},fxEnum('im_fit',['fit','fill','stretch','original']),
     ...(n?.values?.im_src?.kind==='video'?[{...fxNum('im_start',0,0,1e5,{step:.01,drag:.02,snap:.5,decimals:2}),unit:'s',one:true},{...fxPct('im_speed',100,0,1600),one:true},fxBool('im_loop',true)]:[])],
-  draw:c=>{const m=c.val('im_src'),L=FXR.host;if(!m?.url)return c.solid('none',[0,0,0,0]);
+  draw:c=>{const v=c.val('im_src'),m=v&&{...v,url:MediaFiles.url(v)},L=FXR.host;if(!m?.url)return c.solid('none',[0,0,0,0]);
     const p=ngPlayer([ngHostKey(L),FXR.tag||'',c.n.id].join('|'),m);
     if(p.video){const rate=(+(c.val('im_speed')??100))/100,d=p.video.duration;let t=(+c.val('im_start')||0)+(T+.5-(L.in||0))/(comp.fps||25)*rate;if((c.val('im_loop')??true)&&isFinite(d)&&d>0)t=((t%d)+d)%d;ngPlayerAt(p,t,rate)}
     if(!p.tex)return c.solid('none',[0,0,0,0]);

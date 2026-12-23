@@ -6,7 +6,7 @@ const vis=()=>pg.evaluate(()=>{const tl=__ng.ev('tl'),W=__ng.ev('tlW()'),ppf=__n
 await pg.evaluate(()=>{const tl=__ng.ev('tl');tl.z=3;tl.f0=40;tl.fit=false});
 await pg.evaluate(()=>CreateMedia.onNewComp([CreateMedia.list().find(x=>x.name==='Test video').id]));await sl(1500);
 let v=await vis();ok(v.a<=0&&v.b>=250,'empty drop frames 0..250 '+JSON.stringify(v));
-const pic=await pg.evaluate(()=>{const L=__d.layers[0];return L.src===L.video&&L.video.readyState>=2});ok(pic,'real video frame uploaded after load');
+const pic=await pg.waitForFunction(()=>{const L=__d.layers[0];return L.src===L.video&&L.video.readyState>=2},null,{timeout:8000}).then(()=>true,()=>false);ok(pic,'real video frame uploaded after load');
 await pg.evaluate(()=>{const tl=__ng.ev('tl');tl.z=3;tl.f0=40;tl.fit=false});
 await pg.evaluate(()=>__ng.ev('tlPlaceMedia')([{m:CreateMedia.item(CreateMedia.list().find(x=>x.name==='Overlay').id),t:1,in:20,out:60}]));await sl(800);
 v=await vis();ok(Math.abs(v.a-40)<1&&v.z===3,'drop into a timeline with content keeps the view');
