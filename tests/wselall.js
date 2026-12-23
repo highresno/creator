@@ -47,21 +47,31 @@ const changed=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].filter(
   T('link a mask','all',{extra:"mskAdd(mskMake({}))"},async()=>{await over();await run('mask.link');await sl(150);await pg.locator('.ngdrop .mi').first().click()});
   // ---------- keys over the timeline ----------
   for(const k of ['w','e','Shift+W','Shift+E','m','x','Control+k','Alt+ArrowRight','Alt+Shift+ArrowLeft','Alt+ArrowUp','Shift+M'])T('timeline: '+k,'all',{},()=>key(k));
-  // ---------- drags in the timeline: the clips stand still, the ghosts show what comes, it changes on release ----------
+  // ---------- drags in the timeline: the layers stand still, dark = what goes away or is added, a dashed line = the old end, it changes on release ----------
   const clips=()=>get("L.in+'-'+L.out"),boxes=c=>pg.evaluate(c=>[...document.querySelectorAll(c)].filter(g=>g.style.display!=='none'&&g.getBoundingClientRect().width>0).map(g=>{const r=g.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right)]}),c);
   const bars=async()=>{const o=[];for(const n of ['A','B','C'])o.push(await bar(n));return o.map(r=>[Math.round(r.x),Math.round(r.x+r.width)])};
-  const near=(a,b)=>a.length===b.length&&a.every((x,i)=>Math.abs(x[0]-b[i][0])<3&&Math.abs(x[1]-b[i][1])<3),up3=l=>[...l].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-  const clip=(tool,side,dx,check,o={},how)=>T(`${tool}: ${side} ${dx}${how?', '+how:''}`,how==='cancel'?'none':'all',o,async()=>{await E(`setTlTool('${tool}')`);const r=await bar('B'),was=await clips(),b0=await bars(),op=await get('L.sourceStart||0'),x=side==='end'?r.x+r.width-3:side==='start'?r.x+3:r.x+r.width*.4,y=r.y+r.height/2;
-    await down(x,y,dx,0);const live=await clips(),b1=await bars(),gh=up3(await boxes('.tl-ghost')),lost=(await boxes('.tl-lost')).length;
-    if(how==='cancel'){await pg.mouse.click(x+dx,y,{button:'right'});await up();await sl(80);await E("setTlTool('select')");return same(await clips(),was)&&!(await boxes('.tl-ghost')).length?'':'not taken back'}
-    await up();await sl(150);await E("setTlTool('select')");const now=await clips(),b2=await bars(),bad=[];
-    if(!same(live,was)||!near(b1,b0))bad.push('the clips moved before the release');if(tool!=='slip'){if(!up3(b2).filter((x,i)=>!near([x],[up3(b0)[i]])).every(x=>gh.some(g=>near([g],[x]))))bad.push('the ghosts are not what it became '+JSON.stringify([gh,b2]))}
-    else if(gh.length!==3)bad.push(gh.length+' ghosts');
-    if((await boxes('.tl-ghost')).length)bad.push('ghosts left');const c=await check({was,now,lost,op,src:await get('L.sourceStart||0')});if(c)bad.push(c);return bad.join('; ')});
+  // a..b in frames as pixels; what is drawn during the drag against what it was and what it became. The tools' own clips: old and new, a dark part between
+  const px=l=>E(`(()=>{const x=tracks.getBoundingClientRect().left;return ${JSON.stringify(l)}.map(r=>r.map(f=>Math.round(x+fx2px(f))))})()`),fr=l=>l.map(s=>s.split('-').map(Number)),up3=l=>[...l].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const near=(a,b)=>a.length===b.length&&up3(a).every((x,i)=>Math.abs(x[0]-up3(b)[i][0])<3&&Math.abs(x[1]-up3(b)[i][1])<3);
+  const clip=(tool,side,dx,check,o={},how)=>T(`${tool}: ${side} ${dx}${how?', '+how:''}`,how==='cancel'?'none':'all',o,async()=>{await E(`setTlTool('${tool}')`);const r=await bar('B'),was=await clips(),op=await get('L.sourceStart||0'),keys=()=>E("JSON.stringify(layers.map(L=>[L.name,L.keys,L.markers||[],L.sourceStart||0]))"),k0=await keys(),x=side==='end'?r.x+r.width-3:side==='start'?r.x+3:r.x+r.width*.4,y=r.y+r.height/2;
+    await down(x,y,dx,0);const live=await clips(),k1=await keys(),b1=await bars(),dark=await boxes('.tl-lost'),line=await boxes('.tl-was',0),frames=(await boxes('.tl-ghost')).length,rul=await pg.locator('.tl-cr').count();
+    if(how==='cancel'){await pg.mouse.click(x+dx,y,{button:'right'});await up();await sl(80);await E("setTlTool('select')");return same(await clips(),was)&&same(await keys(),k0)&&!(await boxes('.tl-lost')).length&&!(await boxes('.tl-was')).length&&near(await bars(),(await px(fr(was))).slice(0,3))?'':'not taken back'}
+    await up();await sl(150);await E("setTlTool('select')");const now=await clips(),bad=[],W=fr(was).slice(0,3),N=fr(now).slice(0,3);
+    if(!same(live,was)||k1!==k0)bad.push('the layers changed before the release');if(frames)bad.push('a ghost frame');
+    const moves=tool==='slide'||tool==='slip',want={bars:moves?N:W.map(([a,b],i)=>[Math.max(a,N[i][0]),Math.min(b,N[i][1])]),line:tool==='slip'?[]:tool==='slide'?W.flat().map(f=>[f,f]):W.map((w,i)=>{const f=w[0]!==N[i][0]?w[0]:w[1];return [f,f]})};
+    if(!moves&&!(tool==='ripple'&&dx<0))want.dark=W.map(([a,b],i)=>a!==N[i][0]?[Math.min(a,N[i][0]),Math.max(a,N[i][0])]:[Math.min(b,N[i][1]),Math.max(b,N[i][1])]);
+    for(const [k,got] of [['bars',b1],['line',line],['dark',dark]])if(want[k]&&!near(got,await px(want[k])))bad.push(k+' '+JSON.stringify([got,await px(want[k])]));
+    if(tool==='slip'&&dark.length)bad.push('dark in a slip');if(!!rul!==!['select','slide'].includes(tool)&&tool!=='slide')bad.push(rul+' rulers');
+    if((await boxes('.tl-lost')).length||(await boxes('.tl-was')).length)bad.push('something is left');const c=await check({was,now,op,src:await get('L.sourceStart||0')});if(c)bad.push(c);return bad.join('; ')});
   const len=l=>l.map(s=>{const [a,b]=s.split('-').map(Number);return b-a}),sub=(a,b)=>a.map((x,i)=>b[i]-x);
-  clip('select','end',-80,({was,now,lost})=>{const d=sub(len(was),len(now));return d[0]<0&&d[0]===d[1]&&d[1]===d[2]&&!d[3]&&lost===3?'':'lengths '+d+' dark '+lost});
+  clip('select','end',-80,({was,now})=>{const d=sub(len(was),len(now));return d[0]<0&&d[0]===d[1]&&d[1]===d[2]&&!d[3]?'':'lengths '+d});
   clip('select','start',-60,({was,now})=>{const d=sub(len(was),len(now));return d[0]>0&&d[0]===d[1]&&d[1]===d[2]&&!d[3]?'':'lengths '+d});
+  const longer=({was,now})=>{const d=sub(len(was),len(now));return d[0]>0&&d[0]===d[1]&&d[1]===d[2]&&!d[3]?'':'lengths '+d};
+  clip('select','end',60,longer);
+  clip('select','start',40,({was,now})=>{const d=sub(len(was),len(now));return d[0]<0&&d[0]===d[1]&&d[1]===d[2]&&!d[3]?'':'lengths '+d},{keys:1});
   clip('select','end',-80,()=>'',{},'cancel');
+  clip('ripple','end',60,longer,{kind:'next',keys:1});
+  clip('roll','end',60,({was,now})=>{const d=sub(len(was),len(now));return d[0]>0&&d[0]===d[1]&&d[2]===10&&!d[3]?'':'lengths '+d},{kind:'next'}); // C has 10 frames of room
   clip('ripple','end',-80,({was,now})=>{const d=sub(len(was),len(now));return d[0]<0&&d[0]===d[1]&&d[1]===d[2]&&!d[3]?'':'lengths '+d},{kind:'next'});
   clip('roll','end',-60,({was,now})=>{const d=sub(len(was),len(now));return d[0]<0&&d[0]===d[1]&&d[1]===d[2]&&!d[3]?'':'lengths '+d},{kind:'next'});
   clip('slide','middle',-40,({was,now})=>same(len(was),len(now))&&was[0]!==now[0]&&was[3]===now[3]?'':now.join(),{kind:'next'});

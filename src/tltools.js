@@ -10,15 +10,15 @@ const tlFAt=cx=>Math.round(px2f(cx-tracks.getBoundingClientRect().left));
 const tlSnapF=(f,ev,skip=[])=>{if(!ev.ctrlKey){tlSnapShow(null);return f}const b=tlBestSnap([f],[...tlEdgeTargets(skip),...tlKeyTargets(new Set())]);tlSnapShow(b&&b.at);return b?f+b.d:f};
 const tlShift=(L,d)=>{L.in+=d;L.out+=d;if(L.keys)for(const g in L.keys)for(const k of L.keys[g])k.f+=d};
 const barL=t=>{const b=t.closest&&t.closest('.tl-bar');return b?layers.find(x=>x.uid===b.dataset.uid):null};
-// a drag with an edit tool or on a clip's end: each move works out what the clips become, shows it as ghosts and puts them back;
+// a drag with an edit tool or on a clip's end: each move works out what the clips become, shows it (tlBecomes) and puts them back;
 // they change on release, as one undo step
-let tlToolOp=null; // the drag that runs: the clip held, every clip it may change, and what each becomes
+var tlToolOp=null; // the drag that runs: the clip held, every clip it may change, and what each becomes
 function tlToolDrag(e,touched,apply,label,L=barL(e.target)||touched[0]){
   const snaps=touched.map(L=>({L,from:clipState(L)})),x0=e.clientX;let to=null;
   tl.fit=false;tracks.setPointerCapture(e.pointerId);document.body.classList.add('tl-drag');tlToolOp={L,snaps,plan:[]};
   const put=list=>list.forEach((s,i)=>applyState(snaps[i].L,s)),was=snaps.map(o=>o.from);
   const mvh=ev=>{apply(Math.round((ev.clientX-x0)/ppf()),ev);to=snaps.map(o=>clipState(o.L));
-    tlToolOp.plan=snaps.map(({L,from},i)=>({L,from,in:L.in,out:L.out,t:L.track,src:tlSrcIn(L),cut:from.sourceStart!==to[i].sourceStart||L.out-L.in!==from.out-from.in,moved:L.in!==from.in||L.out!==from.out})).filter(p=>p.cut||p.moved);
+    tlToolOp.plan=snaps.map(({L,from},i)=>({L,from,to:to[i],in:L.in,out:L.out,t:L.track,cut:from.sourceStart!==to[i].sourceStart||L.out-L.in!==from.out-from.in,moved:L.in!==from.in||L.out!==from.out})).filter(p=>p.cut||p.moved);
     put(was);tlBecomes();tlRender(true)};
   const finish=ok=>{
     opCancel=null;tlToolOp=null;
@@ -35,13 +35,32 @@ function tlToolDrag(e,touched,apply,label,L=barL(e.target)||touched[0]){
   tracks.addEventListener('pointermove',mvh);
   tracks.addEventListener('pointercancel',cancel);
   tracks.addEventListener('pointerup',up)}
-// the ghosts of tlToolOp, and the dark part of a clip that gets shorter
-const tlLost=[];
-function tlBecomes(){const plan=tlToolOp?tlToolOp.plan:[],ruled=TL_CLIP_TOOLS.has(tlTool),lost=plan.filter(p=>p.out-p.in<p.from.out-p.from.in).flatMap(p=>[[p.from.in,Math.min(p.in,p.from.out)],[Math.max(p.out,p.from.in),p.from.out]].filter(([a,b])=>b>a).map(([a,b])=>({in:a,out:b,t:p.t})));
-  tlBoxes(tlLost,'tl-lost',lost);
-  tlBoxes(tlGhosts,'tl-ghost',plan);
-  plan.forEach((p,i)=>{const g=tlGhosts[i];g.replaceChildren();if(!ruled||!p.cut||g.style.display==='none')return; // with an edit tool: the source time it will show
-    const c=tlRulerCanvas(p.in,p.out,p.src);if(c)g.append(c)})}
+// How a clip is drawn while an end of it is dragged (Magnus 2026-12-23): the part that goes away or is added is dark, and one
+// dashed line stands where the clip ended or started. The clip itself shows what it had before and keeps. Ripple: what comes
+// after is drawn where it will be. Slide: the clip is drawn where it will be, with a line at each of its old ends.
+const tlLost=[],tlWas=[];
+function tlBecomes(){const op=tlToolOp,dark=[],lines=new Map(),line=(t,f)=>lines.set(t+'|'+f,{in:f,out:f+1/ppf(),t}),moved=[];
+  for(const p of op?op.plan:[]){const by=tlTool==='ripple'||tlTool==='slide'&&!p.cut?p.in-p.from.in:0,a0=p.from.in+by,b0=p.from.out+by; // by = the whole clip moves
+    const a=Math.max(a0,p.in),b=Math.max(a,Math.min(b0,p.out));p.show=tlShowState(p,a,b);
+    if(by)moved.push({in:a,out:b,t:p.t});
+    dark.push({in:Math.min(a0,p.in),out:a,t:p.t},{in:b,out:Math.max(b0,p.out),t:p.t});
+    if(p.cut){if(p.out!==p.from.out)line(p.t,p.from.out);if(!by&&p.in!==p.from.in)line(p.t,p.from.in)}
+    else if(tlTool==='slide'){line(p.t,p.from.in);line(p.t,p.from.out)}}
+  tlBoxes(tlLost,'tl-lost',tlSpans(dark,moved));
+  tlBoxes(tlWas,'tl-was',[...lines.values()])}
+// what is left of list where nothing in cover lies, with parts that meet or overlap on a track made one
+function tlSpans(list,cover){const out=[];
+  for(const s of [...list].sort((x,y)=>x.t-y.t||x.in-y.in)){let parts=[s];
+    for(const c of cover)if(c.t===s.t)parts=parts.flatMap(p=>[{...p,out:Math.min(p.out,c.in)},{...p,in:Math.max(p.in,c.out)}]);
+    for(const p of parts.filter(p=>p.out>p.in)){const l=out[out.length-1];if(l&&l.t===p.t&&p.in<=l.out&&p.in>=l.in)l.out=Math.max(l.out,p.out);else out.push({...p})}}
+  return out}
+// the clip as it is drawn: what it becomes, cut to a..b
+function tlShowState(p,a,b){const {kj,...to}=p.to,L={...p.L,...to};if(a!==p.in)trimStart(L,a,to);
+  return {in:a,out:b,sourceStart:L.sourceStart,markers:L.markers,keys:kj?JSON.parse(kj):null}}
+// draws the timeline with the clips as they are shown in the drag; the layers themselves do not change before the release
+function tlAsShown(draw){const plan=tlToolOp?tlToolOp.plan:[],real=plan.map(({L})=>({in:L.in,out:L.out,sourceStart:L.sourceStart,markers:L.markers,keys:L.keys}));
+  for(const p of plan)Object.assign(p.L,p.show);
+  try{return draw()}finally{plan.forEach((p,i)=>Object.assign(p.L,real[i]))}}
 const nearEdge=(L,cx)=>{const f=px2f(cx-tracks.getBoundingClientRect().left);return f-L.in<L.out-f?'in':'out'};
 // returns true when the tool used the press
 function tlToolDown(e){const L=barL(e.target),f=tlFAt(e.clientX);
@@ -81,12 +100,12 @@ function tlSrcLen(L){if(ncIs(L)){const c=ncOf(L),F=c&&ncFields(c);return F?(ncEn
 // the clip's first frame in its source, in comp frames; a still counts from its own start
 function tlSrcIn(L){if(tlSrcLen(L)==null)return 0;const F=ncIs(L)&&ncFields(ncOf(L));return ((L.sourceStart??0)+(F?(F.rs||0)/F.fps:0))*comp.fps}
 // With an edit tool a clip shows a ruler with its SOURCE time instead of its name (Magnus 2026-12-23): the clip under the pointer,
-// while dragging the ghosts show it, and the clips under them show nothing (tlBecomes). Same ticks as the timeline's ruler (tlTicks)
+// and while dragging every clip that is cut. Same ticks as the timeline's ruler (tlTicks)
 const TL_CLIP_TOOLS=new Set(['razor','ripple','roll','slip','slide']);
 function tlRulerCanvas(f0,f1,src){const x0=fx2px(f0),a=Math.max(0,-x0),w=Math.min((f1-f0)*ppf(),tlW()-x0)-a,h=RH-6,d=devicePixelRatio||1;if(w<1)return null;
   const c=el('canvas','tl-cr');c.width=Math.ceil(w*d);c.height=Math.ceil(h*d);c.style.left=a+'px';c.style.width=w+'px';
   const x=c.getContext('2d');x.scale(d,d);tlTicks(x,w,h,src+a/ppf(),col.text,(h-10)/2);return c}
-function tlClipRuler(bar,L){const tool=TL_CLIP_TOOLS.has(tlTool),on=tool&&!tlToolOp&&L.uid===tlOver,old=bar.querySelector('.tl-cr');bar.classList.toggle('becomes',tool&&!!tlToolOp&&tlToolOp.plan.some(p=>p.cut&&p.L===L));
+function tlClipRuler(bar,L){const on=TL_CLIP_TOOLS.has(tlTool)&&(tlToolOp?tlToolOp.plan.some(p=>p.cut&&p.L===L):L.uid===tlOver),old=bar.querySelector('.tl-cr');
   if(on===!!old)return;bar.classList.toggle('ruled',on);if(!on){old.remove();return}const c=tlRulerCanvas(L.in,L.out,tlSrcIn(L));if(c)bar.append(c)}
 // ---------- what the pointer is over: the clip, and the edge a press would take (it lights up, the pointer never changes) ----------
 let tlOver=null,tlHot=null;

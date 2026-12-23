@@ -31,8 +31,8 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - A command that needs the active layer has a line in `CMD_ACTIVE` (src/cmdneeds.js): `'all'`, or why it is for one. The build stops without it.
 - Test: `tests/wselall.js` (`0/3`, `1/3`, `2/3` side by side). It runs every layer command with three of four layers selected. Add new drags and fields to it.
 
-## A clip edge being dragged: the ghost is what it becomes (src/tltools.js, Magnus 2026-12-23)
-- Trim, Ripple, Rolling, Slide and Slip: the clips and the viewer stand still until the release. The dashed ghost shows each clip as it will be, and the part that goes is dark (`.tl-lost`). One way in: `tlToolDrag`.
+## A clip edge being dragged: dark part and one dashed line (src/tltools.js, Magnus 2026-12-23)
+- Trim, Ripple, Rolling, Slide and Slip: the layers and the viewer stand still until the release, only the drawing changes. The part that goes away OR is added is dark (`.tl-lost`), and one dashed line (`.tl-was`) stands where the clip ended or started. No ghost frame. Ripple and Rolling: the clips beside it are drawn where they will be. Slide: a line at each old end. Slip: no line. One way in: `tlToolDrag`; `tlBecomes` works out the look, `tlAsShown` draws with it.
 - MOVING a clip is the other way round: the clip follows the pointer and the ghost stays where it was. Do not change that.
 
 ## Open comps are tabs (src/comptabs.js, Magnus 2026-12-22)

@@ -97,7 +97,8 @@ let mkLane=null,mkLines=null,mkSig='';
 function mkEl(o,m,box){const k=mkKey(o,m),d=el('div','mk'+(mkSel.has(k)?' sel':'')+(m.d?' rng':''));d.dataset.k=k;d.style.setProperty('--mk-c',mkColor(m));
   const t=el('i','mk-t'),n=el('span','mk-n');n.textContent=m.name||'';InlineName.mark(n,'marker',k);d.append(t);if(m.d)d.append(el('i','mk-r'));d.append(n);
   if(m.d||mkSel.has(k))d.append(el('i','mk-e'));if(m.name)d.dataset.tip=m.name;return d}
-function mkDraw(force){const h=mkHost();if(!h||!h.isConnected||!comp)return;const head=h.querySelector('.tl-head'),rows=h.querySelector('.tl-rows');if(!head||!rows)return;
+function mkDraw(force){tlAsShown(()=>mkDrawNow(force))}
+function mkDrawNow(force){const h=mkHost();if(!h||!h.isConnected||!comp)return;const head=h.querySelector('.tl-head'),rows=h.querySelector('.tl-rows');if(!head||!rows)return;
   if(!mkLane||!mkLane.isConnected){mkLane=el('div','mk-lane');head.append(mkLane);mkLines=el('div','mk-lines');h.append(mkLines)}
   for(const k of [...mkSel])if(!mkFind(k))mkSel.delete(k);
   const nw=tlNameW(),W=tlW(),cm=mkList(comp),sig=JSON.stringify([cm,[...mkSel],tl.f0,tl.z,nw,W,head.offsetHeight]);
