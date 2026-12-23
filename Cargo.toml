@@ -1,0 +1,47 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+app_time = { path = "crates/app_time" }
+app_project = { path = "crates/app_project" }
+app_format = { path = "crates/app_format" }
+app_labels = { path = "crates/app_labels" }
+app_commands = { path = "crates/app_commands" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# One place for lint rules. Every crate has `[lints] workspace = true` (cargo xtask check looks).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+dbg_macro = "deny"
+wildcard_imports = "deny"
+too_many_arguments = "deny"
+cognitive_complexity = "deny"
+
+# Our own code builds fast, everything we depend on runs fast.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+lto = "thin"

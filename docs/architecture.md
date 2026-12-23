@@ -1,0 +1,23 @@
+# What goes where
+
+A crate may only use crates in rows above its own. `cargo xtask rules` stops anything else.
+
+| Row | Crates | Job |
+| --- | --- | --- |
+| 1 | `app_time`, `app_geom`, `app_color` | Exact time, matrices, colour spaces |
+| 2 | `app_project` | The project, what values exist, the one way to change it, undo |
+| 3 | `app_format`, `app_labels` | Project files and autosave. Every word on screen |
+| 4 | `app_media`, `app_text`, `app_path`, `app_paint`, `app_expr` | Decoding, text, shapes, strokes, expressions |
+| 5 | `app_render`, `app_audio` | A project and a frame in, a picture or sound out |
+| 6 | `app_export` | Files out, through the same picture as the viewer |
+| 7 | `app_commands` | Everything the app can do, without a window |
+| 8 | `app_ui_kit` | Tokens and building blocks. The only place that touches egui's own controls |
+| 9 | `app_panels` | Viewer, timeline, Properties, Nodes, Media |
+| 10 | `video_app` | The window, threads, files, start and crash recovery |
+
+## How a change travels
+
+A key, menu, button or field asks for a command or a drag. The `Store` makes a new project out of the old one and shares
+all that did not change, checks that it hangs together, and remembers the old one as the undo step. The engine and the
+autosave get an `Arc` of the project and work on it on their own threads. Nobody waits, and nobody sees a half-made
+change. The viewer, the timeline and the export read the same project through `Project::value`, so they can not disagree.

@@ -1,0 +1,62 @@
+//! When a command can run. Say what it really needs, not which panel it belongs to, and test the same thing the
+//! command works on.
+
+use crate::App;
+use app_project::Address;
+
+/// Why something is grey. The words are in `app_labels` under `reason.`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reason(pub &'static str);
+
+/// What must be true. `Err` = the reason it can not run now.
+#[derive(Clone, Copy)]
+pub enum Need {
+    /// For commands that always do something.
+    Always,
+    Comp,
+    Layers,
+    /// Picked layers, at least one not locked.
+    Targets,
+    Undo,
+    Redo,
+    /// Anything else, for one command or a family. Give the function a name that says it.
+    Check(fn(&App) -> Result<(), Reason>),
+}
+
+fn when(ok: bool, reason: &'static str) -> Result<(), Reason> {
+    if ok { Ok(()) } else { Err(Reason(reason)) }
+}
+
+impl Need {
+    pub fn check(self, app: &App) -> Result<(), Reason> {
+        match self {
+            Self::Always => Ok(()),
+            Self::Comp => when(app.comp().is_some(), "no_comp"),
+            Self::Layers => {
+                Self::Comp.check(app)?;
+                when(app.comp().is_some_and(|c| !c.layers.is_empty()), "no_layers")
+            }
+            Self::Targets => {
+                Self::Layers.check(app)?;
+                when(!app.selected().is_empty(), "no_layer_selected")?;
+                when(!app.targets().is_empty(), "locked")
+            }
+            Self::Undo => when(app.store.next_undo().is_some(), "nothing_to_undo"),
+            Self::Redo => when(app.store.next_redo().is_some(), "nothing_to_redo"),
+            Self::Check(check) => check(app),
+        }
+    }
+}
+
+/// Some target must have the value, and `wanted` must be true for at least one of them.
+pub fn some_value(
+    app: &App,
+    param: &str,
+    wanted: impl Fn(&Address) -> bool,
+    reason: &'static str,
+) -> Result<(), Reason> {
+    Need::Targets.check(app)?;
+    let values = app.target_values(param);
+    when(!values.is_empty(), "not_for_this_layer")?;
+    when(values.iter().any(wanted), reason)
+}

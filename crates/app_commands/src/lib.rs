@@ -1,0 +1,18 @@
+//! Everything the app can do. A key, a menu row, a button and search all run the same command, so each thing is
+//! built once. Every command says when it can run; what would do nothing is grey, with the reason.
+
+mod add_cmds;
+mod app;
+mod command;
+mod edit_cmds;
+mod key_cmds;
+pub mod keys;
+mod layer_cmds;
+mod needs;
+mod registry;
+mod time_cmds;
+
+pub use app::{App, Session, ViewRequest};
+pub use command::{ActsOn, Command, Refused};
+pub use needs::{Need, Reason};
+pub use registry::Registry;

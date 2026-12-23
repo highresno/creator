@@ -1,0 +1,57 @@
+//! `cargo xtask check` is the gate: nothing is pushed that does not pass it.
+//! `cargo xtask rules` runs only our own rules (a second), `cargo xtask ledger` shows how much is left.
+
+mod ledger;
+mod rules;
+mod source;
+
+use std::process::{Command, ExitCode};
+
+fn main() -> ExitCode {
+    let task = std::env::args().nth(1).unwrap_or_default();
+    let ok = match task.as_str() {
+        "check" => check(),
+        "rules" => own_rules(),
+        "ledger" => ledger::summary(),
+        _ => {
+            eprintln!("cargo xtask check | rules | ledger");
+            false
+        }
+    };
+    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+fn check() -> bool {
+    let renamed = Some(("CREATE_RENAME_TEST", "1"));
+    own_rules()
+        && cargo(&["fmt", "--all", "--check"], None)
+        && cargo(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"], None)
+        && cargo(&["test", "--workspace", "--quiet"], None)
+        // Every display name changed: nothing may depend on one.
+        && cargo(&["test", "--workspace", "--quiet"], renamed)
+}
+
+fn cargo(args: &[&str], env: Option<(&str, &str)>) -> bool {
+    println!("> cargo {} {}", args.join(" "), env.map_or(String::new(), |(k, v)| format!("({k}={v})")));
+    let ok = Command::new("cargo").args(args).envs(env).status().is_ok_and(|s| s.success());
+    if !ok {
+        eprintln!("FAILED: cargo {}", args.join(" "));
+    }
+    ok
+}
+
+fn own_rules() -> bool {
+    let files = match source::read_all() {
+        Ok(files) => files,
+        Err(e) => {
+            eprintln!("can not read the source: {e}");
+            return false;
+        }
+    };
+    let problems = rules::all(&files);
+    for p in &problems {
+        eprintln!("{}:{}: {}\n    fix: {}", p.file, p.line, p.what, p.fix);
+    }
+    println!("rules: {} files, {} problems", files.len(), problems.len());
+    problems.is_empty()
+}

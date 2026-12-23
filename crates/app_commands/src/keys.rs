@@ -1,0 +1,111 @@
+//! Which key runs which command, per panel. Only keys in `approved-keys.tsv`, a list only Magnus adds to.
+//! One key per action. A plain key means the same verb in every panel; the panel under the pointer decides.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Panel {
+    Viewer,
+    Timeline,
+    Properties,
+    Nodes,
+    Media,
+}
+
+impl Panel {
+    pub const ALL: [Self; 5] = [Self::Viewer, Self::Timeline, Self::Properties, Self::Nodes, Self::Media];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Viewer => "viewer",
+            Self::Timeline => "timeline",
+            Self::Properties => "properties",
+            Self::Nodes => "nodes",
+            Self::Media => "media",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyBinding {
+    /// As it is written in the approved list: `Ctrl+Shift+Z`, `←`.
+    pub key: &'static str,
+    /// Empty = in every panel.
+    pub panels: &'static [Panel],
+    pub command: &'static str,
+}
+
+const fn all(key: &'static str, command: &'static str) -> KeyBinding {
+    KeyBinding { key, panels: &[], command }
+}
+
+const fn timeline(key: &'static str, command: &'static str) -> KeyBinding {
+    KeyBinding { key, panels: &[Panel::Timeline], command }
+}
+
+const LAYER_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline];
+
+pub const BINDINGS: &[KeyBinding] = &[
+    all("Ctrl+Z", "edit.undo"),
+    all("Ctrl+Shift+Z", "edit.redo"),
+    all("Space", "time.play"),
+    all("Esc", "edit.deselect"),
+    KeyBinding { key: "M", panels: LAYER_PANELS, command: "km.mute" },
+    KeyBinding { key: "X", panels: LAYER_PANELS, command: "layer.delete" },
+    // The only action with two keys (Magnus 2026-12-21).
+    KeyBinding { key: "Delete", panels: LAYER_PANELS, command: "layer.delete" },
+    timeline("Ctrl+A", "layer.select_all"),
+    timeline("Alt+←", "layer.nudge_left"),
+    timeline("Alt+→", "layer.nudge_right"),
+    timeline("Alt+Shift+←", "layer.nudge_left_10"),
+    timeline("Alt+Shift+→", "layer.nudge_right_10"),
+    timeline("←", "time.prev_frame"),
+    timeline("→", "time.next_frame"),
+    timeline("Shift+←", "time.back_10"),
+    timeline("Shift+→", "time.forward_10"),
+    timeline("Home", "time.start"),
+    timeline("End", "time.end"),
+];
+
+/// The command for a key in a panel.
+pub fn command_for(key: &str, panel: Panel) -> Option<&'static str> {
+    BINDINGS.iter().find(|b| b.key == key && (b.panels.is_empty() || b.panels.contains(&panel))).map(|b| b.command)
+}
+
+/// The key to show beside a command.
+pub fn key_of(command: &str) -> Option<&'static str> {
+    BINDINGS.iter().find(|b| b.command == command).map(|b| b.key)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BINDINGS, Panel};
+    use crate::Registry;
+
+    #[test]
+    fn only_keys_magnus_approved() {
+        let approved: Vec<(&str, &str)> = include_str!("../approved-keys.tsv")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .filter_map(|l| l.split('\t').next().zip(l.split('\t').nth(1)))
+            .collect();
+        for b in BINDINGS {
+            let everywhere = approved.contains(&("*", b.key));
+            let here = !b.panels.is_empty() && b.panels.iter().all(|p| approved.contains(&(p.code(), b.key)));
+            assert!(everywhere || here, "{} for {} is not in approved-keys.tsv: ask Magnus first", b.key, b.command);
+        }
+    }
+
+    #[test]
+    fn a_key_does_one_thing_and_an_action_has_one_key() {
+        let registry = Registry::default();
+        for b in BINDINGS {
+            assert!(registry.get(b.command).is_some(), "{} is not a command", b.command);
+            for panel in Panel::ALL {
+                let here = |o: &&super::KeyBinding| o.panels.is_empty() || o.panels.contains(&panel);
+                let same_key = BINDINGS.iter().filter(here).filter(|o| o.key == b.key).count();
+                assert!(same_key <= 1, "{} does two things in {}", b.key, panel.code());
+            }
+            let keys = BINDINGS.iter().filter(|o| o.command == b.command).count();
+            assert!(keys == 1 || b.command == "layer.delete", "{} has {keys} keys", b.command);
+        }
+    }
+}

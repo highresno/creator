@@ -1,0 +1,49 @@
+use crate::{App, Need, Reason};
+use app_project::EditError;
+
+/// What happens when several layers are picked. Everybody must choose, so nobody forgets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActsOn {
+    /// It has nothing to do with picked layers.
+    NotLayers,
+    /// The same on every picked layer that is not locked, in one undo step.
+    AllSelected,
+    /// Really only for one, and why.
+    One(&'static str),
+}
+
+pub type Run = Box<dyn Fn(&mut App) -> Result<(), EditError> + Send + Sync>;
+
+pub struct Command {
+    /// Code name, `family.verb`. Stable for ever: it is in key settings and tests. The words are in `app_labels`.
+    pub id: String,
+    pub needs: Need,
+    pub acts_on: ActsOn,
+    pub run: Run,
+}
+
+/// Why a command did not run.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Refused {
+    Unknown,
+    /// It is grey now.
+    Grey(Reason),
+    /// It tried and the project said no. That is a fault in the app: a command that can not run must be grey.
+    Failed(EditError),
+}
+
+impl Command {
+    pub fn new(
+        id: impl Into<String>,
+        needs: Need,
+        acts_on: ActsOn,
+        run: impl Fn(&mut App) -> Result<(), EditError> + Send + Sync + 'static,
+    ) -> Self {
+        Self { id: id.into(), needs, acts_on, run: Box::new(run) }
+    }
+
+    /// Where its name is in `app_labels`. An effect is added by its own name.
+    pub fn label_key(&self) -> String {
+        if self.id.starts_with("effect.") { self.id.clone() } else { format!("command.{}", self.id) }
+    }
+}

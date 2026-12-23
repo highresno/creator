@@ -1,0 +1,44 @@
+//! Our own rules. Each one: a function from the files to problems, a message that says how to put it right, and a test
+//! with the fault in it. A rule in a document that a machine could check belongs here instead.
+
+mod copies;
+mod structure;
+mod ui;
+
+use crate::ledger;
+use crate::source::File;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    pub file: String,
+    pub line: usize,
+    pub what: String,
+    pub fix: &'static str,
+}
+
+impl Problem {
+    pub fn new(file: &str, line: usize, what: impl Into<String>, fix: &'static str) -> Self {
+        Self { file: file.to_owned(), line, what: what.into(), fix }
+    }
+}
+
+type Rule = fn(&[File]) -> Vec<Problem>;
+
+const RULES: &[Rule] = &[
+    structure::layers,
+    structure::lints_are_on,
+    structure::short_files,
+    structure::no_switched_off_tests,
+    structure::agents_is_short,
+    structure::named_files_exist,
+    ui::only_tokens,
+    ui::only_our_own_controls,
+    ui::words_come_from_the_table,
+    ui::english_only,
+    copies::no_copied_code,
+    ledger::is_in_order,
+];
+
+pub fn all(files: &[File]) -> Vec<Problem> {
+    RULES.iter().flat_map(|rule| rule(files)).collect()
+}

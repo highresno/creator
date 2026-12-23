@@ -1,0 +1,151 @@
+# Keys Magnus has approved. ONLY HE adds a line here: never put a key in the app that is not in this list.
+# panel (* = everywhere) <tab> key <tab> what it does
+*	Ctrl+Space	Search for this panel
+properties	Ctrl+Space Space	Search values
+media	Ctrl+Space Space	Search media
+*	Ctrl+Space Space	Global search
+*	Ctrl+Z	Take back the last thing done, in any panel
+*	Ctrl+Shift+Z	Do it again, in the same order
+*	Space	Play / stop
+nodes	Shift+A	Search nodes and groups
+timeline	Shift+A	Search the values and effects of the selected layers
+timeline	Shift+Enter	In the value search: pick and keep the list open
+nodes	Ctrl+G	Group selected nodes
+timeline	Ctrl+G	Selected layers into a new comp
+viewer	Ctrl+G	Selected layers into a new comp
+nodes	Ctrl+H	Hide / show unused sockets
+nodes	H	Fold selected nodes to their title
+nodes	Ctrl+Alt+G	Ungroup
+nodes	Ctrl+J	Frame around selected nodes
+nodes	Shift+S	Swap to another node, links stay
+nodes	Ctrl+A	Select all nodes
+nodes	Ctrl+C	Copy selected nodes
+nodes	Ctrl+X	Cut selected nodes, the chain is joined
+nodes	Ctrl+V	Paste nodes at the pointer
+viewer	Tab	Maximize panel / back
+timeline	Tab	Maximize panel / back
+properties	Tab	Maximize panel / back
+nodes	Tab	Enter or leave group, otherwise maximize
+media	Tab	Maximize panel / back
+viewer	N	Clean view
+timeline	N	Show / hide layer groups
+properties	N	Show / hide the list
+nodes	N	Show / hide Inputs
+media	N	Show / hide side panels
+*	Alt+1	Go to that comp tab
+*	Alt+2	Go to that comp tab
+*	Alt+3	Go to that comp tab
+*	Alt+4	Go to that comp tab
+*	Alt+5	Go to that comp tab
+*	Alt+6	Go to that comp tab
+*	Alt+7	Go to that comp tab
+*	Alt+8	Go to that comp tab
+*	Alt+9	Go to that comp tab
+viewer	V	Selection
+timeline	V	Selection
+properties	V	Selection
+nodes	V	Selection
+viewer	Q	Tool menu: hold, point, let go
+timeline	Q	Tool menu: hold, point, let go
+timeline	A	Track select forward
+timeline	B	Ripple edit
+timeline	Shift+B	Rolling edit
+timeline	C	Razor
+timeline	Y	Slip
+timeline	Shift+Y	Slide
+timeline	Ctrl+K	Split at the playhead: selected clips, else the one under the pointer
+timeline	Ctrl+Shift+K	Split every track at the playhead
+timeline	W	Trim the start to the playhead and close the gap
+timeline	E	Trim the end to the playhead and close the gap
+timeline	Shift+W	Trim the start to the playhead
+timeline	Shift+E	Trim the end to the playhead
+timeline	Shift+X	Delete clips and close the gap, nothing selected = close the gap under the pointer
+viewer	Shift+X	Delete selected guide, else layers
+timeline	Ctrl+C	Copy selected clips
+timeline	Ctrl+X	Cut selected clips
+timeline	Ctrl+V	Paste clips at the playhead
+timeline	Ctrl+A	Select all clips
+timeline	D	Select the clip at the playhead
+timeline	Alt+←	Move clips or keys one frame back
+timeline	Alt+→	Move clips or keys one frame forward
+timeline	Alt+Shift+←	Move clips or keys ten frames back
+timeline	Alt+Shift+→	Move clips or keys ten frames forward
+timeline	Alt+↑	Move clips to the track above
+timeline	Alt+↓	Move clips to the track below
+nodes	G	Move nodes · hold Shift to rewire
+viewer	G	Move selected layers
+timeline	G	Move selected markers, else keys, else clips
+viewer	S	Scale selected layers
+timeline	S	Scale selected keys around the playhead
+viewer	R	Rotate selected layers
+viewer	Alt+G	Reset position
+viewer	Alt+S	Reset scale
+viewer	Alt+R	Reset rotation
+viewer	Backspace	Reset the comp name under the pointer
+timeline	Backspace	Reset the value or name under the pointer
+properties	Backspace	Reset the value or name under the pointer
+nodes	Backspace	Reset the value or name under the pointer
+media	Backspace	Reset the name under the pointer
+viewer	X	Delete selected layers
+viewer	Delete	Delete selected layers
+timeline	X	Delete selected markers, else keys, else clips · over the groups: the group
+timeline	Delete	Delete selected markers, else keys, else clips · over the groups: the group
+properties	X	Delete selected effect
+properties	Delete	Delete selected effect
+nodes	X	Delete selected nodes
+nodes	Delete	Delete selected nodes
+media	X	Delete selected bins or media
+media	Delete	Delete selected bins or media
+viewer	M	Mute selected layers
+timeline	M	Mute selected clips
+properties	M	Turn selected effects off / on
+nodes	M	Mute selected nodes
+viewer	Num /	Solo selected layers
+timeline	Num /	Solo selected layers
+properties	Num /	Solo selected effects
+nodes	Num /	Solo selected nodes
+viewer	F	Frame selection, nothing selected = all
+timeline	F	Frame selection, nothing selected = all
+properties	F	Scroll to selected effect
+nodes	F	Frame selected nodes, nothing selected = all
+timeline	U	Open or close the keyed values of the selected layers
+viewer	F F	Frame all
+timeline	F F	Frame all
+properties	F F	Scroll to the top
+nodes	F F	Frame all nodes
+nodes	Shift+D	Duplicate selected nodes; the copies follow the pointer
+timeline	Shift+D	Duplicate selected clips; the copies follow the pointer (G), click places, Esc or right-click cancels
+viewer	Shift+M	Marker at the playhead (on selected clips, else the comp)
+timeline	Shift+M	Marker at the playhead (over the ruler: comp; else selected clips, else comp)
+viewer	I	Key menu for the selected layer
+timeline	I	Key the value under the pointer
+properties	I	Key the value under the pointer
+viewer	F2	Rename the selected layers
+timeline	F2	Rename the selected markers, else the layers · over the groups: the group
+properties	F2	Rename the selected layers
+media	F2	Rename the selected media or bins
+*	Esc	Cancel / deselect
+timeline	←	One frame back
+timeline	→	One frame forward
+timeline	Shift+←	Ten frames back
+timeline	Shift+→	Ten frames forward
+timeline	↑	Previous clip edge
+timeline	↓	Next clip edge
+timeline	Home	Go to Start
+timeline	End	Go to End
+timeline	Ctrl+Home	Set Start at the playhead
+timeline	Ctrl+End	Set End at the playhead
+viewer	Num 1	100%
+viewer	Num 2	Zoom 200 / 400 / 800% (Ctrl = 1/n)
+viewer	Num 4	Zoom 200 / 400 / 800% (Ctrl = 1/n)
+viewer	Num 8	Zoom 200 / 400 / 800% (Ctrl = 1/n)
+viewer	Ctrl+R	Rulers
+viewer	T	Text tool: click = text, drag = text box
+timeline	T	Text tool
+viewer	P	Pen: click = corner, drag = curve
+viewer	A	Direct selection: single points and handles
+viewer	B	Brush
+viewer	E	Eraser
+viewer	Num 0	Camera view / free 3D view
+viewer	Ctrl+Alt+Num 0	Camera to the free 3D view
+viewer	Z	While moving, scaling or rotating a 3D layer: lock to Z

@@ -1,0 +1,13 @@
+[package]
+name = "app_project"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app_time.workspace = true
+serde.workspace = true

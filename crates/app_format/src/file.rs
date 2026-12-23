@@ -1,0 +1,88 @@
+use crate::upgrade::{FORMAT, upgrade};
+use crate::{EXTENSION, FileError};
+use app_project::{Project, Store};
+use serde::{Deserialize, Serialize};
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+#[derive(Serialize)]
+struct Written<'a> {
+    format: u64,
+    /// The app that wrote it, to find out what went wrong with a file.
+    app_version: &'static str,
+    project: &'a Project,
+}
+
+#[derive(Deserialize)]
+struct Head {
+    format: u64,
+    #[serde(default)]
+    app_version: String,
+    project: serde_json::Value,
+}
+
+/// A project read from a file.
+#[derive(Debug)]
+pub struct Opened {
+    pub store: Store,
+    /// The format the file had. Lower than `FORMAT` = it was upgraded on the way in.
+    pub format: u64,
+    pub app_version: String,
+}
+
+pub fn write(project: &Project) -> Result<String, FileError> {
+    let file = Written { format: FORMAT, app_version: env!("CARGO_PKG_VERSION"), project };
+    serde_json::to_string_pretty(&file).map_err(|e| FileError::Unreadable(e.to_string()))
+}
+
+pub fn read(text: &str) -> Result<Opened, FileError> {
+    let bad = |e: serde_json::Error| FileError::Unreadable(e.to_string());
+    let Head { format, app_version, mut project } = serde_json::from_str(text).map_err(bad)?;
+    upgrade(&mut project, format)?;
+    let project: Project = serde_json::from_value(project).map_err(bad)?;
+    let store = Store::open(project).map_err(FileError::Broken)?;
+    Ok(Opened { store, format, app_version })
+}
+
+pub fn open(path: &Path) -> Result<Opened, FileError> {
+    read(&fs::read_to_string(path)?)
+}
+
+/// Saves so that the file is always whole: written beside it, read back, and only then put in its place.
+/// A file in an older format is kept as `name.format-1.create` first.
+pub fn save(project: &Project, path: &Path) -> Result<(), FileError> {
+    let text = write(project)?;
+    read(&text)?; // never replace a good file with one that can not be opened
+    keep_old_format(path)?;
+    write_whole(path, &text)
+}
+
+/// All or nothing, also when the power goes.
+pub(crate) fn write_whole(path: &Path, text: &str) -> Result<(), FileError> {
+    let beside = with_ending(path, "saving");
+    let mut file = File::create(&beside)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(&beside, path)?;
+    Ok(())
+}
+
+fn keep_old_format(path: &Path) -> Result<(), FileError> {
+    let Ok(text) = fs::read_to_string(path) else { return Ok(()) };
+    let old = serde_json::from_str::<Head>(&text).map(|h| h.format);
+    if let Ok(format) = old
+        && format < FORMAT
+    {
+        let copy = with_ending(path, &format!("format-{format}.{EXTENSION}"));
+        if !copy.exists() {
+            fs::copy(path, copy)?;
+        }
+    }
+    Ok(())
+}
+
+fn with_ending(path: &Path, ending: &str) -> PathBuf {
+    path.with_extension(ending)
+}
