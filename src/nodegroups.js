@@ -99,7 +99,7 @@ function ngMakeGroup(){
   }
   let instance;
   ngEdit('group nodes',()=>{
-    ngLib('group nodes',child);
+    ngLib('group nodes',child);ngDrvFollow(g.id,child.id,new Map(members.map(n=>[n.id,n.id])),child.nodes);
     instance=ngGroupNode(g,child,x,y);
     for(const [port,input] of incoming){
       const ref=port.slice(port.indexOf(' ')+1);
@@ -127,6 +127,7 @@ function ngUnpack(g,n,render=false,extra=null){
     if(render){c._src=child.id+':'+c.id;c._in=[...(n._in||[]),n._src||g.id+':'+n.id]}
     ids.set(c.id,id);c.id=id;c.x+=dx;c.y+=dy;
   }
+  if(!render)ngAddrMove(copies,child.id,g.id,ids);
   const resolve=ref=>{
     const [id,s]=ngRef(ref);
     if(s==='out'&&ngNode(child,id)?.type==='in')return n.inp.src; // a Nodes used as a group: its layer picture
