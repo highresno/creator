@@ -1972,7 +1972,7 @@ const COMMANDS=[
   ...GUIDES.filter(g=>!g.sep).map(g=>({id:'guide.'+g.id,name:'Guide: '+g.name,aliases:['guide','guides','overlay','composition',g.name.toLowerCase()],checked:()=>S.guides.includes(g.id),run:()=>toggleGuide(g.id)})),
   {id:'app.settings',aliases:['preferences','appearance','brightness','options'],run:()=>openSettings()},
   {id:'file.import',kbd:'Ctrl I',aliases:['open','add','media','image','video','footage'],run:()=>picker.click()},
-  {id:'edit.deselect',kbd:'Esc',aliases:['select none','clear selection'],run:()=>{sel=null;panelBuild();dirty=true}},
+  {id:'edit.deselect',kbd:'Esc',aliases:['select none','clear selection'],run:()=>{sel=null;if(typeof tlTrkHold==='function'){tlTrkHold([]);tlRender(true)}panelBuild();dirty=true}},
   {id:'edit.undo',kbd:'Ctrl Z',aliases:['back'],run:()=>AppHistory.undo()},
   {id:'edit.redo',kbd:'Ctrl Shift Z',aliases:[],run:()=>AppHistory.redo()},
   {id:'layer.remove_all_effects',hidden:!FX_ON,aliases:['clear','delete','effects'],run:()=>{if(sel&&sel.effects.length)pChange('remove all effects',()=>{sel.effects=[];P.selected=null},true)}},
