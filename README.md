@@ -350,6 +350,7 @@ All of it sits on the node, is drawn by the shell and never changes the result (
 - Order for a shape: form, round corners, Combine, Offset path, Trim path, Repeater (`vcGeo`, cached). Add, cut and offset use Clipper (`assets/vector/`), fills are non-zero.
 - `vcUpdate` draws each changed Vector layer at screen size into `L.tex` before a paint; `boxOf(L)` is what the handles, the outline and snapping follow. Use it instead of `0,0,L.w,L.h`.
 - Scale handles (Magnus 2026-12-23): a corner follows the pointer, X and Y each by itself; an edge changes one axis; Alt (before or during the drag) scales both by the same factor. Shift does nothing. An axis the anchor lies in line with stands still. The anchor moves only with Alt held and the pointer on it (`gizmoAt(x,y,alt)`); there it wins over a handle, and Alt anywhere else is an ordinary press. Test: `tests/whandles.js`.
+- Small on screen (Magnus 2026-12-23): `gzFit(corners)` says how much of the handles a box has room for; drawing and `gizmoAt` both ask it, so nothing hidden can be grabbed. Tiny = only `gzFrame`, at least 16 px, and `hit` catches the layer in that frame.
 - `gizSel()` is what the transform handles act on: the layer, or a stand-in for the picked shape(s) or points.
 - Keys (approved): P = Pen, A = Direct selection, V = Selection, all in the viewer. Commands: `tool.*`, `shape.*`, `layer.new_vector`.
 

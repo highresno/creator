@@ -220,11 +220,11 @@ function c3AxisWhy(a){const L=mv.L;if(L.giz&&(a==='z'||mv.op==='rotate'))return 
 // ---------- the viewer: handles, picking, outlines ----------
 const c3NoBox=L=>c3IsCam(L)||!!c3FreeNow()&&!c3On(L); // no box round it: a camera, and 2D layers in the free view (they are not in space)
 const c3Own=L=>c3IsCam(L)&&!c3FreeNow()&&c3Active()===L; // the camera you look through
-function c3Arrows(c,ox,oy){const sel=gizSel();if(!sel||!c3On(sel)||c3IsCam(sel)&&!c3FreeNow())return [];const v=c3View(),P=c3Anchor(sel),p=c3Proj(v,P);if(p[2]<C3_NEAR)return [];const a=[ox+p[0]*c.zoom,oy+p[1]*c.zoom];
-  return (sel.giz?['x','y']:['x','y','z']).map(k=>{const {J}=c3Axis(v,P,sel.giz?c3Unit(c3World(sel.H).slice(k==='x'?0:3,k==='x'?3:6)):k),l=Math.hypot(...J),d=[J[0]/l,J[1]/l];return {k,a,d,e:[a[0]+d[0]*46*dpr,a[1]+d[1]*46*dpr]}})}
+function c3Arrows(c,ox,oy){const sel=gizSel();if(!sel||!c3On(sel)||c3IsCam(sel)&&!c3FreeNow())return [];const v=c3View(),P=c3Anchor(sel),p=c3Proj(v,P);if(p[2]<C3_NEAR)return [];const a=[ox+p[0]*c.zoom,oy+p[1]*c.zoom],fit=c3NoBox(sel)||c3Behind(sel)?null:gzFit(cornersOf(sel).map(([x,y])=>[ox+x*c.zoom,oy+y*c.zoom])),len=46*(!fit||mv?1:Math.max(.5,Math.min(1,fit.size/90)));if(fit&&!mv&&!fit.arrowOn)return []; // shorter on a small layer, gone on a tiny one
+  return (sel.giz?['x','y']:['x','y','z']).map(k=>{const {J}=c3Axis(v,P,sel.giz?c3Unit(c3World(sel.H).slice(k==='x'?0:3,k==='x'?3:6)):k),l=Math.hypot(...J),d=[J[0]/l,J[1]/l];return {k,a,d,len,e:[a[0]+d[0]*len*dpr,a[1]+d[1]*len*dpr]}})}
 // undefined = nothing special here, the ordinary handles decide
 function c3GizmoAt(sx,sy,c,ox,oy){const sel=gizSel();if(!c3Ready)return undefined;if(!c3On(sel))return c3NoBox(sel)?null:undefined;
-  for(const g of c3Arrows(c,ox,oy)){const t=clamp((sx-g.a[0])*g.d[0]+(sy-g.a[1])*g.d[1],14*dpr,52*dpr);if(Math.hypot(sx-g.a[0]-g.d[0]*t,sy-g.a[1]-g.d[1]*t)<=6*dpr)return {op:'move',axis:g.k,handle:'ax'+g.k,at:g.e}}
+  for(const g of c3Arrows(c,ox,oy)){const t=clamp((sx-g.a[0])*g.d[0]+(sy-g.a[1])*g.d[1],14*dpr,(g.len+6)*dpr);if(Math.hypot(sx-g.a[0]-g.d[0]*t,sy-g.a[1]-g.d[1]*t)<=6*dpr)return {op:'move',axis:g.k,handle:'ax'+g.k,at:g.e}}
   return c3NoBox(sel)||c3Behind(sel)?null:undefined}
 // the nearest 3D layer of its group, or the 2D layer on top; cameras are caught on their lines in the free view
 function c3Hit(x,y){const free=c3FreeNow(),ok=L=>inTime(L)&&!tlLocked(L);
