@@ -365,7 +365,7 @@ function ngSideDraw(g){ngInputDetails(g);ngOutsDraw(g);ngSecList(g,x=>{const r=e
       {label:'Delete input',action:()=>ngEdit('delete input',g2=>ngInputDelete(g2,x.id))}])});
     // drag the row: sort the list, or carry it out onto the canvas = an input node there
     r.addEventListener('pointerdown',ev=>{if(ev.target.closest('.ng-indef,input,button'))return;
-      sortDrag(ev,{key:x.id,items:()=>[...ngIns.children].filter(n=>n.dataset.id).map(n=>({key:n.dataset.id,els:[n]})),box:()=>ngIns.parentNode,
+      sortDrag(ev,{key:x.id,items:()=>[...ngIns.children].filter(n=>n.dataset.id).map(n=>({key:n.dataset.id,els:[n]})),box:()=>ngIns,
         drop:order=>ngEdit('reorder inputs',g2=>ngSecOrder(g2,order)),
         out:{label:x.name,over:e2=>ngView.contains(document.elementFromPoint(e2.clientX,e2.clientY)),
           drop:e2=>{const [wx,wy]=ngWorldAt(e2);ngEdit('place input',graph=>ngInputView(graph,graph.inputs.find(q=>q.id===x.id),wx-56,wy-24))}}})});

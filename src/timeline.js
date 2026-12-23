@@ -89,12 +89,14 @@ const fx2px=f=>(f-tl.f0)*ppf(),px2f=x=>x/ppf()+tl.f0;
 // zoom out, never under a value row (--tl-sub), so names and buttons always fit. Value rows, text and icons keep one size.
 // It follows from the zoom, the panel height and the number of tracks alone, so the same view always looks the same.
 // Two halves meet where Start..End fills the width (F F): twice as far in = tallest; there = low enough for every track
-// to fit; twice as far out = lowest. Clips outside Start..End do not count, so moving one never changes a height.
+// to fit; twice as far out = lowest. A long film also follows the time you see: tallest up to 1 minute, lowest from 10, and the
+// lower of the two counts, so F F in a long film is always lowest. Clips outside Start..End do not count, so moving one never changes a height.
 let rowTracks=1; // the number of tracks, kept while something is dragged: a new track must not move the rows under the pointer
 function rowHeight(){const max=cssPx('--tl-row')||48,min=cssPx('--tl-sub')||22,m=tvM();
   if(!document.body.classList.contains('tl-drag'))rowTracks=Math.max(1,usedMax());
   const all=Math.max(min,Math.min(max,(tlH()-2*m)/rowTracks)),fit=(tlW()-2*m)/((comp.re+1-comp.rs)*TL_PPF);
-  const t=Math.max(-1,Math.min(1,Math.log2(tl.z/Math.max(fit,1e-6))));return all*Math.pow((t<0?min:max)/all,Math.abs(t))}
+  const t=Math.max(-1,Math.min(1,Math.log2(tl.z/Math.max(fit,1e-6))));const mins=tlW()/ppf()/comp.fps/60,long=max*Math.pow(min/max,Math.max(0,Math.min(1,Math.log10(Math.max(mins,1e-6))))); // minutes across the panel
+  return Math.min(long,all*Math.pow((t<0?min:max)/all,Math.abs(t)))}
 function rowSync(){RH=rowHeight();SH=cssPx('--tl-sub')||22;GAP=cssPx('--tl-gap')||8;tlHost.style.setProperty('--tl-rowk',RH/(cssPx('--tl-row')||48))}
 const wy2px=y=>y-tl.y0,px2wy=p=>p+tl.y0;
 // typed time -> frames at the comp fps: 120 = frames, 55s, 1.5m, 2m30s, 1:30 (m:s), 00:00:55:10 (timecode). null if not a time.

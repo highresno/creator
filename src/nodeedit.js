@@ -35,7 +35,7 @@ function ngOutsDraw(g){
     });
     row.addEventListener('pointerdown',ev=>{
       if(ev.target.closest('input,button'))return;
-      sortDrag(ev,{key:port.id,items:()=>[...ngOuts.children].map(n=>({key:n.dataset.id,els:[n]})),box:()=>ngOuts.parentNode,
+      sortDrag(ev,{key:port.id,items:()=>[...ngOuts.children].map(n=>({key:n.dataset.id,els:[n]})),box:()=>ngOuts,
         drop:order=>ngEdit('reorder outputs',g2=>{g2.outputs=sortApply(g2.outputs,o=>o.id,order)})});
     });
     ngOuts.append(row);

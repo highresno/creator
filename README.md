@@ -174,6 +174,7 @@ Test: `tests/wtlsearch.js`.
 
 ## Row height in the timeline (`rowHeight` in src/timeline.js, test: `tests/wrowzoom.js`, Magnus 2026-12-23)
 - No setting. Clip rows are `--tl-row` tall and get lower as you zoom out, always down to `--tl-sub`, also with few tracks. With many tracks it starts earlier, so F F shows as many as possible.
+- Long films follow the time you see as well: tallest up to 1 minute across the panel, lowest from 10 minutes. The lower of the two rules counts.
 - `RH` is the height now. World y is px: read it through `vTop`, `vH`, `wy2px`, never scale it yourself. Value rows, text and icons never change size with the zoom.
 - The number of tracks is held while something is dragged (`body.tl-drag`), so a new track never moves the rows under the pointer.
 

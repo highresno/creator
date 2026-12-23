@@ -253,7 +253,7 @@ function c3Text(L,s){if(!c3On(L)||!mv||!s)return '';const f=(n,k=0)=>(Math.round
   return mv.axis==='z'?`Z ${f((L.sz??1)*100,1)} %`:''}
 // a selected camera: only its arrows (free view); the one you look through lights up its frame
 function c3CamGizmo(c,ox,oy,scr,lw){const L=sel;if(c3Own(L)){oc.save();oc.strokeStyle=col.sel;oc.lineWidth=2*lw;const a=scr([0,0]),b=scr([comp.w,comp.h]);oc.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);oc.restore()}
-  else c3DrawArrows(c,ox,oy);if(mv&&mouse)gizPill(c3Text(L,mv.start),lw)}
+  else c3DrawArrows(c,ox,oy);if(mv&&mouse)gizPill(c3Text(L,mv.seen||mv.start),lw)}
 
 // ---------- which values a layer has ----------
 const C3_VALS={anchor_z:1,position_z:1,scale_z:1,rotation_x:1,rotation_y:1},C3_CAM={focal:1,focus:1,dof_amount:1};

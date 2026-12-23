@@ -10,6 +10,10 @@ cjs=rep(cjs,"function unrotate(L,wx,wy,t=L){if(lyReady)[wx,wy]=lyFromWorld(L,wx,
 cjs=rep(cjs,"function worldToLocal(L,wx,wy){const [x,y]=unrotate(L,wx,wy);return","function worldToLocal(L,wx,wy){const [x,y]=unrotate(L,wx,wy);if(exReady)L=exView(L);return")
 cjs=rep(cjs,"const aw=lyToWorld(L,t.px,t.py);let a=","const V=exReady?exView(L):L,aw=lyToWorld(L,t.px+V.px-L.px,t.py+V.py-L.py);let a=")
 cjs=rep(cjs,"return lyMul(lyPM(P,depth+1),lyLocal(P))","return lyMul(lyPM(P,depth+1),lyLocal(exReady?exView(P):P))")
+# G R S and the anchor: the ghost and the numbers start from what was seen, since the drawn layer holds the results
+cjs=rep(cjs,"mv={L,op,kind,start:snapT(L),","mv={L,op,kind,start:snapT(L),seen:exSeen(L),")
+cjs=rep(cjs,"start=mv&&mv.L===L?mv.start:adrag?drag.from:null;","start=mv&&mv.L===L?mv.seen||mv.start:adrag?drag.seen||drag.from:null;")
+cjs=rep(cjs,"    const t=mv.start,a0=","    const t=start,a0=")
 # drivers follow the result; one owner per value
 cjs=rep(cjs,"const v=drvGet(L.drv[k]);if(v!==undefined)drvSet(L,k,v)","const v=(exReady?exGet:drvGet)(L.drv[k]);if(v!==undefined)drvSet(L,k,v)")
 cjs=rep(cjs,"kj:L.keys?JSON.stringify(L.keys):''});\n// Paste as driver","kj:L.keys?JSON.stringify(L.keys):'',exp:L.exp||null});\n// Paste as driver")

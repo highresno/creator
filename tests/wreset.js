@@ -21,7 +21,7 @@ props:async({pg,sl,add,ok,ren,back})=>{await add(pg,'Overlay');const b=await pg.
   await cmd('gaussian blur');const e=pg.locator('.plrow [data-rn^="fx:"]'),was=await e.textContent();
   await ren('effect',e,'Soft');await back('effect in the list',e,was);ok('no own name left',await pg.evaluate(()=>!__d.layers[0].effects[0].name));
   await ren('effect',e,'Soft');await sl(1300);await pg.reload();await sl(2000);const b1=await pg.locator('.tl-bar').boundingBox();await pg.mouse.click(b1.x+b1.width-60,b1.y+8);await sl(500);await back('effect after a reload',e,was);
-  await ren('effect',e,'Haze');await pg.keyboard.down('Control');for(let i=0;i<2;i++){await pg.mouse.click(b1.x+b1.width-60,b1.y+8);await sl(90)}await pg.keyboard.up('Control');await sl(600);
+  await ren('effect',e,'Haze');await pg.evaluate(()=>__ng.ev("tlRowSet(layers[0]).add('grp:fx:'+layers[0].effects[0].uid);tlRender(true);0"));await sl(400);
   await back('effect group in the timeline',pg.locator('.tl-name.grp [data-rn^="fx:"]'),was);
   // values keep their Backspace
   await e.click();await sl(400);const lab=pg.locator('#props .fx .prow .plabel').first();const v0=await pg.evaluate(()=>JSON.stringify(__d.layers[0].effects[0].values));const lb=await lab.boundingBox();
