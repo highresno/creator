@@ -644,7 +644,13 @@ function snapAnchor(L,u,v,z){const thr=12*dpr/(z*Math.max(Math.abs(L.sx),Math.ab
 const cornersOf=L=>[[0,0],[L.w,0],[L.w,L.h],[0,L.h]].map(([u,v])=>localToWorld(L,u,v));
 function aabb(L){const p=cornersOf(L),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);const x=Math.min(...xs),y=Math.min(...ys);return{x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y}}
 function inside(L,wx,wy){const [u,v]=worldToLocal(L,wx,wy);return u>=0&&v>=0&&u<L.w&&v<L.h}
-function hit(wx,wy){ // topmost layer under the point; outside the comp too, so a layer moved off the comp can be grabbed again
+// a layer that is tiny on screen is caught in the whole frame it gets when selected (gzFrame), unless the pointer is right on another tiny one
+function hit(wx,wy){const L=hitAt(wx,wy),small=o=>{const p=hitBox(o);return p&&gzFit(p).tiny?gzFrame(p):null};if(L&&small(L))return L;
+  const c=shown(performance.now()),[ox,oy]=originOf(c),x=ox+wx*c.zoom,y=oy+wy*c.zoom;
+  for(let i=layers.length-1;i>=0&&layers[i]!==L;i--){const o=layers[i];if(!inTime(o)||typeof tlLocked==='function'&&tlLocked(o))continue;const f=small(o);if(f&&x>=f[0]&&y>=f[1]&&x<=f[0]+f[2]&&y<=f[1]+f[3])return o}
+  return L}
+function hitBox(L){const c=shown(performance.now()),[ox,oy]=originOf(c),p=cornersOf(L).map(([x,y])=>[ox+x*c.zoom,oy+y*c.zoom]);return p.every(q=>isFinite(q[0])&&isFinite(q[1]))?p:null}
+function hitAt(wx,wy){ // topmost layer under the point; outside the comp too, so a layer moved off the comp can be grabbed again
   for(let i=layers.length-1;i>=0;i--)if(inTime(layers[i])&&!(typeof tlLocked==='function'&&tlLocked(layers[i]))&&inside(layers[i],wx,wy))return layers[i]; // a locked track can't be picked
   return null;
 }
@@ -655,12 +661,13 @@ const HANDLES=L=>[[0,0],[L.w,0],[L.w,L.h],[0,L.h],[L.w/2,0],[L.w,L.h/2],[L.w/2,L
 function gizmoAt(sx,sy,alt){
   if(!sel||clean)return null; // clean view: what you can't see can't be grabbed
   const c=shown(performance.now()),[ox,oy]=originOf(c),scr=([x,y])=>[ox+x*c.zoom,oy+y*c.zoom];
-  if(alt){const [ax,ay]=scr([sel.px,sel.py]);if(Math.hypot(sx-ax,sy-ay)<=12*dpr)return{op:'anchor',at:[ax,ay]}}
-  const hs=HANDLES(sel).map(([u,v])=>scr(localToWorld(sel,u,v)));
-  const r=7*dpr,rr=24*dpr;
+  const hs=HANDLES(sel).map(([u,v])=>scr(localToWorld(sel,u,v))),fit=gzFit(hs);
+  if(fit.tiny)return null; // only a frame is drawn
+  if(alt){const [ax,ay]=scr([sel.px,sel.py]);if(Math.hypot(sx-ax,sy-ay)<=fit.anchorHit*dpr)return{op:'anchor',at:[ax,ay]}}
+  const r=7*dpr,rr=fit.turnHit*dpr;
   for(let i=0;i<4;i++)if(Math.hypot(sx-hs[i][0],sy-hs[i][1])<=r)return{op:'scale',handle:i,at:hs[i]};
   // gizmo Pro (Magnus 2026-12-21): the whole edge is the edge handle, the pill only marks it
-  for(let i=0;i<4;i++){const a=hs[i],b=hs[(i+1)%4],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((sx-a[0])*dx+(sy-a[1])*dy)/(dx*dx+dy*dy||1)));
+  for(let i=0;i<4;i++){if(!fit.pill(i))continue;const a=hs[i],b=hs[(i+1)%4],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((sx-a[0])*dx+(sy-a[1])*dy)/(dx*dx+dy*dy||1)));
     if(Math.hypot(sx-a[0]-t*dx,sy-a[1]-t*dy)<=5*dpr)return{op:'scale',handle:4+i,at:hs[4+i]}}
   const [wx,wy]=toWorld(c,sx,sy);
   if(!inside(sel,wx,wy))for(let i=0;i<4;i++)if(Math.hypot(sx-hs[i][0],sy-hs[i][1])<=rr)return{op:'rotate',handle:i,at:hs[i]};
@@ -865,6 +872,16 @@ function draw(now){
 // comp edge, hover and selection boxes, snap guides: crisp 1 px lines on a 2D layer above the GL canvas
 let clean=false; // Tab: no overlays at all
 // ---------- gizmo "Pro" (Magnus picked it from gizmo-v1, 2026-12-21) ----------
+// How much of the handles a box has room for on screen (Magnus 2026-12-23: a small layer must not turn into a clump of handles).
+// cs = its four corners in device px, the answers are in CSS px. tiny = only a frame; what is not drawn can't be grabbed (gizmoAt).
+// size: the short side, but a long thin box still has room along its length
+const gzRamp=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
+function gzFit(cs){const e=[0,1,2,3].map(i=>Math.hypot(cs[(i+1)%4][0]-cs[i][0],cs[(i+1)%4][1]-cs[i][1])/dpr),w=Math.max(e[0],e[2]),h=Math.max(e[1],e[3]),size=Math.max(Math.min(w,h),Math.min(64,Math.max(w,h)*.4));
+  return{size,tiny:size<24,pill:i=>gzRamp(e[i],56,80)*gzRamp(i%2?w:h,8,20),arm:i=>Math.min(11,e[i]*.22),wide:1.75+1.75*gzRamp(size,24,64),
+    arrow:Math.min(26,size*.3),arrowOn:gzRamp(size,44,64),ring:3+2*gzRamp(size,24,64),anchorHit:Math.min(12,size*.25),turnHit:Math.min(24,size*.5)}}
+// the frame round a tiny box, in device px [x, y, w, h]: outside the picture and never under 16 px
+function gzFrame(cs){const x=cs.map(p=>p[0]),y=cs.map(p=>p[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),hw=Math.max(8*dpr,(x1-x0)/2+3*dpr),hh=Math.max(8*dpr,(y1-y0)/2+3*dpr);
+  return[Math.round((x0+x1)/2-hw)+.5,Math.round((y0+y1)/2-hh)+.5,Math.round(hw*2),Math.round(hh*2)]}
 // L-shaped corners, pills on the edges, the anchor with the layer's own X and Y axes; while transforming a ghost of the
 // start box (shared ghost style), a sweep around the anchor while rotating, and the value next to the pointer.
 function drawGizmoPro(c,ox,oy,scr,lw){
@@ -872,16 +889,25 @@ function drawGizmoPro(c,ox,oy,scr,lw){
   const halo=(path,w,color,hw=2)=>{oc.save();path();oc.lineJoin='round';oc.lineCap='round';oc.lineWidth=(w+hw)*d;oc.strokeStyle=col.halo;oc.stroke();oc.lineWidth=w*d;oc.strokeStyle=color;oc.stroke();oc.restore()};
   const poly=(p,close=true)=>()=>{oc.beginPath();p.forEach(([x,y],i)=>i?oc.lineTo(x,y):oc.moveTo(x,y));if(close)oc.closePath()};
   const hot=(op,i)=>mv?mv.op===op&&mv.handle===i:gizHot&&gizHot.op===op&&gizHot.handle===i;
+  // the value next to the pointer while transforming
+  const readout=()=>{if(!(busy&&start&&mouse))return;const f=(n,k)=>(Math.round(n*10**k)/10**k).toFixed(k),op=adrag?'anchor':mv.op;
+    const txt=op==='move'?`Δ ${f(L.px-start.px,0)}, ${f(L.py-start.py,0)} px`:op==='rotate'?`${f(L.rot,1)}°  (Δ ${f(L.rot-start.rot,1)}°)`:
+      op==='anchor'?`${f(L.ax,0)}, ${f(L.ay,0)} px`:`${f(L.sx*100,1)} %  ${f(L.sy*100,1)} %`;
+    oc.save();oc.font=`500 ${col.textSm*d}px ${col.mono}`;const w=oc.measureText(txt).width+14*d,h=22*d,x=mouse[0]+18*d,y=mouse[1]+18*d;
+    oc.beginPath();oc.roundRect(x,y,w,h,6*d);oc.fillStyle=col.floating;oc.fill();oc.lineWidth=lw;oc.strokeStyle=col.borderCss;oc.stroke();
+    oc.fillStyle=col.text;oc.textBaseline='middle';oc.fillText(txt,x+7*d,y+h/2+.5);oc.restore()}
   if(start){ // ghost of where the layer was
     const g=cornersOf({...L,...start}).map(scr);oc.save();poly(g)();oc.fillStyle=col.ghostFill;oc.fill();oc.setLineDash([4*d,4*d]);oc.lineWidth=lw;oc.strokeStyle=col.ghostLine;oc.stroke();oc.restore()}
+  const fit=gzFit(cs);
+  if(fit.tiny&&!adrag&&(!mv||mv.op==='move')){halo(()=>{oc.beginPath();oc.roundRect(...gzFrame(cs),3*d)},1.25,col.sel,1.5);readout();return}
   halo(poly(cs.map(([x,y])=>[Math.round(x)+.5,Math.round(y)+.5])),1,col.sel,1.5);
   if((!mv||mv.op!=='move')&&!adrag){
-    for(let i=0;i<4;i++){const p=cs[i],n=cs[(i+1)%4],m=[(p[0]+n[0])/2,(p[1]+n[1])/2],h=hot('scale',4+i);
-      oc.save();oc.translate(m[0],m[1]);oc.rotate(Math.atan2(n[1]-p[1],n[0]-p[0]));oc.beginPath();oc.roundRect(-9*d,-3*d,18*d,6*d,3*d);
+    for(let i=0;i<4;i++){const p=cs[i],n=cs[(i+1)%4],m=[(p[0]+n[0])/2,(p[1]+n[1])/2],h=hot('scale',4+i),al=h?1:fit.pill(i);if(!al)continue;
+      oc.save();oc.globalAlpha=al;oc.translate(m[0],m[1]);oc.rotate(Math.atan2(n[1]-p[1],n[0]-p[0]));oc.beginPath();oc.roundRect(-9*d,-3*d,18*d,6*d,3*d);
       oc.lineWidth=2*d;oc.strokeStyle=col.halo;oc.stroke();oc.fillStyle=h?col.line:col.sel;oc.fill();oc.restore()}
-    for(let i=0;i<4;i++){const p=cs[i],n=cs[(i+1)%4],q=cs[(i+3)%4],k=11*d,h=hot('scale',i),
+    for(let i=0;i<4;i++){const p=cs[i],n=cs[(i+1)%4],q=cs[(i+3)%4],k1=fit.arm(i)*d,k2=fit.arm((i+3)%4)*d,h=hot('scale',i),
       d1=[n[0]-p[0],n[1]-p[1]],l1=Math.hypot(...d1)||1,d2=[q[0]-p[0],q[1]-p[1]],l2=Math.hypot(...d2)||1;
-      halo(poly([[p[0]+d1[0]/l1*k,p[1]+d1[1]/l1*k],p,[p[0]+d2[0]/l2*k,p[1]+d2[1]/l2*k]],false),3.5,h?col.line:col.sel)}
+      halo(poly([[p[0]+d1[0]/l1*k1,p[1]+d1[1]/l1*k1],p,[p[0]+d2[0]/l2*k2,p[1]+d2[1]/l2*k2]],false),fit.wide,h?col.line:col.sel)}
     // no drawn rotate arrow at the corner (Magnus 2026-12-22): the pointer already turns into the rotate icon there
   }
   const aw=localToWorld(L,L.ax,L.ay),a=scr(aw); // anchor in the world (through any parent)
@@ -895,18 +921,12 @@ function drawGizmoPro(c,ox,oy,scr,lw){
     for(const [u,v] of[[0,0],[L.w/2,0],[L.w,0],[0,L.h/2],[L.w/2,L.h/2],[L.w,L.h/2],[0,L.h],[L.w/2,L.h],[L.w,L.h]]){
       const [x,y]=scr(localToWorld(L,u,v));oc.beginPath();oc.arc(x,y,2.5*d,0,Math.PI*2);oc.fillStyle=col.halo;oc.fill();oc.lineWidth=lw;oc.strokeStyle=col.sel;oc.stroke()}}
   // anchor: ring plus the layer's own X (accent) and Y (light) axes
-  const ux=scr(localToWorld(L,L.ax+1,L.ay)),uy=scr(localToWorld(L,L.ax,L.ay+1)),dir=q=>{const x=q[0]-a[0],y=q[1]-a[1],l=Math.hypot(x,y)||1;return[x/l,y/l]},k=26*d;
-  for(const [v,colr] of[[dir(ux),col.sel],[dir(uy),col.line]])halo(()=>{oc.beginPath();oc.moveTo(a[0]+v[0]*7*d,a[1]+v[1]*7*d);const e=[a[0]+v[0]*k,a[1]+v[1]*k],t=Math.atan2(v[1],v[0]);
-    oc.lineTo(...e);oc.moveTo(e[0]+Math.cos(t+2.6)*5*d,e[1]+Math.sin(t+2.6)*5*d);oc.lineTo(...e);oc.lineTo(e[0]+Math.cos(t-2.6)*5*d,e[1]+Math.sin(t-2.6)*5*d)},1.5,colr);
-  const big=adrag||hot('anchor');oc.beginPath();oc.arc(a[0],a[1],(big?7:5)*d,0,Math.PI*2);oc.lineWidth=3.5*d;oc.strokeStyle=col.halo;oc.stroke();oc.fillStyle=col.halo;oc.fill();oc.lineWidth=1.5*d;oc.strokeStyle=col.sel;oc.stroke();
+  const ux=scr(localToWorld(L,L.ax+1,L.ay)),uy=scr(localToWorld(L,L.ax,L.ay+1)),dir=q=>{const x=q[0]-a[0],y=q[1]-a[1],l=Math.hypot(x,y)||1;return[x/l,y/l]},on=busy?1:fit.arrowOn,k=(busy?26:fit.arrow)*d,hd=5*Math.min(1,k/(20*d))*d;
+  if(on)for(const [v,colr] of[[dir(ux),col.sel],[dir(uy),col.line]])halo(()=>{oc.beginPath();oc.moveTo(a[0]+v[0]*7*d,a[1]+v[1]*7*d);const e=[a[0]+v[0]*k,a[1]+v[1]*k],t=Math.atan2(v[1],v[0]);
+    oc.lineTo(...e);oc.moveTo(e[0]+Math.cos(t+2.6)*hd,e[1]+Math.sin(t+2.6)*hd);oc.lineTo(...e);oc.lineTo(e[0]+Math.cos(t-2.6)*hd,e[1]+Math.sin(t-2.6)*hd)},1.5*Math.max(.7,on),colr);
+  const big=adrag||hot('anchor');oc.beginPath();oc.arc(a[0],a[1],(big?7:busy?5:fit.ring)*d,0,Math.PI*2);oc.lineWidth=3.5*d;oc.strokeStyle=col.halo;oc.stroke();oc.fillStyle=col.halo;oc.fill();oc.lineWidth=1.5*d;oc.strokeStyle=col.sel;oc.stroke();
   oc.beginPath();oc.arc(a[0],a[1],1.6*d,0,Math.PI*2);oc.fillStyle=(adrag&&drag.snapped)?col.line:col.sel;oc.fill();
-  // the value next to the pointer while transforming
-  if(busy&&start&&mouse){const f=(n,k)=>(Math.round(n*10**k)/10**k).toFixed(k),op=adrag?'anchor':mv.op;
-    const txt=op==='move'?`Δ ${f(L.px-start.px,0)}, ${f(L.py-start.py,0)} px`:op==='rotate'?`${f(L.rot,1)}°  (Δ ${f(L.rot-start.rot,1)}°)`:
-      op==='anchor'?`${f(L.ax,0)}, ${f(L.ay,0)} px`:`${f(L.sx*100,1)} %  ${f(L.sy*100,1)} %`;
-    oc.save();oc.font=`500 ${col.textSm*d}px ${col.mono}`;const w=oc.measureText(txt).width+14*d,h=22*d,x=mouse[0]+18*d,y=mouse[1]+18*d;
-    oc.beginPath();oc.roundRect(x,y,w,h,6*d);oc.fillStyle=col.floating;oc.fill();oc.lineWidth=lw;oc.strokeStyle=col.borderCss;oc.stroke();
-    oc.fillStyle=col.text;oc.textBaseline='middle';oc.fillText(txt,x+7*d,y+h/2+.5);oc.restore()}
+  readout();
 }
 function drawOverlay(c,ox,oy){
   oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,W,H);if(clean)return;
@@ -914,7 +934,7 @@ function drawOverlay(c,ox,oy){
   const box=(x,y,w,h)=>{const a=Math.round(ox+x*c.zoom),b=Math.round(oy+y*c.zoom),r=Math.round(ox+(x+w)*c.zoom),d=Math.round(oy+(y+h)*c.zoom);oc.strokeRect(a+lw/2,b+lw/2,r-a-lw,d-b-lw);return[a,b,r,d]};
   oc.strokeStyle=col.edge;box(-1/c.zoom,-1/c.zoom,comp.w+2/c.zoom,comp.h+2/c.zoom);
   const scr=([x,y])=>[ox+x*c.zoom,oy+y*c.zoom];
-  const poly=L=>{const p=cornersOf(L).map(scr);oc.beginPath();p.forEach(([x,y],i)=>{const X=Math.round(x)+.5,Y=Math.round(y)+.5;i?oc.lineTo(X,Y):oc.moveTo(X,Y)});oc.closePath();oc.stroke()};
+  const poly=L=>{const p=cornersOf(L).map(scr);oc.beginPath();if(p.length===4&&gzFit(p).tiny){oc.roundRect(...gzFrame(p),3*dpr);oc.stroke();return}p.forEach(([x,y],i)=>{const X=Math.round(x)+.5,Y=Math.round(y)+.5;i?oc.lineTo(X,Y):oc.moveTo(X,Y)});oc.closePath();oc.stroke()};
   if(hover&&hover!==sel&&!mv){oc.strokeStyle=col.muted;poly(hover)}
   // a layer wholly off the comp shows its pixels nowhere, so it keeps a faint dashed outline you can find and grab
   {oc.save();oc.setLineDash([4*dpr,4*dpr]);oc.strokeStyle=col.muted;
