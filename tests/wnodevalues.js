@@ -55,8 +55,8 @@ await build(`(g,n,i,o)=>{${scene}const m=n('map_range',{to_min:80,to_max:37,clam
 d=await E(()=>{let s=0,k=0;for(let i=0;i<__pic.length;i+=4)if(__map[i]>250){k++;s+=Math.abs(__pic[i]-__soft[i])}return s/k});ok('a radius between two levels '+d.toFixed(2),d<2.5,true);
 ok('its field shows no number',await E(()=>{const r=[...ngWorld.querySelectorAll('.ng-pic[data-pid="radius"] .nf')];return r.map(x=>getComputedStyle(x).visibility)}),['hidden']);
 // the buffer grows for the largest radius in the picture
-await build(`(g,n,i,o)=>{const w=${flat('#FFFFFF')},m=n('math',{math_op:'multiply',math_b:200},{},{in:w.id});o.inp.in=n('gaussian_blur',{edges:'transparent'},{radius:m.id},{in:i.id}).id}`);
-const grown=await E(()=>sel.fxGrow[0]);await build(`(g,n,i,o)=>{o.inp.in=n('gaussian_blur',{edges:'transparent',radius:200},{},{in:i.id}).id}`);ok('Transparent edges grow as for the same number',grown,await E(()=>sel.fxGrow[0]));
+await build(`(g,n,i,o)=>{const w=${flat('#FFFFFF')},m=n('math',{math_op:'multiply',math_b:200},{},{in:w.id});o.inp.in=n('gaussian_blur',{clip:false},{radius:m.id},{in:i.id}).id}`);
+const grown=await E(()=>sel.fxGrow[0]);await build(`(g,n,i,o)=>{o.inp.in=n('gaussian_blur',{clip:false,radius:200},{},{in:i.id}).id}`);ok('Clip to layer off grows as for the same number',[grown,grown>200],[await E(()=>sel.fxGrow[0]),true]);
 
 // ---------- one for the whole picture ----------
 for(const [c,on] of [['#909090',true],['#707070',false]]){await build(`(g,n,i,o)=>{const w=${flat(c)};o.inp.in=n('gaussian_blur',{radius:20,blur_alpha:!${on}},{blur_alpha:w.id},{in:i.id}).id}`);await sl(200);ok('Blur alpha from a picture of '+c,await val('gaussian_blur','blur_alpha'),on)}
@@ -65,7 +65,7 @@ ok('  and its field shows it',await E(()=>ngWorld.querySelector('[data-pid="edge
 await build(`(g,n,i,o)=>{const w=${flat('#808080')},a=n('average',{},{},{in:w.id}),m=n('math',{math_op:'multiply',math_b:.5},{math_a:a.id});o.inp.in=m.id}`);await grey(.251,'Average is a number');
 ok('  of kind number',await E(()=>{const g=ngTarget().g;return ngOutKind(g,g.nodes.find(n=>n.type==='math').id)}),'value:number');
 // transparent pixels do not count: a small layer picture in a grown buffer, and a mask that shows a third
-await build(`(g,n,i,o)=>{const w=${flat('#C0C0C0')},bl=n('gaussian_blur',{edges:'transparent',radius:300},{},{in:i.id}),a=n('average',{},{},{in:w.id});g.nodes=g.nodes.filter(x=>x!==bl||true);const mix=n('blend',{amount:100},{},{a:bl.id,b:n('math',{math_op:'multiply',math_b:1},{math_a:a.id}).id});o.inp.in=mix.id}`);await grey(.753,'only what is visible counts');
+await build(`(g,n,i,o)=>{const w=${flat('#C0C0C0')},bl=n('gaussian_blur',{clip:false,radius:300},{},{in:i.id}),a=n('average',{},{},{in:w.id});g.nodes=g.nodes.filter(x=>x!==bl||true);const mix=n('blend',{amount:100},{},{a:bl.id,b:n('math',{math_op:'multiply',math_b:1},{math_a:a.id}).id});o.inp.in=mix.id}`);await grey(.753,'only what is visible counts');
 await build(`(g,n,i,o)=>{const s=n('switch',{sw_on:true},{},{a:i.id});o.inp.in=n('math',{math_op:'add',math_b:.25},{math_a:n('average',{},{},{in:s.id}).id}).id}`);await grey(.25,'an empty picture is 0');
 // colour, percent
 await build(`(g,n,i,o)=>{const w=${flat('#3060C0')},c=n('color',{},{color_v:w.id});o.inp.in=c.id}`);{const [c]=await px([.5,.5]);ok('a colour takes the average colour',[48,96,192].every((v,k)=>Math.abs(c[k]-v)<3)||c,true)}
