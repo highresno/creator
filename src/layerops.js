@@ -17,7 +17,7 @@ const layerTargets=()=>layers.filter(L=>selSet.has(L));
 const trackFree=(t,a,b,skip)=>!layers.some(o=>o!==skip&&o.track===t&&o.in<b&&a<o.out);
 function layersDuplicate(){const ts=layerTargets();if(!ts.length)return;const before=[...layers],sb=[...selSet],made=[];
   for(const L of ts){const N=layerClone(L);let t=L.track+1;while(!trackFree(t,N.in,N.out,null))t++;N.track=t;
-    N.name=L.name;layers.splice(layers.indexOf(L)+1,0,N);made.push(N)}
+    lyCopyName(L,N);layers.splice(layers.indexOf(L)+1,0,N);made.push(N)}
   tlSort();selList(made);pushStruct(before,sb,[],ts.length>1?'duplicate layers':'duplicate layer');afterLayerEdit()}
 function splitLayersAt(list,f,selectNew=true){const ts=list.filter(L=>L.in<f&&f<L.out);if(!ts.length)return;
   const before=[...layers],sb=[...selSet],mods=[],made=[];
