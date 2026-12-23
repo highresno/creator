@@ -217,6 +217,9 @@ const drvOf=a=>{const L=a&&lyByUid(a.u),d=L&&L.drv&&L.drv[a.k];return d&&lyByUid
 const drvIsMaster=a=>!!a&&drvHolders().some(L=>L.drv&&Object.values(L.drv).some(m=>drvSame(m,a)));
 // every frame and every panel refresh: driven values follow their master
 function drvApply(){if(!lyReady)return;for(const L of drvHolders()){if(!L.drv)continue;for(const k in L.drv){const v=drvGet(L.drv[k]);if(v!==undefined)drvSet(L,k,v)}}}
+// dv: the number the field held itself, which the driver writes over; applyState puts it back with drvBack
+const drvHeld=(L,k)=>{const v=drvGet({u:L.uid,k});return v===undefined?{}:{dv:{[k]:v}}};
+function drvBack(L,dv){for(const k in dv)drvSet(L,k,dv[k])}
 // the driver part of an undo step: keys + drivers of each touched layer
 const drvState=L=>({drv:L.drv?JSON.parse(JSON.stringify(L.drv)):null,kj:L.keys?JSON.stringify(L.keys):''});
 // Paste as driver (Magnus): the target follows the master 1:1. Its own keys of that value go (no hidden state);
@@ -224,7 +227,7 @@ const drvState=L=>({drv:L.drv?JSON.parse(JSON.stringify(L.drv)):null,kj:L.keys?J
 const drvEach=(t,label,fn)=>{const L=lyByUid(t.u);if(!L||L.ng)return fn(t);fwEach(L,label,o=>{if(o===L)return fn(t);const g=t.k.startsWith('fx.')?t.k:Object.keys(KGROUPS).find(g=>!fxKG(g)&&KGROUPS[g].includes(t.k)),h=fwGroup(L,g,o);if(h)fn({u:o.uid,k:fxKG(h)?h:t.k})})}; // the same value on every selected layer
 function drvPaste(t,m){if(t&&m)drvEach(t,'paste as driver',t=>drvPasteOne(t,m))}
 function drvPasteOne(t,m){if(!t||!m||drvSame(t,m))return;const T0=lyByUid(t.u);if(!T0)return;
-  const touched=new Map(),note=L=>{if(!touched.has(L))touched.set(L,drvState(L))};note(T0);
+  const touched=new Map(),note=L=>{if(!touched.has(L))touched.set(L,drvState(L))};note(T0);Object.assign(touched.get(T0),drvHeld(T0,t.k));
   if(T0.keys){if(t.k.startsWith('fx.')){delete T0.keys[T0.ng?t.k.slice(3):t.k]}
     else for(const g in T0.keys){if(!(KGROUPS[g]||[]).includes(t.k))continue;for(const kf of T0.keys[g])delete kf.v[t.k];if(T0.keys[g].every(kf=>!Object.keys(kf.v).length))delete T0.keys[g]}
     if(T0.keys&&!Object.keys(T0.keys).length)T0.keys=null}
@@ -232,8 +235,8 @@ function drvPasteOne(t,m){if(!t||!m||drvSame(t,m))return;const T0=lyByUid(t.u);i
   T0.drv={...T0.drv,[t.k]:{u:m.u,k:m.k}};
   pushMulti([...touched].map(([L,from])=>({L,from,to:drvState(L)})),'paste as driver');drvApply();afterLayerEdit()}
 function drvRemove(t){drvEach(t,'remove driver',drvRemoveOne)}
-function drvRemoveOne(t){const L=lyByUid(t.u);if(!L||!L.drv||!L.drv[t.k])return;const from=drvState(L);delete L.drv[t.k];if(L.drv&&!Object.keys(L.drv).length)L.drv=null;
-  pushMulti([{L,from,to:drvState(L)}],'remove driver');afterLayerEdit()} // the value stays where it is on this frame
+function drvRemoveOne(t){const L=lyByUid(t.u);if(!L||!L.drv||!L.drv[t.k])return;const from=drvState(L),held=drvHeld(L,t.k);delete L.drv[t.k];if(L.drv&&!Object.keys(L.drv).length)L.drv=null;
+  pushMulti([{L,from,to:{...drvState(L),...held}}],'remove driver');afterLayerEdit()} // the value stays where it is on this frame
 function drvSelectDriven(m){const ls=layers.filter(L=>L.drv&&Object.values(L.drv).some(x=>drvSame(x,m)));
   {const g=ngTarget()?.g,ns=g?g.nodes.filter(n=>n.drv&&Object.values(n.drv).some(x=>drvSame(x,m))):[];if(ns.length){ngSel=new Set(ns.map(n=>n.id));ngDraw(true)}}
   if(!ls.length)return;selList(ls);afterLayerEdit()}

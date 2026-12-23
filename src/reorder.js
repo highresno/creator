@@ -16,7 +16,7 @@
 //   o.tap()   released without dragging (optional)
 //   o.out     {over(ev), label, drop(ev)}: a second place to drop, outside the list (optional)
 var srOn=null; // the running drag; no other key or redraw may interfere while it is set
-var SR_SLOP=4,SR_EDGE=28,SR_SPEED=.9; // px before a press is a drag, px from the edge where it scrolls, px per ms at the very edge
+var SR_SLOP=4,SR_EDGE=28,SR_SPEED=.9; // px before a press is a drag, px from the edge where it scrolls (a low list: a quarter of it), px per ms at the very edge
 // put `order` (a new order of some of the list's keys) back into the whole list; what isn't in it keeps its place
 function sortApply(list,keyOf,order){const by=new Map(list.map(x=>[keyOf(x),x])),next=order.filter(k=>by.has(k)),set=new Set(next);let i=0;
   return list.map(x=>set.has(keyOf(x))?by.get(next[i++]):x)}
@@ -59,7 +59,7 @@ function sortDrag(ev,o){if(ev.button!==0||srOn)return;
     const dt=Math.min(50,now-last);last=now;
     d.out=!!(o.out&&o.out.over(e));
     if(d.chip){d.chip.hidden=!d.out;d.chip.style.transform=`translate(${e.clientX}px,${e.clientY}px)`}
-    if(d.box&&!d.out){const r=d.box.getBoundingClientRect(),a=r.top+SR_EDGE-e.clientY,b=e.clientY-r.bottom+SR_EDGE,p=Math.min(1,Math.max(a,b,0)/SR_EDGE);if(p)d.box.scrollTop+=(a>b?-1:1)*p*p*SR_SPEED*dt}
+    if(d.box&&!d.out){const r=d.box.getBoundingClientRect(),z=Math.min(SR_EDGE,r.height/4),a=r.top+z-e.clientY,b=e.clientY-r.bottom+z,p=Math.min(1,Math.max(a,b,0)/z);if(p)d.box.scrollTop+=(a>b?-1:1)*p*p*SR_SPEED*dt}
     const room=d.rest.reduce((a,x)=>a+x.h,0),home=d.moved.find(x=>x.key===o.key);
     // outside, over the other drop place: the row waits at home and only the ghost chip follows
     d.top=d.out?home.y-home.o:Math.max(d.start,Math.min(d.start+room,pos(e)+scrollY()-d.grab));

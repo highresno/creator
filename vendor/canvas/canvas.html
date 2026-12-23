@@ -798,7 +798,7 @@ let hoverKey=null; // what I keys (the value under the pointer)
 function pushUndo(L,from,to,label){to=autoKey(L,from,to);if(JSON.stringify(from)===JSON.stringify(to))return;stepPush({L,from,to,label})}
 function commitSet(L,patch,label){const from=snapT(L);Object.assign(L,patch);pushUndo(L,from,snapT(L),label);updateProps();dirty=true}
 const nudge=(dx,dy)=>sel&&commitSet(sel,{px:sel.px+dx,py:sel.py+dy},'nudge');
-function applyState(L,s){const {fx,kj,...t}=s;Object.assign(L,t);if(fx!==undefined)L.effects=JSON.parse(fx);if(kj!==undefined)L.keys=kj?JSON.parse(kj):null}
+function applyState(L,s){const {fx,kj,dv,...t}=s;Object.assign(L,t);if(fx!==undefined)L.effects=JSON.parse(fx);if(kj!==undefined)L.keys=kj?JSON.parse(kj):null;if(dv)drvBack(L,dv)}
 // several layers in one step (timeline: tracks reorder, a move that shifts other tracks)
 function pushMulti(list,label){list=list.filter(o=>JSON.stringify(o.from)!==JSON.stringify(o.to));if(!list.length)return;
   const L=(list.find(o=>o.L===sel)||list[0]).L;stepPush({L,multi:list,label})}

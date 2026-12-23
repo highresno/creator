@@ -109,6 +109,7 @@ function exSwapOut(){for(let i=exSaved.length-1;i>=0;i--){const [o,k,had,v]=exSa
 // a layer as it is seen now (handles, hit test, parents); the layer itself without expressions
 function exView(L){if(exIn||!L||!L.exp||!layers.includes(L))return L;let V=null;
   for(const g in L.exp){if(g.startsWith('fx.')||!exOn(L,g))continue;const r=exVals(L,g);V=V||Object.create(L);KGROUPS[g].forEach((p,i)=>{V[p]=DRV_PCT[p]?r[i]/100:r[i]})}return V||L}
+var exSeen=L=>exReady&&L.exp&&!L.giz?snapT(exView(L)):null; // its values as seen, or null without expressions
 var exGet=a=>{const L=lyByUid(a.u),g=L&&exGroupOf(a.k);return !exIn&&g&&exOn(L,g)?exVals(L,g)[exKeysOf(g).indexOf(a.k)]:drvGet(a)};
 // a renamed layer keeps its links: "Old" in thisComp.layer("Old") becomes the new name
 var exNames=new Map(),exNamesComp=null;

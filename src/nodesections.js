@@ -66,7 +66,7 @@ function ngSecList(g,draw){
       {label:'New section',action:()=>ngNewSection()},'sep',
       {label:'Delete section',action:()=>ngEdit('delete section',g2=>{for(const i of g2.inputs)if(i.sec===sec.id)delete i.sec;g2.sections=g2.sections.filter(s=>s.id!==sec.id);ngSecSort(g2)})}])});
     row.addEventListener('pointerdown',ev=>{if(ev.target.closest('input,button'))return;
-      sortDrag(ev,{key:'s:'+sec.id,items:()=>[...ngIns.children].filter(n=>n.dataset.id).map(n=>({key:n.dataset.id,els:[n]})),box:()=>ngIns.parentNode,
+      sortDrag(ev,{key:'s:'+sec.id,items:()=>[...ngIns.children].filter(n=>n.dataset.id).map(n=>({key:n.dataset.id,els:[n]})),box:()=>ngIns,
         moved:()=>['s:'+sec.id,...g.inputs.filter(i=>i.sec===sec.id).map(i=>i.id)],drop:order=>ngEdit('reorder sections',g2=>ngSecOrder(g2,order))})});
     ngIns.append(row);
   };

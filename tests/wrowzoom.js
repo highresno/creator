@@ -32,5 +32,9 @@ await ev("layers.splice(0,layers.length,...layers.filter(L=>L.track<6));selOnly(
 const bar=await pg.evaluate(()=>[...document.querySelectorAll('.tl-bar')].map(e=>e.getBoundingClientRect()).sort((a,b)=>a.top-b.top).map(r=>[r.left,r.top,r.width,r.height])[0]);
 await pg.mouse.move(bar[0]+200,bar[1]+bar[3]/2);await pg.mouse.down();await pg.mouse.move(bar[0]+202,bar[1]+bar[3]/2-h6,{steps:6});await sl(100);const hd=await H(),M=await ev('usedMax()');
 ok(M===7&&hd===h6,'dragging up a track keeps the height',[M,h6,hd].join(' '));await pg.mouse.up();await sl(150);ok(await H()<h6,'then the rows follow the new number of tracks',await H());
+// a long film: the time you see decides, tallest up to 1 minute and lowest from 10
+await ev("layers.splice(2);comp.rs=0;comp.re=7200*comp.fps-1;0");const see=async m=>{await ev(`tl.z=tlW()/(${m}*60*comp.fps)/TL_PPF;tlRender(true);0`);await sl(80);return H()};
+{const h=[];for(const m of [.5,.99,3,10,60])h.push(Math.round(await see(m)));ok(h[0]===48&&h[1]===48&&h[2]<48&&h[2]>22&&h[3]===22&&h[4]===22,'long film: 48 px up to 1 minute, 22 px from 10',h.join(' '))}
+await ev('tlFit()');await sl(150);ok(await H()===22,'long film: F F is lowest, also with two tracks',await H());
 await ev('openSettings()');await sl(200);ok(await pg.locator('#setRowH').count()===0,'no row height in Settings');
 ok(!errs.length,'no errors '+errs.join('|'));console.log(bad?bad+' failed':'all ok');await b.close()})();
