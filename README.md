@@ -37,6 +37,11 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - Time follows seconds: `ncIn` (outer frame to inner) and `ncOut` (back). The picture is cropped at the inner frame and never sharper than the comp's own size.
 - Pre-compose (`ncPrecompose`, Ctrl+G over the timeline and the viewer) moves the same layer objects into a new comp, one undo step, and the picture stays the same. A comp removed in the media browser takes its layers along everywhere (`ncDrop`).
 - The path row under the ruler (src/nestpath.js) is static: `npRoute` stays while you move along it, only the mark moves. It is a view, never an undo step.
+## Layer groups (src/layergroups.js, test: `tests/wlayergroups.js`, Magnus 2026-12-22)
+- N over the timeline opens a panel with saved groups of layers and the list of all layers. Click a group = exactly its layers in solo, again = off, Ctrl+click = one more group. It is the SAME solo as Num / (`tlSolo`); `tgSync` drops the marks when solo changes elsewhere.
+- A group is only a choice of layers: `comp.tgroups = [{id,name,l:[uids]}]`, replaced and never changed in place, every change one undo step (`tgSet`). Nothing moves; a layer may be in several groups. Not the same as pre-compose.
+- A layer that solo hides is deselected, so X and G never hit something you can't see. A greyed layer in the list has a + that puts it in the group in solo; dragging it onto a group works too. Over the groups X / Delete and F2 act on the group last clicked (`tgCur`).
+
 ## Adjustment layers (src/layers.js, Magnus 2026-12-23)
 - Effects act only inside the layer's own shape (its transform and parents), always with a sharp edge. The effects see the comp's frame as one layer: Edges, Crop, Gradient and so on count from the comp, the same at every zoom.
 - Zoomed in, `lyAdjustAhead` first draws the layers up to the last Adjustment as a whole comp. `ly_adjust` mixes the result with what lies below; a mask belongs in that mix. Test: `tests/wadjust.js`.
@@ -138,6 +143,11 @@ Test: `tests/wtlsearch.js`.
 - Press = show only this on the selected layers (none = all), Shift+press = add, press an active one = close. Grey = the layers lack it.
 - The list changes only through `ssChange` (one undo step). Test: `tests/wsavedsearch.js`.
 
+## Row height in the timeline (`rowHeight` in src/timeline.js, test: `tests/wrowzoom.js`, Magnus 2026-12-23)
+- No setting. Clip rows are `--tl-row` tall and get lower as you zoom out, always down to `--tl-sub`, also with few tracks. With many tracks it starts earlier, so F F shows as many as possible.
+- `RH` is the height now. World y is px: read it through `vTop`, `vH`, `wy2px`, never scale it yourself. Value rows, text and icons never change size with the zoom.
+- The number of tracks is held while something is dragged (`body.tl-drag`), so a new track never moves the rows under the pointer.
+
 ## Timeline value rows (src/tlrows.js; rule for every agent, Magnus 2026-12-22)
 - U over the timeline opens / closes the keyed values of the selected layers (plus the Audio row of a clip with sound, always first).
   Everything else is opened with Shift+A. Open rows stay until U closes them; they do not close on deselect.
@@ -230,6 +240,18 @@ Test: `tests/wtlsearch.js`.
 - `g.sections = [{id,name,closed,toggle}]`, `input.sec`. Shown in the list, in Properties (`ngSecBody`) and on group nodes (`ngSecOnNode`). `toggle` = an on/off input in the header; off dims the rows, what it switches is up to the links. Keep the order with `ngSecOrder` / `ngSecSort`.
 - `input.hide` = not in Properties or the timeline rows, `input.tip` = its tooltip.
 
+### Transform as an effect (src/nodetransform.js, test: `tests/wfxtransform.js`)
+
+- `EFFECTS.transform` IS the Transform node: the effect draws a tiny graph (`ngXfGraph`) and its rows come from `ngXfRow`, so a change to the node changes both. No Mix, no Blend mode.
+- After it the picture is no longer the layer's rectangle: `FXR.past`, and `FXR.rect` = the whole buffer (`FXR.layer` stays where the layer is). On an Adjustment layer the frame is the comp, so it moves and fades everything below, seen inside the layer's shape.
+
+### Drivers and expressions inside a graph (src/nodedrive.js, test: `tests/wnodedrive.js`)
+
+- The same code as on a layer (layers.js, expr.js) with the same right-click menu (`paramMenu`; a node adds Expose / Unlink through `ctx.more`, a control its own lines through `ctx.own`). The graph's key holder stands in for the layer: a value's address is `{u:'ng:<graph>', k:'fx.<node>.<param>'}` (`ctx.ng`).
+- Stored on the node: `n.drv={pid:address}`, `n.exp={pid:{src,on}}`. Copies, groups and the library keep them; nodes that move to another graph take along what points at them (`ngDrvFollow`).
+- A driver writes `n.values`. An expression is worked out when the value is read (`ngVal`), once per layer that uses the graph: `thisLayer` is that layer. `ngRaw(fn)` reads without expressions. `node("Blur")("Radius")` = a value in the same graph, `nodes("Nodes 1").node(...)` from anywhere.
+- What can have keys = `canKey(p)` (canvas.html): numbers, colours, curves and ramps. A curve or a ramp is ONE value, its whole shape sits in the key; `fxcMix` mixes two of them. On a timeline row it is a small picture that opens the control.
+
 ### Keyframes inside a graph (src/nodekeys.js, test: `tests/wnodekeys.js`)
 
 - `n.keys = {pid:[{f,v:{v}}]}` on the node, in COMP frames, shared by every layer that uses the graph. `ngKeysEval(T)` writes the value at the playhead into `n.values`, so the renderer and the fields know nothing about keys.
@@ -276,6 +298,16 @@ Test: `tests/wtlsearch.js`.
 - `vcUpdate` draws each changed Vector layer at screen size into `L.tex` before a paint; `boxOf(L)` is what the handles, the outline and snapping follow. Use it instead of `0,0,L.w,L.h`.
 - `gizSel()` is what the transform handles act on: the layer, or a stand-in for the picked shape(s) or points.
 - Keys (approved): P = Pen, A = Direct selection, V = Selection, all in the viewer. Commands: `tool.*`, `shape.*`, `layer.new_vector`.
+
+## Masks (src/mask.js, src/maskui.js, src/patch_mask.py, tests: `tests/wmask.js`, `tests/wmask2.js`, Magnus 2026-12-20 and 2026-12-22)
+
+- `comp.masks = [M]`. A mask is its own data and shared: any effect points at it with `values.mask = M.uid`. The Mask effect cuts its layer at its place in the list; every other effect works only inside the mask in its Mask field.
+- `M` is built like a layer (parent, transform, `effects` = its sources, `keys`), so the shape editor, keys, parenting and undo take it as they take a Vector layer. Shared: the sources, their mode and their keys. Local, on each user: `mask_feather`, `mask_expand`, `mask_invert`, `mask_op`.
+- Never change `comp.masks` in place: make a new array. The next undo step takes the difference along by itself (`mskTake` in `stepPush`). A change that only touches masks: `mskStep(label, fn)`.
+- Drawing: an effect in a layer's list is rendered through `mskRender`, never `RENDERERS[...]` directly. `mskSig` belongs in every key that caches the result. A new effect gets the Mask field without doing anything.
+- A new kind of source: a `sh_form` in `VC_SRC` (vector.js), its values in `vcParams`, and its picture in `mskItem` (canvas) or `mskTex` (GPU). A source that reads another layer goes in `mskSrcOf`, so that layer is drawn first, also when it is hidden.
+- Adjustment layers have no picture to cut: their Mask effects go into the mix with what lies below (`mskAdjust`).
+- Drawing on a picked layer = a new mask that follows it. While an effect with a mask is picked, drawing adds to that mask. Copies of a layer get copies of the masks that follow it. No keys. Commands: `mask.*`.
 
 ## Markers (src/markers.js)
 

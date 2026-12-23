@@ -80,7 +80,7 @@ const TX_MAX=Math.min(8192,gl.getParameter(gl.MAX_TEXTURE_SIZE));
 function txPut2D(L,c){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,L.tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);L.txPre=1;L.srcVer=(L.srcVer||0)+1}
 // before every paint: lay out, animate and draw the text layers whose picture changed
-function txUpdate(zoom,moving){for(const L of layers){if(L.kind!=='Text')continue;const s=txMeasureLayer(L);if(!s.lay||!inTime(L))continue;
+function txUpdate(zoom,moving){for(const L of layers){if(L.kind!=='Text')continue;const s=txMeasureLayer(L);if(!s.lay||!inTime(L)&&!mskFeeds(L))continue;
     const v=txValues(L),an=txEd&&txEd.L===L?[]:txAnims(L); // while you type the letters stand still
     const pm=lyPM(L),up=Math.max(Math.hypot(pm[0],pm[1]),Math.hypot(pm[2],pm[3]));let k=Math.max(1/64,zoom*up*Math.max(Math.abs(L.sx),Math.abs(L.sy)));
     if(moving&&s.k&&k/s.k<2&&k/s.k>.4)k=s.k; // the view is zooming: sharp again when it lands
@@ -126,7 +126,7 @@ function txSetFont(e,font,over){txTyped();const F=txFont(font);pChange('font',()
 
 // ---------- the Text block in Properties ----------
 function txBody(e,box){const L=sel,ps=txTextParams(e),P2=id=>ps.find(p=>p.id===id),v=()=>e.values;
-  const row=id=>{const p=P2(id);if(!p)return null;const kg=(p.type==='number'||p.type==='color')?'fx.'+e.uid+'.'+id:null;if(kg)fxKReg(kg,lbl('param.'+id));const c=txCtx(e,p),r=makeRow(lbl('param.'+id),'',[c],{kg});if(id==='font')r.classList.toggle('txmiss',txMissing(txGet(e,'font')));return r};
+  const row=id=>{const p=P2(id);if(!p)return null;const kg=canKey(p)?'fx.'+e.uid+'.'+id:null;if(kg)fxKReg(kg,lbl('param.'+id));const c=txCtx(e,p),r=makeRow(lbl('param.'+id),'',[c],{kg});if(id==='font')r.classList.toggle('txmiss',txMissing(txGet(e,'font')));return r};
   const add=(...ids)=>{for(const i of ids){const r=row(i);if(r)box.append(r)}},gap=()=>box.append(el('div','rowgap'));
   add('font');{const c={p:{id:'style',type:'txstyle'},inst:e,label:'Style',get:()=>txStyleName(e),base:()=>txStyleName(e),set(){},begin(){},commit(){},change(){},reset(){}};box.append(makeRow('Style','',[c]))}
   add('size',...ps.filter(p=>p.id.startsWith('ax_')).map(p=>p.id));gap();
@@ -175,11 +175,6 @@ function txStyleName(e){const f=txGet(e,'font'),F=txFont(f);if(!F||F.ps!==f.ps||
 function txStyleDrop(e,b){const f=txGet(e,'font'),F=txFont(f),r=b.getBoundingClientRect();if(!F)return;const now=txStyleName(e);
   const items=F.ps===f.ps&&F.instances.length?F.instances.map(i=>({label:i.name,cur:i.name===now,run:()=>txSetFont(e,f,i.at)})):((txLocal&&txLocal.get(f.family))||[f]).map(x=>({label:x.style,cur:x.ps===f.ps,run:async()=>{const n={family:f.family,style:x.style,ps:x.ps};if(await txLoad(n))txSetFont(e,n,null)}}));
   txDrop(r.left,r.bottom+4,r.width,items,{label:'Search styles'})}
-// a colour value row in the timeline shows its swatch
-function txTlColor(L,g){const k=fxKG(g),e=k&&fxKInst(L,g),p=e&&fxParams(e).find(x=>x.id===k.pid);if(!p||p.type!=='color')return null;let from=null;
-  const c=CONTROLS.color({p,label:KLABEL[g],get:()=>e.values[k.pid],begin:()=>{from=stateOf(L)},set:v=>{e.values[k.pid]=v;dirty=true;panelRefresh()},commit:()=>{if(!from)return;const f0=from;from=null;if(JSON.stringify(f0)===JSON.stringify(stateOf(L)))return;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),KLABEL[g]);tlRender(true)}});
-  c.el.addEventListener('pointerdown',ev=>ev.stopPropagation());c.update();tlLive.push(c.update);return c.el}
-
 // ---------- typing in the viewer ----------
 let txEd=null; // {L, a, b, fresh, moved, anchor0}: the text being typed in; a..b = the selection
 const txTa=el('textarea','txta');txTa.spellcheck=false;txTa.setAttribute('aria-label','Text');document.body.append(txTa);

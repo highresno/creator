@@ -38,32 +38,7 @@ function appearanceBody(){
   const out=document.createElement('output');out.textContent=String(appearStep);
   r.addEventListener('input',()=>{out.textContent=r.value;applyAppearance(+r.value)});
   wrap.append(r,ticks);row.append(lab,wrap,out);
-  const box=document.createElement('div');box.className='set-group';box.append(row,rowHeightRow());return box;
-}
-// TIMELINE ROW HEIGHT (Magnus 2026-12-22): 0 = today's height (default), 5 steps up, +20 % each (5 = double). Only clip/track rows grow,
-// value rows stay compact; the clip thumbnail grows with the row, icons and name keep their size. Zoom still grows rows on top (ry).
-const ROWH_KEY='create.proto.tlrowh',ROWH_MAX=5,ROWH_STEP=.2;
-let rowhStep=(()=>{try{const v=localStorage.getItem(ROWH_KEY);if(v!==null&&!isNaN(+v))return Math.max(0,Math.min(ROWH_MAX,Math.round(+v)))}catch(e){}return 0})();
-let rowhBase=0;
-function applyRowHeight(step){rowhStep=step;const h=document.getElementById('timelineHost');if(!h)return;
-  if(!rowhBase){h.style.removeProperty('--tl-row');rowhBase=parseFloat(getComputedStyle(h).getPropertyValue('--tl-row'))||24}
-  const k=1+ROWH_STEP*step;if(step)h.style.setProperty('--tl-row',rowhBase*k+'px');else h.style.removeProperty('--tl-row');h.style.setProperty('--tl-rowk',k);
-  try{localStorage.setItem(ROWH_KEY,String(step))}catch(e){}
-  if(typeof tlRender==='function')tlRender(true)}
-setTimeout(()=>applyRowHeight(rowhStep),0); // after the timeline exists
-let rowhHover=null; // hover + Backspace resets, also while the slider has focus (the app's key handler skips inputs)
-addEventListener('keydown',e=>{if(e.code==='Backspace'&&rowhHover&&settingsEl){e.preventDefault();e.stopPropagation();rowhHover()}},true);
-function rowHeightRow(){
-  const row=document.createElement('div');row.className='set-row';
-  const lab=document.createElement('label');lab.textContent='Timeline row height';lab.htmlFor='setRowH';
-  const wrap=document.createElement('div');wrap.className='set-slider';
-  const r=document.createElement('input');r.type='range';r.id='setRowH';r.min='0';r.max=String(ROWH_MAX);r.step='1';r.value=String(rowhStep);
-  const ticks=document.createElement('div');ticks.className='set-ticks';for(let i=0;i<=ROWH_MAX;i++){const t=document.createElement('i');if(i===0)t.className='def';ticks.append(t)}
-  const out=document.createElement('output');out.textContent=String(rowhStep);
-  const set=v=>{r.value=String(v);out.textContent=String(v);applyRowHeight(v)};
-  r.addEventListener('input',()=>set(+r.value));
-  const reset=()=>set(0);row.addEventListener('pointerenter',()=>{hoverReset=reset;rowhHover=reset});row.addEventListener('pointerleave',()=>{if(hoverReset===reset)hoverReset=null;rowhHover=null});
-  wrap.append(r,ticks);row.append(lab,wrap,out);return row;
+  const box=document.createElement('div');box.className='set-group';box.append(row);return box;
 }
 function settingsRender(){
   const nav=settingsEl.querySelector('.set-nav'),body=settingsEl.querySelector('.set-body');nav.textContent='';body.textContent='';

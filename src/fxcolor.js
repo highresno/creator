@@ -4,7 +4,7 @@
 // drag moves it, drag it off the graph removes it. Gradient Map = one ramp: click adds a stop, drag moves it, drag it off
 // removes it, double-click a stop picks its colour. The picked point/stop shows its numbers under the widget to type them.
 // Every plain number (Map Range, Mix) is a normal field: keyable and exposable in Nodes. Curve shapes and ramps are
-// exposable in Nodes too (the widget then sits in Properties), but not keyable yet.
+// too: one key holds the whole shape (fxcMix), and the widget sits in Properties when they are exposed.
 
 // ---------- shared maths ----------
 // monotone cubic through the points (Fritsch-Carlson): never overshoots, flat past the ends
@@ -24,6 +24,17 @@ function fxcRampAt(stops,interp,t){const s=[...stops].sort((a,b)=>a.p-b.p);if(!s
   let i=0;while(i<s.length-2&&t>s[i+1].p)i++;const a=fxcHex(s[i].c),b=fxcHex(s[i+1].c);let f=(t-s[i].p)/Math.max(1e-6,s[i+1].p-s[i].p);
   if(interp==='constant')f=0;else if(interp==='smooth')f=f*f*(3-2*f);return a.map((v,k)=>v+(b[k]-v)*f)}
 const fxcCss=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+// between two keys: numbers, colours, curves and ramps. With as many points in both, point goes to point; else the shapes are mixed
+function fxcMix(a,b,t){if(typeof a==='number')return a+(b-a)*t;if(typeof a==='string')return a[0]==='@'?a:txaMix(a,b,t); // '@…' names a drawing (paint.js): held until the next key
+  if(!a||!b||typeof a!=='object')return a;if(a.p)return vpMix(a,b,t);
+  if(a.stops){const A=a.stops,B=b.stops;if(A.length===B.length)return {...a,stops:A.map((s,i)=>({...s,p:s.p+(B[i].p-s.p)*t,c:txaMix(s.c,B[i].c,t)}))};
+    const at=[...new Set([...A,...B].map(s=>s.p))].sort((x,y)=>x-y),hex=(S,p)=>fxcRampAt(S,'linear',p);
+    return {...a,stops:at.map(p=>{const x=hex(A,p),y=hex(B,p);return {p,c:fxcToHex(x.map((v,i)=>v+(y[i]-v)*t))}})}}
+  const o={...a};for(const ch in a){const A=a[ch],B=b[ch];if(!Array.isArray(A)||!Array.isArray(B))continue;
+    if(A.length===B.length)o[ch]=A.map((p,i)=>[p[0]+(B[i][0]-p[0])*t,p[1]+(B[i][1]-p[1])*t]);
+    else{const f=fxcSpline(A),g=fxcSpline(B);o[ch]=[...new Set([...A,...B].map(p=>p[0]))].sort((x,y)=>x-y).map(x=>[x,f(x)+(g(x)-f(x))*t])}}
+  return o}
 
 // ---------- GPU: one float lookup table per distinct curve / ramp (1024 entries, read with texelFetch + mix) ----------
 const FXC_N=1024,fxcLuts=new Map();
@@ -121,7 +132,8 @@ for(const [id,definition] of Object.entries(colorEffects))registerEffect(id,defi
 
 // ---------- widgets: a control type each, so they work in Properties AND inside a node ----------
 const fxcUi=new Map(); // which channel / point / stop is picked, per effect value (survives panel rebuilds)
-const fxcUiOf=ctx=>{const k=(ctx.inst?ctx.inst.uid:ctx.label)+'.'+ctx.p.id;if(!fxcUi.has(k))fxcUi.set(k,{ch:'master',sel:-1});return fxcUi.get(k)};
+const fxcUiOf=ctx=>{const o=ctx.inst||ctx.n,k=(o?o.uid:ctx.label)+'.'+ctx.p.id;if(!fxcUi.has(k))fxcUi.set(k,{ch:'master',sel:-1});return fxcUi.get(k)};
+const fxcInterp=ctx=>(ctx.inst||ctx.n)?.values.ramp_interp||'linear';
 const fxcClone=v=>JSON.parse(JSON.stringify(v));
 // a drag that the right button (or Esc) cancels, like every other operation (Magnus)
 function fxcDrag(ev,move,end){ev.preventDefault();ev.stopPropagation();document.body.classList.add('scrubbing');
@@ -179,11 +191,10 @@ CONTROLS.curves=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxc');
         const off=n>2&&(x2<-.12||x2>1.12||y2<-.12||y2>1.12);ghost=off?i:-1;ctx.set(setPt(i,clamp(x2,lo,hi),clamp(y2,0,1)));draw()},
       ok=>{if(!ok){ghost=-1;ctx.set(v0);ctx.commit();draw();return}
         if(ghost>=0){const v=fxcClone(ctx.get());v[ui.ch].splice(ghost,1);ghost=-1;ui.sel=-1;ctx.set(v)}ctx.commit();draw()})});
-  cv2.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();const g=geo(),hit=parseFloat(fxcCss('--fx-hit'))||8,p=pts();
+  cv2.addEventListener('contextmenu',ev=>{const g=geo(),hit=parseFloat(fxcCss('--fx-hit'))||8,p=pts();
     const i=p.findIndex(q=>{const [a,b]=toPx(q[0],q[1],g);return Math.hypot(a-(ev.clientX-g.r.left),b-(ev.clientY-g.r.top))<=hit});
     const resetCh=()=>{const v=fxcClone(ctx.get());v[ui.ch]=FXC_CURVE_ID()[ui.ch];ui.sel=-1;ctx.change(v);draw()};
-    openMenu(ev.clientX,ev.clientY,[{label:'Delete point',disabled:i<0||p.length<=2,action:()=>{const v=fxcClone(ctx.get());v[ui.ch].splice(i,1);ui.sel=-1;ctx.change(v);draw()}},'sep',
-      {label:one?'Reset curve':'Reset channel',kbd:'Backspace',action:resetCh},...(one?[]:[{label:'Reset all',action:()=>{ui.sel=-1;ctx.change(FXC_CURVE_ID());draw()}}])])});
+    ctx.own=[{label:'Delete point',disabled:i<0||p.length<=2,action:()=>{const v=fxcClone(ctx.get());v[ui.ch].splice(i,1);ui.sel=-1;ctx.change(v);draw()}},...(one?[]:[{label:'Reset channel',action:resetCh}])]}); // the rest of the menu is the same as on every value (paramMenu)
   cv2.addEventListener('pointerenter',()=>{hoverReset=()=>{const v=fxcClone(ctx.get());v[ui.ch]=FXC_CURVE_ID()[ui.ch];ui.sel=-1;ctx.change(v);draw()}});
   new ResizeObserver(()=>draw()).observe(cv2);
   return {el:wrap,update:draw,wide:true}};
@@ -193,7 +204,7 @@ CONTROLS.ramp=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxramp');
   const sw=el('button','fxr-swatch');sw.setAttribute('aria-label','Stop colour');sw.dataset.tip='Stop colour';
   const fPos=fxcField('Pos',()=>{const s=ctx.get().stops[ui.sel];return s?Math.round(s.p*1000)/10:null},n=>{const v=fxcClone(ctx.get());v.stops[ui.sel].p=n/100;ctx.change(v)},100);
   row.append(fPos.el,sw);wrap.append(strip,stops,row);
-  const interp=()=>(ctx.inst&&ctx.inst.values.ramp_interp)||'linear';
+  const interp=()=>fxcInterp(ctx);
   function draw(){const v=ctx.get(),s=[...v.stops].sort((a,b)=>a.p-b.p),ip=interp();
     strip.style.background=ip==='linear'?`linear-gradient(90deg,${s.map(o=>o.c+' '+(o.p*100)+'%').join(',')})`:
       `linear-gradient(90deg,${Array.from({length:65},(_,i)=>fxcToHex(fxcRampAt(v.stops,ip,i/64))+' '+(i/64*100)+'%').join(',')})`;
@@ -217,11 +228,25 @@ CONTROLS.ramp=function(ctx){const ui=fxcUiOf(ctx),wrap=el('div','fxramp');
   stops.addEventListener('pointerdown',ev=>{const h=ev.target.closest('.fxr-stop');if(!h||ev.button!==0)return;const i=+h.dataset.i,now=performance.now();
     if(lastDown.i===i&&now-lastDown.t<350){ev.preventDefault();ev.stopPropagation();lastDown={i:-1,t:0};pickColor(i);return} // double-click a stop = its colour
     lastDown={i,t:now};ui.sel=i;ctx.begin();draw();startDrag(ev,i,fxcClone(ctx.get()))});
-  const menu=(ev,i)=>{ev.preventDefault();ev.stopPropagation();const v=ctx.get();
-    openMenu(ev.clientX,ev.clientY,[{label:'Delete stop',disabled:i<0||v.stops.length<=1,action:()=>{const w=fxcClone(v);w.stops.splice(i,1);ui.sel=-1;ctx.change(w);draw()}},
+  const menu=(ev,i)=>{const v=ctx.get();
+    ctx.own=[{label:'Delete stop',disabled:i<0||v.stops.length<=1,action:()=>{const w=fxcClone(v);w.stops.splice(i,1);ui.sel=-1;ctx.change(w);draw()}},
       {label:'Stop colour…',disabled:i<0,action:()=>{ui.sel=i;draw();pickColor(i)}},'sep',
       {label:'Flip',action:()=>{const w=fxcClone(v);w.stops.forEach(o=>o.p=1-o.p);ctx.change(w);draw()}},
       {label:'Distribute evenly',disabled:v.stops.length<3,action:()=>{const w=fxcClone(v),o=[...w.stops].sort((a,b)=>a.p-b.p);o.forEach((s,k)=>s.p=k/(o.length-1));ctx.change(w);draw()}},
-      {label:'Reset',kbd:'Backspace',action:()=>{ui.sel=-1;ctx.change(FXC_RAMP_ID());draw()}}])};
+      ]};
   strip.addEventListener('contextmenu',ev=>menu(ev,-1));stops.addEventListener('contextmenu',ev=>{const h=ev.target.closest('.fxr-stop');menu(ev,h?+h.dataset.i:-1)});
   return {el:wrap,update:draw,wide:true}};
+
+// a curve or a ramp where there is no room for it (a timeline row): a small picture of it; a click opens the real control under it
+let fxcBox=null;
+function fxcMini(ctx){const b=el('button','fxc-mini'),cv2=document.createElement('canvas');b.setAttribute('aria-label',ctx.label);b.append(cv2);let was='';
+  const update=()=>{b.classList.toggle('k',!!ctx.kg&&keyAt(sel,ctx.kg,T));const v=ctx.get(),ip=fxcInterp(ctx),k=JSON.stringify([v,ip]);if(k===was)return;was=k;const W=cv2.width=96,H=cv2.height=24,x=cv2.getContext('2d');
+    if(v.stops){for(let i=0;i<W;i++){x.fillStyle=fxcToHex(fxcRampAt(v.stops,ip,i/(W-1)));x.fillRect(i,0,1,H)}return}
+    for(const id of ctx.p.single?['master']:['b','g','r','master']){const f=fxcSpline(v[id]);x.strokeStyle=fxcCss('--fx-ch-'+(id==='master'?'m':id));x.lineWidth=2;x.beginPath();for(let i=0;i<W;i++)x.lineTo(i,2+(1-clamp(f(i/(W-1)),0,1))*(H-4));x.stroke()}};
+  b.addEventListener('click',ev=>{ev.stopPropagation();fxcBox?.close();const box=el('div','menu c-menu fxc-pop'),c=CONTROLS[ctx.p.type](ctx);box.append(c.el);document.body.append(box);tlLive.push(c.update);
+    const r=b.getBoundingClientRect(),h=box.offsetHeight;box.style.left=Math.max(8,Math.min(r.left,innerWidth-box.offsetWidth-8))+'px';box.style.top=Math.max(8,r.bottom+4+h>innerHeight-8?r.top-4-h:r.bottom+4)+'px';c.update();
+    c.el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paramMenu(e.clientX,e.clientY,ctx)});
+    const out=e=>{if(!box.contains(e.target)&&!e.target.closest('.menu,.c-picker'))me.close()},esc=e=>{if(e.key==='Escape'){e.stopPropagation();me.close()}},me=fxcBox={close(){box.remove();removeEventListener('pointerdown',out,true);removeEventListener('keydown',esc,true);if(fxcBox===me)fxcBox=null}};
+    setTimeout(()=>{addEventListener('pointerdown',out,true);addEventListener('keydown',esc,true)},0)});
+  b.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paramMenu(e.clientX,e.clientY,ctx)});
+  return {el:b,update}}

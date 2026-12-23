@@ -70,7 +70,7 @@ function ngDrawEffect(e,g,n,src,ev,rev,name,w,h,res,masked){
   }
   if(masked)values.amount=100;
   // after a Transform the picture is no longer the layer's rectangle: an edge is where the buffer ends
-  const rect=ngMoved(g,n)?[0,0,1,1]:FXR.rect,whole=draw=>{const was=FXR.rect;FXR.rect=rect;try{return draw()}finally{FXR.rect=was}};
+  const rect=FXR.past||ngMoved(g,n)?[0,0,1,1]:FXR.rect,whole=draw=>{const was=FXR.rect;FXR.rect=rect;try{return draw()}finally{FXR.rect=was}};
   const swept=pics.filter(x=>!x.own),own=pics.filter(x=>x.own),mine=own.length?Object.fromEntries(own.map(x=>[x.p.id,x.t])):null;
   return ngKept(name,[n.type,values,fxTimed(n.type,values)?T:0,rev(src),...pics.map(x=>[x.p.id,rev(x.t),FXR.rect])],k=>whole(()=>ngSweep(n.type,src,values,swept,w,h,k,res,0,mine)))}
 // a layer whose buffer turned out too small or too big for what the pictures in its graphs said: drawn once more

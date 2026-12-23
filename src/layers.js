@@ -17,7 +17,7 @@ const lyInv=m=>{const d=m[0]*m[3]-m[1]*m[2]||1e-12;return [m[3]/d,-m[1]/d,-m[2]/
 const lyApply=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
 // layer px (u,v) -> its parent's space (the comp when it has no parent)
 function lyLocal(L){const c=Math.cos(L.rot*D2R),s=Math.sin(L.rot*D2R),a=c*L.sx,b=s*L.sx,cc=-s*L.sy,d=c*L.sy;return [a,b,cc,d,L.px-(a*L.ax+cc*L.ay),L.py-(b*L.ax+d*L.ay)]}
-function lyByUid(u){return u?layers.find(o=>o.uid===u)||null:null}
+function lyByUid(u){return !u?null:String(u).startsWith('ng:')?ngById(u.slice(3))?ngKeyHolder(u.slice(3)):null:layers.find(o=>o.uid===u)||null} // ng: a graph, for values inside it (nodedrive.js)
 // the parent chain's matrix: the parent's layer px -> comp px (identity without a parent)
 function lyPM(L,depth=0){if(L&&L._pm)return L._pm();/* handles on a shape (vectortool.js) */const P=L&&L.parent&&depth<32?lyByUid(L.parent):null;if(!P||P===L)return LY_I;return lyMul(lyPM(P,depth+1),lyLocal(P))}
 const lyToWorld=(L,x,y)=>L&&L.parent?lyApply(lyPM(L),x,y):[x,y];   // parent space -> comp
@@ -81,12 +81,13 @@ function lySolidRow(L){const row=el('div','prow lysolid'),lab=el('span','plabel'
 // ---------- Adjustment layers: everything drawn so far goes through the layer's effects ----------
 // The effects see the comp's frame as one layer (their Edges, Crop, Gradient ... count from it, at any zoom), and the result
 // shows only inside the adjustment layer's own shape: its transform and its parents, always a sharp edge (Magnus 2026-12-23).
-FX_FS.ly_adjust=`uniform sampler2D u_a,u_t;uniform vec4 u_m,u_view,u_fx;uniform vec2 u_o,u_size,u_comp;uniform float u_h,u_op;uniform int u_own;
+FX_FS.ly_adjust=`uniform sampler2D u_a,u_t;uniform vec4 u_m,u_view,u_fx;uniform vec2 u_o,u_size,u_comp;uniform float u_h,u_op;uniform int u_own,u_hasm;uniform sampler2D u_msk;
   void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec2 s=gl_FragCoord.xy;if(u_h>0.)s.y=u_h-s.y; // screen px from the top
     vec2 p=(s-u_view.xy)/u_view.z,d=s-u_o,l=vec2(dot(u_m.xy,d),dot(u_m.zw,d)),e=min(l,u_size-l)/vec2(length(u_m.xy),length(u_m.zw)); // comp px; layer px; px to the edge
     bool inComp=all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,u_comp));
-    vec4 fx=texture(u_t,(p+u_fx.xy)/u_fx.zw);if(u_own==1)fx=texelFetch(u_t,i,0);
-    o=mix(texelFetch(u_a,i,0),fx,inComp?clamp(min(e.x,e.y)+.5,0.,1.)*u_op:0.);}`; // takes the place of what was below, see-through parts too
+    vec4 fx=texture(u_t,(p+u_fx.xy)/u_fx.zw);float k=u_op;if(u_hasm==1)k*=texture(u_msk,(p+u_fx.xy)/u_fx.zw).r; // its Mask effects (mask.js)
+    if(u_own==1)fx=texelFetch(u_t,i,0);
+    o=mix(texelFetch(u_a,i,0),fx,inComp?clamp(min(e.x,e.y)+.5,0.,1.)*k:0.);}`; // takes the place of what was below, see-through parts too
 let lyScr=null,lyAhead=null,lyAdjVer=0;const lyAdjOwn=new WeakMap(); // lyScr = the stand-in that is the comp's frame; lyAdjOwn = one per layer
 const lyAdjusts=L=>L.kind==='Adjustment'&&L.op>0&&inTime(L)&&(L.preview||L.effects).some(e=>e.enabled&&RENDERERS[e.effect]);
 const lyInView=(c,ox,oy)=>ox>=0&&oy>=0&&ox+comp.w*c.zoom<=W&&oy+comp.h*c.zoom<=H;
@@ -117,8 +118,8 @@ function lyAdjust(L,c,ox,oy){
     gl.uniform2f(LP.u.size,P.w,P.h);gl.uniform2f(LP.u.pos,0,0);gl.uniform2f(LP.u.anc,0,0);gl.uniform2f(LP.u.scl,1,1);gl.uniform2f(LP.u.rot,1,0);
     gl.uniform2f(LP.u.pad,0,0);gl.uniform1f(LP.u.ezoom,0);gl.uniform1f(LP.u.grid,0);gl.uniform3f(LP.u.pm0,1,0,0);gl.uniform3f(LP.u.pm1,0,1,0);
     layerQuad(L.blend);t=lyCopy('adj_t',0,0,W,H)}
-  gl.disable(gl.BLEND);fxTriBind();
-  pass('ly_adjust',SCENE,{u_a:a.tex,u_t:t.tex,u_m:[vy/D,-vx/D,-uy/D,ux/D],u_o:o,u_size:[L.w,L.h],u_comp:[comp.w,comp.h],u_view:[ox,oy,z,0],u_fx:[...P.fxGrow,fw,fh],u_h:ncFB?0:H,u_op:L.op,u_own:{i:own?1:0}});
+  gl.disable(gl.BLEND);fxTriBind();const mk=mskAdjust(L,P);
+  pass('ly_adjust',SCENE,{u_a:a.tex,u_t:t.tex,u_m:[vy/D,-vx/D,-uy/D,ux/D],u_o:o,u_size:[L.w,L.h],u_comp:[comp.w,comp.h],u_view:[ox,oy,z,0],u_fx:[...P.fxGrow,fw,fh],u_h:ncFB?0:H,u_op:L.op,u_own:{i:own?1:0},u_hasm:{i:mk?1:0},...(mk?{u_msk:mk.tex}:{})});
   lp()}
 // per layer in the draw loop: the parent matrix (identity without a parent)
 function lyUniforms(L){const m=lyReady?lyPM(L):[1,0,0,1,0,0];gl.uniform3f(LP.u.pm0,m[0],m[2],m[4]);gl.uniform3f(LP.u.pm1,m[1],m[3],m[5])}
@@ -169,36 +170,40 @@ function lyWhip(e,list){const ln=document.createElementNS('http://www.w3.org/200
 const DRV_ID={anchor_x:'ax',anchor_y:'ay',position_x:'px',position_y:'py',scale_x:'sx',scale_y:'sy',rotation:'rot',rotation_turns:'rot',rotation_deg:'rot',opacity:'op',volume:'vol'};
 const DRV_PCT={sx:1,sy:1,op:1};
 const drvSame=(a,b)=>!!a&&!!b&&a.u===b.u&&a.k===b.k;
-function drvAddrOf(ctx,L){if(!L||L===comp||!ctx||!ctx.p||ctx.p.type!=='number')return null;
+function drvAddrOf(ctx,L){if(ctx?.ng)return ctx.p.type==='number'?ctx.ng:null;if(!L||L===comp||!ctx||!ctx.p||ctx.p.type!=='number')return null;
   if(ctx.inst)return {u:L.uid,k:'fx.'+ctx.inst.uid+'.'+ctx.p.id};const k=DRV_ID[ctx.p.id];return k?{u:L.uid,k}:null}
-function drvFx(L,k){const f=fxKG(k);return f&&L.effects?{e:L.effects.find(x=>x.uid===f.uid),pid:f.pid}:null}
+function drvFx(L,k){const f=fxKG(k);if(f&&L.ng)return {e:ngInst(L,f.uid),pid:f.pid};return f&&L.effects?{e:L.effects.find(x=>x.uid===f.uid),pid:f.pid}:null}
 function drvGet(a){const L=lyByUid(a.u);if(!L)return undefined;
+  if(L.ng)return ngDrvGet(L,a.k);
   if(a.k.startsWith('fx.')){const f=drvFx(L,a.k);if(!f||!f.e)return undefined;const v=f.e.values[f.pid];if(v!==undefined)return v;
     const p=typeof fxParams==='function'?fxParams(f.e).find(x=>x.id===f.pid):null;return p&&p.ngIn&&typeof fxVal==='function'?fxVal(f.e,f.pid):undefined}
   const v=a.k==='vol'?(L.vol||0):L[a.k];return DRV_PCT[a.k]?v*100:v}
 function drvSet(L,k,v){if(typeof v!=='number'||!isFinite(v))return;
+  if(L.ng){ngDrvSet(L,k,v);return}
   if(k.startsWith('fx.')){const f=drvFx(L,k);if(f&&f.e)f.e.values[f.pid]=v;return}
   if(k==='ax'||k==='ay'){setAnchorKeep(L,k==='ax'?v:L.ax,k==='ay'?v:L.ay);return}
   L[k]=DRV_PCT[k]?v/100:v}
 const drvOf=a=>{const L=a&&lyByUid(a.u),d=L&&L.drv&&L.drv[a.k];return d&&lyByUid(d.u)?d:null}; // a deleted master frees the field (undo brings it back)
-const drvIsMaster=a=>!!a&&layers.some(L=>L.drv&&Object.values(L.drv).some(m=>drvSame(m,a)));
+const drvIsMaster=a=>!!a&&drvHolders().some(L=>L.drv&&Object.values(L.drv).some(m=>drvSame(m,a)));
 // every frame and every panel refresh: driven values follow their master
-function drvApply(){if(!lyReady)return;for(const L of layers){if(!L.drv)continue;for(const k in L.drv){const v=drvGet(L.drv[k]);if(v!==undefined)drvSet(L,k,v)}}}
+function drvApply(){if(!lyReady)return;for(const L of drvHolders()){if(!L.drv)continue;for(const k in L.drv){const v=drvGet(L.drv[k]);if(v!==undefined)drvSet(L,k,v)}}}
 // the driver part of an undo step: keys + drivers of each touched layer
 const drvState=L=>({drv:L.drv?JSON.parse(JSON.stringify(L.drv)):null,kj:L.keys?JSON.stringify(L.keys):''});
 // Paste as driver (Magnus): the target follows the master 1:1. Its own keys of that value go (no hidden state);
 // fields that followed the target now follow the real master (no chains).
 function drvPaste(t,m){if(!t||!m||drvSame(t,m))return;const T0=lyByUid(t.u);if(!T0)return;
   const touched=new Map(),note=L=>{if(!touched.has(L))touched.set(L,drvState(L))};note(T0);
-  if(T0.keys){if(t.k.startsWith('fx.')){delete T0.keys[t.k]}
+  if(T0.keys){if(t.k.startsWith('fx.')){delete T0.keys[T0.ng?t.k.slice(3):t.k]}
     else for(const g in T0.keys){if(!(KGROUPS[g]||[]).includes(t.k))continue;for(const kf of T0.keys[g])delete kf.v[t.k];if(T0.keys[g].every(kf=>!Object.keys(kf.v).length))delete T0.keys[g]}
-    if(!Object.keys(T0.keys).length)T0.keys=null}
-  for(const L of layers)if(L.drv)for(const k in L.drv)if(drvSame(L.drv[k],t)){note(L);L.drv[k]={u:m.u,k:m.k}}
-  T0.drv=T0.drv||{};T0.drv[t.k]={u:m.u,k:m.k};
+    if(T0.keys&&!Object.keys(T0.keys).length)T0.keys=null}
+  for(const L of drvHolders())if(L.drv)for(const k in L.drv)if(drvSame(L.drv[k],t)){note(L);L.drv[k]={u:m.u,k:m.k}}
+  T0.drv={...T0.drv,[t.k]:{u:m.u,k:m.k}};
   pushMulti([...touched].map(([L,from])=>({L,from,to:drvState(L)})),'paste as driver');drvApply();afterLayerEdit()}
-function drvRemove(t){const L=lyByUid(t.u);if(!L||!L.drv||!L.drv[t.k])return;const from=drvState(L);delete L.drv[t.k];if(!Object.keys(L.drv).length)L.drv=null;
+function drvRemove(t){const L=lyByUid(t.u);if(!L||!L.drv||!L.drv[t.k])return;const from=drvState(L);delete L.drv[t.k];if(L.drv&&!Object.keys(L.drv).length)L.drv=null;
   pushMulti([{L,from,to:drvState(L)}],'remove driver');afterLayerEdit()} // the value stays where it is on this frame
-function drvSelectDriven(m){const ls=layers.filter(L=>L.drv&&Object.values(L.drv).some(x=>drvSame(x,m)));if(!ls.length)return;selList(ls);afterLayerEdit()}
+function drvSelectDriven(m){const ls=layers.filter(L=>L.drv&&Object.values(L.drv).some(x=>drvSame(x,m)));
+  {const g=ngTarget()?.g,ns=g?g.nodes.filter(n=>n.drv&&Object.values(n.drv).some(x=>drvSame(x,m))):[];if(ns.length){ngSel=new Set(ns.map(n=>n.id));ngDraw(true)}}
+  if(!ls.length)return;selList(ls);afterLayerEdit()}
 // a field: knows its address, refuses edits while driven, shows purple (driven) or a dot (master)
 function drvWire(ctx,L,elx){const a=drvAddrOf(ctx,L);ctx.addr=a;if(!a)return;
   for(const k of ['begin','set','change','commit','reset']){const f=ctx[k];if(typeof f==='function')ctx[k]=(...x)=>{if(drvOf(a))return;return f(...x)}}
@@ -226,9 +231,9 @@ COMMANDS.push(
   {id:'layer.new_solid',name:'New solid',aliases:['solid','colour','color','new','add','background','fill'],panels:['timeline','viewer'],run:()=>lyNew('Solid')},
   {id:'layer.parent',name:'Set parent…',aliases:['parent','link','child','attach','follow'],panels:['timeline','viewer','properties'],run:()=>{const ls=[...selSet];if(ls.length)lyParentDrop(ls,ptrCss.x,ptrCss.y)}},
   {id:'layer.clear_parent',name:'Clear parent',aliases:['parent','unlink','detach','unparent'],panels:['timeline','viewer','properties'],run:()=>lyParentTo([...selSet],null)},
-  {id:'value.copy_value',name:'Copy value',aliases:['copy','value','driver','master'],panels:['properties','timeline'],run:()=>{if(drvHover){drvCopy(drvHover);toast('Copied '+drvLabel(drvHover.addr))}}},
-  {id:'value.paste_driver',name:'Paste as driver',aliases:['driver','link','paste','follow','copy driver'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr&&drvClip)drvPaste(drvHover.addr,drvClip.a)}},
-  {id:'value.remove_driver',name:'Remove driver',aliases:['driver','unlink','remove'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvRemove(drvHover.addr)}},
-  {id:'value.select_driven',name:'Select driven',aliases:['driver','driven','select','followers'],panels:['properties','timeline'],run:()=>{if(drvHover&&drvHover.addr)drvSelectDriven(drvOf(drvHover.addr)||drvHover.addr)}});
+  {id:'value.copy_value',name:'Copy value',aliases:['copy','value','driver','master'],panels:['properties','timeline','nodes'],run:()=>{if(drvHover){drvCopy(drvHover);toast('Copied '+drvLabel(drvHover.addr))}}},
+  {id:'value.paste_driver',name:'Paste as driver',aliases:['driver','link','paste','follow','copy driver'],panels:['properties','timeline','nodes'],run:()=>{if(drvHover&&drvHover.addr&&drvClip)drvPaste(drvHover.addr,drvClip.a)}},
+  {id:'value.remove_driver',name:'Remove driver',aliases:['driver','unlink','remove'],panels:['properties','timeline','nodes'],run:()=>{if(drvHover&&drvHover.addr)drvRemove(drvHover.addr)}},
+  {id:'value.select_driven',name:'Select driven',aliases:['driver','driven','select','followers'],panels:['properties','timeline','nodes'],run:()=>{if(drvHover&&drvHover.addr)drvSelectDriven(drvOf(drvHover.addr)||drvHover.addr)}});
 const LY_NEW_ITEMS=()=>['layer.new_adjustment','layer.new_empty','layer.new_solid','layer.new_vector','text.new'].map(cmd=>({cmd}));
 lyReady=true;

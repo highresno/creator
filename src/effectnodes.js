@@ -25,7 +25,7 @@ var nodeParams=n=>{const t=n.group?ngSpec(n):NODE_TYPES[n.type];return t&&t.para
 // a link is a string: 'n3' (node n3's output) or 'n5:i2' (socket i2 of node n5, an Inputs node)
 var ngRef=r=>{const i=String(r).indexOf(':');return i<0?[r,'out']:[r.slice(0,i),r.slice(i+1)]};
 var ngRefNode=(g,r)=>r?ngNode(g,ngRef(r)[0]):null;
-function ngNewNode(g,type,x,y){const n={id:'n'+(g.nN=(g.nN||0)+1),type,x:ngOrigin(type,x),y:ngOrigin(type,y),values:{},inp:{},vin:{}};for(const p of nodeParams(n))n.values[p.id]=p.default;g.nodes.push(n);return n}
+function ngNewNode(g,type,x,y){const n={id:'n'+(g.nN=(g.nN||0)+1),type,x:ngOrigin(type,x),y:ngOrigin(type,y),values:{},inp:{},vin:{}};for(const p of nodeParams(n))n.values[p.id]=structuredClone(p.default);g.nodes.push(n);return n}
 // default name = lowest free number (Magnus: deleted numbers come back)
 function ngFreeName(base){let n=1;while(NG.some(x=>x.name===base+' '+n))n++;return base+' '+n}
 function ngNew(name){const g={id:'g'+(++ngN),name:name||ngFreeName('Nodes'),nodes:[],inputs:[],nN:0,iN:0};
@@ -34,7 +34,7 @@ function ngNew(name){const g={id:'g'+(++ngN),name:name||ngFreeName('Nodes'),node
 function ngLib(label,add,drop){const put=(a,d)=>{if(d&&NG.includes(d.g))NG.splice(NG.indexOf(d.g),1);if(a&&!NG.includes(a.g)){NG.splice(Math.min(a.i,NG.length),0,a.g);if(!ngCur&&!a.g.outputs)ngCur=a.g.id}ngHeadSig='';dirty=true;ngDraw(true);panelBuild();tlRender(true)};
   const A=add&&{g:add,i:NG.length},D=drop&&{g:drop,i:NG.indexOf(drop)};if(A)NG.push(add);else NG.splice(D.i,1);
   AppHistory.push({label,run:k=>k==='from'?put(D,A):put(A,D)});return add}
-function ngClone(g){const c=JSON.parse(JSON.stringify(g));delete c.name0;c.id='g'+(++ngN);let n=2,base=g.name.replace(/ \d+$/,'');while(NG.some(x=>x.name===base+' '+n))n++;c.name=base+' '+n;return ngLib('duplicate Nodes',c)}
+function ngClone(g){const c=JSON.parse(JSON.stringify(g));delete c.name0;c.id='g'+(++ngN);let n=2,base=g.name.replace(/ \d+$/,'');while(NG.some(x=>x.name===base+' '+n))n++;c.name=base+' '+n;ngAddrMove(c.nodes,g.id,c.id);return ngLib('duplicate Nodes',c)}
 // older graphs: exposed = [{nid,pid,name}] (one value each) -> inputs on an Inputs node. The layer's value keeps its id.
 function ngMigrate(g){for(const n of g.nodes){n.inp=n.inp||{};n.vin=n.vin||{}}g.iN=g.iN||0;if(g.inputs)return ngMergeInputs(g);g.inputs=[]; // an 'inputs' node below becomes an Inputs node there
   const xs=(g.exposed||[]).filter(x=>ngNode(g,x.nid));delete g.exposed;if(!xs.length)return ngMergeInputs(g);
@@ -65,8 +65,8 @@ function ngInpParam(inp){const p={...ngInpP(inp),type:inp.type,id:inp.pid,ngIn:i
 function ngExposedParams(e){const g=ngOf(e);return g?g.inputs.map(ngInpParam):[]}
 var ngInVal=(e,inp)=>e&&e.values[inp.pid]!==undefined?e.values[inp.pid]:inp.def;
 // the params of ANY effect instance (Nodes adds its inputs): used by the timeline rows and keys
-function fxParams(e){if(e.effect==='text')return txTextParams(e);if(e.effect==='text_animator')return txaParams(e);if(e.effect==='vshape')return vcParams(e); // values that come and go (text.js, textanim.js)
-  return e.effect==='effect_nodes'?[...ngExposedParams(e),...SHELL_PARAMS]:paramsOf(e.effect)}
+function fxParams(e){if(e.n)return nodeParams(e.n);if(e.effect==='text')return txTextParams(e);if(e.effect==='text_animator')return txaParams(e);if(e.effect==='vshape')return vcParams(e); // values that come and go (text.js, textanim.js)
+  const ps=e.effect==='effect_nodes'?[...ngExposedParams(e),...SHELL_PARAMS,...(mskReady?MASK_PARAMS:[])]:paramsOf(e.effect);return mskReady?mskParams(e,ps):ps}
 // what a link carries, as a number, on/off or colour: an input, a node's result, whatever a reroute passes on, or (a picture)
 // the average of what is visible in it, as [r, g, b]
 function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
@@ -80,7 +80,7 @@ function ngValOf(e,g,r,d=0){const n=ngRefNode(g,r);if(!n||d>64)return undefined;
   if(ngIsIo(n)){const inp=ngInput(g,ngRef(r)[1]);return inp?ngFlow(ngInVal(e,inp),ngInpP(inp)):undefined}
   if(n.type==='reroute')return n.inp.in?ngValOf(e,g,n.inp.in,d+1):undefined;
   const pic=k=>ngConv(n.inp[k]?ngValOf(e,g,n.inp[k],d+1)??0:0,{type:'number'}); // the average of an image input (Average)
-  return NODE_TYPES[n.type]?.value?.(p=>ngVal(e,n,p,g,d+1),ngRef(r)[1],pic,p=>n.vin[p]?ngValOf(e,g,n.vin[p],d+1):n.values[p])}
+  return NODE_TYPES[n.type]?.value?.(p=>ngVal(e,n,p,g,d+1),ngRef(r)[1],pic,p=>n.vin[p]?ngValOf(e,g,n.vin[p],d+1):ngVal(e,n,p,g))}
 // Every value turns into every other through one number (Magnus, the whole rule is in nodevalues.js): 1 = 100 % = white = on.
 // ngFlow = a value as it leaves its field (a dropdown is its index, 100 % is 1), ngConv = what arrives, as value p reads it.
 var ngScale=p=>p.unit==='%'?100:1;
@@ -101,7 +101,8 @@ function ngConv(v,p){
   if(p.type==='enum')return p.options[Math.min(p.options.length-1,Math.max(0,Math.round(x)))];
   const y=ngScale(p)===1?x:+(x*ngScale(p)).toFixed(6);
   return p.free?y:Math.min(p.hardMax??Infinity,Math.max(p.min??-Infinity,y))}
-function ngVal(e,n,pid,g,d=0){const r=n&&n.vin&&n.vin[pid];if(r){const v=ngValOf(e,g||ngOf(e)||ngGraphOfNode(n),r,d);if(v!==undefined){const p=nodeParams(n).find(q=>q.id===pid),c=p?ngConv(v,p):v;if(c!==undefined)return c}}return n.values[pid]}
+function ngVal(e,n,pid,g,d=0){const r=n&&n.vin&&n.vin[pid];if(r){const v=ngValOf(e,g||ngOf(e)||ngGraphOfNode(n),r,d);if(v!==undefined){const p=nodeParams(n).find(q=>q.id===pid),c=p?ngConv(v,p):v;if(c!==undefined)return c}}
+  if(!ngNoEx&&n?.exp?.[pid]){const v=ngExVal(e,n,pid,g);if(v!==undefined)return v}return n.values[pid]}
 var ngGraphOfNode=n=>NG.find(g=>g.nodes.includes(n));
 // ---------- render: walk the graph from Output; every node renders into its own target and KEEPS it ----------
 // A node is drawn again only when its values or a picture going into it changed. Targets are per layer (a graph can be shared)
@@ -116,7 +117,7 @@ function ngTrim(){const kept=Object.keys(RT).filter(k=>k.startsWith('ng_'));let 
   ngTick++}
 function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.values,amount=g?.view?1:(v.amount??100)/100;if(!g||amount<=0)return inT;const was=ngNow;
   const outN=g.nodes.find(n=>n.type==='out');if(!outN)return inT;const {ev,rev}=ngWalk(e,g,inT,w,h,res,FXR.tag||'',FXR.root);
-  let r;try{FXR.layer=FXR.rect;ngNow={e,g,ev,rev,tag:FXR.tag};r=(g.view&&ev(g.view))||ev(outN.id)}finally{ngNow=was}if(!r||r===inT)return inT;
+  let r;const at=FXR.rect;try{FXR.rect=FXR.layer;ngNow={e,g,ev,rev,tag:FXR.tag};r=(g.view&&ev(g.view))||ev(outN.id)}finally{ngNow=was;FXR.rect=at}if(!r||r===inT)return inT;
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:g.view?0:BLEND_INDEX[v.blend]||0}});return out}
 // draws the picture of any link in graph g of effect e: ev(link). inT = the picture going into the effect, root = what that
 // depends on, tag = another moment in time (nodemedia.js), so its pictures are kept apart
@@ -150,7 +151,8 @@ function ngKey(effect){
   // Editing the layout of the graph does not change its pixels.
   const nodes=graph.nodes.map(({x,y,compact,onlyInput,fold,tidy,closed,keys,...data})=>data);
   const solo=[...kmNgSolo];
-  return [nodes,graph.inputs,ngLayerSig(effect,graph),solo,graph.view,graph.nodes.some(n=>n.type==='scene_time'||fxTimed(n.type,Object.keys(n.vin).length?null:n.values))?T:0,graph.nodes.some(ngTimedNode)?[T,ngMedVer,!!playing]:0];
+  const ex=graph.nodes.filter(n=>n.exp).map(n=>Object.keys(n.exp).map(p=>ngVal(effect,n,p,graph)));
+  return [nodes,ex,graph.inputs,ngLayerSig(effect,graph),solo,graph.view,graph.nodes.some(n=>n.type==='scene_time'||fxTimed(n.type,Object.keys(n.vin).length?null:n.values))?T:0,graph.nodes.some(ngTimedNode)?[T,ngMedVer,!!playing]:0];
 }
 // Only root graphs can be assigned to a clip. A project with just nested
 // groups still needs its first root. Later effects wait for an explicit choice.
@@ -250,7 +252,7 @@ function ngBody(e,body){body.append(ngPicker(e));
       change:v=>pChange(label,()=>{e.values[p.id]=v}),
       reset:()=>pChange('reset '+label,()=>{e.values[p.id]=structuredClone(inp.def)})};
     if(only)return ctx;
-    const kg=p.type==='number'?'fx.'+e.uid+'.'+p.id:null;if(kg)fxKReg(kg,label);
+    const kg=canKey(p)?'fx.'+e.uid+'.'+p.id:null;if(kg)fxKReg(kg,label);
     const r=makeRow(label,inp.tip||'',[ctx],{editKey:e.uid+'.'+p.id,kg});if(e.values[p.id]!==undefined&&JSON.stringify(e.values[p.id])!==JSON.stringify(inp.def))r.classList.add('own');if(p.type==='number'&&(ctx.get()<p.min||ctx.get()>p.hardMax)){
       r.classList.add('ng-range-warning');r.title='Outside the new range. Edit or reset to bring it into range.';
     }

@@ -1,5 +1,5 @@
 // Several selected: renaming one renames them all, # = a number, Backspace resets each to its own original, one undo step (src/rename.js).
-// node wseveral.js [timeline|markers|props|media|nodes]   no argument = all, one after the other
+// node wseveral.js [timeline|markers|props|shapes|media|nodes]   no argument = all, one after the other
 const run=require('./_rename.js');
 const tools=({pg,sl,ok})=>{const E=c=>pg.evaluate(c=>__ng.ev(c),c),press=async(k,ms=400)=>{await pg.keyboard.press(k);await sl(ms)};
   const type=async t=>{const n=await pg.locator('.c-rename').count();if(n!==1)return ok('field opens for '+t,false,n);await pg.keyboard.type(t);await press('Enter')};
@@ -48,6 +48,15 @@ props:async c=>{const {pg,add,sl,ok}=c,{E,press,type,dbl,over,is}=tools(c);await
   const names=()=>E(`layers[0].effects.slice(-3).map(e=>InlineName.fxName?0:e.name||null)`),ids=await E('layers[0].effects.slice(-3).map(e=>e.uid)'),n=i=>pg.locator(`#props [data-rn="fx:${ids[i]}"]`).first();
   await dbl(n(0));await type('Look #');await is('effects',names,['Look 1','Look 2','Look 3']);await over(n(1));await press('Backspace');const t=await Promise.all([0,1,2].map(i=>n(i).textContent()));ok('Backspace = each type name',new Set(t).size===3&&!t.some(x=>/Look/.test(x)),t);
   await press('Control+z');await is('one undo',names,['Look 1','Look 2','Look 3'])},
+shapes:async c=>{const {pg,ok,sl}=c,{E,press,type,dbl,over,is,row}=tools(c);const S=x=>`vcAddShape(sel,'rect',()=>({sh_x:${x},sh_y:300,sh_w:100,sh_h:100}));`;
+  await E(`(()=>{compNew();lyNew('Vector');${S(200)}${S(400)}${S(600)}vcPick(sel,vcShapes(sel).map(e=>e.uid))})()`);await sl(500);const names=()=>E('vcShapes(layers[0]).map(e=>e.name)'),was=await names(),ids=await E('vcShapes(layers[0]).map(e=>e.uid)'),n=i=>pg.locator(`#props [data-rn="fx:${ids[i]}"]`).first();
+  await dbl(n(1));await type('Box #');await is('shapes of a Vector layer',names,['Box 1','Box 2','Box 3']);await press('Control+z');await is('one undo',names,was);
+  await n(0).click({button:'right'});await sl(250);await row('Rename…').click();await sl(300);await type('Bar');await is('menu Rename',names,['Bar','Bar','Bar']);
+  // shapes of a mask: another list, the same rule
+  await E(`(()=>{lyNew('Solid');ViewTools.set('rect')})()`);await sl(200);const v=await pg.locator('#viewerHost').boundingBox();
+  for(const x of [.4,.55]){await pg.mouse.move(v.x+v.width*x,v.y+v.height*.45);await pg.mouse.down();await pg.mouse.move(v.x+v.width*(x+.05),v.y+v.height*.55,{steps:4});await pg.mouse.up();await sl(300)}
+  await E('P.selected=sel.effects[0].uid;sel.pick=[P.selected];panelBuild();vcPick(mskActive(),vcShapes(mskActive()).map(e=>e.uid))');await sl(400);const m=pg.locator('#props [data-rn^="mskshape:"]');ok('two mask shapes',await m.count()===2,await m.count());
+  await dbl(m.nth(0));await type('Cut #');await is('mask shapes',()=>m.allTextContents(),['Cut 1','Cut 2'])},
 media:async c=>{const {pg,add,sl,ok}=c,{E,press,type,dbl,over,is,row,cmd}=tools(c);await add(pg,'Overlay');await pg.evaluate(()=>CreateShowEditor('media'));await sl(900);
   const lay=()=>E('layers[0].name'),l0=await lay(),all=()=>pg.evaluate(()=>CreateMedia.list().map(m=>m.name)),was=await all(),it=pg.locator('#mediaHost #content [data-rn^="media:"]');
   const rows=pg.locator('#mediaHost #content [data-id]');const click=async(l,m)=>{const b=await l.boundingBox();if(m)await pg.keyboard.down(m);await pg.mouse.click(b.x+b.width/2,b.y+b.height/2);if(m)await pg.keyboard.up(m);await sl(450)};

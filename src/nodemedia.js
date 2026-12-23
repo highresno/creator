@@ -80,10 +80,10 @@ function ngInputAt(e,w,h,res,tag){const L=FXR.host,at=`ng_${ngHostKey(L)}_${e.ui
   else if(L.video){S=ngPlayer(at,{kind:'video',url:L.video.currentSrc||L.video.src});ngPlayerAt(S,sourceTime(L,T+.5,comp.fps||25))}
   if(!S.tex)S=L; // not ready yet: the picture now
   let cur=ngKept(at+'src',[S===L?0:1,S.srcVer,cpKey(L),w,h,FXR.layer],k=>{const d=target(k,w,h);pass('decode',d,{u_t:S.tex,...cpUni(ncIs(L)?S:L),u_rect:FXR.layer});return d});
-  const list=FXR.list||[],was=[FXR.tag,FXR.root,FXR.rect];
-  try{for(const [i,x] of list.slice(0,Math.max(0,list.indexOf(e))).entries()){FXR.tag=tag;FXR.root='@'+cur.rev;FXR.rect=FXR.layer;
+  const list=FXR.list||[],was=[FXR.tag,FXR.root,FXR.rect,FXR.past];
+  try{FXR.rect=FXR.layer;FXR.past=false;for(const [i,x] of list.slice(0,Math.max(0,list.indexOf(e))).entries()){FXR.tag=tag;FXR.root='@'+cur.rev;
     const from=cur;cur=ngKept(at+'fx'+i,[x.effect,x.values,from.rev,x.effect==='effect_nodes'?ngKey(x):fxTimed(x.effect,x.values)?T:0],k=>RENDERERS[x.effect](from,x,w,h,k,res))}}
-  finally{[FXR.tag,FXR.root,FXR.rect]=was}
+  finally{[FXR.tag,FXR.root,FXR.rect,FXR.past]=was}
   return cur}
 function ngOffset(e,n,off,w,h,res,tag){return ngAtFrame(FXR.host,T+off,()=>{const t=tag+n.id+'~',wasTag=FXR.tag,wasNow=ngNow;
   const g=ngExpanded(ngOf(e),true),inT=ngInputAt(e,w,h,res,t),W=ngWalk(e,g,inT,w,h,res,t,'@'+inT.rev),ref=ngNode(g,n.id)?.inp.in;

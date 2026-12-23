@@ -8,8 +8,8 @@
 //   obj(id) -> the object that carries the name; its first name is kept there as name0 (saved with the project)
 //   orig(id) -> the original when it is known without that (an effect's type, T1); undefined = use name0. reset(id, name) = more than set()
 // Several selected (Magnus 2026-12-23): renaming one of them renames them all, one undo step. # in the name = a number: "Sky #" = Sky 1, Sky 2 …
-//   picked() -> {keys, back}: the names ('type:id') selected now, in the order they are numbered, and back() = select them again
-//   (the first press of a double-click leaves only one selected). Leave it out where only one can be selected.
+//   picked(id) -> {keys, back}: the names ('type:id') selected now, in the order they are numbered, and back() = select them again
+//   (the first press of a double-click leaves only one selected). Leave it out where only one can be selected. id = the name asked about (not given by the command).
 // A field never opens outside the name's own panel (Magnus 2026-12-23): a name that is out of sight is brought into view first
 //   (show(id) where the panel does its own scrolling, else the lists around it are scrolled). An empty name still needs its element, where it would stand.
 // The field lies on top of the text (never inside the row), so a panel may rebuild under it without losing what is typed.
@@ -53,18 +53,18 @@ window.InlineName=(()=>{
     // as wide as the text, never narrower than the name it covers, never past its panel
     return ()=>{const want=Math.max(w+2*PADX+4,c.measureText(inp.value).width*1.03+2*PADX+16,72);inp.style.width=Math.max(56,Math.min(want,edge-x+PADX-3))+'px'}}
   // the selected names of a kind that can be changed now, when there are several
-  function several(type){const p=kinds[type]?.picked?.();if(!p)return null;const keys=p.keys.filter(k=>can(...split(k)));return keys.length>1?{keys,back:p.back}:null}
-  const heldBy=(type,id)=>{const p=several(type);return p&&p.keys.includes(type+':'+id)?p:null}; // a name that is not selected stands alone
+  function several(type,id){const p=kinds[type]?.picked?.(id);if(!p)return null;const keys=p.keys.filter(k=>can(...split(k)));return keys.length>1?{keys,back:p.back}:null}
+  const heldBy=(type,id)=>{const p=several(type,id);return p&&p.keys.includes(type+':'+id)?p:null}; // a name that is not selected stands alone
   // one step for them all; every name remembers its own original
   function each(label,keys,fn){const run=()=>keys.forEach((k,i)=>fn(kinds[split(k)[0]],split(k)[1],i));if(keys.length>1)AppHistory.group(label+' '+keys.length+' names',run);else run()}
   function put(keys,v){each('rename',keys,(kd,id,i)=>{const now=kd.get(id),n=keys.length>1?v.replace(/#+/,h=>String(i+1).padStart(h.length,'0')):v;
     if(now!=null&&n!==now){keep(kd,id,now);kd.set(id,n)}})}
   // number the selected names as they are: Sky, Sky, Sky = Sky 1, Sky 2, Sky 3 (a number already there is replaced)
   const numbered=keys=>keys.map((k,i)=>{const [t,id]=split(k);return (kinds[t].get(id).replace(/ \d+$/,'')+' '+(i+1)).trim()});
-  function canNumber(type){const p=several(type);return !!p&&numbered(p.keys).some((n,i)=>n!==kinds[split(p.keys[i])[0]].get(split(p.keys[i])[1]))}
-  function number(type){if(!canNumber(type))return false;const {keys}=several(type),to=numbered(keys);
+  function canNumber(type,id){const p=several(type,id);return !!p&&numbered(p.keys).some((n,i)=>n!==kinds[split(p.keys[i])[0]].get(split(p.keys[i])[1]))}
+  function number(type,id){if(!canNumber(type,id))return false;const {keys}=several(type,id),to=numbered(keys);
     each('number',keys,(kd,id,i)=>{const now=kd.get(id);if(now!==to[i]){keep(kd,id,now);kd.set(id,to[i])}});return true}
-  const numberItem=type=>several(type)?[{label:'Number names',disabled:!canNumber(type),action:()=>number(type)}]:[]; // for a right-click menu, beside Rename…
+  const numberItem=(type,id)=>several(type,id)?[{label:'Number names',disabled:!canNumber(type,id),action:()=>number(type,id)}]:[]; // for a right-click menu, beside Rename…
   // o.held = what was selected before a double-click; from F2, a menu or a command it is what is selected now
   function open(type,id,o={}){
     const kd=kinds[type];if(!kd)return false;if(cur)cur(true);
