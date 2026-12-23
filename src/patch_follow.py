@@ -39,7 +39,6 @@ cjs=rep(cjs,"function commitSet(L,patch,label){const from=snapT(L);Object.assign
 cjs=rep(cjs,"commitSet(sel,c3Reset(sel,{move:'position',rotate:'rotation',scale:'scale'}[op]));return}","commitSet(sel,L=>c3Reset(L,{move:'position',rotate:'rotation',scale:'scale'}[op]),'reset '+{move:'position',rotate:'rotation',scale:'scale'}[op]);return}")
 cjs=rep(cjs,"{if(sel)commitSet(sel,p(sel),label)}","{if(sel)commitSet(sel,p,label)}")
 cjs=rep(cjs,"drag={kind:'anchor',L:T,from:snapT(T)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);","drag={kind:'anchor',L:T,from:snapT(T)};fwOpen(T);opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);fwUndo();")
-cjs=rep(cjs,"setAnchorKeep(T,Math.round(u),Math.round(v));updateProps();","setAnchorKeep(T,Math.round(u),Math.round(v));fwLive();updateProps();")
 cjs=rep(cjs,"      setAnchorKeep(L,Math.round(u),Math.round(v));updateProps();dirty=true}","      setAnchorKeep(L,Math.round(u),Math.round(v));fwLive();updateProps();dirty=true}")
 cjs=rep(cjs,"to,label:'move anchor'})}}","to,label:'move anchor'})}fwSes=null}")
 cjs = append_canvas_script(cjs, 'follow.js')
