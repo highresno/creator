@@ -18,4 +18,10 @@
   await ev("ViewTools.set('probe')");await pg.keyboard.press('v');await sl(50);ok('V = Selection',await ev('ViewTools.cur')==='select');
   await ev("ViewTools.set('probe')");await pg.keyboard.press('Escape');await sl(50);ok('Esc = Selection',await ev('ViewTools.cur')==='select');
   await pg.mouse.click(X(.5),Y(.5));ok('Selection picks layers as before',await ev('!!sel'));ok('list',(await ev('ViewTools.list().map(t=>t.id).join()'))==='select,text,pen,direct,rect,ellipse,polygon,star,brush,eraser,probe');
+  // G, R, S: the numbers stand beside the pointer, never under the tool box; a drawing tool still has its box
+  const box=()=>pg.evaluate(()=>document.getElementById('toolbox').classList.contains('on'));
+  for(const k of ['g','r','s']){await pg.mouse.move(X(.5),Y(.5));await sl(60);await pg.keyboard.press(k);await sl(60);await pg.mouse.move(X(.55),Y(.55),{steps:3});await sl(60);ok(k.toUpperCase()+': no box over the numbers',await ev('!!mv')&&!await box());await pg.keyboard.press('Escape');await sl(60)}
+  await ev("ViewTools.set('pen')");await pg.mouse.move(X(.5),Y(.5));await sl(60);ok('a tool has its box',await box());await ev("ViewTools.set('select')");
+  const an=await ev("(()=>{const c=shown(performance.now()),[ox,oy]=originOf(c),r=cv.getBoundingClientRect(),d=cv.width/r.width;return [r.left+(ox+sel.px*c.zoom)/d,r.top+(oy+sel.py*c.zoom)/d]})()");
+  await pg.keyboard.down('Alt');await pg.mouse.move(...an);await sl(60);ok('Alt on the anchor = its box',await box());await pg.keyboard.up('Alt');
   await done()})();
