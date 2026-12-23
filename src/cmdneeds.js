@@ -89,7 +89,7 @@ var NEEDS={
   nodeShow:()=>!!ngShown||(ndGraph()&&ngPicked(ndGraph()).length>1?'Several nodes selected':ndNodes(n=>!['out','frame'].includes(n.type))||ndNoNode()),
   nodeMenu:()=>ndNodes(n=>n.type==='menu_switch')||(ndGraph()?'No Menu Switch selected':'No Nodes'),
   nodeGroup:()=>ndNodes(n=>n.group)||(ndGraph()?'No group selected':'No Nodes'),
-  groupName:()=>!!ndGraph()&&(!!ndGraph().outputs||ngPicked(ndGraph()).length===1&&ndNodes(n=>n.group))||(ndGraph()?'No group selected':'No Nodes'),
+  groupName:()=>!!ndGraph()&&(!!ndGraph().outputs||ndNodes(n=>n.group))||(ndGraph()?'No group selected':'No Nodes'),
   inGroup:()=>!!ndGraph()?.outputs&&ngGroupUsers(ndGraph()).length>0||'Not in a group',
   nodesCopied:()=>!!ngClip||'Nothing copied',
   library:()=>ngLibrary().length>0||'The library is empty',
@@ -113,6 +113,8 @@ var NEEDS={
   exValue:()=>!!ndEx()||'No value under the pointer',
   expression:()=>!!exOf(...ndEx())||'No expression',
   expressionOn:()=>exOn(...ndEx())||'No expression',
+  several:()=>{const t=kmNumberKind(kmCtx);return !t?'Select several first':InlineName.canNumber(t)||'Already numbered'},
+  mediaNamed:()=>window.CreateMedia&&CreateMedia.canRename()||'No media selected',
   name:()=>!!kmName&&InlineName.canReset(kmName.type,kmName.id)||'No renamed name under the pointer',
 };
 // command -> needs, checked in this order (space = and, name:arg). A panel map when the key does something else per panel.
@@ -147,7 +149,7 @@ var CMD_NEEDS={
   'marker.select_all':'markers','marker.range':'markerLong','marker.delete_comp':'markersComp','marker.delete_clips':'markersClip',
   'value.copy_value':'value','value.paste_driver':'value valuePaste','value.remove_driver':'value driver','value.select_driven':'value driven',
   'value.expression':'exValue','value.expression_toggle':'exValue expression','value.expression_bake':'exValue expressionOn','value.expression_remove':'exValue expression',
-  'name.reset':'name',
+  'name.reset':'name','name.number':'several','media.rename':'media mediaNamed',
   'media.new_comp':'mediaPicked','media.color_profile':'mediaPicture','media.delete_bin':'media binPicked','media.save_smart_bin':'media smartRule','media.save_smart_bin_new':'media smartRule','media.bins':'media','media.details':'media','media.grid':'media','media.list':'media',
   'nodes.open_panel':'always','nodes.new_graph':'always','nodes.palette':'graph','nodes.add_':'graph','nodes.arrange':'graph','nodes.select_all':'graph',
   'nodes.rename_graph':'graph','nodes.delete_graph':'graph','nodes.duplicate_graph':'ownGraph','nodes.pin':'graphOrPin','nodes.library_save':'graph','nodes.library_remove':'library',

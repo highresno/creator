@@ -575,6 +575,11 @@ function tlFrame(f0,f1,rows){ // fit frames f0..f1 and the world y range rows() 
   const [ya,yb]=rows(),h=yb-ya;tl.f0=(f0+f1)/2-W/2/ppf();tl.y0=h<=H-2*m?(ya+yb)/2-H/2:yb-(H-m)} // too tall: keep the bottom (T1 side) in view, scroll up for the rest
 function tlFitCalc(){rangeOk();const M=usedMax();let f0=comp.rs,f1=comp.re+1;for(const L of layers){f0=Math.min(f0,L.in);f1=Math.max(f1,L.out)}tlFrame(f0,f1,()=>[M?vTop(M):-RH,0])} // Home / F F: frame ALL, the comp + every clip + every used track (Magnus)
 function tlFit(){tl.fit=true;tl.fitWH=tlW()+'x'+tlH();tlFitCalc();tlRender(true)}
+// scroll just enough to see frame f and the clip row of track tr (null = leave that way alone), same zoom; right = room kept beside f
+function tlReveal(tr,f,right=0){const W=tlW(),H=tlH(),m=tvM();
+  if(f!=null){const x=fx2px(f);if(x<0||x>W-right)tl.f0=f-Math.min(m,W/4)/ppf()}
+  if(tr!=null){const y=wy2px(vTop(tr+1));if(y<0)tl.y0+=y-m;else if(y+RH>H)tl.y0+=y+RH-H+m}
+  tl.fit=false;tlRender(true)}
 function tlFrameSel(){ // F: every selected clip with its keyframe rows, plus selected keys; nothing selected = Home
   const list=[...selSet];
   const keys=[...tlKsel].map(k=>{const [u,,ff]=k.split('~');return {L:kidL(u),f:+ff}}).filter(p=>p.L);
@@ -681,7 +686,7 @@ for(const g of tlHost.querySelectorAll('.tl-rg'))g.addEventListener('pointerdown
 
 // track names (Magnus): T1, T2 ... until you name them
 const tlTrackName=tr=>(tlTrk[tr]&&tlTrk[tr].name)||'T'+(tr+1);
-InlineName.kind('track',{orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
+InlineName.kind('track',{show:tr=>tlReveal(+tr,null),orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
 const trackRename=tr=>InlineName.open('track',tr,{within:'.tl-names'});
 let tlKeyTap={t:0,f:null};
 // a clip's sound, drawn as a waveform (stand-in shape until real audio decoding)

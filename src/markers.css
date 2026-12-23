@@ -6,7 +6,8 @@ div.mk{ /* div: the menus use span.mk for key hints */ position:absolute;bottom:
 .mk-r{position:absolute;left:0;right:0;bottom:0;height:var(--mk-range-h);background:color-mix(in srgb,var(--mk-c) 55%,transparent)}
 .mk.sel .mk-r{background:color-mix(in srgb,var(--text) 55%,transparent)}
 .mk-n{position:absolute;left:calc(var(--mk-tri) / 2 + 2px);bottom:var(--mk-range-h);max-width:var(--mk-name-max);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 var(--text-xs)/1 var(--font-sans);color:var(--text-muted);user-select:none;padding:0 2px;background:var(--surface)}
-.mk-n:empty{display:none}
+.mk-n:empty{background:none;pointer-events:none} /* no name: nothing to see, but the rename field still opens here */
+.mk-n:empty::before{content:"\200b"}
 .mk.sel .mk-n{color:var(--text)}
 .mk-e{position:absolute;right:calc(var(--mk-handle-w) / -2);bottom:0;width:var(--mk-handle-w);height:var(--mk-h);cursor:var(--cur-col-resize,col-resize)}
 .mk:not(.rng) .mk-e{right:auto;left:calc(var(--mk-tri) / 2)}
