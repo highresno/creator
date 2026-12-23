@@ -7,7 +7,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - `vendor/`: the standalone prototypes it is built from. `vendor/media-browser` is a copy of the media browser prototype's source; change it there, not here.
 - `assets/icon/`: the app icon. `create.svg` = 32 px and up, `create-small.svg` = browser tab and the tile at the top left (merged in with `--brand-*` tokens). Every other icon is Hugeicons.
 - `shared/`: design tokens. `shared/check-tokens.py` must print `OK: tokens only`.
-- `tests/`: run `node --test tests/prototype-core.cjs` after building for the core regression suite (Node 20+). Browser checks such as `wnodes4.js` use Playwright with `build.py --test` and `dist/` served on port 8766. Every browser check ends in a verdict (ok, PASS or FAIL per line); a check that only prints is not one.
+- `tests/`: run `node --test tests/prototype-core.cjs` after building for the core regression suite (Node 20+). Browser checks such as `wnodes4.js` use Playwright with `build.py --test` and `dist/` served on port 8766. A new check ends in a verdict (ok, PASS or FAIL per line); some older ones only print values and page errors, so read what they print.
 
 ## Undo: one history (rule for every agent)
 - Ctrl+Z / Ctrl+Shift+Z follow the order things were done in, across every panel and comp. The pointer's panel does not matter. `src/history.js` (`AppHistory`) is the ONLY history: never keep an own undo stack, never listen for Ctrl+Z.
