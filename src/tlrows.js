@@ -9,7 +9,7 @@
 var tlRV=new WeakMap();
 var tlRowSet=L=>{let s=tlRV.get(L);if(!s){s=new Set();tlRV.set(L,s)}return s};
 function tlGroups(L){const out=[];
-  const tf=L.audioOnly?['volume']:['blend','opacity',...KORDER.filter(g=>g!=='opacity'&&g!=='volume')]; // Blend mode + Opacity first in Transform (Magnus 2026-12-21)
+  const tf=L.audioOnly?['volume']:['blend','opacity',...KORDER.filter(g=>g!=='opacity'&&g!=='volume')].filter(g=>c3Has(L,g)); // Blend mode + Opacity first in Transform (Magnus 2026-12-21)
   if(L.audio&&!L.audioOnly)out.push({id:'au',label:'Audio',vals:['volume']}); // Audio always first, right under the layer (Magnus 2026-12-22)
   out.push({id:'tf',label:L.audioOnly?'Audio':'Transform',vals:tf});
   for(const e of L.effects||[])out.push({id:'fx:'+e.uid,e,label:fxName(e),vals:[...effectRowKeys(e),...ngKeyRows(e),...mskKeyRows(e)]});

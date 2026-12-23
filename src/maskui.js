@@ -14,7 +14,7 @@ function mskDraw(L,form,vals,label){let M,s;AppHistory.group(label||'new mask',(
     let e=L.effects.find(x=>x.uid===P.selected);if(!(e&&e.effect==='mask'&&!mskOf(e))){e=newInstance('mask');L.effects=[...L.effects,e]}e.values.mask=M.uid;P.selected=e.uid;L.pick=[e.uid];L.view=e.uid;pushUndo(L,from,stateOf(L),label||'new mask')});
   vcMaskPick.set(M,s?[s.uid]:[]);afterLayerEdit();return {H:M,e:s}}
 // a source that is not drawn: into the active mask, or a new mask on the selected layer
-function mskSource(form,label){if(!sel||!mskCan(sel))return;const M=mskActive(),L=sel,F=M||L,g=()=>{const k=M?lyMul(lyInv(vcW(M)),vcW(L)):LY_I,a=lyApply(k,L.w/2,L.h/2);return {sh_x:round1(a[0]),sh_y:round1(a[1]),sh_w:round1(L.w*Math.hypot(k[0],k[1])/2),sh_h:round1(L.h*Math.hypot(k[2],k[3])/2)}};
+function mskSource(form,label){if(!sel||!mskCan(sel))return;const M=mskActive(),L=sel,F=M||L,g=()=>{const k=M?lyMul(lyInv(vcFlat(M)),vcFlat(L)):LY_I,a=lyApply(k,L.w/2,L.h/2);return {sh_x:round1(a[0]),sh_y:round1(a[1]),sh_w:round1(L.w*Math.hypot(k[0],k[1])/2),sh_h:round1(L.h*Math.hypot(k[2],k[3])/2)}};
   return M?vcAddShape(M,form,g,label):mskDraw(L,form,g(),label)}
 // free from its parent, or tied to a layer: it stays where it is
 function mskParent(M,uid){const N={...M,parent:uid};if((M.parent||null)===(uid||null))return;Object.assign(N,lyParState(M));N.effects=M.effects;lySetParent(N,uid);if(!N.parent)N.parent=null;const p=vcMaskPick.get(M);mskStep(uid?'parent mask':'clear mask parent',()=>{mskSwap(M,N);if(p)vcMaskPick.set(N,p)})}
@@ -36,11 +36,11 @@ function mskPaintAt(){const L=sel;if(!L||L===comp||!layers.includes(L)||!L.effec
   if(pdErase()&&(empty||!mskLive(M).length))return {no:'Nothing to erase in this mask'};if(empty)return {empty:L};
   const br=x=>x&&x.enabled&&x.values.sh_form==='brush',es=vcShapes(M),src=es.findLast(x=>vcPicked(M).includes(x.uid)&&br(x))||(br(es[es.length-1])?es[es.length-1]:null);return {M,src}}
 // how comp px become the source's px. A new source has its middle where the first stroke starts
-function mskPaintIn({M,src},p){if(!src){const a=lyApply(lyInv(vcW(M)),p.x,p.y);src=vcMakeShape(M,'brush',{sh_x:round1(a[0]),sh_y:round1(a[1])})}
-  const m=vcSM(M,src),I=lyInv(m);return {src,k:1/(Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]))||1),at:(x,y)=>lyApply(I,x,y),erase:pdErase()!==(src.values.sh_combine==='subtract')}}
+function mskPaintIn({M,src},p){if(!src){const a=vcAp(vcInv(vcW(M)),p.x,p.y);src=vcMakeShape(M,'brush',{sh_x:round1(a[0]),sh_y:round1(a[1])})}
+  const I=vcInv(vcSM(M,src));return {src,k:vcArea(I,p.x,p.y),at:(x,y)=>vcAp(I,x,y),erase:pdErase()!==(src.values.sh_combine==='subtract')}}
 const mskStroke=s=>{s.pts=Float32Array.from(s.pts);s.color='#FFFFFF';return Strokes.add(s).id}; // tokens-ok: a mask is white
 function mskPaintDone(M,src,s){const id=mskStroke(s),fresh=!M.effects.includes(src);vcEdit(M,pdErase()?'erase in mask':'paint mask',()=>{if(fresh)M.effects=[...M.effects,src];src.values.sh_ids=[...src.values.sh_ids,id]});if(fresh)vcPick(M,[src.uid])}
-function mskPaintNew(L,s){const I=lyInv(ngWorldM(L)),o=lyApply(I,s.pts[0],s.pts[1]).map(round1);for(let i=0;i<s.pts.length;i+=3){const q=lyApply(I,s.pts[i],s.pts[i+1]);s.pts[i]=q[0]-o[0];s.pts[i+1]=q[1]-o[1]}s.size/=mskScale(L);mskDraw(L,'brush',{sh_x:o[0],sh_y:o[1],sh_ids:[mskStroke(s)]},'paint mask')}
+function mskPaintNew(L,s){const I=vcInv(vcW(L)),k=vcArea(I,s.pts[0],s.pts[1]),o=vcAp(I,s.pts[0],s.pts[1]).map(round1);for(let i=0;i<s.pts.length;i+=3){const q=vcAp(I,s.pts[i],s.pts[i+1]);s.pts[i]=q[0]-o[0];s.pts[i+1]=q[1]-o[1]}s.size*=k;mskDraw(L,'brush',{sh_x:o[0],sh_y:o[1],sh_ids:[mskStroke(s)]},'paint mask')}
 const mskPaintIds=()=>COMPS.flatMap(c=>(ncFields(c).masks||[]).flatMap(M=>M.effects.flatMap(e=>e.values.sh_ids||[])));
 
 // ---------- the Mask field ----------

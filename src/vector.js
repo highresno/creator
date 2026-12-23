@@ -107,12 +107,13 @@ const vcState=new WeakMap(); // layer -> {cv, thumb, sig, k}
 const vcSt=L=>{let s=vcState.get(L);if(!s){s={cv:document.createElement('canvas'),thumb:document.createElement('canvas')};s.thumb.width=s.thumb.height=1;vcState.set(L,s);if(!L.nc)L.src=s.thumb}return s};
 // how far the ink reaches past the layer's edge, never further than the comp shows
 function vcReach(L,geo){if(!geo.box)return [0,0];let r=0;for(const {v,copies} of geo.list)if(v.sh_stroke!=='none')r=Math.max(r,v.sh_width*(v.sh_join==='miter'?5:1)*Math.max(...copies.map(c=>Math.hypot(c.m[0],c.m[1])),0));
+  if(c3On(L)){const q=geo.box;return [Math.max(r-q[0],q[2]+r-L.w,0),Math.max(r-q[1],q[3]+r-L.h,0)].map((v,i)=>Math.ceil(Math.min(v,i?comp.h:comp.w)/32)*32)} // in space there is no edge of the comp to stop at
   const b=geo.box,c=[[0,0],[comp.w,0],[comp.w,comp.h],[0,comp.h]].map(p=>worldToLocal(L,...p)),m=Math.max(L.w,L.h)*.02+64,xs=c.map(p=>p[0]),ys=c.map(p=>p[1]);
   const gx=Math.min(Math.max(r-b[0],b[2]+r-L.w,0),Math.max(0,m+Math.max(-Math.min(...xs),Math.max(...xs)-L.w))),gy=Math.min(Math.max(r-b[1],b[3]+r-L.h,0),Math.max(0,m+Math.max(-Math.min(...ys),Math.max(...ys)-L.h)));
   return [Math.ceil(gx/32)*32,Math.ceil(gy/32)*32]}
 // before every paint: draw the Vector layers whose picture changed
 function vcUpdate(zoom,moving){for(const L of layers){if(L.kind!=='Vector')continue;const s=vcSt(L);if(!inTime(L)&&!mskFeeds(L))continue;
-    const pm=lyPM(L),up=Math.max(Math.hypot(pm[0],pm[1]),Math.hypot(pm[2],pm[3]));let k=Math.max(1/64,zoom*up*Math.max(Math.abs(L.sx),Math.abs(L.sy)));
+    const pm=lyPM(L),up=Math.max(Math.hypot(pm[0],pm[1]),Math.hypot(pm[2],pm[3]));let k=Math.max(1/64,zoom*(c3On(L)?c3Mag(L):up*Math.max(Math.abs(L.sx),Math.abs(L.sy))));
     if(moving&&s.k&&k/s.k<2&&k/s.k>.4)k=s.k; // the view is zooming: sharp again when it lands
     const geo=vcGeo(L,.2/k),[gx,gy]=vcReach(L,geo),W2=L.w+2*gx,H2=L.h+2*gy;
     const sig=geo.sig+'|'+[k,gx,gy];if(sig===s.sig)continue;s.sig=sig;s.k=k;k=Math.min(k,TX_MAX/W2,TX_MAX/H2);
@@ -134,7 +135,7 @@ function vcInkAt(H,x,y,tol){const g=vcScratch;if(H.mask)return null;
     if(it.v.sh_fill!=='none'&&g.isPointInPath(p,...q))return it.e;if(it.v.sh_stroke!=='none'){g.lineWidth=Math.max(it.v.sh_width*(it.v.sh_pos==='center'?1:2),tol*2);if(g.isPointInStroke(p,...q))return it.e}}
   return null}
 // is this comp point on the layer's ink? (inside() for a Vector layer: what is under an empty part of it can still be clicked)
-function vcInside(L,u,v){const z=cam.zoom*Math.max(1e-6,Math.abs(L.sx));return !!vcInkAt(L,u,v,4*dpr/z)}
+function vcInside(L,u,v){const z=cam.zoom*(c3On(L)?c3Mag(L):Math.max(1e-6,Math.abs(L.sx)));return !!vcInkAt(L,u,v,4*dpr/z)}
 
 // ---------- making shapes ----------
 const vcLast=(k,d)=>{try{return JSON.parse(localStorage.getItem('create.proto.veclast')||'{}')[k]??d}catch(e){return d}};

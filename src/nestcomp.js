@@ -85,7 +85,7 @@ function ncDraw(L,frame,need,still){
       for(const S of layers)evalAnim(S,T);ngKeysEval(T);if(!still)vidSync();
       for(const S of layers)if(S.kind==='Text')txFitLayer(S);
       drvApply();exSwapIn();ncPaint(res,still);txUpdate(res,false);renderLayerEffects(res);
-      const sig=JSON.stringify([w,h,F.w,F.h,S.nearest,layers.filter(inTime).map(S=>S.kind==='Empty'?0:[S.uid,S.kind,S.srcVer,cpKey(S),S.fxOut?S.fxKey:0,S.op,S.blend,S.w,S.h,S.txg,...lyMul(lyPM(S),lyLocal(S)),
+      const sig=JSON.stringify([w,h,F.w,F.h,S.nearest,layers.filter(inTime).map(S=>S.kind==='Empty'||c3IsCam(S)?0:[S.uid,S.kind,S.srcVer,cpKey(S),S.fxOut?S.fxKey:0,S.op,S.blend,S.w,S.h,S.txg,...c3Sig(S),
         S.kind==='Adjustment'?S.effects.map(e=>[e.effect,e.enabled,kmFxOn(S,e),e.values,e.effect==='effect_nodes'?ngKey(e):0,mskSig(S,e)]):0])]);
       if(sig===inst.sig)return;
       begin();const was=SCENE;SCENE=inst.out;ncFB=inst.out.fb;try{drawStack({zoom:res},0,0)}finally{SCENE=was}end(sig)});
@@ -94,7 +94,7 @@ function ncDraw(L,frame,need,still){
 // every comp layer of the comp that is drawn now
 function ncPaint(zoom,still){const inputs=layers.some(L=>L.effects?.some(e=>e.effect==='effect_nodes')); // a hidden layer can still be an input in Nodes
   for(const L of layers){if(!ncIs(L))continue;ncSize(L);if(!inTime(L)&&!mskFeeds(L)&&!(inputs&&T>=L.in&&T<L.out))continue;
-    const m=lyMul(lyPM(L),lyLocal(L));ncDraw(L,ncOf(L)?ncIn(L,T,comp.fps):0,zoom*Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3])),still)}}
+    const m=lyMul(lyPM(L),lyLocal(L));ncDraw(L,ncOf(L)?ncIn(L,T,comp.fps):0,zoom*(c3On(L)?c3Mag(L):Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3]))),still)}}
 // before a paint: videos inside comps that play. After it: the ones no picture needed stop
 function ncBefore(){for(const S of ncVids)if(S.video&&!S.video.paused&&S.video.readyState>=2&&vidFresh(S.video)){upload(S,S.video);dirty=true}}
 function ncPaintAll(zoom){cpHdrOpen=cpHdr();ncTick++;ncPaint(zoom,false);for(const S of ncVids)if(S.tick!==ncTick){S.video?.pause();ncVids.delete(S)}ncThumbs()}
@@ -134,6 +134,7 @@ var ncPick=()=>layerTargets().filter(L=>!tlLocked(L));
 // code and keys inside Nodes count in the comp's own time: with them the new comp keeps the old frame numbers
 var ncTimed=L=>!!L.exp||(L.effects||[]).some(e=>e.effect==='effect_nodes');
 function ncPrecompose(){const ts=ncPick();if(!ts.length)return;AppHistory.group('pre-compose',()=>{
+  const cams=c3Bring(ts);
   const cur=COMPS[compCur],before=[...layers],sb=[...selSet],trk0=JSON.stringify(tlTrk),st=L=>({...stateOf(L),...lyParState(L)});
   const a=Math.min(...ts.map(L=>L.in)),b=Math.max(...ts.map(L=>L.out)),keep=ts.some(ncTimed),shift=keep?0:a,mods=[],note=L=>{const m={L,from:st(L)};mods.push(m);return m};
   const moved=ts.map(note),out=layers.filter(L=>!ts.includes(L)&&L.parent&&ts.some(o=>o.uid===L.parent)).map(note);
@@ -141,9 +142,10 @@ function ncPrecompose(){const ts=ncPick();if(!ts.length)return;AppHistory.group(
   const seen=ts.filter(L=>!tlHidden(L)),top=Math.max(...(seen.length?seen:ts).map(L=>L.track)),rows=[...new Set(ts.map(L=>L.track))].sort((x,y)=>x-y),trk={};
   rows.forEach((r,i)=>{if(tlTrk[r])trk[i]=JSON.parse(JSON.stringify(tlTrk[r]))});
   const blend=ts.length===1?ts[0].blend:'normal';if(ts.length===1)ts[0].blend='normal'; // alone, it mixes with what is below the comp now
-  for(const L of ts){L.track=rows.indexOf(L.track);L.in-=shift;L.out-=shift;if(shift&&L.keys)for(const g in L.keys)for(const k of L.keys[g])k.f-=shift}
+  cams.forEach((L,i)=>{L.track=rows.length+i}); // copies of the cameras, on top
+  for(const L of [...ts,...cams]){if(ts.includes(L))L.track=rows.indexOf(L.track);L.in-=shift;L.out-=shift;if(shift&&L.keys)for(const g in L.keys)for(const k of L.keys[g])k.f-=shift}
   // the comp, not opened
-  const f={...compDefaults(),name:compFreeName(),rs:a-shift,re:b-shift-1},c={id:'c'+(compN=Math.max(compN,COMPS.length)+1),data:{fields:f,layers:before.filter(L=>ts.includes(L)),T:clamp(T-shift,a-shift,b-shift-1),trk}};
+  const f={...compDefaults(),name:compFreeName(),rs:a-shift,re:b-shift-1},c={id:'c'+(compN=Math.max(compN,COMPS.length)+1),data:{fields:f,layers:[...before.filter(L=>ts.includes(L)),...cams],T:clamp(T-shift,a-shift,b-shift-1),trk}};
   c.mid=window.CreateMedia&&CreateMedia.addComp?CreateMedia.addComp({name:f.name,w:f.w,h:f.h,fps:f.fps,secs:(b-a)/f.fps}):undefined;
   COMPS.push(c);compListStep('new comp',[{c,i:COMPS.length-1}],[],cur,cur);
   mskMove(ts,f,shift);mskOrphan(ts); // masks (maskui.js)

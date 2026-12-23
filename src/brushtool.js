@@ -52,7 +52,7 @@ function pdDown(ev,p){if(ev.altKey)return pdPick(p);
 // one stroke = one undo step, with the layer or the drawing it may have started
 function pdCommit(L,over,s){const label=s.erase?'erase':'brush stroke',add=L=>{const w=pdWhere(L,s.erase);s.pts=Float32Array.from(s.pts);Strokes.add(s);pdPlace(L,w,[...w.ids,s.id])};
   if(L){pdStep(L,label,()=>add(L));return}
-  AppHistory.group(label,()=>lyMake('Paint',L=>{L.effects=[newInstance('paint')];if(over){L.in=over.in;L.out=over.out;if(over.kind!=='Adjustment')lySetParent(L,over.uid)}
+  AppHistory.group(label,()=>lyMake('Paint',L=>{L.effects=[newInstance('paint')];if(over){L.in=over.in;L.out=over.out;if(c3On(over)){c3Set(L,true);L.parent=over.uid;L.px=L.ax;L.py=L.ay}else if(over.kind!=='Adjustment')lySetParent(L,over.uid)} // on a 3D layer the paint lies in its plane
     const k=1/pdScale(L);for(let i=0;i<s.pts.length;i+=3)[s.pts[i],s.pts[i+1]]=worldToLocal(L,s.pts[i],s.pts[i+1]);s.size*=k;add(L)},{over:over||null,span:over?[over.in,over.out]:null}))}
 
 // ---------- size and hardness by dragging: the ring stays where the drag began ----------

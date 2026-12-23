@@ -43,13 +43,13 @@ function mskFeeds(L){if(!mskReady||!comp.masks||!comp.masks.length)return false;
 const mskRound=m=>m.map(x=>+x.toPrecision(7));
 // everything the picture depends on, but the size it is drawn at
 function mskSig(L,e){const M=mskOf(e);if(!M)return 0;const es=mskLive(M);if(!es.length)return 0;const v=e.values;
-  return [vpC,mskRound(lyMul(lyInv(ngWorldM(L)),vcW(M))),es.map(x=>x.values.sh_form==='brush'?[x.uid,x.values,Strokes.rev,mskPainting(M,x)?pdLive.w.d.length+'/'+pdLive.geo:0]:[x.uid,x.values]),v.mask_feather,v.mask_expand,v.mask_invert,v.mask_op,mskScale(L),
+  return [vpC,mskRound(lyMul(lyInv(ngWorldM(L)),vcFlat(M))),es.map(x=>x.values.sh_form==='brush'?[x.uid,x.values,Strokes.rev,mskPainting(M,x)?pdLive.w.d.length+'/'+pdLive.geo:0]:[x.uid,x.values]),v.mask_feather,v.mask_expand,v.mask_invert,v.mask_op,mskScale(L),
     ...es.map(mskSrcOf).filter(Boolean).map(O=>[O.uid,O!==L&&mskRound(ngWorldM(O)),O.srcVer,cpKey(O),fxRevisions?fxRevisions.get(O):0])]}
 const mskScale=L=>{const m=ngWorldM(L);return +Math.sqrt(Math.max(1e-12,Math.abs(m[0]*m[3]-m[1]*m[2]))).toPrecision(5)}; // comp px per layer px: feather and expand are comp px
 
 // a path with feather on its points: rings from the outer edge in, each a bit more opaque
-function mskRings(g,m,P){const n=vpSegs(P),out=[],k=Math.hypot(m[0],m[1]);let area=0;
-  for(let i=0;i<n;i++){const s=vpSeg(P,i),a=P.p[i][6]||0,b=P.p[(i+1)%P.p.length][6]||0,N=vpStraight(s)?a===b?1:12:24;for(let j=0;j<N;j++){const t=j/N,q=vpAt(s,t);out.push([...lyApply(m,q[0],q[1]),vpLerp(a,b,t*t*(3-2*t))*k])}}
+function mskRings(g,m,P){const n=vpSegs(P),out=[],k=m.h?Math.hypot(...vcBy(m,P.p[0][0],P.p[0][1],1,0)):Math.hypot(m[0],m[1]);let area=0;
+  for(let i=0;i<n;i++){const s=vpSeg(P,i),a=P.p[i][6]||0,b=P.p[(i+1)%P.p.length][6]||0,N=vpStraight(s)?a===b?1:12:24;for(let j=0;j<N;j++){const t=j/N,q=vpAt(s,t);out.push([...vcAp(m,q[0],q[1]),vpLerp(a,b,t*t*(3-2*t))*k])}}
   for(let i=0;i<out.length;i++){const a=out[i],b=out[(i+1)%out.length];area+=a[0]*b[1]-b[0]*a[1]}
   const w=area<0?-1:1,nr=out.map((p,i)=>{const a=out[(i+out.length-1)%out.length],b=out[(i+1)%out.length];let x=b[1]-a[1],y=a[0]-b[0];const l=Math.hypot(x,y)||1;return [x/l*w,y/l*w]});
   const max=Math.max(...out.map(p=>p[2])),R=Math.max(2,Math.min(48,Math.ceil(max)));
@@ -88,7 +88,7 @@ function mskTex(e,w,h){const L=FXR.host,M=mskOf(e);if(!M||!L)return null;const e
   const id=L.uid+(ncOn?'@'+ncOn:'')+'/'+e.uid,sig=JSON.stringify([w,h,L.w,L.h,L.fxGrow,mskSig(L,e)]);let was=mskTexs.get(id);if(was&&was.sig===sig){mskTexs.delete(id);mskTexs.set(id,was);return was.t}
   const v=e.values,g0=L.fxGrow||[0,0],GW=L.w+2*g0[0],GH=L.h+2*g0[1],s=w/GW/mskScale(L),fe=Math.max(0,v.mask_feather||0)*s,ex=(v.mask_expand||0)*s;
   const pad0=Math.ceil(fe+Math.abs(ex)+1),q=Math.min(1,MSK_MAX/Math.max(w+2*pad0,h+2*pad0)),pw=Math.round(w*q),ph=Math.round(h*q),pad=Math.min(Math.ceil(pad0*q),MSK_MAX),cw=pw+2*pad,ch=ph+2*pad;
-  const B=[pw/GW,0,0,ph/GH,pad+g0[0]*pw/GW,pad+g0[1]*ph/GH],toL=lyInv(ngWorldM(L)),K=lyMul(B,lyMul(toL,vcW(M))),geo=vcGeo(M,.25/Math.max(1e-6,Math.hypot(K[0],K[1])));
+  const B=[pw/GW,0,0,ph/GH,pad+g0[0]*pw/GW,pad+g0[1]*ph/GH],toL=lyInv(ngWorldM(L)),K=lyMul(B,lyMul(toL,vcFlat(M))),geo=vcGeo(M,.25/Math.max(1e-6,Math.hypot(K[0],K[1])));
   const full=e=>['subtract','intersect'].includes(e.values.sh_combine),mode=e=>Math.max(0,MSK_MODES.indexOf(e.values.sh_combine));
   const COMP=['source-over','destination-out','destination-in','xor'];
   for(const c of [mskCv,mskC2])if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}

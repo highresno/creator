@@ -16,6 +16,8 @@ const SCENES={ // panel under the pointer, how to get there, only = just the com
   outside:['timeline',SOLID+'layers[0].out=30;setT(40)',1],
   viewer:['viewer',SOLID+"setT(15);rgAdd('x')",1],
   rich:['timeline',SOLID+"lyNew('Solid');"+KEYS+"sel.px+=30;sel.rot=20;sel.sx=.5;setAnchorKeep(sel,3,3);lyParentTo([sel],layers[0].uid);sel.muted=false;mkAdd();sel.effects.push(newInstance('gaussian_blur'));P.selected=sel.effects[0].uid;tlKsel=new Set([kid(sel,'position',20)]);tlSoloToggle();panelBuild();setT(41)"],
+  camera:['viewer',SOLID+'c3NewCamera();setT(15)',1],
+  freeview:['viewer',SOLID+'c3NewCamera();sel.px+=300;c3FreeSet(true);selList([layers[0]]);setT(15)',1],
   props:['properties',SOLID+"sel.effects.push(newInstance('gaussian_blur'));const u=sel.effects[0].uid;exPut(sel,exGroupOf('fx.'+u+'.radius'),{src:'50',on:true});P.selected=u;panelBuild()",1],
   nested:['timeline',SOLID+"ncPrecompose();setT(15)"],
   layergroup:['timeline',SOLID+"lyNew('Solid');tgNew();lyNew('Solid');setT(15)"],

@@ -26,19 +26,19 @@ function lyDelta(L,d){if(!L||!L.parent)return d;const m=lyInv(lyPM(L));return [m
 function lyChildren(L){return layers.filter(o=>o.parent===L.uid)}
 function lyDescends(o,L){for(let p=o,i=0;p&&i<32;i++){if(p===L)return true;p=lyByUid(p.parent)}return false} // o is L or below it
 // set the parent and keep the layer where it is on screen (AE): the old world matrix in the new parent's space
-function lySetParent(L,uid){
+function lySetParent(L,uid){if(L.d3&&c3On(L))return c3SetParent(L,uid);
   const W0=lyMul(lyPM(L),lyLocal(L));L.parent=uid||null;if(!L.parent)delete L.parent;
   const M=lyMul(lyInv(lyPM(L)),W0),sx=Math.hypot(M[0],M[1])||1e-6,sy=(M[0]*M[3]-M[1]*M[2])/sx;
   let r=Math.atan2(M[1],M[0])/D2R;r+=Math.round((L.rot-r)/360)*360; // closest to the old value: no 360° jump
   const [px,py]=lyApply(M,L.ax,L.ay);
   L.px=Math.round(px*10)/10;L.py=Math.round(py*10)/10;L.rot=Math.round(r*10)/10;L.sx=Math.round(sx*1000)/1000;L.sy=Math.round(sy*1000)/1000}
-const lyParState=L=>({parent:L.parent||null,px:L.px,py:L.py,rot:L.rot,sx:L.sx,sy:L.sy});
+const lyParState=L=>({parent:L.parent||null,px:L.px,py:L.py,rot:L.rot,sx:L.sx,sy:L.sy,...(L.d3&&{pz:L.pz,rx:L.rx,ry:L.ry,sz:L.sz})});
 function lyParentTo(list,uid){const ok=list.filter(L=>!(uid&&lyDescends(lyByUid(uid),L))); // never under itself or its own child
   const mods=[];for(const L of ok){if((L.parent||null)===(uid||null))continue;const from=lyParState(L);lySetParent(L,uid);if(!L.parent)L.parent=null;mods.push({L,from,to:lyParState(L)})}
   if(!mods.length)return;pushMulti(mods,uid?'parent':'clear parent');afterLayerEdit()}
 
 // ---------- new layers ----------
-const LY_KINDS={Adjustment:{id:'adjustment',name:'Adjustment'},Empty:{id:'empty',name:'Empty'},Solid:{id:'solid',name:'Solid'}};
+const LY_KINDS={Adjustment:{id:'adjustment',name:'Adjustment'},Empty:{id:'empty',name:'Empty'},Solid:{id:'solid',name:'Solid'},Camera:{id:'camera',name:'Camera'}};
 const LY_SOLID_KEY='create.proto.solidcolor';
 const lySolidLast=()=>{try{return localStorage.getItem(LY_SOLID_KEY)||'#ffffff'}catch(e){return '#ffffff'}}; // tokens-ok: content colour, first solid is white (Magnus)
 function lyCanvas(w,h,fill){const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);if(fill){const x=c.getContext('2d');x.fillStyle=fill;x.fillRect(0,0,c.width,c.height)}return c}
@@ -60,11 +60,11 @@ function lyMake(kind,init,o={}){ // init(L): the rest of a new layer (text.js), 
   if(typeof compEnsure==='function')compEnsure({w:comp.w,h:comp.h,video:null}); // no comp yet: one with the default size
   const tracksBefore=JSON.stringify(tlTrk);
   const before=[...layers],sb=[...selSet],mods=[],[a,b]=o.span||[comp.rs||0,comp.re!=null?comp.re+1:comp.dur];
-  const s=o.over!==undefined?o.over:sel&&sel!==comp&&layers.includes(sel)?sel:null;let tr;
+  const s=o.over!==undefined?o.over:kind!=='Camera'&&sel&&sel!==comp&&layers.includes(sel)?sel:null;let tr; // a camera always on top: the topmost one is the view
   if(s){tr=s.track+1;const up=layers.filter(o=>o.track>=tr).map(o=>({L:o,from:stateOf(o)})); // right above the selected layer
     tlLift(tr,a,b);for(const m of up)mods.push({...m,to:stateOf(m.L)})}
   else tr=usedMax(); // nothing selected: on top
-  const w=kind==='Empty'?100:comp.w,h=kind==='Empty'?100:comp.h;
+  const small=kind==='Empty'||kind==='Camera',w=small?100:comp.w,h=small?100:comp.h;
   const L=addLayer(lyName(kind),lyCanvas(1,1,null),w,h,(comp.w-w)/2,(comp.h-h)/2);
   L.kind=kind;L.track=tr;L.in=a;L.out=b;L.srcRef={ly:LY_KINDS[kind].id};L.colorAuto=true;
   if(kind==='Solid')L.solid=lySolidLast();
@@ -118,11 +118,12 @@ function lyAdjustFx(L,P,c,ox,oy){const z=c.zoom,w=Math.max(1,Math.floor(comp.w*z
 const lyStandIn=()=>({uid:'adj',effects:[],linTex:true,ax:0,ay:0,px:0,py:0,sx:1,sy:1,rot:0});
 // zoomed in, SCENE holds a part of the comp only: the layers up to the last Adjustment are first drawn once more, as a whole
 // comp (never sharper than its own pixels), and each Adjustment layer keeps its result for the real drawing
-function lyAdjustAhead(c,ox,oy){lyAhead=null;const n=layers.findLastIndex(lyAdjusts);if(n<0||lyInView(c,ox,oy)||!fxInit())return;
-  const was={W,H,ncFB,ncFlip,SCENE},rest=layers.splice(n+1),z=Math.min(1,c.zoom,FX_MAX/Math.max(comp.w,comp.h)),got=new Map();
-  try{W=Math.max(1,Math.floor(comp.w*z+1e-6));H=Math.max(1,Math.floor(comp.h*z+1e-6));SCENE=target('adj_comp',W,H);ncFB=SCENE.fb;ncFlip=-1;lyAhead=got;
+var lyCut=0; // > 0: only the first lyCut layers are drawn (c3Stack); the list itself stays whole, for the cameras and parents above
+function lyAdjustAhead(c,ox,oy){lyAhead=null;if(c3FreeNow())return;const n=layers.findLastIndex(lyAdjusts);if(n<0||lyInView(c,ox,oy)||!fxInit())return;
+  const was={W,H,ncFB,ncFlip,SCENE},z=Math.min(1,c.zoom,FX_MAX/Math.max(comp.w,comp.h)),got=new Map();
+  try{W=Math.max(1,Math.floor(comp.w*z+1e-6));H=Math.max(1,Math.floor(comp.h*z+1e-6));SCENE=target('adj_comp',W,H);ncFB=SCENE.fb;ncFlip=-1;lyAhead=got;lyCut=n+1;
     gl.bindFramebuffer(gl.FRAMEBUFFER,SCENE.fb);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);drawStack({...c,zoom:z},0,0)}
-  finally{layers.push(...rest);({W,H,ncFB,ncFlip,SCENE}=was);gl.bindFramebuffer(gl.FRAMEBUFFER,SCENE.fb);gl.viewport(0,0,W,H)}}
+  finally{lyCut=0;({W,H,ncFB,ncFlip,SCENE}=was);gl.bindFramebuffer(gl.FRAMEBUFFER,SCENE.fb);gl.viewport(0,0,W,H)}}
 function lyAdjust(L,c,ox,oy){
   if(!lyAdjusts(L)||!fxInit())return;
   const z=c.zoom,at=(u,v)=>{const w=localToWorld(L,u,v);return [ox+w[0]*z,oy+w[1]*z]},o=at(0,0),u=at(1,0),v=at(0,1),ux=u[0]-o[0],uy=u[1]-o[1],vx=v[0]-o[0],vy=v[1]-o[1],D=ux*vy-uy*vx;
@@ -146,7 +147,7 @@ function lyUniforms(L){const m=lyReady?lyPM(L):[1,0,0,1,0,0];gl.uniform3f(LP.u.p
 const lyColCache={};
 function lyCss(v){if(lyColCache[v])return lyColCache[v];const p=el('i');p.style.color=v;document.body.append(p);const c=getComputedStyle(p).color;p.remove();return lyColCache[v]=c}
 function lyOverlay(c,ox,oy){if(!lyReady||clean)return;const k=Math.round(8*dpr),lw=Math.max(1,Math.round(dpr));
-  for(const L of layers){if(L.kind!=='Empty'||!inTime(L))continue;const [wx,wy]=localToWorld(L,L.ax,L.ay),x=Math.round(ox+wx*c.zoom)+.5,y=Math.round(oy+wy*c.zoom)+.5;
+  for(const L of layers){if(L.kind!=='Empty'||!inTime(L)||c3NoBox(L)||c3On(L)&&c3Behind(L))continue;const [wx,wy]=c3Anc(L),x=Math.round(ox+wx*c.zoom)+.5,y=Math.round(oy+wy*c.zoom)+.5;
     oc.strokeStyle=lyCss(L.color?labelCss(L.color):'var(--accent)');oc.lineWidth=(selSet.has(L)?2:1)*lw;
     oc.beginPath();oc.moveTo(x-k,y);oc.lineTo(x+k,y);oc.moveTo(x,y-k);oc.lineTo(x,y+k);oc.stroke()}}
 
@@ -253,5 +254,5 @@ COMMANDS.push(
   {id:'value.paste_driver',name:'Paste as driver',aliases:['driver','link','paste','follow','copy driver'],panels:['properties','timeline','nodes'],run:()=>{if(drvHover&&drvHover.addr&&drvClip)drvPaste(drvHover.addr,drvClip.a)}},
   {id:'value.remove_driver',name:'Remove driver',aliases:['driver','unlink','remove'],panels:['properties','timeline','nodes'],run:()=>{if(drvHover&&drvHover.addr)drvRemove(drvHover.addr)}},
   {id:'value.select_driven',name:'Select driven',aliases:['driver','driven','select','followers'],panels:['properties','timeline','nodes'],run:()=>{if(drvHover&&drvHover.addr)drvSelectDriven(drvOf(drvHover.addr)||drvHover.addr)}});
-const LY_NEW_ITEMS=()=>['layer.new_adjustment','layer.new_empty','layer.new_solid','layer.new_vector','text.new'].map(cmd=>({cmd}));
+const LY_NEW_ITEMS=()=>['layer.new_adjustment','layer.new_empty','layer.new_solid','layer.new_vector','text.new','layer.new_camera'].map(cmd=>({cmd}));
 lyReady=true;

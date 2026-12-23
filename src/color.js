@@ -29,7 +29,8 @@ function cpLayer(L,done){const u=cpUni(L,done);gl.uniform1f(LP.u.u_tp,u.u_tp);gl
 // a layer into SCENE with its blend mode (BLENDS, canvas.html). The GPU mixes normal, add, screen and multiply by itself, on
 // premultiplied linear light; multiply in two passes, so it also is right where nothing lies below. Every other mode reads
 // a copy of what lies below in the layer shader.
-function layerQuad(mode){const q=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4),A=[gl.ONE,gl.ONE_MINUS_SRC_ALPHA],own=!!mode&&!['normal','add','screen','multiply'].includes(mode);
+// fan: the corners of a piece of a 3D layer (space3d.js), else the whole layer
+function layerQuad(mode,fan){const q=()=>fan?gl.drawArrays(gl.TRIANGLE_FAN,0,fan):gl.drawArrays(gl.TRIANGLE_STRIP,0,4),A=[gl.ONE,gl.ONE_MINUS_SRC_ALPHA],own=!!mode&&!['normal','add','screen','multiply'].includes(mode);
   gl.uniform1f(LP.u.cap,mode==='screen'?1:0);gl.uniform1i(LP.u.u_bd,2);gl.uniform1i(LP.u.u_bm,own?BLEND_INDEX[mode]||0:0);
   if(own){gl.activeTexture(gl.TEXTURE2);const to=SCENE,d=target(ncFB?'backdrop_nc':'backdrop',to.w,to.h);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,to.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,d.fb);
     gl.blitFramebuffer(0,0,to.w,to.h,0,0,to.w,to.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,to.fb);
