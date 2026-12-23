@@ -55,7 +55,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - A layer that solo hides is deselected, so X and G never hit something you can't see. A greyed layer in the list has a + that puts it in the group in solo; dragging it onto a group works too. Over the groups X / Delete and F2 act on the group last clicked (`tgCur`).
 
 ## Adjustment layers (src/layers.js, Magnus 2026-12-23)
-- Effects act only inside the layer's own shape (its transform and parents), always with a sharp edge. The effects see the comp's frame as one layer: Edges, Crop, Gradient and so on count from the comp, the same at every zoom.
+- Effects act only inside the layer's own shape (its transform and parents), with a sharp edge (a blur with Clip to layer off softens the shape, see Effects). The effects see the comp's frame as one layer: Edges, Crop, Gradient and so on count from the comp, the same at every zoom.
 - Zoomed in, `lyAdjustAhead` first draws the layers up to the last Adjustment as a whole comp. `ly_adjust` mixes the result with what lies below; a mask belongs in that mix. Test: `tests/wadjust.js`.
 
 ## Tools in the viewer: one registry (src/tools.js, rule for every agent)
@@ -197,6 +197,7 @@ Test: `tests/wtlsearch.js`.
 - Direct manipulation: click a graph / ramp to add a point / stop, drag it, drag it off to remove it; the picked one shows small typed fields. Plain numbers stay normal fields (keyable, exposable in Nodes).
 - For a standard effect call `registerEffect(id, {params, aliases, version, category, render, grow, ...})` after installing its labels. This also registers its renderer, optional growth, node and search command. Add its icon to gen_cmdicons.js (requires @hugeicons/core-free-icons 4.5.0). New control types that need the whole row return `wide:true`.
 - Built: Gaussian Blur (canvas.html), Nodes (effectnodes.js), Curves, Gradient Map, Map Range (fxcolor.js); colour, blur and light (fxlook.js), keying (fxkey.js), distort (fxwarp.js), pictures from nothing and Grain (fxgen.js).
+- Clip to layer (`clip`, on by default) in Gaussian, Directional, Radial and Lens Blur: on = cut where the layer ends, off = the blur runs on until it has faded and Edges does nothing (its row is grey: an effect's `idle(values, layer)` names such values, for every panel). On an Adjustment layer Edges always counts, at the comp's edge, and off blurs the layer's shape the same way (`lyCover` in layers.js); a blur inside Nodes keeps the sharp shape there. Projects from before it look the same: Transparent gets it off (`fxClipOld`). Test: tests/wclip.js.
 - A new effect is ONE `fxAdd(id, {name, category, aliases, labels, enums, params, main, render, grow, timed})` (fxlook.js): the effect on a layer, the node, its sockets, keys, search entry and command follow. Param helpers: `fxNum`, `fxPct`, `fxPx`, `fxDeg`, `fxEnum`, `fxBool`, `fxColor`. Edges outside the picture: `FX_EDGE` + `fxEdgeU`. Icon: one line in `FX_ICONS` (gen_cmdicons.js), used for both. Add a line in `tests/wfx.js`, which tests every effect the same way (fails for one without a line).
 - An effect that makes a picture from nothing: `fxGen` (fxgen.js). It covers the layer as an effect; as a node it has no picture going in. `timed` = the picture depends on the frame too (Grain).
 - A shader is compiled the first time it is used, so more effects do not make the start slower.
@@ -269,6 +270,9 @@ Test: `tests/wtlsearch.js`.
 
 - `EFFECTS.transform` IS the Transform node: the effect draws a tiny graph (`ngXfGraph`) and its rows come from `ngXfRow`, so a change to the node changes both. No Mix, no Blend mode.
 - After it the picture is no longer the layer's rectangle: `FXR.past`, and `FXR.rect` = the whole buffer (`FXR.layer` stays where the layer is). On an Adjustment layer the frame is the comp, so it moves and fades everything below, seen inside the layer's shape.
+
+### The board is measured once per drawing
+`ngDraw` puts the nodes in, reads the place of every socket, and only then draws the cables. Do not measure (`getBoundingClientRect`, `offsetHeight`) and write in turns: the browser then lays out the whole board each time (80 nodes took 1.8 s, now 0.1 s). Test: `tests/wnodelayers.js`, which also covers Nodes on comp layers, 3D layers and an Image node with a log profile.
 
 ### Repeat (src/nodezone.js, test: `tests/wnoderepeat.js`)
 `repeat_in` and `repeat_out` are a pair (Blender's repeat zone): what lies between them is done `rep_count` times, and what reaches the end of a round starts the next. `Iteration` counts from 0.

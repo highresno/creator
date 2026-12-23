@@ -97,6 +97,7 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .fx.sel .fxname .fxtype{color:var(--text-muted)}
 .fx.collapsed{margin-bottom:2px}
 .fx.off .fxbody{opacity:.5}
+.idle,.prow:has(>.idle)>.plabel{opacity:.45} /* a value that does nothing as the effect is set now */
 .mini{width:var(--control-h-sm);height:var(--control-h-sm);border-radius:var(--radius-control);display:grid;place-items:center;color:var(--text-muted);flex:none;
   transition:background var(--duration-micro) var(--easing-out),color var(--duration-micro) var(--easing-out)}
 .mini:hover{background:var(--surface-overlay);color:var(--text)}
@@ -1344,7 +1345,8 @@ const LABELS={
   'param.blend':'Blend mode',
   'help.radius':'Size of the blur, in layer pixels (like AE). Drag, or click to type. Shift for fine, Ctrl to snap.',
   'help.dimensions':'Blur in both directions, or only one.',
-  'help.edges':'What the blur sees outside the layer. Transparent lets the blur spread past the layer edge.',
+  'help.edges':'What the blur sees outside the layer.',
+  'param.clip':'Clip to layer','help.clip':'On cuts the blur where the layer ends. Off lets it run on until it has faded.',
   'param.blur_alpha':'Blur alpha','help.blur_alpha':'Off keeps the layer\'s own edges: only the colours inside are blurred.',
   'help.linear_light':'Blur in linear light. Off blurs display values, which darkens bright edges.',
   'help.amount':'Master amount: how much of the finished effect is used. Every effect has it.',
@@ -1369,13 +1371,17 @@ const SHELL_PARAMS=[ // every effect gets these from the shared effect shell (Ma
   BLEND_PARAM,
   {id:'amount',type:'number',unit:'%',default:100,min:0,hardMax:100,step:0.1,drag:0.5,snap:5,decimals:0},
 ];
+// the values of an effect that do nothing as it is set now (their rows are grey): its idle(values, layer)
+const fxClipIdle=(v,L)=>v.clip===false&&L?.kind!=='Adjustment'?['edges']:[];
+const ctxIdle=(c,L)=>{const o=c.inst||c.n;return !!o&&!!EFFECTS[o.effect]?.idle?.(o.values,L).includes(c.p.id)&&!o.vin?.clip};
 const EFFECTS={
-  gaussian_blur:{version:1,category:'blur',kind:'neighborhood',main:'radius',
+  gaussian_blur:{version:1,category:'blur',kind:'neighborhood',main:'radius',idle:fxClipIdle,
     aliases:['blur','gaussian','soften','soft','defocus','smooth','fast box blur','box blur','camera blur','haze'],
     params:[
       {id:'radius',type:'number',unit:'px',default:10,min:0,hardMax:2000,step:0.1,drag:0.5,snap:10,decimals:1,spatial:true},
       {id:'dimensions',type:'enum',default:'both',options:['both','horizontal','vertical']},
       {id:'edges',type:'enum',default:'extend',options:['extend','mirror','transparent']},
+      {id:'clip',type:'bool',default:true},
       {id:'blur_alpha',type:'bool',default:true},
       {id:'linear_light',type:'bool',default:true},
     ]},
@@ -1457,12 +1463,13 @@ const FX_FS={
   decode:'uniform sampler2D u_t;uniform vec4 u_rect;uniform float u_tp;void main(){vec2 p=(uv-u_rect.xy)/(u_rect.zw-u_rect.xy);if(p.x<0.||p.y<0.||p.x>1.||p.y>1.){o=vec4(0);return;}vec4 c=texture(u_t,p);if(u_tp>1.5){o=c;return;}if(u_tp>.5&&c.a>0.)c.rgb/=c.a;o=vec4(cpLin(c.rgb)*c.a,c.a);}',
   copy:'uniform sampler2D u_t;void main(){o=texture(u_t,uv);}',
   // one separable pass. u_rect = the layer inside the (maybe grown) buffer, in uv; u_half = half a texel, in uv.
-  // Extend / Mirror read only inside the layer and leave what is outside it alone; Transparent reads 0 past the buffer.
+  // Extend / Mirror / 4 read only inside the layer and leave what is outside it alone (4: nothing lies outside); 2 reads 0 past the buffer.
   blur:`uniform sampler2D u_t;uniform vec2 u_dir;uniform float u_sigma;uniform int u_edge;uniform int u_perc;uniform vec4 u_rect;uniform vec2 u_half;
     vec4 samp(vec2 p){
       if(u_edge==2){if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)return vec4(0);}
       else{vec2 lo=u_rect.xy,sz=u_rect.zw-u_rect.xy;
         if(u_edge==1){vec2 q=(p-lo)/sz;q=1.-abs(1.-mod(q,2.));p=lo+q*sz;}
+        if(u_edge==4&&(p.x<lo.x||p.y<lo.y||p.x>u_rect.z||p.y>u_rect.w))return vec4(0);
         p=clamp(p,lo+u_half,u_rect.zw-u_half);}
       vec4 c=texture(u_t,p);if(u_perc==1)c.rgb=pow(max(c.rgb,0.),vec3(1./2.2));return c;}
     void main(){
@@ -1533,7 +1540,7 @@ function gaussianBlur(inT,e,w0,h0,outKey,res){
   }
   // what the halving (boxes) and the bilinear upscale already blurred, in full-res px²; the rest is the pass's sigma
   const pre=k=>k?.25*(4**k-1)/3+4**k/6:0,rest=k=>Math.sqrt(Math.max(.04,sigma*sigma-pre(k)))/2**k;
-  const edge={i:{extend:0,mirror:1,transparent:2}[v.edges]},perc={i:v.linear_light?0:1},rect=FXR.rect;
+  const edge={i:fxEdge(v)},perc={i:v.linear_light?0:1},rect=FXR.rect;
   if(hx){const d=target('bh',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[1/w,0],u_sigma:rest(kx),u_edge:edge,u_perc:perc,u_rect:rect,u_half:[.5/w,.5/hh]});src=d}
   if(vy){const d=target('bv',w,hh);pass('blur',d,{u_t:src.tex,u_dir:[0,1/hh],u_sigma:rest(ky),u_edge:edge,u_perc:perc,u_rect:rect,u_half:[.5/w,.5/hh]});src=d}
   if(v.blur_alpha===false){const d=target('ka',w0,h0);pass('keepa',d,{u_in:inT.tex,u_b:src.tex});src=d}
@@ -1541,13 +1548,19 @@ function gaussianBlur(inT,e,w0,h0,outKey,res){
   pass('shell',out,{u_in:inT.tex,u_b:src.tex,u_amount:amount,u_blend:{i:BLEND_INDEX[v.blend]}});
   return out;
 }
-// how far past the layer an effect reaches, in layer px [x, y] (only a blur with Transparent edges does)
-const FX_GROW={gaussian_blur:v=>v.edges!=='transparent'||!v.amount?[0,0]:[v.dimensions!=='vertical'?v.radius*3.5/3:0,v.dimensions!=='horizontal'?v.radius*3.5/3:0]};
+// Clip to layer in the blurs. Off = past the layer lies nothing and the blur runs on until it has faded, whatever Edges says.
+// Not said (a blur inside another effect) = Transparent runs on. On an Adjustment layer the picture is the comp's frame and
+// Edges always counts there: Clip only softens the layer's shape (lyCover in layers.js).
+const fxOnAdj=()=>FXR.host?.uid==='adj';
+const fxClipped=v=>v.clip===undefined||fxOnAdj()?v.edges!=='transparent':v.clip;
+const fxEdge=v=>!fxClipped(v)?2:v.edges==='transparent'?4:v.edges==='mirror'?1:0;
+// how far past the layer an effect reaches, in layer px [x, y] (a blur does when it is not clipped)
+const FX_GROW={gaussian_blur:v=>fxClipped(v)||!v.amount?[0,0]:[v.dimensions!=='vertical'?v.radius*3.5/3:0,v.dimensions!=='horizontal'?v.radius*3.5/3:0]};
 // for the stack being rendered: rect = where the layer sits in the effect buffer, host = the layer, root = what the picture going into this effect depends on
 const FXR={rect:[0,0,1,1],host:null,root:''};
 const RENDERERS={gaussian_blur:gaussianBlur};
 // after a Transform the picture is no longer the layer's rectangle: a blur spreads, and what comes later decides how far the picture must reach
-const fxSpreads=v=>'edges' in v?{...v,edges:'transparent'}:v;
+const fxSpreads=v=>'edges' in v?{...v,edges:'transparent',clip:false}:v;
 function fxGrowOf(L,list){let gx=0,gy=0;FXR.host=L;FXR.moved=false;
   for(const [i,e] of list.entries()){let g=[0,0];
     if(e.effect==='transform'){const rest=list.slice(i+1),blur=rest.filter(x=>FX_GROW[x.effect]&&x.effect!=='transform'&&x.effect!=='effect_nodes').map(x=>FX_GROW[x.effect](fxSpreads(x.values),x,[gx,gy]));
@@ -1667,7 +1680,7 @@ function valueFields(ctxs,o={}){const L=o.L||sel;
   const lk=o.link||(o.kg&&XF_LINK[o.kg]);if(cs.length===2&&lk&&(lk[2]||L))linkToggle(ctl,lk[2]||L,lk[0],lk[1]); // lk[2]: who holds the link when it is not the layer (a node)
   cs.forEach((c,i)=>{c.el.addEventListener('pointerenter',()=>{hoverReset=ctxs[i].reset});c.el.addEventListener('pointerleave',()=>{if(hoverReset===ctxs[i].reset)hoverReset=null});
     c.el.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();paramMenu(e.clientX,e.clientY,ctxs[i])})});
-  const update=()=>cs.forEach((c,i)=>{c.update();if(typeof drvMark==='function')drvMark(c.el,ctxs[i]);if(typeof exReady!=='undefined'&&exReady)exMark(c.el,ctxs[i])});
+  const update=()=>{ctl.classList.toggle('idle',ctxs.every(c=>ctxIdle(c,L)));cs.forEach((c,i)=>{c.update();if(typeof drvMark==='function')drvMark(c.el,ctxs[i]);if(typeof exReady!=='undefined'&&exReady)exMark(c.el,ctxs[i])})};
   return {el:ctl,cs,update}}
 function makeRow(label,help,ctxs,o={}){
   const row=el('div','prow');

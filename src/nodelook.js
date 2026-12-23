@@ -42,12 +42,14 @@ ngCmd('nodes.label_colour','Node colour…',['color','colour','label','tag'],()=
 
 // ---------- width: drag the edge. Every picked node gets the same width ----------
 var NG_WIDTH=[120,640],ngCanWide=n=>!['in','frame','reroute'].includes(n.type);
-function ngWidthGrip(d,n){if(n.w)d.style.setProperty('--node-w',n.w+'px');d.append(el('i','ng-wz'))}
+// a type with long names starts wider
+var NG_WIDE=['corner_pin','displace','lens_distortion','random','set_alpha'],ngOwnW=n=>NG_WIDE.includes(n.type)?ngToken('--node-w-wide'):NG_W;
+function ngWidthGrip(d,n){if(!n.w&&NG_WIDE.includes(n.type))d.style.setProperty('--node-w','var(--node-w-wide)');if(n.w)d.style.setProperty('--node-w',n.w+'px');d.append(el('i','ng-wz'))}
 function ngWidthDrag(ev,g){const z=ev.target.closest('.ng-wz');if(!z)return false;ev.preventDefault();
   const n=ngNode(g,z.closest('.ng-node').dataset.id);if(!n)return true;
   const list=ngSel.has(n.id)?ngPicked(g).filter(ngCanWide):[n],s0=JSON.stringify(g),w0=ngWOf(n),x0=ev.clientX;let moved=false;
   ngGesture(ev,g,e2=>{const dx=(e2.clientX-x0)/ngCam.z;if(!moved&&Math.abs(dx)<3)return;moved=true;
-    const w=clamp(ngGrid(w0+dx),...NG_WIDTH);for(const o of list)if(w===NG_W)delete o.w;else o.w=w;ngDraw(true)},
+    const w=clamp(ngGrid(w0+dx),...NG_WIDTH);for(const o of list)if(w===ngOwnW(o))delete o.w;else o.w=w;ngDraw(true)},
     ok=>{if(!ok)Object.assign(g,JSON.parse(s0));else if(moved)ngRecord(g,s0,'node width');ngDraw(true)});
   return true}
 ngCmd('nodes.reset_width','Reset node width',['width','size','wide','narrow','default'],()=>{const l=ngLookPick(n=>n.w&&ngCanWide(n));if(l.length)ngEdit('reset node width',()=>{for(const n of l)delete n.w})});

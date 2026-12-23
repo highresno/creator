@@ -36,7 +36,7 @@ function ngLib(label,add,drop){const put=(a,d)=>{if(d&&NG.includes(d.g))NG.splic
   AppHistory.push({label,run:k=>k==='from'?put(D,A):put(A,D)});return add}
 function ngClone(g){const c=JSON.parse(JSON.stringify(g));delete c.name0;c.id='g'+(++ngN);let n=2,base=g.name.replace(/ \d+$/,'');while(NG.some(x=>x.name===base+' '+n))n++;c.name=base+' '+n;ngAddrMove(c.nodes,g.id,c.id);return ngLib('duplicate Nodes',c)}
 // older graphs: exposed = [{nid,pid,name}] (one value each) -> inputs on an Inputs node. The layer's value keeps its id.
-function ngMigrate(g){for(const n of g.nodes){n.inp=n.inp||{};n.vin=n.vin||{}}g.iN=g.iN||0;if(g.inputs)return ngMergeInputs(g);g.inputs=[]; // an 'inputs' node below becomes an Inputs node there
+function ngMigrate(g){for(const n of g.nodes){n.inp=n.inp||{};n.vin=n.vin||{}}fxClipOldNodes(g);g.iN=g.iN||0;if(g.inputs)return ngMergeInputs(g);g.inputs=[]; // an 'inputs' node below becomes an Inputs node there
   const xs=(g.exposed||[]).filter(x=>ngNode(g,x.nid));delete g.exposed;if(!xs.length)return ngMergeInputs(g);
   const x0=Math.min(...g.nodes.map(n=>n.x)),y0=Math.min(...g.nodes.map(n=>n.y)),io=ngNewNode(g,'inputs',x0-260,y0);
   for(const x of xs){const n=ngNode(g,x.nid),p=nodeParams(n).find(q=>q.id===x.pid);if(!p)continue;
@@ -340,10 +340,13 @@ function ngDraw(force,draft){const t=ngTarget();const g=draft||t?.g;
   for(const n of g.nodes)if(n.type!=='frame'&&ngSpec(n))ngWorld.append(ngNodeEl(t,g,n,draft)); // nodeshell.js draws every node
   // links: image links (inp) and value links (vin), from an output socket to an input socket
   ngApplyCam();
-  const link=(r,n,kind,k)=>{const [aid,sock]=ngRef(r),a=ngNode(g,aid);if(!a)return;const A=ngSockPos(a,'out',sock),B=ngSockPos(n,kind,k);
+  const wires=[]; // all sockets are measured before the first cable is drawn: measuring in between makes the browser lay out the whole board once per cable
+  const measure=(r,n,kind,k)=>{const [aid,sock]=ngRef(r),a=ngNode(g,aid);if(a)wires.push([r,n,kind,k,ngSockPos(a,'out',sock),ngSockPos(n,kind,k)])};
+  const link=(r,n,kind,k,A,B)=>{
     const p=document.createElementNS('http://www.w3.org/2000/svg','path');const route=ngRoute(A,B);p.setAttribute('d',route.path);p.dataset.to=n.id;p.dataset.k=k;if(ngOutKind(g,r)!=='image'&&(kind==='v'||ngOutKind(g,r)!=='any'))p.classList.add('val');
     const L2={from:r,to:n.id,kind,k,path:p,points:route.points,pts:route.points};if(ngHot&&ngHot.to===L2.to&&ngHot.k===k&&ngHot.kind===kind)p.classList.add('hot');ngLinks.push(L2);ngSvg.append(p)};
-  for(const n of g.nodes){for(const k in n.inp)if(k!=='zone')link(n.inp[k],n,'in',k);for(const k in n.vin)link(n.vin[k],n,'v',k)}
+  for(const n of g.nodes){for(const k in n.inp)if(k!=='zone')measure(n.inp[k],n,'in',k);for(const k in n.vin)measure(n.vin[k],n,'v',k)}
+  for(const w of wires)link(...w);
   ngZoneBoxes(g);ngSideDraw(g);if(g.id!==ngLastG&&ngView.clientWidth){ngLastG=g.id;requestAnimationFrame(ngFrame)}} // a graph shown for the first time is framed
 // the Inputs list (Properties order): drag to reorder, double-click renames, the field = the input's default, right-click = menu
 function ngSideDraw(g){ngInputDetails(g);ngOutsDraw(g);ngSecList(g,x=>{const r=el('div','ng-inrow'+(x.sec?' in-sec':'')+(x.hide?' hid':''));r.dataset.id=x.id;const nm=el('span','ng-inn');nm.textContent=x.name;InlineName.mark(nm,'input',g.id+'/'+x.id);r.append(nm);

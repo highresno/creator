@@ -98,14 +98,17 @@ function lySolidRow(L){const row=el('div','prow lysolid'),lab=el('span','plabel'
 
 // ---------- Adjustment layers: everything drawn so far goes through the layer's effects ----------
 // The effects see the comp's frame as one layer (their Edges, Crop, Gradient ... count from it, at any zoom), and the result
-// shows only inside the adjustment layer's own shape: its transform and its parents, always a sharp edge (Magnus 2026-12-23).
-FX_FS.ly_adjust=`uniform sampler2D u_a,u_t;uniform vec4 u_m,u_view,u_fx;uniform vec2 u_o,u_size,u_comp;uniform float u_h,u_op;uniform int u_own,u_hasm;uniform sampler2D u_msk;
+// shows only inside the adjustment layer's own shape: its transform and its parents. The edge is sharp, unless a blur has Clip to
+// layer off: then the shape itself is blurred the same way (Magnus 2026-12-23).
+const LY_SHAPE='uniform vec4 u_m;uniform vec2 u_o,u_size;float shape(vec2 s,float px){vec2 d=s-u_o,l=vec2(dot(u_m.xy,d),dot(u_m.zw,d)),e=min(l,u_size-l)/vec2(length(u_m.xy),length(u_m.zw))*px;return clamp(min(e.x,e.y)+.5,0.,1.);}'; // s = screen px, px = pixels here per screen px
+FX_FS.ly_cover=LY_SHAPE+'uniform vec4 u_v;void main(){o=vec4(shape(u_v.xy+gl_FragCoord.xy*u_v.z,1./u_v.z));}'; // the shape over the comp's frame
+FX_FS.ly_adjust=LY_SHAPE+`uniform sampler2D u_a,u_t,u_cov;uniform int u_soft;uniform vec2 u_frame;uniform vec4 u_view,u_fx;uniform vec2 u_comp;uniform float u_h,u_op;uniform int u_own,u_hasm;uniform sampler2D u_msk;
   void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec2 s=gl_FragCoord.xy;if(u_h>0.)s.y=u_h-s.y; // screen px from the top
-    vec2 p=(s-u_view.xy)/u_view.z,d=s-u_o,l=vec2(dot(u_m.xy,d),dot(u_m.zw,d)),e=min(l,u_size-l)/vec2(length(u_m.xy),length(u_m.zw)); // comp px; layer px; px to the edge
+    vec2 p=(s-u_view.xy)/u_view.z; // comp px
     bool inComp=all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,u_comp));
     vec4 fx=texture(u_t,(p+u_fx.xy)/u_fx.zw);float k=u_op;if(u_hasm==1)k*=texture(u_msk,(p+u_fx.xy)/u_fx.zw).r; // its Mask effects (mask.js)
     if(u_own==1)fx=texelFetch(u_t,i,0);
-    o=mix(texelFetch(u_a,i,0),fx,inComp?clamp(min(e.x,e.y)+.5,0.,1.)*k:0.);}`; // takes the place of what was below, see-through parts too
+    o=mix(texelFetch(u_a,i,0),fx,inComp?(u_soft==1?texture(u_cov,p/u_frame).a:shape(s,1.))*k:0.);}`; // takes the place of what was below, see-through parts too
 let lyScr=null,lyAhead=null,lyAdjVer=0;const lyAdjOwn=new WeakMap(); // lyScr = the stand-in that is the comp's frame; lyAdjOwn = one per layer
 const lyAdjusts=L=>L.kind==='Adjustment'&&L.op>0&&inTime(L)&&(L.preview||L.effects).some(e=>e.enabled&&RENDERERS[e.effect]);
 const lyInView=(c,ox,oy)=>ox>=0&&oy>=0&&ox+comp.w*c.zoom<=W&&oy+comp.h*c.zoom<=H;
@@ -114,7 +117,7 @@ function lyCopy(key,x,y,w,h,flip){const d=target(key+(ncFB?'_nc':''),w,h);gl.bin
 // the effects on what SCENE holds now; the whole comp must be in it
 function lyAdjustFx(L,P,c,ox,oy){const z=c.zoom,w=Math.max(1,Math.floor(comp.w*z+1e-6)),h=Math.max(1,Math.floor(comp.h*z+1e-6)), // whole pixels only, or Edges would pull in a half see-through one
     b=lyCopy('below',ox,ncFB?oy:H-oy-h,w,h,!ncFB);
-  Object.assign(P,{tex:b.tex,w:w/z,h:h/z,effects:L.effects,preview:L.preview,fxRest:L.fxRest,srcVer:++lyAdjVer});runEffects(P,z);L.fxRest=P.fxRest;return P}
+  Object.assign(P,{tex:b.tex,w:w/z,h:h/z,pw:w,ph:h,effects:L.effects,preview:L.preview,fxRest:L.fxRest,srcVer:++lyAdjVer});runEffects(P,z);L.fxRest=P.fxRest;return P}
 const lyStandIn=()=>({uid:'adj',effects:[],linTex:true,ax:0,ay:0,px:0,py:0,sx:1,sy:1,rot:0});
 // zoomed in, SCENE holds a part of the comp only: the layers up to the last Adjustment are first drawn once more, as a whole
 // comp (never sharper than its own pixels), and each Adjustment layer keeps its result for the real drawing
@@ -124,6 +127,14 @@ function lyAdjustAhead(c,ox,oy){lyAhead=null;if(c3FreeNow())return;const n=layer
   try{W=Math.max(1,Math.floor(comp.w*z+1e-6));H=Math.max(1,Math.floor(comp.h*z+1e-6));SCENE=target('adj_comp',W,H);ncFB=SCENE.fb;ncFlip=-1;lyAhead=got;lyCut=n+1;
     gl.bindFramebuffer(gl.FRAMEBUFFER,SCENE.fb);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);drawStack({...c,zoom:z},0,0)}
   finally{lyCut=0;({W,H,ncFB,ncFlip,SCENE}=was);gl.bindFramebuffer(gl.FRAMEBUFFER,SCENE.fb);gl.viewport(0,0,W,H)}}
+// the layer's shape over the comp's frame, softened by each blur that has Clip to layer off (the very same blur, on the shape). Extend, so
+// a layer that covers the comp stays whole at the comp's edge. null = no such blur, the edge is sharp. m, o = the shape in screen px
+function lyCover(L,P,m,o,ox,oy,z){const soft=(L.preview||L.effects).filter(e=>e.enabled&&e.values.clip===false&&e.values.blur_alpha!==false&&fxHasClip(e.effect)&&kmFxOn(L,e));if(!soft.length)return null;
+  const w=P.pw,h=P.ph,res=w/P.w,was=[FXR.rect,FXR.host],first=target('ly_cov',w,h);let t=first;pass('ly_cover',t,{u_m:m,u_o:o,u_size:[L.w,L.h],u_v:[ox,oy,z/res,0]});
+  FXR.rect=[0,0,1,1];FXR.host=P;
+  try{for(const e of soft)t=RENDERERS[e.effect](t,{effect:e.effect,values:{...e.values,edges:'extend',blend:'normal',amount:e.values.amount>0?100:0,highlights:0}},w,h,t===RT.ly_cov0?'ly_cov1':'ly_cov0',res)}
+  finally{[FXR.rect,FXR.host]=was}
+  return t===first?null:t}
 function lyAdjust(L,c,ox,oy){
   if(!lyAdjusts(L)||!fxInit())return;
   const z=c.zoom,at=(u,v)=>{const w=localToWorld(L,u,v);return [ox+w[0]*z,oy+w[1]*z]},o=at(0,0),u=at(1,0),v=at(0,1),ux=u[0]-o[0],uy=u[1]-o[1],vx=v[0]-o[0],vy=v[1]-o[1],D=ux*vy-uy*vx;
@@ -137,8 +148,8 @@ function lyAdjust(L,c,ox,oy){
     gl.uniform2f(LP.u.size,P.w,P.h);gl.uniform2f(LP.u.pos,0,0);gl.uniform2f(LP.u.anc,0,0);gl.uniform2f(LP.u.scl,1,1);gl.uniform2f(LP.u.rot,1,0);
     gl.uniform2f(LP.u.pad,0,0);gl.uniform1f(LP.u.ezoom,0);gl.uniform1f(LP.u.grid,0);gl.uniform3f(LP.u.pm0,1,0,0);gl.uniform3f(LP.u.pm1,0,1,0);
     layerQuad(L.blend);t=lyCopy('adj_t',0,0,W,H)}
-  gl.disable(gl.BLEND);fxTriBind();const mk=mskAdjust(L,P);
-  pass('ly_adjust',SCENE,{u_a:a.tex,u_t:t.tex,u_m:[vy/D,-vx/D,-uy/D,ux/D],u_o:o,u_size:[L.w,L.h],u_comp:[comp.w,comp.h],u_view:[ox,oy,z,0],u_fx:[...P.fxGrow,fw,fh],u_h:ncFB?0:H,u_op:L.op,u_own:{i:own?1:0},u_hasm:{i:mk?1:0},...(mk?{u_msk:mk.tex}:{})});
+  gl.disable(gl.BLEND);fxTriBind();const mk=mskAdjust(L,P),m=[vy/D,-vx/D,-uy/D,ux/D],cov=lyCover(L,P,m,o,ox,oy,z);
+  pass('ly_adjust',SCENE,{u_a:a.tex,u_t:t.tex,u_m:m,u_o:o,u_soft:{i:cov?1:0},u_frame:[P.w,P.h],...(cov?{u_cov:cov.tex}:{}),u_size:[L.w,L.h],u_comp:[comp.w,comp.h],u_view:[ox,oy,z,0],u_fx:[...P.fxGrow,fw,fh],u_h:ncFB?0:H,u_op:L.op,u_own:{i:own?1:0},u_hasm:{i:mk?1:0},...(mk?{u_msk:mk.tex}:{})});
   lp()}
 // per layer in the draw loop: the parent matrix (identity without a parent)
 function lyUniforms(L){const m=lyReady?lyPM(L):[1,0,0,1,0,0];gl.uniform3f(LP.u.pm0,m[0],m[2],m[4]);gl.uniform3f(LP.u.pm1,m[1],m[3],m[5])}

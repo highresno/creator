@@ -46,7 +46,7 @@ ngCmd('nodes.add_transform','Add Transform node',[...NG_ALIASES.transform,'node'
 var ngMoved=(g,n)=>{const by=x=>x.type==='transform'&&!kmNgBypass(g,x);return [...ngUp(g,n)].some(by)||g.nodes.some(x=>x.type==='repeat_out')&&ngZonesOf(g).some(z=>z.body.has(n.id)&&g.nodes.some(x=>z.body.has(x.id)&&by(x)))}; // in a Repeat: also one later in the round
 // What a Transform moves off the comp can not be seen, so it does not grow the buffer (unless layers outside the comp are
 // shown, or another Transform may bring it back: then at most by the size of the layer).
-function ngSeenPast(L){if(S.outside)return [L.w,L.h];
+function ngSeenPast(L){if(S.outside||c3On(L))return [L.w,L.h]; // a 3D layer: a camera may show it anywhere
   const M=lyInv(ngWorldM(L)),q=[[0,0],[comp.w,0],[0,comp.h],[comp.w,comp.h]].map(p=>lyApply(M,...p)),step=v=>Math.max(0,Math.ceil(v/64)*64);
   return [0,1].map(i=>{const v=q.map(p=>p[i]),s=i?L.h:L.w;return step(Math.max(-Math.min(...v),Math.max(...v)-s))})}
 FX_GROW.effect_nodes=(v,e,had=[0,0])=>ngGrow(ngExpanded(ngOf(e),true),e,had);
@@ -58,7 +58,7 @@ function ngGrow(g,e,had,later=false,spread=[0,0]){
     const n=ngRefNode(g,ref);if(!n||busy.has(n))return had;busy.add(n);
     const off=kmNgBypass(g,n),move=!off&&n.type==='transform';let add=[0,0];
     const vals={};if(!off&&(move||FX_GROW[n.type]))for(const p of nodeParams(n)){const top=p.type==='number'&&!p.one&&ngImgLink(g,n,p.id)&&ngPicNum(e,g,n.vin[p.id],'range');vals[p.id]=top?ngConv(top[1],p):ngVal(e,n,p.id,g)}
-    if(!off&&!move&&FX_GROW[n.type]){if('edges' in vals&&(FXR.moved||ngMoved(g,n)))vals.edges='transparent';add=FX_GROW[n.type](vals)}
+    if(!off&&!move&&FX_GROW[n.type]){const v=FXR.moved||ngMoved(g,n)?fxSpreads(vals):vals;add=FX_GROW[n.type](v)}
     const from=ngRefs(n).map(r=>reach(r,again||move,blurs.map((b,i)=>b+add[i])));
     let far=[0,1].map(i=>Math.max(0,...from.map(f=>f[i]))+add[i]);
     if(ngIsIo(n))far=[...had];
