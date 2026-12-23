@@ -52,6 +52,7 @@ function ngMakePorts(g,ref,node,kind,key){
       {name:'Image',type:'layer',p:{id:'layer',type:'layer'},def:null,mode:'comp'});
     ref=view.id+':'+input.id;
   }
+  if(ngZoneType(node)&&key===NG_NEW)key=ngZoneAdd(g,node,ngOutKind(g,ref)).id;
   if(node.type==='out'&&key===NG_NEW)key=ngOutputAdd(g,ngOutKind(g,ref)==='any'?'image':ngOutKind(g,ref)).id;
   return [ref,key];
 }
@@ -118,7 +119,7 @@ function ngLinkPicked(){
 // ---------- duplicate, copy, cut, paste. Links between the copied nodes stay, links to the rest are dropped (Blender) ----------
 var ngClip=null;
 function ngTakePicked(g){
-  const ids=new Set(ngPicked(g).filter(n=>n.type!=='out').map(n=>n.id));
+  const ids=new Set(ngZonePairs(g,ngPicked(g).filter(n=>n.type!=='out')).map(n=>n.id));
   for(const f of g.nodes)if(ids.has(f.id)&&f.type==='frame')for(const kid of ngFrameKids(g,f))if(kid.type!=='out')ids.add(kid.id);
   const nodes=structuredClone(g.nodes.filter(n=>ids.has(n.id)));
   ngEachWire(nodes,(n,map,key,ref)=>{if(!ids.has(ngRef(ref)[0]))delete map[key]});
@@ -163,9 +164,10 @@ function ngPaste(){
 function ngDeletePicked(label='delete nodes'){
   if(!ngSel.size)return;
   ngEdit(label,g=>{
-    const list=ngPicked(g).filter(n=>n.type!=='out'),io=g.nodes.filter(ngIsIo);
+    const list=ngZonePairs(g,ngPicked(g).filter(n=>n.type!=='out')),io=g.nodes.filter(ngIsIo);
     const last=io.every(n=>list.includes(n))&&(io.find(n=>!ngTidyInputs(n))||io[0]);
     const gone=new Set(list.filter(n=>n!==last).map(n=>n.id));
+    for(const n of list)if(n.type==='repeat_out')ngZoneDissolve(g,n);
     for(const id of gone)ngDetach(g,ngNode(g,id));
     g.nodes=g.nodes.filter(n=>!gone.has(n.id));ngSel.clear();
   });
@@ -202,7 +204,7 @@ function ngSameParam(old,p){
 }
 function ngSwapSearch(){
   const g=ngTarget()?.g;if(!g||ngDragging)return;
-  const can=n=>!['in','out','frame','reroute'].includes(n.type);
+  const can=n=>!['in','out','frame','reroute'].includes(n.type)&&!ngZoneType(n);
   if(!ngPicked(g).some(can))return toast('Select a node to swap');
   const items=[],add=(name,caption,icon,type,child)=>items.push({kind:'command',id:'nodes.swap.'+(child?.id||type),name,caption,aliases:EFFECTS[type]?.aliases||[type],
     icon:cmdIcon(icon)||'',run:()=>{if(ngTarget()?.g===g)ngEdit('swap node',g2=>{for(const n of ngPicked(g2).filter(can))ngSwap(g2,n,type,child)})}});

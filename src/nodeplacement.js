@@ -42,7 +42,7 @@ function ngBranchOutput(g,n,source){
 // Shift bypasses only the stream passing through the node. Parameter drivers
 // stay with the node. Never guess between two image inputs or two outputs.
 function ngSpliceOut(g,n){
-  if(['in','out','frame'].includes(n.type))return false;
+  if(['in','out','frame'].includes(n.type)||ngZoneType(n))return false;
   const uses=[];
   ngEachWire(g.nodes,(other,map,key,ref)=>{
     if(ngRef(ref)[0]===n.id)uses.push({map,key,ref});

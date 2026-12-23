@@ -13,7 +13,7 @@ function ngCopyInto(to,nodes,from){
 function ngInsertIntoGroup(){
   const g=ngTarget()?.g;if(!g||ngDragging)return;
   const inst=[...ngSel].reverse().map(id=>ngNode(g,id)).find(n=>n?.group),child=inst&&ngById(inst.group);
-  const members=ngPicked(g).filter(n=>n!==inst&&!['in','out'].includes(n.type)),inside=new Set(members);
+  const members=ngZonePairs(g,ngPicked(g).filter(n=>n!==inst&&!['in','out'].includes(n.type))),inside=new Set(members);
   if(!child||!members.length)return toast('Select nodes and the group they go into');
   if(members.some(n=>n.group&&ngContains(ngById(n.group),child.id)))return toast('A group cannot contain itself');
   const all=new Set([inst,...members]);
@@ -68,7 +68,7 @@ function ngInsertIntoGroup(){
 // Separate from group: the selected nodes move out, beside the group, in every place the group is used, so no picture changes.
 function ngSeparate(){
   const g=ngTarget()?.g;if(!g||ngDragging)return;
-  const users=g.outputs?ngGroupUsers(g):[],members=ngPicked(g).filter(n=>!['in','out'].includes(n.type)),inside=new Set(members);
+  const users=g.outputs?ngGroupUsers(g):[],members=ngZonePairs(g,ngPicked(g).filter(n=>!['in','out'].includes(n.type))),inside=new Set(members);
   if(!users.length)return toast('Open a group first');
   if(!members.length)return toast('Select nodes to separate');
   const rest=n=>n&&!inside.has(n)&&!ngIsIo(n)&&n.type!=='out',fed=n=>[...ngUp(g,n)].some(rest);

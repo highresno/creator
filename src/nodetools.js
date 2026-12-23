@@ -119,7 +119,7 @@ var ngRefs=n=>[...Object.values(n.inp||{}),...Object.values(n.vin||{})];
 var ngConsumers=(g,id)=>g.nodes.filter(o=>ngRefs(o).some(r=>ngRef(r)[0]===id));
 function ngDownstream(g,n){const out=new Set(),q=[n.id];while(q.length){const id=q.pop();for(const o of ngConsumers(g,id))if(!out.has(o)&&o!==n){out.add(o);q.push(o.id)}}return out}
 // a node can go into a noodle when it is free (no links yet) and can take what flows in it
-function ngCanInsert(g,n){if(!n||['in','out','frame'].includes(n.type))return false;if(ngRefs(n).length||ngConsumers(g,n.id).length)return false;
+function ngCanInsert(g,n){if(!n||['in','out','frame'].includes(n.type)||ngZoneType(n))return false;if(ngRefs(n).length||ngConsumers(g,n.id).length)return false;
   if(n.group)return ngOutsOf(ngById(n.group)).some(o=>ngGroupRoute(n,o.kind));
   return n.type==='reroute'||n.type==='math'||!!(NODE_TYPES[n.type].ins.length&&NODE_TYPES[n.type].out)}
 function ngFits(g,n,L2){const k=ngOutKind(g,L2.from);if(n.group)return !!ngGroupRoute(n,k);if(n.type==='reroute')return true;if(k==='image'||(k==='any'&&L2.kind==='in'))return NODE_TYPES[n.type].ins.length>0;return !!NODE_TYPES[n.type].numKey&&(k==='value:number'||k==='any')}
@@ -155,7 +155,7 @@ function ngDetach(g,n){const T2=(n.group?ngSpec(n):NODE_TYPES[n.type])||{},img=n
   for(const o of g.nodes){if(o===n)continue;for(const kind of ['in','v']){const map=kind==='v'?o.vin:o.inp;for(const k in map){if(ngRef(map[k])[0]!==n.id)continue;const s=kind==='v'?val:img;
     delete map[k];if(s&&ngLinkOk(g,s,o,kind,k))map[k]=s}}}
   n.inp={};n.vin={}}
-function ngPullOut(){if(!ngSel.size)return;ngEdit('pull out of chain',g=>{for(const id of ngSel){const n=ngNode(g,id);if(!n||['in','out','frame'].includes(n.type))continue;ngDetach(g,n);n.y+=ngHOf(n)+40}})}
+function ngPullOut(){if(!ngSel.size)return;ngEdit('pull out of chain',g=>{for(const id of ngSel){const n=ngNode(g,id);if(!n||['in','out','frame'].includes(n.type)||ngZoneType(n))continue;ngDetach(g,n);n.y+=ngHOf(n)+40}})}
 // Arrange nodes: columns by how far a node is from the end of its chain, each column as wide as its widest node; in a column the
 // nodes sit at the height of what feeds them (so a chain is a straight line) and never overlap. Frames keep their nodes.
 function ngArrange(){ngEdit('arrange nodes',g=>{const ns=g.nodes.filter(n=>n.type!=='frame');if(!ns.length)return;const fr=g.nodes.filter(n=>n.type==='frame').map(f=>[f,ngFrameKids(g,f)]);
@@ -166,7 +166,7 @@ function ngArrange(){ngEdit('arrange nodes',g=>{const ns=g.nodes.filter(n=>n.typ
     const key=node=>{
       for(const [kind,map] of [['in',node.inp],['v',node.vin]]){
         for(const [port,ref] of Object.entries(map)){
-          const source=ngRefNode(g,ref);
+          const source=port!=='zone'&&ngRefNode(g,ref);
           if(source&&depth[source.id]>d)return ngFeedY(g,ref,node,kind,port);
         }
       }

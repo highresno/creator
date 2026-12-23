@@ -85,3 +85,5 @@
 .ng-node .ng-sock{z-index:1}
 .ng-pic{display:block;width:calc(100% - 2 * var(--node-pad));height:auto;margin:var(--node-pad);border-radius:var(--radius-control);background:var(--surface-sunken,var(--surface))}
 .ng-ms{position:absolute;left:var(--node-pad);bottom:calc(100% + var(--space-1));font-size:var(--node-label-size);color:var(--node-label);white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+/* a Repeat: the frame around everything that is done again */
+.ng-zone{position:absolute;pointer-events:none;border:var(--hairline) solid var(--accent-edge);border-radius:var(--node-radius);background:color-mix(in srgb,var(--accent) 5%,transparent)}

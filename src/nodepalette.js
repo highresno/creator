@@ -58,11 +58,13 @@ function ngAddSearch(event,context){
     }
   }
   for(const type of Object.keys(NODE_TYPES)){
-    if(['out','group'].includes(type)||type==='in'&&context&&(g.outputs||!wanted)||context&&type==='frame')continue;
+    if(['out','group'].includes(type)||NODE_TYPES[type].zone||type==='in'&&context&&(g.outputs||!wanted)||context&&type==='frame')continue;
     if(type==='frame'){item('Frame','Add frame',(draft,[x,y])=>ngCreateFrame(draft,x-24,y-14,[]));continue}
     option(type);
   }
   for(const child of NG)if(!ngContains(child,g.id))option('group',child);
+  item('Repeat','Node',(draft,[x,y])=>{const what=ngZoneKind(source||wanted||'image'),[s,e]=ngZoneNew(draft,x-24,y-14,what);
+    if(from)(what==='image'?s.inp:s.vin).s1=from;else if(wanted){const to=ngNode(draft,node.id);(kind==='v'?to.vin:to.inp)[key]=e.id+':s1'}return [s,e]},NG_ALIASES.repeat,'nodes.add_repeat');
   if(!context)for(const entry of ngLibraryRest())
     item(entry.name,'Library',(draft,[x,y])=>ngGroupNode(draft,ngLibraryLoad(entry),x-24,y-14),['library','group'],'nodes.group');
   if(!context)item('New group','Empty group',(draft,[x,y])=>ngGroupNode(draft,ngEmptyGroup(),x-24,y-14),['group','empty','new'],'nodes.group');
