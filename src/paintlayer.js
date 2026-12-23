@@ -66,7 +66,7 @@ let pdOnion=(()=>{try{return localStorage.getItem('create.proto.onion')==='1'}ca
 COMMANDS.push(
   {id:'paint.new_drawing',name:'New drawing',aliases:['paint','frame','cel','blank','empty','brush'],run:()=>pdCanAdd()&&pdStep(sel,'new drawing',()=>pdPlace(sel,{id:null},[]))},
   {id:'paint.duplicate_drawing',name:'Duplicate drawing to playhead',aliases:['copy','paint','frame','cel','brush'],run:()=>{if(!pdCanAdd())return;const ids=pdIds(sel,pdPicked(sel));pdStep(sel,'duplicate drawing',()=>pdPlace(sel,{id:null},[...ids]))}},
-  {id:'paint.onion',name:'Onion skin',aliases:['paint','ghost','previous','next','drawing','frames','light table'],checked:()=>pdOnion,run:()=>{pdOnion=!pdOnion;try{localStorage.setItem('create.proto.onion',pdOnion?'1':'0')}catch(e){}dirty=true}});
+  {id:'paint.onion',name:'Onion skin',aliases:['paint','ghost','previous','next','drawing','frames','light table'],checked:()=>pdOnion,run:()=>{if(!COMPS[compCur])return;pdOnion=!pdOnion;try{localStorage.setItem('create.proto.onion',pdOnion?'1':'0')}catch(e){}dirty=true}});
 tlHost.addEventListener('contextmenu',e=>{const m=e.target.closest('.tl-key.drw'),L=m&&lyByUid(m.closest('.tl-bar').dataset.uid);if(!L)return;e.preventDefault();e.stopPropagation();if(tlLocked(L))return;
   if(sel!==L)selOnly(L);const id=kid(L,pdKey(L),+m.dataset.f);if(!tlKsel.has(id))tlKsel=new Set([id]);tlRender(true);
   openMenu(e.clientX,e.clientY,[{cmd:'paint.duplicate_drawing'},{cmd:'paint.new_drawing'},'sep',{cmd:'key.delete_selected',label:tlKsel.size>1?'Delete drawings':'Delete drawing',danger:true}])},true);

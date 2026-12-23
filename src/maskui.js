@@ -14,7 +14,7 @@ function mskDraw(L,form,vals,label){let M,s;AppHistory.group(label||'new mask',(
     let e=L.effects.find(x=>x.uid===P.selected);if(!(e&&e.effect==='mask'&&!mskOf(e))){e=newInstance('mask');L.effects=[...L.effects,e]}e.values.mask=M.uid;P.selected=e.uid;L.pick=[e.uid];L.view=e.uid;pushUndo(L,from,stateOf(L),label||'new mask')});
   vcMaskPick.set(M,s?[s.uid]:[]);afterLayerEdit();return {H:M,e:s}}
 // a source that is not drawn: into the active mask, or a new mask on the selected layer
-function mskSource(form,label){const M=mskActive(),L=sel,F=M||L,g=()=>{const k=M?lyMul(lyInv(vcW(M)),vcW(L)):LY_I,a=lyApply(k,L.w/2,L.h/2);return {sh_x:round1(a[0]),sh_y:round1(a[1]),sh_w:round1(L.w*Math.hypot(k[0],k[1])/2),sh_h:round1(L.h*Math.hypot(k[2],k[3])/2)}};
+function mskSource(form,label){if(!sel||!mskCan(sel))return;const M=mskActive(),L=sel,F=M||L,g=()=>{const k=M?lyMul(lyInv(vcW(M)),vcW(L)):LY_I,a=lyApply(k,L.w/2,L.h/2);return {sh_x:round1(a[0]),sh_y:round1(a[1]),sh_w:round1(L.w*Math.hypot(k[0],k[1])/2),sh_h:round1(L.h*Math.hypot(k[2],k[3])/2)}};
   return M?vcAddShape(M,form,g,label):mskDraw(L,form,g(),label)}
 // free from its parent, or tied to a layer: it stays where it is
 function mskParent(M,uid){const N={...M,parent:uid};if((M.parent||null)===(uid||null))return;Object.assign(N,lyParState(M));N.effects=M.effects;lySetParent(N,uid);if(!N.parent)N.parent=null;const p=vcMaskPick.get(M);mskStep(uid?'parent mask':'clear mask parent',()=>{mskSwap(M,N);if(p)vcMaskPick.set(N,p)})}
@@ -102,11 +102,11 @@ const mskRowsSig=()=>mskReady?JSON.stringify(mskAll().map(M=>[M.uid,M.keys,mskUs
 
 // ---------- commands ----------
 const mskFree=()=>mskAll().filter(M=>!mskUsers(M).length);
-function mskLink(){const L=sel,[x,y]=lastPtr;mskMenu(x-110,y,220,null,uid=>{const from=stateOf(L),e=newInstance('mask');e.values.mask=uid;L.effects=[...L.effects,e];P.selected=e.uid;L.pick=[e.uid];L.view=e.uid;pushUndo(L,from,stateOf(L),'link mask');afterLayerEdit()},{none:false})}
+function mskLink(){if(!mskAll().length)return;const L=sel,[x,y]=lastPtr;mskMenu(x-110,y,220,null,uid=>{const from=stateOf(L),e=newInstance('mask');e.values.mask=uid;L.effects=[...L.effects,e];P.selected=e.uid;L.pick=[e.uid];L.view=e.uid;pushUndo(L,from,stateOf(L),'link mask');afterLayerEdit()},{none:false})}
 {const panels=['viewer','timeline','properties'];COMMANDS.push(
-  {id:'mask.new',name:'New mask',aliases:['mask','matte','cut','roto','add'],panels,run:()=>{const L=sel,b=boxOf(L);mskDraw(L,'rect',{sh_x:round1((b[0]+b[2])/2),sh_y:round1((b[1]+b[3])/2),sh_w:round1(b[2]-b[0]),sh_h:round1(b[3]-b[1])})}},
+  {id:'mask.new',name:'New mask',aliases:['mask','matte','cut','roto','add'],panels,run:()=>{const L=sel;if(!L||!mskCan(L))return;const b=boxOf(L);mskDraw(L,'rect',{sh_x:round1((b[0]+b[2])/2),sh_y:round1((b[1]+b[3])/2),sh_w:round1(b[2]-b[0]),sh_h:round1(b[3]-b[1])})}},
   {id:'mask.gradient',name:'Gradient mask',aliases:['mask','gradient','fade','ramp','soft'],panels,run:()=>mskSource('gradient','gradient mask')},
-  {id:'mask.brush',name:'Brush mask',aliases:['mask','paint','brush','roto','draw','erase'],panels,run:()=>{const e=sel.effects.find(x=>x.uid===P.selected);if(!mskActive()&&!(e&&e.effect==='mask'))mskDraw(sel,null,null,'brush mask');ViewTools.set('brush')}},
+  {id:'mask.brush',name:'Brush mask',aliases:['mask','paint','brush','roto','draw','erase'],panels,run:()=>{if(!sel||!mskCan(sel))return;const e=sel.effects.find(x=>x.uid===P.selected);if(!mskActive()&&!(e&&e.effect==='mask'))mskDraw(sel,null,null,'brush mask');ViewTools.set('brush')}},
   {id:'mask.layer',name:'Mask from layer',aliases:['mask','matte','track matte','luma','alpha','brightness','layer'],panels,run:()=>mskSource('layer','mask from layer')},
   {id:'mask.link',name:'Link existing mask',aliases:['mask','link','share','reuse','same'],panels,run:mskLink},
   {id:'mask.follow',name:'Mask follows the layer',aliases:['mask','parent','unlink','attach','stick','free'],panels,checked:()=>{const M=mskActive();return !!M&&M.parent===sel.uid},run:()=>{const M=mskActive();if(M)mskParent(M,M.parent===sel.uid?null:sel.uid)}},
