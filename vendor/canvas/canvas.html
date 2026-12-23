@@ -673,6 +673,8 @@ function snapAxis(pos,size,axis,z,others){ // pos = proposed box start on this a
   for(const off of[0,size/2,size])for(const t of targets){const d=t-(pos+off);if(Math.abs(d)<=thr&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,t}}
   return best;
 }
+// a scale handle seen from the anchor, in layer px. onX / onY: the anchor lies in line with it, so that axis has nothing to pull on
+function boxAt(L,h){const hs=HANDLES(L),u=hs[h][0]-L.ax,v=hs[h][1]-L.ay;return{u,v,onX:Math.abs(u)<=.02*(hs[2][0]-hs[0][0]),onY:Math.abs(v)<=.02*(hs[2][1]-hs[0][1])}}
 const typedNum=()=>{if(!mv||!mv.typed)return null;const n=parseFloat(mv.typed);return Number.isFinite(n)?n:null};
 function update(wx,wy,e){ // apply the transform in progress for pointer (wx,wy)
   const c=shown(performance.now()),L=mv.L,t=mv.start,shift=e&&e.shiftKey,ctrl=e&&e.ctrlKey,n=typedNum();
@@ -696,15 +698,20 @@ function update(wx,wy,e){ // apply the transform in progress for pointer (wx,wy)
     if(ctrl&&n===null)r=Math.round(r/15)*15;   // Ctrl: 15° steps
     L.rot=Math.round(r*10)/10;
   }else{ // scale, around the anchor
+    let even=false; // Alt on a handle: the proportions stay
     const [d0x,d0y]=unrotate(L,mv.wx,mv.wy,t),[dx,dy]=unrotate(L,wx,wy,t);
     let fx=d0x?dx/d0x:1,fy=d0y?dy/d0y:1;
-    const h=mv.handle,corner=h!==undefined&&h<4,edgeX=h===5||h===7,edgeY=h===4||h===6;
+    const h=mv.handle;
     if(mv.kind==='modal'){const r=Math.hypot(dx,dy)/Math.max(1e-6,Math.hypot(d0x,d0y));fx=fy=r}
-    else if(corner&&!shift){const r=(dx*d0x+dy*d0y)/Math.max(1e-6,d0x*d0x+d0y*d0y);fx=fy=r} // corner keeps the aspect; Shift frees it
-    else if(edgeX){fy=shift?fx:1}else if(edgeY){fx=shift?fy:1}
+    else{ // a handle follows the pointer, X and Y each by itself; Alt = both by the same factor (Magnus 2026-12-23)
+      const b=mv.box||(mv.box=boxAt(L,h)),hx=b.u*t.sx,hy=b.v*t.sy,mx=h===4||h===6?0:hx,my=h===5||h===7?0:hy; // the handle from the anchor, and the part of it that this handle moves
+      const px=hx+dx-d0x,py=hy+dy-d0y,far=mx*mx+my*my; // where the handle goes: it keeps its distance to the pointer
+      if(e&&e.altKey){let r=(b.onX||!mx)&&(b.onY||!my)||!far?1:(px*mx+py*my)/far;if(ctrl&&t.sx)r=Math.round(r*t.sx*20)/20/t.sx;fx=fy=r;even=true}
+      else{fx=b.onX||!mx?1:px/mx;fy=b.onY||!my?1:py/my}
+    }
     if(n!==null){fx=n/100/(t.sx||1);fy=fx}   // typed: the scale % it should show (aspect kept)
     if(mv.axis==='x')fy=1;if(mv.axis==='y')fx=1;
-    if(ctrl&&n===null){fx=Math.round(fx*t.sx*20)/20/t.sx;fy=Math.round(fy*t.sy*20)/20/t.sy} // Ctrl: 5% steps
+    if(ctrl&&n===null&&!even){fx=Math.round(fx*t.sx*20)/20/t.sx;fy=Math.round(fy*t.sy*20)/20/t.sy} // Ctrl: 5% steps
     L.sx=Math.round(t.sx*fx*1000)/1000;L.sy=Math.round(t.sy*fy*1000)/1000;
   }
   showReadout(L);dirty=true;
@@ -1142,7 +1149,8 @@ cv.addEventListener('pointerdown',e=>{
   }
   if(e.button!==0)return;
   const [wx,wy]=worldAt(sx,sy),g0=gizmoAt(sx,sy),g=g0&&g0.op==='anchor'?null:g0; // RULE (Magnus): only Alt+drag moves the anchor; a plain press on it is an ordinary click
-  if(e.altKey){const T=sel||hit(wx,wy); // APPROVED (Magnus 2026-12-20): Alt+click/drag puts the anchor under the pointer and drags it
+  if(e.altKey&&!(g&&g.op==='scale')){const T=sel||hit(wx,wy); // on a scale handle Alt scales evenly (Magnus 2026-12-23)
+    // APPROVED (Magnus 2026-12-20): Alt+click/drag puts the anchor under the pointer and drags it
     if(T){e.preventDefault();if(T!==sel)selOnly(T);try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:T,from:snapT(T)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};
       const [u,v]=worldToLocal(T,wx,wy);setAnchorKeep(T,Math.round(u),Math.round(v));updateProps();showReadout(T);dirty=true;return}}
   if(g&&g.op==='anchor'&&false){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){};drag={kind:'anchor',L:sel,from:snapT(sel)};opCancel=()=>{if(drag&&drag.kind==='anchor'){applyState(drag.L,drag.from);drag=null;updateProps();dirty=true}};showReadout(sel);return}
@@ -1236,7 +1244,8 @@ addEventListener('keydown',e=>{
     // typed values: R 90, S 1.5, G X 120
     if(mv.kind==='modal'&&/^[0-9.\-]$/.test(e.key)){e.preventDefault();mv.typed+=e.key;again();return}
     if(mv.kind==='modal'&&e.code==='Backspace'){e.preventDefault();mv.typed=mv.typed.slice(0,-1);again();return}
-    if(e.key==='Shift'||e.key==='Control'){again()}
+    if(e.key==='Alt')e.preventDefault(); // or the browser's menu takes the keyboard
+    if(e.key==='Shift'||e.key==='Control'||e.key==='Alt'){again()}
     return;
   }
   if(e.code==='Space'){e.preventDefault();if(!spaceDown){spaceDown=true;spaceUsed=false;if(!drag)cv.className='grab'}return}
@@ -1274,7 +1283,8 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
   if(e.code==='Space'){spaceDown=false;if(!drag)cv.className='';
     if(!spaceUsed){const v=(sel&&sel.video)||layers.find(L=>L.video)?.video;if(v)v.paused?v.play():v.pause()}}
-  if(mv&&(e.key==='Shift'||e.key==='Control')&&mouse)update(...worldAt(...mouse),e);
+  if(mv&&e.key==='Alt')e.preventDefault();
+  if(mv&&(e.key==='Shift'||e.key==='Control'||e.key==='Alt')&&mouse)update(...worldAt(...mouse),e);
 });
 addEventListener('blur',()=>{spaceDown=false;drag=null;cv.className='';if(mv)endMove(false)});
 
