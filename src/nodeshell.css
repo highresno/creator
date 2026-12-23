@@ -1,6 +1,6 @@
 /* The node shell (nodeshell.js): how EVERY node looks, in one place (Magnus 2026-12-22). Change a --node value and all nodes follow. */
 :root{
-  --node-w:188px;--node-io-scale:.6;--node-row-h:var(--stack-row-h);--node-new-scale:.7;--node-sec-h:26px;
+  --node-w:188px;--node-w-wide:224px;--node-io-scale:.6;--node-row-h:var(--stack-row-h);--node-new-scale:.7;--node-sec-h:26px;
   --node-pad:var(--space-2);--node-port-pad:var(--space-3);--node-radius:var(--radius-panel);
   --node-bg:var(--surface);--node-edge:var(--border-control);--node-line:var(--border);--node-on:var(--accent);
   --node-title:var(--text);--node-title-size:var(--text-sm);--node-label:var(--text-muted);--node-label-size:var(--text-xs);

@@ -259,6 +259,9 @@ Test: `tests/wtlsearch.js`.
 - `EFFECTS.transform` IS the Transform node: the effect draws a tiny graph (`ngXfGraph`) and its rows come from `ngXfRow`, so a change to the node changes both. No Mix, no Blend mode.
 - After it the picture is no longer the layer's rectangle: `FXR.past`, and `FXR.rect` = the whole buffer (`FXR.layer` stays where the layer is). On an Adjustment layer the frame is the comp, so it moves and fades everything below, seen inside the layer's shape.
 
+### The board is measured once per drawing
+`ngDraw` puts the nodes in, reads the place of every socket, and only then draws the cables. Do not measure (`getBoundingClientRect`, `offsetHeight`) and write in turns: the browser then lays out the whole board each time (80 nodes took 1.8 s, now 0.1 s). Test: `tests/wnodelayers.js`, which also covers Nodes on comp layers, 3D layers and an Image node with a log profile.
+
 ### Repeat (src/nodezone.js, test: `tests/wnoderepeat.js`)
 `repeat_in` and `repeat_out` are a pair (Blender's repeat zone): what lies between them is done `rep_count` times, and what reaches the end of a round starts the next. `Iteration` counts from 0.
 - What goes round is `n.items` (picture, number, on/off, colour), the same list on both nodes; a link on the empty socket adds one. The pair is the wire `end.inp.zone` (never drawn), so copying, grouping and "what comes before" need no special case; `ngZonePairs` makes the two go together.
