@@ -162,7 +162,7 @@ function vcOverlay(c,ox,oy){if(!vcReady||clean)return;const scr=(x,y)=>[ox+x*c.z
   const seg=(a,b)=>{oc.beginPath();oc.moveTo(...a);oc.lineTo(...b);oc.lineWidth=3*d;oc.strokeStyle=col.halo;oc.stroke();oc.lineWidth=d;oc.strokeStyle=col.sel;oc.stroke()};
   const H=vcHost(),draws=!['select','text'].includes(tool)&&ViewTools.get(tool)?.group==='shape';
   if(H&&(H.mask||draws||vcPicked(H).length)){const W=vcW(H),picked=vcPicked(H),on=vcPenOn();
-    for(const e of vcShapes(H)){if(!e.enabled)continue;const p=picked.includes(e.uid);if(!p&&!H.mask&&!draws)continue;line(W,vcOutline(e.values),p?col.sel:col.muted,p?1.5:1)}
+    for(const e of vcShapes(H)){if(!e.enabled)continue;const p=picked.includes(e.uid);if(!p&&!H.mask&&!draws||e.values.sh_form==='brush'&&ViewTools.get(tool)?.group==='paint')continue;line(W,vcOutline(e.values),p?col.sel:col.muted,p?1.5:1)}
     if(H.mask)mskOverlay(H,scr,line,dot,seg);
     if(direct||pen)for(const e of vcShapes(H)){if(!e.enabled||!picked.includes(e.uid))continue;const m=vcSM(H,e),P=vcDots(e.values),s=vcSelOf(H,e),growing=on&&on.e===e;
       P.p.forEach((q,i)=>{if(!s.has(i)&&!(growing&&i===P.p.length-1))return;const a=scr(...lyApply(m,q[0],q[1]));for(const k of [2,4])if(Math.hypot(q[k],q[k+1])>1e-6){const b=scr(...lyApply(m,q[0]+q[k],q[1]+q[k+1]));seg(a,b);dot(b,false,3,true)}});
