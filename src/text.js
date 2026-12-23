@@ -179,7 +179,7 @@ function txStyleDrop(e,b){const f=txGet(e,'font'),F=txFont(f),r=b.getBoundingCli
 // ---------- typing in the viewer ----------
 let txEd=null; // {L, a, b, fresh, moved, anchor0}: the text being typed in; a..b = the selection
 const txTa=el('textarea','txta');txTa.spellcheck=false;txTa.setAttribute('aria-label','Text');document.body.append(txTa);
-const txTyped=()=>{if(txEd&&txEd.typing){txEd.typing=false;clearTimeout(txEd.tm);pCommit('typing')}}; // a burst of typing = one undo step
+const txTyped=()=>{if(txEd&&txEd.typing){txEd.typing=false;clearTimeout(txEd.tm);pCommit('typing','the text itself')}}; // a burst of typing = one undo step
 const txRefocus=()=>{if(txEd)setTimeout(()=>{const a=document.activeElement;if(txEd&&!menuEl&&!srch&&!document.querySelector('.txdrop')&&!(a&&a!==txTa&&a.matches('input,textarea')))txTa.focus({preventScroll:true})},0)};
 function txEdit(L,o={}){if(txEd&&txEd.L===L)return;if(txEd)txEnd();if(tlLocked(L))return;const e=txOf(L),n=e.values.text.length;
   if(!isSel(L)||sel!==L)selOnly(L);P.selected=e.uid;L.view=e.uid;L.pick=[e.uid];
@@ -191,7 +191,7 @@ function txEnd(){if(!txEd)return;txTyped();const s=txEd,L=s.L;txEd=null;txTa.blu
     if(s.fresh&&undo.slice(undo.indexOf(s.fresh)+1).every(u=>u.L===L)&&AppHistory.dropTo(s.fresh))afterLayerEdit();
     else{selOnly(L);layersDelete()}return}
   if(s.center&&layers.includes(L)){txMeasureLayer(L);const to=[L.w/2,L.h/2];if(Math.abs(L.ax-to[0])>.01||Math.abs(L.ay-to[1])>.01){const from=stateOf(L);setAnchorKeep(L,...to);
-      const last=AppHistory.last();if(last&&last.L===L&&last.label==='typing'&&last.to)last.to={...last.to,...snapT(L)};else pushUndo(L,from,stateOf(L),'typing')}} // the anchor stays in the middle of what was typed
+      const last=AppHistory.last();if(last&&last.L===L&&last.label==='typing'&&last.to)last.to={...last.to,...snapT(L)};else pushUndo(L,from,stateOf(L),'typing','the text itself')}} // the anchor stays in the middle of what was typed
   if(sel===L)panelBuild();tlRender(true)}
 const txSelTo=(a,b=a)=>{txEd.a=Math.min(a,b);txEd.b=Math.max(a,b);txEd.back=b<a;txTa.setSelectionRange(txEd.a,txEd.b,b<a?'backward':'forward');txEd.t0=performance.now();dirty=true;panelRefresh()};
 document.addEventListener('selectionchange',()=>{if(!txEd||document.activeElement!==txTa)return;const a=txTa.selectionStart,b=txTa.selectionEnd;if(a===txEd.a&&b===txEd.b)return;txEd.a=a;txEd.b=b;txEd.back=txTa.selectionDirection==='backward';txEd.t0=performance.now();dirty=true;panelRefresh()});
@@ -248,7 +248,7 @@ function txBoxDrag(L,h,wx,wy){txTyped();const e=txOf(L),from=stateOf(L),fx=[1,0,
   const w0=L.w,h0=L.h,ka=[L.ax/L.w,L.ay/L.h],keep=localToParent(L,fx*w0,fy*h0),p0=worldToLocal(L,wx,wy),frame={...L};document.body.classList.add('scrubbing');
   txFollow(ev=>{const p=worldToLocal(frame,...worldAt(...dev(ev))),v=e.values;if(ex)v.box_w=Math.max(1,Math.round(w0+(p[0]-p0[0])*ex));if(ey){if(v.box==='auto')v.box='fixed';v.box_h=Math.max(1,Math.round(h0+(p[1]-p0[1])*ey))}
       txMeasureLayer(L);L.ax=ka[0]*L.w;L.ay=ka[1]*L.h;const q=localToParent(L,fx*L.w,fy*L.h);L.px+=keep[0]-q[0];L.py+=keep[1]-q[1];dirty=true;panelRefresh()},
-    ok=>{document.body.classList.remove('scrubbing');if(ok)pushUndo(L,from,stateOf(L),'text box');else{applyState(L,from);txMeasureLayer(L)}panelBuild()})}
+    ok=>{document.body.classList.remove('scrubbing');if(ok)pushUndo(L,from,stateOf(L),'text box','drawn round this text');else{applyState(L,from);txMeasureLayer(L)}panelBuild()})}
 // Range: its start and end stand over the text and can be dragged
 function txRangeOf(){const L=sel;if(!L||L.kind!=='Text'||txEd||clean||!inTime(L))return null;const e=L.effects.find(x=>x.uid===P.selected);if(!e||e.effect!=='text_animator'||e.values.timing!=='range'||e.values.order!=='forward')return null;
   const lay=txSt(L).lay;if(!lay)return null;const U=txaUnits(lay,e.values.unit);if(!U.us.length)return null;txaBoxes(U.us);

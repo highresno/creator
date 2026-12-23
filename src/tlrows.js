@@ -31,11 +31,13 @@ function tlRowsSig(){return layers.map(L=>{const s=tlRV.get(L);return s&&s.size?
 function tlDblOpen(set){const anyOpen=set.some(L=>tlRowSet(L).size);
   for(const L of set){const s=tlRowSet(L);s.clear();if(!anyOpen)for(const g of tlUVals(L))s.add(g)}
   tlRender(true)}
-function tlRowClose(L,g){const s=tlRowSet(L);
+function tlRowClose(L,g){for(const [o,h] of fwKeys(L,g))tlRowShut(o,h);tlRender(true)} // on every selected layer
+function tlRowShut(L,g){const s=tlRowSet(L);
   if(g.startsWith('grp:')){const id=g.slice(4),G=tlGroups(L).find(x=>x.id===id);s.delete(g);s.delete('exp:'+id);if(G)for(const v of G.vals)s.delete(v)}
   else{const G=tlGroupOf(L,g); // closing one row of an open group: the others stay open on their own
-    if(G&&s.has('grp:'+G.id)&&s.delete('exp:'+G.id))for(const v of G.vals)s.add(v);s.delete(g)}
-  tlRender(true)}
+    if(G&&s.has('grp:'+G.id)&&s.delete('exp:'+G.id))for(const v of G.vals)s.add(v);s.delete(g)}}
+// a press on a row of L: L is the active layer, and what is selected stays selected when L is part of it
+function tlActive(L){if(!isSel(L))tlSelect(L);else if(sel!==L){sel=L;panelBuild()}}
 var TL_CHEV='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18"/></svg>'; // ArrowRight01Icon
 // a group header row: chevron, (effect icon), name, (eye for effects). Click = open/close the group; for an effect also picks it
 // in Properties (two presses = open it there, like everywhere). Right-click = the effect menu, or Close group.
@@ -48,7 +50,7 @@ function tlGrpRow(L,g,y,several,tr){
   const nm=el('span','tl-fxn');tlNameParts(nm,several&&L,[[G.label,e&&['fx',e.uid]]]);if(e&&e.name){const ty=el('i','tl-fxt');ty.textContent=lbl('effect.'+e.effect);nm.append(ty)}sn.append(nm);
   if(e){const eye=el('button','tl-pb');eye.innerHTML=e.enabled?TL_EYE:TL_EYE_OFF;const tip=e.enabled?'Turn effect off':'Turn effect on';eye.dataset.tip=tip;eye.setAttribute('aria-label',tip);
     eye.addEventListener('pointerdown',ev=>ev.stopPropagation());eye.addEventListener('mousedown',ev=>ev.stopPropagation());
-    eye.addEventListener('click',ev=>{ev.stopPropagation();if(tlLocked(L))return;if(sel!==L)tlSelect(L);pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true);dirty=true;tlRender(true)});sn.append(eye)}
+    eye.addEventListener('click',ev=>{ev.stopPropagation();if(tlLocked(L))return;tlActive(L);pChange((e.enabled?'turn off ':'turn on ')+lbl('effect.'+e.effect),()=>{e.enabled=!e.enabled},true);dirty=true;tlRender(true)});sn.append(eye)}
   names.append(sn);
   const sr=el('div','tl-row sub fxr grp');sr.dataset.uid=L.uid;sr.dataset.g=g;place(sr,y,SH);
   if(e){const line=el('i','tl-fxl');if(L.color)line.style.setProperty('--lc',labelCss(L.color));line.style.left=fx2px(L.in)+'px';line.style.width=Math.max(2,(L.out-L.in)*ppf())+'px';sr.append(line)}
@@ -66,7 +68,7 @@ function tlGrpRow(L,g,y,several,tr){
     x.addEventListener('click',ev=>ev.stopPropagation());x.addEventListener('dblclick',ev=>ev.stopPropagation());
     x.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();
       const close={label:'Close group',action:()=>tlRowClose(L,g)};
-      if(e){L.view=e.uid;if(sel!==L)tlSelect(L);fxPick(e.uid,false);const f=findFx(e.uid);if(f){effectMenu(f,ev.clientX,ev.clientY);return}}
+      if(e){L.view=e.uid;tlActive(L);fxPick(e.uid,false);const f=findFx(e.uid);if(f){effectMenu(f,ev.clientX,ev.clientY);return}}
       openMenu(ev.clientX,ev.clientY,[close])})}
 }
 // opening a group moves the rows, so a press on a NAME in its header waits until it cannot be a double-click (rename.js) any more

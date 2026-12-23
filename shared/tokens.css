@@ -190,6 +190,7 @@
   --search-min-w:140px;
   --ghost-fill:var(--accent-tint);  /* ghost frames: where something lands / was (one look everywhere) */
   --ghost-line:var(--accent);
+  --tl-lost:color-mix(in srgb,var(--bg) 72%,transparent);  /* what a clip loses while its end is dragged */
   --mb-search-w:var(--search-w);  /* search field in the header */
   --mb-tile-min:96px; --mb-tile-max:360px; --mb-tile-default:168px; /* grid tile width (Ctrl+wheel steps between min and max) */
   --mb-row:var(--p-z-24);         /* list rows, bin rows, detail rows */

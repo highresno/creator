@@ -120,12 +120,15 @@ function exFollowNames(){const c=typeof compCur!=='undefined'?compCur:0;if(c!==e
 
 // ---------- changing them (each = one undo step) ----------
 function exEdit(L,g,label,fn){if(tlLocked(L))return;const from=stateOf(L);fn();stepPush({L,from,to:stateOf(L),label});exMemo.clear();afterLayerEdit()}
-function exSet(L,g,src){src=src.trim();const x=exOf(L,g);if((x?x.src:'')===src)return;
+const exEach=(L,g,label,fn)=>fwEach(L,label,o=>{const h=o===L?g:fwGroup(L,g,o);if(h)fn(o,h)}); // on every selected layer that has the value
+function exSet(L,g,src){exEach(L,g,src.trim()?'expression':'remove expression',(o,h)=>exSetOne(o,h,src))}
+function exSetOne(L,g,src){src=src.trim();const x=exOf(L,g);if((x?x.src:'')===src)return;
   if(!src){exEdit(L,g,'remove expression',()=>exPut(L,g,null));return}
   exEdit(L,g,x?'edit expression':'add expression',()=>{exPut(L,g,{src,on:true});if(L.drv){const d={...L.drv};for(const k of exKeysOf(g))delete d[k];L.drv=Object.keys(d).length?d:null}})} // one owner per value: a driver on it goes
-function exToggle(L,g){const x=exOf(L,g);if(x)exEdit(L,g,x.on===false?'turn on expression':'turn off expression',()=>exPut(L,g,{...x,on:x.on===false}))}
+function exToggle(L,g){const was=exOf(L,g);if(!was)return;const on=was.on===false,label=on?'turn on expression':'turn off expression';exEach(L,g,label,(L,g)=>{const x=exOf(L,g);if(x)exEdit(L,g,label,()=>exPut(L,g,{...x,on}))})}
 // the result as keyframes, only where the straight line between two keys is not enough
-function exBake(L,g){if(!exOn(L,g))return;const C=L.ng?ngExLayer(L)||{in:0,out:comp.re+1}:L,a=Math.max(0,Math.ceil(C.in)),b=Math.min(C.out-1,comp.re!=null?Math.max(comp.re,a):C.out-1),fs=[];for(let f=a;f<=b;f++)fs.push(exVals(L,g,f));
+function exBake(L,g){exEach(L,g,'expression to keyframes',exBakeOne)}
+function exBakeOne(L,g){if(!exOn(L,g))return;const C=L.ng?ngExLayer(L)||{in:0,out:comp.re+1}:L,a=Math.max(0,Math.ceil(C.in)),b=Math.min(C.out-1,comp.re!=null?Math.max(comp.re,a):C.out-1),fs=[];for(let f=a;f<=b;f++)fs.push(exVals(L,g,f));
   const ps=g.startsWith('fx.')?['v']:KGROUPS[g],keep=fs.map((v,i)=>i===0||i===fs.length-1||v.some((x,j)=>Math.abs(x-(fs[i-1][j]+fs[i+1][j])/2)>1e-4));
   exEdit(L,g,'expression to keyframes',()=>{L.keys={...L.keys,[L.ng?g.slice(3):g]:fs.flatMap((v,i)=>keep[i]?[{f:a+i,v:Object.fromEntries(ps.map((p,j)=>[p,DRV_PCT[p]?v[j]/100:v[j]]))}]:[])};exPut(L,g,null)});if(!L.ng)tlRowSet(L).add(g);tlRender(true)}
 // removing / copying an effect takes its expressions along (same undo step as its keys)

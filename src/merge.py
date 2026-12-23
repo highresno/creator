@@ -150,6 +150,7 @@ exec(open(os.path.join(HERE,'patch_mask.py')).read())
 cjs = append_canvas_script(cjs, 'layergroups.js') # layer groups: N over the timeline (Magnus 2026-12-22)
 ccss+='\n'+open(os.path.join(HERE,'layergroups.css')).read()
 exec(open(os.path.join(HERE,'patch_space.py')).read())
+exec(open(os.path.join(HERE,'patch_follow.py')).read())
 exec(open(os.path.join(HERE,'patch_cmdneeds.py')).read())
 head=Lf[:Lf.index('<style>')]
 head=rep(head,'<title>Create · Layouts v1</title>','<title>Create: canvas + properties</title>\n<link rel="icon" type="image/svg+xml" href="icon/create-small.svg">')

@@ -13,7 +13,7 @@ function tlFxKeyed(layer){
 function tlFxControl(L,g){const k=fxKG(g),e=k&&fxKInst(L,g),p=e&&fxParams(e).find(x=>x.id===k.pid);if(!['color','curves','ramp'].includes(p?.type))return null;let from=null;
   const ctx={p,inst:e,label:KLABEL[g],get:()=>fxVal(e,k.pid)??p.default,base:()=>p.default,begin:()=>{if(!from)from=stateOf(L)},set:v=>{e.values[k.pid]=v;dirty=true;panelRefresh()},
     commit:()=>{if(!from)return;const f0=from;from=null;if(JSON.stringify(f0)===JSON.stringify(stateOf(L)))return;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),KLABEL[g]);tlRender(true)},change:v=>{ctx.begin();ctx.set(v);ctx.commit()}};
-  return tlControl(ctx)}
+  ctx.kg=g;ctx.onKey=true;fwField(ctx,L);return tlControl(ctx)}
 function tlControl(ctx){const c=ctx.p.type==='color'?CONTROLS.color(ctx):fxcMini(ctx);
   c.el.addEventListener('pointerdown',ev=>ev.stopPropagation());c.update();tlLive.push(c.update);return c.el}
 function tlFxVals(layer,key){

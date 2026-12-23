@@ -11,11 +11,13 @@ function mskStep(label,fn){fn();stepPush({L:sel,multi:[],label});afterLayerEdit(
 function mskSetOn(L,e,uid,label){const from=stateOf(L);e.values.mask=uid;pushUndo(L,from,stateOf(L),label);afterLayerEdit()}
 // a mask drawn or made on layer L: it goes into the picked empty Mask effect, or a new one last in the list
 function mskDraw(L,form,vals,label){let M,s;AppHistory.group(label||'new mask',()=>{const from=stateOf(L);M=mskMake({parent:L.uid});if(form){s=vcMakeShape(M,form,vals);M.effects=[s]}mskAdd(M);
-    let e=L.effects.find(x=>x.uid===P.selected);if(!(e&&e.effect==='mask'&&!mskOf(e))){e=newInstance('mask');L.effects=[...L.effects,e]}e.values.mask=M.uid;P.selected=e.uid;L.pick=[e.uid];L.view=e.uid;pushUndo(L,from,stateOf(L),label||'new mask')});
+    let e=L.effects.find(x=>x.uid===P.selected);if(!(e&&e.effect==='mask'&&!mskOf(e))){e=newInstance('mask');L.effects=[...L.effects,e]}e.values.mask=M.uid;P.selected=e.uid;L.pick=[e.uid];L.view=e.uid;pushUndo(L,from,stateOf(L),label||'new mask','drawn on this layer; mskEach gives the others their own')});
   vcMaskPick.set(M,s?[s.uid]:[]);afterLayerEdit();return {H:M,e:s}}
+// a new mask on every selected layer, each its own and in its own size
+const mskEach=(label,fn)=>fwEach(sel,label,L=>{if(mskCan(L))fn(L)});
 // a source that is not drawn: into the active mask, or a new mask on the selected layer
-function mskSource(form,label){if(!sel||!mskCan(sel))return;const M=mskActive(),L=sel,F=M||L,g=()=>{const k=M?lyMul(lyInv(vcFlat(M)),vcFlat(L)):LY_I,a=lyApply(k,L.w/2,L.h/2);return {sh_x:round1(a[0]),sh_y:round1(a[1]),sh_w:round1(L.w*Math.hypot(k[0],k[1])/2),sh_h:round1(L.h*Math.hypot(k[2],k[3])/2)}};
-  return M?vcAddShape(M,form,g,label):mskDraw(L,form,g(),label)}
+function mskSource(form,label){if(!sel||!mskCan(sel))return;const M=mskActive();let L=sel;const F=M||L,g=()=>{const k=M?lyMul(lyInv(vcFlat(M)),vcFlat(L)):LY_I,a=lyApply(k,L.w/2,L.h/2);return {sh_x:round1(a[0]),sh_y:round1(a[1]),sh_w:round1(L.w*Math.hypot(k[0],k[1])/2),sh_h:round1(L.h*Math.hypot(k[2],k[3])/2)}};
+  return M?vcAddShape(M,form,g,label):mskEach(label,o=>{L=o;mskDraw(L,form,g(),label)})}
 // free from its parent, or tied to a layer: it stays where it is
 function mskParent(M,uid){const N={...M,parent:uid};if((M.parent||null)===(uid||null))return;Object.assign(N,lyParState(M));N.effects=M.effects;lySetParent(N,uid);if(!N.parent)N.parent=null;const p=vcMaskPick.get(M);mskStep(uid?'parent mask':'clear mask parent',()=>{mskSwap(M,N);if(p)vcMaskPick.set(N,p)})}
 // layers that go away (deleted, moved into a comp): the masks tied to them stay where they are
@@ -52,8 +54,11 @@ CONTROLS.mask=function(ctx){const b=el('button','dd');b.innerHTML=`<span></span>
     openMenu(ev.clientX,ev.clientY,[{label:'Rename…',action:()=>InlineName.open('mask',M.uid,{el:b.firstChild})},{label:'Make a copy for this one',disabled:mskUsers(M).length<2,action:()=>mskSingle(sel,ctx.inst)},'sep',{label:'Remove mask',danger:true,action:()=>mskSetOn(sel,ctx.inst,null,'remove mask')}])});
   return {el:b,update}};
 // an empty mask for effect e: what is drawn next goes into it
-function mskNewOn(L,e){AppHistory.group('new mask',()=>{const from=stateOf(L),M=mskAdd(mskMake({parent:L.uid}));e.values.mask=M.uid;pushUndo(L,from,stateOf(L),'new mask')});afterLayerEdit()}
-function mskSingle(L,e){const M=mskOf(e);if(!M)return;AppHistory.group('copy mask',()=>{const from=stateOf(L),C=mskAdd(mskMake({...structuredClone(M),uid:undefined,name:undefined}));e.values.mask=C.uid;pushUndo(L,from,stateOf(L),'copy mask')});afterLayerEdit()}
+function mskNewOn(L,e){mskOwn(L,e,'new mask',mskNewOne)}
+function mskSingle(L,e){mskOwn(L,e,'copy mask',mskSingleOne)}
+const mskOwn=(L,e,label,fn)=>fwEach(L,label,o=>{const x=o===L?e:fwTwin(L.effects,e,o);if(x)fn(o,x)});
+function mskNewOne(L,e){AppHistory.group('new mask',()=>{const from=stateOf(L),M=mskAdd(mskMake({parent:L.uid}));e.values.mask=M.uid;pushUndo(L,from,stateOf(L),'new mask')});afterLayerEdit()}
+function mskSingleOne(L,e){const M=mskOf(e);if(!M)return;AppHistory.group('copy mask',()=>{const from=stateOf(L),C=mskAdd(mskMake({...structuredClone(M),uid:undefined,name:undefined}));e.values.mask=C.uid;pushUndo(L,from,stateOf(L),'copy mask')});afterLayerEdit()}
 InlineName.kind('mask',{obj:mskGet,get:id=>mskGet(id)?.name??null,set:(id,v)=>{const M=mskGet(id);if(M)mskStep('rename mask',()=>{const N=mskSwap(M,{...M,name:v});vcMaskPick.set(N,vcMaskPick.get(M)||[])})}});
 const mskShapeAt=uid=>{for(const M of mskAll()){const e=M.effects.find(x=>x.uid===uid);if(e)return {M:mskActive()?.effects.some(x=>x.uid===uid)?mskActive():M,e}}return null};
 InlineName.kind('mskshape',{picked:uid=>{const M=uid&&mskShapeAt(uid)?.M;if(!M)return null;const was=vcPicked(M);return {keys:was.map(u=>'mskshape:'+u),back:()=>vcPick(mskGet(M.uid)||M,was)}},
@@ -105,7 +110,7 @@ const mskRowsSig=()=>mskReady?JSON.stringify(mskAll().map(M=>[M.uid,M.keys,mskUs
 const mskFree=()=>mskAll().filter(M=>!mskUsers(M).length);
 function mskLink(){if(!mskAll().length)return;const L=sel,[x,y]=lastPtr;mskMenu(x-110,y,220,null,uid=>{const from=stateOf(L),e=newInstance('mask');e.values.mask=uid;L.effects=[...L.effects,e];P.selected=e.uid;L.pick=[e.uid];L.view=e.uid;pushUndo(L,from,stateOf(L),'link mask');afterLayerEdit()},{none:false})}
 {const panels=['viewer','timeline','properties'];COMMANDS.push(
-  {id:'mask.new',name:'New mask',aliases:['mask','matte','cut','roto','add'],panels,run:()=>{const L=sel;if(!L||!mskCan(L))return;const b=boxOf(L);mskDraw(L,'rect',{sh_x:round1((b[0]+b[2])/2),sh_y:round1((b[1]+b[3])/2),sh_w:round1(b[2]-b[0]),sh_h:round1(b[3]-b[1])})}},
+  {id:'mask.new',name:'New mask',aliases:['mask','matte','cut','roto','add'],panels,run:()=>{if(sel&&mskCan(sel))mskEach('new mask',L=>{const b=boxOf(L);mskDraw(L,'rect',{sh_x:round1((b[0]+b[2])/2),sh_y:round1((b[1]+b[3])/2),sh_w:round1(b[2]-b[0]),sh_h:round1(b[3]-b[1])})})}},
   {id:'mask.gradient',name:'Gradient mask',aliases:['mask','gradient','fade','ramp','soft'],panels,run:()=>mskSource('gradient','gradient mask')},
   {id:'mask.brush',name:'Brush mask',aliases:['mask','paint','brush','roto','draw','erase'],panels,run:()=>{if(!sel||!mskCan(sel))return;const e=sel.effects.find(x=>x.uid===P.selected);if(!mskActive()&&!(e&&e.effect==='mask'))mskDraw(sel,null,null,'brush mask');ViewTools.set('brush')}},
   {id:'mask.layer',name:'Mask from layer',aliases:['mask','matte','track matte','luma','alpha','brightness','layer'],panels,run:()=>mskSource('layer','mask from layer')},

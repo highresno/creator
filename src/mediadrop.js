@@ -22,12 +22,14 @@ const tlGhosts=[];
 const tlLandEl=el('div','tl-landline');document.body.append(tlLandEl);
 function tlLandShow(f){if(f==null){tlLandEl.style.display='none';return}const r=tracks.getBoundingClientRect(),x=r.left+fx2px(f);if(x<r.left||x>r.right){tlLandEl.style.display='none';return}
   tlLandEl.style.display='block';tlLandEl.style.left=x+'px';tlLandEl.style.top=r.top+'px';tlLandEl.style.height=r.height+'px'}
-function tlGhostShow(plan){const r=tracks.getBoundingClientRect();tlLandShow(plan.length?Math.min(...plan.map(p=>p.in)):null);
-  while(tlGhosts.length<plan.length){const g=el('div','tl-ghost');document.body.append(g);tlGhosts.push(g)}
-  tlGhosts.forEach((g,k)=>{const p=plan[k];if(!p){g.style.display='none';return}
-    const x0=Math.max(r.left,r.left+fx2px(p.in)),x1=Math.min(r.right,r.left+fx2px(p.out)),y=r.top+wy2px(vTop(p.t+1));
-    g.style.display=x1>x0?'flex':'none';g.style.left=x0+'px';g.style.width=(x1-x0)+'px';g.style.top=(y+3)+'px';g.style.height=(RH-6)+'px';
-    if(g.textContent!==p.m.name)g.textContent=p.m.name})}
+function tlGhostShow(plan){tlLandShow(plan.length?Math.min(...plan.map(p=>p.in)):null);
+  tlBoxes(tlGhosts,'tl-ghost',plan);plan.forEach((p,k)=>{if(tlGhosts[k].textContent!==p.m.name)tlGhosts[k].textContent=p.m.name})}
+// boxes laid over the clip rows: [{in,out,t}], cut off where the tracks end
+function tlBoxes(pool,cls,list){const r=tracks.getBoundingClientRect();while(pool.length<list.length){const g=el('div',cls);document.body.append(g);pool.push(g)}
+  pool.forEach((g,k)=>{const p=list[k];if(!p){g.style.display='none';return}
+    const x0=Math.max(r.left,r.left+fx2px(p.in)),x1=Math.min(r.right,r.left+fx2px(p.out)),y=r.top+wy2px(vTop(p.t+1))+3,h=RH-6;
+    g.style.display=x1>x0&&y+h>r.top&&y<r.bottom?'flex':'none';g.style.left=x0+'px';g.style.width=(x1-x0)+'px';g.style.top=y+'px';g.style.height=h+'px';
+    g.style.clipPath=y<r.top||y+h>r.bottom?`inset(${Math.max(0,r.top-y)}px 0 ${Math.max(0,y+h-r.bottom)}px 0)`:''})}
 function tlGhostHide(){tlGhosts.forEach(g=>g.style.display='none');tlSnapShow(null);tlLandShow(null)}
 // Alt+drop media on a clip = REPLACE that clip's source, like AE (Magnus): transform, timing, keys, effects stay
 const tlReplaceAt=e=>{if(!e.altKey)return null;const b=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&x.classList.contains('tl-bar'));return b?layers.find(L=>L.uid===b.dataset.uid&&!tlLocked(L))||null:null};
@@ -40,19 +42,23 @@ function releaseMedia(source){
     source.video.load();
   }else source?.src?.close?.();
 }
+// every selected layer gets the new source, one undo step
 async function tlReplaceSource(L,m){
   if(!ncFits(m)){toast(NC_SELF);return}
-  const owner=COMPS[compCur];
-  const request={};
-  pendingReplacements.set(L,request);
-  const s=await mediaSource(m);
-  const index=layers.indexOf(L);
-  if(index<0 || owner!==COMPS[compCur] || pendingReplacements.get(L)!==request){
-    releaseMedia(s);
-    return;
-  }
-  pendingReplacements.delete(L);
-  if(!s){toast('Could not load '+m.name);return}
+  const owner=COMPS[compCur],request={},ls=fwAll(L).filter(o=>!c3IsCam(o));
+  for(const o of ls)pendingReplacements.set(o,request);
+  const got=await Promise.all(ls.map(()=>mediaSource(m)));
+  const ok=ls.map((o,i)=>[o,got[i]]).filter(([o,s])=>{
+    const live=layers.includes(o)&&owner===COMPS[compCur]&&pendingReplacements.get(o)===request;
+    if(live)pendingReplacements.delete(o);
+    if(!live&&s)releaseMedia(s);
+    return live;
+  });
+  if(!ok.length)return;
+  if(ok.some(x=>!x[1])){toast('Could not load '+m.name);for(const x of ok)if(x[1])releaseMedia(x[1]);return}
+  AppHistory.group('replace source',()=>{for(const [o,s] of ok)tlPutSource(o,m,s)});
+}
+function tlPutSource(L,m,s){const index=layers.indexOf(L);
   const before=[...layers],sb=[...selSet];
   const N=layerClone(L,false);N.uid=L.uid;upload(N,s.src);N.video=s.video||null;if(s.video)tlVidLate(N,s.video);N.ax=L.ax/L.w*s.w;N.ay=L.ay/L.h*s.h;N.w=s.w;N.h=s.h;N.kind=s.video?'Video':'Image';delete N.comp;
   N.mid=m.id;N.cp=m.cp;N.srcRef=m.url?{url:m.url,kind:m.kind}:{kind:'audio'};N.audio=!!m.audio;N.audioOnly=!!s.audioOnly;if(s.audioOnly)N.kind='Audio';if(s.comp)ncMark(N,s.comp);if(!N.nameOwn)N.name=m.name;
