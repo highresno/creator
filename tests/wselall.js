@@ -124,7 +124,7 @@ const changed=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].filter(
   // ---------- the viewer ----------
   const view=(n,u,v,dx,dy,k,want,mod)=>T('viewer: '+n,'all',{},async()=>{const a=await get(k),[x,y]=await at('B',u,v),o=mod==='turn'?9:0;await drag(x+o,y+o,dx,dy,mod==='Alt'?mod:null);const b=await get(k);return want(a,b)?'':a+' > '+b});
   const ratio=(a,b)=>{const r=[0,1,2].map(i=>b[i]/a[i]);return Math.abs(r[0]-1)>.02&&r.every(x=>Math.abs(x-r[0])<.02)&&a[3]===b[3]};
-  view('scale handle',1,1,30,20,'L.sx',ratio);view('rotate at the corner',1,1,-25,30,'L.rot',by3,'turn');view('Alt+drag the anchor',.3,.3,25,10,'L.ax',(a,b)=>by3(a,b),'Alt');
+  view('scale handle',1,1,30,20,'L.sx',ratio);view('scale handle, Y',1,1,30,20,'L.sy',ratio);view('scale handle with Alt',1,1,30,20,'L.sy/L.sx',(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<.02)?'same':'','Alt');view('rotate at the corner',1,1,-25,30,'L.rot',by3,'turn');view('Alt+drag the anchor',.3,.3,25,10,'L.ax',(a,b)=>by3(a,b),'Alt');
   for(const [k,v,t] of [['g','L.px',by3],['s','L.sx',ratio],['r','L.rot',by3]])T('viewer: '+k,'all',{},async()=>{const a=await get(v),[x,y]=await at('B',.9,.8);await pg.mouse.move(x,y);await pg.keyboard.press(k);await pg.mouse.move(x+20,y+10);await pg.mouse.move(x+40,y-25);await pg.mouse.click(x+40,y-25);const b=await get(v);return t(a,b)?'':a+' > '+b});
   T('viewer: r, then right-click','none',{},async()=>{const [x,y]=await at('B',.9,.8);await pg.mouse.move(x,y);await pg.keyboard.press('r');await pg.mouse.move(x+40,y-25);await pg.mouse.click(x+40,y-25,{button:'right'})});
   for(const k of ['g','r','s'])T('viewer: Alt+'+k,'all',{},async()=>{const [x,y]=await at('B',.3,.3);await pg.mouse.move(x,y);await pg.keyboard.press('Alt+'+k)});

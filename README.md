@@ -70,7 +70,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - The tool button in a panel's header is `toolBtn(openAt)`. While the pie is open it gets every key.
 
 ## One pointer (rule for every agent, Magnus 2026-12-23)
-- Over the viewer and the timeline the pointer is always the same arrow (`--cur-arrow`) and hits at its tip. The box beside it (`#toolbox`, `updToolBox` in vendor/canvas/canvas.html) shows the active tool; Selection has none. No tool sets a cursor. What a press will take lights up instead (`tlHover`). Only the handles that scale and rotate a layer, and text being typed in, have their own pointer.
+- Over the viewer and the timeline the pointer is always the same arrow (`--cur-arrow`) and hits at its tip. The box beside it (`#toolbox`, `updToolBox` in vendor/canvas/canvas.html) shows the active tool; Selection has none, and neither has anything that moves, scales, rotates or places the anchor (G, R, S, the handles, Alt on the anchor): their numbers stand there. No tool sets a cursor. What a press will take lights up instead (`tlHover`). Only the handles that scale and rotate a layer, and text being typed in, have their own pointer.
 - With an edit tool (Razor, Ripple, Rolling, Slip, Slide) the clip under it shows a ruler with its own SOURCE time instead of its name (`tlClipRuler`), drawn by the same `tlTicks` as the timeline's ruler.
 
 ## Editing keys in the timeline (src/tledit.js, test: `tests/wtledit.js`, Magnus 2026-12-23)
@@ -346,6 +346,7 @@ All of it sits on the node, is drawn by the shell and never changes the result (
 - A path is `{c: closed, p: [[x, y, inX, inY, outX, outY, feather], ...]}` (vecpath.js) and is never changed in place. One keyframe holds the whole path (type `vpath`). An edit that adds or removes points goes through `vcPathAll`, which does it in every key.
 - Order for a shape: form, round corners, Combine, Offset path, Trim path, Repeater (`vcGeo`, cached). Add, cut and offset use Clipper (`assets/vector/`), fills are non-zero.
 - `vcUpdate` draws each changed Vector layer at screen size into `L.tex` before a paint; `boxOf(L)` is what the handles, the outline and snapping follow. Use it instead of `0,0,L.w,L.h`.
+- Scale handles (Magnus 2026-12-23): a corner follows the pointer, X and Y each by itself; an edge changes one axis; Alt (before or during the drag) scales both by the same factor. Shift does nothing. An axis the anchor lies in line with stands still. Test: `tests/whandles.js`.
 - `gizSel()` is what the transform handles act on: the layer, or a stand-in for the picked shape(s) or points.
 - Keys (approved): P = Pen, A = Direct selection, V = Selection, all in the viewer. Commands: `tool.*`, `shape.*`, `layer.new_vector`.
 
