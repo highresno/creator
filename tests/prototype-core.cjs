@@ -34,7 +34,7 @@ function editor(saved, graphs = []) {
     evalAll:noop, FX_FS:{}, RENDERERS:{}, FX_GROW:{}, NODE_TYPES:{},
     canKey:p=>['number','color','curves','ramp'].includes(p.type), ngAddrMove:noop, ngDrvFollow:noop, ngLimits:noop, ngHasName:()=>true, ngWidthDrag:()=>false, ngClock:null, ngPicProbes:()=>[], // drivers and expressions: tests/wnodedrive.js
     kmFxOn:()=>true, ngOf:effect=>effect.graph, ngInVal:(e,input)=>input.def,
-    runEffects:layer=>context.order.push(layer.uid), order:[], mskReady:false, mskCopyFor(){}, mskOrphan(){}
+    runEffects:layer=>context.order.push(layer.uid), order:[], mskReady:false, mskPaintIds:()=>[], mskCopyFor(){}, mskOrphan(){}
   });
   context.window=context;
   const run = code => vm.runInContext(code, context);

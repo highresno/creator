@@ -4,7 +4,7 @@
 //   M = {mask:true, uid:'mask3', name, parent, ax..rot, effects:[sources], keys}. It is built like a layer, so parenting, keys, undo and
 //   the shape editor (vector.js) take it as it is. Its px are the parent's px (the layer it was drawn on), or comp px without a parent.
 //   Shared by all users: the sources, their mode (sh_combine) and their animation. Local, on each user: feather, expand, invert, opacity.
-//   Sources: drawn forms, 'gradient' and 'layer' (another layer's alpha or brightness). New kind: a sh_form in VC_SRC + mskItem below.
+//   Sources: drawn forms, 'gradient', 'brush' (strokes, paintstroke.js) and 'layer' (another layer's alpha or brightness). New kind: a sh_form in VC_SRC + mskItem below.
 // RULE: comp.masks is never changed in place. Make a new array (and a new M for a change that is not a pushUndo on M): the next undo step
 // takes the difference along by itself (mskTake in stepPush, patch_mask.py).
 var mskReady=false,mskSeen=null; // mskSeen: comp.masks as the last undo step left it
@@ -34,7 +34,8 @@ function mskEval(t){for(const M of mskAll())evalAnim(M,t)}
 
 // ---------- the picture of a mask, as one user sees it ----------
 const MSK_MAX=2048,mskCv=document.createElement('canvas'),mskC2=document.createElement('canvas');
-const mskLive=M=>M.effects.filter(e=>{const v=e.values;if(!e.enabled||!kmFxOn(M,e))return false;return v.sh_form==='path'?v.sh_path.c&&v.sh_path.p.length>2:v.sh_form==='layer'?!!lyByUid(v.sh_layer):true}); // an open path does not cut yet
+const mskPainting=(M,e)=>!!pdLive&&pdLive.M===M&&pdLive.src===e; // the stroke being painted now lies in this source
+const mskLive=M=>(pdLive&&pdLive.M===M&&!M.effects.includes(pdLive.src)?[...M.effects,pdLive.src]:M.effects).filter(e=>{const v=e.values;if(!e.enabled||!kmFxOn(M,e))return false;return v.sh_form==='path'?v.sh_path.c&&v.sh_path.p.length>2:v.sh_form==='layer'?!!lyByUid(v.sh_layer):v.sh_form==='brush'?v.sh_ids.length>0||mskPainting(M,e):true}); // an open path does not cut yet
 const mskSrcOf=e=>e.values.sh_form==='layer'?lyByUid(e.values.sh_layer):null;
 // the layers a mask reads: they are drawn first, also when they are hidden
 const mskNeeds=e=>{const M=mskOf(e);return M?mskLive(M).map(mskSrcOf).filter(Boolean):[]};
@@ -42,7 +43,7 @@ function mskFeeds(L){if(!mskReady||!comp.masks||!comp.masks.length)return false;
 const mskRound=m=>m.map(x=>+x.toPrecision(7));
 // everything the picture depends on, but the size it is drawn at
 function mskSig(L,e){const M=mskOf(e);if(!M)return 0;const es=mskLive(M);if(!es.length)return 0;const v=e.values;
-  return [vpC,mskRound(lyMul(lyInv(ngWorldM(L)),vcFlat(M))),es.map(x=>[x.uid,x.values]),v.mask_feather,v.mask_expand,v.mask_invert,v.mask_op,mskScale(L),
+  return [vpC,mskRound(lyMul(lyInv(ngWorldM(L)),vcFlat(M))),es.map(x=>x.values.sh_form==='brush'?[x.uid,x.values,Strokes.rev,mskPainting(M,x)?pdLive.w.d.length+'/'+pdLive.geo:0]:[x.uid,x.values]),v.mask_feather,v.mask_expand,v.mask_invert,v.mask_op,mskScale(L),
     ...es.map(mskSrcOf).filter(Boolean).map(O=>[O.uid,O!==L&&mskRound(ngWorldM(O)),O.srcVer,cpKey(O),fxRevisions?fxRevisions.get(O):0])]}
 const mskScale=L=>{const m=ngWorldM(L);return +Math.sqrt(Math.max(1e-12,Math.abs(m[0]*m[3]-m[1]*m[2]))).toPrecision(5)}; // comp px per layer px: feather and expand are comp px
 
@@ -63,8 +64,17 @@ function mskItem(g,M,it,K,w,h){const v=it.v;g.fillStyle='#fff'; // tokens-ok: a 
   const soft=mskFeathered(v)&&!v.sh_mods.length;
   for(const c of it.copies){if(soft){g.setTransform(1,0,0,1,0,0);mskRings(g,lyMul(K,lyMul(c.m,vcMat(v))),v.sh_path);continue}
     g.setTransform(...lyMul(K,c.m));g.globalAlpha=c.a;g.fill(it.path||(it.path=vcTrace(it.gs)));g.globalAlpha=1}}
+// strokes, over the canvas as it lies now. all = everything they touched, erased or painted
+const mskPics=new Map();
+function mskStrokes(g,id,M,e,K,w,h,all){const v=e.values,m=lyMul(K,vcMat(v)),k=+Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3])).toPrecision(4);if(Math.abs(m[0]*m[3]-m[1]*m[2])<1e-9)return;
+  const I=lyInv(m),cs=[[0,0],[w,0],[w,h],[0,h]].map(p=>lyApply(I,...p)),xs=cs.map(p=>p[0]),ys=cs.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),live=mskPainting(M,e)?pdLive:null,q=Math.min(k,PD_MAX/(Math.max(...xs)-x),PD_MAX/(Math.max(...ys)-y));
+  const key=id+'/'+e.uid+(all?'/all':'');let p=mskPics.get(key)||Strokes.pic();mskPics.delete(key);mskPics.set(key,p);if(mskPics.size>8)mskPics.delete(mskPics.keys().next().value);
+  const c=p.draw({ids:v.sh_ids,w:Math.max(1,Math.ceil((Math.max(...xs)-x)*q)),h:Math.max(1,Math.ceil((Math.max(...ys)-y)*q)),k:q,gx:-x,gy:-y,start:live?0:Math.min(v.sh_t0,v.sh_t1),end:live?100:Math.max(v.sh_t0,v.sh_t1),live,all});
+  g.setTransform(...lyMul(m,[1/q,0,0,1/q,x,y]));g.drawImage(c,0,0)}
+// the eraser reaches what lies below too, as if the whole mask was painted: below x (1 - all it touched) + what is painted
+const mskWipes=(M,e)=>e.values.sh_form==='brush'&&e.values.sh_combine==='add'&&(e.values.sh_ids.some(id=>Strokes.get(id)?.erase)||mskPainting(M,e)&&pdLive.s.erase);
 FX_FS.msk_in='uniform sampler2D u_t;uniform float u_how;void main(){vec4 c=texture(u_t,uv);o=vec4(u_how<.5?c.a:pow(clamp(dot(c.rgb,vec3(.2126,.7152,.0722)),0.,1.),1./2.2));}'; // brightness as you see it
-FX_FS.msk_join='uniform sampler2D u_a;uniform sampler2D u_b;uniform float u_k;uniform int u_op;void main(){float a=texture(u_a,uv).r,b=texture(u_b,uv).r*u_k;o=vec4(u_op==0?a+b-a*b:u_op==1?a*(1.-b):u_op==2?a*b:a+b-2.*a*b);}';
+FX_FS.msk_join='uniform sampler2D u_a;uniform sampler2D u_b;uniform float u_k;uniform int u_op;void main(){float a=texture(u_a,uv).r,b=texture(u_b,uv).r*u_k;o=vec4(u_op==0?a+b-a*b:u_op==1?a*(1.-b):u_op==2?a*b:u_op==3?a+b-2.*a*b:a+b);}';
 // grow or shrink by a ring: a few steps with smaller and smaller rings make a round one of any size
 FX_FS.msk_grow='uniform sampler2D u_t;uniform vec2 u_r;uniform vec2 u_s;void main(){float m=texture(u_t,uv).r;for(int i=0;i<16;i++){float a=(float(i)+u_s.y)*.392699;float v=texture(u_t,uv+vec2(cos(a),sin(a))*u_r).r;m=u_s.x>0.?max(m,v):min(m,v);}o=vec4(m);}';
 FX_FS.msk_out='uniform sampler2D u_t;uniform vec4 u_c;uniform vec2 u_v;void main(){float m=texture(u_t,u_c.xy+uv*u_c.zw).r;o=vec4((u_v.x>.5?1.-m:m)*u_v.y);}';
@@ -83,14 +93,17 @@ function mskTex(e,w,h){const L=FXR.host,M=mskOf(e);if(!M||!L)return null;const e
   const COMP=['source-over','destination-out','destination-in','xor'];
   for(const c of [mskCv,mskC2])if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}
   const g=mskCv.getContext('2d'),g2=mskC2.getContext('2d'),clear=(x,on)=>{x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.clearRect(0,0,cw,ch);if(on){x.fillStyle='#fff';x.fillRect(0,0,cw,ch)}}; // tokens-ok: a mask is white
-  const draw=(x,e,first)=>{const it=geo.list.find(o=>o.e===e);if(!it)return;clear(g2);mskItem(g2,M,it,K,cw,ch);x.setTransform(1,0,0,1,0,0);x.globalAlpha=e.values.sh_op/100;x.globalCompositeOperation=first?'source-over':COMP[mode(e)];x.drawImage(mskC2,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over'};
+  const one2=(x,e,op,all)=>{clear(g2);if(e.values.sh_form==='brush')mskStrokes(g2,id,M,e,K,cw,ch,all);else{const it=geo.list.find(o=>o.e===e);if(!it)return;mskItem(g2,M,it,K,cw,ch)}
+    x.setTransform(1,0,0,1,0,0);x.globalAlpha=e.values.sh_op/100;x.globalCompositeOperation=op;x.drawImage(mskC2,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over'};
+  const draw=(x,e)=>{if(mskWipes(M,e)){one2(x,e,'destination-out',true);one2(x,e,'lighter')}else one2(x,e,COMP[mode(e)])};
   let i=0,A=target('msk_a',cw,ch),Bt=target('msk_b',cw,ch);const swap=()=>{[A,Bt]=[Bt,A]};
   clear(g,full(es[0]));while(i<es.length&&!mskSrcOf(es[i]))draw(g,es[i++]);pass('msk_in',A,{u_t:mskPut(mskCv),u_how:0});
   for(;i<es.length;i++){const e2=es[i],O=mskSrcOf(e2),one=target('msk_c',cw,ch);
     if(O){const pic=target('msk_d',cw,ch),src=!O.fxOut||O===L?{tex:O.tex,g:O.txg||[0,0]}:{tex:O.fxOut.tex,g:O.fxGrow||[0,0],done:true};if(!src.tex)continue;
       const inv=lyMul(lyInv(ngWorldM(O)),lyMul(lyInv(toL),lyInv(B))),ow=O.w+2*src.g[0],oh=O.h+2*src.g[1],m=lyMul([1/ow,0,0,1/oh,src.g[0]/ow,src.g[1]/oh],lyMul(inv,[cw,0,0,ch,0,0]));
       pass('ng_layer',pic,{u_t:src.tex,...cpUni(O,src.done),u_m0:[m[0],m[1],m[2],m[3]],u_m1:[m[4],m[5],0,0]});pass('msk_in',one,{u_t:pic.tex,u_how:e2.values.sh_use==='luma'?1:0})}
-    else{clear(g);draw(g,e2,true);pass('msk_in',one,{u_t:mskPut(mskCv),u_how:0})}
+    else{const wipe=mskWipes(M,e2);if(wipe){clear(g);one2(g,e2,'source-over',true);pass('msk_in',one,{u_t:mskPut(mskCv),u_how:0});pass('msk_join',Bt,{u_a:A.tex,u_b:one.tex,u_k:1,u_op:{i:1}});swap()}
+      clear(g);one2(g,e2,'source-over');pass('msk_in',one,{u_t:mskPut(mskCv),u_how:0});if(wipe){pass('msk_join',Bt,{u_a:A.tex,u_b:one.tex,u_k:1,u_op:{i:4}});swap();continue}}
     pass('msk_join',Bt,{u_a:A.tex,u_b:one.tex,u_k:O?e2.values.sh_op/100:1,u_op:{i:mode(e2)}});swap()}
   for(let r=Math.abs(ex)*q,n=0;r>.05&&n<12;n++){const st=r<1.5?r:r/2;pass('msk_grow',Bt,{u_t:A.tex,u_r:[st/cw,st/ch],u_s:[ex>0?1:-1,n%2?.5:0]});swap();r-=st}
   if(fe*q>.3){const rc=FXR.rect;FXR.rect=[0,0,1,1];try{A=gaussianBlur(A,{values:{radius:fe*q,dimensions:'both',edges:'extend',blur_alpha:true,linear_light:true,amount:100,blend:'normal'}},cw,ch,A===RT.msk_a?'msk_b':'msk_a',1)}finally{FXR.rect=rc}}

@@ -10,6 +10,7 @@ const vcAp=(m,x,y)=>{if(!m.h)return lyApply(m,x,y);const h=m.h,w=h[2]*x+h[5]*y+h
 const vcMul=(m,n)=>m.h?{h:[0,1,2].flatMap(c=>[0,1,2].map(r=>m.h[r]*n[c*2]+m.h[3+r]*n[c*2+1]+(c===2?m.h[6+r]:0)))}:lyMul(m,n);
 const vcInv=m=>m.h?{h:c3Inv3(m.h)||[1,0,0,0,1,0,0,0,1],inv:true}:lyInv(m);
 const vcBy=(im,x,y,dx,dy)=>{const a=vcAp(im,x,y),b=vcAp(im,x+dx,y+dy);return [b[0]-a[0],b[1]-a[1]]}; // a move on the screen as a move in the shape
+const vcArea=(im,x,y)=>{const a=vcBy(im,x,y,1,0),b=vcBy(im,x,y,0,1);return Math.sqrt(Math.abs(a[0]*b[1]-a[1]*b[0]))||1}; // how many of the shape's px one comp px is there
 const vcZ=(H,W=vcW(H))=>cam.zoom*(W.h?c3Mag(H):Math.hypot(W[0],W[1])||1e-6); // screen px per host px
 const vcSM=(H,e)=>vcMul(vcW(H),vcMat(e.values)); // a shape's px -> comp px
 const vcVec=(m,x,y)=>[m[0]*x+m[2]*y,m[1]*x+m[3]*y];
@@ -169,7 +170,7 @@ function vcOverlay(c,ox,oy){if(!vcReady||clean)return;const scr=(x,y)=>[ox+x*c.z
   const seg=(a,b)=>{oc.beginPath();oc.moveTo(...a);oc.lineTo(...b);oc.lineWidth=3*d;oc.strokeStyle=col.halo;oc.stroke();oc.lineWidth=d;oc.strokeStyle=col.sel;oc.stroke()};
   const H=vcHost(),draws=!['select','text'].includes(tool)&&ViewTools.get(tool)?.group==='shape';
   if(H&&(H.mask||draws||vcPicked(H).length)){const W=vcW(H),picked=vcPicked(H),on=vcPenOn();
-    for(const e of vcShapes(H)){if(!e.enabled)continue;const p=picked.includes(e.uid);if(!p&&!H.mask&&!draws)continue;line(W,vcOutline(e.values),p?col.sel:col.muted,p?1.5:1)}
+    for(const e of vcShapes(H)){if(!e.enabled)continue;const p=picked.includes(e.uid);if(!p&&!H.mask&&!draws||e.values.sh_form==='brush'&&ViewTools.get(tool)?.group==='paint')continue;line(W,vcOutline(e.values),p?col.sel:col.muted,p?1.5:1)}
     if(H.mask)mskOverlay(H,scr,line,dot,seg);
     if(direct||pen)for(const e of vcShapes(H)){if(!e.enabled||!picked.includes(e.uid))continue;const m=vcSM(H,e),P=vcDots(e.values),s=vcSelOf(H,e),growing=on&&on.e===e;
       P.p.forEach((q,i)=>{if(!s.has(i)&&!(growing&&i===P.p.length-1))return;const a=scr(...vcAp(m,q[0],q[1]));for(const k of [2,4])if(Math.hypot(q[k],q[k+1])>1e-6){const b=scr(...vcAp(m,q[0]+q[k],q[1]+q[k+1]));seg(a,b);dot(b,false,3,true)}});

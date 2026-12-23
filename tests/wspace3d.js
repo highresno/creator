@@ -195,6 +195,10 @@ T.mask=async()=>{const t=await start('mask'),{ok,run,px,near,at,move,key,pg,shot
   let l=await look();ok('the layer shows inside it only',l.in.every(red)&&!l.out.some(red),l);await shot('mask');
   await run("ViewTools.set('select')");await drag(l.c,[l.c[0]+50,l.c[1]+20]);const l2=await look();ok('V drags it under the pointer',near(l2.c,[l.c[0]+50,l.c[1]+20],4)&&l2.in.every(red)&&!l2.out.some(red),[l.c,l2]);
   await run("sel.ry=-30;sel.pz=120;sel.rot=15;dirty=true");const l3=await look();ok('it follows when the layer turns',l3.in.every(red)&&!l3.out.some(red),l3);
+  // the brush paints into the mask, under the pointer; on a layer with an empty mask too
+  const paint=async(a,b)=>{const e=(await px([a]))[0];await run("ViewTools.set('brush')");await drag(a,b);await run("ViewTools.set('select')");const c=await px([a,[(a[0]+b[0])/2,(a[1]+b[1])/2]]);return [e,...c]},spot=(u,v)=>run(`const L=layers[0];return localToWorld(L,L.w*${u},L.h*${v})`);
+  const A=await paint(await spot(.12,.2),await spot(.12,.8));ok('the brush adds to the mask under the pointer',!red(A[0])&&A.slice(1).every(red),A);
+  await run("comp.masks=[];sel.effects=[newInstance('mask')];P.selected=sel.effects[0].uid;sel.pick=[P.selected];panelBuild();dirty=true");const E0=await spot(.7,.3),F0=await spot(.7,.7),N=await paint(E0,F0);ok('the first stroke makes the mask there',N.slice(1).every(red)&&!red((await px([await spot(.3,.5)]))[0]),N);
   await t.b.close()};
 // Vector layers and blend modes in space (vectortool.js: vcW is a view in perspective on a 3D layer)
 T.vector=async()=>{const t=await start('vector'),{ok,ev,run,pic,diff,near,px,shot,labels,at,move,key,pg}=t;

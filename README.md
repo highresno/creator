@@ -319,6 +319,7 @@ All of it sits on the node, is drawn by the shell and never changes the result (
 - Never change `comp.masks` in place: make a new array. The next undo step takes the difference along by itself (`mskTake` in `stepPush`). A change that only touches masks: `mskStep(label, fn)`.
 - Drawing: an effect in a layer's list is rendered through `mskRender`, never `RENDERERS[...]` directly. `mskSig` belongs in every key that caches the result. A new effect gets the Mask field without doing anything.
 - A new kind of source: a `sh_form` in `VC_SRC` (vector.js), its values in `vcParams`, and its picture in `mskItem` (canvas) or `mskTex` (GPU). A source that reads another layer goes in `mskSrcOf`, so that layer is drawn first, also when it is hidden.
+- Painting (`tests/wmask3.js`): while a mask is active, Brush and Eraser (brushtool.js) paint in it, through `mskPaintAt/In/Done`. The source is `sh_form:'brush'`, its strokes are ids in `sh_ids`, Trim start / end say how much is painted. In mode Add the eraser also takes away what lies below in the list (`mskWipes`). Code that collects stroke ids must count `mskPaintIds()` too, or the clean-up deletes them.
 - Adjustment layers have no picture to cut: their Mask effects go into the mix with what lies below (`mskAdjust`).
 - Drawing on a picked layer = a new mask that follows it. While an effect with a mask is picked, drawing adds to that mask. Copies of a layer get copies of the masks that follow it. No keys. Commands: `mask.*`.
 
