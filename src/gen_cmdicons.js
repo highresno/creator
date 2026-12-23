@@ -5,7 +5,9 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'view.rulers':'Ruler','view.pixel_grid':'Grid','view.dots':'DashedLineCircle','view.clean':'ViewOff','view.transform':'ColorPicker',
  'guide.off':'GridOff','guide.':'GridTable',
  'edit.undo':'Undo02','edit.redo':'Redo02','edit.deselect':'CursorRemoveSelection01','file.import':'FileImport','file.new_project':'FileAdd','app.settings':'Settings01',
- 'layer.duplicate':'Copy01','layer.split':'Scissor','layer.solo':'Target02','area.maximize':'ArrowExpand01','layer.solo_viewer':'Image01','layer.trim_start':'PathfinderTrim','layer.trim_end':'PathfinderTrim','layer.rename':'Edit02','comp.rename':'Edit02','track.rename':'Edit02','name.reset':'Undo02','name.number':'LeftToRightListNumber','media.rename':'Edit02','effect_name.rename':'Edit02','nodes.rename_graph':'Edit02','nodes.rename_group':'Edit02',
+ 'layer.duplicate':'Copy01','layer.split':'Scissor','layer.split_all':'ScissorsLineDashed','layer.ripple_start':'ArrowLeftToLine','layer.ripple_end':'ArrowRightToLine','layer.ripple_delete':'DeleteThrow','layer.copy':'Copy02','layer.cut':'Scissor01','layer.paste':'ClipboardPaste','layer.select_':'CursorRectangleSelection01',
+ 'layer.nudge_left':'ArrowLeft02','layer.nudge_right':'ArrowRight02','layer.nudge_left_10':'ArrowLeftDouble','layer.nudge_right_10':'ArrowRightDouble','layer.track_up':'ArrowUp02','layer.track_down':'ArrowDown02',
+ 'time.prev_edge':'StepBack','time.next_edge':'StepForward','time.prev_frame':'ArrowLeft01','time.next_frame':'ArrowRight01','time.back_10':'Backward01','time.forward_10':'Forward01','time.set_start':'SquareArrowMoveLeftDown','time.set_end':'SquareArrowMoveRightDown','tool.menu':'Radial','layer.solo':'Target02','area.maximize':'ArrowExpand01','layer.solo_viewer':'Image01','layer.trim_start':'PathfinderTrim','layer.trim_end':'PathfinderTrim','layer.rename':'Edit02','comp.rename':'Edit02','track.rename':'Edit02','name.reset':'Undo02','name.number':'LeftToRightListNumber','media.rename':'Edit02','effect_name.rename':'Edit02','nodes.rename_graph':'Edit02','nodes.rename_group':'Edit02',
  'layer.label_colour':'Tag01','layer.delete':'Delete02','layer.remove_all_effects':'MagicWand01','layer.center_anchor':'AnchorPoint',
  'layer.reset_position':'Move01','layer.reset_rotation':'Rotate01','layer.reset_scale':'ResizeField',
  'key.clear':'Eraser01','key.clear_':'Eraser01','key.delete_selected':'Delete02','key.scale_selected':'ArrowExpand01','key.':'Diamond',
@@ -22,12 +24,24 @@ const MAP={ // exact id, or a prefix ending in '.' / '_'
  'timeline.groups':'SidebarRight','layer.group_new':'AddSquare','layer.group_solo':'Target02','layer.group_select':'CursorRectangleSelection01','layer.group_add':'Add01','layer.group_remove':'Remove01','layer.group_rename':'Edit02','layer.group_delete':'Delete02',
  'timeline.search_values':'Search01','timeline.save_search':'Bookmark02','layer.sound':'VolumeHigh','layer.sound_off':'VolumeOff',
  'layer.new_vector':'VectorSquare','media.vector':'VectorSquare','shape.trim':'PathfinderTrim','shape.repeat':'GridTable','shape.offset':'ArrowShrink02','shape.to_path':'PenTool03','shape.close':'Route01','shape.reverse':'Exchange01',
- 'tool.pen':'PenTool03','tool.direct':'SplinePointer','tool.rect':'Square','tool.ellipse':'Circle','tool.polygon':'Hexagon','tool.star':'Star','effect.vshape':'Shapes','effect.mask':'LayerMask01','mask.new':'LayerMask01','mask.gradient':'Transparency','mask.layer':'LayerMask02','mask.link':'Link04','mask.follow':'Anchor','mask.purge':'Clean',
+ 'tool.pen':'PenTool03','tool.direct':'SplinePointer','tool.rect':'Square','tool.ellipse':'Circle','tool.polygon':'Hexagon','tool.star':'Star','effect.vshape':'Shapes','effect.mask':'LayerMask01','mask.new':'LayerMask01','mask.gradient':'Transparency','mask.brush':'PaintBrush02','mask.layer':'LayerMask02','mask.link':'Link04','mask.follow':'Anchor','mask.purge':'Clean',
+ 'layer.new_camera':'CameraVideo','media.camera':'CameraVideo','layer.three_d':'Cube','view.free_3d':'ThreeDView','view.camera_here':'CameraLens',
  'media.adjustment':'Contrast','media.empty':'Crosshair','media.solid':'PaintBucket',
  'media.delete_bin':'Delete02','media.color_profile':'Colors',
  'media.video':'Video01','media.sequence':'FilmRoll01','media.image':'Image01','media.audio':'MusicNote01','media.comp':'Layers01','media.shape':'Shapes',
 };
 // an effect that is also a node: one icon for both (effect.x and nodes.add_x)
+// the timeline's edit tools: drawn here in Hugeicons' line, because the set has no signs for them (Magnus 2026-12-23).
+// The bracket is a clip's edge, the arrows show what moves. Selection and Track select forward are Hugeicons.
+const OWN={
+ 'tool.select':'<path d="M5.10772 14.3857L5.58594 7.91256C5.61875 7.46854 5.64642 7.05187 5.67232 6.66186C5.85017 3.98379 5.94481 2.55876 7.04807 2.10979C8.15132 1.66082 9.2022 2.61969 11.1771 4.42168C11.4647 4.68413 11.772 4.96446 12.1018 5.26093L16.9102 9.58273C18.2626 10.7983 18.9389 11.4062 18.9934 11.9885C19.0309 12.3882 18.9067 12.7862 18.6489 13.0924C18.2733 13.5385 17.3734 13.6473 15.5737 13.8647C14.8156 13.9563 14.4365 14.0021 14.2073 14.2038C14.0479 14.344 13.9376 14.5321 13.8925 14.7404C13.8277 15.0399 13.9707 15.3964 14.2567 16.1095L15.7394 19.8058C15.9107 20.2328 15.9963 20.4464 15.995 20.6429C15.9932 20.9078 15.8865 21.1609 15.6986 21.3462C15.5591 21.4837 15.3471 21.57 14.9232 21.7425C14.4993 21.915 14.2873 22.0013 14.0921 22C13.8292 21.9982 13.5778 21.8907 13.3939 21.7015C13.2574 21.561 13.1717 21.3475 13.0004 20.9204L11.5177 17.2241C11.2317 16.5111 11.0887 16.1545 10.8355 15.9844C10.6595 15.8662 10.4503 15.8081 10.239 15.8187C9.935 15.834 9.63074 16.0663 9.02224 16.5308C7.57763 17.6337 6.85532 18.1851 6.27746 18.1269C5.88085 18.0871 5.51701 17.8877 5.26831 17.574C4.90595 17.1169 4.9732 16.2065 5.10772 14.3857Z"/>',
+ 'tool.track':'<path d="M12.5 18C12.5 18 18.5 13.5811 18.5 12C18.5 10.4188 12.5 6 12.5 6"/><path d="M5.50005 18C5.50005 18 11.5 13.5811 11.5 12C11.5 10.4188 5.5 6 5.5 6"/>',
+ 'tool.razor':'<g transform="rotate(-45 12 12)"><path d="M6 7H18V9.5H21V14.5H18V17H6V14.5H3V9.5H6Z"/><path d="M8.5 12H15.5"/></g>',
+ 'tool.ripple':'<path d="M10 4.5H13.5V19.5H10"/><path d="M10 12H3"/><path d="M5.5 9.5L3 12L5.5 14.5"/><path d="M17 12H21"/><path d="M18.5 9.5L21 12L18.5 14.5"/>',
+ 'tool.roll':'<path d="M7.5 4.5H10.5V19.5H7.5"/><path d="M16.5 4.5H13.5V19.5H16.5"/><path d="M7.5 12H2.5"/><path d="M4.8 9.7L2.5 12L4.8 14.3"/><path d="M16.5 12H21.5"/><path d="M19.2 9.7L21.5 12L19.2 14.3"/>',
+ 'tool.slip':'<path d="M6 4.5H3V19.5H6"/><path d="M18 4.5H21V19.5H18"/><path d="M7 12H17"/><path d="M9.3 9.7L7 12L9.3 14.3"/><path d="M14.7 9.7L17 12L14.7 14.3"/>',
+ 'tool.slide':'<path d="M5 9.5L2.5 12L5 14.5"/><path d="M19 9.5L21.5 12L19 14.5"/><rect x="8" y="5" width="8" height="14" rx="1.5"/>',
+};
 const FX_ICONS={hue_saturation:'ColorPicker',exposure:'Sun03',brightness_contrast:'Contrast',color_balance:'BalanceScale',white_balance:'Thermometer',invert:'Exchange01',posterize:'Stairs01',
  directional_blur:'FastWind',radial_blur:'Radial',lens_blur:'Aperture',glow:'Bulb',sharpen:'Triangle01',
  chroma_key:'VideoOff',luma_key:'Moon02',spill_suppressor:'Droplet',shrink_grow_matte:'ArrowShrink02',
@@ -35,7 +49,9 @@ const FX_ICONS={hue_saturation:'ColorPicker',exposure:'Sun03',brightness_contras
  gradient:'Sunset',shape:'Shapes',checker:'Grid2x2',voronoi:'Cells',grain:'Film01',
 };
 for(const [k,n] of Object.entries(FX_ICONS))MAP['effect.'+k]=MAP['nodes.add_'+k]=n;
-const svg=n=>{const d=m[n+'Icon'];if(!d)throw new Error('missing '+n);return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d.map(([t,a])=>'<'+t+' '+Object.entries(a).filter(([k])=>!/^(key|stroke|strokeWidth|strokeLinecap|strokeLinejoin)$/.test(k)).map(([k,v])=>k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+v+'"').join(' ')+'/>').join('')+'</svg>'};
+const box=s=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+s+'</svg>';
+const svg=n=>{const d=m[n+'Icon'];if(!d)throw new Error('missing '+n);return box(d.map(([t,a])=>'<'+t+' '+Object.entries(a).filter(([k])=>!/^(key|stroke|strokeWidth|strokeLinecap|strokeLinejoin)$/.test(k)).map(([k,v])=>k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+v+'"').join(' ')+'/>').join(''))};
 const out={};for(const [k,n] of Object.entries(MAP))out[k]=svg(n);
+for(const [k,s] of Object.entries(OWN))out[k]=box(s);
 require('fs').writeFileSync(__dirname+'/cmdicons.js','// generated by gen_cmdicons.js: one icon per search command (Hugeicons Free 4.5.0)\nconst CMD_ICONS='+JSON.stringify(out)+';\n'+
 "function cmdIcon(id){if(CMD_ICONS[id])return CMD_ICONS[id];let best=null;for(const k in CMD_ICONS)if(/[._]$/.test(k)&&id.startsWith(k)&&(!best||k.length>best.length))best=k;return best?CMD_ICONS[best]:null}\n");

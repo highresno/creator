@@ -48,9 +48,22 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 
 ## Tools in the viewer: one registry (src/tools.js, rule for every agent)
 - `ViewTools.add({id, label, icon, key, cmd, group, on, off, changed, down, right, hover, leave, dbl, menu, keydown, overlay, quiet})`; `key` is the letter, `keydown(ev)` the handler. The comment at the top of the file says what each does. Never add own pointer listeners to the canvas for a tool. The timeline has its own list (`TL_TOOLS`).
-- The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and A, go back to Selection.
+- The active tool gets the pointer (with Alt, Ctrl and the right button) before handles, layers and menus. `down` / `right` return `{move, up, cancel}` to follow a drag; right-click and Esc cancel it. Esc without a drag, and V, go back to Selection.
 - `ViewTools.list()`, `.cur`, `.set(id)`, `.onChange(fn)` are for whatever shows the tools. How the pointer looks is not the tool's job.
 - Test: `tests/wtools.js`.
+
+## Q = the tool pie (src/toolpie.js, test: `tests/wpie.js`, Magnus 2026-12-23)
+- One pie for every panel that has tools: `ToolPie.open({slots, cur, pick, x, y, code})`. Hold Q, point, let go; a quick tap leaves it open for a click. The timeline's slots are `TL_TOOLS` (src/tltools.js), the viewer's `VIEW_PIE` (src/tools.js); a slot with several tools opens them as an outer arc. A new `ViewTools` tool shows up by itself, before Text: give it an `icon`. Never move a tool that is there, the hand remembers the direction.
+- The tool button in a panel's header is `toolBtn(openAt)`. While the pie is open it gets every key.
+
+## One pointer (rule for every agent, Magnus 2026-12-23)
+- Over the viewer and the timeline the pointer is always the same arrow (`--cur-arrow`) and hits at its tip. The box beside it (`#toolbox`, `updToolBox` in vendor/canvas/canvas.html) shows the active tool; Selection has none. No tool sets a cursor. What a press will take lights up instead (`tlHover`). Only the handles that scale and rotate a layer, and text being typed in, have their own pointer.
+- With an edit tool (Razor, Ripple, Rolling, Slip, Slide) the clip under it shows a ruler with its own SOURCE time instead of its name (`tlClipRuler`), drawn by the same `tlTicks` as the timeline's ruler.
+
+## Editing keys in the timeline (src/tledit.js, test: `tests/wtledit.js`, Magnus 2026-12-23)
+- As in Premiere; the keys are in `KEYMAP`. V = Selection in every panel.
+- Split and trim act on the selected clips at the playhead, else on the clip at the playhead on the track under the pointer (`tlCutTargets`), never on another track. Locked tracks are left alone.
+- A held arrow key is one undo step (`tlStep`). Nudging stops at the next clip, a move to another track takes the nearest one with room.
 
 ## Submenus (src/submenu.js, Magnus 2026-12-22)
 - A menu row that holds more choices opens them beside it on hover, through `SubMenu.attach`. Never write hover handling for a menu yourself.
@@ -312,6 +325,7 @@ All of it sits on the node, is drawn by the shell and never changes the result (
 
 - `L.kind='Vector'`. Every shape is an entry in `L.effects` with effect id `vshape` (above the effects, never mixed with them: `vcFixed(e)`), so keys, drivers, expressions, undo and saving work as for any effect value. `vshape` is not an effect: it has no renderer and is not in search.
 - Any object with `effects`, `keys` and the transform fields can hold shapes ("host", `H`). Masks use the same tools and the same editor through `vcHost()`; never write a second pen or point editor.
+- `vcW(H)` / `vcSM(H,e)` are perspective on a 3D layer: use `vcAp` (point), `vcInv`, `vcMul` and `vcBy` (a move on the screen as a move in the shape), never the six numbers.
 - A path is `{c: closed, p: [[x, y, inX, inY, outX, outY, feather], ...]}` (vecpath.js) and is never changed in place. One keyframe holds the whole path (type `vpath`). An edit that adds or removes points goes through `vcPathAll`, which does it in every key.
 - Order for a shape: form, round corners, Combine, Offset path, Trim path, Repeater (`vcGeo`, cached). Add, cut and offset use Clipper (`assets/vector/`), fills are non-zero.
 - `vcUpdate` draws each changed Vector layer at screen size into `L.tex` before a paint; `boxOf(L)` is what the handles, the outline and snapping follow. Use it instead of `0,0,L.w,L.h`.
@@ -325,8 +339,25 @@ All of it sits on the node, is drawn by the shell and never changes the result (
 - Never change `comp.masks` in place: make a new array. The next undo step takes the difference along by itself (`mskTake` in `stepPush`). A change that only touches masks: `mskStep(label, fn)`.
 - Drawing: an effect in a layer's list is rendered through `mskRender`, never `RENDERERS[...]` directly. `mskSig` belongs in every key that caches the result. A new effect gets the Mask field without doing anything.
 - A new kind of source: a `sh_form` in `VC_SRC` (vector.js), its values in `vcParams`, and its picture in `mskItem` (canvas) or `mskTex` (GPU). A source that reads another layer goes in `mskSrcOf`, so that layer is drawn first, also when it is hidden.
+- Painting (`tests/wmask3.js`): while a mask is active, Brush and Eraser (brushtool.js) paint in it, through `mskPaintAt/In/Done`. The source is `sh_form:'brush'`, its strokes are ids in `sh_ids`, Trim start / end say how much is painted. In mode Add the eraser also takes away what lies below in the list (`mskWipes`). Code that collects stroke ids must count `mskPaintIds()` too, or the clean-up deletes them.
 - Adjustment layers have no picture to cut: their Mask effects go into the mix with what lies below (`mskAdjust`).
 - Drawing on a picked layer = a new mask that follows it. While an effect with a mask is picked, drawing adds to that mask. Copies of a layer get copies of the masks that follow it. No keys. Commands: `mask.*`.
+
+## 3D layers and cameras (src/space3d.js, src/patch_space.py, test: `tests/wspace3d.js`, Magnus 2026-12-23)
+
+- 2.5D: a 3D layer is a flat picture that stands in space. `L.d3` = the 3D switch in Transform; it adds `az pz sz rx ry`. Off keeps the values. Adjustment layers and sound are never 3D. x right, y down, z away from you, in comp px.
+- A camera is a layer: `kind:'Camera'` with `focal` (mm on 36 mm film), `lookAt` / `focusOn` (layer uid), `dof`, `focus`, `dofAmt`. The topmost camera at the playhead is the view (`c3Active`); none = a still 50 mm camera in front, where depth 0 is exactly the 2D picture. An inner comp uses its own camera.
+- Every 3D layer has one 3x3 matrix, `c3H(L)`: layer px to the picture, in perspective. Use `localToWorld`, `worldToLocal`, `cornersOf`, `aabb`, `inside`, `hit` as for any layer: they answer in the picture for 3D layers too. `c3Anc(L)` = the anchor on screen, `c3World(L)` = where it stands in space, `c3Mag(L)` = how large it is drawn.
+- A new layer value that is only for some layers: say so in `c3Has(L,group)`. It decides the rows in Properties, the timeline and the value search. Z has key groups of its own (`position_z`, `rotation_x` ...); keying Position, Scale or Rotation as a whole takes them along (`c3KeyAll`).
+- Drawing: `c3Stack(zoom)` gives `drawStack` its order. 3D layers next to each other are sorted by distance and cut where they cross; a 2D or Adjustment layer between them starts a new group. New drawing code for a layer must work for a piece of it (`it.pts`).
+- Only part of the layers (`lyAdjustAhead`): set `lyCut`, never shorten `layers`, or the camera above goes missing.
+- Depth of field is one Gaussian blur per layer, last in its effects (`c3Fx`).
+- The free 3D view (`c3FreeNow()`) is a way of looking: not saved, never an undo step. It shows only 3D layers and cameras. What belongs to the flat picture (guides, rulers, drawing tools) is off there: need `flatView` in cmdneeds.js.
+- Moving: `c3Begin` / `c3Op`. X, Y, Z are the comp's axes; an axis that points straight at you is dragged up and to the right.
+- Paint on a 3D layer (brush) makes a 3D paint layer in the same plane, with the layer as parent. `c3Warp` puts a flat canvas over the viewer in perspective (onion skin).
+- A mask that follows a 3D layer lies in its plane (`c3On(M)`, `vcW(M)`); its picture is made flat, with `vcFlat`.
+- Not in it: a layer used as an input in Nodes or as a mask source, and a mask that follows another layer than the 3D one it cuts, are placed by their flat Transform.
+- Keys (approved): Num 0, Shift+middle drag, Ctrl+Alt+Num 0, Z during G, R and S. Commands: `layer.new_camera`, `layer.three_d`, `view.free_3d`, `view.camera_here`.
 
 ## Markers (src/markers.js)
 

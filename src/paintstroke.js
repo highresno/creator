@@ -7,7 +7,7 @@
 //   Strokes.load(ids), .get(id), .rev   rev grows when strokes arrive
 //   Strokes.pic().draw({ids, w, h, k, gx, gy, start, end, live})   -> a canvas (premultiplied by the browser as usual)
 //        w x h px, k = canvas px per layer px, gx/gy = room left of and above the layer, start/end = 0..100 % of the
-//        painted length. Keep one pic per place that shows them: it only draws what is new.
+//        painted length. all = everything a stroke touched, erased or painted. Keep one pic per place that shows them: it only draws what is new.
 //   Strokes.bounds(ids), .hit(ids,x,y)
 var Strokes=(()=>{
   const all=new Map(),asked=new Set(),shape=new WeakMap(),sprites=new Map();let rev=0,told=false;
@@ -54,11 +54,11 @@ var Strokes=(()=>{
     else{g.globalAlpha*=s.flow;for(let i=i0;i<d.length;i+=4){if(d[i+3]<a)continue;if(d[i+3]>b)break;const r=d[i+2],e=r<.5/k?.5/k:r;g.drawImage(sprite(s,e*k),d[i]-e,d[i+1]-e,e*2,e*2)}}
     g.restore()}
   const canvas=()=>{const c=document.createElement('canvas');c.width=c.height=1;return c},fit=(c,w,h)=>{if(c.width!==w||c.height!==h){c.width=w;c.height=h}else{const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h)}return c.getContext('2d')};
-  const mode=s=>s.erase?'destination-out':'source-over';
+  const mode=(s,o)=>s.erase&&!o.all?'destination-out':'source-over';
   function lay(g,s,q,o,a,b,tmp){ // a whole stroke over what is there: its opacity counts once, however often it crosses itself
-    if(s.op>=1){g.save();g.globalCompositeOperation=mode(s);ink(g,s,q.d,o.k,o.gx,o.gy,a,b);g.restore();return}
+    if(s.op>=1){g.save();g.globalCompositeOperation=mode(s,o);ink(g,s,q.d,o.k,o.gx,o.gy,a,b);g.restore();return}
     const x=Math.max(0,Math.floor((q.box[0]+o.gx)*o.k)),y=Math.max(0,Math.floor((q.box[1]+o.gy)*o.k)),w=Math.min(o.w,Math.ceil((q.box[2]+o.gx)*o.k))-x,h=Math.min(o.h,Math.ceil((q.box[3]+o.gy)*o.k))-y;if(w<1||h<1)return;
-    const t=fit(tmp,w,h);ink(t,s,q.d,o.k,o.gx-x/o.k,o.gy-y/o.k,a,b);g.save();g.globalAlpha=s.op;g.globalCompositeOperation=mode(s);g.drawImage(tmp,x,y);g.restore()}
+    const t=fit(tmp,w,h);ink(t,s,q.d,o.k,o.gx-x/o.k,o.gy-y/o.k,a,b);g.save();g.globalAlpha=s.op;g.globalCompositeOperation=mode(s,o);g.drawImage(tmp,x,y);g.restore()}
   function pic(){const base=canvas(),out=canvas(),tmp=canvas();let geo='',done=[];
     return {draw(o){const ss=o.ids.map(id=>all.get(id)).filter(Boolean),qs=ss.map(shapeOf),live=o.live,g2=[o.w,o.h,o.k,o.gx,o.gy].join();
       let sum=0;for(const q of qs)sum+=q.len;const a=(o.start??0)/100*sum,b=(o.end??100)/100*sum;
@@ -68,9 +68,9 @@ var Strokes=(()=>{
       if(full===ss.length&&!live)return base;
       const u=fit(out,o.w,o.h);if(full)u.drawImage(base,0,0);
       for(let i=full;i<ss.length&&b>a;i++){if(l<b&&l+qs[i].len>a)lay(u,ss[i],qs[i],o,a-l,b-l,tmp);l+=qs[i].len}
-      if(live){if(live.geo!==g2){live.geo=g2;live.n=0;live.cv??=canvas();fit(live.cv,o.w,o.h)}
+      if(live){if(live.geo!==g2){live.geo=g2;live.n=0;live.cv??=canvas();fit(live.cv,o.w,o.h)} // two pics of the same size share it
         ink(live.cv.getContext('2d'),live.s,live.w.d,o.k,o.gx,o.gy,-1,1e9,live.n);live.n=live.w.d.length;
-        u.save();u.globalAlpha=live.s.op;u.globalCompositeOperation=mode(live.s);u.drawImage(live.cv,0,0);u.restore()}
+        u.save();u.globalAlpha=live.s.op;u.globalCompositeOperation=mode(live.s,o);u.drawImage(live.cv,0,0);u.restore()}
       return out}}}
   const known=ids=>ids.map(id=>all.get(id)).filter(Boolean);
   return {add,load,tidy,pic,walker,box,get:id=>all.get(id),get rev(){return rev},

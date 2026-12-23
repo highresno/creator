@@ -25,17 +25,18 @@ function pdPick(p){const was=pdSet.color,go=p=>{pdPicking=[p.sx,p.sy];dirty=true
   return {move:(ev,p)=>go(p),up:end,cancel(){pdPicking=null;pdSet.color=was;pdPopLive.forEach(f=>f());pdRingDraw()}}}
 
 // ---------- painting ----------
-// where the next stroke goes: {L} a paint layer, {over} = a new layer right above this one, {} = a new layer on top, {no} = why not
-function pdTarget(){const L=sel&&sel!==comp&&layers.includes(sel)?sel:null;
+// where the next stroke goes: {M, src} a brush source in the active mask, {empty} = the picked Mask effect has no mask yet (maskui.js), {L} a paint layer, {over} = a new layer right above this one, {} = a new layer on top, {no} = why not
+function pdTarget(){const mk=mskReady&&mskPaintAt();if(mk)return mk;
+  const L=sel&&sel!==comp&&layers.includes(sel)?sel:null;
   if(pdIs(L)){if(tlLocked(L))return {no:'Track is locked'};if(!inTime(L))return {no:T>=L.in&&T<L.out?'Layer is hidden':'Playhead is outside the paint layer'};return {L}}
   if(pdErase())return {no:'No paint layer selected'};
   return L&&inTime(L)&&!L.audioOnly?{over:L}:{}}
 let pdLast=null; // where the last stroke ended, in comp px, for Shift+click
 function pdDown(ev,p){if(ev.altKey)return pdPick(p);
   play(false);const to=pdTarget();if(to.no){toast(to.no);return null}
-  const L=to.L||null,b=pdNow(),k=L?1/pdScale(L):1,at=p=>L?worldToLocal(L,p.x,p.y):[p.x,p.y],pen=e=>e.pointerType==='pen'?clamp(e.pressure||.05,.05,1):1;
-  const s={erase:pdErase(),size:b.size*k,hard:b.hard/100,op:b.op/100,flow:b.flow/100,color:pdSet.color};
-  const pts=[],w=()=>Strokes.walker(s),live=pdLive={L,s,w:w(),where:L?pdWhere(L,s.erase):{id:null,ids:[]}},ease=1-b.smooth/100*.93;
+  const L=to.L||null,mk=to.M&&mskPaintIn(to,p),b=pdNow(),k=mk?mk.k:L?1/pdScale(L):1,at=p=>mk?mk.at(p.x,p.y):L?worldToLocal(L,p.x,p.y):[p.x,p.y],pen=e=>e.pointerType==='pen'?clamp(e.pressure||.05,.05,1):1;
+  const s={erase:mk?mk.erase:pdErase(),size:b.size*k,hard:b.hard/100,op:b.op/100,flow:b.flow/100,color:pdSet.color};
+  const pts=[],w=()=>Strokes.walker(s),live=pdLive={L,M:to.M,src:mk&&mk.src,s,w:w(),where:L?pdWhere(L,s.erase):{id:null,ids:[]}},ease=1-b.smooth/100*.93;
   const put=(x,y,q)=>{pts.push(x,y,q);live.w.to(x,y,q)},line=ev.shiftKey,first=line&&pdLast&&pdLast.comp===COMPS[compCur]?pdLast:null;let from=p,end=p,q0=pen(ev),x,y,q,moved=false;
   // a straight line is drawn again from its start for every move
   const straight=(a,z,pr)=>{pts.length=0;live.w=w();live.geo='';for(const c of [a,z]){const [u,v]=at(c);put(u,v,pr)}live.w.end();dirty=true};
@@ -46,12 +47,12 @@ function pdDown(ev,p){if(ev.altKey)return pdPick(p);
       const f=near(),list=e.getCoalescedEvents?.()||[];for(const c of list.length?list:[e]){const [tx,ty]=at(f(c)),pr=pen(c);if(Math.hypot(tx-x,ty-y)<.05*k)continue;x+=(tx-x)*ease;y+=(ty-y)*ease;q+=(pr-q)*Math.max(.35,ease);put(x,y,q)}
       end=p;dirty=true},
     up(e,p){pdLive=null;if(!line){const [tx,ty]=at(end);if(pts.length>3&&Math.hypot(tx-x,ty-y)>.05*k)put(tx,ty,q)} // smoothing lags behind: the end is where you let go
-      const last=line?(moved?end:from):end;pdLast={x:last.x,y:last.y,comp:COMPS[compCur]};s.pts=pts;pdCommit(L,to.over,s);pdLast.comp=COMPS[compCur]},
+      const last=line?(moved?end:from):end;pdLast={x:last.x,y:last.y,comp:COMPS[compCur]};s.pts=pts;if(mk)mskPaintDone(to.M,mk.src,s);else if(to.empty)mskPaintNew(to.empty,s);else pdCommit(L,to.over,s);pdLast.comp=COMPS[compCur]},
     cancel(){pdLive=null;dirty=true}}}
 // one stroke = one undo step, with the layer or the drawing it may have started
 function pdCommit(L,over,s){const label=s.erase?'erase':'brush stroke',add=L=>{const w=pdWhere(L,s.erase);s.pts=Float32Array.from(s.pts);Strokes.add(s);pdPlace(L,w,[...w.ids,s.id])};
   if(L){pdStep(L,label,()=>add(L));return}
-  AppHistory.group(label,()=>lyMake('Paint',L=>{L.effects=[newInstance('paint')];if(over){L.in=over.in;L.out=over.out;if(over.kind!=='Adjustment')lySetParent(L,over.uid)}
+  AppHistory.group(label,()=>lyMake('Paint',L=>{L.effects=[newInstance('paint')];if(over){L.in=over.in;L.out=over.out;if(c3On(over)){c3Set(L,true);L.parent=over.uid;L.px=L.ax;L.py=L.ay}else if(over.kind!=='Adjustment')lySetParent(L,over.uid)} // on a 3D layer the paint lies in its plane
     const k=1/pdScale(L);for(let i=0;i<s.pts.length;i+=3)[s.pts[i],s.pts[i+1]]=worldToLocal(L,s.pts[i],s.pts[i+1]);s.size*=k;add(L)},{over:over||null,span:over?[over.in,over.out]:null}))}
 
 // ---------- size and hardness by dragging: the ring stays where the drag began ----------

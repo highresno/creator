@@ -17,6 +17,7 @@ var ndShown=id=>{const h=document.getElementById(id);return !!h&&h.isConnected&&
 var ndMedia=()=>window.CreateMedia&&CreateMedia.selected?tlMediaItems(CreateMedia.selected()):[];
 var ndNear=(a,b)=>Math.abs(a-b)<1e-6;
 // each need: (arg) => true, or the reason
+var ndPicks=l=>selSet.size!==l.length||l.some(L=>!isSel(L)); // selecting just these changes something
 var NEEDS={
   always:()=>true,
   comp:()=>!!COMPS[compCur]||'No comp',
@@ -34,16 +35,32 @@ var NEEDS={
   drawingPicked:()=>!!pdPicked(sel)||'No drawing to copy',
   axis:tag=>txaChoices(sel).some(x=>x.id===TXA_AX+tag)||'Not in this font',
   sound:()=>!ndPick().length?ndNoLayer():ndPick().some(L=>(L.audio||L.audioOnly)&&!tlLocked(L))||'No audio',
-  inside:()=>{const f=Math.round(T);return !ndPick().length?ndNoLayer():ndPick().some(L=>L.in<f&&f<L.out)||'Playhead is outside'},
-  reset:p=>({position:()=>!ndNear(sel.px,comp.w/2)||!ndNear(sel.py,comp.h/2),rotation:()=>!ndNear(sel.rot,0),scale:()=>!ndNear(sel.sx,1)||!ndNear(sel.sy,1),
-    anchor:()=>{const b=boxOf(sel);return !ndNear(sel.ax,(b[0]+b[2])/2)||!ndNear(sel.ay,(b[1]+b[3])/2)}})[p]()||'Already reset',
+  inside:()=>tlCutTargets().length>0||(!layers.length?'No layers':tlUnder().length?'No clip selected or under the pointer':'Playhead is outside'), // tledit.js
+  insideAny:()=>tlUnder().length>0||(layers.length?'Playhead is outside':'No layers'),
+  clips:()=>tlPicked().length>0||ndNoLayer(),
+  clipsAny:()=>{const l=layers.filter(tlFree);return !l.length?'No clips':ndPicks(l)||'Already selected'},
+  clipAtHead:()=>{const L=tlAtHead();return !L?'No clip at the playhead':ndPicks([L])||'Already selected'},
+  clipsOrGap:()=>tlPicked().length>0||!!tlGapAt()||'No clip selected and no gap under the pointer',
+  clipsCopied:()=>!tlClip?'Nothing copied':tlPasteOk().length>0||NC_SELF,
+  step:by=>!!tlStepRoom(...by.split('/').map(Number))||(tlPicked().length?'No room there':ndNoLayer()),
+  edge:dir=>tlEdge(+dir)!=null||'No clip edge there',
+  notFirst:()=>T>0||'Already there',
+  setRange:k=>(k==='end'?Math.max(comp.rs,T)!==comp.re:Math.min(T,comp.re)!==comp.rs)||'Already there',
+  reset:p=>(p==='anchor'?!c3IsCam(sel)&&(!ndNear(sel.ax,(boxOf(sel)[0]+boxOf(sel)[2])/2)||!ndNear(sel.ay,(boxOf(sel)[1]+boxOf(sel)[3])/2)||!!sel.d3&&!ndNear(sel.az||0,0)):!c3IsReset(sel,p))||'Already reset',
+  unkeyed:g=>!c3All(sel,g).length?'Not for a camera':c3All(sel,g).some(x=>!keyAt(sel,x,T))||'Already keyed here',
+  keyed:g=>!ndPick().length?ndNoLayer():ndPick().some(L=>g?c3All(L,g).some(x=>animated(L,x)):L.keys)||'No keyframes',
+  // 3D layers and cameras (space3d.js)
+  threeD:()=>ndPick().some(L=>c3Can(L)&&!tlLocked(L))||(ndPick().some(c3Can)?'Track is locked':'Not for this layer'),
+  space:()=>c3Some()||'No 3D layers',
+  flatView:()=>!c3FreeNow()||'In the 3D view',
+  cameraHere:()=>!c3Active()?'No camera':!c3FreeNow()?'Already the camera view':!tlLocked(c3Active())||'Track is locked',
+  notCamera:()=>!c3IsCam(sel)||'Not for a camera',
   shape:()=>vcPicked(vcHost()).length>0||'No shape selected',
   shapeForm:()=>vcShapes(vcHost()).some(e=>vcPicked(vcHost()).includes(e.uid)&&e.values.sh_form!=='path'&&!vcSrc(e.values))||'Already a path',
+  shapeDrawn:()=>vcShapes(vcHost()).some(e=>vcPicked(vcHost()).includes(e.uid)&&!vcSrc(e.values))||'Not a drawn shape',
   shapePath:()=>vcPaths(vcHost(),vcPicked(vcHost())).length>0||'Not a path',
   maskable:()=>mskCan(sel)||'Nothing to mask here',
   maskOn:()=>!!mskActive()||'No mask selected',masks:()=>mskAll().length>0||'No masks',masksFree:()=>mskFree().length>0||'No unused masks',
-  unkeyed:g=>!keyAt(sel,g,T)||'Already keyed here',
-  keyed:g=>!ndPick().length?ndNoLayer():ndPick().some(L=>g?animated(L,g):L.keys)||'No keyframes',
   keys:()=>[...tlKsel].some(k=>{const [u,g,f]=k.split('~'),L=kidL(u);return L&&L.keys&&!tlLocked(L)})||'No keyframe selected',
   openValues:()=>SS_SAVE_WHY(),
   rows:()=>!ndPick().length?ndNoLayer():ndPick().some(L=>tlRowSet(L).size||tlUVals(L).length)||'No keyframes',
@@ -119,12 +136,15 @@ var CMD_NEEDS={
   'edit.undo':'undo','edit.redo':'redo','edit.deselect':'active',
   'comp.new':'always','comp.switch':'comps','comp.rename':'comp','comp.close':'comp','comp.close_others':'comp otherTabs','comp.close_all':'comp',
   'view.frame_selected':{properties:'always',nodes:'graph','*':'comp'},'view.frame_comp':'comp','view.frame_all':'comp','view.actual_pixels':'comp',
-  'view.rulers':'comp','view.pixel_grid':'comp','view.dots':'comp','guide.off':'comp overlay','guide._':'comp',
-  'rguide.add_':'comp','rguide.show':'comp','rguide.lock':'comp','rguide.edit':'comp guide','rguide.clear':'comp guides',
-  'time.play':'comp','time.start':'comp time:start','time.end':'comp time:end','time.auto_key':'always',
+  'view.rulers':'comp flatView','view.pixel_grid':'comp flatView','view.dots':'comp','guide.off':'comp flatView overlay','guide._':'comp flatView','view.free_3d':'comp space','view.camera_here':'comp space cameraHere','layer.three_d':'layer threeD',
+  'rguide.add_':'comp flatView','rguide.show':'comp flatView','rguide.lock':'comp flatView','rguide.edit':'comp flatView guide','rguide.clear':'comp flatView guides',
+  'time.play':'comp','time.start':'comp time:start','time.end':'comp time:end','time.prev_frame':'comp notFirst','time.next_frame':'comp','time.back_10':'comp notFirst','time.forward_10':'comp','time.prev_edge':'comp edge:-1','time.next_edge':'comp edge:1','time.set_start':'comp setRange:start','time.set_end':'comp setRange:end','time.auto_key':'always',
   'timeline.frame_all':'timeline comp','timeline.frame_selected':'timeline comp','timeline.search_values':'timeline layers','timeline.save_search':'timeline openValues','tool._':'always',
-  'layer.new_':'always','layer.duplicate':'layer','layer.delete':'layer','layer.split':'inside','layer.trim_':'inside','layer.sound':'sound',
-  'layer.rename':'active unlocked','layer.label_colour':'active','layer.solo_viewer':'solo','layer.replace_source':'active unlocked mediaFits','layer.precompose':'layer unlockedAny','layer.open_comp':'active compLayer',
+  'layer.new_':'always','layer.duplicate':'layer','layer.delete':'layer','layer.split':'inside','layer.trim_':'inside','layer.ripple_start':'inside','layer.ripple_end':'inside','layer.split_all':'insideAny','layer.ripple_delete':'clipsOrGap',
+  'layer.copy':'clips','layer.cut':'clips','layer.paste':'clipsCopied','layer.select_all':'clipsAny','layer.select_at_playhead':'clipAtHead',
+  'layer.nudge_left':'step:-1/0','layer.nudge_right':'step:1/0','layer.nudge_left_10':'step:-10/0','layer.nudge_right_10':'step:10/0','layer.track_up':'step:0/1','layer.track_down':'step:0/-1',
+ 'layer.sound':'sound',
+  'layer.rename':'active unlocked','layer.label_colour':'active','layer.solo_viewer':'solo','layer.replace_source':'active notCamera unlocked mediaFits','layer.precompose':'layer unlockedAny','layer.open_comp':'active compLayer',
   'layer.reset_position':'picture reset:position','layer.reset_rotation':'picture reset:rotation','layer.reset_scale':'picture reset:scale','layer.center_anchor':'picture reset:anchor',
   'timeline.groups':'timeline comp','layer.group_new':'layer','layer.group_solo':'layerGroup groupLayers','layer.group_select':'layerGroup groupSelect',
   'layer.group_add':'layerGroup layer groupAdd','layer.group_remove':'layerGroup layer groupRemove','layer.group_rename':'layerGroup','layer.group_delete':'layerGroup',
@@ -136,8 +156,8 @@ var CMD_NEEDS={
   'key.clear':'keyed','key.clear_position':'keyed:position','key.clear_scale':'keyed:scale','key.clear_rotation':'keyed:rotation','key.clear_opacity':'keyed:opacity','key.clear_anchor':'keyed:anchor',
   'key.scale_selected':'timeline keys','key.delete_selected':'keys',
   'track.hidden':'layer','track.locked':'layer','track.colour':'active','track.rename':'active',
-  'shape.trim':'shape','shape.repeat':'shape','shape.offset':'shape','shape.to_path':'shape shapeForm','shape.close':'shape shapePath','shape.reverse':'shape shapePath',
-  'mask.new':'active unlocked maskable','mask.gradient':'active unlocked maskable','mask.layer':'active unlocked maskable','mask.link':'active unlocked maskable masks','mask.follow':'active unlocked maskOn','mask.purge':'comp masksFree',
+  'shape.trim':'shape shapeDrawn','shape.repeat':'shape shapeDrawn','shape.offset':'shape shapeDrawn','shape.to_path':'shape shapeForm','shape.close':'shape shapePath','shape.reverse':'shape shapePath',
+  'mask.new':'active unlocked maskable','mask.gradient':'active unlocked maskable','mask.brush':'active unlocked maskable','mask.layer':'active unlocked maskable','mask.link':'active unlocked maskable masks','mask.follow':'active unlocked maskOn','mask.purge':'comp masksFree',
   'text.new':'always','text.tool':'comp','text.edit':'text','text.load_font':'text','text.animate_':'text',
   'text.animate_ax_wght':'text axis:wght','text.animate_ax_wdth':'text axis:wdth','text.animate_ax_slnt':'text axis:slnt',
   'paint.brush':'always','paint.eraser':'always','paint.new_drawing':'paint unlocked drawingHere','paint.duplicate_drawing':'paint unlocked drawingHere drawingPicked','paint.onion':'comp',
@@ -165,7 +185,7 @@ function kmItemWhy(it){
   if(!kmFits(it))return 'Not in '+kmPanelName(kmCtx);
   if(it.kind==='media')return kmNeedWhy('timeline');
   if(it.kind==='effect'){const def=EFFECTS[it.id];if(def&&def.disabled)return lbl(def.disabled);
-    if(kmCtx==='nodes'&&NODE_TYPES[it.id])return kmNeedWhy('graph');return kmNeedWhy('active')||(def&&def.needs&&def.needs(sel))||''}
+    if(kmCtx==='nodes'&&NODE_TYPES[it.id])return kmNeedWhy('graph');return kmNeedWhy('active notCamera')||(def&&def.needs&&def.needs(sel))||''}
   return it.kind==='command'?kmWhy(it.id,kmCtx):''}
 // a menu item {cmd:'id'}: name, key, action and grey come from the command; anything given beside it wins
 function kmMenuItem(it){const c=COMMANDS.find(x=>x.id===it.cmd);if(!c)return it;
