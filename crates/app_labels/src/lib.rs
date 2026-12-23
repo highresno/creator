@@ -64,8 +64,8 @@ fn parse_line(line: &'static str) -> Option<(&'static str, Label)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use app_project::Family;
     use app_project::schema::{self, Choices};
+    use app_project::{Family, LayerKind};
     use std::collections::BTreeSet;
 
     #[test]
@@ -80,8 +80,10 @@ mod tests {
 
     #[test]
     fn everything_described_in_the_schema_has_a_name() {
-        let layer = schema::TRANSFORM.iter().chain(schema::VOLUME).chain(schema::SOLID);
+        let layer = LayerKind::plain().into_iter().flat_map(|k| schema::layer_params(&k)).chain(schema::VOLUME);
         let mut wanted = BTreeSet::new();
+        wanted.extend(schema::KNOWN_AXES.iter().map(|a| format!("axis.{a}")));
+        wanted.extend(LayerKind::plain().iter().map(|k| format!("name.{}", k.code())));
         for spec in layer
             .chain(
                 Family::ALL

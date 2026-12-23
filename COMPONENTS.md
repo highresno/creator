@@ -5,6 +5,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | For | Use | Where |
 | --- | --- | --- |
 | What a value is now, on screen or in the engine | `App::eval`, `Eval::value` | `crates/app_project/src/eval.rs` |
+| Which values have a row now, in every panel | `Project::rows` | `crates/app_project/src/project.rs` |
 | Changing a value, in any panel | `Address` + `Edit::change_value` on every `App::same_value` | `crates/app_project/src/edit/values.rs` |
 | Where a layer is, for drawing, handles and hits | `Eval::layer_matrix` | `crates/app_project/src/eval.rs` |
 | Which moment of a clip is shown | `Layer::source_time` | `crates/app_project/src/layer.rs` |

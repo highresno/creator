@@ -100,7 +100,12 @@ impl Refs for Layer {
                 see(Thing::Media(media));
             }
             LayerKind::Comp { comp } => see(Thing::Comp(comp)),
-            LayerKind::Solid | LayerKind::Empty | LayerKind::Adjustment => {}
+            LayerKind::Solid
+            | LayerKind::Empty
+            | LayerKind::Adjustment
+            | LayerKind::Text
+            | LayerKind::Vector
+            | LayerKind::Paint => {}
         }
         self.params.refs(see);
         self.items.refs(see);
@@ -119,7 +124,12 @@ impl Refs for Layer {
                     *comp = new;
                 }
             }
-            LayerKind::Solid | LayerKind::Empty | LayerKind::Adjustment => {}
+            LayerKind::Solid
+            | LayerKind::Empty
+            | LayerKind::Adjustment
+            | LayerKind::Text
+            | LayerKind::Vector
+            | LayerKind::Paint => {}
         }
         self.params.change_refs(to);
         self.items.change_refs(to);

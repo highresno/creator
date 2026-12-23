@@ -3,7 +3,7 @@
 #![cfg(test)]
 
 use app_format::{Autosave, FORMAT, FileError, open, read, save, write};
-use app_project::content::{Contour, Curves, Gradient, Path, PathPoint, StyledText};
+use app_project::content::{BrushStroke, Contour, Curves, Drawing, Font, Gradient, Path, PathPoint, StyledText};
 use app_project::{
     Address, Driver, Edit, EditError, Expression, Family, Handle, LayerKind, MediaFacts, MediaKind, Name, Place, Prop,
     Span, Store, Thing, Value,
@@ -49,15 +49,32 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     e.add_graph(Name::own("Glow"), Fps::FPS_25);
     e.track(low)?.color = Some("violet".into());
     e.rename(Thing::Track(high), "Titles")?;
+    for (start, kind, part) in [
+        (0, LayerKind::Text, Some((Family::Animator, "letters"))),
+        (100, LayerKind::Vector, Some((Family::Shape, "outline"))),
+        (200, LayerKind::Paint, None),
+    ] {
+        let over = e.add_track(comp, None)?;
+        let layer = e.add_layer(comp, over, span(start, start + 50), kind, Name::Source)?;
+        if let Some((family, kind)) = part {
+            e.add_item(Thing::Layer(layer), family, kind)?;
+        }
+    }
     // The big values, as values this version does not know the place of.
     let point = PathPoint { at: [1.0, 2.0], ..PathPoint::default() };
     let path = Path { contours: vec![Contour { closed: true, points: vec![point; 3] }] };
+    let points = vec![[1.0, 2.0, 0.5]];
+    let stroke =
+        BrushStroke { erase: true, size: 9.0, hardness: 0.5, opacity: 1.0, flow: 0.2, color: [1.0; 4], points };
     for (key, value) in [
         ("a", Value::Ref(Some(Thing::Mask(mask)))),
         ("b", Value::Path(path.into())),
         ("c", Value::Gradient(Gradient::black_to_white().into())),
         ("d", Value::Curves(Curves::straight().into())),
         ("e", Value::StyledText(StyledText::plain("Title").into())),
+        ("f", Value::Font(Font::built_in().into())),
+        ("g", Value::Tags(vec!["ss01".into(), "tnum".into()].into())),
+        ("h", Value::Drawing(Drawing { strokes: vec![stroke.into()] }.into())),
     ] {
         e.item(blur)?.params.insert(key, Prop::fixed(value));
     }
@@ -179,6 +196,6 @@ fn a_value_that_came_later_gets_its_default() {
             gone += usize::from(layer["params"].as_object_mut().unwrap().remove("opacity").is_some());
         }
     }
-    assert_eq!(gone, 3);
+    assert_eq!(gone, 6);
     assert_eq!(read(&file.to_string()).unwrap().store.project(), everything().project());
 }

@@ -3,11 +3,16 @@
 
 mod effects;
 mod param;
+mod shapes;
+mod shown;
+mod text;
 mod transform;
 
 use crate::{Family, LayerKind};
 
-pub use param::{Choices, Control, DefaultValue, ParamSpec, Sizes, Unit};
+pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Unit, axis_spec};
+pub use shown::Shown;
+pub use text::{ANIMATOR_AXES_AFTER, AXIS, TEXT, TEXT_AXES_AFTER};
 pub use transform::{BLEND_MODES, SOLID, TRANSFORM, VOLUME};
 
 /// A kind of effect, shape, animator or node, described once.
@@ -23,7 +28,9 @@ pub struct ItemSpec {
 fn table(family: Family) -> (&'static [ItemSpec], &'static [ParamSpec]) {
     match family {
         Family::Effect => (effects::EFFECTS, effects::COMMON),
-        Family::Shape | Family::Animator | Family::Node => (&[], &[]),
+        Family::Shape => (shapes::SHAPES, &[]),
+        Family::Animator => (text::ANIMATORS, text::ANIMATOR_COMMON),
+        Family::Node => (&[], &[]),
     }
 }
 
@@ -46,7 +53,9 @@ pub fn layer_params(kind: &LayerKind) -> impl Iterator<Item = &'static ParamSpec
         LayerKind::Audio { .. } => (&[], VOLUME, &[]),
         LayerKind::Video { .. } | LayerKind::Comp { .. } => (TRANSFORM, VOLUME, &[]),
         LayerKind::Solid => (TRANSFORM, &[], SOLID),
-        LayerKind::Image { .. } | LayerKind::Empty | LayerKind::Adjustment => (TRANSFORM, &[], &[]),
+        LayerKind::Text => (TRANSFORM, &[], text::TEXT),
+        LayerKind::Paint => (TRANSFORM, &[], text::PAINT),
+        LayerKind::Image { .. } | LayerKind::Empty | LayerKind::Adjustment | LayerKind::Vector => (TRANSFORM, &[], &[]),
     };
     transform.iter().chain(sound).chain(own)
 }
@@ -58,14 +67,19 @@ mod tests {
     #[test]
     fn every_description_accepts_its_own_default_and_no_key_is_used_twice() {
         let sizes = Sizes { comp: [1920.0, 1080.0], layer: [100.0, 50.0] };
-        let layer: Vec<_> = TRANSFORM.iter().chain(VOLUME).chain(SOLID).collect();
-        let mut groups = vec![layer];
+        let mut groups: Vec<Vec<_>> = LayerKind::plain().iter().map(|k| layer_params(k).collect()).collect();
+        groups.push(TRANSFORM.iter().chain(VOLUME).collect());
         for family in Family::ALL {
             groups.extend(items(family).iter().map(|i| item_params(family, i).collect()));
         }
         for group in groups {
             let mut seen = std::collections::BTreeSet::new();
-            for spec in group {
+            for spec in &group {
+                for (key, wanted) in spec.shown.asks() {
+                    let asked = group.iter().find(|s| s.key == key);
+                    let asked = asked.unwrap_or_else(|| panic!("{} is shown by {key}, which is not there", spec.key));
+                    assert!(wanted.iter().all(|w| asked.choices.has(w)), "{} waits for a choice {key} lacks", spec.key);
+                }
                 assert!(seen.insert(&spec.key), "{} is used twice", spec.key);
                 let default = spec.default_value(sizes);
                 assert_eq!(spec.accept(&default), Some(default), "{}", spec.key);

@@ -1,4 +1,6 @@
-use crate::content::{Curves, Gradient, Path, StyledText};
+use super::Shown;
+use super::text::AXIS;
+use crate::content::{Curves, Drawing, Font, FontAxis, Gradient, Path, StyledText};
 use crate::{Name, ParamKey, ThingKind, Value, ValueKind};
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -10,6 +12,8 @@ pub enum Unit {
     Percent,
     Degrees,
     Decibel,
+    Frames,
+    PerSecond,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -26,6 +30,10 @@ pub enum DefaultValue {
     BlackToWhite,
     StraightCurves,
     NoStyledText,
+    /// The font that is part of the app.
+    BuiltInFont,
+    NoTags,
+    NoDrawing,
     /// The middle of the comp.
     CompCenter,
     /// The size of the comp.
@@ -59,6 +67,9 @@ pub enum Control {
     Gradient,
     Curves,
     StyledText,
+    Font,
+    Tags,
+    Drawing,
 }
 
 /// The list of a dropdown, by code name.
@@ -103,6 +114,10 @@ pub struct ParamSpec {
     pub linked_by: Option<&'static str>,
     /// Belongs to another value (such as the link switch), so it gets no row of its own.
     pub hidden: bool,
+    /// When it means something. A value that is not shown is kept, so nothing is lost by switching back.
+    pub shown: Shown,
+    /// May differ between letters of the same text (`StyledText::runs`).
+    pub per_letter: bool,
 }
 
 impl ParamSpec {
@@ -125,6 +140,8 @@ impl ParamSpec {
             keyable: true,
             linked_by: None,
             hidden: false,
+            shown: Shown::Always,
+            per_letter: false,
         }
     }
 
@@ -187,6 +204,17 @@ impl ParamSpec {
         self
     }
 
+    /// Only has a row when this is so.
+    pub const fn when(mut self, shown: Shown) -> Self {
+        self.shown = shown;
+        self
+    }
+
+    pub const fn per_letter(mut self) -> Self {
+        self.per_letter = true;
+        self
+    }
+
     pub fn default_value(&self, sizes: Sizes) -> Value {
         let half = |[w, h]: [f64; 2]| Value::Pair([w / 2.0, h / 2.0]);
         match &self.default {
@@ -201,6 +229,9 @@ impl ParamSpec {
             DefaultValue::BlackToWhite => Value::Gradient(Gradient::black_to_white().into()),
             DefaultValue::StraightCurves => Value::Curves(Curves::straight().into()),
             DefaultValue::NoStyledText => Value::StyledText(StyledText::default().into()),
+            DefaultValue::BuiltInFont => Value::Font(Font::built_in().into()),
+            DefaultValue::NoTags => Value::Tags(Vec::new().into()),
+            DefaultValue::NoDrawing => Value::Drawing(Drawing::default().into()),
             DefaultValue::CompCenter => half(sizes.comp),
             DefaultValue::CompSize => Value::Pair(sizes.comp),
             DefaultValue::LayerCenter => half(sizes.layer),
@@ -230,6 +261,9 @@ impl ParamSpec {
             ValueKind::Gradient => Control::Gradient,
             ValueKind::Curves => Control::Curves,
             ValueKind::StyledText => Control::StyledText,
+            ValueKind::Font => Control::Font,
+            ValueKind::Tags => Control::Tags,
+            ValueKind::Drawing => Control::Drawing,
             ValueKind::Number => match (self.min, self.max) {
                 (Some(min), Some(max)) if max - min <= 256.0 => Control::Slider,
                 _ => Control::NumberField,
@@ -255,6 +289,23 @@ impl ParamSpec {
         Some(value.map(|_, n| n.max(low).min(high)))
     }
 }
+
+/// The value of a font's axis: its range is the font's own.
+pub fn axis_spec(axis: &FontAxis) -> ParamSpec {
+    let (length, known) = (axis.max - axis.min, KNOWN_AXES.contains(&axis.tag.as_str()));
+    let name = if known { Name::Word(format!("axis.{}", axis.tag).into()) } else { Name::own(&axis.name) };
+    ParamSpec {
+        key: format!("{AXIS}{}", axis.tag).into(),
+        name: Some(name),
+        ..ParamSpec::new("", DefaultValue::Own(Value::Number(axis.default)))
+            .range(axis.min, axis.max)
+            .feel((length / 400.0).max(0.01), if length >= 100.0 { 50.0 } else { 1.0 }, u8::from(length < 20.0))
+            .per_letter()
+    }
+}
+
+/// These have a word in `app_labels`; others are called what the font calls them.
+pub const KNOWN_AXES: &[&str] = &["wght", "wdth", "opsz", "slnt", "ital", "GRAD", "ROND"];
 
 #[cfg(test)]
 mod tests {

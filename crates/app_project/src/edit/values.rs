@@ -1,8 +1,23 @@
 use super::Edit;
-use crate::schema::{ParamSpec, Sizes};
-use crate::{Address, Driver, EditError, Key, KeyId, Prop, Thing, Value};
+use crate::content::Font;
+use crate::schema::{AXIS, ParamSpec, Sizes};
+use crate::{Address, Driver, EditError, Key, KeyId, ParamSet, Prop, Thing, Value};
 use app_time::Frame;
 use std::borrow::Cow;
+
+/// Another font has other axes: each gets the font's own default, the optical size follows the size of the letters.
+/// Keys stay; values of axes the new font lacks wait for the old font to come back.
+pub(super) fn fill_axes(params: &mut ParamSet, font: &Font) {
+    let size = params.get("font_size").and_then(|p| p.base.number());
+    for axis in &font.axes {
+        let size = size.filter(|_| axis.tag == "opsz").map(|s| s.max(axis.min).min(axis.max));
+        let (key, value) = (format!("{AXIS}{}", axis.tag), Value::Number(size.unwrap_or(axis.default)));
+        match params.get_mut(&key) {
+            Some(prop) => prop.base = value,
+            None => params.insert(&key, Prop::fixed(value)),
+        }
+    }
+}
 
 impl Edit<'_> {
     /// The value is changed by a field, a drag or a paste. An animated value gets a key on this frame, so an edit is
@@ -13,9 +28,12 @@ impl Edit<'_> {
         let new: KeyId = self.new_id();
         let prop = self.prop(at)?;
         if prop.is_animated() || (auto_key && spec.keyable) {
-            prop.set_key(frame, value, new);
+            prop.set_key(frame, value.clone(), new);
         } else {
-            prop.base = value;
+            prop.base = value.clone();
+        }
+        if let (Thing::Layer(id), Value::Font(font), "font") = (at.owner, &value, at.param.as_str()) {
+            fill_axes(&mut self.layer(id)?.params, font);
         }
         Ok(())
     }

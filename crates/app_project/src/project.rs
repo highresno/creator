@@ -1,4 +1,5 @@
-use crate::schema::{self, ParamSpec, Sizes};
+use crate::content::{Font, FontAxis};
+use crate::schema::{self, AXIS, ParamSpec, Sizes, axis_spec};
 use crate::{
     Address, AnyId, CompId, GraphId, Home, Item, ItemId, Items, Layer, LayerId, LayerKind, MaskId, MediaId, Name,
     ParamKey, ParamSet, Prop, Span, Thing, TrackId, Value,
@@ -250,6 +251,9 @@ impl Project {
     /// The description of a value. The ONE place to ask: some descriptions are made while the app runs.
     pub fn spec(&self, address: &Address) -> Option<Cow<'static, ParamSpec>> {
         let key = address.param.as_str();
+        if let Some(tag) = key.strip_prefix(AXIS) {
+            return self.font_of(address.owner)?.axis(tag).map(|a| Cow::Owned(axis_spec(a)));
+        }
         let fixed = match address.owner {
             Thing::Layer(id) => self.layer(id)?.spec(key),
             Thing::Item(id) => {
@@ -259,6 +263,51 @@ impl Project {
             _ => None,
         };
         fixed.map(Cow::Borrowed)
+    }
+
+    /// The font of a text layer, or of the text layer an animator is on.
+    pub fn font_of(&self, owner: Thing) -> Option<&Arc<Font>> {
+        let layer = match owner {
+            Thing::Item(id) => self.holder(id)?,
+            _ => owner,
+        };
+        match &self.params(layer)?.get("font")?.base {
+            Value::Font(font) => Some(font),
+            _ => None,
+        }
+    }
+
+    /// The description of every value a thing has, in the order they are shown. The axes of its font are among them.
+    pub fn specs(&self, owner: Thing) -> Vec<Cow<'static, ParamSpec>> {
+        let (list, axes_after): (Vec<_>, _) = match owner {
+            Thing::Layer(id) => {
+                let list = self.layer(id).map(|l| schema::layer_params(&l.kind).collect());
+                (list.unwrap_or_default(), schema::TEXT_AXES_AFTER)
+            }
+            Thing::Item(id) => {
+                let found = self.holder(id).and_then(|h| self.items(h)?.get(id));
+                let list = found.and_then(|(family, i)| Some(schema::item_params(family, i.spec(family)?).collect()));
+                (list.unwrap_or_default(), schema::ANIMATOR_AXES_AFTER)
+            }
+            _ => return Vec::new(),
+        };
+        let params = self.params(owner);
+        let has = |a: &&FontAxis| params.is_some_and(|p| p.get(&format!("{AXIS}{}", a.tag)).is_some());
+        let mut out = Vec::with_capacity(list.len());
+        for spec in list {
+            out.push(Cow::Borrowed(spec));
+            if spec.key == axes_after {
+                let font = self.font_of(owner);
+                out.extend(font.iter().flat_map(|f| &f.axes).filter(has).map(|a| Cow::Owned(axis_spec(a))));
+            }
+        }
+        out
+    }
+
+    /// Those that have a row now, in every panel. The ONE place that knows which values come and go with a choice.
+    pub fn rows(&self, owner: Thing) -> Vec<Cow<'static, ParamSpec>> {
+        let Some(params) = self.params(owner) else { return Vec::new() };
+        self.specs(owner).into_iter().filter(|s| !s.hidden && s.shown.holds(params)).collect()
     }
 
     /// The value on a frame of the comp or graph it is in, without expressions. For showing and drawing ask an `Eval`,
@@ -276,7 +325,9 @@ impl Project {
                 _ => whole(comp.size),
             },
             LayerKind::Empty => [100.0, 100.0],
-            LayerKind::Adjustment => whole(comp.size),
+            LayerKind::Adjustment | LayerKind::Vector | LayerKind::Paint => whole(comp.size),
+            // Letters can only be measured with the font: ask `app_text`. Point text starts at 0, 0.
+            LayerKind::Text => [0.0; 2],
             LayerKind::Image { media } | LayerKind::Video { media } | LayerKind::Audio { media } => {
                 self.media_item(*media).map_or([0.0; 2], |m| whole(m.facts.size))
             }

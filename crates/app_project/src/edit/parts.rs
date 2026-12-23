@@ -7,6 +7,10 @@ impl Edit<'_> {
     /// A new effect, shape, node ... at the end of its list, with the default of every value.
     pub fn add_item(&mut self, holder: Thing, family: Family, kind: &str) -> Result<ItemId, EditError> {
         let spec = schema::item(family, kind).ok_or(EditError::Missing("that kind of part"))?;
+        let layer = if let Thing::Layer(id) = holder { self.project.layer(id).map(|l| &l.kind) } else { None };
+        if !family.belongs(holder, layer) {
+            return Err(EditError::BadValue(format!("{} {kind} can not be on this", family.code())));
+        }
         let mut params = ParamSet::default();
         params.add_missing(schema::item_params(family, spec), self.sizes(holder)?);
         let id = self.new_id();

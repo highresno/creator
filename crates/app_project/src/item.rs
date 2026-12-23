@@ -1,5 +1,5 @@
 use crate::schema::{self, ItemSpec, ParamSpec, Sizes};
-use crate::{ItemId, Name, Prop};
+use crate::{ItemId, LayerKind, Name, Prop, Thing};
 use serde::{Deserialize, Serialize};
 use std::borrow::Borrow;
 use std::collections::BTreeMap;
@@ -74,6 +74,16 @@ pub enum Family {
 
 impl Family {
     pub const ALL: [Self; 4] = [Self::Effect, Self::Shape, Self::Animator, Self::Node];
+
+    /// May it be on this kind of thing? `layer` = the kind, when the holder is a layer.
+    pub fn belongs(self, holder: Thing, layer: Option<&LayerKind>) -> bool {
+        match self {
+            Self::Effect => matches!(holder, Thing::Layer(_)),
+            Self::Shape => matches!(holder, Thing::Mask(_)) || layer == Some(&LayerKind::Vector),
+            Self::Animator => layer == Some(&LayerKind::Text),
+            Self::Node => matches!(holder, Thing::Graph(_)),
+        }
+    }
 
     /// The code name. With the kind it makes the name of the command and the label: `effect.gaussian_blur`.
     pub fn code(self) -> &'static str {

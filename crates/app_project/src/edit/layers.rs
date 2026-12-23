@@ -1,4 +1,5 @@
 use super::Edit;
+use super::values::fill_axes;
 use crate::layer::{Layer, LayerKind, Span};
 use crate::schema;
 use crate::{CompId, EditError, Eval, Home, LayerId, Moment, Name, ParamSet, Thing, TrackId, Value};
@@ -36,6 +37,9 @@ impl Edit<'_> {
             let sizes = self.project.sizes(&home, &layer);
             let specs = schema::layer_params(&layer.kind).filter(|s| (s.key == "solid_size") == own_size_first);
             layer.params.add_missing(specs, sizes);
+        }
+        if let Some(Value::Font(font)) = layer.params.get("font").map(|p| p.base.clone()) {
+            fill_axes(&mut layer.params, &font);
         }
         self.comp(comp)?.layers.insert(id, Arc::new(layer));
         self.file(id, Home::Comp(comp));

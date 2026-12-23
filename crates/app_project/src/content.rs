@@ -1,4 +1,11 @@
-//! The big values: outlines, gradients, curves and text with styles. Each is ONE value, so a keyframe holds all of it.
+//! The big values: outlines, gradients, curves, text with styles, fonts and drawings. Each is ONE value, so a keyframe holds all of it.
+
+mod drawing;
+mod font;
+
+pub use drawing::{BrushStroke, Drawing};
+pub(crate) use font::tags_are_fine;
+pub use font::{Font, FontAxis, Tags};
 
 use crate::{ParamKey, Value};
 use serde::{Deserialize, Serialize};

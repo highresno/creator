@@ -29,13 +29,32 @@ pub enum LayerKind {
     Solid,
     Empty,
     Adjustment,
-    Image { media: MediaId },
-    Video { media: MediaId },
-    Audio { media: MediaId },
-    Comp { comp: CompId },
+    Image {
+        media: MediaId,
+    },
+    Video {
+        media: MediaId,
+    },
+    Audio {
+        media: MediaId,
+    },
+    Comp {
+        comp: CompId,
+    },
+    /// Its text and style are its own values, what moves the letters are its animators.
+    Text,
+    /// Drawn from its shapes.
+    Vector,
+    /// Painted with the brush.
+    Paint,
 }
 
 impl LayerKind {
+    /// Those that show nothing from outside themselves, so they can be made without choosing anything first.
+    pub fn plain() -> [Self; 6] {
+        [Self::Solid, Self::Empty, Self::Adjustment, Self::Text, Self::Vector, Self::Paint]
+    }
+
     /// The code name of the kind, for names, icons and search.
     pub fn code(&self) -> &'static str {
         match self {
@@ -46,6 +65,9 @@ impl LayerKind {
             Self::Video { .. } => "video",
             Self::Audio { .. } => "audio",
             Self::Comp { .. } => "comp",
+            Self::Text => "text",
+            Self::Vector => "vector",
+            Self::Paint => "paint",
         }
     }
 
@@ -53,7 +75,13 @@ impl LayerKind {
     pub fn media(&self) -> Option<MediaId> {
         match self {
             Self::Image { media } | Self::Video { media } | Self::Audio { media } => Some(*media),
-            Self::Solid | Self::Empty | Self::Adjustment | Self::Comp { .. } => None,
+            Self::Solid
+            | Self::Empty
+            | Self::Adjustment
+            | Self::Comp { .. }
+            | Self::Text
+            | Self::Vector
+            | Self::Paint => None,
         }
     }
 }

@@ -13,6 +13,12 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `item` | A part in a list on a layer, mask or graph: an effect, a shape, an animator, a node | `crates/app_project/src/item.rs` |
 | `family` | Which list: effects, shapes, animators, nodes | same |
 | `holder` | The layer, mask or graph a part is on | same |
+| `outline` | A shape: made from numbers or from points | `crates/app_project/src/schema/shapes.rs` |
+| `matte` | Another layer's alpha or brightness as a part of a mask | same |
+| `animator` | Moves the letters of a text layer | `crates/app_project/src/schema/text.rs` |
+| `axis` | Something a font can change by a number: weight, width | `crates/app_project/src/content/font.rs` |
+| `drawing`, `brush_stroke` | What is painted, and one movement of the brush | `crates/app_project/src/content/drawing.rs` |
+| `shown`, `rows` | When a value has a row, and the rows a thing has now | `crates/app_project/src/schema/shown.rs` |
 | `mask` | A shape in the comp that others point at. Shared | `crates/app_project/src/project.rs` |
 | `graph` | Nodes. Shared by the whole project | same |
 | `prop` | A value with its keys, drivers and expression | `crates/app_project/src/animation.rs` |
