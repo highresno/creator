@@ -37,3 +37,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Sound in another rate or speed | `Resampler` | `crates/app_audio/src/resample.rs` |
 | Playing, and which frame to show meanwhile | `Player` | `crates/app_audio/src/player.rs` |
 | Waveforms | `Waves`, `Wave::columns` | `crates/app_audio/src/waves.rs` |
+| What a file is, before it goes into the project | `look_into` | `crates/app_media/src/details.rs` |
+| Exactly the right frame of a film | `PictureReader` | `crates/app_media/src/reader.rs` |
+| Sound of a file, from any sample | `SoundReader` | `crates/app_media/src/sound.rs` |
+| YUV to RGB and back, smaller pictures | `to_rgba`, `RgbaImage::smaller` | `crates/app_media/src/convert.rs` |
+| Writing a film | `FilmWriter` | `crates/app_media/src/writer.rs` |

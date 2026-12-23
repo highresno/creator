@@ -1,0 +1,36 @@
+//! The way to FFmpeg, for `app_media` alone. The only place in the app with unsafe code: what FFmpeg can do and its safe
+//! bindings do not offer. Keep each function here so small that a reader can see it is right.
+#![allow(unsafe_code)]
+
+pub use ffmpeg_next as ffmpeg;
+
+use ffmpeg::ffi::AVDiscard;
+use ffmpeg::format::context::Input;
+
+/// Reads only these streams. The others are skipped on disk, so sound beside heavy pictures costs next to nothing.
+pub fn keep_streams(input: &mut Input, keep: &[usize]) {
+    let count = input.nb_streams() as usize;
+    for index in 0..count {
+        let discard = if keep.contains(&index) { AVDiscard::AVDISCARD_DEFAULT } else { AVDiscard::AVDISCARD_ALL };
+        // SAFETY: FFmpeg owns `nb_streams` valid stream pointers for as long as `input` lives, and `&mut` means that
+        // nobody else reads from it now. `discard` is a plain field that is meant to be set by the caller.
+        unsafe {
+            let stream = *(*input.as_mut_ptr()).streams.add(index);
+            (*stream).discard = discard;
+        }
+    }
+}
+
+/// Two half pictures woven together, as the container says it.
+pub fn is_interlaced(stream: &ffmpeg::Stream<'_>) -> bool {
+    use ffmpeg::ffi::AVFieldOrder::{AV_FIELD_BB, AV_FIELD_BT, AV_FIELD_TB, AV_FIELD_TT};
+    // SAFETY: a stream always has its parameters, and both live as long as the input that `stream` borrows from.
+    let order = unsafe { (*(*stream.as_ptr()).codecpar).field_order };
+    [AV_FIELD_TT, AV_FIELD_BB, AV_FIELD_TB, AV_FIELD_BT].contains(&order)
+}
+
+/// FFmpeg's scaler, as something that can move to another thread with the reader that owns it.
+pub struct Scaler(pub ffmpeg::software::scaling::Context);
+
+// SAFETY: the context is a plain piece of memory with one owner, bound to no thread. It is only used through `&mut`.
+unsafe impl Send for Scaler {}

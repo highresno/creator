@@ -3,7 +3,7 @@ use crate::source::File;
 
 /// From the bottom up. A crate may use only crates in rows above its own (docs/architecture.md).
 pub const LAYERS: &[&[&str]] = &[
-    &["app_time", "app_geom", "app_color"],
+    &["app_time", "app_geom", "app_color", "app_media_ffi"],
     &["app_project"],
     &["app_format", "app_labels"],
     &["app_media", "app_text", "app_path", "app_paint", "app_expr"],
@@ -17,6 +17,9 @@ pub const LAYERS: &[&[&str]] = &[
 
 /// Only these may know about the window.
 const WINDOW: &[&str] = &["app_ui_kit", "video_app"];
+
+/// The one crate that may hold unsafe code: what FFmpeg offers and its safe bindings do not reach.
+const UNSAFE: &str = "crates/app_media_ffi/src/";
 
 const MAX_LINES: usize = 800;
 
@@ -60,6 +63,10 @@ pub fn lints_are_on(files: &[File]) -> Vec<Problem> {
         |f| f.is_rust(),
         |l| ["#[allow(", "#![allow(", "#[expect(", "#![expect("].iter().any(|w| l.contains(w)),
     );
+    let allow = allow.filter(|(f, i)| {
+        let line = f.text.lines().nth(i - 1).unwrap_or_default();
+        !(f.path.starts_with(UNSAFE) && line == "#![allow(unsafe_code)]")
+    });
     manifest
         .chain(allow.map(|(f, i)| {
             Problem::new(&f.path, i, "a lint is switched off", "fix what it says, or change the rule for all of us")
@@ -202,6 +209,9 @@ mod tests {
         assert!(lints_are_on(&[File::new("crates/a/Cargo.toml", LINTS)]).is_empty());
         assert_eq!(lints_are_on(&[File::new("crates/a/src/lib.rs", "#[allow(dead_code)]")]).len(), 1);
         assert_eq!(lints_are_on(&[File::new("crates/a/src/lib.rs", "#![expect(clippy::panic)]")]).len(), 1);
+        let unsafe_code = "#![allow(unsafe_code)]";
+        assert!(lints_are_on(&[File::new("crates/app_media_ffi/src/lib.rs", unsafe_code)]).is_empty());
+        assert_eq!(lints_are_on(&[File::new("crates/a/src/lib.rs", unsafe_code)]).len(), 1);
         assert_eq!(no_switched_off_tests(&[File::new("crates/a/src/lib.rs", "    #[ignore = \"later\"]")]).len(), 1);
     }
 

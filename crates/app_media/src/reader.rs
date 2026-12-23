@@ -1,0 +1,163 @@
+//! Finding exactly the right frame, whatever the file does with its frames: long groups, open groups, uneven rates.
+
+use crate::decode::{PictureStream, ProcessorDecoder, Shown};
+use crate::error::MediaError;
+use crate::picture::Picture;
+use crate::source::Moment;
+use app_time::{Fps, Frame};
+use std::path::Path;
+use std::sync::Arc;
+
+/// How far ahead it is quicker to decode on than to jump, in frames.
+const NEAR_INTRA: i64 = 2;
+const NEAR_GROUPS: i64 = 12;
+
+/// Reads the pictures of one file. One thread at a time; for several places in a file at once, open several.
+///
+/// Frame `n` is what is on screen `n` frames of the file's rate after its first picture. For a file with an even rate
+/// that is simply its n-th picture; for a phone that skips some, the picture before stays on.
+pub struct PictureReader {
+    stream: Box<dyn PictureStream>,
+    fps: Fps,
+    /// The last picture handed on by the stream, and the one after it when that came too early.
+    last: Option<(Moment, Arc<Picture>)>,
+    ahead: Option<(Moment, Arc<Picture>)>,
+    /// A broken picture gives an error instead of the one before it.
+    strict: bool,
+}
+
+impl PictureReader {
+    pub fn open(path: &Path, fps: Fps) -> Result<Self, MediaError> {
+        Ok(Self::on(Box::new(ProcessorDecoder::open(path)?), fps))
+    }
+
+    /// On top of any decoder.
+    pub fn on(stream: Box<dyn PictureStream>, fps: Fps) -> Self {
+        Self { stream, fps, last: None, ahead: None, strict: false }
+    }
+
+    /// For export: nothing may be wrong in silence.
+    pub fn strict(mut self) -> Self {
+        self.strict = true;
+        self
+    }
+
+    /// The frame it stands on. The next one costs least.
+    pub fn position(&self) -> Option<Frame> {
+        self.last.as_ref().map(|(at, _)| Frame(self.nearest(*at)))
+    }
+
+    /// Whether `frame` comes soon by decoding on.
+    pub fn is_near(&self, frame: Frame) -> bool {
+        let near = if self.stream.is_intra() { NEAR_INTRA } else { NEAR_GROUPS };
+        self.position().is_some_and(|p| (0..=near).contains(&(frame.0 - p.0)))
+    }
+
+    /// The picture at `frame`. Before the first: the first. After the last: the last.
+    pub fn picture(&mut self, frame: Frame) -> Result<Arc<Picture>, MediaError> {
+        self.picture_with(frame, |_, _| ())
+    }
+
+    /// The same, and shows `passed` every picture that is decoded on the way, with its frame.
+    pub fn picture_with(
+        &mut self,
+        frame: Frame,
+        mut passed: impl FnMut(Frame, &Arc<Picture>),
+    ) -> Result<Arc<Picture>, MediaError> {
+        let frame = frame.max(Frame(0));
+        if !self.is_near(frame) {
+            self.jump(self.start_of(frame))?;
+        }
+        // How much earlier to try when the file put us too late.
+        let mut back = Moment::SECOND / 2;
+        loop {
+            if let Some(found) = self.walk_to(frame, &mut passed)? {
+                return Ok(found);
+            }
+            let from = Moment(self.start_of(frame).0.saturating_sub(back));
+            if back > Moment::SECOND * 4 || from.0 <= 0 {
+                // Rather all the way from the start than the wrong picture.
+                self.jump(Moment(0))?;
+                return match self.walk_to(frame, &mut passed)? {
+                    Some(found) => Ok(found),
+                    None => self.first(),
+                };
+            }
+            self.jump(from)?;
+            back *= 3;
+        }
+    }
+
+    /// Decodes on until `frame` is found. `None` when we stand after it already.
+    fn walk_to(
+        &mut self,
+        frame: Frame,
+        passed: &mut impl FnMut(Frame, &Arc<Picture>),
+    ) -> Result<Option<Arc<Picture>>, MediaError> {
+        let [from, to] = [self.start_of(frame), self.start_of(frame + Frame(1))];
+        if let Some((at, picture)) = &self.last
+            && (from..to).contains(at)
+        {
+            return Ok(Some(picture.clone()));
+        }
+        loop {
+            let Some((at, picture)) = self.step()? else {
+                // After the end the last one stays.
+                return match &self.last {
+                    Some((_, picture)) => Ok(Some(picture.clone())),
+                    None if frame.0 > 0 => Ok(None),
+                    None => Err(MediaError::Damaged("there is no picture in it".into())),
+                };
+            };
+            if at >= to {
+                self.ahead = Some((at, picture));
+                return Ok(self.last.as_ref().map(|(_, picture)| picture.clone()));
+            }
+            passed(Frame(self.nearest(at)), &picture);
+            self.last = Some((at, picture.clone()));
+            if at >= from {
+                return Ok(Some(picture));
+            }
+        }
+    }
+
+    fn step(&mut self) -> Result<Option<(Moment, Arc<Picture>)>, MediaError> {
+        if let Some(ahead) = self.ahead.take() {
+            return Ok(Some(ahead));
+        }
+        // A file that is broken from here to its end must not keep us for ever.
+        let mut tries = 100;
+        loop {
+            match self.stream.next() {
+                Ok(next) => return Ok(next.map(|Shown { at, picture }| (at, Arc::new(picture)))),
+                Err(MediaError::Damaged(_)) if !self.strict && tries > 0 => tries -= 1,
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    fn jump(&mut self, at: Moment) -> Result<(), MediaError> {
+        (self.last, self.ahead) = (None, None);
+        self.stream.jump(Moment(at.0.max(0)))
+    }
+
+    /// The file has nothing at its start; the first there is will do.
+    fn first(&mut self) -> Result<Arc<Picture>, MediaError> {
+        match &self.ahead {
+            Some((_, picture)) => Ok(picture.clone()),
+            None => Err(MediaError::Damaged("there is no picture in it".into())),
+        }
+    }
+
+    /// Half a frame before a frame's own time. Files round their times, so a picture can come a little early or late.
+    fn start_of(&self, frame: Frame) -> Moment {
+        let (num, den): (u32, u32) = self.fps.into();
+        let halves = i128::from(frame.0) * 2 - 1;
+        let at = halves * i128::from(den) * i128::from(Moment::SECOND);
+        Moment(i64::try_from(at.div_euclid(i128::from(num) * 2)).unwrap_or(i64::MAX))
+    }
+
+    fn nearest(&self, at: Moment) -> i64 {
+        (at.seconds() * self.fps.per_second()).round() as i64
+    }
+}

@@ -1,7 +1,9 @@
 //! `cargo xtask check` is the gate: nothing is pushed that does not pass it.
 //! `cargo xtask rules` runs only our own rules (a second), `cargo xtask ledger` shows how much is left.
+//! `cargo xtask libs` builds the video library if it is missing, `cargo xtask windows` builds everything for his PC.
 
 mod ledger;
+mod libs;
 mod rules;
 mod source;
 
@@ -13,8 +15,10 @@ fn main() -> ExitCode {
         "check" => check(),
         "rules" => own_rules(),
         "ledger" => ledger::summary(),
+        "libs" => libs::ensure(libs::LINUX),
+        "windows" => libs::ensure(libs::WINDOWS) && cargo(&["build", "--workspace", "--target", libs::WINDOWS], None),
         _ => {
-            eprintln!("cargo xtask check | rules | ledger");
+            eprintln!("cargo xtask check | rules | ledger | libs | windows");
             false
         }
     };
@@ -24,6 +28,7 @@ fn main() -> ExitCode {
 fn check() -> bool {
     let renamed = Some(("CREATE_RENAME_TEST", "1"));
     own_rules()
+        && libs::ensure(libs::LINUX)
         && cargo(&["fmt", "--all", "--check"], None)
         && cargo(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"], None)
         && cargo(&["test", "--workspace", "--quiet"], None)

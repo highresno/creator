@@ -5,6 +5,7 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 | Row | Crates | Job |
 | --- | --- | --- |
 | 1 | `app_time`, `app_geom`, `app_color` | Exact time, matrices, colour spaces |
+| 1 | `app_media_ffi` | The way to FFmpeg. The only crate with unsafe code, and only `app_media` uses it |
 | 2 | `app_project` | The project, what values exist, the one way to change it, undo |
 | 3 | `app_format`, `app_labels` | Project files and autosave. Every word on screen |
 | 4 | `app_media`, `app_text`, `app_path`, `app_paint`, `app_expr` | Decoding, text, shapes, strokes, expressions |

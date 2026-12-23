@@ -1,0 +1,64 @@
+use app_media_ffi::ffmpeg;
+use std::fmt;
+use std::io;
+use std::path::Path;
+
+/// Why a file can not be read or written. Can be copied, so that a bad file gives the same answer each time it is asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MediaError {
+    /// The file is not there: moved, renamed, or on a disk that is not connected.
+    Missing(String),
+    /// The disk said no: full, write-protected, in use.
+    Disk(String),
+    /// Nothing we know how to read, or a part of it that we do not know.
+    Unknown(String),
+    /// The right kind of file, but something in it is broken.
+    Damaged(String),
+    /// Asked for something the format can not do.
+    Impossible(String),
+    Canceled,
+}
+
+impl MediaError {
+    /// The code name, for a text in `labels.txt`.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Missing(_) => "error.media.missing",
+            Self::Disk(_) => "error.media.disk",
+            Self::Unknown(_) => "error.media.unknown",
+            Self::Damaged(_) => "error.media.damaged",
+            Self::Impossible(_) => "error.media.impossible",
+            Self::Canceled => "error.media.canceled",
+        }
+    }
+
+    pub fn disk(path: &Path, e: &io::Error) -> Self {
+        let text = format!("{}: {e}", path.display());
+        if e.kind() == io::ErrorKind::NotFound { Self::Missing(text) } else { Self::Disk(text) }
+    }
+
+    pub(crate) fn video(what: &str, e: ffmpeg::Error) -> Self {
+        let text = format!("{what}: {e}");
+        match e {
+            ffmpeg::Error::InvalidData => Self::Damaged(text),
+            ffmpeg::Error::DecoderNotFound | ffmpeg::Error::DemuxerNotFound => Self::Unknown(text),
+            ffmpeg::Error::Other { .. } => Self::Disk(text),
+            _ => Self::Damaged(text),
+        }
+    }
+}
+
+impl fmt::Display for MediaError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing(what) => write!(f, "the file is not there: {what}"),
+            Self::Disk(what) => write!(f, "disk: {what}"),
+            Self::Unknown(what) => write!(f, "unknown kind of file: {what}"),
+            Self::Damaged(what) => write!(f, "damaged file: {what}"),
+            Self::Impossible(what) => write!(f, "can not be done: {what}"),
+            Self::Canceled => write!(f, "canceled"),
+        }
+    }
+}
+
+impl std::error::Error for MediaError {}

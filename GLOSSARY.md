@@ -51,3 +51,8 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `turn` | One start of playing. A jump is a new one | `crates/app_audio/src/feed.rs` |
 | `wave`, `peak` | Sound as a picture; how far it goes up and down in a piece of time | `crates/app_audio/src/wave.rs` |
 | `faults` | Files that could not be heard, each with its `SoundError` | `crates/app_audio/src/mixer.rs` |
+| `picture` | One decoded picture, in the decoder's own packing (never "frame": that is a time) | `crates/app_media/src/picture.rs` |
+| `details`, `facts` | What a file is. The `facts` are the part that is saved in the project | `crates/app_media/src/details.rs` |
+| `intra` | Every picture in a film stands on its own (ProRes, XAVC-I) | same |
+| `Moment` | A time in a film since its first picture | `crates/app_media/src/source.rs` |
+| `film` | A video file we write; its `kind` is which ProRes | `crates/app_media/src/writer.rs` |

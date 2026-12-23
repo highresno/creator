@@ -1,0 +1,19 @@
+[package]
+name = "app_media"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app_media_ffi.workspace = true
+app_project.workspace = true
+app_time.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "webp", "bmp", "gif", "exr", "tga"] }
+rayon = "1"
+
+[dev-dependencies]
+tempfile = "3"

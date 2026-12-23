@@ -9,6 +9,8 @@ license = "UNLICENSED"
 publish = false
 
 [workspace.dependencies]
+app_media_ffi = { path = "crates/app_media_ffi" }
+app_media = { path = "crates/app_media" }
 app_time = { path = "crates/app_time" }
 app_project = { path = "crates/app_project" }
 app_geom = { path = "crates/app_geom" }
@@ -30,7 +32,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 
 # One place for lint rules. Every crate has `[lints] workspace = true` (cargo xtask check looks).
 [workspace.lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 unused_must_use = "deny"
 
 [workspace.lints.clippy]
