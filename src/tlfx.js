@@ -10,7 +10,7 @@ function tlFxKeyed(layer){
   return (layer.effects||[]).flatMap(effectRowKeys).filter(key=>layer.keys[key]?.length);
 }
 // a value that is no number: a colour is its swatch, a curve or a ramp a small picture of it that opens the control
-function tlFxControl(L,g){const k=fxKG(g),e=k&&fxKInst(L,g),p=e&&fxParams(e).find(x=>x.id===k.pid);if(!p||p.type==='number'||!canKey(p))return null;let from=null;
+function tlFxControl(L,g){const k=fxKG(g),e=k&&fxKInst(L,g),p=e&&fxParams(e).find(x=>x.id===k.pid);if(!['color','curves','ramp'].includes(p?.type))return null;let from=null;
   const ctx={p,inst:e,label:KLABEL[g],get:()=>fxVal(e,k.pid)??p.default,base:()=>p.default,begin:()=>{if(!from)from=stateOf(L)},set:v=>{e.values[k.pid]=v;dirty=true;panelRefresh()},
     commit:()=>{if(!from)return;const f0=from;from=null;if(JSON.stringify(f0)===JSON.stringify(stateOf(L)))return;if(keyAt(L,g,T))setKey(L,g,T);pushUndo(L,f0,stateOf(L),KLABEL[g]);tlRender(true)},change:v=>{ctx.begin();ctx.set(v);ctx.commit()}};
   return tlControl(ctx)}
@@ -20,7 +20,7 @@ function tlFxVals(layer,key){
   const address=fxKG(key);
   const effect=address&&fxKInst(layer,key);
   const param=effect&&fxParams(effect).find(p=>p.id===address.pid);
-  if(!param)return [];
+  if(!param||param.type==='vpath')return []; // a path has keys, but no field
   const lo=param.min??-1e5,hi=param.hardMax??1e5;
   const get=()=>fxVal(effect,param.id);
   const set=(_,value)=>{effect.values[param.id]=clamp(value,lo,hi)};

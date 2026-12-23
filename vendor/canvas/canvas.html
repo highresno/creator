@@ -142,6 +142,7 @@ body.dragging,body.dragging *{cursor:ew-resize!important}
 .prow>.pair>:last-child{grid-column:3}
 .prow>.pair>.slink{grid-column:2;justify-self:center;width:min(100%,var(--control-h))}
 :has(>.prow>.pair)>.prow>.nf.plain{grid-column:4;width:auto;min-width:0;margin-left:0}
+:has(>.prow>.pair)>.prow:has(>.nf.plain)>.plabel{grid-column:1/4} /* one number: its name may use the room of the first box */
 .plabel>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .kf .i{width:12px;height:12px}
 .kf.off{visibility:hidden}
@@ -724,8 +725,8 @@ const KLABEL={opacity:'Opacity',position:'Position',scale:'Scale',rotation:'Rota
 // effect values key too (Magnus 2026-12-20 "må kunne animere bluren"): group 'fx.<effect uid>.<param id>', v={v:value},
 // in L.keys like transform, so the timeline, clip moves, undo and persistence treat them the same. fxKReg names the group.
 // what can have keyframes. A curve or a ramp is one value: its whole shape sits in the key
-const canKey=p=>p.type==='number'||p.type==='color'||p.type==='curves'||p.type==='ramp';
-const keyable=v=>typeof v==='number'||typeof v==='string'&&v[0]==='#'||!!v&&typeof v==='object'&&!!(v.stops||v.master); // the same, seen from the value
+const canKey=p=>p.type==='number'||p.type==='color'||p.type==='curves'||p.type==='ramp'||p.type==='vpath';
+const keyable=v=>typeof v==='number'||typeof v==='string'&&v[0]==='#'||!!v&&typeof v==='object'&&!!(v.stops||v.master||v.p); // the same, seen from the value
 const fxKG=g=>{if(!g||!g.startsWith('fx.'))return null;const i=g.indexOf('.',3);return i<0?null:{uid:g.slice(3,i),pid:g.slice(i+1)}};
 const fxKInst=(L,g)=>{const k=fxKG(g);if(k&&L.ng)return ngInst(L,k.uid);return k&&L.effects?L.effects.find(e=>e.uid===k.uid):null};
 function fxKReg(g,label){if(!KGROUPS[g])KGROUPS[g]=[];KLABEL[g]=label}
@@ -1538,7 +1539,15 @@ const FX_GROW={gaussian_blur:v=>v.edges!=='transparent'||!v.amount?[0,0]:[v.dime
 // for the stack being rendered: rect = where the layer sits in the effect buffer, host = the layer, root = what the picture going into this effect depends on
 const FXR={rect:[0,0,1,1],host:null,root:''};
 const RENDERERS={gaussian_blur:gaussianBlur};
-function fxGrowOf(L,list){let gx=0,gy=0;FXR.host=L;for(const e of list){const g=FX_GROW[e.effect]?FX_GROW[e.effect](e.values,e,[gx,gy]):[0,0];gx+=g[0];gy+=g[1]}return [Math.ceil(gx/32)*32,Math.ceil(gy/32)*32]}
+// after a Transform the picture is no longer the layer's rectangle: a blur spreads, and what comes later decides how far the picture must reach
+const fxSpreads=v=>'edges' in v?{...v,edges:'transparent'}:v;
+function fxGrowOf(L,list){let gx=0,gy=0;FXR.host=L;FXR.moved=false;
+  for(const [i,e] of list.entries()){let g=[0,0];
+    if(e.effect==='transform'){const rest=list.slice(i+1),blur=rest.filter(x=>FX_GROW[x.effect]&&x.effect!=='transform'&&x.effect!=='effect_nodes').map(x=>FX_GROW[x.effect](fxSpreads(x.values),x,[gx,gy]));
+      g=FX_GROW.transform(e.values,e,[gx,gy],rest.some(x=>x.effect==='transform'),[0,1].map(k=>blur.reduce((a,b)=>a+b[k],0)));FXR.moved=true}
+    else if(FX_GROW[e.effect])g=FX_GROW[e.effect](FXR.moved?fxSpreads(e.values):e.values,e,[gx,gy]);
+    gx+=g[0];gy+=g[1]}
+  FXR.moved=false;return [Math.ceil(gx/32)*32,Math.ceil(gy/32)*32]}
 // renders a layer's effect stack into L.fxOut (linear, premultiplied, mipmapped) only when the stack, the resolution or the source changed
 function runEffects(L,zoom){
   const list=(L.preview||L.effects).filter(e=>e.enabled&&RENDERERS[e.effect]);
@@ -1554,7 +1563,7 @@ function runEffects(L,zoom){
   const w=Math.max(1,Math.round(GW*res)),h=Math.max(1,Math.round(GH*res));
   const key=sig+'|'+w+'x'+h+'|'+L.srcVer+'|'+cpKey(L);
   if(key===L.fxKey&&L.fxOut)return;
-  L.fxKey=key;L.fxGrow=[gx,gy];FXR.rect=[gx/GW,gy/GH,1-gx/GW,1-gy/GH];
+  L.fxKey=key;L.fxGrow=[gx,gy];FXR.rect=FXR.layer=[gx/GW,gy/GH,1-gx/GW,1-gy/GH];FXR.past=false; // layer = where the layer is in the buffer; rect = where the picture ends (past a Transform: the whole buffer)
   gl.disable(gl.BLEND);gl.bindBuffer(gl.ARRAY_BUFFER,fxTri);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   let cur=target('a',w,h),alt='b';
   pass('decode',cur,{u_t:L.tex,...cpUni(L),u_rect:FXR.rect});

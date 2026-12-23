@@ -144,7 +144,7 @@ function tlFitVals(fresh){let n=fresh?0:tlValCh;
   for(const f of tlHost.querySelectorAll('.tl-pc .nf.tl-val')){const u=f.querySelector('.unit')?.textContent.length||0;n=Math.max(n,f.querySelector('.val').textContent.length+(u?u+1:0)+.5)} // + the air before a unit
   if(n!==tlValCh){tlValCh=n;tlHost.style.setProperty('--tl-val-ch',n)}}
 function tlTypeOf(L){const m=L.mid&&window.CreateMedia&&typeof CreateMedia.item==='function'?CreateMedia.item(L.mid):null;
-  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
+  if(m)return m.type||m.kind; /* the browser's media type: video, sequence, image, audio, comp */if(L.audioOnly)return 'audio';if(L.video)return 'video';if(L.kind==='Solid'||L.kind==='Adjustment'||L.kind==='Empty'||L.kind==='Text'||L.kind==='Paint')return L.kind.toLowerCase();if(L.kind==='Shape')return 'shape';if(L.comp||L.kind==='Comp')return 'comp';return 'image'}
 function tlValDefs(L,g){if(XF_VALS[g])return XF_VALS[g].map(d=>[d[5],d[6],xfParam(L,d)]);return typeof tlFxVals==='function'?tlFxVals(L,g):[]}
 function tlValFields(L,g){if(g.startsWith('ng.'))return ngKeyFields(g);const tc=g.startsWith('fx.')&&tlFxControl(L,g);if(tc)return [tc];
   const ctxs=[];let from=null;
@@ -300,8 +300,9 @@ function tlTrackRow(n,top){ // one video track: header + clip row + its keyframe
     if(L.kind!=='Text')lab.append(th);lab.append(nn); // (letters are unreadable this small) no sticky label: out of view is out of view (Magnus, like Premiere)
     if(L.soundOff)bar.classList.add('snd-off');if(L.audioOnly){const w=tlWave(L);w.classList.add('in');bar.append(w)} // an audio clip shows its sound on the bar
     bar.append(lab);
-    if(L.keys){const fs=new Set();for(const g in L.keys)for(const k of L.keys[g])fs.add(k.f);
-      for(const f of fs){if(tlKeyOut(L,f))continue;const d=el('i','tl-key sum'+(f===T?' now':''));/* display only (Magnus 2026-12-22): open the rows to move keys */d.dataset.f=f;d.style.left=((f-L.in)*ppf())+'px';bar.append(d)}}
+    if(L.keys){const fs=new Set();for(const g in L.keys)if(!pdIsMark(g))for(const k of L.keys[g])fs.add(k.f);
+      for(const f of fs){if(tlKeyOut(L,f))continue;const d=el('i','tl-key sum'+(f===T?' now':''));/* display only (Magnus 2026-12-22): open the rows to move keys */d.dataset.f=f;d.style.left=((f-L.in)*ppf())+'px';bar.append(d)}
+      if(pdIs(L))for(const k of pdMarks(L)){if(tlKeyOut(L,k.f))continue;const g=pdKey(L),d=el('i','tl-key drw'+(k.f===T?' now':'')+(tlKsel.has(kid(L,g,k.f))?' on':''));d.dataset.f=k.f;d.dataset.g=g;d.style.left=((k.f-L.in)*ppf())+'px';bar.append(d)}} // the drawings of a paint layer (paintlayer.js): these can be grabbed
     bar.append(el('i','tl-trim l'),el('i','tl-trim r'));row.append(bar)}
   tracks.append(row);
   let y=top+RH;
@@ -362,7 +363,7 @@ tracks.addEventListener('pointerdown',e=>{
   if(!(e.ctrlKey||e.metaKey)&&(onKey||onBar)){
     const mv0=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);
       const sr=e.target.closest('.tl-row.sub'),L=layers.find(x=>x.uid===(onBar||sr).dataset.uid);if(!L)return;
-      if(onKey){const id=kid(L,sr?sr.dataset.g:'',+onKey.dataset.f);if(!tlKsel.has(id))tlKsel=new Set([id]);if(!isSel(L))selOnly(L)}
+      if(onKey){const id=kid(L,sr?sr.dataset.g:onKey.dataset.g||'',+onKey.dataset.f);if(!tlKsel.has(id))tlKsel=new Set([id]);if(!isSel(L))selOnly(L)}
       else{if(!isSel(L))selOnly(L);tlKsel.clear()}
       tlGrab({p0:[x0,y0],drag:true,dup:e.altKey&&!onKey});tlG&&tlG.move(ev)};
     const up0=()=>{tracks.removeEventListener('pointermove',mv0);tracks.removeEventListener('pointerup',up0);tlClick(e,add);
@@ -382,7 +383,7 @@ tracks.addEventListener('pointerdown',e=>{
     const got=new Set(),ks=new Set();
     for(const k of tracks.querySelectorAll('.tl-key:not(.sum)')){if(!hitR(k.getBoundingClientRect()))continue;
       const bar=k.closest('.tl-bar'),sr=k.closest('.tl-row.sub'),L=layers.find(x=>x.uid===(bar||sr).dataset.uid);if(!L||tlLocked(L))continue;
-      ks.add(kid(L,sr?sr.dataset.g:'',+k.dataset.f));got.add(L)} // a key's layer stays selected, so its rows stay open
+      ks.add(kid(L,sr?sr.dataset.g:k.dataset.g||'',+k.dataset.f));got.add(L)} // a key's layer stays selected, so its rows stay open
     for(const b of tracks.querySelectorAll('.tl-bar'))if(hitR(b.getBoundingClientRect())){const L=layers.find(x=>x.uid===b.dataset.uid);if(L&&!tlLocked(L))got.add(L)}
     if(!add)tlKsel.clear();for(const k of ks)tlKsel.add(k);
     selList([...got],add);tlRender(true)};
@@ -391,7 +392,7 @@ tracks.addEventListener('pointerdown',e=>{
 function tlClick(e,add){ // a click without a drag
   const key=e.target.closest('.tl-key'),bar=e.target.closest('.tl-bar'),sr=e.target.closest('.tl-row.sub');
   const L=(bar||sr)&&layers.find(x=>x.uid===(bar||sr).dataset.uid);
-  if(key&&L){const id=kid(L,sr?sr.dataset.g:'',+key.dataset.f);
+  if(key&&L){const id=kid(L,sr?sr.dataset.g:key.dataset.g||'',+key.dataset.f);
     if(add){tlKsel.has(id)?tlKsel.delete(id):tlKsel.add(id);if(!isSel(L))selToggle(L)}else{tlKsel=new Set([id]);if(!isSel(L))selOnly(L);else{sel=L;dirty=true}}
     tlRender(true);return}
   if(bar&&L){add?selToggle(L):selOnly(L);if(!add)tlKsel.clear();tlRender(true);return}

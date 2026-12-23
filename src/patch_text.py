@@ -22,11 +22,11 @@ cjs=rep(cjs,"Object.entries(EFFECTS)){\n","Object.entries(EFFECTS)){if(def.hidde
 cjs=rep(cjs,"why=def.disabled?lbl(def.disabled):noLayer;","why=def.disabled?lbl(def.disabled):noLayer||(def.needs?def.needs(sel):null);")
 cjs=rep(cjs,"  fxFocus=true;\n  // no field opens","  fxFocus=true;if(EFFECTS[it.id]&&EFFECTS[it.id].added)EFFECTS[it.id].added(inst); // a new Text Animator asks which value to animate\n  // no field opens")
 # the text itself can't be removed, copied or moved
-cjs=rep(cjs,"function removeFx(uid){const e=findFx(uid);if(!e)return;","function removeFx(uid){const e=findFx(uid);if(!e||e.effect==='text')return;")
-cjs=rep(cjs,"function duplicateFx(uid){const e=findFx(uid);if(!e)return;","function duplicateFx(uid){const e=findFx(uid);if(!e||e.effect==='text')return;")
-cjs=rep(cjs,"function effectMenu(e,x,y){\n","function effectMenu(e,x,y){\n  if(e.effect==='text'){openMenu(x,y,[{label:'Edit text',action:()=>txEdit(sel,{all:true})}]);return}\n")
-cjs=rep(cjs,"{label:'Move up',disabled:i===0,","{label:'Move up',disabled:i===0||list[i-1].effect==='text',")
-cjs=rep(cjs,"()=>{sel.effects=[];P.selected=null}","()=>{sel.effects=sel.effects.filter(e=>e.effect==='text');P.selected=null}")
+cjs=rep(cjs,"function removeFx(uid){const e=findFx(uid);if(!e)return;","function removeFx(uid){const e=findFx(uid);if(!e||EFFECTS[e.effect].fixed)return;")
+cjs=rep(cjs,"function duplicateFx(uid){const e=findFx(uid);if(!e)return;","function duplicateFx(uid){const e=findFx(uid);if(!e||EFFECTS[e.effect].fixed)return;")
+cjs=rep(cjs,"function effectMenu(e,x,y){\n","function effectMenu(e,x,y){\n  if(e.effect==='text'){openMenu(x,y,[{label:'Edit text',action:()=>txEdit(sel,{all:true})}]);return}\n  if(e.effect==='paint'){openMenu(x,y,[{cmd:'paint.new_drawing'},{cmd:'paint.duplicate_drawing'},{cmd:'paint.onion'}]);return}\n")
+cjs=rep(cjs,"{label:'Move up',disabled:i===0,","{label:'Move up',disabled:i===0||EFFECTS[list[i-1].effect].fixed,")
+cjs=rep(cjs,"()=>{sel.effects=[];P.selected=null}","()=>{sel.effects=sel.effects.filter(e=>EFFECTS[e.effect].fixed);P.selected=null}")
 cjs=rep(cjs,"...exMenu(ctx),\n","...exMenu(ctx),...txaMenuItems(),\n")
 _k=cjs.rindex('\n}')
 cjs=cjs[:_k]+'\n'+''.join(open(os.path.join(HERE,f)).read()+'\n' for f in ('textfont.js','textanim.js','text.js'))+cjs[_k:]

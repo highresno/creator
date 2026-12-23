@@ -65,7 +65,7 @@ function ngInpParam(inp){const p={...ngInpP(inp),type:inp.type,id:inp.pid,ngIn:i
 function ngExposedParams(e){const g=ngOf(e);return g?g.inputs.map(ngInpParam):[]}
 var ngInVal=(e,inp)=>e&&e.values[inp.pid]!==undefined?e.values[inp.pid]:inp.def;
 // the params of ANY effect instance (Nodes adds its inputs): used by the timeline rows and keys
-function fxParams(e){if(e.n)return nodeParams(e.n);if(e.effect==='text')return txTextParams(e);if(e.effect==='text_animator')return txaParams(e); // values that come and go (text.js, textanim.js)
+function fxParams(e){if(e.n)return nodeParams(e.n);if(e.effect==='text')return txTextParams(e);if(e.effect==='text_animator')return txaParams(e);if(e.effect==='vshape')return vcParams(e); // values that come and go (text.js, textanim.js)
   return e.effect==='effect_nodes'?[...ngExposedParams(e),...SHELL_PARAMS]:paramsOf(e.effect)}
 // what a link carries, as a number, on/off or colour: an input, a node's result, whatever a reroute passes on, or (a picture)
 // the average of what is visible in it, as [r, g, b]
@@ -117,7 +117,7 @@ function ngTrim(){const kept=Object.keys(RT).filter(k=>k.startsWith('ng_'));let 
   ngTick++}
 function ngRender(inT,e,w,h,outKey,res){const g=ngExpanded(ngOf(e),true),v=e.values,amount=g?.view?1:(v.amount??100)/100;if(!g||amount<=0)return inT;const was=ngNow;
   const outN=g.nodes.find(n=>n.type==='out');if(!outN)return inT;const {ev,rev}=ngWalk(e,g,inT,w,h,res,FXR.tag||'',FXR.root);
-  let r;try{FXR.layer=FXR.rect;ngNow={e,g,ev,rev,tag:FXR.tag};r=(g.view&&ev(g.view))||ev(outN.id)}finally{ngNow=was}if(!r||r===inT)return inT;
+  let r;const at=FXR.rect;try{FXR.rect=FXR.layer;ngNow={e,g,ev,rev,tag:FXR.tag};r=(g.view&&ev(g.view))||ev(outN.id)}finally{ngNow=was;FXR.rect=at}if(!r||r===inT)return inT;
   const out=target(outKey,w,h);pass('shell',out,{u_in:inT.tex,u_b:r.tex,u_amount:amount,u_blend:{i:g.view?0:BLEND_INDEX[v.blend]||0}});return out}
 // draws the picture of any link in graph g of effect e: ev(link). inT = the picture going into the effect, root = what that
 // depends on, tag = another moment in time (nodemedia.js), so its pictures are kept apart

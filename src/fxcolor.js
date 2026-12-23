@@ -26,7 +26,8 @@ function fxcRampAt(stops,interp,t){const s=[...stops].sort((a,b)=>a.p-b.p);if(!s
 const fxcCss=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // between two keys: numbers, colours, curves and ramps. With as many points in both, point goes to point; else the shapes are mixed
-function fxcMix(a,b,t){if(typeof a==='number')return a+(b-a)*t;if(typeof a==='string')return txaMix(a,b,t);if(!a||!b||typeof a!=='object')return a;
+function fxcMix(a,b,t){if(typeof a==='number')return a+(b-a)*t;if(typeof a==='string')return a[0]==='@'?a:txaMix(a,b,t); // '@…' names a drawing (paint.js): held until the next key
+  if(!a||!b||typeof a!=='object')return a;if(a.p)return vpMix(a,b,t);
   if(a.stops){const A=a.stops,B=b.stops;if(A.length===B.length)return {...a,stops:A.map((s,i)=>({...s,p:s.p+(B[i].p-s.p)*t,c:txaMix(s.c,B[i].c,t)}))};
     const at=[...new Set([...A,...B].map(s=>s.p))].sort((x,y)=>x-y),hex=(S,p)=>fxcRampAt(S,'linear',p);
     return {...a,stops:at.map(p=>{const x=hex(A,p),y=hex(B,p);return {p,c:fxcToHex(x.map((v,i)=>v+(y[i]-v)*t))}})}}

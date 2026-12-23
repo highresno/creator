@@ -1,0 +1,13 @@
+/* ===== paint: brush ring, settings, drawing marks (brushtool.js, paintlayer.js) ===== */
+#viewerHost{--pd-line:var(--handle-ring);--pd-halo:var(--handle-halo)}
+.pdring{position:absolute;left:0;top:0;z-index:2;border-radius:50%;pointer-events:none;border:var(--hairline) solid var(--pd-line);outline:var(--hairline) solid var(--pd-halo);box-sizing:border-box}
+.pdring[hidden]{display:none}
+.pdring i,.pdring b{display:none;position:absolute}
+.pdring.hard i{display:block;border-radius:50%;border:var(--hairline) dashed var(--pd-line)}
+.pdring.num b{display:block;left:50%;top:calc(100% + var(--space-2));transform:translateX(-50%);padding:0 var(--space-2);border-radius:var(--radius-control);background:var(--surface-floating,var(--surface-raised));color:var(--text);font:500 var(--text-sm)/var(--control-h-sm) var(--font-mono);white-space:nowrap}
+.pdpop{width:260px;padding:var(--space-1) 0}
+.pdpop .prow:last-child{border-bottom-color:transparent}
+/* the drawings on a paint clip: upright ticks, so they never read as keyframes; the lower half of the clip, so its ends can still be trimmed */
+.tl-key.drw{--tl-key:9px;width:calc(var(--k) * .7);height:auto;top:45%;bottom:1px;margin:0;transform:none;border-radius:var(--radius-key);z-index:1;background:color-mix(in srgb,var(--text) 55%,var(--surface-raised))}
+.tl-key.drw:hover{background:var(--text)}
+.tl-key.drw.on{background:var(--key)}
