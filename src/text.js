@@ -223,7 +223,7 @@ const txGiz=g=>g&&txEd&&txEd.L===sel&&!(g.op==='scale'&&txValues(sel).box!=='poi
 function txFollow(move,end){const mvh=ev=>{move(ev);ev.stopPropagation()},fin=(ok,ev)=>{removeEventListener('pointermove',mvh,true);removeEventListener('pointerup',up,true);opCancel=null;end(ok,ev);dirty=true},up=ev=>{if(ev.button===0)fin(true,ev)};
   addEventListener('pointermove',mvh,true);addEventListener('pointerup',up,true);opCancel=()=>fin(false)}
 cv.addEventListener('pointerdown',e=>{if(e.button!==0||mv)return;const take=()=>{e.preventDefault();e.stopImmediatePropagation();cv.classList.remove('over')};
-  if(e.altKey){const at=dev(e),g=!txToolOn&&sel&&sel.kind==='Text'&&txValues(sel).box!=='point'&&txGiz(gizmoAt(...at));if(g&&g.op==='scale'){take();txBoxDrag(sel,g.handle,...worldAt(...at))}return} // a text box's handles size the box, with or without Alt
+  if(e.altKey&&txGiz(gizmoAt(...dev(e),true))?.op==='anchor')return; // the anchor is moved in canvas.html
   const [sx,sy]=dev(e),[wx,wy]=worldAt(sx,sy),now=performance.now();txTap=now-txTap.t<400&&Math.hypot(e.clientX-txTap.x,e.clientY-txTap.y)<5?{t:now,n:txTap.n+1,x:e.clientX,y:e.clientY}:{t:now,n:1,x:e.clientX,y:e.clientY};
   const g=!txToolOn&&txGiz(gizmoAt(sx,sy));
   if(sel&&sel.kind==='Text'){
@@ -231,7 +231,7 @@ cv.addEventListener('pointerdown',e=>{if(e.button!==0||mv)return;const take=()=>
     if(g&&g.op==='scale'&&txValues(sel).box!=='point'){take();txBoxDrag(sel,g.handle,wx,wy);return}
     if(txEd&&txEd.L===sel&&inside(sel,wx,wy)){take();txPress(e);return}}
   if(txEd&&!g){txEnd();if(!txToolOn&&!hit(wx,wy)){take();return}}
-  if(!txToolOn&&txTap.n===2&&(!g||g.op==='anchor')){const c=hit(wx,wy);if(c&&c===sel&&ncIs(c)){take();txTap.n=0;ncEnter(c);return}} // double-click = into the comp
+  if(!txToolOn&&txTap.n===2&&!g){const c=hit(wx,wy);if(c&&c===sel&&ncIs(c)){take();txTap.n=0;ncEnter(c);return}} // double-click = into the comp
   const L=txTextAt(wx,wy);
   if(txToolOn){take();if(L){txEditAt(L,e);return}
     txDragBox={x0:wx,y0:wy,x1:wx,y1:wy,px:e.clientX,py:e.clientY};

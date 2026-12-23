@@ -8,7 +8,7 @@ cjs=rep(cjs,"const HANDLES=L=>[[0,0],[L.w,0],[L.w,L.h],[0,L.h],[L.w/2,0],[L.w,L.
 cjs=rep(cjs,"  for(const a of[0,L.w/2,L.w])for(const c of[0,L.h/2,L.h]){","  const q=boxOf(L);for(const a of[q[0],(q[0]+q[2])/2,q[2]])for(const c of[q[1],(q[1]+q[3])/2,q[3]]){")
 cjs=rep(cjs,"    for(const [u,v] of[[0,0],[L.w/2,0],[L.w,0],[0,L.h/2],[L.w/2,L.h/2],[L.w,L.h/2],[0,L.h],[L.w/2,L.h],[L.w,L.h]]){","    for(const [u,v] of[...HANDLES(L),[(boxOf(L)[0]+boxOf(L)[2])/2,(boxOf(L)[1]+boxOf(L)[3])/2]]){")
 # handles on a picked shape: gizSel() gives a stand-in for the layer (vectortool.js)
-cjs=rep(cjs,"function gizmoAt(sx,sy){\n","function gizmoAt(sx,sy){const sel=gizSel();\n")
+cjs=rep(cjs,"function gizmoAt(sx,sy,alt){\n","function gizmoAt(sx,sy,alt){const sel=gizSel();\n")
 cjs=rep(cjs,"  const L=sel,d=dpr,cs=cornersOf(L)","  const L=gizSel(),d=dpr;if(L.giz&&!mv&&ViewTools.get(ViewTools.cur)?.group==='paint')return;const cs=cornersOf(L)")
 cjs=rep(cjs,"[cx,cy]=localToWorld(sel,sel.w/2,sel.h/2)","sel=gizSel(),gb=boxOf(sel),[cx,cy]=localToWorld(sel,(gb[0]+gb[2])/2,(gb[1]+gb[3])/2)")
 cjs=rep(cjs,"begin(sel,g.op,'drag',wx,wy,g.handle)","begin(gizSel(),g.op,'drag',wx,wy,g.handle)")

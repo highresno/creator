@@ -15,7 +15,8 @@ cjs=rep(cjs,"function frameAll(){\n","function frameAll(){if(c3FreeNow())return 
 cjs=rep(cjs,"  if(!list.length)return frameComp();\n","  if(!list.length)return frameComp();if(c3FreeNow())return c3Frame(list);\n")
 cjs=rep(cjs,"const toggleRulers=()=>{","const toggleRulers=()=>{if(c3FreeNow()){toast('In the 3D view');return}")
 # --- handles
-cjs=rep(cjs,"scr=([x,y])=>[ox+x*c.zoom,oy+y*c.zoom];\n  const hs=","scr=([x,y])=>[ox+x*c.zoom,oy+y*c.zoom];\n  {const g=c3GizmoAt(sx,sy,c,ox,oy);if(g!==undefined)return g}\n  const hs=")
+cjs=rep(cjs,"  if(alt){","  if(alt&&!sel.giz&&!c3NoBox(sel)&&!(c3On(sel)&&c3Behind(sel))){") # what has no anchor drawn, or one that is not its own, has none to grab
+cjs=rep(cjs,"return{op:'anchor',at:[ax,ay]}}\n  const hs=","return{op:'anchor',at:[ax,ay]}}\n  {const g=c3GizmoAt(sx,sy,c,ox,oy);if(g!==undefined)return g}\n  const hs=")
 cjs=rep(cjs,"scr(localToWorld(sel,sel.ax,sel.ay))","scr(c3Anc(sel))")
 cjs=rep(cjs,"  const halo=(path,w,color,hw=2)=>{oc.save();path();oc.lineJoin='round';oc.lineCap='round';oc.lineWidth=(w+hw)*d;oc.strokeStyle=col.halo;oc.stroke();oc.lineWidth=w*d;oc.strokeStyle=color;oc.stroke();oc.restore()};\n","  const halo=gizHalo,cut=c3On(L)&&c3Behind(L); // cut: part of it is behind the view, so its corners are not there to grab\n")
 cjs=rep(cjs,"function drawGizmoPro(","function gizHalo(path,w,color,hw=2){const d=dpr;oc.save();path();oc.lineJoin='round';oc.lineCap='round';oc.lineWidth=(w+hw)*d;oc.strokeStyle=col.halo;oc.stroke();oc.lineWidth=w*d;oc.strokeStyle=color;oc.stroke();oc.restore()}\nfunction gizPill(txt,lw){if(!txt)return;const d=dpr;oc.save();oc.font=`500 ${col.textSm*d}px ${col.mono}`;const w=oc.measureText(txt).width+14*d,h=22*d,x=mouse[0]+18*d,y=mouse[1]+18*d;\n  oc.beginPath();oc.roundRect(x,y,w,h,6*d);oc.fillStyle=col.floating;oc.fill();oc.lineWidth=lw;oc.strokeStyle=col.borderCss;oc.stroke();\n  oc.fillStyle=col.text;oc.textBaseline='middle';oc.fillText(txt,x+7*d,y+h/2+.5);oc.restore()}\nfunction drawGizmoPro(")
@@ -53,7 +54,6 @@ cjs=rep(cjs,"setAnchorKeep(sel,(b[0]+b[2])/2,(b[1]+b[3])/2);stepPush(","c3On(sel
 # --- the pointer: Shift + middle drag orbits; Alt + drag has nothing to move on a camera
 cjs=rep(cjs,"    if(mid&&e.ctrlKey){drag={kind:'zoom'","    if(mid&&e.shiftKey&&!e.ctrlKey){c3OrbitStart(sx,sy);return}\n    if(mid&&e.ctrlKey){drag={kind:'zoom'")
 cjs=rep(cjs,"    else if(drag.kind==='anchor'){const L=drag.L,[wx,wy]=worldAt(sx,sy);","    else if(drag.kind==='orbit')c3Orbit(sx,sy);\n    else if(drag.kind==='anchor'){const L=drag.L,[wx,wy]=worldAt(sx,sy);")
-cjs=rep(cjs,"    if(T){e.preventDefault();if(T!==sel)selOnly(T);","    if(T&&!c3NoBox(T)){e.preventDefault();if(T!==sel)selOnly(T);")
 # --- drawing: 3D layers in perspective, sorted by distance (c3Stack)
 cjs=rep(cjs,"  for(const L of layers){\n    if(!inTime(L))continue; // outside","  for(const it of c3Ready?c3Stack(c.zoom):layers.map(L=>({L}))){const L=it.L;\n    if(!inTime(L))continue; // outside")
 cjs=rep(cjs,"    layerQuad(L.blend);\n","    it.pts?c3Draw(it,c):layerQuad(L.blend);\n")
