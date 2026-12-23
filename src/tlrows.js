@@ -62,7 +62,7 @@ function tlGrpRow(L,g,y,several,tr){
     const flip=()=>{s.has('exp:'+id)?s.delete('exp:'+id):s.add('exp:'+id);tlRender(true)};
     const press=ev=>{if(ev.target.closest('[data-rn]'))tlGrpWait=setTimeout(flip,300);else flip();if(e){L.view=e.uid;fxPress(e.uid)}tlRender(true)};
     x.addEventListener('mousedown',ev=>{if(ev.button===0)ev.stopPropagation()});
-    x.addEventListener('pointerdown',ev=>{if(ev.button!==0||tlLocked(L))return;tlGrpKeep();if(!selSet.has(L))tlSelect(L);
+    x.addEventListener('pointerdown',ev=>{if(ev.button!==0||tlLocked(L))return;tlGrpKeep();tlActive(L);
       if(!e||EFFECTS[e.effect].fixed){press(ev);return}
       sortDrag(ev,{key:id,tap:()=>press(ev),items:()=>tlFxItems(L,e),box:()=>tlSortBox(()=>tlFxItems(L,e)),drop:order=>fxReorder(L,order.map(k=>k.slice(3)))})});
     x.addEventListener('click',ev=>ev.stopPropagation());x.addEventListener('dblclick',ev=>ev.stopPropagation());

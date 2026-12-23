@@ -39,8 +39,9 @@ function tlTrkSet(trs,k,v,label){const old=trs.map(tr=>trkOf(tr)[k]),comp0=COMPS
   if(label&&JSON.stringify(old)!==JSON.stringify(to))AppHistory.push({label,run(key){if(comp0)compShow(comp0);put(key==='from'?old:to)}})}
 const TL_TRK_LABEL={hidden:'show / hide track',locked:'lock / unlock track'};
 const tlTrkToggle=(trs,k)=>tlTrkSet(trs,k,trs.every(tr=>trkOf(tr)[k])?undefined:true,TL_TRK_LABEL[k]);
-// a switch or the colour of a track that holds a selected clip goes for every track with selected clips
-const tlTrkAll=tr=>{const ts=[...new Set([...selSet].filter(L=>layers.includes(L)).map(L=>L.track))];return ts.includes(tr)?[tr,...ts.filter(t=>t!==tr)]:[tr]};
+// the selected tracks = those with selected clips. What is done to one of them (switch, colour, name, move) is done to all
+const tlTrkOn=()=>[...new Set([...selSet].filter(L=>layers.includes(L)).map(L=>L.track))].sort((a,b)=>a-b);
+const tlTrkAll=tr=>{const ts=tlTrkOn();return ts.includes(tr)?[tr,...ts.filter(t=>t!==tr)]:[tr]};
 const tlHidden=L=>!!trkOf(L.track).hidden,tlLocked=L=>!L.ng&&!!trkOf(L.track).locked;
 const inTime=L=>T>=L.in&&T<L.out&&!tlHidden(L)&&!L.audioOnly&&(!tlSolo||!tlSoloView||tlSolo.has(L)); // audio-only clips are never in the picture
 // the view: f0 = frame at the left edge of the tracks, y0 = world y (unscaled px) at their top, z = zoom.
@@ -349,14 +350,16 @@ names.addEventListener('pointerdown',e=>{const n=e.target.closest('.tl-name');if
   const add=e.ctrlKey||e.metaKey;
   if(n.classList.contains('sub')){const L=layers.find(x=>x.uid===n.dataset.uid);if(L)add?selToggle(L):selOnly(L);return}
   const tr=+n.dataset.track,on=onTrack(tr).filter(L=>!tlLocked(L));if(!on.length)return;
-  {const act=on.find(inTime)||on[0];selList([...on.filter(L=>L!==act),act],add)} // click a track = all its clips, keyframes open
+  const pick=()=>{const act=on.find(inTime)||on[0];selList([...on.filter(L=>L!==act),act],add)}, // click a track = all its clips, keyframes open
+    several=!add&&tlTrkAll(tr).length>1; // one of several selected tracks: maybe a drag of them all, selected alone on release
+  if(!several)pick();
   tl.fit=false;
   // every visible track with its open rows, name column and lane together
   const items=()=>{const out=new Map();for(const x of [...names.children,...tracks.children]){let k=x.dataset.track;
       if(k==null){const L=x.dataset.uid&&layers.find(q=>q.uid===x.dataset.uid);if(!L)continue;k=L.track}
       k=+k;if(!out.has(k))out.set(k,{key:k,els:[]});out.get(k).els.push(x)}
     return [...out.values()].sort((p,q)=>q.key-p.key)};
-  sortDrag(e,{key:tr,items,box:()=>tlSortBox(items),drop:order=>{const was=[...order].sort((p,q)=>q-p),to=new Map(order.map((k,i)=>[k,was[i]])); // track -> its new number
+  sortDrag(e,{key:tr,moved:()=>tlTrkAll(tr),tap:()=>{if(several){pick();tlRender(true)}},items,box:()=>tlSortBox(items),drop:order=>{const was=[...order].sort((p,q)=>q-p),to=new Map(order.map((k,i)=>[k,was[i]])); // track -> its new number
     const snap=layers.map(L=>({L,from:snapT(L)}));
     for(const L of layers)if(to.has(L.track))L.track=to.get(L.track);
     const tf=JSON.stringify(tlTrk),old={...tlTrk};for(const k of to.keys())delete tlTrk[k];for(const [k,v] of to)if(old[k])tlTrk[v]=old[k]; // the name, colour and switches travel with the track
@@ -562,7 +565,7 @@ function colorPick(L,x,y){const ts=selSet.has(L)?[...selSet]:[L],snaps=ts.map(o=
 // track colour: right-click a track header (Magnus). It tints the track's background, never the clips.
 function trackColorMenu(tr,x,y){const st=tlTrk[tr]=tlTrk[tr]||{};
   const set=c=>tlTrkSet(tlTrkAll(tr),'color',c||undefined,'track colour');
-  openMenu(x,y,[{label:'Rename…',action:()=>trackRename(tr)},'sep',...labelItems(st.color,set)])}
+  openMenu(x,y,[{label:'Rename…',action:()=>trackRename(tr)},...InlineName.numberItem('track',tr),'sep',...labelItems(st.color,set)])}
 const tlTrackColor=tr=>(tlTrk[tr]||{}).color||null;
 tlHost.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-bar');
   {const r=e.target.closest('.tl-name.sub,.tl-row.sub');const L=r&&layers.find(x=>x.uid===r.dataset.uid);if(L&&r.dataset.g&&!r.dataset.g.startsWith('grp:')){e.preventDefault();openMenu(e.clientX,e.clientY,[{label:'Close row',action:()=>tlRowClose(L,r.dataset.g)}]);return}}
@@ -689,7 +692,8 @@ for(const g of tlHost.querySelectorAll('.tl-rg'))g.addEventListener('pointerdown
 
 // track names (Magnus): T1, T2 ... until you name them
 const tlTrackName=tr=>(tlTrk[tr]&&tlTrk[tr].name)||'T'+(tr+1);
-InlineName.kind('track',{show:tr=>tlReveal(+tr,null),orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
+InlineName.kind('track',{picked:()=>{const was=[...selSet],on=sel;return {keys:tlTrkOn().map(t=>'track:'+t),back:()=>{selList(was);if(was.includes(on))sel=on;panelBuild();tlRender(true)}}},
+  show:tr=>tlReveal(+tr,null),orig:tr=>'T'+(+tr+1),empty:true,get:tr=>tlTrackName(+tr),set:(tr,v)=>{tlTrkSet([+tr],'name',v&&v!=='T'+(+tr+1)?v:undefined,'rename track')}});
 const trackRename=tr=>InlineName.open('track',tr,{within:'.tl-names'});
 let tlKeyTap={t:0,f:null};
 // a clip's sound, drawn as a waveform (stand-in shape until real audio decoding)

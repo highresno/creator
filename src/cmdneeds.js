@@ -181,7 +181,7 @@ var CMD_NEEDS={
 var CMD_ACTIVE={
   'edit.deselect':'the selection itself','layer.rename':'all','layer.label_colour':'all','layer.replace_source':'all','layer.open_comp':'one comp is open at a time',
   'layer.reset_position':'all','layer.reset_rotation':'all','layer.reset_scale':'all','layer.center_anchor':'all','layer.remove_all_effects':'all',
-  'effect_name.rename':'all','key.position':'all','key.scale':'all','key.rotation':'all','key.opacity':'all','track.colour':'all','track.rename':'a track, not a layer: names are told apart',
+  'effect_name.rename':'all','key.position':'all','key.scale':'all','key.rotation':'all','key.opacity':'all','track.colour':'all','track.rename':'all',
   'mask.new':'all','mask.gradient':'all','mask.layer':'all','mask.link':'all','mask.brush':'drawing','mask.follow':'the mask that is open',
   'shape.trim':'the shapes picked inside the layer','shape.repeat':'the shapes picked inside the layer','shape.offset':'the shapes picked inside the layer','shape.to_path':'the shapes picked inside the layer','shape.close':'the shapes picked inside the layer','shape.reverse':'the shapes picked inside the layer',
   'text.edit':'typing','text.load_font':'all','text.animate_':'all','paint.new_drawing':'all','paint.duplicate_drawing':'all',

@@ -57,14 +57,15 @@ function mkMove(opt){const ps=mkPicked().filter(p=>mkCanEdit(p.o));if(!ps.length
     const ch=new Map();for(const o of from.keys())ch.set(o,o.markers);for(const [o,a] of from)o.markers=a;mkCommit(ch,ps.length>1?'move markers':'move marker')};
   const up=()=>{if(opt.drag)end(true)},pd=e=>{if(!opt.drag&&e.button===0){e.preventDefault();e.stopPropagation();end(true)}};
   mkBusy={end};opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);if(!opt.drag)addEventListener('pointerdown',pd,true)}
-// drag the end handle = length (Ctrl snaps the end)
-function mkLength(o,m,e){if(!mkCanEdit(o))return;play(false);const from=new Map([[o,o.markers]]),a0=mkAbs(o,m),targets=[...mkEdgeT(),...tlKeyTargets(new Set()),...mkTargets(new Set([mkKey(o,m)]))];
+// drag the end handle = length (Ctrl snaps the end); every selected marker gets as much longer or shorter
+function mkLength(o,m,e){if(!mkCanEdit(o))return;play(false);const ps=mkPicked().filter(p=>mkCanEdit(p.o)),from=new Map(ps.map(p=>[p.o,p.o.markers])),a0=mkAbs(o,m),targets=[...mkEdgeT(),...tlKeyTargets(new Set()),...mkTargets(new Set(ps.map(p=>mkKey(p.o,p.m))))];
   const box=e.target.closest('.mk-lane,.tl-bar').getBoundingClientRect(),toF=x=>o===comp?px2f(x-box.left):(x-box.left)/box.width*(o.out-o.in)+o.in;
   let d=m.d;document.body.classList.add('tl-drag');
   const mv=ev=>{let end=Math.round(toF(ev.clientX));if(ev.ctrlKey){const s=tlBestSnap([end],targets);if(s){end+=s.d;tlSnapShow(s.at)}else tlSnapShow(null)}else tlSnapShow(null);
-    const hi=o===comp?Infinity:o.out;d=Math.max(0,Math.min(hi,end)-a0);o.markers=from.get(o).map(x=>x.id===m.id?{...x,d}:x);dirty=true;mkDraw(true)};
+    const hi=o===comp?Infinity:o.out;d=Math.max(0,Math.min(hi,end)-a0);
+    for(const [q,a] of from)q.markers=a.map(x=>{if(!ps.some(p=>p.o===q&&p.m.id===x.id))return x;const room=q===comp?Infinity:Math.max(0,q.out-mkAbs(q,x));return {...x,d:Math.max(0,Math.min(room,(x.d||0)+d-(m.d||0)))}});dirty=true;mkDraw(true)};
   const end=ok=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);document.body.classList.remove('tl-drag');tlSnapShow(null);opCancel=null;mkBusy=null;
-    const now=o.markers;o.markers=from.get(o);if(ok&&d!==m.d)mkCommit(new Map([[o,now]]),'marker length');else{dirty=true;tlRender(true)}};
+    const ch=new Map([...from.keys()].map(q=>[q,q.markers]));for(const [q,a] of from)q.markers=a;if(ok&&(d||0)!==(m.d||0))mkCommit(ch,'marker length');else{dirty=true;tlRender(true)}};
   const up=()=>end(true);mkBusy={end};opCancel=()=>end(false);addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true)}
 // ---------- rename inline, where the name stands ----------
 InlineName.kind('marker',{picked:()=>{const was=new Set(mkSel);return {keys:mkPicked().sort((a,b)=>mkAbs(a.o,a.m)-mkAbs(b.o,b.m)).map(p=>'marker:'+mkKey(p.o,p.m)),back:()=>{mkSel=was;mkDraw(true)}}},
@@ -113,7 +114,7 @@ function mkDraw(force){const h=mkHost();if(!h||!h.isConnected||!comp)return;cons
 addEventListener('pointerdown',e=>{if(e.button!==0||mkBusy)return;const h=mkHost();if(!h||!e.target.closest||!e.target.closest('#timelineHost'))return;
   const d=e.target.closest('.mk');if(!d){if(mkSel.size){mkSel.clear();mkDraw(true)}return}
   e.preventDefault();e.stopPropagation();const k=d.dataset.k,p=mkFind(k);if(!p)return;
-  if(e.target.closest('.mk-e')){mkSel=new Set([k]);mkTap={k:'',t:0};mkLength(p.o,p.m,e);return} // the length handle never counts as a double-click
+  if(e.target.closest('.mk-e')){if(!mkSel.has(k))mkSel=new Set([k]);mkTap={k:'',t:0};mkLength(p.o,p.m,e);return} // the length handle never counts as a double-click
   const now=performance.now(),dbl=mkTap.k===k&&now-mkTap.t<400;mkTap={k,t:now};
   if(dbl){mkTap={k:'',t:0};mkGo(p.o,p.m);return}
   const add=e.shiftKey||e.ctrlKey||e.metaKey;if(add){mkSel.has(k)?mkSel.delete(k):mkSel.add(k);mkDraw(true);if(!mkSel.has(k))return}else if(!mkSel.has(k))mkSel=new Set([k]);
