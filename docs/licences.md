@@ -1,3 +1,8 @@
 # Libraries we use for hidden parts, and their licences
 
-Added with the first library that is part of the app. Rust crates from crates.io are listed by `Cargo.lock`.
+Rust crates from crates.io are listed by `Cargo.lock`.
+
+| Library | For | Licence |
+| --- | --- | --- |
+| `cpal` | The sound card on Windows | Apache-2.0 |
+| `rtrb` | Handing sound to the sound card without waiting | MIT or Apache-2.0 |

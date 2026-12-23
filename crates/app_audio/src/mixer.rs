@@ -1,0 +1,197 @@
+//! The sound of a comp. The ONE place sound is put together: playing, export and the waveform of a comp all ask here.
+
+use crate::rate::{Rate, Stereo};
+use crate::reader::{SoundError, SoundReader, read_stereo};
+use crate::resample::Resampler;
+use app_project::{
+    Address, Comp, CompId, Eval, Expressions, Layer, LayerId, LayerKind, MediaId, MediaItem, Moment, Project, Span,
+};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+/// It is worked out in blocks that always begin on a multiple of this, so the sound is the very same whichever piece
+/// is asked for: after a jump, while playing and in an export.
+pub const BLOCK: usize = 1024;
+/// Volume and time are worked out this often, and go evenly in between: about every 2 ms.
+const STEP: usize = 128;
+const POINTS: usize = BLOCK / STEP + 1;
+
+/// What each corner of the steps of a block is: a frame, a time or a volume.
+type Points = [f64; POINTS];
+type Block = [Stereo; BLOCK];
+
+/// What to listen to. Cheap to copy, and a whole project of its own, so nobody waits for the one who mixes.
+#[derive(Clone)]
+pub struct MixInput {
+    pub project: Arc<Project>,
+    /// Runs the code he writes on values (`app_expr`).
+    pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
+    pub comp: CompId,
+    /// Only these layers of `comp` are heard. `None` = all of them. Comps inside it are heard whole.
+    pub solo: Option<BTreeSet<LayerId>>,
+}
+
+/// Files that could not be heard, and why. The rest is heard.
+pub type Faults = BTreeMap<MediaId, SoundError>;
+
+pub struct Mixer {
+    reader: Arc<dyn SoundReader>,
+    rate: Rate,
+    resampler: Resampler,
+}
+
+impl Mixer {
+    /// `rate` is the rate of the result: that of the sound card or of the file to write.
+    pub fn new(reader: Arc<dyn SoundReader>, rate: Rate) -> Self {
+        Self { reader, rate, resampler: Resampler::default() }
+    }
+
+    pub fn rate(&self) -> Rate {
+        self.rate
+    }
+
+    /// Fills `out` with the sound from sample moment `from` on (`Rate::first_sample` of a frame). It may go above 1.0:
+    /// who writes it to a file or a sound card cuts it there. The range of the comp is not looked at. Quickest in whole
+    /// blocks: `from` a multiple of `BLOCK`.
+    pub fn mix(&mut self, input: &MixInput, from: i64, out: &mut [Stereo]) -> Faults {
+        let mut faults = Faults::new();
+        let Some(comp) = input.project.comp(input.comp) else {
+            out.fill([0.0; 2]);
+            return faults;
+        };
+        let mut eval = Eval::new(&input.project);
+        if let Some(runner) = &input.expressions {
+            eval = eval.with_expressions(runner.as_ref());
+        }
+        let size = BLOCK as i64;
+        let mut at = from;
+        let mut rest = out;
+        while !rest.is_empty() {
+            let start = at.div_euclid(size) * size;
+            let skip = (at - start) as usize;
+            let count = rest.len().min(BLOCK - skip);
+            let frames = std::array::from_fn(|i| self.rate.exact_frame(start + (i * STEP) as i64, comp.fps));
+            let mut block = [[0.0; 2]; BLOCK];
+            let mut pass = Pass { mixer: self, eval: &eval, faults: &mut faults };
+            pass.add_comp(comp, input.solo.as_ref(), &frames, &mut block);
+            let (now, later) = rest.split_at_mut(count);
+            now.iter_mut().zip(block.iter().skip(skip)).for_each(|(to, sample)| *to = *sample);
+            (rest, at) = (later, at + count as i64);
+        }
+        faults
+    }
+}
+
+/// One block being mixed.
+struct Pass<'a> {
+    mixer: &'a mut Mixer,
+    eval: &'a Eval<'a>,
+    faults: &'a mut Faults,
+}
+
+impl Pass<'_> {
+    /// `frames`: the frames of this comp that are heard.
+    fn add_comp(&mut self, comp: &Comp, solo: Option<&BTreeSet<LayerId>>, frames: &Points, out: &mut Block) {
+        let wanted = |l: &&Arc<Layer>| solo.is_none_or(|s| s.contains(&l.id)) && !l.sound_off && !comp.is_muted(l);
+        for layer in comp.layers().filter(wanted) {
+            if !touches(frames, layer.span) {
+                continue;
+            }
+            let Some(volume) = self.volume(comp, layer, frames) else { continue };
+            let times = frames.map(|f| layer.source_time(f, comp.fps));
+            let mut sound = Box::new([[0.0; 2]; BLOCK]);
+            match &layer.kind {
+                LayerKind::Video { media } | LayerKind::Audio { media } => {
+                    let item = self.eval.project().media_item(*media).filter(|m| m.facts.has_sound);
+                    let Some(item) = item else { continue };
+                    if let Err(fault) = self.read_file(item, &times, &mut sound) {
+                        self.faults.insert(*media, fault);
+                        continue;
+                    }
+                }
+                LayerKind::Comp { comp: inner } => {
+                    let Some(inner) = self.eval.project().comp(*inner) else { continue };
+                    let inside = times.map(|t| inner.frame_inside(t));
+                    if !touches(&inside, inner.range) {
+                        continue;
+                    }
+                    self.add_comp(inner, None, &inside, &mut sound);
+                    for (sample, frame) in sound.iter_mut().zip(each(&inside)) {
+                        if !inner.range.holds(frame) {
+                            *sample = [0.0; 2];
+                        }
+                    }
+                }
+                _ => continue, // only pictures: `Project::has_sound`
+            }
+            let amounts = each(frames).zip(each(&volume));
+            for ((to, sample), (frame, amount)) in out.iter_mut().zip(sound.iter()).zip(amounts) {
+                if layer.span.holds(frame) {
+                    to[0] += sample[0] * amount as f32;
+                    to[1] += sample[1] * amount as f32;
+                }
+            }
+        }
+    }
+
+    /// How much of the layer is heard. `None` = nothing at all.
+    fn volume(&self, comp: &Comp, layer: &Layer, frames: &Points) -> Option<Points> {
+        let at = Address::layer(layer.id, "volume");
+        let prop = layer.params.get("volume")?;
+        let silent = self.eval.project().spec(&at).and_then(|s| s.min).unwrap_or(f64::NEG_INFINITY);
+        let amount = |frame| {
+            let moment = Moment { comp: comp.id, frame };
+            amplitude(self.eval.value(&at, moment).and_then(|v| v.number()).unwrap_or(0.0), silent)
+        };
+        let still = prop.keys.is_empty() && prop.drivers.is_empty() && prop.expression.is_none();
+        let volume = if still { [amount(frames[0]); POINTS] } else { frames.map(amount) };
+        volume.iter().any(|v| *v > 0.0).then_some(volume)
+    }
+
+    fn read_file(&mut self, item: &MediaItem, times: &Points, out: &mut Block) -> Result<(), SoundError> {
+        let facts = self.mixer.reader.facts(item)?;
+        let places = times.map(|t| t * facts.rate.per_second());
+        let ends = [places[0], places[POINTS - 1]];
+        if ends.iter().all(|p| *p < -1e4) || places.iter().all(|p| *p > facts.length as f64 + 1e4) {
+            return Ok(());
+        }
+        let reader = Arc::clone(&self.mixer.reader);
+        let mut stretch = |ends, out: &mut [Stereo]| {
+            self.mixer.resampler.stretch(ends, out, |first, buffer| read_stereo(&*reader, item, facts, first, buffer))
+        };
+        if is_even(&places) {
+            return stretch(ends, out);
+        }
+        for (ends, part) in places.windows(2).zip(out.chunks_mut(STEP)) {
+            if let [start, end] = ends {
+                stretch([*start, *end], part)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// From dB to how much. The lowest a volume can be is silence.
+fn amplitude(decibel: f64, silent: f64) -> f64 {
+    if decibel <= silent { 0.0 } else { 10_f64.powf(decibel / 20.0) }
+}
+
+/// Can any of the block be inside the span? Between its corners time goes evenly.
+fn touches(frames: &Points, span: Span) -> bool {
+    let low = frames.iter().copied().fold(f64::INFINITY, f64::min);
+    let high = frames.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    low < span.end.0 as f64 && span.start.0 as f64 <= high + 1e-6
+}
+
+/// The value at each sample moment of a block, evenly between its corners.
+fn each(points: &Points) -> impl Iterator<Item = f64> {
+    points.windows(2).flat_map(|ends| {
+        let (a, b) = (ends.first().copied().unwrap_or(0.0), ends.last().copied().unwrap_or(0.0));
+        (0..STEP).map(move |i| a + (b - a) * (i as f64 / STEP as f64))
+    })
+}
+
+fn is_even(points: &Points) -> bool {
+    let step = (points[POINTS - 1] - points[0]) / (POINTS - 1) as f64;
+    points.iter().enumerate().all(|(i, p)| (p - (points[0] + step * i as f64)).abs() < 1e-3)
+}

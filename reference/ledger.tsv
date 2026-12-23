@@ -107,7 +107,7 @@ command.layer.select_all	5	partial	app_commands/tests/every_command.rs::white_do
 command.layer.select_at_playhead	5	open	
 command.layer.solo	5	open	
 command.layer.solo_viewer	5	open	
-command.layer.sound	5	open	
+command.layer.sound	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.layer.split	5	open	
 command.layer.split_all	5	open	
 command.layer.track_down	5	open	
@@ -421,3 +421,10 @@ command.paint.onion	9	open
 command.timeline.groups	9	open	
 command.view.camera_here	9	open	
 command.view.free_3d	9	open	
+rule.play_comp	5	partial	app_audio/tests/playing.rs::the_picture_shows_what_is_heard_and_not_what_was_handed_over
+rule.play_range_loop	5	partial	app_audio/tests/playing.rs::it_goes_round_in_the_range_without_a_gap
+rule.sound_mute	5	partial	app_audio/tests/mixing.rs::mute_sound_off_track_mute_and_solo_are_heard
+rule.sound_volume	5	partial	app_audio/tests/mixing.rs::volume_follows_its_keys_evenly
+rule.sound_waveform	5	partial	app_audio/tests/waveforms.rs::the_columns_of_a_clip_show_its_own_part_of_the_file
+rule.sound_nested_comp	5	partial	app_audio/tests/mixing.rs::a_comp_in_a_comp_is_heard_at_its_own_time_and_volume
+rule.sound_output	5	open	built in crates/app_audio/src/device.rs, but nobody has heard it: it needs a Windows machine with a sound card

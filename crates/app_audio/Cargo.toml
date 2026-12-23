@@ -1,0 +1,18 @@
+[package]
+name = "app_audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app_project.workspace = true
+app_time.workspace = true
+rtrb = "0.4.1"
+
+# The sound card. Magnus is on Windows; anywhere else (the cloud) time goes on without a sound card.
+[target.'cfg(windows)'.dependencies]
+cpal = "0.18.2"

@@ -21,3 +21,11 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Text on screen | `app_labels::text`, `app_labels::name` | `crates/app_labels/src/lib.rs` |
 | Typed time and timecode | `parse_time`, `format_timecode` | `crates/app_time/src/timecode.rs` |
 | Time in another frame rate | `Fps::convert` | `crates/app_time/src/lib.rs` |
+| Is it muted, by itself or by its track | `Comp::is_muted` | `crates/app_project/src/project.rs` |
+| Can a layer be heard at all | `Project::has_sound` | `crates/app_project/src/project.rs` |
+| Which frame of the inner comp a comp layer shows | `Comp::frame_inside`, `Span::holds` | `crates/app_project/src/project.rs` |
+| The sound of a comp, for playing and for files | `Mixer::mix` | `crates/app_audio/src/mixer.rs` |
+| Which samples belong to a frame, and back | `Rate::first_sample`, `Rate::frame_at` | `crates/app_audio/src/rate.rs` |
+| Sound in another rate or speed | `Resampler` | `crates/app_audio/src/resample.rs` |
+| Playing, and which frame to show meanwhile | `Player` | `crates/app_audio/src/player.rs` |
+| Waveforms | `Waves`, `Wave::columns` | `crates/app_audio/src/waves.rs` |

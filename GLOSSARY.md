@@ -34,3 +34,13 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `command` | Anything the app can do | `crates/app_commands/src/command.rs` |
 | `need`, `reason` | When a command can run, and why it is grey | `crates/app_commands/src/needs.rs` |
 | `ledger` | What the prototype can do and how far each thing is here | `docs/ledger.md` |
+| `sample moment` | One left and one right number of sound; positions in sound count them from frame 0 | `crates/app_audio/src/rate.rs` |
+| `reader` | Gives the sound of files to who asks | `crates/app_audio/src/reader.rs` |
+| `mixer` | A project and a piece of time in, sound out | `crates/app_audio/src/mixer.rs` |
+| `volume` | How loud a layer is, in dB. 0 = as the file | `crates/app_project/src/schema/transform.rs` |
+| `muted`, `sound_off` | Out of the result altogether; only the sound is off | `crates/app_project/src/layer.rs` |
+| `player` | Plays a comp and says which frame is heard | `crates/app_audio/src/player.rs` |
+| `output` | What the sound comes out of: a sound card, or nothing but time | `crates/app_audio/src/output.rs` |
+| `turn` | One start of playing. A jump is a new one | `crates/app_audio/src/feed.rs` |
+| `wave`, `peak` | Sound as a picture; how far it goes up and down in a piece of time | `crates/app_audio/src/wave.rs` |
+| `faults` | Files that could not be heard, each with its `SoundError` | `crates/app_audio/src/mixer.rs` |

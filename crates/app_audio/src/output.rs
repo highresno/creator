@@ -1,0 +1,65 @@
+use crate::feed::Feed;
+use crate::rate::{Rate, Stereo};
+use crate::reader::SoundError;
+use std::any::Any;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// Something that plays sound.
+pub trait SoundOutput: Send {
+    /// Starts it. From then on it asks `feed` for sound, all the time, until the `Opened` is dropped.
+    fn open(&self, feed: Feed) -> Result<Opened, SoundError>;
+}
+
+pub struct Opened {
+    /// Sound is mixed at the rate of the card, so it is worked on only once.
+    pub rate: Rate,
+    /// Lives as long as it plays.
+    pub keep: Box<dyn Any>,
+}
+
+/// No sound card, but time goes on, so a comp can be played on a machine without one.
+pub struct SilentOutput;
+
+const TICK: Duration = Duration::from_millis(10);
+
+struct Ticking {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl SoundOutput for SilentOutput {
+    fn open(&self, mut feed: Feed) -> Result<Opened, SoundError> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = Arc::clone(&stop);
+        let rate = Rate::HZ_48000;
+        let run = move || {
+            let start = Instant::now();
+            let mut buffer = [[0.0; 2]; 4800];
+            let mut done = 0_u64;
+            while !stopped.load(Ordering::Relaxed) {
+                let when = start + Duration::from_secs_f64(done as f64 / rate.per_second());
+                let due = (start.elapsed().as_secs_f64() * rate.per_second()) as u64;
+                let count = usize::try_from(due - done).unwrap_or(usize::MAX).min(buffer.len());
+                let now: &mut [Stereo] = buffer.get_mut(..count).unwrap_or_default();
+                feed.fill(now, rate, when);
+                done += count as u64;
+                std::thread::sleep(TICK);
+            }
+        };
+        let thread = std::thread::Builder::new().name("silent output".to_owned()).spawn(run);
+        let thread = thread.map_err(|e| SoundError::NoOutput(e.to_string()))?;
+        Ok(Opened { rate, keep: Box::new(Ticking { stop, thread: Some(thread) }) })
+    }
+}
+
+impl Drop for Ticking {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            _ = thread.join();
+        }
+    }
+}
