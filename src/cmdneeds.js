@@ -17,6 +17,7 @@ var ndShown=id=>{const h=document.getElementById(id);return !!h&&h.isConnected&&
 var ndMedia=()=>window.CreateMedia&&CreateMedia.selected?tlMediaItems(CreateMedia.selected()):[];
 var ndNear=(a,b)=>Math.abs(a-b)<1e-6;
 // each need: (arg) => true, or the reason
+var ndPicks=l=>selSet.size!==l.length||l.some(L=>!isSel(L)); // selecting just these changes something
 var NEEDS={
   always:()=>true,
   comp:()=>!!COMPS[compCur]||'No comp',
@@ -37,8 +38,8 @@ var NEEDS={
   inside:()=>tlCutTargets().length>0||(!layers.length?'No layers':tlUnder().length?'No clip selected or under the pointer':'Playhead is outside'), // tledit.js
   insideAny:()=>tlUnder().length>0||(layers.length?'Playhead is outside':'No layers'),
   clips:()=>tlPicked().length>0||ndNoLayer(),
-  clipsAny:()=>layers.some(tlFree)||'No clips',
-  clipAtHead:()=>!!tlAtHead()||'No clip at the playhead',
+  clipsAny:()=>{const l=layers.filter(tlFree);return !l.length?'No clips':ndPicks(l)||'Already selected'},
+  clipAtHead:()=>{const L=tlAtHead();return !L?'No clip at the playhead':ndPicks([L])||'Already selected'},
   clipsOrGap:()=>tlPicked().length>0||!!tlGapAt()||'No clip selected and no gap under the pointer',
   clipsCopied:()=>!tlClip?'Nothing copied':tlPasteOk().length>0||NC_SELF,
   step:by=>!!tlStepRoom(...by.split('/').map(Number))||(tlPicked().length?'No room there':ndNoLayer()),
