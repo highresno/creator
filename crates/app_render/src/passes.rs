@@ -1,0 +1,234 @@
+//! Drawing one picture from others. Every shader is run the same way, so an effect is only its own formula.
+
+use crate::pool::{LIGHT, Pool, Texture};
+use crate::{Gpu, RenderError, blend};
+use std::collections::HashMap;
+use std::sync::Arc;
+use wgpu::util::DeviceExt;
+
+const ROWS: usize = 16;
+const PICTURES: usize = 4;
+
+/// A shader: its name and the code of its `main`. `common.wgsl` and the blend modes are put in front of it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Shader {
+    pub name: &'static str,
+    pub code: &'static str,
+}
+
+macro_rules! shader {
+    ($name:literal) => {
+        crate::passes::Shader {
+            name: $name,
+            code: include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/shaders/", $name, ".wgsl")),
+        }
+    };
+}
+pub(crate) use shader;
+
+/// What happens to what is in the target already.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Onto {
+    /// It is replaced.
+    Nothing,
+    /// The new is laid over it, inside this area only: left, top, width, height.
+    Over([u32; 4]),
+    /// The new replaces it inside this area only.
+    Inside([u32; 4]),
+}
+
+pub(crate) struct Passes {
+    pub gpu: Gpu,
+    pool: Pool,
+    layout: wgpu::BindGroupLayout,
+    pipeline_layout: wgpu::PipelineLayout,
+    pipelines: HashMap<(&'static str, wgpu::TextureFormat, bool), wgpu::RenderPipeline>,
+    sampler: wgpu::Sampler,
+    empty: Texture,
+    front: String,
+    encoder: Option<wgpu::CommandEncoder>,
+}
+
+impl Passes {
+    pub fn new(gpu: Gpu) -> Self {
+        let layout = bind_layout(&gpu.device);
+        let pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            bind_group_layouts: &[Some(&layout)],
+            ..Default::default()
+        });
+        let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let empty = Texture::new(&gpu, [1, 1], LIGHT);
+        let front = format!("{}\n{}", include_str!("shaders/common.wgsl"), blend::shader());
+        let (pool, pipelines) = (Pool::default(), HashMap::new());
+        Self { gpu, pool, layout, pipeline_layout, pipelines, sampler, empty, front, encoder: None }
+    }
+
+    /// How many texels something of this size gets, and the detail that is then left: the card may not hold it whole.
+    pub fn fit(&self, size: [f64; 2], detail: f64) -> ([u32; 2], f64) {
+        let longest = size.iter().copied().fold(1.0, f64::max);
+        let detail = detail.min(f64::from(self.gpu.longest_side()) / longest);
+        (size.map(|n| (n * detail).ceil().max(1.0) as u32), detail)
+    }
+
+    /// Room for a picture. Never larger than the card can hold, never smaller than one texel.
+    pub fn room(&mut self, size: [u32; 2]) -> Arc<Texture> {
+        let longest = self.gpu.longest_side();
+        self.pool.take(&self.gpu, size.map(|n| n.clamp(1, longest)), LIGHT)
+    }
+
+    pub fn room_for(&mut self, size: [u32; 2], format: wgpu::TextureFormat) -> Arc<Texture> {
+        self.pool.take(&self.gpu, size, format)
+    }
+
+    pub fn clear(&mut self, target: &Texture) {
+        let _ = self.pass(target, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
+    }
+
+    pub fn copy_area(&mut self, from: &Texture, to: &Texture, [x, y, width, height]: [u32; 4]) {
+        let (from, to) = (area(from, x, y), area(to, x, y));
+        self.encoder().copy_texture_to_texture(from, to, wgpu::Extent3d { width, height, depth_or_array_layers: 1 });
+    }
+
+    /// Draws `shader` with these numbers and pictures.
+    pub fn draw(&mut self, shader: Shader, rows: &[[f64; 4]], pictures: &[&Texture], onto: Onto, target: &Texture) {
+        let format = target.texture.format();
+        let over = matches!(onto, Onto::Over(_));
+        self.make_pipeline(shader, format, over);
+        let inputs = self.bind(rows, pictures);
+        let load = match onto {
+            Onto::Nothing => wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            Onto::Over(_) | Onto::Inside(_) => wgpu::LoadOp::Load,
+        };
+        let Some(pipeline) = self.pipelines.get(&(shader.name, format, over)).cloned() else { return };
+        let mut pass = self.pass(target, load);
+        if let Onto::Over([x, y, w, h]) | Onto::Inside([x, y, w, h]) = onto {
+            pass.set_scissor_rect(x, y, w, h);
+        }
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &inputs, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    /// Everything asked for is handed to the card.
+    pub fn send(&mut self) {
+        if let Some(encoder) = self.encoder.take() {
+            self.gpu.queue.submit([encoder.finish()]);
+        }
+        self.pool.next_round();
+    }
+
+    pub fn encoder(&mut self) -> &mut wgpu::CommandEncoder {
+        let device = &self.gpu.device;
+        self.encoder.get_or_insert_with(|| device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default()))
+    }
+
+    /// Runs `work`, and gives what the card had to say about it as an error.
+    pub fn watched<T>(&mut self, work: impl FnOnce(&mut Self) -> Result<T, RenderError>) -> Result<T, RenderError> {
+        let memory = self.gpu.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let faults = self.gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let done = work(self);
+        self.send();
+        let faults = pollster::block_on(faults.pop());
+        let memory = pollster::block_on(memory.pop());
+        match memory.or(faults) {
+            Some(e) => Err(RenderError::Card(e.to_string())),
+            None => done,
+        }
+    }
+
+    fn pass(&mut self, target: &Texture, load: wgpu::LoadOp<wgpu::Color>) -> wgpu::RenderPass<'static> {
+        let attachment = wgpu::RenderPassColorAttachment {
+            view: &target.view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+        };
+        let describe = wgpu::RenderPassDescriptor { color_attachments: &[Some(attachment)], ..Default::default() };
+        self.encoder().begin_render_pass(&describe).forget_lifetime()
+    }
+
+    fn bind(&self, rows: &[[f64; 4]], pictures: &[&Texture]) -> wgpu::BindGroup {
+        let numbers = rows.iter().flatten().copied().chain(std::iter::repeat(0.0)).take(ROWS * 4);
+        let bytes: Vec<u8> = numbers.flat_map(|n| (n as f32).to_le_bytes()).collect();
+        let uniforms = self.gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: None,
+            contents: &bytes,
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let mut entries = vec![
+            wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+        ];
+        let pictures = pictures.iter().copied().chain(std::iter::repeat(&self.empty)).take(PICTURES);
+        entries.extend((2..).zip(pictures).map(|(binding, picture)| wgpu::BindGroupEntry {
+            binding,
+            resource: wgpu::BindingResource::TextureView(&picture.view),
+        }));
+        self.gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.layout,
+            entries: &entries,
+        })
+    }
+
+    fn make_pipeline(&mut self, shader: Shader, format: wgpu::TextureFormat, over: bool) {
+        if self.pipelines.contains_key(&(shader.name, format, over)) {
+            return;
+        }
+        let module = self.gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some(shader.name),
+            source: wgpu::ShaderSource::Wgsl(format!("{}\n{}", self.front, shader.code).into()),
+        });
+        let blend = over.then_some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+        let target = wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL };
+        let pipeline = self.gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(shader.name),
+            layout: Some(&self.pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("whole"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("main"),
+                compilation_options: Default::default(),
+                targets: &[Some(target)],
+            }),
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        self.pipelines.insert((shader.name, format, over), pipeline);
+    }
+}
+
+fn area(texture: &Texture, x: u32, y: u32) -> wgpu::TexelCopyTextureInfo<'_> {
+    wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x, y, z: 0 }, ..texture.texture.as_image_copy() }
+}
+
+fn bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    let entry =
+        |binding, ty| wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::FRAGMENT, ty, count: None };
+    let uniform = wgpu::BindingType::Buffer {
+        ty: wgpu::BufferBindingType::Uniform,
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    };
+    let picture = wgpu::BindingType::Texture {
+        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+        view_dimension: wgpu::TextureViewDimension::D2,
+        multisampled: false,
+    };
+    let mut entries =
+        vec![entry(0, uniform), entry(1, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering))];
+    entries.extend((2..).take(PICTURES).map(|binding| entry(binding, picture)));
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &entries })
+}

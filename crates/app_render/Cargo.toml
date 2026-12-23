@@ -1,0 +1,17 @@
+[package]
+name = "app_render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app_geom.workspace = true
+app_project.workspace = true
+app_time.workspace = true
+log.workspace = true
+pollster.workspace = true
+wgpu.workspace = true

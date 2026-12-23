@@ -1,0 +1,31 @@
+use crate::RenderError;
+
+/// The graphics card. The window hands over its own; tests and export without a window open one here.
+#[derive(Debug, Clone)]
+pub struct Gpu {
+    pub device: wgpu::Device,
+    pub queue: wgpu::Queue,
+    /// Name and driver, for the log.
+    pub name: String,
+}
+
+impl Gpu {
+    pub fn without_window() -> Result<Self, RenderError> {
+        let none = |e: &dyn std::fmt::Display| RenderError::NoGraphicsCard(e.to_string());
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let wanted = wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            ..Default::default()
+        };
+        let adapter = pollster::block_on(instance.request_adapter(&wanted)).map_err(|e| none(&e))?;
+        let info = adapter.get_info();
+        let describe = wgpu::DeviceDescriptor { required_limits: adapter.limits(), ..Default::default() };
+        let (device, queue) = pollster::block_on(adapter.request_device(&describe)).map_err(|e| none(&e))?;
+        Ok(Self { device, queue, name: format!("{} ({} {})", info.name, info.driver, info.driver_info) })
+    }
+
+    /// The longest side a picture can have on this card.
+    pub(crate) fn longest_side(&self) -> u32 {
+        self.device.limits().max_texture_dimension_2d
+    }
+}
