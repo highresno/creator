@@ -286,6 +286,8 @@ Test: `tests/wtlsearch.js`.
 ## Layer types, parenting, drivers (src/layers.js)
 
 - Adjustment / Empty / Solid: `L.kind`, made by `lyNew(kind)` (commands `layer.new_*`, right-click on empty timeline). `L.srcRef={ly:…}` restores them.
+- Solid colour: `lyPickSolid(L, anchor)` is the one way to change it (Colour row and thumbnail in Properties, double-click on the thumbnail in the timeline). Every selected solid gets the colour, one undo step. Test: `tests/wsolidthumb.js`.
+- Copies: `lyCopyName(L, N)`. A default name (`Solid 1`) takes the lowest free number, a name the user wrote stays. A split keeps the name on both halves.
 - Parenting: `L.parent` = uid. The layer shader gets the parent chain's matrix (`pm0`, `pm1`); `localToWorld` / `unrotate` go through `lyPM`.
 - Copy drivers: `L.drv={key:{u,k}}`, 1:1 on the displayed value, same comp. `drvWire` / `drvMark` on every number field (Properties + timeline value fields).
 
