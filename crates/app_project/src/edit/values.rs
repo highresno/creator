@@ -69,9 +69,12 @@ impl Edit<'_> {
         Ok(())
     }
 
-    /// Makes a value follow another one. One driver per number; a new one replaces the old.
+    /// Makes a value follow another one. One driver per number; a new one replaces the old. An expression goes: a value
+    /// is worked out by the one or the other.
     pub fn add_driver(&mut self, at: &Address, driver: Driver) -> Result<(), EditError> {
-        let drivers = &mut self.prop(at)?.drivers;
+        let prop = self.prop(at)?;
+        prop.expression = None;
+        let drivers = &mut prop.drivers;
         drivers.retain(|d| d.component != driver.component);
         drivers.push(driver);
         Ok(())

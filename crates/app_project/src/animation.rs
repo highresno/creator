@@ -42,12 +42,23 @@ pub struct Driver {
     pub source_component: Option<u8>,
 }
 
+impl Driver {
+    /// `value` with what the source gives in its place. Kinds that do not go together change nothing.
+    pub(crate) fn put(&self, value: &Value, source: Value) -> Value {
+        let Some(to) = self.component else { return if source.same_kind(value) { source } else { value.clone() } };
+        let from = usize::from(self.source_component.unwrap_or(0));
+        let Some(number) = source.numbers().get(from).copied() else { return value.clone() };
+        value.map(|i, n| if i == usize::from(to) { number } else { n })
+    }
+}
+
 /// Code he writes to work out a value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Expression {
-    /// Where it names a layer or another thing there is `@0`, `@1` ...: the place in `refs`. The editor shows the names
-    /// they have now, so renaming never breaks it.
+    /// Where it names a layer or another thing there is `@0`, `@1` ...: the place in `refs`. Where it names a word of
+    /// the app there is `@` and the code name of the word. The editor shows the names they have now, so renaming never
+    /// breaks it. Only `app_expr` reads and writes this form.
     pub source: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refs: Vec<Option<Thing>>,
