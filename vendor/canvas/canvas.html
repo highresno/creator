@@ -890,7 +890,7 @@ function drawGizmoPro(c,ox,oy,scr,lw){
   const ux=scr(localToWorld(L,L.ax+1,L.ay)),uy=scr(localToWorld(L,L.ax,L.ay+1)),dir=q=>{const x=q[0]-a[0],y=q[1]-a[1],l=Math.hypot(x,y)||1;return[x/l,y/l]},k=26*d;
   for(const [v,colr] of[[dir(ux),col.sel],[dir(uy),col.line]])halo(()=>{oc.beginPath();oc.moveTo(a[0]+v[0]*7*d,a[1]+v[1]*7*d);const e=[a[0]+v[0]*k,a[1]+v[1]*k],t=Math.atan2(v[1],v[0]);
     oc.lineTo(...e);oc.moveTo(e[0]+Math.cos(t+2.6)*5*d,e[1]+Math.sin(t+2.6)*5*d);oc.lineTo(...e);oc.lineTo(e[0]+Math.cos(t-2.6)*5*d,e[1]+Math.sin(t-2.6)*5*d)},1.5,colr);
-  const big=adrag;oc.beginPath();oc.arc(a[0],a[1],(big?7:5)*d,0,Math.PI*2);oc.lineWidth=3.5*d;oc.strokeStyle=col.halo;oc.stroke();oc.fillStyle=col.halo;oc.fill();oc.lineWidth=1.5*d;oc.strokeStyle=col.sel;oc.stroke();
+  const big=adrag||hot('anchor');oc.beginPath();oc.arc(a[0],a[1],(big?7:5)*d,0,Math.PI*2);oc.lineWidth=3.5*d;oc.strokeStyle=col.halo;oc.stroke();oc.fillStyle=col.halo;oc.fill();oc.lineWidth=1.5*d;oc.strokeStyle=col.sel;oc.stroke();
   oc.beginPath();oc.arc(a[0],a[1],1.6*d,0,Math.PI*2);oc.fillStyle=(adrag&&drag.snapped)?col.line:col.sel;oc.fill();
   // the value next to the pointer while transforming
   if(busy&&start&&mouse){const f=(n,k)=>(Math.round(n*10**k)/10**k).toFixed(k),op=adrag?'anchor':mv.op;
@@ -1098,22 +1098,20 @@ function rotCursor(a){ // a = degrees from the layer's centre to the pointer; co
 }
 function setGizmoCursor(g){
   if((gizHot&&gizHot.op)!==(g&&g.op)||(gizHot&&gizHot.handle)!==(g&&g.handle))dirty=true;gizHot=g;
-  toolOp=g?g.op:null;updToolBox();
   if(!g||spaceDown||g.op==='anchor'){cv.style.cursor='';return}
   const c=shown(performance.now()),[ox,oy]=originOf(c),[cx,cy]=localToWorld(sel,sel.w/2,sel.h/2),mx=ox+cx*c.zoom,my=oy+cy*c.zoom;
   if(g.op==='rotate'){cv.style.cursor=rotCursor((Math.atan2(g.at[1]-my,g.at[0]-mx)/D2R+360)%360);return}
   const a=((Math.atan2(g.at[1]-my,g.at[0]-mx)/D2R)%180+180)%180; // handle direction from the layer's centre, 0..180
   cv.style.cursor=CUR[['ew-resize','nwse-resize','ns-resize','nesw-resize'][Math.round(a/45)%4]];
 }
-const ANCHOR_ICON='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2V5M12 19V22M22 12H19M5 12H2M12 10V14M14 12H10"/></svg>'; // in the box: a crosshair, Hugeicons
-let gizHot=null,toolOp=null,ptr=null,ptrOn=null,btnDown=false,shownIcon='';
-// the box beside the arrow: the active tool of the panel under it. Selection has none, G / R / S show only their numbers there; the anchor shows what it does.
-// It goes away while a button is held, and over the scale and rotate handles, where the pointer itself says it
+let gizHot=null,ptr=null,ptrOn=null,btnDown=false,shownIcon='';
+// the box beside the arrow: the active tool of the panel under it. Selection has none, and nothing that moves,
+// scales, rotates or places the anchor has one (Magnus 2026-12-23): their numbers stand there.
+// It goes away while a button is held
 function toolBoxIcon(){
   if(ptrOn==='timeline')return typeof tlTool==='string'&&tlTool!=='select'?TL_TOOLS.find(t=>t.id===tlTool).icon:'';
   if(ptrOn!=='viewer')return '';
-  if(mv)return ''; // G, R and S: the numbers beside the pointer stand there (Magnus 2026-12-23)
-  if(toolOp==='anchor')return ANCHOR_ICON;
+  if(mv)return '';
   return typeof ViewTools==='object'&&ViewTools.cur!=='select'?ViewTools.icon(ViewTools.cur):''}
 function updToolBox(){
   const b=$('toolbox'),icon=ptr&&!btnDown&&!spaceDown&&!(typeof ToolPie==='object'&&ToolPie.on)?toolBoxIcon():'';
