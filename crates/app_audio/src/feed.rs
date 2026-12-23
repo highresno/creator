@@ -9,10 +9,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 pub(crate) const PIECE: usize = 256;
-/// So much is ready ahead: 0.2 s. It is also how long a change made while playing takes to be heard.
-const AHEAD: usize = 40;
-/// Sound begins when this much is ready, so it does not stop again at once.
-const BEFORE_START: usize = 8;
+/// Seconds that are ready ahead. It is also how long a change made while playing takes to be heard.
+const AHEAD: f64 = 0.2;
+/// Sound begins when so many seconds are ready, so it does not stop again at once.
+const BEFORE_START: f64 = 0.04;
+/// Room for `AHEAD` at 192 kHz.
+const MOST: usize = 160;
 /// Sample moments in which sound fades in after a silence. Too short to hear, long enough not to click.
 const FADE: f32 = 128.0;
 /// Pieces of time remembered. Bluetooth plays what it got up to 0.3 s ago.
@@ -90,16 +92,29 @@ impl Clock {
 }
 
 /// The mixing thread's end.
-pub(crate) struct Filler(Producer<Piece>);
+pub(crate) struct Filler {
+    pieces: Producer<Piece>,
+    /// How many pieces to have ready.
+    ahead: usize,
+}
+
+fn pieces_in(seconds: f64, rate: Rate) -> usize {
+    (seconds * rate.per_second() / PIECE as f64).ceil() as usize
+}
 
 impl Filler {
     pub fn room(&self) -> usize {
-        self.0.slots()
+        self.ahead.saturating_sub(MOST - self.pieces.slots())
+    }
+
+    /// Known when the sound card is open.
+    pub fn set_rate(&mut self, rate: Rate) {
+        self.ahead = pieces_in(AHEAD, rate).clamp(16, MOST);
     }
 
     /// Only call it when there is room.
     pub fn push(&mut self, piece: Piece) {
-        _ = self.0.push(piece);
+        _ = self.pieces.push(piece);
     }
 }
 
@@ -134,7 +149,7 @@ impl Alarm {
 }
 
 pub(crate) fn feed(clock: Arc<Clock>) -> (Filler, Feed) {
-    let (filler, pieces) = RingBuffer::new(AHEAD);
+    let (filler, pieces) = RingBuffer::new(MOST);
     let feed = Feed {
         pieces,
         clock,
@@ -145,7 +160,7 @@ pub(crate) fn feed(clock: Arc<Clock>) -> (Filler, Feed) {
         tail: [0.0; 2],
         unsaid: VecDeque::with_capacity(HISTORY),
     };
-    (Filler(filler), feed)
+    (Filler { pieces: filler, ahead: MOST }, feed)
 }
 
 impl Feed {
@@ -158,7 +173,7 @@ impl Feed {
         self.drop_old();
         let mut done = 0;
         while let Some(rest) = out.get_mut(done..).filter(|r| !r.is_empty()) {
-            let Some((piece, used)) = self.take() else {
+            let Some((piece, used)) = self.take(rate) else {
                 self.cut_off();
                 rest.iter_mut().for_each(|to| *to = self.next_sample([0.0; 2]));
                 break;
@@ -193,11 +208,11 @@ impl Feed {
         }
     }
 
-    fn take(&mut self) -> Option<(Piece, usize)> {
+    fn take(&mut self, rate: Rate) -> Option<(Piece, usize)> {
         if let Some(now) = self.now.take() {
             return Some(now);
         }
-        if self.level == 0.0 && self.pieces.slots() < BEFORE_START {
+        if self.level == 0.0 && self.pieces.slots() < pieces_in(BEFORE_START, rate).min(MOST / 2) {
             return None;
         }
         self.pieces.pop().ok().map(|p| (p, 0))
@@ -241,6 +256,37 @@ impl Feed {
                 heard.pop_front();
             }
             heard.push_back(new);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_lost_sound_card_had_not_played_is_not_counted() {
+        let (clock, rate, now) = (Arc::new(Clock::default()), Rate::HZ_48000, Instant::now());
+        let (mut filler, mut feed) = feed(Arc::clone(&clock));
+        for i in 0..20 {
+            let (at, run) = (i * PIECE as i64, i as u64 * PIECE as u64);
+            filler.push(Piece { turn: 0, at, run, length: PIECE, sound: [[0.5; 2]; PIECE] });
+        }
+        feed.fill(&mut [[0.0; 2]; 480], rate, now);
+        feed.fill(&mut [[0.0; 2]; 480], rate, now + Duration::from_millis(300));
+        clock.forget_after(now + Duration::from_millis(100));
+        let later = clock.place(now + Duration::from_secs(1)).map(|p| p.at);
+        assert_eq!(later, Some(479));
+    }
+
+    #[test]
+    fn as_much_time_is_ready_at_every_rate() {
+        for hz in [44_100, 48_000, 96_000, 192_000] {
+            let (mut filler, _feed) = feed(Arc::default());
+            let rate = Rate::new(hz).unwrap();
+            filler.set_rate(rate);
+            let seconds = (filler.room() * PIECE) as f64 / rate.per_second();
+            assert!((0.19..0.22).contains(&seconds), "{hz}: {seconds}");
         }
     }
 }

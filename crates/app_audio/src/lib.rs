@@ -22,7 +22,7 @@ pub use device::DefaultDevice;
 pub use feed::{Alarm, Feed};
 pub use mixer::{BLOCK, Faults, MixInput, Mixer};
 pub use output::{Opened, SilentOutput, SoundOutput};
-pub use player::Player;
+pub use player::{PlayFaults, Player};
 pub use rate::{Rate, Stereo};
 pub use reader::{Channels, SoundError, SoundFacts, SoundReader};
 pub use wave::{Peak, Wave};

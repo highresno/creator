@@ -2,17 +2,17 @@
 
 use crate::mixer::{MixInput, Mixer};
 use crate::rate::{Rate, Stereo};
-use crate::reader::{SoundError, SoundReader, read_stereo};
+use crate::reader::{SoundError, SoundReader, read_stereo, sound_facts};
 use crate::wave::Wave;
-use app_project::{CompId, LayerKind, MediaItem, Project, Prop, Span};
+use app_project::{Address, CompId, LayerId, LayerKind, MediaItem, Project, Prop, Span};
 use app_time::Fps;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
-/// More than one, so a film of an hour does not hold up the small ones.
 const WORKERS: usize = 3;
+/// One of the workers only takes what is shorter than this many seconds, so long films never hold up the small files.
+const SHORT: f64 = 600.0;
 
 /// What there is to draw now.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -21,6 +21,7 @@ pub struct WaveState {
     pub wave: Option<Arc<Wave>>,
     /// A newer one is on its way: draw again soon.
     pub working: bool,
+    /// Why there is no wave, or what is not heard in the one of a comp.
     pub fault: Option<SoundError>,
 }
 
@@ -50,17 +51,44 @@ struct Job {
     of: Of,
     number: u64,
     source: Source,
+    seconds: f64,
 }
 
 #[derive(Default)]
 struct Shared {
     entries: Mutex<HashMap<Of, Entry>>,
+    /// At most one for each thing: a newer one takes the place of the old one.
+    jobs: Mutex<VecDeque<Job>>,
+    more: Condvar,
     stop: AtomicBool,
 }
 
 impl Shared {
     fn entries(&self) -> MutexGuard<'_, HashMap<Of, Entry>> {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn add(&self, job: Job) {
+        let mut jobs = self.jobs.lock().unwrap_or_else(PoisonError::into_inner);
+        jobs.retain(|j| j.of != job.of);
+        jobs.push_back(job);
+        // All of them, as the first to wake may be the one that only takes short ones.
+        self.more.notify_all();
+    }
+
+    /// Waits for the next job. `None` = `Waves` is gone.
+    fn next(&self, only_short: bool) -> Option<Job> {
+        let mut jobs = self.jobs.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            if self.stop.load(Ordering::Relaxed) {
+                return None;
+            }
+            let first = jobs.iter().position(|j| !only_short || j.seconds < SHORT);
+            if let Some(job) = first.and_then(|i| jobs.remove(i)) {
+                return Some(job);
+            }
+            jobs = self.more.wait(jobs).unwrap_or_else(PoisonError::into_inner);
+        }
     }
 
     fn is_wanted(&self, of: &Of, number: u64) -> bool {
@@ -70,20 +98,21 @@ impl Shared {
 
 pub struct Waves {
     shared: Arc<Shared>,
-    jobs: Sender<Job>,
     next: u64,
+    /// How many times each file was looked at again, so comps with it in them notice too.
+    looks: HashMap<String, u64>,
 }
 
 impl Waves {
     pub fn new(reader: Arc<dyn SoundReader>) -> Self {
-        let (jobs, inbox) = channel();
-        let (shared, inbox) = (Arc::new(Shared::default()), Arc::new(Mutex::new(inbox)));
-        // They end by themselves: when `Waves` is gone, so is the sender.
-        for _ in 0..WORKERS {
-            let (reader, shared, inbox) = (Arc::clone(&reader), Arc::clone(&shared), Arc::clone(&inbox));
-            std::thread::spawn(move || work(&reader, &shared, &inbox));
+        let shared = Arc::new(Shared::default());
+        for worker in 0..WORKERS {
+            let (reader, shared) = (Arc::clone(&reader), Arc::clone(&shared));
+            // Without threads there are no waveforms, and the rest of the app goes on.
+            let thread = std::thread::Builder::new().name("waveforms".to_owned());
+            _ = thread.spawn(move || work(&reader, &shared, worker == 0));
         }
-        Self { shared, jobs, next: 1 }
+        Self { shared, next: 1, looks: HashMap::new() }
     }
 
     /// The waveform of what a layer shows: its file, or the comp in it. Nothing for a layer that has no sound.
@@ -98,8 +127,11 @@ impl Waves {
         }
     }
 
-    /// The file at this place is new, changed or back: make its waveform again. The old one is shown until then.
+    /// The file at this place changed or is back: make its waveform again, and those of the comps it is heard in. The
+    /// old ones are shown until then.
     pub fn look_again(&mut self, item: &Arc<MediaItem>) {
+        *self.looks.entry(item.path.clone()).or_default() += 1;
+        self.shared.entries().values_mut().for_each(|e| e.seen = None);
         self.start(Of::File(item.path.clone()), Source::File(Arc::clone(item)), None, None);
     }
 
@@ -117,7 +149,7 @@ impl Waves {
         {
             return entry.state.clone();
         }
-        let now = Audible::of(&input.project, comp);
+        let now = Audible::of(&input.project, comp, &self.looks);
         if let Some(entry) = self.shared.entries().get_mut(&of)
             && entry.made_from.as_ref() == Some(&now)
         {
@@ -136,8 +168,13 @@ impl Waves {
         let state = WaveState { wave, working: true, fault: None };
         entries.insert(of.clone(), Entry { state: state.clone(), made_from, seen, job: number });
         drop(entries);
-        // Only fails when the thread is gone; then there are no waveforms, and the rest of the app goes on.
-        _ = self.jobs.send(Job { of, number, source });
+        let seconds = match &source {
+            Source::File(item) => item.facts.seconds,
+            Source::Comp(input) => {
+                input.project.comp(input.comp).map_or(0.0, |c| c.fps.seconds(c.range.end - c.range.start))
+            }
+        };
+        self.shared.add(Job { of, number, source, seconds });
         state
     }
 }
@@ -145,6 +182,9 @@ impl Waves {
 impl Drop for Waves {
     fn drop(&mut self) {
         self.shared.stop.store(true, Ordering::Relaxed);
+        // With the lock, so nobody is between looking at `stop` and going to sleep.
+        drop(self.shared.jobs.lock());
+        self.shared.more.notify_all();
     }
 }
 
@@ -154,13 +194,17 @@ enum Stopped {
     Fault(SoundError),
 }
 
-fn work(reader: &Arc<dyn SoundReader>, shared: &Shared, inbox: &Mutex<Receiver<Job>>) {
-    let next = || inbox.lock().unwrap_or_else(PoisonError::into_inner).recv();
-    while let Ok(job) = next() {
+impl From<SoundError> for Stopped {
+    fn from(fault: SoundError) -> Self {
+        Self::Fault(fault)
+    }
+}
+
+fn work(reader: &Arc<dyn SoundReader>, shared: &Shared, only_short: bool) {
+    while let Some(job) = shared.next(only_short) {
         let wanted = || shared.is_wanted(&job.of, job.number);
-        let made = if wanted() { build(reader, &job.source, &wanted) } else { Err(Stopped::NotWanted) };
-        let (wave, fault) = match made {
-            Ok(wave) => (Some(Arc::new(wave)), None),
+        let (wave, fault) = match build(reader, &job.source, &wanted) {
+            Ok((wave, fault)) => (Some(Arc::new(wave)), fault),
             Err(Stopped::Fault(fault)) => (None, Some(fault)),
             Err(Stopped::NotWanted) => continue,
         };
@@ -170,15 +214,19 @@ fn work(reader: &Arc<dyn SoundReader>, shared: &Shared, inbox: &Mutex<Receiver<J
     }
 }
 
-fn build(reader: &Arc<dyn SoundReader>, source: &Source, wanted: &dyn Fn() -> bool) -> Result<Wave, Stopped> {
+/// The wave, and what is not in it.
+type Made = (Wave, Option<SoundError>);
+
+fn build(reader: &Arc<dyn SoundReader>, source: &Source, wanted: &dyn Fn() -> bool) -> Result<Made, Stopped> {
     let go_on = || if wanted() { Ok(()) } else { Err(Stopped::NotWanted) };
     match source {
         Source::File(item) => {
-            let facts = reader.facts(item).map_err(Stopped::Fault)?;
-            Wave::build(facts.rate, facts.length, |from, out: &mut [Stereo]| {
+            let facts = sound_facts(&**reader, item)?;
+            let wave = Wave::build(facts.rate, facts.length, |from, out: &mut [Stereo]| {
                 go_on()?;
                 read_stereo(&**reader, item, facts, from, out).map_err(Stopped::Fault)
-            })
+            });
+            Ok((wave?, None))
         }
         Source::Comp(input) => {
             let mut mixer = Mixer::new(Arc::clone(reader), Rate::HZ_48000);
@@ -186,49 +234,78 @@ fn build(reader: &Arc<dyn SoundReader>, source: &Source, wanted: &dyn Fn() -> bo
                 (mixer.rate().first_sample(c.range.start, c.fps), mixer.rate().first_sample(c.range.end, c.fps))
             });
             let length = u64::try_from(end - start).unwrap_or(0);
-            Wave::build(mixer.rate(), length, |from, out: &mut [Stereo]| {
+            // A file in the comp that can not be heard leaves a hole; the rest of the wave is still right.
+            let mut fault = None;
+            let wave = Wave::build(mixer.rate(), length, |from, out: &mut [Stereo]| {
                 go_on()?;
-                // A file in the comp that can not be heard leaves a hole; the rest of the wave is still right.
-                _ = mixer.mix(input, start + from, out);
-                Ok(())
-            })
+                let faults = mixer.mix(input, start + from, out);
+                fault = fault.take().or(faults.into_values().next());
+                Ok::<_, Stopped>(())
+            });
+            Ok((wave?, fault))
         }
     }
 }
 
 /// All that decides how a comp sounds, and nothing else: moving a picture does not make a new waveform.
-#[derive(Clone, PartialEq)]
+#[derive(PartialEq)]
 struct Audible {
     comps: BTreeMap<CompId, (Fps, Span, Vec<Heard>)>,
-    /// A volume that follows something else can be changed by anything. Then the whole project counts.
-    anything: Option<Arc<Project>>,
+    /// The values that volumes follow, and the rates they count in.
+    followed: Vec<(Address, Option<Fps>, Prop)>,
+    /// Code can ask for anything. Then the whole project counts.
+    anything: Option<Whole>,
 }
 
-#[derive(Clone, PartialEq)]
+#[derive(PartialEq)]
 struct Heard {
+    layer: LayerId,
     kind: LayerKind,
-    path: Option<String>,
+    /// The path, and how many times it was looked at.
+    file: Option<(String, u64)>,
     span: Span,
     source_start: u64,
     volume: Option<Prop>,
 }
 
+/// A project that is quick to compare: what two of them share needs no look inside.
+struct Whole(Arc<Project>);
+
+impl PartialEq for Whole {
+    fn eq(&self, other: &Self) -> bool {
+        let (a, b) = (&self.0, &other.0);
+        Arc::ptr_eq(a, b) || all_same(a.comps(), b.comps()) && all_same(a.graphs(), b.graphs())
+    }
+}
+
+fn all_same<'a, T: PartialEq + 'a>(
+    a: impl Iterator<Item = &'a Arc<T>>,
+    mut b: impl Iterator<Item = &'a Arc<T>>,
+) -> bool {
+    let mut a = a;
+    a.all(|a| b.next().is_some_and(|b| Arc::ptr_eq(a, b) || a == b)) && b.next().is_none()
+}
+
 impl Audible {
-    fn of(project: &Arc<Project>, comp: CompId) -> Self {
+    fn of(project: &Arc<Project>, comp: CompId, looks: &HashMap<String, u64>) -> Self {
         let mut comps = BTreeMap::new();
         let (mut asked, mut next) = (BTreeSet::from([comp]), vec![comp]);
         while let Some(comp) = next.pop().and_then(|id| project.comp(id)) {
-            let layers = comp.layers().filter(|l| !l.sound_off && !comp.is_muted(l) && project.has_sound(&l.kind));
             let mut heard = Vec::new();
-            for layer in layers {
+            for layer in comp.layers().filter(|l| comp.is_sound_on(l) && project.has_sound(&l.kind)) {
                 if let LayerKind::Comp { comp } = layer.kind
                     && asked.insert(comp)
                 {
                     next.push(comp);
                 }
+                let path = layer.kind.media().and_then(|m| project.media_item(m)).map(|m| m.path.clone());
                 heard.push(Heard {
+                    layer: layer.id,
                     kind: layer.kind.clone(),
-                    path: layer.kind.media().and_then(|m| project.media_item(m)).map(|m| m.path.clone()),
+                    file: path.map(|p| {
+                        let look = looks.get(&p).copied().unwrap_or(0);
+                        (p, look)
+                    }),
                     span: layer.span,
                     source_start: layer.source_start.to_bits(),
                     volume: layer.params.get("volume").cloned(),
@@ -236,9 +313,26 @@ impl Audible {
             }
             comps.insert(comp.id, (comp.fps, comp.range, heard));
         }
-        let follows = |p: &Prop| !p.drivers.is_empty() || p.expression.is_some();
-        let any = comps.values().flat_map(|(_, _, h)| h).filter_map(|h| h.volume.as_ref()).any(follows);
-        let anything = any.then(|| Arc::clone(project));
-        Self { comps, anything }
+        let volumes = comps.values().flat_map(|(_, _, heard)| heard).filter_map(|h| h.volume.as_ref());
+        let (followed, has_code) = followed(project, volumes);
+        Self { comps, followed, anything: has_code.then(|| Whole(Arc::clone(project))) }
     }
+}
+
+/// Every value these ones follow, also through others, and whether there is code in any of them.
+fn followed<'a>(
+    project: &'a Project,
+    volumes: impl Iterator<Item = &'a Prop>,
+) -> (Vec<(Address, Option<Fps>, Prop)>, bool) {
+    let mut next: Vec<&Prop> = volumes.collect();
+    let (mut seen, mut out, mut has_code) = (HashSet::new(), Vec::new(), false);
+    while let Some(prop) = next.pop() {
+        has_code |= prop.expression.is_some();
+        for driver in &prop.drivers {
+            let Some(source) = project.prop(&driver.source).filter(|_| seen.insert(&driver.source)) else { continue };
+            out.push((driver.source.clone(), project.fps_of(driver.source.owner), source.clone()));
+            next.push(source);
+        }
+    }
+    (out, has_code)
 }

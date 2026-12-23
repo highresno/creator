@@ -17,7 +17,7 @@ const F: i64 = 1920;
 
 fn mix_at(input: &MixInput, rate: Rate, from: i64, count: usize) -> Vec<f32> {
     let mut out: Vec<Stereo> = vec![[9.0; 2]; count];
-    let faults = Mixer::new(Arc::new(Files), rate).mix(input, from, &mut out);
+    let faults = Mixer::new(Arc::new(Files::default()), rate).mix(input, from, &mut out);
     assert!(faults.is_empty(), "{faults:?}");
     assert!(out.iter().all(|s| s[0] == s[1]), "the files here are mono");
     out.iter().map(|s| s[0]).collect()
@@ -239,7 +239,7 @@ fn a_file_that_can_not_be_read_is_told_and_the_rest_is_heard() {
     s.layer(s.comp, LayerKind::Audio { media: gone }, span(0, 250));
     s.sound("48000 one", span(0, 250));
     let mut out = vec![[0.0; 2]; 10];
-    let faults = Mixer::new(Arc::new(Files), Rate::HZ_48000).mix(&s.input(), 0, &mut out);
+    let faults = Mixer::new(Arc::new(Files::default()), Rate::HZ_48000).mix(&s.input(), 0, &mut out);
     assert_eq!(faults.into_iter().collect::<Vec<_>>(), [(gone, SoundError::Missing)]);
     assert!(out.iter().all(|x| *x == [1.0; 2]));
 }
@@ -260,6 +260,23 @@ fn before_the_beginning_and_after_the_end_of_a_file_is_silence() {
     let after = start(common::SECONDS as f64 - 100.0 / 48_000.0);
     assert!(after[..100].iter().all(|x| *x == 1.0) && after[100..].iter().all(|x| *x == 0.0));
     assert!(start(1e300).iter().all(|x| *x == 0.0), "far away is not a crash");
+}
+
+#[test]
+fn a_damaged_file_costs_only_its_own_sound() {
+    let mut s = Scene::new(FPS, 250);
+    let broken = s.file("48000 panic");
+    s.layer(s.comp, LayerKind::Audio { media: broken }, span(0, 5));
+    s.sound("48000 one", span(0, 5));
+    for path in ["48000 damaged", "48000 damaged_down"] {
+        let clip = s.sound(path, span(5, 10));
+        s.volume(clip, 12.0);
+    }
+    let mut out = vec![[0.0; 2]; 10 * F as usize];
+    let faults = Mixer::new(Arc::new(Files::default()), Rate::HZ_48000).mix(&s.input(), 0, &mut out);
+    assert_eq!(faults.into_keys().collect::<Vec<_>>(), [broken]);
+    assert!(out[..5 * F as usize].iter().all(|x| *x == [1.0; 2]));
+    assert!(out.iter().flatten().all(|x| x.is_finite()), "it would stay in the sound card for ever");
 }
 
 /// Magnus's machine is far faster than this one; here it must still be many times quicker than playing.

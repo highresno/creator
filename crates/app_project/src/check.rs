@@ -78,10 +78,16 @@ fn same(ok: bool, why: impl FnOnce() -> String) -> Result<(), EditError> {
     if ok { Ok(()) } else { Err(EditError::Broken(why())) }
 }
 
+/// Longer than anybody makes: over a month at 24 frames per second. Keeps a slip of the keyboard from asking for a
+/// waveform or an export without end.
+const MAX_FRAME: i64 = 100_000_000;
+
 fn check_comp(comp: &Comp, ids: &mut Ids) -> Result<(), EditError> {
     let (name, home) = (comp.id.number(), Home::Comp(comp.id));
     same(comp.size.iter().all(|s| (1..=32768).contains(s)), || format!("comp {name} has an impossible size"))?;
     same(comp.range.start < comp.range.end, || format!("comp {name} has no length"))?;
+    let sane = comp.range.start.0 >= -MAX_FRAME && comp.range.end.0 <= MAX_FRAME;
+    same(sane, || format!("comp {name} is longer than a comp can be"))?;
     for track in &comp.tracks {
         ids.take(track.id, home, "track")?;
     }

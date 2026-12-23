@@ -3,8 +3,8 @@
 use crate::feed::{Alarm, Clock, Filler, PIECE, Piece, Place, feed};
 use crate::mixer::{BLOCK, Faults, MixInput, Mixer};
 use crate::output::{Opened, SilentOutput, SoundOutput};
-use crate::rate::Rate;
-use crate::reader::SoundReader;
+use crate::rate::{Rate, Stereo};
+use crate::reader::{SoundError, SoundReader};
 use app_time::Frame;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 const LOOK: Duration = Duration::from_millis(4);
 /// The sound card is kept for a while after a stop, so the next start is quick.
 const KEEP_OPEN: Duration = Duration::from_secs(10);
+/// While there is no sound card, one is looked for this often.
+const TRY_AGAIN: Duration = Duration::from_secs(1);
 
 enum Ask {
     Play { turn: u32, input: MixInput, from: Frame },
@@ -21,11 +23,20 @@ enum Ask {
     Stop,
 }
 
+/// Why something is not heard.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PlayFaults {
+    /// Since playing began.
+    pub files: Faults,
+    /// The sound card, when it can not be used now. The time goes on without sound.
+    pub output: Option<SoundError>,
+}
+
 /// The one that plays. All of it can be called from the window: nothing here waits.
 pub struct Player {
     asks: Sender<Ask>,
     clock: Arc<Clock>,
-    faults: Arc<Mutex<Faults>>,
+    faults: Arc<Mutex<PlayFaults>>,
     playing: Option<Playing>,
 }
 
@@ -39,12 +50,14 @@ struct Playing {
 impl Player {
     pub fn new(reader: Arc<dyn SoundReader>, output: Box<dyn SoundOutput>) -> Self {
         let (asks, inbox) = channel();
-        let (clock, faults) = (Arc::new(Clock::default()), Arc::new(Mutex::new(Faults::new())));
+        let (clock, faults) = (Arc::new(Clock::default()), Arc::new(Mutex::default()));
         let (their_clock, their_faults) = (Arc::clone(&clock), Arc::clone(&faults));
-        // It ends by itself: when the player is gone, so is the sender.
-        std::thread::spawn(move || {
+        // Made in its own thread: a sound card may have to stay in the one that opened it.
+        let run = move || {
             Engine { reader, output, clock: their_clock, faults: their_faults, card: None, going: None }.run(&inbox);
-        });
+        };
+        // It ends by itself: when the player is gone, so is the sender. Without it `play` does nothing.
+        _ = std::thread::Builder::new().name("sound mixer".to_owned()).spawn(run);
         Self { asks, clock, faults, playing: None }
     }
 
@@ -57,8 +70,8 @@ impl Player {
         };
         let from = if comp.range.contains(from) { from } else { comp.range.start };
         let turn = self.clock.next_turn();
-        self.playing = Some(Playing { input: input.clone(), from, last: None });
-        _ = self.asks.send(Ask::Play { turn, input, from });
+        let playing = Playing { input: input.clone(), from, last: None };
+        self.playing = self.asks.send(Ask::Play { turn, input, from }).is_ok().then_some(playing);
     }
 
     /// Something was edited while it plays: a volume, a layer, solo. Heard within 0.2 s, without a gap.
@@ -102,8 +115,7 @@ impl Player {
         Some(playing.last.map_or(playing.from, |place| place.rate.frame_at(place.at, fps)))
     }
 
-    /// Files that could not be heard since playing began.
-    pub fn faults(&self) -> Faults {
+    pub fn faults(&self) -> PlayFaults {
         self.faults.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
@@ -113,7 +125,7 @@ struct Engine {
     reader: Arc<dyn SoundReader>,
     output: Box<dyn SoundOutput>,
     clock: Arc<Clock>,
-    faults: Arc<Mutex<Faults>>,
+    faults: Arc<Mutex<PlayFaults>>,
     card: Option<Card>,
     going: Option<Going>,
 }
@@ -122,8 +134,8 @@ struct Card {
     mixer: Mixer,
     filler: Filler,
     alarm: Alarm,
-    /// Only keeps time, because the real one would not open.
-    instead: bool,
+    /// Only keeps time, because the real one would not open. When that was tried last.
+    instead: Option<Instant>,
     /// Dropped = closed.
     _open: Opened,
 }
@@ -132,6 +144,8 @@ struct Card {
 struct Going {
     turn: u32,
     input: MixInput,
+    /// What it was before an edit, until the new one is heard: the one goes over into the other, so nothing clicks.
+    before: Option<MixInput>,
     from: Frame,
     /// `None` until there is a sound card: only then the rate is known.
     next: Option<Place>,
@@ -142,14 +156,13 @@ impl Engine {
         while let Ok(ask) = self.next_ask(inbox) {
             match ask {
                 Some(Ask::Play { turn, input, from }) => {
-                    self.set_faults(|f| f.clear());
-                    // Perhaps there is a sound card again.
-                    self.card.take_if(|c| c.instead);
-                    self.going = Some(Going { turn, input, from, next: None });
+                    self.set_faults(|f| f.files.clear());
+                    self.going = Some(Going { turn, input, before: None, from, next: None });
                 }
                 Some(Ask::Change(input)) => {
                     if let Some(going) = &mut self.going {
-                        going.input = input;
+                        let old = std::mem::replace(&mut going.input, input);
+                        going.before.get_or_insert(old);
                     }
                 }
                 Some(Ask::Stop) => self.going = None,
@@ -181,50 +194,61 @@ impl Engine {
     }
 
     fn work(&mut self) {
-        if self.card.as_ref().is_some_and(|c| c.alarm.rang()) {
-            self.card = None;
-            let now = Instant::now();
-            self.clock.forget_after(now);
-            // On the next card it goes on where he heard it last.
-            if let Some(going) = self.going.as_mut().filter(|g| g.turn == self.clock.turn()) {
-                going.next = self.clock.place(now);
-            }
-        }
+        self.card.take_if(|c| c.alarm.rang());
         // One from before a newer start or a stop is not worth mixing: that ask is on its way.
-        let Some(going) = self.going.as_mut().filter(|g| g.turn == self.clock.turn()) else { return };
-        if self.card.is_none() {
-            self.card = open(&*self.output, &self.reader, &self.clock);
+        if self.going.as_ref().is_none_or(|g| g.turn != self.clock.turn()) {
+            return;
         }
-        let Some(card) = &mut self.card else { return };
+        self.find_card();
+        let (Some(going), Some(card)) = (&mut self.going, &mut self.card) else { return };
         let pieces = BLOCK / PIECE;
         if card.filler.room() < pieces {
             return;
         }
         let faults = going.mix(card, pieces);
         if !faults.is_empty() {
-            self.set_faults(|f| f.extend(faults));
+            self.set_faults(|f| f.files.extend(faults));
         }
     }
 
-    fn set_faults(&self, change: impl FnOnce(&mut Faults)) {
+    /// Opens a sound card when there is none, or looks for one again.
+    fn find_card(&mut self) {
+        let due = |c: &Card| c.instead.is_some_and(|tried| tried.elapsed() >= TRY_AGAIN);
+        if !self.card.as_ref().is_none_or(due) {
+            return;
+        }
+        let found = self.open(&*self.output, None);
+        let fault = found.as_ref().err().cloned();
+        self.set_faults(|f| f.output = fault);
+        let tried = Some(Instant::now());
+        match (found, &mut self.card) {
+            (Ok(card), _) => self.card = Some(card),
+            (Err(_), Some(silent)) => {
+                silent.instead = tried;
+                return;
+            }
+            // Without a sound card the picture still plays.
+            (Err(_), None) => self.card = self.open(&SilentOutput, tried).ok(),
+        }
+        // On another card it goes on where it was heard last.
+        let now = Instant::now();
+        self.clock.forget_after(now);
+        if let Some(going) = &mut self.going {
+            going.next = self.clock.place(now);
+        }
+    }
+
+    fn open(&self, output: &dyn SoundOutput, instead: Option<Instant>) -> Result<Card, SoundError> {
+        let (mut filler, feed) = feed(Arc::clone(&self.clock));
+        let alarm = feed.alarm();
+        let open = output.open(feed)?;
+        filler.set_rate(open.rate);
+        Ok(Card { mixer: Mixer::new(Arc::clone(&self.reader), open.rate), filler, alarm, instead, _open: open })
+    }
+
+    fn set_faults(&self, change: impl FnOnce(&mut PlayFaults)) {
         change(&mut self.faults.lock().unwrap_or_else(PoisonError::into_inner));
     }
-}
-
-fn open(output: &dyn SoundOutput, reader: &Arc<dyn SoundReader>, clock: &Arc<Clock>) -> Option<Card> {
-    let start = |output: &dyn SoundOutput, instead: bool| {
-        let (filler, feed) = feed(Arc::clone(clock));
-        let alarm = feed.alarm();
-        output.open(feed).map(|open| Card {
-            mixer: Mixer::new(Arc::clone(reader), open.rate),
-            filler,
-            alarm,
-            instead,
-            _open: open,
-        })
-    };
-    // Without a sound card the picture still plays.
-    start(output, false).or_else(|_| start(&SilentOutput, true)).ok()
 }
 
 impl Going {
@@ -248,6 +272,12 @@ impl Going {
         let count = to_grid.min(left).min(pieces * PIECE);
         let sound = sound.get_mut(..count).unwrap_or_default();
         let faults = card.mixer.mix(&self.input, place.at, sound);
+        if let Some(before) = self.before.take() {
+            let mut old = [[0.0; 2]; BLOCK];
+            let old = old.get_mut(..count).unwrap_or_default();
+            _ = card.mixer.mix(&before, place.at, old);
+            go_over(old, sound);
+        }
         for part in sound.chunks(PIECE) {
             let mut piece =
                 Piece { turn: self.turn, at: place.at, run: place.run, length: part.len(), sound: [[0.0; 2]; PIECE] };
@@ -258,6 +288,15 @@ impl Going {
         }
         self.next = Some(place);
         faults
+    }
+}
+
+/// From the old sound evenly into the new one.
+fn go_over(old: &[Stereo], new: &mut [Stereo]) {
+    let step = 1.0 / new.len() as f32;
+    for (i, (new, old)) in new.iter_mut().zip(old).enumerate() {
+        let amount = i as f32 * step;
+        *new = [old[0] + (new[0] - old[0]) * amount, old[1] + (new[1] - old[1]) * amount];
     }
 }
 

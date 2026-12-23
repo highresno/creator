@@ -85,6 +85,17 @@ impl Channels {
     }
 }
 
+/// A library that reads files may panic on a damaged one. That costs the sound of this file, never the whole player.
+fn guarded<T>(ask: impl FnOnce() -> Result<T, SoundError>) -> Result<T, SoundError> {
+    let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask));
+    asked.unwrap_or_else(|_| Err(SoundError::Unreadable("the reader stopped".to_owned())))
+}
+
+/// The one way to ask what a file is like.
+pub(crate) fn sound_facts(reader: &dyn SoundReader, media: &MediaItem) -> Result<SoundFacts, SoundError> {
+    guarded(|| reader.facts(media))
+}
+
 /// Reads as stereo. `from` may be anywhere: before the beginning and after the end there is silence.
 pub(crate) fn read_stereo(
     reader: &dyn SoundReader,
@@ -103,7 +114,7 @@ pub(crate) fn read_stereo(
     }
     let count = facts.channels.count();
     let mut raw = vec![0.0; wanted * count];
-    reader.read(media, first, &mut raw)?;
+    guarded(|| reader.read(media, first, &mut raw))?;
     for (to, moment) in out.iter_mut().skip(before).zip(raw.chunks_exact(count)) {
         *to = facts.channels.to_stereo(moment);
     }

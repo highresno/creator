@@ -322,8 +322,9 @@ impl Project {
         let (mut seen, mut next) = (BTreeSet::new(), vec![kind]);
         while let Some(kind) = next.pop() {
             match kind {
-                LayerKind::Audio { .. } => return true,
-                LayerKind::Video { media } if self.media_item(*media).is_some_and(|m| m.facts.has_sound) => {
+                LayerKind::Video { media } | LayerKind::Audio { media }
+                    if self.media_item(*media).is_some_and(|m| m.facts.has_sound) =>
+                {
                     return true;
                 }
                 LayerKind::Comp { comp } if seen.insert(*comp) => {
@@ -418,6 +419,11 @@ impl Comp {
     /// Out of the result, by its own mute or that of its track: no picture and no sound.
     pub fn is_muted(&self, layer: &Layer) -> bool {
         layer.muted || self.track(layer.track).is_some_and(|t| t.muted)
+    }
+
+    /// Its sound is not turned off in any way. The mix and the waveforms both ask here.
+    pub fn is_sound_on(&self, layer: &Layer) -> bool {
+        !layer.sound_off && !self.is_muted(layer)
     }
 
     /// The frame a comp layer shows of this comp, with its fraction, from the layer's `source_time`: the source begins

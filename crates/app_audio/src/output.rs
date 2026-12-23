@@ -40,9 +40,11 @@ impl SoundOutput for SilentOutput {
             let mut buffer = [[0.0; 2]; 4800];
             let mut done = 0_u64;
             while !stopped.load(Ordering::Relaxed) {
-                let when = start + Duration::from_secs_f64(done as f64 / rate.per_second());
                 let due = (start.elapsed().as_secs_f64() * rate.per_second()) as u64;
-                let count = usize::try_from(due - done).unwrap_or(usize::MAX).min(buffer.len());
+                // After the computer slept: go on from here, do not run after the time that is gone.
+                done = done.max(due.saturating_sub(buffer.len() as u64));
+                let when = start + Duration::from_secs_f64(done as f64 / rate.per_second());
+                let count = usize::try_from(due.saturating_sub(done)).unwrap_or(usize::MAX).min(buffer.len());
                 let now: &mut [Stereo] = buffer.get_mut(..count).unwrap_or_default();
                 feed.fill(now, rate, when);
                 done += count as u64;

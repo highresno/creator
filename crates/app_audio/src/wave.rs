@@ -1,6 +1,7 @@
 //! Sound as a picture: how far it goes up and down, at any zoom.
 
 use crate::rate::{Rate, Stereo};
+use crate::reader::SoundError;
 use app_project::Layer;
 use app_time::Fps;
 
@@ -11,6 +12,9 @@ const COARSER: usize = 4;
 
 /// A column is made of at least so many steps, so it shows next to nothing of its neighbours.
 const SHARP: f64 = 8.0;
+
+/// Longer sounds get no waveform: this one takes 130 MB.
+const MAX_SECONDS: u64 = 24 * 3600;
 
 /// The lowest and the highest the sound goes in a piece of time, both sides together, -1.0 to 1.0.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -52,12 +56,16 @@ fn all(peaks: impl Iterator<Item = Peak>) -> Peak {
 
 impl Wave {
     /// Goes through a sound of `length` sample moments from the start. `read` gives the next piece, or stops it.
-    pub fn build<E>(
+    pub fn build<E: From<SoundError>>(
         rate: Rate,
         length: u64,
         mut read: impl FnMut(i64, &mut [Stereo]) -> Result<(), E>,
     ) -> Result<Self, E> {
-        let mut finest = Vec::with_capacity(usize::try_from(length.div_ceil(FINEST)).unwrap_or(0));
+        // A damaged file may claim any length. Nothing is set aside for it before it has been read.
+        if length > MAX_SECONDS * u64::from(rate.hz()) {
+            return Err(SoundError::Unreadable("longer than a day".to_owned()).into());
+        }
+        let mut finest = Vec::new();
         let mut buffer = vec![[0.0; 2]; crate::BLOCK * 16];
         let mut at = 0;
         while at < length {
@@ -87,7 +95,7 @@ impl Wave {
             level += 1;
         }
         let steps = self.levels.get(level).map_or(&[][..], Vec::as_slice);
-        if !from.is_finite() || !to.is_finite() || to < 0.0 {
+        if !from.is_finite() || !to.is_finite() || to <= 0.0 {
             return Peak::default();
         }
         // A hair of tolerance, so a column that ends where a step begins does not show that step.

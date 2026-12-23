@@ -1,7 +1,7 @@
 //! The sound of a comp. The ONE place sound is put together: playing, export and the waveform of a comp all ask here.
 
 use crate::rate::{Rate, Stereo};
-use crate::reader::{SoundError, SoundReader, read_stereo};
+use crate::reader::{SoundError, SoundReader, read_stereo, sound_facts};
 use crate::resample::Resampler;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Layer, LayerId, LayerKind, MediaId, MediaItem, Moment, Project, Span,
@@ -75,7 +75,10 @@ impl Mixer {
             let mut pass = Pass { mixer: self, eval: &eval, faults: &mut faults };
             pass.add_comp(comp, input.solo.as_ref(), &frames, &mut block);
             let (now, later) = rest.split_at_mut(count);
-            now.iter_mut().zip(block.iter().skip(skip)).for_each(|(to, sample)| *to = *sample);
+            now.iter_mut().zip(block.iter().skip(skip)).for_each(|(to, sample)| {
+                // A damaged file can hold numbers so large that together they are none.
+                *to = sample.map(|s| if s.is_finite() { s } else { 0.0 });
+            });
             (rest, at) = (later, at + count as i64);
         }
         faults
@@ -92,7 +95,7 @@ struct Pass<'a> {
 impl Pass<'_> {
     /// `frames`: the frames of this comp that are heard.
     fn add_comp(&mut self, comp: &Comp, solo: Option<&BTreeSet<LayerId>>, frames: &Points, out: &mut Block) {
-        let wanted = |l: &&Arc<Layer>| solo.is_none_or(|s| s.contains(&l.id)) && !l.sound_off && !comp.is_muted(l);
+        let wanted = |l: &&Arc<Layer>| solo.is_none_or(|s| s.contains(&l.id)) && comp.is_sound_on(l);
         for layer in comp.layers().filter(wanted) {
             if !touches(frames, layer.span) {
                 continue;
@@ -149,7 +152,7 @@ impl Pass<'_> {
     }
 
     fn read_file(&mut self, item: &MediaItem, times: &Points, out: &mut Block) -> Result<(), SoundError> {
-        let facts = self.mixer.reader.facts(item)?;
+        let facts = sound_facts(&*self.mixer.reader, item)?;
         let places = times.map(|t| t * facts.rate.per_second());
         let ends = [places[0], places[POINTS - 1]];
         if ends.iter().all(|p| *p < -1e4) || places.iter().all(|p| *p > facts.length as f64 + 1e4) {

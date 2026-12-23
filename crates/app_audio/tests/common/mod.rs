@@ -7,9 +7,14 @@ use app_project::{
 };
 use app_time::{Fps, Frame};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The rate and what is done are in the path: "48000 count", "44100 tone", "48000 one", "gone".
-pub struct Files;
+#[derive(Default)]
+pub struct Files {
+    /// The disk is not there now.
+    pub away: AtomicBool,
+}
 
 pub const SECONDS: u64 = 36_000;
 
@@ -21,12 +26,18 @@ pub fn content(path: &str, rate: u32, at: u64) -> f32 {
         Some("tone") => ((at as f64 / f64::from(rate) * 440.0 * std::f64::consts::TAU).sin() * 0.5) as f32,
         // One click at the start of every second.
         Some("clicks") => f32::from(u8::from(at.is_multiple_of(u64::from(rate)))),
+        // So large that two of them together are no number any more.
+        Some("damaged") => f32::MAX,
+        Some("damaged_down") => f32::MIN,
         _ => 1.0,
     }
 }
 
 impl SoundReader for Files {
     fn facts(&self, media: &MediaItem) -> Result<SoundFacts, SoundError> {
+        if self.away.load(Ordering::Relaxed) {
+            return Err(SoundError::Missing);
+        }
         let hz = media.path.split(' ').next().and_then(|r| r.parse().ok()).ok_or(SoundError::Missing)?;
         let rate = Rate::new(hz).ok_or(SoundError::Missing)?;
         Ok(SoundFacts { rate, channels: Channels::Mono, length: SECONDS * u64::from(hz) })
@@ -34,6 +45,7 @@ impl SoundReader for Files {
 
     fn read(&self, media: &MediaItem, first: u64, out: &mut [f32]) -> Result<(), SoundError> {
         let facts = self.facts(media)?;
+        assert!(!media.path.ends_with("panic"), "as a library on a damaged file");
         assert!(first + out.len() as u64 <= facts.length, "asked for more than there is");
         for (to, at) in out.iter_mut().zip(first..) {
             *to = content(&media.path, facts.rate.hz(), at);

@@ -21,8 +21,9 @@ struct TestCard {
 impl SoundOutput for TestCard {
     fn open(&self, feed: Feed) -> Result<Opened, SoundError> {
         let hz = self.rates.lock().unwrap().pop().ok_or_else(|| SoundError::NoOutput("none left".into()))?;
+        let rate = Rate::new(hz).ok_or_else(|| SoundError::NoOutput("busy".into()))?;
         self.feeds.lock().unwrap().send(feed).unwrap();
-        Ok(Opened { rate: Rate::new(hz).unwrap(), keep: Box::new(()) })
+        Ok(Opened { rate, keep: Box::new(()) })
     }
 }
 
@@ -48,7 +49,7 @@ impl Bench {
         let (sender, feeds) = channel();
         let rates_left = Mutex::new(rates.iter().rev().copied().collect());
         let card = TestCard { feeds: Mutex::new(sender), rates: rates_left };
-        let player = Player::new(Arc::new(Files), Box::new(card));
+        let player = Player::new(Arc::new(Files::default()), Box::new(card));
         let rate = Rate::new(rates[0]).unwrap();
         Self { scene, clip, player, feeds, feed: None, rate, now: Instant::now() }
     }
@@ -206,12 +207,13 @@ fn an_edit_while_it_plays_is_heard_soon_and_without_a_gap() {
     let changed = sound.iter().position(|s| s[0] < 0.51).unwrap();
     assert!(changed < 12_000, "after {changed} samples");
     assert!(sound.iter().skip(200).all(|s| s[0] > 0.49), "no gap");
+    let jump = sound.windows(2).skip(200).map(|w| (w[0][0] - w[1][0]).abs()).fold(0.0, f32::max);
+    assert!(jump < 0.002, "it clicks: {jump}");
 }
 
-#[test]
-fn when_the_sound_card_goes_away_it_goes_on_with_the_next_one() {
-    let mut b = Bench::new("48000 count", 250, &[48_000, 44_100]);
-    b.play(0);
+/// Plays, takes the card away, and gives the frame that was heard then.
+fn lose_the_card(b: &mut Bench, next: u32) -> i64 {
+    b.play(1000);
     b.until_sound();
     for _ in 0..50 {
         b.tick();
@@ -220,12 +222,52 @@ fn when_the_sound_card_goes_away_it_goes_on_with_the_next_one() {
     std::thread::sleep(b.now.saturating_duration_since(Instant::now()));
     let before = b.frame();
     b.feed.take().unwrap().alarm().ring();
-    (b.rate, b.now) = (Rate::new(44_100).unwrap(), Instant::now());
+    b.rate = Rate::new(next).unwrap();
+    before
+}
+
+#[test]
+fn when_the_sound_card_goes_away_it_goes_on_with_the_next_one() {
+    // On the second one the samples are counted as in the file, so the place is known to the sample.
+    for (first, second) in [(44_100, 48_000), (48_000, 48_000), (96_000, 48_000)] {
+        let mut b = Bench::new("48000 count", 3000, &[first, second]);
+        let before = lose_the_card(&mut b, second);
+        b.now = Instant::now();
+        b.until_sound();
+        let sample = *b.tick().last().unwrap();
+        let heard = count_of(sample) + 1_000_003;
+        // What was heard then is at most 30 ms (the delay) and a little further than what was shown.
+        let from = before * 1920;
+        assert!((from..from + 9600).contains(&heard), "{first}: {heard} after {from}");
+        b.now += DELAY;
+        assert!((before..before + 6).contains(&b.frame()), "{first}: from {before} to {}", b.frame());
+    }
+}
+
+#[test]
+fn a_sound_card_that_would_not_open_is_told_and_tried_again() {
+    let mut b = Bench::new("48000 count", 3000, &[48_000, 0, 48_000]);
+    lose_the_card(&mut b, 48_000);
+    let start = Instant::now();
+    while b.player.faults().output.is_none() {
+        assert!(start.elapsed() < Duration::from_secs(5), "never told");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    b.now = Instant::now();
     b.until_sound();
-    for _ in 0..10 {
+    assert_eq!(b.player.faults().output, None);
+}
+
+#[test]
+fn a_clock_that_trembles_never_takes_the_picture_back() {
+    let mut b = Bench::new("48000 count", 250, &[48_000]);
+    b.play(0);
+    b.until_sound();
+    for _ in 0..30 {
         b.tick();
     }
-    assert!((before..before + 8).contains(&b.frame()), "from {before} to {}", b.frame());
+    let frame = b.frame();
+    assert_eq!(b.player.frame_at(b.now - Duration::from_millis(100)), Some(Frame(frame)));
 }
 
 #[test]
@@ -234,7 +276,7 @@ fn a_file_that_is_gone_is_told_while_the_rest_plays() {
     b.scene.sound("gone", span(0, 250));
     b.play(0);
     b.until_sound();
-    assert_eq!(b.player.faults().into_values().collect::<Vec<_>>(), [SoundError::Missing]);
+    assert_eq!(b.player.faults().files.into_values().collect::<Vec<_>>(), [SoundError::Missing]);
 }
 
 #[test]
@@ -243,7 +285,7 @@ fn without_a_sound_card_the_time_still_goes() {
     scene.sound("48000 one", span(0, 250));
     let none = TestCard { feeds: Mutex::new(channel().0), rates: Mutex::default() };
     for output in [Box::new(SilentOutput) as Box<dyn SoundOutput>, Box::new(none)] {
-        let mut player = Player::new(Arc::new(Files), output);
+        let mut player = Player::new(Arc::new(Files::default()), output);
         let input: MixInput = scene.input();
         player.play(input, Frame(0));
         let start = Instant::now();
