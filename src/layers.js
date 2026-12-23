@@ -46,6 +46,10 @@ function lySolidPaint(L){upload(L,lyCanvas(L.w,L.h,L.solid));L.solidUp=L.solid;L
 // the picture of a new or restored layer of one of these kinds
 function lySource(L){if(L.kind==='Solid')lySolidPaint(L);else upload(L,lyCanvas(1,1,null))}
 function lyName(kind){let n=1;const base=LY_KINDS[kind].name;while(layers.some(o=>o.name===base+' '+n))n++;return base+' '+n}
+// a copy: a name the app gave (Solid 1) takes the lowest free number, a name you wrote stays (Magnus 2026-12-23). Call it before the copy is in layers
+function lyCopyName(L,N){N.name=L.name;if(!LY_KINDS[L.kind]||L.kind==='Text')return; // a text layer is named by its text
+  delete N.name0; // reset gives the copy a number of its own
+  if(!L.nameOwn&&new RegExp('^'+LY_KINDS[L.kind].name+' \\d+$').test(L.name))N.name=lyName(L.kind)}
 // one undo step, with the comp it may have to make first
 function lyNew(kind,init){AppHistory.group('new '+LY_KINDS[kind].name.toLowerCase(),()=>lyMake(kind,init))}
 // room on track tr from a to b: whatever is there and above moves up one track, with the tracks' own settings
@@ -66,12 +70,26 @@ function lyMake(kind,init,o={}){ // init(L): the rest of a new layer (text.js), 
   if(kind==='Solid')L.solid=lySolidLast();
   lySource(L);if(init)init(L);tlSort();selList([L]);pushStruct(before,sb,mods,'new '+LY_KINDS[kind].name.toLowerCase(),tracksBefore);afterLayerEdit()}
 // Solid colour: one row in the Layer block, the one colour picker (Magnus); clicking the solid's thumbnail in the Properties head opens it too
-function lyPickSolid(L,anchor,show){if(!window.CreatePicker)return;const from=L.solid;const paint=hex=>{L.solid=hex;show&&show(hex);lySolidPaint(L);if(sel===L&&typeof drawThumb==='function')drawThumb(L)};
+// Several solids selected: all of them get the colour (Magnus 2026-12-23), a solid on a locked track only when it is the one you picked
+function lyPickSolid(L,anchor,show,closed){if(!window.CreatePicker)return;
+  const was=(selSet.has(L)?[...selSet]:[L]).filter(o=>o.kind==='Solid'&&(o===L||!tlLocked(o))).map(o=>({L:o,from:{solid:o.solid}}));
+  const thumb=o=>{const t=tracks.querySelector(`.tl-bar[data-uid="${o.uid}"] .tl-th`);if(t)tlThumb(t,o);if(sel===o){drawThumb(o);document.querySelector('#props .lysw')?.style.setProperty('--sw',o.solid)}};
+  const set=(o,hex)=>{o.solid=hex;lySolidPaint(o);thumb(o)};
+  let moved=false;const paint=hex=>{if(!moved&&hex.toLowerCase()===L.solid.toLowerCase())return; /* the picker only opened */moved=true;for(const m of was)set(m.L,hex);show&&show(hex)};
   CreatePicker.open({anchor,hex:L.solid,title:'Solid colour',onChange:paint,
-    onClose:ok=>{if(!ok||L.solid===from){paint(from);return}
+    onClose:ok=>{closed&&closed();const mods=was.map(m=>({...m,to:{solid:m.L.solid}})).filter(m=>m.to.solid!==m.from.solid);
+      if(!ok||!moved||!mods.length){for(const m of was)set(m.L,m.from.solid);show&&show(L.solid);return}
       try{localStorage.setItem(LY_SOLID_KEY,L.solid)}catch(e){}
-      pushMulti([{L,from:{solid:from},to:{solid:L.solid}}],'solid colour');panelBuild();if(typeof tlRender==='function')tlRender(true)}})}
+      pushMulti(mods,'solid colour');panelBuild();if(typeof tlRender==='function')tlRender(true)}})}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.thumb');if(!t||!t.closest('#props')||!sel||sel.kind!=='Solid')return;e.stopPropagation();lyPickSolid(sel,t)});
+// double-click a solid's thumbnail in the timeline (Magnus 2026-12-23). The first click picks only that clip, so the selection it had is put back
+var lyTap={uid:null,t:0,sel:[]};
+function lyThumbTap(L,was){const now=performance.now(),two=L&&L.kind==='Solid'&&lyTap.uid===L.uid&&now-lyTap.t<400,list=two&&lyTap.sel.includes(L)?lyTap.sel.filter(o=>layers.includes(o)):[];
+  lyTap={uid:two||!L?null:L.uid,t:now,sel:was};if(!two)return false;
+  if(list.length>1){selList(list);sel=L;tlRender(true)}
+  const th=tracks.querySelector(`.tl-bar[data-uid="${L.uid}"] .tl-th`);if(!th)return false;
+  const r=th.getBoundingClientRect(),a=el('div','tl-pickat');a.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;document.body.append(a); // the clip is drawn again while the picker is open
+  lyPickSolid(L,a,null,()=>a.remove());return true}
 
 function lySolidRow(L){const row=el('div','prow lysolid'),lab=el('span','plabel');lab.innerHTML='<span class="dot" aria-hidden="true"></span><span>Colour</span>';
   const b=el('button','lysw');b.setAttribute('aria-label','Solid colour');b.dataset.tip='Colour';b.style.setProperty('--sw',L.solid);
