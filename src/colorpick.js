@@ -150,7 +150,7 @@ const Lib = {
   rename(sid, name) { const x = Lib.folder().items.find(x => x.id === sid); if (x && name.trim()) { x.name = name.trim(); Lib.save(); } },
   replace(sid, c) { const x = Lib.folder().items.find(x => x.id === sid); if (x && c) { x.c = { ...c }; Lib.save(); } },
   move(sid, toId) { const f = Lib.folder(), t = Lib.folder(toId), i = f.items.findIndex(x => x.id === sid); if (i < 0 || f === t) return; t.items.push(...f.items.splice(i, 1)); Lib.save(); },
-  reorder(from, to) { const it = Lib.folder().items; const [x] = it.splice(from, 1); it.splice(to > from ? to - 1 : to, 0, x); Lib.save(); },
+  sort(order) { const f = Lib.folder(); f.items = sortApply(f.items, x => x.id, order); Lib.save(); },
   newFolder(name) { const f = { id: uid(), name: name.trim() || 'New folder', items: [] }; S_LIB.folders.push(f); S_LIB.open = f.id; Lib.save(); },
   renameFolder(name) { if (name.trim()) { Lib.folder().name = name.trim(); Lib.save(); } },
   deleteFolder() { if (S_LIB.folders.length < 2) return; S_LIB.folders = S_LIB.folders.filter(f => f.id !== S_LIB.open); S_LIB.open = S_LIB.folders[0].id; Lib.save(); },
@@ -406,27 +406,18 @@ const Picker = (() => {
 
   /* ---- swatch grids ---- */
   function swatchTile(item, i, inLib) {
-    const ch = ColorChip(() => item.c, { onClick: () => { if (dragged) return; setFrom(item.c); } , label: () => item.name || C.hex(item.c, true) });
+    const ch = ColorChip(() => item.c, { onClick: () => setFrom(item.c), label: () => item.name || C.hex(item.c, true) });
     const el = ch.el; el.dataset.i = i; el.classList.toggle('cur', C.same(item.c, S.colors[st.key]));
     if (!inLib) return el;
     el.dataset.swatch = item.id;
     el.addEventListener('contextmenu', e => { e.preventDefault(); swatchMenu(el, item); });
     el.addEventListener('keydown', e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); Lib.remove(item.id); } if (e.key === 'F2') { e.preventDefault(); swatchMenu(el, item, true); } });
-    el.addEventListener('pointerdown', e => startDrag(e, el, i));
+    el.addEventListener('pointerdown', e => startDrag(e, item));
     return el;
   }
-  let dragged = false;
-  function startDrag(e, el, from) {
-    if (e.button !== 0) return; const x0 = e.clientX, y0 = e.clientY; let on = false, over = null; dragged = false;
-    const mv = ev => {
-      if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 4) { on = true; dragged = true; el.classList.add('dragging'); }
-      if (!on) return; const t = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.lib .c-swatch, .lib .add');
-      if (over) over.classList.remove('drop'); over = t && t !== el ? t : null; if (over) over.classList.add('drop');
-    };
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
-      if (on) { el.classList.remove('dragging'); if (over) { over.classList.remove('drop'); const to = over.classList.contains('add') ? Lib.folder().items.length : +over.dataset.i; Lib.reorder(from, to); } setTimeout(() => dragged = false, 0); } };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  }
+  // drag a swatch = sort the folder (reorder.js); a click still picks it
+  const startDrag = (e, item) => sortDrag(e, { key: item.id, axis: 'xy', box: () => pop.querySelector('.lib'),
+    items: () => [...pop.querySelectorAll('.lib .c-swatch')].map(x => ({ key: x.dataset.swatch, els: [x] })), drop: order => Lib.sort(order) });
   function paintSwatches() {
     const rec = $('.recent'); rec.innerHTML = '';
     S.recent.slice(0, 24).forEach((c, i) => rec.append(swatchTile({ c }, i, false)));

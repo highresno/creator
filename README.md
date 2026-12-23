@@ -197,7 +197,8 @@ Test: `tests/wtlsearch.js`.
 - Right-click or Esc puts everything back; other keys do nothing during the drag. One drag = one undo step. Lists scroll near their edges. Picked rows travel together (`moved`).
 - A fixed row is simply not in `items()`: it can't be dragged and nothing lands above it (Layer, Transform, Text).
 - `sortApply(list, keyOf, order)` puts the new order back; `out` = a second drop place (an input dropped on the node canvas).
-- Used by: effects in Properties, effect rows and tracks in the timeline, Nodes inputs. Speed = token `--sort-ms`. Test: `tests/wsort.js`.
+- `axis:'x'` = sideways, `axis:'xy'` = a grid of equal tiles that wraps (one tile at a time).
+- Used by: effects in Properties, effect rows and tracks in the timeline, Nodes inputs, outputs and sections, comp and layout tabs, swatches in the colour picker, columns in Media (its shadow root gets `reorder.css` from `patch_media.py`). Speed = token `--sort-ms`. Tests: `tests/wsort.js`, `tests/wsortgrid.js`.
 
 ## Effects (rule for every agent)
 
@@ -342,7 +343,7 @@ All of it sits on the node, is drawn by the shell and never changes the result (
 ## Layer types, parenting, drivers (src/layers.js)
 
 - Adjustment / Empty / Solid: `L.kind`, made by `lyNew(kind)` (commands `layer.new_*`, right-click on empty timeline). `L.srcRef={ly:…}` restores them.
-- Solid colour: `lyPickSolid(L, anchor)` is the one way to change it (Colour row and thumbnail in Properties, double-click on the thumbnail in the timeline). Every selected solid gets the colour, one undo step. Test: `tests/wsolidthumb.js`.
+- Solid and fill colour: `lyPickSolid(L, anchor)` is the one way in from a thumbnail (Properties, double-click in the timeline) and from Solid's Colour row. `lyInk(L)` says which colour a layer has: a Solid its own, a Vector layer the picked shapes' fill, else the top fill and every shape that shares it (a layer of lines only: the line's colour), null for the rest. Every selected Solid and Vector layer gets it, one undo step. Tests: `tests/wsolidthumb.js`, `tests/wvectorthumb.js`.
 - Copies: `lyCopyName(L, N)`. A default name (`Solid 1`) takes the lowest free number, a name the user wrote stays. A split keeps the name on both halves.
 - Parenting: `L.parent` = uid. The layer shader gets the parent chain's matrix (`pm0`, `pm1`); `localToWorld` / `unrotate` go through `lyPM`.
 - Copy drivers: `L.drv={key:{u,k}}`, 1:1 on the displayed value, same comp. `drvWire` / `drvMark` on every number field (Properties + timeline value fields).

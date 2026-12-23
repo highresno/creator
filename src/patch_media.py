@@ -16,6 +16,8 @@ _js=_s[_s.rindex('<script>')+8:_s.rindex('</script>')]
 _css=rep(_css,'html,body{height:100%;overflow:hidden}\n','')
 _css=_css.replace('#mb.','#mb:is(*).')  # placeholder, fixed below
 _css=_css.replace('#mb:is(*).',':is(#mb,#mbh).')
+# the look of sorting (the column headers): rules that must reach into the shadow root, before Media's own
+_css=open(os.path.join(HERE,'reorder.css'),encoding='utf-8').read()+_css
 _css+="""
 /* as an editor in a Create area: the area draws the frame */
 #mb{inset:0;border:0;border-radius:0}

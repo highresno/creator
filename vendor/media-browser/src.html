@@ -137,10 +137,8 @@ mark{background:none;color:var(--accent);font-weight:600}
 .lh>div{display:flex;align-items:center;gap:2px;white-space:nowrap;cursor:pointer;overflow:hidden}
 .lh>div:hover{color:var(--text)}
 .lh>div.on{color:var(--text)}
-.lh>div.drag{opacity:.4}
-.lh>div.ins-l{box-shadow:none;border-left:var(--focus-w) solid var(--accent)}
-.lh>div.ins-r{border-right:var(--focus-w) solid var(--accent)}
 .lh>div[data-col]{cursor:grab}
+.lh.sr-host{position:sticky} /* reorder.css makes a list relative */
 .lh .i{width:12px;height:12px}
 .lh .num{justify-content:flex-end}
 .lr{--rt:color-mix(in srgb,var(--rtc,var(--mb-type-default)) var(--mb-row-tint),transparent);background:var(--rt,transparent);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-sm);cursor:pointer;color:var(--text-muted)}
@@ -758,7 +756,7 @@ $('side').addEventListener('drop',e=>{const r=dropTarget(e);if(!r)return;e.preve
 const C=$('content');
 C.addEventListener('click',e=>{
   const g=e.target.closest('[data-g]');if(g){const id=g.dataset.g;S.shut=S.shut.includes(id)?S.shut.filter(x=>x!==id):[...S.shut,id];save();renderContent();return}
-  const s=e.target.closest('[data-sort]');if(s&&colDragged){colDragged=false;return}
+  const s=e.target.closest('[data-sort]');
   if(s&&s.dataset.sort==='name'&&(e.ctrlKey||e.metaKey)){S.origNames=!S.origNames;save();render();return}
   if(s){S.sortOrig=S.origNames;const k=s.dataset.sort;if(S.sort===k)S.dir*=-1;else{S.sort=k;S.dir=k==='imported'||k==='used'?-1:1}save();renderContent();return}
   const t=e.target.closest('[data-id]');if(t){pick(t.dataset.id,e);return}
@@ -767,7 +765,6 @@ C.addEventListener('click',e=>{
 C.addEventListener('dragstart',e=>{const t=e.target.closest('[data-id]');if(!t)return;if(!sel.has(t.dataset.id)){sel=new Set([t.dataset.id]);anchor=t.dataset.id;renderSelection()}
   e.dataTransfer.setData('text/x-create-media',[...sel].join(','));e.dataTransfer.effectAllowed='move'});
 C.addEventListener('dragend',()=>$('side').querySelectorAll('.drop').forEach(x=>x.classList.remove('drop')));
-/* drag a column header sideways to move the column */
 /* RULE (Magnus 2026-12-20, all panels): a right press DURING an operation cancels it and restores what it changed; no context menu then.
    Pointer events report a chorded right press as pointermove with buttons&2, mouse events as mousedown button 2: catch both. */
 let op=null,eatMenu=false;
@@ -777,20 +774,10 @@ function opCancel(){if(!op)return;const o=op;op=null;o.end&&o.end();o.cancel();e
 addEventListener('mousedown',e=>{if(op&&e.button===2){e.preventDefault();e.stopPropagation();opCancel()}},true);
 addEventListener('pointermove',e=>{if(op&&(e.buttons&2))opCancel()},true);
 addEventListener('contextmenu',e=>{if(op||eatMenu){e.preventDefault();e.stopPropagation();if(op)opCancel();eatMenu=false}},true);
-let colDragged=false;
-C.addEventListener('pointerdown',e=>{
-  const h=e.target.closest('.lh>[data-col]');if(!h||e.button!==0)return;const key=h.dataset.col,x0=e.clientX;let on=false,target=null,side=null;
-  const clear=()=>C.querySelectorAll('.lh>div').forEach(d=>d.classList.remove('ins-l','ins-r','drag'));
-  const mv=ev=>{if(!on&&Math.abs(ev.clientX-x0)<5)return;on=true;clear();h.classList.add('drag');
-    const cells=[...C.querySelectorAll('.lh>[data-col]')];target=null;
-    for(const d of cells){const r=d.getBoundingClientRect();if(ev.clientX<r.left+r.width/2){target=d.dataset.col;side='l';d.classList.add('ins-l');break}}
-    if(!target){const d=cells[cells.length-1];target=d.dataset.col;side='r';d.classList.add('ins-r')}};
-  const end=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);clear()};
-  opStart(()=>{colDragged=true;setTimeout(()=>colDragged=false,0)},end); // cancel: nothing moved yet, only the preview is cleared
-  const up=()=>{opEnd();if(!on)return;colDragged=true;setTimeout(()=>colDragged=false,0);
-    const c=cols().filter(k=>k!==key);let at=c.indexOf(target);if(target===key){return}at=side==='l'?at:at+1;c.splice(at<0?c.length:at,0,key);S.cols=c;save();renderContent()};
-  addEventListener('pointermove',mv);addEventListener('pointerup',up);
-});
+/* the app's one way to sort (src/reorder.js), sideways. Name can move too */
+C.addEventListener('pointerdown',e=>{const h=e.target.closest('.lh>[data-col]');if(!h||!window.sortDrag)return;
+  sortDrag(e,{key:h.dataset.col,axis:'x',items:()=>[...C.querySelectorAll('.lh>[data-col]')].map(d=>({key:d.dataset.col,els:[d]})),
+    drop:order=>{S.cols=order;save();renderContent()}})});
 /* source file: relink (missing or moved file), replace (other file, keeps place/uses), reload (read the file again) */
 function srcItems(its,one){
   const files=its.filter(i=>i.type!=='comp');if(!files.length)return [];

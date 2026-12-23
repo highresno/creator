@@ -48,7 +48,7 @@ function editor(saved, graphs = []) {
   run(section('const LABELS={','const baseOf='));
   run(section('function sourceTime(', 'function copyVideo('));
   run(section('function layerClone(', 'function layersSplit('));
-  run(section('const PROJ_KEY=', '// a picture dropped'));
+  run(section('const PROJ_KEY=', 'MediaFiles.toast='));
   run(section('function newProject()', "COMMANDS.push({id:'file.new_project'"));
   run(section('const pendingReplacements=', "tracks.addEventListener('dragover'"));
   run(section('var fxRevisions=', 'var NG_HOST='));
