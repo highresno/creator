@@ -3,8 +3,8 @@
 #![cfg(test)]
 
 use app_project::{
-    Address, AnyId, CompId, CopyTo, Driver, Edit, EditError, Eval, Family, Key, KeyId, LayerId, LayerKind, Moment,
-    Name, Place, Prop, Span, Store, Thing, TrackId, Value,
+    Address, AnyId, CompId, CopyTo, Driver, Edit, EditError, Eval, Family, Key, KeyId, LayerId, LayerKind, MediaFacts,
+    MediaKind, Moment, Name, Place, Prop, Span, Store, Thing, TrackId, Value,
 };
 use app_time::{Fps, Frame};
 use std::sync::Arc;
@@ -429,4 +429,40 @@ fn a_new_name_takes_the_lowest_free_number() {
     let numbered = |number| Name::Numbered { kind: "solid".into(), number };
     let taken = [numbered(1), numbered(3), Name::own("Solid 2"), Name::Numbered { kind: "empty".into(), number: 2 }];
     assert_eq!(Name::next("solid", taken.iter()), numbered(2));
+}
+
+#[test]
+fn what_can_be_heard_is_the_same_question_everywhere() {
+    let mut s = scene(1);
+    let (outer, track, solid) = (s.comp, s.track, s.layers[0]);
+    let facts = |has_sound| MediaFacts {
+        kind: MediaKind::Video,
+        size: [64, 64],
+        fps: Some(Fps::FPS_25),
+        seconds: 1.0,
+        has_sound,
+    };
+    let (silent, loud, comp) = s
+        .edit(|e| {
+            let (silent, loud) = (e.add_media("a", "a", facts(false)), e.add_media("b", "b", facts(true)));
+            Ok((silent, loud, e.add_comp(Name::own("Inner"), [64, 64], Fps::new(50, 1).unwrap(), Frame(100))))
+        })
+        .unwrap();
+    let hears = |s: &Scene, kind: LayerKind| s.store.project().has_sound(&kind);
+    assert!(!hears(&s, LayerKind::Video { media: silent }) && hears(&s, LayerKind::Video { media: loud }));
+    assert!(!hears(&s, LayerKind::Comp { comp }), "nothing in it yet");
+    s.edit(|e| {
+        let inside = e.comp(comp)?.tracks[0].id;
+        e.add_layer(comp, inside, span(0, 50), LayerKind::Video { media: loud }, Name::own("Clip"))?;
+        e.comp(comp)?.range = span(10, 60);
+        e.track(track).map(|t| t.muted = true)
+    })
+    .unwrap();
+    assert!(hears(&s, LayerKind::Comp { comp }));
+
+    let project = s.store.project();
+    let (home, inner) = (project.comp(outer).unwrap(), project.comp(comp).unwrap());
+    assert!(home.is_muted(home.layer(solid).unwrap()), "muted by its track");
+    assert_eq!(inner.frame_inside(0.5), 35.0, "it begins where its range begins");
+    assert!(inner.range.holds(10.0) && inner.range.holds(59.99) && !inner.range.holds(60.0) && !inner.range.holds(9.9));
 }

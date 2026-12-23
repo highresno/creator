@@ -7,7 +7,7 @@ use crate::{
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 /// Everything that is saved. Cheap to copy: the parts are shared until one of them changes, so undo, the engine and a
@@ -316,6 +316,25 @@ impl Project {
         crate::Eval::new(self).on_frame(address, frame)
     }
 
+    /// Is there anything to hear in a layer of this kind? A comp has sound when something in it has. Says nothing about
+    /// mute and volume.
+    pub fn has_sound(&self, kind: &LayerKind) -> bool {
+        let (mut seen, mut next) = (BTreeSet::new(), vec![kind]);
+        while let Some(kind) = next.pop() {
+            match kind {
+                LayerKind::Audio { .. } => return true,
+                LayerKind::Video { media } if self.media_item(*media).is_some_and(|m| m.facts.has_sound) => {
+                    return true;
+                }
+                LayerKind::Comp { comp } if seen.insert(*comp) => {
+                    next.extend(self.comp(*comp).into_iter().flat_map(|c| c.layers()).map(|l| &l.kind));
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
     /// The size of the layer's own picture, before scale.
     pub fn layer_size(&self, comp: &Comp, layer: &Layer) -> [f64; 2] {
         let whole = |[w, h]: [u32; 2]| [f64::from(w), f64::from(h)];
@@ -394,6 +413,17 @@ impl Comp {
     /// A layer on a locked track is never changed.
     pub fn is_locked(&self, layer: &Layer) -> bool {
         self.track(layer.track).is_some_and(|t| t.locked)
+    }
+
+    /// Out of the result, by its own mute or that of its track: no picture and no sound.
+    pub fn is_muted(&self, layer: &Layer) -> bool {
+        layer.muted || self.track(layer.track).is_some_and(|t| t.muted)
+    }
+
+    /// The frame a comp layer shows of this comp, with its fraction, from the layer's `source_time`: the source begins
+    /// where the range begins. Outside the range (`Span::holds`) there is no picture and no sound.
+    pub fn frame_inside(&self, source_time: f64) -> f64 {
+        self.range.start.0 as f64 + source_time * self.fps.per_second()
     }
 
     /// Is there room on the track for this time? `ignore` = the layer being moved.

@@ -15,6 +15,11 @@ impl Span {
     pub fn contains(self, frame: Frame) -> bool {
         self.start <= frame && frame < self.end
     }
+    /// The same between two frames, for sound and for comps in other rates. A frame that is a hair away has begun, as
+    /// in `Fps::frame_at`.
+    pub fn holds(self, frame: f64) -> bool {
+        self.start.0 as f64 <= frame + 1e-6 && frame + 1e-6 < self.end.0 as f64
+    }
     pub fn moved(self, by: Frame) -> Self {
         Self { start: self.start + by, end: self.end + by }
     }
