@@ -46,7 +46,7 @@ ngCmd('nodes.add_transform','Add Transform node',[...NG_ALIASES.transform,'node'
 var ngMoved=(g,n)=>{const by=x=>x.type==='transform'&&!kmNgBypass(g,x);return [...ngUp(g,n)].some(by)||g.nodes.some(x=>x.type==='repeat_out')&&ngZonesOf(g).some(z=>z.body.has(n.id)&&g.nodes.some(x=>z.body.has(x.id)&&by(x)))}; // in a Repeat: also one later in the round
 // What a Transform moves off the comp can not be seen, so it does not grow the buffer (unless layers outside the comp are
 // shown, or another Transform may bring it back: then at most by the size of the layer).
-function ngSeenPast(L){if(S.outside)return [L.w,L.h];
+function ngSeenPast(L){if(S.outside||c3On(L))return [L.w,L.h]; // a 3D layer: a camera may show it anywhere
   const M=lyInv(ngWorldM(L)),q=[[0,0],[comp.w,0],[0,comp.h],[comp.w,comp.h]].map(p=>lyApply(M,...p)),step=v=>Math.max(0,Math.ceil(v/64)*64);
   return [0,1].map(i=>{const v=q.map(p=>p[i]),s=i?L.h:L.w;return step(Math.max(-Math.min(...v),Math.max(...v)-s))})}
 FX_GROW.effect_nodes=(v,e,had=[0,0])=>ngGrow(ngExpanded(ngOf(e),true),e,had);
