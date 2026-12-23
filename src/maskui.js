@@ -29,6 +29,20 @@ function mskMove(ts,fields,shift){const uids=new Set(ts.flatMap(L=>(L.effects||[
   fields.masks=used.map(M=>{const N=structuredClone(M);if(N.parent&&!ts.some(L=>L.uid===N.parent)){lySetParent(N,null);N.parent=null}if(shift&&N.keys)for(const g in N.keys)for(const k of N.keys[g])k.f-=shift;return N});
   const left=new Set(layers.filter(L=>!ts.includes(L)).flatMap(L=>(L.effects||[]).map(e=>e.values.mask)));comp.masks=mskAll().filter(M=>!uids.has(M.uid)||left.has(M.uid))}
 
+// ---------- painting in a mask (brushtool.js) ----------
+// Brush = more is seen, Eraser = less. A stroke goes into the picked brush source, else the last source if that is a brush, else a new one
+function mskPaintAt(){const L=sel;if(!L||L===comp||!layers.includes(L)||!L.effects)return null;const M=mskActive(),e=L.effects.find(x=>x.uid===P.selected),empty=!M&&e&&e.effect==='mask';if(!M&&!empty)return null;
+  if(tlLocked(L))return {no:'Track is locked'};if(!inTime(L))return {no:T>=L.in&&T<L.out?'Layer is hidden':'Playhead is outside the layer'};
+  if(pdErase()&&(empty||!mskLive(M).length))return {no:'Nothing to erase in this mask'};if(empty)return {empty:L};
+  const br=x=>x&&x.enabled&&x.values.sh_form==='brush',es=vcShapes(M),src=es.findLast(x=>vcPicked(M).includes(x.uid)&&br(x))||(br(es[es.length-1])?es[es.length-1]:null);return {M,src}}
+// how comp px become the source's px. A new source has its middle where the first stroke starts
+function mskPaintIn({M,src},p){if(!src){const a=lyApply(lyInv(vcW(M)),p.x,p.y);src=vcMakeShape(M,'brush',{sh_x:round1(a[0]),sh_y:round1(a[1])})}
+  const m=vcSM(M,src),I=lyInv(m);return {src,k:1/(Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]))||1),at:(x,y)=>lyApply(I,x,y),erase:pdErase()!==(src.values.sh_combine==='subtract')}}
+const mskStroke=s=>{s.pts=Float32Array.from(s.pts);s.color='#FFFFFF';return Strokes.add(s).id}; // tokens-ok: a mask is white
+function mskPaintDone(M,src,s){const id=mskStroke(s),fresh=!M.effects.includes(src);vcEdit(M,pdErase()?'erase in mask':'paint mask',()=>{if(fresh)M.effects=[...M.effects,src];src.values.sh_ids=[...src.values.sh_ids,id]});if(fresh)vcPick(M,[src.uid])}
+function mskPaintNew(L,s){const I=lyInv(ngWorldM(L)),o=lyApply(I,s.pts[0],s.pts[1]).map(round1);for(let i=0;i<s.pts.length;i+=3){const q=lyApply(I,s.pts[i],s.pts[i+1]);s.pts[i]=q[0]-o[0];s.pts[i+1]=q[1]-o[1]}s.size/=mskScale(L);mskDraw(L,'brush',{sh_x:o[0],sh_y:o[1],sh_ids:[mskStroke(s)]},'paint mask')}
+const mskPaintIds=()=>COMPS.flatMap(c=>(ncFields(c).masks||[]).flatMap(M=>M.effects.flatMap(e=>e.values.sh_ids||[])));
+
 // ---------- the Mask field ----------
 function mskMenu(x,y,w,cur,pick,o={}){ngSearchMenu(x,y,w,'Search masks',()=>[...(o.none===false?[]:[{label:'None',cur:!cur,act:()=>pick(null)}]),
   ...mskAll().map(M=>({label:M.name,cur:M.uid===cur,count:mskUsers(M).length||undefined,act:()=>pick(M.uid)})),...(o.make?[{label:'New mask',act:o.make}]:[])])}
@@ -92,6 +106,7 @@ function mskLink(){const L=sel,[x,y]=lastPtr;mskMenu(x-110,y,220,null,uid=>{cons
 {const panels=['viewer','timeline','properties'];COMMANDS.push(
   {id:'mask.new',name:'New mask',aliases:['mask','matte','cut','roto','add'],panels,run:()=>{const L=sel,b=boxOf(L);mskDraw(L,'rect',{sh_x:round1((b[0]+b[2])/2),sh_y:round1((b[1]+b[3])/2),sh_w:round1(b[2]-b[0]),sh_h:round1(b[3]-b[1])})}},
   {id:'mask.gradient',name:'Gradient mask',aliases:['mask','gradient','fade','ramp','soft'],panels,run:()=>mskSource('gradient','gradient mask')},
+  {id:'mask.brush',name:'Brush mask',aliases:['mask','paint','brush','roto','draw','erase'],panels,run:()=>{const e=sel.effects.find(x=>x.uid===P.selected);if(!mskActive()&&!(e&&e.effect==='mask'))mskDraw(sel,null,null,'brush mask');ViewTools.set('brush')}},
   {id:'mask.layer',name:'Mask from layer',aliases:['mask','matte','track matte','luma','alpha','brightness','layer'],panels,run:()=>mskSource('layer','mask from layer')},
   {id:'mask.link',name:'Link existing mask',aliases:['mask','link','share','reuse','same'],panels,run:mskLink},
   {id:'mask.follow',name:'Mask follows the layer',aliases:['mask','parent','unlink','attach','stick','free'],panels,checked:()=>{const M=mskActive();return !!M&&M.parent===sel.uid},run:()=>{const M=mskActive();if(M)mskParent(M,M.parent===sel.uid?null:sel.uid)}},

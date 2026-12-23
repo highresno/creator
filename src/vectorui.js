@@ -2,7 +2,7 @@
 // Works on a host H (a Vector layer or a mask), never on `sel`. Several picked shapes are changed together (Magnus 2026-12-22):
 // Position and Rotation by the same amount, every other value to the same value.
 const VC_MODS={trim:'Trim path',repeat:'Repeater',offset:'Offset path'},VC_BYSTEP=new Set(['sh_x','sh_y','sh_rot']);
-const vcIcon=e=>cmdIcon({path:'tool.pen',gradient:'mask.gradient',layer:'mask.layer'}[e.values.sh_form]||'tool.'+e.values.sh_form);
+const vcIcon=e=>cmdIcon({path:'tool.pen',gradient:'mask.gradient',brush:'paint.brush',layer:'mask.layer'}[e.values.sh_form]||'tool.'+e.values.sh_form);
 var fxIcon=e=>e.effect==='vshape'?vcIcon(e):cmdIcon('effect.'+e.effect);
 // one undo step on a host; the timeline and the panel follow
 function vcEdit(H,label,fn){if(!H)return;const from=stateOf(H);fn();pushUndo(H,from,stateOf(H),label);panelBuild();dirty=true;tlRender(true)}
@@ -27,7 +27,7 @@ function vcBody(H,e,box){const ps=()=>vcParams(e),all=EFFECTS.vshape.params,P2=i
     const link=ids[0]==='sh_sx'?['sh_link','width and height',vcLinkOf(H,e)]:undefined;
     box.append(makeRow(label,'',cs,{...(kgs[0]?{kgs}:{}),link}))},gap=()=>box.append(el('div','rowgap'));
   const one=(...ids)=>ids.forEach(i=>row(lbl('param.'+i),i));
-  one('sh_form','sh_layer','sh_use','sh_gtype');row('Size','sh_w','sh_h');one('sh_sides','sh_inner','sh_round');if(!H.mask)one('sh_combine'); // in a mask the mode stands in its list (maskui.js)
+  one('sh_form','sh_layer','sh_use','sh_gtype');if(v.sh_form==='brush'){row('Start','sh_t0');row('End','sh_t1')}row('Size','sh_w','sh_h');one('sh_sides','sh_inner','sh_round');if(!H.mask)one('sh_combine'); // in a mask the mode stands in its list (maskui.js)
   if(H.mask)mskPointRow(H,e,box);
   if(!H.mask&&vcTone(v)){gap();one('sh_fill','sh_color','sh_ramp','sh_fill_op');gap();one('sh_stroke','sh_scolor','sh_sramp','sh_width','sh_pos','sh_join','sh_cap');row('Dash and gap','sh_dash','sh_gap');one('sh_doff');
   }
@@ -41,7 +41,7 @@ function vcBody(H,e,box){const ps=()=>vcParams(e),all=EFFECTS.vshape.params,P2=i
 const vcLinkOf=(H,e)=>({ng:true,get sh_link(){return e.values.sh_link},set sh_link(x){vcEdit(H,(x?'link':'unlink')+' width and height',()=>{e.values.sh_link=x})}});
 
 // ---------- things done to picked shapes ----------
-function vcMod(m,H=vcHost(),uids=vcPicked(H),to){if(!uids.length)return;const es=vcShapes(H).filter(e=>uids.includes(e.uid));to??=!es.every(e=>vcHas(e.values,m));
+function vcMod(m,H=vcHost(),uids=vcPicked(H),to){if(!uids.length)return;const es=vcShapes(H).filter(e=>uids.includes(e.uid)&&!vcSrc(e.values));to??=!es.every(e=>vcHas(e.values,m));
   vcEdit(H,(to?'add ':'remove ')+VC_MODS[m].toLowerCase(),()=>{for(const e of es){const v=e.values;v.sh_mods=to?[...new Set([...v.sh_mods,m])]:v.sh_mods.filter(x=>x!==m);
     if(to&&m==='repeat'&&v.sh_rx===100&&v.sh_ry===0){const b=vpBox(vcPts([vcOutline(v)],1));if(b)v.sh_rx=round1((b[2]-b[0])*1.2)||100} // the copies start beside each other
     if(!to){const ps={trim:['sh_t0','sh_t1','sh_toff'],repeat:['sh_n','sh_rx','sh_ry','sh_rrot','sh_rs','sh_rop'],offset:['sh_off']}[m];for(const p of ps){if(H.keys)delete H.keys['fx.'+e.uid+'.'+p];if(H.exp&&H.exp['fx.'+e.uid+'.'+p])exPut(H,'fx.'+e.uid+'.'+p,null)}if(H.keys&&!Object.keys(H.keys).length)H.keys=null}}});

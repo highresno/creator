@@ -20,7 +20,7 @@ const pdIds=(L,id)=>id&&pdOf(L).values.drawings[id]||[];
 function pdBody(e,box){for(const id of ['start','end'])box.append(paramRow(e,EFFECTS.paint.params.find(p=>p.id===id)))}
 const pdEach=fn=>{for(const c of COMPS)for(const L of c===COMPS[compCur]?layers:c.data.layers)if(pdIs(L))fn(L)};
 // strokes of a project that was just opened (projRestore): fetched once for all layers, then the ones nobody uses are cleared away
-let pdWant=0;function pdFetch(){clearTimeout(pdWant);pdWant=setTimeout(()=>{const ids=[];pdEach(L=>{for(const a of Object.values(pdOf(L).values.drawings))ids.push(...a)});Strokes.load(ids).then(()=>Strokes.tidy(new Set(ids)))},0)}
+let pdWant=0;function pdFetch(){clearTimeout(pdWant);pdWant=setTimeout(()=>{const ids=mskPaintIds();pdEach(L=>{for(const a of Object.values(pdOf(L).values.drawings))ids.push(...a)});Strokes.load(ids).then(()=>Strokes.tidy(new Set(ids)))},0)}
 
 // ---------- the picture: drawn at the size it has on screen, in steps of two, with room for paint outside the layer ----------
 const PD_MAX=Math.min(4096,TX_MAX),pdState=new WeakMap();
@@ -76,7 +76,7 @@ const pdOver=[{pic:Strokes.pic()},{pic:Strokes.pic()},{pic:Strokes.pic()}];
 function pdLayOver(st,m,w,h,ids,c,ox,oy,op,o){const p=pdDraw(st,w,h,ids,c.zoom*Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3])),o),z=c.zoom;
   oc.save();oc.setTransform(z,0,0,z,ox,oy);oc.beginPath();oc.rect(0,0,comp.w,comp.h);oc.clip();oc.transform(...m);oc.scale(1/p.k,1/p.k);oc.globalAlpha=op;oc.drawImage(p.run(),-p.gx*p.k,-p.gy*p.k);oc.restore()}
 function pdOverlay(c,ox,oy){
-  if(pdLive&&!pdLive.L)pdLayOver(pdOver[2],LY_I,comp.w,comp.h,[],c,ox,oy,1,{live:pdLive}); // the first stroke: its layer is made when you let go
+  if(pdLive&&!pdLive.L&&!pdLive.M)pdLayOver(pdOver[2],LY_I,comp.w,comp.h,[],c,ox,oy,1,{live:pdLive}); // the first stroke: its layer is made when you let go
   if(!pdOnion||clean||playing||!pdIs(sel)||!layers.includes(sel)||!inTime(sel)||tlHidden(sel))return;
   const ks=pdMarks(sel);let i=ks.findLastIndex(k=>k.f<=T),m=lyMul(lyPM(sel),lyLocal(exView(sel)));const fresh=pdLive&&pdLive.L===sel&&!pdLive.where.id&&!pdLive.s.erase;
   [ks[fresh?i:i-1],ks[i+1]].forEach((k,n)=>{if(k)pdLayOver(pdOver[n],m,sel.w,sel.h,pdIds(sel,k.v.v),c,ox,oy,.25)})}

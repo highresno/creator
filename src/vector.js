@@ -9,7 +9,7 @@
 // Later in the list = drawn on top. The picture is drawn like text: at the size on screen, into the layer's own texture.
 var vcReady=false; // the first paints run before this file
 
-const VC_PCT={min:0,hardMax:100,decimals:0},VC_ZOOM={min:-1e4,hardMax:1e4},VC_FORMS=['rect','ellipse','polygon','star','path'],VC_PAINT=['none','color','linear','radial'],VC_SRC=['gradient','layer']; // VC_SRC: only in a mask, a source that is no drawn form (mask.js)
+const VC_PCT={min:0,hardMax:100,decimals:0},VC_ZOOM={min:-1e4,hardMax:1e4},VC_FORMS=['rect','ellipse','polygon','star','path'],VC_PAINT=['none','color','linear','radial'],VC_SRC=['gradient','brush','layer']; // VC_SRC: only in a mask, a source that is no drawn form (mask.js)
 const vcEnum=(id,options,def=options[0])=>({id,type:'enum',default:def,options});
 EFFECTS.vshape={version:1,category:'vector',kind:'vector',main:null,noShell:true,hidden:true,aliases:[],body:(e,box)=>vcBody(sel,e,box),params:[
   vcEnum('sh_form',[...VC_FORMS,...VC_SRC]),{id:'sh_path',type:'vpath',default:{c:false,p:[]}},
@@ -22,7 +22,7 @@ EFFECTS.vshape={version:1,category:'vector',kind:'vector',main:null,noShell:true
   txaNum('sh_dash','px',0,{min:0}),txaNum('sh_gap','px',0,{min:0}),txaNum('sh_doff','px',0),
   ...[['sh_gx0',-50],['sh_gy0',0],['sh_gx1',50],['sh_gy1',0]].map(([id,d])=>txaNum(id,'%',d)), // the gradient's line, in % of the shape's box from its middle
   txaNum('sh_x','px',0,{drag:1,snap:10}),txaNum('sh_y','px',0,{drag:1,snap:10}),txaNum('sh_sx','%',100,VC_ZOOM),txaNum('sh_sy','%',100,VC_ZOOM),txaNum('sh_rot','°',0,{snap:15}),txaNum('sh_op','%',100,VC_PCT),
-  {id:'sh_link',type:'bool',default:true},{id:'sh_mods',type:'list',default:[]},
+  {id:'sh_ids',type:'drawings',default:[]},{id:'sh_link',type:'bool',default:true},{id:'sh_mods',type:'list',default:[]},
   txaNum('sh_t0','%',0,VC_PCT),txaNum('sh_t1','%',100,VC_PCT),txaNum('sh_toff','%',0),
   txaNum('sh_n','',3,{min:0,hardMax:1000,step:1,drag:.05,snap:1,decimals:0}),txaNum('sh_rx','px',100,{drag:1,snap:10}),txaNum('sh_ry','px',0,{drag:1,snap:10}),txaNum('sh_rrot','°',0,{snap:15}),txaNum('sh_rs','%',100,VC_ZOOM),txaNum('sh_rop','%',100,VC_PCT),
   {id:'sh_layer',type:'layer',default:null},vcEnum('sh_use',['alpha','luma']),vcEnum('sh_gtype',['linear','radial']),
@@ -33,7 +33,7 @@ Object.assign(LABELS,{'effect.vshape':'Shape','category.vector':'Vector','param.
   'param.sh_dash':'Dash','param.sh_gap':'Gap','param.sh_doff':'Dash offset','param.sh_gx0':'Gradient start X','param.sh_gy0':'Gradient start Y','param.sh_gx1':'Gradient end X','param.sh_gy1':'Gradient end Y',
   'param.sh_x':'Position X','param.sh_y':'Position Y','param.sh_sx':'Scale width','param.sh_sy':'Scale height','param.sh_rot':'Rotation','param.sh_op':'Opacity',
   'param.sh_t0':'Trim start','param.sh_t1':'Trim end','param.sh_toff':'Trim offset','param.sh_n':'Copies','param.sh_rx':'Copy offset X','param.sh_ry':'Copy offset Y','param.sh_rrot':'Copy rotation','param.sh_rs':'Copy scale','param.sh_rop':'Last copy opacity','param.sh_off':'Offset','param.sh_ojoin':'Offset corners',
-  'enum.sh_form.rect':'Rectangle','enum.sh_form.ellipse':'Ellipse','enum.sh_form.polygon':'Polygon','enum.sh_form.star':'Star','enum.sh_form.path':'Path','enum.sh_form.gradient':'Gradient','enum.sh_form.layer':'Layer','param.sh_layer':'Layer','param.sh_use':'Use','enum.sh_use.alpha':'Alpha','enum.sh_use.luma':'Brightness','param.sh_gtype':'Gradient','enum.sh_gtype.linear':'Linear','enum.sh_gtype.radial':'Radial',
+  'enum.sh_form.rect':'Rectangle','enum.sh_form.ellipse':'Ellipse','enum.sh_form.polygon':'Polygon','enum.sh_form.star':'Star','enum.sh_form.path':'Path','enum.sh_form.gradient':'Gradient','enum.sh_form.brush':'Brush','enum.sh_form.layer':'Layer','param.sh_layer':'Layer','param.sh_use':'Use','enum.sh_use.alpha':'Alpha','enum.sh_use.luma':'Brightness','param.sh_gtype':'Gradient','enum.sh_gtype.linear':'Linear','enum.sh_gtype.radial':'Radial',
   'enum.sh_combine.own':'None','enum.sh_combine.add':'Add','enum.sh_combine.subtract':'Subtract','enum.sh_combine.intersect':'Intersect','enum.sh_combine.exclude':'Exclude',
   'enum.sh_pos.center':'Centre','enum.sh_pos.inside':'Inside','enum.sh_pos.outside':'Outside','enum.sh_cap.butt':'Flat','enum.sh_cap.round':'Round','enum.sh_cap.square':'Square'});
 for(const p of ['sh_fill','sh_stroke'])Object.assign(LABELS,{['enum.'+p+'.none']:'None',['enum.'+p+'.color']:'Colour',['enum.'+p+'.linear']:'Linear gradient',['enum.'+p+'.radial']:'Radial gradient'});
@@ -49,6 +49,7 @@ const vcTone=v=>v.sh_combine==='own'; // it has a fill and a stroke of its own
 function vcParams(e){const v=e.values,out=new Set(['sh_form']),add=(...a)=>a.forEach(x=>out.add(x)),grad=v.sh_fill==='linear'||v.sh_fill==='radial'||v.sh_stroke==='linear'||v.sh_stroke==='radial';
   const by=new Map(EFFECTS.vshape.params.map(p=>[p.id,p])),list=()=>[...out].map(id=>by.get(id));
   if(v.sh_form==='layer'){add('sh_layer','sh_use','sh_combine','sh_op');return list()}
+  if(v.sh_form==='brush'){add('sh_combine','sh_t0','sh_t1','sh_x','sh_y','sh_sx','sh_sy','sh_rot','sh_op');return list()} // painted strokes (sh_ids), in the shape's own px
   if(v.sh_form==='gradient'){add('sh_gtype','sh_w','sh_h','sh_combine','sh_gx0','sh_gy0','sh_gx1','sh_gy1','sh_x','sh_y','sh_sx','sh_sy','sh_rot','sh_op');return list()}
   if(v.sh_form==='path')add('sh_path');else add('sh_w','sh_h');
   if(v.sh_form==='polygon'||v.sh_form==='star')add('sh_sides');if(v.sh_form==='star')add('sh_inner');if(v.sh_form!=='ellipse')add('sh_round');add('sh_combine');
@@ -62,7 +63,7 @@ function vcParams(e){const v=e.values,out=new Set(['sh_form']),add=(...a)=>a.for
 // ---------- geometry ----------
 // the outline in the shape's own px, around its middle
 const VC_NONE={c:true,p:[]},vcSrc=v=>VC_SRC.includes(v.sh_form),vcDots=v=>vcSrc(v)?VC_NONE:vcBase(v); // vcDots: the points you can pick
-function vcBase(v){const f=v.sh_form;if(f==='path')return v.sh_path;if(f==='layer')return VC_NONE;const w=v.sh_w,h=v.sh_h;
+function vcBase(v){const f=v.sh_form;if(f==='path')return v.sh_path;if(f==='layer')return VC_NONE;if(f==='brush'){const [a,b,c,d]=Strokes.bounds(v.sh_ids);return a>c?VC_NONE:{c:true,p:[[a,b],[c,b],[c,d],[a,d]].map(q=>vpPt(...q))}}const w=v.sh_w,h=v.sh_h;
   return f==='ellipse'?vpEllipse(w,h):f==='rect'||f==='gradient'?vpRect(w,h):vpPolygon(clamp(v.sh_sides,3,100),w/2,h/2,f==='star'?v.sh_inner/100:null)}
 // the shape's own px -> host px
 function vcMat(v){const c=Math.cos(v.sh_rot*D2R),s=Math.sin(v.sh_rot*D2R),x=v.sh_sx/100,y=v.sh_sy/100;return [c*x,s*x,-s*y,c*y,v.sh_x,v.sh_y]}
@@ -126,7 +127,7 @@ const vcScratch=document.createElement('canvas').getContext('2d');
 function vcShapeAt(H,x,y,tol){const es=vcShapes(H).filter(e=>e.enabled&&kmFxOn(H,e)),g=vcScratch;g.setTransform(1,0,0,1,0,0);
   for(const e of [...es].reverse()){g.lineWidth=tol*2;if(g.isPointInStroke(vcTrace([vcOutline(e.values)]),x,y))return e}
   const f=vcInkAt(H,x,y,tol);if(f)return f;
-  if(H.mask)for(const e of [...es].reverse())if(g.isPointInPath(vcTrace([vcOutline(e.values)]),x,y))return e; // a mask has no ink: the area counts
+  if(H.mask)for(const e of [...es].reverse())if(e.values.sh_form==='brush'?Strokes.hit(e.values.sh_ids,...lyApply(lyInv(vcMat(e.values)),x,y),tol):g.isPointInPath(vcTrace([vcOutline(e.values)]),x,y))return e; // a mask has no ink: the area counts
   return null}
 function vcInkAt(H,x,y,tol){const g=vcScratch;if(H.mask)return null;
   for(const it of [...vcGeo(H).list].reverse())for(const c of [...it.copies].reverse()){const m=c.m;if(Math.abs(m[0]*m[3]-m[1]*m[2])<1e-9)continue;const q=lyApply(lyInv(m),x,y),p=it.path||(it.path=vcTrace(it.gs));

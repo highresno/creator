@@ -127,6 +127,7 @@ function projRestore(go){
       cpGiveBack();
     }
     link();
+    if(mskPaintIds().length)pdFetch(); // strokes in masks
     projLast=saved?.v===1?'':JSON.stringify(projState());
     projReady=true;
   }catch(error){
