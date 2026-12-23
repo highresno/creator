@@ -1,0 +1,32 @@
+/* layer groups: the side panel in the timeline (layergroups.js) */
+#timelineHost.tg-open{padding-right:var(--tg-w)}
+.tgp{position:absolute;top:0;right:0;bottom:0;width:var(--tg-w);display:none;flex-direction:column;background:var(--surface);border-left:var(--hairline) solid var(--border);z-index:6;box-sizing:border-box;--tl-btn:var(--p-z-20);--tl-btn-icon:var(--icon)}
+.tg-open>.tgp{display:flex}
+.area:has(.tg-open)>.modes{right:calc(var(--tg-w) + var(--space-3))}
+.tg-grip{position:absolute;left:calc(var(--space-1) * -1);top:0;bottom:0;width:var(--space-2);cursor:var(--cur-col-resize,col-resize);z-index:1}
+.tg-grip:hover{background:linear-gradient(var(--text-muted),var(--text-muted)) center/var(--hairline) 100% no-repeat}
+.tg-head{flex:none;height:var(--control-h);box-sizing:border-box;display:flex;align-items:center;padding:0 var(--space-1) 0 var(--space-2);border-bottom:var(--hairline) solid var(--border);font-size:var(--text-sm);font-weight:500;color:var(--text-muted)}
+.tg-head span{flex:1}
+.tg-groups~.tg-head{border-top:var(--hairline) solid var(--border)}
+.tg-groups,.tg-layers{flex:1 1 0;min-height:0;overflow:auto}
+.tg-row{position:relative;display:flex;align-items:center;gap:var(--space-2);height:var(--stack-row-h);padding:0 var(--space-2);box-sizing:border-box;font-size:var(--text-sm);color:var(--text);cursor:default;user-select:none}
+.tg-row:hover{background:var(--surface-raised)}
+.tg-row.sub{padding-left:calc(var(--space-6) + var(--space-2));padding-right:var(--space-1);color:var(--text-muted)}
+.tg-row.sel{background:var(--accent-tint);color:var(--accent)}
+.tg-row.dim:not(.sel)>:not(button),.tg-row.none>*,.tg-row.lk>:not(button){opacity:var(--stack-off-opacity)}
+.tg-ic{display:grid;place-items:center;flex:none;color:var(--text-muted)}
+.tg-ic svg{width:var(--icon);height:var(--icon)}
+.tg-row.sel .tg-ic{color:var(--accent)}
+.tg-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tg-n{font:var(--num-font);color:var(--text-muted)}
+.tg-arr{display:grid;place-items:center;flex:none;width:var(--icon);height:var(--icon);margin:0 calc(var(--space-1) * -1) 0 0;padding:0;border:0;background:none;color:var(--text-muted);cursor:pointer}
+.tg-arr:hover{color:var(--text)}
+.tg-arr svg{width:var(--icon);height:var(--icon)}
+.tg-arr.open{transform:rotate(90deg)}
+.tg-x{opacity:0}.tg-row:hover .tg-x{opacity:1}
+.tg-grp.cur{background:var(--surface-raised)}
+.tg-grp.on{background:var(--accent);color:var(--on-accent)} /* in solo: filled, like the Solo button */
+.tg-grp.on :is(.tg-ic,.tg-n,.tg-arr){color:var(--on-accent)}
+.tg-grp.drop,.tg-groups.drop{outline:var(--hairline) dashed var(--ghost-line);outline-offset:calc(var(--hairline) * -1);background-color:var(--ghost-fill)}
+body.nocomp #timelineHost.tg-open{padding-right:0}
+body.nocomp .tg-open>.tgp{display:none}
