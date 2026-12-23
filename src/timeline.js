@@ -279,7 +279,8 @@ const kid=(L,g,f)=>{[L,g]=kOwn(L,g);return L.uid+'~'+(g||'')+'~'+f};
 const kidL=u=>u.startsWith('ng:')?ngKeyHolder(u.slice(3)):u.startsWith('mask')?mskGet(u):layers.find(x=>x.uid===u); // whose key it is: a layer's or a graph's
 let tlSig='',tlBoxEl=null;
 function place(e,top,h){e.style.top=wy2px(top)+'px';e.style.height=h+'px'}
-function tlRender(force){
+function tlRender(force){tlAsShown(()=>tlDraw(force))} // while a clip's end is dragged it is drawn as it will be (tltools.js)
+function tlDraw(force){
   if(!tlHost.isConnected||!tlHost.offsetParent)return;
   if(layers.some(L=>L.track<0||L.track!==Math.round(L.track)))tlNormalize();
   rangeOk();rowSync();const W=tlW(),H=tlH();
@@ -434,8 +435,8 @@ function tlSnapShow(f){if(f==null){tlSnapEl.style.display='none';return}const r=
 function tlBestSnap(refs,targets){let best=null;for(const t of targets)for(const r of refs){const d=t-r;if(Math.abs(d*ppf())<TL_SNAP_PX&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,at:t}}return best}
 const tlEdgeTargets=skip=>[T,comp.rs,comp.re+1,...layers.filter(o=>!skip.includes(o)&&!tlHidden(o)).flatMap(o=>[o.in,o.out])];
 const tlKeyTargets=skipIds=>[...layers,...NG.filter(g=>ngKeyUsers(g.id).length).map(g=>ngKeyHolder(g.id))].filter(o=>!tlHidden(o)&&o.keys).flatMap(o=>Object.entries(o.keys).flatMap(([g,a])=>a.filter(k=>!skipIds.has(kid(o,g,k.f))&&!skipIds.has(kid(o,'',k.f))).map(k=>k.f)));
-// A clip end that is dragged (Magnus 2026-12-23): the clips stand still, a dashed ghost shows how each of them WILL be, and what
-// a clip loses goes dark; the change comes on release (tlToolDrag, tltools.js). Every selected clip follows: all ends move the
+// A clip end that is dragged (Magnus 2026-12-23): the part that goes away or is added is dark, a dashed line stands where the clip
+// ended or started; the change comes on release (tlToolDrag, tltools.js). Every selected clip follows: all ends move the
 // same number of frames, one that meets its neighbour or is down to one frame stops there and the others go on.
 // ends: [{A,B}] = the clip that ends and the clip that starts at the cut; a plain trim has only one of them
 function tlEndsDrag(e,L,ends,label){const own=[...new Set(ends.flatMap(c=>[c.A,c.B]).filter(Boolean))],first=ends[0];
