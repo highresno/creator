@@ -58,7 +58,7 @@ function ngGrow(g,e,had,later=false,spread=[0,0]){
     const n=ngRefNode(g,ref);if(!n||busy.has(n))return had;busy.add(n);
     const off=kmNgBypass(g,n),move=!off&&n.type==='transform';let add=[0,0];
     const vals={};if(!off&&(move||FX_GROW[n.type]))for(const p of nodeParams(n)){const top=p.type==='number'&&!p.one&&ngImgLink(g,n,p.id)&&ngPicNum(e,g,n.vin[p.id],'range');vals[p.id]=top?ngConv(top[1],p):ngVal(e,n,p.id,g)}
-    if(!off&&!move&&FX_GROW[n.type]){if('edges' in vals&&(FXR.moved||ngMoved(g,n)))vals.edges='transparent';add=FX_GROW[n.type](vals)}
+    if(!off&&!move&&FX_GROW[n.type]){const v=FXR.moved||ngMoved(g,n)?fxSpreads(vals):vals;add=FX_GROW[n.type](v)}
     const from=ngRefs(n).map(r=>reach(r,again||move,blurs.map((b,i)=>b+add[i])));
     let far=[0,1].map(i=>Math.max(0,...from.map(f=>f[i]))+add[i]);
     if(ngIsIo(n))far=[...had];

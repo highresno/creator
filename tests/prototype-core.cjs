@@ -24,7 +24,7 @@ function editor(saved, graphs = []) {
     layers:[], selSet:new Set(), sel:null, dirty:false,
     addEventListener:noop, setInterval:noop, toast:noop, location:{reload:noop},
     localStorage:{getItem:k=>store.get(k), setItem:(k,v)=>store.set(k,v)},
-    COMMANDS:[], NG:[], ngN:0, ngMigrate:noop, CreateMedia:{addComp:noop},
+    COMMANDS:[], NG:[], ngN:0, ngMigrate:noop, fxClipOld:noop, CreateMedia:{addComp:noop},
     compLoad:data=>{context.layers=data.layers;context.comp=data.fields},
     compSnap:()=>({fields:context.comp,layers:context.layers}),
     lyCanvas:noop, lySource:noop, makeTex:noop, upload:noop, mkId:()=> 'tail',

@@ -45,7 +45,7 @@ var ngKeyUsers=id=>layers.filter(L=>(L.effects||[]).some(e=>e.effect==='effect_n
 // the mark on a row whose keys are shared
 function ngKeyMark(g){const [h]=ngKeyOwn(null,g),r=ngKeyRow(g),n=ngKeyUsers(h.ng).length,m=el('span','tl-ico tl-ng');m.innerHTML=cmdIcon('effect.effect_nodes');
   m.dataset.tip=(r?ngNodeName(r.n)+' · '+KLABEL[g]:'Value')+' in '+(ngById(h.ng)?.name||'Nodes')+', shared by '+n+(n===1?' layer':' layers');return m}
-var ngCtxN=n=>({uid:n.id,values:n.values}); // what a curve or a ramp needs to know of its node
+var ngCtxN=n=>({uid:n.id,effect:n.type,values:n.values,vin:n.vin}); // what a curve or a ramp needs to know of its node
 // the value field on the row: the same value as on the node
 function ngKeyFields(id){const r=ngKeyRow(id);if(!r)return [];const {g,n,p,pid}=r;let from=null;
   const ctx={p:{...p,field:true},n:ngCtxN(n),label:KLABEL[id],kg:id,ng:ngAddr(g,n,pid),get:()=>ngRaw(()=>ngVal(null,n,pid,g))??p.default,base:()=>p.default,

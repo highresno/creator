@@ -106,6 +106,7 @@ function projRestore(go){
     }
     const restoreLayer=data=>{
       const layer={...projLayer(data),effects:data.effects||[],tex:makeTex()};
+      fxClipOld(layer);
       upload(layer,lyCanvas(1,1,null));
       projSource(layer);
       return layer;
