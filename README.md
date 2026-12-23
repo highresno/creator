@@ -70,7 +70,7 @@ Clickable prototype of Create (video editor + compositor). Still a prototype: it
 - The tool button in a panel's header is `toolBtn(openAt)`. While the pie is open it gets every key.
 
 ## One pointer (rule for every agent, Magnus 2026-12-23)
-- Over the viewer and the timeline the pointer is always the same arrow (`--cur-arrow`) and hits at its tip. The box beside it (`#toolbox`, `updToolBox` in vendor/canvas/canvas.html) shows the active tool; Selection has none. No tool sets a cursor. What a press will take lights up instead (`tlHover`). Only the handles that scale and rotate a layer, and text being typed in, have their own pointer.
+- Over the viewer and the timeline the pointer is always the same arrow (`--cur-arrow`) and hits at its tip. The box beside it (`#toolbox`, `updToolBox` in vendor/canvas/canvas.html) shows the active tool; Selection has none, and it goes away during G, R and S, where the numbers stand. No tool sets a cursor. What a press will take lights up instead (`tlHover`). Only the handles that scale and rotate a layer, and text being typed in, have their own pointer.
 - With an edit tool (Razor, Ripple, Rolling, Slip, Slide) the clip under it shows a ruler with its own SOURCE time instead of its name (`tlClipRuler`), drawn by the same `tlTicks` as the timeline's ruler.
 
 ## Editing keys in the timeline (src/tledit.js, test: `tests/wtledit.js`, Magnus 2026-12-23)
