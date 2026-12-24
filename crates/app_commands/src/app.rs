@@ -4,6 +4,7 @@ use crate::export::ExportDesk;
 use crate::files::{AppFiles, FileRequest};
 use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
+use crate::letters::Letters;
 use crate::media::MediaSession;
 use crate::nodes::{Library, NodesRequest, NodesView};
 use crate::places::Boxes;
@@ -46,6 +47,9 @@ pub struct Session {
     /// What the Nodes panel shows.
     pub nodes: NodesView,
     pub pointed: Pointed,
+    /// The letters he has marked while he types in a text. Values that can differ between letters are then theirs.
+    /// Whoever lets him type sets it, and clears it when he is done.
+    pub letters: Option<Letters>,
     /// The value he copied.
     pub copied: Option<Copied>,
 }

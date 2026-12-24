@@ -114,6 +114,8 @@ pub const TILE: f32 = 32.0;
 /// A row with a value of an effect, a shape or an animator.
 pub const PART_ROW: f32 = 34.0;
 pub const PART_HEADING: f32 = 28.0;
+/// Over the first of some rows that belong together.
+pub const APART: f32 = 14.0;
 pub const ICON: f32 = 16.0;
 pub const ICON_LARGE: f32 = 18.0;
 pub const ICON_SMALL: f32 = 14.0;

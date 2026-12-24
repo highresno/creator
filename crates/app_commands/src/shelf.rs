@@ -1,8 +1,10 @@
-//! The colours he keeps, in folders, and how he likes the colour picker. His own, not a part of any project.
+//! The colours he keeps, in folders, how he likes the colour picker, and the fonts he has opened. His own, not a part of any project.
 
 use app_color::{Model, Picked, Written, hex};
 use app_project::Name;
+use app_project::content::Font;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 pub type Color = [f64; 4];
 
@@ -15,6 +17,11 @@ pub struct Shelf {
     pub advanced: bool,
     pub model: Model,
     pub written: Written,
+    /// The font files he has opened.
+    pub font_files: Vec<PathBuf>,
+    /// What the next new text begins with: what he chose last.
+    pub text_font: Option<Font>,
+    pub text_color: Option<Color>,
     /// What he picked last, newest first.
     pub recent: Vec<Color>,
     folders: Vec<Folder>,
@@ -61,7 +68,17 @@ impl Default for Shelf {
             Folder { name: word("swatch_folder.greys"), swatches: greys },
         ];
         let (model, written) = (Model::default(), Written::default());
-        Self { advanced: false, model, written, recent: Vec::new(), folders, open: 0 }
+        Self {
+            advanced: false,
+            model,
+            written,
+            font_files: Vec::new(),
+            text_font: None,
+            text_color: None,
+            recent: Vec::new(),
+            folders,
+            open: 0,
+        }
     }
 }
 
@@ -71,6 +88,8 @@ impl Shelf {
     pub fn sound(mut self) -> Self {
         let fine = |c: &Color| c.iter().all(|n| n.is_finite() && *n >= 0.0);
         self.recent.retain(fine);
+        self.text_color = self.text_color.filter(fine);
+        self.text_font = self.text_font.filter(Font::is_finite);
         self.recent.truncate(RECENT);
         self.folders.iter_mut().for_each(|f| f.swatches.retain(|s| fine(&s.color)));
         if self.folders.is_empty() {
@@ -80,6 +99,11 @@ impl Shelf {
             self.open = 0;
         }
         self
+    }
+
+    pub(crate) fn add_font_file(&mut self, file: PathBuf) {
+        self.font_files.retain(|f| *f != file);
+        self.font_files.push(file);
     }
 
     pub fn folders(&self) -> &[Folder] {

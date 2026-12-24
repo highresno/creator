@@ -1,6 +1,6 @@
 //! Rows of values: a name to the left, its field to the right. The names of a block share one column.
 
-use crate::fields::{Columns, Field, code, control, tall};
+use crate::fields::{Columns, Field, code, control, font_style, tall};
 use crate::paint::{bottom_line, text_in, width};
 use crate::tokens::{self, Type};
 use crate::{Desk, menu};
@@ -10,11 +10,18 @@ use egui::{Align2, Rect, Ui, pos2, vec2};
 
 /// Every value of one thing, in the order its description has. Gives the height it took.
 pub fn block(ui: &mut Ui, desk: &mut Desk, owner: Thing, place: Rect) -> f32 {
-    some(ui, desk, owner, place, |_| true)
+    let high = if matches!(owner, Thing::Item(_)) { tokens::PART_ROW } else { tokens::TILE };
+    some(ui, desk, (owner, high), place, |_| true)
 }
 
-/// Only those that are `wanted`: the letters of a text apart from where it stands.
-pub fn some(ui: &mut Ui, desk: &mut Desk, owner: Thing, place: Rect, wanted: impl Fn(&ParamSpec) -> bool) -> f32 {
+/// Only those that are `wanted`: the letters of a text apart from where it stands. `high` = how high a row is.
+pub fn some(
+    ui: &mut Ui,
+    desk: &mut Desk,
+    (owner, high): (Thing, f32),
+    place: Rect,
+    wanted: impl Fn(&ParamSpec) -> bool,
+) -> f32 {
     let mut specs = desk.app.store.project().rows(owner);
     specs.retain(|s| wanted(s));
     let pairs = specs.iter().any(|s| {
@@ -25,11 +32,13 @@ pub fn some(ui: &mut Ui, desk: &mut Desk, owner: Thing, place: Rect, wanted: imp
     let names = names.map(|s| width(ui.painter(), &name_of(s), Type::Label)).fold(0.0, f32::max);
     let names = names.min(place.width() / 2.0 + tokens::SPACE_1);
     let is_effect = is_effect(desk, owner);
-    let high = if matches!(owner, Thing::Item(_)) { tokens::PART_ROW } else { tokens::TILE };
     let mut top = place.top();
     for (i, spec) in specs.iter().enumerate() {
         if is_effect && spec.key == OUTPUT && i > 0 {
             top += output_heading(ui, place, top);
+        }
+        if spec.apart && i > 0 {
+            top += tokens::APART;
         }
         let at = address(owner, spec);
         let tall = tall(ui, desk, &at, spec, place.width());
@@ -51,6 +60,15 @@ pub fn some(ui: &mut Ui, desk: &mut Desk, owner: Thing, place: Rect, wanted: imp
             }
         }
         top = whole.bottom();
+        if spec.control() == Control::Font {
+            let row = row.translate(vec2(0.0, top - row.top()));
+            let (id, inside) = (ui.scope_id().with(("font_style", &at)), insides(row));
+            let words = app_labels::text("font.style");
+            font_style(ui, desk, &at, id, after_name(ui, inside, words));
+            text_in(ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
+            bottom_line(ui.painter(), row, tokens::BORDER);
+            top = row.bottom();
+        }
     }
     top - place.top()
 }
@@ -82,6 +100,15 @@ fn output_heading(ui: &Ui, place: Rect, top: f32) -> f32 {
     row.height()
 }
 
+fn insides(row: Rect) -> Rect {
+    let least = row.min + vec2(tokens::SPACE_3, 1.5);
+    Rect::from_min_max(least, row.max - vec2(tokens::SPACE_2, tokens::HAIRLINE + 1.5))
+}
+
+fn after_name(ui: &Ui, inside: Rect, name: &str) -> Rect {
+    inside.with_min_x(inside.left() + width(ui.painter(), name, Type::Label) + tokens::SPACE_2)
+}
+
 fn value_row(
     ui: &mut Ui,
     desk: &mut Desk,
@@ -89,16 +116,13 @@ fn value_row(
     row: Rect,
     (names, columns): (f32, Columns),
 ) {
-    let inside = Rect::from_min_max(
-        row.min + vec2(tokens::SPACE_3, 1.5),
-        row.max - vec2(tokens::SPACE_2, tokens::HAIRLINE + 1.5),
-    );
+    let inside = insides(row);
     let wide = columns.width().unwrap_or(inside.width() - names - tokens::SPACE_2);
     let name = name_of(spec);
     let field = match spec.control() {
         Control::Slider | Control::NumberField | Control::NumberPair => inside.with_min_x(inside.right() - wide),
         // These may use all the room their name leaves free.
-        _ => inside.with_min_x(inside.left() + width(ui.painter(), &name, Type::Label) + tokens::SPACE_2),
+        _ => after_name(ui, inside, &name),
     };
     let label = inside.with_max_x(field.left() - tokens::SPACE_2);
     // Over the name it is the whole value, not one of its numbers.

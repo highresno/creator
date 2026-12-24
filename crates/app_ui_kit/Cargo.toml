@@ -14,6 +14,7 @@ app_commands.workspace = true
 app_expr.workspace = true
 app_labels.workspace = true
 app_media.workspace = true
+app_text.workspace = true
 app_project.workspace = true
 app_time.workspace = true
 egui.workspace = true

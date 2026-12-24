@@ -33,6 +33,8 @@ pub enum FileRequest {
     StartExport,
     /// The film that was made, in its folder.
     ShowExport,
+    /// Then to `App::take_font`.
+    ChooseFont,
 }
 
 pub type AppFiles = Files<FilesFor>;

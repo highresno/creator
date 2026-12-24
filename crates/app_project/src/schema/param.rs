@@ -129,6 +129,8 @@ pub struct ParamSpec {
     pub linked_by: Option<&'static str>,
     /// Belongs to another value (such as the link switch), so it gets no row of its own.
     pub hidden: bool,
+    /// The first of some that belong together: a little room over its row.
+    pub apart: bool,
     /// When it means something. A value that is not shown is kept, so nothing is lost by switching back.
     pub shown: Shown,
     /// May differ between letters of the same text (`StyledText::runs`).
@@ -158,6 +160,7 @@ impl ParamSpec {
             keyable: true,
             linked_by: None,
             hidden: false,
+            apart: false,
             shown: Shown::Always,
             per_letter: false,
             per_pixel: false,
@@ -220,6 +223,11 @@ impl ParamSpec {
 
     pub const fn hidden(mut self) -> Self {
         self.hidden = true;
+        self
+    }
+
+    pub const fn apart(mut self) -> Self {
+        self.apart = true;
         self
     }
 
@@ -295,6 +303,8 @@ impl ParamSpec {
             ValueKind::Font => Control::Font,
             ValueKind::Tags => Control::Tags,
             ValueKind::Drawing => Control::Drawing,
+            // What a font can be is known, also when it is wide.
+            ValueKind::Number if self.key.starts_with(AXIS) => Control::Slider,
             ValueKind::Number => match (self.min, self.max) {
                 (Some(min), Some(max)) if max - min <= 256.0 => Control::Slider,
                 _ => Control::NumberField,

@@ -409,6 +409,7 @@ dependencies = [
  "app_labels",
  "app_media",
  "app_project",
+ "app_text",
  "app_time",
  "egui",
  "kurbo",

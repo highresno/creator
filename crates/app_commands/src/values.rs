@@ -4,7 +4,7 @@
 //! Resetting gives each its own default. One action = one step.
 
 use crate::App;
-use app_project::{Address, CompId, Edit, EditError, Prop, Value, ValueKind};
+use app_project::{Address, CompId, Edit, EditError, Prop, Thing, ThingKind, Value, ValueKind};
 use app_time::Fps;
 
 /// The number of a value that a field shows. Rotation is one number shown as whole turns and the rest.
@@ -118,26 +118,19 @@ impl App {
         if !self.store.is_dragging() {
             self.store.begin_drag("step.value", self.place())?;
         }
-        let (all, frame, auto) = (self.same_value(at), self.session.frame, self.session.auto_key);
-        self.store.drag(|e| {
-            all.iter().try_for_each(|at| {
-                let was = e.project().value(at, frame).ok_or(EditError::Missing("the value"))?;
-                e.change_value(at, frame, &change(&was), auto)
-            })
-        })
+        let (all, how) = (self.same_value(at), self.change());
+        self.store.drag(|e| all.iter().try_for_each(|at| how.make(e, at, &change)))
     }
 
     /// The same value for all.
     pub fn set_value(&mut self, at: &Address, change: impl Fn(&Value) -> Value) -> Result<(), EditError> {
-        let (frame, auto) = (self.session.frame, self.session.auto_key);
-        self.on_same("step.value", at, |e, at| {
-            let was = e.project().value(at, frame).ok_or(EditError::Missing("the value"))?;
-            e.change_value(at, frame, &change(&was), auto)
-        })
+        let how = self.change();
+        self.on_same("step.value", at, |e, at| how.make(e, at, &change))
     }
 
     pub fn reset_value(&mut self, at: &Address) -> Result<(), EditError> {
-        self.on_same("step.reset_value", at, |e, at| e.reset_value(at))
+        let how = self.change();
+        self.on_same("step.reset_value", at, |e, at| how.reset(e, at))
     }
 
     /// Whether resetting it would change nothing, on any of the picked layers.
@@ -147,7 +140,27 @@ impl App {
             let new = project.default_of(at).map(Prop::fixed);
             new.as_ref() == project.prop(at)
         };
-        self.same_value(at).iter().all(as_new)
+        self.session.letters.is_none() && self.same_value(at).iter().all(as_new)
+    }
+
+    /// What a value that points at something can point at, on all the picked layers.
+    pub fn may_point_at(&self, at: &Address) -> Vec<Thing> {
+        let project = self.store.project();
+        let kind = project.spec(at).map(|s| s.kind());
+        let Some(ValueKind::Ref(Some(kind))) = kind else { return Vec::new() };
+        let holder = if let Thing::Item(id) = at.owner { project.holder(id) } else { Some(at.owner) };
+        let comp = holder.and_then(|h| project.comp_of(h));
+        match kind {
+            ThingKind::Layer => {
+                let all = comp.into_iter().flat_map(|c| c.draw_order().into_iter().rev());
+                all.map(|l| Thing::Layer(l.id)).filter(|l| Some(*l) != holder).collect()
+            }
+            ThingKind::Mask => comp.into_iter().flat_map(|c| c.masks()).map(|m| Thing::Mask(m.id)).collect(),
+            ThingKind::Media => project.media().map(|m| Thing::Media(m.id)).collect(),
+            ThingKind::Comp => project.comps().map(|c| Thing::Comp(c.id)).collect(),
+            ThingKind::Graph => project.graphs().map(|g| Thing::Graph(g.id)).collect(),
+            _ => Vec::new(),
+        }
     }
 
     /// Backspace over one line of the curves puts only that one back.

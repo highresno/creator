@@ -76,6 +76,9 @@ pub(super) fn follow(ctx: &Context, desk: &mut Desk) {
             Answer::Kept | Answer::Dropped => Ok(()),
         };
         desk.check(done);
+        if answer == Answer::Kept {
+            desk.app.remember(&at);
+        }
         if !matches!(answer, Answer::Going(_)) {
             ctx.data_mut(|d| d.remove::<Picking>(slot()));
         }

@@ -61,7 +61,9 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, layer: &Layer, head: Rect) {
     );
     let seen = !matches!(layer.kind, LayerKind::Audio { .. });
     if let Some(comp) = desk.app.comp().filter(|_| seen) {
-        let [w, h] = desk.app.store.project().layer_size(comp, layer);
+        // What its letters or shapes take, where it has any.
+        let around = desk.app.layer_box(layer.id).map(|[x0, y0, x1, y1]| [x1 - x0, y1 - y0]);
+        let [w, h] = around.unwrap_or_else(|| desk.app.store.project().layer_size(comp, layer));
         let size = format!("{w:.0} \u{d7} {h:.0}");
         text(ui.painter(), left.right_center(), Align2::RIGHT_CENTER, size, Type::Number, tokens::TEXT_MUTED);
     }

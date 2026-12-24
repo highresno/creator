@@ -48,7 +48,7 @@ const VALUES_LEAST: f32 = 160.0;
 impl Section {
     fn of(kind: &LayerKind) -> &'static [Self] {
         match kind {
-            LayerKind::Text | LayerKind::Paint => &[Self::Own, Self::Transform],
+            LayerKind::Text | LayerKind::Paint => &[Self::Transform, Self::Own],
             LayerKind::Audio { .. } => &[Self::Own],
             _ => &[Self::Transform],
         }
@@ -118,7 +118,7 @@ impl Properties {
         parts.extend(picked(Family::Animator));
         parts.extend(picked(Family::Effect));
         if parts.is_empty() && self.shown.is_empty() {
-            self.shown = sections.first().copied().into_iter().collect();
+            self.shown = sections.last().copied().into_iter().collect();
         }
         let own = sections.iter().filter(|s| self.shown.contains(s)).map(|s| Shown::Layer(*s));
         own.chain(parts.into_iter().map(Shown::Part)).collect()
@@ -146,7 +146,8 @@ impl Properties {
                     Shown::Part(id) => rows::block(ui, desk, Thing::Item(*id), room),
                     Shown::Layer(section) => {
                         let wanted = |s: &ParamSpec| section.holds(&layer.kind, s);
-                        rows::some(ui, desk, Thing::Layer(layer.id), room, wanted)
+                        let high = if *section == Section::Own { tokens::PART_ROW } else { tokens::TILE };
+                        rows::some(ui, desk, (Thing::Layer(layer.id), high), room, wanted)
                     }
                 };
             }

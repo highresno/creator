@@ -84,7 +84,8 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
     let corner = if state.from_right { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
     let area = level(ctx, id.with("menu"), (state.at, corner), |ui| {
         if search {
-            let size = vec2(state.width.max(tokens::MENU_MIN_WIDTH), tokens::CONTROL);
+            state.width = state.width.max(tokens::MENU_MIN_WIDTH);
+            let size = vec2(state.width, tokens::CONTROL);
             let (field, _) = ui.allocate_exact_size(size, Sense::hover());
             if text_input::search(ui, id.with("search"), field, &mut state.typed) {
                 state.lit = 0;

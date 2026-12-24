@@ -16,6 +16,7 @@ pub enum Dialog<For> {
     OpenProject,
     SaveProjectAs,
     ExportPlace,
+    Font,
 }
 
 pub struct FileDialogs<For> {
@@ -41,12 +42,16 @@ impl<For: Copy + Send + 'static> FileDialogs<For> {
         if let Some(folder) = folder.filter(|f| f.is_dir()) {
             dialog = dialog.set_directory(folder);
         }
-        if !matches!(what, Dialog::Files(_)) {
-            dialog = dialog.add_filter(app_labels::text("file.project"), &[EXTENSION]);
+        match what {
+            Dialog::Files(_) => {}
+            Dialog::Font => dialog = dialog.add_filter(app_labels::text("file.font"), &["ttf", "otf", "ttc", "otc"]),
+            _ => dialog = dialog.add_filter(app_labels::text("file.project"), &[EXTENSION]),
         }
         match what {
             Dialog::Files(_) if several => self.wait(what, dialog.pick_files(), |files| files),
-            Dialog::Files(_) | Dialog::OpenProject => self.wait(what, dialog.pick_file(), |file| vec![file]),
+            Dialog::Files(_) | Dialog::OpenProject | Dialog::Font => {
+                self.wait(what, dialog.pick_file(), |file| vec![file])
+            }
             Dialog::ExportPlace => {}
             Dialog::SaveProjectAs => {
                 let name = format!("{}.{EXTENSION}", app_labels::text("file.project_name"));

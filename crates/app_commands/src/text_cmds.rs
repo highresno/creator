@@ -3,10 +3,12 @@
 use crate::add_cmds::new_layer;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
+use app_project::content::Font;
 use app_project::schema::AXIS;
 use app_project::{Address, Edit, EditError, Eval, Family, ItemId, LayerId, LayerKind, Moment, Thing, Value};
 use app_text::{Fonts, add_change, does_change, layout, text_values};
 use app_time::Frame;
+use std::sync::Arc;
 
 /// The command, and what the animator changes (`app_text::changes`, or an axis).
 const ANIMATE: [(&str, &str); 12] = [
@@ -29,6 +31,11 @@ pub fn commands() -> Vec<Command> {
         Command::new(id, Need::Check(need), ActsOn::AllSelected, move |app| animate(app, what))
     };
     let mut out = vec![
+        // It only asks for the file. `App::take_font` then gives the font to all the picked texts.
+        Command::new("text.load_font", Need::Always, ActsOn::NotLayers, |app| {
+            app.ask_for_font();
+            Ok(())
+        }),
         Command::new("text.new", Need::Always, ActsOn::NotLayers, new_text),
         Command::new("text.edit", Need::Check(active_text), ActsOn::One("he types in one text at a time"), |app| {
             app.requests.push(ViewRequest::EditText);
@@ -71,20 +78,31 @@ fn active_text(app: &App) -> Result<(), Reason> {
 /// In the middle of the comp, a tenth of its height, ready to type in.
 fn new_text(app: &mut App) -> Result<(), EditError> {
     let fonts = app.fonts.clone();
-    new_layer(app, &LayerKind::Text, |e, layer| place_text(e, layer, &fonts))?;
+    // As the last one he made, unless its font is not on this computer.
+    let font = app.shelf.text_font.clone().filter(|f| !fonts.is_missing(f)).map(Arc::new);
+    let color = app.shelf.text_color;
+    new_layer(app, &LayerKind::Text, |e, layer| place_text(e, layer, &fonts, (font, color)))?;
     app.requests.push(ViewRequest::EditText);
     Ok(())
 }
 
-fn place_text(e: &mut Edit<'_>, layer: LayerId, fonts: &Fonts) -> Result<(), EditError> {
+fn place_text(
+    e: &mut Edit<'_>,
+    layer: LayerId,
+    fonts: &Fonts,
+    (font, color): (Option<Arc<Font>>, Option<[f64; 4]>),
+) -> Result<(), EditError> {
     let owner = Thing::Layer(layer);
     let comp = e.project().comp_of(owner).cloned().ok_or(EditError::Missing("the comp"))?;
     let [width, height] = comp.size.map(f64::from);
     let frame = Frame(0);
-    let font = e.project().font_of(owner).cloned().ok_or(EditError::Missing("the font"))?;
+    let font = font.or_else(|| e.project().font_of(owner).cloned()).ok_or(EditError::Missing("the font"))?;
     let mut set = |param: &str, value: Value| e.change_value(&Address::new(owner, param), frame, &value, false);
     set("font_size", Value::Number((height * 0.1).round().max(8.0)))?;
-    // The same font again: its axes follow the size, as when he picks one.
+    if let Some(color) = color {
+        set("text_color", Value::Color(color))?;
+    }
+    // Also when it is the same font again: its axes follow the size, as when he picks one.
     set("font", Value::Font(font))?;
     set("align", Value::Choice("center".into()))?;
     set("position", Value::Pair([width / 2.0, height / 2.0]))?;

@@ -6,9 +6,9 @@ use crate::buttons::dropdown;
 use crate::menu::{self, Pointed, Row};
 use crate::paint::width;
 use crate::tokens::{self, Type};
-use app_project::Value;
 use app_project::schema::{Choices, ParamSpec};
-use egui::{Rect, Ui, vec2};
+use app_project::{Address, EditError, Value};
+use egui::{Context, Id, Rect, Ui, vec2};
 
 /// A list. The picture shows each choice while the pointer is on it; nothing is kept before he clicks.
 pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) {
@@ -24,9 +24,11 @@ pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, va
     let list = field.id.with("choices");
     if response.clicked() {
         menu::open(ui.ctx(), list, rect.left_bottom() + vec2(0.0, tokens::SPACE_1), rect.width());
-        ui.ctx().data_mut(|d| d.insert_temp(list, chosen.clone()));
     }
-    let Some(before) = ui.ctx().data(|d| d.get_temp::<String>(list)) else { return };
+    if !menu::is_open(ui.ctx(), list) && !Tried::is_going(ui.ctx(), list) {
+        return;
+    }
+    let before = Tried::keep(ui.ctx(), list, || chosen);
     let mut pointed = (None, false);
     menu::show(ui.ctx(), list, |m| {
         for (code, name) in &all {
@@ -38,21 +40,51 @@ pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, va
             }
         }
     });
-    let open = menu::is_open(ui.ctx(), list);
     let (code, picked) = pointed;
-    let done = match code {
-        Some(code) => desk.app.drag_value(field.at, |_| Value::choice(code)),
-        None if desk.app.store.is_dragging() => desk.app.drag_value(field.at, Value::clone),
+    let new = code.map(|code| |desk: &mut Desk| desk.app.drag_value(field.at, |_| Value::choice(code)));
+    try_out(ui, desk, field.at, list, picked, new);
+}
+
+/// What was chosen when the list opened. It is there until the list is done.
+#[derive(Clone)]
+pub(super) struct Tried(String);
+
+impl Tried {
+    pub fn is_going(ctx: &Context, list: Id) -> bool {
+        ctx.data(|d| d.get_temp::<Self>(list)).is_some()
+    }
+
+    pub fn keep(ctx: &Context, list: Id, now: impl FnOnce() -> String) -> String {
+        ctx.data_mut(|d| d.get_temp_mut_or_insert_with(list, || Self(now())).0.clone())
+    }
+}
+
+/// The picture shows what the pointer is on in a list, `new`; nothing is kept before he clicks (`chosen`). Called as
+/// long as the list is open, and once after.
+pub(super) fn try_out(
+    ui: &Ui,
+    desk: &mut Desk,
+    at: &Address,
+    list: Id,
+    chosen: bool,
+    new: Option<impl FnOnce(&mut Desk) -> Result<(), EditError>>,
+) {
+    let done = match new {
+        Some(new) => new(desk),
+        None if desk.app.store.is_dragging() => desk.app.drag_value(at, Value::clone),
         None => Ok(()),
     };
     desk.check(done);
-    if open {
+    if menu::is_open(ui.ctx(), list) {
         return;
     }
-    ui.ctx().data_mut(|d| d.remove::<String>(list));
+    ui.ctx().data_mut(|d| d.remove::<Tried>(list));
     if desk.app.store.is_dragging() {
-        let done = if picked { desk.app.store.end_drag() } else { desk.app.store.cancel_drag() };
+        let done = if chosen { desk.app.store.end_drag() } else { desk.app.store.cancel_drag() };
         desk.check(done);
+    }
+    if chosen {
+        desk.app.remember(at);
     }
 }
 

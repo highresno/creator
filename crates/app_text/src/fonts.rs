@@ -72,6 +72,19 @@ impl Fonts {
         faces.iter().map(|f| f.font.clone()).collect()
     }
 
+    /// These and the fonts in one more file, and what those are. Letters that are drawn with the old ones go on.
+    pub fn with_file(&self, bytes: Vec<u8>) -> (Self, Vec<Font>) {
+        let mut all = Self {
+            built_in: self.built_in.clone(),
+            computer: self.computer.clone(),
+            open: Mutex::default(),
+            files: self.files.clone(),
+            stand_ins: Mutex::default(),
+        };
+        let new = all.add_file(bytes);
+        (all, new)
+    }
+
     fn own(&self) -> impl Iterator<Item = &Arc<Face>> {
         self.files.iter().chain(&self.built_in)
     }

@@ -3,7 +3,7 @@
 use crate::Window;
 use crate::file_dialogs::{Dialog, show_in_folder};
 use crate::picture::EnginePicture;
-use app_commands::{ExportProgress, FileRequest, FilesFor};
+use app_commands::{ExportProgress, FileRequest, FilesFor, Notice};
 use app_format::{EXTENSION, FileError};
 use app_project::Store;
 use app_ui_kit::Context;
@@ -64,6 +64,7 @@ impl Window {
                     show_in_folder(path);
                 }
             }
+            FileRequest::ChooseFont => self.dialogs.open(Dialog::Font, false, None, frame),
             FileRequest::Reload => self.desk.app.reload_media(),
         }
     }
@@ -77,7 +78,23 @@ impl Window {
             (Dialog::OpenProject, Some(file)) => self.open_project(file),
             (Dialog::SaveProjectAs, Some(file)) => self.save_project_as(file),
             (Dialog::ExportPlace, Some(file)) => self.desk.app.export.put_in(file.clone()),
+            (Dialog::Font, Some(file)) => self.open_font(file),
             (_, None) => {}
+        }
+    }
+
+    pub fn open_font(&mut self, file: &Path) {
+        let about = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match std::fs::read(file) {
+            Ok(bytes) => match self.desk.app.take_font(file, bytes) {
+                Ok(true) => {}
+                Ok(false) => self.desk.app.notices.push(Notice { label: "message.no_font", about }),
+                Err(why) => self.desk.check(Err(why)),
+            },
+            Err(why) => {
+                log::warn!("{} could not be read: {why}", file.display());
+                self.desk.app.notices.push(Notice { label: "message.file_disk", about });
+            }
         }
     }
 

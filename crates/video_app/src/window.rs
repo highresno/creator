@@ -60,7 +60,7 @@ impl Window {
         let dialogs = FileDialogs::new(&cc.egui_ctx);
         let sound = Sound::new(Arc::default());
         let (began, is_up, is_closing) = (Instant::now(), false, false);
-        let (fonts, title) = (installed_fonts(), String::new());
+        let (fonts, title) = (installed_fonts(desk.app.shelf.font_files.clone()), String::new());
         Ok(Self {
             desk,
             shell,
@@ -79,10 +79,20 @@ impl Window {
     }
 }
 
-/// All fonts of the machine. Reading them takes a moment, so it happens on the side.
-fn installed_fonts() -> Receiver<Fonts> {
+/// All fonts of the machine, and those in the files he has opened. Reading them takes a moment, so it happens on the side.
+fn installed_fonts(files: Vec<PathBuf>) -> Receiver<Fonts> {
     let (send, fonts) = channel();
-    std::thread::spawn(move || _ = send.send(Fonts::new().with_installed()));
+    std::thread::spawn(move || {
+        let mut fonts = Fonts::new().with_installed();
+        for file in files {
+            match std::fs::read(&file) {
+                Ok(bytes) => drop(fonts.add_file(bytes)),
+                Err(why) => log::warn!("{} could not be read: {why}", file.display()),
+            }
+        }
+        // Nobody listens any more: the app has closed.
+        _ = send.send(fonts);
+    });
     fonts
 }
 

@@ -6,9 +6,11 @@ mod choice;
 pub mod code;
 mod color;
 mod curves;
+mod font;
 mod in_words;
 mod number;
 mod ramp;
+mod thing;
 mod unfolded;
 mod value_menu;
 
@@ -22,6 +24,7 @@ use app_project::{Address, Value};
 use choice::choice;
 pub use color::pick;
 use egui::{Color32, Id, Rect, Response, Ui, pos2};
+pub(crate) use font::style as font_style;
 use number::{link_button, number};
 use unfolded::small_picture;
 
@@ -64,13 +67,22 @@ pub fn control(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, colu
         Control::Dropdown => choice(ui, desk, field, rect, &value),
         Control::Color => color::color(ui, desk, field, rect, &value),
         Control::Curves | Control::Curve | Control::Gradient => with_room(ui, desk, field, rect, &value),
-        Control::Text
-        | Control::Picker(_)
-        | Control::Path
-        | Control::StyledText
-        | Control::Font
-        | Control::Tags
-        | Control::Drawing => {}
+        Control::Picker(_) => {
+            if let Value::Ref(to) = value {
+                thing::thing(ui, desk, field, rect, to);
+            }
+        }
+        Control::Font => {
+            if let Value::Font(font) = &value {
+                font::font(ui, desk, field, rect, font);
+            }
+        }
+        Control::Tags => {
+            if let Value::Tags(on) = &value {
+                font::features(ui, desk, field, rect, on);
+            }
+        }
+        Control::Text | Control::Path | Control::StyledText | Control::Drawing => {}
     }
 }
 
@@ -141,7 +153,7 @@ impl Columns {
 }
 
 fn now(desk: &Desk, at: &Address) -> Option<Value> {
-    desk.app.eval().value(at, desk.app.now()?)
+    desk.app.value_now(at)
 }
 
 /// Backspace, I and the commands about one value work on the one under the pointer; the right button opens its menu.

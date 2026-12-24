@@ -6,6 +6,7 @@ mod curves;
 mod docking;
 mod export;
 mod files;
+mod fonts;
 mod media;
 mod pictures;
 mod properties;

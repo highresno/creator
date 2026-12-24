@@ -55,6 +55,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | A picture of any file at any frame, for many at once | `MediaPool` | `crates/app_media/src/pool.rs` |
 | All the app has of files on disk: pictures, light copies, missing files, new files | `App::files` (`Files`) | `crates/app_media/src/files.rs` |
 | A small picture of a file for a list, with its colour profile | `Files::small` | `crates/app_media/src/small.rs` |
+| A value of the letters he has marked in a text, or of the whole layer | `App::value_now`, `App::set_value`; the marked ones: `Session::letters` | `crates/app_commands/src/letters.rs` |
 | Colour profiles and their curves | `app_color::profiles`, `to_linear` | `crates/app_color/src/lib.rs` |
 | Which profile a file is read with | `MediaItem::color` | `crates/app_project/src/project.rs` |
 | Files into the project, another file in the place of one | `Edit::add_files`, `Edit::change_file` | `crates/app_project/src/edit/library.rs` |
@@ -124,6 +125,9 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The colour picker for a colour in the project, from any place | `fields::pick` | `fields/color.rs` |
 | Curves and gradients, whole or as a small picture in a low row (`Field::small`) | come with `fields::control`; how high: `fields::tall` | `fields/curves.rs`, `fields/ramp.rs`, `fields/unfolded.rs` |
 | Taking hold of a point, a stop or a handle | `grip` | `grip.rs` |
+| A list where the picture shows what the pointer is on, and nothing is kept before he clicks | `try_out` | `fields/choice.rs` |
+| The font of a text, its style and what else it can do | come with `fields::control`; the style row: `fields::font_style` | `fields/font.rs` |
+| A list of layers, masks, files or comps to point at | comes with `fields::control`; what is in it: `App::may_point_at` | `fields/thing.rs` |
 | The code editor of a value, and its line under a row | `fields::code::open`, `line` | `fields/code.rs` |
 | The menu of a value | comes with `fields::control` | `fields/value_menu.rs` |
 | How a number is shown, typed and dragged | `shown`, `typed`, `dragged`, `rounded` | `numbers.rs` |
