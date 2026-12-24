@@ -1,6 +1,7 @@
 //! The building blocks every panel is made of, and the only place that touches egui's own controls. A panel puts these
 //! together and never draws a field, a button or a menu itself. The list is in `COMPONENTS.md`.
 
+pub mod board;
 mod brand;
 pub mod buttons;
 pub mod carry;

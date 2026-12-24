@@ -273,6 +273,11 @@ impl Project {
         }
     }
 
+    /// Is this a value inside a graph?
+    pub fn is_on_a_node(&self, at: &Address) -> bool {
+        matches!(at.owner, Thing::Item(id) if matches!(self.holder(id), Some(Thing::Graph(_))))
+    }
+
     /// The marker, and the layer it is on. `None` there = it is on the comp itself.
     pub fn marker(&self, id: MarkerId) -> Option<(&Marker, Option<&Arc<Layer>>)> {
         match self.homes.get(&id.number())? {

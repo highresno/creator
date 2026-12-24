@@ -2,6 +2,7 @@
 //! he types; Enter keeps it, Shift+Enter gives a new line, Esc takes it back.
 
 use super::now;
+use crate::board::on_screen;
 use crate::buttons::tip;
 use crate::menu::{self, Menu, Pointed, Row};
 use crate::paint::{frame, text};
@@ -264,14 +265,19 @@ fn suggest(ui: &Ui, fits: &[String], lit: usize, field: Rect, id: Id) -> Option<
         return None;
     }
     let mut chosen = None;
-    menu::sheet(ui.ctx(), id.with("words"), field.left_bottom() + vec2(0.0, tokens::SPACE_1), |m: &mut Menu<'_>| {
-        for (i, word) in fits.iter().enumerate() {
-            let row = Row { words: word, current: i == lit, code: true, ..Row::default() };
-            if m.row(&row) == Pointed::Chosen {
-                chosen = Some(word.clone());
+    menu::sheet(
+        ui.ctx(),
+        id.with("words"),
+        on_screen(ui, field).left_bottom() + vec2(0.0, tokens::SPACE_1),
+        |m: &mut Menu<'_>| {
+            for (i, word) in fits.iter().enumerate() {
+                let row = Row { words: word, current: i == lit, code: true, ..Row::default() };
+                if m.row(&row) == Pointed::Chosen {
+                    chosen = Some(word.clone());
+                }
             }
-        }
-    });
+        },
+    );
     chosen
 }
 

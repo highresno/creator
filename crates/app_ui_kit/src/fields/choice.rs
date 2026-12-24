@@ -8,7 +8,7 @@ use crate::paint::width;
 use crate::tokens::{self, Type};
 use app_project::schema::{Choices, ParamSpec};
 use app_project::{Address, EditError, Value};
-use egui::{Context, Id, Rect, Ui, vec2};
+use egui::{Context, Id, Rect, Ui};
 
 /// A list. The picture shows each choice while the pointer is on it; nothing is kept before he clicks.
 pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) {
@@ -23,7 +23,7 @@ pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, va
     // While the list is open it remembers what was chosen before; the store holds the rest, as in any drag.
     let list = field.id.with("choices");
     if response.clicked() {
-        menu::open(ui.ctx(), list, rect.left_bottom() + vec2(0.0, tokens::SPACE_1), rect.width());
+        menu::open_below(ui, list, rect);
     }
     if !menu::is_open(ui.ctx(), list) && !Tried::is_going(ui.ctx(), list) {
         return;

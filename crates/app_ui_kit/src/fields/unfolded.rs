@@ -1,6 +1,7 @@
 //! In a low row a curve or a gradient is a small picture. A click opens the real one under it.
 
 use super::{Columns, Field, control, tall, touched};
+use crate::board::on_screen;
 use crate::paint::{frame, hairline};
 use crate::{Desk, keys, menu, picker, tokens};
 use app_project::Address;
@@ -38,7 +39,7 @@ pub(super) fn small_picture(
     frame(ui.painter(), rect, tokens::RADIUS, edge);
     touched(ui, desk, field, &response, None);
     if response.clicked() {
-        let open = Open { at: field.at.clone(), anchor: rect, new: true };
+        let open = Open { at: field.at.clone(), anchor: on_screen(ui, rect), new: true };
         ui.ctx().data_mut(|d| d.insert_temp(slot(), open));
     }
 }

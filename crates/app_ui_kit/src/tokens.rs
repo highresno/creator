@@ -87,6 +87,8 @@ pub const KEY_HERE_FILL: f32 = 0.30;
 pub const KEY_FILL: f32 = 0.12;
 pub const DRIVER_FILL: f32 = 0.45;
 pub const DISABLED: f32 = 0.45;
+/// A field that a wire decides about.
+pub const WIRED: f32 = 0.6;
 pub const TINT: f32 = 0.14;
 pub const TINT_EDGE: f32 = 0.45;
 pub const TINT_HOVER: f32 = 0.26;

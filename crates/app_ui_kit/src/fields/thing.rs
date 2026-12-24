@@ -8,7 +8,7 @@ use crate::paint::width;
 use crate::tokens::{self, Type};
 use app_labels::find::fits;
 use app_project::{Thing, Value};
-use egui::{Rect, Ui, vec2};
+use egui::{Rect, Ui};
 
 pub(super) fn thing(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, now: Option<Thing>) {
     let name = |desk: &Desk, thing: Option<Thing>| match thing {
@@ -21,7 +21,7 @@ pub(super) fn thing(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, now
     touched(ui, desk, field, &response, None);
     let list = field.id.with("things");
     if response.clicked() {
-        menu::open(ui.ctx(), list, rect.left_bottom() + vec2(0.0, tokens::SPACE_1), rect.width());
+        menu::open_below(ui, list, rect);
     }
     menu::searched(ui.ctx(), list, |m, typed| {
         let all = std::iter::once(None).chain(desk.app.may_point_at(field.at).into_iter().map(Some));

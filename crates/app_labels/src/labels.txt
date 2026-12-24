@@ -390,6 +390,8 @@ command.nodes.swap = Swap node type | swap
 command.nodes.time = Time on node | timing, milliseconds, ms, speed, slow, performance, node, nodes
 command.nodes.toggle_side = Inputs list | inputs, side panel, hide, show, node, nodes
 command.nodes.ungroup = Ungroup | group
+command.nodes.expose = Expose as input | expose, input, node, nodes, value
+command.nodes.unlink = Unlink value | unlink, wire, disconnect, node, nodes
 command.paint.brush = Brush | paint, draw, pen, pencil, stroke, colour
 command.paint.duplicate_drawing = Duplicate drawing to playhead | copy, paint, frame, cel, brush
 command.paint.eraser = Eraser | paint, erase, rubber, remove, clear
@@ -1269,6 +1271,9 @@ reason.nothing_to_link = Nothing to link
 reason.not_in_a_chain = Not in a chain
 reason.library_empty = Library is empty
 reason.not_over_nodes = Pointer is not over the nodes
+reason.not_on_a_node = Not a value on a node
+reason.is_linked = Is linked already
+reason.not_linked = Not linked
 
 # ---------- steps in the history that are not commands ----------
 step.value = Change value

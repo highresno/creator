@@ -2,6 +2,7 @@
 
 use super::boxed::{Boxed, To};
 use super::{Field, TOP, color, follows, put, small_picture, touched_with};
+use crate::board::on_screen;
 use crate::grip::{Grip, grip};
 use crate::menu::{Pointed, Row};
 use crate::paint::{across, checker, frame, rounded};
@@ -118,7 +119,7 @@ pub(super) fn ramp(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, 
     }
     if let Some(i) = to_pick {
         state.picked = Some(i);
-        color::pick_stop(ui.ctx(), desk, field.at, i, id, button);
+        color::pick_stop(ui.ctx(), desk, field.at, i, id, on_screen(ui, button));
     }
     place(ui, desk, field, pos2(button.left() - tokens::SPACE_2, bar), (&mut state, &shown));
     ui.ctx().data_mut(|d| d.insert_temp(slot, state));

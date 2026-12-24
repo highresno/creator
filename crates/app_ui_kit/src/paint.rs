@@ -1,13 +1,34 @@
 //! Text and lines, the same everywhere.
 
+use crate::board::zoom_of;
 use crate::tokens::{self, Type};
+use egui::emath::TSTransform;
+use egui::epaint::TextShape;
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
-use egui::{Align2, Color32, Galley, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, pos2};
+use egui::{Align2, Color32, FontId, Galley, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, pos2};
 use std::sync::Arc;
+
+/// Lays out one line of text. On a board that is zoomed the letters are made as large as they are seen, so they are
+/// sharp; `width` = where it is cut off.
+fn line_of(painter: &Painter, words: &str, look: Type, color: Color32, width: Option<f32>) -> Arc<Galley> {
+    let zoom = zoom_of(painter);
+    let font = look.font();
+    let mut job = LayoutJob::simple_singleline(words.to_owned(), FontId { size: font.size * zoom, ..font }, color);
+    if let Some(width) = width {
+        job.wrap = TextWrapping::truncate_at_width(width * zoom);
+    }
+    let galley = painter.layout_job(job);
+    if zoom == 1.0 {
+        return galley;
+    }
+    let mut shape = TextShape::new(Pos2::ZERO, galley, color);
+    shape.transform(TSTransform::from_scaling(1.0 / zoom));
+    shape.galley
+}
 
 /// Draws text and says where it is.
 pub fn text(painter: &Painter, at: Pos2, align: Align2, text: impl ToString, look: Type, color: Color32) -> Rect {
-    let galley = painter.layout_no_wrap(text.to_string(), look.font(), color);
+    let galley = line_of(painter, &text.to_string(), look, color, None);
     let place = align.anchor_size(at, galley.size());
     put(painter, place, galley, look);
     place
@@ -19,7 +40,7 @@ pub fn turned_text(painter: &Painter, at: Pos2, align: Align2, words: &str, look
     let from = align.anchor_size(Pos2::ZERO, galley.size()).min;
     // A quarter to the left: right becomes up and down becomes right.
     let start = at + egui::vec2(from.y, -from.x);
-    painter.add(egui::epaint::TextShape::new(start, galley, color).with_angle(-std::f32::consts::FRAC_PI_2));
+    painter.add(TextShape::new(start, galley, color).with_angle(-std::f32::consts::FRAC_PI_2));
 }
 
 /// Text that ends with ... when it does not fit. In the middle of `rect` from top to bottom, to one side of it.
@@ -27,9 +48,7 @@ pub fn text_in(painter: &Painter, rect: Rect, align: Align2, words: &str, look: 
     if rect.width() <= 0.0 {
         return Rect::from_min_size(rect.min, egui::Vec2::ZERO);
     }
-    let mut job = LayoutJob::simple_singleline(words.to_owned(), look.font(), color);
-    job.wrap = TextWrapping::truncate_at_width(rect.width());
-    let galley = painter.layout_job(job);
+    let galley = line_of(painter, words, look, color, Some(rect.width()));
     let place = align.align_size_within_rect(galley.size(), rect);
     put(painter, place, galley, look);
     place
@@ -81,13 +100,16 @@ pub fn text_found(
 pub(crate) fn put(painter: &Painter, place: Rect, galley: Arc<Galley>, look: Type) {
     let size = look.font().size;
     let above = |part: f32| (part * size).round();
-    let line = (place.center().y + (above(tokens::ASCENT) - above(tokens::DESCENT)) / 2.0).floor();
-    let own_line = galley.rows.first().and_then(|r| Some(r.pos.y + r.row.glyphs.first()?.pos.y)).unwrap_or(0.0);
+    let zoom = zoom_of(painter);
+    let line = place.center().y + (above(tokens::ASCENT) - above(tokens::DESCENT)) / 2.0;
+    let line = (line * zoom).floor() / zoom;
+    // The letters themselves are not made smaller again with the line they stand on (`line_of`).
+    let own_line = galley.rows.first().and_then(|r| Some(r.pos.y + r.row.glyphs.first()?.pos.y / zoom)).unwrap_or(0.0);
     painter.galley(egui::pos2(place.left(), line - own_line), galley, tokens::TEXT);
 }
 
 pub fn width(painter: &Painter, words: &str, look: Type) -> f32 {
-    painter.layout_no_wrap(words.to_owned(), look.font(), tokens::TEXT).size().x
+    line_of(painter, words, look, tokens::TEXT, None).size().x
 }
 
 pub fn hairline(color: Color32) -> Stroke {

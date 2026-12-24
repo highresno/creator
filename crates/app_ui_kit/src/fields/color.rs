@@ -1,6 +1,7 @@
 //! A colour as a value: the tile in its row, and the picker that changes it.
 
 use super::{Field, follows, now, touched};
+use crate::board::on_screen;
 use crate::picker::{self, Answer, Asked};
 use crate::rows::name_of;
 use crate::swatch::swatch;
@@ -27,7 +28,7 @@ pub(super) fn color(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, val
     let response = swatch(ui, field.id, tile, *color, picker::is_open_for(ui.ctx(), field.id));
     touched(ui, desk, field, &response, None);
     if response.clicked() {
-        pick(ui.ctx(), desk, field.at, field.id, tile);
+        pick(ui.ctx(), desk, field.at, field.id, on_screen(ui, tile));
     }
 }
 

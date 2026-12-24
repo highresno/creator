@@ -2,6 +2,7 @@
 //!
 //! A panel draws the name with [`name`], or asks [`over`] before it draws the name itself.
 
+use crate::board::on_screen;
 use crate::paint::{text_in, width};
 use crate::text_input::{self, Typing};
 use crate::tokens::{self, Type};
@@ -79,7 +80,7 @@ pub fn over(ui: &mut Ui, desk: &mut Desk, thing: Thing, rect: Rect, look: Type) 
     if now.place.is_none() {
         now.waited += 1;
         // In the panel under the pointer if it is there, else anywhere.
-        if now.waited > 1 || ui.ctx().pointer_latest_pos().is_none_or(|p| ui.clip_rect().contains(p)) {
+        if now.waited > 1 || ui.ctx().pointer_latest_pos().is_none_or(|p| on_screen(ui, ui.clip_rect()).contains(p)) {
             now.place = Some(id);
         }
     }
@@ -87,12 +88,7 @@ pub fn over(ui: &mut Ui, desk: &mut Desk, thing: Thing, rect: Rect, look: Type) 
         ui.ctx().data_mut(|d| d.insert_temp(slot(), now));
         return false;
     }
-    let wide = (width(ui.painter(), &now.typed, look) + 3.0 * tokens::SPACE_1).max(tokens::RENAME_LEAST);
-    let middle = rect.center().y;
-    let half = tokens::RENAME_HEIGHT / 2.0;
-    let left = rect.left() - tokens::SPACE_1;
-    let field = Rect::from_min_max(pos2(left, middle - half), pos2(left + wide, middle + half));
-    let typing = text_input::over(ui, id.with("field"), field, &mut now.typed, look, Align::LEFT);
+    let typing = field(ui, id, rect, &mut now.typed, look);
     if typing == Typing::Going {
         ui.ctx().data_mut(|d| d.insert_temp(slot(), now));
         return true;
@@ -105,6 +101,48 @@ pub fn over(ui: &mut Ui, desk: &mut Desk, thing: Thing, rect: Rect, look: Type) 
         desk.check(done);
     }
     false
+}
+
+/// A name that belongs to no [`Thing`], such as that of an input of a graph: the same field, and what he wrote once he is
+/// done. `id` = where it stands, `what` = what is named, for [`start_word`].
+pub fn word(ui: &mut Ui, what: Id, words: &str, rect: Rect, look: Type, color: Color32) -> Option<String> {
+    let slot = Id::unique("renaming_a_word");
+    let id = ui.scope_id().with(("rename", what));
+    let letters = rect.with_max_x((rect.left() + width(ui.painter(), words, look).max(LEAST)).min(rect.right()));
+    let twice = ui.input(|i| i.pointer.button_double_clicked(PointerButton::Primary));
+    if twice && !menu::any_open(ui.ctx()) && ui.rect_contains_pointer(letters) {
+        ui.ctx().data_mut(|d| d.insert_temp(slot, (what, Some(id), words.to_owned())));
+    }
+    let now = ui.ctx().data(|d| d.get_temp::<(Id, Option<Id>, String)>(slot));
+    let Some((_, _, mut typed)) = now.filter(|(w, place, _)| *w == what && place.is_none_or(|p| p == id)) else {
+        text_in(ui.painter(), rect, Align2::LEFT_CENTER, words, look, color);
+        return None;
+    };
+    let typing = field(ui, id, rect, &mut typed, look);
+    if typing == Typing::Going {
+        ui.ctx().data_mut(|d| d.insert_temp(slot, (what, Some(id), typed)));
+        return None;
+    }
+    ui.ctx().data_mut(|d| d.remove::<(Id, Option<Id>, String)>(slot));
+    let typed = typed.trim();
+    (typing == Typing::Done && !typed.is_empty() && typed != words).then(|| typed.to_owned())
+}
+
+/// From a menu: the field opens where [`word`] draws the name of `what`.
+pub fn start_word(ctx: &Context, what: Id, words: &str) {
+    let slot = Id::unique("renaming_a_word");
+    ctx.data_mut(|d| d.insert_temp(slot, (what, None::<Id>, words.to_owned())));
+    ctx.request_repaint();
+}
+
+/// Around the letters where they stand, and wider while he writes.
+fn field(ui: &mut Ui, id: Id, rect: Rect, typed: &mut String, look: Type) -> Typing {
+    let wide = (width(ui.painter(), typed, look) + 3.0 * tokens::SPACE_1).max(tokens::RENAME_LEAST);
+    let middle = rect.center().y;
+    let half = tokens::RENAME_HEIGHT / 2.0;
+    let left = rect.left() - tokens::SPACE_1;
+    let field = Rect::from_min_max(pos2(left, middle - half), pos2(left + wide, middle + half));
+    text_input::over(ui, id.with("field"), field, typed, look, Align::LEFT)
 }
 
 /// The place to hit is a little wider than a short name.

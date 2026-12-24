@@ -1,5 +1,6 @@
 //! Every menu and dropdown list. Square, one lighter grey, no check marks: what is chosen is violet.
 
+use crate::board::on_screen;
 use crate::paint::{self, hairline, text, text_in, width};
 use crate::text_input;
 use crate::tokens::{self, Type};
@@ -40,6 +41,12 @@ pub fn open_under(ctx: &Context, id: Id, button: Rect) {
     ctx.data_mut(|d| {
         d.insert_temp(slot(), Open { id, at, width, from_right: true, new: true, typed: String::new(), lit: 0 })
     });
+}
+
+/// Right under a field and as wide, also when the field is on a board that is zoomed.
+pub(crate) fn open_below(ui: &Ui, id: Id, field: Rect) {
+    let field = on_screen(ui, field);
+    open(ui.ctx(), id, field.left_bottom() + vec2(0.0, tokens::SPACE_1), field.width());
 }
 
 pub fn close(ctx: &Context) {

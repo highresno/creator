@@ -95,6 +95,12 @@ impl Docking {
         let layer = ctx.layer_id_at(at)?;
         let windows = &self.layouts.current().now.floating;
         let tree = windows.iter().position(|w| LayerId::new(Order::Middle, window_id(w.id)) == layer);
+        // A board in a window has a layer of its own.
+        let on_a_board = || {
+            let over = places.areas.iter().rev().find(|a| a.tree > 0 && a.rect.contains(at));
+            over.filter(|_| layer.order == Order::Middle).map(|a| a.tree - 1)
+        };
+        let tree = tree.or_else(on_a_board);
         let on_the_ground = layer.order == Order::Background;
         let tree = tree.map(|n| n + 1).or(on_the_ground.then_some(0));
         // A window that is being carried is not what it is carried over.

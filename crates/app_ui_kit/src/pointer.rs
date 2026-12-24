@@ -1,6 +1,7 @@
 //! Moving around in a panel, the same in all of them: the wheel zooms, Alt + wheel goes through time, Ctrl + wheel
 //! sideways, the middle button takes hold of the view.
 
+use crate::board::on_screen;
 use crate::{icons, keys, paint, tokens};
 use egui::{
     Area, Context, Event, Id, LayerId, MouseWheelUnit, Order, PointerButton, Pos2, Rect, Response, Sense, Ui, Vec2,
@@ -27,12 +28,13 @@ const DRAG_ZOOM: f32 = 0.006;
 /// What the wheel and the middle button do to a view now, while the pointer is in it.
 pub fn moved(ui: &Ui, rect: Rect) -> Option<Moved> {
     let ctx = ui.ctx();
-    let at = ctx.pointer_latest_pos().filter(|p| rect.contains(*p) && ui.rect_contains_pointer(rect));
+    let screen = on_screen(ui, rect);
+    let at = ctx.pointer_latest_pos().filter(|p| screen.contains(*p) && ui.rect_contains_pointer(rect));
     let (dragged, began) = ctx.input(|i| {
         let middle = i.pointer.button_down(PointerButton::Middle);
         (middle.then(|| i.pointer.delta()), i.pointer.press_origin())
     });
-    if let Some(by) = dragged.filter(|d| *d != Vec2::ZERO && began.is_some_and(|b| rect.contains(b))) {
+    if let Some(by) = dragged.filter(|d| *d != Vec2::ZERO && began.is_some_and(|b| screen.contains(b))) {
         return Some(Moved::Pan(by));
     }
     let at = at?;
@@ -62,7 +64,7 @@ pub fn moved(ui: &Ui, rect: Rect) -> Option<Moved> {
 pub fn zoomed_by_hand(ui: &Ui, rect: Rect) -> Option<(f32, Pos2)> {
     let (down, by, from) =
         ui.input(|i| (i.pointer.button_down(PointerButton::Middle), i.pointer.delta(), i.pointer.press_origin()));
-    let from = from.filter(|p| down && keys::in_steps(ui.ctx()) && rect.contains(*p))?;
+    let from = from.filter(|p| down && keys::in_steps(ui.ctx()) && on_screen(ui, rect).contains(*p))?;
     Some((((by.x - by.y) * DRAG_ZOOM).exp(), from))
 }
 

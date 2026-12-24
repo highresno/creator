@@ -137,6 +137,39 @@ fn value_row(
     ui.set_opacity(was);
 }
 
+/// One value in a row by itself, as on a node: its field takes what its own name leaves. `draw_name` = the room for the
+/// name, for who lets him change it there.
+pub fn one(
+    ui: &mut Ui,
+    desk: &mut Desk,
+    (at, spec): (&Address, &ParamSpec),
+    row: Rect,
+    draw_name: impl FnOnce(&mut Ui, &mut Desk, Rect, &str),
+) {
+    let id = ui.scope_id().with(("value", at));
+    let field = Field { at, spec, id, small: false };
+    named(ui, desk, &field, row);
+    let pairs = spec.control() == Control::NumberPair || turns(spec);
+    let columns = Columns::of(row.width(), pairs);
+    if tall(ui, desk, at, spec, row.width()).is_some() {
+        return control(ui, desk, &field, row, columns);
+    }
+    let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
+    let name = name_of(spec);
+    let own = width(ui.painter(), &name, Type::Label).min(inside.width() / 2.0);
+    let left = match (spec.control(), columns.width()) {
+        (Control::NumberPair | Control::NumberField, Some(wide)) => inside.right() - wide,
+        _ => inside.left() + own + tokens::SPACE_2,
+    };
+    let place = inside.with_min_x(left);
+    control(ui, desk, &field, place.shrink2(vec2(0.0, 1.5)), columns);
+    draw_name(ui, desk, inside.with_max_x(left - tokens::SPACE_2), &name);
+}
+
+fn turns(spec: &ParamSpec) -> bool {
+    spec.unit == Unit::Degrees && spec.control() == Control::NumberField
+}
+
 /// A row of its own that is not a value of the project: its name to the left, on a lighter ground. Gives the room for
 /// what stands to the right.
 pub fn plain(ui: &Ui, row: Rect, name: &str) -> Rect {

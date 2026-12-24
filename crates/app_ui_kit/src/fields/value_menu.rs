@@ -25,6 +25,11 @@ pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>) {
         plain(m, desk, "menu.delete_key", None, key != Some(true), |d| d.app.toggle_key(field.at));
         plain(m, desk, "menu.clear_keys", None, !animated, |d| d.app.clear_keys(field.at));
     }
+    if desk.app.store.project().is_on_a_node(field.at) {
+        m.line();
+        let is_wired = desk.app.wired(field.at).is_some();
+        m.command(desk, if is_wired { "nodes.unlink" } else { "nodes.expose" });
+    }
     m.line();
     m.command_row(desk, "value.paste_driver", &Row { caption: &whence, ..Row::default() });
     m.command(desk, "value.remove_driver");

@@ -12,7 +12,7 @@ use app_labels::find::fits;
 use app_project::content::{Font, Tags};
 use app_project::{Address, Value};
 use app_text::FontStyle;
-use egui::{Id, Rect, Response, Ui, vec2};
+use egui::{Id, Rect, Response, Ui};
 use std::sync::Arc;
 
 /// So long the pointer rests on a font before it is opened, in seconds: he may only be passing.
@@ -25,7 +25,7 @@ fn button(ui: &Ui, id: Id, rect: Rect, words: &str) -> Response {
 }
 
 fn open(ui: &Ui, list: Id, rect: Rect) {
-    menu::open(ui.ctx(), list, rect.left_bottom() + vec2(0.0, tokens::SPACE_1), rect.width());
+    menu::open_below(ui, list, rect);
 }
 
 /// The rows that fit what he types, those that fit best first. Gives the one the pointer is on, and if it was clicked.

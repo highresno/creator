@@ -180,6 +180,15 @@ const SCENES: &[Scene] = &[
     }),
     ("nodes, one picked", NODES, |a| pick_nodes(a, |k| k == "math")),
     ("nodes, the ends picked", NODES, |a| pick_nodes(a, |k| k == "in" || k == "out")),
+    ("nodes, over a value", NODES, |a| {
+        pick_nodes(a, |k| k == "math");
+        point_at_node(a, "math_a");
+    }),
+    ("nodes, over a linked value", NODES, |a| {
+        pick_nodes(a, |k| k == "math");
+        point_at_node(a, "math_a");
+        run(a, "nodes.expose");
+    }),
     ("nodes, two loose ones and a wide one", NODES, |a| {
         for kind in ["value", "math", "menu_switch"] {
             pick_nodes(a, |_| false);
@@ -242,6 +251,11 @@ fn pick_nodes(app: &mut App, wanted: fn(&str) -> bool) {
     let nodes = app.open_graph().unwrap().nodes().iter().filter(|n| wanted(n.kind.as_str()));
     let nodes: Vec<_> = nodes.map(|n| n.id).collect();
     app.pick_nodes(nodes);
+}
+
+fn point_at_node(app: &mut App, param: &str) {
+    let node = app.picked_nodes()[0].id;
+    app.session.pointed.value = Some(Address::new(Thing::Item(node), param));
 }
 
 fn make_group(app: &mut App) {

@@ -155,7 +155,8 @@ pub fn menu_wanted(response: &Response) -> Option<Pos2> {
         return None;
     }
     let used = response.ctx.data_mut(|d| d.remove_temp::<bool>(no_menu())).unwrap_or(false);
-    response.interact_pointer_pos().filter(|_| !used)
+    let on_screen = response.ctx.layer_transform_to_global(response.layer_id).unwrap_or_default();
+    response.interact_pointer_pos().filter(|_| !used).map(|at| on_screen * at)
 }
 
 /// At the start of each picture: a right button that is no longer down has done its job.

@@ -6,7 +6,7 @@ use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::letters::Letters;
 use crate::media::MediaSession;
-use crate::nodes::{Library, NodesRequest, NodesView};
+use crate::nodes::{Library, NodesRequest, NodesView, WiredValues};
 use crate::places::Boxes;
 use crate::preferences::{Preferences, SettingsPage};
 use crate::routes::Routes;
@@ -185,6 +185,7 @@ pub struct App {
     /// The one way to the files on his disks.
     pub files: AppFiles,
     pub(crate) boxes: RefCell<Boxes>,
+    pub(crate) wired: RefCell<WiredValues>,
 }
 
 impl App {

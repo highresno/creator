@@ -11,6 +11,7 @@ mod place;
 pub mod shape;
 mod view;
 pub mod wire;
+mod wired;
 
 use crate::needs::when;
 use crate::{App, Command, Reason};
@@ -21,6 +22,8 @@ pub use board::Board;
 pub use library::Library;
 pub use place::{Hand, Hanging, Placing, Pulled, Way, What};
 pub use view::{CopiedNodes, NodesView, ShownGraph};
+pub use wired::Wired;
+pub(crate) use wired::WiredValues;
 
 /// What only the panel can do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +41,8 @@ pub enum NodesRequest {
 }
 
 pub fn commands() -> Vec<Command> {
-    [adding::commands(), editing::commands(), graphs::commands(), groups::commands()].into_iter().flatten().collect()
+    let all = [adding::commands(), editing::commands(), graphs::commands(), groups::commands(), wired::commands()];
+    all.into_iter().flatten().collect()
 }
 
 fn a_graph(app: &App) -> Result<(), Reason> {

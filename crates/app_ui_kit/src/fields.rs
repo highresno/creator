@@ -23,7 +23,7 @@ use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Value};
 use choice::choice;
 pub use color::pick;
-use egui::{Color32, Id, Rect, Response, Sense, Ui, pos2};
+use egui::{Color32, Id, Rect, Response, Sense, Ui, UiBuilder, pos2};
 pub(crate) use font::style as font_style;
 use number::{link_button, number};
 use unfolded::small_picture;
@@ -40,6 +40,29 @@ pub struct Field<'a> {
 
 /// Draws the control the value has, to the right in `rect`.
 pub fn control(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Columns) {
+    let wired = desk.app.wired(field.at).unwrap_or_default();
+    if wired.parts != [false; 2] && (wired.pixels || wired.value.is_none()) {
+        return;
+    }
+    if wired.parts == [true; 2] {
+        return locked(ui, true, |ui| free(ui, desk, field, rect, columns, [false; 2]));
+    }
+    free(ui, desk, field, rect, columns, wired.parts);
+}
+
+/// A wire decides: it is seen, but he can not change it here.
+fn locked(ui: &mut Ui, on: bool, draw: impl FnOnce(&mut Ui)) {
+    if !on {
+        return draw(ui);
+    }
+    let mut still = ui.new_child(UiBuilder::new().max_rect(ui.max_rect()).id_salt("wired"));
+    still.visuals_mut().disabled_alpha = tokens::WIRED;
+    still.disable();
+    draw(&mut still);
+}
+
+/// `wired` = the numbers of a pair that a wire decides.
+fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Columns, wired: [bool; 2]) {
     let Some(value) = now(desk, field.at) else { return };
     match field.spec.control() {
         Control::Slider if !field.small => number(ui, desk, field, Part::Whole, rect),
@@ -51,9 +74,9 @@ pub fn control(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, colu
         Control::Slider | Control::NumberField => number(ui, desk, field, Part::Whole, columns.single(rect)),
         Control::NumberPair => {
             let [left, link, right] = columns.pair(rect);
-            number(ui, desk, field, Part::X, left);
+            locked(ui, wired[0], |ui| number(ui, desk, field, Part::X, left));
             link_button(ui, desk, field, link);
-            number(ui, desk, field, Part::Y, right);
+            locked(ui, wired[1], |ui| number(ui, desk, field, Part::Y, right));
         }
         Control::Switch => {
             let on = value == Value::Bool(true);
@@ -153,7 +176,8 @@ impl Columns {
 }
 
 fn now(desk: &Desk, at: &Address) -> Option<Value> {
-    desk.app.value_now(at)
+    let wired = desk.app.wired(at).and_then(|w| w.value);
+    wired.or_else(|| desk.app.value_now(at))
 }
 
 /// Backspace, I and the commands about one value work on the one under the pointer; the right button opens its menu.
@@ -162,7 +186,7 @@ fn touched(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: &Response, com
     touched_with(ui, desk, field, response, component, |_, _| {});
 }
 
-/// Over its name it is the whole value, not one of its numbers.
+/// Over its name, or the rest of its row, it is the whole value, not one of its numbers.
 pub(crate) fn named(ui: &Ui, desk: &mut Desk, field: &Field<'_>, name: Rect) {
     touched(ui, desk, field, &ui.interact(name, field.id.with("name"), Sense::click()), None);
 }
