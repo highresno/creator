@@ -101,6 +101,31 @@ pub enum Filter {
     NoBin,
 }
 
+impl Filter {
+    /// What it is about. Filters about the same thing add to each other, others narrow it down. Its words are in
+    /// `app_labels` under `filter.`; one without words says it all by itself.
+    pub fn field(&self) -> &'static str {
+        match self {
+            Self::Kind(_) => "kind",
+            Self::Resolution(_) => "resolution",
+            Self::Upright => "upright",
+            Self::Rate(_) => "rate",
+            Self::LongerThan(_) => "longer",
+            Self::ShorterThan(_) => "shorter",
+            Self::Used(_) => "used",
+            Self::Favorite => "favorite",
+            Self::Missing => "missing",
+            Self::Alpha => "alpha",
+            Self::AddedWithin(_) => "added",
+            Self::Label(_) => "label",
+            Self::Bin(_) | Self::NoBin => "bin",
+        }
+    }
+}
+
+/// Code names of the label colours, for media, clips, tracks and markers, as they stand in the menus.
+pub const LABEL_COLORS: [&str; 8] = ["red", "orange", "yellow", "green", "cyan", "blue", "violet", "pink"];
+
 /// What lies in the Media panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

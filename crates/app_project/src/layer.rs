@@ -78,6 +78,14 @@ impl LayerKind {
     }
 
     /// The file it shows, if it shows one.
+    /// The file or comp it shows.
+    pub fn shows(&self) -> Option<crate::Thing> {
+        match self {
+            Self::Comp { comp } => Some(crate::Thing::Comp(*comp)),
+            other => other.media().map(crate::Thing::Media),
+        }
+    }
+
     pub fn media(&self) -> Option<MediaId> {
         match self {
             Self::Image { media } | Self::Video { media } | Self::Audio { media } => Some(*media),

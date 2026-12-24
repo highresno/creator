@@ -1,0 +1,174 @@
+//! What lies in the Media panel: the files and the comps of the project, with what the list says about them.
+
+use super::Column;
+use crate::App;
+use app_labels::{media as words, text};
+use app_project::{Comp, CompId, EntryKind, Filing, MediaItem, MediaKind, Project, Thing};
+use app_time::Fps;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::sync::Arc;
+
+#[derive(Debug, Clone)]
+pub struct Entry {
+    pub thing: Thing,
+    pub kind: EntryKind,
+    /// `None` for a comp.
+    pub item: Option<Arc<MediaItem>>,
+    pub name: String,
+    pub size: [u32; 2],
+    pub fps: Option<Fps>,
+    pub seconds: f64,
+    pub filing: Filing,
+    /// The comps that show it.
+    pub used_in: Vec<CompId>,
+    pub missing: bool,
+}
+
+impl App {
+    /// Everything there is, in the order it came.
+    pub fn media_entries(&self) -> Vec<Entry> {
+        let project = self.store.project();
+        let used = used_in(project);
+        let used = |thing: Thing| used.get(&thing).map(|c| c.iter().copied().collect()).unwrap_or_default();
+        let files = project.media().map(|item| {
+            let thing = Thing::Media(item.id);
+            Entry {
+                thing,
+                kind: match item.facts.kind {
+                    MediaKind::Video => EntryKind::Video,
+                    MediaKind::Image => EntryKind::Image,
+                    MediaKind::Audio => EntryKind::Audio,
+                },
+                item: Some(item.clone()),
+                name: app_labels::thing(project, thing),
+                size: item.facts.size,
+                fps: item.facts.fps,
+                seconds: item.facts.seconds,
+                filing: item.filing.clone(),
+                used_in: used(thing),
+                missing: self.files.is_missing(Path::new(&item.path)),
+            }
+        });
+        files.chain(project.comps().map(|comp| of_comp(project, comp, used(Thing::Comp(comp.id))))).collect()
+    }
+}
+
+fn of_comp(project: &Project, comp: &Comp, used_in: Vec<CompId>) -> Entry {
+    let thing = Thing::Comp(comp.id);
+    Entry {
+        thing,
+        kind: EntryKind::Comp,
+        item: None,
+        name: app_labels::thing(project, thing),
+        size: comp.size,
+        fps: Some(comp.fps),
+        seconds: comp.fps.seconds(comp.range.end - comp.range.start),
+        filing: comp.filing.clone(),
+        used_in,
+        missing: false,
+    }
+}
+
+fn used_in(project: &Project) -> BTreeMap<Thing, BTreeSet<CompId>> {
+    let mut used: BTreeMap<Thing, BTreeSet<CompId>> = BTreeMap::new();
+    for (comp, layer) in project.comps().flat_map(|c| c.layers().map(|l| (c.id, l))) {
+        if let Some(thing) = layer.kind.shows() {
+            used.entry(thing).or_default().insert(comp);
+        }
+    }
+    used
+}
+
+impl Entry {
+    pub fn source_name(&self) -> &str {
+        self.item.as_ref().map_or(&self.name, |i| i.file_name())
+    }
+
+    /// The name to show: his, or that of the file.
+    pub fn shown_name(&self, of_source: bool) -> &str {
+        if of_source { self.source_name() } else { &self.name }
+    }
+
+    pub fn size_text(&self) -> String {
+        if self.size[0] == 0 { String::new() } else { format!("{}×{}", self.size[0], self.size[1]) }
+    }
+
+    pub fn format_text(&self) -> String {
+        let Some(item) = &self.item else { return String::new() };
+        let known = app_labels::get(&format!("media_format.{}", item.about.format));
+        known.map_or_else(|| item.about.format.to_uppercase(), |l| l.text.clone())
+    }
+
+    /// Files with pictures have a profile. A comp is worked out in the project's own colours.
+    pub fn color_text(&self) -> &'static str {
+        let item = self.item.as_ref().filter(|_| self.kind != EntryKind::Audio);
+        item.map_or("", |i| text(profile_label(i.color().0.code)))
+    }
+
+    pub fn sound_text(&self) -> String {
+        let Some(sound) = self.item.as_ref().and_then(|i| i.about.sound) else { return String::new() };
+        let channels = match sound.channels {
+            1 => text("sound.mono").to_owned(),
+            2 => text("sound.stereo").to_owned(),
+            n => format!("{n} {}", text("sound.channels")),
+        };
+        format!("{} kHz {channels}", f64::from(sound.rate) / 1000.0)
+    }
+
+    /// What stands in a column of the list. Pictures and labels are drawn and have no words.
+    pub fn cell(&self, column: Column, project: &Project, view: &super::MediaView) -> String {
+        match column {
+            Column::Label => String::new(),
+            Column::Name => self.shown_name(view.source_names).to_owned(),
+            Column::Kind => text(&format!("media_kind.{}", self.kind.code())).to_owned(),
+            Column::Length => short_time(self.seconds),
+            Column::Size => self.size_text(),
+            Column::Rate => self.fps.map(words::rate).unwrap_or_default(),
+            Column::Format => self.format_text(),
+            Column::Color => self.color_text().to_owned(),
+            Column::Sound => self.sound_text(),
+            Column::Bin => match self.filing.bin.and_then(|b| project.bin(b)) {
+                Some(bin) => app_labels::name(&bin.name, None),
+                None => text("media_place.no_bin").to_owned(),
+            },
+            Column::Used if self.used_in.is_empty() => String::new(),
+            Column::Used => self.used_in.len().to_string(),
+            Column::Bytes => bytes(self.item.as_ref().map_or(0, |i| i.about.bytes)),
+            Column::Added => super::date::when(self.filing.added, crate::files::now()),
+            Column::File => self.item.as_ref().map(|i| i.path.clone()).unwrap_or_default(),
+        }
+    }
+
+    /// The line under a small picture.
+    pub fn info(&self) -> String {
+        let rate = self.fps.map(|f| format!("{} fps", words::rate(f))).unwrap_or_default();
+        let parts = match self.kind {
+            EntryKind::Audio => [self.format_text(), self.sound_text(), String::new()],
+            _ => [self.size_text(), rate, self.format_text()],
+        };
+        parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ")
+    }
+}
+
+pub fn profile_label(code: &str) -> &'static str {
+    app_labels::get(&format!("color_profile.{code}")).map_or("", |l| &l.text)
+}
+
+/// `0:07`, `1:02:03`. Nothing for a still picture.
+pub fn short_time(seconds: f64) -> String {
+    let s = seconds.round() as u64;
+    match (s / 3600, s / 60 % 60, s % 60) {
+        (0, 0, 0) => String::new(),
+        (0, m, s) => format!("{m}:{s:02}"),
+        (h, m, s) => format!("{h}:{m:02}:{s:02}"),
+    }
+}
+
+pub fn bytes(bytes: u64) -> String {
+    match bytes as f64 / 1e6 {
+        _ if bytes == 0 => String::new(),
+        mb if mb >= 1000.0 => format!("{:.1} GB", mb / 1000.0),
+        mb => format!("{} MB", mb.round().max(1.0)),
+    }
+}

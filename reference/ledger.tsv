@@ -33,8 +33,10 @@ command.area.maximize	4	not_verified	video_app/tests/window/docking.rs::tab_give
 command.edit.deselect	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.edit.redo	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.edit.undo	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.file.import	4	open	
-command.file.new_project	4	open	
+command.file.import	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.file.new_project	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.file.open_project	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.file.save_project_as	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.name.number	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.name.reset	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.value.copy_value	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
@@ -97,7 +99,7 @@ command.layer.parent	5	partial	app_commands/tests/every_command.rs::all_picked_l
 command.layer.paste	5	open	
 command.layer.remove_all_effects	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.layer.rename	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.layer.replace_source	5	open	
+command.layer.replace_source	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.reset_position	5	open	
 command.layer.reset_rotation	5	open	
 command.layer.reset_scale	5	open	
@@ -158,16 +160,25 @@ command.view.frame_selected	5	open
 command.view.pixel_grid	5	open	
 command.view.rulers	5	open	
 command.view.transform	5	open	
-command.media.bins	6	open	
-command.media.color_profile	6	open	
-command.media.delete_bin	6	open	
-command.media.details	6	open	
-command.media.grid	6	open	
-command.media.list	6	open	
-command.media.new_comp	6	open	
-command.media.rename	6	open	
-command.media.save_smart_bin	6	open	
-command.media.save_smart_bin_new	6	open	
+command.media.bins	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.color_profile	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.delete	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.delete_bin	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.details	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.favorite	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.grid	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.list	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.new_bin	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.new_comp	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.relink	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.reload	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.rename	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.replace	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.save_smart_bin	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.save_smart_bin_new	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.show_in_bin	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.show_in_folder	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.media.sides	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.new_vector	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.mask.brush	7	open	
 command.mask.follow	7	open	

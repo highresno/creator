@@ -214,6 +214,7 @@ version = "0.1.0"
 name = "app_commands"
 version = "0.1.0"
 dependencies = [
+ "app_color",
  "app_expr",
  "app_labels",
  "app_media",
@@ -280,6 +281,7 @@ name = "app_labels"
 version = "0.1.0"
 dependencies = [
  "app_project",
+ "app_time",
 ]
 
 [[package]]

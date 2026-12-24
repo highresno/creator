@@ -1,0 +1,326 @@
+//! The Media panel without its window: searching, smart bins, picking and what happens to the project.
+
+#![cfg(test)]
+
+use app_commands::{App, FilesFor, MediaPlace, Pick, Registry, ViewRequest};
+use app_labels::media as words;
+use app_project::{
+    BinId, EntryKind, FileAbout, Filter, LayerKind, MediaFacts, MediaKind, NewMedia, Place, Resolution, Rule, Thing,
+    Value,
+};
+use app_time::{Fps, Frame};
+use std::path::PathBuf;
+
+struct Panel {
+    app: App,
+    registry: Registry,
+}
+
+/// A name, what it is, its size, its rate and its length in seconds.
+type File = (&'static str, MediaKind, [u32; 2], Option<Fps>, f64);
+
+const FILES: [File; 5] = [
+    ("Sea wide.mov", MediaKind::Video, [3840, 2160], Some(Fps::FPS_25), 12.0),
+    ("Sea phone.mov", MediaKind::Video, [1080, 1920], Some(Fps::FPS_25), 4.0),
+    ("Boat 10.png", MediaKind::Image, [2000, 1000], None, 0.0),
+    ("Boat 2.png", MediaKind::Image, [1920, 1080], None, 0.0),
+    ("Waves.wav", MediaKind::Audio, [0, 0], None, 90.0),
+];
+
+impl Panel {
+    fn new() -> Self {
+        let mut app = App::default();
+        let file = |(path, kind, size, fps, seconds): File| {
+            let facts = MediaFacts { kind, size, fps, seconds, has_sound: kind != MediaKind::Image };
+            let about = FileAbout { format: "prores".into(), ..FileAbout::default() };
+            NewMedia { path: format!("D:\\Shoot\\{path}"), facts, about, color_profile: None }
+        };
+        let files = FILES.map(file).to_vec();
+        app.store.edit("import", Place::default(), |e| Ok(e.add_files(files, None, 0))).unwrap();
+        Self { app, registry: Registry::default() }
+    }
+    fn run(&mut self, command: &str) {
+        self.registry.run(command, &mut self.app).unwrap_or_else(|e| panic!("{command}: {e:?}"));
+    }
+    fn grey(&self, command: &str) -> Option<&'static str> {
+        self.registry.why_not(command, &self.app).map(|r| r.0)
+    }
+    /// The names on screen, in order.
+    fn shown(&self) -> Vec<String> {
+        self.app.found_media(&self.app.media_entries()).into_iter().map(|e| e.name).collect()
+    }
+    fn search(&mut self, words: &str, filters: &[Filter]) -> Vec<String> {
+        self.app.session.media.rule = Rule { words: words.into(), filters: filters.to_vec() };
+        self.shown()
+    }
+    fn thing(&self, name: &str) -> Thing {
+        self.app.media_entries().into_iter().find(|e| e.name == name).unwrap().thing
+    }
+    fn pick(&mut self, names: &[&str]) {
+        let things: Vec<_> = names.iter().map(|n| self.thing(n)).collect();
+        self.app.session.media.pick(things);
+    }
+    fn bin(&mut self, parent: Option<BinId>) -> BinId {
+        self.app.new_bin(parent).unwrap();
+        self.app.store.project().bins().last().unwrap().id
+    }
+}
+
+/// What he would type to find what has this name.
+fn last_word(key: &str) -> String {
+    app_labels::text(key).split(' ').next_back().unwrap().to_lowercase()
+}
+
+#[test]
+fn typed_words_are_words_and_every_one_must_be_found() {
+    let mut p = Panel::new();
+    assert_eq!(p.search("sea", &[]), ["Sea phone.mov", "Sea wide.mov"]);
+    assert_eq!(p.search("mov+WIDE", &[]), ["Sea wide.mov"]);
+    assert_eq!(p.search("3840x21", &[]), ["Sea wide.mov"], "the size, with an x that is on the keyboard");
+    let format = last_word("media_format.prores");
+    assert_eq!(p.search(&format!("{format} boat"), &[]), ["Boat 2.png", "Boat 10.png"], "numbers are read as numbers");
+    let still = last_word("media_kind.image");
+    assert_eq!(p.search(&still, &[]).len(), 2, "what it is can be typed as well");
+}
+
+#[test]
+fn filters_about_one_thing_add_up_and_about_two_things_narrow_down() {
+    let mut p = Panel::new();
+    let (video, image) = (Filter::Kind(EntryKind::Video), Filter::Kind(EntryKind::Image));
+    assert_eq!(p.search("", &[video.clone(), image.clone()]).len(), 4);
+    assert_eq!(p.search("", &[video.clone(), image, Filter::Upright]), ["Sea phone.mov"]);
+    assert_eq!(p.search("wide", &[video, Filter::Resolution(Resolution::Uhd)]), ["Sea wide.mov"]);
+    let between = [Filter::LongerThan(5.0), Filter::ShorterThan(20.0)];
+    assert_eq!(p.search("", &between), ["Sea wide.mov"], "longer and shorter are two things");
+}
+
+#[test]
+fn a_word_only_offers_filters_and_never_becomes_one() {
+    let mut p = Panel::new();
+    let bin = p.bin(None);
+    let entries = p.app.media_entries();
+    let meant = |word: &str| p.app.media_search().meant_by(word, &entries);
+    let kind = last_word("filter.kind");
+    assert_eq!(meant(&kind), EntryKind::ALL.map(Filter::Kind), "the name of the filter offers all it can be");
+    assert_eq!(meant(">30s"), [Filter::LongerThan(30.0)]);
+    assert_eq!(meant("<2m"), [Filter::ShorterThan(120.0)]);
+    assert_eq!(meant("25fps"), [Filter::Rate(Fps::FPS_25)]);
+    assert_eq!(meant(""), []);
+    let offers = meant(&last_word("filter.bin"));
+    assert!(offers.contains(&Filter::Bin(bin)) && offers.contains(&Filter::NoBin), "{offers:?}");
+}
+
+#[test]
+fn a_smart_bin_saves_what_is_on_screen_and_changes_are_a_trial() {
+    let mut p = Panel::new();
+    let bin = p.bin(None);
+    let files = [p.thing("Sea wide.mov"), p.thing("Boat 2.png")];
+    p.app.move_to_bin(&files, Some(bin)).unwrap();
+    p.app.pick_place(MediaPlace::Bin(bin), false);
+    assert_eq!(p.grey("media.save_smart_bin"), Some("nothing_to_save"));
+    assert_eq!(p.search("sea", &[]), ["Sea wide.mov"]);
+    p.run("media.save_smart_bin");
+    // It is picked, its rule stands in the field, and it finds the same.
+    let smart = p.app.searched_smart_bin().unwrap().clone();
+    assert_eq!(smart.rule, Rule { words: "sea".into(), filters: vec![Filter::Bin(bin)] });
+    assert_eq!((&p.app.session.media.rule, p.shown()), (&smart.rule, vec!["Sea wide.mov".to_owned()]));
+    assert_eq!(p.grey("media.save_smart_bin"), Some("nothing_to_save"));
+    // Its name is what it looks for.
+    let thing = Thing::SmartBin(smart.id);
+    let name = |p: &Panel| app_labels::thing(p.app.store.project(), thing);
+    assert_eq!(name(&p), format!("{} sea", words::bin_path(p.app.store.project(), bin)));
+
+    p.search("boat", &smart.rule.filters);
+    assert_eq!(p.shown(), ["Boat 2.png"], "a trial shows at once");
+    assert_eq!(p.app.store.project().smart_bin(smart.id).unwrap().rule, smart.rule, "and is not saved");
+    p.app.clear_media_search();
+    assert_eq!(p.app.session.media.rule, smart.rule);
+
+    p.search("boat", &smart.rule.filters);
+    p.run("media.save_smart_bin");
+    assert!(name(&p).ends_with("boat"));
+    p.run("edit.undo");
+    p.app.look_after_files();
+    assert_eq!(p.app.session.media.rule, smart.rule, "undo puts the old rule back in the field");
+
+    p.app.pick_place(MediaPlace::All, false);
+    assert!(p.app.session.media.rule.is_empty(), "the rule goes along when he leaves");
+}
+
+#[test]
+fn several_places_at_once_show_all_that_is_in_any_of_them() {
+    let mut p = Panel::new();
+    let (outer, other) = (p.bin(None), p.bin(None));
+    let inner = p.bin(Some(outer));
+    let (wide, boat) = (p.thing("Sea wide.mov"), p.thing("Boat 2.png"));
+    p.app.move_to_bin(&[wide], Some(inner)).unwrap();
+    p.app.move_to_bin(&[boat], Some(other)).unwrap();
+    p.app.pick_place(MediaPlace::Bin(outer), false);
+    assert_eq!(p.shown(), ["Sea wide.mov"], "with what lies in the bins inside it");
+    p.app.pick_place(MediaPlace::Bin(other), true);
+    assert_eq!(p.shown(), ["Boat 2.png", "Sea wide.mov"]);
+    p.app.pick_place(MediaPlace::Bin(outer), true);
+    assert_eq!(p.shown(), ["Boat 2.png"]);
+    p.app.pick_place(MediaPlace::Bin(other), true);
+    assert_eq!(p.shown(), ["Boat 2.png"], "the last one stays");
+}
+
+#[test]
+fn x_deletes_the_bins_or_the_media_whichever_was_picked_last() {
+    let mut p = Panel::new();
+    let bin = p.bin(None);
+    let wide = p.thing("Sea wide.mov");
+    p.app.move_to_bin(&[wide], Some(bin)).unwrap();
+    p.pick(&["Waves.wav"]);
+    p.app.pick_place(MediaPlace::Bin(bin), false);
+    p.run("media.delete");
+    assert_eq!(p.app.store.project().bins().count(), 0);
+    assert_eq!(p.app.store.project().media().count(), 5, "what lies in a bin is never deleted with it");
+    assert_eq!(p.app.media_places(), [MediaPlace::All]);
+    p.pick(&["Waves.wav", "Boat 2.png"]);
+    p.run("media.delete");
+    assert_eq!(p.app.store.project().media().count(), 3);
+    p.run("edit.undo");
+    assert_eq!(p.app.store.project().media().count(), 5);
+    assert_eq!(p.app.picked_media().len(), 2, "what came back is still picked");
+}
+
+#[test]
+fn deleting_the_open_comp_opens_another() {
+    let mut p = Panel::new();
+    p.run("comp.new");
+    let first = p.app.session.comp.unwrap();
+    p.run("comp.new");
+    let second = p.app.session.comp.unwrap();
+    p.app.session.media.pick([Thing::Comp(second)]);
+    p.run("media.delete");
+    assert_eq!(p.app.session.comp, Some(first));
+    p.app.session.media.pick([Thing::Comp(first)]);
+    p.run("media.delete");
+    assert_eq!(p.app.session.comp, None);
+    p.run("edit.undo");
+    assert_eq!(p.app.session.comp, Some(first));
+}
+
+#[test]
+fn a_file_that_goes_says_how_many_layers_went_with_it() {
+    let mut p = Panel::new();
+    p.pick(&["Sea wide.mov"]);
+    p.run("media.new_comp");
+    p.pick(&["Sea wide.mov"]);
+    p.run("media.delete");
+    assert_eq!(p.app.comp().unwrap().layers().count(), 0);
+    assert!(p.app.notices[0].text().contains('1'), "{:?}", p.app.notices[0].text());
+}
+
+#[test]
+fn a_comp_from_media_is_shaped_by_the_first_picture() {
+    let mut p = Panel::new();
+    p.pick(&["Waves.wav", "Sea phone.mov", "Boat 2.png"]);
+    p.run("media.new_comp");
+    let comp = p.app.comp().unwrap();
+    assert_eq!((comp.size, comp.fps, comp.range.end), ([1080, 1920], Fps::FPS_25, Frame(90 * 25)));
+    assert_eq!(app_labels::thing(p.app.store.project(), Thing::Comp(comp.id)), "Sea phone");
+    let top_down: Vec<_> = comp.draw_order().iter().rev().map(|l| l.kind.code().to_owned()).collect();
+    assert_eq!(top_down, ["video", "image", "audio"], "the first lies on top");
+    let still = comp.layers().find(|l| matches!(l.kind, LayerKind::Image { .. })).unwrap();
+    assert_eq!(still.span.end, Frame(125), "a still picture lasts 5 seconds");
+    let Value::Pair([x, y]) = still.params.get("scale").unwrap().base else { panic!("no scale") };
+    assert!((x - 1920.0 / 1080.0 * 100.0).abs() < 1e-9 && x == y, "it fills the comp: {x}");
+}
+
+#[test]
+fn a_comp_never_goes_into_itself() {
+    let mut p = Panel::new();
+    p.pick(&["Sea wide.mov"]);
+    p.run("media.new_comp");
+    let inner = p.app.session.comp.unwrap();
+    p.app.session.media.pick([Thing::Comp(inner)]);
+    p.run("media.new_comp");
+    p.app.open_comp(inner);
+    let layer = p.app.comp().unwrap().layers().next().unwrap().id;
+    p.app.pick([layer]);
+    let outer = p.app.store.project().comps().last().unwrap().id;
+    for comp in [inner, outer] {
+        p.app.session.media.pick([Thing::Comp(comp)]);
+        assert_eq!(p.grey("layer.replace_source"), Some("comp_in_itself"));
+    }
+    p.pick(&["Boat 2.png"]);
+    p.run("layer.replace_source");
+    assert!(matches!(p.app.selected()[0].kind, LayerKind::Image { .. }));
+    assert_eq!(p.grey("layer.replace_source"), Some("already_there"));
+}
+
+#[test]
+fn shift_picks_from_the_last_one_and_ctrl_one_by_one() {
+    let mut p = Panel::new();
+    let order: Vec<_> = p.app.found_media(&p.app.media_entries()).iter().map(|e| e.thing).collect();
+    let picked = |p: &Panel| order.iter().map(|t| p.app.session.media.picked.contains(t)).collect::<Vec<_>>();
+    p.app.pick_media(order[1], Pick::Only, &order);
+    p.app.pick_media(order[3], Pick::UpTo { keep: false }, &order);
+    assert_eq!(picked(&p), [false, true, true, true, false]);
+    p.app.pick_media(order[0], Pick::UpTo { keep: false }, &order);
+    assert_eq!(picked(&p), [true, true, false, false, false], "Shift still counts from the same one");
+    p.app.pick_media(order[4], Pick::Toggle, &order);
+    p.app.pick_media(order[0], Pick::Toggle, &order);
+    assert_eq!(picked(&p), [false, true, false, false, true]);
+}
+
+#[test]
+fn labels_favourites_and_profiles_go_on_all_that_is_picked_in_one_step() {
+    let mut p = Panel::new();
+    p.pick(&["Sea wide.mov", "Boat 2.png", "Waves.wav"]);
+    p.run("media.favorite");
+    p.app.label_media(Some("red")).unwrap();
+    p.app.pick_color_profile(Some("slog3_sgamut3cine")).unwrap();
+    assert_eq!(p.search("", &[Filter::Favorite, Filter::Label("red".into())]).len(), 3);
+    let color = |p: &Panel, name: &str| {
+        let entry = p.app.media_entries().into_iter().find(|e| e.name == name).unwrap();
+        entry.color_text().to_owned()
+    };
+    let log = app_labels::text("color_profile.slog3_sgamut3cine");
+    assert_eq!([color(&p, "Sea wide.mov"), color(&p, "Waves.wav")], [log, ""], "a sound has no colours");
+    p.run("edit.undo");
+    assert_ne!(color(&p, "Boat 2.png"), log);
+    p.run("media.favorite");
+    assert_eq!(p.search("", &[Filter::Favorite]).len(), 0, "all were favourites, so none is now");
+}
+
+#[test]
+fn files_go_into_the_bin_he_looks_in_and_are_picked() {
+    let mut p = Panel::new();
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app_media/tests/files");
+    let bin = p.bin(None);
+    p.app.pick_place(MediaPlace::Bin(bin), false);
+    let ask = FilesFor::Import(p.app.bin_for_new());
+    p.app.files.look_into(ask, vec![folder.join("hevc_groups.mp4"), folder.join("make.sh")]);
+    p.app.look_after_files();
+    let entry = p.app.media_entries().into_iter().find(|e| e.name == "hevc_groups.mp4").unwrap();
+    assert_eq!((entry.filing.bin, entry.missing), (Some(bin), false));
+    assert_eq!(p.app.picked_media(), [entry.thing]);
+    let about = &entry.item.unwrap().about;
+    assert!(about.format == "hevc" && about.bytes > 0);
+    let said: Vec<_> = p.app.notices.iter().map(|n| n.text()).collect();
+    assert!(said.len() == 1 && said[0].starts_with("make.sh"), "{said:?}");
+    // The others were made up, so they are missing.
+    assert_eq!(p.app.media_entries().iter().filter(|e| e.missing).count(), 5);
+    assert_eq!(p.grey("media.relink"), None);
+
+    let missing = p.thing("Sea wide.mov");
+    p.pick(&["Sea wide.mov"]);
+    assert_eq!(p.grey("media.new_comp"), Some("no_media_selected"), "there is no picture to make it from");
+    let Thing::Media(media) = missing else { panic!("not a file") };
+    p.app.files.look_into(FilesFor::Change { media, same: true }, vec![folder.join("h264_groups.mov")]);
+    p.app.look_after_files();
+    p.app.look_after_files();
+    let found = p.app.media_entries().into_iter().find(|e| e.thing == missing).unwrap();
+    assert_eq!((found.name.as_str(), found.missing), ("Sea wide.mov", false), "it keeps its name");
+    assert_eq!(found.source_name(), "h264_groups.mov");
+}
+
+#[test]
+fn a_new_bin_is_named_at_once() {
+    let mut p = Panel::new();
+    let bin = p.bin(None);
+    assert_eq!(p.app.requests, [ViewRequest::Rename(Thing::Bin(bin))]);
+}

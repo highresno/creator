@@ -1,6 +1,6 @@
 use crate::ViewTool;
 use crate::comp_cmds::Tabs;
-use crate::files::AppFiles;
+use crate::files::{AppFiles, FileRequest};
 use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::media::MediaSession;
@@ -64,8 +64,16 @@ pub struct Copied {
 pub struct Notice {
     /// Its words are in `app_labels`.
     pub label: &'static str,
-    /// What it is about: the name of a file.
+    /// What it is about: the name of a file, a number. It stands where the words say
+    /// `{}`, else in front of them.
     pub about: String,
+}
+
+impl Notice {
+    pub fn text(&self) -> String {
+        let words = app_labels::text(self.label);
+        if words.contains("{}") { words.replace("{}", &self.about) } else { format!("{}: {words}", self.about) }
+    }
 }
 
 /// Something only the window can do. The command asks; the panel does it.
@@ -86,6 +94,8 @@ pub enum ViewRequest {
     PickLabel,
     /// Show or hide the part of a panel that stands beside what matters most in it.
     ToggleList(Panel),
+    /// The list of colour profiles for the picked media.
+    PickColorProfile,
 }
 
 /// The project and what is picked in it. No window, no graphics card: every action can be tested with this alone.
@@ -94,6 +104,8 @@ pub struct App {
     pub store: Store,
     pub session: Session,
     pub requests: Vec<ViewRequest>,
+    /// For whoever has the window's file dialogs.
+    pub file_requests: Vec<FileRequest>,
     /// The window shows them and takes them away.
     pub notices: Vec<Notice>,
     /// The window keeps this right.

@@ -3,10 +3,12 @@
 
 #![cfg(test)]
 
-use app_commands::{ActsOn, App, LayoutFacts, Refused, Registry};
+use app_commands::{ActsOn, App, LayoutFacts, MediaPlace, Refused, Registry};
 use app_path::{Form, NewShape, add_shape};
 use app_project::content::{BrushStroke, Contour, Drawing, Font, Path, PathPoint};
-use app_project::{Address, Edit, Family, LayerKind, MediaFacts, MediaKind, Name, Project, Span, Thing, Value};
+use app_project::{
+    Address, Edit, Family, FileAbout, LayerKind, MediaFacts, MediaKind, Name, NewMedia, Project, Span, Thing, Value,
+};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -125,6 +127,45 @@ const SCENES: &[Scene] = &[
         Registry::default().run("value.expression_toggle", a).unwrap();
     }),
     ("tied to a parent", &["layer.new_empty", "layer.new_solid"], tie_to_first),
+    ("a file picked", &["comp.new"], |a| {
+        let files = add_files(a);
+        a.session.media.pick([files[0]]);
+    }),
+    ("files and a comp picked", &["comp.new"], |a| {
+        let comp = Thing::Comp(a.session.comp.unwrap());
+        let files = add_files(a);
+        a.session.media.pick(files.into_iter().chain([comp]));
+        a.session.media.view.list = true;
+    }),
+    ("a file with a locked layer picked", &["comp.new"], |a| {
+        add_sounds(a, 1);
+        lock_first(a);
+        let file = a.store.project().media().next().map(|m| Thing::Media(m.id));
+        a.session.media.pick(file);
+    }),
+    ("another file for the picked layer", &["comp.new"], |a| {
+        add_sounds(a, 1);
+        pick_all(a);
+        let files = add_files(a);
+        a.session.media.pick([files[1]]);
+    }),
+    ("bins picked", &["media.new_bin", "media.new_bin"], |a| {
+        let bins: Vec<_> = a.store.project().bins().map(|b| b.id).collect();
+        add_files(a);
+        bins.into_iter().for_each(|b| a.pick_place(MediaPlace::Bin(b), true));
+        a.pick_place(MediaPlace::All, true);
+    }),
+    ("searching", &["media.new_bin"], |a| {
+        let bin = a.store.project().bins().next().unwrap().id;
+        a.pick_place(MediaPlace::Bin(bin), false);
+        a.session.media.rule.words = "sea".into();
+        a.session.media.view.turn_sides();
+    }),
+    ("searching in places that do not fit", &[], |a| {
+        a.pick_place(MediaPlace::Recent, false);
+        a.pick_place(MediaPlace::Unused, true);
+        a.session.media.rule.words = "sea".into();
+    }),
     ("empty paint layer", &["comp.new"], |a| add_paint(a, 0)),
     ("painted", &["comp.new"], |a| {
         add_paint(a, 1);
@@ -233,6 +274,19 @@ fn add_sounds(app: &mut App, count: i64) {
         .unwrap();
 }
 
+/// A film, a still picture and a sound in the Media panel.
+fn add_files(app: &mut App) -> Vec<Thing> {
+    let kinds = [("sea.mov", MediaKind::Video), ("sea.png", MediaKind::Image), ("sea.wav", MediaKind::Audio)];
+    let file = |(path, kind): (&str, MediaKind)| {
+        let size = if kind == MediaKind::Audio { [0, 0] } else { [1920, 1080] };
+        let facts = MediaFacts { kind, size, fps: None, seconds: 3.0, has_sound: kind != MediaKind::Image };
+        NewMedia { path: path.into(), facts, about: FileAbout::default(), color_profile: None }
+    };
+    let files = kinds.map(file).to_vec();
+    let made = app.store.edit("add", app.place(), |e| Ok(e.add_files(files, None, 0))).unwrap();
+    made.into_iter().map(Thing::Media).collect()
+}
+
 fn lock_first(app: &mut App) {
     let track = app.comp().unwrap().tracks[0].id;
     app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
@@ -241,7 +295,7 @@ fn lock_first(app: &mut App) {
 type Seen = (Arc<Project>, app_commands::Session, usize);
 
 fn look(app: &App) -> Seen {
-    (Arc::clone(app.store.project()), app.session.clone(), app.requests.len())
+    (Arc::clone(app.store.project()), app.session.clone(), app.requests.len() + app.file_requests.len())
 }
 
 fn same((p1, s1, r1): &Seen, (p2, s2, r2): &Seen) -> bool {
@@ -287,10 +341,14 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
     };
     let nothing = |_: &mut App| {};
     let four = |id| [id; 4];
+    let another_file = |a: &mut App| {
+        let files = add_files(a);
+        a.session.media.pick([files[0]]);
+    };
     let first_effects = |a: &mut App| {
         a.session.parts = a.selected().iter().map(|l| l.items.of(Family::Effect)[0].id).collect();
     };
-    let setups: [Setup; 13] = [
+    let setups: [Setup; 14] = [
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], change_effects),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], first_effects),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur"], |a| {
@@ -314,6 +372,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         }),
         (&four("layer.new_solid"), nothing, &[], |a| write_code(a, "time * 10")),
         (&four("layer.new_solid"), nothing, &["time.next_frame"], nothing),
+        (&["comp.new"], |a| add_sounds(a, 4), &[], another_file),
         (&four("layer.new_solid"), nothing, &[], nothing),
         (
             &four("layer.new_solid"),

@@ -1,11 +1,11 @@
 //! New comps, layers and effects.
 
 use crate::{ActsOn, App, Command, Need};
-use app_project::{Edit, EditError, Family, LayerId, LayerKind, Name, Thing, schema};
+use app_project::{CompId, Edit, EditError, Family, LayerId, LayerKind, Name, Thing, schema};
 use app_time::{Fps, Frame};
 
-/// What the prototype starts with.
-const NEW_COMP_SIZE: [u32; 2] = [3840, 2160];
+/// Size and rate of a new comp, as in the prototype.
+pub(crate) const USUAL: ([u32; 2], Fps) = ([3840, 2160], Fps::FPS_25);
 
 pub fn commands() -> Vec<Command> {
     let mut out = vec![Command::new("comp.new", Need::Always, ActsOn::NotLayers, new_comp)];
@@ -27,10 +27,16 @@ pub fn commands() -> Vec<Command> {
 fn new_comp(app: &mut App) -> Result<(), EditError> {
     let comp = app.store.edit("comp.new", app.place(), |e| {
         let name = Name::next("comp", e.project().comps().map(|c| &c.name));
-        Ok(e.add_comp(name, NEW_COMP_SIZE, Fps::FPS_25, Frame(250)))
+        usual_comp(e, name)
     })?;
     app.open_comp(comp);
     Ok(())
+}
+
+fn usual_comp(e: &mut Edit<'_>, name: Name) -> Result<CompId, EditError> {
+    let comp = e.add_comp(name, USUAL.0, USUAL.1, Frame(250));
+    e.filing(Thing::Comp(comp))?.added = crate::files::now();
+    Ok(comp)
 }
 
 /// Right above the active layer, else on top, as long as the comp. No comp yet: one is made, in the same step. `then`
@@ -46,7 +52,7 @@ pub(crate) fn new_layer(
             Some(comp) => comp,
             None => {
                 let name = Name::next("comp", e.project().comps().map(|c| &c.name));
-                e.add_comp(name, NEW_COMP_SIZE, Fps::FPS_25, Frame(250))
+                usual_comp(e, name)?
             }
         };
         let home = e.project().comp(comp).cloned().ok_or(EditError::Missing("the comp"))?;

@@ -93,6 +93,7 @@ impl Shell {
                 ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
                 // The viewer thread opens the text here.
                 ViewRequest::EditText => {}
+                ViewRequest::PickColorProfile => {}
             }
             ui.ctx().request_repaint();
         }

@@ -50,6 +50,10 @@ const fn viewer(key: &'static str, command: &'static str) -> KeyBinding {
 
 /// In Nodes Tab goes into a group first.
 const MAXIMIZED: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties, Panel::Media];
+const fn media(key: &'static str, command: &'static str) -> KeyBinding {
+    KeyBinding { key, panels: &[Panel::Media], command }
+}
+
 const LAYER_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline];
 
 pub const BINDINGS: &[KeyBinding] = &[
@@ -91,6 +95,10 @@ pub const BINDINGS: &[KeyBinding] = &[
     timeline("Shift+→", "time.forward_10"),
     timeline("Home", "time.start"),
     timeline("End", "time.end"),
+    media("X", "media.delete"),
+    media("Delete", "media.delete"),
+    media("N", "media.sides"),
+    media("F2", "media.rename"),
 ];
 
 /// The command for a key in a panel.

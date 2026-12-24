@@ -1,0 +1,54 @@
+//! Files and comps as layers. The ONE way they get there: dropped in the timeline, in the viewer or as a new comp.
+
+use app_project::{CompId, Edit, EditError, LayerId, LayerKind, Name, Project, Span, Thing, TrackId, Value};
+use app_time::{Fps, Frame};
+
+/// So long a still picture lasts, in seconds.
+const STILL: f64 = 5.0;
+
+/// How many frames of a comp with this rate it fills.
+pub fn media_length(project: &Project, thing: Thing, fps: Fps) -> Frame {
+    let seconds = match thing {
+        Thing::Media(id) => project.media_item(id).map(|m| m.facts.seconds),
+        Thing::Comp(id) => project.comp(id).map(|c| c.fps.seconds(c.range.end - c.range.start)),
+        _ => None,
+    };
+    let seconds = seconds.filter(|s| *s > 0.0).unwrap_or(STILL);
+    Frame(((seconds * fps.per_second()).round() as i64).max(1))
+}
+
+/// The scale in percent that makes a picture fill the comp, with nothing empty at the edges.
+pub fn covering(picture: [u32; 2], comp: [u32; 2]) -> f64 {
+    let [width, height] = [0, 1].map(|i| {
+        let (own, room) = (picture.get(i).copied().unwrap_or(0), comp.get(i).copied().unwrap_or(0));
+        if own == 0 { 1.0 } else { f64::from(room) / f64::from(own) }
+    });
+    width.max(height) * 100.0
+}
+
+/// A new layer that shows a file or a comp, for as long as that lasts. A file fills the picture; a comp keeps its size.
+pub fn add_media_layer(
+    e: &mut Edit<'_>,
+    comp: CompId,
+    track: TrackId,
+    start: Frame,
+    thing: Thing,
+) -> Result<LayerId, EditError> {
+    let missing = EditError::Missing("the file or comp");
+    let home = e.project().comp(comp).ok_or(EditError::Missing("the comp"))?;
+    let (fps, room) = (home.fps, home.size);
+    let end = start + media_length(e.project(), thing, fps);
+    let (kind, scale) = match thing {
+        Thing::Media(id) => {
+            let facts = &e.project().media_item(id).ok_or(missing)?.facts;
+            (LayerKind::of_media(facts.kind, id), covering(facts.size, room))
+        }
+        Thing::Comp(id) => (LayerKind::Comp { comp: id }, 100.0),
+        _ => return Err(missing),
+    };
+    let layer = e.add_layer(comp, track, Span { start, end }, kind, Name::Source)?;
+    if let Some(prop) = e.layer(layer)?.params.get_mut("scale") {
+        prop.base = Value::Pair([scale; 2]);
+    }
+    Ok(layer)
+}

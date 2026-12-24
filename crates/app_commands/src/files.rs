@@ -15,11 +15,26 @@ pub enum FilesFor {
     Change { media: MediaId, same: bool },
 }
 
+/// Something about files that only the window can do: a dialog, another program, the file the project is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileRequest {
+    /// Choose files for this.
+    Choose(FilesFor),
+    ShowInFolder(MediaId),
+    /// Read the picked files again.
+    Reload,
+    /// An empty project. What was open is kept.
+    NewProject,
+    OpenProject,
+    SaveProjectAs,
+}
+
 pub type AppFiles = Files<FilesFor>;
 
 impl App {
     /// Once for each frame: takes in the files that have been looked into, and keeps an eye on those of the project.
     pub fn look_after_files(&mut self) {
+        self.look_after_search();
         while let Some(looked) = self.files.take_looked() {
             self.take_in(looked.ask, looked.files);
         }
@@ -46,12 +61,12 @@ impl App {
         let done = match ask {
             FilesFor::Import(bin) => {
                 let bin = bin.filter(|b| self.store.project().bin(*b).is_some());
-                let made = self.store.edit("import media", place, |e| Ok(e.add_files(good, bin, now())));
+                let made = self.store.edit("step.import_media", place, |e| Ok(e.add_files(good, bin, now())));
                 made.map(|made| self.session.media.pick(made.into_iter().map(Thing::Media)))
             }
             FilesFor::Change { media, same } => {
                 let Some(file) = good.into_iter().next() else { return };
-                let name = if same { "relink media" } else { "replace media" };
+                let name = if same { "media.relink" } else { "media.replace" };
                 self.store.edit(name, place, |e| e.change_file(media, file, same))
             }
         };

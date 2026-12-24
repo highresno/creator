@@ -10,3 +10,4 @@ workspace = true
 
 [dependencies]
 app_project.workspace = true
+app_time.workspace = true

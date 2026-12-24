@@ -2,8 +2,8 @@
 
 use super::Edit;
 use crate::{
-    AnyId, Bin, BinId, ColorChoice, EditError, Filing, Filter, Home, LayerId, LayerKind, MediaId, MediaItem, MediaKind,
-    Name, NewMedia, Rule, SmartBin, SmartBinId, Thing, Value, schema,
+    AnyId, Bin, BinId, ColorChoice, CompId, EditError, Filing, Filter, Home, LayerId, LayerKind, MediaId, MediaItem,
+    MediaKind, Name, NewMedia, Rule, SmartBin, SmartBinId, Thing, Value, schema,
 };
 use app_time::Frame;
 use std::collections::BTreeSet;
@@ -170,14 +170,27 @@ impl Edit<'_> {
 }
 
 impl crate::Project {
+    /// Can this comp not be put into the other: is it the same, or does it show it, however deep down?
+    pub fn holds_comp(&self, comp: CompId, other: CompId) -> bool {
+        let (mut seen, mut next) = (BTreeSet::new(), vec![comp]);
+        while let Some(id) = next.pop().filter(|_| !seen.contains(&other)) {
+            if seen.insert(id) {
+                next.extend(self.comp(id).into_iter().flat_map(|c| c.layers()).filter_map(|l| match l.kind {
+                    LayerKind::Comp { comp } => Some(comp),
+                    _ => None,
+                }));
+            }
+        }
+        seen.contains(&other)
+    }
+
     /// The layers, in every comp that stays, that show one of these files or comps.
     pub fn layers_showing(&self, things: &[Thing]) -> Vec<LayerId> {
-        let shows = |kind: &LayerKind| match kind {
-            LayerKind::Comp { comp } => things.contains(&Thing::Comp(*comp)),
-            other => other.media().is_some_and(|m| things.contains(&Thing::Media(m))),
-        };
         let stay = self.comps().filter(|c| !things.contains(&Thing::Comp(c.id)));
-        stay.flat_map(|c| c.layers()).filter(|l| shows(&l.kind)).map(|l| l.id).collect()
+        stay.flat_map(|c| c.layers())
+            .filter(|l| l.kind.shows().is_some_and(|t| things.contains(&t)))
+            .map(|l| l.id)
+            .collect()
     }
 }
 

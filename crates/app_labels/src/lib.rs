@@ -5,6 +5,7 @@
 //! (`cargo xtask check` runs it): anything that leans on a display name breaks there.
 
 pub mod find;
+pub mod media;
 
 use app_project::{Family, LayerKind, Name, Project, Thing, Value, schema};
 
@@ -80,7 +81,11 @@ pub fn thing(project: &Project, thing: Thing) -> String {
 
 /// The name of what a layer shows, for `Name::Source`.
 fn source(project: &Project, thing: Thing) -> Option<String> {
-    let Thing::Layer(id) = thing else { return None };
+    let id = match thing {
+        Thing::Layer(id) => id,
+        Thing::SmartBin(id) => return project.smart_bin(id).map(|s| media::rule(project, &s.rule)),
+        _ => return None,
+    };
     let layer = project.layer(id)?;
     if let LayerKind::Comp { comp } = layer.kind {
         return Some(self::thing(project, Thing::Comp(comp)));
