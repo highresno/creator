@@ -59,3 +59,14 @@ fn a_tab_is_dragged_to_another_place_and_renamed_where_it_stands() {
     let project = bench.window().desk.app.store.project().clone();
     assert_eq!(app_labels::thing(&project, Thing::Comp(after[0])), "Titles");
 }
+
+#[test]
+fn a_layout_is_dragged_to_another_place() {
+    let mut bench = Bench::with(&["comp.new"]);
+    let names = |bench: &mut Bench| bench.window().shell.layouts();
+    let before = names(&mut bench);
+    bench.drag([1383.0, 20.0], [1560.0, 20.0]);
+    let after = names(&mut bench);
+    assert_eq!(after, [before[1].clone(), before[2].clone(), before[0].clone()]);
+    bench.picture("layouts_sorted");
+}

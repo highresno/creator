@@ -100,6 +100,11 @@ impl Shell {
         self.docking.shown().to_vec()
     }
 
+    /// The names of his layouts, from the left.
+    pub fn layouts(&self) -> Vec<String> {
+        self.docking.layouts.all().iter().map(|l| app_labels::name(&l.name, None)).collect()
+    }
+
     /// The short messages that are on screen.
     pub fn messages(&self) -> Vec<String> {
         self.notices.texts()

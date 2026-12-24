@@ -148,11 +148,21 @@ impl TopBar {
     /// His layouts at the far right. Gives where they begin.
     fn layouts(&mut self, ui: &mut Ui, desk: &mut Desk, bar: Rect, docking: &mut Docking) -> f32 {
         let mut right = bar.right() - 8.0;
-        for n in (0..docking.layouts.all().len()).rev() {
+        let count = docking.layouts.all().len();
+        let mut stand: Vec<_> = (0..count)
+            .rev()
+            .map(|n| {
+                let wide = width(ui.painter(), &name_of(&docking.layouts, n), Type::Menu) + 24.0;
+                let rect = Rect::from_min_size(pos2(right - wide, bar.top() + 6.0), vec2(wide, tokens::CONTROL));
+                right = rect.left() - 2.0;
+                rect
+            })
+            .collect();
+        stand.reverse();
+        let list = ui.scope_id().with("layouts");
+        let order = reorder::run(ui, list, Along::X, &stand);
+        for (n, rect) in order.places.iter().copied().enumerate() {
             let words = name_of(&docking.layouts, n);
-            let wide = width(ui.painter(), &words, Type::Menu) + 24.0;
-            let rect = Rect::from_min_size(pos2(right - wide, bar.top() + 6.0), vec2(wide, tokens::CONTROL));
-            right = rect.left() - 2.0;
             if let Some(new) = self.writing(ui, n, rect) {
                 docking.layouts.rename(n, &new);
             }
@@ -161,6 +171,7 @@ impl TopBar {
             }
             let id = ui.scope_id().with(("layout", n));
             let response = word_tab(ui, id, rect, &words, n == docking.layouts.current_place());
+            reorder::grab(list, &response, n, &[]);
             if response.double_clicked() {
                 self.renames = Some((n, words));
                 continue;
@@ -182,6 +193,9 @@ impl TopBar {
                 }
                 m.command(desk, "layout.delete");
             });
+        }
+        if let Some(new) = order.dropped {
+            docking.layouts.reorder(&new);
         }
         standing_line(ui.painter(), right - 7.0, bar.top() + 6.0, bar.top() + 34.0, tokens::BORDER);
         right - 7.0

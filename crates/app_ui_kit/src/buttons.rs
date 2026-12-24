@@ -167,7 +167,7 @@ const SWITCH_INSET: f32 = 3.0;
 
 /// A word he can click, as the layouts in the top bar.
 pub fn word_tab(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response {
-    let response = ui.interact(rect, id, Sense::click());
+    let response = ui.interact(rect, id, Sense::click_and_drag());
     let color = if on {
         ui.painter().rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::ACCENT, tokens::TINT));
         tokens::ACCENT
