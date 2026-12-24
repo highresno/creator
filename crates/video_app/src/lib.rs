@@ -2,6 +2,7 @@
 
 mod export;
 mod file_dialogs;
+mod library_files;
 mod log_file;
 mod one_window;
 mod picture;

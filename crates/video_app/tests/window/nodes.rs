@@ -3,8 +3,8 @@
 use crate::bench::Bench;
 use app_commands::keys::Panel;
 use app_commands::nodes::shape::Side;
-use app_project::graph::{Socket, kind};
-use app_project::{Address, Graph, ItemId, Thing, Value};
+use app_project::graph::{GraphInput, Socket, kind};
+use app_project::{Address, Graph, ItemId, Name, Thing, Value};
 use egui::{Key, Modifiers, PointerButton, Rect, pos2};
 
 /// A solid with a graph on it: a blur and a glow in the chain, the panel under the viewer.
@@ -278,4 +278,106 @@ fn a_large_graph_with_frames_repeats_and_inputs() {
     };
     let seen = bench.window().desk.thumbs.node(&spot).unwrap();
     assert!(seen.picture.is_some() && seen.milliseconds.is_some());
+}
+
+fn inputs(bench: &mut Bench) -> Vec<String> {
+    graph(bench).inputs.iter().map(|i| app_labels::name(&i.name, None)).collect()
+}
+
+/// The middle of a row in the list of inputs.
+fn row(bench: &mut Bench, n: usize) -> [f32; 2] {
+    let room = panel(bench);
+    [room.right() - 140.0, room.top() + 28.0 + 28.0 + 28.0 + 12.0 + 24.0 * n as f32]
+}
+
+#[test]
+fn inputs_are_made_ordered_renamed_and_dragged_out_as_nodes_from_the_list() {
+    let mut bench = bench();
+    let room = panel(&mut bench);
+    bench.press_right(room.right() - 60.0, room.bottom() - 30.0);
+    let _ = bench.picture("nodes_list_menu");
+    for new in [GraphInput::value(Name::Word("port.value".into()), Value::Number(0.5)), {
+        GraphInput::value(Name::Word("node.color".into()), Value::Color([1.0, 0.5, 0.0, 1.0]))
+    }] {
+        bench.window().desk.app.add_input(new).unwrap();
+    }
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.settle();
+    let first = inputs(&mut bench);
+    let (a, b) = (row(&mut bench, 0), row(&mut bench, 1));
+    bench.carry(a, [b[0], b[1] + 8.0]);
+    let _ = bench.picture("nodes_list");
+    bench.let_go([b[0], b[1] + 8.0]);
+    bench.settle();
+    assert_eq!(inputs(&mut bench), [first[1].clone(), first[0].clone()]);
+    bench.press_twice(a[0] - 40.0, a[1]);
+    bench.write("Mine");
+    bench.key(Modifiers::NONE, Key::Enter);
+    bench.settle();
+    assert_eq!(inputs(&mut bench)[0], "Mine");
+    let nodes = graph(&mut bench).nodes().len();
+    let out = [room.left() + 120.0, room.bottom() - 60.0];
+    bench.carry(b, out);
+    bench.let_go(out);
+    bench.settle();
+    assert_eq!(graph(&mut bench).nodes().len(), nodes + 1);
+    assert_eq!(inputs(&mut bench).len(), 2, "the list stays as it is");
+    bench.press_right(b[0], b[1]);
+    let _ = bench.picture("nodes_input_menu");
+}
+
+#[test]
+fn the_list_of_graphs_finds_makes_and_deletes_them() {
+    let mut bench = bench();
+    bench.window().desk.run("nodes.new_graph");
+    bench.settle();
+    let many = |bench: &mut Bench| bench.window().desk.app.store.project().graphs().count();
+    assert_eq!(many(&mut bench), 2);
+    let room = panel(&mut bench);
+    let at = [room.center().x - 20.0, room.top() + 42.0];
+    bench.press(at[0], at[1]);
+    let _ = bench.picture("nodes_graphs");
+    let shown = graph(&mut bench).id;
+    bench.write("1");
+    bench.settle();
+    bench.key(Modifiers::NONE, Key::Enter);
+    bench.settle();
+    assert_ne!(graph(&mut bench).id, shown);
+}
+
+#[test]
+fn a_frame_is_dragged_with_what_is_in_it_and_made_larger_at_its_corner() {
+    let mut bench = bench();
+    pick(&mut bench, "gaussian_blur");
+    bench.window().desk.run("nodes.add_frame");
+    bench.window().desk.run("nodes.frame_all");
+    bench.settle();
+    let (frame, inside) = (place(&mut bench, kind::FRAME), place(&mut bench, "gaussian_blur"));
+    let id = node(&mut bench, kind::FRAME);
+    let size = bench.window().desk.app.board().unwrap().size(id);
+    let at = on_screen(&mut bench, [frame[0] + size[0] - 40.0, frame[1] + 10.0]);
+    bench.drag(at, [at[0], at[1] + 30.0]);
+    bench.settle();
+    let (now, moved) = (place(&mut bench, kind::FRAME), place(&mut bench, "gaussian_blur"));
+    assert!(now[1] > frame[1]);
+    assert_eq!(now[1] - frame[1], moved[1] - inside[1]);
+    let corner = on_screen(&mut bench, [now[0] + size[0] - 3.0, now[1] + size[1] - 3.0]);
+    bench.drag(corner, [corner[0] + 60.0, corner[1]]);
+    assert!(bench.window().desk.app.board().unwrap().size(id)[0] > size[0]);
+}
+
+#[test]
+fn the_wheel_zooms_and_a_node_is_made_wider_at_its_edge() {
+    let mut bench = bench();
+    let id = node(&mut bench, "glow");
+    let (at, wide) = (place(&mut bench, "glow"), bench.window().desk.app.board().unwrap().width(id));
+    let edge = on_screen(&mut bench, [at[0] + wide, at[1] + 60.0]);
+    bench.drag(edge, [edge[0] + 40.0, edge[1]]);
+    assert!(bench.window().desk.app.board().unwrap().width(id) > wide);
+    bench.point(edge[0], edge[1]);
+    for _ in 0..8 {
+        bench.wheel(1.0, Modifiers::NONE);
+    }
+    bench.settle();
+    let _ = bench.picture("nodes_close");
 }

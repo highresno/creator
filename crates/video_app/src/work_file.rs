@@ -263,7 +263,7 @@ fn stamped(file: &Path) -> String {
 }
 
 /// Moved, never removed: it can be opened again if the wrong one was chosen.
-fn set_aside(folder: &Path, file: &Path) {
+pub(crate) fn set_aside(folder: &Path, file: &Path) {
     let kept = folder.join("recovered");
     let moved = fs::create_dir_all(&kept).and_then(|()| fs::rename(file, kept.join(stamped(file))));
     if let Err(why) = moved {

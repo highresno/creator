@@ -1607,6 +1607,7 @@ message.file_disk = The file could not be read or written
 message.file_too_new = That project was made by a newer version of the app
 message.file_unreadable = That file is damaged, or not a project
 message.layers_went_too = {} layers that showed it were deleted too
+message.library_not_saved = The library could not be saved
 message.no_picture = The graphics card could not make this picture
 message.no_sound_card = No sound: the sound card can not be used
 message.font_missing = Font not found on this computer

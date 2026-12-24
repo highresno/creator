@@ -1,5 +1,6 @@
 use crate::export::{Films, films_folder};
 use crate::file_dialogs::FileDialogs;
+use crate::library_files::LibraryFiles;
 use crate::one_window::Leaving;
 use crate::picture::EnginePicture;
 use crate::sound::Sound;
@@ -23,6 +24,7 @@ pub struct Window {
     pub shell: Shell,
     pub(crate) picture: Option<EnginePicture>,
     pub(crate) work: Option<WorkFile>,
+    library: Option<LibraryFiles>,
     pub(crate) dialogs: FileDialogs<FilesFor>,
     pub(crate) title: String,
     pub(crate) films: Films,
@@ -54,6 +56,11 @@ impl Window {
             desk.app.notices.extend(news);
             work
         });
+        let library = folder.as_ref().map(|folder| {
+            let (files, library) = LibraryFiles::open(folder);
+            desk.app.library = library;
+            files
+        });
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
             shell.take_up(&mut desk, kept);
@@ -70,6 +77,7 @@ impl Window {
             shell,
             picture,
             work,
+            library,
             dialogs,
             title,
             films: Films::default(),
@@ -108,6 +116,11 @@ impl Window {
             && work.keep(&self.desk.app.store)
         {
             ctx.request_repaint_after(LOOK_AGAIN);
+        }
+        if let Some(library) = &mut self.library
+            && !library.keep(&self.desk.app.library)
+        {
+            self.desk.say("message.library_not_saved");
         }
     }
 
@@ -214,6 +227,9 @@ impl eframe::App for Window {
         self.leaving.now();
         if let Some(work) = &mut self.work {
             work.close(&self.desk.app.store);
+        }
+        if let Some(library) = &mut self.library {
+            library.close(&self.desk.app.library);
         }
         self.keep_view(true);
     }

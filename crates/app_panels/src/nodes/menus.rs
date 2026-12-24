@@ -4,7 +4,7 @@ use super::draw::line_id;
 use app_commands::nodes::shape::{self, has_name};
 use app_commands::nodes::{Line, ShownGraph};
 use app_project::graph::kind;
-use app_project::{Family, GraphId, ItemId};
+use app_project::{GraphId, ItemId};
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
 use app_ui_kit::{Context, Desk, Id, Pos2, Ui, rename, tokens};
 
@@ -126,13 +126,13 @@ fn line_rows(
     (open, node): (GraphId, ItemId),
 ) {
     let Some((words, place, many)) = place_of(desk, graph, line) else { return };
-    if m.pressed("in_menu.layer.rename", "rename", false) {
+    if m.row(&Row { words: app_labels::text("in_menu.layer.rename"), ..Row::default() }) == Pointed::Chosen {
         rename::start_word(ctx, line_id(graph, line), &words);
     }
     // Only its name can be changed from outside a group.
     let is_open = graph == open;
     if let (true, Line::Input(key)) = (is_open, line)
-        && m.pressed("nodes.copy_single", &app_ui_kit::icons::of_part(Family::Node, kind::IN), false)
+        && m.row(&Row { words: app_labels::text("nodes.copy_single"), ..Row::default() }) == Pointed::Chosen
     {
         let board = desk.app.board();
         let at = board.map(|b| (b.graph.place(node), b.width(node))).unwrap_or_default();
@@ -140,10 +140,8 @@ fn line_rows(
         desk.check(done);
     }
     if is_open && !matches!(line, Line::Input(_)) {
-        for (label, icon, by, grey) in
-            [("nodes.move_up", "sort_up", -1, place == 0), ("nodes.move_down", "sort", 1, place + 1 == many)]
-        {
-            let row = Row { words: app_labels::text(label), icon: Some(icon), grey, ..Row::default() };
+        for (label, by, grey) in [("nodes.move_up", -1, place == 0), ("nodes.move_down", 1, place + 1 == many)] {
+            let row = Row { words: app_labels::text(label), grey, ..Row::default() };
             if m.row(&row) == Pointed::Chosen {
                 let done = desk.app.move_line(line, by);
                 desk.check(done);
@@ -151,8 +149,7 @@ fn line_rows(
         }
         let words = format!("{} {words}", app_labels::text("in_menu.layer.delete"));
         let grey = matches!(line, Line::Of(..)) && many < 2;
-        if m.row(&Row { words: &words, icon: Some("delete"), grey, danger: true, ..Row::default() }) == Pointed::Chosen
-        {
+        if m.row(&Row { words: &words, grey, danger: true, ..Row::default() }) == Pointed::Chosen {
             let done = desk.app.delete_line(line);
             desk.check(done);
         }

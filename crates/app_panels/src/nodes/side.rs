@@ -276,13 +276,13 @@ fn menus(ctx: &Context, desk: &mut Desk, graph: &Graph) {
 }
 
 fn rename_row(m: &mut Menu<'_>, ctx: &Context, graph: &Graph, line: &Line, name: &Name) {
-    if m.pressed("in_menu.layer.rename", "rename", false) {
+    if m.row(&Row { words: app_labels::text("in_menu.layer.rename"), ..Row::default() }) == Pointed::Chosen {
         rename::start_word(ctx, line_id(graph.id, line), &words(name));
     }
 }
 
 fn delete_row(m: &mut Menu<'_>, desk: &mut Desk, line: &Line, label: &str) {
-    if m.pressed(label, "delete", true) {
+    if m.row(&Row { words: app_labels::text(label), danger: true, ..Row::default() }) == Pointed::Chosen {
         let done = desk.app.delete_line(line);
         desk.check(done);
     }
