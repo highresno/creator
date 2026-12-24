@@ -79,8 +79,11 @@ impl Store {
     /// He saved, and nothing had changed since the copy: what was made from the copy is good for the file.
     pub fn becomes(&self, file: &Path, old: &str, new: &str) {
         let (old, new) = (self.of_state(file, old), self.of_state(file, new));
-        if !new.exists() {
-            let _ = fs::rename(old, new);
+        if !new.exists()
+            && old.exists()
+            && let Err(e) = fs::rename(old, new)
+        {
+            log::warn!("finished pictures could not follow a saved scene, they are made again: {e}");
         }
     }
 

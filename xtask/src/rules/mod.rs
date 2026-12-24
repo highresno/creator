@@ -30,6 +30,7 @@ const RULES: &[Rule] = &[
     structure::lints_are_on,
     structure::short_files,
     structure::no_switched_off_tests,
+    structure::a_failed_save_is_told,
     structure::agents_is_short,
     structure::named_files_exist,
     structure::old_files_are_unchanged,

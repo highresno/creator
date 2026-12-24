@@ -92,6 +92,25 @@ pub fn no_switched_off_tests(files: &[File]) -> Vec<Problem> {
     .collect()
 }
 
+/// The log can not write in the log that it failed.
+const LOG: &str = "crates/video_app/src/log_file.rs";
+
+/// Work that was not written must be noticed. Files that are only cleared away, and threads that end, may go in silence.
+pub fn a_failed_save_is_told(files: &[File]) -> Vec<Problem> {
+    let writes = ["fs::write(", "fs::rename(", "fs::copy(", "File::create(", "sync_all(", "write_whole(", "save("];
+    let mut out = Vec::new();
+    for file in files.iter().filter(|f| f.is_rust() && f.path != LOG) {
+        for (i, line) in file.app_lines() {
+            let silent = line.contains("let _ =") || line.trim_start().starts_with("_ =") || line.ends_with(".ok();");
+            if silent && writes.iter().any(|w| line.contains(w)) {
+                let fix = "give the error on with `?`, tell him with a message, or at least write it in the log";
+                out.push(Problem::new(&file.path, i, "a file that is not written, and nobody is told", fix));
+            }
+        }
+    }
+    out
+}
+
 pub fn agents_is_short(files: &[File]) -> Vec<Problem> {
     let long = files.iter().filter(|f| f.path == "AGENTS.md" && f.text.lines().count() > 80);
     long.map(|f| {
@@ -204,6 +223,15 @@ mod tests {
         }
         let good = File::new("crates/app_format/Cargo.toml", "[dependencies]\napp_project.workspace = true\n");
         assert!(layers(&[good]).is_empty());
+    }
+
+    #[test]
+    fn a_save_that_fails_in_silence_is_stopped() {
+        let check = |line: &str| a_failed_save_is_told(&[File::new("crates/a/src/x.rs", line)]).len();
+        assert_eq!(check("let _ = fs::write(&path, text);"), 1);
+        assert_eq!(check("save(project, &path).ok();"), 1);
+        assert_eq!(check("fs::write(&path, text)?;"), 0);
+        assert_eq!(check("let _ = fs::remove_file(&half);"), 0);
     }
 
     #[test]
