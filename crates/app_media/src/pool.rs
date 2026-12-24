@@ -66,7 +66,7 @@ struct State {
     cache: HashMap<Want, Kept>,
     bytes: usize,
     clock: u64,
-    wishes: VecDeque<Want>,
+    wishes: VecDeque<(Want, Keep)>,
     /// Being read right now.
     busy: HashSet<Want>,
     files: HashMap<(Arc<Path>, Purpose), OpenFile>,
@@ -117,11 +117,20 @@ impl MediaPool {
 
     /// The picture if it is here already. If not it is fetched before everything else; ask again.
     pub fn peek(&self, want: &Want) -> Option<Answer> {
+        self.wish(want, Keep::Whole)
+    }
+
+    /// The same for a list, where each film shows one picture: those before it are not kept for stepping back.
+    pub fn peek_one(&self, want: &Want) -> Option<Answer> {
+        self.wish(want, Keep::One)
+    }
+
+    fn wish(&self, want: &Want, keep: Keep) -> Option<Answer> {
         let mut state = self.shared.lock();
         let answer = state.kept(want);
         if answer.is_none() && !state.busy.contains(want) {
-            state.wishes.retain(|w| w != want);
-            state.wishes.push_front(want.clone());
+            state.wishes.retain(|(w, _)| w != want);
+            state.wishes.push_front((want.clone(), keep));
             self.shared.changed.notify_all();
         }
         answer
@@ -134,13 +143,19 @@ impl MediaPool {
 
     /// The picture, however long it takes. Not for the thread that draws the window.
     pub fn get(&self, want: &Want) -> Answer {
-        self.shared.get(want)
+        self.shared.get(want, Keep::Whole)
+    }
+
+    /// The same for one who makes something small of it. The whole picture is not kept: a list of films would take the
+    /// room of those he works on.
+    pub(crate) fn glance(&self, want: &Want) -> Answer {
+        self.shared.get(want, Keep::Nothing)
     }
 
     /// What will soon be asked for, in that order. Takes the place of what was wished before.
     pub fn prepare(&self, wants: impl IntoIterator<Item = Want>) {
         let mut state = self.shared.lock();
-        let wishes = wants.into_iter().filter(|w| !state.cache.contains_key(w)).collect();
+        let wishes = wants.into_iter().filter(|w| !state.cache.contains_key(w)).map(|w| (w, Keep::Whole)).collect();
         state.wishes = wishes;
         self.shared.changed.notify_all();
     }
@@ -221,6 +236,15 @@ impl State {
     }
 }
 
+/// Whether the pictures that were read stay in memory for the next one who asks.
+#[derive(Clone, Copy, PartialEq)]
+enum Keep {
+    /// And those that were decoded on the way to it.
+    Whole,
+    One,
+    Nothing,
+}
+
 /// What it takes to read one picture, worked out while the state is locked.
 struct Job {
     details: Option<Arc<Details>>,
@@ -238,7 +262,7 @@ impl Shared {
         self.listeners.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn get(&self, want: &Want) -> Answer {
+    fn get(&self, want: &Want, keep: Keep) -> Answer {
         let mut state = self.lock();
         loop {
             if let Some(answer) = state.kept(want) {
@@ -246,7 +270,7 @@ impl Shared {
             }
             if let Some(job) = self.begin(&mut state, want) {
                 drop(state);
-                return self.read(want, job);
+                return self.read(want, job, keep);
             }
             state = self.changed.wait(state).unwrap_or_else(PoisonError::into_inner);
         }
@@ -260,20 +284,20 @@ impl Shared {
             }
             // The first wish that can be read now. One that waits for a reader does not hold up the others.
             let mut wishes = std::mem::take(&mut state.wishes);
-            wishes.retain(|w| !state.cache.contains_key(w));
+            wishes.retain(|(w, _)| !state.cache.contains_key(w));
             let mut found = None;
-            for want in wishes {
+            for (want, keep) in wishes {
                 if found.is_none()
                     && let Some(job) = self.begin(&mut state, &want)
                 {
-                    found = Some((want, job));
+                    found = Some((want, job, keep));
                 } else {
-                    state.wishes.push_back(want);
+                    state.wishes.push_back((want, keep));
                 }
             }
-            if let Some((want, job)) = found {
+            if let Some((want, job, keep)) = found {
                 drop(state);
-                let _ = self.read(&want, job);
+                let _ = self.read(&want, job, keep);
                 state = self.lock();
             } else if state.files.values().any(|f| !f.idle.is_empty()) {
                 let waited = self.changed.wait_timeout(state, OPEN_FOR / 4).unwrap_or_else(PoisonError::into_inner);
@@ -323,7 +347,7 @@ impl Shared {
         Some(Job { details, source, reader, born })
     }
 
-    fn read(&self, want: &Want, mut job: Job) -> Answer {
+    fn read(&self, want: &Want, mut job: Job, keep: Keep) -> Answer {
         let mut passed = VecDeque::new();
         // A decoder that breaks down on a damaged file costs this picture. Without an answer others would wait for ever.
         let reading = AssertUnwindSafe(|| self.read_either(want, &mut job, &mut passed));
@@ -342,10 +366,14 @@ impl Shared {
             if file.source == job.source {
                 file.idle.extend(job.reader.map(|reader| Idle { reader, since: Instant::now() }));
             }
-            for (frame, picture) in passed {
-                state.keep(Want { frame, ..want.clone() }, Ok(picture), self.most_bytes);
+            if keep == Keep::Whole {
+                for (frame, picture) in passed {
+                    state.keep(Want { frame, ..want.clone() }, Ok(picture), self.most_bytes);
+                }
             }
-            state.keep(want.clone(), answer.clone(), self.most_bytes);
+            if keep != Keep::Nothing || answer.is_err() {
+                state.keep(want.clone(), answer.clone(), self.most_bytes);
+            }
             state.close_readers(self.most_bytes);
         }
         drop(guard);

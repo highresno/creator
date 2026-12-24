@@ -80,6 +80,18 @@ pub fn want(name: &str, frame: i64, purpose: Purpose) -> Want {
     Want { path: film(name).as_path().into(), frame: Frame(frame), purpose }
 }
 
+/// Asks again until it is there.
+pub fn soon<T>(mut ask: impl FnMut() -> Option<T>) -> T {
+    let start = Instant::now();
+    loop {
+        if let Some(found) = ask() {
+            return found;
+        }
+        assert!(start.elapsed() < Duration::from_secs(20), "it never came");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 /// Waits until the copy is made, or it is clear that there will be none.
 pub fn settled(copies: &LightCopies, film: &Path) -> CopyState {
     let start = Instant::now();

@@ -48,6 +48,10 @@ impl MediaPictures for WithScenes {
         self.link.peek(item, frame).map(|answer| answer.map_err(Into::into))
     }
 
+    fn picture_for_list(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>> {
+        if item.scene.is_none() { self.files.picture_for_list(item, frame) } else { self.picture(item, frame) }
+    }
+
     fn prepare(&self, wants: Vec<(Arc<MediaItem>, Frame)>) {
         let (scenes, files): (Vec<_>, Vec<_>) = wants.into_iter().partition(|(item, _)| item.scene.is_some());
         self.files.prepare(files);

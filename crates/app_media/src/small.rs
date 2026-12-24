@@ -146,7 +146,7 @@ impl Shared {
     fn make(&self, want: &SmallWant) -> SmallAnswer {
         let whole = Want { path: want.path.clone(), frame: want.frame, purpose: Purpose::Watch };
         let profile = app_color::profile(want.profile).unwrap_or(app_color::PLAIN);
-        Ok(Arc::new(SmallPicture::of(&*self.pool.get(&whole)?, want.longest, (profile, want.soft))))
+        Ok(Arc::new(SmallPicture::of(&*self.pool.glance(&whole)?, want.longest, (profile, want.soft))))
     }
 }
 

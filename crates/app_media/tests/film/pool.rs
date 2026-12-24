@@ -1,6 +1,6 @@
 //! Light copies and the pool that everybody asks.
 
-use crate::common::{film, middle_fault, number, settled, shuffled, want};
+use crate::common::{film, middle_fault, number, settled, shuffled, soon, want};
 use app_media::{
     Chroma, CopyState, Layout, LightCopies, MediaError, MediaPool, PictureReader, Purpose, Want, look_into, to_rgba,
 };
@@ -137,14 +137,7 @@ fn a_peek_never_waits_and_the_picture_comes() {
     let pool = MediaPool::new(1 << 24, None).unwrap();
     let wanted = want("h264_groups.mov", 30, Purpose::Watch);
     assert!(pool.peek(&wanted).is_none());
-    let start = std::time::Instant::now();
-    let picture = loop {
-        if let Some(answer) = pool.peek(&wanted) {
-            break answer.unwrap();
-        }
-        assert!(start.elapsed().as_secs() < 20, "it never came");
-        std::thread::sleep(std::time::Duration::from_millis(2));
-    };
+    let picture = soon(|| pool.peek(&wanted)).unwrap();
     assert_eq!(number(&picture), 30);
 }
 
@@ -172,4 +165,14 @@ fn still_pictures_come_from_the_pool_too() {
     let picture = to_rgba(&pool.get(&wanted).unwrap());
     assert_eq!(picture.size, [20, 10]);
     assert_eq!(picture.pixels[3 * 20 + 7], [7 * 257, 3 * 257, 9 * 257, 128 * 257]);
+}
+
+#[test]
+fn a_list_keeps_only_the_picture_it_shows() {
+    let pool = MediaPool::new(1 << 28, None).unwrap();
+    let [before, shown] = [8, 9].map(|n| want("h264_groups.mov", n, Purpose::Watch));
+    let picture = soon(|| pool.peek_one(&shown)).unwrap();
+    assert_eq!(number(&picture), 9);
+    assert!(pool.peek(&shown).is_some());
+    assert!(pool.peek(&before).is_none(), "one that was decoded on the way was kept");
 }

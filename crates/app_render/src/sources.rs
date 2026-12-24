@@ -20,6 +20,11 @@ pub trait MediaPictures: Send + Sync {
     /// `frame` counts in the file's own rate.
     fn picture(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>>;
 
+    /// The same for a small picture in a list, which will not ask for the ones around it.
+    fn picture_for_list(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>> {
+        self.picture(item, frame)
+    }
+
     /// These are needed now or soon, the most urgent first.
     fn prepare(&self, _: Vec<(Arc<MediaItem>, Frame)>) {}
 
@@ -64,6 +69,11 @@ impl MediaPictures for Files {
     fn picture(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>> {
         let want = self.want(item, frame);
         if self.is_strict() { Some(self.pool.get(&want)) } else { self.pool.peek(&want) }
+    }
+
+    fn picture_for_list(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>> {
+        let want = self.want(item, frame);
+        if self.is_strict() { Some(self.pool.get(&want)) } else { self.pool.peek_one(&want) }
     }
 
     fn prepare(&self, wants: Vec<(Arc<MediaItem>, Frame)>) {

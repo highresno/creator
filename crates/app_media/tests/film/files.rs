@@ -1,24 +1,11 @@
 //! What the panels ask for: new files, missing files and small pictures, without waiting for the disk.
 
-use crate::common::film;
-use app_media::{Files, SmallWant};
+use crate::common::{film, soon};
+use app_media::{Files, Purpose, SmallWant, Want};
 use app_time::Frame;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
-
-/// Asks again until it is there.
-fn soon<T>(mut ask: impl FnMut() -> Option<T>) -> T {
-    let start = Instant::now();
-    loop {
-        if let Some(found) = ask() {
-            return found;
-        }
-        assert!(start.elapsed() < Duration::from_secs(20), "it never came");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
 
 fn started() -> (Files<u8>, Arc<AtomicUsize>) {
     let woken = Arc::new(AtomicUsize::new(0));
@@ -67,6 +54,19 @@ fn a_file_that_goes_is_missing_until_it_is_back() {
     soon(|| (!files.is_missing(&path)).then_some(()));
     watch(&mut files);
     assert!(soon(|| files.small().unwrap().peek(&want)).is_ok());
+}
+
+#[test]
+fn a_small_picture_does_not_take_the_room_of_whole_ones() {
+    let path: Arc<Path> = film("h264_groups.mov").into();
+    let (files, _) = started();
+    let want = SmallWant { path: path.clone(), frame: Frame(9), longest: 64, profile: "rec709", soft: false };
+    soon(|| files.small().unwrap().peek(&want)).unwrap();
+    // One that was decoded on the way, and the one itself.
+    for frame in [8, 9] {
+        let whole = Want { path: path.clone(), frame: Frame(frame), purpose: Purpose::Watch };
+        assert!(files.pool().unwrap().peek(&whole).is_none(), "frame {frame} was kept");
+    }
 }
 
 #[test]

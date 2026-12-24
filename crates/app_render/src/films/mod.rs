@@ -151,7 +151,11 @@ impl Films {
             is_soft,
         };
         let place = (ask.layer, item.id);
-        match media.picture(item, key.frame) {
+        let answer = match self.is_small {
+            true => media.picture_for_list(item, key.frame),
+            false => media.picture(item, key.frame),
+        };
+        match answer {
             Some(Ok(source)) => {
                 let picture = match self.found(&key).filter(|k| k.source.as_ptr() == Arc::as_ptr(&source)) {
                     Some(kept) => kept.picture.clone(),
