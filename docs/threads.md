@@ -33,3 +33,4 @@ Camera and 3D layers (done; how: `docs/decisions/0016-space.md`). The Render pan
 
 All of it is built. What is left needs his PC, his films or his eyes: the `open` rows in `reference/ledger.tsv`, and every
 `not_verified` row until he has used it. From here on a change is made by whoever he asks, in the files of its area above.
+What the review of the structure left to do, in order: `docs/structure-review.md`.
