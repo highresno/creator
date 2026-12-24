@@ -1,5 +1,5 @@
 // In front of every shader. A pass has rows of four numbers and up to four pictures.
-@group(0) @binding(0) var<uniform> rows: array<vec4f, 16>;
+@group(0) @binding(0) var<uniform> rows: array<vec4f, 32>;
 @group(0) @binding(1) var smooth_sampler: sampler;
 @group(0) @binding(2) var picture_0: texture_2d<f32>;
 @group(0) @binding(3) var picture_1: texture_2d<f32>;

@@ -23,7 +23,9 @@ mod pool;
 mod read;
 mod renderer;
 mod small;
+mod sorting;
 mod sources;
+mod space;
 mod stack;
 
 pub use engine::{Engine, Finished, FinishedSmall, Job, SmallJob};

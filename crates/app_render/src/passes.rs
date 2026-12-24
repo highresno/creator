@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use wgpu::util::DeviceExt;
 
-const ROWS: usize = 16;
+pub(crate) const ROWS: usize = 32;
 const PICTURES: usize = 4;
 /// A card that has not answered by then never will.
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
@@ -71,7 +71,8 @@ impl Passes {
         });
         let empty = Texture::new(&gpu, [1, 1], LIGHT);
         let front = [include_str!("shaders/common.wgsl"), &blend::shader(), include_str!("shaders/effect_parts.wgsl")];
-        let front = [&front[..], &[include_str!("shaders/node_parts.wgsl")]].concat();
+        let front =
+            [&front[..], &[include_str!("shaders/plane_parts.wgsl"), include_str!("shaders/node_parts.wgsl")]].concat();
         let (pool, pipelines, marks) = (Pool::default(), HashMap::new(), MarkPasses::new(&gpu));
         let front = front.join("\n");
         Self { gpu, pool, layout, pipeline_layout, pipelines, sampler, empty, marks, front, encoder: None }

@@ -1,6 +1,7 @@
 //! A comp at a moment: its layers laid over each other, from the bottom up.
 
 use crate::content::{Content, Outlines, flat};
+use crate::effects::{self, Setting};
 use crate::films::{AHEAD, Films};
 use crate::graph::{Kept, Look};
 use crate::marks::Marks;
@@ -18,6 +19,8 @@ use std::sync::Arc;
 
 /// Drawn for an effect, a layer that is scaled up gets no more texels than this many times those of its comp.
 const MOST_FOR_EFFECTS: f64 = 4.0;
+/// A corner that nearly touches the camera is endlessly large. Nothing is drawn finer than this many texels to a pixel.
+const MOST_SCALE: f64 = 16.0;
 
 /// One picture being made.
 pub(crate) struct Stage<'a> {
@@ -45,11 +48,20 @@ pub(crate) struct Board<'a> {
 }
 
 /// How a layer is laid on.
+#[derive(Clone, Copy)]
 pub(crate) struct Laying {
     /// From pixels of the layer to texels.
     pub to_texels: Mat3,
     pub opacity: f64,
     pub blend: usize,
+}
+
+/// A layer that only has to be laid on.
+pub(crate) struct Ready {
+    pub laying: Laying,
+    pub content: Content,
+    /// What is shown of it, in its own pixels.
+    pub area: [f64; 4],
 }
 
 impl<'a> Stage<'a> {
@@ -73,27 +85,44 @@ impl<'a> Stage<'a> {
         let board = Board { target: &texture, from_comp: Mat3::scaled([detail; 2]) };
         let moment = Moment { comp: id, frame };
         let solo = self.solo.filter(|_| self.depth == 0);
+        // Neighbours in space stand among each other; what is flat, or changes all below it, divides them.
+        let mut in_space = Vec::new();
         for layer in comp.draw_order() {
             self.expect(comp, layer, moment);
-            if !is_seen(comp, layer, frame) || solo.is_some_and(|s| !s.contains(&layer.id)) {
+            if !is_seen(comp, layer, frame) || solo.is_some_and(|s| !s.contains(&layer.id)) || !has_picture(layer) {
                 continue;
             }
-            let opacity = self.eval.number(Thing::Layer(layer.id), "opacity", moment) / 100.0;
+            if layer.is_in_space() {
+                in_space.push(&**layer);
+                continue;
+            }
+            self.stand((comp, &in_space, moment), &board);
+            in_space.clear();
+            let opacity = self.opacity(layer, moment);
             if opacity <= 0.0 {
                 continue;
             }
             let laying = Laying {
                 to_texels: board.from_comp.after(&self.eval.layer_matrix(layer.id, moment)),
                 opacity,
-                blend: blend::number(&self.eval.values(Thing::Layer(layer.id), moment).choice("blend")),
+                blend: self.blend(layer, moment),
             };
             if layer.kind == LayerKind::Adjustment {
                 self.adjust((comp, layer, moment), &laying, &texture, detail);
             } else {
-                self.lay((comp, layer, moment), &laying, &texture);
+                self.lay((comp, layer, moment), laying, &texture);
             }
         }
+        self.stand((comp, &in_space, moment), &board);
         Ok(Picture::new(texture, [0.0; 2], detail))
+    }
+
+    pub(crate) fn opacity(&self, layer: &Layer, moment: Moment) -> f64 {
+        self.eval.number(Thing::Layer(layer.id), "opacity", moment) / 100.0
+    }
+
+    pub(crate) fn blend(&self, layer: &Layer, moment: Moment) -> usize {
+        blend::number(&self.eval.values(Thing::Layer(layer.id), moment).choice("blend"))
     }
 
     /// A film that begins soon is fetched now, so there is no hole at the cut.
@@ -113,7 +142,7 @@ impl<'a> Stage<'a> {
     pub fn alone(&mut self, layer: &Layer, moment: Moment, board: Board<'_>) {
         let Some(comp) = self.eval.project().comp(moment.comp) else { return };
         let to_texels = board.from_comp.after(&self.eval.layer_matrix(layer.id, moment));
-        self.lay((comp, layer, moment), &Laying { to_texels, opacity: 1.0, blend: blend::NORMAL }, board.target);
+        self.lay((comp, layer, moment), Laying { to_texels, opacity: 1.0, blend: blend::NORMAL }, board.target);
     }
 
     /// A layer as a picture, without its effects, and the area that counts as the layer.
@@ -124,29 +153,46 @@ impl<'a> Stage<'a> {
         Some(self.as_picture(content, [0.0, 0.0, w, h], detail, f64::INFINITY))
     }
 
-    fn lay(&mut self, (comp, layer, moment): (&Comp, &Layer, Moment), laying: &Laying, target: &Texture) {
-        let (_, scales) = laying.to_texels.turn_and_scale();
-        let scale = scales.iter().map(|s| s.abs()).fold(0.0, f64::max);
-        if scale <= 0.0 || !scale.is_finite() {
-            return;
+    fn lay(&mut self, which: (&Comp, &Layer, Moment), laying: Laying, target: &Texture) {
+        if let Some(ready) = self.ready(which, laying, 0.0, target) {
+            self.lay_ready(&ready, &[], target);
         }
-        let Some(content) = self.content(layer, comp, moment, scale) else { return };
+    }
+
+    /// A layer with its effects, and at last out of focus by a blur this large in its own pixels.
+    pub(crate) fn ready(
+        &mut self,
+        (comp, layer, moment): (&Comp, &Layer, Moment),
+        laying: Laying,
+        blur: f64,
+        target: &Texture,
+    ) -> Option<Ready> {
         let [w, h] = self.layer_size(comp, layer, moment);
         let own = [0.0, 0.0, w, h];
+        let scale = laying.to_texels.most_scale(own).min(MOST_SCALE);
+        if scale <= 0.0 || !scale.is_finite() {
+            return None;
+        }
+        let content = self.content(layer, comp, moment, scale)?;
         let has_effects = layer.items.of(Family::Effect).iter().any(|i| i.enabled) && !self.busy.contains(&layer.id);
-        if !has_effects {
-            return match content {
-                Content::Outlines(outlines) => self.outlines(&outlines, laying, target),
-                content => self.over(laying, &content, own, target),
-            };
+        if !has_effects && blur <= 0.0 {
+            return Some(Ready { laying, content, area: own });
         }
         let most = target.size().iter().map(|n| f64::from(*n)).product::<f64>() * MOST_FOR_EFFECTS;
         let (start, own) = self.as_picture(content, own, scale, most);
-        self.busy.push(layer.id);
-        let to_comp = self.eval.layer_matrix(layer.id, moment);
-        let around = Around { area: own, seen: seen_of(laying, target), to_comp };
-        let made = self.effects(layer, moment, start, around, None);
-        self.busy.pop();
+        let seen = seen_of(&laying, own, target);
+        let mut made = start;
+        if has_effects {
+            self.busy.push(layer.id);
+            let to_comp = self.eval.layer_matrix(layer.id, moment);
+            let seen = seen.map(|[l, t, r, b]| [l - blur, t - blur, r + blur, b + blur]);
+            made = self.effects(layer, moment, made, Around { area: own, seen, to_comp }, None);
+            self.busy.pop();
+        }
+        if blur > 0.0 {
+            let setting = Setting { moment, area: own, seen, on_adjustment: false, on_shape: false };
+            made = effects::out_of_focus(self.passes, &made, blur, setting);
+        }
         // Where an effect has added room, the edge is where it ends. Without it, the layer's own edge stays sharp.
         let edges = made.edges();
         let [x, y, right, bottom] = edges;
@@ -154,7 +200,21 @@ impl<'a> Stage<'a> {
         let texel = 1.0 / made.detail;
         let has_room = made.loose || x < own[0] || y < own[1] || right > own[2] + texel || bottom > own[3] + texel;
         let area = if has_room { edges } else { own };
-        self.over(laying, &Content::Picture(made), area, target);
+        Some(Ready { laying, content: Content::Picture(made), area })
+    }
+
+    /// `cuts` = lines it is cut along, for `layer.wgsl`.
+    pub(crate) fn lay_ready(&mut self, ready: &Ready, cuts: &[[f64; 4]], target: &Texture) {
+        let Ready { laying, content, area } = ready;
+        match content {
+            Content::Outlines(outlines) if cuts.is_empty() => self.outlines(outlines, laying, target),
+            Content::Outlines(outlines) => {
+                if let Some(drawn) = self.drawn_as_seen(outlines, laying, target) {
+                    self.lay_ready(&drawn, cuts, target);
+                }
+            }
+            _ => self.over(laying, content, *area, cuts, target),
+        }
     }
 
     pub(crate) fn layer_size(&self, comp: &Comp, layer: &Layer, moment: Moment) -> [f64; 2] {
@@ -166,23 +226,38 @@ impl<'a> Stage<'a> {
 
     /// Outlines are drawn right where they end up, texel by texel, so turning and scaling never makes them soft.
     pub(crate) fn outlines(&mut self, outlines: &Outlines, laying: &Laying, target: &Texture) {
-        let Some(place) = flat(&laying.to_texels) else {
-            // Seen in perspective: drawn flat first, and larger than it is seen.
-            let (_, scales) = laying.to_texels.turn_and_scale();
-            let scale = scales.iter().map(|s| s.abs()).fold(0.0, f64::max) * 2.0;
-            let ink = outlines.ink.inflate(2.0 / scale, 2.0 / scale);
-            let picture = self.drawn_flat(outlines, ink, scale);
-            let area = picture.edges();
-            return self.over(laying, &Content::Picture(picture), area, target);
-        };
-        if laying.blend == blend::NORMAL && laying.opacity >= 1.0 && outlines.only_adds() {
+        if let Some(place) = flat(&laying.to_texels)
+            && laying.blend == blend::NORMAL
+            && laying.opacity >= 1.0
+            && outlines.only_adds()
+        {
             let mut marks = Marks::new(target.size());
             outlines.draw(&mut marks, place);
             return self.passes.lay_marks(&marks, target);
         }
+        if let Some(drawn) = self.drawn_as_seen(outlines, laying, target) {
+            self.lay_ready(&drawn, &[], target);
+        }
+    }
+
+    /// Outlines as a picture that only has to be laid on. `None` = nothing of them is seen.
+    pub(crate) fn drawn_as_seen(&mut self, outlines: &Outlines, laying: &Laying, target: &Texture) -> Option<Ready> {
+        let Some(place) = flat(&laying.to_texels) else {
+            // Seen in perspective: drawn flat first, and larger than it is seen.
+            let ink = outlines.ink;
+            let [left, top, right, bottom] = seen_of(laying, [ink.x0, ink.y0, ink.x1, ink.y1], target)?;
+            let ink = ink.intersect(Rect::new(left, top, right, bottom));
+            let scale = laying.to_texels.most_scale([ink.x0, ink.y0, ink.x1, ink.y1]).min(MOST_SCALE) * 2.0;
+            if scale <= 0.0 || !scale.is_finite() {
+                return None;
+            }
+            let picture = self.drawn_flat(outlines, ink.inflate(2.0 / scale, 2.0 / scale), scale);
+            let area = picture.edges();
+            return Some(Ready { laying: *laying, content: Content::Picture(picture), area });
+        };
         let around = place.transform_rect_bbox(outlines.ink);
         let corners = [[around.x0, around.y0], [around.x1, around.y1]];
-        let Some([left, top, width, height]) = touched(&corners, target.size()) else { return };
+        let [left, top, width, height] = touched(&corners, target.size())?;
         let corner = [f64::from(left), f64::from(top)];
         let mut marks = Marks::new([width, height]);
         outlines.draw(&mut marks, place.then_translate(-kurbo::Vec2::from((corner[0], corner[1]))));
@@ -191,8 +266,8 @@ impl<'a> Stage<'a> {
         self.passes.lay_marks(&marks, &texture);
         let picture = Picture::new(texture, corner, 1.0);
         let area = picture.edges();
-        let right_on = Laying { to_texels: Mat3::IDENTITY, ..*laying };
-        self.over(&right_on, &Content::Picture(picture), area, target);
+        let laying = Laying { to_texels: Mat3::IDENTITY, ..*laying };
+        Some(Ready { laying, content: Content::Picture(picture), area })
     }
 
     fn drawn_flat(&mut self, outlines: &Outlines, area: Rect, scale: f64) -> Picture {
@@ -229,16 +304,21 @@ impl<'a> Stage<'a> {
     }
 
     /// `area` = the part of the layer that is shown, in its own pixels.
-    pub(crate) fn over(&mut self, laying: &Laying, content: &Content, area: [f64; 4], target: &Texture) {
+    pub(crate) fn over(
+        &mut self,
+        laying: &Laying,
+        content: &Content,
+        area: [f64; 4],
+        cuts: &[[f64; 4]],
+        target: &Texture,
+    ) {
         let (picture, color) = match content {
             Content::Color(color) => (None, *color),
             Content::Picture(picture) => (Some(picture), [0.0; 4]),
             Content::Outlines(_) => return,
         };
         let Some(to_layer) = laying.to_texels.inverse() else { return };
-        let [left, top, right, bottom] = area;
-        let corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map(|p| laying.to_texels.point(p));
-        let Some(touches) = touched(&corners, target.size()) else { return };
+        let Some(touches) = touched(&laying.to_texels.outline(area), target.size()) else { return };
         let from = picture.map_or([0.0; 4], |p| {
             let ([x, y], [w, h]) = (p.origin, p.covers());
             [x, y, w, h]
@@ -248,7 +328,7 @@ impl<'a> Stage<'a> {
         let flag = |on: bool| f64::from(u8::from(on));
         let how = [laying.opacity, laying.blend as f64, flag(picture.is_some()), flag(below.is_some())];
         let [a, b, c] = matrix_rows(&to_layer);
-        let rows = [a, b, c, area, from, how, color];
+        let rows = [&[a, b, c, area, from, how, color], cuts].concat();
         let nothing = self.passes.room([1, 1]);
         let pictures = [picture.map_or(&*nothing, |p| &*p.texture), below.as_deref().unwrap_or(&nothing)];
         let onto = if below.is_some() { Onto::Inside(touches) } else { Onto::Over(touches) };
@@ -300,11 +380,23 @@ fn in_steps(scale: f64) -> f64 {
     2f64.powf((scale.log2() * 2.0 - 1e-6).ceil() / 2.0)
 }
 
-/// What of the layer's plane ends up on the target, in pixels of the layer. `None` = it goes past the horizon.
-fn seen_of(laying: &Laying, target: &Texture) -> Option<[f64; 4]> {
+/// What of the layer's plane ends up on the target, in pixels of the layer. In perspective the plane goes on for ever,
+/// so there it is only looked for some sizes of the layer away. `None` = nothing.
+fn seen_of(laying: &Laying, own: [f64; 4], target: &Texture) -> Option<[f64; 4]> {
     let [w, h] = target.size().map(f64::from);
     // With two texels more, for smooth edges.
-    crate::effects::moved_sides(&laying.to_texels.inverse()?, [-2.0, -2.0, w + 2.0, h + 2.0])
+    let around = [-2.0, -2.0, w + 2.0, h + 2.0];
+    if flat(&laying.to_texels).is_some() {
+        return crate::effects::moved_sides(&laying.to_texels.inverse()?, around);
+    }
+    let [left, top, right, bottom] = own;
+    let more = (right - left).max(bottom - top) * 4.0;
+    laying.to_texels.seen_in(around, [left - more, top - more, right + more, bottom + more])
+}
+
+/// Sound, a camera and an Empty are never in the picture, and so they are never between two others.
+fn has_picture(layer: &Layer) -> bool {
+    !matches!(layer.kind, LayerKind::Audio { .. } | LayerKind::Camera | LayerKind::Empty)
 }
 
 fn is_seen(comp: &Comp, layer: &Layer, frame: f64) -> bool {

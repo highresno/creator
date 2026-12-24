@@ -3,7 +3,7 @@
 //! The shapes, how they are put together and their movement belong to the mask. Feather, expand, invert and opacity belong to
 //! the effect that points at it. A mask is a picture whose alpha counts.
 
-use crate::compose::{Board, Stage};
+use crate::compose::{Board, Stage, matrix_rows};
 use crate::content::flat;
 use crate::effects::{LARGEST_SIGMA, Outside, SIGMAS};
 use crate::marks::{Lay, Marks};
@@ -53,7 +53,9 @@ impl Stage<'_> {
         let Some(Value::Ref(Some(Thing::Mask(id)))) = user.params.get("mask").map(|p| &p.base) else { return None };
         let mask = self.eval.project().mask(*id)?;
         let from_comp = to_comp.inverse()?;
-        let to_comp_scale = size_of(to_comp);
+        let [left, top, right, bottom] = picture.edges();
+        let middle = [f64::midpoint(left, right), f64::midpoint(top, bottom)];
+        let to_comp_scale = to_comp.grows_at(middle).max(1e-9);
         let values = self.eval.values(Thing::Item(user.id), moment);
         // Sizes are in pixels of the comp.
         let texels = picture.detail / to_comp_scale;
@@ -91,7 +93,37 @@ impl Stage<'_> {
     /// All parts put together, from the bottom up.
     fn parts(&mut self, mask: &Mask, moment: Moment, from_comp: Mat3, size: [u32; 2]) -> Option<Arc<Texture>> {
         let to_comp = mask.follows.map_or(Mat3::IDENTITY, |layer| self.eval.layer_matrix(layer, moment));
-        let place = flat(&from_comp.after(&to_comp))?;
+        let place = from_comp.after(&to_comp);
+        if let Some(place) = flat(&place) {
+            return self.parts_flat(mask, moment, (from_comp, place), size).map(|(texture, _)| texture);
+        }
+        // It lies in another plane than what it is for: drawn flat in its own, and then laid as that one is seen.
+        let [w, h] = size.map(f64::from);
+        let [across, down] = self.eval.project().comp(moment.comp)?.size.map(f64::from);
+        let far = across.max(down) * 4.0;
+        let area = place.seen_in([-2.0, -2.0, w + 2.0, h + 2.0], [-far, -far, across + far, down + far]);
+        // When none of it is seen, what it is outside of its shapes still counts.
+        let area @ [left, top, right, bottom] = area.unwrap_or([0.0, 0.0, 1.0, 1.0]);
+        let (own_size, scale) = self.passes.fit([right - left, bottom - top], place.most_scale(area).clamp(1e-3, 4.0));
+        let own = Affine::scale(scale) * Affine::translate((-left, -top));
+        let own_from_comp = Mat3::from(own).after(&to_comp.inverse()?);
+        let (texture, is_full) = self.parts_flat(mask, moment, (own_from_comp, own), own_size)?;
+        let [a, b, c] = matrix_rows(&place.inverse()?);
+        let covers = own_size.map(|n| f64::from(n) / scale);
+        let rows = [a, b, c, area, [left, top, covers[0], covers[1]], [f64::from(u8::from(is_full)), 0.0, 0.0, 0.0]];
+        let sheet = self.passes.room(size);
+        self.passes.draw(shader!("mask_lay"), &rows, &[&texture], Onto::Nothing, &sheet);
+        Some(sheet)
+    }
+
+    /// The same where the mask is flat on what it is drawn on, and whether it is all full outside of its shapes.
+    fn parts_flat(
+        &mut self,
+        mask: &Mask,
+        moment: Moment,
+        (from_comp, place): (Mat3, Affine),
+        size: [u32; 2],
+    ) -> Option<(Arc<Texture>, bool)> {
         let scale = place.determinant().abs().sqrt().max(1e-6);
         let vector = vector_picture(self.eval, Thing::Mask(mask.id), moment, 0.1 / scale);
         let items = mask.items.of(Family::Shape).iter().filter(|i| i.enabled);
@@ -105,7 +137,7 @@ impl Stage<'_> {
             self.put(&mut sheet, part, place, (from_comp, moment));
         }
         self.finish(&mut sheet);
-        Some(sheet.texture)
+        Some((sheet.texture, is_full))
     }
 
     /// `None` = nothing in it yet.
@@ -297,9 +329,4 @@ fn placed(values: &Values<'_>) -> Affine {
     Affine::translate(Vec2::new(x, y))
         * Affine::rotate(values.number("rotation").to_radians())
         * Affine::scale_non_uniform(across / 100.0, down / 100.0)
-}
-
-fn size_of(m: &Mat3) -> f64 {
-    let (_, [across, down]) = m.turn_and_scale();
-    (across * down).abs().sqrt().max(1e-9)
 }

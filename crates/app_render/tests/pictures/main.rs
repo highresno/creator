@@ -13,5 +13,6 @@ mod outlines;
 mod scene;
 mod shapes;
 mod smalls;
+mod spaces;
 mod stacks;
 mod views;

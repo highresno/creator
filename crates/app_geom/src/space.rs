@@ -11,7 +11,7 @@ pub const FILM_WIDTH: f64 = 36.0;
 /// The lens nothing is bent by: used when there is no camera, and what a new camera starts with.
 pub const USUAL_FOCAL: f64 = 50.0;
 
-fn dot(a: Spot, b: Spot) -> f64 {
+pub fn dot(a: Spot, b: Spot) -> f64 {
     let ([ax, ay, az], [bx, by, bz]) = (a, b);
     ax * bx + ay * by + az * bz
 }

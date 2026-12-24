@@ -96,6 +96,30 @@ impl Mat3 {
         [((a - x * g) / w).hypot((d - y * g) / w), ((b - x * h) / w).hypot((e - y * h) / w)]
     }
 
+    /// How much larger it makes a small square at a spot: the side of one as large as what comes out.
+    pub fn grows_at(&self, at: Point) -> f64 {
+        let Self([[a, b, c], [d, e, f], [g, h, i]]) = *self;
+        let size = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+        (size / self.depth(at).powi(3)).abs().sqrt()
+    }
+
+    /// What of it ends up inside a picture, in its own pixels: left, top, right, bottom. Nothing farther out than
+    /// `wanted` is counted. `None` = nothing at all.
+    pub fn seen_in(&self, [left, top, right, bottom]: [f64; 4], wanted: [f64; 4]) -> Option<[f64; 4]> {
+        let Self([x, y, z]) = *self;
+        let line = |[a, b, c]: [f64; 3], far: f64, sign: f64| {
+            let [g, h, i] = z;
+            move |[u, v]: Point| sign * ((a - far * g) * u + (b - far * h) * v + c - far * i)
+        };
+        let [l, t, r, b] = wanted;
+        let mut seen = cut(&[[l, t], [r, t], [r, b], [l, b]], |p| self.depth(p) - NEAREST);
+        for side in [line(x, left, 1.0), line(x, right, -1.0), line(y, top, 1.0), line(y, bottom, -1.0)] {
+            seen = cut(&seen, side);
+        }
+        let first = seen.first().map(|[x, y]| [*x, *y, *x, *y])?;
+        Some(seen.iter().fold(first, |[l, t, r, b], [x, y]| [l.min(*x), t.min(*y), r.max(*x), b.max(*y)]))
+    }
+
     /// The most it makes anything in an area larger: how finely that has to be drawn. 0 = it is not seen.
     pub fn most_scale(&self, [left, top, right, bottom]: [f64; 4]) -> f64 {
         let around = [[left, top], [right, top], [right, bottom], [left, bottom]];
@@ -175,6 +199,9 @@ mod tests {
         assert!(seen.iter().all(|[x, _]| (-1e-6..=98.0 / NEAREST + 1e-6).contains(x)), "{seen:?}");
         assert!(m.outline([200.0, 0.0, 300.0, 10.0]).is_empty());
         assert_eq!(m.most_scale([200.0, 0.0, 300.0, 10.0]), 0.0);
+        near([m.grows_at([50.0, 0.0]), 0.0], [8f64.sqrt(), 0.0]);
+        assert_eq!(m.seen_in([0.0, 0.0, 100.0, 50.0], [-900.0, -900.0, 900.0, 900.0]), Some([0.0, 0.0, 50.0, 50.0]));
+        assert_eq!(Mat3::moved([5.0, 0.0]).seen_in([0.0, 0.0, 10.0, 10.0], [20.0, 0.0, 30.0, 9.0]), None);
         assert!((Mat3::rotated(33.0).most_scale([0.0, 0.0, 9.0, 9.0]) - 1.0).abs() < 1e-9);
     }
 }

@@ -157,6 +157,17 @@ pub(crate) fn draw(
     draw(&mut effect, picture).or_else(|| is_blended.then(|| picture.clone()))
 }
 
+/// A picture that the camera is not focused on. The blur goes past its edge.
+pub(crate) fn out_of_focus(passes: &mut Passes, picture: &Picture, radius: f64, setting: Setting) -> Picture {
+    let mut effect = Effect::new(passes, From::Graph(&[]), picture, setting);
+    let blur = gaussian_blur::Blur::even(radius, Outside::Empty);
+    if !blur.is_seen(picture) {
+        return picture.clone();
+    }
+    let start = effect.grown(picture, blur.reach());
+    blur.draw(&mut effect, &start)
+}
+
 /// What the effect before this one has to show, when `setting.seen` is looked at after this one.
 pub(crate) fn needed(
     passes: &mut Passes,

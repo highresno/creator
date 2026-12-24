@@ -151,6 +151,7 @@ pub(crate) fn detail_for(scale: f64) -> f64 {
 /// Without perspective a matrix is six numbers.
 pub(crate) fn flat(m: &Mat3) -> Option<Affine> {
     let [[a, b, c], [d, e, f], [g, h, i]] = m.0;
-    let is_flat = g.abs() < 1e-12 && h.abs() < 1e-12 && i.abs() > 1e-12;
+    // Out and back again through a camera leaves a hair, far less than anybody can see.
+    let is_flat = i > 1e-12 && g.abs().max(h.abs()) <= i * 1e-10;
     is_flat.then(|| Affine::new([a / i, d / i, b / i, e / i, c / i, f / i]))
 }

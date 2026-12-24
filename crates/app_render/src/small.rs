@@ -101,7 +101,7 @@ impl Stage<'_> {
         let laying = Laying { to_texels, opacity: 1.0, blend: blend::NORMAL };
         match content {
             Content::Outlines(outlines) => self.outlines(&outlines, &laying, &light),
-            content => self.over(&laying, &content, [0.0, 0.0, w, h], &light),
+            content => self.over(&laying, &content, [0.0, 0.0, w, h], &[], &light),
         }
         let shown = self.passes.room_for([side; 2], SHOWN);
         self.passes.draw(shader!("show"), &[], &[&light], Onto::Nothing, &shown);
