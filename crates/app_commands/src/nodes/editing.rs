@@ -263,6 +263,13 @@ impl App {
         Some((shown.effect?, spot, key))
     }
 
+    /// The effect whose graph is open, and where to look for what this node gives first.
+    pub fn output_of(&self, spot: &Spot) -> Option<(ItemId, ParamKey, NodeLook)> {
+        let shown = self.shown_graph()?;
+        let out = self.store.project().wiring(shown.graph)?.ports_out(spot.node).into_iter().next()?.key;
+        Some((shown.effect?, out, self.open_graph()?.look(spot.node)))
+    }
+
     /// All picked nodes that can have a width get this one, `None` = as wide as they were made.
     pub fn set_node_width(&mut self, width: Option<f64>) -> Result<(), EditError> {
         let Some(graph) = open(self) else { return Ok(()) };

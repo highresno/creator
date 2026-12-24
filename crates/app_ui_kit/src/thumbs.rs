@@ -18,7 +18,18 @@ pub struct Thumbs {
 /// What a node of the open graph gives, and how long it took.
 pub struct NodePicture {
     pub picture: Option<TextureHandle>,
-    pub milliseconds: f64,
+    pub milliseconds: Option<f64>,
+}
+
+impl NodePicture {
+    /// `picture` = its size, and 8 bits for each number, multiplied with alpha.
+    pub fn new(ctx: &Context, picture: Option<([usize; 2], Vec<u8>)>, milliseconds: Option<f64>) -> Self {
+        let load = |(size, rgba): ([usize; 2], Vec<u8>)| {
+            let image = ColorImage::from_rgba_premultiplied(size, &rgba);
+            ctx.load_texture("node", image, TextureOptions::LINEAR)
+        };
+        Self { picture: picture.map(load), milliseconds }
+    }
 }
 
 /// How much there is of each tone in a layer before its effects, from black to white, the most of one is 1: of how
@@ -86,8 +97,14 @@ impl Thumbs {
         self.pictures.get(node)
     }
 
-    pub fn take_wanted_nodes(&self) -> BTreeSet<Spot> {
-        self.nodes.take()
+    /// The nodes whose pictures were drawn in the last picture of the window.
+    pub fn wanted_nodes(&self) -> BTreeSet<Spot> {
+        self.nodes.borrow().clone()
+    }
+
+    /// Before the panels are drawn.
+    pub fn begin(&self) {
+        self.nodes.borrow_mut().clear();
     }
 
     /// Only those that are asked for are kept.

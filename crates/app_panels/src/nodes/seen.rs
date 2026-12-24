@@ -22,7 +22,7 @@ pub(super) fn picture(ui: &Ui, desk: &Desk, shown: &ShownGraph, node: ItemId, ro
 
 /// Over the node.
 pub(super) fn time(ui: &Ui, desk: &Desk, shown: &ShownGraph, node: ItemId, corner: Pos2) {
-    let Some(ms) = desk.thumbs.node(&shown.spot(node)).map(|n| n.milliseconds) else { return };
+    let Some(ms) = desk.thumbs.node(&shown.spot(node)).and_then(|n| n.milliseconds) else { return };
     let words = match ms {
         ms if ms < 0.1 => "< 0.1".to_owned(),
         ms if ms < 10.0 => format!("{ms:.1}"),

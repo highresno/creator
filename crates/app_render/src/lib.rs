@@ -30,7 +30,7 @@ pub use engine::{Engine, Finished, FinishedSmall, Job, SmallJob};
 pub use error::RenderError;
 pub use glance::Reading;
 pub use gpu::Gpu;
-pub use graph::Look;
+pub use graph::{Look, SeenNode, Watched, WatchedNode};
 pub use picture::Picture;
 pub use pool::Texture;
 pub use read::Pixels;

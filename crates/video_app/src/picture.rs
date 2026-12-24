@@ -5,10 +5,14 @@ use app_commands::App;
 use app_media::MediaPool;
 use app_panels::ShownPicture;
 use app_project::CompId;
-use app_render::{Engine, Files, Gpu, Job, Look, MediaPictures, NoMedia, Reading, Shot, Sources, Texture};
+use app_project::graph::Spot;
+use app_render::{
+    Engine, Files, Gpu, Job, Look, MediaPictures, NoMedia, Reading, SeenNode, Shot, Sources, Texture, Watched,
+    WatchedNode,
+};
 use app_text::Fonts;
 use app_ui_kit::picker::{Probe, SEEN};
-use app_ui_kit::{Context, Desk, TextureId};
+use app_ui_kit::{Context, Desk, NodePicture, TextureId};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,6 +29,7 @@ pub fn graphics_setup() -> WgpuConfiguration {
 pub struct EnginePicture {
     engine: Engine,
     state: RenderState,
+    ctx: Context,
     media: Arc<dyn MediaPictures>,
     /// How many pictures of files have come.
     arrived: Arc<AtomicU64>,
@@ -75,6 +80,7 @@ impl EnginePicture {
         Ok(Self {
             engine,
             state,
+            ctx: ctx.clone(),
             media,
             arrived,
             asked: None,
@@ -92,10 +98,12 @@ impl EnginePicture {
     }
 
     /// Asks when something has changed, and gives the newest picture there is.
-    pub fn picture(&mut self, app: &App, divide: u32) -> Option<ShownPicture> {
-        self.take_finished();
+    pub fn picture(&mut self, desk: &mut Desk, divide: u32) -> Option<ShownPicture> {
+        self.take_finished(desk);
+        let watched = watched(desk);
+        let app = &desk.app;
         if let Some(comp) = app.session.comp {
-            let look = Look { solo: app.session.nodes.solo.clone(), shown: app.looked_at() };
+            let look = Look { solo: app.session.nodes.solo.clone(), shown: app.looked_at(), watched };
             let shot = Shot { divide, look, ..Shot::new(comp, app.session.frame.0 as f64) };
             let (revision, round) = (app.store.revision(), app.files.round());
             let arrived = self.arrived.load(Ordering::Relaxed);
@@ -147,11 +155,21 @@ impl EnginePicture {
         Sources { fonts: app.fonts.clone(), expressions: app.expressions.clone(), media: self.media.clone() }
     }
 
-    fn take_finished(&mut self) {
+    fn show_nodes(&self, desk: &mut Desk, nodes: Vec<SeenNode>) {
+        let made = nodes.into_iter().map(|node| {
+            let picture = node.picture.map(|(size, rgba)| (size.map(|n| n as usize), rgba));
+            let milliseconds = node.took.map(|t| t.as_secs_f64() * 1000.0);
+            (node.spot, NodePicture::new(&self.ctx, picture, milliseconds))
+        });
+        desk.thumbs.put_nodes(made.collect());
+    }
+
+    fn take_finished(&mut self, desk: &mut Desk) {
         let Some(finished) = self.engine.finished() else { return };
         if let Some(asked) = self.asked.as_mut().filter(|a| a.shot == finished.shot) {
             asked.is_waiting = finished.is_waiting;
         }
+        self.show_nodes(desk, finished.nodes);
         let picture = match finished.picture {
             Ok(picture) => picture,
             Err(why) => {
@@ -181,6 +199,18 @@ impl EnginePicture {
         drop(painter);
         self.newest = Some(picture);
     }
+}
+
+/// The nodes on screen that show their picture or their time.
+fn watched(desk: &Desk) -> Option<Watched> {
+    let mut effect = None;
+    let node = |spot: Spot| {
+        let (of, out, look) = desk.app.output_of(&spot)?;
+        effect = Some(of);
+        Some(WatchedNode { spot, out, picture: look.picture && !look.folded, time: look.time })
+    };
+    let nodes: Vec<_> = desk.thumbs.wanted_nodes().into_iter().filter_map(node).collect();
+    Some(Watched { effect: effect?, nodes })
 }
 
 fn gpu(state: &RenderState) -> Gpu {

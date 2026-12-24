@@ -8,8 +8,10 @@ mod nodes;
 mod place;
 mod repeat;
 mod sources;
+mod watch;
 
 pub(crate) use kept::Kept;
+pub use watch::{SeenNode, Watched, WatchedNode};
 
 use crate::compose::Stage;
 use crate::passes::to_open_light;
@@ -29,6 +31,8 @@ pub struct Look {
     pub solo: BTreeSet<ItemId>,
     /// What comes out of this node is shown instead of the end of the graph that this effect has.
     pub shown: Option<(ItemId, Spot, ParamKey)>,
+    /// What comes out of these is wanted too.
+    pub watched: Option<Watched>,
 }
 
 /// A picture and what it was made from.
@@ -89,9 +93,12 @@ impl Stage<'_> {
         let incoming = Made { picture: picture.clone(), key };
         let site = Site { layer, user, around, now: moment };
         let numbers = Numbers::new(&flat, &eval, moment);
+        let watched = self.look.watched.as_ref().filter(|w| w.effect == user.id).map(|w| w.nodes.clone());
         let stage = RefCell::new(self);
-        let made = Walk::new(&stage, &flat, numbers, site, incoming).picture(&source)?;
-        Some(made.picture)
+        let walk = Walk::new(&stage, &flat, numbers, site, incoming);
+        let made = walk.picture(&source);
+        walk.watch(&watched.unwrap_or_default());
+        Some(made?.picture)
     }
 }
 
@@ -235,7 +242,8 @@ impl<'w, 's> Walk<'w, 's> {
     /// thousand of them.
     fn keep(&self, key: u64, draw: impl FnOnce(&mut Stage<'s>) -> Option<Picture>) -> Option<Made> {
         let mut stage = self.stage.borrow_mut();
-        let picture = match stage.graphs.picture(key) {
+        let known = if stage.graphs.is_timing { None } else { stage.graphs.picture(key) };
+        let picture = match known {
             Some(picture) => picture,
             None => {
                 let picture = draw(&mut stage);

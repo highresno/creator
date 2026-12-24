@@ -2,7 +2,7 @@
 //! something newer was asked for is dropped.
 
 use crate::pool::Texture;
-use crate::{Gpu, RenderError, Renderer, Shot, Small, SmallPicture, Sources};
+use crate::{Gpu, RenderError, Renderer, SeenNode, Shot, Small, SmallPicture, Sources};
 use app_project::Project;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
@@ -24,6 +24,8 @@ pub struct Finished {
     pub is_waiting: bool,
     /// One of them has nothing at all to show yet: the picture before this one is better.
     pub has_hole: bool,
+    /// What the watched nodes gave.
+    pub nodes: Vec<SeenNode>,
     /// Until the card was done with it.
     pub took: Duration,
 }
@@ -100,7 +102,12 @@ impl Engine {
                 // Else pictures pile up on the card, and the window waits behind them.
                 renderer.passes.wait_for_card();
                 let (is_waiting, has_hole) = (renderer.is_waiting(), renderer.has_hole());
-                let finished = Finished { shot: job.shot, picture, is_waiting, has_hole, took: started.elapsed() };
+                let nodes = renderer.seen_nodes().unwrap_or_else(|why| {
+                    log::error!("no pictures of nodes: {why}");
+                    Vec::new()
+                });
+                let finished =
+                    Finished { nodes, shot: job.shot, picture, is_waiting, has_hole, took: started.elapsed() };
                 at_work.desk().finished = Some(finished);
                 ready();
             }

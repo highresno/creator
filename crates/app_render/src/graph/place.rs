@@ -31,7 +31,7 @@ impl Frame {
         Self { origin, size: picture.texture.size(), detail, loose }
     }
 
-    fn around([left, top, right, bottom]: [f64; 4], detail: f64, loose: bool, passes: &Passes) -> Self {
+    pub fn around([left, top, right, bottom]: [f64; 4], detail: f64, loose: bool, passes: &Passes) -> Self {
         let (size, detail) = passes.fit([right - left, bottom - top], detail);
         Self { origin: [left, top], size, detail, loose }
     }

@@ -3,6 +3,7 @@
 
 use super::Made;
 use super::measure::MeasurePass;
+use super::watch::Watching;
 use crate::picture::Picture;
 use crate::pool::Texture;
 use app_project::{ParamKey, graph::Ran};
@@ -50,6 +51,9 @@ pub(crate) struct Kept {
     /// Textures that come from outside, held so that the same one always means the same picture.
     known: HashMap<usize, (Arc<Texture>, u64, u64)>,
     pub measure: Option<MeasurePass>,
+    pub watching: Vec<Watching>,
+    /// A node is drawn again only to see how long it takes: what is kept does not count.
+    pub is_timing: bool,
     clock: u64,
     last_id: u64,
 }
@@ -58,6 +62,7 @@ impl Kept {
     /// A new picture begins.
     pub fn begin(&mut self) {
         self.clock += 1;
+        self.watching.clear();
         let now = self.clock;
         self.known.retain(|_, (.., used)| *used + 1 >= now);
         self.repeats.retain(|_, (_, used)| *used + 1 >= now);

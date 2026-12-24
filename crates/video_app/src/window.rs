@@ -190,14 +190,15 @@ impl eframe::App for Window {
             ui.ctx().request_repaint();
         }
         let divide = self.shell.picture_divide();
-        let picture = self.picture.as_mut().and_then(|p| p.picture(&self.desk.app, divide));
+        let picture = self.picture.as_mut().and_then(|p| p.picture(&mut self.desk, divide));
+        self.desk.thumbs.begin();
         self.shell.show(ui, &mut self.desk, picture);
         if let Some(picture) = &mut self.picture {
             picture.look(&mut self.desk.probe);
         }
         // What he did in this frame is asked for at once, not in the next one.
         if let Some(picture) = &mut self.picture {
-            picture.picture(&self.desk.app, self.shell.picture_divide());
+            picture.picture(&mut self.desk, self.shell.picture_divide());
             picture.look_after_thumbnails(ui.ctx(), &mut self.desk);
         }
         self.keep_view(false);

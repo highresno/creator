@@ -272,4 +272,10 @@ fn a_large_graph_with_frames_repeats_and_inputs() {
     bench.window().desk.run("nodes.frame_all");
     bench.settle();
     let _ = bench.picture("nodes_large");
+    let spot = {
+        let blur = node(&mut bench, "gaussian_blur");
+        bench.window().desk.app.shown_graph().unwrap().spot(blur)
+    };
+    let seen = bench.window().desk.thumbs.node(&spot).unwrap();
+    assert!(seen.picture.is_some() && seen.milliseconds.is_some());
 }

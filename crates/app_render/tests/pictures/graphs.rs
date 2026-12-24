@@ -5,7 +5,7 @@ use super::scene::{RED, SIZE, Scene, near};
 use app_project::graph::{Flow, IN, OUT, ROUND, Socket, Spot};
 use app_project::schema::GRAPH;
 use app_project::{GraphId, ItemId, LayerId, LayerKind, Name, ParamKey, Thing, Value};
-use app_render::{Look, Pixels, Shot};
+use app_render::{Look, Pixels, Shot, Watched, WatchedNode};
 use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 
@@ -282,7 +282,7 @@ fn a_group_looks_like_what_is_in_it() {
 fn muted_and_soloed_nodes_leave_the_others_as_they_are() {
     let (mut g, [blur, turn]) = with_blur_and_turn();
     let both = g.scene.light();
-    let alone = g.seen_with(Look { solo: [blur].into(), shown: None });
+    let alone = g.seen_with(Look { solo: [blur].into(), shown: None, watched: None });
     g.scene.turn_off(Thing::Item(turn));
     let muted = g.scene.light();
     assert!(!same(&both, &muted));
@@ -295,10 +295,26 @@ fn a_node_can_be_looked_at_by_itself() {
     let user = Thing::Item(g.user);
     g.scene.set(user, "amount", float(0.0));
     let shown = Some((g.user, Spot::new(blur), ParamKey::new(OUT)));
-    let seen = g.seen_with(Look { solo: BTreeSet::new(), shown });
+    let seen = g.seen_with(Look { shown, ..Look::default() });
     g.scene.set(user, "amount", float(100.0));
     g.scene.turn_off(Thing::Item(turn));
     assert!(same(&seen, &g.scene.light()));
+}
+
+#[test]
+fn single_nodes_are_seen_beside_the_picture_and_change_nothing_in_it() {
+    let (mut g, [blur, turn]) = with_blur_and_turn();
+    let before = g.scene.light();
+    let node = |id, time: bool| WatchedNode { spot: Spot::new(id), out: ParamKey::new(OUT), picture: !time, time };
+    let watched = Some(Watched { effect: g.user, nodes: vec![node(blur, false), node(turn, true)] });
+    let after = g.seen_with(Look { watched, ..Look::default() });
+    assert!(same(&before, &after));
+    let seen = g.scene.renderer.seen_nodes().unwrap();
+    let [small, timed] = seen.as_slice() else { panic!("{}", seen.len()) };
+    let (size, rgba) = small.picture.as_ref().unwrap();
+    assert_eq!(rgba.len(), (size[0] * size[1] * 4) as usize);
+    assert!(rgba.iter().any(|n| *n > 0) && small.took.is_none());
+    assert!(timed.picture.is_none() && timed.took.is_some());
 }
 
 #[test]
