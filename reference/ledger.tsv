@@ -38,10 +38,10 @@ command.file.new_project	4	open
 command.name.number	4	open	
 command.name.reset	4	open	
 command.value.copy_value	4	open	
-command.value.expression	4	open	
-command.value.expression_bake	4	open	
-command.value.expression_remove	4	open	
-command.value.expression_toggle	4	open	
+command.value.expression	4	partial	app_expr/tests/expressions/changes.rs::an_expression_can_be_written_changed_and_undone
+command.value.expression_bake	4	partial	app_expr/tests/expressions/changes.rs::keyframes_move_as_the_expression_did
+command.value.expression_remove	4	partial	app_expr/tests/expressions/changes.rs::nothing_written_removes_it
+command.value.expression_toggle	4	partial	app_expr/tests/expressions/changes.rs::it_can_be_turned_off_and_on
 command.value.paste_driver	4	open	
 command.value.remove_driver	4	open	
 command.value.select_driven	4	open	

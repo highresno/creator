@@ -17,6 +17,7 @@ app_time = { path = "crates/app_time" }
 app_project = { path = "crates/app_project" }
 app_geom = { path = "crates/app_geom" }
 app_format = { path = "crates/app_format" }
+app_expr = { path = "crates/app_expr" }
 app_labels = { path = "crates/app_labels" }
 app_text = { path = "crates/app_text" }
 app_path = { path = "crates/app_path" }

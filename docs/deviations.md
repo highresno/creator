@@ -16,6 +16,12 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | X and Y are one value with two numbers for position, scale, anchor and size of shapes and animators | One keyframe for both, as on layers | yes |
 | 2026-12-24 | Painting in a mask can be done frame by frame, as on a paint layer | Both use the same strokes | yes |
 | 2026-12-24 | Shape commands work on the picked shapes of every picked layer | The rule that an action does the same on all | yes |
+| 2026-12-24 | Expressions are real JavaScript, with more of the After Effects words (loops, masks, text, `random` with a seed) | The prototype had a small language of its own | yes |
+| 2026-12-24 | Every value of layers, masks, effects and nodes can have an expression, text too | One kind of value everywhere | yes |
+| 2026-12-24 | A name in an expression is saved as what it points at, so it follows a new name, also through undo. Two things of one name are written `Box` and `Box#2` | The prototype changed the text of the code when something got a new name, and undo could bring an old name back | yes |
+| 2026-12-24 | A name of something deleted shows as `null` | The code must not find another thing of the same name later | yes |
+| 2026-12-24 | An expression that asks for a value whose own expression fails, fails too, with the same reason | The prototype went on with the plain value, and it was hard to see where it went wrong | yes |
+| 2026-12-24 | "Convert to keyframes" makes as few keyframes as give exactly the same movement | The prototype made more than needed | yes |
 | 2026-12-24 | Waveforms show the real sound, and a comp with sound in it has one too | The prototype drew made-up bars, and only for files | yes |
 | 2026-12-24 | While playing, the picture follows the sound card and waits for the sound | The prototype counted on its own and corrected a video only when it was 0.25 s off | no |
 | 2026-12-24 | "Mute audio" also works on a comp with sound in it, and says "No audio" in the search when it is grey | A comp now has sound | yes |

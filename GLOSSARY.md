@@ -64,3 +64,8 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `copy` | A light copy of a heavy film, only for the viewer | `crates/app_media/src/copies.rs` |
 | `purpose` | What a picture is for: `Watch` may use a light copy, `Export` never | `crates/app_media/src/pool.rs` |
 | `plan` | What to make a film of, where, and which kind | `crates/app_export/src/plan.rs` |
+| `expression` | Code on a value. Its result is shown in the place of the value | `crates/app_project/src/animation.rs` |
+| `refs`, `@0` | What the names in the code stand for. `@0` is the first of them | same |
+| `fault` | Why the code on a value gives nothing: `circle`, `too_much` or something in the code | `crates/app_project/src/eval.rs` |
+| `work` | How much a value has cost to work out, in steps, never in seconds | same |
+| `scripts`, `engine` | Runs expressions; one JavaScript engine with the After Effects words in it | `crates/app_expr/src/engine.rs` |

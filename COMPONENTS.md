@@ -52,3 +52,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Light copies of heavy films | `LightCopies` | `crates/app_media/src/copies.rs` |
 | A comp becomes a film | `Export` | `crates/app_export/src/job.rs` |
 | The sound of files, for several clips at once | `FileSounds` | `crates/app_audio/src/files.rs` |
+| Running the code on a value | `Scripts`, given to `Eval` | `crates/app_expr/src/engine.rs` |
+| Writing, turning off, removing an expression, or making keyframes of it | `set`, `turn`, `remove`, `to_keys` | `crates/app_expr/src/changes.rs` |
+| Code as he sees it and as it is saved, and the code for a value he points at | `shown`, `written`, `address` | `crates/app_expr/src/written.rs` |
+| What is wrong with an expression, in words | `fault_text` | same |
+| The name of anything in the project, as it is shown | `app_labels::thing` | `crates/app_labels/src/lib.rs` |

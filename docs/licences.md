@@ -9,6 +9,10 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `kurbo` | Curves: length, cutting, strokes, dashes | Apache-2.0 or MIT |
 | `i_overlay` | Adding, cutting and growing areas | MIT or Apache-2.0 |
 | `ffmpeg-next` | The safe way to FFmpeg | WTFPL |
+| `rquickjs`, QuickJS-NG | Running expressions | MIT |
+| `oxc` | Reading the code of expressions | MIT |
+| `stacker` | Room for long chains of expressions | MIT or Apache-2.0 |
+| `scoped-tls-hkt` | Lending the project to a running expression | MIT or Apache-2.0 |
 | FFmpeg 9.1, commit `74e4393595cf2b5857f0da925c4e0dd74ea306e5` | Reading and writing video and sound | LGPL 2.1 or later |
 | `skrifa` | Reading fonts: outlines, axes, names | MIT or Apache-2.0 |
 | `harfrust` | Shaping text: kerning, joined letters, accents | MIT |
