@@ -105,8 +105,15 @@ impl Scene {
     }
 
     pub fn light_at(&mut self, divide: u32) -> Pixels {
-        let shot = Shot { divide, ..self.shot() };
-        let picture = self.renderer.light(self.store.project(), &shot, &self.sources).unwrap();
+        self.light_as(&Shot { divide, ..self.shot() })
+    }
+
+    pub fn light_of(&mut self, frame: f64) -> Pixels {
+        self.light_as(&Shot { frame, ..self.shot() })
+    }
+
+    fn light_as(&mut self, shot: &Shot) -> Pixels {
+        let picture = self.renderer.light(self.store.project(), shot, &self.sources).unwrap();
         self.renderer.read(&picture.texture).unwrap()
     }
 

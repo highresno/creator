@@ -22,6 +22,9 @@ pub struct Finished {
     pub picture: Result<Arc<Texture>, RenderError>,
     /// Pictures of files were not here yet. Ask again when one has come.
     pub is_waiting: bool,
+    /// One of them has nothing at all to show yet: the picture before this one is better.
+    pub has_hole: bool,
+    /// Until the card was done with it.
     pub took: Duration,
 }
 
@@ -54,6 +57,7 @@ struct Desk {
     finished_small: Vec<FinishedSmall>,
     job: Option<Job>,
     finished: Option<Finished>,
+    is_at_work: bool,
     closing: bool,
 }
 
@@ -93,8 +97,10 @@ impl Engine {
                 };
                 let started = Instant::now();
                 let picture = renderer.shown(&job.project, &job.shot, &job.sources);
-                let is_waiting = renderer.is_waiting();
-                let finished = Finished { shot: job.shot, picture, is_waiting, took: started.elapsed() };
+                // Else pictures pile up on the card, and the window waits behind them.
+                renderer.passes.wait_for_card();
+                let (is_waiting, has_hole) = (renderer.is_waiting(), renderer.has_hole());
+                let finished = Finished { shot: job.shot, picture, is_waiting, has_hole, took: started.elapsed() };
                 at_work.desk().finished = Some(finished);
                 ready();
             }
@@ -106,6 +112,12 @@ impl Engine {
     pub fn ask(&self, job: Job) {
         self.shared.desk().job = Some(job);
         self.shared.bell.notify_one();
+    }
+
+    /// Everything asked for has been made and fetched.
+    pub fn is_idle(&self) -> bool {
+        let desk = self.shared.desk();
+        !desk.is_at_work && desk.job.is_none() && desk.finished.is_none()
     }
 
     /// Takes the place of the small pictures that were asked for before.
@@ -137,11 +149,13 @@ impl Drop for Engine {
 
 fn next_work(shared: &Shared) -> Option<Work> {
     let mut desk = shared.desk();
+    desk.is_at_work = false;
     loop {
         if desk.closing {
             return None;
         }
         if let Some(job) = desk.job.take() {
+            desk.is_at_work = true;
             return Some(Work::Shown(job));
         }
         let next = desk.small.as_mut().and_then(|job| job.wanted.pop());

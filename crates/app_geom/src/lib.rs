@@ -1,5 +1,6 @@
 //! Positions and matrices. x to the right, y down, angles clockwise in degrees, as on screen.
 
+pub mod area;
 pub mod draw;
 
 pub type Point = [f64; 2];

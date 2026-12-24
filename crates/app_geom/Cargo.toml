@@ -9,4 +9,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+i_overlay.workspace = true
 kurbo.workspace = true

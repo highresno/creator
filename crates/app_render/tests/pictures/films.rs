@@ -218,3 +218,31 @@ fn two_films_in_one_picture_do_not_get_each_others_colours() {
     near(is.at(2, 2), [1.0; 4]);
     near(is.at(32, 16), [0.2, 0.2, 0.2, 1.0]);
 }
+
+#[test]
+fn the_next_clip_is_fetched_before_the_cut_and_a_film_that_is_not_here_leaves_a_hole() {
+    let files = Files::of(grey(255));
+    let mut scene = Scene::new();
+    let layer = film(&mut scene, files.clone(), SIZE);
+    scene.edit(|e| {
+        let layer = e.layer(layer)?;
+        (layer.span.start, layer.source_start) = (Frame(10), 1.0);
+        Ok(())
+    });
+    let at = |scene: &mut Scene, frame: f64| scene.shown_as(&Shot { frame, ..scene.shot() }).at(5, 5);
+    let _ = at(&mut scene, 1.0);
+    assert!(files.wishes.lock().unwrap().is_empty());
+    let _ = at(&mut scene, 7.0);
+    let wishes: Vec<_> = files.wishes.lock().unwrap().iter().map(|f| f.0).collect();
+    assert_eq!(wishes, [25, 26, 27, 28, 29, 30], "the first ones of the clip");
+    files.now(|_| None);
+    near(at(&mut scene, 10.0), [0.0; 4]);
+    assert!(scene.renderer.has_hole());
+    let white = Arc::new(grey(255));
+    files.now(move |_| Some(Ok(white.clone())));
+    near(at(&mut scene, 10.0), [1.0; 4]);
+    assert!(!scene.renderer.has_hole());
+    files.now(|_| None);
+    near(at(&mut scene, 11.0), [1.0; 4]);
+    assert!(scene.renderer.is_waiting() && !scene.renderer.has_hole(), "the one before stands");
+}

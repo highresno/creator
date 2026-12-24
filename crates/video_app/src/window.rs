@@ -143,6 +143,13 @@ fn files(ctx: &Context, folder: Option<&Path>) -> Result<AppFiles, app_media::Me
     AppFiles::start(copies.as_deref(), PICTURE_BYTES, Arc::new(move || ctx.request_repaint()))
 }
 
+impl Window {
+    /// The engine still works on what he did.
+    pub fn is_picture_coming(&self) -> bool {
+        self.picture.as_ref().is_some_and(EnginePicture::is_coming)
+    }
+}
+
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.look_after_files(ui.ctx(), frame);

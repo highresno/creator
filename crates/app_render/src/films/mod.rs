@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Weak};
 
 /// So many frames of the comp are asked for before they are needed.
-const AHEAD: u32 = 8;
+pub(crate) const AHEAD: u32 = 8;
 /// The memory on the card for pictures that may be needed again. He has 16 GB; this is some 25 in 4K.
 const MOST_BYTES: usize = 1536 << 20;
 /// For each texel: four numbers of 16 bits.
@@ -60,6 +60,8 @@ pub(crate) struct Films {
     clock: u64,
     wanted: Vec<Ahead>,
     is_waiting: bool,
+    /// A film was left out, because not even an earlier picture of it is here.
+    has_hole: bool,
     /// The picture shows light above white, so it is not softened.
     is_hdr: bool,
     /// Only small pictures for a list are made. They are not what the viewer showed last, and need no next frame.
@@ -81,7 +83,7 @@ impl Films {
         self.is_hdr = is_hdr;
         self.is_small = false;
         self.wanted.clear();
-        self.is_waiting = false;
+        (self.is_waiting, self.has_hole) = (false, false);
         self.fault = None;
     }
 
@@ -108,6 +110,24 @@ impl Films {
         self.is_waiting
     }
 
+    pub fn has_hole(&self) -> bool {
+        self.has_hole
+    }
+
+    pub fn forget(&mut self) {
+        self.card = None;
+        self.kept.clear();
+        self.last.clear();
+    }
+
+    /// The next frames are fetched, from the one that is `first` frames of the comp from now, which is at `seconds`.
+    pub fn expect(&mut self, item: &Arc<MediaItem>, first: u32, seconds: f64, step: f64) {
+        for after in first..=AHEAD {
+            let Some(frame) = frame_at(item, seconds + step * f64::from(after - first)) else { continue };
+            self.wanted.push(Ahead { after, item: item.clone(), frame });
+        }
+    }
+
     /// A file that could not be read, when that must stop the whole picture.
     pub fn fault(&mut self) -> Option<RenderError> {
         self.fault.take()
@@ -118,10 +138,7 @@ impl Films {
         if item.facts.size.contains(&0) {
             return None;
         }
-        for after in 0..=AHEAD {
-            let Some(frame) = frame_at(item, ask.seconds + ask.step * f64::from(after)) else { continue };
-            self.wanted.push(Ahead { after, item: item.clone(), frame });
-        }
+        self.expect(item, 0, ask.seconds, ask.step);
         let (profile, is_soft) = item.color();
         let is_soft = is_soft && !self.is_hdr;
         let key = Key {
@@ -170,8 +187,10 @@ impl Films {
                 if let Some(kept) = self.found(&key) {
                     return Some(kept.picture.clone());
                 }
-                let last = self.last.get(&place).filter(|_| !self.is_small)?.clone();
-                self.found(&last).map(|k| k.picture.clone())
+                let last = self.last.get(&place).filter(|_| !self.is_small).cloned();
+                let picture = last.and_then(|last| self.found(&last).map(|k| k.picture.clone()));
+                self.has_hole |= picture.is_none();
+                picture
             }
         }
     }

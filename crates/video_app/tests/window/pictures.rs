@@ -64,4 +64,14 @@ fn files_text_shapes_and_paint_are_seen() {
         is_red(seen.at(346, 824)) && !is_red(seen.at(346, 857))
     });
     assert!(has_thumb, "the clip has no small picture");
+    // Another colour profile is seen there too.
+    let before = bench.picture("all_kinds_of_layers").at(346, 824);
+    let made = bench.window().desk.app.store.edit("test", Place::default(), |e| {
+        let media = e.project().media().next().map(|m| m.id).unwrap();
+        e.media_item(media)?.color.picked = Some("slog3_sgamut3cine".into());
+        Ok(())
+    });
+    made.unwrap();
+    let is_new = (0..50).any(|_| bench.picture("all_kinds_of_layers").at(346, 824) != before);
+    assert!(is_new, "the small picture is still the old one");
 }

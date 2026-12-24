@@ -9,7 +9,7 @@ mod hand;
 mod picture;
 mod walk;
 
-pub use drawings::{around, drawing_at, new_drawing, paint};
+pub use drawings::{around, drawing_at, is_ever_painted, new_drawing, paint};
 pub use hand::{Smoother, on_layer};
 pub use picture::{Mark, PaintedStroke, bounds, dab_opacity, is_painted, painted};
 pub use walk::{Dab, StrokeShape, StrokeShapes};

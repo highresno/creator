@@ -34,6 +34,8 @@ pub struct EnginePicture {
     newest: Option<Arc<Texture>>,
     reading: Option<Reading>,
     thumbnails: Thumbnails,
+    /// The card could not make a picture, and he has not been told yet.
+    has_failed: bool,
 }
 
 /// What the newest picture was asked with. When it is no longer the same, another one is needed.
@@ -70,7 +72,18 @@ impl EnginePicture {
             None => Arc::new(NoMedia),
         };
         let thumbnails = Thumbnails::default();
-        Ok(Self { engine, state, media, arrived, asked: None, shown: None, newest: None, reading: None, thumbnails })
+        Ok(Self {
+            engine,
+            state,
+            media,
+            arrived,
+            asked: None,
+            shown: None,
+            newest: None,
+            reading: None,
+            thumbnails,
+            has_failed: false,
+        })
     }
 
     /// The card, for another engine beside this one.
@@ -116,8 +129,16 @@ impl EnginePicture {
         }
     }
 
+    /// The newest picture is not on screen yet.
+    pub fn is_coming(&self) -> bool {
+        !self.engine.is_idle()
+    }
+
     /// Once in each frame, after the panels have been drawn.
     pub fn look_after_thumbnails(&mut self, ctx: &Context, desk: &mut Desk) {
+        if std::mem::take(&mut self.has_failed) {
+            desk.say("message.no_picture");
+        }
         let (sources, arrived) = (self.sources(&desk.app), self.arrived.load(Ordering::Relaxed));
         self.thumbnails.look_after(ctx, desk, &self.engine, &sources, arrived);
     }
@@ -133,8 +154,15 @@ impl EnginePicture {
         }
         let picture = match finished.picture {
             Ok(picture) => picture,
-            Err(why) => return log::error!("no picture of frame {}: {why}", finished.shot.frame),
+            Err(why) => {
+                self.has_failed = true;
+                return log::error!("no picture of frame {}: {why}", finished.shot.frame);
+            }
         };
+        // At a cut the last picture stands until the next film is here. It is asked for again when it comes.
+        if finished.has_hole && self.shown.is_some_and(|(_, comp)| comp == finished.shot.comp) {
+            return;
+        }
         let (device, view, mut painter) = (&self.state.device, picture.view(), self.state.renderer.write());
         // Sharp pixels when he looks closer, even when it is smaller than the screen.
         let sampler = wgpu::SamplerDescriptor {

@@ -4,12 +4,17 @@ use crate::marks::MarkPasses;
 use crate::pool::{LIGHT, Pool, Texture};
 use crate::read::to_half;
 use crate::{Gpu, RenderError, blend};
+use app_color::{Curve, to_linear};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use wgpu::util::DeviceExt;
 
 const ROWS: usize = 16;
 const PICTURES: usize = 4;
+/// A card that has not answered by then never will.
+const LONGEST_WAIT: Duration = Duration::from_secs(10);
 
 /// A shader: its name and the code of its `main`. `common.wgsl` and the blend modes are put in front of it.
 #[derive(Debug, Clone, Copy)]
@@ -159,6 +164,26 @@ impl Passes {
         }
     }
 
+    /// Waits until the card has drawn what it was handed. It asks again and again instead of letting the card wake it,
+    /// because that holds the window back too.
+    pub fn wait_for_card(&self) {
+        let is_done = Arc::new(AtomicBool::new(false));
+        let done = is_done.clone();
+        self.gpu.queue.on_submitted_work_done(move || done.store(true, Ordering::Release));
+        let began = Instant::now();
+        while began.elapsed() < LONGEST_WAIT && self.gpu.device.poll(wgpu::PollType::Poll).is_ok() {
+            if is_done.load(Ordering::Acquire) {
+                break;
+            }
+            std::thread::sleep(Duration::from_micros(300));
+        }
+    }
+
+    /// Lets go of all textures. After the card has run out of memory, some of them are not there.
+    pub fn forget(&mut self) {
+        self.pool = Pool::default();
+    }
+
     pub fn encoder(&mut self) -> &mut wgpu::CommandEncoder {
         let device = &self.gpu.device;
         self.encoder.get_or_insert_with(|| device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default()))
@@ -255,17 +280,13 @@ pub(crate) fn bytes_of(rows: &[[f64; 4]]) -> Vec<u8> {
 
 /// A display value as light, with no end upwards: the same as `open_light` in the shaders.
 pub(crate) fn to_open_light(d: f64) -> f64 {
-    match d {
-        d if d > 1.0 => 1.0 + (d - 1.0) * 2.275,
-        d if d > 0.04045 => ((d + 0.055) / 1.055).powf(2.4),
-        d => d / 12.92,
-    }
+    if d > 1.0 { 1.0 + (d - 1.0) * 2.275 } else { to_linear(Curve::Srgb, d) }
 }
 
 /// Display values he picked, in linear light and premultiplied.
 pub(crate) fn to_light([r, g, b, a]: [f64; 4]) -> [f64; 4] {
-    let light = |v: f64| if v <= 0.04045 { v.max(0.0) / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
-    [light(r) * a, light(g) * a, light(b) * a, a]
+    let light = |v: f64| to_linear(Curve::Srgb, v.max(0.0)) * a;
+    [light(r), light(g), light(b), a]
 }
 
 fn area(texture: &Texture, x: u32, y: u32) -> wgpu::TexelCopyTextureInfo<'_> {

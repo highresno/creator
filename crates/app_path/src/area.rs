@@ -1,5 +1,6 @@
 //! Adding, cutting and growing areas, and the area a pen covers. Everything fills non-zero, as on screen.
 
+use app_geom::area::{Ring, from_rings, rings};
 use app_geom::draw::{Cap, Join, Pen, Side};
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
@@ -8,8 +9,6 @@ use i_overlay::float::single::SingleFloatOverlay;
 use i_overlay::mesh::float::outline::offset::OutlineOffset;
 use i_overlay::mesh::float::style::{LineJoin, OutlineStyle};
 use kurbo::{BezPath, PathEl};
-
-type Ring = Vec<[f64; 2]>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Combine {
@@ -119,32 +118,4 @@ fn shortest_way_across(ring: &Ring) -> f64 {
         spots().fold(f64::NEG_INFINITY, f64::max) - spots().fold(f64::INFINITY, f64::min)
     };
     across(0).min(across(1))
-}
-
-/// Further out nothing is a picture any more, and the library that combines areas gives up.
-const FARTHEST: f64 = 1e9;
-
-fn rings(path: &BezPath, tolerance: f64) -> Vec<Ring> {
-    let mut out: Vec<Ring> = Vec::new();
-    kurbo::flatten(path.iter(), tolerance, |el| match el {
-        PathEl::MoveTo(p) => out.push(vec![[p.x, p.y]]),
-        PathEl::LineTo(p) => out.iter_mut().last().into_iter().for_each(|ring| ring.push([p.x, p.y])),
-        _ => {}
-    });
-    // A number that is not one fails the comparison too.
-    let is_fine = |ring: &Ring| ring.len() > 2 && ring.iter().flatten().all(|n| n.abs() < FARTHEST);
-    out.retain(is_fine);
-    out
-}
-
-fn from_rings(rings: impl Iterator<Item = Ring>) -> BezPath {
-    let mut out = BezPath::new();
-    for ring in rings {
-        let mut points = ring.into_iter().map(crate::to_point);
-        let Some(first) = points.next() else { continue };
-        out.move_to(first);
-        points.for_each(|p| out.line_to(p));
-        out.close_path();
-    }
-    out
 }

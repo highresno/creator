@@ -10,6 +10,7 @@ mod key;
 mod seen;
 mod tools;
 
+pub(crate) use gaussian_blur::{LARGEST_SIGMA, SIGMAS};
 pub(crate) use tools::{Outside, moved_sides};
 
 use crate::blend;

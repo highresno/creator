@@ -126,7 +126,11 @@ impl Bench {
 
     /// Until the engine has had time to answer.
     pub fn settle(&mut self) {
-        for _ in 0..6 {
+        // On a busy machine the engine needs longer for its picture.
+        for n in 0..100 {
+            if n >= 6 && !self.window().is_picture_coming() {
+                break;
+            }
             self.harness.step();
             std::thread::sleep(std::time::Duration::from_millis(15));
         }

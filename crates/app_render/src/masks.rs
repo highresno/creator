@@ -5,23 +5,19 @@
 
 use crate::compose::{Board, Stage};
 use crate::content::flat;
-use crate::effects::Outside;
+use crate::effects::{LARGEST_SIGMA, Outside, SIGMAS};
 use crate::marks::{Lay, Marks};
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use crate::pool::Texture;
 use app_geom::Mat3;
 use app_geom::draw::{Ink, InkStop};
-use app_paint::PaintedStroke;
+use app_paint::{PaintedStroke, is_ever_painted};
 use app_path::{Combine, ShapePicture, VectorPicture, vector_picture};
-use app_project::{Family, Item, Mask, Moment, Thing, Value, Values};
+use app_project::{Address, Family, Item, Mask, Moment, Thing, Value, Values};
 use kurbo::{Affine, Vec2};
 use std::sync::Arc;
 
-/// The radius he sets is three sigma, as for a blur.
-const SIGMAS: f64 = 3.0;
-/// Softer ones are worked out at half the size, or a quarter: nobody can see the difference.
-const LARGEST_SIGMA: f64 = 6.0;
 const FULL: [f64; 4] = [1.0; 4];
 
 /// One part of a mask that covers something.
@@ -65,6 +61,7 @@ impl Stage<'_> {
         let expand = values.number("mask_expand") * texels;
         let (invert, opacity) = (values.is_on("mask_invert"), values.share("mask_opacity"));
 
+        // Softer ones are worked out at half the size, or a quarter: nobody can see the difference.
         let halvings = (sigma / LARGEST_SIGMA).log2().ceil().max(0.0);
         let size = picture.texture.size().map(f64::from);
         let around = |part: f64| (sigma * part * SIGMAS + expand.abs() * part + 2.0).ceil();
@@ -128,7 +125,12 @@ impl Stage<'_> {
             }
             "gradient" => gradient(&values),
             "strokes" => {
-                let drawing = self.drawing(owner, moment)?;
+                let prop = self.eval.project().prop(&Address::new(owner, "drawing"))?;
+                if !is_ever_painted(prop) {
+                    return None;
+                }
+                // A frame without a stroke covers nothing.
+                let drawing = self.drawing(owner, moment).unwrap_or_default();
                 let (part, own) = (self.painted_part(owner, moment), placed(&values));
                 Source::Strokes(self.strokes(&drawing, part, scale * own.determinant().abs().sqrt()), own)
             }
@@ -148,7 +150,7 @@ impl Stage<'_> {
         let size = sheet.texture.size();
         match &part.source {
             // Laying it over is adding, erasing with it is taking away.
-            Source::Outline(shape) if adds || part.combine == Combine::Subtract => {
+            Source::Outline(shape) if (adds || part.combine == Combine::Subtract) && is_one_piece(part, shape) => {
                 let lay = if adds { Lay::Over } else { Lay::Erase };
                 draw_shape(&mut sheet.marks, shape, place, (part.opacity, lay));
                 return;
@@ -255,6 +257,11 @@ impl Stage<'_> {
         }
         now
     }
+}
+
+/// Its opacity can be given to what it is drawn of. Copies, and the soft edge and the area inside it, lie over each other.
+fn is_one_piece(part: &Part<'_>, shape: &ShapePicture) -> bool {
+    part.opacity >= 1.0 || shape.copies.len() < 2 && shape.soft.is_empty()
 }
 
 fn draw_shape(marks: &mut Marks, shape: &ShapePicture, place: Affine, (opacity, lay): (f64, Lay)) {

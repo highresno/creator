@@ -68,12 +68,18 @@ impl Renderer {
     pub fn shown(&mut self, project: &Project, shot: &Shot, sources: &Sources) -> Result<Arc<Texture>, RenderError> {
         let light = self.light(project, shot, sources)?;
         let view = view(project, shot);
-        self.passes.watched(|passes| Ok(for_screen(passes, &light, view)))
+        let made = self.passes.watched(|passes| Ok(for_screen(passes, &light, view)));
+        self.checked(made)
     }
 
     /// Pictures that were not here yet were left out, or an earlier one is shown.
     pub fn is_waiting(&self) -> bool {
         self.films.is_waiting()
+    }
+
+    /// A film that begins now has nothing to show yet, not even an earlier frame.
+    pub fn has_hole(&self) -> bool {
+        self.films.has_hole()
     }
 
     pub(crate) fn on_stage<T>(
@@ -95,6 +101,16 @@ impl Renderer {
             stage.films.fault().map_or(Ok(made), Err)
         });
         self.films.end(sources.media.as_ref());
+        self.checked(made)
+    }
+
+    /// When the card has failed, nothing that was made meanwhile can be trusted, so all of it is made anew.
+    fn checked<T>(&mut self, made: Result<T, RenderError>) -> Result<T, RenderError> {
+        if let Err(RenderError::Card(_)) = made {
+            self.passes.forget();
+            self.films.forget();
+            self.graphs = Kept::default();
+        }
         made
     }
 }

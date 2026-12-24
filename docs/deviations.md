@@ -86,3 +86,6 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | A font he loads from a file is on the shelf and is there the next time the app opens | The prototype forgot it | yes |
 | 2026-12-24 | A list of layers, masks or files can be searched | The same list everywhere | yes |
 | 2026-12-24 | A value outside that follows a layer that is pre-composed goes on following it, and the new comp keeps the frame numbers then | The prototype did so only for code and Nodes; the movement would else jump in time | no |
+| 2026-12-24 | What is see-through in a comp is mixed with black in linear light in a film without alpha | It is how layers are mixed too, so a fade to nothing is the same as a fade to a black solid | no |
+| 2026-12-24 | At a cut to a film that is not read yet, the picture before the cut stands until it is | No flash of the checkerboard | yes |
+| 2026-12-24 | In a mask that is painted frame by frame, a frame without a stroke covers nothing | Only a mask nobody ever painted is no limit | yes |

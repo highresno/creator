@@ -1,7 +1,7 @@
 //! Keeps the small pictures of the layers that are on screen up to date.
 
 use app_commands::App;
-use app_project::{Layer, LayerId, LayerKind};
+use app_project::{Layer, LayerId, LayerKind, MediaItem};
 use app_render::{Engine, FinishedSmall, Small, SmallJob, Sources};
 use app_text::Fonts;
 use app_time::Frame;
@@ -28,7 +28,8 @@ pub struct Thumbnails {
 struct Known {
     of: Small,
     layer: Arc<Layer>,
-    /// Of the project, for a comp: anything inside it may have changed.
+    media: Option<Arc<MediaItem>>,
+    /// Of the project, when anything else in it may count: for a comp, and for values that follow others.
     revision: Option<u64>,
     /// Of the files.
     round: u64,
@@ -42,11 +43,13 @@ struct Known {
 impl Known {
     fn new(app: &App, layer: &Arc<Layer>, whole_on: Option<Frame>, arrived: u64) -> Self {
         let is_comp = matches!(layer.kind, LayerKind::Comp { .. });
+        let media = layer.kind.media();
         Self {
             of: Small { layer: layer.id, whole_on },
             layer: layer.clone(),
-            revision: is_comp.then(|| app.store.revision()),
-            round: if layer.kind.media().is_some() { app.files.round() } else { 0 },
+            media: media.and_then(|m| app.store.project().media_item(m)).cloned(),
+            revision: (is_comp || follows(layer)).then(|| app.store.revision()),
+            round: if is_comp || media.is_some() { app.files.round() } else { 0 },
             fonts: app.fonts.clone(),
             arrived,
             is_waiting: false,
@@ -55,10 +58,20 @@ impl Known {
 
     fn is_same(&self, now: &Self) -> bool {
         Arc::ptr_eq(&self.layer, &now.layer)
+            && match (&self.media, &now.media) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                (a, b) => a.is_none() && b.is_none(),
+            }
             && (self.of, self.revision, self.round) == (now.of, now.revision, now.round)
             && Arc::ptr_eq(&self.fonts, &now.fonts)
             && !(self.is_waiting && self.arrived != now.arrived)
     }
+}
+
+/// Has it values that follow others, or are worked out by code?
+fn follows(layer: &Layer) -> bool {
+    let sets = std::iter::once(&layer.params).chain(layer.items.all().map(|(_, item)| &item.params));
+    sets.flat_map(|set| set.iter()).any(|(_, prop)| !prop.drivers.is_empty() || prop.expression.is_some())
 }
 
 impl Thumbnails {

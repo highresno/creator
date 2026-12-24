@@ -236,3 +236,37 @@ fn a_blur_that_is_not_cut_softens_the_shape_of_an_adjustment_layer() {
     assert!(is.at(33, 14)[0] < 0.95, "it should run out past its edge: {:?}", is.at(33, 14));
     near(is.at(33, 2), [1.0; 4]);
 }
+
+#[test]
+fn half_a_shape_is_half_everywhere_also_where_its_copies_meet() {
+    let (mut scene, _, [_, _, shape]) = masked();
+    scene.set(shape, "opacity", Value::Number(50.0));
+    scene.set(shape, "repeat_on", Value::Bool(true));
+    scene.set(shape, "repeat_copies", Value::Number(2.0));
+    scene.set(shape, "repeat_position", Value::Pair([5.0, 0.0]));
+    for (combine, wanted) in [("add", 0.5), ("subtract", 0.5)] {
+        scene.set(shape, "combine", Value::choice(combine));
+        let is = scene.light();
+        for x in [28, 32, 40] {
+            assert!((is.at(x, 16)[3] - wanted).abs() < 0.01, "{combine} at {x}: {:?}", is.at(x, 16));
+        }
+    }
+}
+
+#[test]
+fn a_frame_without_a_stroke_covers_nothing_but_a_mask_never_painted_is_no_limit() {
+    let mut scene = Scene::new();
+    let layer = scene.solid([1.0; 4]);
+    let (mask, _) = scene.mask_on(layer, None);
+    let part = Thing::Item(scene.edit(|e| e.add_item(mask, Family::Shape, "strokes")));
+    near(scene.light().at(5, 5), [1.0; 4]);
+    let points = vec![[0.0, 0.0, 1.0], [10.0, 0.0, 1.0]];
+    let stroke = BrushStroke { erase: false, size: 8.0, hardness: 1.0, opacity: 1.0, flow: 1.0, color: RED, points };
+    scene.stroke(part, stroke);
+    assert!(sum(&scene.light()) > 10.0);
+    let at = app_project::Address::new(part, "drawing");
+    let (now, start) = (app_time::Frame(5), app_time::Frame(0));
+    scene.edit(|e| app_paint::new_drawing(e, &at, now, start, Default::default()));
+    assert!(sum(&scene.light()) > 10.0);
+    assert_eq!(sum(&scene.light_of(5.0)), 0.0);
+}

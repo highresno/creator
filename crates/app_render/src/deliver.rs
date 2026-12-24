@@ -10,7 +10,8 @@ use app_project::Project;
 
 impl Renderer {
     /// The whole comp in full size, in the colours of the film: in Rec.709 exactly what the viewer shows. `alpha` =
-    /// what is see-through stays so, and the colours are not multiplied with it. Without it the comp lies on black.
+    /// what is see-through stays so, and the colours are not multiplied with it. Without it the comp lies on black, mixed
+    /// in light as all else in it. The viewer has its checkerboard there, so only what covers can look the same.
     ///
     /// Give it `Files::to_export`: a file that can not be read is then an error, not a hole.
     pub fn deliver(

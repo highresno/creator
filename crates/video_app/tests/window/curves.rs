@@ -87,7 +87,8 @@ fn each_colour_has_its_own_line_and_its_own_reset() {
     bench.key(Modifiers::NONE, Key::Enter);
     bench.picture("curves");
     let now = curves(&mut bench);
-    assert!(near(now.points(0)[1][0], 0.2) && now.points(1).len() == 3);
+    let (all, red) = (now.points(0), now.points(1));
+    assert!(near(all[1][0], 0.2) && red.len() == 3, "{all:?} {red:?}");
     bench.point(at(0.9, 0.1)[0], at(0.9, 0.1)[1]);
     bench.key(Modifiers::NONE, Key::Backspace);
     let now = curves(&mut bench);

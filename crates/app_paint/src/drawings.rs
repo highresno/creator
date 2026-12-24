@@ -10,6 +10,12 @@ fn drawing_of(value: &Value) -> Arc<Drawing> {
     if let Value::Drawing(drawing) = value { Arc::clone(drawing) } else { Arc::default() }
 }
 
+/// Is there a stroke in any of its drawings?
+pub fn is_ever_painted(prop: &Prop) -> bool {
+    let has_strokes = |value: &Value| matches!(value, Value::Drawing(d) if !d.strokes.is_empty());
+    if prop.is_animated() { prop.keys.iter().any(|k| has_strokes(&k.value)) } else { has_strokes(&prop.base) }
+}
+
 /// The drawing that shows. Before the first key nothing does.
 pub fn drawing_at(prop: &Prop, frame: Frame) -> Option<Arc<Drawing>> {
     if !prop.is_animated() {

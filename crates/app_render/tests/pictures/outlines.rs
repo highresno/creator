@@ -120,6 +120,20 @@ fn text_is_drawn_and_stands_still_while_he_types() {
     scene.set(Thing::Layer(layer), "anchor", Value::Pair([0.0, 0.0]));
     let all = sum(&scene.light());
     assert!(all > 40.0, "no letters: {all}");
+    // White, and just as far out on all sides as the letters are.
+    let is = scene.light();
+    let moment = app_project::Moment { comp: scene.comp, frame: 0.0 };
+    let project = scene.store.project();
+    let letters = app_text::text_picture(&app_project::Eval::new(project), &scene.sources.fonts, layer, moment, false);
+    let ink = letters.unwrap().ink_bounds().unwrap() + kurbo::Vec2::new(10.0, 2.0);
+    let seen = |x: u32, y: u32| is.at(x, y)[3] > 0.01;
+    let across: Vec<u32> = (0..64).filter(|x| (0..32).any(|y| seen(*x, y))).collect();
+    let down: Vec<u32> = (0..32).filter(|y| (0..64).any(|x| seen(x, *y))).collect();
+    let ends = |all: &[u32]| (f64::from(*all.first().unwrap()), f64::from(*all.last().unwrap()) + 1.0);
+    for ((from, to), (low, high)) in [(ends(&across), (ink.x0, ink.x1)), (ends(&down), (ink.y0, ink.y1))] {
+        assert!((from - low).abs() <= 1.0 && (to - high).abs() <= 1.0, "{from} to {to}, the letters {low} to {high}");
+    }
+    assert!(is.rgba.as_chunks::<4>().0.contains(&[1.0; 4]), "not white");
     let animator = scene.edit(|e| app_text::add_change(e, layer, None, "opacity", Frame(0)));
     scene.set(Thing::Item(animator), "opacity", Value::Number(0.0));
     let shot = scene.shot();
@@ -167,4 +181,19 @@ fn only_the_soloed_layers_are_seen() {
     scene.solid([1.0; 4]);
     let shot = Shot { solo: Some(BTreeSet::from([red])), ..scene.shot() };
     near(scene.shown_as(&shot).at(5, 5), [1.0, 0.0, 0.0, 1.0]);
+}
+
+/// Pressure makes it a row of touches that lie over each other. Its edge is still that of one shape.
+#[test]
+fn a_stroke_with_pressure_has_a_clean_edge() {
+    let mut scene = Scene::new();
+    let layer = Thing::Layer(scene.add(LayerKind::Paint));
+    let points = vec![[8.0, 16.5, 1.0], [30.0, 16.5, 0.995], [56.0, 16.5, 1.0]];
+    scene.stroke(layer, BrushStroke { points, ..stroke(&[]) });
+    let is = scene.light();
+    for x in 12..52 {
+        let [above, below] = [12, 20].map(|y| is.at(x, y)[3]);
+        assert!((0.44..0.53).contains(&above) && (0.44..0.53).contains(&below), "at {x}: {above} {below}");
+        near(is.at(x, 16), [1.0, 0.0, 0.0, 1.0]);
+    }
 }

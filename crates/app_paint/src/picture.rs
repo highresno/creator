@@ -1,4 +1,5 @@
 use crate::walk::{Dab, StrokeShapes, is_sharp};
+use app_geom::area::one_area;
 use app_geom::draw::{Cap, Drawn, Ink, Join, Mark as OutlineMark, Pen, Side};
 use app_project::content::{BrushStroke, Drawing};
 use kurbo::{Affine, BezPath, Circle, Point, Rect, Shape};
@@ -108,6 +109,9 @@ fn sharp(stroke: &BrushStroke, dabs: &[Dab], tolerance: f64) -> Drawn {
             outline.extend(Circle::new(spot.at, spot.radius).path_elements(tolerance.max(1e-3) / 4.0));
             last.into_iter().for_each(|from| bridge(&from, spot, &mut outline));
             last = Some(*spot);
+        }
+        if spots.len() > 1 {
+            outline = one_area(&outline, tolerance.max(1e-3) / 4.0);
         }
     }
     let pen = Pen {

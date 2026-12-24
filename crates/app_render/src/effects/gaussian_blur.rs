@@ -6,9 +6,9 @@ use super::tools::Outside;
 use crate::passes::shader;
 use crate::picture::Picture;
 
-const LARGEST_SIGMA: f64 = 6.0;
+pub const LARGEST_SIGMA: f64 = 6.0;
 /// The radius he sets is three sigma: where the blur has all but faded.
-const SIGMAS: f64 = 3.0;
+pub const SIGMAS: f64 = 3.0;
 /// How far the shader reaches, in sigma.
 const REACH: f64 = 3.5;
 /// Below this nothing can be seen.

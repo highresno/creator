@@ -1,7 +1,7 @@
 //! A comp at a moment: its layers laid over each other, from the bottom up.
 
 use crate::content::{Content, Outlines, flat};
-use crate::films::Films;
+use crate::films::{AHEAD, Films};
 use crate::graph::{Kept, Look};
 use crate::marks::Marks;
 use crate::passes::{Onto, Passes, shader};
@@ -74,6 +74,7 @@ impl<'a> Stage<'a> {
         let moment = Moment { comp: id, frame };
         let solo = self.solo.filter(|_| self.depth == 0);
         for layer in comp.draw_order() {
+            self.expect(comp, layer, moment);
             if !is_seen(comp, layer, frame) || solo.is_some_and(|s| !s.contains(&layer.id)) {
                 continue;
             }
@@ -93,6 +94,19 @@ impl<'a> Stage<'a> {
             }
         }
         Ok(Picture::new(texture, [0.0; 2], detail))
+    }
+
+    /// A film that begins soon is fetched now, so there is no hole at the cut.
+    fn expect(&mut self, comp: &Comp, layer: &Layer, moment: Moment) {
+        let start = layer.span.start.0 as f64;
+        let after = start - moment.frame;
+        let (LayerKind::Video { media } | LayerKind::Image { media }) = &layer.kind else { return };
+        if after <= 0.0 || after > f64::from(AHEAD) || comp.is_muted(layer) {
+            return;
+        }
+        let Some(item) = self.eval.project().media_item(*media) else { return };
+        let seconds = layer.source_time(start, comp.fps);
+        self.films.expect(item, after.ceil() as u32, seconds, layer.source_time(start + 1.0, comp.fps) - seconds);
     }
 
     /// A layer by itself, as its effects leave it, without its own opacity and blend mode: as a source for others.
