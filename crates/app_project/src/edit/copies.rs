@@ -1,6 +1,6 @@
 use super::Edit;
 use crate::refs::Refs;
-use crate::{CompId, EditError, Home, Items, Layer, LayerId, Mask, ParamSet, Thing, TrackId};
+use crate::{CompId, EditError, Home, ItemId, Items, Layer, LayerId, Mask, Name, ParamSet, Thing, TrackId};
 use app_time::Frame;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -64,6 +64,27 @@ impl Edit<'_> {
             self.comp(comp)?.masks.insert(mask.id, Arc::new(mask));
         }
         Ok(made)
+    }
+
+    /// A copy of one effect, shape, node ... right after it in its list, with its keyframes.
+    pub fn copy_item(&mut self, id: ItemId) -> Result<ItemId, EditError> {
+        let gone = EditError::Missing("the part");
+        let holder = self.project.holder(id).ok_or(gone.clone())?;
+        let (family, item) = self.project.items(holder).and_then(|i| i.get(id)).ok_or(gone)?;
+        let mut copy = item.clone();
+        if let Some(Name::Numbered { kind, .. }) = &item.name {
+            let taken =
+                self.project.items(holder).into_iter().flat_map(|i| i.of(family)).filter_map(|i| i.name.as_ref());
+            copy.name = Some(Name::next(kind, taken));
+        }
+        copy.id = self.new_id();
+        self.renew_keys(&mut copy.params);
+        let new = copy.id;
+        let list = self.items(holder)?.of_mut(family);
+        let at = list.iter().position(|i| i.id == id).map_or(list.len(), |i| i + 1);
+        list.insert(at, copy);
+        self.file(new, Home::Holder(holder));
+        Ok(new)
     }
 
     /// New ids for the parts and keys of a copy.

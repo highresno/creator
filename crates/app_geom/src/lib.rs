@@ -71,6 +71,25 @@ impl Mat3 {
         let y = if x > 0.0 { (a * d - b * c) / x } else { b.hypot(d) };
         (c.atan2(a).to_degrees(), [x, y])
     }
+
+    /// The same without perspective, for what can only be moved, turned and stretched.
+    pub fn flat(&self) -> kurbo::Affine {
+        let Self([[a, c, x], [b, d, y], _]) = *self;
+        kurbo::Affine::new([a, b, c, d, x, y])
+    }
+
+    /// A move at a spot: how far it is on the other side.
+    pub fn moves(&self, [x, y]: Point, [dx, dy]: Point) -> Point {
+        let ([ax, ay], [bx, by]) = (self.point([x, y]), self.point([x + dx, y + dy]));
+        [bx - ax, by - ay]
+    }
+}
+
+impl From<kurbo::Affine> for Mat3 {
+    fn from(flat: kurbo::Affine) -> Self {
+        let [a, b, c, d, x, y] = flat.as_coeffs();
+        Self([[a, c, x], [b, d, y], [0.0, 0.0, 1.0]])
+    }
 }
 
 #[cfg(test)]
@@ -94,5 +113,7 @@ mod tests {
         let (turn, scale) = m.turn_and_scale();
         near([turn, scale[0]], [33.0, 2.0]);
         assert!((scale[1] + 0.5).abs() < 1e-9);
+        assert_eq!(Mat3::from(m.flat()), m);
+        near(m.moves([9.0, 9.0], [1.0, 0.0]), Mat3::rotated(33.0).point([2.0, 0.0]));
     }
 }
