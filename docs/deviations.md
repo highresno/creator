@@ -140,3 +140,5 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Ctrl while drawing also catches on ruler guides | Everything else that is moved in the viewer does | yes |
 | 2026-12-24 | The box of a text is only pulled when that text is picked alone; with several picked the handles scale them all | An action on one is done to all, and texts wrap in different ways | yes |
 | 2026-12-24 | Numbered pictures become one film with "Make image sequence" in Media, one picture for each frame of the open comp | The prototype only had a sign for it. Not by itself, because photos from a camera have numbers too | yes |
+| 2026-12-24 | "End solo" ends all solos at once: of layers, of effects and of nodes | The prototype only ended that of layers from the search, and each of the others in its own panel, which still works | yes |
+| 2026-12-24 | M, Num / over Properties also work on the same effect of every picked layer | His rule for several picked layers | yes |

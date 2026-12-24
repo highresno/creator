@@ -517,6 +517,7 @@ rule.picture_never_waits	5	not_verified	app_render/tests/pictures/films.rs::unti
 command.value.paste_value	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
 command.part.delete	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
 command.part.duplicate	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
+command.part.mute	8	not_verified	video_app/tests/window/parts.rs::the_keys_over_properties_turn_effects_off_and_show_them_alone_on_all_picked_layers
 command.part.move_down	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
 command.part.move_up	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
 command.part.reset	8	not_verified	video_app/tests/window/parts.rs::a_changed_effect_is_put_back_from_its_menu
@@ -608,3 +609,7 @@ rule.auto_key	5	not_verified	app_commands/tests/auto_key.rs::auto_key_never_give
 rule.held_value	5	not_verified	app_commands/tests/auto_key.rs::without_auto_key_a_change_between_keys_is_seen_until_the_playhead_moves
 rule.key_what_changed	5	not_verified	app_commands/tests/auto_key.rs::one_step_keys_all_that_was_changed_here_on_every_picked_layer
 rule.shared_keys_in_timeline	5	not_verified	app_commands/src/value_rows.rs::what_moves_in_a_shared_mask_or_graph_has_a_row_under_every_effect_that_uses_it
+command.part.solo	8	not_verified	video_app/tests/window/parts.rs::the_keys_over_properties_turn_effects_off_and_show_them_alone_on_all_picked_layers
+command.properties.frame_all	8	not_verified	video_app/tests/window/parts.rs::f_over_properties_scrolls_to_the_picked_effect_and_f_f_to_the_top
+command.properties.frame_selected	8	not_verified	video_app/tests/window/parts.rs::f_over_properties_scrolls_to_the_picked_effect_and_f_f_to_the_top
+rule.search_tries_effects	8	not_verified	video_app/tests/window/parts.rs::a_new_effect_has_a_row_under_its_layer_and_is_seen_before_it_is_chosen

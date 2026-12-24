@@ -108,6 +108,9 @@ pub fn value(spec: &ParamSpec) -> String {
     }
 }
 
+/// So many letters of a text name its layer.
+const LONGEST: usize = 40;
+
 /// The name of what a layer shows, for `Name::Source`.
 fn source(project: &Project, thing: Thing) -> Option<String> {
     let id = match thing {
@@ -123,7 +126,10 @@ fn source(project: &Project, thing: Thing) -> Option<String> {
         return Some(self::thing(project, Thing::Media(media)));
     }
     match &layer.params.get("text")?.base {
-        Value::StyledText(styled) => Some(styled.text.clone()),
+        Value::StyledText(styled) => {
+            let line: String = styled.text.trim().lines().next().unwrap_or_default().chars().take(LONGEST).collect();
+            Some(if line.is_empty() { text("name.text").to_owned() } else { line })
+        }
         _ => None,
     }
 }

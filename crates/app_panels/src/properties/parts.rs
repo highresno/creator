@@ -6,7 +6,7 @@ use app_project::{Address, Family, Item, ItemId, Layer, Thing, Value};
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::icons::{icon, of_command, of_layer, of_part};
 use app_ui_kit::menu::{self, Row};
-use app_ui_kit::paint::{bottom_line, text, width};
+use app_ui_kit::paint::{bottom_line, solo_frame, text, width};
 use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Desk, Id, Rect, Response, Sense, Ui, keys, rename, scroll, vec2};
@@ -24,7 +24,7 @@ impl Properties {
     pub(super) fn parts(&mut self, ui: &mut Ui, desk: &mut Desk, layer: &Layer, list: Rect, shown: &[Shown]) {
         scroll::down(ui, "parts", |ui| {
             let mut top = ui.cursor().top() + tokens::SPACE_1;
-            let start = top;
+            let (start, mut picked) = (top, None);
             for section in Section::of(&layer.kind) {
                 self.section(ui, desk, layer, (*section, row(list, top)), shown);
                 top += tokens::CONTROL_SMALL;
@@ -42,8 +42,11 @@ impl Properties {
                 let places: Vec<_> =
                     (0..items.len()).map(|i| row(list, top + tokens::CONTROL_SMALL * i as f32)).collect();
                 self.family(ui, desk, Thing::Layer(layer.id), (family, items), &places);
+                let is_picked = |i: &Item| desk.app.session.parts.contains(&i.id);
+                picked = picked.or(items.iter().position(is_picked).and_then(|n| places.get(n).copied()));
                 top += tokens::CONTROL_SMALL * items.len() as f32;
             }
+            self.bring_into_view(ui, start - tokens::SPACE_1, picked);
             let _ = ui.allocate_space(vec2(1.0, top - start + tokens::SPACE_4));
         });
     }
@@ -110,6 +113,9 @@ impl Properties {
         let sign = of_part(family, item.kind.as_str());
         let on = desk.app.session.parts.contains(&item.id);
         let color = ground(ui, rect, &response, &Look { icon: &sign, on, off: !item.enabled });
+        if desk.app.session.solo_parts.contains(&item.id) {
+            solo_frame(ui.painter(), rect);
+        }
         let mut right = rect.right() - tokens::SPACE_1;
         // The eye comes first in the way of the pointer, so a click on it does not pick the row.
         let hovered = ui.rect_contains_pointer(rect);

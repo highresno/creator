@@ -163,7 +163,10 @@ pub const DIALOG_GRIP: f32 = 80.0;
 pub const PROGRESS: f32 = 4.0;
 /// A key on the keyboard in the settings, at most.
 pub const KEY_CAP: f32 = 44.0;
-pub const MENU_MIN_WIDTH: f32 = 200.0;
+/// Of its rows: the sheet is 200 wide, its edge included.
+pub const MENU_MIN_WIDTH: f32 = 200.0 - 2.0 * SPACE_1;
+/// The head of the comp in Properties.
+pub const COMP_HEAD: f32 = 62.0;
 pub const PARENT_LIST: f32 = 220.0;
 pub const MENU_WIDEST: f32 = 320.0;
 /// A part of the window.
@@ -509,6 +512,8 @@ fn style(style: &mut Style) {
     style.animation_time = 0.12;
     let look = &mut style.visuals;
     *look = egui::Visuals::dark();
+    // As thin as the letters are drawn. What egui does for dark windows makes every word half a weight bolder.
+    look.text_options.color_transfer_function = egui::epaint::FontColorTransferFunction::Off;
     look.override_text_color = Some(TEXT);
     look.window_shadow = egui::Shadow::NONE;
     look.popup_shadow = egui::Shadow::NONE;

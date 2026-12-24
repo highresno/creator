@@ -179,10 +179,75 @@ fn a_layer_loses_its_parent_and_its_effects_from_the_menu_of_its_name() {
         bench.press_right(1300.0, 85.0);
         bench.press(1340.0, y);
     };
-    row(224.0);
-    row(261.0);
+    row(196.0);
+    row(233.0);
     assert_eq!((parent(&mut bench), kinds(&mut bench, layer).len()), (None, 0));
     bench.press_right(1300.0, 85.0);
-    bench.press(1340.0, 289.0);
+    bench.press(1340.0, 261.0);
     assert!(bench.window().desk.app.store.project().layer(layer).is_none(), "deleted");
+}
+
+/// Over the panel, beside the values.
+const PROPERTIES: [f32; 2] = [1290.0, 420.0];
+
+#[test]
+fn the_keys_over_properties_turn_effects_off_and_show_them_alone_on_all_picked_layers() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid", "layer.select_all", BLUR, "effect.invert"]);
+    let layers = bench.window().desk.app.targets();
+    let inverted = |bench: &mut Bench| {
+        let project = bench.window().desk.app.store.project().clone();
+        let of = |l: &LayerId| project.layer(*l).unwrap().items.of(Family::Effect)[1].clone();
+        layers.iter().map(of).collect::<Vec<_>>()
+    };
+    bench.point(PROPERTIES[0], PROPERTIES[1]);
+    let before = bench.picture("effects_all_on");
+    bench.key(Modifiers::NONE, Key::M);
+    assert!(inverted(&mut bench).iter().all(|i| !i.enabled));
+    assert!(before != bench.picture("effect_off"));
+    bench.key(Modifiers::NONE, Key::M);
+    assert!(inverted(&mut bench).iter().all(|i| i.enabled));
+    bench.window().desk.run("part.solo");
+    let alone = inverted(&mut bench).iter().map(|i| i.id).collect();
+    assert_eq!(bench.window().desk.app.solo_parts(), alone);
+    assert!(before != bench.picture("effect_alone"));
+    // The button in the corner ends it.
+    bench.press(1560.0, 600.0);
+    assert!(bench.window().desk.app.solo_parts().is_empty());
+}
+
+#[test]
+fn f_over_properties_scrolls_to_the_picked_effect_and_f_f_to_the_top() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid", BLUR]);
+    (0..24).for_each(|_| bench.window().desk.run("effect.invert"));
+    bench.settle();
+    bench.point(PROPERTIES[0], PROPERTIES[1]);
+    let top = bench.picture("effects_top");
+    bench.key(Modifiers::NONE, Key::F);
+    let picked = bench.picture("effects_picked");
+    assert!(top != picked);
+    bench.window().desk.run("properties.frame_all");
+    bench.settle();
+    assert!(top == bench.picture("effects_top_again"));
+}
+
+#[test]
+fn a_new_effect_has_a_row_under_its_layer_and_is_seen_before_it_is_chosen() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let layer = bench.window().desk.app.session.active.unwrap();
+    bench.point(600.0, 300.0);
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.write(app_labels::text("effect.invert"));
+    bench.settle();
+    bench.picture("search_tries");
+    let tried = bench.window().desk.app.tried.clone().unwrap();
+    assert_eq!(tried.layer(layer).unwrap().items.of(Family::Effect).len(), 1);
+    assert!(kinds(&mut bench, layer).is_empty());
+    bench.key(Modifiers::NONE, Key::Escape);
+    assert!(bench.window().desk.app.tried.is_none());
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.write(app_labels::text("effect.invert"));
+    bench.key(Modifiers::NONE, Key::Enter);
+    let app = &bench.window().desk.app;
+    assert!(app.tried.is_none());
+    assert_eq!(app.rows_of(app.store.project().layer(layer).unwrap()).len(), 1);
 }

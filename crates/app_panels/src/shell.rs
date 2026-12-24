@@ -18,7 +18,9 @@ use app_commands::{App, ViewRequest};
 use app_geom::space::View;
 use app_project::CompId;
 use app_ui_kit::panel::inside;
-use app_ui_kit::{Desk, Rect, TextureId, Ui, carry, cursors, fields, keys, panel as frames, rename, tokens, vec2};
+use app_ui_kit::{
+    Desk, Rect, TextureId, Ui, carry, cursors, fields, keys, paint, panel as frames, rename, tokens, vec2,
+};
 
 /// A finished picture from the engine, ready to be shown.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -90,6 +92,7 @@ impl Shell {
                 Panel::Render => render.body(ui, desk, room.body),
             });
         });
+        self.mark(ui, desk);
         for panel in away {
             desk.app.session.nodes.turn_to(Some(panel));
             let canvas = if panel == Panel::Render { &mut self.render } else { &mut self.nodes };
@@ -116,6 +119,24 @@ impl Shell {
         self.viewer.end(desk);
         Viewer::pie(ui, desk);
         cursors::finish(ui.ctx());
+    }
+
+    /// The panel a search is about has a thin violet edge, and Properties a dashed one while some effects are alone.
+    fn mark(&self, ui: &Ui, desk: &Desk) {
+        let area_of =
+            |which| self.docking.shown().iter().find(|(panel, _)| Some(*panel) == which).map(|(_, area)| *area);
+        if let Some(area) = area_of(Some(Panel::Properties)).filter(|_| !desk.app.solo_parts().is_empty()) {
+            paint::solo_frame(ui.painter(), area);
+        }
+        let open = [
+            (Timeline::is_searching(ui.ctx()), Panel::Timeline),
+            (self.nodes.is_searching(), Panel::Nodes),
+            (self.render.is_searching(), Panel::Render),
+        ];
+        let about = self.search.about().or_else(|| open.into_iter().find(|(is_open, _)| *is_open).map(|(_, p)| p));
+        if let Some(area) = area_of(about) {
+            paint::frame(ui.painter(), area, tokens::RADIUS, tokens::ACCENT);
+        }
     }
 
     /// The picture the viewer needs now.
@@ -156,6 +177,8 @@ impl Shell {
                         fields::code::open(ui.ctx(), desk, &at, "");
                     }
                 }
+                ViewRequest::FrameSelected(Panel::Properties) => self.properties.look(true),
+                ViewRequest::FrameAll(Panel::Properties) => self.properties.look(false),
                 ViewRequest::ToggleList(Panel::Properties) => self.properties.toggle_list(),
                 ViewRequest::ToggleList(_) => {}
                 ViewRequest::PickParent => crate::layer_menus::parent(ui.ctx(), None),

@@ -3,7 +3,7 @@
 use super::effects::{kinds, showing};
 use super::scene::{Scene, near};
 use app_project::{LayerId, LayerKind, Thing, Value};
-use app_render::Pixels;
+use app_render::{Look, Pixels, Shot};
 
 const WHITE: [f64; 4] = [1.0; 4];
 
@@ -196,4 +196,19 @@ fn the_comp_cuts_a_picture_without_changing_it() {
         let far = far.fold(0.0, f32::max);
         assert!(far < 0.03, "{kind} is {far} apart where the comp ends sooner");
     }
+}
+
+#[test]
+fn an_effect_alone_leaves_the_others_on_its_layer_out_and_no_others() {
+    let mut scene = Scene::of([100, 100]);
+    let [left, right] = [[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]].map(|color| scene.square(40.0, color));
+    scene.effect_with(left, "transform", &[pair("position", -25.0, 0.0)]);
+    let Thing::Item(inverted) = scene.effect_with(left, "invert", &[]) else { panic!("an effect") };
+    scene.effect_with(right, "transform", &[pair("position", 25.0, 0.0)]);
+    let look = Look { solo: [inverted].into(), ..Look::default() };
+    let shot = Shot { look, ..scene.shot() };
+    let is = scene.light_as(&shot);
+    near(is.at(75, 50), [0.0, 1.0, 0.0, 1.0]);
+    near(is.at(35, 50), [0.0, 1.0, 1.0, 1.0]);
+    near(is.at(10, 50), [0.0; 4]);
 }

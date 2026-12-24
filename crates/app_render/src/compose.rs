@@ -12,7 +12,7 @@ use crate::stack::Around;
 use crate::{FreeLook, RenderError, Shot, Sources, blend};
 use app_geom::Mat3;
 use app_paint::StrokeShapes;
-use app_project::{Comp, CompId, Eval, Family, Layer, LayerId, LayerKind, Moment, Thing};
+use app_project::{Comp, CompId, Eval, Layer, LayerId, LayerKind, Moment, Thing};
 use kurbo::{Affine, Rect};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -192,7 +192,7 @@ impl<'a> Stage<'a> {
             return None;
         }
         let content = self.content(layer, comp, moment, scale)?;
-        let has_effects = layer.items.of(Family::Effect).iter().any(|i| i.enabled) && !self.busy.contains(&layer.id);
+        let has_effects = self.look.effects(layer).next().is_some() && !self.busy.contains(&layer.id);
         if !has_effects && blur <= 0.0 {
             return Some(Ready { laying, content, area: own });
         }
@@ -361,7 +361,7 @@ impl<'a> Stage<'a> {
         target: &Texture,
         detail: f64,
     ) {
-        if !layer.items.of(Family::Effect).iter().any(|i| i.enabled && i.kind.as_str() != "mask") {
+        if self.look.effects(layer).all(|i| i.kind.as_str() == "mask") {
             return;
         }
         let Some(to_layer) = laying.to_texels.inverse() else { return };

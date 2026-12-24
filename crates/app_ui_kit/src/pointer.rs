@@ -138,9 +138,10 @@ pub fn shield(ctx: &Context, open: Rect) {
         beside.with_max_x(open.left()),
         beside.with_min_x(open.right()),
     ];
+    // Commands can begin something in two panels at once.
+    let id = Id::unique("shield").with((open.left() as i32, open.top() as i32));
     for (i, rect) in around.into_iter().enumerate().filter(|(_, r)| r.is_positive()) {
-        let area =
-            Area::new(Id::unique("shield").with(i)).order(Order::Foreground).fixed_pos(rect.min).constrain(false);
+        let area = Area::new(id.with(i)).order(Order::Foreground).fixed_pos(rect.min).constrain(false);
         area.show(ctx, |ui| ui.allocate_exact_size(rect.size(), Sense::click_and_drag()));
     }
 }

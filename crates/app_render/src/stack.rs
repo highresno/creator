@@ -7,7 +7,7 @@ use crate::picture::Picture;
 use crate::pool::Texture;
 use app_geom::Mat3;
 use app_project::schema::GRAPH_EFFECT;
-use app_project::{Family, Item, ItemId, Layer, LayerKind, Moment};
+use app_project::{Item, ItemId, Layer, LayerKind, Moment};
 use std::sync::Arc;
 
 pub(crate) const MASK: &str = "mask";
@@ -21,10 +21,6 @@ pub(crate) struct Around {
     pub seen: Option<[f64; 4]>,
     /// From pixels of the picture to pixels of the comp.
     pub to_comp: Mat3,
-}
-
-fn enabled(layer: &Layer) -> impl Iterator<Item = &Item> + Clone {
-    layer.items.of(Family::Effect).iter().filter(|i| i.enabled)
 }
 
 fn is_mask(item: &Item) -> bool {
@@ -80,7 +76,7 @@ impl Stage<'_> {
         setting: Setting,
     ) -> Vec<(&'l Item, Option<[f64; 4]>)> {
         let (mut all, mut seen): (Vec<_>, _) = (Vec::new(), setting.seen);
-        let items: Vec<_> = enabled(layer).take_while(|i| Some(i.id) != until).collect();
+        let items: Vec<_> = self.look.effects(layer).take_while(|i| Some(i.id) != until).collect();
         for item in items.into_iter().rev() {
             all.push((item, seen));
             if !is_mask(item) {
@@ -107,7 +103,7 @@ impl Stage<'_> {
         place: [[f64; 4]; 4],
     ) -> Option<Arc<Texture>> {
         let mut soft: Option<Picture> = None;
-        for item in enabled(layer).filter(|i| i.params.get("clip").is_some()) {
+        for item in self.look.effects(layer).filter(|i| i.params.get("clip").is_some()) {
             let values = self.eval.values(app_project::Thing::Item(item.id), moment);
             if values.is_on("clip") || !values.is_on("blur_alpha") && item.params.get("blur_alpha").is_some() {
                 continue;
@@ -139,7 +135,7 @@ impl Stage<'_> {
         limit: Option<Arc<Texture>>,
     ) -> Option<Arc<Texture>> {
         let mut limit = limit.map(|texture| Picture { texture, ..frame.clone() });
-        for item in enabled(layer).filter(|i| is_mask(i)) {
+        for item in self.look.effects(layer).filter(|i| is_mask(i)) {
             let Some(mask) = self.mask(item, moment, frame, &Mat3::IDENTITY) else { continue };
             limit = Some(match limit {
                 Some(limit) => self.cut(limit, &mask),

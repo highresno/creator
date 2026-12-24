@@ -302,10 +302,8 @@ fn effects_are_sorted_by_dragging_their_rows() {
     let layer = layers(&mut bench)[0].clone();
     let effects = layer.items.of(app_project::Family::Effect);
     // The one in the middle has no row here, and stays in the middle.
-    for item in [effects[0].id, effects[2].id] {
-        let group = app_commands::value_rows::RowGroup::Part(item);
-        bench.window().desk.app.open_group(layer.id, group, false);
-    }
+    let middle = app_commands::value_rows::RowGroup::Part(effects[1].id);
+    bench.window().desk.app.close_group(layer.id, middle);
     bench.settle();
     let order = |bench: &mut Bench| {
         let now = layers(bench)[0].clone();

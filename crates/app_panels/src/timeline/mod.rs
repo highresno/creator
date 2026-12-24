@@ -27,7 +27,7 @@ use app_ui_kit::menu::{self, Row};
 use app_ui_kit::paint::{dashes, hairline, standing_line};
 use app_ui_kit::panel::{divider, inside};
 use app_ui_kit::pointer::{self, Moved, moved};
-use app_ui_kit::{Desk, Id, Rect, Sense, Ui, fields, icons, keys, pie, pos2, rename, tokens, vec2};
+use app_ui_kit::{Context, Desk, Id, Rect, Sense, Ui, fields, icons, keys, pie, pos2, rename, tokens, vec2};
 use groups::Groups;
 use hand::{Click, Hand, Wish};
 use rows::{Holds, Rows};
@@ -102,6 +102,11 @@ impl Timeline {
     }
 
     /// What a command wants him to see or do here.
+    /// He looks for a value.
+    pub fn is_searching(ctx: &Context) -> bool {
+        Searches::is_open(ctx)
+    }
+
     pub fn ask(&mut self, request: ViewRequest) {
         self.wishes.push(request);
     }

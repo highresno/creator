@@ -3,6 +3,7 @@
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason};
 use app_project::{Address, EditError, Family, Item, ItemId, Thing};
+use std::collections::BTreeSet;
 
 const SORTED: [Family; 3] = [Family::Effect, Family::Shape, Family::Animator];
 
@@ -13,6 +14,13 @@ pub fn commands() -> Vec<Command> {
     vec![
         part("part.reset", can_reset, reset),
         part("part.duplicate", some_part, duplicate),
+        part("part.mute", some_part, |app| {
+            // Any one on = turn all off, so they always end up the same.
+            let all = picked(app);
+            let on = !all.iter().any(|id| app.store.project().item(*id).is_some_and(|i| i.enabled));
+            turn(app, "part.mute", &all, on)
+        }),
+        Command::new("part.solo", Need::Check(some_effect), ActsOn::NotLayers, solo),
         part("part.move_up", |app| can_move(app, -1), |app| shift(app, "part.move_up", -1)),
         part("part.move_down", |app| can_move(app, 1), |app| shift(app, "part.move_down", 1)),
         part("part.delete", some_part, |app| {
@@ -28,6 +36,38 @@ pub(crate) fn picked(app: &App) -> Vec<ItemId> {
 
 pub(crate) fn some_part(app: &App) -> Result<(), Reason> {
     when(!picked(app).is_empty(), "no_effect_selected")
+}
+
+fn some_effect(app: &App) -> Result<(), Reason> {
+    when(!app.target_parts(Family::Effect).is_empty(), "no_effect_selected")
+}
+
+/// The picked effects alone on their layers. Again on the same ones ends it.
+fn solo(app: &mut App) -> Result<(), EditError> {
+    let effects =
+        |app: &App, layer| app.store.project().layer(layer).map_or_else(Vec::new, |l| ids(l.items.of(Family::Effect)));
+    let picked = ids(app.target_parts(Family::Effect));
+    let beside: Vec<_> = app.targets().into_iter().flat_map(|l| effects(app, l)).collect();
+    let solo = &mut app.session.solo_parts;
+    let off = picked.iter().all(|id| solo.contains(id));
+    solo.retain(|id| !beside.contains(id));
+    if !off {
+        solo.extend(picked);
+    }
+    Ok(())
+}
+
+fn ids<'a>(items: impl IntoIterator<Item = &'a Item>) -> Vec<ItemId> {
+    items.into_iter().map(|i| i.id).collect()
+}
+
+fn turn(app: &mut App, step: &'static str, all: &[ItemId], on: bool) -> Result<(), EditError> {
+    app.store.edit(step, app.place(), |e| {
+        all.iter().try_for_each(|id| {
+            e.item(*id)?.enabled = on;
+            Ok(())
+        })
+    })
 }
 
 /// The values of these parts that are not as they were when they were new.
@@ -137,12 +177,13 @@ impl App {
     pub fn switch_part(&mut self, item: ItemId) -> Result<(), EditError> {
         let Some(on) = self.store.project().item(item).map(|i| !i.enabled) else { return Ok(()) };
         let all = self.same_part(item);
-        self.store.edit("step.switch_part", self.place(), |e| {
-            all.iter().try_for_each(|id| {
-                e.item(*id)?.enabled = on;
-                Ok(())
-            })
-        })
+        turn(self, "step.switch_part", &all, on)
+    }
+
+    /// The effects he looks at alone, those that are gone left out.
+    pub fn solo_parts(&self) -> BTreeSet<ItemId> {
+        let there = |id: &ItemId| self.store.project().item(*id).is_some();
+        self.session.solo_parts.iter().copied().filter(there).collect()
     }
 }
 

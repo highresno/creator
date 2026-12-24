@@ -196,7 +196,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The next film, and how far the one being made is | `App::export` | `crates/app_commands/src/export.rs` |
 | Menus: icons, colours, red rows, menus inside menus, the label colours | `menu::open`, `menu::show`, `Row`, `Menu::submenu`, `Menu::labels` | `menu.rs` |
 | A list to choose from that he can search | `menu::searched` | `menu.rs` |
-| The same with what is chosen as chips over it, or with words in its field already | `Menu::chips`, `menu::open_with` | `menu.rs` |
+| The same with what is chosen as chips over it, or with words in its field already | `Menu::chips`, `menu::open_window` | `menu.rs` |
 | A name he can change by a double-click | `rename::name`, `rename::over`; from a command `rename::start` | `rename.rs` |
 | A canvas that is moved and zoomed: the view, its dots, one layer for all that lies on it | `board` | `board.rs` |
 | One value in a row by itself, as on a node | `rows::one`, `rows::height_of_one` | `rows.rs` |
@@ -213,6 +213,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Something that follows the hand from the press, and keeping clicks away from the rest meanwhile | `pointer::pressed`, `pointer::shield` | `pointer.rs` |
 | Following the pointer without a button, with numbers typed on the way (G, S) | `modal::Modal` | `modal.rs` |
 | A place typed in pixels or as `50%` | `numbers::typed_place` | `numbers.rs` |
+| The button in the corner of a panel that ends a solo | `corner::show` | `crates/app_panels/src/corner.rs` |
 | Search windows | `SearchBox` with a list of `Hit`. The commands: `search.rs` in app_panels, with `Habits` for recent and pinned | `search_box.rs` |
 | A setting with steps | `slider::steps`; Backspace over it = normal. The greys of the window are functions (`tokens::surface()`), as he sets how light they are | `slider.rs`, `tokens/surfaces.rs` |
 | Wheel, middle button and Alt / Ctrl with them | `pointer::moved` | `pointer.rs` |

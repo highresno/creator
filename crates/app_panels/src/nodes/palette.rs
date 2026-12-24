@@ -9,14 +9,16 @@ use app_project::graph::kind;
 use app_project::schema::label_key;
 use app_project::{Family, Name, Thing};
 use app_ui_kit::icons::of_part;
-use app_ui_kit::search_box::{Found, Hit, SearchBox};
-use app_ui_kit::{Context, Desk, Pos2, vec2};
+use app_ui_kit::search_box::{Found, Hang, Hit, SearchBox};
+use app_ui_kit::{Context, Desk, Pos2};
 
 pub(super) struct Palette {
     search: SearchBox,
     rows: Vec<Entry>,
     /// Where on the canvas he was when it opened.
     at: Option<[f64; 2]>,
+    /// What stands in the empty field.
+    hint: &'static str,
 }
 
 struct Entry {
@@ -34,22 +36,20 @@ enum Chosen {
     Swap(SwapTo),
 }
 
-/// The pointer is in the field when it opens, not on its corner.
-const HELD: [f32; 2] = [36.0, 28.0];
-
-fn corner(at: Pos2) -> SearchBox {
-    SearchBox::at(at - vec2(HELD[0], HELD[1]))
-}
-
 impl Palette {
     pub fn all(desk: &Desk, on_screen: Pos2) -> Self {
         let rows = desk.app.offers(None).into_iter().map(|o| entry(desk, o)).collect();
-        Self { search: corner(on_screen), rows, at: desk.app.session.nodes.pointer }
+        Self {
+            search: SearchBox::at(Hang::Icon(on_screen)),
+            rows,
+            at: desk.app.session.nodes.pointer,
+            hint: "nodes.add",
+        }
     }
 
     pub fn for_wire(desk: &Desk, on_screen: Pos2, dropped: &Dropped) -> Self {
         let rows = desk.app.offers(Some(&dropped.from)).into_iter().map(|o| entry(desk, o)).collect();
-        Self { search: corner(on_screen), rows, at: Some(dropped.at) }
+        Self { search: SearchBox::at(Hang::Icon(on_screen)), rows, at: Some(dropped.at), hint: "nodes.add_fitting" }
     }
 
     pub fn swap(desk: &Desk, on_screen: Pos2) -> Self {
@@ -57,13 +57,13 @@ impl Palette {
             let (name, label, about, icon) = words(desk, &of, None);
             Entry { what: Chosen::Swap(to), name, label, about, icon, kind: None }
         });
-        Self { search: corner(on_screen), rows: rows.collect(), at: None }
+        Self { search: SearchBox::at(Hang::Icon(on_screen)), rows: rows.collect(), at: None, hint: "nodes.swap_with" }
     }
 
     /// `false` = it is done.
     pub fn show(&mut self, ctx: &Context, desk: &mut Desk) -> bool {
         let rows = &self.rows;
-        match self.search.show(ctx, |typed| hits(rows, typed)) {
+        match self.search.show(ctx, app_labels::text(self.hint), |typed| hits(rows, typed)) {
             Found::Looking | Found::Marked(_) => return true,
             Found::Closed => {}
             Found::Chosen(code) => {
@@ -156,7 +156,7 @@ fn hits(rows: &[Entry], typed: &str) -> Vec<Hit> {
         icon: row.icon.clone(),
         name: row.name.clone(),
         about: amount(row).map_or_else(|| row.about.clone(), |(_, says)| says),
-        grey: false,
+        ..Hit::default()
     };
     found.into_iter().map(hit).collect()
 }

@@ -41,7 +41,7 @@ fn slot(at: &Address) -> Id {
 
 pub(super) fn height(wide: f32, one: bool) -> f32 {
     let chips = if one { 0.0 } else { tokens::CONTROL_SMALL + tokens::SPACE_2 };
-    chips + wide + tokens::CONTROL_SMALL + 2.0 * tokens::SPACE_2 + TOP
+    chips + wide + tokens::CONTROL_SMALL + 10.0 + TOP
 }
 
 fn color(channel: usize) -> Color32 {

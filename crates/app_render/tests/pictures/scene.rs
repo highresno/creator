@@ -112,7 +112,7 @@ impl Scene {
         self.light_as(&Shot { frame, ..self.shot() })
     }
 
-    fn light_as(&mut self, shot: &Shot) -> Pixels {
+    pub fn light_as(&mut self, shot: &Shot) -> Pixels {
         let picture = self.renderer.light(self.store.project(), shot, &self.sources).unwrap();
         self.renderer.read(&picture.texture).unwrap()
     }

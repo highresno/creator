@@ -85,6 +85,11 @@ impl Nodes {
         self.canvas.leave(desk);
     }
 
+    /// He looks for something to add.
+    pub fn is_searching(&self) -> bool {
+        self.palette.is_some()
+    }
+
     /// What only the panel can do.
     pub fn asked(&mut self, ctx: &Context, desk: &Desk, what: NodesRequest) {
         let at = crate::layer_menus::by_the_pointer(ctx);

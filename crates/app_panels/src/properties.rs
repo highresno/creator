@@ -8,11 +8,13 @@ mod parts;
 
 pub use parts::part_rows;
 
+use crate::corner;
 use app_project::schema::{GRAPH_EFFECT, ParamSpec, TRANSFORM};
 use app_project::{Family, ItemId, Layer, LayerKind, Thing};
+use app_ui_kit::buttons::tip;
 use app_ui_kit::paint::text_in;
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Desk, Rect, Ui, UiBuilder, panel, pos2, rows, scroll, vec2};
+use app_ui_kit::{Align, Align2, Desk, Rect, Ui, UiBuilder, panel, pos2, rows, scroll, vec2};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -47,6 +49,15 @@ pub struct Properties {
     shown: Vec<Section>,
     /// The picked parts when this was last drawn. Others = something else has picked: the timeline, a new effect.
     known: BTreeSet<ItemId>,
+    /// F was pressed: the lists move, until this is drawn.
+    look: Option<Look>,
+}
+
+/// Where the lists are to be scrolled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Look {
+    Picked,
+    Top,
 }
 
 /// The values of the layer itself come in one or two sections.
@@ -122,6 +133,25 @@ impl Properties {
         }
         self.known.clone_from(&desk.app.session.parts);
         self.values(ui, desk, layer, rest.with_min_x(left), &shown);
+        self.look = None;
+        solo(ui, desk, body);
+    }
+
+    /// F: to what is picked in the lists, or to the top of them when nothing is.
+    pub fn look(&mut self, picked: bool) {
+        self.look = Some(if picked { Look::Picked } else { Look::Top });
+    }
+
+    /// Moves the list that is being drawn to the first of these places, when he asked for it.
+    fn bring_into_view(&self, ui: &Ui, start: f32, picked: Option<Rect>) {
+        match (self.look, picked) {
+            (Some(Look::Picked), Some(rect)) => ui.scroll_to_rect(rect, None),
+            (Some(_), _) => {
+                let top = Rect::from_min_size(pos2(ui.max_rect().left(), start), vec2(1.0, 1.0));
+                ui.scroll_to_rect(top, Some(Align::Min));
+            }
+            (None, _) => {}
+        }
     }
 
     /// N over this panel.
@@ -160,14 +190,22 @@ impl Properties {
             let place = ui.max_rect().shrink2(vec2(tokens::SPACE_2, 0.0));
             let mut top = ui.cursor().top() + tokens::SPACE_2;
             let start = top;
+            let mut picked = None;
             for (i, one) in shown.iter().enumerate() {
                 if i > 0 {
                     top += tokens::SPACE_3;
                 }
+                let begins = top;
                 if headings {
                     let row = place.with_min_y(top).with_max_y(top + tokens::CONTROL_SMALL);
                     heading(ui, desk, layer, *one, row);
                     top = row.bottom();
+                }
+                // What is off can still be changed, but it is seen that it does nothing.
+                let is_off = matches!(one, Shown::Part(id) if layer.items.get(*id).is_some_and(|(_, i)| !i.enabled));
+                let was = ui.opacity();
+                if is_off {
+                    ui.multiply_opacity(tokens::DISABLED);
                 }
                 let room = place.with_min_y(top);
                 if let Shown::Part(id) = one
@@ -192,9 +230,26 @@ impl Properties {
                         rows::some(ui, desk, (Thing::Layer(layer.id), high), room, wanted)
                     }
                 };
+                ui.set_opacity(was);
+                if matches!(one, Shown::Part(_)) {
+                    picked.get_or_insert(place.with_min_y(begins).with_max_y(top));
+                }
             }
+            self.bring_into_view(ui, start - tokens::SPACE_2, picked);
             let _ = ui.allocate_space(vec2(1.0, top - start + 3.0 * tokens::SPACE_2));
         });
+    }
+}
+
+/// Some effects are looked at alone.
+fn solo(ui: &Ui, desk: &mut Desk, body: Rect) {
+    let count = desk.app.solo_parts().len();
+    if count == 0 {
+        return;
+    }
+    let (_, end) = corner::show(ui, body, &corner::solo_words(count), None, 0, 0);
+    if tip(end, app_labels::text("effect_list.solo_end"), None).clicked() {
+        desk.app.session.solo_parts.clear();
     }
 }
 

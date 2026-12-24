@@ -5,28 +5,38 @@ use app_commands::keys::Panel;
 use app_labels::find::{score, with_number};
 use app_project::schema;
 use app_ui_kit::icons::of_command;
-use app_ui_kit::search_box::{Found, Hit, SearchBox};
+use app_ui_kit::search_box::{Found, Hang, Hit, SearchBox};
 use app_ui_kit::{Desk, Ui, numbers};
+use std::cmp::Ordering;
 
 #[derive(Default)]
 pub struct Search {
     open: Option<SearchBox>,
     /// The one the pointer was over when it was opened.
     panel: Option<Panel>,
+    tried: Tried,
 }
 
 impl Search {
+    /// The panel it is about, while it is open.
+    pub fn about(&self) -> Option<Panel> {
+        self.panel.filter(|_| self.open.is_some())
+    }
+
     pub fn open(&mut self, ui: &Ui, desk: &Desk) {
         self.panel = desk.app.panel;
         let at = ui.ctx().pointer_latest_pos().unwrap_or(ui.max_rect().center());
-        self.open = Some(SearchBox::at(at));
+        self.open = Some(SearchBox::at(Hang::Middle(at)));
     }
 
     pub fn show(&mut self, ui: &Ui, desk: &mut Desk) {
         let Some(open) = &mut self.open else { return };
         // What he finds is about the panel he was in, wherever the list lies.
         desk.app.enter_panel(self.panel);
-        match open.show(ui.ctx(), |words| hits(desk, self.panel, words)) {
+        let hint = if desk.app.targets().is_empty() { "search.no_layer" } else { "search.all" };
+        let found = open.show(ui.ctx(), app_labels::text(hint), |words| hits(desk, self.panel, words));
+        self.tried.look(desk, open, found == Found::Looking);
+        match found {
             Found::Looking => {}
             Found::Closed => self.open = None,
             Found::Chosen(command) => {
@@ -47,6 +57,22 @@ impl Search {
     }
 }
 
+/// The effect he is on in the list is seen on the picked layers before he chooses it.
+#[derive(Default)]
+struct Tried(Option<(String, u64)>);
+
+impl Tried {
+    fn look(&mut self, desk: &mut Desk, open: &SearchBox, is_open: bool) {
+        let effect = open.lit().filter(|_| is_open).and_then(|id| id.strip_prefix("effect."));
+        // The words belong to it: they may hold a number.
+        let now = effect.map(|kind| (format!("{kind} {}", open.words), desk.app.store.revision()));
+        if self.0 != now {
+            desk.app.try_effect(effect, with_number(&open.words).1);
+            self.0 = now;
+        }
+    }
+}
+
 /// `blur 80`: the words before the number, and what the number does: "Radius 80 px". `None` = it has no such value.
 pub fn amount<'a>(kind: &str, typed: &'a str) -> Option<(&'a str, String)> {
     let (words, number) = with_number(typed);
@@ -57,7 +83,12 @@ pub fn amount<'a>(kind: &str, typed: &'a str) -> Option<(&'a str, String)> {
     Some((words, format!("{} {number}{gap}{unit}", app_labels::text(&format!("param.{}", spec.key)))))
 }
 
-/// What can be done now first, then the best fit. Before he types: what he used last here, and what he pinned.
+/// The effects that come first before he types.
+const COMMON: [&str; 4] = ["gaussian_blur", "effect_nodes", "curves", "gradient_map"];
+/// How many stand there before he types.
+const FIRST: usize = 14;
+
+/// What can be done now first, then the best fit. Before he types: what he used last here, what he pinned, and effects.
 fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
     let habits = &desk.app.habits;
     let place = |list: &[String], id: &str| list.iter().position(|c| c == id);
@@ -80,13 +111,17 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
             (None, Some(i)) => Some(("search.pinned", i + 100)),
             (None, None) => None,
         };
+        if words.is_empty() && first.is_none() && effect.is_none() {
+            continue;
+        }
         let why_not = desk.why_not(&command.id);
         let about = match (&why_not, effect) {
             (Some(why), _) => app_labels::text(&format!("reason.{}", why.0)).to_owned(),
             (None, Some(_)) if amount.is_some() => amount.map(|(_, says)| says).unwrap_or_default(),
             (None, Some(kind)) => {
                 let group = schema::item(app_project::Family::Effect, kind).map_or("", |i| i.category);
-                app_labels::text(&format!("category.{group}")).to_owned()
+                let of = app_labels::text("search.effect");
+                format!("{of} \u{b7} {}", app_labels::text(&format!("category.{group}")))
             }
             _ => String::new(),
         };
@@ -95,11 +130,22 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
             Some(first) => first.to_owned(),
             None => about,
         };
-        let score = first.map_or(score, |(_, i)| u32::MAX - i as u32);
+        let common = effect.filter(|_| words.is_empty()).and_then(|kind| COMMON.iter().position(|c| *c == kind));
+        let score = match (first, common) {
+            (Some((_, i)), _) => u32::MAX - i as u32,
+            (None, Some(i)) => u32::MAX / 2 - i as u32,
+            (None, None) => score,
+        };
         let grey = why_not.is_some();
         let (icon, name) = (of_command(&command.id), desk.name_of(&command.id));
-        found.push((score, Hit { code: command.id.clone(), icon, name, about, grey }));
+        let key = app_commands::keys::key_of(&command.id);
+        found.push((score, Hit { code: command.id.clone(), icon, name, about, key, grey }));
     }
-    found.sort_by(|(a, x), (b, y)| x.grey.cmp(&y.grey).then(b.cmp(a)).then_with(|| x.name.cmp(&y.name)));
+    // Before he types effects stand in their own order, with those most used first.
+    let by_name = |x: &Hit, y: &Hit| if words.is_empty() { Ordering::Equal } else { x.name.cmp(&y.name) };
+    found.sort_by(|(a, x), (b, y)| x.grey.cmp(&y.grey).then(b.cmp(a)).then_with(|| by_name(x, y)));
+    if words.is_empty() {
+        found.truncate(FIRST);
+    }
     found.into_iter().map(|(_, hit)| hit).collect()
 }

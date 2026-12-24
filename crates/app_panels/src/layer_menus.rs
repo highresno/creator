@@ -126,13 +126,22 @@ const CLIPS: &[&str] =
     &["layer.duplicate", "layer.precompose", "layer.group_new", "layer.split", "layer.trim_start", "layer.trim_end"];
 const LOOKS: &[&str] = &["key.clear", "layer.rename", "name.number", "layer.label_colour"];
 
+/// A row that would never work on what is picked is not there: only a comp can be opened, and one name has no number.
+fn belongs(desk: &Desk, id: &str) -> bool {
+    match id {
+        "layer.open_comp" => desk.why_not(id).is_none(),
+        "name.number" => desk.app.selected().len() > 1,
+        _ => desk.commands.get(id).is_some(),
+    }
+}
+
 /// The menu on a layer, the same in the viewer and in the timeline. `here` = what this
 /// panel adds, first the command that shows the picked layers in it.
 pub fn rows(m: &mut Menu<'_>, desk: &mut Desk, here: &[&str]) {
     let looks: Vec<_> = LOOKS.iter().copied().chain(here.iter().copied()).collect();
     let mut any = false;
     for group in [FIRST, CLIPS, &looks, &["layer.delete"]] {
-        let built: Vec<_> = group.iter().filter(|id| desk.commands.get(id).is_some()).collect();
+        let built: Vec<_> = group.iter().filter(|id| belongs(desk, id)).collect();
         if any && !built.is_empty() {
             m.line();
         }

@@ -328,7 +328,11 @@ mod tests {
         app.pick([]);
         let found = find(&app.values_to_find(), Some("radius"), 0).clone();
         app.toggle_found(&found);
-        assert_eq!((app.selected().len(), app.rows_of(&app.selected()[0].clone()).len()), (2, 1));
+        assert_eq!(
+            (app.selected().len(), app.rows_of(&app.selected()[0].clone()).len()),
+            (2, 2),
+            "the blur and its radius"
+        );
         app.toggle_found(&found);
         assert!(app.open_values().is_empty());
     }

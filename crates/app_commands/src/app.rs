@@ -45,6 +45,9 @@ pub struct Session {
     /// Picked shapes, animators, effects and nodes. May hold parts of layers that are not picked; ask
     /// [`App::target_parts`].
     pub parts: BTreeSet<ItemId>,
+    /// Effects that are looked at alone: the others on their layers do nothing for as long as he looks. The film is
+    /// not changed by it. Ask [`App::solo_parts`].
+    pub solo_parts: BTreeSet<ItemId>,
     /// Picked keyframes. May hold keys that are gone.
     pub keys: BTreeSet<KeyId>,
     pub auto_key: bool,
@@ -222,6 +225,8 @@ pub struct App {
     pub held_key: Option<u64>,
     /// The number after a name in a search: `blur 80`. For the command that is run next, and for no other.
     pub typed_number: Option<f64>,
+    /// The project with something in it that he only looks at: the effect his search is on. Ask [`App::seen_project`].
+    pub tried: Option<Arc<app_project::Project>>,
     /// What Copy took. The clipboard of the timeline.
     pub copied_clips: Option<CopiedClips>,
     /// His own quick searches for values. They belong to no project.

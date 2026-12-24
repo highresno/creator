@@ -3,6 +3,7 @@
 use crate::board::on_screen;
 use crate::buttons::{Button, tip};
 use crate::paint::{self, hairline, text, text_in, width};
+use crate::search_box::{self, Hang, Line};
 use crate::text_input;
 use crate::tokens::{self, Type};
 use crate::{Desk, icons, keys, picker};
@@ -23,6 +24,14 @@ struct Open {
     /// What he typed to find a row, and the row the arrow keys are on.
     typed: String,
     lit: usize,
+    /// It is a search window by the pointer, with these words in its empty field.
+    window: Option<&'static str>,
+}
+
+impl Open {
+    fn new(id: Id, at: Pos2, width: f32) -> Self {
+        Self { id, at, width, from_right: false, new: true, typed: String::new(), lit: 0, window: None }
+    }
 }
 
 fn slot() -> Id {
@@ -31,17 +40,13 @@ fn slot() -> Id {
 
 /// Only one menu is open at a time.
 pub fn open(ctx: &Context, id: Id, at: Pos2, width: f32) {
-    ctx.data_mut(|d| {
-        d.insert_temp(slot(), Open { id, at, width, from_right: false, new: true, typed: String::new(), lit: 0 })
-    });
+    ctx.data_mut(|d| d.insert_temp(slot(), Open::new(id, at, width)));
 }
 
 /// Under a button that stands to the right in its panel: they end at the same place.
 pub fn open_under(ctx: &Context, id: Id, button: Rect) {
     let (at, width) = (button.right_bottom() + vec2(0.0, tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
-    ctx.data_mut(|d| {
-        d.insert_temp(slot(), Open { id, at, width, from_right: true, new: true, typed: String::new(), lit: 0 })
-    });
+    ctx.data_mut(|d| d.insert_temp(slot(), Open { from_right: true, ..Open::new(id, at, width) }));
 }
 
 /// Right under a field and as wide, also when the field is on a board that is zoomed.
@@ -50,9 +55,10 @@ pub fn open_below(ui: &Ui, id: Id, field: Rect) {
     open(ui.ctx(), id, field.left_bottom() + vec2(0.0, tokens::SPACE_1), field.width());
 }
 
-/// One he searches in, with words in its field already.
-pub fn open_with(ctx: &Context, id: Id, at: Pos2, width: f32, typed: String) {
-    ctx.data_mut(|d| d.insert_temp(slot(), Open { id, at, width, new: true, from_right: false, typed, lit: 0 }));
+/// One that looks like the search window, with words in its field already. `hint` stands there when it is empty.
+pub fn open_window(ctx: &Context, id: Id, at: Pos2, hint: &'static str, typed: String) {
+    let wide = tokens::SEARCH_WIDTH - 2.0 * tokens::SPACE_1;
+    ctx.data_mut(|d| d.insert_temp(slot(), Open { typed, window: Some(hint), ..Open::new(id, at, wide) }));
 }
 
 pub fn close(ctx: &Context) {
@@ -90,33 +96,49 @@ pub fn searched(ctx: &Context, id: Id, rows: impl FnOnce(&mut Menu<'_>, &str)) {
 
 fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &str)) {
     let Some(mut state) = ctx.data(|d| d.get_temp::<Open>(slot())).filter(|o| o.id == id) else { return };
-    let mut chosen = false;
-    let mut own = Vec::new();
+    let (mut chosen, mut own, mut rows) = (false, Vec::new(), Some(rows));
     let (step, enter) = if search { keys::list_keys(ctx) } else { (0, false) };
     state.lit = state.lit.saturating_add_signed(step as isize);
-    let corner = if state.from_right { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
-    let area = level(ctx, id.with("menu"), (state.at, corner), |ui| {
-        if search {
-            state.width = state.width.max(tokens::MENU_MIN_WIDTH);
-            let size = vec2(state.width, tokens::CONTROL);
-            let (field, _) = ui.allocate_exact_size(size, Sense::hover());
-            if text_input::search(ui, id.with("search"), field, &mut state.typed) {
+    let mut draw_rows = |ui: &mut Ui, state: &mut Open| {
+        let (typed, lit) = (state.typed.clone(), search.then_some((state.lit, enter)));
+        let mut menu = Menu::new(ui, id, state.width, lit);
+        menu.is_window = state.window.is_some();
+        if let Some(rows) = rows.take() {
+            rows(&mut menu, &typed);
+        }
+        chosen = menu.chosen;
+        state.width = state.width.max(menu.widest);
+        state.lit = state.lit.min(menu.count.saturating_sub(1));
+        state.lit = menu.pointed.unwrap_or(state.lit);
+        own = std::mem::take(&mut menu.places);
+        menu.count
+    };
+    let area = if let Some(hint) = state.window {
+        search_box::window(ctx, id.with("menu"), Hang::Middle(state.at), |ui| {
+            let typing = search_box::field(ui, id.with("search"), &mut state.typed, hint);
+            if !typing.has_focus() {
+                typing.request_focus();
+            }
+            if typing.changed() {
                 state.lit = 0;
             }
-            ui.add_space(tokens::SPACE_1);
-        }
-        let typed = state.typed.clone();
-        scrolled(ui, |ui| {
-            let lit = search.then_some((state.lit, enter));
-            let mut menu = Menu::new(ui, id, state.width, lit);
-            rows(&mut menu, &typed);
-            chosen = menu.chosen;
-            state.width = state.width.max(menu.widest);
-            state.lit = state.lit.min(menu.count.saturating_sub(1));
-            state.lit = menu.pointed.unwrap_or(state.lit);
-            own = std::mem::take(&mut menu.places);
-        });
-    });
+            search_box::list(ui, |ui| draw_rows(ui, &mut state));
+        })
+    } else {
+        let corner = if state.from_right { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
+        level(ctx, id.with("menu"), (state.at, corner), |ui| {
+            if search {
+                state.width = state.width.max(tokens::MENU_MIN_WIDTH);
+                let size = vec2(state.width, tokens::CONTROL);
+                let (field, _) = ui.allocate_exact_size(size, Sense::hover());
+                if text_input::search(ui, id.with("search"), field, &mut state.typed) {
+                    state.lit = 0;
+                }
+                ui.add_space(tokens::SPACE_1);
+            }
+            scrolled(ui, |ui| _ = draw_rows(ui, &mut state));
+        })
+    };
     own.push(area);
     let outside = ctx.input(|i| {
         i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| own.iter().any(|r| r.contains(p)))
@@ -186,6 +208,8 @@ pub struct Menu<'a> {
     pointed: Option<usize>,
     /// Where its open submenus are.
     places: Vec<Rect>,
+    /// Its rows are those of the search window.
+    is_window: bool,
 }
 
 /// How wide the cross at the end of a row is to hit.
@@ -250,7 +274,18 @@ struct Sub {
 
 impl<'a> Menu<'a> {
     fn new(ui: &'a mut Ui, id: Id, width: f32, lit: Option<(usize, bool)>) -> Self {
-        Self { ui, id, width, widest: 0.0, chosen: false, count: 0, lit, pointed: None, places: Vec::new() }
+        Self {
+            ui,
+            id,
+            width,
+            widest: 0.0,
+            chosen: false,
+            count: 0,
+            lit,
+            pointed: None,
+            places: Vec::new(),
+            is_window: false,
+        }
     }
 
     pub fn row(&mut self, row: &Row<'_>) -> Pointed {
@@ -274,8 +309,35 @@ impl<'a> Menu<'a> {
         if over { Pointed::Over } else { Pointed::No }
     }
 
+    /// The same for a row of the search window.
+    fn window_row(&mut self, row: &Row<'_>) -> (Rect, bool, bool) {
+        let (number, lit) = (self.count, self.lit.is_some_and(|(at, _)| at == self.count));
+        self.count += 1;
+        let look = Line {
+            icon: row.icon.unwrap_or_default(),
+            name: row.words,
+            about: row.caption,
+            key: row.key,
+            lit,
+            current: row.current,
+            grey: row.grey,
+        };
+        let response = search_box::line(self.ui, &look);
+        if response.hovered() && self.ui.input(|i| i.pointer.delta() != Vec2::ZERO) {
+            self.pointed = Some(number);
+        }
+        if lit && self.pointed.is_none() {
+            self.ui.scroll_to_rect(response.rect, None);
+        }
+        let entered = lit && self.lit.is_some_and(|(_, enter)| enter);
+        (response.rect, lit && !row.grey, !row.grey && (response.clicked() || entered))
+    }
+
     /// Where the row is, whether it is pointed at, and whether it was chosen.
     fn draw_row(&mut self, row: &Row<'_>, more: bool) -> (Rect, bool, bool) {
+        if self.is_window {
+            return self.window_row(row);
+        }
         let painter = self.ui.painter().clone();
         let before = if row.icon.is_some() { tokens::ICON + tokens::SPACE_2 } else { 0.0 };
         let before = before + if row.swatch.is_some() { tokens::LABEL_SWATCH + tokens::SPACE_2 } else { 0.0 };
@@ -585,24 +647,4 @@ pub(crate) fn word(ui: &mut Ui, words: &str, look: Type, color: Color32) {
     let galley = ui.painter().layout(words.to_owned(), look.font(), color, tokens::SEARCH_WIDTH);
     let (rect, _) = ui.allocate_exact_size(galley.size(), Sense::hover());
     paint::put(ui.painter(), rect, galley, look);
-}
-
-/// One hit in search: icon, name, and what it is or why it is grey.
-pub fn hit(ui: &mut Ui, icon: &str, name: &str, about: &str, (picked, grey): (bool, bool)) -> egui::Response {
-    let height = if about.is_empty() { 40.0 } else { tokens::SEARCH_ROW };
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
-    let painter = ui.painter();
-    if picked {
-        painter.rect_filled(rect, tokens::RADIUS, tokens::surface_overlay());
-    }
-    let shade = |color: Color32| if grey { tokens::faded(color, tokens::DISABLED) } else { color };
-    let sign = shade(if picked { tokens::ACCENT } else { tokens::TEXT_MUTED });
-    let left = rect.left() + tokens::SPACE_2;
-    icons::icon(painter, icon, pos2(left + tokens::ICON / 2.0, rect.center().y), tokens::ICON, sign);
-    let words = left + tokens::ICON + tokens::SPACE_3;
-    let lines = if about.is_empty() { [0.0, 0.0] } else { [-9.0, 9.0] };
-    let [top, bottom] = lines.map(|y| pos2(words, rect.center().y + y));
-    text(painter, top, Align2::LEFT_CENTER, name, Type::MenuStrong, shade(tokens::TEXT));
-    text(painter, bottom, Align2::LEFT_CENTER, about, Type::Label, tokens::TEXT_MUTED);
-    response
 }

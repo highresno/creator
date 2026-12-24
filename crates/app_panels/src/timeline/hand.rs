@@ -141,7 +141,7 @@ impl Hand {
             Doing::Scale { .. } => "timeline.scaling",
             _ => "timeline.moving",
         };
-        going.modal.as_ref().map(|_| (sign, going.info.as_str()))
+        (!going.info.is_empty()).then_some((sign, going.info.as_str()))
     }
 
     /// From a command: it follows the pointer from where that is now.

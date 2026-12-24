@@ -1,10 +1,13 @@
 //! New comps, layers and effects.
 
+use crate::value_rows::RowGroup;
 use crate::{ActsOn, App, Command, Need};
 use app_project::{
-    Address, CompId, Edit, EditError, Family, ItemId, LayerId, LayerKind, Name, Thing, Value, ValueKind, schema,
+    Address, CompId, Edit, EditError, Family, ItemId, LayerId, LayerKind, Name, Project, Thing, Value, ValueKind,
+    schema,
 };
 use app_time::{Fps, Frame};
+use std::sync::Arc;
 
 /// Size and rate of a new comp, as in the prototype.
 pub(crate) const USUAL: ([u32; 2], Fps) = ([3840, 2160], Fps::FPS_25);
@@ -74,7 +77,11 @@ pub(crate) fn add_new_layer(
         Some(first) if home.layers().next().is_none() && !first.locked => first.id,
         _ => e.add_track(comp, below)?,
     };
-    let name = Name::next(kind.code(), home.layers().map(|l| &l.name));
+    // A text is called what it says.
+    let name = match kind {
+        LayerKind::Text => Name::Source,
+        _ => Name::next(kind.code(), home.layers().map(|l| &l.name)),
+    };
     Ok((comp, e.add_layer(comp, track, home.range, kind.clone(), name)?))
 }
 
@@ -103,19 +110,42 @@ pub(crate) fn set_main(e: &mut Edit<'_>, item: ItemId, kind: &str, number: Optio
 }
 
 fn add_effect(app: &mut App, kind: &str) -> Result<(), EditError> {
-    let targets = app.targets();
+    let (targets, number) = (app.targets(), app.typed_number.take());
+    let add = put_effect(app, kind, number);
+    let new = app.store.edit("effect.add", app.place(), add)?;
+    // Its values are what he wants next, and it has a row under its layer.
+    targets.iter().zip(&new).for_each(|(layer, item)| app.open_group(*layer, RowGroup::Part(*item), false));
+    app.session.parts = new.into_iter().collect();
+    Ok(())
+}
+
+fn put_effect(
+    app: &App,
+    kind: &str,
+    number: Option<f64>,
+) -> impl FnOnce(&mut Edit<'_>) -> Result<Vec<ItemId>, EditError> + use<> {
+    let (targets, kind) = (app.targets(), kind.to_owned());
     let fps = app.comp().map_or(USUAL.1, |c| c.fps);
-    let number = app.typed_number.take();
-    let new = app.store.edit("effect.add", app.place(), |e| {
-        let new = targets.iter().map(|layer| e.add_item(Thing::Layer(*layer), Family::Effect, kind));
+    move |e| {
+        let new = targets.iter().map(|layer| e.add_item(Thing::Layer(*layer), Family::Effect, &kind));
         let new: Vec<_> = new.collect::<Result<_, _>>()?;
         if kind == schema::GRAPH_EFFECT {
             crate::nodes::first_graph(e, &new, fps)?;
         }
-        new.iter().try_for_each(|item| set_main(e, *item, kind, number))?;
+        new.iter().try_for_each(|item| set_main(e, *item, &kind, number))?;
         Ok(new)
-    })?;
-    // Its values are what he wants next.
-    app.session.parts = new.into_iter().collect();
-    Ok(())
+    }
+}
+
+impl App {
+    /// Shows an effect on the picked layers before he has chosen it, with the number he has typed. `None` = no more.
+    pub fn try_effect(&mut self, kind: Option<&str>, number: Option<f64>) {
+        let tried = kind.map(|kind| self.store.tried(put_effect(self, kind, number)));
+        self.tried = tried.and_then(Result::ok);
+    }
+
+    /// What the viewer shows: the project, or what he only looks at.
+    pub fn seen_project(&self) -> &Arc<Project> {
+        self.tried.as_ref().unwrap_or_else(|| self.store.project())
+    }
 }

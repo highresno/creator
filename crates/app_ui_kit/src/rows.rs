@@ -180,7 +180,7 @@ fn is_effect(desk: &Desk, owner: Thing) -> bool {
 
 fn output_heading(ui: &Ui, place: Rect, top: f32) -> f32 {
     let row = Rect::from_min_size(pos2(place.left(), top), vec2(place.width(), tokens::PART_HEADING));
-    let words = row.with_min_x(row.left() + tokens::CONTROL);
+    let words = row.with_min_x(row.left() + tokens::CONTROL).translate(vec2(0.0, 3.0));
     text_in(
         ui.painter(),
         words,

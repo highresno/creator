@@ -19,7 +19,7 @@ use crate::passes::to_open_light;
 use crate::picture::Picture;
 use crate::stack::Around;
 use app_project::graph::{Carried, Flat, Flow, Numbers, Pictures, Ran, Socket, Source, Spot, kind};
-use app_project::{Item, ItemId, Layer, LayerId, LayerKind, Moment, ParamKey, Project};
+use app_project::{Family, Item, ItemId, Layer, LayerId, LayerKind, Moment, ParamKey, Project};
 use kept::{Exact, Lines, Rounds, key_of};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -28,12 +28,21 @@ use std::rc::Rc;
 /// A look at a graph that is not the project's: nothing of it is saved or exported.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Look {
-    /// These nodes alone.
+    /// These nodes and effects alone: others in the same graph or on the same layer do nothing.
     pub solo: BTreeSet<ItemId>,
     /// What comes out of this node is shown instead of the end of the graph that this effect has.
     pub shown: Option<(ItemId, Spot, ParamKey)>,
     /// What comes out of these is wanted too.
     pub watched: Option<Watched>,
+}
+
+impl Look {
+    /// The effects of a layer that do something.
+    pub(crate) fn effects<'l>(&self, layer: &'l Layer) -> impl Iterator<Item = &'l Item> + Clone + use<'l> {
+        let all = layer.items.of(Family::Effect).iter();
+        let alone: Vec<_> = all.clone().map(|i| i.id).filter(|id| self.solo.contains(id)).collect();
+        all.filter(move |i| i.enabled && (alone.is_empty() || alone.contains(&i.id)))
+    }
 }
 
 /// A picture and what it was made from.

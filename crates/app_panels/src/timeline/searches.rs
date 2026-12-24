@@ -74,9 +74,14 @@ impl Searches {
         self.states.1.get(i).copied().unwrap_or(SearchState::Missing)
     }
 
+    pub fn is_open(ctx: &Context) -> bool {
+        menu::is_open(ctx, popup())
+    }
+
     pub fn open(&mut self, ctx: &Context, at: Pos2) {
         self.editing = None;
-        menu::open(ctx, popup(), at, LIST);
+        let hint = app_labels::text("search.values");
+        menu::open_window(ctx, popup(), at, hint, String::new());
     }
 
     /// The button for the list, and one for each search he keeps. Those without room are in a list behind an arrow.
@@ -195,13 +200,13 @@ impl Searches {
             desk.app.run_search(&search, false);
             self.editing = edit;
             let at = ui.ctx().pointer_latest_pos().unwrap_or_default();
-            menu::open_with(ui.ctx(), popup(), at, LIST, search.typed);
+            menu::open_window(ui.ctx(), popup(), at, app_labels::text("search.values"), search.typed);
         }
     }
 
     /// After all panels: the list of values.
     pub fn list(&mut self, ui: &Ui, desk: &mut Desk) {
-        if !menu::is_open(ui.ctx(), popup()) {
+        if !Self::is_open(ui.ctx()) {
             return;
         }
         menu::searched(ui.ctx(), popup(), |m, typed| {
@@ -330,8 +335,6 @@ impl Searches {
         });
     }
 }
-
-const LIST: f32 = 320.0;
 
 fn score(found: &Found, typed: &str) -> Option<u32> {
     let whole = format!("{} {}", found.group, found.name);

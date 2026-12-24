@@ -6,9 +6,9 @@ use app_project::{Comp, Thing};
 use app_ui_kit::buttons::dropdown;
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::number_box::{Change, NumberBox};
-use app_ui_kit::paint::{bottom_line, text};
+use app_ui_kit::paint::{bottom_line, frame, rounded_picture, text};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Color32, Desk, Rect, Ui, pos2, rename, vec2};
+use app_ui_kit::{Align2, Color32, Desk, Rect, Ui, pos2, small_pictures, vec2};
 use std::sync::Arc;
 
 /// Smaller or larger than this no picture can be made.
@@ -19,34 +19,49 @@ fn side() -> ParamSpec {
 pub fn settings(ui: &mut Ui, desk: &mut Desk, body: Rect) {
     let Some(comp) = desk.app.comp().map(Arc::clone) else { return };
     let place = body.shrink2(vec2(tokens::SPACE_2, 0.0));
-    let head = place.with_max_y(place.top() + tokens::TOP_BAR).with_min_x(place.left() + tokens::SPACE_3);
-    rename::name(ui, desk, Thing::Comp(comp.id), head, Type::MenuStrong, tokens::TEXT);
+    let head = body.with_max_y(body.top() + tokens::COMP_HEAD);
+    what(ui, desk, &comp, head);
     let row = |i: f32| {
-        let top = head.bottom() + tokens::TILE * i;
+        let top = head.bottom() + tokens::SPACE_2 + tokens::TILE * i;
         Rect::from_min_size(pos2(place.left(), top), vec2(place.width(), tokens::TILE))
     };
+    bottom_line(ui.painter(), row(0.0), tokens::border());
     size(ui, desk, &comp, row(0.0));
     rate(ui, desk, &comp, row(1.0));
 }
 
-/// The name of a row. Gives the room to the right of it.
-fn label(ui: &Ui, row: Rect, key: &str) -> Rect {
-    bottom_line(ui.painter(), row, tokens::border());
+/// Its picture, its name and how many layers it has.
+fn what(ui: &mut Ui, desk: &mut Desk, comp: &Arc<Comp>, head: Rect) {
+    let (small, words) = super::head::frame_of(ui, head);
+    ui.painter().rect_filled(small, tokens::RADIUS, tokens::surface_raised());
+    if let Some(thumb) = desk.thumbs.comp(comp.id, desk.app.session.frame) {
+        let part = small_pictures::covering(thumb.picture.resolution_vec2(), small.size());
+        rounded_picture(ui.painter(), small, thumb.picture.id(), part);
+    }
+    frame(ui.painter(), small, tokens::RADIUS, tokens::border());
+    super::head::name(ui, desk, Thing::Comp(comp.id), words);
+    let row = super::head::row(words, 0);
+    let label = app_labels::text("comp.layers");
+    text(ui.painter(), row.left_center(), Align2::LEFT_CENTER, label, Type::Label, tokens::TEXT_MUTED);
+    let count = comp.layers().count();
+    text(ui.painter(), row.right_center(), Align2::RIGHT_CENTER, count, Type::Number, tokens::TEXT_MUTED);
+}
+
+/// The name of a row. Gives the room in the row, and where the name ends.
+fn label(ui: &Ui, row: Rect, key: &str) -> (Rect, f32) {
     let inside = Rect::from_min_max(row.min + vec2(tokens::SPACE_3, 1.5), row.max - vec2(tokens::SPACE_2, 2.5));
     let words = app_labels::text(key);
-    text(ui.painter(), inside.left_center(), Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
-    inside
+    let name = text(ui.painter(), inside.left_center(), Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
+    (inside, name.right())
 }
 
 fn size(ui: &mut Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
-    let inside = label(ui, row, "param.comp_size");
+    let (inside, _) = label(ui, row, "param.comp_size");
     let (spec, wide) = (side(), tokens::FIELD_WIDTH);
     let id = ui.scope_id().with(("comp_size", comp.id));
     let right = inside.with_min_x(inside.right() - wide);
-    let between = right.left() - tokens::SPACE_4;
+    let between = right.left() - 2.0 * tokens::SPACE_4;
     let left = Rect::from_min_max(pos2(between - wide, inside.top()), pos2(between, inside.bottom()));
-    let sign = pos2((between + right.left()) / 2.0, inside.center().y);
-    text(ui.painter(), sign, Align2::CENTER_CENTER, "\u{d7}", Type::Number, tokens::TEXT_MUTED);
     for (axis, rect) in [left, right].into_iter().enumerate() {
         let shown = comp.size.get(axis).copied().map_or(0.0, f64::from);
         let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };
@@ -73,9 +88,9 @@ fn size(ui: &mut Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
 }
 
 fn rate(ui: &Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
-    let inside = label(ui, row, "param.fps");
+    let (inside, name_end) = label(ui, row, "param.fps");
     let id = ui.scope_id().with(("comp_fps", comp.id));
-    let button = inside.with_min_x(inside.right() - tokens::FIELD_WIDTH - tokens::ICON);
+    let button = inside.with_min_x(name_end + tokens::SPACE_2);
     if dropdown(ui, id, button, &app_labels::media::rate(comp.fps)).clicked() {
         menu::open(ui.ctx(), id, button.left_bottom() + vec2(0.0, tokens::SPACE_1), button.width());
     }

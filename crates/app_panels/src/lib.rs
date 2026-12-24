@@ -2,6 +2,7 @@
 //! project: a panel asks the `Desk` what is there, shows it, and hands back commands and changes.
 
 mod comp_menus;
+mod corner;
 mod docking;
 mod export;
 mod kept;

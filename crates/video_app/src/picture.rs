@@ -4,6 +4,7 @@ use crate::thumbnails::Thumbnails;
 use app_commands::App;
 use app_media::MediaPool;
 use app_panels::{ShownPicture, WantedPicture};
+use app_project::Project;
 use app_project::graph::Spot;
 use app_render::{
     Engine, Files, FreeLook, Gpu, Job, Look, MediaPictures, NoMedia, Reading, SeenNode, Shot, Sources, Texture,
@@ -45,7 +46,7 @@ pub struct EnginePicture {
 
 /// What the newest picture was asked with. When it is no longer the same, another one is needed.
 struct Asked {
-    revision: u64,
+    project: Arc<Project>,
     /// Of the files.
     round: u64,
     shot: Shot,
@@ -115,7 +116,8 @@ impl EnginePicture {
         let watched = watched(desk);
         let app = &desk.app;
         if let Some(comp) = app.session.comp {
-            let look = Look { solo: app.session.nodes.solo.clone(), shown: app.looked_at(), watched };
+            let solo = app.session.nodes.solo.union(&app.solo_parts()).copied().collect();
+            let look = Look { solo, shown: app.looked_at(), watched };
             let free = wanted.free.map(|(view, area)| FreeLook { view, area });
             let shot = Shot {
                 divide: wanted.divide,
@@ -126,17 +128,19 @@ impl EnginePicture {
                 onion: app.onion_layer(),
                 ..Shot::new(comp, app.session.frame.0 as f64)
             };
-            let (revision, round) = (app.store.revision(), app.media_round());
+            let round = app.media_round();
             let arrived = self.arrived.load(Ordering::Relaxed);
             let is_same = |a: &Asked| {
-                (a.revision, a.round, &a.shot) == (revision, round, &shot)
+                (a.round, &a.shot) == (round, &shot)
+                    && Arc::ptr_eq(&a.project, app.seen_project())
                     && Arc::ptr_eq(&a.fonts, &app.fonts)
                     && !(a.is_waiting && a.arrived != arrived)
             };
             if !self.asked.as_ref().is_some_and(is_same) {
                 let (fonts, sources) = (app.fonts.clone(), self.sources(app));
-                self.engine.ask(Job { project: Arc::clone(app.store.project()), shot: shot.clone(), sources });
-                self.asked = Some(Asked { revision, round, shot, fonts, arrived, is_waiting: false });
+                self.engine.ask(Job { project: Arc::clone(app.seen_project()), shot: shot.clone(), sources });
+                let project = Arc::clone(app.seen_project());
+                self.asked = Some(Asked { project, round, shot, fonts, arrived, is_waiting: false });
             }
         }
         desk.app.session.nodes.turn_to(Some(at_hand));

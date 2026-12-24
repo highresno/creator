@@ -12,6 +12,8 @@ pub fn commands() -> Vec<Command> {
         ask("view.frame_all", Need::Comp, ViewRequest::Zoom(Zoom::All)),
         ask("view.frame_selected", Need::Comp, ViewRequest::Zoom(Zoom::Picked)),
         ask("view.actual_pixels", Need::Comp, ViewRequest::Zoom(Zoom::Percent(100.0))),
+        ask("properties.frame_selected", Need::Layers, ViewRequest::FrameSelected(Panel::Properties)),
+        ask("properties.frame_all", Need::Layers, ViewRequest::FrameAll(Panel::Properties)),
         ask("properties.toggle_list", Need::Always, ViewRequest::ToggleList(Panel::Properties)),
         ask("key.menu", Need::Targets, ViewRequest::OpenKeyMenu),
         ask("view.transform", Need::Comp, ViewRequest::PickColorView),

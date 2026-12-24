@@ -171,6 +171,12 @@ pub fn checker(painter: &Painter, rect: Rect) {
     painter.add(mesh);
 }
 
+/// A small picture with the corners of what it stands in. `part` = what is seen of it, 0 to 1.
+pub fn rounded_picture(painter: &Painter, rect: Rect, picture: egui::TextureId, part: Rect) {
+    let shape = egui::epaint::RectShape::filled(rect, tokens::RADIUS, tokens::AS_IT_IS);
+    painter.add(shape.with_texture(picture, part));
+}
+
 /// The sign for a keyframe.
 pub fn diamond(painter: &Painter, center: Pos2, size: f32, fill: Color32, edge: Stroke) {
     let far = size * std::f32::consts::FRAC_1_SQRT_2;

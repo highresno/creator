@@ -103,7 +103,7 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
     let field = code_box(place);
     let field = field.with_max_y(field.top() + box_height(ui, &words, field.width()));
     sign(ui, desk, at, id, field, on);
-    if let Some(pointed) = whip(ui, desk, id.with("whip"), beside(field), app_labels::text("code.pick"))
+    if let Some(pointed) = whip(ui, desk, id.with("whip"), beside(field), ("whip", app_labels::text("code.pick")))
         && let Some(to) = &pointed.value
     {
         read(ui.ctx(), desk, at, to, pointed.component);

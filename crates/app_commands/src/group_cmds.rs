@@ -20,8 +20,10 @@ pub fn commands() -> Vec<Command> {
             solo.only_timeline = !solo.only_timeline;
             Ok(())
         }),
-        new("km.solo_end", Need::Check(|a| when(a.is_solo(), "no_solo")), |app| {
+        new("km.solo_end", Need::Check(some_solo), |app| {
             app.solo(BTreeSet::new());
+            app.session.solo_parts.clear();
+            app.session.nodes.solo.clear();
             Ok(())
         }),
         new("timeline.groups", Need::Comp, |app| {
@@ -63,6 +65,11 @@ pub fn commands() -> Vec<Command> {
 fn can_solo(app: &App) -> Result<(), Reason> {
     Need::Layers.check(app)?;
     when(app.is_solo() || !app.selected().is_empty(), "no_layer_selected")
+}
+
+/// Of layers, of effects or of nodes: they can be on at once.
+fn some_solo(app: &App) -> Result<(), Reason> {
+    when(app.is_solo() || !app.solo_parts().is_empty() || !app.session.nodes.solo.is_empty(), "no_solo")
 }
 
 fn current(app: &App) -> Option<&LayerGroup> {
