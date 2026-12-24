@@ -1,6 +1,7 @@
 //! The whole app, from a click to a picture on the screen.
 #![cfg(test)]
 
+mod anything;
 mod bench;
 mod comps;
 mod curves;
