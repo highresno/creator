@@ -23,10 +23,11 @@ fn settings_open_on_a_page_and_close_with_a_click_beside_them() {
 fn the_greys_get_lighter_and_darker_and_backspace_puts_them_back() {
     let mut bench = Bench::with(&["layer.new_solid", "app.settings"]);
     let normal = bench.picture("settings").at(800, 500);
-    bench.drag([890.0, 170.0], [1290.0, 170.0]);
+    bench.drag([1200.0, 170.0], [1290.0, 170.0]);
     let light = bench.picture("settings_lightest").at(800, 500);
-    bench.press(400.0, 170.0);
-    bench.press(500.0, 170.0);
+    // Just inside its left end, after the name.
+    let left = 407.0 + bench.wide("preference.brightness", app_ui_kit::tokens::Type::Label);
+    bench.press(left + 20.0, 170.0);
     let dark = bench.picture("settings_dark").at(800, 500);
     assert!(dark[0] < normal[0] && normal[0] < light[0], "{dark:?} {normal:?} {light:?}");
     bench.key(Modifiers::NONE, Key::Backspace);
