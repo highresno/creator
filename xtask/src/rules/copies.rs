@@ -74,6 +74,37 @@ pub fn no_function_twice(files: &[File]) -> Vec<Problem> {
     out
 }
 
+/// What has been written in several places before, and the only files it may be in now.
+const HAS_A_HOME: [(&str, &[&str]); 5] = [
+    ("1.055", &["crates/app_color/src/curve.rs", "crates/app_render/src/shaders/light.wgsl"]),
+    ("12.92", &["crates/app_color/src/curve.rs", "crates/app_render/src/shaders/light.wgsl"]),
+    // `app_media` has it in the standards for films, beside those with other numbers.
+    (
+        "0.7152",
+        &["crates/app_color/src/lib.rs", "crates/app_render/src/shaders/light.wgsl", "crates/app_media/src/picture.rs"],
+    ),
+    (".per_second() * ", &["crates/app_time/src/lib.rs"]),
+    ("\"XDG_DATA_HOME\"", &["crates/app_format/src/home.rs"]),
+];
+
+pub fn formulas_have_a_home(files: &[File]) -> Vec<Problem> {
+    let mut out = Vec::new();
+    for file in files.iter().filter(|f| f.is_code() && f.path.starts_with("crates/") && f.path.contains("/src/")) {
+        for (i, line) in file.text.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
+            // Turning a time into another rate: divided by one, times another.
+            let is = |what: &str| {
+                line.contains(what)
+                    && (what != ".per_second() * " || line.matches("per_second()").count() > 1 && line.contains(" / "))
+            };
+            for (what, homes) in HAS_A_HOME.iter().filter(|(w, homes)| is(w) && !homes.contains(&file.path.as_str())) {
+                let fix = "use what is there (COMPONENTS.md), so a correction lands everywhere";
+                out.push(Problem::new(&file.path, i + 1, format!("{} belongs in {}", what.trim(), homes[0]), fix));
+            }
+        }
+    }
+    out
+}
+
 /// The line without what a copy usually changes: own names, numbers and texts. Calls and keywords stay.
 fn shape(line: &str) -> String {
     let mut out = String::new();
@@ -131,6 +162,16 @@ mod tests {
         let again = rate.replace("fn rate", "    pub(crate) fn name_of_rate").replace("\n}", "\n    }");
         let files = [File::new("crates/a/src/one.rs", rate), File::new("crates/b/src/two.rs", &again)];
         assert_eq!(no_function_twice(&files).len(), 1);
+    }
+
+    #[test]
+    fn a_formula_away_from_its_home_is_found() {
+        let check = |path: &str, line: &str| formulas_have_a_home(&[File::new(path, line)]).len();
+        let curve = "let c = 1.055 * pow(v, 0.4166) - 0.055;";
+        assert_eq!(check("crates/app_render/src/shaders/new.wgsl", curve), 1);
+        assert_eq!(check("crates/app_render/src/shaders/light.wgsl", curve), 0);
+        assert_eq!(check("crates/a/src/x.rs", "let n = f / a.per_second() * b.per_second();"), 1);
+        assert_eq!(check("crates/a/src/x.rs", "let n = f.per_second() * 2.0;"), 0);
     }
 
     #[test]

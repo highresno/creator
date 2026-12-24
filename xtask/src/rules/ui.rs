@@ -119,6 +119,32 @@ const FROM_OUTSIDE: [&str; 8] = [
     "crates/app_text/src/fonts.rs",
 ];
 
+/// Made anew for each picture on the screen, and gone after it.
+const FOR_ONE_PICTURE: &str = "crates/app_panels/src/timeline/sight.rs";
+
+/// A project a panel keeps is an old one after his next change. It may be kept only to see whether it is still the same.
+pub fn no_old_project(files: &[File]) -> Vec<Problem> {
+    let mut out = Vec::new();
+    for file in files.iter().filter(|f| in_ui(f) && f.path != FOR_ONE_PICTURE) {
+        if file.text.contains("ptr_eq(") || file.text.contains(".same_content(") {
+            continue;
+        }
+        for (i, line) in file.app_lines() {
+            let kept = line.trim_start().split_once(": ").filter(|(name, _)| !name.contains(['(', '|', '=']));
+            let kind = kept.and_then(|(_, kind)| kind.strip_suffix(',')).unwrap_or_default();
+            if ["Project", "Store"].iter().any(|k| {
+                let inside = kind.trim_start_matches("Option<").trim_start_matches("Arc<").trim_start_matches("Box<");
+                inside.trim_end_matches('>') == *k
+            }) {
+                let fix = "ask `desk.app.store.project()` each time. If it is kept to save work: compare with \
+                           `Arc::ptr_eq`, as `media/seen.rs` does";
+                out.push(Problem::new(&file.path, i, "a copy of the project that grows old", fix));
+            }
+        }
+    }
+    out
+}
+
 /// Below the panels a text such as "Solid 1" is a display name that is made, compared or saved.
 pub fn the_rest_has_no_words(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
@@ -212,6 +238,15 @@ mod tests {
         assert!(only_tokens(&[File::new("crates/app_ui_kit/src/tokens.rs", "Color32::from_rgb(1, 2, 3)")]).is_empty());
         assert_eq!(only_our_own_controls(&panel("ui.add(egui::Slider::new(&mut x, 0.0..=1.0));")).len(), 1);
         assert!(only_our_own_controls(&[File::new("crates/app_ui_kit/src/a.rs", "ui.button(x)")]).is_empty());
+    }
+
+    #[test]
+    fn a_kept_project_is_stopped() {
+        assert_eq!(no_old_project(&panel("    pub copy: Option<Arc<Project>>,")).len(), 1);
+        assert_eq!(no_old_project(&panel("    before: Project,")).len(), 1);
+        assert!(no_old_project(&panel("    project: &Project,")).is_empty());
+        let compared = "    before: Arc<Project>,\nif Arc::ptr_eq(&self.before, now) {";
+        assert!(no_old_project(&panel(compared)).is_empty());
     }
 
     #[test]

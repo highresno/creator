@@ -141,6 +141,10 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Everything else about Blender: what is in a file, cameras and empties, finished pictures | `SceneLink` | `crates/app_scenes/src/link.rs` |
 | A file name from what he typed, and one that is free in a folder | `as_file_name`, `file_name`, `free` | `crates/app_commands/src/file_names.rs` |
 | Writing a file whole or not at all | `write_whole` | `crates/app_format/src/file.rs` |
+| The folder of the app and of the add-on for the 3D program | `data_home` | `crates/app_format/src/home.rs` |
+| A moment in one frame rate as frames of another | `Fps::convert` for whole frames, `Fps::carry` with the fraction | `crates/app_time/src/lib.rs` |
+| How bright a colour is | `brightness` | `crates/app_color/src/lib.rs` |
+| Between light and what the screen shows, and brightness, in a shader | `to_display`, `to_light`, `open_display`, `open_light`, `light_of` | `crates/app_render/src/shaders/light.wgsl` |
 | A command that only changes what is seen, with no undo step | `Command::looks` | `crates/app_commands/src/command.rs` |
 | A frame rate in words | `media::rate` | `crates/app_labels/src/media.rs` |
 | How a film's colours are coded | `Matrix::weights`, `Coding::range` | `crates/app_media/src/picture.rs` |
