@@ -163,6 +163,16 @@ impl StyledText {
         Self { text: text.to_owned(), runs: Vec::new() }
     }
 
+    /// Other words that look the same: with one style all the way it stays, with several the layer's own is used.
+    #[must_use]
+    pub fn with_text(&self, text: &str) -> Self {
+        match self.runs.as_slice() {
+            _ if self.text == text => self.clone(),
+            [one] => Self { text: text.to_owned(), runs: vec![TextRun { length: text.len(), ..one.clone() }] },
+            _ => Self::plain(text),
+        }
+    }
+
     /// Well formed: the runs fit the text and every number in them is real.
     pub fn is_finite(&self) -> bool {
         let mut end = 0;

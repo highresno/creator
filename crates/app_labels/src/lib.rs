@@ -4,7 +4,7 @@
 //! `CREATE_RENAME_TEST=1` gives every word another text. The whole test suite must pass that way too
 //! (`cargo xtask check` runs it): anything that leans on a display name breaks there.
 
-use app_project::Name;
+use app_project::{LayerKind, Name, Project, Thing, Value};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -35,6 +35,49 @@ pub fn name(name: &Name, source: Option<&str>) -> String {
         Name::Numbered { kind, number } => format!("{} {number}", text(&format!("name.{kind}"))),
         Name::Word(key) => text(key).to_owned(),
         Name::Source => source.unwrap_or_default().to_owned(),
+    }
+}
+
+/// What anything in the project is called on screen, by its own name or by what it shows. Empty when it is gone.
+pub fn thing(project: &Project, thing: Thing) -> String {
+    let named = |n: &Name| name(n, source(project, thing).as_deref());
+    let found = match thing {
+        Thing::Comp(id) => project.comp(id).map(|c| named(&c.name)),
+        Thing::Layer(id) => project.layer(id).map(|l| named(&l.name)),
+        Thing::Mask(id) => project.mask(id).map(|m| named(&m.name)),
+        Thing::Graph(id) => project.graph(id).map(|g| named(&g.name)),
+        Thing::Media(id) => project.media_item(id).map(|m| named(&m.name)),
+        Thing::Track(id) => project.comp_of(thing).and_then(|c| {
+            let place = c.tracks.iter().position(|t| t.id == id)?;
+            Some(
+                c.tracks
+                    .get(place)?
+                    .name
+                    .as_ref()
+                    .map_or_else(|| format!("{}{}", text("name.track"), place + 1), named),
+            )
+        }),
+        Thing::Item(id) => project.holder(id).and_then(|h| project.items(h)?.get(id)).map(|(family, item)| {
+            let kind = || text(&format!("{}.{}", family.code(), item.kind.as_str())).to_owned();
+            item.name.as_ref().map_or_else(kind, named)
+        }),
+    };
+    found.unwrap_or_default()
+}
+
+/// The name of what a layer shows, for `Name::Source`.
+fn source(project: &Project, thing: Thing) -> Option<String> {
+    let Thing::Layer(id) = thing else { return None };
+    let layer = project.layer(id)?;
+    if let LayerKind::Comp { comp } = layer.kind {
+        return Some(self::thing(project, Thing::Comp(comp)));
+    }
+    if let Some(media) = layer.kind.media() {
+        return Some(self::thing(project, Thing::Media(media)));
+    }
+    match &layer.params.get("text")?.base {
+        Value::StyledText(styled) => Some(styled.text.clone()),
+        _ => None,
     }
 }
 
