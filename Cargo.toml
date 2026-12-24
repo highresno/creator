@@ -40,7 +40,7 @@ unicode-linebreak = "0.1"
 unicode-normalization = "0.1"
 log = "0.4"
 egui = { version = "0.38", default-features = false }
-eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "wayland", "wgpu_no_default_features", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "system_fonts", "wayland", "wgpu_no_default_features", "x11"] }
 egui-wgpu = { version = "0.38", default-features = false }
 egui_kittest = { version = "0.38", features = ["eframe", "wgpu"] }
 pollster = "1"

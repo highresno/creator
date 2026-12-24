@@ -82,6 +82,23 @@ fn search_adds_an_effect_and_properties_shows_it() {
 }
 
 #[test]
+fn search_begins_with_what_he_used_last_and_pinned_in_that_panel() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    bench.point(600.0, 300.0);
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.write("gaussian");
+    bench.key(Modifiers::NONE, Key::Enter);
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.picture("search_first");
+    // The first row is the last one he used: the right button pins it, Enter runs it again.
+    bench.click(egui::PointerButton::Secondary, egui::pos2(700.0, 370.0));
+    let viewer = Some(app_commands::keys::Panel::Viewer);
+    assert_eq!(bench.window().desk.app.habits.pinned(viewer)[0], "effect.gaussian_blur");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(bench.window().desk.app.selected()[0].items.of(app_project::Family::Effect).len(), 2);
+}
+
+#[test]
 fn the_wheel_zooms_the_viewer_and_alt_goes_through_time() {
     let mut bench = Bench::with(&["layer.new_solid"]);
     bench.point(600.0, 300.0);

@@ -1,5 +1,7 @@
 //! Search over every command. The ONLY way to add effects.
 
+use app_commands::Notice;
+use app_commands::keys::Panel;
 use app_ui_kit::icons::of_command;
 use app_ui_kit::search_box::{Found, Hit, SearchBox};
 use app_ui_kit::{Desk, Ui};
@@ -7,32 +9,51 @@ use app_ui_kit::{Desk, Ui};
 #[derive(Default)]
 pub struct Search {
     open: Option<SearchBox>,
+    /// The one the pointer was over when it was opened.
+    panel: Option<Panel>,
 }
 
 impl Search {
-    pub fn open(&mut self, ui: &Ui) {
+    pub fn open(&mut self, ui: &Ui, desk: &Desk) {
+        self.panel = desk.app.panel;
         let at = ui.ctx().pointer_latest_pos().unwrap_or(ui.max_rect().center());
         self.open = Some(SearchBox::at(at));
     }
 
     pub fn show(&mut self, ui: &Ui, desk: &mut Desk) {
         let Some(open) = &mut self.open else { return };
-        match open.show(ui.ctx(), |words| hits(desk, words)) {
+        match open.show(ui.ctx(), |words| hits(desk, self.panel, words)) {
             Found::Looking => {}
             Found::Closed => self.open = None,
             Found::Chosen(command) => {
                 self.open = None;
+                desk.app.habits.used(self.panel, &command);
                 desk.run(&command);
+            }
+            Found::Marked(command) => {
+                desk.app.habits.pin_or_unpin(self.panel, &command);
+                let is_pinned = desk.app.habits.pinned(self.panel).contains(&command);
+                let label = if is_pinned { "message.pinned" } else { "message.unpinned" };
+                let panel = self.panel.map_or("app.name".into(), |p| format!("editor.{}", p.code()));
+                desk.app.notices.push(Notice { label, about: app_labels::text(&panel).to_owned() });
             }
         }
     }
 }
 
-/// What can be done now first, then the best fit.
-fn hits(desk: &Desk, words: &str) -> Vec<Hit> {
+/// What can be done now first, then the best fit. Before he types: what he used last here, and what he pinned.
+fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
+    let habits = &desk.app.habits;
+    let place = |list: &[String], id: &str| list.iter().position(|c| c == id);
     let mut found: Vec<(u32, Hit)> = Vec::new();
     for command in desk.commands.iter().filter(|c| c.listed && c.id != "app.search") {
         let Some(score) = app_labels::find::score(&command.label_key(), words) else { continue };
+        let first = match (place(habits.recent(panel), &command.id), place(habits.pinned(panel), &command.id)) {
+            _ if !words.is_empty() => None,
+            (Some(i), _) => Some(("search.recent", i)),
+            (None, Some(i)) => Some(("search.pinned", i + 100)),
+            (None, None) => None,
+        };
         let why_not = desk.why_not(&command.id);
         let about = match (&why_not, command.id.strip_prefix("effect.")) {
             (Some(why), _) => app_labels::text(&format!("reason.{}", why.0)).to_owned(),
@@ -42,15 +63,15 @@ fn hits(desk: &Desk, words: &str) -> Vec<Hit> {
             }
             _ => String::new(),
         };
-        let grey = why_not.is_some();
-        let hit = Hit {
-            code: command.id.clone(),
-            icon: of_command(&command.id),
-            name: desk.name_of(&command.id),
-            about,
-            grey,
+        let about = match first.map(|(label, _)| app_labels::text(label)) {
+            Some(first) if why_not.is_some() => format!("{first} · {about}"),
+            Some(first) => first.to_owned(),
+            None => about,
         };
-        found.push((score, hit));
+        let score = first.map_or(score, |(_, i)| u32::MAX - i as u32);
+        let grey = why_not.is_some();
+        let (icon, name) = (of_command(&command.id), desk.name_of(&command.id));
+        found.push((score, Hit { code: command.id.clone(), icon, name, about, grey }));
     }
     found.sort_by(|(a, x), (b, y)| x.grey.cmp(&y.grey).then(b.cmp(a)).then_with(|| x.name.cmp(&y.name)));
     found.into_iter().map(|(_, hit)| hit).collect()

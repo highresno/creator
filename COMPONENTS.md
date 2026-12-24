@@ -163,7 +163,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The box beside the pointer that shows the tool | `pointer::tool_box` | `pointer.rs` |
 | Something that follows the hand from the press, and keeping clicks away from the rest meanwhile | `pointer::pressed`, `pointer::shield` | `pointer.rs` |
 | A place typed in pixels or as `50%` | `numbers::typed_place` | `numbers.rs` |
-| Search windows | `SearchBox` with a list of `Hit` | `search_box.rs` |
+| Search windows | `SearchBox` with a list of `Hit`. The commands: `search.rs` in app_panels, with `Habits` for recent and pinned | `search_box.rs` |
 | Wheel, middle button and Alt / Ctrl with them | `pointer::moved` | `pointer.rs` |
 | Something longer than its panel | `scroll::down` | `scroll.rs` |
 | Small pictures of files, in any list | `small_pictures::draw` | `small_pictures.rs` |

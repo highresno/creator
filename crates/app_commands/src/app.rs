@@ -2,6 +2,7 @@ use crate::ViewTool;
 use crate::comp_cmds::Tabs;
 use crate::export::ExportDesk;
 use crate::files::{AppFiles, FileRequest};
+use crate::habits::Habits;
 use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::letters::Letters;
@@ -187,6 +188,8 @@ pub struct App {
     pub fonts: Arc<Fonts>,
     /// The colours he keeps. Not in the project, so undo does not touch it.
     pub shelf: Shelf,
+    /// What he uses in each panel, for the search.
+    pub habits: Habits,
     /// The groups he keeps for all his projects.
     pub library: Library,
     /// The one way to the files on his disks.

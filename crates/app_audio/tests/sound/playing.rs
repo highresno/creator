@@ -57,7 +57,8 @@ impl Bench {
     /// The card asks for 10 ms, and the time goes on by as much. Waits for the mixing thread if there is nothing yet:
     /// `None` = there still is nothing.
     fn tick(&mut self) -> Vec<Stereo> {
-        std::thread::sleep(Duration::from_millis(1));
+        // Much faster than a real card asks, but not faster than a busy computer can mix.
+        std::thread::sleep(Duration::from_millis(3));
         let mut out = vec![[0.0; 2]; self.rate.hz() as usize / 100];
         if self.feed.is_none() {
             self.feed = Some(self.feeds.recv_timeout(Duration::from_secs(5)).unwrap());

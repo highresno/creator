@@ -118,7 +118,7 @@ impl Shell {
     fn requests(&mut self, ui: &Ui, desk: &mut Desk) {
         for request in std::mem::take(&mut desk.app.requests) {
             match request {
-                ViewRequest::OpenSearch => self.search.open(ui),
+                ViewRequest::OpenSearch => self.search.open(ui, desk),
                 ViewRequest::FrameAll(Panel::Timeline) => self.timeline.fit(),
                 ViewRequest::Layout(what) => self.docking.request(what),
                 ViewRequest::Rename(thing) => rename::start(ui.ctx(), desk, thing),

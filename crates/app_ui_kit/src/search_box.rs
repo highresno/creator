@@ -22,6 +22,8 @@ pub enum Found {
     Looking,
     Closed,
     Chosen(String),
+    /// The right button on one.
+    Marked(String),
 }
 
 #[derive(Debug, Clone, Default)]
@@ -72,6 +74,9 @@ impl SearchBox {
                         }
                         if step != 0 && i == self.picked {
                             row.scroll_to_me(None);
+                        }
+                        if row.secondary_clicked() {
+                            found = Found::Marked(hit.code.clone());
                         }
                         if !hit.grey && (row.clicked() || (enter && i == self.picked)) {
                             found = Found::Chosen(hit.code.clone());

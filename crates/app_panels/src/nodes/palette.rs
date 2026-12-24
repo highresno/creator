@@ -64,7 +64,7 @@ impl Palette {
     pub fn show(&mut self, ctx: &Context, desk: &mut Desk) -> bool {
         let rows = &self.rows;
         match self.search.show(ctx, |typed| hits(rows, typed)) {
-            Found::Looking => return true,
+            Found::Looking | Found::Marked(_) => return true,
             Found::Closed => {}
             Found::Chosen(code) => {
                 if let Some(row) = code.parse().ok().and_then(|n: usize| self.rows.get(n)) {

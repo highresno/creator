@@ -554,3 +554,4 @@ rule.media_escape	6	not_verified	app_commands/tests/media.rs::esc_over_the_media
 rule.media_names_counted	6	not_verified	app_commands/tests/media.rs::several_are_named_from_the_top_down_and_not_as_they_came
 rule.media_reload	6	not_verified	app_commands/tests/media.rs::a_film_that_was_exported_again_has_its_new_length_after_reload
 rule.viewer_media_drop	5	not_verified	video_app/tests/window/media.rs::media_let_go_on_the_viewer_become_layers_on_top_from_the_playhead
+rule.search_recent_and_pinned	5	not_verified	video_app/tests/window/main.rs::search_begins_with_what_he_used_last_and_pinned_in_that_panel

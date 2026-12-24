@@ -2,7 +2,7 @@
 
 use crate::docking::Layouts;
 use crate::shell::Shell;
-use app_commands::{ExportChoice, MediaView, Preferences, Shelf, ViewSettings};
+use app_commands::{ExportChoice, Habits, MediaView, Preferences, Shelf, ViewSettings};
 use app_project::CompId;
 use app_ui_kit::Desk;
 
@@ -19,6 +19,8 @@ pub struct Kept {
     pub settings_at: Option<[f32; 2]>,
     /// The colours he keeps.
     pub shelf: Shelf,
+    /// What he used last and pinned, for the search.
+    pub habits: Habits,
     pub export: ExportChoice,
     pub export_at: Option<[f32; 2]>,
     /// Rulers, guides and what else the viewer shows.
@@ -46,6 +48,7 @@ impl Shell {
             media: desk.app.session.media.view.clone(),
             settings_at: self.settings.dialog.at.map(Into::into),
             shelf: desk.app.shelf.clone(),
+            habits: desk.app.habits.clone(),
             export: desk.app.export.choice.clone(),
             export_at: self.export.dialog.at.map(Into::into),
             view: ViewSettings { clean: false, picked_guide: None, ..desk.app.session.view.clone() },
@@ -58,6 +61,7 @@ impl Shell {
         self.export.dialog.at = kept.export_at.map(Into::into);
         desk.app.preferences = kept.preferences;
         desk.app.shelf = kept.shelf;
+        desk.app.habits = kept.habits;
         desk.app.export.choice = kept.export;
         desk.app.session.view = kept.view;
         desk.app.session.media.view = kept.media;

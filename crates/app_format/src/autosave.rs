@@ -12,6 +12,8 @@ use std::time::{Duration, Instant, SystemTime};
 /// How long a change may wait before it is written.
 const WAIT: Duration = Duration::from_secs(5);
 
+const TIME_TO_LET_GO: Duration = Duration::from_millis(500);
+
 #[derive(Debug)]
 pub struct Autosave {
     file: PathBuf,
@@ -124,6 +126,15 @@ fn lock_of(file: &Path) -> PathBuf {
     file.with_extension("lock")
 }
 
+/// Windows may take a moment to let go of the lock of an app that has just died.
 fn is_running(file: &Path) -> bool {
-    File::open(lock_of(file)).is_ok_and(|lock| lock.try_lock().is_err())
+    let Ok(lock) = File::open(lock_of(file)) else { return false };
+    let began = Instant::now();
+    loop {
+        match lock.try_lock() {
+            Ok(()) => return false,
+            Err(_) if began.elapsed() > TIME_TO_LET_GO => return true,
+            Err(_) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
 }

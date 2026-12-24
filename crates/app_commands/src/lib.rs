@@ -11,6 +11,7 @@ mod export;
 mod file_cmds;
 mod files;
 mod guide_cmds;
+pub mod habits;
 mod key_cmds;
 pub mod keys;
 mod layer_cmds;
@@ -49,6 +50,7 @@ pub use drawing::{
 };
 pub use export::{ExportChoice, ExportDesk, ExportProgress};
 pub use files::{AppFiles, FileRequest, FilesFor};
+pub use habits::Habits;
 pub use layout_cmds::{LayoutFacts, LayoutRequest};
 pub use letters::Letters;
 pub use media::{Column, Entry, MediaPlace, MediaSession, MediaView, Offered, Pick, Search};

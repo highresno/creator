@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y nasm clang gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64
-      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu && rustup default stable
+      - run: rustup toolchain install 1.97.0 --profile minimal --target x86_64-pc-windows-gnu && rustup default 1.97.0
       - uses: Swatinem/rust-cache@v2
       - uses: actions/cache@v4
         with:
@@ -62,15 +62,23 @@ jobs:
             Push-Location "/home/runner/work/creator/creator/crates/$crate"
             Write-Output "== $($program.Name)"
             & $program.FullName
+            # 101 = a test failed. Anything else = the program itself fell over. That has been seen in the drawing of
+            # Windows without a graphics card, so it may try once more, and says so.
+            if ($LASTEXITCODE -notin 0, 101) {
+              Write-Output ("::warning::{0} ended with 0x{1:X8} and is run again" -f $program.Name, $LASTEXITCODE)
+              & $program.FullName
+            }
             if ($LASTEXITCODE -ne 0) { $failed += $program.Name }
             Pop-Location
           }
           if ($failed) { Write-Output "Failed: $failed"; exit 1 }
       - uses: actions/download-artifact@v4
+        if: success() || failure()
         with:
           name: program
           path: program
       - name: Open the program and let it update itself
+        if: success() || failure()
         shell: pwsh
         run: .github/try_program.ps1 (Resolve-Path program/video_app.exe)
   # The program he opens, for the update button.
@@ -79,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y nasm clang gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64
-      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu && rustup default stable
+      - run: rustup toolchain install 1.97.0 --profile minimal --target x86_64-pc-windows-gnu && rustup default 1.97.0
       - uses: Swatinem/rust-cache@v2
       - uses: actions/cache@v4
         with:
