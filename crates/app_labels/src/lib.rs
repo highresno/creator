@@ -34,7 +34,7 @@ pub fn all() -> impl Iterator<Item = (&'static str, &'static Label)> {
 /// What something is called on screen. `source` = the name of what it shows: the file, the comp, the text.
 pub fn name(name: &Name, source: Option<&str>) -> String {
     match name {
-        Name::Own(own) => own.clone(),
+        Name::Own(text) | Name::Renamed { text, .. } => text.clone(),
         Name::Numbered { kind, number } => format!("{} {number}", text(&format!("name.{kind}"))),
         Name::Word(key) => text(key).to_owned(),
         Name::Source => source.unwrap_or_default().to_owned(),

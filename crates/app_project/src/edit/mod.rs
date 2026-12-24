@@ -158,7 +158,7 @@ impl<'a> Edit<'a> {
                 return Ok(());
             }
             Thing::Marker(id) => {
-                self.marker(id)?.name = typed;
+                self.marker(id)?.name = typed.map(Name::own);
                 return Ok(());
             }
             Thing::Group(id) => &mut self.group(id)?.name,
@@ -169,7 +169,7 @@ impl<'a> Edit<'a> {
             Thing::Media(id) => &mut self.media_item(id)?.name,
             Thing::Bin(id) => &mut self.bin(id)?.name,
             Thing::SmartBin(id) => {
-                self.smart_bin(id)?.name = typed.unwrap_or(Name::Source);
+                self.smart_bin(id)?.name = typed.map_or(Name::Source, Name::own);
                 return Ok(());
             }
         };

@@ -91,6 +91,36 @@ const SCENES: &[Scene] = &[
         });
         a.session.parts.insert(made.unwrap());
     }),
+    ("renamed name under the pointer", &["layer.new_solid", "layer.new_empty", "layer.select_all"], |a| {
+        let own = Thing::Layer(a.session.active.unwrap());
+        a.rename(own, "Sky").unwrap();
+        a.session.pointed.name = Some(own);
+    }),
+    ("effect picked", &["layer.new_solid", "effect.gaussian_blur"], |_| {}),
+    ("the second of two effects picked", &["layer.new_solid", "effect.gaussian_blur", "effect.gaussian_blur"], change_effects),
+    ("the first of two effects picked", &["layer.new_solid", "effect.gaussian_blur", "effect.gaussian_blur"], |a| {
+        a.session.parts = [a.selected()[0].items.of(Family::Effect)[0].id].into();
+    }),
+    ("value under the pointer", THREE, |a| point_at(a, "rotation")),
+    ("value copied", THREE, |a| {
+        point_at(a, "opacity");
+        Registry::default().run("value.copy_value", a).unwrap();
+        point_at(a, "rotation");
+    }),
+    ("the copied value under the pointer", THREE, |a| {
+        point_at(a, "rotation");
+        Registry::default().run("value.copy_value", a).unwrap();
+    }),
+    ("following another value", THREE, |a| {
+        follow_opacity(a);
+        a.pick_one(a.session.active, false);
+    }),
+    ("with an expression", THREE, |a| write_code(a, "time * 10")),
+    ("with an expression that is off", THREE, |a| {
+        write_code(a, "time * 10");
+        Registry::default().run("value.expression_toggle", a).unwrap();
+    }),
+    ("tied to a parent", &["layer.new_empty", "layer.new_solid"], tie_to_first),
     ("empty paint layer", &["comp.new"], |a| add_paint(a, 0)),
     ("painted", &["comp.new"], |a| {
         add_paint(a, 1);
@@ -105,6 +135,39 @@ const SCENES: &[Scene] = &[
         a.go_to(Frame(400));
     }),
 ];
+
+/// The pointer is on this value of the active layer.
+fn point_at(app: &mut App, param: &str) {
+    app.session.pointed.value = app.session.active.map(|l| Address::layer(l, param));
+}
+
+fn follow_opacity(app: &mut App) {
+    point_at(app, "opacity");
+    Registry::default().run("value.copy_value", app).unwrap();
+    point_at(app, "rotation");
+    Registry::default().run("value.paste_driver", app).unwrap();
+}
+
+fn write_code(app: &mut App, code: &str) {
+    app.expressions = Some(Arc::new(app_expr::Scripts));
+    point_at(app, "rotation");
+    app.write_code(&app.session.pointed.value.clone().unwrap(), code).unwrap();
+}
+
+/// The picked effects get another radius.
+fn change_effects(app: &mut App) {
+    let all: Vec<_> = app.session.parts.iter().map(|id| Address::new(Thing::Item(*id), "radius")).collect();
+    let change = |e: &mut Edit<'_>| {
+        all.iter().try_for_each(|at| e.change_value(at, Frame(0), &Value::Number(7.0), false))
+    };
+    app.store.edit("set", app.place(), change).unwrap();
+}
+
+/// Every picked layer hangs on the lowest one.
+fn tie_to_first(app: &mut App) {
+    let first = app.comp().unwrap().draw_order()[0].id;
+    app.set_parent(Some(first)).unwrap();
+}
 
 fn set(app: &mut App, param: &str, value: &Value) {
     let values = app.target_values(param);
@@ -221,7 +284,33 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
     };
     let nothing = |_: &mut App| {};
     let four = |id| [id; 4];
-    let setups: [Setup; 6] = [
+    let first_effects = |a: &mut App| {
+        a.session.parts = a.selected().iter().map(|l| l.items.of(Family::Effect)[0].id).collect();
+    };
+    let setups: [Setup; 13] = [
+        (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], change_effects),
+        (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], first_effects),
+        (&four("layer.new_solid"), nothing, &["effect.gaussian_blur"], |a| {
+            tie_to_first(a);
+            let own = Thing::Layer(a.session.active.unwrap());
+            a.rename(own, "Sky").unwrap();
+            a.session.pointed.name = Some(own);
+        }),
+        (&four("layer.new_solid"), nothing, &[], |a| {
+            point_at(a, "opacity");
+            Registry::default().run("value.copy_value", a).unwrap();
+            point_at(a, "rotation");
+        }),
+        (&four("layer.new_solid"), nothing, &[], |a| {
+            // From a layer that is not picked, so all three can follow it.
+            let first = a.comp().unwrap().draw_order()[0].id;
+            let from = Address::layer(first, "opacity");
+            a.session.copied = Some(app_commands::Copied { value: Value::Number(100.0), from, component: None });
+            point_at(a, "rotation");
+            Registry::default().run("value.paste_driver", a).unwrap();
+        }),
+        (&four("layer.new_solid"), nothing, &[], |a| write_code(a, "time * 10")),
+        (&four("layer.new_solid"), nothing, &["time.next_frame"], nothing),
         (&four("layer.new_solid"), nothing, &[], nothing),
         (
             &four("layer.new_solid"),

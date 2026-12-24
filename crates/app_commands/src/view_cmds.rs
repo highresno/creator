@@ -8,6 +8,7 @@ pub fn commands() -> Vec<Command> {
         ask("app.search", Need::Always, ViewRequest::OpenSearch),
         ask("view.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Viewer)),
         ask("timeline.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Timeline)),
+        ask("properties.toggle_list", Need::Always, ViewRequest::ToggleList(Panel::Properties)),
     ]
 }
 

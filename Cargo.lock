@@ -214,6 +214,7 @@ version = "0.1.0"
 name = "app_commands"
 version = "0.1.0"
 dependencies = [
+ "app_expr",
  "app_labels",
  "app_media",
  "app_paint",

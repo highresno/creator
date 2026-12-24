@@ -1,8 +1,8 @@
 //! What is done to picked layers.
 
-use crate::needs::Reason;
-use crate::{ActsOn, App, Command, Need};
-use app_project::{Comp, Edit, EditError, LayerId, Thing, TrackId};
+use crate::needs::{Reason, when};
+use crate::{ActsOn, App, Command, Need, ViewRequest};
+use app_project::{Comp, Edit, EditError, Family, LayerId, Thing, TrackId};
 use app_time::Frame;
 
 pub fn commands() -> Vec<Command> {
@@ -33,6 +33,19 @@ pub fn commands() -> Vec<Command> {
                 })
             })
         }),
+        Command::new("layer.parent", Need::Targets, ActsOn::NotLayers, |app| {
+            app.requests.push(ViewRequest::PickParent);
+            Ok(())
+        }),
+        Command::new("layer.clear_parent", Need::Check(has_parent), ActsOn::AllSelected, |app| app.set_parent(None)),
+        Command::new("layer.label_colour", Need::Targets, ActsOn::NotLayers, |app| {
+            app.requests.push(ViewRequest::PickLabel);
+            Ok(())
+        }),
+        Command::new("layer.remove_all_effects", Need::Check(has_effects), ActsOn::AllSelected, |app| {
+            let (all, frame) = (effects(app), app.session.frame);
+            app.store.edit("layer.remove_all_effects", app.place(), |e| e.remove(&all, frame))
+        }),
         nudge("layer.nudge_left", -1, |a| has_room(a, -1)),
         nudge("layer.nudge_right", 1, |a| has_room(a, 1)),
         nudge("layer.nudge_left_10", -10, |a| has_room(a, -10)),
@@ -55,6 +68,23 @@ fn nudge(id: &'static str, by: i64, need: fn(&App) -> Result<(), Reason>) -> Com
         let (targets, step, join) = (app.targets(), Frame(room(app, by)), app.held_key);
         app.store.edit_joined(id, app.place(), join, |e| targets.iter().try_for_each(|l| e.move_layer(*l, step)))
     })
+}
+
+fn has_parent(app: &App) -> Result<(), Reason> {
+    Need::Targets.check(app)?;
+    let project = app.store.project();
+    let tied = |l: &LayerId| project.layer(*l).is_some_and(|l| l.parent.is_some());
+    when(app.targets().iter().any(tied), "no_parent")
+}
+
+fn effects(app: &App) -> Vec<Thing> {
+    let layers = app.targets().into_iter().filter_map(|l| app.store.project().layer(l));
+    layers.flat_map(|l| l.items.of(Family::Effect)).map(|e| Thing::Item(e.id)).collect()
+}
+
+fn has_effects(app: &App) -> Result<(), Reason> {
+    Need::Targets.check(app)?;
+    when(!effects(app).is_empty(), "no_effects")
 }
 
 /// The targets that can be heard.
@@ -94,6 +124,32 @@ fn room_for(comp: &Comp, layers: &[LayerId], by: i64) -> i64 {
 }
 
 impl App {
+    /// The layers that can be the parent of all the picked ones: not one of them, and nothing that hangs on one of them.
+    pub fn possible_parents(&self) -> Vec<LayerId> {
+        let (Some(comp), targets) = (self.comp(), self.targets()) else { return Vec::new() };
+        let hangs_on_one = |id: LayerId| {
+            let mut above = std::iter::successors(Some(id), |id| comp.layer(*id)?.parent);
+            above.by_ref().take(comp.layers().count()).any(|id| targets.contains(&id))
+        };
+        comp.draw_order().iter().rev().map(|l| l.id).filter(|l| !hangs_on_one(*l)).collect()
+    }
+
+    /// Ties every picked layer to this one, or frees them. They stay where they are now.
+    pub fn set_parent(&mut self, parent: Option<LayerId>) -> Result<(), EditError> {
+        let (targets, frame) = (self.targets(), self.session.frame);
+        let new = targets.into_iter().filter(|l| self.store.project().layer(*l).is_some_and(|l| l.parent != parent));
+        let new: Vec<_> = new.collect();
+        self.store.edit("step.parent", self.place(), |e| new.iter().try_for_each(|l| e.set_parent(*l, parent, frame)))
+    }
+
+    /// The label colour of every picked layer: a code name, `#rrggbb`, or none.
+    pub fn set_label(&mut self, color: Option<&str>) -> Result<(), EditError> {
+        each(self, "step.label", |e, layer| {
+            e.layer(layer)?.color = color.map(Into::into);
+            Ok(())
+        })
+    }
+
     /// The clips follow the pointer: `by` is counted from where they were when the drag began.
     pub fn drag_layers(&mut self, layers: &[LayerId], by: Frame) -> Result<(), EditError> {
         if !self.store.is_dragging() {

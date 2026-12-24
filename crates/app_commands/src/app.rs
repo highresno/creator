@@ -6,6 +6,7 @@ use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::media::MediaSession;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, Store, Thing,
+    Value,
 };
 use app_text::Fonts;
 use app_time::Frame;
@@ -33,6 +34,29 @@ pub struct Session {
     /// What the pointer does in the viewer.
     pub view_tool: ViewTool,
     pub media: MediaSession,
+    pub pointed: Pointed,
+    /// The value he copied.
+    pub copied: Option<Copied>,
+}
+
+/// What the pointer is on, for commands about one value or one name. While a menu or search is open it is what the
+/// pointer was on before that.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Pointed {
+    pub value: Option<Address>,
+    /// The number of a pair (0 = x), when the pointer is on one of them.
+    pub component: Option<u8>,
+    pub name: Option<Thing>,
+    /// The layer under the pointer, by its clip or its picture. Panels say it, also while something is dragged.
+    pub layer: Option<LayerId>,
+}
+
+/// A value that was copied, and where it is, so another value can follow it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Copied {
+    pub value: Value,
+    pub from: Address,
+    pub component: Option<u8>,
 }
 
 /// Something he should know that he did not ask for: a file that could not be read. Never an answer to a grey button.
@@ -52,6 +76,16 @@ pub enum ViewRequest {
     /// Type in the active text layer, with all of it selected.
     EditText,
     Layout(LayoutRequest),
+    /// Type a new name where the old one stands.
+    Rename(Thing),
+    /// Write code for the value under the pointer.
+    EditExpression,
+    /// Choose the parent of the picked layers from a list.
+    PickParent,
+    /// Choose a label colour for the picked layers from a list.
+    PickLabel,
+    /// Show or hide the part of a panel that stands beside what matters most in it.
+    ToggleList(Panel),
 }
 
 /// The project and what is picked in it. No window, no graphics card: every action can be tested with this alone.
@@ -116,18 +150,23 @@ impl App {
     /// same effect on the others: the second blur here is the second blur there. `at` itself is always among them,
     /// also when its layer is not picked.
     pub fn same_value(&self, at: &Address) -> Vec<Address> {
+        let all = self.same_owner(at).into_iter().map(|owner| Address { owner, param: at.param.clone() });
+        all.filter(|a| a == at || self.store.project().prop(a).is_some()).collect()
+    }
+
+    fn same_owner(&self, at: &Address) -> Vec<Thing> {
         let project = self.store.project();
         let (layer, part) = match at.owner {
             Thing::Layer(layer) => (layer, None),
             Thing::Item(id) => match project.holder(id) {
                 Some(Thing::Layer(layer)) => (layer, project.items(Thing::Layer(layer)).and_then(|i| i.get(id))),
-                _ => return vec![at.clone()],
+                _ => return vec![at.owner],
             },
-            _ => return vec![at.clone()],
+            _ => return vec![at.owner],
         };
         let targets = self.targets();
         if !targets.contains(&layer) {
-            return vec![at.clone()];
+            return vec![at.owner];
         }
         let owner_on = |other: LayerId| match part {
             None => Some(Thing::Layer(other)),
@@ -136,8 +175,14 @@ impl App {
                 same_kind(project.layer(other)?, family, item).nth(place).map(|i| Thing::Item(i.id))
             }
         };
-        let all = targets.into_iter().filter_map(owner_on).map(|o| Address { owner: o, param: at.param.clone() });
-        all.filter(|a| project.prop(a).is_some()).collect()
+        targets.into_iter().filter_map(owner_on).collect()
+    }
+
+    /// The same part on every picked layer: the second blur here is the second blur there. As in [`App::same_value`].
+    pub fn same_part(&self, id: ItemId) -> Vec<ItemId> {
+        let at = Address::new(Thing::Item(id), "");
+        let owners = self.same_owner(&at).into_iter();
+        owners.filter_map(|o| if let Thing::Item(id) = o { Some(id) } else { None }).collect()
     }
 
     /// What values are now. For fields and everything else on screen.

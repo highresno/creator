@@ -4,7 +4,8 @@
 //! Resetting gives each its own default. One action = one step.
 
 use crate::App;
-use app_project::{Address, Edit, EditError, Prop, Value};
+use app_project::{Address, CompId, Edit, EditError, Prop, Value};
+use app_time::Fps;
 
 /// The number of a value that a field shows. Rotation is one number shown as whole turns and the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -61,7 +62,44 @@ impl Part {
     }
 }
 
+/// What a comp can be played at. The three with a fraction are what films and American television use.
+pub fn frame_rates() -> impl Iterator<Item = Fps> {
+    let all = [(24000, 1001), (24, 1), (25, 1), (30000, 1001), (30, 1), (50, 1), (60000, 1001), (60, 1)];
+    all.into_iter().filter_map(|(num, den)| Fps::new(num, den).ok())
+}
+
+/// The sides of a comp stay within what the graphics card can draw.
+fn side(pixels: f64) -> u32 {
+    pixels.round().clamp(16.0, 16384.0) as u32
+}
+
 impl App {
+    pub fn set_comp_size(&mut self, comp: CompId, axis: usize, to: f64) -> Result<(), EditError> {
+        self.store.edit("step.comp_size", self.place(), |e| {
+            e.comp(comp)?.size.iter_mut().skip(axis).take(1).for_each(|s| *s = side(to));
+            Ok(())
+        })
+    }
+
+    /// `by` is counted from the size it had when the drag began.
+    pub fn drag_comp_size(&mut self, comp: CompId, axis: usize, by: f64) -> Result<(), EditError> {
+        if !self.store.is_dragging() {
+            self.store.begin_drag("step.comp_size", self.place())?;
+        }
+        self.store.drag(|e| {
+            e.comp(comp)?.size.iter_mut().skip(axis).take(1).for_each(|s| *s = side(f64::from(*s) + by));
+            Ok(())
+        })
+    }
+
+    /// Clips and keyframes keep their frames, so nothing is rounded away and going back gives what was there.
+    pub fn set_frame_rate(&mut self, comp: CompId, fps: Fps) -> Result<(), EditError> {
+        self.store.edit("step.frame_rate", self.place(), |e| {
+            e.comp(comp)?.fps = fps;
+            Ok(())
+        })
+    }
+
     /// How the two numbers of this value hang together now.
     pub fn link_of(&self, at: &Address) -> Link {
         let project = self.store.project();

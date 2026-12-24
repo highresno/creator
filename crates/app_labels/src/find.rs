@@ -14,6 +14,12 @@ pub fn score(key: &str, typed: &str) -> Option<u32> {
     })
 }
 
+/// The same for a name he wrote himself, which is in no table.
+pub fn fits(name: &str, typed: &str) -> Option<u32> {
+    let name = name.to_lowercase();
+    typed.to_lowercase().split_whitespace().try_fold(0, |sum, word| fit(&name, word).map(|n| sum + n))
+}
+
 fn fit(text: &str, word: &str) -> Option<u32> {
     if text == word {
         return Some(5);

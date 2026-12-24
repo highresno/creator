@@ -106,9 +106,6 @@ pub struct Layer {
     pub source_start: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<LayerId>,
-    /// The code name of one of the label colours, or `#rrggbb` for one of his own. None = no colour.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color: Option<Arc<str>>,
     /// Out of the result: no picture and no sound.
     #[serde(default)]
     pub muted: bool,
@@ -121,7 +118,7 @@ pub struct Layer {
     pub items: Items,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<Marker>,
-    /// Code name of one of the label colours, none = the usual look.
+    /// Code name of one of the label colours, or `#rrggbb` for one of his own. None = the usual look.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Arc<str>>,
 }

@@ -284,7 +284,7 @@ impl Project {
         }
     }
 
-    /// The name a thing has, if it has one of its own: a track and a part may have none.
+    /// The name a thing has, if it has one of its own: a track, a part and a marker may have none.
     pub fn name(&self, thing: Thing) -> Option<&Name> {
         match thing {
             Thing::Comp(id) => self.comp(id).map(|c| &c.name),
@@ -294,6 +294,10 @@ impl Project {
             Thing::Mask(id) => self.mask(id).map(|m| &m.name),
             Thing::Graph(id) => self.graph(id).map(|g| &g.name),
             Thing::Media(id) => self.media_item(id).map(|m| &m.name),
+            Thing::Marker(id) => self.marker(id)?.0.name.as_ref(),
+            Thing::Group(id) => self.group(id).map(|g| &g.name),
+            Thing::Bin(id) => self.bin(id).map(|b| &b.name),
+            Thing::SmartBin(id) => self.smart_bin(id).map(|b| &b.name),
         }
     }
 

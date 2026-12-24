@@ -77,6 +77,9 @@ pub const BINDINGS: &[KeyBinding] = &[
     viewer("B", "paint.brush"),
     viewer("E", "paint.eraser"),
     KeyBinding { key: "T", panels: LAYER_PANELS, command: "text.tool" },
+    KeyBinding { key: "X", panels: &[Panel::Properties], command: "part.delete" },
+    KeyBinding { key: "Delete", panels: &[Panel::Properties], command: "part.delete" },
+    KeyBinding { key: "N", panels: &[Panel::Properties], command: "properties.toggle_list" },
     timeline("Ctrl+A", "layer.select_all"),
     timeline("Alt+←", "layer.nudge_left"),
     timeline("Alt+→", "layer.nudge_right"),
@@ -130,7 +133,7 @@ mod tests {
                 assert!(same_key <= 1, "{} does two things in {}", b.key, panel.code());
             }
             let keys = BINDINGS.iter().filter(|o| o.command == b.command).count();
-            assert!(keys == 1 || b.command == "layer.delete", "{} has {keys} keys", b.command);
+            assert!(keys == 1 || b.command.ends_with(".delete"), "{} has {keys} keys", b.command);
         }
     }
 }
