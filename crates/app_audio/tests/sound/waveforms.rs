@@ -1,13 +1,10 @@
 //! Waveforms: right at every zoom, made in the background, made again only when the sound is another one.
 
-#![cfg(test)]
-
-mod common;
-
-use app_audio::{MixInput, Rate, SoundError, Stereo, Wave, WaveState, Waves};
+use crate::common::{Files, Scene, missing, span};
+use app_audio::{MixInput, Rate, Stereo, Wave, WaveState, Waves};
+use app_media::MediaError;
 use app_project::{Address, Driver, Expression, LayerKind, Name, Place, Value};
 use app_time::{Fps, Frame};
-use common::{Files, Scene, span};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -30,7 +27,7 @@ fn one_click(at: i64, length: u64) -> Wave {
         for (to, i) in out.iter_mut().zip(from..) {
             *to = if i == at { [0.0, -0.75] } else { [0.0; 2] };
         }
-        Ok::<_, SoundError>(())
+        Ok::<_, MediaError>(())
     };
     Wave::build(Rate::HZ_48000, length, read).unwrap()
 }
@@ -162,7 +159,7 @@ fn a_file_that_comes_back_is_seen_in_the_comps_too() {
     files.away.store(true, Ordering::Relaxed);
     let mut waves = Waves::new(files.clone());
     let state = done(&mut waves, &s.input(), &kind);
-    assert_eq!((state.fault, state.wave.unwrap().peak(0.1, 0.5).height()), (Some(SoundError::Missing), 0.0));
+    assert_eq!((state.fault, state.wave.unwrap().peak(0.1, 0.5).height()), (Some(missing()), 0.0));
     files.away.store(false, Ordering::Relaxed);
     waves.look_again(s.store.project().media_item(media).unwrap());
     let state = done(&mut waves, &s.input(), &kind);
@@ -171,8 +168,8 @@ fn a_file_that_comes_back_is_seen_in_the_comps_too() {
 
 #[test]
 fn a_length_that_can_not_be_true_is_a_fault_and_not_a_crash() {
-    let wave = Wave::build(Rate::HZ_48000, u64::MAX, |_, _| Ok::<_, SoundError>(()));
-    assert!(matches!(wave, Err(SoundError::Unreadable(_))));
+    let wave = Wave::build(Rate::HZ_48000, u64::MAX, |_, _| Ok::<_, MediaError>(()));
+    assert!(matches!(wave, Err(MediaError::Damaged(_))));
     let mut s = Scene::new(Fps::FPS_25, 250);
     let comp = s.comp;
     let long = s.store.edit("range", Place::default(), |e| {

@@ -1,16 +1,27 @@
 use crate::feed::Feed;
 use crate::rate::{Rate, Stereo};
-use crate::reader::SoundError;
 use std::any::Any;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+/// Why there is no sound card, in the words of who tried.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputError(pub String);
+
+impl std::fmt::Display for OutputError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "no sound card: {}", self.0)
+    }
+}
+
+impl std::error::Error for OutputError {}
+
 /// Something that plays sound.
 pub trait SoundOutput: Send {
     /// Starts it. From then on it asks `feed` for sound, all the time, until the `Opened` is dropped.
-    fn open(&self, feed: Feed) -> Result<Opened, SoundError>;
+    fn open(&self, feed: Feed) -> Result<Opened, OutputError>;
 }
 
 pub struct Opened {
@@ -31,7 +42,7 @@ struct Ticking {
 }
 
 impl SoundOutput for SilentOutput {
-    fn open(&self, mut feed: Feed) -> Result<Opened, SoundError> {
+    fn open(&self, mut feed: Feed) -> Result<Opened, OutputError> {
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = Arc::clone(&stop);
         let rate = Rate::HZ_48000;
@@ -52,7 +63,7 @@ impl SoundOutput for SilentOutput {
             }
         };
         let thread = std::thread::Builder::new().name("silent output".to_owned()).spawn(run);
-        let thread = thread.map_err(|e| SoundError::NoOutput(e.to_string()))?;
+        let thread = thread.map_err(|e| OutputError(e.to_string()))?;
         Ok(Opened { rate, keep: Box::new(Ticking { stop, thread: Some(thread) }) })
     }
 }

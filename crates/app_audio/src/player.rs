@@ -2,9 +2,9 @@
 
 use crate::feed::{Alarm, Clock, Filler, PIECE, Piece, Place, feed};
 use crate::mixer::{BLOCK, Faults, MixInput, Mixer};
-use crate::output::{Opened, SilentOutput, SoundOutput};
+use crate::output::{Opened, OutputError, SilentOutput, SoundOutput};
 use crate::rate::{Rate, Stereo};
-use crate::reader::{SoundError, SoundReader};
+use crate::source::SoundSource;
 use app_time::Frame;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -29,7 +29,7 @@ pub struct PlayFaults {
     /// Since playing began.
     pub files: Faults,
     /// The sound card, when it can not be used now. The time goes on without sound.
-    pub output: Option<SoundError>,
+    pub output: Option<OutputError>,
 }
 
 /// The one that plays. All of it can be called from the window: nothing here waits.
@@ -48,7 +48,7 @@ struct Playing {
 }
 
 impl Player {
-    pub fn new(reader: Arc<dyn SoundReader>, output: Box<dyn SoundOutput>) -> Self {
+    pub fn new(reader: Arc<dyn SoundSource>, output: Box<dyn SoundOutput>) -> Self {
         let (asks, inbox) = channel();
         let (clock, faults) = (Arc::new(Clock::default()), Arc::new(Mutex::default()));
         let (their_clock, their_faults) = (Arc::clone(&clock), Arc::clone(&faults));
@@ -122,7 +122,7 @@ impl Player {
 
 /// The mixing thread.
 struct Engine {
-    reader: Arc<dyn SoundReader>,
+    reader: Arc<dyn SoundSource>,
     output: Box<dyn SoundOutput>,
     clock: Arc<Clock>,
     faults: Arc<Mutex<PlayFaults>>,
@@ -238,7 +238,7 @@ impl Engine {
         }
     }
 
-    fn open(&self, output: &dyn SoundOutput, instead: Option<Instant>) -> Result<Card, SoundError> {
+    fn open(&self, output: &dyn SoundOutput, instead: Option<Instant>) -> Result<Card, OutputError> {
         let (mut filler, feed) = feed(Arc::clone(&self.clock));
         let alarm = feed.alarm();
         let open = output.open(feed)?;

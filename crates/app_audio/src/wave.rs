@@ -1,7 +1,7 @@
 //! Sound as a picture: how far it goes up and down, at any zoom.
 
 use crate::rate::{Rate, Stereo};
-use crate::reader::SoundError;
+use app_media::MediaError;
 use app_project::Layer;
 use app_time::Fps;
 
@@ -56,14 +56,14 @@ fn all(peaks: impl Iterator<Item = Peak>) -> Peak {
 
 impl Wave {
     /// Goes through a sound of `length` sample moments from the start. `read` gives the next piece, or stops it.
-    pub fn build<E: From<SoundError>>(
+    pub fn build<E: From<MediaError>>(
         rate: Rate,
         length: u64,
         mut read: impl FnMut(i64, &mut [Stereo]) -> Result<(), E>,
     ) -> Result<Self, E> {
         // A damaged file may claim any length. Nothing is set aside for it before it has been read.
         if length > MAX_SECONDS * u64::from(rate.hz()) {
-            return Err(SoundError::Unreadable("longer than a day".to_owned()).into());
+            return Err(MediaError::Damaged("longer than a day".to_owned()).into());
         }
         let mut finest = Vec::new();
         let mut buffer = vec![[0.0; 2]; crate::BLOCK * 16];

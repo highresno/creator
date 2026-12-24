@@ -42,7 +42,7 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `need`, `reason` | When a command can run, and why it is grey | `crates/app_commands/src/needs.rs` |
 | `ledger` | What the prototype can do and how far each thing is here | `docs/ledger.md` |
 | `sample moment` | One left and one right number of sound; positions in sound count them from frame 0 | `crates/app_audio/src/rate.rs` |
-| `reader` | Gives the sound of files to who asks | `crates/app_audio/src/reader.rs` |
+| `source` (sound) | Gives the sound of files to who asks | `crates/app_audio/src/source.rs` |
 | `mixer` | A project and a piece of time in, sound out | `crates/app_audio/src/mixer.rs` |
 | `volume` | How loud a layer is, in dB. 0 = as the file | `crates/app_project/src/schema/transform.rs` |
 | `muted`, `sound_off` | Out of the result altogether; only the sound is off | `crates/app_project/src/layer.rs` |
@@ -50,7 +50,7 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `output` | What the sound comes out of: a sound card, or nothing but time | `crates/app_audio/src/output.rs` |
 | `turn` | One start of playing. A jump is a new one | `crates/app_audio/src/feed.rs` |
 | `wave`, `peak` | Sound as a picture; how far it goes up and down in a piece of time | `crates/app_audio/src/wave.rs` |
-| `faults` | Files that could not be heard, each with its `SoundError` | `crates/app_audio/src/mixer.rs` |
+| `faults` | Files that could not be heard, and why | `crates/app_audio/src/mixer.rs` |
 | `picture` | One decoded picture, in the decoder's own packing (never "frame": that is a time) | `crates/app_media/src/picture.rs` |
 | `details`, `facts` | What a file is. The `facts` are the part that is saved in the project | `crates/app_media/src/details.rs` |
 | `intra` | Every picture in a film stands on its own (ProRes, XAVC-I) | same |

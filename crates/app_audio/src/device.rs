@@ -1,9 +1,8 @@
 //! The sound card, through WASAPI. NOT VERIFIED: it builds, but nobody has heard it yet.
 
 use crate::feed::Feed;
-use crate::output::{Opened, SoundOutput};
+use crate::output::{Opened, OutputError, SoundOutput};
 use crate::rate::{Rate, Stereo};
-use crate::reader::SoundError;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{ErrorKind, FromSample, SampleFormat, SizedSample};
 use std::time::{Duration, Instant};
@@ -14,12 +13,12 @@ pub struct DefaultDevice;
 /// Filled this much at a time, on the stack: a sound card may ask for any amount, and nothing is allocated for it.
 const CHUNK: usize = 512;
 
-fn no(e: impl std::fmt::Display) -> SoundError {
-    SoundError::NoOutput(e.to_string())
+fn no(e: impl std::fmt::Display) -> OutputError {
+    OutputError(e.to_string())
 }
 
 impl SoundOutput for DefaultDevice {
-    fn open(&self, feed: Feed) -> Result<Opened, SoundError> {
+    fn open(&self, feed: Feed) -> Result<Opened, OutputError> {
         let device = cpal::default_host().default_output_device().ok_or_else(|| no("there is none"))?;
         let config = device.default_output_config().map_err(no)?;
         let rate = Rate::new(config.sample_rate()).ok_or_else(|| no("a rate that is not possible"))?;
@@ -41,7 +40,7 @@ fn build<T: SizedSample + FromSample<f32>>(
     config: cpal::StreamConfig,
     rate: Rate,
     mut feed: Feed,
-) -> Result<cpal::Stream, SoundError> {
+) -> Result<cpal::Stream, OutputError> {
     let channels = usize::from(config.channels).max(1);
     let alarm = feed.alarm();
     let fill = move |out: &mut [T], info: &cpal::OutputCallbackInfo| {

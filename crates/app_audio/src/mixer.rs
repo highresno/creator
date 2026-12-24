@@ -1,8 +1,9 @@
 //! The sound of a comp. The ONE place sound is put together: playing, export and the waveform of a comp all ask here.
 
 use crate::rate::{Rate, Stereo};
-use crate::reader::{SoundError, SoundReader, read_stereo, sound_facts};
 use crate::resample::Resampler;
+use crate::source::{SoundSource, read_stereo, sound_facts};
+use app_media::MediaError;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Layer, LayerId, LayerKind, MediaId, MediaItem, Moment, Project, Span,
 };
@@ -32,17 +33,17 @@ pub struct MixInput {
 }
 
 /// Files that could not be heard, and why. The rest is heard.
-pub type Faults = BTreeMap<MediaId, SoundError>;
+pub type Faults = BTreeMap<MediaId, MediaError>;
 
 pub struct Mixer {
-    reader: Arc<dyn SoundReader>,
+    reader: Arc<dyn SoundSource>,
     rate: Rate,
     resampler: Resampler,
 }
 
 impl Mixer {
     /// `rate` is the rate of the result: that of the sound card or of the file to write.
-    pub fn new(reader: Arc<dyn SoundReader>, rate: Rate) -> Self {
+    pub fn new(reader: Arc<dyn SoundSource>, rate: Rate) -> Self {
         Self { reader, rate, resampler: Resampler::default() }
     }
 
@@ -151,16 +152,16 @@ impl Pass<'_> {
         volume.iter().any(|v| *v > 0.0).then_some(volume)
     }
 
-    fn read_file(&mut self, item: &MediaItem, times: &Points, out: &mut Block) -> Result<(), SoundError> {
-        let facts = sound_facts(&*self.mixer.reader, item)?;
-        let places = times.map(|t| t * facts.rate.per_second());
+    fn read_file(&mut self, item: &MediaItem, times: &Points, out: &mut Block) -> Result<(), MediaError> {
+        let (facts, rate) = sound_facts(&*self.mixer.reader, item)?;
+        let places = times.map(|t| t * rate.per_second());
         let ends = [places[0], places[POINTS - 1]];
-        if ends.iter().all(|p| *p < -1e4) || places.iter().all(|p| *p > facts.length as f64 + 1e4) {
+        if ends.iter().all(|p| *p < -1e4) || places.iter().all(|p| *p > facts.moments as f64 + 1e4) {
             return Ok(());
         }
         let reader = Arc::clone(&self.mixer.reader);
         let mut stretch = |ends, out: &mut [Stereo]| {
-            self.mixer.resampler.stretch(ends, out, |first, buffer| read_stereo(&*reader, item, facts, first, buffer))
+            self.mixer.resampler.stretch(ends, out, |first, buffer| read_stereo(&*reader, item, &facts, first, buffer))
         };
         if is_even(&places) {
             return stretch(ends, out);

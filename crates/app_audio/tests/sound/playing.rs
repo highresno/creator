@@ -1,13 +1,9 @@
 //! Playing, with a sound card that does what the test says, at the times the test says.
 
-#![cfg(test)]
-
-mod common;
-
-use app_audio::{Feed, MixInput, Opened, Player, Rate, SilentOutput, SoundError, SoundOutput, Stereo};
+use crate::common::{Files, Scene, content, missing, span};
+use app_audio::{Feed, MixInput, Opened, OutputError, Player, Rate, SilentOutput, SoundOutput, Stereo};
 use app_project::LayerId;
 use app_time::{Fps, Frame};
-use common::{Files, Scene, content, span};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -19,9 +15,9 @@ struct TestCard {
 }
 
 impl SoundOutput for TestCard {
-    fn open(&self, feed: Feed) -> Result<Opened, SoundError> {
-        let hz = self.rates.lock().unwrap().pop().ok_or_else(|| SoundError::NoOutput("none left".into()))?;
-        let rate = Rate::new(hz).ok_or_else(|| SoundError::NoOutput("busy".into()))?;
+    fn open(&self, feed: Feed) -> Result<Opened, OutputError> {
+        let hz = self.rates.lock().unwrap().pop().ok_or_else(|| OutputError("none left".into()))?;
+        let rate = Rate::new(hz).ok_or_else(|| OutputError("busy".into()))?;
         self.feeds.lock().unwrap().send(feed).unwrap();
         Ok(Opened { rate, keep: Box::new(()) })
     }
@@ -276,7 +272,7 @@ fn a_file_that_is_gone_is_told_while_the_rest_plays() {
     b.scene.sound("gone", span(0, 250));
     b.play(0);
     b.until_sound();
-    assert_eq!(b.player.faults().files.into_values().collect::<Vec<_>>(), [SoundError::Missing]);
+    assert_eq!(b.player.faults().files.into_values().collect::<Vec<_>>(), [missing()]);
 }
 
 #[test]

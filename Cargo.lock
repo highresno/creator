@@ -52,6 +52,7 @@ dependencies = [
 name = "app_audio"
 version = "0.1.0"
 dependencies = [
+ "app_media",
  "app_project",
  "app_time",
  "cpal",

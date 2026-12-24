@@ -2,8 +2,9 @@
 
 use crate::mixer::{MixInput, Mixer};
 use crate::rate::{Rate, Stereo};
-use crate::reader::{SoundError, SoundReader, read_stereo, sound_facts};
+use crate::source::{SoundSource, read_stereo, sound_facts};
 use crate::wave::Wave;
+use app_media::MediaError;
 use app_project::{Address, CompId, LayerId, LayerKind, MediaItem, Project, Prop, Span};
 use app_time::Fps;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -22,7 +23,7 @@ pub struct WaveState {
     /// A newer one is on its way: draw again soon.
     pub working: bool,
     /// Why there is no wave, or what is not heard in the one of a comp.
-    pub fault: Option<SoundError>,
+    pub fault: Option<MediaError>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -97,6 +98,7 @@ impl Shared {
 }
 
 pub struct Waves {
+    files: Arc<dyn SoundSource>,
     shared: Arc<Shared>,
     next: u64,
     /// How many times each file was looked at again, so comps with it in them notice too.
@@ -104,7 +106,7 @@ pub struct Waves {
 }
 
 impl Waves {
-    pub fn new(reader: Arc<dyn SoundReader>) -> Self {
+    pub fn new(reader: Arc<dyn SoundSource>) -> Self {
         let shared = Arc::new(Shared::default());
         for worker in 0..WORKERS {
             let (reader, shared) = (Arc::clone(&reader), Arc::clone(&shared));
@@ -112,7 +114,7 @@ impl Waves {
             let thread = std::thread::Builder::new().name("waveforms".to_owned());
             _ = thread.spawn(move || work(&reader, &shared, worker == 0));
         }
-        Self { shared, next: 1, looks: HashMap::new() }
+        Self { files: reader, shared, next: 1, looks: HashMap::new() }
     }
 
     /// The waveform of what a layer shows: its file, or the comp in it. Nothing for a layer that has no sound.
@@ -130,6 +132,7 @@ impl Waves {
     /// The file at this place changed or is back: make its waveform again, and those of the comps it is heard in. The
     /// old ones are shown until then.
     pub fn look_again(&mut self, item: &Arc<MediaItem>) {
+        self.files.forget(item);
         *self.looks.entry(item.path.clone()).or_default() += 1;
         self.shared.entries().values_mut().for_each(|e| e.seen = None);
         self.start(Of::File(item.path.clone()), Source::File(Arc::clone(item)), None, None);
@@ -191,16 +194,16 @@ impl Drop for Waves {
 /// Why a waveform was not finished.
 enum Stopped {
     NotWanted,
-    Fault(SoundError),
+    Fault(MediaError),
 }
 
-impl From<SoundError> for Stopped {
-    fn from(fault: SoundError) -> Self {
+impl From<MediaError> for Stopped {
+    fn from(fault: MediaError) -> Self {
         Self::Fault(fault)
     }
 }
 
-fn work(reader: &Arc<dyn SoundReader>, shared: &Shared, only_short: bool) {
+fn work(reader: &Arc<dyn SoundSource>, shared: &Shared, only_short: bool) {
     while let Some(job) = shared.next(only_short) {
         let wanted = || shared.is_wanted(&job.of, job.number);
         let (wave, fault) = match build(reader, &job.source, &wanted) {
@@ -215,16 +218,17 @@ fn work(reader: &Arc<dyn SoundReader>, shared: &Shared, only_short: bool) {
 }
 
 /// The wave, and what is not in it.
-type Made = (Wave, Option<SoundError>);
+type Made = (Wave, Option<MediaError>);
 
-fn build(reader: &Arc<dyn SoundReader>, source: &Source, wanted: &dyn Fn() -> bool) -> Result<Made, Stopped> {
+fn build(reader: &Arc<dyn SoundSource>, source: &Source, wanted: &dyn Fn() -> bool) -> Result<Made, Stopped> {
     let go_on = || if wanted() { Ok(()) } else { Err(Stopped::NotWanted) };
     match source {
         Source::File(item) => {
-            let facts = sound_facts(&**reader, item)?;
-            let wave = Wave::build(facts.rate, facts.length, |from, out: &mut [Stereo]| {
+            let (facts, rate) = sound_facts(&**reader, item)?;
+            let length = u64::try_from(facts.moments).unwrap_or(0);
+            let wave = Wave::build(rate, length, |from, out: &mut [Stereo]| {
                 go_on()?;
-                read_stereo(&**reader, item, facts, from, out).map_err(Stopped::Fault)
+                read_stereo(&**reader, item, &facts, from, out).map_err(Stopped::Fault)
             });
             Ok((wave?, None))
         }

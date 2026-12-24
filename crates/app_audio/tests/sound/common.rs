@@ -1,6 +1,7 @@
 //! A project to listen to, and files that are not there but known sample by sample.
 
-use app_audio::{Channels, MixInput, Rate, SoundError, SoundFacts, SoundReader};
+use app_audio::{MixInput, SoundSource};
+use app_media::{Channel, MediaError, SoundFacts};
 use app_project::{
     Address, CompId, Edit, EditError, LayerId, LayerKind, MediaFacts, MediaId, MediaItem, MediaKind, Name, Place, Span,
     Store, TrackId, Value,
@@ -14,6 +15,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub struct Files {
     /// The disk is not there now.
     pub away: AtomicBool,
+}
+
+/// What a file that is not there says.
+pub fn missing() -> MediaError {
+    MediaError::Missing("it is gone".to_owned())
 }
 
 pub const SECONDS: u64 = 36_000;
@@ -33,25 +39,27 @@ pub fn content(path: &str, rate: u32, at: u64) -> f32 {
     }
 }
 
-impl SoundReader for Files {
-    fn facts(&self, media: &MediaItem) -> Result<SoundFacts, SoundError> {
+impl SoundSource for Files {
+    fn facts(&self, media: &MediaItem) -> Result<Arc<SoundFacts>, MediaError> {
         if self.away.load(Ordering::Relaxed) {
-            return Err(SoundError::Missing);
+            return Err(missing());
         }
-        let hz = media.path.split(' ').next().and_then(|r| r.parse().ok()).ok_or(SoundError::Missing)?;
-        let rate = Rate::new(hz).ok_or(SoundError::Missing)?;
-        Ok(SoundFacts { rate, channels: Channels::Mono, length: SECONDS * u64::from(hz) })
+        let hz = media.path.split(' ').next().and_then(|r| r.parse().ok()).ok_or_else(missing)?;
+        let moments = SECONDS as i64 * i64::from(hz);
+        Ok(Arc::new(SoundFacts { format: "test".into(), rate: hz, channels: vec![Channel::Center], moments }))
     }
 
-    fn read(&self, media: &MediaItem, first: u64, out: &mut [f32]) -> Result<(), SoundError> {
+    fn read(&self, media: &MediaItem, first: i64, out: &mut [f32]) -> Result<(), MediaError> {
         let facts = self.facts(media)?;
         assert!(!media.path.ends_with("panic"), "as a library on a damaged file");
-        assert!(first + out.len() as u64 <= facts.length, "asked for more than there is");
+        assert!(first >= 0 && first + out.len() as i64 <= facts.moments, "asked for more than there is");
         for (to, at) in out.iter_mut().zip(first..) {
-            *to = content(&media.path, facts.rate.hz(), at);
+            *to = content(&media.path, facts.rate, at as u64);
         }
         Ok(())
     }
+
+    fn forget(&self, _: &MediaItem) {}
 }
 
 pub struct Scene {

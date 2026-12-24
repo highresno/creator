@@ -1,13 +1,9 @@
 //! What is heard, sample by sample.
 
-#![cfg(test)]
-
-mod common;
-
-use app_audio::{BLOCK, MixInput, Mixer, Rate, SoundError, Stereo};
+use crate::common::{Files, SECONDS, Scene, content, missing, span};
+use app_audio::{BLOCK, MixInput, Mixer, Rate, Stereo};
 use app_project::{Address, Driver, Eval, Expression, Expressions, LayerKind, Name, Value};
 use app_time::{Fps, Frame};
-use common::{Files, Scene, content, span};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -240,7 +236,7 @@ fn a_file_that_can_not_be_read_is_told_and_the_rest_is_heard() {
     s.sound("48000 one", span(0, 250));
     let mut out = vec![[0.0; 2]; 10];
     let faults = Mixer::new(Arc::new(Files::default()), Rate::HZ_48000).mix(&s.input(), 0, &mut out);
-    assert_eq!(faults.into_iter().collect::<Vec<_>>(), [(gone, SoundError::Missing)]);
+    assert_eq!(faults.into_iter().collect::<Vec<_>>(), [(gone, missing())]);
     assert!(out.iter().all(|x| *x == [1.0; 2]));
 }
 
@@ -257,7 +253,7 @@ fn before_the_beginning_and_after_the_end_of_a_file_is_silence() {
     };
     let before = start(-100.0 / 48_000.0);
     assert!(before[..100].iter().all(|x| *x == 0.0) && before[100..].iter().all(|x| *x == 1.0));
-    let after = start(common::SECONDS as f64 - 100.0 / 48_000.0);
+    let after = start(SECONDS as f64 - 100.0 / 48_000.0);
     assert!(after[..100].iter().all(|x| *x == 1.0) && after[100..].iter().all(|x| *x == 0.0));
     assert!(start(1e300).iter().all(|x| *x == 0.0), "far away is not a crash");
 }
