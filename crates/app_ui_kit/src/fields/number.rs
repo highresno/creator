@@ -5,7 +5,7 @@ use crate::buttons::Button;
 use crate::number_box::{Change, NumberBox};
 use crate::{Desk, numbers, tokens};
 use app_commands::{Link, Part};
-use app_project::schema::ParamSpec;
+use app_project::schema::{Control, ParamSpec};
 use app_project::{Address, Value};
 use egui::{Rect, Ui, vec2};
 
@@ -14,7 +14,8 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
     let spec = part_spec(field.spec, part);
     let Some(shown) = now(desk, field.at).and_then(|v| part.read(&v)) else { return };
     let unit = if matches!(part, Part::X | Part::Y) { "" } else { part_unit(field.spec, part) };
-    let number = NumberBox { shown, spec: &spec, unit };
+    let slider = field.spec.control() == Control::Slider && !field.small;
+    let number = NumberBox { shown, spec: &spec, unit, slider };
     let (response, change) = number.show(ui, id, rect, |hover, plain| fill(desk, field, hover, plain));
     if let Some(response) = response {
         touched(ui, desk, field, &response, component(part));

@@ -9,7 +9,7 @@ use std::sync::Arc;
 pub enum Name {
     /// It came with a name of its own: a file, a font.
     Own(String),
-    /// He wrote it himself. Made in one place only: `Edit::rename`. The name it had first is kept, so it can come back.
+    /// He wrote it himself. Made in one place only: `Name::renamed`. The name it had first is kept, so it can come back.
     Renamed { text: String, first: Box<Self> },
     /// "Solid 2": `kind` is a code name.
     Numbered { kind: Arc<str>, number: u32 },
@@ -35,6 +35,16 @@ impl Name {
 
     pub fn is_renamed(&self) -> bool {
         matches!(self, Self::Renamed { .. })
+    }
+
+    /// He typed this. Nothing typed = the name it had first.
+    #[must_use]
+    pub fn renamed(&self, typed: &str) -> Self {
+        let first = self.first().clone();
+        match typed.trim() {
+            "" => first,
+            text => Self::Renamed { text: text.to_owned(), first: Box::new(first) },
+        }
     }
 
     /// The rule for every numbered name: the lowest number that is not taken.

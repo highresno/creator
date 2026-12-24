@@ -4,8 +4,9 @@ use app_commands::App;
 use app_media::MediaPool;
 use app_panels::ShownPicture;
 use app_project::CompId;
-use app_render::{Engine, Files, Gpu, Job, MediaPictures, NoMedia, Shot, Sources};
+use app_render::{Engine, Files, Gpu, Job, MediaPictures, NoMedia, Reading, Shot, Sources, Texture};
 use app_text::Fonts;
+use app_ui_kit::picker::{Probe, SEEN};
 use app_ui_kit::{Context, TextureId};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
@@ -28,6 +29,9 @@ pub struct EnginePicture {
     arrived: Arc<AtomicU64>,
     asked: Option<Asked>,
     shown: Option<(TextureId, CompId)>,
+    /// The same picture, to read colours from.
+    newest: Option<Arc<Texture>>,
+    reading: Option<Reading>,
 }
 
 /// What the newest picture was asked with. When it is no longer the same, another one is needed.
@@ -65,7 +69,7 @@ impl EnginePicture {
             }
             None => Arc::new(NoMedia),
         };
-        Ok(Self { engine, state, media, arrived, asked: None, shown: None })
+        Ok(Self { engine, state, media, arrived, asked: None, shown: None, newest: None, reading: None })
     }
 
     /// Asks when something has changed, and gives the newest picture there is.
@@ -88,6 +92,22 @@ impl EnginePicture {
             }
         }
         self.shown.map(|(texture, comp)| ShownPicture { texture, comp })
+    }
+
+    /// Fetches the pixels he looks at. It takes a moment: they come with one of the next pictures of the window.
+    pub fn look(&mut self, probe: &mut Probe) {
+        if let Some(reading) = &self.reading {
+            let _ = self.state.device.poll(wgpu::PollType::Poll);
+            match reading.done() {
+                None => return,
+                Some(pixels) => probe.seen = pixels.map(|p| (reading.at, p.rgba.as_chunks::<4>().0.to_vec())),
+            }
+            self.reading = None;
+        }
+        if let (Some(at), Some(picture)) = (probe.wanted.take(), &self.newest) {
+            let gpu = Gpu { device: self.state.device.clone(), queue: self.state.queue.clone(), name: String::new() };
+            self.reading = Some(Reading::start(&gpu, picture, at, SEEN));
+        }
     }
 
     fn take_finished(&mut self) {
@@ -114,5 +134,7 @@ impl EnginePicture {
             None => painter.register_native_texture_with_sampler_options(device, view, sampler),
         };
         self.shown = Some((texture, finished.shot.comp));
+        drop(painter);
+        self.newest = Some(picture);
     }
 }

@@ -115,3 +115,114 @@ fn with_no_layer_picked_the_comp_is_shown() {
     let mut bench = Bench::with(&["layer.new_solid", "edit.deselect"]);
     bench.picture("comp_settings");
 }
+
+const COLOR: [f32; 2] = [1565.0, 237.0];
+
+fn color(bench: &mut Bench) -> [f64; 4] {
+    let Value::Color(color) = value(bench, "solid_color") else { panic!("not a colour") };
+    color
+}
+
+#[test]
+fn a_colour_is_picked_and_all_of_it_is_one_step() {
+    let mut bench = Bench::with(SOLID);
+    bench.press(COLOR[0], COLOR[1]);
+    bench.picture("picker");
+    bench.drag([1300.0, 300.0], [1500.0, 290.0]);
+    bench.drag([1300.0, 444.0], [1448.0, 444.0]);
+    bench.picture("picker_blue");
+    let [r, _, b, _] = color(&mut bench);
+    assert!(b > 0.8 && r < 0.4, "blue: {:?}", color(&mut bench));
+    // Outside keeps it, and the row does not open it again.
+    bench.press(COLOR[0], COLOR[1]);
+    assert_eq!(bench.window().desk.app.shelf.recent.len(), 1);
+    assert!(!bench.window().desk.app.store.is_dragging());
+    bench.key(Modifiers::CTRL, Key::Z);
+    assert_eq!(color(&mut bench), [1.0; 4]);
+}
+
+#[test]
+fn esc_brings_the_old_colour_back() {
+    let mut bench = Bench::with(SOLID);
+    bench.press(COLOR[0], COLOR[1]);
+    bench.press(1450.0, 400.0);
+    assert_ne!(color(&mut bench), [1.0; 4]);
+    bench.key(Modifiers::NONE, Key::Escape);
+    assert_eq!(color(&mut bench), [1.0; 4]);
+    assert!(bench.window().desk.app.shelf.recent.is_empty());
+}
+
+#[test]
+fn a_colour_can_be_written_and_kept() {
+    let mut bench = Bench::with(SOLID);
+    bench.press(COLOR[0], COLOR[1]);
+    bench.press(1350.0, 474.0);
+    bench.write("ff8a3d");
+    bench.key(Modifiers::NONE, Key::Enter);
+    let hex = app_ui_kit::tokens::picked(color(&mut bench));
+    assert_eq!(hex.to_array(), [0xFF, 0x8A, 0x3D, 0xFF]);
+    bench.press(1520.0, 547.0);
+    assert_eq!(bench.window().desk.app.shelf.swatches().len(), 10);
+}
+
+#[test]
+fn the_picker_with_its_numbers() {
+    let mut bench = Bench::with(SOLID);
+    bench.window().desk.app.shelf.advanced = true;
+    bench.press(COLOR[0], COLOR[1]);
+    bench.press(1350.0, 330.0);
+    bench.picture("picker_advanced");
+}
+
+#[test]
+fn a_colour_is_taken_from_the_picture() {
+    let mut bench = Bench::with(SOLID);
+    let below = solid(&mut bench);
+    bench.window().desk.app.set_value(&below, |_| Value::Color([0.2, 0.4, 0.8, 1.0])).unwrap();
+    bench.window().desk.run("layer.new_solid");
+    let top = Address::layer(active(&mut bench), "scale");
+    bench.window().desk.app.set_value(&top, |_| Value::Pair([50.0, 50.0])).unwrap();
+    bench.settle();
+    bench.press(COLOR[0], COLOR[1]);
+    bench.press(230.0, 130.0);
+    // The pixels come from the card when it has time.
+    for _ in 0..40 {
+        if color(&mut bench) != [1.0; 4] {
+            break;
+        }
+        bench.settle();
+    }
+    bench.picture("loupe");
+    let [r, g, b, _] = color(&mut bench);
+    assert!((r - 0.2).abs() < 0.01 && (g - 0.4).abs() < 0.01 && (b - 0.8).abs() < 0.01, "{r} {g} {b}");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert!(!bench.window().desk.app.store.is_dragging());
+}
+
+fn solid(bench: &mut Bench) -> Address {
+    Address::layer(active(bench), "solid_color")
+}
+
+#[test]
+fn a_click_on_the_layers_picture_changes_its_colour() {
+    let mut bench = Bench::with(SOLID);
+    bench.press(1244.0, 93.0);
+    bench.press(1450.0, 200.0);
+    bench.picture("picker_from_the_layer");
+    assert_ne!(color(&mut bench), [1.0; 4]);
+}
+
+#[test]
+fn a_label_can_have_any_colour() {
+    let mut bench = Bench::with(SOLID);
+    bench.window().desk.run("layer.label_colour");
+    bench.settle();
+    bench.picture("own_label_menu");
+    bench.press(842.0, 730.0);
+    bench.picture("own_label");
+    bench.press(1000.0, 650.0);
+    bench.press(600.0, 720.0);
+    let layer = active(&mut bench);
+    let label = bench.window().desk.app.store.project().layer(layer).and_then(|l| l.color.clone());
+    assert!(label.is_some_and(|l| l.starts_with('#')));
+}

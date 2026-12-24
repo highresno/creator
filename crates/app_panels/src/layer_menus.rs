@@ -1,8 +1,9 @@
 //! Lists that are asked for from several places: the parent and the label colour of the picked layers.
 
 use app_project::Thing;
-use app_ui_kit::menu::{self, Pointed, Row};
-use app_ui_kit::{Context, Desk, Id, Pos2, tokens};
+use app_ui_kit::menu::{self, Label, Pointed, Row};
+use app_ui_kit::picker::{self, Answer, Asked};
+use app_ui_kit::{Context, Desk, Id, Pos2, Rect, Vec2, tokens};
 
 fn parents() -> Id {
     Id::unique("parents")
@@ -54,9 +55,45 @@ pub fn show(ctx: &Context, desk: &mut Desk) {
     menu::show(ctx, labels(), |m| {
         let project = desk.app.store.project();
         let now = desk.app.session.active.and_then(|l| project.layer(l)?.color.clone());
-        if let Some(color) = m.labels(now.as_deref()) {
-            let done = desk.app.set_label(color);
-            desk.check(done);
-        }
+        let done = match m.labels(now.as_deref()) {
+            None => return,
+            Some(Label::None) => desk.app.set_label(None),
+            Some(Label::Of(code)) => desk.app.set_label(Some(code)),
+            Some(Label::Own) => {
+                own_label(ctx, now.as_deref());
+                return;
+            }
+        };
+        desk.check(done);
     });
+    follow_own_label(ctx, desk);
+}
+
+fn own() -> Id {
+    Id::unique("own_label")
+}
+
+/// Any colour as a label: from the ONE colour picker.
+fn own_label(ctx: &Context, now: Option<&str>) {
+    let start = now.and_then(tokens::label).unwrap_or(tokens::ACCENT);
+    let [r, g, b, _] = start.to_array().map(|n| f64::from(n) / 255.0);
+    let anchor = Rect::from_min_size(by_the_pointer(ctx), Vec2::ZERO);
+    let title = app_labels::text("step.label");
+    picker::open(ctx, &Asked { id: own(), title, anchor, color: [r, g, b, 1.0], alpha: false, bright: false });
+}
+
+fn follow_own_label(ctx: &Context, desk: &mut Desk) {
+    while let Some(answer) = picker::answer(ctx, own()) {
+        match answer {
+            Answer::Going(color) => ctx.data_mut(|d| {
+                d.insert_temp(own(), color);
+            }),
+            Answer::Dropped => ctx.data_mut(|d| d.remove::<[f64; 4]>(own())),
+            Answer::Kept => {
+                let Some(color) = ctx.data_mut(|d| d.remove_temp::<[f64; 4]>(own())) else { continue };
+                let done = desk.app.set_label(Some(&picker::written(color)));
+                desk.check(done);
+            }
+        }
+    }
 }

@@ -7,7 +7,9 @@ use app_ui_kit::buttons::{Button, Look, text_tile};
 use app_ui_kit::paint::{checker, frame, standing_line, text};
 use app_ui_kit::pointer::{Moved, moved};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Color32, Desk, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Vec2, keys, pos2, vec2};
+use app_ui_kit::{
+    Align2, Color32, Desk, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Vec2, keys, picker, pos2, vec2,
+};
 use std::sync::Arc;
 
 /// Room on each side of the comp when it is fitted, as a part of the panel.
@@ -75,7 +77,9 @@ impl Viewer {
         }
         frame(ui.painter(), sheet.expand(tokens::HAIRLINE), tokens::SQUARE, tokens::BORDER_CONTROL);
         self.outlines(ui, desk, body);
-        self.pick(ui, desk, body, &response);
+        if !picker::sample(ui, desk, sheet) {
+            self.pick(ui, desk, body, &response);
+        }
         self.tiles(ui, body, &comp);
     }
 

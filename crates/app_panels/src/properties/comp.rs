@@ -50,7 +50,8 @@ fn size(ui: &mut Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
     for (axis, rect) in [left, right].into_iter().enumerate() {
         let shown = comp.size.get(axis).copied().map_or(0.0, f64::from);
         let ground = |hover: bool, plain: Color32| if hover { tokens::SURFACE_OVERLAY } else { plain };
-        let (_, change) = NumberBox { shown, spec: &spec, unit: "" }.show(ui, id.with(axis), rect, ground);
+        let (_, change) =
+            NumberBox { shown, spec: &spec, unit: "", slider: false }.show(ui, id.with(axis), rect, ground);
         let done = match change {
             Change::Nothing | Change::Code(_) => Ok(()),
             Change::Dragged(by) => desk.app.drag_comp_size(comp.id, axis, by),

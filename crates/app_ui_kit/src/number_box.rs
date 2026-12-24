@@ -1,11 +1,11 @@
 //! A number to drag sideways or click and type in, wherever it comes from. Shift is finer, Ctrl goes in steps, Esc or
-//! the right button takes it back. A slider shows where it is between its ends.
+//! the right button takes it back.
 
 use crate::paint::{text, width};
 use crate::text_input::{self, Typing};
 use crate::tokens::{self, Type};
 use crate::{keys, numbers};
-use app_project::schema::{Control, ParamSpec};
+use app_project::schema::ParamSpec;
 use egui::{Align, Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
 
 /// What he does with it now.
@@ -28,6 +28,8 @@ pub struct NumberBox<'a> {
     /// Its range, how it is dragged and how it is written.
     pub spec: &'a ParamSpec,
     pub unit: &'a str,
+    /// Shows where it is between its ends.
+    pub slider: bool,
 }
 
 impl NumberBox<'_> {
@@ -48,7 +50,7 @@ impl NumberBox<'_> {
             ui.ctx().data_mut(|d| d.insert_temp(id, numbers::shown(self.shown, self.spec.decimals)));
         }
         let change = self.scrub(ui, &response);
-        let slider = self.spec.control() == Control::Slider;
+        let slider = self.slider;
         let plain = if slider { Color32::TRANSPARENT } else { tokens::SURFACE_RAISED };
         ui.painter().rect_filled(rect, tokens::RADIUS, fill(response.hovered(), plain));
         if slider {

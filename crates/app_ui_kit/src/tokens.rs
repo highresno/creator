@@ -1,6 +1,7 @@
 //! THE ONLY PLACE with raw colours, sizes, corners and fonts, named for what they are FOR. The values are the
 //! prototype's (`shared/tokens.css` there). Change one here and it changes everywhere. Dark only, no shadows.
 
+use app_color::Picked;
 use egui::{Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, Style};
 use std::sync::Arc;
 
@@ -134,6 +135,24 @@ pub const CODE_BOX: f32 = 320.0;
 /// The line he pulls from one thing to another.
 pub const WHIP: f32 = 2.0;
 pub const LABEL_SWATCH: f32 = 10.0;
+/// The colours of a folder in a menu.
+pub const STRIP: [f32; 2] = [40.0, 10.0];
+/// The colour picker, and the same with its numbers.
+pub const PICKER: [f32; 2] = [272.0, 304.0];
+/// Until it has been open once.
+pub const PICKER_HEIGHT: f32 = 414.0;
+pub const PICKER_FIELD: f32 = 160.0;
+pub const PICKER_COMPARE: f32 = 20.0;
+pub const TRACK_HEIGHT: f32 = 12.0;
+/// A round handle on a colour: how large, and its white ring.
+pub const HANDLE: [f32; 2] = [14.0, 2.0];
+/// The round glass he picks a colour from the picture with, and its ring.
+pub const LOUPE: f32 = 110.0;
+pub const LOUPE_RING: f32 = 6.0;
+/// In a grid. They get larger, never smaller, until a row is full.
+pub const SWATCH_LEAST: f32 = 18.0;
+pub const SWATCH_GAP: f32 = 5.0;
+pub const SWATCH_DOT: f32 = 5.0;
 /// So long the pointer may cross other rows on its way into a submenu, in seconds.
 pub const SUBMENU_WAITS: f64 = 0.22;
 /// The field a name is changed in.
@@ -157,6 +176,10 @@ pub const TICK: f32 = 64.0;
 // ---------- corners ----------
 pub const RADIUS: CornerRadius = CornerRadius::same(3);
 pub const RADIUS_SMALL: CornerRadius = CornerRadius::same(2);
+/// What floats: the colour picker.
+/// The round ends of a line as high as [`TRACK_HEIGHT`].
+pub const RADIUS_TRACK: CornerRadius = CornerRadius::same(6);
+pub const RADIUS_FLOATING: CornerRadius = CornerRadius::same(6);
 pub const SQUARE: CornerRadius = CornerRadius::ZERO;
 /// Fields that stand in a row share their inner edges.
 pub const LEFT_END: CornerRadius = CornerRadius { nw: 3, ne: 0, sw: 3, se: 0 };
@@ -308,17 +331,20 @@ fn style(style: &mut Style) {
     look.window_corner_radius = RADIUS;
 }
 
-/// A colour from the project, as the screen shows it.
+/// A colour from the project, as the screen shows it. One that is brighter than white keeps its hue.
 pub fn picked(color: [f64; 4]) -> Color32 {
-    let [r, g, b, a] = color.map(|n| (n.clamp(0.0, 1.0) * 255.0).round() as u8);
-    Color32::from_rgba_unmultiplied(r, g, b, a)
+    let picked = Picked::of(color, None);
+    let [r, g, b, _] = screen(picked.screen()).to_array();
+    Color32::from_rgba_unmultiplied(r, g, b, (picked.alpha.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
-/// `#RRGGBB`, with two more letters when something shows through.
-pub fn hex(color: [f64; 4]) -> String {
-    let [r, g, b, a] = color.map(|n| (n.clamp(0.0, 1.0) * 255.0).round() as u8);
-    if a == u8::MAX { format!("#{r:02X}{g:02X}{b:02X}") } else { format!("#{r:02X}{g:02X}{b:02X}{a:02X}") }
+/// A colour the screen can show: red, green and blue from 0 to 1.
+pub fn screen([r, g, b]: [f64; 3]) -> Color32 {
+    let [r, g, b] = [r, g, b].map(|n| (n.clamp(0.0, 1.0) * 255.0).round() as u8);
+    Color32::from_rgb(r, g, b)
 }
 
 /// A picture is shown with its own colours.
 pub const AS_IT_IS: Color32 = Color32::WHITE;
+/// The dark end of what is mixed with light.
+pub const NO_LIGHT: Color32 = Color32::BLACK;

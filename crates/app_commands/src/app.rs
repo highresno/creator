@@ -5,6 +5,7 @@ use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::media::MediaSession;
 use crate::preferences::{Preferences, SettingsPage};
+use crate::shelf::Shelf;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, Store, Thing,
     Value,
@@ -125,6 +126,8 @@ pub struct App {
     pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
     /// The one set of fonts, for the picture, the panels and the commands.
     pub fonts: Arc<Fonts>,
+    /// The colours he keeps. Not in the project, so undo does not touch it.
+    pub shelf: Shelf,
     /// The one way to the files on his disks.
     pub files: AppFiles,
 }

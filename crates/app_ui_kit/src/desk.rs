@@ -1,3 +1,4 @@
+use crate::picker::Probe;
 use app_commands::{App, Notice, Pointed, Reason, Refused, Registry};
 use app_project::EditError;
 
@@ -11,6 +12,8 @@ pub struct Desk {
     pub pointed_before: Pointed,
     /// He pulls a line to something (`whip`).
     pub pulling: bool,
+    /// The pixels under the pointer, while a colour is picked from the picture.
+    pub probe: Probe,
 }
 
 impl Desk {

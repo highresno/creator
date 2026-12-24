@@ -3,18 +3,20 @@
 
 mod choice;
 pub mod code;
+mod color;
 mod in_words;
 mod number;
 mod value_menu;
 
 use crate::buttons::switch;
 use crate::paint::frame;
-use crate::{Desk, keys, menu, tokens};
+use crate::{Desk, keys, menu, picker, tokens};
 use app_commands::Part;
 use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Value};
 use choice::choice;
-use egui::{Color32, Id, Rect, Response, Sense, Ui, pos2, vec2};
+pub use color::pick;
+use egui::{Color32, Id, Rect, Response, Ui, pos2};
 use number::{link_button, number};
 
 /// What a field is about.
@@ -23,19 +25,21 @@ pub struct Field<'a> {
     pub spec: &'a ParamSpec,
     /// Two panels may show the same value: each has its own.
     pub id: Id,
+    /// In a low row, as in the timeline: a number is always a box there, a curve is a small picture that opens.
+    pub small: bool,
 }
 
 /// Draws the control the value has, to the right in `rect`.
 pub fn control(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Columns) {
     let Some(value) = now(desk, field.at) else { return };
     match field.spec.control() {
-        Control::Slider => number(ui, desk, field, Part::Whole, rect),
+        Control::Slider if !field.small => number(ui, desk, field, Part::Whole, rect),
         Control::NumberField if field.spec.unit == Unit::Degrees => {
             let [left, _, right] = columns.pair(rect);
             number(ui, desk, field, Part::Turns, left);
             number(ui, desk, field, Part::Degrees, right);
         }
-        Control::NumberField => number(ui, desk, field, Part::Whole, columns.single(rect)),
+        Control::Slider | Control::NumberField => number(ui, desk, field, Part::Whole, columns.single(rect)),
         Control::NumberPair => {
             let [left, link, right] = columns.pair(rect);
             number(ui, desk, field, Part::X, left);
@@ -52,7 +56,7 @@ pub fn control(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, colu
             }
         }
         Control::Dropdown => choice(ui, desk, field, rect, &value),
-        Control::Color => color(ui, desk, field, rect, &value),
+        Control::Color => color::color(ui, desk, field, rect, &value),
         Control::Text
         | Control::Picker(_)
         | Control::Path
@@ -73,6 +77,8 @@ pub fn tall(_ui: &Ui, _desk: &Desk, _at: &Address, _spec: &ParamSpec, _wide: f32
 /// After all panels: what floats over them because of a value.
 pub fn floating(ui: &Ui, desk: &mut Desk) {
     code::floating(ui, desk);
+    picker::show(ui, desk);
+    color::follow(ui.ctx(), desk);
 }
 
 /// How the boxes of a block of rows stand under each other: two boxes with a link between them, and a single one under
@@ -144,16 +150,4 @@ fn fill(desk: &Desk, field: &Field<'_>, hover: bool, plain: Color32) -> Color32 
         return tinted(tokens::KEY, tokens::KEY_FILL);
     }
     if hover { tokens::SURFACE_OVERLAY } else { plain }
-}
-
-fn color(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) {
-    let Value::Color(color) = value else { return };
-    let [w, h] = tokens::SWATCH;
-    let swatch = Rect::from_min_size(pos2(rect.right() - w, rect.center().y - h / 2.0), vec2(w, h));
-    let response = ui.interact(swatch, field.id, Sense::click());
-    touched(ui, desk, field, &response, None);
-    crate::paint::checker(ui.painter(), swatch);
-    ui.painter().rect_filled(swatch, tokens::RADIUS, tokens::picked(*color));
-    let edge = if response.hovered() { tokens::TEXT_MUTED } else { tokens::BORDER_CONTROL };
-    frame(ui.painter(), swatch, tokens::RADIUS, edge);
 }

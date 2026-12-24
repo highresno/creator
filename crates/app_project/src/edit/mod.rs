@@ -174,11 +174,7 @@ impl<'a> Edit<'a> {
                 return Ok(());
             }
         };
-        let first = slot.first().clone();
-        *slot = match typed {
-            Some(text) => Name::Renamed { text: text.to_owned(), first: Box::new(first) },
-            None => first,
-        };
+        *slot = slot.renamed(typed.unwrap_or_default());
         Ok(())
     }
 

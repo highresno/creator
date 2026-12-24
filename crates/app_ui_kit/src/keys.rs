@@ -2,7 +2,7 @@
 //! that list has for the panel under the pointer. Nothing else in the app looks at the keyboard.
 
 use crate::text_input::CodeKeys;
-use crate::{Desk, menu};
+use crate::{Desk, menu, picker};
 use app_commands::keys::{Panel, command_for};
 use egui::{Context, Event, Id, Key, Modifiers, Pos2, Response};
 
@@ -10,11 +10,11 @@ use egui::{Context, Event, Id, Key, Modifiers, Pos2, Response};
 pub const RESET: &str = "Backspace";
 pub const KEY_HERE: &str = "I";
 
-/// Runs what the keys that went down now stand for. Not while he types or has a menu open; Enter and Esc end those, so
+/// Runs what the keys that went down now stand for. Not while he types or has a menu or the colour picker open; Enter and Esc end those, so
 /// they do nothing else in the same moment.
 pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
     count_held(ctx, desk);
-    let taken = ctx.text_edit_focused() || menu::any_open(ctx);
+    let taken = ctx.text_edit_focused() || menu::any_open(ctx) || picker::is_open(ctx);
     let was_taken =
         ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(Id::unique("keys_taken")), taken));
     if taken || was_taken {
@@ -178,6 +178,11 @@ pub(crate) fn code_keys(ctx: &Context, has_words: bool) -> CodeKeys {
         let up = i.consume_key(Modifiers::NONE, Key::ArrowUp);
         CodeKeys { done, dropped, take, step: i32::from(down) - i32::from(up) }
     })
+}
+
+/// Enter: he is content with it.
+pub(crate) fn entered(ctx: &Context) -> bool {
+    ctx.input(|i| i.key_pressed(Key::Enter))
 }
 
 /// Esc, and only that: typing is dropped.

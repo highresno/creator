@@ -92,8 +92,13 @@ pub fn diamond(painter: &Painter, center: Pos2, size: f32, fill: Color32, edge: 
 /// Where something will land, or was: the ONE look for that, everywhere.
 pub fn ghost(painter: &Painter, rect: Rect) {
     painter.rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::ACCENT, tokens::TINT));
+    dashed(painter, rect, tokens::ACCENT);
+}
+
+/// A dashed frame: something can be there.
+pub fn dashed(painter: &Painter, rect: Rect, color: Color32) {
     let line = rect.shrink(tokens::HAIRLINE / 2.0);
     let corners = [line.left_top(), line.right_top(), line.right_bottom(), line.left_bottom(), line.left_top()];
     let [dash, gap] = tokens::DASH;
-    painter.extend(egui::Shape::dashed_line(&corners, hairline(tokens::ACCENT), dash, gap));
+    painter.extend(egui::Shape::dashed_line(&corners, hairline(color), dash, gap));
 }

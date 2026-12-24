@@ -88,7 +88,7 @@ command.layer.copy	5	open
 command.layer.cut	5	open	
 command.layer.delete	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.duplicate	5	open	
-command.layer.label_colour	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.layer.label_colour	5	not_verified	video_app/tests/window/properties.rs::a_label_can_have_any_colour
 command.layer.new_empty	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.new_solid	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.nudge_left	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -492,3 +492,6 @@ command.part.reset	8	partial	app_commands/tests/every_command.rs::all_picked_lay
 command.properties.toggle_list	4	not_verified	video_app/tests/window/properties.rs::with_no_layer_picked_the_comp_is_shown
 rule.export_colors	5	not_verified	app_render/tests/pictures/views.rs::a_film_gets_exactly_what_the_viewer_shows
 rule.color_views	5	partial	app_render/tests/pictures/views.rs::a_view_changes_what_is_seen_and_not_the_light
+rule.color_picker	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_picked_and_all_of_it_is_one_step
+rule.color_from_picture	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_taken_from_the_picture
+rule.color_swatches	4	not_verified	video_app/tests/window/properties.rs::a_colour_can_be_written_and_kept

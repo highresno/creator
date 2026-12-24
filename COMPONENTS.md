@@ -81,6 +81,9 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Any gaussian blur, as part of something else | `Blur` | `crates/app_render/src/effects/gaussian_blur.rs` |
 | Display values, noise and edges in a shader | `seen`, `lit`, `random3`, `read_edge` | `crates/app_render/src/shaders/effect_parts.wgsl` |
 | The height of a curve and the colour of a ramp at a place | `CurveLine::at`, `Gradient::color_at` | `crates/app_project/src/content/tones.rs` |
+| A colour as he picks it: its numbers, how it is written, light above white | `Picked`, `Written`, `hex` | `crates/app_color/src/picked.rs` |
+| The colours he used last and those he keeps | `App::shelf` | `crates/app_commands/src/shelf.rs` |
+| Reading a few pixels back from the card without waiting | `Reading` | `crates/app_render/src/glance.rs` |
 | Changing a value on all picked layers, its keys, its reset | `App::drag_value`, `set_value`, `toggle_key`, `reset_value` | `crates/app_commands/src/values.rs` |
 | Picking layers with a click | `App::pick_one` | `crates/app_commands/src/app.rs` |
 | What the pointer is on (a value, a name, a layer), for commands | `App::session.pointed`; panels say it while they draw | `crates/app_commands/src/app.rs` |
@@ -107,6 +110,10 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Only some of the values of a thing | `rows::some` | `rows.rs` |
 | The field of a value, chosen from its `ParamSpec` | `fields::control` | `fields.rs` |
 | A number that is not a value in the project (size of a comp, start and end) | `NumberBox` | `number_box.rs` |
+| Picking a colour, anywhere; its answer comes back frame by frame | `picker::open`, `picker::answer` | `picker.rs` |
+| A colour to look at or choose | `swatch` | `swatch.rs` |
+| Taking a colour from a picture in a panel | `picker::sample` | `picker/loupe.rs` |
+| The colour picker for a colour in the project, from any place | `fields::pick` | `fields/color.rs` |
 | The code editor of a value, and its line under a row | `fields::code::open`, `line` | `fields/code.rs` |
 | The menu of a value | comes with `fields::control` | `fields/value_menu.rs` |
 | How a number is shown, typed and dragged | `shown`, `typed`, `dragged`, `rounded` | `numbers.rs` |

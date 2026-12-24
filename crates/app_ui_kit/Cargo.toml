@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+app_color.workspace = true
 app_commands.workspace = true
 app_expr.workspace = true
 app_labels.workspace = true

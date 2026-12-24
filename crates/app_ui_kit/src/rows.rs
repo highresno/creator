@@ -39,7 +39,7 @@ pub fn some(ui: &mut Ui, desk: &mut Desk, owner: Thing, place: Rect, wanted: imp
         if ui.is_rect_visible(whole) {
             if tall.is_some() {
                 let id = ui.scope_id().with(("value", &at));
-                control(ui, desk, &Field { at: &at, spec, id }, row, columns);
+                control(ui, desk, &Field { at: &at, spec, id, small: false }, row, columns);
             } else {
                 value_row(ui, desk, (&at, spec), row, (names, columns));
             }
@@ -107,7 +107,7 @@ fn value_row(
         desk.app.session.pointed.component = None;
     }
     let id = ui.scope_id().with(("value", at));
-    control(ui, desk, &Field { at, spec, id }, field, columns);
+    control(ui, desk, &Field { at, spec, id, small: false }, field, columns);
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT_MUTED);
 }
 

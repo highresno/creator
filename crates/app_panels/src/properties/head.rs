@@ -2,16 +2,35 @@
 
 use crate::layer_menus;
 use crate::thumb::thumb;
-use app_project::{Layer, LayerKind, Thing};
+use app_project::{Address, Family, Layer, LayerKind, Thing};
 use app_ui_kit::buttons::small_dropdown;
-use app_ui_kit::keys;
 use app_ui_kit::menu::{self, Menu, Row};
 use app_ui_kit::paint::{bottom_line, text};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::whip::whip;
 use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, pos2, rename, vec2};
+use app_ui_kit::{fields, keys};
 
 const LINE: f32 = 18.0;
+
+/// A click on the picture of a plain or a drawn layer changes its colour, on all that are picked.
+fn color_of_layer(ui: &Ui, desk: &mut Desk, layer: &Layer, small: Rect) {
+    let at = match layer.kind {
+        LayerKind::Solid => Address::layer(layer.id, "solid_color"),
+        LayerKind::Vector => {
+            let Some(shape) = layer.items.of(Family::Shape).iter().find(|s| s.params.get("fill_color").is_some())
+            else {
+                return;
+            };
+            Address::new(Thing::Item(shape.id), "fill_color")
+        }
+        _ => return,
+    };
+    let id = ui.scope_id().with(("layer_color", layer.id));
+    if ui.interact(small, id, Sense::click()).clicked() {
+        fields::pick(ui.ctx(), desk, &at, id, small);
+    }
+}
 
 pub fn show(ui: &mut Ui, desk: &mut Desk, layer: &Layer, head: Rect) {
     bottom_line(ui.painter(), head, tokens::BORDER);
@@ -21,6 +40,7 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, layer: &Layer, head: Rect) {
         Rect::from_min_size(head.min + vec2(tokens::SPACE_3, tokens::SPACE_2), vec2(tokens::TILE, tokens::TILE));
     ui.painter().rect_filled(small, tokens::RADIUS, tokens::SURFACE_RAISED);
     thumb(ui.painter(), desk, layer, small, true);
+    color_of_layer(ui, desk, layer, small);
     let words = Rect::from_min_max(pos2(small.right() + tokens::SPACE_3, small.top()), head.max - vec2(12.0, 0.0));
     let name = words.with_max_y(words.top() + LINE);
     rename::name(ui, desk, Thing::Layer(layer.id), name, Type::MenuStrong, tokens::TEXT);

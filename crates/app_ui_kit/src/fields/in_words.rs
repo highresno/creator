@@ -13,7 +13,7 @@ pub fn in_words(project: &Project, spec: Option<&ParamSpec>, value: &Value) -> S
             let numbers: Vec<_> = value.numbers().iter().map(|n| numbers::shown(*n, decimals)).collect();
             numbers.join(", ")
         }
-        Value::Color(color) => crate::tokens::hex(*color),
+        Value::Color(color) => app_color::hex(app_color::Picked::of(*color, None)),
         Value::Choice(code) => {
             let named = spec.and_then(|s| choices(s).into_iter().find(|(c, _)| **c == **code));
             named.map_or_else(|| code.to_string(), |(_, name)| name)

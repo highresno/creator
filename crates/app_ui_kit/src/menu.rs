@@ -4,7 +4,9 @@ use crate::paint::{self, hairline, text, text_in, width};
 use crate::text_input;
 use crate::tokens::{self, Type};
 use crate::{Desk, icons, keys};
-use egui::{Align2, Area, Color32, Context, Frame, Id, Margin, Order, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
+use egui::{
+    Align2, Area, Color32, Context, Frame, Id, LayerId, Margin, Order, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 struct Open {
@@ -123,6 +125,8 @@ fn level(ctx: &Context, id: Id, at: Pos2, inside: impl FnOnce(&mut Ui)) -> Rect 
         .stroke(hairline(tokens::MENU_BORDER))
         .inner_margin(Margin::same(tokens::SPACE_1 as i8));
     let room = ctx.content_rect().shrink(tokens::SPACE_2);
+    // Over the thing it was opened from, also when that was touched last.
+    ctx.move_to_top(LayerId::new(Order::Foreground, id));
     let area = Area::new(id).order(Order::Foreground).fixed_pos(at).constrain_to(room);
     area.show(ctx, |ui| frame.show(ui, inside)).response.rect
 }
@@ -155,6 +159,8 @@ pub struct Row<'a> {
     pub icon: Option<&'a str>,
     /// A small square of this colour before the words.
     pub swatch: Option<Color32>,
+    /// These colours beside each other before the words.
+    pub strip: &'a [Color32],
     /// A line of small words under it: which value, from where.
     pub caption: &'a str,
     /// The key that does the same.
@@ -176,6 +182,15 @@ pub enum Pointed {
     No,
     Over,
     Chosen,
+}
+
+/// What he chose among the label colours.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Label {
+    None,
+    Of(&'static str),
+    /// Any colour: the picker is to open.
+    Own,
 }
 
 /// The submenu that is open in a menu, and since when the pointer has been on another row.
@@ -209,6 +224,7 @@ impl<'a> Menu<'a> {
         let painter = self.ui.painter().clone();
         let before = if row.icon.is_some() { tokens::ICON + tokens::SPACE_2 } else { 0.0 };
         let before = before + if row.swatch.is_some() { tokens::LABEL_SWATCH + tokens::SPACE_2 } else { 0.0 };
+        let before = before + if row.strip.is_empty() { 0.0 } else { tokens::STRIP[0] + tokens::SPACE_2 };
         let after = row.key.map_or(0.0, |k| width(&painter, k, Type::NumberSmall) + tokens::SPACE_4);
         let after = after + if more { tokens::ICON + tokens::SPACE_2 } else { 0.0 };
         let look = if row.code { Type::Number } else { Type::Menu };
@@ -248,6 +264,16 @@ impl<'a> Menu<'a> {
             let square = Rect::from_center_size(pos2(left + size.x / 2.0, inside.center().y), size);
             painter.rect_filled(square, tokens::RADIUS_SMALL, shade(swatch));
             left += size.x + tokens::SPACE_2;
+        }
+        if !row.strip.is_empty() {
+            let [w, h] = tokens::STRIP;
+            let strip = Rect::from_center_size(pos2(left + w / 2.0, inside.center().y), vec2(w, h));
+            let part = w / row.strip.len() as f32;
+            for (i, color) in row.strip.iter().enumerate() {
+                let one = Rect::from_min_size(strip.min + vec2(part * i as f32, 0.0), vec2(part, h));
+                painter.rect_filled(one, tokens::SQUARE, *color);
+            }
+            left += w + tokens::SPACE_2;
         }
         let align = if row.to_the_right { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
         let words = Rect::from_min_max(pos2(left, inside.top()), pos2(inside.right() - after, inside.bottom()));
@@ -354,6 +380,16 @@ impl<'a> Menu<'a> {
         }
     }
 
+    /// A row for something small that is no command. `label` = where its words are.
+    pub fn pressed(&mut self, label: &str, icon: &str, danger: bool) -> bool {
+        let words = app_labels::text(label);
+        self.row(&Row { words, icon: Some(icon), danger, ..Row::default() }) == Pointed::Chosen
+    }
+
+    pub fn copy_text(&self, text: String) {
+        self.ui.ctx().copy_text(text);
+    }
+
     pub fn line(&mut self) {
         let size = vec2(self.width, 2.0 * tokens::SPACE_1 + tokens::HAIRLINE);
         let (rect, _) = self.ui.allocate_exact_size(size, Sense::hover());
@@ -368,10 +404,10 @@ impl<'a> Menu<'a> {
         text_in(self.ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Small, tokens::TEXT_MUTED);
     }
 
-    /// The label colours, for a clip, a track, a marker, a node. `Some(None)` = he chose no colour.
-    pub fn labels(&mut self, current: Option<&str>) -> Option<Option<&'static str>> {
+    /// The label colours, for a clip, a track, a marker, a node.
+    pub fn labels(&mut self, current: Option<&str>) -> Option<Label> {
         let none = Row { words: app_labels::text("label.none"), current: current.is_none(), ..Row::default() };
-        let mut chosen = (self.row(&none) == Pointed::Chosen).then_some(None);
+        let mut chosen = (self.row(&none) == Pointed::Chosen).then_some(Label::None);
         for (code, color) in tokens::LABELS {
             let key = format!("label.{code}");
             let row = Row {
@@ -381,8 +417,15 @@ impl<'a> Menu<'a> {
                 ..Row::default()
             };
             if self.row(&row) == Pointed::Chosen {
-                chosen = Some(Some(code));
+                chosen = Some(Label::Of(code));
             }
+        }
+        let own = current.filter(|c| c.starts_with('#'));
+        let words = app_labels::text("label.own");
+        let row = Row { words, swatch: own.and_then(tokens::label), current: own.is_some(), ..Row::default() };
+        self.line();
+        if self.row(&row) == Pointed::Chosen {
+            chosen = Some(Label::Own);
         }
         chosen
     }

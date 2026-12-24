@@ -2,7 +2,7 @@
 
 use crate::docking::Layouts;
 use crate::shell::Shell;
-use app_commands::Preferences;
+use app_commands::{Preferences, Shelf};
 use app_project::CompId;
 use app_ui_kit::Desk;
 
@@ -15,6 +15,8 @@ pub struct Kept {
     pub preferences: Preferences,
     /// Where the settings window stood.
     pub settings_at: Option<[f32; 2]>,
+    /// The colours he keeps.
+    pub shelf: Shelf,
 }
 
 impl Kept {
@@ -22,7 +24,7 @@ impl Kept {
     #[must_use]
     pub fn sound(self) -> Self {
         let settings_at = self.settings_at.filter(|at| at.iter().all(|n| n.is_finite()));
-        Self { layouts: self.layouts.sound(), settings_at, ..self }
+        Self { layouts: self.layouts.sound(), settings_at, shelf: self.shelf.sound(), ..self }
     }
 }
 
@@ -34,6 +36,7 @@ impl Shell {
             comp: desk.app.session.comp,
             preferences: desk.app.preferences.clone(),
             settings_at: self.settings.dialog.at.map(Into::into),
+            shelf: desk.app.shelf.clone(),
         }
     }
 
@@ -41,6 +44,7 @@ impl Shell {
         self.docking.layouts = kept.layouts;
         self.settings.dialog.at = kept.settings_at.map(Into::into);
         desk.app.preferences = kept.preferences;
+        desk.app.shelf = kept.shelf;
         desk.app.set_open_comps(kept.open_comps);
         let project = desk.app.store.project();
         let there = kept.comp.filter(|c| project.comp(*c).is_some());
