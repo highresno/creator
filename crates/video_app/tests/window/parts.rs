@@ -8,7 +8,7 @@ const BLUR: &str = "effect.gaussian_blur";
 /// The first effect in the list, and the names of two rows of Transform.
 const EFFECT: [f32; 2] = [1300.0, 199.0];
 const OPACITY: [f32; 2] = [1420.0, 205.0];
-const ROTATION: [f32; 2] = [1420.0, 364.0];
+const ROTATION: [f32; 2] = [1420.0, 396.0];
 
 fn kinds(bench: &mut Bench, layer: LayerId) -> Vec<String> {
     let app = &bench.window().desk.app;

@@ -12,6 +12,11 @@ pub enum Shown {
     Used(&'static str),
     /// A picker points at something.
     Points(&'static str),
+    /// A picker points at nothing.
+    PointsNowhere(&'static str),
+    /// A switch is on, and the layer has something to spread in depth: it is empty, or layers in space hang on it.
+    /// `Project::rows` looks for them.
+    Spreads(&'static str),
     /// It points at a film. `Project::rows` looks at the file.
     Film(&'static str),
     /// It has a value for an axis of the font.
@@ -27,11 +32,12 @@ impl Shown {
             Self::Is(key, wanted) => {
                 matches!(values.get(key).map(|p| &p.base), Some(Value::Choice(c)) if wanted.contains(&&**c))
             }
-            Self::Used(key) => values.get(key).is_some_and(|p| {
+            Self::Used(key) | Self::Spreads(key) => values.get(key).is_some_and(|p| {
                 let on = |v: &Value| matches!(v, Value::Bool(true)) || v.numbers().iter().any(|n| *n != 0.0);
                 on(&p.base) || p.keys.iter().any(|k| on(&k.value)) || !p.drivers.is_empty() || p.expression.is_some()
             }),
             Self::Points(key) => matches!(values.get(key).map(|p| &p.base), Some(Value::Ref(Some(_)))),
+            Self::PointsNowhere(key) => !Self::Points(key).holds(values),
             Self::Film(key) => matches!(values.get(key).map(|p| &p.base), Some(Value::Ref(Some(_)))),
             Self::HasAxes => values.iter().any(|(k, _)| k.as_str().starts_with(AXIS)),
             Self::All(all) => all.iter().all(|s| s.holds(values)),
@@ -45,7 +51,9 @@ impl Shown {
         match self {
             Self::Always | Self::HasAxes => Vec::new(),
             Self::Is(key, wanted) => vec![(key, wanted)],
-            Self::Used(key) | Self::Points(key) | Self::Film(key) => vec![(key, &[])],
+            Self::Used(key) | Self::Points(key) | Self::PointsNowhere(key) | Self::Spreads(key) | Self::Film(key) => {
+                vec![(key, &[])]
+            }
             Self::All(list) | Self::Any(list) => list.iter().flat_map(Self::asks).collect(),
         }
     }

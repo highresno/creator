@@ -60,7 +60,8 @@ pub(crate) fn add_new_layer(
         }
     };
     let home = e.project().comp(comp).cloned().ok_or(EditError::Missing("the comp"))?;
-    let below = place.below.and_then(|b| home.layer(b)).map(|l| l.track);
+    // A camera goes on top: the topmost one is the one that films.
+    let below = place.below.filter(|_| *kind != LayerKind::Camera).and_then(|b| home.layer(b)).map(|l| l.track);
     let track = match home.tracks.first() {
         Some(first) if home.layers().next().is_none() && !first.locked => first.id,
         _ => e.add_track(comp, below)?,

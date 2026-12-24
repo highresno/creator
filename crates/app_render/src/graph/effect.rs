@@ -75,7 +75,7 @@ impl Walk<'_, '_> {
             let whole = if param.key == "amount" { None } else { map(None) };
             // How much of it there is comes last, by itself.
             let value = if param.key == "amount" && map_on(None).is_some() || whole.is_some() {
-                param.default_value(Sizes { comp: [0.0; 2], layer: [0.0; 2] })
+                param.default_value(Sizes::none())
             } else {
                 self.numbers.value(spot, &param.key, self)?
             };

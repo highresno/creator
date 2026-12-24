@@ -291,7 +291,7 @@ pub fn set_modifier(
 /// The first time, the copies start beside each other instead of on top.
 fn spread_copies(edit: &mut Edit<'_>, shape: ItemId, frame: Frame) -> Result<(), EditError> {
     let param = at(shape, "repeat_position");
-    let default = edit.project().spec(&param).map(|s| s.default_value(Sizes { comp: [0.0; 2], layer: [0.0; 2] }));
+    let default = edit.project().spec(&param).map(|s| s.default_value(Sizes::none()));
     if edit.project().prop(&param).is_none_or(|p| p.is_animated() || Some(&p.base) != default.as_ref()) {
         return Ok(());
     }

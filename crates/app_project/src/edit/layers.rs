@@ -67,8 +67,11 @@ impl Edit<'_> {
     /// Ties a layer to another one, or frees it. It stays where it is at `frame`, and so do its keys to each other.
     pub fn set_parent(&mut self, id: LayerId, parent: Option<LayerId>, frame: Frame) -> Result<(), EditError> {
         let comp = self.home_comp(Thing::Layer(id))?;
+        if self.project.layer(id).is_some_and(|l| l.is_in_space()) {
+            return self.set_parent_in_space(id, parent, Moment::new(comp, frame));
+        }
         let above = |edit: &Self, parent: Option<LayerId>| {
-            parent.map_or(Mat3::IDENTITY, |p| Eval::new(edit.project).layer_matrix(p, Moment::new(comp, frame)))
+            parent.map_or(Mat3::IDENTITY, |p| Eval::new(edit.project).flat_matrix(p, Moment::new(comp, frame)))
         };
         let old = above(self, self.project.layer(id).and_then(|l| l.parent));
         // Under a parent squeezed flat there is no place to keep; it is then tied as it is.

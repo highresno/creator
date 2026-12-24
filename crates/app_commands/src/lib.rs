@@ -31,6 +31,7 @@ mod registry;
 mod routes;
 mod shape_cmds;
 pub mod shelf;
+mod space_cmds;
 mod text_cmds;
 mod time_cmds;
 mod value_cmds;

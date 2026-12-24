@@ -180,7 +180,7 @@ fn half_as_many_pixels_look_the_same() {
 #[test]
 fn no_value_is_too_much() {
     let (mut scene, layer) = start();
-    let sizes = Sizes { comp: SIZE.map(f64::from), layer: SIZE.map(f64::from) };
+    let sizes = Sizes::of_comp(SIZE.map(f64::from));
     for item in schema::items(Family::Effect) {
         for param in item.params {
             let ends = [param.min.unwrap_or(-1e6), param.max.unwrap_or(1e6)];

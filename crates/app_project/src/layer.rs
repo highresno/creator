@@ -53,12 +53,14 @@ pub enum LayerKind {
     Vector,
     /// Painted with the brush.
     Paint,
+    /// Where the comp is seen from. It shows nothing itself.
+    Camera,
 }
 
 impl LayerKind {
     /// Those that show nothing from outside themselves, so they can be made without choosing anything first.
-    pub fn plain() -> [Self; 6] {
-        [Self::Solid, Self::Empty, Self::Adjustment, Self::Text, Self::Vector, Self::Paint]
+    pub fn plain() -> [Self; 7] {
+        [Self::Solid, Self::Empty, Self::Adjustment, Self::Text, Self::Vector, Self::Paint, Self::Camera]
     }
 
     /// The code name of the kind, for names, icons and search.
@@ -74,6 +76,7 @@ impl LayerKind {
             Self::Text => "text",
             Self::Vector => "vector",
             Self::Paint => "paint",
+            Self::Camera => "camera",
         }
     }
 
@@ -95,7 +98,8 @@ impl LayerKind {
             | Self::Comp { .. }
             | Self::Text
             | Self::Vector
-            | Self::Paint => None,
+            | Self::Paint
+            | Self::Camera => None,
         }
     }
 }
@@ -135,6 +139,12 @@ impl Layer {
     /// The markers that are on the clip now. Trimming leaves the others where they are, outside it.
     pub fn shown_markers(&self) -> impl Iterator<Item = &Marker> {
         self.markers.iter().filter(|m| self.span.contains(m.frame))
+    }
+
+    /// Does it stand in space, or does it lie flat in the picture? A camera always stands in space.
+    pub fn is_in_space(&self) -> bool {
+        let on = || matches!(self.params.get(schema::IN_SPACE).map(|p| &p.base), Some(crate::Value::Bool(true)));
+        self.kind == LayerKind::Camera || on()
     }
 
     pub fn spec(&self, key: &str) -> Option<&'static ParamSpec> {

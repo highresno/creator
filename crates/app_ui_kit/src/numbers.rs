@@ -19,6 +19,7 @@ pub fn unit(unit: Unit) -> &'static str {
         Unit::Degrees => "\u{b0}",
         Unit::Frames => app_labels::text("unit.frames"),
         Unit::PerSecond => app_labels::text("unit.per_second"),
+        Unit::Millimeters => app_labels::text("unit.millimeters"),
         Unit::Decibel => app_labels::text("unit.decibel"),
     }
 }

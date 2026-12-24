@@ -2,7 +2,6 @@
 //! can not disagree.
 
 use crate::{Address, CompId, Expression, LayerId, Project, Prop, Thing, Value};
-use app_geom::Mat3;
 use app_time::Frame;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -238,32 +237,6 @@ impl<'a> Eval<'a> {
     /// All values of one thing at one moment, for code that needs many of them.
     pub fn values(&'a self, owner: Thing, moment: Moment) -> Values<'a> {
         Values { eval: self, owner, moment }
-    }
-
-    /// From the layer's own picture to the comp, parents included. The ONE matrix for the picture, the handles in the
-    /// viewer and what the pointer hits.
-    pub fn layer_matrix(&self, layer: LayerId, moment: Moment) -> Mat3 {
-        let mut matrix = Mat3::IDENTITY;
-        let mut next = Some(layer);
-        for _ in 0..=MAX_CHAIN {
-            let Some(id) = next else { break };
-            matrix = self.own_matrix(id, moment).after(&matrix);
-            next = self.project.layer(id).and_then(|l| l.parent);
-        }
-        matrix
-    }
-
-    fn own_matrix(&self, layer: LayerId, moment: Moment) -> Mat3 {
-        let owner = Thing::Layer(layer);
-        if self.project.params(owner).is_none_or(|p| p.get("position").is_none()) {
-            return Mat3::IDENTITY; // sound has no place
-        }
-        let pair = |param| self.pair(owner, param, moment);
-        let ([ax, ay], scale) = (pair("anchor"), pair("scale").map(|s| s / 100.0));
-        Mat3::moved(pair("position"))
-            .after(&Mat3::rotated(self.number(owner, "rotation", moment)))
-            .after(&Mat3::scaled(scale))
-            .after(&Mat3::moved([-ax, -ay]))
     }
 
     /// `moment` as a frame of the comp or graph the thing is in.

@@ -10,6 +10,8 @@ pub enum ActsOn {
     AllSelected,
     /// What is changed is shared: every layer that uses it follows, picked or not, in one undo step.
     AllUsers,
+    /// It changes the comp itself, and the layers that have to follow do so in the same undo step.
+    WholeComp,
     /// Really only for one, and why.
     One(&'static str),
 }

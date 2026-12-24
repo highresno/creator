@@ -62,7 +62,7 @@ fn a_number_dragged_in_properties_changes_the_layer_as_one_step() {
         app.eval().value(&at, app.now().unwrap()).unwrap().pair().unwrap()
     };
     let before = position(&mut bench);
-    bench.drag([1497.0, 301.0], [1537.0, 301.0]);
+    bench.drag([1497.0, 333.0], [1537.0, 333.0]);
     assert!(position(&mut bench)[0] > before[0]);
     bench.key(Modifiers::CTRL, Key::Z);
     assert_eq!(position(&mut bench), before);

@@ -51,7 +51,7 @@ impl Need {
     }
 }
 
-/// Some target must have the value, and `wanted` must be true for at least one of them.
+/// Some target must have the value or its depth, and `wanted` must be true for at least one of them.
 pub fn some_value(
     app: &App,
     param: &str,
@@ -59,7 +59,7 @@ pub fn some_value(
     reason: &'static str,
 ) -> Result<(), Reason> {
     Need::Targets.check(app)?;
-    let values = app.target_values(param);
+    let values = app.whole_values(param);
     when(!values.is_empty(), "not_for_this_layer")?;
     when(values.iter().any(wanted), reason)
 }

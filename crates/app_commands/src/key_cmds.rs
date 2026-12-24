@@ -22,7 +22,7 @@ type Check = fn(&App) -> Result<(), Reason>;
 
 fn key(id: &'static str, param: &'static str, need: Check) -> Command {
     Command::new(id, Need::Check(need), ActsOn::AllSelected, move |app| {
-        let (values, frame) = (app.target_values(param), app.session.frame);
+        let (values, frame) = (app.whole_values(param), app.session.frame);
         app.store.edit(id, app.place(), |e| values.iter().try_for_each(|at| e.add_key(at, frame)))
     })
 }
@@ -30,7 +30,7 @@ fn key(id: &'static str, param: &'static str, need: Check) -> Command {
 /// Takes all keys of a value away. It keeps what it shows now.
 fn clear(id: &'static str, param: &'static str, need: Check) -> Command {
     Command::new(id, Need::Check(need), ActsOn::AllSelected, move |app| {
-        let (values, frame) = (app.target_values(param), app.session.frame);
+        let (values, frame) = (app.whole_values(param), app.session.frame);
         app.store.edit(id, app.place(), |e| values.iter().try_for_each(|at| e.clear_keys(at, frame)))
     })
 }

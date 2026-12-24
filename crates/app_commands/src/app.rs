@@ -220,6 +220,26 @@ impl App {
         all.filter(|a| self.store.project().prop(a).is_some()).collect()
     }
 
+    /// The same with its depth, where the layer stands in space: the position is one thing to him, and so is how a layer
+    /// is turned.
+    pub fn whole_values(&self, param: &str) -> Vec<Address> {
+        let project = self.store.project();
+        let parts: &[&str] = match param {
+            "rotation" => &["rotation_x", "rotation_y"],
+            "position" => &["position_z"],
+            "scale" => &["scale_z"],
+            "anchor" => &["anchor_z"],
+            _ => &[],
+        };
+        let mut all = self.target_values(param);
+        for layer in self.targets().into_iter().filter(|_| !parts.is_empty()) {
+            let rows = project.rows(Thing::Layer(layer));
+            let deep = parts.iter().filter(|p| rows.iter().any(|r| r.key == **p));
+            all.extend(deep.map(|p| Address::layer(layer, p)));
+        }
+        all
+    }
+
     /// The picked parts of one kind that an action works on: on every target, and in masks.
     pub fn target_parts(&self, family: Family) -> Vec<&Item> {
         let (project, targets) = (self.store.project(), self.targets());

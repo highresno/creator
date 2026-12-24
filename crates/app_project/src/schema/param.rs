@@ -2,6 +2,7 @@ use super::Shown;
 use super::text::AXIS;
 use crate::content::{Curves, Drawing, Font, FontAxis, Gradient, Path, StyledText};
 use crate::{Name, ParamKey, ThingKind, Value, ValueKind};
+use app_geom::space::{USUAL_FOCAL, View};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -17,6 +18,7 @@ pub enum Unit {
     Decibel,
     Frames,
     PerSecond,
+    Millimeters,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +45,8 @@ pub enum DefaultValue {
     CompCenter,
     /// The size of the comp.
     CompSize,
+    /// So many times as far away as things are seen in their own size.
+    ViewDistance(f64),
     /// The middle of the layer's own picture.
     LayerCenter,
     /// Decided while the app runs: an input of a graph, an axis of a font.
@@ -54,6 +58,20 @@ pub enum DefaultValue {
 pub struct Sizes {
     pub comp: [f64; 2],
     pub layer: [f64; 2],
+    /// Of the lens, when it is a camera.
+    pub focal: f64,
+}
+
+impl Sizes {
+    /// For what lies in a comp and has no size of its own.
+    pub fn of_comp(comp: [f64; 2]) -> Self {
+        Self { comp, layer: comp, focal: USUAL_FOCAL }
+    }
+
+    /// For what belongs to no comp: a graph.
+    pub fn none() -> Self {
+        Self::of_comp([0.0; 2])
+    }
 }
 
 /// The control a value gets. Never chosen per value: it follows from the kind and the range.
@@ -281,6 +299,10 @@ impl ParamSpec {
             DefaultValue::NoDrawing => Value::Drawing(Drawing::default().into()),
             DefaultValue::CompCenter => half(sizes.comp),
             DefaultValue::CompSize => Value::Pair(sizes.comp),
+            DefaultValue::ViewDistance(times) => {
+                let [width, _] = sizes.comp;
+                Value::Number(View::distance_for(sizes.focal, width) * times)
+            }
             DefaultValue::LayerCenter => half(sizes.layer),
             DefaultValue::Own(value) => value.clone(),
         }
@@ -291,7 +313,7 @@ impl ParamSpec {
             DefaultValue::Ref(to) => ValueKind::Ref(Some(*to)),
             other => match other {
                 DefaultValue::Own(value) => value.kind(),
-                _ => self.default_value(Sizes { comp: [0.0; 2], layer: [0.0; 2] }).kind(),
+                _ => self.default_value(Sizes::none()).kind(),
             },
         }
     }

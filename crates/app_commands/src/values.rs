@@ -4,7 +4,7 @@
 //! Resetting gives each its own default. One action = one step.
 
 use crate::App;
-use app_project::{Address, CompId, Edit, EditError, Prop, Thing, ThingKind, Value, ValueKind};
+use app_project::{Address, CompId, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
 use app_time::Fps;
 
 /// The number of a value that a field shows. Rotation is one number shown as whole turns and the rest.
@@ -152,8 +152,9 @@ impl App {
         let comp = holder.and_then(|h| project.comp_of(h));
         match kind {
             ThingKind::Layer => {
+                let fits = |l: &Layer| crate::space_cmds::may_be_faced(project, &self.same_value(at), l);
                 let all = comp.into_iter().flat_map(|c| c.draw_order().into_iter().rev());
-                all.map(|l| Thing::Layer(l.id)).filter(|l| Some(*l) != holder).collect()
+                all.filter(|l| fits(l)).map(|l| Thing::Layer(l.id)).filter(|l| Some(*l) != holder).collect()
             }
             ThingKind::Mask => comp.into_iter().flat_map(|c| c.masks()).map(|m| Thing::Mask(m.id)).collect(),
             ThingKind::Media => project.media().map(|m| Thing::Media(m.id)).collect(),

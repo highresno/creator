@@ -18,15 +18,18 @@ impl Edit<'_> {
         let gone = EditError::Missing("the layer");
         let first = layers.first().ok_or(gone.clone())?;
         let from = self.home_comp(Thing::Layer(*first))?;
-        let moving: BTreeSet<LayerId> = layers.iter().copied().collect();
+        let picked: BTreeSet<LayerId> = layers.iter().copied().collect();
+        let (cameras, only_for_them) = self.cameras_for(from, &picked, frame)?;
+        let moving: BTreeSet<LayerId> = picked.iter().copied().chain(cameras).collect();
         self.cut_parents(from, &moving, frame)?;
         let home = Arc::clone(self.project.comp(from).ok_or(EditError::Missing("the comp"))?);
         let order: Vec<_> = home.draw_order().into_iter().filter(|l| moving.contains(&l.id)).cloned().collect();
         if order.len() != moving.len() {
             return Err(gone);
         }
-        let start = order.iter().map(|l| l.span.start).min().ok_or(gone.clone())?;
-        let end = order.iter().map(|l| l.span.end).max().ok_or(gone.clone())?;
+        let shown: Vec<_> = order.iter().filter(|l| picked.contains(&l.id)).cloned().collect();
+        let start = shown.iter().map(|l| l.span.start).min().ok_or(gone.clone())?;
+        let end = shown.iter().map(|l| l.span.end).max().ok_or(gone.clone())?;
         // Code, nodes and values that follow something outside count in frames of the comp: then the numbers stay.
         let masks = self.masks_going(from, &moving)?;
         let of_masks = home.masks().filter(|m| masks.contains_key(&m.id));
@@ -56,9 +59,10 @@ impl Edit<'_> {
             self.move_mask(from, comp, (*old, *new), by, &moving)?;
         }
         self.free_the_rest(from, &moving)?;
-        let track = self.place_for(from, &home, &order, Span { start, end })?;
+        self.comp(from)?.tracks.retain(|t| !only_for_them.contains(&t.id));
+        let track = self.place_for(from, &home, &shown, Span { start, end })?;
         let layer = self.add_layer(from, track, Span { start, end }, LayerKind::Comp { comp }, Name::Source)?;
-        if let [alone] = &*order {
+        if let [alone] = &*shown {
             // It mixes with what is below the comp now.
             let normal = self.project.layer(layer).and_then(|l| l.params.get("blend")).cloned();
             let blend = alone.params.get("blend").filter(|p| p.keys.is_empty() && p.drivers.is_empty()).cloned();

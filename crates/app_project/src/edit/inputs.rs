@@ -253,7 +253,7 @@ impl Edit<'_> {
     pub(super) fn settle_item(&mut self, id: ItemId) -> bool {
         let Some(item) = self.project.item(id) else { return false };
         let made = self.project.made_specs(item);
-        let sizes = crate::schema::Sizes { comp: [0.0; 2], layer: [0.0; 2] };
+        let sizes = crate::schema::Sizes::none();
         let wrong = |spec: &ParamSpec| {
             let Some(prop) = item.params.get(&spec.key) else { return true };
             let values = std::iter::once(&prop.base).chain(prop.keys.iter().map(|k| &k.value));

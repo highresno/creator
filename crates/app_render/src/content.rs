@@ -110,7 +110,7 @@ impl Stage<'_> {
                 let ink = bounds(&strokes)?;
                 Some(Content::Outlines(Outlines { ink, own: whole(size), pieces: Pieces::Strokes(strokes) }))
             }
-            LayerKind::Empty | LayerKind::Adjustment | LayerKind::Audio { .. } => None,
+            LayerKind::Empty | LayerKind::Adjustment | LayerKind::Camera | LayerKind::Audio { .. } => None,
         }
     }
 

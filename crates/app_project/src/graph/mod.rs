@@ -347,7 +347,7 @@ impl Socket {
 
 impl Flow {
     pub fn of(spec: &ParamSpec) -> Self {
-        Self::of_value(&spec.default_value(crate::schema::Sizes { comp: [0.0; 2], layer: [0.0; 2] }), spec.kind())
+        Self::of_value(&spec.default_value(crate::schema::Sizes::none()), spec.kind())
     }
 
     fn of_value(value: &Value, kind: crate::ValueKind) -> Self {

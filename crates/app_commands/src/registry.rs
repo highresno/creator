@@ -24,6 +24,7 @@ fn all() -> Vec<Command> {
         crate::guide_cmds::commands(),
         crate::key_cmds::commands(),
         crate::layer_cmds::commands(),
+        crate::space_cmds::commands(),
         crate::layout_cmds::commands(),
         crate::media_cmds::commands(),
         crate::name_cmds::commands(),

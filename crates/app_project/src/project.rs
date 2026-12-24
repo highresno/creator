@@ -372,9 +372,9 @@ impl Project {
             let comp = self.comp_of(layer)?;
             let whole = comp.size.map(f64::from);
             let own = if let Thing::Layer(id) = layer { comp.layer(id) } else { None };
-            Some(own.map_or(Sizes { comp: whole, layer: whole }, |l| self.sizes(comp, l)))
+            Some(own.map_or(Sizes::of_comp(whole), |l| self.sizes(comp, l)))
         };
-        let sizes = sizes().unwrap_or(Sizes { comp: [0.0; 2], layer: [0.0; 2] });
+        let sizes = sizes().unwrap_or(Sizes::none());
         let (Some(prop), Some(spec)) = (self.prop(address), self.spec(address)) else { return false };
         *prop != Prop::fixed(spec.default_value(sizes))
     }
@@ -449,11 +449,12 @@ impl Project {
     /// Those that have a row now, in every panel. The ONE place that knows which values come and go with a choice.
     pub fn rows(&self, owner: Thing) -> Vec<Cow<'static, ParamSpec>> {
         let Some(params) = self.params(owner) else { return Vec::new() };
-        let film = |s: &ParamSpec| match s.shown {
+        let here = |s: &ParamSpec| match s.shown {
             schema::Shown::Film(key) => self.points_at_film(params.get(key).map(|p| &p.base)),
+            schema::Shown::Spreads(_) => self.spreads(owner),
             _ => true,
         };
-        self.specs(owner).into_iter().filter(|s| !s.hidden && s.shown.holds(params) && film(s)).collect()
+        self.specs(owner).into_iter().filter(|s| !s.hidden && s.shown.holds(params) && here(s)).collect()
     }
 
     /// Does it do anything as its neighbours are now? Its row is grey if not.
@@ -462,6 +463,13 @@ impl Project {
         let holder = if let Thing::Item(id) = owner { self.holder(id) } else { None };
         let kind = if let Some(Thing::Layer(id)) = holder { self.layer(id).map(|l| &l.kind) } else { None };
         kind == Some(&LayerKind::Adjustment) || self.params(owner).is_none_or(|p| spec.counts.holds(p))
+    }
+
+    /// Has a layer something to spread in depth? A flat picture by itself has not.
+    fn spreads(&self, owner: Thing) -> bool {
+        let Thing::Layer(id) = owner else { return false };
+        let Some((comp, layer)) = self.comp_of(owner).and_then(|c| Some((c, c.layer(id)?))) else { return false };
+        layer.kind == LayerKind::Empty || comp.layers().any(|l| l.parent == Some(id) && l.is_in_space())
     }
 
     /// The value on a frame of the comp or graph it is in, without expressions. For showing and drawing ask an `Eval`,
@@ -510,7 +518,8 @@ impl Project {
                 _ => whole(comp.size),
             },
             LayerKind::Empty => [100.0, 100.0],
-            LayerKind::Adjustment | LayerKind::Vector | LayerKind::Paint => whole(comp.size),
+            // A camera is as large as the picture it films.
+            LayerKind::Adjustment | LayerKind::Vector | LayerKind::Paint | LayerKind::Camera => whole(comp.size),
             // Letters can only be measured with the font: ask `app_text`. Point text starts at 0, 0.
             LayerKind::Text => [0.0; 2],
             LayerKind::Image { media } | LayerKind::Video { media } | LayerKind::Audio { media } => {
@@ -521,17 +530,19 @@ impl Project {
     }
 
     pub fn sizes(&self, comp: &Comp, layer: &Layer) -> Sizes {
-        Sizes { comp: comp.size.map(f64::from), layer: self.layer_size(comp, layer) }
+        let focal = layer.params.get("focal").and_then(|p| p.base.number());
+        let whole = Sizes::of_comp(comp.size.map(f64::from));
+        Sizes { layer: self.layer_size(comp, layer), focal: focal.unwrap_or(whole.focal), ..whole }
     }
 
     /// What the defaults of this thing's values may depend on.
     pub fn sizes_of(&self, owner: Thing) -> Option<Sizes> {
         let holder = if let Thing::Item(id) = owner { self.holder(id)? } else { owner };
-        let Some(comp) = self.comp_of(holder) else { return Some(Sizes { comp: [0.0; 2], layer: [0.0; 2] }) };
+        let Some(comp) = self.comp_of(holder) else { return Some(Sizes::none()) };
         let whole = comp.size.map(f64::from);
         Some(match holder {
             Thing::Layer(id) => self.sizes(comp, comp.layer(id)?),
-            _ => Sizes { comp: whole, layer: whole },
+            _ => Sizes::of_comp(whole),
         })
     }
 

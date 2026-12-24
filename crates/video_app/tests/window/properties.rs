@@ -72,7 +72,7 @@ fn an_effect_is_dragged_to_a_new_place_as_one_step() {
 fn the_menu_of_a_value_copies_it_and_lets_another_follow() {
     let mut bench = Bench::with(SOLID);
     let row = |y: f32| [1560.0, y];
-    let [opacity, rotation] = [row(202.0), row(364.0)];
+    let [opacity, rotation] = [row(202.0), row(396.0)];
     bench.press_right(opacity[0], opacity[1]);
     bench.picture("value_menu");
     bench.key(Modifiers::NONE, Key::Escape);
@@ -87,7 +87,7 @@ fn the_menu_of_a_value_copies_it_and_lets_another_follow() {
 #[test]
 fn an_equals_sign_in_a_number_opens_its_code() {
     let mut bench = Bench::with(SOLID);
-    bench.press(1560.0, 364.0);
+    bench.press(1560.0, 396.0);
     bench.write("=");
     bench.write("10 + 2");
     bench.picture("code");

@@ -2,8 +2,12 @@
 
 pub mod area;
 pub mod draw;
+pub mod space;
 
 pub type Point = [f64; 2];
+
+/// Nothing closer than this share of the distance where things have their own size is seen: it would be endlessly large.
+pub const NEAREST: f64 = 0.02;
 
 /// Moves flat things around, with perspective when a camera asks for it. Rows first; a point is a column (x, y, 1).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -73,6 +77,32 @@ impl Mat3 {
         (c.atan2(a).to_degrees(), [x, y])
     }
 
+    /// How far away a spot is, where 1 is as far as things are their own size. Without perspective always 1.
+    pub fn depth(&self, [x, y]: Point) -> f64 {
+        let Self([_, _, [g, h, i]]) = self;
+        g * x + h * y + i
+    }
+
+    /// The outline of an area (left, top, right, bottom) as it is seen: cut where it goes past who looks. Empty = not seen.
+    pub fn outline(&self, [left, top, right, bottom]: [f64; 4]) -> Vec<Point> {
+        let around = [[left, top], [right, top], [right, bottom], [left, bottom]];
+        cut(&around, |p| self.depth(p) - NEAREST).into_iter().map(|p| self.point(p)).collect()
+    }
+
+    /// How much larger x and y are at a spot. With perspective it is another number everywhere.
+    pub fn scale_at(&self, at: Point) -> [f64; 2] {
+        let ([x, y], w) = (self.point(at), self.depth(at));
+        let Self([[a, b, _], [d, e, _], [g, h, _]]) = *self;
+        [((a - x * g) / w).hypot((d - y * g) / w), ((b - x * h) / w).hypot((e - y * h) / w)]
+    }
+
+    /// The most it makes anything in an area larger: how finely that has to be drawn. 0 = it is not seen.
+    pub fn most_scale(&self, [left, top, right, bottom]: [f64; 4]) -> f64 {
+        let around = [[left, top], [right, top], [right, bottom], [left, bottom]];
+        let seen = cut(&around, |p| self.depth(p) - NEAREST);
+        seen.into_iter().flat_map(|p| self.scale_at(p)).fold(0.0, f64::max)
+    }
+
     /// The same without perspective, for what can only be moved, turned and stretched.
     pub fn flat(&self) -> kurbo::Affine {
         let Self([[a, c, x], [b, d, y], _]) = *self;
@@ -84,6 +114,23 @@ impl Mat3 {
         let ([ax, ay], [bx, by]) = (self.point([x, y]), self.point([x + dx, y + dy]));
         [bx - ax, by - ay]
     }
+}
+
+/// The part of an outline without holes or dents where `side` is above 0.
+pub fn cut(outline: &[Point], side: impl Fn(Point) -> f64) -> Vec<Point> {
+    let mut out = Vec::with_capacity(outline.len() + 1);
+    let next = outline.iter().cycle().skip(1);
+    for (&[ax, ay], &[bx, by]) in outline.iter().zip(next) {
+        let (a, b) = (side([ax, ay]), side([bx, by]));
+        if a >= 0.0 {
+            out.push([ax, ay]);
+        }
+        if a * b < 0.0 {
+            let part = a / (a - b);
+            out.push([ax + (bx - ax) * part, ay + (by - ay) * part]);
+        }
+    }
+    if out.len() > 2 { out } else { Vec::new() }
 }
 
 impl From<kurbo::Affine> for Mat3 {
@@ -116,5 +163,18 @@ mod tests {
         assert!((scale[1] + 0.5).abs() < 1e-9);
         assert_eq!(Mat3::from(m.flat()), m);
         near(m.moves([9.0, 9.0], [1.0, 0.0]), Mat3::rotated(33.0).point([2.0, 0.0]));
+    }
+
+    #[test]
+    fn perspective_is_cut_where_it_goes_past_who_looks() {
+        // Twice as large for each 100 to the right, and past the eye at 100.
+        let m = Mat3([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [-0.01, 0.0, 1.0]]);
+        near(m.scale_at([50.0, 0.0]), [4.0, 2.0]);
+        assert_eq!(m.outline([0.0, 0.0, 50.0, 10.0]).len(), 4);
+        let seen = m.outline([0.0, 0.0, 300.0, 10.0]);
+        assert!(seen.iter().all(|[x, _]| (-1e-6..=98.0 / NEAREST + 1e-6).contains(x)), "{seen:?}");
+        assert!(m.outline([200.0, 0.0, 300.0, 10.0]).is_empty());
+        assert_eq!(m.most_scale([200.0, 0.0, 300.0, 10.0]), 0.0);
+        assert!((Mat3::rotated(33.0).most_scale([0.0, 0.0, 9.0, 9.0]) - 1.0).abs() < 1e-9);
     }
 }

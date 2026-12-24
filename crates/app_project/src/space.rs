@@ -1,0 +1,174 @@
+//! Where layers are: flat in the picture, or standing in space and seen by a camera.
+//!
+//! A layer in space is still a flat picture. Its place is worked out in space, and a view makes one matrix of it, with
+//! perspective: from then on it is handled as any other layer.
+
+use crate::eval::MAX_CHAIN;
+use crate::schema::{FOCUS_ON, LOOK_AT};
+use crate::{Comp, Eval, Layer, LayerId, LayerKind, Moment, Thing, Value};
+use app_geom::Mat3;
+use app_geom::space::{Parts, Space, Spot, View};
+
+/// What a camera keeps sharp.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Focus {
+    /// How far ahead of the camera.
+    pub distance: f64,
+    /// How large the blur gets at most, in pixels of the comp: that of something endlessly far away.
+    pub most: f64,
+}
+
+impl Focus {
+    /// The radius of the blur at a distance from the camera, in pixels of the picture.
+    pub fn blur_at(&self, distance: f64) -> f64 {
+        if distance <= 0.0 { 0.0 } else { self.most * (distance - self.distance).abs() / distance }
+    }
+}
+
+/// The part of the picture's height that the largest blur is wide.
+const LARGEST_BLUR: f64 = 0.15;
+
+impl Eval<'_> {
+    /// From the layer's own picture to the comp's picture, parents and camera included. The ONE matrix for the picture,
+    /// the handles in the viewer and what the pointer hits. For a layer in space it has perspective: ask `Mat3::outline`
+    /// for what is seen of it, a part may be behind the camera.
+    pub fn layer_matrix(&self, layer: LayerId, moment: Moment) -> Mat3 {
+        self.at_home(layer, moment).map_or(Mat3::IDENTITY, |(comp, layer, moment)| {
+            if layer.is_in_space() {
+                self.view(comp, moment).matrix(&self.space(layer.id, moment))
+            } else {
+                self.flat_matrix(layer.id, moment)
+            }
+        })
+    }
+
+    /// The same without any depth: what a flat layer has, and what it gets from its parents. A flat layer that hangs on
+    /// one in space follows only what that one does in the picture's plane.
+    pub fn flat_matrix(&self, layer: LayerId, moment: Moment) -> Mat3 {
+        let mut matrix = Mat3::IDENTITY;
+        for id in self.with_parents(layer) {
+            matrix = self.own_matrix(id, moment).after(&matrix);
+        }
+        matrix
+    }
+
+    /// Where a layer stands. A flat one lies at depth 0, and moves what hangs on it only in its own plane.
+    pub fn space(&self, layer: LayerId, moment: Moment) -> Space {
+        let mut place = Space::IDENTITY;
+        for id in self.with_parents(layer) {
+            place = self.own_space(id, moment).after(&place);
+        }
+        place
+    }
+
+    /// The camera that is filming: the topmost one that is there now. Mute it, or trim it, to cut to the next.
+    pub fn camera(&self, comp: &Comp, moment: Moment) -> Option<LayerId> {
+        let films = |l: &Layer| l.kind == LayerKind::Camera && l.span.holds(moment.frame) && !comp.is_muted(l);
+        // Most comps have none, and then nothing has to be sorted.
+        if !comp.layers().any(|l| films(l)) {
+            return None;
+        }
+        comp.draw_order().into_iter().rev().find(|l| films(l)).map(|l| l.id)
+    }
+
+    /// From where the comp is seen: by its camera, or from straight in front.
+    pub fn view(&self, comp: &Comp, moment: Moment) -> View {
+        let still = || View::still(comp.size.map(f64::from));
+        self.camera(comp, moment).map_or_else(still, |camera| self.view_of(comp, camera, moment))
+    }
+
+    pub fn view_of(&self, comp: &Comp, camera: LayerId, moment: Moment) -> View {
+        let owner = Thing::Layer(camera);
+        let size = comp.size.map(f64::from);
+        let [width, _] = size;
+        let mut place = self.space(camera, moment);
+        let aim = self.pointed_at(comp, camera, LOOK_AT, moment);
+        let roll = self.number(owner, "rotation", moment);
+        if let Some(turn) = aim.and_then(|to| View::aimed(place.at, to, roll)) {
+            place = Space { at: place.at, ..Space::turned(turn) };
+        }
+        View::from_place(&place, View::distance_for(self.number(owner, "focal", moment), width), size)
+    }
+
+    /// What the camera that is filming keeps sharp. `None` = everything.
+    pub fn focus(&self, comp: &Comp, moment: Moment) -> Option<Focus> {
+        let camera = self.camera(comp, moment)?;
+        let values = self.values(Thing::Layer(camera), moment);
+        let [_, height] = comp.size.map(f64::from);
+        let most = values.share("dof_amount") * height * LARGEST_BLUR;
+        if !values.is_on("dof") || most <= 0.0 {
+            return None;
+        }
+        let on = self.pointed_at(comp, camera, FOCUS_ON, moment);
+        let distance = on.map(|spot| self.view_of(comp, camera, moment).depth(spot));
+        Some(Focus { distance: distance.unwrap_or_else(|| values.number("focus")), most })
+    }
+
+    /// Where the anchor is of the layer a camera points at. Nothing that hangs on the camera: it would run ahead of it.
+    fn pointed_at(&self, comp: &Comp, camera: LayerId, param: &str, moment: Moment) -> Option<Spot> {
+        let Some(Value::Ref(Some(Thing::Layer(to)))) = self.values(Thing::Layer(camera), moment).get(param) else {
+            return None;
+        };
+        (comp.layer(to).is_some() && !comp.hangs_on(to, &[camera])).then(|| self.anchor_spot(to, moment))
+    }
+
+    /// Where the anchor of a layer is in space.
+    pub fn anchor_spot(&self, layer: LayerId, moment: Moment) -> Spot {
+        self.space(layer, moment).point(self.anchor(layer, moment))
+    }
+
+    fn anchor(&self, layer: LayerId, moment: Moment) -> Spot {
+        let owner = Thing::Layer(layer);
+        let [x, y] = self.pair(owner, "anchor", moment);
+        let is_deep = self.project().layer(layer).is_some_and(|l| l.is_in_space());
+        [x, y, if is_deep { self.number(owner, "anchor_z", moment) } else { 0.0 }]
+    }
+
+    /// The numbers a layer in space is placed by.
+    pub fn space_parts(&self, layer: LayerId, moment: Moment) -> Parts {
+        let owner = Thing::Layer(layer);
+        let number = |param| self.number(owner, param, moment);
+        let ([px, py], [sx, sy]) = (self.pair(owner, "position", moment), self.pair(owner, "scale", moment));
+        let has_scale = self.project().layer(layer).is_some_and(|l| l.kind != LayerKind::Camera);
+        Parts {
+            position: [px, py, number("position_z")],
+            scale: if has_scale { [sx, sy, number("scale_z")].map(|s| s / 100.0) } else { [1.0; 3] },
+            turn: [number("rotation_x"), number("rotation_y"), number("rotation")],
+        }
+    }
+
+    fn own_space(&self, layer: LayerId, moment: Moment) -> Space {
+        if self.project().layer(layer).is_some_and(|l| l.is_in_space()) {
+            return Space::placed(&self.space_parts(layer, moment), self.anchor(layer, moment));
+        }
+        Space::from(&self.own_matrix(layer, moment))
+    }
+
+    fn own_matrix(&self, layer: LayerId, moment: Moment) -> Mat3 {
+        let owner = Thing::Layer(layer);
+        if self.project().params(owner).is_none_or(|p| p.get("position").is_none()) {
+            return Mat3::IDENTITY; // sound has no place
+        }
+        let pair = |param| self.pair(owner, param, moment);
+        let is_camera = self.project().layer(layer).is_some_and(|l| l.kind == LayerKind::Camera);
+        let scale = if is_camera { [1.0; 2] } else { pair("scale").map(|s| s / 100.0) };
+        let [ax, ay] = pair("anchor");
+        Mat3::moved(pair("position"))
+            .after(&Mat3::rotated(self.number(owner, "rotation", moment)))
+            .after(&Mat3::scaled(scale))
+            .after(&Mat3::moved([-ax, -ay]))
+    }
+
+    /// The layer, what it hangs on, and so on up.
+    fn with_parents(&self, layer: LayerId) -> impl Iterator<Item = LayerId> {
+        std::iter::successors(Some(layer), |id| self.project().layer(*id)?.parent).take(MAX_CHAIN + 1)
+    }
+
+    /// A layer in its own comp, and the moment there.
+    fn at_home(&self, layer: LayerId, moment: Moment) -> Option<(&Comp, &Layer, Moment)> {
+        let owner = Thing::Layer(layer);
+        let comp = self.project().comp_of(owner)?;
+        let frame = self.own_frame(owner, moment)?;
+        Some((comp, comp.layer(layer)?, Moment { comp: comp.id, frame }))
+    }
+}

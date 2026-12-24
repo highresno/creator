@@ -18,7 +18,7 @@ pub fn commands() -> Vec<Command> {
 fn reset(id: &'static str, param: &'static str, need: fn(&App) -> Result<(), Reason>) -> Command {
     Command::new(id, Need::Check(need), ActsOn::AllSelected, move |app| -> Result<(), EditError> {
         let (frame, auto) = (app.session.frame, app.session.auto_key);
-        let away = app.target_values(param).into_iter().filter(|at| is_away(app, at));
+        let away = app.whole_values(param).into_iter().filter(|at| is_away(app, at));
         let all: Vec<_> = away.filter_map(|at| Some((default(app, &at)?, at))).collect();
         app.store
             .edit(id, app.place(), |e| all.iter().try_for_each(|(value, at)| e.change_value(at, frame, value, auto)))

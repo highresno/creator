@@ -147,6 +147,9 @@ const SCENES: &[Scene] = &[
         write_code(a, "time * 10");
         Registry::default().run("value.expression_toggle", a).unwrap();
     }),
+    ("in space, with a camera", &["layer.new_solid", "layer.new_solid", "layer.new_camera", "layer.select_all"], |a| {
+        a.go_to(Frame(15));
+    }),
     ("tied to a parent", &["layer.new_empty", "layer.new_solid"], tie_to_first),
     ("a file picked", &["comp.new"], |a| {
         let files = add_files(a);
@@ -550,7 +553,7 @@ fn a_command_that_is_not_for_all_picked_changes_none_or_says_it_is_for_one() {
         for (name, setup, then) in SCENES {
             let mut app = scene(&registry, setup, then);
             let before = Arc::clone(app.store.project());
-            let not_here = command.acts_on == ActsOn::AllUsers;
+            let not_here = matches!(command.acts_on, ActsOn::AllUsers | ActsOn::WholeComp);
             if registry.run(&command.id, &mut app).is_err()
                 || not_here
                 || command.id == "edit.undo"
