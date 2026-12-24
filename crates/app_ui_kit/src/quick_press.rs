@@ -6,8 +6,8 @@ use crate::keys;
 use egui::{Context, Event, Key, Modifiers, Plugin, PointerButton, RawInput};
 
 /// One press in each picture, of a button or a key (the same key again counts as one), and it is not let go of in the same one, nor in one where the
-/// pointer moved: what he drops something on must see it over itself first. What comes after waits with
-/// it, so the order stays as he did it. What he writes in a text does not wait.
+/// pointer moved: what he drops something on must see it over itself first. Letting go of Ctrl, Shift or Alt right after
+/// a button waits too. What comes after waits with it, so the order stays as he did it. What he writes in a text does not wait.
 #[derive(Debug, Default)]
 pub(crate) struct QuickPress {
     waiting: Vec<Event>,
@@ -32,9 +32,12 @@ impl Plugin for QuickPress {
 /// Where what belongs to the next picture begins, else the end.
 fn first_of_next(events: &[Event], writes: bool) -> usize {
     let mut held: Vec<PointerButton> = Vec::new();
-    let (mut last, mut has_moved) = (None, false);
+    let (mut last, mut has_moved, mut has_button) = (None, false, false);
     for (n, event) in events.iter().enumerate() {
+        has_button |= matches!(event, Event::PointerButton { .. });
         let press = match event {
+            // A key knows what was held with it, a button is seen with what is held at the end of the picture.
+            Event::ModifiersChanged(_) if has_button => return n,
             Event::PointerButton { button, pressed: true, .. } => {
                 held.push(*button);
                 Press::Button
@@ -96,6 +99,14 @@ mod tests {
         let there = Event::PointerMoved(pos2(9.0, 9.0));
         assert_eq!(first_of_next(&[there.clone(), button(false)], false), 1);
         assert_eq!(first_of_next(&[button(false), there], false), 2);
+    }
+
+    #[test]
+    fn a_drop_with_ctrl_is_with_ctrl_when_he_lets_go_of_both_at_once() {
+        let ctrl_up = Event::ModifiersChanged(Modifiers::NONE);
+        assert_eq!(first_of_next(&[button(false), ctrl_up.clone()], false), 1);
+        assert_eq!(first_of_next(&[button(true), ctrl_up.clone()], false), 1);
+        assert_eq!(first_of_next(&[ctrl_up, button(false)], false), 2);
     }
 
     fn key(key: Key, repeat: bool) -> Event {
