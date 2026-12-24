@@ -24,6 +24,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Finding and changing points and handles, in shapes and masks | `point_at`, `insert`, `bend` ... | `crates/app_path/src/points.rs` |
 | Adding or taking away points of an animated shape | `change_points` | `crates/app_path/src/change.rs` |
 | Adding, cutting, growing and stroking areas | `combine`, `grow`, `stroke_area` | `crates/app_path/src/area.rs` |
+| Putting pieces that lie over each other together as one outline, so its edge is clean | `one_area` | `crates/app_geom/src/area.rs` |
 | Brush strokes on a paint layer or in a mask, ready to draw | `painted` | `crates/app_paint/src/picture.rs` |
 | Which drawing shows, and where a stroke lands | `drawing_at`, `paint` | `crates/app_paint/src/drawings.rs` |
 | Which fonts there are, and their styles and axes | `Fonts` | `crates/app_text/src/fonts.rs` |
