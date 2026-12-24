@@ -137,10 +137,10 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
     let (mut chosen, mut own, mut rows) = (false, Vec::new(), Some(rows));
     let (step, enter) = if search { keys::list_keys(ctx) } else { (0, false) };
     state.lit = state.lit.saturating_add_signed(step as isize);
-    let mut draw_rows = |ui: &mut Ui, state: &mut Open| {
+    let mut draw_rows = |ui: &mut Ui, state: &mut Open, field: Option<Rect>| {
         let (typed, lit) = (state.typed.clone(), search.then_some((state.lit, enter)));
         let mut menu = Menu::new(ui, id, state.width, lit);
-        menu.is_window = state.window.is_some();
+        menu.field = field;
         if let Some(rows) = rows.take() {
             rows(&mut menu, &typed);
         }
@@ -152,7 +152,7 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
         menu.count
     };
     let area = if let Some(hint) = state.window {
-        search_box::window(ctx, id.with("menu"), Hang::Middle(state.at), |ui| {
+        search_box::window(ctx, id.with("menu"), Hang::Icon(state.at), |ui| {
             let typing = search_box::field(ui, id.with("search"), &mut state.typed, hint);
             if !typing.has_focus() {
                 typing.request_focus();
@@ -160,7 +160,7 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
             if typing.changed() {
                 state.lit = 0;
             }
-            search_box::list(ui, |ui| draw_rows(ui, &mut state));
+            search_box::list(ui, |ui| draw_rows(ui, &mut state, Some(typing.rect)));
         })
     } else {
         let place = state.place(ctx.content_rect().shrink(tokens::SPACE_2));
@@ -174,7 +174,7 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
                 }
                 ui.add_space(tokens::SPACE_1);
             }
-            scrolled(ui, |ui| _ = draw_rows(ui, &mut state));
+            scrolled(ui, |ui| _ = draw_rows(ui, &mut state, None));
         })
     };
     state.tall = area.height();
@@ -247,8 +247,8 @@ pub struct Menu<'a> {
     pointed: Option<usize>,
     /// Where its open submenus are.
     places: Vec<Rect>,
-    /// Its rows are those of the search window.
-    is_window: bool,
+    /// What he types in, when its rows are those of the search window.
+    field: Option<Rect>,
 }
 
 /// How wide the cross at the end of a row is to hit.
@@ -323,7 +323,7 @@ impl<'a> Menu<'a> {
             lit,
             pointed: None,
             places: Vec::new(),
-            is_window: false,
+            field: None,
         }
     }
 
@@ -374,7 +374,7 @@ impl<'a> Menu<'a> {
 
     /// Where the row is, whether it is pointed at, and whether it was chosen.
     fn draw_row(&mut self, row: &Row<'_>, more: bool) -> (Rect, bool, bool) {
-        if self.is_window {
+        if self.field.is_some() {
             return self.window_row(row);
         }
         let painter = self.ui.painter().clone();
@@ -563,6 +563,18 @@ impl<'a> Menu<'a> {
 
     /// Small things he can take away again, and a button after them. Gives the one he took away, or `Err` for the button.
     pub fn chips(&mut self, words: &[String], button: Option<(&str, &str, bool)>) -> Option<Result<usize, ()>> {
+        if let (true, Some(field), Some(button)) = (words.is_empty(), self.field, button) {
+            // Alone it stands in the field, not on a line of its own.
+            let place = Rect::from_center_size(
+                field.right_center() - vec2(tokens::CONTROL_SMALL / 2.0, 0.0),
+                Vec2::splat(tokens::CONTROL_SMALL),
+            );
+            let inside = self.ui.clip_rect();
+            self.ui.set_clip_rect(field);
+            let pressed = self.after_chips(button, place);
+            self.ui.set_clip_rect(inside);
+            return pressed.then_some(Err(()));
+        }
         let mut out = None;
         let (high, gap) = (tokens::CONTROL_TINY, tokens::SPACE_1);
         let after = if button.is_some() { tokens::CONTROL_SMALL + gap } else { 0.0 };
@@ -590,17 +602,21 @@ impl<'a> Menu<'a> {
                 out = Some(Ok(i));
             }
         }
-        if let Some((icon, words, grey)) = button {
+        if let Some(button) = button {
             let size = Vec2::splat(tokens::CONTROL_SMALL);
-            let place = Rect::from_min_size(pos2(rect.right() - size.x, rect.top()), size);
-            let color = if grey { tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED) } else { tokens::TEXT_MUTED };
-            let response = Button::new(icon).color(color).show(self.ui, self.id.with("after_chips"), place);
-            if tip(response, words, None).clicked() && !grey {
+            if self.after_chips(button, Rect::from_min_size(pos2(rect.right() - size.x, rect.top()), size)) {
                 out = Some(Err(()));
-                self.chosen = true;
             }
         }
         out
+    }
+
+    fn after_chips(&mut self, (icon, words, grey): (&str, &str, bool), place: Rect) -> bool {
+        let color = if grey { tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED) } else { tokens::TEXT_MUTED };
+        let response = Button::new(icon).color(color).show(self.ui, self.id.with("after_chips"), place);
+        let pressed = tip(response, words, None).clicked() && !grey;
+        self.chosen |= pressed;
+        pressed
     }
 
     pub fn line(&mut self) {

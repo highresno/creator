@@ -40,3 +40,17 @@ fn an_empty_timeline_makes_nothing_by_itself() {
     bench.key(Modifiers::NONE, Key::Escape);
     assert!(bench.window().desk.app.comp().is_none());
 }
+
+#[test]
+fn he_is_told_what_was_taken_back() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid"]);
+    let layers = |bench: &mut Bench| bench.window().desk.app.comp().map_or(0, |c| c.layers().count());
+    bench.point(500.0, 300.0);
+    for (held, left) in [(Modifiers::CTRL, 1), (Modifiers::CTRL | Modifiers::SHIFT, 2)] {
+        bench.key(held, Key::Z);
+        assert_eq!(layers(&mut bench), left);
+        assert_eq!(bench.window().shell.messages().len(), 1, "only the last one");
+    }
+    (0..30).for_each(|_| bench.harness.step());
+    assert!(bench.window().shell.messages().is_empty());
+}

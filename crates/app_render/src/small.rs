@@ -85,10 +85,10 @@ impl Stage<'_> {
             Content::Outlines(outlines) => outlines.own,
             _ => Rect::new(0.0, 0.0, w, h),
         };
-        // Shapes are seen whole with a little air; everything else fills the square.
+        // Shapes are seen whole with a little air, a text can be read; everything else fills the square.
         let across = if layer.kind == LayerKind::Vector {
             box_.width().max(box_.height()) * 1.1
-        } else if is_whole {
+        } else if is_whole || layer.kind == LayerKind::Text {
             box_.width().max(box_.height())
         } else {
             box_.width().min(box_.height())

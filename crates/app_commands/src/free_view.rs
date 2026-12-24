@@ -51,9 +51,9 @@ impl App {
         self.has_space().then(|| free.view(comp))
     }
 
-    /// Is there anything that stands in space, cameras aside?
+    /// Is there anything that stands in space? A camera does too.
     pub fn has_space(&self) -> bool {
-        self.comp().is_some_and(|c| c.layers().any(|l| is_thing(l)))
+        self.comp().is_some_and(|c| c.layers().any(|l| l.is_in_space()))
     }
 
     /// From where the picture in the viewer is seen.

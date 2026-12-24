@@ -2,7 +2,7 @@
 
 use crate::keys::Panel;
 use crate::needs::{Reason, when};
-use crate::{ActsOn, App, Command, Need};
+use crate::{ActsOn, App, Command, Need, Notice};
 use app_project::{LayerId, Place, Store};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -10,11 +10,15 @@ use std::sync::Arc;
 pub fn commands() -> Vec<Command> {
     vec![
         Command::new("edit.undo", Need::Undo, ActsOn::NotLayers, |app| {
+            let name = app.store.next_undo().map(|s| s.name);
             step(app, app_project::Store::undo);
+            app.tell_step("message.undid", name);
             Ok(())
         }),
         Command::new("edit.redo", Need::Redo, ActsOn::NotLayers, |app| {
+            let name = app.store.next_redo().map(|s| s.name);
             step(app, app_project::Store::redo);
+            app.tell_step("message.redid", name);
             Ok(())
         }),
         Command::new("edit.deselect", Need::Check(something_picked), ActsOn::NotLayers, |app| {
@@ -47,6 +51,14 @@ fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
 }
 
 impl App {
+    /// It may have happened where he does not look.
+    fn tell_step(&mut self, label: &'static str, name: Option<&'static str>) {
+        let words = name.map(app_labels::text).unwrap_or_default();
+        let mut letters = words.chars();
+        let about = letters.next().map(|first| first.to_lowercase().chain(letters).collect()).unwrap_or_default();
+        self.notices.push(Notice { label, about });
+    }
+
     /// Opens the comp where something was taken back or done again.
     pub(crate) fn show_after_undo(&mut self, place: Option<Place>) {
         let there = |comp: &app_project::CompId| self.store.project().comp(*comp).is_some();

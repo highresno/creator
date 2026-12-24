@@ -183,3 +183,11 @@ fn a_linked_scale_takes_the_depth_along_where_there_is_some() {
     app.set_value(&Address::layer(empty, "scale"), half).unwrap();
     assert_eq!(number(&app, empty, "scale_z"), 100.0);
 }
+
+#[test]
+fn a_camera_alone_can_be_looked_at_from_outside() {
+    let (registry, mut app) = app(&["layer.new_solid", "layer.new_camera"]);
+    assert!(registry.why_not("view.free_3d", &app).is_none());
+    app.look_freely(false);
+    assert!(app.free_view().is_some());
+}

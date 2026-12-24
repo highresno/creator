@@ -147,3 +147,5 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | A drawing tool also draws when there is no comp: one is made first | "New text" and media in an empty project do the same | yes |
 | 2026-12-24 | A new mask has its rectangle picked | Its place and size are what he changes first | yes |
 | 2026-12-24 | Media dragged over clips snap to their ends and to marks while Ctrl is held | Everything else in the timeline does, and without it a clip can not be put right after another | yes |
+| 2026-12-24 | Every angle shows whole turns beside the degrees, also Rotation X and Y and that of a shape | One kind of field for all angles | yes |
+| 2026-12-24 | The 3D view can be opened when a camera is all there is in space | He places the camera first and sees where it stands | yes |
