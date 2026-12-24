@@ -2,18 +2,17 @@
 
 use crate::needs::Reason;
 use crate::{ActsOn, App, Command, Need};
-use app_project::Place;
+use app_project::{Place, Store};
+use std::sync::Arc;
 
 pub fn commands() -> Vec<Command> {
     vec![
         Command::new("edit.undo", Need::Undo, ActsOn::NotLayers, |app| {
-            let place = app.store.undo();
-            show(app, place);
+            step(app, app_project::Store::undo);
             Ok(())
         }),
         Command::new("edit.redo", Need::Redo, ActsOn::NotLayers, |app| {
-            let place = app.store.redo();
-            show(app, place);
+            step(app, app_project::Store::redo);
             Ok(())
         }),
         Command::new("edit.deselect", Need::Check(something_picked), ActsOn::NotLayers, |app| {
@@ -28,7 +27,17 @@ pub fn commands() -> Vec<Command> {
     ]
 }
 
-/// What changed is always on screen: undo opens the comp it happened in.
+/// What changed is always on screen: undo opens the comp it happened in, and the graph if that is what changed.
+fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
+    let before = Arc::clone(app.store.project());
+    let place = go(&mut app.store);
+    show(app, place);
+    let graph = place.and_then(|p| p.graph);
+    if let Some(graph) = graph.filter(|g| app.store.project().graph(*g) != before.graph(*g)) {
+        app.reveal_graph(graph);
+    }
+}
+
 fn show(app: &mut App, place: Option<Place>) {
     let there = |comp: &app_project::CompId| app.store.project().comp(*comp).is_some();
     let comp = place.and_then(|p| p.comp).filter(there);

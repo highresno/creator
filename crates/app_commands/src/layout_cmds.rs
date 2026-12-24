@@ -1,5 +1,6 @@
 //! Where the panels are. The window has the layouts; here are the names of what can be done with them.
 
+use crate::keys::Panel;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
 
@@ -24,6 +25,8 @@ pub enum LayoutRequest {
     Delete,
     /// The panel under the pointer over all others, or back.
     Maximize,
+    /// This panel is in front, in the area that has it, or in one more.
+    Show(Panel),
 }
 
 pub fn commands() -> Vec<Command> {

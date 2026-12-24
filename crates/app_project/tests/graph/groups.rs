@@ -1,6 +1,7 @@
 use crate::scene::Scene;
 use app_project::graph::{IN, OUT, Socket};
 use app_project::{Address, Driver, GraphId, ItemId, Name, SwapTo, Thing, Value};
+use app_time::Fps;
 use std::collections::BTreeSet;
 
 const WIDTH: &dyn Fn(ItemId) -> f64 = &|_| 188.0;
@@ -171,4 +172,32 @@ fn deleting_the_graph_of_an_effect_takes_the_effect_away() {
     let graph = s.graph;
     s.edit(|e| e.delete_graph(graph));
     assert!(s.store.project().item(s.effect).is_none());
+}
+
+#[test]
+fn a_graph_goes_to_another_project_with_the_groups_inside_it() {
+    let mut s = Scene::new();
+    let blur = s.add("gaussian_blur");
+    let (graph, start) = (s.graph, s.start);
+    s.wire((start, OUT), (blur, IN));
+    s.number(blur, "radius", 77.0);
+    let name = |n: u32| Name::Numbered { kind: "node_group".into(), number: n };
+    let outer = s.edit(|e| {
+        let inner = e.make_group(graph, &[blur].into(), name(1), &|_| 100.0)?;
+        e.make_group(graph, &[inner].into(), name(2), &|_| 100.0)
+    });
+    let outer = s.store.project().graph_of(s.home().node(outer).unwrap()).unwrap();
+    // The other project has its own things under the same numbers, and a group with the same name.
+    let mut other = Scene::new();
+    let taken = other.edit(|e| e.new_group(name(1), Fps::FPS_25));
+    let from = s.store.project().clone();
+    let came = other.edit(|e| e.bring_graph(&from, outer));
+    let project = other.store.project();
+    let held = |g: GraphId| project.graph(g).unwrap().nodes().iter().find_map(|n| project.graph_of(n));
+    let inner = held(came).unwrap();
+    assert!(inner != taken && held(inner).is_none());
+    assert_eq!([came, inner].map(|g| project.graph(g).unwrap().name.clone()), [name(3), name(2)]);
+    let nodes = project.graph(inner).unwrap().nodes();
+    let blur = nodes.iter().find(|n| n.kind.as_str() == "gaussian_blur").unwrap();
+    assert_eq!(blur.params.get("radius").unwrap().base, Value::Number(77.0));
 }

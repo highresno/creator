@@ -73,10 +73,16 @@ pub(crate) fn new_layer(
 
 fn add_effect(app: &mut App, kind: &str) -> Result<(), EditError> {
     let targets = app.targets();
+    let fps = app.comp().map_or(USUAL.1, |c| c.fps);
     let new = app.store.edit("effect.add", app.place(), |e| {
-        targets.iter().map(|layer| e.add_item(Thing::Layer(*layer), Family::Effect, kind)).collect::<Result<_, _>>()
+        let new = targets.iter().map(|layer| e.add_item(Thing::Layer(*layer), Family::Effect, kind));
+        let new: Vec<_> = new.collect::<Result<_, _>>()?;
+        if kind == schema::GRAPH_EFFECT {
+            crate::nodes::first_graph(e, &new, fps)?;
+        }
+        Ok(new)
     })?;
     // Its values are what he wants next.
-    app.session.parts = new;
+    app.session.parts = new.into_iter().collect();
     Ok(())
 }

@@ -59,6 +59,11 @@ pub const TWICE: f64 = 0.35;
 
 /// All but Media, where a letter is typed into its search.
 const TOOL_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties, Panel::Nodes];
+
+const fn nodes(key: &'static str, command: &'static str) -> KeyBinding {
+    KeyBinding { key, panels: &[Panel::Nodes], command }
+}
+
 const LAYER_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline];
 
 pub const BINDINGS: &[KeyBinding] = &[
@@ -124,6 +129,27 @@ pub const BINDINGS: &[KeyBinding] = &[
     media("Delete", "media.delete"),
     media("N", "media.sides"),
     media("F2", "media.rename"),
+    nodes("Shift+A", "nodes.palette"),
+    nodes("Shift+S", "nodes.swap"),
+    nodes("Ctrl+G", "nodes.group"),
+    nodes("Ctrl+Alt+G", "nodes.ungroup"),
+    nodes("Tab", "nodes.enter"),
+    nodes("Ctrl+J", "nodes.add_frame"),
+    nodes("Ctrl+H", "nodes.hide_unused"),
+    nodes("H", "nodes.fold"),
+    nodes("Ctrl+A", "nodes.select_all"),
+    nodes("Ctrl+C", "nodes.copy"),
+    nodes("Ctrl+X", "nodes.cut"),
+    nodes("Ctrl+V", "nodes.paste"),
+    nodes("Shift+D", "nodes.duplicate"),
+    nodes("G", "nodes.move"),
+    nodes("M", "nodes.mute"),
+    nodes("Num /", "nodes.solo"),
+    nodes("X", "nodes.delete"),
+    nodes("Delete", "nodes.delete"),
+    nodes("F", "nodes.frame_selected"),
+    nodes("F F", "nodes.frame_all"),
+    nodes("N", "nodes.toggle_side"),
 ];
 
 /// The command for a key in a panel.

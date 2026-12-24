@@ -172,6 +172,48 @@ const SCENES: &[Scene] = &[
         a.pick_place(MediaPlace::Unused, true);
         a.session.media.rule.words = "sea".into();
     }),
+    ("nodes open, none picked", NODES, |_| {}),
+    ("nodes, all picked", NODES, |a| pick_nodes(a, |_| true)),
+    ("nodes, all picked, pointer over them", NODES, |a| {
+        pick_nodes(a, |_| true);
+        a.session.nodes.pointer = Some([100.0, 100.0]);
+    }),
+    ("nodes, one picked", NODES, |a| pick_nodes(a, |k| k == "math")),
+    ("nodes, the ends picked", NODES, |a| pick_nodes(a, |k| k == "in" || k == "out")),
+    ("nodes, two loose ones and a wide one", NODES, |a| {
+        for kind in ["value", "math", "menu_switch"] {
+            pick_nodes(a, |_| false);
+            run(a, &format!("nodes.add_{kind}"));
+        }
+        pick_nodes(a, |k| k != "in" && k != "out");
+        a.set_node_width(Some(300.0)).unwrap();
+        run(a, "nodes.copy");
+        pick_nodes(a, |k| k != "in" && k != "out" && k != "value");
+    }),
+    ("nodes, a group picked with others", NODES, |a| {
+        make_group(a);
+        run(a, "nodes.add_math");
+        pick_nodes(a, |k| k == "group" || k == "math");
+        run(a, "nodes.library_save");
+    }),
+    ("in a group", NODES, |a| {
+        make_group(a);
+        run(a, "nodes.enter");
+        pick_nodes(a, |k| k == "math");
+    }),
+    ("a group picked that is kept in the library", NODES, |a| {
+        make_group(a);
+        run(a, "nodes.library_save");
+    }),
+    ("nodes pinned, no layer picked", NODES, |a| {
+        run(a, "nodes.pin");
+        a.pick([]);
+        a.session.nodes.copied = None;
+    }),
+    ("nodes on a locked layer", NODES, |a| {
+        pick_nodes(a, |k| k == "math");
+        lock_first(a);
+    }),
     ("empty paint layer", &["comp.new"], |a| add_paint(a, 0)),
     ("painted", &["comp.new"], |a| {
         add_paint(a, 1);
@@ -187,6 +229,24 @@ const SCENES: &[Scene] = &[
     }),
     ("a program that updates itself", &[], handed_out),
 ];
+
+/// A blur and a math node on a graph.
+const NODES: &[&str] = &["layer.new_solid", "effect.effect_nodes", "nodes.add_gaussian_blur", "nodes.add_math"];
+
+fn run(app: &mut App, id: &str) {
+    Registry::default().run(id, app).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+}
+
+fn pick_nodes(app: &mut App, wanted: fn(&str) -> bool) {
+    let nodes = app.open_graph().unwrap().nodes().iter().filter(|n| wanted(n.kind.as_str()));
+    let nodes: Vec<_> = nodes.map(|n| n.id).collect();
+    app.pick_nodes(nodes);
+}
+
+fn make_group(app: &mut App) {
+    pick_nodes(app, |k| k == "math" || k == "gaussian_blur");
+    run(app, "nodes.group");
+}
 
 /// The pointer is on this value of the active layer.
 fn point_at(app: &mut App, param: &str) {
@@ -312,14 +372,15 @@ fn lock_first(app: &mut App) {
     app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
 }
 
-type Seen = (Arc<Project>, app_commands::Session, usize);
+type Seen = (Arc<Project>, app_commands::Session, usize, app_commands::nodes::Library);
 
 fn look(app: &App) -> Seen {
-    (Arc::clone(app.store.project()), app.session.clone(), app.requests.len() + app.file_requests.len())
+    let asked = app.requests.len() + app.file_requests.len();
+    (Arc::clone(app.store.project()), app.session.clone(), asked, app.library.clone())
 }
 
-fn same((p1, s1, r1): &Seen, (p2, s2, r2): &Seen) -> bool {
-    p1.same_content(p2) && s1 == s2 && r1 == r2
+fn same((p1, s1, r1, l1): &Seen, (p2, s2, r2, l2): &Seen) -> bool {
+    p1.same_content(p2) && s1 == s2 && r1 == r2 && l1 == l2
 }
 
 #[test]
@@ -368,7 +429,8 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
     let first_effects = |a: &mut App| {
         a.session.parts = a.selected().iter().map(|l| l.items.of(Family::Effect)[0].id).collect();
     };
-    let setups: [Setup; 15] = [
+    let setups: [Setup; 16] = [
+        (&four("layer.new_solid"), nothing, &["nodes.new_graph"], nothing),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], change_effects),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], first_effects),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur"], |a| {
@@ -444,7 +506,12 @@ fn a_command_that_is_not_for_all_picked_changes_none_or_says_it_is_for_one() {
         for (name, setup, then) in SCENES {
             let mut app = scene(&registry, setup, then);
             let before = Arc::clone(app.store.project());
-            if registry.run(&command.id, &mut app).is_err() || command.id == "edit.undo" || command.id == "edit.redo" {
+            let not_here = command.acts_on == ActsOn::AllUsers;
+            if registry.run(&command.id, &mut app).is_err()
+                || not_here
+                || command.id == "edit.undo"
+                || command.id == "edit.redo"
+            {
                 continue;
             }
             let layers = before.comps().flat_map(|c| c.layers().cloned().collect::<Vec<_>>());

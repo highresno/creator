@@ -413,6 +413,16 @@ impl Arrangement {
         std::mem::replace(&mut area.shown, at) != at
     }
 
+    /// To the front if it is somewhere, else as a tab where the timeline is, or in the first area.
+    pub fn bring(&mut self, panel: Panel) -> bool {
+        if self.tree_of(panel).is_some() {
+            return self.show(panel);
+        }
+        let first = self.root.areas().first().map(|a| a.panel());
+        let beside = self.tree_of(Panel::Timeline).map(|_| Panel::Timeline).or(first);
+        beside.is_some_and(|b| self.add_tab(b, panel))
+    }
+
     /// One more tab beside `beside`. A panel that is somewhere else moves here.
     pub fn add_tab(&mut self, beside: Panel, new: Panel) -> bool {
         let elsewhere = self.tree_of(new).is_some();

@@ -1,0 +1,286 @@
+//! Adding nodes: a command for each kind, and the list of everything that can be added or would fit on a wire.
+
+use super::board::{fit_frame, grid};
+use super::place::{Placing, Pulled, What, layer_picture};
+use super::{NodesRequest, a_graph, a_node};
+use crate::needs::when;
+use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
+use app_project::graph::{Flow, GraphInput, Socket, kind};
+use app_project::schema::{self, ParamSpec};
+use app_project::{Edit, EditError, Family, GraphId, ItemId, Name, Project, SwapTo, Thing, Value, ValueKind};
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+/// Every kind that is added by its name. The others have a command of their own, or come by themselves.
+fn kinds() -> impl Iterator<Item = &'static str> {
+    let own = [kind::IN, kind::OUT, kind::FRAME, kind::GROUP, kind::REPEAT_IN, kind::REPEAT_OUT];
+    let nodes = schema::items(Family::Node).iter().filter(move |n| !own.contains(&n.key));
+    nodes.chain(schema::effect_nodes()).map(|n| n.key)
+}
+
+pub(super) fn commands() -> Vec<Command> {
+    let add = |id: String, run: fn(&mut App) -> Result<(), EditError>| {
+        Command::new(id, Need::Check(a_graph), ActsOn::NotLayers, run)
+    };
+    let mut out: Vec<Command> = kinds()
+        .map(|kind| {
+            let run = move |app: &mut App| app.add_to_graph(What::Kind(kind.to_owned()), None);
+            Command::new(format!("nodes.add_{kind}"), Need::Check(a_graph), ActsOn::NotLayers, run)
+        })
+        .collect();
+    out.extend([
+        add("nodes.add_inputs".into(), |app| app.add_to_graph(What::Kind(kind::IN.into()), None)),
+        add("nodes.add_repeat".into(), |app| app.add_to_graph(What::Repeat, None)),
+        add("nodes.add_frame".into(), add_frame),
+        Command::new("nodes.add_layer_input", Need::Check(can_change_inputs), ActsOn::AllUsers, |app| {
+            app.add_input(GraphInput::picture(Name::Word("name.layer".into())))
+        }),
+        add("nodes.add_section".into(), |app| {
+            let (Some(graph), input) = (open(app), app.session.nodes.input.clone()) else { return Ok(()) };
+            let place = app.place();
+            app.store.edit("nodes.add_section", place, |e| {
+                let input = input.filter(|i| e.project().graph(graph).is_some_and(|g| g.input(i.as_str()).is_some()));
+                e.add_section(graph, input.as_ref().map(|i| i.as_str())).map(|_| ())
+            })
+        }),
+        add("nodes.palette".into(), |app| {
+            app.requests.push(ViewRequest::Nodes(NodesRequest::Palette));
+            Ok(())
+        }),
+        Command::new("nodes.swap", Need::Check(|a| a_node(a, can_swap)), ActsOn::NotLayers, |app| {
+            app.requests.push(ViewRequest::Nodes(NodesRequest::Swap));
+            Ok(())
+        }),
+    ]);
+    out
+}
+
+fn open(app: &App) -> Option<GraphId> {
+    app.shown_graph().map(|s| s.graph)
+}
+
+/// Everybody who uses the graph gets the new value, so none of them may be locked.
+pub(super) fn can_change_inputs(app: &App) -> Result<(), Reason> {
+    a_graph(app)?;
+    let project = app.store.project();
+    let users = open(app).map(|g| project.users(g)).unwrap_or_default();
+    let is_locked = |user: &ItemId| match project.holder(*user) {
+        Some(Thing::Layer(id)) => {
+            project.layer(id).zip(project.comp_of(Thing::Layer(id))).is_some_and(|(l, comp)| comp.is_locked(l))
+        }
+        _ => false,
+    };
+    when(!users.iter().any(is_locked), "locked")
+}
+
+/// Around the picked nodes, else an empty one where he is.
+fn add_frame(app: &mut App) -> Result<(), EditError> {
+    let Some(graph) = open(app) else { return Ok(()) };
+    let picked = app.picked_nodes().into_iter().filter(|n| n.kind.as_str() != kind::FRAME);
+    let picked: BTreeSet<ItemId> = picked.map(|n| n.id).collect();
+    let (view, place) = (&app.session.nodes, app.place());
+    let (at, sizes) = (view.pointer.unwrap_or(view.middle), view.sizes.clone());
+    let frame = app.store.edit("nodes.add_frame", place, |e| {
+        let frame = e.add_node(graph, kind::FRAME, at.map(grid))?;
+        fit_frame(e, graph, frame, &picked, &sizes)?;
+        Ok(frame)
+    })?;
+    app.pick_nodes([frame]);
+    Ok(())
+}
+
+pub(super) fn can_swap(kind: &str) -> bool {
+    kinds().any(|k| k == kind && k != kind::REROUTE) || kind == kind::GROUP
+}
+
+/// Something in the list: what it adds, and which of its sockets the wire he pulled would go on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Offer {
+    pub what: What,
+    pub pulled: Option<Pulled>,
+    pub of: OfferOf,
+    /// The socket, when there is a choice between several.
+    pub socket: Option<Name>,
+    /// It fits as it is, without being turned into a number first. Those come first.
+    pub near: bool,
+}
+
+/// What to call it, and where it comes from.
+#[derive(Debug, Clone, PartialEq)]
+pub enum OfferOf {
+    Kind(&'static str),
+    Repeat,
+    Group(GraphId),
+    /// By its number in the library.
+    Library(Arc<str>),
+    NewGroup,
+    Input(Name),
+    NewInput,
+    LayerPicture,
+}
+
+/// The end of a wire he let go over nothing.
+#[derive(Debug, Clone, PartialEq)]
+pub enum OfferFrom {
+    Output(Socket),
+    Input(Socket),
+}
+
+/// A socket something would have, before it is there.
+struct Free {
+    socket: Socket,
+    flow: Flow,
+    name: Name,
+}
+
+impl App {
+    /// A new input of the open graph, that is open in the list then.
+    pub fn add_input(&mut self, input: GraphInput) -> Result<(), EditError> {
+        let Some(graph) = open(self) else { return Ok(()) };
+        let key = self.store.edit("step.add_input", self.place(), |e| {
+            let has_view =
+                e.project().graph(graph).is_some_and(|g| g.nodes().iter().any(|n| n.kind.as_str() == kind::IN));
+            if !has_view {
+                e.add_node(graph, kind::IN, [0.0; 2])?;
+            }
+            e.add_input(graph, input)
+        })?;
+        self.session.nodes.input = Some(key);
+        Ok(())
+    }
+
+    /// Everything that can be added now; for a wire only what fits on it, with a row for each socket it fits.
+    pub fn offers(&self, from: Option<&OfferFrom>) -> Vec<Offer> {
+        let (Some(shown), project) = (self.shown_graph(), self.store.project()) else { return Vec::new() };
+        let mut out = Vec::new();
+        if let Some(OfferFrom::Input(to)) = from {
+            out.extend(offered_inputs(project, shown.graph, to));
+        }
+        let plain = |what, of| Offer { what, pulled: None, of, socket: None, near: true };
+        let mut new = vec![(What::Repeat, OfferOf::Repeat)];
+        new.extend(kinds().map(|k| (What::Kind(k.to_owned()), OfferOf::Kind(k))));
+        let groups = project.graphs().filter(|g| !project.graph_holds(g.id, shown.graph));
+        new.extend(groups.map(|g| (What::Group(g.id), OfferOf::Group(g.id))));
+        let is_group = project.graph(shown.graph).is_some_and(|g| g.is_group());
+        let Some(from) = from else {
+            new.push((What::Kind(kind::IN.into()), OfferOf::Kind(kind::IN)));
+            new.push((What::Kind(kind::FRAME.into()), OfferOf::Kind(kind::FRAME)));
+            new.push((What::NewGroup, OfferOf::NewGroup));
+            let brought = self.library.not_in(project).map(|(number, kept)| {
+                let what = What::Brought { project: Arc::clone(&kept.project), graph: kept.graph };
+                (what, OfferOf::Library(Arc::clone(number)))
+            });
+            new.extend(brought);
+            return new.into_iter().map(|(what, of)| plain(what, of)).collect();
+        };
+        if matches!(from, OfferFrom::Input(_)) && !is_group {
+            new.push((layer_picture(), OfferOf::LayerPicture));
+        }
+        for (what, of) in new {
+            out.extend(self.on_wire(shown.graph, from, &what, &of));
+        }
+        // What fits as it is comes first; the rest stays in its order.
+        out.sort_by_key(|o| !o.near);
+        out
+    }
+
+    /// The sockets of something that is not there yet: it is tried on the side.
+    fn on_wire(&self, graph: GraphId, from: &OfferFrom, what: &What, of: &OfferOf) -> Vec<Offer> {
+        let placing = Placing { graph, what: what.clone(), pulled: None, from: [0.0; 2] };
+        let tried = self.store.would(|e| {
+            let (first, last) = placing.try_on(e)?;
+            let project = e.project();
+            let wiring = project.wiring(graph).ok_or(EditError::Missing("the graph"))?;
+            Ok(match from {
+                OfferFrom::Output(from) => {
+                    let flow = wiring.flow_out(from);
+                    let ways = free_inputs(project, graph, first).into_iter();
+                    ways.map(|w| (flow.fits(w.flow), flow.is_near(w.flow), w)).collect::<Vec<_>>()
+                }
+                OfferFrom::Input(to) => {
+                    let wanted = wiring.flow_in(to);
+                    let only = wiring.graph.look(last).only;
+                    let ports = wiring.ports_out(last).into_iter();
+                    let ports = ports.filter(|p| only.as_ref().is_none_or(|o| *o == p.key));
+                    let ways =
+                        ports.map(|p| Free { socket: Socket::new(last, p.key.as_str()), flow: p.flow, name: p.name });
+                    ways.map(|w| (w.flow.fits(wanted), w.flow.is_near(wanted), w)).collect()
+                }
+            })
+        });
+        let ways: Vec<_> = tried.unwrap_or_default().into_iter().filter(|(fits, ..)| *fits).collect();
+        let several = ways.len() > 1;
+        let offer = |(_, near, way): (bool, bool, Free)| {
+            let on = Some((way.socket.key, way.socket.part));
+            let pulled = match from {
+                OfferFrom::Output(from) => Pulled::From(from.clone(), on),
+                OfferFrom::Input(to) => Pulled::To(to.clone(), on),
+            };
+            let socket = several.then_some(way.name);
+            Offer { what: what.clone(), pulled: Some(pulled), of: of.clone(), socket, near }
+        };
+        ways.into_iter().map(offer).collect()
+    }
+
+    /// The picked nodes become this; wires and values that fit stay.
+    pub fn swap_nodes(&mut self, to: &SwapTo) -> Result<(), EditError> {
+        let Some(graph) = open(self) else { return Ok(()) };
+        let picked = self.picked_nodes().into_iter().filter(|n| can_swap(n.kind.as_str()));
+        let picked: Vec<ItemId> = picked.map(|n| n.id).collect();
+        self.store
+            .edit("nodes.swap", self.place(), |e| picked.iter().try_for_each(|node| e.swap_node(graph, *node, to)))
+    }
+
+    /// What the picked nodes can become.
+    pub fn swap_offers(&self) -> Vec<(OfferOf, SwapTo)> {
+        let (Some(graph), project) = (open(self), self.store.project()) else { return Vec::new() };
+        let kinds = kinds().filter(|k| *k != kind::REROUTE).map(|k| (OfferOf::Kind(k), SwapTo::Kind(k.to_owned())));
+        let groups = project.graphs().filter(|g| !project.graph_holds(g.id, graph));
+        kinds.chain(groups.map(|g| (OfferOf::Group(g.id), SwapTo::Group(g.id)))).collect()
+    }
+}
+
+/// The inputs of the graph for a socket: a new one, or one that is there.
+fn offered_inputs(project: &Project, graph: GraphId, to: &Socket) -> Vec<Offer> {
+    let Some(wiring) = project.wiring(graph) else { return Vec::new() };
+    if wiring.graph.is_kind(to.node, kind::REROUTE) {
+        return Vec::new();
+    }
+    let wanted = wiring.flow_in(to);
+    let offer = |what, of, near| {
+        let pulled = Some(Pulled::To(to.clone(), None));
+        Offer { what, pulled, of, socket: None, near }
+    };
+    let new = offer(What::NewInput, OfferOf::NewInput, true);
+    let fits = wiring.graph.inputs.iter().filter(|i| i.flow().fits(wanted));
+    let old = fits.map(|i| offer(What::Input(i.key.clone()), OfferOf::Input(i.name.clone()), i.flow() == wanted));
+    std::iter::once(new).chain(old).collect()
+}
+
+/// The ways into a node, by the name of the socket.
+fn free_inputs(project: &Project, graph: GraphId, node: ItemId) -> Vec<Free> {
+    let Some(wiring) = project.wiring(graph) else { return Vec::new() };
+    let ports = wiring.ports_in(node).into_iter();
+    let ports = ports.map(|p| Free { socket: Socket::new(node, p.key.as_str()), flow: p.flow, name: p.name });
+    let value = |spec: std::borrow::Cow<'static, ParamSpec>| {
+        let name = spec.name.clone().unwrap_or_else(|| Name::Word(format!("param.{}", spec.key).into()));
+        let part = (spec.kind() == ValueKind::Pair).then_some(0);
+        Free { socket: Socket { part, ..Socket::new(node, &spec.key) }, flow: Flow::of(&spec), name }
+    };
+    let values = project.rows(Thing::Item(node)).into_iter().map(value).filter(|f| f.flow != Flow::Other);
+    ports.chain(values).collect()
+}
+
+/// An effect that has no graph yet gets the first there is in the project. When there are others he chooses.
+pub(crate) fn first_graph(e: &mut Edit<'_>, effects: &[ItemId], fps: app_time::Fps) -> Result<(), EditError> {
+    if e.project().graphs().any(|g| !g.is_group()) {
+        return Ok(());
+    }
+    let graph = super::graphs::new_graph(e, fps)?;
+    effects.iter().try_for_each(|effect| use_graph(e, *effect, graph))
+}
+
+pub(super) fn use_graph(e: &mut Edit<'_>, effect: ItemId, graph: GraphId) -> Result<(), EditError> {
+    let at = app_project::Address::new(Thing::Item(effect), schema::GRAPH);
+    e.change_value(&at, app_time::Frame(0), &Value::Ref(Some(Thing::Graph(graph))), false)
+}

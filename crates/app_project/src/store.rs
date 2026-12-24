@@ -94,6 +94,11 @@ impl Store {
         Ok(result)
     }
 
+    /// What would come of a change, without making it: to know if a button is grey.
+    pub fn would<T>(&self, change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>) -> Result<T, EditError> {
+        changed(&self.now, change).map(|(_, result)| result)
+    }
+
     /// A change that goes on for a while (dragging, scrubbing, a colour picker): live, but one step in the end.
     pub fn begin_drag(&mut self, name: &'static str, place: Place) -> Result<(), EditError> {
         if self.drag.is_some() {

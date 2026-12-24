@@ -5,7 +5,7 @@ use app_commands::App;
 use app_media::MediaPool;
 use app_panels::ShownPicture;
 use app_project::CompId;
-use app_render::{Engine, Files, Gpu, Job, MediaPictures, NoMedia, Reading, Shot, Sources, Texture};
+use app_render::{Engine, Files, Gpu, Job, Look, MediaPictures, NoMedia, Reading, Shot, Sources, Texture};
 use app_text::Fonts;
 use app_ui_kit::picker::{Probe, SEEN};
 use app_ui_kit::{Context, Desk, TextureId};
@@ -82,7 +82,8 @@ impl EnginePicture {
     pub fn picture(&mut self, app: &App, divide: u32) -> Option<ShownPicture> {
         self.take_finished();
         if let Some(comp) = app.session.comp {
-            let shot = Shot { divide, ..Shot::new(comp, app.session.frame.0 as f64) };
+            let look = Look { solo: app.session.nodes.solo.clone(), shown: app.looked_at() };
+            let shot = Shot { divide, look, ..Shot::new(comp, app.session.frame.0 as f64) };
             let (revision, round) = (app.store.revision(), app.files.round());
             let arrived = self.arrived.load(Ordering::Relaxed);
             let is_same = |a: &Asked| {

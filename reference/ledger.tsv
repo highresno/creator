@@ -232,95 +232,104 @@ effect.mask	7	not_verified	app_render/tests/pictures/masks.rs::a_mask_cuts_the_l
 effect.text	7	partial	app_text/tests/text/looks.rs::a_part_of_the_text_has_its_own_size_and_colour
 effect.text_animator	7	partial	app_text/tests/text/animators.rs::every_change_shows_at_once_and_can_be_taken_away
 command.effect_name.rename	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.nodes.add_average	8	open	
-command.nodes.add_blend	8	open	
-command.nodes.add_boolean_math	8	open	
-command.nodes.add_brightness_contrast	8	open	
-command.nodes.add_checker	8	open	
-command.nodes.add_chroma_key	8	open	
-command.nodes.add_color	8	open	
-command.nodes.add_color_balance	8	open	
-command.nodes.add_combine_color	8	open	
-command.nodes.add_compare	8	open	
-command.nodes.add_coordinates	8	open	
-command.nodes.add_corner_pin	8	open	
-command.nodes.add_crop	8	open	
-command.nodes.add_curves	8	open	
-command.nodes.add_directional_blur	8	open	
-command.nodes.add_displace	8	open	
-command.nodes.add_exposure	8	open	
-command.nodes.add_frame	8	open	
-command.nodes.add_gaussian_blur	8	open	
-command.nodes.add_glow	8	open	
-command.nodes.add_gradient	8	open	
-command.nodes.add_gradient_map	8	open	
-command.nodes.add_grain	8	open	
-command.nodes.add_hue_saturation	8	open	
-command.nodes.add_image	8	open	
-command.nodes.add_inputs	8	open	
-command.nodes.add_invert	8	open	
-command.nodes.add_layer_input	8	open	
-command.nodes.add_lens_blur	8	open	
-command.nodes.add_lens_distortion	8	open	
-command.nodes.add_luma_key	8	open	
-command.nodes.add_map_range	8	open	
-command.nodes.add_math	8	open	
-command.nodes.add_menu_switch	8	open	
-command.nodes.add_mirror_tile	8	open	
-command.nodes.add_noise	8	open	
-command.nodes.add_number_curve	8	open	
-command.nodes.add_pixelate	8	open	
-command.nodes.add_posterize	8	open	
-command.nodes.add_radial_blur	8	open	
-command.nodes.add_random	8	open	
-command.nodes.add_repeat	8	open	
-command.nodes.add_reroute	8	open	
-command.nodes.add_scene_time	8	open	
-command.nodes.add_section	8	open	
-command.nodes.add_separate_color	8	open	
-command.nodes.add_set_alpha	8	open	
-command.nodes.add_shape	8	open	
-command.nodes.add_sharpen	8	open	
-command.nodes.add_shrink_grow_matte	8	open	
-command.nodes.add_spill_suppressor	8	open	
-command.nodes.add_switch	8	open	
-command.nodes.add_time_offset	8	open	
-command.nodes.add_transform	8	open	
-command.nodes.add_value	8	open	
-command.nodes.add_voronoi	8	open	
-command.nodes.add_white_balance	8	open	
-command.nodes.arrange	8	open	
-command.nodes.copy	8	open	
-command.nodes.cut	8	open	
-command.nodes.delete_graph	8	open	
-command.nodes.duplicate_graph	8	open	
-command.nodes.fold	8	open	
-command.nodes.group	8	open	
-command.nodes.hide_unused	8	open	
-command.nodes.insert_group	8	open	
-command.nodes.label_colour	8	open	
-command.nodes.library_remove	8	open	
-command.nodes.library_save	8	open	
-command.nodes.link_picked	8	open	
-command.nodes.menu_item	8	open	
-command.nodes.new_graph	8	open	
-command.nodes.open_panel	8	open	
-command.nodes.palette	8	open	
-command.nodes.paste	8	open	
-command.nodes.picture	8	open	
-command.nodes.pin	8	open	
-command.nodes.pull_out	8	open	
-command.nodes.rename	8	open	
-command.nodes.rename_graph	8	open	
-command.nodes.rename_group	8	open	
-command.nodes.reset_width	8	open	
-command.nodes.select_all	8	open	
-command.nodes.select_linked	8	open	
-command.nodes.separate	8	open	
-command.nodes.show	8	open	
-command.nodes.swap	8	open	
-command.nodes.time	8	open	
-command.nodes.ungroup	8	open	
+command.nodes.add_average	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_blend	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_boolean_math	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_brightness_contrast	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_checker	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_chroma_key	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_color	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_color_balance	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_combine_color	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_compare	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_coordinates	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_corner_pin	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_crop	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_curves	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_directional_blur	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_displace	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_exposure	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_frame	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_gaussian_blur	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_glow	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_gradient	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_gradient_map	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_grain	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_hue_saturation	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_image	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_inputs	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_invert	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_layer_input	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_lens_blur	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_lens_distortion	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_luma_key	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_map_range	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_math	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_menu_switch	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_mirror_tile	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_noise	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_number_curve	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_pixelate	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_posterize	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_radial_blur	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_random	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_repeat	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_reroute	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_scene_time	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_section	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_separate_color	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_set_alpha	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_shape	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_sharpen	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_shrink_grow_matte	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_spill_suppressor	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_switch	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_time_offset	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_transform	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_value	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_voronoi	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_white_balance	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.arrange	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.copy	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.cut	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.delete_graph	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.duplicate_graph	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.fold	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.group	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.hide_unused	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.insert_group	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.label_colour	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.library_remove	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.library_save	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.link_picked	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.menu_item	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.new_graph	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.open_panel	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.palette	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.paste	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.picture	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.pin	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.pull_out	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.rename	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.rename_graph	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.rename_group	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.reset_width	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.select_all	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.select_linked	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.separate	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.show	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.swap	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.time	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.ungroup	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.delete	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.duplicate	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.move	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.mute	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.solo	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.frame_selected	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.frame_all	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.enter	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.toggle_side	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 effect.brightness_contrast	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
 effect.checker	8	not_verified	app_render/tests/pictures/shapes.rs::checks_have_their_size_and_begin_in_the_middle
 effect.chroma_key	8	not_verified	app_render/tests/pictures/colors.rs::a_green_screen_goes_and_everything_else_stays

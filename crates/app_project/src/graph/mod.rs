@@ -53,6 +53,9 @@ pub struct Graph {
     /// The first and last node of each repeat.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub repeats: BTreeMap<ItemId, ItemId>,
+    /// Its number in his library, when it is kept there for other projects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<Arc<str>>,
 }
 
 /// A wire between two nodes. An input has at most one.
@@ -229,6 +232,7 @@ impl Graph {
             looks: BTreeMap::new(),
             lists: BTreeMap::new(),
             repeats: BTreeMap::new(),
+            library: None,
         }
     }
 

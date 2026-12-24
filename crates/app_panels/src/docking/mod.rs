@@ -259,6 +259,9 @@ impl Docking {
             LayoutRequest::SaveAsNew => self.layouts.save_as_new(),
             LayoutRequest::Delete => self.layouts.delete(),
             LayoutRequest::Maximize => self.maximize(self.hot),
+            LayoutRequest::Show(panel) => {
+                self.layouts.current().change(|now| now.bring(panel));
+            }
         }
     }
 

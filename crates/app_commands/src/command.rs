@@ -8,6 +8,8 @@ pub enum ActsOn {
     NotLayers,
     /// The same on every picked layer that is not locked, in one undo step.
     AllSelected,
+    /// What is changed is shared: every layer that uses it follows, picked or not, in one undo step.
+    AllUsers,
     /// Really only for one, and why.
     One(&'static str),
 }

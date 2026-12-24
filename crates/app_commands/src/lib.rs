@@ -18,6 +18,7 @@ pub mod media;
 mod media_cmds;
 mod name_cmds;
 mod needs;
+pub mod nodes;
 mod paint_cmds;
 mod part_cmds;
 mod place_cmds;

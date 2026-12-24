@@ -5,13 +5,14 @@ use crate::files::{AppFiles, FileRequest};
 use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::media::MediaSession;
+use crate::nodes::{Library, NodesRequest, NodesView};
 use crate::places::Boxes;
 use crate::preferences::{Preferences, SettingsPage};
 use crate::shelf::Shelf;
 use crate::{Operation, ViewSettings};
 use app_project::{
-    Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, RulerGuideId,
-    Store, Thing, Value,
+    Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Moment, Place,
+    RulerGuideId, Store, Thing, Value,
 };
 use app_text::Fonts;
 use app_time::Frame;
@@ -42,6 +43,8 @@ pub struct Session {
     /// What the viewer draws over the picture.
     pub view: ViewSettings,
     pub media: MediaSession,
+    /// What the Nodes panel shows.
+    pub nodes: NodesView,
     pub pointed: Pointed,
     /// The value he copied.
     pub copied: Option<Copied>,
@@ -115,6 +118,7 @@ pub enum ViewRequest {
     OpenExport,
     /// What is new in the app.
     OpenUpdates,
+    Nodes(NodesRequest),
     /// The round menu, with the tools of this panel.
     OpenTools(Panel),
     /// Move, scale or turn what is picked with the pointer, until he clicks.
@@ -167,6 +171,8 @@ pub struct App {
     pub fonts: Arc<Fonts>,
     /// The colours he keeps. Not in the project, so undo does not touch it.
     pub shelf: Shelf,
+    /// The groups he keeps for all his projects.
+    pub library: Library,
     /// The one way to the files on his disks.
     pub files: AppFiles,
     pub(crate) boxes: RefCell<Boxes>,
@@ -224,6 +230,7 @@ impl App {
             Thing::Layer(layer) => (layer, None),
             Thing::Item(id) => match project.holder(id) {
                 Some(Thing::Layer(layer)) => (layer, project.items(Thing::Layer(layer)).and_then(|i| i.get(id))),
+                Some(Thing::Graph(graph)) => return self.same_nodes(graph, id).into_iter().map(Thing::Item).collect(),
                 _ => return vec![at.owner],
             },
             _ => return vec![at.owner],
@@ -240,6 +247,15 @@ impl App {
             }
         };
         targets.into_iter().filter_map(owner_on).collect()
+    }
+
+    /// A picked node, and the others of its kind that are picked with it.
+    fn same_nodes(&self, graph: GraphId, node: ItemId) -> Vec<ItemId> {
+        let nodes = self.store.project().graph(graph).map_or(&[][..], |g| g.nodes());
+        let kind = nodes.iter().find(|n| n.id == node && self.session.parts.contains(&n.id)).map(|n| &n.kind);
+        let same = nodes.iter().filter(|n| Some(&n.kind) == kind && self.session.parts.contains(&n.id));
+        let same: Vec<_> = same.map(|n| n.id).collect();
+        if same.is_empty() { vec![node] } else { same }
     }
 
     /// The same part on every picked layer: the second blur here is the second blur there. As in [`App::same_value`].
@@ -263,7 +279,7 @@ impl App {
     }
 
     pub fn place(&self) -> Place {
-        Place { comp: self.session.comp, graph: None }
+        Place { comp: self.session.comp, graph: self.shown_graph().map(|g| g.graph) }
     }
 
     pub fn pick(&mut self, layers: impl IntoIterator<Item = LayerId>) {
