@@ -122,3 +122,18 @@ jobs:
         env:
           CHANNEL: ${{ github.ref_name == 'main' && 'stable' || 'experimental' }}
           GH_TOKEN: ${{ github.token }}
+  # The line he pastes, in the PowerShell that comes with Windows.
+  setup:
+    needs: publish
+    if: github.ref_name == 'experimental'
+    runs-on: windows-latest
+    steps:
+      - shell: powershell
+        run: |
+          irm https://raw.githubusercontent.com/highresno/creator/experimental/setup.ps1 | iex
+          Start-Sleep 10
+          if (-not (Get-Process video_app -ErrorAction SilentlyContinue)) { throw 'the app does not run' }
+          $links = @(Get-ChildItem ([Environment]::GetFolderPath('Desktop')), ([Environment]::GetFolderPath('Programs')) -Filter *.lnk)
+          $links | ForEach-Object { Write-Output $_.FullName }
+          Get-ChildItem "$env:APPDATA" -Recurse -Filter log.txt | Where-Object FullName -match video_app | Get-Content
+          Get-Process video_app | Stop-Process
