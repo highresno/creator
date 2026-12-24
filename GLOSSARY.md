@@ -95,6 +95,13 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `fault` | Why the code on a value gives nothing: `circle`, `too_much` or something in the code | `crates/app_project/src/eval.rs` |
 | `work` | How much a value has cost to work out, in steps, never in seconds | same |
 | `scripts`, `engine` | Runs expressions; one JavaScript engine with the After Effects words in it | `crates/app_expr/src/engine.rs` |
+| `space`, `is_in_space` | Where layers with a depth stand: x right, y down, z away. A layer that is not there is `flat` | `crates/app_project/src/space.rs` |
+| `view` (space) | From where, and how, space is seen: by a camera or by him | `crates/app_geom/src/space.rs` |
+| `free view` | Space seen from outside. A way of looking, never saved | `crates/app_commands/src/free_view.rs` |
+| `depth` | How far away something is from who looks. 1 = seen in its own size | `crates/app_geom/src/lib.rs` |
+| `held`, `deep` | What the handles are around, and how it stands in space | `crates/app_commands/src/holding.rs` |
+| `way` | One of the three axes: right, down, away | `crates/app_commands/src/view.rs` |
+| `piece`, `cut` (space) | A part of a layer that nothing goes through, and the line where it ends | `crates/app_render/src/sorting.rs` |
 | `scene` | A Blender scene as media: its file, scene, camera and pass | `crates/app_project/src/library.rs` |
 | `pass` | One of the pictures a scene gives at once: colour, depth, normals ... | same |
 | `maker` | The Blender without a window that the app starts to make pictures | `crates/app_scenes/src/maker.rs` |

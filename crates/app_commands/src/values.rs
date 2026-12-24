@@ -4,6 +4,7 @@
 //! Resetting gives each its own default. One action = one step.
 
 use crate::App;
+use crate::space_cmds::make_with_depth;
 use app_project::{Address, CompId, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
 use app_time::Fps;
 
@@ -118,14 +119,14 @@ impl App {
         if !self.store.is_dragging() {
             self.store.begin_drag("step.value", self.place())?;
         }
-        let (all, how) = (self.same_value(at), self.change());
-        self.store.drag(|e| all.iter().try_for_each(|at| how.make(e, at, &change)))
+        let (all, how, linked) = (self.same_value(at), self.change(), self.link_of(at) == Link::SameFactor);
+        self.store.drag(|e| all.iter().try_for_each(|at| make_with_depth(&how, e, at, linked, &change)))
     }
 
     /// The same value for all.
     pub fn set_value(&mut self, at: &Address, change: impl Fn(&Value) -> Value) -> Result<(), EditError> {
-        let how = self.change();
-        self.on_same("step.value", at, |e, at| how.make(e, at, &change))
+        let (how, linked) = (self.change(), self.link_of(at) == Link::SameFactor);
+        self.on_same("step.value", at, |e, at| make_with_depth(&how, e, at, linked, &change))
     }
 
     pub fn reset_value(&mut self, at: &Address) -> Result<(), EditError> {

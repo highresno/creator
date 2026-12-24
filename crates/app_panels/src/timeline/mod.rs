@@ -437,20 +437,15 @@ impl Timeline {
         pie::show(ui.ctx(), desk, pie_id(), &slots, now);
         menu::show(ui.ctx(), on_clip(), |m| layer_menus::rows(m, desk, &["timeline.frame_selected"]));
         menu::show(ui.ctx(), on_nothing(), |m| {
-            const NEW: [&str; 7] = [
-                "text.new",
-                "layer.new_solid",
+            const NEW: [&str; 6] = [
                 "layer.new_adjustment",
                 "layer.new_empty",
-                "layer.new_camera",
+                "layer.new_solid",
                 "layer.new_vector",
-                "layer.new_paint",
+                "text.new",
+                "layer.new_camera",
             ];
-            for id in NEW {
-                if desk.commands.get(id).is_some() {
-                    m.command(desk, id);
-                }
-            }
+            NEW.iter().for_each(|id| m.command(desk, id));
             m.line();
             m.command(desk, "layer.paste");
             m.line();

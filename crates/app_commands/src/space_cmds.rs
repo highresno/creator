@@ -1,10 +1,11 @@
 //! Layers that stand in space, and cameras.
 
 use crate::add_cmds::new_layer;
+use crate::letters::Change;
 use crate::needs::{Reason, when};
 use crate::{ActsOn, App, Command, Need};
 use app_project::schema::IN_SPACE;
-use app_project::{Address, Layer, LayerId, LayerKind, Project, Thing, Value};
+use app_project::{Address, Edit, EditError, Layer, LayerId, LayerKind, Project, Thing, Value};
 
 pub fn commands() -> Vec<Command> {
     vec![
@@ -57,4 +58,33 @@ pub(crate) fn may_be_faced(project: &Project, from: &[Address], layer: &Layer) -
     }
     let comp = project.comp_of(Thing::Layer(layer.id));
     layer.spec(IN_SPACE).is_some() && comp.is_some_and(|c| !c.hangs_on(layer.id, &cameras))
+}
+
+const DEEP: &str = "scale_z";
+
+/// Has it something to spread in depth, so that there is a row for it?
+pub(crate) fn has_depth(project: &Project, layer: LayerId) -> bool {
+    project.rows(Thing::Layer(layer)).iter().any(|s| s.key == DEEP)
+}
+
+/// Makes a change. When the numbers of the scale are linked, the depth grows just as much as they do.
+pub(crate) fn make_with_depth(
+    how: &Change,
+    e: &mut Edit<'_>,
+    at: &Address,
+    is_linked: bool,
+    new: impl Fn(&Value) -> Value,
+) -> Result<(), EditError> {
+    let layer = if let Thing::Layer(layer) = at.owner { layer } else { return how.make(e, at, new) };
+    if !is_linked || !has_depth(e.project(), layer) {
+        return how.make(e, at, new);
+    }
+    let width = |e: &Edit<'_>| e.project().value(at, how.frame).and_then(|v| v.pair()).map_or(0.0, |[x, _]| x);
+    let was = width(e);
+    how.make(e, at, new)?;
+    let times = width(e) / was;
+    if was == 0.0 || times == 1.0 {
+        return Ok(());
+    }
+    how.make(e, &Address::layer(layer, DEEP), |deep| deep.map(|_, n| n * times))
 }

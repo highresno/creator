@@ -438,11 +438,11 @@ node.transform	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_nod
 node.value	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 node.voronoi	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 node.white_balance	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
-command.layer.new_camera	9	partial	app_commands/tests/space.rs::the_first_camera_lies_on_top_and_makes_layers_stand_in_space
+command.layer.new_camera	9	not_verified	app_commands/tests/space.rs::the_first_camera_lies_on_top_and_makes_layers_stand_in_space
 command.layer.new_adjustment	9	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
 command.layer.open_comp	9	not_verified	video_app/tests/window/comps.rs::a_double_click_goes_in_and_the_path_goes_back
 command.layer.precompose	9	not_verified	app_project/tests/clips.rs::layers_become_a_comp_that_takes_their_place
-command.layer.three_d	9	partial	app_commands/tests/space.rs::the_switch_does_the_same_to_all_that_are_picked
+command.layer.three_d	9	not_verified	app_commands/tests/space.rs::the_switch_does_the_same_to_all_that_are_picked
 command.marker.colour	9	not_verified	app_commands/tests/timeline.rs::what_needs_the_pointer_or_a_list_is_asked_of_the_panel
 command.marker.delete	9	not_verified	app_commands/tests/timeline.rs::markers_are_set_walked_picked_and_deleted
 command.marker.delete_clips	9	not_verified	app_commands/tests/timeline.rs::markers_are_set_walked_picked_and_deleted
@@ -460,8 +460,8 @@ command.paint.new_drawing	9	partial	app_commands/tests/every_command.rs::white_d
 command.paint.onion	9	open	
 command.timeline.groups	9	not_verified	app_commands/tests/timeline.rs::layers_alone_and_groups_of_them
 command.timeline.move	5	not_verified	video_app/tests/window/timeline.rs::g_moves_without_a_button_and_takes_a_number
-command.view.camera_here	9	partial	app_commands/tests/space_moves.rs::space_is_seen_from_outside_and_the_camera_goes_there
-command.view.free_3d	9	partial	app_commands/tests/space_moves.rs::the_free_view_is_only_for_what_stands_in_space
+command.view.camera_here	9	not_verified	app_commands/tests/space_moves.rs::space_is_seen_from_outside_and_the_camera_goes_there
+command.view.free_3d	9	not_verified	app_commands/tests/space_moves.rs::the_free_view_is_only_for_what_stands_in_space
 rule.play_comp	5	partial	app_audio/tests/sound/playing.rs::the_picture_shows_what_is_heard_and_not_what_was_handed_over
 rule.play_range_loop	5	partial	app_audio/tests/sound/playing.rs::it_goes_round_in_the_range_without_a_gap
 rule.sound_mute	5	partial	app_audio/tests/sound/mixing.rs::mute_sound_off_track_mute_and_solo_are_heard
@@ -575,3 +575,11 @@ rule.timeline_sort_effects	5	not_verified	video_app/tests/window/timeline.rs::ef
 rule.timeline_thumb_colour	5	not_verified	video_app/tests/window/timeline.rs::a_click_beside_the_keyframes_keeps_all_picked_and_twice_on_the_picture_opens_the_colour
 rule.search_recent_and_pinned	5	not_verified	video_app/tests/window/main.rs::search_begins_with_what_he_used_last_and_pinned_in_that_panel
 rule.brightness	5	not_verified	video_app/tests/window/settings.rs::the_greys_get_lighter_and_darker_and_backspace_puts_them_back
+rule.space_arrows	9	not_verified	video_app/tests/window/space.rs::the_arrow_of_an_axis_is_dragged_and_z_goes_straight_away
+rule.space_axis_keys	9	not_verified	video_app/tests/window/space.rs::r_and_an_axis_tilts_it_and_z_moves_it_by_a_number
+rule.space_walk	9	not_verified	video_app/tests/window/space.rs::space_is_looked_at_from_outside_and_walked_around
+rule.space_camera_values	9	not_verified	video_app/tests/window/space.rs::a_camera_has_its_own_values_and_is_seen_as_the_frame_it_films
+rule.space_nearest_hit	9	not_verified	app_commands/tests/space_moves.rs::a_click_hits_the_nearest_and_a_flat_layer_divides
+rule.space_scale_depth	9	not_verified	app_commands/tests/space_moves.rs::a_linked_scale_takes_the_depth_along_where_there_is_some
+rule.space_cut	9	not_verified	app_render/tests/pictures/spaces.rs::layers_that_go_through_each_other_are_cut_where_they_meet
+rule.space_focus	9	not_verified	app_render/tests/pictures/spaces.rs::what_the_camera_is_not_focused_on_is_blurred_evenly

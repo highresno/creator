@@ -106,8 +106,13 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Everything that points at a thing | `Project::users_of` | `crates/app_project/src/edit/masks.rs` |
 | The parent and the label colour of the picked layers | `App::possible_parents`, `set_parent`, `set_label` | `crates/app_commands/src/layer_cmds.rs` |
 | Code on a value, from any field | `App::write_code`, `drag_code`, `turn_code` | `crates/app_commands/src/value_cmds.rs` |
-| Where a layer is in the picture, and which one is under a point | `App::layer_corners`, `layer_box`, `layer_at` | `crates/app_commands/src/places.rs` |
-| Moving, scaling, turning all that is picked, or anything else with handles | `Held`, `Change`, `App::held_layers` | `crates/app_commands/src/places.rs` |
+| Where a layer is in the picture, and which one is under a point | `App::layer_corners`, `layer_outline`, `layer_box`, `layer_at` | `crates/app_commands/src/places.rs` |
+| From a layer's own pixels to the picture he sees, through the camera or from outside | `App::seen_matrix`, `seen_from` | `crates/app_commands/src/free_view.rs` |
+| Looking at space from outside, walking around in it, the lines of a camera | `App::look_freely`, `orbit`, `camera_lines` | same |
+| Moving, scaling, turning all that is picked, flat or in space, or anything else with handles | `Held`, `Change`, `App::held_layers` | `crates/app_commands/src/holding.rs` |
+| Places, turns and looks in space | `Space`, `Parts`, `View` | `crates/app_geom/src/space.rs` |
+| Where a layer stands in space, the camera that films, what is in focus | `Eval::space`, `view`, `focus` | `crates/app_project/src/space.rs` |
+| What lies in front, and where planes cut each other | `sorted` | `crates/app_render/src/sorting.rs` |
 | The tools of the viewer and the one in use | `ViewTool`, `Session::view_tool` | `crates/app_commands/src/view_tools.rs` |
 | What the viewer draws over the picture | `ViewSettings`, `Session::view` | `crates/app_commands/src/view.rs` |
 | Which panel the pointer is in, for a command | `App::panel` | `crates/app_commands/src/app.rs` |

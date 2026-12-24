@@ -91,6 +91,16 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
             e.add_item(Thing::Layer(layer), family, kind)?;
         }
     }
+    let over = e.add_track(comp, None)?;
+    let camera = e.add_layer(comp, over, span(0, 50), LayerKind::Camera, Name::next("camera", std::iter::empty()))?;
+    for (param, value) in [
+        ("position_z", Value::Number(-900.5)),
+        ("look_at", Value::Ref(Some(Thing::Layer(solid)))),
+        ("dof", Value::Bool(true)),
+    ] {
+        e.change_value(&Address::layer(camera, param), Frame(0), &value, false)?;
+    }
+    e.change_value(&Address::layer(solid, "three_d"), Frame(0), &Value::Bool(true), false)?;
     // The big values, as values this version does not know the place of.
     let point = PathPoint { at: [1.0, 2.0], ..PathPoint::default() };
     let path = Path { contours: vec![Contour { closed: true, points: vec![point; 3] }] };

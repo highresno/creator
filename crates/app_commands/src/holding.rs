@@ -270,7 +270,7 @@ impl App {
             is_own: self.free_view().is_none() && self.eval().camera(comp, now) == Some(layer.id),
             can_tilt: !is_camera || !is_aimed(),
             has_arrows: (!is_camera || self.free_view().is_some()) && view.depth(spot) > view.distance * NEAREST,
-            has_depth: comp.layers().any(|l| l.is_in_space() && l.parent == Some(layer.id)),
+            has_depth: crate::space_cmds::has_depth(project, layer.id),
         })
     }
 

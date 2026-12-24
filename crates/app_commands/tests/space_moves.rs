@@ -162,3 +162,22 @@ fn the_free_view_is_only_for_what_stands_in_space() {
     assert!(app.free_view().is_none(), "nothing is left there");
     assert_eq!(registry.why_not("view.free_3d", &app).map(|r| r.0), Some("nothing_in_space"));
 }
+
+#[test]
+fn a_linked_scale_takes_the_depth_along_where_there_is_some() {
+    let (registry, mut app) = app(&["layer.new_empty", "layer.three_d", "layer.new_solid", "layer.three_d"]);
+    let (empty, solid) = (of(&app, &LayerKind::Empty), of(&app, &LayerKind::Solid));
+    let half = |v: &Value| v.map(|_, n| n / 2.0);
+    for layer in [empty, solid] {
+        app.pick_one(Some(layer), false);
+        app.set_value(&Address::layer(layer, "scale"), half).unwrap();
+    }
+    assert_eq!((number(&app, empty, "scale_z"), number(&app, solid, "scale_z")), (50.0, 100.0));
+    registry.run("edit.undo", &mut app).unwrap();
+    registry.run("edit.undo", &mut app).unwrap();
+    assert_eq!(number(&app, empty, "scale_z"), 100.0, "one step");
+    app.pick_one(Some(empty), false);
+    app.set_value(&Address::layer(empty, "scale_linked"), |_| Value::Bool(false)).unwrap();
+    app.set_value(&Address::layer(empty, "scale"), half).unwrap();
+    assert_eq!(number(&app, empty, "scale_z"), 100.0);
+}

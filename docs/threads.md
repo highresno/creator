@@ -27,4 +27,4 @@ there, leave a plain one and do not build a second. 0 is asked when something in
 
 ## Third round, when the second stands
 
-Camera and 3D layers. The Render panel. The link to Blender. Speed on his PC.
+Camera and 3D layers (done; how: `docs/decisions/0016-space.md`). The Render panel. The link to Blender. Speed on his PC.

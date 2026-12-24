@@ -8,6 +8,10 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | While a layer on a locked track uses a graph, its inputs can not be added, deleted or given another range | A locked layer never changes, and never loses a keyframe | yes |
 | 2026-12-24 | A clip can not be dragged from the timeline onto a layer field; it is chosen in the list. A file from Media can | Clips are not carried between panels yet | yes |
 | 2026-12-24 | Choosing a graph gives it to every picked layer, also one that has no Nodes | The same as every other action on several layers | yes |
+| 2026-12-24 | The camera goes on filming when other layers are looked at alone | The prototype lost the camera with solo, so the picture jumped | yes |
+| 2026-12-24 | Where 3D layers cross, the cut is smooth with no thin line in it | In the prototype what lies behind shone through the seam | yes |
+| 2026-12-24 | Masks, effects and thin outlines are drawn in the plane of a 3D layer and then seen in perspective | The prototype stretched a finished flat picture, which got soft near the camera | yes |
+| 2026-12-24 | G, S and R on flat and 3D layers picked together do the same to all of them; Z leaves the flat ones | The same on all that are picked | yes |
 | 2026-12-24 | Rows of values open downwards: the clip they belong to stays where it is, and only goes up when they would not be seen | The prototype pushed the clips up from under his pointer | yes |
 | 2026-12-24 | Start, End and Length with Shift go ten times finer | The same as every other number box; the prototype had its own step here | yes |
 | 2026-12-24 | The razor on one of several picked clips cuts all of them | What is done to one is done to all | yes |

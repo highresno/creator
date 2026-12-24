@@ -112,3 +112,15 @@ fn walking_begins_where_the_camera_stands() {
     assert!(far < from.distance * 0.03, "{far}");
     bench.picture("space_walk_begins");
 }
+
+#[test]
+fn a_camera_has_its_own_values_and_is_seen_as_the_frame_it_films() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_camera"]);
+    bench.picture("space_camera_picked");
+    set(&mut bench, "dof", Value::Bool(true));
+    bench.settle();
+    bench.picture("space_camera_focus");
+    bench.point(900.0, 760.0);
+    bench.press_right(900.0, 840.0);
+    bench.picture("space_new_layers");
+}
