@@ -63,7 +63,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Lines may end where the rules of the writing system say (also after a dash, never before a comma), not only after spaces | Right in all languages | yes |
 | 2026-12-24 | Text without a box is counted from the line it is aligned to, not from its left edge | Typing never moves what is there, and the anchor stays put | no |
 | 2026-12-24 | Letters on a line that an animator pushes down turn and scale around themselves, and their clip box follows | The prototype used the place they had before | yes |
-| 2026-12-24 | A letter the font lacks comes from another font as an outline; colour emoji are not there yet | The browser did this for us. Colour letters need pictures, not outlines | yes |
+| 2026-12-24 | A letter the font lacks comes from another font. Emoji have their colours when the font has them as outlines (Segoe UI Emoji on Windows, any `COLR` font); the shade over the folds of a flag is left out, and a font with emoji as small pictures gives none | The browser did this for us. Outlines stay sharp at any size and take animators like letters | yes |
 | 2026-12-24 | A trimmed path keeps its curves, also when it is cut in the middle of one | The prototype turned it into short straight pieces | no |
 | 2026-12-24 | Overlapping parts of one shape always count as filled | The prototype filled by one rule and combined by another | yes |
 | 2026-12-24 | X and Y are one value with two numbers for position, scale, anchor and size of shapes and animators | One keyframe for both, as on layers | yes |

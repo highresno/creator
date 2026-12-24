@@ -1,3 +1,4 @@
+use crate::color_glyph::is_emoji;
 use crate::face::{Face, known};
 use app_project::content::Font;
 use fontdb::{Database, FaceInfo};
@@ -9,6 +10,9 @@ static BUILT_IN: &[u8] = include_bytes!("../assets/google-sans-flex.ttf");
 
 /// Looked through first for a letter the chosen font does not have.
 const STAND_INS: &[&str] = &["Segoe UI", "Segoe UI Symbol", "Segoe UI Historic", "Noto Sans", "DejaVu Sans", "Arial"];
+
+/// Before those, for a sign that is a picture in colours.
+const IN_COLOR: &[&str] = &["Segoe UI Emoji", "Twemoji Mozilla"];
 
 const MOST_STAND_INS: usize = 4096;
 
@@ -162,7 +166,9 @@ impl Fonts {
                 return Some(Arc::clone(own));
             }
             let family = |i: &FaceInfo| i.families.first().map_or(String::new(), |(name, _)| name.clone());
-            let rank = |i: &FaceInfo| STAND_INS.iter().position(|n| *n == family(i)).unwrap_or(STAND_INS.len());
+            let first = if is_emoji(letter) { IN_COLOR } else { &[] };
+            let order: Vec<&str> = first.iter().chain(STAND_INS).copied().collect();
+            let rank = |i: &FaceInfo| order.iter().position(|n| *n == family(i)).unwrap_or(order.len());
             let mut plain: Vec<_> = self.computer.faces().filter(|i| i.style == fontdb::Style::Normal).collect();
             plain.retain(|i| i.weight == fontdb::Weight::NORMAL);
             plain.sort_by_key(|i| (rank(i), family(i)));

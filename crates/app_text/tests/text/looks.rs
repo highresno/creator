@@ -118,3 +118,27 @@ fn kerning_and_font_features_can_be_turned_off_and_on() {
     scene.set("features", Value::Tags(["zzzz".into()].into()));
     assert_eq!(scene.layout().size[0], plain);
 }
+
+/// `files/color.ttf` has two signs: a yellow square with a gradient over its right half, and one from an older kind of
+/// font file with the colour of the text over its left half.
+#[test]
+fn a_sign_with_colours_of_its_own_keeps_them_and_moves_like_a_letter() {
+    let mut scene = Scene::new("\u{1f600}\u{1f601}");
+    assert!(scene.fonts.add_file(include_bytes!("../files/color.ttf").to_vec()).len() == 1);
+    scene.set("text_color", RED);
+    scene.set("stroke_width", Number(4.0));
+    let picture = scene.picture(10);
+    let boxes: Vec<_> = picture.drawn.iter().map(|d| d.place.transform_rect_bbox(d.outline.bounding_box())).collect();
+    let sides: Vec<_> = boxes.iter().map(|b| [b.x0.round(), b.x1.round()]).collect();
+    assert_eq!(sides, [[0.0, 100.0], [50.0, 100.0], [100.0, 200.0], [100.0, 150.0]], "and no line around them");
+    let inks: Vec<_> = picture.drawn.iter().map(|d| d.ink.clone()).collect();
+    let yellow = Ink::Color([1.0, 0.8, 0.0, 1.0]);
+    assert_eq!([&inks[0], &inks[2], &inks[3]], [&yellow, &yellow, &Ink::Color([1.0, 0.0, 0.0, 1.0])]);
+    // The gradient goes up with the letter: blue at the line it stands on, red and faint at the top.
+    let Ink::Linear { from, to, stops } = &inks[1] else { panic!("{:?}", inks[1]) };
+    let [low, high] = [from, to].map(|p| (picture.drawn[1].place * kurbo::Point::from((p[0], p[1]))).y);
+    assert_near(low - high, 100.0, 1e-6);
+    assert_near(low, picture.layout.lines[0].y, 1e-6);
+    let found: Vec<_> = stops.iter().map(|s| (s.at, s.color[2], (s.color[3] * 10.0).round())).collect();
+    assert_eq!(found, [(0.0, 1.0, 10.0), (1.0, 0.0, 5.0)]);
+}

@@ -7,6 +7,7 @@
 mod animate;
 mod caret;
 mod change;
+mod color_glyph;
 mod edit;
 mod face;
 mod fonts;

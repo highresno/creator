@@ -1,6 +1,8 @@
 //! What a text layer looks like at a moment.
 
 use crate::animate::{Look, animate, moves_letters, still_looks};
+use crate::color_glyph::ColorPart;
+use crate::face::Glyph;
 use crate::fonts::Fonts;
 use crate::layout::{Layout, layout};
 use crate::style::text_values;
@@ -70,20 +72,20 @@ fn put(layout: &Layout, letter: usize, look: &Look, mark: Option<(Mark, [f64; 4]
         Mark::Fill => Mark::Fill,
     };
     for glyph in &look.glyphs {
-        let outline = look.instance.glyph(glyph.id).outline;
-        if outline.is_empty() {
-            continue;
-        }
+        let Glyph { outline, colors, .. } = look.instance.glyph(glyph.id);
         let at = (letter.x + glyph.x * letter.pixels, line.y - letter.up - glyph.y * letter.pixels);
-        out.push(Drawn {
-            outline,
-            mark,
-            ink: Ink::Color(color),
-            opacity: look.opacity,
-            place: look.place * Affine::translate(at) * Affine::scale_non_uniform(scale, -scale),
-            blur: look.blur,
-            clip: look.clip,
-        });
+        let place = look.place * Affine::translate(at) * Affine::scale_non_uniform(scale, -scale);
+        let one = |outline, ink, opacity: f64, place| {
+            let opacity = opacity * look.opacity;
+            Drawn { outline, mark, ink, opacity, place, blur: look.blur, clip: look.clip }
+        };
+        // One with its own colours has no line around it: that would go around every part of it.
+        if !colors.is_empty() && mark == Mark::Fill {
+            let ink = |p: &ColorPart| p.ink.clone().unwrap_or(Ink::Color(color));
+            out.extend(colors.iter().map(|p| one(p.outline.clone(), ink(p), p.opacity, place * p.place)));
+        } else if colors.is_empty() && !outline.is_empty() {
+            out.push(one(outline, Ink::Color(color), 1.0, place));
+        }
     }
 }
 

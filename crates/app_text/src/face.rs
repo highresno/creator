@@ -1,3 +1,4 @@
+use crate::color_glyph::{ColorPart, color_parts};
 use app_project::content::{Font, FontAxis};
 use harfrust::{Buffer, Direction, Feature, ShapeOptions, ShaperFont, shape};
 use kurbo::BezPath;
@@ -63,6 +64,8 @@ pub(crate) struct Glyph {
     pub advance: f64,
     /// In units of the font, up is up.
     pub outline: Arc<BezPath>,
+    /// What is drawn in its place when it has colours of its own.
+    pub colors: Arc<[ColorPart]>,
 }
 
 /// Glyphs that belong together, for one or more characters.
@@ -221,15 +224,18 @@ impl Face {
 impl Instance {
     pub(crate) fn glyph(&self, id: u32) -> Glyph {
         known(&self.glyphs, MOST_GLYPHS, id, |id| {
-            let (id, mut sink) = (GlyphId::new(*id), Sink::default());
-            // A glyph that can not be drawn is empty; the rest of the text still shows.
-            let outline = self.scaler.outline(id);
-            if outline.is_some_and(|o| o.draw(DrawMemory::Scratch, &mut sink).is_err()) {
-                sink = Sink::default();
-            }
-            let advance = f64::from(self.scaler.font().glyph_metrics().h_advance(id)) / self.units;
-            Glyph { advance, outline: Arc::new(sink.0) }
+            let font = self.scaler.font();
+            let advance = f64::from(font.glyph_metrics().h_advance(GlyphId::new(*id))) / self.units;
+            let colors = color_parts(font, *id, |id| self.outline(id)).into();
+            Glyph { advance, outline: Arc::new(self.outline(GlyphId::new(*id))), colors }
         })
+    }
+
+    /// A glyph that can not be drawn is empty; the rest of the text still shows.
+    fn outline(&self, id: GlyphId) -> BezPath {
+        let mut sink = Sink::default();
+        let drawn = self.scaler.outline(id).map(|o| o.draw(DrawMemory::Scratch, &mut sink));
+        if drawn.is_some_and(|d| d.is_err()) { BezPath::new() } else { sink.0 }
     }
 
     /// Text in one style and one direction as glyphs, in the order it is typed. `features` = on or off.
