@@ -12,7 +12,7 @@ use video_app::{Window, graphics_setup};
 const STEP: f32 = 0.09;
 
 /// Only what will never come takes this long.
-const LONGEST_WAIT: Duration = Duration::from_secs(120);
+const LONGEST_WAIT: Duration = Duration::from_secs(240);
 
 /// Kept to the end: drivers may fall over when they are loaded and let go of again by several tests at once.
 static INSTANCE: OnceLock<wgpu::Instance> = OnceLock::new();

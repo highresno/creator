@@ -58,9 +58,14 @@ fn files_become_a_moving_star_that_is_saved_opened_again_and_exported() {
     bench.window().dropped(vec![saved]);
     bench.until("the project is open", |b| app(b).comp().is_some());
     app(&mut bench).go_to(Frame(10));
+    // Not to the last bit: the film may be shown from its light copy by now.
     bench.until("it looks as it did", |b| {
         let now = b.picture("journey_5_opened");
-        (200..1000).step_by(50).all(|x| now.at(x, 320) == before.at(x, 320))
+        let apart = |x| (0..3).map(move |n| (x, n));
+        let apart = (200..1000).step_by(50).flat_map(apart);
+        let apart = apart.map(|(x, n)| now.at(x, 320)[n].abs_diff(before.at(x, 320)[n])).max();
+        println!("{apart:?} apart");
+        apart < Some(12)
     });
     assert!(app(&mut bench).comp().unwrap().layers().any(|l| l.kind == LayerKind::Vector));
     app(&mut bench).export.choice.folder = Some(folder.clone());

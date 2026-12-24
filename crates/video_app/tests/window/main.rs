@@ -20,6 +20,7 @@ mod parts;
 mod pictures;
 mod properties;
 mod render;
+mod rest;
 mod scenes;
 mod settings;
 mod space;
