@@ -206,11 +206,16 @@ impl Timeline {
         } else if self.moved {
             self.view.row = view::row_height(comp, self.view.scale, room);
         } else if self.fitted != wanted {
+            let same_room = self.fitted.is_some_and(|(_, before, _)| before == room);
             self.fitted = wanted;
-            let listed = comp.layers().filter(|l| desk.app.is_listed(l.id));
             let list = rows::list(&desk.app, comp);
-            let time = view::extent(comp, listed.map(AsRef::as_ref));
-            self.view.show(comp, time, room, |row| rows::reach(&list, row, |n| n < used));
+            // A track more or less moves nothing, as long as he sees all of them.
+            let sees_all = self.view.base >= rows::reach(&list, self.view.row, |n| n < used)[1];
+            if !(same_room && sees_all) {
+                let listed = comp.layers().filter(|l| desk.app.is_listed(l.id));
+                let time = view::extent(comp, listed.map(AsRef::as_ref));
+                self.view.show(comp, time, room, |row| rows::reach(&list, row, |n| n < used));
+            }
         }
         if std::mem::take(&mut self.searches.show_picked) {
             self.show_picked(desk, comp, room);

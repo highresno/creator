@@ -127,6 +127,24 @@ fn the_razor_cuts_where_he_clicks_and_v_goes_back_to_selection() {
 }
 
 #[test]
+fn one_more_track_moves_nothing_he_sees() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let first = layers(&mut bench)[0].id;
+    let place = |bench: &mut Bench| {
+        let clip = |y: &f32| {
+            bench.press(x(60), *y);
+            bench.window().desk.app.session.picked.iter().eq([&first])
+        };
+        (690..880).step_by(4).map(|y| y as f32).filter(clip).collect::<Vec<_>>()
+    };
+    let before = place(&mut bench);
+    assert!(!before.is_empty());
+    bench.window().desk.run("layer.new_solid");
+    bench.settle();
+    assert_eq!(place(&mut bench), before);
+}
+
+#[test]
 fn a_box_picks_the_clips_it_touches() {
     let mut bench = three();
     bench.carry([x(160), y(0)], [x(120), y(1)]);
