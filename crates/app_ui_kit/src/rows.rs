@@ -1,60 +1,114 @@
 //! Rows of values: a name to the left, its field to the right. The names of a block share one column.
 
-use crate::Desk;
-use crate::fields::{Columns, Field, control};
+use crate::fields::{Columns, Field, code, control, tall};
 use crate::paint::{bottom_line, text_in, width};
 use crate::tokens::{self, Type};
+use crate::{Desk, menu};
 use app_project::schema::{Control, ParamSpec, Unit};
-use app_project::{Address, ParamKey, Thing};
-use egui::{Align2, Rect, Ui, vec2};
+use app_project::{Address, Family, ParamKey, Thing};
+use egui::{Align2, Rect, Ui, pos2, vec2};
 
 /// Every value of one thing, in the order its description has. Gives the height it took.
 pub fn block(ui: &mut Ui, desk: &mut Desk, owner: Thing, place: Rect) -> f32 {
-    let specs = desk.app.store.project().rows(owner);
+    some(ui, desk, owner, place, |_| true)
+}
+
+/// Only those that are `wanted`: the letters of a text apart from where it stands.
+pub fn some(ui: &mut Ui, desk: &mut Desk, owner: Thing, place: Rect, wanted: impl Fn(&ParamSpec) -> bool) -> f32 {
+    let mut specs = desk.app.store.project().rows(owner);
+    specs.retain(|s| wanted(s));
     let pairs = specs.iter().any(|s| {
         s.control() == Control::NumberPair || (s.unit == Unit::Degrees && s.control() == Control::NumberField)
     });
     let columns = Columns::of(place.width(), pairs);
-    let names = specs.iter().map(|s| width(ui.painter(), &name_of(s), Type::Label)).fold(0.0, f32::max);
+    let names = specs.iter().filter(|s| tall(ui, desk, &address(owner, s), s, place.width()).is_none());
+    let names = names.map(|s| width(ui.painter(), &name_of(s), Type::Label)).fold(0.0, f32::max);
     let names = names.min(place.width() / 2.0 + tokens::SPACE_1);
+    let is_effect = is_effect(desk, owner);
+    let high = if matches!(owner, Thing::Item(_)) { tokens::PART_ROW } else { tokens::TILE };
+    let mut top = place.top();
     for (i, spec) in specs.iter().enumerate() {
-        let top = place.top() + tokens::TILE * i as f32;
-        let row = Rect::from_min_size(egui::pos2(place.left(), top), vec2(place.width(), tokens::TILE));
-        if ui.is_rect_visible(row) {
-            value_row(ui, desk, (owner, spec), row, (names, columns));
+        if is_effect && spec.key == OUTPUT && i > 0 {
+            top += output_heading(ui, place, top);
+        }
+        let at = address(owner, spec);
+        let tall = tall(ui, desk, &at, spec, place.width());
+        let row = Rect::from_min_size(pos2(place.left(), top), vec2(place.width(), tall.unwrap_or(high)));
+        let under = code::height(ui, desk, &at, place.width());
+        let whole = row.with_max_y(row.bottom() + under);
+        if ui.is_rect_visible(whole) {
+            if tall.is_some() {
+                let id = ui.scope_id().with(("value", &at));
+                control(ui, desk, &Field { at: &at, spec, id }, row, columns);
+            } else {
+                value_row(ui, desk, (&at, spec), row, (names, columns));
+            }
+            if under > 0.0 {
+                code::line(ui, desk, &at, whole.with_min_y(row.bottom()));
+            }
             if i + 1 < specs.len() {
-                bottom_line(ui.painter(), row, tokens::BORDER);
+                bottom_line(ui.painter(), whole, tokens::BORDER);
             }
         }
+        top = whole.bottom();
     }
-    tokens::TILE * specs.len() as f32
+    top - place.top()
+}
+
+/// The first of the values every effect has after its own.
+const OUTPUT: &str = "blend";
+
+fn address(owner: Thing, spec: &ParamSpec) -> Address {
+    Address { owner, param: ParamKey::new(&spec.key) }
+}
+
+fn is_effect(desk: &Desk, owner: Thing) -> bool {
+    let project = desk.app.store.project();
+    let Thing::Item(id) = owner else { return false };
+    project.holder(id).and_then(|h| project.items(h)?.get(id)).is_some_and(|(family, _)| family == Family::Effect)
+}
+
+fn output_heading(ui: &Ui, place: Rect, top: f32) -> f32 {
+    let row = Rect::from_min_size(pos2(place.left(), top), vec2(place.width(), tokens::PART_ROW));
+    let words = row.with_min_x(row.left() + tokens::CONTROL);
+    text_in(
+        ui.painter(),
+        words,
+        Align2::LEFT_CENTER,
+        app_labels::text("section.output"),
+        Type::Label,
+        tokens::TEXT_MUTED,
+    );
+    row.height()
 }
 
 fn value_row(
     ui: &mut Ui,
     desk: &mut Desk,
-    (owner, spec): (Thing, &ParamSpec),
+    (at, spec): (&Address, &ParamSpec),
     row: Rect,
     (names, columns): (f32, Columns),
 ) {
-    let at = Address { owner, param: ParamKey::new(&spec.key) };
     let inside = Rect::from_min_max(
         row.min + vec2(tokens::SPACE_3, 1.5),
         row.max - vec2(tokens::SPACE_2, tokens::HAIRLINE + 1.5),
     );
     let wide = columns.width().unwrap_or(inside.width() - names - tokens::SPACE_2);
+    let name = name_of(spec);
     let field = match spec.control() {
+        Control::Slider | Control::NumberField | Control::NumberPair => inside.with_min_x(inside.right() - wide),
         // These may use all the room their name leaves free.
-        Control::Dropdown | Control::Switch | Control::Color => {
-            let name = width(ui.painter(), &name_of(spec), Type::Label);
-            inside.with_min_x(inside.left() + name + tokens::SPACE_2)
-        }
-        _ => inside.with_min_x(inside.right() - wide),
+        _ => inside.with_min_x(inside.left() + width(ui.painter(), &name, Type::Label) + tokens::SPACE_2),
     };
-    let id = ui.scope_id().with(("value", &at));
-    control(ui, desk, &Field { at: &at, spec, id }, field, columns);
-    let name = inside.with_max_x(field.left() - tokens::SPACE_2);
-    text_in(ui.painter(), name, Align2::LEFT_CENTER, &name_of(spec), Type::Label, tokens::TEXT_MUTED);
+    let label = inside.with_max_x(field.left() - tokens::SPACE_2);
+    // Over the name it is the whole value, not one of its numbers.
+    if ui.rect_contains_pointer(label) && !menu::any_open(ui.ctx()) {
+        desk.app.session.pointed.value = Some(at.clone());
+        desk.app.session.pointed.component = None;
+    }
+    let id = ui.scope_id().with(("value", at));
+    control(ui, desk, &Field { at, spec, id }, field, columns);
+    text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT_MUTED);
 }
 
 /// What a value is called.

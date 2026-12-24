@@ -5,6 +5,9 @@ use egui_kittest::Harness;
 use std::path::Path;
 use video_app::{Window, graphics_setup};
 
+/// Seconds between two pictures: two clicks after each other are one double-click, but not when it has settled.
+const STEP: f32 = 0.09;
+
 pub struct Bench {
     pub harness: Harness<'static, Window>,
     held: Modifiers,
@@ -13,7 +16,10 @@ pub struct Bench {
 impl Bench {
     /// As large as the pictures of the prototype in `reference/pictures`.
     pub fn open() -> Self {
-        let builder = Harness::builder().with_size(vec2(1600.0, 900.0)).wgpu_setup(graphics_setup().wgpu_setup);
+        let builder = Harness::builder()
+            .with_size(vec2(1600.0, 900.0))
+            .with_step_dt(STEP)
+            .wgpu_setup(graphics_setup().wgpu_setup);
         let harness = builder.build_eframe(|cc| Window::new(cc, None).unwrap());
         Self { harness, held: Modifiers::NONE }
     }
@@ -38,6 +44,23 @@ impl Bench {
         self.button(button, at, true);
         self.button(button, at, false);
         self.settle();
+    }
+
+    pub fn press_twice(&mut self, x: f32, y: f32) {
+        let pos = pos2(x, y);
+        self.point(x, y);
+        for _ in 0..2 {
+            for pressed in [true, false] {
+                let (button, modifiers) = (PointerButton::Primary, Modifiers::NONE);
+                self.harness.event(Event::PointerButton { pos, button, pressed, modifiers });
+            }
+        }
+        self.settle();
+    }
+
+    /// The menu of what is there.
+    pub fn press_right(&mut self, x: f32, y: f32) {
+        self.click(PointerButton::Secondary, pos2(x, y));
     }
 
     pub fn drag(&mut self, from: [f32; 2], to: [f32; 2]) {

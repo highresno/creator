@@ -1,7 +1,7 @@
 //! Buttons, tiles, tabs, switches and tooltips.
 
 use crate::icons::icon;
-use crate::paint::{frame, text, text_in};
+use crate::paint::{frame, text, text_in, width};
 use crate::tokens::{self, Type};
 use crate::{Desk, menu};
 use egui::{Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
@@ -167,6 +167,19 @@ pub fn dropdown(ui: &Ui, id: Id, rect: Rect, chosen: &str) -> Response {
     let arrow = pos2(rect.right() - tokens::ICON / 2.0, rect.center().y);
     icon(ui.painter(), "chevron_down", arrow, tokens::ICON, tokens::TEXT_MUTED);
     let words = rect.with_max_x(rect.right() - tokens::ICON - tokens::SPACE_1);
+    text_in(ui.painter(), words, Align2::RIGHT_CENTER, chosen, Type::LabelStrong, tokens::TEXT);
+    response
+}
+
+/// What is chosen, with no arrow: for a line of small text. As wide as its words, to the right in `room`.
+pub fn small_dropdown(ui: &Ui, id: Id, room: Rect, chosen: &str) -> Response {
+    let wide = width(ui.painter(), chosen, Type::LabelStrong) + 2.0 * tokens::SPACE_1;
+    let rect = room.with_min_x((room.right() - wide).max(room.left()));
+    let response = ui.interact(rect, id, Sense::click());
+    if response.hovered() {
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE_OVERLAY);
+    }
+    let words = rect.shrink2(vec2(tokens::SPACE_1, 0.0));
     text_in(ui.painter(), words, Align2::RIGHT_CENTER, chosen, Type::LabelStrong, tokens::TEXT);
     response
 }

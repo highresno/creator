@@ -304,16 +304,14 @@ impl App {
 
     pub fn turn_code(&mut self, at: &Address, on: bool) -> Result<(), EditError> {
         let all = self.same_value(at);
-        self.store.edit("value.expression_toggle", self.place(), |e| {
-            all.iter().try_for_each(|at| app_expr::turn(e, at, on))
-        })
+        self.store
+            .edit("value.expression_toggle", self.place(), |e| all.iter().try_for_each(|at| app_expr::turn(e, at, on)))
     }
 
     /// He wrote code for a value. Nothing written takes it away.
     pub fn write_code(&mut self, at: &Address, code: &str) -> Result<(), EditError> {
         let (all, using) = (self.same_value(at), self.session.active);
-        self.store.edit("value.expression", self.place(), |e| {
-            all.iter().try_for_each(|at| app_expr::set(e, at, code, using))
-        })
+        self.store
+            .edit("value.expression", self.place(), |e| all.iter().try_for_each(|at| app_expr::set(e, at, code, using)))
     }
 }

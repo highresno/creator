@@ -120,7 +120,8 @@ fn a_found_file_keeps_its_name_and_a_new_one_does_not() {
     let moved = || file("E:/new/a.mov", MediaKind::Video, [1920, 1080]);
     edit(&mut store, |e| e.change_file(media, moved(), true));
     let item = store.project().media_item(media).unwrap().clone();
-    assert_eq!((&item.name, item.path.as_str()), (&Name::own("Sunset"), "E:/new/a.mov"));
+    let kept = Name::Renamed { text: "Sunset".into(), first: Name::own("a.mov").into() };
+    assert_eq!((&item.name, item.path.as_str()), (&kept, "E:/new/a.mov"));
     assert_eq!(item.color().0.code, "slog3_sgamut3cine");
 
     edit(&mut store, |e| e.change_file(media, file("still.png", MediaKind::Image, [960, 2160]), false));

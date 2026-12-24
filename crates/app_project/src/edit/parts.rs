@@ -20,21 +20,6 @@ impl Edit<'_> {
         Ok(id)
     }
 
-    /// A copy right after the original, with everything it has.
-    pub fn copy_item(&mut self, id: ItemId) -> Result<ItemId, EditError> {
-        let holder = self.project.holder(id).ok_or(EditError::Missing("the part"))?;
-        let found = self.project.items(holder).and_then(|i| i.get(id));
-        let (family, original) = found.map(|(f, i)| (f, i.clone())).ok_or(EditError::Missing("the part"))?;
-        let new = self.new_id();
-        let mut copy = Item { id: new, ..original };
-        copy.params.iter_mut().flat_map(|(_, p)| &mut p.keys).for_each(|k| k.id = self.new_id());
-        let list = self.items(holder)?.of_mut(family);
-        let place = list.iter().position(|i| i.id == id).map_or(list.len(), |i| i + 1);
-        list.insert(place, copy);
-        self.file(new, Home::Holder(holder));
-        Ok(new)
-    }
-
     /// Puts a list in another order: the numbers of its parts as they stand now. Refused when one is missing.
     pub fn sort_items(&mut self, holder: Thing, family: Family, order: &[usize]) -> Result<(), EditError> {
         let list = self.items(holder)?.of_mut(family);

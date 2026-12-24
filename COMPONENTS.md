@@ -78,8 +78,14 @@ Look here before you build. A new shared part gets a row in the same commit.
 | A new effect | One row in `DRAWERS` and one file beside it | `crates/app_render/src/effects/mod.rs` |
 | Changing a value on all picked layers, its keys, its reset | `App::drag_value`, `set_value`, `toggle_key`, `reset_value` | `crates/app_commands/src/values.rs` |
 | Picking layers with a click | `App::pick_one` | `crates/app_commands/src/app.rs` |
+| What the pointer is on (a value, a name, a layer), for commands | `App::session.pointed`; panels say it while they draw | `crates/app_commands/src/app.rs` |
+| A new name for anything, on all that are picked | `App::same_name`, `rename`, `reset_name` | `crates/app_commands/src/name_cmds.rs` |
+| Sorting, copying and switching effects, shapes and animators | `App::sort_parts`, `switch_part` | `crates/app_commands/src/part_cmds.rs` |
+| The parent and the label colour of the picked layers | `App::possible_parents`, `set_parent`, `set_label` | `crates/app_commands/src/layer_cmds.rs` |
+| Code on a value, from any field | `App::write_code`, `drag_code`, `turn_code` | `crates/app_commands/src/value_cmds.rs` |
 | Moving clips in time | `App::drag_layers` | `crates/app_commands/src/layer_cmds.rs` |
 | Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |
+| Does this row stay in a list he searches | `app_labels::find::fits` | same |
 
 ## On screen (`crates/app_ui_kit/src/`)
 
@@ -88,17 +94,26 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | For | Use | Where |
 | --- | --- | --- |
 | Colours, sizes, corners, fonts | `tokens::*`, `Type` | `tokens.rs` |
-| Icons (Hugeicons, by name or by command) | `icon`, `icon_in`, `of_command` | `icons.rs` |
+| Icons (Hugeicons, by name or by command) | `icon`, `icon_in`, `of_command`, `of_layer`, `of_part` | `icons.rs` |
 | Text, hairlines, frames, the checker, a key diamond | `text`, `text_in`, `bottom_line`, `frame`, `checker`, `diamond` | `paint.rs` |
 | Buttons, on/off switches, dropdowns, tooltips | `Button`, `command_button`, `switch`, `dropdown`, `tip_of_command` | `buttons.rs` |
 | A panel: its frame, head and body, dividers | `panel`, `inside`, `divider` | `panel.rs` |
 | A row with a value, in any panel | `rows::block`, `rows::name_of` | `rows.rs` |
+| Only some of the values of a thing | `rows::some` | `rows.rs` |
 | The field of a value, chosen from its `ParamSpec` | `fields::control` | `fields.rs` |
+| A number that is not a value in the project (size of a comp, start and end) | `NumberBox` | `number_box.rs` |
+| The code editor of a value, and its line under a row | `fields::code::open`, `line` | `fields/code.rs` |
+| The menu of a value | comes with `fields::control` | `fields/value_menu.rs` |
 | How a number is shown, typed and dragged | `shown`, `typed`, `dragged`, `rounded` | `numbers.rs` |
 | A field he writes in | `text_input::over`, `text_input::bare` | `text_input.rs` |
 | The frame, head, sign and tabs of an area | `panel::area`, `panel::sign`, `panel::tab_row` | `panel.rs` |
 | Fields and marks that show where something carried will land | `landing::field`, `landing::target`, `landing::carried` | `landing.rs` |
 | Menus | `menu::open`, `menu::show` | `menu.rs` |
+| Menus: icons, colours, red rows, menus inside menus, the label colours | `menu::open`, `menu::show`, `Row`, `Menu::submenu`, `Menu::labels` | `menu.rs` |
+| A list to choose from that he can search | `menu::searched` | `menu.rs` |
+| A name he can change by a double-click | `rename::name`, `rename::over`; from a command `rename::start` | `rename.rs` |
+| Drag to sort: lists, rows sideways, grids | `reorder::run`, `reorder::grab` | `reorder.rs` |
+| Pulling a line from one thing to another | `whip` | `whip.rs` |
 | Search windows | `SearchBox` with a list of `Hit` | `search_box.rs` |
 | Wheel, middle button and Alt / Ctrl with them | `pointer::moved` | `pointer.rs` |
 | Something longer than its panel | `scroll::down` | `scroll.rs` |

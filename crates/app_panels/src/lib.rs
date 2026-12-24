@@ -3,6 +3,7 @@
 
 mod docking;
 mod kept;
+mod layer_menus;
 mod playback;
 mod properties;
 mod search;

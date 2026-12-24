@@ -1,118 +1,165 @@
-//! The values of the active layer: its head, the list of what it has, and the values of the one that is chosen.
+//! The values of the active layer: its head, the list of what it has, and the values of what is chosen there. With no
+//! layer picked: the comp.
 
-use crate::thumb::thumb;
-use app_project::{Family, ItemId, Layer, Thing};
-use app_ui_kit::icons::icon;
-use app_ui_kit::paint::{bottom_line, standing_line, text, text_in};
+mod comp;
+mod head;
+mod parts;
+
+use app_project::schema::{ParamSpec, TRANSFORM};
+use app_project::{Family, ItemId, Layer, LayerKind, Thing};
+use app_ui_kit::paint::text_in;
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, UiBuilder, pos2, rows, vec2};
+use app_ui_kit::{Align2, Desk, Rect, Ui, UiBuilder, panel, pos2, rows, scroll, vec2};
 use std::sync::Arc;
 
-#[derive(Default)]
-pub struct Properties;
+pub struct Properties {
+    list_open: bool,
+    list_width: f32,
+    /// Of the layer's own values, which are shown beside or instead of picked parts.
+    shown: Vec<Section>,
+}
+
+impl Default for Properties {
+    fn default() -> Self {
+        Self { list_open: true, list_width: LIST, shown: Vec::new() }
+    }
+}
+
+/// The values of the layer itself come in one or two sections.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Section {
+    /// What it is made of: the letters of a text, the strokes of a painting.
+    Own,
+    Transform,
+}
+
+/// What a block of values is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shown {
+    Layer(Section),
+    Part(ItemId),
+}
 
 const HEAD: f32 = 80.0;
 const LIST: f32 = 168.0;
-const LINE: f32 = 18.0;
+const LIST_LEAST: f32 = 96.0;
+const VALUES_LEAST: f32 = 160.0;
+
+impl Section {
+    fn of(kind: &LayerKind) -> &'static [Self] {
+        match kind {
+            LayerKind::Text | LayerKind::Paint => &[Self::Own, Self::Transform],
+            LayerKind::Audio { .. } => &[Self::Own],
+            _ => &[Self::Transform],
+        }
+    }
+
+    fn name(self, kind: &LayerKind) -> &'static str {
+        match (self, kind) {
+            (Self::Transform, _) => app_labels::text("section.transform"),
+            (Self::Own, LayerKind::Paint) => app_labels::text("name.paint"),
+            (Self::Own, LayerKind::Audio { .. }) => app_labels::text("name.audio"),
+            (Self::Own, _) => app_labels::text("name.text"),
+        }
+    }
+
+    fn holds(self, kind: &LayerKind, spec: &ParamSpec) -> bool {
+        // The others have only one section.
+        let two = matches!(kind, LayerKind::Text | LayerKind::Paint);
+        let is_own = !TRANSFORM.iter().any(|s| s.key == spec.key);
+        if !two {
+            return true;
+        }
+        is_own == (self == Self::Own)
+    }
+}
 
 impl Properties {
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect) {
         let project = Arc::clone(desk.app.store.project());
-        let Some(layer) = desk.app.session.active.and_then(|id| project.layer(id)) else { return };
+        let Some(layer) = desk.app.session.active.and_then(|id| project.layer(id)) else {
+            comp::settings(ui, desk, body);
+            return;
+        };
         let (top, rest) = body.split_top_bottom_at_y(body.top() + HEAD);
-        head(ui, desk, layer, top);
-        let list = rest.with_max_x(rest.left() + LIST);
-        standing_line(ui.painter(), list.right(), rest.top(), rest.bottom(), tokens::BORDER);
-        let chosen = desk.app.shown_effect();
-        parts(ui, desk, layer, list, chosen);
-        let owner = chosen.map_or(Thing::Layer(layer.id), Thing::Item);
-        let values = rest.with_min_x(list.right() + tokens::HAIRLINE);
-        let mut inner = ui.new_child(UiBuilder::new().max_rect(values).id_salt("values"));
-        app_ui_kit::scroll::down(&mut inner, "values", |ui| {
+        head::show(ui, desk, layer, top);
+        let shown = self.shown(desk, layer);
+        let mut left = rest.left();
+        if self.list_open {
+            let list = rest.with_max_x(rest.left() + self.list_width);
+            panel::inside(ui, list, "list", |ui| self.parts(ui, desk, layer, list, &shown));
+            let edge =
+                Rect::from_min_max(pos2(list.right() - 2.0, rest.top()), pos2(list.right() + 3.0, rest.bottom()));
+            app_ui_kit::paint::standing_line(ui.painter(), list.right(), rest.top(), rest.bottom(), tokens::BORDER);
+            let by = panel::divider(ui, ui.scope_id().with("list_edge"), edge, false).drag_delta().x;
+            let widest = (rest.width() - VALUES_LEAST).max(LIST_LEAST);
+            self.list_width = (self.list_width + by).clamp(LIST_LEAST, widest);
+            left = list.right() + tokens::HAIRLINE;
+        }
+        self.values(ui, desk, layer, rest.with_min_x(left), &shown);
+    }
+
+    /// N over this panel.
+    pub fn toggle_list(&mut self) {
+        self.list_open = !self.list_open;
+    }
+
+    /// Everything that has a block of values now, in the order of the list. Never nothing.
+    fn shown(&mut self, desk: &Desk, layer: &Layer) -> Vec<Shown> {
+        let sections = Section::of(&layer.kind);
+        self.shown.retain(|s| sections.contains(s));
+        let picked = |f: Family| {
+            let all = layer.items.of(f).iter().map(|i| i.id).filter(|id| desk.app.session.parts.contains(id));
+            all.collect::<Vec<_>>()
+        };
+        // Picked shapes are changed as one, so one block stands for all of them.
+        let shape = picked(Family::Shape).last().copied();
+        let mut parts: Vec<_> = shape.into_iter().collect();
+        parts.extend(picked(Family::Animator));
+        parts.extend(picked(Family::Effect));
+        if parts.is_empty() && self.shown.is_empty() {
+            self.shown = sections.first().copied().into_iter().collect();
+        }
+        let own = sections.iter().filter(|s| self.shown.contains(s)).map(|s| Shown::Layer(*s));
+        own.chain(parts.into_iter().map(Shown::Part)).collect()
+    }
+
+    fn values(&self, ui: &mut Ui, desk: &mut Desk, layer: &Layer, place: Rect, shown: &[Shown]) {
+        let mut inner = ui.new_child(UiBuilder::new().max_rect(place).id_salt("values"));
+        // What is alone needs no heading: the list says what it is.
+        let headings = shown.len() > 1 || !self.list_open;
+        scroll::down(&mut inner, "values", |ui| {
             let place = ui.max_rect().shrink2(vec2(tokens::SPACE_2, 0.0));
-            let place = place.with_min_y(ui.cursor().top() + tokens::SPACE_2);
-            let height = rows::block(ui, desk, owner, place);
-            let _ = ui.allocate_space(vec2(1.0, height + 2.0 * tokens::SPACE_2));
+            let mut top = ui.cursor().top() + tokens::SPACE_2;
+            let start = top;
+            for (i, one) in shown.iter().enumerate() {
+                if i > 0 {
+                    top += tokens::SPACE_3;
+                }
+                if headings {
+                    let row = place.with_min_y(top).with_max_y(top + tokens::CONTROL_SMALL);
+                    heading(ui, desk, layer, *one, row);
+                    top = row.bottom();
+                }
+                let room = place.with_min_y(top);
+                top += match one {
+                    Shown::Part(id) => rows::block(ui, desk, Thing::Item(*id), room),
+                    Shown::Layer(section) => {
+                        let wanted = |s: &ParamSpec| section.holds(&layer.kind, s);
+                        rows::some(ui, desk, Thing::Layer(layer.id), room, wanted)
+                    }
+                };
+            }
+            let _ = ui.allocate_space(vec2(1.0, top - start + 3.0 * tokens::SPACE_2));
         });
     }
 }
 
-fn head(ui: &Ui, desk: &Desk, layer: &Layer, head: Rect) {
-    let painter = ui.painter();
-    bottom_line(painter, head, tokens::BORDER);
-    let small =
-        Rect::from_min_size(head.min + vec2(tokens::SPACE_3, tokens::SPACE_2), vec2(tokens::TILE, tokens::TILE));
-    painter.rect_filled(small, tokens::RADIUS, tokens::SURFACE_RAISED);
-    thumb(painter, desk, layer, small, true);
-    let words = Rect::from_min_max(pos2(small.right() + tokens::SPACE_3, small.top()), head.max - vec2(12.0, 0.0));
-    let name = words.with_max_y(words.top() + LINE);
-    text_in(painter, name, Align2::LEFT_CENTER, &app_labels::name(&layer.name, None), Type::MenuStrong, tokens::TEXT);
-    let line = words.with_max_y(words.top() + 23.0).with_min_x(words.left() - 4.0);
-    bottom_line(painter, line, tokens::BORDER);
-    let project = desk.app.store.project();
-    let parent = layer.parent.and_then(|p| project.layer(p)).map(|p| app_labels::name(&p.name, None));
-    let parent = parent.unwrap_or_else(|| app_labels::text("layer.no_parent").to_owned());
-    let kind = format!("name.{}", layer.kind.code());
-    let kind = app_labels::text(&kind);
-    let size = desk.app.comp().map(|c| project.layer_size(c, layer)).unwrap_or_default();
-    let size = format!("{:.0} \u{d7} {:.0}", size[0], size[1]);
-    let rows = [
-        (app_labels::text("layer.parent"), parent, Type::Label, tokens::TEXT, tokens::CONTROL_SMALL),
-        (kind, size, Type::Number, tokens::TEXT_MUTED, 0.0),
-    ];
-    for (i, (label, value, look, color, right)) in rows.into_iter().enumerate() {
-        let row =
-            Rect::from_min_size(pos2(words.left(), words.top() + 27.0 + LINE * i as f32), vec2(words.width(), LINE));
-        text(painter, row.left_center(), Align2::LEFT_CENTER, label, Type::Label, tokens::TEXT_MUTED);
-        text(painter, row.right_center() - vec2(right, 0.0), Align2::RIGHT_CENTER, value, look, color);
-    }
-}
-
-/// Transform first, then the effects in the order they are drawn.
-fn parts(ui: &Ui, desk: &mut Desk, layer: &Layer, list: Rect, chosen: Option<ItemId>) {
-    let row = |top: f32| Rect::from_min_size(pos2(list.left(), top), vec2(list.width(), tokens::CONTROL_SMALL));
-    let first = row(list.top() + tokens::SPACE_1);
-    if part_row(
-        ui,
-        first,
-        "command.layer.reset_position",
-        app_labels::text("section.transform"),
-        (chosen.is_none(), false),
-    ) {
-        desk.app.session.parts.clear();
-    }
-    let effects = layer.items.of(Family::Effect);
-    if effects.is_empty() {
-        return;
-    }
-    let line = first.with_max_y(first.bottom() + tokens::SPACE_1 + tokens::HAIRLINE);
-    bottom_line(ui.painter(), line, tokens::BORDER_CONTROL);
-    let mut top = line.bottom() + tokens::SPACE_1;
-    for item in effects {
-        let kind = format!("{}.{}", Family::Effect.code(), item.kind.as_str());
-        let name = item.name.as_ref().map_or_else(|| app_labels::text(&kind).to_owned(), |n| app_labels::name(n, None));
-        let sign = app_ui_kit::icons::of_command(&kind);
-        if part_row(ui, row(top), &sign, &name, (chosen == Some(item.id), !item.enabled)) {
-            desk.app.session.parts = [item.id].into();
-        }
-        top += tokens::CONTROL_SMALL;
-    }
-}
-
-fn part_row(ui: &Ui, rect: Rect, sign: &str, name: &str, (on, off): (bool, bool)) -> bool {
-    let response = ui.interact(rect, ui.scope_id().with(("part", rect.top() as i32)), Sense::click());
-    let painter = ui.painter();
-    let (ground, sign_color, color) = match (on, response.hovered()) {
-        (true, _) => (Some(tokens::faded(tokens::ACCENT, tokens::TINT)), tokens::ACCENT, tokens::ACCENT),
-        (_, true) => (Some(tokens::SURFACE_RAISED), tokens::TEXT, tokens::TEXT),
-        _ => (None, tokens::TEXT_MUTED, tokens::TEXT),
+fn heading(ui: &Ui, desk: &Desk, layer: &Layer, shown: Shown, row: Rect) {
+    let words = match shown {
+        Shown::Layer(section) => section.name(&layer.kind).to_owned(),
+        Shown::Part(id) => app_labels::thing(desk.app.store.project(), Thing::Item(id)),
     };
-    if let Some(ground) = ground {
-        painter.rect_filled(rect, tokens::SQUARE, ground);
-    }
-    let shade = |c| if off { tokens::faded(c, tokens::DISABLED) } else { c };
-    icon(painter, sign, rect.left_center() + vec2(16.0, 0.0), tokens::ICON, shade(sign_color));
-    let words = rect.with_min_x(rect.left() + 32.0).with_max_x(rect.right() - tokens::SPACE_1);
-    text_in(painter, words, Align2::LEFT_CENTER, name, Type::Label, shade(color));
-    response.clicked()
+    let place = row.with_max_y(row.bottom() - tokens::SPACE_1);
+    text_in(ui.painter(), place, Align2::LEFT_CENTER, &words, Type::LabelStrong, tokens::TEXT);
 }

@@ -42,6 +42,17 @@ pub const ZERO_LINE: Color32 = RECORD;
 /// A value that follows another one.
 pub const DRIVER: Color32 = grey(0x7A_62_C9);
 pub const DANGER: Color32 = grey(0xFF_8F_66);
+/// Label colours by code name, for clips, tracks, markers, nodes and media.
+pub const LABELS: [(&str, Color32); 8] = [
+    ("red", grey(0xE5_60_5C)),
+    ("orange", grey(0xEE_8A_4A)),
+    ("yellow", grey(0xE3_C0_4D)),
+    ("green", grey(0x5F_BF_72)),
+    ("cyan", grey(0x4C_C3_C9)),
+    ("blue", grey(0x5E_8F_E6)),
+    ("violet", grey(0x9B_7F_E8)),
+    ("pink", grey(0xE0_7A_B8)),
+];
 pub const BRAND: [Color32; 4] = [grey(0x29_25_38), grey(0x9B_7F_E8), ACCENT, grey(0xDC_D2_FB)];
 
 // ---------- the picture ----------
@@ -84,6 +95,8 @@ pub const CONTROL: f32 = 28.0;
 pub const CONTROL_SMALL: f32 = 24.0;
 /// A large button; a row in Properties.
 pub const TILE: f32 = 32.0;
+/// A row with a value of an effect, a shape or an animator.
+pub const PART_ROW: f32 = 34.0;
 pub const ICON: f32 = 16.0;
 pub const ICON_LARGE: f32 = 18.0;
 pub const ICON_SMALL: f32 = 14.0;
@@ -106,6 +119,22 @@ pub const SWITCH: [f32; 2] = [32.0, 18.0];
 pub const SWITCH_KNOB: f32 = 12.0;
 pub const SWATCH: [f32; 2] = [28.0, 16.0];
 pub const MENU_MIN_WIDTH: f32 = 200.0;
+pub const PARENT_LIST: f32 = 220.0;
+pub const MENU_WIDEST: f32 = 320.0;
+/// A part of the window.
+pub const MENU_TALLEST: f32 = 0.7;
+/// A row with a caption under its words.
+pub const MENU_TWO_LINES: f32 = 40.0;
+/// The box he writes code in when there is no row for it.
+pub const CODE_BOX: f32 = 320.0;
+/// The line he pulls from one thing to another.
+pub const WHIP: f32 = 2.0;
+pub const LABEL_SWATCH: f32 = 10.0;
+/// So long the pointer may cross other rows on its way into a submenu, in seconds.
+pub const SUBMENU_WAITS: f64 = 0.22;
+/// The field a name is changed in.
+pub const RENAME_LEAST: f32 = 72.0;
+pub const RENAME_HEIGHT: f32 = 20.0;
 pub const SEARCH_WIDTH: f32 = 540.0;
 pub const SEARCH_ROW: f32 = 44.0;
 pub const SEARCH_LIST: f32 = 380.0;
@@ -135,6 +164,15 @@ pub const TOP_END: CornerRadius = CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 };
 pub const TOOLTIP_DELAY: f32 = 0.35;
 /// The pointer must go this far before a press is a drag.
 pub const DRAG_STARTS: f32 = 2.0;
+/// The same for something that is dragged to a new order.
+pub const SORT_STARTS: f32 = 4.0;
+/// How long the others take to slide aside, in seconds.
+pub const SORT_SLIDES: f32 = 0.16;
+/// This near the edge of its list, something that is dragged makes it scroll.
+pub const SORT_SCROLLS: f32 = 28.0;
+pub const DASH: [f32; 2] = [4.0, 3.0];
+/// Two clicks within this time are a double-click, in seconds.
+pub const DOUBLE_CLICK: f64 = 0.4;
 
 /// How text looks, by what it is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,6 +228,12 @@ impl Type {
     }
 }
 
+/// A saved label colour: a code name from [`LABELS`], or `#rrggbb`.
+pub fn label(code: &str) -> Option<Color32> {
+    let own = code.strip_prefix('#').and_then(|hex| u32::from_str_radix(hex, 16).ok()).map(grey);
+    own.or_else(|| LABELS.iter().find(|(name, _)| *name == code).map(|(_, color)| *color))
+}
+
 /// `amount` of `top` in `under`, both solid: CSS `color-mix(in srgb, ..)`.
 pub fn mix(top: Color32, amount: f32, under: Color32) -> Color32 {
     under.lerp_to_gamma(top, amount)
@@ -207,6 +251,7 @@ pub(crate) fn install(ctx: &Context) {
         o.input_options.max_click_dist = DRAG_STARTS;
         // However long he holds it still, it is a click.
         o.input_options.max_click_duration = f64::INFINITY;
+        o.input_options.max_double_click_delay = DOUBLE_CLICK;
         o.zoom_with_keyboard = false;
     });
 }
@@ -263,6 +308,12 @@ fn style(style: &mut Style) {
 pub fn picked(color: [f64; 4]) -> Color32 {
     let [r, g, b, a] = color.map(|n| (n.clamp(0.0, 1.0) * 255.0).round() as u8);
     Color32::from_rgba_unmultiplied(r, g, b, a)
+}
+
+/// `#RRGGBB`, with two more letters when something shows through.
+pub fn hex(color: [f64; 4]) -> String {
+    let [r, g, b, a] = color.map(|n| (n.clamp(0.0, 1.0) * 255.0).round() as u8);
+    if a == u8::MAX { format!("#{r:02X}{g:02X}{b:02X}") } else { format!("#{r:02X}{g:02X}{b:02X}{a:02X}") }
 }
 
 /// A picture is shown with its own colours.

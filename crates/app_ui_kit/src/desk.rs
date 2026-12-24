@@ -1,5 +1,5 @@
-use app_commands::{App, Reason, Refused, Registry};
-use app_project::{Address, EditError};
+use app_commands::{App, Pointed, Reason, Refused, Registry};
+use app_project::EditError;
 
 /// What every panel is handed: the project with what is picked, everything the app can do, and what is going on under
 /// the pointer.
@@ -7,8 +7,10 @@ use app_project::{Address, EditError};
 pub struct Desk {
     pub app: App,
     pub commands: Registry,
-    /// The value under the pointer, for Backspace.
-    pub value_under_pointer: Option<Address>,
+    /// What the pointer was on in the picture before this one, when all panels had said so.
+    pub pointed_before: Pointed,
+    /// He pulls a line to something (`whip`).
+    pub pulling: bool,
     /// Texts for him, newest last. The window shows them and takes them away.
     pub messages: Vec<String>,
 }

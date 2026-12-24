@@ -97,7 +97,11 @@ const SCENES: &[Scene] = &[
         a.session.pointed.name = Some(own);
     }),
     ("effect picked", &["layer.new_solid", "effect.gaussian_blur"], |_| {}),
-    ("the second of two effects picked", &["layer.new_solid", "effect.gaussian_blur", "effect.gaussian_blur"], change_effects),
+    (
+        "the second of two effects picked",
+        &["layer.new_solid", "effect.gaussian_blur", "effect.gaussian_blur"],
+        change_effects,
+    ),
     ("the first of two effects picked", &["layer.new_solid", "effect.gaussian_blur", "effect.gaussian_blur"], |a| {
         a.session.parts = [a.selected()[0].items.of(Family::Effect)[0].id].into();
     }),
@@ -157,9 +161,8 @@ fn write_code(app: &mut App, code: &str) {
 /// The picked effects get another radius.
 fn change_effects(app: &mut App) {
     let all: Vec<_> = app.session.parts.iter().map(|id| Address::new(Thing::Item(*id), "radius")).collect();
-    let change = |e: &mut Edit<'_>| {
-        all.iter().try_for_each(|at| e.change_value(at, Frame(0), &Value::Number(7.0), false))
-    };
+    let change =
+        |e: &mut Edit<'_>| all.iter().try_for_each(|at| e.change_value(at, Frame(0), &Value::Number(7.0), false));
     app.store.edit("set", app.place(), change).unwrap();
 }
 

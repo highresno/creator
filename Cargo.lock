@@ -394,6 +394,7 @@ name = "app_ui_kit"
 version = "0.1.0"
 dependencies = [
  "app_commands",
+ "app_expr",
  "app_labels",
  "app_project",
  "egui",

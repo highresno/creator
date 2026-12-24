@@ -1,11 +1,12 @@
 //! Every menu and dropdown list. Square, one lighter grey, no check marks: what is chosen is violet.
 
-use crate::paint::{self, hairline, text, width};
+use crate::paint::{self, hairline, text, text_in, width};
+use crate::text_input;
 use crate::tokens::{self, Type};
 use crate::{Desk, icons, keys};
-use egui::{Align2, Area, Color32, Context, Frame, Id, Margin, Order, Pos2, Rect, Sense, Ui, pos2, vec2};
+use egui::{Align2, Area, Color32, Context, Frame, Id, Margin, Order, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct Open {
     id: Id,
     at: Pos2,
@@ -13,6 +14,9 @@ struct Open {
     width: f32,
     /// The press that opened it must not close it.
     new: bool,
+    /// What he typed to find a row, and the row the arrow keys are on.
+    typed: String,
+    lit: usize,
 }
 
 fn slot() -> Id {
@@ -21,7 +25,7 @@ fn slot() -> Id {
 
 /// Only one menu is open at a time.
 pub fn open(ctx: &Context, id: Id, at: Pos2, width: f32) {
-    ctx.data_mut(|d| d.insert_temp(slot(), Open { id, at, width, new: true }));
+    ctx.data_mut(|d| d.insert_temp(slot(), Open { id, at, width, new: true, typed: String::new(), lit: 0 }));
 }
 
 pub fn close(ctx: &Context) {
@@ -38,23 +42,45 @@ pub(crate) fn any_open(ctx: &Context) -> bool {
 
 /// Draws the rows when this menu is open.
 pub fn show(ctx: &Context, id: Id, rows: impl FnOnce(&mut Menu<'_>)) {
+    draw(ctx, id, false, |menu, _| rows(menu));
+}
+
+/// The same with a field on top. The rows are given what he typed and show only what fits (`app_labels::find`); the
+/// arrow keys and Enter work too.
+pub fn searched(ctx: &Context, id: Id, rows: impl FnOnce(&mut Menu<'_>, &str)) {
+    draw(ctx, id, true, rows);
+}
+
+fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &str)) {
     let Some(mut state) = ctx.data(|d| d.get_temp::<Open>(slot())).filter(|o| o.id == id) else { return };
-    let frame = Frame::NONE
-        .fill(tokens::MENU)
-        .stroke(hairline(tokens::MENU_BORDER))
-        .inner_margin(Margin::same(tokens::SPACE_1 as i8));
     let mut chosen = false;
-    let shown =
-        Area::new(id.with("menu")).order(Order::Foreground).fixed_pos(state.at).constrain(true).show(ctx, |ui| {
-            frame.show(ui, |ui| {
-                let mut menu = Menu { ui, width: state.width, widest: 0.0, chosen: false };
-                rows(&mut menu);
-                chosen = menu.chosen;
-                state.width = state.width.max(menu.widest);
-            });
+    let mut own = Vec::new();
+    let (step, enter) = if search { keys::list_keys(ctx) } else { (0, false) };
+    state.lit = state.lit.saturating_add_signed(step as isize);
+    let area = level(ctx, id.with("menu"), state.at, |ui| {
+        if search {
+            let size = vec2(state.width.max(tokens::MENU_MIN_WIDTH), tokens::CONTROL);
+            let (field, _) = ui.allocate_exact_size(size, Sense::hover());
+            if text_input::search(ui, id.with("search"), field, &mut state.typed) {
+                state.lit = 0;
+            }
+            ui.add_space(tokens::SPACE_1);
+        }
+        let typed = state.typed.clone();
+        scrolled(ui, |ui| {
+            let lit = search.then_some((state.lit, enter));
+            let mut menu = Menu::new(ui, id, state.width, lit);
+            rows(&mut menu, &typed);
+            chosen = menu.chosen;
+            state.width = state.width.max(menu.widest);
+            state.lit = state.lit.min(menu.count.saturating_sub(1));
+            state.lit = menu.pointed.unwrap_or(state.lit);
+            own = std::mem::take(&mut menu.places);
         });
+    });
+    own.push(area);
     let outside = ctx.input(|i| {
-        i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| shown.response.rect.contains(p))
+        i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| own.iter().any(|r| r.contains(p)))
     });
     let gone = chosen || keys::escaped(ctx) || (outside && !state.new);
     // A row may have opened another menu.
@@ -69,24 +95,69 @@ pub fn show(ctx: &Context, id: Id, rows: impl FnOnce(&mut Menu<'_>)) {
     }
 }
 
+/// Rows that come by themselves while he types: they are open as long as the panel draws them.
+pub(crate) fn sheet(ctx: &Context, id: Id, at: Pos2, rows: impl FnOnce(&mut Menu<'_>)) {
+    let width = ctx.data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
+    level(ctx, id, at, |ui| {
+        let mut menu = Menu::new(ui, id, width, None);
+        rows(&mut menu);
+        let widest = menu.widest;
+        ui.ctx().data_mut(|d| d.insert_temp(id, widest));
+    });
+}
+
+/// The sheet a menu or a submenu lies on. Gives where it is.
+fn level(ctx: &Context, id: Id, at: Pos2, inside: impl FnOnce(&mut Ui)) -> Rect {
+    let frame = Frame::NONE
+        .fill(tokens::MENU)
+        .stroke(hairline(tokens::MENU_BORDER))
+        .inner_margin(Margin::same(tokens::SPACE_1 as i8));
+    let room = ctx.content_rect().shrink(tokens::SPACE_2);
+    let area = Area::new(id).order(Order::Foreground).fixed_pos(at).constrain_to(room);
+    area.show(ctx, |ui| frame.show(ui, inside)).response.rect
+}
+
+/// A long list is no taller than most of the window.
+fn scrolled(ui: &mut Ui, inside: impl FnOnce(&mut Ui)) {
+    let tallest = ui.ctx().content_rect().height() * tokens::MENU_TALLEST;
+    crate::scroll::list(ui, "rows", tallest, inside);
+}
+
 pub struct Menu<'a> {
     ui: &'a mut Ui,
+    id: Id,
     width: f32,
     widest: f32,
     chosen: bool,
+    count: usize,
+    /// The row the arrow keys are on, and whether Enter was pressed.
+    lit: Option<(usize, bool)>,
+    /// The row the pointer moved to.
+    pointed: Option<usize>,
+    /// Where its open submenus are.
+    places: Vec<Rect>,
 }
 
 /// What a row says and whether it can be chosen.
 #[derive(Debug, Clone, Default)]
 pub struct Row<'a> {
     pub words: &'a str,
+    pub icon: Option<&'a str>,
+    /// A small square of this colour before the words.
+    pub swatch: Option<Color32>,
+    /// A line of small words under it: which value, from where.
+    pub caption: &'a str,
     /// The key that does the same.
     pub key: Option<&'a str>,
     /// It is what is chosen now.
     pub current: bool,
     pub grey: bool,
+    /// Takes something away.
+    pub danger: bool,
     /// Values stand to the right, like the field they are for.
     pub to_the_right: bool,
+    /// The words are code or numbers.
+    pub code: bool,
 }
 
 /// What the pointer does with a row.
@@ -97,41 +168,177 @@ pub enum Pointed {
     Chosen,
 }
 
-impl Menu<'_> {
+/// The submenu that is open in a menu, and since when the pointer has been on another row.
+#[derive(Debug, Clone, Copy)]
+struct Sub {
+    row: Id,
+    left_at: Option<f64>,
+    width: f32,
+}
+
+impl<'a> Menu<'a> {
+    fn new(ui: &'a mut Ui, id: Id, width: f32, lit: Option<(usize, bool)>) -> Self {
+        Self { ui, id, width, widest: 0.0, chosen: false, count: 0, lit, pointed: None, places: Vec::new() }
+    }
+
     pub fn row(&mut self, row: &Row<'_>) -> Pointed {
-        let painter = self.ui.painter().clone();
-        let key_width = row.key.map_or(0.0, |k| width(&painter, k, Type::NumberSmall) + tokens::SPACE_4);
-        self.widest = self.widest.max(width(&painter, row.words, Type::Menu) + key_width + 2.0 * tokens::SPACE_2);
-        let size = vec2(self.width.max(self.widest), tokens::CONTROL);
-        let (rect, response) = self.ui.allocate_exact_size(size, Sense::click());
-        let over = response.hovered() && !row.grey;
+        let (rect, over, clicked) = self.draw_row(row, false);
+        let _ = rect;
         if over {
-            painter.rect_filled(rect, tokens::SQUARE, tokens::MENU_HOVER);
+            self.leave_submenu();
         }
-        let color = if row.current { tokens::ACCENT } else { tokens::TEXT };
-        let color = if row.grey { tokens::faded(color, tokens::DISABLED) } else { color };
-        let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
-        let (at, align) = if row.to_the_right {
-            (inside.right_center(), Align2::RIGHT_CENTER)
-        } else {
-            (inside.left_center(), Align2::LEFT_CENTER)
-        };
-        text(&painter, at, align, row.words, Type::Menu, color);
-        if let Some(key) = row.key {
-            let muted = if row.grey { tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED) } else { tokens::TEXT_MUTED };
-            text(&painter, inside.right_center(), Align2::RIGHT_CENTER, key, Type::NumberSmall, muted);
-        }
-        if over && response.clicked() {
+        if clicked {
             self.chosen = true;
             return Pointed::Chosen;
         }
         if over { Pointed::Over } else { Pointed::No }
     }
 
+    /// Where the row is, whether it is pointed at, and whether it was chosen.
+    fn draw_row(&mut self, row: &Row<'_>, more: bool) -> (Rect, bool, bool) {
+        let painter = self.ui.painter().clone();
+        let before = if row.icon.is_some() { tokens::ICON + tokens::SPACE_2 } else { 0.0 };
+        let before = before + if row.swatch.is_some() { tokens::LABEL_SWATCH + tokens::SPACE_2 } else { 0.0 };
+        let after = row.key.map_or(0.0, |k| width(&painter, k, Type::NumberSmall) + tokens::SPACE_4);
+        let after = after + if more { tokens::ICON + tokens::SPACE_2 } else { 0.0 };
+        let look = if row.code { Type::Number } else { Type::Menu };
+        let words = width(&painter, row.words, look).max(width(&painter, row.caption, Type::Small));
+        self.widest = self.widest.max((words + before + after + 2.0 * tokens::SPACE_2).min(tokens::MENU_WIDEST));
+        let height = if row.caption.is_empty() { tokens::CONTROL } else { tokens::MENU_TWO_LINES };
+        let size = vec2(self.width.max(self.widest), height);
+        let (rect, response) = self.ui.allocate_exact_size(size, Sense::click());
+        let number = self.count;
+        self.count += 1;
+        let by_keys = self.lit.is_some_and(|(at, _)| at == number);
+        if response.hovered() && self.ui.input(|i| i.pointer.delta() != Vec2::ZERO) {
+            self.pointed = Some(number);
+        }
+        let over = (if self.lit.is_some() { by_keys } else { response.hovered() }) && !row.grey;
+        if over {
+            painter.rect_filled(rect, tokens::SQUARE, tokens::MENU_HOVER);
+        }
+        if by_keys && self.pointed.is_none() {
+            self.ui.scroll_to_rect(rect, None);
+        }
+        let color = match (row.current, row.danger) {
+            (true, _) => tokens::ACCENT,
+            (_, true) => tokens::DANGER,
+            _ => tokens::TEXT,
+        };
+        let shade = |c: Color32| if row.grey { tokens::faded(c, tokens::DISABLED) } else { c };
+        let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
+        let mut left = inside.left();
+        if let Some(icon) = row.icon {
+            let at = pos2(left + tokens::ICON / 2.0, inside.center().y);
+            icons::icon(&painter, icon, at, tokens::ICON, shade(color));
+            left += tokens::ICON + tokens::SPACE_2;
+        }
+        if let Some(swatch) = row.swatch {
+            let size = Vec2::splat(tokens::LABEL_SWATCH);
+            let square = Rect::from_center_size(pos2(left + size.x / 2.0, inside.center().y), size);
+            painter.rect_filled(square, tokens::RADIUS_SMALL, shade(swatch));
+            left += size.x + tokens::SPACE_2;
+        }
+        let align = if row.to_the_right { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
+        let words = Rect::from_min_max(pos2(left, inside.top()), pos2(inside.right() - after, inside.bottom()));
+        let first = if row.caption.is_empty() { words } else { words.with_max_y(rect.top() + 23.0) };
+        text_in(&painter, first, align, row.words, look, shade(color));
+        if !row.caption.is_empty() {
+            let second = words.with_min_y(rect.top() + 22.0).with_max_y(rect.bottom() - tokens::SPACE_1);
+            text_in(&painter, second, align, row.caption, Type::Small, shade(tokens::TEXT_MUTED));
+        }
+        if let Some(key) = row.key {
+            text(
+                &painter,
+                inside.right_center(),
+                Align2::RIGHT_CENTER,
+                key,
+                Type::NumberSmall,
+                shade(tokens::TEXT_MUTED),
+            );
+        }
+        if more {
+            let at = inside.right_center() - vec2(tokens::ICON / 2.0, 0.0);
+            icons::icon(&painter, "chevron_right", at, tokens::ICON, shade(tokens::TEXT_MUTED));
+        }
+        let entered = by_keys && self.lit.is_some_and(|(_, enter)| enter);
+        (rect, over, !row.grey && (response.clicked() || entered))
+    }
+
+    /// A row that opens more rows beside it while the pointer is on it. They share an edge with this menu.
+    pub fn submenu(&mut self, row: &Row<'_>, rows: impl FnOnce(&mut Menu<'_>)) {
+        let ctx = self.ui.ctx().clone();
+        let (slot, key) = (self.id.with("submenu"), self.id.with(("row", self.count)));
+        let (rect, over, clicked) = self.draw_row(row, true);
+        let open = ctx.data(|d| d.get_temp::<Sub>(slot));
+        if (over || clicked) && open.is_none_or(|o| o.row != key) && self.may_switch(open) {
+            ctx.data_mut(|d| d.insert_temp(slot, Sub { row: key, left_at: None, width: tokens::MENU_MIN_WIDTH }));
+        }
+        let Some(mut sub) = ctx.data(|d| d.get_temp::<Sub>(slot)).filter(|o| o.row == key) else { return };
+        if over {
+            sub.left_at = None;
+        } else {
+            self.ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::MENU_HOVER, tokens::DISABLED));
+        }
+        let edge = tokens::SPACE_1 + tokens::HAIRLINE;
+        let sheet = sub.width + 2.0 * edge;
+        let fits = rect.right() + edge + sheet <= ctx.content_rect().right() - tokens::SPACE_2;
+        let left =
+            if fits { rect.right() + edge - tokens::HAIRLINE } else { rect.left() - edge - sheet + tokens::HAIRLINE };
+        let (mut chosen, mut inner) = (false, Vec::new());
+        let area = level(&ctx, key.with("menu"), pos2(left, rect.top() - edge), |ui| {
+            scrolled(ui, |ui| {
+                let mut menu = Menu::new(ui, key, sub.width, None);
+                rows(&mut menu);
+                chosen = menu.chosen;
+                sub.width = sub.width.max(menu.widest);
+                inner = std::mem::take(&mut menu.places);
+            });
+        });
+        if ctx.pointer_latest_pos().is_some_and(|p| area.contains(p)) {
+            sub.left_at = None;
+        }
+        self.places.push(area);
+        self.places.append(&mut inner);
+        self.chosen |= chosen;
+        // Another row may have closed it.
+        if ctx.data(|d| d.get_temp::<Sub>(slot)).is_some_and(|o| o.row == key) {
+            ctx.data_mut(|d| d.insert_temp(slot, sub));
+        }
+    }
+
+    /// The pointer is on another row than the one that is open. On its way into the submenu it may cross that row, so
+    /// it gets a moment.
+    fn may_switch(&self, open: Option<Sub>) -> bool {
+        let Some(mut open) = open else { return true };
+        let ctx = self.ui.ctx();
+        let now = ctx.input(|i| i.time);
+        let since = *open.left_at.get_or_insert(now);
+        if now - since > tokens::SUBMENU_WAITS {
+            return true;
+        }
+        ctx.data_mut(|d| d.insert_temp(self.id.with("submenu"), open));
+        ctx.request_repaint();
+        false
+    }
+
+    fn leave_submenu(&self) {
+        let slot = self.id.with("submenu");
+        let open = self.ui.ctx().data(|d| d.get_temp::<Sub>(slot));
+        if open.is_some() && self.may_switch(open) {
+            self.ui.ctx().data_mut(|d| d.remove::<Sub>(slot));
+        }
+    }
+
     /// The row of a command: its name, its key, grey when it can not run.
     pub fn command(&mut self, desk: &mut Desk, id: &str) {
+        self.command_row(desk, id, &Row::default());
+    }
+
+    /// The same with an icon, a caption or a warning colour.
+    pub fn command_row(&mut self, desk: &mut Desk, id: &str, look: &Row<'_>) {
         let (words, grey) = (desk.name_of(id), desk.why_not(id).is_some());
-        let row = Row { words: &words, key: app_commands::keys::key_of(id), grey, ..Row::default() };
+        let row = Row { words: &words, key: app_commands::keys::key_of(id), grey, ..look.clone() };
         if self.row(&row) == Pointed::Chosen {
             desk.run(id);
         }
@@ -142,6 +349,32 @@ impl Menu<'_> {
         let (rect, _) = self.ui.allocate_exact_size(size, Sense::hover());
         let line = Rect::from_center_size(rect.center(), vec2(rect.width() - 2.0 * tokens::SPACE_2, tokens::HAIRLINE));
         self.ui.painter().rect_filled(line, tokens::SQUARE, tokens::MENU_BORDER);
+    }
+
+    /// What the rows under it are.
+    pub fn heading(&mut self, words: &str) {
+        let (rect, _) = self.ui.allocate_exact_size(vec2(self.width, tokens::CONTROL_SMALL), Sense::hover());
+        let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
+        text_in(self.ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Small, tokens::TEXT_MUTED);
+    }
+
+    /// The label colours, for a clip, a track, a marker, a node. `Some(None)` = he chose no colour.
+    pub fn labels(&mut self, current: Option<&str>) -> Option<Option<&'static str>> {
+        let none = Row { words: app_labels::text("label.none"), current: current.is_none(), ..Row::default() };
+        let mut chosen = (self.row(&none) == Pointed::Chosen).then_some(None);
+        for (code, color) in tokens::LABELS {
+            let key = format!("label.{code}");
+            let row = Row {
+                words: app_labels::text(&key),
+                swatch: Some(color),
+                current: current == Some(code),
+                ..Row::default()
+            };
+            if self.row(&row) == Pointed::Chosen {
+                chosen = Some(Some(code));
+            }
+        }
+        chosen
     }
 }
 

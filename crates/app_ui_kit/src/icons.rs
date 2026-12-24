@@ -1,6 +1,7 @@
 //! Every icon by code name, from `icons.txt`. A command has the icon with its own id.
 
 use crate::tokens;
+use app_project::{Family, LayerKind};
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke};
 use kurbo::{Affine, BezPath, PathEl};
 use std::collections::BTreeMap;
@@ -43,6 +44,20 @@ pub fn exists(name: &str) -> bool {
 /// The icon of a command. New effects without one of their own get the general one.
 pub fn of_command(id: &str) -> String {
     icon_of(id).unwrap_or("sparkles").to_owned()
+}
+
+/// A kind of layer, as in Media.
+pub fn of_layer(kind: &LayerKind) -> String {
+    of_command(&format!("media.{}", kind.code()))
+}
+
+/// An effect, a shape, an animator, a node.
+pub fn of_part(family: Family, kind: &str) -> String {
+    match family {
+        Family::Shape => of_command("effect.vshape"),
+        Family::Animator => of_command("effect.text_animator"),
+        Family::Effect | Family::Node => of_command(&format!("{}.{kind}", family.code())),
+    }
 }
 
 /// Its own, else that of its family: a name in the list that ends with a dot or a line.

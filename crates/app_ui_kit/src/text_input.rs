@@ -28,6 +28,17 @@ pub fn bare(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
     inside.add_sized(rect.size(), field)
 }
 
+/// The field on top of a list that he can search in. It has the keyboard as long as the list is open. `true` = he wrote.
+pub fn search(ui: &mut Ui, id: Id, rect: Rect, text: &mut String) -> bool {
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE);
+    paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
+    let response = bare(ui, id, rect.shrink2(egui::vec2(tokens::SPACE_2, 0.0)), text, Type::Menu, Align::LEFT);
+    if !response.has_focus() {
+        response.request_focus();
+    }
+    response.changed()
+}
+
 /// Opens over a value or a name: everything is marked, Enter keeps it, Esc drops it.
 pub fn over(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, align: Align) -> Typing {
     let first = !ui.ctx().memory(|m| m.has_focus(id)) && !ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
@@ -45,6 +56,64 @@ pub fn over(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
     }
     ui.ctx().data_mut(|d| d.remove::<bool>(id));
     if keys::escaped(ui.ctx()) { Typing::Dropped } else { Typing::Done }
+}
+
+/// Ends typing from the inside, as when another field takes over.
+pub(crate) fn leave(ui: &Ui, id: Id) {
+    ui.ctx().memory_mut(|m| m.surrender_focus(id));
+    ui.ctx().data_mut(|d| d.remove::<bool>(id));
+}
+
+/// What was pressed while he writes code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CodeKeys {
+    pub done: bool,
+    pub dropped: bool,
+    /// Tab: the word that is lit goes in.
+    pub take: bool,
+    pub step: i32,
+}
+
+/// Several lines of code. `caret` follows him; `put` places it and gives the field the keyboard. `true` = he clicked
+/// somewhere else.
+pub(crate) fn code(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, caret: &mut usize, put: bool) -> bool {
+    use egui::text::{CCursor, CCursorRange};
+    if put {
+        let mut state = TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+        state.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(*caret))));
+        TextEdit::store_state(ui.ctx(), id, state);
+        ui.ctx().memory_mut(|m| m.request_focus(id));
+    }
+    let inside = rect.shrink2(egui::vec2(tokens::SPACE_2, tokens::SPACE_1));
+    let field = TextEdit::multiline(text)
+        .id(id)
+        .font(FontSelection::FontId(Type::Number.font()))
+        .text_color(tokens::TEXT)
+        .frame(egui::Frame::NONE)
+        .margin(0.0)
+        .lock_focus(true)
+        .desired_rows(1)
+        .desired_width(inside.width());
+    let mut place = ui.new_child(UiBuilder::new().max_rect(inside).id_salt(id));
+    place.shrink_clip_rect(rect);
+    let shown = field.show(&mut place);
+    if let Some(range) = shown.cursor_range {
+        *caret = range.primary.index.into();
+    }
+    !put && shown.response.lost_focus()
+}
+
+/// The same code when he does not write in it.
+pub(crate) fn code_at_rest(ui: &Ui, rect: Rect, text: &str, on: bool) {
+    let inside = rect.shrink2(egui::vec2(tokens::SPACE_2, tokens::SPACE_1));
+    let color = if on { tokens::TEXT } else { tokens::TEXT_MUTED };
+    let mut job = egui::text::LayoutJob::simple(text.to_owned(), Type::Number.font(), color, inside.width());
+    if !on {
+        let line = paint::hairline(color);
+        job.sections.iter_mut().for_each(|s| s.format.strikethrough = line);
+    }
+    let galley = ui.painter().layout_job(job);
+    ui.painter().with_clip_rect(rect.intersect(ui.clip_rect())).galley(inside.min, galley, color);
 }
 
 fn mark_all(ui: &Ui, id: Id, letters: usize) {

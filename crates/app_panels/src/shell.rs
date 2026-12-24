@@ -11,7 +11,7 @@ use app_commands::ViewRequest;
 use app_commands::keys::Panel;
 use app_project::CompId;
 use app_ui_kit::panel::inside;
-use app_ui_kit::{Desk, Rect, TextureId, Ui, keys, panel as frames, tokens, vec2};
+use app_ui_kit::{Desk, Rect, TextureId, Ui, fields, keys, panel as frames, rename, tokens, vec2};
 
 /// A finished picture from the engine, ready to be shown.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -55,6 +55,8 @@ impl Shell {
                 Panel::Nodes | Panel::Media => {}
             });
         });
+        crate::layer_menus::show(ui.ctx(), desk);
+        fields::floating(ui, desk);
         self.search.show(ui, desk);
         // Last, when it is known what is under the pointer.
         keys::run(ui.ctx(), desk, self.docking.hot());
@@ -79,6 +81,16 @@ impl Shell {
                 ViewRequest::FrameAll(Panel::Timeline) => self.timeline.fit(),
                 ViewRequest::FrameAll(_) => self.viewer.fit(),
                 ViewRequest::Layout(what) => self.docking.request(what),
+                ViewRequest::Rename(thing) => rename::start(ui.ctx(), desk, thing),
+                ViewRequest::EditExpression => {
+                    if let Some(at) = desk.app.session.pointed.value.clone() {
+                        fields::code::open(ui.ctx(), desk, &at, "");
+                    }
+                }
+                ViewRequest::ToggleList(Panel::Properties) => self.properties.toggle_list(),
+                ViewRequest::ToggleList(_) => {}
+                ViewRequest::PickParent => crate::layer_menus::parent(ui.ctx(), None),
+                ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
                 // The viewer thread opens the text here.
                 ViewRequest::EditText => {}
             }

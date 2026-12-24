@@ -1,0 +1,37 @@
+//! A line he pulls from one thing to another: from a layer to its parent, from code to the value it should read. The
+//! ONE way to do that. What it lands on is what the panels say is under the pointer (`Session::pointed`).
+
+use crate::buttons::{Button, tip};
+use crate::{Desk, keys, tokens};
+use app_commands::Pointed;
+use egui::{CursorIcon, Id, LayerId, Order, Rect, Sense, Stroke, Ui};
+
+/// The button he pulls it from. Gives what he let go on. A click does nothing by itself.
+pub fn whip(ui: &Ui, desk: &mut Desk, id: Id, rect: Rect, words: &str) -> Option<Pointed> {
+    let button = Button::new("whip").icon_size(tokens::ICON_SMALL).color(tokens::TEXT);
+    let _ = tip(button.show(ui, id.with("button"), rect), words, None);
+    let response = ui.interact(rect, id, Sense::drag()).on_hover_and_drag_cursor(CursorIcon::Crosshair);
+    let (pulled, dropped) = (id.with("pulled"), id.with("given_up"));
+    if response.drag_started_by(egui::PointerButton::Primary) {
+        ui.ctx().data_mut(|d| d.insert_temp(pulled, true));
+    }
+    if !ui.ctx().data(|d| d.get_temp::<bool>(pulled)).unwrap_or(false) {
+        return None;
+    }
+    if keys::cancelled(ui.ctx()) || !response.dragged() {
+        let let_go = !response.dragged();
+        ui.ctx().data_mut(|d| {
+            d.remove::<bool>(pulled);
+            d.remove::<bool>(dropped);
+        });
+        return let_go.then(|| desk.pointed_before.clone());
+    }
+    desk.pulling = true;
+    if let Some(to) = ui.ctx().pointer_latest_pos() {
+        let over_all = ui.ctx().layer_painter(LayerId::new(Order::Tooltip, id));
+        over_all.line_segment([rect.center(), to], Stroke::new(tokens::WHIP + 2.0 * tokens::HAIRLINE, tokens::HALO));
+        over_all.line_segment([rect.center(), to], Stroke::new(tokens::WHIP, tokens::ACCENT));
+    }
+    ui.ctx().request_repaint();
+    None
+}

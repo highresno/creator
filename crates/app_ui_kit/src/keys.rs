@@ -1,6 +1,7 @@
 //! THE ONLY PLACE where keys are read. A key becomes the way it is written in `approved-keys.tsv` and runs the command
 //! that list has for the panel under the pointer. Nothing else in the app looks at the keyboard.
 
+use crate::text_input::CodeKeys;
 use crate::{Desk, menu};
 use app_commands::keys::{Panel, command_for};
 use egui::{Context, Event, Id, Key, Modifiers, Pos2, Response};
@@ -22,7 +23,9 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
     for (key, modifiers) in pressed(ctx) {
         let Some(key) = written(key, modifiers) else { continue };
         let panel = panel.unwrap_or(Panel::Viewer);
-        match (key.as_str(), desk.value_under_pointer.clone()) {
+        let pointed = desk.app.session.pointed.clone();
+        match (key.as_str(), pointed.value) {
+            (RESET, _) if pointed.name.is_some() => desk.run("name.reset"),
             (RESET, Some(at)) => {
                 let done = desk.app.reset_value(&at);
                 desk.check(done);
@@ -159,6 +162,21 @@ pub fn list_keys(ctx: &Context) -> (i32, bool) {
         let down = i.consume_key(Modifiers::NONE, Key::ArrowDown);
         let up = i.consume_key(Modifiers::NONE, Key::ArrowUp);
         (i32::from(down) - i32::from(up), i.key_pressed(Key::Enter))
+    })
+}
+
+/// While he writes code. Enter ends it and Shift+Enter is left for the field, which makes a new line of it.
+pub(crate) fn code_keys(ctx: &Context, has_words: bool) -> CodeKeys {
+    ctx.input_mut(|i| {
+        let done = !i.modifiers.shift && i.consume_key(Modifiers::NONE, Key::Enter);
+        let dropped = i.consume_key(Modifiers::NONE, Key::Escape);
+        if !has_words {
+            return CodeKeys { done, dropped, ..CodeKeys::default() };
+        }
+        let take = i.consume_key(Modifiers::NONE, Key::Tab);
+        let down = i.consume_key(Modifiers::NONE, Key::ArrowDown);
+        let up = i.consume_key(Modifiers::NONE, Key::ArrowUp);
+        CodeKeys { done, dropped, take, step: i32::from(down) - i32::from(up) }
     })
 }
 

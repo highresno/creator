@@ -171,5 +171,10 @@ pub fn begin(ctx: &Context, desk: &mut crate::Desk) {
     {
         ctx.memory_mut(|m| m.surrender_focus(id));
     }
-    desk.value_under_pointer = None;
+    desk.pointed_before = desk.app.session.pointed.clone();
+    desk.pulling = false;
+    // A command from a menu or a search is about what the pointer was on before.
+    if !crate::menu::any_open(ctx) && !ctx.egui_wants_keyboard_input() {
+        desk.app.session.pointed = Default::default();
+    }
 }
