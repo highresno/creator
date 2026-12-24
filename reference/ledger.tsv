@@ -583,3 +583,4 @@ rule.space_nearest_hit	9	not_verified	app_commands/tests/space_moves.rs::a_click
 rule.space_scale_depth	9	not_verified	app_commands/tests/space_moves.rs::a_linked_scale_takes_the_depth_along_where_there_is_some
 rule.space_cut	9	not_verified	app_render/tests/pictures/spaces.rs::layers_that_go_through_each_other_are_cut_where_they_meet
 rule.space_focus	9	not_verified	app_render/tests/pictures/spaces.rs::what_the_camera_is_not_focused_on_is_blurred_evenly
+rule.space_nest	9	not_verified	app_project/tests/space.rs::layers_in_space_take_a_copy_of_their_camera_into_a_new_comp
