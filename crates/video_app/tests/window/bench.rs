@@ -176,7 +176,14 @@ impl Bench {
     /// What is on screen, also written to `target/window/<name>.png` to hold up against `reference/pictures`.
     pub fn picture(&mut self, name: &str) -> Seen {
         self.settle();
-        let picture = self.harness.render().unwrap();
+        // It gives up after ten seconds, and a graphics card made of software among many tests can need more.
+        let began = Instant::now();
+        let picture = loop {
+            match self.harness.render() {
+                Ok(picture) => break picture,
+                Err(error) => assert!(began.elapsed() < LONGEST_WAIT, "no picture of {name}: {error}"),
+            }
+        };
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/window");
         std::fs::create_dir_all(&folder).unwrap();
         picture.save(folder.join(format!("{name}.png"))).unwrap();
