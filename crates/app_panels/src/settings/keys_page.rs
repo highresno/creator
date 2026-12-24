@@ -164,8 +164,11 @@ fn caps(ui: &Ui, room: Rect, key: &str) -> f32 {
 }
 
 fn parts(key: &str) -> impl Iterator<Item = &str> {
+    // One pressed twice is written `F F`.
+    let (key, again) = key.split_once(' ').filter(|(a, b)| a == b).map_or((key, None), |(a, b)| (a, Some(b)));
     // The key + itself is written `+` at the end.
-    key.split_inclusive('+').map(|p| if p.len() > 1 { p.trim_end_matches('+') } else { p })
+    let once = key.split_inclusive('+').map(|p| if p.len() > 1 { p.trim_end_matches('+') } else { p });
+    once.chain(again)
 }
 
 /// The key itself, without what is held with it.

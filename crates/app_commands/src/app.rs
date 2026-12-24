@@ -5,14 +5,17 @@ use crate::files::{AppFiles, FileRequest};
 use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::media::MediaSession;
+use crate::places::Boxes;
 use crate::preferences::{Preferences, SettingsPage};
 use crate::shelf::Shelf;
+use crate::{Operation, ViewSettings};
 use app_project::{
-    Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, Store, Thing,
-    Value,
+    Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, RulerGuideId,
+    Store, Thing, Value,
 };
 use app_text::Fonts;
 use app_time::Frame;
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -36,6 +39,8 @@ pub struct Session {
     pub playing: bool,
     /// What the pointer does in the viewer.
     pub view_tool: ViewTool,
+    /// What the viewer draws over the picture.
+    pub view: ViewSettings,
     pub media: MediaSession,
     pub pointed: Pointed,
     /// The value he copied.
@@ -84,9 +89,11 @@ impl Notice {
 }
 
 /// Something only the window can do. The command asks; the panel does it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ViewRequest {
     FrameAll(Panel),
+    /// The viewer looks at this.
+    Zoom(Zoom),
     OpenSearch,
     /// Type in the active text layer, with all of it selected.
     EditText,
@@ -106,6 +113,27 @@ pub enum ViewRequest {
     /// On this page, or the one he was on.
     OpenSettings(Option<SettingsPage>),
     OpenExport,
+    /// The round menu, with the tools of this panel.
+    OpenTools(Panel),
+    /// Move, scale or turn what is picked with the pointer, until he clicks.
+    Transform(Operation),
+    /// Type where a ruler guide is.
+    EditGuide(RulerGuideId),
+    /// Which value of the picked layers gets a keyframe.
+    OpenKeyMenu,
+}
+
+/// Where the viewer looks.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Zoom {
+    /// The whole comp, also when the panel changes size.
+    Comp,
+    /// The comp and every layer outside it.
+    All,
+    /// The picked layers, the comp when there are none.
+    Picked,
+    /// 100 = a pixel for every pixel on the screen, around the pointer.
+    Percent(f32),
 }
 
 /// The project and what is picked in it. No window, no graphics card: every action can be tested with this alone.
@@ -123,6 +151,8 @@ pub struct App {
     pub export: ExportDesk,
     /// The window keeps this right.
     pub layout: LayoutFacts,
+    /// The panel under the pointer: keys and tools are for that one.
+    pub panel: Option<Panel>,
     /// A new number each time a key goes down, `None` when none is held. Steps made while it is held become one.
     pub held_key: Option<u64>,
     /// Runs the code he writes on values (`app_expr`).
@@ -133,6 +163,7 @@ pub struct App {
     pub shelf: Shelf,
     /// The one way to the files on his disks.
     pub files: AppFiles,
+    pub(crate) boxes: RefCell<Boxes>,
 }
 
 impl App {
@@ -233,6 +264,7 @@ impl App {
         self.session.picked = layers.into_iter().collect();
         self.session.active = self.session.picked.last().copied();
         self.session.parts.clear();
+        self.session.view.picked_guide = None;
     }
 
     /// The effect of the active layer that Properties shows, `None` for its Transform.

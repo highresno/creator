@@ -8,6 +8,7 @@ mod files;
 mod pictures;
 mod properties;
 mod settings;
+mod viewer;
 
 use app_time::Frame;
 use bench::Bench;

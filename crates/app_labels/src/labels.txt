@@ -155,6 +155,7 @@ command.key.clear_position = Clear Position keyframes | clear, keyframes, keys, 
 command.key.clear_rotation = Clear Rotation keyframes | clear, keyframes, keys, rotation
 command.key.clear_scale = Clear Scale keyframes | clear, keyframes, keys, scale
 command.key.delete_selected = Delete selected keyframes | delete, remove, keyframes, keys, clear
+command.key.menu = Keyframe… | key, keyframe, insert, animate, position, scale, rotation, opacity
 command.key.opacity = Keyframe Opacity | key, keyframe, insert, animate, opacity
 command.key.position = Keyframe Position | key, keyframe, insert, animate, position
 command.key.rotation = Keyframe Rotation | key, keyframe, insert, animate, rotation
@@ -170,6 +171,7 @@ command.layer.clear_parent = Clear parent | parent, unlink, detach, unparent
 command.layer.copy = Copy clips | copy, clip
 command.layer.cut = Cut clips | cut, clip
 command.layer.delete = Delete layer | remove, delete, clear
+command.layer.move = Move | move, grab, drag, position
 command.layer.duplicate = Duplicate layer | copy, clone, duplicate
 command.layer.group_add = Add layers to group | group, add, include
 command.layer.group_delete = Delete layer group | group, delete, remove
@@ -198,6 +200,8 @@ command.layer.replace_source = Replace layer source with selected media | replac
 command.layer.reset_position = Reset position | center, centre, reset, move
 command.layer.reset_rotation = Reset rotation | reset, rotate, angle
 command.layer.reset_scale = Reset scale | reset, size, 100%
+command.layer.rotate = Rotate | rotate, turn, spin, angle
+command.layer.scale = Scale | scale, size, resize, grow
 command.layer.ripple_delete = Ripple delete | delete, clip
 command.layer.ripple_end = Ripple trim end to playhead | trim, clip
 command.layer.ripple_start = Ripple trim start to playhead | trim, clip
@@ -437,6 +441,12 @@ command.view.free_3d = 3D view | 3d, free, orbit, camera, perspective, outside
 command.view.pixel_grid = Pixel grid | grid, pixels
 command.view.rulers = Rulers | ruler
 command.view.transform = View… | view, colour, color, agx, hdr, pq, hlg, standard, transform, display
+command.view.zoom_800 = Zoom 800% | zoom, 800%
+command.view.zoom_400 = Zoom 400% | zoom, 400%
+command.view.zoom_200 = Zoom 200% | zoom, 200%
+command.view.zoom_50 = Zoom 50% | zoom, 50%
+command.view.zoom_25 = Zoom 25% | zoom, 25%
+command.view.zoom_12 = Zoom 12.5% | zoom, 12.5%
 
 # ---------- effects ----------
 effect.brightness_contrast = Brightness/Contrast | brightness, contrast, levels, light, dark
@@ -1194,6 +1204,9 @@ reason.nothing_follows = Nothing follows it
 reason.no_code_here = Can not have an expression
 reason.no_expression = No expression
 reason.expression_is_off = Expression is off
+reason.no_guides = No guides
+reason.no_guide_selected = No guide selected
+reason.no_tools_here = No tools in this panel
 
 # ---------- steps in the history that are not commands ----------
 step.value = Change value
@@ -1215,6 +1228,13 @@ step.switch_part = Turn on or off
 step.comp_size = Comp size
 step.frame_rate = Frame rate
 step.order = Change order
+step.move = Move
+step.scale = Scale
+step.turn = Rotate
+step.anchor = Move anchor
+step.new_guide = New guide
+step.move_guide = Move guide
+step.delete_guide = Delete guide
 
 # ---------- values that are new in the app ----------
 
@@ -1327,6 +1347,32 @@ layout.viewer_only = Viewer only
 viewer.fit = Fit
 viewer.actual_size = 1:1
 viewer.fps = fps
+viewer.guides = Guides
+# {x} and {y} are filled in
+viewer.moved_by = Δ {x}, {y} px
+viewer.place = {x}, {y} px
+viewer.lock_guides = Lock guides
+viewer.unlock_guides = Unlock guides
+
+# The menu of guides over the comp, and what stands small to the right
+guide.off = Off
+guide.thirds = Rule of thirds
+guide.phi = Golden ratio grid
+guide.spiral = Golden spiral
+guide.diag = Diagonals
+guide.center = Centre cross
+guide.safe = Safe areas
+guide.r239 = Frame 2.39:1
+guide.r185 = Frame 1.85:1
+guide.r45 = Frame 4:5
+guide.r916 = Frame 9:16
+guide.r11 = Frame 1:1
+guide_hint.phi = 0.382 / 0.618
+guide_hint.safe = 93% / 90%
+guide_hint.r239 = scope
+guide_hint.r185 = flat
+guide_hint.r45 = feed
+guide_hint.r916 = vertical
 time.start = Start
 time.end = End
 time.length = Length
@@ -1458,3 +1504,20 @@ export.show = Show in folder
 file.film = Film
 message.film_done = Film is done
 unit.fps = fps
+# The names of tools in the round menu, by the command that picks them
+pie.tool.select = Selection
+pie.tool.direct = Direct selection
+pie.tool.pen = Pen
+pie.tool.rect = Rectangle
+pie.tool.ellipse = Ellipse
+pie.tool.polygon = Polygon
+pie.tool.star = Star
+pie.paint.brush = Brush
+pie.paint.eraser = Eraser
+pie.text.tool = Text
+pie.tool.track = Track select forward
+pie.tool.ripple = Ripple edit
+pie.tool.roll = Rolling edit
+pie.tool.razor = Razor
+pie.tool.slip = Slip
+pie.tool.slide = Slide

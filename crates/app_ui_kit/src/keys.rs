@@ -2,8 +2,10 @@
 //! that list has for the panel under the pointer. Nothing else in the app looks at the keyboard.
 
 use crate::text_input::CodeKeys;
-use crate::{Desk, menu, picker};
-use app_commands::keys::{Panel, command_for};
+use crate::{Desk, menu, picker, pie};
+use app_commands::keys::{Panel, TWICE, command_for};
+use app_commands::{AXIS_KEYS, Operation};
+use app_project::Axis;
 use egui::{Context, Event, Id, Key, Modifiers, Pos2, Response};
 
 /// These two work on the value under the pointer, not on what is picked.
@@ -14,7 +16,7 @@ pub const KEY_HERE: &str = "I";
 /// they do nothing else in the same moment.
 pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
     count_held(ctx, desk);
-    let taken = ctx.text_edit_focused() || menu::any_open(ctx) || picker::is_open(ctx);
+    let taken = ctx.text_edit_focused() || menu::any_open(ctx) || pie::any_open(ctx) || picker::is_open(ctx);
     let was_taken =
         ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(Id::unique("keys_taken")), taken));
     if taken || was_taken {
@@ -35,12 +37,22 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
                 desk.check(done);
             }
             _ => {
-                if let Some(command) = command_for(&key, panel) {
+                let twice = pressed_twice(ctx, &key).then(|| command_for(&format!("{key} {key}"), panel)).flatten();
+                if let Some(command) = twice.or_else(|| command_for(&key, panel)) {
                     desk.run(command);
                 }
             }
         }
     }
+}
+
+/// The same key as last time, and soon after it.
+fn pressed_twice(ctx: &Context, key: &str) -> bool {
+    let now = ctx.input(|i| i.time);
+    let last = ctx.data_mut(|d| {
+        std::mem::replace(d.get_temp_mut_or_default::<(String, f64)>(Id::unique("last_key")), (key.to_owned(), now))
+    });
+    last.0 == key && now - last.1 < TWICE
 }
 
 /// Steps made while a key is held are one step for undo, so each time a key goes down it gets a number.
@@ -71,7 +83,25 @@ fn pressed(ctx: &Context) -> Vec<(Key, Modifiers)> {
     })
 }
 
-/// As in the approved list: `Ctrl+Shift+Z`, `Alt+←`.
+/// Is this key, written as in the approved list, held down now?
+pub(crate) fn is_down(ctx: &Context, key: &str) -> bool {
+    ctx.input(|i| i.keys_down.iter().any(|k| written(*k, Modifiers::NONE).as_deref() == Some(key)))
+}
+
+/// Did it go down now? Not when it repeats because it is held.
+pub(crate) fn went_down(ctx: &Context, key: &str) -> bool {
+    ctx.input(|i| {
+        i.events.iter().any(|e| match e {
+            Event::Key { key: k, pressed: true, repeat: false, modifiers, .. } => {
+                written(*k, *modifiers).as_deref() == Some(key)
+            }
+            _ => false,
+        })
+    })
+}
+
+/// As in the approved list: `Ctrl+Shift+Z`, `Alt+←`. The window can not tell the number keys at the side from those over
+/// the letters, so without Alt both are `Num 1`.
 fn written(key: Key, modifiers: Modifiers) -> Option<String> {
     let name = match key {
         Key::ArrowLeft => "\u{2190}",
@@ -79,19 +109,24 @@ fn written(key: Key, modifiers: Modifiers) -> Option<String> {
         Key::ArrowUp => "\u{2191}",
         Key::ArrowDown => "\u{2193}",
         Key::Escape => "Esc",
+        Key::Slash if !modifiers.alt => "Num /",
         other => other.name(),
     };
     let held = [(modifiers.ctrl || modifiers.command, "Ctrl+"), (modifiers.alt, "Alt+"), (modifiers.shift, "Shift+")];
     let mut out: String = held.iter().filter(|(on, _)| *on).map(|(_, word)| *word).collect();
+    if key.name().parse::<u8>().is_ok() && !modifiers.alt {
+        out.push_str("Num ");
+    }
     out.push_str(name);
     Some(out)
 }
 
 /// Esc or the right button in the middle of something: put it all back. The menu that the right button would open then
-/// does not come.
+/// does not come, and Esc does nothing else.
 pub fn cancelled(ctx: &Context) -> bool {
-    let (escape, right) =
-        ctx.input(|i| (i.key_pressed(Key::Escape), i.pointer.button_pressed(egui::PointerButton::Secondary)));
+    let (escape, right) = ctx.input_mut(|i| {
+        (i.consume_key(Modifiers::NONE, Key::Escape), i.pointer.button_pressed(egui::PointerButton::Secondary))
+    });
     if right {
         ctx.data_mut(|d| d.insert_temp(no_menu(), true));
     }
@@ -119,6 +154,46 @@ fn no_menu() -> Id {
     Id::unique("no_menu_after_cancel")
 }
 
+/// What a key means while something is moved, scaled or turned in the viewer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Moving {
+    /// Enter: it stays here.
+    Keep,
+    /// Only along this axis, or along both again.
+    Along(Axis),
+    /// G, S or R: change over to that.
+    Instead(Operation),
+    /// A figure of a number he types.
+    Figure(char),
+    /// Backspace: the last figure away.
+    Erase,
+}
+
+/// The keys of an operation that is going on, in the order they came.
+pub fn moving(ctx: &Context) -> Vec<Moving> {
+    let axis = |key: &str| AXIS_KEYS.iter().find(|(k, _)| *k == key).map(|(_, a)| Moving::Along(*a));
+    let instead = |key: &str| {
+        let command = command_for(key, Panel::Viewer)?;
+        Operation::ALL.into_iter().find(|o| o.command() == command).map(Moving::Instead)
+    };
+    ctx.input(|i| {
+        let one = |event: &Event| match event {
+            Event::Key { key: Key::Enter, pressed: true, repeat: false, .. } => vec![Moving::Keep],
+            Event::Key { key: Key::Backspace, pressed: true, .. } => vec![Moving::Erase],
+            Event::Key { key, pressed: true, repeat: false, modifiers, .. } => {
+                let key = written(*key, *modifiers);
+                key.and_then(|k| axis(&k).or_else(|| instead(&k))).into_iter().collect()
+            }
+            Event::Text(text) => {
+                let figures = text.chars().map(|c| if c == ',' { '.' } else { c });
+                figures.filter(|c| c.is_ascii_digit() || ".-".contains(*c)).map(Moving::Figure).collect()
+            }
+            _ => Vec::new(),
+        };
+        i.events.iter().flat_map(one).collect()
+    })
+}
+
 /// Shift: ten times finer. Ctrl: in whole steps.
 pub fn fine(ctx: &Context) -> bool {
     ctx.input(|i| i.modifiers.shift)
@@ -139,6 +214,16 @@ pub fn sideways(ctx: &Context) -> bool {
 
 pub fn through_time(ctx: &Context) -> bool {
     ctx.input(|i| i.modifiers.alt)
+}
+
+/// Alt on a handle in the viewer: both sides grow as much, and the anchor can be taken hold of.
+pub fn evenly(ctx: &Context) -> bool {
+    through_time(ctx)
+}
+
+/// Shift while something is moved: only the way it has gone furthest.
+pub fn straight(ctx: &Context) -> bool {
+    fine(ctx)
 }
 
 /// Where he pressed. A drag is known first when he has moved a little.
@@ -204,7 +289,11 @@ mod tests {
                 can.extend(written(*key, held(bits & 1 != 0, bits & 2 != 0, bits & 4 != 0)));
             }
         }
-        let never: Vec<_> = BINDINGS.iter().filter(|b| !can.iter().any(|c| c == b.key)).map(|b| b.key).collect();
+        let never: Vec<_> = BINDINGS
+            .iter()
+            .filter(|b| !can.iter().any(|c| c == b.key || format!("{c} {c}") == b.key))
+            .map(|b| b.key)
+            .collect();
         assert!(never.is_empty(), "no key gives {never:?}");
     }
 }

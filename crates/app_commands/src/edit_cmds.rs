@@ -45,7 +45,8 @@ fn show(app: &mut App, place: Option<Place>) {
 }
 
 fn something_picked(app: &App) -> Result<(), Reason> {
-    if app.session.picked.is_empty() { Err(Reason("nothing_selected")) } else { Ok(()) }
+    let nothing = app.session.picked.is_empty() && app.session.view.picked_guide.is_none();
+    if nothing { Err(Reason("nothing_selected")) } else { Ok(()) }
 }
 
 fn something_unpicked(app: &App) -> Result<(), Reason> {

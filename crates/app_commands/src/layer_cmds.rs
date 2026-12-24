@@ -7,7 +7,10 @@ use app_time::Frame;
 
 pub fn commands() -> Vec<Command> {
     vec![
-        Command::new("layer.delete", Need::Targets, ActsOn::AllSelected, |app| {
+        Command::new("layer.delete", Need::Check(can_delete), ActsOn::AllSelected, |app| {
+            if let Some(guide) = app.guide_to_delete() {
+                return app.delete_guide(guide.id);
+            }
             let (all, frame): (Vec<_>, _) = (app.targets().into_iter().map(Thing::Layer).collect(), app.session.frame);
             app.store.edit("layer.delete", app.place(), |e| e.remove(&all, frame))?;
             app.pick([]);
@@ -51,6 +54,10 @@ pub fn commands() -> Vec<Command> {
         nudge("layer.nudge_left_10", -10, |a| has_room(a, -10)),
         nudge("layer.nudge_right_10", 10, |a| has_room(a, 10)),
     ]
+}
+
+fn can_delete(app: &App) -> Result<(), Reason> {
+    if app.guide_to_delete().is_some() { Ok(()) } else { Need::Targets.check(app) }
 }
 
 /// The same change on every target, as one step.

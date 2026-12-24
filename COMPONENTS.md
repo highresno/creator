@@ -91,6 +91,11 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Sorting, copying and switching effects, shapes and animators | `App::sort_parts`, `switch_part` | `crates/app_commands/src/part_cmds.rs` |
 | The parent and the label colour of the picked layers | `App::possible_parents`, `set_parent`, `set_label` | `crates/app_commands/src/layer_cmds.rs` |
 | Code on a value, from any field | `App::write_code`, `drag_code`, `turn_code` | `crates/app_commands/src/value_cmds.rs` |
+| Where a layer is in the picture, and which one is under a point | `App::layer_corners`, `layer_box`, `layer_at` | `crates/app_commands/src/places.rs` |
+| Moving, scaling, turning all that is picked, or anything else with handles | `Held`, `Change`, `App::held_layers` | `crates/app_commands/src/places.rs` |
+| The tools of the viewer and the one in use | `ViewTool`, `Session::view_tool` | `crates/app_commands/src/view_tools.rs` |
+| What the viewer draws over the picture | `ViewSettings`, `Session::view` | `crates/app_commands/src/view.rs` |
+| Which panel the pointer is in, for a command | `App::panel` | `crates/app_commands/src/app.rs` |
 | Moving clips in time | `App::drag_layers` | `crates/app_commands/src/layer_cmds.rs` |
 | Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |
 | Does this row stay in a list he searches | `app_labels::find::fits` | same |
@@ -133,11 +138,20 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A name he can change by a double-click | `rename::name`, `rename::over`; from a command `rename::start` | `rename.rs` |
 | Drag to sort: lists, rows sideways, grids | `reorder::run`, `reorder::grab` | `reorder.rs` |
 | Pulling a line from one thing to another | `whip` | `whip.rs` |
+| The round tool menu | `pie::open`, `pie::show` with the commands of the tools | `pie.rs` |
+| The pointer: always the same arrow, a sign over handles | `cursors::scale`, `cursors::turn`; egui's own names become our drawings | `cursors.rs` |
+| The box beside the pointer that shows the tool | `pointer::tool_box` | `pointer.rs` |
+| Something that follows the hand from the press, and keeping clicks away from the rest meanwhile | `pointer::pressed`, `pointer::shield` | `pointer.rs` |
+| A place typed in pixels or as `50%` | `numbers::typed_place` | `numbers.rs` |
 | Search windows | `SearchBox` with a list of `Hit` | `search_box.rs` |
 | Wheel, middle button and Alt / Ctrl with them | `pointer::moved` | `pointer.rs` |
 | Something longer than its panel | `scroll::down` | `scroll.rs` |
 | Every question about a key that is held or pressed | `keys::*` | `keys.rs` |
 | The small picture of a layer | `thumb` | `crates/app_panels/src/thumb.rs` |
+| The menu on a layer | `layer_menus::rows` | `crates/app_panels/src/layer_menus.rs` |
+| Where the comp is on the screen, and back | `Stage` | `crates/app_panels/src/viewer/stage.rs` |
+| Lines over the picture, seen on anything | `Line`, `dashes` | `crates/app_panels/src/viewer/lines.rs` |
+| The handles | `Gizmo`, `gizmo::under` | `crates/app_panels/src/viewer/gizmo.rs` |
 | Seeing and using the real window in a test | `Bench` | `crates/video_app/tests/window/bench.rs` |
 | What the window remembers from last time: layouts, open tabs, settings, how a panel is set | `Kept`, one field each | `crates/app_panels/src/kept.rs` |
 | Where the panels are, and moving them | `Docking` | `crates/app_panels/src/docking/` |

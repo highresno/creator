@@ -65,8 +65,20 @@ pub const DOT: Color32 = BORDER;
 pub const DOT_STEP: f32 = 22.0;
 /// Time outside the comp.
 pub const DIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 115);
+/// Between the pixels of the picture, seen from very near.
+pub const PIXEL_EDGE: [Color32; 2] =
+    [Color32::from_rgba_premultiplied(0, 0, 0, 56), Color32::from_rgba_premultiplied(56, 56, 56, 56)];
 /// The dark edge under lines on the picture, so they are seen on anything.
 pub const HALO: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 140);
+/// Lines over the picture that are not chosen: composition guides, handles.
+pub const OVERLAY_LINE: Color32 = Color32::from_rgba_premultiplied(230, 230, 230, 230);
+/// The box beside the pointer with the tool in it.
+pub const TOOL_BOX: Color32 = Color32::WHITE;
+pub const TOOL_INK: Color32 = grey(0x11_11_11);
+pub const TOOL_EDGE: Color32 = HALO;
+pub const TOOL_RING: Color32 = Color32::from_rgba_premultiplied(153, 153, 153, 153);
+/// The one pointer: white with a dark edge, and the signs that take its place over handles.
+pub const POINTER: [Color32; 2] = [Color32::WHITE, TOOL_INK];
 /// The hairline in a swatch, so dark colours are seen on dark.
 pub const SWATCH_EDGE: Color32 = Color32::from_rgba_premultiplied(41, 41, 41, 41);
 
@@ -77,6 +89,7 @@ pub const DRIVER_FILL: f32 = 0.45;
 pub const DISABLED: f32 = 0.45;
 pub const TINT: f32 = 0.14;
 pub const TINT_EDGE: f32 = 0.45;
+pub const TINT_HOVER: f32 = 0.26;
 /// A selected clip, and the head of its track.
 pub const CLIP_SELECTED_FILL: f32 = 0.45;
 pub const TRACK_SELECTED_FILL: f32 = 0.28;
@@ -84,6 +97,8 @@ pub const EMPTY_LINE: f32 = 0.35;
 /// Where something will land.
 pub const LANDING: f32 = 0.05;
 pub const HOVER_LINE: f32 = 0.6;
+/// The outline of a layer outside the picture.
+pub const FAR_OUT: f32 = 0.6;
 
 // ---------- spacing and sizes ----------
 pub const SPACE_1: f32 = 4.0;
@@ -164,6 +179,11 @@ pub const SEARCH_WIDTH: f32 = 540.0;
 pub const SEARCH_ROW: f32 = 44.0;
 pub const SEARCH_LIST: f32 = 380.0;
 
+/// The box beside the pointer, its icon, and where it is from the tip.
+pub const TOOL_BOX_SIZE: f32 = 28.0;
+pub const TOOL_ICON: f32 = 19.0;
+pub const TOOL_BOX_AT: [f32; 2] = [16.0, 18.0];
+
 // ---------- the timeline ----------
 pub const NAMES_WIDTH: f32 = 280.0;
 pub const TRACK: f32 = 48.0;
@@ -178,9 +198,9 @@ pub const TICK: f32 = 64.0;
 // ---------- corners ----------
 pub const RADIUS: CornerRadius = CornerRadius::same(3);
 pub const RADIUS_SMALL: CornerRadius = CornerRadius::same(2);
-/// What floats: the colour picker.
 /// The round ends of a line as high as [`TRACK_HEIGHT`].
 pub const RADIUS_TRACK: CornerRadius = CornerRadius::same(6);
+/// What floats: the colour picker, the box beside the pointer, numbers while he drags.
 pub const RADIUS_FLOATING: CornerRadius = CornerRadius::same(6);
 pub const SQUARE: CornerRadius = CornerRadius::ZERO;
 /// Fields that stand in a row share their inner edges.
@@ -326,7 +346,7 @@ fn style(style: &mut Style) {
     look.extreme_bg_color = SURFACE;
     look.text_edit_bg_color = Some(Color32::TRANSPARENT);
     look.window_stroke = Stroke::new(HAIRLINE, SURFACE_OVERLAY);
-    look.menu_corner_radius = CornerRadius::same(6);
+    look.menu_corner_radius = RADIUS_FLOATING;
     look.selection.bg_fill = mix(ACCENT, 0.35, SURFACE);
     look.selection.stroke = Stroke::new(HAIRLINE, TEXT);
     look.text_cursor.stroke = Stroke::new(HAIRLINE, TEXT);

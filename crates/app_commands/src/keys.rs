@@ -54,6 +54,11 @@ const fn media(key: &'static str, command: &'static str) -> KeyBinding {
     KeyBinding { key, panels: &[Panel::Media], command }
 }
 
+/// Pressed twice within this many seconds: `F F`.
+pub const TWICE: f64 = 0.35;
+
+/// All but Media, where a letter is typed into its search.
+const TOOL_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties, Panel::Nodes];
 const LAYER_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline];
 
 pub const BINDINGS: &[KeyBinding] = &[
@@ -76,6 +81,7 @@ pub const BINDINGS: &[KeyBinding] = &[
     KeyBinding { key: "X", panels: LAYER_PANELS, command: "layer.delete" },
     // The only action with two keys (Magnus 2026-12-21).
     KeyBinding { key: "Delete", panels: LAYER_PANELS, command: "layer.delete" },
+    KeyBinding { key: "V", panels: TOOL_PANELS, command: "tool.select" },
     viewer("A", "tool.direct"),
     viewer("P", "tool.pen"),
     viewer("B", "paint.brush"),
@@ -84,6 +90,25 @@ pub const BINDINGS: &[KeyBinding] = &[
     KeyBinding { key: "X", panels: &[Panel::Properties], command: "part.delete" },
     KeyBinding { key: "Delete", panels: &[Panel::Properties], command: "part.delete" },
     KeyBinding { key: "N", panels: &[Panel::Properties], command: "properties.toggle_list" },
+    viewer("G", "layer.move"),
+    viewer("S", "layer.scale"),
+    viewer("R", "layer.rotate"),
+    viewer("Alt+G", "layer.reset_position"),
+    viewer("Alt+S", "layer.reset_scale"),
+    viewer("Alt+R", "layer.reset_rotation"),
+    viewer("I", "key.menu"),
+    viewer("N", "view.clean"),
+    viewer("F", "view.frame_selected"),
+    viewer("F F", "view.frame_comp"),
+    viewer("Ctrl+R", "view.rulers"),
+    viewer("Num 1", "view.actual_pixels"),
+    viewer("Num 2", "view.zoom_200"),
+    viewer("Num 4", "view.zoom_400"),
+    viewer("Num 8", "view.zoom_800"),
+    viewer("Ctrl+Num 2", "view.zoom_50"),
+    viewer("Ctrl+Num 4", "view.zoom_25"),
+    viewer("Ctrl+Num 8", "view.zoom_12"),
+    KeyBinding { key: "Q", panels: LAYER_PANELS, command: "tool.menu" },
     timeline("Ctrl+A", "layer.select_all"),
     timeline("Alt+←", "layer.nudge_left"),
     timeline("Alt+→", "layer.nudge_right"),
@@ -123,9 +148,16 @@ mod tests {
             .filter(|l| !l.starts_with('#'))
             .filter_map(|l| l.split('\t').next().zip(l.split('\t').nth(1)))
             .collect();
+        // "Zoom 200 / 400 / 800% (Ctrl = 1/n)" approves the same key with Ctrl too.
+        let with_ctrl = |panel: &Panel, key: &str| {
+            let plain = key.strip_prefix("Ctrl+").map(|k| format!("{}\t{k}\t", panel.code()));
+            let lines = include_str!("../approved-keys.tsv").lines();
+            plain.is_some_and(|p| lines.into_iter().any(|l| l.starts_with(&p) && l.contains("(Ctrl = ")))
+        };
         for b in BINDINGS {
             let everywhere = approved.contains(&("*", b.key));
-            let here = !b.panels.is_empty() && b.panels.iter().all(|p| approved.contains(&(p.code(), b.key)));
+            let here = !b.panels.is_empty()
+                && b.panels.iter().all(|p| approved.contains(&(p.code(), b.key)) || with_ctrl(p, b.key));
             assert!(everywhere || here, "{} for {} is not in approved-keys.tsv: ask Magnus first", b.key, b.command);
         }
     }

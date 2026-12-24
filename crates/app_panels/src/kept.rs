@@ -2,7 +2,7 @@
 
 use crate::docking::Layouts;
 use crate::shell::Shell;
-use app_commands::{ExportChoice, Preferences, Shelf};
+use app_commands::{ExportChoice, Preferences, Shelf, ViewSettings};
 use app_project::CompId;
 use app_ui_kit::Desk;
 
@@ -19,6 +19,8 @@ pub struct Kept {
     pub shelf: Shelf,
     pub export: ExportChoice,
     pub export_at: Option<[f32; 2]>,
+    /// Rulers, guides and what else the viewer shows.
+    pub view: ViewSettings,
 }
 
 impl Kept {
@@ -27,7 +29,8 @@ impl Kept {
     pub fn sound(self) -> Self {
         let place = |at: Option<[f32; 2]>| at.filter(|at| at.iter().all(|n| n.is_finite()));
         let (settings_at, export_at) = (place(self.settings_at), place(self.export_at));
-        Self { layouts: self.layouts.sound(), settings_at, export_at, shelf: self.shelf.sound(), ..self }
+        let view = ViewSettings { guide_opacity: self.view.guide_opacity.clamp(0.0, 1.0), ..self.view };
+        Self { layouts: self.layouts.sound(), view, settings_at, export_at, shelf: self.shelf.sound(), ..self }
     }
 }
 
@@ -42,6 +45,7 @@ impl Shell {
             shelf: desk.app.shelf.clone(),
             export: desk.app.export.choice.clone(),
             export_at: self.export.dialog.at.map(Into::into),
+            view: ViewSettings { clean: false, picked_guide: None, ..desk.app.session.view.clone() },
         }
     }
 
@@ -52,6 +56,7 @@ impl Shell {
         desk.app.preferences = kept.preferences;
         desk.app.shelf = kept.shelf;
         desk.app.export.choice = kept.export;
+        desk.app.session.view = kept.view;
         desk.app.set_open_comps(kept.open_comps);
         let project = desk.app.store.project();
         let there = kept.comp.filter(|c| project.comp(*c).is_some());

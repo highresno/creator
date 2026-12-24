@@ -1,8 +1,11 @@
 //! Moving around in a panel, the same in all of them: the wheel zooms, Alt + wheel goes through time, Ctrl + wheel
 //! sideways, the middle button takes hold of the view.
 
-use crate::keys;
-use egui::{Event, MouseWheelUnit, PointerButton, Pos2, Rect, Ui, Vec2};
+use crate::{icons, keys, paint, tokens};
+use egui::{
+    Area, Context, Event, Id, LayerId, MouseWheelUnit, Order, PointerButton, Pos2, Rect, Response, Sense, Ui, Vec2,
+    vec2,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Moved {
@@ -17,6 +20,9 @@ pub enum Moved {
 const NOTCH: f32 = 1.1;
 /// A touchpad or a fine wheel gives pixels: this many are a notch.
 const NOTCH_PIXELS: f32 = 100.0;
+
+/// Ctrl and the middle button: how fast it grows when it is dragged to the right or up.
+const DRAG_ZOOM: f32 = 0.006;
 
 /// What the wheel and the middle button do to a view now, while the pointer is in it.
 pub fn moved(ui: &Ui, rect: Rect) -> Option<Moved> {
@@ -50,4 +56,47 @@ pub fn moved(ui: &Ui, rect: Rect) -> Option<Moved> {
     } else {
         Moved::Zoom(NOTCH.powf(notches), at)
     })
+}
+
+/// Ctrl and the middle button: so many times larger now, around where it went down. Ask before `moved`.
+pub fn zoomed_by_hand(ui: &Ui, rect: Rect) -> Option<(f32, Pos2)> {
+    let (down, by, from) =
+        ui.input(|i| (i.pointer.button_down(PointerButton::Middle), i.pointer.delta(), i.pointer.press_origin()));
+    let from = from.filter(|p| down && keys::in_steps(ui.ctx()) && rect.contains(*p))?;
+    Some((((by.x - by.y) * DRAG_ZOOM).exp(), from))
+}
+
+/// The chosen tool in a box beside the pointer. The pointer itself is always the same arrow. Gone while a button is down.
+pub fn tool_box(ctx: &Context, icon: &str) {
+    let Some(at) = ctx.pointer_latest_pos().filter(|_| !ctx.input(|i| i.pointer.any_down())) else { return };
+    let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("tool_box")));
+    let size = Vec2::splat(tokens::TOOL_BOX_SIZE);
+    let rect = Rect::from_min_size((at + Vec2::from(tokens::TOOL_BOX_AT)).round(), size);
+    painter.rect_filled(rect, tokens::RADIUS_FLOATING, tokens::TOOL_BOX);
+    paint::frame(&painter, rect, tokens::RADIUS_FLOATING, tokens::TOOL_EDGE);
+    paint::frame(&painter, rect.expand2(vec2(1.0, 1.0)), tokens::RADIUS_FLOATING, tokens::TOOL_RING);
+    icons::icon(&painter, icon, rect.center(), tokens::TOOL_ICON, tokens::TOOL_INK);
+}
+
+/// Where the left button went down on this, just now. For what must follow the hand from the first pixel.
+pub fn pressed(response: &Response) -> Option<Pos2> {
+    let now = response.is_pointer_button_down_on() && response.ctx.input(|i| i.pointer.primary_pressed());
+    response.interact_pointer_pos().filter(|_| now)
+}
+
+/// Nothing outside `open` gets the pointer: something goes on until he clicks, and that click must not do more.
+pub fn shield(ctx: &Context, open: Rect) {
+    let whole = ctx.content_rect();
+    let beside = whole.with_min_y(open.top()).with_max_y(open.bottom());
+    let around = [
+        whole.with_max_y(open.top()),
+        whole.with_min_y(open.bottom()),
+        beside.with_max_x(open.left()),
+        beside.with_min_x(open.right()),
+    ];
+    for (i, rect) in around.into_iter().enumerate().filter(|(_, r)| r.is_positive()) {
+        let area =
+            Area::new(Id::unique("shield").with(i)).order(Order::Foreground).fixed_pos(rect.min).constrain(false);
+        area.show(ctx, |ui| ui.allocate_exact_size(rect.size(), Sense::click_and_drag()));
+    }
 }

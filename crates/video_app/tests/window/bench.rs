@@ -89,7 +89,7 @@ impl Bench {
         self.held = modifiers;
     }
 
-    fn button(&mut self, button: PointerButton, pos: Pos2, pressed: bool) {
+    pub fn button(&mut self, button: PointerButton, pos: Pos2, pressed: bool) {
         self.harness.event(Event::PointerMoved(pos));
         self.harness.step();
         self.harness.event(Event::PointerButton { pos, button, pressed, modifiers: self.held });

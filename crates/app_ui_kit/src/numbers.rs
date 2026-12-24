@@ -48,6 +48,14 @@ pub fn typed(text: &str, now: f64) -> Option<f64> {
     (reader.at == reader.rest.len() && number.is_finite()).then_some(number)
 }
 
+/// A place typed in pixels, or as a part of the whole: `50%`.
+pub fn typed_place(text: &str, now: f64, whole: f64) -> Option<f64> {
+    match text.trim().strip_suffix('%') {
+        Some(part) => Some(typed(part, now / whole.max(1.0) * 100.0)? * whole / 100.0),
+        None => typed(text, now),
+    }
+}
+
 struct Reader {
     rest: Vec<char>,
     at: usize,
@@ -129,6 +137,13 @@ mod tests {
         for text in ["", "abc", "1/0", "2+", "(1", "1..2", &"(".repeat(500)] {
             assert_eq!(typed(text, 5.0), None, "{text}");
         }
+    }
+
+    #[test]
+    fn a_place_can_be_a_part_of_the_whole() {
+        assert_eq!(typed_place("50%", 0.0, 1920.0), Some(960.0));
+        assert_eq!(typed_place("100/4 %", 0.0, 1920.0), Some(480.0));
+        assert_eq!(typed_place("+10", 100.0, 1920.0), Some(110.0));
     }
 
     #[test]

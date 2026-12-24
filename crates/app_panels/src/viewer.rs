@@ -1,57 +1,55 @@
-//! The picture of the comp, moved around freely on an endless board.
+//! The picture of the comp, moved around freely on an endless board, with handles, rulers and guides over it.
+
+mod gizmo;
+mod guides;
+mod lines;
+mod menus;
+mod rulers;
+mod snap;
+mod stage;
+mod transform;
 
 use crate::shell::ShownPicture;
-use app_geom::Mat3;
-use app_project::{Comp, LayerId, LayerKind};
-use app_ui_kit::buttons::{Button, Look, text_tile};
+use app_commands::places::{Held, around};
+use app_commands::{App, Operation, ViewRequest, ViewTool, Zoom};
+use app_project::{Comp, LayerId};
+use app_ui_kit::buttons::{Button, Look, command_button, text_tile, tip_of_command};
+use app_ui_kit::icons;
 use app_ui_kit::paint::{checker, frame, standing_line, text};
-use app_ui_kit::pointer::{Moved, moved};
+use app_ui_kit::panel::small_button;
+use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{
-    Align2, Color32, Desk, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Vec2, keys, picker, pos2, vec2,
-};
-use std::sync::Arc;
+use app_ui_kit::{Align2, Desk, Id, Pos2, Rect, Response, Sense, Ui, keys, picker, pie, pos2, vec2};
+use gizmo::Gizmo;
+use rulers::Rulers;
+use stage::{Camera, Stage};
+use transform::{Action, Helds, Kind};
 
-/// Room on each side of the comp when it is fitted, as a part of the panel.
-const MARGIN: f32 = 0.06;
-const SMALLEST: f32 = 0.01;
-const LARGEST: f32 = 64.0;
+/// How near a thin line is near enough, in points on the screen.
+const REACH: f64 = 4.0;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct View {
-    /// Screen pixels for each pixel of the comp.
-    zoom: f32,
-    /// Where the corner of the comp is, from the corner of the panel.
-    corner: Vec2,
-}
-
+#[derive(Default)]
 pub struct Viewer {
-    view: View,
-    /// Keeps the whole comp in sight when the panel changes size, until he moves it himself.
-    fits: bool,
-    pixels_per_point: f32,
-}
-
-impl Default for Viewer {
-    fn default() -> Self {
-        Self { view: View { zoom: 1.0, corner: Vec2::ZERO }, fits: true, pixels_per_point: 1.0 }
-    }
+    camera: Camera,
+    /// Where everything was last time; a request that comes between two pictures needs it.
+    stage: Option<Stage>,
+    action: Option<Action>,
+    /// The press that ended something is not a click on what is under it.
+    spent: bool,
+    rulers: Rulers,
 }
 
 impl Viewer {
-    pub fn fit(&mut self) {
-        self.fits = true;
-    }
-
     /// The largest halving that still gives a pixel for every pixel on the screen.
     pub fn divide(&self) -> u32 {
-        let zoom = f64::from(self.view.zoom * self.pixels_per_point);
+        let zoom = f64::from(self.camera.zoom());
         let halvings = (1.0 / zoom.clamp(1e-3, 1.0)).log2().floor() as u32;
         1 << halvings.min(6)
     }
 
-    pub fn head(&mut self, ui: &Ui, desk: &Desk, head: Rect) {
-        let Some(comp) = desk.app.comp() else { return };
+    pub fn head(&mut self, ui: &Ui, desk: &mut Desk, head: Rect) {
+        let Some(comp) = desk.app.comp().cloned() else { return };
+        tool_button(ui, desk, small_button(head, head.left()));
         let painter = ui.painter();
         let middle = pos2(head.left() + 39.0, head.center().y + 0.5);
         let name = app_labels::name(&comp.name, None);
@@ -60,126 +58,305 @@ impl Viewer {
         let facts = format!("{w} \u{d7} {h} \u{b7} {} {}", rate(comp.fps), app_labels::text("viewer.fps"));
         let at = pos2(after.right() + tokens::SPACE_2, middle.y + 1.0);
         text(painter, at, Align2::LEFT_CENTER, facts, Type::NumberSmall, tokens::TEXT_MUTED);
+        let right = small_button(head, head.right() - tokens::SPACE_1 - tokens::CONTROL_SMALL);
+        guides::button(ui, desk, right);
+        let button = Button::new("rulers").on(desk.app.session.view.rulers);
+        let left = right.translate(vec2(-tokens::CONTROL_SMALL - 2.0, 0.0));
+        command_button(ui, desk, button, "view.rulers", left);
     }
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect, picture: Option<ShownPicture>) {
-        self.pixels_per_point = ui.ctx().pixels_per_point();
         let response = ui.interact(body, ui.scope_id().with("board"), Sense::click_and_drag());
         ui.painter().rect_filled(body, tokens::SQUARE, tokens::BG);
-        dots(ui, body);
-        let Some(comp) = desk.app.comp().cloned() else { return };
-        self.navigate(ui, desk, body, &comp);
-        let sheet = self.sheet(body, &comp);
+        if desk.app.session.view.dots {
+            guides::dots(ui.painter(), body);
+        }
+        let Some(comp) = desk.app.comp().cloned() else {
+            self.stage = None;
+            return;
+        };
+        let stage = self.navigate(ui, desk, body, &comp);
+        let sheet = stage.sheet(comp.size);
         checker(ui.painter(), sheet);
         if let Some(picture) = picture.filter(|p| p.comp == comp.id) {
             let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
             ui.painter().image(picture.texture, sheet, whole, tokens::AS_IT_IS);
         }
         frame(ui.painter(), sheet.expand(tokens::HAIRLINE), tokens::SQUARE, tokens::BORDER_CONTROL);
-        self.outlines(ui, desk, body);
-        if !picker::sample(ui, desk, sheet) {
-            self.pick(ui, desk, body, &response);
+        let clean = desk.app.session.view.clean;
+        if desk.app.session.view.pixel_grid && !clean {
+            guides::pixels(ui.painter(), &stage, sheet);
         }
-        self.tiles(ui, body, &comp);
+        let sampled = self.action.is_none() && picker::sample(ui, desk, sheet);
+        let hot = if sampled { None } else { self.use_pointer(ui, desk, &stage, &response) };
+        if !clean {
+            guides::draw(ui.painter(), &stage, &desk.app.session.view, comp.size);
+            self.marks(ui, &desk.app, &stage, &response, hot);
+            self.rulers.show(ui, desk, &stage);
+            self.tiles(ui, desk, &stage);
+        }
+        menus::show(ui, desk);
+        self.stage = Some(stage);
     }
 
-    fn sheet(&self, body: Rect, comp: &Comp) -> Rect {
-        let [w, h] = comp.size.map(|n| n as f32 * self.view.zoom);
-        let corner = body.min + self.view.corner;
-        // On whole pixels, so the picture is sharp at 1:1.
-        let corner = (corner.to_vec2() * self.pixels_per_point).round() / self.pixels_per_point;
-        Rect::from_min_size(corner.to_pos2(), vec2(w, h))
-    }
-
-    fn navigate(&mut self, ui: &Ui, desk: &mut Desk, body: Rect, comp: &Comp) {
+    fn navigate(&mut self, ui: &Ui, desk: &mut Desk, body: Rect, comp: &Comp) -> Stage {
+        let view = &desk.app.session.view;
+        let open = rulers::beside(body, view.rulers && !view.clean);
+        let stage = self.camera.stage(ui.ctx(), body, open, comp.size);
+        if let Some((times, at)) = pointer::zoomed_by_hand(ui, body) {
+            self.camera.zoom_now(&stage, times, at);
+            return self.camera.stage(ui.ctx(), body, open, comp.size);
+        }
         match moved(ui, body) {
-            Some(Moved::Zoom(times, at)) => {
-                let zoom = (self.view.zoom * times).clamp(SMALLEST, LARGEST);
-                let from = at - body.min - self.view.corner;
-                self.view.corner += from * (1.0 - zoom / self.view.zoom);
-                (self.view.zoom, self.fits) = (zoom, false);
-            }
-            Some(Moved::Pan(by)) => {
-                self.view.corner += by;
-                self.fits = false;
-            }
+            Some(Moved::Zoom(times, at)) => self.camera.zoom_by(ui.ctx(), &stage, times, at),
+            Some(Moved::Pan(by)) => self.camera.pan(&stage, by),
             Some(Moved::Time(frames)) => step_time(desk, frames),
-            None => {}
+            None => return stage,
         }
-        if self.fits {
-            let [w, h] = comp.size.map(|n| (n as f32).max(1.0));
-            let room = body.size() * (1.0 - 2.0 * MARGIN);
-            let zoom = (room.x / w).min(room.y / h).max(SMALLEST);
-            self.view = View { zoom, corner: (body.size() - vec2(w, h) * zoom) / 2.0 };
+        self.camera.stage(ui.ctx(), body, open, comp.size)
+    }
+
+    /// Only one thing gets the pointer: what is going on, then the rulers, then the handles, then the layers. Gives the
+    /// handle under it.
+    fn use_pointer(&mut self, ui: &Ui, desk: &mut Desk, stage: &Stage, response: &Response) -> Option<Kind> {
+        let spent = std::mem::replace(&mut self.spent, false);
+        if self.action.is_some() {
+            self.act(ui, desk, stage);
+            return None;
         }
+        if spent && ui.ctx().input(|i| i.pointer.any_down() || i.pointer.any_released()) {
+            self.spent = true;
+            return None;
+        }
+        if let Some(at) = response.hover_pos() {
+            desk.app.session.pointed.layer = layer_under(&desk.app, stage, at);
+        }
+        let clean = desk.app.session.view.clean;
+        let held = desk.app.held_layers().filter(|_| !clean && lead_is_shown(&desk.app));
+        let at = response.hover_pos().filter(|p| stage.open.contains(*p));
+        let hot = held.as_ref().zip(at).and_then(|(h, at)| gizmo::under(stage, h, at, keys::evenly(ui.ctx())));
+        if !clean && self.rulers.use_pointer(ui, desk, stage, response, hot.is_none()) {
+            return None;
+        }
+        let pressed = pointer::pressed(response);
+        if let (Some(held), Some(kind), Some(at)) = (held, hot, at) {
+            gizmo::cursor(ui.ctx(), stage, &held, kind, at);
+            if pressed.is_some() {
+                self.begin(desk, stage, (kind, held), false, at);
+                return None;
+            }
+            // A click on a handle does nothing.
+        } else if let Some(at) = response.interact_pointer_pos().filter(|_| response.clicked()) {
+            let hit = layer_under(&desk.app, stage, at);
+            desk.app.pick_one(hit, keys::adds_to_pick(ui.ctx()));
+        }
+        menus::wanted(ui, desk, stage, response);
+        let tool = desk.app.session.view_tool;
+        if hot.is_none() && response.hovered() && tool != ViewTool::Select {
+            pointer::tool_box(ui.ctx(), &icons::of_command(tool.command()));
+        }
+        hot
     }
 
-    fn to_screen(&self, body: Rect, [x, y]: app_geom::Point) -> Pos2 {
-        body.min + self.view.corner + vec2(x as f32, y as f32) * self.view.zoom
+    fn begin(&mut self, desk: &mut Desk, stage: &Stage, (kind, held): (Kind, Held), by_key: bool, at: Pos2) {
+        let action = Action::new(kind, by_key, held, stage.to_comp(at));
+        // At once, so that every command waits until it is over.
+        let begun = desk.app.store.begin_drag(action.step(), desk.app.place());
+        if begun.is_ok() {
+            self.action = Some(action);
+        }
+        desk.check(begun);
     }
 
-    fn to_comp(&self, body: Rect, at: Pos2) -> app_geom::Point {
-        let p = (at - body.min - self.view.corner) / self.view.zoom;
-        [f64::from(p.x), f64::from(p.y)]
-    }
-
-    /// A line around every picked layer.
-    fn outlines(&self, ui: &Ui, desk: &Desk, body: Rect) {
-        let (Some(now), Some(comp)) = (desk.app.now(), desk.app.comp()) else { return };
-        let eval = desk.app.eval();
-        for layer in desk.app.selected().into_iter().filter(|l| l.span.contains(desk.app.session.frame)) {
-            let size = desk.app.store.project().layer_size(comp, layer);
-            let corners = eval.layer_matrix(layer.id, now).corners(size).map(|p| self.to_screen(body, p));
-            for (wide, color) in [(3.5, tokens::HALO), (1.5, tokens::ACCENT)] {
-                ui.painter().add(Shape::closed_line(corners.to_vec(), Stroke::new(wide, color)));
+    /// Goes on with what is moved, scaled or turned.
+    fn act(&mut self, ui: &Ui, desk: &mut Desk, stage: &Stage) {
+        let Some(mut action) = self.action.take() else { return };
+        let ctx = ui.ctx();
+        if action.by_key {
+            pointer::shield(ctx, stage.body);
+        }
+        if keys::cancelled(ctx) {
+            self.spent = true;
+            let done = desk.app.store.cancel_drag();
+            return desk.check(done);
+        }
+        let (before, mut over) = (action.step(), false);
+        for key in keys::moving(ctx) {
+            over |= action.key(key);
+        }
+        if action.step() != before {
+            let done = desk.app.store.cancel_drag();
+            desk.check(done);
+        }
+        if let Some(at) = ctx.pointer_latest_pos() {
+            let keys = Helds { straight: keys::straight(ctx), steps: keys::in_steps(ctx), evenly: keys::evenly(ctx) };
+            let moving = desk.app.targets();
+            let places = |axis| snap::places(&desk.app, axis, &moving, None);
+            let change = action.change(stage.to_comp(at), keys, stage.zoom, places);
+            let done = action.held.change(&mut desk.app, action.step(), change);
+            desk.check(done);
+            if let Some(held) = desk.app.held_layers().filter(|_| !action.by_key) {
+                gizmo::cursor(ctx, stage, &held, action.kind, at);
             }
         }
-    }
-
-    /// A click picks the topmost layer under the pointer, on nothing it lets go of all.
-    fn pick(&self, ui: &Ui, desk: &mut Desk, body: Rect, response: &Response) {
-        let Some(at) = response.interact_pointer_pos().filter(|_| response.clicked()) else { return };
-        let hit = self.layer_at(desk, self.to_comp(body, at));
-        desk.app.pick_one(hit, keys::adds_to_pick(ui.ctx()));
-    }
-
-    fn layer_at(&self, desk: &Desk, at: app_geom::Point) -> Option<LayerId> {
-        let (now, comp) = (desk.app.now()?, desk.app.comp()?);
-        let (eval, project) = (desk.app.eval(), desk.app.store.project());
-        let inside = |matrix: Mat3, [w, h]: [f64; 2]| {
-            matrix.inverse().is_some_and(|m| {
-                let [x, y] = m.point(at);
-                (0.0..w).contains(&x) && (0.0..h).contains(&y)
-            })
-        };
-        let order = comp.draw_order();
-        let seen = order.iter().rev().filter(|l| l.span.contains(desk.app.session.frame) && !comp.is_muted(l));
-        let mut touchable = seen.filter(|l| l.kind != LayerKind::Adjustment && !comp.is_locked(l));
-        touchable.find(|l| inside(eval.layer_matrix(l.id, now), project.layer_size(comp, l))).map(|l| l.id)
-    }
-
-    fn tiles(&mut self, ui: &Ui, body: Rect, comp: &Arc<Comp>) {
-        let id = ui.scope_id();
-        let first =
-            Rect::from_min_size(pos2(body.left() + 16.0, body.bottom() - 48.0), vec2(tokens::TILE, tokens::TILE));
-        let fit = Button::new("fit").look(Look::Tile).icon_size(tokens::ICON_LARGE);
-        if fit.show(ui, id.with("fit"), first).clicked() {
-            self.fits = true;
+        let (pressed, down) = ctx.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down()));
+        over |= if action.by_key { pressed } else { !down };
+        if over {
+            self.spent = true;
+            let done = desk.app.store.end_drag();
+            desk.check(done);
+        } else {
+            self.action = Some(action);
         }
+    }
+
+    /// Everything about the layers that lies over the picture.
+    fn marks(&self, ui: &Ui, app: &App, stage: &Stage, response: &Response, hot: Option<Kind>) {
+        let (painter, held) = (ui.painter(), app.held_layers().filter(|_| lead_is_shown(app)));
+        let Some(comp) = app.comp() else { return };
+        let lead = held.as_ref().map(|h| h.corners());
+        let whole = comp.size.map(f64::from);
+        for layer in comp.layers().filter(|l| app.is_shown(l)) {
+            let Some(corners) = app.layer_corners(layer.id) else { continue };
+            let picked = app.session.picked.contains(&layer.id);
+            if picked && Some(corners) != lead {
+                gizmo::outline(painter, stage, corners, tokens::ACCENT, false);
+            } else if !picked && is_outside(corners, whole) {
+                gizmo::outline(painter, stage, corners, tokens::faded(tokens::TEXT_MUTED, tokens::FAR_OUT), true);
+            }
+        }
+        let free = self.action.is_none() && !self.rulers.is_busy() && hot.is_none();
+        let over = response.hover_pos().filter(|p| free && stage.open.contains(*p));
+        let under = over.and_then(|at| layer_under(app, stage, at)).filter(|l| !app.session.picked.contains(l));
+        if let Some(corners) = under.and_then(|l| app.layer_corners(l)) {
+            gizmo::outline(painter, stage, corners, tokens::TEXT_MUTED, false);
+        }
+        let Some(held) = held else { return };
+        let gizmo = Gizmo { stage, held: &held, hot, action: self.action.as_ref() };
+        gizmo.draw(painter);
+        if let Some(action) = self.action.as_ref().filter(|a| a.kind == Kind::Move) {
+            rulers::caught(painter, stage, &action.caught);
+        }
+        if let Some(numbers) = gizmo.numbers() {
+            gizmo::beside_pointer(ui.ctx(), &numbers);
+        }
+    }
+
+    fn tiles(&mut self, ui: &Ui, desk: &mut Desk, stage: &Stage) {
+        let id = ui.scope_id();
+        let corner = pos2(stage.open.left() + 16.0, stage.open.bottom() - 48.0);
+        let first = Rect::from_min_size(corner, vec2(tokens::TILE, tokens::TILE));
+        let fit = Button::new("fit").look(Look::Tile).icon_size(tokens::ICON_LARGE);
+        command_button(ui, desk, fit, "view.frame_comp", first);
         let one = Rect::from_min_size(pos2(first.right() + 4.0, first.top()), vec2(40.0, tokens::TILE));
-        if text_tile(ui, id.with("one"), one, app_labels::text("viewer.actual_size")).clicked() {
-            self.fits = false;
-            let zoom = 1.0 / self.pixels_per_point;
-            let size = vec2(comp.size[0] as f32, comp.size[1] as f32) * zoom;
-            self.view = View { zoom, corner: (body.size() - size) / 2.0 };
+        let tile = text_tile(ui, id.with("one"), one, app_labels::text("viewer.actual_size"));
+        if tip_of_command(desk, tile, "view.actual_pixels").clicked() {
+            self.camera.zoom_to(ui.ctx(), stage, 1.0, stage.open.center());
         }
         let line = one.right() + tokens::SPACE_2;
         standing_line(ui.painter(), line, one.top() + 8.0, one.bottom() - 8.0, tokens::BORDER);
-        let percent = format!("{:.0}%", self.view.zoom * self.pixels_per_point * 100.0);
-        let words = if self.fits { app_labels::text("viewer.fit").to_owned() } else { percent };
+        let percent = format!("{:.0}%", stage.zoom * f64::from(stage.pixels_per_point) * 100.0);
+        let words = if self.camera.fits { app_labels::text("viewer.fit").to_owned() } else { percent };
         let at = pos2(line + 40.0, one.center().y);
         text(ui.painter(), at, Align2::CENTER_CENTER, words, Type::NumberThin, tokens::TEXT);
     }
+
+    /// Does what a command asked for. `false` = it is not for the viewer.
+    pub fn asked(&mut self, ui: &Ui, desk: &mut Desk, request: ViewRequest) -> bool {
+        let Some(stage) = self.stage else { return false };
+        let pointer = ui.ctx().pointer_latest_pos().filter(|p| stage.body.contains(*p));
+        let at = pointer.unwrap_or(stage.open.center());
+        match request {
+            ViewRequest::Zoom(zoom) => self.look(ui, &desk.app, &stage, zoom, at),
+            ViewRequest::Transform(operation) => {
+                let kind = match operation {
+                    Operation::Move => Kind::Move,
+                    Operation::Scale => Kind::Scale(None),
+                    Operation::Turn => Kind::Turn,
+                };
+                if let Some(held) = desk.app.held_layers().filter(|_| self.action.is_none()) {
+                    self.begin(desk, &stage, (kind, held), true, at);
+                }
+            }
+            ViewRequest::EditGuide(guide) => self.rulers.type_place(&desk.app, guide),
+            other => return menus::asked(ui, other, stage.body),
+        }
+        true
+    }
+
+    fn look(&mut self, ui: &Ui, app: &App, stage: &Stage, zoom: Zoom, at: Pos2) {
+        let boxes = |layers: Vec<LayerId>| layers.into_iter().filter_map(|l| app.layer_corners(l)).flatten();
+        let Some(comp) = app.comp() else { return };
+        let [w, h] = comp.size.map(f64::from);
+        let bounds = match zoom {
+            Zoom::Percent(percent) => return self.camera.zoom_to(ui.ctx(), stage, percent / 100.0, at),
+            Zoom::Comp => None,
+            Zoom::Picked => around(boxes(app.selected().iter().map(|l| l.id).collect())),
+            Zoom::All => {
+                let there = comp.layers().filter(|l| app.is_shown(l)).map(|l| l.id).collect();
+                around(boxes(there).chain([[0.0, 0.0], [w, h]]))
+            }
+        };
+        match bounds {
+            Some(bounds) => self.camera.frame(ui.ctx(), stage, bounds),
+            None => self.camera.fit(ui.ctx()),
+        }
+    }
+
+    /// The round menu of the viewer.
+    pub fn pie(ui: &Ui, desk: &mut Desk) {
+        let mut slots: Vec<pie::Slot> = Vec::new();
+        for tool in ViewTool::ALL {
+            // The shapes share a place.
+            match slots.last_mut().filter(|_| tool.is_form() && tool != ViewTool::Rectangle) {
+                Some(shapes) => shapes.push(tool.command()),
+                None => slots.push(vec![tool.command()]),
+            }
+        }
+        let now = desk.app.session.view_tool.command();
+        pie::show(ui.ctx(), desk, pie_id(), &slots, now);
+    }
+
+    pub fn open_pie(ui: &Ui) {
+        let at = ui.ctx().pointer_latest_pos().unwrap_or(ui.max_rect().center());
+        pie::open(ui.ctx(), pie_id(), at);
+    }
+}
+
+fn pie_id() -> Id {
+    Id::unique("viewer_tools")
+}
+
+/// The tool in use. A click opens the round menu around it.
+fn tool_button(ui: &Ui, desk: &Desk, rect: Rect) {
+    let icon = icons::of_command(desk.app.session.view_tool.command());
+    let button = Button::new(&icon).color(tokens::TEXT).show(ui, ui.scope_id().with("tool"), rect);
+    if tip_of_command(desk, button, "tool.menu").clicked() {
+        pie::open(ui.ctx(), pie_id(), rect.center());
+    }
+}
+
+/// The layer that shows the handles can be seen now.
+fn lead_is_shown(app: &App) -> bool {
+    let targets = app.targets();
+    let lead = app.session.active.filter(|a| targets.contains(a)).or(targets.last().copied());
+    lead.and_then(|l| app.store.project().layer(l)).is_some_and(|l| app.is_shown(l))
+}
+
+fn is_outside(corners: [app_geom::Point; 4], [w, h]: app_geom::Point) -> bool {
+    around(corners).is_some_and(|[x0, y0, x1, y1]| x1 <= 0.0 || y1 <= 0.0 || x0 >= w || y0 >= h)
+}
+
+/// What a click here picks. A layer too small to hit is also caught in its frame.
+fn layer_under(app: &App, stage: &Stage, at: Pos2) -> Option<LayerId> {
+    if let Some(hit) = app.layer_at(stage.to_comp(at), REACH / stage.zoom) {
+        return Some(hit);
+    }
+    let comp = app.comp()?;
+    let order = comp.draw_order();
+    let mut open = order.iter().rev().filter(|l| app.is_shown(l) && !comp.is_locked(l));
+    let frame = |l: LayerId| gizmo::catch_frame(stage, app.layer_corners(l)?);
+    open.find(|l| frame(l.id).is_some_and(|f| f.contains(at))).map(|l| l.id)
 }
 
 pub(crate) fn step_time(desk: &mut Desk, frames: f32) {
@@ -193,16 +370,4 @@ pub(crate) fn step_time(desk: &mut Desk, frames: f32) {
 fn rate(fps: app_time::Fps) -> String {
     let text = format!("{:.3}", fps.per_second());
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
-}
-
-fn dots(ui: &Ui, body: Rect) {
-    let step = tokens::DOT_STEP;
-    let (across, down) = ((body.width() / step) as i32 + 1, (body.height() / step) as i32 + 1);
-    let dot = |x: i32, y: i32| {
-        let center = body.min + vec2((x as f32 + 0.5) * step, (y as f32 + 0.5) * step);
-        Rect::from_center_size(center.round(), vec2(2.0, 2.0))
-    };
-    let all = (0..down).flat_map(|y| (0..across).map(move |x| (x, y)));
-    let color: Color32 = tokens::DOT;
-    ui.painter().extend(all.map(|(x, y)| Shape::rect_filled(dot(x, y), tokens::SQUARE, color)));
 }

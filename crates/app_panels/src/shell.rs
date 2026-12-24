@@ -13,7 +13,7 @@ use app_commands::ViewRequest;
 use app_commands::keys::Panel;
 use app_project::CompId;
 use app_ui_kit::panel::inside;
-use app_ui_kit::{Desk, Rect, TextureId, Ui, fields, keys, panel as frames, rename, tokens, vec2};
+use app_ui_kit::{Desk, Rect, TextureId, Ui, cursors, fields, keys, panel as frames, rename, tokens, vec2};
 
 /// A finished picture from the engine, ready to be shown.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,6 +58,7 @@ impl Shell {
                 Panel::Nodes | Panel::Media => {}
             });
         });
+        desk.app.panel = self.docking.hot();
         crate::layer_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
         // The key that closes it does nothing else.
@@ -71,6 +72,8 @@ impl Shell {
             keys::run(ui.ctx(), desk, self.docking.hot());
         }
         self.requests(ui, desk);
+        Viewer::pie(ui, desk);
+        cursors::finish(ui.ctx());
     }
 
     /// How much smaller than the comp its picture may be made now.
@@ -94,7 +97,6 @@ impl Shell {
             match request {
                 ViewRequest::OpenSearch => self.search.open(ui),
                 ViewRequest::FrameAll(Panel::Timeline) => self.timeline.fit(),
-                ViewRequest::FrameAll(_) => self.viewer.fit(),
                 ViewRequest::Layout(what) => self.docking.request(what),
                 ViewRequest::Rename(thing) => rename::start(ui.ctx(), desk, thing),
                 ViewRequest::EditExpression => {
@@ -108,9 +110,11 @@ impl Shell {
                 ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
                 ViewRequest::OpenExport => self.export.open(),
                 ViewRequest::OpenSettings(page) => self.settings.open(page),
-                // The viewer thread opens the text here.
-                ViewRequest::EditText => {}
                 ViewRequest::PickColorProfile => {}
+                ViewRequest::OpenTools(Panel::Viewer) => Viewer::open_pie(ui),
+                other => {
+                    self.viewer.asked(ui, desk, other);
+                }
             }
             ui.ctx().request_repaint();
         }

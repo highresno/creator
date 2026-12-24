@@ -1,7 +1,7 @@
 //! When a command can run. Say what it really needs, not which panel it belongs to, and test the same thing the
 //! command works on.
 
-use crate::App;
+use crate::{App, ViewTool};
 use app_project::Address;
 
 /// Why something is grey. The words are in `app_labels` under `reason.`.
@@ -19,6 +19,8 @@ pub enum Need {
     Targets,
     Undo,
     Redo,
+    /// Another tool in the viewer than this one.
+    OtherTool(ViewTool),
     /// Anything else, for one command or a family. Give the function a name that says it.
     Check(fn(&App) -> Result<(), Reason>),
 }
@@ -43,6 +45,7 @@ impl Need {
             }
             Self::Undo => when(app.store.next_undo().is_some(), "nothing_to_undo"),
             Self::Redo => when(app.store.next_redo().is_some(), "nothing_to_redo"),
+            Self::OtherTool(tool) => when(app.session.view_tool != tool, "already_there"),
             Self::Check(check) => check(app),
         }
     }

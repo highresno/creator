@@ -3,6 +3,7 @@
 
 #![cfg(test)]
 
+use app_commands::keys::Panel;
 use app_commands::{ActsOn, App, LayoutFacts, MediaPlace, Refused, Registry};
 use app_path::{Form, NewShape, add_shape};
 use app_project::content::{BrushStroke, Contour, Drawing, Font, Path, PathPoint};
@@ -54,6 +55,11 @@ const SCENES: &[Scene] = &[
         let values = a.target_values("anchor");
         a.store.edit("key", a.place(), |e| values.iter().try_for_each(|v| e.add_key(v, Frame(0)))).unwrap();
     }),
+    ("moved, scaled and turned", &["layer.new_solid"], move_about),
+    ("a guide over the comp", &["comp.new", "guide.thirds"], |_| {}),
+    ("a ruler guide picked", &["comp.new", "rguide.add_vertical"], |a| a.panel = Some(Panel::Viewer)),
+    ("the pen in use", &["comp.new", "tool.pen"], |_| {}),
+    ("in Media", &["layer.new_solid"], |a| a.panel = Some(Panel::Media)),
     ("at the end", &["layer.new_solid", "time.end"], |_| {}),
     ("one of three locked", &["layer.new_solid", "layer.new_solid", "layer.new_solid", "layer.select_all"], |a| {
         a.go_to(Frame(15));
@@ -219,6 +225,14 @@ fn set(app: &mut App, param: &str, value: &Value) {
     app.store.edit("set", app.place(), change).unwrap();
 }
 
+/// Nothing is where it was when it was made.
+fn move_about(app: &mut App) {
+    for param in ["position", "scale", "anchor"] {
+        set(app, param, &Value::Pair([30.0, 40.0]));
+    }
+    set(app, "rotation", &Value::Number(50.0));
+}
+
 /// A rectangle and an open line on every picked layer, all of them picked.
 fn add_shapes(app: &mut App) {
     let points = [[0.0, 0.0], [50.0, 0.0], [50.0, 50.0]].map(|at| PathPoint { at, ..PathPoint::default() });
@@ -348,7 +362,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
     let first_effects = |a: &mut App| {
         a.session.parts = a.selected().iter().map(|l| l.items.of(Family::Effect)[0].id).collect();
     };
-    let setups: [Setup; 14] = [
+    let setups: [Setup; 15] = [
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], change_effects),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], first_effects),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur"], |a| {
@@ -380,6 +394,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             &["key.position", "key.scale", "key.rotation", "key.opacity", "time.next_frame"],
             key_anchor,
         ),
+        (&four("layer.new_solid"), nothing, &[], move_about),
         (&["comp.new"], |a| add_sounds(a, 4), &[], nothing),
         (&four("text.new"), nothing, &[], nothing),
         (&four("layer.new_vector"), nothing, &[], add_shapes),

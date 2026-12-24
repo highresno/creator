@@ -94,7 +94,8 @@ pub fn text_tile(ui: &Ui, id: Id, rect: Rect, words: &str) -> Response {
 
 /// A button that runs a command: grey when it can not run, with name, key and reason in its tooltip.
 pub fn command_button(ui: &Ui, desk: &mut Desk, button: Button<'_>, id: &str, rect: Rect) -> Response {
-    let why_not = desk.why_not(id);
+    // Only for as long as something is dragged is no reason to blink.
+    let why_not = desk.why_not(id).filter(|why| why.0 != "busy");
     let color = if why_not.is_some() { tokens::faded(button.color, tokens::DISABLED) } else { button.color };
     let response = button.color(color).show(ui, ui.scope_id().with(("command", id)), rect);
     let response = tip_of_command(desk, response, id);

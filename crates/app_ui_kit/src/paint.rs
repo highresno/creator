@@ -13,6 +13,15 @@ pub fn text(painter: &Painter, at: Pos2, align: Align2, text: impl ToString, loo
     place
 }
 
+/// Text that reads upwards. `align` counts along the text as it is read: its start is at the bottom.
+pub fn turned_text(painter: &Painter, at: Pos2, align: Align2, words: &str, look: Type, color: Color32) {
+    let galley = painter.layout_no_wrap(words.to_owned(), look.font(), color);
+    let from = align.anchor_size(Pos2::ZERO, galley.size()).min;
+    // A quarter to the left: right becomes up and down becomes right.
+    let start = at + egui::vec2(from.y, -from.x);
+    painter.add(egui::epaint::TextShape::new(start, galley, color).with_angle(-std::f32::consts::FRAC_PI_2));
+}
+
 /// Text that ends with ... when it does not fit. In the middle of `rect` from top to bottom, to one side of it.
 pub fn text_in(painter: &Painter, rect: Rect, align: Align2, words: &str, look: Type, color: Color32) -> Rect {
     if rect.width() <= 0.0 {
@@ -109,4 +118,11 @@ pub fn dashed(painter: &Painter, rect: Rect, color: Color32) {
     let corners = [line.left_top(), line.right_top(), line.right_bottom(), line.left_bottom(), line.left_top()];
     let [dash, gap] = tokens::DASH;
     painter.extend(egui::Shape::dashed_line(&corners, hairline(color), dash, gap));
+}
+
+/// Points along a part of a circle, from one direction to another in degrees, clockwise from the right.
+pub fn arc(center: Pos2, radius: f32, [from, to]: [f32; 2]) -> Vec<Pos2> {
+    let steps = ((to - from).abs() / 3.0).ceil().max(1.0);
+    let at = |i: i32| center + egui::Vec2::angled((from + (to - from) * i as f32 / steps).to_radians()) * radius;
+    (0..=steps as i32).map(at).collect()
 }

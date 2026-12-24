@@ -56,6 +56,7 @@ fn read(text: &str) -> Kept {
         shelf: part(&mut parts, "shelf"),
         export: part(&mut parts, "export"),
         export_at: part(&mut parts, "export_at"),
+        view: part(&mut parts, "view"),
     }
     .sound()
 }
@@ -70,6 +71,7 @@ fn write(kept: &Kept) -> String {
         ("shelf", value(&kept.shelf)),
         ("export", value(&kept.export)),
         ("export_at", value(&kept.export_at)),
+        ("view", value(&kept.view)),
     ];
     let parts: Map<String, Value> = parts.into_iter().map(|(name, v)| (name.to_owned(), v)).collect();
     serde_json::to_string_pretty(&parts).unwrap_or_default()
@@ -93,6 +95,8 @@ mod tests {
     fn what_he_did_is_there_the_next_time() {
         let mut kept = Kept::default();
         kept.layouts.save_as_new();
+        (kept.view.rulers, kept.view.guide_opacity) = (true, 0.5);
+        kept.view.guides.extend(app_commands::Guide::ALL);
         assert_eq!(read(&write(&kept)), kept);
     }
 

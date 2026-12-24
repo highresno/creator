@@ -219,6 +219,7 @@ version = "0.1.0"
 dependencies = [
  "app_color",
  "app_expr",
+ "app_geom",
  "app_labels",
  "app_media",
  "app_paint",

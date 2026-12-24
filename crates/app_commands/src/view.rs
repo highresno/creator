@@ -1,0 +1,150 @@
+//! How the viewer shows things. His own, not the project's: never saved with it and never an undo step.
+
+use app_project::{Axis, RulerGuideId};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+/// Lines over the comp to compose by. Several can be on at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Guide {
+    Thirds,
+    /// 0.382 and 0.618.
+    Golden,
+    Spiral,
+    Diagonals,
+    Center,
+    Safe,
+    /// Everything outside a picture of another shape is dimmed.
+    Frame(Shape),
+}
+
+/// Shapes of pictures, by what they are made for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Shape {
+    Scope,
+    Flat,
+    Feed,
+    Vertical,
+    Square,
+}
+
+impl Shape {
+    /// Width for each pixel of height.
+    pub fn ratio(self) -> f64 {
+        match self {
+            Self::Scope => 2.39,
+            Self::Flat => 1.85,
+            Self::Feed => 4.0 / 5.0,
+            Self::Vertical => 9.0 / 16.0,
+            Self::Square => 1.0,
+        }
+    }
+}
+
+impl Guide {
+    /// In the order of the menu. The frames come last.
+    pub const ALL: [Self; 11] = [
+        Self::Thirds,
+        Self::Golden,
+        Self::Spiral,
+        Self::Diagonals,
+        Self::Center,
+        Self::Safe,
+        Self::Frame(Shape::Scope),
+        Self::Frame(Shape::Flat),
+        Self::Frame(Shape::Feed),
+        Self::Frame(Shape::Vertical),
+        Self::Frame(Shape::Square),
+    ];
+
+    /// The command that turns it on and off is `guide.` and this.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Thirds => "thirds",
+            Self::Golden => "phi",
+            Self::Spiral => "spiral",
+            Self::Diagonals => "diag",
+            Self::Center => "center",
+            Self::Safe => "safe",
+            Self::Frame(Shape::Scope) => "r239",
+            Self::Frame(Shape::Flat) => "r185",
+            Self::Frame(Shape::Feed) => "r45",
+            Self::Frame(Shape::Vertical) => "r916",
+            Self::Frame(Shape::Square) => "r11",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ViewSettings {
+    pub rulers: bool,
+    /// The edges of the pixels, when they are large enough to be seen.
+    pub pixel_grid: bool,
+    pub dots: bool,
+    /// Only the picture: nothing is drawn over it. Off again when the app opens.
+    #[serde(skip)]
+    pub clean: bool,
+    pub guides: BTreeSet<Guide>,
+    /// From 0 to 1.
+    pub guide_opacity: f64,
+    /// `None` = the light line everything over the picture has.
+    pub guide_color: Option<[f64; 4]>,
+    pub ruler_guides: bool,
+    pub ruler_guides_locked: bool,
+    /// The ruler guide that is picked. May be gone; ask `App::picked_guide`.
+    #[serde(skip)]
+    pub picked_guide: Option<RulerGuideId>,
+}
+
+impl Default for ViewSettings {
+    fn default() -> Self {
+        Self {
+            rulers: false,
+            pixel_grid: true,
+            dots: true,
+            clean: false,
+            guides: BTreeSet::new(),
+            guide_opacity: 1.0,
+            guide_color: None,
+            ruler_guides: true,
+            ruler_guides_locked: false,
+            picked_guide: None,
+        }
+    }
+}
+
+/// Moving, scaling or turning what is picked with the pointer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Operation {
+    Move,
+    Scale,
+    Turn,
+}
+
+impl Operation {
+    pub const ALL: [Self; 3] = [Self::Move, Self::Scale, Self::Turn];
+
+    /// The command that starts it. Its key also changes to it in the middle of another one.
+    pub fn command(self) -> &'static str {
+        match self {
+            Self::Move => "layer.move",
+            Self::Scale => "layer.scale",
+            Self::Turn => "layer.rotate",
+        }
+    }
+
+    /// What undo calls it.
+    pub fn step(self) -> &'static str {
+        match self {
+            Self::Move => "step.move",
+            Self::Scale => "step.scale",
+            Self::Turn => "step.turn",
+        }
+    }
+}
+
+/// The keys that hold a movement to one axis are not commands: they only mean something in the middle of one.
+pub const AXIS_KEYS: [(&str, Axis); 2] = [("X", Axis::X), ("Y", Axis::Y)];

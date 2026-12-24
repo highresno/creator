@@ -3,6 +3,7 @@
 
 mod brand;
 pub mod buttons;
+pub mod cursors;
 mod desk;
 pub mod dialog;
 pub mod fields;
@@ -11,10 +12,11 @@ pub mod keys;
 pub mod landing;
 pub mod menu;
 pub mod number_box;
-mod numbers;
+pub mod numbers;
 pub mod paint;
 pub mod panel;
 pub mod picker;
+pub mod pie;
 pub mod pointer;
 pub mod rename;
 pub mod reorder;

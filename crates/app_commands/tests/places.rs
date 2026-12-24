@@ -1,0 +1,121 @@
+//! Moving, scaling and turning everything that is picked, whatever it hangs on.
+
+#![cfg(test)]
+
+use app_commands::places::{Change, around};
+use app_commands::{App, Registry};
+use app_project::content::StyledText;
+use app_project::{Address, LayerId, Value};
+use app_time::Frame;
+use std::sync::Arc;
+
+fn app(commands: &[&str]) -> App {
+    let (mut app, registry) = (App::default(), Registry::default());
+    commands.iter().for_each(|c| registry.run(c, &mut app).unwrap());
+    app
+}
+
+fn set(app: &mut App, layer: LayerId, param: &str, value: Value) {
+    app.store
+        .edit("set", app.place(), |e| e.change_value(&Address::layer(layer, param), Frame(0), &value, false))
+        .unwrap();
+}
+
+fn pair(app: &App, layer: LayerId, param: &str) -> [f64; 2] {
+    app.eval().value(&Address::layer(layer, param), app.now().unwrap()).unwrap().pair().unwrap()
+}
+
+fn number(app: &App, layer: LayerId, param: &str) -> f64 {
+    app.eval().value(&Address::layer(layer, param), app.now().unwrap()).unwrap().number().unwrap()
+}
+
+fn near(a: [f64; 2], b: [f64; 2]) {
+    assert!((a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6, "{a:?} {b:?}");
+}
+
+#[test]
+fn three_layers_move_as_far_also_one_in_a_turned_parent_as_one_step() {
+    let mut app = app(&["layer.new_empty", "layer.new_solid", "layer.new_solid", "layer.new_solid"]);
+    let all: Vec<_> = app.comp().unwrap().layers().map(|l| l.id).collect();
+    let [parent, a, b, c] = all[..] else { panic!() };
+    set(&mut app, parent, "rotation", Value::Number(90.0));
+    app.store.edit("tie", app.place(), |e| e.set_parent(b, Some(parent), Frame(0))).unwrap();
+    app.pick([a, b, c]);
+    let place = |app: &App, l| {
+        let pivot = pair(app, l, "anchor");
+        app.eval().layer_matrix(l, app.now().unwrap()).point(pivot)
+    };
+    let before = [a, b, c].map(|l| place(&app, l));
+    let held = app.held_layers().unwrap();
+    for by in [[5.0, 500.0], [100.0, 30.0]] {
+        held.change(&mut app, "step.move", Change::Move(by)).unwrap();
+    }
+    app.store.end_drag().unwrap();
+    for (layer, [x, y]) in [a, b, c].into_iter().zip(before) {
+        near(place(&app, layer), [x + 100.0, y + 30.0]);
+    }
+    app.store.undo();
+    assert_eq!([a, b, c].map(|l| place(&app, l)), before);
+}
+
+#[test]
+fn growing_and_turning_give_each_the_same_and_typing_the_same_size() {
+    let mut app = app(&["layer.new_solid", "layer.new_solid"]);
+    let [a, b] = app.comp().unwrap().layers().map(|l| l.id).collect::<Vec<_>>()[..] else { panic!() };
+    set(&mut app, a, "scale", Value::Pair([50.0, 20.0]));
+    app.pick([a, b]);
+    let held = app.held_layers().unwrap();
+    let scales = |app: &App| [pair(app, a, "scale"), pair(app, b, "scale")];
+    held.change(&mut app, "step.scale", Change::Grow([2.0, 1.0])).unwrap();
+    assert_eq!(scales(&app), [[100.0, 20.0], [200.0, 100.0]]);
+    held.change(&mut app, "step.scale", Change::GrowTo(25.0, None)).unwrap();
+    assert_eq!(scales(&app), [[25.0, 10.0], [25.0, 25.0]]);
+    app.store.cancel_drag().unwrap();
+    held.change(&mut app, "step.turn", Change::Turn(400.0)).unwrap();
+    assert_eq!((number(&app, a, "rotation"), number(&app, b, "rotation")), (400.0, 400.0));
+}
+
+#[test]
+fn the_anchor_moves_and_the_picture_stays() {
+    let mut app = app(&["layer.new_solid"]);
+    let layer = app.session.active.unwrap();
+    set(&mut app, layer, "scale", Value::Pair([50.0, -30.0]));
+    set(&mut app, layer, "rotation", Value::Number(33.0));
+    let corners = app.layer_corners(layer).unwrap();
+    app.held_layers().unwrap().change(&mut app, "step.anchor", Change::Anchor([-70.0, 11.0])).unwrap();
+    app.store.end_drag().unwrap();
+    for (now, was) in app.layer_corners(layer).unwrap().into_iter().zip(corners) {
+        near(now, was);
+    }
+    Registry::default().run("layer.center_anchor", &mut app).unwrap();
+    near(app.layer_corners(layer).unwrap()[0], corners[0]);
+    let [x0, y0, x1, y1] = app.layer_box(layer).unwrap();
+    near(pair(&app, layer, "anchor"), [x1 / 2.0 + x0 / 2.0, y1 / 2.0 + y0 / 2.0]);
+}
+
+#[test]
+fn a_text_is_held_around_its_letters_and_locked_layers_are_not_held() {
+    let mut app = app(&["text.new"]);
+    let text = app.session.active.unwrap();
+    let words = StyledText { text: "Hello".into(), ..StyledText::default() };
+    set(&mut app, text, "text", Value::StyledText(Arc::new(words)));
+    let [x0, y0, x1, y1] = app.layer_box(text).unwrap();
+    assert!(x1 - x0 > 10.0 && y1 - y0 > 10.0);
+    assert_eq!(around(app.layer_corners(text).unwrap()).map(|b| b[2] > b[0]), Some(true));
+    let track = app.comp().unwrap().tracks[0].id;
+    app.lock_track(track).unwrap();
+    assert!(app.held_layers().is_none());
+}
+
+#[test]
+fn an_animated_layer_gets_a_key_where_it_is_reset() {
+    let mut app = app(&["layer.new_solid", "key.position"]);
+    let layer = app.session.active.unwrap();
+    app.go_to(Frame(10));
+    let held = app.held_layers().unwrap();
+    held.change(&mut app, "step.move", Change::Move([9.4, 0.0])).unwrap();
+    app.store.end_drag().unwrap();
+    Registry::default().run("layer.reset_position", &mut app).unwrap();
+    let keys = |app: &App| app.selected()[0].params.get("position").unwrap().keys.len();
+    assert_eq!((keys(&app), pair(&app, layer, "position")), (2, [1920.0, 1080.0]));
+}

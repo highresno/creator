@@ -14,6 +14,8 @@ struct Open {
     at: Pos2,
     /// The width all rows had last time.
     width: f32,
+    /// `at` is its right corner, not its left.
+    from_right: bool,
     /// The press that opened it must not close it.
     new: bool,
     /// What he typed to find a row, and the row the arrow keys are on.
@@ -27,7 +29,17 @@ fn slot() -> Id {
 
 /// Only one menu is open at a time.
 pub fn open(ctx: &Context, id: Id, at: Pos2, width: f32) {
-    ctx.data_mut(|d| d.insert_temp(slot(), Open { id, at, width, new: true, typed: String::new(), lit: 0 }));
+    ctx.data_mut(|d| {
+        d.insert_temp(slot(), Open { id, at, width, from_right: false, new: true, typed: String::new(), lit: 0 })
+    });
+}
+
+/// Under a button that stands to the right in its panel: they end at the same place.
+pub fn open_under(ctx: &Context, id: Id, button: Rect) {
+    let (at, width) = (button.right_bottom() + vec2(0.0, tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
+    ctx.data_mut(|d| {
+        d.insert_temp(slot(), Open { id, at, width, from_right: true, new: true, typed: String::new(), lit: 0 })
+    });
 }
 
 pub fn close(ctx: &Context) {
@@ -69,7 +81,8 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
     let mut own = Vec::new();
     let (step, enter) = if search { keys::list_keys(ctx) } else { (0, false) };
     state.lit = state.lit.saturating_add_signed(step as isize);
-    let area = level(ctx, id.with("menu"), state.at, |ui| {
+    let corner = if state.from_right { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
+    let area = level(ctx, id.with("menu"), (state.at, corner), |ui| {
         if search {
             let size = vec2(state.width.max(tokens::MENU_MIN_WIDTH), tokens::CONTROL);
             let (field, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -110,7 +123,7 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
 /// Rows that come by themselves while he types: they are open as long as the panel draws them.
 pub(crate) fn sheet(ctx: &Context, id: Id, at: Pos2, rows: impl FnOnce(&mut Menu<'_>)) {
     let width = ctx.data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
-    level(ctx, id, at, |ui| {
+    level(ctx, id, (at, Align2::LEFT_TOP), |ui| {
         let mut menu = Menu::new(ui, id, width, None);
         rows(&mut menu);
         let widest = menu.widest;
@@ -119,7 +132,7 @@ pub(crate) fn sheet(ctx: &Context, id: Id, at: Pos2, rows: impl FnOnce(&mut Menu
 }
 
 /// The sheet a menu or a submenu lies on. Gives where it is.
-fn level(ctx: &Context, id: Id, at: Pos2, inside: impl FnOnce(&mut Ui)) -> Rect {
+fn level(ctx: &Context, id: Id, (at, corner): (Pos2, Align2), inside: impl FnOnce(&mut Ui)) -> Rect {
     let frame = Frame::NONE
         .fill(tokens::MENU)
         .stroke(hairline(tokens::MENU_BORDER))
@@ -127,7 +140,7 @@ fn level(ctx: &Context, id: Id, at: Pos2, inside: impl FnOnce(&mut Ui)) -> Rect 
     let room = ctx.content_rect().shrink(tokens::SPACE_2);
     // Over the thing it was opened from, also when that was touched last.
     ctx.move_to_top(LayerId::new(Order::Foreground, id));
-    let area = Area::new(id).order(Order::Foreground).fixed_pos(at).constrain_to(room);
+    let area = Area::new(id).order(Order::Foreground).pivot(corner).fixed_pos(at).constrain_to(room);
     area.show(ctx, |ui| frame.show(ui, inside)).response.rect
 }
 
@@ -174,6 +187,8 @@ pub struct Row<'a> {
     pub to_the_right: bool,
     /// The words are code or numbers.
     pub code: bool,
+    /// The menu stays open when it is chosen.
+    pub stays: bool,
 }
 
 /// What the pointer does with a row.
@@ -213,7 +228,7 @@ impl<'a> Menu<'a> {
             self.leave_submenu();
         }
         if clicked {
-            self.chosen = true;
+            self.chosen |= !row.stays;
             return Pointed::Chosen;
         }
         if over { Pointed::Over } else { Pointed::No }
@@ -322,7 +337,7 @@ impl<'a> Menu<'a> {
         let left =
             if fits { rect.right() + edge - tokens::HAIRLINE } else { rect.left() - edge - sheet + tokens::HAIRLINE };
         let (mut chosen, mut inner) = (false, Vec::new());
-        let area = level(&ctx, key.with("menu"), pos2(left, rect.top() - edge), |ui| {
+        let area = level(&ctx, key.with("menu"), (pos2(left, rect.top() - edge), Align2::LEFT_TOP), |ui| {
             scrolled(ui, |ui| {
                 let mut menu = Menu::new(ui, key, sub.width, None);
                 rows(&mut menu);

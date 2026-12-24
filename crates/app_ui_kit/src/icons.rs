@@ -70,10 +70,19 @@ fn icon_of(id: &str) -> Option<&'static str> {
     family.max_by_key(|k| k.len()).copied()
 }
 
+/// The lines of an icon as they are written, for a sign that is not drawn on the screen: the pointer.
+pub(crate) fn outline(name: &str) -> BezPath {
+    let line = LIST.lines().filter_map(|l| l.split_once('\t')).find(|(n, _)| *n == name);
+    let parts = line.into_iter().flat_map(|(_, parts)| parts.split(" | ")).filter_map(|p| p.split_once(' '));
+    parts.filter_map(|(_, path)| BezPath::from_svg(path).ok()).flatten().collect()
+}
+
+const LIST: &str = include_str!("icons.txt");
+
 fn table() -> &'static BTreeMap<&'static str, Vec<Part>> {
     static TABLE: OnceLock<BTreeMap<&'static str, Vec<Part>>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let lines = include_str!("icons.txt").lines().filter(|l| !l.starts_with('#'));
+        let lines = LIST.lines().filter(|l| !l.starts_with('#'));
         lines.filter_map(|l| l.split_once('\t')).map(|(name, parts)| (name, read(parts))).collect()
     })
 }

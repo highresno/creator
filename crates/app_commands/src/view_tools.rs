@@ -60,14 +60,12 @@ impl ViewTool {
     }
 }
 
-/// `tool.select` is not here: the timeline has a tool with that name too.
 pub fn commands() -> Vec<Command> {
-    let tools = ViewTool::ALL.into_iter().filter(|t| *t != ViewTool::Select);
     let command = |tool: ViewTool| {
-        Command::new(tool.command(), Need::Always, ActsOn::NotLayers, move |app| {
+        Command::new(tool.command(), Need::OtherTool(tool), ActsOn::NotLayers, move |app| {
             app.session.view_tool = tool;
             Ok(())
         })
     };
-    tools.map(command).collect()
+    ViewTool::ALL.map(command).into()
 }

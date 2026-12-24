@@ -1,7 +1,7 @@
-//! Lists that are asked for from several places: the parent and the label colour of the picked layers.
+//! Menus about layers that are asked for from several places: the one on a layer, the parent and the label colour.
 
 use app_project::Thing;
-use app_ui_kit::menu::{self, Label, Pointed, Row};
+use app_ui_kit::menu::{self, Label, Menu, Pointed, Row};
 use app_ui_kit::picker::{self, Answer, Asked};
 use app_ui_kit::{Context, Desk, Id, Pos2, Rect, Vec2, tokens};
 
@@ -94,6 +94,28 @@ fn follow_own_label(ctx: &Context, desk: &mut Desk) {
                 let done = desk.app.set_label(Some(&picker::written(color)));
                 desk.check(done);
             }
+        }
+    }
+}
+
+/// Groups of commands with a line between them. One that is not built yet is left out by `rows`.
+const FIRST: &[&str] = &["layer.open_comp"];
+const CLIPS: &[&str] =
+    &["layer.duplicate", "layer.precompose", "layer.group_new", "layer.split", "layer.trim_start", "layer.trim_end"];
+const LOOKS: &[&str] = &["key.clear", "layer.rename", "name.number", "layer.label_colour"];
+
+/// The menu on a layer, the same in the viewer and in the timeline. `frame` = the command that shows the picked layers in this panel.
+pub fn rows(m: &mut Menu<'_>, desk: &mut Desk, frame: &str) {
+    let looks: Vec<_> = LOOKS.iter().copied().chain([frame]).collect();
+    let mut any = false;
+    for group in [FIRST, CLIPS, &looks, &["layer.delete"]] {
+        let built: Vec<_> = group.iter().filter(|id| desk.commands.get(id).is_some()).collect();
+        if any && !built.is_empty() {
+            m.line();
+        }
+        any |= !built.is_empty();
+        for id in built {
+            m.command_row(desk, id, &Row { danger: *id == "layer.delete", ..Row::default() });
         }
     }
 }

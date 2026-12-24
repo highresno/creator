@@ -1,20 +1,58 @@
-//! What is asked of the window: search, and where the panels look.
+//! What is asked of the window: search, where the panels look, and what is drawn over the picture.
 
 use crate::keys::Panel;
-use crate::{ActsOn, Command, Need, ViewRequest};
+use crate::needs::{Reason, when};
+use crate::{ActsOn, App, Command, Need, Operation, ViewRequest, ViewSettings, Zoom};
 
 pub fn commands() -> Vec<Command> {
-    vec![
+    let mut all = vec![
         ask("app.search", Need::Always, ViewRequest::OpenSearch),
-        ask("view.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Viewer)),
+        ask("view.frame_comp", Need::Comp, ViewRequest::Zoom(Zoom::Comp)),
+        ask("view.frame_all", Need::Comp, ViewRequest::Zoom(Zoom::All)),
+        ask("view.frame_selected", Need::Comp, ViewRequest::Zoom(Zoom::Picked)),
+        ask("view.actual_pixels", Need::Comp, ViewRequest::Zoom(Zoom::Percent(100.0))),
         ask("timeline.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Timeline)),
         ask("properties.toggle_list", Need::Always, ViewRequest::ToggleList(Panel::Properties)),
-    ]
+        ask("key.menu", Need::Targets, ViewRequest::OpenKeyMenu),
+        turn("view.rulers", |view| &mut view.rulers),
+        turn("view.pixel_grid", |view| &mut view.pixel_grid),
+        turn("view.dots", |view| &mut view.dots),
+        turn("view.clean", |view| &mut view.clean),
+        Command::new("tool.menu", Need::Check(has_tools), ActsOn::NotLayers, |app| {
+            let panel = app.panel.unwrap_or(Panel::Viewer);
+            app.requests.push(ViewRequest::OpenTools(panel));
+            Ok(())
+        }),
+    ];
+    let steps = [("800", 800.0), ("400", 400.0), ("200", 200.0), ("50", 50.0), ("25", 25.0), ("12", 12.5)];
+    let zoom =
+        |(name, percent)| ask(format!("view.zoom_{name}"), Need::Comp, ViewRequest::Zoom(Zoom::Percent(percent)));
+    all.extend(steps.map(zoom));
+    all.extend(Operation::ALL.map(|o| ask(o.command(), Need::Check(can_be_moved), ViewRequest::Transform(o))));
+    all
 }
 
-fn ask(id: &'static str, need: Need, request: ViewRequest) -> Command {
+fn ask(id: impl Into<String>, need: Need, request: ViewRequest) -> Command {
     Command::new(id, need, ActsOn::NotLayers, move |app| {
         app.requests.push(request);
         Ok(())
     })
+}
+
+fn turn(id: &'static str, which: fn(&mut ViewSettings) -> &mut bool) -> Command {
+    Command::new(id, Need::Always, ActsOn::NotLayers, move |app| {
+        let on = which(&mut app.session.view);
+        *on = !*on;
+        Ok(())
+    })
+}
+
+fn has_tools(app: &App) -> Result<(), Reason> {
+    Need::Comp.check(app)?;
+    when(matches!(app.panel, None | Some(Panel::Viewer | Panel::Timeline)), "no_tools_here")
+}
+
+fn can_be_moved(app: &App) -> Result<(), Reason> {
+    Need::Targets.check(app)?;
+    when(!app.target_values("position").is_empty(), "not_for_this_layer")
 }
