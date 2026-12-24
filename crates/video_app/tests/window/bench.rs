@@ -120,6 +120,12 @@ impl Bench {
     }
 
     pub fn wheel(&mut self, notches: f32, modifiers: Modifiers) {
+        self.turn(notches, modifiers);
+        self.settle();
+    }
+
+    /// The wheel, without waiting for the picture.
+    pub fn turn(&mut self, notches: f32, modifiers: Modifiers) {
         let delta = vec2(0.0, notches);
         let wheel = Event::MouseWheel {
             unit: MouseWheelUnit::Line,
@@ -129,7 +135,6 @@ impl Bench {
             modifiers,
         };
         self.harness.event_modifiers(wheel, modifiers);
-        self.settle();
     }
 
     pub fn key(&mut self, modifiers: Modifiers, key: Key) {

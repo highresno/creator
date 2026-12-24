@@ -46,6 +46,17 @@ const KEYS: [Key; 20] = [
 ];
 const HELD: [Modifiers; 4] = [Modifiers::NONE, Modifiers::NONE, Modifiers::CTRL, Modifiers::SHIFT];
 
+const SOMETHING: [&str; 8] = [
+    "layer.new_vector",
+    "layer.new_text",
+    "effect.glow",
+    "layer.new_solid",
+    "effect.effect_nodes",
+    "layer.new_adjustment",
+    "layer.new_camera",
+    "key.position",
+];
+
 /// These ask the system for a window of its own, or a file.
 fn can_run(id: &str) -> bool {
     !id.starts_with("file.") && !id.starts_with("app.") && !id.starts_with("scene")
@@ -54,11 +65,19 @@ fn can_run(id: &str) -> bool {
 fn play(seed: u64, steps: usize) {
     let mut any = Any(seed);
     let mut bench = Bench::open();
+    assert!(bench.window().desk.app.store.next_undo().is_none());
     let start = bench.window().desk.app.store.project().clone();
+    // Half of them start with something of everything.
+    if seed % 2 == 1 {
+        for id in SOMETHING {
+            bench.window().desk.run(id);
+            bench.harness.step();
+        }
+    }
     let ids: Vec<String> = Registry::default().iter().map(|c| c.id.clone()).filter(|id| can_run(id)).collect();
     for step in 0..steps {
         let at = |any: &mut Any| pos2(any.below(1600) as f32, any.below(900) as f32);
-        let did = match any.below(10) {
+        let did = match any.below(11) {
             0..=5 => {
                 // Of those that can run now, or most of them would do nothing.
                 let desk = &bench.window().desk;
@@ -79,6 +98,12 @@ fn play(seed: u64, steps: usize) {
                 bench.carry(from.into(), to.into());
                 bench.button(PointerButton::Primary, to, false);
                 format!("{from:?} to {to:?}")
+            }
+            8 => {
+                let (at, held) = (at(&mut any), *any.of(&HELD));
+                bench.point(at.x, at.y);
+                bench.turn(any.below(7) as f32 - 3.0, held);
+                format!("wheel {at:?} {held:?}")
             }
             _ => {
                 let (key, held) = (*any.of(&KEYS), *any.of(&HELD));
