@@ -55,7 +55,7 @@ fn files_become_a_moving_star_that_is_saved_opened_again_and_exported() {
     let keys = |b: &mut Bench| app(b).store.project().prop(&place).map_or(0, |p| p.keys.len());
     assert_eq!(keys(&mut bench), 2, "a value with keys gets one where he changes it");
     bench.key(Modifiers::CTRL, Key::Space);
-    bench.write("glow");
+    bench.write(app_labels::text("effect.glow"));
     bench.key(Modifiers::NONE, Key::Enter);
     let before = bench.picture("journey_4_effect");
     let saved = folder.join("star.create");
