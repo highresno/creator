@@ -107,7 +107,7 @@ fn he_paints_erases_and_sets_the_brush_with_the_pointer() {
     app(&mut bench).shelf.brushes.color = [1.0; 4];
     bench.held(Modifiers::ALT);
     bench.press(600.0, 300.0);
-    bench.settle();
+    bench.until("the colour is taken", |b| b.window().desk.app.shelf.brushes.color != [1.0; 4]);
     bench.held(Modifiers::NONE);
     let [r, g, b, _] = app(&mut bench).shelf.brushes.color;
     assert!(r > 0.9 && (g - 0.5).abs() < 0.1 && b < 0.1, "{r} {g} {b}");

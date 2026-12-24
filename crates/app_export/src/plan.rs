@@ -2,7 +2,7 @@ use crate::error::{ExportError, PictureFault};
 use app_audio::{MixInput, Rate};
 use app_media::{FilmColor, FilmKind, FilmSound, FilmSpec, MediaError, RgbaImage};
 use app_project::graph::{FilmFacts, kind};
-use app_project::{Comp, CompId, Expressions, Item, ItemId, Layer, LayerKind, Project, Span, Thing, Value};
+use app_project::{Comp, CompId, Expressions, Item, ItemId, Layer, LayerKind, MediaItem, Project, Span, Thing, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -146,7 +146,7 @@ impl ExportPlan {
             match thing {
                 Thing::Comp(id) if seen.insert(id) => next.extend(self.project.comp(id).map(|c| &**c)),
                 Thing::Media(id) => {
-                    let item = self.project.media_item(id).filter(|m| !Path::new(&m.path).is_file());
+                    let item = self.project.media_item(id).filter(|m| !is_there(m));
                     missing.extend(item.map(|m| m.path.clone()));
                 }
                 _ => {}
@@ -161,9 +161,14 @@ impl ExportPlan {
                     next.extend(self.project.comp(*inner).map(|c| &**c));
                 }
                 let item = layer.kind.media().and_then(|m| self.project.media_item(m));
-                missing.extend(item.filter(|m| !Path::new(&m.path).is_file()).map(|m| m.path.clone()));
+                missing.extend(item.filter(|m| !is_there(m)).map(|m| m.path.clone()));
             }
         }
         if missing.is_empty() { Ok(()) } else { Err(ExportError::FilesMissing(missing.into_iter().collect())) }
     }
+}
+
+/// All of it: of numbered pictures, every one.
+fn is_there(media: &MediaItem) -> bool {
+    app_media::files_of(Path::new(&media.path)).iter().all(|f| f.is_file())
 }

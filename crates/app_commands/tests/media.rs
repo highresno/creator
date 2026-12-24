@@ -412,3 +412,69 @@ fn a_film_that_was_exported_again_has_its_new_length_after_reload() {
     p.app.look_after_files();
     assert_eq!(p.app.store.revision(), steps, "nothing new is no step");
 }
+
+#[test]
+fn numbered_pictures_become_one_film_in_their_place() {
+    let folder = std::env::temp_dir().join(format!("app_commands_sequence_{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let red = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../video_app/tests/window/red.png"));
+    let names: Vec<_> = (8..12).map(|n| folder.join(format!("shot {n}.png"))).collect();
+    names.iter().for_each(|n| std::fs::copy(&red, n).map(|_| ()).unwrap());
+    let mut p = Panel::new();
+    let (size, fps) = ([1920, 1080], Fps::new(24, 1).unwrap());
+    p.app
+        .store
+        .edit("t", Place::default(), |e| Ok(e.add_comp(app_project::Name::own("C"), size, fps, Frame(100))))
+        .unwrap();
+    p.app.session.comp = p.app.store.project().comps().next().map(|c| c.id);
+    let bin = p.bin(None);
+    p.app.look_into(FilesFor::Import(Some(bin)), names);
+    p.app.look_after_files();
+    let before = p.app.media_entries().len();
+    // One of the pictures is on a layer: that one stays.
+    p.pick(&["Boat 2.png"]);
+    assert_eq!(p.grey("media.make_sequence"), Some("not_numbered"));
+    let used = p.thing("shot 9.png");
+    let comp = p.app.session.comp.unwrap();
+    let Thing::Media(media) = used else { panic!() };
+    p.app
+        .store
+        .edit("t", Place::default(), |e| {
+            let track = e.add_track(comp, None)?;
+            let span = app_project::Span { start: Frame(0), end: Frame(5) };
+            e.add_layer(comp, track, span, LayerKind::Image { media }, app_project::Name::Source)
+        })
+        .unwrap();
+    p.pick(&["shot 8.png", "shot 9.png", "shot 10.png", "shot 11.png"]);
+    let steps = p.app.store.steps();
+    p.run("media.make_sequence");
+    p.app.look_after_files();
+    assert_eq!((p.app.store.steps(), p.app.media_entries().len()), (steps + 1, before - 3 + 1));
+    let film = p.app.store.project().media_item(p.app.picked_files()[0]).unwrap().clone();
+    assert_eq!((film.file_name(), film.facts.kind, film.facts.fps), ("shot [8-11].png", MediaKind::Video, Some(fps)));
+    assert_eq!((film.facts.seconds * 24.0, film.filing.bin), (4.0, Some(bin)));
+    // Read again it goes as fast as before, whatever comp is open.
+    p.app.session.comp = None;
+    p.run("media.reload");
+    p.app.reload_media();
+    p.app.look_after_files();
+    assert_eq!(p.app.store.project().media_item(film.id).unwrap().facts, film.facts);
+    // Choosing one of the pictures finds the whole film, also when more of it was made.
+    std::fs::copy(&red, folder.join("shot 12.png")).unwrap();
+    p.app.look_into(FilesFor::Change { media: film.id, same: true }, vec![folder.join("shot 10.png")]);
+    p.app.look_after_files();
+    assert!(p.app.store.project().media_item(film.id).unwrap().path.ends_with("shot [8-12].png"));
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn a_file_that_is_gone_takes_no_layers_place() {
+    let mut p = Panel::new();
+    p.pick(&["Boat 2.png"]);
+    p.run("media.new_comp");
+    p.run("layer.select_all");
+    p.pick(&["Boat 10.png"]);
+    assert_eq!(p.grey("layer.replace_source"), None, "nobody has looked for it yet");
+    p.app.look_after_files();
+    assert_eq!(p.grey("layer.replace_source"), Some("file_missing"));
+}

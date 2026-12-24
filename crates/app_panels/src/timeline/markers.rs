@@ -48,7 +48,7 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, marker: &Marker, rect: Rect, on_clip: 
         vec2(tokens::MARKER_NAME, tokens::MARKER_HEIGHT - 2.0),
     );
     let thing = Thing::Marker(marker.id);
-    if marker.name.is_none() && !rename::is_open(ui.ctx(), thing) {
+    if marker.name.is_none() && !rename::is_renaming(ui.ctx(), thing) {
         return;
     }
     if rename::over(ui, desk, thing, place, Type::Small) {

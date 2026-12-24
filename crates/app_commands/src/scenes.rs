@@ -6,6 +6,7 @@
 use crate::files::now;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, FilesFor, Need, Notice, Reason, ViewRequest};
+use app_media::{is_sequence, sequence_around};
 use app_project::{
     CompId, EditError, FileAbout, LayerId, LayerKind, MediaId, MediaItem, NewMedia, Project, ScenePass, SceneSource,
     StoreId, Thing,
@@ -150,7 +151,7 @@ impl App {
     pub fn look_into(&mut self, ask: FilesFor, files: Vec<PathBuf>) {
         let (scenes, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| is_scene_file(f));
         if !files.is_empty() {
-            self.files.look_into(ask, files);
+            self.files.look_into(ask, self.whole_films(ask, files));
         }
         if self.scenes.line.is_none() && !scenes.is_empty() {
             self.notices.push(Notice { label: SceneFault::NoProgram.code(), about: String::new() });
@@ -158,6 +159,14 @@ impl App {
         for file in scenes {
             self.ask_about(Some(ask), file);
         }
+    }
+
+    /// One picture chosen for a film of numbered pictures means the film that one is in.
+    fn whole_films(&self, ask: FilesFor, files: Vec<PathBuf>) -> Vec<PathBuf> {
+        let FilesFor::Change { media, .. } = ask else { return files };
+        let old = self.store.project().media_item(media).filter(|m| is_sequence(Path::new(&m.path)));
+        let whole = |file: PathBuf| old.and_then(|_| sequence_around(&file)).unwrap_or(file);
+        files.into_iter().map(whole).collect()
     }
 
     fn ask_about(&self, ask: Option<FilesFor>, file: PathBuf) {
@@ -239,6 +248,7 @@ impl App {
     fn take_scenes(&mut self, ask: FilesFor, file: &Path, scenes: &[SceneFacts]) -> Result<(), EditError> {
         let place = self.place();
         match ask {
+            FilesFor::Sequence => Ok(()),
             FilesFor::Import(bin) => {
                 let bin = bin.filter(|b| self.store.project().bin(*b).is_some());
                 let new = scenes.iter().map(|s| s.media(file, None, ScenePass::Picture)).collect();

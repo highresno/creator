@@ -7,6 +7,7 @@ use crate::details::{Details, look_into};
 use crate::error::MediaError;
 use crate::picture::{Chroma, Layout, Picture};
 use crate::reader::PictureReader;
+use crate::sequence::files_of;
 use crate::writer::{FilmColor, FilmKind, FilmSpec, FilmWriter, encoder_format};
 use app_media_ffi::Scaler;
 use app_project::MediaKind;
@@ -305,7 +306,9 @@ fn fits(copy: &Path, details: &Details) -> bool {
 fn fingerprint(film: &Path) -> Result<u64, MediaError> {
     const PART: u64 = 1 << 16;
     let disk = |e| MediaError::disk(film, &e);
-    let mut file = File::open(film).map_err(disk)?;
+    let files = files_of(film);
+    let first = files.first().map_or(film, PathBuf::as_path);
+    let mut file = File::open(first).map_err(disk)?;
     let about = file.metadata().map_err(disk)?;
     let changed = about.modified().ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok());
     let mut bytes = Vec::new();
@@ -315,6 +318,12 @@ fn fingerprint(film: &Path) -> Result<u64, MediaError> {
     file.by_ref().take(PART).read_to_end(&mut bytes).map_err(disk)?;
     file.seek(SeekFrom::Start(about.len().saturating_sub(PART))).map_err(disk)?;
     file.take(PART).read_to_end(&mut bytes).map_err(disk)?;
+    for path in files.iter().skip(1) {
+        let about = path.metadata().map_err(disk)?;
+        let changed = about.modified().ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok());
+        bytes.extend(about.len().to_le_bytes());
+        bytes.extend(changed.unwrap_or_default().as_secs().to_le_bytes());
+    }
     // FNV-1a: the same in every version of the app.
     let hash = |hash: u64, byte: &u8| (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
     Ok(bytes.iter().fold(0xcbf2_9ce4_8422_2325, hash))

@@ -377,6 +377,8 @@ impl Shared {
                 let details = Arc::new(look_into(&want.path)?);
                 if let (Purpose::Watch, Some(copies), MediaKind::Video) =
                     (want.purpose, &self.copies, details.facts.kind)
+                    // A copy has no room for light above white.
+                    && details.color_profile != Some("linear")
                 {
                     copies.want(&want.path);
                 }

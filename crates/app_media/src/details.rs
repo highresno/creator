@@ -4,6 +4,7 @@ use crate::color_profile;
 use crate::decode::{self, is_intra, is_intra_profile};
 use crate::error::MediaError;
 use crate::picture::{Chroma, Coding, Layout};
+use crate::sequence::Sequence;
 use crate::sound::SoundFacts;
 use crate::source::Source;
 use crate::still;
@@ -45,6 +46,9 @@ pub struct PictureFacts {
 
 /// Reads what the file is. Fast: at most a picture or two is decoded.
 pub fn look_into(path: &Path) -> Result<Details, MediaError> {
+    if let Some(sequence) = Sequence::of(path) {
+        return of_sequence(&sequence);
+    }
     if let Some(head) = still::head(path)? {
         return Ok(of_still(head));
     }
@@ -114,6 +118,32 @@ pub(crate) fn read_back(path: &Path, fps: Fps) -> Result<([u32; 2], i64, i64), M
     let frames = frames_in(source.length(video)?, fps);
     let decoder = decode::open_decoder(&source.stream(video)?)?;
     Ok(([decoder.width(), decoder.height()], frames, moments))
+}
+
+/// Pictures do not say how fast they go. The layer that shows them goes by the rate in the project, so this one only
+/// counts until someone knows better ([`Details::at_rate`]).
+fn of_sequence(sequence: &Sequence) -> Result<Details, MediaError> {
+    let first = sequence.picture(0);
+    let Some(head) = still::head(&first)? else {
+        return Err(MediaError::Unknown(format!("{}: not a still picture", first.display())));
+    };
+    let mut details = of_still(head);
+    details.facts.kind = MediaKind::Video;
+    // Pictures that say nothing are read as pictures, not as films.
+    details.color_profile = details.color_profile.or(Some(app_color::usual(true)));
+    if let Some(picture) = &mut details.picture {
+        picture.frames = sequence.frames();
+    }
+    Ok(details.at_rate(Fps::FPS_25))
+}
+
+impl Details {
+    /// The same pictures, so many in a second.
+    pub fn at_rate(mut self, fps: Fps) -> Self {
+        let frames = self.picture.as_ref().map_or(0, |p| p.frames);
+        (self.facts.fps, self.facts.seconds) = (Some(fps), frames as f64 / fps.per_second());
+        self
+    }
 }
 
 fn of_still(head: still::Head) -> Details {

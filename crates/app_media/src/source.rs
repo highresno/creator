@@ -60,7 +60,6 @@ impl Source {
         self.input.stream(index).ok_or_else(|| MediaError::Damaged(format!("stream {index} is gone")))
     }
 
-    /// Goes to a place from where `at` can be decoded, or close to it. 0 is always the very start of the file.
     /// How long one stream goes on after moment 0, in micro-seconds. Some files (MKV) only say how long all of them
     /// together are, which can be the sound that runs on after the last picture. Then the end is read. Seeks: before
     /// reading.
@@ -100,6 +99,7 @@ impl Source {
         Ok(end)
     }
 
+    /// Goes to a place from where `at` can be decoded, or close to it. 0 is always the very start of the file.
     pub fn seek(&mut self, at: Moment) -> Result<(), MediaError> {
         // What is needed for the first picture or sound can lie before it in time (B pictures, an encoder warming up).
         let before = if at.0 <= 0 { Moment::SECOND } else { 0 };

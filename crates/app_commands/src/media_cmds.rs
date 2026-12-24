@@ -9,6 +9,7 @@ use crate::{
 };
 use app_project::{BinId, EditError, Filing, LayerId, LayerKind, MediaId, MediaKind, Name, Project, Rule, Thing};
 use app_time::{Fps, Frame};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub fn commands() -> Vec<Command> {
@@ -49,6 +50,17 @@ pub fn commands() -> Vec<Command> {
             "media.new_comp",
             |a| when(!a.for_new_comp(&a.picked_media()).is_empty(), "no_media_selected"),
             |app| app.new_comp_of(&app.for_new_comp(&app.as_shown(app.picked_media()))),
+        ),
+        new(
+            "media.make_sequence",
+            |a| {
+                some_media(a)?;
+                when(!a.picked_sequences().is_empty(), "not_numbered")
+            },
+            |app| {
+                app.look_into(FilesFor::Sequence, app.picked_sequences());
+                Ok(())
+            },
         ),
         new("media.favorite", some_media, |app| {
             // Any one that is not one yet = make them all, so they always end up the same.
@@ -153,6 +165,7 @@ fn can_replace(app: &App) -> Result<(), Reason> {
     let (layers, project) = (with_source(app), app.store.project());
     when(!layers.is_empty(), "not_for_this_layer")?;
     let kind = source(app).ok_or(Reason("pick_one_media"))?;
+    when(!app.for_new_comp(&app.picked_media()).is_empty(), "file_missing")?;
     if let (LayerKind::Comp { comp }, Some(open)) = (&kind, app.session.comp) {
         when(!project.holds_comp(*comp, open), "comp_in_itself")?;
     }
@@ -164,9 +177,7 @@ impl App {
     pub fn for_new_comp(&self, things: &[Thing]) -> Vec<Thing> {
         let project = self.store.project();
         let is_there = |t: &Thing| match t {
-            Thing::Media(id) => {
-                project.media_item(*id).is_some_and(|m| !self.files.is_missing(std::path::Path::new(&m.path)))
-            }
+            Thing::Media(id) => project.media_item(*id).is_some_and(|m| !self.files.is_missing(Path::new(&m.path))),
             Thing::Comp(id) => project.comp(*id).is_some(),
             _ => false,
         };
@@ -180,6 +191,14 @@ impl App {
             _ => None,
         };
         self.picked_media().into_iter().filter_map(file).collect()
+    }
+
+    /// The films that the picked pictures make by their numbers.
+    fn picked_sequences(&self) -> Vec<PathBuf> {
+        let project = self.store.project();
+        let picked = self.picked_files().into_iter().filter_map(|id| project.media_item(id));
+        let pictures = picked.filter(|m| m.facts.kind == MediaKind::Image).map(|m| Path::new(&m.path));
+        app_media::sequences_in(pictures)
     }
 
     /// Those that have pictures, and so a colour profile.
@@ -285,7 +304,7 @@ impl App {
     pub fn reload_media(&mut self) {
         let project = self.store.project();
         let files = self.picked_files().into_iter().filter_map(|id| project.media_item(id));
-        let files: Vec<_> = files.map(|item| (item.id, std::path::PathBuf::from(&item.path))).collect();
+        let files: Vec<_> = files.map(|item| (item.id, PathBuf::from(&item.path))).collect();
         for (id, path) in files {
             self.files.forget(&path);
             self.look_into(FilesFor::Again(id), vec![path]);

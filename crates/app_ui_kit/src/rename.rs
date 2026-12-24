@@ -60,11 +60,6 @@ pub fn wanted(ctx: &Context) -> Option<Thing> {
     ctx.data(|d| d.get_temp::<Renaming>(slot())).filter(|r| r.place.is_none()).map(|r| r.thing)
 }
 
-/// Its field is there now, somewhere.
-pub fn is_open(ctx: &Context, thing: Thing) -> bool {
-    ctx.data(|d| d.get_temp::<Renaming>(slot())).is_some_and(|r| r.thing == thing)
-}
-
 /// Draws the name to the left in `rect`, and the field when it is being changed.
 pub fn name(ui: &mut Ui, desk: &mut Desk, thing: Thing, rect: Rect, look: Type, color: Color32) {
     if !over(ui, desk, thing, rect, look) {

@@ -1,5 +1,6 @@
 use crate::MediaError;
 use crate::files::Wake;
+use crate::sequence::Sequence;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -130,6 +131,17 @@ impl Shared {
 }
 
 fn see(path: &Path) -> Seen {
+    let Some(sequence) = Sequence::of(path) else { return see_file(path) };
+    // Not every picture every time: when one comes, goes or is written over, the first, the last or the folder changes.
+    let ends = [see_file(&sequence.picture(0)), see_file(&sequence.picture(sequence.frames() - 1))];
+    let folder = path.parent().and_then(|f| f.metadata().ok()?.modified().ok());
+    match ends {
+        [Seen::There(first, bytes), Seen::There(last, more)] => Seen::There(folder.max(first).max(last), bytes + more),
+        _ => Seen::Missing,
+    }
+}
+
+fn see_file(path: &Path) -> Seen {
     match path.metadata() {
         Ok(facts) if facts.is_file() => Seen::There(facts.modified().ok(), facts.len()),
         _ => Seen::Missing,

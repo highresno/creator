@@ -6,5 +6,6 @@ mod damage;
 mod files;
 mod pool;
 mod reading;
+mod sequences;
 mod stills;
 mod writing;

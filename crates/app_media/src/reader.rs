@@ -3,6 +3,7 @@
 use crate::decode::{PictureStream, ProcessorDecoder, Shown};
 use crate::error::MediaError;
 use crate::picture::{Coding, Picture};
+use crate::sequence::{Sequence, SequenceStream, is_sequence};
 use crate::source::{Moment, check_whole};
 use app_time::{Fps, Frame};
 use std::path::Path;
@@ -31,13 +32,18 @@ pub struct PictureReader {
 
 impl PictureReader {
     pub fn open(path: &Path, fps: Fps) -> Result<Self, MediaError> {
-        Ok(Self::on(Box::new(ProcessorDecoder::open(path)?), fps))
+        match Sequence::of(path) {
+            Some(sequence) => Ok(Self::on(Box::new(SequenceStream::new(sequence, fps)), fps)),
+            None => Ok(Self::on(Box::new(ProcessorDecoder::open(path)?), fps)),
+        }
     }
 
     /// For export: nothing may be wrong in silence. `frames` is how many the file says it has (`PictureFacts::frames`).
     /// Damage that still makes sense to the decoder, about one changed bit in seventy, can not be seen by anyone.
     pub fn open_strict(path: &Path, fps: Fps, frames: i64) -> Result<Self, MediaError> {
-        check_whole(path)?;
+        if !is_sequence(path) {
+            check_whole(path)?;
+        }
         let mut reader = Self::open(path, fps)?;
         reader.stream.be_strict();
         reader.strict = Some(frames);

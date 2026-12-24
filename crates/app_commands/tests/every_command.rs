@@ -169,6 +169,10 @@ const SCENES: &[Scene] = &[
         a.session.media.pick(files.into_iter().chain([comp]));
         a.session.media.view.list = true;
     }),
+    ("numbered pictures picked", &["comp.new"], |a| {
+        let pictures = add_these(a, &["1.png", "2.png"].map(|n| (n, MediaKind::Image)));
+        a.session.media.pick(pictures);
+    }),
     ("a file with a locked layer picked", &["comp.new"], |a| {
         add_sounds(a, 1);
         lock_first(a);
@@ -274,15 +278,9 @@ const SCENES: &[Scene] = &[
         run(a, "nodes.group");
         run(a, "nodes.enter");
     }),
-    ("empty paint layer", &["comp.new"], |a| add_paint(a, 0)),
-    ("painted", &["comp.new"], |a| {
-        add_paint(a, 1);
-        a.go_to(Frame(15));
-    }),
-    ("paint, later", &["comp.new"], |a| {
-        add_paint(a, 0);
-        a.go_to(Frame(15));
-    }),
+    ("empty paint layer", &["comp.new"], |a| add_paint(a, 0, 0)),
+    ("painted", &["comp.new"], |a| add_paint(a, 1, 15)),
+    ("paint, later", &["comp.new"], |a| add_paint(a, 0, 15)),
     ("clip on the second track", &["layer.new_solid", "layer.track_up"], |a| a.go_to(Frame(15))),
     ("copied", &["layer.new_solid", "layer.copy", "edit.deselect"], |a| a.go_to(Frame(400))),
     ("keys picked", &["layer.new_solid", "key.position", "key.scale"], |a| {
@@ -303,10 +301,7 @@ const SCENES: &[Scene] = &[
     ("solo", &["layer.new_solid", "layer.solo"], |a| a.go_to(Frame(15))),
     ("rows open", &["layer.new_solid", "key.position", "km.show_keyed"], |_| {}),
     ("range", &["layer.new_solid", "time.set_end"], |a| a.go_to(Frame(15))),
-    ("paint, playhead outside", &["comp.new"], |a| {
-        add_paint(a, 1);
-        a.go_to(Frame(400));
-    }),
+    ("paint, playhead outside", &["comp.new"], |a| add_paint(a, 1, 400)),
     ("a mask is open", &["layer.new_solid", "mask.new"], |_| {}),
     ("a mask nobody uses", &["layer.new_solid", "mask.new", "part.delete"], |_| {}),
     ("a comp in a comp", &["layer.new_solid", "layer.precompose"], |_| {}),
@@ -420,7 +415,7 @@ fn add_and_pick_the_lowest(app: &mut App) {
 }
 
 /// A picked paint layer with so many strokes.
-fn add_paint(app: &mut App, strokes: usize) {
+fn add_paint(app: &mut App, strokes: usize, playhead: i64) {
     let (comp, place) = (app.session.comp.unwrap(), app.place());
     let points = vec![[0.0, 0.0, 1.0], [50.0, 50.0, 1.0]];
     let stroke =
@@ -433,6 +428,7 @@ fn add_paint(app: &mut App, strokes: usize) {
     });
     app.pick([made.unwrap()]);
     set(app, "drawing", &Value::Drawing(Arc::new(drawing)));
+    app.go_to(Frame(playhead));
 }
 
 fn pick_all(app: &mut App) {
@@ -457,13 +453,16 @@ fn add_sounds(app: &mut App, count: i64) {
 
 /// A film, a still picture and a sound in the Media panel.
 fn add_files(app: &mut App) -> Vec<Thing> {
-    let kinds = [("sea.mov", MediaKind::Video), ("sea.png", MediaKind::Image), ("sea.wav", MediaKind::Audio)];
-    let file = |(path, kind): (&str, MediaKind)| {
+    add_these(app, &[("sea.mov", MediaKind::Video), ("sea.png", MediaKind::Image), ("sea.wav", MediaKind::Audio)])
+}
+
+fn add_these(app: &mut App, files: &[(&str, MediaKind)]) -> Vec<Thing> {
+    let file = |&(path, kind): &(&str, MediaKind)| {
         let size = if kind == MediaKind::Audio { [0, 0] } else { [1920, 1080] };
         let facts = MediaFacts { kind, size, fps: None, seconds: 3.0, has_sound: kind != MediaKind::Image };
         NewMedia { path: path.into(), facts, about: FileAbout::default(), color_profile: None }
     };
-    let files = kinds.map(file).to_vec();
+    let files = files.iter().map(file).collect();
     let made = app.store.edit("add", app.place(), |e| Ok(e.add_files(files, None, 0))).unwrap();
     made.into_iter().map(Thing::Media).collect()
 }
@@ -505,7 +504,7 @@ type Seen = (Arc<Project>, app_commands::Session, [String; 4], app_commands::nod
 
 fn look(app: &App) -> Seen {
     let kept = [
-        format!("{} {}", app.requests.len() + app.file_requests.len(), app.scenes.asked()),
+        format!("{} {}", app.requests.len() + app.file_requests.len() + app.notices.len(), app.scenes.asked()),
         format!("{:?}", app.copied_clips),
         format!("{:?}", app.searches),
         format!("{:?}", app.films.all().iter().map(|f| (&f.path, &f.progress)).collect::<Vec<_>>()),
@@ -532,6 +531,8 @@ fn white_does_something_and_grey_does_nothing() {
             let before = look(&app);
             let why = registry.why_not(&command.id, &app);
             let result = registry.run(&command.id, &mut app);
+            // Files are looked into on the side; without a window the answer is there at once.
+            app.look_after_files();
             let changed = !same(&before, &look(&app));
             match (why, &result) {
                 (None, Ok(())) if changed => _ = ran.insert(command.id.clone()),
@@ -609,7 +610,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             add_and_pick_the_lowest(a);
             a.session.parts = a.selected().iter().map(|l| l.items.of(Family::Shape)[1].id).collect();
         }),
-        (&["comp.new"], |a| (0..4).for_each(|_| add_paint(a, 1)), &["time.next_frame"], nothing),
+        (&["comp.new"], |a| (0..4).for_each(|_| add_paint(a, 1, 0)), &["time.next_frame"], nothing),
     ];
     for command in registry.iter().filter(|c| c.acts_on == ActsOn::AllSelected) {
         let mut tried = false;
@@ -778,10 +779,7 @@ fn animating_goes_on_the_picked_animator_and_a_new_one_becomes_the_picked() {
 #[test]
 fn a_picked_drawing_is_the_one_that_is_copied() {
     let registry = Registry::default();
-    let mut app = scene(&registry, &["comp.new"], |a| {
-        add_paint(a, 2);
-        a.go_to(Frame(10));
-    });
+    let mut app = scene(&registry, &["comp.new"], |a| add_paint(a, 2, 10));
     registry.run("paint.new_drawing", &mut app).unwrap();
     app.go_to(Frame(20));
     let strokes = |app: &App| {

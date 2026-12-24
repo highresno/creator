@@ -1,7 +1,7 @@
 //! Gradients: a strip that shows it, and the stops under it. A press on the strip makes a new stop.
 
 use super::boxed::{Boxed, To};
-use super::{Field, TOP, color, follows, put, small_picture, touched_with};
+use super::{Field, TOP, color, drag_is_kept, follows, put, small_picture, touched_with};
 use crate::board::on_screen;
 use crate::grip::{Grip, grip};
 use crate::menu::{Pointed, Row};
@@ -168,12 +168,8 @@ fn work(
         }
         Grip::LetGo | Grip::Cancelled => {
             state.going = None;
-            if state.held.take().is_some() && desk.app.store.is_dragging() {
-                if grip == Grip::LetGo {
-                    return desk.app.store.end_drag();
-                }
+            if state.held.take().is_some() && !drag_is_kept(desk, grip)? {
                 state.picked = None;
-                return desk.app.store.cancel_drag();
             }
         }
     }

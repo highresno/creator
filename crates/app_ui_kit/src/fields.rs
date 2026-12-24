@@ -15,12 +15,13 @@ mod unfolded;
 mod value_menu;
 
 use crate::buttons::switch;
+use crate::grip::Grip;
 use crate::menu::Menu;
 use crate::paint::frame;
 use crate::{Desk, keys, menu, picker, tokens};
 use app_commands::Part;
 use app_project::schema::{Control, ParamSpec, Unit};
-use app_project::{Address, Value};
+use app_project::{Address, EditError, Value};
 use choice::choice;
 pub use choice::choice_name;
 pub use color::{pick, pick_ink};
@@ -244,6 +245,18 @@ fn open_list(ui: &Ui, desk: &mut Desk, at: &Address, list: Id, rect: Rect) {
         desk.say("reason.follows_another");
     } else {
         menu::open_below(ui, list, rect);
+    }
+}
+
+/// He lets go of something in a field: one step. `false` = he took it back.
+fn drag_is_kept(desk: &mut Desk, grip: Grip) -> Result<bool, EditError> {
+    if !desk.app.store.is_dragging() {
+        return Ok(true);
+    }
+    if grip == Grip::LetGo {
+        desk.app.store.end_drag().map(|()| true)
+    } else {
+        desk.app.store.cancel_drag().map(|()| false)
     }
 }
 

@@ -47,7 +47,7 @@ impl Window {
             FileRequest::NewProject => self.new_project(),
             FileRequest::ShowInFolder(media) => {
                 if let Some(media) = self.desk.app.store.project().media_item(media) {
-                    show_in_folder(Path::new(&media.path));
+                    app_media::files_of(Path::new(&media.path)).first().iter().for_each(|file| show_in_folder(file));
                 }
             }
             FileRequest::ChooseExportPlace => {

@@ -129,6 +129,9 @@ fn items(m: &mut Menu<'_>, desk: &mut Desk, all: &[Entry]) {
         let done = desk.app.number_names(&desk.app.as_shown(things.clone()));
         desk.check(done);
     }
+    if desk.why_not("media.make_sequence").is_none() {
+        command(m, desk, "media.make_sequence");
+    }
     command(m, desk, "media.show_in_bin");
     m.submenu(&Row { words: text("media.move_to_bin"), icon: Some("bin"), ..Row::default() }, |m| {
         let project = desk.app.store.project().clone();

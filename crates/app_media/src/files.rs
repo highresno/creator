@@ -5,6 +5,7 @@ use crate::copies::{CopyState, LightCopies};
 use crate::details::{Details, look_into};
 use crate::error::MediaError;
 use crate::pool::MediaPool;
+use crate::sequence::files_of;
 use crate::small::SmallPictures;
 use crate::watch::Watch;
 use std::collections::BTreeMap;
@@ -205,7 +206,7 @@ fn find(paths: &[PathBuf]) -> Vec<Found> {
 }
 
 fn look(path: &Path) -> Found {
-    let bytes = path.metadata().map_or(0, |m| m.len());
+    let bytes = files_of(path).iter().filter_map(|p| p.metadata().ok()).map(|m| m.len()).sum();
     Found { path: path.to_owned(), bytes, details: look_into(path) }
 }
 

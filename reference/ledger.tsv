@@ -172,6 +172,7 @@ command.media.details	6	not_verified	video_app/tests/window/media.rs::the_column
 command.media.favorite	6	not_verified	app_commands/tests/media.rs::labels_favourites_and_profiles_go_on_all_that_is_picked_in_one_step
 command.media.grid	6	not_verified	video_app/tests/window/media.rs::the_wheel_with_ctrl_makes_them_smaller_and_then_a_list
 command.media.list	6	not_verified	video_app/tests/window/media.rs::the_wheel_with_ctrl_makes_them_smaller_and_then_a_list
+command.media.make_sequence	6	not_verified	app_commands/tests/media.rs::numbered_pictures_become_one_film_in_their_place
 command.media.new_bin	6	not_verified	app_commands/tests/media.rs::a_new_bin_is_named_at_once
 command.media.new_comp	6	not_verified	app_commands/tests/media.rs::a_comp_from_media_is_shaped_by_the_first_picture
 command.media.relink	6	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -535,7 +536,7 @@ rule.media_drop_files	6	not_verified	video_app/tests/window/files.rs::files_let_
 rule.project_kept_when_another_opens	6	not_verified	video_app/src/work_file.rs::a_project_without_a_file_is_not_lost_when_another_is_opened
 rule.media_waveform	6	not_verified	video_app/tests/window/media.rs::a_sound_shows_its_waveform
 rule.media_comp_picture	6	not_verified	video_app/tests/window/media.rs::a_comp_shows_what_is_in_it
-rule.media_image_sequence	6	open	numbered pictures come in as single stills; the prototype only had a sign for it
+rule.media_image_sequence	6	not_verified	app_media/tests/film/sequences.rs::every_picture_is_the_right_frame_in_any_order_and_at_any_rate
 rule.color_picker	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_picked_and_all_of_it_is_one_step
 rule.color_from_picture	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_taken_from_the_picture
 rule.color_swatches	4	not_verified	video_app/tests/window/properties.rs::a_colour_can_be_written_and_kept

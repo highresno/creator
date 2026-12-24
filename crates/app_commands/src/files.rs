@@ -1,9 +1,11 @@
 //! Files on the way into the project, and what has happened to those that are in it.
 
 use crate::{App, Notice};
-use app_media::{Details, Files, Found};
-use app_project::{BinId, FileAbout, ItemId, MediaId, NewMedia, SoundAbout, Thing};
-use std::path::PathBuf;
+use app_media::{Details, Files, Found, is_in_sequence, is_sequence};
+use app_project::{BinId, Edit, EditError, FileAbout, ItemId, MediaId, MediaItem, NewMedia, SoundAbout, Thing};
+use app_time::Frame;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -14,6 +16,8 @@ pub enum FilesFor {
     Import(Option<BinId>),
     /// Takes the place of this one. `same` = it is the same film, found somewhere else.
     Change { media: MediaId, same: bool },
+    /// The film that numbered pictures make together. Those that no layer shows go: the film stands for them.
+    Sequence,
     /// Read again: it may be longer or larger than it was.
     Again(MediaId),
 }
@@ -69,7 +73,7 @@ impl App {
         for file in files {
             let path = file.path.display().to_string();
             match &file.details {
-                Ok(details) => good.push(new_media(path, file.bytes, details)),
+                Ok(details) => good.push(self.new_media(ask, &file, details)),
                 Err(why) => {
                     log::warn!("{path} was not taken in: {why}");
                     let name = path.rsplit(['/', '\\']).next().unwrap_or(&path);
@@ -85,6 +89,10 @@ impl App {
             FilesFor::Import(bin) => {
                 let bin = bin.filter(|b| self.store.project().bin(*b).is_some());
                 let made = self.store.edit("step.import_media", place, |e| Ok(e.add_files(good, bin, now())));
+                made.map(|made| self.session.media.pick(made.into_iter().map(Thing::Media)))
+            }
+            FilesFor::Sequence => {
+                let made = self.store.edit("media.make_sequence", place, |e| in_place_of_pictures(e, good));
                 made.map(|made| self.session.media.pick(made.into_iter().map(Thing::Media)))
             }
             FilesFor::Change { media, same } => {
@@ -107,6 +115,42 @@ impl App {
             log::error!("files could not go into the project: {why}");
         }
     }
+}
+
+impl App {
+    fn new_media(&self, ask: FilesFor, file: &Found, details: &Details) -> NewMedia {
+        let project = self.store.project();
+        let known = match ask {
+            FilesFor::Change { media, .. } | FilesFor::Again(media) => project.media_item(media),
+            _ => None,
+        };
+        // Numbered pictures do not say how fast they go: as before, else one for each frame of the open comp.
+        let rate = known.and_then(|m| m.facts.fps).or(self.comp().map(|c| c.fps));
+        let details = match rate.filter(|_| is_sequence(&file.path)) {
+            Some(rate) => &details.clone().at_rate(rate),
+            None => details,
+        };
+        new_media(file.path.display().to_string(), file.bytes, details)
+    }
+}
+
+fn in_place_of_pictures(edit: &mut Edit<'_>, films: Vec<NewMedia>) -> Result<Vec<MediaId>, EditError> {
+    let project = edit.project();
+    let shown: BTreeSet<MediaId> = project.comps().flat_map(|c| c.layers()).filter_map(|l| l.kind.media()).collect();
+    let mut plan = Vec::new();
+    for film in films {
+        let is_one = |m: &&Arc<MediaItem>| is_in_sequence(Path::new(&m.path), Path::new(&film.path));
+        let pictures: Vec<_> = project.media().filter(is_one).collect();
+        let bin = pictures.first().and_then(|m| m.filing.bin);
+        let gone: Vec<Thing> = pictures.iter().filter(|m| !shown.contains(&m.id)).map(|m| Thing::Media(m.id)).collect();
+        plan.push((film, bin, gone));
+    }
+    let mut made = Vec::new();
+    for (film, bin, gone) in plan {
+        made.extend(edit.add_files(vec![film], bin, now()));
+        edit.remove(&gone, Frame(0))?;
+    }
+    Ok(made)
 }
 
 fn new_media(path: String, bytes: u64, details: &Details) -> NewMedia {
