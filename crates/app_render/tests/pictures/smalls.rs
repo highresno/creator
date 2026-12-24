@@ -3,10 +3,12 @@
 use crate::scene::{RED, Scene};
 use app_project::content::BrushStroke;
 use app_project::{LayerId, LayerKind, Thing, Value};
-use app_render::SmallPicture;
+use app_render::{Small, SmallPicture};
+use app_time::Frame;
 
 fn small(scene: &mut Scene, layer: LayerId) -> Option<SmallPicture> {
-    scene.renderer.small(scene.store.project(), layer, 64, &scene.sources).unwrap()
+    let of = Small { layer, whole_on: None };
+    scene.renderer.small(scene.store.project(), of, 64, &scene.sources).unwrap()
 }
 
 fn at(picture: &SmallPicture, x: usize, y: usize) -> [u8; 4] {
@@ -51,4 +53,13 @@ fn a_comp_and_paint_fill_the_square_from_the_middle() {
     let picture = small(&mut scene, layer).unwrap();
     assert_eq!((at(&picture, 32, 32), at(&picture, 2, 2)), ([0, 0, 255, 255], [255, 0, 0, 255]));
     assert!(!picture.is_see_through);
+}
+
+#[test]
+fn all_of_a_layer_is_in_the_square_when_its_colours_are_counted() {
+    let mut scene = Scene::new();
+    let layer = scene.solid(RED);
+    let of = Small { layer, whole_on: Some(Frame(0)) };
+    let picture = scene.renderer.small(scene.store.project(), of, 64, &scene.sources).unwrap().unwrap();
+    assert_eq!([at(&picture, 32, 32), at(&picture, 32, 1)], [[255, 0, 0, 255], [0; 4]]);
 }

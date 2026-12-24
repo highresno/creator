@@ -86,6 +86,8 @@ const RAMP_BETWEEN: ParamSpec = ParamSpec::choice("ramp_between", &["linear", "s
 const KEY_BALANCE: ParamSpec = part("key_balance", 0.5);
 /// What a blur does where the layer ends. On an adjustment layer: where the comp ends.
 const CLIP: ParamSpec = ParamSpec::switch("clip", true);
+/// Not cut there, the blur runs on until there is nothing left of it.
+const EDGES: ParamSpec = edges("extend").counts_when(Shown::Used("clip"));
 /// No tint.
 const GREY: [f64; 4] = [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0, 1.0];
 const WHITE: [f64; 4] = [1.0; 4];
@@ -109,7 +111,7 @@ pub static EFFECTS: &[ItemSpec] = &[
         params: &[
             pixels("radius", 10.0).range(0.0, 2000.0),
             ParamSpec::choice("dimensions", &["both", "horizontal", "vertical"], "both"),
-            edges("extend"),
+            EDGES,
             CLIP,
             ParamSpec::switch("blur_alpha", true),
             ParamSpec::switch("linear_light", true),
@@ -118,7 +120,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     ItemSpec {
         key: "directional_blur",
         category: "blur",
-        params: &[pixels("length", 50.0).range(0.0, 2000.0), degrees("angle"), edges("extend"), CLIP],
+        params: &[pixels("length", 50.0).range(0.0, 2000.0), degrees("angle"), EDGES, CLIP],
     },
     ItemSpec {
         key: "radial_blur",
@@ -127,7 +129,7 @@ pub static EFFECTS: &[ItemSpec] = &[
             ParamSpec::choice("radial_type", &["zoom", "spin"], "zoom"),
             percent("strength", 20.0, 0.0, 100.0),
             CENTER,
-            edges("extend"),
+            EDGES,
             CLIP,
         ],
     },
@@ -139,7 +141,7 @@ pub static EFFECTS: &[ItemSpec] = &[
             count("blades", 0.0, 0.05).range(0.0, 12.0),
             ROTATION,
             ParamSpec::number("highlights", 0.0).range(0.0, 20.0).feel(0.05, 1.0, 1),
-            edges("extend"),
+            EDGES,
             CLIP,
         ],
     },

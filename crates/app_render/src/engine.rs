@@ -2,8 +2,8 @@
 //! something newer was asked for is dropped.
 
 use crate::pool::Texture;
-use crate::{Gpu, RenderError, Renderer, Shot, SmallPicture, Sources};
-use app_project::{LayerId, Project};
+use crate::{Gpu, RenderError, Renderer, Shot, Small, SmallPicture, Sources};
+use app_project::Project;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -30,13 +30,13 @@ pub struct Finished {
 pub struct SmallJob {
     pub project: Arc<Project>,
     pub sources: Sources,
-    pub layers: Vec<LayerId>,
+    pub wanted: Vec<Small>,
     pub side: u32,
 }
 
 #[derive(Clone)]
 pub struct FinishedSmall {
-    pub layer: LayerId,
+    pub of: Small,
     /// `None` = there is nothing to show.
     pub picture: Result<Option<SmallPicture>, RenderError>,
     /// Its file was not here yet.
@@ -45,7 +45,7 @@ pub struct FinishedSmall {
 
 enum Work {
     Shown(Job),
-    Small(SmallJob, LayerId),
+    Small(SmallJob, Small),
 }
 
 #[derive(Default)]
@@ -83,10 +83,10 @@ impl Engine {
             while let Some(work) = next_work(&at_work) {
                 let job = match work {
                     Work::Shown(job) => job,
-                    Work::Small(job, layer) => {
-                        let picture = renderer.small(&job.project, layer, job.side, &job.sources);
+                    Work::Small(job, of) => {
+                        let picture = renderer.small(&job.project, of, job.side, &job.sources);
                         let is_waiting = renderer.is_waiting();
-                        at_work.desk().finished_small.push(FinishedSmall { layer, picture, is_waiting });
+                        at_work.desk().finished_small.push(FinishedSmall { of, picture, is_waiting });
                         ready();
                         continue;
                     }
@@ -144,9 +144,9 @@ fn next_work(shared: &Shared) -> Option<Work> {
         if let Some(job) = desk.job.take() {
             return Some(Work::Shown(job));
         }
-        let next = desk.small.as_mut().and_then(|job| job.layers.pop());
-        if let (Some(layer), Some(job)) = (next, &desk.small) {
-            return Some(Work::Small(job.clone(), layer));
+        let next = desk.small.as_mut().and_then(|job| job.wanted.pop());
+        if let (Some(of), Some(job)) = (next, &desk.small) {
+            return Some(Work::Small(job.clone(), of));
         }
         desk.small = None;
         desk = shared.bell.wait(desk).unwrap_or_else(PoisonError::into_inner);

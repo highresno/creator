@@ -127,9 +127,14 @@ fn value_row(
     let label = inside.with_max_x(field.left() - tokens::SPACE_2);
     let id = ui.scope_id().with(("value", at));
     let field_of = Field { at, spec, id, small: false };
+    let was = ui.opacity();
+    if !desk.app.store.project().counts(at.owner, spec) {
+        ui.multiply_opacity(tokens::DISABLED);
+    }
     named(ui, desk, &field_of, label);
     control(ui, desk, &field_of, field, columns);
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT_MUTED);
+    ui.set_opacity(was);
 }
 
 /// A row of its own that is not a value of the project: its name to the left, on a lighter ground. Gives the room for

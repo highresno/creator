@@ -133,6 +133,8 @@ pub struct ParamSpec {
     pub apart: bool,
     /// When it means something. A value that is not shown is kept, so nothing is lost by switching back.
     pub shown: Shown,
+    /// When it does something. If not its row is there, but grey.
+    pub counts: Shown,
     /// May differ between letters of the same text (`StyledText::runs`).
     pub per_letter: bool,
     /// In a graph a picture on this value counts pixel by pixel. If not, the average of the picture counts for all of it:
@@ -162,6 +164,7 @@ impl ParamSpec {
             hidden: false,
             apart: false,
             shown: Shown::Always,
+            counts: Shown::Always,
             per_letter: false,
             per_pixel: false,
         }
@@ -234,6 +237,12 @@ impl ParamSpec {
     /// Only has a row when this is so.
     pub const fn when(mut self, shown: Shown) -> Self {
         self.shown = shown;
+        self
+    }
+
+    /// Its row is grey when this is not so.
+    pub const fn counts_when(mut self, counts: Shown) -> Self {
+        self.counts = counts;
         self
     }
 

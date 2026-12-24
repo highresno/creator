@@ -35,7 +35,7 @@ pub use picture::Picture;
 pub use pool::Texture;
 pub use read::Pixels;
 pub use renderer::{Renderer, Shot};
-pub use small::SmallPicture;
+pub use small::{Small, SmallPicture};
 pub use sources::{Files, MediaPictures, NoMedia, Sources};
 
 /// How much stack a thread that makes pictures needs: a graph is followed from its end to its start, one step into the

@@ -451,6 +451,14 @@ impl Project {
         self.specs(owner).into_iter().filter(|s| !s.hidden && s.shown.holds(params) && film(s)).collect()
     }
 
+    /// Does it do anything as its neighbours are now? Its row is grey if not.
+    pub fn counts(&self, owner: Thing, spec: &ParamSpec) -> bool {
+        // An adjustment layer ends where the comp ends, so there it always matters what a blur does at the edge.
+        let holder = if let Thing::Item(id) = owner { self.holder(id) } else { None };
+        let kind = if let Some(Thing::Layer(id)) = holder { self.layer(id).map(|l| &l.kind) } else { None };
+        kind == Some(&LayerKind::Adjustment) || self.params(owner).is_none_or(|p| spec.counts.holds(p))
+    }
+
     /// The value on a frame of the comp or graph it is in, without expressions. For showing and drawing ask an `Eval`,
     /// which has them.
     pub fn value(&self, address: &Address, frame: Frame) -> Option<Value> {

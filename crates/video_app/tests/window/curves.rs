@@ -121,3 +121,34 @@ fn a_stop_gets_its_colour_from_the_picker() {
     bench.press_right(1500.0, STRIP[1]);
     bench.picture("ramp_menu");
 }
+
+#[test]
+fn how_much_there_is_of_each_tone_stands_behind_the_curve() {
+    let mut bench = Bench::with(&["text.new"]);
+    let app = &mut bench.window().desk.app;
+    let layer = app.session.active.unwrap();
+    let words = app_project::content::StyledText { text: "Tones".to_owned(), runs: Vec::new() };
+    app.set_value(&Address::layer(layer, "text"), |_| Value::StyledText(words.clone().into())).unwrap();
+    app.set_value(&Address::layer(layer, "text_color"), |_| Value::Color([0.2, 0.4, 0.8, 1.0])).unwrap();
+    bench.window().desk.run("effect.curves");
+    for _ in 0..40 {
+        bench.settle();
+        if bench.window().desk.thumbs.tones(layer).is_some() {
+            break;
+        }
+    }
+    bench.picture("curve_tones");
+    let desk = &bench.window().desk;
+    let most = |of: usize| {
+        let tones = &desk.thumbs.tones(layer).unwrap().0[of];
+        tones.iter().position(|n| *n == 1.0).unwrap()
+    };
+    assert_eq!([most(1), most(2), most(3)], [51, 102, 204]);
+}
+
+#[test]
+fn a_value_that_does_nothing_is_grey() {
+    let mut bench = Bench::with(&["layer.new_solid", "effect.gaussian_blur"]);
+    bench.press(1560.0, 276.0);
+    bench.picture("grey_value");
+}

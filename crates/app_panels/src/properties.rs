@@ -10,6 +10,7 @@ use app_project::{Family, ItemId, Layer, LayerKind, Thing};
 use app_ui_kit::paint::text_in;
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Desk, Rect, Ui, UiBuilder, panel, pos2, rows, scroll, vec2};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub struct Properties {
@@ -17,11 +18,13 @@ pub struct Properties {
     list_width: f32,
     /// Of the layer's own values, which are shown beside or instead of picked parts.
     shown: Vec<Section>,
+    /// The picked parts when this was last drawn. Others = something else has picked: the timeline, a new effect.
+    known: BTreeSet<ItemId>,
 }
 
 impl Default for Properties {
     fn default() -> Self {
-        Self { list_open: true, list_width: LIST, shown: Vec::new() }
+        Self { list_open: true, list_width: LIST, shown: Vec::new(), known: BTreeSet::new() }
     }
 }
 
@@ -96,6 +99,7 @@ impl Properties {
             self.list_width = (self.list_width + by).clamp(LIST_LEAST, widest);
             left = list.right() + tokens::HAIRLINE;
         }
+        self.known.clone_from(&desk.app.session.parts);
         self.values(ui, desk, layer, rest.with_min_x(left), &shown);
     }
 
@@ -107,6 +111,9 @@ impl Properties {
     /// Everything that has a block of values now, in the order of the list. Never nothing.
     fn shown(&mut self, desk: &Desk, layer: &Layer) -> Vec<Shown> {
         let sections = Section::of(&layer.kind);
+        if self.known != desk.app.session.parts && !desk.app.session.parts.is_empty() {
+            self.shown.clear();
+        }
         self.shown.retain(|s| sections.contains(s));
         let picked = |f: Family| {
             let all = layer.items.of(f).iter().map(|i| i.id).filter(|id| desk.app.session.parts.contains(id));

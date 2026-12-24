@@ -10,13 +10,15 @@ use crate::paint::{frame, hairline, standing_line, text, width};
 use crate::tokens::{self, Type};
 use app_project::content::{CurveLine, Curves};
 use app_project::{Address, Value};
-use egui::{Align2, Color32, CursorIcon, Id, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
+use egui::{Align2, Color32, CursorIcon, Id, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
 use std::sync::Arc;
 
 /// So far outside the square a point is let go for good.
 const OUTSIDE: f64 = 0.12;
 /// Between the square and the line, so a point in a corner is whole.
 const EDGE: f32 = 7.0;
+/// The tone there is most of reaches so far up.
+const TONES: f32 = 0.9;
 const NAMES: [&str; 4] = ["curve.all", "curve.red", "curve.green", "curve.blue"];
 
 #[derive(Clone, Default)]
@@ -77,7 +79,10 @@ pub(super) fn curves(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect
         _ => Arc::clone(now),
     };
     state.count = shown.points(state.channel).len();
-    graph.draw(ui.painter(), square, &shown, &state, one);
+    // In a graph it is the layer he works on.
+    let layer = desk.app.eval().layer_of(field.at.owner).or(desk.app.session.active).filter(|_| !one);
+    let tones = layer.and_then(|layer| desk.thumbs.tones(layer)?.0.get(state.channel));
+    graph.draw(ui.painter(), square, &shown, &state, (one, tones));
     let row = square.bottom() + tokens::SPACE_2 + tokens::CONTROL_SMALL / 2.0;
     numbers(ui, desk, field, pos2(inside.right(), row), (&state, &shown, one));
     ui.ctx().data_mut(|d| d.insert_temp(slot, state));
@@ -234,9 +239,19 @@ impl Graph {
         points.iter().position(|p| self.on_screen(*p).distance(at) <= tokens::POINT_REACH)
     }
 
-    fn draw(&self, painter: &Painter, square: Rect, now: &Curves, state: &State, one: bool) {
+    fn draw(
+        &self,
+        painter: &Painter,
+        square: Rect,
+        now: &Curves,
+        state: &State,
+        (one, tones): (bool, Option<&Vec<f32>>),
+    ) {
         painter.rect_filled(square, tokens::RADIUS, tokens::SURFACE);
         let line = self.line;
+        if let Some(tones) = tones {
+            painter.add(standing(tones, line));
+        }
         for quarter in 0..=4u8 {
             let along = f32::from(quarter) / 4.0;
             let x = (line.left() + line.width() * along).round();
@@ -272,6 +287,23 @@ fn tile(painter: &Painter, at: Pos2, fill: Color32, edge: Color32) {
     let rect = Rect::from_center_size(pos2(at.x.round(), at.y.round()), egui::Vec2::splat(tokens::POINT));
     painter.rect_filled(rect, tokens::SQUARE, fill);
     frame(painter, rect, tokens::SQUARE, edge);
+}
+
+/// How much there is of each tone, as a ground that rises behind the line.
+fn standing(tones: &[f32], rect: Rect) -> Shape {
+    let mut mesh = Mesh::default();
+    let step = rect.width() / (tones.len().max(2) - 1) as f32;
+    for (i, much) in (0_u32..).zip(tones) {
+        let x = rect.left() + step * i as f32;
+        mesh.colored_vertex(pos2(x, rect.bottom() - rect.height() * TONES * much), tokens::SURFACE_OVERLAY);
+        mesh.colored_vertex(pos2(x, rect.bottom()), tokens::SURFACE_OVERLAY);
+        if i > 0 {
+            let at = 2 * i;
+            mesh.add_triangle(at - 2, at - 1, at);
+            mesh.add_triangle(at - 1, at, at + 1);
+        }
+    }
+    mesh.into()
 }
 
 /// The line from side to side, with a corner on every pixel.

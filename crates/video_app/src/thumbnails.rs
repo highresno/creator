@@ -2,9 +2,10 @@
 
 use app_commands::App;
 use app_project::{Layer, LayerId, LayerKind};
-use app_render::{Engine, FinishedSmall, SmallJob, Sources};
+use app_render::{Engine, FinishedSmall, Small, SmallJob, Sources};
 use app_text::Fonts;
-use app_ui_kit::{Context, Desk, Thumb};
+use app_time::Frame;
+use app_ui_kit::{Context, Desk, Thumb, Tones};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -16,7 +17,8 @@ const REST: Duration = Duration::from_millis(250);
 
 #[derive(Default)]
 pub struct Thumbnails {
-    known: BTreeMap<LayerId, Known>,
+    /// Of each layer: the one for lists, and the one its colours are counted in.
+    known: BTreeMap<(LayerId, bool), Known>,
     /// How many the engine still has to make.
     under_way: usize,
     asked: Option<Instant>,
@@ -24,6 +26,7 @@ pub struct Thumbnails {
 
 /// What a small picture was made from.
 struct Known {
+    of: Small,
     layer: Arc<Layer>,
     /// Of the project, for a comp: anything inside it may have changed.
     revision: Option<u64>,
@@ -37,9 +40,10 @@ struct Known {
 }
 
 impl Known {
-    fn new(app: &App, layer: &Arc<Layer>, arrived: u64) -> Self {
+    fn new(app: &App, layer: &Arc<Layer>, whole_on: Option<Frame>, arrived: u64) -> Self {
         let is_comp = matches!(layer.kind, LayerKind::Comp { .. });
         Self {
+            of: Small { layer: layer.id, whole_on },
             layer: layer.clone(),
             revision: is_comp.then(|| app.store.revision()),
             round: if layer.kind.media().is_some() { app.files.round() } else { 0 },
@@ -51,7 +55,7 @@ impl Known {
 
     fn is_same(&self, now: &Self) -> bool {
         Arc::ptr_eq(&self.layer, &now.layer)
-            && (self.revision, self.round) == (now.revision, now.round)
+            && (self.of, self.revision, self.round) == (now.of, now.revision, now.round)
             && Arc::ptr_eq(&self.fonts, &now.fonts)
             && !(self.is_waiting && self.arrived != now.arrived)
     }
@@ -66,33 +70,37 @@ impl Thumbnails {
         }
         let project = Arc::clone(desk.app.store.project());
         desk.thumbs.keep(|id| project.layer(id).is_some());
-        self.known.retain(|id, _| project.layer(*id).is_some());
+        self.known.retain(|(id, _), _| project.layer(*id).is_some());
         let mut now = BTreeMap::new();
-        for id in desk.thumbs.take_wanted() {
+        let [pictures, tones] = desk.thumbs.take_wanted();
+        let frame = desk.app.session.frame;
+        let whole = tones.into_iter().map(|id| (id, Some(frame)));
+        for (id, whole_on) in pictures.into_iter().map(|id| (id, None)).chain(whole) {
             let Some(layer) = project.layer(id) else { continue };
-            let new = Known::new(&desk.app, layer, arrived);
-            if !self.known.get(&id).is_some_and(|k| k.is_same(&new)) {
-                now.insert(id, new);
+            let new = Known::new(&desk.app, layer, whole_on, arrived);
+            let key = (id, whole_on.is_some());
+            if !self.known.get(&key).is_some_and(|k| k.is_same(&new)) {
+                now.insert(key, new);
             }
         }
         if now.is_empty() || self.under_way > 0 {
             return; // the engine wakes the window when they are made
         }
         // Those that have none are made at once.
-        let is_first = now.keys().any(|id| !self.known.contains_key(id));
+        let is_first = now.keys().any(|key| !self.known.contains_key(key));
         let rested = self.asked.map_or(REST, |at| at.elapsed());
         if !is_first && rested < REST {
             return ctx.request_repaint_after(REST - rested);
         }
-        let layers: Vec<_> = now.keys().copied().collect();
-        (self.under_way, self.asked) = (layers.len(), Some(Instant::now()));
+        let wanted: Vec<_> = now.values().map(|k| k.of).collect();
+        (self.under_way, self.asked) = (wanted.len(), Some(Instant::now()));
         self.known.extend(now);
-        engine.ask_small(SmallJob { project, sources: sources.clone(), layers, side: SIDE });
+        engine.ask_small(SmallJob { project, sources: sources.clone(), wanted, side: SIDE });
     }
 
     fn take(&mut self, ctx: &Context, desk: &mut Desk, made: FinishedSmall) {
-        let FinishedSmall { layer, picture, is_waiting } = made;
-        if let Some(known) = self.known.get_mut(&layer) {
+        let FinishedSmall { of, picture, is_waiting } = made;
+        if let Some(known) = self.known.get_mut(&(of.layer, of.whole_on.is_some())) {
             known.is_waiting = is_waiting;
         }
         let picture = picture.unwrap_or_else(|why| {
@@ -100,9 +108,13 @@ impl Thumbnails {
             None
         });
         // Until the new one is here the old one stands.
-        if picture.is_some() || !is_waiting {
+        if of.whole_on.is_some() {
+            if picture.is_some() || !is_waiting {
+                desk.thumbs.put_tones(of.layer, picture.map(|p| Tones::count(&p.rgba)));
+            }
+        } else if picture.is_some() || !is_waiting {
             let thumb = picture.map(|p| Thumb::new(ctx, p.side, &p.rgba, p.is_see_through));
-            desk.thumbs.put(layer, thumb);
+            desk.thumbs.put(of.layer, thumb);
         }
         ctx.request_repaint();
     }

@@ -99,7 +99,7 @@ mod tests {
         for group in groups {
             let mut seen = std::collections::BTreeSet::new();
             for spec in &group {
-                for (key, wanted) in spec.shown.asks() {
+                for (key, wanted) in spec.shown.asks().into_iter().chain(spec.counts.asks()) {
                     let asked = group.iter().find(|s| s.key == key);
                     let asked = asked.unwrap_or_else(|| panic!("{} is shown by {key}, which is not there", spec.key));
                     assert!(wanted.iter().all(|w| asked.choices.has(w)), "{} waits for a choice {key} lacks", spec.key);

@@ -8,6 +8,41 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Thumbs {
     wanted: RefCell<BTreeSet<LayerId>>,
     made: BTreeMap<LayerId, Thumb>,
+    wanted_tones: RefCell<BTreeSet<LayerId>>,
+    tones: BTreeMap<LayerId, Tones>,
+}
+
+/// How much there is of each tone in a layer before its effects, from black to white, the most of one is 1: of how
+/// light it is, of red, green and blue.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tones(pub [Vec<f32>; 4]);
+
+/// So little alpha is nothing to count.
+const NEARLY_NOTHING: u8 = 8;
+/// How light the colours are to the eye.
+const LIGHTNESS: [f32; 3] = [0.2126, 0.7152, 0.0722];
+
+impl Tones {
+    /// `rgba` = 8 bits each, multiplied with alpha.
+    pub fn count(rgba: &[u8]) -> Self {
+        let mut all: [Vec<f32>; 4] = std::array::from_fn(|_| vec![0.0; 256]);
+        for pixel in rgba.as_chunks::<4>().0.iter().filter(|p| p[3] >= NEARLY_NOTHING) {
+            let alpha = f32::from(pixel[3]);
+            let [r, g, b] = [pixel[0], pixel[1], pixel[2]].map(|c| (f32::from(c) * 255.0 / alpha).min(255.0));
+            let light = r * LIGHTNESS[0] + g * LIGHTNESS[1] + b * LIGHTNESS[2];
+            for (tones, at) in all.iter_mut().zip([light, r, g, b]) {
+                if let Some(one) = tones.get_mut(at.round() as usize) {
+                    *one += 1.0;
+                }
+            }
+        }
+        for tones in &mut all {
+            let most = tones.iter().copied().fold(1.0, f32::max);
+            // The root, so what there is little of is seen too.
+            tones.iter_mut().for_each(|n| *n = (*n / most).sqrt());
+        }
+        Self(all)
+    }
 }
 
 pub struct Thumb {
@@ -30,9 +65,20 @@ impl Thumbs {
         self.made.get(&layer)
     }
 
-    /// The layers that were drawn since last time.
-    pub fn take_wanted(&self) -> BTreeSet<LayerId> {
-        self.wanted.take()
+    /// The colours in the layer on the frame he is on. The same as for `get`.
+    pub fn tones(&self, layer: LayerId) -> Option<&Tones> {
+        self.wanted_tones.borrow_mut().insert(layer);
+        self.tones.get(&layer)
+    }
+
+    /// The layers that were drawn since last time: those whose picture, and those whose tones.
+    pub fn take_wanted(&self) -> [BTreeSet<LayerId>; 2] {
+        [self.wanted.take(), self.wanted_tones.take()]
+    }
+
+    pub fn put_tones(&mut self, layer: LayerId, tones: Option<Tones>) {
+        self.tones.remove(&layer);
+        self.tones.extend(tones.map(|t| (layer, t)));
     }
 
     pub fn put(&mut self, layer: LayerId, thumb: Option<Thumb>) {
@@ -49,5 +95,19 @@ impl Thumbs {
     /// Only those that are still in the project.
     pub fn keep(&mut self, is_there: impl Fn(LayerId) -> bool) {
         self.made.retain(|layer, _| is_there(*layer));
+        self.tones.retain(|layer, _| is_there(*layer));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tones_are_counted_without_alpha_and_nothing_is_not_counted() {
+        let half_red = [128, 0, 0, 128];
+        let Tones([light, red, green, _]) = Tones::count(&[half_red, half_red, [0, 0, 0, 255], [0; 4]].concat());
+        assert_eq!((red[255], green[0]), (1.0, 1.0));
+        assert!((red[0] - 0.5_f32.sqrt()).abs() < 1e-6 && light[54] == 1.0, "{light:?}");
     }
 }
