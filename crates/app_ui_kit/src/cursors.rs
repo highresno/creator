@@ -59,6 +59,11 @@ fn sign(ctx: &Context, name: &str, degrees: f64) -> CustomCursorImage {
     })
 }
 
+/// The sign for typing.
+pub fn typing(ctx: &Context) {
+    ctx.set_cursor_icon(CursorIcon::Text);
+}
+
 /// Last in each picture: our own drawing of the sign that was asked for, and the arrow when none was.
 pub fn finish(ctx: &Context) {
     let (asked, drawn_already) = ctx.output(|o| (o.cursor_icon, o.cursor_image.is_some()));

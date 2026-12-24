@@ -25,6 +25,7 @@ mod scenes;
 mod settings;
 mod space;
 mod timeline;
+mod typing;
 mod updates;
 mod viewer;
 

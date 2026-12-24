@@ -58,6 +58,8 @@ impl Dialog {
         let size = size.min(screen.size() - Vec2::splat(2.0 * tokens::SPACE_4));
         let rect = Rect::from_min_size(place(self.at, size, screen), size);
         let (mut closes, typing) = (false, ctx.text_edit_focused());
+        let now = ctx.cumulative_pass_nr();
+        ctx.data_mut(|d| d.insert_temp(open_now(), now));
         let area = Area::new(Id::unique(("dialog", name))).order(Order::Middle).fixed_pos(rect.min).constrain(false);
         let drawn = area.show(ctx, |ui| {
             // What is under it does not see the pointer.
@@ -103,6 +105,15 @@ impl Dialog {
         let cross = panel::small_button(head, head.right() - tokens::SPACE_1 - tokens::CONTROL_SMALL);
         tip(Button::new("close").show(ui, id.with("close"), cross), app_labels::text("menu.close"), None).clicked()
     }
+}
+
+fn open_now() -> Id {
+    Id::unique("a_dialog_is_open")
+}
+
+/// Is one of them open, in this picture or the one before?
+pub(crate) fn any_open(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp::<u64>(open_now())).is_some_and(|at| at + 1 >= ctx.cumulative_pass_nr())
 }
 
 /// Something that hangs under the button it belongs to, no higher than what is in it. `corner` = its upper right corner.

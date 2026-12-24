@@ -2,7 +2,8 @@
 
 use crate::add_cmds::new_layer;
 use crate::needs::when;
-use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
+use crate::{ActsOn, App, Command, Need, Reason};
+use app_geom::Point;
 use app_project::content::Font;
 use app_project::schema::AXIS;
 use app_project::{Address, Edit, EditError, Eval, Family, ItemId, LayerId, LayerKind, Moment, Thing, Value};
@@ -38,8 +39,8 @@ pub fn commands() -> Vec<Command> {
         }),
         Command::new("text.new", Need::Always, ActsOn::NotLayers, new_text),
         Command::new("text.edit", Need::Check(active_text), ActsOn::One("he types in one text at a time"), |app| {
-            app.requests.push(ViewRequest::EditText);
-            Ok(())
+            let layer = app.session.active.ok_or(EditError::Missing("the text"))?;
+            app.begin_typing(layer, None, None)
         }),
         animate(("text.animate_ax_wght", "axis_wght"), |app| has_axis(app, "axis_wght")),
         animate(("text.animate_ax_wdth", "axis_wdth"), |app| has_axis(app, "axis_wdth")),
@@ -75,15 +76,33 @@ fn active_text(app: &App) -> Result<(), Reason> {
     when(app.session.active.is_some_and(|a| texts(app, "").contains(&a)), "no_text_layer")
 }
 
-/// In the middle of the comp, a tenth of its height, ready to type in.
 fn new_text(app: &mut App) -> Result<(), EditError> {
-    let fonts = app.fonts.clone();
+    make_text(app, NewText::Middle)
+}
+
+/// Where a new text stands.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum NewText {
+    /// In the middle of the comp.
+    Middle,
+    /// Begins here, with the middle of its height at this spot.
+    At(Point),
+    /// In a box with this corner at the top left.
+    Box { corner: Point, size: Point },
+}
+
+/// A new text a tenth as high as the comp, ready to type in.
+pub(crate) fn make_text(app: &mut App, new: NewText) -> Result<(), EditError> {
+    app.end_typing()?;
+    let (before, fonts) = (app.store.steps(), app.fonts.clone());
     // As the last one he made, unless its font is not on this computer.
     let font = app.shelf.text_font.clone().filter(|f| !fonts.is_missing(f)).map(Arc::new);
     let color = app.shelf.text_color;
-    new_layer(app, &LayerKind::Text, |e, layer| place_text(e, layer, &fonts, (font, color)))?;
-    app.requests.push(ViewRequest::EditText);
-    Ok(())
+    new_layer(app, &LayerKind::Text, |e, layer| place_text(e, layer, &fonts, (font, color), new))?;
+    match app.session.active {
+        Some(layer) => app.begin_typing(layer, None, Some(before)),
+        None => Ok(()),
+    }
 }
 
 fn place_text(
@@ -91,6 +110,7 @@ fn place_text(
     layer: LayerId,
     fonts: &Fonts,
     (font, color): (Option<Arc<Font>>, Option<[f64; 4]>),
+    new: NewText,
 ) -> Result<(), EditError> {
     let owner = Thing::Layer(layer);
     let comp = e.project().comp_of(owner).cloned().ok_or(EditError::Missing("the comp"))?;
@@ -104,12 +124,29 @@ fn place_text(
     }
     // Also when it is the same font again: its axes follow the size, as when he picks one.
     set("font", Value::Font(font))?;
-    set("align", Value::Choice("center".into()))?;
-    set("position", Value::Pair([width / 2.0, height / 2.0]))?;
+    let (align, position) = match new {
+        NewText::Middle => ("center", [width / 2.0, height / 2.0]),
+        NewText::At(at) => ("left", at),
+        NewText::Box { corner: [x, y], size: [wide, high] } => {
+            set("box", Value::Choice("auto".into()))?;
+            set("box_width", Value::Number(wide.round()))?;
+            set("box_height", Value::Number(high.round()))?;
+            ("left", [x + wide.round() / 2.0, y])
+        }
+    };
+    set("align", Value::Choice(align.into()))?;
     let values = text_values(&Eval::new(e.project()), fonts, layer, Moment::new(comp.id, frame));
     let tall = values.map_or(0.0, |v| layout(&v, fonts, false).size[1]);
-    // Text without a box is counted from the line it is aligned to, so its middle is at 0.
-    e.change_value(&Address::new(owner, "anchor"), frame, &Value::Pair([0.0, tall / 2.0]), false)
+    // Text without a box is counted from the line it is aligned to, a box from its corner.
+    let (anchor, position) = match new {
+        NewText::Middle | NewText::At(_) => ([0.0, tall / 2.0], position),
+        NewText::Box { size: [wide, _], .. } => {
+            ([wide.round() / 2.0, tall / 2.0], [position[0], position[1] + tall / 2.0])
+        }
+    };
+    let mut set = |param: &str, value: Value| e.change_value(&Address::new(owner, param), frame, &value, false);
+    set("position", Value::Pair(position))?;
+    set("anchor", Value::Pair(anchor))
 }
 
 /// On the picked animators of each text that do not change this yet, else on a new one, which is then the picked one.

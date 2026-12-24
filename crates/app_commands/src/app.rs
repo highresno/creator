@@ -15,6 +15,7 @@ use crate::routes::Routes;
 use crate::scenes::Scenes;
 use crate::shelf::Shelf;
 use crate::timeline::{CopiedClips, Timeline};
+use crate::typing::Typing;
 use crate::value_search::SavedSearch;
 use crate::{FreeView, Operation, ViewSettings};
 use app_path::PointAt;
@@ -74,6 +75,8 @@ pub struct Session {
     /// The letters he has marked while he types in a text. Values that can differ between letters are then theirs.
     /// Whoever lets him type sets it, and clears it when he is done.
     pub letters: Option<Letters>,
+    /// The text he types in. Ask [`App::typing`].
+    pub typing: Option<Typing>,
     /// The value he copied.
     pub copied: Option<Copied>,
 }
@@ -129,7 +132,6 @@ pub enum ViewRequest {
     FrameSelected(Panel),
     OpenSearch,
     /// Type in the active text layer, with all of it selected.
-    EditText,
     Layout(LayoutRequest),
     /// Type a new name where the old one stands.
     Rename(Thing),

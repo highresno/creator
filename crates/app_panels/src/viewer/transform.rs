@@ -29,6 +29,20 @@ pub enum Handle {
 }
 
 impl Handle {
+    /// Which edges of the box go along with it: -1 = left or top, 1 = right or bottom.
+    pub fn edges(self) -> [i8; 2] {
+        match self {
+            Self::Corner(0) => [-1, -1],
+            Self::Corner(1) => [1, -1],
+            Self::Corner(2) => [1, 1],
+            Self::Corner(_) => [-1, 1],
+            Self::Side(0) => [0, -1],
+            Self::Side(1) => [1, 0],
+            Self::Side(2) => [0, 1],
+            Self::Side(_) => [-1, 0],
+        }
+    }
+
     /// Where it is in the layer's own picture.
     pub fn place(self, [x0, y0, x1, y1]: [f64; 4]) -> Point {
         let (x, y) = (f64::midpoint(x0, x1), f64::midpoint(y0, y1));

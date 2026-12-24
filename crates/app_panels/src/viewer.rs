@@ -97,6 +97,10 @@ impl Viewer {
 
     /// After them. What goes on ends when the viewer is no longer there to go on with it.
     pub fn end(&mut self, desk: &mut Desk) {
+        if self.stage.is_none() && desk.app.typing().is_some() {
+            let done = desk.app.end_typing();
+            desk.check(done);
+        }
         if self.stage.is_none() && (self.action.take().is_some() | self.rulers.let_go()) {
             let done = desk.app.store.cancel_drag();
             desk.check(done);
@@ -172,6 +176,7 @@ impl Viewer {
                 guides::pixels(ui.painter(), &stage, sheet);
             }
         }
+        self.tools.type_keys(ui, desk);
         let sampled = self.action.is_none() && picker::sample(ui, desk, place);
         let hot = if sampled { None } else { self.use_pointer(ui, desk, &stage, &response) };
         if Tools::is_quiet(&desk.app) && response.contains_pointer() {
@@ -181,6 +186,7 @@ impl Viewer {
             if !is_free {
                 guides::draw(ui.painter(), &stage, &desk.app.session.view, comp.size);
             }
+            Tools::draw_under_handles(ui, &desk.app, &stage);
             self.marks(ui, &desk.app, &stage, &response, hot);
             self.tools.draw(ui, desk, &stage, &response);
             if !is_free {
@@ -275,9 +281,15 @@ impl Viewer {
             desk.app.session.pointed.layer = layer_under(&desk.app, stage, at);
         }
         let clean = desk.app.session.view.clean;
-        let held = desk.app.held_layers().filter(|h| !clean && !Tools::is_quiet(&desk.app) && is_seen(&desk.app, h));
+        let held = desk.app.held().filter(|h| !clean && desk.app.has_handles() && is_seen(&desk.app, h));
         let at = response.hover_pos().filter(|p| stage.open.contains(*p));
         let hot = held.as_ref().zip(at).and_then(|(h, at)| gizmo::under(stage, h, at, keys::evenly(ui.ctx())));
+        // With Direct selection a point under the pointer is nearer than the box around it.
+        let on_point = |at: Pos2| Tools::is_quiet(&desk.app) && Tools::is_on_point(ui, &desk.app, stage, at);
+        let hot = hot.filter(|_| !at.is_some_and(on_point));
+        let boxed = desk.app.text_box_to_pull();
+        // While he types only the edges of a box are there.
+        let hot = hot.filter(|h| desk.app.typing().is_none() || (boxed.is_some() && matches!(h, Kind::Scale(_))));
         let has_rulers = !clean && desk.app.free_view().is_none();
         if has_rulers && self.rulers.use_pointer(ui, desk, stage, response, hot.is_none()) {
             return None;
@@ -291,6 +303,10 @@ impl Viewer {
         let pressed = pointer::pressed(response);
         if let (Some(held), Some(kind), Some(at)) = (held, hot, at) {
             gizmo::cursor(ui.ctx(), stage, &held, kind, at);
+            if let (Some(at), Kind::Scale(Some(handle)), true) = (pressed, kind, boxed == Some(held.layer)) {
+                self.tools.pull_box(ui, &desk.app, stage, at, handle.edges());
+                return None;
+            }
             if pressed.is_some() {
                 self.take_hold(desk, stage, (kind, held), false, at);
                 return None;
@@ -346,7 +362,7 @@ impl Viewer {
             let change = action.change(stage.to_comp(at), keys, stage.zoom, places);
             let done = action.held.change(&mut desk.app, action.step(), change);
             desk.check(done);
-            if let Some(held) = desk.app.held_layers().filter(|_| !action.by_key) {
+            if let Some(held) = desk.app.held().filter(|_| !action.by_key) {
                 gizmo::cursor(ctx, stage, &held, action.kind, at);
             }
         }
@@ -363,7 +379,7 @@ impl Viewer {
 
     /// Everything about the layers that lies over the picture.
     fn marks(&self, ui: &Ui, app: &App, stage: &Stage, response: &Response, hot: Option<Kind>) {
-        let (painter, held) = (ui.painter(), app.held_layers().filter(|h| !Tools::is_quiet(app) && is_seen(app, h)));
+        let (painter, held) = (ui.painter(), app.held().filter(|h| app.has_handles() && is_seen(app, h)));
         let Some(comp) = app.comp() else { return };
         let lead = held.as_ref().filter(|h| h.has_box).map(|h| h.corners());
         let whole = comp.size.map(f64::from);
@@ -390,6 +406,9 @@ impl Viewer {
         if held.deep.is_some_and(|d| d.is_own) {
             // He looks through it, so the whole picture is what is picked.
             frame_wide(painter, stage.sheet(comp.size));
+        }
+        if app.typing().is_some() && app.text_box_to_pull().is_none() {
+            return gizmo::outline(painter, stage, &held.corners(), tokens::ACCENT, false);
         }
         let gizmo = Gizmo { stage, held: &held, hot, action: self.action.as_ref() };
         gizmo.draw(painter);
@@ -438,7 +457,7 @@ impl Viewer {
                     Operation::Scale => Kind::Scale(None),
                     Operation::Turn => Kind::Turn,
                 };
-                if let Some(held) = desk.app.held_layers().filter(|_| self.action.is_none()) {
+                if let Some(held) = desk.app.held().filter(|_| self.action.is_none()) {
                     // From where the pointer is, also outside the viewer: it goes on from there.
                     self.take_hold(desk, &stage, (kind, held), true, pointer.unwrap_or(middle));
                 }

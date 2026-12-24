@@ -4,7 +4,7 @@
 #![cfg(test)]
 
 use app_commands::keys::Panel;
-use app_commands::{ActsOn, App, LayoutFacts, MediaPlace, Refused, Registry};
+use app_commands::{ActsOn, App, LayoutFacts, MediaPlace, Refused, Registry, Typed};
 use app_path::{Form, NewShape, add_shape};
 use app_project::content::{BrushStroke, Contour, Drawing, Font, Path, PathPoint};
 use app_project::{
@@ -20,6 +20,11 @@ fn scene(registry: &Registry, commands: &[&str], then: impl Fn(&mut App)) -> App
     let mut app = App::default();
     for id in commands {
         registry.run(id, &mut app).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+        // One he writes nothing in goes away again.
+        if app.typing().is_some() {
+            app.type_in(Typed::Write("Words".to_owned())).unwrap();
+            app.end_typing().unwrap();
+        }
     }
     then(&mut app);
     app
@@ -732,7 +737,6 @@ fn a_new_text_stands_in_the_middle_of_the_comp() {
     let box_ = picture.bounds();
     let [x, y] = eval.layer_matrix(layer, now).point([box_.center().x, box_.center().y]);
     assert!((x - 1920.0).abs() < 1.0 && (y - 1080.0).abs() < 1.0, "{x} {y}");
-    assert_eq!(app.requests, [app_commands::ViewRequest::EditText]);
     let value = |param| eval.number(Thing::Layer(layer), param, now);
     assert_eq!((value("font_size"), value("axis_opsz")), (216.0, 144.0), "as far as the font goes");
 }

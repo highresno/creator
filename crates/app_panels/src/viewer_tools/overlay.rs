@@ -15,6 +15,8 @@ const HALO_MORE: f32 = 2.0;
 /// Half the side of a point.
 const POINT: f32 = 3.5;
 const HANDLE: f32 = 3.0;
+const RANGE: f32 = 2.0;
+const RANGE_KNOB: f32 = 5.0;
 const GRADIENT_END: f32 = 6.0;
 /// How far a drawn line may be from the curve, on the screen.
 const FLAT: f64 = 0.2;
@@ -128,6 +130,21 @@ impl Overlay<'_> {
                 }
             };
             self.painter.line_segment(ends, Stroke::new(tokens::HAIRLINE, tokens::ACCENT));
+        }
+    }
+
+    /// The start and the end of what the picked animator takes of a text.
+    pub fn ranges(&self, app: &App) {
+        for handle in app.range_handles() {
+            let ends = handle.line.map(|p| self.stage.to_screen(p));
+            let [top, bottom] = ends;
+            if !ends.iter().all(|e| e.is_finite()) {
+                continue;
+            }
+            self.painter.line_segment(ends, Stroke::new(RANGE + HALO_MORE, tokens::HALO));
+            self.painter.line_segment(ends, Stroke::new(RANGE, tokens::ACCENT));
+            let knob = if handle.which == "start" { top } else { bottom };
+            self.painter.circle(knob, RANGE_KNOB, tokens::ACCENT, Stroke::new(THICK, tokens::HALO));
         }
     }
 

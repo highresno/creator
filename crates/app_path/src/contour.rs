@@ -90,7 +90,8 @@ pub fn bounds(path: &Path) -> Option<Rect> {
     boxes.reduce(|a, b| a.union(b))
 }
 
-pub(crate) fn outline_bounds(path: &BezPath) -> Option<Rect> {
+/// As `bounds`, around lines that are ready to draw.
+pub fn outline_bounds(path: &BezPath) -> Option<Rect> {
     let start = path.elements().first()?.end_point()?;
     let points = Rect::from_points(start, start);
     Some(path.segments().map(|s| s.bounding_box()).fold(points, |a, b| a.union(b)))

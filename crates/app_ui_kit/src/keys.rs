@@ -2,10 +2,10 @@
 //! that list has for the panel under the pointer. Nothing else in the app looks at the keyboard.
 
 use crate::text_input::CodeKeys;
-use crate::{Desk, menu, picker, pie};
+use crate::{Desk, dialog, menu, picker, pie};
 use app_commands::keys::{Panel, TWICE, command_for, listed_for};
-use app_commands::{AXIS_KEYS, HeldKeys, Operation, Way};
-use egui::{Context, Event, Id, Key, Modifiers, Pos2, Response};
+use app_commands::{AXIS_KEYS, App, CaretStep, HeldKeys, Operation, Typed, Way};
+use egui::{Context, Event, Id, ImeEvent, Key, Modifiers, Pos2, Response};
 
 /// These two work on the value under the pointer, not on what is picked.
 pub const RESET: &str = "Backspace";
@@ -17,7 +17,9 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
     count_held(ctx, desk);
     let held = ctx.data_mut(|d| d.remove_temp::<bool>(hands_full())).unwrap_or(false);
     let open = menu::any_open(ctx) || pie::any_open(ctx) || picker::is_open(ctx);
-    let taken = held || ctx.text_edit_focused() || open;
+    let elsewhere = ctx.text_edit_focused() || open;
+    ctx.data_mut(|d| d.insert_temp(had_keys(), elsewhere));
+    let taken = held || elsewhere;
     let was_taken =
         ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(Id::unique("keys_taken")), taken));
     if taken || was_taken {
@@ -194,6 +196,11 @@ pub(crate) fn hold(ctx: &Context) {
     ctx.data_mut(|d| d.insert_temp(hands_full(), true));
 }
 
+/// A field or a menu had the keys when the last picture was done.
+fn had_keys() -> Id {
+    Id::unique("a_field_or_a_menu_had_the_keys")
+}
+
 fn hands_full() -> Id {
     Id::unique("the_pointer_carries_something")
 }
@@ -240,6 +247,69 @@ pub fn moving(ctx: &Context) -> Vec<Moving> {
         };
         i.events.iter().flat_map(one).collect()
     })
+}
+
+/// What a key means while he types in the picture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Written {
+    Typed(Typed),
+    Copy,
+    Cut,
+    /// Esc.
+    Done,
+    /// One of the few commands that work while he types.
+    Run(&'static str),
+}
+
+const WHILE_WRITING: &[&str] = &["edit.undo", "edit.redo", "app.search"];
+
+/// Every key goes to the text he types in, in the order they came, and runs no command. Not while a field, a menu or a
+/// dialog has them, nor the key that ended one of those.
+pub fn written_in_picture(ctx: &Context, app: &App) -> Vec<Written> {
+    let had = ctx.data(|d| d.get_temp::<bool>(had_keys())).unwrap_or(false);
+    if had || ctx.text_edit_focused() || menu::any_open(ctx) || picker::is_open(ctx) || dialog::any_open(ctx) {
+        return Vec::new();
+    }
+    hold(ctx);
+    let events = ctx.input(|i| i.events.clone());
+    let out: Vec<_> = events.into_iter().filter_map(|event| written_by(event, app)).collect();
+    if out.contains(&Written::Done) {
+        lets_go(ctx);
+        use_escape(ctx);
+    }
+    out
+}
+
+fn written_by(event: Event, app: &App) -> Option<Written> {
+    let write = |words: &str| Some(Written::Typed(Typed::Write(words.to_owned())));
+    let (key, held) = match event {
+        Event::Text(words) | Event::Paste(words) | Event::Ime(ImeEvent::Commit(words)) => return write(&words),
+        Event::Copy => return Some(Written::Copy),
+        Event::Cut => return Some(Written::Cut),
+        Event::Key { key, pressed: true, modifiers, .. } => (key, modifiers),
+        _ => return None,
+    };
+    let (ctrl, marks) = (held.ctrl || held.command, held.shift);
+    let side = |forward| CaretStep::Side { forward, by_word: ctrl };
+    let end = |forward| if ctrl { CaretStep::TextEnd { forward } } else { CaretStep::LineEnd { forward } };
+    let go = |step| Some(Written::Typed(Typed::Go { step, marks }));
+    match key {
+        Key::Escape => Some(Written::Done),
+        Key::Enter => write("\n"),
+        Key::Backspace => Some(Written::Typed(Typed::Erase(side(false)))),
+        Key::Delete => Some(Written::Typed(Typed::Erase(side(true)))),
+        Key::ArrowLeft => go(side(false)),
+        Key::ArrowRight => go(side(true)),
+        Key::ArrowUp => go(CaretStep::Line { down: false }),
+        Key::ArrowDown => go(CaretStep::Line { down: true }),
+        Key::Home => go(end(false)),
+        Key::End => go(end(true)),
+        Key::A if ctrl && !held.alt => Some(Written::Typed(Typed::All)),
+        _ => {
+            let command = command_for(&written(key, held)?, Panel::Viewer, app)?;
+            WHILE_WRITING.contains(&command).then_some(Written::Run(command))
+        }
+    }
 }
 
 /// Shift: ten times finer. Ctrl: in whole steps.

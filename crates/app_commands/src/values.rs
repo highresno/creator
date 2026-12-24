@@ -141,7 +141,7 @@ impl App {
             let is_driven = project.prop(at).is_some_and(|p| !p.drivers.is_empty());
             is_driven || project.default_of(at) == project.value(at, self.session.frame)
         };
-        self.session.letters.is_none() && self.same_value(at).iter().all(as_new)
+        self.session.letters.as_ref().is_none_or(|l| l.range.is_empty()) && self.same_value(at).iter().all(as_new)
     }
 
     /// What a value that points at something can point at, on all the picked layers.

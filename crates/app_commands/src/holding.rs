@@ -43,7 +43,7 @@ impl Change {
     }
 }
 
-type Put = Rc<dyn Fn(&mut Edit<'_>, Change) -> Result<(), EditError>>;
+pub(crate) type Put = Rc<dyn Fn(&mut Edit<'_>, Change) -> Result<(), EditError>>;
 
 /// What the handles in the viewer are around: the one layer that shows the handles, and a way to do the same to all that
 /// is picked.
@@ -154,7 +154,7 @@ impl Held {
 
 /// A layer as it was when it was taken hold of.
 #[derive(Clone, Copy)]
-struct Start {
+pub(crate) struct Start {
     layer: LayerId,
     /// What he wrote or keyed. What is changed starts from this, so an expression on it is not counted twice.
     written: Values,
@@ -275,7 +275,7 @@ impl App {
     }
 
     /// `moved` = all that are moved together.
-    fn start(&self, layer: LayerId, moved: &[LayerId]) -> Option<Start> {
+    pub(crate) fn start(&self, layer: LayerId, moved: &[LayerId]) -> Option<Start> {
         let (eval, now, project) = (self.eval(), self.now()?, self.store.project());
         let written =
             |param: &str| Some(project.prop(&Address::layer(layer, param))?.keyed_value(self.session.frame.0 as f64));
@@ -300,21 +300,35 @@ impl App {
 
     /// The anchors go to the middle of what they belong to, which stays where it is.
     pub(crate) fn center_anchors(&mut self) -> Result<(), EditError> {
+        self.center_these(&self.off_center(), "layer.center_anchor", None)
+    }
+
+    /// `off` = how far each is from the middle, `join` as for `Store::edit_joined`.
+    pub(crate) fn center_these(
+        &mut self,
+        off: &[(LayerId, Point)],
+        step: &'static str,
+        join: Option<u64>,
+    ) -> Result<(), EditError> {
         let (frame, auto) = (self.session.frame, self.session.auto_key);
-        let all: Vec<_> = self.off_center().into_iter().filter_map(|(l, by)| Some((self.start(l, &[])?, by))).collect();
-        self.store.edit("layer.center_anchor", self.place(), |e| {
+        let all: Vec<_> = off.iter().filter_map(|(l, by)| Some((self.start(*l, &[])?, *by))).collect();
+        self.store.edit_joined(step, self.place(), join, |e| {
             all.iter().try_for_each(|(start, by)| start.put(e, Change::Anchor(*by), frame, auto))
         })
     }
 
     /// The targets whose anchor is not in the middle, and how far it is to there.
     pub(crate) fn off_center(&self) -> Vec<(LayerId, Point)> {
+        self.off_center_of(self.targets())
+    }
+
+    pub(crate) fn off_center_of(&self, layers: impl IntoIterator<Item = LayerId>) -> Vec<(LayerId, Point)> {
         let one = |layer: LayerId| {
             let ([x0, y0, x1, y1], [ax, ay]) = (self.layer_box(layer)?, self.start(layer, &[])?.seen.anchor);
             let by = [f64::midpoint(x0, x1) - ax, f64::midpoint(y0, y1) - ay];
             (by[0].hypot(by[1]) > 1e-6).then_some((layer, by))
         };
-        self.targets().into_iter().filter_map(one).collect()
+        layers.into_iter().filter_map(one).collect()
     }
 }
 
@@ -334,6 +348,29 @@ impl Start {
             (Change::Shift(by), Above::Space { back, .. }) => Some(back.direction(by)),
             _ => None,
         }
+    }
+
+    pub(crate) fn anchor(&self) -> Point {
+        self.seen.anchor
+    }
+
+    /// What is in the layer has moved by `shift` in it. The anchor goes along, so it looks as if nothing moved, and then
+    /// `more` without anything being seen of it.
+    pub(crate) fn follow(
+        &self,
+        e: &mut Edit<'_>,
+        shift: Point,
+        more: Point,
+        frame: Frame,
+        auto: bool,
+    ) -> Result<(), EditError> {
+        self.put(e, Change::Anchor(more), frame, auto)?;
+        let at = Address::layer(self.layer, "anchor");
+        if shift == [0.0; 2] || e.project().prop(&at).is_none_or(follows) {
+            return Ok(());
+        }
+        let to = [0, 1].map(|i| self.written.anchor[i] + more[i] + shift[i]);
+        e.change_value(&at, frame, &Value::Pair(to), auto)
     }
 
     fn put(&self, e: &mut Edit<'_>, change: Change, frame: Frame, auto: bool) -> Result<(), EditError> {

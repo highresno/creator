@@ -33,6 +33,8 @@ fn files_become_a_moving_star_that_is_saved_opened_again_and_exported() {
     bench.drag([450.0, 150.0], [650.0, 350.0]);
     app(&mut bench).session.view_tool = ViewTool::Select;
     bench.picture("journey_2_star");
+    // Nothing picked in it: what he does is done to the whole layer.
+    app(&mut bench).pick_shapes([]);
     // Two keys on its place, ten frames apart.
     let star = app(&mut bench).selected()[0].id;
     let place = Address::layer(star, "position");

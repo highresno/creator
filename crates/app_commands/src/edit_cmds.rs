@@ -39,27 +39,30 @@ pub fn commands() -> Vec<Command> {
 fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
     let before = Arc::clone(app.store.project());
     let place = go(&mut app.store);
-    show(app, place);
+    app.show_after_undo(place);
     let graph = place.and_then(|p| p.graph);
     if let Some(graph) = graph.filter(|g| app.store.project().graph(*g) != before.graph(*g)) {
         app.reveal_graph(graph);
     }
 }
 
-fn show(app: &mut App, place: Option<Place>) {
-    let there = |comp: &app_project::CompId| app.store.project().comp(*comp).is_some();
-    let comp = place.and_then(|p| p.comp).filter(there);
-    if let Some(comp) = comp {
-        app.open_comp(comp);
-    }
-    // The open comp itself may be what was taken back.
-    if app.comp().is_none() {
-        app.session.comp = None;
-        if let Some(other) = app.open_comps().last() {
-            app.open_comp(*other);
+impl App {
+    /// Opens the comp where something was taken back or done again.
+    pub(crate) fn show_after_undo(&mut self, place: Option<Place>) {
+        let there = |comp: &app_project::CompId| self.store.project().comp(*comp).is_some();
+        let comp = place.and_then(|p| p.comp).filter(there);
+        if let Some(comp) = comp {
+            self.open_comp(comp);
         }
+        // The open comp itself may be what was taken back.
+        if self.comp().is_none() {
+            self.session.comp = None;
+            if let Some(other) = self.open_comps().last() {
+                self.open_comp(*other);
+            }
+        }
+        self.tidy_timeline();
     }
-    app.tidy_timeline();
 }
 
 fn something_picked(app: &App) -> Result<(), Reason> {

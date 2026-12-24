@@ -118,6 +118,11 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Which panel the pointer is in, for a command | `App::panel` | `crates/app_commands/src/app.rs` |
 | Where the next brush stroke goes, or why it can not | `App::paint_target` | `crates/app_commands/src/drawing/brush.rs` |
 | How the brush and the eraser are set | `App::brush`, `App::set_brush`, `BrushPart` | `crates/app_commands/src/brushes.rs` |
+| What the handles, G, S and R are on: layers, picked shapes or picked points | `App::held`, `App::has_handles` | `crates/app_commands/src/drawing/held.rs` |
+| Typing in a text in the picture: caret, marking, undo | `App::begin_typing`, `type_in`, `end_typing`, `Typed` | `crates/app_commands/src/typing.rs` |
+| Which keys go to the text he types in | `keys::written_in_picture` | `crates/app_ui_kit/src/keys.rs` |
+| A new text, in the middle, at a spot or in a box | `make_text`, `NewText` | `crates/app_commands/src/text_cmds.rs` |
+| Something new that came to nothing leaves no undo step | `Store::can_forget`, `Store::forget_since` | `crates/app_project/src/store.rs` |
 | Saying why something can not be done | `Desk::refuse` | `crates/app_ui_kit/src/desk.rs` |
 | Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |
 | What stays in a list he searches, the best first | `app_labels::find::fitting`, one name: `fits` | same |

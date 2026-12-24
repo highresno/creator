@@ -2,6 +2,7 @@
 //! between two characters as he sees them.
 
 use crate::layout::{Layout, Letter, Line};
+use kurbo::Rect;
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -55,6 +56,59 @@ pub fn line_range(layout: &Layout, line: usize) -> Range<usize> {
     let Some(found) = layout.lines.get(line) else { return 0..0 };
     let last = letters(layout, found).last().filter(|l| l.is_break || found.is_wrapped);
     found.range.start..last.map_or(found.range.end, |l| l.range.start)
+}
+
+/// How much of a marked line break is seen, as a part of the size of the letters.
+const BREAK: f64 = 0.2;
+
+/// What there is to colour behind marked letters.
+pub fn marked_areas(layout: &Layout, marked: &Range<usize>) -> Vec<Rect> {
+    let on_line = |line| on_line(layout, line, marked).into_iter().map(move |ends| (line, ends));
+    let area = |(line, [x0, x1]): (&Line, [f64; 2])| Rect::new(x0, line.y - line.ascent, x1, line.y + line.descent);
+    layout.lines.iter().flat_map(on_line).map(area).collect()
+}
+
+/// From where to where on this line, each stretch in one piece: letters that read the other way can split it.
+fn on_line(layout: &Layout, line: &Line, marked: &Range<usize>) -> Vec<[f64; 2]> {
+    let inside = letters(layout, line).iter().filter(|l| l.range.start < marked.end && l.range.end > marked.start);
+    let mut parts: Vec<_> = inside
+        .map(|l| {
+            if l.is_break {
+                return [l.x, l.x + line.size * BREAK];
+            }
+            // Only the marked part of letters that are joined.
+            let [a, b] = [marked.start, marked.end].map(|at| {
+                let at = at.clamp(l.range.start, l.range.end);
+                (at - l.range.start) as f64 / l.range.len().max(1) as f64
+            });
+            let [a, b] = if l.level.is_rtl() { [1.0 - b, 1.0 - a] } else { [a, b] };
+            [l.x + l.advance * a, l.x + l.advance * b]
+        })
+        .collect();
+    parts.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let mut out: Vec<[f64; 2]> = Vec::new();
+    for [from, to] in parts {
+        match out.last_mut().filter(|last| from <= last[1] + 0.01) {
+            Some(last) => last[1] = last[1].max(to),
+            None => out.push([from, to]),
+        }
+    }
+    out
+}
+
+/// Where an arrow key goes from here: past one character as he sees them, or with `by_word` to where a word begins.
+pub fn step_from(text: &str, at: usize, forward: bool, by_word: bool) -> usize {
+    let (before, after) = (text.get(..at).unwrap_or(text), text.get(at..).unwrap_or_default());
+    let is_word = |word: &str| !word.trim().is_empty();
+    match (forward, by_word) {
+        (true, false) => at + after.graphemes(true).next().map_or(0, str::len),
+        (false, false) => at - before.graphemes(true).next_back().map_or(0, str::len),
+        (true, true) => {
+            let next = after.split_word_bound_indices().find(|(i, word)| *i > 0 && is_word(word));
+            next.map_or(text.len(), |(i, _)| at + i)
+        }
+        (false, true) => before.split_word_bound_indices().rfind(|(_, word)| is_word(word)).map_or(0, |(i, _)| i),
+    }
 }
 
 /// What a double click takes.

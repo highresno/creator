@@ -1,7 +1,6 @@
 //! The font of a text in Properties, and values that point at something.
 
 use crate::bench::Bench;
-use app_commands::Letters;
 use app_project::{Address, Name, Thing, Value};
 use egui::{Key, Modifiers};
 
@@ -44,7 +43,8 @@ fn the_list_of_fonts_changes_nothing_until_he_clicks() {
     bench.key(Modifiers::NONE, Key::Escape);
     let font = at(&mut bench, "font");
     let app = &bench.window().desk.app;
-    assert!(app.is_as_new(&font) && !app.store.is_dragging());
+    assert!(!app.store.is_dragging());
+    assert!(app.is_as_new(&font), "{:?}", app.value_now(&font));
 }
 
 #[test]
@@ -70,12 +70,9 @@ fn a_font_that_is_not_here_keeps_its_name() {
 #[test]
 fn marked_letters_get_their_own_values() {
     let mut bench = text();
-    let (words, size) = (at(&mut bench, "text"), at(&mut bench, "font_size"));
-    let Thing::Layer(layer) = words.owner else { panic!("no layer") };
-    let typed = app_project::content::StyledText { text: "One two".to_owned(), runs: Vec::new() };
-    let app = &mut bench.window().desk.app;
-    app.set_value(&words, |_| Value::StyledText(typed.clone().into())).unwrap();
-    app.session.letters = Some(Letters { layer, range: 4..7 });
+    let size = at(&mut bench, "font_size");
+    bench.write("One two");
+    bench.window().desk.app.mark(4, 7);
     bench.settle();
     bench.press(1540.0, 242.0);
     bench.write("90");
@@ -83,7 +80,7 @@ fn marked_letters_get_their_own_values() {
     bench.picture("letters");
     let app = &mut bench.window().desk.app;
     assert_eq!(app.value_now(&size), Some(Value::Number(90.0)));
-    app.session.letters = None;
+    app.end_typing().unwrap();
     assert_eq!(app.value_now(&size), Some(Value::Number(216.0)));
 }
 

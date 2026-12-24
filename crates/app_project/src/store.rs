@@ -195,6 +195,30 @@ impl Store {
         Some(place)
     }
 
+    /// How many steps undo can take back.
+    pub fn steps(&self) -> usize {
+        self.done.len()
+    }
+
+    /// Is all that was done after the first `before` steps one of `names`?
+    pub fn can_forget(&self, before: usize, names: &[&str]) -> bool {
+        let new = self.done.get(before..).filter(|_| self.drag.is_none());
+        new.is_some_and(|new| new.iter().all(|step| names.contains(&step.name)))
+    }
+
+    /// Takes back all that was done after the first `before` steps, and redo does not have it either: something he began
+    /// on came to nothing. Says where it was.
+    pub fn forget_since(&mut self, before: usize) -> Option<Place> {
+        let mut place = None;
+        while self.done.len() > before {
+            place = Some(self.undo()?);
+        }
+        if place.is_some() {
+            self.undone.clear();
+        }
+        place
+    }
+
     fn swap(&mut self, step: Step) -> Step {
         let now = Arc::clone(&self.now);
         self.go_to(&step.other);

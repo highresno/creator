@@ -17,7 +17,7 @@ mod style;
 mod timing;
 mod units;
 
-pub use caret::{Caret, caret, index_at, line_range, paragraph_at, word_at};
+pub use caret::{Caret, caret, index_at, line_range, marked_areas, paragraph_at, step_from, word_at};
 pub use change::{add_change, changes, does_change, remove_change};
 pub use edit::{replace, set_style, style_value};
 pub use face::{Face, NamedStyle, Setting};

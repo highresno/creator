@@ -135,3 +135,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Alt + press with the brush shows the same round glass as the colour picker while he takes a colour | One way to take a colour from the picture | yes |
 | 2026-12-24 | A stroke is in the project while he paints it, also the first one on a new layer | The layer's effects and what lies over it are right from the first dab | no |
 | 2026-12-24 | The drawings before and after are drawn by the engine, the eraser counts in them too | One way to draw strokes | no |
+| 2026-12-24 | In a text the arrows, Backspace and double-click take a letter with its accents, or an emoji, as one | The prototype could split them | no |
+| 2026-12-24 | With Direct selection a point under the pointer is taken before the handles around several picked points | The corners of the box lie on the points | yes |
+| 2026-12-24 | Ctrl while drawing also catches on ruler guides | Everything else that is moved in the viewer does | yes |
+| 2026-12-24 | The box of a text is only pulled when that text is picked alone; with several picked the handles scale them all | An action on one is done to all, and texts wrap in different ways | yes |

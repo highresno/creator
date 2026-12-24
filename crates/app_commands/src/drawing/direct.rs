@@ -20,8 +20,8 @@ type Points = BTreeMap<ItemId, BTreeSet<PointAt>>;
 
 /// A path as it was when the drag began.
 pub(super) struct Start {
-    shape: ItemId,
-    path: Arc<Path>,
+    pub shape: ItemId,
+    pub path: Arc<Path>,
     /// From the comp to the shape.
     inverse: Mat3,
 }
@@ -88,13 +88,13 @@ pub enum Under {
     Shape(ItemId),
 }
 
-fn start(shape: &ToolShape) -> Start {
+pub(super) fn start(shape: &ToolShape) -> Start {
     let inverse = shape.to_comp.inverse().unwrap_or(Mat3::IDENTITY);
     Start { shape: shape.id(), path: Arc::clone(&shape.values.path), inverse }
 }
 
 /// The path of a shape on this frame. A rectangle and the like becomes points first.
-fn put_path(
+pub(super) fn put_path(
     e: &mut Edit<'_>,
     shape: ItemId,
     path: Path,
@@ -504,11 +504,10 @@ fn snapped_move(
     starts: &[(Start, BTreeSet<PointAt>)],
     guides: &mut Vec<GuideLine>,
 ) -> Point {
-    let Some(comp) = app.comp() else { return by };
     let others = app.holder().map(|h| app.tool_shapes(h)).unwrap_or_default();
     let is_moving =
         |shape: &ToolShape, at: PointAt| starts.iter().any(|(s, p)| s.shape == shape.id() && p.contains(&at));
-    let [x, y] = snapped([spot[0] + by[0], spot[1] + by[1]], pixel, comp.size, &others, is_moving, guides);
+    let [x, y] = snapped([spot[0] + by[0], spot[1] + by[1]], pixel, &app.lines_to_snap(), &others, is_moving, guides);
     [x - spot[0], y - spot[1]]
 }
 

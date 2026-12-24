@@ -3,24 +3,33 @@
 
 mod brush;
 mod overlay;
+mod typing;
 
 use crate::viewer::stage::Stage;
-use app_commands::{App, DragView, Pointer, Pressed, ToolDrag, Under, ViewTool};
+use app_commands::{App, DragView, Edges, Pointer, Pressed, ToolDrag, Under, ViewTool};
 use app_project::{EditError, LayerId};
 use app_ui_kit::{Desk, Id, Pos2, Response, Ui, keys, menu, pointer, tokens};
 use brush::BrushTool;
 use overlay::Overlay;
+use typing::TypingTool;
 
 #[derive(Default)]
 pub struct Tools {
     drag: Option<Box<ToolDrag>>,
     brush: BrushTool,
+    typing: TypingTool,
 }
 
 impl Tools {
     /// The handles of the layer are away: the pointer draws.
     pub fn is_quiet(app: &App) -> bool {
         app.session.view_tool != ViewTool::Select
+    }
+
+    /// Direct selection would take hold of a point, a side or a handle here.
+    pub fn is_on_point(ui: &Ui, app: &App, stage: &Stage, at: Pos2) -> bool {
+        app.session.view_tool == ViewTool::Direct
+            && app.under_direct(&on_comp(ui, stage, at)).is_some_and(|under| !matches!(under, Under::Shape(_)))
     }
 
     /// Something goes on until the button is let go; nothing else may use the pointer.
@@ -42,7 +51,7 @@ impl Tools {
         }
         let mut taken = self.drag.is_some();
         if let (None, Some(at)) = (&self.drag, pointer::pressed(response)) {
-            match desk.app.tool_press(on_comp(ui, stage, at), under) {
+            match self.press(ui, &mut desk.app, stage, at, under) {
                 Ok(Pressed::Drag(drag)) => (self.drag, taken) = (Some(drag), true),
                 Ok(Pressed::Done) => taken = true,
                 Ok(Pressed::Refused(why)) => {
@@ -61,7 +70,41 @@ impl Tools {
             desk.check(done);
         }
         self.keys(ui, desk, response);
+        if !self.is_busy() {
+            TypingTool::cursor(ui, &desk.app, stage, response, under);
+        }
         taken | self.menu(ui, desk, stage, response)
+    }
+
+    fn press(
+        &mut self,
+        ui: &Ui,
+        app: &mut App,
+        stage: &Stage,
+        at: Pos2,
+        under: Option<LayerId>,
+    ) -> Result<Pressed, EditError> {
+        let (clicks, pointer) = (self.typing.count(ui, at), on_comp(ui, stage, at));
+        let tool = app.session.view_tool;
+        if tool == ViewTool::Text || app.typing().is_some() || (tool == ViewTool::Select && clicks == 2) {
+            let pressed = app.text_press(pointer, under, clicks)?;
+            if !matches!(pressed, Pressed::Nothing) {
+                return Ok(pressed);
+            }
+        }
+        app.tool_press(pointer, under)
+    }
+
+    /// What he types, before the viewer looks at the keys or the pointer.
+    pub fn type_keys(&mut self, ui: &Ui, desk: &mut Desk) {
+        if self.drag.is_none() {
+            self.typing.keys(ui, desk);
+        }
+    }
+
+    /// He takes hold of an edge of the box of a text.
+    pub fn pull_box(&mut self, ui: &Ui, app: &App, stage: &Stage, at: Pos2, edges: Edges) {
+        self.drag = app.pull_text_box(on_comp(ui, stage, at), edges).map(Box::new);
     }
 
     fn go_on(&mut self, ui: &Ui, app: &mut App, stage: &Stage) -> Result<(), EditError> {
@@ -115,13 +158,24 @@ impl Tools {
         found
     }
 
+    /// The lines of picked shapes, when the handles around them are to be seen and not the points in them.
+    pub fn draw_under_handles(ui: &Ui, app: &App, stage: &Stage) {
+        if !Self::is_quiet(app) {
+            Overlay { painter: &ui.painter().with_clip_rect(stage.open), stage: *stage }.shapes(app);
+        }
+    }
+
     /// Everything of the tools that lies over the picture.
     pub fn draw(&mut self, ui: &Ui, desk: &mut Desk, stage: &Stage, response: &Response) {
         let overlay = Overlay { painter: &ui.painter().with_clip_rect(stage.open), stage: *stage };
-        overlay.shapes(&desk.app);
+        if Self::is_quiet(&desk.app) {
+            overlay.shapes(&desk.app);
+        }
         if let Some(at) = response.hover_pos().filter(|_| self.drag.is_none()) {
             overlay.next_side(&desk.app, &on_comp(ui, stage, at));
         }
+        overlay.ranges(&desk.app);
+        self.typing.draw(ui, &desk.app, &overlay);
         self.brush.draw(ui, desk, stage, response);
         overlay.drag(&self.drag.as_ref().map_or_else(DragView::default, |d| d.view()));
         menu::show(ui.ctx(), shape_menu(), |menu| {

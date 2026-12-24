@@ -139,3 +139,25 @@ fn the_drawings_before_and_after_are_seen_faintly() {
         assert!(with.at(x, 300)[0] > without.at(x, 300)[0] + 30, "{x}");
     }
 }
+
+#[test]
+fn the_handles_are_on_picked_shapes_and_on_picked_points() {
+    let mut bench = Bench::with(&["comp.new"]);
+    bench.point(POINT_AT[0], POINT_AT[1]);
+    for (from, to) in [([300.0, 200.0], [400.0, 300.0]), ([600.0, 250.0], [750.0, 400.0])] {
+        app(&mut bench).session.view_tool = ViewTool::Rectangle;
+        bench.drag(from, to);
+    }
+    app(&mut bench).session.view_tool = ViewTool::Select;
+    // The right side of the last one, which is picked.
+    bench.drag([750.0, 325.0], [825.0, 325.0]);
+    let grown = app(&mut bench).held().unwrap().scale;
+    assert!((grown[0] - 200.0).abs() < 2.0 && grown[1] == 100.0, "{grown:?}");
+    bench.picture("shape_handles");
+    bench.key(Modifiers::NONE, Key::A);
+    bench.drag([480.0, 220.0], [860.0, 330.0]);
+    assert_eq!(app(&mut bench).session.points.values().map(|p| p.len()).sum::<usize>(), 2);
+    assert!(app(&mut bench).has_handles());
+    bench.point(700.0, 260.0);
+    bench.picture("point_handles");
+}

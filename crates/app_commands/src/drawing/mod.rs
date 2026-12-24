@@ -5,16 +5,20 @@ mod brush;
 mod direct;
 mod feather;
 mod forms;
+mod held;
 mod holder;
 mod make;
 mod pen;
 mod snap;
+mod text;
+mod text_box;
 
 pub use direct::{GradientLine, Under};
 pub use holder::{MASK, ToolShape};
 pub use make::{Landed, Target};
 pub(crate) use make::{add_mask_on, can_be_masked, is_outline, use_mask};
 pub use snap::GuideLine;
+pub use text_box::{Edges, RangeHandle};
 
 use crate::{App, Reason, Session, ViewTool};
 use app_geom::Point;
@@ -24,6 +28,8 @@ use direct::DirectDrag;
 use forms::FormDrag;
 use kurbo::BezPath;
 use pen::PenDrag;
+use text::{MarkDrag, TextDrag};
+use text_box::{BoxDrag, RangeDrag};
 
 /// How close the pointer must be to a point, a side or a line, in pixels on the screen.
 const POINT_REACH: f64 = 8.0;
@@ -93,6 +99,10 @@ enum Kind {
     Pen(PenDrag),
     Form(FormDrag),
     Brush(BrushDrag),
+    Mark(MarkDrag),
+    Text(TextDrag),
+    Box(Box<BoxDrag>),
+    Range(Box<RangeDrag>),
 }
 
 /// What a drag shows that is not in the project.
@@ -130,7 +140,10 @@ impl App {
             });
         }
         let kind = match self.session.view_tool {
-            ViewTool::Select => self.press_on_shape(&pointer).map(Kind::Direct),
+            ViewTool::Select => match self.range_under(&pointer).and_then(|which| self.range_press(which)) {
+                Some(range) => Some(Kind::Range(Box::new(range))),
+                None => self.press_on_shape(&pointer).map(Kind::Direct),
+            },
             ViewTool::Direct => self.direct_press(&pointer, under)?.map(Kind::Direct),
             ViewTool::Pen => self.pen_press(&pointer)?.map(Kind::Pen),
             tool if tool.is_form() => Some(Kind::Form(self.form_press(&pointer))),
@@ -176,6 +189,16 @@ impl ToolDrag {
                 Ok(())
             }
             Kind::Brush(drag) => drag.moved(app, &self.from, &[to]),
+            Kind::Mark(drag) => {
+                drag.moved(app, &to);
+                Ok(())
+            }
+            Kind::Text(drag) => {
+                drag.moved(&to);
+                Ok(())
+            }
+            Kind::Box(drag) => drag.moved(app, &to),
+            Kind::Range(drag) => drag.moved(app, &to),
         }
     }
 
@@ -183,6 +206,9 @@ impl ToolDrag {
         match self.kind {
             Kind::Direct(drag) => drag.end(app, self.moved),
             Kind::Pen(_) => app.store.end_drag(),
+            Kind::Box(_) | Kind::Range(_) if app.store.is_dragging() => app.store.end_drag(),
+            Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) => Ok(()),
+            Kind::Text(drag) => drag.end(app),
             Kind::Form(drag) => drag.end(app),
             Kind::Brush(drag) => {
                 app.session.at_work = None;
@@ -202,7 +228,8 @@ impl ToolDrag {
     pub fn view(&self) -> DragView {
         let mut view = match &self.kind {
             Kind::Direct(drag) => drag.view(),
-            Kind::Pen(_) | Kind::Brush(_) => DragView::default(),
+            Kind::Pen(_) | Kind::Brush(_) | Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) => DragView::default(),
+            Kind::Text(drag) => drag.view(),
             Kind::Form(drag) => drag.view(),
         };
         view.guides.clone_from(&self.guides);

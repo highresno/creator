@@ -66,6 +66,20 @@ pub fn over(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
     if keys::escaped(ui.ctx()) { Typing::Dropped } else { Typing::Done }
 }
 
+/// He types in the picture and not in a field. The window then takes letters that are put together, and shows what there
+/// is to choose from by the caret.
+pub fn writing_at(ui: &Ui, caret: Rect) {
+    let on_screen = on_screen(ui, caret);
+    ui.ctx().output_mut(|o| {
+        o.ime = Some(egui::output::IMEOutput {
+            purpose: egui::IMEPurpose::Normal,
+            rect: on_screen,
+            cursor_rect: on_screen,
+            should_interrupt_composition: false,
+        });
+    });
+}
+
 fn typed_in() -> Id {
     Id::unique("the_field_he_types_in")
 }

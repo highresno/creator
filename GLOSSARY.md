@@ -32,6 +32,7 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `run` | Letters after each other with the same style | `crates/app_project/src/content.rs` |
 | `unit` | What an animator moves as one piece: letter, word, line, all | `crates/app_text/src/units.rs` |
 | `change` | One thing an animator does: position, opacity, an axis | `crates/app_text/src/change.rs` |
+| `typing`, `caret`, `marked` | He writes in a text in the picture; where he is, and the letters he has chosen | `crates/app_commands/src/typing.rs` |
 | `drawing`, `brush_stroke` | What is painted, and one movement of the brush | `crates/app_project/src/content/drawing.rs` |
 | `shown`, `rows` | When a value has a row, and the rows a thing has now | `crates/app_project/src/schema/shown.rs` |
 | `mask` | A shape in the comp that others point at. Shared | `crates/app_project/src/project.rs` |

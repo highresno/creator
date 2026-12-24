@@ -51,6 +51,7 @@ mod time_cmds;
 pub mod timeline;
 mod timeline_cmds;
 mod track_cmds;
+mod typing;
 mod value_cmds;
 pub mod value_rows;
 pub mod value_search;
@@ -65,7 +66,8 @@ pub use brushes::{Brush, BrushPart, Brushes};
 pub use command::{ActsOn, Command, Refused};
 pub use comp_cmds::Tabs;
 pub use drawing::{
-    DragView, GradientLine, GuideLine, HeldKeys, Landed, MASK, Pointer, Pressed, Target, ToolDrag, ToolShape, Under,
+    DragView, Edges, GradientLine, GuideLine, HeldKeys, Landed, MASK, Pointer, Pressed, RangeHandle, Target, ToolDrag,
+    ToolShape, Under,
 };
 pub use drop_media::Landing;
 pub use export::{ExportChoice, ExportDesk, ExportProgress};
@@ -86,6 +88,7 @@ pub use shelf::Shelf;
 pub use time_cmds::RangePart;
 pub use timeline::{Picked, PickedKey, Snap, TimelineTool, best_snap};
 pub use track_cmds::Switch;
+pub use typing::{CaretStep, Typed, Typing};
 pub use values::{Link, Part, frame_rates};
 pub use view::{AXIS_KEYS, Guide, Operation, Shape, ViewSettings, Way};
 pub use view_tools::ViewTool;

@@ -25,7 +25,7 @@ const KEPT: &[&str] = &["solid_color", "fill", "fill_color", "stroke", "stroke_c
 /// The size a letter is read at follows its size, so no style sets it.
 const FOLLOWS_SIZE: &str = "opsz";
 
-fn styled(project: &Project, owner: Thing) -> Option<Arc<StyledText>> {
+pub(crate) fn styled(project: &Project, owner: Thing) -> Option<Arc<StyledText>> {
     match &project.prop(&Address::new(owner, "text"))?.base {
         Value::StyledText(text) => Some(Arc::clone(text)),
         _ => None,
