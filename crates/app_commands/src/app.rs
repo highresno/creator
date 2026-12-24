@@ -1,5 +1,6 @@
 use crate::ViewTool;
 use crate::files::AppFiles;
+use crate::comp_cmds::Tabs;
 use crate::keys::Panel;
 use crate::media::MediaSession;
 use app_project::{
@@ -14,6 +15,8 @@ use std::sync::Arc;
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Session {
     pub comp: Option<CompId>,
+    /// The open comps. Ask [`App::open_comps`].
+    pub tabs: Tabs,
     pub frame: Frame,
     /// Picked layers. May hold layers that are gone (after undo); ask [`App::selected`].
     pub picked: BTreeSet<LayerId>,
@@ -176,14 +179,6 @@ impl App {
         let active = layer.filter(|_| !taken_out).or(picked.last().copied());
         self.pick(picked);
         self.session.active = active;
-    }
-
-    /// Shows another comp, from its start.
-    pub fn open_comp(&mut self, comp: CompId) {
-        let start = self.store.project().comp(comp).map(|c| c.range.start);
-        self.pick([]);
-        (self.session.comp, self.session.playing) = (Some(comp), false);
-        self.go_to(start.unwrap_or_default());
     }
 
     /// The time the picture is worked out for never goes before 0.

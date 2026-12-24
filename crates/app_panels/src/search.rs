@@ -31,7 +31,7 @@ impl Search {
 /// What can be done now first, then the best fit.
 fn hits(desk: &Desk, words: &str) -> Vec<Hit> {
     let mut found: Vec<(u32, Hit)> = Vec::new();
-    for command in desk.commands.iter().filter(|c| c.id != "app.search") {
+    for command in desk.commands.iter().filter(|c| c.listed && c.id != "app.search") {
         let Some(score) = app_labels::find::score(&command.label_key(), words) else { continue };
         let why_not = desk.why_not(&command.id);
         let about = match (&why_not, command.id.strip_prefix("effect.")) {

@@ -32,12 +32,16 @@ pub fn commands() -> Vec<Command> {
 fn show(app: &mut App, place: Option<Place>) {
     let there = |comp: &app_project::CompId| app.store.project().comp(*comp).is_some();
     let comp = place.and_then(|p| p.comp).filter(there);
-    if comp.is_some() && comp != app.session.comp {
-        app.session.comp = comp;
-        app.pick([]);
+    if let Some(comp) = comp {
+        app.open_comp(comp);
     }
     // The open comp itself may be what was taken back.
-    app.session.comp = app.comp().map(|c| c.id);
+    if app.comp().is_none() {
+        app.session.comp = None;
+        if let Some(other) = app.open_comps().last() {
+            app.open_comp(*other);
+        }
+    }
 }
 
 fn something_picked(app: &App) -> Result<(), Reason> {

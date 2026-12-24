@@ -4,6 +4,7 @@
 mod add_cmds;
 mod app;
 mod command;
+mod comp_cmds;
 mod edit_cmds;
 mod files;
 mod key_cmds;
@@ -24,6 +25,7 @@ pub use app::{App, Notice, Session, ViewRequest};
 pub use command::{ActsOn, Command, Refused};
 pub use files::{AppFiles, FilesFor};
 pub use media::{MediaPlace, MediaSession};
+pub use comp_cmds::Tabs;
 pub use needs::{Need, Reason};
 pub use registry::Registry;
 pub use values::{Link, Part};

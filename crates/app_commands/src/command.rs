@@ -20,6 +20,8 @@ pub struct Command {
     pub needs: Need,
     pub acts_on: ActsOn,
     pub run: Run,
+    /// In search. Not for what is only there for a key.
+    pub listed: bool,
 }
 
 /// Why a command did not run.
@@ -39,7 +41,11 @@ impl Command {
         acts_on: ActsOn,
         run: impl Fn(&mut App) -> Result<(), EditError> + Send + Sync + 'static,
     ) -> Self {
-        Self { id: id.into(), needs, acts_on, run: Box::new(run) }
+        Self { id: id.into(), needs, acts_on, run: Box::new(run), listed: true }
+    }
+
+    pub fn only_a_key(self) -> Self {
+        Self { listed: false, ..self }
     }
 
     /// Where its name is in `app_labels`. An effect is added by its own name.

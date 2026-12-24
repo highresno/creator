@@ -1,0 +1,242 @@
+//! His layouts: named arrangements in the top bar, each with the one he saved and its own way back.
+
+use super::tree::{Arrangement, Node};
+use app_commands::keys::Panel;
+use app_project::Name;
+use serde::{Deserialize, Serialize};
+
+const STEPS: usize = 200;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Layout {
+    pub name: Name,
+    pub now: Arrangement,
+    /// What "Revert to saved" goes back to.
+    pub saved: Arrangement,
+    #[serde(skip)]
+    before: Vec<Arrangement>,
+    #[serde(skip)]
+    after: Vec<Arrangement>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Layouts {
+    all: Vec<Layout>,
+    current: usize,
+}
+
+impl Layout {
+    fn new(name: Name, arrangement: Arrangement) -> Self {
+        Self { name, saved: arrangement.clone(), now: arrangement, before: Vec::new(), after: Vec::new() }
+    }
+
+    pub fn is_changed(&self) -> bool {
+        self.now != self.saved
+    }
+
+    /// One step. `false` = nothing changed.
+    pub fn change(&mut self, how: impl FnOnce(&mut Arrangement) -> bool) -> bool {
+        let old = self.now.clone();
+        let done = how(&mut self.now);
+        self.remember(old) && done
+    }
+
+    /// Something was dragged and has changed `now` all the way: that is one step from `old`.
+    pub fn remember(&mut self, old: Arrangement) -> bool {
+        if old == self.now {
+            return false;
+        }
+        self.before.push(old);
+        if self.before.len() > STEPS {
+            self.before.remove(0);
+        }
+        self.after.clear();
+        true
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.before.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.after.is_empty()
+    }
+
+    pub fn undo(&mut self) {
+        if let Some(old) = self.before.pop() {
+            self.after.push(std::mem::replace(&mut self.now, old));
+        }
+    }
+
+    pub fn redo(&mut self) {
+        if let Some(new) = self.after.pop() {
+            self.before.push(std::mem::replace(&mut self.now, new));
+        }
+    }
+}
+
+impl Default for Layouts {
+    /// Those of the prototype.
+    fn default() -> Self {
+        let own = |label: &str, root| Layout::new(Name::Word(label.into()), Arrangement::of(root));
+        let over_the_timeline = |part, left, right| {
+            Node::split(false, 0.68, Node::split(true, part, left, right), Node::area(Panel::Timeline))
+        };
+        let (viewer, properties) = (Node::area(Panel::Viewer), Node::area(Panel::Properties));
+        let all = vec![
+            own("layout.edit", over_the_timeline(0.76, viewer.clone(), properties.clone())),
+            own("layout.panel_left", over_the_timeline(0.24, properties, viewer.clone())),
+            own("layout.viewer_only", viewer),
+        ];
+        Self { all, current: 0 }
+    }
+}
+
+impl Layouts {
+    /// From a file: those that make sense, and the usual ones when there are none.
+    pub fn sound(mut self) -> Self {
+        self.all.retain(|l| l.now.is_sound() && l.saved.is_sound());
+        if self.all.is_empty() {
+            return Self::default();
+        }
+        self.current = self.current.min(self.all.len() - 1);
+        self
+    }
+
+    pub fn all(&self) -> &[Layout] {
+        &self.all
+    }
+
+    pub fn current_place(&self) -> usize {
+        self.current
+    }
+
+    /// There is always one: nothing takes the last away.
+    pub fn current(&mut self) -> &mut Layout {
+        if self.all.is_empty() {
+            *self = Self::default();
+        }
+        self.current = self.current.min(self.all.len() - 1);
+        &mut self.all[self.current]
+    }
+
+    pub fn open(&mut self, n: usize) {
+        self.current = n.min(self.all.len().saturating_sub(1));
+    }
+
+    pub fn save(&mut self) {
+        let layout = self.current();
+        layout.saved = layout.now.clone();
+    }
+
+    pub fn revert(&mut self) {
+        let layout = self.current();
+        let saved = layout.saved.clone();
+        layout.change(|now| {
+            *now = saved;
+            true
+        });
+    }
+
+    /// The current one as it is now, under a new name beside it.
+    pub fn save_as_new(&mut self) {
+        let now = self.current().now.clone();
+        let name = Name::next("layout", self.all.iter().map(|l| &l.name));
+        self.current += 1;
+        self.all.insert(self.current, Layout::new(name, now));
+    }
+
+    /// Not the last one.
+    pub fn delete(&mut self) {
+        if self.all.len() > 1 {
+            self.all.remove(self.current);
+            self.current = self.current.min(self.all.len() - 1);
+        }
+    }
+
+    pub fn rename(&mut self, n: usize, name: &str) {
+        let name = name.trim();
+        if let (Some(layout), false) = (self.all.get_mut(n), name.is_empty()) {
+            layout.name = Name::own(name);
+        }
+    }
+
+    /// `order` = where each of them was before.
+    pub fn reorder(&mut self, order: &[usize]) {
+        let sorted: Vec<_> = order.iter().filter_map(|n| self.all.get(*n).cloned()).collect();
+        if sorted.len() == self.all.len() {
+            self.current = order.iter().position(|n| *n == self.current).unwrap_or(0);
+            self.all = sorted;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_layout_has_its_own_way_back() {
+        let mut all = Layouts::default();
+        assert!(all.current().change(|a| a.close(Panel::Timeline)));
+        assert!(!all.current().change(|_| true), "nothing changed, no step");
+        all.open(1);
+        assert!(!all.current().can_undo());
+        all.open(0);
+        all.current().undo();
+        assert_eq!(all.current().now, Layouts::default().current().now);
+        assert!(all.current().can_redo());
+        all.current().redo();
+        assert_eq!(all.current().now.count(), 2);
+    }
+
+    #[test]
+    fn a_saved_layout_can_be_gone_back_to() {
+        let mut all = Layouts::default();
+        all.current().change(|a| a.close(Panel::Timeline));
+        all.save();
+        assert!(!all.current().is_changed());
+        all.current().change(|a| a.close(Panel::Viewer));
+        assert!(all.current().is_changed());
+        all.revert();
+        assert_eq!(all.current().now.count(), 2);
+        assert!(all.current().can_undo(), "going back is a step too");
+    }
+
+    #[test]
+    fn new_ones_get_the_lowest_free_number() {
+        let mut all = Layouts::default();
+        all.save_as_new();
+        all.save_as_new();
+        assert_eq!((all.all().len(), all.current_place()), (5, 2));
+        all.rename(1, "  Mine ");
+        all.rename(2, " ");
+        assert_eq!(all.all()[1].name, Name::own("Mine"));
+        all.save_as_new();
+        assert_eq!(all.current().name, Name::next("layout", std::iter::empty()));
+    }
+
+    #[test]
+    fn the_last_layout_stays() {
+        let mut all = Layouts::default();
+        (0..5).for_each(|_| all.delete());
+        assert_eq!(all.all().len(), 1);
+    }
+
+    #[test]
+    fn the_open_one_stays_open_when_they_are_sorted() {
+        let mut all = Layouts::default();
+        all.open(2);
+        all.reorder(&[2, 0, 1]);
+        assert_eq!((all.current_place(), all.current().now.count()), (0, 1));
+    }
+
+    #[test]
+    fn a_file_with_nonsense_gives_the_usual_layouts() {
+        let mut all = Layouts::default();
+        for layout in &mut all.all {
+            layout.now.root = Node::split(true, 9.0, Node::area(Panel::Viewer), Node::area(Panel::Viewer));
+        }
+        assert_eq!(all.sound(), Layouts::default());
+    }
+}

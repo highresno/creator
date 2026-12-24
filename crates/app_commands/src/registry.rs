@@ -1,7 +1,4 @@
 use crate::{App, Command, Reason, Refused};
-use crate::{
-    add_cmds, edit_cmds, key_cmds, layer_cmds, paint_cmds, shape_cmds, text_cmds, time_cmds, view_cmds, view_tools,
-};
 use std::collections::BTreeMap;
 
 /// The one list of commands. A new family is a new file with a `commands()` and a line in `all`.
@@ -18,16 +15,17 @@ impl Default for Registry {
 
 fn all() -> Vec<Command> {
     let families = [
-        add_cmds::commands(),
-        edit_cmds::commands(),
-        key_cmds::commands(),
-        layer_cmds::commands(),
-        paint_cmds::commands(),
-        shape_cmds::commands(),
-        text_cmds::commands(),
-        time_cmds::commands(),
-        view_cmds::commands(),
-        view_tools::commands(),
+        crate::add_cmds::commands(),
+        crate::comp_cmds::commands(),
+        crate::edit_cmds::commands(),
+        crate::key_cmds::commands(),
+        crate::layer_cmds::commands(),
+        crate::paint_cmds::commands(),
+        crate::shape_cmds::commands(),
+        crate::text_cmds::commands(),
+        crate::time_cmds::commands(),
+        crate::view_cmds::commands(),
+        crate::view_tools::commands(),
     ];
     families.into_iter().flatten().collect()
 }

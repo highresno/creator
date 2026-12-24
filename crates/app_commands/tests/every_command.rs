@@ -25,9 +25,16 @@ type Scene = (&'static str, &'static [&'static str], fn(&mut App));
 const THREE: &[&str] =
     &["layer.new_solid", "effect.gaussian_blur", "layer.new_empty", "layer.new_adjustment", "layer.select_all"];
 
+const TEN: &[&str] = &["comp.new"; 10];
+
 const SCENES: &[Scene] = &[
     ("nothing", &[], |_| {}),
     ("empty comp", &["comp.new"], |_| {}),
+    ("several comps", TEN, |_| {}),
+    ("several comps, first open", TEN, |a| {
+        let first = a.open_comps()[0];
+        a.open_comp(first);
+    }),
     ("not picked", &["layer.new_solid", "layer.new_empty", "edit.deselect"], |a| a.go_to(Frame(15))),
     ("one picked", &["layer.new_solid"], |a| a.go_to(Frame(15))),
     ("three picked", THREE, |a| a.go_to(Frame(15))),
@@ -314,6 +321,7 @@ fn what_is_built_is_marked_in_the_ledger() {
     let ledger = include_str!("../../../reference/ledger.tsv");
     let open: Vec<_> = Registry::default()
         .iter()
+        .filter(|c| c.listed)
         .map(app_commands::Command::label_key)
         .filter(|key| {
             let row = ledger.lines().find(|l| l.split('\t').next() == Some(key));

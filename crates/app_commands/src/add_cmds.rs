@@ -29,9 +29,7 @@ fn new_comp(app: &mut App) -> Result<(), EditError> {
         let name = Name::next("comp", e.project().comps().map(|c| &c.name));
         Ok(e.add_comp(name, NEW_COMP_SIZE, Fps::FPS_25, Frame(250)))
     })?;
-    app.session.comp = Some(comp);
-    app.session.frame = Frame(0);
-    app.pick([]);
+    app.open_comp(comp);
     Ok(())
 }
 
@@ -62,7 +60,7 @@ pub(crate) fn new_layer(
         then(e, layer)?;
         Ok((comp, layer))
     })?;
-    app.session.comp = Some(comp);
+    app.open_comp(comp);
     app.pick([layer]);
     Ok(())
 }
