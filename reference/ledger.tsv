@@ -372,64 +372,6 @@ effect.transform	8	not_verified	app_render/tests/pictures/shapes.rs::transform_m
 effect.voronoi	8	not_verified	app_render/tests/pictures/shapes.rs::cells_have_a_middle_an_edge_and_a_color
 effect.vshape	8	partial	app_path/tests/path/shapes.rs::a_shape_is_filled_and_stroked_from_its_values
 effect.white_balance	8	not_verified	app_render/tests/pictures/colors.rs::a_warm_picture_is_as_bright_as_before
-node.average	8	open	
-node.blend	8	open	
-node.boolean_math	8	open	
-node.brightness_contrast	8	open	
-node.checker	8	open	
-node.chroma_key	8	open	
-node.color	8	open	
-node.color_balance	8	open	
-node.combine_color	8	open	
-node.compare	8	open	
-node.coordinates	8	open	
-node.corner_pin	8	open	
-node.crop	8	open	
-node.curves	8	open	
-node.directional_blur	8	open	
-node.displace	8	open	
-node.exposure	8	open	
-node.frame	8	open	
-node.gaussian_blur	8	open	
-node.glow	8	open	
-node.gradient	8	open	
-node.gradient_map	8	open	
-node.grain	8	open	
-node.group	8	open	
-node.hue_saturation	8	open	
-node.image	8	open	
-node.in	8	open	
-node.invert	8	open	
-node.lens_blur	8	open	
-node.lens_distortion	8	open	
-node.luma_key	8	open	
-node.map_range	8	open	
-node.math	8	open	
-node.menu_switch	8	open	
-node.mirror_tile	8	open	
-node.noise	8	open	
-node.number_curve	8	open	
-node.out	8	open	
-node.pixelate	8	open	
-node.posterize	8	open	
-node.radial_blur	8	open	
-node.random	8	open	
-node.repeat_in	8	open	
-node.repeat_out	8	open	
-node.reroute	8	open	
-node.scene_time	8	open	
-node.separate_color	8	open	
-node.set_alpha	8	open	
-node.shape	8	open	
-node.sharpen	8	open	
-node.shrink_grow_matte	8	open	
-node.spill_suppressor	8	open	
-node.switch	8	open	
-node.time_offset	8	open	
-node.transform	8	open	
-node.value	8	open	
-node.voronoi	8	open	
-node.white_balance	8	open	
 command.km.marker	9	not_verified	app_commands/tests/timeline.rs::markers_are_set_walked_picked_and_deleted
 command.layer.group_add	9	not_verified	app_commands/tests/timeline.rs::layers_alone_and_groups_of_them
 command.layer.group_delete	9	not_verified	app_commands/tests/timeline.rs::layers_alone_and_groups_of_them
@@ -496,14 +438,6 @@ node.transform	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_nod
 node.value	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 node.voronoi	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 node.white_balance	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
-command.km.marker	9	open	
-command.layer.group_add	9	open	
-command.layer.group_delete	9	open	
-command.layer.group_new	9	open	
-command.layer.group_remove	9	open	
-command.layer.group_rename	9	open	
-command.layer.group_select	9	open	
-command.layer.group_solo	9	open	
 command.layer.new_camera	9	partial	app_commands/tests/space.rs::the_first_camera_lies_on_top_and_makes_layers_stand_in_space
 command.layer.new_adjustment	9	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
 command.layer.open_comp	9	not_verified	video_app/tests/window/comps.rs::a_double_click_goes_in_and_the_path_goes_back
