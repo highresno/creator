@@ -1,0 +1,108 @@
+use crate::error::ExportError;
+use crate::plan::{ExportPlan, PictureSource};
+use crate::write::write;
+use app_audio::SoundSource;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, OnceLock};
+use std::thread::JoinHandle;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExportState {
+    /// So many of the frames are in the file.
+    Working {
+        done: i64,
+        all: i64,
+    },
+    /// The film is here. Not always the wanted name: see `FilmWriter::finish`.
+    Done(PathBuf),
+    Failed(ExportError),
+}
+
+/// A film being made in the background. When it is dropped it stops, and nothing is left on the disk.
+pub struct Export {
+    shared: Arc<Shared>,
+    worker: Option<JoinHandle<()>>,
+}
+
+struct Shared {
+    progress: Progress,
+    result: OnceLock<Result<PathBuf, ExportError>>,
+}
+
+#[derive(Default)]
+pub(crate) struct Progress {
+    done: AtomicI64,
+    all: i64,
+    canceled: AtomicBool,
+}
+
+impl Progress {
+    /// An error when he has canceled.
+    pub fn check(&self) -> Result<(), ExportError> {
+        if self.canceled.load(Ordering::Relaxed) { Err(ExportError::Canceled) } else { Ok(()) }
+    }
+
+    pub fn done(&self, frames: i64) {
+        self.done.store(frames, Ordering::Relaxed);
+    }
+}
+
+impl Export {
+    /// Answers at once when the plan can not be carried out. It looks at the disk, so not from the thread of the window
+    /// when files may be on a slow one.
+    pub fn start(
+        plan: ExportPlan,
+        mut pictures: Box<dyn PictureSource>,
+        sounds: Arc<dyn SoundSource>,
+    ) -> Result<Self, ExportError> {
+        let checked = plan.check()?;
+        let all = checked.range.end.0 - checked.range.start.0;
+        let progress = Progress { all, ..Progress::default() };
+        let shared = Arc::new(Shared { progress, result: OnceLock::new() });
+        let theirs = Arc::clone(&shared);
+        let work = move || {
+            let result = write(&plan, checked, &mut *pictures, sounds, &theirs.progress);
+            let _ = theirs.result.set(result);
+        };
+        let worker = std::thread::Builder::new().name("export".into()).spawn(work);
+        let worker = worker.map_err(|_| ExportError::Stopped)?;
+        Ok(Self { shared, worker: Some(worker) })
+    }
+
+    pub fn state(&self) -> ExportState {
+        // Asked in this order: a worker that ends in between has left its result.
+        let ended = self.worker.as_ref().is_none_or(JoinHandle::is_finished);
+        match self.shared.result.get() {
+            Some(Ok(path)) => ExportState::Done(path.clone()),
+            Some(Err(error)) => ExportState::Failed(error.clone()),
+            None if ended => ExportState::Failed(ExportError::Stopped),
+            None => {
+                let progress = &self.shared.progress;
+                ExportState::Working { done: progress.done.load(Ordering::Relaxed), all: progress.all }
+            }
+        }
+    }
+
+    /// Stops after the picture that is being made. A film that was in the same place is untouched.
+    pub fn cancel(&self) {
+        self.shared.progress.canceled.store(true, Ordering::Relaxed);
+    }
+
+    /// Waits until it is over. For tools and tests; the window asks `state`.
+    pub fn wait(mut self) -> Result<PathBuf, ExportError> {
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+        self.shared.result.get().cloned().unwrap_or(Err(ExportError::Stopped))
+    }
+}
+
+impl Drop for Export {
+    fn drop(&mut self) {
+        self.cancel();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}

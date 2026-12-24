@@ -1,4 +1,4 @@
-# 6. FFmpeg reads and writes the video formats
+# 7. FFmpeg reads and writes the video formats
 
 Accepted, 2026-12-24.
 

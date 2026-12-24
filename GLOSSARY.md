@@ -61,3 +61,6 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `intra` | Every picture in a film stands on its own (ProRes, XAVC-I) | same |
 | `Moment` | A time in a film since its first picture | `crates/app_media/src/source.rs` |
 | `film` | A video file we write; its `kind` is which ProRes | `crates/app_media/src/writer.rs` |
+| `copy` | A light copy of a heavy film, only for the viewer | `crates/app_media/src/copies.rs` |
+| `purpose` | What a picture is for: `Watch` may use a light copy, `Export` never | `crates/app_media/src/pool.rs` |
+| `plan` | What to make a film of, where, and which kind | `crates/app_export/src/plan.rs` |

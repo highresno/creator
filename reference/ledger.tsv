@@ -428,3 +428,18 @@ rule.sound_volume	5	partial	app_audio/tests/sound/mixing.rs::volume_follows_its_
 rule.sound_waveform	5	partial	app_audio/tests/sound/waveforms.rs::the_columns_of_a_clip_show_its_own_part_of_the_file
 rule.sound_nested_comp	5	partial	app_audio/tests/sound/mixing.rs::a_comp_in_a_comp_is_heard_at_its_own_time_and_volume
 rule.sound_output	5	open	built in crates/app_audio/src/device.rs, but nobody has heard it: it needs a Windows machine with a sound card
+rule.media_exact_frame	5	partial	app_media/tests/film/reading.rs::every_frame_is_the_right_one_after_a_jump
+rule.media_facts	5	partial	app_media/tests/film/reading.rs::facts_are_what_the_file_is
+rule.media_color_profile	5	partial	app_media/src/color_profile.rs::sony_text_is_read_inside_an_mp4_and_beside_an_mxf
+rule.media_phone_film	5	partial	app_media/tests/film/reading.rs::a_phone_held_upright_stands_upright
+rule.media_still	5	partial	app_media/tests/film/stills.rs::every_kind_of_picture_keeps_its_colours
+rule.media_file_back	5	partial	app_media/tests/film/pool.rs::a_file_that_comes_back_is_read_again
+rule.media_light_copy	5	partial	app_media/tests/film/pool.rs::the_viewer_gets_the_copy_and_the_export_the_original
+rule.media_sony_film	5	open	built and tested with made-up XAVC files; needs films from his own camera
+rule.media_smooth	5	open	built; whether it plays smoothly can only be measured on his PC: cargo run --release -p app_media --example measure -- <film>
+rule.export_film	5	partial	app_export/tests/export/films.rs::a_comp_comes_back_frame_for_frame_with_alpha_and_sound
+rule.export_range	5	partial	app_export/tests/export/films.rs::a_part_of_a_comp_begins_at_the_right_frame_and_sample
+rule.export_cancel	5	partial	app_export/tests/export/faults.rs::canceling_leaves_nothing_and_does_not_touch_the_old_film
+rule.export_missing_files	5	partial	app_export/tests/export/faults.rs::files_that_are_gone_are_all_named_before_anything_is_made
+rule.export_engine	5	open	the engine must give the pictures: PictureSource in crates/app_export/src/plan.rs
+rule.export_other_programs	5	open	ffprobe reads the films right; nobody has opened one in Premiere, Resolve or QuickTime

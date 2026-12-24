@@ -926,3 +926,20 @@ step.reset_value = Reset value
 # ---------- values that are new in the app ----------
 param.solid_color = Color
 param.solid_size = Size
+
+# ---------- what went wrong with a file or an export ----------
+error.media.missing = File not found
+error.media.disk = Disk error
+error.media.unknown = Unknown format
+error.media.damaged = Damaged file
+error.media.impossible = Not possible in this format
+error.media.canceled = Canceled
+error.export.no_comp = No comp
+error.export.no_frames = No frames in the range
+error.export.exists = File already exists
+error.export.in_use = File is used in the project
+error.export.files_missing = Files not found
+error.export.picture = Frame could not be made
+error.export.sound = Audio could not be read
+error.export.canceled = Canceled
+error.export.stopped = Export stopped

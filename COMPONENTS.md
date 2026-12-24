@@ -48,4 +48,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Sound of a file, from any sample | `SoundReader` | `crates/app_media/src/sound.rs` |
 | YUV to RGB and back, smaller pictures | `to_rgba`, `RgbaImage::smaller` | `crates/app_media/src/convert.rs` |
 | Writing a film | `FilmWriter` | `crates/app_media/src/writer.rs` |
+| A picture of any file at any frame, for many at once | `MediaPool` | `crates/app_media/src/pool.rs` |
+| Light copies of heavy films | `LightCopies` | `crates/app_media/src/copies.rs` |
+| A comp becomes a film | `Export` | `crates/app_export/src/job.rs` |
 | The sound of files, for several clips at once | `FileSounds` | `crates/app_audio/src/files.rs` |

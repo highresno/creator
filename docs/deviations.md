@@ -4,6 +4,8 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-24 | Films play from a light copy when they are too heavy for the PC, and he does not have to ask for it | The prototype could only play what the browser can | no |
+| 2026-12-24 | An export stops when a file is gone or a picture fails, and says which | A film with a hole in it must not get out | yes |
 | 2026-12-24 | A word that is wider than its box makes the text shrink with "Shrink", instead of being broken | The point of it is that the text fits as it is | yes |
 | 2026-12-24 | Lines may end where the rules of the writing system say (also after a dash, never before a comma), not only after spaces | Right in all languages | yes |
 | 2026-12-24 | Text without a box is counted from the line it is aligned to, not from its left edge | Typing never moves what is there, and the anchor stays put | no |
