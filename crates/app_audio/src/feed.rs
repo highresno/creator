@@ -168,6 +168,11 @@ impl Feed {
         Alarm(Arc::clone(&self.lost))
     }
 
+    /// Is there enough to begin with, or to go on with? Asked by who can wait for it; a sound card can not.
+    pub fn is_ready(&self, rate: Rate) -> bool {
+        self.pieces.slots() >= pieces_in(BEFORE_START, rate).min(MOST / 2)
+    }
+
     /// The next sound, never above full. `when`: the moment the first of it comes out of the loudspeakers.
     pub fn fill(&mut self, out: &mut [Stereo], rate: Rate, when: Instant) {
         self.drop_old();
@@ -212,7 +217,7 @@ impl Feed {
         if let Some(now) = self.now.take() {
             return Some(now);
         }
-        if self.level == 0.0 && self.pieces.slots() < pieces_in(BEFORE_START, rate).min(MOST / 2) {
+        if self.level == 0.0 && !self.is_ready(rate) {
             return None;
         }
         self.pieces.pop().ok().map(|p| (p, 0))

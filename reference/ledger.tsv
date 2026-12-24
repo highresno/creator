@@ -463,6 +463,7 @@ command.timeline.groups	9	not_verified	app_commands/tests/timeline.rs::layers_al
 command.timeline.move	5	not_verified	video_app/tests/window/timeline.rs::g_moves_without_a_button_and_takes_a_number
 command.view.camera_here	9	not_verified	app_commands/tests/space_moves.rs::space_is_seen_from_outside_and_the_camera_goes_there
 command.view.free_3d	9	not_verified	app_commands/tests/space_moves.rs::the_free_view_is_only_for_what_stands_in_space
+rule.text_color_emoji	6	not_verified	app_text/tests/text/looks.rs::a_sign_with_colours_of_its_own_keeps_them_and_moves_like_a_letter
 rule.play_comp	5	not_verified	app_audio/tests/sound/playing.rs::the_picture_shows_what_is_heard_and_not_what_was_handed_over
 rule.play_range_loop	5	not_verified	app_audio/tests/sound/playing.rs::it_goes_round_in_the_range_without_a_gap
 rule.sound_mute	5	not_verified	app_audio/tests/sound/mixing.rs::mute_sound_off_track_mute_and_solo_are_heard
