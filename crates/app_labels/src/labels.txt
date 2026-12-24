@@ -655,7 +655,7 @@ section.sound = Audio
 section.output = Effect output
 value.expression = Expression
 section.expression = Expressions
-section.expression_fault = Expression errors
+section.expression_fault = Expressions with errors
 section.transform = Transform
 
 # ---------- values ----------
