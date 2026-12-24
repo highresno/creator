@@ -218,7 +218,10 @@ fn value_row(
         // These may use all the room their name leaves free.
         _ => after_name(ui, inside, &name),
     };
-    let label = inside.with_max_x(field.left() - tokens::SPACE_2);
+    // One number leaves the room of the other for the name.
+    let is_one = spec.control() == Control::NumberField && spec.unit != Unit::Degrees;
+    let end = if is_one { columns.single(inside).left() } else { field.left() };
+    let label = inside.with_max_x(end - tokens::SPACE_2);
     let id = ui.scope_id().with(("value", at));
     let field_of = Field { at, spec, id, small: false };
     let was = ui.opacity();

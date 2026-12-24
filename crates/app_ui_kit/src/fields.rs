@@ -169,7 +169,8 @@ impl Columns {
         [left, between, right]
     }
 
-    fn single(self, rect: Rect) -> Rect {
+    /// The box of a row with one number.
+    pub(crate) fn single(self, rect: Rect) -> Rect {
         let field = self.pair.map_or(tokens::FIELD_WIDTH, |[field, _]| field);
         rect.with_min_x(rect.right() - field.max(0.0))
     }
