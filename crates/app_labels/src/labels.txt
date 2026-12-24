@@ -131,6 +131,7 @@ command.comp.tab_6 = Go to comp tab 6
 command.comp.tab_7 = Go to comp tab 7
 command.comp.tab_8 = Go to comp tab 8
 command.comp.tab_9 = Go to comp tab 9
+command.file.export = Export film… | render, prores, mov, movie, save, output
 command.file.import = Import… | open, add, media, image, video, footage
 command.file.new_project = New project | new, project, reset, clear, start over
 command.file.open_project = Open project… | file, load
@@ -1441,3 +1442,19 @@ color_written.oklch = OKLCH
 color_written.linear = LINEAR
 color_written.cmyk = CMYK
 unit.stops = EV
+
+# ---------- export ----------
+export.title = Export film
+export.comp = Comp
+export.frames = Frames
+export.kind = Format
+export.alpha = Transparent background
+export.place = File
+export.start = Export
+export.cancel = Cancel
+export.stopping = Stopping
+export.done = Done
+export.show = Show in folder
+file.film = Film
+message.film_done = Film is done
+unit.fps = fps

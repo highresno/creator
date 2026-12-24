@@ -2,7 +2,8 @@
 
 use crate::Window;
 use crate::file_dialogs::{Dialog, show_in_folder};
-use app_commands::{FileRequest, FilesFor};
+use crate::picture::EnginePicture;
+use app_commands::{ExportProgress, FileRequest, FilesFor};
 use app_format::{EXTENSION, FileError};
 use app_project::Store;
 use app_ui_kit::Context;
@@ -50,6 +51,19 @@ impl Window {
                     show_in_folder(Path::new(&media.path));
                 }
             }
+            FileRequest::ChooseExportPlace => {
+                let path = &self.desk.app.export.path;
+                self.dialogs.save_film(path, frame);
+            }
+            FileRequest::StartExport => {
+                let gpu = self.picture.as_ref().map(EnginePicture::gpu);
+                self.films.start(&mut self.desk.app, gpu);
+            }
+            FileRequest::ShowExport => {
+                if let ExportProgress::Done(path) = &self.desk.app.export.progress {
+                    show_in_folder(path);
+                }
+            }
             FileRequest::Reload => self.desk.app.reload_media(),
         }
     }
@@ -62,6 +76,7 @@ impl Window {
             (Dialog::Files(what), _) => self.desk.app.files.look_into(what, files),
             (Dialog::OpenProject, Some(file)) => self.open_project(file),
             (Dialog::SaveProjectAs, Some(file)) => self.save_project_as(file),
+            (Dialog::ExportPlace, Some(file)) => self.desk.app.export.put_in(file.clone()),
             (_, None) => {}
         }
     }

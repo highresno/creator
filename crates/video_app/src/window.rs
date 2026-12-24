@@ -1,3 +1,4 @@
+use crate::export::{Films, films_folder};
 use crate::file_dialogs::FileDialogs;
 use crate::picture::EnginePicture;
 use crate::sound::Sound;
@@ -16,10 +17,11 @@ use std::sync::mpsc::{Receiver, channel};
 pub struct Window {
     pub desk: Desk,
     pub shell: Shell,
-    picture: Option<EnginePicture>,
+    pub(crate) picture: Option<EnginePicture>,
     pub(crate) work: Option<WorkFile>,
     pub(crate) dialogs: FileDialogs<FilesFor>,
     pub(crate) title: String,
+    pub(crate) films: Films,
     sound: Sound,
     fonts: Receiver<Fonts>,
     view: Option<ViewFile>,
@@ -43,12 +45,14 @@ impl Window {
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
             shell.take_up(&mut desk, kept);
+            let films = &mut desk.app.export.choice.folder;
+            *films = films.take().filter(|f| f.is_dir()).or_else(films_folder);
             view
         });
         let dialogs = FileDialogs::new(&cc.egui_ctx);
         let sound = Sound::new(Arc::default());
         let (fonts, title) = (installed_fonts(), String::new());
-        Ok(Self { desk, shell, picture, work, dialogs, title, sound, fonts, view })
+        Ok(Self { desk, shell, picture, work, dialogs, title, films: Films::default(), sound, fonts, view })
     }
 }
 
@@ -80,6 +84,7 @@ fn files(ctx: &Context, folder: Option<&Path>) -> Result<AppFiles, app_media::Me
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.look_after_files(ui.ctx(), frame);
+        self.films.look(&mut self.desk.app, ui.ctx());
         if let Ok(fonts) = self.fonts.try_recv() {
             self.desk.app.fonts = Arc::new(fonts);
         }

@@ -6,6 +6,7 @@ mod app;
 mod command;
 mod comp_cmds;
 mod edit_cmds;
+mod export;
 mod file_cmds;
 mod files;
 mod key_cmds;
@@ -31,8 +32,10 @@ mod view_cmds;
 mod view_tools;
 
 pub use app::{App, Copied, Notice, Pointed, Session, ViewRequest};
+pub use app_media::FilmKind;
 pub use command::{ActsOn, Command, Refused};
 pub use comp_cmds::Tabs;
+pub use export::{ExportChoice, ExportDesk, ExportProgress};
 pub use files::{AppFiles, FileRequest, FilesFor};
 pub use layout_cmds::{LayoutFacts, LayoutRequest};
 pub use media::{Column, Entry, MediaPlace, MediaSession, MediaView, Pick, Search};

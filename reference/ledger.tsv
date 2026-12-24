@@ -454,7 +454,7 @@ rule.export_film	5	partial	app_export/tests/export/films.rs::a_comp_comes_back_f
 rule.export_range	5	partial	app_export/tests/export/films.rs::a_part_of_a_comp_begins_at_the_right_frame_and_sample
 rule.export_cancel	5	partial	app_export/tests/export/faults.rs::canceling_leaves_nothing_and_does_not_touch_the_old_film
 rule.export_missing_files	5	partial	app_export/tests/export/faults.rs::files_that_are_gone_are_all_named_before_anything_is_made
-rule.export_engine	5	open	the engine must give the pictures: PictureSource in crates/app_export/src/plan.rs
+rule.export_engine	5	not_verified	video_app/tests/window/export.rs::a_comp_becomes_a_film
 rule.export_other_programs	5	open	ffprobe reads the films right; nobody has opened one in Premiere, Resolve or QuickTime
 rule.mask_parts	7	not_verified	app_render/tests/pictures/masks.rs::shapes_add_to_and_take_from_each_other
 rule.mask_on_effect	7	not_verified	app_render/tests/pictures/masks.rs::a_mask_on_an_effect_limits_the_effect_and_cuts_nothing
@@ -495,3 +495,4 @@ rule.color_views	5	partial	app_render/tests/pictures/views.rs::a_view_changes_wh
 rule.color_picker	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_picked_and_all_of_it_is_one_step
 rule.color_from_picture	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_taken_from_the_picture
 rule.color_swatches	4	not_verified	video_app/tests/window/properties.rs::a_colour_can_be_written_and_kept
+command.file.export	5	not_verified	video_app/tests/window/export.rs::a_comp_becomes_a_film

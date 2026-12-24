@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 app_audio.workspace = true
 app_commands.workspace = true
+app_export.workspace = true
 app_expr.workspace = true
 app_format.workspace = true
 app_labels.workspace = true

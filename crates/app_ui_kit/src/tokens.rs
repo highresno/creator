@@ -121,6 +121,8 @@ pub const SWITCH_KNOB: f32 = 12.0;
 pub const SWATCH: [f32; 2] = [28.0, 16.0];
 /// So much of the title of a window over the panels always stays on screen.
 pub const DIALOG_GRIP: f32 = 80.0;
+/// The line that shows how far something has come.
+pub const PROGRESS: f32 = 4.0;
 /// A key on the keyboard in the settings, at most.
 pub const KEY_CAP: f32 = 44.0;
 pub const MENU_MIN_WIDTH: f32 = 200.0;

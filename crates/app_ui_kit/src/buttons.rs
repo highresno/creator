@@ -171,6 +171,20 @@ pub fn nav_row(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response {
     response
 }
 
+/// A button with words. `strong` = the one thing he came for.
+pub fn word_button(ui: &Ui, id: Id, rect: Rect, words: &str, strong: bool) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    let color = if strong {
+        let fill = if response.hovered() { tokens::mix(tokens::TEXT, 0.2, tokens::ACCENT) } else { tokens::ACCENT };
+        ui.painter().rect_filled(rect, tokens::RADIUS, fill);
+        tokens::ON_ACCENT
+    } else {
+        ground(ui, rect, Look::Tile, false, response.hovered()).unwrap_or(tokens::TEXT)
+    };
+    text_in(ui.painter(), rect, Align2::CENTER_CENTER, words, Type::MenuStrong, color);
+    response
+}
+
 /// A key on a drawn keyboard. Violet when it does something.
 pub fn key_cap(ui: &Ui, id: Id, rect: Rect, words: &str, used: bool, current: bool) -> Response {
     let response = ui.interact(rect, id, Sense::click());

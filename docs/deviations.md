@@ -4,6 +4,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-24 | A window for making a film, found with search or in the menu of the app's sign: format, transparent background, place, progress. No key | The prototype could not export. The Render panel comes in the third round and uses the same parts | yes |
 | 2026-12-24 | The list of keys in Settings is made from the keys the app really has, so there is no column of verbs, and Num and arrows are on the keyboard too | The prototype kept a second list by hand | yes |
 | 2026-12-24 | "Recent" in the colour picker is there from the first colour he picks | An empty row says nothing | yes |
 | 2026-12-24 | A colour taken from the picture is the light that is there, also above white | The prototype read what the screen showed | yes |

@@ -3,6 +3,7 @@
 
 mod bench;
 mod docking;
+mod export;
 mod files;
 mod pictures;
 mod properties;

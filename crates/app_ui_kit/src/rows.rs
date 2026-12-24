@@ -111,6 +111,15 @@ fn value_row(
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT_MUTED);
 }
 
+/// A row of its own that is not a value of the project: its name to the left, on a lighter ground. Gives the room for
+/// what stands to the right.
+pub fn plain(ui: &Ui, row: Rect, name: &str) -> Rect {
+    ui.painter().rect_filled(row, tokens::SQUARE, tokens::SURFACE_RAISED);
+    let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
+    let name = text_in(ui.painter(), inside, Align2::LEFT_CENTER, name, Type::Label, tokens::TEXT_MUTED);
+    inside.with_min_x(name.right() + tokens::SPACE_2)
+}
+
 /// What a value is called.
 pub fn name_of(spec: &ParamSpec) -> String {
     match &spec.name {

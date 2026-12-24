@@ -1,6 +1,7 @@
 //! What is where in the window, and which panel the keys go to.
 
 use crate::docking::Docking;
+use crate::export::ExportWindow;
 use crate::notices::Notices;
 use crate::properties::Properties;
 use crate::search::Search;
@@ -31,6 +32,7 @@ pub struct Shell {
     properties: Properties,
     search: Search,
     pub(crate) settings: Settings,
+    pub(crate) export: ExportWindow,
     notices: Notices,
 }
 
@@ -59,8 +61,9 @@ impl Shell {
         crate::layer_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
         // The key that closes it does nothing else.
-        let dialog_open = self.settings.is_open();
+        let dialog_open = self.settings.is_open() || self.export.is_open();
         self.settings.show(ui.ctx(), desk);
+        self.export.show(ui.ctx(), desk);
         self.search.show(ui, desk);
         self.notices.show(ui, desk);
         // Last, when it is known what is under the pointer.
@@ -103,6 +106,7 @@ impl Shell {
                 ViewRequest::ToggleList(_) => {}
                 ViewRequest::PickParent => crate::layer_menus::parent(ui.ctx(), None),
                 ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
+                ViewRequest::OpenExport => self.export.open(),
                 ViewRequest::OpenSettings(page) => self.settings.open(page),
                 // The viewer thread opens the text here.
                 ViewRequest::EditText => {}

@@ -27,6 +27,12 @@ pub enum FileRequest {
     NewProject,
     OpenProject,
     SaveProjectAs,
+    /// Where the next film goes.
+    ChooseExportPlace,
+    /// With what is in `App::export`.
+    StartExport,
+    /// The film that was made, in its folder.
+    ShowExport,
 }
 
 pub type AppFiles = Files<FilesFor>;

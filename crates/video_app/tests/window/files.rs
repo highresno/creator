@@ -36,7 +36,6 @@ fn files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened() {
     assert_eq!(count(&mut bench), (1, 1));
     assert!(bench.window().desk.app.comp().is_some(), "the comp in it is shown");
     bench.window().dropped(vec![folder.join("not there.create")]);
-    assert_eq!((count(&mut bench), bench.window().desk.app.notices.len()), ((1, 1), 1), "he stays where he was");
     bench.settle();
     assert_eq!((count(&mut bench), bench.window().shell.messages().len()), ((1, 1), 1), "he stays where he was");
 }

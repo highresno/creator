@@ -49,12 +49,10 @@ struct Asked {
 
 impl EnginePicture {
     pub fn start(state: RenderState, ctx: &Context, pool: Option<&Arc<MediaPool>>) -> std::io::Result<Self> {
-        let info = state.adapter.get_info();
-        let name = format!("{} ({:?}, {} {})", info.name, info.backend, info.driver, info.driver_info);
-        log::info!("graphics card: {name}");
+        let gpu = gpu(&state);
+        log::info!("graphics card: {}", gpu.name);
         // A fault on the card is written down, and the next picture tried: it never takes the app with it.
         state.device.on_uncaptured_error(Arc::new(|e| log::error!("graphics card: {e}")));
-        let gpu = Gpu { device: state.device.clone(), queue: state.queue.clone(), name };
         let ready = ctx.clone();
         let engine = Engine::start(gpu, move || ready.request_repaint())?;
         let arrived = Arc::new(AtomicU64::default());
@@ -70,6 +68,11 @@ impl EnginePicture {
             None => Arc::new(NoMedia),
         };
         Ok(Self { engine, state, media, arrived, asked: None, shown: None, newest: None, reading: None })
+    }
+
+    /// The card, for another engine beside this one.
+    pub fn gpu(&self) -> Gpu {
+        gpu(&self.state)
     }
 
     /// Asks when something has changed, and gives the newest picture there is.
@@ -137,4 +140,10 @@ impl EnginePicture {
         drop(painter);
         self.newest = Some(picture);
     }
+}
+
+fn gpu(state: &RenderState) -> Gpu {
+    let info = state.adapter.get_info();
+    let name = format!("{} ({:?}, {} {})", info.name, info.backend, info.driver, info.driver_info);
+    Gpu { device: state.device.clone(), queue: state.queue.clone(), name }
 }

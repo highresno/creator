@@ -6,9 +6,8 @@ use app_commands::{Preferences, SettingsPage};
 use app_labels::text as label;
 use app_ui_kit::buttons::{nav_row, switch};
 use app_ui_kit::dialog::Dialog;
-use app_ui_kit::paint::{standing_line, text_in};
-use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Context, Desk, Rect, Ui, vec2};
+use app_ui_kit::paint::standing_line;
+use app_ui_kit::{Context, Desk, Rect, Ui, rows, tokens, vec2};
 use keys_page::KeysPage;
 
 const SIZE: [f32; 2] = [1100.0, 660.0];
@@ -71,9 +70,7 @@ fn files(ui: &Ui, preferences: &mut Preferences, room: Rect) {
         ("preference.media_row_colors", &mut preferences.media_row_colors),
     ];
     for (name, on) in switches {
-        ui.painter().rect_filled(row, tokens::SQUARE, tokens::SURFACE_RAISED);
-        let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
-        text_in(ui.painter(), inside, Align2::LEFT_CENTER, label(name), Type::Label, tokens::TEXT_MUTED);
+        let inside = rows::plain(ui, row, label(name));
         if switch(ui, ui.scope_id().with(name), inside.right_center(), *on).clicked() {
             *on = !*on;
         }

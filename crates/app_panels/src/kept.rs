@@ -2,7 +2,7 @@
 
 use crate::docking::Layouts;
 use crate::shell::Shell;
-use app_commands::{Preferences, Shelf};
+use app_commands::{ExportChoice, Preferences, Shelf};
 use app_project::CompId;
 use app_ui_kit::Desk;
 
@@ -17,14 +17,17 @@ pub struct Kept {
     pub settings_at: Option<[f32; 2]>,
     /// The colours he keeps.
     pub shelf: Shelf,
+    pub export: ExportChoice,
+    pub export_at: Option<[f32; 2]>,
 }
 
 impl Kept {
     /// Read from a file, it may be anything.
     #[must_use]
     pub fn sound(self) -> Self {
-        let settings_at = self.settings_at.filter(|at| at.iter().all(|n| n.is_finite()));
-        Self { layouts: self.layouts.sound(), settings_at, shelf: self.shelf.sound(), ..self }
+        let place = |at: Option<[f32; 2]>| at.filter(|at| at.iter().all(|n| n.is_finite()));
+        let (settings_at, export_at) = (place(self.settings_at), place(self.export_at));
+        Self { layouts: self.layouts.sound(), settings_at, export_at, shelf: self.shelf.sound(), ..self }
     }
 }
 
@@ -37,14 +40,18 @@ impl Shell {
             preferences: desk.app.preferences.clone(),
             settings_at: self.settings.dialog.at.map(Into::into),
             shelf: desk.app.shelf.clone(),
+            export: desk.app.export.choice.clone(),
+            export_at: self.export.dialog.at.map(Into::into),
         }
     }
 
     pub fn take_up(&mut self, desk: &mut Desk, kept: Kept) {
         self.docking.layouts = kept.layouts;
         self.settings.dialog.at = kept.settings_at.map(Into::into);
+        self.export.dialog.at = kept.export_at.map(Into::into);
         desk.app.preferences = kept.preferences;
         desk.app.shelf = kept.shelf;
+        desk.app.export.choice = kept.export;
         desk.app.set_open_comps(kept.open_comps);
         let project = desk.app.store.project();
         let there = kept.comp.filter(|c| project.comp(*c).is_some());

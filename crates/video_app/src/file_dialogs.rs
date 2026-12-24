@@ -15,6 +15,7 @@ pub enum Dialog<For> {
     Files(For),
     OpenProject,
     SaveProjectAs,
+    ExportPlace,
 }
 
 pub struct FileDialogs<For> {
@@ -46,11 +47,26 @@ impl<For: Copy + Send + 'static> FileDialogs<For> {
         match what {
             Dialog::Files(_) if several => self.wait(what, dialog.pick_files(), |files| files),
             Dialog::Files(_) | Dialog::OpenProject => self.wait(what, dialog.pick_file(), |file| vec![file]),
+            Dialog::ExportPlace => {}
             Dialog::SaveProjectAs => {
                 let name = format!("{}.{EXTENSION}", app_labels::text("file.project_name"));
                 self.wait(what, dialog.set_file_name(name).save_file(), |file| vec![file]);
             }
         }
+    }
+
+    /// Where a film goes. The system asks before he takes the place of another.
+    pub fn save_film(&mut self, now: &Path, frame: &eframe::Frame) {
+        if self.open {
+            return;
+        }
+        let name = now.file_name().unwrap_or_default().to_string_lossy();
+        let mut dialog = AsyncFileDialog::new().set_parent(frame).set_file_name(name);
+        if let Some(folder) = now.parent().filter(|f| f.is_dir()) {
+            dialog = dialog.set_directory(folder);
+        }
+        let dialog = dialog.add_filter(app_labels::text("file.film"), &["mov"]);
+        self.wait(Dialog::ExportPlace, dialog.save_file(), |file| vec![file]);
     }
 
     /// What he chose, once. Closing the dialog gives no files.

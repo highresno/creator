@@ -1,5 +1,6 @@
 use crate::ViewTool;
 use crate::comp_cmds::Tabs;
+use crate::export::ExportDesk;
 use crate::files::{AppFiles, FileRequest};
 use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
@@ -104,6 +105,7 @@ pub enum ViewRequest {
     PickColorProfile,
     /// On this page, or the one he was on.
     OpenSettings(Option<SettingsPage>),
+    OpenExport,
 }
 
 /// The project and what is picked in it. No window, no graphics card: every action can be tested with this alone.
@@ -118,6 +120,7 @@ pub struct App {
     pub notices: Vec<Notice>,
     /// What he has chosen in the settings window.
     pub preferences: Preferences,
+    pub export: ExportDesk,
     /// The window keeps this right.
     pub layout: LayoutFacts,
     /// A new number each time a key goes down, `None` when none is held. Steps made while it is held become one.

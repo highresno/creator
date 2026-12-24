@@ -59,6 +59,14 @@ pub fn standing_line(painter: &Painter, x: f32, top: f32, bottom: f32, color: Co
     painter.rect_filled(line, tokens::SQUARE, color);
 }
 
+/// How much of something is done, 0 to 1.
+pub fn progress(painter: &Painter, rect: Rect, part: f32) {
+    let line = Rect::from_center_size(rect.center(), egui::vec2(rect.width(), tokens::PROGRESS));
+    painter.rect_filled(line, tokens::RADIUS_SMALL, tokens::SURFACE_OVERLAY);
+    let done = line.with_max_x(line.left() + line.width() * part.clamp(0.0, 1.0));
+    painter.rect_filled(done, tokens::RADIUS_SMALL, tokens::ACCENT);
+}
+
 /// The pattern under everything see-through.
 pub fn checker(painter: &Painter, rect: Rect) {
     let seen = rect.intersect(painter.clip_rect());
