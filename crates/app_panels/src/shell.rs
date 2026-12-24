@@ -71,6 +71,8 @@ impl Shell {
         let room = Rect::from_min_max(rest.min + vec2(tokens::AREA_GAP, 0.0), rest.max - vec2(tokens::AREA_GAP, 0.0));
         let Self { docking, viewer, timeline, properties, media, nodes, render, .. } = self;
         let mut away = vec![Panel::Nodes, Panel::Render];
+        // The panel it hangs in says so again.
+        desk.app.session.hangs = false;
         docking.show(ui, desk, room, &mut |ui, desk, which, room| {
             away.retain(|panel| *panel != which);
             // While a panel is drawn its own nodes are at hand.

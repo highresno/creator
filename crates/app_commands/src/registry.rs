@@ -82,7 +82,7 @@ impl Registry {
     fn check(&self, id: &str, app: &App) -> Result<&Command, Refused> {
         let command = self.get(id).ok_or(Refused::Unknown)?;
         // In the middle of a drag nothing else may happen: keys do not reach commands until it is let go or cancelled.
-        if app.store.is_dragging() {
+        if app.store.is_dragging() || app.session.hangs {
             return Err(Refused::Grey(Reason("busy")));
         }
         command.needs.check(app).map_err(Refused::Grey)?;

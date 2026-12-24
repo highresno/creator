@@ -456,3 +456,22 @@ fn the_keys_of_a_mask_stand_under_each_effect_that_uses_it() {
     app.session.timeline.rows.values_mut().for_each(|r| assert!(!r.is_empty()));
     bench.picture("timeline_mask_keys");
 }
+
+#[test]
+fn nothing_else_begins_while_copies_hang_on_the_pointer() {
+    let mut bench = three();
+    let app = &mut bench.window().desk.app;
+    let all: Vec<_> = app.comp().unwrap().draw_order().iter().map(|l| l.id).collect();
+    app.pick(all);
+    bench.point(x(60), 838.0);
+    bench.window().desk.run("km.duplicate_move");
+    bench.settle();
+    let busy = |bench: &mut Bench| bench.window().desk.why_not("layer.scale").is_some_and(|why| why.0 == "busy");
+    assert!(busy(&mut bench), "scaling in the viewer began too, and each kept the pointer from the other");
+    bench.window().desk.run("layer.scale");
+    bench.harness.step();
+    bench.harness.key_press(Key::Escape);
+    bench.settle();
+    assert!(!busy(&mut bench));
+    assert_eq!(layers(&mut bench).len(), 3);
+}

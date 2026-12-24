@@ -51,6 +51,8 @@ pub struct Session {
     /// Picked keyframes. May hold keys that are gone.
     pub keys: BTreeSet<KeyId>,
     pub auto_key: bool,
+    /// Something hangs on the pointer until he clicks, perhaps before the project knows of it. No command runs meanwhile.
+    pub hangs: bool,
     pub playing: bool,
     /// What the pointer does in the viewer.
     pub view_tool: ViewTool,

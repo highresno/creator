@@ -175,6 +175,7 @@ impl Timeline {
             inside(ui, rect, "groups", |ui| self.groups.show(ui, desk, &comp, rect));
         }
         if self.hand.is_modal() {
+            desk.app.session.hangs = true;
             pointer::shield(ui.ctx(), seen);
         }
         self.tool_box(ui, desk, over);
