@@ -37,6 +37,11 @@ pub fn commands() -> Vec<Command> {
             let using = app.session.active;
             app.on_pointed("value.expression_bake", |e, at| app_expr::to_keys(e, at, runner, using))
         }),
+        not_layers("value.copy_expression", can_copy_code, copy_code),
+        one("value.paste_expression", can_paste_code, |app| {
+            let (Ok(at), Some(code)) = (pointed(app), app.session.copied_code.clone()) else { return Ok(()) };
+            app.write_code_as("value.paste_expression", &at, &code)
+        }),
         one("value.expression_remove", has_code, |app| app.on_pointed("value.expression_remove", app_expr::remove)),
     ]
 }
@@ -294,6 +299,29 @@ fn has_code_on(app: &App) -> Result<(), Reason> {
     when(app.expressions.is_some(), "no_expression")
 }
 
+fn code_of(project: &Project, at: &Address) -> Option<String> {
+    project.prop(at)?.expression.as_ref().map(|code| app_expr::shown(project, at, code))
+}
+
+fn copy_code(app: &mut App) {
+    let Ok(at) = pointed(app) else { return };
+    app.session.copied_code = code_of(app.store.project(), &at);
+    app.notices.push(Notice::done("message.copied", app_labels::text("value.expression").to_owned()));
+}
+
+fn can_copy_code(app: &App) -> Result<(), Reason> {
+    let code = code_of(app.store.project(), &pointed(app)?).ok_or(Reason("no_expression"))?;
+    when(app.session.copied_code.as_ref() != Some(&code), "already_copied")
+}
+
+fn can_paste_code(app: &App) -> Result<(), Reason> {
+    can_have_code(app)?;
+    let copied = app.session.copied_code.as_ref().ok_or(Reason("nothing_copied"))?;
+    let all = pointed(app).map(|at| app.same_value(&at))?;
+    let has = |at: &Address| code_of(app.store.project(), at).as_ref() == Some(copied);
+    when(!all.iter().all(has), "already_there")
+}
+
 impl App {
     fn on_pointed(
         &mut self,
@@ -321,8 +349,11 @@ impl App {
 
     /// He wrote code for a value. Nothing written takes it away.
     pub fn write_code(&mut self, at: &Address, code: &str) -> Result<(), EditError> {
+        self.write_code_as("value.expression", at, code)
+    }
+
+    fn write_code_as(&mut self, step: &'static str, at: &Address, code: &str) -> Result<(), EditError> {
         let (all, using) = (self.same_value(at), self.session.active);
-        self.store
-            .edit("value.expression", self.place(), |e| all.iter().try_for_each(|at| app_expr::set(e, at, code, using)))
+        self.store.edit(step, self.place(), |e| all.iter().try_for_each(|at| app_expr::set(e, at, code, using)))
     }
 }

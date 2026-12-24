@@ -160,3 +160,40 @@ fn nothing_of_the_engine_is_there_that_was_not_weighed() {
         assert_eq!(s.run("rotation", &format!("typeof {word} === 'undefined' ? 1 : 0"), 0), [1.0], "{word}");
     }
 }
+
+#[test]
+fn numbers_in_code_are_found_and_changed() {
+    let code = "// é 9\nvar speed = 2;\namount = -30.5; a = 1; a = a + 0x10;\nwiggle(speed, amount) + position[0] - 4\n[1, 'x 7', 1e3]";
+    let all = app_expr::numbers(code);
+    let seen: Vec<_> = all.iter().map(|n| (n.name.as_deref(), n.value, n.decimals, n.is_place)).collect();
+    let plain = |v, place| (None, v, 0, place);
+    let named = [(Some("speed"), 2.0, 0, false), (Some("amount"), -30.5, 1, false)];
+    assert_eq!(seen[..2], named);
+    assert_eq!(seen[2..], [plain(1.0, false), plain(0.0, true), plain(4.0, false), plain(1.0, false)]);
+    let with = |i: usize, to: &str| app_expr::with_number(code, &all[i], to);
+    assert_eq!(with(1, "7"), code.replace("-30.5", "7"));
+    assert_eq!(with(0, "-2"), code.replace("speed = 2", "speed = -2"));
+    assert_eq!(with(4, "-3"), code.replace("- 4", "- (-3)"));
+    assert!(app_expr::numbers("1 +").is_empty());
+}
+
+#[test]
+fn a_value_follows_only_the_number_it_was_pulled_to() {
+    let mut s = Scene::new();
+    let (at, to) = (s.at(s.over, "position"), s.at(s.box_, "position"));
+    let (turn, own) = (s.at(s.over, "rotation"), s.value(&at, 0));
+    let mut follow = |at: &Address, to: &Address, part| {
+        let code = app_expr::following(&s.eval(), at, to, part).unwrap();
+        s.write(at, &code);
+        assert_eq!(s.fault(at, 0), None, "{code}");
+        let made = s.value(at, 0).numbers().to_vec();
+        s.write(at, "");
+        made
+    };
+    let there = follow(&at, &to, None);
+    assert_eq!(follow(&at, &to, Some(0)), [there[0], own.numbers()[1]]);
+    assert_eq!(follow(&at, &to, Some(1)), [own.numbers()[0], there[1]]);
+    assert_eq!(follow(&turn, &to, Some(1)), [there[1]]);
+    assert_eq!(follow(&turn, &to, None), [there[0]]);
+    assert_eq!(follow(&at, &turn, None), [0.0, 0.0]);
+}

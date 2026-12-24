@@ -53,6 +53,22 @@ pub enum SearchState {
     Open,
 }
 
+/// Values with code, and those where it does not work: groups of a search, not of a layer.
+const CODE: &str = "section.expression";
+const CODE_FAULTS: &str = "section.expression_fault";
+
+impl Found {
+    /// It is found because it has code.
+    pub fn is_code(&self) -> bool {
+        self.has_fault() || *self.wanted.group == *CODE
+    }
+
+    /// Its code does not work.
+    pub fn has_fault(&self) -> bool {
+        *self.wanted.group == *CODE_FAULTS
+    }
+}
+
 impl SavedSearch {
     /// Do they find the same?
     pub fn is_like(&self, other: &Self) -> bool {
@@ -155,7 +171,39 @@ impl App {
         }
         // Sound, transform and what a layer is come before its effects, also when the first layer has none of them.
         groups.sort_by_key(|(g, _)| g.at.first().map(|s| if matches!(s.group, RowGroup::Part(_)) { 1 } else { 0 }));
-        groups.into_iter().flat_map(|(whole, lines)| std::iter::once(whole).chain(lines)).collect()
+        let mut out: Vec<_> =
+            groups.into_iter().flat_map(|(whole, lines)| std::iter::once(whole).chain(lines)).collect();
+        out.extend(self.code_to_find(&out));
+        out
+    }
+
+    /// All values with code, and all of them where something is wrong: a line for the lot, and one for each value.
+    fn code_to_find(&self, all: &[Found]) -> Vec<Found> {
+        let (project, eval, now) = (self.store.project(), self.eval(), self.now());
+        let of_code =
+            |s: &&Spot| s.value.as_ref().and_then(|at| project.prop(at)).is_some_and(|p| p.expression.is_some());
+        let coded: Vec<(&Found, &Spot)> =
+            all.iter().flat_map(|f| f.at.iter().filter(of_code).map(move |s| (f, s))).collect();
+        let is_wrong = |s: &Spot| s.value.as_ref().zip(now).is_some_and(|(at, now)| eval.fault(at, now).is_some());
+        let wrong: Vec<_> = coded.iter().copied().filter(|(_, s)| is_wrong(s)).collect();
+        let mut out = Vec::new();
+        for (code, found) in [(CODE, coded), (CODE_FAULTS, wrong)] {
+            if found.is_empty() {
+                continue;
+            }
+            let name = app_labels::text(code).to_owned();
+            let line = |value: Option<ParamKey>, nth, name: &str, at| {
+                let wanted = Wanted { group: code.into(), value };
+                Found { wanted, nth, name: name.to_owned(), group: app_labels::text(code).to_owned(), at }
+            };
+            out.push(line(None, 0, &name, found.iter().map(|(_, s)| (*s).clone()).collect()));
+            // One that is wrong has its line there already.
+            let lines = found.iter().filter(|(_, s)| code == CODE_FAULTS || !is_wrong(s));
+            out.extend(lines.enumerate().map(|(nth, (value, spot))| {
+                line(spot.value.as_ref().map(|at| at.param.clone()), nth, &value.name, vec![(*spot).clone()])
+            }));
+        }
+        out
     }
 
     pub fn is_found_open(&self, found: &Found) -> bool {
@@ -201,7 +249,7 @@ impl App {
     /// What is open on all the layers in question, the whole group instead of each of its values.
     pub fn open_values(&self) -> Vec<Found> {
         let mut out: Vec<Found> = Vec::new();
-        for found in self.values_to_find().into_iter().filter(|f| self.is_found_open(f)) {
+        for found in self.values_to_find().into_iter().filter(|f| !f.is_code() && self.is_found_open(f)) {
             let of_whole =
                 |o: &Found| o.wanted.value.is_none() && o.wanted.group == found.wanted.group && o.nth == found.nth;
             if found.wanted.value.is_none() || !out.iter().any(of_whole) {
@@ -285,7 +333,7 @@ fn hits<'a>(all: &'a [Found], search: &SavedSearch) -> Vec<&'a Found> {
             whole.extend(on.then_some(group));
             on
         } else {
-            wanted || !whole.contains(&group) && fits(&found.name)
+            wanted || !found.is_code() && !whole.contains(&group) && fits(&found.name)
         };
         out.extend(on.then_some(found));
     }

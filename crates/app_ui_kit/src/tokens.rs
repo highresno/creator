@@ -298,6 +298,9 @@ pub const RANGE_FIELD: f32 = 92.0;
 pub const WAVE_OFF: f32 = 0.14;
 pub const WAVE_INSIDE: f32 = 0.5;
 pub const WAVE_STEP: f32 = 3.0;
+/// Between two places on the curve of a value with code, and how strong its second number is.
+pub const CURVE_STEP: f32 = 3.0;
+pub const CURVE_SECOND: f32 = 0.45;
 pub const MARKER: f32 = 9.0;
 pub const MARKER_HEIGHT: f32 = 14.0;
 pub const MARKER_BAR: f32 = 4.0;

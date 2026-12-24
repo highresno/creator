@@ -499,10 +499,12 @@ command.properties.frame_all = Scroll Properties to the top | frame, focus, scro
 command.properties.frame_selected = Scroll to selected effect | frame, focus, scroll, effect
 command.part.reset = Reset all values | effect, shape, animator, default, reset
 command.value.copy_value = Copy value | copy, value, driver, master
+command.value.copy_expression = Copy expression | expression, copy, code
 command.value.expression = Edit expression | expression, code, javascript, add, wiggle, loop, formula, script
 command.value.expression_bake = Expression to keyframes | expression, bake, convert, keys
 command.value.expression_remove = Remove expression | expression, delete, clear
 command.value.expression_toggle = Turn expression on or off | expression, disable, enable, mute
+command.value.paste_expression = Paste expression | expression, paste, code
 command.value.paste_value = Paste value | paste, value, same
 command.value.paste_driver = Paste as driver | driver, link, paste, follow, copy driver
 command.value.remove_driver = Remove driver | driver, unlink, remove
@@ -651,6 +653,9 @@ category.vector = Vector
 # ---------- sections ----------
 section.sound = Audio
 section.output = Effect output
+value.expression = Expression
+section.expression = Expressions
+section.expression_fault = Expression errors
 section.transform = Transform
 
 # ---------- values ----------

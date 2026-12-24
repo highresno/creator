@@ -121,6 +121,8 @@ pub(crate) struct Line<'a> {
     /// It is on already.
     pub current: bool,
     pub grey: bool,
+    /// Something is wrong with it.
+    pub danger: bool,
 }
 
 pub(crate) fn line(ui: &mut Ui, row: &Line<'_>) -> Response {
@@ -139,7 +141,11 @@ pub(crate) fn line(ui: &mut Ui, row: &Line<'_>) -> Response {
     let words = badge.map_or(words, |b| words.with_max_x(b.left() - tokens::SPACE_3));
     let lines = if row.about.is_empty() { [0.0, 0.0] } else { [-9.0, 9.0] };
     let [top, bottom] = lines.map(|y| words.translate(vec2(0.0, y)));
-    let color = if row.current { tokens::ACCENT } else { tokens::TEXT };
+    let color = match (row.current, row.danger) {
+        (true, _) => tokens::ACCENT,
+        (_, true) => tokens::DANGER,
+        _ => tokens::TEXT,
+    };
     text_in(painter, top, Align2::LEFT_CENTER, row.name, Type::MenuStrong, shade(color));
     text_in(painter, bottom, Align2::LEFT_CENTER, row.about, Type::Label, tokens::TEXT_MUTED);
     response
@@ -175,7 +181,10 @@ impl SearchBox {
                 for (i, hit) in hits.iter().enumerate() {
                     let Hit { icon, name, about, key, grey, .. } = hit;
                     let lit = i == self.picked;
-                    let row = line(ui, &Line { icon, name, about, key: *key, lit, current: false, grey: *grey });
+                    let row = line(
+                        ui,
+                        &Line { icon, name, about, key: *key, lit, current: false, grey: *grey, danger: false },
+                    );
                     if row.hovered() && ui.input(|i| i.pointer.is_moving()) {
                         self.picked = i;
                     }

@@ -1,14 +1,14 @@
 //! The code of a value: a line under its row, or a box by the pointer where there is no room for one. It works while
 //! he types; Enter keeps it, Shift+Enter gives a new line, Esc takes it back.
 
-use super::now;
+use super::{code_numbers, now};
 use crate::board::on_screen;
 use crate::buttons::tip;
 use crate::menu::{self, Menu, Pointed, Row};
 use crate::paint::{frame, text};
 use crate::text_input::{self, CodeKeys};
 use crate::tokens::{self, Type};
-use crate::whip::whip;
+use crate::whip::{is_pulled, whip};
 use crate::{Desk, keys};
 use app_project::{Address, Family, Thing};
 use egui::{Align2, Area, Context, CursorIcon, Event, Frame, Id, Order, Pos2, Rect, Sense, Ui, pos2, vec2};
@@ -94,7 +94,10 @@ pub fn height(ui: &Ui, desk: &Desk, at: &Address, wide: f32) -> f32 {
     let Some(words) = words_of(ui.ctx(), desk, at) else { return 0.0 };
     let place = Rect::from_min_size(Pos2::ZERO, vec2(wide, tokens::CONTROL));
     let fault = if told(ui.ctx(), desk, at).is_some() { LINE } else { 0.0 };
-    box_height(ui, &words, code_box(place).width()) + fault + tokens::SPACE_1
+    box_height(ui, &words, code_box(place).width())
+        + fault
+        + code_numbers::height(ui.ctx(), &named_in(ui.ctx(), at, &words))
+        + tokens::SPACE_1
 }
 
 /// The value works with what he has typed, or with the last code that did when this does not.
@@ -142,6 +145,11 @@ fn told(ctx: &Context, desk: &Desk, at: &Address) -> Option<String> {
     // The list of words lies there.
     let listed = !now.quiet && !fitting(desk, &now).is_empty();
     now.fault.filter(|_| !listed)
+}
+
+/// The code whose named numbers have rows: while he writes the last that worked, so that they do not come and go.
+fn named_in(ctx: &Context, at: &Address, words: &str) -> String {
+    editing(ctx).filter(|e| e.at == *at && e.fault.is_some()).map_or_else(|| words.to_owned(), |e| e.good)
 }
 
 fn words_of(ctx: &Context, desk: &Desk, at: &Address) -> Option<String> {
@@ -193,18 +201,64 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
                 let edge = if fault.is_some() { tokens::DANGER } else { tokens::BORDER_CONTROL };
                 frame(ui.painter(), field, tokens::RADIUS, edge);
             }
-            text_input::code_at_rest(ui, field, &words, on);
-            if response.clicked() {
+            let on_number = code_numbers::at_rest(ui, desk, at, (field, id), &words, on);
+            if response.clicked() || on_number {
                 open(ui.ctx(), desk, at, "");
             }
         }
     }
+    let mut below = field.bottom();
     if let Some(fault) = fault {
+        below += LINE;
         let under = Rect::from_min_size(field.left_bottom(), vec2(field.width(), LINE));
         crate::paint::text_in(ui.painter(), under, Align2::LEFT_CENTER, &fault, Type::Small, tokens::DANGER);
         if crate::paint::width(ui.painter(), &fault, Type::Small) > under.width() {
             tip(ui.interact(under, id.with("fault"), Sense::hover()), &fault, None);
         }
+    }
+    // Read again: he may have ended the writing just now, and the numbers are then those of what he wrote.
+    if let Some(words) = words_of(ui.ctx(), desk, at) {
+        let named = named_in(ui.ctx(), at, &words);
+        let rows = Rect::from_min_max(pos2(field.left(), below), place.right_bottom());
+        code_numbers::rows(ui, desk, at, (rows.with_max_x(place.right() - tokens::SPACE_2), id), &named);
+    }
+}
+
+/// A button on the row of a value itself: he pulls a line from it, and the value follows the one he lets go on. There
+/// when the pointer is on the row, and not when the code under it has one.
+pub fn whip_from_row(ui: &Ui, desk: &mut Desk, at: &Address, (row, button): (Rect, Rect), id: Id) {
+    let id = id.with("whip");
+    let is_free = desk.app.store.project().prop(at).is_some_and(|p| p.expression.is_none());
+    let on_row = ui.rect_contains_pointer(row) && !desk.pulling && ui.ctx().dragged_id().is_none_or(|d| d == id);
+    let wanted = on_row && is_free && editing(ui.ctx()).is_none() && !menu::any_open(ui.ctx());
+    if !is_pulled(ui.ctx(), id) && (!wanted || desk.app.is_locked(at.owner) || desk.app.wired(at).is_some()) {
+        return;
+    }
+    if let Some(pointed) = whip(ui, desk, id, button, ("whip", app_labels::text("code.pick")))
+        && let Some(to) = &pointed.value
+    {
+        read(ui.ctx(), desk, at, to, pointed.component);
+    }
+}
+
+/// The `=` of a value with code where there is no room for the code itself: a click opens it, and it says what is wrong.
+pub fn small_sign(ui: &Ui, desk: &mut Desk, at: &Address, place: Rect, id: Id) {
+    let project = desk.app.store.project();
+    let Some(code) = project.prop(at).and_then(|p| p.expression.as_ref()) else { return };
+    let (on, words) = (code.enabled, app_expr::shown(project, at, code));
+    let fault = fault(desk, at).filter(|_| on);
+    let color = match (&fault, on) {
+        (Some(_), _) => tokens::DANGER,
+        (None, true) => tokens::ACCENT,
+        (None, false) => tokens::TEXT_MUTED,
+    };
+    let response = tip(ui.interact(place, id.with("sign"), Sense::click()), &fault.unwrap_or(words), None);
+    if response.hovered() {
+        ui.painter().rect_filled(place, tokens::RADIUS, tokens::surface_raised());
+    }
+    text(ui.painter(), place.center(), Align2::CENTER_CENTER, "=", Type::Number, color);
+    if response.clicked() && editing(ui.ctx()).is_none() && !desk.app.is_locked(at.owner) {
+        open(ui.ctx(), desk, at, "");
     }
 }
 
@@ -274,10 +328,18 @@ fn write(ui: &mut Ui, desk: &mut Desk, mut now: Editing, field: Rect, id: Id, ed
 
 /// He pulled a line to another value: the code that reads it goes in where the caret is.
 fn read(ctx: &Context, desk: &mut Desk, at: &Address, to: &Address, component: Option<u8>) {
+    if at == to {
+        return;
+    }
     let writing = editing(ctx).filter(|e| e.at == *at);
     let amid = writing.as_ref().is_some_and(|now| !now.typed.trim().is_empty());
     let component = component.map(usize::from);
-    let Some(code) = app_expr::address(&desk.app.eval(), at, to, component, amid) else { return };
+    let eval = desk.app.eval();
+    let code = match amid {
+        true => app_expr::address(&eval, at, to, component, true),
+        false => app_expr::following(&eval, at, to, component),
+    };
+    let Some(code) = code else { return desk.say("reason.another_kind") };
     match writing {
         Some(mut now) => {
             insert(&mut now, 0, &code);

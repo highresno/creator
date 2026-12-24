@@ -360,11 +360,13 @@ track.hidden	yes
 track.locked	no	what he has locked is his to unlock
 track.rename	no	it waits for typing. Use rename in change
 value.copy_value	yes
+value.copy_expression	yes
 value.expression	no	it waits for typing. Use expression in change
 value.expression_bake	yes
 value.expression_remove	yes
 value.expression_toggle	yes
 value.paste_driver	yes
+value.paste_expression	yes
 value.paste_value	yes
 value.remove_driver	yes
 value.select_driven	yes

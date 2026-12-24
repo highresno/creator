@@ -4,23 +4,23 @@ use crate::bench::Bench;
 use app_project::{Address, Thing, Value};
 use egui::{Key, Modifiers};
 
-const ROTATION: [f32; 2] = [1490.0, 397.0];
+pub const ROTATION: [f32; 2] = [1490.0, 397.0];
 /// The code under it, and the button at its end that is pulled.
-const CODE: [f32; 2] = [1450.0, 427.0];
+pub const CODE: [f32; 2] = [1450.0, 427.0];
 const WHIP: [f32; 2] = [1571.0, 429.0];
 
-fn rotation(bench: &mut Bench) -> Address {
+pub fn rotation(bench: &mut Bench) -> Address {
     Address::layer(bench.window().desk.app.session.active.unwrap(), "rotation")
 }
 
 /// The code on it as he sees it.
-fn code(bench: &mut Bench, at: &Address) -> String {
+pub fn code(bench: &mut Bench, at: &Address) -> String {
     let project = bench.window().desk.app.store.project();
     let code = project.prop(at).unwrap().expression.as_ref();
     code.map(|c| app_expr::shown(project, at, c)).unwrap_or_default()
 }
 
-fn open_with(commands: &[&str], begun: &str) -> (Bench, Address) {
+pub fn open_with(commands: &[&str], begun: &str) -> (Bench, Address) {
     let mut bench = Bench::with(commands);
     let at = rotation(&mut bench);
     bench.point(ROTATION[0], ROTATION[1]);
@@ -30,7 +30,7 @@ fn open_with(commands: &[&str], begun: &str) -> (Bench, Address) {
     (bench, at)
 }
 
-fn enter(bench: &mut Bench) {
+pub fn enter(bench: &mut Bench) {
     bench.key(Modifiers::NONE, Key::Enter);
 }
 

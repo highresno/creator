@@ -45,6 +45,8 @@ pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, compone
         m.command_row(desk, "value.expression", &words(edit));
         let turn = if code == Some(false) { "menu.expression_on" } else { "menu.expression_off" };
         m.command_row(desk, "value.expression_toggle", &words(turn));
+        m.command(desk, "value.copy_expression");
+        m.command(desk, "value.paste_expression");
         m.command(desk, "value.expression_bake");
         m.command(desk, "value.expression_remove");
     }

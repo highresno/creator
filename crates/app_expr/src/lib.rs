@@ -8,6 +8,7 @@ mod changes;
 mod engine;
 mod host;
 mod names;
+mod numbers;
 mod parse;
 mod tokens;
 mod translate;
@@ -15,4 +16,5 @@ mod written;
 
 pub use changes::{remove, set, to_keys, turn};
 pub use engine::{Scripts, check, words};
-pub use written::{address, fault_text, shown, written};
+pub use numbers::{CodeNumber, numbers, with_number};
+pub use written::{address, fault_text, following, shown, written};

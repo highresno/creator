@@ -6,6 +6,11 @@ use crate::{Desk, keys, tokens};
 use app_commands::Pointed;
 use egui::{CursorIcon, Id, LayerId, Order, Rect, Sense, Stroke, Ui};
 
+/// Is the line from this button on its way, or let go in this picture?
+pub fn is_pulled(ctx: &egui::Context, id: Id) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(id.with("pulled"))).unwrap_or(false)
+}
+
 /// The button he pulls it from. Gives what he let go on. A click does nothing by itself.
 pub fn whip(ui: &Ui, desk: &mut Desk, id: Id, rect: Rect, (sign, words): (&str, &str)) -> Option<Pointed> {
     let button = Button::new(sign).icon_size(tokens::ICON_SMALL).color(tokens::TEXT);

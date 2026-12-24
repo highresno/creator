@@ -156,8 +156,8 @@ pub(crate) fn code(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, caret: &m
     !put && shown.response.lost_focus()
 }
 
-/// The same code when he does not write in it.
-pub(crate) fn code_at_rest(ui: &Ui, rect: Rect, text: &str, on: bool) {
+/// The same code when he does not write in it. Gives how the letters lie, and from where.
+pub(crate) fn code_at_rest(ui: &Ui, rect: Rect, text: &str, on: bool) -> (std::sync::Arc<egui::Galley>, egui::Pos2) {
     let inside = rect.shrink2(egui::vec2(tokens::SPACE_2, tokens::SPACE_1));
     let color = if on { tokens::TEXT } else { tokens::TEXT_MUTED };
     let mut job = egui::text::LayoutJob::simple(text.to_owned(), Type::Number.font(), color, inside.width());
@@ -166,7 +166,8 @@ pub(crate) fn code_at_rest(ui: &Ui, rect: Rect, text: &str, on: bool) {
         job.sections.iter_mut().for_each(|s| s.format.strikethrough = line);
     }
     let galley = ui.painter().layout_job(job);
-    ui.painter().with_clip_rect(rect.intersect(ui.clip_rect())).galley(inside.min, galley, color);
+    ui.painter().with_clip_rect(rect.intersect(ui.clip_rect())).galley(inside.min, galley.clone(), color);
+    (galley, inside.min)
 }
 
 fn mark_all(ui: &Ui, id: Id, letters: usize) {

@@ -2,6 +2,7 @@
 //! what the pointer does with them ([`hand`]), and then everything is drawn from that.
 
 mod clips;
+mod curves;
 mod groups;
 mod hand;
 mod head;
