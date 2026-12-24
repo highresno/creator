@@ -52,8 +52,8 @@ command.comp.close	5	not_verified	app_commands/src/comp_cmds.rs::closing_a_tab_g
 command.comp.close_all	5	not_verified	app_commands/src/comp_cmds.rs::closing_a_tab_goes_to_the_next_and_keeps_the_comp
 command.comp.close_others	5	not_verified	app_commands/src/comp_cmds.rs::closing_a_tab_goes_to_the_next_and_keeps_the_comp
 command.comp.new	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.comp.rename	5	open	
-command.comp.switch	5	open	
+command.comp.rename	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.comp.switch	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.guide.center	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
 command.guide.diag	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
 command.guide.off	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
@@ -431,8 +431,8 @@ command.layer.group_select	9	open
 command.layer.group_solo	9	open	
 command.layer.new_adjustment	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.new_camera	9	open	
-command.layer.open_comp	9	open	
-command.layer.precompose	9	open	
+command.layer.open_comp	9	not_verified	video_app/tests/window/comps.rs::a_double_click_goes_in_and_the_path_goes_back
+command.layer.precompose	9	not_verified	app_project/tests/clips.rs::layers_become_a_comp_that_takes_their_place
 command.layer.three_d	9	open	
 command.marker.colour	9	open	
 command.marker.delete	9	open	

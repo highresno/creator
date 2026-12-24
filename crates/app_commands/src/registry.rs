@@ -17,6 +17,7 @@ fn all() -> Vec<Command> {
     let families = [
         crate::add_cmds::commands(),
         crate::comp_cmds::commands(),
+        crate::routes::commands(),
         crate::edit_cmds::commands(),
         crate::export::commands(),
         crate::file_cmds::commands(),

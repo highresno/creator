@@ -1,28 +1,24 @@
 //! The one line at the top: the app's own menu, the open comps, the layouts.
 
+use crate::comp_menus;
 use crate::docking::{Docking, Layouts};
 use crate::updates::UpdateButton;
 use app_labels::text as label;
-use app_project::CompId;
+use app_project::{CompId, Thing};
 use app_ui_kit::buttons::{Button, command_button, tip, word_tab};
 use app_ui_kit::icons::icon;
 use app_ui_kit::menu::{self, Pointed, Row};
-use app_ui_kit::paint::{frame, standing_line, text_in, width};
+use app_ui_kit::paint::{frame, standing_line, width};
+use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::text_input::{self, Typing};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align, Align2, Desk, Id, PointerButton, Rect, Sense, Ui, brand, keys, pos2, vec2};
+use app_ui_kit::{Align, Desk, Id, PointerButton, Rect, Response, Sense, Ui, brand, keys, pos2, rename, vec2};
 
-/// A name in the bar that he is writing.
 #[derive(Default)]
 pub struct TopBar {
-    renames: Option<(Renamed, String)>,
+    /// The layout he is writing a new name for.
+    renames: Option<(usize, String)>,
     pub updates: UpdateButton,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Renamed {
-    Comp(CompId),
-    Layout(usize),
 }
 
 /// What is in the menu of the app's sign, a line between the groups.
@@ -69,10 +65,28 @@ impl TopBar {
         let current = tabs.iter().position(|t| Some(t.0) == desk.app.session.comp);
         let shown = that_fit(&widths, current, room.width() - after);
         let mut left = room.left();
-        for (n, (id, name, wide)) in tabs.iter().enumerate().filter(|(n, _)| shown.contains(n)) {
+        let stand = shown.iter().filter_map(|n| tabs.get(*n)).map(|(_, _, wide)| {
             let rect = Rect::from_min_size(pos2(left, room.top() + TAB_TOP), vec2(*wide, tokens::TAB));
-            self.comp(ui, desk, rect, *id, name, current == Some(n));
             left = rect.right() + 2.0;
+            rect
+        });
+        let stand: Vec<_> = stand.collect();
+        let list = ui.scope_id().with("comp_tabs");
+        let order = reorder::run(ui, list, Along::X, &stand);
+        let (carried, still): (Vec<_>, Vec<_>) = (0..shown.len()).partition(|i| order.carried.contains(i));
+        for i in still.into_iter().chain(carried) {
+            if let (Some((id, _, _)), Some(rect)) = (shown.get(i).and_then(|n| tabs.get(*n)), order.places.get(i)) {
+                let response = self.comp(ui, desk, *rect, *id, current == shown.get(i).copied());
+                reorder::grab(list, &response, i, &[]);
+            }
+        }
+        if let Some(new) = order.dropped {
+            // Those there is no room for keep their places.
+            let mut all: Vec<_> = tabs.iter().map(|t| t.0).collect();
+            for (place, from) in shown.iter().zip(new) {
+                all[*place] = tabs[shown[from]].0;
+            }
+            desk.app.set_open_comps(all);
         }
         let small = |x: f32| Rect::from_min_size(pos2(x, room.top() + TAB_TOP), vec2(tokens::TAB, tokens::TAB));
         let plus = small(left + 2.0);
@@ -95,9 +109,9 @@ impl TopBar {
         });
     }
 
-    fn comp(&mut self, ui: &mut Ui, desk: &mut Desk, rect: Rect, comp: CompId, name: &str, current: bool) {
+    fn comp(&self, ui: &mut Ui, desk: &mut Desk, rect: Rect, comp: CompId, current: bool) -> Response {
         let id = Id::unique(("comp_tab", comp));
-        let response = ui.interact(rect, id, Sense::click());
+        let response = ui.interact(rect, id, Sense::click_and_drag());
         let over = ui.rect_contains_pointer(rect);
         let painter = ui.painter();
         if current || over {
@@ -110,22 +124,14 @@ impl TopBar {
         let sign = if current { tokens::ACCENT } else { color };
         icon(painter, "command.comp.switch", rect.left_center() + vec2(17.0, 0.0), tokens::ICON, sign);
         let words = rect.with_min_x(rect.left() + 33.0).with_max_x(rect.right() - CLOSE - 8.0);
-        if let Some(new) = self.writing(ui, Renamed::Comp(comp), words) {
-            let place = desk.app.place();
-            let done = desk.app.store.edit("rename", place, |e| e.rename(app_project::Thing::Comp(comp), &new));
-            desk.check(done);
-        } else if !self.is_writing(Renamed::Comp(comp)) {
-            text_in(ui.painter(), words, Align2::LEFT_CENTER, name, Type::Menu, color);
-        }
+        rename::name(ui, desk, Thing::Comp(comp), words, Type::Menu, color);
         let close = Rect::from_center_size(rect.right_center() - vec2(4.0 + CLOSE / 2.0, 0.0), vec2(CLOSE, CLOSE));
         let mut closes = response.clicked_by(PointerButton::Middle);
         if current || over {
             let button = Button::new("close").icon_size(tokens::ICON_CLOSE).show(ui, id.with("close"), close);
             closes |= tip(button, label("menu.close_tab"), None).clicked();
         }
-        if response.double_clicked() {
-            self.renames = Some((Renamed::Comp(comp), name.to_owned()));
-        } else if response.clicked() && !current {
+        if response.clicked() && !current {
             desk.app.open_comp(comp);
         }
         if closes {
@@ -135,15 +141,8 @@ impl TopBar {
             desk.app.open_comp(comp);
             menu::open(ui.ctx(), id, at, tokens::MENU_MIN_WIDTH);
         }
-        menu::show(ui.ctx(), id, |m| {
-            if m.row(&Row { words: label("menu.rename"), ..Row::default() }) == Pointed::Chosen {
-                self.renames = Some((Renamed::Comp(comp), name.to_owned()));
-            }
-            m.line();
-            m.command(desk, "comp.close");
-            m.command(desk, "comp.close_others");
-            m.command(desk, "comp.close_all");
-        });
+        comp_menus::tab(ui.ctx(), desk, id, comp);
+        response
     }
 
     /// His layouts at the far right. Gives where they begin.
@@ -154,16 +153,16 @@ impl TopBar {
             let wide = width(ui.painter(), &words, Type::Menu) + 24.0;
             let rect = Rect::from_min_size(pos2(right - wide, bar.top() + 6.0), vec2(wide, tokens::CONTROL));
             right = rect.left() - 2.0;
-            if let Some(new) = self.writing(ui, Renamed::Layout(n), rect) {
+            if let Some(new) = self.writing(ui, n, rect) {
                 docking.layouts.rename(n, &new);
             }
-            if self.is_writing(Renamed::Layout(n)) {
+            if self.is_writing(n) {
                 continue;
             }
             let id = ui.scope_id().with(("layout", n));
             let response = word_tab(ui, id, rect, &words, n == docking.layouts.current_place());
             if response.double_clicked() {
-                self.renames = Some((Renamed::Layout(n), words));
+                self.renames = Some((n, words));
                 continue;
             }
             if response.clicked() {
@@ -179,7 +178,7 @@ impl TopBar {
                 m.command(desk, "layout.save_as_new");
                 m.line();
                 if m.row(&Row { words: label("menu.rename"), ..Row::default() }) == Pointed::Chosen {
-                    self.renames = Some((Renamed::Layout(n), words.clone()));
+                    self.renames = Some((n, words.clone()));
                 }
                 m.command(desk, "layout.delete");
             });
@@ -188,12 +187,12 @@ impl TopBar {
         right - 7.0
     }
 
-    fn is_writing(&self, what: Renamed) -> bool {
+    fn is_writing(&self, what: usize) -> bool {
         self.renames.as_ref().is_some_and(|(r, _)| *r == what)
     }
 
     /// The field over a name while he writes it. Gives the new name once.
-    fn writing(&mut self, ui: &mut Ui, what: Renamed, rect: Rect) -> Option<String> {
+    fn writing(&mut self, ui: &mut Ui, what: usize, rect: Rect) -> Option<String> {
         let (_, words) = self.renames.as_mut().filter(|(r, _)| *r == what)?;
         let id = ui.scope_id().with("rename");
         let typing = text_input::over(ui, id, rect, words, Type::Menu, Align::Min);

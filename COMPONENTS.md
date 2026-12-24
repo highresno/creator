@@ -92,6 +92,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Picking layers with a click | `App::pick_one` | `crates/app_commands/src/app.rs` |
 | What the pointer is on (a value, a name, a layer), for commands | `App::session.pointed`; panels say it while they draw | `crates/app_commands/src/app.rs` |
 | A new name for anything, on all that are picked | `App::same_name`, `rename`, `reset_name` | `crates/app_commands/src/name_cmds.rs` |
+| The way in to the comp he is in, going along it, into a comp layer | `App::route`, `App::go_along`, `App::enter` | `crates/app_commands/src/routes.rs` |
+| Layers that become a comp of their own (pre-compose) | `Edit::nest_layers` | `crates/app_project/src/edit/nest.rs` |
 | Sorting, copying and switching effects, shapes and animators | `App::sort_parts`, `switch_part` | `crates/app_commands/src/part_cmds.rs` |
 | The parent and the label colour of the picked layers | `App::possible_parents`, `set_parent`, `set_label` | `crates/app_commands/src/layer_cmds.rs` |
 | Code on a value, from any field | `App::write_code`, `drag_code`, `turn_code` | `crates/app_commands/src/value_cmds.rs` |

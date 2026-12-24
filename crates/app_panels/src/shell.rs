@@ -67,6 +67,7 @@ impl Shell {
         desk.app.panel = self.docking.hot();
         carry::end(ui.ctx());
         crate::layer_menus::show(ui.ctx(), desk);
+        crate::comp_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
         // The key that closes it does nothing else.
         let dialog_open = self.settings.is_open() || self.export.is_open();
@@ -121,6 +122,7 @@ impl Shell {
                 ViewRequest::ToggleList(_) => {}
                 ViewRequest::PickParent => crate::layer_menus::parent(ui.ctx(), None),
                 ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
+                ViewRequest::PickComp => crate::comp_menus::choose(ui.ctx()),
                 ViewRequest::OpenUpdates => self.top_bar.updates.open(),
                 ViewRequest::OpenExport => self.export.open(),
                 ViewRequest::OpenSettings(page) => self.settings.open(page),

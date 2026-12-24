@@ -235,6 +235,14 @@ pub const ROW_TINT: f32 = 0.05;
 /// A large quiet icon where there is nothing to show.
 pub const EMPTY: f32 = 0.5;
 
+// ---------- the comps he is inside, over the picture ----------
+pub const PATH_ROW: f32 = 34.0;
+pub const PATH_INSET: f32 = 6.0;
+pub const PILL: f32 = 22.0;
+pub const PATH_TEXT: f32 = 11.0;
+pub const PATH_LINE: f32 = 16.0;
+pub const PATH_LINE_HOT: f32 = 3.0;
+
 // ---------- the timeline ----------
 pub const NAMES_WIDTH: f32 = 280.0;
 pub const TRACK: f32 = 48.0;
@@ -251,6 +259,8 @@ pub const RADIUS: CornerRadius = CornerRadius::same(3);
 pub const RADIUS_SMALL: CornerRadius = CornerRadius::same(2);
 /// The round ends of a line as high as [`TRACK_HEIGHT`].
 pub const RADIUS_TRACK: CornerRadius = CornerRadius::same(6);
+/// Round ends on something as high as [`PILL`].
+pub const RADIUS_PILL: CornerRadius = CornerRadius::same(11);
 /// What floats: the colour picker, the box beside the pointer, numbers while he drags.
 pub const RADIUS_FLOATING: CornerRadius = CornerRadius::same(6);
 pub const SQUARE: CornerRadius = CornerRadius::ZERO;

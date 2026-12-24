@@ -169,3 +169,124 @@ fn a_locked_clip_keeps_its_markers() {
     assert!(s.edit(|e| e.remove(&[Thing::Marker(marker)], Frame(0))).is_err());
     assert!(s.edit(|e| e.split_layer(clip, Frame(35))).is_err());
 }
+
+// ---------- pre-compose ----------
+
+#[test]
+fn layers_become_a_comp_that_takes_their_place() {
+    let mut s = scene();
+    let (home, clip) = (s.comp, s.clip);
+    let (below, above, child) = s
+        .edit(|e| {
+            let track = e.comp(home)?.tracks[0].id;
+            let add = |e: &mut Edit<'_>, from: i64, on| {
+                let span = Span { start: Frame(from), end: Frame(from + 30) };
+                e.add_layer(home, on, span, LayerKind::Solid, Name::own("Another"))
+            };
+            let below = add(e, 80, track)?;
+            let top = e.add_track(home, None)?;
+            e.track(top)?.name = Some(Name::own("Titles"));
+            let above = add(e, 40, top)?;
+            let child = add(e, 0, top)?;
+            e.set_parent(child, Some(clip), Frame(0))?;
+            e.change_value(&Address::layer(above, "blend"), Frame(0), &Value::Choice("screen".into()), false)?;
+            Ok((below, above, child))
+        })
+        .unwrap();
+    let (inner, layer) = s.edit(|e| e.nest_layers(&[above, clip], Name::own("Inside"), Frame(20))).unwrap();
+    let project = s.store.project();
+    let made = project.comp(inner).unwrap();
+    assert_eq!(made.range, Span { start: Frame(0), end: Frame(60) });
+    assert_eq!((made.tracks.len(), made.layers().count()), (2, 2));
+    assert_eq!(made.tracks[1].name, Some(Name::own("Titles")));
+    assert_eq!((s.clip(clip), s.clip(above)), ((0, 50, 0.0), (30, 60, 0.0)));
+    assert_eq!(s.keys(clip), [10]);
+    let shown = project.layer(layer).unwrap();
+    assert_eq!(
+        (shown.kind.clone(), shown.span),
+        (LayerKind::Comp { comp: inner }, Span { start: Frame(10), end: Frame(70) })
+    );
+    let left = project.comp(home).unwrap();
+    assert_eq!(left.layers().map(|l| l.id).collect::<Vec<_>>(), [below, child, layer]);
+    // Something else lies there at that time, so it gets a track of its own, right above.
+    assert_eq!((left.tracks.len(), left.tracks[2].id), (3, shown.track));
+    assert_eq!(project.layer(child).unwrap().parent, None);
+    assert_eq!(project.value(&Address::layer(above, "blend"), Frame(0)), Some(Value::Choice("screen".into())));
+    s.store.undo();
+    assert_eq!(s.store.project().comps().count(), 1);
+}
+
+#[test]
+fn alone_a_layer_leaves_its_blend_mode_outside() {
+    let mut s = scene();
+    let clip = s.clip;
+    let blend = |id| Address::layer(id, "blend");
+    s.edit(|e| e.change_value(&blend(clip), Frame(0), &Value::Choice("add".into()), false)).unwrap();
+    let (_, layer) = s.edit(|e| e.nest_layers(&[clip], Name::own("Inside"), Frame(0))).unwrap();
+    let is = |id| s.store.project().value(&blend(id), Frame(0)).unwrap();
+    assert_eq!((is(clip), is(layer)), (Value::Choice("normal".into()), Value::Choice("add".into())));
+}
+
+#[test]
+fn a_mask_goes_along_and_one_that_is_still_used_is_there_twice() {
+    let mut s = scene();
+    let (home, clip) = (s.comp, s.clip);
+    let use_mask = |e: &mut Edit<'_>, layer, mask| {
+        let effect = e.add_item(Thing::Layer(layer), app_project::Family::Effect, "mask")?;
+        let at = Address { owner: Thing::Item(effect), param: app_project::ParamKey::new("mask") };
+        e.change_value(&at, Frame(0), &Value::Ref(Some(Thing::Mask(mask))), false)
+    };
+    let (own, shared) = s
+        .edit(|e| {
+            let track = e.add_track(home, None)?;
+            let span = Span { start: Frame(0), end: Frame(9) };
+            let other = e.add_layer(home, track, span, LayerKind::Solid, Name::own("Another"))?;
+            let own = e.add_mask(home, Name::own("Own"), Some(clip))?;
+            let shared = e.add_mask(home, Name::own("Shared"), Some(other))?;
+            use_mask(e, clip, own)?;
+            use_mask(e, clip, shared)?;
+            use_mask(e, other, shared)?;
+            Ok((own, shared))
+        })
+        .unwrap();
+    let (inner, _) = s.edit(|e| e.nest_layers(&[clip], Name::own("Inside"), Frame(0))).unwrap();
+    let project = s.store.project();
+    let inside: Vec<_> = project.comp(inner).unwrap().masks().map(|m| (m.id, m.follows)).collect();
+    assert_eq!((inside.len(), inside[0]), (2, (own, Some(clip))));
+    assert!(inside[1].0 != shared && inside[1].1.is_none());
+    assert_eq!(project.comp(home).unwrap().masks().map(|m| m.id).collect::<Vec<_>>(), [shared]);
+    let used: Vec<_> = project
+        .layer(clip)
+        .unwrap()
+        .items
+        .of(app_project::Family::Effect)
+        .iter()
+        .map(|e| e.params.get("mask").unwrap().base.clone())
+        .collect();
+    assert_eq!(used, inside.iter().map(|(id, _)| Value::Ref(Some(Thing::Mask(*id)))).collect::<Vec<_>>());
+}
+
+#[test]
+fn what_follows_across_the_border_keeps_its_time() {
+    let mut s = scene();
+    let (home, clip) = (s.comp, s.clip);
+    let other = s
+        .edit(|e| {
+            let track = e.add_track(home, None)?;
+            let span = Span { start: Frame(0), end: Frame(90) };
+            let other = e.add_layer(home, track, span, LayerKind::Solid, Name::own("Another"))?;
+            let from = Address::layer(clip, "opacity");
+            e.add_driver(
+                &Address::layer(other, "opacity"),
+                app_project::Driver { component: None, source: from, source_component: None },
+            )?;
+            Ok(other)
+        })
+        .unwrap();
+    s.edit(|e| e.change_value(&Address::layer(clip, "opacity"), Frame(40), &Value::Number(90.0), true)).unwrap();
+    let at = |s: &Scene| s.store.project().value(&Address::layer(other, "opacity"), Frame(30));
+    let before = at(&s);
+    let (inner, _) = s.edit(|e| e.nest_layers(&[clip], Name::own("Inside"), Frame(0))).unwrap();
+    assert_eq!(at(&s), before);
+    assert_eq!(s.store.project().comp(inner).unwrap().range, Span { start: Frame(10), end: Frame(60) });
+}

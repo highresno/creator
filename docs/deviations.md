@@ -85,3 +85,4 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Font names in the list are written in the app's own font, and the text itself shows the font the pointer is on | Hundreds of fonts are not opened to draw a list, and he sees his own words in it | yes |
 | 2026-12-24 | A font he loads from a file is on the shelf and is there the next time the app opens | The prototype forgot it | yes |
 | 2026-12-24 | A list of layers, masks or files can be searched | The same list everywhere | yes |
+| 2026-12-24 | A value outside that follows a layer that is pre-composed goes on following it, and the new comp keeps the frame numbers then | The prototype did so only for code and Nodes; the movement would else jump in time | no |

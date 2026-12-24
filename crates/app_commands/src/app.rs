@@ -9,6 +9,7 @@ use crate::media::MediaSession;
 use crate::nodes::{Library, NodesRequest, NodesView};
 use crate::places::Boxes;
 use crate::preferences::{Preferences, SettingsPage};
+use crate::routes::Routes;
 use crate::shelf::Shelf;
 use crate::{Operation, ViewSettings};
 use app_project::{
@@ -27,6 +28,8 @@ pub struct Session {
     pub comp: Option<CompId>,
     /// The open comps. Ask [`App::open_comps`].
     pub tabs: Tabs,
+    /// Ask [`App::route`].
+    pub routes: Routes,
     pub frame: Frame,
     /// Picked layers. May hold layers that are gone (after undo); ask [`App::selected`].
     pub picked: BTreeSet<LayerId>,
@@ -113,6 +116,8 @@ pub enum ViewRequest {
     PickParent,
     /// Choose a label colour for the picked layers from a list.
     PickLabel,
+    /// Choose the comp to go to from a list.
+    PickComp,
     /// Show or hide the part of a panel that stands beside what matters most in it.
     ToggleList(Panel),
     /// The list of colour profiles for the picked media.

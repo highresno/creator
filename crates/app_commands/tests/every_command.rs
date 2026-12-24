@@ -227,6 +227,7 @@ const SCENES: &[Scene] = &[
         add_paint(a, 1);
         a.go_to(Frame(400));
     }),
+    ("a comp in a comp", &["layer.new_solid", "layer.precompose"], |_| {}),
     ("a program that updates itself", &[], handed_out),
 ];
 

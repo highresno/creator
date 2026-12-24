@@ -4,6 +4,7 @@ mod gizmo;
 mod guides;
 mod lines;
 mod menus;
+mod path;
 mod rulers;
 mod snap;
 mod stage;
@@ -21,6 +22,7 @@ use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Desk, Id, Pos2, Rect, Response, Sense, Ui, carry, keys, picker, pie, pos2, vec2};
 use gizmo::Gizmo;
+use path::Path;
 use rulers::Rulers;
 use stage::{Camera, Stage};
 use std::collections::HashMap;
@@ -41,6 +43,7 @@ pub struct Viewer {
     /// The press that ended something is not a click on what is under it.
     spent: bool,
     rulers: Rulers,
+    path: Path,
 }
 
 impl Viewer {
@@ -126,6 +129,7 @@ impl Viewer {
             self.marks(ui, &desk.app, &stage, &response, hot);
             self.rulers.show(ui, desk, &stage);
             self.tiles(ui, desk, &stage);
+            self.path.show(ui, desk, stage.open);
         }
         menus::show(ui, desk);
         self.stage = Some(stage);
@@ -138,6 +142,9 @@ impl Viewer {
         if let Some((times, at)) = pointer::zoomed_by_hand(ui, body) {
             self.camera.zoom_now(&stage, times, at);
             return self.camera.stage(ui.ctx(), body, open, comp.size);
+        }
+        if self.path.wheel(ui) {
+            return stage;
         }
         match moved(ui, body) {
             Some(Moved::Zoom(times, at)) => self.camera.zoom_by(ui.ctx(), &stage, times, at),
@@ -181,6 +188,9 @@ impl Viewer {
         } else if let Some(at) = response.interact_pointer_pos().filter(|_| response.clicked()) {
             let hit = layer_under(&desk.app, stage, at);
             desk.app.pick_one(hit, keys::adds_to_pick(ui.ctx()));
+            if let Some(layer) = hit.filter(|_| response.double_clicked()) {
+                desk.app.enter(layer);
+            }
         }
         menus::wanted(ui, desk, stage, response);
         let tool = desk.app.session.view_tool;

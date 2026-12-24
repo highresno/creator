@@ -88,7 +88,7 @@ impl Edit<'_> {
     }
 
     /// New ids for the parts and keys of a copy.
-    fn renew(&mut self, params: &mut ParamSet, items: &mut Items, new_ids: &mut BTreeMap<Thing, Thing>) {
+    pub(super) fn renew(&mut self, params: &mut ParamSet, items: &mut Items, new_ids: &mut BTreeMap<Thing, Thing>) {
         self.renew_keys(params);
         for (_, item) in items.all_mut() {
             let id = self.new_id();
@@ -104,7 +104,7 @@ impl Edit<'_> {
         }
     }
 
-    fn file_items(&mut self, items: &Items, holder: Thing) {
+    pub(super) fn file_items(&mut self, items: &Items, holder: Thing) {
         items.all().for_each(|(_, i)| self.file(i.id, Home::Holder(holder)));
     }
 }

@@ -108,6 +108,13 @@ impl App {
             self.session.active = left.active;
         }
         self.session.tabs.open = self.open_comps();
+        self.keep_route();
+    }
+
+    /// The frame he was on in a comp that is not in front.
+    pub(crate) fn left_at(&self, comp: CompId) -> Frame {
+        let start = || self.store.project().comp(comp).map(|c| c.range.start);
+        self.session.tabs.left.get(&comp).map(|l| l.frame).or_else(start).unwrap_or_default()
     }
 
     /// The comp he is in is followed by the one to its right, else to its left.
