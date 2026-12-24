@@ -23,7 +23,7 @@ use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Value};
 use choice::choice;
 pub use color::pick;
-use egui::{Color32, Id, Rect, Response, Ui, pos2};
+use egui::{Color32, Id, Rect, Response, Sense, Ui, pos2};
 pub(crate) use font::style as font_style;
 use number::{link_button, number};
 use unfolded::small_picture;
@@ -160,6 +160,11 @@ fn now(desk: &Desk, at: &Address) -> Option<Value> {
 /// `component` = the number of a pair.
 fn touched(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: &Response, component: Option<u8>) {
     touched_with(ui, desk, field, response, component, |_, _| {});
+}
+
+/// Over its name it is the whole value, not one of its numbers.
+pub(crate) fn named(ui: &Ui, desk: &mut Desk, field: &Field<'_>, name: Rect) {
+    touched(ui, desk, field, &ui.interact(name, field.id.with("name"), Sense::click()), None);
 }
 
 /// `more` = rows of its own, over those every value has.

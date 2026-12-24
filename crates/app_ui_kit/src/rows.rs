@@ -1,9 +1,9 @@
 //! Rows of values: a name to the left, its field to the right. The names of a block share one column.
 
-use crate::fields::{Columns, Field, code, control, font_style, tall};
+use crate::fields::{Columns, Field, code, control, font_style, named, tall};
 use crate::paint::{bottom_line, text_in, width};
 use crate::tokens::{self, Type};
-use crate::{Desk, menu};
+use crate::Desk;
 use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Family, ParamKey, Thing};
 use egui::{Align2, Rect, Ui, pos2, vec2};
@@ -125,13 +125,10 @@ fn value_row(
         _ => after_name(ui, inside, &name),
     };
     let label = inside.with_max_x(field.left() - tokens::SPACE_2);
-    // Over the name it is the whole value, not one of its numbers.
-    if ui.rect_contains_pointer(label) && !menu::any_open(ui.ctx()) {
-        desk.app.session.pointed.value = Some(at.clone());
-        desk.app.session.pointed.component = None;
-    }
     let id = ui.scope_id().with(("value", at));
-    control(ui, desk, &Field { at, spec, id, small: false }, field, columns);
+    let field_of = Field { at, spec, id, small: false };
+    named(ui, desk, &field_of, label);
+    control(ui, desk, &field_of, field, columns);
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT_MUTED);
 }
 

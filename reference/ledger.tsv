@@ -38,14 +38,14 @@ command.file.new_project	4	not_verified	video_app/tests/window/files.rs::files_l
 command.file.open_project	4	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
 command.file.save_project_as	4	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
 command.name.number	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.name.reset	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.value.copy_value	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.value.expression	4	partial	app_expr/tests/expressions/changes.rs::an_expression_can_be_written_changed_and_undone
-command.value.expression_bake	4	partial	app_expr/tests/expressions/changes.rs::keyframes_move_as_the_expression_did
-command.value.expression_remove	4	partial	app_expr/tests/expressions/changes.rs::nothing_written_removes_it
-command.value.expression_toggle	4	partial	app_expr/tests/expressions/changes.rs::it_can_be_turned_off_and_on
-command.value.paste_driver	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.value.remove_driver	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.name.reset	4	not_verified	video_app/tests/window/parts.rs::an_effect_is_renamed_from_its_menu_and_backspace_brings_its_name_back
+command.value.copy_value	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
+command.value.expression	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
+command.value.expression_bake	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
+command.value.expression_remove	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
+command.value.expression_toggle	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
+command.value.paste_driver	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
+command.value.remove_driver	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
 command.value.select_driven	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.app.search	5	not_verified	video_app/tests/window/main.rs::search_adds_an_effect_and_properties_shows_it
 command.comp.close	5	not_verified	app_commands/src/comp_cmds.rs::closing_a_tab_goes_to_the_next_and_keeps_the_comp
@@ -83,11 +83,11 @@ command.km.duplicate_move	5	open
 command.km.mute	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.km.show_keyed	5	open	
 command.km.solo_end	5	open	
-command.layer.clear_parent	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.layer.clear_parent	5	not_verified	video_app/tests/window/parts.rs::a_layer_loses_its_parent_and_its_effects_from_the_menu_of_its_name
 command.layer.center_anchor	5	not_verified	app_commands/tests/places.rs::the_anchor_moves_and_the_picture_stays
 command.layer.copy	5	open	
 command.layer.cut	5	open	
-command.layer.delete	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.delete	5	not_verified	video_app/tests/window/parts.rs::a_layer_loses_its_parent_and_its_effects_from_the_menu_of_its_name
 command.layer.duplicate	5	open	
 command.layer.label_colour	5	not_verified	video_app/tests/window/properties.rs::a_label_can_have_any_colour
 command.layer.move	5	not_verified	video_app/tests/window/viewer.rs::g_moves_all_that_is_picked_until_a_click_and_that_click_picks_nothing
@@ -97,10 +97,10 @@ command.layer.nudge_left	5	partial	app_commands/tests/every_command.rs::white_do
 command.layer.nudge_left_10	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.nudge_right	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.nudge_right_10	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.layer.parent	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.layer.parent	5	not_verified	video_app/tests/window/properties.rs::a_parent_is_found_by_its_name
 command.layer.paste	5	open	
-command.layer.remove_all_effects	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.layer.rename	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.layer.remove_all_effects	5	not_verified	video_app/tests/window/parts.rs::a_layer_loses_its_parent_and_its_effects_from_the_menu_of_its_name
+command.layer.rename	5	not_verified	video_app/tests/window/properties.rs::a_name_given_to_one_of_several_goes_to_all
 command.layer.replace_source	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.reset_position	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
 command.layer.reset_rotation	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
@@ -229,9 +229,9 @@ command.tool.polygon	7	partial	app_commands/tests/every_command.rs::white_does_s
 command.tool.rect	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.tool.star	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 effect.mask	7	not_verified	app_render/tests/pictures/masks.rs::a_mask_cuts_the_layer_and_turns_inside_out
-effect.text	7	partial	app_text/tests/text/looks.rs::a_part_of_the_text_has_its_own_size_and_colour
+effect.text	7	not_verified	video_app/tests/window/fonts.rs::a_style_sets_the_axes_of_its_font_and_is_shown_before_it_is_chosen
 effect.text_animator	7	partial	app_text/tests/text/animators.rs::every_change_shows_at_once_and_can_be_taken_away
-command.effect_name.rename	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.effect_name.rename	8	not_verified	video_app/tests/window/parts.rs::an_effect_is_renamed_from_its_menu_and_backspace_brings_its_name_back
 command.nodes.add_average	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.nodes.add_blend	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.nodes.add_boolean_math	8	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -502,12 +502,12 @@ rule.comp_tabs	4	not_verified	video_app/tests/window/docking.rs::comps_have_tabs
 rule.picture_file	5	not_verified	video_app/tests/window/pictures.rs::files_text_shapes_and_paint_are_seen
 rule.picture_color_profile	5	not_verified	app_render/tests/pictures/films.rs::every_colour_profile_is_the_same_on_the_card
 rule.picture_never_waits	5	not_verified	app_render/tests/pictures/films.rs::until_a_frame_is_here_the_last_one_stands
-command.value.paste_value	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.part.delete	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.part.duplicate	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.part.move_down	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.part.move_up	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.part.reset	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.value.paste_value	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
+command.part.delete	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
+command.part.duplicate	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
+command.part.move_down	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
+command.part.move_up	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
+command.part.reset	8	not_verified	video_app/tests/window/parts.rs::a_changed_effect_is_put_back_from_its_menu
 command.properties.toggle_list	4	not_verified	video_app/tests/window/properties.rs::with_no_layer_picked_the_comp_is_shown
 rule.export_colors	5	not_verified	app_render/tests/pictures/views.rs::a_film_gets_exactly_what_the_viewer_shows
 rule.color_views	5	not_verified	video_app/tests/window/viewer.rs::how_colours_are_shown_is_chosen_by_the_right_button_and_stands_in_the_head

@@ -8,6 +8,7 @@ mod export;
 mod files;
 mod fonts;
 mod media;
+mod parts;
 mod pictures;
 mod properties;
 mod settings;
