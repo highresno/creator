@@ -11,18 +11,23 @@ pub(crate) mod stage;
 mod transform;
 
 use crate::media_drop;
-use crate::shell::ShownPicture;
+use crate::shell::{ShownPicture, WantedPicture};
 use crate::viewer_tools::Tools;
-use app_commands::places::{Held, around};
+use app_commands::holding::Held;
+use app_commands::places::{Bounds, around};
 use app_commands::{App, Operation, ViewRequest, ViewTool, Zoom};
-use app_project::{Comp, CompId, LayerId};
+use app_geom::Point;
+use app_geom::space::Spot;
+use app_project::{Comp, CompId, LayerId, LayerKind};
 use app_ui_kit::buttons::{Button, Look, command_button, text_tile, tip_of_command};
 use app_ui_kit::icons;
 use app_ui_kit::paint::{checker, frame, standing_line, text};
 use app_ui_kit::panel::small_button;
 use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Desk, Id, Pos2, Rect, Response, Sense, Ui, keys, picker, pie, pos2, vec2};
+use app_ui_kit::{
+    Align2, Desk, Id, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, keys, picker, pie, pos2, vec2,
+};
 use gizmo::Gizmo;
 use path::Path;
 use rulers::Rulers;
@@ -32,13 +37,23 @@ use transform::{Action, Helds, Kind};
 
 /// How near a thin line is near enough, in points on the screen.
 const REACH: f64 = 4.0;
+/// Shift and the middle button: so many degrees for each point it is dragged.
+const WALK: f32 = 0.35;
+/// Room for the arrows around what is framed in space, as a part of it.
+const ROOM: f64 = 0.06;
+/// The picture of space is asked for in whole tiles of this many texels, so a small pan needs no new one.
+const TILE: f64 = 64.0;
 
 #[derive(Default)]
 pub struct Viewer {
     camera: Camera,
-    /// The comp it looks at, and how he left the others.
-    comp: Option<CompId>,
-    others: HashMap<CompId, Camera>,
+    /// What it looks at, and how he left the others.
+    sight: Option<Sight>,
+    others: HashMap<Sight, Camera>,
+    /// He came to this for the first time, so all of it is to be framed.
+    is_new: bool,
+    /// He walks around: what he walks around, or that there is nothing.
+    walk: Option<Option<Spot>>,
     /// Where everything is in the picture that is drawn now. `None` while the viewer is not seen.
     stage: Option<Stage>,
     action: Option<Action>,
@@ -49,12 +64,25 @@ pub struct Viewer {
     tools: Tools,
 }
 
+/// A comp, and whether space is seen from outside.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Sight {
+    comp: CompId,
+    is_free: bool,
+}
+
 impl Viewer {
-    /// The largest halving that still gives a pixel for every pixel on the screen.
-    pub fn divide(&self) -> u32 {
+    pub fn wanted(&self, app: &App) -> WantedPicture {
         let zoom = f64::from(self.camera.zoom());
         let halvings = (1.0 / zoom.clamp(1e-3, 1.0)).log2().floor() as u32;
-        1 << halvings.min(6)
+        let divide = 1 << halvings.min(6);
+        let area = |stage: Stage| {
+            let ([l, t], [r, b]) = (stage.to_comp(stage.body.min), stage.to_comp(stage.body.max));
+            let tile = TILE * f64::from(divide);
+            let (from, to) = (|n: f64| (n / tile).floor() * tile, |n: f64| (n / tile).ceil() * tile);
+            [from(l), from(t), to(r), to(b)]
+        };
+        WantedPicture { divide, free: app.free_view().zip(self.stage.map(area)) }
     }
 
     /// 1 = a pixel on the screen for every pixel of the comp.
@@ -75,14 +103,18 @@ impl Viewer {
         }
     }
 
-    /// Each comp is looked at in its own way.
-    fn look_at(&mut self, comp: CompId) {
-        if self.comp == Some(comp) {
+    /// Each comp is looked at in its own way, and its space from outside in another.
+    fn look_at(&mut self, app: &App, comp: CompId) {
+        let sight = Sight { comp, is_free: app.free_view().is_some() };
+        if self.sight == Some(sight) {
             return;
         }
-        let new = self.others.remove(&comp).unwrap_or_default();
+        let known = self.others.remove(&sight);
+        self.is_new = sight.is_free && known.is_none();
+        // It glides from here to all of it.
+        let new = known.unwrap_or(if self.is_new { self.camera } else { Camera::default() });
         let old = std::mem::replace(&mut self.camera, new);
-        self.others.extend(self.comp.replace(comp).map(|c| (c, old)));
+        self.others.extend(self.sight.replace(sight).map(|s| (s, old)));
     }
 
     pub fn head(&mut self, ui: &Ui, desk: &mut Desk, head: Rect) {
@@ -102,6 +134,13 @@ impl Viewer {
         let button = Button::new("rulers").on(desk.app.session.view.rulers);
         let left = right.translate(vec2(-tokens::CONTROL_SMALL - 2.0, 0.0));
         command_button(ui, desk, button, "view.rulers", left);
+        let mut left = left;
+        if desk.app.has_space() {
+            left = left.translate(vec2(-tokens::CONTROL_SMALL - 2.0, 0.0));
+            let icon = icons::of_command("view.free_3d");
+            let button = Button::new(&icon).on(desk.app.free_view().is_some());
+            command_button(ui, desk, button, "view.free_3d", left);
+        }
         menus::color_view_button(ui, desk, left.left_center() - vec2(tokens::SPACE_1, 0.0));
     }
 
@@ -112,29 +151,41 @@ impl Viewer {
             guides::dots(ui.painter(), body);
         }
         let Some(comp) = desk.app.comp().cloned() else { return media_drop::into_new_comp(ui, desk, body) };
-        self.look_at(comp.id);
+        self.look_at(&desk.app, comp.id);
         let stage = self.navigate(ui, desk, body, &comp);
         let sheet = stage.sheet(comp.size);
-        checker(ui.painter(), sheet);
+        let (clean, is_free) = (desk.app.session.view.clean, desk.app.free_view().is_some());
+        if !is_free {
+            checker(ui.painter(), sheet);
+        }
+        let mut place = sheet;
         if let Some(picture) = picture.filter(|p| p.comp == comp.id) {
             let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-            ui.painter().image(picture.texture, sheet, whole, tokens::AS_IT_IS);
+            if let Some([l, t, r, b]) = picture.area {
+                place = Rect::from_min_max(stage.to_screen([l, t]), stage.to_screen([r, b]));
+            }
+            ui.painter().image(picture.texture, place, whole, tokens::AS_IT_IS);
         }
-        frame(ui.painter(), sheet.expand(tokens::HAIRLINE), tokens::SQUARE, tokens::BORDER_CONTROL);
-        let clean = desk.app.session.view.clean;
-        if desk.app.session.view.pixel_grid && !clean {
-            guides::pixels(ui.painter(), &stage, sheet);
+        if !is_free {
+            frame(ui.painter(), sheet.expand(tokens::HAIRLINE), tokens::SQUARE, tokens::BORDER_CONTROL);
+            if desk.app.session.view.pixel_grid && !clean {
+                guides::pixels(ui.painter(), &stage, sheet);
+            }
         }
-        let sampled = self.action.is_none() && picker::sample(ui, desk, sheet);
+        let sampled = self.action.is_none() && picker::sample(ui, desk, place);
         let hot = if sampled { None } else { self.use_pointer(ui, desk, &stage, &response) };
         if Tools::is_quiet(&desk.app) && response.contains_pointer() {
             pointer::tool_box(ui.ctx(), &icons::of_command(desk.app.session.view_tool.command()));
         }
         if !clean {
-            guides::draw(ui.painter(), &stage, &desk.app.session.view, comp.size);
+            if !is_free {
+                guides::draw(ui.painter(), &stage, &desk.app.session.view, comp.size);
+            }
             self.marks(ui, &desk.app, &stage, &response, hot);
             self.tools.draw(ui, desk, &stage, &response);
-            self.rulers.show(ui, desk, &stage);
+            if !is_free {
+                self.rulers.show(ui, desk, &stage);
+            }
             self.tiles(ui, desk, &stage);
             self.path.show(ui, desk, stage.open);
         }
@@ -144,9 +195,17 @@ impl Viewer {
     }
 
     fn navigate(&mut self, ui: &Ui, desk: &mut Desk, body: Rect, comp: &Comp) -> Stage {
+        let is_walking = self.walk(ui, desk, body, comp);
         let view = &desk.app.session.view;
-        let open = rulers::beside(body, view.rulers && !view.clean);
-        let stage = self.camera.stage(ui.ctx(), body, open, comp.size);
+        let open = rulers::beside(body, view.rulers && !view.clean && desk.app.free_view().is_none());
+        let mut stage = self.camera.stage(ui.ctx(), body, open, comp.size);
+        if std::mem::take(&mut self.is_new) {
+            self.look(ui, &desk.app, &stage, Zoom::All, open.center());
+            stage = self.camera.stage(ui.ctx(), body, open, comp.size);
+        }
+        if is_walking {
+            return stage;
+        }
         if let Some((times, at)) = pointer::zoomed_by_hand(ui, body) {
             self.camera.zoom_now(&stage, times, at);
             return self.camera.stage(ui.ctx(), body, open, comp.size);
@@ -161,6 +220,39 @@ impl Viewer {
             None => return stage,
         }
         self.camera.stage(ui.ctx(), body, open, comp.size)
+    }
+
+    /// Around what is picked in space, else around everything there. From the picture of the camera it begins where the
+    /// camera stands.
+    fn walk(&mut self, ui: &Ui, desk: &mut Desk, body: Rect, comp: &Comp) -> bool {
+        let is_open = self.action.is_none() && !desk.app.session.view.clean;
+        let Some(by) = pointer::walked_by_hand(ui, body).filter(|_| is_open) else {
+            self.walk = None;
+            return false;
+        };
+        let around = match self.walk {
+            Some(around) => around,
+            None if desk.app.has_space() => {
+                if desk.app.free_view().is_none() {
+                    desk.app.look_freely(true);
+                    // Everything stays where he sees it.
+                    let mut there = self.camera;
+                    there.fits = false;
+                    self.others.insert(Sight { comp: comp.id, is_free: true }, there);
+                    self.look_at(&desk.app, comp.id);
+                }
+                desk.app.orbit_middle()
+            }
+            None => {
+                desk.say("reason.nothing_in_space");
+                None
+            }
+        };
+        self.walk = Some(around);
+        if let Some(around) = around {
+            desk.app.orbit(around, [f64::from(by.x * WALK), f64::from(-by.y * WALK)]);
+        }
+        true
     }
 
     /// Only one thing gets the pointer: what is going on, then the rulers, then the handles, then the layers. Gives the
@@ -186,7 +278,8 @@ impl Viewer {
         let held = desk.app.held_layers().filter(|h| !clean && !Tools::is_quiet(&desk.app) && is_seen(&desk.app, h));
         let at = response.hover_pos().filter(|p| stage.open.contains(*p));
         let hot = held.as_ref().zip(at).and_then(|(h, at)| gizmo::under(stage, h, at, keys::evenly(ui.ctx())));
-        if !clean && self.rulers.use_pointer(ui, desk, stage, response, hot.is_none()) {
+        let has_rulers = !clean && desk.app.free_view().is_none();
+        if has_rulers && self.rulers.use_pointer(ui, desk, stage, response, hot.is_none()) {
             return None;
         }
         // A shape inside the box of its layer is nearer than the box.
@@ -272,24 +365,32 @@ impl Viewer {
     fn marks(&self, ui: &Ui, app: &App, stage: &Stage, response: &Response, hot: Option<Kind>) {
         let (painter, held) = (ui.painter(), app.held_layers().filter(|h| !Tools::is_quiet(app) && is_seen(app, h)));
         let Some(comp) = app.comp() else { return };
-        let lead = held.as_ref().map(|h| h.corners());
+        let lead = held.as_ref().filter(|h| h.has_box).map(|h| h.corners());
         let whole = comp.size.map(f64::from);
+        let is_free = app.free_view().is_some();
         for layer in comp.layers().filter(|l| app.is_shown(l)) {
-            let Some(corners) = app.layer_corners(layer.id) else { continue };
+            let Some(outline) = app.layer_outline(layer.id) else { continue };
             let picked = app.session.picked.contains(&layer.id);
-            if picked && Some(corners) != lead {
-                gizmo::outline(painter, stage, corners, tokens::ACCENT, false);
-            } else if !picked && is_outside(corners, whole) {
-                gizmo::outline(painter, stage, corners, tokens::faded(tokens::TEXT_MUTED, tokens::FAR_OUT), true);
+            if picked && lead.is_none_or(|lead| lead[..] != outline) {
+                gizmo::outline(painter, stage, &outline, tokens::ACCENT, false);
+            } else if !picked && !is_free && is_outside(&outline, whole) {
+                gizmo::outline(painter, stage, &outline, tokens::faded(tokens::TEXT_MUTED, tokens::FAR_OUT), true);
             }
         }
         let free = self.action.is_none() && !self.rulers.is_busy() && hot.is_none();
         let over = response.hover_pos().filter(|p| free && stage.open.contains(*p));
         let under = over.and_then(|at| layer_under(app, stage, at)).filter(|l| !app.session.picked.contains(l));
-        if let Some(corners) = under.and_then(|l| app.layer_corners(l)) {
-            gizmo::outline(painter, stage, corners, tokens::TEXT_MUTED, false);
+        if let Some(outline) = under.and_then(|l| app.layer_outline(l)) {
+            gizmo::outline(painter, stage, &outline, tokens::TEXT_MUTED, false);
+        }
+        if is_free {
+            from_outside(painter, app, stage, under);
         }
         let Some(held) = held else { return };
+        if held.deep.is_some_and(|d| d.is_own) {
+            // He looks through it, so the whole picture is what is picked.
+            frame_wide(painter, stage.sheet(comp.size));
+        }
         let gizmo = Gizmo { stage, held: &held, hot, action: self.action.as_ref() };
         gizmo.draw(painter);
         if let Some(action) = self.action.as_ref().filter(|a| a.kind == Kind::Move) {
@@ -342,6 +443,15 @@ impl Viewer {
                     self.take_hold(desk, &stage, (kind, held), true, pointer.unwrap_or(middle));
                 }
             }
+            ViewRequest::TurnFreeView if desk.app.free_view().is_some() => desk.app.look_through_camera(),
+            ViewRequest::TurnFreeView => desk.app.look_freely(false),
+            ViewRequest::CameraHere => {
+                let Some(comp) = desk.app.comp().map(|c| (c.id, c.size)) else { return true };
+                let done = desk.app.camera_here(Camera::seen(&stage, comp.1));
+                // The whole picture of the camera, which shows what he saw.
+                self.others.insert(Sight { comp: comp.0, is_free: false }, Camera::default());
+                desk.check(done);
+            }
             ViewRequest::EditGuide(guide) => self.rulers.type_place(&desk.app, guide),
             other => return menus::asked(ui, other, stage.body),
         }
@@ -351,6 +461,11 @@ impl Viewer {
     fn look(&mut self, ui: &Ui, app: &App, stage: &Stage, zoom: Zoom, at: Pos2) {
         let boxes = |layers: Vec<LayerId>| layers.into_iter().filter_map(|l| app.layer_corners(l)).flatten();
         let Some(comp) = app.comp() else { return };
+        if app.free_view().is_some() && !matches!(zoom, Zoom::Percent(_)) {
+            let picked = app.selected().iter().map(|l| l.id).collect();
+            let bounds = space_around(app, if zoom == Zoom::Picked { picked } else { Vec::new() });
+            return bounds.into_iter().for_each(|b| self.camera.frame(ui.ctx(), stage, b));
+        }
         let [w, h] = comp.size.map(f64::from);
         let bounds = match zoom {
             Zoom::Percent(percent) => return self.camera.zoom_to(ui.ctx(), stage, percent / 100.0, at),
@@ -401,11 +516,57 @@ pub fn tool_button(ui: &Ui, desk: &Desk, rect: Rect, tool: &str, pie: Id) {
 }
 
 fn is_seen(app: &App, held: &Held) -> bool {
-    app.store.project().layer(held.layer).is_some_and(|l| app.is_shown(l))
+    let is_there = |l: &app_project::Layer| {
+        if l.kind == LayerKind::Camera { app.cameras().iter().any(|c| c.id == l.id) } else { app.is_shown(l) }
+    };
+    app.store.project().layer(held.layer).is_some_and(|l| is_there(l))
 }
 
-fn is_outside(corners: [app_geom::Point; 4], [w, h]: app_geom::Point) -> bool {
-    around(corners).is_some_and(|[x0, y0, x1, y1]| x1 <= 0.0 || y1 <= 0.0 || x0 >= w || y0 >= h)
+/// Around these layers as they are seen from outside, or around everything there and the frame of the comp.
+fn space_around(app: &App, only: Vec<LayerId>) -> Option<Bounds> {
+    let lines = |lines: Vec<[Point; 2]>| lines.into_iter().flatten().collect::<Vec<_>>();
+    let seen = |layer: LayerId| {
+        let is_shown = app.store.project().layer(layer).is_some_and(|l| app.is_shown(l));
+        app.layer_outline(layer).filter(|_| is_shown).unwrap_or_default()
+    };
+    let some: Vec<_> = only.iter().flat_map(|l| [seen(*l), lines(app.camera_lines(*l))].concat()).collect();
+    let all = || {
+        let comp = app.comp().map_or_else(Vec::new, |c| c.layers().flat_map(|l| seen(l.id)).collect());
+        let cameras = app.cameras().into_iter().flat_map(|c| lines(app.camera_lines(c.id))).collect();
+        [comp, cameras, lines(app.comp_lines())].concat()
+    };
+    let [l, t, r, b] = around(if some.is_empty() { all() } else { some })?;
+    let (w, h) = ((r - l) * ROOM, (b - t) * ROOM);
+    Some([l - w, t - h, r + w, b + h])
+}
+
+/// The frame of the comp, and the cameras. `under` = what the pointer is over.
+fn from_outside(painter: &Painter, app: &App, stage: &Stage, under: Option<LayerId>) {
+    let draw = |lines: Vec<[Point; 2]>, stroke: Stroke| {
+        for line in lines {
+            painter.line_segment(line.map(|p| stage.to_screen(p)), stroke);
+        }
+    };
+    draw(app.comp_lines(), Stroke::new(tokens::HAIRLINE, tokens::BORDER_CONTROL));
+    let films = app.filming_camera();
+    for camera in app.cameras() {
+        let is_lit = under == Some(camera.id) || films == Some(camera.id);
+        let stroke = match app.session.picked.contains(&camera.id) {
+            true => Stroke::new(2.0 * tokens::HAIRLINE, tokens::ACCENT),
+            false if is_lit => Stroke::new(tokens::HAIRLINE, tokens::OVERLAY_LINE),
+            false => Stroke::new(tokens::HAIRLINE, tokens::TEXT_MUTED),
+        };
+        draw(app.camera_lines(camera.id), stroke);
+    }
+}
+
+fn frame_wide(painter: &Painter, sheet: Rect) {
+    let stroke = Stroke::new(2.0 * tokens::HAIRLINE, tokens::ACCENT);
+    painter.rect_stroke(sheet, tokens::SQUARE, stroke, StrokeKind::Middle);
+}
+
+fn is_outside(outline: &[Point], [w, h]: Point) -> bool {
+    around(outline.iter().copied()).is_some_and(|[x0, y0, x1, y1]| x1 <= 0.0 || y1 <= 0.0 || x0 >= w || y0 >= h)
 }
 
 /// What a click here picks. One too small to hit is also caught in its frame, unless something in front of it is hit.

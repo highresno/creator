@@ -3,16 +3,15 @@
 use crate::thumbnails::Thumbnails;
 use app_commands::App;
 use app_media::MediaPool;
-use app_panels::ShownPicture;
-use app_project::CompId;
+use app_panels::{ShownPicture, WantedPicture};
 use app_project::graph::Spot;
 use app_render::{
-    Engine, Files, Gpu, Job, Look, MediaPictures, NoMedia, Reading, SeenNode, Shot, Sources, Texture, Watched,
-    WatchedNode,
+    Engine, Files, FreeLook, Gpu, Job, Look, MediaPictures, NoMedia, Reading, SeenNode, Shot, Sources, Texture,
+    Watched, WatchedNode,
 };
 use app_text::Fonts;
 use app_ui_kit::picker::{Probe, SEEN};
-use app_ui_kit::{Context, Desk, NodePicture, TextureId};
+use app_ui_kit::{Context, Desk, NodePicture};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -34,7 +33,7 @@ pub struct EnginePicture {
     /// How many pictures of files have come.
     arrived: Arc<AtomicU64>,
     asked: Option<Asked>,
-    shown: Option<(TextureId, CompId)>,
+    shown: Option<ShownPicture>,
     /// The same picture, to read colours from.
     newest: Option<Arc<Texture>>,
     reading: Option<Reading>,
@@ -98,14 +97,16 @@ impl EnginePicture {
     }
 
     /// Asks when something has changed, and gives the newest picture there is.
-    pub fn picture(&mut self, desk: &mut Desk, divide: u32) -> Option<ShownPicture> {
+    pub fn picture(&mut self, desk: &mut Desk, wanted: WantedPicture) -> Option<ShownPicture> {
         self.take_finished(desk);
         let watched = watched(desk);
         let app = &desk.app;
         if let Some(comp) = app.session.comp {
             let look = Look { solo: app.session.nodes.solo.clone(), shown: app.looked_at(), watched };
+            let free = wanted.free.map(|(view, area)| FreeLook { view, area });
             let shot = Shot {
-                divide,
+                divide: wanted.divide,
+                free,
                 look,
                 solo: app.solo_in_viewer().cloned(),
                 ..Shot::new(comp, app.session.frame.0 as f64)
@@ -123,7 +124,7 @@ impl EnginePicture {
                 self.asked = Some(Asked { revision, round, shot, fonts, arrived, is_waiting: false });
             }
         }
-        self.shown.map(|(texture, comp)| ShownPicture { texture, comp })
+        self.shown
     }
 
     /// Fetches the pixels he looks at. It takes a moment: they come with one of the next pictures of the window.
@@ -183,7 +184,7 @@ impl EnginePicture {
             }
         };
         // At a cut the last picture stands until the next film is here. It is asked for again when it comes.
-        if finished.has_hole && self.shown.is_some_and(|(_, comp)| comp == finished.shot.comp) {
+        if finished.has_hole && self.shown.is_some_and(|s| s.comp == finished.shot.comp) {
             return;
         }
         let (device, view, mut painter) = (&self.state.device, picture.view(), self.state.renderer.write());
@@ -194,13 +195,14 @@ impl EnginePicture {
             ..Default::default()
         };
         let texture = match self.shown {
-            Some((texture, _)) => {
+            Some(ShownPicture { texture, .. }) => {
                 painter.update_egui_texture_from_wgpu_texture_with_sampler_options(device, view, sampler, texture);
                 texture
             }
             None => painter.register_native_texture_with_sampler_options(device, view, sampler),
         };
-        self.shown = Some((texture, finished.shot.comp));
+        let area = finished.shot.free.map(|f| f.area);
+        self.shown = Some(ShownPicture { texture, comp: finished.shot.comp, area });
         drop(painter);
         self.newest = Some(picture);
     }

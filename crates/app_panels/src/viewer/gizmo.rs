@@ -3,8 +3,10 @@
 use super::lines::{DASH, Line, box_points, dashes, ring};
 use super::stage::Stage;
 use super::transform::{Action, Handle, Kind};
-use app_commands::places::Held;
+use app_commands::Way;
+use app_commands::holding::Held;
 use app_geom::Point;
+use app_geom::space::{Spot, minus};
 use app_ui_kit::cursors;
 use app_ui_kit::paint::{arc, frame, text, width};
 use app_ui_kit::tokens::{self, Type};
@@ -25,6 +27,15 @@ const ARROW: f32 = 26.0;
 const ARROW_FROM: f32 = 7.0;
 const ARROW_HEAD: f32 = 5.0;
 const HEAD_TURN: f32 = 2.6;
+/// The arrows of something in space: they can be taken hold of, from a little outside the anchor to past the tip.
+const LONG_ARROW: f32 = 46.0;
+const LONG_ARROW_FROM: f32 = 8.0;
+const LONG_ARROW_HEAD: f32 = 7.0;
+const ARROW_GRIP_FROM: f32 = 14.0;
+const ARROW_GRIP_PAST: f32 = 6.0;
+const ARROW_REACH: f32 = 6.0;
+/// The letter of the axis, from the tip.
+const LETTER_FROM: f32 = 11.0;
 /// The box with the numbers, from the pointer.
 const NUMBERS_AT: Vec2 = Vec2::new(18.0, 18.0);
 const NUMBERS_HEIGHT: f32 = 22.0;
@@ -57,6 +68,12 @@ impl Fit {
         Self { corners, sides, size: w.min(h).max((w.max(h) * 0.4).min(64.0)) }
     }
 
+    /// `None` = it has no box, or a part of it is behind who looks.
+    fn of(stage: &Stage, held: &Held) -> Option<Self> {
+        let fit = held.has_box.then(|| Self::new(held.corners().map(|p| stage.to_screen(p))));
+        fit.filter(|f| f.size.is_finite())
+    }
+
     pub fn is_tiny(&self) -> bool {
         self.size < TINY
     }
@@ -86,12 +103,72 @@ impl Fit {
     }
 }
 
+/// The arrow of an axis of something in space.
+struct Arrow {
+    way: Way,
+    from: Pos2,
+    toward: Vec2,
+    long: f32,
+}
+
+/// Shorter on a small layer, and gone on a tiny one.
+fn arrows(stage: &Stage, held: &Held, is_moving: bool) -> Vec<Arrow> {
+    let Some(deep) = held.deep.filter(|d| d.has_arrows) else { return Vec::new() };
+    let fit = Fit::of(stage, held).filter(|_| !is_moving);
+    if fit.is_some_and(|f| arrows_seen(&f) <= 0.0) {
+        return Vec::new();
+    }
+    let long = LONG_ARROW * fit.map_or(1.0, |f| (f.size / 90.0).clamp(0.5, 1.0));
+    let from = stage.to_screen(deep.pivot());
+    let one = |way: Way| {
+        let [x, y] = deep.run(way).by;
+        Arrow { way, from, toward: vec2(x as f32, y as f32).normalized(), long }
+    };
+    Way::ALL.map(one).into()
+}
+
+fn arrows_seen(fit: &Fit) -> f32 {
+    ramp(fit.size, 44.0, 64.0)
+}
+
+impl Arrow {
+    fn at(&self, far: f32) -> Pos2 {
+        self.from + self.toward * far
+    }
+
+    fn is_near(&self, pointer: Pos2) -> bool {
+        let ends = (self.at(ARROW_GRIP_FROM), self.at(self.long + ARROW_GRIP_PAST));
+        from_line(pointer, ends.0, ends.1) <= ARROW_REACH
+    }
+
+    fn draw(&self, painter: &Painter, is_hot: bool) {
+        let color = match self.way {
+            Way::X => tokens::ACCENT,
+            Way::Y => tokens::OVERLAY_LINE,
+            Way::Z => tokens::TEXT_MUTED,
+        };
+        let (color, wide) = if is_hot { (tokens::TEXT, 3.0) } else { (color, 1.75) };
+        let tip = self.at(self.long);
+        let side = |turn: f32| tip + Vec2::angled(self.toward.angle() + turn) * LONG_ARROW_HEAD;
+        let line = Line::new(wide, color);
+        let (shaft, head) = ([self.at(LONG_ARROW_FROM), tip], [side(HEAD_TURN), tip, side(-HEAD_TURN)]);
+        line.open(painter, &shaft);
+        line.open(painter, &head);
+        Line { edge: 0.0, ..line }.open(painter, &shaft);
+        let (at, words) = (self.at(self.long + LETTER_FROM), app_labels::text(letter(self.way)));
+        for way in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
+            text(painter, at + way, Align2::CENTER_CENTER, words, Type::NumberSmall, tokens::HALO);
+        }
+        text(painter, at, Align2::CENTER_CENTER, words, Type::NumberSmall, color);
+    }
+}
+
 /// `pointer`, and whether Alt is held: only then is the anchor there to grab, and it wins over a handle under it.
 pub fn under(stage: &Stage, held: &Held, pointer: Pos2, alt: bool) -> Option<Kind> {
-    let fit = Fit::new(held.corners().map(|p| stage.to_screen(p)));
-    if fit.is_tiny() || !fit.size.is_finite() {
-        return None;
+    if let Some(arrow) = arrows(stage, held, false).into_iter().find(|a| a.is_near(pointer)) {
+        return Some(Kind::Arrow(arrow.way));
     }
+    let fit = Fit::of(stage, held).filter(|f| !f.is_tiny())?;
     if alt && held.has_anchor && stage.to_screen(held.pivot()).distance(pointer) <= (fit.size * 0.25).min(12.0) {
         return Some(Kind::Anchor);
     }
@@ -108,9 +185,10 @@ pub fn under(stage: &Stage, held: &Held, pointer: Pos2, alt: bool) -> Option<Kin
         return Some(Kind::Scale(Some(Handle::Side(side))));
     }
     let [x0, y0, x1, y1] = held.bounds;
+    let is_from_behind = |p: Point| held.matrix.depth(p) <= 0.0;
     let inside = held.matrix.inverse().is_some_and(|m| {
         let [x, y] = m.point(stage.to_comp(pointer));
-        (x0..x1).contains(&x) && (y0..y1).contains(&y)
+        (x0..x1).contains(&x) && (y0..y1).contains(&y) && !is_from_behind([x, y])
     });
     let outside = || fit.corners.iter().any(|c| c.distance(pointer) <= (fit.size * 0.5).min(24.0));
     (!inside && outside()).then_some(Kind::Turn)
@@ -154,15 +232,15 @@ impl Gizmo<'_> {
     }
 
     pub fn draw(&self, painter: &Painter) {
-        let (stage, corners) = (self.stage, self.held.corners().map(|p| self.stage.to_screen(p)));
-        if !corners.iter().all(|c| c.is_finite()) {
-            return;
-        }
         let kind = self.action.map(|a| a.kind);
-        if let Some(action) = self.action {
+        let Some(fit) = Fit::of(self.stage, self.held) else {
+            self.arrows(painter);
+            return self.sweep_of(painter);
+        };
+        let (stage, corners) = (self.stage, fit.corners);
+        if let Some(action) = self.action.filter(|a| a.held.has_box) {
             ghost(painter, &self.screen(&action.held.corners()));
         }
-        let fit = Fit::new(corners);
         if fit.is_tiny() && matches!(kind, None | Some(Kind::Move)) {
             tiny_frame(painter, stage, &fit, tokens::ACCENT);
             return;
@@ -171,9 +249,7 @@ impl Gizmo<'_> {
         if !matches!(kind, Some(Kind::Move | Kind::Anchor)) {
             self.handles(painter, &fit);
         }
-        if let Some(action) = self.action.filter(|a| a.kind == Kind::Turn) {
-            self.sweep(painter, action);
-        }
+        self.sweep_of(painter);
         if let Some(action) = self.action.filter(|a| a.kind == Kind::Anchor) {
             for catch in action.catches() {
                 let center = stage.to_screen(self.held.matrix.point(catch));
@@ -182,6 +258,23 @@ impl Gizmo<'_> {
         }
         if self.held.has_anchor {
             self.anchor(painter, &fit);
+        }
+        self.arrows(painter);
+    }
+
+    fn arrows(&self, painter: &Painter) {
+        let hot = match self.action {
+            Some(action) => action.axis.filter(|_| action.kind == Kind::Move),
+            None => self.hot.and_then(|h| if let Kind::Arrow(way) = h { Some(way) } else { None }),
+        };
+        for arrow in arrows(self.stage, self.held, self.action.is_some()) {
+            arrow.draw(painter, hot == Some(arrow.way));
+        }
+    }
+
+    fn sweep_of(&self, painter: &Painter) {
+        if let Some(action) = self.action.filter(|a| a.kind == Kind::Turn) {
+            self.sweep(painter, action);
         }
     }
 
@@ -214,7 +307,10 @@ impl Gizmo<'_> {
     fn sweep(&self, painter: &Painter, action: &Action) {
         let center = self.stage.to_screen(self.held.pivot());
         let from = (self.stage.to_screen(action.from) - center).angle().to_degrees();
-        let to = from + (self.held.turn - action.held.turn) as f32;
+        let (now, was) = (turned(self.held, action.axis), turned(&action.held, action.axis));
+        // Seen from behind it goes the other way round.
+        let is_other = action.held.axes.is_mirrored() && !matches!(action.axis, Some(Way::X | Way::Y));
+        let to = from + if is_other { was - now } else { now - was } as f32;
         let round = arc(center, SWEEP, [from, from + (to - from).clamp(-360.0, 360.0)]);
         // Thin slices: a whole pie can be hollow, and that shape can not be filled in one go.
         for pair in round.windows(2) {
@@ -228,13 +324,13 @@ impl Gizmo<'_> {
         Line::new(1.5, tokens::ACCENT).open(painter, &ray(to, SWEEP + 10.0));
     }
 
-    /// A ring, with the layer's own x and y as arrows.
+    /// A ring, with the layer's own x and y as arrows. Something in space has its own.
     fn anchor(&self, painter: &Painter, fit: &Fit) {
         let [x, y] = self.held.anchor;
         let place = |point: Point| self.stage.to_screen(self.held.matrix.point(point));
         let (center, busy) = (place(self.held.anchor), self.action.is_some());
-        let (long, seen) = if busy { (ARROW, 1.0) } else { ((fit.size * 0.3).min(ARROW), ramp(fit.size, 44.0, 64.0)) };
-        if seen > 0.0 {
+        let (long, seen) = if busy { (ARROW, 1.0) } else { ((fit.size * 0.3).min(ARROW), arrows_seen(fit)) };
+        if seen > 0.0 && self.held.deep.is_none() {
             for (toward, color) in [([x + 1.0, y], tokens::ACCENT), ([x, y + 1.0], tokens::OVERLAY_LINE)] {
                 let way = (place(toward) - center).normalized();
                 let (tip, head) = (center + way * long, ARROW_HEAD * (long / 20.0).min(1.0));
@@ -264,18 +360,45 @@ impl Gizmo<'_> {
         let action = self.action?;
         let (now, was) = (self.held, &action.held);
         let sign = |n: f64| if n == 0.0 { 0.0 } else { n };
+        let way = action.axis.filter(|_| now.deep.is_some());
         Some(match action.kind {
-            Kind::Move => {
+            Kind::Move | Kind::Arrow(_) => {
+                if let Some((now, was)) = now.deep.zip(was.deep) {
+                    return Some(spot("viewer.moved_in_space", minus(now.parts.position, was.parts.position)));
+                }
                 let ([x, y], [x0, y0]) = (now.pivot(), was.pivot());
                 pixels("viewer.moved_by", [x - x0, y - y0])
             }
             Kind::Turn => {
-                format!("{:.1}\u{b0}  (\u{394} {:.1}\u{b0})", sign(now.turn), sign(now.turn - was.turn))
+                let (to, from) = (turned(now, way), turned(was, way));
+                let name = way.map_or_else(String::new, |w| format!("{} ", app_labels::text(letter(w))));
+                format!("{name}{:.1}\u{b0}  (\u{394} {:.1}\u{b0})", sign(to), sign(to - from))
+            }
+            Kind::Scale(_) if way == Some(Way::Z) => {
+                let deep = now.deep.map_or(1.0, |d| Way::Z.of(d.parts.scale));
+                format!("{} {:.1} %", app_labels::text(letter(Way::Z)), deep * 100.0)
             }
             Kind::Scale(_) => format!("{:.1} %  {:.1} %", now.scale[0], now.scale[1]),
             Kind::Anchor => pixels("viewer.place", now.anchor),
         })
     }
+}
+
+/// How much it is turned around an axis, in degrees.
+fn turned(held: &Held, way: Option<Way>) -> f64 {
+    held.deep.zip(way).map_or(held.turn, |(deep, way)| way.of(deep.parts.turn))
+}
+
+fn letter(way: Way) -> &'static str {
+    match way {
+        Way::X => "viewer.way_x",
+        Way::Y => "viewer.way_y",
+        Way::Z => "viewer.way_z",
+    }
+}
+
+fn spot(label: &str, [x, y, z]: Spot) -> String {
+    pixels(label, [x, y]).replace("{z}", &(z.round() as i64).to_string())
 }
 
 fn pixels(label: &str, [x, y]: Point) -> String {
@@ -306,18 +429,20 @@ fn tiny_frame(painter: &Painter, stage: &Stage, fit: &Fit, color: Color32) {
     }
 }
 
-/// A thin line around a layer that shows no handles.
-pub fn outline(painter: &Painter, stage: &Stage, layer: [Point; 4], color: Color32, dashed: bool) {
-    let corners = layer.map(|p| stage.to_screen(p));
+/// A thin line around a layer that shows no handles. It has more or fewer corners where a part is behind who looks.
+pub fn outline(painter: &Painter, stage: &Stage, layer: &[Point], color: Color32, dashed: bool) {
+    let corners: Vec<_> = layer.iter().map(|p| stage.to_screen(*p)).collect();
     if !corners.iter().all(|c| c.is_finite()) {
         return;
     }
-    let (fit, stroke) = (Fit::new(corners), Stroke::new(tokens::HAIRLINE, color));
-    let points = if fit.is_tiny() { box_points(fit.frame()) } else { corners }.map(|p| stage.sharp(p));
+    let tiny = corners.as_array::<4>().map(|c| Fit::new(*c)).filter(Fit::is_tiny);
+    let points = tiny.map_or(corners, |fit| box_points(fit.frame()).into());
+    let points: Vec<_> = points.into_iter().map(|p| stage.sharp(p)).collect();
+    let stroke = Stroke::new(tokens::HAIRLINE, color);
     if dashed {
         dashes(painter, &ring(&points), stroke, DASH);
     } else {
-        painter.add(Shape::closed_line(points.to_vec(), stroke));
+        painter.add(Shape::closed_line(points, stroke));
     }
 }
 
@@ -371,7 +496,8 @@ mod tests {
         let put = Rc::new(|_: &mut app_project::Edit<'_>, _| Ok(()));
         let axes = Mat3::moved([400.0, 350.0]);
         let layer = super::super::transform::tests::a_layer();
-        Held { layer, axes, bounds, matrix, anchor: [100.0, 50.0], scale: [100.0; 2], turn: 0.0, has_anchor: true, put }
+        let (anchor, scale, turn) = ([100.0, 50.0], [100.0; 2], 0.0);
+        Held { layer, axes, bounds, matrix, anchor, scale, turn, has_anchor: true, has_box: true, deep: None, put }
     }
 
     #[test]

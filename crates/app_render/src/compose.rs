@@ -9,7 +9,7 @@ use crate::passes::{Onto, Passes, shader};
 use crate::picture::Picture;
 use crate::pool::Texture;
 use crate::stack::Around;
-use crate::{RenderError, Shot, Sources, blend};
+use crate::{FreeLook, RenderError, Shot, Sources, blend};
 use app_geom::Mat3;
 use app_paint::StrokeShapes;
 use app_project::{Comp, CompId, Eval, Family, Layer, LayerId, LayerKind, Moment, Thing};
@@ -34,6 +34,7 @@ pub(crate) struct Stage<'a> {
     pub look: &'a Look,
     pub at_work: Option<LayerId>,
     solo: Option<&'a BTreeSet<LayerId>>,
+    free: Option<&'a FreeLook>,
     pub depth: usize,
     /// Layers whose effects are being drawn, each needed by the one before. One that needs itself is shown without them.
     pub busy: Vec<LayerId>,
@@ -72,17 +73,21 @@ impl<'a> Stage<'a> {
         (films, stroke_shapes, graphs): (&'a mut Films, &'a mut StrokeShapes, &'a mut Kept),
         shot: &'a Shot,
     ) -> Self {
-        let (at_work, solo, look) = (shot.at_work, shot.solo.as_ref(), &shot.look);
+        let (at_work, solo, look, free) = (shot.at_work, shot.solo.as_ref(), &shot.look, shot.free.as_ref());
         let (depth, busy) = (0, Vec::new());
-        Self { passes, eval, sources, films, stroke_shapes, graphs, look, at_work, solo, depth, busy }
+        Self { passes, eval, sources, films, stroke_shapes, graphs, look, at_work, solo, free, depth, busy }
     }
 
     pub fn comp(&mut self, id: CompId, frame: f64, detail: f64) -> Result<Picture, RenderError> {
         let comp = self.eval.project().comp(id).ok_or(RenderError::NoComp)?;
-        let (size, detail) = self.passes.fit(comp.size.map(f64::from), detail);
+        let free = self.free_look();
+        let [w, h] = comp.size.map(f64::from);
+        let [left, top, right, bottom] = free.map_or([0.0, 0.0, w, h], |f| f.area);
+        let (size, detail) = self.passes.fit([right - left, bottom - top], detail);
         let texture = self.passes.room(size);
         self.passes.clear(&texture);
-        let board = Board { target: &texture, from_comp: Mat3::scaled([detail; 2]) };
+        let from_comp = Mat3::scaled([detail; 2]).after(&Mat3::moved([-left, -top]));
+        let board = Board { target: &texture, from_comp };
         let moment = Moment { comp: id, frame };
         let solo = self.solo.filter(|_| self.depth == 0);
         // Neighbours in space stand among each other; what is flat, or changes all below it, divides them.
@@ -94,6 +99,9 @@ impl<'a> Stage<'a> {
             }
             if layer.is_in_space() {
                 in_space.push(&**layer);
+                continue;
+            }
+            if free.is_some() {
                 continue;
             }
             self.stand((comp, &in_space, moment), &board);
@@ -114,7 +122,12 @@ impl<'a> Stage<'a> {
             }
         }
         self.stand((comp, &in_space, moment), &board);
-        Ok(Picture::new(texture, [0.0; 2], detail))
+        Ok(Picture::new(texture, [left, top], detail))
+    }
+
+    /// Comps inside it are pictures like any other, with their own cameras.
+    pub(crate) fn free_look(&self) -> Option<&'a FreeLook> {
+        self.free.filter(|_| self.depth == 0)
     }
 
     pub(crate) fn opacity(&self, layer: &Layer, moment: Moment) -> f64 {

@@ -160,6 +160,16 @@ impl Camera {
         self.go(ctx, framed(stage.body, stage.open, bounds, stage.pixels_per_point), FRAME_TIME, None);
     }
 
+    /// The middle of what is seen, and how much of it there is when the whole comp, fitted, is 1.
+    pub fn seen(stage: &Stage, size: [u32; 2]) -> (Point, f64) {
+        let [w, h] = size.map(f64::from);
+        let whole = framed(stage.body, stage.open, [0.0, 0.0, w, h], stage.pixels_per_point);
+        let share = f64::from(whole.zoom / stage.pixels_per_point) / stage.zoom;
+        let [x, y] = stage.to_comp(stage.body.center());
+        let aside = [w / 2.0 - f64::from(whole.center.x), h / 2.0 - f64::from(whole.center.y)];
+        ([x + aside[0] * share, y + aside[1] * share], share)
+    }
+
     /// The whole comp, and it stays so.
     pub fn fit(&mut self, ctx: &Context) {
         self.go(ctx, self.view, FRAME_TIME, None);
@@ -218,6 +228,18 @@ mod tests {
         }
         let after = camera.stage(&ctx, BODY, BODY, SIZE);
         assert!((after.zoom / stage.zoom - 1.21).abs() < 1e-3, "two quick notches add up");
+    }
+
+    #[test]
+    fn the_whole_comp_fitted_is_all_of_it_and_nearer_is_less() {
+        let (ctx, mut camera) = (Context::default(), Camera::default());
+        let open = Rect::from_min_max(BODY.min + vec2(20.0, 20.0), BODY.max);
+        let stage = camera.stage(&ctx, BODY, open, SIZE);
+        let ([x, y], share) = Camera::seen(&stage, SIZE);
+        assert!((x - 960.0).abs() < 2.0 && (y - 540.0).abs() < 2.0 && (share - 1.0).abs() < 1e-3);
+        camera.zoom_now(&stage, 2.0, open.center());
+        let (_, share) = Camera::seen(&camera.stage(&ctx, BODY, open, SIZE), SIZE);
+        assert!((share - 0.5).abs() < 1e-3);
     }
 
     #[test]

@@ -50,7 +50,11 @@ impl Need {
             Self::OtherTool(ViewTool::Select) if app.panel == Some(Panel::Timeline) => {
                 when(app.session.timeline.tool != TimelineTool::Select, "already_there")
             }
-            Self::OtherTool(tool) => when(app.session.view_tool != tool, "already_there"),
+            Self::OtherTool(tool) => {
+                // Nothing can be drawn on space.
+                when(tool == ViewTool::Select || app.free_view().is_none(), "in_free_view")?;
+                when(app.session.view_tool != tool, "already_there")
+            }
             Self::Check(check) => check(app),
         }
     }

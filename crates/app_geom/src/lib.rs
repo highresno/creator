@@ -96,6 +96,12 @@ impl Mat3 {
         [((a - x * g) / w).hypot((d - y * g) / w), ((b - x * h) / w).hypot((e - y * h) / w)]
     }
 
+    /// It turns the picture around, so left and right change places: seen from behind, or grown by less than nothing.
+    pub fn is_mirrored(&self) -> bool {
+        let Self([[a, b, c], [d, e, f], [g, h, i]]) = *self;
+        a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) < 0.0
+    }
+
     /// How much larger it makes a small square at a spot: the side of one as large as what comes out.
     pub fn grows_at(&self, at: Point) -> f64 {
         let Self([[a, b, c], [d, e, f], [g, h, i]]) = *self;

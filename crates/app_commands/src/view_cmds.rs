@@ -15,8 +15,8 @@ pub fn commands() -> Vec<Command> {
         ask("properties.toggle_list", Need::Always, ViewRequest::ToggleList(Panel::Properties)),
         ask("key.menu", Need::Targets, ViewRequest::OpenKeyMenu),
         ask("view.transform", Need::Comp, ViewRequest::PickColorView),
-        turn("view.rulers", |view| &mut view.rulers),
-        turn("view.pixel_grid", |view| &mut view.pixel_grid),
+        Command { needs: Need::Check(flat_view), ..turn("view.rulers", |view| &mut view.rulers) },
+        Command { needs: Need::Check(flat_view), ..turn("view.pixel_grid", |view| &mut view.pixel_grid) },
         turn("view.dots", |view| &mut view.dots),
         turn("view.clean", |view| &mut view.clean),
         Command::new("tool.menu", Need::Check(has_tools), ActsOn::NotLayers, |app| {
@@ -25,6 +25,10 @@ pub fn commands() -> Vec<Command> {
             Ok(())
         }),
     ];
+    all.extend([
+        ask("view.free_3d", Need::Check(has_space), ViewRequest::TurnFreeView),
+        ask("view.camera_here", Need::Check(can_go_here), ViewRequest::CameraHere),
+    ]);
     let steps = [("800", 800.0), ("400", 400.0), ("200", 200.0), ("50", 50.0), ("25", 25.0), ("12", 12.5)];
     let zoom =
         |(name, percent)| ask(format!("view.zoom_{name}"), Need::Comp, ViewRequest::Zoom(Zoom::Percent(percent)));
@@ -57,6 +61,25 @@ impl App {
             Ok(())
         })
     }
+}
+
+fn has_space(app: &App) -> Result<(), Reason> {
+    Need::Layers.check(app)?;
+    when(app.has_space(), "nothing_in_space")
+}
+
+fn can_go_here(app: &App) -> Result<(), Reason> {
+    has_space(app)?;
+    when(app.free_view().is_some(), "not_in_free_view")?;
+    let camera = app.comp().zip(app.now()).and_then(|(comp, now)| app.eval().camera(comp, now));
+    when(camera.is_some(), "no_camera")?;
+    when(app.camera_to_move().is_some(), "locked")
+}
+
+/// What lies on the flat picture is not there when space is looked at from outside.
+pub(crate) fn flat_view(app: &App) -> Result<(), Reason> {
+    Need::Comp.check(app)?;
+    when(app.free_view().is_none(), "in_free_view")
 }
 
 fn has_tools(app: &App) -> Result<(), Reason> {

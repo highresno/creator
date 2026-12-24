@@ -460,8 +460,8 @@ command.paint.new_drawing	9	partial	app_commands/tests/every_command.rs::white_d
 command.paint.onion	9	open	
 command.timeline.groups	9	not_verified	app_commands/tests/timeline.rs::layers_alone_and_groups_of_them
 command.timeline.move	5	not_verified	video_app/tests/window/timeline.rs::g_moves_without_a_button_and_takes_a_number
-command.view.camera_here	9	open	comes with camera and 3D layers, the third round in docs/threads.md
-command.view.free_3d	9	open	comes with camera and 3D layers, the third round in docs/threads.md
+command.view.camera_here	9	partial	app_commands/tests/space_moves.rs::space_is_seen_from_outside_and_the_camera_goes_there
+command.view.free_3d	9	partial	app_commands/tests/space_moves.rs::the_free_view_is_only_for_what_stands_in_space
 rule.play_comp	5	partial	app_audio/tests/sound/playing.rs::the_picture_shows_what_is_heard_and_not_what_was_handed_over
 rule.play_range_loop	5	partial	app_audio/tests/sound/playing.rs::it_goes_round_in_the_range_without_a_gap
 rule.sound_mute	5	partial	app_audio/tests/sound/mixing.rs::mute_sound_off_track_mute_and_solo_are_heard

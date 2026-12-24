@@ -14,7 +14,7 @@ use crate::routes::Routes;
 use crate::shelf::Shelf;
 use crate::timeline::{CopiedClips, Timeline};
 use crate::value_search::SavedSearch;
-use crate::{Operation, ViewSettings};
+use crate::{FreeView, Operation, ViewSettings};
 use app_path::PointAt;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Moment, ParamKey,
@@ -50,6 +50,8 @@ pub struct Session {
     pub view_tool: ViewTool,
     /// What the viewer draws over the picture.
     pub view: ViewSettings,
+    /// How he looks at the space of each comp. Ask [`App::free_view`].
+    pub free: BTreeMap<CompId, FreeView>,
     /// Picked points of the picked shapes. May hold points that are gone; ask [`App::picked_points`].
     pub points: BTreeMap<ItemId, BTreeSet<PointAt>>,
     /// The line the pen adds to. Ask [`App::growing`].
@@ -151,6 +153,10 @@ pub enum ViewRequest {
     Transform(Operation),
     /// Type where a ruler guide is.
     EditGuide(RulerGuideId),
+    /// See the layers and cameras from outside, or through the camera again.
+    TurnFreeView,
+    /// The camera goes to where he looks from.
+    CameraHere,
     /// Which value of the picked layers gets a keyframe.
     OpenKeyMenu,
     /// How the light of the comp is shown on a screen.

@@ -68,7 +68,7 @@ impl App {
             Thing::Mask(mask) => self.store.project().mask(mask).and_then(|m| m.follows),
             _ => None,
         };
-        let place = layer.zip(self.now()).map(|(layer, now)| self.eval().layer_matrix(layer, now));
+        let place = layer.and_then(|layer| self.seen_matrix(layer));
         place.unwrap_or(Mat3::IDENTITY)
     }
 

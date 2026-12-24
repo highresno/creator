@@ -27,9 +27,11 @@ fn menu_id() -> Id {
 /// The button in the head. Lit when any guide is on.
 pub fn button(ui: &Ui, desk: &mut Desk, rect: Rect) {
     let on = !desk.app.session.view.guides.is_empty();
-    let response = Button::new("guides").on(on).show(ui, ui.scope_id().with("guides"), rect);
+    let is_grey = desk.app.free_view().is_some();
+    let color = if is_grey { tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED) } else { tokens::TEXT_MUTED };
+    let response = Button::new("guides").on(on).color(color).show(ui, ui.scope_id().with("guides"), rect);
     let response = tip(response, app_labels::text("viewer.guides"), None);
-    if response.clicked() {
+    if response.clicked() && !is_grey {
         menu::open_under(ui.ctx(), menu_id(), rect);
     }
     menu::show(ui.ctx(), menu_id(), |m| {

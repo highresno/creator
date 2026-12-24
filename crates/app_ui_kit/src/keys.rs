@@ -4,8 +4,7 @@
 use crate::text_input::CodeKeys;
 use crate::{Desk, menu, picker, pie};
 use app_commands::keys::{Panel, TWICE, command_for, listed_for};
-use app_commands::{AXIS_KEYS, HeldKeys, Operation};
-use app_project::Axis;
+use app_commands::{AXIS_KEYS, HeldKeys, Operation, Way};
 use egui::{Context, Event, Id, Key, Modifiers, Pos2, Response};
 
 /// These two work on the value under the pointer, not on what is picked.
@@ -106,7 +105,7 @@ pub(crate) fn went_down(ctx: &Context, key: &str) -> bool {
 }
 
 /// As in the approved list: `Ctrl+Shift+Z`, `Alt+←`. The window can not tell the number keys at the side from those over
-/// the letters, so without Alt both are `Num 1`.
+/// the letters, so both are `Num 1`, except with Alt alone, which has only those over the letters.
 fn written(key: Key, modifiers: Modifiers) -> Option<String> {
     let name = match key {
         Key::ArrowLeft => "\u{2190}",
@@ -119,7 +118,7 @@ fn written(key: Key, modifiers: Modifiers) -> Option<String> {
     };
     let held = [(modifiers.ctrl || modifiers.command, "Ctrl+"), (modifiers.alt, "Alt+"), (modifiers.shift, "Shift+")];
     let mut out: String = held.iter().filter(|(on, _)| *on).map(|(_, word)| *word).collect();
-    if key.name().parse::<u8>().is_ok() && !modifiers.alt {
+    if key.name().parse::<u8>().is_ok() && (!modifiers.alt || modifiers.ctrl || modifiers.command) {
         out.push_str("Num ");
     }
     out.push_str(name);
@@ -208,8 +207,8 @@ fn no_menu() -> Id {
 pub enum Moving {
     /// Enter: it stays here.
     Keep,
-    /// Only along this axis, or along both again.
-    Along(Axis),
+    /// Only along this axis, or free again.
+    Along(Way),
     /// G, S or R: change over to that.
     Instead(Operation),
     /// A figure of a number he types.
@@ -255,6 +254,11 @@ pub fn in_steps(ctx: &Context) -> bool {
 /// Ctrl or Shift while picking: add it or take it away, the others stay.
 pub fn adds_to_pick(ctx: &Context) -> bool {
     in_steps(ctx) || fine(ctx)
+}
+
+/// Shift with the middle button: walk around what is there.
+pub(crate) fn around(ctx: &Context) -> bool {
+    fine(ctx)
 }
 
 pub fn sideways(ctx: &Context) -> bool {

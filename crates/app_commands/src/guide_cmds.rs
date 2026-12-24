@@ -2,6 +2,7 @@
 
 use crate::keys::Panel;
 use crate::needs::{Reason, when};
+use crate::view_cmds::flat_view;
 use crate::{ActsOn, App, Command, Guide, Need, ViewRequest};
 use app_project::{Axis, EditError, RulerGuide, RulerGuideId};
 
@@ -15,11 +16,11 @@ pub fn commands() -> Vec<Command> {
             let picked = app.picked_guide().map(|g| ViewRequest::EditGuide(g.id));
             app.requests.extend(picked);
         }),
-        view("rguide.show", Need::Always, |app| {
+        view("rguide.show", Need::Check(flat_view), |app| {
             let view = &mut app.session.view;
             (view.ruler_guides, view.picked_guide) = (!view.ruler_guides, None);
         }),
-        view("rguide.lock", Need::Always, |app| {
+        view("rguide.lock", Need::Check(flat_view), |app| {
             let view = &mut app.session.view;
             (view.ruler_guides_locked, view.picked_guide) = (!view.ruler_guides_locked, None);
         }),
@@ -43,7 +44,7 @@ fn view(id: impl Into<String>, need: Need, run: impl Fn(&mut App) + Send + Sync 
 }
 
 fn turn(guide: Guide) -> Command {
-    view(format!("guide.{}", guide.code()), Need::Comp, move |app| {
+    view(format!("guide.{}", guide.code()), Need::Check(flat_view), move |app| {
         let on = &mut app.session.view.guides;
         if !on.remove(&guide) {
             on.insert(guide);
@@ -53,7 +54,7 @@ fn turn(guide: Guide) -> Command {
 
 /// In the middle of the comp, and picked, so it can be typed or dragged from there.
 fn add(id: &'static str, axis: Axis) -> Command {
-    Command::new(id, Need::Comp, ActsOn::NotLayers, move |app| {
+    Command::new(id, Need::Check(flat_view), ActsOn::NotLayers, move |app| {
         let comp = app.comp().ok_or(EditError::Missing("the comp"))?;
         let (comp, middle) = (comp.id, axis.of(comp.size) / 2);
         let at = i32::try_from(middle).unwrap_or(i32::MAX);
@@ -64,11 +65,12 @@ fn add(id: &'static str, axis: Axis) -> Command {
 }
 
 fn some_guide(app: &App) -> Result<(), Reason> {
+    flat_view(app)?;
     when(!app.session.view.guides.is_empty(), "no_guides")
 }
 
 fn some_ruler_guide(app: &App) -> Result<(), Reason> {
-    Need::Comp.check(app)?;
+    flat_view(app)?;
     when(app.comp().is_some_and(|c| !c.ruler_guides.is_empty()), "no_guides")
 }
 

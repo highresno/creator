@@ -2,7 +2,8 @@
 
 #![cfg(test)]
 
-use app_commands::places::{Change, around};
+use app_commands::holding::Change;
+use app_commands::places::around;
 use app_commands::{App, Registry, Switch};
 use app_project::content::StyledText;
 use app_project::{Address, LayerId, Value};

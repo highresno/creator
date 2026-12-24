@@ -1,0 +1,114 @@
+//! Layers in space in the viewer: their arrows, the look from outside, and the camera.
+//! A new comp is 3840 x 2160 and lies from 177, 102 to 1040, 588 on the screen, 0.225 points for each of its pixels.
+
+use crate::bench::Bench;
+use app_project::{Address, LayerKind, Value};
+use egui::{Key, Modifiers, PointerButton, pos2};
+
+const MIDDLE: [f32; 2] = [608.0, 345.0];
+
+fn number(bench: &mut Bench, param: &str) -> f64 {
+    let app = &bench.window().desk.app;
+    app.eval().value(&Address::layer(app.session.active.unwrap(), param), app.now().unwrap()).unwrap().number().unwrap()
+}
+
+fn set(bench: &mut Bench, param: &str, value: Value) {
+    let app = &mut bench.window().desk.app;
+    let at = Address::layer(app.session.active.unwrap(), param);
+    app.set_value(&at, |_| value.clone()).unwrap();
+}
+
+/// Half as large as the comp, and a little turned.
+fn deep_solid() -> Bench {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.three_d"]);
+    set(&mut bench, "scale", Value::Pair([50.0; 2]));
+    set(&mut bench, "rotation_y", Value::Number(35.0));
+    set(&mut bench, "solid_color", Value::Color([0.2, 0.3, 0.6, 1.0]));
+    bench.settle();
+    bench
+}
+
+#[test]
+fn the_arrow_of_an_axis_is_dragged_and_z_goes_straight_away() {
+    let mut bench = deep_solid();
+    bench.picture("space_handles");
+    // X points to the right from the anchor, Z up and to the right.
+    bench.carry([MIDDLE[0] + 30.0, MIDDLE[1]], [MIDDLE[0] + 75.0, MIDDLE[1] + 40.0]);
+    bench.picture("space_moving_x");
+    bench.let_go([MIDDLE[0] + 75.0, MIDDLE[1] + 40.0]);
+    let app = &bench.window().desk.app;
+    let at = Address::layer(app.session.active.unwrap(), "position");
+    let [x, y] = app.eval().value(&at, app.now().unwrap()).unwrap().pair().unwrap();
+    assert!((x - 2120.0).abs() < 6.0 && y == 1080.0, "{x} {y}");
+    bench.key(Modifiers::CTRL, Key::Z);
+    bench.drag([MIDDLE[0] + 21.0, MIDDLE[1] - 21.0], [MIDDLE[0] + 81.0, MIDDLE[1] - 81.0]);
+    assert!(number(&mut bench, "position_z") > 300.0);
+}
+
+#[test]
+fn r_and_an_axis_tilts_it_and_z_moves_it_by_a_number() {
+    let mut bench = deep_solid();
+    bench.point(700.0, 345.0);
+    bench.key(Modifiers::NONE, Key::R);
+    bench.key(Modifiers::NONE, Key::X);
+    bench.point(690.0, 380.0);
+    bench.picture("space_tilting");
+    bench.write("40");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(number(&mut bench, "rotation_x"), 40.0);
+    bench.key(Modifiers::NONE, Key::G);
+    bench.key(Modifiers::NONE, Key::Z);
+    bench.write("900");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(number(&mut bench, "position_z"), 900.0);
+}
+
+#[test]
+fn space_is_looked_at_from_outside_and_walked_around() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid", "layer.select_all", "layer.new_camera"]);
+    bench.point(MIDDLE[0], MIDDLE[1]);
+    let solids: Vec<_> = {
+        let comp = bench.window().desk.app.comp().unwrap();
+        comp.layers().filter(|l| l.kind == LayerKind::Solid).map(|l| l.id).collect()
+    };
+    for (layer, z, color) in [(solids[0], -600.0, [0.8, 0.3, 0.2, 1.0]), (solids[1], 700.0, [0.2, 0.5, 0.8, 1.0])] {
+        bench.window().desk.app.pick_one(Some(layer), false);
+        set(&mut bench, "position_z", Value::Number(z));
+        set(&mut bench, "scale", Value::Pair([60.0; 2]));
+        set(&mut bench, "solid_color", Value::Color(color));
+    }
+    bench.settle();
+    let filmed = bench.picture("space_filmed");
+    bench.key(Modifiers::NONE, Key::Num0);
+    bench.settle();
+    assert!(bench.window().desk.app.free_view().is_some());
+    let outside = bench.picture("space_from_outside");
+    assert_ne!(outside.at(MIDDLE[0] as u32, 200), filmed.at(MIDDLE[0] as u32, 200));
+    let before = bench.window().desk.app.free_view().unwrap();
+    bench.held(Modifiers::SHIFT);
+    bench.button(PointerButton::Middle, pos2(500.0, 300.0), true);
+    bench.point(600.0, 280.0);
+    bench.button(PointerButton::Middle, pos2(600.0, 280.0), false);
+    bench.held(Modifiers::NONE);
+    let after = bench.window().desk.app.free_view().unwrap();
+    assert!(before != after);
+    bench.settle();
+    bench.picture("space_walked");
+    bench.key(Modifiers::CTRL | Modifiers::ALT, Key::Num0);
+    bench.settle();
+    assert!(bench.window().desk.app.free_view().is_none(), "the camera films what he saw");
+    bench.picture("space_camera_here");
+}
+
+#[test]
+fn walking_begins_where_the_camera_stands() {
+    let mut bench = deep_solid();
+    let from = bench.window().desk.app.seen_from().unwrap();
+    bench.held(Modifiers::SHIFT);
+    bench.button(PointerButton::Middle, pos2(500.0, 300.0), true);
+    bench.point(501.0, 300.0);
+    let now = bench.window().desk.app.free_view().unwrap();
+    let far: f64 = from.at.iter().zip(now.at).map(|(a, b)| (a - b).abs()).sum();
+    assert!(far < from.distance * 0.03, "{far}");
+    bench.picture("space_walk_begins");
+}

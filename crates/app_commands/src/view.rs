@@ -1,5 +1,6 @@
 //! How the viewer shows things. His own, not the project's: never saved with it and never an undo step.
 
+use app_geom::space::Spot;
 use app_project::{Axis, RulerGuideId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -146,5 +147,43 @@ impl Operation {
     }
 }
 
+/// To the right, down, or away from who looks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    X,
+    Y,
+    Z,
+}
+
+impl Way {
+    pub const ALL: [Self; 3] = [Self::X, Self::Y, Self::Z];
+
+    /// One pixel that way.
+    pub fn unit(self) -> Spot {
+        match self {
+            Self::X => [1.0, 0.0, 0.0],
+            Self::Y => [0.0, 1.0, 0.0],
+            Self::Z => [0.0, 0.0, 1.0],
+        }
+    }
+
+    pub fn of(self, [x, y, z]: Spot) -> f64 {
+        match self {
+            Self::X => x,
+            Self::Y => y,
+            Self::Z => z,
+        }
+    }
+
+    /// `None` = it goes out of the picture.
+    pub fn axis(self) -> Option<Axis> {
+        match self {
+            Self::X => Some(Axis::X),
+            Self::Y => Some(Axis::Y),
+            Self::Z => None,
+        }
+    }
+}
+
 /// The keys that hold a movement to one axis are not commands: they only mean something in the middle of one.
-pub const AXIS_KEYS: [(&str, Axis); 2] = [("X", Axis::X), ("Y", Axis::Y)];
+pub const AXIS_KEYS: [(&str, Way); 3] = [("X", Way::X), ("Y", Way::Y), ("Z", Way::Z)];

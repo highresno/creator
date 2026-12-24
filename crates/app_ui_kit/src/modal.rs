@@ -35,7 +35,12 @@ impl Modal {
     fn press(&mut self, key: Moving) -> bool {
         match key {
             Moving::Keep => return true,
-            Moving::Along(axis) => self.axis = Some(axis).filter(|a| self.axis != Some(*a)),
+            // There is no way out of a panel.
+            Moving::Along(way) => {
+                if let Some(axis) = way.axis() {
+                    self.axis = Some(axis).filter(|a| self.axis != Some(*a));
+                }
+            }
             Moving::Figure(figure) => self.typed.push(figure),
             Moving::Erase => _ = self.typed.pop(),
             Moving::Instead(_) => {}
@@ -52,6 +57,7 @@ impl Modal {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use app_commands::Way;
 
     #[test]
     fn he_can_type_a_number_and_change_his_mind() {
@@ -60,9 +66,9 @@ mod tests {
         assert_eq!(modal.number(), Some(-1.5));
         (0..3).for_each(|_| _ = modal.press(Moving::Erase));
         assert_eq!(modal.number(), None);
-        assert!(!modal.press(Moving::Along(Axis::Y)));
+        assert!(!modal.press(Moving::Along(Way::Y)));
         assert_eq!(modal.axis, Some(Axis::Y));
-        modal.press(Moving::Along(Axis::Y));
+        modal.press(Moving::Along(Way::Y));
         assert_eq!(modal.axis, None);
         assert!(modal.press(Moving::Keep));
     }

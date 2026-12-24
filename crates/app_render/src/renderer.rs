@@ -7,6 +7,7 @@ use crate::passes::{Onto, Passes, shader};
 use crate::picture::Picture;
 use crate::pool::{SHOWN, Texture};
 use crate::{Gpu, RenderError, Sources};
+use app_geom::space::View;
 use app_paint::StrokeShapes;
 use app_project::{ColorView, CompId, Eval, Expressions, LayerId, Project};
 use std::collections::BTreeSet;
@@ -26,11 +27,21 @@ pub struct Shot {
     pub at_work: Option<LayerId>,
     /// How he looks at the nodes of a graph.
     pub look: Look,
+    /// Only what stands in space, seen from somewhere else than the camera.
+    pub free: Option<FreeLook>,
+}
+
+/// Space seen from outside. Never blurred by a camera, and nothing flat is in it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FreeLook {
+    pub view: View,
+    /// The part of that endless picture that is wanted: left, top, right, bottom, in pixels of the comp.
+    pub area: [f64; 4],
 }
 
 impl Shot {
     pub fn new(comp: CompId, frame: f64) -> Self {
-        Self { comp, frame, divide: 1, solo: None, at_work: None, look: Look::default() }
+        Self { comp, frame, divide: 1, solo: None, at_work: None, look: Look::default(), free: None }
     }
 }
 

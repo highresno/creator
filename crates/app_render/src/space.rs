@@ -30,7 +30,10 @@ impl Stage<'_> {
         if layers.is_empty() {
             return;
         }
-        let (view, focus) = (self.eval.view(comp, moment), self.eval.focus(comp, moment));
+        let (view, focus) = match self.free_look() {
+            Some(free) => (free.view, None),
+            None => (self.eval.view(comp, moment), self.eval.focus(comp, moment)),
+        };
         let looks = (comp, moment, &view, focus.as_ref());
         let standing: Vec<_> = layers.iter().filter_map(|layer| self.standing(layer, looks, board)).collect();
         let sheets: Vec<_> = standing.iter().map(|s| s.sheet).collect();

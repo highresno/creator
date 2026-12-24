@@ -36,7 +36,7 @@ pub use graph::{Look, SeenNode, Watched, WatchedNode};
 pub use picture::Picture;
 pub use pool::Texture;
 pub use read::Pixels;
-pub use renderer::{Renderer, Shot};
+pub use renderer::{FreeLook, Renderer, Shot};
 pub use small::{Small, SmallPicture};
 pub use sources::{Files, MediaPictures, NoMedia, Sources};
 

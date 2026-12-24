@@ -18,6 +18,7 @@ mod parts;
 mod pictures;
 mod properties;
 mod settings;
+mod space;
 mod timeline;
 mod updates;
 mod viewer;

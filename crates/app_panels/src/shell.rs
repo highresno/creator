@@ -11,8 +11,10 @@ use crate::settings::Settings;
 use crate::timeline::Timeline;
 use crate::top_bar::TopBar;
 use crate::viewer::Viewer;
-use app_commands::ViewRequest;
 use app_commands::keys::Panel;
+use app_commands::places::Bounds;
+use app_commands::{App, ViewRequest};
+use app_geom::space::View;
 use app_project::CompId;
 use app_ui_kit::panel::inside;
 use app_ui_kit::{Desk, Rect, TextureId, Ui, carry, cursors, fields, keys, panel as frames, rename, tokens, vec2};
@@ -22,6 +24,17 @@ use app_ui_kit::{Desk, Rect, TextureId, Ui, carry, cursors, fields, keys, panel 
 pub struct ShownPicture {
     pub texture: TextureId,
     pub comp: CompId,
+    /// The part of the endless picture it shows, when space is looked at from outside. `None` = the comp.
+    pub area: Option<Bounds>,
+}
+
+/// The picture the viewer needs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WantedPicture {
+    /// The largest halving that still gives a pixel for every pixel on the screen.
+    pub divide: u32,
+    /// Space seen from outside, and the part of that picture that is on the screen.
+    pub free: Option<(View, Bounds)>,
 }
 
 /// Everything on screen that is not the project: views, open lists, sizes.
@@ -90,9 +103,9 @@ impl Shell {
         cursors::finish(ui.ctx());
     }
 
-    /// How much smaller than the comp its picture may be made now.
-    pub fn picture_divide(&self) -> u32 {
-        self.viewer.divide()
+    /// The picture the viewer needs now.
+    pub fn wanted_picture(&self, app: &App) -> WantedPicture {
+        self.viewer.wanted(app)
     }
 
     /// How large the comp is seen: 1 = a pixel on the screen for every pixel of it.

@@ -49,7 +49,7 @@ pub struct FinishedSmall {
 }
 
 enum Work {
-    Shown(Job),
+    Shown(Box<Job>),
     Small(SmallJob, (Small, u32)),
 }
 
@@ -88,7 +88,7 @@ impl Engine {
             let mut renderer = Renderer::new(gpu);
             while let Some(work) = next_work(&at_work) {
                 let job = match work {
-                    Work::Shown(job) => job,
+                    Work::Shown(job) => *job,
                     Work::Small(job, (of, side)) => {
                         let picture = renderer.small(&job.project, of, side, &job.sources);
                         let is_waiting = renderer.is_waiting();
@@ -163,7 +163,7 @@ fn next_work(shared: &Shared) -> Option<Work> {
         }
         if let Some(job) = desk.job.take() {
             desk.is_at_work = true;
-            return Some(Work::Shown(job));
+            return Some(Work::Shown(Box::new(job)));
         }
         let next = desk.small.as_mut().and_then(|job| job.wanted.pop());
         if let (Some(of), Some(job)) = (next, &desk.small) {

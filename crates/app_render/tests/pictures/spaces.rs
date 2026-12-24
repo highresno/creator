@@ -2,7 +2,8 @@
 
 use crate::scene::{RED, Scene, near, sum};
 use app_project::content::BrushStroke;
-use app_project::{Family, LayerId, LayerKind, Name, Thing, Value};
+use app_project::{Eval, Family, LayerId, LayerKind, Moment, Name, Thing, Value};
+use app_render::{FreeLook, Shot};
 use app_time::{Fps, Frame};
 
 const BLUE: [f64; 4] = [0.0, 0.0, 1.0, 1.0];
@@ -261,4 +262,32 @@ fn a_layer_that_lies_almost_along_the_view_and_past_the_camera_does_no_harm() {
     near(is.at(32, 10), [0.0; 4]);
     scene.effect_with(floor, "checker", &[]);
     assert!(scene.light().rgba.iter().all(|n| n.is_finite()));
+}
+
+/// The free view of what the camera would have shown is that picture, without what is flat.
+#[test]
+fn from_outside_only_space_is_seen_and_as_much_of_it_as_is_asked_for() {
+    let mut scene = Scene::new();
+    let red = sheet(&mut scene, 16.0, RED, &[("position_z", 20.0), ("rotation_y", 30.0)]);
+    let camera = camera(&mut scene, &[("position_z", -40.0), ("dof_amount", 100.0)]);
+    let moment = Moment { comp: scene.comp, frame: 0.0 };
+    let project = scene.store.project();
+    let view = Eval::new(project).view(project.comp(scene.comp).unwrap(), moment);
+    let filmed = scene.shown_as(&scene.shot());
+    let _flat = scene.square(60.0, GREEN);
+    scene.set(camera, "dof", Value::Bool(true));
+    let [w, h] = filmed.size.map(f64::from);
+    let whole = [0.0, 0.0, w, h];
+    let look = |area: [f64; 4]| Some(FreeLook { view, area });
+    let free = scene.shown_as(&Shot { free: look(whole), ..scene.shot() });
+    let off = free.rgba.iter().zip(&filmed.rgba).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    assert!(off == 0.0 && free.size == filmed.size, "sharp, and nothing flat: {off} {:?}", free.size);
+    let wide = scene.shown_as(&Shot { free: look([-16.0, -8.0, w + 16.0, h + 4.0]), ..scene.shot() });
+    assert_eq!(wide.size, [filmed.size[0] + 32, filmed.size[1] + 12]);
+    for (x, y) in [(0, 0), (32, 18), (28, 14), (40, 20)] {
+        assert_eq!(wide.at(x + 16, y + 8), filmed.at(x, y), "{x} {y}");
+    }
+    scene.set(Thing::Layer(red), "three_d", Value::Bool(false));
+    let empty = scene.shown_as(&Shot { free: look(whole), ..scene.shot() });
+    assert!(empty.rgba.iter().all(|n| *n == 0.0));
 }

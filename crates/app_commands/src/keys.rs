@@ -112,6 +112,8 @@ pub const BINDINGS: &[KeyBinding] = &[
     viewer("F", "view.frame_selected"),
     viewer("F F", "view.frame_comp"),
     viewer("Ctrl+R", "view.rulers"),
+    viewer("Num 0", "view.free_3d"),
+    viewer("Ctrl+Alt+Num 0", "view.camera_here"),
     viewer("Num 1", "view.actual_pixels"),
     viewer("Num 2", "view.zoom_200"),
     viewer("Num 4", "view.zoom_400"),

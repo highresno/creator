@@ -77,6 +77,14 @@ pub fn zoomed_by_hand(ui: &Ui, rect: Rect) -> Option<(f32, Pos2)> {
     Some((((by.x - by.y) * DRAG_ZOOM).exp(), from))
 }
 
+/// Shift and the middle button: how far it is dragged now, for a view one can walk around in. Ask before `moved`.
+pub fn walked_by_hand(ui: &Ui, rect: Rect) -> Option<Vec2> {
+    let (down, by, from) =
+        ui.input(|i| (i.pointer.button_down(PointerButton::Middle), i.pointer.delta(), i.pointer.press_origin()));
+    let is_mine = down && keys::around(ui.ctx()) && from.is_some_and(|p| on_screen(ui, rect).contains(p));
+    is_mine.then_some(by)
+}
+
 /// The chosen tool in a box beside the pointer. The pointer itself is always the same arrow. Gone while a button is down.
 pub fn tool_box(ctx: &Context, icon: &str) {
     let Some(at) = ctx.pointer_latest_pos().filter(|_| !ctx.input(|i| i.pointer.any_down())) else { return };

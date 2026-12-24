@@ -150,6 +150,7 @@ const SCENES: &[Scene] = &[
     ("in space, with a camera", &["layer.new_solid", "layer.new_solid", "layer.new_camera", "layer.select_all"], |a| {
         a.go_to(Frame(15));
     }),
+    ("seen from outside", &["layer.new_solid", "layer.new_camera"], |a| a.look_freely(false)),
     ("tied to a parent", &["layer.new_empty", "layer.new_solid"], tie_to_first),
     ("a file picked", &["comp.new"], |a| {
         let files = add_files(a);
