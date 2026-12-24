@@ -1,7 +1,7 @@
 // rows 0-2: the layer in uv, sizes and turn (spot). 3: type, size in pixels. picture_0: the colours, display values.
 @fragment
 fn main(in: At) -> @location(0) vec4f {
-    if !is_inside(in.uv, rows[0]) {
+    if !fills(in.uv, rows[0]) {
         return vec4f(0.0);
     }
     let q = spot(in.uv, rows[0], rows[1], rows[2]);

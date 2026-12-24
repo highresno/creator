@@ -7,6 +7,7 @@ use crate::marks::Marks;
 use crate::passes::{Onto, Passes, shader};
 use crate::picture::Picture;
 use crate::pool::Texture;
+use crate::stack::Around;
 use crate::{RenderError, Shot, Sources, blend};
 use app_geom::Mat3;
 use app_paint::StrokeShapes;
@@ -129,12 +130,15 @@ impl<'a> Stage<'a> {
         let (start, own) = self.as_picture(content, own, scale, most);
         self.busy.push(layer.id);
         let to_comp = self.eval.layer_matrix(layer.id, moment);
-        let made = self.effects(layer, moment, start, crate::stack::Around { area: own, to_comp }, None);
+        let around = Around { area: own, seen: seen_of(laying, target), to_comp };
+        let made = self.effects(layer, moment, start, around, None);
         self.busy.pop();
         // Where an effect has added room, the edge is where it ends. Without it, the layer's own edge stays sharp.
         let edges = made.edges();
         let [x, y, right, bottom] = edges;
-        let has_room = made.loose || x < own[0] || y < own[1] || right > own[2] + 1.0 || bottom > own[3] + 1.0;
+        // The last texel may lie partly outside.
+        let texel = 1.0 / made.detail;
+        let has_room = made.loose || x < own[0] || y < own[1] || right > own[2] + texel || bottom > own[3] + texel;
         let area = if has_room { edges } else { own };
         self.over(laying, &Content::Picture(made), area, target);
     }
@@ -192,18 +196,18 @@ impl<'a> Stage<'a> {
         match content {
             Content::Picture(picture) => (picture, own),
             Content::Color(color) => {
-                // The same everywhere, so it needs no more than its own size.
+                // An effect may draw something fine on it, so it is as fine as it is seen.
                 let [_, _, w, h] = own;
-                let (size, detail) = self.passes.fit([w, h], crate::content::detail_for(scale));
+                let detail = if scale > 1.0 { in_steps(scale) } else { crate::content::detail_for(scale) };
+                let detail = detail.min((most / (w * h).max(1.0)).sqrt().max(1.0));
+                let (size, detail) = self.passes.fit([w, h], detail);
                 let texture = self.passes.room(size);
                 self.passes.fill(&texture, color);
                 (Picture::new(texture, [0.0; 2], detail), own)
             }
             Content::Outlines(outlines) => {
                 let area = outlines.own.union(outlines.ink).expand();
-                // In steps, so it does not change on every frame while the layer is scaled.
-                let detail = 2f64.powf((scale.log2() * 2.0 - 1e-6).ceil() / 2.0);
-                let detail = detail.min((most / area.area().max(1.0)).sqrt());
+                let detail = in_steps(scale).min((most / area.area().max(1.0)).sqrt());
                 let picture = self.drawn_flat(&outlines, area, detail);
                 (picture, [area.x0, area.y0, area.x1, area.y1])
             }
@@ -260,7 +264,7 @@ impl<'a> Stage<'a> {
         let cover = self.masks_together(layer, moment, &frame, cover);
         let touches = if is_soft { Some(whole) } else { touched(&laying.to_texels.corners(size), target.size()) };
         let Some(touches) = touches else { return };
-        let around = crate::stack::Around { area: frame.edges(), to_comp: Mat3::IDENTITY };
+        let around = Around { area: frame.edges(), seen: None, to_comp: Mat3::IDENTITY };
         let made = self.effects(layer, moment, frame.clone(), around, None);
         let flag = |on: bool| f64::from(u8::from(on));
         let how = [laying.opacity, laying.blend as f64, 0.0, 0.0];
@@ -275,6 +279,18 @@ impl<'a> Stage<'a> {
         self.passes.copy_area(target, &copy, area);
         copy
     }
+}
+
+/// So the detail does not change on every frame while the layer is scaled.
+fn in_steps(scale: f64) -> f64 {
+    2f64.powf((scale.log2() * 2.0 - 1e-6).ceil() / 2.0)
+}
+
+/// What of the layer's plane ends up on the target, in pixels of the layer. `None` = it goes past the horizon.
+fn seen_of(laying: &Laying, target: &Texture) -> Option<[f64; 4]> {
+    let [w, h] = target.size().map(f64::from);
+    // With two texels more, for smooth edges.
+    crate::effects::moved_sides(&laying.to_texels.inverse()?, [-2.0, -2.0, w + 2.0, h + 2.0])
 }
 
 fn is_seen(comp: &Comp, layer: &Layer, frame: f64) -> bool {

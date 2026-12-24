@@ -9,6 +9,8 @@ pub(crate) const SHOWN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// How many pictures a texture may lie unused before it is let go.
 const KEEP_FOR: u64 = 30;
+/// How much unused textures may take together, in bytes. A size that is animated leaves many behind.
+const KEEP_MOST: u64 = 1 << 30;
 
 #[derive(Debug)]
 pub struct Texture {
@@ -40,6 +42,11 @@ impl Texture {
         [self.texture.width(), self.texture.height()]
     }
 
+    fn bytes(&self) -> u64 {
+        let texel = self.texture.format().block_copy_size(None).unwrap_or(8);
+        u64::from(self.texture.width()) * u64::from(self.texture.height()) * u64::from(texel)
+    }
+
     /// For the window, which shows it as it is.
     pub fn view(&self) -> &wgpu::TextureView {
         &self.view
@@ -64,9 +71,29 @@ impl Pool {
             *used = round;
             return texture.clone();
         }
+        self.let_go();
         let texture = Arc::new(Texture::new(gpu, size, format));
         self.all.push((texture.clone(), round));
         texture
+    }
+
+    /// The ones unused for the longest first, until the rest is little enough.
+    fn let_go(&mut self) {
+        let mut unused: Vec<_> =
+            self.all.iter().filter(|(t, _)| Arc::strong_count(t) == 1).map(|(t, used)| (*used, t.bytes())).collect();
+        unused.sort_unstable();
+        let mut kept: u64 = unused.iter().map(|(_, bytes)| bytes).sum();
+        let mut last = None;
+        for (used, bytes) in unused {
+            if kept <= KEEP_MOST {
+                break;
+            }
+            kept -= bytes;
+            last = Some(used);
+        }
+        if let Some(last) = last {
+            self.all.retain(|(t, used)| Arc::strong_count(t) > 1 || *used > last);
+        }
     }
 
     /// Called when a picture is finished.

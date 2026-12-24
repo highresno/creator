@@ -5,6 +5,11 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
 | 2026-12-24 | A window for making a film, found with search or in the menu of the app's sign: format, transparent background, place, progress. No key | The prototype could not export. The Render panel comes in the third round and uses the same parts | yes |
+| 2026-12-24 | Shrink/Grow Matte never shrinks from the edge of the layer, also with Feather | Somebody cut off by the frame stays whole; the prototype changed its mind when Feather left 0 | yes |
+| 2026-12-24 | A blur after Corner Pin or Displace blurs all of the moved picture | The prototype blurred only inside the layer's old rectangle, with a hard line around it | yes |
+| 2026-12-24 | An effect with a blend mode is there also while its values change nothing (Exposure 0 with Multiply darkens) | The picture jumped when a keyframed value left 0 | yes |
+| 2026-12-24 | On an adjustment layer the edge of the shape is as soft as the blur's Mix and mask say | At 1 % it was as soft as at 100 % | yes |
+| 2026-12-24 | Corner Pin works in the strongest perspectives | The prototype showed nothing | yes |
 | 2026-12-24 | The list of keys in Settings is made from the keys the app really has, so there is no column of verbs, and Num and arrows are on the keyboard too | The prototype kept a second list by hand | yes |
 | 2026-12-24 | "Recent" in the colour picker is there from the first colour he picks | An empty row says nothing | yes |
 | 2026-12-24 | A colour taken from the picture is the light that is there, also above white | The prototype read what the screen showed | yes |

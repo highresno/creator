@@ -7,7 +7,10 @@ mod distort;
 mod gaussian_blur;
 mod generate;
 mod key;
+mod seen;
 mod tools;
+
+pub(crate) use tools::moved_sides;
 
 use crate::blend;
 use crate::passes::{Passes, shader};
@@ -59,10 +62,12 @@ pub(crate) struct Effect<'a> {
     pub passes: &'a mut Passes,
     from: From<'a>,
     moment: Moment,
-    /// The layer without the room effects have added around it: left, top, right, bottom in its own pixels. A picture
-    /// that was moved has no layer around it, only itself.
+    /// The layer without the room effects have added around it: left, top, right, bottom in its own pixels. Centres
+    /// and sizes count from it, also when the picture was moved.
     pub area: [f64; 4],
-    /// What can be seen of the layer's plane, in the same pixels. `None` = not known.
+    /// Where the picture ends for an effect that reads past its edge: the layer, or all of a picture that has left it.
+    pub ends: [f64; 4],
+    /// What somebody will look at after this effect, in the same pixels. `None` = not known.
     pub seen: Option<[f64; 4]>,
     /// It works on everything below an adjustment layer: the picture is the whole comp and can not grow.
     pub on_adjustment: bool,
@@ -88,9 +93,9 @@ pub(crate) struct Given<'a> {
 
 impl<'a> Effect<'a> {
     fn new(passes: &'a mut Passes, from: From<'a>, picture: &Picture, setting: Setting) -> Self {
-        let Setting { moment, area, on_adjustment, on_shape } = setting;
-        let area = if picture.loose { picture.edges() } else { area };
-        Self { passes, from, moment, area, seen: None, on_adjustment, on_shape, wired: &[] }
+        let Setting { moment, area, seen, on_adjustment, on_shape } = setting;
+        let ends = if picture.loose { picture.edges() } else { area };
+        Self { passes, from, moment, area, ends, seen, on_adjustment, on_shape, wired: &[] }
     }
 }
 
@@ -126,6 +131,8 @@ pub(crate) struct Setting {
     pub moment: Moment,
     /// Left, top, right, bottom of the layer, in its own pixels.
     pub area: [f64; 4],
+    /// What is looked at after the effect, in the same pixels. `None` = not known.
+    pub seen: Option<[f64; 4]>,
     pub on_adjustment: bool,
     /// It only softens the shape of an adjustment layer.
     pub on_shape: bool,
@@ -141,7 +148,24 @@ pub(crate) fn draw(
 ) -> Option<Picture> {
     let draw = drawer(item.kind.as_str())?;
     let mut effect = Effect::new(passes, From::Layer(eval, item), picture, setting);
-    if effect.amount() <= 0.0 { None } else { draw(&mut effect, picture) }
+    if effect.amount() <= 0.0 {
+        return None;
+    }
+    // At rest it still lies on the picture with its blend mode, so nothing jumps when a value leaves its neutral place.
+    let is_blended = blend::number(&effect.choice("blend")) != blend::NORMAL;
+    draw(&mut effect, picture).or_else(|| is_blended.then(|| picture.clone()))
+}
+
+/// What the effect before this one has to show, when `setting.seen` is looked at after this one.
+pub(crate) fn needed(
+    passes: &mut Passes,
+    eval: &Eval<'_>,
+    item: &Item,
+    picture: &Picture,
+    setting: Setting,
+) -> Option<[f64; 4]> {
+    let effect = Effect::new(passes, From::Layer(eval, item), picture, setting);
+    if effect.amount() <= 0.0 { setting.seen } else { effect.needed(item.kind.as_str(), setting.seen?) }
 }
 
 fn drawer(kind: &str) -> Option<Draw> {

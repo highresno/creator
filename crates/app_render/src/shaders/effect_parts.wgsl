@@ -22,6 +22,13 @@ fn is_inside(uv: vec2f, area: vec4f) -> bool {
     return all(uv >= area.xy) && all(uv <= area.zw);
 }
 
+// Is this texel on the layer? One that only partly is counts too: the last cut is made when the layer is laid down.
+// Only for the uv of the texel itself.
+fn fills(uv: vec2f, area: vec4f) -> bool {
+    let hair = fwidth(uv) * 0.49;
+    return is_inside(uv, area + vec4f(-hair, hair));
+}
+
 // There and back again: 0..1 is itself, 1..2 goes back.
 fn mirrored(q: vec2f) -> vec2f {
     return 1.0 - abs(1.0 - (q - 2.0 * floor(q / 2.0)));
@@ -47,7 +54,8 @@ fn read_edge(picture: texture_2d<f32>, at: vec2f, area: vec4f, how: vec4f) -> ve
 
 // Outside the layer an effect that stays inside it changes nothing.
 fn is_past(uv: vec2f, area: vec4f, how: vec4f) -> bool {
-    return u32(how.z) != 2u && !is_inside(uv, area);
+    let fills = fills(uv, area);
+    return u32(how.z) != 2u && !fills;
 }
 
 // Where a made picture is asked: pixels from its centre, turned with it. sizes: what the texture covers, in pixels.

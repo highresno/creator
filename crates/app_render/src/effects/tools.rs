@@ -55,6 +55,9 @@ impl Effect<'_> {
         if self.on_shape && param == "edges" {
             return "extend".to_owned(); // a layer that covers the comp stays whole at the comp's edge
         }
+        if self.on_shape && param == "blend" {
+            return "normal".to_owned();
+        }
         if let Some(Value::Choice(code)) = self.value(param) { code.to_string() } else { String::new() }
     }
 
@@ -89,10 +92,16 @@ impl Effect<'_> {
         [f64::midpoint(left, right), f64::midpoint(top, bottom)]
     }
 
+    /// The middle of the layer as a share of the texture: a row.
+    pub fn middle_in(&self, picture: &Picture) -> [f64; 4] {
+        let ([x, y], [ox, oy], [w, h]) = (self.middle(), picture.origin, picture.covers());
+        [(x - ox) / w, (y - oy) / h, 0.0, 0.0]
+    }
+
     /// What `read_edge` needs, for a texture of this size: two rows.
     pub fn edge_rows(&self, picture: &Picture, texture: &Texture, outside: Outside) -> [[f64; 4]; 2] {
         let [w, h] = texture.size().map(f64::from);
-        [self.sides_in(picture), [0.5 / w, 0.5 / h, f64::from(outside as u8), 0.0]]
+        [within(self.ends, picture.origin, picture.covers()), [0.5 / w, 0.5 / h, f64::from(outside as u8), 0.0]]
     }
 
     /// For an effect that stays where the picture is.
@@ -146,6 +155,22 @@ impl Effect<'_> {
         now
     }
 
+    /// A result that was worked out small, in the size of `picture`. Where an effect stays inside the layer, what lies
+    /// outside is taken from `picture` itself.
+    pub fn full_size(&mut self, small: Arc<Texture>, picture: &Picture, outside: Outside) -> Arc<Texture> {
+        let size = picture.texture.size();
+        if small.size() == size {
+            return small;
+        }
+        let ([left, top, right, bottom], [l, t, r, b]) = (self.ends, picture.edges());
+        let has_more = l < left || t < top || r > right || b > bottom;
+        if outside == Outside::Empty || !has_more {
+            return self.draw(shader!("copy"), &[], &[&small], size);
+        }
+        let rows = [within(self.ends, picture.origin, picture.covers())];
+        self.draw(shader!("effects/inside"), &rows, &[&picture.texture, &small], size)
+    }
+
     // ---------- room around a picture ----------
 
     /// The same picture with this much empty room around it, in pixels of the layer. Less where nobody can see it, and
@@ -156,18 +181,32 @@ impl Effect<'_> {
         self.framed(picture, sides)
     }
 
+    /// The same picture, which from now on is not bound to the rectangle of its layer.
+    pub fn loosened(&self, picture: &Picture) -> Picture {
+        Picture { loose: true, ..picture.clone() }
+    }
+
     /// `wanted` without what is too far away to be seen, and always with the picture itself.
     pub fn worth_drawing(&self, picture: &Picture, wanted: Sides) -> Sides {
         let own = picture.edges();
         if self.on_adjustment {
             return own;
         }
+        together(own, self.looked_at(wanted))
+    }
+
+    /// Where a picture that was moved is worth drawing: what is seen of it, and of the layer, which a later effect may
+    /// fill.
+    pub fn new_place(&self, picture: &Picture, moved: Sides) -> Sides {
+        if self.on_adjustment { picture.edges() } else { self.looked_at(together(moved, self.area)) }
+    }
+
+    fn looked_at(&self, [left, top, right, bottom]: Sides) -> Sides {
         let [w, h] = self.size();
-        let [left, top, right, bottom] = own;
         // Nobody knows what is seen: then no more than twice the layer on each side.
-        let end = self.seen.unwrap_or([left - 2.0 * w, top - 2.0 * h, right + 2.0 * w, bottom + 2.0 * h]);
-        let ([wl, wt, wr, wb], [el, et, er, eb]) = (wanted, end);
-        [wl.max(el).min(left), wt.max(et).min(top), wr.min(er).max(right), wb.min(eb).max(bottom)]
+        let [l, t, r, b] = self.seen.unwrap_or(wider(self.area, [2.0 * w, 2.0 * h]));
+        let (x, y) = (left.clamp(l, r), top.clamp(t, b));
+        [x, y, right.clamp(x, r), bottom.clamp(y, b)]
     }
 
     /// `picture` as it lies under `onto`: with room around it, or a part of it.
@@ -175,9 +214,7 @@ impl Effect<'_> {
         if picture.texture.size() == onto.texture.size() && picture.origin == onto.origin {
             return picture.clone();
         }
-        let [left, top, right, bottom] = within(picture.edges(), onto.origin, onto.covers());
-        let place = [left, top, right - left, bottom - top];
-        let texture = self.draw(shader!("place"), &[place], &[&picture.texture], onto.texture.size());
+        let texture = self.placed(picture, onto.origin, onto.covers(), onto.texture.size());
         Picture { texture, ..onto.clone() }
     }
 
@@ -188,24 +225,27 @@ impl Effect<'_> {
         if frame.size == picture.texture.size() && frame.origin == picture.origin {
             return picture.clone();
         }
-        let [left, top, right, bottom] = within(picture.edges(), frame.origin, frame.covers());
-        let place = [left, top, right - left, bottom - top];
-        let texture = self.draw(shader!("place"), &[place], &[&picture.texture], frame.size);
+        let texture = self.placed(picture, frame.origin, frame.covers(), frame.size);
         Picture { texture, origin: frame.origin, detail: frame.detail, loose: picture.loose }
+    }
+
+    fn placed(&mut self, picture: &Picture, origin: [f64; 2], covers: [f64; 2], size: [u32; 2]) -> Arc<Texture> {
+        let [left, top, right, bottom] = within(picture.edges(), origin, covers);
+        self.draw(shader!("place"), &[[left, top, right - left, bottom - top]], &[&picture.texture], size)
     }
 
     /// A texture for these sides, on the same grid of texels as the picture. When the card can not hold it, or it would
     /// take very much of its memory, it is coarser.
     pub fn frame(&self, picture: &Picture, [left, top, right, bottom]: Sides) -> Frame {
         const MOST_TEXELS: f64 = 64e6;
-        let far = |to: f64, from: f64, up: bool| {
-            let texels = (to - from) * picture.detail;
-            // What is a hair more than whole is whole.
-            if up { (texels - 1e-3).ceil() } else { (texels + 1e-3).floor() }
-        };
-        let [x, y] = picture.origin;
-        let (left, top) = (far(left, x, false), far(top, y, false));
-        let size = [(far(right, x, true) - left).max(1.0), (far(bottom, y, true) - top).max(1.0)];
+        // In steps, so an animated value does not need textures of a new size on every frame.
+        const STEP: f64 = 64.0;
+        // How many texels a side lies outside the same side of the picture. What is a hair more than whole is whole.
+        let out = |far: f64| ((far * picture.detail - 1e-3) / STEP).ceil() * STEP;
+        let ([x, y], [_, _, end_x, end_y]) = (picture.origin, picture.edges());
+        let (left, top) = (-out(x - left), -out(y - top));
+        let [across, down] = picture.texture.size().map(f64::from);
+        let size = [across + out(right - end_x) - left, down + out(bottom - end_y) - top].map(|n| n.max(1.0));
         let [w, h] = size;
         let less = (MOST_TEXELS / (w * h)).sqrt().min(self.passes.largest() / w.max(h)).min(1.0);
         Frame {
@@ -232,6 +272,15 @@ pub fn moved_sides(matrix: &Mat3, [left, top, right, bottom]: Sides) -> Option<S
 
 fn is_in_front(Mat3([_, _, [p, q, s]]): &Mat3, [x, y]: [f64; 2]) -> bool {
     p * x + q * y + s > 1e-3
+}
+
+/// The smallest sides with both of them inside.
+pub fn together([al, at, ar, ab]: Sides, [bl, bt, br, bb]: Sides) -> Sides {
+    [al.min(bl), at.min(bt), ar.max(br), ab.max(bb)]
+}
+
+pub fn wider([left, top, right, bottom]: Sides, [x, y]: [f64; 2]) -> Sides {
+    [left - x, top - y, right + x, bottom + y]
 }
 
 /// Where a new texture lies.

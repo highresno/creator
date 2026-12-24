@@ -1,7 +1,7 @@
 // row 0: tiles, offset. 1, 2: as in read_edge. 3: a texel in uv, mirror.
 @fragment
 fn main(in: At) -> @location(0) vec4f {
-    if !is_inside(in.uv, rows[1]) {
+    if !fills(in.uv, rows[1]) {
         return vec4f(0.0);
     }
     let size = rows[1].zw - rows[1].xy;

@@ -17,6 +17,8 @@ pub(crate) const MASK: &str = "mask";
 pub(crate) struct Around {
     /// Left, top, right, bottom of the layer, in its own pixels.
     pub area: [f64; 4],
+    /// What of the layer's plane lies in the comp, in the same pixels. `None` = not known.
+    pub seen: Option<[f64; 4]>,
     /// From pixels of the picture to pixels of the comp.
     pub to_comp: Mat3,
 }
@@ -40,8 +42,9 @@ impl Stage<'_> {
         until: Option<ItemId>,
     ) -> Picture {
         let on_adjustment = layer.kind == LayerKind::Adjustment;
+        let setting = |seen| Setting { moment, area: around.area, seen, on_adjustment, on_shape: false };
         let mut picture = start;
-        for item in enabled(layer).take_while(|i| Some(i.id) != until) {
+        for (item, seen) in self.seen_after_each(layer, until, &picture, setting(around.seen)) {
             if is_mask(item) {
                 // An adjustment layer has no picture of its own to cut: there it limits where all of it shows.
                 if !on_adjustment && let Some(mask) = self.mask(item, moment, &picture, &around.to_comp) {
@@ -49,7 +52,7 @@ impl Stage<'_> {
                 }
                 continue;
             }
-            let setting = Setting { moment, area: around.area, on_adjustment, on_shape: false };
+            let setting = setting(seen);
             let after = if item.kind.as_str() == GRAPH_EFFECT {
                 self.graph((layer, item), moment, &picture, around)
             } else {
@@ -66,6 +69,26 @@ impl Stage<'_> {
             picture = effects::mixed(self.passes, self.eval, item, all, setting);
         }
         picture
+    }
+
+    /// The effects with what is looked at after each of them. A blur at the end needs more than what is in the comp.
+    fn seen_after_each<'l>(
+        &mut self,
+        layer: &'l Layer,
+        until: Option<ItemId>,
+        picture: &Picture,
+        setting: Setting,
+    ) -> Vec<(&'l Item, Option<[f64; 4]>)> {
+        let (mut all, mut seen): (Vec<_>, _) = (Vec::new(), setting.seen);
+        let items: Vec<_> = enabled(layer).take_while(|i| Some(i.id) != until).collect();
+        for item in items.into_iter().rev() {
+            all.push((item, seen));
+            if !is_mask(item) {
+                seen = effects::needed(self.passes, self.eval, item, picture, Setting { seen, ..setting });
+            }
+        }
+        all.reverse();
+        all
     }
 
     fn cut(&mut self, picture: Picture, mask: &Texture) -> Picture {
@@ -98,8 +121,11 @@ impl Stage<'_> {
                 self.passes.draw(shader!("layer"), &rows, &[], Onto::Nothing, &texture);
                 Picture { texture, ..frame.clone() }
             };
-            let setting = Setting { moment, area: frame.edges(), on_adjustment: true, on_shape: true };
-            soft = effects::draw(self.passes, self.eval, item, &start, setting).or(soft);
+            let setting = Setting { moment, area: frame.edges(), seen: None, on_adjustment: true, on_shape: true };
+            let Some(after) = effects::draw(self.passes, self.eval, item, &start, setting) else { continue };
+            // As much of it, and inside the same mask, as on what lies below.
+            let mask = self.mask(item, moment, &after, &Mat3::IDENTITY);
+            soft = Some(effects::mixed(self.passes, self.eval, item, (&start, after, mask.as_deref()), setting));
         }
         soft.map(|p| p.texture)
     }

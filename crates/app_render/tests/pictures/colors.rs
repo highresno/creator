@@ -153,10 +153,10 @@ fn keys_and_spill_give_what_their_formula_says() {
 fn a_blend_mode_belongs_to_one_effect() {
     let mut scene = Scene::new();
     let layer = scene.solid([0.5, 0.5, 0.5, 1.0]);
-    let invert = scene.effect_with(layer, "exposure", &[n("exposure", 0.0), ("blend", Value::choice("multiply"))]);
-    let [is, ..] = scene.shown(1).at(5, 5);
-    assert!((is - 0.246).abs() < 0.01 || (is - 0.5).abs() < 0.01, "{is}");
-    scene.set(invert, "exposure", Value::Number(1.0));
+    let brighter = scene.effect_with(layer, "exposure", &[n("exposure", 0.0), ("blend", Value::choice("multiply"))]);
+    // At rest it is still there with its blend mode: 0.214 x 0.214 of light. So nothing jumps when it starts to move.
+    near(scene.light().at(5, 5), [0.0458, 0.0458, 0.0458, 1.0]);
+    scene.set(brighter, "exposure", Value::Number(1.0));
     // 0.214 x 0.428 of light.
     near(scene.light().at(5, 5), [0.0916, 0.0916, 0.0916, 1.0]);
     scene.set(Thing::Layer(layer), "opacity", Value::Number(50.0));

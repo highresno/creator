@@ -38,8 +38,8 @@ pub fn shrink_grow_matte(effect: &mut Effect<'_>, picture: &Picture) -> Option<P
     if far < 0.05 && !feather.is_seen(picture) {
         return None;
     }
-    let reach = feather.reach().map(|n| n + size.max(0.0));
-    let start = effect.grown(picture, reach);
+    // It shrinks away from what is see-through, not from the edge of the picture: somebody cut off by the frame stays.
+    let start = effect.grown(picture, [size.max(0.0); 2]);
     let mut matte = start.clone();
     if far >= 0.05 {
         let [w, h] = start.texture.size().map(f64::from);
@@ -56,6 +56,8 @@ pub fn shrink_grow_matte(effect: &mut Effect<'_>, picture: &Picture) -> Option<P
             }
         }
     }
+    let start = effect.grown(&start, feather.reach());
+    let matte = effect.moved(&matte, &start);
     let matte = feather.draw(effect, &matte);
     Some(effect.changed_with(shader!("effects/matte"), &[], &start, &[&matte.texture]))
 }

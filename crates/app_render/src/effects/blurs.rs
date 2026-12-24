@@ -97,9 +97,13 @@ pub fn lens(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
     let [area, how] = effect.edge_rows(&start, &small, outside);
     let rows = [[radius, blades, turn, highlights], area, how];
     let texture = effect.draw(shader!("effects/lens_blur"), &rows, &[&small], small.size());
-    let texture =
-        if times == 0 { texture } else { effect.draw(shader!("copy"), &[], &[&texture], start.texture.size()) };
+    let texture = effect.full_size(texture, &start, outside);
     Some(Picture { texture, ..start })
+}
+
+/// The largest first.
+pub fn glow_blurs(effect: &Effect<'_>) -> [Blur; 3] {
+    [1.0, 0.45, 0.18].map(|part| Blur::even(effect.number("radius") * part, Outside::Empty))
 }
 
 pub fn glow(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
@@ -107,8 +111,7 @@ pub fn glow(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
     if intensity <= 0.0 {
         return None;
     }
-    let blur = |part: f64| Blur::even(effect.number("radius") * part, Outside::Empty);
-    let sizes = [blur(1.0), blur(0.45), blur(0.18)];
+    let sizes = glow_blurs(effect);
     let [large, ..] = &sizes;
     let start = effect.grown(picture, large.reach());
     let bright = [effect.number("threshold"), effect.number("softness"), 0.0, 0.0];

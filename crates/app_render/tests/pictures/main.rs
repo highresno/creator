@@ -12,4 +12,5 @@ mod masks;
 mod outlines;
 mod scene;
 mod shapes;
+mod stacks;
 mod views;

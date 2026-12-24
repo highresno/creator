@@ -15,13 +15,7 @@ const REACH: f64 = 3.5;
 const SMALLEST_SIGMA: f64 = 0.15;
 
 pub fn draw(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
-    let dimensions = effect.choice("dimensions");
-    let blur = Blur {
-        radius: effect.number("radius"),
-        along: [dimensions != "vertical", dimensions != "horizontal"],
-        outside: effect.blur_edges(picture),
-        on_display: !effect.switch("linear_light"),
-    };
+    let blur = Blur { outside: effect.blur_edges(picture), ..effect.gaussian() };
     if !blur.is_seen(picture) {
         return None;
     }
@@ -31,6 +25,19 @@ pub fn draw(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
         return Some(blurred);
     }
     Some(effect.changed_with(shader!("effects/keep_alpha"), &[], &start, &[&blurred.texture]))
+}
+
+impl Effect<'_> {
+    /// As his values say, with nothing outside.
+    pub(super) fn gaussian(&self) -> Blur {
+        let dimensions = self.choice("dimensions");
+        Blur {
+            radius: self.number("radius"),
+            along: [dimensions != "vertical", dimensions != "horizontal"],
+            outside: Outside::Empty,
+            on_display: !self.switch("linear_light"),
+        }
+    }
 }
 
 /// The one good blur, for every effect that needs one.
@@ -79,10 +86,7 @@ impl Blur {
             let rows = [[x, y, left_over(sigma, times), on_display], area, how];
             now = effect.draw(shader!("effects/blur"), &rows, &[&now], size);
         }
-        if size != picture.texture.size() {
-            now = effect.draw(shader!("copy"), &[], &[&now], picture.texture.size());
-        }
-        Picture { texture: now, ..picture.clone() }
+        Picture { texture: effect.full_size(now, picture, self.outside), ..picture.clone() }
     }
 }
 

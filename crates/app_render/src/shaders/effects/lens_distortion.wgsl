@@ -1,5 +1,5 @@
 // row 0: bend, dispersion, how much of the bend is taken back so the frame is full, half the diagonal. 1, 2: as in
-// read_edge. 3: what the texture covers in pixels.
+// read_edge. 3: what the texture covers in pixels. 4: the middle of the layer in uv.
 fn bent(q: vec2f, bend: f32) -> vec2f {
     let far = dot(q, q);
     if bend < 0.0 {
@@ -9,7 +9,7 @@ fn bent(q: vec2f, bend: f32) -> vec2f {
 }
 
 fn at(q: vec2f, bend: f32) -> vec4f {
-    let middle = (rows[1].xy + rows[1].zw) / 2.0;
+    let middle = rows[4].xy;
     return read_edge(picture_0, middle + bent(q, bend) * rows[0].w / rows[3].xy, rows[1], rows[2]);
 }
 
@@ -18,7 +18,7 @@ fn main(in: At) -> @location(0) vec4f {
     if is_past(in.uv, rows[1], rows[2]) {
         return read(picture_0, in.uv);
     }
-    let q = (in.uv - (rows[1].xy + rows[1].zw) / 2.0) * rows[3].xy / rows[0].w;
+    let q = (in.uv - rows[4].xy) * rows[3].xy / rows[0].w;
     if rows[0].y <= 0.0 {
         return at(q, rows[0].x);
     }

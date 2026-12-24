@@ -1,17 +1,19 @@
 //! Effects that move the pixels of a picture.
 
 use super::Effect;
-use super::tools::{Outside, Sides, moved_sides, within};
+use super::tools::{Outside, moved_sides};
+use crate::compose::matrix_rows;
 use crate::passes::shader;
 use crate::picture::Picture;
 use app_geom::Mat3;
 
 pub fn displace(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
     let strength @ [x, y] = effect.pair("displace_strength");
-    if strength == [0.0; 2] {
-        return None;
-    }
     let outside = effect.edges();
+    if strength == [0.0; 2] {
+        // Loose already, so an effect after it does not change its edge when it starts to move.
+        return (outside == Outside::Empty).then(|| effect.loosened(picture));
+    }
     let reach = if outside == Outside::Empty { strength.map(f64::abs) } else { [0.0; 2] };
     let start = effect.grown(picture, reach);
     let [area, how] = effect.edge_rows(&start, &start.texture, outside);
@@ -20,35 +22,38 @@ pub fn displace(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
     let map = effect.picture("displace_map").map(|map| effect.moved(&map, &start));
     let [size, evolution] = noise;
     let has_map = f64::from(u8::from(map.is_some()));
-    let rows = [[x / w, y / h, size, evolution], area, how, [w, h, has_map, 0.0]];
+    let rows = [[x / w, y / h, size, evolution], area, how, [w, h, has_map, 0.0], effect.middle_in(&start)];
     let more: Vec<_> = map.iter().map(|m| &*m.texture).collect();
-    Some(effect.changed_with(shader!("effects/displace"), &rows, &start, &more))
+    let made = effect.changed_with(shader!("effects/displace"), &rows, &start, &more);
+    Some(Picture { loose: made.loose || outside == Outside::Empty, ..made })
+}
+
+const CORNERS: [&str; 4] = ["pin_top_left", "pin_top_right", "pin_bottom_right", "pin_bottom_left"];
+
+/// Where Corner Pin takes a point of the layer.
+pub fn pin_matrix(effect: &Effect<'_>) -> Mat3 {
+    let ([w, h], [left, top, ..]) = (effect.size().map(|n| n.max(1e-6)), effect.area);
+    let [a, b, c, d] = CORNERS.map(|param| effect.pair(param)).map(|[x, y]| [x / w, y / h]);
+    let to = unit_to([a, [1.0 + b[0], b[1]], [1.0 + c[0], 1.0 + c[1]], [d[0], 1.0 + d[1]]]);
+    let from_unit = Mat3::moved([left, top]).after(&Mat3::scaled([w, h]));
+    from_unit.after(&to).after(&Mat3::scaled([1.0 / w, 1.0 / h])).after(&Mat3::moved([-left, -top]))
 }
 
 /// Each corner is moved on its own and the picture follows in perspective.
 pub fn corner_pin(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
-    let corners = ["pin_top_left", "pin_top_right", "pin_bottom_right", "pin_bottom_left"];
-    let moves = corners.map(|param| effect.pair(param));
-    if moves == [[0.0; 2]; 4] {
-        return None;
+    if CORNERS.map(|param| effect.pair(param)) == [[0.0; 2]; 4] {
+        return Some(effect.loosened(picture));
     }
-    let ([w, h], [left, top, ..]) = (effect.size(), effect.area);
-    let [a, b, c, d] = moves.map(|[x, y]| [x / w, y / h]);
-    let to = unit_to([a, [1.0 + b[0], b[1]], [1.0 + c[0], 1.0 + c[1]], [d[0], 1.0 + d[1]]]);
+    let to = pin_matrix(effect);
     let Some(from) = to.inverse() else { return Some(empty(effect, picture)) };
-    // Where the picture ends, counted in the layer: past the layer when an effect before this one gave it room.
-    let ends = within(picture.edges(), [left, top], [w, h]);
-    let in_layer = |[l, t, r, b]: Sides| [left + l * w, top + t * h, left + r * w, top + b * h];
     // A corner behind the eye reaches endlessly far.
-    let far = moved_sides(&to, ends).unwrap_or([-1e6, -1e6, 1e6, 1e6]);
-    let sides = effect.worth_drawing(picture, in_layer(far));
-    let start = effect.framed(picture, sides);
-    // The matrix is only known up to a factor. In front = above 0, also for a picture that is turned over.
-    let [_, _, [.., front]] = from.0;
-    let sign = if front < 0.0 { -1.0 } else { 1.0 };
-    let [r0, r1, r2] = from.0.map(|[x, y, z]| [x * sign, y * sign, z * sign, 0.0]);
-    let rows = [r0, r1, r2, effect.sides_in(&start), ends];
-    Some(effect.changed(shader!("effects/corner_pin"), &rows, &start))
+    let far = moved_sides(&to, picture.edges()).unwrap_or([-1e6, -1e6, 1e6, 1e6]);
+    let frame = effect.frame(picture, effect.new_place(picture, far));
+    let [r0, r1, r2] = matrix_rows(&from);
+    let ([x, y], [w, h], [ox, oy], [ow, oh]) = (frame.origin, frame.covers(), picture.origin, picture.covers());
+    let rows = [r0, r1, r2, [x, y, w, h], [ox, oy, ow, oh]];
+    let texture = effect.draw(shader!("effects/corner_pin"), &rows, &[&picture.texture], frame.size);
+    Some(Picture { texture, origin: frame.origin, detail: frame.detail, loose: true })
 }
 
 /// Takes the corners of the square 0..1 to these four: top left, top right, bottom right, bottom left.
@@ -63,7 +68,7 @@ fn unit_to([[ax, ay], [bx, by], [cx, cy], [dx, dy]]: [[f64; 2]; 4]) -> Mat3 {
 fn empty(effect: &mut Effect<'_>, picture: &Picture) -> Picture {
     let texture = effect.passes.room(picture.texture.size());
     effect.passes.clear(&texture);
-    Picture { texture, ..picture.clone() }
+    Picture { texture, loose: true, ..picture.clone() }
 }
 
 pub fn lens_distortion(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
@@ -77,7 +82,7 @@ pub fn lens_distortion(effect: &mut Effect<'_>, picture: &Picture) -> Option<Pic
     let diagonal = x.hypot(y);
     // Fill frame: the nearest edge stays where it is.
     let taken_back = if effect.switch("lens_fill") { (x.min(y) / diagonal).powi(2) } else { 0.0 };
-    let rows = [[bend * 0.8, dispersion, taken_back, diagonal], area, how, [w, h, 0.0, 0.0]];
+    let rows = [[bend * 0.8, dispersion, taken_back, diagonal], area, how, [w, h, 0.0, 0.0], effect.middle_in(picture)];
     Some(effect.changed(shader!("effects/lens_distortion"), &rows, picture))
 }
 
@@ -89,7 +94,8 @@ pub fn mirror_tile(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture
     // Many tiles are small: from a smaller picture, so nothing is skipped.
     let times = [x, y].map(|n| (n / 4.0).log2().floor().max(0.0) as u32);
     let small = effect.halved(&picture.texture, times);
-    let [area, how] = effect.edge_rows(picture, &small, Outside::Extend);
+    let [_, how] = effect.edge_rows(picture, &small, Outside::Extend);
+    let area = effect.sides_in(picture);
     let ([w, h], [ox, oy]) = (picture.texture.size().map(f64::from), offset.map(|n| n / 100.0));
     let rows = [[x, y, ox, oy], area, how, [1.0 / w, 1.0 / h, effect.flag("tile_mirror"), 0.0]];
     let texture = effect.draw(shader!("effects/mirror_tile"), &rows, &[&small], picture.texture.size());
@@ -125,34 +131,34 @@ pub fn crop(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
     Some(effect.changed(shader!("effects/crop"), &[kept, [w, h, feather, picture.detail]], picture))
 }
 
-/// A transform of its own, before the layer's. The anchor and the position count from the middle of the layer.
-pub fn transform(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
-    let opacity = effect.share("opacity");
+/// Where Transform takes a point of the layer. The anchor and the position count from the middle of the layer.
+pub fn transform_matrix(effect: &Effect<'_>) -> Mat3 {
     let [anchor, position, scale] = ["anchor", "position", "scale"].map(|param| effect.pair(param));
     let ([mx, my], [ax, ay], [px, py]) = (effect.middle(), anchor, position);
-    let scale @ [sx, sy] = scale.map(|n| n / 100.0);
-    let to = Mat3::moved([mx + ax + px, my + ay + py])
+    Mat3::moved([mx + ax + px, my + ay + py])
         .after(&Mat3::rotated(effect.number("rotation")))
-        .after(&Mat3::scaled(scale))
-        .after(&Mat3::moved([-mx - ax, -my - ay]));
+        .after(&Mat3::scaled(scale.map(|n| n / 100.0)))
+        .after(&Mat3::moved([-mx - ax, -my - ay]))
+}
+
+/// A transform of its own, before the layer's.
+pub fn transform(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
+    let opacity = effect.share("opacity");
+    let to = transform_matrix(effect);
     if to == Mat3::IDENTITY && opacity >= 1.0 {
-        return None;
+        return Some(effect.loosened(picture));
     }
     let Some(from) = to.inverse().filter(|_| opacity > 0.0) else { return Some(empty(effect, picture)) };
     let sides = moved_sides(&to, picture.edges()).unwrap_or(picture.edges());
-    let frame = effect.frame(picture, effect.worth_drawing(picture, sides));
+    let frame = effect.frame(picture, effect.new_place(picture, sides));
     // Smaller than half: from a smaller picture, so nothing is skipped.
-    let times = [sx, sy].map(|n| (1.0 / n.abs().max(1e-4)).log2().floor().max(0.0) as u32);
+    let [sx, sy] = effect.pair("scale").map(|n| n.abs() / 100.0);
+    let times = [sx, sy].map(|n| (1.0 / n.max(1e-4)).log2().floor().max(0.0) as u32);
     let small = effect.halved(&picture.texture, times);
-    let [[a, b, c], [d, e, f], _] = from.0;
+    let [r0, r1, _] = matrix_rows(&from);
     let ([x, y], [w, h], [ox, oy], [ow, oh]) = (frame.origin, frame.covers(), picture.origin, picture.covers());
-    let rows = [
-        [a, b, c, 0.0],
-        [d, e, f, 0.0],
-        [x, y, w, h],
-        [ox, oy, ow, oh],
-        [sx.abs() * frame.detail, sy.abs() * frame.detail, opacity, 0.0],
-    ];
+    let soft = [sx * frame.detail, sy * frame.detail, opacity, 0.0];
+    let rows = [r0, r1, [x, y, w, h], [ox, oy, ow, oh], soft];
     let texture = effect.draw(shader!("effects/transform"), &rows, &[&small], frame.size);
     Some(Picture { texture, origin: frame.origin, detail: frame.detail, loose: true })
 }

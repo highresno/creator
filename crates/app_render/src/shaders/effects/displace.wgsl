@@ -1,5 +1,5 @@
 // row 0: strength in uv, how large the noise is in pixels, evolution. 1, 2: as in read_edge. 3: what the texture covers
-// in pixels, use picture_1. In that one red moves sideways and green up and down; 0.5 does not move.
+// in pixels, use picture_1. 4: the middle of the layer in uv. In that one red moves sideways and green up and down; 0.5 does not move.
 fn slope(p: vec3f) -> vec3f {
     return normalize(vec3f(hash_bits(p)) / 32767.5 - 1.0 + 1e-4);
 }
@@ -32,7 +32,7 @@ fn main(in: At) -> @location(0) vec4f {
         let c = read(picture_1, clamp(in.uv, rows[1].xy + rows[2].xy, rows[1].zw - rows[2].xy));
         move_by = mix(HALF, seen(c), c.a).rg - 0.5;
     } else {
-        let q = (in.uv - (rows[1].xy + rows[1].zw) / 2.0) * rows[3].xy / rows[0].z;
+        let q = (in.uv - rows[4].xy) * rows[3].xy / rows[0].z;
         let evolution = rows[0].w;
         move_by = vec2f(waves(vec3f(q + 100.0, evolution)), waves(vec3f(q + 250.0, evolution + 37.0))) * 0.6;
     }

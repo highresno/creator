@@ -37,7 +37,7 @@ fn main(in: At) -> @location(0) vec4f {
     if rows[3].w > 0.0 {
         cover = 1.0 - smoothstep(-0.5, 0.5, far / rows[3].w);
     }
-    if !is_inside(in.uv, rows[0]) {
+    if !fills(in.uv, rows[0]) {
         return vec4f(0.0);
     }
     return lit(rows[5].rgb, cover * rows[5].a);

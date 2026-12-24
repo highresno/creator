@@ -79,7 +79,13 @@ impl Walk<'_, '_> {
         }
         let mut stage = self.stage.borrow_mut();
         let (start, area) = stage.plain(layer, moment, self.incoming.picture.detail)?;
-        let picture = stage.effects(layer, moment, start, Around { area, ..self.site.around }, Some(self.site.user.id));
+        let picture = stage.effects(
+            layer,
+            moment,
+            start,
+            Around { area, seen: None, ..self.site.around },
+            Some(self.site.user.id),
+        );
         let key = stage.graphs.id_of(&picture);
         Some(Made { picture, key })
     }

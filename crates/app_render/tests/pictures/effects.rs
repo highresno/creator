@@ -12,7 +12,7 @@ use std::sync::Arc;
 const SIZE: [u32; 2] = [96, 64];
 
 /// Values that show what an effect does, where the ones it starts with change nothing or too little to see here.
-fn showing(kind: &str) -> Vec<(&'static str, Value)> {
+pub fn showing(kind: &str) -> Vec<(&'static str, Value)> {
     let (number, pair) = (Value::Number, |x, y| Value::Pair([x, y]));
     match kind {
         "curves" => {
@@ -62,7 +62,7 @@ fn apart(a: &Pixels, b: &Pixels) -> (f32, f32) {
     (far.iter().copied().fold(0.0, f32::max), many as f32 / far.len() as f32)
 }
 
-fn kinds() -> impl Iterator<Item = &'static str> {
+pub fn kinds() -> impl Iterator<Item = &'static str> {
     // A mask and a graph do nothing before one is picked, and have their own tests.
     schema::items(Family::Effect).iter().map(|i| i.key).filter(|kind| !["mask", "effect_nodes"].contains(kind))
 }

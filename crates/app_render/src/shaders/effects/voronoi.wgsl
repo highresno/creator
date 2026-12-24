@@ -1,7 +1,7 @@
 // rows 0-2: the layer in uv, sizes and turn (spot). 3: scale, randomness, evolution, seed. 4: what it gives.
 @fragment
 fn main(in: At) -> @location(0) vec4f {
-    if !is_inside(in.uv, rows[0]) {
+    if !fills(in.uv, rows[0]) {
         return vec4f(0.0);
     }
     let p = spot(in.uv, rows[0], rows[1], rows[2]) / min(rows[1].z, rows[1].w) * rows[3].x;

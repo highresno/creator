@@ -1,7 +1,7 @@
 // rows 0-2: the layer in uv, sizes and turn (spot). 3: the size of a check, a texel in pixels. 4, 5: the two colours.
 @fragment
 fn main(in: At) -> @location(0) vec4f {
-    if !is_inside(in.uv, rows[0]) {
+    if !fills(in.uv, rows[0]) {
         return vec4f(0.0);
     }
     let p = spot(in.uv, rows[0], rows[1], rows[2]) / rows[3].xy;

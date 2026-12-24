@@ -128,7 +128,8 @@ impl Walk<'_, '_> {
         let more: Vec<_> = pictures.iter().map(|(name, made)| (*name, made.key)).collect();
         let key = key_of(&(kind, before.key, Written(&values), maps, more, Exact(&[frame])));
         let area = self.site.around.area;
-        let setting = Setting { moment, area, on_adjustment: is_adjustment(self.site.layer), on_shape: false };
+        let setting =
+            Setting { moment, area, seen: None, on_adjustment: is_adjustment(self.site.layer), on_shape: false };
         let pictures: Vec<_> = pictures.iter().map(|(name, made)| (*name, made.picture.clone())).collect();
         self.keep(key, |stage| {
             let mut values = values.to_vec();
