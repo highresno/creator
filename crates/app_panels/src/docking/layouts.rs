@@ -103,6 +103,12 @@ impl Layouts {
         self
     }
 
+    /// For the file. The way back is only for as long as the app is open.
+    pub fn without_steps(&self) -> Self {
+        let bare = |l: &Layout| Layout { saved: l.saved.clone(), ..Layout::new(l.name.clone(), l.now.clone()) };
+        Self { all: self.all.iter().map(bare).collect(), current: self.current }
+    }
+
     pub fn all(&self) -> &[Layout] {
         &self.all
     }

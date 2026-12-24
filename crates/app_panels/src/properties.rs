@@ -8,6 +8,7 @@ use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, UiBuilder, pos2, rows, vec2};
 use std::sync::Arc;
 
+#[derive(Default)]
 pub struct Properties;
 
 const HEAD: f32 = 80.0;

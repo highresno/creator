@@ -1,7 +1,8 @@
 use crate::ViewTool;
-use crate::files::AppFiles;
 use crate::comp_cmds::Tabs;
+use crate::files::AppFiles;
 use crate::keys::Panel;
+use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::media::MediaSession;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, Store, Thing,
@@ -50,6 +51,7 @@ pub enum ViewRequest {
     OpenSearch,
     /// Type in the active text layer, with all of it selected.
     EditText,
+    Layout(LayoutRequest),
 }
 
 /// The project and what is picked in it. No window, no graphics card: every action can be tested with this alone.
@@ -60,6 +62,8 @@ pub struct App {
     pub requests: Vec<ViewRequest>,
     /// The window shows them and takes them away.
     pub notices: Vec<Notice>,
+    /// The window keeps this right.
+    pub layout: LayoutFacts,
     /// A new number each time a key goes down, `None` when none is held. Steps made while it is held become one.
     pub held_key: Option<u64>,
     /// Runs the code he writes on values (`app_expr`).

@@ -1,4 +1,5 @@
 use crate::picture::EnginePicture;
+use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
 use app_commands::AppFiles;
 use app_expr::Scripts;
@@ -10,9 +11,10 @@ use std::sync::Arc;
 /// Everything there is while the app runs.
 pub struct Window {
     pub desk: Desk,
-    shell: Shell,
+    pub shell: Shell,
     picture: Option<EnginePicture>,
     work: Option<WorkFile>,
+    view: Option<ViewFile>,
 }
 
 impl Window {
@@ -23,16 +25,27 @@ impl Window {
         let mut desk = Desk::default();
         desk.app.expressions = Some(Arc::new(Scripts));
         desk.app.files = files(&cc.egui_ctx, folder.as_deref()).map_err(std::io::Error::other)?;
-        let work = folder.map(|folder| {
-            let (work, store) = WorkFile::open(&folder);
+        let mut shell = Shell::default();
+        let work = folder.as_ref().map(|folder| {
+            let (work, store) = WorkFile::open(folder);
             desk.app.store = store;
             work
         });
-        let first = desk.app.store.project().comps().next().map(|c| c.id);
-        if let Some(comp) = first {
-            desk.app.open_comp(comp);
+        let view = folder.map(|folder| {
+            let (view, kept) = ViewFile::open(&folder);
+            shell.take_up(&mut desk, kept);
+            view
+        });
+        Ok(Self { desk, shell, picture, work, view })
+    }
+}
+
+impl Window {
+    fn keep_view(&mut self, at_once: bool) {
+        let (shell, desk) = (&self.shell, &self.desk);
+        if let Some(view) = &mut self.view {
+            view.keep(|| shell.kept(desk), at_once);
         }
-        Ok(Self { desk, shell: Shell::default(), picture, work })
     }
 }
 
@@ -58,11 +71,13 @@ impl eframe::App for Window {
         if let Some(work) = &mut self.work {
             work.keep(&self.desk.app.store);
         }
+        self.keep_view(false);
     }
 
     fn on_exit(&mut self) {
         if let Some(work) = &mut self.work {
             work.close(&self.desk.app.store);
         }
+        self.keep_view(true);
     }
 }

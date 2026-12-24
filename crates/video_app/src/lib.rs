@@ -2,6 +2,7 @@
 
 mod log_file;
 mod picture;
+mod view_file;
 mod window;
 mod work_file;
 

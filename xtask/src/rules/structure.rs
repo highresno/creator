@@ -157,7 +157,10 @@ fn fingerprint(text: &str) -> u64 {
 /// Text from him becomes a name in one place, so a word of the app never ends up in a project.
 pub fn names_are_made_in_one_place(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
-    for file in files.iter().filter(|f| f.krate().is_some_and(|k| k != "app_project")) {
+    // Layouts are not in a project: their names are his alone.
+    let elsewhere =
+        |f: &&File| f.krate().is_some_and(|k| k != "app_project") && !f.path.ends_with("docking/layouts.rs");
+    for file in files.iter().filter(elsewhere) {
         for (i, line) in file.app_lines() {
             if line.contains("Name::own(") || line.contains("Name::Own(") && !line.contains("=>") {
                 let fix = "he typed it: Edit::rename. The app made it up: Name::next, Name::Word or Name::Source";

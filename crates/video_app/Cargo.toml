@@ -22,6 +22,8 @@ app_ui_kit.workspace = true
 eframe.workspace = true
 egui-wgpu.workspace = true
 log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]

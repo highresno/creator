@@ -29,7 +29,7 @@ effect.curves	3	open
 effect.gaussian_blur	3	open	
 command.app.keys	4	open	
 command.app.settings	4	open	
-command.area.maximize	4	open	
+command.area.maximize	4	not_verified	video_app/tests/window/docking.rs::tab_gives_a_panel_the_whole_window
 command.edit.deselect	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.edit.redo	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.edit.undo	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -456,3 +456,16 @@ rule.picture_text	7	not_verified	app_render/tests/pictures/outlines.rs::text_is_
 rule.picture_vector	7	not_verified	app_render/tests/pictures/outlines.rs::a_shape_is_sharp_however_much_it_is_scaled_up
 rule.picture_paint	7	not_verified	app_render/tests/pictures/outlines.rs::a_brush_stroke_counts_once_and_the_eraser_takes_away_from_its_own_layer_only
 rule.comp_tab_keys	5	not_verified	app_commands/src/comp_cmds.rs::a_comp_is_as_he_left_it
+command.layout.undo	4	not_verified	app_panels/src/docking/layouts.rs::each_layout_has_its_own_way_back
+command.layout.redo	4	not_verified	app_panels/src/docking/layouts.rs::each_layout_has_its_own_way_back
+command.layout.save	4	not_verified	app_panels/src/docking/layouts.rs::a_saved_layout_can_be_gone_back_to
+command.layout.revert	4	not_verified	app_panels/src/docking/layouts.rs::a_saved_layout_can_be_gone_back_to
+command.layout.save_as_new	4	not_verified	app_panels/src/docking/layouts.rs::new_ones_get_the_lowest_free_number
+command.layout.delete	4	not_verified	app_panels/src/docking/layouts.rs::the_last_layout_stays
+rule.panel_edges	4	not_verified	video_app/tests/window/docking.rs::the_space_between_panels_is_dragged
+rule.panel_dock	4	not_verified	video_app/tests/window/docking.rs::a_panel_is_docked_beside_another
+rule.panel_corner	4	not_verified	video_app/tests/window/docking.rs::a_corner_pulled_in_cuts_and_pulled_out_joins
+rule.panel_float	4	not_verified	video_app/tests/window/docking.rs::a_window_floats_moves_and_is_docked_again
+rule.panel_tabs	4	not_verified	video_app/tests/window/docking.rs::a_panel_gets_tabs_and_they_are_dragged_out_again
+rule.window_kept	4	not_verified	video_app/src/view_file.rs::what_he_did_is_there_the_next_time
+rule.comp_tabs	4	not_verified	video_app/tests/window/docking.rs::comps_have_tabs

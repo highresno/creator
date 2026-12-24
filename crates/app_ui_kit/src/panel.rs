@@ -1,32 +1,131 @@
 //! The frame around every panel: edge, head with its sign, and room for what is in it.
 
 use crate::buttons::{Button, Look, tip};
-use crate::paint::{bottom_line, frame};
-use crate::{keys, tokens};
+use crate::icons::icon;
+use crate::keys;
+use crate::paint::{bottom_line, frame, text_in, width};
+use crate::tokens::{self, Type};
 use app_commands::keys::Panel;
-use egui::{Context, Id, Rect, Sense, Ui, UiBuilder, pos2, vec2};
+use egui::{Align2, Context, CursorIcon, Id, PointerButton, Pos2, Rect, Response, Sense, Ui, UiBuilder, pos2, vec2};
 
-/// What is left to draw in.
+/// What is left for the panel to draw in.
+#[derive(Debug, Clone, Copy)]
 pub struct Inside {
     /// The head, right of the sign.
     pub head: Rect,
     pub body: Rect,
 }
 
-/// `hot` = the pointer is in it, so keys go to it.
-pub fn panel(ui: &Ui, panel: Panel, rect: Rect, hot: bool) -> Inside {
+/// The parts of an area, from the top.
+#[derive(Debug, Clone, Copy)]
+pub struct Parts {
+    /// The row of tabs, when it has one.
+    pub tabs: Option<Rect>,
+    pub head: Rect,
+    pub body: Rect,
+}
+
+/// The ground and the edge of an area. `hot` = the pointer is in it, so keys go to it.
+pub fn area(ui: &Ui, rect: Rect, hot: bool, tabbed: bool) -> Parts {
     let painter = ui.painter();
     painter.rect_filled(rect, tokens::RADIUS, tokens::SURFACE);
     frame(painter, rect, tokens::RADIUS, if hot { tokens::BORDER_CONTROL } else { tokens::BORDER });
     let inner = rect.shrink(tokens::HAIRLINE);
-    let head = inner.with_max_y(inner.top() + tokens::CONTROL);
+    let (tabs, rest) = inner.split_top_bottom_at_y(inner.top() + if tabbed { tokens::CONTROL } else { 0.0 });
+    let head = rest.with_max_y(rest.top() + tokens::CONTROL);
+    if tabbed {
+        painter.rect_filled(tabs, tokens::RADIUS, tokens::BG);
+        bottom_line(painter, tabs, tokens::BORDER);
+    }
     bottom_line(painter, head, tokens::BORDER);
-    let sign = small_button(head, head.left() + tokens::SPACE_1);
-    let code = panel.code();
-    let response =
-        Button::new(&format!("panel_{code}")).look(Look::Sign).show(ui, ui.scope_id().with(("sign", code)), sign);
-    tip(response, app_labels::text(&format!("editor.{code}")), None);
-    Inside { head: head.with_min_x(sign.right() + 2.0), body: inner.with_min_y(head.bottom()) }
+    Parts { tabs: tabbed.then_some(tabs), head, body: rest.with_min_y(head.bottom()) }
+}
+
+/// The panel's own sign at the left of its head; its menu is behind it. Also gives the room right of it.
+pub fn sign(ui: &Ui, panel: Panel, head: Rect) -> (Response, Rect) {
+    let (rect, code) = (small_button(head, head.left() + tokens::SPACE_1), panel.code());
+    let button = Button::new(sign_of(panel)).look(Look::Sign);
+    let response = button.show(ui, ui.scope_id().with(("sign", code)), rect);
+    (tip(response, name_of(panel), None), head.with_min_x(rect.right() + 2.0))
+}
+
+pub fn name_of(panel: Panel) -> &'static str {
+    app_labels::text(match panel {
+        Panel::Viewer => "editor.viewer",
+        Panel::Timeline => "editor.timeline",
+        Panel::Properties => "editor.properties",
+        Panel::Nodes => "editor.nodes",
+        Panel::Media => "editor.media",
+    })
+}
+
+pub fn sign_of(panel: Panel) -> &'static str {
+    match panel {
+        Panel::Viewer => "panel_viewer",
+        Panel::Timeline => "panel_timeline",
+        Panel::Properties => "panel_properties",
+        Panel::Nodes => "panel_nodes",
+        Panel::Media => "panel_media",
+    }
+}
+
+/// What he does with the row of tabs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TabAsk {
+    Show(Panel),
+    Close(Panel),
+    /// He takes hold of it.
+    Drag(Panel),
+    /// Where the menu with panels to add is wanted.
+    Add(Pos2),
+}
+
+/// The tabs of an area, above its head.
+pub fn tab_row(ui: &Ui, row: Rect, tabs: &[Panel], shown: Panel) -> Option<TabAsk> {
+    let mut ask = None;
+    let small = tokens::CONTROL_SMALL;
+    let room = (row.width() - small) / tabs.len().max(1) as f32;
+    let mut left = row.left() + tokens::SPACE_1;
+    for &panel in tabs {
+        let (id, current) = (ui.scope_id().with(("tab", panel.code())), panel == shown);
+        let words = name_of(panel);
+        let own = width(ui.painter(), words, Type::Label) + tokens::ICON + 3.0 * tokens::SPACE_2 + small;
+        let rect =
+            Rect::from_min_size(pos2(left, row.top()), vec2(own.min(tokens::PANEL_TAB_MAX).min(room), row.height()));
+        let response = ui.interact(rect, id, Sense::click_and_drag());
+        let over = ui.rect_contains_pointer(rect);
+        let painter = ui.painter();
+        if current || over {
+            let fill = if current { tokens::SURFACE } else { tokens::SURFACE_RAISED };
+            painter.rect_filled(rect, tokens::TOP_END, fill);
+        }
+        let color = if current || over { tokens::TEXT } else { tokens::TEXT_MUTED };
+        let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
+        icon(painter, sign_of(panel), inside.left_center() + vec2(tokens::ICON / 2.0, 0.0), tokens::ICON, color);
+        let room = inside.with_min_x(inside.left() + tokens::ICON + tokens::SPACE_2).with_max_x(rect.right() - small);
+        text_in(painter, room, Align2::LEFT_CENTER, words, Type::Label, color);
+        if response.clicked() {
+            ask = Some(TabAsk::Show(panel));
+        } else if response.drag_started_by(PointerButton::Primary) {
+            ask = Some(TabAsk::Drag(panel));
+        } else if response.middle_clicked() && tabs.len() > 1 {
+            ask = Some(TabAsk::Close(panel));
+        }
+        if tabs.len() > 1 && (current || over) {
+            let close = small_button(row, rect.right() - small - 2.0);
+            let button = Button::new("close").icon_size(tokens::ICON_CLOSE).show(ui, id.with("close"), close);
+            if tip(button, app_labels::text("menu.close_tab"), None).clicked() {
+                ask = Some(TabAsk::Close(panel));
+            }
+        }
+        left = rect.right() + tokens::HAIRLINE;
+    }
+    let plus = small_button(row, left);
+    let button = Button::new("plus").show(ui, ui.scope_id().with("add_tab"), plus);
+    if tip(button, app_labels::text("menu.add_tab"), None).clicked() {
+        ask = Some(TabAsk::Add(plus.left_bottom() + vec2(0.0, tokens::SPACE_1)));
+    }
+    ask
 }
 
 /// A button of 24 in a head, from `left`.
@@ -42,19 +141,35 @@ pub fn inside<T>(ui: &mut Ui, rect: Rect, name: &str, draw: impl FnOnce(&mut Ui)
     draw(&mut child)
 }
 
-/// The space between two panels, that he can drag. Gives how far it was dragged now.
-pub fn divider(ui: &Ui, id: Id, rect: Rect) -> f32 {
+/// The space between two panels, that he can take hold of. It is easier to hit than it looks. `held` = it, or one on
+/// the same line, is being dragged.
+pub fn divider(ui: &Ui, id: Id, rect: Rect, held: bool) -> Response {
     let standing = rect.height() > rect.width();
-    let cursor = if standing { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical };
-    let response = ui.interact(rect, id, Sense::drag()).on_hover_and_drag_cursor(cursor);
-    if response.hovered() || response.dragged() {
-        ui.painter().rect_filled(rect.shrink(1.0), tokens::SQUARE, tokens::BORDER);
+    let wider = if standing { vec2(tokens::SPACE_1 / 2.0, 0.0) } else { vec2(0.0, tokens::SPACE_1 / 2.0) };
+    let cursor = if standing { CursorIcon::ResizeHorizontal } else { CursorIcon::ResizeVertical };
+    let response = ui.interact(rect.expand2(wider), id, Sense::click_and_drag()).on_hover_and_drag_cursor(cursor);
+    if held || response.hovered() {
+        let length = if standing { vec2(1.0, tokens::SPACE_2) } else { vec2(tokens::SPACE_2, 1.0) };
+        let color = if held { tokens::TEXT_MUTED } else { tokens::faded(tokens::BORDER_CONTROL, tokens::HOVER_LINE) };
+        ui.painter().rect_filled(rect.shrink2(length), tokens::RADIUS_SMALL, color);
     }
-    if standing { response.drag_delta().x } else { response.drag_delta().y }
+    response
+}
+
+/// The ground under what floats in a window.
+pub fn window(ui: &Ui, rect: Rect) {
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::BG);
+    frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER_CONTROL);
 }
 
 /// At the start of each picture.
 pub fn begin(ctx: &Context, desk: &mut crate::Desk) {
     keys::forget_right_button(ctx);
+    // Tab moves egui's focus from button to button. Only a field he types in may have it, or keys would stop working.
+    if !ctx.text_edit_focused()
+        && let Some(id) = ctx.memory(|m| m.focused())
+    {
+        ctx.memory_mut(|m| m.surrender_focus(id));
+    }
     desk.value_under_pointer = None;
 }

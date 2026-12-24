@@ -22,6 +22,9 @@ struct Left {
     active: Option<LayerId>,
 }
 
+type Check = fn(&App) -> Result<(), Reason>;
+type Go = fn(&mut App);
+
 pub fn commands() -> Vec<Command> {
     let mut out = vec![
         view("comp.close", Need::Comp, |app| {
@@ -34,7 +37,7 @@ pub fn commands() -> Vec<Command> {
         }),
         view("comp.close_all", Need::Comp, |app| app.close_comps(|_| true)),
     ];
-    let tabs: [(fn(&App) -> Result<(), Reason>, fn(&mut App)); 9] = [
+    let tabs: [(Check, Go); 9] = [
         (is_there::<0>, go::<0>),
         (is_there::<1>, go::<1>),
         (is_there::<2>, go::<2>),

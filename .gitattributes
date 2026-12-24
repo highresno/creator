@@ -7,3 +7,5 @@ crates/app_labels/src/labels.txt merge=union
 COMPONENTS.md merge=union
 docs/deviations.md merge=union
 docs/licences.md merge=union
+reference/ledger.tsv merge=union
+crates/app_commands/src/lib.rs merge=union

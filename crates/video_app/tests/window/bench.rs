@@ -7,6 +7,7 @@ use video_app::{Window, graphics_setup};
 
 pub struct Bench {
     pub harness: Harness<'static, Window>,
+    held: Modifiers,
 }
 
 impl Bench {
@@ -14,7 +15,7 @@ impl Bench {
     pub fn open() -> Self {
         let builder = Harness::builder().with_size(vec2(1600.0, 900.0)).wgpu_setup(graphics_setup().wgpu_setup);
         let harness = builder.build_eframe(|cc| Window::new(cc, None).unwrap());
-        Self { harness }
+        Self { harness, held: Modifiers::NONE }
     }
 
     /// The window with these commands already run.
@@ -30,28 +31,45 @@ impl Bench {
     }
 
     pub fn press(&mut self, x: f32, y: f32) {
-        let at = pos2(x, y);
-        self.button(at, true);
-        self.button(at, false);
+        self.click(PointerButton::Primary, pos2(x, y));
+    }
+
+    pub fn click(&mut self, button: PointerButton, at: Pos2) {
+        self.button(button, at, true);
+        self.button(button, at, false);
         self.settle();
     }
 
     pub fn drag(&mut self, from: [f32; 2], to: [f32; 2]) {
+        self.carry(from, to);
+        self.let_go(to);
+    }
+
+    /// Takes hold and moves, but does not let go.
+    pub fn carry(&mut self, from: [f32; 2], to: [f32; 2]) {
         let [from, to] = [from, to].map(|[x, y]| pos2(x, y));
-        self.button(from, true);
+        self.button(PointerButton::Primary, from, true);
         for step in 1..=4 {
             self.harness.event(Event::PointerMoved(from.lerp(to, step as f32 / 4.0)));
             self.harness.step();
         }
-        self.button(to, false);
+    }
+
+    pub fn let_go(&mut self, [x, y]: [f32; 2]) {
+        self.button(PointerButton::Primary, pos2(x, y), false);
         self.settle();
     }
 
-    fn button(&mut self, pos: Pos2, pressed: bool) {
+    /// Ctrl, Alt or Shift, held until the next call.
+    pub fn held(&mut self, modifiers: Modifiers) {
+        self.harness.event(Event::ModifiersChanged(modifiers));
+        self.held = modifiers;
+    }
+
+    fn button(&mut self, button: PointerButton, pos: Pos2, pressed: bool) {
         self.harness.event(Event::PointerMoved(pos));
         self.harness.step();
-        let modifiers = Modifiers::NONE;
-        self.harness.event(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers });
+        self.harness.event(Event::PointerButton { pos, button, pressed, modifiers: self.held });
         self.harness.step();
     }
 

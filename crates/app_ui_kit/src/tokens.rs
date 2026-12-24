@@ -47,6 +47,8 @@ pub const BRAND: [Color32; 4] = [grey(0x29_25_38), grey(0x9B_7F_E8), ACCENT, gre
 // ---------- the picture ----------
 pub const CHECKER: [Color32; 2] = [grey(0x2B_2B_30), grey(0x23_23_27)];
 pub const CHECKER_SIZE: f32 = 8.0;
+/// Over an area that will be gone.
+pub const SCRIM: Color32 = Color32::from_rgba_premultiplied(4, 4, 5, 95);
 pub const DOT: Color32 = BORDER;
 pub const DOT_STEP: f32 = 22.0;
 /// Time outside the comp.
@@ -67,6 +69,9 @@ pub const TINT_EDGE: f32 = 0.45;
 pub const CLIP_SELECTED_FILL: f32 = 0.45;
 pub const TRACK_SELECTED_FILL: f32 = 0.28;
 pub const EMPTY_LINE: f32 = 0.35;
+/// Where something will land.
+pub const LANDING: f32 = 0.05;
+pub const HOVER_LINE: f32 = 0.6;
 
 // ---------- spacing and sizes ----------
 pub const SPACE_1: f32 = 4.0;
@@ -82,8 +87,19 @@ pub const TILE: f32 = 32.0;
 pub const ICON: f32 = 16.0;
 pub const ICON_LARGE: f32 = 18.0;
 pub const ICON_SMALL: f32 = 14.0;
+/// The cross on a tab.
+pub const ICON_CLOSE: f32 = 12.0;
 pub const TOP_BAR: f32 = 40.0;
 pub const AREA_GAP: f32 = 4.0;
+/// Width and height no panel goes under.
+pub const AREA_LEAST: [f32; 2] = [160.0, 84.0];
+/// The corner of a panel: drag in = split, out = join.
+pub const AREA_CORNER: f32 = 14.0;
+/// From here an edge jumps to where it fits.
+pub const AREA_SNAP: f32 = 14.0;
+/// The widest a comp's tab gets.
+pub const TAB_MAX: f32 = 220.0;
+pub const PANEL_TAB_MAX: f32 = 180.0;
 pub const TAB: f32 = 26.0;
 pub const FIELD_WIDTH: f32 = 64.0;
 pub const SWITCH: [f32; 2] = [32.0, 18.0];
@@ -112,6 +128,9 @@ pub const SQUARE: CornerRadius = CornerRadius::ZERO;
 /// Fields that stand in a row share their inner edges.
 pub const LEFT_END: CornerRadius = CornerRadius { nw: 3, ne: 0, sw: 3, se: 0 };
 pub const RIGHT_END: CornerRadius = CornerRadius { nw: 0, ne: 3, sw: 0, se: 3 };
+
+/// A tab that stands on what it belongs to.
+pub const TOP_END: CornerRadius = CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 };
 
 pub const TOOLTIP_DELAY: f32 = 0.35;
 /// The pointer must go this far before a press is a drag.

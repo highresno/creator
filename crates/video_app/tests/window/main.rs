@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod bench;
+mod docking;
 
 use app_time::Frame;
 use bench::Bench;

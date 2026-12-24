@@ -24,6 +24,7 @@ pub struct Docking {
     drag: Option<Drag>,
     /// The panel under the pointer. Keys go to it.
     hot: Option<Panel>,
+    shown: Vec<(Panel, Rect)>,
 }
 
 /// Draws what is in a panel.
@@ -34,8 +35,13 @@ impl Docking {
         self.hot
     }
 
+    pub fn shown(&self) -> &[(Panel, Rect)] {
+        &self.shown
+    }
+
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, room: Rect, draw: &mut Draw<'_>) {
         let places = self.places(room);
+        self.shown = places.areas.iter().map(|a| (a.area.panel(), a.rect)).collect();
         let ctx = ui.ctx().clone();
         // While something is dragged it stays the panel where that began.
         if !ctx.input(|i| i.pointer.any_down()) {
@@ -145,7 +151,7 @@ impl Docking {
             return;
         }
         let window = at.tree.checked_sub(1).and_then(|n| now.floating.get(n)).filter(|w| w.root.areas().len() == 1);
-        self.drag = Some(match (window, head.interact_pointer_pos()) {
+        self.drag = Some(match (window, keys::pressed_at(&head.ctx)) {
             (Some(window), Some(pointer)) => {
                 let grab = pointer - at.rect.min + vec2(tokens::AREA_GAP, tokens::AREA_GAP);
                 Drag::Window { panel, id: window.id, grab, before: now.clone() }
@@ -165,7 +171,7 @@ impl Docking {
                 landing::corner(ui.painter(), corner, left, top);
             }
             if response.drag_started_by(PointerButton::Primary)
-                && let Some(start) = ui.ctx().input(|i| i.pointer.press_origin())
+                && let Some(start) = keys::pressed_at(ui.ctx())
             {
                 let panel = at.area.panel();
                 self.drag = Some(Drag::corner(self.layouts.current(), ui.ctx(), at, panel, start, (left, top)));
@@ -179,7 +185,7 @@ impl Docking {
             let held = matches!(&self.drag, Some(Drag::Edge { line, .. }) if line.iter().any(|d| same(d, divider)));
             let response = panel::divider(ui, id, divider.rect, held);
             if let (true, Some(pointer)) =
-                (response.drag_started_by(PointerButton::Primary), response.interact_pointer_pos())
+                (response.drag_started_by(PointerButton::Primary), keys::pressed_at(ui.ctx()))
             {
                 let from = if divider.across { pointer.x } else { pointer.y };
                 let before = self.layouts.current().now.clone();
@@ -223,7 +229,7 @@ impl Docking {
             };
             let response = ui.interact(zone(x, y), window_id(id).with(("edge", x, y)), Sense::drag());
             if response.on_hover_and_drag_cursor(cursor).drag_started_by(PointerButton::Primary)
-                && let Some(start) = ui.ctx().input(|i| i.pointer.press_origin())
+                && let Some(start) = keys::pressed_at(ui.ctx())
             {
                 let before = self.layouts.current().now.clone();
                 self.drag = Some(Drag::Size { id, side: [x, y], from: rect, start, before });

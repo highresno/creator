@@ -1,7 +1,10 @@
 //! Which key runs which command, per panel. Only keys in `approved-keys.tsv`, a list only Magnus adds to.
 //! One key per action. A plain key means the same verb in every panel; the panel under the pointer decides.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Panel {
     Viewer,
     Timeline,
@@ -45,6 +48,8 @@ const fn viewer(key: &'static str, command: &'static str) -> KeyBinding {
     KeyBinding { key, panels: &[Panel::Viewer], command }
 }
 
+/// In Nodes Tab goes into a group first.
+const MAXIMIZED: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties, Panel::Media];
 const LAYER_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline];
 
 pub const BINDINGS: &[KeyBinding] = &[
@@ -61,6 +66,7 @@ pub const BINDINGS: &[KeyBinding] = &[
     all("Alt+7", "comp.tab_7"),
     all("Alt+8", "comp.tab_8"),
     all("Alt+9", "comp.tab_9"),
+    KeyBinding { key: "Tab", panels: MAXIMIZED, command: "area.maximize" },
     all("Esc", "edit.deselect"),
     KeyBinding { key: "M", panels: LAYER_PANELS, command: "km.mute" },
     KeyBinding { key: "X", panels: LAYER_PANELS, command: "layer.delete" },

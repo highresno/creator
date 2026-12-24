@@ -1,63 +1,253 @@
-use crate::shell::Layout;
+//! The one line at the top: the app's own menu, the open comps, the layouts.
+
+use crate::docking::{Docking, Layouts};
+use app_labels::text as label;
 use app_project::CompId;
-use app_ui_kit::buttons::{Button, command_button, word_tab};
+use app_ui_kit::buttons::{Button, command_button, tip, word_tab};
 use app_ui_kit::icons::icon;
-use app_ui_kit::paint::{frame, standing_line, text, width};
+use app_ui_kit::menu::{self, Pointed, Row};
+use app_ui_kit::paint::{frame, standing_line, text_in, width};
+use app_ui_kit::text_input::{self, Typing};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, brand, pos2, vec2};
+use app_ui_kit::{Align, Align2, Desk, Id, PointerButton, Rect, Sense, Ui, brand, keys, pos2, vec2};
 
-const LAYOUTS: [(Layout, &str); 3] = [
-    (Layout::Edit, "layout.edit"),
-    (Layout::PanelLeft, "layout.panel_left"),
-    (Layout::ViewerOnly, "layout.viewer_only"),
-];
-
-pub fn show(ui: &Ui, desk: &mut Desk, bar: Rect, layout: &mut Layout) {
-    brand(ui.painter(), Rect::from_min_size(bar.min + vec2(8.0, 4.0), vec2(tokens::TILE, tokens::TILE)));
-    let after = tabs(ui, desk, bar);
-    let plus = Rect::from_min_size(pos2(after + 4.0, bar.top() + 7.0), vec2(tokens::TAB, tokens::TAB));
-    command_button(ui, desk, Button::new("plus_thin").icon_size(tokens::ICON_LARGE), "comp.new", plus);
-    layouts(ui, bar, layout);
+/// A name in the bar that he is writing.
+#[derive(Default)]
+pub struct TopBar {
+    renames: Option<(Renamed, String)>,
 }
 
-/// The open comps. Gives where the last one ends.
-fn tabs(ui: &Ui, desk: &mut Desk, bar: Rect) -> f32 {
-    let mut left = bar.left() + 52.0;
-    let comps: Vec<(CompId, String)> =
-        desk.app.store.project().comps().map(|c| (c.id, app_labels::name(&c.name, None))).collect();
-    for (id, name) in comps {
-        let wide = width(ui.painter(), &name, Type::Menu) + 64.0;
-        let rect = Rect::from_min_size(pos2(left, bar.top() + 7.0), vec2(wide, tokens::TAB));
-        let current = desk.app.session.comp == Some(id);
-        let response = ui.interact(rect, ui.scope_id().with(id), Sense::click());
-        let (painter, color) = (ui.painter(), if current { tokens::TEXT } else { tokens::TEXT_MUTED });
-        if current || response.hovered() {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Renamed {
+    Comp(CompId),
+    Layout(usize),
+}
+
+/// What is in the menu of the app's sign, a line between the groups.
+const APP_MENU: [&[&str]; 3] =
+    [&["edit.undo", "edit.redo", "edit.deselect"], &["app.search"], &["layout.undo", "layout.redo"]];
+
+const TAB_TOP: f32 = 7.0;
+const CLOSE: f32 = 18.0;
+
+impl TopBar {
+    pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, bar: Rect, docking: &mut Docking) {
+        app_menu(ui, desk, Rect::from_min_size(bar.min + vec2(8.0, 4.0), vec2(tokens::TILE, tokens::TILE)));
+        let layouts = self.layouts(ui, desk, bar, docking);
+        self.comps(ui, desk, Rect::from_min_max(pos2(bar.left() + 52.0, bar.top()), pos2(layouts - 8.0, bar.bottom())));
+    }
+
+    /// The open comps, those that fit, and an arrow with the rest.
+    fn comps(&mut self, ui: &mut Ui, desk: &mut Desk, room: Rect) {
+        let open = desk.app.open_comps();
+        let project = desk.app.store.project();
+        let named = open.iter().filter_map(|id| {
+            let name = app_labels::name(&project.comp(*id)?.name, None);
+            let wide = (width(ui.painter(), &name, Type::Menu) + 64.0).min(tokens::TAB_MAX);
+            Some((*id, name, wide))
+        });
+        let tabs: Vec<_> = named.collect();
+        let bar = ui.interact(room, ui.scope_id().with("comps"), Sense::click());
+        if let Some(at) = keys::menu_wanted(&bar) {
+            menu::open(ui.ctx(), bar.id, at, tokens::MENU_MIN_WIDTH);
+        }
+        menu::show(ui.ctx(), bar.id, |m| {
+            m.command(desk, "comp.new");
+            m.line();
+            m.command(desk, "comp.close_all");
+        });
+        let after = tokens::TAB + tokens::SPACE_1;
+        let widths: Vec<f32> = tabs.iter().map(|t| t.2).collect();
+        let current = tabs.iter().position(|t| Some(t.0) == desk.app.session.comp);
+        let shown = that_fit(&widths, current, room.width() - after);
+        let mut left = room.left();
+        for (n, (id, name, wide)) in tabs.iter().enumerate().filter(|(n, _)| shown.contains(n)) {
+            let rect = Rect::from_min_size(pos2(left, room.top() + TAB_TOP), vec2(*wide, tokens::TAB));
+            self.comp(ui, desk, rect, *id, name, current == Some(n));
+            left = rect.right() + 2.0;
+        }
+        let small = |x: f32| Rect::from_min_size(pos2(x, room.top() + TAB_TOP), vec2(tokens::TAB, tokens::TAB));
+        let plus = small(left + 2.0);
+        command_button(ui, desk, Button::new("plus_thin").icon_size(tokens::ICON_LARGE), "comp.new", plus);
+        if shown.len() == tabs.len() {
+            return;
+        }
+        let id = ui.scope_id().with("more");
+        let more = small(plus.right() + 2.0);
+        let button = Button::new("chevron_down").on(menu::is_open(ui.ctx(), id)).show(ui, id, more);
+        if tip(button, label("menu.more_tabs"), None).clicked() {
+            menu::open(ui.ctx(), id, more.left_bottom() + vec2(0.0, tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
+        }
+        menu::show(ui.ctx(), id, |m| {
+            for (_, (id, name, _)) in tabs.iter().enumerate().filter(|(n, _)| !shown.contains(n)) {
+                if m.row(&Row { words: name, ..Row::default() }) == Pointed::Chosen {
+                    desk.app.open_comp(*id);
+                }
+            }
+        });
+    }
+
+    fn comp(&mut self, ui: &mut Ui, desk: &mut Desk, rect: Rect, comp: CompId, name: &str, current: bool) {
+        let id = Id::unique(("comp_tab", comp));
+        let response = ui.interact(rect, id, Sense::click());
+        let over = ui.rect_contains_pointer(rect);
+        let painter = ui.painter();
+        if current || over {
             painter.rect_filled(rect, tokens::RADIUS, tokens::SURFACE_RAISED);
         }
         if current {
             frame(painter, rect, tokens::RADIUS, tokens::BORDER);
         }
+        let color = if current || over { tokens::TEXT } else { tokens::TEXT_MUTED };
         let sign = if current { tokens::ACCENT } else { color };
         icon(painter, "command.comp.switch", rect.left_center() + vec2(17.0, 0.0), tokens::ICON, sign);
-        text(painter, rect.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, &name, Type::Menu, color);
-        if response.clicked() && !current {
-            desk.app.open_comp(id);
+        let words = rect.with_min_x(rect.left() + 33.0).with_max_x(rect.right() - CLOSE - 8.0);
+        if let Some(new) = self.writing(ui, Renamed::Comp(comp), words) {
+            let place = desk.app.place();
+            let done = desk.app.store.edit("rename", place, |e| e.rename(app_project::Thing::Comp(comp), &new));
+            desk.check(done);
+        } else if !self.is_writing(Renamed::Comp(comp)) {
+            text_in(ui.painter(), words, Align2::LEFT_CENTER, name, Type::Menu, color);
         }
-        left = rect.right() + 2.0;
+        let close = Rect::from_center_size(rect.right_center() - vec2(4.0 + CLOSE / 2.0, 0.0), vec2(CLOSE, CLOSE));
+        let mut closes = response.clicked_by(PointerButton::Middle);
+        if current || over {
+            let button = Button::new("close").icon_size(tokens::ICON_CLOSE).show(ui, id.with("close"), close);
+            closes |= tip(button, label("menu.close_tab"), None).clicked();
+        }
+        if response.double_clicked() {
+            self.renames = Some((Renamed::Comp(comp), name.to_owned()));
+        } else if response.clicked() && !current {
+            desk.app.open_comp(comp);
+        }
+        if closes {
+            desk.app.close_comps(|c| c == comp);
+        }
+        if let Some(at) = keys::menu_wanted(&response) {
+            desk.app.open_comp(comp);
+            menu::open(ui.ctx(), id, at, tokens::MENU_MIN_WIDTH);
+        }
+        menu::show(ui.ctx(), id, |m| {
+            if m.row(&Row { words: label("menu.rename"), ..Row::default() }) == Pointed::Chosen {
+                self.renames = Some((Renamed::Comp(comp), name.to_owned()));
+            }
+            m.line();
+            m.command(desk, "comp.close");
+            m.command(desk, "comp.close_others");
+            m.command(desk, "comp.close_all");
+        });
     }
-    left - 2.0
+
+    /// His layouts at the far right. Gives where they begin.
+    fn layouts(&mut self, ui: &mut Ui, desk: &mut Desk, bar: Rect, docking: &mut Docking) -> f32 {
+        let mut right = bar.right() - 8.0;
+        for n in (0..docking.layouts.all().len()).rev() {
+            let words = name_of(&docking.layouts, n);
+            let wide = width(ui.painter(), &words, Type::Menu) + 24.0;
+            let rect = Rect::from_min_size(pos2(right - wide, bar.top() + 6.0), vec2(wide, tokens::CONTROL));
+            right = rect.left() - 2.0;
+            if let Some(new) = self.writing(ui, Renamed::Layout(n), rect) {
+                docking.layouts.rename(n, &new);
+            }
+            if self.is_writing(Renamed::Layout(n)) {
+                continue;
+            }
+            let id = ui.scope_id().with(("layout", n));
+            let response = word_tab(ui, id, rect, &words, n == docking.layouts.current_place());
+            if response.double_clicked() {
+                self.renames = Some((Renamed::Layout(n), words));
+                continue;
+            }
+            if response.clicked() {
+                docking.open_layout(n);
+            }
+            if let Some(at) = keys::menu_wanted(&response) {
+                docking.open_layout(n);
+                menu::open(ui.ctx(), id, at, tokens::MENU_MIN_WIDTH);
+            }
+            menu::show(ui.ctx(), id, |m| {
+                m.command(desk, "layout.save");
+                m.command(desk, "layout.revert");
+                m.command(desk, "layout.save_as_new");
+                m.line();
+                if m.row(&Row { words: label("menu.rename"), ..Row::default() }) == Pointed::Chosen {
+                    self.renames = Some((Renamed::Layout(n), words.clone()));
+                }
+                m.command(desk, "layout.delete");
+            });
+        }
+        standing_line(ui.painter(), right - 7.0, bar.top() + 6.0, bar.top() + 34.0, tokens::BORDER);
+        right - 7.0
+    }
+
+    fn is_writing(&self, what: Renamed) -> bool {
+        self.renames.as_ref().is_some_and(|(r, _)| *r == what)
+    }
+
+    /// The field over a name while he writes it. Gives the new name once.
+    fn writing(&mut self, ui: &mut Ui, what: Renamed, rect: Rect) -> Option<String> {
+        let (_, words) = self.renames.as_mut().filter(|(r, _)| *r == what)?;
+        let id = ui.scope_id().with("rename");
+        let typing = text_input::over(ui, id, rect, words, Type::Menu, Align::Min);
+        if typing == Typing::Going {
+            return None;
+        }
+        let (_, words) = self.renames.take()?;
+        (typing == Typing::Done && !words.trim().is_empty()).then(|| words.trim().to_owned())
+    }
 }
 
-fn layouts(ui: &Ui, bar: Rect, layout: &mut Layout) {
-    let mut right = bar.right() - 8.0;
-    for (which, label) in LAYOUTS.iter().rev() {
-        let words = app_labels::text(label);
-        let wide = width(ui.painter(), words, Type::Menu) + 24.0;
-        let rect = Rect::from_min_size(pos2(right - wide, bar.top() + 6.0), vec2(wide, tokens::CONTROL));
-        if word_tab(ui, ui.scope_id().with(label), rect, words, *which == *layout).clicked() {
-            *layout = *which;
-        }
-        right = rect.left() - 2.0;
+fn name_of(layouts: &Layouts, n: usize) -> String {
+    layouts.all().get(n).map(|l| app_labels::name(&l.name, None)).unwrap_or_default()
+}
+
+fn app_menu(ui: &mut Ui, desk: &mut Desk, rect: Rect) {
+    let id = ui.scope_id().with("app_menu");
+    let response = tip(ui.interact(rect, id, Sense::click()), label("app.name"), None);
+    brand(ui.painter(), rect);
+    if response.hovered() || menu::is_open(ui.ctx(), id) {
+        frame(ui.painter(), rect.expand(tokens::HAIRLINE), tokens::RADIUS, tokens::BORDER_CONTROL);
     }
-    standing_line(ui.painter(), right - 7.0, bar.top() + 6.0, bar.top() + 34.0, tokens::BORDER);
+    if response.clicked() {
+        menu::open(ui.ctx(), id, rect.left_bottom() + vec2(0.0, tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
+    }
+    menu::show(ui.ctx(), id, |m| {
+        for (n, group) in APP_MENU.iter().enumerate() {
+            if n > 0 {
+                m.line();
+            }
+            group.iter().for_each(|c| m.command(desk, c));
+        }
+    });
+}
+
+/// Which tabs there is room for, in their order. The open comp is always among them.
+fn that_fit(widths: &[f32], current: Option<usize>, room: f32) -> Vec<usize> {
+    let all: f32 = widths.iter().map(|w| w + 2.0).sum();
+    let mut left = if all <= room { room } else { room - tokens::TAB - tokens::SPACE_1 };
+    left -= current.map_or(0.0, |n| widths[n] + 2.0);
+    let mut out: Vec<usize> = current.into_iter().collect();
+    for (n, wide) in widths.iter().enumerate().filter(|(n, _)| Some(*n) != current) {
+        left -= wide + 2.0;
+        if left < 0.0 {
+            break;
+        }
+        out.push(n);
+    }
+    out.sort_unstable();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::that_fit;
+
+    #[test]
+    fn the_open_comp_is_always_seen() {
+        let widths = [98.0; 6];
+        assert_eq!(that_fit(&widths, Some(5), 600.0).len(), 6);
+        assert_eq!(that_fit(&widths, Some(5), 310.0), [0, 5]);
+        assert_eq!(that_fit(&widths, None, 310.0), [0, 1]);
+        assert_eq!(that_fit(&widths, Some(4), 50.0), [4]);
+    }
 }

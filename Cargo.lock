@@ -222,6 +222,7 @@ dependencies = [
  "app_text",
  "app_time",
  "log",
+ "serde",
 ]
 
 [[package]]
@@ -321,6 +322,7 @@ dependencies = [
  "app_project",
  "app_time",
  "app_ui_kit",
+ "serde",
 ]
 
 [[package]]
@@ -4368,6 +4370,8 @@ dependencies = [
  "egui-wgpu",
  "egui_kittest",
  "log",
+ "serde",
+ "serde_json",
  "wgpu",
 ]
 

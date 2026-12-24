@@ -38,3 +38,8 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | A file or comp taken out of the project takes the layers that show it along, in one step that can be undone | The prototype left layers behind that showed nothing | yes |
 | 2026-12-24 | A smart bin is called what it looks for until he gives it a name, also after its rule is changed | The prototype wrote the first rule down as its name | yes |
 | 2026-12-24 | "Relink" and "Replace" make a film layer into a picture layer when the new file is a picture, and the anchor stays on the same spot | Nothing on the layer is lost | yes |
+| 2026-12-24 | A panel is in one place only. Choosing one that is already shown makes the two change places, and a cut gives the first panel that is not shown | The prototype showed a second one that only said "One Viewer for now" | yes |
+| 2026-12-24 | A panel tab can be dragged out to a place of its own | Before, only its place in the row | yes |
+| 2026-12-24 | Layout changes are undone from the menu of the app's sign and from search, not with Ctrl+Alt+Z | That key is not in the list he approved | yes |
+| 2026-12-24 | Esc does not end a maximized panel, Tab does | Esc lets go of what is picked | yes |
+| 2026-12-24 | Layouts, open comps and settings are kept in the app's own folder | The prototype had them in the browser | no |

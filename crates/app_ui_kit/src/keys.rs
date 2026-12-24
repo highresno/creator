@@ -13,7 +13,7 @@ pub const KEY_HERE: &str = "I";
 /// they do nothing else in the same moment.
 pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
     count_held(ctx, desk);
-    let taken = ctx.egui_wants_keyboard_input() || menu::any_open(ctx);
+    let taken = ctx.text_edit_focused() || menu::any_open(ctx);
     let was_taken =
         ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(Id::unique("keys_taken")), taken));
     if taken || was_taken {
@@ -136,6 +136,21 @@ pub fn sideways(ctx: &Context) -> bool {
 
 pub fn through_time(ctx: &Context) -> bool {
     ctx.input(|i| i.modifiers.alt)
+}
+
+/// Where he pressed. A drag is known first when he has moved a little.
+pub fn pressed_at(ctx: &Context) -> Option<Pos2> {
+    ctx.input(|i| i.pointer.press_origin())
+}
+
+/// Alt while dragging an edge: only this one, not those on the same line.
+pub fn alone(ctx: &Context) -> bool {
+    ctx.input(|i| i.modifiers.alt)
+}
+
+/// Shift while letting go of a panel, or while pulling its corner: it floats.
+pub fn loose(ctx: &Context) -> bool {
+    ctx.input(|i| i.modifiers.shift)
 }
 
 /// In a list with a text field: where the arrows move to, and whether Enter was pressed.

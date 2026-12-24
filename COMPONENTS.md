@@ -91,6 +91,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The field of a value, chosen from its `ParamSpec` | `fields::control` | `fields.rs` |
 | How a number is shown, typed and dragged | `shown`, `typed`, `dragged`, `rounded` | `numbers.rs` |
 | A field he writes in | `text_input::over`, `text_input::bare` | `text_input.rs` |
+| The frame, head, sign and tabs of an area | `panel::area`, `panel::sign`, `panel::tab_row` | `panel.rs` |
+| Fields and marks that show where something carried will land | `landing::field`, `landing::target`, `landing::carried` | `landing.rs` |
 | Menus | `menu::open`, `menu::show` | `menu.rs` |
 | Search windows | `SearchBox` with a list of `Hit` | `search_box.rs` |
 | Wheel, middle button and Alt / Ctrl with them | `pointer::moved` | `pointer.rs` |
@@ -98,3 +100,5 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Every question about a key that is held or pressed | `keys::*` | `keys.rs` |
 | The small picture of a layer | `thumb` | `crates/app_panels/src/thumb.rs` |
 | Seeing and using the real window in a test | `Bench` | `crates/video_app/tests/window/bench.rs` |
+| What the window remembers from last time: layouts, open tabs, settings, how a panel is set | `Kept`, one field each | `crates/app_panels/src/kept.rs` |
+| Where the panels are, and moving them | `Docking` | `crates/app_panels/src/docking/` |

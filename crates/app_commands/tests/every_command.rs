@@ -3,7 +3,7 @@
 
 #![cfg(test)]
 
-use app_commands::{ActsOn, App, Refused, Registry};
+use app_commands::{ActsOn, App, LayoutFacts, Refused, Registry};
 use app_path::{Form, NewShape, add_shape};
 use app_project::content::{BrushStroke, Contour, Drawing, Font, Path, PathPoint};
 use app_project::{Address, Edit, Family, LayerKind, MediaFacts, MediaKind, Name, Project, Span, Thing, Value};
@@ -34,6 +34,9 @@ const SCENES: &[Scene] = &[
     ("several comps, first open", TEN, |a| {
         let first = a.open_comps()[0];
         a.open_comp(first);
+    }),
+    ("a layout he has changed", &[], |a| {
+        a.layout = LayoutFacts { can_undo: true, can_redo: true, changed: true, others: true, areas: 3 };
     }),
     ("not picked", &["layer.new_solid", "layer.new_empty", "edit.deselect"], |a| a.go_to(Frame(15))),
     ("one picked", &["layer.new_solid"], |a| a.go_to(Frame(15))),

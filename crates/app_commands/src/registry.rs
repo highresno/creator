@@ -20,6 +20,7 @@ fn all() -> Vec<Command> {
         crate::edit_cmds::commands(),
         crate::key_cmds::commands(),
         crate::layer_cmds::commands(),
+        crate::layout_cmds::commands(),
         crate::paint_cmds::commands(),
         crate::shape_cmds::commands(),
         crate::text_cmds::commands(),

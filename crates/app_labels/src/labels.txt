@@ -5,6 +5,12 @@
 # ---------- commands ----------
 command.app.keys = Keyboard shortcuts | keys, shortcuts, hotkeys, keymap, settings
 command.app.settings = Settings… | preferences, appearance, brightness, options
+command.layout.undo = Undo layout change | panels, back
+command.layout.redo = Redo layout change | panels
+command.layout.save = Save layout | panels, workspace, keep
+command.layout.revert = Revert layout to saved | panels, workspace, reset
+command.layout.save_as_new = Save as new layout | panels, workspace, add, copy, duplicate
+command.layout.delete = Delete layout | panels, workspace, remove
 command.area.maximize = Maximize panel | maximize, fullscreen, zoom panel, area, restore
 command.comp.close = Close comp tab | comp, composition, close, tab
 command.comp.close_all = Close all comp tabs | comp, composition, close, tabs
@@ -881,6 +887,7 @@ bool.off = Off
 bool.on = On
 
 # ---------- numbered names: "Solid 1" ----------
+name.layout = Layout
 name.solid = Solid
 name.empty = Empty
 name.adjustment = Adjustment
@@ -908,6 +915,9 @@ reason.no_comp = No comp
 reason.no_layers = No layers
 reason.no_layer_selected = No layer selected
 reason.only_tab = No other tabs
+reason.only_panel = No other panels
+reason.only_layout = No other layouts
+reason.not_changed = Not changed
 reason.no_such_tab = No such tab
 reason.locked = Track is locked
 reason.nothing_to_undo = Nothing to undo
@@ -1007,6 +1017,19 @@ menu.close_others = Close others
 menu.close_all = Close all
 menu.more_tabs = More tabs
 menu.close_tab = Close tab
+menu.rename = Rename
+menu.split_across = Split side by side
+menu.split_down = Split top and bottom
+menu.maximize = Maximize
+menu.restore = Restore
+menu.float = Float in a window
+menu.dock = Dock window into layout
+menu.make_tabs = Make tabs
+menu.remove_tabs = Remove tabs
+menu.add_tab = Add tab
+menu.close_area = Close area
+menu.swap_sides = Swap sides
+menu.equal_sizes = Equal sizes
 menu.reset = Reset
 menu.add_key = Add keyframe
 menu.delete_key = Delete keyframe
@@ -1018,6 +1041,21 @@ editor.timeline = Timeline
 editor.properties = Properties
 editor.nodes = Nodes
 editor.media = Media
+
+# ---------- where a panel lands ----------
+landing.swap = Swap
+landing.left = Dock left
+landing.right = Dock right
+landing.top = Dock top
+landing.bottom = Dock bottom
+landing.edge_left = Dock to the left of the window
+landing.edge_right = Dock to the right of the window
+landing.edge_top = Dock to the top of the window
+landing.edge_bottom = Dock to the bottom of the window
+landing.join = Join
+landing.no_join = Can't join
+landing.too_small = Too small to split
+landing.none_left = Every panel is shown
 
 # ---------- what the window says ----------
 app.name = Create
