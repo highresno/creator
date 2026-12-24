@@ -14,6 +14,7 @@
   let steps = 0;
   let own, layer, comp, fps, frame, name; // whose value, on which layer, in which comp; frames count in the owner's rate
   let seed, timeless, rolls;
+  let mine, mineAt; // `value`, the same list each time he says it
 
   function start(info) {
     [left, own, layer, comp, fps, frame, name] = info;
@@ -21,6 +22,7 @@
     seed = 0;
     timeless = false;
     rolls = 0;
+    mineAt = undefined;
   }
   const fail = (what, detail = "") => h.fail(what, String(detail));
   // In every loop and function of his (translate.rs puts it there).
@@ -31,6 +33,15 @@
   function charge(work) {
     if (work > 0) left -= floor(work);
     tick();
+  }
+  // Nothing inside the engine can be stopped half-way, so no list or text it works on may be long.
+  const LONGEST_LIST = 1e6;
+  const LONGEST_TEXT = 1e5;
+  function weigh(v) {
+    if (typeof v !== "string" && !isArray(v)) return v;
+    if (v.length > (isArray(v) ? LONGEST_LIST : LONGEST_TEXT)) h.stop();
+    if (v.length > 16) charge(v.length / 16);
+    return v;
   }
 
   // ---------- values that can also be asked things ----------
@@ -46,6 +57,7 @@
   class Prop {
     #owner;
     #key;
+    #own; // after `p[0] = 5`: his own copy, as in After Effects
     constructor(owner, key) {
       this.#owner = owner;
       this.#key = key;
@@ -58,10 +70,17 @@
       return h.keys(this.#owner, this.#key);
     }
     #keyAt(keys, i) {
-      return freeze({ time: seconds(keys[i]), index: i + 1, value: this.#at(keys[i]) });
+      const value = this.#at(keys[i]);
+      const key = { time: seconds(keys[i]), index: i + 1, value };
+      each(value, (v, n) => (key[n] = v));
+      return freeze(key);
     }
     get value() {
-      return this.#at(frame);
+      return this.#own ?? this.#at(frame);
+    }
+    change(i, v) {
+      this.#own ??= this.value;
+      this.#own[i] = v;
     }
     get name() {
       return h.param_name(this.#owner, this.#key);
@@ -101,23 +120,23 @@
       for (let i = 1; i < keys.length; i++) if (abs(keys[i] - f) < abs(keys[best] - f)) best = i;
       return this.#keyAt(keys, best);
     }
+    smooth(width = 0.2, samples = 5, t = seconds(frame)) {
+      [width, samples, t] = [width, samples, t].map(plain);
+      const count = floor(min(max(samples, 1), 1000));
+      let sum = this.#at(frames(count === 1 ? t : t - width / 2));
+      for (let i = 1; i < count; i++) sum = add(sum, this.#at(frames(t - width / 2 + (width * i) / (count - 1))));
+      return div(sum, count);
+    }
+    temporalWiggle(freq = 1, amp = 0, octaves = 1, mult = 0.5, t = seconds(frame)) {
+      [freq, amp, octaves, mult, t] = [freq, amp, octaves, mult, t].map(plain);
+      const from = hash(this.#owner + this.#key + "~time~" + seed);
+      return this.#at(frames(t + waves(t, from, freq, octaves, mult) * amp));
+    }
     wiggle(freq = 1, amp = 0, octaves = 1, mult = 0.5, t = seconds(frame)) {
       [freq, amp, octaves, mult, t] = [freq, amp, octaves, mult, t].map(plain);
       const base = this.#at(frames(t));
       const start = hash(this.#owner + this.#key + "~" + seed);
-      const count = floor(min(max(octaves, 1), 10));
-      charge(count * 4);
-      return each(base, (v, i) => {
-        let sum = 0;
-        let size = 1;
-        let speed = freq;
-        for (let o = 0; o < count; o++) {
-          sum += noiseAt(t * speed + o * 17.3, start + i * 7919 + o * 104729) * size;
-          size *= mult;
-          speed *= 2;
-        }
-        return v + sum * (isArray(amp) ? amp[i] || 0 : amp);
-      });
+      return each(base, (v, i) => v + waves(t, start + i * 7919, freq, octaves, mult) * (isArray(amp) ? amp[i] || 0 : amp));
     }
     #loop(type, out, range) {
       type = String(plain(type)).toLowerCase();
@@ -190,6 +209,9 @@
       get() {
         return this.value[i];
       },
+      set(v) {
+        this.change(i, v);
+      },
     });
   }
   class TextProp extends Prop {
@@ -206,6 +228,8 @@
   };
   const each = (v, f) => (isArray(v) ? v.map(f) : f(v, 0));
   const part = (v, i) => (isArray(v) ? v[i] : v);
+  // As long as the other one, when that is a list and this is not.
+  const asLong = (v, other) => (isArray(other) && !isArray(v) ? other.map(() => v) : v);
 
   // ---------- counting: + - * / % ** the After Effects way, [1, 2] + [3, 4] ----------
   const FILL = { "*": 1, "/": 1, "**": 1 };
@@ -215,7 +239,7 @@
       a = plain(a);
       b = plain(b);
       const lists = [isArray(a), isArray(b)];
-      if (op === "+" && (typeof a === "string" || typeof b === "string" || !(lists[0] || lists[1]))) return a + b;
+      if (op === "+" && (typeof a === "string" || typeof b === "string" || !(lists[0] || lists[1]))) return weigh(a + b);
       if (lists[0] || lists[1]) {
         const n = max(lists[0] ? a.length : 0, lists[1] ? b.length : 0);
         charge(n);
@@ -254,6 +278,18 @@
     const s = u * u * u * (u * (u * 6 - 15) + 10);
     return value(i) + (value(i + 1) - value(i)) * s;
   }
+  // Waves on waves, each twice as fast and `mult` as high.
+  function waves(t, from, freq, octaves, mult) {
+    const count = floor(min(max(octaves, 1), 10));
+    charge(count * 4);
+    let [sum, high, speed] = [0, 1, freq];
+    for (let o = 0; o < count; o++) {
+      sum += noiseAt(t * speed + o * 17.3, from + o * 104729) * high;
+      high *= mult;
+      speed *= 2;
+    }
+    return sum;
+  }
   function roll() {
     const at = timeless ? 0 : round(frame * 100);
     return chance((hash(name + "~" + seed) + imul(at, 2654435761) + imul(++rolls, 40503)) | 0);
@@ -263,8 +299,7 @@
     to = plain(to);
     if (from === undefined) return next();
     if (to === undefined) [from, to] = [each(from, () => 0), from];
-    const long = isArray(to) && !isArray(from) ? to.map(() => from) : from;
-    return each(long, (v, i) => v + (part(to, i) - v) * next());
+    return each(asLong(from, to), (v, i) => v + (part(to, i) - v) * next());
   }
 
   // ---------- helpers ----------
@@ -278,7 +313,7 @@
       [t, a, b, c, d] = [t, a, b, c, d].map(plain);
       if (c === undefined) [a, b, c, d] = [0, 1, a, b];
       const u = b === a ? (t < a ? 0 : 1) : min(max((t - a) / (b - a), 0), 1);
-      return each(c, (v, i) => v + (part(d, i) - v) * curve(u));
+      return each(asLong(c, d), (v, i) => v + (part(d, i) - v) * curve(u));
     };
   }
   const list = (v) => {
@@ -379,20 +414,19 @@
     }
   }
   class Text extends Transform {}
-  // After Effects name -> code name.
-  const PLACES = { anchorPoint: "anchor", position: "position", scale: "scale", rotation: "rotation", opacity: "opacity" };
   const value_ = (key) => ({
     get() {
       return fixed(this.id, key);
     },
   });
-  for (const [word, key] of Object.entries(PLACES)) {
-    defineProperty(Transform.prototype, word, value_(key));
-    defineProperty(Layer.prototype, word, value_(key));
+  // What After Effects calls a value of a layer -> its code name.
+  for (const [path, key] of h.places) {
+    const [word, group] = path.split(".").reverse();
+    if (group === "text") defineProperty(Text.prototype, word, value_(key));
+    else defineProperty(Layer.prototype, word, value_(key));
+    if (group === "transform") defineProperty(Transform.prototype, word, value_(key));
   }
-  defineProperty(Layer.prototype, "volume", value_("volume"));
-  defineProperty(Text.prototype, "sourceText", value_("text"));
-  for (const what of ["index", "width", "height", "inPoint", "outPoint", "startTime"]) {
+  for (const what of ["index", "width", "height", "inPoint", "outPoint", "startTime", "active"]) {
     defineProperty(Layer.prototype, what, fact(what));
   }
   class Mask extends Holder {}
@@ -425,7 +459,8 @@
       return frame;
     },
     get value() {
-      return ask(own[0], own[1], frame);
+      if (mineAt !== frame) [mine, mineAt] = [ask(own[0], own[1], frame), frame];
+      return mine;
     },
     get thisProperty() {
       return self();
@@ -474,11 +509,15 @@
     sub,
     mul,
     div,
+    cross(a, b) {
+      const [[a0, a1, a2 = 0], [b0, b1, b2 = 0]] = [list(a), list(b)];
+      return [a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0];
+    },
     dot: (a, b) => list(a).reduce((sum, x, i) => sum + x * (list(b)[i] ?? 0), 0),
     degreesToRadians: (v) => (number(v) * PI) / 180,
     radiansToDegrees: (v) => (number(v) * 180) / PI,
-    timeToFrames: (t = seconds(frame)) => round(frames(number(t))),
-    framesToTime: (n) => seconds(number(n)),
+    timeToFrames: (t = seconds(frame), rate = fps) => round(number(t) * number(rate)),
+    framesToTime: (n, rate = fps) => number(n) / number(rate),
     rgbToHsl: toHsl,
     hslToRgb: toRgb,
     hexToRgb: fromHex,
@@ -486,7 +525,7 @@
   // What a value can be asked, said without naming it, is about this value; what a layer can be asked, about this layer.
   const short = (from, get) => {
     for (const key of ownKeys(from)) {
-      if (typeof key === "symbol" || key in words || ["constructor", "toJSON", "name"].includes(key)) continue;
+      if (typeof key === "symbol" || key in words || ["constructor", "toJSON", "name", "change"].includes(key)) continue;
       const method = typeof getOwnPropertyDescriptor(from, key).value === "function";
       const one = method ? { value: (...a) => get()[key](...a) } : { get: () => get()[key] };
       defineProperty(words, key, { ...one, enumerable: true });
@@ -500,25 +539,121 @@
 
   // ---------- nothing of his can last, hang or get out ----------
   Math.random = roll;
-  // Work that goes on inside the engine for as long as a list or a text is long.
-  const wrap = (from, but) => {
+  for (const gone of ["eval", "Function", "WeakRef", "FinalizationRegistry", "Promise", "Proxy", "BigInt", "Iterator"]) {
+    delete globalThis[gone];
+  }
+  delete Array.fromAsync;
+  // take, drop, reduce ... of something that can be gone through: they do not count, and After Effects has none.
+  const walker = getPrototypeOf(getPrototypeOf([].values()));
+  for (const key of ownKeys(walker)) if (key !== Symbol.iterator) delete walker[key];
+
+  // Something that has a length is not always a list: { length: 1e15 }. What the engine gets is.
+  function asList(v) {
+    v = plain(v);
+    if (isArray(v) || typeof v === "string") return weigh(v);
+    const out = [];
+    const n = floor(Number(v?.length)) || 0;
+    for (let i = 0; i < n; i++) {
+      tick();
+      out.push(v[i]);
+    }
+    return out;
+  }
+  // Every function of the engine that goes on for as long as a list or a text is long: weighed before and after.
+  const wrap = (from, self, but) => {
     for (const key of ownKeys(from)) {
       const old = getOwnPropertyDescriptor(from, key);
       if (typeof old.value !== "function" || but.includes(key)) continue;
       const one = {
         [key](...a) {
-          const n = this === null || this === undefined ? 0 : Number(this.length);
-          if (n > 1e6) h.stop();
-          charge(key === "sort" || key === "toSorted" ? n : n / 16);
-          return apply(old.value, this, a);
+          tick();
+          for (const v of a) weigh(v);
+          return weigh(apply(old.value, self(this), a));
         },
       };
       defineProperty(from, key, { ...old, value: one[key] });
     }
   };
+  const replace = (from, all) => {
+    for (const key of ownKeys(all)) defineProperty(from, key, { ...getOwnPropertyDescriptor(from, key), value: all[key] });
+  };
   const FAST = ["constructor", "push", "pop", "valueOf", "toString", "charAt", "charCodeAt", "codePointAt", "at"];
-  wrap(Array.prototype, [...FAST, Symbol.iterator, "values"]);
-  wrap(String.prototype, [...FAST, Symbol.iterator]);
+  const same = (v) => v;
+  const { concat, sort, toSorted, indexOf, lastIndexOf, includes } = Array.prototype;
+  wrap(Array.prototype, asList, [...FAST, Symbol.iterator]);
+  const text = (v) => weigh(String(v));
+  wrap(String.prototype, text, [...FAST, Symbol.iterator]);
+  for (const one of [Object, Reflect, JSON, Number]) wrap(one, same, ["prototype"]);
+
+  // Looking for a long text looks at it again at every place.
+  const seek = (old, size) =>
+    function (what, ...a) {
+      const its = size(this);
+      if (typeof what === "string") charge((its.length * what.length) / 64);
+      return apply(old, its, [what, ...a]);
+    };
+  for (const key of ["indexOf", "lastIndexOf", "includes", "split", "replace", "replaceAll"]) {
+    replace(String.prototype, { [key]: seek(String.prototype[key], text) });
+  }
+  replace(Array.prototype, {
+    indexOf: seek(indexOf, asList),
+    lastIndexOf: seek(lastIndexOf, asList),
+    includes: seek(includes, asList),
+  });
+  function byText(a, b) {
+    [a, b] = [weigh(String(a)), weigh(String(b))];
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  function flat(list, depth, out) {
+    for (const v of list) {
+      tick();
+      if (depth >= 1 && isArray(v)) flat(v, depth - 1, out);
+      else out.push(v);
+    }
+    return out;
+  }
+  const { from: walk } = Array;
+  const { raw } = String;
+  replace(Array.prototype, {
+    concat(...a) {
+      const lists = a.map((v) => (v instanceof ListProp ? v.value : isArray(v) ? weigh(v) : [v]));
+      return apply(concat, asList(this), lists);
+    },
+    sort(by = byText) {
+      charge(weigh(this).length);
+      return apply(sort, this, [by]);
+    },
+    toSorted(by = byText) {
+      return apply(toSorted, asList(this), [by]);
+    },
+    flat(depth = 1) {
+      return flat(asList(this), depth, []);
+    },
+    flatMap(change, self) {
+      return flat(asList(this).map(change, self), 1, []);
+    },
+  });
+  replace(Array, {
+    from(what, change, self) {
+      const steps = what !== null && what !== undefined && what[Symbol.iterator] && !isArray(what);
+      const list = steps ? apply(walk, Array, [what]) : asList(what).slice();
+      return change === undefined ? list : list.map((v, i) => apply(change, self, [v, i]));
+    },
+  });
+  // A list in a list twice, forty times over, is a text without an end: every part of it counts.
+  const { stringify } = JSON;
+  replace(JSON, {
+    stringify(what, only, gap) {
+      const each = function (key, v) {
+        weigh(v);
+        tick();
+        if (isArray(only)) return key === "" || isArray(this) || only.map(String).includes(key) ? v : undefined;
+        return typeof only === "function" ? apply(only, this, [key, v]) : v;
+      };
+      return stringify(what, each, gap);
+    },
+  });
+  replace(String, { raw: (strings, ...a) => weigh(apply(raw, String, [{ raw: asList(strings?.raw) }, ...a])) });
   // A list or a text can do what lists and texts do, unless a value does it its own way.
   for (const [to, from] of [
     [ListProp.prototype, Array.prototype],
@@ -528,15 +663,24 @@
       if (!(key in to)) defineProperty(to, key, getOwnPropertyDescriptor(from, key));
     }
   }
-  const from = Array.from;
-  Array.from = function (what, ...a) {
-    if (Number(what?.length) > 1e6) h.stop();
-    return apply(from, Array, [what, ...a]);
-  };
   // Code made from text would get round the ticks and the names.
   const makers = [function () {}, function* () {}, async function () {}, async function* () {}];
   for (const f of makers) delete getPrototypeOf(f).constructor;
-  for (const gone of ["eval", "Function", "WeakRef", "FinalizationRegistry"]) delete globalThis[gone];
+
+  // On something locked, `o.valueOf = ...` would do nothing for every o that is made of it. Here it gives o its own.
+  const giving = (o) => {
+    for (const key of ownKeys(o)) {
+      const old = getOwnPropertyDescriptor(o, key);
+      if (!("value" in old) || !old.configurable) continue;
+      const set = function (value) {
+        if (this === o) fail("not_allowed", String(key));
+        defineProperty(this, key, { value, writable: true, enumerable: true, configurable: true });
+      };
+      defineProperty(o, key, { get: () => old.value, set, enumerable: false, configurable: true });
+    }
+  };
+  const errors = [Error, TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError];
+  for (const o of [Object, ...errors]) giving(o.prototype);
 
   const seen = new Set();
   const lock = (o) => {
@@ -562,11 +706,18 @@
     return isArray(v) ? v.slice(0, 16).map(plain) : v;
   }
   // ...list
-  const all = (v) => {
-    charge(Number(v?.length) / 16);
-    return v;
+  const all = (v) => weigh(v instanceof Prop ? v.value : v);
+  // Before it is compared or put in a text.
+  const look = (v) => {
+    v = plain(v);
+    return typeof v === "string" ? weigh(v) : v;
   };
-  const given = [words, plain, tick, add, sub, mul, div, rem, power, put, all];
+  // What has a new name can be asked for by the name of the day.
+  const said = (what) => h.said(what);
+  // After `catch`: his code goes on after an error, but not for ever.
+  const caught = () => charge(5000);
+  const given = [words, look, tick, add, sub, mul, div, rem, power, put, all, said, caught];
+  given.forEach(lock);
   const run = (code, info) => {
     start(info);
     try {

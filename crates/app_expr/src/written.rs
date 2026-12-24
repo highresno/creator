@@ -1,35 +1,39 @@
 //! From what he types to what is saved, and back. A name in his code becomes the id of what it names now, a word of the
 //! app (`"Radius"`) becomes its code name, and the editor turns both into the names of the day.
 //!
-//! Only a name that is written out can follow. One that is put together while the code runs (`"Box " + i`) is looked up
-//! by the names of that moment.
+//! A name that is not in the brackets itself (`["Box", "Ball"].map(n => thisComp.layer(n))`) is saved as a text that is
+//! always the name of the day. Only one that is put together while the code runs (`"Box " + i`) can not follow.
 
 use crate::names::{self, Named};
 use crate::parse::parsed;
 use crate::tokens::{Piece, can_be_word, escaped, pieces};
-use app_project::{Address, Eval, Expression, Family, Fault, Project, Thing};
-use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression as Js, VariableDeclarator};
+use app_project::{Address, Eval, Expression, Family, Fault, LayerId, Project, Thing};
+use oxc_ast::ast::{BindingPattern, CallExpression, Expression as Js, VariableDeclarator};
 use oxc_ast_visit::{Visit, walk};
 use oxc_semantic::Scoping;
-use oxc_span::Span;
+use oxc_span::{GetSpan, Span};
 use oxc_syntax::symbol::SymbolId;
 use std::collections::HashMap;
 
 /// What to save for code he typed on the value `at`. Code that can not be read is saved as it is.
 pub fn written(eval: &Eval<'_>, at: &Address, typed: &str) -> Expression {
     let typed = typed.trim();
+    let project = eval.project();
+    let old = project.prop(at).and_then(|p| p.expression.as_ref()).map_or("", |e| &e.source);
+    let (old, own, known) = (pieces(old), eval.layer_of(at.owner), HashMap::new());
     let found = parsed(typed, |program, scoping, code| {
-        let old = eval.project().prop(at).and_then(|p| p.expression.as_ref()).map_or("", |e| &e.source);
-        let mut look = Look { eval, at, scoping, old: pieces(old), known: HashMap::new(), found: Vec::new() };
+        let (found, texts, open) = (Vec::new(), Vec::new(), Vec::new());
+        let mut look = Look { project, own, at, scoping, old, known, found, texts, open };
         look.visit_program(program);
+        look.say();
         look.found.sort_by_key(|(span, _)| span.start);
         let (mut source, mut refs, mut done) = (String::new(), Vec::new(), 0);
         for (span, found) in &look.found {
-            source.push_str(&escaped(code.get(done..span.start as usize).unwrap_or_default()));
+            source.push_str(&escaped(&code.typed(done..span.start as usize)));
             source.push_str(&token(found, &mut refs));
             done = span.end as usize;
         }
-        source.push_str(&escaped(code.get(done..).unwrap_or_default()));
+        source.push_str(&escaped(&code.typed(done..code.text.len())));
         (source, refs)
     });
     let (source, refs) = found.unwrap_or_else(|_| (escaped(typed), Vec::new()));
@@ -39,25 +43,28 @@ pub fn written(eval: &Eval<'_>, at: &Address, typed: &str) -> Expression {
 /// What is saved in the place of a name.
 fn token(found: &Found, refs: &mut Vec<Option<Thing>>) -> String {
     match found {
-        Found::Thing(thing) => {
-            let place = refs.iter().position(|r| *r == Some(*thing)).unwrap_or(refs.len());
-            if place == refs.len() {
-                refs.push(Some(*thing));
-            }
-            format!("@{place}")
-        }
+        Found::Thing(thing) => format!("@{}", place_of(*thing, refs)),
+        Found::SaidThing(thing) => format!("@={}", place_of(*thing, refs)),
+        Found::Said(word) => format!("@={word}"),
         Found::Kind(family, kind) => format!("@{}", names::kind_word(*family, kind)),
         Found::Value(word) => format!("@{word}"),
     }
+}
+
+fn place_of(thing: Thing, refs: &mut Vec<Option<Thing>>) -> usize {
+    refs.iter().position(|r| *r == Some(thing)).unwrap_or_else(|| {
+        refs.push(Some(thing));
+        refs.len() - 1
+    })
 }
 
 /// The code as he sees it, with the names things have now.
 pub fn shown(project: &Project, code: &Expression) -> String {
     let one = |piece: Piece<'_>| match piece {
         Piece::Code(code) => code.to_owned(),
-        Piece::Word(word) => quoted(app_labels::text(word)),
-        Piece::Ref(n) => match code.refs.get(n).copied().flatten() {
-            Some(thing) => quoted(&unique_name(project, thing)),
+        Piece::Word(word) | Piece::SaidWord(word) => quoted(app_labels::text(word)),
+        Piece::Ref(n) | Piece::SaidRef(n) => match code.refs.get(n).copied().flatten() {
+            Some(thing) => quoted(&names::unique_name(project, thing)),
             // It was deleted, and its name with it.
             None => "null".to_owned(),
         },
@@ -78,11 +85,11 @@ pub fn address(eval: &Eval<'_>, at: &Address, to: &Address, component: Option<us
             let (family, _) = project.items(holder)?.get(id)?;
             let own_graph = matches!(at.owner, Thing::Item(own) if project.holder(own) == Some(holder));
             let before = if own_graph { String::new() } else { place(eval, at, holder)? };
-            format!("{before}{}({})", family.code(), quoted(&unique_name(project, to.owner)))
+            format!("{before}{}({})", family.code(), quoted(&names::unique_name(project, to.owner)))
         }
         owner => {
             let before = place(eval, at, owner)?;
-            match (owner, AE_WORDS.iter().find(|(k, _)| *k == key)) {
+            match (owner, names::LAYER_WORDS.iter().find(|(k, _)| *k == key)) {
                 (Thing::Layer(_), Some((_, word))) => {
                     return Some(with_part(format!("{before}{word}"), at, prop, eval, component));
                 }
@@ -94,17 +101,6 @@ pub fn address(eval: &Eval<'_>, at: &Address, to: &Address, component: Option<us
     code.push_str(&format!("({})", quoted(&name)));
     Some(with_part(code, at, prop, eval, component))
 }
-
-/// Code name of a layer's value, and how After Effects writes it.
-const AE_WORDS: &[(&str, &str)] = &[
-    ("anchor", "transform.anchorPoint"),
-    ("position", "transform.position"),
-    ("scale", "transform.scale"),
-    ("rotation", "transform.rotation"),
-    ("opacity", "transform.opacity"),
-    ("volume", "volume"),
-    ("text", "text.sourceText"),
-];
 
 fn with_part(code: String, at: &Address, to: &app_project::Prop, eval: &Eval<'_>, component: Option<usize>) -> String {
     let own = eval.project().prop(at).map_or(1, |p| p.base.numbers().len());
@@ -121,7 +117,7 @@ fn place(eval: &Eval<'_>, at: &Address, holder: Thing) -> Option<String> {
     if matches!((holder, own), (Thing::Layer(a), Some(b)) if a == b) {
         return Some(String::new());
     }
-    let name = quoted(&unique_name(project, holder));
+    let name = quoted(&names::unique_name(project, holder));
     let word = match holder {
         Thing::Layer(_) => "layer",
         Thing::Mask(_) => "mask",
@@ -132,7 +128,7 @@ fn place(eval: &Eval<'_>, at: &Address, holder: Thing) -> Option<String> {
     let here = project.comp_of(own.map_or(at.owner, Thing::Layer));
     let comp = match here.is_some_and(|h| h.id == comp.id) {
         true => "thisComp".to_owned(),
-        false => format!("comp({})", quoted(&unique_name(project, Thing::Comp(comp.id)))),
+        false => format!("comp({})", quoted(&names::unique_name(project, Thing::Comp(comp.id)))),
     };
     Some(format!("{comp}.{word}({name})."))
 }
@@ -155,24 +151,6 @@ fn quoted(name: &str) -> String {
     serde_json::Value::from(name).to_string()
 }
 
-/// Its name; with a number behind it when others beside it have the same one.
-fn unique_name(project: &Project, thing: Thing) -> String {
-    let list = match thing {
-        Thing::Comp(_) => names::comps(project),
-        Thing::Graph(_) => names::graphs(project),
-        Thing::Layer(_) => project.comp_of(thing).map_or(Vec::new(), |c| names::layers(project, c)),
-        Thing::Mask(_) => project.comp_of(thing).map_or(Vec::new(), |c| names::masks(project, c)),
-        Thing::Item(id) => {
-            let home = project.holder(id).and_then(|h| Some((h, project.items(h)?.get(id)?.0)));
-            home.map_or(Vec::new(), |(holder, family)| names::parts(project, holder, family))
-        }
-        Thing::Track(_) | Thing::Media(_) | Thing::Marker(_) | Thing::Group(_) | Thing::Bin(_) | Thing::SmartBin(_) => {
-            Vec::new()
-        }
-    };
-    names::unique(&list, &thing).unwrap_or_else(|| app_labels::thing(project, thing))
-}
-
 /// What a piece of code stands for, as far as it can be told without running it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Place {
@@ -182,7 +160,9 @@ enum Place {
 }
 
 struct Look<'c> {
-    eval: &'c Eval<'c>,
+    project: &'c Project,
+    /// The layer the code is about.
+    own: Option<LayerId>,
     at: &'c Address,
     scoping: &'c Scoping,
     /// What was saved before.
@@ -190,19 +170,19 @@ struct Look<'c> {
     /// `const box = thisComp.layer("Box")`, when it is never changed.
     known: HashMap<SymbolId, Place>,
     found: Vec<(Span, Found)>,
+    /// Every text in the code.
+    texts: Vec<(Span, String)>,
+    /// What is asked for by a name that is only known while the code runs: `layer`, `effect`, `param`.
+    open: Vec<String>,
 }
 
 impl Look<'_> {
-    fn project(&self) -> &Project {
-        self.eval.project()
-    }
-
     /// The layer or comp the code is about when it names none.
     fn own(&self, word: &str) -> Option<Place> {
-        let layer = self.eval.layer_of(self.at.owner).map(Thing::Layer);
+        let layer = self.own.map(Thing::Layer);
         let thing = match word {
             "thisLayer" => layer,
-            "thisComp" => self.project().comp_of(layer.unwrap_or(self.at.owner)).map(|c| Thing::Comp(c.id)),
+            "thisComp" => self.project.comp_of(layer.unwrap_or(self.at.owner)).map(|c| Thing::Comp(c.id)),
             _ => None,
         };
         thing.map(Place::Thing)
@@ -221,7 +201,7 @@ impl Look<'_> {
             Js::CallExpression(call) => match self.named(call)? {
                 Found::Thing(thing) => Some(Place::Thing(thing)),
                 Found::Kind(family, kind) => Some(Place::Kind(family, kind)),
-                Found::Value(_) => None,
+                _ => None,
             },
             _ => None,
         }
@@ -229,8 +209,12 @@ impl Look<'_> {
 
     /// What a call with one name in it asks for.
     fn named(&self, call: &CallExpression<'_>) -> Option<Found> {
-        let [Argument::StringLiteral(name)] = call.arguments.as_slice() else { return None };
-        let name = name.value.as_str()?;
+        let [name] = call.arguments.as_slice() else { return None };
+        self.called(call, &written_out(name.as_expression()?)?)
+    }
+
+    /// What this call asks for when `name` is in the brackets.
+    fn called(&self, call: &CallExpression<'_>, name: &str) -> Option<Found> {
         let (from, word) = match call.callee.without_parentheses() {
             Js::Identifier(id) if self.place(&call.callee).is_none() => {
                 let his = id.reference_id.get().and_then(|r| self.scoping.get_reference(r).symbol_id()).is_some();
@@ -240,6 +224,10 @@ impl Look<'_> {
                 (None, id.name.as_str())
             }
             Js::StaticMemberExpression(it) => (Some(self.place(&it.object)), it.property.name.as_str()),
+            Js::ComputedMemberExpression(it) if matches!(it.expression, Js::StringLiteral(_)) => {
+                let Js::StringLiteral(word) = &it.expression else { return None };
+                (Some(self.place(&it.object)), word.value.as_str()?)
+            }
             // effect("Blur")("Radius")
             callee => return self.value(self.place(callee)?, name),
         };
@@ -251,7 +239,7 @@ impl Look<'_> {
             Some(Place::Thing(thing)) => Some(thing),
             _ => None,
         };
-        let project = self.project();
+        let project = self.project;
         let list = match (word, from) {
             ("comp", None) => names::comps(project),
             ("nodes", None) => names::graphs(project),
@@ -263,7 +251,7 @@ impl Look<'_> {
             _ => {
                 let family = Family::ALL.into_iter().find(|f| f.code() == word)?;
                 let own_graph =
-                    || self.project().holder(if let Thing::Item(id) = self.at.owner { id } else { return None });
+                    || self.project.holder(if let Thing::Item(id) = self.at.owner { id } else { return None });
                 let holder = if word == "node" && from.is_none() { own_graph() } else { holder("thisLayer") };
                 let Some(holder) = holder else {
                     // On a layer that is only known when it runs: the first of this kind there.
@@ -277,7 +265,7 @@ impl Look<'_> {
 
     fn value(&self, of: Place, name: &str) -> Option<Found> {
         let list = match of {
-            Place::Thing(owner) => names::values(self.project(), owner),
+            Place::Thing(owner) => names::values(self.project, owner),
             Place::Kind(family, kind) => names::values_of_kind(family, kind),
         };
         let one = names::find(&list, name)?;
@@ -286,6 +274,63 @@ impl Look<'_> {
         let one = list.iter().filter(|n| n.text == one.text).find(was).unwrap_or(one);
         one.word.clone().filter(|w| can_be_word(w)).map(Found::Value)
     }
+
+    /// A name goes into this call that is not written in its brackets, or it is not known on what.
+    fn leave_open(&mut self, call: &CallExpression<'_>) {
+        let word = match call.callee.without_parentheses() {
+            Js::Identifier(id) => id.name.as_str(),
+            Js::StaticMemberExpression(it) => it.property.name.as_str(),
+            // effect(name)(name)
+            _ => "param",
+        };
+        self.open.push(word.to_owned());
+    }
+
+    /// The texts that are names of what is left open: they stay the names of the day.
+    fn say(&mut self) {
+        if self.open.is_empty() {
+            return;
+        }
+        let texts = std::mem::take(&mut self.texts);
+        for (span, text) in texts {
+            if self.found.iter().all(|(other, _)| other.start != span.start)
+                && let Some(found) = self.open.iter().find_map(|word| self.said(word, &text))
+            {
+                self.found.push((span, found));
+            }
+        }
+    }
+
+    fn said(&self, word: &str, name: &str) -> Option<Found> {
+        let project = self.project;
+        let here = project.comp_of(self.own.map_or(self.at.owner, Thing::Layer));
+        let comps = || here.into_iter().chain(project.comps());
+        let thing = |list: Vec<Named<Thing>>| {
+            let exact = list.iter().any(|n| n.text == name) || name.contains('#');
+            names::find(&list, name).filter(|_| exact).map(|n| Found::SaidThing(n.what))
+        };
+        match word {
+            "comp" => return thing(names::comps(project)),
+            "nodes" => return thing(names::graphs(project)),
+            "layer" => return comps().find_map(|c| thing(names::layers(project, c))),
+            "mask" => return comps().find_map(|c| thing(names::masks(project, c))),
+            _ => {}
+        }
+        if let Some(family) = Family::ALL.into_iter().find(|f| f.code() == word) {
+            let holders = comps().flat_map(|c| {
+                c.layers().map(|l| Thing::Layer(l.id)).chain(c.masks().map(|m| Thing::Mask(m.id))).collect::<Vec<_>>()
+            });
+            let own = |holder| {
+                let list = names::parts(project, holder, family);
+                // One without a name of its own is called what its kind is called.
+                let own = |n: &Named<Thing>| matches!(n.what, Thing::Item(id) if project.item(id).is_some_and(|i| i.name.is_some()));
+                thing(list.into_iter().filter(own).collect())
+            };
+            let kind = || names::kinds(family).into_iter().find(|k| k.text == name)?.word.map(Found::Said);
+            return kind().or_else(|| holders.chain(project.graphs().map(|g| Thing::Graph(g.id))).find_map(own));
+        }
+        names::every_value(project, here.map(AsRef::as_ref)).into_iter().find(|v| v.text == name)?.word.map(Found::Said)
+    }
 }
 
 enum Found {
@@ -293,12 +338,29 @@ enum Found {
     Kind(Family, &'static str),
     /// The word for a value.
     Value(String),
+    /// The name itself, for a text that is used as one somewhere else.
+    SaidThing(Thing),
+    Said(String),
+}
+
+/// The text in the code, when all of it is there.
+fn written_out(it: &Js<'_>) -> Option<String> {
+    match it.without_parentheses() {
+        Js::StringLiteral(text) => text.value.as_str().map(str::to_owned),
+        Js::TemplateLiteral(text) if text.expressions.is_empty() => {
+            text.quasis.first()?.value.cooked.as_ref()?.as_str().map(str::to_owned)
+        }
+        _ => None,
+    }
 }
 
 impl<'a> Visit<'a> for Look<'_> {
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
-        if let (Some(found), Some(Argument::StringLiteral(name))) = (self.named(it), it.arguments.first()) {
-            self.found.push((name.span, found));
+        let found = self.named(it);
+        match (found, it.arguments.first()) {
+            (Some(found), Some(name)) => self.found.push((name.span(), found)),
+            (None, Some(_)) => self.leave_open(it),
+            _ => {}
         }
         walk::walk_call_expression(self, it);
     }
@@ -311,5 +373,14 @@ impl<'a> Visit<'a> for Look<'_> {
             self.known.insert(symbol, place);
         }
         walk::walk_variable_declarator(self, it);
+    }
+
+    fn visit_expression(&mut self, it: &Js<'a>) {
+        if let Some(text) = written_out(it)
+            && !matches!(it, Js::ParenthesizedExpression(_))
+        {
+            self.texts.push((it.span(), text));
+        }
+        walk::walk_expression(self, it);
     }
 }

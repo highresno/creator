@@ -133,13 +133,23 @@ impl<'a> Run<'a> {
                 n.checked_sub(1).and_then(|n| list.get(n)).map(|n| n.what).ok_or_else(|| missing(&n.to_string()))
             }
             Wanted::Name(name) => match name.strip_prefix(REF) {
-                Some(place) => {
-                    let thing = place.parse::<usize>().ok().and_then(|n| self.refs.get(n).copied().flatten());
-                    thing.ok_or_else(|| Fault::code("gone", ""))
-                }
+                Some(place) => self.meant(place),
                 None => names::find(&list, name).map(|n: &Named<Thing>| n.what).ok_or_else(|| missing(&seen(name))),
             },
         }
+    }
+
+    /// The name something has now, for a name in the code that is looked up while it runs.
+    fn said(&self, what: &str) -> Result<String, Fault> {
+        match what.strip_prefix(WORD) {
+            Some(word) => Ok(app_labels::text(word).to_owned()),
+            None => Ok(names::unique_name(self.project(), self.meant(what.trim_start_matches(REF))?)),
+        }
+    }
+
+    fn meant(&self, place: &str) -> Result<Thing, Fault> {
+        let thing = place.parse::<usize>().ok().and_then(|n| self.refs.get(n).copied().flatten());
+        thing.ok_or_else(|| Fault::code("gone", ""))
     }
 
     /// The code name of a value and what sort of thing it is in the code.
@@ -171,10 +181,17 @@ impl<'a> Run<'a> {
         Ok(prop.keys.iter().map(|k| frame(k.frame.0 as f64)).collect())
     }
 
+    /// Is it there now, and not turned off?
+    fn is_active(&self, comp: &Comp, layer: &Layer) -> bool {
+        let here = self.project().fps_of(self.at.owner).unwrap_or(comp.fps).per_second();
+        layer.span.holds(self.frame / here * comp.fps.per_second()) && !comp.is_muted(layer)
+    }
+
     fn fact(&self, id: &str, what: &str) -> Result<Fact, Fault> {
         let (thing, project) = (self.thing(id)?, self.project());
         let comp = project.comp_of(thing).ok_or_else(|| Fault::code("gone", ""))?;
         let fact = match thing {
+            Thing::Layer(id) if what == "active" => comp.layer(id).map(|l| Fact::Yes(self.is_active(comp, l))),
             Thing::Layer(id) => comp.layer(id).and_then(|l| layer_fact(project, comp, l, what)),
             _ => comp_fact(comp, what),
         };
@@ -183,6 +200,7 @@ impl<'a> Run<'a> {
 }
 
 enum Fact {
+    Yes(bool),
     Number(f64),
     Thing(Option<Thing>),
 }
@@ -313,6 +331,9 @@ pub fn functions<'js>(ctx: &Ctx<'js>) -> JsResult<Object<'js>> {
     h.set("param", Function::new(ctx.clone(), param)?)?;
     h.set("fact", Function::new(ctx.clone(), fact)?)?;
     let keys = |ctx: Ctx<'js>, owner: String, key: String| with(&ctx, |run| run.keys(&owner, &key));
+    h.set("places", names::LAYER_WORDS.iter().map(|(key, word)| vec![*word, *key]).collect::<Vec<_>>())?;
+    let said = |ctx: Ctx<'js>, what: String| with(&ctx, |run| run.said(&what));
+    h.set("said", Function::new(ctx.clone(), said)?)?;
     h.set("keys", Function::new(ctx.clone(), keys)?)?;
     let name = |ctx: Ctx<'js>, id: String| with(&ctx, |run| Ok(app_labels::thing(run.project(), run.thing(&id)?)));
     h.set("name", Function::new(ctx.clone(), name)?)?;
@@ -350,7 +371,7 @@ pub fn functions<'js>(ctx: &Ctx<'js>) -> JsResult<Object<'js>> {
 }
 
 /// The faults `language.js` finds by itself.
-const FROM_CODE: &[&str] = &["no_key", "no_keys", "no_loop", "no_parent", "no_this_layer", "no_color"];
+const FROM_CODE: &[&str] = &["not_allowed", "no_key", "no_keys", "no_loop", "no_parent", "no_this_layer", "no_color"];
 
 fn ask<'js>(ctx: Ctx<'js>, owner: String, key: String, frame: f64, left: f64) -> JsResult<Js<'js>> {
     let (left, value) = with(&ctx, |run| run.ask(&owner, &key, frame, left))?;
@@ -368,6 +389,7 @@ fn param<'js>(ctx: Ctx<'js>, owner: String, wanted: Js<'js>) -> JsResult<Js<'js>
 
 fn fact<'js>(ctx: Ctx<'js>, id: String, what: String) -> JsResult<Js<'js>> {
     match with(&ctx, |run| run.fact(&id, &what))? {
+        Fact::Yes(yes) => yes.into_js(&ctx),
         Fact::Number(n) => n.into_js(&ctx),
         Fact::Thing(Some(thing)) => to_text(thing).into_js(&ctx),
         Fact::Thing(None) => Null.into_js(&ctx),

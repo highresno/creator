@@ -59,6 +59,78 @@ fn renaming_anything_changes_what_he_sees_and_not_the_value() {
     assert_eq!((s.saved(&at), s.value(&at, 0)), (saved, Value::Number(10.0)));
 }
 
+/// However he writes a name down, it follows what it names.
+#[test]
+fn a_name_that_is_only_used_while_the_code_runs_follows_too() {
+    let mut s = Scene::new();
+    let (at, turned) = (s.at(s.over, "rotation"), s.at(s.box_, "rotation"));
+    s.edit(|e| e.change_value(&turned, Frame(0), &Value::Number(7.0), false));
+    let (blur, radius) = (quoted("effect.gaussian_blur"), quoted("param.radius"));
+    let cases = [
+        ("thisComp.layer(`Box`).rotation".to_owned(), 7.0),
+        ("const n = \"Box\"; thisComp.layer(n).rotation".to_owned(), 7.0),
+        ("thisComp.layer(time < 1 ? \"Box\" : \"Over\").rotation".to_owned(), 7.0),
+        ("[\"Box\"].map(n => thisComp.layer(n).rotation)[0]".to_owned(), 7.0),
+        ("const L = x => thisComp.layer(x); L(\"Box\").rotation".to_owned(), 7.0),
+        ("thisComp[\"layer\"](\"Box\").rotation".to_owned(), 7.0),
+        ("var b; b = thisComp; b.layer(\"Box\").rotation".to_owned(), 7.0),
+        ("var o = {a: \"Box\"}; comp(\"Main\").layer(o.a).rotation".to_owned(), 7.0),
+        (format!("thisComp.layer(2).effect({blur})({radius})"), 10.0),
+        (format!("const g = l => l.effect({blur})({radius}); g(thisComp.layer(\"Box\"))"), 10.0),
+        (format!("const p = {radius}; thisComp.layer(\"Box\").effect({blur})(p)"), 10.0),
+    ];
+    let (box_, blur, comp) = (s.box_, s.blur, s.comp);
+    for (typed, wanted) in cases {
+        s.write(&at, &typed);
+        assert_eq!((s.fault(&at, 0), s.value(&at, 0)), (None, Value::Number(wanted)), "{typed}");
+        assert_eq!(s.seen(&at).replace('`', "\""), typed.replace('`', "\""));
+        s.edit(|e| {
+            e.rename(Thing::Layer(box_), "Card")?;
+            e.rename(Thing::Comp(comp), "Scene")?;
+            e.rename(Thing::Item(blur), "Soft")
+        });
+        assert_eq!((s.fault(&at, 0), s.value(&at, 0)), (None, Value::Number(wanted)), "{typed} -> {}", s.seen(&at));
+        // Opened and saved again it still does.
+        let seen = s.seen(&at);
+        s.write(&at, &seen);
+        assert_eq!((s.fault(&at, 0), s.value(&at, 0)), (None, Value::Number(wanted)), "{typed} -> {seen}");
+        s.store.undo();
+        s.store.undo();
+    }
+}
+
+#[test]
+fn nothing_but_the_names_is_changed_when_he_saves() {
+    let mut s = Scene::new();
+    let at = s.at(s.box_, "rotation");
+    for typed in ["var x = 1\n[x, 2][0]", "var t = \"Box\"\n(t)\n1", "\"Box\".length"] {
+        s.write(&at, typed);
+        assert_eq!((s.saved(&at).as_str(), s.seen(&at).as_str()), (typed, typed));
+    }
+}
+
+/// The third one is really called what the second is written as.
+#[test]
+fn a_name_that_looks_like_a_number_of_another_is_not_mixed_up() {
+    let mut s = Scene::new();
+    let (comp, track, box_, over) = (s.comp, s.tracks[0], s.box_, s.over);
+    let by = Frame(300);
+    let third = s.edit(|e| e.copy_layers(comp, &[CopyTo { layer: box_, track, by }]))[0];
+    s.edit(|e| {
+        e.rename(Thing::Layer(over), "Box")?;
+        e.rename(Thing::Layer(third), "Box#2")
+    });
+    let at = s.at(box_, "opacity");
+    for (layer, turn) in [(over, 33.0), (third, 77.0)] {
+        let to = s.at(layer, "rotation");
+        s.edit(|e| e.change_value(&to, Frame(0), &Value::Number(turn), false));
+        let code = app_expr::address(&s.eval(), &at, &to, None).unwrap();
+        assert_eq!(s.run("opacity", &code, 0), [turn], "{code}");
+        let seen = s.seen(&at);
+        assert_eq!(s.run("opacity", &seen, 0), [turn], "{seen}");
+    }
+}
+
 #[test]
 fn two_with_the_same_name_are_told_apart() {
     let mut s = Scene::new();

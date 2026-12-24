@@ -15,17 +15,32 @@ const MAX_LENGTH: usize = 20_000;
 const MAX_BRACKETS: usize = 200;
 const STACK: usize = 256 * 1024 * 1024;
 
-/// Reads the code and hands it on. The text given to `then` can have a few more `;` than `code`, on the same lines.
-pub fn parsed<T>(code: &str, then: impl FnOnce(&Program<'_>, &Scoping, &str) -> T) -> Result<T, Fault> {
+/// The code as it was read.
+pub struct Read<'a> {
+    pub text: &'a str,
+    /// Where a `;` was put in that he did not write.
+    added: &'a [usize],
+}
+
+impl Read<'_> {
+    /// This part of it, as he typed it.
+    pub fn typed(&self, part: std::ops::Range<usize>) -> String {
+        let one = |(at, c): (usize, char)| (!self.added.contains(&(part.start + at))).then_some(c);
+        self.text.get(part.clone()).unwrap_or_default().char_indices().filter_map(one).collect()
+    }
+}
+
+/// Reads the code and hands it on, on a thread of its own: every bracket is a call deeper for a parser. All that room is
+/// only set aside, also on Windows, where `stacker` would take it.
+pub fn parsed<T: Send>(
+    code: &str,
+    then: impl FnOnce(&Program<'_>, &Scoping, &Read<'_>) -> T + Send,
+) -> Result<T, Fault> {
     if code.len() > MAX_LENGTH {
         return Err(Fault::code("too_long", ""));
     }
-    // Asked first, because on Windows `stacker` measures a thread the first time it is asked. Inside `grow` it would
-    // measure the new stack, and take that for the thread's own from then on.
-    let _ = stacker::remaining_stack();
-    // Every bracket is a call deeper for a parser. The room is only set aside, not used.
-    stacker::grow(STACK, || {
-        let code = with_line_ends(code);
+    let read = || {
+        let (code, added) = with_line_ends(code);
         let memory = Allocator::default();
         let program = parse(&memory, &code)?;
         let found = SemanticBuilder::new().with_check_syntax_error(true).build(&program);
@@ -33,7 +48,12 @@ pub fn parsed<T>(code: &str, then: impl FnOnce(&Program<'_>, &Scoping, &str) -> 
             let at = error.labels.first().map(|l| l.offset());
             return Err(syntax(&code, &error.message, at));
         }
-        Ok(then(&program, found.semantic.scoping(), &code))
+        Ok(then(&program, found.semantic.scoping(), &Read { text: &code, added: &added }))
+    };
+    std::thread::scope(|scope| {
+        let reader = std::thread::Builder::new().stack_size(STACK).spawn_scoped(scope, read);
+        let done = reader.map_err(|e| Fault::code("engine", &e.to_string()))?;
+        done.join().unwrap_or_else(|_| Err(Fault::code("too_long", "")))
     })
 }
 
@@ -58,24 +78,25 @@ pub fn line_of(before: &str) -> u32 {
 
 /// JavaScript reads `x = 5` and `[x, 0]` on the next line as one thing: 5[x, 0]. Nobody means that, so a line that
 /// begins with a bracket begins something new, where that can be read at all.
-fn with_line_ends(code: &str) -> Cow<'_, str> {
+fn with_line_ends(code: &str) -> (Cow<'_, str>, Vec<usize>) {
     let mut out = Cow::Borrowed(code);
-    let mut from = 0;
+    let (mut from, mut added) = (0, Vec::new());
     for _ in 0..MAX_BRACKETS {
         let memory = Allocator::default();
-        let Ok(program) = parse(&memory, &out) else { return out };
+        let Ok(program) = parse(&memory, &out) else { break };
         let mut look = Brackets { code: &out, from, found: None };
         look.visit_program(&program);
-        let Some(at) = look.found else { return out };
+        let Some(at) = look.found else { break };
         let (before, after) = out.split_at(at);
         let better = format!("{before};{after}");
         from = at + 1;
         if parse(&Allocator::default(), &better).is_ok() {
             out = Cow::Owned(better);
+            added.push(at);
             from += 1;
         }
     }
-    out
+    (out, added)
 }
 
 /// The first place from `from` on where a value goes on with a bracket on a new line.

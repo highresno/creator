@@ -75,6 +75,9 @@ fn it_is_real_javascript() {
         ("parseInt('a12b'.replace(/\\D/g, ''))", 12.0),
         ("`${rotation}5` * 1", 5.0),
         ("[3, 1, 2].sort()[0]", 1.0),
+        ("JSON.stringify({a: 1, b: [2, 3]}).length", 17.0),
+        ("JSON.stringify({a: 1, b: [2, 3]}, ['b']).length", 11.0),
+        ("JSON.parse('[1, 2]')[1]", 2.0),
         ("Math.max(...[1, 5, 3])", 5.0),
         ("function* g() { yield 1; yield 2 } [...g()].length", 2.0),
         ("new Map([['a', 4]]).get('a')", 4.0),
@@ -232,4 +235,73 @@ fn shapes_can_be_read() {
     let (shape, width) = (quoted("shape.outline"), quoted("param.stroke_width"));
     let code = format!("thisComp.layer('Art').shape({shape})({width})");
     assert_eq!(s.run("rotation", &code, 0), [10.0]);
+}
+
+/// A value he keeps in a variable can be changed there, as a list. The value itself is not.
+#[test]
+fn a_part_can_be_changed_in_a_copy() {
+    let mut s = Scene::new();
+    let cases = [
+        ("var p = position; p[0] = 5; p", [5.0, 540.0]),
+        ("var p = position; p[0] += 5; p", [965.0, 540.0]),
+        ("value[1] = 3; value", [960.0, 3.0]),
+        ("var p = position; p[0] = 5; position", [960.0, 540.0]),
+    ];
+    for (code, wanted) in cases {
+        assert_eq!(s.run("position", code, 0), wanted, "{code}");
+    }
+    assert_eq!(s.wrong("thisLayer.width = 5; 1"), "code");
+}
+
+#[test]
+fn objects_of_his_own_work_as_in_any_javascript() {
+    let mut s = Scene::new();
+    let cases = [
+        ("var o = {}; o.valueOf = () => 7; o * 1", 7.0),
+        ("function V(x) { this.x = x } V.prototype.valueOf = function () { return this.x }; new V(3) * 2", 6.0),
+        ("var o = {}; o.toString = () => 'abc'; String(o).length", 3.0),
+        ("const e = new Error('a'); e.name = 'B'; e.name === 'B' ? 1 : 0", 1.0),
+        ("(function () { return Array.prototype.slice.call(arguments, 1).length })(1, 2, 3)", 2.0),
+        ("[3, 20, 100].sort()[0]", 100.0),
+        ("[[1, [2]], 3].flat().length", 3.0),
+        ("[1, 2].flatMap(x => [x, x]).length", 4.0),
+        ("Array.from(new Set([1, 1, 2]), x => x * 2)[1]", 4.0),
+        ("[1].concat([2, 3], 4).length", 4.0),
+        ("Math.max(...[1, 9, 3])", 9.0),
+    ];
+    for (code, wanted) in cases {
+        assert_eq!(s.run("rotation", code, 0), [wanted], "{code}");
+    }
+}
+
+#[test]
+fn more_after_effects_words() {
+    let mut s = Scene::new();
+    let cases = [
+        ("framesToTime(50, 50)", 1.0),
+        ("timeToFrames(2, 10)", 20.0),
+        ("cross([1, 0, 0], [0, 1, 0])[2]", 1.0),
+        ("linear(0.5, 0, [10, 20])[1]", 10.0),
+        ("thisComp.layer(\"Over\").active ? 1 : 0", 1.0),
+        ("posterizeTime(2); time = time + 0; time", 1.0),
+    ];
+    for (code, wanted) in cases {
+        assert_eq!(s.run("rotation", code, 30), [wanted], "{code}");
+    }
+    let at = s.at(s.over, "rotation");
+    for (frame, value) in [(0, 0.0), (50, 100.0), (100, 0.0)] {
+        s.key(&at, frame, Value::Number(value));
+    }
+    let over = "thisComp.layer(\"Over\").rotation";
+    assert_eq!(s.run("rotation", &format!("{over}.key(2)[0]"), 0), [100.0]);
+    assert!(near(&s.run("rotation", &format!("{over}.smooth(0.4, 5)"), 25), &[50.0]));
+    let still = s.run("rotation", &format!("{over}.temporalWiggle(1, 0)"), 25);
+    assert_eq!(still, [50.0]);
+    assert_ne!(s.run("rotation", &format!("{over}.temporalWiggle(3, 0.5)"), 27), [54.0]);
+    let high = s.tracks[1];
+    s.edit(|e| {
+        e.track(high)?.muted = true;
+        Ok(())
+    });
+    assert_eq!(s.run("rotation", "thisComp.layer(\"Over\").active ? 1 : 0", 30), [0.0]);
 }

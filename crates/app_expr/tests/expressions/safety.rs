@@ -37,6 +37,22 @@ fn code_that_never_ends_is_stopped() {
         "const o = {toString() { return '' + this }}; '' + o",
         "JSON.stringify({toJSON() { return this.toJSON() }})",
         "class A { static x = new A() }; new A(new A())",
+        "let a = []; for (let i = 0; i < 40; i++) a = [a, a]; a.flat(Infinity).length",
+        "let a = []; for (let i = 0; i < 40; i++) a = [a, a]; String(a).length",
+        "let a = []; for (let i = 0; i < 40; i++) a = [a, a]; JSON.stringify(a).length",
+        "Array(4e9).values().next()",
+        "new Set(Array(4e9)).size",
+        "new Set(Array(4e9)[Symbol.iterator]()).size",
+        "new Map(Array(4e9)).size",
+        "let k = 0; const o = {get length(){ return k++ ? 1e15 : 1 }}; while(true) Array.prototype.indexOf.call(o, 1)",
+        "[].concat({length: 1e15, [Symbol.isConcatSpreadable]: true}); while(true);",
+        "String.raw({raw: {length: 1e15}})",
+        "const a = 'a'.repeat(9e4); const l = Array(1e5).fill(a + 'b'); l[5] = a + 'c'; while(true) l.sort()",
+        "while(true) 'a'.repeat(9e4).indexOf('a'.repeat(4e4) + 'b')",
+        "const l = Array(300000).fill(1); while(true) JSON.stringify(l)",
+        "const a = 'x'.repeat(9e4), b = 'x'.repeat(9e4); while(true) a === b",
+        "const a = 'x'.repeat(9e4); while(true) `${a}`",
+        "while(true) try { JSON.stringify(Array(900000).fill('abcdefghijklmnopqrstuvw')) } catch {}",
     ];
     for code in cases {
         let began = Instant::now();
@@ -145,9 +161,23 @@ fn a_long_chain_works_on_a_small_stack() {
 #[test]
 fn there_is_no_way_out() {
     let mut s = Scene::new();
-    for word in
-        ["Date", "eval", "Function", "require", "process", "fetch", "WeakRef", "performance", "h", "globalThis.eval"]
-    {
+    for word in [
+        "Date",
+        "Promise",
+        "Proxy",
+        "BigInt",
+        "Iterator",
+        "eval",
+        "Function",
+        "require",
+        "process",
+        "fetch",
+        "WeakRef",
+        "performance",
+        "h",
+        "[].values().map",
+        "globalThis.eval",
+    ] {
         assert_eq!(s.run("rotation", &format!("typeof {word} === 'undefined' ? 1 : 0"), 0), [1.0], "{word}");
     }
     for code in ["async () => 1", "import('x')", "10n ** 10n", "with (Math) { PI }"] {
@@ -177,12 +207,19 @@ fn a_run_can_not_leave_anything_behind() {
         "const p = Object.getPrototypeOf([][Symbol.iterator]()); p.count = (p.count || 0) + 1; p.count || 1",
         "const p = Object.getPrototypeOf(thisLayer); p.count = (p.count || 0) + 1; p.count || 1",
         "seedRandom(5); 1",
+        "$$t.n = ($$t.n || 0) + 1; $$t.n",
+        "$$put.n = ($$put.n || 0) + 1; $$put.n",
+        "position.constructor.n = 1; 1",
+        "Object.prototype.toString = () => 'x'; 1",
     ];
     for code in marks {
-        for _ in 0..3 {
-            let at = s.at(s.box_, "rotation");
-            s.write(&at, code);
-            assert_eq!(s.value(&at, 0), Value::Number(1.0), "{code}: {:?}", s.fault(&at, 0));
+        let at = s.at(s.box_, "rotation");
+        s.write(&at, code);
+        // It works, or it is told that this can not be changed; never one the first time and the other the next.
+        let first = (s.value(&at, 0), s.fault(&at, 0));
+        assert!(first.0 == Value::Number(1.0) || first.1.is_some(), "{code}: {first:?}");
+        for _ in 0..2 {
+            assert_eq!((s.value(&at, 0), s.fault(&at, 0)), first, "{code}");
         }
     }
 }
@@ -257,6 +294,40 @@ fn threads_do_not_wait_and_agree() {
         threads.into_iter().map(|t| t.join().unwrap()).collect()
     });
     assert!(all.iter().all(|a| *a == all[0]));
+}
+
+/// One expression can not take the room or the time of the others, now or on a later frame.
+#[test]
+fn a_greedy_one_does_not_harm_the_others() {
+    let mut s = Scene::new();
+    let (greedy, other) = (s.at(s.box_, "rotation"), s.at(s.over, "rotation"));
+    let lists = "let n = 0; for (let i = 0; i < 300; i++) { const l = Array(5000).fill(i); l.push(l); n = i } n";
+    s.write(&other, lists);
+    for code in [
+        "const k = []; for (let i = 0; i < 18; i++) { const l = Array(30000).fill(i); l.push(l); k.push(l) } k.length",
+        "const k = []; for (let i = 0; i < 60; i++) { const l = Array(30000).fill(i); l.push(l); k.push(l) } k.length",
+        "for (let i = 0; i < 2000; i++) { const o = {}; o.o = o } 5",
+    ] {
+        s.write(&greedy, code);
+        let first = s.value(&greedy, 0);
+        for frame in 0..10 {
+            assert_eq!(s.value(&greedy, frame), first, "{code}: {frame}");
+            assert_eq!(
+                (s.fault(&other, frame), s.value(&other, frame)),
+                (None, Value::Number(299.0)),
+                "{code}: {frame}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_great_many_long_ones_all_work() {
+    let mut s = Scene::new();
+    for i in 0..300 {
+        let code = format!("/*{}*/ var a = [{}]; {i}", "x".repeat(4000), "1,".repeat(3000));
+        assert_eq!(s.run("rotation", &code, 0), [f64::from(i)]);
+    }
 }
 
 #[test]

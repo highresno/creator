@@ -7,10 +7,10 @@ use crate::tokens::{Piece, pieces};
 use app_project::Fault;
 use oxc_ast::ast::{
     ArrowFunctionBody, ArrowFunctionExpression, AssignmentExpression, AssignmentTarget, AwaitExpression, BigIntLiteral,
-    BinaryExpression, ConditionalExpression, Directive, DoWhileStatement, Expression, ExpressionStatement,
-    ForInStatement, ForOfStatement, ForStatement, Function, FunctionBody, IdentifierReference, IfStatement,
-    ImportExpression, LogicalExpression, ObjectProperty, SpreadElement, Statement, SwitchStatement, UnaryExpression,
-    WhileStatement, WithStatement,
+    BinaryExpression, CallExpression, CatchClause, ConditionalExpression, Directive, DoWhileStatement, Expression,
+    ExpressionStatement, ForInStatement, ForOfStatement, ForStatement, Function, FunctionBody, IdentifierReference,
+    IfStatement, ImportExpression, LogicalExpression, ObjectProperty, SpreadElement, Statement, SwitchStatement,
+    TaggedTemplateExpression, TemplateLiteral, UnaryExpression, WhileStatement, WithStatement,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_semantic::Scoping;
@@ -20,7 +20,7 @@ use oxc_syntax::scope::ScopeFlags;
 use std::collections::{BTreeSet, HashSet};
 
 /// What the engine gives the code, in the order `language.js` gives them.
-const GIVEN: &str = "$$,$$v,$$t,$$add,$$sub,$$mul,$$div,$$rem,$$pow,$$put,$$all";
+const GIVEN: &str = "$$,$$v,$$t,$$add,$$sub,$$mul,$$div,$$rem,$$pow,$$put,$$all,$$n,$$c";
 
 /// `words` = what the language has. The result is a function of `GIVEN`.
 pub fn translate(source: &str, words: &HashSet<String>) -> Result<String, Fault> {
@@ -30,6 +30,8 @@ pub fn translate(source: &str, words: &HashSet<String>) -> Result<String, Fault>
             Piece::Code(c) => code.push_str(c),
             Piece::Ref(n) => code.push_str(&format!("'\\u0002{n}'")),
             Piece::Word(w) => code.push_str(&format!("'\\u0001{w}'")),
+            Piece::SaidRef(n) => code.push_str(&format!("$$n('\\u0002{n}')")),
+            Piece::SaidWord(w) => code.push_str(&format!("$$n('\\u0001{w}')")),
         }
     }
     parsed(&code, |program, scoping, code| {
@@ -39,7 +41,8 @@ pub fn translate(source: &str, words: &HashSet<String>) -> Result<String, Fault>
                 own.insert(name.to_string());
             }
         }
-        let mut rewrite = Rewrite { code, scoping, words, own: &own, depth: 0, edits: Vec::new(), refused: None };
+        let mut rewrite =
+            Rewrite { code: code.text, scoping, words, own: &own, depth: 0, edits: Vec::new(), refused: None };
         rewrite.visit_program(program);
         let refused = rewrite.refused.take();
         let body = rewrite.finish();
@@ -161,6 +164,14 @@ impl Rewrite<'_> {
         }
     }
 
+    /// What is put in a text.
+    fn texts(&mut self, it: &TemplateLiteral<'_>) {
+        for one in &it.expressions {
+            self.plain(one);
+            self.visit_expression(one);
+        }
+    }
+
     fn answer(&mut self, span: Span) {
         if self.depth == 0 {
             self.wrap(span, "$$r=(", ")");
@@ -265,6 +276,37 @@ impl<'a> Visit<'a> for Rewrite<'_> {
         if self.is_word(it) {
             self.open(it.span.start, "$$.");
         }
+    }
+
+    /// `posterizeTime(5)` also changes the words he gives a value himself: they were filled in before it.
+    fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
+        if let Expression::Identifier(id) = &it.callee
+            && id.name == "posterizeTime"
+            && self.is_word(id)
+        {
+            let own = self.own.iter().filter(|n| self.words.contains(*n));
+            let again: String = own.map(|name| format!(",{name}=$$.{name}")).collect();
+            if !again.is_empty() {
+                self.wrap(it.span, "(", &format!("{again})"));
+            }
+        }
+        walk::walk_call_expression(self, it);
+    }
+
+    fn visit_template_literal(&mut self, it: &TemplateLiteral<'a>) {
+        if !it.expressions.is_empty() {
+            self.wrap(it.span, "$$v(", ")");
+        }
+        self.texts(it);
+    }
+    fn visit_tagged_template_expression(&mut self, it: &TaggedTemplateExpression<'a>) {
+        self.visit_expression(&it.tag);
+        self.texts(&it.quasi);
+    }
+
+    fn visit_catch_clause(&mut self, it: &CatchClause<'a>) {
+        self.open(it.body.span.start + 1, "$$c();");
+        walk::walk_catch_clause(self, it);
     }
 
     fn visit_spread_element(&mut self, it: &SpreadElement<'a>) {

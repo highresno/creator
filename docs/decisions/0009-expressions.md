@@ -10,21 +10,28 @@ network, no clock, no `eval`.
 in After Effects, and every step in a loop is counted. `written.rs` finds the names in it.
 
 **Names are saved as what they point at.** `thisComp.layer("Box")` is saved as `thisComp.layer(@0)`, with the layer's id in
-`refs`. A word of the app is saved by its code name: `param("Radius")` is `param(@param.radius)`. A real `@` is `@@`. So no
-new name, on a layer or in the app, breaks an expression. *Limit:* a name put together while the code runs (`"Box " + i`)
-is looked up by the names of that moment, and can not follow.
+`refs`. A word of the app is saved by its code name: `param("Radius")` is `param(@param.radius)`. A real `@` is `@@`. A
+name that is used only while the code runs, as in `["Box", "Ball"].map(n => thisComp.layer(n))`, is saved as `@=0`: a text
+that is always the name of the day. So no new name, on a layer or in the app, breaks an expression. *Limits:* a name put
+together while the code runs (`"Box " + i`) is looked up by the names of that moment. And a text that happens to be the
+name of a layer changes with it, but only in code that looks layers up by a name that is not in the brackets.
 
-**The same frame always gives the same answer.** Nothing survives from one run to the next: everything the code can reach
-is frozen. `random` and `wiggle` count from the value's id and the frame. A clock would stop code sooner on a slow PC, so
-work is counted in steps: 1,000,000 for a value and all it asks for. Five seconds is the last net, for a hang nobody
-thought of.
+**The same frame always gives the same answer.** Nothing his code can reach can be changed for the next run: it is all
+locked, and an engine that was stopped half-way is thrown away. `random` and `wiggle` count from the value's id and the
+frame. A clock would stop code sooner on a slow PC, so work is counted in steps: 1,000,000 for a value and all it asks for.
+
+**No hang.** Nothing inside the engine can be stopped half-way. So every function of it that goes through a list or a text
+is weighed before and after, no text is longer than 100,000 and no list longer than 1,000,000, and what can not be weighed
+is taken out (`Promise`, `Proxy`, `BigInt`, `Iterator` and its helpers). A new function in a newer engine must be looked at
+the same way. Five seconds is the last net, for what nobody thought of.
 
 **A circle is a fault for everything in it and everything that asks for it**, whichever value was asked for first. Code can
 not catch it. 128 expressions can stand on each other; more is too much. A value with a fault shows its plain value.
 
 **Long chains.** Each expression in a chain needs an engine (0.4 MB, 7 ms the first time), kept for the next frame. The
-stack grows when needed: Windows gives a program 1 MB. `stacker` has to be asked for the size of a thread's stack before
-it makes a new one, or it takes the new one for the thread's own; see `parse.rs`.
+stack grows when needed: Windows gives a program 1 MB. The parser runs on a thread of its own with a large stack. On
+Windows `stacker::grow` must never be the first use of `stacker` on a thread: it then takes the new stack for the thread's
+own, and the program overflows later. `maybe_grow` measures first and is safe.
 
-**Not here yet.** `toComp`, `fromComp` and `sourceRectAtTime`. Expressions on nodes have no test, because there were no
-kinds of nodes yet when this was made.
+**Not here yet.** `toComp`, `fromComp`, `sourceRectAtTime`, `lookAt`, `content`, `marker` and `timeToCurrentFormat`.
+Expressions on nodes have no test, because there were no kinds of nodes yet when this was made.

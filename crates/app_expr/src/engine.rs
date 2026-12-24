@@ -22,8 +22,16 @@ const MORE_ROOM: usize = 4 * 1024 * 1024;
 const KEPT: usize = 130;
 /// Expressions an engine keeps ready.
 const READY: usize = 500;
+/// And how long they may be together. They live in the same memory.
+const READY_LENGTH: usize = 200_000;
+/// When the engine clears up while it runs.
+const CLEAR_AT: usize = 2 * 1024 * 1024;
+/// Steps after which a run may have left much behind: it is cleared up at once.
+const HEAVY: u64 = 5_000;
 
 const FILE: &str = "expression";
+/// What the engine says when `MEMORY` is full.
+const NO_MEMORY: &str = "out of memory";
 
 /// The runner to give to `Eval::with_expressions`. Remembers nothing that can change an answer.
 #[derive(Debug, Clone, Copy, Default)]
@@ -60,6 +68,10 @@ fn with_engine<T>(work: impl FnOnce(&mut Engine) -> Result<T, Fault>) -> Result<
         None => Engine::new()?,
     };
     let done = work(&mut engine);
+    // Stopped half-way: nobody knows what it left. The next one gets a new engine, so it gives what it always gives.
+    if matches!(&done, Err(Fault::TooMuch)) {
+        return done;
+    }
     ENGINES.with(|all| {
         let mut all = all.borrow_mut();
         if all.len() < KEPT {
@@ -75,6 +87,8 @@ type Code = Persistent<Function<'static>>;
 struct Engine {
     run: Code,
     ready: HashMap<Rc<str>, Result<Code, Fault>>,
+    /// How long the code in `ready` is.
+    length: usize,
     words: HashSet<String>,
     context: Context,
     runtime: Runtime,
@@ -108,11 +122,14 @@ impl Engine {
             made().catch(&ctx).map_err(|e| Fault::code("engine", &e.to_string()))
         })?;
         runtime.set_interrupt_handler(Some(Box::new(host::should_stop)));
-        Ok(Self { run, ready: HashMap::new(), words, context, runtime })
+        Ok(Self { run, ready: HashMap::new(), length: 0, words, context, runtime })
     }
 
     fn run(&mut self, run: &Run<'_>, source: &str, value: &Value) -> Result<Value, Fault> {
         let code = self.code(source)?;
+        let before = run.eval.work_left();
+        // The engine moves this itself. Set back, a run does not notice what ran before it.
+        self.runtime.set_gc_threshold(CLEAR_AT);
         let made = run.during(|| {
             self.context.with(|ctx| {
                 let go = || {
@@ -125,6 +142,9 @@ impl Engine {
                 }
             })
         });
+        if before.saturating_sub(run.eval.work_left()) > HEAVY {
+            self.runtime.run_gc();
+        }
         // He may have caught it. It is still the end.
         run.ended().map_or(made, Err)
     }
@@ -137,14 +157,16 @@ impl Engine {
         let code = translate(source, &self.words).and_then(|code| {
             self.context.with(|ctx| {
                 let mut options = EvalOptions::default();
-                options.strict = false;
+                options.strict = true;
                 options.filename = Some(FILE.to_owned());
                 let code = ctx.eval_with_options::<Function<'_>, _>(code, options).catch(&ctx);
                 code.map(|f| Persistent::save(&ctx, f)).map_err(|e| Fault::code("syntax", &message(&e)))
             })
         });
-        if self.ready.len() >= READY {
+        self.length += source.len();
+        if self.ready.len() >= READY || self.length > READY_LENGTH {
             self.ready.clear();
+            self.length = source.len();
             self.runtime.run_gc();
         }
         self.ready.insert(source.into(), code.clone());
@@ -168,6 +190,7 @@ fn why(run: &Run<'_>, error: &CaughtError<'_>) -> Fault {
     match run.fault_of(&message) {
         Some(Fault::Code { what, detail, line: None }) => Fault::Code { what, detail, line },
         Some(fault) => fault,
+        None if message == NO_MEMORY => Fault::TooMuch,
         None => Fault::Code { what: "code", detail: message.into(), line },
     }
 }
