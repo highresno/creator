@@ -10,6 +10,12 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `i_overlay` | Adding, cutting and growing areas | MIT or Apache-2.0 |
 | `ffmpeg-next` | The safe way to FFmpeg | WTFPL |
 | FFmpeg 9.1, commit `74e4393595cf2b5857f0da925c4e0dd74ea306e5` | Reading and writing video and sound | LGPL 2.1 or later |
+| `skrifa` | Reading fonts: outlines, axes, names | MIT or Apache-2.0 |
+| `harfrust` | Shaping text: kerning, joined letters, accents | MIT |
+| `fontdb` | Finding the fonts on the computer | MIT |
+| `unicode-segmentation` | What is one character, one word | MIT or Apache-2.0 |
+| `unicode-linebreak` | Where a line may end | Apache-2.0 |
+| Google Sans Flex | The built-in font. Its licence is in `crates/app_text/assets/` | SIL Open Font License 1.1 |
 
 FFmpeg is built from its source by `cargo xtask libs` without the GPL and "nonfree" parts, and is linked into the app. It
 is not changed. If the app is ever given to others, they must get this list, the LGPL text and a way to link another

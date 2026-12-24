@@ -24,6 +24,11 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `dab` | One round touch of the brush | `crates/app_paint/src/walk.rs` |
 | `animator` | Moves the letters of a text layer | `crates/app_project/src/schema/text.rs` |
 | `axis` | Something a font can change by a number: weight, width | `crates/app_project/src/content/font.rs` |
+| `face`, `setting` | One style of a font from one file; where its axes stand | `crates/app_text/src/face.rs` |
+| `letter` | What is seen as one character: with its accents, or several joined | `crates/app_text/src/layout.rs` |
+| `run` | Letters after each other with the same style | `crates/app_project/src/content.rs` |
+| `unit` | What an animator moves as one piece: letter, word, line, all | `crates/app_text/src/units.rs` |
+| `change` | One thing an animator does: position, opacity, an axis | `crates/app_text/src/change.rs` |
 | `drawing`, `brush_stroke` | What is painted, and one movement of the brush | `crates/app_project/src/content/drawing.rs` |
 | `shown`, `rows` | When a value has a row, and the rows a thing has now | `crates/app_project/src/schema/shown.rs` |
 | `mask` | A shape in the comp that others point at. Shared | `crates/app_project/src/project.rs` |

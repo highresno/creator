@@ -1,0 +1,111 @@
+//! What a text layer looks like at a moment.
+
+use crate::animate::{Look, animate, moves_letters, still_looks};
+use crate::fonts::Fonts;
+use crate::layout::{Layout, layout};
+use crate::style::text_values;
+use app_geom::draw::{Cap, Drawn, Ink, Join, Mark, Pen, Side};
+use app_project::{Eval, LayerId, Moment};
+use kurbo::{Affine, Rect, Shape};
+
+/// A corner longer than this many half widths is cut off, so an M does not grow spikes.
+const MITER_LIMIT: f64 = 6.0;
+
+#[derive(Debug, Clone)]
+pub struct TextPicture {
+    /// Where the letters stand, with room made by tracking and axes. For the caret and for what the pointer hits.
+    pub layout: Layout,
+    /// Bottom first.
+    pub drawn: Vec<Drawn>,
+}
+
+/// `None` when it is no text layer. `is_still` = as he typed it, without animators: while he types.
+pub fn text_picture(
+    eval: &Eval<'_>,
+    fonts: &Fonts,
+    layer: LayerId,
+    moment: Moment,
+    is_still: bool,
+) -> Option<TextPicture> {
+    let values = text_values(eval, fonts, layer, moment)?;
+    let mut layout = layout(&values, fonts, !is_still && moves_letters(eval, layer, moment));
+    let looks = match is_still {
+        true => still_looks(&layout),
+        false => animate(eval, layer, moment, &values, &mut layout),
+    };
+    let (side, join) = (values.paragraph.stroke_side, values.paragraph.stroke_join);
+    let mut drawn = Vec::new();
+    let line = |look: &Look, width: f64, side: Side| {
+        let pen = Pen { width, side, join, cap: Cap::Butt, miter_limit: MITER_LIMIT, dash: None, dash_shift: 0.0 };
+        (look.stroke_width > 0.0).then_some((Mark::Stroke(pen), look.stroke_color))
+    };
+    if side == Side::Outside {
+        // Behind every letter, so it never covers the one beside it.
+        for (i, look) in looks.iter().enumerate() {
+            put(&layout, i, look, line(look, look.stroke_width * 2.0, Side::Center), &mut drawn);
+        }
+    }
+    for (i, look) in looks.iter().enumerate() {
+        put(&layout, i, look, Some((Mark::Fill, look.color)), &mut drawn);
+        if side != Side::Outside {
+            put(&layout, i, look, line(look, look.stroke_width, side), &mut drawn);
+        }
+    }
+    Some(TextPicture { layout, drawn })
+}
+
+fn put(layout: &Layout, letter: usize, look: &Look, mark: Option<(Mark, [f64; 4])>, out: &mut Vec<Drawn>) {
+    let (Some((mark, color)), Some(letter)) = (mark, layout.letters.get(letter)) else { return };
+    let Some(line) = layout.lines.get(letter.line) else { return };
+    if letter.is_space || letter.is_break || look.opacity <= 0.0 || look.place.determinant() == 0.0 {
+        return;
+    }
+    let scale = letter.pixels / letter.style.face.units;
+    if scale <= 0.0 {
+        return;
+    }
+    let mark = match mark {
+        // The outline is in units of the font, so its pen is too.
+        Mark::Stroke(pen) => Mark::Stroke(Pen { width: pen.width / scale, ..pen }),
+        Mark::Fill => Mark::Fill,
+    };
+    for glyph in &look.glyphs {
+        let outline = look.instance.glyph(glyph.id).outline;
+        if outline.is_empty() {
+            continue;
+        }
+        let at = (letter.x + glyph.x * letter.pixels, line.y - letter.up - glyph.y * letter.pixels);
+        out.push(Drawn {
+            outline,
+            mark,
+            ink: Ink::Color(color),
+            opacity: look.opacity,
+            place: look.place * Affine::translate(at) * Affine::scale_non_uniform(scale, -scale),
+            blur: look.blur,
+            clip: look.clip,
+        });
+    }
+}
+
+impl TextPicture {
+    /// The box of the text as it stands: what the handles in the viewer are around.
+    pub fn bounds(&self) -> Rect {
+        let Layout { left, size: [width, height], .. } = self.layout;
+        Rect::new(left, 0.0, left + width, height)
+    }
+
+    /// Everything that is drawn, also what an animator moves out of the box. `None` when nothing is.
+    pub fn ink_bounds(&self) -> Option<Rect> {
+        let one = |d: &Drawn| {
+            let pen = match d.mark {
+                Mark::Stroke(pen) if pen.join == Join::Miter => pen.width / 2.0 * MITER_LIMIT,
+                Mark::Stroke(pen) => pen.width / 2.0,
+                Mark::Fill => 0.0,
+            };
+            let around = d.outline.bounding_box().inflate(pen, pen);
+            let around = d.place.transform_rect_bbox(around).inflate(d.blur * 1.5, d.blur * 1.5);
+            d.clip.map_or(around, |clip| around.intersect(clip))
+        };
+        self.drawn.iter().map(one).reduce(|a, b| a.union(b))
+    }
+}

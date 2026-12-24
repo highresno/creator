@@ -22,6 +22,12 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Adding, cutting, growing and stroking areas | `combine`, `grow`, `stroke_area` | `crates/app_path/src/area.rs` |
 | Brush strokes on a paint layer or in a mask, ready to draw | `painted` | `crates/app_paint/src/picture.rs` |
 | Which drawing shows, and where a stroke lands | `drawing_at`, `paint` | `crates/app_paint/src/drawings.rs` |
+| Which fonts there are, and their styles and axes | `Fonts` | `crates/app_text/src/fonts.rs` |
+| What a text layer looks like, with its animators | `text_picture` | `crates/app_text/src/picture.rs` |
+| Where every letter and line stands | `layout` | `crates/app_text/src/layout.rs` |
+| The caret, clicks, words, Home and End in text | `caret`, `index_at`, `word_at` ... | `crates/app_text/src/caret.rs` |
+| Typing, and a style on a part of a text | `replace`, `set_style` | `crates/app_text/src/edit.rs` |
+| Adding and taking away what an animator changes | `add_change`, `remove_change` | `crates/app_text/src/change.rs` |
 | Something that goes on for a while (drag, scrub, colour picker) | `Store::begin_drag`, `drag`, `end_drag`, `cancel_drag` | `crates/app_project/src/store.rs` |
 | The picked layers an action works on | `App::targets`, `App::target_values` | `crates/app_commands/src/app.rs` |
 | Greying something out | `Registry::why_not` | `crates/app_commands/src/registry.rs` |

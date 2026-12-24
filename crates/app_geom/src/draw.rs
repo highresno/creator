@@ -15,7 +15,7 @@ pub struct Drawn {
     pub opacity: f64,
     /// From the outline to the layer. A pen is in the outline's pixels, so it is stretched too.
     pub place: Affine,
-    /// How soft, as the radius of the blur in pixels of the layer.
+    /// How soft, in pixels of the layer. The blur is gaussian; its sigma is half of this.
     pub blur: f64,
     /// Nothing is seen outside it. In pixels of the layer.
     pub clip: Option<Rect>,
