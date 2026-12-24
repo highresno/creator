@@ -426,13 +426,17 @@ mod tests {
     fn a_new_version_counts_on_from_the_last_and_never_takes_one_that_is_there() {
         let after = |path: &str, there: &[&str]| {
             let is_taken = |p: &Path| there.iter().any(|t| Path::new(t) == p);
-            new_version(Path::new(path), is_taken).display().to_string()
+            new_version(Path::new(path), is_taken)
         };
-        assert_eq!(after("a/Intro.mov", &[]), "a/Intro.mov");
-        assert_eq!(after("a/Intro.mov", &["a/Intro.mov"]), "a/Intro_v002.mov");
-        assert_eq!(after("a/Intro.mov", &["a/Intro.mov", "a/Intro_v002.mov"]), "a/Intro_v003.mov");
-        assert_eq!(after("Intro_v007.mov", &["Intro_v007.mov"]), "Intro_v008.mov");
-        assert_eq!(after("My_v2.mov", &["My_v2.mov"]), "My_v2_v002.mov", "his own way of counting is left alone");
+        assert_eq!(after("a/Intro.mov", &[]), Path::new("a/Intro.mov"));
+        assert_eq!(after("a/Intro.mov", &["a/Intro.mov"]), Path::new("a/Intro_v002.mov"));
+        assert_eq!(after("a/Intro.mov", &["a/Intro.mov", "a/Intro_v002.mov"]), Path::new("a/Intro_v003.mov"));
+        assert_eq!(after("Intro_v007.mov", &["Intro_v007.mov"]), Path::new("Intro_v008.mov"));
+        assert_eq!(
+            after("My_v2.mov", &["My_v2.mov"]),
+            Path::new("My_v2_v002.mov"),
+            "his own way of counting is left alone"
+        );
     }
 
     #[test]
