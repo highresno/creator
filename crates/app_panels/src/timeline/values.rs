@@ -5,7 +5,7 @@ use super::names::colored;
 use super::parts;
 use super::rows::{Holds, on_track};
 use super::sight::{Clip, Sight, prop_of};
-use super::waves::Waves;
+use super::waves;
 use app_commands::value_rows::{RowGroup, ValueRow, has_speaker};
 use app_commands::value_search::group_code;
 use app_project::{Address, KeyId, LayerKind, Thing};
@@ -265,7 +265,7 @@ fn key_buttons(ui: &Ui, desk: &mut Desk, at: &Address, [back, here, on]: [Rect; 
 }
 
 /// The right side: the keys, the waveform on the row with the sound, and how long an effect is there.
-pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, waves: &mut Waves, over: Option<KeyId>) {
+pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, over: Option<KeyId>) {
     for row in &sight.rows.all {
         let Holds::Values { number, layer, row: value } = &row.holds else { continue };
         let (strip, Some(clip)) = (sight.strip(row), sight.clip(*layer)) else { continue };
@@ -299,7 +299,7 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, waves: &mut Waves, over: Optio
                     let inside = along.shrink2(vec2(0.0, tokens::HAIRLINE));
                     ui.painter().rect_filled(inside, tokens::SQUARE, tokens::surface_raised());
                     app_ui_kit::paint::frame(ui.painter(), inside, tokens::SQUARE, tokens::BORDER_CONTROL);
-                    waves.draw(ui, desk, sight, &clip.layer, inside.shrink(tokens::HAIRLINE), false);
+                    waves::draw(ui, desk, sight, &clip.layer, inside.shrink(tokens::HAIRLINE), false);
                 }
                 let span = clip.layer.span;
                 for key in prop_of(&clip.layer, at).map_or(&[][..], |p| &p.keys) {

@@ -104,7 +104,12 @@ impl EnginePicture {
         let app = &desk.app;
         if let Some(comp) = app.session.comp {
             let look = Look { solo: app.session.nodes.solo.clone(), shown: app.looked_at(), watched };
-            let shot = Shot { divide, look, ..Shot::new(comp, app.session.frame.0 as f64) };
+            let shot = Shot {
+                divide,
+                look,
+                solo: app.solo_in_viewer().cloned(),
+                ..Shot::new(comp, app.session.frame.0 as f64)
+            };
             let (revision, round) = (app.store.revision(), app.files.round());
             let arrived = self.arrived.load(Ordering::Relaxed);
             let is_same = |a: &Asked| {

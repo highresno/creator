@@ -138,7 +138,7 @@ impl Waves {
         self.start(Of::File(item.path.clone()), Source::File(Arc::clone(item)), None, None);
     }
 
-    fn of_file(&mut self, item: &Arc<MediaItem>) -> WaveState {
+    pub fn of_file(&mut self, item: &Arc<MediaItem>) -> WaveState {
         let of = Of::File(item.path.clone());
         let known = self.shared.entries().get(&of).map(|e| e.state.clone());
         known.unwrap_or_else(|| self.start(of, Source::File(Arc::clone(item)), None, None))

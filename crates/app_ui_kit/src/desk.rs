@@ -1,5 +1,6 @@
 use crate::Thumbs;
 use crate::picker::Probe;
+use crate::waveform::Waveforms;
 use app_commands::{App, Notice, Pointed, Reason, Refused, Registry};
 use app_project::EditError;
 
@@ -16,6 +17,7 @@ pub struct Desk {
     /// The pixels under the pointer, while a colour is picked from the picture.
     pub probe: Probe,
     pub thumbs: Thumbs,
+    pub waves: Waveforms,
 }
 
 impl Desk {

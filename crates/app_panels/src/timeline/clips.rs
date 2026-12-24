@@ -3,7 +3,7 @@
 use super::markers;
 use super::ruler::ticks;
 use super::sight::{Clip, Sight, drawings};
-use super::waves::Waves;
+use super::waves;
 use crate::thumb::thumb;
 use app_commands::cuts::End;
 use app_project::{Key, KeyId, Layer, LayerKind, Thing};
@@ -26,7 +26,7 @@ pub struct Lit {
     pub ruled: BTreeSet<app_project::LayerId>,
 }
 
-pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit, waves: &mut Waves) {
+pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit) {
     let (rect, layer) = (clip.rect, &clip.layer);
     if !rect.intersects(ui.clip_rect()) {
         return;
@@ -36,7 +36,7 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit,
     let over = lit.over == Some(layer.id);
     ground(ui.painter(), clip, over, shade);
     if matches!(layer.kind, LayerKind::Audio { .. }) {
-        waves.draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), true);
+        waves::draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), true);
     }
     sum_keys(&seen, desk, sight, clip);
     if lit.ruled.contains(&layer.id) {

@@ -1,4 +1,5 @@
 use crate::RenderError;
+use std::sync::OnceLock;
 
 /// The graphics card. The window hands over its own; tests and export without a window open one here.
 #[derive(Debug, Clone)]
@@ -9,10 +10,14 @@ pub struct Gpu {
     pub name: String,
 }
 
+/// Kept to the end: drivers may fall over when they are loaded and let go of again by several threads at once.
+static WITHOUT_WINDOW: OnceLock<wgpu::Instance> = OnceLock::new();
+
 impl Gpu {
     pub fn without_window() -> Result<Self, RenderError> {
         let none = |e: &dyn std::fmt::Display| RenderError::NoGraphicsCard(e.to_string());
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance =
+            WITHOUT_WINDOW.get_or_init(|| wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle()));
         let wanted = wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             ..Default::default()

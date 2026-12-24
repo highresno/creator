@@ -69,7 +69,7 @@ impl Window {
             view
         });
         let dialogs = FileDialogs::new(&cc.egui_ctx);
-        let sound = Sound::new(Arc::default());
+        let sound = Sound::new(desk.waves.files.clone());
         let (began, is_up, is_closing) = (Instant::now(), false, false);
         let (fonts, title) = (installed_fonts(desk.app.shelf.font_files.clone()), String::new());
         Ok(Self {

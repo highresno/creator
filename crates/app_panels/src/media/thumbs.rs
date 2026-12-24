@@ -5,7 +5,7 @@ use app_project::{EntryKind, Thing};
 use app_time::Frame;
 use app_ui_kit::small_pictures::{self, Seen};
 use app_ui_kit::tokens::Type;
-use app_ui_kit::{Align2, Color32, Desk, Painter, Rect, icons, paint, pos2, tokens, vec2};
+use app_ui_kit::{Align2, Color32, Desk, Painter, Rect, icons, paint, pos2, tokens, vec2, waveform};
 
 /// How far through a film the pointer is, 0 to 1. `None` = its poster.
 pub type Along = Option<f32>;
@@ -24,7 +24,10 @@ pub fn picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along:
         .map_or_else(|| small_pictures::poster(item), |t| small_pictures::at(item, f64::from(t) * item.facts.seconds));
     let tint = if entry.missing { small_pictures::faint() } else { tokens::AS_IT_IS };
     let seen = small_pictures::draw(painter, desk, item, frame, rect, tint);
-    if seen == Seen::Nothing && !entry.missing {
+    let wave = if sound && !entry.missing { desk.waves.file(painter.ctx(), &desk.app, item) } else { None };
+    if let Some(wave) = wave {
+        waveform::whole(painter, rect, &wave, item.facts.seconds, tokens::TEXT_MUTED);
+    } else if seen == Seen::Nothing && !entry.missing {
         let size = (rect.height() * 0.4).min(tokens::ICON_EMPTY);
         icons::icon(painter, kind_icon(entry.kind), rect.center(), size, tokens::TEXT_MUTED);
     }

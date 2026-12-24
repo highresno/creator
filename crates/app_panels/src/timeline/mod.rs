@@ -36,7 +36,6 @@ use sight::Hit;
 pub(crate) use sight::Sight;
 use std::sync::Arc;
 use view::{View, nearest};
-use waves::Waves;
 
 pub struct Timeline {
     view: View,
@@ -48,7 +47,6 @@ pub struct Timeline {
     open: Vec<(TrackId, usize)>,
     before_solo: solo::Before,
     hand: Hand,
-    waves: Waves,
     searches: Searches,
     pub(crate) groups: Groups,
     pub(crate) names_width: f32,
@@ -67,7 +65,6 @@ impl Default for Timeline {
             open: Vec::new(),
             before_solo: solo::Before::default(),
             hand: Hand::default(),
-            waves: Waves::default(),
             searches: Searches::default(),
             groups: Groups::default(),
             names_width: tokens::NAMES_WIDTH,
@@ -354,11 +351,11 @@ impl Timeline {
         grounds(ui, sight);
         zero(ui, sight);
         let lit = self.lit(ui, desk, sight, over);
-        values::lanes(ui, desk, sight, &mut self.waves, lit.key);
+        values::lanes(ui, desk, sight, lit.key);
         let (picked, others): (Vec<_>, Vec<_>) = sight.clips.iter().partition(|c| c.picked);
-        others.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit, &mut self.waves));
+        others.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit));
         ruler::outside(ui.painter(), sight, sight.room);
-        picked.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit, &mut self.waves));
+        picked.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit));
         markers::lines(ui, desk, sight);
         overlay::draw(ui, sight, &self.hand);
         if media_drop::over_clips(ui, desk, sight) {

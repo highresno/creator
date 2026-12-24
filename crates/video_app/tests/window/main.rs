@@ -39,6 +39,17 @@ fn a_new_solid_is_seen_in_the_viewer() {
 }
 
 #[test]
+fn a_layer_in_solo_is_alone_in_the_picture() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_vector"]);
+    let all = bench.picture("solo_off").at(610, 330);
+    let empty = bench.window().desk.app.selected()[0].id;
+    bench.window().desk.app.session.timeline.solo.layers = [empty].into();
+    let alone = bench.picture("solo_on").at(300, 200);
+    assert_eq!(all[..3], [255, 255, 255]);
+    assert_ne!(alone[..3], [255, 255, 255]);
+}
+
+#[test]
 fn a_clip_dragged_in_the_timeline_moves_in_time_and_undo_brings_it_back() {
     let mut bench = Bench::with(&["layer.new_solid"]);
     let start = |bench: &mut Bench| bench.window().desk.app.selected()[0].span.start;

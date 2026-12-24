@@ -429,6 +429,7 @@ dependencies = [
 name = "app_ui_kit"
 version = "0.1.0"
 dependencies = [
+ "app_audio",
  "app_color",
  "app_commands",
  "app_expr",

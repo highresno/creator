@@ -246,3 +246,19 @@ fn a_comp_shows_what_is_in_it() {
     }
     assert_eq!(seen[..3], [255, 255, 255]);
 }
+
+#[test]
+fn a_sound_shows_its_waveform() {
+    let mut bench = with_media();
+    let voice = [486.0, 846.0];
+    let bars = |bench: &mut Bench| {
+        let seen = bench.picture("media_waveform");
+        (0..90).filter(|x| seen.at(voice[0] as u32 - 45 + x, voice[1] as u32)[0] > 100).count()
+    };
+    for _ in 0..50 {
+        if (25..35).contains(&bars(&mut bench)) {
+            return;
+        }
+    }
+    panic!("no bars");
+}

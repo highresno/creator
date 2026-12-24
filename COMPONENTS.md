@@ -186,6 +186,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Following the pointer without a button, with numbers typed on the way (G, S) | `modal::Modal` | `modal.rs` |
 | A place typed in pixels or as `50%` | `numbers::typed_place` | `numbers.rs` |
 | Search windows | `SearchBox` with a list of `Hit`. The commands: `search.rs` in app_panels, with `Habits` for recent and pinned | `search_box.rs` |
+| Sound as bars | `desk.waves` makes them, `waveform::{bars, whole}` draw them | `waveform.rs` |
 | A setting with steps | `slider::steps`; Backspace over it = normal. The greys of the window are functions (`tokens::surface()`), as he sets how light they are | `slider.rs`, `tokens/surfaces.rs` |
 | Wheel, middle button and Alt / Ctrl with them | `pointer::moved` | `pointer.rs` |
 | Something longer than its panel | `scroll::down` | `scroll.rs` |

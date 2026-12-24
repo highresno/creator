@@ -35,6 +35,7 @@ pub mod swatch;
 pub mod text_input;
 mod thumbs;
 pub mod tokens;
+pub mod waveform;
 pub mod whip;
 
 pub use brand::brand;

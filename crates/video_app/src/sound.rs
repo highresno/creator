@@ -62,7 +62,7 @@ impl Sound {
 fn input(app: &App, comp: app_project::CompId) -> Option<MixInput> {
     let project = Arc::clone(app.store.project());
     project.comp(comp)?;
-    Some(MixInput { project, expressions: app.expressions.clone(), comp, solo: None })
+    Some(MixInput { project, expressions: app.expressions.clone(), comp, solo: app.solo_in_viewer().cloned() })
 }
 
 fn same(a: &MixInput, b: &MixInput) -> bool {
@@ -103,6 +103,15 @@ mod tests {
         let stopped = app.session.frame;
         sound.run(&mut app);
         assert_eq!(app.session.frame, stopped);
+    }
+
+    #[test]
+    fn only_what_is_in_solo_is_heard() {
+        let (mut app, _) = playing();
+        let (comp, layer) = (app.session.comp.unwrap(), app.selected()[0].id);
+        assert_eq!(input(&app, comp).unwrap().solo, None);
+        app.session.timeline.solo.layers = [layer].into();
+        assert_eq!(input(&app, comp).unwrap().solo, Some([layer].into()));
     }
 
     #[test]
