@@ -8,11 +8,13 @@
 mod autosave;
 mod error;
 mod file;
+mod home;
 mod upgrade;
 
 pub use autosave::{Autosave, Recovered, Work};
 pub use error::FileError;
 pub use file::{Opened, open, read, save, save_work, write, write_whole};
+pub use home::data_home;
 pub use upgrade::FORMAT;
 
 /// The end of the name of a project file.

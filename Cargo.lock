@@ -390,6 +390,7 @@ dependencies = [
 name = "app_scenes"
 version = "0.1.0"
 dependencies = [
+ "app_format",
  "app_geom",
  "app_media",
  "app_project",
@@ -449,6 +450,7 @@ dependencies = [
 name = "app_update"
 version = "0.1.0"
 dependencies = [
+ "app_format",
  "log",
  "serde",
  "serde_json",

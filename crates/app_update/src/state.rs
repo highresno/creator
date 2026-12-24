@@ -45,8 +45,7 @@ impl State {
 
     pub fn write(&self, folder: &Path) {
         let text = serde_json::to_string_pretty(self).unwrap_or_default();
-        let new = folder.join("updates.new");
-        if let Err(why) = fs::write(&new, text).and_then(|()| fs::rename(&new, folder.join(FILE))) {
+        if let Err(why) = app_format::write_whole(&folder.join(FILE), &text) {
             log::error!("what is known about updates could not be saved: {why}");
         }
     }

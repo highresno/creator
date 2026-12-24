@@ -50,8 +50,7 @@ fn main() -> eframe::Result {
 }
 
 fn own_folder() -> Option<PathBuf> {
-    let home = std::env::var_os("APPDATA").or_else(|| std::env::var_os("XDG_DATA_HOME")).map(PathBuf::from);
-    let home = home.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))?;
+    let home = app_format::data_home()?;
     Some(match app_update::own_build() {
         Some((app_update::Channel::Experimental, _)) => home.join(FOLDER_EXPERIMENTAL),
         _ => home.join(FOLDER),
