@@ -3,6 +3,7 @@
 
 mod comp;
 mod head;
+mod mask;
 mod parts;
 
 pub use parts::part_rows;
@@ -151,7 +152,7 @@ impl Properties {
         own.chain(parts.into_iter().map(Shown::Part)).collect()
     }
 
-    fn values(&self, ui: &mut Ui, desk: &mut Desk, layer: &Layer, place: Rect, shown: &[Shown]) {
+    fn values(&mut self, ui: &mut Ui, desk: &mut Desk, layer: &Layer, place: Rect, shown: &[Shown]) {
         let mut inner = ui.new_child(UiBuilder::new().max_rect(place).id_salt("values"));
         // What is alone needs no heading: the list says what it is.
         let headings = shown.len() > 1 || !self.list.open;
@@ -181,7 +182,10 @@ impl Properties {
                 }
                 let room = place.with_min_y(top);
                 top += match one {
-                    Shown::Part(id) => rows::block(ui, desk, Thing::Item(*id), room),
+                    Shown::Part(id) => {
+                        let high = rows::block(ui, desk, Thing::Item(*id), room);
+                        high + self.mask_of(ui, desk, *id, room.with_min_y(top + high))
+                    }
                     Shown::Layer(section) => {
                         let wanted = |s: &ParamSpec| section.holds(&layer.kind, s);
                         let high = if *section == Section::Own { tokens::PART_ROW } else { tokens::TILE };

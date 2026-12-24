@@ -45,7 +45,7 @@ pub fn open_under(ctx: &Context, id: Id, button: Rect) {
 }
 
 /// Right under a field and as wide, also when the field is on a board that is zoomed.
-pub(crate) fn open_below(ui: &Ui, id: Id, field: Rect) {
+pub fn open_below(ui: &Ui, id: Id, field: Rect) {
     let field = on_screen(ui, field);
     open(ui.ctx(), id, field.left_bottom() + vec2(0.0, tokens::SPACE_1), field.width());
 }
@@ -202,7 +202,7 @@ pub struct Row<'a> {
     pub strip: &'a [Color32],
     /// A line of small words under it: which value, from where.
     pub caption: &'a str,
-    /// The key that does the same.
+    /// To the right: the key that does the same, or how many use it.
     pub key: Option<&'a str>,
     /// It is what is chosen now.
     pub current: bool,

@@ -301,7 +301,7 @@ impl App {
     }
 
     /// The shapes of the open layer or mask with their picked points; only those that have some.
-    fn with_points(&self) -> Vec<(ToolShape, BTreeSet<PointAt>)> {
+    pub(super) fn with_points(&self) -> Vec<(ToolShape, BTreeSet<PointAt>)> {
         let shapes = self.holder().map(|h| self.tool_shapes(h)).unwrap_or_default().into_iter();
         let with = shapes.map(|s| {
             let points = self.picked_points(&s);
@@ -373,7 +373,7 @@ impl App {
         Ok(())
     }
 
-    fn edit_paths(&mut self, step: &'static str, paths: Vec<(ItemId, Path)>) -> Result<(), EditError> {
+    pub(super) fn edit_paths(&mut self, step: &'static str, paths: Vec<(ItemId, Path)>) -> Result<(), EditError> {
         let (when, code) = ((self.session.frame, self.session.auto_key), self.code());
         let code = code.as_ref().map(|c| -> &dyn Expressions { c.as_ref() });
         let change =
@@ -382,7 +382,7 @@ impl App {
     }
 }
 
-fn path_point(shape: &ToolShape, at: PointAt) -> Option<&app_project::content::PathPoint> {
+pub(super) fn path_point(shape: &ToolShape, at: PointAt) -> Option<&app_project::content::PathPoint> {
     shape.values.path.contours.get(at.contour)?.points.get(at.point)
 }
 

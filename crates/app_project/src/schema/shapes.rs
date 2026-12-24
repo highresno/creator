@@ -9,6 +9,10 @@ pub const JOINS: &[&str] = &["miter", "round", "bevel"];
 /// `own` = a picture of its own; the others work on the nearest `own` shape below it. In a mask `own` is as `add`.
 const COMBINE: ParamSpec = ParamSpec::choice("combine", &["own", "add", "subtract", "intersect", "exclude"], "own");
 
+/// A shape in a mask always works together with the others, so there it can not stand alone.
+pub(crate) static COMBINE_IN_A_MASK: ParamSpec =
+    ParamSpec::choice("combine", &["add", "subtract", "intersect", "exclude"], "add");
+
 const OWN: Shown = Is("combine", &["own"]);
 const FILLED: Shown = All(&[OWN, Is("fill", &["color", "linear", "radial"])]);
 const STROKED: Shown = All(&[OWN, Is("stroke", &["color", "linear", "radial"])]);

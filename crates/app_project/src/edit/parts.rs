@@ -12,6 +12,9 @@ impl Edit<'_> {
             return Err(EditError::BadValue(format!("{} {kind} can not be on this", family.code())));
         }
         let mut params = ParamSet::default();
+        if family == Family::Shape && matches!(holder, Thing::Mask(_)) {
+            params.add_missing(std::iter::once(&schema::COMBINE_IN_A_MASK), self.sizes(holder)?);
+        }
         params.add_missing(schema::item_params(family, spec), self.sizes(holder)?);
         let id = self.new_id();
         let item = Item { id, kind: ParamKey::new(kind), name: None, enabled: true, params };

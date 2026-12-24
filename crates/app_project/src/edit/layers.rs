@@ -78,24 +78,22 @@ impl Edit<'_> {
         let change = above(self, parent).inverse().map_or(Mat3::IDENTITY, |new| new.after(&old));
         self.layer(id)?.parent = parent;
         if change != Mat3::IDENTITY {
-            self.rebase(id, &change)?;
+            put_in_front(&mut self.layer(id)?.params, &change);
         }
         Ok(())
     }
+}
 
-    /// Puts `change` in front of the layer's place, in the value and in every key.
-    fn rebase(&mut self, id: LayerId, change: &Mat3) -> Result<(), EditError> {
-        let (turn, [sx, sy]) = change.turn_and_scale();
-        let params = &mut self.layer(id)?.params;
-        let mut each = |key: &str, new: &dyn Fn(&Value) -> Value| {
-            if let Some(prop) = params.get_mut(key) {
-                prop.base = new(&prop.base);
-                prop.keys.iter_mut().for_each(|k| k.value = new(&k.value));
-            }
-        };
-        each("position", &|v| v.pair().map_or_else(|| v.clone(), |p| Value::Pair(change.point(p))));
-        each("rotation", &|v| v.map(|_, r| r + turn));
-        each("scale", &|v| v.map(|i, s| s * if i == 0 { sx } else { sy }));
-        Ok(())
-    }
+/// Puts `change` in front of the place of a layer or a shape, in the value and in every key.
+pub(super) fn put_in_front(params: &mut ParamSet, change: &Mat3) {
+    let (turn, [sx, sy]) = change.turn_and_scale();
+    let mut each = |key: &str, new: &dyn Fn(&Value) -> Value| {
+        if let Some(prop) = params.get_mut(key) {
+            prop.base = new(&prop.base);
+            prop.keys.iter_mut().for_each(|k| k.value = new(&k.value));
+        }
+    };
+    each("position", &|v| v.pair().map_or_else(|| v.clone(), |p| Value::Pair(change.point(p))));
+    each("rotation", &|v| v.map(|_, r| r + turn));
+    each("scale", &|v| v.map(|i, s| s * if i == 0 { sx } else { sy }));
 }

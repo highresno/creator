@@ -37,6 +37,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Something that goes on for a while (drag, scrub, colour picker) | `Store::begin_drag`, `drag`, `end_drag`, `cancel_drag` | `crates/app_project/src/store.rs` |
 | Drawing in the viewer: what a press, a drag and a click do with the tools | `App::tool_press`, `ToolDrag` | `crates/app_commands/src/drawing/mod.rs` |
 | The shapes that are open in the viewer, of a layer or of a mask | `App::holder`, `App::tool_shapes` | `crates/app_commands/src/drawing/holder.rs` |
+| New masks, sharing one, what a mask moves with, who uses it | `App::link_mask`, `give_new_mask`, `give_own_mask`, `set_mask_parent`, `mask_users` | `crates/app_commands/src/mask_cmds.rs` |
 | Where something new that he draws lands | `App::draw_target`, `Drawing::put` | `crates/app_commands/src/drawing/make.rs` |
 | Snapping while drawing | `App::snap_point` | `crates/app_commands/src/drawing/snap.rs` |
 | Lines, points and handles over the picture | `Overlay` | `crates/app_panels/src/viewer_tools/overlay.rs` |
@@ -102,6 +103,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | The way in to the comp he is in, going along it, into a comp layer | `App::route`, `App::go_along`, `App::enter` | `crates/app_commands/src/routes.rs` |
 | Layers that become a comp of their own (pre-compose) | `Edit::nest_layers` | `crates/app_project/src/edit/nest.rs` |
 | Sorting, copying and switching effects, shapes and animators | `App::sort_parts`, `switch_part` | `crates/app_commands/src/part_cmds.rs` |
+| Everything that points at a thing | `Project::users_of` | `crates/app_project/src/edit/masks.rs` |
 | The parent and the label colour of the picked layers | `App::possible_parents`, `set_parent`, `set_label` | `crates/app_commands/src/layer_cmds.rs` |
 | Code on a value, from any field | `App::write_code`, `drag_code`, `turn_code` | `crates/app_commands/src/value_cmds.rs` |
 | Where a layer is in the picture, and which one is under a point | `App::layer_corners`, `layer_box`, `layer_at` | `crates/app_commands/src/places.rs` |

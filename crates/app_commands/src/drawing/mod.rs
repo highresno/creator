@@ -2,6 +2,7 @@
 //! draws what is here. Shapes and masks go through the same functions.
 
 mod direct;
+mod feather;
 mod forms;
 mod holder;
 mod make;
@@ -10,8 +11,8 @@ mod snap;
 
 pub use direct::{GradientLine, Under};
 pub use holder::{MASK, ToolShape};
-pub(crate) use make::is_outline;
 pub use make::{Landed, Target};
+pub(crate) use make::{add_mask_on, can_be_masked, is_outline, use_mask};
 pub use snap::GuideLine;
 
 use crate::{App, Session, ViewTool};

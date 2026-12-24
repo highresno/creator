@@ -15,10 +15,10 @@ pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, va
     let Value::Choice(chosen) = value else { return };
     let chosen = chosen.to_string();
     let all = choices(field.spec);
-    let name = all.iter().find(|(code, _)| *code == chosen).map_or(chosen.as_str(), |(_, name)| name.as_str());
-    let wide = width(ui.painter(), name, Type::LabelStrong) + tokens::ICON + tokens::SPACE_1;
+    let name = choice_name(field.spec, value);
+    let wide = width(ui.painter(), &name, Type::LabelStrong) + tokens::ICON + tokens::SPACE_1;
     let button = rect.with_min_x((rect.right() - wide).max(rect.left()));
-    let response = dropdown(ui, field.id, button, name);
+    let response = dropdown(ui, field.id, button, &name);
     touched(ui, desk, field, &response, None);
     // While the list is open it remembers what was chosen before; the store holds the rest, as in any drag.
     let list = field.id.with("choices");
@@ -86,6 +86,13 @@ pub(super) fn try_out(
     if chosen {
         desk.app.remember(at);
     }
+}
+
+/// What a dropdown says when this is chosen.
+pub fn choice_name(spec: &ParamSpec, value: &Value) -> String {
+    let Value::Choice(chosen) = value else { return String::new() };
+    let found = choices(spec).into_iter().find(|(code, _)| **code == **chosen);
+    found.map_or_else(|| chosen.to_string(), |(_, name)| name)
 }
 
 /// Code and name of everything a dropdown can be.

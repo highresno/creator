@@ -3,7 +3,7 @@
 use crate::viewer::stage::Stage;
 use app_commands::{App, DragView, GuideLine, Pointer, ToolShape, ViewTool};
 use app_geom::{Mat3, Point};
-use app_path::PointAt;
+use app_path::{PointAt, soft_edge};
 use app_project::{ItemId, Thing};
 use app_ui_kit::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, tokens, vec2};
 use kurbo::{BezPath, PathEl};
@@ -38,12 +38,27 @@ impl Overlay<'_> {
             let (wide, color) =
                 if picked.contains(&shape.id()) { (THICK, tokens::ACCENT) } else { (THIN, tokens::TEXT_MUTED) };
             self.line(&shape.values.outline(), &place, wide, color);
+            if in_mask {
+                self.soft_edge(shape, &place);
+            }
         }
         if matches!(tool, ViewTool::Pen | ViewTool::Direct) {
             shapes.iter().filter(|s| picked.contains(&s.id())).for_each(|s| self.points(app, s));
         }
         if tool == ViewTool::Direct {
             picked.iter().for_each(|s| self.gradient(app, *s));
+        }
+    }
+
+    /// How far out a mask fades at points that are soft.
+    fn soft_edge(&self, shape: &ToolShape, to_comp: &Mat3) {
+        let values = &shape.values;
+        if values.offset.is_some() || values.trim.is_some() || values.repeat.is_some() {
+            return;
+        }
+        for edge in values.path.contours.iter().filter_map(|c| soft_edge(c, values.place)) {
+            let ends = edge.iter().map(|p| p.at + p.fade).map(|p| self.stage.to_screen(to_comp.point([p.x, p.y])));
+            self.painter.add(Shape::closed_line(ends.collect(), Stroke::new(THIN, tokens::TEXT_MUTED)));
         }
     }
 

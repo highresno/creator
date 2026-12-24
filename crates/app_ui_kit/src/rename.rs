@@ -50,6 +50,11 @@ fn open(ctx: &Context, desk: &Desk, thing: Thing, all: Vec<Thing>, place: Option
     ctx.request_repaint();
 }
 
+/// He is writing the name of this, or is about to.
+pub fn is_renaming(ctx: &Context, thing: Thing) -> bool {
+    ctx.data(|d| d.get_temp::<Renaming>(slot())).is_some_and(|r| r.thing == thing)
+}
+
 /// The thing the name of which is asked for but nowhere to be seen, so a list can bring it into view.
 pub fn wanted(ctx: &Context) -> Option<Thing> {
     ctx.data(|d| d.get_temp::<Renaming>(slot())).filter(|r| r.place.is_none()).map(|r| r.thing)

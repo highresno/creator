@@ -87,6 +87,11 @@ impl Edit<'_> {
                 }
                 self.freed.insert(id);
             }
+            if let Thing::Mask(id) = holder
+                && before.mask(id).and_then(|m| m.follows).is_some_and(|l| points(Thing::Layer(l)))
+            {
+                self.set_follows(id, None, frame)?;
+            }
             for owner in before.owners_in(holder).into_iter().filter(|o| !going.contains(o)) {
                 for (key, prop) in before.params(owner).into_iter().flat_map(|p| p.iter()) {
                     if prop.drivers.iter().any(|d| points(d.source.owner)) {

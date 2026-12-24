@@ -51,7 +51,7 @@ pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, compone
 }
 
 /// A row for something that is done to a value without being a command.
-fn plain(
+pub(super) fn plain(
     m: &mut Menu<'_>,
     desk: &mut Desk,
     label: &str,

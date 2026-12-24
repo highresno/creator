@@ -22,6 +22,7 @@ use app_commands::Part;
 use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Value};
 use choice::choice;
+pub use choice::choice_name;
 pub use color::{pick, pick_ink};
 use egui::{Color32, Id, Rect, Response, Sense, Ui, UiBuilder, pos2};
 pub(crate) use font::style as font_style;

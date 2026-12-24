@@ -383,7 +383,7 @@ impl Project {
                 let (family, item) = self.items(self.holder(id)?)?.get(id)?;
                 let fixed = schema::item_params(family, item.spec(family)?).find(|s| s.key == key).map(Cow::Borrowed);
                 let made = || self.made_specs(item).into_iter().find(|s| s.key == key).map(Cow::Owned);
-                return fixed.map(|s| Self::reworded(item, s)).or_else(made);
+                return fixed.map(|s| self.reworded(item, s)).or_else(made);
             }
             _ => None,
         };
@@ -427,7 +427,7 @@ impl Project {
                 out.extend(std::mem::take(&mut made).into_iter().map(Cow::Owned));
             }
             let spec = Cow::Borrowed(spec);
-            out.push(if let Some(item) = item { Self::reworded(item, spec) } else { spec });
+            out.push(if let Some(item) = item { self.reworded(item, spec) } else { spec });
             let Some(spec) = out.last() else { continue };
             if spec.key == axes_after {
                 let font = self.font_of(owner);

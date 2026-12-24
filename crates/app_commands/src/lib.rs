@@ -23,6 +23,7 @@ mod layer_cmds;
 mod layout_cmds;
 mod letters;
 mod marker_cmds;
+mod mask_cmds;
 pub mod media;
 mod media_cmds;
 mod name_cmds;

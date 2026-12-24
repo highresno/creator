@@ -190,13 +190,13 @@ command.view.zoom_400	5	not_verified	video_app/tests/window/viewer.rs::the_keys_
 command.view.zoom_50	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
 command.view.zoom_800	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
 command.layer.new_vector	7	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
-command.mask.brush	7	open	
-command.mask.follow	7	open	
-command.mask.gradient	7	open	
-command.mask.layer	7	open	
-command.mask.link	7	open	
-command.mask.new	7	open	
-command.mask.purge	7	open	
+command.mask.brush	7	not_verified	app_commands/tests/masks.rs::the_brush_opens_an_empty_mask
+command.mask.follow	7	not_verified	app_commands/tests/masks.rs::a_mask_let_go_of_stays_where_it_is
+command.mask.gradient	7	not_verified	app_commands/tests/masks.rs::a_gradient_goes_in_the_open_mask_or_a_new_one
+command.mask.layer	7	not_verified	app_commands/tests/masks.rs::a_gradient_goes_in_the_open_mask_or_a_new_one
+command.mask.link	7	not_verified	app_commands/tests/masks.rs::layers_share_a_mask_and_one_can_get_its_own
+command.mask.new	7	not_verified	app_commands/tests/masks.rs::every_picked_layer_gets_a_mask_around_itself
+command.mask.purge	7	not_verified	app_commands/tests/masks.rs::unused_masks_are_cleaned_away
 command.shape.close	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.shape.delete	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.shape.delete_points	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing

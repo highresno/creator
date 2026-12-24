@@ -131,6 +131,7 @@ impl Shell {
                 ViewRequest::ToggleList(Panel::Properties) => self.properties.toggle_list(),
                 ViewRequest::ToggleList(_) => {}
                 ViewRequest::PickParent => crate::layer_menus::parent(ui.ctx(), None),
+                ViewRequest::PickMask => crate::layer_menus::mask(ui.ctx()),
                 ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
                 ViewRequest::PickComp => crate::comp_menus::choose(ui.ctx()),
                 ViewRequest::OpenUpdates => self.top_bar.updates.open(),

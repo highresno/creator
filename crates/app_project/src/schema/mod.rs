@@ -13,6 +13,7 @@ use crate::{Family, LayerKind};
 
 pub use nodes::{COMPARE, GRAPH, GRAPH_EFFECT, LOGIC, MATH, effect_nodes, makes_picture};
 pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Unit, axis_spec};
+pub(crate) use shapes::COMBINE_IN_A_MASK;
 pub use shown::Shown;
 pub use text::{ANIMATOR_AXES_AFTER, AXIS, TEXT, TEXT_AXES_AFTER};
 pub use transform::{BLEND_MODES, CAMERA, DEPTH, FADE, FOCUS_ON, IN_SPACE, LOOK_AT, SOLID, TRANSFORM, VOLUME};

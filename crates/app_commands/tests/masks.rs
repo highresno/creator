@@ -1,0 +1,151 @@
+//! Masks: who gets one, who shares one, and what it moves with.
+
+#![cfg(test)]
+
+use app_commands::{App, Registry, ViewTool};
+use app_project::{Address, Family, ItemId, LayerId, MaskId, Thing, Value};
+use app_time::Frame;
+
+fn run(app: &mut App, id: &str) {
+    Registry::default().run(id, app).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+}
+
+fn app(commands: &[&str]) -> App {
+    let mut app = App::default();
+    commands.iter().for_each(|id| run(&mut app, id));
+    app
+}
+
+fn layers(app: &App) -> Vec<LayerId> {
+    app.comp().unwrap().layers().map(|l| l.id).collect()
+}
+
+/// The effects of a layer, and the mask each one uses.
+fn masks(app: &App, layer: LayerId) -> Vec<(ItemId, Option<MaskId>)> {
+    let effects = app.store.project().items(Thing::Layer(layer)).unwrap().of(Family::Effect);
+    effects.iter().map(|e| (e.id, app.mask_of(e.id))).collect()
+}
+
+fn move_to(app: &mut App, layer: LayerId, to: [f64; 2]) {
+    let at = Address::layer(layer, "position");
+    app.store.edit("move", app.place(), |e| e.change_value(&at, Frame(0), &Value::Pair(to), false)).unwrap();
+}
+
+/// Around the first shape of the open mask, in the comp.
+fn corners(app: &App) -> Vec<[i64; 2]> {
+    let shapes = app.tool_shapes(app.holder().unwrap());
+    shapes[0].points().map(|(_, at)| at.map(|n| n.round() as i64)).collect()
+}
+
+#[test]
+fn every_picked_layer_gets_a_mask_around_itself() {
+    let mut a = app(&["layer.new_solid", "layer.new_empty", "layer.new_solid", "layer.select_all", "mask.new"]);
+    let all = layers(&a);
+    let own: Vec<_> = all.iter().filter_map(|l| masks(&a, *l).first().and_then(|(_, m)| *m)).collect();
+    assert_eq!(own.len(), 2, "an empty layer has nothing to cut");
+    assert_ne!(own[0], own[1]);
+    assert_eq!(a.session.parts.len(), 2, "the new effects are picked, so what he draws next goes in the mask");
+    let size = a.comp().unwrap().size;
+    assert_eq!(corners(&a)[2], [i64::from(size[0]), i64::from(size[1])]);
+    a.store.undo().unwrap();
+    assert!(a.comp().unwrap().masks().next().is_none(), "one step");
+}
+
+#[test]
+fn a_gradient_goes_in_the_open_mask_or_a_new_one() {
+    let mut a = app(&["layer.new_solid", "mask.gradient", "mask.layer", "mask.gradient"]);
+    let layer = layers(&a)[0];
+    let effects = masks(&a, layer);
+    assert_eq!(effects.len(), 1, "the first made a mask, the rest went into it");
+    let shapes = a.shape_items(Thing::Mask(effects[0].1.unwrap()));
+    assert_eq!(shapes.iter().map(|s| s.kind.as_str()).collect::<Vec<_>>(), ["gradient", "matte", "gradient"]);
+    assert_eq!(a.picked_shapes(a.holder().unwrap()), [shapes[2].id]);
+    // With the layer picked and not its effect, a new mask begins.
+    a.session.parts.clear();
+    run(&mut a, "mask.gradient");
+    assert_eq!(masks(&a, layer).len(), 2);
+}
+
+#[test]
+fn a_mask_effect_without_a_mask_is_filled_first() {
+    let mut a = app(&["layer.new_solid", "effect.mask"]);
+    let effect = masks(&a, layers(&a)[0])[0].0;
+    a.session.parts = [effect].into();
+    run(&mut a, "mask.new");
+    let after = masks(&a, layers(&a)[0]);
+    assert_eq!((after.len(), after[0].0), (1, effect));
+    assert!(after[0].1.is_some());
+}
+
+#[test]
+fn the_brush_opens_an_empty_mask() {
+    let mut a = app(&["layer.new_solid", "mask.brush"]);
+    assert_eq!(a.session.view_tool, ViewTool::Brush);
+    let mask = a.active_mask().unwrap();
+    assert!(a.shape_items(Thing::Mask(mask)).is_empty());
+    a.session.view_tool = ViewTool::Select;
+    run(&mut a, "mask.brush");
+    assert_eq!(a.active_mask(), Some(mask), "it paints on in the one that is open");
+}
+
+#[test]
+fn layers_share_a_mask_and_one_can_get_its_own() {
+    let mut a = app(&["layer.new_solid", "layer.new_solid", "layer.new_solid", "mask.new"]);
+    let all = layers(&a);
+    let first = a.active_mask().unwrap();
+    a.pick([all[0], all[1]]);
+    a.link_mask(first).unwrap();
+    assert_eq!(a.mask_users(first), 3);
+    // On one: only that one stops sharing.
+    a.pick([all[0]]);
+    let field = Address::new(Thing::Item(masks(&a, all[0])[0].0), "mask");
+    a.give_own_mask(&field).unwrap();
+    let own = masks(&a, all[0])[0].1.unwrap();
+    assert!(own != first && a.mask_users(first) == 2);
+    assert_eq!(a.shape_items(Thing::Mask(own)).len(), 1, "it looks like the one it had");
+    a.give_new_mask(&field).unwrap();
+    assert!(a.shape_items(Thing::Mask(masks(&a, all[0])[0].1.unwrap())).is_empty());
+}
+
+#[test]
+fn a_mask_let_go_of_stays_where_it_is() {
+    let mut a = app(&["layer.new_solid", "mask.new"]);
+    let layer = layers(&a)[0];
+    let before = corners(&a);
+    move_to(&mut a, layer, [300.0, 200.0]);
+    let moved = corners(&a);
+    assert_ne!(moved, before, "it follows the layer it was made on");
+    run(&mut a, "mask.follow");
+    assert_eq!(corners(&a), moved);
+    move_to(&mut a, layer, [0.0, 0.0]);
+    assert_eq!(corners(&a), moved);
+    run(&mut a, "mask.follow");
+    assert_eq!(corners(&a), moved, "tied again where it is");
+    move_to(&mut a, layer, [10.0, 0.0]);
+    assert_ne!(corners(&a), moved);
+}
+
+#[test]
+fn a_mask_stays_when_the_layer_it_followed_is_deleted() {
+    let mut a = app(&["layer.new_solid", "layer.new_solid", "mask.new"]);
+    let [first, second] = layers(&a)[..] else { panic!() };
+    let mask = a.active_mask().unwrap();
+    a.pick([first]);
+    a.link_mask(mask).unwrap();
+    move_to(&mut a, second, [300.0, 200.0]);
+    let before = corners(&a);
+    a.store.edit("delete", a.place(), |e| e.remove(&[Thing::Layer(second)], Frame(0))).unwrap();
+    assert_eq!(a.store.project().mask(mask).unwrap().follows, None);
+    assert_eq!(corners(&a), before);
+}
+
+#[test]
+fn unused_masks_are_cleaned_away() {
+    let mut a = app(&["layer.new_solid", "mask.new", "mask.new"]);
+    // The second is inside the first one's layer too; take away its effect.
+    run(&mut a, "part.delete");
+    assert_eq!(a.comp().unwrap().masks().count(), 2);
+    run(&mut a, "mask.purge");
+    assert_eq!(a.comp().unwrap().masks().count(), 1);
+    assert!(Registry::default().why_not("mask.purge", &a).is_some());
+}

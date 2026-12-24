@@ -63,12 +63,19 @@ fn form_of(edit: &Edit<'_>, shape: ItemId) -> Result<Form, EditError> {
     }
 }
 
+/// Puts a shape, or another part of a mask, on top of the others, with the first free number of its kind as its name.
+/// `named` = the kind he knows it by, such as the form of an outline.
+pub fn add_part(edit: &mut Edit<'_>, holder: Thing, kind: &str, named: &str) -> Result<ItemId, EditError> {
+    let others = edit.project().items(holder).map_or(&[][..], |items| items.of(Family::Shape));
+    let name = Name::next(named, others.iter().filter_map(|i| i.name.as_ref()));
+    let part = edit.add_item(holder, Family::Shape, kind)?;
+    edit.item(part)?.name = Some(name);
+    Ok(part)
+}
+
 /// Puts a shape on top of the others in a vector layer or a mask.
 pub fn add_shape(edit: &mut Edit<'_>, holder: Thing, new: NewShape) -> Result<ItemId, EditError> {
-    let names = edit.project().items(holder).map_or(&[][..], |items| items.of(Family::Shape));
-    let name = Name::next(new.form.code(), names.iter().filter_map(|i| i.name.as_ref()));
-    let shape = edit.add_item(holder, Family::Shape, "outline")?;
-    edit.item(shape)?.name = Some(name);
+    let shape = add_part(edit, holder, "outline", new.form.code())?;
     let mut set = |param: &str, value: Value| edit.change_value(&at(shape, param), Frame(0), &value, false);
     let is_line = new.form == Form::Path && new.path.contours.iter().all(|c| !c.closed);
     set("form", choice(new.form.code()))?;
@@ -79,7 +86,7 @@ pub fn add_shape(edit: &mut Edit<'_>, holder: Thing, new: NewShape) -> Result<It
         set(param, value)?;
     }
     if matches!(holder, Thing::Mask(_)) {
-        return set("combine", choice("add")).map(|()| shape);
+        return Ok(shape);
     }
     // A line without a stroke can not be seen: it gets one in the colour of the fill.
     let is_bare = matches!(value_now(edit, shape, "stroke"), Some(Value::Choice(c)) if &*c == "none");

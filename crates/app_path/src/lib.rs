@@ -16,7 +16,9 @@ mod shape;
 mod trim;
 
 pub use area::{Combine, combine, grow, stroke_area};
-pub use change::{Modifier, NewShape, add_shape, center_path, change_points, convert_to_path, set_form, set_modifier};
+pub use change::{
+    Modifier, NewShape, add_part, add_shape, center_path, change_points, convert_to_path, set_form, set_modifier,
+};
 pub use contour::{bounds, is_straight, outline, segment, segment_count, to_point};
 pub use edge::{EdgePoint, soft_edge};
 pub use form::{ellipse, polygon, rectangle, star};

@@ -1,7 +1,7 @@
 //! What the layer has: its own sections, its shapes and animators, and under a line its effects in the order they are
 //! drawn. Dragging a row changes the order.
 
-use super::{Properties, Section, Shown};
+use super::{Properties, Section, Shown, mask};
 use app_project::{Address, Family, Item, ItemId, Layer, Thing, Value};
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::icons::{icon, of_command, of_layer, of_part};
@@ -41,7 +41,7 @@ impl Properties {
                 }
                 let places: Vec<_> =
                     (0..items.len()).map(|i| row(list, top + tokens::CONTROL_SMALL * i as f32)).collect();
-                self.family(ui, desk, layer, (family, items), &places);
+                self.family(ui, desk, Thing::Layer(layer.id), (family, items), &places);
                 top += tokens::CONTROL_SMALL * items.len() as f32;
             }
             let _ = ui.allocate_space(vec2(1.0, top - start + tokens::SPACE_4));
@@ -72,8 +72,15 @@ impl Properties {
     }
 
     /// One list that is sorted among itself.
-    fn family(&mut self, ui: &mut Ui, desk: &mut Desk, layer: &Layer, (family, items): (Family, &[Item]), at: &[Rect]) {
-        let list = ui.scope_id().with(("sorted", layer.id, family));
+    pub(super) fn family(
+        &mut self,
+        ui: &mut Ui,
+        desk: &mut Desk,
+        holder: Thing,
+        (family, items): (Family, &[Item]),
+        at: &[Rect],
+    ) {
+        let list = ui.scope_id().with(("sorted", holder, family));
         let order = reorder::run(ui, list, Along::Y, at);
         let picked: Vec<usize> =
             items.iter().enumerate().filter(|(_, i)| desk.app.session.parts.contains(&i.id)).map(|(n, _)| n).collect();
@@ -81,16 +88,23 @@ impl Properties {
         let last = order.carried.iter().copied();
         for n in (0..items.len()).filter(still).chain(last) {
             let (Some(item), Some(rect)) = (items.get(n), order.places.get(n)) else { continue };
-            let response = self.part(ui, desk, (family, item), *rect);
+            let response = self.part(ui, desk, holder, (family, item), *rect);
             reorder::grab(list, &response, n, &picked);
         }
         if let Some(new) = order.dropped {
-            let done = desk.app.sort_parts(Thing::Layer(layer.id), family, &new);
+            let done = desk.app.sort_parts(holder, family, &new);
             desk.check(done);
         }
     }
 
-    fn part(&mut self, ui: &mut Ui, desk: &mut Desk, (family, item): (Family, &Item), rect: Rect) -> Response {
+    fn part(
+        &mut self,
+        ui: &mut Ui,
+        desk: &mut Desk,
+        holder: Thing,
+        (family, item): (Family, &Item),
+        rect: Rect,
+    ) -> Response {
         let id = ui.scope_id().with(("part", item.id));
         let response = ui.interact(rect, id, Sense::click_and_drag());
         let sign = of_part(family, item.kind.as_str());
@@ -122,23 +136,31 @@ impl Properties {
             );
             right = at - width(ui.painter(), &words, Type::Number) - tokens::SPACE_1;
         }
+        let in_mask = matches!(holder, Thing::Mask(_));
+        if in_mask {
+            right = mask::mode(ui, desk, item.id, rect.with_max_x(right - tokens::SPACE_1));
+        }
         let words = rect.with_min_x(rect.left() + NAME).with_max_x(right);
         rename::name(ui, desk, Thing::Item(item.id), words, Type::Label, color);
         if response.clicked() {
-            self.pick(ui, desk, item.id);
+            self.pick(ui, desk, holder, item.id);
         }
         if let Some(at) = keys::menu_wanted(&response) {
             if !desk.app.session.parts.contains(&item.id) {
-                self.pick(ui, desk, item.id);
+                self.pick(ui, desk, holder, item.id);
             }
             menu::open(ui.ctx(), id, at, tokens::MENU_MIN_WIDTH);
         }
-        part_menu(ui, desk, id, family);
+        part_menu(ui, desk, id, if in_mask { mask::MENU } else { menu_on(family) });
         response
     }
 
     /// The same part on every picked layer is picked with it, so what is done to one is done to all.
-    fn pick(&mut self, ui: &Ui, desk: &mut Desk, id: ItemId) {
+    fn pick(&mut self, ui: &Ui, desk: &mut Desk, holder: Thing, id: ItemId) {
+        if matches!(holder, Thing::Mask(_)) {
+            // The effect stays picked: it is what shows the mask.
+            return desk.app.pick_shape(holder, id, keys::adds_to_pick(ui.ctx()));
+        }
         let same = desk.app.same_part(id);
         let parts = &mut desk.app.session.parts;
         if !keys::adds_to_pick(ui.ctx()) {
@@ -155,7 +177,7 @@ impl Properties {
 /// Where the names begin.
 const NAME: f32 = 32.0;
 
-fn row(list: Rect, top: f32) -> Rect {
+pub(super) fn row(list: Rect, top: f32) -> Rect {
     list.with_min_y(top).with_max_y(top + tokens::CONTROL_SMALL)
 }
 
@@ -183,24 +205,31 @@ fn mix(desk: &Desk, item: &Item) -> Option<f64> {
     }
 }
 
-fn part_menu(ui: &Ui, desk: &mut Desk, id: Id, family: Family) {
-    menu::show(ui.ctx(), id, |m| part_rows(desk, m, family));
+/// Groups of commands with a line between them. What takes the part away comes last.
+fn menu_on(family: Family) -> &'static [&'static [&'static str]] {
+    if family == Family::Shape { SHAPE_MENU } else { MENU }
+}
+
+const MENU: &[&[&str]] = &[&["part.reset"], NAME_AND_PLACE, &["part.delete"]];
+const SHAPE_MENU: &[&[&str]] = &[&["part.reset"], NAME_AND_PLACE, mask::ON_SHAPES, &["part.delete"]];
+const NAME_AND_PLACE: &[&str] = &["effect_name.rename", "part.duplicate", "part.move_up", "part.move_down"];
+
+fn part_menu(ui: &Ui, desk: &mut Desk, id: Id, groups: &[&[&str]]) {
+    menu::show(ui.ctx(), id, |m| groups_of(desk, m, groups));
 }
 
 /// What can be done with the picked parts, wherever they are shown.
 pub fn part_rows(desk: &mut Desk, m: &mut menu::Menu<'_>, family: Family) {
-    m.command(desk, "part.reset");
-    m.line();
-    m.command(desk, "effect_name.rename");
-    m.command(desk, "part.duplicate");
-    m.command(desk, "part.move_up");
-    m.command(desk, "part.move_down");
-    if family == Family::Shape {
-        m.line();
-        for id in ["trim", "repeat", "offset", "to_path", "close", "reverse"] {
-            m.command(desk, &format!("shape.{id}"));
+    groups_of(desk, m, menu_on(family));
+}
+
+fn groups_of(desk: &mut Desk, m: &mut menu::Menu<'_>, groups: &[&[&str]]) {
+    for (i, group) in groups.iter().enumerate() {
+        if i > 0 {
+            m.line();
+        }
+        for id in *group {
+            m.command_row(desk, id, &Row { danger: i + 1 == groups.len(), ..Row::default() });
         }
     }
-    m.line();
-    m.command_row(desk, "part.delete", &Row { danger: true, ..Row::default() });
 }

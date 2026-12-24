@@ -64,11 +64,12 @@ impl App {
         LOOK.into_iter().filter_map(value).collect()
     }
 
-    /// The Mask effect of a layer that is picked and has no mask yet: a drawing goes into that one.
+    /// The picked Mask effect of a layer that has no mask yet: a drawing goes into that one.
     pub(crate) fn empty_mask_effect(&self, layer: LayerId) -> Option<ItemId> {
-        let effect = self.shown_effect().filter(|_| self.session.active == Some(layer))?;
-        let is_mask = self.store.project().item(effect).is_some_and(|i| i.kind.as_str() == MASK);
-        (is_mask && self.mask_of(effect).is_none()).then_some(effect)
+        let project = self.store.project();
+        let effects = project.items(Thing::Layer(layer)).map_or(&[][..], |i| i.of(Family::Effect));
+        let mut picked = effects.iter().filter(|e| self.session.parts.contains(&e.id) && e.kind.as_str() == MASK);
+        picked.find(|e| self.mask_of(e.id).is_none()).map(|e| e.id)
     }
 
     /// Picks what was made.

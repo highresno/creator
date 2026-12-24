@@ -108,7 +108,7 @@ impl App {
     }
 
     /// A click on a shape. `more` = add it, or take it out again.
-    pub(crate) fn pick_shape(&mut self, holder: Thing, shape: ItemId, more: bool) {
+    pub fn pick_shape(&mut self, holder: Thing, shape: ItemId, more: bool) {
         let mut picked: BTreeSet<_> = self.picked_shapes(holder).into_iter().filter(|_| more).collect();
         if !picked.remove(&shape) {
             picked.insert(shape);

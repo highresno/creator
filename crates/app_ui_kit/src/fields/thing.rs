@@ -1,36 +1,74 @@
 //! A value that points at something: a mask, a layer, a file. A list he can search, with nothing on top.
 
-use super::{Field, open_list, put, touched};
+use super::value_menu::plain;
+use super::{Field, open_list, put, touched_with};
 use crate::Desk;
 use crate::buttons::dropdown;
-use crate::menu::{self, Pointed, Row};
+use crate::menu::{self, Menu, Pointed, Row};
 use crate::paint::width;
+use crate::rename;
 use crate::tokens::{self, Type};
-use app_labels::find::fitting;
-use app_project::{Thing, Value};
+use app_commands::ViewRequest;
+use app_labels::find::{fits, fitting};
+use app_project::schema::Control;
+use app_project::{MaskId, Thing, ThingKind, Value};
 use egui::{Rect, Ui};
 
-pub(super) fn thing(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, now: Option<Thing>) {
+pub(super) fn thing(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, now: Option<Thing>) {
     let name = |desk: &Desk, thing: Option<Thing>| match thing {
         Some(thing) => app_labels::thing(desk.app.store.project(), thing),
         None => app_labels::text("value.points_at_nothing").to_owned(),
     };
     let words = name(desk, now);
     let wide = width(ui.painter(), &words, Type::LabelStrong) + tokens::ICON + tokens::SPACE_1;
-    let response = dropdown(ui, field.id, rect.with_min_x((rect.right() - wide).max(rect.left())), &words);
-    touched(ui, desk, field, &response, None);
+    let button = rect.with_min_x((rect.right() - wide).max(rect.left()));
+    let mask = if let Some(Thing::Mask(mask)) = now { Some(mask) } else { None };
+    if let Some(mask) = mask.map(Thing::Mask).filter(|m| rename::is_renaming(ui.ctx(), *m)) {
+        let button = button.with_min_x((button.right() - tokens::RENAME_LEAST).max(rect.left()));
+        rename::over(ui, desk, mask, button, Type::LabelStrong);
+        return;
+    }
+    let response = dropdown(ui, field.id, button, &words);
+    touched_with(ui, desk, field, &response, None, |m, desk| {
+        if let Some(mask) = mask {
+            on_mask(m, desk, field, mask);
+        }
+    });
     let list = field.id.with("things");
     if response.clicked() {
         open_list(ui, desk, field.at, list, rect);
     }
+    let is_mask_field = field.spec.control() == Control::Picker(ThingKind::Mask);
     menu::searched(ui.ctx(), list, |m, typed| {
         let all = std::iter::once(None).chain(desk.app.may_point_at(field.at).into_iter().map(Some));
         let found = fitting(all.map(|t| (t, name(desk, t))).collect::<Vec<_>>(), typed);
         for (thing, words) in &found {
-            let row = Row { words, current: *thing == now, ..Row::default() };
+            // A mask is shared: how many use it says what a change of it would reach.
+            let users = if let Some(Thing::Mask(mask)) = thing { desk.app.mask_users(*mask) } else { 0 };
+            let (users, any) = (users.to_string(), users > 0);
+            let row = Row { words, current: *thing == now, key: any.then_some(&users), ..Row::default() };
             if m.row(&row) == Pointed::Chosen {
                 put(desk, field, false, Value::Ref(*thing));
             }
         }
+        let new = app_labels::text("command.mask.new");
+        if is_mask_field
+            && fits(new, typed).is_some()
+            && m.row(&Row { words: new, ..Row::default() }) == Pointed::Chosen
+        {
+            let done = desk.app.give_new_mask(field.at);
+            desk.check(done);
+        }
     });
+}
+
+/// What can be done to the mask itself, over what is done to every value.
+fn on_mask(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, mask: MaskId) {
+    if m.row(&Row { words: app_labels::text("menu.rename"), ..Row::default() }) == Pointed::Chosen {
+        desk.app.requests.push(ViewRequest::Rename(Thing::Mask(mask)));
+    }
+    let alone = desk.app.mask_users(mask) < 2;
+    plain(m, desk, "menu.mask_own", None, alone, |d| d.app.give_own_mask(field.at));
+    plain(m, desk, "menu.mask_remove", None, false, |d| d.app.set_value(field.at, |_| Value::Ref(None)));
+    m.line();
 }

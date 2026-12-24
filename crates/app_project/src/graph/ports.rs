@@ -112,8 +112,12 @@ impl Project {
         ParamSpec { choices: Choices::Own(choices.into()), ..spec }
     }
 
-    /// Red, green and blue are called hue, saturation and value when that is what they are.
-    pub(crate) fn reworded(item: &Item, spec: Cow<'static, ParamSpec>) -> Cow<'static, ParamSpec> {
+    /// Red, green and blue are called hue, saturation and value when that is what they are. A shape can do
+    /// less in a mask than on a layer.
+    pub(crate) fn reworded(&self, item: &Item, spec: Cow<'static, ParamSpec>) -> Cow<'static, ParamSpec> {
+        if spec.key == "combine" && matches!(self.holder(item.id), Some(Thing::Mask(_))) {
+            return Cow::Borrowed(&schema::COMBINE_IN_A_MASK);
+        }
         let hsv = matches!(item.params.get("color_model").map(|p| &p.base), Some(Value::Choice(c)) if &**c == "hsv");
         let word = match (hsv, spec.key.as_ref()) {
             (true, "channel_1") => "port.hue",
@@ -142,7 +146,7 @@ impl Project {
     pub(crate) fn node_spec(&self, item: &Item, key: &str) -> Option<Cow<'static, ParamSpec>> {
         let fixed = item.spec(Family::Node).and_then(|k| schema::item_params(Family::Node, k).find(|s| s.key == key));
         let made = || self.made_specs(item).into_iter().find(|s| s.key == key).map(Cow::Owned);
-        fixed.map(|s| Self::reworded(item, Cow::Borrowed(s))).or_else(made)
+        fixed.map(|s| self.reworded(item, Cow::Borrowed(s))).or_else(made)
     }
 
     /// The sockets and wires of a graph, to ask many things about one version of it.

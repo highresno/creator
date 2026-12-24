@@ -129,6 +129,8 @@ pub enum ViewRequest {
     EditExpression,
     /// Choose the parent of the picked layers from a list.
     PickParent,
+    /// Choose a mask from a list, for the picked layers to share.
+    PickMask,
     /// Choose a label colour for the picked layers from a list.
     PickLabel,
     /// Choose the comp to go to from a list.
