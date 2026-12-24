@@ -18,26 +18,21 @@ fn letters<'a>(layout: &'a Layout, line: &Line) -> &'a [Letter] {
     layout.letters.get(line.letters.clone()).unwrap_or_default()
 }
 
+/// `share` = how far through the letter, in the direction it reads.
+fn edge(letter: &Letter, share: f64) -> f64 {
+    letter.x + letter.advance * if letter.level.is_rtl() { 1.0 - share } else { share }
+}
+
 pub fn caret(layout: &Layout, at: usize) -> Caret {
     let line = layout.lines.iter().rposition(|l| l.range.start <= at).unwrap_or(0);
     let Some(found) = layout.lines.get(line) else { return Caret { x: 0.0, top: 0.0, bottom: 0.0, line } };
-    let mut x = found.x;
-    for letter in letters(layout, found) {
-        if letter.is_break {
-            if at <= letter.range.start {
-                break;
-            }
-            continue;
-        }
+    let mut x = found.x; // nothing before it
+    let on_line = || letters(layout, found).iter().filter(|l| !l.is_break);
+    if let Some(letter) = on_line().find(|l| l.range.contains(&at)) {
         // Inside a ligature it stands a share of the way.
-        let share = (at.saturating_sub(letter.range.start) as f64 / letter.range.len().max(1) as f64).min(1.0);
-        if at >= letter.range.start {
-            let share = if letter.is_backward { 1.0 - share } else { share };
-            x = letter.x + letter.advance * share;
-        }
-        if letter.range.contains(&at) {
-            break;
-        }
+        x = edge(letter, (at - letter.range.start) as f64 / letter.range.len() as f64);
+    } else if let Some(before) = on_line().rfind(|l| l.range.end <= at) {
+        x = edge(before, 1.0);
     }
     Caret { x, top: found.y - found.ascent, bottom: found.y + found.descent, line }
 }

@@ -199,3 +199,12 @@ fn a_change_goes_on_the_picked_animator_unless_it_has_it() {
     assert_eq!(scene.add_change(Some(first), "position"), first);
     assert_ne!(scene.add_change(Some(first), "position"), first);
 }
+
+#[test]
+fn an_animator_without_changes_leaves_joined_letters_alone() {
+    let mut scene = Scene::new("office");
+    let joined = scene.picture(10).layout.letters.len();
+    assert!(joined < 6);
+    scene.animator(&[]);
+    assert_eq!(scene.picture(10).layout.letters.len(), joined);
+}

@@ -3,6 +3,7 @@
 use crate::layout::{Layout, Letter, Line};
 use crate::style::{Align, TextBox, TextValues};
 use std::collections::BTreeSet;
+use unicode_bidi::BidiInfo;
 
 pub(crate) fn place(values: &TextValues, mut letters: Vec<Letter>, shrink: f64) -> Layout {
     let paragraph = &values.paragraph;
@@ -57,21 +58,24 @@ fn break_lines(values: &TextValues, letters: &[Letter], indent: f64) -> Vec<Line
     let mut line = open(0, 0, true);
     let mut wide = 0.0;
     let mut i = 0;
+    // The last place on the line where it may end.
+    let mut last_end = None;
     while let Some(letter) = letters.get(i) {
         let end = wide + line.indent + letter.advance - letter.tracking;
         // Spaces hang outside the box, and a line always has at least one letter.
         let is_over = !letter.is_break && !letter.is_space && width.is_some_and(|width| end > width + 0.01);
-        let first = line.letters.start + 1;
-        if is_over && first <= i {
-            let can_end = |at: &usize| letters.get(*at).is_some_and(|l| ends.contains(&l.range.start));
+        if line.letters.start < i && ends.contains(&letter.range.start) {
+            last_end = Some(i);
+        }
+        if is_over && line.letters.start < i {
             // A word wider than the box ends where it must, unless the letters can get smaller.
-            let at = (first..=i).rev().find(can_end).or((!keeps_words).then_some(i));
+            let at = last_end.or((!keeps_words).then_some(i));
             if let Some((at, next)) = at.and_then(|at| Some((at, letters.get(at)?))) {
                 let start = next.range.start;
                 let (range, on_line) = (line.range.start..start, line.letters.start..at);
                 lines.push(Line { range, letters: on_line, is_wrapped: true, ..line });
                 line = open(start, at, false);
-                (wide, i) = (0.0, at);
+                (wide, i, last_end) = (0.0, at, None);
                 continue;
             }
         }
@@ -82,7 +86,7 @@ fn break_lines(values: &TextValues, letters: &[Letter], indent: f64) -> Vec<Line
         if letter.is_break {
             let next = open(letter.range.end, i, true);
             lines.push(std::mem::replace(&mut line, next));
-            wide = 0.0;
+            (wide, last_end) = (0.0, None);
         }
     }
     lines.push(line);
@@ -140,15 +144,23 @@ pub(crate) fn flow(values: &TextValues, layout: &mut Layout) {
     for line in &mut layout.lines {
         let room = layout.size[0] - line.indent - ink_width(&layout.letters, line);
         let ink = inked(&layout.letters, line);
+        let seen = ink.len();
         let spaces = ink.iter().filter(|l| l.is_space).count();
         let is_spread = align == Align::Justify && is_boxed && line.is_wrapped && spaces > 0;
         let gap = if is_spread { room / spaces as f64 } else { 0.0 };
         // With a lean the indent only takes its share, so the line stays in the middle of what is left.
         line.x = layout.left + line.indent * (1.0 - lean) + room * lean;
-        let mut x = line.x;
-        for letter in layout.letters.get_mut(line.letters.clone()).into_iter().flatten() {
+        let on_line = layout.letters.get_mut(line.letters.clone()).unwrap_or_default();
+        // Spaces at the end go with the paragraph, whatever is before them.
+        let level = |(i, l): (usize, &Letter)| if i < seen { l.level } else { l.base_level };
+        let levels: Vec<_> = on_line.iter().enumerate().map(level).collect();
+        let order = BidiInfo::reorder_visual(&levels);
+        let hanging = order.iter().take_while(|i| **i >= seen).filter_map(|i| on_line.get(*i));
+        let mut x = if seen == 0 { line.x } else { line.x - hanging.map(|l| l.advance).sum::<f64>() };
+        for i in order {
+            let Some(letter) = on_line.get_mut(i) else { continue };
             letter.x = x;
-            x += letter.advance + if letter.is_space { gap } else { 0.0 };
+            x += letter.advance + if letter.is_space && i < seen { gap } else { 0.0 };
         }
     }
 }

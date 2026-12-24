@@ -4,6 +4,9 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-24 | Text from right to left, also mixed with other text, reads, breaks and animates in the order it is typed | The prototype mixed up its lines and the caret | yes |
+| 2026-12-24 | A repeater stops when a copy is 10 000 times bigger than the shape | The numbers would run out and the app with them | no |
+| 2026-12-24 | "Animate text" adds to every picked animator that does not have it yet | As shape commands do for every picked shape | yes |
 | 2026-12-24 | Films play from a light copy when they are too heavy for the PC, and he does not have to ask for it | The prototype could only play what the browser can | no |
 | 2026-12-24 | An export stops when a file is gone or a picture fails, and says which | A film with a hole in it must not get out | yes |
 | 2026-12-24 | A word that is wider than its box makes the text shrink with "Shrink", instead of being broken | The point of it is that the text fits as it is | yes |

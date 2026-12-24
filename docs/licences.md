@@ -21,6 +21,7 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `harfrust` | Shaping text: kerning, joined letters, accents | MIT |
 | `fontdb` | Finding the fonts on the computer | MIT |
 | `unicode-segmentation` | What is one character, one word | MIT or Apache-2.0 |
+| `unicode-bidi` | Text from right to left, also mixed | MIT or Apache-2.0 |
 | `unicode-linebreak` | Where a line may end | Apache-2.0 |
 | Google Sans Flex | The built-in font. Its licence is in `crates/app_text/assets/` | SIL Open Font License 1.1 |
 

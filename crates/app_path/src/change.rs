@@ -1,7 +1,7 @@
 //! Changes to shapes that are more than one value: for commands and tools, inside `Store::edit` or a drag.
 
 use crate::contour::{bounds, moved_path, to_point};
-use crate::shape::{Form, own_path};
+use crate::shape::{Form, corners, own_path};
 use app_project::content::Path;
 use app_project::schema::Sizes;
 use app_project::{
@@ -150,11 +150,11 @@ fn path_over_time(edit: &Edit<'_>, shape: ItemId, run: Option<&dyn Expressions>)
         eval = eval.with_expressions(run);
     }
     let comp = project.comp_of(Thing::Item(shape))?;
-    let path_at = |frame| own_path(&eval.values(Thing::Item(shape), Moment::new(comp.id, frame)));
-    let props: Vec<&Prop> = FORM_NUMBERS.iter().filter_map(|p| project.prop(&at(shape, p))).collect();
+    let values_at = |frame| eval.values(Thing::Item(shape), Moment::new(comp.id, frame));
     // One number of corners for all keys: a path can only move between keys with the same points.
-    let corners = path_at(Frame(0)).contours.first().map(|c| c.points.len());
-    let same = |path: &Arc<Path>| path.contours.first().map(|c| c.points.len()) == corners;
+    let corners = corners(&values_at(Frame(0)));
+    let path_at = |frame| own_path(&values_at(frame), corners);
+    let props: Vec<&Prop> = FORM_NUMBERS.iter().filter_map(|p| project.prop(&at(shape, p))).collect();
     let moving: Vec<&&Prop> = props.iter().filter(|p| p.is_animated()).collect();
     let is_driven = props.iter().any(|p| !p.drivers.is_empty() || p.expression.as_ref().is_some_and(|e| e.enabled));
     let is_straight = |p: &Prop| p.keys.iter().all(|k| k.after.is_empty() && k.before.is_empty());
@@ -174,7 +174,6 @@ fn path_over_time(edit: &Edit<'_>, shape: ItemId, run: Option<&dyn Expressions>)
         _ => false,
     };
     let mut paths: Paths = frames.into_iter().map(|f| (f, (path_at(f), holds(f)))).collect();
-    paths.retain(|_, (path, _)| same(path));
     let still = path_at(Frame(0));
     let first = paths.values().next().map(|(p, _)| Arc::clone(p));
     if paths.values().all(|(p, _)| Some(p) == first.as_ref()) {

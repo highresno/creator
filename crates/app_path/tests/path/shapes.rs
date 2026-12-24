@@ -123,3 +123,41 @@ fn a_line_without_a_fill_gets_a_stroke() {
     assert_eq!(drawn.len(), 1);
     assert!(matches!(drawn[0].mark, Mark::Stroke(pen) if pen.side == Side::Center));
 }
+
+#[test]
+fn shapes_scaled_to_nothing_or_without_an_end_do_no_harm() {
+    for (scale, size) in [([0.0, 0.0], [100.0; 2]), ([0.0, 100.0], [100.0; 2]), ([100.0; 2], [0.0, 100.0])] {
+        let mut scene = Scene::new();
+        scene.add(Form::Rectangle, [0.0; 2], [50.0; 2]);
+        let shape = scene.add(Form::Rectangle, [0.0; 2], size);
+        for (param, value) in [
+            ("scale", Value::Pair(scale)),
+            ("corner_radius", Value::Number(10.0)),
+            ("offset_on", Value::Bool(true)),
+            ("combine", Value::Choice("add".into())),
+        ] {
+            scene.set(shape, param, value);
+        }
+        let bounds = scene.picture(0).bounds().unwrap();
+        assert!(bounds.is_finite() && bounds.width() >= 50.0, "{bounds:?}");
+    }
+}
+
+#[test]
+fn copies_that_grow_end_before_they_are_endless() {
+    for combine in ["own", "add"] {
+        let mut scene = Scene::new();
+        scene.add(Form::Rectangle, [0.0; 2], [50.0; 2]);
+        let shape = scene.add(Form::Ellipse, [0.0; 2], [100.0; 2]);
+        for (param, value) in [
+            ("repeat_on", Value::Bool(true)),
+            ("repeat_copies", Value::Number(400.0)),
+            ("repeat_scale", Value::Number(200.0)),
+            ("combine", Value::Choice(combine.into())),
+        ] {
+            scene.set(shape, param, value);
+        }
+        let bounds = scene.picture(0).bounds().unwrap();
+        assert!(bounds.width() > 1e5 && bounds.width() < 1e7, "{bounds:?}");
+    }
+}

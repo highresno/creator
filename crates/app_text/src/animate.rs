@@ -1,5 +1,6 @@
 //! What the animators do to the letters, in the order they are in the list. A later one moves what the earlier ones made.
 
+use crate::change::does_anything;
 use crate::face::{Instance, Placed, Setting};
 use crate::layout::{Layout, Letter};
 use crate::lines::flow;
@@ -42,8 +43,8 @@ pub(crate) fn animators<'a>(eval: &Eval<'a>, layer: LayerId) -> impl Iterator<It
 
 /// Ligatures come apart when letters move one by one.
 pub(crate) fn moves_letters(eval: &Eval<'_>, layer: LayerId, moment: Moment) -> bool {
-    let unit = |item: &Item| eval.values(Thing::Item(item.id), moment).choice("unit");
-    animators(eval, layer).any(|item| Unit::from_code(&unit(item)) == Unit::Letter)
+    let unit = |item: &Item| Unit::from_code(&eval.values(Thing::Item(item.id), moment).choice("unit"));
+    animators(eval, layer).any(|item| does_anything(item) && unit(item) == Unit::Letter)
 }
 
 pub(crate) fn still_looks(layout: &Layout) -> Vec<Look> {
@@ -55,7 +56,7 @@ pub(crate) fn still_looks(layout: &Layout) -> Vec<Look> {
         stroke_color: letter.style.stroke_color,
         stroke_width: letter.style.stroke_width,
         clip: None,
-        instance: Arc::clone(&letter.style.instance),
+        instance: Arc::clone(&letter.instance),
         glyphs: letter.glyphs.clone(),
     };
     layout.letters.iter().map(look).collect()
@@ -82,7 +83,7 @@ pub(crate) fn animate(
             Running { axes: axes.collect(), timing: Timing::new(&values, units.len(), clock), units, values }
         })
         .collect();
-    let mut settings: Vec<Setting> = layout.letters.iter().map(|l| l.style.setting.clone()).collect();
+    let mut settings: Vec<Setting> = layout.letters.iter().map(|l| l.setting.clone()).collect();
     for one in &running {
         one.move_apart(layout);
         one.move_axes(layout, &mut looks, &mut settings);
@@ -156,7 +157,7 @@ impl Running<'_> {
             else {
                 continue;
             };
-            let face = &letter.style.face;
+            let face = &letter.face;
             let next = face.moved(setting, &self.axes, weight);
             if next == *setting {
                 continue;

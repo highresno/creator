@@ -1,5 +1,5 @@
 use app_project::content::{Font, FontAxis};
-use harfrust::{Buffer, Feature, ShapeOptions, ShaperFont, shape};
+use harfrust::{Buffer, Direction, Feature, ShapeOptions, ShaperFont, shape};
 use kurbo::BezPath;
 use skrifa::font::name::NameId;
 use skrifa::font::{Font as FontFile, Source, Variation};
@@ -46,8 +46,8 @@ pub struct Setting(Arc<[i64]>);
 
 const STEPS: f64 = 50.0;
 
-/// Text, and which features are on or off.
-type Wanted = (String, Vec<(Arc<str>, bool)>);
+/// Text, which features are on or off, and if it goes from right to left.
+type Wanted = (String, Vec<(Arc<str>, bool)>, bool);
 
 /// A face with its axes set.
 pub(crate) struct Instance {
@@ -88,7 +88,12 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// What is kept for `key`, or what `make` gives.
-fn known<K: Hash + Eq, V: Clone>(kept: &Mutex<HashMap<K, V>>, most: usize, key: K, make: impl FnOnce(&K) -> V) -> V {
+pub(crate) fn known<K: Hash + Eq, V: Clone>(
+    kept: &Mutex<HashMap<K, V>>,
+    most: usize,
+    key: K,
+    make: impl FnOnce(&K) -> V,
+) -> V {
     if let Some(value) = lock(kept).get(&key) {
         return value.clone();
     }
@@ -227,15 +232,16 @@ impl Instance {
         })
     }
 
-    /// Text in one style as glyphs, in the order they stand from left to right. `features` = on or off.
-    pub(crate) fn shape(&self, text: &str, features: &[(Arc<str>, bool)]) -> Arc<[Cluster]> {
-        known(&self.runs, MOST_RUNS, (text.to_owned(), features.to_vec()), |(text, features)| {
+    /// Text in one style and one direction as glyphs, in the order it is typed. `features` = on or off.
+    pub(crate) fn shape(&self, text: &str, features: &[(Arc<str>, bool)], is_backward: bool) -> Arc<[Cluster]> {
+        known(&self.runs, MOST_RUNS, (text.to_owned(), features.to_vec(), is_backward), |(text, features, _)| {
             let wanted = features.iter().filter_map(|(tag, on)| {
                 Some(Feature::new(harfrust::Tag::new_checked(tag.as_bytes()).ok()?, u32::from(*on), ..))
             });
             let wanted: Vec<Feature> = wanted.collect();
             let mut buffer = Buffer::new();
             buffer.push_str(text);
+            buffer.set_direction(if is_backward { Direction::RightToLeft } else { Direction::LeftToRight });
             buffer.guess_segment_properties();
             if shape(&ShaperFont::new(self.scaler.font()), &mut buffer, ShapeOptions::new().features(&wanted)).is_err()
             {
@@ -253,6 +259,9 @@ impl Instance {
                 cluster.glyphs.push(Placed { id: info.glyph_id, x, y: em(at.y_offset) });
                 cluster.advance += em(at.x_advance);
                 cluster.missing |= info.glyph_id == 0;
+            }
+            if is_backward {
+                out.reverse(); // the shaper gives them as they stand
             }
             out.into()
         })

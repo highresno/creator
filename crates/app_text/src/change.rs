@@ -21,6 +21,11 @@ pub fn does_change(animator: &Item, what: &str) -> bool {
     switch.is_some_and(|p| p.base == Value::Bool(true))
 }
 
+pub(crate) fn does_anything(animator: &Item) -> bool {
+    changes().any(|what| does_change(animator, what))
+        || animator.params.iter().any(|(key, _)| key.as_str().starts_with(AXIS))
+}
+
 /// Adds a change to `animator`, or to a new one when there is none or it has this change already. `frame` = the
 /// playhead, for what the text looks like now.
 pub fn add_change(

@@ -54,7 +54,7 @@ pub(crate) fn new_layer(
         let home = e.project().comp(comp).cloned().ok_or(EditError::Missing("the comp"))?;
         let below = active.and_then(|a| home.layer(a)).map(|l| l.track);
         let track = match home.tracks.first() {
-            Some(first) if home.layers().next().is_none() => first.id,
+            Some(first) if home.layers().next().is_none() && !first.locked => first.id,
             _ => e.add_track(comp, below)?,
         };
         let name = Name::next(kind.code(), home.layers().map(|l| &l.name));

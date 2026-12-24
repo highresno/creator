@@ -4,8 +4,8 @@ use crate::add_cmds::new_layer;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
 use app_project::schema::AXIS;
-use app_project::{Address, Edit, EditError, Eval, Family, LayerId, LayerKind, Moment, Thing, Value};
-use app_text::{Fonts, add_change, layout, text_values};
+use app_project::{Address, Edit, EditError, Eval, Family, ItemId, LayerId, LayerKind, Moment, Thing, Value};
+use app_text::{Fonts, add_change, does_change, layout, text_values};
 use app_time::Frame;
 
 /// The command, and what the animator changes (`app_text::changes`, or an axis).
@@ -81,8 +81,11 @@ fn place_text(e: &mut Edit<'_>, layer: LayerId, fonts: &Fonts) -> Result<(), Edi
     let comp = e.project().comp_of(owner).cloned().ok_or(EditError::Missing("the comp"))?;
     let [width, height] = comp.size.map(f64::from);
     let frame = Frame(0);
+    let font = e.project().font_of(owner).cloned().ok_or(EditError::Missing("the font"))?;
     let mut set = |param: &str, value: Value| e.change_value(&Address::new(owner, param), frame, &value, false);
     set("font_size", Value::Number((height * 0.1).round().max(8.0)))?;
+    // The same font again: its axes follow the size, as when he picks one.
+    set("font", Value::Font(font))?;
     set("align", Value::Choice("center".into()))?;
     set("position", Value::Pair([width / 2.0, height / 2.0]))?;
     let values = text_values(&Eval::new(e.project()), fonts, layer, Moment::new(comp.id, frame));
@@ -91,19 +94,24 @@ fn place_text(e: &mut Edit<'_>, layer: LayerId, fonts: &Fonts) -> Result<(), Edi
     e.change_value(&Address::new(owner, "anchor"), frame, &Value::Pair([0.0, tall / 2.0]), false)
 }
 
-/// On the picked animator of each text, else on a new one, which is then the picked one.
+/// On the picked animators of each text that do not change this yet, else on a new one, which is then the picked one.
 fn animate(app: &mut App, what: &str) -> Result<(), EditError> {
     let (texts, frame) = (texts(app, what), app.session.frame);
-    let picked: Vec<_> = app.target_parts(Family::Animator).into_iter().map(|i| i.id).collect();
+    let picked: Vec<_> = app.target_parts(Family::Animator).into_iter().filter(|a| !does_change(a, what)).collect();
+    let picked: Vec<_> = picked.into_iter().map(|a| a.id).collect();
     let animators = app.store.edit("text.animate", app.place(), |e| {
-        let one = |layer: &LayerId| {
-            let here = |id| e.project().holder(id) == Some(Thing::Layer(*layer));
-            let picked = picked.iter().copied().rfind(|id| here(*id));
-            add_change(e, *layer, picked, what, frame)
-        };
-        texts.iter().map(one).collect::<Result<Vec<_>, _>>()
+        let mut used = Vec::new();
+        for layer in texts {
+            let is_here = |id: &ItemId| e.project().holder(*id) == Some(Thing::Layer(layer));
+            let here: Vec<_> = picked.iter().copied().filter(is_here).map(Some).collect();
+            for animator in if here.is_empty() { vec![None] } else { here } {
+                used.push(add_change(e, layer, animator, what, frame)?);
+            }
+        }
+        Ok(used)
     })?;
-    app.session.parts.retain(|id| !picked.contains(id));
+    let gone: Vec<_> = app.target_parts(Family::Animator).into_iter().map(|a| a.id).collect();
+    app.session.parts.retain(|id| !gone.contains(id));
     app.session.parts.extend(animators);
     Ok(())
 }

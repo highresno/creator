@@ -1,3 +1,4 @@
+use app_geom::draw::Drawn;
 use app_project::content::BrushStroke;
 use kurbo::{Point, Rect};
 use std::collections::HashMap;
@@ -105,10 +106,18 @@ impl Walk {
     }
 }
 
+#[derive(Debug)]
+struct Known {
+    stroke: Weak<BrushStroke>,
+    shape: Arc<StrokeShape>,
+    /// The outline of the whole stroke, for one tolerance.
+    whole: Option<(f64, Drawn)>,
+}
+
 /// Keeps what was worked out for each stroke as long as the stroke is in use. One per place that draws.
 #[derive(Debug, Default)]
 pub struct StrokeShapes {
-    known: HashMap<usize, (Weak<BrushStroke>, Arc<StrokeShape>)>,
+    known: HashMap<usize, Known>,
     /// Tidy when there are this many.
     most: usize,
 }
@@ -117,15 +126,29 @@ impl StrokeShapes {
     pub fn of(&mut self, stroke: &Arc<BrushStroke>) -> Arc<StrokeShape> {
         // A stroke we still point at keeps its place in memory, so the same address is the same stroke.
         let place = Arc::as_ptr(stroke).addr();
-        if let Some((_, shape)) = self.known.get(&place) {
-            return Arc::clone(shape);
+        if let Some(known) = self.known.get(&place) {
+            return Arc::clone(&known.shape);
         }
         if self.known.len() >= self.most {
-            self.known.retain(|_, (stroke, _)| stroke.strong_count() > 0);
+            self.known.retain(|_, known| known.stroke.strong_count() > 0);
             self.most = (self.known.len() * 2).max(256);
         }
         let shape = Arc::new(StrokeShape::new(stroke));
-        self.known.insert(place, (Arc::downgrade(stroke), Arc::clone(&shape)));
+        let known = Known { stroke: Arc::downgrade(stroke), shape: Arc::clone(&shape), whole: None };
+        self.known.insert(place, known);
         shape
+    }
+
+    /// The outline of a whole stroke: made once, however often it is drawn.
+    pub(crate) fn whole(&mut self, stroke: &Arc<BrushStroke>, tolerance: f64, make: impl FnOnce() -> Drawn) -> Drawn {
+        let known = self.known.get_mut(&Arc::as_ptr(stroke).addr());
+        match known.as_ref().and_then(|k| k.whole.as_ref()) {
+            Some((of, drawn)) if *of == tolerance => drawn.clone(),
+            _ => {
+                let drawn = make();
+                known.into_iter().for_each(|k| k.whole = Some((tolerance, drawn.clone())));
+                drawn
+            }
+        }
     }
 }

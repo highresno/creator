@@ -110,9 +110,13 @@ pub fn shapes(eval: &Eval<'_>, holder: Thing, moment: Moment) -> Vec<ShapeValues
     outlines.map(|i| read(i.id, &eval.values(Thing::Item(i.id), moment))).collect()
 }
 
-/// The outline a shape has now, in its own pixels.
-pub(crate) fn own_path(values: &Values<'_>) -> Arc<Path> {
-    let (size, corners) = (values.pair("size"), values.number("points").round().max(3.0) as usize);
+pub(crate) fn corners(values: &Values<'_>) -> usize {
+    values.number("points").round().max(3.0) as usize
+}
+
+/// The outline a shape has now, in its own pixels. `corners` = of a polygon or star.
+pub(crate) fn own_path(values: &Values<'_>, corners: usize) -> Arc<Path> {
+    let size = values.pair("size");
     let made = match Form::from_code(&values.choice("form")) {
         Form::Path => {
             let Some(Value::Path(path)) = values.get("path") else { return Arc::default() };
@@ -135,7 +139,7 @@ pub(crate) fn read(item: ItemId, values: &Values<'_>) -> ShapeValues {
     let is_ellipse = Form::from_code(&values.choice("form")) == Form::Ellipse;
     ShapeValues {
         item,
-        path: own_path(values),
+        path: own_path(values, corners(values)),
         place,
         position,
         corner_radius: if is_ellipse { 0.0 } else { values.number("corner_radius") },
@@ -189,6 +193,10 @@ fn pen(values: &Values<'_>) -> Pen {
     }
 }
 
+/// How many times bigger than the shape a copy may be, and how far away in pixels.
+const LARGEST_COPY: f64 = 1e4;
+const FARTHEST_COPY: f64 = 1e7;
+
 impl ShapeValues {
     /// The outline on the layer, before other shapes, offset, trim and copies. This is the line the tools show.
     pub fn outline(&self) -> BezPath {
@@ -211,7 +219,13 @@ impl ShapeValues {
             * Affine::scale(repeat.scale)
             * Affine::translate(-middle);
         let last = f64::from(repeat.copies.saturating_sub(1)).max(1.0);
-        let places = std::iter::successors(Some(Affine::IDENTITY), |place| Some(*place * step));
+        // Copies that grow are soon bigger than anything can show; there they end.
+        let is_near = |place: &Affine| {
+            let [a, b, c, d, x, y] = place.as_coeffs();
+            [a, b, c, d].iter().all(|n| n.abs() < LARGEST_COPY) && x.abs().max(y.abs()) < FARTHEST_COPY
+        };
+        let next = |place: &Affine| Some(*place * step).filter(is_near);
+        let places = std::iter::successors(Some(Affine::IDENTITY), next);
         let opacity = |i: u32| 1.0 + (repeat.opacity - 1.0) * f64::from(i) / last;
         (0..repeat.copies).zip(places).map(|(i, place)| (place, opacity(i))).collect()
     }

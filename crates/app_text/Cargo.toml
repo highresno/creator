@@ -16,5 +16,6 @@ fontdb.workspace = true
 harfrust.workspace = true
 kurbo.workspace = true
 skrifa.workspace = true
+unicode-bidi.workspace = true
 unicode-linebreak.workspace = true
 unicode-segmentation.workspace = true

@@ -5,6 +5,8 @@ use kurbo::{BezPath, CubicBez, ParamCurve, ParamCurveArclen, PathSeg, Point, Vec
 use std::f64::consts::PI;
 
 const ACCURATE: f64 = 1e-3;
+/// Shorter than this is no side: a shape scaled to nothing, or two points on the same spot.
+const NOTHING: f64 = 1e-6;
 
 /// What is cut away at a corner: how far along both sides, and how long the handles of the arc are.
 #[derive(Clone, Copy)]
@@ -28,8 +30,11 @@ pub fn rounded(contour: &Contour, radius: f64, out: &mut BezPath) {
             return None;
         }
         let into = (i + points - 1) % points;
-        let (length_in, length_out) = (lengths.get(into)?, lengths.get(i)?);
-        cut(sides.get(into)?, sides.get(i)?, length_in.min(*length_out), radius)
+        let shortest = lengths.get(into)?.min(*lengths.get(i)?);
+        if shortest < NOTHING {
+            return None;
+        }
+        cut(sides.get(into)?, sides.get(i)?, shortest, radius)
     };
     let mut start = None;
     for (i, side) in sides.iter().enumerate() {

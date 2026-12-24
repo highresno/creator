@@ -60,7 +60,7 @@ fn put(layout: &Layout, letter: usize, look: &Look, mark: Option<(Mark, [f64; 4]
     if letter.is_space || letter.is_break || look.opacity <= 0.0 || look.place.determinant() == 0.0 {
         return;
     }
-    let scale = letter.pixels / letter.style.face.units;
+    let scale = letter.pixels / letter.face.units;
     if scale <= 0.0 {
         return;
     }

@@ -108,3 +108,17 @@ fn copies_start_beside_each_other_and_an_animation_goes_with_its_modifier() {
     modifier(&mut scene, true);
     assert_eq!(scene.picture(0).drawn().len(), 7, "the numbers are as he left them");
 }
+
+#[test]
+fn a_form_with_a_changing_number_of_corners_keeps_its_other_movement() {
+    let mut scene = Scene::new();
+    let shape = scene.add(Form::Star, [100.0, 100.0], [100.0, 100.0]);
+    for (frame, size, corners) in [(0, 100.0, 5.0), (4, 180.0, 9.0), (20, 500.0, 9.0)] {
+        scene.key(shape, "size", frame, Value::Pair([size, size]));
+        scene.key(shape, "points", frame, Value::Number(corners));
+    }
+    scene.edit(|e| convert_to_path(e, shape, None));
+    let width = |frame| scene.picture(frame).bounds().unwrap().width();
+    assert_near(width(20), width(0) * 5.0, 1e-6);
+    assert_near(width(10), width(0) * 3.0, 1e-6);
+}

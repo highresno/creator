@@ -1,14 +1,16 @@
-use crate::face::Face;
+use crate::face::{Face, known};
 use app_project::content::Font;
 use fontdb::{Database, FaceInfo};
 use skrifa::font::{Blob, Format};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 static BUILT_IN: &[u8] = include_bytes!("../assets/google-sans-flex.ttf");
 
 /// Looked through first for a letter the chosen font does not have.
 const STAND_INS: &[&str] = &["Segoe UI", "Segoe UI Symbol", "Segoe UI Historic", "Noto Sans", "DejaVu Sans", "Arial"];
+
+const MOST_STAND_INS: usize = 4096;
 
 /// All fonts that can be used: the one in the app, those on this computer, and files he opened. Projects only name
 /// fonts, so a font that is not here keeps its name and values, and the built-in one stands in until it is back.
@@ -20,7 +22,7 @@ pub struct Fonts {
     open: Mutex<HashMap<String, Option<Arc<Face>>>>,
     /// From files, always at hand.
     files: Vec<Arc<Face>>,
-    stand_ins: Mutex<HashMap<char, Option<Arc<Face>>>>,
+    stand_ins: Mutex<HashMap<String, Option<Arc<Face>>>>,
 }
 
 /// One line in the list of styles.
@@ -117,14 +119,10 @@ impl Fonts {
         if let Some(own) = self.own().find(|f| f.font.key == key) {
             return Some(Arc::clone(own));
         }
-        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(known) = open.get(key) {
-            return known.clone();
-        }
-        let info = self.computer.faces().find(|f| f.post_script_name == key);
-        let face = info.and_then(|info| self.read(info)).map(Arc::new);
-        open.insert(key.to_owned(), face.clone());
-        face
+        known(&self.open, usize::MAX, key.to_owned(), |key| {
+            let info = self.computer.faces().find(|f| f.post_script_name == *key)?;
+            self.read(info).map(Arc::new)
+        })
     }
 
     fn read(&self, info: &FaceInfo) -> Option<Face> {
@@ -138,31 +136,40 @@ impl Fonts {
         Some(face)
     }
 
-    /// A font that has this letter, for when the chosen one does not.
-    pub(crate) fn stand_in(&self, letter: char) -> Option<Arc<Face>> {
-        let mut known = self.stand_ins.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(face) = known.get(&letter) {
-            return face.clone();
-        }
-        let family = |i: &FaceInfo| i.families.first().map_or(String::new(), |(name, _)| name.clone());
-        let rank = |i: &FaceInfo| STAND_INS.iter().position(|n| *n == family(i)).unwrap_or(STAND_INS.len());
-        let mut plain: Vec<_> = self.computer.faces().filter(|i| i.style == fontdb::Style::Normal).collect();
-        plain.retain(|i| i.weight == fontdb::Weight::NORMAL);
-        plain.sort_by_key(|i| (rank(i), family(i)));
-        let has = |i: &&FaceInfo| {
-            let look = |data: &[u8], index| Some(ttf_has(data, index, letter));
-            self.computer.with_face_data(i.id, look).flatten().unwrap_or(false)
-        };
-        let own = self.own().find(|f| f.has(letter)).cloned();
-        let face = own.or_else(|| plain.into_iter().find(has).and_then(|i| self.find(&i.post_script_name)));
-        known.insert(letter, face.clone());
-        face
+    /// A font for a letter the chosen one lacks: one that has all of it, also its accents, else what is missing.
+    pub(crate) fn stand_in(&self, letter: &str, chosen: &Face) -> Option<Arc<Face>> {
+        let missing = || letter.chars().find(|c| !is_unseen(*c) && !chosen.has(*c));
+        self.having(letter).or_else(|| self.having(missing()?.encode_utf8(&mut [0; 4])))
+    }
+
+    fn having(&self, letter: &str) -> Option<Arc<Face>> {
+        known(&self.stand_ins, MOST_STAND_INS, letter.to_owned(), |letter| {
+            let wanted: Vec<char> = letter.chars().filter(|c| !is_unseen(*c)).collect();
+            if let Some(own) = self.own().find(|f| wanted.iter().all(|c| f.has(*c))) {
+                return Some(Arc::clone(own));
+            }
+            let family = |i: &FaceInfo| i.families.first().map_or(String::new(), |(name, _)| name.clone());
+            let rank = |i: &FaceInfo| STAND_INS.iter().position(|n| *n == family(i)).unwrap_or(STAND_INS.len());
+            let mut plain: Vec<_> = self.computer.faces().filter(|i| i.style == fontdb::Style::Normal).collect();
+            plain.retain(|i| i.weight == fontdb::Weight::NORMAL);
+            plain.sort_by_key(|i| (rank(i), family(i)));
+            let has = |i: &&FaceInfo| {
+                let look = |data: &[u8], index| ttf_has(data, index, &wanted);
+                self.computer.with_face_data(i.id, look).unwrap_or(false)
+            };
+            plain.into_iter().find(has).and_then(|i| self.find(&i.post_script_name))
+        })
     }
 }
 
-fn ttf_has(data: &[u8], index: u32, letter: char) -> bool {
+/// Says how the character before it looks, or joins two; no font has to have it.
+fn is_unseen(c: char) -> bool {
+    matches!(c, '\u{fe00}'..='\u{fe0f}' | '\u{200c}' | '\u{200d}')
+}
+
+fn ttf_has(data: &[u8], index: u32, letters: &[char]) -> bool {
     use skrifa::MetadataProvider;
-    skrifa::FontRef::from_index(data, index).is_ok_and(|f| f.charmap().map(letter).is_some())
+    skrifa::FontRef::from_index(data, index).is_ok_and(|f| letters.iter().all(|c| f.charmap().map(*c).is_some()))
 }
 
 fn styles_of(face: &Face) -> Vec<FontStyle> {

@@ -55,7 +55,11 @@ pub fn grow(path: &BezPath, by: f64, join: Join, tolerance: f64) -> BezPath {
         let is_closed = matches!(line.last(), Some(PathEl::ClosePath));
         if is_closed { &mut closed } else { &mut open }.extend(line.iter().copied());
     }
-    let solid = rings(&closed, tolerance).simplify_shape(FillRule::NonZero);
+    let mut solid = rings(&closed, tolerance).simplify_shape(FillRule::NonZero);
+    if by < 0.0 {
+        // Nothing is left of these, and finding that out by moving their edges takes seconds.
+        solid.retain(|shape| shape.first().is_some_and(|edge| shortest_way_across(edge) > -2.0 * by));
+    }
     let join = match join {
         // The sharpest corner that stays sharp: four times as long as the offset.
         Join::Miter => LineJoin::Miter(2.0 * 0.25_f64.asin()),
@@ -109,6 +113,17 @@ pub fn stroke_area(path: &BezPath, pen: &Pen, tolerance: f64) -> BezPath {
 
 const MOST_DASHES: f64 = 20_000.0;
 
+fn shortest_way_across(ring: &Ring) -> f64 {
+    let across = |i: usize| {
+        let spots = || ring.iter().map(move |p| p[i]);
+        spots().fold(f64::NEG_INFINITY, f64::max) - spots().fold(f64::INFINITY, f64::min)
+    };
+    across(0).min(across(1))
+}
+
+/// Further out nothing is a picture any more, and the library that combines areas gives up.
+const FARTHEST: f64 = 1e9;
+
 fn rings(path: &BezPath, tolerance: f64) -> Vec<Ring> {
     let mut out: Vec<Ring> = Vec::new();
     kurbo::flatten(path.iter(), tolerance, |el| match el {
@@ -116,7 +131,9 @@ fn rings(path: &BezPath, tolerance: f64) -> Vec<Ring> {
         PathEl::LineTo(p) => out.iter_mut().last().into_iter().for_each(|ring| ring.push([p.x, p.y])),
         _ => {}
     });
-    out.retain(|ring| ring.len() > 2);
+    // A number that is not one fails the comparison too.
+    let is_fine = |ring: &Ring| ring.len() > 2 && ring.iter().flatten().all(|n| n.abs() < FARTHEST);
+    out.retain(is_fine);
     out
 }
 

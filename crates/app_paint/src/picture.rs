@@ -47,20 +47,22 @@ pub fn painted(drawing: &Drawing, part: Range<f64>, shapes: &mut StrokeShapes, t
         if to > from && b > 1e-9 && a < shape.length - 1e-9 {
             // The whole stroke, also when rounding says that a hair is missing.
             let b = if b >= shape.length - 1e-9 { f64::INFINITY } else { b };
-            out.push(paint_stroke(stroke, &shape.dabs, a..b, shape.bounds, tolerance));
+            let mark = if !is_sharp(stroke) {
+                soft(stroke, &shape.dabs, &(a..b))
+            } else if a <= 0.0 && b == f64::INFINITY {
+                Mark::Outline(shapes.whole(stroke, tolerance, || sharp(stroke, &shape.dabs, tolerance)))
+            } else {
+                Mark::Outline(sharp(stroke, &cut(&shape.dabs, &(a..b)), tolerance))
+            };
+            out.push(PaintedStroke { erase: stroke.erase, opacity: stroke.opacity, mark, bounds: shape.bounds });
         }
     }
     out
 }
 
-fn paint_stroke(stroke: &BrushStroke, dabs: &[Dab], part: Range<f64>, bounds: Rect, tolerance: f64) -> PaintedStroke {
-    let mark = if is_sharp(stroke) {
-        Mark::Outline(sharp(stroke, &cut(dabs, &part), tolerance))
-    } else {
-        let dabs = dabs.iter().filter(|d| part.start <= d.along && d.along <= part.end).copied().collect();
-        Mark::Dabs { dabs, hardness: stroke.hardness, flow: stroke.flow, color: stroke.color }
-    };
-    PaintedStroke { erase: stroke.erase, opacity: stroke.opacity, mark, bounds }
+fn soft(stroke: &BrushStroke, dabs: &[Dab], part: &Range<f64>) -> Mark {
+    let dabs = dabs.iter().filter(|d| part.start <= d.along && d.along <= part.end).copied().collect();
+    Mark::Dabs { dabs, hardness: stroke.hardness, flow: stroke.flow, color: stroke.color }
 }
 
 /// Starts and stops between two dabs, so a line that draws itself grows evenly.

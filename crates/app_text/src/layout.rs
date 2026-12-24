@@ -1,11 +1,12 @@
 //! Text with a style becomes letters with a place.
 
-use crate::face::Placed;
+use crate::face::{Face, Instance, Placed, Setting};
 use crate::fonts::Fonts;
 use crate::lines;
 use crate::style::{LetterCase, LetterStyle, Script, TextBox, TextValues};
 use std::ops::Range;
 use std::sync::Arc;
+use unicode_bidi::{BidiInfo, Level};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Small capitals made from big ones, when the font has none of its own.
@@ -20,6 +21,10 @@ pub struct Letter {
     /// What it stands for, in bytes of the text.
     pub range: Range<usize>,
     pub style: Arc<LetterStyle>,
+    /// The font it is drawn with: another one when the font of the style lacks the letter.
+    pub(crate) face: Arc<Face>,
+    pub(crate) setting: Setting,
+    pub(crate) instance: Arc<Instance>,
     pub(crate) glyphs: Vec<Placed>,
     /// Of the letter itself, in shares of `pixels`.
     pub(crate) em: f64,
@@ -40,8 +45,10 @@ pub struct Letter {
     pub is_space: bool,
     /// He pressed Enter here: takes no room.
     pub is_break: bool,
-    /// Reads from right to left.
-    pub is_backward: bool,
+    /// How deep it is in text of another direction: odd = from right to left.
+    pub(crate) level: Level,
+    /// The same for the paragraph.
+    pub(crate) base_level: Level,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -61,7 +68,7 @@ pub struct Line {
     pub descent: f64,
     pub cap_height: f64,
     pub size: f64,
-    /// Where the first letter starts, also when there is none.
+    /// The left edge of what is on it, also when there is nothing.
     pub x: f64,
 }
 
@@ -105,7 +112,8 @@ pub fn layout(values: &TextValues, fonts: &Fonts, apart: bool) -> Layout {
 
 fn lay_out(values: &TextValues, fonts: &Fonts, apart: bool, shrink: f64) -> Layout {
     let is_tracked = values.runs.iter().any(|(_, style)| style.tracking != 0.0);
-    let run = Run { text: &values.text.text, fonts, joins: !apart && !is_tracked, shrink };
+    let directions = BidiInfo::new(&values.text.text, None);
+    let run = Run { text: &values.text.text, directions, fonts, joins: !apart && !is_tracked, shrink };
     let mut letters = Vec::new();
     for (range, style) in &values.runs {
         run.add(range.clone(), style, &mut letters);
@@ -123,17 +131,19 @@ fn lay_out(values: &TextValues, fonts: &Fonts, apart: bool, shrink: f64) -> Layo
 
 struct Run<'a> {
     text: &'a str,
+    directions: BidiInfo<'a>,
     fonts: &'a Fonts,
     joins: bool,
     shrink: f64,
 }
 
-/// A piece of a run that is shaped in one go, with the place in the text each byte of it came from.
+/// A piece of a run that is shaped in one go, in one direction, with the place in the text each byte of it came from.
 struct Part {
     text: String,
     from: Vec<usize>,
     end: usize,
     scale: f64,
+    level: Level,
 }
 
 impl Run<'_> {
@@ -153,9 +163,14 @@ impl Run<'_> {
 
     fn letter(&self, range: Range<usize>, style: &Arc<LetterStyle>) -> Letter {
         let size = style.size * self.shrink;
+        let level = self.level(range.start);
+        let paragraph = self.directions.paragraphs.iter().find(|p| p.range.contains(&range.start));
         Letter {
             range,
             style: Arc::clone(style),
+            face: Arc::clone(&style.face),
+            setting: style.setting.clone(),
+            instance: Arc::clone(&style.instance),
             glyphs: Vec::new(),
             em: 0.0,
             pixels: size,
@@ -167,8 +182,13 @@ impl Run<'_> {
             line: 0,
             is_space: false,
             is_break: false,
-            is_backward: false,
+            level,
+            base_level: paragraph.map_or(level, |p| p.level),
         }
+    }
+
+    fn level(&self, at: usize) -> Level {
+        self.directions.levels.get(at).copied().unwrap_or_else(Level::ltr)
     }
 
     fn add_paragraph(&self, range: Range<usize>, style: &Arc<LetterStyle>, out: &mut Vec<Letter>) {
@@ -195,10 +215,11 @@ impl Run<'_> {
         };
         let first = out.len();
         for part in self.parts(range, style, has_small) {
+            let start = part.from.first().copied().unwrap_or(part.end);
             let blank = Letter {
                 pixels: size * scale * part.scale,
                 up: style.baseline * self.shrink + shift * size,
-                ..self.letter(0..0, style)
+                ..self.letter(start..part.end, style)
             };
             self.shape(&part, &features, &blank, first, out);
         }
@@ -220,8 +241,9 @@ impl Run<'_> {
                 LetterCase::Small | LetterCase::AsTyped => typed.to_owned(),
             };
             let start = range.start + i;
-            if parts.last().is_none_or(|p| p.scale != scale) {
-                parts.push(Part { text: String::new(), from: Vec::new(), end: start, scale });
+            let level = self.level(start);
+            if parts.last().is_none_or(|p| p.scale != scale || p.level != level) {
+                parts.push(Part { text: String::new(), from: Vec::new(), end: start, scale, level });
             }
             if let Some(part) = parts.last_mut() {
                 part.from.extend(std::iter::repeat_n(start, shown.len()));
@@ -233,15 +255,11 @@ impl Run<'_> {
     }
 
     fn shape(&self, part: &Part, features: &[(Arc<str>, bool)], blank: &Letter, first: usize, out: &mut Vec<Letter>) {
-        let clusters = blank.style.instance.shape(&part.text, features);
+        let clusters = blank.style.instance.shape(&part.text, features, part.level.is_rtl());
         let place = |i: usize| part.from.get(i).copied().unwrap_or(part.end);
-        let is_backward = match (clusters.first(), clusters.last()) {
-            (Some(a), Some(b)) => a.start > b.start,
-            _ => false,
-        };
         for (i, cluster) in clusters.iter().enumerate() {
-            let next = if is_backward { i.checked_sub(1) } else { Some(i + 1) }.and_then(|i| clusters.get(i));
-            let (start, end) = (place(cluster.start), next.map_or(part.end, |n| place(n.start)));
+            let next = clusters.get(i + 1).map_or(part.text.len(), |n| n.start);
+            let (start, end) = (place(cluster.start), place(next));
             let known = out.len() > first;
             // One typed character that became two letters is still one: a German sharp s in capitals.
             if let Some(last) = out.last_mut().filter(|l| known && l.range.start == start && !l.is_break) {
@@ -256,27 +274,26 @@ impl Run<'_> {
                 glyphs: cluster.glyphs.clone(),
                 em: cluster.advance,
                 is_space: !typed.is_empty() && typed.chars().all(char::is_whitespace),
-                is_backward,
                 ..blank.clone()
             };
             if cluster.missing {
-                self.borrow_glyphs(typed, &mut letter);
+                self.borrow_glyphs(part.text.get(cluster.start..next).unwrap_or_default(), &mut letter);
             }
             out.push(letter);
         }
     }
 
-    /// A letter the font lacks comes from another font, in the same size and colour.
-    fn borrow_glyphs(&self, typed: &str, letter: &mut Letter) {
-        let Some(face) = typed.chars().next().and_then(|c| self.fonts.stand_in(c)) else { return };
-        let setting = face.setting(|_| None);
-        let instance = face.at(&setting);
+    /// A letter the font lacks comes from another font, in the same size and colour. The line stays as high as it is.
+    fn borrow_glyphs(&self, shown: &str, letter: &mut Letter) {
+        let Some(face) = self.fonts.stand_in(shown, &letter.style.face) else { return };
+        letter.setting = face.setting(|_| None);
+        letter.instance = face.at(&letter.setting);
+        letter.face = face;
         letter.glyphs.clear();
         letter.em = 0.0;
-        for cluster in &*instance.shape(typed, &[]) {
+        for cluster in &*letter.instance.shape(shown, &[], letter.level.is_rtl()) {
             letter.glyphs.extend(cluster.glyphs.iter().map(|g| Placed { x: g.x + letter.em, ..*g }));
             letter.em += cluster.advance;
         }
-        letter.style = Arc::new(LetterStyle { face, setting, instance, ..LetterStyle::clone(&letter.style) });
     }
 }

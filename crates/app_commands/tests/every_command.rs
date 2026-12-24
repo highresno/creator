@@ -344,6 +344,16 @@ fn a_new_text_stands_in_the_middle_of_the_comp() {
     let [x, y] = eval.layer_matrix(layer, now).point([box_.center().x, box_.center().y]);
     assert!((x - 1920.0).abs() < 1.0 && (y - 1080.0).abs() < 1.0, "{x} {y}");
     assert_eq!(app.requests, [app_commands::ViewRequest::EditText]);
+    let value = |param| eval.number(Thing::Layer(layer), param, now);
+    assert_eq!((value("font_size"), value("axis_opsz")), (108.0, 108.0), "the axes follow the size");
+}
+
+#[test]
+fn a_new_layer_never_lands_on_a_locked_track() {
+    let registry = Registry::default();
+    let mut app = scene(&registry, &["comp.new"], lock_first);
+    registry.run("text.new", &mut app).unwrap();
+    assert_eq!(app.targets().len(), 1);
 }
 
 #[test]
