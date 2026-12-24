@@ -16,9 +16,11 @@ mod text_cmds;
 mod time_cmds;
 mod values;
 mod view_cmds;
+mod view_tools;
 
 pub use app::{App, Session, ViewRequest};
 pub use command::{ActsOn, Command, Refused};
 pub use needs::{Need, Reason};
 pub use registry::Registry;
 pub use values::{Link, Part};
+pub use view_tools::ViewTool;

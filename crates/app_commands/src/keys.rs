@@ -41,6 +41,10 @@ const fn timeline(key: &'static str, command: &'static str) -> KeyBinding {
     KeyBinding { key, panels: &[Panel::Timeline], command }
 }
 
+const fn viewer(key: &'static str, command: &'static str) -> KeyBinding {
+    KeyBinding { key, panels: &[Panel::Viewer], command }
+}
+
 const LAYER_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline];
 
 pub const BINDINGS: &[KeyBinding] = &[
@@ -53,6 +57,11 @@ pub const BINDINGS: &[KeyBinding] = &[
     KeyBinding { key: "X", panels: LAYER_PANELS, command: "layer.delete" },
     // The only action with two keys (Magnus 2026-12-21).
     KeyBinding { key: "Delete", panels: LAYER_PANELS, command: "layer.delete" },
+    viewer("A", "tool.direct"),
+    viewer("P", "tool.pen"),
+    viewer("B", "paint.brush"),
+    viewer("E", "paint.eraser"),
+    KeyBinding { key: "T", panels: LAYER_PANELS, command: "text.tool" },
     timeline("Ctrl+A", "layer.select_all"),
     timeline("Alt+←", "layer.nudge_left"),
     timeline("Alt+→", "layer.nudge_right"),

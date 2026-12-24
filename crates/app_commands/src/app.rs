@@ -1,3 +1,4 @@
+use crate::ViewTool;
 use crate::keys::Panel;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, Store, Thing,
@@ -23,6 +24,8 @@ pub struct Session {
     pub keys: BTreeSet<KeyId>,
     pub auto_key: bool,
     pub playing: bool,
+    /// What the pointer does in the viewer.
+    pub view_tool: ViewTool,
 }
 
 /// Something only the window can do. The command asks; the panel does it.
