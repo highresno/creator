@@ -1,4 +1,4 @@
-# 7. How a picture is made
+# 11. How a picture is made
 
 Status: Accepted (2026-12-24, decided by the thread that built it, from what Magnus decided about colour)
 

@@ -2,7 +2,7 @@
 //! differ. Knows nothing about the window.
 //!
 //! Everything is worked out in linear light with Rec.709 colours, 16 bit float, premultiplied, with no end upwards:
-//! light above white is kept until the very end. `docs/decisions/0007-picture.md` says why.
+//! light above white is kept until the very end. `docs/decisions/0011-picture.md` says why.
 
 mod blend;
 mod compose;

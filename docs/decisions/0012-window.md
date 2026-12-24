@@ -1,4 +1,4 @@
-# 8. The window
+# 12. The window
 
 Accepted, 2026-12-24 (decided by the thread that built it).
 
