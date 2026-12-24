@@ -1,5 +1,6 @@
 //! What he has set for the next film, and how far the one being made has come. The window makes it; the panel shows it.
 
+use crate::file_names::{as_file_name, free};
 use crate::{ActsOn, App, Command, FileRequest, Need, ViewRequest};
 use app_media::FilmKind;
 use app_project::CompId;
@@ -133,21 +134,6 @@ impl App {
     }
 }
 
-/// Windows does not allow all letters in the name of a file, and no dot or space at its end.
-pub(crate) fn as_file_name(name: &str) -> String {
-    let allowed = |c: char| !c.is_control() && !r#"<>:"/\|?*"#.contains(c);
-    let kept: String = name.chars().map(|c| if allowed(c) { c } else { '_' }).collect();
-    let kept = kept.trim_end_matches(['.', ' ']).trim_start();
-    if kept.is_empty() { "_".to_owned() } else { kept.to_owned() }
-}
-
-/// This name, or with the lowest number that is free.
-fn free(path: &Path) -> PathBuf {
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let numbered = (2..).map(|n| path.with_file_name(format!("{stem} {n}.{FILM}")));
-    std::iter::once(path.to_path_buf()).chain(numbered).find(|p| !p.exists()).unwrap_or_default()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,12 +157,6 @@ mod tests {
         app.start_export();
         assert_eq!(app.export.path, first);
         std::fs::remove_dir_all(&folder).unwrap();
-    }
-
-    #[test]
-    fn a_name_can_always_be_a_file() {
-        assert_eq!(as_file_name(" Intro: 1/2? "), "Intro_ 1_2_");
-        assert_eq!(as_file_name("..."), "_");
     }
 
     #[test]

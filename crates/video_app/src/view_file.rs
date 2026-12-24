@@ -5,12 +5,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const FILE: &str = "view.json";
 const EVERY: Duration = Duration::from_secs(1);
+const AFTER_A_FAULT: Duration = Duration::from_secs(60);
 
 pub struct ViewFile {
     file: PathBuf,
@@ -42,18 +42,13 @@ impl ViewFile {
         if text == self.written {
             return;
         }
-        // Whole or not at all: the old one stays until the new one is there.
-        let new = self.file.with_extension("new");
-        let write = || {
-            let mut file = fs::File::create(&new)?;
-            file.write_all(text.as_bytes())?;
-            file.sync_all()
-        };
-        let done = write().and_then(|()| fs::rename(&new, &self.file));
-        if let Err(why) = done {
-            log::error!("the layouts and settings could not be saved: {why}");
+        match app_format::write_whole(&self.file, &text) {
+            Ok(()) => self.written = text,
+            Err(why) => {
+                log::error!("the layouts and settings could not be saved: {why}");
+                self.looked += AFTER_A_FAULT;
+            }
         }
-        self.written = text;
     }
 }
 

@@ -6,7 +6,7 @@ use crate::picture::EnginePicture;
 use crate::sound::Sound;
 use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
-use app_commands::{AppFiles, FilesFor, Notice};
+use app_commands::{AppFiles, FilesFor};
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
@@ -51,10 +51,8 @@ impl Window {
         desk.app.updates = Updates::start(move || wake.request_repaint());
         let mut shell = Shell::default();
         let work = folder.as_ref().map(|folder| {
-            let (mut work, store) = WorkFile::open(folder);
+            let (work, store) = WorkFile::open(folder);
             desk.app.store = store;
-            let news = work.news.drain(..).map(|label| Notice { label, about: String::new() });
-            desk.app.notices.extend(news);
             work
         });
         let library = folder.as_ref().map(|folder| {
@@ -142,10 +140,11 @@ fn installed_fonts(files: Vec<PathBuf>) -> Receiver<Fonts> {
 impl Window {
     /// Now and then, also while the window is hidden.
     fn keep_work(&mut self, ctx: &Context) {
-        if let Some(work) = &mut self.work
-            && work.keep(&self.desk.app.store)
-        {
-            ctx.request_repaint_after(LOOK_AGAIN);
+        if let Some(work) = &mut self.work {
+            if work.keep(&self.desk.app.store) {
+                ctx.request_repaint_after(LOOK_AGAIN);
+            }
+            work.news.drain(..).for_each(|label| self.desk.say(label));
         }
         if let Some(library) = &mut self.library
             && !library.keep(&self.desk.app.library)

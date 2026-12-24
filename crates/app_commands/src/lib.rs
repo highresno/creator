@@ -13,6 +13,7 @@ mod drop_media;
 mod edit_cmds;
 mod export;
 mod file_cmds;
+pub mod file_names;
 mod files;
 mod free_view;
 mod group_cmds;

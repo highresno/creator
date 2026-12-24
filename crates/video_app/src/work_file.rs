@@ -3,13 +3,14 @@
 //! There is no Save: a project that has a file is written to it when he leaves it, as is everything else he does. One
 //! without a file is kept in the app's own folder, so New and Open never lose anything and never ask.
 
+use app_commands::file_names::{as_file_name, free};
 use app_format::{Autosave, EXTENSION, FileError, Work};
 use app_project::{Project, Store};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub struct WorkFile {
     folder: PathBuf,
@@ -19,9 +20,15 @@ pub struct WorkFile {
     written: Arc<Project>,
     autosave: Option<Autosave>,
     writing: Option<JoinHandle<Result<(), FileError>>>,
-    /// What he should know about how it was opened. Labels in `app_labels`.
+    /// When it was last tried to begin an autosave that could not begin.
+    tried: Instant,
+    /// What he should know: about how it was opened, or that it can not be saved. Labels in `app_labels`. The window
+    /// takes them away.
     pub news: Vec<&'static str>,
 }
+
+/// How long to wait before the autosave is begun again.
+const TRY_AGAIN: Duration = Duration::from_secs(5);
 
 /// How many files that were written over are kept as they were.
 const EARLIER: usize = 100;
@@ -47,14 +54,19 @@ impl WorkFile {
                     }
                 }
                 Ok(_) => {}
-                Err(why) => log::error!("{} can not be opened: {why}", work.file.display()),
+                Err(why) => {
+                    log::error!("{} can not be opened: {why}", work.file.display());
+                    news.push("message.last_unreadable");
+                }
             }
             set_aside(folder, &work.file);
         }
         let (store, file) = found.or_else(|| open_last(folder, &last, &mut news)).unwrap_or_default();
         // The file may be older than this work, so the first time it is always written.
         let written = Arc::default();
-        let mut work = Self { folder: folder.to_path_buf(), file, written, autosave: None, writing: None, news };
+        let (folder, tried) = (folder.to_path_buf(), Instant::now());
+        let mut work = Self { folder, file, written, autosave: None, writing: None, tried, news };
+        work.tell_repaired(&store);
         work.start(&store);
         (work, store)
     }
@@ -72,9 +84,16 @@ impl WorkFile {
     /// Every frame. Writing happens on another thread, so the window never waits for the disk. `true` = something waits
     /// to be written, so ask again soon.
     pub fn keep(&mut self, store: &Store) -> bool {
-        let Some(autosave) = &mut self.autosave else { return false };
-        if let Some(done) = self.writing.take_if(|w| w.is_finished()) {
-            report(done, autosave);
+        if self.autosave.is_none() && self.tried.elapsed() > TRY_AGAIN {
+            self.start(store);
+            // What he did meanwhile is not written yet.
+            self.autosave.iter_mut().for_each(Autosave::failed);
+        }
+        let Some(autosave) = &mut self.autosave else { return true };
+        if let Some(done) = self.writing.take_if(|w| w.is_finished())
+            && !report(done, autosave)
+        {
+            self.news.push("message.work_not_saved");
         }
         if self.writing.is_some() {
             return true;
@@ -96,6 +115,7 @@ impl WorkFile {
     pub fn go_to(&mut self, store: &Store, path: &Path) -> Result<Store, FileError> {
         self.put_down(store)?;
         let opened = app_format::open(path)?;
+        self.tell_repaired(&opened.store);
         Ok(self.take_up(opened.store, Some(path.to_path_buf())))
     }
 
@@ -143,8 +163,9 @@ impl WorkFile {
             None => {
                 let folder = self.folder.join("projects");
                 fs::create_dir_all(&folder)?;
-                let name = project.comps().next().map(|c| app_labels::name(&c.name, None)).unwrap_or_default();
-                app_format::save(project, &free_name(&folder, &name))
+                let name = project.comps().next().map(|c| app_labels::name(&c.name, None));
+                let name = as_file_name(&name.unwrap_or_else(|| "project".to_owned()));
+                app_format::save(project, &free(&folder.join(format!("{name}.{EXTENSION}"))))
             }
         }
     }
@@ -164,8 +185,22 @@ impl WorkFile {
     }
 
     fn start(&mut self, store: &Store) {
-        let autosave = Autosave::start(&self.folder.join("autosave"), store);
-        self.autosave = autosave.inspect_err(|e| log::error!("no autosave: {e}")).ok();
+        self.tried = Instant::now();
+        match Autosave::start(&self.folder.join("autosave"), store) {
+            Ok(autosave) => self.autosave = Some(autosave),
+            Err(why) => {
+                log::error!("no autosave: {why}");
+                self.news.push("message.work_not_saved");
+            }
+        }
+    }
+
+    /// Values this version does not know were given others. The file as it was is kept when it is written over.
+    fn tell_repaired(&mut self, store: &Store) {
+        if !store.repaired().is_empty() {
+            log::warn!("values that were not known here are as new: {}", store.repaired().join(", "));
+            self.news.push("message.values_repaired");
+        }
     }
 
     fn stop(&mut self) -> Result<(), FileError> {
@@ -192,15 +227,15 @@ impl WorkFile {
     }
 }
 
-fn report(writing: JoinHandle<Result<(), FileError>>, autosave: &mut Autosave) {
+/// `false` = it is not on the disk, and will be tried again.
+fn report(writing: JoinHandle<Result<(), FileError>>, autosave: &mut Autosave) -> bool {
     match writing.join() {
-        Ok(Ok(())) => {}
-        Ok(Err(why)) => {
-            log::error!("autosave failed: {why}");
-            autosave.failed();
-        }
-        Err(_) => autosave.failed(),
+        Ok(Ok(())) => return true,
+        Ok(Err(why)) => log::error!("autosave failed: {why}"),
+        Err(_) => log::error!("autosave stopped in the middle"),
     }
+    autosave.failed();
+    false
 }
 
 fn last(folder: &Path) -> PathBuf {
@@ -281,16 +316,6 @@ fn keep_earlier(folder: &Path, file: &Path) -> Result<(), FileError> {
     Ok(())
 }
 
-/// A file that is not there yet, called after what is in the project.
-fn free_name(folder: &Path, name: &str) -> PathBuf {
-    let safe: String = name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '_' }).collect();
-    let safe = safe.trim();
-    let safe = if safe.is_empty() { "project" } else { safe };
-    let numbered = (2..).map(|n| format!("{safe} {n}.{EXTENSION}"));
-    let mut names = std::iter::once(format!("{safe}.{EXTENSION}")).chain(numbered).map(|n| folder.join(n));
-    names.find(|p| !p.exists()).unwrap_or_else(|| folder.join(format!("{}.{EXTENSION}", stamp())))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,6 +369,35 @@ mod tests {
         assert!(!file.keep(&store));
         add_comp(&mut store);
         assert!(file.keep(&store), "it asks to be asked again");
+    }
+
+    #[test]
+    fn he_is_told_when_his_work_can_not_be_saved_and_it_is_tried_again() {
+        let folder = folder("full");
+        let (mut file, mut store) = WorkFile::open(&folder);
+        add_comp(&mut store);
+        // A file where the folder should be: nothing can be written there, as on a full disk.
+        file.stop().unwrap();
+        let place = folder.join("autosave");
+        fs::remove_dir_all(&place).unwrap();
+        fs::write(&place, "").unwrap();
+        file.start(&store);
+        assert_eq!(file.news, ["message.work_not_saved"]);
+        assert!(file.keep(&store), "it asks to be asked again");
+        fs::remove_file(&place).unwrap();
+        file.tried = Instant::now().checked_sub(TRY_AGAIN * 2).unwrap();
+        assert!(file.keep(&store));
+        assert!(file.autosave.as_ref().unwrap().is_behind(&store), "what he did meanwhile is written too");
+    }
+
+    #[test]
+    fn he_is_told_when_the_work_of_a_crash_can_not_be_read() {
+        let folder = folder("crash_unreadable");
+        fs::create_dir_all(folder.join("autosave")).unwrap();
+        fs::write(folder.join("autosave").join(format!("work-1.{EXTENSION}")), "half a proj").unwrap();
+        let (file, _) = WorkFile::open(&folder);
+        assert_eq!(file.news, ["message.last_unreadable"]);
+        assert_eq!(fs::read_dir(folder.join("recovered")).unwrap().count(), 1);
     }
 
     #[test]

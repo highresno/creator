@@ -1,7 +1,8 @@
 //! Render: comps go into a graph, and each Output node of it is a film. Which films wait, which one is being made, and
 //! where each of them goes. The window makes them, one at a time, from the project as it was when he asked.
 
-use crate::export::{FILM, as_file_name};
+use crate::export::FILM;
+use crate::file_names::{as_file_name, file_name};
 use crate::keys::Panel;
 use crate::needs::when;
 use crate::nodes::Board;
@@ -397,10 +398,6 @@ impl App {
             Ok(())
         })
     }
-}
-
-fn file_name(path: &Path) -> String {
-    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
 /// `Intro.mov`, then `Intro_v002.mov`, `Intro_v003.mov`: the first after this one that nobody has.

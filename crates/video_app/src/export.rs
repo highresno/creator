@@ -1,6 +1,7 @@
 //! Makes the film: the same engine as the viewer, on the side, with the files themselves and never their light copies.
 
 use app_audio::FileSounds;
+use app_commands::file_names::file_name;
 use app_commands::{App, ExportProgress, Notice};
 use app_export::{Export, ExportError, ExportPlan, ExportState, PictureAsk, PictureFault, PictureSource};
 use app_media::{FilmColor, MediaPool, RgbaImage};
@@ -216,10 +217,6 @@ fn about(why: &ExportError) -> String {
         _ => return String::new(),
     };
     file_name(&PathBuf::from(path))
-}
-
-fn file_name(path: &std::path::Path) -> String {
-    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
 fn originals(pool: Option<Arc<MediaPool>>, link: Option<Arc<SceneLink>>) -> Arc<dyn MediaPictures> {

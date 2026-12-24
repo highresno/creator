@@ -79,14 +79,18 @@ pub fn save_work(project: &Project, work_on: Option<&Path>, path: &Path) -> Resu
     write_whole(path, &text)
 }
 
-/// All or nothing, also when the power goes.
-pub(crate) fn write_whole(path: &Path, text: &str) -> Result<(), FileError> {
+/// All or nothing, also when the power goes or the disk is full. For every file of the app that is written over.
+pub fn write_whole(path: &Path, text: &str) -> Result<(), FileError> {
     let beside = with_ending(path, "saving");
-    let mut file = File::create(&beside)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(&beside, path)?;
+    let written = File::create(&beside).and_then(|mut file| {
+        file.write_all(text.as_bytes())?;
+        file.sync_all()
+    });
+    if let Err(why) = written.and_then(|()| fs::rename(&beside, path)) {
+        // Half a file helps nobody and takes room on a disk that may be full.
+        let _ = fs::remove_file(&beside);
+        return Err(why.into());
+    }
     Ok(())
 }
 
