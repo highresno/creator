@@ -186,6 +186,7 @@ impl crate::Project {
 
     /// The layers, in every comp that stays, that show one of these files or comps.
     pub fn layers_showing(&self, things: &[Thing]) -> Vec<LayerId> {
+        let things: BTreeSet<Thing> = things.iter().copied().collect();
         let stay = self.comps().filter(|c| !things.contains(&Thing::Comp(c.id)));
         stay.flat_map(|c| c.layers())
             .filter(|l| l.kind.shows().is_some_and(|t| things.contains(&t)))

@@ -1,6 +1,7 @@
 //! Undo, redo and what is picked.
 
-use crate::needs::Reason;
+use crate::keys::Panel;
+use crate::needs::{Reason, when};
 use crate::{ActsOn, App, Command, Need};
 use app_project::{Place, Store};
 use std::sync::Arc;
@@ -16,7 +17,13 @@ pub fn commands() -> Vec<Command> {
             Ok(())
         }),
         Command::new("edit.deselect", Need::Check(something_picked), ActsOn::NotLayers, |app| {
-            app.pick([]);
+            if app.panel != Some(Panel::Media) {
+                app.pick([]);
+            } else if app.is_search_new() {
+                app.clear_media_search();
+            } else {
+                app.session.media.pick([]);
+            }
             Ok(())
         }),
         Command::new("layer.select_all", Need::Check(something_unpicked), ActsOn::NotLayers, |app| {
@@ -54,6 +61,9 @@ fn show(app: &mut App, place: Option<Place>) {
 }
 
 fn something_picked(app: &App) -> Result<(), Reason> {
+    if app.panel == Some(Panel::Media) {
+        return when(app.is_search_new() || !app.picked_media().is_empty(), "nothing_selected");
+    }
     let nothing = app.session.picked.is_empty() && app.session.view.picked_guide.is_none();
     if nothing { Err(Reason("nothing_selected")) } else { Ok(()) }
 }

@@ -39,6 +39,7 @@ impl App {
         self.session.view.picked_guide = None;
         self.requests.clear();
         self.store = store;
+        self.files.drop_asked();
         let first = self.store.project().comps().next().map(|c| c.id);
         if let Some(comp) = first {
             self.open_comp(comp);

@@ -7,10 +7,11 @@ use crate::error::MediaError;
 use crate::pool::MediaPool;
 use crate::small::SmallPictures;
 use crate::watch::Watch;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// Tells the window that there is something new to draw.
 pub type Wake = Arc<dyn Fn() + Send + Sync>;
@@ -39,10 +40,14 @@ pub struct Files<Ask> {
     hub: Option<Hub>,
     watch: Watch,
     /// To the thread that looks. It ends by itself when this is gone.
-    looker: Option<Sender<(Ask, Vec<PathBuf>)>>,
-    found: Sender<Looked<Ask>>,
-    looked: Receiver<Looked<Ask>>,
+    looker: Option<Sender<(u64, Ask, Vec<PathBuf>)>>,
+    found: Sender<(u64, Looked<Ask>)>,
+    looked: Receiver<(u64, Looked<Ask>)>,
+    /// Goes up when nobody wants the answers to what was asked before.
+    asking: u64,
     round: AtomicU64,
+    /// The round each file was read again in.
+    rounds: Mutex<BTreeMap<PathBuf, u64>>,
 }
 
 struct Hub {
@@ -54,7 +59,16 @@ struct Hub {
 impl<Ask> Default for Files<Ask> {
     fn default() -> Self {
         let (found, looked) = channel();
-        Self { hub: None, watch: Watch::default(), looker: None, found, looked, round: AtomicU64::default() }
+        Self {
+            hub: None,
+            watch: Watch::default(),
+            looker: None,
+            found,
+            looked,
+            asking: 0,
+            round: AtomicU64::default(),
+            rounds: Mutex::default(),
+        }
     }
 }
 
@@ -69,16 +83,16 @@ impl<Ask: Send + 'static> Files<Ask> {
         let small = SmallPictures::start(pool.clone(), wake.clone())?;
         let mut files = Self { hub: Some(Hub { pool, copies, small }), ..Self::default() };
         files.watch = Watch::start(wake.clone())?;
-        let (ask, asked) = channel::<(Ask, Vec<PathBuf>)>();
+        let (ask, asked) = channel::<(u64, Ask, Vec<PathBuf>)>();
         let found = files.found.clone();
         let old_copies = files.copies().cloned();
         crate::thread("new files", move || {
             if let Some(Err(why)) = old_copies.map(|c| c.tidy(MOST_COPIES)) {
                 log::warn!("old light copies stay: {why}");
             }
-            for (ask, paths) in asked {
+            for (asking, ask, paths) in asked {
                 let files = find(&paths);
-                if found.send(Looked { ask, files }).is_err() {
+                if found.send((asking, Looked { ask, files })).is_err() {
                     return;
                 }
                 wake();
@@ -92,16 +106,22 @@ impl<Ask: Send + 'static> Files<Ask> {
     pub fn look_into(&self, ask: Ask, paths: Vec<PathBuf>) {
         match &self.looker {
             Some(looker) => {
-                let _ = looker.send((ask, paths));
+                let _ = looker.send((self.asking, ask, paths));
             }
             None => {
-                let _ = self.found.send(Looked { ask, files: find(&paths) });
+                let _ = self.found.send((self.asking, Looked { ask, files: find(&paths) }));
             }
         }
     }
 
     pub fn take_looked(&mut self) -> Option<Looked<Ask>> {
-        self.looked.try_recv().ok()
+        let asking = self.asking;
+        self.looked.try_iter().find(|(asked, _)| *asked == asking).map(|(_, looked)| looked)
+    }
+
+    /// Another project is open: files that are still being looked into were for the one before.
+    pub fn drop_asked(&mut self) {
+        self.asking += 1;
     }
 
     /// The decoded pictures of all films, for the engine and the panels. `None` without a window.
@@ -125,6 +145,11 @@ impl<Ask: Send + 'static> Files<Ask> {
     /// this gives.
     pub fn watch(&mut self, paths: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
         self.watch.these(paths);
+        self.changed()
+    }
+
+    /// What was changed on the disk since last time, of the files that are watched already.
+    pub fn changed(&mut self) -> Vec<PathBuf> {
         let changed = self.watch.take_changed();
         changed.iter().for_each(|path| self.forget(path));
         changed
@@ -132,7 +157,8 @@ impl<Ask: Send + 'static> Files<Ask> {
 
     /// Reads a file again from the disk.
     pub fn forget(&self, path: &Path) {
-        self.round.fetch_add(1, Ordering::Relaxed);
+        let round = self.round.fetch_add(1, Ordering::Relaxed) + 1;
+        self.rounds.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), round);
         if let Some(hub) = &self.hub {
             hub.pool.forget(path);
             hub.small.forget(path);
@@ -142,6 +168,16 @@ impl<Ask: Send + 'static> Files<Ask> {
     /// Another number means that a file is no longer as it was: what is on screen is drawn again.
     pub fn round(&self) -> u64 {
         self.round.load(Ordering::Relaxed)
+    }
+
+    /// The same for one file.
+    pub fn round_of(&self, path: &Path) -> u64 {
+        self.rounds.lock().unwrap_or_else(PoisonError::into_inner).get(path).copied().unwrap_or(0)
+    }
+
+    /// Another number means that a file went missing, came back or was seen for the first time.
+    pub fn disk_round(&self) -> u64 {
+        self.watch.round()
     }
 
     /// Not where the project says it is. A file nobody has looked for yet is not called missing.

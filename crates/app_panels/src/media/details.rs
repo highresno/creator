@@ -25,13 +25,14 @@ const NAME: f32 = 30.0;
 
 impl Media {
     pub(super) fn details(&mut self, ui: &mut Ui, desk: &mut Desk, rect: Rect) {
-        let picked: Vec<Entry> = {
-            let things = desk.app.picked_media();
-            self.seen.all.iter().filter(|e| things.contains(&e.thing)).cloned().collect()
-        };
+        let picked = &desk.app.session.media.picked;
+        let picked: Vec<&Entry> = self.seen.all.iter().filter(|e| picked.contains(&e.thing)).collect();
         match picked.as_slice() {
             [] => quiet_icon(ui, rect, "panel_media"),
-            [one] => scroll::down(ui, "one", |ui| self.one(ui, desk, one)),
+            [one] => {
+                let one = (*one).clone();
+                scroll::down(ui, "one", |ui| self.one(ui, desk, &one));
+            }
             several => scroll::down(ui, "several", |ui| sum(ui, several)),
         }
     }
@@ -200,7 +201,7 @@ fn missing(ui: &mut Ui, desk: &mut Desk) {
 }
 
 /// Several at once: how many of each, how long and how large together.
-fn sum(ui: &mut Ui, all: &[Entry]) {
+fn sum(ui: &mut Ui, all: &[&Entry]) {
     let top = room(ui, 2.0 * tokens::SPACE_3 + tokens::ICON);
     let at = pos2(top.left() + tokens::SPACE_3, top.center().y);
     let number = paint::text(ui.painter(), at, Align2::LEFT_CENTER, all.len(), Type::Number, tokens::TEXT);

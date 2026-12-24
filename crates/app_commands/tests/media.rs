@@ -219,13 +219,14 @@ fn a_comp_from_media_is_shaped_by_the_first_picture() {
     p.pick(&["Waves.wav", "Sea phone.mov", "Boat 2.png"]);
     p.run("media.new_comp");
     let comp = p.app.comp().unwrap();
-    assert_eq!((comp.size, comp.fps, comp.range.end), ([1080, 1920], Fps::FPS_25, Frame(90 * 25)));
-    assert_eq!(app_labels::thing(p.app.store.project(), Thing::Comp(comp.id)), "Sea phone");
+    assert_eq!((comp.size, comp.fps, comp.range.end), ([1920, 1080], Fps::FPS_25, Frame(90 * 25)));
+    assert_eq!(app_labels::thing(p.app.store.project(), Thing::Comp(comp.id)), "Boat 2");
     let top_down: Vec<_> = comp.draw_order().iter().rev().map(|l| l.kind.code().to_owned()).collect();
-    assert_eq!(top_down, ["video", "image", "audio"], "the first lies on top");
+    assert_eq!(top_down, ["image", "video", "audio"], "the first in the panel lies on top");
     let still = comp.layers().find(|l| matches!(l.kind, LayerKind::Image { .. })).unwrap();
     assert_eq!(still.span.end, Frame(125), "a still picture lasts 5 seconds");
-    let Value::Pair([x, y]) = still.params.get("scale").unwrap().base else { panic!("no scale") };
+    let film = comp.layers().find(|l| matches!(l.kind, LayerKind::Video { .. })).unwrap();
+    let Value::Pair([x, y]) = film.params.get("scale").unwrap().base else { panic!("no scale") };
     assert!((x - 1920.0 / 1080.0 * 100.0).abs() < 1e-9 && x == y, "it fills the comp: {x}");
 }
 
@@ -323,4 +324,91 @@ fn a_new_bin_is_named_at_once() {
     let mut p = Panel::new();
     let bin = p.bin(None);
     assert_eq!(p.app.requests, [ViewRequest::Rename(Thing::Bin(bin))]);
+}
+
+#[test]
+fn several_are_named_from_the_top_down_and_not_as_they_came() {
+    let mut p = Panel::new();
+    p.pick(&["Sea wide.mov", "Boat 2.png", "Boat 10.png"]);
+    let one = p.thing("Sea wide.mov");
+    p.app.rename(one, "Shot #").unwrap();
+    let source = |name: &str| p.app.media_entries().iter().find(|e| e.name == name).unwrap().source_name().to_owned();
+    assert_eq!(["Shot 1", "Shot 2", "Shot 3"].map(source), ["Boat 2.png", "Boat 10.png", "Sea wide.mov"]);
+}
+
+#[test]
+fn esc_over_the_media_empties_the_search_first_and_then_lets_go_of_them() {
+    let mut p = Panel::new();
+    p.run("comp.new");
+    p.run("layer.new_solid");
+    p.app.panel = Some(app_commands::keys::Panel::Media);
+    p.pick(&["Waves.wav"]);
+    p.search("waves", &[]);
+    p.run("edit.deselect");
+    assert_eq!((p.shown().len(), p.app.picked_media().len()), (6, 1));
+    p.run("edit.deselect");
+    assert_eq!((p.app.picked_media().len(), p.app.selected().len()), (0, 1), "the layer is still picked");
+    assert_eq!(p.grey("edit.deselect"), Some("nothing_selected"));
+}
+
+#[test]
+fn letters_with_accents_are_found_however_they_are_written() {
+    let mut p = Panel::new();
+    let one = p.thing("Waves.wav");
+    p.app.rename(one, "Bla\u{30a}ba\u{308}r").unwrap();
+    assert_eq!(p.search("bl\u{e5}b", &[]).len(), 1);
+    let words = app_commands::media::split("l\u{e5}");
+    let marked = app_commands::media::places_of(&words, "Bla\u{30a}b");
+    assert_eq!((marked.len(), marked[0].clone()), (1, 1..5), "the whole letter is marked");
+}
+
+#[test]
+fn saving_a_search_does_not_make_x_about_the_smart_bin() {
+    let mut p = Panel::new();
+    p.pick(&["Waves.wav"]);
+    p.search("wav", &[]);
+    p.run("media.save_smart_bin");
+    p.run("media.delete");
+    assert_eq!((p.app.store.project().media().count(), p.app.store.project().smart_bins().count()), (4, 1));
+}
+
+#[test]
+fn a_bin_that_is_gone_is_not_looked_for() {
+    let mut p = Panel::new();
+    let bin = p.bin(None);
+    p.app.pick_place(MediaPlace::All, false);
+    p.search("", &[Filter::Bin(bin)]);
+    p.app.remove_media(&[Thing::Bin(bin)]).unwrap();
+    assert!(p.app.session.media.rule.is_empty());
+}
+
+#[test]
+fn files_looked_into_for_one_project_do_not_land_in_the_next() {
+    let mut p = Panel::new();
+    let film = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app_media/tests/files/uneven.mp4");
+    p.app.files.look_into(FilesFor::Import(None), vec![film.clone()]);
+    p.app.take_project(app_project::Store::default());
+    p.app.look_after_files();
+    assert_eq!(p.app.store.project().media().count(), 0);
+    p.app.files.look_into(FilesFor::Import(None), vec![film]);
+    p.app.look_after_files();
+    assert_eq!(p.app.store.project().media().count(), 1);
+}
+
+#[test]
+fn a_film_that_was_exported_again_has_its_new_length_after_reload() {
+    let mut p = Panel::new();
+    let film = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app_media/tests/files/uneven.mp4");
+    p.app.files.look_into(FilesFor::Import(None), vec![film]);
+    p.app.look_after_files();
+    let seconds = |p: &Panel| p.app.media_entries().iter().find(|e| e.name == "uneven.mp4").unwrap().seconds;
+    let (real, Thing::Media(id)) = (seconds(&p), p.app.picked_media()[0]) else { panic!("no file") };
+    p.app.store.edit("test", Place::default(), |e| e.media_item(id).map(|i| i.facts.seconds = 99.0)).unwrap();
+    p.app.reload_media();
+    p.app.look_after_files();
+    assert_eq!(seconds(&p), real);
+    let steps = p.app.store.revision();
+    p.app.reload_media();
+    p.app.look_after_files();
+    assert_eq!(p.app.store.revision(), steps, "nothing new is no step");
 }

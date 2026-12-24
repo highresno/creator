@@ -28,8 +28,6 @@ const MOST_BYTES: usize = 256 << 20;
 
 #[derive(Default)]
 struct Shown {
-    /// Goes up when a file was read again.
-    round: u64,
     ready: HashMap<SmallWant, Ready>,
     /// The newest that was drawn of each file, in the same colours.
     newest: HashMap<Arc<Path>, SmallWant>,
@@ -39,6 +37,8 @@ struct Shown {
 struct Ready {
     texture: TextureHandle,
     drawn: u64,
+    /// Another one than the file has now: it was changed on the disk since.
+    round: u64,
 }
 
 fn shown(ctx: &Context) -> Arc<Mutex<Shown>> {
@@ -66,7 +66,6 @@ pub fn draw(painter: &Painter, desk: &Desk, item: &MediaItem, frame: Frame, rect
     let ctx = painter.ctx();
     let all = shown(ctx);
     let mut all = all.lock().unwrap_or_else(PoisonError::into_inner);
-    all.look_again(desk.app.files.round());
     let (profile, soft) = item.color();
     let [width, height] = item.facts.size.map(|n| n.max(1) as f32);
     // As large as the picture is when it covers the place, and not only as the place.
@@ -74,10 +73,11 @@ pub fn draw(painter: &Painter, desk: &Desk, item: &MediaItem, frame: Frame, rect
     let needed = (width.max(height) * scale).ceil() as u32;
     let longest = SIZES.into_iter().find(|s| *s >= needed).unwrap_or(1024);
     let want = SmallWant { path: Path::new(&item.path).into(), frame, longest, profile: profile.code, soft };
+    let round = desk.app.files.round_of(&want.path);
     let mut seen = Seen::Drawn;
-    if !all.ready.contains_key(&want) {
+    if all.ready.get(&want).is_none_or(|r| r.round != round) {
         match small.peek(&want) {
-            Some(Ok(picture)) => all.add(ctx, &want, &picture),
+            Some(Ok(picture)) => all.add(ctx, &want, &picture, round),
             Some(Err(_)) => return Seen::Nothing,
             None => seen = Seen::Coming,
         }
@@ -91,20 +91,23 @@ pub fn draw(painter: &Painter, desk: &Desk, item: &MediaItem, frame: Frame, rect
     seen
 }
 
-impl Shown {
-    fn look_again(&mut self, round: u64) {
-        if self.round != round {
-            *self = Self { round, ..Self::default() };
-        }
+impl Ready {
+    fn bytes(&self) -> usize {
+        self.texture.resolution().iter().product::<usize>() * 4
     }
+}
 
-    fn add(&mut self, ctx: &Context, want: &SmallWant, picture: &app_media::SmallPicture) {
+impl Shown {
+    fn add(&mut self, ctx: &Context, want: &SmallWant, picture: &app_media::SmallPicture, round: u64) {
         let size = picture.size.map(|n| n as usize);
         let image = ColorImage::from_rgba_unmultiplied(size, picture.pixels.as_flattened());
         self.bytes += picture.pixels.len() * 4;
         let texture = ctx.load_texture("small_picture", image, TextureOptions::LINEAR);
         self.newest.insert(want.path.clone(), want.clone());
-        self.ready.insert(want.clone(), Ready { texture, drawn: ctx.cumulative_pass_nr() });
+        let new = Ready { texture, drawn: ctx.cumulative_pass_nr(), round };
+        if let Some(old) = self.ready.insert(want.clone(), new) {
+            self.bytes = self.bytes.saturating_sub(old.bytes());
+        }
         self.make_room(ctx.cumulative_pass_nr());
     }
 
@@ -114,7 +117,7 @@ impl Shown {
             let oldest = self.ready.iter().filter(|(_, r)| r.drawn + 1 < now).min_by_key(|(_, r)| r.drawn);
             let Some(want) = oldest.map(|(want, _)| want.clone()) else { return };
             if let Some(gone) = self.ready.remove(&want) {
-                self.bytes = self.bytes.saturating_sub(gone.texture.resolution().iter().product::<usize>() * 4);
+                self.bytes = self.bytes.saturating_sub(gone.bytes());
             }
         }
     }

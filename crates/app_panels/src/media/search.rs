@@ -16,7 +16,7 @@ impl Media {
         let rule = desk.app.session.media.rule.clone();
         let chips: Vec<String> = rule.filters.iter().map(|f| words::filter(&project, f)).collect();
         // Only while he is in the field: looking for all he may mean takes a moment in a large project.
-        let offered = if self.field.is_open() { desk.app.media_offers(&self.seen.all) } else { Vec::new() };
+        let offered = if self.field.is_open() { self.seen.offers(&desk.app) } else { Vec::new() };
         let offers: Vec<Offer> = offered
             .iter()
             .map(|(offered, count)| match offered {

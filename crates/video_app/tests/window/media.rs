@@ -188,8 +188,14 @@ fn the_columns_beside_are_pulled_wider_and_closed() {
     bench.drag([1315.0, 800.0], [1100.0, 800.0]);
     let wide = app(&mut bench).session.media.view.details_width;
     assert!(wide > 400.0, "{wide}");
+    // Esc puts it back, and what is pulled shut is as wide as before when it opens again.
+    bench.carry([204.0, 850.0], [300.0, 850.0]);
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.let_go([300.0, 850.0]);
+    assert_eq!(app(&mut bench).session.media.view.bins_width, 200.0);
     bench.drag([204.0, 850.0], [20.0, 850.0]);
-    assert!(!app(&mut bench).session.media.view.bins);
+    let view = &app(&mut bench).session.media.view;
+    assert_eq!((view.bins, view.bins_width), (false, 200.0));
     // Everything about a film, in a panel that is high enough for it.
     let edge = 624.0;
     bench.drag([600.0, edge], [600.0, edge - 420.0]);

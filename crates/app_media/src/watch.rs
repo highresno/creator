@@ -26,6 +26,8 @@ struct Shared {
 struct State {
     files: BTreeMap<PathBuf, Seen>,
     changed: Vec<PathBuf>,
+    /// Goes up when the disk is not as it was.
+    round: u64,
     /// New files nobody has looked for yet.
     is_new: bool,
     closing: bool,
@@ -63,6 +65,10 @@ impl Watch {
 
     pub fn is_missing(&self, path: &Path) -> bool {
         self.shared.lock().files.get(path) == Some(&Seen::Missing)
+    }
+
+    pub fn round(&self) -> u64 {
+        self.shared.lock().round
     }
 
     pub fn take_changed(&self) -> Vec<PathBuf> {
@@ -118,6 +124,7 @@ impl Shared {
             }
             different |= was != now;
         }
+        state.round += u64::from(different);
         different
     }
 }

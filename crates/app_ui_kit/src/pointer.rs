@@ -133,7 +133,20 @@ pub fn listed(ui: &Ui, rect: Rect) -> Option<Listed> {
     }
     match moved(ui, rect)? {
         Moved::Pan(by) if !keys::in_steps(ui.ctx()) => Some(Listed::By(by)),
-        Moved::Pan(by) => Some(Listed::Size(by.x / NOTCH_PIXELS, at?)),
+        // Never while the middle button holds it.
+        Moved::Pan(by) if !ui.input(|i| i.pointer.any_down()) => {
+            let notches = whole_notches(ui.ctx(), by.x / NOTCH_PIXELS);
+            (notches != 0.0).then_some(Listed::Size(notches, at?))
+        }
         _ => None,
     }
+}
+
+/// A touchpad and a fine wheel give parts of a notch. They are put together until they make a whole one.
+fn whole_notches(ctx: &Context, part: f32) -> f32 {
+    let slot = Id::unique("parts_of_a_notch");
+    let before = ctx.data(|d| d.get_temp::<f32>(slot)).filter(|b| b * part > 0.0).unwrap_or(0.0);
+    let (all, whole) = (before + part, |n: f32| (n.abs() + 0.01).floor() * n.signum());
+    ctx.data_mut(|d| d.insert_temp(slot, all - whole(all)));
+    whole(all)
 }

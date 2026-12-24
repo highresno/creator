@@ -6,16 +6,16 @@ mod offers;
 mod search;
 mod view;
 
-pub use entry::{Entry, bytes, profile_label, short_time};
+pub use entry::{Entry, bytes, profile_label, same_library, short_time};
 pub use offers::Offered;
 pub use search::{Search, places_of, plain, split};
 pub use view::{Column, MediaView};
 
 use crate::App;
-use app_project::{BinId, Filter, Rule, SmartBin, SmartBinId, Thing};
+use app_project::{BinId, Filter, Project, Rule, SmartBin, SmartBinId, Thing};
 use search::RECENT;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Where in the media he looks.
@@ -128,6 +128,25 @@ impl App {
         self.session.media.picked.iter().copied().filter(|t| project.filing(*t).is_some()).collect()
     }
 
+    /// These files, comps or bins from the top of the panel down. Those that are not on screen come last.
+    pub fn as_shown(&self, mut things: Vec<Thing>) -> Vec<Thing> {
+        if things.len() < 2 {
+            return things;
+        }
+        let project = self.store.project();
+        let order: Vec<Thing> = if things.iter().any(|t| matches!(t, Thing::Bin(_) | Thing::SmartBin(_))) {
+            let mut order = Vec::new();
+            bins_down(project, None, &mut order);
+            order.extend(project.smart_bins().map(|s| Thing::SmartBin(s.id)));
+            order
+        } else {
+            self.found_media(&self.media_entries()).iter().map(|e| e.thing).collect()
+        };
+        let place: BTreeMap<Thing, usize> = order.into_iter().enumerate().map(|(n, t)| (t, n)).collect();
+        things.sort_by_key(|t| place.get(t).copied().unwrap_or(usize::MAX));
+        things
+    }
+
     /// Where he looks now. Never empty.
     pub fn media_places(&self) -> Vec<MediaPlace> {
         let project = self.store.project();
@@ -193,6 +212,10 @@ impl App {
             (None, None) => {}
             _ => self.session.media.load(smart.as_deref()),
         }
+        // A bin that is gone can not be looked for.
+        let project = self.store.project();
+        let is_there = |f: &Filter| !matches!(f, Filter::Bin(id) if project.bin(*id).is_none());
+        self.session.media.rule.filters.retain(is_there);
     }
 
     /// The place he looks in as filters, so that what is saved finds what is on screen. `None` = filters can not say it.
@@ -226,9 +249,7 @@ impl App {
     pub fn found_media(&self, entries: &[Entry]) -> Vec<Entry> {
         let (search, places, media) = (self.media_search(), self.media_places(), &self.session.media);
         let found = entries.iter().filter(|e| self.is_media_found(&search, e, &places, &media.rule));
-        let mut found: Vec<Entry> = found.cloned().collect();
-        media.view.sort(&mut found, self.store.project());
-        found
+        media.view.sort(found.cloned().collect(), self.store.project())
     }
 
     /// A click on a file or comp. `order` = as they are shown.
@@ -264,6 +285,13 @@ impl App {
         media.open_bins.extend(above);
         media.reveal = Some(thing);
         media.bins_last = false;
+    }
+}
+
+fn bins_down(project: &Project, parent: Option<BinId>, out: &mut Vec<Thing>) {
+    for bin in project.bins().filter(|b| b.parent == parent) {
+        out.push(Thing::Bin(bin.id));
+        bins_down(project, Some(bin.id), out);
     }
 }
 

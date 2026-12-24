@@ -37,6 +37,7 @@ fontdb = "0.24"
 unicode-bidi = "0.3"
 unicode-segmentation = "1"
 unicode-linebreak = "0.1"
+unicode-normalization = "0.1"
 log = "0.4"
 egui = { version = "0.38", default-features = false }
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "wayland", "wgpu_no_default_features", "x11"] }

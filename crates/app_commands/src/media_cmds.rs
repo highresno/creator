@@ -26,7 +26,7 @@ pub fn commands() -> Vec<Command> {
             |a| target(a).map(|_| ()),
             |app| {
                 let things = target(app).unwrap_or_default();
-                app.requests.extend(things.first().map(|t| ViewRequest::Rename(*t)));
+                app.requests.extend(last_picked(app, &things).map(ViewRequest::Rename));
                 Ok(())
             },
         ),
@@ -47,7 +47,7 @@ pub fn commands() -> Vec<Command> {
         new(
             "media.new_comp",
             |a| when(!a.for_new_comp(&a.picked_media()).is_empty(), "no_media_selected"),
-            |app| app.new_comp_of(&app.for_new_comp(&app.picked_media())),
+            |app| app.new_comp_of(&app.for_new_comp(&app.as_shown(app.picked_media()))),
         ),
         new("media.favorite", some_media, |app| {
             // Any one that is not one yet = make them all, so they always end up the same.
@@ -56,8 +56,8 @@ pub fn commands() -> Vec<Command> {
             app.file_media("media.favorite", &things, |f| f.favorite = !all)
         }),
         new("media.show_in_bin", some_media, |app| {
-            let first = app.picked_media().first().copied();
-            first.into_iter().for_each(|t| app.show_in_bin(t));
+            let last = last_picked(app, &app.picked_media());
+            last.into_iter().for_each(|t| app.show_in_bin(t));
             Ok(())
         }),
         new(
@@ -121,6 +121,11 @@ fn one_file(app: &App) -> Result<(), Reason> {
 fn target(app: &App) -> Result<Vec<Thing>, Reason> {
     let things = if app.session.media.bins_last { app.picked_bins() } else { app.picked_media() };
     if things.is_empty() { Err(Reason("nothing_selected")) } else { Ok(things) }
+}
+
+/// Of these, the one he clicked last.
+fn last_picked(app: &App, things: &[Thing]) -> Option<Thing> {
+    app.session.media.anchor.filter(|a| things.contains(a)).or(things.first().copied())
 }
 
 fn can_delete(app: &App) -> Result<(), Reason> {
@@ -285,7 +290,9 @@ impl App {
     pub fn reload_media(&mut self) {
         let project = self.store.project();
         for item in self.picked_files().into_iter().filter_map(|id| project.media_item(id)) {
-            self.files.forget(std::path::Path::new(&item.path));
+            let path = std::path::PathBuf::from(&item.path);
+            self.files.forget(&path);
+            self.files.look_into(FilesFor::Again(item.id), vec![path]);
         }
     }
 
@@ -304,7 +311,10 @@ impl App {
             }
             None => Ok(e.add_smart_bin(rule)),
         })?;
+        // Saving is not picking: X is still about what it was about.
+        let bins_last = self.session.media.bins_last;
         self.pick_place(MediaPlace::SmartBin(id), false);
+        self.session.media.bins_last = bins_last;
         Ok(())
     }
 

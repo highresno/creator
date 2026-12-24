@@ -1,5 +1,6 @@
 //! Names. The one renamed gives its name to everything of its kind that is picked with it; `#` in it counts them.
 
+use crate::keys::Panel;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
 use app_project::{EditError, Family, Name, Thing};
@@ -111,8 +112,10 @@ impl App {
                 let parts = family.map(|f| self.target_parts(f)).unwrap_or_default();
                 parts.into_iter().map(|i| Thing::Item(i.id)).collect()
             }
-            Thing::Media(_) => self.picked_media(),
-            Thing::Bin(_) | Thing::SmartBin(_) => self.picked_bins(),
+            Thing::Media(_) => self.as_shown(self.picked_media()),
+            // A comp has its name in a tab too, and there it is about that one alone.
+            Thing::Comp(_) if self.panel == Some(Panel::Media) => self.as_shown(self.picked_media()),
+            Thing::Bin(_) | Thing::SmartBin(_) => self.as_shown(self.picked_bins()),
             _ => Vec::new(),
         };
         if all.contains(&thing) { all } else { vec![thing] }

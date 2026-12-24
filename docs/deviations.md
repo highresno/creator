@@ -96,3 +96,5 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | An update waits for an export, a drag, an open file window and a field he writes in | The restart would else cut them short | no |
 | 2026-12-24 | Which comps are open as tabs, and where he looks, follow the PC and not the project file | A project file holds the work only, so looking around never makes it changed | no |
 | 2026-12-24 | Open, Save and Save as run while the window waits | They take milliseconds for a project file; to be moved to a thread of their own if a very large project shows it | no |
+| 2026-12-24 | A new comp from several media lies in the order the panel shows, the first on top | The prototype used the order he clicked in, which can not be seen | yes |
+| 2026-12-24 | "Reload" also reads length, size and rate again, and a file that was changed on the disk shows its new picture by itself | A film exported again had its old length | yes |

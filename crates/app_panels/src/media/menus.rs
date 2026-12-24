@@ -86,7 +86,7 @@ impl Media {
                 }
             }
             Which::Side => {
-                command(m, desk, "media.new_bin");
+                new_bin(m, desk);
                 if choose(m, text("media.views"), "panel_media") {
                     views_at = ctx.pointer_latest_pos();
                 }
@@ -110,7 +110,7 @@ impl Media {
 
 fn items(m: &mut Menu<'_>, desk: &mut Desk, all: &[Entry]) {
     let things = desk.app.picked_media();
-    let picked: Vec<_> = all.iter().filter(|e| things.contains(&e.thing)).collect();
+    let picked: Vec<_> = all.iter().filter(|e| desk.app.session.media.picked.contains(&e.thing)).collect();
     let Some(first) = picked.first() else { return };
     let all_favorites = picked.iter().all(|e| e.filing.favorite);
     if choose(m, text(if all_favorites { "media.no_favorite" } else { "media.favorite" }), "favorite") {
@@ -126,7 +126,7 @@ fn items(m: &mut Menu<'_>, desk: &mut Desk, all: &[Entry]) {
     m.line();
     command(m, desk, "media.rename");
     if things.len() > 1 && choose(m, desk.name_of("name.number").as_str(), "command.name.number") {
-        let done = desk.app.number_names(&things);
+        let done = desk.app.number_names(&desk.app.as_shown(things.clone()));
         desk.check(done);
     }
     command(m, desk, "media.show_in_bin");
@@ -179,9 +179,17 @@ fn delete(m: &mut Menu<'_>, desk: &mut Desk, words: &str, things: &[Thing]) {
     }
 }
 
+/// Beside the others, not in the one he looks in.
+fn new_bin(m: &mut Menu<'_>, desk: &mut Desk) {
+    if choose(m, short("media.new_bin"), "command.media.new_bin") {
+        let done = desk.app.new_bin(None);
+        desk.check(done);
+    }
+}
+
 fn empty(m: &mut Menu<'_>, desk: &mut Desk) {
     command(m, desk, "file.import");
-    command(m, desk, "media.new_bin");
+    new_bin(m, desk);
     m.line();
     let view = &mut desk.app.session.media.view;
     m.submenu(&Row { words: text("media.sort_by"), icon: Some("sort"), ..Row::default() }, |m| {
@@ -259,7 +267,7 @@ fn of_place(m: &mut Menu<'_>, desk: &mut Desk, place: MediaPlace) {
         desk.app.requests.push(app_commands::ViewRequest::Rename(thing));
     }
     if all.len() > 1 && choose(m, desk.name_of("name.number").as_str(), "command.name.number") {
-        let done = desk.app.number_names(&all);
+        let done = desk.app.number_names(&desk.app.as_shown(all.clone()));
         desk.check(done);
     }
     m.line();

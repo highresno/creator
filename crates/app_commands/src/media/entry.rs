@@ -23,6 +23,8 @@ pub struct Entry {
     /// The comps that show it.
     pub used_in: Vec<CompId>,
     pub missing: bool,
+    /// Everything that can be found by typing.
+    pub text: String,
 }
 
 impl App {
@@ -48,9 +50,12 @@ impl App {
                 filing: item.filing.clone(),
                 used_in: used(thing),
                 missing: self.files.is_missing(Path::new(&item.path)),
+                text: String::new(),
             }
         });
-        files.chain(project.comps().map(|comp| of_comp(project, comp, used(Thing::Comp(comp.id))))).collect()
+        let comps = project.comps().map(|comp| of_comp(project, comp, used(Thing::Comp(comp.id))));
+        let with_text = |entry: Entry| Entry { text: super::search::text_of(project, &entry), ..entry };
+        files.chain(comps).map(with_text).collect()
     }
 }
 
@@ -67,7 +72,24 @@ fn of_comp(project: &Project, comp: &Comp, used_in: Vec<CompId>) -> Entry {
         filing: comp.filing.clone(),
         used_in,
         missing: false,
+        text: String::new(),
     }
+}
+
+/// Would the panel say the same about both? Then nothing has to be worked out again while a layer is dragged.
+pub fn same_library(a: &Project, b: &Project) -> bool {
+    let same_comp = |a: &Arc<Comp>, b: &Arc<Comp>| {
+        let facts = |c: &Comp| (c.id, c.size, c.fps, c.range.start, c.range.end);
+        Arc::ptr_eq(a, b)
+            || (facts(a) == facts(b)
+                && (&a.name, &a.filing) == (&b.name, &b.filing)
+                && a.layers().map(|l| l.kind.shows()).eq(b.layers().map(|l| l.kind.shows())))
+    };
+    a.media().map(Arc::as_ptr).eq(b.media().map(Arc::as_ptr))
+        && a.bins().map(Arc::as_ptr).eq(b.bins().map(Arc::as_ptr))
+        && a.smart_bins().map(Arc::as_ptr).eq(b.smart_bins().map(Arc::as_ptr))
+        && a.comps().count() == b.comps().count()
+        && a.comps().zip(b.comps()).all(|(a, b)| same_comp(a, b))
 }
 
 fn used_in(project: &Project) -> BTreeMap<Thing, BTreeSet<CompId>> {

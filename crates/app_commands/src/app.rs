@@ -191,6 +191,8 @@ pub struct App {
     pub library: Library,
     /// The one way to the files on his disks.
     pub files: AppFiles,
+    /// The project whose files are watched.
+    pub(crate) watched: Option<Arc<app_project::Project>>,
     pub(crate) boxes: RefCell<Boxes>,
     pub(crate) wired: RefCell<WiredValues>,
 }

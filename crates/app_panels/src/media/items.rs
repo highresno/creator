@@ -7,7 +7,9 @@ use app_labels::text;
 use app_project::Thing;
 use app_ui_kit::pointer::{Listed, listed};
 use app_ui_kit::tokens::Type;
-use app_ui_kit::{Align2, Color32, Desk, Rect, Response, Sense, Ui, Vec2, carry, keys, paint, rename, tokens, vec2};
+use app_ui_kit::{
+    Align2, Color32, Desk, PointerButton, Rect, Response, Sense, Ui, Vec2, carry, keys, paint, rename, tokens, vec2,
+};
 
 /// How wide a small picture can be. One notch under the smallest is the list.
 const TILES: [f32; 8] = [96.0, 120.0, 144.0, 168.0, 208.0, 256.0, 304.0, 360.0];
@@ -31,8 +33,13 @@ impl Media {
             desk.app.open_comp(comp);
         }
         let menu = keys::menu_wanted(response);
-        if (menu.is_some() || response.drag_started()) && !picked {
-            desk.app.pick_media(thing, Pick::Only, &[]);
+        if menu.is_some() || response.drag_started_by(PointerButton::Primary) {
+            if picked {
+                // The keys and the menu are about the media again, and about this one of them.
+                (desk.app.session.media.bins_last, desk.app.session.media.anchor) = (false, Some(thing));
+            } else {
+                desk.app.pick_media(thing, Pick::Only, &[]);
+            }
         }
         if let Some(at) = menu {
             self.menus.open(ui.ctx(), Which::Items, at);
@@ -60,9 +67,13 @@ impl Media {
 
     /// The name, his or that of the file, with what he searched for marked. The room starts where the letters do.
     pub(super) fn name(&self, ui: &mut Ui, desk: &mut Desk, entry: &Entry, rect: Rect, color: Color32) {
-        if rename::over(ui, desk, entry.thing, rect, Type::Label) {
-            // He types the name he gives it, so from now on those are the names to show.
+        let before = desk.app.store.revision();
+        let is_open = rename::over(ui, desk, entry.thing, rect, Type::Label);
+        if desk.app.store.revision() != before {
+            // He gave it a name, so from now on his names are those to show.
             desk.app.session.media.view.source_names = false;
+        }
+        if is_open {
             return;
         }
         let words = entry.shown_name(desk.app.session.media.view.source_names);

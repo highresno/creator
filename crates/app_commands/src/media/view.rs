@@ -177,34 +177,54 @@ impl MediaView {
         self.searched.truncate(SEARCHES);
     }
 
-    pub(super) fn sort(&self, entries: &mut [Entry], project: &Project) {
-        let name = |e: &Entry| super::plain(e.shown_name(self.sorted_by_source));
-        let words = |a: &Entry, b: &Entry, c: Column| {
-            let word = |e: &Entry| super::plain(&e.cell(c, project, self));
-            as_read(&word(a), &word(b))
+    pub(super) fn sort(&self, entries: Vec<Entry>, project: &Project) -> Vec<Entry> {
+        let has_words = |c| matches!(c, Column::Format | Column::Color | Column::Sound | Column::Bin | Column::File);
+        // What is compared is worked out once for each, not once for each comparison.
+        let sorted = |entry: Entry| Sorted {
+            name: super::plain(entry.shown_name(self.sorted_by_source)),
+            words: if has_words(self.sort) {
+                super::plain(&entry.cell(self.sort, project, self))
+            } else {
+                String::new()
+            },
+            entry,
         };
-        entries.sort_by(|a, b| {
-            let bytes = |e: &Entry| e.item.as_ref().map_or(0, |i| i.about.bytes);
-            let rate = |e: &Entry| e.fps.map_or(0.0, |f| f.per_second());
-            let area = |e: &Entry| e.size.iter().map(|n| u64::from(*n)).product::<u64>();
-            // Those without a label come last.
-            let label = |e: &Entry| e.filing.label.as_ref().map_or(usize::MAX, |l| place_of_label(l));
-            let order = match self.sort {
-                Column::Label => label(a).cmp(&label(b)),
-                Column::Name => Ordering::Equal,
-                Column::Kind => a.kind.cmp(&b.kind),
-                Column::Length => a.seconds.total_cmp(&b.seconds),
-                Column::Size => area(a).cmp(&area(b)),
-                Column::Rate => rate(a).total_cmp(&rate(b)),
-                Column::Used => a.used_in.len().cmp(&b.used_in.len()),
-                Column::Bytes => bytes(a).cmp(&bytes(b)),
-                Column::Added => a.filing.added.cmp(&b.filing.added),
-                Column::Format | Column::Color | Column::Sound | Column::Bin | Column::File => words(a, b, self.sort),
-            };
-            let order = order.then_with(|| as_read(&name(a), &name(b)));
+        let mut all: Vec<Sorted> = entries.into_iter().map(sorted).collect();
+        all.sort_by(|a, b| {
+            let order = self.compare(&a.entry, &b.entry).then_with(|| as_read(&a.words, &b.words));
+            let order = order.then_with(|| as_read(&a.name, &b.name));
             if self.down { order.reverse() } else { order }
         });
+        all.into_iter().map(|s| s.entry).collect()
     }
+
+    /// By numbers and kinds. What is sorted by its words or its name is alike here.
+    fn compare(&self, a: &Entry, b: &Entry) -> Ordering {
+        let bytes = |e: &Entry| e.item.as_ref().map_or(0, |i| i.about.bytes);
+        let rate = |e: &Entry| e.fps.map_or(0.0, |f| f.per_second());
+        let area = |e: &Entry| e.size.iter().map(|n| u64::from(*n)).product::<u64>();
+        // Those without a label come last.
+        let label = |e: &Entry| e.filing.label.as_ref().map_or(usize::MAX, |l| place_of_label(l));
+        match self.sort {
+            Column::Label => label(a).cmp(&label(b)),
+            Column::Kind => a.kind.cmp(&b.kind),
+            Column::Length => a.seconds.total_cmp(&b.seconds),
+            Column::Size => area(a).cmp(&area(b)),
+            Column::Rate => rate(a).total_cmp(&rate(b)),
+            Column::Used => a.used_in.len().cmp(&b.used_in.len()),
+            Column::Bytes => bytes(a).cmp(&bytes(b)),
+            Column::Added => a.filing.added.cmp(&b.filing.added),
+            Column::Name | Column::Format | Column::Color | Column::Sound | Column::Bin | Column::File => {
+                Ordering::Equal
+            }
+        }
+    }
+}
+
+struct Sorted {
+    name: String,
+    words: String,
+    entry: Entry,
 }
 
 /// `clip 2` comes before `clip 10`, as in Explorer.

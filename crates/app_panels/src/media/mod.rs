@@ -12,7 +12,7 @@ mod thumbs;
 
 use app_ui_kit::filter_field::FilterField;
 use app_ui_kit::panel::{divider, inside};
-use app_ui_kit::{Desk, Rect, Ui, Vec2, carry, icons, paint, pos2, tokens, vec2};
+use app_ui_kit::{Desk, PointerButton, Rect, Ui, Vec2, carry, icons, keys, paint, pos2, tokens, vec2};
 use details::Details;
 use list::List;
 use menus::Menus;
@@ -27,6 +27,14 @@ pub struct Media {
     list: List,
     details: Details,
     menus: Menus,
+    pulled: Option<Pulled>,
+}
+
+/// A column on its way to another width, and how it was before.
+struct Pulled {
+    side: Side,
+    open: bool,
+    width: f32,
 }
 
 /// The two columns beside the media.
@@ -71,8 +79,8 @@ impl Media {
         if desk.app.session.media.view.details {
             inside(ui, right, "details", |ui| self.details(ui, desk, right));
         }
-        edge(ui, desk, rect, left, Side::Bins);
-        edge(ui, desk, rect, right, Side::Details);
+        self.edge(ui, desk, rect, left, Side::Bins);
+        self.edge(ui, desk, rect, right, Side::Details);
         self.show_menus(ui, desk);
     }
 
@@ -116,29 +124,52 @@ fn split(desk: &mut Desk, rect: Rect, side: Side) -> (Rect, Rect) {
     }
 }
 
-/// Pulls a column wider or narrower. Past half of its least width it closes; the handle opens it again.
-fn edge(ui: &Ui, desk: &mut Desk, body: Rect, column: Rect, side: Side) {
-    let (open, _) = side.state(desk);
-    let id = ui.scope_id().with(("edge", side == Side::Bins));
+/// The line of a column that can be pulled. What is closed leaves a handle.
+fn pull_line(ui: &Ui, open: bool, column: Rect, side: Side) -> Rect {
     let at = if side == Side::Bins { column.right() } else { column.left() };
-    let line = Rect::from_min_max(pos2(at - 1.0, body.top()), pos2(at, body.bottom()));
-    if !*open {
+    if !open {
         let over = ui.rect_contains_pointer(column);
         let fill = if over { tokens::SURFACE_OVERLAY } else { tokens::SURFACE_RAISED };
         ui.painter().rect_filled(column, tokens::SQUARE, fill);
     }
     let x = if side == Side::Bins { at - tokens::HAIRLINE } else { at };
-    paint::standing_line(ui.painter(), x, body.top(), body.bottom(), tokens::BORDER);
-    let hold = if *open { line.expand2(vec2(tokens::SPACE_1 / 2.0, 0.0)) } else { column };
-    let held = ui.ctx().is_being_dragged(id);
-    let response = divider(ui, id, hold, held);
-    let Some(pointer) = response.interact_pointer_pos().filter(|_| response.dragged()) else { return };
-    let [least, most] = side.widths();
-    let wide = if side == Side::Bins { pointer.x - body.left() } else { body.right() - pointer.x };
-    let (open, width) = side.state(desk);
-    *open = wide >= least / 2.0;
-    if *open {
-        *width = wide.clamp(least, most);
+    paint::standing_line(ui.painter(), x, column.top(), column.bottom(), tokens::BORDER);
+    let line = Rect::from_min_max(pos2(at - 1.0, column.top()), pos2(at, column.bottom()));
+    if open { line.expand2(vec2(tokens::SPACE_1 / 2.0, 0.0)) } else { column }
+}
+
+impl Media {
+    /// Pulls a column wider or narrower. Past half of its least width it closes; the handle opens it again.
+    fn edge(&mut self, ui: &Ui, desk: &mut Desk, body: Rect, column: Rect, side: Side) {
+        let id = ui.scope_id().with(("edge", side == Side::Bins));
+        let (open, width) = side.state(desk);
+        let hold = pull_line(ui, *open, column, side);
+        let held = self.pulled.as_ref().is_some_and(|p| p.side == side);
+        let response = divider(ui, id, hold, held);
+        if response.drag_started_by(PointerButton::Primary) {
+            self.pulled = Some(Pulled { side, open: *open, width: *width });
+        }
+        let Some(before) = self.pulled.take_if(|p| p.side == side) else { return };
+        if keys::cancelled(ui.ctx()) {
+            (*open, *width) = (before.open, before.width);
+            return;
+        }
+        if response.drag_stopped() || !ui.input(|i| i.pointer.primary_down()) {
+            if !*open {
+                // Opened again it is as wide as he last had it.
+                *width = before.width;
+            }
+            return;
+        }
+        if let Some(pointer) = ui.ctx().pointer_latest_pos() {
+            let [least, most] = side.widths();
+            let wide = if side == Side::Bins { pointer.x - body.left() } else { body.right() - pointer.x };
+            *open = wide >= least / 2.0;
+            if *open {
+                *width = wide.clamp(least, most);
+            }
+        }
+        self.pulled = Some(before);
     }
 }
 
@@ -161,7 +192,7 @@ fn new_comp_field(ui: &Ui, desk: &mut Desk, rect: Rect) {
     let color = if over { tokens::ACCENT } else { tokens::TEXT_MUTED };
     icons::icon_in(ui.painter(), "command.media.comp", place, color);
     if over && carry::dropped_on(ui, place).is_some() {
-        let done = desk.app.new_comp_of(&things);
+        let done = desk.app.new_comp_of(&desk.app.as_shown(things));
         desk.check(done);
     }
 }

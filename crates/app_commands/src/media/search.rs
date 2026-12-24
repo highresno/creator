@@ -6,6 +6,9 @@ use app_labels::media as words;
 use app_project::{EntryKind, Filter, Project, Resolution, Rule, Thing};
 use app_time::Fps;
 use std::collections::BTreeSet;
+use std::ops::Range;
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 
 /// So many days "Recent" goes back.
 pub const RECENT: u32 = 2;
@@ -17,35 +20,60 @@ pub fn split(typed: &str) -> Vec<String> {
     typed.split(|c: char| c.is_whitespace() || c == '+').filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }
 
-/// Letters as they are compared. `1920×1080` is found by `1920x1080`. As many letters as before, so a place in the one
-/// is a place in the other.
+/// Letters as they are compared. `1920×1080` is found by `1920x1080`, and a letter with an accent that is written as two
+/// signs, as on a Mac, is the same as one.
 pub fn plain(text: &str) -> String {
+    letters(text).into_iter().map(|(_, letter)| letter).collect()
+}
+
+/// The same, and where in the text each of them comes from.
+fn letters(text: &str) -> Vec<(Range<usize>, char)> {
     let small = |c: char| c.to_lowercase().next().filter(|_| c.to_lowercase().count() == 1).unwrap_or(c);
-    text.chars().map(|c| if c == '×' { 'x' } else { small(c) }).collect()
+    let mut out = Vec::with_capacity(text.len());
+    let mut signs = text.char_indices().peekable();
+    while let Some((start, first)) = signs.next() {
+        let mut end = start + first.len_utf8();
+        while let Some((at, sign)) = signs.next_if(|(_, c)| is_combining_mark(*c)) {
+            end = at + sign.len_utf8();
+        }
+        let whole = text.get(start..end).unwrap_or_default();
+        out.extend(whole.nfc().map(|c| (start..end, if c == '×' { 'x' } else { small(c) })));
+    }
+    out
 }
 
 /// Where in a text the searched words are, from left to right and never over each other.
-pub fn places_of(words: &[String], text: &str) -> Vec<std::ops::Range<usize>> {
-    let letters: Vec<(usize, char)> = text.char_indices().collect();
-    let plain: Vec<char> = plain(text).chars().collect();
-    let mut on = vec![false; letters.len()];
-    if words.is_empty() || plain.len() != letters.len() {
+pub fn places_of(words: &[String], text: &str) -> Vec<Range<usize>> {
+    if words.is_empty() {
         return Vec::new();
     }
+    let (from, plain): (Vec<Range<usize>>, Vec<char>) = letters(text).into_iter().unzip();
+    let mut on = vec![false; plain.len()];
     for word in words.iter().map(|w| w.chars().collect::<Vec<_>>()).filter(|w| !w.is_empty()) {
         for (start, _) in plain.windows(word.len()).enumerate().filter(|(_, w)| **w == word) {
             on.iter_mut().skip(start).take(word.len()).for_each(|l| *l = true);
         }
     }
-    let mut out: Vec<std::ops::Range<usize>> = Vec::new();
-    for ((start, letter), _) in letters.iter().zip(&on).filter(|(_, on)| **on) {
-        let end = start + letter.len_utf8();
+    let mut out: Vec<Range<usize>> = Vec::new();
+    for (part, _) in from.into_iter().zip(on).filter(|(_, on)| *on) {
         match out.last_mut() {
-            Some(last) if last.end == *start => last.end = end,
-            _ => out.push(*start..end),
+            Some(last) if last.end >= part.start => last.end = part.end,
+            _ => out.push(part),
         }
     }
     out
+}
+
+/// Everything about it that can be found by typing, whether its column is shown or not.
+pub(super) fn text_of(project: &Project, entry: &Entry) -> String {
+    let view = MediaView::default();
+    let shown = [Column::Name, Column::Kind, Column::Size, Column::Format, Column::Color];
+    let mut text: Vec<String> = shown.iter().map(|c| entry.cell(*c, project, &view)).collect();
+    text.push(entry.source_name().to_owned());
+    text.extend(entry.filing.bin.map(|b| words::bin_path(project, b)));
+    text.extend(entry.used_in.iter().map(|c| app_labels::thing(project, Thing::Comp(*c))));
+    // Not a space between: a word never fits across two of them, as none has a line end in it.
+    plain(&text.join("\n"))
 }
 
 /// Looks through entries of one project at one time.
@@ -58,28 +86,13 @@ pub struct Search<'a> {
 impl Search<'_> {
     pub fn fits(&self, entry: &Entry, rule: &Rule) -> bool {
         let words = split(&rule.words);
-        let all_words = words.is_empty() || {
-            let text = self.text_of(entry);
-            words.iter().all(|w| text.contains(w))
-        };
+        let all_words = words.iter().all(|w| entry.text.contains(w));
         // Filters about the same thing: one is enough. About different things: all of them.
         all_words
             && rule.filters.iter().all(|filter| {
                 let mut same = rule.filters.iter().filter(|f| f.field() == filter.field());
                 same.any(|f| self.passes(entry, f))
             })
-    }
-
-    /// Everything about it that can be found by typing, whether its column is shown or not.
-    fn text_of(&self, entry: &Entry) -> String {
-        let view = MediaView::default();
-        let shown = [Column::Name, Column::Kind, Column::Size, Column::Format, Column::Color];
-        let mut text: Vec<String> = shown.iter().map(|c| entry.cell(*c, self.project, &view)).collect();
-        text.push(entry.source_name().to_owned());
-        text.extend(entry.filing.bin.map(|b| words::bin_path(self.project, b)));
-        text.extend(entry.used_in.iter().map(|c| app_labels::thing(self.project, Thing::Comp(*c))));
-        // Not a space between: a word never fits across two of them, as none has a line end in it.
-        plain(&text.join("\n"))
     }
 
     pub fn passes(&self, entry: &Entry, filter: &Filter) -> bool {

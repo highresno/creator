@@ -4,6 +4,7 @@ use crate::{App, Notice};
 use app_media::{Details, Files, Found};
 use app_project::{BinId, FileAbout, MediaId, NewMedia, SoundAbout, Thing};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// What files are looked into for.
@@ -13,6 +14,8 @@ pub enum FilesFor {
     Import(Option<BinId>),
     /// Takes the place of this one. `same` = it is the same film, found somewhere else.
     Change { media: MediaId, same: bool },
+    /// Read again: it may be longer or larger than it was.
+    Again(MediaId),
 }
 
 /// Something about files that only the window can do: a dialog, another program, the file the project is in.
@@ -46,7 +49,13 @@ impl App {
         while let Some(looked) = self.files.take_looked() {
             self.take_in(looked.ask, looked.files);
         }
-        self.files.watch(self.store.project().media().map(|m| PathBuf::from(&m.path)));
+        let project = self.store.project();
+        if self.watched.as_ref().is_some_and(|w| Arc::ptr_eq(w, project)) {
+            self.files.changed();
+        } else {
+            self.files.watch(project.media().map(|m| PathBuf::from(&m.path)));
+            self.watched = Some(project.clone());
+        }
     }
 
     fn take_in(&mut self, ask: FilesFor, files: Vec<Found>) {
@@ -76,6 +85,16 @@ impl App {
                 let Some(file) = good.into_iter().next() else { return };
                 let name = if same { "media.relink" } else { "media.replace" };
                 self.store.edit(name, place, |e| e.change_file(media, file, same))
+            }
+            FilesFor::Again(media) => {
+                let (Some(file), Some(item)) = (good.into_iter().next(), self.store.project().media_item(media)) else {
+                    return;
+                };
+                let known = (&item.facts, &item.about, &item.color.from_file);
+                if known == (&file.facts, &file.about, &file.color_profile) {
+                    return;
+                }
+                self.store.edit("media.reload", place, |e| e.change_file(media, file, true))
             }
         };
         if let Err(why) = done {

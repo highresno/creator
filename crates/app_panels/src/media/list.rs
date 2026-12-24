@@ -11,9 +11,12 @@ use app_ui_kit::{Align2, Desk, Id, Rect, Sense, Ui, icons, keys, paint, pos2, to
 /// How wide each column is: as its widest cell. Measured again when something else is found.
 #[derive(Default)]
 pub struct List {
-    round: u64,
+    measured: Option<Measured>,
     columns: Vec<(Column, f32)>,
 }
+
+/// What the widths depend on.
+type Measured = (u64, Vec<Column>, bool, Column);
 
 const FILE_MOST: f32 = 360.0;
 
@@ -23,11 +26,12 @@ impl List {
     }
 
     fn measure(&mut self, ui: &Ui, desk: &Desk, round: u64, found: &[Entry]) {
-        if self.round == round {
+        let (project, view) = (desk.app.store.project(), &desk.app.session.media.view);
+        let measured = Some((round, view.shown_columns(), view.source_names, view.sort));
+        if self.measured == measured {
             return;
         }
-        self.round = round;
-        let (project, view) = (desk.app.store.project(), &desk.app.session.media.view);
+        self.measured = measured;
         let painter = ui.painter();
         let of = |column: Column| {
             let sign = if view.sort == column { tokens::ICON_CLOSE + 2.0 } else { 0.0 };
