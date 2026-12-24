@@ -192,7 +192,7 @@ fn missing(ui: &mut Ui, desk: &mut Desk) {
     let inside = rect.shrink2(vec2(tokens::SPACE_3, 0.0));
     let words = text("media_place.missing");
     paint::text_in(ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Label, tokens::DANGER);
-    let name = text("menu.media.relink");
+    let name = text("in_menu.media.relink");
     let wide = paint::width(ui.painter(), name, Type::LabelStrong) + 2.0 * tokens::SPACE_2;
     let button = Align2::RIGHT_CENTER.align_size_within_rect(vec2(wide, tokens::CONTROL_SMALL), inside);
     if buttons::word_tab(ui, ui.scope_id().with("relink"), button, name, false).clicked() {

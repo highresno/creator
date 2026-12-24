@@ -156,18 +156,15 @@ mod tests {
     #[test]
     fn everything_described_in_the_schema_has_a_name() {
         let layer = LayerKind::plain().into_iter().flat_map(|k| schema::layer_params(&k)).chain(schema::VOLUME);
-        let mut wanted = BTreeSet::new();
+        let (mut wanted, mut hidden) = (BTreeSet::new(), BTreeSet::new());
         wanted.extend(schema::KNOWN_AXES.iter().map(|a| format!("axis.{a}")));
         wanted.extend(ScenePass::ALL.iter().map(|p| format!("scene_pass.{}", p.code())));
         wanted.extend(LayerKind::plain().iter().map(|k| format!("name.{}", k.code())));
-        for spec in layer
-            .chain(
-                Family::ALL
-                    .into_iter()
-                    .flat_map(|f| schema::items(f).iter().flat_map(move |i| schema::item_params(f, i))),
-            )
-            .filter(|s| !s.hidden)
-        {
+        for spec in layer.chain(
+            Family::ALL.into_iter().flat_map(|f| schema::items(f).iter().flat_map(move |i| schema::item_params(f, i))),
+        ) {
+            // A hidden one shows nowhere by itself, but code may say its name.
+            let wanted = if spec.hidden { &mut hidden } else { &mut wanted };
             wanted.insert(format!("param.{}", spec.key));
             if let Choices::Fixed(choices) = spec.choices {
                 wanted.extend(choices.iter().map(|c| format!("enum.{}.{c}", spec.key)));
@@ -179,5 +176,15 @@ mod tests {
         }
         let missing: Vec<_> = wanted.iter().filter(|k| get(k).is_none()).collect();
         assert!(missing.is_empty(), "add to labels.txt: {missing:?}");
+        // Fields in Properties that are no value in the schema.
+        hidden.extend(["comp_size", "fps", "mask_parent", "point_feather"].map(|field| format!("param.{field}")));
+        let described = ["param.", "enum.", "category."];
+        let left_over: Vec<_> = all()
+            .map(|(key, _)| key)
+            .filter(|key| {
+                described.iter().any(|d| key.starts_with(d)) && !wanted.contains(*key) && !hidden.contains(*key)
+            })
+            .collect();
+        assert!(left_over.is_empty(), "nothing is called this any more, take it out of labels.txt: {left_over:?}");
     }
 }

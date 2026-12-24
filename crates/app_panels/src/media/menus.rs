@@ -61,12 +61,12 @@ fn turn(m: &mut Menu<'_>, words: &str, on: &mut bool) {
 
 fn command(m: &mut Menu<'_>, desk: &mut Desk, id: &str) {
     let icon = format!("command.{id}");
-    m.command_row(desk, id, &Row { icon: Some(&icon), words: short(id), ..Row::default() });
+    m.command_row(desk, id, &Row { icon: Some(&icon), ..Row::default() });
 }
 
 /// What a command is called where it is clear that it is about media.
 fn short(id: &str) -> &'static str {
-    get(&format!("menu.{id}")).map_or("", |l| &l.text)
+    get(&format!("in_menu.{id}")).map_or("", |l| &l.text)
 }
 
 impl Media {
