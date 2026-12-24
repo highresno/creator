@@ -22,7 +22,6 @@ pub struct Window {
     pub(crate) title: String,
     sound: Sound,
     fonts: Receiver<Fonts>,
-    work: Option<WorkFile>,
     view: Option<ViewFile>,
 }
 
@@ -47,9 +46,9 @@ impl Window {
             view
         });
         let dialogs = FileDialogs::new(&cc.egui_ctx);
-        Ok(Self { desk, shell, picture, work, dialogs, title: String::new(), view })
         let sound = Sound::new(Arc::default());
-        Ok(Self { desk, shell, picture, sound, fonts: installed_fonts(), work, view })
+        let (fonts, title) = (installed_fonts(), String::new());
+        Ok(Self { desk, shell, picture, work, dialogs, title, sound, fonts, view })
     }
 }
 
