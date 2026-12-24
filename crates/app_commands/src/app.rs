@@ -20,10 +20,10 @@ use crate::value_search::SavedSearch;
 use crate::{FreeView, Operation, ViewSettings};
 use app_path::PointAt;
 use app_project::{
-    Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Moment, ParamKey,
-    Place, RulerGuideId, Store, Thing, Value,
+    Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Memory, Moment,
+    ParamKey, Place, RulerGuideId, Store, StoreId, Thing, Value,
 };
-use app_text::Fonts;
+use app_text::{Fonts, Measuring};
 use app_time::Frame;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -255,6 +255,8 @@ pub struct App {
     pub searches: Vec<SavedSearch>,
     /// Runs the code he writes on values (`app_expr`).
     pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
+    /// The same without the fonts. Set it with [`App::run_expressions`].
+    runner: Option<Arc<dyn Expressions + Send + Sync>>,
     /// The one set of fonts, for the picture, the panels and the commands.
     pub fonts: Arc<Fonts>,
     /// The colours he keeps. Not in the project, so undo does not touch it.
@@ -273,7 +275,12 @@ pub struct App {
     /// The values that others follow, and the project they were found in.
     pub(crate) leaders: RefCell<(Option<u64>, BTreeSet<Address>)>,
     pub(crate) wired: RefCell<WiredValues>,
+    /// What values are, until something changes.
+    memory: RefCell<Option<(MemoryOf, Memory)>>,
 }
+
+/// The project and the runner a memory is good for.
+type MemoryOf = (StoreId, u64, Option<usize>);
 
 impl App {
     pub fn comp(&self) -> Option<&Arc<Comp>> {
@@ -405,9 +412,35 @@ impl App {
         owners.filter_map(|o| if let Thing::Item(id) = o { Some(id) } else { None }).collect()
     }
 
+    /// What runs the code he writes from now on.
+    pub fn run_expressions(&mut self, runner: Arc<dyn Expressions + Send + Sync>) {
+        self.runner = Some(runner);
+        self.use_fonts(Arc::clone(&self.fonts));
+    }
+
+    /// Other fonts from now on, also for code that asks how wide a text is.
+    pub fn use_fonts(&mut self, fonts: Arc<Fonts>) {
+        self.fonts = Arc::clone(&fonts);
+        if let Some(runner) = self.runner.clone() {
+            self.expressions = Some(Arc::new(Measuring { runner, fonts }));
+        }
+        self.memory.take();
+    }
+
+    /// What is known now, for one more look at the same project.
+    fn memory(&self) -> Memory {
+        let runner = self.expressions.as_ref().map(|e| Arc::as_ptr(e).cast::<()>() as usize);
+        let of = (self.store.id(), self.store.revision(), runner);
+        let mut kept = self.memory.borrow_mut();
+        match &*kept {
+            Some((known, memory)) if *known == of => memory.clone(),
+            _ => kept.insert((of, Memory::default())).1.clone(),
+        }
+    }
+
     /// What values are now. For fields and everything else on screen.
     pub fn eval(&self) -> Eval<'_> {
-        let eval = Eval::new(self.store.project());
+        let eval = Eval::new(self.store.project()).remembering(&self.memory());
         match &self.expressions {
             Some(runner) => eval.with_expressions(runner.as_ref()),
             None => eval,

@@ -45,7 +45,7 @@ impl Window {
     pub fn new(cc: &eframe::CreationContext<'_>, folder: Option<PathBuf>) -> std::io::Result<Self> {
         app_ui_kit::install(&cc.egui_ctx);
         let mut desk = Desk::default();
-        desk.app.expressions = Some(Arc::new(Scripts));
+        desk.app.run_expressions(Arc::new(Scripts));
         desk.app.files = files(&cc.egui_ctx, folder.as_deref()).map_err(std::io::Error::other)?;
         let start = |s| EnginePicture::start(s, &cc.egui_ctx, desk.app.files.pool());
         let picture = cc.wgpu_render_state.clone().map(start).transpose()?;
@@ -243,7 +243,7 @@ impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.look_after_files(ui.ctx(), frame);
         if let Ok(fonts) = self.fonts.try_recv() {
-            self.desk.app.fonts = Arc::new(fonts);
+            self.desk.app.use_fonts(Arc::new(fonts));
         }
         if self.sound.run(&mut self.desk.app) {
             ui.ctx().request_repaint();

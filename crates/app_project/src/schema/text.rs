@@ -24,7 +24,7 @@ const STROKED: Shown = Used("stroke_width");
 
 /// `per_letter` = a part of the text can have its own.
 pub static TEXT: &[ParamSpec] = &[
-    ParamSpec::new("text", DefaultValue::NoStyledText).not_keyable().hidden(),
+    ParamSpec::new("text", DefaultValue::NoStyledText).not_keyable(),
     ParamSpec::new("font", DefaultValue::BuiltInFont).not_keyable().per_letter(),
     number("font_size", 200.0).unit(Unit::Pixels).range(1.0, 1e4).feel(1.0, 10.0, 1).per_letter(),
     ParamSpec::color("text_color", [1.0; 4]).per_letter().apart(),

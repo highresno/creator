@@ -44,10 +44,22 @@
     return v;
   }
 
+  // Under what he can ask things of: a word that is not there is told, not `undefined` that goes wrong further on.
+  const Watch = Proxy;
+  const quiet = ["then", "toJSON", "length"];
+  const strict = (from) => {
+    const get = (o, key, self) => {
+      if (typeof key === "string" && !(key in o) && !quiet.includes(key) && !/^\d+$/.test(key)) fail("no_value", key);
+      return Reflect.get(o, key, self);
+    };
+    setPrototypeOf(from, new Watch({}, { get }));
+  };
+
   // ---------- values that can also be asked things ----------
   // position, position[0], position.valueAtTime(1). They turn into plain values as soon as they are counted with.
   const seconds = (f) => f / fps;
   const frames = (t) => round(t * fps * 1e6) / 1e6;
+  const MOMENT = 1e-3; // in frames, for how fast something moves: less than the .001 s people stay away from a key
   function ask(owner, key, f) {
     const [rest, value] = h.ask(owner, key, f, left);
     left = rest;
@@ -88,11 +100,18 @@
     valueAtTime(t) {
       return this.#at(frames(number(t)));
     }
+    // Per frame, from `f` to a moment after it, or before it when `step` is less than 0.
+    #slope(f, step) {
+      const a = this.#at(f);
+      const b = this.#at(f + step);
+      return each(a, (v, i) => (part(b, i) - v) / step);
+    }
+    // Just before a key it is the speed into it, whatever comes after. On a key it is half of each side.
     velocityAtTime(t) {
-      const half = 0.5 / fps;
-      const a = this.#at(frames(number(t) - half));
-      const b = this.#at(frames(number(t) + half));
-      return each(a, (v, i) => (part(b, i) - v) / (2 * half));
+      const f = frames(number(t));
+      const key = this.#keys().some((k) => abs(k - f) <= MOMENT);
+      const [a, b] = [this.#slope(key ? f - 2 * MOMENT : f - MOMENT, MOMENT), this.#slope(key ? f + MOMENT : f, MOMENT)];
+      return each(a, (v, i) => ((v + part(b, i)) / 2) * fps);
     }
     get velocity() {
       return this.velocityAtTime(seconds(frame));
@@ -135,7 +154,8 @@
     wiggle(freq = 1, amp = 0, octaves = 1, mult = 0.5, t = seconds(frame)) {
       [freq, amp, octaves, mult, t] = [freq, amp, octaves, mult, t].map(plain);
       const base = this.#at(frames(t));
-      const start = hash(this.#owner + this.#key + "~" + seed);
+      const mine = this.#owner === own[0] && this.#key === own[1];
+      const start = hash((mine ? name : this.#owner + this.#key) + "~" + seed);
       return each(base, (v, i) => v + waves(t, start + i * 7919, freq, octaves, mult) * (isArray(amp) ? amp[i] || 0 : amp));
     }
     #loop(type, out, range) {
@@ -151,8 +171,13 @@
       const rounds = floor(past / length);
       const rest = past - rounds * length;
       if (type === "continue") {
-        const [edge, inside] = out ? [at(b), at(b - 1)] : [at(a), at(a + 1)];
-        return each(edge, (v, i) => v + (v - part(inside, i)) * past);
+        // As fast as it comes to the key: not at all when it is eased there.
+        const key = out ? b : a;
+        const [near, far] = out ? [key - 2 * MOMENT, key - 3 * MOMENT] : [key + MOMENT, key + 2 * MOMENT];
+        const [one, two] = [this.#slope(near, MOMENT), this.#slope(far, MOMENT)];
+        // From two just beside the key to the key itself.
+        const speed = (i) => part(one, i) + 1.5 * (part(one, i) - part(two, i));
+        return each(at(key), (v, i) => v + speed(i) * (out ? past : -past));
       }
       if (type === "pingpong") return at((rounds % 2 === 0) === out ? b - rest : a + rest);
       const value = at(out ? a + rest : b - rest);
@@ -194,6 +219,9 @@
     toFixed(n) {
       return this.value.toFixed(n);
     }
+    toLocaleString(...a) {
+      return this.value.toLocaleString(...a);
+    }
   }
   // Has all that a list has: map, length, [0], for ... of.
   class ListProp extends Prop {
@@ -219,6 +247,7 @@
       return this.value.length;
     }
   }
+  strict(Prop.prototype);
   const PROPS = { number: NumberProp, list: ListProp, text: TextProp };
 
   const plain = (v) => (v instanceof Prop ? v.value : v);
@@ -429,6 +458,8 @@
   for (const what of ["index", "width", "height", "inPoint", "outPoint", "startTime", "active"]) {
     defineProperty(Layer.prototype, what, fact(what));
   }
+  strict(Holder.prototype);
+  strict(Transform.prototype);
   class Mask extends Holder {}
   class Graph extends Holder {}
   for (const kind of ["effect", "shape", "animator"]) defineProperty(Layer.prototype, kind, { value: parts(kind) });
@@ -539,10 +570,34 @@
 
   // ---------- nothing of his can last, hang or get out ----------
   Math.random = roll;
-  for (const gone of ["eval", "Function", "WeakRef", "FinalizationRegistry", "Promise", "Proxy", "BigInt", "Iterator"]) {
-    delete globalThis[gone];
-  }
+  // All the engine has that is not named here goes: also what a later version of it may bring.
+  const KEEP = ("globalThis undefined NaN Infinity Object Array String Number Boolean Symbol Math JSON Reflect RegExp Map " +
+    "Set WeakMap WeakSet Error AggregateError EvalError RangeError ReferenceError SyntaxError TypeError URIError " +
+    "parseInt parseFloat isNaN isFinite decodeURI decodeURIComponent encodeURI encodeURIComponent escape unescape").split(" ");
+  for (const key of ownKeys(globalThis)) if (!KEEP.includes(key)) delete globalThis[key];
   delete Array.fromAsync;
+  // 1,234,567.5: the engine knows no languages, and After Effects writes them the American way.
+  const SIGNS = { USD: "$", EUR: "\u20ac", GBP: "\u00a3" };
+  const { toFixed } = Number.prototype;
+  defineProperty(Number.prototype, "toLocaleString", {
+    value: function (_, how = {}) {
+      const n = Number(this);
+      if (!Number.isFinite(n)) return String(n);
+      const money = how.style === "currency";
+      const percent = how.style === "percent";
+      const least = how.minimumFractionDigits ?? (money ? 2 : 0);
+      const most = max(least, how.maximumFractionDigits ?? (money ? 2 : percent ? 0 : 3));
+      let [whole, rest = ""] = apply(toFixed, abs(percent ? n * 100 : n), [most]).split(".");
+      while (rest.length > least && rest.endsWith("0")) rest = rest.slice(0, -1);
+      if (how.useGrouping !== false && !whole.includes("e")) whole = whole.replace(/\B(?=(\d{3})+$)/g, ",");
+      const digits = rest ? whole + "." + rest : whole;
+      const sign = money ? (SIGNS[how.currency] ?? how.currency + " ") : "";
+      return (n < 0 && /[1-9]/.test(digits) ? "-" : "") + sign + digits + (percent ? "%" : "");
+    },
+    writable: true,
+    enumerable: false,
+    configurable: true,
+  });
   // take, drop, reduce ... of something that can be gone through: they do not count, and After Effects has none.
   const walker = getPrototypeOf(getPrototypeOf([].values()));
   for (const key of ownKeys(walker)) if (key !== Symbol.iterator) delete walker[key];

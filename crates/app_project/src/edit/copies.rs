@@ -96,6 +96,25 @@ impl Edit<'_> {
         Ok(new)
     }
 
+    /// `after` is the rest of the same clip: what looks like chance in it goes on as it was.
+    pub(super) fn go_on_with_chance(&mut self, id: LayerId, after: LayerId) -> Result<(), EditError> {
+        let layer = self.project.layer(id).ok_or(EditError::Missing("the layer"))?;
+        let owners = std::iter::once(Thing::Layer(id)).chain(layer.items.all().map(|(_, i)| Thing::Item(i.id)));
+        let seed = |(owner, set): (Thing, &ParamSet)| -> Vec<_> {
+            set.iter().map(|(_, p)| p.expression.as_ref().map(|e| e.seed.unwrap_or(owner))).collect()
+        };
+        let seeds: Vec<_> = owners.zip(layer.param_sets()).map(seed).collect();
+        if seeds.iter().flatten().all(Option::is_none) {
+            return Ok(());
+        }
+        for (set, seeds) in self.layer(after)?.param_sets_mut().zip(seeds) {
+            for ((_, prop), seed) in set.iter_mut().zip(seeds) {
+                prop.expression.iter_mut().for_each(|e| e.seed = seed);
+            }
+        }
+        Ok(())
+    }
+
     /// New ids for the parts and keys of a copy.
     pub(super) fn renew(&mut self, params: &mut ParamSet, items: &mut Items, new_ids: &mut BTreeMap<Thing, Thing>) {
         self.renew_keys(params);
@@ -110,6 +129,8 @@ impl Edit<'_> {
     fn renew_keys(&mut self, params: &mut ParamSet) {
         for (_, prop) in params.iter_mut() {
             prop.keys.iter_mut().for_each(|k| k.id = self.new_id());
+            // A copy that wiggled just like the first one would look like a mistake.
+            prop.expression.iter_mut().for_each(|e| e.seed = None);
         }
     }
 

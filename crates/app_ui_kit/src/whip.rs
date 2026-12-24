@@ -26,7 +26,7 @@ pub fn whip(ui: &Ui, desk: &mut Desk, id: Id, rect: Rect, (sign, words): (&str, 
         });
         return (!cancelled).then(|| desk.pointed_before.clone());
     }
-    desk.pulling = true;
+    (desk.pulling, desk.pulled) = (true, true);
     if let Some(to) = ui.ctx().pointer_latest_pos() {
         let over_all = ui.ctx().layer_painter(LayerId::new(Order::Tooltip, id));
         over_all.line_segment([rect.center(), to], Stroke::new(tokens::WHIP + 2.0 * tokens::HAIRLINE, tokens::HALO));

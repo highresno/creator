@@ -15,6 +15,9 @@ use std::time::{Duration, Instant};
 /// The last net, for work inside the engine that is not counted in steps. No real expression comes near it.
 const LONGEST: Duration = Duration::from_secs(5);
 
+/// What it costs to measure a layer: a text is set with its font for it.
+const MEASURE_WORK: u64 = 500;
+
 /// Before the place in `refs` of what is meant.
 const REF: char = '\u{2}';
 
@@ -31,6 +34,8 @@ pub struct Run<'a> {
     /// He can catch an error, but not this one.
     end: RefCell<Option<Fault>>,
     polls: Cell<u32>,
+    /// Stopped in the middle of something, not between two steps.
+    pub cut_off: Cell<bool>,
 }
 
 scoped_tls_hkt::scoped_thread_local!(static RUN: for<'a> &'a Run<'a>);
@@ -41,8 +46,9 @@ impl<'a> Run<'a> {
     pub fn new(eval: &'a Eval<'a>, at: &'a Address, refs: &'a [Option<Thing>], frame: f64) -> Self {
         let layer = eval.layer_of(at.owner);
         let comp = eval.project().comp_of(layer.map_or(at.owner, Thing::Layer)).map(|c| c.id);
-        let (faults, end, polls) = (RefCell::default(), RefCell::default(), Cell::default());
-        Self { eval, at, refs, frame, layer, comp, began: Instant::now(), faults, end, polls }
+        let (faults, end) = (RefCell::default(), RefCell::default());
+        let (polls, cut_off) = (Cell::default(), Cell::default());
+        Self { eval, at, refs, frame, layer, comp, began: Instant::now(), faults, end, polls, cut_off }
     }
 
     /// While `inside` goes on, the functions below work for this run.
@@ -190,7 +196,13 @@ impl<'a> Run<'a> {
         let comp = project.comp_of(thing).ok_or_else(|| Fault::code("gone", ""))?;
         let fact = match thing {
             Thing::Layer(id) if what == "active" => comp.layer(id).map(|l| Fact::Yes(self.is_active(comp, l))),
-            Thing::Layer(id) => comp.layer(id).and_then(|l| layer_fact(project, comp, l, what)),
+            Thing::Layer(id) if matches!(what, "width" | "height") => {
+                self.eval.spend(MEASURE_WORK)?;
+                let here = project.fps_of(self.at.owner).unwrap_or(comp.fps);
+                let size = self.eval.layer_size(id, here.carry(self.frame, comp.fps));
+                size.map(|[width, height]| Fact::Number(if what == "width" { width } else { height }))
+            }
+            Thing::Layer(id) => comp.layer(id).and_then(|l| layer_fact(comp, l, what)),
             _ => comp_fact(comp, what),
         };
         fact.ok_or_else(|| Fault::code("no_value", what))
@@ -203,15 +215,14 @@ enum Fact {
     Thing(Option<Thing>),
 }
 
-fn layer_fact(project: &Project, comp: &Comp, layer: &Arc<Layer>, what: &str) -> Option<Fact> {
-    let [width, height] = project.layer_size(comp, layer);
+fn layer_fact(comp: &Comp, layer: &Arc<Layer>, what: &str) -> Option<Fact> {
     let in_front = || comp.draw_order().iter().rev().position(|l| l.id == layer.id);
     Some(Fact::Number(match what {
         "parent" => return Some(Fact::Thing(layer.parent.map(Thing::Layer))),
         "index" => in_front()? as f64 + 1.0,
-        "width" => width,
-        "height" => height,
-        "inPoint" | "startTime" => comp.fps.seconds(layer.span.start),
+        "inPoint" => comp.fps.seconds(layer.span.start),
+        // Where its source begins, or would have: cutting off the start does not move it.
+        "startTime" => comp.fps.seconds(layer.span.start) - layer.source_start,
         "outPoint" => comp.fps.seconds(layer.span.end),
         _ => return None,
     }))
@@ -369,7 +380,8 @@ pub fn functions<'js>(ctx: &Ctx<'js>) -> JsResult<Object<'js>> {
 }
 
 /// The faults `language.js` finds by itself.
-const FROM_CODE: &[&str] = &["not_allowed", "no_key", "no_keys", "no_loop", "no_parent", "no_this_layer", "no_color"];
+const FROM_CODE: &[&str] =
+    &["no_value", "not_allowed", "no_key", "no_keys", "no_loop", "no_parent", "no_this_layer", "no_color"];
 
 fn ask<'js>(ctx: Ctx<'js>, owner: String, key: String, frame: f64, left: f64) -> JsResult<Js<'js>> {
     let (left, value) = with(&ctx, |run| run.ask(&owner, &key, frame, left))?;
@@ -405,7 +417,8 @@ pub fn info<'js>(ctx: &Ctx<'js>, run: &Run<'_>) -> JsResult<Js<'js>> {
     out.set(3, run.comp.map_or_else(|| Null.into_js(ctx), |c| to_text(Thing::Comp(c)).into_js(ctx))?)?;
     out.set(4, fps)?;
     out.set(5, run.frame)?;
-    out.set(6, format!("{owner}{}", run.at.param.as_str()))?;
+    let seed = run.eval.project().prop(run.at).and_then(|p| p.expression.as_ref()?.seed);
+    out.set(6, format!("{}{}", seed.map_or(owner, to_text), run.at.param.as_str()))?;
     Ok(out.into_value())
 }
 
@@ -419,6 +432,7 @@ pub fn should_stop() -> bool {
         run.polls.set(run.polls.get() + 1);
         let stop = run.polls.get() > MOST || run.began.elapsed() > LONGEST;
         if stop {
+            run.cut_off.set(true);
             let fault = run.too_much();
             run.end.borrow_mut().get_or_insert(fault);
         }

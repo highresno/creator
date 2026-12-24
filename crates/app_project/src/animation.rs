@@ -63,6 +63,16 @@ pub struct Expression {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refs: Vec<Option<Thing>>,
     pub enabled: bool,
+    /// Whose `wiggle` and `random` it has. `None` = its own. The second half of a clip that was split goes on with
+    /// those of the first; a copy gets its own again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed: Option<Thing>,
+}
+
+impl Expression {
+    pub fn new(source: impl Into<String>, refs: Vec<Option<Thing>>) -> Self {
+        Self { source: source.into(), refs, enabled: true, seed: None }
+    }
 }
 
 /// A value and everything that can change it over time. Worked out in this order: base, keys, drivers, expression.

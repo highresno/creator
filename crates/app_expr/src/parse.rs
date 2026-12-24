@@ -68,7 +68,21 @@ fn parse<'a>(memory: &'a Allocator, code: &'a str) -> Result<Program<'a>, Fault>
 
 fn syntax(code: &str, message: &str, at: Option<u32>) -> Fault {
     let line = at.and_then(|at| code.get(..at as usize)).map(line_of);
-    Fault::Code { what: "syntax", detail: message.into(), line }
+    let fault = |what, detail: &str| Fault::Code { what, detail: detail.into(), line };
+    // "Expected `)` but found `EOF`"
+    if let Some(wanted) = message.strip_prefix("Expected `").and_then(|m| m.split('`').next()) {
+        return fault("missing", wanted);
+    }
+    if !message.starts_with("Unexpected token") {
+        return fault("syntax", message);
+    }
+    let rest = at.and_then(|at| code.get(at as usize..)).unwrap_or_default();
+    let word = rest.split(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or_default();
+    match rest.chars().next() {
+        None => fault("unfinished", ""),
+        Some(_) if !word.is_empty() => fault("unexpected", word),
+        Some(sign) => fault("unexpected", sign.encode_utf8(&mut [0; 4])),
+    }
 }
 
 /// The line after this text.

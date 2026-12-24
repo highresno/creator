@@ -188,7 +188,7 @@ fn an_expression_in_a_shared_graph_can_be_kept() {
     s.edit(|e| {
         let source = "1 + 1".to_owned();
         e.item(value)?.params.get_mut("value").unwrap().expression =
-            Some(Expression { source, refs: Vec::new(), enabled: true });
+            Some(Expression { source, refs: Vec::new(), enabled: true, seed: None });
         Ok(())
     });
     let project = s.store.project();

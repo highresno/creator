@@ -73,7 +73,8 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     e.prop(&position)?.keys[0].after = vec![ease; 2];
     let follow = Driver { component: Some(1), source: position, source_component: Some(0) };
     e.add_driver(&Address::layer(video, "scale"), follow)?;
-    let code = Expression { source: "@0 * 2".to_owned(), refs: vec![Some(Thing::Layer(solid))], enabled: true };
+    let code =
+        Expression { source: "@0 * 2".to_owned(), refs: vec![Some(Thing::Layer(solid))], enabled: true, seed: None };
     e.prop(&Address::layer(video, "rotation"))?.expression = Some(code);
     let blur = e.add_item(Thing::Layer(solid), Family::Effect, "gaussian_blur")?;
     let mask = e.add_mask(comp, Name::next("mask", std::iter::empty()), Some(solid))?;

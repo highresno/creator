@@ -160,3 +160,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Rows that open under a clip push the tracks below down, and the clip stays where it is | What he points at does not move away from the pointer | yes |
 | 2026-12-24 | Nothing in a list is tried out on the picture before he moves, types or uses the arrows | The picture does not change just because a list opens | yes |
 | 2026-12-24 | The window of the app can not be made smaller than 640 by 420 | Smaller than that, things lie on top of each other | no |
+| 2026-12-24 | While he writes an expression, the picture keeps the last code that worked, and what is wrong is told when he stops for a moment | The picture jumped back to the plain value and turned red for every letter | yes |
+| 2026-12-24 | Enter takes the lit word when he has gone to it with the arrows, or when what he has written is not a word by itself. Else it ends the writing. Esc first closes the list | He was left with half a word | yes |
+| 2026-12-24 | A text layer has a row with its text. A press writes in the picture; it can have an expression | There was no place to put one | yes |
+| 2026-12-24 | A word that a layer or a value does not have is told by name | It went on as nothing, and something else was said to be wrong | yes |

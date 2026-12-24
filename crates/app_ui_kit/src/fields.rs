@@ -17,15 +17,16 @@ mod value_menu;
 use crate::buttons::switch;
 use crate::grip::Grip;
 use crate::menu::Menu;
-use crate::paint::frame;
+use crate::paint::{frame, text_in};
+use crate::tokens::Type;
 use crate::{Desk, keys, menu, picker, tokens};
 use app_commands::Part;
 use app_project::schema::{Control, ParamSpec, Unit};
-use app_project::{Address, EditError, Value};
+use app_project::{Address, EditError, Thing, Value};
 use choice::choice;
 pub use choice::choice_name;
 pub use color::{pick, pick_ink};
-use egui::{Color32, Id, Rect, Response, Sense, Ui, UiBuilder, pos2};
+use egui::{Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, UiBuilder, pos2, vec2};
 pub(crate) use font::style as font_style;
 use number::{link_button, needs, number};
 use unfolded::small_picture;
@@ -106,7 +107,8 @@ fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Co
                 font::features(ui, desk, field, rect, on);
             }
         }
-        Control::Text | Control::Path | Control::StyledText | Control::Drawing => {}
+        Control::StyledText => written(ui, desk, field, rect, &value),
+        Control::Text | Control::Path | Control::Drawing => {}
     }
 }
 
@@ -132,6 +134,26 @@ fn with_room(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value:
         Value::Gradient(now) if field.small => ramp::small(ui, desk, field, rect, now),
         Value::Gradient(now) => ramp::ramp(ui, desk, field, rect, now),
         _ => {}
+    }
+}
+
+/// The first line of a text. A press lets him write in the picture, the one place for that.
+fn written(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) {
+    let response = ui.interact(rect, field.id, Sense::click()).on_hover_cursor(CursorIcon::Text);
+    let color = fill(desk, field, response.hovered(), Color32::TRANSPARENT);
+    ui.painter().rect_filled(rect, tokens::RADIUS, color);
+    let words = in_words::in_words(desk.app.store.project(), None, value);
+    let first = words.lines().next().unwrap_or_default();
+    let inside = rect.shrink2(vec2(tokens::SPACE_1, 0.0));
+    text_in(ui.painter(), inside, Align2::RIGHT_CENTER, first, Type::Menu, tokens::TEXT);
+    touched(ui, desk, field, &response, None);
+    if response.clicked()
+        && let Thing::Layer(layer) = field.at.owner
+    {
+        if desk.app.session.active != Some(layer) {
+            desk.app.pick_one(Some(layer), false);
+        }
+        desk.run("text.edit");
     }
 }
 

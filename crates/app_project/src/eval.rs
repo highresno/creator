@@ -1,10 +1,11 @@
 //! What a value is at a moment. The ONE evaluator: fields, viewer, sound, thumbnails and export all ask here, so they
 //! can not disagree.
 
-use crate::{Address, CompId, Expression, LayerId, Project, Prop, Thing, Value};
+use crate::{Address, CompId, Expression, LayerId, LayerKind, Project, Prop, Thing, Value};
 use app_time::Frame;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// The longest chain of values that follow each other.
@@ -63,6 +64,11 @@ pub trait Expressions {
     /// values with [`Eval::ask`], and tell it about the work with [`Eval::spend`]. After a `Fault::Circle` or a
     /// `Fault::TooMuch` from either of them the code must stop with the same fault. On a fault the value stays as it was.
     fn run(&self, eval: &Eval<'_>, at: &Address, code: &Expression, value: &Value, frame: f64) -> Result<Value, Fault>;
+
+    /// How large a text is, on a frame of its own comp. It takes a font to know.
+    fn text_size(&self, _eval: &Eval<'_>, _layer: LayerId, _frame: f64) -> Option<[f64; 2]> {
+        None
+    }
 }
 
 /// Why an expression has no result. What asked for its value has the same fault.
@@ -112,6 +118,16 @@ struct Answer {
     depth: usize,
 }
 
+/// Answers that are kept from one [`Eval`] to the next. Only for the same project, with the same runner.
+#[derive(Clone, Default)]
+pub struct Memory(Rc<RefCell<HashMap<Wanted, Answer>>>);
+
+/// So many times [`MAX_DEPTH`] a chain that is too long is followed down. One that goes back in time has no end.
+const MOST_ROUNDS: usize = 8;
+
+/// Answers a memory holds at most. Then it starts again.
+const MOST_KNOWN: usize = 100_000;
+
 struct Busy {
     wanted: Wanted,
     /// Its value without the expression, when that is known.
@@ -124,13 +140,15 @@ pub struct Eval<'a> {
     expressions: Option<&'a dyn Expressions>,
     /// The layer a shared graph is worked out for now.
     using: Cell<Option<LayerId>>,
-    known: RefCell<HashMap<Wanted, Answer>>,
+    known: Memory,
     /// Values being worked out now, each asked for by the one before it.
     busy: RefCell<Vec<Busy>>,
     /// Since the first of the busy ones began.
     work: Cell<u64>,
     /// How many were busy at most.
     deepest: Cell<usize>,
+    /// The first one that was too far down a chain.
+    too_deep: RefCell<Option<Wanted>>,
 }
 
 impl<'a> Eval<'a> {
@@ -139,11 +157,19 @@ impl<'a> Eval<'a> {
             project,
             expressions: None,
             using: Cell::default(),
-            known: RefCell::default(),
+            known: Memory::default(),
             busy: RefCell::default(),
             work: Cell::default(),
             deepest: Cell::default(),
+            too_deep: RefCell::default(),
         }
+    }
+
+    /// Goes on with what is already known. The memory must be of the same project and the same runner.
+    #[must_use]
+    pub fn remembering(mut self, memory: &Memory) -> Self {
+        self.known = memory.clone();
+        self
     }
 
     #[must_use]
@@ -220,6 +246,16 @@ impl<'a> Eval<'a> {
         if self.is_over() { Err(Fault::TooMuch) } else { Ok(()) }
     }
 
+    /// How large a layer is by itself, on a frame of its own comp.
+    pub fn layer_size(&self, layer: LayerId, frame: f64) -> Option<[f64; 2]> {
+        let comp = self.project.comp_of(Thing::Layer(layer))?;
+        let own = comp.layer(layer)?;
+        if own.kind == LayerKind::Text {
+            return self.expressions?.text_size(self, layer, frame);
+        }
+        Some(self.project.layer_size(comp, own))
+    }
+
     /// How many steps are left.
     pub fn work_left(&self) -> u64 {
         MAX_WORK.saturating_sub(self.work.get())
@@ -257,7 +293,26 @@ impl<'a> Eval<'a> {
         self.work.get() > MAX_WORK || self.deepest.get() > MAX_DEPTH
     }
 
+    /// In a chain that is too long, those far down are not too deep themselves. They are worked out on their own right
+    /// away: else each of the others would go all the way down again to find out the same.
     fn answer(&self, at: &Address, frame: f64) -> Option<Answer> {
+        let answer = self.first_answer(at, frame);
+        for _ in 0..MOST_ROUNDS {
+            if !self.busy.borrow().is_empty() {
+                break;
+            }
+            let Some((at, frame, using)) = self.too_deep.take() else { break };
+            let before = self.using.replace(using);
+            self.first_answer(&at, f64::from_bits(frame));
+            self.using.set(before);
+        }
+        if self.busy.borrow().is_empty() {
+            self.too_deep.take();
+        }
+        answer
+    }
+
+    fn first_answer(&self, at: &Address, frame: f64) -> Option<Answer> {
         let prop = self.project.prop(at)?;
         let code = prop.expression.as_ref().filter(|e| e.enabled).zip(self.expressions);
         if prop.drivers.is_empty() && code.is_none() {
@@ -270,7 +325,7 @@ impl<'a> Eval<'a> {
             self.work.set(0);
             self.deepest.set(0);
         }
-        let known = self.known.borrow().get(&wanted).cloned();
+        let known = self.known.0.borrow().get(&wanted).cloned();
         if let Some(answer) = known {
             self.work.set(self.work.get().saturating_add(answer.work));
             self.deepest.set(self.deepest.get().max(level + answer.depth));
@@ -278,6 +333,9 @@ impl<'a> Eval<'a> {
         }
         if let Some(open) = self.busy.borrow().iter().find(|b| b.wanted == wanted) {
             return Some(Answer { value: open.plain.clone(), ..Answer::unknown(Fault::Circle) });
+        }
+        if level == MAX_DEPTH {
+            self.too_deep.borrow_mut().get_or_insert_with(|| wanted.clone());
         }
         let (work, deepest) = (self.work.get(), self.deepest.replace(level + 1));
         self.busy.borrow_mut().push(Busy { wanted: wanted.clone(), plain: None });
@@ -294,7 +352,11 @@ impl<'a> Eval<'a> {
             answer.value = Some(prop.keyed_value(frame));
         }
         if answer.value.is_some() {
-            self.known.borrow_mut().insert(wanted, answer.clone());
+            let mut known = self.known.0.borrow_mut();
+            if known.len() >= MOST_KNOWN {
+                known.clear();
+            }
+            known.insert(wanted, answer.clone());
         }
         Some(answer)
     }

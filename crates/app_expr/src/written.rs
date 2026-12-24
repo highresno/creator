@@ -37,7 +37,7 @@ pub fn written(eval: &Eval<'_>, at: &Address, typed: &str) -> Expression {
         (source, refs)
     });
     let (source, refs) = found.unwrap_or_else(|_| (escaped(typed), Vec::new()));
-    Expression { source, refs, enabled: true }
+    Expression::new(source, refs)
 }
 
 /// What is saved in the place of a name.
@@ -58,8 +58,30 @@ fn place_of(thing: Thing, refs: &mut Vec<Option<Thing>>) -> usize {
     })
 }
 
-/// The code as he sees it, with the names things have now.
-pub fn shown(project: &Project, code: &Expression) -> String {
+/// The code on the value `at` as he sees it, with the names things have now. A layer that is in another comp now
+/// (pre-compose) is no longer in `thisComp`, so it says which: what he reads can always be written again.
+pub fn shown(project: &Project, at: &Address, code: &Expression) -> String {
+    let home = |thing: Thing| project.comp_of(thing).map(|c| c.id);
+    let own = home(at.owner);
+    let mut out = String::new();
+    for piece in pieces(&code.source) {
+        if let Piece::Ref(n) = piece
+            && let Some(thing @ (Thing::Layer(_) | Thing::Mask(_))) = code.refs.get(n).copied().flatten()
+            && let (Some(there), Some(own)) = (home(thing), own)
+            && there != own
+            && let Some((before, call)) = out.rsplit_once("thisComp")
+            && matches!(call.split_whitespace().collect::<String>().as_str(), ".layer(" | ".mask(")
+            && !before.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '$' | '.'))
+        {
+            let comp = quoted(&names::unique_name(project, Thing::Comp(there)));
+            out = format!("{before}comp({comp}){call}");
+        }
+        out.push_str(&seen(project, code, piece));
+    }
+    out
+}
+
+fn seen(project: &Project, code: &Expression, piece: Piece<'_>) -> String {
     let one = |piece: Piece<'_>| match piece {
         Piece::Code(code) => code.to_owned(),
         Piece::Word(word) | Piece::SaidWord(word) => quoted(app_labels::text(word)),
@@ -69,16 +91,18 @@ pub fn shown(project: &Project, code: &Expression) -> String {
             None => "null".to_owned(),
         },
     };
-    pieces(&code.source).into_iter().map(one).collect()
+    one(piece)
 }
 
 /// The code that reads `to`, for an expression on `at`: what he gets when he points at a value. `component` = the
-/// number he pointed at, used when `at` is a single number. `None` when code can not read it.
-pub fn address(eval: &Eval<'_>, at: &Address, to: &Address, component: Option<usize>) -> Option<String> {
+/// number he pointed at. It is all that is read when `at` is a single number, and else when the code is `amid` other
+/// code: by itself a pair follows a pair. `None` when code can not read it.
+pub fn address(eval: &Eval<'_>, at: &Address, to: &Address, component: Option<usize>, amid: bool) -> Option<String> {
     let project = eval.project();
     let prop = project.prop(to)?;
     crate::host::sort_in_code(&prop.base)?;
     let key = to.param.as_str();
+    let part = component.filter(|_| amid || project.prop(at).is_none_or(|p| p.base.numbers().len() < 2));
     let mut code = match to.owner {
         Thing::Item(id) => {
             let holder = project.holder(id)?;
@@ -91,7 +115,7 @@ pub fn address(eval: &Eval<'_>, at: &Address, to: &Address, component: Option<us
             let before = place(eval, at, owner)?;
             match (owner, names::LAYER_WORDS.iter().find(|(k, _)| *k == key)) {
                 (Thing::Layer(_), Some((_, word))) => {
-                    return Some(with_part(format!("{before}{word}"), at, prop, eval, component));
+                    return Some(with_part(format!("{before}{word}"), prop, part));
                 }
                 _ => format!("{before}param"),
             }
@@ -99,13 +123,12 @@ pub fn address(eval: &Eval<'_>, at: &Address, to: &Address, component: Option<us
     };
     let name = names::unique(&names::values(project, to.owner), &key.to_owned()).unwrap_or_else(|| key.to_owned());
     code.push_str(&format!("({})", quoted(&name)));
-    Some(with_part(code, at, prop, eval, component))
+    Some(with_part(code, prop, part))
 }
 
-fn with_part(code: String, at: &Address, to: &app_project::Prop, eval: &Eval<'_>, component: Option<usize>) -> String {
-    let own = eval.project().prop(at).map_or(1, |p| p.base.numbers().len());
-    match component {
-        Some(n) if to.base.numbers().len() > 1 && own < 2 => format!("{code}[{n}]"),
+fn with_part(code: String, to: &app_project::Prop, part: Option<usize>) -> String {
+    match part {
+        Some(n) if to.base.numbers().len() > 1 => format!("{code}[{n}]"),
         _ => code,
     }
 }

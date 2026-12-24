@@ -14,6 +14,8 @@ pub struct Desk {
     pub pointed_before: Pointed,
     /// He pulls a line to something (`whip`).
     pub pulling: bool,
+    /// He pulls it in this picture: then also in the next one, where all rows can know, also those over the button.
+    pub pulled: bool,
     /// The pixels under the pointer, while a colour is picked from the picture.
     pub probe: Probe,
     pub thumbs: Thumbs,
