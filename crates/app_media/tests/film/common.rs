@@ -1,8 +1,9 @@
 //! The small films in `files/` have a number in each picture (`files/make.sh`).
 
-use app_media::{Picture, PictureReader, look_into};
+use app_media::{CopyState, LightCopies, Picture, PictureReader, Purpose, RgbaImage, Want, look_into};
 use app_time::Frame;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 pub fn film(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/files").join(name)
@@ -73,4 +74,28 @@ pub fn shuffled(count: i64) -> Vec<i64> {
         all.swap(i, (seed >> 33) as usize % (i + 1));
     }
     all
+}
+
+pub fn want(name: &str, frame: i64, purpose: Purpose) -> Want {
+    Want { path: film(name).as_path().into(), frame: Frame(frame), purpose }
+}
+
+/// Waits until the copy is made, or it is clear that there will be none.
+pub fn settled(copies: &LightCopies, film: &Path) -> CopyState {
+    let start = Instant::now();
+    loop {
+        match copies.state(film) {
+            CopyState::Waiting | CopyState::Making(_) => {}
+            state => return state,
+        }
+        assert!(start.elapsed().as_secs() < 60, "the copy never came");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// The middle fault of the colours, in 16 bits.
+pub fn middle_fault(a: &RgbaImage, b: &RgbaImage) -> f64 {
+    assert_eq!(a.size, b.size);
+    let colours = a.pixels.iter().zip(&b.pixels).flat_map(|(a, b)| a.iter().zip(b).take(3));
+    colours.map(|(a, b)| f64::from(a.abs_diff(*b))).sum::<f64>() / (a.pixels.len() * 3) as f64
 }

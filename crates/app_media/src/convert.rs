@@ -27,14 +27,19 @@ impl RgbaImage {
         self.pixels.get(y * width..(y + 1) * width).unwrap_or_default()
     }
 
-    /// No side longer than `longest`, each new pixel the average of those it covers. Never larger than it was.
+    /// No side longer than `longest`. Never larger than it was.
     pub fn smaller(&self, longest: u32) -> Self {
         let [width, height] = self.size;
         let part = f64::from(longest.max(1)) / f64::from(width.max(height).max(1));
         if part >= 1.0 {
             return self.clone();
         }
-        let size = self.size.map(|n| ((f64::from(n) * part).round() as u32).max(1));
+        self.resized(self.size.map(|n| ((f64::from(n) * part).round() as u32).max(1)))
+    }
+
+    /// Each new pixel is the average of those it covers.
+    pub(crate) fn resized(&self, size: [u32; 2]) -> Self {
+        let [width, height] = self.size;
         let mut out = Self::new(size);
         let place = |new: usize, new_size: u32, old_size: u32| {
             let at = |n: usize| (n as u64 * u64::from(old_size) / u64::from(new_size)) as usize;
@@ -180,12 +185,12 @@ fn colours(plane: Plane<'_>, chroma: Chroma, y: usize, bits: u8, out: &mut [f32]
     }
 }
 
-/// A picture as the ProRes encoder takes it: 10 bits, video range. `chroma` is `Half` or `Full`.
+/// A picture as the ProRes encoder takes it, in 10 bits. `chroma` is `Half` or `Full`.
 pub(crate) fn to_yuv(
     image: &RgbaImage,
     chroma: Chroma,
     alpha: bool,
-    matrix: Matrix,
+    coding: Coding,
 ) -> Result<frame::Video, MediaError> {
     let format = match (chroma, alpha) {
         (Chroma::Full, true) => Pixel::YUVA444P10LE,
@@ -197,8 +202,8 @@ pub(crate) fn to_yuv(
         return Err(MediaError::Impossible("a picture without a size, or with too few pixels".into()));
     }
     let mut out = frame::Video::new(format, width, height);
-    let [black, bright, colour] = range(Coding { matrix, full_range: false }, 10);
-    let [red, blue] = weights(matrix);
+    let [black, bright, colour] = range(coding, 10);
+    let [red, blue] = weights(coding.matrix);
     let green = 1.0 - red - blue;
     let value = |v: u16| f32::from(v) / TOP;
     let light = move |p: &[u16; 4]| red * value(p[0]) + green * value(p[1]) + blue * value(p[2]);
@@ -262,9 +267,11 @@ mod tests {
     fn colours_survive_the_way_to_yuv_and_back() {
         let image = patches();
         for matrix in [Matrix::Rec601, Matrix::Rec709, Matrix::Rec2020] {
-            for (chroma, alpha) in [(Chroma::Half, false), (Chroma::Full, false), (Chroma::Full, true)] {
-                let frame = to_yuv(&image, chroma, alpha, matrix).unwrap();
-                let coding = Coding { matrix, full_range: false };
+            for (chroma, alpha, full_range) in
+                [(Chroma::Half, false, false), (Chroma::Full, false, true), (Chroma::Full, true, false)]
+            {
+                let coding = Coding { matrix, full_range };
+                let frame = to_yuv(&image, chroma, alpha, coding).unwrap();
                 let picture = Picture::decoded(frame, Layout::Yuv { chroma, bits: 10, alpha }, coding).unwrap();
                 let back = to_rgba(&picture);
                 for (i, (old, new)) in image.pixels.iter().zip(&back.pixels).enumerate() {
@@ -282,7 +289,7 @@ mod tests {
 
     #[test]
     fn white_and_red_have_the_numbers_of_the_standard() {
-        let frame = to_yuv(&patches(), Chroma::Full, false, Matrix::Rec709).unwrap();
+        let frame = to_yuv(&patches(), Chroma::Full, false, Coding::default()).unwrap();
         let at = |plane: usize, x: usize| {
             let bytes = &frame.data(plane)[x * 2..];
             u16::from_le_bytes([bytes[0], bytes[1]])

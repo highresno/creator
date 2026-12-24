@@ -3,7 +3,7 @@
 use crate::convert::{RgbaImage, to_yuv};
 use crate::details::look_into;
 use crate::error::MediaError;
-use crate::picture::{Chroma, Matrix};
+use crate::picture::{Chroma, Coding, Matrix};
 use crate::source::url;
 use app_media_ffi::ffmpeg;
 use app_time::Fps;
@@ -191,7 +191,8 @@ impl FilmWriter {
             let (is, wanted) = (image.size, self.spec.size);
             return Err(MediaError::Impossible(format!("a picture of {is:?} in a film of {wanted:?}")));
         }
-        let frame = to_yuv(image, self.spec.kind.chroma(), self.spec.alpha, self.spec.color.matrix())?;
+        let coding = Coding { matrix: self.spec.color.matrix(), full_range: false };
+        let frame = to_yuv(image, self.spec.kind.chroma(), self.spec.alpha, coding)?;
         self.push_frame(frame)
     }
 

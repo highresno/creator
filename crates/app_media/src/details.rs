@@ -3,7 +3,7 @@
 use crate::color_profile;
 use crate::decode::{self, is_intra, is_intra_profile};
 use crate::error::MediaError;
-use crate::picture::{Chroma, Layout};
+use crate::picture::{Chroma, Coding, Layout};
 use crate::sound::SoundFacts;
 use crate::source::{NONE, Source, micros};
 use crate::still;
@@ -32,6 +32,8 @@ pub struct PictureFacts {
     pub bits: u8,
     /// `None` when it is stored as RGB.
     pub chroma: Option<Chroma>,
+    /// How its YUV becomes RGB. A light copy keeps the same numbers, so this holds for it too.
+    pub coding: Coding,
     pub alpha: bool,
     /// Every picture stands on its own.
     pub intra: bool,
@@ -84,6 +86,7 @@ pub fn look_into(path: &Path) -> Result<Details, MediaError> {
         stored_size,
         bits,
         chroma,
+        coding: decode::coding(decoder.color_space(), decoder.color_range(), decoder.height()),
         alpha,
         intra: is_intra(decoder.id()) || is_intra_profile(decoder.profile()),
         interlaced: app_media_ffi::is_interlaced(&stream),
@@ -106,6 +109,7 @@ fn of_still(head: still::Head) -> Details {
         stored_size: head.size,
         bits: head.bits,
         chroma: None,
+        coding: Coding::default(),
         alpha: head.alpha,
         intra: true,
         interlaced: false,

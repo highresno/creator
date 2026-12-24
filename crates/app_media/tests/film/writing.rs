@@ -1,5 +1,6 @@
 //! What is written reads back the same, frame for frame and sample for sample.
 
+use crate::common::middle_fault as fault;
 use app_media::{
     Chroma, FilmColor, FilmKind, FilmSound, FilmSpec, FilmWriter, MediaError, PictureReader, RgbaImage, SoundReader,
     look_into, to_rgba,
@@ -19,14 +20,6 @@ fn picture(size: [u32; 2], n: i64) -> RgbaImage {
         *pixel = [r, g, b, alpha];
     }
     image
-}
-
-/// The middle fault of the colours, in 16 bits.
-fn fault(a: &RgbaImage, b: &RgbaImage) -> f64 {
-    assert_eq!(a.size, b.size);
-    let sum: u64 =
-        a.pixels.iter().zip(&b.pixels).flat_map(|(a, b)| (0..3).map(|c| u64::from(a[c].abs_diff(b[c])))).sum();
-    sum as f64 / (a.pixels.len() * 3) as f64
 }
 
 fn spec(kind: FilmKind) -> FilmSpec {

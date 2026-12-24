@@ -2,7 +2,7 @@
 
 use crate::decode::{PictureStream, ProcessorDecoder, Shown};
 use crate::error::MediaError;
-use crate::picture::Picture;
+use crate::picture::{Coding, Picture};
 use crate::source::Moment;
 use app_time::{Fps, Frame};
 use std::path::Path;
@@ -24,6 +24,7 @@ pub struct PictureReader {
     ahead: Option<(Moment, Arc<Picture>)>,
     /// A broken picture gives an error instead of the one before it.
     strict: bool,
+    coding: Option<Coding>,
 }
 
 impl PictureReader {
@@ -33,12 +34,18 @@ impl PictureReader {
 
     /// On top of any decoder.
     pub fn on(stream: Box<dyn PictureStream>, fps: Fps) -> Self {
-        Self { stream, fps, last: None, ahead: None, strict: false }
+        Self { stream, fps, last: None, ahead: None, strict: false, coding: None }
     }
 
     /// For export: nothing may be wrong in silence.
     pub fn strict(mut self) -> Self {
         self.strict = true;
+        self
+    }
+
+    /// For a light copy: its numbers are the original's, so they are read the original's way.
+    pub(crate) fn coded_as(mut self, coding: Coding) -> Self {
+        self.coding = Some(coding);
         self
     }
 
@@ -129,7 +136,14 @@ impl PictureReader {
         let mut tries = 100;
         loop {
             match self.stream.next() {
-                Ok(next) => return Ok(next.map(|Shown { at, picture }| (at, Arc::new(picture)))),
+                Ok(next) => {
+                    return Ok(next.map(|Shown { at, mut picture }| {
+                        if let Some(coding) = self.coding {
+                            picture.set_coding(coding);
+                        }
+                        (at, Arc::new(picture))
+                    }));
+                }
                 Err(MediaError::Damaged(_)) if !self.strict && tries > 0 => tries -= 1,
                 Err(e) => return Err(e),
             }

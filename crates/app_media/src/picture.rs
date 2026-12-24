@@ -128,6 +128,10 @@ impl Picture {
         self.coding
     }
 
+    pub(crate) fn set_coding(&mut self, coding: Coding) {
+        self.coding = coding;
+    }
+
     pub fn planes(&self) -> usize {
         match self.layout {
             Layout::Yuv { alpha, .. } => 3 + usize::from(alpha),

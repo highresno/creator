@@ -1,12 +1,9 @@
 //! Every kind of file, every frame, in every order.
 
-#[cfg(test)]
-mod common;
-
+use crate::common::{check, film, first_tick, number, reader, shuffled};
 use app_media::{Channel, Chroma, MediaError, PictureReader, SoundReader, look_into};
 use app_project::MediaKind;
 use app_time::{Fps, Frame};
-use common::{check, film, first_tick, number, reader, shuffled};
 use std::path::Path;
 
 /// Film and number of frames.
