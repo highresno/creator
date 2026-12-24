@@ -108,7 +108,7 @@ fn it_reads_other_layers_effects_and_keys() {
         (format!("var b = thisComp.layer(\"Box\"); b.effect({blur})({radius})"), 10.0),
         (format!("thisComp.layer(2).effect({blur})({radius})"), 10.0),
         ("thisComp.layer(\"Box\").effect(1)(1)".to_owned(), 10.0),
-        (format!("thisComp.layer(\"Box\").param({})[0]", quoted("param.solid_size")), 1920.0),
+        ("thisComp.layer(\"Box\").param(\"solid_size\")[0]".to_owned(), 1920.0),
         ("index * 100 + thisComp.numLayers".to_owned(), 102.0),
         ("thisComp.layer(\"Box\").index".to_owned(), 2.0),
         ("width + thisComp.height + outPoint + thisComp.duration".to_owned(), 3020.0),

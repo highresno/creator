@@ -89,7 +89,8 @@ fn pointing_at_a_value_writes_code_that_reads_it() {
         (
             s.at(s.box_, "solid_size"),
             Some(1),
-            format!("thisComp.layer(\"Box\").param({})[1]", quoted("param.solid_size")),
+            // It has no row, so it is found by its code name.
+            "thisComp.layer(\"Box\").param(\"solid_size\")[1]".to_owned(),
         ),
         (
             Address::new(Thing::Item(s.blur), "radius"),
