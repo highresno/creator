@@ -3,6 +3,7 @@
 use crate::keys::Panel;
 use crate::needs::{Reason, when};
 use crate::{ActsOn, App, Command, Need, Operation, ViewRequest, ViewSettings, Zoom};
+use app_project::{ColorView, EditError};
 
 pub fn commands() -> Vec<Command> {
     let mut all = vec![
@@ -14,6 +15,7 @@ pub fn commands() -> Vec<Command> {
         ask("timeline.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Timeline)),
         ask("properties.toggle_list", Need::Always, ViewRequest::ToggleList(Panel::Properties)),
         ask("key.menu", Need::Targets, ViewRequest::OpenKeyMenu),
+        ask("view.transform", Need::Comp, ViewRequest::PickColorView),
         turn("view.rulers", |view| &mut view.rulers),
         turn("view.pixel_grid", |view| &mut view.pixel_grid),
         turn("view.dots", |view| &mut view.dots),
@@ -45,6 +47,17 @@ fn turn(id: &'static str, which: fn(&mut ViewSettings) -> &mut bool) -> Command 
         *on = !*on;
         Ok(())
     })
+}
+
+impl App {
+    /// For the comp he is in.
+    pub fn set_color_view(&mut self, view: ColorView) -> Result<(), EditError> {
+        let Some(comp) = self.session.comp else { return Ok(()) };
+        self.store.edit("step.color_view", self.place(), |e| {
+            e.comp(comp)?.color_view = view;
+            Ok(())
+        })
+    }
 }
 
 fn has_tools(app: &App) -> Result<(), Reason> {

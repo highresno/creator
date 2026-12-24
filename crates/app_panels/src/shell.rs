@@ -81,6 +81,11 @@ impl Shell {
         self.viewer.divide()
     }
 
+    /// How large the comp is seen: 1 = a pixel on the screen for every pixel of it.
+    pub fn viewer_zoom(&self) -> f32 {
+        self.viewer.zoom()
+    }
+
     /// The panels that are seen, and where. From the picture he sees now.
     pub fn panels(&self) -> Vec<(Panel, Rect)> {
         self.docking.shown().to_vec()

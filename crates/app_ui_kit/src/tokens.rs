@@ -146,6 +146,8 @@ pub const OTHER_LINE: f32 = 0.35;
 pub const GOING: f32 = 0.3;
 /// What opens under a small picture of a curve or a gradient.
 pub const UNFOLDED: f32 = 240.0;
+/// A field in a menu.
+pub const MENU_FIELD: f32 = 4.0 * CONTROL;
 pub const SWITCH: [f32; 2] = [32.0, 18.0];
 pub const SWITCH_KNOB: f32 = 12.0;
 pub const SWATCH: [f32; 2] = [28.0, 16.0];

@@ -3,7 +3,7 @@
 use crate::paint::{self, hairline, text, text_in, width};
 use crate::text_input;
 use crate::tokens::{self, Type};
-use crate::{Desk, icons, keys};
+use crate::{Desk, icons, keys, picker};
 use egui::{
     Align2, Area, Color32, Context, Frame, Id, LayerId, Margin, Order, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2,
 };
@@ -107,7 +107,9 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
     let outside = ctx.input(|i| {
         i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| own.iter().any(|r| r.contains(p)))
     });
-    let gone = chosen || keys::escaped(ctx) || (outside && !state.new);
+    // A colour that is picked for one of its rows: outside it and Esc are for the picker.
+    let asked = (outside && !state.new) || keys::escaped(ctx);
+    let gone = chosen || (asked && !picker::is_open(ctx));
     // A row may have opened another menu.
     if !is_open(ctx, id) {
         return;
@@ -141,6 +143,8 @@ fn level(ctx: &Context, id: Id, (at, corner): (Pos2, Align2), inside: impl FnOnc
     // Over the thing it was opened from, also when that was touched last.
     ctx.move_to_top(LayerId::new(Order::Foreground, id));
     let area = Area::new(id).order(Order::Foreground).pivot(corner).fixed_pos(at).constrain_to(room);
+    // Without it egui stops at 400 points.
+    let area = area.default_height(room.height());
     area.show(ctx, |ui| frame.show(ui, inside)).response.rect
 }
 
@@ -381,14 +385,28 @@ impl<'a> Menu<'a> {
         }
     }
 
+    /// Words with a field to the right, as wide as `field`. Gives the row and where the field stands.
+    pub fn with_field(&mut self, words: &str, field: f32) -> (&mut Ui, Rect, Rect) {
+        let painter = self.ui.painter().clone();
+        let least = width(&painter, words, Type::Menu) + field + 3.0 * tokens::SPACE_2;
+        self.widest = self.widest.max(least);
+        let size = vec2(self.width.max(self.widest), tokens::CONTROL);
+        let (row, _) = self.ui.allocate_exact_size(size, Sense::hover());
+        let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
+        text(&painter, inside.left_center(), Align2::LEFT_CENTER, words, Type::Menu, tokens::TEXT);
+        (self.ui, row, inside.with_min_x(inside.right() - field))
+    }
+
     /// The row of a command: its name, its key, grey when it can not run.
     pub fn command(&mut self, desk: &mut Desk, id: &str) {
         self.command_row(desk, id, &Row::default());
     }
 
-    /// The same with an icon, a caption or a warning colour. `words` in `look` say more exactly what it does now.
+    /// The same with an icon, a caption or a warning colour. `words` in `look` say more exactly what it does now. A menu
+    /// about one thing need not name it again: the short words are `in_menu.<command>` in the labels.
     pub fn command_row(&mut self, desk: &mut Desk, id: &str, look: &Row<'_>) {
-        let (name, grey) = (desk.name_of(id), desk.why_not(id).is_some());
+        let short = app_labels::get(&format!("in_menu.{id}")).map(|l| l.text.clone());
+        let (name, grey) = (short.unwrap_or_else(|| desk.name_of(id)), desk.why_not(id).is_some());
         let words = if look.words.is_empty() { &name } else { look.words };
         let row = Row { words, key: app_commands::keys::key_of(id), grey, ..look.clone() };
         if self.row(&row) == Pointed::Chosen {

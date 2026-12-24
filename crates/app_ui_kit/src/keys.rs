@@ -286,6 +286,12 @@ pub(crate) fn entered(ctx: &Context) -> bool {
     ctx.input(|i| i.key_pressed(Key::Enter))
 }
 
+/// Backspace over a field that stands in a menu: back to its default. Other fields have a command for it.
+pub fn default_wanted(response: &Response) -> bool {
+    let ctx = &response.ctx;
+    response.hovered() && !ctx.text_edit_focused() && ctx.input(|i| i.key_pressed(Key::Backspace))
+}
+
 /// Esc, and only that: typing is dropped.
 pub fn escaped(ctx: &Context) -> bool {
     let escape = ctx.input(|i| i.key_pressed(Key::Escape));

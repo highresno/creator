@@ -143,6 +143,7 @@ impl Bench {
     }
 }
 
+#[derive(PartialEq)]
 pub struct Seen {
     width: u32,
     bytes: Vec<u8>,

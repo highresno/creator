@@ -121,6 +121,8 @@ pub enum ViewRequest {
     EditGuide(RulerGuideId),
     /// Which value of the picked layers gets a keyframe.
     OpenKeyMenu,
+    /// How the light of the comp is shown on a screen.
+    PickColorView,
 }
 
 /// Where the viewer looks.

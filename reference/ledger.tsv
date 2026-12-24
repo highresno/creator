@@ -54,18 +54,18 @@ command.comp.close_others	5	not_verified	app_commands/src/comp_cmds.rs::closing_
 command.comp.new	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.comp.rename	5	open	
 command.comp.switch	5	open	
-command.guide.center	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.diag	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.off	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.phi	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.r11	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.r185	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.r239	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.r45	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.r916	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.safe	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.spiral	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.guide.thirds	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.guide.center	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.diag	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.off	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.phi	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.r11	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.r185	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.r239	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.r45	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.r916	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.safe	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.spiral	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
+command.guide.thirds	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
 command.key.clear	5	open	
 command.key.clear_anchor	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.key.clear_opacity	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -73,7 +73,7 @@ command.key.clear_position	5	partial	app_commands/tests/every_command.rs::white_
 command.key.clear_rotation	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.key.clear_scale	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.key.delete_selected	5	open	
-command.key.menu	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.key.menu	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
 command.key.opacity	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.key.position	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.key.rotation	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -84,13 +84,13 @@ command.km.mute	5	partial	app_commands/tests/every_command.rs::white_does_someth
 command.km.show_keyed	5	open	
 command.km.solo_end	5	open	
 command.layer.clear_parent	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
-command.layer.center_anchor	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.center_anchor	5	not_verified	app_commands/tests/places.rs::the_anchor_moves_and_the_picture_stays
 command.layer.copy	5	open	
 command.layer.cut	5	open	
 command.layer.delete	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.duplicate	5	open	
 command.layer.label_colour	5	not_verified	video_app/tests/window/properties.rs::a_label_can_have_any_colour
-command.layer.move	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.move	5	not_verified	video_app/tests/window/viewer.rs::g_moves_all_that_is_picked_until_a_click_and_that_click_picks_nothing
 command.layer.new_empty	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.new_solid	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.nudge_left	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -102,14 +102,14 @@ command.layer.paste	5	open
 command.layer.remove_all_effects	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.layer.rename	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.layer.replace_source	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.layer.reset_position	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.layer.reset_rotation	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.layer.reset_scale	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.reset_position	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
+command.layer.reset_rotation	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
+command.layer.reset_scale	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
 command.layer.ripple_delete	5	open	
 command.layer.ripple_end	5	open	
 command.layer.ripple_start	5	open	
-command.layer.rotate	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.layer.scale	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.rotate	5	not_verified	app_commands/tests/places.rs::growing_and_turning_give_each_the_same_and_typing_the_same_size
+command.layer.scale	5	not_verified	app_panels/src/viewer/transform.rs::scaling_with_the_key_goes_by_the_distance_to_the_anchor
 command.layer.select_all	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.select_at_playhead	5	open	
 command.layer.solo	5	open	
@@ -121,12 +121,12 @@ command.layer.track_down	5	open
 command.layer.track_up	5	open	
 command.layer.trim_end	5	open	
 command.layer.trim_start	5	open	
-command.rguide.add_horizontal	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.rguide.add_vertical	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.rguide.clear	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.rguide.edit	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.rguide.lock	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.rguide.show	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.rguide.add_horizontal	5	not_verified	video_app/tests/window/viewer.rs::guides_are_added_locked_hidden_and_cleared
+command.rguide.add_vertical	5	not_verified	video_app/tests/window/viewer.rs::guides_are_added_locked_hidden_and_cleared
+command.rguide.clear	5	not_verified	video_app/tests/window/viewer.rs::guides_are_added_locked_hidden_and_cleared
+command.rguide.edit	5	not_verified	video_app/tests/window/viewer.rs::a_guide_is_pulled_out_of_the_ruler_moved_typed_and_dropped
+command.rguide.lock	5	not_verified	video_app/tests/window/viewer.rs::guides_are_added_locked_hidden_and_cleared
+command.rguide.show	5	not_verified	video_app/tests/window/viewer.rs::guides_are_added_locked_hidden_and_cleared
 command.time.auto_key	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.time.back_10	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.time.end	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -155,15 +155,15 @@ command.track.colour	5	open
 command.track.hidden	5	open	
 command.track.locked	5	open	
 command.track.rename	5	open	
-command.view.actual_pixels	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.clean	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.dots	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.frame_all	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.frame_comp	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.frame_selected	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.pixel_grid	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.rulers	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.transform	5	open	
+command.view.actual_pixels	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
+command.view.clean	5	not_verified	video_app/tests/window/viewer.rs::clean_view_hides_what_lies_over_the_picture_and_it_can_not_be_grabbed
+command.view.dots	5	not_verified	video_app/tests/window/viewer.rs::what_lies_under_and_over_the_picture_is_turned_on_and_off
+command.view.frame_all	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
+command.view.frame_comp	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
+command.view.frame_selected	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
+command.view.pixel_grid	5	not_verified	video_app/tests/window/viewer.rs::what_lies_under_and_over_the_picture_is_turned_on_and_off
+command.view.rulers	5	not_verified	video_app/tests/window/viewer.rs::what_lies_under_and_over_the_picture_is_turned_on_and_off
+command.view.transform	5	not_verified	video_app/tests/window/viewer.rs::how_colours_are_shown_is_chosen_by_the_right_button_and_stands_in_the_head
 command.media.bins	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.media.color_profile	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.media.delete	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -183,12 +183,12 @@ command.media.save_smart_bin_new	6	partial	app_commands/tests/every_command.rs::
 command.media.show_in_bin	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.media.show_in_folder	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.media.sides	6	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.zoom_12	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.zoom_200	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.zoom_25	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.zoom_400	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.zoom_50	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.view.zoom_800	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.view.zoom_12	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
+command.view.zoom_200	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
+command.view.zoom_25	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
+command.view.zoom_400	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
+command.view.zoom_50	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
+command.view.zoom_800	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
 command.layer.new_vector	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.mask.brush	7	open	
 command.mask.follow	7	open	
@@ -441,8 +441,8 @@ command.paint.eraser	9	partial	app_commands/tests/every_command.rs::white_does_s
 command.paint.new_drawing	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.paint.onion	9	open	
 command.timeline.groups	9	open	
-command.view.camera_here	9	open	
-command.view.free_3d	9	open	
+command.view.camera_here	9	open	comes with camera and 3D layers, the third round in docs/threads.md
+command.view.free_3d	9	open	comes with camera and 3D layers, the third round in docs/threads.md
 rule.play_comp	5	partial	app_audio/tests/sound/playing.rs::the_picture_shows_what_is_heard_and_not_what_was_handed_over
 rule.play_range_loop	5	partial	app_audio/tests/sound/playing.rs::it_goes_round_in_the_range_without_a_gap
 rule.sound_mute	5	partial	app_audio/tests/sound/mixing.rs::mute_sound_off_track_mute_and_solo_are_heard
@@ -501,9 +501,18 @@ command.part.move_up	8	partial	app_commands/tests/every_command.rs::all_picked_l
 command.part.reset	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.properties.toggle_list	4	not_verified	video_app/tests/window/properties.rs::with_no_layer_picked_the_comp_is_shown
 rule.export_colors	5	not_verified	app_render/tests/pictures/views.rs::a_film_gets_exactly_what_the_viewer_shows
-rule.color_views	5	partial	app_render/tests/pictures/views.rs::a_view_changes_what_is_seen_and_not_the_light
+rule.color_views	5	not_verified	video_app/tests/window/viewer.rs::how_colours_are_shown_is_chosen_by_the_right_button_and_stands_in_the_head
 rule.color_picker	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_picked_and_all_of_it_is_one_step
 rule.color_from_picture	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_taken_from_the_picture
 rule.color_swatches	4	not_verified	video_app/tests/window/properties.rs::a_colour_can_be_written_and_kept
 command.file.export	5	not_verified	video_app/tests/window/export.rs::a_comp_becomes_a_film
 rule.picture_thumb	5	not_verified	video_app/tests/window/pictures.rs::files_text_shapes_and_paint_are_seen
+rule.viewer_handles	5	not_verified	video_app/tests/window/viewer.rs::a_corner_scales_and_the_right_button_takes_it_back_without_a_menu
+rule.viewer_turn_and_anchor	5	not_verified	video_app/tests/window/viewer.rs::outside_a_corner_turns_and_alt_on_the_anchor_moves_it
+rule.viewer_small_layers	5	not_verified	video_app/tests/window/viewer.rs::far_in_the_pixels_have_edges_and_far_out_a_layer_has_no_handles
+rule.viewer_typed_numbers	5	not_verified	video_app/tests/window/viewer.rs::a_number_is_typed_while_it_moves_along_an_axis
+rule.viewer_catches	5	not_verified	video_app/tests/window/viewer.rs::ctrl_catches_on_the_middle_of_the_comp_and_lets_go_without_it
+rule.viewer_picking	5	not_verified	video_app/tests/window/viewer.rs::a_click_picks_the_topmost_and_ctrl_adds_and_nothing_lets_go
+rule.viewer_guide_look	5	not_verified	video_app/tests/window/viewer.rs::guides_have_an_opacity_and_a_colour_and_backspace_puts_them_back
+rule.viewer_ruler_guides	5	not_verified	video_app/tests/window/viewer.rs::a_guide_is_pulled_out_of_the_ruler_moved_typed_and_dropped
+rule.tool_pie	5	not_verified	video_app/tests/window/viewer.rs::guides_menus_and_the_round_menu_look_right

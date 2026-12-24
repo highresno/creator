@@ -69,3 +69,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | A radial or linear gradient in a mask, a painted mask and a shape are put together at 32 bit | No steps in soft masks | no |
 | 2026-12-24 | While a frame of a film is being read the one before stands | The window never waits | no |
 | 2026-12-24 | The small picture of a film or comp is from the middle of its clip | The first frame is often black; the prototype showed whatever it had loaded | yes |
+| 2026-12-24 | In the viewer the digits above the letters zoom as the ones on the number pad do | The window library cannot tell them apart | yes |
+| 2026-12-24 | Alt+G, Alt+S and Alt+R on an animated value put a keyframe with the default here, and keep the others | As if the default was typed; nothing is thrown away | yes |
+| 2026-12-24 | With Ctrl, things that are moved do not catch on layers that move along with them | They would catch on themselves | no |
+| 2026-12-24 | Rulers, guides and their look are remembered between sessions; clean view is not | He should never open the app and wonder where everything is | no |

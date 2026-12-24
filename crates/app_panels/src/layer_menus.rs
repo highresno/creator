@@ -104,9 +104,10 @@ const CLIPS: &[&str] =
     &["layer.duplicate", "layer.precompose", "layer.group_new", "layer.split", "layer.trim_start", "layer.trim_end"];
 const LOOKS: &[&str] = &["key.clear", "layer.rename", "name.number", "layer.label_colour"];
 
-/// The menu on a layer, the same in the viewer and in the timeline. `frame` = the command that shows the picked layers in this panel.
-pub fn rows(m: &mut Menu<'_>, desk: &mut Desk, frame: &str) {
-    let looks: Vec<_> = LOOKS.iter().copied().chain([frame]).collect();
+/// The menu on a layer, the same in the viewer and in the timeline. `here` = what this
+/// panel adds, first the command that shows the picked layers in it.
+pub fn rows(m: &mut Menu<'_>, desk: &mut Desk, here: &[&str]) {
+    let looks: Vec<_> = LOOKS.iter().copied().chain(here.iter().copied()).collect();
     let mut any = false;
     for group in [FIRST, CLIPS, &looks, &["layer.delete"]] {
         let built: Vec<_> = group.iter().filter(|id| desk.commands.get(id).is_some()).collect();

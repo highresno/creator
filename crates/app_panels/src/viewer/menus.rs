@@ -1,17 +1,21 @@
-//! The menus of the viewer: on a layer, beside all layers, and which value gets a keyframe.
+//! The menus of the viewer: on a layer, how the colours are shown, and which value gets a keyframe.
 
 use super::stage::Stage;
 use crate::layer_menus;
 use app_commands::ViewRequest;
+use app_project::ColorView;
+use app_ui_kit::buttons::{nav_row, tip};
 use app_ui_kit::menu::{self, Pointed, Row};
-use app_ui_kit::{Desk, Id, Pos2, Response, Ui, keys, tokens};
+use app_ui_kit::paint::width;
+use app_ui_kit::tokens::{self, Type};
+use app_ui_kit::{Desk, Id, Pos2, Rect, Response, Ui, keys, vec2};
 
 fn on_layer() -> Id {
     Id::unique("viewer_layer_menu")
 }
 
-fn on_nothing() -> Id {
-    Id::unique("viewer_menu")
+fn color_views() -> Id {
+    Id::unique("color_views")
 }
 
 fn key_menu() -> Id {
@@ -29,26 +33,21 @@ pub fn wanted(ui: &Ui, desk: &mut Desk, stage: &Stage, response: &Response) {
     if let Some(hit) = hit.filter(|h| !desk.app.session.picked.contains(h)) {
         desk.app.pick_one(Some(hit), false);
     }
-    menu::open(ui.ctx(), if hit.is_some() { on_layer() } else { on_nothing() }, at, tokens::MENU_MIN_WIDTH);
+    menu::open(ui.ctx(), if hit.is_some() { on_layer() } else { color_views() }, at, tokens::MENU_MIN_WIDTH);
 }
 
 pub fn show(ui: &Ui, desk: &mut Desk) {
-    menu::show(ui.ctx(), on_layer(), |m| layer_menus::rows(m, desk, "view.frame_selected"));
-    menu::show(ui.ctx(), on_nothing(), |m| {
-        for id in ["view.frame_comp", "view.frame_all", "view.actual_pixels"] {
-            m.command(desk, id);
-        }
-        m.line();
-        let view = &desk.app.session.view;
-        let on = [
-            ("view.rulers", view.rulers),
-            ("rguide.show", view.ruler_guides),
-            ("view.pixel_grid", view.pixel_grid),
-            ("view.dots", view.dots),
-            ("view.clean", view.clean),
-        ];
-        for (id, on) in on {
-            m.command_row(desk, id, &Row { current: on, ..Row::default() });
+    menu::show(ui.ctx(), on_layer(), |m| {
+        layer_menus::rows(m, desk, &["view.frame_selected", "view.transform"]);
+    });
+    menu::show(ui.ctx(), color_views(), |m| {
+        let Some(now) = desk.app.comp().map(|c| c.color_view) else { return };
+        for view in ColorView::ALL {
+            let row = Row { words: &color_view(view), current: view == now, ..Row::default() };
+            if m.row(&row) == Pointed::Chosen {
+                let done = desk.app.set_color_view(view);
+                desk.check(done);
+            }
         }
     });
     menu::show(ui.ctx(), key_menu(), |m| {
@@ -62,12 +61,31 @@ pub fn show(ui: &Ui, desk: &mut Desk) {
     });
 }
 
+fn color_view(view: ColorView) -> String {
+    app_labels::text(&format!("color_view.{}", view.code())).to_owned()
+}
+
+/// In the head, only when colours are not shown as they were picked. `right` = where it ends.
+pub fn color_view_button(ui: &Ui, desk: &Desk, right: Pos2) {
+    let Some(view) = desk.app.comp().map(|c| c.color_view).filter(|v| *v != ColorView::Standard) else { return };
+    let words = color_view(view);
+    let wide = width(ui.painter(), &words, Type::Menu) + 2.0 * tokens::SPACE_2;
+    let half = vec2(0.0, tokens::CONTROL_SMALL / 2.0);
+    let rect = Rect::from_min_max(right - vec2(wide, 0.0) - half, right + half);
+    let response = nav_row(ui, ui.scope_id().with("color_view"), rect, &words, false);
+    if tip(response, app_labels::text("viewer.color_view"), None).clicked() {
+        menu::open(ui.ctx(), color_views(), rect.left_bottom() + vec2(0.0, tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
+    }
+}
+
 /// What the commands ask of the menus. `false` = it is for somebody else.
 pub fn asked(ui: &Ui, request: ViewRequest, body: app_ui_kit::Rect) -> bool {
-    if request != ViewRequest::OpenKeyMenu {
-        return false;
-    }
     let pointer = ui.ctx().pointer_latest_pos().filter(|p| body.contains(*p));
-    open_key_menu(ui, pointer.unwrap_or(body.center()));
+    let at = pointer.unwrap_or(body.center());
+    match request {
+        ViewRequest::OpenKeyMenu => open_key_menu(ui, at),
+        ViewRequest::PickColorView => menu::open(ui.ctx(), color_views(), at, tokens::MENU_MIN_WIDTH),
+        _ => return false,
+    }
     true
 }

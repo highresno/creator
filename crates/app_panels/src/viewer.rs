@@ -47,6 +47,11 @@ impl Viewer {
         1 << halvings.min(6)
     }
 
+    /// 1 = a pixel on the screen for every pixel of the comp.
+    pub fn zoom(&self) -> f32 {
+        self.camera.zoom()
+    }
+
     pub fn head(&mut self, ui: &Ui, desk: &mut Desk, head: Rect) {
         let Some(comp) = desk.app.comp().cloned() else { return };
         tool_button(ui, desk, small_button(head, head.left()));
@@ -63,6 +68,7 @@ impl Viewer {
         let button = Button::new("rulers").on(desk.app.session.view.rulers);
         let left = right.translate(vec2(-tokens::CONTROL_SMALL - 2.0, 0.0));
         command_button(ui, desk, button, "view.rulers", left);
+        menus::color_view_button(ui, desk, left.left_center() - vec2(tokens::SPACE_1, 0.0));
     }
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect, picture: Option<ShownPicture>) {

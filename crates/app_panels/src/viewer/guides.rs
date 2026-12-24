@@ -4,10 +4,14 @@ use super::lines::Line;
 use super::stage::Stage;
 use app_commands::{Guide, ViewSettings};
 use app_geom::Point;
+use app_project::schema::ParamSpec;
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
+use app_ui_kit::number_box::{Change, NumberBox};
 use app_ui_kit::paint::arc;
-use app_ui_kit::{Desk, Id, Painter, Pos2, Rect, Ui, keys, pos2, tokens, vec2};
+use app_ui_kit::picker::{self, Answer, Asked};
+use app_ui_kit::swatch::swatch;
+use app_ui_kit::{Color32, Context, Desk, Id, Painter, Pos2, Rect, Ui, keys, pos2, tokens, vec2};
 
 const SAFE: [f64; 2] = [0.93, 0.90];
 const SAFE_DASH: [f32; 2] = [6.0, 4.0];
@@ -28,7 +32,74 @@ pub fn button(ui: &Ui, desk: &mut Desk, rect: Rect) {
     if response.clicked() {
         menu::open_under(ui.ctx(), menu_id(), rect);
     }
-    menu::show(ui.ctx(), menu_id(), |m| rows(m, desk, keys::in_steps(ui.ctx())));
+    menu::show(ui.ctx(), menu_id(), |m| {
+        rows(m, desk, keys::in_steps(ui.ctx()));
+        m.line();
+        looks(m, desk);
+    });
+    follow_color(ui.ctx(), desk);
+}
+
+fn opacity() -> ParamSpec {
+    ParamSpec::number("guide_opacity", 100.0).range(0.0, 100.0).feel(0.5, 5.0, 0).not_keyable()
+}
+
+/// How much is seen of the guides, and in which colour.
+fn looks(m: &mut Menu<'_>, desk: &mut Desk) {
+    let (id, spec) = (menu_id().with("opacity"), opacity());
+    let shown = desk.app.session.view.guide_opacity * 100.0;
+    let (ui, _, place) = m.with_field(app_labels::text("viewer.guide_opacity"), tokens::MENU_FIELD);
+    let ground = |hover: bool, plain: Color32| if hover { tokens::SURFACE_OVERLAY } else { plain };
+    let field = place.shrink2(vec2(0.0, (place.height() - tokens::CONTROL_SMALL) / 2.0));
+    let (response, change) = NumberBox { shown, spec: &spec, unit: "%", slider: true }.show(ui, id, field, ground);
+    let before = ui.ctx().data_mut(|d| *d.get_temp_mut_or(id.with("before"), shown));
+    let to = match change {
+        Change::Dragged(by) => before + by,
+        Change::Cancelled => before,
+        Change::Typed(to) => to,
+        Change::Nonsense => {
+            desk.say("message.not_a_number");
+            shown
+        }
+        Change::Nothing if response.is_some_and(|r| keys::default_wanted(&r)) => 100.0,
+        Change::Nothing | Change::LetGo | Change::Code(_) => shown,
+    };
+    desk.app.session.view.guide_opacity = to.clamp(0.0, 100.0) / 100.0;
+    if !matches!(change, Change::Dragged(_)) {
+        ui.ctx().data_mut(|d| d.insert_temp(id.with("before"), to));
+    }
+
+    let title = app_labels::text("viewer.guide_color");
+    let [w, h] = tokens::SWATCH;
+    let (ui, row, place) = m.with_field(title, w);
+    let tile = Rect::from_min_size(pos2(place.left(), place.center().y - h / 2.0), vec2(w, h));
+    let usual = tokens::OVERLAY_LINE.to_srgba_unmultiplied().map(|n| f64::from(n) / 255.0);
+    let color = desk.app.session.view.guide_color.unwrap_or([usual[0], usual[1], usual[2], 1.0]);
+    let response = swatch(ui, color_id(), tile, color, picker::is_open_for(ui.ctx(), color_id()));
+    if response.clicked() {
+        // Beside the whole menu, so that both are seen.
+        let anchor = Rect::from_min_max(pos2(row.left(), tile.top()), pos2(row.right(), tile.bottom()));
+        ui.ctx().data_mut(|d| d.insert_temp(color_id().with("before"), desk.app.session.view.guide_color));
+        picker::open(ui.ctx(), &Asked { id: color_id(), title, anchor, color, alpha: false, bright: false });
+    } else if keys::default_wanted(&response) {
+        desk.app.session.view.guide_color = None;
+    }
+}
+
+fn color_id() -> Id {
+    menu_id().with("color")
+}
+
+fn follow_color(ctx: &Context, desk: &mut Desk) {
+    while let Some(answer) = picker::answer(ctx, color_id()) {
+        match answer {
+            Answer::Going(color) => desk.app.session.view.guide_color = Some(color),
+            Answer::Kept => {}
+            Answer::Dropped => {
+                desk.app.session.view.guide_color = ctx.data(|d| d.get_temp(color_id().with("before"))).flatten();
+            }
+        }
+    }
 }
 
 /// A click shows only that one, or none when it was the only one. With Ctrl it is added or taken away and the menu stays.
