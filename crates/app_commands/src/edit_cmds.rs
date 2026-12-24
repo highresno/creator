@@ -3,7 +3,8 @@
 use crate::keys::Panel;
 use crate::needs::{Reason, when};
 use crate::{ActsOn, App, Command, Need};
-use app_project::{Place, Store};
+use app_project::{LayerId, Place, Store};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub fn commands() -> Vec<Command> {
@@ -27,7 +28,7 @@ pub fn commands() -> Vec<Command> {
             Ok(())
         }),
         Command::new("layer.select_all", Need::Check(something_unpicked), ActsOn::NotLayers, |app| {
-            let all: Vec<_> = app.comp().into_iter().flat_map(|c| c.layers().map(|l| l.id)).collect();
+            let all = open_layers(app);
             app.pick(all);
             Ok(())
         }),
@@ -58,18 +59,27 @@ fn show(app: &mut App, place: Option<Place>) {
             app.open_comp(*other);
         }
     }
+    app.tidy_timeline();
 }
 
 fn something_picked(app: &App) -> Result<(), Reason> {
     if app.panel == Some(Panel::Media) {
         return when(app.is_search_new() || !app.picked_media().is_empty(), "nothing_selected");
     }
-    let nothing = app.session.picked.is_empty() && app.session.view.picked_guide.is_none();
-    if nothing { Err(Reason("nothing_selected")) } else { Ok(()) }
+    let (session, timeline) = (&app.session, &app.session.timeline);
+    let nothing = session.picked.is_empty() && session.keys.is_empty() && session.view.picked_guide.is_none();
+    when(!(nothing && timeline.markers.is_empty() && timeline.tracks.is_empty()), "nothing_selected")
 }
 
 fn something_unpicked(app: &App) -> Result<(), Reason> {
     Need::Layers.check(app)?;
-    let all = app.comp().is_some_and(|c| c.layers().all(|l| app.session.picked.contains(&l.id)));
-    if all { Err(Reason("already_selected")) } else { Ok(()) }
+    let all = open_layers(app);
+    when(!all.is_empty(), "locked")?;
+    when(!all.is_subset(&app.session.picked), "already_selected")
+}
+
+/// All that a click could pick.
+fn open_layers(app: &App) -> BTreeSet<LayerId> {
+    let Some(comp) = app.comp() else { return BTreeSet::new() };
+    comp.layers().filter(|l| app.can_pick(comp, l)).map(|l| l.id).collect()
 }

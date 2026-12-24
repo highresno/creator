@@ -93,6 +93,8 @@ impl App {
                 let parts = family.map(|f| self.target_parts(f)).unwrap_or_default();
                 parts.into_iter().map(|i| Thing::Item(i.id)).collect()
             }
+            Thing::Track(id) => self.tracks_with(id).into_iter().map(Thing::Track).collect(),
+            Thing::Marker(id) => self.markers_with(id).into_iter().map(Thing::Marker).collect(),
             Thing::Media(_) => self.as_shown(self.picked_media()),
             // A comp has its name in a tab too, and there it is about that one alone.
             Thing::Comp(_) if self.panel == Some(Panel::Media) => self.as_shown(self.picked_media()),

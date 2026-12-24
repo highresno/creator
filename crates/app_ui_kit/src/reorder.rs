@@ -53,6 +53,11 @@ pub fn carried(ctx: &Context, list: Id) -> Option<Vec<usize>> {
     carry(ctx).filter(|c| c.list == list && c.moving).map(|c| c.carried)
 }
 
+/// Something of this list is held, also before it has moved: then the list needs [`run`].
+pub fn is_held(ctx: &Context, list: Id) -> bool {
+    carry(ctx).is_some_and(|c| c.list == list)
+}
+
 /// It was dropped somewhere else: this list stays as it was.
 pub fn stop(ctx: &Context) {
     ctx.data_mut(|d| d.remove::<Carry>(slot()));

@@ -12,7 +12,6 @@ pub fn commands() -> Vec<Command> {
         ask("view.frame_all", Need::Comp, ViewRequest::Zoom(Zoom::All)),
         ask("view.frame_selected", Need::Comp, ViewRequest::Zoom(Zoom::Picked)),
         ask("view.actual_pixels", Need::Comp, ViewRequest::Zoom(Zoom::Percent(100.0))),
-        ask("timeline.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Timeline)),
         ask("properties.toggle_list", Need::Always, ViewRequest::ToggleList(Panel::Properties)),
         ask("key.menu", Need::Targets, ViewRequest::OpenKeyMenu),
         ask("view.transform", Need::Comp, ViewRequest::PickColorView),
@@ -34,7 +33,7 @@ pub fn commands() -> Vec<Command> {
     all
 }
 
-fn ask(id: impl Into<String>, need: Need, request: ViewRequest) -> Command {
+pub(crate) fn ask(id: impl Into<String>, need: Need, request: ViewRequest) -> Command {
     Command::new(id, need, ActsOn::NotLayers, move |app| {
         app.requests.push(request);
         Ok(())

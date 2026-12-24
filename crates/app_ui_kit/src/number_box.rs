@@ -23,6 +23,9 @@ pub enum Change {
     Code(String),
 }
 
+/// How to read what he types, when it is more than a number.
+pub type Read<'a> = dyn Fn(&str) -> Option<f64> + 'a;
+
 pub struct NumberBox<'a> {
     pub shown: f64,
     /// Its range, how it is dragged and how it is written.
@@ -30,6 +33,10 @@ pub struct NumberBox<'a> {
     pub unit: &'a str,
     /// Shows where it is between its ends.
     pub slider: bool,
+    /// Reads what he typed, when it is more than a number: a time. `None` = as a number.
+    pub read: Option<&'a Read<'a>>,
+    /// Muted until the pointer is on it.
+    pub quiet: bool,
 }
 
 impl NumberBox<'_> {
@@ -57,7 +64,11 @@ impl NumberBox<'_> {
             let ends = self.spec.min.zip(self.spec.max);
             ruler(ui, rect, ends.map_or(0.0, |(min, max)| (self.shown - min) / (max - min)));
         }
-        let color = if matches!(change, Change::Dragged(_)) { tokens::ACCENT } else { tokens::TEXT };
+        let color = match change {
+            Change::Dragged(_) => tokens::ACCENT,
+            _ if self.quiet && !response.hovered() => tokens::TEXT_MUTED,
+            _ => tokens::TEXT,
+        };
         let middle = if slider { rect.top() + 12.0 } else { rect.center().y };
         let mut right = pos2(rect.right() - 5.0, middle);
         if !self.unit.is_empty() {
@@ -93,7 +104,7 @@ impl NumberBox<'_> {
             return Some(Change::Nothing);
         }
         let written = |n: f64| numbers::shown(n, self.spec.decimals);
-        Some(match numbers::typed(&typed, self.shown) {
+        Some(match self.read.map_or_else(|| numbers::typed(&typed, self.shown), |read| read(&typed)) {
             Some(number) if written(number) != written(self.shown) => Change::Typed(number),
             Some(_) => Change::Nothing,
             None => Change::Nonsense,

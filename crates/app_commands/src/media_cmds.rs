@@ -1,5 +1,6 @@
 //! What is done to files, comps and bins in the Media panel.
 
+use crate::drop_media::kind_of;
 use crate::media::MediaView;
 use crate::needs::when;
 use crate::{
@@ -88,10 +89,8 @@ pub fn commands() -> Vec<Command> {
         },
     ));
     out.push(Command::new("layer.replace_source", Need::Check(can_replace), ActsOn::AllSelected, |app| {
-        let (Some(kind), layers) = (source(app), with_source(app)) else { return Ok(()) };
-        app.store.edit("layer.replace_source", app.place(), |e| {
-            layers.iter().try_for_each(|l| e.change_source(*l, kind.clone()))
-        })
+        let (layers, thing) = (with_source(app), app.picked_media());
+        app.replace_source(&layers, &thing)
     }));
     out
 }
@@ -140,11 +139,7 @@ fn can_save(app: &App) -> Result<(), Reason> {
 /// What the picked layers would show instead: the one file or comp that is picked.
 fn source(app: &App) -> Option<LayerKind> {
     let [thing] = app.picked_media().try_into().ok()?;
-    match thing {
-        Thing::Media(id) => Some(LayerKind::of_media(app.store.project().media_item(id)?.facts.kind, id)),
-        Thing::Comp(comp) => Some(LayerKind::Comp { comp }),
-        _ => None,
-    }
+    kind_of(app.store.project(), thing)
 }
 
 /// The targets that show a file or a comp.

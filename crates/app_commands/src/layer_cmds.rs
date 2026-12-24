@@ -2,23 +2,10 @@
 
 use crate::needs::{Reason, when};
 use crate::{ActsOn, App, Command, Need, ViewRequest};
-use app_project::{Comp, Edit, EditError, Family, LayerId, Thing, TrackId};
-use app_time::Frame;
+use app_project::{Edit, EditError, Family, LayerId, Thing};
 
 pub fn commands() -> Vec<Command> {
     vec![
-        Command::new("layer.delete", Need::Check(can_delete), ActsOn::AllSelected, |app| {
-            if let Some(guide) = app.guide_to_delete() {
-                return app.delete_guide(guide.id);
-            }
-            if app.delete_drawn()? {
-                return Ok(());
-            }
-            let (all, frame): (Vec<_>, _) = (app.targets().into_iter().map(Thing::Layer).collect(), app.session.frame);
-            app.store.edit("layer.delete", app.place(), |e| e.remove(&all, frame))?;
-            app.pick([]);
-            Ok(())
-        }),
         Command::new("km.mute", Need::Targets, ActsOn::AllSelected, |app| {
             // Any one on = turn all off, so they always end up the same.
             let targets = app.targets();
@@ -52,15 +39,7 @@ pub fn commands() -> Vec<Command> {
             let (all, frame) = (effects(app), app.session.frame);
             app.store.edit("layer.remove_all_effects", app.place(), |e| e.remove(&all, frame))
         }),
-        nudge("layer.nudge_left", -1, |a| has_room(a, -1)),
-        nudge("layer.nudge_right", 1, |a| has_room(a, 1)),
-        nudge("layer.nudge_left_10", -10, |a| has_room(a, -10)),
-        nudge("layer.nudge_right_10", 10, |a| has_room(a, 10)),
     ]
-}
-
-fn can_delete(app: &App) -> Result<(), Reason> {
-    if app.guide_to_delete().is_some() { Ok(()) } else { Need::Targets.check(app) }
 }
 
 /// The same change on every target, as one step.
@@ -71,13 +50,6 @@ fn each(
 ) -> Result<(), EditError> {
     let targets = app.targets();
     app.store.edit(step, app.place(), |e| targets.iter().try_for_each(|layer| change(e, *layer)))
-}
-
-fn nudge(id: &'static str, by: i64, need: fn(&App) -> Result<(), Reason>) -> Command {
-    Command::new(id, Need::Check(need), ActsOn::AllSelected, move |app| {
-        let (targets, step, join) = (app.targets(), Frame(room(app, by)), app.held_key);
-        app.store.edit_joined(id, app.place(), join, |e| targets.iter().try_for_each(|l| e.move_layer(*l, step)))
-    })
 }
 
 fn has_parent(app: &App) -> Result<(), Reason> {
@@ -109,30 +81,6 @@ fn has_sound(app: &App) -> Result<(), Reason> {
     if with_sound(app).is_empty() { Err(Reason("no_sound")) } else { Ok(()) }
 }
 
-fn has_room(app: &App, by: i64) -> Result<(), Reason> {
-    Need::Targets.check(app)?;
-    if room(app, by) == 0 { Err(Reason("no_room")) } else { Ok(()) }
-}
-
-fn room(app: &App, by: i64) -> i64 {
-    app.comp().map_or(0, |comp| room_for(comp, &app.targets(), by))
-}
-
-/// How far these clips can go together: they stop at the next clip on their own track.
-fn room_for(comp: &Comp, layers: &[LayerId], by: i64) -> i64 {
-    let others = || comp.layers().filter(|l| !layers.contains(&l.id));
-    let mut far = by.abs();
-    for layer in layers.iter().filter_map(|t| comp.layer(*t)) {
-        for other in others().filter(|o| o.track == layer.track) {
-            let gap = if by > 0 { other.span.start - layer.span.end } else { layer.span.start - other.span.end };
-            if gap.0 >= 0 {
-                far = far.min(gap.0);
-            }
-        }
-    }
-    far * by.signum()
-}
-
 impl App {
     /// The layers that can be the parent of all the picked ones: not one of them, and nothing that hangs on one of them.
     pub fn possible_parents(&self) -> Vec<LayerId> {
@@ -155,38 +103,6 @@ impl App {
             Ok(())
         })
     }
-
-    /// The clips follow the pointer: `by` is counted from where they were when the drag began.
-    pub fn drag_layers(&mut self, layers: &[LayerId], by: Frame) -> Result<(), EditError> {
-        if !self.store.is_dragging() {
-            if by == Frame(0) {
-                return Ok(());
-            }
-            self.store.begin_drag("step.move_layers", self.place())?;
-        }
-        let comp = self.session.comp;
-        self.store.drag(|e| {
-            let comp = comp.and_then(|c| e.project().comp(c)).ok_or(EditError::Missing("the comp"))?;
-            let by = Frame(room_for(comp, layers, by.0));
-            layers.iter().try_for_each(|l| e.move_layer(*l, by))
-        })
-    }
-
-    pub fn hide_track(&mut self, track: TrackId) -> Result<(), EditError> {
-        self.store.edit("step.hide_track", self.place(), |e| {
-            let track = e.track(track)?;
-            track.muted = !track.muted;
-            Ok(())
-        })
-    }
-
-    pub fn lock_track(&mut self, track: TrackId) -> Result<(), EditError> {
-        self.store.edit("step.lock_track", self.place(), |e| {
-            let track = e.track(track)?;
-            track.locked = !track.locked;
-            Ok(())
-        })
-    }
 }
 
 #[cfg(test)]
@@ -195,29 +111,15 @@ mod tests {
     use crate::Registry;
 
     #[test]
-    fn dragged_clips_stop_at_the_next_one_and_come_back() {
-        let mut app = App::default();
-        Registry::default().run("layer.new_solid", &mut app).unwrap();
-        let first = app.targets()[0];
-        app.store
-            .edit("test", app.place(), |e| {
-                e.layer(first)?.span.end = Frame(50);
-                Ok(())
-            })
-            .unwrap();
-        let (track, comp) = (app.selected()[0].track, app.session.comp.unwrap());
-        let span = app_project::Span { start: Frame(60), end: Frame(80) };
-        let kind = app_project::LayerKind::Solid;
-        let name = app_project::Name::Word("test".into());
-        app.store.edit("test", app.place(), |e| e.add_layer(comp, track, span, kind, name)).unwrap();
-        let start = |app: &App| app.selected()[0].span.start;
-        for (by, comes_to) in [(4, 4), (500, 10), (3, 3)] {
-            app.drag_layers(&[first], Frame(by)).unwrap();
-            assert_eq!(start(&app), Frame(comes_to));
+    fn a_label_colour_goes_on_all_picked_layers() {
+        let (mut app, commands) = (App::default(), Registry::default());
+        for id in ["layer.new_solid", "layer.new_solid", "layer.select_all"] {
+            commands.run(id, &mut app).unwrap();
         }
-        app.store.end_drag().unwrap();
+        app.set_label(Some("green")).unwrap();
+        assert!(app.selected().iter().all(|l| l.color.as_deref() == Some("green")));
         app.store.undo();
-        assert_eq!(start(&app), Frame(0));
+        assert!(app.selected().iter().all(|l| l.color.is_none()));
     }
 
     #[test]

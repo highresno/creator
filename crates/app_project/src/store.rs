@@ -4,6 +4,7 @@ use crate::check::check;
 use crate::{CompId, Edit, EditError, GraphId, LayerId, Project};
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// What was open, so undo and redo can show where something happened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -30,8 +31,20 @@ struct Drag {
     before: Arc<Project>,
 }
 
+/// A new number for each project that is opened or begun.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoreId(u64);
+
+impl Default for StoreId {
+    fn default() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Store {
+    id: StoreId,
     now: Arc<Project>,
     done: Vec<Step>,
     undone: Vec<Step>,
@@ -48,6 +61,11 @@ impl Store {
         let repaired = Edit::new(&mut project).modernise()?;
         project.homes = Arc::new(check(&project)?);
         Ok(Self { now: Arc::new(project), repaired, ..Self::default() })
+    }
+
+    /// Ids of things only mean something in the store they come from.
+    pub fn id(&self) -> StoreId {
+        self.id
     }
 
     pub fn repaired(&self) -> &[String] {

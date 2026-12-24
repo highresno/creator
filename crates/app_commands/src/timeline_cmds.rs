@@ -1,0 +1,103 @@
+//! The tools of the timeline, its rows of values, and moving what is picked in it.
+
+use crate::keys::Panel;
+use crate::needs::{Reason, when};
+use crate::timeline::TimelineTool;
+use crate::view_cmds::ask;
+use crate::{ActsOn, App, Command, Need, ViewRequest, room};
+use app_project::EditError;
+use app_time::Frame;
+
+/// `tool.select` is not here: the viewer has a tool with that name too.
+pub fn commands() -> Vec<Command> {
+    let tools = TimelineTool::ALL.into_iter().filter(|t| *t != TimelineTool::Select);
+    let mut out: Vec<_> = tools
+        .map(|tool| {
+            Command::new(tool.command(), Need::Always, ActsOn::NotLayers, move |app| {
+                app.session.timeline.tool = tool;
+                Ok(())
+            })
+        })
+        .collect();
+    out.extend([
+        ask("timeline.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Timeline)),
+        ask("timeline.frame_selected", Need::Comp, ViewRequest::FrameSelected(Panel::Timeline)),
+        ask("timeline.search_values", Need::Layers, ViewRequest::SearchValues),
+        ask("timeline.move", Need::Check(can_move), ViewRequest::MoveWithPointer),
+        ask("km.duplicate_move", Need::Targets, ViewRequest::CopyWithPointer),
+        Command::new("timeline.save_search", Need::Check(can_save), ActsOn::NotLayers, |app| {
+            let search = app.search_of_open("");
+            app.keep_search(search);
+            Ok(())
+        }),
+        Command::new("km.show_keyed", Need::Check(can_show_keyed), ActsOn::NotLayers, |app| {
+            app.show_keyed();
+            Ok(())
+        }),
+        nudge("layer.nudge_left", -1, |a| can_nudge(a, -1)),
+        nudge("layer.nudge_right", 1, |a| can_nudge(a, 1)),
+        nudge("layer.nudge_left_10", -10, |a| can_nudge(a, -10)),
+        nudge("layer.nudge_right_10", 10, |a| can_nudge(a, 10)),
+    ]);
+    out
+}
+
+fn can_move(app: &App) -> Result<(), Reason> {
+    let other = !app.picked_markers().is_empty() || !app.picked_keys().is_empty();
+    if other { Ok(()) } else { Need::Targets.check(app) }
+}
+
+fn can_save(app: &App) -> Result<(), Reason> {
+    Need::Layers.check(app)?;
+    let search = app.search_of_open("");
+    when(!search.wanted.is_empty(), "no_open_values")?;
+    when(app.is_new_search(&search), "already_saved")
+}
+
+fn can_show_keyed(app: &App) -> Result<(), Reason> {
+    Need::Layers.check(app)?;
+    when(!app.selected().is_empty(), "no_layer_selected")?;
+    when(app.can_show_keyed(), "no_keyframes")
+}
+
+/// Picked keyframes step in time; without any the picked clips do, as far as there is room.
+fn nudge(id: &'static str, by: i64, need: fn(&App) -> Result<(), Reason>) -> Command {
+    Command::new(id, Need::Check(need), ActsOn::AllSelected, move |app| {
+        let (place, join) = (app.place(), app.held_key);
+        let keys = app.picked_keys();
+        if !keys.is_empty() {
+            return app.store.edit_joined("step.move_keys", place, join, |e| {
+                crate::key_cmds::shift(e, &keys, |frame| frame + Frame(by))
+            });
+        }
+        let (Some(shift), Some(comp)) = (room::step(app, by, 0), app.comp().cloned()) else { return Ok(()) };
+        let clips = room::clips_of(&comp, &app.targets());
+        app.store.edit_joined(id, place, join, |e| room::put(e, comp.id, &clips, shift))
+    })
+}
+
+fn can_nudge(app: &App, by: i64) -> Result<(), Reason> {
+    if !app.picked_keys().is_empty() {
+        return Ok(());
+    }
+    Need::Targets.check(app)?;
+    when(room::step(app, by, 0).is_some(), "no_room")
+}
+
+impl App {
+    /// What a tool did, when he lets go: one step.
+    pub fn cut_clips(&mut self, changes: &[crate::cuts::Becomes]) -> Result<(), EditError> {
+        self.store.edit("step.trim", self.place(), |e| changes.iter().try_for_each(|c| c.apply(e)))
+    }
+
+    /// Cuts these clips at a frame, those that have it inside.
+    pub fn razor(&mut self, layers: &[app_project::LayerId], frame: Frame) -> Result<(), EditError> {
+        let Some(comp) = self.comp().cloned() else { return Ok(()) };
+        let inside = |l: &&app_project::LayerId| {
+            comp.layer(**l).is_some_and(|l| l.span.start < frame && frame < l.span.end && self.can_pick(&comp, l))
+        };
+        let cut: Vec<_> = layers.iter().filter(inside).copied().collect();
+        self.store
+            .edit("layer.split", self.place(), |e| cut.iter().try_for_each(|l| e.split_layer(*l, frame).map(|_| ())))
+    }
+}

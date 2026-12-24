@@ -250,6 +250,26 @@ const SCENES: &[Scene] = &[
         add_paint(a, 0);
         a.go_to(Frame(15));
     }),
+    ("clip on the second track", &["layer.new_solid", "layer.track_up"], |a| a.go_to(Frame(15))),
+    ("copied", &["layer.new_solid", "layer.copy", "edit.deselect"], |a| a.go_to(Frame(400))),
+    ("keys picked", &["layer.new_solid", "key.position", "key.scale"], |a| {
+        let (project, values) = (a.store.project(), a.target_values("position"));
+        a.session.keys = values.iter().flat_map(|v| &project.prop(v).unwrap().keys).map(|k| k.id).collect();
+    }),
+    ("marker on a clip", &["layer.new_solid", "time.next_frame", "km.marker", "time.next_frame"], |_| {}),
+    ("marker on the comp, later", &["comp.new", "time.next_frame", "km.marker", "time.start"], |_| {}),
+    ("marker not picked", &["comp.new", "km.marker", "edit.deselect", "time.next_frame"], |_| {}),
+    ("marker with a length", &["comp.new", "km.marker"], |a| {
+        let marker = a.picked_markers()[0].id;
+        a.stretch_markers(&[marker], Frame(20)).unwrap();
+        a.store.end_drag().unwrap();
+    }),
+    ("group", &["layer.new_solid", "layer.group_new", "edit.deselect"], |_| {}),
+    ("group without the picked one", &["layer.new_solid", "layer.group_new", "layer.new_solid"], |_| {}),
+    ("group with the picked one", &["layer.new_solid", "layer.group_new"], |_| {}),
+    ("solo", &["layer.new_solid", "layer.solo"], |a| a.go_to(Frame(15))),
+    ("rows open", &["layer.new_solid", "key.position", "km.show_keyed"], |_| {}),
+    ("range", &["layer.new_solid", "time.set_end"], |a| a.go_to(Frame(15))),
     ("paint, playhead outside", &["comp.new"], |a| {
         add_paint(a, 1);
         a.go_to(Frame(400));
@@ -410,11 +430,16 @@ fn lock_first(app: &mut App) {
     app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
 }
 
-type Seen = (Arc<Project>, app_commands::Session, usize, app_commands::nodes::Library);
+/// The last two: what else the app keeps, copied clips and saved searches, and his own groups of nodes.
+type Seen = (Arc<Project>, app_commands::Session, [String; 3], app_commands::nodes::Library);
 
 fn look(app: &App) -> Seen {
-    let asked = app.requests.len() + app.file_requests.len();
-    (Arc::clone(app.store.project()), app.session.clone(), asked, app.library.clone())
+    let kept = [
+        format!("{}", app.requests.len() + app.file_requests.len()),
+        format!("{:?}", app.copied_clips),
+        format!("{:?}", app.searches),
+    ];
+    (Arc::clone(app.store.project()), app.session.clone(), kept, app.library.clone())
 }
 
 fn same((p1, s1, r1, l1): &Seen, (p2, s2, r2, l2): &Seen) -> bool {
@@ -505,7 +530,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             key_anchor,
         ),
         (&four("layer.new_solid"), nothing, &[], move_about),
-        (&["comp.new"], |a| add_sounds(a, 4), &[], nothing),
+        (&["comp.new"], |a| add_sounds(a, 4), &["layer.track_up"], nothing),
         (&four("text.new"), nothing, &[], nothing),
         (&four("layer.new_vector"), nothing, &[], add_shapes),
         (&four("layer.new_vector"), nothing, &[], add_and_pick_the_lowest),
@@ -549,7 +574,8 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
 #[test]
 fn a_command_that_is_not_for_all_picked_changes_none_or_says_it_is_for_one() {
     let registry = Registry::default();
-    for command in registry.iter().filter(|c| c.acts_on != ActsOn::AllSelected) {
+    let other = |a: ActsOn| !matches!(a, ActsOn::AllSelected | ActsOn::Picked(_));
+    for command in registry.iter().filter(|c| other(c.acts_on)) {
         for (name, setup, then) in SCENES {
             let mut app = scene(&registry, setup, then);
             let before = Arc::clone(app.store.project());

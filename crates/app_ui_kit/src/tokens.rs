@@ -98,10 +98,13 @@ pub const SPACE_1: f32 = 4.0;
 pub const SPACE_2: f32 = 8.0;
 pub const SPACE_3: f32 = 12.0;
 pub const SPACE_4: f32 = 16.0;
+pub const SPACE_6: f32 = 24.0;
 pub const HAIRLINE: f32 = 1.0;
 /// A field, a menu row, the head of a panel.
 pub const CONTROL: f32 = 28.0;
 pub const CONTROL_SMALL: f32 = 24.0;
+/// A button inside a row.
+pub const CONTROL_TINY: f32 = 20.0;
 /// A large button; a row in Properties.
 pub const TILE: f32 = 32.0;
 /// A row with a value of an effect, a shape or an animator.
@@ -245,7 +248,66 @@ pub const TRIM_HIT: f32 = 10.0;
 pub const TIME_MARGIN: f32 = 24.0;
 pub const KEY_SIZE: f32 = 9.0;
 pub const KEY_SIZE_SUM: f32 = 8.0;
+/// On the rows of values.
+pub const KEY_SIZE_ROW: f32 = 7.0;
+/// Of the keys that are only shown on a clip.
+pub const KEY_SUM_FILL: f32 = 0.22;
+/// A key that is not picked, and one outside its clip.
+pub const KEY_QUIET: f32 = 0.45;
+pub const KEY_OUT_QUIET: f32 = 0.60;
+/// Outside its clip: it does nothing there.
+pub const KEY_OUT: Color32 = RECORD;
 pub const TICK: f32 = 64.0;
+/// How far the column of names can be dragged: the least, and the most as a part of the panel.
+pub const NAMES_LEAST: f32 = 120.0;
+pub const NAMES_MOST: f32 = 0.6;
+/// The label colour of a clip: its fill, its edge, and its fill when it is picked.
+pub const LABEL_FILL: f32 = 0.28;
+pub const LABEL_EDGE: f32 = 0.75;
+pub const LABEL_PICKED: f32 = 0.72;
+/// The colour of a track, and fainter on the rows of values under it.
+pub const TRACK_COLOR: f32 = 0.12;
+pub const TRACK_COLOR_ROW: f32 = 0.06;
+/// The end of a clip under the pointer.
+pub const TRIM_BAR: f32 = 3.0;
+pub const TRIM_GLOW: f32 = 18.0;
+/// The part of a clip that goes away or is added, and the line where the clip ended before.
+pub const LOST: f32 = 0.72;
+pub const LOST_EDGE: f32 = 0.25;
+pub const WAS: f32 = 2.0;
+/// How near something must be to snap with Ctrl.
+pub const SNAP: f32 = 12.0;
+/// The line through all tracks where a dragged clip starts.
+pub const LAND_LINE: f32 = 0.35;
+/// A press must go this far in the timeline before it is a drag.
+pub const GRAB: f32 = 4.0;
+/// Start and End on the ruler: how wide they are to hit, and their flag.
+pub const RANGE_HIT: f32 = 10.0;
+pub const RANGE_FLAG: f32 = 6.0;
+pub const RANGE_FIELD: f32 = 92.0;
+pub const WAVE_OFF: f32 = 0.14;
+pub const WAVE_INSIDE: f32 = 0.5;
+pub const WAVE_STEP: f32 = 3.0;
+pub const MARKER: f32 = 9.0;
+pub const MARKER_HEIGHT: f32 = 14.0;
+pub const MARKER_BAR: f32 = 4.0;
+pub const MARKER_BAR_FILL: f32 = 0.55;
+pub const MARKER_HANDLE: f32 = 6.0;
+pub const MARKER_NAME: f32 = 160.0;
+pub const MARKER_LINE: f32 = 0.5;
+pub const MARKER_BAND: f32 = 0.05;
+/// The panel with layer groups beside the clips.
+pub const GROUPS_WIDTH: f32 = 232.0;
+pub const GROUPS_LEAST: f32 = 160.0;
+pub const GROUPS_MOST: f32 = 0.5;
+/// A drawing on a paint clip: its width beside that of a keyframe, where it begins, and how much of the text colour.
+pub const DRAWING_WIDTH: f32 = 0.7;
+pub const DRAWING_TOP: f32 = 0.45;
+pub const DRAWING_QUIET: f32 = 0.55;
+/// The line an effect draws across the time its clip is there: how high, and how much of its colour.
+pub const PART_LINE: f32 = 4.0;
+pub const LINE_FILL: f32 = 0.38;
+pub const SEARCH_BUTTON_MAX: f32 = 180.0;
 
 // ---------- nodes ----------
 /// A socket for a picture, one for a value, and those of a reroute.

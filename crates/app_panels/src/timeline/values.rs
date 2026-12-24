@@ -1,0 +1,337 @@
+//! The rows of values under a track: on the left the value with its field, on the right its keyframes.
+
+use super::clips::draw_key;
+use super::names::colored;
+use super::parts;
+use super::rows::{Holds, on_track};
+use super::sight::{Clip, Sight, prop_of};
+use super::waves::Waves;
+use app_commands::value_rows::{RowGroup, ValueRow, has_speaker};
+use app_commands::value_search::group_code;
+use app_project::{Address, KeyId, LayerKind, Thing};
+use app_ui_kit::buttons::{Button, tip};
+use app_ui_kit::fields::{Columns, Field, control};
+use app_ui_kit::icons::{icon, of_part};
+use app_ui_kit::menu::{self, Pointed, Row};
+use app_ui_kit::paint::{bottom_line, diamond, hairline, text_in, width};
+use app_ui_kit::tokens::{self, Type};
+use app_ui_kit::{Align2, Color32, Desk, Rect, Sense, Ui, keys, pos2, rename, rows as fields, vec2};
+
+/// The menu of a row: which one it is about stands beside it.
+pub fn menu_id() -> app_ui_kit::Id {
+    app_ui_kit::Id::unique("value_row_menu")
+}
+
+type About = (app_project::LayerId, ValueRow);
+
+pub fn open_menu(ui: &Ui, layer: app_project::LayerId, row: ValueRow, at: app_ui_kit::Pos2) {
+    ui.ctx().data_mut(|d| d.insert_temp::<About>(menu_id(), (layer, row)));
+    menu::open(ui.ctx(), menu_id(), at, tokens::MENU_MIN_WIDTH);
+}
+
+pub fn name(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, row: &ValueRow, rect: Rect) {
+    let id = ui.scope_id().with(("values", clip.layer.id, format!("{row:?}")));
+    let response = ui.interact(rect, id, Sense::click_and_drag());
+    if let Some(at) = keys::menu_wanted(&response) {
+        open_menu(ui, clip.layer.id, row.clone(), at);
+    }
+    if response.clicked() && !clip.locked {
+        make_active(desk, clip);
+    }
+    match row {
+        ValueRow::Group { group, open } => {
+            head(ui, desk, sight, clip, (*group, *open), rect, &response);
+            if let (RowGroup::Part(item), false) = (group, clip.locked) {
+                parts::grab(desk, &clip.layer, *item, &sight.rows, &response);
+            }
+        }
+        ValueRow::Value { at, group, inside } => {
+            if response.hovered() && !menu::any_open(ui.ctx()) {
+                desk.app.session.pointed.value = Some(at.clone());
+                desk.app.session.pointed.component = None;
+            }
+            value(ui, desk, sight, clip, (at, *group, *inside), rect, response.hovered());
+        }
+    }
+}
+
+/// What is picked stays picked when this is one of them.
+fn make_active(desk: &mut Desk, clip: &Clip) {
+    if clip.picked {
+        desk.app.session.active = Some(clip.layer.id);
+    } else {
+        desk.app.pick_one(Some(clip.layer.id), false);
+    }
+}
+
+/// Names after each other with a dot between them, each to be renamed on its own. Gives where they end.
+fn names(ui: &mut Ui, desk: &mut Desk, parts: &[(Option<Thing>, String)], room: Rect, color: Color32) -> f32 {
+    let mut left = room.left();
+    for (i, (thing, words)) in parts.iter().enumerate() {
+        if i > 0 {
+            let dot = " \u{b7} ";
+            text_in(ui.painter(), room.with_min_x(left), Align2::LEFT_CENTER, dot, Type::Small, color);
+            left += width(ui.painter(), dot, Type::Small);
+        }
+        let place = room.with_min_x(left.min(room.right()));
+        match thing {
+            Some(thing) => rename::name(ui, desk, *thing, place, Type::Small, color),
+            None => _ = text_in(ui.painter(), place, Align2::LEFT_CENTER, words, Type::Small, color),
+        }
+        left += width(ui.painter(), words, Type::Small);
+    }
+    left.min(room.right())
+}
+
+/// The layer's own name comes first where several stand on one track.
+fn of_layer(desk: &Desk, sight: &Sight, clip: &Clip) -> Vec<(Option<Thing>, String)> {
+    let several = on_track(&desk.app, &sight.comp, clip.layer.track).len() > 1;
+    let thing = Thing::Layer(clip.layer.id);
+    several.then(|| (Some(thing), app_labels::thing(desk.app.store.project(), thing))).into_iter().collect()
+}
+
+fn of_group(desk: &Desk, clip: &Clip, group: RowGroup) -> (Option<Thing>, String) {
+    match group {
+        RowGroup::Part(item) => {
+            let thing = Thing::Item(item);
+            (Some(thing), app_labels::thing(desk.app.store.project(), thing))
+        }
+        _ => (None, app_labels::text(&group_code(&clip.layer, group)).to_owned()),
+    }
+}
+
+/// The head of a group: a click opens or closes it, and an effect is then shown in Properties.
+fn head(
+    ui: &mut Ui,
+    desk: &mut Desk,
+    sight: &Sight,
+    clip: &Clip,
+    (group, open): (RowGroup, bool),
+    rect: Rect,
+    response: &app_ui_kit::Response,
+) {
+    let item = match group {
+        RowGroup::Part(id) => clip.layer.items.get(id),
+        _ => None,
+    };
+    let off = item.is_some_and(|(_, i)| !i.enabled);
+    let shown = item.is_some_and(|(_, i)| clip.active && desk.app.session.parts.contains(&i.id));
+    if shown {
+        ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::ACCENT, tokens::TINT));
+    }
+    let color = if shown { tokens::ACCENT } else { tokens::TEXT };
+    let shade = |c: Color32| if off { tokens::faded(c, tokens::DISABLED) } else { c };
+    let middle = rect.center().y;
+    let mut left = rect.left() + tokens::SPACE_2;
+    let mut sign = |ui: &Ui, name: &str, color: Color32| {
+        icon(ui.painter(), name, pos2(left + tokens::ICON_SMALL / 2.0, middle), tokens::ICON_SMALL, color);
+        left += tokens::ICON_SMALL + tokens::SPACE_2;
+    };
+    sign(ui, if open { "chevron_down" } else { "chevron_right" }, tokens::TEXT_MUTED);
+    let mut right = rect.right() - tokens::SPACE_2;
+    if let Some((family, item)) = item {
+        let muted = if shown { tokens::ACCENT } else { tokens::TEXT_MUTED };
+        sign(ui, &of_part(family, item.kind.as_str()), shade(muted));
+        if off || ui.rect_contains_pointer(rect) {
+            let eye = Rect::from_center_size(pos2(right - 10.0, middle), vec2(20.0, 20.0));
+            let words = app_labels::text(if off { "effect_list.turn_on" } else { "effect_list.turn_off" });
+            let button = Button::new(if off { "eye_off" } else { "eye" }).icon_size(tokens::ICON_SMALL);
+            if tip(button.show(ui, response.id.with("eye"), eye), words, None).clicked() && !clip.locked {
+                let done = desk.app.switch_part(item.id);
+                desk.check(done);
+            }
+            right = eye.left() - tokens::SPACE_1;
+        }
+    }
+    let mut parts = of_layer(desk, sight, clip);
+    parts.push(of_group(desk, clip, group));
+    let room = rect.with_min_x(left).with_max_x(right);
+    let end = names(ui, desk, &parts, room, shade(color));
+    // With a name of its own it still says what it is.
+    if let Some((family, item)) = item.filter(|(_, i)| i.name.is_some()) {
+        let code = app_project::schema::label_key(family, item.kind.as_str());
+        let kind = app_labels::text(&code);
+        let after = room.with_min_x((end + tokens::SPACE_2).min(room.right()));
+        text_in(ui.painter(), after, Align2::LEFT_CENTER, kind, Type::Small, tokens::TEXT_MUTED);
+    }
+    if response.clicked() && !clip.locked {
+        desk.app.open_group(clip.layer.id, group, !open);
+        if let Some((_, item)) = item {
+            desk.app.session.parts = desk.app.same_part(item.id).into_iter().collect();
+        }
+    }
+}
+
+const NAV: f32 = 68.0;
+/// What the names, the stopwatch and the keyframe buttons take of the column before the fields share the rest.
+const BESIDE: f32 = 204.0;
+
+fn value(
+    ui: &mut Ui,
+    desk: &mut Desk,
+    sight: &Sight,
+    clip: &Clip,
+    (at, group, inside): (&Address, RowGroup, bool),
+    rect: Rect,
+    hovered: bool,
+) {
+    let Some(spec) = desk.app.store.project().spec(at) else { return };
+    let indent = if inside { tokens::ICON_SMALL } else { 0.0 };
+    let left = rect.left() + tokens::SPACE_2 + indent;
+    let middle = rect.center().y;
+    let small = |x: f32| Rect::from_min_size(pos2(x, middle - 10.0), vec2(tokens::CONTROL_TINY, tokens::CONTROL_TINY));
+    let id = ui.scope_id().with(("value", at));
+    let animated = desk.app.store.project().prop(at).is_some_and(|p| p.is_animated());
+    if spec.keyable {
+        let color = if animated { tokens::KEY } else { tokens::TEXT_MUTED };
+        let watch = Button::new("stopwatch").icon_size(tokens::ICON_SMALL).color(color);
+        let response = tip(watch.show(ui, id.with("watch"), small(left)), app_labels::text("timeline.stopwatch"), None);
+        if response.clicked() {
+            let done = if animated { desk.app.clear_keys(at) } else { desk.app.toggle_key(at) };
+            desk.check(done);
+        }
+    }
+    let nav = rect.right() - tokens::SPACE_2 - NAV;
+    if spec.keyable {
+        key_buttons(ui, desk, at, [0.0, 24.0, 48.0].map(|x| small(nav + x)));
+    }
+    let wide = ((rect.width() - BESIDE) / 2.0).clamp(24.0, tokens::FIELD_WIDTH);
+    let columns = Columns { pair: Some([wide, tokens::SUB_ROW]) };
+    let field =
+        Rect::from_min_max(pos2(left + 28.0, rect.top() + 1.5), pos2(nav - tokens::SPACE_2, rect.bottom() - 2.5));
+    control(ui, desk, &Field { at, spec: &spec, id, small: true }, field, columns);
+    let taken = match spec.control() {
+        app_project::schema::Control::NumberPair => 2.0 * wide + tokens::SUB_ROW,
+        _ if spec.unit == app_project::schema::Unit::Degrees => 2.0 * wide + tokens::SUB_ROW,
+        app_project::schema::Control::Dropdown => 2.0 * wide,
+        _ => wide,
+    };
+    let mut parts = of_layer(desk, sight, clip);
+    if let (false, RowGroup::Part(_)) = (inside, group) {
+        parts.push(of_group(desk, clip, group));
+    }
+    let speaker = has_speaker(desk.app.store.project(), &clip.layer, at);
+    // The sound of a clip is one row: it is called what it is, and holds the volume.
+    let own = if speaker && !inside { app_labels::text("section.sound").to_owned() } else { fields::name_of(&spec) };
+    parts.push((None, own));
+    let room =
+        Rect::from_min_max(pos2(left + 28.0, rect.top()), pos2(field.right() - taken - tokens::SPACE_1, rect.bottom()));
+    let color = if hovered { tokens::TEXT } else { tokens::TEXT_MUTED };
+    let end = names(ui, desk, &parts, room, color);
+    if speaker {
+        let off = clip.layer.sound_off;
+        let sign = if off { "command.layer.sound_off" } else { "command.layer.sound" };
+        let button = Button::new(sign).icon_size(tokens::ICON_SMALL);
+        let response = button.show(ui, id.with("speaker"), small((end + 2.0).min(room.right() - tokens::CONTROL_TINY)));
+        if app_ui_kit::buttons::tip_of_command(desk, response, "layer.sound").clicked() && !clip.locked {
+            make_active(desk, clip);
+            desk.run("layer.sound");
+        }
+    }
+}
+
+/// To the key before, a key here on or off, to the next key.
+fn key_buttons(ui: &Ui, desk: &mut Desk, at: &Address, [back, here, on]: [Rect; 3]) {
+    let id = ui.scope_id().with(("key_buttons", at));
+    let now = desk.app.session.frame;
+    let (before, after) = desk.app.store.project().prop(at).map_or((None, None), |p| {
+        let frames = p.keys.iter().map(|k| k.frame);
+        (frames.clone().filter(|f| *f < now).max(), frames.filter(|f| *f > now).min())
+    });
+    for (what, sign, to, rect) in [("previous", "previous", before, back), ("next", "next", after, on)] {
+        let color = if to.is_some() { tokens::TEXT_MUTED } else { tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED) };
+        let button = Button::new(sign).icon_size(tokens::ICON_SMALL).color(color);
+        let words = app_labels::text(if what == "next" { "timeline.next_key" } else { "timeline.previous_key" });
+        if tip(button.show(ui, id.with(what), rect), words, None).clicked()
+            && let Some(frame) = to
+        {
+            desk.app.session.playing = false;
+            desk.app.go_to(frame);
+        }
+    }
+    let is_here = desk.app.has_key_here(at) == Some(true);
+    let response = Button::new("").show(ui, id.with("here"), here);
+    let (fill, edge) = match (is_here, response.hovered()) {
+        (true, _) => (tokens::KEY, tokens::KEY),
+        (false, true) => (Color32::TRANSPARENT, tokens::TEXT),
+        _ => (Color32::TRANSPARENT, tokens::TEXT_MUTED),
+    };
+    diamond(ui.painter(), here.center(), tokens::ICON_SMALL * 0.6, fill, hairline(edge));
+    let words = app_labels::text(if is_here { "menu.delete_key" } else { "menu.add_key" });
+    if tip(response, words, Some(keys::KEY_HERE)).clicked() {
+        let done = desk.app.toggle_key(at);
+        desk.check(done);
+    }
+}
+
+/// The right side: the keys, the waveform on the row with the sound, and how long an effect is there.
+pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, waves: &mut Waves, over: Option<KeyId>) {
+    for row in &sight.rows.all {
+        let Holds::Values { number, layer, row: value } = &row.holds else { continue };
+        let (strip, Some(clip)) = (sight.strip(row), sight.clip(*layer)) else { continue };
+        if !strip.intersects(sight.room) {
+            continue;
+        }
+        let track = sight.comp.tracks.get(*number);
+        let ground = colored(track, tokens::TRACK_COLOR_ROW, tokens::surface());
+        ui.painter().rect_filled(strip, tokens::SQUARE, ground);
+        bottom_line(ui.painter(), strip, tokens::border());
+        let along = strip.with_min_x(clip.rect.left()).with_max_x(clip.rect.right());
+        match value {
+            ValueRow::Group { group: RowGroup::Part(item), .. } => {
+                let item = clip.layer.items.get(*item).map(|(_, i)| i);
+                let shown = clip.active && item.is_some_and(|i| desk.app.session.parts.contains(&i.id));
+                let label = clip.layer.color.as_deref().and_then(tokens::label);
+                let (color, amount) = match shown {
+                    true => (label.unwrap_or(tokens::ACCENT), tokens::LABEL_EDGE),
+                    false => (label.unwrap_or(tokens::TEXT_MUTED), tokens::LINE_FILL),
+                };
+                let color = tokens::mix(color, amount, tokens::surface_overlay());
+                let color =
+                    if item.is_some_and(|i| !i.enabled) { tokens::faded(color, tokens::DISABLED) } else { color };
+                let line = Rect::from_center_size(along.center(), vec2(along.width(), tokens::PART_LINE));
+                ui.painter().rect_filled(line, tokens::RADIUS_SMALL, color);
+            }
+            ValueRow::Group { .. } => {}
+            ValueRow::Value { at, .. } => {
+                let only_sound = matches!(clip.layer.kind, LayerKind::Audio { .. });
+                if has_speaker(desk.app.store.project(), &clip.layer, at) && !only_sound {
+                    let inside = along.shrink2(vec2(0.0, tokens::HAIRLINE));
+                    ui.painter().rect_filled(inside, tokens::SQUARE, tokens::surface_raised());
+                    app_ui_kit::paint::frame(ui.painter(), inside, tokens::SQUARE, tokens::BORDER_CONTROL);
+                    waves.draw(ui, desk, sight, &clip.layer, inside.shrink(tokens::HAIRLINE), false);
+                }
+                let span = clip.layer.span;
+                for key in prop_of(&clip.layer, at).map_or(&[][..], |p| &p.keys) {
+                    let inside = key.frame >= span.start && key.frame <= span.end;
+                    let place = pos2(sight.at(key.frame), strip.center().y);
+                    draw_key(ui.painter(), desk, key, place, over == Some(key.id), inside);
+                }
+            }
+        }
+    }
+}
+
+/// After all panels: close a row, and for an effect what can be done with it.
+pub fn menus(ui: &Ui, desk: &mut Desk) {
+    menu::show(ui.ctx(), menu_id(), |m| {
+        let Some((layer, row)) = ui.ctx().data(|d| d.get_temp::<About>(menu_id())) else { return };
+        let words = match row {
+            ValueRow::Group { .. } => "timeline.close_group",
+            ValueRow::Value { .. } => "timeline.close_row",
+        };
+        if m.row(&Row { words: app_labels::text(words), ..Row::default() }) == Pointed::Chosen {
+            desk.app.close_row(layer, &row);
+        }
+        if let ValueRow::Group { group: RowGroup::Part(item), .. } = row {
+            if !desk.app.session.parts.contains(&item) {
+                desk.app.session.parts = desk.app.same_part(item).into_iter().collect();
+            }
+            let holder = desk.app.store.project().layer(layer);
+            if let Some(family) = holder.and_then(|l| l.items.get(item)).map(|(family, _)| family) {
+                m.line();
+                crate::properties::part_rows(desk, m, family);
+            }
+        }
+    });
+}

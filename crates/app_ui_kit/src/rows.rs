@@ -199,8 +199,5 @@ pub fn plain(ui: &Ui, row: Rect, name: &str) -> Rect {
 
 /// What a value is called.
 pub fn name_of(spec: &ParamSpec) -> String {
-    match &spec.name {
-        Some(name) => app_labels::name(name, None),
-        None => app_labels::text(&format!("param.{}", spec.key)).to_owned(),
-    }
+    app_labels::value(spec)
 }

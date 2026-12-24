@@ -1,6 +1,6 @@
 use super::Edit;
 use crate::refs::Refs;
-use crate::{CompId, EditError, Home, ItemId, Items, Layer, LayerId, Mask, Name, ParamSet, Thing, TrackId};
+use crate::{CompId, EditError, Home, ItemId, Items, Layer, LayerId, Mask, Name, ParamSet, Project, Thing, TrackId};
 use app_time::Frame;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -19,7 +19,12 @@ impl Edit<'_> {
     /// other point at each other's copies; what they pointed at outside stays the same, except parents and masks when
     /// the copy lands in another comp. The new layers come back in the order asked for.
     pub fn copy_layers(&mut self, comp: CompId, copies: &[CopyTo]) -> Result<Vec<LayerId>, EditError> {
-        let from = self.project.clone();
+        self.paste_layers(&self.project.clone(), comp, copies)
+    }
+
+    /// The same from an earlier state of this project, where the layers may be gone since. What the copies point at
+    /// and is not there any more is let go.
+    pub fn paste_layers(&mut self, from: &Project, comp: CompId, copies: &[CopyTo]) -> Result<Vec<LayerId>, EditError> {
         let mut new_ids: BTreeMap<Thing, Thing> = BTreeMap::new();
         let mut layers = Vec::new();
         let mut masks = Vec::new();
@@ -40,11 +45,15 @@ impl Edit<'_> {
             self.renew(&mut layer.params, &mut layer.items, &mut new_ids);
             layers.push((layer, copy.by));
         }
-        let project = &from;
+        let there = Arc::clone(&self.project.homes);
         let to = |thing: Thing| {
             let new = new_ids.get(&thing).copied();
-            let here = || project.comp_of(thing).is_none_or(|c| c.id == comp);
-            new.or_else(|| (here() || !matches!(thing, Thing::Layer(_) | Thing::Mask(_))).then_some(thing))
+            let here = || from.comp_of(thing).is_none_or(|c| c.id == comp);
+            let stays = || there.contains_key(&thing.number());
+            new.or_else(|| {
+                let reaches = here() || !matches!(thing, Thing::Layer(_) | Thing::Mask(_));
+                (reaches && stays()).then_some(thing)
+            })
         };
         let mut made = Vec::new();
         for (mut layer, by) in layers {

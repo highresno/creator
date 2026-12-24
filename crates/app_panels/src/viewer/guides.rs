@@ -51,7 +51,8 @@ fn looks(m: &mut Menu<'_>, desk: &mut Desk) {
     let (ui, _, place) = m.with_field(app_labels::text("viewer.guide_opacity"), tokens::MENU_FIELD);
     let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };
     let field = place.shrink2(vec2(0.0, (place.height() - tokens::CONTROL_SMALL) / 2.0));
-    let (response, change) = NumberBox { shown, spec: &spec, unit: "%", slider: true }.show(ui, id, field, ground);
+    let (response, change) =
+        NumberBox { shown, spec: &spec, unit: "%", slider: true, read: None, quiet: false }.show(ui, id, field, ground);
     let before = ui.ctx().data_mut(|d| *d.get_temp_mut_or(id.with("before"), shown));
     let to = match change {
         Change::Dragged(by) => before + by,

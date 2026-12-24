@@ -1,7 +1,8 @@
 //! The tools of the viewer: what the pointer does there. The ONE list, for the pie menu, the button in the header, the
 //! sign beside the pointer and the keys.
 
-use crate::{ActsOn, Command, Need};
+use crate::keys::Panel;
+use crate::{ActsOn, Command, Need, TimelineTool};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub enum ViewTool {
@@ -63,7 +64,11 @@ impl ViewTool {
 pub fn commands() -> Vec<Command> {
     let command = |tool: ViewTool| {
         Command::new(tool.command(), Need::OtherTool(tool), ActsOn::NotLayers, move |app| {
-            app.session.view_tool = tool;
+            if tool == ViewTool::Select && app.panel == Some(Panel::Timeline) {
+                app.session.timeline.tool = TimelineTool::Select;
+            } else {
+                app.session.view_tool = tool;
+            }
             Ok(())
         })
     };

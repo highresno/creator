@@ -3,7 +3,7 @@
 
 use crate::text_input::CodeKeys;
 use crate::{Desk, menu, picker, pie};
-use app_commands::keys::{Panel, TWICE, command_for};
+use app_commands::keys::{Panel, TWICE, command_for, listed_for};
 use app_commands::{AXIS_KEYS, HeldKeys, Operation};
 use app_project::Axis;
 use egui::{Context, Event, Id, Key, Modifiers, Pos2, Response};
@@ -16,7 +16,9 @@ pub const KEY_HERE: &str = "I";
 /// they do nothing else in the same moment.
 pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
     count_held(ctx, desk);
-    let taken = ctx.text_edit_focused() || menu::any_open(ctx) || pie::any_open(ctx) || picker::is_open(ctx);
+    let held = ctx.data_mut(|d| d.remove_temp::<bool>(hands_full())).unwrap_or(false);
+    let open = menu::any_open(ctx) || pie::any_open(ctx) || picker::is_open(ctx);
+    let taken = held || ctx.text_edit_focused() || open;
     let was_taken =
         ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(Id::unique("keys_taken")), taken));
     if taken || was_taken {
@@ -40,8 +42,8 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
                 desk.check(done);
             }
             _ => {
-                let twice = pressed_twice(ctx, &key).then(|| command_for(&format!("{key} {key}"), panel)).flatten();
-                if let Some(command) = twice.or_else(|| command_for(&key, panel)) {
+                let twice = pressed_twice(ctx, &key).then(|| command_for(&format!("{key} {key}"), panel, &desk.app));
+                if let Some(command) = twice.flatten().or_else(|| command_for(&key, panel, &desk.app)) {
                     desk.run(command);
                 }
             }
@@ -188,6 +190,15 @@ pub fn no_menu_now(ctx: &Context) {
     ctx.data_mut(|d| d.insert_temp(no_menu(), true));
 }
 
+/// Something follows the pointer with no button held ([`crate::modal`]): no command runs in this picture.
+pub(crate) fn hold(ctx: &Context) {
+    ctx.data_mut(|d| d.insert_temp(hands_full(), true));
+}
+
+fn hands_full() -> Id {
+    Id::unique("the_pointer_carries_something")
+}
+
 fn no_menu() -> Id {
     Id::unique("no_menu_after_cancel")
 }
@@ -211,7 +222,7 @@ pub enum Moving {
 pub fn moving(ctx: &Context) -> Vec<Moving> {
     let axis = |key: &str| AXIS_KEYS.iter().find(|(k, _)| *k == key).map(|(_, a)| Moving::Along(*a));
     let instead = |key: &str| {
-        let command = command_for(key, Panel::Viewer)?;
+        let command = listed_for(key, Panel::Viewer)?;
         Operation::ALL.into_iter().find(|o| o.command() == command).map(Moving::Instead)
     };
     ctx.input(|i| {
@@ -267,6 +278,16 @@ pub fn straight(ctx: &Context) -> bool {
 /// Where he pressed. A drag is known first when he has moved a little.
 pub fn pressed_at(ctx: &Context) -> Option<Pos2> {
     ctx.input(|i| i.pointer.press_origin())
+}
+
+/// Alt while pressing something to drag it: a copy comes along, it stays where it is.
+pub fn copies(ctx: &Context) -> bool {
+    ctx.input(|i| i.modifiers.alt)
+}
+
+/// Alt while letting something go on another thing: it takes its place.
+pub fn replaces(ctx: &Context) -> bool {
+    ctx.input(|i| i.modifiers.alt)
 }
 
 /// Alt while dragging an edge: only this one, not those on the same line.

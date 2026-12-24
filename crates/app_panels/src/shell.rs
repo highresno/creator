@@ -30,7 +30,7 @@ pub struct Shell {
     pub(crate) docking: Docking,
     top_bar: TopBar,
     viewer: Viewer,
-    timeline: Timeline,
+    pub(crate) timeline: Timeline,
     pub(crate) properties: Properties,
     media: Media,
     nodes: Nodes,
@@ -140,7 +140,9 @@ impl Shell {
                 ViewRequest::OpenTools(Panel::Viewer) => Viewer::open_pie(ui),
                 ViewRequest::Nodes(what) => self.nodes.asked(ui.ctx(), desk, what),
                 other => {
-                    self.viewer.asked(ui, desk, other);
+                    if !self.viewer.asked(ui, desk, other) {
+                        self.timeline.ask(other);
+                    }
                 }
             }
             ui.ctx().request_repaint();

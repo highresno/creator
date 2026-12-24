@@ -1,6 +1,8 @@
 //! Which key runs which command, per panel. Only keys in `approved-keys.tsv`, a list only Magnus adds to.
 //! One key per action. A plain key means the same verb in every panel; the panel under the pointer decides.
 
+use crate::App;
+use crate::timeline::Over;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -48,8 +50,6 @@ const fn viewer(key: &'static str, command: &'static str) -> KeyBinding {
     KeyBinding { key, panels: &[Panel::Viewer], command }
 }
 
-/// In Nodes Tab goes into a group first.
-const MAXIMIZED: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties, Panel::Media];
 const fn media(key: &'static str, command: &'static str) -> KeyBinding {
     KeyBinding { key, panels: &[Panel::Media], command }
 }
@@ -64,6 +64,10 @@ const fn nodes(key: &'static str, command: &'static str) -> KeyBinding {
     KeyBinding { key, panels: &[Panel::Nodes], command }
 }
 
+/// F2 there is about layers; media have a name of their own to change.
+const NAMED: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties];
+/// In Nodes Tab goes into a group first.
+const MAXIMIZED: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties, Panel::Media];
 const LAYER_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline];
 
 pub const BINDINGS: &[KeyBinding] = &[
@@ -82,6 +86,8 @@ pub const BINDINGS: &[KeyBinding] = &[
     all("Alt+9", "comp.tab_9"),
     KeyBinding { key: "Tab", panels: MAXIMIZED, command: "area.maximize" },
     all("Esc", "edit.deselect"),
+    KeyBinding { key: "Num /", panels: LAYER_PANELS, command: "layer.solo" },
+    KeyBinding { key: "Shift+M", panels: LAYER_PANELS, command: "km.marker" },
     KeyBinding { key: "M", panels: LAYER_PANELS, command: "km.mute" },
     KeyBinding { key: "X", panels: LAYER_PANELS, command: "layer.delete" },
     // The only action with two keys (Magnus 2026-12-21).
@@ -115,6 +121,38 @@ pub const BINDINGS: &[KeyBinding] = &[
     viewer("Ctrl+Num 8", "view.zoom_12"),
     KeyBinding { key: "Q", panels: LAYER_PANELS, command: "tool.menu" },
     timeline("Ctrl+A", "layer.select_all"),
+    timeline("A", "tool.track"),
+    timeline("B", "tool.ripple"),
+    timeline("Shift+B", "tool.roll"),
+    timeline("C", "tool.razor"),
+    timeline("Y", "tool.slip"),
+    timeline("Shift+Y", "tool.slide"),
+    timeline("Ctrl+K", "layer.split"),
+    timeline("Ctrl+Shift+K", "layer.split_all"),
+    timeline("W", "layer.ripple_start"),
+    timeline("E", "layer.ripple_end"),
+    timeline("Shift+W", "layer.trim_start"),
+    timeline("Shift+E", "layer.trim_end"),
+    timeline("Shift+X", "layer.ripple_delete"),
+    timeline("Ctrl+C", "layer.copy"),
+    timeline("Ctrl+X", "layer.cut"),
+    timeline("Ctrl+V", "layer.paste"),
+    timeline("Shift+D", "km.duplicate_move"),
+    timeline("D", "layer.select_at_playhead"),
+    timeline("G", "timeline.move"),
+    timeline("S", "key.scale_selected"),
+    timeline("F", "timeline.frame_selected"),
+    timeline("F F", "timeline.frame_all"),
+    KeyBinding { key: "F2", panels: NAMED, command: "layer.rename" },
+    timeline("N", "timeline.groups"),
+    timeline("U", "km.show_keyed"),
+    timeline("Shift+A", "timeline.search_values"),
+    timeline("Alt+↑", "layer.track_up"),
+    timeline("Alt+↓", "layer.track_down"),
+    timeline("↑", "time.prev_edge"),
+    timeline("↓", "time.next_edge"),
+    timeline("Ctrl+Home", "time.set_start"),
+    timeline("Ctrl+End", "time.set_end"),
     timeline("Alt+←", "layer.nudge_left"),
     timeline("Alt+→", "layer.nudge_right"),
     timeline("Alt+Shift+←", "layer.nudge_left_10"),
@@ -152,20 +190,71 @@ pub const BINDINGS: &[KeyBinding] = &[
     nodes("N", "nodes.toggle_side"),
 ];
 
-/// The command for a key in a panel.
-pub fn command_for(key: &str, panel: Panel) -> Option<&'static str> {
-    BINDINGS.iter().find(|b| b.key == key && (b.panels.is_empty() || b.panels.contains(&panel))).map(|b| b.command)
+/// In the timeline the same verb works on what he has picked or points at. A key that stands for `command` there runs
+/// `instead` when that is what he has. The first that fits wins.
+struct Instead {
+    command: &'static str,
+    instead: &'static str,
+    when: fn(&App) -> bool,
+}
+
+const INSTEAD: &[Instead] = &[
+    Instead { command: "layer.delete", instead: "layer.group_delete", when: over_groups },
+    Instead { command: "layer.delete", instead: "marker.delete", when: |a| !a.picked_markers().is_empty() },
+    Instead { command: "layer.delete", instead: "key.delete_selected", when: |a| !a.picked_keys().is_empty() },
+    Instead { command: "layer.rename", instead: "layer.group_rename", when: over_groups },
+    Instead { command: "layer.rename", instead: "marker.rename", when: |a| !a.picked_markers().is_empty() },
+];
+
+fn over_groups(app: &App) -> bool {
+    app.session.timeline.aim.is_some_and(|a| a.over == Over::Groups)
+}
+
+/// What the approved list has for a key in a panel, whatever is picked now.
+pub fn listed_for(key: &str, panel: Panel) -> Option<&'static str> {
+    let here = |b: &&KeyBinding| b.key == key && (b.panels.is_empty() || b.panels.contains(&panel));
+    BINDINGS.iter().find(here).map(|b| b.command)
+}
+
+/// The command for a key in a panel now.
+pub fn command_for(key: &str, panel: Panel, app: &App) -> Option<&'static str> {
+    let command = listed_for(key, panel)?;
+    let other = INSTEAD.iter().find(|i| panel == Panel::Timeline && i.command == command && (i.when)(app));
+    Some(other.map_or(command, |i| i.instead))
 }
 
 /// The key to show beside a command.
 pub fn key_of(command: &str) -> Option<&'static str> {
-    BINDINGS.iter().find(|b| b.command == command).map(|b| b.key)
+    let base = INSTEAD.iter().find(|i| i.instead == command).map_or(command, |i| i.command);
+    BINDINGS.iter().find(|b| b.command == base).map(|b| b.key)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BINDINGS, Panel};
-    use crate::Registry;
+    use super::{BINDINGS, INSTEAD, Panel, command_for, key_of};
+    use crate::timeline::{Aim, Over};
+    use crate::{App, Registry};
+    use app_time::Frame;
+
+    #[test]
+    fn delete_takes_what_he_has_picked_or_points_at() {
+        let (mut app, registry) = (App::default(), Registry::default());
+        registry.run("layer.new_solid", &mut app).unwrap();
+        let now = |app: &App| command_for("X", Panel::Timeline, app);
+        assert_eq!(now(&app), Some("layer.delete"));
+        registry.run("key.position", &mut app).unwrap();
+        let at = &app.target_values("position")[0];
+        app.session.keys = app.store.project().prop(at).unwrap().keys.iter().map(|k| k.id).collect();
+        assert_eq!(now(&app), Some("key.delete_selected"));
+        registry.run("km.marker", &mut app).unwrap();
+        assert_eq!(now(&app), Some("marker.delete"));
+        assert_eq!(command_for("X", Panel::Viewer, &app), Some("layer.delete"), "only over the timeline");
+        app.session.timeline.aim = Some(Aim { over: Over::Groups, track: None, frame: Frame(0) });
+        assert_eq!(now(&app), Some("layer.group_delete"));
+        for i in INSTEAD {
+            assert!(registry.get(i.instead).is_some() && key_of(i.instead) == key_of(i.command));
+        }
+    }
 
     #[test]
     fn only_keys_magnus_approved() {

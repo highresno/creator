@@ -5,6 +5,8 @@ mod comp;
 mod head;
 mod parts;
 
+pub use parts::part_rows;
+
 use app_project::schema::{GRAPH_EFFECT, ParamSpec, TRANSFORM};
 use app_project::{Family, ItemId, Layer, LayerKind, Thing};
 use app_ui_kit::paint::text_in;

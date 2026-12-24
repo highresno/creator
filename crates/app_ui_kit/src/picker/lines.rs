@@ -142,7 +142,7 @@ impl Line<'_> {
         let grain = self.channel.max / 200.0;
         let spec = ParamSpec::number(self.channel.code, 0.0).range(0.0, self.most).feel(grain, 10.0 * grain, decimals);
         let spec = spec.not_keyable();
-        let shown = NumberBox { shown: self.number, spec: &spec, unit: "", slider: false };
+        let shown = NumberBox { shown: self.number, spec: &spec, unit: "", slider: false, read: None, quiet: false };
         let (_, change) = shown
             .show(ui, id.with("number"), number, |hover, plain| if hover { tokens::surface_overlay() } else { plain });
         match change {

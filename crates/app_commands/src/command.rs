@@ -4,7 +4,7 @@ use app_project::EditError;
 /// What happens when several layers are picked. Everybody must choose, so nobody forgets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActsOn {
-    /// It has nothing to do with picked layers.
+    /// It changes no picked layer: it is about something else, or makes something new of all of them.
     NotLayers,
     /// The same on every picked layer that is not locked, in one undo step.
     AllSelected,
@@ -12,6 +12,8 @@ pub enum ActsOn {
     AllUsers,
     /// It changes the comp itself, and the layers that have to follow do so in the same undo step.
     WholeComp,
+    /// On all of something else that is picked, and what.
+    Picked(&'static str),
     /// Really only for one, and why.
     One(&'static str),
 }

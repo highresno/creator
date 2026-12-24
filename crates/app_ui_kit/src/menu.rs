@@ -1,6 +1,7 @@
 //! Every menu and dropdown list. Square, one lighter grey, no check marks: what is chosen is violet.
 
 use crate::board::on_screen;
+use crate::buttons::{Button, tip};
 use crate::paint::{self, hairline, text, text_in, width};
 use crate::text_input;
 use crate::tokens::{self, Type};
@@ -49,6 +50,11 @@ pub(crate) fn open_below(ui: &Ui, id: Id, field: Rect) {
     open(ui.ctx(), id, field.left_bottom() + vec2(0.0, tokens::SPACE_1), field.width());
 }
 
+/// One he searches in, with words in its field already.
+pub fn open_with(ctx: &Context, id: Id, at: Pos2, width: f32, typed: String) {
+    ctx.data_mut(|d| d.insert_temp(slot(), Open { id, at, width, new: true, from_right: false, typed, lit: 0 }));
+}
+
 pub fn close(ctx: &Context) {
     ctx.data_mut(|d| d.remove::<Open>(slot()));
 }
@@ -57,7 +63,7 @@ pub fn is_open(ctx: &Context, id: Id) -> bool {
     ctx.data(|d| d.get_temp::<Open>(slot())).is_some_and(|o| o.id == id)
 }
 
-pub(crate) fn any_open(ctx: &Context) -> bool {
+pub fn any_open(ctx: &Context) -> bool {
     ctx.data(|d| d.get_temp::<Open>(slot())).is_some()
 }
 
@@ -117,7 +123,12 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
     });
     // A colour that is picked for one of its rows: outside it and Esc are for the picker.
     let asked = (outside && !state.new) || keys::escaped(ctx);
-    let gone = chosen || (asked && !picker::is_open(ctx));
+    // With Shift he chooses several from a list he searches in.
+    let done = chosen && !(search && keys::fine(ctx));
+    if chosen && !done {
+        state.typed.clear();
+    }
+    let gone = done || (asked && !picker::is_open(ctx));
     // A row may have opened another menu.
     if !is_open(ctx, id) {
         return;
@@ -455,6 +466,48 @@ impl<'a> Menu<'a> {
 
     pub fn copy_text(&self, text: String) {
         self.ui.ctx().copy_text(text);
+    }
+
+    /// Small things he can take away again, and a button after them. Gives the one he took away, or `Err` for the button.
+    pub fn chips(&mut self, words: &[String], button: Option<(&str, &str, bool)>) -> Option<Result<usize, ()>> {
+        let mut out = None;
+        let (high, gap) = (tokens::CONTROL_TINY, tokens::SPACE_1);
+        let after = if button.is_some() { tokens::CONTROL_SMALL + gap } else { 0.0 };
+        let room = self.width.max(tokens::MENU_MIN_WIDTH) - after;
+        let painter = self.ui.painter().clone();
+        let (mut at, mut places) = (Vec2::ZERO, Vec::new());
+        for word in words {
+            let wide = (width(&painter, word, Type::Small) + high + tokens::SPACE_2).min(room);
+            if at.x > 0.0 && at.x + wide > room {
+                at = vec2(0.0, at.y + high + gap);
+            }
+            places.push(Rect::from_min_size(at.to_pos2(), vec2(wide, high)));
+            at.x += wide + gap;
+        }
+        let whole = vec2(room + after, (at.y + high).max(tokens::CONTROL_SMALL) + gap);
+        let (rect, _) = self.ui.allocate_exact_size(whole, Sense::hover());
+        for (i, (word, place)) in words.iter().zip(places).enumerate() {
+            let place = place.translate(rect.min.to_vec2());
+            painter.rect_filled(place, tokens::RADIUS, tokens::menu_hover());
+            let inside = place.with_min_x(place.left() + tokens::SPACE_2).with_max_x(place.right() - high);
+            text_in(&painter, inside, Align2::LEFT_CENTER, word, Type::Small, tokens::TEXT);
+            let cross = place.with_min_x(place.right() - high);
+            let look = Button::new("close").icon_size(tokens::ICON_CLOSE);
+            if look.show(self.ui, self.id.with(("chip", i)), cross).clicked() {
+                out = Some(Ok(i));
+            }
+        }
+        if let Some((icon, words, grey)) = button {
+            let size = Vec2::splat(tokens::CONTROL_SMALL);
+            let place = Rect::from_min_size(pos2(rect.right() - size.x, rect.top()), size);
+            let color = if grey { tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED) } else { tokens::TEXT_MUTED };
+            let response = Button::new(icon).color(color).show(self.ui, self.id.with("after_chips"), place);
+            if tip(response, words, None).clicked() && !grey {
+                out = Some(Err(()));
+                self.chosen = true;
+            }
+        }
+        out
     }
 
     pub fn line(&mut self) {

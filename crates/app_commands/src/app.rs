@@ -12,6 +12,8 @@ use crate::places::Boxes;
 use crate::preferences::{Preferences, SettingsPage};
 use crate::routes::Routes;
 use crate::shelf::Shelf;
+use crate::timeline::{CopiedClips, Timeline};
+use crate::value_search::SavedSearch;
 use crate::{Operation, ViewSettings};
 use app_path::PointAt;
 use app_project::{
@@ -54,6 +56,7 @@ pub struct Session {
     pub growing: Option<ItemId>,
     /// A new shape looks like this one.
     pub last_shape: Option<ItemId>,
+    pub timeline: Timeline,
     pub media: MediaSession,
     /// What the Nodes panel shows.
     pub nodes: NodesView,
@@ -112,6 +115,8 @@ pub enum ViewRequest {
     FrameAll(Panel),
     /// The viewer looks at this.
     Zoom(Zoom),
+    /// What is picked in the timeline, or everything when nothing is.
+    FrameSelected(Panel),
     OpenSearch,
     /// Type in the active text layer, with all of it selected.
     EditText,
@@ -146,6 +151,16 @@ pub enum ViewRequest {
     OpenKeyMenu,
     /// How the light of the comp is shown on a screen.
     PickColorView,
+    /// What is picked in the timeline follows the pointer until a click.
+    MoveWithPointer,
+    /// The same with copies of the picked clips.
+    CopyWithPointer,
+    /// Picked keyframes are spread out from the playhead or drawn towards it.
+    ScaleKeys,
+    SearchValues,
+    GoToMarker,
+    MarkerColors,
+    TrackColors,
 }
 
 /// Where the viewer looks.
@@ -182,6 +197,10 @@ pub struct App {
     pub panel: Option<Panel>,
     /// A new number each time a key goes down, `None` when none is held. Steps made while it is held become one.
     pub held_key: Option<u64>,
+    /// What Copy took. The clipboard of the timeline.
+    pub copied_clips: Option<CopiedClips>,
+    /// His own quick searches for values. They belong to no project.
+    pub searches: Vec<SavedSearch>,
     /// Runs the code he writes on values (`app_expr`).
     pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
     /// The one set of fonts, for the picture, the panels and the commands.
@@ -355,6 +374,9 @@ impl App {
         self.session.parts.clear();
         self.session.view.picked_guide = None;
         self.session.points.clear();
+        self.session.keys.clear();
+        self.session.timeline.markers.clear();
+        self.session.timeline.tracks.clear();
     }
 
     /// The effect of the active layer that Properties shows, `None` for its Transform.

@@ -1,7 +1,8 @@
 //! When a command can run. Say what it really needs, not which panel it belongs to, and test the same thing the
 //! command works on.
 
-use crate::{App, ViewTool};
+use crate::keys::Panel;
+use crate::{App, TimelineTool, ViewTool};
 use app_project::Address;
 
 /// Why something is grey. The words are in `app_labels` under `reason.`.
@@ -45,6 +46,10 @@ impl Need {
             }
             Self::Undo => when(app.store.next_undo().is_some(), "nothing_to_undo"),
             Self::Redo => when(app.store.next_redo().is_some(), "nothing_to_redo"),
+            // Selection is in both panels, each with its own tool.
+            Self::OtherTool(ViewTool::Select) if app.panel == Some(Panel::Timeline) => {
+                when(app.session.timeline.tool != TimelineTool::Select, "already_there")
+            }
             Self::OtherTool(tool) => when(app.session.view_tool != tool, "already_there"),
             Self::Check(check) => check(app),
         }

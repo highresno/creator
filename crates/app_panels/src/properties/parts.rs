@@ -184,20 +184,23 @@ fn mix(desk: &Desk, item: &Item) -> Option<f64> {
 }
 
 fn part_menu(ui: &Ui, desk: &mut Desk, id: Id, family: Family) {
-    menu::show(ui.ctx(), id, |m| {
-        m.command(desk, "part.reset");
+    menu::show(ui.ctx(), id, |m| part_rows(desk, m, family));
+}
+
+/// What can be done with the picked parts, wherever they are shown.
+pub fn part_rows(desk: &mut Desk, m: &mut menu::Menu<'_>, family: Family) {
+    m.command(desk, "part.reset");
+    m.line();
+    m.command(desk, "effect_name.rename");
+    m.command(desk, "part.duplicate");
+    m.command(desk, "part.move_up");
+    m.command(desk, "part.move_down");
+    if family == Family::Shape {
         m.line();
-        m.command(desk, "effect_name.rename");
-        m.command(desk, "part.duplicate");
-        m.command(desk, "part.move_up");
-        m.command(desk, "part.move_down");
-        if family == Family::Shape {
-            m.line();
-            for id in ["trim", "repeat", "offset", "to_path", "close", "reverse"] {
-                m.command(desk, &format!("shape.{id}"));
-            }
+        for id in ["trim", "repeat", "offset", "to_path", "close", "reverse"] {
+            m.command(desk, &format!("shape.{id}"));
         }
-        m.line();
-        m.command_row(desk, "part.delete", &Row { danger: true, ..Row::default() });
-    });
+    }
+    m.line();
+    m.command_row(desk, "part.delete", &Row { danger: true, ..Row::default() });
 }

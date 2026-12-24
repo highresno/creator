@@ -11,11 +11,13 @@ mod fields;
 mod files;
 mod fonts;
 mod media;
+mod media_drop;
 mod nodes;
 mod parts;
 mod pictures;
 mod properties;
 mod settings;
+mod timeline;
 mod updates;
 mod viewer;
 

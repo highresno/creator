@@ -3,7 +3,7 @@
 #![cfg(test)]
 
 use app_commands::places::{Change, around};
-use app_commands::{App, Registry};
+use app_commands::{App, Registry, Switch};
 use app_project::content::StyledText;
 use app_project::{Address, LayerId, Value};
 use app_time::Frame;
@@ -103,7 +103,7 @@ fn a_text_is_held_around_its_letters_and_locked_layers_are_not_held() {
     assert!(x1 - x0 > 10.0 && y1 - y0 > 10.0);
     assert_eq!(around(app.layer_corners(text).unwrap()).map(|b| b[2] > b[0]), Some(true));
     let track = app.comp().unwrap().tracks[0].id;
-    app.lock_track(track).unwrap();
+    app.toggle_tracks(&[track], Switch::Locked).unwrap();
     assert!(app.held_layers().is_none());
 }
 

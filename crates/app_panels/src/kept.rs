@@ -3,9 +3,11 @@
 use crate::docking::Layouts;
 use crate::properties::PartList;
 use crate::shell::Shell;
+use app_commands::value_search::SavedSearch;
 use app_commands::{ExportChoice, Habits, MediaView, Preferences, Shelf, ViewSettings};
 use app_project::CompId;
-use app_ui_kit::Desk;
+use app_ui_kit::{Desk, tokens};
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Kept {
@@ -28,6 +30,42 @@ pub struct Kept {
     pub part_list: PartList,
     /// Rulers, guides and what else the viewer shows.
     pub view: ViewSettings,
+    pub timeline: KeptTimeline,
+}
+
+/// How he has the timeline, in every project.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KeptTimeline {
+    pub searches: Vec<SavedSearch>,
+    pub names_width: f32,
+    pub groups_width: f32,
+    pub show_groups: bool,
+    /// Solo leaves the viewer alone.
+    pub solo_only_timeline: bool,
+}
+
+impl Default for KeptTimeline {
+    fn default() -> Self {
+        Self {
+            searches: Vec::new(),
+            names_width: tokens::NAMES_WIDTH,
+            groups_width: tokens::GROUPS_WIDTH,
+            show_groups: false,
+            solo_only_timeline: false,
+        }
+    }
+}
+
+impl KeptTimeline {
+    fn sound(self) -> Self {
+        let wide = |width: f32, least: f32, new: f32| if width.is_finite() { width.max(least) } else { new };
+        Self {
+            names_width: wide(self.names_width, tokens::NAMES_LEAST, tokens::NAMES_WIDTH),
+            groups_width: wide(self.groups_width, tokens::GROUPS_LEAST, tokens::GROUPS_WIDTH),
+            ..self
+        }
+    }
 }
 
 impl Kept {
@@ -45,6 +83,7 @@ impl Kept {
             settings_at,
             export_at,
             shelf: self.shelf.sound(),
+            timeline: self.timeline.sound(),
             ..self
         }
     }
@@ -65,6 +104,13 @@ impl Shell {
             export_at: self.export.dialog.at.map(Into::into),
             part_list: self.properties.list,
             view: ViewSettings { clean: false, picked_guide: None, ..desk.app.session.view.clone() },
+            timeline: KeptTimeline {
+                searches: desk.app.searches.clone(),
+                names_width: self.timeline.names_width,
+                groups_width: self.timeline.groups.width,
+                show_groups: desk.app.session.timeline.show_groups,
+                solo_only_timeline: desk.app.session.timeline.solo.only_timeline,
+            },
         }
     }
 
@@ -79,6 +125,11 @@ impl Shell {
         desk.app.export.choice = kept.export;
         desk.app.session.view = kept.view;
         desk.app.session.media.view = kept.media;
+        desk.app.searches = kept.timeline.searches;
+        self.timeline.names_width = kept.timeline.names_width;
+        self.timeline.groups.width = kept.timeline.groups_width;
+        desk.app.session.timeline.show_groups = kept.timeline.show_groups;
+        desk.app.session.timeline.solo.only_timeline = kept.timeline.solo_only_timeline;
         desk.app.set_open_comps(kept.open_comps);
         let project = desk.app.store.project();
         let there = kept.comp.filter(|c| project.comp(*c).is_some());

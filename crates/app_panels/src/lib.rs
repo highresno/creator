@@ -8,6 +8,7 @@ mod kept;
 mod label_menu;
 mod layer_menus;
 mod media;
+mod media_drop;
 mod nodes;
 mod notices;
 mod properties;

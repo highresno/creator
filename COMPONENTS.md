@@ -109,9 +109,13 @@ Look here before you build. A new shared part gets a row in the same commit.
 | The tools of the viewer and the one in use | `ViewTool`, `Session::view_tool` | `crates/app_commands/src/view_tools.rs` |
 | What the viewer draws over the picture | `ViewSettings`, `Session::view` | `crates/app_commands/src/view.rs` |
 | Which panel the pointer is in, for a command | `App::panel` | `crates/app_commands/src/app.rs` |
-| Moving clips in time | `App::drag_layers` | `crates/app_commands/src/layer_cmds.rs` |
 | Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |
 | What stays in a list he searches, the best first | `app_labels::find::fitting`, one name: `fits` | same |
+| Moving, copying and pasting clips where there is room | `App::move_clips`, `App::copy_clips`, `room::fits` | `crates/app_commands/src/room.rs` |
+| Trim, ripple, roll, slip and slide: what becomes of every clip, before it is done | `cuts::plan`, `cuts::traces` | `crates/app_commands/src/cuts.rs` |
+| Where files and comps would land, and putting them there | `App::media_landings`, `media_on_top`, `land_media` | `crates/app_commands/src/drop_media.rs` |
+| Which rows of values are open under a layer | `App::rows_of`, `App::open_value` | `crates/app_commands/src/value_rows.rs` |
+| Does this row stay in a list he searches | `app_labels::find::fits` | same |
 
 ## On screen (`crates/app_ui_kit/src/`)
 
@@ -122,12 +126,14 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Colours, sizes, corners, fonts | `tokens::*`, `Type` | `tokens.rs` |
 | Icons (Hugeicons, by name or by command) | `icon`, `icon_in`, `of_command`, `of_layer`, `of_part` | `icons.rs` |
 | Text, hairlines, frames, the checker, a key diamond | `text`, `text_in`, `bottom_line`, `frame`, `checker`, `diamond` | `paint.rs` |
+| A dashed line, where something will land, and the frame around a panel that shows only some layers | `paint::dashes`, `paint::ghost`, `paint::solo_frame` | `paint.rs` |
 | Buttons, on/off switches, dropdowns, tooltips | `Button`, `command_button`, `switch`, `dropdown`, `tip_of_command` | `buttons.rs` |
 | A panel: its frame, head and body, dividers | `panel`, `inside`, `divider` | `panel.rs` |
 | A row with a value, in any panel | `rows::block`, `rows::name_of` | `rows.rs` |
 | Only some of the values of a thing | `rows::some` | `rows.rs` |
 | The field of a value, chosen from its `ParamSpec` | `fields::control` | `fields.rs` |
 | A number that is not a value in the project (size of a comp, start and end) | `NumberBox` | `number_box.rs` |
+| The same for a time or in a row that is quiet until he points at it | `NumberBox` with `read` and `quiet` | `number_box.rs` |
 | Picking a colour, anywhere; its answer comes back frame by frame | `picker::open`, `picker::answer` | `picker.rs` |
 | A colour to look at or choose | `swatch` | `swatch.rs` |
 | Taking a colour from a picture in a panel | `picker::sample` | `picker/loupe.rs` |
@@ -155,6 +161,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Menus | `menu::open`, `menu::show` | `menu.rs` |
 | Menus: icons, colours, red rows, menus inside menus, the label colours | `menu::open`, `menu::show`, `Row`, `Menu::submenu`, `Menu::labels` | `menu.rs` |
 | A list to choose from that he can search | `menu::searched` | `menu.rs` |
+| The same with what is chosen as chips over it, or with words in its field already | `Menu::chips`, `menu::open_with` | `menu.rs` |
 | A name he can change by a double-click | `rename::name`, `rename::over`; from a command `rename::start` | `rename.rs` |
 | Drag to sort: lists, rows sideways, grids | `reorder::run`, `reorder::grab` | `reorder.rs` |
 | Pulling a line from one thing to another | `whip` | `whip.rs` |
@@ -162,6 +169,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The pointer: always the same arrow, a sign over handles | `cursors::scale`, `cursors::turn`; egui's own names become our drawings | `cursors.rs` |
 | The box beside the pointer that shows the tool | `pointer::tool_box` | `pointer.rs` |
 | Something that follows the hand from the press, and keeping clicks away from the rest meanwhile | `pointer::pressed`, `pointer::shield` | `pointer.rs` |
+| Following the pointer without a button, with numbers typed on the way (G, S) | `modal::Modal` | `modal.rs` |
 | A place typed in pixels or as `50%` | `numbers::typed_place` | `numbers.rs` |
 | Search windows | `SearchBox` with a list of `Hit`. The commands: `search.rs` in app_panels, with `Habits` for recent and pinned | `search_box.rs` |
 | A setting with steps | `slider::steps`; Backspace over it = normal. The greys of the window are functions (`tokens::surface()`), as he sets how light they are | `slider.rs`, `tokens/surfaces.rs` |
@@ -178,6 +186,11 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The work he has open, saved and put away | `WorkFile` | `crates/video_app/src/work_file.rs` |
 | The small picture of a layer | `thumb` | `crates/app_panels/src/thumb.rs` |
 | The menu on a layer | `layer_menus::rows` | `crates/app_panels/src/layer_menus.rs` |
+| Label colours: a menu of their own, or among other rows | `label_menu::show`, `rows` with `follow` | `crates/app_panels/src/label_menu.rs` |
+| Files and comps carried over the clips or the picture | `media_drop` | `crates/app_panels/src/media_drop.rs` |
+| The button that shows the tool and opens the round menu | `viewer::tool_button` | `crates/app_panels/src/viewer.rs` |
+| The menu of an effect or another part, in Properties and in the timeline | `parts::part_rows` | `crates/app_panels/src/properties/parts.rs` |
+| Where clips and rows of the timeline are, for drawing and for the pointer | `Sight`, `rows::list` | `crates/app_panels/src/timeline/` |
 | Where the comp is on the screen, and back | `Stage` | `crates/app_panels/src/viewer/stage.rs` |
 | Lines over the picture, seen on anything | `Line`, `dashes` | `crates/app_panels/src/viewer/lines.rs` |
 | The handles | `Gizmo`, `gizmo::under` | `crates/app_panels/src/viewer/gizmo.rs` |

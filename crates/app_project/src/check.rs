@@ -280,6 +280,25 @@ fn comps_in(project: &Project, comp: CompId) -> Vec<CompId> {
     project.comps.get(&comp).map_or(Vec::new(), |c| c.layers.values().filter_map(|l| inside(l)).collect())
 }
 
+impl Project {
+    /// Can a layer of this kind be in the comp? Not when what it shows is gone, nor a comp that has this one in it.
+    pub fn can_show(&self, comp: CompId, kind: &LayerKind) -> bool {
+        let LayerKind::Comp { comp: shown } = kind else {
+            return kind.media().is_none_or(|m| self.media_item(m).is_some());
+        };
+        let (mut seen, mut next) = (BTreeSet::new(), vec![*shown]);
+        while let Some(id) = next.pop() {
+            if id == comp || self.comp(id).is_none() {
+                return false;
+            }
+            if seen.insert(id) {
+                next.extend(comps_in(self, id));
+            }
+        }
+        true
+    }
+}
+
 fn graphs_in(project: &Project, graph: GraphId) -> Vec<GraphId> {
     let mut out = Vec::new();
     if let Some(graph) = project.graphs.get(&graph) {

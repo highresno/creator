@@ -132,7 +132,7 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
             let row = next(ui);
             caps(ui, row.with_min_x(row.left() + tokens::SPACE_2), key);
             for (n, panel) in Panel::ALL.into_iter().enumerate() {
-                if let Some(command) = app_commands::keys::command_for(key, panel) {
+                if let Some(command) = app_commands::keys::listed_for(key, panel) {
                     let name = desk.name_of(command);
                     text_in(ui.painter(), cell(row, n), Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT);
                 }

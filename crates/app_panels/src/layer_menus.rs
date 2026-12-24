@@ -1,7 +1,8 @@
 //! Menus about layers that are asked for from several places: the one on a layer, the parent and the label colour.
 
 use crate::label_menu;
-use app_project::Thing;
+use app_commands::App;
+use app_project::{EditError, Thing};
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
 use app_ui_kit::{Context, Desk, Id, Pos2, tokens};
 
@@ -53,6 +54,40 @@ pub fn show(ctx: &Context, desk: &mut Desk) {
     let project = desk.app.store.project();
     let now = desk.app.session.active.and_then(|l| project.layer(l)?.color.clone());
     label_menu::show(ctx, desk, labels(), now.as_deref(), |app, color| app.set_label(color));
+    for of in [Colored::Markers, Colored::Tracks] {
+        label_menu::follow(ctx, desk, of.id(), |app, color| of.set(app, color));
+    }
+}
+
+/// What the colours in a menu of the timeline are about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Colored {
+    Markers,
+    Tracks,
+}
+
+impl Colored {
+    fn id(self) -> Id {
+        Id::unique(match self {
+            Self::Markers => "marker_labels",
+            Self::Tracks => "track_labels",
+        })
+    }
+
+    fn set(self, app: &mut App, color: Option<&str>) -> Result<(), EditError> {
+        match self {
+            Self::Markers => {
+                let picked: Vec<_> = app.picked_markers().iter().map(|m| m.id).collect();
+                app.color_markers(&picked, color)
+            }
+            Self::Tracks => app.color_tracks(&app.picked_tracks(), color),
+        }
+    }
+}
+
+/// The rows of colours among others in a menu, for the picked markers or tracks.
+pub fn colors(ctx: &Context, m: &mut Menu<'_>, desk: &mut Desk, of: Colored, now: Option<&str>) {
+    label_menu::rows(ctx, m, desk, of.id(), now, |app, color| of.set(app, color));
 }
 
 /// Groups of commands with a line between them. One that is not built yet is left out by `rows`.

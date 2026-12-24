@@ -3,9 +3,11 @@
 use crate::layer_menus::by_the_pointer;
 use app_commands::App;
 use app_project::EditError;
-use app_ui_kit::menu::{self, Label};
+use app_ui_kit::menu::{self, Label, Menu};
 use app_ui_kit::picker::{self, Answer, Asked};
 use app_ui_kit::{Context, Desk, Id, Rect, Vec2, tokens};
+
+type Done = Result<(), EditError>;
 
 /// By the pointer. `id` = whose colour.
 pub fn open(ctx: &Context, id: Id) {
@@ -13,22 +15,31 @@ pub fn open(ctx: &Context, id: Id) {
 }
 
 /// Each picture. `now` = the colour it has, `set` = gives it another.
-pub fn show(
+pub fn show(ctx: &Context, desk: &mut Desk, id: Id, now: Option<&str>, set: impl Fn(&mut App, Option<&str>) -> Done) {
+    menu::show(ctx, id, |m| rows(ctx, m, desk, id, now, &set));
+    follow(ctx, desk, id, set);
+}
+
+/// The colours among other rows of a menu. The one who shows it also calls [`follow`] in each picture.
+pub fn rows(
     ctx: &Context,
+    m: &mut Menu<'_>,
     desk: &mut Desk,
     id: Id,
     now: Option<&str>,
-    set: impl Fn(&mut App, Option<&str>) -> Result<(), EditError>,
+    set: impl Fn(&mut App, Option<&str>) -> Done,
 ) {
-    menu::show(ctx, id, |m| {
-        let done = match m.labels(now) {
-            None => return,
-            Some(Label::None) => set(&mut desk.app, None),
-            Some(Label::Of(code)) => set(&mut desk.app, Some(code)),
-            Some(Label::Own) => return own(ctx, id, now),
-        };
-        desk.check(done);
-    });
+    let done = match m.labels(now) {
+        None => return,
+        Some(Label::None) => set(&mut desk.app, None),
+        Some(Label::Of(code)) => set(&mut desk.app, Some(code)),
+        Some(Label::Own) => return own(ctx, id, now),
+    };
+    desk.check(done);
+}
+
+/// A colour of his own, when the picker gives one.
+pub fn follow(ctx: &Context, desk: &mut Desk, id: Id, set: impl Fn(&mut App, Option<&str>) -> Done) {
     let picked = id.with("own");
     while let Some(answer) = picker::answer(ctx, picked) {
         match answer {

@@ -74,6 +74,7 @@ fn read(text: &str) -> (Kept, bool) {
         export_at: part(&mut parts, &mut whole, "export_at"),
         part_list: part(&mut parts, &mut whole, "part_list"),
         view: part(&mut parts, &mut whole, "view"),
+        timeline: part(&mut parts, &mut whole, "timeline"),
     };
     (kept.sound(), whole)
 }
@@ -92,6 +93,7 @@ fn write(kept: &Kept) -> String {
         ("export_at", value(&kept.export_at)),
         ("part_list", value(&kept.part_list)),
         ("view", value(&kept.view)),
+        ("timeline", value(&kept.timeline)),
     ];
     let parts: Map<String, Value> = parts.into_iter().map(|(name, v)| (name.to_owned(), v)).collect();
     serde_json::to_string_pretty(&parts).unwrap_or_default()
@@ -113,12 +115,17 @@ fn part<T: DeserializeOwned + Default>(parts: &mut Map<String, Value>, whole: &m
 #[cfg(test)]
 mod tests {
     use super::*;
+    use app_commands::value_search::{SavedSearch, Wanted};
+    use app_project::ParamKey;
 
     #[test]
     fn what_he_did_is_there_the_next_time() {
         let mut kept = Kept::default();
         kept.layouts.save_as_new();
         (kept.view.rulers, kept.view.guide_opacity) = (true, 0.5);
+        let wanted = Wanted { group: "section.transform".into(), value: Some(ParamKey::new("scale")) };
+        kept.timeline.searches.push(SavedSearch { name: None, wanted: vec![wanted], typed: "blur".to_owned() });
+        kept.timeline.names_width = 200.0;
         kept.view.guides.extend(app_commands::Guide::ALL);
         assert_eq!(read(&write(&kept)), (kept, true));
     }

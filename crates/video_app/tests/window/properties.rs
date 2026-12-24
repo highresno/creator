@@ -182,7 +182,9 @@ fn a_colour_is_taken_from_the_picture() {
     bench.window().desk.run("layer.new_solid");
     let top = Address::layer(active(&mut bench), "scale");
     bench.window().desk.app.set_value(&top, |_| Value::Pair([50.0, 50.0])).unwrap();
-    bench.settle();
+    // Not before the picture shows what is there now.
+    let is_there = |bench: &mut Bench| bench.picture("loupe").at(230, 130)[0] < 100;
+    assert!((0..40).any(|_| is_there(&mut bench)));
     bench.press(COLOR[0], COLOR[1]);
     bench.press(230.0, 130.0);
     // The pixels come from the card when it has time.

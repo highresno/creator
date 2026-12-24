@@ -213,3 +213,30 @@ pub fn rounded(painter: &Painter, rect: Rect, corners: egui::CornerRadius, aroun
     let wide = f32::from(corners.nw) / 2.0;
     painter.rect_stroke(rect, corners, Stroke::new(wide, around), StrokeKind::Outside);
 }
+
+/// Dashes as long as the gaps between them, straight down or straight across.
+pub fn dashes(painter: &Painter, from: Pos2, to: Pos2, stroke: Stroke) {
+    let seen = painter.clip_rect().expand(stroke.width);
+    let line = Rect::from_two_pos(from, to);
+    if !seen.intersects(line) {
+        return;
+    }
+    // Only what is seen: a clip can be a million pixels long.
+    let step = 2.0 * tokens::DASH[0];
+    let skipped = |start: f32, edge: f32| ((edge - start) / step).floor().max(0.0) * step;
+    let from = line.min + egui::vec2(skipped(line.left(), seen.left()), skipped(line.top(), seen.top()));
+    let to = line.max.min(seen.max).max(from);
+    painter.extend(egui::Shape::dashed_line(&[from, to], stroke, tokens::DASH[0], tokens::DASH[0]));
+}
+
+/// Around a panel where only some layers are shown.
+pub fn solo_frame(painter: &Painter, rect: Rect) {
+    let rect = rect.shrink(tokens::HAIRLINE / 2.0);
+    let sides = [
+        (rect.left_top(), rect.right_top()),
+        (rect.left_bottom(), rect.right_bottom()),
+        (rect.left_top(), rect.left_bottom()),
+        (rect.right_top(), rect.right_bottom()),
+    ];
+    sides.iter().for_each(|(from, to)| dashes(painter, *from, *to, hairline(tokens::ACCENT)));
+}

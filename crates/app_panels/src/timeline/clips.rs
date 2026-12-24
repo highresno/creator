@@ -1,0 +1,189 @@
+//! The clips and what is on them.
+
+use super::markers;
+use super::ruler::ticks;
+use super::sight::{Clip, Sight, drawings};
+use super::waves::Waves;
+use crate::thumb::thumb;
+use app_commands::cuts::End;
+use app_project::{Key, KeyId, Layer, LayerKind, Thing};
+use app_time::Frame;
+use app_ui_kit::icons::icon;
+use app_ui_kit::paint::{across, diamond, hairline, standing_line};
+use app_ui_kit::tokens::{self, Type};
+use app_ui_kit::{Color32, Desk, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, pos2, rename, vec2};
+use std::collections::BTreeSet;
+
+/// What the pointer does to how clips look.
+#[derive(Debug, Default)]
+pub struct Lit {
+    pub over: Option<app_project::LayerId>,
+    /// The end a press would take.
+    pub end: Option<(app_project::LayerId, End)>,
+    /// The keyframe under the pointer.
+    pub key: Option<KeyId>,
+    /// These show the time of their own source and not their name.
+    pub ruled: BTreeSet<app_project::LayerId>,
+}
+
+pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit, waves: &mut Waves) {
+    let (rect, layer) = (clip.rect, &clip.layer);
+    if !rect.intersects(ui.clip_rect()) {
+        return;
+    }
+    let shade = |c: Color32| if clip.muted { tokens::faded(c, tokens::DISABLED) } else { c };
+    let seen = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let over = lit.over == Some(layer.id);
+    ground(ui.painter(), clip, over, shade);
+    if matches!(layer.kind, LayerKind::Audio { .. }) {
+        waves.draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), true);
+    }
+    sum_keys(&seen, desk, sight, clip);
+    if lit.ruled.contains(&layer.id) {
+        source_ruler(&seen, sight, layer, rect);
+    } else {
+        contents(ui, desk, sight, clip, shade);
+    }
+    let on_clip = drawings(layer).iter().filter(|k| layer.span.contains(k.frame));
+    for key in on_clip {
+        drawing(&seen, desk, key, sight.at(key.frame), rect, lit.key == Some(key.id));
+    }
+    for marker in layer.shown_markers() {
+        app_ui_kit::panel::inside(ui, rect, "markers", |ui| {
+            markers::draw(ui, desk, marker, sight.marker(marker, rect), true);
+        });
+    }
+    if let Some((_, end)) = lit.end.filter(|(l, _)| *l == layer.id) {
+        trim_light(&seen, rect, end);
+    }
+}
+
+fn ground(painter: &Painter, clip: &Clip, over: bool, shade: impl Fn(Color32) -> Color32) {
+    let raised = tokens::surface_raised();
+    let label = clip.layer.color.as_deref().and_then(tokens::label);
+    let fill = match (label, clip.picked, over) {
+        (Some(label), true, _) => tokens::mix(label, tokens::LABEL_PICKED, raised),
+        (Some(label), false, _) => tokens::mix(label, tokens::LABEL_FILL, raised),
+        (None, true, _) => tokens::mix(tokens::ACCENT, tokens::CLIP_SELECTED_FILL, raised),
+        (None, false, true) => tokens::surface_overlay(),
+        (None, false, false) => raised,
+    };
+    let edge = match (clip.picked, clip.active, label) {
+        (true, true, _) => Stroke::new(2.0, tokens::TEXT),
+        (true, false, _) => Stroke::new(2.0, tokens::ACCENT),
+        (_, _, Some(label)) => hairline(tokens::mix(label, tokens::LABEL_EDGE, raised)),
+        _ => hairline(tokens::BORDER_CONTROL),
+    };
+    painter.rect_filled(clip.rect, tokens::SQUARE, shade(fill));
+    let edge = Stroke::new(edge.width, shade(edge.color));
+    painter.rect_stroke(clip.rect, tokens::SQUARE, edge, StrokeKind::Inside);
+}
+
+/// What kind it is, whether it follows another layer, a small picture, and the name.
+fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: impl Fn(Color32) -> Color32) {
+    let (rect, layer) = (clip.rect, &clip.layer);
+    let middle = rect.center().y;
+    let kind = format!("command.media.{}", layer.kind.code());
+    let mut left = rect.left() + tokens::SPACE_1 + tokens::HAIRLINE;
+    app_ui_kit::panel::inside(ui, rect, "contents", |ui| {
+        for sign in [Some(kind.as_str()), layer.parent.map(|_| "command.layer.parent")].into_iter().flatten() {
+            let at = pos2(left + tokens::ICON_SMALL / 2.0, middle);
+            icon(ui.painter(), sign, at, tokens::ICON_SMALL, shade(tokens::TEXT_MUTED));
+            left += tokens::ICON_SMALL + tokens::SPACE_2;
+        }
+        // Letters could not be read this small.
+        if layer.kind != LayerKind::Text {
+            let side = tokens::CONTROL * sight.view.row / tokens::TRACK;
+            let small = Rect::from_min_size(pos2(left, middle - side / 2.0), vec2(side, side));
+            thumb(ui.painter(), desk, layer, small, false);
+            left = small.right() + tokens::SPACE_2;
+        }
+        let words = rect.with_min_x(left).with_max_x(rect.right() - tokens::SPACE_1);
+        rename::name(ui, desk, Thing::Layer(layer.id), words, Type::Small, shade(tokens::TEXT));
+    });
+}
+
+/// Where a layer has keys, whatever they are for. Only to look at: open its rows to move them.
+fn sum_keys(painter: &Painter, desk: &Desk, sight: &Sight, clip: &Clip) {
+    let layer = &clip.layer;
+    let own = drawings(layer);
+    let props = layer.param_sets().flat_map(|set| set.iter()).flat_map(|(_, prop)| &prop.keys);
+    let frames: BTreeSet<Frame> = props.filter(|k| !own.iter().any(|o| o.id == k.id)).map(|k| k.frame).collect();
+    for frame in frames.into_iter().filter(|f| *f >= layer.span.start && *f <= layer.span.end) {
+        let at = pos2(sight.at(frame), clip.rect.center().y);
+        let fill = tokens::faded(tokens::TEXT, tokens::KEY_SUM_FILL);
+        diamond(painter, at, tokens::KEY_SIZE_SUM, fill, Stroke::NONE);
+        if frame == desk.app.session.frame {
+            now_line(painter, at, tokens::KEY_SIZE_SUM);
+        }
+    }
+}
+
+fn now_line(painter: &Painter, at: Pos2, size: f32) {
+    diamond(painter, at, size + 3.0 * tokens::HAIRLINE, Color32::TRANSPARENT, hairline(tokens::TEXT));
+}
+
+/// A key he can take hold of. `inside` = within its clip, where it does something.
+pub fn draw_key(painter: &Painter, desk: &Desk, key: &Key, at: Pos2, over: bool, inside: bool) {
+    let size = tokens::KEY_SIZE_ROW;
+    let picked = desk.app.session.keys.contains(&key.id);
+    let (color, quiet) =
+        if inside { (tokens::KEY, tokens::KEY_QUIET) } else { (tokens::KEY_OUT, tokens::KEY_OUT_QUIET) };
+    let fill = match (picked, over) {
+        (true, _) => color,
+        (_, true) => tokens::TEXT,
+        _ => tokens::mix(color, quiet, tokens::surface_raised()),
+    };
+    diamond(painter, at, size, fill, hairline(tokens::surface()));
+    if key.frame == desk.app.session.frame {
+        now_line(painter, at, size);
+    }
+}
+
+/// A drawing of a paint layer: a mark on the clip that reaches down to its edge.
+fn drawing(painter: &Painter, desk: &Desk, key: &Key, x: f32, rect: Rect, over: bool) {
+    let half = tokens::KEY_SIZE * tokens::DRAWING_WIDTH / 2.0;
+    let top = rect.top() + rect.height() * tokens::DRAWING_TOP;
+    let mark = Rect::from_min_max(pos2(x - half, top), pos2(x + half, rect.bottom() - tokens::HAIRLINE));
+    let fill = match (desk.app.session.keys.contains(&key.id), over) {
+        (true, _) => tokens::KEY,
+        (_, true) => tokens::TEXT,
+        _ => tokens::mix(tokens::TEXT, tokens::DRAWING_QUIET, tokens::surface_raised()),
+    };
+    painter.rect_filled(mark, tokens::RADIUS_SMALL, fill);
+}
+
+/// The end lights up, so he sees that a drag here cuts and does not move.
+fn trim_light(painter: &Painter, rect: Rect, end: End) {
+    let (lit, off) = (tokens::faded(tokens::ACCENT, tokens::CLIP_SELECTED_FILL), Color32::TRANSPARENT);
+    let (bar, glow) = (tokens::TRIM_BAR, tokens::TRIM_GLOW);
+    let bar = match end {
+        End::Start => {
+            painter.add(across(rect.with_max_x(rect.left() + glow), &[lit, off]));
+            rect.with_max_x(rect.left() + bar)
+        }
+        End::Finish => {
+            painter.add(across(rect.with_min_x(rect.right() - glow), &[off, lit]));
+            rect.with_min_x(rect.right() - bar)
+        }
+    };
+    painter.rect_filled(bar, tokens::SQUARE, tokens::ACCENT);
+}
+
+/// The time in its own source. A still counts from its own beginning.
+fn source_ruler(painter: &Painter, sight: &Sight, layer: &Layer, rect: Rect) {
+    let fps = sight.comp.fps;
+    let has_time = matches!(layer.kind, LayerKind::Video { .. } | LayerKind::Audio { .. } | LayerKind::Comp { .. });
+    let first = if has_time { layer.source_start * fps.per_second() } else { 0.0 };
+    let seen = rect.intersect(sight.room);
+    if seen.width() < 1.0 {
+        return;
+    }
+    let from = first + sight.frame(seen.left()) - layer.span.start.0 as f64;
+    ticks(painter, seen, (from, sight.view.scale), fps.timecode_base(), tokens::TEXT, rect.center().y);
+}
+
+/// Where the razor would cut.
+pub fn razor_line(painter: &Painter, x: f32, rect: Rect) {
+    standing_line(painter, x, rect.top(), rect.bottom(), tokens::TEXT);
+}

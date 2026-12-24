@@ -46,6 +46,6 @@ pub use marker::{LayerGroup, Marker};
 pub use name::Name;
 pub use project::{ColorView, Comp, Mask, MediaFacts, MediaItem, MediaKind, Project, Track};
 pub use space::Focus;
-pub use store::{Place, Step, Store};
+pub use store::{Place, Step, Store, StoreId};
 pub use thing::{Address, Home, Thing, ThingKind};
 pub use value::{Value, ValueKind};

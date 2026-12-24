@@ -59,6 +59,12 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `step` | One thing undo takes back | same |
 | `session` | What is open and picked. Never saved, never undone | `crates/app_commands/src/app.rs` |
 | `targets` | The picked layers an action works on | same |
+| `aim` | Which track and time the pointer is over: what cuts without a picked clip and markers go by | `crates/app_commands/src/timeline.rs` |
+| `solo` | Some layers alone in the timeline, and in the viewer too unless he says otherwise | same |
+| `group` | A saved choice of layers to see alone. Nothing moves because of it | `crates/app_commands/src/group_cmds.rs` |
+| `cut`, `becomes` | A trim with one of the tools, and what it makes of a clip | `crates/app_commands/src/cuts.rs` |
+| `landing` | Where a file or comp he holds would be | `crates/app_commands/src/drop_media.rs` |
+| `range` | What is played of a comp. Its end is the first frame that is not there; what he sees as End is the one before | `crates/app_commands/src/time_cmds.rs` |
 | `command` | Anything the app can do | `crates/app_commands/src/command.rs` |
 | `need`, `reason` | When a command can run, and why it is grey | `crates/app_commands/src/needs.rs` |
 | `ledger` | What the prototype can do and how far each thing is here | `docs/ledger.md` |

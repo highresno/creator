@@ -182,10 +182,11 @@ impl App {
         Some(corners(&self.eval().layer_matrix(layer, self.now()?), self.layer_box(layer)?))
     }
 
-    /// In the picture at the playhead: there now, not muted, and something to see.
+    /// In the picture at the playhead: there now, not muted, not hidden by solo, and something to see.
     pub fn is_shown(&self, layer: &Layer) -> bool {
         let there = layer.span.contains(self.session.frame) && self.layer_box(layer.id).is_some();
-        there && self.comp().is_some_and(|c| !c.is_muted(layer))
+        let alone = self.solo_in_viewer().is_none_or(|solo| solo.contains(&layer.id));
+        there && alone && self.comp().is_some_and(|c| !c.is_muted(layer))
     }
 
     /// The topmost layer with ink under a point of the comp. Not one on a locked track. `reach` = how close is close

@@ -1,0 +1,164 @@
+//! Tracks: their switches, colour and order. What is done to one picked track is done to all of them.
+
+use crate::needs::{Reason, when};
+use crate::{ActsOn, App, Command, Need, ViewRequest};
+use app_project::{Edit, EditError, Layer, Thing, Track, TrackId};
+use std::sync::Arc;
+
+pub fn commands() -> Vec<Command> {
+    let picked =
+        |id, need, run: fn(&mut App) -> Result<(), EditError>| Command::new(id, need, ActsOn::Picked("tracks"), run);
+    vec![
+        picked("track.hidden", Need::Check(some_track), |app| app.toggle_tracks(&app.picked_tracks(), Switch::Hidden)),
+        picked("track.locked", Need::Check(some_track), |app| app.toggle_tracks(&app.picked_tracks(), Switch::Locked)),
+        picked("track.colour", Need::Check(some_track), |app| {
+            app.requests.push(ViewRequest::TrackColors);
+            Ok(())
+        }),
+        picked("track.rename", Need::Check(some_track), |app| {
+            // The one with the active clip, else the topmost.
+            let project = app.store.project();
+            let active = app.session.active.and_then(|l| project.layer(l)).map(|l| l.track);
+            let all = app.picked_tracks();
+            let track = active.filter(|t| all.contains(t)).or(all.last().copied());
+            app.requests.extend(track.map(|t| ViewRequest::Rename(Thing::Track(t))));
+            Ok(())
+        }),
+    ]
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Switch {
+    Hidden,
+    Locked,
+}
+
+impl Switch {
+    pub fn read(self, track: &Track) -> bool {
+        match self {
+            Self::Hidden => track.muted,
+            Self::Locked => track.locked,
+        }
+    }
+}
+
+fn some_track(app: &App) -> Result<(), Reason> {
+    Need::Comp.check(app)?;
+    when(!app.picked_tracks().is_empty(), "no_track_selected")
+}
+
+impl App {
+    /// All on = off, else on, so they always end up the same. Clips on a track that is locked are let go of, but the
+    /// track stays picked: the next press works on it again, and brings the clips back.
+    pub fn toggle_tracks(&mut self, tracks: &[TrackId], switch: Switch) -> Result<(), EditError> {
+        let Some(comp) = self.comp().cloned() else { return Ok(()) };
+        let on = !tracks.iter().filter_map(|t| comp.track(*t)).all(|t| switch.read(t));
+        let step = if switch == Switch::Hidden { "step.hide_track" } else { "step.lock_track" };
+        let held: Vec<_> = self.picked_tracks().into_iter().filter(|t| tracks.contains(t)).collect();
+        self.edit_each(step, tracks, |e, id| {
+            let track = e.track(id)?;
+            match switch {
+                Switch::Hidden => track.muted = on,
+                Switch::Locked => track.locked = on,
+            }
+            Ok(())
+        })?;
+        if switch == Switch::Locked && !held.is_empty() {
+            self.repick(&held);
+        }
+        Ok(())
+    }
+
+    /// After some picked tracks were locked or opened: they stay picked, with the clips that can be picked now.
+    fn repick(&mut self, held: &[TrackId]) {
+        let Some(comp) = self.comp().cloned() else { return };
+        let mut tracks = self.session.timeline.tracks.clone();
+        tracks.extend(held);
+        let stays = |l: &&Arc<Layer>| tracks.contains(&l.track) || self.session.picked.contains(&l.id);
+        let layers: Vec<_> = comp.layers().filter(|l| self.can_pick(&comp, l)).filter(stays).map(|l| l.id).collect();
+        let active = self.session.active.filter(|a| layers.contains(a));
+        self.pick(layers);
+        self.session.active = active.or(self.session.active);
+        self.session.timeline.tracks = tracks;
+    }
+
+    pub fn color_tracks(&mut self, tracks: &[TrackId], color: Option<&str>) -> Result<(), EditError> {
+        let color: Option<Arc<str>> = color.map(Into::into);
+        self.edit_each("track.colour", tracks, |e, id| {
+            e.track(id)?.color.clone_from(&color);
+            Ok(())
+        })
+    }
+
+    /// Puts tracks at another place in the pile, with their clips, name, colour and switches. `at` counts the tracks
+    /// that stay, from below: 0 = at the bottom. Locked tracks do not move.
+    pub fn reorder_tracks(&mut self, tracks: &[TrackId], at: usize) -> Result<(), EditError> {
+        let Some(comp) = self.session.comp else { return Ok(()) };
+        self.store.edit("step.move_tracks", self.place(), |e: &mut Edit<'_>| {
+            let all = &mut e.comp(comp)?.tracks;
+            let moves = |t: &Track| tracks.contains(&t.id) && !t.locked;
+            let (moved, mut rest): (Vec<_>, Vec<_>) = std::mem::take(all).into_iter().partition(moves);
+            let at = at.min(rest.len());
+            rest.splice(at..at, moved);
+            *all = rest;
+            Ok(())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Registry;
+
+    /// Three tracks with a clip each, the lowest and the topmost picked.
+    fn three() -> (App, Registry, Vec<TrackId>) {
+        let (mut app, registry) = (App::default(), Registry::default());
+        for _ in 0..3 {
+            registry.run("layer.new_solid", &mut app).unwrap();
+        }
+        let tracks: Vec<_> = app.comp().unwrap().tracks.iter().map(|t| t.id).collect();
+        app.pick_tracks(&[tracks[0]], false);
+        app.pick_tracks(&[tracks[2]], true);
+        (app, registry, tracks)
+    }
+
+    fn read(app: &App, switch: Switch) -> Vec<bool> {
+        app.comp().unwrap().tracks.iter().map(|t| switch.read(t)).collect()
+    }
+
+    #[test]
+    fn a_switch_works_on_all_picked_tracks_and_back_again() {
+        let (mut app, registry, tracks) = three();
+        assert_eq!(app.targets().len(), 2);
+        registry.run("track.locked", &mut app).unwrap();
+        assert_eq!(read(&app, Switch::Locked), [true, false, true]);
+        assert_eq!((app.targets().len(), app.picked_tracks()), (0, vec![tracks[0], tracks[2]]));
+        registry.run("track.locked", &mut app).unwrap();
+        assert_eq!((read(&app, Switch::Locked), app.targets().len()), (vec![false; 3], 2));
+        app.toggle_tracks(&[tracks[0]], Switch::Hidden).unwrap();
+        registry.run("track.hidden", &mut app).unwrap();
+        assert_eq!(read(&app, Switch::Hidden), [true, false, true], "one was on: now both are");
+        app.toggle_tracks(&app.tracks_with(tracks[1]), Switch::Hidden).unwrap();
+        assert_eq!(read(&app, Switch::Hidden), [true; 3], "not a picked one: only itself");
+    }
+
+    #[test]
+    fn picked_tracks_move_together_and_locked_ones_stay() {
+        let (mut app, _, t) = three();
+        let order = |app: &App| app.comp().unwrap().tracks.iter().map(|t| t.id).collect::<Vec<_>>();
+        app.reorder_tracks(&[t[0], t[1]], 1).unwrap();
+        assert_eq!(order(&app), [t[2], t[0], t[1]]);
+        app.toggle_tracks(&[t[0]], Switch::Locked).unwrap();
+        app.reorder_tracks(&[t[0], t[2]], 9).unwrap();
+        assert_eq!(order(&app), [t[0], t[1], t[2]]);
+    }
+
+    #[test]
+    fn colours_reach_every_track() {
+        let (mut app, _, t) = three();
+        app.color_tracks(&app.tracks_with(t[0]), Some("blue")).unwrap();
+        let colours: Vec<_> = app.comp().unwrap().tracks.iter().map(|t| t.color.is_some()).collect();
+        assert_eq!(colours, [true, false, true]);
+    }
+}

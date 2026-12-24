@@ -52,7 +52,7 @@ fn last_used(id: Id, slot: usize) -> Id {
     id.with(("last_used", slot))
 }
 
-pub(crate) fn any_open(ctx: &Context) -> bool {
+pub fn any_open(ctx: &Context) -> bool {
     ctx.data(|d| d.get_temp::<Open>(state())).is_some()
 }
 

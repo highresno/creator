@@ -1,0 +1,319 @@
+//! The timeline, with the pointer and the keys.
+
+use crate::bench::Bench;
+use app_commands::TimelineTool;
+use app_project::{Address, Layer, Span, Thing, Value};
+use app_time::Frame;
+use egui::{Key, Modifiers, PointerButton};
+use std::sync::Arc;
+
+/// Three solids of 100 frames after each other in time, each on a track of its own. The lowest is at y 838 or so when
+/// the whole comp is shown; ask [`middle`].
+fn three() -> Bench {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid", "layer.new_solid"]);
+    let app = &mut bench.window().desk.app;
+    let layers: Vec<_> = app.comp().unwrap().draw_order().iter().map(|l| l.id).collect();
+    let done = app.store.edit("test", app_project::Place::default(), |e| {
+        for (i, layer) in layers.iter().enumerate() {
+            let start = Frame(40 * i as i64);
+            e.layer(*layer)?.span = Span { start, end: start + Frame(100) };
+        }
+        Ok(())
+    });
+    done.unwrap();
+    app.pick([]);
+    bench.settle();
+    bench
+}
+
+fn layers(bench: &mut Bench) -> Vec<Arc<Layer>> {
+    bench.window().desk.app.comp().unwrap().draw_order().into_iter().cloned().collect()
+}
+
+fn span(bench: &mut Bench, number: usize) -> [i64; 2] {
+    let span = layers(bench)[number].span;
+    [span.start.0, span.end.0]
+}
+
+/// Where a frame is on the screen while the whole comp of 250 frames is shown.
+fn x(frame: i64) -> f32 {
+    309.0 + frame as f32 * 1262.0 / 250.0
+}
+
+/// The middle of a track, counted from the lowest, of three.
+fn y(number: usize) -> f32 {
+    839.0 - 48.0 * number as f32
+}
+
+#[test]
+fn what_it_looks_like() {
+    let mut bench = three();
+    bench.picture("timeline_three");
+    bench.press(x(100), y(1));
+    let layer = layers(&mut bench)[1].id;
+    let app = &mut bench.window().desk.app;
+    assert_eq!(app.session.picked.iter().copied().collect::<Vec<_>>(), [layer]);
+    let at = Address::new(Thing::Layer(layer), "position");
+    app.open_value(layer, &at);
+    app.open_value(layer, &Address::new(Thing::Layer(layer), "rotation"));
+    app.open_value(layer, &Address::new(Thing::Layer(layer), "opacity"));
+    app.go_to(Frame(60));
+    app.toggle_key(&at).unwrap();
+    app.go_to(Frame(100));
+    app.set_value(&at, |_| Value::Pair([100.0, 200.0])).unwrap();
+    bench.picture("timeline_values");
+    bench.window().desk.run("timeline.groups");
+    bench.window().desk.run("layer.group_new");
+    bench.picture("timeline_groups");
+    bench.window().desk.run("layer.group_solo");
+    bench.picture("timeline_solo");
+}
+
+#[test]
+fn a_clip_is_trimmed_at_its_end_and_the_right_button_puts_it_back() {
+    let mut bench = three();
+    bench.carry([x(100) - 3.0, y(0)], [x(70) - 3.0, y(0)]);
+    bench.picture("timeline_trim");
+    bench.let_go([x(70) - 3.0, y(0)]);
+    assert_eq!(span(&mut bench, 0), [0, 70]);
+    bench.key(Modifiers::CTRL, Key::Z);
+    assert_eq!(span(&mut bench, 0), [0, 100]);
+    bench.carry([x(100) - 3.0, y(0)], [x(70) - 3.0, y(0)]);
+    bench.click(PointerButton::Secondary, egui::pos2(x(70), y(0)));
+    bench.let_go([x(70) - 3.0, y(0)]);
+    assert_eq!(span(&mut bench, 0), [0, 100]);
+}
+
+#[test]
+fn all_picked_clips_move_together_in_one_step() {
+    let mut bench = three();
+    bench.window().desk.run("layer.select_all");
+    bench.carry([x(60), y(0)], [x(80), y(0)]);
+    bench.picture("timeline_move");
+    bench.let_go([x(80), y(0)]);
+    assert_eq!([0, 1, 2].map(|n| span(&mut bench, n)[0]), [20, 60, 100]);
+    bench.key(Modifiers::CTRL, Key::Z);
+    assert_eq!([0, 1, 2].map(|n| span(&mut bench, n)[0]), [0, 40, 80]);
+}
+
+#[test]
+fn g_moves_without_a_button_and_takes_a_number() {
+    let mut bench = three();
+    bench.press(x(60), y(0));
+    bench.key(Modifiers::NONE, Key::G);
+    bench.point(x(90), y(0));
+    bench.write("12");
+    bench.picture("timeline_g");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(span(&mut bench, 0), [12, 112]);
+    bench.key(Modifiers::NONE, Key::G);
+    bench.point(x(190), y(0));
+    bench.key(Modifiers::NONE, Key::Escape);
+    assert_eq!(span(&mut bench, 0), [12, 112]);
+}
+
+#[test]
+fn the_razor_cuts_where_he_clicks_and_v_goes_back_to_selection() {
+    let mut bench = three();
+    bench.point(x(60), y(0));
+    bench.key(Modifiers::NONE, Key::C);
+    assert_eq!(bench.window().desk.app.session.timeline.tool, TimelineTool::Razor);
+    bench.point(x(50), y(0));
+    bench.picture("timeline_razor");
+    bench.press(x(50), y(0));
+    assert_eq!(layers(&mut bench).len(), 4);
+    bench.key(Modifiers::NONE, Key::V);
+    assert_eq!(bench.window().desk.app.session.timeline.tool, TimelineTool::Select);
+}
+
+#[test]
+fn a_box_picks_the_clips_it_touches() {
+    let mut bench = three();
+    bench.carry([x(160), y(0)], [x(120), y(1)]);
+    bench.picture("timeline_box");
+    bench.let_go([x(120), y(1)]);
+    let picked = bench.window().desk.app.session.picked.clone();
+    let there: Vec<_> = layers(&mut bench).iter().map(|l| picked.contains(&l.id)).collect();
+    assert_eq!(there, [false, true, false]);
+}
+
+#[test]
+fn a_track_is_carried_to_another_place_with_what_is_on_it() {
+    let mut bench = three();
+    let first = layers(&mut bench)[0].id;
+    bench.carry([150.0, y(0)], [150.0, y(2) - 10.0]);
+    bench.picture("timeline_sort");
+    bench.let_go([150.0, y(2) - 10.0]);
+    assert_eq!(layers(&mut bench)[2].id, first);
+}
+
+#[test]
+fn the_playhead_follows_the_pointer_in_the_ruler_and_the_ends_can_be_dragged() {
+    let mut bench = three();
+    bench.drag([x(100), 675.0], [x(125), 675.0]);
+    assert_eq!(bench.window().desk.app.session.frame, Frame(125));
+    bench.drag([x(250), 675.0], [x(200), 675.0]);
+    let range = bench.window().desk.app.comp().unwrap().range;
+    assert_eq!(range.end, Frame(200));
+    assert_eq!(bench.window().desk.app.session.frame, Frame(125));
+}
+
+#[test]
+fn values_are_found_opened_and_kept() {
+    let mut bench = three();
+    bench.window().desk.run("layer.select_all");
+    bench.point(x(60), y(0));
+    bench.key(Modifiers::SHIFT, Key::A);
+    bench.picture("timeline_search");
+    bench.write(app_labels::text("param.rotation"));
+    bench.key(Modifiers::NONE, Key::Enter);
+    let all = layers(&mut bench);
+    let app = &bench.window().desk.app;
+    assert!(all.iter().all(|l| app.is_value_open(l.id, &Address::new(Thing::Layer(l.id), "rotation"))));
+    bench.window().desk.run("timeline.save_search");
+    assert_eq!(bench.window().desk.app.searches.len(), 1);
+    bench.picture("timeline_saved_search");
+}
+
+#[test]
+fn a_keyframe_is_carried_in_its_row_and_twice_on_it_goes_there() {
+    let mut bench = three();
+    let layer = layers(&mut bench)[0].id;
+    let at = Address::layer(layer, "position");
+    let app = &mut bench.window().desk.app;
+    app.pick([layer]);
+    app.go_to(Frame(50));
+    app.toggle_key(&at).unwrap();
+    app.open_value(layer, &at);
+    app.go_to(Frame(0));
+    let frame = |bench: &mut Bench| bench.window().desk.app.store.project().prop(&at).unwrap().keys[0].frame;
+    // The row opens under the clip, which stays where it is.
+    let row = y(0) + 35.0;
+    bench.settle();
+    bench.drag([x(50), row], [x(70), row]);
+    assert_eq!(frame(&mut bench), Frame(70));
+    bench.press_twice(x(70), row);
+    assert_eq!(bench.window().desk.app.session.frame, Frame(70));
+    bench.key(Modifiers::NONE, Key::S);
+    bench.write("2");
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.key(Modifiers::NONE, Key::X);
+    assert!(bench.window().desk.app.store.project().prop(&at).unwrap().keys.is_empty());
+    assert_eq!(layers(&mut bench).len(), 3, "the key went, not the clip");
+}
+
+#[test]
+fn markers_stand_in_the_ruler_and_are_moved_there() {
+    let mut bench = three();
+    bench.press(x(60), 670.0);
+    bench.key(Modifiers::SHIFT, Key::M);
+    let markers = |bench: &mut Bench| bench.window().desk.app.comp().unwrap().markers.clone();
+    assert_eq!(markers(&mut bench)[0].frame, Frame(60));
+    bench.drag([x(60), 677.0], [x(90), 677.0]);
+    assert_eq!(markers(&mut bench)[0].frame, Frame(90));
+    assert_eq!(bench.window().desk.app.session.frame, Frame(60), "the playhead stays");
+    bench.press_right(x(90), 677.0);
+    bench.picture("timeline_marker_menu");
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.press_right(x(30), 670.0);
+    bench.picture("timeline_ruler_menu");
+}
+
+#[test]
+fn ripple_takes_the_clips_after_it_along_and_slip_leaves_them() {
+    let mut bench = three();
+    let app = &mut bench.window().desk.app;
+    let all: Vec<_> = app.comp().unwrap().draw_order().iter().map(|l| (l.id, l.track)).collect();
+    let done = app.store.edit("test", app_project::Place::default(), |e| {
+        let second = e.layer(all[1].0)?;
+        (second.track, second.span) = (all[0].1, Span { start: Frame(100), end: Frame(160) });
+        Ok(())
+    });
+    done.unwrap();
+    bench.point(x(60), y(0));
+    bench.key(Modifiers::NONE, Key::B);
+    bench.carry([x(90), y(0)], [x(70), y(0)]);
+    bench.picture("timeline_ripple");
+    bench.let_go([x(70), y(0)]);
+    let on = |bench: &mut Bench, id| {
+        let span = bench.window().desk.app.store.project().layer(id).unwrap().span;
+        [span.start.0, span.end.0]
+    };
+    assert_eq!((on(&mut bench, all[0].0), on(&mut bench, all[1].0)), ([0, 80], [80, 140]));
+    bench.key(Modifiers::NONE, Key::Y);
+    bench.carry([x(40), y(0)], [x(20), y(0)]);
+    bench.picture("timeline_slip");
+    bench.let_go([x(20), y(0)]);
+    assert_eq!(on(&mut bench, all[0].0), [0, 80]);
+}
+
+#[test]
+fn an_effect_has_its_own_rows_that_open_with_a_click() {
+    let mut bench = three();
+    bench.press(x(60), y(0));
+    bench.window().desk.run("effect.gaussian_blur");
+    let layer = layers(&mut bench)[0].clone();
+    let app = &mut bench.window().desk.app;
+    let item = layer.items.of(app_project::Family::Effect)[0].id;
+    let group = app_commands::value_rows::RowGroup::Part(item);
+    app.open_group(layer.id, group, false);
+    let label = "blue";
+    app.set_label(Some(label)).unwrap();
+    bench.picture("timeline_effect_closed");
+    bench.press(120.0, y(0) + 35.0);
+    assert!(bench.window().desk.app.is_group_open(layer.id, group));
+    bench.picture("timeline_effect_open");
+}
+
+#[test]
+fn a_right_click_on_a_clip_a_track_and_beside_them_opens_their_menus() {
+    let mut bench = three();
+    bench.press_right(x(60), y(0));
+    bench.picture("timeline_clip_menu");
+    assert_eq!(bench.window().desk.app.session.picked.len(), 1);
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.press_right(100.0, y(1));
+    bench.picture("timeline_track_menu");
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.press_right(x(200), y(0));
+    bench.picture("timeline_empty_menu");
+}
+
+#[test]
+fn layers_carried_onto_the_groups_make_a_group() {
+    let mut bench = three();
+    bench.window().desk.run("timeline.groups");
+    bench.settle();
+    bench.carry([1450.0, 876.0], [1450.0, 720.0]);
+    bench.picture("timeline_to_group");
+    bench.let_go([1450.0, 720.0]);
+    let groups = bench.window().desk.app.comp().unwrap().groups.clone();
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].layers.len(), 1);
+}
+
+#[test]
+fn effects_are_sorted_by_dragging_their_rows() {
+    let mut bench = three();
+    bench.press(x(60), y(0));
+    for effect in ["effect.gaussian_blur", "effect.curves", "effect.glow"] {
+        bench.window().desk.run(effect);
+    }
+    let layer = layers(&mut bench)[0].clone();
+    let effects = layer.items.of(app_project::Family::Effect);
+    // The one in the middle has no row here, and stays in the middle.
+    for item in [effects[0].id, effects[2].id] {
+        let group = app_commands::value_rows::RowGroup::Part(item);
+        bench.window().desk.app.open_group(layer.id, group, false);
+    }
+    bench.settle();
+    let order = |bench: &mut Bench| {
+        let now = layers(bench)[0].clone();
+        now.items.of(app_project::Family::Effect).iter().map(|e| e.id).collect::<Vec<_>>()
+    };
+    let before = order(&mut bench);
+    bench.carry([200.0, 866.0], [200.0, 892.0]);
+    bench.picture("timeline_effects_sort");
+    bench.let_go([200.0, 892.0]);
+    assert_eq!(order(&mut bench), [before[2], before[1], before[0]]);
+}

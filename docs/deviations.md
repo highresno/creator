@@ -4,6 +4,13 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-24 | Rows of values open downwards: the clip they belong to stays where it is, and only goes up when they would not be seen | The prototype pushed the clips up from under his pointer | yes |
+| 2026-12-24 | Start, End and Length with Shift go ten times finer | The same as every other number box; the prototype had its own step here | yes |
+| 2026-12-24 | The razor on one of several picked clips cuts all of them | What is done to one is done to all | yes |
+| 2026-12-24 | Clips can be moved and dropped above the top track, and new tracks are made | There was only room when he had made the tracks first | yes |
+| 2026-12-24 | Searches saved in the timeline are not in undo | They belong to the app and not to a film; undo is about the film | yes |
+| 2026-12-24 | Media dropped with Alt only replace what already shows a file or a comp | A solid or a text has no source to change | yes |
+| 2026-12-24 | Media let go in the picture skip a locked track | A locked track is never touched | yes |
 | 2026-12-24 | A window for making a film, found with search or in the menu of the app's sign: format, transparent background, place, progress. No key | The prototype could not export. The Render panel comes in the third round and uses the same parts | yes |
 | 2026-12-24 | Shrink/Grow Matte never shrinks from the edge of the layer, also with Feather | Somebody cut off by the frame stays whole; the prototype changed its mind when Feather left 0 | yes |
 | 2026-12-24 | A blur after Corner Pin or Displace blurs all of the moved picture | The prototype blurred only inside the layer's old rectangle, with a hard line around it | yes |

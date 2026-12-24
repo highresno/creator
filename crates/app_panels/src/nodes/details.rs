@@ -176,7 +176,7 @@ fn number(
     value: impl Fn(f64) -> Value,
 ) {
     let slider = spec.min.is_some() && spec.max.is_some();
-    let field = NumberBox { shown: now, spec, unit: numbers::unit(spec.unit), slider };
+    let field = NumberBox { shown: now, spec, unit: numbers::unit(spec.unit), slider, read: None, quiet: false };
     let held = ui.ctx().data(|d| d.get_temp::<f64>(id));
     let (_, what) = field.show(ui, id, place, ground);
     let done = match what {
@@ -229,7 +229,14 @@ fn ends(ui: &mut Ui, desk: &mut Desk, input: &GraphInput, id: Id, rows: &mut Row
     for (label, is_low) in [("nodes.input_min", true), ("nodes.input_max", false)] {
         let place = rows.next(ui, label);
         let end = if is_low { input.range.min } else { input.range.max };
-        let field = NumberBox { shown: end.unwrap_or(0.0), spec: &free, unit: numbers::unit(free.unit), slider: false };
+        let field = NumberBox {
+            shown: end.unwrap_or(0.0),
+            spec: &free,
+            unit: numbers::unit(free.unit),
+            slider: false,
+            read: None,
+            quiet: false,
+        };
         // An end is typed, not dragged: in between, the values it drives would be cut.
         if let (_, Change::Typed(to)) = field.show(ui, id.with(label), place, ground) {
             let other = if is_low { input.range.max } else { input.range.min };

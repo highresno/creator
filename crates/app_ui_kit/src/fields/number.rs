@@ -16,7 +16,7 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
     let Some(shown) = now(desk, field.at).and_then(|v| part.read(&v)) else { return };
     let unit = if matches!(part, Part::X | Part::Y) { "" } else { part_unit(field.spec, part) };
     let slider = field.spec.control() == Control::Slider && !field.small;
-    let number = NumberBox { shown, spec: &spec, unit, slider };
+    let number = NumberBox { shown, spec: &spec, unit, slider, read: None, quiet: false };
     let (response, change) = number.show(ui, id, rect, |hover, plain| fill(desk, field, hover, plain));
     if let Some(response) = response {
         marked(ui, desk, field, &response, component(part));
@@ -28,7 +28,8 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
 pub(super) fn by_name(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: Response) -> Response {
     let response = response.on_hover_and_drag_cursor(CursorIcon::ResizeHorizontal);
     if let Some(shown) = now(desk, field.at).and_then(|v| Part::Whole.read(&v)) {
-        let change = NumberBox { shown, spec: field.spec, unit: "", slider: false }.scrub(ui, &response);
+        let change = NumberBox { shown, spec: field.spec, unit: "", slider: false, read: None, quiet: false }
+            .scrub(ui, &response);
         took(ui, desk, field, Part::Whole, change);
     }
     response

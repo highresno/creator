@@ -7,7 +7,8 @@
 pub mod find;
 pub mod media;
 
-use app_project::{Family, LayerKind, Name, Project, Thing, Value, schema};
+use app_project::schema::{self, ParamSpec};
+use app_project::{Family, LayerKind, Name, Project, Thing, Value};
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -82,6 +83,14 @@ pub fn thing(project: &Project, thing: Thing) -> String {
         }),
     };
     found.unwrap_or_default()
+}
+
+/// What a value is called.
+pub fn value(spec: &ParamSpec) -> String {
+    match &spec.name {
+        Some(name) => self::name(name, None),
+        None => text(&format!("param.{}", spec.key)).to_owned(),
+    }
 }
 
 /// The name of what a layer shows, for `Name::Source`.

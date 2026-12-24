@@ -1,8 +1,8 @@
 //! Where time and tracks are in the timeline. Only numbers, so it can be tested without a window.
 
-use app_project::{Comp, Span};
+use app_project::{Comp, Layer, Span};
 use app_time::Frame;
-use app_ui_kit::{Rect, tokens};
+use app_ui_kit::tokens;
 
 /// The size of the part with the clips.
 pub type Room = [f32; 2];
@@ -36,46 +36,29 @@ impl View {
         f64::from(x) / self.scale + self.first
     }
 
-    /// The top of a track, counted from the lowest.
-    pub fn top(&self, track: usize) -> f32 {
-        self.base - (track as f32 + 1.0) * self.row
-    }
-
-    /// The track at a height, `None` under the lowest.
-    pub fn track(&self, y: f32) -> Option<usize> {
-        (y < self.base).then(|| ((self.base - y) / self.row).floor() as usize)
-    }
-
     pub fn zoom(&mut self, times: f32, x: f32) {
         let at = self.frame(x);
         self.scale = (self.scale * f64::from(times)).clamp(SMALLEST, LARGEST);
         self.first = at - f64::from(x) / self.scale;
     }
 
-    /// Everything there is, with a margin around it.
-    pub fn fit(&mut self, comp: &Comp, [w, h]: Room) {
-        let all = extent(comp);
+    /// Shows a piece of time with a margin around it, and the rows in it. Time alone decides the zoom, the zoom how
+    /// high the tracks are, and `rows` then says from where to where the rows reach, counted up from the lowest.
+    pub fn show(&mut self, comp: &Comp, time: Span, [w, h]: Room, rows: impl Fn(f32) -> [f32; 2]) {
         let margin = tokens::TIME_MARGIN;
-        let length = (all.end - all.start).0.max(1) as f64;
+        let length = (time.end - time.start).0.max(1) as f64;
         self.scale = (f64::from((w - 2.0 * margin).max(1.0)) / length).clamp(SMALLEST, LARGEST);
-        self.first = all.start.0 as f64 - f64::from(margin) / self.scale;
+        self.first = time.start.0 as f64 - f64::from(margin) / self.scale;
         self.row = row_height(comp, self.scale, [w, h]);
-        let tracks = used_tracks(comp) as f32 * self.row;
-        self.base = if tracks <= h - 2.0 * margin { (h + tracks) / 2.0 } else { h - margin };
-    }
-
-    /// The part of a clip that can be seen, and the whole of it.
-    pub fn clip(&self, room: Rect, span: Span, track: usize) -> Rect {
-        let top = room.top() + self.top(track) + tokens::CLIP_INSET;
-        let left = room.left() + self.x(span.start.0 as f64);
-        let right = room.left() + self.x(span.end.0 as f64);
-        let bottom = top + self.row - 2.0 * tokens::CLIP_INSET - tokens::HAIRLINE;
-        Rect::from_min_max(app_ui_kit::pos2(left, top), app_ui_kit::pos2(right.max(left + 2.0), bottom))
+        let [low, high] = rows(self.row);
+        let fits = high - low <= h - 2.0 * margin;
+        self.base = if fits { (h + high + low) / 2.0 } else { h - margin + low };
     }
 }
 
-fn extent(comp: &Comp) -> Span {
-    comp.layers().fold(comp.range, |all, layer| Span {
+/// The whole comp and every clip.
+pub fn extent<'a>(comp: &Comp, layers: impl Iterator<Item = &'a Layer>) -> Span {
+    layers.fold(comp.range, |all, layer| Span {
         start: all.start.min(layer.span.start),
         end: all.end.max(layer.span.end),
     })
@@ -139,13 +122,17 @@ mod tests {
         store.project().comp(id).unwrap().as_ref().clone()
     }
 
+    fn fit(view: &mut View, frames: i64) {
+        let comp = comp(frames);
+        view.show(&comp, comp.range, [1310.0, 216.0], |row| [0.0, row]);
+    }
+
     #[test]
     fn fitting_leaves_the_same_margin_on_both_sides() {
         let mut view = View::default();
-        view.fit(&comp(250), [1310.0, 216.0]);
+        fit(&mut view, 250);
         assert_eq!((view.x(0.0), view.x(250.0)), (24.0, 1286.0));
-        assert_eq!((view.row, view.top(0)), (48.0, 84.0));
-        assert_eq!((view.track(84.5), view.track(83.0), view.track(133.0)), (Some(0), Some(1), None));
+        assert_eq!((view.row, view.base), (48.0, 132.0));
     }
 
     #[test]
@@ -158,10 +145,9 @@ mod tests {
 
     #[test]
     fn tracks_get_lower_for_a_long_film() {
-        let room = [1310.0, 216.0];
         let height = |frames: i64| {
             let mut view = View::default();
-            view.fit(&comp(frames), room);
+            fit(&mut view, frames);
             view.row
         };
         assert_eq!(height(250), 48.0);

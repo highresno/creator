@@ -1,0 +1,267 @@
+//! Some layers alone, and groups of layers: saved choices of what to see alone. Nothing moves because of a group.
+
+use crate::needs::{Reason, when};
+use crate::{ActsOn, App, Command, Need, ViewRequest};
+use app_project::{EditError, GroupId, LayerGroup, LayerId, Thing};
+use std::collections::BTreeSet;
+
+pub fn commands() -> Vec<Command> {
+    let new = |id, need, run: fn(&mut App) -> Result<(), EditError>| Command::new(id, need, ActsOn::NotLayers, run);
+    vec![
+        new("layer.solo", Need::Check(can_solo), |app| {
+            let picked: BTreeSet<_> = app.selected().iter().map(|l| l.id).collect();
+            let on = picked != app.session.timeline.solo.layers;
+            app.solo(if on { picked } else { BTreeSet::new() });
+            Ok(())
+        }),
+        new("layer.solo_viewer", Need::Always, |app| {
+            let solo = &mut app.session.timeline.solo;
+            solo.only_timeline = !solo.only_timeline;
+            Ok(())
+        }),
+        new("km.solo_end", Need::Check(|a| when(a.is_solo(), "no_solo")), |app| {
+            app.solo(BTreeSet::new());
+            Ok(())
+        }),
+        new("timeline.groups", Need::Comp, |app| {
+            app.session.timeline.show_groups = !app.session.timeline.show_groups;
+            Ok(())
+        }),
+        new("layer.group_new", Need::Targets, |app| app.group_layers(&app.targets())),
+        new("layer.group_add", Need::Check(can_add), |app| {
+            let targets = app.targets();
+            app.add_to_group(&targets)
+        }),
+        new("layer.group_remove", Need::Check(can_take_out), |app| {
+            let (targets, group) = (app.targets(), app.session.timeline.group);
+            let Some(group) = group else { return Ok(()) };
+            app.take_from_group(group, &targets)
+        }),
+        new("layer.group_select", Need::Check(can_pick_all), |app| {
+            let layers = open_layers(app);
+            app.pick(layers);
+            Ok(())
+        }),
+        new("layer.group_solo", Need::Check(filled_group), |app| {
+            app.session.timeline.group.into_iter().for_each(|g| app.solo_group(g, false));
+            Ok(())
+        }),
+        new("layer.group_rename", Need::Check(some_group), |app| {
+            app.requests.extend(app.session.timeline.group.map(|g| ViewRequest::Rename(Thing::Group(g))));
+            Ok(())
+        }),
+        new("layer.group_delete", Need::Check(some_group), |app| {
+            let (gone, frame) = (app.session.timeline.group.map(Thing::Group), app.session.frame);
+            app.store.edit("layer.group_delete", app.place(), |e| e.remove(gone.as_slice(), frame))?;
+            app.tidy_timeline();
+            Ok(())
+        }),
+    ]
+}
+
+fn can_solo(app: &App) -> Result<(), Reason> {
+    Need::Layers.check(app)?;
+    when(!app.selected().is_empty(), "no_layer_selected")
+}
+
+fn current(app: &App) -> Option<&LayerGroup> {
+    let id = app.session.timeline.group?;
+    app.comp()?.groups.iter().find(|g| g.id == id)
+}
+
+fn some_group(app: &App) -> Result<(), Reason> {
+    Need::Comp.check(app)?;
+    when(current(app).is_some(), "no_group_selected")
+}
+
+fn filled_group(app: &App) -> Result<(), Reason> {
+    some_group(app)?;
+    when(current(app).is_some_and(|g| !g.layers.is_empty()), "group_is_empty")
+}
+
+fn can_add(app: &App) -> Result<(), Reason> {
+    some_group(app)?;
+    Need::Targets.check(app)?;
+    let targets = app.targets();
+    when(current(app).is_some_and(|g| targets.iter().any(|t| !g.layers.contains(t))), "already_in_the_group")
+}
+
+fn can_take_out(app: &App) -> Result<(), Reason> {
+    some_group(app)?;
+    Need::Targets.check(app)?;
+    let targets = app.targets();
+    when(current(app).is_some_and(|g| targets.iter().any(|t| g.layers.contains(t))), "not_in_the_group")
+}
+
+/// The layers of the group that can be picked now.
+fn open_layers(app: &App) -> BTreeSet<LayerId> {
+    let (Some(comp), Some(group)) = (app.comp(), current(app)) else { return BTreeSet::new() };
+    let open = |l: &LayerId| comp.layer(*l).is_some_and(|l| app.can_pick(comp, l));
+    group.layers.iter().copied().filter(open).collect()
+}
+
+fn can_pick_all(app: &App) -> Result<(), Reason> {
+    filled_group(app)?;
+    let layers = open_layers(app);
+    when(!layers.is_empty(), "no_layers_to_select")?;
+    when(layers != app.session.picked, "already_selected")
+}
+
+impl App {
+    pub fn is_solo(&self) -> bool {
+        !self.session.timeline.solo.layers.is_empty()
+    }
+
+    /// Only these, or everything again when it is none. What is hidden by it is let go of.
+    pub fn solo(&mut self, layers: BTreeSet<LayerId>) {
+        self.session.timeline.solo.layers = layers;
+        self.session.timeline.solo_groups.clear();
+        self.let_go_of_hidden();
+    }
+
+    /// Exactly the layers of a group, or everything again when it is alone already. `more` = beside the groups that
+    /// are on.
+    pub fn solo_group(&mut self, group: GroupId, more: bool) {
+        let on = &mut self.session.timeline.solo_groups;
+        let was = on.contains(&group);
+        if more {
+            if !on.remove(&group) {
+                on.insert(group);
+            }
+        } else {
+            let only = was && on.len() == 1;
+            on.clear();
+            if !only {
+                on.insert(group);
+            }
+        }
+        self.session.timeline.group = Some(group);
+        self.follow_groups();
+        if self.session.timeline.solo_groups.is_empty() {
+            self.solo(BTreeSet::new());
+        }
+    }
+
+    /// While groups are alone, a change of them shows at once.
+    pub(crate) fn follow_groups(&mut self) {
+        let Some(comp) = self.comp().cloned() else { return };
+        if self.session.timeline.solo_groups.is_empty() {
+            return;
+        }
+        let on = comp.groups.iter().filter(|g| self.session.timeline.solo_groups.contains(&g.id));
+        self.session.timeline.solo.layers = on.flat_map(|g| g.layers.iter().copied()).collect();
+        self.let_go_of_hidden();
+    }
+
+    fn let_go_of_hidden(&mut self) {
+        let solo = self.session.timeline.solo.layers.clone();
+        if solo.is_empty() || self.session.picked.is_subset(&solo) {
+            return;
+        }
+        let active = self.session.active.filter(|a| solo.contains(a));
+        self.pick(self.session.picked.intersection(&solo).copied().collect::<Vec<_>>());
+        self.session.active = active.or(self.session.active);
+    }
+
+    /// A new group of these, which is the one in use from now on.
+    pub fn group_layers(&mut self, layers: &[LayerId]) -> Result<(), EditError> {
+        let Some(comp) = self.session.comp else { return Ok(()) };
+        let group = self.store.edit("layer.group_new", self.place(), |e| e.add_group(comp, layers.to_vec()))?;
+        self.session.timeline.group = Some(group);
+        self.session.timeline.show_groups = true;
+        Ok(())
+    }
+
+    /// Adds layers to the group in use; with several groups alone, to the one last clicked.
+    pub fn add_to_group(&mut self, layers: &[LayerId]) -> Result<(), EditError> {
+        let Some(group) = self.session.timeline.group else { return Ok(()) };
+        self.store.edit("layer.group_add", self.place(), |e| {
+            let own = &mut e.group(group)?.layers;
+            let new: Vec<_> = layers.iter().copied().filter(|l| !own.contains(l)).collect();
+            own.extend(new);
+            Ok(())
+        })?;
+        self.follow_groups();
+        Ok(())
+    }
+
+    pub fn take_from_group(&mut self, group: GroupId, layers: &[LayerId]) -> Result<(), EditError> {
+        self.store.edit("layer.group_remove", self.place(), |e| {
+            e.group(group)?.layers.retain(|l| !layers.contains(l));
+            Ok(())
+        })?;
+        self.follow_groups();
+        Ok(())
+    }
+
+    /// Puts a group at another place in the list, `at` counted among the others.
+    pub fn reorder_group(&mut self, group: GroupId, at: usize) -> Result<(), EditError> {
+        let Some(comp) = self.session.comp else { return Ok(()) };
+        self.store.edit("step.sort_groups", self.place(), |e| {
+            let groups = &mut e.comp(comp)?.groups;
+            let from = groups.iter().position(|g| g.id == group).ok_or(EditError::Missing("the group"))?;
+            let moved = groups.remove(from);
+            groups.insert(at.min(groups.len()), moved);
+            Ok(())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Registry;
+
+    fn three() -> (App, Registry, Vec<LayerId>) {
+        let (mut app, registry) = (App::default(), Registry::default());
+        for _ in 0..3 {
+            registry.run("layer.new_solid", &mut app).unwrap();
+        }
+        let layers = app.comp().unwrap().layers().map(|l| l.id).collect();
+        (app, registry, layers)
+    }
+
+    #[test]
+    fn solo_shows_what_is_picked_and_lets_go_of_the_rest() {
+        let (mut app, registry, l) = three();
+        app.pick([l[0], l[1]]);
+        registry.run("layer.solo", &mut app).unwrap();
+        assert_eq!((app.is_listed(l[0]), app.is_listed(l[2])), (true, false));
+        assert!(app.solo_in_viewer().is_some());
+        registry.run("layer.solo_viewer", &mut app).unwrap();
+        assert!(app.solo_in_viewer().is_none());
+        registry.run("layer.solo", &mut app).unwrap();
+        assert!(app.is_listed(l[2]), "the same ones again: off");
+    }
+
+    #[test]
+    fn a_group_is_alone_until_it_is_clicked_again_and_a_change_shows_at_once() {
+        let (mut app, registry, l) = three();
+        app.group_layers(&[l[0]]).unwrap();
+        let first = app.session.timeline.group.unwrap();
+        app.group_layers(&[l[1]]).unwrap();
+        let second = app.session.timeline.group.unwrap();
+        app.solo_group(first, false);
+        assert_eq!(app.session.timeline.solo.layers, [l[0]].into());
+        app.solo_group(second, true);
+        assert_eq!(app.session.timeline.solo.layers, [l[0], l[1]].into());
+        app.add_to_group(&[l[2]]).unwrap();
+        assert_eq!(app.session.timeline.solo.layers.len(), 3);
+        app.solo_group(second, false);
+        assert_eq!(app.session.timeline.solo.layers, [l[1], l[2]].into());
+        app.solo_group(second, false);
+        assert!(!app.is_solo());
+        registry.run("layer.group_delete", &mut app).unwrap();
+        assert_eq!(app.comp().unwrap().groups.len(), 1);
+        assert_eq!(registry.why_not("layer.group_solo", &app), Some(Reason("no_group_selected")));
+    }
+
+    #[test]
+    fn a_deleted_group_that_was_alone_shows_everything_again() {
+        let (mut app, registry, l) = three();
+        app.group_layers(&[l[0]]).unwrap();
+        app.solo_group(app.session.timeline.group.unwrap(), false);
+        registry.run("layer.group_delete", &mut app).unwrap();
+        assert!(!app.is_solo());
+    }
+}

@@ -100,6 +100,7 @@ impl App {
         }
         let start = self.store.project().comp(comp).map(|c| c.range.start);
         let left = self.session.tabs.left.remove(&comp);
+        self.solo(BTreeSet::new());
         self.pick([]);
         (self.session.comp, self.session.playing) = (Some(comp), false);
         self.go_to(left.as_ref().map(|l| l.frame).or(start).unwrap_or_default());

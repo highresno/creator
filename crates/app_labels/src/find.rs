@@ -5,8 +5,13 @@ use crate::get;
 /// `None` = it does not fit. Higher is better. Every word he types must be found somewhere.
 pub fn score(key: &str, typed: &str) -> Option<u32> {
     let label = get(key)?;
-    let name = label.text.to_lowercase();
-    let others: Vec<String> = label.aliases.iter().map(|a| a.to_lowercase()).collect();
+    score_words(&label.text, &label.aliases, typed)
+}
+
+/// The same for something that has no label of its own: a layer, an effect he renamed.
+pub fn score_words(name: &str, others: &[impl AsRef<str>], typed: &str) -> Option<u32> {
+    let name = name.to_lowercase();
+    let others: Vec<String> = others.iter().map(|a| a.as_ref().to_lowercase()).collect();
     typed.to_lowercase().split_whitespace().try_fold(0, |sum, word| {
         let best = fit(&name, word).map(|n| n + 10);
         let other = others.iter().filter_map(|a| fit(a, word)).max();
