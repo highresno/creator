@@ -1,7 +1,7 @@
 //! Buttons, tiles, tabs, switches and tooltips.
 
 use crate::icons::icon;
-use crate::paint::{frame, text, text_in, width};
+use crate::paint::{frame, hairline, text, text_in, width};
 use crate::tokens::{self, Type};
 use crate::{Desk, menu};
 use egui::{Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
@@ -89,6 +89,27 @@ pub fn text_tile(ui: &Ui, id: Id, rect: Rect, words: &str) -> Response {
     let response = ui.interact(rect, id, Sense::click());
     let color = ground(ui, rect, Look::Tile, false, response.hovered()).unwrap_or(tokens::TEXT_MUTED);
     text(ui.painter(), rect.center(), Align2::CENTER_CENTER, words, Type::Number, color);
+    response
+}
+
+/// The round button for updates. `new` = there is one. `part` = how much of it has come.
+pub fn round(ui: &Ui, id: Id, rect: Rect, sign: &str, (open, new, part): (bool, bool, Option<f32>)) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    let (painter, center, radius) = (ui.painter(), rect.center(), rect.width() / 2.0);
+    let lit = open || response.hovered();
+    painter.circle_filled(center, radius, if lit { tokens::SURFACE_OVERLAY } else { tokens::SURFACE_RAISED });
+    let edge = if open { tokens::ACCENT } else { tokens::BORDER };
+    painter.circle_stroke(center, radius - tokens::HAIRLINE / 2.0, hairline(edge));
+    icon(painter, sign, center, tokens::ICON_SMALL, if lit { tokens::TEXT } else { tokens::TEXT_MUTED });
+    if let Some(part) = part {
+        let step = std::f32::consts::TAU * part.clamp(0.02, 1.0) / 48.0;
+        let point = |n: u8| center + egui::Vec2::angled(f32::from(n) * step - std::f32::consts::FRAC_PI_2) * radius;
+        let ring = egui::Shape::line((0..=48).map(point).collect(), egui::Stroke::new(2.0, tokens::ACCENT));
+        painter.add(ring);
+    } else if new {
+        let dot = rect.right_top() + vec2(-4.0, 4.0);
+        painter.circle(dot, 4.0, tokens::ACCENT, egui::Stroke::new(2.0, tokens::BG));
+    }
     response
 }
 

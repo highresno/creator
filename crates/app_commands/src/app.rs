@@ -113,6 +113,8 @@ pub enum ViewRequest {
     /// On this page, or the one he was on.
     OpenSettings(Option<SettingsPage>),
     OpenExport,
+    /// What is new in the app.
+    OpenUpdates,
     /// The round menu, with the tools of this panel.
     OpenTools(Panel),
     /// Move, scale or turn what is picked with the pointer, until he clicks.
@@ -151,6 +153,8 @@ pub struct App {
     /// What he has chosen in the settings window.
     pub preferences: Preferences,
     pub export: ExportDesk,
+    /// New versions of the app itself.
+    pub updates: app_update::Updates,
     /// The window keeps this right.
     pub layout: LayoutFacts,
     /// The panel under the pointer: keys and tools are for that one.

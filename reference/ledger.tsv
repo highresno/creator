@@ -516,3 +516,4 @@ rule.viewer_picking	5	not_verified	video_app/tests/window/viewer.rs::a_click_pic
 rule.viewer_guide_look	5	not_verified	video_app/tests/window/viewer.rs::guides_have_an_opacity_and_a_colour_and_backspace_puts_them_back
 rule.viewer_ruler_guides	5	not_verified	video_app/tests/window/viewer.rs::a_guide_is_pulled_out_of_the_ruler_moved_typed_and_dropped
 rule.tool_pie	5	not_verified	video_app/tests/window/viewer.rs::guides_menus_and_the_round_menu_look_right
+command.app.updates	4	not_verified	video_app/tests/window/updates.rs::what_is_new_hangs_under_the_round_button

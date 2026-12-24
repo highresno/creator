@@ -81,6 +81,25 @@ impl Dialog {
     }
 }
 
+/// Something that hangs under the button it belongs to, no higher than what is in it. `corner` = its upper right corner.
+/// Gives whether it stays open.
+pub fn under(ctx: &Context, name: &str, corner: Pos2, width: f32, draw: impl FnOnce(&mut Ui)) -> bool {
+    let typing = ctx.text_edit_focused();
+    let area = Area::new(Id::unique(("under", name))).order(Order::Foreground);
+    let shown = area.fixed_pos(corner - vec2(width, 0.0)).show(ctx, |ui| {
+        let ground = ui.painter().add(egui::Shape::Noop);
+        ui.set_width(width);
+        draw(ui);
+        let rect = ui.min_rect();
+        let fill = egui::Shape::rect_filled(rect, tokens::RADIUS, tokens::FLOATING);
+        ui.painter().set(ground, fill);
+        frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER_CONTROL);
+    });
+    let rect = shown.response.rect;
+    let beside = ctx.input(|i| i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| rect.contains(p)));
+    !(beside || (keys::escaped(ctx) && !typing))
+}
+
 /// Some of the title always stays on screen, so he can get hold of it.
 fn place(at: Option<Pos2>, size: Vec2, screen: Rect) -> Pos2 {
     let at = at.unwrap_or(screen.center() - size / 2.0);

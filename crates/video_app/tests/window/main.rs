@@ -9,6 +9,7 @@ mod files;
 mod pictures;
 mod properties;
 mod settings;
+mod updates;
 mod viewer;
 
 use app_time::Frame;

@@ -7,6 +7,7 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `cpal` | The sound card on Windows | Apache-2.0 |
 | `rtrb` | Handing sound to the sound card without waiting | MIT or Apache-2.0 |
 | `egui`, `eframe`, `wgpu` | The window and the graphics card | MIT or Apache-2.0 |
+| `sha2` | Checks that an update is the file that was built | MIT or Apache-2.0 |
 | `rfd` | The system's windows for choosing files | MIT |
 | Hugeicons Free 4.5.0 | The icons (`app_ui_kit/src/icons.txt`) | MIT |
 | Google Sans Flex, Google Sans Code | The letters (`app_ui_kit/assets`) | SIL OFL 1.1 |

@@ -13,6 +13,7 @@ mod shell;
 mod thumb;
 mod timeline;
 mod top_bar;
+mod updates;
 mod viewer;
 
 pub use kept::Kept;

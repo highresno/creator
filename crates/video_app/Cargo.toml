@@ -22,6 +22,7 @@ app_project.workspace = true
 app_text.workspace = true
 app_time.workspace = true
 app_ui_kit.workspace = true
+app_update.workspace = true
 eframe.workspace = true
 egui-wgpu.workspace = true
 log.workspace = true

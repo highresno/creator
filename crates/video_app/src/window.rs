@@ -9,9 +9,12 @@ use app_expr::Scripts;
 use app_panels::Shell;
 use app_text::Fonts;
 use app_ui_kit::{Context, Desk, Ui};
+use app_update::{Step, Updates};
+use eframe::egui::ViewportCommand;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
 
 /// Everything there is while the app runs.
 pub struct Window {
@@ -25,6 +28,9 @@ pub struct Window {
     sound: Sound,
     fonts: Receiver<Fonts>,
     view: Option<ViewFile>,
+    began: Instant,
+    is_up: bool,
+    is_closing: bool,
 }
 
 impl Window {
@@ -36,6 +42,8 @@ impl Window {
         desk.app.files = files(&cc.egui_ctx, folder.as_deref()).map_err(std::io::Error::other)?;
         let start = |s| EnginePicture::start(s, &cc.egui_ctx, desk.app.files.pool());
         let picture = cc.wgpu_render_state.clone().map(start).transpose()?;
+        let wake = cc.egui_ctx.clone();
+        desk.app.updates = Updates::start(move || wake.request_repaint());
         let mut shell = Shell::default();
         let work = folder.as_ref().map(|folder| {
             let (work, store) = WorkFile::open(folder);
@@ -51,8 +59,23 @@ impl Window {
         });
         let dialogs = FileDialogs::new(&cc.egui_ctx);
         let sound = Sound::new(Arc::default());
+        let (began, is_up, is_closing) = (Instant::now(), false, false);
         let (fonts, title) = (installed_fonts(), String::new());
-        Ok(Self { desk, shell, picture, work, dialogs, title, films: Films::default(), sound, fonts, view })
+        Ok(Self {
+            desk,
+            shell,
+            picture,
+            work,
+            dialogs,
+            title,
+            films: Films::default(),
+            sound,
+            fonts,
+            view,
+            began,
+            is_up,
+            is_closing,
+        })
     }
 }
 
@@ -64,6 +87,32 @@ fn installed_fonts() -> Receiver<Fonts> {
 }
 
 impl Window {
+    fn keep_all(&mut self) {
+        if let Some(work) = &mut self.work {
+            work.close(&self.desk.app.store);
+        }
+        self.keep_view(true);
+    }
+
+    /// Says when this version has shown that it works, and makes room for the next one when it is ready.
+    fn look_after_updates(&mut self, ctx: &Context) {
+        if !self.is_up {
+            self.is_up = self.began.elapsed() >= WORKS_AFTER;
+            if self.is_up {
+                app_update::is_up();
+            } else {
+                ctx.request_repaint_after(WORKS_AFTER);
+            }
+        }
+        if self.desk.app.updates.look().step == Step::Restarting && !self.is_closing {
+            self.keep_all();
+            self.is_closing = self.desk.app.updates.hand_over();
+            if self.is_closing {
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+        }
+    }
+
     fn keep_view(&mut self, at_once: bool) {
         let (shell, desk) = (&self.shell, &self.desk);
         if let Some(view) = &mut self.view {
@@ -71,6 +120,9 @@ impl Window {
         }
     }
 }
+
+/// A window that has been drawn for so long works.
+const WORKS_AFTER: Duration = Duration::from_secs(4);
 
 /// The memory for decoded pictures: some seconds of 4K.
 const PICTURE_BYTES: usize = 3 << 30;
@@ -106,12 +158,10 @@ impl eframe::App for Window {
             work.keep(&self.desk.app.store);
         }
         self.keep_view(false);
+        self.look_after_updates(ui.ctx());
     }
 
     fn on_exit(&mut self) {
-        if let Some(work) = &mut self.work {
-            work.close(&self.desk.app.store);
-        }
-        self.keep_view(true);
+        self.keep_all();
     }
 }

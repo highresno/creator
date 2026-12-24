@@ -1,6 +1,7 @@
 //! What he has chosen in the settings window, and the commands that open it. Kept by the window, never in a project.
 
-use crate::{ActsOn, Command, Need, ViewRequest};
+use crate::needs::when;
+use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,7 +40,15 @@ impl SettingsPage {
 }
 
 pub fn commands() -> Vec<Command> {
-    vec![open("app.settings", None), open("app.keys", Some(SettingsPage::Keys))]
+    let updates = Command::new("app.updates", Need::Check(updates_itself), ActsOn::NotLayers, |app| {
+        app.requests.push(ViewRequest::OpenUpdates);
+        Ok(())
+    });
+    vec![open("app.settings", None), open("app.keys", Some(SettingsPage::Keys)), updates]
+}
+
+fn updates_itself(app: &App) -> Result<(), Reason> {
+    when(app.updates.look().installed.is_some(), "not_a_build")
 }
 
 /// `None` = the page he was on.

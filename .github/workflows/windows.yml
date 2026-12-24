@@ -66,3 +66,44 @@ jobs:
             Pop-Location
           }
           if ($failed) { Write-Output "Failed: $failed"; exit 1 }
+  # The program he opens, for the update button.
+  program:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y nasm clang gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64
+      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: .libs
+          key: libs-windows-${{ hashFiles('.cargo/config.toml', 'xtask/src/libs.rs') }}
+      - run: |
+          sudo apt-get install -y "libclang-$(clang -dumpversion | cut -d. -f1)-dev"
+          echo "LIBCLANG_PATH=$(dirname "$(dirname "$(clang -print-resource-dir)")")" >> "$GITHUB_ENV"
+      - run: cargo xtask release
+        env:
+          APP_CHANNEL: ${{ github.ref_name == 'main' && 'stable' || 'experimental' }}
+          APP_COMMIT: ${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program
+          path: target/x86_64-pc-windows-gnu/release/video_app.exe
+          retention-days: 1
+  publish:
+    needs: [program, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 100
+      - uses: actions/download-artifact@v4
+        with:
+          name: program
+          path: program
+      - run: .github/publish.sh program/video_app.exe "$CHANNEL" "$GITHUB_SHA"
+        env:
+          CHANNEL: ${{ github.ref_name == 'main' && 'stable' || 'experimental' }}
+          GH_TOKEN: ${{ github.token }}

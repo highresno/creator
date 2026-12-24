@@ -1,6 +1,7 @@
 //! The one line at the top: the app's own menu, the open comps, the layouts.
 
 use crate::docking::{Docking, Layouts};
+use crate::updates::UpdateButton;
 use app_labels::text as label;
 use app_project::CompId;
 use app_ui_kit::buttons::{Button, command_button, tip, word_tab};
@@ -15,6 +16,7 @@ use app_ui_kit::{Align, Align2, Desk, Id, PointerButton, Rect, Sense, Ui, brand,
 #[derive(Default)]
 pub struct TopBar {
     renames: Option<(Renamed, String)>,
+    pub updates: UpdateButton,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,7 +31,7 @@ const APP_MENU: [&[&str]; 5] = [
     &["file.new_project", "file.open_project", "file.save_project_as", "file.import", "file.export"],
     &["app.search"],
     &["layout.undo", "layout.redo"],
-    &["app.settings"],
+    &["app.settings", "app.updates"],
 ];
 
 const TAB_TOP: f32 = 7.0;
@@ -38,6 +40,7 @@ const CLOSE: f32 = 18.0;
 impl TopBar {
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, bar: Rect, docking: &mut Docking) {
         app_menu(ui, desk, Rect::from_min_size(bar.min + vec2(8.0, 4.0), vec2(tokens::TILE, tokens::TILE)));
+        let bar = self.updates.show(ui, desk, bar);
         let layouts = self.layouts(ui, desk, bar, docking);
         self.comps(ui, desk, Rect::from_min_max(pos2(bar.left() + 52.0, bar.top()), pos2(layouts - 8.0, bar.bottom())));
     }

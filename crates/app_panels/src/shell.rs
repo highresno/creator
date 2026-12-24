@@ -113,6 +113,7 @@ impl Shell {
                 ViewRequest::ToggleList(_) => {}
                 ViewRequest::PickParent => crate::layer_menus::parent(ui.ctx(), None),
                 ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
+                ViewRequest::OpenUpdates => self.top_bar.updates.open(),
                 ViewRequest::OpenExport => self.export.open(),
                 ViewRequest::OpenSettings(page) => self.settings.open(page),
                 ViewRequest::PickColorProfile => {}

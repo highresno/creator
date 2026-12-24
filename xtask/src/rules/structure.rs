@@ -6,7 +6,7 @@ pub const LAYERS: &[&[&str]] = &[
     &["app_time", "app_geom", "app_color", "app_media_ffi"],
     &["app_project"],
     &["app_format", "app_labels"],
-    &["app_media", "app_text", "app_path", "app_paint", "app_expr"],
+    &["app_media", "app_text", "app_path", "app_paint", "app_expr", "app_update"],
     &["app_render", "app_audio"],
     &["app_export"],
     &["app_commands"],

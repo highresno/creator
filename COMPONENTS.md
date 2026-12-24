@@ -136,6 +136,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A row that is not a value of the project | `rows::plain` | `rows.rs` |
 | A button with words | `buttons::word_button` | `buttons.rs` |
 | How far something has come | `paint::progress` | `paint.rs` |
+| A round button in the corner of the top bar, with a dot for something new | `buttons::round` | `buttons.rs` |
+| What hangs under a button until he clicks elsewhere | `dialog::under` | `dialog.rs` |
 | The next film, and how far the one being made is | `App::export` | `crates/app_commands/src/export.rs` |
 | Menus | `menu::open`, `menu::show` | `menu.rs` |
 | Menus: icons, colours, red rows, menus inside menus, the label colours | `menu::open`, `menu::show`, `Row`, `Menu::submenu`, `Menu::labels` | `menu.rs` |

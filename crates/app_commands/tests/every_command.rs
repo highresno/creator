@@ -185,6 +185,7 @@ const SCENES: &[Scene] = &[
         add_paint(a, 1);
         a.go_to(Frame(400));
     }),
+    ("a program that updates itself", &[], handed_out),
 ];
 
 /// The pointer is on this value of the active layer.
@@ -299,6 +300,11 @@ fn add_files(app: &mut App) -> Vec<Thing> {
     let files = kinds.map(file).to_vec();
     let made = app.store.edit("add", app.place(), |e| Ok(e.add_files(files, None, 0))).unwrap();
     made.into_iter().map(Thing::Media).collect()
+}
+
+fn handed_out(app: &mut App) {
+    let installed = Some((app_update::Channel::Experimental, "a1".into()));
+    app.updates = app_update::Updates::only_showing(app_update::Look { installed, ..Default::default() });
 }
 
 fn lock_first(app: &mut App) {

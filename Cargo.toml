@@ -24,6 +24,7 @@ app_text = { path = "crates/app_text" }
 app_path = { path = "crates/app_path" }
 app_paint = { path = "crates/app_paint" }
 app_commands = { path = "crates/app_commands" }
+app_update = { path = "crates/app_update" }
 app_ui_kit = { path = "crates/app_ui_kit" }
 app_panels = { path = "crates/app_panels" }
 app_render = { path = "crates/app_render" }
