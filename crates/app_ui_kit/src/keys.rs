@@ -23,13 +23,16 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
         return;
     }
     for (key, modifiers) in pressed(ctx) {
+        if key == Key::Escape && ctx.data(|d| d.get_temp(escape_used())) == Some(ctx.cumulative_pass_nr()) {
+            continue;
+        }
         let Some(key) = written(key, modifiers) else { continue };
         let panel = panel.unwrap_or(Panel::Viewer);
         let pointed = desk.app.session.pointed.clone();
         match (key.as_str(), pointed.value) {
             (RESET, _) if pointed.name.is_some() => desk.run("name.reset"),
             (RESET, Some(at)) => {
-                let done = desk.app.reset_value(&at);
+                let done = desk.app.reset_part(&at, pointed.component);
                 desk.check(done);
             }
             (KEY_HERE, Some(at)) if desk.app.has_key_here(&at) == Some(false) => {
@@ -130,7 +133,20 @@ pub fn cancelled(ctx: &Context) -> bool {
     if right {
         ctx.data_mut(|d| d.insert_temp(no_menu(), true));
     }
+    if escape {
+        use_escape(ctx);
+    }
     escape || right
+}
+
+fn escape_used() -> Id {
+    Id::unique("escape_used")
+}
+
+/// Esc has ended something in this picture, so it does nothing more, such as leaving what is picked.
+fn use_escape(ctx: &Context) {
+    let now = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(escape_used(), now));
 }
 
 /// Where the menu is wanted, when the right button was clicked on this and nothing was cancelled with it.
@@ -272,7 +288,11 @@ pub(crate) fn entered(ctx: &Context) -> bool {
 
 /// Esc, and only that: typing is dropped.
 pub fn escaped(ctx: &Context) -> bool {
-    ctx.input(|i| i.key_pressed(Key::Escape))
+    let escape = ctx.input(|i| i.key_pressed(Key::Escape));
+    if escape {
+        use_escape(ctx);
+    }
+    escape
 }
 
 #[cfg(test)]

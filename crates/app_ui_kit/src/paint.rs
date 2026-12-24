@@ -2,7 +2,7 @@
 
 use crate::tokens::{self, Type};
 use egui::text::{LayoutJob, TextWrapping};
-use egui::{Align2, Color32, Galley, Painter, Pos2, Rect, Stroke, StrokeKind};
+use egui::{Align2, Color32, Galley, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, pos2};
 use std::sync::Arc;
 
 /// Draws text and says where it is.
@@ -125,4 +125,27 @@ pub fn arc(center: Pos2, radius: f32, [from, to]: [f32; 2]) -> Vec<Pos2> {
     let steps = ((to - from).abs() / 3.0).ceil().max(1.0);
     let at = |i: i32| center + egui::Vec2::angled((from + (to - from) * i as f32 / steps).to_radians()) * radius;
     (0..=steps as i32).map(at).collect()
+}
+
+/// The colours from left to right, the same way apart.
+pub fn across(rect: Rect, colors: &[Color32]) -> Shape {
+    let mut mesh = Mesh::default();
+    let last = (colors.len().max(2) - 1) as f32;
+    for (i, color) in colors.iter().enumerate() {
+        let x = rect.left() + rect.width() * i as f32 / last;
+        mesh.colored_vertex(pos2(x, rect.top()), *color);
+        mesh.colored_vertex(pos2(x, rect.bottom()), *color);
+        if i > 0 {
+            let first = 2 * i as u32 - 2;
+            mesh.add_triangle(first, first + 1, first + 2);
+            mesh.add_triangle(first + 1, first + 2, first + 3);
+        }
+    }
+    Shape::mesh(mesh)
+}
+
+/// Takes the corners off what was drawn in `rect`: a mesh has none of its own. `around` = what is beside it.
+pub fn rounded(painter: &Painter, rect: Rect, corners: egui::CornerRadius, around: Color32) {
+    let wide = f32::from(corners.nw) / 2.0;
+    painter.rect_stroke(rect, corners, Stroke::new(wide, around), StrokeKind::Outside);
 }

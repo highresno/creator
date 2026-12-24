@@ -10,6 +10,9 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | An effect with a blend mode is there also while its values change nothing (Exposure 0 with Multiply darkens) | The picture jumped when a keyframed value left 0 | yes |
 | 2026-12-24 | On an adjustment layer the edge of the shape is as soft as the blur's Mix and mask say | At 1 % it was as soft as at 100 % | yes |
 | 2026-12-24 | Corner Pin works in the strongest perspectives | The prototype showed nothing | yes |
+| 2026-12-24 | A point or a stop that is pulled out is gone from the picture while he still holds it | He sees what he gets before he lets go | yes |
+| 2026-12-24 | The numbers under a curve and a gradient can be dragged too | They are the same number box as everywhere else | yes |
+| 2026-12-24 | Esc in the middle of a drag only takes the drag back; what is picked stays picked | It did two things at once | yes |
 | 2026-12-24 | The list of keys in Settings is made from the keys the app really has, so there is no column of verbs, and Num and arrows are on the keyboard too | The prototype kept a second list by hand | yes |
 | 2026-12-24 | "Recent" in the colour picker is there from the first colour he picks | An empty row says nothing | yes |
 | 2026-12-24 | A colour taken from the picture is the light that is there, also above white | The prototype read what the screen showed | yes |

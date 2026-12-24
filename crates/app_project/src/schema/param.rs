@@ -32,6 +32,8 @@ pub enum DefaultValue {
     NoPath,
     BlackToWhite,
     StraightCurves,
+    /// One line, for a number.
+    StraightCurve,
     NoStyledText,
     /// The font that is part of the app.
     BuiltInFont,
@@ -69,6 +71,8 @@ pub enum Control {
     Path,
     Gradient,
     Curves,
+    /// One line, for a number.
+    Curve,
     StyledText,
     Font,
     Tags,
@@ -253,7 +257,7 @@ impl ParamSpec {
             DefaultValue::Ref(_) => Value::Ref(None),
             DefaultValue::NoPath => Value::Path(Path::default().into()),
             DefaultValue::BlackToWhite => Value::Gradient(Gradient::black_to_white().into()),
-            DefaultValue::StraightCurves => Value::Curves(Curves::straight().into()),
+            DefaultValue::StraightCurves | DefaultValue::StraightCurve => Value::Curves(Curves::straight().into()),
             DefaultValue::NoStyledText => Value::StyledText(StyledText::default().into()),
             DefaultValue::BuiltInFont => Value::Font(Font::built_in().into()),
             DefaultValue::NoTags => Value::Tags(Vec::new().into()),
@@ -285,6 +289,7 @@ impl ParamSpec {
             ValueKind::Ref(to) => Control::Picker(to.unwrap_or(ThingKind::Layer)),
             ValueKind::Path => Control::Path,
             ValueKind::Gradient => Control::Gradient,
+            ValueKind::Curves if self.default == DefaultValue::StraightCurve => Control::Curve,
             ValueKind::Curves => Control::Curves,
             ValueKind::StyledText => Control::StyledText,
             ValueKind::Font => Control::Font,

@@ -25,7 +25,7 @@ blend.screen	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_m
 blend.soft_light	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
 blend.subtract	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
 blend.vivid_light	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
-effect.curves	3	partial	app_render/tests/pictures/colors.rs::curves_go_through_their_points_first_all_then_each_color
+effect.curves	3	not_verified	video_app/tests/window/curves.rs::a_press_on_the_graph_makes_a_point_and_dragging_moves_it
 effect.gaussian_blur	3	not_verified	app_render/tests/pictures/layers.rs::a_blur_spreads_the_light_and_keeps_all_of_it
 command.app.keys	4	not_verified	video_app/tests/window/settings.rs::every_key_is_seen_as_a_table_and_on_a_keyboard
 command.app.settings	4	not_verified	video_app/tests/window/settings.rs::settings_open_on_a_page_and_close_with_a_click_beside_them
@@ -332,8 +332,8 @@ effect.displace	8	not_verified	app_render/tests/pictures/shapes.rs::displace_mov
 effect.effect_nodes	8	open	
 effect.exposure	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
 effect.glow	8	not_verified	app_render/tests/pictures/shapes.rs::a_glow_adds_light_around_what_is_bright
-effect.gradient	8	partial	app_render/tests/pictures/shapes.rs::gradients_go_from_edge_to_edge
-effect.gradient_map	8	partial	app_render/tests/pictures/colors.rs::a_gradient_map_paints_dark_to_bright
+effect.gradient	8	not_verified	app_render/tests/pictures/shapes.rs::gradients_go_from_edge_to_edge
+effect.gradient_map	8	not_verified	video_app/tests/window/curves.rs::a_press_on_the_strip_makes_a_stop_with_the_colour_that_was_there
 effect.grain	8	not_verified	app_render/tests/pictures/shapes.rs::grain_is_new_on_every_frame_only_when_it_should
 effect.hue_saturation	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
 effect.invert	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says

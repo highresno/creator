@@ -1,14 +1,19 @@
 //! One value, shown and changed. The ONE place for it: Properties, the timeline and Nodes all use these. What a value
 //! looks like follows from its `ParamSpec`; no panel chooses.
 
+mod boxed;
 mod choice;
 pub mod code;
 mod color;
+mod curves;
 mod in_words;
 mod number;
+mod ramp;
+mod unfolded;
 mod value_menu;
 
 use crate::buttons::switch;
+use crate::menu::Menu;
 use crate::paint::frame;
 use crate::{Desk, keys, menu, picker, tokens};
 use app_commands::Part;
@@ -18,6 +23,7 @@ use choice::choice;
 pub use color::pick;
 use egui::{Color32, Id, Rect, Response, Ui, pos2};
 use number::{link_button, number};
+use unfolded::small_picture;
 
 /// What a field is about.
 pub struct Field<'a> {
@@ -57,11 +63,10 @@ pub fn control(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, colu
         }
         Control::Dropdown => choice(ui, desk, field, rect, &value),
         Control::Color => color::color(ui, desk, field, rect, &value),
+        Control::Curves | Control::Curve | Control::Gradient => with_room(ui, desk, field, rect, &value),
         Control::Text
         | Control::Picker(_)
         | Control::Path
-        | Control::Gradient
-        | Control::Curves
         | Control::StyledText
         | Control::Font
         | Control::Tags
@@ -70,13 +75,34 @@ pub fn control(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, colu
 }
 
 /// How high a value is that needs the whole width and has no name before it. `None` = an ordinary row.
-pub fn tall(_ui: &Ui, _desk: &Desk, _at: &Address, _spec: &ParamSpec, _wide: f32) -> Option<f32> {
-    None
+pub fn tall(_ui: &Ui, _desk: &Desk, _at: &Address, spec: &ParamSpec, wide: f32) -> Option<f32> {
+    match spec.control() {
+        Control::Curves => Some(curves::height(wide, false)),
+        Control::Curve => Some(curves::height(wide, true)),
+        Control::Gradient => Some(ramp::height()),
+        _ => None,
+    }
+}
+
+/// Over a field that takes the whole width.
+const TOP: f32 = 2.0;
+
+/// What needs the whole width: itself, or a small picture that opens it.
+fn with_room(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) {
+    let one = field.spec.control() == Control::Curve;
+    match value {
+        Value::Curves(now) if field.small => curves::small(ui, desk, field, rect, now, one),
+        Value::Curves(now) => curves::curves(ui, desk, field, rect, now, one),
+        Value::Gradient(now) if field.small => ramp::small(ui, desk, field, rect, now),
+        Value::Gradient(now) => ramp::ramp(ui, desk, field, rect, now),
+        _ => {}
+    }
 }
 
 /// After all panels: what floats over them because of a value.
 pub fn floating(ui: &Ui, desk: &mut Desk) {
     code::floating(ui, desk);
+    unfolded::show(ui, desk);
     picker::show(ui, desk);
     color::follow(ui.ctx(), desk);
 }
@@ -121,6 +147,18 @@ fn now(desk: &Desk, at: &Address) -> Option<Value> {
 /// Backspace, I and the commands about one value work on the one under the pointer; the right button opens its menu.
 /// `component` = the number of a pair.
 fn touched(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: &Response, component: Option<u8>) {
+    touched_with(ui, desk, field, response, component, |_, _| {});
+}
+
+/// `more` = rows of its own, over those every value has.
+fn touched_with(
+    ui: &Ui,
+    desk: &mut Desk,
+    field: &Field<'_>,
+    response: &Response,
+    component: Option<u8>,
+    more: impl FnOnce(&mut Menu<'_>, &mut Desk),
+) {
     let pulled_to = desk.pulling && ui.rect_contains_pointer(response.rect);
     if pulled_to {
         frame(ui.painter(), response.rect, tokens::RADIUS, tokens::ACCENT);
@@ -133,7 +171,29 @@ fn touched(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: &Response, com
     if let Some(at) = keys::menu_wanted(response) {
         menu::open(ui.ctx(), menu_id, at, tokens::MENU_MIN_WIDTH);
     }
-    value_menu::show(ui, desk, field, menu_id);
+    menu::show(ui.ctx(), menu_id, |m| {
+        more(m, desk);
+        value_menu::rows(m, desk, field);
+    });
+}
+
+/// What it follows decides, not he.
+fn follows(desk: &Desk, at: &Address) -> bool {
+    desk.app.store.project().prop(at).is_some_and(|p| !p.drivers.is_empty())
+}
+
+/// The same new value on all picked layers. `going` = he has not let go yet.
+fn put(desk: &mut Desk, field: &Field<'_>, going: bool, new: Value) {
+    if follows(desk, field.at) {
+        desk.say("reason.follows_another");
+        return;
+    }
+    let done = if going {
+        desk.app.drag_value(field.at, |_| new.clone())
+    } else {
+        desk.app.set_value(field.at, |_| new.clone())
+    };
+    desk.check(done);
 }
 
 /// Yellow when it has keys, stronger when one is on this frame. Violet when it follows something.

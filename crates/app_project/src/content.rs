@@ -2,6 +2,7 @@
 
 mod drawing;
 mod font;
+mod shaping;
 mod tones;
 
 pub use drawing::{BrushStroke, Drawing};

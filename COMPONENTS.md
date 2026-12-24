@@ -85,6 +85,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | A colour as he picks it: its numbers, how it is written, light above white | `Picked`, `Written`, `hex` | `crates/app_color/src/picked.rs` |
 | The colours he used last and those he keeps | `App::shelf` | `crates/app_commands/src/shelf.rs` |
 | Reading a few pixels back from the card without waiting | `Reading` | `crates/app_render/src/glance.rs` |
+| Points and stops that come, move and go | `Curves::with_point_at`, `Gradient::with_stop_at` and their neighbours | `crates/app_project/src/content/shaping.rs` |
+| What a value was before he touched it | `Project::default_of`, `App::is_as_new` | `crates/app_project/src/project.rs` |
 | Changing a value on all picked layers, its keys, its reset | `App::drag_value`, `set_value`, `toggle_key`, `reset_value` | `crates/app_commands/src/values.rs` |
 | Picking layers with a click | `App::pick_one` | `crates/app_commands/src/app.rs` |
 | What the pointer is on (a value, a name, a layer), for commands | `App::session.pointed`; panels say it while they draw | `crates/app_commands/src/app.rs` |
@@ -120,6 +122,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A colour to look at or choose | `swatch` | `swatch.rs` |
 | Taking a colour from a picture in a panel | `picker::sample` | `picker/loupe.rs` |
 | The colour picker for a colour in the project, from any place | `fields::pick` | `fields/color.rs` |
+| Curves and gradients, whole or as a small picture in a low row (`Field::small`) | come with `fields::control`; how high: `fields::tall` | `fields/curves.rs`, `fields/ramp.rs`, `fields/unfolded.rs` |
+| Taking hold of a point, a stop or a handle | `grip` | `grip.rs` |
 | The code editor of a value, and its line under a row | `fields::code::open`, `line` | `fields/code.rs` |
 | The menu of a value | comes with `fields::control` | `fields/value_menu.rs` |
 | How a number is shown, typed and dragged | `shown`, `typed`, `dragged`, `rounded` | `numbers.rs` |

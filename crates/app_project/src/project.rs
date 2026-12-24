@@ -511,6 +511,22 @@ impl Project {
         Sizes { comp: comp.size.map(f64::from), layer: self.layer_size(comp, layer) }
     }
 
+    /// What the defaults of this thing's values may depend on.
+    pub fn sizes_of(&self, owner: Thing) -> Option<Sizes> {
+        let holder = if let Thing::Item(id) = owner { self.holder(id)? } else { owner };
+        let Some(comp) = self.comp_of(holder) else { return Some(Sizes { comp: [0.0; 2], layer: [0.0; 2] }) };
+        let whole = comp.size.map(f64::from);
+        Some(match holder {
+            Thing::Layer(id) => self.sizes(comp, comp.layer(id)?),
+            _ => Sizes { comp: whole, layer: whole },
+        })
+    }
+
+    /// What a value is before he touches it.
+    pub fn default_of(&self, at: &Address) -> Option<Value> {
+        Some(self.spec(at)?.default_value(self.sizes_of(at.owner)?))
+    }
+
     /// Where everything is, for a project fresh from a file. `check` finds the same, and faults too.
     pub(crate) fn work_out_homes(&self) -> Homes {
         let mut homes = Homes::new();

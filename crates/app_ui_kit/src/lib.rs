@@ -7,6 +7,7 @@ pub mod cursors;
 mod desk;
 pub mod dialog;
 pub mod fields;
+pub mod grip;
 pub mod icons;
 pub mod keys;
 pub mod landing;

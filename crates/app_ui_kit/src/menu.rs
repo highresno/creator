@@ -386,10 +386,11 @@ impl<'a> Menu<'a> {
         self.command_row(desk, id, &Row::default());
     }
 
-    /// The same with an icon, a caption or a warning colour.
+    /// The same with an icon, a caption or a warning colour. `words` in `look` say more exactly what it does now.
     pub fn command_row(&mut self, desk: &mut Desk, id: &str, look: &Row<'_>) {
-        let (words, grey) = (desk.name_of(id), desk.why_not(id).is_some());
-        let row = Row { words: &words, key: app_commands::keys::key_of(id), grey, ..look.clone() };
+        let (name, grey) = (desk.name_of(id), desk.why_not(id).is_some());
+        let words = if look.words.is_empty() { &name } else { look.words };
+        let row = Row { words, key: app_commands::keys::key_of(id), grey, ..look.clone() };
         if self.row(&row) == Pointed::Chosen {
             desk.run(id);
         }

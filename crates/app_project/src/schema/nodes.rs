@@ -91,7 +91,7 @@ pub static NODES: &[ItemSpec] = &[
     ),
     node!("average", []),
     node!("coordinates", [ParamSpec::choice("coordinate_unit", &["normalized", "uniform", "pixels"], "normalized")]),
-    node!("number_curve", [plain("curve_value", 0.5), ParamSpec::new("number_curve", DefaultValue::StraightCurves)]),
+    node!("number_curve", [plain("curve_value", 0.5), ParamSpec::new("number_curve", DefaultValue::StraightCurve)]),
     node!(
         "random",
         [

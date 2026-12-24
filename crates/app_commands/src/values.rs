@@ -4,7 +4,7 @@
 //! Resetting gives each its own default. One action = one step.
 
 use crate::App;
-use app_project::{Address, CompId, Edit, EditError, Prop, Value};
+use app_project::{Address, CompId, Edit, EditError, Prop, Value, ValueKind};
 use app_time::Fps;
 
 /// The number of a value that a field shows. Rotation is one number shown as whole turns and the rest.
@@ -138,6 +138,27 @@ impl App {
 
     pub fn reset_value(&mut self, at: &Address) -> Result<(), EditError> {
         self.on_same("step.reset_value", at, |e, at| e.reset_value(at))
+    }
+
+    /// Whether resetting it would change nothing, on any of the picked layers.
+    pub fn is_as_new(&self, at: &Address) -> bool {
+        let project = self.store.project();
+        let as_new = |at: &Address| {
+            let new = project.default_of(at).map(Prop::fixed);
+            new.as_ref() == project.prop(at)
+        };
+        self.same_value(at).iter().all(as_new)
+    }
+
+    /// Backspace over one line of the curves puts only that one back.
+    pub fn reset_part(&mut self, at: &Address, component: Option<u8>) -> Result<(), EditError> {
+        match (self.store.project().prop(at).map(|p| p.base.kind()), component) {
+            (Some(ValueKind::Curves), Some(channel)) => self.set_value(at, |was| match was {
+                Value::Curves(curves) => Value::Curves(curves.with_straight(channel.into()).into()),
+                other => other.clone(),
+            }),
+            _ => self.reset_value(at),
+        }
     }
 
     /// Whether this value has a key on this frame. `None` = it can not have any.

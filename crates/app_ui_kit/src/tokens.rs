@@ -113,6 +113,7 @@ pub const CONTROL_SMALL: f32 = 24.0;
 pub const TILE: f32 = 32.0;
 /// A row with a value of an effect, a shape or an animator.
 pub const PART_ROW: f32 = 34.0;
+pub const PART_HEADING: f32 = 28.0;
 pub const ICON: f32 = 16.0;
 pub const ICON_LARGE: f32 = 18.0;
 pub const ICON_SMALL: f32 = 14.0;
@@ -131,6 +132,20 @@ pub const TAB_MAX: f32 = 220.0;
 pub const PANEL_TAB_MAX: f32 = 180.0;
 pub const TAB: f32 = 26.0;
 pub const FIELD_WIDTH: f32 = 64.0;
+/// The number boxes under a curve or a gradient.
+pub const BOX_WIDTH: f32 = 40.0;
+/// A point on a curve, and how near a press must be to be on it.
+pub const POINT: f32 = 8.0;
+pub const POINT_REACH: f32 = 8.0;
+/// The strip of a gradient, and a stop under it.
+pub const RAMP: f32 = 20.0;
+pub const STOP: f32 = 12.0;
+/// The curves of the colours that are not picked.
+pub const OTHER_LINE: f32 = 0.35;
+/// How much is left of what goes when he lets go of it.
+pub const GOING: f32 = 0.3;
+/// What opens under a small picture of a curve or a gradient.
+pub const UNFOLDED: f32 = 240.0;
 pub const SWITCH: [f32; 2] = [32.0, 18.0];
 pub const SWITCH_KNOB: f32 = 12.0;
 pub const SWATCH: [f32; 2] = [28.0, 16.0];

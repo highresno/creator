@@ -1,12 +1,10 @@
 //! What he drags a colour in: the field with saturation and value, and the tracks. A track is the same for hue, alpha,
 //! brightness and every number of a model.
 
-use crate::paint::{checker, hairline};
+use crate::paint::{across, checker, hairline, rounded};
 use crate::tokens;
 use app_color::Picked;
-use egui::{
-    Color32, CornerRadius, CursorIcon, Id, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, pos2,
-};
+use egui::{Color32, CursorIcon, Id, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Ui, pos2};
 use egui::{StrokeKind, vec2};
 
 /// Where the pointer is in `rect`, 0 to 1 both ways, while the button is down.
@@ -27,7 +25,7 @@ pub fn field(ui: &Ui, id: Id, rect: Rect, picked: &mut Picked) -> bool {
     let painter = ui.painter();
     painter.add(across(rect, &[tokens::AS_IT_IS, tokens::screen(full.screen())]));
     painter.add(down(rect, [Color32::TRANSPARENT, tokens::NO_LIGHT]));
-    round(painter, rect, tokens::RADIUS);
+    rounded(painter, rect, tokens::RADIUS, tokens::FLOATING);
     let at = pos2(
         rect.left() + rect.width() * picked.saturation as f32,
         rect.top() + rect.height() * (1.0 - picked.value) as f32,
@@ -57,29 +55,12 @@ impl Track<'_> {
         }
         painter.add(across(line, self.colors));
         let corners = tokens::RADIUS_TRACK;
-        round(painter, line, corners);
+        rounded(painter, line, corners, tokens::FLOATING);
         painter.rect_stroke(line, corners, hairline(tokens::BORDER), StrokeKind::Inside);
         let at = to.unwrap_or(self.at).clamp(0.0, 1.0) as f32;
         handle(painter, pos2(line.left() + line.width() * at, line.center().y), self.thumb);
         to
     }
-}
-
-/// The colours from left to right.
-pub fn across(rect: Rect, colors: &[Color32]) -> Shape {
-    let mut mesh = Mesh::default();
-    let last = (colors.len().max(2) - 1) as f32;
-    for (i, color) in colors.iter().enumerate() {
-        let x = rect.left() + rect.width() * i as f32 / last;
-        mesh.colored_vertex(pos2(x, rect.top()), *color);
-        mesh.colored_vertex(pos2(x, rect.bottom()), *color);
-        if i > 0 {
-            let first = 2 * i as u32 - 2;
-            mesh.add_triangle(first, first + 1, first + 2);
-            mesh.add_triangle(first + 1, first + 2, first + 3);
-        }
-    }
-    Shape::mesh(mesh)
 }
 
 fn down(rect: Rect, [top, bottom]: [Color32; 2]) -> Shape {
@@ -92,12 +73,6 @@ fn down(rect: Rect, [top, bottom]: [Color32; 2]) -> Shape {
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(1, 2, 3);
     Shape::mesh(mesh)
-}
-
-/// Takes the corners off what was drawn in `rect`: a mesh has none of its own.
-fn round(painter: &Painter, rect: Rect, corners: CornerRadius) {
-    let wide = f32::from(corners.nw) / 2.0;
-    painter.rect_stroke(rect, corners, Stroke::new(wide, tokens::FLOATING), StrokeKind::Outside);
 }
 
 /// The round handle: a white ring with a dark line around it, so it is seen on any colour.

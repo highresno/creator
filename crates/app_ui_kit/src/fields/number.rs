@@ -1,6 +1,6 @@
 //! Numbers of the project: a slider when both ends are known, else a box (`NumberBox`).
 
-use super::{Field, code, fill, now, touched};
+use super::{Field, code, fill, follows, now, touched};
 use crate::buttons::Button;
 use crate::number_box::{Change, NumberBox};
 use crate::{Desk, numbers, tokens};
@@ -20,7 +20,7 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
     if let Some(response) = response {
         touched(ui, desk, field, &response, component(part));
     }
-    let follows = desk.app.store.project().prop(field.at).is_some_and(|p| !p.drivers.is_empty());
+    let follows = follows(desk, field.at);
     let link = desk.app.link_of(field.at);
     let done = match change {
         Change::Nothing => Ok(()),

@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod bench;
+mod curves;
 mod docking;
 mod export;
 mod files;

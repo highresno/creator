@@ -2,23 +2,19 @@
 
 use super::Field;
 use super::in_words::in_words;
-use crate::menu::{self, Menu, Pointed, Row};
+use crate::menu::{Menu, Pointed, Row};
 use crate::rows::name_of;
 use crate::{Desk, keys};
 use app_commands::Copied;
 use app_project::Address;
-use egui::{Id, Ui};
 
-pub(super) fn show(ui: &Ui, desk: &mut Desk, field: &Field<'_>, id: Id) {
-    menu::show(ui.ctx(), id, |m| rows(m, desk, field));
-}
-
-fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>) {
+pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>) {
     let copied = desk.app.session.copied.clone();
     let says =
         |desk: &Desk, words: fn(&Desk, &Copied) -> String| copied.as_ref().map_or(String::new(), |c| words(desk, c));
     let (value, whence) = (says(desk, copied_value), says(desk, copied_from));
-    plain(m, desk, "menu.reset", Some(keys::RESET), false, |desk| desk.app.reset_value(field.at));
+    let as_new = desk.app.is_as_new(field.at);
+    plain(m, desk, "menu.reset", Some(keys::RESET), as_new, |desk| desk.app.reset_value(field.at));
     m.command(desk, "value.copy_value");
     m.command_row(desk, "value.paste_value", &Row { caption: &value, ..Row::default() });
     if field.spec.keyable {
@@ -35,8 +31,12 @@ fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>) {
     m.command(desk, "value.select_driven");
     if field.spec.keyable {
         m.line();
-        m.command(desk, "value.expression");
-        m.command(desk, "value.expression_toggle");
+        let code = desk.app.store.project().prop(field.at).and_then(|p| p.expression.as_ref()).map(|e| e.enabled);
+        let words = |label| Row { words: app_labels::text(label), ..Row::default() };
+        let edit = if code.is_some() { "menu.edit_expression" } else { "menu.add_expression" };
+        m.command_row(desk, "value.expression", &words(edit));
+        let turn = if code == Some(false) { "menu.expression_on" } else { "menu.expression_off" };
+        m.command_row(desk, "value.expression_toggle", &words(turn));
         m.command(desk, "value.expression_bake");
         m.command(desk, "value.expression_remove");
     }

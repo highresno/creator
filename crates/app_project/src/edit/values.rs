@@ -64,8 +64,8 @@ impl Edit<'_> {
 
     /// Back to the default. Keys, drivers and the expression go with it.
     pub fn reset_value(&mut self, at: &Address) -> Result<(), EditError> {
-        let (spec, sizes) = (self.spec(at)?, self.sizes(at.owner)?);
-        *self.prop(at)? = Prop::fixed(spec.default_value(sizes));
+        let new = self.project.default_of(at).ok_or(EditError::Missing("the value"))?;
+        *self.prop(at)? = Prop::fixed(new);
         Ok(())
     }
 
@@ -97,16 +97,6 @@ impl Edit<'_> {
 
     /// What defaults are counted from: the layer a thing is on, else its comp, else nothing (a graph).
     pub(super) fn sizes(&self, owner: Thing) -> Result<Sizes, EditError> {
-        let holder = if let Thing::Item(id) = owner { self.project.holder(id) } else { Some(owner) };
-        let holder = holder.ok_or(EditError::Missing("the owner"))?;
-        let Some(comp) = self.project.comp_of(holder) else { return Ok(Sizes { comp: [0.0; 2], layer: [0.0; 2] }) };
-        let whole = comp.size.map(f64::from);
-        Ok(match holder {
-            Thing::Layer(id) => {
-                let layer = comp.layer(id).ok_or(EditError::Missing("the layer"))?;
-                self.project.sizes(comp, layer)
-            }
-            _ => Sizes { comp: whole, layer: whole },
-        })
+        self.project.sizes_of(owner).ok_or(EditError::Missing("the owner"))
     }
 }

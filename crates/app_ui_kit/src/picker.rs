@@ -8,7 +8,7 @@ mod lines;
 mod loupe;
 mod swatches;
 
-pub use area::{Track, across, handle};
+pub use area::{Track, handle};
 pub use loupe::{Probe, SEEN, sample};
 
 use crate::buttons::{Button, Look, tip};
