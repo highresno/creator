@@ -111,8 +111,10 @@ fn insides(row: Rect) -> Rect {
     Rect::from_min_max(least, row.max - vec2(tokens::SPACE_2, tokens::HAIRLINE + 1.5))
 }
 
+/// What its name leaves free. A name that is too long is cut, never what is chosen.
 fn after_name(ui: &Ui, inside: Rect, name: &str) -> Rect {
-    inside.with_min_x(inside.left() + width(ui.painter(), name, Type::Label) + tokens::SPACE_2)
+    let end = inside.left() + width(ui.painter(), name, Type::Label) + tokens::SPACE_2;
+    inside.with_min_x(end.min(inside.right() - tokens::FIELD_WIDTH).max(inside.left()))
 }
 
 fn value_row(

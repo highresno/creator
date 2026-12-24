@@ -8,7 +8,7 @@ use egui::{Key, Modifiers};
 
 /// The names and the boxes of two rows of Transform.
 const OPACITY: [f32; 2] = [1420.0, 205.0];
-const ROTATION: [f32; 2] = [1420.0, 364.0];
+const ROTATION: [f32; 2] = [1420.0, 396.0];
 const BOX: f32 = 1560.0;
 
 fn active(bench: &mut Bench) -> LayerId {
