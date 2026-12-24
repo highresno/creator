@@ -1,5 +1,6 @@
 //! Files and comps as layers. The ONE way they get there: dropped in the timeline, in the viewer or as a new comp.
 
+use crate::App;
 use app_project::{CompId, Edit, EditError, LayerId, LayerKind, Name, Project, Span, Thing, TrackId, Value};
 use app_time::{Fps, Frame};
 
@@ -51,4 +52,37 @@ pub fn add_media_layer(
         prop.base = Value::Pair([scale; 2]);
     }
     Ok(layer)
+}
+
+impl App {
+    /// Those of these that can be a layer in the open comp. A comp never goes into itself.
+    pub fn for_this_comp(&self, things: &[Thing]) -> Vec<Thing> {
+        let (project, open) = (self.store.project(), self.session.comp);
+        let fits = |t: &Thing| match (t, open) {
+            (Thing::Comp(comp), Some(open)) => !project.holds_comp(*comp, open),
+            _ => true,
+        };
+        self.for_new_comp(things).into_iter().filter(fits).collect()
+    }
+
+    /// One after another from the playhead, on the first empty track above everything. No comp open: a new one shows
+    /// them.
+    pub fn add_media_on_top(&mut self, things: &[Thing]) -> Result<(), EditError> {
+        let Some(comp) = self.session.comp else { return self.new_comp_of(things) };
+        let mut start = self.session.frame;
+        let made = self.store.edit("step.add_media", self.place(), |e| {
+            let home = e.project().comp(comp).ok_or(EditError::Missing("the comp"))?;
+            let used = home.tracks.iter().rposition(|t| home.layers().any(|l| l.track == t.id));
+            let next = home.tracks.get(used.map_or(0, |i| i + 1)).filter(|t| !t.locked).map(|t| t.id);
+            let track = next.map_or_else(|| e.add_track(comp, None), Ok)?;
+            let place = |thing: &Thing| {
+                let layer = add_media_layer(e, comp, track, start, *thing)?;
+                start = e.project().layer(layer).map_or(start, |l| l.span.end);
+                Ok(layer)
+            };
+            things.iter().map(place).collect::<Result<Vec<_>, EditError>>()
+        })?;
+        self.pick(made);
+        Ok(())
+    }
 }

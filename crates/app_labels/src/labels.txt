@@ -1278,6 +1278,7 @@ step.lock_track = Lock track
 step.move_layers = Move clips
 step.label_media = Label
 step.import_media = Import
+step.add_media = Add media
 step.move_to_bin = Move to bin
 step.color_profile = Colour profile
 step.soft_highlights = Soft highlights

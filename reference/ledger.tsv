@@ -541,3 +541,4 @@ rule.viewer_guide_look	5	not_verified	video_app/tests/window/viewer.rs::guides_h
 rule.viewer_ruler_guides	5	not_verified	video_app/tests/window/viewer.rs::a_guide_is_pulled_out_of_the_ruler_moved_typed_and_dropped
 rule.tool_pie	5	not_verified	video_app/tests/window/viewer.rs::guides_menus_and_the_round_menu_look_right
 command.app.updates	4	not_verified	video_app/tests/window/updates.rs::what_is_new_hangs_under_the_round_button
+rule.viewer_media_drop	5	not_verified	video_app/tests/window/media.rs::media_let_go_on_the_viewer_become_layers_on_top_from_the_playhead

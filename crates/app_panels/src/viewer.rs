@@ -19,7 +19,7 @@ use app_ui_kit::paint::{checker, frame, standing_line, text};
 use app_ui_kit::panel::small_button;
 use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Desk, Id, Pos2, Rect, Response, Sense, Ui, keys, picker, pie, pos2, vec2};
+use app_ui_kit::{Align2, Desk, Id, Pos2, Rect, Response, Sense, Ui, carry, keys, picker, pie, pos2, vec2};
 use gizmo::Gizmo;
 use rulers::Rulers;
 use stage::{Camera, Stage};
@@ -104,6 +104,7 @@ impl Viewer {
         if desk.app.session.view.dots {
             guides::dots(ui.painter(), body);
         }
+        take_media(ui, desk, body);
         let Some(comp) = desk.app.comp().cloned() else { return };
         self.look_at(comp.id);
         let stage = self.navigate(ui, desk, body, &comp);
@@ -370,6 +371,15 @@ fn tool_button(ui: &Ui, desk: &Desk, rect: Rect) {
     let button = Button::new(&icon).color(tokens::TEXT).show(ui, ui.scope_id().with("tool"), rect);
     if tip_of_command(desk, button, "tool.menu").clicked() {
         pie::open(ui.ctx(), pie_id(), rect.center());
+    }
+}
+
+/// Files and comps from the Media panel, let go here.
+fn take_media(ui: &Ui, desk: &mut Desk, body: Rect) {
+    let things = carry::carried(ui.ctx()).map(|t| desk.app.for_this_comp(&t)).unwrap_or_default();
+    if !things.is_empty() && carry::dropped_on(ui, body).is_some() {
+        let done = desk.app.add_media_on_top(&things);
+        desk.check(done);
     }
 }
 

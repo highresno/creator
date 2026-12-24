@@ -195,3 +195,33 @@ fn the_columns_beside_are_pulled_wider_and_closed() {
     bench.drag([600.0, edge], [600.0, edge - 420.0]);
     bench.picture("media_details");
 }
+
+#[test]
+fn media_let_go_on_the_viewer_become_layers_on_top_from_the_playhead() {
+    let mut bench = with_media();
+    let comp = app(&mut bench).store.project().comps().next().unwrap().id;
+    app(&mut bench).open_comp(comp);
+    app(&mut bench).go_to(app_time::Frame(20));
+    bench.settle();
+    let layers = |bench: &mut Bench| -> Vec<(i64, bool)> {
+        let app = app(bench);
+        let picked = app.session.picked.clone();
+        app.comp().unwrap().layers().map(|l| (l.span.start.0, picked.contains(&l.id))).collect()
+    };
+    bench.carry([FIRST[0], ROW], [600.0, 300.0]);
+    bench.picture("viewer_media_over");
+    bench.let_go([600.0, 300.0]);
+    assert!(layers(&mut bench).is_empty(), "the comp itself does not go in");
+    for n in [1, 2] {
+        bench.drag([FIRST[1 + n], ROW], [600.0, 300.0]);
+        let now = layers(&mut bench);
+        assert_eq!(now.len(), n);
+        assert!(now.iter().all(|(start, _)| *start == 20), "{now:?}");
+        assert_eq!(now.iter().filter(|(_, picked)| *picked).count(), 1);
+    }
+    let tracks: std::collections::BTreeSet<_> = app(&mut bench).comp().unwrap().layers().map(|l| l.track).collect();
+    assert_eq!(tracks.len(), 2, "each on a track of its own");
+    bench.picture("viewer_media_dropped");
+    bench.key(Modifiers::CTRL, Key::Z);
+    assert_eq!(layers(&mut bench).len(), 1, "one step");
+}
