@@ -9,7 +9,10 @@ mod key_cmds;
 pub mod keys;
 mod layer_cmds;
 mod needs;
+mod paint_cmds;
 mod registry;
+mod shape_cmds;
+mod text_cmds;
 mod time_cmds;
 
 pub use app::{App, Session, ViewRequest};

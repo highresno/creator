@@ -1,6 +1,7 @@
 use app_project::{
-    Address, Comp, CompId, Eval, Expressions, Family, Item, Layer, LayerId, Moment, Place, Store, Thing,
+    Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, Store, Thing,
 };
+use app_text::Fonts;
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -14,6 +15,11 @@ pub struct Session {
     pub picked: BTreeSet<LayerId>,
     /// The one Properties shows, always one of the picked.
     pub active: Option<LayerId>,
+    /// Picked shapes, animators, effects and nodes. May hold parts of layers that are not picked; ask
+    /// [`App::target_parts`].
+    pub parts: BTreeSet<ItemId>,
+    /// Picked keyframes. May hold keys that are gone.
+    pub keys: BTreeSet<KeyId>,
     pub auto_key: bool,
     pub playing: bool,
 }
@@ -24,6 +30,8 @@ pub enum ViewRequest {
     FrameSelection,
     FrameAll,
     OpenSearch,
+    /// Type in the active text layer, with all of it selected.
+    EditText,
 }
 
 /// The project and what is picked in it. No window, no graphics card: every action can be tested with this alone.
@@ -36,6 +44,8 @@ pub struct App {
     pub held_key: Option<u64>,
     /// Runs the code he writes on values (`app_expr`).
     pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
+    /// The one set of fonts, for the picture, the panels and the commands.
+    pub fonts: Arc<Fonts>,
 }
 
 impl App {
@@ -59,6 +69,21 @@ impl App {
     pub fn target_values(&self, param: &str) -> Vec<Address> {
         let all = self.targets().into_iter().map(|layer| Address::layer(layer, param));
         all.filter(|a| self.store.project().prop(a).is_some()).collect()
+    }
+
+    /// The picked parts of one kind that an action works on: on every target, and in masks.
+    pub fn target_parts(&self, family: Family) -> Vec<&Item> {
+        let (project, targets) = (self.store.project(), self.targets());
+        let is_open = |id: ItemId| match project.holder(id) {
+            Some(Thing::Layer(layer)) => targets.contains(&layer),
+            Some(_) => true,
+            None => false,
+        };
+        let items = self.session.parts.iter().filter(|id| is_open(**id)).filter_map(|id| {
+            let (found, item) = project.items(project.holder(*id)?)?.get(*id)?;
+            (found == family).then_some(item)
+        });
+        items.collect()
     }
 
     /// The same value on every target, for a change made to `at`: a field, a drag, a paste. For an effect that is the

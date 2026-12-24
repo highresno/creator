@@ -23,7 +23,7 @@ pub enum Need {
     Check(fn(&App) -> Result<(), Reason>),
 }
 
-fn when(ok: bool, reason: &'static str) -> Result<(), Reason> {
+pub(crate) fn when(ok: bool, reason: &'static str) -> Result<(), Reason> {
     if ok { Ok(()) } else { Err(Reason(reason)) }
 }
 

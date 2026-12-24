@@ -12,3 +12,6 @@ workspace = true
 app_project.workspace = true
 app_time.workspace = true
 app_labels.workspace = true
+app_paint.workspace = true
+app_path.workspace = true
+app_text.workspace = true

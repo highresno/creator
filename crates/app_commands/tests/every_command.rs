@@ -4,7 +4,9 @@
 #![cfg(test)]
 
 use app_commands::{ActsOn, App, Refused, Registry};
-use app_project::{Address, Family, LayerKind, MediaFacts, MediaKind, Name, Project, Span, Thing};
+use app_path::{Form, NewShape, add_shape};
+use app_project::content::{BrushStroke, Contour, Drawing, Font, Path, PathPoint};
+use app_project::{Address, Edit, Family, LayerKind, MediaFacts, MediaKind, Name, Project, Span, Thing, Value};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -48,9 +50,96 @@ const SCENES: &[Scene] = &[
     ("locked", &["layer.new_solid"], lock_first),
     ("sound and a solid", &["layer.new_solid"], |a| {
         add_sounds(a, 1);
-        a.pick(a.comp().unwrap().layers().map(|l| l.id).collect::<Vec<_>>());
+        pick_all(a);
+    }),
+    ("text", &["text.new"], |a| a.go_to(Frame(15))),
+    ("animator picked", &["text.new", "text.animate_op"], |a| a.go_to(Frame(15))),
+    ("text in a font without axes", &["text.new"], |a| {
+        let font = Font { family: "A".into(), style: "B".into(), key: "A-B".into(), axes: Vec::new() };
+        set(a, "font", &Value::Font(Arc::new(font)));
+    }),
+    ("text locked", &["text.new"], lock_first),
+    ("shapes not picked", &["layer.new_vector"], |a| {
+        add_shapes(a);
+        a.session.parts.clear();
+    }),
+    ("shapes picked", &["layer.new_vector"], add_shapes),
+    ("path picked", &["layer.new_vector"], |a| {
+        add_shapes(a);
+        let last = a.session.parts.last().copied();
+        a.session.parts = last.into_iter().collect();
+    }),
+    ("shapes of a layer that is not picked", &["layer.new_vector"], |a| {
+        add_shapes(a);
+        a.pick([]);
+    }),
+    ("strokes in a mask picked", &["comp.new"], |a| {
+        let comp = a.session.comp.unwrap();
+        let made = a.store.edit("mask", a.place(), |e| {
+            let mask = e.add_mask(comp, Name::next("mask", std::iter::empty()), None)?;
+            e.add_item(Thing::Mask(mask), Family::Shape, "strokes")
+        });
+        a.session.parts.insert(made.unwrap());
+    }),
+    ("empty paint layer", &["comp.new"], |a| add_paint(a, 0)),
+    ("painted", &["comp.new"], |a| {
+        add_paint(a, 1);
+        a.go_to(Frame(15));
+    }),
+    ("paint, later", &["comp.new"], |a| {
+        add_paint(a, 0);
+        a.go_to(Frame(15));
+    }),
+    ("paint, playhead outside", &["comp.new"], |a| {
+        add_paint(a, 1);
+        a.go_to(Frame(400));
     }),
 ];
+
+fn set(app: &mut App, param: &str, value: &Value) {
+    let values = app.target_values(param);
+    let change = |e: &mut Edit<'_>| values.iter().try_for_each(|at| e.change_value(at, Frame(0), value, false));
+    app.store.edit("set", app.place(), change).unwrap();
+}
+
+/// A rectangle and an open line on every picked layer, all of them picked.
+fn add_shapes(app: &mut App) {
+    let points = [[0.0, 0.0], [50.0, 0.0], [50.0, 50.0]].map(|at| PathPoint { at, ..PathPoint::default() });
+    let line = Path { contours: vec![Contour { closed: false, points: points.to_vec() }] };
+    let shape = |form, path: &Path| NewShape {
+        form,
+        position: [0.0; 2],
+        path: path.clone(),
+        size: [100.0; 2],
+        look: Vec::new(),
+    };
+    for layer in app.targets().into_iter().map(Thing::Layer) {
+        for new in [shape(Form::Rectangle, &Path::default()), shape(Form::Path, &line)] {
+            let made = app.store.edit("shape", app.place(), |e| add_shape(e, layer, new)).unwrap();
+            app.session.parts.insert(made);
+        }
+    }
+}
+
+/// A picked paint layer with so many strokes.
+fn add_paint(app: &mut App, strokes: usize) {
+    let (comp, place) = (app.session.comp.unwrap(), app.place());
+    let points = vec![[0.0, 0.0, 1.0], [50.0, 50.0, 1.0]];
+    let stroke =
+        BrushStroke { erase: false, size: 10.0, hardness: 1.0, opacity: 1.0, flow: 1.0, color: [1.0; 4], points };
+    let drawing = Drawing { strokes: vec![Arc::new(stroke); strokes] };
+    let made = app.store.edit("paint", place, |e| {
+        let track = e.add_track(comp, None)?;
+        let span = Span { start: Frame(0), end: Frame(250) };
+        e.add_layer(comp, track, span, LayerKind::Paint, Name::next("paint", std::iter::empty()))
+    });
+    app.pick([made.unwrap()]);
+    set(app, "drawing", &Value::Drawing(Arc::new(drawing)));
+}
+
+fn pick_all(app: &mut App) {
+    app.pick(app.comp().unwrap().layers().map(|l| l.id).collect::<Vec<_>>());
+}
 
 /// Clips with only sound, one after the other from frame 100, on the first track of the open comp.
 fn add_sounds(app: &mut App, count: i64) {
@@ -113,14 +202,30 @@ fn white_does_something_and_grey_does_nothing() {
 #[test]
 fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
     let registry = Registry::default();
-    // Each scene: three picked layers and one that is not.
-    let keyed: &[&str] = &["key.position", "key.scale", "key.rotation", "key.opacity", "time.next_frame"];
-    let solids: &[&str] = &["layer.new_solid", "layer.new_solid", "layer.new_solid", "layer.new_solid"];
-    let setups = [(solids, 0, &[][..], false), (solids, 0, keyed, true), (&["comp.new"], 4, &[], false)];
+    // Each scene makes four layers, and then does something to the three that are picked.
+    let key_anchor = |a: &mut App| {
+        let values = a.target_values("anchor");
+        a.store.edit("a", a.place(), |e| values.iter().try_for_each(|v| e.add_key(v, Frame(0)))).unwrap();
+    };
+    let nothing = |_: &mut App| {};
+    let four = |id| [id; 4];
+    let setups: [(&[&str], fn(&mut App), &[&str], fn(&mut App)); 6] = [
+        (&four("layer.new_solid"), nothing, &[], nothing),
+        (
+            &four("layer.new_solid"),
+            nothing,
+            &["key.position", "key.scale", "key.rotation", "key.opacity", "time.next_frame"],
+            key_anchor,
+        ),
+        (&["comp.new"], |a| add_sounds(a, 4), &[], nothing),
+        (&four("text.new"), nothing, &[], nothing),
+        (&four("layer.new_vector"), nothing, &[], add_shapes),
+        (&["comp.new"], |a| (0..4).for_each(|_| add_paint(a, 1)), &["time.next_frame"], nothing),
+    ];
     for command in registry.iter().filter(|c| c.acts_on == ActsOn::AllSelected) {
         let mut tried = false;
-        for (first, sounds, extra, anchor) in setups {
-            let mut app = scene(&registry, first, |a| add_sounds(a, sounds));
+        for (first, make, extra, then) in setups {
+            let mut app = scene(&registry, first, make);
             let comp = app.session.comp.unwrap();
             let layers: Vec<_> = app.comp().unwrap().layers().map(|l| l.id).collect();
             let (left_alone, picked) = layers.split_first().unwrap();
@@ -128,10 +233,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             for id in extra {
                 registry.run(id, &mut app).unwrap();
             }
-            if anchor {
-                let values = app.target_values("anchor");
-                app.store.edit("a", app.place(), |e| values.iter().try_for_each(|v| e.add_key(v, Frame(0)))).unwrap();
-            }
+            then(&mut app);
             if registry.why_not(&command.id, &app).is_some() {
                 continue;
             }
@@ -227,4 +329,51 @@ fn every_command_has_a_name() {
         .filter(|k| app_labels::get(k).is_none())
         .collect();
     assert!(missing.is_empty(), "add to labels.txt: {missing:?}");
+}
+
+#[test]
+fn a_new_text_stands_in_the_middle_of_the_comp() {
+    let registry = Registry::default();
+    let app = scene(&registry, &["text.new"], |_| {});
+    let (eval, now) = (app.eval(), app.now().unwrap());
+    let layer = app.session.active.unwrap();
+    let picture = app_text::text_picture(&eval, &app.fonts, layer, now, false).unwrap();
+    let box_ = picture.bounds();
+    let [x, y] = eval.layer_matrix(layer, now).point([box_.center().x, box_.center().y]);
+    assert!((x - 960.0).abs() < 1.0 && (y - 540.0).abs() < 1.0, "{x} {y}");
+    assert_eq!(app.requests, [app_commands::ViewRequest::EditText]);
+}
+
+#[test]
+fn animating_goes_on_the_picked_animator_and_a_new_one_becomes_the_picked() {
+    let registry = Registry::default();
+    let animators = |app: &App| app.selected()[0].items.of(Family::Animator).len();
+    let mut app = scene(&registry, &["text.new", "text.animate_op"], |_| {});
+    let first = app.session.parts.clone();
+    registry.run("text.animate_pos", &mut app).unwrap();
+    assert_eq!((animators(&app), &app.session.parts), (1, &first));
+    registry.run("text.animate_pos", &mut app).unwrap();
+    assert_eq!(animators(&app), 2);
+    assert!(app.session.parts.is_disjoint(&first) && app.session.parts.len() == 1);
+}
+
+#[test]
+fn a_picked_drawing_is_the_one_that_is_copied() {
+    let registry = Registry::default();
+    let mut app = scene(&registry, &["comp.new"], |a| {
+        add_paint(a, 2);
+        a.go_to(Frame(10));
+    });
+    registry.run("paint.new_drawing", &mut app).unwrap();
+    app.go_to(Frame(20));
+    let strokes = |app: &App| {
+        let layer = app.selected()[0];
+        let shown = app_paint::drawing_at(layer.params.get("drawing").unwrap(), app.session.frame);
+        (shown.unwrap().strokes.len(), layer.params.get("drawing").unwrap().keys.len())
+    };
+    assert_eq!(strokes(&app), (0, 2));
+    let first = app.selected()[0].params.get("drawing").unwrap().keys[0].id;
+    app.session.keys.insert(first);
+    registry.run("paint.duplicate_drawing", &mut app).unwrap();
+    assert_eq!(strokes(&app), (2, 3));
 }

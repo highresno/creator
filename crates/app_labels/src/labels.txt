@@ -908,6 +908,16 @@ reason.already_keyed = Already keyed here
 reason.not_for_this_layer = Not for this layer
 reason.unknown_command = Not in this version
 reason.busy = Something is being dragged
+reason.no_text_layer = No text layer selected
+reason.not_in_this_font = Not in this font
+reason.no_shape_selected = No shape selected
+reason.not_a_drawn_shape = Not a drawn shape
+reason.already_a_path = Already a path
+reason.not_a_path = Not a path
+reason.no_paint_layer = No paint layer selected
+reason.playhead_outside = Playhead is outside
+reason.already_a_drawing = Already a drawing here
+reason.no_drawing_to_copy = No drawing to copy
 
 # ---------- steps in the history that are not commands ----------
 step.value = Change value

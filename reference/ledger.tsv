@@ -167,7 +167,7 @@ command.media.new_comp	6	open
 command.media.rename	6	open	
 command.media.save_smart_bin	6	open	
 command.media.save_smart_bin_new	6	open	
-command.layer.new_vector	7	open	
+command.layer.new_vector	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.mask.brush	7	open	
 command.mask.follow	7	open	
 command.mask.gradient	7	open	
@@ -175,30 +175,30 @@ command.mask.layer	7	open
 command.mask.link	7	open	
 command.mask.new	7	open	
 command.mask.purge	7	open	
-command.shape.close	7	open	
-command.shape.offset	7	open	
-command.shape.repeat	7	open	
-command.shape.reverse	7	open	
-command.shape.to_path	7	open	
-command.shape.trim	7	open	
-command.text.animate_ax_slnt	7	open	
-command.text.animate_ax_wdth	7	open	
-command.text.animate_ax_wght	7	open	
-command.text.animate_blur	7	open	
-command.text.animate_clip	7	open	
-command.text.animate_fill	7	open	
-command.text.animate_line	7	open	
-command.text.animate_op	7	open	
-command.text.animate_pos	7	open	
-command.text.animate_rot	7	open	
-command.text.animate_scale	7	open	
-command.text.animate_skew	7	open	
-command.text.animate_stroke	7	open	
-command.text.animate_strokec	7	open	
-command.text.animate_track	7	open	
-command.text.edit	7	open	
+command.shape.close	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.offset	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.repeat	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.reverse	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.to_path	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.trim	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_ax_slnt	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_ax_wdth	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_ax_wght	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_blur	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_clip	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_fill	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_line	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_op	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_pos	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_rot	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_scale	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_skew	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_stroke	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_strokec	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.animate_track	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.text.edit	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.text.load_font	7	open	
-command.text.new	7	open	
+command.text.new	7	partial	app_commands/tests/every_command.rs::a_new_text_stands_in_the_middle_of_the_comp
 command.text.tool	7	open	
 command.tool.direct	7	open	
 command.tool.ellipse	7	open	
@@ -207,8 +207,8 @@ command.tool.polygon	7	open
 command.tool.rect	7	open	
 command.tool.star	7	open	
 effect.mask	7	open	
-effect.text	7	open	
-effect.text_animator	7	open	
+effect.text	7	partial	app_text/tests/text/looks.rs::a_part_of_the_text_has_its_own_size_and_colour
+effect.text_animator	7	partial	app_text/tests/text/animators.rs::every_change_shows_at_once_and_can_be_taken_away
 command.effect_name.rename	8	open	
 command.nodes.add_average	8	open	
 command.nodes.add_blend	8	open	
@@ -414,9 +414,9 @@ command.marker.range	9	open
 command.marker.rename	9	open	
 command.marker.select_all	9	open	
 command.paint.brush	9	open	
-command.paint.duplicate_drawing	9	open	
+command.paint.duplicate_drawing	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.paint.eraser	9	open	
-command.paint.new_drawing	9	open	
+command.paint.new_drawing	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.paint.onion	9	open	
 command.timeline.groups	9	open	
 command.view.camera_here	9	open	

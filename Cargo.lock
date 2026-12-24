@@ -64,7 +64,10 @@ name = "app_commands"
 version = "0.1.0"
 dependencies = [
  "app_labels",
+ "app_paint",
+ "app_path",
  "app_project",
+ "app_text",
  "app_time",
 ]
 

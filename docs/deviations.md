@@ -4,6 +4,16 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-24 | A word that is wider than its box makes the text shrink with "Shrink", instead of being broken | The point of it is that the text fits as it is | yes |
+| 2026-12-24 | Lines may end where the rules of the writing system say (also after a dash, never before a comma), not only after spaces | Right in all languages | yes |
+| 2026-12-24 | Text without a box is counted from the line it is aligned to, not from its left edge | Typing never moves what is there, and the anchor stays put | no |
+| 2026-12-24 | Letters on a line that an animator pushes down turn and scale around themselves, and their clip box follows | The prototype used the place they had before | yes |
+| 2026-12-24 | A letter the font lacks comes from another font as an outline; colour emoji are not there yet | The browser did this for us. Colour letters need pictures, not outlines | yes |
+| 2026-12-24 | A trimmed path keeps its curves, also when it is cut in the middle of one | The prototype turned it into short straight pieces | no |
+| 2026-12-24 | Overlapping parts of one shape always count as filled | The prototype filled by one rule and combined by another | yes |
+| 2026-12-24 | X and Y are one value with two numbers for position, scale, anchor and size of shapes and animators | One keyframe for both, as on layers | yes |
+| 2026-12-24 | Painting in a mask can be done frame by frame, as on a paint layer | Both use the same strokes | yes |
+| 2026-12-24 | Shape commands work on the picked shapes of every picked layer | The rule that an action does the same on all | yes |
 | 2026-12-24 | Waveforms show the real sound, and a comp with sound in it has one too | The prototype drew made-up bars, and only for files | yes |
 | 2026-12-24 | While playing, the picture follows the sound card and waits for the sound | The prototype counted on its own and corrected a video only when it was 0.25 s off | no |
 | 2026-12-24 | "Mute audio" also works on a comp with sound in it, and says "No audio" in the search when it is grey | A comp now has sound | yes |
