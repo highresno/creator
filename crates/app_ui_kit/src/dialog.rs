@@ -38,11 +38,11 @@ impl Dialog {
         let drawn = area.show(ctx, |ui| {
             // What is under it does not see the pointer.
             ui.allocate_rect(rect, Sense::click_and_drag());
-            ui.painter().rect_filled(rect, tokens::RADIUS, tokens::FLOATING);
+            ui.painter().rect_filled(rect, tokens::RADIUS, tokens::floating());
             let (head, body) = rect.split_top_bottom_at_y(rect.top() + tokens::CONTROL);
             closes = self.head(ui, head, title, rect.min);
             let drawn = panel::inside(ui, body.shrink2(vec2(tokens::HAIRLINE, 0.0)), name, |ui| draw(ui, body));
-            frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER);
+            frame(ui.painter(), rect, tokens::RADIUS, tokens::border());
             drawn
         });
         let moving = self.held.is_some();
@@ -56,7 +56,7 @@ impl Dialog {
 
     /// The title and the cross. `true` when the cross was clicked.
     fn head(&mut self, ui: &Ui, head: Rect, title: &str, corner: Pos2) -> bool {
-        bottom_line(ui.painter(), head, tokens::BORDER);
+        bottom_line(ui.painter(), head, tokens::border());
         let words = head.left_center() + vec2(tokens::SPACE_3, 0.0);
         text(ui.painter(), words, Align2::LEFT_CENTER, title, Type::Menu, tokens::TEXT);
         let id = ui.scope_id().with("title");
@@ -91,7 +91,7 @@ pub fn under(ctx: &Context, name: &str, corner: Pos2, width: f32, draw: impl FnO
         ui.set_width(width);
         draw(ui);
         let rect = ui.min_rect();
-        let fill = egui::Shape::rect_filled(rect, tokens::RADIUS, tokens::FLOATING);
+        let fill = egui::Shape::rect_filled(rect, tokens::RADIUS, tokens::floating());
         ui.painter().set(ground, fill);
         frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER_CONTROL);
     });

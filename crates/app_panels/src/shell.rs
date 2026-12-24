@@ -45,8 +45,9 @@ impl Shell {
         frames::begin(ui.ctx(), desk);
         carry::begin(ui.ctx());
         self.viewer.begin();
+        tokens::set_brightness(ui.ctx(), desk.app.preferences.brightness);
         let whole = ui.max_rect();
-        ui.painter().rect_filled(whole, tokens::SQUARE, tokens::BG);
+        ui.painter().rect_filled(whole, tokens::SQUARE, tokens::bg());
         let (bar, rest) = whole.split_top_bottom_at_y(whole.top() + tokens::TOP_BAR);
         inside(ui, bar, "top_bar", |ui| self.top_bar.show(ui, desk, bar, &mut self.docking));
         let room = Rect::from_min_max(rest.min + vec2(tokens::AREA_GAP, 0.0), rest.max - vec2(tokens::AREA_GAP, 0.0));

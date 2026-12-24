@@ -28,16 +28,16 @@ pub struct Parts {
 /// The ground and the edge of an area. `hot` = the pointer is in it, so keys go to it.
 pub fn area(ui: &Ui, rect: Rect, hot: bool, tabbed: bool) -> Parts {
     let painter = ui.painter();
-    painter.rect_filled(rect, tokens::RADIUS, tokens::SURFACE);
-    frame(painter, rect, tokens::RADIUS, if hot { tokens::BORDER_CONTROL } else { tokens::BORDER });
+    painter.rect_filled(rect, tokens::RADIUS, tokens::surface());
+    frame(painter, rect, tokens::RADIUS, if hot { tokens::BORDER_CONTROL } else { tokens::border() });
     let inner = rect.shrink(tokens::HAIRLINE);
     let (tabs, rest) = inner.split_top_bottom_at_y(inner.top() + if tabbed { tokens::CONTROL } else { 0.0 });
     let head = rest.with_max_y(rest.top() + tokens::CONTROL);
     if tabbed {
-        painter.rect_filled(tabs, tokens::RADIUS, tokens::BG);
-        bottom_line(painter, tabs, tokens::BORDER);
+        painter.rect_filled(tabs, tokens::RADIUS, tokens::bg());
+        bottom_line(painter, tabs, tokens::border());
     }
-    bottom_line(painter, head, tokens::BORDER);
+    bottom_line(painter, head, tokens::border());
     Parts { tabs: tabbed.then_some(tabs), head, body: rest.with_min_y(head.bottom()) }
 }
 
@@ -96,7 +96,7 @@ pub fn tab_row(ui: &Ui, row: Rect, tabs: &[Panel], shown: Panel) -> Option<TabAs
         let over = ui.rect_contains_pointer(rect);
         let painter = ui.painter();
         if current || over {
-            let fill = if current { tokens::SURFACE } else { tokens::SURFACE_RAISED };
+            let fill = if current { tokens::surface() } else { tokens::surface_raised() };
             painter.rect_filled(rect, tokens::TOP_END, fill);
         }
         let color = if current || over { tokens::TEXT } else { tokens::TEXT_MUTED };
@@ -158,7 +158,7 @@ pub fn divider(ui: &Ui, id: Id, rect: Rect, held: bool) -> Response {
 
 /// The ground under what floats in a window.
 pub fn window(ui: &Ui, rect: Rect) {
-    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::BG);
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::bg());
     frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER_CONTROL);
 }
 

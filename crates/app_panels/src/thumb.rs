@@ -13,7 +13,7 @@ pub fn thumb(painter: &Painter, desk: &Desk, layer: &Layer, rect: Rect, edge: bo
         painter.rect_filled(rect, tokens::SQUARE, tokens::picked(color));
     } else {
         if edge {
-            painter.rect_filled(rect, tokens::SQUARE, tokens::SURFACE_RAISED);
+            painter.rect_filled(rect, tokens::SQUARE, tokens::surface_raised());
         }
         is_see_through = true;
         if let Some(thumb) = desk.thumbs.get(layer.id) {
@@ -23,7 +23,7 @@ pub fn thumb(painter: &Painter, desk: &Desk, layer: &Layer, rect: Rect, edge: bo
         }
     }
     if edge {
-        frame(painter, rect, tokens::RADIUS, tokens::BORDER);
+        frame(painter, rect, tokens::RADIUS, tokens::border());
     } else if is_see_through {
         // Else nobody sees how large it is.
         frame(painter, rect, tokens::SQUARE, tokens::BORDER_CONTROL);

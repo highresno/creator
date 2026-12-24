@@ -189,7 +189,7 @@ impl Rulers {
                 self.marks(ui.painter(), &desk.app, stage);
             }
             let corner = Rect::from_min_size(stage.body.min, vec2(RULER, RULER));
-            ui.painter().rect_filled(corner, tokens::SQUARE, tokens::SURFACE);
+            ui.painter().rect_filled(corner, tokens::SQUARE, tokens::surface());
         }
         self.field(ui, desk, stage);
     }
@@ -340,8 +340,8 @@ fn strips(ui: &Ui, stage: &Stage) {
         (body.with_max_y(open.top()), body.with_max_y(open.top()).with_min_y(open.top() - tokens::HAIRLINE)),
         (body.with_max_x(open.left()), body.with_max_x(open.left()).with_min_x(open.left() - tokens::HAIRLINE)),
     ] {
-        painter.rect_filled(strip, tokens::SQUARE, tokens::SURFACE);
-        painter.rect_filled(line, tokens::SQUARE, tokens::BORDER);
+        painter.rect_filled(strip, tokens::SQUARE, tokens::surface());
+        painter.rect_filled(line, tokens::SQUARE, tokens::border());
     }
     let step = STEPS.into_iter().find(|s| s * stage.zoom >= ROOM).unwrap_or(50_000.0);
     let parts = if step.to_string().starts_with('2') { 4 } else { 5 };

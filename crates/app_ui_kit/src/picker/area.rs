@@ -25,7 +25,7 @@ pub fn field(ui: &Ui, id: Id, rect: Rect, picked: &mut Picked) -> bool {
     let painter = ui.painter();
     painter.add(across(rect, &[tokens::AS_IT_IS, tokens::screen(full.screen())]));
     painter.add(down(rect, [Color32::TRANSPARENT, tokens::NO_LIGHT]));
-    rounded(painter, rect, tokens::RADIUS, tokens::FLOATING);
+    rounded(painter, rect, tokens::RADIUS, tokens::floating());
     let at = pos2(
         rect.left() + rect.width() * picked.saturation as f32,
         rect.top() + rect.height() * (1.0 - picked.value) as f32,
@@ -55,8 +55,8 @@ impl Track<'_> {
         }
         painter.add(across(line, self.colors));
         let corners = tokens::RADIUS_TRACK;
-        rounded(painter, line, corners, tokens::FLOATING);
-        painter.rect_stroke(line, corners, hairline(tokens::BORDER), StrokeKind::Inside);
+        rounded(painter, line, corners, tokens::floating());
+        painter.rect_stroke(line, corners, hairline(tokens::border()), StrokeKind::Inside);
         let at = to.unwrap_or(self.at).clamp(0.0, 1.0) as f32;
         handle(painter, pos2(line.left() + line.width() * at, line.center().y), self.thumb);
         to

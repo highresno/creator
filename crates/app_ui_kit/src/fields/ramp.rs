@@ -100,8 +100,8 @@ pub(super) fn ramp(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, 
         _ => Arc::clone(now),
     };
     draw_strip(ui.painter(), strip, &shown, between(desk, field.at));
-    rounded(ui.painter(), strip, tokens::RADIUS, tokens::SURFACE);
-    frame(ui.painter(), strip, tokens::RADIUS, tokens::BORDER);
+    rounded(ui.painter(), strip, tokens::RADIUS, tokens::surface());
+    frame(ui.painter(), strip, tokens::RADIUS, tokens::border());
     draw_stops(ui.painter(), strip, under, &shown, &state);
     state.count = shown.stops.len();
     let stop = state.picked.and_then(|i| Some((i, *shown.stops.get(i)?)));

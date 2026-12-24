@@ -1623,8 +1623,10 @@ film_kind.prores_4444_xq = ProRes 4444 XQ
 
 # ---------- settings ----------
 settings.title = Settings
+settings_page.appearance = Appearance
 settings_page.files = Files
 settings_page.keys = Keys
+preference.brightness = Brightness
 preference.auto_layer_colors = Auto layer colours
 preference.media_row_colors = Media row colours
 keys_view.table = Table

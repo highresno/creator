@@ -97,7 +97,7 @@ impl Media {
     }
 
     fn heads(&mut self, ui: &mut Ui, desk: &mut Desk, row: Rect, left: f32) {
-        ui.painter().rect_filled(row, tokens::SQUARE, tokens::SURFACE);
+        ui.painter().rect_filled(row, tokens::SQUARE, tokens::surface());
         let whole = ui.interact(row, ui.scope_id().with("heads"), Sense::click());
         let mut menu = keys::menu_wanted(&whole);
         let (list, places) = (Id::unique("media_columns"), self.list.places(left, row));
@@ -132,7 +132,7 @@ impl Media {
                 app_ui_kit::buttons::tip(response, text(&format!("media.show_{other}")), None);
             }
         }
-        paint::bottom_line(ui.painter(), row, tokens::BORDER);
+        paint::bottom_line(ui.painter(), row, tokens::border());
         if let Some(new) = order.dropped {
             let columns = new.iter().filter_map(|n| self.list.columns.get(*n)).map(|(c, _)| *c);
             desk.app.session.media.view.columns = columns.collect();
@@ -147,14 +147,14 @@ impl Media {
         let response = ui.interact(row, id, Sense::click_and_drag());
         let picked = desk.app.session.media.picked.contains(&entry.thing);
         let tint = if desk.app.session.media.view.row_colors { tokens::ROW_TINT } else { 0.0 };
-        let ground = tokens::mix(tokens::kind(entry.kind.code()), tint, tokens::SURFACE);
+        let ground = tokens::mix(tokens::kind(entry.kind.code()), tint, tokens::surface());
         let ground = match (picked, response.hovered()) {
-            (true, _) => tokens::mix(tokens::ACCENT, tokens::TINT, tokens::SURFACE),
-            (false, true) => tokens::mix(tokens::SURFACE_RAISED, 0.7, ground),
+            (true, _) => tokens::mix(tokens::ACCENT, tokens::TINT, tokens::surface()),
+            (false, true) => tokens::mix(tokens::surface_raised(), 0.7, ground),
             _ => ground,
         };
         ui.painter().rect_filled(row, tokens::SQUARE, ground);
-        paint::bottom_line(ui.painter(), row, tokens::BORDER);
+        paint::bottom_line(ui.painter(), row, tokens::border());
         let places = self.list.places(left, row.with_max_y(row.bottom() - tokens::HAIRLINE));
         for ((column, _), place) in self.list.columns.clone().into_iter().zip(places) {
             if place.right() >= row.left() && place.left() <= row.right() {

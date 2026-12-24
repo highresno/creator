@@ -17,7 +17,7 @@ pub(super) fn picture(ui: &Ui, desk: &Desk, shown: &ShownGraph, node: ItemId, ro
         let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         painter.image(picture.id(), rect, whole, tokens::AS_IT_IS);
     }
-    frame(painter, place, tokens::RADIUS_SMALL, tokens::BORDER);
+    frame(painter, place, tokens::RADIUS_SMALL, tokens::border());
 }
 
 /// Over the node.

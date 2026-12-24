@@ -270,7 +270,7 @@ fn channels(rows: &mut Rows<'_>, updates: &Updates, look: &Look) {
             updates.choose(channel);
         }
     }
-    frame(rows.ui.painter(), row, tokens::RADIUS, tokens::BORDER);
+    frame(rows.ui.painter(), row, tokens::RADIUS, tokens::border());
     rows.space(tokens::SPACE_1);
 }
 
@@ -344,7 +344,7 @@ impl Rows<'_> {
         let more = if more.is_empty() { String::new() } else { format!(" \u{b7} {more}") };
         let line = format!("{} \u{b7} {}{more}", short(&note.commit), ago(note.made, now()));
         self.words(about, Align2::LEFT_CENTER, &line, Type::Label, false);
-        bottom_line(self.ui.painter(), about, tokens::BORDER);
+        bottom_line(self.ui.painter(), about, tokens::border());
         self.space(tokens::SPACE_1);
     }
 

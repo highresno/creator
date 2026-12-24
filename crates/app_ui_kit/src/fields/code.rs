@@ -113,7 +113,7 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
         Some(now) => write(ui, desk, now, field, id, edge),
         None => {
             let response = ui.interact(field, id, Sense::click()).on_hover_cursor(CursorIcon::Text);
-            ui.painter().rect_filled(field, tokens::RADIUS, tokens::SURFACE);
+            ui.painter().rect_filled(field, tokens::RADIUS, tokens::surface());
             if fault.is_some() || response.hovered() {
                 let edge = if fault.is_some() { tokens::DANGER } else { tokens::BORDER_CONTROL };
                 frame(ui.painter(), field, tokens::RADIUS, edge);
@@ -140,7 +140,7 @@ fn sign(ui: &Ui, desk: &mut Desk, at: &Address, id: Id, field: Rect, on: bool) {
     let words = if on { "code.turn_off" } else { "code.turn_on" };
     let response = tip(ui.interact(rect, id.with("sign"), Sense::click()), app_labels::text(words), None);
     if response.hovered() {
-        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE_RAISED);
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
     }
     let color = if on { tokens::ACCENT } else { tokens::TEXT_MUTED };
     text(ui.painter(), rect.center(), Align2::CENTER_CENTER, "=", Type::Number, color);
@@ -165,7 +165,7 @@ fn write(ui: &mut Ui, desk: &mut Desk, mut now: Editing, field: Rect, id: Id, ed
     {
         take(&mut now, word);
     }
-    ui.painter().rect_filled(field, tokens::RADIUS, tokens::SURFACE);
+    ui.painter().rect_filled(field, tokens::RADIUS, tokens::surface());
     frame(ui.painter(), field, tokens::RADIUS, edge);
     let was = now.typed.clone();
     let left = text_input::code(ui, id.with("field"), field, &mut now.typed, &mut now.caret, now.new || pressed.take);
@@ -298,7 +298,7 @@ pub fn floating(ui: &Ui, desk: &mut Desk) {
         ui.ctx().data_mut(|d| d.remove::<Editing>(slot()));
         return;
     }
-    let sheet = Frame::NONE.fill(tokens::MENU).stroke(crate::paint::hairline(tokens::MENU_BORDER));
+    let sheet = Frame::NONE.fill(tokens::menu()).stroke(crate::paint::hairline(tokens::menu_border()));
     let area = Area::new(slot().with("box")).order(Order::Foreground).fixed_pos(open.beside).constrain(true);
     area.show(ui.ctx(), |ui| {
         sheet.inner_margin(egui::Margin::symmetric(0, tokens::SPACE_2 as i8)).show(ui, |ui| {

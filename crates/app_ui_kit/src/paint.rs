@@ -135,7 +135,7 @@ pub fn standing_line(painter: &Painter, x: f32, top: f32, bottom: f32, color: Co
 /// How much of something is done, 0 to 1.
 pub fn progress(painter: &Painter, rect: Rect, part: f32) {
     let line = Rect::from_center_size(rect.center(), egui::vec2(rect.width(), tokens::PROGRESS));
-    painter.rect_filled(line, tokens::RADIUS_SMALL, tokens::SURFACE_OVERLAY);
+    painter.rect_filled(line, tokens::RADIUS_SMALL, tokens::surface_overlay());
     let done = line.with_max_x(line.left() + line.width() * part.clamp(0.0, 1.0));
     painter.rect_filled(done, tokens::RADIUS_SMALL, tokens::ACCENT);
 }
@@ -146,7 +146,7 @@ pub fn checker(painter: &Painter, rect: Rect) {
     if !seen.is_positive() {
         return;
     }
-    let [light, dark] = tokens::CHECKER;
+    let [light, dark] = tokens::checker();
     painter.rect_filled(seen, tokens::SQUARE, light);
     let size = tokens::CHECKER_SIZE;
     let cells = |from: f32, to: f32, start: f32| {

@@ -111,7 +111,7 @@ impl Properties {
             panel::inside(ui, list, "list", |ui| self.parts(ui, desk, layer, list, &shown));
             let edge =
                 Rect::from_min_max(pos2(list.right() - 2.0, rest.top()), pos2(list.right() + 3.0, rest.bottom()));
-            app_ui_kit::paint::standing_line(ui.painter(), list.right(), rest.top(), rest.bottom(), tokens::BORDER);
+            app_ui_kit::paint::standing_line(ui.painter(), list.right(), rest.top(), rest.bottom(), tokens::border());
             let by = panel::divider(ui, ui.scope_id().with("list_edge"), edge, false).drag_delta().x;
             let widest = (rest.width() - VALUES_LEAST).max(LIST_LEAST);
             self.list.width = (self.list.width + by).clamp(LIST_LEAST, widest);

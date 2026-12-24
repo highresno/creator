@@ -8,8 +8,8 @@ use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, keys, pos2, vec2};
 /// The time as timecode and as a frame.
 pub fn clock(ui: &Ui, desk: &Desk, comp: &Comp, rect: Rect) {
     let painter = ui.painter();
-    painter.rect_filled(rect, tokens::SQUARE, tokens::SURFACE);
-    bottom_line(painter, rect, tokens::BORDER);
+    painter.rect_filled(rect, tokens::SQUARE, tokens::surface());
+    bottom_line(painter, rect, tokens::border());
     let frame = desk.app.session.frame;
     let (left, right) = (rect.left_center() + vec2(12.0, 0.0), rect.right_center() - vec2(16.0, 0.0));
     text(painter, left, Align2::LEFT_CENTER, format_timecode(frame, comp.fps), Type::Number, tokens::TEXT);
@@ -26,7 +26,7 @@ pub fn show(ui: &Ui, desk: &mut Desk, comp: &Comp, view: &View, rect: Rect) {
         desk.app.go_to(if keys::in_steps(ui.ctx()) { app_time::Frame((frame.0 + 2).div_euclid(5) * 5) } else { frame });
     }
     let painter = ui.painter();
-    painter.rect_filled(rect, tokens::SQUARE, tokens::SURFACE);
+    painter.rect_filled(rect, tokens::SQUARE, tokens::surface());
     let x = |frame: i64| rect.left() + view.x(frame as f64).round();
     super::tracks::outside_time(painter, comp, view, rect);
     let base = comp.fps.timecode_base();
@@ -51,7 +51,7 @@ pub fn show(ui: &Ui, desk: &mut Desk, comp: &Comp, view: &View, rect: Rect) {
         }
         frame += small;
     }
-    bottom_line(painter, rect, tokens::BORDER);
+    bottom_line(painter, rect, tokens::border());
     for (frame, side) in [(comp.range.start, 1.0), (comp.range.end, -1.0)] {
         let at = x(frame.0);
         let post = Rect::from_min_max(pos2(at - 1.0, rect.top()), pos2(at + 1.0, bottom));

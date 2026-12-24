@@ -6,7 +6,8 @@ use egui::{Key, Modifiers, PointerButton, pos2};
 #[test]
 fn settings_open_on_a_page_and_close_with_a_click_beside_them() {
     let mut bench = Bench::with(&["app.settings"]);
-    bench.picture("settings");
+    bench.press(320.0, 198.0);
+    bench.picture("settings_files");
     let was = bench.window().desk.app.preferences.auto_layer_colors;
     // The first switch, to the right on its row.
     bench.press(1318.0, 170.0);
@@ -16,6 +17,21 @@ fn settings_open_on_a_page_and_close_with_a_click_beside_them() {
     // Under the window lies the timeline. The click only closes.
     bench.press(1500.0, 800.0);
     assert!(is_closed(&mut bench));
+}
+
+#[test]
+fn the_greys_get_lighter_and_darker_and_backspace_puts_them_back() {
+    let mut bench = Bench::with(&["layer.new_solid", "app.settings"]);
+    let normal = bench.picture("settings").at(800, 500);
+    bench.drag([890.0, 170.0], [1290.0, 170.0]);
+    let light = bench.picture("settings_lightest").at(800, 500);
+    bench.press(400.0, 170.0);
+    bench.press(500.0, 170.0);
+    let dark = bench.picture("settings_dark").at(800, 500);
+    assert!(dark[0] < normal[0] && normal[0] < light[0], "{dark:?} {normal:?} {light:?}");
+    bench.key(Modifiers::NONE, Key::Backspace);
+    assert_eq!(bench.window().desk.app.preferences.brightness, 5);
+    assert_eq!(bench.picture("settings").at(800, 500), normal);
 }
 
 #[test]
@@ -32,6 +48,7 @@ fn no_key_reaches_the_panels_while_settings_are_open() {
 #[test]
 fn the_window_is_moved_by_its_title_and_put_back() {
     let mut bench = Bench::with(&["app.settings"]);
+    bench.press(320.0, 198.0);
     bench.drag([700.0, 134.0], [800.0, 234.0]);
     bench.press(1418.0, 270.0);
     assert!(!bench.window().desk.app.preferences.auto_layer_colors, "it did not move with the pointer");
@@ -50,6 +67,7 @@ fn every_key_is_seen_as_a_table_and_on_a_keyboard() {
     bench.picture("keys_keyboard");
 }
 
+/// The switches are on the page Files.
 fn is_closed(bench: &mut Bench) -> bool {
     let kept = bench.window().desk.app.preferences.auto_layer_colors;
     bench.press(1318.0, 170.0);

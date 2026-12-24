@@ -49,7 +49,7 @@ fn looks(m: &mut Menu<'_>, desk: &mut Desk) {
     let (id, spec) = (menu_id().with("opacity"), opacity());
     let shown = desk.app.session.view.guide_opacity * 100.0;
     let (ui, _, place) = m.with_field(app_labels::text("viewer.guide_opacity"), tokens::MENU_FIELD);
-    let ground = |hover: bool, plain: Color32| if hover { tokens::SURFACE_OVERLAY } else { plain };
+    let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };
     let field = place.shrink2(vec2(0.0, (place.height() - tokens::CONTROL_SMALL) / 2.0));
     let (response, change) = NumberBox { shown, spec: &spec, unit: "%", slider: true }.show(ui, id, field, ground);
     let before = ui.ctx().data_mut(|d| *d.get_temp_mut_or(id.with("before"), shown));

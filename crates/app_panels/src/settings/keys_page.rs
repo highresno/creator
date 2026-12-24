@@ -60,7 +60,7 @@ impl KeysPage {
         let whole: f32 = keyboard().iter().map(wide_of).sum();
         let key = ((room.width() - 2.0 * tokens::SPACE_3 - 2.0 * tokens::SPACE_2) / whole).min(tokens::KEY_CAP);
         let ground = Rect::from_min_size(pos2(room.left(), top), vec2(room.width(), 6.0 * key + 2.0 * tokens::SPACE_2));
-        ui.painter().rect_filled(ground, tokens::RADIUS, tokens::SURFACE_RAISED);
+        ui.painter().rect_filled(ground, tokens::RADIUS, tokens::surface_raised());
         let mut left = ground.left() + tokens::SPACE_2;
         for (side, block) in keyboard().iter().enumerate() {
             // The two at the right have no row of F keys.
@@ -89,7 +89,7 @@ impl KeysPage {
             vec2(room.width(), tokens::CONTROL_SMALL),
         );
         for b in BINDINGS.iter().filter(here).filter(|b| Some(last(b.key)) == self.key) {
-            ui.painter().rect_filled(row, tokens::SQUARE, tokens::SURFACE_RAISED);
+            ui.painter().rect_filled(row, tokens::SQUARE, tokens::surface_raised());
             let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
             let end = caps(ui, inside, b.key);
             let words = inside.with_min_x(end + tokens::SPACE_1);
@@ -113,7 +113,7 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
     for (n, panel) in Panel::ALL.into_iter().enumerate() {
         title(cell(head, n), name_of(panel));
     }
-    bottom_line(ui.painter(), head, tokens::BORDER);
+    bottom_line(ui.painter(), head, tokens::border());
     let mut keys: Vec<&str> = Vec::new();
     for b in BINDINGS {
         if !keys.contains(&b.key) {
@@ -125,7 +125,7 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
     scroll::down(&mut list, "keys", |ui| {
         let next = |ui: &mut Ui| {
             let (row, _) = ui.allocate_exact_size(vec2(rows.width(), ROW), Sense::hover());
-            bottom_line(ui.painter(), row, tokens::BORDER);
+            bottom_line(ui.painter(), row, tokens::border());
             row
         };
         for key in keys {
@@ -155,8 +155,8 @@ fn caps(ui: &Ui, room: Rect, key: &str) -> f32 {
     for part in parts(key) {
         let wide = width(ui.painter(), part, Type::NumberSmall) + 2.0 * tokens::SPACE_1;
         let cap = Rect::from_min_size(pos2(left, room.center().y - 9.0), vec2(wide.max(18.0), 18.0));
-        ui.painter().rect_filled(cap, tokens::RADIUS_SMALL, tokens::SURFACE_OVERLAY);
-        frame(ui.painter(), cap, tokens::RADIUS_SMALL, tokens::BORDER);
+        ui.painter().rect_filled(cap, tokens::RADIUS_SMALL, tokens::surface_overlay());
+        frame(ui.painter(), cap, tokens::RADIUS_SMALL, tokens::border());
         text_in(ui.painter(), cap, Align2::CENTER_CENTER, part, Type::NumberSmall, tokens::TEXT);
         left = cap.right() + 2.0;
     }

@@ -53,8 +53,8 @@ const OUTPUTS: f32 = 0.3;
 
 pub(super) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect) -> Option<Taken> {
     let graph = desk.app.open_graph().cloned()?;
-    ui.painter().rect_filled(room, tokens::SQUARE, tokens::SURFACE);
-    standing_line(ui.painter(), room.left(), room.top(), room.bottom(), tokens::BORDER);
+    ui.painter().rect_filled(room, tokens::SQUARE, tokens::surface());
+    standing_line(ui.painter(), room.left(), room.top(), room.bottom(), tokens::border());
     let picked = desk.app.session.nodes.input.as_ref().and_then(|key| graph.input(key.as_str()));
     let picked = picked.or(graph.inputs.first());
     let below = if picked.is_some() { room.height() * DETAILS } else { 0.0 };
@@ -168,13 +168,13 @@ fn row(
     let painter = ui.painter();
     let is_carried = reorder::carried(ui.ctx(), inputs_list()).is_some_and(|c| c.contains(&n));
     if response.hovered() || is_picked || is_carried {
-        painter.rect_filled(rect, tokens::SQUARE, tokens::SURFACE_RAISED);
+        painter.rect_filled(rect, tokens::SQUARE, tokens::surface_raised());
     }
     let mut inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
     let (name, note, color) = match of {
         Of::Section(section) => {
             let line = rect.with_max_y(rect.top() + tokens::HAIRLINE);
-            painter.rect_filled(line, tokens::SQUARE, tokens::BORDER);
+            painter.rect_filled(line, tokens::SQUARE, tokens::border());
             (&section.name, None, tokens::TEXT)
         }
         Of::Input(input) => {
@@ -216,7 +216,7 @@ fn outputs(ui: &mut Ui, desk: &mut Desk, graph: &Graph, (entries, list): (&[Entr
         let response = ui.interact(*rect, ui.scope_id().with(("output", &entry.key)), Sense::click_and_drag());
         reorder::grab(id, &response, n, &[]);
         if response.hovered() || order.carried.contains(&n) {
-            ui.painter().rect_filled(*rect, tokens::SQUARE, tokens::SURFACE_RAISED);
+            ui.painter().rect_filled(*rect, tokens::SQUARE, tokens::surface_raised());
         }
         let line = (graph.id, Line::Output(entry.key.clone()));
         let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));

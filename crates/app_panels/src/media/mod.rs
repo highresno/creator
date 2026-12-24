@@ -129,11 +129,11 @@ fn pull_line(ui: &Ui, open: bool, column: Rect, side: Side) -> Rect {
     let at = if side == Side::Bins { column.right() } else { column.left() };
     if !open {
         let over = ui.rect_contains_pointer(column);
-        let fill = if over { tokens::SURFACE_OVERLAY } else { tokens::SURFACE_RAISED };
+        let fill = if over { tokens::surface_overlay() } else { tokens::surface_raised() };
         ui.painter().rect_filled(column, tokens::SQUARE, fill);
     }
     let x = if side == Side::Bins { at - tokens::HAIRLINE } else { at };
-    paint::standing_line(ui.painter(), x, column.top(), column.bottom(), tokens::BORDER);
+    paint::standing_line(ui.painter(), x, column.top(), column.bottom(), tokens::border());
     let line = Rect::from_min_max(pos2(at - 1.0, column.top()), pos2(at, column.bottom()));
     if open { line.expand2(vec2(tokens::SPACE_1 / 2.0, 0.0)) } else { column }
 }
@@ -183,7 +183,7 @@ fn new_comp_field(ui: &Ui, desk: &mut Desk, rect: Rect) {
     let can = |desk: &Desk, things: &[app_project::Thing]| desk.app.for_new_comp(things);
     let things = carry::carried(ui.ctx()).map(|t| can(desk, &t)).unwrap_or_default();
     let over = !things.is_empty() && carry::over(ui, place).is_some();
-    ui.painter().rect_filled(place, tokens::RADIUS, tokens::SURFACE);
+    ui.painter().rect_filled(place, tokens::RADIUS, tokens::surface());
     if over {
         paint::ghost(ui.painter(), place);
     } else {

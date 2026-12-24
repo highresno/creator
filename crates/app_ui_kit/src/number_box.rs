@@ -51,7 +51,7 @@ impl NumberBox<'_> {
         }
         let change = self.scrub(ui, &response);
         let slider = self.slider;
-        let plain = if slider { Color32::TRANSPARENT } else { tokens::SURFACE_RAISED };
+        let plain = if slider { Color32::TRANSPARENT } else { tokens::surface_raised() };
         ui.painter().rect_filled(rect, tokens::RADIUS, fill(response.hovered(), plain));
         if slider {
             let ends = self.spec.min.zip(self.spec.max);

@@ -41,7 +41,7 @@ impl Timeline {
                 2 => tokens::RIGHT_END,
                 _ => tokens::SQUARE,
             };
-            ui.painter().rect_filled(rect, corners, tokens::SURFACE_RAISED);
+            ui.painter().rect_filled(rect, corners, tokens::surface_raised());
             let (left, end) = (rect.left_center() + vec2(8.0, -1.0), rect.right_center() - vec2(8.0, 0.0));
             text(ui.painter(), left, Align2::LEFT_CENTER, label, Type::Label, tokens::TEXT_MUTED);
             text(ui.painter(), end, Align2::RIGHT_CENTER, number, Type::Number, tokens::TEXT);
@@ -56,7 +56,7 @@ impl Timeline {
         let response = ui.interact(rect, ui.scope_id().with("auto_key"), Sense::click());
         let ground = match (on, response.hovered()) {
             (true, _) => Some(tokens::faded(tokens::RECORD, 0.16)),
-            (_, true) => Some(tokens::SURFACE_RAISED),
+            (_, true) => Some(tokens::surface_raised()),
             _ => None,
         };
         if let Some(ground) = ground {
@@ -74,7 +74,7 @@ impl Timeline {
     }
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect) {
-        ui.painter().rect_filled(body, tokens::SQUARE, tokens::BG);
+        ui.painter().rect_filled(body, tokens::SQUARE, tokens::bg());
         let Some(comp) = desk.app.comp().cloned() else { return };
         let (top, rows) = body.split_top_bottom_at_y(body.top() + tokens::CONTROL);
         let edge = body.left() + tokens::NAMES_WIDTH;
@@ -95,7 +95,7 @@ impl Timeline {
             ruler::clock(ui, desk, &comp, clock);
             ruler::show(ui, desk, &comp, &self.view, ruler);
         });
-        standing_line(ui.painter(), names.right() - tokens::HAIRLINE, rows.top(), rows.bottom(), tokens::BORDER);
+        standing_line(ui.painter(), names.right() - tokens::HAIRLINE, rows.top(), rows.bottom(), tokens::border());
         let seen = ruler.union(clips);
         inside(ui, seen, "lines", |ui| lines(ui, desk, &self.view, seen));
     }

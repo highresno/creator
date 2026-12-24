@@ -261,7 +261,7 @@ fn put(desk: &mut Desk, field: &Field<'_>, going: bool, new: Value) {
 
 /// Yellow when it has keys, stronger when one is on this frame. Violet when it follows something.
 fn fill(desk: &Desk, field: &Field<'_>, hover: bool, plain: Color32) -> Color32 {
-    let tinted = |color, amount| tokens::mix(color, amount, tokens::SURFACE_RAISED);
+    let tinted = |color, amount| tokens::mix(color, amount, tokens::surface_raised());
     let Some(prop) = desk.app.store.project().prop(field.at) else { return plain };
     if !prop.drivers.is_empty() || prop.expression.as_ref().is_some_and(|e| e.enabled) {
         return tinted(tokens::DRIVER, tokens::DRIVER_FILL);
@@ -272,5 +272,5 @@ fn fill(desk: &Desk, field: &Field<'_>, hover: bool, plain: Color32) -> Color32 
     if prop.is_animated() {
         return tinted(tokens::KEY, tokens::KEY_FILL);
     }
-    if hover { tokens::SURFACE_OVERLAY } else { plain }
+    if hover { tokens::surface_overlay() } else { plain }
 }

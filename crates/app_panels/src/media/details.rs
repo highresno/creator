@@ -129,7 +129,7 @@ impl Media {
         if entry.missing {
             thumbs::missing_sign(ui.painter(), picture);
         }
-        paint::frame(ui.painter(), picture, tokens::RADIUS, tokens::BORDER);
+        paint::frame(ui.painter(), picture, tokens::RADIUS, tokens::border());
         if !has_time {
             return;
         }
@@ -226,7 +226,7 @@ fn room(ui: &mut Ui, height: f32) -> Rect {
 /// A row with a line over it.
 fn ruled(ui: &mut Ui, height: f32) -> Rect {
     let rect = room(ui, height);
-    paint::bottom_line(ui.painter(), rect.with_max_y(rect.top() + tokens::HAIRLINE), tokens::BORDER);
+    paint::bottom_line(ui.painter(), rect.with_max_y(rect.top() + tokens::HAIRLINE), tokens::border());
     rect
 }
 

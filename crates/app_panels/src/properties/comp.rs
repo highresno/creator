@@ -31,7 +31,7 @@ pub fn settings(ui: &mut Ui, desk: &mut Desk, body: Rect) {
 
 /// The name of a row. Gives the room to the right of it.
 fn label(ui: &Ui, row: Rect, key: &str) -> Rect {
-    bottom_line(ui.painter(), row, tokens::BORDER);
+    bottom_line(ui.painter(), row, tokens::border());
     let inside = Rect::from_min_max(row.min + vec2(tokens::SPACE_3, 1.5), row.max - vec2(tokens::SPACE_2, 2.5));
     let words = app_labels::text(key);
     text(ui.painter(), inside.left_center(), Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
@@ -49,7 +49,7 @@ fn size(ui: &mut Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
     text(ui.painter(), sign, Align2::CENTER_CENTER, "\u{d7}", Type::Number, tokens::TEXT_MUTED);
     for (axis, rect) in [left, right].into_iter().enumerate() {
         let shown = comp.size.get(axis).copied().map_or(0.0, f64::from);
-        let ground = |hover: bool, plain: Color32| if hover { tokens::SURFACE_OVERLAY } else { plain };
+        let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };
         let (_, change) =
             NumberBox { shown, spec: &spec, unit: "", slider: false }.show(ui, id.with(axis), rect, ground);
         let done = match change {

@@ -71,9 +71,9 @@ fn ground(ui: &Ui, rect: Rect, look: Look, on: bool, hover: bool) -> Option<Colo
             Some(tokens::ACCENT),
         ),
         (_, Look::Plain, false) => (None, None, None),
-        (_, Look::Plain, true) => (Some(tokens::SURFACE_OVERLAY), None, Some(tokens::TEXT)),
-        (_, _, true) => (Some(tokens::SURFACE_OVERLAY), Some(tokens::BORDER), Some(tokens::TEXT)),
-        (_, _, false) => (Some(tokens::SURFACE_RAISED), Some(tokens::BORDER), None),
+        (_, Look::Plain, true) => (Some(tokens::surface_overlay()), None, Some(tokens::TEXT)),
+        (_, _, true) => (Some(tokens::surface_overlay()), Some(tokens::border()), Some(tokens::TEXT)),
+        (_, _, false) => (Some(tokens::surface_raised()), Some(tokens::border()), None),
     };
     if let Some(fill) = fill {
         painter.rect_filled(rect, tokens::RADIUS, fill);
@@ -97,8 +97,8 @@ pub fn round(ui: &Ui, id: Id, rect: Rect, sign: &str, (open, new, part): (bool, 
     let response = ui.interact(rect, id, Sense::click());
     let (painter, center, radius) = (ui.painter(), rect.center(), rect.width() / 2.0);
     let lit = open || response.hovered();
-    painter.circle_filled(center, radius, if lit { tokens::SURFACE_OVERLAY } else { tokens::SURFACE_RAISED });
-    let edge = if open { tokens::ACCENT } else { tokens::BORDER };
+    painter.circle_filled(center, radius, if lit { tokens::surface_overlay() } else { tokens::surface_raised() });
+    let edge = if open { tokens::ACCENT } else { tokens::border() };
     painter.circle_stroke(center, radius - tokens::HAIRLINE / 2.0, hairline(edge));
     icon(painter, sign, center, tokens::ICON_SMALL, if lit { tokens::TEXT } else { tokens::TEXT_MUTED });
     if let Some(part) = part {
@@ -108,7 +108,7 @@ pub fn round(ui: &Ui, id: Id, rect: Rect, sign: &str, (open, new, part): (bool, 
         painter.add(ring);
     } else if new {
         let dot = rect.right_top() + vec2(-4.0, 4.0);
-        painter.circle(dot, 4.0, tokens::ACCENT, egui::Stroke::new(2.0, tokens::BG));
+        painter.circle(dot, 4.0, tokens::ACCENT, egui::Stroke::new(2.0, tokens::bg()));
     }
     response
 }
@@ -167,7 +167,7 @@ pub fn switch(ui: &Ui, id: Id, center_right: egui::Pos2, on: bool) -> Response {
     let rect = Rect::from_min_size(pos2(center_right.x - w, center_right.y - h / 2.0), vec2(w, h));
     let response = ui.interact(rect, id, Sense::click());
     let along = ui.ctx().animate_bool(id, on);
-    let ground = tokens::mix(tokens::ACCENT, along, tokens::SURFACE_OVERLAY);
+    let ground = tokens::mix(tokens::ACCENT, along, tokens::surface_overlay());
     let knob = tokens::mix(tokens::ON_ACCENT, along, tokens::TEXT_MUTED);
     let radius = tokens::SWITCH_KNOB / 2.0;
     let (from, to) = (rect.left() + SWITCH_INSET + radius, rect.right() - SWITCH_INSET - radius);
@@ -198,7 +198,7 @@ pub fn nav_row(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response {
     let response = ui.interact(rect, id, Sense::click());
     let lit = on || response.hovered();
     if lit {
-        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE_RAISED);
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
     }
     let color = if lit { tokens::TEXT } else { tokens::TEXT_MUTED };
     let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
@@ -224,10 +224,10 @@ pub fn word_button(ui: &Ui, id: Id, rect: Rect, words: &str, strong: bool) -> Re
 pub fn key_cap(ui: &Ui, id: Id, rect: Rect, words: &str, used: bool, current: bool) -> Response {
     let response = ui.interact(rect, id, Sense::click());
     let (fill, edge, color) = if used {
-        let violet = |amount| tokens::mix(tokens::ACCENT, amount, tokens::SURFACE_OVERLAY);
+        let violet = |amount| tokens::mix(tokens::ACCENT, amount, tokens::surface_overlay());
         (violet(0.22), violet(0.6), tokens::TEXT)
     } else {
-        (tokens::SURFACE_OVERLAY, tokens::BORDER, tokens::TEXT_MUTED)
+        (tokens::surface_overlay(), tokens::border(), tokens::TEXT_MUTED)
     };
     let edge = if response.hovered() { tokens::BORDER_CONTROL } else { edge };
     ui.painter().rect_filled(rect, tokens::RADIUS, fill);
@@ -243,7 +243,7 @@ pub fn key_cap(ui: &Ui, id: Id, rect: Rect, words: &str, used: bool, current: bo
 pub fn dropdown(ui: &Ui, id: Id, rect: Rect, chosen: &str) -> Response {
     let response = ui.interact(rect, id, Sense::click()).on_hover_cursor(CursorIcon::Default);
     if response.hovered() {
-        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE_OVERLAY);
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_overlay());
     }
     let arrow = pos2(rect.right() - tokens::ICON / 2.0, rect.center().y);
     icon(ui.painter(), "chevron_down", arrow, tokens::ICON, tokens::TEXT_MUTED);
@@ -258,7 +258,7 @@ pub fn small_dropdown(ui: &Ui, id: Id, room: Rect, chosen: &str) -> Response {
     let rect = room.with_min_x((room.right() - wide).max(room.left()));
     let response = ui.interact(rect, id, Sense::click());
     if response.hovered() {
-        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE_OVERLAY);
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_overlay());
     }
     let words = rect.shrink2(vec2(tokens::SPACE_1, 0.0));
     text_in(ui.painter(), words, Align2::RIGHT_CENTER, chosen, Type::LabelStrong, tokens::TEXT);

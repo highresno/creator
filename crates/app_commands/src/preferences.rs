@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
+    /// How light the greys of the window are, from 0 to 10.
+    pub brightness: u8,
     /// A new layer gets the main colour of its picture, or the one of its kind.
     pub auto_layer_colors: bool,
     /// The rows in the media panel are tinted by kind.
@@ -15,7 +17,7 @@ pub struct Preferences {
 
 impl Default for Preferences {
     fn default() -> Self {
-        Self { auto_layer_colors: true, media_row_colors: true }
+        Self { brightness: 5, auto_layer_colors: true, media_row_colors: true }
     }
 }
 
@@ -24,15 +26,17 @@ impl Default for Preferences {
 #[serde(rename_all = "snake_case")]
 pub enum SettingsPage {
     #[default]
+    Appearance,
     Files,
     Keys,
 }
 
 impl SettingsPage {
-    pub const ALL: [Self; 2] = [Self::Files, Self::Keys];
+    pub const ALL: [Self; 3] = [Self::Appearance, Self::Files, Self::Keys];
 
     pub fn code(self) -> &'static str {
         match self {
+            Self::Appearance => "appearance",
             Self::Files => "files",
             Self::Keys => "keys",
         }

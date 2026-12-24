@@ -8,7 +8,7 @@ mod curve;
 mod picked;
 
 pub use curve::{Curve, from_linear, soften, soften_color, to_linear};
-pub use picked::{Channel, Model, Picked, STOPS, Written, hex};
+pub use picked::{Channel, Model, Picked, STOPS, Written, hex, with_lightness};
 
 /// What kind of picture a profile is for. The menu has a line between them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

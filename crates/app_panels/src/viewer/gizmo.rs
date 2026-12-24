@@ -330,8 +330,8 @@ pub fn beside_pointer(ctx: &Context, words: &str) {
     let long = pieces.iter().map(|(_, w)| w).sum::<f32>() + (pieces.len() - 1) as f32 * CHANGE_WIDTH;
     let size = vec2(long + 2.0 * NUMBERS_ROOM, NUMBERS_HEIGHT);
     let rect = Rect::from_min_size((at + NUMBERS_AT).round(), size);
-    painter.rect_filled(rect, tokens::RADIUS_FLOATING, tokens::FLOATING);
-    frame(&painter, rect, tokens::RADIUS_FLOATING, tokens::BORDER);
+    painter.rect_filled(rect, tokens::RADIUS_FLOATING, tokens::floating());
+    frame(&painter, rect, tokens::RADIUS_FLOATING, tokens::border());
     let mut at = pos2(rect.left() + NUMBERS_ROOM, rect.center().y);
     for (i, (piece, wide)) in pieces.into_iter().enumerate() {
         if i > 0 {

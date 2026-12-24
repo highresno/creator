@@ -14,7 +14,7 @@ pub fn draw(painter: &Painter, rect: Rect, color: [f64; 4], edge: Color32) {
     if color.iter().any(|x| *x > 1.0 + 1e-6) {
         let half = tokens::SWATCH_DOT / 2.0;
         let dot = pos2(rect.right() - 2.0 - half, rect.top() + 2.0 + half);
-        painter.circle_filled(dot, half + tokens::HAIRLINE, tokens::BG);
+        painter.circle_filled(dot, half + tokens::HAIRLINE, tokens::bg());
         painter.circle_filled(dot, half, tokens::TEXT);
     }
 }

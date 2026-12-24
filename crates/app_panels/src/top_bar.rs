@@ -116,10 +116,10 @@ impl TopBar {
         let over = ui.rect_contains_pointer(rect);
         let painter = ui.painter();
         if current || over {
-            painter.rect_filled(rect, tokens::RADIUS, tokens::SURFACE_RAISED);
+            painter.rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
         }
         if current {
-            frame(painter, rect, tokens::RADIUS, tokens::BORDER);
+            frame(painter, rect, tokens::RADIUS, tokens::border());
         }
         let color = if current || over { tokens::TEXT } else { tokens::TEXT_MUTED };
         let sign = if current { tokens::ACCENT } else { color };
@@ -198,7 +198,7 @@ impl TopBar {
         if let Some(new) = order.dropped {
             docking.layouts.reorder(&new);
         }
-        standing_line(ui.painter(), right - 7.0, bar.top() + 6.0, bar.top() + 34.0, tokens::BORDER);
+        standing_line(ui.painter(), right - 7.0, bar.top() + 6.0, bar.top() + 34.0, tokens::border());
         right - 7.0
     }
 

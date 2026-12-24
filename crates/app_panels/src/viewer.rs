@@ -105,7 +105,7 @@ impl Viewer {
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect, picture: Option<ShownPicture>) {
         let response = ui.interact(body, ui.scope_id().with("board"), Sense::click_and_drag());
-        ui.painter().rect_filled(body, tokens::SQUARE, tokens::BG);
+        ui.painter().rect_filled(body, tokens::SQUARE, tokens::bg());
         if desk.app.session.view.dots {
             guides::dots(ui.painter(), body);
         }
@@ -314,7 +314,7 @@ impl Viewer {
             ui.interact(first.union(one), id.with("nothing"), Sense::click());
         }
         let line = one.right() + tokens::SPACE_2;
-        standing_line(ui.painter(), line, one.top() + 8.0, one.bottom() - 8.0, tokens::BORDER);
+        standing_line(ui.painter(), line, one.top() + 8.0, one.bottom() - 8.0, tokens::border());
         let percent = format!("{:.0}%", stage.zoom * f64::from(stage.pixels_per_point) * 100.0);
         let words = if self.camera.fits { app_labels::text("viewer.fit").to_owned() } else { percent };
         let at = pos2(line + 40.0, one.center().y);

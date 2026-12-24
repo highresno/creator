@@ -51,7 +51,7 @@ impl SearchBox {
             let ground = ui.painter().add(egui::Shape::Noop);
             ui.set_width(tokens::SEARCH_WIDTH);
             let (field, _) = ui.allocate_exact_size(vec2(tokens::SEARCH_WIDTH, FIELD), Sense::hover());
-            bottom_line(ui.painter(), field, tokens::BORDER);
+            bottom_line(ui.painter(), field, tokens::border());
             icons::icon_in(ui.painter(), "search", field.with_max_x(field.left() + 40.0), tokens::TEXT_MUTED);
             let place = field.with_min_x(field.left() + 42.0).with_max_x(field.right() - tokens::SPACE_3);
             let typing = text_input::bare(ui, id.with("field"), place, &mut self.words, Type::Large, Align::LEFT);
@@ -85,8 +85,8 @@ impl SearchBox {
                 });
             });
             let all = ui.min_rect();
-            ui.painter().set(ground, egui::Shape::rect_filled(all, tokens::RADIUS, tokens::FLOATING));
-            frame(ui.painter(), all, tokens::RADIUS, tokens::BORDER);
+            ui.painter().set(ground, egui::Shape::rect_filled(all, tokens::RADIUS, tokens::floating()));
+            frame(ui.painter(), all, tokens::RADIUS, tokens::border());
         });
         let outside = ctx.input(|i| {
             i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !shown.response.rect.contains(p))

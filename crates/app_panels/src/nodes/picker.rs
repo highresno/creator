@@ -49,7 +49,7 @@ pub(crate) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect, chosen: Option<Grap
 fn name(ui: &mut Ui, desk: &mut Desk, id: Id, (field, in_head): (Rect, bool), chosen: Option<GraphId>) {
     let response = ui.interact(field, id.with("field"), Sense::click());
     let painter = ui.painter();
-    let ground = if response.hovered() { tokens::SURFACE_OVERLAY } else { tokens::SURFACE_RAISED };
+    let ground = if response.hovered() { tokens::surface_overlay() } else { tokens::surface_raised() };
     if in_head || response.hovered() {
         painter.rect_filled(field, tokens::RADIUS, ground);
     }

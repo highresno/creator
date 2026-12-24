@@ -164,7 +164,7 @@ fn ground(ui: &Ui, rect: Rect, response: &Response, look: &Look<'_>) -> app_ui_k
     let painter = ui.painter();
     let (ground, sign, color) = match (look.on, response.hovered()) {
         (true, _) => (Some(tokens::faded(tokens::ACCENT, tokens::TINT)), tokens::ACCENT, tokens::ACCENT),
-        (_, true) => (Some(tokens::SURFACE_RAISED), tokens::TEXT, tokens::TEXT),
+        (_, true) => (Some(tokens::surface_raised()), tokens::TEXT, tokens::TEXT),
         _ => (None, tokens::TEXT_MUTED, tokens::TEXT),
     };
     if let Some(ground) = ground {

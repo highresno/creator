@@ -14,7 +14,7 @@ pub fn picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along:
     let painter = &painter.with_clip_rect(painter.clip_rect().intersect(rect));
     let see_through = entry.item.as_ref().map_or(entry.kind == EntryKind::Comp, |i| i.about.alpha);
     let sound = entry.kind == EntryKind::Audio;
-    painter.rect_filled(rect, tokens::SQUARE, if sound { tokens::SURFACE_RAISED } else { tokens::BG });
+    painter.rect_filled(rect, tokens::SQUARE, if sound { tokens::surface_raised() } else { tokens::bg() });
     if see_through {
         paint::checker(painter, rect);
     }

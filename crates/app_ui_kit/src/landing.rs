@@ -33,9 +33,9 @@ pub fn edge(painter: &Painter, rect: Rect) {
 pub fn target(painter: &Painter, center: Pos2, sign: &str, on: bool) -> Rect {
     let rect = Rect::from_center_size(center, Vec2::splat(tokens::TILE));
     let (fill, line, color) = if on {
-        (tokens::SURFACE_OVERLAY, tokens::BORDER_CONTROL, tokens::TEXT)
+        (tokens::surface_overlay(), tokens::BORDER_CONTROL, tokens::TEXT)
     } else {
-        (tokens::SURFACE_RAISED, tokens::BORDER, tokens::TEXT_MUTED)
+        (tokens::surface_raised(), tokens::border(), tokens::TEXT_MUTED)
     };
     painter.rect_filled(rect, tokens::RADIUS, fill);
     frame(painter, rect, tokens::RADIUS, line);
@@ -51,7 +51,7 @@ pub fn carried(painter: &Painter, pointer: Pos2, sign: &str, words: &str) {
 fn card(painter: &Painter, at: Pos2, align: Align2, sign: &str, words: &str) {
     let wide = width(painter, words, Type::Label) + tokens::ICON + tokens::SPACE_2 + 2.0 * tokens::SPACE_3;
     let rect = align.anchor_size(at, vec2(wide, tokens::CONTROL_SMALL + 2.0));
-    painter.rect_filled(rect, tokens::RADIUS, tokens::FLOATING);
+    painter.rect_filled(rect, tokens::RADIUS, tokens::floating());
     frame(painter, rect, tokens::RADIUS, tokens::BORDER_CONTROL);
     let left = rect.left() + tokens::SPACE_3;
     icon(painter, sign, pos2(left + tokens::ICON / 2.0, rect.center().y), tokens::ICON, tokens::TEXT_MUTED);
@@ -64,7 +64,7 @@ pub fn message(ui: &mut Ui, center: f32, top: f32, words: &str) -> Response {
     let wide = width(ui.painter(), words, Type::Menu) + 2.0 * tokens::SPACE_3;
     let rect = Rect::from_min_size(pos2((center - wide / 2.0).round(), top), vec2(wide, tokens::TILE));
     let response = ui.allocate_rect(rect, Sense::click());
-    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::FLOATING);
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::floating());
     frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER_CONTROL);
     text(ui.painter(), rect.center(), Align2::CENTER_CENTER, words, Type::Menu, tokens::TEXT);
     response

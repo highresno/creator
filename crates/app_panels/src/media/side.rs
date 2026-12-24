@@ -156,7 +156,7 @@ impl Media {
         if now {
             lit_with(ui, rect, tokens::TINT_EDGE);
         } else if response.hovered() {
-            ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE_RAISED);
+            ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
         }
         let missing = row.place == MediaPlace::Missing;
         let (sign, words) = match (missing, now) {

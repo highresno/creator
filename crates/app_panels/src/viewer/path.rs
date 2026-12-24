@@ -103,7 +103,7 @@ fn pill(ui: &mut Ui, desk: &mut Desk, route: &Route, i: usize, rect: Rect, ways:
     let response = ui.interact(rect, id, Sense::click());
     let is_open = Some(step.comp) == desk.app.session.comp;
     let (fill, edge) =
-        if is_open { (tokens::ACCENT, tokens::ACCENT) } else { (tokens::SURFACE, tokens::BORDER_CONTROL) };
+        if is_open { (tokens::ACCENT, tokens::ACCENT) } else { (tokens::surface(), tokens::BORDER_CONTROL) };
     let color = match (is_open, ui.rect_contains_pointer(rect)) {
         (true, _) => tokens::ON_ACCENT,
         (_, true) => tokens::TEXT,

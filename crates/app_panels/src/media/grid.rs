@@ -78,7 +78,7 @@ impl Media {
             let line = Stroke::new(tokens::MARKED, tokens::ACCENT);
             ui.painter().rect_stroke(picture.expand(1.0), tokens::RADIUS, line, StrokeKind::Outside);
         } else {
-            let color = if response.hovered() { tokens::BORDER_CONTROL } else { tokens::BORDER };
+            let color = if response.hovered() { tokens::BORDER_CONTROL } else { tokens::border() };
             paint::frame(ui.painter(), picture, tokens::RADIUS, color);
         }
         let row = Rect::from_min_size(

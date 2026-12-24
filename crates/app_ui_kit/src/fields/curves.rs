@@ -100,7 +100,7 @@ fn chips(ui: &Ui, id: Id, row: Rect, state: &mut State, now: &Curves) {
             (state.channel, state.picked) = (channel, None);
         }
         let painter = ui.painter();
-        painter.rect_filled(chip, tokens::RADIUS, tokens::SURFACE_RAISED);
+        painter.rect_filled(chip, tokens::RADIUS, tokens::surface_raised());
         let on = channel == state.channel;
         if on {
             frame(painter, chip, tokens::RADIUS, tokens::ACCENT);
@@ -247,7 +247,7 @@ impl Graph {
         state: &State,
         (one, tones): (bool, Option<&Vec<f32>>),
     ) {
-        painter.rect_filled(square, tokens::RADIUS, tokens::SURFACE);
+        painter.rect_filled(square, tokens::RADIUS, tokens::surface());
         let line = self.line;
         if let Some(tones) = tones {
             painter.add(standing(tones, line));
@@ -255,12 +255,12 @@ impl Graph {
         for quarter in 0..=4u8 {
             let along = f32::from(quarter) / 4.0;
             let x = (line.left() + line.width() * along).round();
-            standing_line(painter, x, line.top(), line.bottom(), tokens::BORDER);
+            standing_line(painter, x, line.top(), line.bottom(), tokens::border());
             let y = (line.top() + line.height() * along).round();
             let lying = Rect::from_min_max(pos2(line.left(), y), pos2(line.right(), y + tokens::HAIRLINE));
-            painter.rect_filled(lying, tokens::SQUARE, tokens::BORDER);
+            painter.rect_filled(lying, tokens::SQUARE, tokens::border());
         }
-        painter.line_segment([line.left_bottom(), line.right_top()], hairline(tokens::BORDER));
+        painter.line_segment([line.left_bottom(), line.right_top()], hairline(tokens::border()));
         let lines = now.lines();
         let last = std::iter::once(state.channel);
         let others = (0..lines.len()).filter(|c| !one && *c != state.channel);
@@ -273,7 +273,7 @@ impl Graph {
         }
         let shade = color(state.channel);
         for (i, point) in now.points(state.channel).iter().enumerate() {
-            let fill = if state.picked == Some(i) { tokens::ACCENT } else { tokens::SURFACE };
+            let fill = if state.picked == Some(i) { tokens::ACCENT } else { tokens::surface() };
             tile(painter, self.on_screen(*point), fill, shade);
         }
         if let Some(point) = state.going {
@@ -295,8 +295,8 @@ fn standing(tones: &[f32], rect: Rect) -> Shape {
     let step = rect.width() / (tones.len().max(2) - 1) as f32;
     for (i, much) in (0_u32..).zip(tones) {
         let x = rect.left() + step * i as f32;
-        mesh.colored_vertex(pos2(x, rect.bottom() - rect.height() * TONES * much), tokens::SURFACE_OVERLAY);
-        mesh.colored_vertex(pos2(x, rect.bottom()), tokens::SURFACE_OVERLAY);
+        mesh.colored_vertex(pos2(x, rect.bottom() - rect.height() * TONES * much), tokens::surface_overlay());
+        mesh.colored_vertex(pos2(x, rect.bottom()), tokens::surface_overlay());
         if i > 0 {
             let at = 2 * i;
             mesh.add_triangle(at - 2, at - 1, at);

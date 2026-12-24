@@ -28,13 +28,13 @@ pub(super) fn small_picture(
 ) {
     let rect = row.with_min_x(row.right() - tokens::FIELD_WIDTH);
     let response = ui.interact(rect, field.id, Sense::click());
-    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE);
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface());
     let inside = rect.shrink(tokens::HAIRLINE);
     paint(&ui.painter().with_clip_rect(inside.intersect(ui.clip_rect())), inside);
     let edge: Color32 = match desk.app.has_key_here(field.at) {
         Some(true) => tokens::KEY,
         _ if response.hovered() => tokens::TEXT_MUTED,
-        _ => tokens::BORDER,
+        _ => tokens::border(),
     };
     frame(ui.painter(), rect, tokens::RADIUS, edge);
     touched(ui, desk, field, &response, None);
@@ -64,8 +64,8 @@ pub(super) fn show(ui: &Ui, desk: &mut Desk) {
     let id = slot().with("area");
     Area::new(id).order(Order::Foreground).fixed_pos(whole.min).constrain(false).show(ctx, |ui| {
         ui.allocate_rect(whole, Sense::click_and_drag());
-        ui.painter().rect_filled(whole, tokens::RADIUS, tokens::MENU);
-        ui.painter().rect_stroke(whole, tokens::RADIUS, hairline(tokens::MENU_BORDER), StrokeKind::Inside);
+        ui.painter().rect_filled(whole, tokens::RADIUS, tokens::menu());
+        ui.painter().rect_stroke(whole, tokens::RADIUS, hairline(tokens::menu_border()), StrokeKind::Inside);
         let mut child = ui.new_child(UiBuilder::new().max_rect(whole).id_salt("inside"));
         let field = Field { at: &now.at, spec: &spec, id: id.with(&now.at), small: false };
         control(&mut child, desk, &field, whole, Columns { pair: None });

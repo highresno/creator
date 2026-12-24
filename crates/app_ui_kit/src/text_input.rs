@@ -31,7 +31,7 @@ pub fn bare(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
 
 /// The field on top of a list that he can search in. It has the keyboard as long as the list is open. `true` = he wrote.
 pub fn search(ui: &mut Ui, id: Id, rect: Rect, text: &mut String) -> bool {
-    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE);
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface());
     paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
     let response = bare(ui, id, rect.shrink2(egui::vec2(tokens::SPACE_2, 0.0)), text, Type::Menu, Align::LEFT);
     if !response.has_focus() {
@@ -43,7 +43,7 @@ pub fn search(ui: &mut Ui, id: Id, rect: Rect, text: &mut String) -> bool {
 /// Opens over a value or a name: everything is marked, Enter keeps it, Esc drops it.
 pub fn over(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, align: Align) -> Typing {
     let first = !ui.ctx().memory(|m| m.has_focus(id)) && !ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
-    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE);
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface());
     paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
     let response = bare(ui, id, rect.shrink2(egui::vec2(tokens::SPACE_1, 0.0)), text, look, align);
     if first {

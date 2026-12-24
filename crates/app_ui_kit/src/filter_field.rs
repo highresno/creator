@@ -89,9 +89,9 @@ impl FilterField {
         let field = Rect::from_min_size(pos2(room.left(), room.center().y - size.y / 2.0), size);
         let field = field.translate(vec2(0.0, -tokens::HAIRLINE / 2.0));
 
-        painter.rect_filled(field, tokens::RADIUS, tokens::BG);
+        painter.rect_filled(field, tokens::RADIUS, tokens::bg());
         let focused = ui.ctx().memory(|m| m.has_focus(id));
-        frame(&painter, field, tokens::RADIUS, if focused { tokens::ACCENT } else { tokens::BORDER });
+        frame(&painter, field, tokens::RADIUS, if focused { tokens::ACCENT } else { tokens::border() });
         let sign = Rect::from_min_size(field.min + vec2(tokens::SPACE_2, 0.0), vec2(tokens::ICON, size.y));
         icons::icon_in(&painter, "search", sign, tokens::TEXT_MUTED);
 
@@ -197,7 +197,7 @@ impl FilterField {
                 let inner = at.width() - 2.0 * (tokens::SPACE_1 + tokens::HAIRLINE);
                 let (rect, row) = ui.allocate_exact_size(vec2(inner, tokens::CONTROL), Sense::click());
                 if self.lit == Some(n) || row.hovered() {
-                    ui.painter().rect_filled(rect, tokens::SQUARE, tokens::MENU_HOVER);
+                    ui.painter().rect_filled(rect, tokens::SQUARE, tokens::menu_hover());
                 }
                 let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
                 let sign = inside.with_max_x(inside.left() + tokens::ICON);

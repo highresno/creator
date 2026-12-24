@@ -1,30 +1,19 @@
 //! THE ONLY PLACE with raw colours, sizes, corners and fonts, named for what they are FOR. The values are the
 //! prototype's (`shared/tokens.css` there). Change one here and it changes everywhere. Dark only, no shadows.
 
+mod surfaces;
+
 use app_color::Picked;
 use egui::{Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, Style};
 use std::sync::Arc;
+pub use surfaces::*;
 
 const fn grey(rgb: u32) -> Color32 {
     let [_, r, g, b] = rgb.to_be_bytes();
     Color32::from_rgb(r, g, b)
 }
 
-// ---------- surfaces, darkest at the back ----------
-/// The board under the picture, empty tracks, the space between panels.
-pub const BG: Color32 = grey(0x11_11_13);
-pub const SURFACE: Color32 = grey(0x1C_1C_20);
-/// Hover on a surface, fields.
-pub const SURFACE_RAISED: Color32 = grey(0x26_26_2C);
-/// Hover on a field or tile.
-pub const SURFACE_OVERLAY: Color32 = grey(0x2E_2E_35);
-/// Tooltips, search.
-pub const FLOATING: Color32 = grey(0x18_18_1B);
-pub const MENU: Color32 = SURFACE_OVERLAY;
-pub const MENU_HOVER: Color32 = grey(0x4A_4A_52);
-pub const MENU_BORDER: Color32 = MENU_HOVER;
-/// Hairlines between things.
-pub const BORDER: Color32 = grey(0x34_34_3B);
+// ---------- greys ----------
 /// The edge of a control, and of the panel under the pointer.
 pub const BORDER_CONTROL: Color32 = grey(0x78_78_7E);
 pub const TEXT: Color32 = grey(0xEE_EE_F2);
@@ -54,14 +43,14 @@ pub const LABELS: [(&str, Color32); 8] = [
     ("violet", grey(0x9B_7F_E8)),
     ("pink", grey(0xE0_7A_B8)),
 ];
+/// The knob of a slider in the settings.
+pub const SLIDER_KNOB: f32 = 12.0;
 pub const BRAND: [Color32; 4] = [grey(0x29_25_38), grey(0x9B_7F_E8), ACCENT, grey(0xDC_D2_FB)];
 
 // ---------- the picture ----------
-pub const CHECKER: [Color32; 2] = [grey(0x2B_2B_30), grey(0x23_23_27)];
 pub const CHECKER_SIZE: f32 = 8.0;
 /// Over an area that will be gone.
 pub const SCRIM: Color32 = Color32::from_rgba_premultiplied(4, 4, 5, 95);
-pub const DOT: Color32 = BORDER;
 pub const DOT_STEP: f32 = 22.0;
 /// Time outside the comp.
 pub const DIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 115);
@@ -455,13 +444,13 @@ fn style(style: &mut Style) {
     look.override_text_color = Some(TEXT);
     look.window_shadow = egui::Shadow::NONE;
     look.popup_shadow = egui::Shadow::NONE;
-    look.window_fill = FLOATING;
-    look.panel_fill = BG;
-    look.extreme_bg_color = SURFACE;
+    look.window_fill = floating();
+    look.panel_fill = bg();
+    look.extreme_bg_color = surface();
     look.text_edit_bg_color = Some(Color32::TRANSPARENT);
-    look.window_stroke = Stroke::new(HAIRLINE, SURFACE_OVERLAY);
+    look.window_stroke = Stroke::new(HAIRLINE, surface_overlay());
     look.menu_corner_radius = RADIUS_FLOATING;
-    look.selection.bg_fill = mix(ACCENT, 0.35, SURFACE);
+    look.selection.bg_fill = mix(ACCENT, 0.35, surface());
     look.selection.stroke = Stroke::new(HAIRLINE, TEXT);
     look.text_cursor.stroke = Stroke::new(HAIRLINE, TEXT);
     look.window_corner_radius = RADIUS;

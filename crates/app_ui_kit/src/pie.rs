@@ -200,7 +200,7 @@ impl Pie<'_> {
 
     fn inner_ring(&self, ui: &Ui, center: Pos2, hot: Option<Hot>, size: f32) {
         let painter = ui.painter();
-        painter.circle(center, (INNER[1] + 6.0) * size, tokens::MENU, hairline(tokens::MENU_BORDER));
+        painter.circle(center, (INNER[1] + 6.0) * size, tokens::menu(), hairline(tokens::menu_border()));
         for (i, (slot, tool)) in self.slots.iter().zip(&self.shown).enumerate() {
             let look = (slot.contains(&self.now), hot.is_some_and(|h| h.slot == i));
             let (middle, half) = (self.middle(i), (self.width() - GAP) / 2.0);
@@ -221,11 +221,11 @@ impl Pie<'_> {
             let look = (*tool == self.now, hot.is_some_and(|h| h.outer == Some(i)));
             ui.painter().add(egui::Shape::line(
                 arc(open.center, f32::midpoint(OUTER[0], OUTER[1]), [from, to]),
-                Stroke::new(OUTER[1] - OUTER[0], tokens::MENU),
+                Stroke::new(OUTER[1] - OUTER[0], tokens::menu()),
             ));
             wedge(ui, open.center, OUTER, [from, to], look);
             if look == (false, false) || look == (false, true) {
-                edge(ui, open.center, OUTER, [from, to], hairline(tokens::MENU_BORDER));
+                edge(ui, open.center, OUTER, [from, to], hairline(tokens::menu_border()));
             }
             let at = away(open.center, f32::midpoint(OUTER[0], OUTER[1]), f32::midpoint(from, to));
             icons::icon(ui.painter(), &icons::of_command(tool), at, 21.0, ink(look));
@@ -235,7 +235,7 @@ impl Pie<'_> {
     /// The name of the tool the pointer is over, else of the one in use, and its key.
     fn hub(&self, ui: &Ui, center: Pos2, hot: Option<Hot>) {
         let painter = ui.painter();
-        painter.circle(center, HUB, tokens::SURFACE, hairline(tokens::MENU_BORDER));
+        painter.circle(center, HUB, tokens::surface(), hairline(tokens::menu_border()));
         let in_use = self.slots.iter().flatten().find(|t| **t == self.now);
         let Some(tool) = hot.map(|h| h.tool).or(in_use.copied()).or(self.shown.first().copied()) else { return };
         let key = format!("pie.{tool}");
@@ -272,9 +272,9 @@ fn ink(state: State) -> egui::Color32 {
 
 fn wedge(ui: &Ui, center: Pos2, [near, far]: [f32; 2], angles: [f32; 2], state: State) {
     let fill = match state {
-        (true, true) => tokens::mix(tokens::ACCENT, tokens::TINT_HOVER, tokens::MENU),
-        (true, false) => tokens::mix(tokens::ACCENT, tokens::TINT, tokens::MENU),
-        (false, true) => tokens::MENU_HOVER,
+        (true, true) => tokens::mix(tokens::ACCENT, tokens::TINT_HOVER, tokens::menu()),
+        (true, false) => tokens::mix(tokens::ACCENT, tokens::TINT, tokens::menu()),
+        (false, true) => tokens::menu_hover(),
         (false, false) => return,
     };
     let path = arc(center, f32::midpoint(near, far), angles);

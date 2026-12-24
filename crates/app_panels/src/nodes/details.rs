@@ -44,7 +44,7 @@ impl Rows {
 pub(super) fn show(ui: &mut Ui, desk: &mut Desk, graph: &Graph, input: &GraphInput, room: Rect) {
     let top = ui.cursor().top();
     let edge = room.with_max_y(top + tokens::HAIRLINE);
-    ui.painter().rect_filled(edge.with_min_y(top), tokens::SQUARE, tokens::BORDER);
+    ui.painter().rect_filled(edge.with_min_y(top), tokens::SQUARE, tokens::border());
     let room = room.shrink2(vec2(tokens::SPACE_2, 0.0));
     let head = Rect::from_min_size(pos2(room.left(), top + tokens::SPACE_1), vec2(room.width(), tokens::CONTROL));
     let line = (graph.id, Line::Input(input.key.clone()));
@@ -102,7 +102,7 @@ fn note(ui: &mut Ui, desk: &mut Desk, input: &GraphInput, (id, place): (Id, Rect
     }
     let response = ui.interact(place, id, Sense::click());
     let painter = ui.painter();
-    painter.rect_filled(place, tokens::RADIUS, tokens::SURFACE_RAISED);
+    painter.rect_filled(place, tokens::RADIUS, tokens::surface_raised());
     let edge = if response.hovered() { tokens::TEXT_MUTED } else { tokens::BORDER_CONTROL };
     frame(painter, place, tokens::RADIUS, edge);
     let inside = place.shrink2(vec2(tokens::SPACE_1, 0.0));
@@ -204,7 +204,7 @@ fn number(
 }
 
 fn ground(hover: bool, plain: Color32) -> Color32 {
-    if hover { tokens::SURFACE_OVERLAY } else { plain }
+    if hover { tokens::surface_overlay() } else { plain }
 }
 
 fn color(ui: &Ui, desk: &mut Desk, input: &GraphInput, (id, place): (Id, Rect), now: [f64; 4]) {

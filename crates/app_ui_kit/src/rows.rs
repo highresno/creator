@@ -62,7 +62,7 @@ pub fn some(
                 code::line(ui, desk, &at, whole.with_min_y(row.bottom()));
             }
             if i + 1 < specs.len() {
-                bottom_line(ui.painter(), whole, tokens::BORDER);
+                bottom_line(ui.painter(), whole, tokens::border());
             }
         }
         top = whole.bottom();
@@ -72,7 +72,7 @@ pub fn some(
             let words = app_labels::text("font.style");
             font_style(ui, desk, &at, id, after_name(ui, inside, words));
             text_in(ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
-            bottom_line(ui.painter(), row, tokens::BORDER);
+            bottom_line(ui.painter(), row, tokens::border());
             top = row.bottom();
         }
     }
@@ -189,7 +189,7 @@ fn turns(spec: &ParamSpec) -> bool {
 /// A row of its own that is not a value of the project: its name to the left, on a lighter ground. Gives the room for
 /// what stands to the right.
 pub fn plain(ui: &Ui, row: Rect, name: &str) -> Rect {
-    ui.painter().rect_filled(row, tokens::SQUARE, tokens::SURFACE_RAISED);
+    ui.painter().rect_filled(row, tokens::SQUARE, tokens::surface_raised());
     let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
     let name = text_in(ui.painter(), inside, Align2::LEFT_CENTER, name, Type::Label, tokens::TEXT_MUTED);
     inside.with_min_x(name.right() + tokens::SPACE_2)

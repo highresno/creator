@@ -305,6 +305,12 @@ fn times(rows: [[f64; 3]; 3], by: [f64; 3]) -> [f64; 3] {
     rows.map(|row| row.iter().zip(by).map(|(a, b)| a * b).sum())
 }
 
+/// A colour of the screen with another lightness for the eye, from 0 to 1. What it is beside that stays.
+pub fn with_lightness(screen: [f64; 3], change: impl Fn(f64) -> f64) -> [f64; 3] {
+    let [lightness, chroma, hue] = to_oklch(screen.map(|x| to_linear(Curve::Srgb, x)));
+    of_oklch([change(lightness), chroma, hue]).map(from_linear)
+}
+
 /// Bjorn Ottosson's OKLab, as lightness, chroma and hue.
 fn to_oklch(light: [f64; 3]) -> [f64; 3] {
     let cones = times(

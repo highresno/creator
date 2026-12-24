@@ -26,19 +26,19 @@ fn color_of_layer(ui: &Ui, desk: &mut Desk, layer: &Layer, small: Rect) {
 }
 
 pub fn show(ui: &mut Ui, desk: &mut Desk, layer: &Layer, head: Rect) {
-    bottom_line(ui.painter(), head, tokens::BORDER);
+    bottom_line(ui.painter(), head, tokens::border());
     let id = ui.scope_id().with(("head", layer.id));
     menu_of_layer(ui, desk, head, id);
     let small =
         Rect::from_min_size(head.min + vec2(tokens::SPACE_3, tokens::SPACE_2), vec2(tokens::TILE, tokens::TILE));
-    ui.painter().rect_filled(small, tokens::RADIUS, tokens::SURFACE_RAISED);
+    ui.painter().rect_filled(small, tokens::RADIUS, tokens::surface_raised());
     thumb(ui.painter(), desk, layer, small, true);
     color_of_layer(ui, desk, layer, small);
     let words = Rect::from_min_max(pos2(small.right() + tokens::SPACE_3, small.top()), head.max - vec2(12.0, 0.0));
     let name = words.with_max_y(words.top() + LINE);
     rename::name(ui, desk, Thing::Layer(layer.id), name, Type::MenuStrong, tokens::TEXT);
     let line = words.with_max_y(words.top() + 23.0).with_min_x(words.left() - 4.0);
-    bottom_line(ui.painter(), line, tokens::BORDER);
+    bottom_line(ui.painter(), line, tokens::border());
     let row =
         |i: f32| Rect::from_min_size(pos2(words.left(), words.top() + 27.0 + LINE * i), vec2(words.width(), LINE));
     parent(ui, desk, layer, row(0.0));

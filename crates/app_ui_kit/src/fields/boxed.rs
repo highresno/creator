@@ -33,7 +33,7 @@ impl Boxed<'_> {
         let left = end - width(ui.painter(), words, Type::Small);
         let to = self.shown.and_then(|shown| self.number(ui, desk, id, rect, shown));
         if self.shown.is_none() {
-            ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE_RAISED);
+            ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
         }
         frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER_CONTROL);
         (left, to)
@@ -43,7 +43,7 @@ impl Boxed<'_> {
         let step = self.most / 100.0;
         let spec = ParamSpec::number("part_of_a_value", 0.0).range(0.0, self.most);
         let spec = spec.feel(step, 10.0 * step, self.decimals).not_keyable();
-        let ground = |hover: bool, plain: Color32| if hover { tokens::SURFACE_OVERLAY } else { plain };
+        let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };
         let (_, change) = NumberBox { shown, spec: &spec, unit: "", slider: false }.show(ui, id, rect, ground);
         // The box counts from where it was when he took hold of it.
         let start = id.with("start");

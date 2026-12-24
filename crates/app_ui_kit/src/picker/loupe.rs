@@ -93,7 +93,7 @@ fn glass(ui: &Ui, center: Vec2, pixels: &[[f32; 4]], middle: Option<[f64; 4]>) {
     let painter = ui.ctx().layer_painter(LayerId::new(Order::Tooltip, slot().with("glass")));
     let (radius, ring) = (tokens::LOUPE / 2.0, tokens::LOUPE_RING);
     let center = center.to_pos2();
-    painter.circle_filled(center, radius, tokens::BG);
+    painter.circle_filled(center, radius, tokens::bg());
     let cell = tokens::LOUPE / SEEN as f32;
     // In small squares, so the round edge lies under the ring.
     const PARTS: u32 = 5;
@@ -111,7 +111,7 @@ fn glass(ui: &Ui, center: Vec2, pixels: &[[f32; 4]], middle: Option<[f64; 4]>) {
     let one = Rect::from_center_size(center, Vec2::splat(cell));
     painter.rect_stroke(one, tokens::SQUARE, hairline(tokens::HALO), StrokeKind::Inside);
     painter.rect_stroke(one, tokens::SQUARE, hairline(tokens::AS_IT_IS), StrokeKind::Outside);
-    let color = middle.map_or(tokens::SURFACE_RAISED, tokens::picked);
+    let color = middle.map_or(tokens::surface_raised(), tokens::picked);
     painter.circle_stroke(center, radius - ring / 2.0, Stroke::new(ring, color));
     painter.circle_stroke(center, radius, hairline(tokens::SWATCH_EDGE));
     let Some(middle) = middle else { return };
@@ -119,7 +119,7 @@ fn glass(ui: &Ui, center: Vec2, pixels: &[[f32; 4]], middle: Option<[f64; 4]>) {
     let place = pos2(center.x, center.y + radius + tokens::SPACE_1 + 10.0);
     let wide = crate::paint::width(&painter, &words, Type::NumberSmall) + 2.0 * tokens::SPACE_2;
     let tag = Rect::from_center_size(place, vec2(wide, 20.0));
-    painter.rect_filled(tag, tokens::RADIUS_FLOATING, tokens::FLOATING);
-    painter.rect_stroke(tag, tokens::RADIUS_FLOATING, hairline(tokens::BORDER), StrokeKind::Inside);
+    painter.rect_filled(tag, tokens::RADIUS_FLOATING, tokens::floating());
+    painter.rect_stroke(tag, tokens::RADIUS_FLOATING, hairline(tokens::border()), StrokeKind::Inside);
     text(&painter, place, Align2::CENTER_CENTER, words, Type::NumberSmall, tokens::TEXT);
 }

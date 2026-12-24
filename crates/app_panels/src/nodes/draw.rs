@@ -121,9 +121,9 @@ impl Scene<'_> {
         let size_it = ui.interact(grip, id.with("size"), Sense::click_and_drag());
         let size_it = size_it.on_hover_and_drag_cursor(CursorIcon::ResizeNwSe);
         let painter = ui.painter();
-        let ground = tokens::faded(tint.unwrap_or(tokens::SURFACE), tokens::FRAME_FILL);
+        let ground = tokens::faded(tint.unwrap_or(tokens::surface()), tokens::FRAME_FILL);
         painter.rect_filled(rect, tokens::RADIUS_SMALL, ground);
-        let edge = if is_picked { tokens::faded(tokens::ACCENT, tokens::TINT_EDGE) } else { tokens::BORDER };
+        let edge = if is_picked { tokens::faded(tokens::ACCENT, tokens::TINT_EDGE) } else { tokens::border() };
         frame(painter, rect, tokens::RADIUS_SMALL, edge);
         let color = match (is_picked, tint) {
             (true, _) => tokens::ACCENT,
@@ -181,13 +181,13 @@ impl Scene<'_> {
     fn ground(&self, ui: &Ui, desk: &Desk, item: &Item, rect: Rect) {
         let look = self.board.graph.look(item.id);
         let painter = ui.painter();
-        painter.rect_filled(rect, tokens::RADIUS_SMALL, tokens::SURFACE);
+        painter.rect_filled(rect, tokens::RADIUS_SMALL, tokens::surface());
         let head = rect.with_max_y(rect.top() + shape::HEAD as f32);
         if let Some(tint) = tint(&look) {
             painter.rect_filled(head.shrink(tokens::HAIRLINE), tokens::RADIUS_SMALL, tint);
         }
         if !look.folded {
-            app_ui_kit::paint::bottom_line(painter, head, tokens::BORDER);
+            app_ui_kit::paint::bottom_line(painter, head, tokens::border());
         }
         let is_on = self.is_picked(desk, item.id) || self.looked_at == Some(item.id);
         frame(painter, rect, tokens::RADIUS_SMALL, if is_on { tokens::ACCENT } else { tokens::BORDER_CONTROL });
@@ -196,7 +196,7 @@ impl Scene<'_> {
     fn reroute(&self, ui: &Ui, desk: &Desk, item: &Item, rect: Rect) {
         let edge = if self.is_picked(desk, item.id) { tokens::ACCENT } else { tokens::TEXT_MUTED };
         let (at, radius) = (rect.center(), rect.width() / 2.0);
-        ui.painter().circle(at, radius - tokens::HAIRLINE / 2.0, tokens::SURFACE_RAISED, hairline(edge));
+        ui.painter().circle(at, radius - tokens::HAIRLINE / 2.0, tokens::surface_raised(), hairline(edge));
     }
 
     /// It gives on what it gets: turned off, or another one is looked at alone.
@@ -398,7 +398,7 @@ fn socket(ui: &Ui, plug: &Plug, at: Pos2, (hovered, is_target, is_dot): (bool, b
         (tokens::ACCENT, tokens::ACCENT)
     } else {
         let edge = if is_on { tokens::ACCENT } else { tokens::TEXT_MUTED };
-        (tokens::SURFACE_OVERLAY, edge)
+        (tokens::surface_overlay(), edge)
     };
     let (fill, line) = (tokens::faded(fill, left), hairline(tokens::faded(edge, left)));
     let size = match (is_dot, plug.flow.is_value() && !is_new) {
@@ -456,7 +456,7 @@ pub(super) fn line_id(graph: GraphId, line: &Line) -> Id {
 
 fn tint(look: &NodeLook) -> Option<Color32> {
     let color = look.color.as_deref().and_then(tokens::label)?;
-    Some(tokens::mix(color, tokens::NODE_TINT, tokens::SURFACE))
+    Some(tokens::mix(color, tokens::NODE_TINT, tokens::surface()))
 }
 
 fn pressed(response: &Response, on: On) -> Option<Press> {

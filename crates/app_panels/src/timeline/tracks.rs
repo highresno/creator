@@ -30,10 +30,10 @@ pub fn names(ui: &Ui, desk: &mut Desk, comp: &Comp, view: &View, room: Rect) {
     for (i, rect) in rows(view, room) {
         let used = is_used(comp, i);
         let on = used.is_some_and(|t| picked.contains(&t.id));
-        let line = if used.is_some() { tokens::BORDER } else { tokens::faded(tokens::BORDER, tokens::EMPTY_LINE) };
+        let line = if used.is_some() { tokens::border() } else { tokens::faded(tokens::border(), tokens::EMPTY_LINE) };
         let response = ui.interact(rect, ui.scope_id().with(("track", i)), Sense::click());
         if used.is_some() {
-            let under = if on { tokens::SURFACE_RAISED } else { tokens::SURFACE };
+            let under = if on { tokens::surface_raised() } else { tokens::surface() };
             let ground = if on { tokens::mix(tokens::ACCENT, tokens::TRACK_SELECTED_FILL, under) } else { under };
             ui.painter().rect_filled(rect, tokens::SQUARE, ground);
         }
@@ -88,9 +88,9 @@ impl Timeline {
         for (i, rect) in rows(&self.view, room) {
             let used = is_used(comp, i).is_some();
             if used {
-                ui.painter().rect_filled(rect, tokens::SQUARE, tokens::SURFACE);
+                ui.painter().rect_filled(rect, tokens::SQUARE, tokens::surface());
             }
-            let line = if used { tokens::BORDER } else { tokens::faded(tokens::BORDER, tokens::EMPTY_LINE) };
+            let line = if used { tokens::border() } else { tokens::faded(tokens::border(), tokens::EMPTY_LINE) };
             bottom_line(ui.painter(), rect, line);
         }
         let place = |layer: &Layer| comp.tracks.iter().position(|t| t.id == layer.track);
@@ -120,9 +120,9 @@ impl Timeline {
         let muted = comp.is_muted(layer);
         let shade = |c| if muted { tokens::faded(c, tokens::DISABLED) } else { c };
         let ground = match (on, response.hovered()) {
-            (true, _) => tokens::mix(tokens::ACCENT, tokens::CLIP_SELECTED_FILL, tokens::SURFACE_RAISED),
-            (_, true) => tokens::SURFACE_OVERLAY,
-            _ => tokens::SURFACE_RAISED,
+            (true, _) => tokens::mix(tokens::ACCENT, tokens::CLIP_SELECTED_FILL, tokens::surface_raised()),
+            (_, true) => tokens::surface_overlay(),
+            _ => tokens::surface_raised(),
         };
         painter.rect_filled(rect, tokens::SQUARE, shade(ground));
         let active = desk.app.session.active == Some(layer.id);

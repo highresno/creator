@@ -56,7 +56,7 @@ pub fn heading_menu(ui: &Ui, id: Id, rect: Rect, words: &str, count: &str) -> Op
     );
     let response = ui.interact(button, id.with("button"), Sense::click());
     if response.hovered() || menu::is_open(ui.ctx(), id) {
-        painter.rect_filled(button, tokens::RADIUS, tokens::SURFACE_RAISED);
+        painter.rect_filled(button, tokens::RADIUS, tokens::surface_raised());
     }
     text_in(painter, rect, Align2::LEFT_CENTER, words, Type::LabelStrong, tokens::TEXT);
     let after = rect.with_min_x(rect.left() + named + gap);
@@ -144,7 +144,7 @@ impl Line<'_> {
         let spec = spec.not_keyable();
         let shown = NumberBox { shown: self.number, spec: &spec, unit: "", slider: false };
         let (_, change) = shown
-            .show(ui, id.with("number"), number, |hover, plain| if hover { tokens::SURFACE_OVERLAY } else { plain });
+            .show(ui, id.with("number"), number, |hover, plain| if hover { tokens::surface_overlay() } else { plain });
         match change {
             Change::Dragged(by) => {
                 let start = *now.held.get_or_insert((now.picked, self.number));
@@ -189,7 +189,7 @@ pub fn written(ui: &mut Ui, shelf: &mut Shelf, now: &mut Open, rect: Rect) {
         let response = ui.interact(cycle, id.with("cycle"), Sense::click());
         let color = if response.hovered() { tokens::TEXT } else { tokens::TEXT_MUTED };
         if response.hovered() {
-            ui.painter().rect_filled(cycle, tokens::RADIUS, tokens::SURFACE_RAISED);
+            ui.painter().rect_filled(cycle, tokens::RADIUS, tokens::surface_raised());
         }
         let name = app_labels::text(&format!("color_written.{}", how.code())).to_owned();
         text_in(ui.painter(), cycle, Align2::CENTER_CENTER, &name, Type::NumberSmall, color);
@@ -211,7 +211,7 @@ pub fn written(ui: &mut Ui, shelf: &mut Shelf, now: &mut Open, rect: Rect) {
         return;
     }
     let response = ui.interact(field, id.with("at_rest"), Sense::click());
-    let fill = if response.hovered() { tokens::SURFACE_OVERLAY } else { tokens::SURFACE_RAISED };
+    let fill = if response.hovered() { tokens::surface_overlay() } else { tokens::surface_raised() };
     ui.painter().rect_filled(field, tokens::RADIUS, fill);
     let inside = field.shrink2(vec2(tokens::SPACE_2, 0.0));
     text_in(ui.painter(), inside, Align2::LEFT_CENTER, &how.write(now.picked), Type::Number, tokens::TEXT);

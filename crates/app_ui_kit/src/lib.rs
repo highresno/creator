@@ -27,6 +27,7 @@ pub mod reorder;
 pub mod rows;
 pub mod scroll;
 pub mod search_box;
+pub mod slider;
 pub mod small_pictures;
 pub mod swatch;
 pub mod text_input;

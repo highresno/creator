@@ -124,7 +124,7 @@ impl Canvas {
         let is_going = self.act.is_some();
         let view = self.look(desk, &shown, room);
         self.last = Some((view, room));
-        ui.painter().rect_filled(room, tokens::SQUARE, tokens::BG);
+        ui.painter().rect_filled(room, tokens::SQUARE, tokens::bg());
         let step = grid_step(view.zoom);
         dots(ui.painter(), room, view.to_screen(room, Pos2::ZERO), step);
         let at = ui.ctx().pointer_latest_pos().map(|p| numbers(view.to_board(room, p)));

@@ -176,8 +176,8 @@ pub fn show(ui: &Ui, desk: &mut Desk) {
     let whole = Rect::from_min_size(at, vec2(wide, now.height));
     area.show(ctx, |ui| {
         ui.allocate_rect(whole, Sense::click_and_drag());
-        ui.painter().rect_filled(whole, tokens::RADIUS_FLOATING, tokens::FLOATING);
-        ui.painter().rect_stroke(whole, tokens::RADIUS_FLOATING, hairline(tokens::BORDER), StrokeKind::Inside);
+        ui.painter().rect_filled(whole, tokens::RADIUS_FLOATING, tokens::floating());
+        ui.painter().rect_stroke(whole, tokens::RADIUS_FLOATING, hairline(tokens::border()), StrokeKind::Inside);
         let inside = whole.shrink(tokens::SPACE_3 + tokens::HAIRLINE);
         let mut child = ui.new_child(UiBuilder::new().max_rect(inside).id_salt("inside"));
         let bottom = body(&mut child, desk, &mut now, inside);
@@ -248,7 +248,7 @@ impl Rows {
     /// A new section, with a line over it.
     fn line(&mut self, ui: &Ui) {
         let rect = self.next(tokens::HAIRLINE);
-        ui.painter().rect_filled(rect, tokens::SQUARE, tokens::BORDER);
+        ui.painter().rect_filled(rect, tokens::SQUARE, tokens::border());
     }
 }
 

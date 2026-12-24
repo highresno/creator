@@ -144,8 +144,8 @@ pub(crate) fn sheet(ctx: &Context, id: Id, at: Pos2, rows: impl FnOnce(&mut Menu
 /// The sheet a menu, a submenu or a list under a field lies on. Gives where it is.
 pub(crate) fn level(ctx: &Context, id: Id, (at, corner): (Pos2, Align2), inside: impl FnOnce(&mut Ui)) -> Rect {
     let frame = Frame::NONE
-        .fill(tokens::MENU)
-        .stroke(hairline(tokens::MENU_BORDER))
+        .fill(tokens::menu())
+        .stroke(hairline(tokens::menu_border()))
         .inner_margin(Margin::same(tokens::SPACE_1 as i8));
     let room = ctx.content_rect().shrink(tokens::SPACE_2);
     // Over the thing it was opened from, also when that was touched last.
@@ -288,7 +288,7 @@ impl<'a> Menu<'a> {
         }
         let over = (if self.lit.is_some() { by_keys } else { response.hovered() }) && !row.grey;
         if over {
-            painter.rect_filled(rect, tokens::SQUARE, tokens::MENU_HOVER);
+            painter.rect_filled(rect, tokens::SQUARE, tokens::menu_hover());
         }
         if by_keys && self.pointed.is_none() {
             self.ui.scroll_to_rect(rect, None);
@@ -366,7 +366,7 @@ impl<'a> Menu<'a> {
         if over {
             sub.left_at = None;
         } else {
-            self.ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::MENU_HOVER, tokens::DISABLED));
+            self.ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::menu_hover(), tokens::DISABLED));
         }
         let edge = tokens::SPACE_1 + tokens::HAIRLINE;
         let wide = sub.width + 2.0 * edge;
@@ -461,7 +461,7 @@ impl<'a> Menu<'a> {
         let size = vec2(self.width, 2.0 * tokens::SPACE_1 + tokens::HAIRLINE);
         let (rect, _) = self.ui.allocate_exact_size(size, Sense::hover());
         let line = Rect::from_center_size(rect.center(), vec2(rect.width() - 2.0 * tokens::SPACE_2, tokens::HAIRLINE));
-        self.ui.painter().rect_filled(line, tokens::SQUARE, tokens::MENU_BORDER);
+        self.ui.painter().rect_filled(line, tokens::SQUARE, tokens::menu_border());
     }
 
     /// What the rows under it are.
@@ -510,7 +510,7 @@ impl Menu<'_> {
             let tile = Rect::from_min_size(pos2(left, row.top() + tokens::SPACE_1), Vec2::splat(tokens::LABEL_TILE));
             let response = self.ui.interact(tile, self.id.with(("label", n)), Sense::click());
             let painter = self.ui.painter();
-            painter.rect_filled(tile, tokens::RADIUS_SMALL, label.map_or(tokens::SURFACE_RAISED, |l| l.1));
+            painter.rect_filled(tile, tokens::RADIUS_SMALL, label.map_or(tokens::surface_raised(), |l| l.1));
             if label.is_none() {
                 paint::frame(painter, tile, tokens::RADIUS_SMALL, tokens::BORDER_CONTROL);
             }
@@ -540,7 +540,7 @@ pub fn hit(ui: &mut Ui, icon: &str, name: &str, about: &str, (picked, grey): (bo
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     let painter = ui.painter();
     if picked {
-        painter.rect_filled(rect, tokens::RADIUS, tokens::SURFACE_OVERLAY);
+        painter.rect_filled(rect, tokens::RADIUS, tokens::surface_overlay());
     }
     let shade = |color: Color32| if grey { tokens::faded(color, tokens::DISABLED) } else { color };
     let sign = shade(if picked { tokens::ACCENT } else { tokens::TEXT_MUTED });
