@@ -83,6 +83,12 @@ impl Bench {
         self.settle();
     }
 
+    /// How much room the words of a label take, for what stands after them.
+    pub fn wide(&self, label: &str, look: app_ui_kit::tokens::Type) -> f32 {
+        let painter = self.harness.ctx.layer_painter(egui::LayerId::background());
+        app_ui_kit::paint::width(&painter, app_labels::text(label), look)
+    }
+
     /// Ctrl, Alt or Shift, held until the next call.
     pub fn held(&mut self, modifiers: Modifiers) {
         self.harness.event(Event::ModifiersChanged(modifiers));

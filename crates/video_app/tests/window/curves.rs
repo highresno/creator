@@ -3,6 +3,7 @@
 use crate::bench::Bench;
 use app_project::content::{Curves, Gradient};
 use app_project::{Address, Family, Thing, Value};
+use app_ui_kit::tokens::{self, Type};
 use egui::{Key, Modifiers, vec2};
 use std::sync::Arc;
 
@@ -76,13 +77,16 @@ fn a_point_pulled_far_outside_is_gone_and_esc_brings_it_back() {
 #[test]
 fn each_colour_has_its_own_line_and_its_own_reset() {
     let mut bench = Bench::with(&["layer.new_solid", "effect.curves"]);
-    bench.press(1459.0, 179.0);
+    // The words decide where the button after them stands, and they may change.
+    let all = bench.wide("curve.all", Type::Small) + 2.0 * (tokens::SPACE_2 + tokens::HAIRLINE);
+    bench.press(1401.0 + all + tokens::SPACE_1 + 10.0, 179.0);
     let [x, y] = at(0.5, 0.8);
     bench.press(x, y);
     bench.press(1420.0, 179.0);
     bench.press(at(0.25, 0.5)[0], at(0.25, 0.5)[1]);
     // In, as a number.
-    bench.press(1486.0, 397.0);
+    let after = bench.wide("curve.out", Type::Small);
+    bench.press(1507.0 - after, 397.0);
     bench.write("51");
     bench.key(Modifiers::NONE, Key::Enter);
     bench.picture("curves");
