@@ -29,7 +29,8 @@ function Change($next) {
 }
 
 $good = Change $Built
-if ($good.went_back -or $good.history.Count -ne 1) { throw 'a version that works did not stay' }
+if ($good.bad -or $good.history.Count -ne 1) { throw 'a version that works did not stay' }
 $bad = Change "$env:SystemRoot/System32/where.exe"
-if ($bad.went_back -ne 'c2') { throw 'a version that does not work was kept' }
+# `went_back` is empty again: the old one is running, and has told him.
+if ($bad.bad -notcontains 'c2') { throw 'a version that does not work was kept' }
 Write-Host 'It opens, updates, and goes back.'
