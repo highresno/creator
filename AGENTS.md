@@ -47,7 +47,8 @@ logic properly here, and never copy a fault. Read its README section for your fe
 - A new effect, shape, animator or node: one `ItemSpec` there, one drawing function in the engine. Not one line in any panel.
 - A new command: a line in its family file in `crates/app_commands/src/`, with what it needs and what several picked
   layers mean. Search, menus, keys and the tests find it by themselves.
-- A change to what is saved: `crates/app_format/src/lib.rs` says how. Files in its `tests/files/` are never changed.
+- A change to what is saved: `crates/app_format/src/lib.rs` says how. Files in its `tests/files/` are never
+  changed, and a code name in its `tests/names.tsv` never goes away without a step there.
 - Nothing in the app may panic. A file, a value or a graphics card that is wrong gives an error he can act on.
 - The window never waits: decoding, saving and heavy drawing happen on other threads, with a copy of the project (`Arc`).
 - No help texts, no presets, no drop shadows, no light mode. No code or looks from Imagine, Craft or others; only hidden
