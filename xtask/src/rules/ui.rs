@@ -95,8 +95,9 @@ pub fn keys_go_through_the_list(files: &[File]) -> Vec<Problem> {
 /// Whatever is written in a panel and is not a code name is something Magnus would see.
 pub fn words_come_from_the_table(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
-    for file in files.iter().filter(|f| in_ui(f)) {
-        for (i, line) in file.app_lines().filter(|(_, l)| !l.contains("log::") && !l.contains("include_")) {
+    for file in files.iter().filter(|f| in_ui(f) && !f.path.starts_with(KEYS)) {
+        let never_seen = |l: &str| ["log::", "include_", "env::var"].iter().any(|w| l.contains(w));
+        for (i, line) in file.app_lines().filter(|(_, l)| !never_seen(l)) {
             for text in line.split('"').skip(1).step_by(2).filter(|t| !is_code(t)) {
                 let fix = "put it in crates/app_labels/src/labels.txt and use app_labels::text(\"code.name\")";
                 out.push(Problem::new(&file.path, i, format!("a word in the code: \"{text}\""), fix));
@@ -108,13 +109,16 @@ pub fn words_come_from_the_table(files: &[File]) -> Vec<Problem> {
 
 /// Code names, and text without letters such as "{} x {}" for numbers.
 fn is_code(text: &str) -> bool {
-    let name = text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_.{}:?".contains(c));
     let mut depth = 0;
-    let letters = text.chars().filter(|c| {
+    // What stands between braces is put in when it runs, and `\u{d7}` is a sign.
+    let written = text.replace("\\u{", "{");
+    let written = written.chars().filter(|c| {
         depth += i32::from(*c == '{') - i32::from(*c == '}');
-        depth == 0 && c.is_alphabetic()
+        depth == 0 && *c != '}'
     });
-    name || letters.count() == 0
+    let written: String = written.collect();
+    let name = written.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_./:?".contains(c));
+    name || !written.contains(char::is_alphabetic)
 }
 
 pub fn english_only(files: &[File]) -> Vec<Problem> {
@@ -143,7 +147,9 @@ fn find(
     let mut out = Vec::new();
     for file in files.iter().filter(|f| which(f)) {
         for (i, line) in file.app_lines() {
-            if let Some(hit) = words.iter().find(|w| line.contains(**w)) {
+            // `ParamKey::` is not `Key::`.
+            let whole = |w: &str| line.match_indices(w).any(|(at, _)| !line[..at].ends_with(char::is_alphanumeric));
+            if let Some(hit) = words.iter().find(|w| whole(w)) {
                 let (what, fix) = say(hit);
                 out.push(Problem::new(&file.path, i, what, fix));
             }
@@ -175,6 +181,8 @@ mod tests {
         assert_eq!(words_come_from_the_table(&panel("kit.row(\"none yet\");")).len(), 1);
         assert!(words_come_from_the_table(&panel("kit.row(text(\"param.blend\"));")).is_empty());
         assert!(words_come_from_the_table(&panel("format!(\"{w} \u{d7} {h}\")")).is_empty());
+        assert!(words_come_from_the_table(&panel("format!(\"{w} \\u{d7} {h}\")")).is_empty());
+        assert!(keys_go_through_the_list(&panel("ParamKey::new(x)")).is_empty());
         assert_eq!(keys_go_through_the_list(&panel("if ui.input(|i| i.key_pressed(k))")).len(), 1);
         assert_eq!(english_only(&panel("// l\u{e5}st")).len(), 1);
     }

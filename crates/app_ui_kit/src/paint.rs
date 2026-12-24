@@ -1,0 +1,90 @@
+//! Text and lines, the same everywhere.
+
+use crate::tokens::{self, Type};
+use egui::text::{LayoutJob, TextWrapping};
+use egui::{Align2, Color32, Galley, Painter, Pos2, Rect, Stroke, StrokeKind};
+use std::sync::Arc;
+
+/// Draws text and says where it is.
+pub fn text(painter: &Painter, at: Pos2, align: Align2, text: impl ToString, look: Type, color: Color32) -> Rect {
+    let galley = painter.layout_no_wrap(text.to_string(), look.font(), color);
+    let place = align.anchor_size(at, galley.size());
+    put(painter, place, galley, look);
+    place
+}
+
+/// Text that ends with ... when it does not fit. In the middle of `rect` from top to bottom, to one side of it.
+pub fn text_in(painter: &Painter, rect: Rect, align: Align2, words: &str, look: Type, color: Color32) -> Rect {
+    if rect.width() <= 0.0 {
+        return Rect::from_min_size(rect.min, egui::Vec2::ZERO);
+    }
+    let mut job = LayoutJob::simple_singleline(words.to_owned(), look.font(), color);
+    job.wrap = TextWrapping::truncate_at_width(rect.width());
+    let galley = painter.layout_job(job);
+    let place = align.align_size_within_rect(galley.size(), rect);
+    put(painter, place, galley, look);
+    place
+}
+
+/// The letters stand on a whole pixel, as high in their row as a browser puts them.
+pub(crate) fn put(painter: &Painter, place: Rect, galley: Arc<Galley>, look: Type) {
+    let size = look.font().size;
+    let above = |part: f32| (part * size).round();
+    let line = (place.center().y + (above(tokens::ASCENT) - above(tokens::DESCENT)) / 2.0).floor();
+    let own_line = galley.rows.first().and_then(|r| Some(r.pos.y + r.row.glyphs.first()?.pos.y)).unwrap_or(0.0);
+    painter.galley(egui::pos2(place.left(), line - own_line), galley, tokens::TEXT);
+}
+
+pub fn width(painter: &Painter, words: &str, look: Type) -> f32 {
+    painter.layout_no_wrap(words.to_owned(), look.font(), tokens::TEXT).size().x
+}
+
+pub fn hairline(color: Color32) -> Stroke {
+    Stroke::new(tokens::HAIRLINE, color)
+}
+
+pub fn frame(painter: &Painter, rect: Rect, radius: impl Into<egui::CornerRadius>, color: Color32) {
+    painter.rect_stroke(rect, radius, hairline(color), StrokeKind::Inside);
+}
+
+/// A line along the bottom, inside `rect`.
+pub fn bottom_line(painter: &Painter, rect: Rect, color: Color32) {
+    let line = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - tokens::HAIRLINE), rect.max);
+    painter.rect_filled(line, tokens::SQUARE, color);
+}
+
+/// A standing line, one pixel wide.
+pub fn standing_line(painter: &Painter, x: f32, top: f32, bottom: f32, color: Color32) {
+    let line = Rect::from_min_max(egui::pos2(x, top), egui::pos2(x + tokens::HAIRLINE, bottom));
+    painter.rect_filled(line, tokens::SQUARE, color);
+}
+
+/// The pattern under everything see-through.
+pub fn checker(painter: &Painter, rect: Rect) {
+    let seen = rect.intersect(painter.clip_rect());
+    if !seen.is_positive() {
+        return;
+    }
+    let [light, dark] = tokens::CHECKER;
+    painter.rect_filled(seen, tokens::SQUARE, light);
+    let size = tokens::CHECKER_SIZE;
+    let cells = |from: f32, to: f32, start: f32| {
+        (((from - start) / size).floor() as i32)..(((to - start) / size).ceil() as i32)
+    };
+    let mut mesh = egui::Mesh::default();
+    for row in cells(seen.top(), seen.bottom(), rect.top()) {
+        for column in cells(seen.left(), seen.right(), rect.left()).filter(|c| (c + row) % 2 != 0) {
+            let min = rect.min + egui::vec2(column as f32, row as f32) * size;
+            mesh.add_colored_rect(Rect::from_min_size(min, egui::vec2(size, size)).intersect(seen), dark);
+        }
+    }
+    painter.add(mesh);
+}
+
+/// The sign for a keyframe.
+pub fn diamond(painter: &Painter, center: Pos2, size: f32, fill: Color32, edge: Stroke) {
+    let far = size * std::f32::consts::FRAC_1_SQRT_2;
+    let corners = [(0.0, -far), (far, 0.0), (0.0, far), (-far, 0.0)];
+    let points = corners.map(|(x, y)| center + egui::vec2(x, y));
+    painter.add(egui::Shape::convex_polygon(points.to_vec(), fill, edge));
+}

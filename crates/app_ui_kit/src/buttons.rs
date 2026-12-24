@@ -1,0 +1,172 @@
+//! Buttons, tiles, tabs, switches and tooltips.
+
+use crate::icons::icon;
+use crate::paint::{frame, text, text_in};
+use crate::tokens::{self, Type};
+use crate::{Desk, menu};
+use egui::{Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
+
+/// How a button looks when nothing is going on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    /// Only the icon.
+    Plain,
+    /// A filled square with an edge.
+    Tile,
+    /// The panel's own sign in its head: as a tile, with a bright icon.
+    Sign,
+}
+
+pub struct Button<'a> {
+    pub icon: &'a str,
+    pub look: Look,
+    pub on: bool,
+    pub icon_size: f32,
+    pub color: Color32,
+}
+
+impl<'a> Button<'a> {
+    pub fn new(icon: &'a str) -> Self {
+        Self { icon, look: Look::Plain, on: false, icon_size: tokens::ICON, color: tokens::TEXT_MUTED }
+    }
+
+    #[must_use]
+    pub fn look(self, look: Look) -> Self {
+        let color = if look == Look::Sign { tokens::TEXT } else { self.color };
+        Self { look, color, ..self }
+    }
+
+    #[must_use]
+    pub fn on(self, on: bool) -> Self {
+        Self { on, ..self }
+    }
+
+    #[must_use]
+    pub fn icon_size(self, icon_size: f32) -> Self {
+        Self { icon_size, ..self }
+    }
+
+    #[must_use]
+    pub fn color(self, color: Color32) -> Self {
+        Self { color, ..self }
+    }
+
+    pub fn show(self, ui: &Ui, id: Id, rect: Rect) -> Response {
+        let response = ui.interact(rect, id, Sense::click());
+        let hover = response.hovered() && ui.is_enabled();
+        let color = ground(ui, rect, self.look, self.on, hover).unwrap_or(self.color);
+        let color = if ui.is_enabled() { color } else { tokens::faded(color, tokens::DISABLED) };
+        icon(ui.painter(), self.icon, rect.center(), self.icon_size, color);
+        response
+    }
+}
+
+/// What lies under the icon or the word of a button. Gives the colour for them when it is not their usual one.
+fn ground(ui: &Ui, rect: Rect, look: Look, on: bool, hover: bool) -> Option<Color32> {
+    let painter = ui.painter();
+    let (fill, edge, color) = match (on, look, hover) {
+        (true, ..) => (
+            Some(tokens::faded(tokens::ACCENT, tokens::TINT)),
+            Some(tokens::faded(tokens::ACCENT, tokens::TINT_EDGE)),
+            Some(tokens::ACCENT),
+        ),
+        (_, Look::Plain, false) => (None, None, None),
+        (_, Look::Plain, true) => (Some(tokens::SURFACE_OVERLAY), None, Some(tokens::TEXT)),
+        (_, _, true) => (Some(tokens::SURFACE_OVERLAY), Some(tokens::BORDER), Some(tokens::TEXT)),
+        (_, _, false) => (Some(tokens::SURFACE_RAISED), Some(tokens::BORDER), None),
+    };
+    if let Some(fill) = fill {
+        painter.rect_filled(rect, tokens::RADIUS, fill);
+    }
+    if let Some(edge) = edge {
+        frame(painter, rect, tokens::RADIUS, edge);
+    }
+    color
+}
+
+/// A square button with a word in it, as 1:1.
+pub fn text_tile(ui: &Ui, id: Id, rect: Rect, words: &str) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    let color = ground(ui, rect, Look::Tile, false, response.hovered()).unwrap_or(tokens::TEXT_MUTED);
+    text(ui.painter(), rect.center(), Align2::CENTER_CENTER, words, Type::Number, color);
+    response
+}
+
+/// A button that runs a command: grey when it can not run, with name, key and reason in its tooltip.
+pub fn command_button(ui: &Ui, desk: &mut Desk, button: Button<'_>, id: &str, rect: Rect) -> Response {
+    let why_not = desk.why_not(id);
+    let color = if why_not.is_some() { tokens::faded(button.color, tokens::DISABLED) } else { button.color };
+    let response = button.color(color).show(ui, ui.scope_id().with(("command", id)), rect);
+    let response = tip_of_command(desk, response, id);
+    if response.clicked() {
+        desk.run(id);
+    }
+    response
+}
+
+/// The name of something, and its key.
+pub fn tip(response: Response, words: &str, key: Option<&str>) -> Response {
+    response.on_hover_ui(|ui| {
+        ui.set_max_width(tokens::SEARCH_WIDTH);
+        ui.horizontal(|ui| {
+            menu::word(ui, words, Type::Label, tokens::TEXT);
+            if let Some(key) = key {
+                ui.add_space(tokens::SPACE_2);
+                menu::word(ui, key, Type::NumberSmall, tokens::TEXT_MUTED);
+            }
+        });
+    })
+}
+
+pub fn tip_of_command(desk: &Desk, response: Response, id: &str) -> Response {
+    let words = match desk.why_not(id) {
+        Some(why) => format!("{} \u{b7} {}", desk.name_of(id), app_labels::text(&format!("reason.{}", why.0))),
+        None => desk.name_of(id),
+    };
+    tip(response, &words, app_commands::keys::key_of(id))
+}
+
+/// On or off. The ONE switch.
+pub fn switch(ui: &Ui, id: Id, center_right: egui::Pos2, on: bool) -> Response {
+    let [w, h] = tokens::SWITCH;
+    let rect = Rect::from_min_size(pos2(center_right.x - w, center_right.y - h / 2.0), vec2(w, h));
+    let response = ui.interact(rect, id, Sense::click());
+    let along = ui.ctx().animate_bool(id, on);
+    let ground = tokens::mix(tokens::ACCENT, along, tokens::SURFACE_OVERLAY);
+    let knob = tokens::mix(tokens::ON_ACCENT, along, tokens::TEXT_MUTED);
+    let radius = tokens::SWITCH_KNOB / 2.0;
+    let (from, to) = (rect.left() + SWITCH_INSET + radius, rect.right() - SWITCH_INSET - radius);
+    ui.painter().rect_filled(rect, h / 2.0, ground);
+    ui.painter().circle_filled(pos2(egui::lerp(from..=to, along), rect.center().y), radius, knob);
+    response
+}
+
+const SWITCH_INSET: f32 = 3.0;
+
+/// A word he can click, as the layouts in the top bar.
+pub fn word_tab(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    let color = if on {
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::ACCENT, tokens::TINT));
+        tokens::ACCENT
+    } else if response.hovered() {
+        tokens::TEXT
+    } else {
+        tokens::TEXT_MUTED
+    };
+    text(ui.painter(), rect.center(), Align2::CENTER_CENTER, words, Type::Menu, color);
+    response
+}
+
+/// What is chosen, with an arrow that says there is more. Values stand to the right.
+pub fn dropdown(ui: &Ui, id: Id, rect: Rect, chosen: &str) -> Response {
+    let response = ui.interact(rect, id, Sense::click()).on_hover_cursor(CursorIcon::Default);
+    if response.hovered() {
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE_OVERLAY);
+    }
+    let arrow = pos2(rect.right() - tokens::ICON / 2.0, rect.center().y);
+    icon(ui.painter(), "chevron_down", arrow, tokens::ICON, tokens::TEXT_MUTED);
+    let words = rect.with_max_x(rect.right() - tokens::ICON - tokens::SPACE_1);
+    text_in(ui.painter(), words, Align2::RIGHT_CENTER, chosen, Type::LabelStrong, tokens::TEXT);
+    response
+}

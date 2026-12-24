@@ -22,6 +22,8 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | A name of something deleted shows as `null` | The code must not find another thing of the same name later | yes |
 | 2026-12-24 | An expression that asks for a value whose own expression fails, fails too, with the same reason | The prototype went on with the plain value, and it was hard to see where it went wrong | yes |
 | 2026-12-24 | "Convert to keyframes" makes as few keyframes as give exactly the same movement | The prototype made more than needed | yes |
+| 2026-12-24 | The work is opened again after a crash, at most 5 seconds old, and a file that can not be read is kept in `recovered` | The prototype only had what the browser kept | yes |
+| 2026-12-24 | Blur, Add and Screen, and all fading, are worked out in linear light at 16 bit | Right colours, and light above white is not lost | yes |
 | 2026-12-24 | Waveforms show the real sound, and a comp with sound in it has one too | The prototype drew made-up bars, and only for files | yes |
 | 2026-12-24 | While playing, the picture follows the sound card and waits for the sound | The prototype counted on its own and corrected a video only when it was 0.25 s off | no |
 | 2026-12-24 | "Mute audio" also works on a comp with sound in it, and says "No audio" in the search when it is grey | A comp now has sound | yes |

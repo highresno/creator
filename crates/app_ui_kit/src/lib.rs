@@ -1,0 +1,31 @@
+//! The building blocks every panel is made of, and the only place that touches egui's own controls. A panel puts these
+//! together and never draws a field, a button or a menu itself. The list is in `COMPONENTS.md`.
+
+mod brand;
+pub mod buttons;
+mod desk;
+pub mod fields;
+pub mod icons;
+pub mod keys;
+pub mod menu;
+mod numbers;
+pub mod paint;
+pub mod panel;
+pub mod pointer;
+pub mod rows;
+pub mod scroll;
+pub mod search_box;
+pub mod text_input;
+pub mod tokens;
+
+pub use brand::brand;
+pub use desk::Desk;
+pub use egui::{
+    Align2, Color32, Context, CursorIcon, Id, Order, Painter, PointerButton, Pos2, Rect, Response, Sense, Shape,
+    Stroke, StrokeKind, TextureId, Ui, UiBuilder, Vec2, ViewportBuilder, pos2, vec2,
+};
+
+/// Fonts, colours of what egui draws by itself, and how fast tooltips come. Once, when the window opens.
+pub fn install(ctx: &Context) {
+    tokens::install(ctx);
+}

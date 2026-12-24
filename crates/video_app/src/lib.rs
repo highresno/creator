@@ -1,0 +1,10 @@
+//! The window: opens it, hands the panels their desk, shows what the engine makes, and looks after the work on disk.
+
+mod log_file;
+mod picture;
+mod window;
+mod work_file;
+
+pub use log_file::write_log_in;
+pub use picture::graphics_setup;
+pub use window::Window;

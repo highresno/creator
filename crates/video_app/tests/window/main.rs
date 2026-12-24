@@ -1,0 +1,77 @@
+//! The whole app, from a click to a picture on the screen.
+#![cfg(test)]
+
+mod bench;
+
+use app_time::Frame;
+use bench::Bench;
+use egui::{Key, Modifiers};
+
+#[test]
+fn an_empty_app_opens() {
+    Bench::open().picture("empty");
+}
+
+#[test]
+fn a_new_solid_is_seen_in_the_viewer() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let seen = bench.picture("one_solid");
+    assert_ne!(seen.at(610, 330), Bench::open().picture("empty").at(610, 330));
+}
+
+#[test]
+fn a_clip_dragged_in_the_timeline_moves_in_time_and_undo_brings_it_back() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let start = |bench: &mut Bench| bench.window().desk.app.selected()[0].span.start;
+    bench.drag([700.0, 791.0], [800.0, 791.0]);
+    assert!(start(&mut bench) > Frame(0));
+    bench.key(Modifiers::CTRL, Key::Z);
+    assert_eq!(start(&mut bench), Frame(0));
+}
+
+#[test]
+fn a_click_in_the_viewer_picks_the_layer_and_beside_it_lets_go() {
+    let mut bench = Bench::with(&["layer.new_solid", "edit.deselect"]);
+    bench.press(600.0, 300.0);
+    assert_eq!(bench.window().desk.app.selected().len(), 1);
+    bench.press(60.0, 300.0);
+    assert!(bench.window().desk.app.selected().is_empty());
+}
+
+#[test]
+fn a_number_dragged_in_properties_changes_the_layer_as_one_step() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let position = |bench: &mut Bench| {
+        let app = &bench.window().desk.app;
+        let at = app_project::Address::layer(app.session.active.unwrap(), "position");
+        app.eval().value(&at, app.now().unwrap()).unwrap().pair().unwrap()
+    };
+    let before = position(&mut bench);
+    bench.drag([1497.0, 301.0], [1537.0, 301.0]);
+    assert!(position(&mut bench)[0] > before[0]);
+    bench.key(Modifiers::CTRL, Key::Z);
+    assert_eq!(position(&mut bench), before);
+}
+
+#[test]
+fn search_adds_an_effect_and_properties_shows_it() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    bench.point(600.0, 300.0);
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.write("gaussian");
+    bench.picture("search");
+    bench.key(Modifiers::NONE, Key::Enter);
+    let effects = bench.window().desk.app.selected()[0].items.of(app_project::Family::Effect).len();
+    assert_eq!(effects, 1);
+    bench.picture("effects");
+}
+
+#[test]
+fn the_wheel_zooms_the_viewer_and_alt_goes_through_time() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    bench.point(600.0, 300.0);
+    bench.wheel(2.0, Modifiers::NONE);
+    bench.wheel(-3.0, Modifiers::ALT);
+    assert_eq!(bench.window().desk.app.session.frame, Frame(3));
+    bench.picture("zoomed");
+}

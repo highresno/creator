@@ -1,0 +1,204 @@
+//! Changing values from a field, a handle in the viewer, a row in the timeline: the same rules everywhere.
+//!
+//! Dragging changes every picked layer by the same amount. Typing, a list or a colour gives all the same value.
+//! Resetting gives each its own default. One action = one step.
+
+use crate::App;
+use app_project::{Address, Edit, EditError, Prop, Value};
+
+/// The number of a value that a field shows. Rotation is one number shown as whole turns and the rest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Part {
+    Whole,
+    X,
+    Y,
+    Turns,
+    Degrees,
+}
+
+/// What the other number of a pair does when they are linked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Link {
+    Off,
+    /// Moves just as far: position, anchor.
+    SameStep,
+    /// Grows just as much: scale.
+    SameFactor,
+}
+
+const TURN: f64 = 360.0;
+
+impl Part {
+    pub fn read(self, value: &Value) -> Option<f64> {
+        let numbers = value.numbers();
+        let first = numbers.first().copied();
+        match self {
+            Self::Whole | Self::X => first,
+            Self::Y => numbers.get(1).copied(),
+            Self::Turns => first.map(|n| (n / TURN).trunc() + 0.0),
+            Self::Degrees => first.map(|n| n % TURN + 0.0),
+        }
+    }
+
+    /// The value with this number in it.
+    pub fn write(self, value: &Value, number: f64, link: Link) -> Value {
+        match self {
+            Self::Whole => value.map(|_, _| number),
+            Self::Turns => value.map(|_, n| number.round() * TURN + n % TURN),
+            Self::Degrees => value.map(|_, n| (n / TURN).trunc() * TURN + number),
+            Self::X | Self::Y => {
+                let mine = usize::from(self == Self::Y);
+                let was = self.read(value).unwrap_or(0.0);
+                value.map(|i, other| match link {
+                    _ if i == mine => number,
+                    Link::Off => other,
+                    Link::SameStep => other + number - was,
+                    Link::SameFactor if was == 0.0 => number,
+                    Link::SameFactor => other * (number / was),
+                })
+            }
+        }
+    }
+}
+
+impl App {
+    /// How the two numbers of this value hang together now.
+    pub fn link_of(&self, at: &Address) -> Link {
+        let project = self.store.project();
+        let Some(key) = project.spec(at).and_then(|s| s.linked_by) else { return Link::Off };
+        let switch = Address::new(at.owner, key);
+        let on = project.prop(&switch).is_some_and(|p| p.base == Value::Bool(true));
+        match (on, at.param.as_str()) {
+            (false, _) => Link::Off,
+            (true, "scale") => Link::SameFactor,
+            (true, _) => Link::SameStep,
+        }
+    }
+
+    /// `change` is given what each value was when the drag began, also halfway through it.
+    pub fn drag_value(&mut self, at: &Address, change: impl Fn(&Value) -> Value) -> Result<(), EditError> {
+        if !self.store.is_dragging() {
+            self.store.begin_drag("step.value", self.place())?;
+        }
+        let (all, frame, auto) = (self.same_value(at), self.session.frame, self.session.auto_key);
+        self.store.drag(|e| {
+            all.iter().try_for_each(|at| {
+                let was = e.project().value(at, frame).ok_or(EditError::Missing("the value"))?;
+                e.change_value(at, frame, &change(&was), auto)
+            })
+        })
+    }
+
+    /// The same value for all.
+    pub fn set_value(&mut self, at: &Address, change: impl Fn(&Value) -> Value) -> Result<(), EditError> {
+        let (frame, auto) = (self.session.frame, self.session.auto_key);
+        self.on_same("step.value", at, |e, at| {
+            let was = e.project().value(at, frame).ok_or(EditError::Missing("the value"))?;
+            e.change_value(at, frame, &change(&was), auto)
+        })
+    }
+
+    pub fn reset_value(&mut self, at: &Address) -> Result<(), EditError> {
+        self.on_same("step.reset_value", at, |e, at| e.reset_value(at))
+    }
+
+    /// Whether this value has a key on this frame. `None` = it can not have any.
+    pub fn has_key_here(&self, at: &Address) -> Option<bool> {
+        let project = self.store.project();
+        project.spec(at).filter(|s| s.keyable)?;
+        Some(project.prop(at)?.key_at(self.session.frame).is_some())
+    }
+
+    /// A key here for all, or away with it when `at` has one.
+    pub fn toggle_key(&mut self, at: &Address) -> Result<(), EditError> {
+        let frame = self.session.frame;
+        let has = |prop: Option<&Prop>| prop.is_some_and(|p| p.key_at(frame).is_some());
+        let on = !has(self.store.project().prop(at));
+        self.on_same("step.keyframe", at, |e, at| match (on, has(e.project().prop(at))) {
+            (true, false) => e.add_key(at, frame),
+            (false, true) => e.remove_keys(at, |k| k.frame == frame),
+            _ => Ok(()),
+        })
+    }
+
+    /// Takes all keys of the value away. It keeps what it shows now.
+    pub fn clear_keys(&mut self, at: &Address) -> Result<(), EditError> {
+        let frame = self.session.frame;
+        self.on_same("step.clear_keys", at, |e, at| e.clear_keys(at, frame))
+    }
+
+    fn on_same(
+        &mut self,
+        step: &'static str,
+        at: &Address,
+        change: impl Fn(&mut Edit<'_>, &Address) -> Result<(), EditError>,
+    ) -> Result<(), EditError> {
+        let all = self.same_value(at);
+        self.store.edit(step, self.place(), |e| all.iter().try_for_each(|at| change(e, at)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Registry;
+    use app_project::Thing;
+
+    fn two_solids() -> (App, [Address; 2]) {
+        let (mut app, commands) = (App::default(), Registry::default());
+        for _ in 0..2 {
+            commands.run("layer.new_solid", &mut app).unwrap();
+        }
+        commands.run("layer.select_all", &mut app).unwrap();
+        let all: Vec<_> = app.targets().into_iter().map(|l| Address::new(Thing::Layer(l), "position")).collect();
+        (app, all.try_into().unwrap())
+    }
+
+    fn pair(app: &App, at: &Address) -> [f64; 2] {
+        app.eval().value(at, app.now().unwrap()).unwrap().pair().unwrap()
+    }
+
+    #[test]
+    fn dragging_moves_all_as_far_and_typing_gives_all_the_same() {
+        let (mut app, [a, b]) = two_solids();
+        app.pick([]);
+        app.set_value(&b, |v| Part::X.write(v, 100.0, Link::Off)).unwrap();
+        Registry::default().run("layer.select_all", &mut app).unwrap();
+        for far in [5.0, 10.0] {
+            app.drag_value(&a, |v| Part::X.write(v, Part::X.read(v).unwrap() + far, Link::Off)).unwrap();
+        }
+        app.store.end_drag().unwrap();
+        assert_eq!((pair(&app, &a), pair(&app, &b)), ([1930.0, 1080.0], [110.0, 1080.0]));
+        app.set_value(&a, |v| Part::X.write(v, 7.0, Link::Off)).unwrap();
+        assert_eq!((pair(&app, &a), pair(&app, &b)), ([7.0, 1080.0], [7.0, 1080.0]));
+        app.store.undo();
+        app.store.undo();
+        assert_eq!((pair(&app, &a), pair(&app, &b)), ([1920.0, 1080.0], [100.0, 1080.0]));
+    }
+
+    #[test]
+    fn a_key_goes_on_and_off_on_all_together() {
+        let (mut app, [a, b]) = two_solids();
+        app.toggle_key(&a).unwrap();
+        let keys = |app: &App| [&a, &b].map(|at| app.store.project().prop(at).unwrap().keys.len());
+        assert_eq!(keys(&app), [1, 1]);
+        app.toggle_key(&b).unwrap();
+        assert_eq!(keys(&app), [0, 0]);
+    }
+
+    #[test]
+    fn linked_numbers_follow_each_other() {
+        let scale = Value::Pair([50.0, 100.0]);
+        assert_eq!(Part::X.write(&scale, 25.0, Link::SameFactor), Value::Pair([25.0, 50.0]));
+        assert_eq!(Part::Y.write(&scale, 90.0, Link::SameStep), Value::Pair([40.0, 90.0]));
+        assert_eq!(Part::Y.write(&Value::Pair([3.0, 0.0]), 9.0, Link::SameFactor), Value::Pair([9.0, 9.0]));
+    }
+
+    #[test]
+    fn rotation_is_whole_turns_and_the_rest() {
+        let rotation = Value::Number(-400.0);
+        assert_eq!((Part::Turns.read(&rotation), Part::Degrees.read(&rotation)), (Some(-1.0), Some(-40.0)));
+        assert_eq!(Part::Turns.write(&rotation, 2.0, Link::Off), Value::Number(680.0));
+        assert_eq!(Part::Degrees.write(&Value::Number(370.0), 90.0, Link::Off), Value::Number(450.0));
+    }
+}

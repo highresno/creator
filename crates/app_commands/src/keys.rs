@@ -46,6 +46,7 @@ const LAYER_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline];
 pub const BINDINGS: &[KeyBinding] = &[
     all("Ctrl+Z", "edit.undo"),
     all("Ctrl+Shift+Z", "edit.redo"),
+    all("Ctrl+Space", "app.search"),
     all("Space", "time.play"),
     all("Esc", "edit.deselect"),
     KeyBinding { key: "M", panels: LAYER_PANELS, command: "km.mute" },

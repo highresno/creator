@@ -1,0 +1,250 @@
+//! THE ONLY PLACE with raw colours, sizes, corners and fonts, named for what they are FOR. The values are the
+//! prototype's (`shared/tokens.css` there). Change one here and it changes everywhere. Dark only, no shadows.
+
+use egui::{Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, Style};
+use std::sync::Arc;
+
+const fn grey(rgb: u32) -> Color32 {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    Color32::from_rgb(r, g, b)
+}
+
+// ---------- surfaces, darkest at the back ----------
+/// The board under the picture, empty tracks, the space between panels.
+pub const BG: Color32 = grey(0x11_11_13);
+pub const SURFACE: Color32 = grey(0x1C_1C_20);
+/// Hover on a surface, fields.
+pub const SURFACE_RAISED: Color32 = grey(0x26_26_2C);
+/// Hover on a field or tile.
+pub const SURFACE_OVERLAY: Color32 = grey(0x2E_2E_35);
+/// Tooltips, search.
+pub const FLOATING: Color32 = grey(0x18_18_1B);
+pub const MENU: Color32 = SURFACE_OVERLAY;
+pub const MENU_HOVER: Color32 = grey(0x4A_4A_52);
+pub const MENU_BORDER: Color32 = MENU_HOVER;
+/// Hairlines between things.
+pub const BORDER: Color32 = grey(0x34_34_3B);
+/// The edge of a control, and of the panel under the pointer.
+pub const BORDER_CONTROL: Color32 = grey(0x78_78_7E);
+pub const TEXT: Color32 = grey(0xEE_EE_F2);
+pub const TEXT_MUTED: Color32 = grey(0x96_96_A2);
+
+// ---------- colours with a meaning ----------
+/// On, selected, active. The playhead.
+pub const ACCENT: Color32 = grey(0xB9_A5_F6);
+pub const ON_ACCENT: Color32 = grey(0x14_12_1C);
+/// Keyframes, and a value that has one here.
+pub const KEY: Color32 = grey(0xE8_C5_47);
+/// Auto keying is on.
+pub const RECORD: Color32 = grey(0xD9_53_4F);
+/// The line at 0 seconds.
+pub const ZERO_LINE: Color32 = RECORD;
+/// A value that follows another one.
+pub const DRIVER: Color32 = grey(0x7A_62_C9);
+pub const DANGER: Color32 = grey(0xFF_8F_66);
+pub const BRAND: [Color32; 4] = [grey(0x29_25_38), grey(0x9B_7F_E8), ACCENT, grey(0xDC_D2_FB)];
+
+// ---------- the picture ----------
+pub const CHECKER: [Color32; 2] = [grey(0x2B_2B_30), grey(0x23_23_27)];
+pub const CHECKER_SIZE: f32 = 8.0;
+pub const DOT: Color32 = BORDER;
+pub const DOT_STEP: f32 = 22.0;
+/// Time outside the comp.
+pub const DIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 115);
+/// The dark edge under lines on the picture, so they are seen on anything.
+pub const HALO: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 140);
+/// The hairline in a swatch, so dark colours are seen on dark.
+pub const SWATCH_EDGE: Color32 = Color32::from_rgba_premultiplied(41, 41, 41, 41);
+
+// ---------- strengths ----------
+pub const KEY_HERE_FILL: f32 = 0.30;
+pub const KEY_FILL: f32 = 0.12;
+pub const DRIVER_FILL: f32 = 0.45;
+pub const DISABLED: f32 = 0.45;
+pub const TINT: f32 = 0.14;
+pub const TINT_EDGE: f32 = 0.45;
+/// A selected clip, and the head of its track.
+pub const CLIP_SELECTED_FILL: f32 = 0.45;
+pub const TRACK_SELECTED_FILL: f32 = 0.28;
+pub const EMPTY_LINE: f32 = 0.35;
+
+// ---------- spacing and sizes ----------
+pub const SPACE_1: f32 = 4.0;
+pub const SPACE_2: f32 = 8.0;
+pub const SPACE_3: f32 = 12.0;
+pub const SPACE_4: f32 = 16.0;
+pub const HAIRLINE: f32 = 1.0;
+/// A field, a menu row, the head of a panel.
+pub const CONTROL: f32 = 28.0;
+pub const CONTROL_SMALL: f32 = 24.0;
+/// A large button; a row in Properties.
+pub const TILE: f32 = 32.0;
+pub const ICON: f32 = 16.0;
+pub const ICON_LARGE: f32 = 18.0;
+pub const ICON_SMALL: f32 = 14.0;
+pub const TOP_BAR: f32 = 40.0;
+pub const AREA_GAP: f32 = 4.0;
+pub const TAB: f32 = 26.0;
+pub const FIELD_WIDTH: f32 = 64.0;
+pub const SWITCH: [f32; 2] = [32.0, 18.0];
+pub const SWITCH_KNOB: f32 = 12.0;
+pub const SWATCH: [f32; 2] = [28.0, 16.0];
+pub const MENU_MIN_WIDTH: f32 = 200.0;
+pub const SEARCH_WIDTH: f32 = 540.0;
+pub const SEARCH_ROW: f32 = 44.0;
+pub const SEARCH_LIST: f32 = 380.0;
+
+// ---------- the timeline ----------
+pub const NAMES_WIDTH: f32 = 280.0;
+pub const TRACK: f32 = 48.0;
+pub const SUB_ROW: f32 = 22.0;
+pub const CLIP_INSET: f32 = 3.0;
+pub const TRIM_HIT: f32 = 10.0;
+pub const TIME_MARGIN: f32 = 24.0;
+pub const KEY_SIZE: f32 = 9.0;
+pub const KEY_SIZE_SUM: f32 = 8.0;
+pub const TICK: f32 = 64.0;
+
+// ---------- corners ----------
+pub const RADIUS: CornerRadius = CornerRadius::same(3);
+pub const RADIUS_SMALL: CornerRadius = CornerRadius::same(2);
+pub const SQUARE: CornerRadius = CornerRadius::ZERO;
+/// Fields that stand in a row share their inner edges.
+pub const LEFT_END: CornerRadius = CornerRadius { nw: 3, ne: 0, sw: 3, se: 0 };
+pub const RIGHT_END: CornerRadius = CornerRadius { nw: 0, ne: 3, sw: 0, se: 3 };
+
+pub const TOOLTIP_DELAY: f32 = 0.35;
+/// The pointer must go this far before a press is a drag.
+pub const DRAG_STARTS: f32 = 2.0;
+
+/// How text looks, by what it is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Type {
+    /// Names on clips.
+    Small,
+    /// Labels, tooltips, rows.
+    Label,
+    /// What is chosen in a dropdown.
+    LabelStrong,
+    /// The name of the comp over the viewer.
+    LabelBold,
+    Menu,
+    MenuStrong,
+    /// What he types in search.
+    Large,
+    /// EVERY number: fields, time, sizes.
+    Number,
+    NumberSmall,
+    NumberThin,
+    Ruler,
+}
+
+/// The letters are drawn for the size they are read at.
+const READING_SIZE: f32 = 12.0;
+
+/// How far the letters reach over and under their line, as parts of their size. Both fonts have the same.
+pub(crate) const ASCENT: f32 = 0.966;
+pub(crate) const DESCENT: f32 = 0.286;
+
+const SANS: &str = "sans";
+const SANS_STRONG: &str = "sans_strong";
+const SANS_BOLD: &str = "sans_bold";
+const CODE: &str = "code";
+const CODE_THIN: &str = "code_thin";
+
+impl Type {
+    pub fn font(self) -> FontId {
+        let (size, family) = match self {
+            Self::Small => (11.0, SANS),
+            Self::Label => (12.0, SANS),
+            Self::LabelStrong => (12.0, SANS_STRONG),
+            Self::LabelBold => (12.0, SANS_BOLD),
+            Self::Menu => (13.0, SANS),
+            Self::MenuStrong => (13.0, SANS_STRONG),
+            Self::Large => (15.0, SANS),
+            Self::Number => (12.0, CODE),
+            Self::NumberSmall => (11.0, CODE),
+            Self::NumberThin => (12.0, CODE_THIN),
+            Self::Ruler => (10.0, CODE_THIN),
+        };
+        FontId::new(size, FontFamily::Name(family.into()))
+    }
+}
+
+/// `amount` of `top` in `under`, both solid: CSS `color-mix(in srgb, ..)`.
+pub fn mix(top: Color32, amount: f32, under: Color32) -> Color32 {
+    under.lerp_to_gamma(top, amount)
+}
+
+/// The colour, this much of it there.
+pub fn faded(color: Color32, amount: f32) -> Color32 {
+    color.gamma_multiply(amount)
+}
+
+pub(crate) fn install(ctx: &Context) {
+    ctx.set_fonts(fonts());
+    ctx.all_styles_mut(style);
+    ctx.options_mut(|o| {
+        o.input_options.max_click_dist = DRAG_STARTS;
+        // However long he holds it still, it is a click.
+        o.input_options.max_click_duration = f64::INFINITY;
+        o.zoom_with_keyboard = false;
+    });
+}
+
+fn fonts() -> FontDefinitions {
+    let sans: &'static [u8] = include_bytes!("../assets/google-sans-flex.ttf");
+    let code: &'static [u8] = include_bytes!("../assets/google-sans-code.ttf");
+    let mut fonts = FontDefinitions::empty();
+    let weights = [
+        (SANS, sans, 400.0),
+        (SANS_STRONG, sans, 500.0),
+        (SANS_BOLD, sans, 700.0),
+        (CODE, code, 500.0),
+        (CODE_THIN, code, 400.0),
+    ];
+    for (name, bytes, weight) in weights {
+        let mut data = FontData::from_static(bytes);
+        data.tweak.coords = egui::epaint::text::VariationCoords::new([("wght", weight), ("opsz", READING_SIZE)]);
+        fonts.font_data.insert(name.to_owned(), Arc::new(data));
+        // A letter one of them does not have is taken from the other.
+        let other = if bytes.len() == sans.len() { CODE_THIN } else { SANS };
+        fonts.families.insert(FontFamily::Name(name.into()), vec![name.to_owned(), other.to_owned()]);
+    }
+    fonts.families.insert(FontFamily::Proportional, vec![SANS.to_owned()]);
+    fonts.families.insert(FontFamily::Monospace, vec![CODE.to_owned()]);
+    fonts
+}
+
+fn style(style: &mut Style) {
+    style.interaction.tooltip_delay = TOOLTIP_DELAY;
+    style.interaction.selectable_labels = false;
+    style.interaction.show_tooltips_only_when_still = false;
+    style.spacing.item_spacing = egui::Vec2::ZERO;
+    style.spacing.menu_margin = Margin::same(4);
+    style.animation_time = 0.12;
+    let look = &mut style.visuals;
+    *look = egui::Visuals::dark();
+    look.override_text_color = Some(TEXT);
+    look.window_shadow = egui::Shadow::NONE;
+    look.popup_shadow = egui::Shadow::NONE;
+    look.window_fill = FLOATING;
+    look.panel_fill = BG;
+    look.extreme_bg_color = SURFACE;
+    look.text_edit_bg_color = Some(Color32::TRANSPARENT);
+    look.window_stroke = Stroke::new(HAIRLINE, SURFACE_OVERLAY);
+    look.menu_corner_radius = CornerRadius::same(6);
+    look.selection.bg_fill = mix(ACCENT, 0.35, SURFACE);
+    look.selection.stroke = Stroke::new(HAIRLINE, TEXT);
+    look.text_cursor.stroke = Stroke::new(HAIRLINE, TEXT);
+    look.window_corner_radius = RADIUS;
+}
+
+/// A colour from the project, as the screen shows it.
+pub fn picked(color: [f64; 4]) -> Color32 {
+    let [r, g, b, a] = color.map(|n| (n.clamp(0.0, 1.0) * 255.0).round() as u8);
+    Color32::from_rgba_unmultiplied(r, g, b, a)
+}
+
+/// A picture is shown with its own colours.
+pub const AS_IT_IS: Color32 = Color32::WHITE;

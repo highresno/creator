@@ -26,6 +26,8 @@ logic properly here, and never copy a fault. Read its README section for your fe
   commit of its own, and tell the thread that owns it.
 - `cargo xtask rules` takes a second: run it often. `cargo xtask check` must pass before you push. Its messages say how
   to put things right. Never go around a rule; if a rule is wrong, change it for all of us and say why.
+- Something on screen: `cargo test -p video_app --test window` uses the real window and writes `target/window/*.png`. LOOK
+  at them beside `reference/pictures/` (`reference/compare.py` measures). Add a test there for what you build: click, drag, look.
 - Then let someone who has not seen your work read the change: is every point there, and is anything built twice?
 - Push to `experimental`, rebased, no merge commits. Never to `main`; that is his decision each time.
 - First line of a commit: one plain sentence about what Magnus will notice.

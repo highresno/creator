@@ -1,3 +1,9 @@
 * text=auto eol=lf
 *.png binary
 *.ttf binary
+
+# Lists that every thread adds lines to: keep both sides.
+crates/app_labels/src/labels.txt merge=union
+COMPONENTS.md merge=union
+docs/deviations.md merge=union
+docs/licences.md merge=union

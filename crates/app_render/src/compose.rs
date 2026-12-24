@@ -7,7 +7,6 @@ use crate::pool::{SHOWN, Texture};
 use crate::{Gpu, RenderError, effects};
 use app_geom::Mat3;
 use app_project::{Comp, CompId, Eval, Expressions, Family, Layer, LayerKind, MediaId, Moment, Thing, Value};
-use app_time::Frame;
 use std::sync::Arc;
 
 /// Comps in comps in comps. The project refuses rings; this is only so that a fault can not hang the card.
@@ -238,13 +237,19 @@ impl Stage<'_> {
                 if self.depth >= DEEPEST {
                     return None;
                 }
-                let fps = self.eval.project().comp(*inner)?.fps;
-                let frame = fps.frame_at(layer.source_time(moment.frame, comp.fps));
+                let shown = self.eval.project().comp(*inner)?;
+                let frame = shown.frame_inside(layer.source_time(moment.frame, comp.fps));
+                if !shown.range.holds(frame) {
+                    return None;
+                }
+                // Whole frames, unless motion blur asks for what is between them.
+                let frame = (frame + 1e-6).floor();
                 self.depth += 1;
-                let made = self.comp(*inner, frame.0 as f64, self.wanted_detail(placed, detail));
+                let made = self.comp(*inner, frame, self.wanted_detail(placed, detail));
                 self.depth -= 1;
                 made.ok().map(Content::Picture)
             }
+            LayerKind::Text | LayerKind::Vector | LayerKind::Paint => None,
             LayerKind::Empty | LayerKind::Adjustment | LayerKind::Audio { .. } => None,
         }
     }
@@ -275,8 +280,8 @@ impl Stage<'_> {
 }
 
 fn is_seen(comp: &Comp, layer: &Layer, frame: f64) -> bool {
-    let muted = layer.muted || comp.track(layer.track).is_some_and(|t| t.muted);
-    !muted && layer.span.contains(Frame(frame.floor() as i64))
+    let muted = comp.is_muted(layer);
+    !muted && layer.span.holds(frame)
 }
 
 /// Display values he picked, in linear light and premultiplied.

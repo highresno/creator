@@ -28,10 +28,17 @@ pub static TRANSFORM: &[ParamSpec] = &[
     ParamSpec::number("rotation", 0.0).unit(Unit::Degrees).feel(0.5, 15.0, 1),
 ];
 
+/// So many of them say how the layer lies on what is under it: blend mode and opacity.
+pub const FADE: usize = 2;
+
 pub static VOLUME: &[ParamSpec] =
     &[ParamSpec::number("volume", 0.0).range(-60.0, 12.0).unit(Unit::Decibel).feel(0.1, 1.0, 1)];
 
 pub static SOLID: &[ParamSpec] = &[
     ParamSpec::color("solid_color", [1.0, 1.0, 1.0, 1.0]),
-    ParamSpec::new("solid_size", DefaultValue::CompSize).range(1.0, 32768.0).unit(Unit::Pixels).feel(1.0, 10.0, 0),
+    ParamSpec::new("solid_size", DefaultValue::CompSize)
+        .range(1.0, 32768.0)
+        .unit(Unit::Pixels)
+        .feel(1.0, 10.0, 0)
+        .hidden(),
 ];

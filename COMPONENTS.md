@@ -57,3 +57,33 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Code as he sees it and as it is saved, and the code for a value he points at | `shown`, `written`, `address` | `crates/app_expr/src/written.rs` |
 | What is wrong with an expression, in words | `fault_text` | same |
 | The name of anything in the project, as it is shown | `app_labels::thing` | `crates/app_labels/src/lib.rs` |
+| The picture of a comp at a moment | `Renderer`, for the window `Engine` | `crates/app_render/src/engine.rs` |
+| Drawing on the graphics card | `Passes::draw`, one `.wgsl` file each | `crates/app_render/src/passes.rs` |
+| A new effect | One row in `DRAWERS` and one file beside it | `crates/app_render/src/effects/mod.rs` |
+| Changing a value on all picked layers, its keys, its reset | `App::drag_value`, `set_value`, `toggle_key`, `reset_value` | `crates/app_commands/src/values.rs` |
+| Picking layers with a click | `App::pick_one` | `crates/app_commands/src/app.rs` |
+| Moving clips in time | `App::drag_layers` | `crates/app_commands/src/layer_cmds.rs` |
+| Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |
+
+## On screen (`crates/app_ui_kit/src/`)
+
+A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` for a change that can be refused.
+
+| For | Use | Where |
+| --- | --- | --- |
+| Colours, sizes, corners, fonts | `tokens::*`, `Type` | `tokens.rs` |
+| Icons (Hugeicons, by name or by command) | `icon`, `icon_in`, `of_command` | `icons.rs` |
+| Text, hairlines, frames, the checker, a key diamond | `text`, `text_in`, `bottom_line`, `frame`, `checker`, `diamond` | `paint.rs` |
+| Buttons, on/off switches, dropdowns, tooltips | `Button`, `command_button`, `switch`, `dropdown`, `tip_of_command` | `buttons.rs` |
+| A panel: its frame, head and body, dividers | `panel`, `inside`, `divider` | `panel.rs` |
+| A row with a value, in any panel | `rows::block`, `rows::name_of` | `rows.rs` |
+| The field of a value, chosen from its `ParamSpec` | `fields::control` | `fields.rs` |
+| How a number is shown, typed and dragged | `shown`, `typed`, `dragged`, `rounded` | `numbers.rs` |
+| A field he writes in | `text_input::over`, `text_input::bare` | `text_input.rs` |
+| Menus | `menu::open`, `menu::show` | `menu.rs` |
+| Search windows | `SearchBox` with a list of `Hit` | `search_box.rs` |
+| Wheel, middle button and Alt / Ctrl with them | `pointer::moved` | `pointer.rs` |
+| Something longer than its panel | `scroll::down` | `scroll.rs` |
+| Every question about a key that is held or pressed | `keys::*` | `keys.rs` |
+| The small picture of a layer | `thumb` | `crates/app_panels/src/thumb.rs` |
+| Seeing and using the real window in a test | `Bench` | `crates/video_app/tests/window/bench.rs` |

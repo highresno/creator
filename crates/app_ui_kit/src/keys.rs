@@ -1,0 +1,172 @@
+//! THE ONLY PLACE where keys are read. A key becomes the way it is written in `approved-keys.tsv` and runs the command
+//! that list has for the panel under the pointer. Nothing else in the app looks at the keyboard.
+
+use crate::{Desk, menu};
+use app_commands::keys::{Panel, command_for};
+use egui::{Context, Event, Id, Key, Modifiers, Pos2, Response};
+
+/// These two work on the value under the pointer, not on what is picked.
+pub const RESET: &str = "Backspace";
+pub const KEY_HERE: &str = "I";
+
+/// Runs what the keys that went down now stand for. Not while he types or has a menu open; Enter and Esc end those, so
+/// they do nothing else in the same moment.
+pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
+    count_held(ctx, desk);
+    let taken = ctx.egui_wants_keyboard_input() || menu::any_open(ctx);
+    let was_taken =
+        ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default::<bool>(Id::unique("keys_taken")), taken));
+    if taken || was_taken {
+        return;
+    }
+    for (key, modifiers) in pressed(ctx) {
+        let Some(key) = written(key, modifiers) else { continue };
+        let panel = panel.unwrap_or(Panel::Viewer);
+        match (key.as_str(), desk.value_under_pointer.clone()) {
+            (RESET, Some(at)) => {
+                let done = desk.app.reset_value(&at);
+                desk.check(done);
+            }
+            (KEY_HERE, Some(at)) if desk.app.has_key_here(&at) == Some(false) => {
+                let done = desk.app.toggle_key(&at);
+                desk.check(done);
+            }
+            _ => {
+                if let Some(command) = command_for(&key, panel) {
+                    desk.run(command);
+                }
+            }
+        }
+    }
+}
+
+/// Steps made while a key is held are one step for undo, so each time a key goes down it gets a number.
+fn count_held(ctx: &Context, desk: &mut Desk) {
+    let (new, any) = ctx.input(|i| {
+        let new = i.events.iter().any(|e| matches!(e, Event::Key { pressed: true, repeat: false, .. }));
+        (new, !i.keys_down.is_empty())
+    });
+    if new {
+        let next = ctx.data_mut(|d| {
+            let count = d.get_temp_mut_or_default::<u64>(Id::unique("held_key"));
+            *count += 1;
+            *count
+        });
+        desk.app.held_key = Some(next);
+    } else if !any {
+        desk.app.held_key = None;
+    }
+}
+
+fn pressed(ctx: &Context) -> Vec<(Key, Modifiers)> {
+    ctx.input(|i| {
+        let keys = i.events.iter().filter_map(|e| match e {
+            Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
+            _ => None,
+        });
+        keys.collect()
+    })
+}
+
+/// As in the approved list: `Ctrl+Shift+Z`, `Alt+←`.
+fn written(key: Key, modifiers: Modifiers) -> Option<String> {
+    let name = match key {
+        Key::ArrowLeft => "\u{2190}",
+        Key::ArrowRight => "\u{2192}",
+        Key::ArrowUp => "\u{2191}",
+        Key::ArrowDown => "\u{2193}",
+        Key::Escape => "Esc",
+        other => other.name(),
+    };
+    let held = [(modifiers.ctrl || modifiers.command, "Ctrl+"), (modifiers.alt, "Alt+"), (modifiers.shift, "Shift+")];
+    let mut out: String = held.iter().filter(|(on, _)| *on).map(|(_, word)| *word).collect();
+    out.push_str(name);
+    Some(out)
+}
+
+/// Esc or the right button in the middle of something: put it all back. The menu that the right button would open then
+/// does not come.
+pub fn cancelled(ctx: &Context) -> bool {
+    let (escape, right) =
+        ctx.input(|i| (i.key_pressed(Key::Escape), i.pointer.button_pressed(egui::PointerButton::Secondary)));
+    if right {
+        ctx.data_mut(|d| d.insert_temp(no_menu(), true));
+    }
+    escape || right
+}
+
+/// Where the menu is wanted, when the right button was clicked on this and nothing was cancelled with it.
+pub fn menu_wanted(response: &Response) -> Option<Pos2> {
+    if !response.secondary_clicked() {
+        return None;
+    }
+    let used = response.ctx.data_mut(|d| d.remove_temp::<bool>(no_menu())).unwrap_or(false);
+    response.interact_pointer_pos().filter(|_| !used)
+}
+
+/// At the start of each picture: a right button that is no longer down has done its job.
+pub(crate) fn forget_right_button(ctx: &Context) {
+    let idle = ctx.input(|i| !i.pointer.secondary_down() && !i.pointer.secondary_released());
+    if idle {
+        ctx.data_mut(|d| d.remove::<bool>(no_menu()));
+    }
+}
+
+fn no_menu() -> Id {
+    Id::unique("no_menu_after_cancel")
+}
+
+/// Shift: ten times finer. Ctrl: in whole steps.
+pub fn fine(ctx: &Context) -> bool {
+    ctx.input(|i| i.modifiers.shift)
+}
+
+pub fn in_steps(ctx: &Context) -> bool {
+    ctx.input(|i| i.modifiers.ctrl || i.modifiers.command)
+}
+
+/// Ctrl or Shift while picking: add it or take it away, the others stay.
+pub fn adds_to_pick(ctx: &Context) -> bool {
+    in_steps(ctx) || fine(ctx)
+}
+
+pub fn sideways(ctx: &Context) -> bool {
+    in_steps(ctx)
+}
+
+pub fn through_time(ctx: &Context) -> bool {
+    ctx.input(|i| i.modifiers.alt)
+}
+
+/// In a list with a text field: where the arrows move to, and whether Enter was pressed.
+pub fn list_keys(ctx: &Context) -> (i32, bool) {
+    ctx.input_mut(|i| {
+        let down = i.consume_key(Modifiers::NONE, Key::ArrowDown);
+        let up = i.consume_key(Modifiers::NONE, Key::ArrowUp);
+        (i32::from(down) - i32::from(up), i.key_pressed(Key::Enter))
+    })
+}
+
+/// Esc, and only that: typing is dropped.
+pub(crate) fn escaped(ctx: &Context) -> bool {
+    ctx.input(|i| i.key_pressed(Key::Escape))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use app_commands::keys::BINDINGS;
+
+    #[test]
+    fn every_key_in_the_list_can_be_pressed() {
+        let held = |c: bool, a: bool, s: bool| Modifiers { ctrl: c, alt: a, shift: s, command: c, mac_cmd: false };
+        let mut can = Vec::new();
+        for key in Key::ALL {
+            for bits in 0..8 {
+                can.extend(written(*key, held(bits & 1 != 0, bits & 2 != 0, bits & 4 != 0)));
+            }
+        }
+        let never: Vec<_> = BINDINGS.iter().filter(|b| !can.iter().any(|c| c == b.key)).map(|b| b.key).collect();
+        assert!(never.is_empty(), "no key gives {never:?}");
+    }
+}

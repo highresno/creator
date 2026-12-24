@@ -14,8 +14,11 @@ mod registry;
 mod shape_cmds;
 mod text_cmds;
 mod time_cmds;
+mod values;
+mod view_cmds;
 
 pub use app::{App, Session, ViewRequest};
 pub use command::{ActsOn, Command, Refused};
 pub use needs::{Need, Reason};
 pub use registry::Registry;
+pub use values::{Link, Part};

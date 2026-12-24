@@ -342,7 +342,7 @@ fn a_new_text_stands_in_the_middle_of_the_comp() {
     let picture = app_text::text_picture(&eval, &app.fonts, layer, now, false).unwrap();
     let box_ = picture.bounds();
     let [x, y] = eval.layer_matrix(layer, now).point([box_.center().x, box_.center().y]);
-    assert!((x - 960.0).abs() < 1.0 && (y - 540.0).abs() < 1.0, "{x} {y}");
+    assert!((x - 1920.0).abs() < 1.0 && (y - 1080.0).abs() < 1.0, "{x} {y}");
     assert_eq!(app.requests, [app_commands::ViewRequest::EditText]);
 }
 

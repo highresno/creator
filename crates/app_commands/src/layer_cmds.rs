@@ -2,7 +2,7 @@
 
 use crate::needs::Reason;
 use crate::{ActsOn, App, Command, Need};
-use app_project::{Edit, EditError, LayerId, Thing};
+use app_project::{Comp, Edit, EditError, LayerId, Thing, TrackId};
 use app_time::Frame;
 
 pub fn commands() -> Vec<Command> {
@@ -74,12 +74,15 @@ fn has_room(app: &App, by: i64) -> Result<(), Reason> {
     if room(app, by) == 0 { Err(Reason("no_room")) } else { Ok(()) }
 }
 
-/// How far the picked clips can go together: they stop at the next clip on their own track.
 fn room(app: &App, by: i64) -> i64 {
-    let (Some(comp), targets) = (app.comp(), app.targets()) else { return 0 };
-    let others = || comp.layers().filter(|l| !targets.contains(&l.id));
+    app.comp().map_or(0, |comp| room_for(comp, &app.targets(), by))
+}
+
+/// How far these clips can go together: they stop at the next clip on their own track.
+fn room_for(comp: &Comp, layers: &[LayerId], by: i64) -> i64 {
+    let others = || comp.layers().filter(|l| !layers.contains(&l.id));
     let mut far = by.abs();
-    for layer in targets.iter().filter_map(|t| comp.layer(*t)) {
+    for layer in layers.iter().filter_map(|t| comp.layer(*t)) {
         for other in others().filter(|o| o.track == layer.track) {
             let gap = if by > 0 { other.span.start - layer.span.end } else { layer.span.start - other.span.end };
             if gap.0 >= 0 {
@@ -88,4 +91,87 @@ fn room(app: &App, by: i64) -> i64 {
         }
     }
     far * by.signum()
+}
+
+impl App {
+    /// The clips follow the pointer: `by` is counted from where they were when the drag began.
+    pub fn drag_layers(&mut self, layers: &[LayerId], by: Frame) -> Result<(), EditError> {
+        if !self.store.is_dragging() {
+            if by == Frame(0) {
+                return Ok(());
+            }
+            self.store.begin_drag("step.move_layers", self.place())?;
+        }
+        let comp = self.session.comp;
+        self.store.drag(|e| {
+            let comp = comp.and_then(|c| e.project().comp(c)).ok_or(EditError::Missing("the comp"))?;
+            let by = Frame(room_for(comp, layers, by.0));
+            layers.iter().try_for_each(|l| e.move_layer(*l, by))
+        })
+    }
+
+    pub fn hide_track(&mut self, track: TrackId) -> Result<(), EditError> {
+        self.store.edit("step.hide_track", self.place(), |e| {
+            let track = e.track(track)?;
+            track.muted = !track.muted;
+            Ok(())
+        })
+    }
+
+    pub fn lock_track(&mut self, track: TrackId) -> Result<(), EditError> {
+        self.store.edit("step.lock_track", self.place(), |e| {
+            let track = e.track(track)?;
+            track.locked = !track.locked;
+            Ok(())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Registry;
+
+    #[test]
+    fn dragged_clips_stop_at_the_next_one_and_come_back() {
+        let mut app = App::default();
+        Registry::default().run("layer.new_solid", &mut app).unwrap();
+        let first = app.targets()[0];
+        app.store
+            .edit("test", app.place(), |e| {
+                e.layer(first)?.span.end = Frame(50);
+                Ok(())
+            })
+            .unwrap();
+        let (track, comp) = (app.selected()[0].track, app.session.comp.unwrap());
+        let span = app_project::Span { start: Frame(60), end: Frame(80) };
+        let kind = app_project::LayerKind::Solid;
+        let name = app_project::Name::Word("test".into());
+        app.store.edit("test", app.place(), |e| e.add_layer(comp, track, span, kind, name)).unwrap();
+        let start = |app: &App| app.selected()[0].span.start;
+        for (by, comes_to) in [(4, 4), (500, 10), (3, 3)] {
+            app.drag_layers(&[first], Frame(by)).unwrap();
+            assert_eq!(start(&app), Frame(comes_to));
+        }
+        app.store.end_drag().unwrap();
+        app.store.undo();
+        assert_eq!(start(&app), Frame(0));
+    }
+
+    #[test]
+    fn a_click_picks_one_and_ctrl_adds_or_takes_out() {
+        let (mut app, commands) = (App::default(), Registry::default());
+        let mut new = || {
+            commands.run("layer.new_solid", &mut app).unwrap();
+            app.session.active.unwrap()
+        };
+        let (a, b) = (new(), new());
+        app.pick_one(Some(a), false);
+        app.pick_one(Some(b), true);
+        assert_eq!((app.selected().len(), app.session.active), (2, Some(b)));
+        app.pick_one(Some(b), true);
+        assert_eq!((app.selected().len(), app.session.active), (1, Some(a)));
+        app.pick_one(None, false);
+        assert_eq!((app.selected().len(), app.session.active), (0, None));
+    }
 }

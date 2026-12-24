@@ -6,6 +6,9 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | --- | --- | --- |
 | `cpal` | The sound card on Windows | Apache-2.0 |
 | `rtrb` | Handing sound to the sound card without waiting | MIT or Apache-2.0 |
+| `egui`, `eframe`, `wgpu` | The window and the graphics card | MIT or Apache-2.0 |
+| Hugeicons Free 4.5.0 | The icons (`app_ui_kit/src/icons.txt`) | MIT |
+| Google Sans Flex, Google Sans Code | The letters (`app_ui_kit/assets`) | SIL OFL 1.1 |
 | `kurbo` | Curves: length, cutting, strokes, dashes | Apache-2.0 or MIT |
 | `i_overlay` | Adding, cutting and growing areas | MIT or Apache-2.0 |
 | `ffmpeg-next` | The safe way to FFmpeg | WTFPL |

@@ -13,7 +13,7 @@ use crate::{Family, LayerKind};
 pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Unit, axis_spec};
 pub use shown::Shown;
 pub use text::{ANIMATOR_AXES_AFTER, AXIS, TEXT, TEXT_AXES_AFTER};
-pub use transform::{BLEND_MODES, SOLID, TRANSFORM, VOLUME};
+pub use transform::{BLEND_MODES, FADE, SOLID, TRANSFORM, VOLUME};
 
 /// A kind of effect, shape, animator or node, described once.
 #[derive(Debug, Clone, PartialEq)]
@@ -57,7 +57,11 @@ pub fn layer_params(kind: &LayerKind) -> impl Iterator<Item = &'static ParamSpec
         LayerKind::Paint => (TRANSFORM, &[], text::PAINT),
         LayerKind::Image { .. } | LayerKind::Empty | LayerKind::Adjustment | LayerKind::Vector => (TRANSFORM, &[], &[]),
     };
-    transform.iter().chain(sound).chain(own)
+    // What a solid is made of stands right under its opacity.
+    let first = if *kind == LayerKind::Solid { FADE } else { 0 };
+    let (fade, place) = transform.split_at(first);
+    let (early, late) = if first == 0 { (&[][..], own) } else { (own, &[][..]) };
+    fade.iter().chain(early).chain(place).chain(sound).chain(late)
 }
 
 #[cfg(test)]

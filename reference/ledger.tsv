@@ -45,6 +45,7 @@ command.value.expression_toggle	4	partial	app_expr/tests/expressions/changes.rs:
 command.value.paste_driver	4	open	
 command.value.remove_driver	4	open	
 command.value.select_driven	4	open	
+command.app.search	5	not_verified	video_app/tests/window/main.rs::search_adds_an_effect_and_properties_shows_it
 command.comp.close	5	open	
 command.comp.close_all	5	open	
 command.comp.close_others	5	open	
@@ -132,7 +133,7 @@ command.time.prev_frame	5	partial	app_commands/tests/every_command.rs::white_doe
 command.time.set_end	5	open	
 command.time.set_start	5	open	
 command.time.start	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.timeline.frame_all	5	open	
+command.timeline.frame_all	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.timeline.frame_selected	5	open	
 command.timeline.save_search	5	open	
 command.timeline.search_values	5	open	
@@ -151,7 +152,7 @@ command.track.rename	5	open
 command.view.actual_pixels	5	open	
 command.view.clean	5	open	
 command.view.dots	5	open	
-command.view.frame_all	5	open	
+command.view.frame_all	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.view.frame_comp	5	open	
 command.view.frame_selected	5	open	
 command.view.pixel_grid	5	open	

@@ -11,6 +11,7 @@ command.comp.close_all = Close all comp tabs | comp, composition, close, tabs
 command.comp.close_others = Close other comp tabs | comp, composition, close, tabs, others
 command.comp.new = New comp | comp, composition, new, add
 command.comp.rename = Rename comp | comp, composition, name, rename
+command.app.search = Search | commands, find
 command.comp.switch = Switch comp… | comp, composition, switch, open
 command.edit.deselect = Select none | select none, clear selection
 command.edit.redo = Redo
@@ -922,9 +923,14 @@ reason.no_drawing_to_copy = No drawing to copy
 # ---------- steps in the history that are not commands ----------
 step.value = Change value
 step.reset_value = Reset value
+step.keyframe = Keyframe
+step.clear_keys = Clear keyframes
+step.hide_track = Hide track
+step.lock_track = Lock track
+step.move_layers = Move clips
 
 # ---------- values that are new in the app ----------
-param.solid_color = Color
+param.solid_color = Colour
 param.solid_size = Size
 
 # ---------- what went wrong with a file or an export ----------
@@ -975,3 +981,38 @@ fault.no_key = There is no key {}
 fault.no_keys = There are no keys
 fault.no_loop = There is no loop {}
 fault.no_color = {} is not a color
+
+# ---------- units ----------
+unit.pixels = px
+unit.decibel = dB
+unit.frames = f
+unit.per_second = /s
+
+# ---------- the menu of a value ----------
+menu.reset = Reset
+menu.add_key = Add keyframe
+menu.delete_key = Delete keyframe
+menu.clear_keys = Clear keyframes
+
+# ---------- panels ----------
+editor.viewer = Viewer
+editor.timeline = Timeline
+editor.properties = Properties
+editor.nodes = Nodes
+editor.media = Media
+
+# ---------- what the window says ----------
+app.name = Create
+layout.edit = Edit
+layout.panel_left = Panel left
+layout.viewer_only = Viewer only
+viewer.fit = Fit
+viewer.actual_size = 1:1
+viewer.fps = fps
+time.start = Start
+time.end = End
+time.length = Length
+layer.parent = Parent
+layer.no_parent = None
+message.failed = That did not work. It is in the log.
+message.not_a_number = Type a number, like 24 or 20*2

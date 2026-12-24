@@ -1,3 +1,4 @@
+use crate::keys::Panel;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, Store, Thing,
 };
@@ -27,8 +28,7 @@ pub struct Session {
 /// Something only the window can do. The command asks; the panel does it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewRequest {
-    FrameSelection,
-    FrameAll,
+    FrameAll(Panel),
     OpenSearch,
     /// Type in the active text layer, with all of it selected.
     EditText,
@@ -134,6 +134,37 @@ impl App {
     pub fn pick(&mut self, layers: impl IntoIterator<Item = LayerId>) {
         self.session.picked = layers.into_iter().collect();
         self.session.active = self.session.picked.last().copied();
+        self.session.parts.clear();
+    }
+
+    /// The effect of the active layer that Properties shows, `None` for its Transform.
+    pub fn shown_effect(&self) -> Option<ItemId> {
+        let layer = self.store.project().layer(self.session.active?)?;
+        layer.items.of(Family::Effect).iter().map(|i| i.id).find(|id| self.session.parts.contains(id))
+    }
+
+    /// A click on one layer, or beside all of them. `more` = add it to what is picked, or take it out again.
+    pub fn pick_one(&mut self, layer: Option<LayerId>, more: bool) {
+        let mut picked = if more { std::mem::take(&mut self.session.picked) } else { BTreeSet::new() };
+        let taken_out = layer.is_some_and(|l| picked.contains(&l));
+        if let Some(layer) = layer {
+            if taken_out {
+                picked.remove(&layer)
+            } else {
+                picked.insert(layer)
+            };
+        }
+        let active = layer.filter(|_| !taken_out).or(picked.last().copied());
+        self.pick(picked);
+        self.session.active = active;
+    }
+
+    /// Shows another comp, from its start.
+    pub fn open_comp(&mut self, comp: CompId) {
+        let start = self.store.project().comp(comp).map(|c| c.range.start);
+        self.pick([]);
+        (self.session.comp, self.session.playing) = (Some(comp), false);
+        self.go_to(start.unwrap_or_default());
     }
 
     /// The time the picture is worked out for never goes before 0.

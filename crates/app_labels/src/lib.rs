@@ -4,7 +4,10 @@
 //! `CREATE_RENAME_TEST=1` gives every word another text. The whole test suite must pass that way too
 //! (`cargo xtask check` runs it): anything that leans on a display name breaks there.
 
+pub mod find;
+
 use app_project::{LayerKind, Name, Project, Thing, Value};
+
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
