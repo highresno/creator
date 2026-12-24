@@ -20,7 +20,10 @@ app_project = { path = "crates/app_project" }
 app_geom = { path = "crates/app_geom" }
 app_format = { path = "crates/app_format" }
 app_expr = { path = "crates/app_expr" }
+app_ai = { path = "crates/app_ai" }
+app_bridge = { path = "crates/app_bridge" }
 app_labels = { path = "crates/app_labels" }
+app_line = { path = "crates/app_line" }
 app_text = { path = "crates/app_text" }
 app_path = { path = "crates/app_path" }
 app_paint = { path = "crates/app_paint" }

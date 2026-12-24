@@ -3,7 +3,7 @@
 use crate::file_names::{as_file_name, free};
 use crate::{ActsOn, App, Command, FileRequest, Need, ViewRequest};
 use app_media::FilmKind;
-use app_project::CompId;
+use app_project::{CompId, Thing};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -72,11 +72,18 @@ pub struct ExportDesk {
     /// He has said that the film at `path` may go.
     pub replace: bool,
     pub progress: ExportProgress,
+    /// For this film alone, when it was not he who chose. His own choice stays as it is.
+    asked: Option<ExportChoice>,
 }
 
 impl ExportDesk {
     pub fn is_working(&self) -> bool {
         self.progress.is_working()
+    }
+
+    /// How the film at hand is made.
+    pub fn chosen(&self) -> &ExportChoice {
+        self.asked.as_ref().unwrap_or(&self.choice)
     }
 
     /// He has chosen a place in the system's window, which has asked about a film that is there already.
@@ -112,13 +119,33 @@ impl App {
             return;
         }
         let Some(comp) = self.comp() else { return };
-        let name = app_labels::name(&comp.name, None);
-        let id = comp.id;
-        let folder = self.export.choice.folder.clone().unwrap_or_default();
-        self.export.comp = Some(id);
+        self.next_film(comp.id, None, None);
+    }
+
+    fn next_film(&mut self, comp: CompId, name: Option<&str>, asked: Option<ExportChoice>) {
+        let name = name.map_or_else(|| app_labels::thing(self.store.project(), Thing::Comp(comp)), str::to_owned);
+        self.export.asked = asked;
+        let folder = self.export.chosen().folder.clone().unwrap_or_default();
+        self.export.comp = Some(comp);
         self.export.path = free(&folder.join(format!("{}.{FILM}", as_file_name(&name))));
         self.export.replace = false;
         self.export.progress = ExportProgress::None;
+    }
+
+    /// A film of this comp, asked for by another than him. Its name is always one that is free.
+    pub fn start_film_of(&mut self, comp: CompId, name: Option<&str>, how: ExportChoice) {
+        if !self.export.is_working() {
+            self.next_film(comp, name, Some(how));
+            self.begin_film();
+        }
+    }
+
+    /// All that are being made or wait.
+    pub fn stop_films(&mut self) {
+        if self.export.is_working() {
+            self.export.progress = ExportProgress::Stopping;
+        }
+        self.films.stop_all();
     }
 
     /// Any film at all, from the window or from Render.
@@ -126,7 +153,15 @@ impl App {
         self.export.is_working() || self.films.is_working()
     }
 
+    /// He has pressed the button: it is his own choice that counts.
     pub fn start_export(&mut self) {
+        if !self.export.is_working() {
+            self.export.asked = None;
+            self.begin_film();
+        }
+    }
+
+    fn begin_film(&mut self) {
         if !self.export.is_working() {
             self.export.find_free_place();
             self.file_requests.push(FileRequest::StartExport);

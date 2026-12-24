@@ -232,6 +232,8 @@ pub struct App {
     pub notices: Vec<Notice>,
     /// What he has chosen in the settings window.
     pub preferences: Preferences,
+    /// What an AI works on for him now, in his words.
+    pub ai_works_on: Option<Arc<str>>,
     pub export: ExportDesk,
     /// The films of Render.
     pub films: Films,

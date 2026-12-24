@@ -10,7 +10,7 @@ mod source;
 
 use std::process::{Command, ExitCode};
 
-const RELEASE: [&str; 6] = ["build", "--release", "--package", "video_app", "--target", libs::WINDOWS];
+const RELEASE: [&str; 5] = ["build", "--release", "--target", libs::WINDOWS, "--package"];
 
 fn main() -> ExitCode {
     let task = std::env::args().nth(1).unwrap_or_default();
@@ -21,13 +21,21 @@ fn main() -> ExitCode {
         "libs" => libs::ensure(libs::LINUX),
         "windows" => libs::ensure(libs::WINDOWS) && cargo(&["build", "--workspace", "--target", libs::WINDOWS], None),
         // The file he opens.
-        "release" => libs::ensure(libs::WINDOWS) && cargo(&RELEASE, None),
+        "release" => libs::ensure(libs::WINDOWS) && release(),
         _ => {
             eprintln!("cargo xtask check | rules | ledger | libs | windows | release");
             false
         }
     };
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// The program he opens is one file, with the bridge for an AI inside it.
+fn release() -> bool {
+    let folder = std::env::current_dir().unwrap_or_default().join("target").join(libs::WINDOWS).join("release");
+    let bridge = folder.join("app_bridge.exe").display().to_string();
+    let build = |package, env| cargo(&[&RELEASE[..], &[package]].concat(), env);
+    build("app_bridge", None) && build("video_app", Some(("APP_BRIDGE", &bridge)))
 }
 
 fn check() -> bool {

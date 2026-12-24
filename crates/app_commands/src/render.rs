@@ -142,6 +142,10 @@ impl Films {
         }
     }
 
+    pub(crate) fn stop_all(&mut self) {
+        self.stop(|_| true);
+    }
+
     /// He opens another project. What he asked for is still made; the rest is forgotten.
     pub(crate) fn leave_project(&mut self) {
         self.all.retain(|f| f.progress.is_working());
@@ -342,13 +346,22 @@ impl App {
 
     /// Puts them in the line, in this order.
     pub fn start_films(&mut self, outputs: &[ItemId]) {
+        self.ask_for_films(outputs, true);
+    }
+
+    /// The same for another than him: never in the place of a film that is there, whatever the Outputs say.
+    pub fn start_new_films(&mut self, outputs: &[ItemId]) {
+        self.ask_for_films(outputs, false);
+    }
+
+    fn ask_for_films(&mut self, outputs: &[ItemId], may_replace: bool) {
         let ready: Vec<ItemId> = outputs.iter().copied().filter(|o| self.can_start_film(*o)).collect();
         for output in ready {
             let Some((wanted, mut replace)) = self.film_place(output) else { continue };
             let asked: BTreeSet<PathBuf> =
                 self.films.all().iter().filter(|f| f.progress.is_working()).map(|f| f.path.clone()).collect();
             // Two of them never write over each other, whatever they say about older films.
-            replace &= !asked.contains(&wanted);
+            replace &= may_replace && !asked.contains(&wanted);
             let path = if replace { wanted } else { new_version(&wanted, |p| p.exists() || asked.contains(p)) };
             let project = self.store.without_held();
             let progress = ExportProgress::Waiting;

@@ -14,10 +14,20 @@ pub struct Place {
     pub graph: Option<GraphId>,
 }
 
+/// Something he has asked another to do in the app: an AI. All it changes is one step, however many changes it takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Request {
+    pub number: u64,
+    /// In words, for him.
+    pub name: Arc<str>,
+}
+
 /// One thing that was done. `name` is a code name; the words are in `app_labels`.
 #[derive(Debug, Clone)]
 pub struct Step {
     pub name: &'static str,
+    /// Whose it is, when he did not do it himself.
+    pub request: Option<Request>,
     before: Place,
     after: Place,
     /// Joined with the next one that has the same number.
@@ -57,6 +67,8 @@ pub struct Store {
     let_go_at: Option<u64>,
     /// What had to be changed in the file that was opened: code names of values.
     repaired: Vec<String>,
+    /// What is done now is done for this one.
+    request: Option<Request>,
 }
 
 impl Store {
@@ -120,6 +132,9 @@ impl Store {
     /// The playhead stands on another frame. What he changed between keys there without giving it one is gone; that is
     /// no step. Not while he drags: then it waits for the next time.
     pub fn playhead_moved(&mut self) {
+        if self.request.is_some() {
+            return;
+        }
         self.here_since = self.done.len();
         if self.drag.is_some() || self.let_go_at == Some(self.revision) {
             return;
@@ -129,6 +144,22 @@ impl Store {
             self.show(Arc::unwrap_or_clone(kept));
         }
         self.let_go_at = Some(self.revision);
+    }
+
+    /// Until it is given `None`, all that is changed is part of this request, and the playhead that moves is not his. He
+    /// may do something in between: then the request has a step on both sides of it.
+    pub fn work_for(&mut self, request: Option<Request>) {
+        self.request = request;
+    }
+
+    /// Whose the last step is.
+    pub fn last_request(&self) -> Option<&Request> {
+        self.done.last()?.request.as_ref()
+    }
+
+    /// Is there something of this request that undo can take back?
+    pub fn has_done(&self, request: u64) -> bool {
+        self.done.iter().any(|s| s.request.as_ref().is_some_and(|r| r.number == request))
     }
 
     /// The project as a film shows it: what is only held between keys is not in it.
@@ -278,9 +309,13 @@ impl Store {
         if before.same_content(&self.now) {
             return;
         }
-        let joins = join.is_some() && self.undone.is_empty() && self.done.last().is_some_and(|s| s.join == join);
-        if !joins {
-            self.done.push(Step { name, before: place, after: place, join, other: before });
+        let request = self.request.clone();
+        let joins = join.is_some()
+            && self.undone.is_empty()
+            && self.done.last().is_some_and(|s| s.join == join && s.request.is_none());
+        let goes_on = request.is_some() && self.last_request() == request.as_ref();
+        if !(joins && request.is_none()) && !goes_on {
+            self.done.push(Step { name, request, before: place, after: place, join, other: before });
         }
         self.undone.clear();
     }

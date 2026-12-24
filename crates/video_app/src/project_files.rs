@@ -13,7 +13,7 @@ impl Window {
     /// Every frame.
     pub(crate) fn look_after_files(&mut self, ctx: &Context, frame: &eframe::Frame) {
         for request in std::mem::take(&mut self.desk.app.file_requests) {
-            self.file_request(request, frame);
+            self.file_request(request, ctx, frame);
         }
         while let Some((what, files)) = self.dialogs.take() {
             self.chosen(what, files);
@@ -35,7 +35,7 @@ impl Window {
         }
     }
 
-    fn file_request(&mut self, request: FileRequest, frame: &eframe::Frame) {
+    fn file_request(&mut self, request: FileRequest, ctx: &Context, frame: &eframe::Frame) {
         let folder = self.work.as_ref().map(|w| w.projects_folder());
         match request {
             FileRequest::Choose(what) => {
@@ -71,6 +71,11 @@ impl Window {
                 }
             }
             FileRequest::ChooseFont => self.dialogs.open(Dialog::Font, false, None, frame),
+            FileRequest::ConnectAi(program) => {
+                if let Some(ai) = &self.ai {
+                    ai.connect(program, ctx);
+                }
+            }
             FileRequest::Reload => self.desk.app.reload_media(),
         }
     }

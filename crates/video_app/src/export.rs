@@ -93,8 +93,8 @@ impl Films {
             sound: true,
             path: app.export.path.clone(),
             replace: app.export.replace,
-            kind: app.export.choice.kind(),
-            alpha: app.export.choice.keeps_alpha(),
+            kind: app.export.chosen().kind(),
+            alpha: app.export.chosen().keeps_alpha(),
             color: FilmColor::Rec709,
         });
         app.export.progress = ExportProgress::Waiting;
@@ -219,7 +219,8 @@ fn about(why: &ExportError) -> String {
     file_name(&PathBuf::from(path))
 }
 
-fn originals(pool: Option<Arc<MediaPool>>, link: Option<Arc<SceneLink>>) -> Arc<dyn MediaPictures> {
+/// The files themselves and finished scenes, never light copies or drafts.
+pub(crate) fn originals(pool: Option<Arc<MediaPool>>, link: Option<Arc<SceneLink>>) -> Arc<dyn MediaPictures> {
     let files: Arc<dyn MediaPictures> = match pool {
         Some(pool) => Arc::new(Files::to_export(pool)),
         None => Arc::new(NoMedia),

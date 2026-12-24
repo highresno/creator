@@ -56,10 +56,19 @@ impl Notices {
         self.shown.retain(|shown| now < shown.end() && shown.is_true(revision));
         let too_many = self.shown.len().saturating_sub(MOST);
         self.shown.drain(..too_many);
-        let Some(next) = self.shown.iter().map(Shown::end).min_by(f64::total_cmp) else { return };
-        ctx.request_repaint_after_secs((next - now) as f32);
+        if let Some(next) = self.shown.iter().map(Shown::end).min_by(f64::total_cmp) {
+            ctx.request_repaint_after_secs((next - now) as f32);
+        }
         let screen = ctx.content_rect();
         let mut top = screen.top() + tokens::TOP_BAR + tokens::SPACE_3;
+        // It stays for as long as the AI works, and is no button.
+        if let Some(name) = &desk.app.ai_works_on {
+            let words = Notice::new("message.ai_works_on", &**name).text();
+            let area = Area::new(Id::unique("ai_works_on")).order(Order::Foreground).interactable(false);
+            let line = area.fixed_pos(pos2(screen.center().x, top));
+            let line = line.show(ctx, |ui| landing::message(ui, screen.center().x, top, (&words, None)).0);
+            top = line.inner.bottom() + tokens::SPACE_1;
+        }
         let mut read = None;
         for (n, Shown { notice, .. }) in self.shown.iter().enumerate() {
             let area = Area::new(Id::unique(("notice", n))).order(Order::Foreground);

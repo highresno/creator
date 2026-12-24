@@ -52,17 +52,13 @@ fn usual_comp(e: &mut Edit<'_>, name: Name) -> Result<CompId, EditError> {
 
 /// Where a new layer goes: right above `below`, else on top. No comp yet: one is made.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(crate) struct NewLayer {
+pub struct NewLayer {
     pub comp: Option<CompId>,
     pub below: Option<LayerId>,
 }
 
 /// As long as the comp, on a track of its own.
-pub(crate) fn add_new_layer(
-    e: &mut Edit<'_>,
-    place: NewLayer,
-    kind: &LayerKind,
-) -> Result<(CompId, LayerId), EditError> {
+pub fn add_new_layer(e: &mut Edit<'_>, place: NewLayer, kind: &LayerKind) -> Result<(CompId, LayerId), EditError> {
     let comp = match place.comp.filter(|c| e.project().comp(*c).is_some()) {
         Some(comp) => comp,
         None => {

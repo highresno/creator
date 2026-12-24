@@ -1,14 +1,13 @@
 //! Where the 3D program calls in. Only this computer can, and only with the word that was given out.
 
-use crate::wire::{Role, Said, Tell, VERSION, receive, send};
+use crate::wire::{Role, Said, Tell, VERSION};
+use app_line::{Door, receive, send};
 use std::collections::HashMap;
-use std::hash::{BuildHasher, RandomState};
 use std::io;
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
-use std::path::{Path, PathBuf};
+use std::net::TcpStream;
+use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::thread::JoinHandle;
 use std::time::Duration;
 
 /// A program without a window that has called in.
@@ -22,14 +21,10 @@ pub(crate) type Hear = Box<dyn Fn(u64, Option<Said>) + Send + Sync>;
 
 pub(crate) struct Hub {
     shared: Arc<Shared>,
-    port: u16,
-    /// Tells the add-on where we are.
-    sign: Option<PathBuf>,
-    thread: Option<JoinHandle<()>>,
+    door: Door,
 }
 
 struct Shared {
-    word: String,
     lines: Mutex<Lines>,
     hear: Hear,
 }
@@ -53,45 +48,17 @@ impl Shared {
 impl Hub {
     /// `signs` = the folder where the add-on looks for running apps. `copies` = where it may put unsaved scenes.
     pub fn open(signs: Option<&Path>, copies: &Path, hear: Hear) -> io::Result<Self> {
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
-        let port = listener.local_addr()?.port();
-        // The keys of these come from the system's own source of chance.
-        let word = format!("{:016x}{:016x}", RandomState::new().hash_one(1), RandomState::new().hash_one(2));
         let lines = Lines { copies: copies.to_string_lossy().into_owned(), ..Lines::default() };
-        let shared = Arc::new(Shared { word, lines: Mutex::new(lines), hear });
-        let sign = signs.map(|folder| {
-            let sign = folder.join(format!("{}.json", std::process::id()));
-            let text = serde_json::json!({ "port": port, "token": shared.word }).to_string();
-            let written = std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&sign, text));
-            if let Err(why) = written {
-                log::warn!("open 3D scenes can not find the app: {why}");
-            }
-            sign
-        });
+        let shared = Arc::new(Shared { lines: Mutex::new(lines), hear });
+        let sign = signs.map(|folder| folder.join(format!("{}.json", std::process::id())));
         let own = shared.clone();
-        let thread = std::thread::Builder::new().name("scene calls".to_owned()).spawn(move || {
-            for caller in listener.incoming() {
-                if own.lines().is_closing {
-                    return;
-                }
-                let Ok(caller) = caller else { continue };
-                let own = own.clone();
-                let answered = std::thread::Builder::new().name("scene call".to_owned()).spawn(move || {
-                    if let Err(why) = answer(&own, caller) {
-                        log::debug!("a call from a 3D program ended: {why}");
-                    }
-                });
-                if let Err(why) = answered {
-                    log::warn!("no thread for a 3D program: {why}");
-                }
-            }
-        })?;
-        Ok(Self { shared, port, sign, thread: Some(thread) })
+        let door = Door::open("a 3D program", sign, move |word, caller| answer(&own, word, caller))?;
+        Ok(Self { shared, door })
     }
 
     /// What a program we start is given to call in with.
     pub fn way_in(&self) -> String {
-        format!("{}:{}", self.port, self.shared.word)
+        self.door.way_in()
     }
 
     /// The next one without a window that calls in comes here.
@@ -126,28 +93,19 @@ impl Lines {
 
 impl Drop for Hub {
     fn drop(&mut self) {
-        if let Some(sign) = &self.sign {
-            let _ = std::fs::remove_file(sign);
-        }
         let mut lines = self.shared.lines();
         lines.is_closing = true;
         lines.open.values().for_each(|s| _ = s.shutdown(std::net::Shutdown::Both));
-        drop(lines);
-        // Wakes the thread that waits for calls.
-        let _ = TcpStream::connect((Ipv4Addr::LOCALHOST, self.port));
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
     }
 }
 
-fn answer(shared: &Shared, mut caller: TcpStream) -> io::Result<()> {
+fn answer(shared: &Shared, word: &str, mut caller: TcpStream) -> io::Result<()> {
     caller.set_nodelay(true)?;
     caller.set_read_timeout(Some(Duration::from_secs(5)))?;
     let Said::Hello { version, token, role, program, path } = receive(&mut caller)? else {
         return Err(io::Error::other("no hello"));
     };
-    if token != shared.word {
+    if token != word {
         return Err(io::Error::other("a wrong word"));
     }
     if version != VERSION {
@@ -167,6 +125,9 @@ fn answer(shared: &Shared, mut caller: TcpStream) -> io::Result<()> {
         }
         Role::Open => {
             let mut lines = shared.lines();
+            if lines.is_closing {
+                return Ok(());
+            }
             lines.next += 1;
             let id = lines.next;
             lines.open.insert(id, caller.try_clone()?);

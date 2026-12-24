@@ -3,7 +3,8 @@
 use crate::fault::SceneFault;
 use crate::hub::{Hub, MakerLine};
 use crate::program::SceneProgram;
-use crate::wire::{Said, send};
+use crate::wire::Said;
+use app_line::send;
 use serde_json::{Value, json};
 use std::path::Path;
 use std::process::Child;

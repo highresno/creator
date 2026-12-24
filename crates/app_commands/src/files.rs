@@ -46,6 +46,27 @@ pub enum FileRequest {
     ShowFilm(ItemId),
     /// Then to `App::take_font`.
     ChooseFont,
+    /// So that this program can reach the app.
+    ConnectAi(AiProgram),
+}
+
+/// A program where he asks an AI to do something in the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiProgram {
+    ClaudeApp,
+    ClaudeCode,
+}
+
+impl AiProgram {
+    pub const ALL: [Self; 2] = [Self::ClaudeApp, Self::ClaudeCode];
+
+    /// What it is called on screen.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::ClaudeApp => "ai_program.claude_app",
+            Self::ClaudeCode => "ai_program.claude_code",
+        }
+    }
 }
 
 pub type AppFiles = Files<FilesFor>;

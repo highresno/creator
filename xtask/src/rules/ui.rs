@@ -95,7 +95,7 @@ pub fn keys_go_through_the_list(files: &[File]) -> Vec<Problem> {
 /// Whatever is written in a panel and is not a code name is something Magnus would see.
 pub fn words_come_from_the_table(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
-    for file in files.iter().filter(|f| in_ui(f) && !f.path.starts_with(KEYS)) {
+    for file in files.iter().filter(|f| in_ui(f) && !f.path.starts_with(KEYS) && !is_for_an_ai(f)) {
         let never_seen = |l: &str| ["log::", "include_", "env::var", "Program::new("].iter().any(|w| l.contains(w));
         for (i, line) in file.app_lines().filter(|(_, l)| !never_seen(l)) {
             for text in line.split('"').skip(1).step_by(2).filter(|t| !is_code(t)) {
@@ -118,6 +118,13 @@ const FROM_OUTSIDE: [&str; 8] = [
     "crates/app_text/src/face.rs",
     "crates/app_text/src/fonts.rs",
 ];
+
+/// What is said to an AI and to other programs. He never sees it: what he sees is still in the table.
+const FOR_AN_AI: [&str; 4] = ["crates/app_ai/", "crates/app_bridge/", "crates/app_line/", "crates/video_app/src/ai/"];
+
+fn is_for_an_ai(file: &File) -> bool {
+    FOR_AN_AI.iter().any(|folder| file.path.starts_with(folder))
+}
 
 /// Made anew for each picture on the screen, and gone after it.
 const FOR_ONE_PICTURE: &str = "crates/app_panels/src/timeline/sight.rs";
@@ -149,7 +156,8 @@ pub fn no_old_project(files: &[File]) -> Vec<Problem> {
 pub fn the_rest_has_no_words(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
     let engine = |f: &&File| {
-        f.krate().is_some_and(|k| k != "app_labels") && !in_ui(f) && !FROM_OUTSIDE.contains(&f.path.as_str())
+        let is_ours = f.krate().is_some_and(|k| k != "app_labels") && !in_ui(f) && !is_for_an_ai(f);
+        is_ours && !FROM_OUTSIDE.contains(&f.path.as_str())
     };
     for file in files.iter().filter(engine) {
         for (i, line) in file.app_lines().filter(|(_, l)| !l.contains("log::")) {

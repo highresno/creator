@@ -7,6 +7,7 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `cpal` | The sound card on Windows | Apache-2.0 |
 | `rtrb` | Handing sound to the sound card without waiting | MIT or Apache-2.0 |
 | `egui`, `eframe`, `wgpu` | The window and the graphics card | MIT or Apache-2.0 |
+| `crc32fast` | The sums in the file the Claude app installs | MIT or Apache-2.0 |
 | `sha2` | Checks that an update is the file that was built | MIT or Apache-2.0 |
 | `rfd` | The system's windows for choosing files | MIT |
 | Hugeicons Free 4.5.0 | The icons (`app_ui_kit/src/icons.txt`) | MIT |
@@ -34,6 +35,8 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 FFmpeg is built from its source by `cargo xtask libs` without the GPL and "nonfree" parts, and is linked into the app. It
 is not changed. If the app is ever given to others, they must get this list, the LGPL text and a way to link another
 FFmpeg into it (our object files, or FFmpeg as DLLs instead).
+
+The form of the file the Claude app installs is that of `github.com/anthropics/mcpb` (MIT). None of its code is used.
 
 The add-on in `crates/app_scenes/addon/` runs inside Blender and is GPL-3.0-or-later, as add-ons must be. It is a program of
 its own: the app only starts it and talks to it over a line on the same computer. Blender itself is not in the app.

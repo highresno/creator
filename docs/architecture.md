@@ -6,6 +6,8 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 | --- | --- | --- |
 | 1 | `app_time`, `app_geom`, `app_color` | Exact time, matrices, colour spaces |
 | 1 | `app_media_ffi` | The way to FFmpeg. The only crate with unsafe code, and only `app_media` uses it |
+| 1 | `app_line` | How another program on this computer calls the app: Blender, and the bridge for an AI |
+| 2 | `app_bridge` | The small program an AI starts. MCP on one side, `app_line` on the other; it knows nothing about the tools |
 | 2 | `app_project` | The project, what values exist, the one way to change it, undo |
 | 3 | `app_format`, `app_labels` | Project files and autosave. Every word on screen |
 | 4 | `app_media`, `app_text`, `app_path`, `app_paint`, `app_expr` | Decoding, text, shapes, strokes, expressions |
@@ -14,9 +16,10 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 | 6 | `app_export` | Files out, through the same picture as the viewer |
 | 6 | `app_scenes` | Scenes from Blender as media: has their pictures made, and says which frames a film needs |
 | 7 | `app_commands` | Everything the app can do, without a window |
-| 8 | `app_ui_kit` | Tokens and building blocks. The only place that touches egui's own controls |
-| 9 | `app_panels` | Viewer, timeline, Properties, Nodes, Render, Media |
-| 10 | `video_app` | The window, threads, files, start and crash recovery |
+| 8 | `app_ai` | What an AI can do in the app, without a window: reads, changes, runs commands, asks for pictures and films |
+| 9 | `app_ui_kit` | Tokens and building blocks. The only place that touches egui's own controls |
+| 10 | `app_panels` | Viewer, timeline, Properties, Nodes, Render, Media |
+| 11 | `video_app` | The window, threads, files, start and crash recovery |
 
 ## How a change travels
 

@@ -13,11 +13,13 @@ pub struct Preferences {
     pub auto_layer_colors: bool,
     /// The rows in the media panel are tinted by kind.
     pub media_row_colors: bool,
+    /// An AI he has connected can work in the app.
+    pub ai_may_work: bool,
 }
 
 impl Default for Preferences {
     fn default() -> Self {
-        Self { brightness: 5, auto_layer_colors: true, media_row_colors: true }
+        Self { brightness: 5, auto_layer_colors: true, media_row_colors: true, ai_may_work: false }
     }
 }
 
@@ -29,16 +31,18 @@ pub enum SettingsPage {
     Appearance,
     Files,
     Keys,
+    Ai,
 }
 
 impl SettingsPage {
-    pub const ALL: [Self; 3] = [Self::Appearance, Self::Files, Self::Keys];
+    pub const ALL: [Self; 4] = [Self::Appearance, Self::Files, Self::Keys, Self::Ai];
 
     pub fn code(self) -> &'static str {
         match self {
             Self::Appearance => "appearance",
             Self::Files => "files",
             Self::Keys => "keys",
+            Self::Ai => "ai",
         }
     }
 }

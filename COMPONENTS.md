@@ -125,6 +125,11 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Which keys go to the text he types in | `keys::written_in_picture` | `crates/app_ui_kit/src/keys.rs` |
 | A new text, in the middle, at a spot or in a box | `make_text`, `NewText` | `crates/app_commands/src/text_cmds.rs` |
 | Something new that came to nothing leaves no undo step | `Store::can_forget`, `Store::forget_since` | `crates/app_project/src/store.rs` |
+| Letting another program on this computer call the app | `Door`, `send`, `receive` | `crates/app_line/src/lib.rs` |
+| Starting a program without a window on Windows | `without_a_window` | `crates/app_line/src/quiet.rs` |
+| Joining many steps into one, for one request | `Store::work_for` | `crates/app_project/src/store.rs` |
+| Running commands without moving what he has picked and looks at | `App::with_hands` | `crates/app_commands/src/hands.rs` |
+| What an AI can do. A new kind of change is one more there; a new command says in `commands.tsv` if an AI can use it | `Helper`, `change` | `crates/app_ai/src/change/mod.rs` |
 | Telling him what he did where it may not be seen, with a button that takes it back | `Notice::done`, `Notice::with_undo` | `crates/app_commands/src/app.rs` |
 | Saying why something can not be done | `Desk::refuse` | `crates/app_ui_kit/src/desk.rs` |
 | Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |

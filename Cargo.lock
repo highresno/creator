@@ -196,6 +196,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_ai"
+version = "0.1.0"
+dependencies = [
+ "app_color",
+ "app_commands",
+ "app_expr",
+ "app_labels",
+ "app_line",
+ "app_path",
+ "app_project",
+ "app_text",
+ "app_time",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "app_audio"
 version = "0.1.0"
 dependencies = [
@@ -204,6 +222,15 @@ dependencies = [
  "app_time",
  "cpal",
  "rtrb",
+]
+
+[[package]]
+name = "app_bridge"
+version = "0.1.0"
+dependencies = [
+ "app_line",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -291,6 +318,16 @@ version = "0.1.0"
 dependencies = [
  "app_project",
  "app_time",
+]
+
+[[package]]
+name = "app_line"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -392,6 +429,7 @@ version = "0.1.0"
 dependencies = [
  "app_format",
  "app_geom",
+ "app_line",
  "app_media",
  "app_project",
  "app_render",
@@ -4612,12 +4650,15 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "video_app"
 version = "0.1.0"
 dependencies = [
+ "app_ai",
  "app_audio",
+ "app_bridge",
  "app_commands",
  "app_export",
  "app_expr",
  "app_format",
  "app_labels",
+ "app_line",
  "app_media",
  "app_paint",
  "app_panels",
@@ -4629,10 +4670,12 @@ dependencies = [
  "app_time",
  "app_ui_kit",
  "app_update",
+ "crc32fast",
  "eframe",
  "egui",
  "egui-wgpu",
  "egui_kittest",
+ "image",
  "log",
  "pollster",
  "rfd",

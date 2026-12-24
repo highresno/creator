@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 app_format.workspace = true
 app_geom.workspace = true
+app_line.workspace = true
 app_media.workspace = true
 app_project.workspace = true
 app_render.workspace = true

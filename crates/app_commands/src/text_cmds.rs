@@ -82,7 +82,7 @@ fn new_text(app: &mut App) -> Result<(), EditError> {
 
 /// Where a new text stands.
 #[derive(Debug, Clone, Copy)]
-pub(crate) enum NewText {
+pub enum NewText {
     /// In the middle of the comp.
     Middle,
     /// Begins here, with the middle of its height at this spot.
@@ -105,7 +105,7 @@ pub(crate) fn make_text(app: &mut App, new: NewText) -> Result<(), EditError> {
     }
 }
 
-fn place_text(
+pub fn place_text(
     e: &mut Edit<'_>,
     layer: LayerId,
     fonts: &Fonts,

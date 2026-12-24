@@ -297,7 +297,7 @@ fn free_inputs(project: &Project, graph: GraphId, node: ItemId) -> Vec<Free> {
 }
 
 /// An effect that has no graph yet gets the first there is in the project. When there are others he chooses.
-pub(crate) fn first_graph(e: &mut Edit<'_>, effects: &[ItemId], fps: app_time::Fps) -> Result<(), EditError> {
+pub fn first_graph(e: &mut Edit<'_>, effects: &[ItemId], fps: app_time::Fps) -> Result<(), EditError> {
     if e.project().graphs().any(|g| !g.is_group() && !g.makes_files) {
         return Ok(());
     }

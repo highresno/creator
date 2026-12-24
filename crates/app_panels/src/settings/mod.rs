@@ -2,9 +2,9 @@
 
 mod keys_page;
 
-use app_commands::{Preferences, SettingsPage};
+use app_commands::{AiProgram, App, FileRequest, Preferences, SettingsPage};
 use app_labels::text as label;
-use app_ui_kit::buttons::{nav_row, switch};
+use app_ui_kit::buttons::{nav_row, switch, word_button};
 use app_ui_kit::dialog::Dialog;
 use app_ui_kit::paint::{standing_line, text};
 use app_ui_kit::tokens::Type;
@@ -15,6 +15,8 @@ const SIZE: [f32; 2] = [1100.0, 660.0];
 const PAGES: f32 = 140.0;
 /// The room for the number after a slider.
 const VALUE: f32 = 36.0;
+/// The button that connects an AI.
+const CONNECT: f32 = 96.0;
 
 #[derive(Default)]
 pub struct Settings {
@@ -51,6 +53,7 @@ impl Settings {
                     SettingsPage::Appearance => "settings_page.appearance",
                     SettingsPage::Files => "settings_page.files",
                     SettingsPage::Keys => "settings_page.keys",
+                    SettingsPage::Ai => "settings_page.ai",
                 });
                 if nav_row(ui, ui.scope_id().with(one.code()), row, words, one == *page).clicked() {
                     *page = one;
@@ -62,6 +65,7 @@ impl Settings {
                 SettingsPage::Appearance => appearance(ui, &mut desk.app.preferences, room),
                 SettingsPage::Files => files(ui, &mut desk.app.preferences, room),
                 SettingsPage::Keys => keys.show(ui, desk, room),
+                SettingsPage::Ai => ai(ui, &mut desk.app, room),
             }
         });
         self.open = stays;
@@ -69,8 +73,7 @@ impl Settings {
 }
 
 fn appearance(ui: &Ui, preferences: &mut Preferences, room: Rect) {
-    let row = room.with_max_y(room.top() + tokens::CONTROL);
-    let inside = rows::plain(ui, row, label("preference.brightness"));
+    let inside = rows::plain(ui, first_row(room), label("preference.brightness"));
     let (now, id) = (preferences.brightness, ui.scope_id().with("brightness"));
     let bar = inside.with_max_x(inside.right() - VALUE);
     preferences.brightness = slider::steps(ui, id, bar, now, (tokens::NORMAL, tokens::LIGHTEST));
@@ -79,16 +82,38 @@ fn appearance(ui: &Ui, preferences: &mut Preferences, room: Rect) {
 }
 
 fn files(ui: &Ui, preferences: &mut Preferences, room: Rect) {
-    let mut row = room.with_max_y(room.top() + tokens::CONTROL);
-    let switches = [
-        ("preference.auto_layer_colors", &mut preferences.auto_layer_colors),
-        ("preference.media_row_colors", &mut preferences.media_row_colors),
-    ];
-    for (name, on) in switches {
-        let inside = rows::plain(ui, row, label(name));
-        if switch(ui, ui.scope_id().with(name), inside.right_center(), *on).clicked() {
-            *on = !*on;
+    let colors = ("preference.auto_layer_colors", &mut preferences.auto_layer_colors);
+    let row = switch_row(ui, room, colors);
+    switch_row(ui, row, ("preference.media_row_colors", &mut preferences.media_row_colors));
+}
+
+/// Whether an AI may work in the app, and the programs it is asked from.
+fn ai(ui: &Ui, app: &mut App, room: Rect) {
+    let mut left = switch_row(ui, room, ("preference.ai_may_work", &mut app.preferences.ai_may_work));
+    for program in AiProgram::ALL {
+        let inside = rows::plain(ui, first_row(left), label(program.label()));
+        let button = inside.with_min_x(inside.right() - CONNECT).shrink2(vec2(0.0, 2.0));
+        if word_button(ui, ui.scope_id().with(program.label()), button, label("settings.connect"), false).clicked() {
+            app.preferences.ai_may_work = true;
+            app.file_requests.push(FileRequest::ConnectAi(program));
         }
-        row = row.translate(vec2(0.0, tokens::CONTROL + tokens::SPACE_1));
+        left = under_row(left);
     }
+}
+
+/// Gives the room under it.
+fn switch_row(ui: &Ui, room: Rect, (name, on): (&str, &mut bool)) -> Rect {
+    let inside = rows::plain(ui, first_row(room), label(name));
+    if switch(ui, ui.scope_id().with(name), inside.right_center(), *on).clicked() {
+        *on = !*on;
+    }
+    under_row(room)
+}
+
+fn first_row(room: Rect) -> Rect {
+    room.with_max_y(room.top() + tokens::CONTROL)
+}
+
+fn under_row(room: Rect) -> Rect {
+    room.with_min_y(room.top() + tokens::CONTROL + tokens::SPACE_1)
 }

@@ -1,5 +1,6 @@
 //! The window: opens it, hands the panels their desk, shows what the engine makes, and looks after the work on disk.
 
+mod ai;
 mod export;
 mod file_dialogs;
 mod library_files;
@@ -13,6 +14,7 @@ mod view_file;
 mod window;
 mod work_file;
 
+pub use ai::AI_FOLDER;
 pub use log_file::write_log_in;
 pub use one_window::{Leaving, OneWindow};
 pub use picture::graphics_setup;

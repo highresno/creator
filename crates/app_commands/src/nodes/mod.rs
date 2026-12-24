@@ -18,7 +18,7 @@ mod wired;
 use crate::needs::when;
 use crate::{App, Command, Reason};
 
-pub(crate) use adding::first_graph;
+pub use adding::first_graph;
 pub use adding::{Offer, OfferFrom, OfferOf};
 pub use board::Board;
 pub use by_hand::{Cut, is_new, may_join};

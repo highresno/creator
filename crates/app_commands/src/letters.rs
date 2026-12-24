@@ -51,7 +51,7 @@ fn write(
 }
 
 /// How a value is changed: on the layer, or on the letters he has marked.
-pub(crate) struct Change {
+pub struct Change {
     pub frame: Frame,
     pub auto_key: bool,
     pub letters: Option<Letters>,
@@ -81,7 +81,7 @@ impl Change {
         Ok(())
     }
 
-    fn put(&self, e: &mut Edit<'_>, at: &Address, new: &Value) -> Result<(), EditError> {
+    pub fn put(&self, e: &mut Edit<'_>, at: &Address, new: &Value) -> Result<(), EditError> {
         // A shape that becomes a path gets its points, and the other way its size.
         if let (Thing::Item(shape), "form", Value::Choice(code)) = (at.owner, at.param.as_str(), new) {
             let form = Form::from_code(code);
@@ -101,7 +101,7 @@ impl Change {
         }
     }
 
-    fn font(&self, e: &mut Edit<'_>, at: &Address, style: &FontStyle) -> Result<(), EditError> {
+    pub fn font(&self, e: &mut Edit<'_>, at: &Address, style: &FontStyle) -> Result<(), EditError> {
         self.make(e, at, |_| Value::Font(style.font.clone().into()))?;
         for axis in style.font.axes.iter().filter(|a| a.tag != FOLLOWS_SIZE) {
             let to = style.axes.iter().find(|(tag, _)| *tag == axis.tag).map_or(axis.default, |(_, to)| *to);
@@ -116,7 +116,7 @@ impl Change {
 }
 
 impl App {
-    pub(crate) fn change(&self) -> Change {
+    pub fn change(&self) -> Change {
         let session = &self.session;
         Change {
             frame: session.frame,

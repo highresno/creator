@@ -9,12 +9,14 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+app_ai.workspace = true
 app_audio.workspace = true
 app_commands.workspace = true
 app_export.workspace = true
 app_expr.workspace = true
 app_format.workspace = true
 app_labels.workspace = true
+app_line.workspace = true
 app_media.workspace = true
 app_panels.workspace = true
 app_render.workspace = true
@@ -24,8 +26,10 @@ app_text.workspace = true
 app_time.workspace = true
 app_ui_kit.workspace = true
 app_update.workspace = true
+crc32fast = "1"
 eframe.workspace = true
 egui-wgpu.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 log.workspace = true
 pollster.workspace = true
 rfd.workspace = true
@@ -35,6 +39,7 @@ wgpu.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
+app_bridge.workspace = true
 app_path.workspace = true
 app_paint.workspace = true
 egui_kittest.workspace = true

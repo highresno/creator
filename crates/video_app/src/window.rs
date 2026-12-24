@@ -1,3 +1,4 @@
+use crate::ai::{AI_FOLDER, AiLine};
 use crate::export::{Films, films_folder};
 use crate::file_dialogs::FileDialogs;
 use crate::library_files::LibraryFiles;
@@ -29,6 +30,7 @@ pub struct Window {
     pub(crate) dialogs: FileDialogs<FilesFor>,
     pub(crate) title: String,
     pub(crate) films: Films,
+    pub(crate) ai: Option<AiLine>,
     sound: Sound,
     fonts: Receiver<Fonts>,
     view: Option<ViewFile>,
@@ -60,6 +62,7 @@ impl Window {
             desk.app.library = library;
             files
         });
+        let ai = folder.as_ref().map(|folder| folder.join(AI_FOLDER));
         let scenes = folder.as_ref().map(|folder| scenes_in(folder.join(SCENES_FOLDER)));
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
@@ -81,6 +84,7 @@ impl Window {
             dialogs,
             title,
             films: Films::default(),
+            ai: None,
             sound,
             fonts,
             view,
@@ -92,7 +96,16 @@ impl Window {
         if let Some(setup) = scenes {
             window.link_scenes(&cc.egui_ctx, setup);
         }
+        if let Some(folder) = ai {
+            window.ai = Some(AiLine::new(folder));
+        }
         Ok(window)
+    }
+
+    /// An AI reaches the app through this folder. For tests, which keep nothing.
+    pub fn let_ai_in(&mut self, folder: PathBuf) {
+        self.desk.app.preferences.ai_may_work = true;
+        self.ai = Some(AiLine::new(folder));
     }
 }
 
@@ -156,7 +169,12 @@ impl Window {
     /// Something that must not be cut short.
     fn is_in_the_middle(&self, ctx: &Context) -> bool {
         let app = &self.desk.app;
-        app.is_making_films() || app.store.is_dragging() || self.dialogs.is_open() || ctx.egui_wants_keyboard_input()
+        let ai_works = app.ai_works_on.is_some();
+        ai_works
+            || app.is_making_films()
+            || app.store.is_dragging()
+            || self.dialogs.is_open()
+            || ctx.egui_wants_keyboard_input()
     }
 
     /// Says when this version has shown that it works, and makes room for the next one when it is ready.
@@ -224,8 +242,6 @@ impl Window {
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.look_after_files(ui.ctx(), frame);
-        let picture = &self.picture;
-        self.films.look(&mut self.desk.app, ui.ctx(), || picture.as_ref().map(EnginePicture::gpu));
         if let Ok(fonts) = self.fonts.try_recv() {
             self.desk.app.fonts = Arc::new(fonts);
         }
@@ -250,6 +266,12 @@ impl eframe::App for Window {
 
     /// Also when the window is hidden, unlike `ui`.
     fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        if let Some(ai) = &mut self.ai {
+            let picture = &self.picture;
+            ai.look(&mut self.desk.app, ctx, &|| picture.as_ref().map(EnginePicture::gpu));
+        }
+        let picture = &self.picture;
+        self.films.look(&mut self.desk.app, ctx, || picture.as_ref().map(EnginePicture::gpu));
         self.keep_work(ctx);
         self.look_after_updates(ctx);
     }

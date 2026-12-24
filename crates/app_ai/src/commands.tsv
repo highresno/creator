@@ -1,0 +1,387 @@
+app.keys	no	it is about his screen, not about the project
+app.search	no	it is about his screen, not about the project
+app.settings	no	it is about his screen, not about the project
+app.updates	no	it is about his screen, not about the project
+area.maximize	no	it is about his screen, not about the project
+comp.close	no	his tabs are his
+comp.close_all	no	his tabs are his
+comp.close_others	no	his tabs are his
+comp.new	yes
+comp.rename	no	it waits for typing. Use rename in change
+comp.switch	no	it opens a list. Say the comp in on
+comp.tab_1	no	his tabs are his. Say the comp in on
+comp.tab_2	no	his tabs are his. Say the comp in on
+comp.tab_3	no	his tabs are his. Say the comp in on
+comp.tab_4	no	his tabs are his. Say the comp in on
+comp.tab_5	no	his tabs are his. Say the comp in on
+comp.tab_6	no	his tabs are his. Say the comp in on
+comp.tab_7	no	his tabs are his. Say the comp in on
+comp.tab_8	no	his tabs are his. Say the comp in on
+comp.tab_9	no	his tabs are his. Say the comp in on
+edit.deselect	yes
+edit.redo	no	what he took back stays taken back
+edit.undo	no	use the tool undo, which only takes back your own
+effect.*	yes
+effect_name.rename	no	it waits for typing. Use rename in change
+file.export	no	use the tool export
+file.import	no	which project is open is his, and files from the disk are not yours to choose yet
+file.new_project	no	which project is open is his, and files from the disk are not yours to choose yet
+file.open_project	no	which project is open is his, and files from the disk are not yours to choose yet
+file.save_project_as	no	which project is open is his, and files from the disk are not yours to choose yet
+guide.center	no	it only changes what he sees
+guide.diag	no	it only changes what he sees
+guide.off	no	it only changes what he sees
+guide.phi	no	it only changes what he sees
+guide.r11	no	it only changes what he sees
+guide.r185	no	it only changes what he sees
+guide.r239	no	it only changes what he sees
+guide.r45	no	it only changes what he sees
+guide.r916	no	it only changes what he sees
+guide.safe	no	it only changes what he sees
+guide.spiral	no	it only changes what he sees
+guide.thirds	no	it only changes what he sees
+key.clear	yes
+key.clear_anchor	yes
+key.clear_opacity	yes
+key.clear_position	yes
+key.clear_rotation	yes
+key.clear_scale	yes
+key.delete_selected	yes
+key.menu	no	it opens a list. Use key in change
+key.opacity	yes
+key.position	yes
+key.rotation	yes
+key.scale	yes
+key.scale_selected	no	it waits for the pointer. Use move_keys in change
+km.duplicate_move	no	it waits for the pointer. Use copy in change
+km.marker	yes
+km.mute	yes
+km.show_keyed	no	it only changes what he sees
+km.solo_end	no	solo is for his eye
+layer.center_anchor	yes
+layer.clear_parent	yes
+layer.copy	yes
+layer.cut	yes
+layer.delete	yes
+layer.duplicate	yes
+layer.group_add	yes
+layer.group_delete	yes
+layer.group_new	yes
+layer.group_remove	yes
+layer.group_rename	no	it waits for typing. Use rename in change
+layer.group_select	yes
+layer.group_solo	no	solo is for his eye. Use layers in the tool look
+layer.label_colour	no	it opens a list. Use set_layer in change
+layer.move	no	it waits for the pointer. Set position in change
+layer.new_adjustment	yes
+layer.new_camera	yes
+layer.new_empty	yes
+layer.new_solid	yes
+layer.new_vector	yes
+layer.nudge_left	yes
+layer.nudge_left_10	yes
+layer.nudge_right	yes
+layer.nudge_right_10	yes
+layer.open_comp	no	say the comp in on
+layer.parent	no	it opens a list. Use parent in change
+layer.paste	yes
+layer.precompose	yes
+layer.remove_all_effects	yes
+layer.rename	no	it waits for typing. Use rename in change
+layer.replace_source	yes
+layer.reset_position	yes
+layer.reset_rotation	yes
+layer.reset_scale	yes
+layer.ripple_delete	yes
+layer.ripple_end	yes
+layer.ripple_start	yes
+layer.rotate	no	it waits for the pointer. Set rotation in change
+layer.scale	no	it waits for the pointer. Set scale in change
+layer.select_all	yes
+layer.select_at_playhead	yes
+layer.solo	no	solo is for his eye. Use layers in the tool look
+layer.solo_viewer	no	solo is for his eye. Use layers in the tool look
+layer.sound	yes
+layer.split	yes
+layer.split_all	yes
+layer.three_d	yes
+layer.track_down	yes
+layer.track_up	yes
+layer.trim_end	yes
+layer.trim_start	yes
+layout.delete	no	how his panels stand is his
+layout.redo	no	how his panels stand is his
+layout.revert	no	how his panels stand is his
+layout.save	no	how his panels stand is his
+layout.save_as_new	no	how his panels stand is his
+layout.undo	no	how his panels stand is his
+marker.colour	no	it opens a list. Give the color when you add it
+marker.delete	yes
+marker.delete_clips	yes
+marker.delete_comp	yes
+marker.goto	no	it opens a list. Say the frame in at
+marker.next	yes
+marker.prev	yes
+marker.range	yes
+marker.rename	no	it waits for typing. Use rename in change
+marker.select_all	yes
+mask.brush	no	it is a tool for the pointer. Use mask.new, or add_mask in change
+mask.follow	yes
+mask.gradient	yes
+mask.layer	yes
+mask.link	no	it opens a list. Use add_mask with the mask in change
+mask.new	yes
+mask.purge	yes
+media.bins	no	it only changes what he sees
+media.color_profile	no	it opens a list
+media.delete	yes
+media.delete_bin	yes
+media.details	no	it only changes what he sees
+media.favorite	yes
+media.grid	no	it only changes what he sees
+media.list	no	it only changes what he sees
+media.make_sequence	yes
+media.new_bin	no	it waits for typing. Use add_bin in change
+media.new_comp	yes
+media.relink	no	files from the disk are not yours to choose yet
+media.reload	no	files that change on the disk are read again by themselves
+media.rename	no	it waits for typing. Use rename in change
+media.replace	no	files from the disk are not yours to choose yet
+media.save_smart_bin	no	it saves the search he has on his screen
+media.save_smart_bin_new	no	it saves the search he has on his screen
+media.show_in_bin	no	it only changes what he sees
+media.show_in_folder	no	it only changes what he sees
+media.sides	no	it only changes what he sees
+name.number	yes
+name.reset	yes
+nodes.add_average	no	it waits for the pointer. Use add_node in change
+nodes.add_blend	no	it waits for the pointer. Use add_node in change
+nodes.add_boolean_math	no	it waits for the pointer. Use add_node in change
+nodes.add_brightness_contrast	no	it waits for the pointer. Use add_node in change
+nodes.add_checker	no	it waits for the pointer. Use add_node in change
+nodes.add_chroma_key	no	it waits for the pointer. Use add_node in change
+nodes.add_color	no	it waits for the pointer. Use add_node in change
+nodes.add_color_balance	no	it waits for the pointer. Use add_node in change
+nodes.add_combine_color	no	it waits for the pointer. Use add_node in change
+nodes.add_comp_source	no	it waits for the pointer. Use add_node in change
+nodes.add_compare	no	it waits for the pointer. Use add_node in change
+nodes.add_coordinates	no	it waits for the pointer. Use add_node in change
+nodes.add_corner_pin	no	it waits for the pointer. Use add_node in change
+nodes.add_crop	no	it waits for the pointer. Use add_node in change
+nodes.add_curves	no	it waits for the pointer. Use add_node in change
+nodes.add_directional_blur	no	it waits for the pointer. Use add_node in change
+nodes.add_displace	no	it waits for the pointer. Use add_node in change
+nodes.add_exposure	no	it waits for the pointer. Use add_node in change
+nodes.add_file_output	no	it waits for the pointer. Use add_node in change
+nodes.add_frame	no	it waits for the pointer. Use add_node in change
+nodes.add_gaussian_blur	no	it waits for the pointer. Use add_node in change
+nodes.add_glow	no	it waits for the pointer. Use add_node in change
+nodes.add_gradient	no	it waits for the pointer. Use add_node in change
+nodes.add_gradient_map	no	it waits for the pointer. Use add_node in change
+nodes.add_grain	no	it waits for the pointer. Use add_node in change
+nodes.add_hue_saturation	no	it waits for the pointer. Use add_node in change
+nodes.add_image	no	it waits for the pointer. Use add_node in change
+nodes.add_inputs	no	it waits for the pointer. Use add_node in change
+nodes.add_invert	no	it waits for the pointer. Use add_node in change
+nodes.add_layer_input	no	it waits for the pointer. Use add_node in change
+nodes.add_lens_blur	no	it waits for the pointer. Use add_node in change
+nodes.add_lens_distortion	no	it waits for the pointer. Use add_node in change
+nodes.add_luma_key	no	it waits for the pointer. Use add_node in change
+nodes.add_map_range	no	it waits for the pointer. Use add_node in change
+nodes.add_math	no	it waits for the pointer. Use add_node in change
+nodes.add_menu_switch	no	it waits for the pointer. Use add_node in change
+nodes.add_mirror_tile	no	it waits for the pointer. Use add_node in change
+nodes.add_noise	no	it waits for the pointer. Use add_node in change
+nodes.add_number_curve	no	it waits for the pointer. Use add_node in change
+nodes.add_pixelate	no	it waits for the pointer. Use add_node in change
+nodes.add_posterize	no	it waits for the pointer. Use add_node in change
+nodes.add_radial_blur	no	it waits for the pointer. Use add_node in change
+nodes.add_random	no	it waits for the pointer. Use add_node in change
+nodes.add_repeat	no	it waits for the pointer. Use add_node in change
+nodes.add_reroute	no	it waits for the pointer. Use add_node in change
+nodes.add_resize	no	it waits for the pointer. Use add_node in change
+nodes.add_scene_time	no	it waits for the pointer. Use add_node in change
+nodes.add_section	yes
+nodes.add_separate_color	no	it waits for the pointer. Use add_node in change
+nodes.add_set_alpha	no	it waits for the pointer. Use add_node in change
+nodes.add_shape	no	it waits for the pointer. Use add_node in change
+nodes.add_sharpen	no	it waits for the pointer. Use add_node in change
+nodes.add_shrink_grow_matte	no	it waits for the pointer. Use add_node in change
+nodes.add_spill_suppressor	no	it waits for the pointer. Use add_node in change
+nodes.add_switch	no	it waits for the pointer. Use add_node in change
+nodes.add_time_offset	no	it waits for the pointer. Use add_node in change
+nodes.add_transform	no	it waits for the pointer. Use add_node in change
+nodes.add_value	no	it waits for the pointer. Use add_node in change
+nodes.add_voronoi	no	it waits for the pointer. Use add_node in change
+nodes.add_white_balance	no	it waits for the pointer. Use add_node in change
+nodes.arrange	yes
+nodes.copy	yes
+nodes.cut	yes
+nodes.delete	yes
+nodes.delete_graph	yes
+nodes.duplicate	yes
+nodes.duplicate_graph	yes
+nodes.enter	no	it only changes what he sees. Say the graph in on
+nodes.expose	yes
+nodes.fold	yes
+nodes.frame_all	no	it only changes what he sees
+nodes.frame_selected	no	it only changes what he sees
+nodes.group	yes
+nodes.hide_unused	yes
+nodes.insert_group	no	it opens a list. Use add_node with group in change
+nodes.label_colour	no	it opens a list
+nodes.library_remove	no	it opens a list
+nodes.library_save	yes
+nodes.link_picked	yes
+nodes.menu_item	yes
+nodes.move	no	it waits for the pointer
+nodes.mute	yes
+nodes.new_graph	yes
+nodes.open_panel	no	it only changes what he sees
+nodes.palette	no	it opens a list. Use add_node in change
+nodes.paste	yes
+nodes.picture	yes
+nodes.pin	no	it only changes what he sees
+nodes.pull_out	yes
+nodes.rename	no	it waits for typing. Use rename in change
+nodes.rename_graph	no	it waits for typing. Use rename in change
+nodes.rename_group	no	it waits for typing. Use rename in change
+nodes.reset_width	yes
+nodes.select_all	yes
+nodes.select_linked	yes
+nodes.separate	yes
+nodes.show	no	it only changes what he sees
+nodes.solo	no	solo is for his eye
+nodes.swap	no	it opens a list. Remove it and add another in change
+nodes.time	yes
+nodes.toggle_side	no	it only changes what he sees
+nodes.ungroup	yes
+nodes.unlink	yes
+paint.brush	no	it is a tool for the pointer
+paint.duplicate_drawing	yes
+paint.eraser	no	it is a tool for the pointer
+paint.new_drawing	yes
+paint.onion	no	it only changes what he sees
+part.delete	yes
+part.duplicate	yes
+part.move_down	yes
+part.move_up	yes
+part.mute	yes
+part.reset	yes
+part.solo	no	solo is for his eye
+properties.frame_all	no	it only changes what he sees
+properties.frame_selected	no	it only changes what he sees
+properties.toggle_list	no	it only changes what he sees
+render.add_comp	yes
+render.cancel	no	use the tool export
+render.choose_place	no	files from the disk are not yours to choose yet. Set file_folder and file_name on the Output
+render.new_setup	yes
+render.open_panel	no	it only changes what he sees
+render.show_file	no	it only changes what he sees
+render.start_all	no	use the tool export
+render.start_picked	no	use the tool export
+rguide.add_horizontal	no	guides are for his eye
+rguide.add_vertical	no	guides are for his eye
+rguide.clear	no	guides are for his eye
+rguide.edit	no	guides are for his eye
+rguide.lock	no	guides are for his eye
+rguide.show	no	guides are for his eye
+scene.add_layers	yes
+scene.install_addon	no	what is installed on his PC is his
+scene.list	no	it opens a list
+scene.make_all	yes
+scene.retry	yes
+shape.close	yes
+shape.delete	yes
+shape.delete_points	yes
+shape.duplicate	yes
+shape.make_corner	yes
+shape.make_smooth	yes
+shape.move_down	yes
+shape.move_up	yes
+shape.offset	yes
+shape.repeat	yes
+shape.reverse	yes
+shape.to_path	yes
+shape.trim	yes
+text.animate_ax_slnt	yes
+text.animate_ax_wdth	yes
+text.animate_ax_wght	yes
+text.animate_blur	yes
+text.animate_clip	yes
+text.animate_fill	yes
+text.animate_line	yes
+text.animate_op	yes
+text.animate_pos	yes
+text.animate_rot	yes
+text.animate_scale	yes
+text.animate_skew	yes
+text.animate_stroke	yes
+text.animate_strokec	yes
+text.animate_track	yes
+text.edit	no	it waits for typing. Set the value text in change
+text.load_font	no	files from the disk are not yours to choose yet
+text.new	no	it waits for typing. Use add_layer with kind text in change
+text.tool	no	it is a tool for the pointer
+time.auto_key	no	it is a switch of his. Say in change where a keyframe goes
+time.back_10	yes
+time.end	yes
+time.forward_10	yes
+time.next_edge	yes
+time.next_frame	yes
+time.play	no	only he watches it play. Look at frames with the tool look
+time.prev_edge	yes
+time.prev_frame	yes
+time.set_end	yes
+time.set_start	yes
+time.start	yes
+timeline.frame_all	no	it only changes what he sees
+timeline.frame_selected	no	it only changes what he sees
+timeline.groups	no	it only changes what he sees
+timeline.move	no	it waits for the pointer. Use move in change
+timeline.save_search	no	it only changes what he sees
+timeline.search_values	no	it only changes what he sees
+tool.direct	no	it is a tool for the pointer
+tool.ellipse	no	it is a tool for the pointer
+tool.menu	no	it is a tool for the pointer
+tool.pen	no	it is a tool for the pointer
+tool.polygon	no	it is a tool for the pointer
+tool.razor	no	it is a tool for the pointer
+tool.rect	no	it is a tool for the pointer
+tool.ripple	no	it is a tool for the pointer
+tool.roll	no	it is a tool for the pointer
+tool.select	no	it is a tool for the pointer
+tool.slide	no	it is a tool for the pointer
+tool.slip	no	it is a tool for the pointer
+tool.star	no	it is a tool for the pointer
+tool.track	no	it is a tool for the pointer
+track.colour	no	it opens a list. Use set_track in change
+track.hidden	yes
+track.locked	no	what he has locked is his to unlock
+track.rename	no	it waits for typing. Use rename in change
+value.copy_value	yes
+value.expression	no	it waits for typing. Use expression in change
+value.expression_bake	yes
+value.expression_remove	yes
+value.expression_toggle	yes
+value.paste_driver	yes
+value.paste_value	yes
+value.remove_driver	yes
+value.select_driven	yes
+view.actual_pixels	no	it only changes what he sees
+view.camera_here	no	it only changes what he sees
+view.clean	no	it only changes what he sees
+view.dots	no	it only changes what he sees
+view.frame_all	no	it only changes what he sees
+view.frame_comp	no	it only changes what he sees
+view.frame_selected	no	it only changes what he sees
+view.free_3d	no	it only changes what he sees
+view.pixel_grid	no	it only changes what he sees
+view.rulers	no	it only changes what he sees
+view.transform	no	it only changes what he sees
+view.zoom_12	no	it only changes what he sees
+view.zoom_200	no	it only changes what he sees
+view.zoom_25	no	it only changes what he sees
+view.zoom_400	no	it only changes what he sees
+view.zoom_50	no	it only changes what he sees
+view.zoom_800	no	it only changes what he sees

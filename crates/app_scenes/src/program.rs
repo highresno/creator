@@ -1,6 +1,7 @@
 //! Finding the 3D program, and starting it without a window.
 
 use crate::fault::SceneFault;
+use app_line::without_a_window;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
@@ -71,16 +72,6 @@ impl SceneProgram {
         command.spawn()
     }
 }
-
-#[cfg(windows)]
-fn without_a_window(command: &mut Command) {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(CREATE_NO_WINDOW);
-}
-
-#[cfg(not(windows))]
-fn without_a_window(_: &mut Command) {}
 
 /// `Blender 5.10` is newer than `Blender 5.3`.
 fn version_in(path: &Path) -> Vec<u32> {

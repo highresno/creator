@@ -103,6 +103,10 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `held`, `deep` | What the handles are around, and how it stands in space | `crates/app_commands/src/holding.rs` |
 | `way` | One of the three axes: right, down, away | `crates/app_commands/src/view.rs` |
 | `piece`, `cut` (space) | A part of a layer that nothing goes through, and the line where it ends | `crates/app_render/src/sorting.rs` |
+| `line`, `door` | How another program on this computer talks to the app, and where it calls in | `crates/app_line/src/door.rs` |
+| `bridge` | The small program an AI starts to reach the app | `crates/app_bridge/src/lib.rs` |
+| `request` | One thing he has asked an AI for. All that is done for it is one undo step | `crates/app_project/src/store.rs` |
+| `hands` | What an AI has picked and where its playhead is, so that his own stay put | `crates/app_commands/src/hands.rs` |
 | `scene` | A Blender scene as media: its file, scene, camera and pass | `crates/app_project/src/library.rs` |
 | `pass` | One of the pictures a scene gives at once: colour, depth, normals ... | same |
 | `maker` | The Blender without a window that the app starts to make pictures | `crates/app_scenes/src/maker.rs` |
