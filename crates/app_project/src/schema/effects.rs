@@ -6,10 +6,14 @@ use super::transform::BLEND_MODES;
 use super::{ItemSpec, ParamSpec, Shown, Unit};
 use crate::ThingKind;
 
+pub(super) const BLEND: ParamSpec = ParamSpec::choice("blend", BLEND_MODES, "normal");
+pub(super) const AMOUNT: ParamSpec =
+    ParamSpec::number("amount", 100.0).range(0.0, 100.0).unit(Unit::Percent).feel(0.5, 5.0, 0);
+
 /// Every effect has these, after its own: how it is laid on, and the mask it works inside.
 pub static COMMON: &[ParamSpec] = &[
-    ParamSpec::choice("blend", BLEND_MODES, "normal"),
-    ParamSpec::number("amount", 100.0).range(0.0, 100.0).unit(Unit::Percent).feel(0.5, 5.0, 0),
+    BLEND,
+    AMOUNT,
     MASK,
     MASK_FEATHER.when(MASKED),
     MASK_EXPAND.when(MASKED),
