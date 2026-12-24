@@ -38,6 +38,7 @@ const RULES: &[Rule] = &[
     ui::only_our_own_controls,
     ui::keys_go_through_the_list,
     ui::words_come_from_the_table,
+    ui::the_rest_has_no_words,
     ui::english_only,
     copies::no_copied_code,
     copies::no_function_twice,
@@ -46,6 +47,7 @@ const RULES: &[Rule] = &[
     lists::components_are_there,
     lists::libraries_have_a_licence,
     ledger::is_in_order,
+    ledger::has_it_all,
 ];
 
 pub fn all(files: &[File]) -> Vec<Problem> {

@@ -2,7 +2,7 @@
 
 use crate::rules::Problem;
 use crate::source::{File, read_all};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const PATH: &str = "reference/ledger.tsv";
 
@@ -49,6 +49,36 @@ pub fn is_in_order(files: &[File]) -> Vec<Problem> {
     out
 }
 
+const PROTOTYPE: &str = "reference/prototype.json";
+
+/// Every command, effect and node of the prototype has a row, so nothing disappears in silence.
+pub fn has_it_all(files: &[File]) -> Vec<Problem> {
+    let Some(prototype) = files.iter().find(|f| f.path == PROTOTYPE) else { return Vec::new() };
+    let there: BTreeSet<&str> = rows(files).iter().map(|r| r.feature).collect();
+    let mut part = "";
+    let mut out = Vec::new();
+    for (i, line) in prototype.text.lines().enumerate() {
+        let depth = line.len() - line.trim_start().len();
+        let mut words = line.split('"').skip(1).step_by(2);
+        let (key, value) = (words.next().unwrap_or_default(), words.next().unwrap_or_default());
+        let feature = match (part, depth) {
+            (_, 1) => {
+                part = key;
+                continue;
+            }
+            ("COMMANDS", 3) if key == "id" => format!("command.{value}"),
+            ("EFFECTS", 2) if !key.is_empty() => format!("effect.{key}"),
+            ("NODE_TYPES", 2) if !key.is_empty() => format!("node.{key}"),
+            _ => continue,
+        };
+        if !there.contains(feature.as_str()) {
+            let fix = "put its row back; what he does not want has the status dropped, with his words";
+            out.push(Problem::new(PROTOTYPE, i + 1, format!("{feature} has no row in {PATH}"), fix));
+        }
+    }
+    out
+}
+
 fn has_test(files: &[File], proof: &str) -> bool {
     let Some((path, function)) = proof.split_once("::") else { return false };
     let file = files.iter().find(|f| f.path == format!("crates/{path}"));
@@ -82,5 +112,13 @@ mod tests {
         assert_eq!(check("command.x\t4\tverified\t"), 1);
         assert_eq!(check("command.x\t4\tdone\ta/tests/t.rs::works"), 1);
         assert_eq!(check("command.x\t4\topen\t\ncommand.x\t4\topen\t"), 1);
+    }
+
+    #[test]
+    fn a_row_that_is_taken_away_is_missed() {
+        let text = "{\n \"COMMANDS\": [\n  {\n   \"id\": \"view.fit\"\n  }\n ],\n \"EFFECTS\": {\n  \"glow\": {\n   \"version\": 1";
+        let check = |rows: &str| has_it_all(&[File::new(PROTOTYPE, text), File::new(PATH, rows)]).len();
+        assert_eq!(check("command.view.fit\t4\topen\t\neffect.glow\t5\topen\t"), 0);
+        assert_eq!(check("command.view.fit\t4\topen\t"), 1);
     }
 }

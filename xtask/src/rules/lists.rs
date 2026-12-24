@@ -47,6 +47,7 @@ const COMPONENTS: &str = "COMPONENTS.md";
 /// What the list of building blocks names must be where it says, or the next one builds it again.
 pub fn components_are_there(files: &[File]) -> Vec<Problem> {
     let Some(list) = files.iter().find(|f| f.path == COMPONENTS) else { return Vec::new() };
+    let known: BTreeSet<&str> = files.iter().filter(|f| f.is_code()).flat_map(|f| defined(&f.text)).collect();
     let fix = "correct the row: it is how the next one finds what is there";
     let (mut out, mut before) = (Vec::new(), Vec::new());
     for (i, line) in list
@@ -69,7 +70,7 @@ pub fn components_are_there(files: &[File]) -> Vec<Problem> {
         if there.is_empty() {
             out.push(Problem::new(COMPONENTS, i + 1, format!("{places} is not there"), fix));
         }
-        let gone = names(uses).into_iter().filter(|n| !files.iter().any(|f| f.is_code() && defines(&f.text, n)));
+        let gone = names(uses).into_iter().filter(|n| !known.contains(n));
         out.extend(gone.map(|n| Problem::new(COMPONENTS, i + 1, format!("nothing is called {n}"), fix)));
         before = paths;
     }
@@ -83,13 +84,22 @@ fn names(uses: &str) -> Vec<&str> {
     ends.filter(|n| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_')).collect()
 }
 
-fn defines(text: &str, name: &str) -> bool {
-    ["fn ", "struct ", "enum ", "mod ", "type ", "const ", "static ", "pub ", "    ", "trait "].iter().any(|kind| {
-        text.match_indices(&format!("{kind}{name}")).any(|(at, found)| {
-            let after = text[at + found.len()..].chars().next();
-            after.is_some_and(|c| !c.is_alphanumeric() && c != '_')
-        })
-    })
+/// What a file makes: functions, types, and the fields and choices that begin a line.
+fn defined(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let mut words = line.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|w| !w.is_empty());
+        let Some(first) = words.next() else { continue };
+        out.extend(line.starts_with("    ").then_some(first));
+        let mut before = first;
+        for word in words {
+            if ["fn", "struct", "enum", "mod", "type", "const", "static", "pub", "trait"].contains(&before) {
+                out.push(word);
+            }
+            before = word;
+        }
+    }
+    out
 }
 
 const LICENCES: &str = "docs/licences.md";

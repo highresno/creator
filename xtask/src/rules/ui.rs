@@ -107,6 +107,43 @@ pub fn words_come_from_the_table(files: &[File]) -> Vec<Problem> {
     out
 }
 
+/// Names that come from outside: keys on a keyboard, fonts, film files, JavaScript, Blender and Windows.
+const FROM_OUTSIDE: [&str; 8] = [
+    "crates/app_commands/src/keys.rs",
+    "crates/app_expr/src/host.rs",
+    "crates/app_media/src/color_profile.rs",
+    "crates/app_project/src/content/font.rs",
+    "crates/app_scenes/src/program.rs",
+    "crates/app_scenes/src/read.rs",
+    "crates/app_text/src/face.rs",
+    "crates/app_text/src/fonts.rs",
+];
+
+/// Below the panels a text such as "Solid 1" is a display name that is made, compared or saved.
+pub fn the_rest_has_no_words(files: &[File]) -> Vec<Problem> {
+    let mut out = Vec::new();
+    let engine = |f: &&File| {
+        f.krate().is_some_and(|k| k != "app_labels") && !in_ui(f) && !FROM_OUTSIDE.contains(&f.path.as_str())
+    };
+    for file in files.iter().filter(engine) {
+        for (i, line) in file.app_lines().filter(|(_, l)| !l.contains("log::")) {
+            for text in line.split('"').skip(1).step_by(2).filter(|t| looks_shown(t)) {
+                let fix = "keep, compare and send the code name; the words are in crates/app_labels/src/labels.txt. A \
+                           name another program gives: add the file to FROM_OUTSIDE in xtask/src/rules/ui.rs";
+                out.push(Problem::new(&file.path, i, format!("a display word: \"{text}\""), fix));
+            }
+        }
+    }
+    out
+}
+
+/// "Solid 1", "Gaussian Blur", "Comp {n}": begins with a capital and goes on in small letters, words only.
+fn looks_shown(text: &str) -> bool {
+    let mut first = text.chars();
+    let begins = first.next().is_some_and(|c| c.is_ascii_uppercase()) && first.next().is_some_and(|c| c.is_lowercase());
+    begins && text.chars().all(|c| c.is_alphanumeric() || " {}/&-,.!?".contains(c))
+}
+
 /// Code names, and text without letters such as "{} x {}" for numbers.
 fn is_code(text: &str) -> bool {
     let mut depth = 0;
@@ -175,6 +212,15 @@ mod tests {
         assert!(only_tokens(&[File::new("crates/app_ui_kit/src/tokens.rs", "Color32::from_rgb(1, 2, 3)")]).is_empty());
         assert_eq!(only_our_own_controls(&panel("ui.add(egui::Slider::new(&mut x, 0.0..=1.0));")).len(), 1);
         assert!(only_our_own_controls(&[File::new("crates/app_ui_kit/src/a.rs", "ui.button(x)")]).is_empty());
+    }
+
+    #[test]
+    fn a_display_name_below_the_panels_is_stopped() {
+        let below = |line: &str| the_rest_has_no_words(&[File::new("crates/app_commands/src/x.rs", line)]).len();
+        assert_eq!(below("if layer.name == \"Solid 1\" {"), 1);
+        assert_eq!(below("format!(\"Comp {n}\")"), 1);
+        assert_eq!(below("#[serde(skip_serializing_if = \"Option::is_none\")]"), 0);
+        assert_eq!(below("EditError::Missing(\"the layer\")"), 0);
     }
 
     #[test]
