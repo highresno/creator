@@ -80,6 +80,11 @@ impl Shell {
         self.docking.shown().to_vec()
     }
 
+    /// The short messages that are on screen.
+    pub fn messages(&self) -> Vec<String> {
+        self.notices.texts()
+    }
+
     /// What commands ask of the window.
     fn requests(&mut self, ui: &Ui, desk: &mut Desk) {
         for request in std::mem::take(&mut desk.app.requests) {

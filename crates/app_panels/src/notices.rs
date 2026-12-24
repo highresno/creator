@@ -14,6 +14,11 @@ pub struct Notices {
 }
 
 impl Notices {
+    /// What he can read now.
+    pub fn texts(&self) -> Vec<String> {
+        self.shown.iter().map(|(notice, _)| notice.text()).collect()
+    }
+
     pub fn show(&mut self, ui: &Ui, desk: &mut Desk) {
         let (ctx, now) = (ui.ctx(), ui.input(|i| i.time));
         for notice in std::mem::take(&mut desk.app.notices) {
