@@ -2,6 +2,7 @@
 //! with the fault in it. A rule in a document that a machine could check belongs here instead.
 
 mod copies;
+mod lists;
 mod structure;
 mod ui;
 
@@ -39,6 +40,11 @@ const RULES: &[Rule] = &[
     ui::words_come_from_the_table,
     ui::english_only,
     copies::no_copied_code,
+    copies::no_function_twice,
+    lists::approved_keys_are_his,
+    lists::labels_are_there,
+    lists::components_are_there,
+    lists::libraries_have_a_licence,
     ledger::is_in_order,
 ];
 

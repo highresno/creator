@@ -149,7 +149,7 @@ pub fn old_files_are_unchanged(files: &[File]) -> Vec<Problem> {
 }
 
 /// FNV-1a: the same on every machine and in every version of Rust.
-fn fingerprint(text: &str) -> u64 {
+pub fn fingerprint(text: &str) -> u64 {
     let bytes = text.bytes().filter(|b| *b != b'\r');
     bytes.fold(0xcbf2_9ce4_8422_2325, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
 }

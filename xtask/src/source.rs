@@ -23,6 +23,10 @@ impl File {
         self.path.ends_with(".rs")
     }
 
+    pub fn is_code(&self) -> bool {
+        self.is_rust() || self.path.ends_with(".wgsl")
+    }
+
     /// Code that is in the app: not a test file, not the test module, not comments.
     pub fn app_lines(&self) -> impl Iterator<Item = (usize, &str)> {
         let code = self.is_rust() && self.path.contains("/src/");
@@ -62,7 +66,7 @@ fn read(root: &Path, at: &Path, files: &mut Vec<File>) -> io::Result<()> {
         }
         return Ok(());
     }
-    let known = ["rs", "toml", "md", "txt", "tsv", "create"];
+    let known = ["rs", "toml", "md", "txt", "tsv", "create", "wgsl"];
     if at.extension().and_then(|e| e.to_str()).is_some_and(|e| known.contains(&e)) {
         let path = at.strip_prefix(root).unwrap_or(at).to_string_lossy().replace('\\', "/");
         files.push(File { path, text: fs::read_to_string(at)? });

@@ -38,6 +38,42 @@ pub fn no_copied_code(files: &[File]) -> Vec<Problem> {
     out
 }
 
+/// From here a function says enough that writing it again is no accident of being short.
+const ENOUGH: usize = 60;
+
+/// Finds small helpers that were written again word for word, which `no_copied_code` is too coarse for.
+pub fn no_function_twice(files: &[File]) -> Vec<Problem> {
+    let mut seen: HashMap<String, (&str, usize)> = HashMap::new();
+    let mut out = Vec::new();
+    for file in files.iter().filter(|f| f.is_rust()) {
+        let lines: Vec<(usize, &str)> = file.app_lines().collect();
+        for (n, (at, line)) in lines.iter().enumerate() {
+            let words = line.trim_start();
+            let indent = &line[..line.len() - words.len()];
+            let is_function = words.split("fn ").next().is_some_and(|b| b.is_empty() || b.starts_with("pub"));
+            // What owns a thread always lets go of it in the same few words.
+            if !is_function || !words.contains("fn ") || !words.ends_with('{') || words.contains("fn drop(") {
+                continue;
+            }
+            let end = format!("{indent}}}");
+            let inside = lines[n + 1..].iter().map(|(_, l)| *l).take_while(|l| *l != end).map(str::trim);
+            let inside: Vec<&str> = inside.filter(|l| !l.is_empty()).collect();
+            let body = inside.join("\n");
+            if inside.len() < 2 || body.len() < ENOUGH {
+                continue;
+            }
+            match seen.get(&body) {
+                Some((other, there)) => {
+                    let fix = "keep one of them, where both can reach it, and add it to COMPONENTS.md";
+                    out.push(Problem::new(&file.path, *at, format!("the same function as {other}:{there}"), fix));
+                }
+                None => _ = seen.insert(body, (&file.path, *at)),
+            }
+        }
+    }
+    out
+}
+
 /// The line without what a copy usually changes: own names, numbers and texts. Calls and keywords stay.
 fn shape(line: &str) -> String {
     let mut out = String::new();
@@ -85,6 +121,17 @@ mod tests {
     ui.link(row, address);
     ui.finish(row, name);
 }";
+
+    #[test]
+    fn a_small_helper_written_again_is_found() {
+        let rate = "fn rate(fps: Fps) -> String {
+    let text = format!(\"{:.3}\", fps.per_second());
+    text.trim_end_matches('0').to_owned()
+}";
+        let again = rate.replace("fn rate", "    pub(crate) fn name_of_rate").replace("\n}", "\n    }");
+        let files = [File::new("crates/a/src/one.rs", rate), File::new("crates/b/src/two.rs", &again)];
+        assert_eq!(no_function_twice(&files).len(), 1);
+    }
 
     #[test]
     fn a_copy_with_other_names_is_found() {

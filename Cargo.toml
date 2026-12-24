@@ -66,6 +66,7 @@ dbg_macro = "deny"
 wildcard_imports = "deny"
 too_many_arguments = "deny"
 cognitive_complexity = "deny"
+too_many_lines = "deny"
 
 # Our own code builds fast, everything we depend on runs fast.
 [profile.dev]
