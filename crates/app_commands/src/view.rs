@@ -94,6 +94,8 @@ pub struct ViewSettings {
     /// `None` = the light line everything over the picture has.
     pub guide_color: Option<[f64; 4]>,
     pub ruler_guides: bool,
+    /// The drawings before and after the one on the picked paint layer are seen faintly.
+    pub onion: bool,
     pub ruler_guides_locked: bool,
     /// The ruler guide that is picked. May be gone; ask `App::picked_guide`.
     #[serde(skip)]
@@ -111,6 +113,7 @@ impl Default for ViewSettings {
             guide_opacity: 1.0,
             guide_color: None,
             ruler_guides: true,
+            onion: false,
             ruler_guides_locked: false,
             picked_guide: None,
         }

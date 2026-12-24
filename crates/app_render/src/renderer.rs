@@ -25,6 +25,8 @@ pub struct Shot {
     pub solo: Option<BTreeSet<LayerId>>,
     /// The layer he types or paints in: its text stands still, and all of its strokes are seen.
     pub at_work: Option<LayerId>,
+    /// The paint layer whose drawings before and after are seen faintly over the comp.
+    pub onion: Option<LayerId>,
     /// How he looks at the nodes of a graph.
     pub look: Look,
     /// Only what stands in space, seen from somewhere else than the camera.
@@ -43,7 +45,17 @@ pub struct FreeLook {
 
 impl Shot {
     pub fn new(comp: CompId, frame: f64) -> Self {
-        Self { comp, frame, divide: 1, solo: None, at_work: None, look: Look::default(), free: None, output: None }
+        Self {
+            comp,
+            frame,
+            divide: 1,
+            solo: None,
+            at_work: None,
+            onion: None,
+            look: Look::default(),
+            free: None,
+            output: None,
+        }
     }
 }
 

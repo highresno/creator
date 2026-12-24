@@ -1,5 +1,5 @@
+use app_geom::Mat3;
 use app_project::content::BrushStroke;
-use kurbo::{Affine, Point};
 
 /// Steadies the hand: the brush follows the pointer at a distance and catches up.
 #[derive(Debug, Clone, Copy)]
@@ -38,11 +38,14 @@ impl Smoother {
 
 /// The same stroke in the pixels of something else, for paint that gets its layer when the pointer lets go.
 #[must_use]
-pub fn on_layer(stroke: &BrushStroke, to_layer: &Affine) -> BrushStroke {
+pub fn on_layer(stroke: &BrushStroke, to_layer: &Mat3) -> BrushStroke {
     let points = stroke.points.iter().map(|[x, y, pressure]| {
-        let at = *to_layer * Point::new(*x, *y);
-        [at.x, at.y, *pressure]
+        let [x, y] = to_layer.point([*x, *y]);
+        [x, y, *pressure]
     });
-    let scale = to_layer.determinant().abs().sqrt();
+    // Its size is that where it begins: in space a layer is not the same size everywhere.
+    let first = stroke.points.first().map_or([0.0; 2], |[x, y, _]| [*x, *y]);
+    let [[ax, ay], [bx, by]] = [[1.0, 0.0], [0.0, 1.0]].map(|way| to_layer.moves(first, way));
+    let scale = (ax * by - ay * bx).abs().sqrt();
     BrushStroke { points: points.collect(), size: stroke.size * scale, ..stroke.clone() }
 }

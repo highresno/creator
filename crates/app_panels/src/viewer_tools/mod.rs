@@ -1,17 +1,20 @@
 //! Drawing in the viewer. What the tools do is in `app_commands` (`tool_press` and what it gives); here the pointer and
 //! the keys are read and everything is shown.
 
+mod brush;
 mod overlay;
 
 use crate::viewer::stage::Stage;
 use app_commands::{App, DragView, Pointer, Pressed, ToolDrag, Under, ViewTool};
 use app_project::{EditError, LayerId};
 use app_ui_kit::{Desk, Id, Pos2, Response, Ui, keys, menu, pointer, tokens};
+use brush::BrushTool;
 use overlay::Overlay;
 
 #[derive(Default)]
 pub struct Tools {
     drag: Option<Box<ToolDrag>>,
+    brush: BrushTool,
 }
 
 impl Tools {
@@ -22,7 +25,7 @@ impl Tools {
 
     /// Something goes on until the button is let go; nothing else may use the pointer.
     pub fn is_busy(&self) -> bool {
-        self.drag.is_some()
+        self.drag.is_some() || self.brush.is_busy()
     }
 
     /// `under` = the layer there. `true` = this used the pointer now.
@@ -34,11 +37,18 @@ impl Tools {
         response: &Response,
         under: Option<LayerId>,
     ) -> bool {
+        if self.drag.is_none() && self.brush.use_pointer(ui, desk, stage, response) {
+            return true;
+        }
         let mut taken = self.drag.is_some();
         if let (None, Some(at)) = (&self.drag, pointer::pressed(response)) {
             match desk.app.tool_press(on_comp(ui, stage, at), under) {
                 Ok(Pressed::Drag(drag)) => (self.drag, taken) = (Some(drag), true),
                 Ok(Pressed::Done) => taken = true,
+                Ok(Pressed::Refused(why)) => {
+                    desk.refuse(&why);
+                    taken = true;
+                }
                 Ok(Pressed::Nothing) => {}
                 Err(why) => desk.check(Err(why)),
             }
@@ -61,9 +71,13 @@ impl Tools {
             drag.cancel(app);
             return Ok(());
         }
-        if let Some(at) = ui.ctx().pointer_latest_pos() {
-            drag.moved(app, on_comp(ui, stage, at))?;
+        let mut trail: Vec<_> = pointer::trail(ui);
+        if trail.is_empty() {
+            trail.extend(ui.ctx().pointer_latest_pos().map(|at| (at, pointer::pressure(ui))));
         }
+        let trail: Vec<_> =
+            trail.into_iter().map(|(at, pressure)| Pointer { pressure, ..on_comp(ui, stage, at) }).collect();
+        drag.moved_along(app, &trail)?;
         if ui.input(|i| i.pointer.primary_down()) {
             self.drag = Some(drag);
             return Ok(());
@@ -73,6 +87,9 @@ impl Tools {
 
     /// Enter and Esc end the line of the pen; Esc on its own goes back to Selection.
     fn keys(&mut self, ui: &Ui, desk: &mut Desk, response: &Response) {
+        if menu::any_open(ui.ctx()) {
+            return;
+        }
         let app = &mut desk.app;
         if app.session.view_tool != ViewTool::Pen && app.session.growing.is_some() {
             end_pen(desk);
@@ -99,12 +116,13 @@ impl Tools {
     }
 
     /// Everything of the tools that lies over the picture.
-    pub fn draw(&self, ui: &Ui, desk: &mut Desk, stage: &Stage, response: &Response) {
+    pub fn draw(&mut self, ui: &Ui, desk: &mut Desk, stage: &Stage, response: &Response) {
         let overlay = Overlay { painter: &ui.painter().with_clip_rect(stage.open), stage: *stage };
         overlay.shapes(&desk.app);
         if let Some(at) = response.hover_pos().filter(|_| self.drag.is_none()) {
             overlay.next_side(&desk.app, &on_comp(ui, stage, at));
         }
+        self.brush.draw(ui, desk, stage, response);
         overlay.drag(&self.drag.as_ref().map_or_else(DragView::default, |d| d.view()));
         menu::show(ui.ctx(), shape_menu(), |menu| {
             let on_point = !desk.app.session.points.is_empty();

@@ -1,12 +1,13 @@
 //! From what the hand did to what is seen.
 
 use crate::stroke;
+use app_geom::Mat3;
 use app_geom::draw::Mark as OutlineMark;
 use app_paint::{
     Mark, PaintedStroke, Smoother, StrokeShape, StrokeShapes, bounds, dab_opacity, is_painted, on_layer, painted,
 };
 use app_project::content::{BrushStroke, Drawing};
-use kurbo::{Affine, Shape};
+use kurbo::Shape;
 use std::sync::Arc;
 
 fn drawing(strokes: Vec<BrushStroke>) -> Drawing {
@@ -118,6 +119,6 @@ fn a_smoothed_hand_lags_but_ends_where_it_let_go() {
 
 #[test]
 fn a_stroke_looks_the_same_on_a_scaled_layer() {
-    let moved = on_layer(&line(10.0), &Affine::scale(0.5));
+    let moved = on_layer(&line(10.0), &Mat3::scaled([0.5, 0.5]));
     assert_eq!((moved.size, moved.points[2]), (5.0, [50.0, 5.0, 1.0]));
 }

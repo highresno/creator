@@ -1,5 +1,6 @@
 //! The colours he keeps, in folders, how he likes the colour picker, and the fonts he has opened. His own, not a part of any project.
 
+use crate::Brushes;
 use app_color::{Model, Picked, Written, hex};
 use app_project::content::Font;
 use app_project::{Name, Value};
@@ -25,6 +26,7 @@ pub struct Shelf {
     pub text_color: Option<Color>,
     /// The same for a new solid and a new shape: each value by its name.
     pub last: BTreeMap<String, Value>,
+    pub brushes: Brushes,
     /// What he picked last, newest first.
     pub recent: Vec<Color>,
     folders: Vec<Folder>,
@@ -79,6 +81,7 @@ impl Default for Shelf {
             text_font: None,
             text_color: None,
             last: BTreeMap::new(),
+            brushes: Brushes::default(),
             recent: Vec::new(),
             folders,
             open: 0,
@@ -95,6 +98,7 @@ impl Shelf {
         self.text_color = self.text_color.filter(fine);
         self.text_font = self.text_font.filter(Font::is_finite);
         self.last.retain(|_, value| value.is_finite());
+        self.brushes = self.brushes.sound();
         self.recent.truncate(RECENT);
         self.folders.iter_mut().for_each(|f| f.swatches.retain(|s| fine(&s.color)));
         if self.folders.is_empty() {
@@ -135,6 +139,7 @@ impl Shelf {
     pub fn used(&mut self, color: Color) {
         self.recent.retain(|c| !same(c, &color));
         self.recent.insert(0, color);
+        self.brushes = self.brushes.sound();
         self.recent.truncate(RECENT);
     }
 

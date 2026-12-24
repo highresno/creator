@@ -1,6 +1,7 @@
 //! What the drawing tools of the viewer do to the project, without a window: the panel tells where the pointer is, and
 //! draws what is here. Shapes and masks go through the same functions.
 
+mod brush;
 mod direct;
 mod feather;
 mod forms;
@@ -15,9 +16,10 @@ pub use make::{Landed, Target};
 pub(crate) use make::{add_mask_on, can_be_masked, is_outline, use_mask};
 pub use snap::GuideLine;
 
-use crate::{App, Session, ViewTool};
+use crate::{App, Reason, Session, ViewTool};
 use app_geom::Point;
 use app_project::{EditError, LayerId};
+use brush::BrushDrag;
 use direct::DirectDrag;
 use forms::FormDrag;
 use kurbo::BezPath;
@@ -90,6 +92,7 @@ enum Kind {
     Direct(DirectDrag),
     Pen(PenDrag),
     Form(FormDrag),
+    Brush(BrushDrag),
 }
 
 /// What a drag shows that is not in the project.
@@ -107,6 +110,8 @@ pub enum Pressed {
     Drag(Box<ToolDrag>),
     /// It is done; nothing follows the pointer.
     Done,
+    /// It can not be done here, and why.
+    Refused(Reason),
     /// Not on anything the tool works with.
     Nothing,
 }
@@ -115,6 +120,15 @@ impl App {
     /// The button goes down with a drawing tool. `under` = the layer there.
     pub fn tool_press(&mut self, pointer: Pointer, under: Option<LayerId>) -> Result<Pressed, EditError> {
         let before = self.session.clone();
+        if self.session.view_tool.paints() {
+            return Ok(match self.begin_stroke(&pointer)? {
+                Ok(stroke) => {
+                    self.session.at_work = stroke.layer();
+                    Pressed::Drag(Box::new(ToolDrag::new(Kind::Brush(stroke), pointer, before)))
+                }
+                Err(why) => Pressed::Refused(why),
+            });
+        }
         let kind = match self.session.view_tool {
             ViewTool::Select => self.press_on_shape(&pointer).map(Kind::Direct),
             ViewTool::Direct => self.direct_press(&pointer, under)?.map(Kind::Direct),
@@ -122,10 +136,8 @@ impl App {
             tool if tool.is_form() => Some(Kind::Form(self.form_press(&pointer))),
             _ => None,
         };
-        let drag =
-            |kind| Box::new(ToolDrag { kind, from: pointer, moved: false, guides: Vec::new(), before: before.clone() });
         Ok(match kind {
-            Some(kind) => Pressed::Drag(drag(kind)),
+            Some(kind) => Pressed::Drag(Box::new(ToolDrag::new(kind, pointer, before))),
             None if self.session != before || self.session.view_tool == ViewTool::Pen => Pressed::Done,
             None => Pressed::Nothing,
         })
@@ -133,6 +145,23 @@ impl App {
 }
 
 impl ToolDrag {
+    fn new(kind: Kind, from: Pointer, before: Session) -> Self {
+        Self { kind, from, moved: false, guides: Vec::new(), before }
+    }
+
+    /// `trail` = where the pointer has been since last time, the last one is where it is now. Only the brush needs all.
+    pub fn moved_along(&mut self, app: &mut App, trail: &[Pointer]) -> Result<(), EditError> {
+        match (&mut self.kind, trail.last()) {
+            (Kind::Brush(drag), Some(_)) => {
+                drag.moved(app, &self.from, trail)?;
+                app.session.at_work = drag.layer();
+                Ok(())
+            }
+            (_, Some(last)) => self.moved(app, *last),
+            (_, None) => Ok(()),
+        }
+    }
+
     pub fn moved(&mut self, app: &mut App, to: Pointer) -> Result<(), EditError> {
         if !self.moved && to.distance(self.from.at) < DRAG_FROM {
             return Ok(());
@@ -146,6 +175,7 @@ impl ToolDrag {
                 drag.moved(app, &to, &mut self.guides);
                 Ok(())
             }
+            Kind::Brush(drag) => drag.moved(app, &self.from, &[to]),
         }
     }
 
@@ -154,6 +184,10 @@ impl ToolDrag {
             Kind::Direct(drag) => drag.end(app, self.moved),
             Kind::Pen(_) => app.store.end_drag(),
             Kind::Form(drag) => drag.end(app),
+            Kind::Brush(drag) => {
+                app.session.at_work = None;
+                drag.end(app)
+            }
         }
     }
 
@@ -168,7 +202,7 @@ impl ToolDrag {
     pub fn view(&self) -> DragView {
         let mut view = match &self.kind {
             Kind::Direct(drag) => drag.view(),
-            Kind::Pen(_) => DragView::default(),
+            Kind::Pen(_) | Kind::Brush(_) => DragView::default(),
             Kind::Form(drag) => drag.view(),
         };
         view.guides.clone_from(&self.guides);

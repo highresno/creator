@@ -61,6 +61,10 @@ pub struct Session {
     /// A new shape looks like this one.
     pub last_shape: Option<ItemId>,
     pub timeline: Timeline,
+    /// Where the last brush stroke ended, for a straight line that goes on from there.
+    pub last_stroke: Option<(CompId, app_geom::Point)>,
+    /// The layer he types or paints in now.
+    pub at_work: Option<LayerId>,
     pub media: MediaSession,
     /// What the panels with nodes show.
     pub nodes: NodeViews,

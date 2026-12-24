@@ -556,6 +556,14 @@ effect.transform = Transform | move, position, scale, rotate, rotation, anchor, 
 effect.voronoi = Voronoi | cells, worley, cellular, cracks, texture, mosaic
 effect.white_balance = White Balance | temperature, tint, warm, cold, kelvin, warmer, cooler
 
+# ---------- the brush ----------
+brush.color = Colour
+brush.size = Size
+brush.hardness = Hardness
+brush.opacity = Opacity
+brush.flow = Flow
+brush.smoothing = Smoothing
+
 # ---------- parts of vector layers, masks and text ----------
 shape.outline = Shape
 shape.gradient = Gradient
@@ -1219,6 +1227,7 @@ reason.only_panel = No other panels
 reason.only_layout = No other layouts
 reason.not_changed = Not changed
 reason.no_such_tab = No such tab
+reason.layer_hidden = Layer is hidden
 reason.locked = Track is locked
 reason.nothing_to_undo = Nothing to undo
 reason.nothing_to_redo = Nothing to redo
@@ -1244,6 +1253,7 @@ reason.not_a_drawn_shape = Not a drawn shape
 reason.already_a_path = Already a path
 reason.not_a_path = Not a path
 reason.no_paint_layer = No paint layer selected
+reason.nothing_to_erase = Nothing to erase in this mask
 reason.playhead_outside = Playhead is outside
 reason.already_a_drawing = Already a drawing here
 reason.no_clip_there = No clip selected or under the pointer
@@ -1342,6 +1352,8 @@ step.rename = Rename
 step.mask_own = Copy mask
 step.mask_parent = Mask parent
 step.point_feather = Point feather
+step.paint = Brush stroke
+step.erase = Erase
 step.parent = Set parent
 step.label = Label colour
 step.switch_part = Turn on or off

@@ -17,6 +17,10 @@ pub fn commands() -> Vec<Command> {
         Command::new("paint.duplicate_drawing", Need::Check(has_drawing), ActsOn::AllSelected, |app| {
             add(app, "paint.duplicate_drawing", to_copy)
         }),
+        Command::new("paint.onion", Need::Comp, ActsOn::NotLayers, |app| {
+            app.session.view.onion = !app.session.view.onion;
+            Ok(())
+        }),
     ]
 }
 

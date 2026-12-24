@@ -2,7 +2,7 @@
 
 mod gizmo;
 mod guides;
-mod lines;
+pub(crate) mod lines;
 mod menus;
 mod path;
 mod rulers;

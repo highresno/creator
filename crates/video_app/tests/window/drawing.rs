@@ -3,7 +3,7 @@
 use crate::bench::Bench;
 use app_commands::{App, ViewTool};
 use app_project::{Family, LayerKind};
-use egui::{Key, Modifiers};
+use egui::{Key, Modifiers, PointerButton, pos2};
 
 const POINT_AT: [f32; 2] = [620.0, 330.0];
 
@@ -68,4 +68,74 @@ fn x_over_the_viewer_takes_the_picked_point_then_the_shape_then_the_layer() {
     assert_eq!(app(&mut bench).selected().len(), 1);
     bench.key(Modifiers::NONE, Key::X);
     assert!(app(&mut bench).selected().is_empty());
+}
+
+#[test]
+fn he_paints_erases_and_sets_the_brush_with_the_pointer() {
+    let mut bench = Bench::with(&["comp.new"]);
+    bench.point(POINT_AT[0], POINT_AT[1]);
+    bench.key(Modifiers::NONE, Key::B);
+    app(&mut bench).shelf.brushes.color = [1.0, 0.5, 0.0, 1.0];
+    // Alt and the right button: larger to the right. No menu comes of it.
+    bench.held(Modifiers::ALT);
+    let before = app(&mut bench).brush().size;
+    let (from, to) = (pos2(600.0, 300.0), pos2(640.0, 300.0));
+    bench.button(PointerButton::Secondary, from, true);
+    bench.point(to.x, to.y);
+    let seen = bench.picture("brush_size");
+    // 380 pixels across at the size the comp has here: the line is this far left of where the drag began.
+    assert!((552..562).any(|x| seen.at(x, 300)[0] > 150), "no ring");
+    bench.button(PointerButton::Secondary, to, false);
+    let size = app(&mut bench).brush().size;
+    assert!(size > before + 60.0, "{size}");
+    bench.held(Modifiers::CTRL);
+    bench.button(PointerButton::Secondary, to, true);
+    bench.point(from.x, from.y);
+    bench.button(PointerButton::Secondary, from, false);
+    bench.held(Modifiers::NONE);
+    let hardness = app(&mut bench).brush().hardness;
+    assert!((80.0..95.0).contains(&hardness), "{hardness}");
+    bench.drag([500.0, 250.0], [700.0, 350.0]);
+    assert_eq!(app(&mut bench).selected()[0].kind, LayerKind::Paint);
+    assert!(app(&mut bench).session.at_work.is_none());
+    // The menu with how it is set.
+    bench.press_right(560.0, 280.0);
+    bench.picture("brush");
+    bench.key(Modifiers::NONE, Key::Escape);
+    assert_eq!(app(&mut bench).session.view_tool, ViewTool::Brush, "Esc closed the menu and no more");
+    // Alt and a press takes the colour that is there.
+    app(&mut bench).shelf.brushes.color = [1.0; 4];
+    bench.held(Modifiers::ALT);
+    bench.press(600.0, 300.0);
+    bench.settle();
+    bench.held(Modifiers::NONE);
+    let [r, g, b, _] = app(&mut bench).shelf.brushes.color;
+    assert!(r > 0.9 && (g - 0.5).abs() < 0.1 && b < 0.1, "{r} {g} {b}");
+    bench.key(Modifiers::NONE, Key::E);
+    let step = app(&mut bench).store.revision();
+    bench.drag([600.0, 200.0], [600.0, 400.0]);
+    assert!(app(&mut bench).store.revision() > step);
+    bench.point(720.0, 250.0);
+    bench.picture("eraser");
+}
+
+#[test]
+fn the_drawings_before_and_after_are_seen_faintly() {
+    let mut bench = Bench::with(&["comp.new"]);
+    bench.point(POINT_AT[0], POINT_AT[1]);
+    bench.key(Modifiers::NONE, Key::B);
+    app(&mut bench).session.auto_key = true;
+    for (frame, x) in [(0, 500.0), (10, 600.0), (20, 700.0)] {
+        app(&mut bench).go_to(app_time::Frame(frame));
+        bench.settle();
+        bench.drag([x, 250.0], [x, 350.0]);
+    }
+    app(&mut bench).go_to(app_time::Frame(10));
+    let without = bench.picture("onion_off");
+    bench.window().desk.run("paint.onion");
+    let with = bench.picture("onion");
+    assert_eq!(with.at(600, 300), without.at(600, 300));
+    for x in [500, 700] {
+        assert!(with.at(x, 300)[0] > without.at(x, 300)[0] + 30, "{x}");
+    }
 }

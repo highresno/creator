@@ -54,9 +54,12 @@ impl App {
         }
     }
 
-    /// Fill and stroke of the last shape he made or picked. Its form and place are its own.
+    /// Fill and stroke of the last shape he made or picked, else what he chose last time the app was open. Its form and place are its own.
     pub(crate) fn last_look(&self) -> Vec<(&'static str, Value)> {
-        let Some(last) = self.session.last_shape else { return Vec::new() };
+        let Some(last) = self.session.last_shape else {
+            let kept = |param: &'static str| Some((param, self.shelf.last.get(param)?.clone()));
+            return LOOK.into_iter().filter_map(kept).collect();
+        };
         let value = |param: &'static str| {
             let prop = self.store.project().prop(&Address::new(Thing::Item(last), param))?;
             Some((param, prop.keyed_value(self.session.frame.0 as f64)))
@@ -85,7 +88,9 @@ impl App {
             self.session.parts.insert(effect);
         }
         self.pick_shapes(landed.shape);
-        self.session.last_shape = landed.shape.or(self.session.last_shape);
+        if landed.shape.is_some_and(|s| self.store.project().item(s).is_some_and(is_outline)) {
+            self.session.last_shape = landed.shape;
+        }
     }
 
     pub(crate) fn new_layer_place(&self) -> NewLayer {

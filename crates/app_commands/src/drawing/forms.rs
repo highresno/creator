@@ -7,11 +7,13 @@ use app_geom::{Mat3, Point};
 use app_path::{Form, NewShape, ellipse, outline, polygon, rectangle, star};
 use app_project::EditError;
 use app_project::content::Path;
-use kurbo::{Affine, BezPath};
+use kurbo::{Affine, BezPath, PathEl};
 
 /// What a new polygon or star has, as in the schema: only for the line that shows while he drags.
 const CORNERS: usize = 5;
 const INNER: f64 = 0.5;
+/// How far the line may be from the curve, in pixels of the layer.
+const FLAT: f64 = 0.1;
 
 pub(super) struct FormDrag {
     form: Form,
@@ -76,6 +78,20 @@ impl FormDrag {
         Ok(())
     }
 
+    /// On a layer in space the sides are seen in perspective, so the line is made of short straight pieces.
+    fn as_seen(&self, line: &BezPath) -> BezPath {
+        let seen = |p: kurbo::Point| kurbo::Point::from(<(f64, f64)>::from(self.to_comp.point([p.x, p.y])));
+        let mut all = BezPath::new();
+        kurbo::flatten(line, FLAT, |piece| {
+            all.push(match piece {
+                PathEl::MoveTo(p) => PathEl::MoveTo(seen(p)),
+                PathEl::LineTo(p) => PathEl::LineTo(seen(p)),
+                other => other,
+            });
+        });
+        all
+    }
+
     pub fn view(&self) -> DragView {
         let line = |[[x, y], size]: [Point; 2]| {
             let made = match self.form {
@@ -85,7 +101,7 @@ impl FormDrag {
                 Form::Rectangle | Form::Path => rectangle(size),
             };
             let line: BezPath = outline(&Path { contours: vec![made] });
-            self.to_comp.flat() * Affine::translate((x, y)) * line
+            self.as_seen(&(Affine::translate((x, y)) * line))
         };
         DragView { outline: self.now.map(line), ..DragView::default() }
     }

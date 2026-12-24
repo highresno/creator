@@ -3,6 +3,7 @@
 
 mod add_cmds;
 mod app;
+mod brushes;
 mod clip_cmds;
 mod command;
 mod comp_cmds;
@@ -60,6 +61,7 @@ mod view_tools;
 
 pub use app::{App, Copied, Notice, Pointed, Session, ViewRequest, Zoom};
 pub use app_media::FilmKind;
+pub use brushes::{Brush, BrushPart, Brushes};
 pub use command::{ActsOn, Command, Refused};
 pub use comp_cmds::Tabs;
 pub use drawing::{

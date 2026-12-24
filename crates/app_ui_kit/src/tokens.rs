@@ -151,6 +151,8 @@ pub const GOING: f32 = 0.3;
 /// What opens under a small picture of a curve or a gradient.
 pub const UNFOLDED: f32 = 240.0;
 /// A field in a menu.
+/// How high a small plate with words is.
+pub const TAG: f32 = 20.0;
 pub const MENU_FIELD: f32 = 4.0 * CONTROL;
 pub const SWITCH: [f32; 2] = [32.0, 18.0];
 pub const SWITCH_KNOB: f32 = 12.0;

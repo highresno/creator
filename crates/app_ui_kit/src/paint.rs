@@ -112,6 +112,15 @@ pub fn width(painter: &Painter, words: &str, look: Type) -> f32 {
     line_of(painter, words, look, tokens::TEXT, None).size().x
 }
 
+/// Words on a small plate of their own, over anything.
+pub fn tag(painter: &Painter, center: Pos2, words: &str) {
+    let wide = width(painter, words, Type::NumberSmall) + 2.0 * tokens::SPACE_2;
+    let plate = Rect::from_center_size(center, egui::vec2(wide, tokens::TAG));
+    painter.rect_filled(plate, tokens::RADIUS_FLOATING, tokens::floating());
+    frame(painter, plate, tokens::RADIUS_FLOATING, tokens::border());
+    text(painter, center, Align2::CENTER_CENTER, words, Type::NumberSmall, tokens::TEXT);
+}
+
 pub fn hairline(color: Color32) -> Stroke {
     Stroke::new(tokens::HAIRLINE, color)
 }

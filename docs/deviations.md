@@ -132,3 +132,6 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | There is a Render panel: comps go in, films come out, with all picture nodes between. A film gets a new name (`_v002`) instead of writing over the one before | The prototype could not make films this way; reasons in `docs/decisions/0017-render.md` | yes |
 | 2026-12-24 | The keys of the Nodes panel also work in the Render panel | It is the same canvas with the same commands. No key was added | yes |
 | 2026-12-24 | "Arrange nodes" is grey when there are none | It would do nothing | yes |
+| 2026-12-24 | Alt + press with the brush shows the same round glass as the colour picker while he takes a colour | One way to take a colour from the picture | yes |
+| 2026-12-24 | A stroke is in the project while he paints it, also the first one on a new layer | The layer's effects and what lies over it are right from the first dab | no |
+| 2026-12-24 | The drawings before and after are drawn by the engine, the eraser counts in them too | One way to draw strokes | no |

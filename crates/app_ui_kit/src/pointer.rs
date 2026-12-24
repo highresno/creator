@@ -2,7 +2,7 @@
 //! sideways, the middle button takes hold of the view.
 
 use crate::board::on_screen;
-use crate::{icons, keys, paint, tokens};
+use crate::{icons, keys, menu, paint, tokens};
 use egui::{
     Area, Context, Event, Id, LayerId, MouseWheelUnit, Order, PointerButton, Pos2, Rect, Response, Sense, Ui, Vec2,
     vec2,
@@ -32,6 +32,22 @@ pub fn pressure(ui: &Ui) -> f64 {
     };
     let force = ui.input(|i| i.events.iter().rev().find_map(force));
     f64::from(force.unwrap_or(1.0).clamp(0.0, 1.0))
+}
+
+/// Every place the pointer has been since the last picture, with how hard he pressed there. A fast hand gives several.
+pub fn trail(ui: &Ui) -> Vec<(Pos2, f64)> {
+    let mut hard = 1.0;
+    let mut places = Vec::new();
+    ui.input(|i| {
+        for event in &i.events {
+            match event {
+                Event::Touch { force: Some(force), .. } => hard = f64::from(force.clamp(0.0, 1.0)),
+                Event::PointerMoved(at) => places.push((*at, hard)),
+                _ => {}
+            }
+        }
+    });
+    places
 }
 
 /// What the wheel and the middle button do to a view now, while the pointer is in it.
@@ -85,9 +101,13 @@ pub fn walked_by_hand(ui: &Ui, rect: Rect) -> Option<Vec2> {
     is_mine.then_some(by)
 }
 
-/// The chosen tool in a box beside the pointer. The pointer itself is always the same arrow. Gone while a button is down.
+/// The chosen tool in a box beside the pointer. The pointer itself is always the same arrow. Gone while a button is down or
+/// a menu is open.
 pub fn tool_box(ctx: &Context, icon: &str) {
-    let Some(at) = ctx.pointer_latest_pos().filter(|_| !ctx.input(|i| i.pointer.any_down())) else { return };
+    let Some(at) = ctx.pointer_latest_pos().filter(|_| !ctx.input(|i| i.pointer.any_down()) && !menu::any_open(ctx))
+    else {
+        return;
+    };
     let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("tool_box")));
     let size = Vec2::splat(tokens::TOOL_BOX_SIZE);
     let rect = Rect::from_min_size((at + Vec2::from(tokens::TOOL_BOX_AT)).round(), size);

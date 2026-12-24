@@ -116,6 +116,9 @@ Look here before you build. A new shared part gets a row in the same commit.
 | The tools of the viewer and the one in use | `ViewTool`, `Session::view_tool` | `crates/app_commands/src/view_tools.rs` |
 | What the viewer draws over the picture | `ViewSettings`, `Session::view` | `crates/app_commands/src/view.rs` |
 | Which panel the pointer is in, for a command | `App::panel` | `crates/app_commands/src/app.rs` |
+| Where the next brush stroke goes, or why it can not | `App::paint_target` | `crates/app_commands/src/drawing/brush.rs` |
+| How the brush and the eraser are set | `App::brush`, `App::set_brush`, `BrushPart` | `crates/app_commands/src/brushes.rs` |
+| Saying why something can not be done | `Desk::refuse` | `crates/app_ui_kit/src/desk.rs` |
 | Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |
 | What stays in a list he searches, the best first | `app_labels::find::fitting`, one name: `fits` | same |
 | Moving, copying and pasting clips where there is room | `App::move_clips`, `App::copy_clips`, `room::fits` | `crates/app_commands/src/room.rs` |
@@ -150,6 +153,10 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Picking a colour, anywhere; its answer comes back frame by frame | `picker::open`, `picker::answer` | `picker.rs` |
 | A colour to look at or choose | `swatch` | `swatch.rs` |
 | Taking a colour from a picture in a panel | `picker::sample` | `picker/loupe.rs` |
+| The round glass over a picture with the colour under it, for another tool | `picker::glass_over`, `picker::place_on` | `picker/loupe.rs` |
+| A number or a colour to set in a menu | `menu_rows::number`, `menu_rows::color`, `menu_rows::color_change` | `menu_rows.rs` |
+| Words on a small plate over a picture | `paint::tag` | `paint.rs` |
+| Every place the pointer was since the last picture, with the pressure | `pointer::trail` | `pointer.rs` |
 | The colour picker for a colour in the project, from any place; for the colour a layer is made of | `fields::pick`, `fields::pick_ink` with `App::inks` | `fields/color.rs` |
 | Curves and gradients, whole or as a small picture in a low row (`Field::small`) | come with `fields::control`; how high: `fields::tall` | `fields/curves.rs`, `fields/ramp.rs`, `fields/unfolded.rs` |
 | Taking hold of a point, a stop or a handle | `grip` | `grip.rs` |

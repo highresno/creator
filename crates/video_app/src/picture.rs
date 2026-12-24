@@ -122,6 +122,8 @@ impl EnginePicture {
                 free,
                 look,
                 solo: app.solo_in_viewer().cloned(),
+                at_work: app.session.at_work,
+                onion: app.onion_layer(),
                 ..Shot::new(comp, app.session.frame.0 as f64)
             };
             let (revision, round) = (app.store.revision(), app.media_round());

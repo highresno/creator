@@ -34,6 +34,11 @@ pub fn get(key: &str) -> Option<&'static Label> {
     table().get(key)
 }
 
+/// The whole name of one of a group, for what keeps it to show it later.
+pub fn key(group: &str, code: &str) -> Option<&'static str> {
+    table().get_key_value(format!("{group}.{code}").as_str()).map(|(k, _)| *k)
+}
+
 pub fn all() -> impl Iterator<Item = (&'static str, &'static Label)> {
     table().iter().map(|(k, l)| (*k, l))
 }

@@ -16,6 +16,7 @@ pub mod keys;
 pub mod landing;
 pub mod lines;
 pub mod menu;
+pub mod menu_rows;
 pub mod modal;
 pub mod number_box;
 pub mod numbers;

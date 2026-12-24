@@ -2,11 +2,11 @@
 //! the pixel in the middle. The window fetches the pixels ([`Probe`]).
 
 use super::slot;
-use crate::paint::{hairline, text};
-use crate::tokens::{self, Type};
+use crate::paint::{hairline, tag};
+use crate::tokens;
 use crate::{Desk, menu};
 use app_color::{Picked, hex};
-use egui::{Align2, Context, CursorIcon, Id, LayerId, Order, Rect, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
+use egui::{Context, CursorIcon, Id, LayerId, Order, Pos2, Rect, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 /// How many pixels are in the glass each way.
 pub const SEEN: u32 = 11;
@@ -52,8 +52,7 @@ pub fn sample(ui: &Ui, desk: &mut Desk, sheet: Rect) -> bool {
     if ctx.layer_id_at(pointer).is_some_and(|l| l != ui.layer_id()) {
         return false;
     }
-    let at = [(pointer.x - sheet.left()) / sheet.width(), (pointer.y - sheet.top()) / sheet.height()].map(f64::from);
-    ctx.set_cursor_icon(CursorIcon::None);
+    let at = place_on(sheet, pointer);
     let down = ctx.input(|i| i.pointer.primary_down());
     let pressed_slot = slot().with("pressed");
     let mut pressed = ctx.data(|d| d.get_temp::<Pressed>(pressed_slot)).unwrap_or_default();
@@ -61,10 +60,8 @@ pub fn sample(ui: &Ui, desk: &mut Desk, sheet: Rect) -> bool {
         pressed = Pressed(Some(at));
     }
     let mut taken = Taken { over: true, color: None };
-    if let Some((place, pixels)) = &desk.probe.seen {
-        let middle = pixels.get(pixels.len() / 2).and_then(solid);
-        glass(ui, pointer.to_vec2(), pixels, middle);
-        let is_there = pressed.0 == Some(*place);
+    if let Some((place, middle)) = glass_over(ui, desk, sheet, pointer) {
+        let is_there = pressed.0 == Some(place);
         if pressed.0.is_some() && (down || is_there) {
             taken.color = middle;
         }
@@ -72,15 +69,33 @@ pub fn sample(ui: &Ui, desk: &mut Desk, sheet: Rect) -> bool {
             pressed = Pressed(None);
         }
     }
-    if desk.probe.seen.as_ref().is_none_or(|(place, _)| *place != at) {
-        desk.probe.wanted = Some(at);
-        ctx.request_repaint();
-    }
     ctx.data_mut(|d| {
         d.insert_temp(pressed_slot, pressed);
         d.insert_temp(taken_slot(), taken);
     });
     true
+}
+
+/// Where on the picture this is, 0 to 1 both ways.
+pub fn place_on(sheet: Rect, at: Pos2) -> [f64; 2] {
+    [(at.x - sheet.left()) / sheet.width(), (at.y - sheet.top()) / sheet.height()].map(f64::from)
+}
+
+/// Shows the glass at the pointer and asks for the pixels there. Gives the newest that came: the place, and the colour
+/// in the middle if there is any.
+pub fn glass_over(ui: &Ui, desk: &mut Desk, sheet: Rect, pointer: Pos2) -> Option<([f64; 2], Option<[f64; 4]>)> {
+    let (ctx, at) = (ui.ctx(), place_on(sheet, pointer));
+    ctx.set_cursor_icon(CursorIcon::None);
+    let seen = desk.probe.seen.as_ref().map(|(place, pixels)| {
+        let middle = pixels.get(pixels.len() / 2).and_then(solid);
+        glass(ui, pointer.to_vec2(), pixels, middle);
+        (*place, middle)
+    });
+    if seen.is_none_or(|(place, _)| place != at) {
+        desk.probe.wanted = Some(at);
+        ctx.request_repaint();
+    }
+    seen
 }
 
 /// The colour itself, without what shows through it. `None` = there is nothing there.
@@ -116,10 +131,5 @@ fn glass(ui: &Ui, center: Vec2, pixels: &[[f32; 4]], middle: Option<[f64; 4]>) {
     painter.circle_stroke(center, radius, hairline(tokens::SWATCH_EDGE));
     let Some(middle) = middle else { return };
     let words = hex(Picked::of(middle, None));
-    let place = pos2(center.x, center.y + radius + tokens::SPACE_1 + 10.0);
-    let wide = crate::paint::width(&painter, &words, Type::NumberSmall) + 2.0 * tokens::SPACE_2;
-    let tag = Rect::from_center_size(place, vec2(wide, 20.0));
-    painter.rect_filled(tag, tokens::RADIUS_FLOATING, tokens::floating());
-    painter.rect_stroke(tag, tokens::RADIUS_FLOATING, hairline(tokens::border()), StrokeKind::Inside);
-    text(&painter, place, Align2::CENTER_CENTER, words, Type::NumberSmall, tokens::TEXT);
+    tag(&painter, pos2(center.x, center.y + radius + tokens::SPACE_1 + tokens::TAG / 2.0), &words);
 }

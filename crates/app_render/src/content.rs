@@ -1,12 +1,13 @@
 //! What a layer has to show by itself, before its effects.
 
-use crate::compose::Stage;
+use crate::blend;
+use crate::compose::{Board, Laying, Stage};
 use crate::marks::Marks;
 use crate::passes::to_light;
 use crate::picture::Picture;
 use app_geom::Mat3;
 use app_geom::draw::Drawn;
-use app_paint::{PaintedStroke, drawing_at, painted};
+use app_paint::{PaintedStroke, around, drawing_at, painted};
 use app_path::vector_picture;
 use app_project::content::Drawing;
 use app_project::{Address, Comp, Layer, LayerKind, Moment, Thing, Value};
@@ -20,6 +21,8 @@ use std::sync::Arc;
 const DEEPEST: usize = 32;
 /// How exact outlines are worked out, in texels.
 const TOLERANCE: f64 = 0.1;
+/// How much is seen of the drawings before and after.
+const FAINT: f64 = 0.25;
 
 pub(crate) enum Content {
     /// One colour all over the layer. In light, premultiplied.
@@ -120,6 +123,26 @@ impl Stage<'_> {
         let frame = self.eval.own_frame(owner, moment)?;
         let drawing = drawing_at(self.eval.project().prop(&at)?, Frame((frame + 1e-6).floor() as i64))?;
         (!drawing.strokes.is_empty()).then_some(drawing)
+    }
+
+    /// The drawings before and after the one of this paint layer that shows, faintly over everything.
+    pub(crate) fn drawings_around(&mut self, layer: &Layer, moment: Moment, board: &Board<'_>) {
+        let owner = Thing::Layer(layer.id);
+        let to_texels = board.from_comp.after(&self.eval.layer_matrix(layer.id, moment));
+        let (Some(prop), Some(frame)) =
+            (self.eval.project().prop(&Address::new(owner, "drawing")), self.eval.own_frame(owner, moment))
+        else {
+            return;
+        };
+        let laying = Laying { to_texels, opacity: FAINT, blend: blend::NORMAL };
+        let whole = Rect::new(0.0, 0.0, 0.0, 0.0);
+        for drawing in around(prop, Frame((frame + 1e-6).floor() as i64)).into_iter().flatten() {
+            let strokes = self.strokes(&drawing, 0.0..1.0, 1.0);
+            if let Some(ink) = bounds(&strokes) {
+                let outlines = Outlines { ink, own: whole, pieces: Pieces::Strokes(strokes) };
+                self.outlines(&outlines, &laying, board.target);
+            }
+        }
     }
 
     pub(crate) fn painted_part(&self, owner: Thing, moment: Moment) -> Range<f64> {

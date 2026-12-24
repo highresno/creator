@@ -453,11 +453,11 @@ command.marker.prev	9	not_verified	app_commands/tests/timeline.rs::markers_are_s
 command.marker.range	9	not_verified	app_commands/tests/timeline.rs::markers_are_set_walked_picked_and_deleted
 command.marker.rename	9	not_verified	app_commands/tests/timeline.rs::what_needs_the_pointer_or_a_list_is_asked_of_the_panel
 command.marker.select_all	9	not_verified	app_commands/tests/timeline.rs::markers_are_set_walked_picked_and_deleted
-command.paint.brush	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.paint.brush	9	not_verified	app_commands/tests/brush.rs::the_first_stroke_makes_a_layer_above_the_picked_one_that_follows_it
 command.paint.duplicate_drawing	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.paint.eraser	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.paint.eraser	9	not_verified	app_commands/tests/brush.rs::the_eraser_needs_something_to_erase
 command.paint.new_drawing	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.paint.onion	9	open	
+command.paint.onion	9	not_verified	video_app/tests/window/drawing.rs::the_drawings_before_and_after_are_seen_faintly
 command.timeline.groups	9	not_verified	app_commands/tests/timeline.rs::layers_alone_and_groups_of_them
 command.timeline.move	5	not_verified	video_app/tests/window/timeline.rs::g_moves_without_a_button_and_takes_a_number
 command.view.camera_here	9	not_verified	app_commands/tests/space_moves.rs::space_is_seen_from_outside_and_the_camera_goes_there

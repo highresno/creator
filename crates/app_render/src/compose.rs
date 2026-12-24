@@ -33,6 +33,7 @@ pub(crate) struct Stage<'a> {
     pub graphs: &'a mut Kept,
     pub look: &'a Look,
     pub at_work: Option<LayerId>,
+    onion: Option<LayerId>,
     solo: Option<&'a BTreeSet<LayerId>>,
     free: Option<&'a FreeLook>,
     pub depth: usize,
@@ -73,9 +74,10 @@ impl<'a> Stage<'a> {
         (films, stroke_shapes, graphs): (&'a mut Films, &'a mut StrokeShapes, &'a mut Kept),
         shot: &'a Shot,
     ) -> Self {
-        let (at_work, solo, look, free) = (shot.at_work, shot.solo.as_ref(), &shot.look, shot.free.as_ref());
+        let (at_work, onion, solo) = (shot.at_work, shot.onion, shot.solo.as_ref());
+        let (look, free) = (&shot.look, shot.free.as_ref());
         let (depth, busy) = (0, Vec::new());
-        Self { passes, eval, sources, films, stroke_shapes, graphs, look, at_work, solo, free, depth, busy }
+        Self { passes, eval, sources, films, stroke_shapes, graphs, look, at_work, onion, solo, free, depth, busy }
     }
 
     pub fn comp(&mut self, id: CompId, frame: f64, detail: f64) -> Result<Picture, RenderError> {
@@ -122,6 +124,9 @@ impl<'a> Stage<'a> {
             }
         }
         self.stand((comp, &in_space, moment), &board);
+        if let Some(layer) = self.onion.filter(|_| self.depth == 0).and_then(|id| comp.layer(id)) {
+            self.drawings_around(layer, moment, &board);
+        }
         Ok(Picture::new(texture, [left, top], detail))
     }
 

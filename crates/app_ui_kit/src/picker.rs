@@ -9,7 +9,7 @@ mod loupe;
 mod swatches;
 
 pub use area::{Track, handle};
-pub use loupe::{Probe, SEEN, sample};
+pub use loupe::{Probe, SEEN, glass_over, place_on, sample};
 
 use crate::buttons::{Button, Look, tip};
 use crate::paint::{hairline, text_in};

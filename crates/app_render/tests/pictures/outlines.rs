@@ -160,6 +160,26 @@ fn a_brush_stroke_counts_once_and_the_eraser_takes_away_from_its_own_layer_only(
     assert!(scene.shown_as(&shot).at(40, 16)[1] < 0.9, "all of it is seen while he paints");
 }
 
+#[test]
+fn the_drawings_before_and_after_are_faint_and_only_when_he_asks() {
+    let mut scene = Scene::new();
+    let layer = Thing::Layer(scene.add(LayerKind::Paint));
+    let at = app_project::Address::new(layer, "drawing");
+    for (frame, x) in [(0, 10.0), (10, 30.0), (20, 50.0)] {
+        // The first one goes there and back again: it is no less faint for that.
+        let lines = stroke(&[[x, 4.0], [x, 28.0], [x, 4.0]]);
+        scene.edit(|e| app_paint::paint(e, &at, Frame(frame), Frame(0), lines, true));
+    }
+    let shot = Shot { frame: 10.0, ..scene.shot() };
+    let alone = scene.shown_as(&shot);
+    assert_eq!([10, 30, 50].map(|x| alone.at(x, 16)[3] > 0.5), [false, true, false]);
+    let is = scene.shown_as(&Shot { onion: layer_of(layer), ..shot });
+    for x in [10, 50] {
+        assert!((is.at(x, 16)[3] - 0.25).abs() < 0.02, "{:?}", is.at(x, 16));
+    }
+    near(is.at(30, 16), alone.at(30, 16));
+}
+
 fn layer_of(thing: Thing) -> Option<LayerId> {
     if let Thing::Layer(id) = thing { Some(id) } else { None }
 }
