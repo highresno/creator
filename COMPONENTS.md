@@ -49,6 +49,13 @@ Look here before you build. A new shared part gets a row in the same commit.
 | YUV to RGB and back, smaller pictures | `to_rgba`, `RgbaImage::smaller` | `crates/app_media/src/convert.rs` |
 | Writing a film | `FilmWriter` | `crates/app_media/src/writer.rs` |
 | A picture of any file at any frame, for many at once | `MediaPool` | `crates/app_media/src/pool.rs` |
+| All the app has of files on disk: pictures, light copies, missing files, new files | `App::files` (`Files`) | `crates/app_media/src/files.rs` |
+| A small picture of a file for a list, with its colour profile | `Files::small` | `crates/app_media/src/small.rs` |
+| Colour profiles and their curves | `app_color::profiles`, `to_linear` | `crates/app_color/src/lib.rs` |
+| Which profile a file is read with | `MediaItem::color` | `crates/app_project/src/project.rs` |
+| Files into the project, another file in the place of one | `Edit::add_files`, `Edit::change_file` | `crates/app_project/src/edit/library.rs` |
+| Bins, and what lies in them | `Edit::add_bin`, `Edit::filing`, `Project::is_in_bin` | same |
+| Something he should know that he did not ask for | `App::notices` | `crates/app_commands/src/app.rs` |
 | Light copies of heavy films | `LightCopies` | `crates/app_media/src/copies.rs` |
 | A comp becomes a film | `Export` | `crates/app_export/src/job.rs` |
 | The sound of files, for several clips at once | `FileSounds` | `crates/app_audio/src/files.rs` |

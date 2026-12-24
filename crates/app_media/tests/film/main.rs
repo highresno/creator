@@ -3,6 +3,7 @@
 
 mod common;
 mod damage;
+mod files;
 mod pool;
 mod reading;
 mod stills;

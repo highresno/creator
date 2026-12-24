@@ -9,6 +9,7 @@ license = "UNLICENSED"
 publish = false
 
 [workspace.dependencies]
+app_color = { path = "crates/app_color" }
 app_media_ffi = { path = "crates/app_media_ffi" }
 app_media = { path = "crates/app_media" }
 app_audio = { path = "crates/app_audio" }

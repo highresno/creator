@@ -3,9 +3,9 @@
 use crate::names::{self, Named, WORD};
 use crate::written::fault_text;
 use app_project::{
-    Address, AnyId, Comp, CompId, Eval, Family, Fault, GraphId, ItemId, Layer, LayerId, MaskId, Project,
+    Address, AnyId, BinId, Comp, CompId, Eval, Family, Fault, GraphId, ItemId, Layer, LayerId, MaskId, Project,
+    SmartBinId, Thing, Value,
 };
-use app_project::{Thing, Value};
 use rquickjs::function::Constructor;
 use rquickjs::{Array, Ctx, Exception, Function, IntoJs, Null, Object, Value as Js};
 use std::cell::{Cell, RefCell};
@@ -263,6 +263,8 @@ fn to_text(thing: Thing) -> String {
         Thing::Media(_) => 'f',
         Thing::Marker(_) => 'k',
         Thing::Group(_) => 'a',
+        Thing::Bin(_) => 'b',
+        Thing::SmartBin(_) => 's',
     };
     format!("{letter}{}", thing.number())
 }
@@ -272,6 +274,8 @@ fn from_text(id: &str) -> Option<Thing> {
     let number = number.parse().ok()?;
     Some(match letter {
         "c" => Thing::Comp(CompId::from_number(number)),
+        "b" => Thing::Bin(BinId::from_number(number)),
+        "s" => Thing::SmartBin(SmartBinId::from_number(number)),
         "l" => Thing::Layer(LayerId::from_number(number)),
         "i" => Thing::Item(ItemId::from_number(number)),
         "m" => Thing::Mask(MaskId::from_number(number)),

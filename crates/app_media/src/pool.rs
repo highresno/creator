@@ -56,7 +56,11 @@ struct Shared {
     changed: Condvar,
     copies: Option<Arc<LightCopies>>,
     most_bytes: usize,
+    /// Told each time a picture is here.
+    listeners: Mutex<Vec<Listener>>,
 }
+
+type Listener = Arc<dyn Fn() + Send + Sync>;
 
 #[derive(Default)]
 struct State {
@@ -96,12 +100,18 @@ struct OpenFile {
 impl MediaPool {
     /// `most_bytes` is the memory for decoded pictures. The readers that are kept open may take as much again. Without `copies` the viewer reads the originals too.
     pub fn new(most_bytes: usize, copies: Option<Arc<LightCopies>>) -> Result<Self, MediaError> {
-        let shared = Arc::new(Shared { state: Mutex::default(), changed: Condvar::new(), copies, most_bytes });
+        let shared = Shared {
+            state: Mutex::default(),
+            changed: Condvar::new(),
+            copies,
+            most_bytes,
+            listeners: Mutex::default(),
+        };
+        let shared = Arc::new(shared);
         let mut pool = Self { shared, workers: Vec::new() };
         for n in 0..WORKERS {
             let own = pool.shared.clone();
-            let worker = std::thread::Builder::new().name(format!("pictures {n}")).spawn(move || own.work());
-            pool.workers.push(worker.map_err(|e| MediaError::Disk(format!("a thread for pictures: {e}")))?);
+            pool.workers.push(crate::thread(&format!("pictures {n}"), move || own.work())?);
         }
         Ok(pool)
     }
@@ -116,6 +126,11 @@ impl MediaPool {
             self.shared.changed.notify_all();
         }
         answer
+    }
+
+    /// Called, from the thread that read it, each time a picture is here: what is on screen can be drawn again.
+    pub fn on_arrival(&self, listener: impl Fn() + Send + Sync + 'static) {
+        self.shared.listeners().push(Arc::new(listener));
     }
 
     /// The picture, however long it takes. Not for the thread that draws the window.
@@ -218,6 +233,10 @@ struct Job {
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn listeners(&self) -> MutexGuard<'_, Vec<Listener>> {
+        self.listeners.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn get(&self, want: &Want) -> Answer {
@@ -332,6 +351,8 @@ impl Shared {
         }
         drop(guard);
         self.changed.notify_all();
+        let listeners = self.listeners().clone();
+        listeners.iter().for_each(|tell| tell());
         answer
     }
 

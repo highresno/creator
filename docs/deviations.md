@@ -35,3 +35,6 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | A keyframe can hold its value until the next one, besides linear | Needed for motion graphics; not shown until he has seen it | no |
 | 2026-12-24 | Deleting the source of a value that follows it keeps the movement, not only the value at that moment | Nothing jumps | yes |
 | 2026-12-24 | While something is being dragged, every command is grey | A key in the middle of a drag could leave half a change | no |
+| 2026-12-24 | A file or comp taken out of the project takes the layers that show it along, in one step that can be undone | The prototype left layers behind that showed nothing | yes |
+| 2026-12-24 | A smart bin is called what it looks for until he gives it a name, also after its rule is changed | The prototype wrote the first rule down as its name | yes |
+| 2026-12-24 | "Relink" and "Replace" make a film layer into a picture layer when the new file is a picture, and the anchor stays on the same spot | Nothing on the layer is lost | yes |

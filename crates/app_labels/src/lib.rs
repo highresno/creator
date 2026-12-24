@@ -54,6 +54,8 @@ pub fn thing(project: &Project, thing: Thing) -> String {
         Thing::Marker(id) => {
             project.marker(id).map(|(m, _)| m.name.as_ref().map_or_else(|| text("name.marker").to_owned(), named))
         }
+        Thing::Bin(id) => project.bin(id).map(|b| named(&b.name)),
+        Thing::SmartBin(id) => project.smart_bin(id).map(|b| named(&b.name)),
         Thing::Track(id) => project.comp_of(thing).and_then(|c| {
             let place = c.tracks.iter().position(|t| t.id == id)?;
             Some(

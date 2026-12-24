@@ -15,7 +15,9 @@ impl Edit<'_> {
             going.extend(self.project.inside(*thing));
         }
         self.set_free(&going, frame)?;
-        for thing in things {
+        self.empty_bins(&going)?;
+        let things = without_those_inside(self.project, things, &going);
+        for thing in &things {
             self.take_out(*thing)?;
         }
         let homes = Arc::make_mut(&mut self.project.homes);
@@ -30,6 +32,8 @@ impl Edit<'_> {
             Thing::Comp(id) => self.project.comps.remove(&id).is_some(),
             Thing::Media(id) => self.project.media.remove(&id).is_some(),
             Thing::Graph(id) => self.project.graphs.remove(&id).is_some(),
+            Thing::Bin(id) => self.project.bins.remove(&id).is_some(),
+            Thing::SmartBin(id) => self.project.smart_bins.remove(&id).is_some(),
             Thing::Layer(id) => {
                 let comp = self.home_comp(thing)?;
                 let comp = self.comp(comp)?;
@@ -122,6 +126,16 @@ impl Edit<'_> {
     }
 }
 
+/// Only the outermost of what is asked for is taken out: a bin in a bin, and a layer in a comp, go with it. (Bins are
+/// filed beside each other, so those inside are named too.)
+fn without_those_inside(project: &crate::Project, things: &[Thing], going: &BTreeSet<Thing>) -> Vec<Thing> {
+    let inner: BTreeSet<Thing> =
+        things.iter().flat_map(|t| project.inside(*t).into_iter().filter(move |i| i != t)).collect();
+    let bins = going.iter().filter(|t| matches!(t, Thing::Bin(_)));
+    let others = things.iter().filter(|t| !matches!(t, Thing::Bin(_)) && !inner.contains(t));
+    others.chain(bins).copied().collect()
+}
+
 fn key_frames(project: &crate::Project, at: &Address, to: Option<app_time::Fps>, out: &mut BTreeSet<Frame>) {
     let (Some(prop), Some(own), Some(to)) = (project.prop(at), project.fps_of(at.owner), to) else { return };
     out.extend(prop.keys.iter().map(|k| own.convert(k.frame, to)));
@@ -161,7 +175,16 @@ impl crate::Project {
                 let masks = comp.masks.keys().flat_map(|m| self.owners_in(Thing::Mask(*m)));
                 tracks.chain(markers).chain(groups).chain(layers).chain(masks).collect()
             }
-            Thing::Track(_) | Thing::Item(_) | Thing::Media(_) | Thing::Marker(_) | Thing::Group(_) => Vec::new(),
+            Thing::Bin(id) => {
+                let inside = self.bins().filter(|b| b.id != id && self.is_in_bin(b.id, id));
+                inside.map(|b| Thing::Bin(b.id)).collect()
+            }
+            Thing::Track(_)
+            | Thing::Item(_)
+            | Thing::Media(_)
+            | Thing::SmartBin(_)
+            | Thing::Marker(_)
+            | Thing::Group(_) => Vec::new(),
         }
     }
 

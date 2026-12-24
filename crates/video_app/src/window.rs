@@ -1,9 +1,10 @@
 use crate::picture::EnginePicture;
 use crate::work_file::WorkFile;
+use app_commands::AppFiles;
 use app_expr::Scripts;
 use app_panels::Shell;
-use app_ui_kit::{Desk, Ui};
-use std::path::PathBuf;
+use app_ui_kit::{Context, Desk, Ui};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Everything there is while the app runs.
@@ -21,6 +22,7 @@ impl Window {
         let picture = cc.wgpu_render_state.clone().map(|s| EnginePicture::start(s, &cc.egui_ctx)).transpose()?;
         let mut desk = Desk::default();
         desk.app.expressions = Some(Arc::new(Scripts));
+        desk.app.files = files(&cc.egui_ctx, folder.as_deref()).map_err(std::io::Error::other)?;
         let work = folder.map(|folder| {
             let (work, store) = WorkFile::open(&folder);
             desk.app.store = store;
@@ -34,8 +36,18 @@ impl Window {
     }
 }
 
+/// The memory for decoded pictures: some seconds of 4K.
+const PICTURE_BYTES: usize = 3 << 30;
+
+fn files(ctx: &Context, folder: Option<&Path>) -> Result<AppFiles, app_media::MediaError> {
+    let copies = folder.map(|f| f.join("light_copies"));
+    let ctx = ctx.clone();
+    AppFiles::start(copies.as_deref(), PICTURE_BYTES, Arc::new(move || ctx.request_repaint()))
+}
+
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        self.desk.app.look_after_files();
         let divide = self.shell.picture_divide();
         let picture = self.picture.as_mut().and_then(|p| p.picture(&self.desk.app, divide));
         self.shell.show(ui, &mut self.desk, picture);

@@ -45,6 +45,10 @@ ids!(
     GraphId,
     /// A file in the Media panel.
     MediaId,
+    /// A bin in the Media panel.
+    BinId,
+    /// A saved search in the Media panel.
+    SmartBinId,
     /// A keyframe. It keeps its id when it moves in time.
     KeyId,
     /// A marker on a comp or a layer.

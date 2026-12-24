@@ -1,0 +1,227 @@
+//! What the Media panel changes: files, bins and smart bins.
+
+use super::Edit;
+use crate::{
+    AnyId, Bin, BinId, ColorChoice, EditError, Filing, Filter, Home, LayerId, LayerKind, MediaId, MediaItem, MediaKind,
+    Name, NewMedia, Rule, SmartBin, SmartBinId, Thing, Value, schema,
+};
+use app_time::Frame;
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+impl Edit<'_> {
+    /// Files that have been looked into, into a bin or beside all of them. `added` is in seconds since 1970.
+    pub fn add_files(&mut self, files: Vec<NewMedia>, bin: Option<BinId>, added: u64) -> Vec<MediaId> {
+        let mut made = Vec::with_capacity(files.len());
+        for file in files {
+            let id = self.new_id();
+            self.file(id, Home::Project);
+            let color = ColorChoice { from_file: file.color_profile, ..ColorChoice::default() };
+            let filing = Filing { bin, added, ..Filing::default() };
+            let mut item = MediaItem {
+                id,
+                name: Name::Source,
+                path: file.path,
+                facts: file.facts,
+                about: file.about,
+                color,
+                filing,
+            };
+            item.name = Name::own(item.file_name());
+            self.project.media.insert(id, Arc::new(item));
+            made.push(id);
+        }
+        made
+    }
+
+    /// Another file in the place of this one, on every layer that shows it. `same` = it is the same film found
+    /// somewhere else: it keeps its name and the profile he picked.
+    pub fn change_file(&mut self, id: MediaId, file: NewMedia, same: bool) -> Result<(), EditError> {
+        let item = self.media_item(id)?;
+        let old = item.facts.clone();
+        (item.path, item.facts, item.about) = (file.path, file.facts, file.about);
+        item.color.from_file = file.color_profile;
+        if !same {
+            item.name = Name::own(item.file_name());
+            item.color = ColorChoice { from_file: item.color.from_file.take(), ..ColorChoice::default() };
+        }
+        let new = item.facts.clone();
+        if (old.kind, old.size) == (new.kind, new.size) {
+            return Ok(());
+        }
+        let shows = |l: &crate::Layer| l.kind.media() == Some(id);
+        let all = self.project.comps().flat_map(|c| c.layers()).filter(|l| shows(l)).map(|l| l.id);
+        for layer in all.collect::<Vec<_>>() {
+            self.fit_source(layer, LayerKind::of_media(new.kind, id), old.size.map(f64::from))?;
+        }
+        Ok(())
+    }
+
+    /// A layer shows something else from now on. Its place, time, keys and effects stay.
+    pub fn change_source(&mut self, id: LayerId, kind: LayerKind) -> Result<(), EditError> {
+        let layer = Arc::clone(self.project.layer(id).ok_or(EditError::Missing("the layer"))?);
+        let comp = self.project.comp_of(Thing::Layer(id)).ok_or(EditError::Missing("the comp"))?;
+        let old = self.project.layer_size(comp, &layer);
+        self.fit_source(id, kind, old)
+    }
+
+    /// The new kind with the values it has, and the anchor on the same spot of the new picture.
+    fn fit_source(&mut self, id: LayerId, kind: LayerKind, old: [f64; 2]) -> Result<(), EditError> {
+        let layer = self.layer(id)?;
+        layer.kind = kind;
+        let known: BTreeSet<_> = schema::layer_params(&layer.kind).map(|s| s.key.to_string()).collect();
+        layer.params.keep(|key| known.contains(key));
+        let sizes = self.sizes(Thing::Layer(id))?;
+        let layer = self.layer(id)?;
+        let specs = schema::layer_params(&layer.kind);
+        layer.params.add_missing(specs, sizes);
+        let part = [0, 1].map(|i| {
+            let (old, new) = (old.get(i).copied().unwrap_or(0.0), sizes.layer.get(i).copied().unwrap_or(0.0));
+            if old > 0.0 && new > 0.0 { new / old } else { 1.0 }
+        });
+        if let Some(anchor) = layer.params.get_mut("anchor") {
+            let moved = |v: &Value| v.map(|i, n| n * part.get(i).copied().unwrap_or(1.0));
+            anchor.base = moved(&anchor.base);
+            anchor.keys.iter_mut().for_each(|k| k.value = moved(&k.value));
+        }
+        Ok(())
+    }
+
+    /// How the colours of a file are read.
+    pub fn color(&mut self, id: MediaId) -> Result<&mut ColorChoice, EditError> {
+        Ok(&mut self.media_item(id)?.color)
+    }
+
+    /// Bin, label and favourite of a file or a comp.
+    pub fn filing(&mut self, thing: Thing) -> Result<&mut Filing, EditError> {
+        match thing {
+            Thing::Media(id) => Ok(&mut self.media_item(id)?.filing),
+            Thing::Comp(id) => Ok(&mut self.comp(id)?.filing),
+            _ => Err(EditError::Missing("the file or comp")),
+        }
+    }
+
+    pub fn add_bin(&mut self, parent: Option<BinId>) -> BinId {
+        let id = self.new_id();
+        let name = Name::next("bin", self.project.bins().map(|b| &b.name));
+        self.file(id, Home::Project);
+        self.project.bins.insert(id, Arc::new(Bin { id, name, parent }));
+        id
+    }
+
+    pub(super) fn bin(&mut self, id: BinId) -> Result<&mut Bin, EditError> {
+        self.project.bins.get_mut(&id).map(Arc::make_mut).ok_or(EditError::Missing("the bin"))
+    }
+
+    /// Into another bin, or out of all of them. Never into itself.
+    pub fn move_bin(&mut self, id: BinId, parent: Option<BinId>) -> Result<(), EditError> {
+        if parent.is_some_and(|p| self.project.is_in_bin(p, id)) {
+            return Err(EditError::BadValue("a bin can not lie in itself".to_owned()));
+        }
+        self.bin(id)?.parent = parent;
+        Ok(())
+    }
+
+    /// It is called what its rule says until he gives it a name.
+    pub fn add_smart_bin(&mut self, rule: Rule) -> SmartBinId {
+        let id = self.new_id();
+        self.file(id, Home::Project);
+        self.project.smart_bins.insert(id, Arc::new(SmartBin { id, name: Name::Source, rule }));
+        id
+    }
+
+    pub fn smart_bin(&mut self, id: SmartBinId) -> Result<&mut SmartBin, EditError> {
+        self.project.smart_bins.get_mut(&id).map(Arc::make_mut).ok_or(EditError::Missing("the smart bin"))
+    }
+
+    /// Takes files and comps out of the project, with every layer that shows them.
+    pub fn remove_with_layers(&mut self, things: &[Thing], frame: Frame) -> Result<(), EditError> {
+        let mut going: Vec<Thing> = self.project.layers_showing(things).into_iter().map(Thing::Layer).collect();
+        going.extend(things);
+        self.remove(&going, frame)
+    }
+
+    /// What lies in bins that go moves up to the nearest one that stays, and so do the filters that name them.
+    pub(super) fn empty_bins(&mut self, going: &BTreeSet<Thing>) -> Result<(), EditError> {
+        if !going.iter().any(|t| matches!(t, Thing::Bin(_))) {
+            return Ok(());
+        }
+        let before = self.project.clone();
+        let goes = |id: BinId| going.contains(&Thing::Bin(id));
+        let above = |id: BinId| before.bin_path(id).iter().rev().map(|b| b.id).find(|b| !goes(*b));
+        let media = before.media().map(|m| Thing::Media(m.id));
+        for thing in media.chain(before.comps().map(|c| Thing::Comp(c.id))) {
+            if let Some(bin) = before.filing(thing).and_then(|f| f.bin).filter(|b| goes(*b)) {
+                self.filing(thing)?.bin = above(bin);
+            }
+        }
+        let named = |f: &Filter| matches!(f, Filter::Bin(b) if goes(*b));
+        for smart in before.smart_bins().filter(|s| s.rule.filters.iter().any(named)) {
+            for filter in &mut self.smart_bin(smart.id)?.rule.filters {
+                if let Filter::Bin(bin) = filter
+                    && goes(*bin)
+                {
+                    *filter = above(*bin).map_or(Filter::NoBin, Filter::Bin);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl crate::Project {
+    /// The layers, in every comp that stays, that show one of these files or comps.
+    pub fn layers_showing(&self, things: &[Thing]) -> Vec<LayerId> {
+        let shows = |kind: &LayerKind| match kind {
+            LayerKind::Comp { comp } => things.contains(&Thing::Comp(*comp)),
+            other => other.media().is_some_and(|m| things.contains(&Thing::Media(m))),
+        };
+        let stay = self.comps().filter(|c| !things.contains(&Thing::Comp(c.id)));
+        stay.flat_map(|c| c.layers()).filter(|l| shows(&l.kind)).map(|l| l.id).collect()
+    }
+}
+
+impl LayerKind {
+    pub fn of_media(kind: MediaKind, media: MediaId) -> Self {
+        match kind {
+            MediaKind::Image => Self::Image { media },
+            MediaKind::Video => Self::Video { media },
+            MediaKind::Audio => Self::Audio { media },
+        }
+    }
+}
+
+/// Bins, smart bins and how files lie in them hang together. Part of `check`.
+pub(crate) fn check_library(project: &crate::Project) -> Result<(), EditError> {
+    let fault = |what: String| Err(EditError::Broken(what));
+    let there = |bin: Option<BinId>| bin.is_none_or(|b| project.bins.contains_key(&b));
+    for bin in project.bins.values() {
+        let mut seen = BTreeSet::from([bin.id]);
+        let mut next = bin.parent;
+        while let Some(id) = next {
+            if !seen.insert(id) {
+                return fault(format!("bin {} lies in itself", bin.id.number()));
+            }
+            let Some(parent) = project.bins.get(&id) else {
+                return fault(format!("bin {} lies in a bin that is not there", bin.id.number()));
+            };
+            next = parent.parent;
+        }
+    }
+    let filings = project.media.values().map(|m| &m.filing).chain(project.comps.values().map(|c| &c.filing));
+    if !filings.map(|f| f.bin).all(there) {
+        return fault("a file or comp lies in a bin that is not there".to_owned());
+    }
+    for filter in project.smart_bins.values().flat_map(|s| &s.rule.filters) {
+        match filter {
+            Filter::Bin(bin) if !there(Some(*bin)) => {
+                return fault("a smart bin asks for a bin that is gone".to_owned());
+            }
+            Filter::LongerThan(s) | Filter::ShorterThan(s) if !s.is_finite() => {
+                return fault("a smart bin asks for no real length".to_owned());
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}

@@ -127,8 +127,7 @@ impl LightCopies {
         }
         let shared = Arc::new(Shared { folder: folder.to_owned(), state: Mutex::default(), changed: Condvar::new() });
         let own = shared.clone();
-        let worker = std::thread::Builder::new().name("light copies".into()).spawn(move || own.work());
-        let worker = worker.map_err(|e| MediaError::Disk(format!("a thread for light copies: {e}")))?;
+        let worker = crate::thread("light copies", move || own.work())?;
         Ok(Self { shared, worker: Some(worker) })
     }
 

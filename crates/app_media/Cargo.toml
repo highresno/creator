@@ -9,10 +9,12 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+app_color.workspace = true
 app_media_ffi.workspace = true
 app_project.workspace = true
 app_time.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "webp", "bmp", "gif", "exr", "tga"] }
+log.workspace = true
 rayon = "1"
 
 [dev-dependencies]

@@ -9,12 +9,15 @@ mod copies;
 mod decode;
 mod details;
 mod error;
+mod files;
 mod picture;
 mod pool;
 mod reader;
+mod small;
 mod sound;
 mod source;
 mod still;
+mod watch;
 mod writer;
 
 pub use convert::{RgbaImage, to_rgba};
@@ -22,10 +25,17 @@ pub use copies::{CopyState, LightCopies, Weight, weigh};
 pub use decode::{PictureStream, Shown};
 pub use details::{Details, PictureFacts, look_into};
 pub use error::MediaError;
+pub use files::{Files, Found, Looked, Wake};
 pub use picture::{Chroma, Coding, Layout, Matrix, Picture, Plane};
 pub use pool::{MediaPool, Purpose, Want};
 pub use reader::PictureReader;
+pub use small::{SmallAnswer, SmallPicture, SmallPictures, SmallWant};
 pub use sound::{Channel, SoundFacts, SoundReader};
 pub use source::Moment;
 pub use still::read_still;
 pub use writer::{FilmColor, FilmKind, FilmSound, FilmSpec, FilmWriter};
+
+fn thread(name: &str, work: impl FnOnce() + Send + 'static) -> Result<std::thread::JoinHandle<()>, MediaError> {
+    let made = std::thread::Builder::new().name(name.to_owned()).spawn(work);
+    made.map_err(|e| MediaError::Disk(format!("a thread for {name}: {e}")))
+}

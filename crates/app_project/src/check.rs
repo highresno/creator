@@ -1,5 +1,6 @@
 //! Does the project hang together? Runs after every change; a change that fails is refused as a whole.
 
+use crate::edit::check_library;
 use crate::eval::MAX_CHAIN;
 use crate::project::Homes;
 use crate::refs::Refs;
@@ -29,6 +30,15 @@ pub fn check(project: &Project) -> Result<Homes, EditError> {
         same(id == &comp.id, || format!("comp {} is filed under another id", comp.id.number()))?;
         check_comp(comp, &mut ids)?;
     }
+    for (id, bin) in &project.bins {
+        ids.take(bin.id, Home::Project, "bin")?;
+        same(id == &bin.id, || format!("bin {} is filed under another id", bin.id.number()))?;
+    }
+    for (id, bin) in &project.smart_bins {
+        ids.take(bin.id, Home::Project, "smart bin")?;
+        same(id == &bin.id, || format!("smart bin {} is filed under another id", bin.id.number()))?;
+    }
+    check_library(project)?;
     check_refs(project, &ids.homes)?;
     let mut fine = BTreeSet::new();
     for id in project.comps.keys() {
@@ -182,6 +192,8 @@ fn check_refs(project: &Project, homes: &Homes) -> Result<(), EditError> {
             Thing::Comp(id) => project.comps.contains_key(&id),
             Thing::Media(id) => project.media.contains_key(&id),
             Thing::Graph(id) => project.graphs.contains_key(&id),
+            Thing::Bin(id) => project.bins.contains_key(&id),
+            Thing::SmartBin(id) => project.smart_bins.contains_key(&id),
             Thing::Track(id) => homes.contains_key(&id.number()),
             Thing::Layer(id) => homes.contains_key(&id.number()),
             Thing::Mask(id) => homes.contains_key(&id.number()),

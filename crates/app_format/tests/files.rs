@@ -5,8 +5,8 @@
 use app_format::{Autosave, FORMAT, FileError, open, read, save, write};
 use app_project::content::{BrushStroke, Contour, Curves, Drawing, Font, Gradient, Path, PathPoint, StyledText};
 use app_project::{
-    Address, Driver, Edit, EditError, Expression, Family, Handle, LayerKind, MediaFacts, MediaKind, Name, Place, Prop,
-    Span, Store, Thing, Value,
+    Address, Driver, Edit, EditError, EntryKind, Expression, Family, FileAbout, Filing, Filter, Handle, LayerKind,
+    MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule, SoundAbout, Span, Store, Thing, Value,
 };
 use app_time::{Fps, Frame};
 use std::fs;
@@ -29,7 +29,35 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     let high = e.add_track(comp, Some(low))?;
     let facts =
         MediaFacts { kind: MediaKind::Video, size: [3840, 2160], fps: Some(film), seconds: 12.5, has_sound: true };
-    let clip = e.add_media("A001", "D:/clips/A001.mov", facts);
+    let clip = e.add_media("A001", "D:/clips/A001.mov", facts.clone());
+    let bin = e.add_bin(None);
+    let inner_bin = e.add_bin(Some(bin));
+    let sound = Some(SoundAbout { rate: 48000, channels: 2 });
+    let about = FileAbout { format: "prores".into(), alpha: true, bytes: 123_456, sound };
+    let color_profile = Some("slog3_sgamut3cine".into());
+    let file = NewMedia { path: "D:/clips/A002.mov".into(), facts, about, color_profile };
+    let filed = e.add_files(vec![file], Some(inner_bin), 1_766_000_000)[0];
+    e.color(filed)?.picked = Some("rec709".into());
+    e.color(filed)?.soft_highlights = false;
+    *e.filing(Thing::Comp(comp))? =
+        Filing { bin: Some(bin), label: Some("red".into()), favorite: true, ..Filing::default() };
+    let filters = vec![
+        Filter::Kind(EntryKind::Video),
+        Filter::Resolution(Resolution::Uhd),
+        Filter::Upright,
+        Filter::Rate(film),
+        Filter::LongerThan(1.5),
+        Filter::ShorterThan(60.0),
+        Filter::Used(false),
+        Filter::Favorite,
+        Filter::Missing,
+        Filter::Alpha,
+        Filter::AddedWithin(2),
+        Filter::Label("red".into()),
+        Filter::Bin(inner_bin),
+        Filter::NoBin,
+    ];
+    e.add_smart_bin(Rule { words: "coast".into(), filters });
     let solid = e.add_layer(comp, low, span(0, 100), LayerKind::Solid, Name::next("solid", std::iter::empty()))?;
     let video = e.add_layer(comp, high, span(0, 100), LayerKind::Video { media: clip }, Name::Source)?;
     let nested = e.add_layer(comp, high, span(100, 120), LayerKind::Comp { comp: inner }, Name::own("Mine"))?;

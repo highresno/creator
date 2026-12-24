@@ -13,6 +13,7 @@ mod eval;
 mod id;
 mod item;
 mod layer;
+mod library;
 mod marker;
 mod name;
 mod project;
@@ -26,9 +27,14 @@ pub use animation::{Driver, Expression, Handle, Key, Prop};
 pub use edit::{CopyTo, Edit};
 pub use error::EditError;
 pub use eval::{Eval, Expressions, Fault, Moment, Values};
-pub use id::{AnyId, CompId, GraphId, GroupId, ItemId, KeyId, LayerId, MarkerId, MaskId, MediaId, TrackId};
+pub use id::{
+    AnyId, BinId, CompId, GraphId, GroupId, ItemId, KeyId, LayerId, MarkerId, MaskId, MediaId, SmartBinId, TrackId,
+};
 pub use item::{Family, Item, Items, ParamKey, ParamSet};
 pub use layer::{Layer, LayerKind, Span};
+pub use library::{
+    Bin, ColorChoice, EntryKind, FileAbout, Filing, Filter, NewMedia, Resolution, Rule, SmartBin, SoundAbout,
+};
 pub use marker::{LayerGroup, Marker};
 pub use name::Name;
 pub use project::{Comp, Graph, Link, Mask, MediaFacts, MediaItem, MediaKind, Project, Socket, Track};

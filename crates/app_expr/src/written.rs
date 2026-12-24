@@ -165,7 +165,9 @@ fn unique_name(project: &Project, thing: Thing) -> String {
             let home = project.holder(id).and_then(|h| Some((h, project.items(h)?.get(id)?.0)));
             home.map_or(Vec::new(), |(holder, family)| names::parts(project, holder, family))
         }
-        Thing::Track(_) | Thing::Media(_) | Thing::Marker(_) | Thing::Group(_) => Vec::new(),
+        Thing::Track(_) | Thing::Media(_) | Thing::Marker(_) | Thing::Group(_) | Thing::Bin(_) | Thing::SmartBin(_) => {
+            Vec::new()
+        }
     };
     names::unique(&list, &thing).unwrap_or_else(|| app_labels::thing(project, thing))
 }

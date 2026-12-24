@@ -1,8 +1,9 @@
 use crate::content::{Font, FontAxis};
 use crate::schema::{self, AXIS, ParamSpec, Sizes, axis_spec};
 use crate::{
-    Address, AnyId, CompId, GraphId, GroupId, Home, Item, ItemId, Items, Layer, LayerGroup, LayerId, LayerKind, Marker,
-    MarkerId, MaskId, MediaId, Name, ParamKey, ParamSet, Prop, Span, Thing, TrackId, Value,
+    Address, AnyId, Bin, BinId, ColorChoice, CompId, FileAbout, Filing, GraphId, GroupId, Home, Item, ItemId, Items,
+    Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, MaskId, MediaId, Name, ParamKey, ParamSet, Prop, SmartBin,
+    SmartBinId, Span, Thing, TrackId, Value,
 };
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
@@ -23,6 +24,10 @@ pub struct Project {
     pub(crate) media: BTreeMap<MediaId, Arc<MediaItem>>,
     #[serde(default)]
     pub(crate) graphs: BTreeMap<GraphId, Arc<Graph>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) bins: BTreeMap<BinId, Arc<Bin>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) smart_bins: BTreeMap<SmartBinId, Arc<SmartBin>>,
     /// Where each id is kept. Worked out by `check`, kept up to date by `Edit`, never saved.
     #[serde(skip)]
     pub(crate) homes: Arc<Homes>,
@@ -49,6 +54,8 @@ pub struct Comp {
     /// In the order they are listed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<LayerGroup>,
+    #[serde(default, skip_serializing_if = "Filing::is_plain")]
+    pub filing: Filing,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -146,6 +153,12 @@ pub struct MediaItem {
     pub name: Name,
     pub path: String,
     pub facts: MediaFacts,
+    #[serde(default, skip_serializing_if = "FileAbout::is_plain")]
+    pub about: FileAbout,
+    #[serde(default, skip_serializing_if = "ColorChoice::is_plain")]
+    pub color: ColorChoice,
+    #[serde(default, skip_serializing_if = "Filing::is_plain")]
+    pub filing: Filing,
 }
 
 impl Default for Project {
@@ -155,6 +168,8 @@ impl Default for Project {
             comps: BTreeMap::new(),
             media: BTreeMap::new(),
             graphs: BTreeMap::new(),
+            bins: BTreeMap::new(),
+            smart_bins: BTreeMap::new(),
             homes: Arc::default(),
         }
     }
@@ -175,6 +190,49 @@ impl Project {
 
     pub fn media_item(&self, id: MediaId) -> Option<&Arc<MediaItem>> {
         self.media.get(&id)
+    }
+
+    /// In the order they were made.
+    pub fn bins(&self) -> impl Iterator<Item = &Arc<Bin>> {
+        self.bins.values()
+    }
+
+    pub fn bin(&self, id: BinId) -> Option<&Arc<Bin>> {
+        self.bins.get(&id)
+    }
+
+    pub fn smart_bins(&self) -> impl Iterator<Item = &Arc<SmartBin>> {
+        self.smart_bins.values()
+    }
+
+    pub fn smart_bin(&self, id: SmartBinId) -> Option<&Arc<SmartBin>> {
+        self.smart_bins.get(&id)
+    }
+
+    /// The bin itself and every bin it lies in, from the outside in.
+    pub fn bin_path(&self, id: BinId) -> Vec<&Arc<Bin>> {
+        let mut path: Vec<&Arc<Bin>> = Vec::new();
+        let mut next = self.bin(id);
+        while let Some(bin) = next.filter(|b| !path.iter().any(|p| p.id == b.id)) {
+            path.push(bin);
+            next = bin.parent.and_then(|p| self.bin(p));
+        }
+        path.reverse();
+        path
+    }
+
+    /// Does this bin lie in the other, or is it the same?
+    pub fn is_in_bin(&self, bin: BinId, outer: BinId) -> bool {
+        self.bin_path(bin).iter().any(|b| b.id == outer)
+    }
+
+    /// How a file or comp lies in the Media panel. `None` for everything else.
+    pub fn filing(&self, thing: Thing) -> Option<&Filing> {
+        match thing {
+            Thing::Media(id) => self.media_item(id).map(|m| &m.filing),
+            Thing::Comp(id) => self.comp(id).map(|c| &c.filing),
+            _ => None,
+        }
     }
 
     pub fn graphs(&self) -> impl Iterator<Item = &Arc<Graph>> {
@@ -241,7 +299,7 @@ impl Project {
             Thing::Mask(id) => id.number(),
             Thing::Marker(id) => id.number(),
             Thing::Group(id) => id.number(),
-            Thing::Graph(_) | Thing::Media(_) => return None,
+            Thing::Graph(_) | Thing::Media(_) | Thing::Bin(_) | Thing::SmartBin(_) => return None,
         };
         match self.homes.get(&number)? {
             Home::Comp(id) => self.comp(*id),
@@ -423,7 +481,28 @@ impl Project {
 
     /// Same content, whatever ids have been used up on the way.
     pub fn same_content(&self, other: &Self) -> bool {
-        self.comps == other.comps && self.media == other.media && self.graphs == other.graphs
+        self.comps == other.comps
+            && self.media == other.media
+            && self.graphs == other.graphs
+            && self.bins == other.bins
+            && self.smart_bins == other.smart_bins
+    }
+}
+
+impl MediaItem {
+    /// The colour profile its pictures are read with, and whether light above white is made soft. The ONE place that
+    /// knows what wins.
+    pub fn color(&self) -> (&'static app_color::Profile, bool) {
+        let known = |code: &Option<Arc<str>>| code.as_deref().and_then(app_color::profile);
+        let usual = app_color::usual(self.facts.kind == MediaKind::Image);
+        let profile = known(&self.color.picked).or_else(|| known(&self.color.from_file));
+        let profile = profile.or_else(|| app_color::profile(usual)).unwrap_or(app_color::PLAIN);
+        (profile, profile.is_bright() && self.color.soft_highlights)
+    }
+
+    /// The name of the file on the disk, whichever PC the path is from.
+    pub fn file_name(&self) -> &str {
+        self.path.rsplit(['/', '\\']).next().unwrap_or(&self.path)
     }
 }
 

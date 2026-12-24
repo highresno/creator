@@ -1,4 +1,6 @@
-use crate::{AnyId, CompId, GraphId, GroupId, ItemId, LayerId, MarkerId, MaskId, MediaId, ParamKey, TrackId};
+use crate::{
+    AnyId, BinId, CompId, GraphId, GroupId, ItemId, LayerId, MarkerId, MaskId, MediaId, ParamKey, SmartBinId, TrackId,
+};
 use serde::{Deserialize, Serialize};
 
 /// Anything that can be pointed at, by its id. The ONE type for "which one": the owner of a value, the source of a
@@ -17,6 +19,8 @@ pub enum Thing {
     Marker(MarkerId),
     /// A saved choice of layers.
     Group(GroupId),
+    Bin(BinId),
+    SmartBin(SmartBinId),
 }
 
 /// The kinds of `Thing`, for a value that may only point at one of them.
@@ -31,6 +35,8 @@ pub enum ThingKind {
     Media,
     Marker,
     Group,
+    Bin,
+    SmartBin,
 }
 
 impl Thing {
@@ -45,6 +51,8 @@ impl Thing {
             Self::Media(id) => id.number(),
             Self::Marker(id) => id.number(),
             Self::Group(id) => id.number(),
+            Self::Bin(id) => id.number(),
+            Self::SmartBin(id) => id.number(),
         }
     }
 
@@ -59,6 +67,8 @@ impl Thing {
             Self::Media(_) => ThingKind::Media,
             Self::Marker(_) => ThingKind::Marker,
             Self::Group(_) => ThingKind::Group,
+            Self::Bin(_) => ThingKind::Bin,
+            Self::SmartBin(_) => ThingKind::SmartBin,
         }
     }
 }
@@ -66,7 +76,7 @@ impl Thing {
 /// Where a thing is kept. Worked out from the project, never saved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Home {
-    /// Comps, media and graphs belong to the project itself.
+    /// Comps, media, bins and graphs belong to the project itself.
     Project,
     /// Tracks, layers, masks, groups of layers and the comp's own markers.
     Comp(CompId),

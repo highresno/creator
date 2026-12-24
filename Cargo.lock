@@ -207,15 +207,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_color"
+version = "0.1.0"
+
+[[package]]
 name = "app_commands"
 version = "0.1.0"
 dependencies = [
  "app_labels",
+ "app_media",
  "app_paint",
  "app_path",
  "app_project",
  "app_text",
  "app_time",
+ "log",
 ]
 
 [[package]]
@@ -278,10 +284,12 @@ dependencies = [
 name = "app_media"
 version = "0.1.0"
 dependencies = [
+ "app_color",
  "app_media_ffi",
  "app_project",
  "app_time",
  "image",
+ "log",
  "rayon",
  "tempfile",
 ]
@@ -330,6 +338,7 @@ dependencies = [
 name = "app_project"
 version = "0.1.0"
 dependencies = [
+ "app_color",
  "app_geom",
  "app_time",
  "serde",
@@ -4343,6 +4352,7 @@ dependencies = [
  "app_expr",
  "app_format",
  "app_labels",
+ "app_media",
  "app_panels",
  "app_project",
  "app_render",

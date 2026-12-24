@@ -1,5 +1,7 @@
 use crate::ViewTool;
+use crate::files::AppFiles;
 use crate::keys::Panel;
+use crate::media::MediaSession;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, Store, Thing,
 };
@@ -26,6 +28,16 @@ pub struct Session {
     pub playing: bool,
     /// What the pointer does in the viewer.
     pub view_tool: ViewTool,
+    pub media: MediaSession,
+}
+
+/// Something he should know that he did not ask for: a file that could not be read. Never an answer to a grey button.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    /// Its words are in `app_labels`.
+    pub label: &'static str,
+    /// What it is about: the name of a file.
+    pub about: String,
 }
 
 /// Something only the window can do. The command asks; the panel does it.
@@ -43,12 +55,16 @@ pub struct App {
     pub store: Store,
     pub session: Session,
     pub requests: Vec<ViewRequest>,
+    /// The window shows them and takes them away.
+    pub notices: Vec<Notice>,
     /// A new number each time a key goes down, `None` when none is held. Steps made while it is held become one.
     pub held_key: Option<u64>,
     /// Runs the code he writes on values (`app_expr`).
     pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
     /// The one set of fonts, for the picture, the panels and the commands.
     pub fonts: Arc<Fonts>,
+    /// The one way to the files on his disks.
+    pub files: AppFiles,
 }
 
 impl App {

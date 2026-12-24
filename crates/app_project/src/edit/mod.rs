@@ -4,12 +4,14 @@
 mod clips;
 mod copies;
 mod layers;
+mod library;
 mod markers;
 mod parts;
 mod remove;
 mod values;
 
 pub use copies::CopyTo;
+pub(crate) use library::check_library;
 
 use crate::project::{Comp, Graph, Mask, MediaFacts, MediaItem, Project, Track};
 use crate::{AnyId, CompId, EditError, GraphId, Home, LayerId, MaskId, MediaId, Name, Span, Thing, TrackId};
@@ -65,6 +67,7 @@ impl<'a> Edit<'a> {
                 masks,
                 markers: Vec::new(),
                 groups: Vec::new(),
+                filing: Default::default(),
             }),
         );
         let _ = self.add_track(id, None);
@@ -95,7 +98,15 @@ impl<'a> Edit<'a> {
     pub fn add_media(&mut self, name: &str, path: &str, facts: MediaFacts) -> MediaId {
         let id = self.new_id();
         self.file(id, Home::Project);
-        let item = MediaItem { id, name: Name::own(name), path: path.to_owned(), facts };
+        let item = MediaItem {
+            id,
+            name: Name::own(name),
+            path: path.to_owned(),
+            facts,
+            about: Default::default(),
+            color: Default::default(),
+            filing: Default::default(),
+        };
         self.project.media.insert(id, Arc::new(item));
         id
     }
@@ -152,6 +163,11 @@ impl<'a> Edit<'a> {
             Thing::Mask(id) => &mut self.mask(id)?.name,
             Thing::Graph(id) => &mut self.graph(id)?.name,
             Thing::Media(id) => &mut self.media_item(id)?.name,
+            Thing::Bin(id) => &mut self.bin(id)?.name,
+            Thing::SmartBin(id) => {
+                self.smart_bin(id)?.name = typed.unwrap_or(Name::Source);
+                return Ok(());
+            }
         };
         *slot = typed.ok_or_else(|| EditError::BadValue("a name can not be empty".to_owned()))?;
         Ok(())

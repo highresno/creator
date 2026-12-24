@@ -43,6 +43,10 @@ impl ParamSet {
     pub fn remove(&mut self, key: &str) -> Option<Prop> {
         self.0.remove(key)
     }
+    /// Leaves out every value whose key is not wanted.
+    pub fn keep(&mut self, wanted: impl Fn(&str) -> bool) {
+        self.0.retain(|key, _| wanted(key.as_str()));
+    }
     /// The default for every value that is not there.
     pub fn add_missing<'a>(&mut self, specs: impl Iterator<Item = &'a ParamSpec>, sizes: Sizes) {
         for spec in specs.filter(|s| self.get(&s.key).is_none()).collect::<Vec<_>>() {

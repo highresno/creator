@@ -35,6 +35,12 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `shown`, `rows` | When a value has a row, and the rows a thing has now | `crates/app_project/src/schema/shown.rs` |
 | `mask` | A shape in the comp that others point at. Shared | `crates/app_project/src/project.rs` |
 | `graph` | Nodes. Shared by the whole project | same |
+| `media_item` | A file in the project | same |
+| `bin`, `smart_bin` | A folder in the Media panel; a saved search there | `crates/app_project/src/library.rs` |
+| `filing` | How a file or comp lies in the Media panel: bin, label, favourite, when it came | same |
+| `rule`, `filter` | What stands in the search field of Media: words, and exact filters | same |
+| `profile` | How the numbers in a file stand for colours | `crates/app_color/src/lib.rs` |
+| `light copy` | A smaller film the viewer plays instead of a heavy one | `crates/app_media/src/copies.rs` |
 | `prop` | A value with its keys, drivers and expression | `crates/app_project/src/animation.rs` |
 | `key` | A value at one frame (never "keyboard key" in the project crates) | same |
 | `driver` | Makes a value copy another one | same |

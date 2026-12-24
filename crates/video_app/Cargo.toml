@@ -13,6 +13,7 @@ app_commands.workspace = true
 app_expr.workspace = true
 app_format.workspace = true
 app_labels.workspace = true
+app_media.workspace = true
 app_panels.workspace = true
 app_render.workspace = true
 app_project.workspace = true
