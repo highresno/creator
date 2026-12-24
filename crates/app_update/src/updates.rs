@@ -120,7 +120,9 @@ impl Updates {
             installed: Some((installed.0, installed.1.to_owned())),
             channel: state.channel.unwrap_or(installed.0),
             automatic: state.automatic,
-            fault: state.went_back.take().map(Fault::WentBack),
+            fault: std::mem::take(&mut state.not_placed)
+                .then_some(Fault::Disk)
+                .or(state.went_back.take().map(Fault::WentBack)),
             history: state.history.clone(),
             bad: state.bad.clone(),
             is_first_time: state.coming.as_ref().is_some_and(|c| c.commit == installed.1),
@@ -182,13 +184,18 @@ impl Updates {
         self.ask(Ask::Dismiss);
     }
 
+    /// When the step is `Restarting` but the work could not be saved: everything goes on as before.
+    pub fn stay(&self) {
+        let mut look = lock(&self.look);
+        (look.step, look.fault) = (Step::Idle, Some(Fault::Disk));
+    }
+
     /// When the step is `Restarting` and all is saved. The app closes when this is `true`.
     pub fn hand_over(&self) -> bool {
         let done = place::hand_over(&self.program);
         if let Err(why) = &done {
             log::error!("the update could not be put in place: {why}");
-            let mut look = lock(&self.look);
-            (look.step, look.fault) = (Step::Idle, Some(Fault::Disk));
+            self.stay();
         }
         done.is_ok()
     }
@@ -232,6 +239,8 @@ impl Worker {
                     self.keep();
                 }
                 Ok(Ask::Dismiss) => self.change(|l| l.fault = None),
+                // He pressed twice: the one that has come must not be written over.
+                Ok(Ask::Update) if lock(&self.look).step != Step::Idle => {}
                 Ok(Ask::Update) => {
                     let fault = match self.fetch() {
                         Ok(()) | Err(None) => None,
@@ -294,17 +303,21 @@ impl Worker {
         let Some(build) = build else { return Ok(()) };
         let next = place::waiting(&self.folder);
         self.change(|l| (l.step, l.fault) = (Step::Downloading { done: 0, all: build.bytes }, None));
-        let came = fetch::file(&self.url(channel, &build.file), &next, |done| {
+        // Under a name of its own: a download that was left behind can never change one that is checked.
+        let part = next.with_extension(format!("{}.part", std::process::id()));
+        let came = fetch::file(&self.url(channel, &build.file), &part, |done| {
             self.change(|l| l.step = Step::Downloading { done, all: build.bytes });
             !self.canceled.load(Ordering::Relaxed)
         });
         came.map_err(|why| (why != FetchFault::Canceled).then_some(Fault::Offline))?;
         self.change(|l| l.step = Step::Verifying);
-        let sum = fetch::sha256(&next).map_err(|_| Some(Fault::Disk))?;
+        let sum = fetch::sha256(&part).map_err(|_| Some(Fault::Disk))?;
         if !sum.eq_ignore_ascii_case(&build.sha256) {
             log::error!("the update has the sum {sum}, not {}", build.sha256);
+            let _ = std::fs::remove_file(&part);
             return Err(Some(Fault::Damaged));
         }
+        std::fs::rename(&part, &next).map_err(|_| Some(Fault::Disk))?;
         make_runnable(&next);
         let coming = Entry { commit: build.commit.clone(), channel, at: now(), words };
         State { coming: Some(coming), ..State::read(&self.folder) }.write(&self.folder);

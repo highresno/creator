@@ -29,6 +29,8 @@ logic properly here, and never copy a fault. Read its README section for your fe
 - Something on screen: `cargo test -p video_app --test window` uses the real window and writes `target/window/*.png`. LOOK
   at them beside `reference/pictures/` (`reference/compare.py` measures). Add a test there for what you build: click, drag, look.
 - Then let someone who has not seen your work read the change: is every point there, and is anything built twice?
+- Many push here at once. When your whole check is green, rebase and run only `cargo xtask rules`, clippy for the workspace
+  and the tests of the crates you changed; then push. The build on GitHub runs the whole check again.
 - Push to `experimental`, rebased, no merge commits. Never to `main`; that is his decision each time.
 - First line of a commit: one plain sentence about what Magnus will notice.
 - Something that differs from the prototype: write it in `docs/deviations.md` with the reason. Visible ones are rare.

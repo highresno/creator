@@ -70,6 +70,11 @@ impl Autosave {
         Some(Work { file: self.file.clone(), project: Arc::clone(store.project()), work_on })
     }
 
+    /// Something is not written yet.
+    pub fn is_behind(&self, store: &Store) -> bool {
+        store.revision() != self.saved
+    }
+
     /// The write did not work (full disk, for example): try again soon.
     pub fn failed(&mut self) {
         self.saved = self.saved.wrapping_sub(1);

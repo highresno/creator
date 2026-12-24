@@ -33,6 +33,10 @@ impl<For: Copy + Send + 'static> FileDialogs<For> {
         Self { ctx: ctx.clone(), sender, chosen, open: false }
     }
 
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
     /// `several`: more than one file may be chosen. `folder` = where it opens. `frame` = the window it stands over.
     pub fn open(&mut self, what: Dialog<For>, several: bool, folder: Option<PathBuf>, frame: &eframe::Frame) {
         if self.open {

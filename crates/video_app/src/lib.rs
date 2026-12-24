@@ -3,6 +3,7 @@
 mod export;
 mod file_dialogs;
 mod log_file;
+mod one_window;
 mod picture;
 mod project_files;
 mod sound;
@@ -12,5 +13,7 @@ mod window;
 mod work_file;
 
 pub use log_file::write_log_in;
+pub use one_window::{Leaving, OneWindow};
 pub use picture::graphics_setup;
 pub use window::Window;
+pub use work_file::let_go_of_file;

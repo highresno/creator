@@ -65,28 +65,43 @@ fn change(program: &Path, old: &Path, time: Duration) {
     let next = waiting(&folder);
     let _ = fs::remove_file(folder.join(UP));
     // As long as the old one is closing, Windows does not let go of its file.
-    let changed = again_and_again(|| fs::copy(&next, program));
-    let up = changed.is_ok() && comes_up(program, &folder, time);
+    let placed = again_and_again(|| put(&next, program));
+    if let Err(why) = &placed {
+        log::error!("the new version could not be put in place: {why}");
+    }
+    let up = placed.is_ok() && comes_up(program, &folder, time);
     // Read now: the new one may have written in it as well.
     let mut state = State::read(&folder);
     if up {
         state.came_up();
-    } else {
+    } else if placed.is_ok() {
         state.did_not_come_up();
-        let _ = again_and_again(|| fs::copy(old, program));
+        let _ = again_and_again(|| put(old, program));
+    } else {
+        state.was_not_placed();
     }
     state.write(&folder);
     let _ = fs::remove_file(&next);
-    if state.went_back.is_some() {
+    if !up {
         let _ = Command::new(program).spawn();
     }
+}
+
+/// Whole or not at all, also when the power goes: there is always a program that can be started.
+fn put(from: &Path, to: &Path) -> io::Result<()> {
+    let new = to.with_extension("new");
+    fs::copy(from, &new)?;
+    fs::OpenOptions::new().write(true).open(&new)?.sync_all()?;
+    fs::rename(&new, to)
 }
 
 fn again_and_again<T>(mut what: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     let began = Instant::now();
     loop {
         match what() {
-            Err(_) if began.elapsed() < TIME_TO_CLOSE => std::thread::sleep(LOOK),
+            Err(why) if why.kind() != io::ErrorKind::NotFound && began.elapsed() < TIME_TO_CLOSE => {
+                std::thread::sleep(LOOK)
+            }
             done => return done,
         }
     }
@@ -127,6 +142,7 @@ mod tests {
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    /// `next` = what the new one does. Empty = it is gone.
     fn change_to(name: &str, next: &str) -> (State, String) {
         let folder = std::env::temp_dir().join(format!("app_update_{name}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
@@ -136,7 +152,9 @@ mod tests {
         let says = |what: &str| format!("echo {what} >> \"$(dirname \"$0\")/ran\"");
         script(&program, &says("old"));
         fs::copy(&program, &old).unwrap();
-        script(&waiting(&updates), &format!("{}\n{next}", says("new")));
+        if !next.is_empty() {
+            script(&waiting(&updates), &format!("{}\n{next}", says("new")));
+        }
         let entry = Entry { commit: "c2".into(), channel: Channel::Experimental, at: 1, words: vec!["new".into()] };
         State { coming: Some(entry), ..State::default() }.write(&updates);
         change(&program, &old, Duration::from_secs(1));
@@ -160,6 +178,12 @@ mod tests {
         let (state, ran) = change_to("crash", "exit 3");
         assert_eq!(ran, "new old ");
         assert_eq!((state.history.len(), state.bad, state.went_back), (0, vec!["c2".into()], Some("c2".into())));
+    }
+
+    #[test]
+    fn one_that_can_not_be_put_in_place_is_not_called_bad() {
+        let (state, ran) = change_to("gone", "");
+        assert_eq!((ran.as_str(), state.bad.len(), state.went_back, state.not_placed), ("old ", 0, None, true));
     }
 
     #[test]

@@ -89,3 +89,8 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | What is see-through in a comp is mixed with black in linear light in a film without alpha | It is how layers are mixed too, so a fade to nothing is the same as a fade to a black solid | no |
 | 2026-12-24 | At a cut to a film that is not read yet, the picture before the cut stands until it is | No flash of the checkerboard | yes |
 | 2026-12-24 | In a mask that is painted frame by frame, a frame without a stroke covers nothing | Only a mask nobody ever painted is no limit | yes |
+| 2026-12-24 | The app is open once. Starting it again brings the open one forward | Two would write over each other's work, and an update needs the program for itself | yes |
+| 2026-12-24 | Work the app found after a crash comes back by itself, with a message | Nothing to decide and nothing to lose; what it was made from is kept in the folder `recovered` | yes |
+| 2026-12-24 | An update waits for an export, a drag, an open file window and a field he writes in | The restart would else cut them short | no |
+| 2026-12-24 | Which comps are open as tabs, and where he looks, follow the PC and not the project file | A project file holds the work only, so looking around never makes it changed | no |
+| 2026-12-24 | Open, Save and Save as run while the window waits | They take milliseconds for a project file; to be moved to a thread of their own if a very large project shows it | no |

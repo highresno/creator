@@ -65,7 +65,10 @@ fn a_layout_is_dragged_to_another_place() {
     let mut bench = Bench::with(&["comp.new"]);
     let names = |bench: &mut Bench| bench.window().shell.layouts();
     let before = names(&mut bench);
-    bench.drag([1383.0, 20.0], [1560.0, 20.0]);
+    let painter = bench.harness.ctx.debug_painter();
+    let wide = |name: &String| app_ui_kit::paint::width(&painter, name, app_ui_kit::tokens::Type::Menu) + 26.0;
+    let first = 1594.0 - before.iter().map(wide).sum::<f32>() + 20.0;
+    bench.drag([first, 20.0], [1570.0, 20.0]);
     let after = names(&mut bench);
     assert_eq!(after, [before[1].clone(), before[2].clone(), before[0].clone()]);
     bench.picture("layouts_sorted");

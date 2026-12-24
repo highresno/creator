@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::{Path, PathBuf};
-use video_app::{Window, graphics_setup, write_log_in};
+use video_app::{OneWindow, Window, graphics_setup, let_go_of_file, write_log_in};
 
 /// The app's own folder. A code name, so that a new name for the app never loses his work.
 const FOLDER: &str = "video_app";
@@ -15,8 +15,13 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     let folder = own_folder();
+    let mut only = None;
     if let Some(folder) = &folder {
         let begun = begin_with_what_stable_has(folder);
+        only = OneWindow::open(folder);
+        if only.is_none() {
+            return Ok(());
+        }
         write_log_in(folder);
         if let Err(why) = begun {
             log::error!("what Stable has could not be copied: {why}");
@@ -29,7 +34,15 @@ fn main() -> eframe::Result {
         Err(_) => viewport,
     };
     let options = eframe::NativeOptions { viewport, wgpu_options: graphics_setup(), ..Default::default() };
-    let result = eframe::run_native(FOLDER, options, Box::new(|cc| Ok(Box::new(Window::new(cc, folder)?))));
+    let result = eframe::run_native(
+        FOLDER,
+        options,
+        Box::new(|cc| {
+            let mut window = Window::new(cc, folder)?;
+            window.leaving = only.map(|o| o.watch(&cc.egui_ctx)).unwrap_or_default();
+            Ok(Box::new(window))
+        }),
+    );
     if let Err(why) = &result {
         log::error!("the window could not open: {why}");
     }
@@ -51,11 +64,15 @@ fn begin_with_what_stable_has(folder: &Path) -> std::io::Result<()> {
     if folder.exists() || !stable.is_dir() {
         return Ok(());
     }
-    copy_all(&stable, folder)
+    // Whole or not at all, else it would go on with half of it for ever.
+    let half = folder.with_extension("new");
+    copy_all(&stable, &half)?;
+    let_go_of_file(&half);
+    std::fs::rename(half, folder)
 }
 
 /// Files that can be made again, or are in use, stay behind.
-const STAY: [&str; 4] = ["light_copies", "autosave", "log.txt", "log.before.txt"];
+const STAY: [&str; 6] = ["light_copies", "autosave", "log.txt", "log.before.txt", "app.lock", "come_forward"];
 
 fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;

@@ -1,10 +1,11 @@
 use crate::export::{Films, films_folder};
 use crate::file_dialogs::FileDialogs;
+use crate::one_window::Leaving;
 use crate::picture::EnginePicture;
 use crate::sound::Sound;
 use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
-use app_commands::{AppFiles, FilesFor};
+use app_commands::{AppFiles, FilesFor, Notice};
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_text::Fonts;
@@ -31,6 +32,7 @@ pub struct Window {
     began: Instant,
     is_up: bool,
     is_closing: bool,
+    pub leaving: Leaving,
 }
 
 impl Window {
@@ -46,8 +48,10 @@ impl Window {
         desk.app.updates = Updates::start(move || wake.request_repaint());
         let mut shell = Shell::default();
         let work = folder.as_ref().map(|folder| {
-            let (work, store) = WorkFile::open(folder);
+            let (mut work, store) = WorkFile::open(folder);
             desk.app.store = store;
+            let news = work.news.drain(..).map(|label| Notice { label, about: String::new() });
+            desk.app.notices.extend(news);
             work
         });
         let view = folder.map(|folder| {
@@ -75,6 +79,7 @@ impl Window {
             began,
             is_up,
             is_closing,
+            leaving: Leaving::default(),
         })
     }
 }
@@ -97,11 +102,19 @@ fn installed_fonts(files: Vec<PathBuf>) -> Receiver<Fonts> {
 }
 
 impl Window {
-    fn keep_all(&mut self) {
-        if let Some(work) = &mut self.work {
-            work.close(&self.desk.app.store);
+    /// Now and then, also while the window is hidden.
+    fn keep_work(&mut self, ctx: &Context) {
+        if let Some(work) = &mut self.work
+            && work.keep(&self.desk.app.store)
+        {
+            ctx.request_repaint_after(LOOK_AGAIN);
         }
-        self.keep_view(true);
+    }
+
+    /// Something that must not be cut short.
+    fn is_in_the_middle(&self, ctx: &Context) -> bool {
+        let app = &self.desk.app;
+        app.export.is_working() || app.store.is_dragging() || self.dialogs.is_open() || ctx.egui_wants_keyboard_input()
     }
 
     /// Says when this version has shown that it works, and makes room for the next one when it is ready.
@@ -111,15 +124,28 @@ impl Window {
             if self.is_up {
                 app_update::is_up();
             } else {
-                ctx.request_repaint_after(WORKS_AFTER);
+                ctx.request_repaint_after(LOOK_AGAIN);
             }
         }
-        if self.desk.app.updates.look().step == Step::Restarting && !self.is_closing {
-            self.keep_all();
-            self.is_closing = self.desk.app.updates.hand_over();
-            if self.is_closing {
-                ctx.send_viewport_cmd(ViewportCommand::Close);
-            }
+        if self.is_closing || self.desk.app.updates.look().step != Step::Restarting {
+            return;
+        }
+        if self.is_in_the_middle(ctx) {
+            ctx.request_repaint_after(LOOK_AGAIN);
+            return;
+        }
+        // The work is only let go of when the app has really closed: the change may still fail.
+        let saved = self.work.as_mut().map_or(Ok(()), |w| w.save(&self.desk.app.store));
+        self.keep_view(true);
+        if let Err(why) = saved {
+            log::error!("no update, the work could not be saved: {why}");
+            self.desk.app.updates.stay();
+            return;
+        }
+        self.is_closing = self.desk.app.updates.hand_over();
+        if self.is_closing {
+            self.leaving.now();
+            ctx.send_viewport_cmd(ViewportCommand::Close);
         }
     }
 
@@ -133,6 +159,9 @@ impl Window {
 
 /// A window that has been drawn for so long works.
 const WORKS_AFTER: Duration = Duration::from_secs(4);
+
+/// While something waits to be done and nobody touches the app.
+const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 /// The memory for decoded pictures: some seconds of 4K.
 const PICTURE_BYTES: usize = 3 << 30;
@@ -171,14 +200,20 @@ impl eframe::App for Window {
             picture.picture(&self.desk.app, self.shell.picture_divide());
             picture.look_after_thumbnails(ui.ctx(), &mut self.desk);
         }
-        if let Some(work) = &mut self.work {
-            work.keep(&self.desk.app.store);
-        }
         self.keep_view(false);
-        self.look_after_updates(ui.ctx());
+    }
+
+    /// Also when the window is hidden, unlike `ui`.
+    fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        self.keep_work(ctx);
+        self.look_after_updates(ctx);
     }
 
     fn on_exit(&mut self) {
-        self.keep_all();
+        self.leaving.now();
+        if let Some(work) = &mut self.work {
+            work.close(&self.desk.app.store);
+        }
+        self.keep_view(true);
     }
 }

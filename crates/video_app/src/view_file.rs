@@ -5,6 +5,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -21,7 +22,14 @@ impl ViewFile {
     pub fn open(folder: &Path) -> (Self, Kept) {
         let file = folder.join(FILE);
         let text = fs::read_to_string(&file).unwrap_or_default();
-        (Self { file, written: String::new(), looked: Instant::now() }, read(&text))
+        let (kept, whole) = read(&text);
+        if !whole && !text.is_empty() {
+            // A newer version may have written it: it can be put back.
+            let aside = folder.join("recovered").join(FILE);
+            let done = fs::create_dir_all(folder.join("recovered")).and_then(|()| fs::copy(&file, aside));
+            log::warn!("{FILE} was not whole, it is kept in the folder recovered: {}", done.is_ok());
+        }
+        (Self { file, written: String::new(), looked: Instant::now() }, kept)
     }
 
     /// Now and then, and when the app closes. Nothing is written when nothing is new.
@@ -36,7 +44,12 @@ impl ViewFile {
         }
         // Whole or not at all: the old one stays until the new one is there.
         let new = self.file.with_extension("new");
-        let done = fs::write(&new, &text).and_then(|()| fs::rename(&new, &self.file));
+        let write = || {
+            let mut file = fs::File::create(&new)?;
+            file.write_all(text.as_bytes())?;
+            file.sync_all()
+        };
+        let done = write().and_then(|()| fs::rename(&new, &self.file));
         if let Err(why) = done {
             log::error!("the layouts and settings could not be saved: {why}");
         }
@@ -44,22 +57,23 @@ impl ViewFile {
     }
 }
 
-/// Each part by itself: one that can not be read is as new, and the others are kept.
-fn read(text: &str) -> Kept {
+/// Each part by itself: one that can not be read is as new, and the others are kept. `false` = something was lost.
+fn read(text: &str) -> (Kept, bool) {
     let mut parts: Map<String, Value> = serde_json::from_str(text).unwrap_or_default();
-    Kept {
-        layouts: part(&mut parts, "layouts"),
-        open_comps: part(&mut parts, "open_comps"),
-        comp: part(&mut parts, "comp"),
-        preferences: part(&mut parts, "preferences"),
-        media: part(&mut parts, "media"),
-        settings_at: part(&mut parts, "settings_at"),
-        shelf: part(&mut parts, "shelf"),
-        export: part(&mut parts, "export"),
-        export_at: part(&mut parts, "export_at"),
-        view: part(&mut parts, "view"),
-    }
-    .sound()
+    let mut whole = !parts.is_empty();
+    let kept = Kept {
+        layouts: part(&mut parts, &mut whole, "layouts"),
+        open_comps: part(&mut parts, &mut whole, "open_comps"),
+        comp: part(&mut parts, &mut whole, "comp"),
+        preferences: part(&mut parts, &mut whole, "preferences"),
+        media: part(&mut parts, &mut whole, "media"),
+        settings_at: part(&mut parts, &mut whole, "settings_at"),
+        shelf: part(&mut parts, &mut whole, "shelf"),
+        export: part(&mut parts, &mut whole, "export"),
+        export_at: part(&mut parts, &mut whole, "export_at"),
+        view: part(&mut parts, &mut whole, "view"),
+    };
+    (kept.sound(), whole)
 }
 
 fn write(kept: &Kept) -> String {
@@ -83,10 +97,13 @@ fn value(part: &impl Serialize) -> Value {
     serde_json::to_value(part).unwrap_or_default()
 }
 
-fn part<T: DeserializeOwned + Default>(parts: &mut Map<String, Value>, name: &str) -> T {
+fn part<T: DeserializeOwned + Default>(parts: &mut Map<String, Value>, whole: &mut bool, name: &str) -> T {
     let Some(value) = parts.remove(name) else { return T::default() };
-    let read = serde_json::from_value(value);
-    read.inspect_err(|why| log::error!("{name} in {FILE} can not be read: {why}")).unwrap_or_default()
+    serde_json::from_value(value).unwrap_or_else(|why| {
+        log::error!("{name} in {FILE} can not be read: {why}");
+        *whole = false;
+        T::default()
+    })
 }
 
 #[cfg(test)]
@@ -99,7 +116,7 @@ mod tests {
         kept.layouts.save_as_new();
         (kept.view.rulers, kept.view.guide_opacity) = (true, 0.5);
         kept.view.guides.extend(app_commands::Guide::ALL);
-        assert_eq!(read(&write(&kept)), kept);
+        assert_eq!(read(&write(&kept)), (kept, true));
     }
 
     #[test]
@@ -107,7 +124,7 @@ mod tests {
         let mut kept = Kept::default();
         kept.layouts.save_as_new();
         let text = write(&kept).replacen("\"open_comps\": []", "\"open_comps\": \"?\"", 1);
-        assert_eq!(read(&text), kept);
-        assert_eq!(read("not a file"), Kept::default());
+        assert_eq!(read(&text), (kept, false));
+        assert_eq!(read("not a file"), (Kept::default(), false));
     }
 }

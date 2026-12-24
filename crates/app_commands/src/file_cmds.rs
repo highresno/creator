@@ -35,6 +35,8 @@ impl App {
         self.session.auto_key = old.auto_key;
         self.session.view_tool = old.view_tool;
         self.session.media.view = old.media.view;
+        self.session.view = old.view;
+        self.session.view.picked_guide = None;
         self.requests.clear();
         self.store = store;
         let first = self.store.project().comps().next().map(|c| c.id);

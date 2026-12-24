@@ -57,6 +57,7 @@ impl TopBar {
         }
         menu::show(ui.ctx(), bar.id, |m| {
             m.command(desk, "comp.new");
+            m.command(desk, "comp.switch");
             m.line();
             m.command(desk, "comp.close_all");
         });

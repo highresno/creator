@@ -28,6 +28,8 @@ pub(crate) struct State {
     pub bad: Vec<String>,
     /// The one that was gone back from, until he has been told.
     pub went_back: Option<String>,
+    /// The last one could not be put in place. The program is as it was.
+    pub not_placed: bool,
     /// What is being put in place, for the history when it has come up.
     pub coming: Option<Entry>,
 }
@@ -54,6 +56,11 @@ impl State {
             self.history.insert(0, entry);
             self.history.truncate(MOST);
         }
+    }
+
+    pub fn was_not_placed(&mut self) {
+        self.coming = None;
+        self.not_placed = true;
     }
 
     pub fn did_not_come_up(&mut self) {

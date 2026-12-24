@@ -19,6 +19,8 @@ pub struct WorkFile {
     written: Arc<Project>,
     autosave: Option<Autosave>,
     writing: Option<JoinHandle<Result<(), FileError>>>,
+    /// What he should know about how it was opened. Labels in `app_labels`.
+    pub news: Vec<&'static str>,
 }
 
 /// How many files that were written over are kept as they were.
@@ -30,21 +32,29 @@ impl WorkFile {
         let (last, left) = (last(folder), folder.join("autosave"));
         let saved = changed(&last);
         let mut found = None;
+        let mut news = Vec::new();
         for work in Autosave::left_behind(&left) {
             match work.project {
                 Ok(opened) if found.is_none() && saved.is_none_or(|s| work.changed > s) => {
                     log::warn!("the app did not close the normal way last time: went on from {}", work.file.display());
+                    news.push("message.recovered");
+                    // Safe under its new name before the old one is moved: the app may stop again at once.
+                    let kept = app_format::save_work(opened.store.project(), opened.work_on.as_deref(), &last);
                     found = Some((opened.store, opened.work_on));
+                    if let Err(why) = kept {
+                        log::error!("what was found could not be written down, so it stays where it is: {why}");
+                        continue;
+                    }
                 }
                 Ok(_) => {}
                 Err(why) => log::error!("{} can not be opened: {why}", work.file.display()),
             }
             set_aside(folder, &work.file);
         }
-        let (store, file) = found.or_else(|| open_last(folder, &last)).unwrap_or_default();
+        let (store, file) = found.or_else(|| open_last(folder, &last, &mut news)).unwrap_or_default();
         // The file may be older than this work, so the first time it is always written.
         let written = Arc::default();
-        let mut work = Self { folder: folder.to_path_buf(), file, written, autosave: None, writing: None };
+        let mut work = Self { folder: folder.to_path_buf(), file, written, autosave: None, writing: None, news };
         work.start(&store);
         (work, store)
     }
@@ -59,18 +69,21 @@ impl WorkFile {
         beside.map_or_else(|| self.folder.join("projects"), Path::to_path_buf)
     }
 
-    /// Every frame. Writing happens on another thread, so the window never waits for the disk.
-    pub fn keep(&mut self, store: &Store) {
-        let Some(autosave) = &mut self.autosave else { return };
+    /// Every frame. Writing happens on another thread, so the window never waits for the disk. `true` = something waits
+    /// to be written, so ask again soon.
+    pub fn keep(&mut self, store: &Store) -> bool {
+        let Some(autosave) = &mut self.autosave else { return false };
         if let Some(done) = self.writing.take_if(|w| w.is_finished()) {
             report(done, autosave);
         }
         if self.writing.is_some() {
-            return;
+            return true;
         }
         if let Some(work) = autosave.due(store, self.file.as_deref(), Instant::now()) {
             self.writing = Some(std::thread::spawn(move || Work::write(&work)));
+            return true;
         }
+        autosave.is_behind(store)
     }
 
     /// An empty project. What was open is saved first.
@@ -100,17 +113,22 @@ impl WorkFile {
         self.remember(store)
     }
 
-    /// The app closes. The autosave is only let go of when the work is safe.
-    pub fn close(&mut self, store: &Store) {
+    /// Everything is on the disk after this. The app goes on.
+    pub fn save(&mut self, store: &Store) -> Result<(), FileError> {
         // His own file may be on a disk that is gone: the work is then still in the app's folder.
         let in_file = match self.file.clone() {
             Some(file) => self.write_to(&file, store.project()),
             None => Ok(()),
         };
         if let Err(why) = in_file {
-            log::error!("the project file could not be written on the way out: {why}");
+            log::error!("the project file could not be written: {why}");
         }
-        match self.remember(store).and_then(|()| self.stop()) {
+        self.remember(store)
+    }
+
+    /// The app closes. The autosave is only let go of when the work is safe.
+    pub fn close(&mut self, store: &Store) {
+        match self.save(store).and_then(|()| self.stop()) {
             Ok(()) => log::info!("closed, the work is saved"),
             Err(why) => log::error!("could not save on the way out: {why}"),
         }
@@ -193,7 +211,7 @@ fn changed(file: &Path) -> Option<SystemTime> {
     fs::metadata(file).and_then(|m| m.modified()).ok()
 }
 
-fn open_last(folder: &Path, last: &Path) -> Option<(Store, Option<PathBuf>)> {
+fn open_last(folder: &Path, last: &Path, news: &mut Vec<&'static str>) -> Option<(Store, Option<PathBuf>)> {
     if !last.exists() {
         return None;
     }
@@ -201,6 +219,7 @@ fn open_last(folder: &Path, last: &Path) -> Option<(Store, Option<PathBuf>)> {
         Ok(opened) => opened,
         Err(why) => {
             log::error!("the last project can not be opened: {why}");
+            news.push("message.last_unreadable");
             // Never write over something that could not be read.
             set_aside(folder, last);
             return None;
@@ -215,8 +234,22 @@ fn open_last(folder: &Path, last: &Path) -> Option<(Store, Option<PathBuf>)> {
         Ok(newer) => Some((newer.store, Some(file))),
         Err(why) => {
             log::error!("{} can not be opened: {why}", file.display());
+            news.push("message.file_unreadable");
             Some((opened.store, None))
         }
+    }
+}
+
+/// For a copy of the app's folder: the work in it no longer belongs to his file, so the copy never writes there.
+pub fn let_go_of_file(folder: &Path) {
+    let last = last(folder);
+    if !last.exists() {
+        return;
+    }
+    let done = app_format::open(&last).and_then(|o| app_format::save_work(o.store.project(), None, &last));
+    if let Err(why) = done {
+        log::error!("the work in the copy could not be set free: {why}");
+        let _ = fs::remove_file(last);
     }
 }
 
@@ -283,6 +316,46 @@ mod tests {
         file.close(&store);
         let (_, store) = WorkFile::open(&folder);
         assert_eq!(store.project().comps().count(), 1);
+    }
+
+    #[test]
+    fn work_found_after_a_crash_survives_another_one() {
+        let folder = folder("crash");
+        let (mut file, mut store) = WorkFile::open(&folder);
+        add_comp(&mut store);
+        let work = file.autosave.as_mut().unwrap();
+        assert!(work.due(&store, None, Instant::now()).is_none());
+        let later = Instant::now() + std::time::Duration::from_secs(9);
+        work.due(&store, None, later).unwrap().write().unwrap();
+        // The lock goes, the file stays: that is a crash.
+        drop(file);
+        for _ in 0..2 {
+            let (file, store) = WorkFile::open(&folder);
+            assert_eq!(store.project().comps().count(), 1);
+            drop(file);
+        }
+    }
+
+    #[test]
+    fn a_saved_project_is_still_looked_after() {
+        let folder = folder("stay");
+        let (mut file, mut store) = WorkFile::open(&folder);
+        file.save(&store).unwrap();
+        assert!(!file.keep(&store));
+        add_comp(&mut store);
+        assert!(file.keep(&store), "it asks to be asked again");
+    }
+
+    #[test]
+    fn a_copy_of_the_folder_never_writes_in_his_file() {
+        let folder = folder("copy");
+        let (mut work, mut store) = WorkFile::open(&folder);
+        add_comp(&mut store);
+        work.save_as(&store, &folder.join("film")).unwrap();
+        work.close(&store);
+        let_go_of_file(&folder);
+        let (work, store) = WorkFile::open(&folder);
+        assert_eq!((work.file(), store.project().comps().count()), (None, 1));
     }
 
     fn comps(path: &Path) -> usize {
