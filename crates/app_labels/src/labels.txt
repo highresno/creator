@@ -1016,3 +1016,10 @@ layer.parent = Parent
 layer.no_parent = None
 message.failed = That did not work. It is in the log.
 message.not_a_number = Type a number, like 24 or 20*2
+# ---------- kinds of film an export can make ----------
+film_kind.prores_422_proxy = ProRes 422 Proxy
+film_kind.prores_422_lt = ProRes 422 LT
+film_kind.prores_422 = ProRes 422
+film_kind.prores_422_hq = ProRes 422 HQ
+film_kind.prores_4444 = ProRes 4444
+film_kind.prores_4444_xq = ProRes 4444 XQ

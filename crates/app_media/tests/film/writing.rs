@@ -46,7 +46,7 @@ fn a_film_reads_back_frame_for_frame() {
     for kind in FilmKind::ALL {
         let spec = spec(kind);
         let path = dir.path().join(format!("{}.mov", kind.code()));
-        let mut film = FilmWriter::create(&path, &spec).unwrap();
+        let mut film = FilmWriter::create(&path, &spec, true).unwrap();
         for n in 0..COUNT {
             film.push(&picture(spec.size, n)).unwrap();
             let from = n as usize * 1920;
@@ -62,7 +62,7 @@ fn a_film_reads_back_frame_for_frame() {
         assert_eq!(details.color_profile, Some("rec709"));
         assert!((details.facts.seconds - 1.2).abs() < 1e-9);
 
-        let mut reader = PictureReader::open(&path, spec.fps).unwrap().strict();
+        let mut reader = PictureReader::open_strict(&path, spec.fps, COUNT).unwrap();
         // Not in order: each frame is found by itself.
         for n in (0..COUNT).map(|i| i * 17 % COUNT) {
             let back = to_rgba(&reader.picture(Frame(n)).unwrap());
@@ -98,7 +98,7 @@ fn every_rate_and_odd_sizes_work() {
             let size = [101 + i as u32 * 2, 57 + i as u32];
             let path = dir.path().join(format!("{i}_{}.mov", kind.code()));
             let spec = FilmSpec { size, fps, sound: None, ..spec(kind) };
-            let mut film = FilmWriter::create(&path, &spec).unwrap();
+            let mut film = FilmWriter::create(&path, &spec, true).unwrap();
             (0..9).for_each(|n| film.push(&picture(size, n)).unwrap());
             film.finish().unwrap();
             let details = look_into(&path).unwrap();
@@ -121,7 +121,7 @@ fn the_colours_a_film_is_made_for_are_written_in_it() {
         let path = dir.path().join(format!("{code}.mov"));
         let color = FilmColor::from_profile(code).unwrap();
         let spec = FilmSpec { color, sound: None, ..spec(FilmKind::Prores4444) };
-        let mut film = FilmWriter::create(&path, &spec).unwrap();
+        let mut film = FilmWriter::create(&path, &spec, true).unwrap();
         film.push(&picture(spec.size, 3)).unwrap();
         film.finish().unwrap();
         assert_eq!(look_into(&path).unwrap().color_profile, Some(code));
@@ -137,7 +137,7 @@ fn a_film_that_is_not_finished_leaves_nothing_behind() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("film.mov");
     std::fs::write(&path, "the old film").unwrap();
-    let mut film = FilmWriter::create(&path, &spec(FilmKind::Prores422)).unwrap();
+    let mut film = FilmWriter::create(&path, &spec(FilmKind::Prores422), true).unwrap();
     film.push(&picture([192, 108], 0)).unwrap();
     drop(film);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "the old film");
@@ -156,19 +156,19 @@ fn what_can_not_be_done_is_refused_before_it_begins() {
         FilmSpec { sound: Some(FilmSound { rate: 48_000, channels: 0 }), ..good.clone() },
     ];
     for spec in bad {
-        assert!(matches!(FilmWriter::create(&path, &spec), Err(MediaError::Impossible(_))), "{spec:?}");
+        assert!(matches!(FilmWriter::create(&path, &spec, true), Err(MediaError::Impossible(_))), "{spec:?}");
     }
-    let mut film = FilmWriter::create(&path, &good).unwrap();
+    let mut film = FilmWriter::create(&path, &good, true).unwrap();
     assert!(matches!(film.push(&picture([100, 100], 0)), Err(MediaError::Impossible(_))));
     let nowhere = dir.path().join("no such folder/film.mov");
-    assert!(matches!(FilmWriter::create(&nowhere, &good), Err(MediaError::Missing(_))));
+    assert!(matches!(FilmWriter::create(&nowhere, &good, true), Err(MediaError::Missing(_))));
 }
 
 #[test]
 fn sound_that_is_too_loud_is_cut_off_and_nothing_else() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("loud.mov");
-    let mut film = FilmWriter::create(&path, &spec(FilmKind::Prores422)).unwrap();
+    let mut film = FilmWriter::create(&path, &spec(FilmKind::Prores422), true).unwrap();
     film.push(&picture([192, 108], 0)).unwrap();
     film.push_sound(&[1.5, -1.5, 1.0, -1.0, f32::NAN, 0.25]).unwrap();
     film.finish().unwrap();

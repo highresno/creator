@@ -11,15 +11,18 @@ use ffmpeg::format::Pixel;
 use ffmpeg::software::scaling;
 use ffmpeg::util::color;
 use ffmpeg::{Packet, Rational, decoder, frame};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 /// A picture and when it is to be shown.
 pub struct Shown {
     pub at: Moment,
+    /// When the next one is due. The file may not say; then it is the same as `at`.
+    pub until: Moment,
     pub picture: Picture,
 }
 
-/// Pictures in the order they are shown.
+/// Pictures in the order they are shown. A second decoder is written in this crate: only here are `Picture`s made.
 pub trait PictureStream: Send {
     /// The next picture. `None` after the last one.
     fn next(&mut self) -> Result<Option<Shown>, MediaError>;
@@ -28,8 +31,11 @@ pub trait PictureStream: Send {
     /// first picture after a jump can also be a later one; the reader above sees that and asks for an earlier place.
     fn jump(&mut self, at: Moment) -> Result<(), MediaError>;
 
-    /// Every picture stands on its own (ProRes, All-Intra), so a jump costs one picture.
+    /// Every picture stands on its own (ProRes, All-Intra), so a jump lands on the wanted one.
     fn is_intra(&self) -> bool;
+
+    /// From now on a picture that is damaged or lost in decoding is an error, also when the decoder can hide it.
+    fn be_strict(&mut self);
 }
 
 /// Decoding on the processor. Reads everything we support, 10-bit 4:2:2 included.
@@ -42,6 +48,38 @@ pub(crate) struct ProcessorDecoder {
     turns: u8,
     intra: bool,
     ended: bool,
+    /// The times of the packets that have not become a picture yet. Only kept when strict.
+    owed: Option<Owed>,
+}
+
+/// Finds pictures that the decoder dropped without a word.
+#[derive(Default)]
+struct Owed {
+    times: BTreeSet<i64>,
+    /// The first picture since the last jump. What belongs before it can not be decoded from here, and need not be.
+    first: Option<i64>,
+}
+
+impl Owed {
+    /// A picture came out. Pictures come in order, so an earlier one that has not come yet never will.
+    fn came(&mut self, time: i64) -> Result<(), MediaError> {
+        let first = *self.first.get_or_insert(time);
+        let later = self.times.split_off(&time);
+        let lost = self.times.range(first..).next().is_some();
+        self.times = later;
+        self.times.remove(&time);
+        if lost { Err(MediaError::Damaged("a picture could not be decoded".into())) } else { Ok(()) }
+    }
+
+    /// The decoder has given all it had. Nothing at all after a jump is no loss: it only landed too late.
+    fn ended(&mut self) -> Result<(), MediaError> {
+        let left = std::mem::take(&mut self.times);
+        let lost = self.first.is_some_and(|first| left.range(first..).next().is_some());
+        if lost {
+            return Err(MediaError::Damaged("the last pictures could not be decoded".into()));
+        }
+        Ok(())
+    }
 }
 
 impl ProcessorDecoder {
@@ -56,7 +94,11 @@ impl ProcessorDecoder {
         let turns = turns(&found);
         let decoder = open_decoder(&found)?;
         let intra = is_intra(decoder.id()) || is_intra_profile(decoder.profile());
-        Ok(Self { source, stream, base, decoder, convert: None, turns, intra, ended: false })
+        Ok(Self { source, stream, base, decoder, convert: None, turns, intra, ended: false, owed: None })
+    }
+
+    fn end(&mut self) -> Result<Option<Shown>, MediaError> {
+        self.owed.as_mut().map_or(Ok(()), Owed::ended).map(|()| None)
     }
 
     /// Gives the decoder one more packet. At the end of the file: tells it to hand out what it still holds.
@@ -65,7 +107,15 @@ impl ProcessorDecoder {
             let mut packet = Packet::empty();
             match packet.read(&mut self.source.input) {
                 Ok(()) if packet.stream() != self.stream => {}
-                Ok(()) => return self.decoder.send_packet(&packet).map_err(|e| MediaError::video("picture", e)),
+                Ok(()) => {
+                    if self.owed.is_some() && packet.is_corrupt() {
+                        return Err(MediaError::Damaged("a part of a picture is not there".into()));
+                    }
+                    if let (Some(owed), Some(time)) = (&mut self.owed, packet.pts()) {
+                        owed.times.insert(time);
+                    }
+                    return self.decoder.send_packet(&packet).map_err(|e| MediaError::video("picture", e));
+                }
                 Err(ffmpeg::Error::Eof) => {
                     self.ended = true;
                     return self.decoder.send_eof().map_err(|e| MediaError::video("end of file", e));
@@ -83,12 +133,19 @@ impl PictureStream for ProcessorDecoder {
             match self.decoder.receive_frame(&mut frame) {
                 Ok(()) => {
                     let time = frame.timestamp().or(frame.pts()).unwrap_or_default();
-                    let at = Moment(micros(time, self.base).saturating_sub(self.source.zero));
+                    if let Some(owed) = &mut self.owed {
+                        if frame.is_corrupt() || !frame.decode_error_flags().is_empty() {
+                            return Err(MediaError::Damaged("a picture is damaged".into()));
+                        }
+                        owed.came(time)?;
+                    }
+                    let place = |time| Moment(micros(time, self.base).saturating_sub(self.source.zero));
+                    let (at, until) = (place(time), place(time.saturating_add(frame.packet().duration.max(0))));
                     let picture = turned(to_picture(frame, &mut self.convert)?, self.turns, &mut self.convert)?;
-                    return Ok(Some(Shown { at, picture }));
+                    return Ok(Some(Shown { at, until, picture }));
                 }
-                Err(ffmpeg::Error::Eof) => return Ok(None),
-                Err(ffmpeg::Error::Other { errno: ffmpeg::error::EAGAIN }) if self.ended => return Ok(None),
+                Err(ffmpeg::Error::Eof) => return self.end(),
+                Err(ffmpeg::Error::Other { errno: ffmpeg::error::EAGAIN }) if self.ended => return self.end(),
                 Err(ffmpeg::Error::Other { errno: ffmpeg::error::EAGAIN }) => self.feed()?,
                 Err(e) => return Err(MediaError::video("picture", e)),
             }
@@ -99,7 +156,16 @@ impl PictureStream for ProcessorDecoder {
         self.source.seek(at)?;
         self.decoder.flush();
         self.ended = false;
+        if let Some(owed) = &mut self.owed {
+            *owed = Owed::default();
+        }
         Ok(())
+    }
+
+    fn be_strict(&mut self) {
+        use ffmpeg::codec::decoder::Check;
+        self.decoder.check(Check::CRC | Check::BITSTREAM | Check::BUFFER | Check::EXPLODE);
+        self.owed = Some(Owed::default());
     }
 
     fn is_intra(&self) -> bool {
@@ -183,17 +249,32 @@ pub(crate) fn coding(space: color::Space, range: color::Range, height: u32) -> C
     Coding { matrix, full_range: range == color::Range::JPEG }
 }
 
-fn to_picture(frame: frame::Video, convert: &mut Option<Scaler>) -> Result<Picture, MediaError> {
-    let old = matches!(frame.format(), Pixel::YUVJ420P | Pixel::YUVJ422P | Pixel::YUVJ444P);
-    let range = if old { color::Range::JPEG } else { frame.color_range() };
-    let coding = coding(frame.color_space(), range, frame.height());
+/// Old formats have the full range in their name.
+pub(crate) fn range(format: Pixel, said: color::Range) -> color::Range {
+    let full = matches!(format, Pixel::YUVJ420P | Pixel::YUVJ422P | Pixel::YUVJ444P);
+    if full { color::Range::JPEG } else { said }
+}
+
+fn to_picture(mut frame: frame::Video, convert: &mut Option<Scaler>) -> Result<Picture, MediaError> {
+    let coding = coding(frame.color_space(), range(frame.format(), frame.color_range()), frame.height());
+    // The J formats are the same planes with the full range in their name. The scaler would then change the numbers.
+    match frame.format() {
+        Pixel::YUVJ420P => frame.set_format(Pixel::YUV420P),
+        Pixel::YUVJ422P => frame.set_format(Pixel::YUV422P),
+        Pixel::YUVJ444P => frame.set_format(Pixel::YUV444P),
+        _ => {}
+    }
     let (frame, layout) = match layout(frame.format()) {
         Some(layout) => (frame, layout),
         None => {
             // Unusual packings lose nothing on the way: brightness and colour side by side stay so, all else is RGB.
             let to = match frame.format() {
                 Pixel::UYVY422 | Pixel::YUYV422 | Pixel::YVYU422 => Pixel::YUV422P,
-                Pixel::NV12 => Pixel::YUV420P,
+                Pixel::NV12 | Pixel::NV21 => Pixel::YUV420P,
+                Pixel::NV16 => Pixel::YUV422P,
+                Pixel::P010LE => Pixel::YUV420P10LE,
+                Pixel::P210LE => Pixel::YUV422P10LE,
+                Pixel::YUV440P | Pixel::YUV411P | Pixel::YUV410P => Pixel::YUV444P,
                 _ => Pixel::RGBA64LE,
             };
             let size = [frame.width(), frame.height()];

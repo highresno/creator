@@ -40,27 +40,33 @@ impl Weight {
     }
 }
 
-/// Reads a little of the film and takes the time.
-pub fn weigh(path: &Path, details: &Details) -> Result<Weight, MediaError> {
+/// Reads a little of the film and takes the time. `go_on` is asked before each picture, and may take its time.
+pub fn weigh(path: &Path, details: &Details, mut go_on: impl FnMut() -> bool) -> Result<Weight, MediaError> {
     let (Some(fps), Some(facts)) = (details.facts.fps, &details.picture) else {
         return Ok(Weight { picture: 0.0, jump: 0.0 });
     };
     let mut reader = PictureReader::open(path, fps)?;
+    let mut seconds_for = |frame: Frame| {
+        if !go_on() {
+            return Err(MediaError::Canceled);
+        }
+        let start = Instant::now();
+        reader.picture(frame).map(|_| start.elapsed().as_secs_f64())
+    };
     // The first pictures wait for the decoder's threads to fill up; they do not count.
     let warm = Frame((facts.frames - 1).min(8));
-    reader.picture(warm)?;
+    seconds_for(warm)?;
     let count = (facts.frames - 1 - warm.0).clamp(0, 32);
-    let start = Instant::now();
+    let mut playing = 0.0;
     for n in 1..=count {
-        reader.picture(warm + Frame(n))?;
+        playing += seconds_for(warm + Frame(n))?;
     }
-    let picture = start.elapsed().as_secs_f64() / count.max(1) as f64;
-    let start = Instant::now();
+    let mut jumping = 0.0;
     let places = [70, 20, 90, 45];
     for part in places {
-        reader.picture(Frame(facts.frames * part / 100))?;
+        jumping += seconds_for(Frame(facts.frames * part / 100))?;
     }
-    Ok(Weight { picture, jump: start.elapsed().as_secs_f64() / places.len() as f64 })
+    Ok(Weight { picture: playing / count.max(1) as f64, jump: jumping / places.len() as f64 })
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -76,7 +82,7 @@ pub enum CopyState {
     Failed(MediaError),
 }
 
-/// Makes and keeps light copies, on a thread of its own.
+/// Makes and keeps light copies, on a thread of its own. Dropping it waits for the picture that is being read.
 pub struct LightCopies {
     shared: Arc<Shared>,
     worker: Option<JoinHandle<()>>,
@@ -90,11 +96,25 @@ struct Shared {
 
 #[derive(Default)]
 struct State {
-    films: HashMap<PathBuf, CopyState>,
-    /// The film, and whether to make a copy even when it is light.
-    queue: VecDeque<(PathBuf, bool)>,
+    films: HashMap<PathBuf, Film>,
+    queue: VecDeque<PathBuf>,
+    clock: u64,
     paused: bool,
     closing: bool,
+}
+
+struct Film {
+    state: CopyState,
+    /// Make a copy even when it is light.
+    always: bool,
+    /// Another number when it was forgotten and asked for again: what was found out before is about an old film.
+    born: u64,
+}
+
+/// One film at one time.
+struct Job {
+    film: PathBuf,
+    born: u64,
 }
 
 impl LightCopies {
@@ -124,21 +144,27 @@ impl LightCopies {
 
     fn ask(&self, film: &Path, always: bool) {
         let mut state = self.shared.lock();
-        let known = state.films.get(film);
-        if known.is_none() || always && known == Some(&CopyState::NotNeeded) {
-            state.films.insert(film.to_owned(), CopyState::Waiting);
-            state.queue.push_back((film.to_owned(), always));
-            self.shared.changed.notify_all();
+        if let Some(known) = state.films.get_mut(film) {
+            // The one at work looks at `always` when it has weighed the film.
+            known.always |= always;
+            if !always || known.state != CopyState::NotNeeded {
+                return;
+            }
         }
+        state.clock += 1;
+        let born = state.clock;
+        state.films.insert(film.to_owned(), Film { state: CopyState::Waiting, always, born });
+        state.queue.push_back(film.to_owned());
+        self.shared.changed.notify_all();
     }
 
     pub fn state(&self, film: &Path) -> CopyState {
-        self.shared.lock().films.get(film).cloned().unwrap_or(CopyState::Unknown)
+        self.shared.lock().films.get(film).map_or(CopyState::Unknown, |f| f.state.clone())
     }
 
     /// The copy, when it is ready.
     pub fn ready(&self, film: &Path) -> Option<PathBuf> {
-        match self.shared.lock().films.get(film) {
+        match self.shared.lock().films.get(film).map(|f| &f.state) {
             Some(CopyState::Ready(copy)) => Some(copy.clone()),
             _ => None,
         }
@@ -155,13 +181,13 @@ impl LightCopies {
         let mut state = self.shared.lock();
         // One that is being made is let go by the worker, which looks here after each picture.
         state.films.remove(film);
-        state.queue.retain(|(path, _)| path != film);
+        state.queue.retain(|path| path != film);
     }
 
     /// Removes the copies that were not used for longest until they take at most `most_bytes`. Those in use now stay.
     pub fn tidy(&self, most_bytes: u64) -> Result<(), MediaError> {
         let state = self.shared.lock();
-        let used = |path: &Path| state.films.values().any(|s| matches!(s, CopyState::Ready(p) if p == path));
+        let used = |path: &Path| state.films.values().any(|f| matches!(&f.state, CopyState::Ready(p) if p == path));
         let mut all: Vec<(SystemTime, u64, PathBuf)> = files_in(&self.shared.folder)?
             .filter(|p| p.extension().is_some_and(|e| e == "mov"))
             .filter_map(|p| p.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len(), p))))
@@ -201,32 +227,34 @@ impl Shared {
     }
 
     fn work(&self) {
-        while let Some((film, always)) = self.next() {
-            let result = self.look_after(&film, always);
+        while let Some(job) = self.next() {
+            let result = self.look_after(&job);
             let mut state = self.lock();
             // Forgotten meanwhile: then nobody wants to know.
-            if let Some(place) = state.films.get_mut(&film) {
-                *place = result.unwrap_or_else(CopyState::Failed);
+            if let Some(film) = state.film(&job) {
+                film.state = result.unwrap_or_else(CopyState::Failed);
             }
         }
     }
 
-    fn next(&self) -> Option<(PathBuf, bool)> {
+    fn next(&self) -> Option<Job> {
         let mut state = self.lock();
         loop {
             if state.closing {
                 return None;
             }
             if !state.paused
-                && let Some(next) = state.queue.pop_front()
+                && let Some(film) = state.queue.pop_front()
             {
-                return Some(next);
+                let born = state.films.get(&film).map_or(0, |f| f.born);
+                return Some(Job { film, born });
             }
             state = self.changed.wait(state).unwrap_or_else(PoisonError::into_inner);
         }
     }
 
-    fn look_after(&self, film: &Path, always: bool) -> Result<CopyState, MediaError> {
+    fn look_after(&self, job: &Job) -> Result<CopyState, MediaError> {
+        let film = &*job.film;
         let copy = self.folder.join(format!("{:016x}.mov", fingerprint(film)?));
         let details = look_into(film)?;
         if copy.exists() && fits(&copy, &details) {
@@ -237,19 +265,21 @@ impl Shared {
         let Some(fps) = details.facts.fps.filter(|_| details.facts.kind == MediaKind::Video) else {
             return Ok(CopyState::NotNeeded);
         };
-        if !always && !weigh(film, &details)?.is_heavy(fps) {
+        let is_wanted = || self.lock().film(job).is_some_and(|f| f.always);
+        if !is_wanted() && !weigh(film, &details, || self.go_on(job, None))?.is_heavy(fps) && !is_wanted() {
             return Ok(CopyState::NotNeeded);
         }
-        make(film, &details, &copy, |part| self.go_on(film, part)).map(CopyState::Ready)
+        make(film, &details, &copy, |part| self.go_on(job, Some(part))).map(CopyState::Ready)
     }
 
     /// Between two pictures: tells how far it is, waits while paused, and says whether to go on.
-    fn go_on(&self, film: &Path, part: f32) -> bool {
+    fn go_on(&self, job: &Job, part: Option<f32>) -> bool {
         let mut state = self.lock();
         loop {
             let closing = state.closing;
-            match state.films.get_mut(film) {
-                Some(place) if !closing => *place = CopyState::Making(part),
+            match (state.film(job), part) {
+                (Some(film), Some(part)) if !closing => film.state = CopyState::Making(part),
+                (Some(_), None) if !closing => {}
                 _ => return false,
             }
             if !state.paused {
@@ -257,6 +287,13 @@ impl Shared {
             }
             state = self.changed.wait(state).unwrap_or_else(PoisonError::into_inner);
         }
+    }
+}
+
+impl State {
+    /// What is known about a film, if it is still the same one.
+    fn film(&mut self, job: &Job) -> Option<&mut Film> {
+        self.films.get_mut(&job.film).filter(|f| f.born == job.born)
     }
 }
 
@@ -305,7 +342,7 @@ fn make(
         color: FilmColor::Rec709,
         sound: None,
     };
-    let mut writer = FilmWriter::create(copy, &spec)?;
+    let mut writer = FilmWriter::create(copy, &spec, true)?;
     let mut scaler = None;
     for n in 0..facts.frames {
         if !go_on(n as f32 / facts.frames as f32) {

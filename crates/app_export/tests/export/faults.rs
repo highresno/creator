@@ -1,7 +1,7 @@
 //! What goes wrong is said, and leaves nothing behind.
 
 use crate::common::{Painter, Scene, export, span, start, waiting};
-use app_export::{ExportError, ExportState};
+use app_export::{ExportError, ExportState, PictureFault};
 use app_media::{FilmKind, MediaError};
 use app_project::{LayerKind, Name};
 use app_time::{Fps, Frame};
@@ -43,7 +43,13 @@ fn a_picture_or_sound_that_fails_stops_the_film_and_says_where() {
     let fails = |plan, painter| start(plan, painter).unwrap().wait().unwrap_err();
 
     let error = fails(scene.plan(), Painter { fault_at: Some(31), ..Painter::default() });
-    assert_eq!(error, ExportError::Picture { frame: Frame(31), what: "no memory left on the graphics card".into() });
+    assert_eq!(
+        error,
+        ExportError::Picture {
+            frame: Frame(31),
+            fault: PictureFault::Engine("no memory left on the graphics card".into())
+        }
+    );
     let error = fails(scene.plan(), Painter { wrong_size: true, ..Painter::default() });
     assert!(matches!(error, ExportError::Film(MediaError::Impossible(_))), "{error:?}");
     let error = fails(scene.plan(), Painter { panic_at: Some(7), ..Painter::default() });

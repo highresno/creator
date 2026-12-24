@@ -4,7 +4,8 @@ use crate::MediaError;
 use app_media_ffi::ffmpeg;
 use ffmpeg::format::context::Input;
 use ffmpeg::format::stream::Disposition;
-use ffmpeg::{Rational, Stream, media};
+use ffmpeg::{Packet, Rational, Stream, media};
+use std::io::Read;
 use std::path::Path;
 use std::sync::Once;
 
@@ -57,12 +58,79 @@ impl Source {
     }
 
     /// Goes to a place from where `at` can be decoded, or close to it. 0 is always the very start of the file.
+    /// How long one stream goes on after moment 0, in micro-seconds. Some files (MKV) only say how long all of them
+    /// together are, which can be the sound that runs on after the last picture. Then the end is read. Seeks: before
+    /// reading.
+    pub fn length(&mut self, index: usize) -> Result<i64, MediaError> {
+        let stream = self.stream(index)?;
+        let base = stream.time_base();
+        let begins = |start: i64| if start == NONE { 0 } else { micros(start, base).saturating_sub(self.zero) };
+        if !matches!(stream.duration(), NONE | 0) {
+            return Ok(begins(stream.start_time()).saturating_add(micros(stream.duration(), base)));
+        }
+        if let Some(end) = stream.metadata().get("DURATION").and_then(clock) {
+            return Ok(end.saturating_sub(self.zero));
+        }
+        let whole = self.input.duration().max(0);
+        let mut end = self.last_end(index, whole - Moment::SECOND)?;
+        if end.is_none() {
+            end = self.last_end(index, 0)?;
+        }
+        self.seek(Moment(0))?;
+        Ok(end.unwrap_or(whole))
+    }
+
+    /// Where the last packet of a stream ends, looking from `from` on.
+    fn last_end(&mut self, index: usize, from: i64) -> Result<Option<i64>, MediaError> {
+        let base = self.stream(index)?.time_base();
+        self.seek(Moment(from.max(0)))?;
+        let mut end = None;
+        let mut packet = Packet::empty();
+        while packet.read(&mut self.input).is_ok() {
+            if packet.stream() == index
+                && let Some(time) = packet.pts()
+            {
+                let at = micros(time.saturating_add(packet.duration().max(0)), base).saturating_sub(self.zero);
+                end = end.max(Some(at));
+            }
+        }
+        Ok(end)
+    }
+
     pub fn seek(&mut self, at: Moment) -> Result<(), MediaError> {
         // What is needed for the first picture or sound can lie before it in time (B pictures, an encoder warming up).
         let before = if at.0 <= 0 { Moment::SECOND } else { 0 };
         let target = self.zero.saturating_add(at.0.max(0)) - before;
         let exact = self.input.seek(target, ..target);
         exact.or_else(|_| self.input.seek(target, ..)).map_err(|e| MediaError::video("seek", e))
+    }
+}
+
+/// `00:01:02.500000000` in micro-seconds.
+fn clock(text: &str) -> Option<i64> {
+    let seconds = text.split(':').try_fold(0.0, |sum, part| Some(sum * 60.0 + part.trim().parse::<f64>().ok()?))?;
+    (seconds > 0.0 && seconds < 1e9).then_some((seconds * 1e6).round() as i64)
+}
+
+/// An error when a file does not end where it says it does, as far as the kind of file tells in its first bytes. An MXF has its list
+/// of pictures at the end. Without it, places in the film are guessed, and a guess is a wrong frame without a warning.
+pub(crate) fn check_whole(path: &Path) -> Result<(), MediaError> {
+    let disk = |e| MediaError::disk(path, &e);
+    let mut file = std::fs::File::open(path).map_err(disk)?;
+    let length = file.metadata().map_err(disk)?.len();
+    let mut head = Vec::new();
+    file.by_ref().take(64).read_to_end(&mut head).map_err(disk)?;
+    // The header partition (SMPTE 377-1): a 16-byte key, the length, 24 bytes of other things, and where the footer is.
+    if !head.starts_with(&[6, 0x0e, 0x2b, 0x34, 2, 5, 1, 1, 0x0d, 1, 2, 1, 1, 2]) {
+        return Ok(());
+    }
+    let long = head.get(16).map_or(0, |b| if b & 0x80 == 0 { 1 } else { 1 + usize::from(b & 0x7f) });
+    let at = 16 + long + 24;
+    let footer = head.get(at..).and_then(|b| b.first_chunk()).map_or(0, |b| u64::from_be_bytes(*b));
+    if footer > 0 && footer < length {
+        Ok(())
+    } else {
+        Err(MediaError::Damaged(format!("{}: the end is missing", path.display())))
     }
 }
 

@@ -5,7 +5,7 @@ use crate::decode::{self, is_intra, is_intra_profile};
 use crate::error::MediaError;
 use crate::picture::{Chroma, Coding, Layout};
 use crate::sound::SoundFacts;
-use crate::source::{NONE, Source, micros};
+use crate::source::Source;
 use crate::still;
 use app_media_ffi::ffmpeg;
 use app_project::{MediaFacts, MediaKind};
@@ -48,8 +48,8 @@ pub fn look_into(path: &Path) -> Result<Details, MediaError> {
     if let Some(head) = still::head(path)? {
         return Ok(of_still(head));
     }
-    let source = Source::open(path)?;
-    let sound = SoundFacts::of(&source)?;
+    let mut source = Source::open(path)?;
+    let sound = SoundFacts::of(&mut source)?;
     let Some(video) = source.video else {
         let Some(sound) = sound else {
             return Err(MediaError::Unknown(format!("{}: no pictures and no sound", path.display())));
@@ -59,14 +59,11 @@ pub fn look_into(path: &Path) -> Result<Details, MediaError> {
         return Ok(Details { facts, picture: None, sound: Some(sound), color_profile: None });
     };
 
+    let long = source.length(video)?.max(0);
     let stream = source.stream(video)?;
     let decoder = decode::open_decoder(&stream)?;
     let fps = rate(stream.avg_frame_rate(), stream.rate());
-    let long = match stream.duration() {
-        NONE | 0 => source.input.duration().max(0),
-        time => micros(time, stream.time_base()),
-    };
-    let frames = (long as f64 / 1e6 * fps.per_second()).round().max(1.0) as i64;
+    let frames = frames_in(long, fps).max(1);
 
     let stored_size = [decoder.width(), decoder.height()];
     if stored_size.contains(&0) {
@@ -81,12 +78,13 @@ pub fn look_into(path: &Path) -> Result<Details, MediaError> {
         _ => of_unusual(decoder.format()),
     };
     let tagged = color_profile::of_tags(decoder.color_primaries(), decoder.color_transfer_characteristic());
+    let range = decode::range(decoder.format(), decoder.color_range());
     let picture = PictureFacts {
         format: ffmpeg::decoder::find(decoder.id()).map_or_else(String::new, |c| c.name().to_owned()),
         stored_size,
         bits,
         chroma,
-        coding: decode::coding(decoder.color_space(), decoder.color_range(), decoder.height()),
+        coding: decode::coding(decoder.color_space(), range, decoder.height()),
         alpha,
         intra: is_intra(decoder.id()) || is_intra_profile(decoder.profile()),
         interlaced: app_media_ffi::is_interlaced(&stream),
@@ -103,10 +101,25 @@ pub fn look_into(path: &Path) -> Result<Details, MediaError> {
     Ok(Details { facts, picture: Some(picture), sound, color_profile })
 }
 
+fn frames_in(micros: i64, fps: Fps) -> i64 {
+    (micros as f64 / 1e6 * fps.per_second()).round() as i64
+}
+
+/// What a film we have just written holds: its size, its frames at the rate it was written with (what `look_into` takes
+/// for the rate is another matter) and its moments of sound.
+pub(crate) fn read_back(path: &Path, fps: Fps) -> Result<([u32; 2], i64, i64), MediaError> {
+    let mut source = Source::open(path)?;
+    let moments = SoundFacts::of(&mut source)?.map_or(0, |s| s.moments);
+    let Some(video) = source.video else { return Err(MediaError::Damaged("there is no picture in it".into())) };
+    let frames = frames_in(source.length(video)?, fps);
+    let decoder = decode::open_decoder(&source.stream(video)?)?;
+    Ok(([decoder.width(), decoder.height()], frames, moments))
+}
+
 fn of_still(head: still::Head) -> Details {
     let picture = PictureFacts {
         format: head.kind.to_owned(),
-        stored_size: head.size,
+        stored_size: head.stored_size,
         bits: head.bits,
         chroma: None,
         coding: Coding::default(),
@@ -162,7 +175,7 @@ const USUAL: [(u32, u32); 13] = [
 fn usual(rate: Fps) -> Option<Fps> {
     let off = |f: &Fps| (f.per_second() / rate.per_second() - 1.0).abs();
     let usual = USUAL.iter().filter_map(|(n, d)| Fps::new(*n, *d).ok());
-    usual.min_by(|a, b| off(a).total_cmp(&off(b))).filter(|f| off(f) < 0.005)
+    usual.min_by(|a, b| off(a).total_cmp(&off(b))).filter(|f| off(f) < 0.002)
 }
 
 fn rate(average: Rational, smallest: Rational) -> Fps {
@@ -189,6 +202,7 @@ mod tests {
         assert_eq!(read(2997, 100), (30000, 1001));
         assert_eq!(read(30, 1), (30, 1));
         assert_eq!(read(15, 1), (15, 1));
+        assert_eq!(read(241, 10), (241, 10));
         assert_eq!(read(0, 0), (25, 1));
         let skips = rate(Rational::new(49, 2), Rational::new(30, 1));
         assert_eq!(<(u32, u32)>::from(skips), (30, 1));

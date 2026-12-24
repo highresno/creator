@@ -1,7 +1,7 @@
 //! Sound from a file, exact to the sample, at the file's own rate.
 
 use crate::error::MediaError;
-use crate::source::{Moment, NONE, Source, rescale};
+use crate::source::{Moment, Source, check_whole, rescale};
 use app_media_ffi::ffmpeg;
 use app_media_ffi::keep_streams;
 use ffmpeg::codec::Id;
@@ -40,9 +40,10 @@ pub enum Channel {
 }
 
 impl SoundFacts {
-    pub(crate) fn of(source: &Source) -> Result<Option<Self>, MediaError> {
-        let Some(first) = source.sound.first() else { return Ok(None) };
-        let stream = source.stream(*first)?;
+    pub(crate) fn of(source: &mut Source) -> Result<Option<Self>, MediaError> {
+        let Some(first) = source.sound.first().copied() else { return Ok(None) };
+        let long = source.length(first)?;
+        let stream = source.stream(first)?;
         let decoder = open(&stream)?;
         let rate = decoder.rate();
         if rate == 0 || decoder.channels() == 0 {
@@ -52,14 +53,7 @@ impl SoundFacts {
             2 => vec![Channel::Left, Channel::Right],
             _ => channels(&decoder),
         };
-        let moments = match (stream.duration(), source.input.duration()) {
-            (NONE | 0, whole) => rescale(whole.max(0), Rational::new(1, 1_000_000), i64::from(rate)),
-            (time, _) => {
-                let start = if stream.start_time() == NONE { 0 } else { stream.start_time() };
-                let zero = rescale(source.zero, Rational::new(1, 1_000_000), i64::from(rate));
-                rescale(start.saturating_add(time), stream.time_base(), i64::from(rate)) - zero
-            }
-        };
+        let moments = rescale(long, Rational::new(1, 1_000_000), i64::from(rate));
         let format = ffmpeg::decoder::find(decoder.id()).map_or_else(String::new, |c| c.name().to_owned());
         Ok(Some(Self { format, rate, channels, moments: moments.max(0) }))
     }
@@ -78,8 +72,8 @@ pub struct SoundReader {
 
 impl SoundReader {
     pub fn open(path: &Path) -> Result<Self, MediaError> {
-        let source = Source::open(path)?;
-        let Some(facts) = SoundFacts::of(&source)? else {
+        let mut source = Source::open(path)?;
+        let Some(facts) = SoundFacts::of(&mut source)? else {
             return Err(MediaError::Impossible(format!("{}: there is no sound in it", path.display())));
         };
         // A camera's left and right are streams of their own; each gets its own place in the file.
@@ -92,6 +86,14 @@ impl SoundReader {
             tracks.insert(0, Track::new(source, first, facts.moments)?);
         }
         Ok(Self { facts, tracks, broken: None })
+    }
+
+    /// For export: sound that is damaged, or ends before the file says it does, is an error instead of silence.
+    pub fn open_strict(path: &Path) -> Result<Self, MediaError> {
+        check_whole(path)?;
+        let mut reader = Self::open(path)?;
+        reader.tracks.iter_mut().for_each(|t| t.strict = true);
+        Ok(reader)
     }
 
     pub fn facts(&self) -> &SoundFacts {
@@ -155,6 +157,9 @@ struct Track {
     ended: bool,
     /// From here on there is nothing: what the file says plus a second, or less once we have been there.
     silent_from: i64,
+    /// Where the file says the end is.
+    said: i64,
+    strict: bool,
 }
 
 impl Track {
@@ -179,6 +184,8 @@ impl Track {
             grid: None,
             ended: false,
             silent_from: moments.saturating_add(rate),
+            said: moments,
+            strict: false,
         })
     }
 
@@ -197,6 +204,10 @@ impl Track {
                 return Ok(());
             }
             if !self.decode()? {
+                // The encoder's last block can be cut a little short. More than a tenth of a second is missing.
+                if self.strict && self.block_end() < self.said - self.rate / 10 {
+                    return Err(MediaError::Damaged("the sound ends before the file does".into()));
+                }
                 self.silent_from = self.block_end();
                 return Ok(());
             }
@@ -257,6 +268,7 @@ impl Track {
                 Err(ffmpeg::Error::Eof) => return Ok(false),
                 Err(ffmpeg::Error::Other { errno: ffmpeg::error::EAGAIN }) if self.ended => return Ok(false),
                 Err(ffmpeg::Error::Other { errno: ffmpeg::error::EAGAIN }) => self.feed()?,
+                Err(ffmpeg::Error::InvalidData) if !self.strict => {}
                 Err(e) => return Err(MediaError::video("sound", e)),
             }
         }
@@ -294,7 +306,8 @@ impl Track {
                 Ok(()) => {
                     return match self.decoder.send_packet(&packet) {
                         // One bad packet is a short silence, not the end of the sound.
-                        Ok(()) | Err(ffmpeg::Error::InvalidData) => Ok(()),
+                        Ok(()) => Ok(()),
+                        Err(ffmpeg::Error::InvalidData) if !self.strict => Ok(()),
                         Err(e) => Err(MediaError::video("sound", e)),
                     };
                 }

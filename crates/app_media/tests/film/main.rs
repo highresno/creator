@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod common;
+mod damage;
 mod pool;
 mod reading;
 mod stills;

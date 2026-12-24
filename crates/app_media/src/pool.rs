@@ -9,14 +9,19 @@ use crate::still::read_still;
 use app_project::MediaKind;
 use app_time::Frame;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 /// Places in one file that are read at the same time, for a film that is on screen more than once.
 const READERS_EACH: usize = 3;
-/// Files that are kept open.
-const FILES_OPEN: usize = 24;
+/// Files that something is remembered about.
+const FILES_KNOWN: usize = 24;
+/// A film nobody has looked at for so long is let go of. Windows does not let him rename or delete an open one, and each
+/// reader has many pictures in memory.
+const OPEN_FOR: Duration = Duration::from_secs(20);
 const WORKERS: usize = 2;
 /// Of the pictures decoded on the way to the wanted one, so many are kept: he may well step back.
 const KEPT_ON_THE_WAY: usize = 16;
@@ -39,7 +44,7 @@ pub struct Want {
 
 type Answer = Result<Arc<Picture>, MediaError>;
 
-/// One for the whole app. Can be asked from any thread.
+/// One for the whole app. Can be asked from any thread. Dropping it waits for the pictures that are being read.
 pub struct MediaPool {
     shared: Arc<Shared>,
     workers: Vec<JoinHandle<()>>,
@@ -70,6 +75,11 @@ struct Kept {
     used: u64,
 }
 
+struct Idle {
+    reader: PictureReader,
+    since: Instant,
+}
+
 #[derive(Default)]
 struct OpenFile {
     /// When it was opened. What a reader brings home to a file that was forgotten meanwhile is not kept.
@@ -77,14 +87,14 @@ struct OpenFile {
     details: Option<Arc<Details>>,
     /// What the readers read: the film itself or its light copy.
     source: PathBuf,
-    idle: Vec<PictureReader>,
+    idle: Vec<Idle>,
     /// How many are out reading.
     out: usize,
     used: u64,
 }
 
 impl MediaPool {
-    /// `most_bytes` is the memory for decoded pictures. Without `copies` the viewer reads the originals too.
+    /// `most_bytes` is the memory for decoded pictures. The readers that are kept open may take as much again. Without `copies` the viewer reads the originals too.
     pub fn new(most_bytes: usize, copies: Option<Arc<LightCopies>>) -> Result<Self, MediaError> {
         let shared = Arc::new(Shared { state: Mutex::default(), changed: Condvar::new(), copies, most_bytes });
         let mut pool = Self { shared, workers: Vec::new() };
@@ -174,6 +184,29 @@ impl State {
     }
 }
 
+impl State {
+    /// Closes the readers that were not used for longest, until the rest fits.
+    fn close_readers(&mut self, most_bytes: usize) {
+        let now = Instant::now();
+        let mut all: Vec<(Instant, usize)> = Vec::new();
+        for file in self.files.values_mut() {
+            file.idle.retain(|i| now.duration_since(i.since) < OPEN_FOR);
+            all.extend(file.idle.iter().map(|i| (i.since, i.reader.memory())));
+        }
+        all.sort_by(|a, b| b.cmp(a));
+        let mut sum = 0;
+        let fits = |(_, bytes): &&(Instant, usize)| {
+            sum += bytes;
+            sum <= most_bytes
+        };
+        // The newest always stays: he is looking at it.
+        let kept = all.iter().take_while(fits).count().max(1);
+        if let Some((oldest, _)) = all.get(kept - 1) {
+            self.files.values_mut().for_each(|f| f.idle.retain(|i| i.since >= *oldest));
+        }
+    }
+}
+
 /// What it takes to read one picture, worked out while the state is locked.
 struct Job {
     details: Option<Arc<Details>>,
@@ -224,6 +257,10 @@ impl Shared {
                 drop(state);
                 let _ = self.read(&want, job);
                 state = self.lock();
+            } else if state.files.values().any(|f| !f.idle.is_empty()) {
+                let waited = self.changed.wait_timeout(state, OPEN_FOR / 4).unwrap_or_else(PoisonError::into_inner);
+                state = waited.0;
+                state.close_readers(self.most_bytes);
             } else {
                 state = self.changed.wait(state).unwrap_or_else(PoisonError::into_inner);
             }
@@ -245,24 +282,24 @@ impl Shared {
         let source = light.unwrap_or_else(|| want.path.to_path_buf());
         state.clock += 1;
         let clock = state.clock;
-        close_oldest(&mut state.files);
-        let file = state
-            .files
-            .entry((want.path.clone(), want.purpose))
-            .or_insert_with(|| OpenFile { born: clock, ..OpenFile::default() });
+        let key = (want.path.clone(), want.purpose);
+        if !state.files.contains_key(&key) {
+            close_oldest(&mut state.files);
+        }
+        let file = state.files.entry(key).or_insert_with(|| OpenFile { born: clock, ..OpenFile::default() });
         file.used = clock;
         if file.source != source {
             // The light copy came: go over to it. What is decoded already stays good.
             file.idle.clear();
             file.source.clone_from(&source);
         }
-        let near = file.idle.iter().position(|r| r.is_near(want.frame));
+        let near = file.idle.iter().position(|i| i.reader.is_near(want.frame));
         let place = near.or((file.idle.len() + file.out >= READERS_EACH && !file.idle.is_empty()).then_some(0));
         if place.is_none() && file.out >= READERS_EACH {
             return None;
         }
         file.out += 1;
-        let reader = place.map(|i| file.idle.remove(i));
+        let reader = place.map(|i| file.idle.remove(i).reader);
         let (details, born) = (file.details.clone(), file.born);
         state.busy.insert(want.clone());
         Some(Job { details, source, reader, born })
@@ -270,7 +307,12 @@ impl Shared {
 
     fn read(&self, want: &Want, mut job: Job) -> Answer {
         let mut passed = VecDeque::new();
-        let answer = self.read_file(want, &mut job, &mut passed);
+        // A decoder that breaks down on a damaged file costs this picture. Without an answer others would wait for ever.
+        let reading = AssertUnwindSafe(|| self.read_either(want, &mut job, &mut passed));
+        let answer = catch_unwind(reading).unwrap_or_else(|_| {
+            job.reader = None;
+            Err(MediaError::Damaged(format!("{}: the decoder broke down", want.path.display())))
+        });
 
         let mut guard = self.lock();
         let state = &mut *guard;
@@ -280,16 +322,32 @@ impl Shared {
             file.out = file.out.saturating_sub(1);
             file.details = job.details;
             if file.source == job.source {
-                file.idle.extend(job.reader);
+                file.idle.extend(job.reader.map(|reader| Idle { reader, since: Instant::now() }));
             }
             for (frame, picture) in passed {
                 state.keep(Want { frame, ..want.clone() }, Ok(picture), self.most_bytes);
             }
             state.keep(want.clone(), answer.clone(), self.most_bytes);
+            state.close_readers(self.most_bytes);
         }
         drop(guard);
         self.changed.notify_all();
         answer
+    }
+
+    /// The light copy is only a help: when it is gone or broken, the film itself is read and gets a new one.
+    fn read_either(&self, want: &Want, job: &mut Job, passed: &mut VecDeque<(Frame, Arc<Picture>)>) -> Answer {
+        let answer = self.read_file(want, job, passed);
+        if answer.is_ok() || *job.source == *want.path {
+            return answer;
+        }
+        if let Some(copies) = &self.copies {
+            copies.forget(&want.path);
+            copies.want(&want.path);
+        }
+        passed.clear();
+        (job.reader, job.source) = (None, want.path.to_path_buf());
+        self.read_file(want, job, passed)
     }
 
     fn read_file(&self, want: &Want, job: &mut Job, passed: &mut VecDeque<(Frame, Arc<Picture>)>) -> Answer {
@@ -311,8 +369,10 @@ impl Shared {
         let reader = match &mut job.reader {
             Some(reader) => reader,
             none => {
-                let reader = PictureReader::open(&job.source, fps)?;
-                let reader = if want.purpose == Purpose::Export { reader.strict() } else { reader };
+                let reader = match want.purpose {
+                    Purpose::Watch => PictureReader::open(&job.source, fps)?,
+                    Purpose::Export => PictureReader::open_strict(&job.source, fps, facts.frames)?,
+                };
                 let is_copy = *job.source != *want.path;
                 none.insert(if is_copy { reader.coded_as(facts.coding) } else { reader })
             }
@@ -331,7 +391,7 @@ impl Shared {
 const READERS_NEAR: i64 = 3;
 
 fn close_oldest(files: &mut HashMap<(Arc<Path>, Purpose), OpenFile>) {
-    while files.len() >= FILES_OPEN {
+    while files.len() >= FILES_KNOWN {
         let idle = files.iter().filter(|(_, f)| f.out == 0).min_by_key(|(_, f)| f.used);
         let Some(oldest) = idle.map(|(key, _)| key.clone()) else { return };
         files.remove(&oldest);

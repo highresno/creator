@@ -34,8 +34,14 @@ fn of_numbers(primaries: u8, curve: u8) -> Option<&'static str> {
 
 /// By its name, as pictures from cameras, phones and Photoshop carry it.
 pub(crate) fn of_icc(icc: &[u8]) -> Option<&'static str> {
+    // A table of 12 bytes for each part: its name, where it is and how long. `desc` is what the profile is called.
+    let number = |at: usize| Some(u32::from_be_bytes(*icc.get(at..)?.first_chunk()?) as usize);
+    let count = number(128)?.min(100);
+    let entry = (0..count).map(|i| 132 + i * 12).find(|at| icc.get(*at..at + 4) == Some(b"desc"))?;
+    let start = number(entry + 4)?;
+    let name = icc.get(start..start.checked_add(number(entry + 8)?)?)?;
     // The name is in UTF-16 in newer profiles and in plain letters in older ones.
-    let text: String = icc.iter().filter(|b| **b != 0).map(|b| char::from(*b)).collect();
+    let text: String = name.iter().filter(|b| **b != 0).map(|b| char::from(*b)).collect();
     let names = [
         ("Display P3", "display_p3"),
         ("P3 D65", "display_p3"),
@@ -114,6 +120,26 @@ fn mp4_text(path: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_profile_is_known_by_its_name_and_not_by_the_year_it_was_made() {
+        let profile = |name: &str| {
+            let (name, other) = (format!("desc    {name}"), "text    Copyright 2020");
+            let mut icc = vec![0; 128];
+            icc.extend(2_u32.to_be_bytes());
+            for (kind, at, long) in [(b"cprt", 156, other.len()), (b"desc", 156 + other.len(), name.len())] {
+                icc.extend(kind);
+                icc.extend((at as u32).to_be_bytes());
+                icc.extend((long as u32).to_be_bytes());
+            }
+            icc.extend(other.bytes().chain(name.bytes()));
+            icc
+        };
+        assert_eq!(of_icc(&profile("sRGB IEC61966-2.1")), Some("srgb"));
+        assert_eq!(of_icc(&profile("Rec. ITU-R BT.2020-1")), Some("rec2020"));
+        assert_eq!(of_icc(&profile("Camera RGB")), None);
+        assert_eq!(of_icc(b"cut off"), None);
+    }
 
     #[test]
     fn sony_log_is_found_in_its_text() {

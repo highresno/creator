@@ -438,6 +438,7 @@ rule.media_file_back	5	partial	app_media/tests/film/pool.rs::a_file_that_comes_b
 rule.media_light_copy	5	partial	app_media/tests/film/pool.rs::the_viewer_gets_the_copy_and_the_export_the_original
 rule.media_sony_film	5	open	built and tested with made-up XAVC files; needs films from his own camera
 rule.media_smooth	5	open	built; whether it plays smoothly can only be measured on his PC: cargo run --release -p app_media --example measure -- <film>
+rule.media_damaged	5	partial	app_media/tests/film/damage.rs::a_film_that_is_cut_off_is_no_film_for_an_export
 rule.export_film	5	partial	app_export/tests/export/films.rs::a_comp_comes_back_frame_for_frame_with_alpha_and_sound
 rule.export_range	5	partial	app_export/tests/export/films.rs::a_part_of_a_comp_begins_at_the_right_frame_and_sample
 rule.export_cancel	5	partial	app_export/tests/export/faults.rs::canceling_leaves_nothing_and_does_not_touch_the_old_film

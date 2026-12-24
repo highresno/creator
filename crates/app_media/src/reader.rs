@@ -3,7 +3,7 @@
 use crate::decode::{PictureStream, ProcessorDecoder, Shown};
 use crate::error::MediaError;
 use crate::picture::{Coding, Picture};
-use crate::source::Moment;
+use crate::source::{Moment, check_whole};
 use app_time::{Fps, Frame};
 use std::path::Path;
 use std::sync::Arc;
@@ -22,8 +22,10 @@ pub struct PictureReader {
     /// The last picture handed on by the stream, and the one after it when that came too early.
     last: Option<(Moment, Arc<Picture>)>,
     ahead: Option<(Moment, Arc<Picture>)>,
-    /// A broken picture gives an error instead of the one before it.
-    strict: bool,
+    /// When the last picture of the stream is over, as far as the stream has been read.
+    until: Moment,
+    /// How many frames there must be. A broken or missing picture then gives an error instead of the one before it.
+    strict: Option<i64>,
     coding: Option<Coding>,
 }
 
@@ -32,21 +34,33 @@ impl PictureReader {
         Ok(Self::on(Box::new(ProcessorDecoder::open(path)?), fps))
     }
 
-    /// On top of any decoder.
-    pub fn on(stream: Box<dyn PictureStream>, fps: Fps) -> Self {
-        Self { stream, fps, last: None, ahead: None, strict: false, coding: None }
+    /// For export: nothing may be wrong in silence. `frames` is how many the file says it has (`PictureFacts::frames`).
+    /// Damage that still makes sense to the decoder, about one changed bit in seventy, can not be seen by anyone.
+    pub fn open_strict(path: &Path, fps: Fps, frames: i64) -> Result<Self, MediaError> {
+        check_whole(path)?;
+        let mut reader = Self::open(path, fps)?;
+        reader.stream.be_strict();
+        reader.strict = Some(frames);
+        Ok(reader)
     }
 
-    /// For export: nothing may be wrong in silence.
-    pub fn strict(mut self) -> Self {
-        self.strict = true;
-        self
+    /// On top of any decoder.
+    pub fn on(stream: Box<dyn PictureStream>, fps: Fps) -> Self {
+        Self { stream, fps, last: None, ahead: None, until: Moment(0), strict: None, coding: None }
     }
 
     /// For a light copy: its numbers are the original's, so they are read the original's way.
     pub(crate) fn coded_as(mut self, coding: Coding) -> Self {
         self.coding = Some(coding);
         self
+    }
+
+    /// About how much memory it holds on to. A decoder keeps the pictures that others are built on, and one for each
+    /// thread.
+    pub(crate) fn memory(&self) -> usize {
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(16);
+        let pictures = if self.stream.is_intra() { 2 } else { threads + 8 };
+        self.last.as_ref().map_or(0, |(_, picture)| picture.bytes()) * pictures
     }
 
     /// The frame it stands on. The next one costs least.
@@ -71,21 +85,33 @@ impl PictureReader {
         frame: Frame,
         mut passed: impl FnMut(Frame, &Arc<Picture>),
     ) -> Result<Arc<Picture>, MediaError> {
-        let frame = frame.max(Frame(0));
+        let result = self.find(frame.max(Frame(0)), &mut passed);
+        if result.is_err() && self.strict.is_some() {
+            // What comes after damage may be built on it. The next one starts afresh.
+            (self.last, self.ahead) = (None, None);
+        }
+        result
+    }
+
+    fn find(
+        &mut self,
+        frame: Frame,
+        passed: &mut impl FnMut(Frame, &Arc<Picture>),
+    ) -> Result<Arc<Picture>, MediaError> {
         if !self.is_near(frame) {
             self.jump(self.start_of(frame))?;
         }
         // How much earlier to try when the file put us too late.
         let mut back = Moment::SECOND / 2;
         loop {
-            if let Some(found) = self.walk_to(frame, &mut passed)? {
+            if let Some(found) = self.walk_to(frame, passed)? {
                 return Ok(found);
             }
             let from = Moment(self.start_of(frame).0.saturating_sub(back));
             if back > Moment::SECOND * 4 || from.0 <= 0 {
                 // Rather all the way from the start than the wrong picture.
                 self.jump(Moment(0))?;
-                return match self.walk_to(frame, &mut passed)? {
+                return match self.walk_to(frame, passed)? {
                     Some(found) => Ok(found),
                     None => self.first(),
                 };
@@ -109,6 +135,7 @@ impl PictureReader {
         }
         loop {
             let Some((at, picture)) = self.step()? else {
+                self.check_end()?;
                 // After the end the last one stays.
                 return match &self.last {
                     Some((_, picture)) => Ok(Some(picture.clone())),
@@ -128,6 +155,19 @@ impl PictureReader {
         }
     }
 
+    /// Is the film as long as it says? A file that was cut off is not. A frame less is only rounding.
+    fn check_end(&self) -> Result<(), MediaError> {
+        // Nothing since the last jump: it landed too late, and an earlier place comes next.
+        let Some(Frame(last)) = self.position() else { return Ok(()) };
+        let there = self.nearest(self.until).max(last + 1);
+        match self.strict {
+            Some(frames) if there + 1 < frames => {
+                Err(MediaError::Damaged(format!("the film ends after {there} of {frames} frames")))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn step(&mut self) -> Result<Option<(Moment, Arc<Picture>)>, MediaError> {
         if let Some(ahead) = self.ahead.take() {
             return Ok(Some(ahead));
@@ -137,14 +177,15 @@ impl PictureReader {
         loop {
             match self.stream.next() {
                 Ok(next) => {
-                    return Ok(next.map(|Shown { at, mut picture }| {
+                    return Ok(next.map(|Shown { at, until, mut picture }| {
+                        self.until = until;
                         if let Some(coding) = self.coding {
                             picture.set_coding(coding);
                         }
                         (at, Arc::new(picture))
                     }));
                 }
-                Err(MediaError::Damaged(_)) if !self.strict && tries > 0 => tries -= 1,
+                Err(MediaError::Damaged(_)) if self.strict.is_none() && tries > 0 => tries -= 1,
                 Err(e) => return Err(e),
             }
         }

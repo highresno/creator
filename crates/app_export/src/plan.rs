@@ -1,4 +1,4 @@
-use crate::error::ExportError;
+use crate::error::{ExportError, PictureFault};
 use app_audio::{MixInput, Rate};
 use app_media::{FilmColor, FilmKind, FilmSound, FilmSpec, MediaError, RgbaImage};
 use app_project::{Comp, CompId, Expressions, Layer, LayerKind, Project, Span};
@@ -38,11 +38,11 @@ pub struct PictureAsk<'a> {
     pub alpha: bool,
 }
 
-/// Makes the pictures: the engine that also fills the viewer. A fault is an answer in words, never a picture without
+/// Makes the pictures: the engine that also fills the viewer. A fault is an answer, never a picture without
 /// the part that failed. It is asked for one frame after the other from a thread of its own.
 pub trait PictureSource: Send {
     /// As large as the comp.
-    fn picture(&mut self, ask: &PictureAsk<'_>) -> Result<RgbaImage, String>;
+    fn picture(&mut self, ask: &PictureAsk<'_>) -> Result<RgbaImage, PictureFault>;
 }
 
 /// A plan that can be carried out.

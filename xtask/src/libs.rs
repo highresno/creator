@@ -50,6 +50,7 @@ fn build(target: &str) -> Result<(), String> {
     let done = work.join("done");
     let options = options(target, &place);
     run(&source, "./configure", &options.iter().map(String::as_str).collect::<Vec<_>>())?;
+    check_parts(&source)?;
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     run(&source, "make", &["--quiet", &format!("-j{cores}")])?;
     run(&source, "make", &["--quiet", "install", &format!("DESTDIR={}", done.display())])?;
@@ -58,6 +59,21 @@ fn build(target: &str) -> Result<(), String> {
     let _ = std::fs::remove_file(built.join("include/libavutil/hwcontext_d3d12va.h"));
     std::fs::rename(&built, &place).map_err(|e| format!("{}: {e}", built.display()))?;
     std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
+}
+
+/// Configure leaves out a part that needs something else that is turned off, and says nothing.
+fn check_parts(source: &Path) -> Result<(), String> {
+    let list = std::fs::read_to_string(source.join("config_components.h")).map_err(|e| e.to_string())?;
+    let kinds = [("DECODER", DECODERS), ("DEMUXER", DEMUXERS), ("PARSER", PARSERS), ("ENCODER", ENCODERS)];
+    for (kind, names) in kinds.into_iter().chain([("MUXER", MUXERS), ("BSF", FILTERS)]) {
+        for name in names.split(',') {
+            let line = format!("#define CONFIG_{}_{kind} 1", name.to_uppercase());
+            if !list.lines().any(|l| l == line) {
+                return Err(format!("the {} {name} was left out", kind.to_lowercase()));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// `.cargo/config.toml` says where; the build script of the bindings reads the same line.
@@ -78,7 +94,6 @@ fn options(target: &str, place: &Path) -> Vec<String> {
         "--disable-network",
         "--disable-avdevice",
         "--disable-avfilter",
-        "--disable-swresample",
         "--enable-static",
         "--enable-pic",
         "--enable-protocol=file",

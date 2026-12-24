@@ -24,7 +24,7 @@ pub(crate) fn write(
     progress: &Progress,
 ) -> Result<PathBuf, ExportError> {
     let Checked { range, film: spec, sound } = checked;
-    let film = FilmWriter::create(&plan.path, &spec).map_err(ExportError::Film)?;
+    let film = FilmWriter::create(&plan.path, &spec, plan.replace).map_err(ExportError::Film)?;
     let sound = sound.map(|(input, rate)| Sound::new(input, rate, sounds, range, &spec));
     let (give, take) = sync_channel(WAITING);
     let film = std::thread::scope(|scope| {
@@ -34,6 +34,7 @@ pub(crate) fn write(
         let film = packing.join().unwrap_or(Err(ExportError::Stopped))?;
         made.map(|()| film)
     })?;
+    progress.check()?;
     film.finish().map_err(ExportError::Film)
 }
 
@@ -54,7 +55,7 @@ fn make_pictures(
             color: plan.color,
             alpha: plan.alpha,
         };
-        let image = pictures.picture(&ask).map_err(|what| ExportError::Picture { frame, what })?;
+        let image = pictures.picture(&ask).map_err(|fault| ExportError::Picture { frame, fault })?;
         if give.send(image).is_err() {
             break; // the other one stopped, and says why
         }

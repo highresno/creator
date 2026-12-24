@@ -30,7 +30,7 @@ fn a_copy_has_the_same_picture_at_every_frame() {
 #[test]
 fn the_viewer_gets_the_copy_and_the_export_the_original() {
     let dir = tempfile::tempdir().unwrap();
-    for name in ["h264_groups.mov", "upright_phone.mp4"] {
+    for name in ["h264_groups.mov", "upright_phone.mp4", "full_range.mov"] {
         let copies = Arc::new(LightCopies::new(dir.path()).unwrap());
         copies.want_always(&film(name));
         assert!(matches!(settled(&copies, &film(name)), CopyState::Ready(_)));
@@ -87,6 +87,15 @@ fn a_small_film_needs_no_copy_and_a_missing_one_says_so() {
     copies.want(&gone);
     assert!(matches!(settled(&copies, &gone), CopyState::Failed(MediaError::Missing(_))));
     assert_eq!(copies.state(&film("film_rate.mp4")), CopyState::Unknown);
+}
+
+#[test]
+fn a_copy_that_is_asked_for_comes_even_when_the_film_was_thought_light_enough() {
+    let dir = tempfile::tempdir().unwrap();
+    let copies = LightCopies::new(dir.path()).unwrap();
+    copies.want(&film("film_rate.mp4"));
+    copies.want_always(&film("film_rate.mp4"));
+    assert!(matches!(settled(&copies, &film("film_rate.mp4")), CopyState::Ready(_)));
 }
 
 #[test]

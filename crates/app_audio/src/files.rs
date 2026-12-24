@@ -15,6 +15,7 @@ const MOST_OF_ONE: usize = 8;
 #[derive(Default)]
 pub struct FileSounds {
     inner: Mutex<Inner>,
+    strict: bool,
 }
 
 #[derive(Default)]
@@ -35,13 +36,19 @@ struct Idle {
 }
 
 impl FileSounds {
+    /// For export: a file that is damaged or cut off is an error instead of silence.
+    pub fn strict() -> Self {
+        Self { strict: true, ..Self::default() }
+    }
+
     fn inner(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Opens a file and writes down what it is like. Nothing is locked meanwhile: a disk can be slow.
     fn open(&self, path: &str) -> Result<SoundReader, MediaError> {
-        let reader = SoundReader::open(Path::new(path));
+        let reader =
+            if self.strict { SoundReader::open_strict(Path::new(path)) } else { SoundReader::open(Path::new(path)) };
         let facts = reader.as_ref().map(|r| Arc::new(r.facts().clone())).map_err(Clone::clone);
         self.inner().known.insert(path.to_owned(), facts);
         reader

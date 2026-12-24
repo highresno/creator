@@ -1,7 +1,7 @@
 //! Writes ProRes films. Used by the export and for the light copies, so both are the same kind of file.
 
 use crate::convert::{RgbaImage, to_yuv};
-use crate::details::look_into;
+use crate::details::read_back;
 use crate::error::MediaError;
 use crate::picture::{Chroma, Coding, Matrix};
 use crate::source::url;
@@ -34,7 +34,7 @@ impl FilmKind {
         Self::Prores4444Xq,
     ];
 
-    /// The code name, for settings, labels and projects.
+    /// The code name, for settings and projects. The text is `film_kind.<code>` in `labels.txt`.
     pub fn code(self) -> &'static str {
         match self {
             Self::Prores422Proxy => "prores_422_proxy",
@@ -136,6 +136,7 @@ pub struct FilmSpec {
 pub struct FilmWriter {
     spec: FilmSpec,
     place: PathBuf,
+    replace: bool,
     part: PathBuf,
     /// Empty once the file is closed.
     file: Option<format::context::Output>,
@@ -146,19 +147,16 @@ pub struct FilmWriter {
 }
 
 impl FilmWriter {
-    pub fn create(path: &Path, spec: &FilmSpec) -> Result<Self, MediaError> {
+    /// With `replace` a film that is there already goes when this one is finished. Without, this one gets another name.
+    pub fn create(path: &Path, spec: &FilmSpec, replace: bool) -> Result<Self, MediaError> {
         check(spec)?;
-        let mut name = path.file_name().unwrap_or_default().to_owned();
-        name.push(".part");
-        let part = path.with_file_name(name);
-        // Says what is wrong with the place in plain words, before FFmpeg says it in numbers.
-        std::fs::File::create(&part).map_err(|e| MediaError::disk(&part, &e))?;
-        Self::start(path, &part, spec).inspect_err(|_| {
+        let part = own_part(path)?;
+        Self::start(path, &part, spec, replace).inspect_err(|_| {
             let _ = std::fs::remove_file(&part);
         })
     }
 
-    fn start(path: &Path, part: &Path, spec: &FilmSpec) -> Result<Self, MediaError> {
+    fn start(path: &Path, part: &Path, spec: &FilmSpec, replace: bool) -> Result<Self, MediaError> {
         let failed = |e| MediaError::video("a new film", e);
         let mut file = format::output_as(&url(part)?, "mov").map_err(failed)?;
         let pictures = picture_encoder(spec).map_err(failed)?;
@@ -176,6 +174,7 @@ impl FilmWriter {
         Ok(Self {
             spec: spec.clone(),
             place: path.to_owned(),
+            replace,
             part: part.to_owned(),
             file: Some(file),
             pictures,
@@ -236,7 +235,8 @@ impl FilmWriter {
     }
 
     /// Closes the file, reads it back and puts it in its place. Gives the path: beside the wanted one, with a number,
-    /// when another program holds the old film and will not let go. The work of an hour is not thrown away for that.
+    /// when a film came there meanwhile that must not go, or another program holds the old one and will not let go. The
+    /// work of an hour is not thrown away for that.
     pub fn finish(mut self) -> Result<PathBuf, MediaError> {
         self.pictures.send_eof().map_err(|e| MediaError::video("the last pictures", e))?;
         self.write_pictures()?;
@@ -250,13 +250,16 @@ impl FilmWriter {
         let disk = |e| MediaError::disk(&self.part, &e);
         std::fs::OpenOptions::new().write(true).open(&self.part).and_then(|f| f.sync_all()).map_err(disk)?;
 
-        let written = look_into(&self.part)?;
-        let frames = written.picture.map_or(0, |p| p.frames);
-        if frames != self.pushed || written.facts.size != self.spec.size {
-            let what = format!("{frames} of {} pictures can be read back", self.pushed);
-            return Err(MediaError::Damaged(what));
+        let (size, frames, moments) = read_back(&self.part, self.spec.fps)?;
+        if (size, frames, moments) != (self.spec.size, self.pushed, self.moments) {
+            let what = format!("{frames} of {} pictures and {moments} of {} moments", self.pushed, self.moments);
+            return Err(MediaError::Damaged(format!("{what} of sound can be read back")));
         }
-        let first = std::fs::rename(&self.part, &self.place);
+        let first = if self.replace || !self.place.exists() {
+            std::fs::rename(&self.part, &self.place)
+        } else {
+            Err(std::io::ErrorKind::AlreadyExists.into())
+        };
         match first {
             Ok(()) => Ok(self.place.clone()),
             Err(e) => (2..100)
@@ -277,6 +280,22 @@ impl Drop for FilmWriter {
         // Closed first: Windows does not remove an open file. After `finish` there is nothing left to remove.
         self.file = None;
         let _ = std::fs::remove_file(&self.part);
+    }
+}
+
+/// A new, empty file beside the place, that nobody else writes in: `film.mov.part`, or with a number when one is there.
+fn own_part(path: &Path) -> Result<PathBuf, MediaError> {
+    let mut n = 1;
+    loop {
+        let mut name = path.file_name().unwrap_or_default().to_owned();
+        name.push(if n == 1 { ".part".to_owned() } else { format!(".{n}.part") });
+        let part = path.with_file_name(name);
+        match std::fs::File::create_new(&part) {
+            Ok(_) => return Ok(part),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 100 => n += 1,
+            // Says what is wrong with the place in plain words, before FFmpeg says it in numbers.
+            Err(e) => return Err(MediaError::disk(&part, &e)),
+        }
     }
 }
 

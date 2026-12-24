@@ -25,7 +25,7 @@ fn a_comp_comes_back_frame_for_frame_with_alpha_and_sound() {
     let details = look_into(&path).unwrap();
     let facts = details.picture.unwrap();
     assert_eq!((details.facts.size, facts.frames, facts.alpha), (SIZE, 60, true));
-    let mut reader = PictureReader::open(&path, Fps::FPS_25).unwrap().strict();
+    let mut reader = PictureReader::open_strict(&path, Fps::FPS_25, 60).unwrap();
     for n in 0..60 {
         let back = to_rgba(&reader.picture(Frame(n)).unwrap());
         let near = distance(&back, &painted(n));
@@ -56,7 +56,7 @@ fn a_part_of_a_comp_begins_at_the_right_frame_and_sample() {
     plan.range = Some(span(101, 151));
     let path = export(plan).unwrap();
 
-    let mut reader = PictureReader::open(&path, film_rate).unwrap().strict();
+    let mut reader = PictureReader::open_strict(&path, film_rate, 50).unwrap();
     assert_eq!(look_into(&path).unwrap().picture.unwrap().frames, 50);
     for n in [0, 1, 25, 49] {
         let back = to_rgba(&reader.picture(Frame(n)).unwrap());

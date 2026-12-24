@@ -20,6 +20,7 @@ pub enum ExportState {
 }
 
 /// A film being made in the background. When it is dropped it stops, and nothing is left on the disk.
+/// That waits for the picture being made, so not on the thread of the window: `cancel` and look at `state` first.
 pub struct Export {
     shared: Arc<Shared>,
     worker: Option<JoinHandle<()>>,
@@ -49,6 +50,8 @@ impl Progress {
 }
 
 impl Export {
+    /// `sounds` is `FileSounds::strict()`, or damaged sound becomes silence in the film.
+    ///
     /// Answers at once when the plan can not be carried out. It looks at the disk, so not from the thread of the window
     /// when files may be on a slow one.
     pub fn start(

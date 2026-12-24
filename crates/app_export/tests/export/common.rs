@@ -1,7 +1,7 @@
 //! A comp with sound, and a stand-in for the engine whose pictures say which frame they are.
 
 use app_audio::SoundSource;
-use app_export::{Export, ExportError, ExportPlan, PictureAsk, PictureSource};
+use app_export::{Export, ExportError, ExportPlan, PictureAsk, PictureFault, PictureSource};
 use app_media::{Channel, FilmColor, FilmKind, MediaError, RgbaImage, SoundFacts};
 use app_project::{
     CompId, Edit, EditError, LayerId, LayerKind, MediaFacts, MediaId, MediaItem, MediaKind, Name, Place, Span, Store,
@@ -49,11 +49,11 @@ pub struct Painter {
 }
 
 impl PictureSource for Painter {
-    fn picture(&mut self, ask: &PictureAsk<'_>) -> Result<RgbaImage, String> {
+    fn picture(&mut self, ask: &PictureAsk<'_>) -> Result<RgbaImage, PictureFault> {
         let frame = ask.frame.0;
         assert!(self.panic_at != Some(frame), "as when the engine breaks down");
         if self.fault_at == Some(frame) {
-            return Err("no memory left on the graphics card".into());
+            return Err(PictureFault::Engine("no memory left on the graphics card".into()));
         }
         if let Some((at, here, go)) = &self.wait_at
             && *at == frame

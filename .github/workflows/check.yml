@@ -33,8 +33,14 @@ jobs:
         with:
           path: .libs
           key: libs-windows-${{ hashFiles('.cargo/config.toml', 'xtask/src/libs.rs') }}
+      # Several versions of clang are installed here. The library must be of the one whose headers are used.
+      - run: |
+          sudo apt-get install -y "libclang-$(clang -dumpversion | cut -d. -f1)-dev"
+          echo "LIBCLANG_PATH=$(dirname "$(dirname "$(clang -print-resource-dir)")")" >> "$GITHUB_ENV"
       - run: cargo xtask windows
       - name: Build the tests
+        # `bash` also stops when the first of several programs in a row fails.
+        shell: bash
         run: |
           mkdir tests
           cargo test --workspace --exclude xtask --no-run --target x86_64-pc-windows-gnu --message-format=json |

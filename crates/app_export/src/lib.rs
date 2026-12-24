@@ -7,6 +7,6 @@ mod job;
 mod plan;
 mod write;
 
-pub use error::ExportError;
+pub use error::{ExportError, PictureFault};
 pub use job::{Export, ExportState};
 pub use plan::{ExportPlan, PictureAsk, PictureSource};

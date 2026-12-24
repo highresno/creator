@@ -101,6 +101,13 @@ fn sound_facts() {
 }
 
 #[test]
+fn sound_that_goes_on_after_the_pictures_does_not_make_the_film_longer() {
+    let details = look_into(&film("long_sound.mkv")).unwrap();
+    assert_eq!(details.picture.unwrap().frames, 10);
+    assert!((details.sound.unwrap().moments - 153_600).abs() < 1000);
+}
+
+#[test]
 fn sound_stands_where_the_pictures_are() {
     // The tick at second 1 is at moment 48000, whatever the file has put in front of the sound. In the last film the
     // pictures begin 0.48 s after the sound.

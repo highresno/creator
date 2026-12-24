@@ -34,6 +34,12 @@ ffmpeg -v error -y -i h264_groups.mov -c:v copy -c:a flac milliseconds.mkv
 ffmpeg -v error -y -i /tmp/pictures.avi -frames:v 10 -c:v libx264 -pix_fmt yuv420p -crf 20 /tmp/lying.mp4
 ffmpeg -v error -y -display_rotation 90 -i /tmp/lying.mp4 -c copy upright_phone.mp4
 
+# Full range, as from old cameras and many phones.
+ffmpeg -v error -y -i /tmp/pictures.avi -frames:v 12 -c:v mjpeg -pix_fmt yuvj422p -q:v 3 full_range.mov
+# Sound that goes on after the pictures, in a file that only says how long the whole is.
+ffmpeg -v error -y -i /tmp/lying.mp4 -f lavfi -i "$TICK" -map 0:v -map 1:a -c:v copy -c:a flac -map_metadata -1 -fflags +bitexact -f matroska - | cat > long_sound.mkv
+ffmpeg -v error -y -f lavfi -i "$TICK" -c:a libopus -b:a 32k voice.ogg
+
 pictures 60 24000/1001
 ffmpeg -v error -y -i /tmp/pictures.avi $AVC10 -x264-params "keyint=48:bframes=2" film_rate.mp4
 pictures 60 30
