@@ -67,7 +67,7 @@ pub(super) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect) -> Option<Taken> {
     };
     let (inputs, below) = top.split_top_bottom_at_y(top.bottom() - high);
     heading(ui, inputs, "node.in");
-    let list = inputs.with_min_y(inputs.top() + tokens::CONTROL);
+    let list = inputs.with_min_y(inputs.top() + tokens::TILE);
     let mut taken = None;
     panel::inside(ui, list, "inputs", |ui| {
         let ground = ui.interact(list, ui.scope_id().with("ground"), Sense::click());
@@ -78,7 +78,7 @@ pub(super) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect) -> Option<Taken> {
     });
     if graph.is_group() {
         heading(ui, below, "nodes.outputs");
-        let list = below.with_min_y(below.top() + tokens::CONTROL);
+        let list = below.with_min_y(below.top() + tokens::TILE);
         panel::inside(ui, list, "outputs", |ui| {
             scroll::down(ui, "outputs", |ui| self::outputs(ui, desk, &graph, (outputs, list)));
         });
@@ -93,7 +93,7 @@ pub(super) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect) -> Option<Taken> {
 }
 
 fn heading(ui: &Ui, room: Rect, label: &str) {
-    let at = pos2(room.left() + tokens::SPACE_2, room.top() + tokens::CONTROL / 2.0);
+    let at = pos2(room.left() + tokens::SPACE_2, room.top() + tokens::TILE / 2.0);
     text(ui.painter(), at, Align2::LEFT_CENTER, app_labels::text(label), Type::LabelStrong, tokens::TEXT);
 }
 

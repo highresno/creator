@@ -51,6 +51,10 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `carried` | A number or a colour on its way through wires. White is 1, black is 0 | `crates/app_project/src/graph/carry.rs` |
 | `port` | A socket as it is shown: name and flow | `crates/app_project/src/graph/ports.rs` |
 | `spot` | A node in the graph of one layer, through the groups it is in | `crates/app_project/src/graph/flat.rs` |
+| `section` | A heading in the inputs of a graph that opens and closes, with a switch if he wants | `crates/app_project/src/graph/mod.rs` |
+| `line` | One of the inputs, outputs or sections of a graph, or an entry of a menu or a repeat | `crates/app_commands/src/nodes/lists.rs` |
+| `plug` | A socket with a place on a node | `crates/app_commands/src/nodes/shape.rs` |
+| `watched` | A node whose picture or time is asked for beside the picture of the comp | `crates/app_render/src/graph/watch.rs` |
 | `mate` | The other end of a repeat | `crates/app_project/src/graph/mod.rs` |
 | `address` | Where a value is: owner and code name | `crates/app_project/src/thing.rs` |
 | `eval` | Works out what values are at a `moment` | `crates/app_project/src/eval.rs` |

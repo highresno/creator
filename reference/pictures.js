@@ -39,8 +39,13 @@ const scenes = {
     await s.search("blur");
   },
   nodes: async (s) => {
-    await s.command("New solid");
-    await s.command("New Effect Nodes");
+    await s.graph();
+  },
+  nodes_large: async (s) => {
+    await s.graph();
+    for (const name of ["Add Math node", "Add Curves node", "Add Repeat node"]) await s.node(name);
+    await s.command("Arrange nodes", "nodesHost");
+    await s.press("nodesHost", "f", 2);
   },
   layer_menu: async (s) => {
     await s.command("New solid");
@@ -112,15 +117,35 @@ async function open(browser) {
       const box = await panel.locator("#content").boundingBox();
       return { page, panel, corner: [box.x + box.width, box.y + box.height] };
     },
-    search: async (text) => {
-      await spot("timeline");
+    // A solid with a graph on it: a blur and a glow in the chain, the panel under the viewer.
+    graph: async () => {
+      for (const name of ["New solid", "effect nodes", "Show Nodes"]) await scene.command(name);
+      for (const name of ["Add Gaussian Blur node", "Add Glow node"]) await scene.node(name);
+      await scene.command("Arrange nodes", "nodesHost");
+      await scene.press("nodesHost", "f", 2);
+    },
+    // A new node hangs on the pointer; the wire it is over takes it.
+    node: async (name) => {
+      await scene.command(name, "nodesHost");
+      const at = await page.evaluate(() => {
+        const nodes = [...document.querySelectorAll("#nodesHost .ng-node")];
+        const out = nodes.find((n) => n.textContent.startsWith("Output")).getBoundingClientRect();
+        return [out.left - 20, out.top + 6];
+      });
+      await page.mouse.move(at[0], at[1], { steps: 4 });
+      await page.waitForTimeout(100);
+      await page.mouse.click(at[0], at[1]);
+      await page.waitForTimeout(300);
+    },
+    search: async (text, panel = "timeline") => {
+      await spot(panel);
       await page.keyboard.press("Control+Space");
       await page.waitForTimeout(250);
       await page.keyboard.type(text);
       await page.waitForTimeout(250);
     },
-    command: async (name) => {
-      await scene.search(name);
+    command: async (name, panel) => {
+      await scene.search(name, panel);
       await page.keyboard.press("Enter");
       await page.waitForTimeout(400);
     },

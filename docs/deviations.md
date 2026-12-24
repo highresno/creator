@@ -11,6 +11,18 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Searches saved in the timeline are not in undo | They belong to the app and not to a film; undo is about the film | yes |
 | 2026-12-24 | Media dropped with Alt only replace what already shows a file or a comp | A solid or a text has no source to change | yes |
 | 2026-12-24 | Media let go in the picture skip a locked track | A locked track is never touched | yes |
+| 2026-12-24 | A graph can be zoomed out four times as far, and all of it is shown however long it is | With many nodes the prototype showed an empty canvas | yes |
+| 2026-12-24 | A pressed node moves also when it is pressed on its body, and several nodes of one kind change a value together | The same as for layers | yes |
+| 2026-12-24 | Muted nodes, and those beside one that is looked at alone, are faded | You see what does nothing | yes |
+| 2026-12-24 | Each graph keeps its own place and zoom | You come back to where you were | yes |
+| 2026-12-24 | A frame is picked by a box only when all of it is inside | A box drawn inside a frame is for the nodes in it | yes |
+| 2026-12-24 | Copies made without the pointer over the canvas lie beside what was copied | You see both | yes |
+| 2026-12-24 | The list of graphs has no menu of its own: × deletes, and saving to the library is a command | One way to do each thing | yes |
+| 2026-12-24 | Min and Max of an input are typed, not dragged | They are limits, not values to try out | yes |
+| 2026-12-24 | A muted node that works with numbers passes its main number on | What comes after it goes on working | yes |
+| 2026-12-24 | A chain of nodes can be at most 256 long | The graphics card needs a limit; the longest is tested | no |
+| 2026-12-24 | The library of nodes is files in the folder of the app. What is removed goes to its folder `recovered` | The prototype kept it in the browser | no |
+| 2026-12-24 | Undo opens the graph it happened in only when that graph changed | You see what came back | yes |
 | 2026-12-24 | A window for making a film, found with search or in the menu of the app's sign: format, transparent background, place, progress. No key | The prototype could not export. The Render panel comes in the third round and uses the same parts | yes |
 | 2026-12-24 | Shrink/Grow Matte never shrinks from the edge of the layer, also with Feather | Somebody cut off by the frame stays whole; the prototype changed its mind when Feather left 0 | yes |
 | 2026-12-24 | A blur after Corner Pin or Displace blurs all of the moved picture | The prototype blurred only inside the layer's old rectangle, with a hard line around it | yes |

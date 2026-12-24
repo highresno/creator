@@ -287,7 +287,7 @@ fn inputs(bench: &mut Bench) -> Vec<String> {
 /// The middle of a row in the list of inputs.
 fn row(bench: &mut Bench, n: usize) -> [f32; 2] {
     let room = panel(bench);
-    [room.right() - 140.0, room.top() + 28.0 + 28.0 + 28.0 + 12.0 + 24.0 * n as f32]
+    [room.right() - 140.0, room.top() + 28.0 + 28.0 + 32.0 + 12.0 + 24.0 * n as f32]
 }
 
 #[test]
@@ -395,6 +395,7 @@ fn a_section_of_the_inputs_opens_and_closes_in_properties_and_its_switch_greys_i
     let section = app.open_graph().unwrap().sections[0].key.clone();
     app.switch_section(&section).unwrap();
     bench.settle();
+    let color = bench.picture("nodes_section_open").at(1565, 280);
     bench.press(1563.0, 246.0);
     bench.point(10.0, 10.0);
     bench.settle();
@@ -404,4 +405,44 @@ fn a_section_of_the_inputs_opens_and_closes_in_properties_and_its_switch_greys_i
     assert_eq!(bench.window().desk.app.session.turned_sections.len(), 1);
     let _ = bench.picture("nodes_section_closed");
     assert!(!graph(&mut bench).sections[0].closed, "the graph itself is as it was");
+}
+
+#[test]
+fn every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick() {
+    let mut bench = bench();
+    let commands: Vec<String> = bench.window().desk.commands.iter().map(|c| c.id.to_owned()).collect();
+    let parts = |kind: &str| match kind {
+        "inputs" => vec![kind::IN.to_owned()],
+        "layer_input" | "section" => Vec::new(),
+        "repeat" => vec![kind::REPEAT_IN.to_owned(), kind::REPEAT_OUT.to_owned()],
+        kind => vec![kind.to_owned()],
+    };
+    for command in commands.iter().filter(|c| c.starts_with("nodes.add_")) {
+        let kind = command.trim_start_matches("nodes.add_").to_owned();
+        pick(&mut bench, "glow");
+        let before = graph(&mut bench);
+        bench.window().desk.run(command);
+        let after = graph(&mut bench);
+        for kind in parts(&kind) {
+            let many = |g: &Graph| g.nodes().iter().filter(|n| n.kind.as_str() == kind).count();
+            assert!(many(&after) > many(&before) || kind == "frame", "{command}");
+        }
+    }
+    let room = panel(&mut bench);
+    bench.point(room.center().x, room.bottom() - 10.0);
+    bench.settle();
+    for command in ["area.maximize", "nodes.arrange", "nodes.frame_all"] {
+        bench.window().desk.run(command);
+        bench.settle();
+    }
+    let kinds: std::collections::BTreeSet<_> = graph(&mut bench).nodes().iter().map(|n| n.kind.clone()).collect();
+    assert!(kinds.len() >= 56, "{}", kinds.len());
+    let _ = bench.picture("nodes_every_kind");
+    let start = std::time::Instant::now();
+    for _ in 0..10 {
+        bench.settle();
+    }
+    // Six pictures of the window each time, with a wait in between them.
+    let each = start.elapsed().as_secs_f64() / 60.0 - 0.015;
+    assert!(each < 0.05, "{each} s for a picture of the window");
 }

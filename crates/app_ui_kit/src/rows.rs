@@ -123,7 +123,7 @@ impl OpenSection {
             }
             ui.ctx().request_repaint();
         }
-        bottom_line(ui.painter(), row, tokens::BORDER);
+        bottom_line(ui.painter(), row, tokens::border());
         Self { section, open, off }
     }
 

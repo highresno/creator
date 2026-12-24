@@ -163,6 +163,13 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A list to choose from that he can search | `menu::searched` | `menu.rs` |
 | The same with what is chosen as chips over it, or with words in its field already | `Menu::chips`, `menu::open_with` | `menu.rs` |
 | A name he can change by a double-click | `rename::name`, `rename::over`; from a command `rename::start` | `rename.rs` |
+| A canvas that is moved and zoomed: the view, its dots, one layer for all that lies on it | `board` | `board.rs` |
+| One value in a row by itself, as on a node | `rows::one`, `rows::height_of_one` | `rows.rs` |
+| Names of inputs, outputs, lines and sections that he can change, and the line of a section | `lines::name`, `lines::section` | `lines.rs` |
+| A word that is not the name of a thing in the project, changed where it stands | `rename::word`, `rename::start_word` | `rename.rs` |
+| How many use something, in a round badge | `buttons::count`, `Row::users` in a menu | `buttons.rs` |
+| A row in a menu that can be deleted there | `Row::cross`, `Pointed::Crossed` | `menu.rs` |
+| A right button that does something else than open a menu | `pointer::pressed_right`, `keys::no_menu_now` | `pointer.rs` |
 | Drag to sort: lists, rows sideways, grids | `reorder::run`, `reorder::grab` | `reorder.rs` |
 | Pulling a line from one thing to another | `whip` | `whip.rs` |
 | The round tool menu | `pie::open`, `pie::show` with the commands of the tools | `pie.rs` |
@@ -185,6 +192,12 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Dialogs for files | `App::file_requests`, answered in | `crates/video_app/src/file_dialogs.rs` |
 | The work he has open, saved and put away | `WorkFile` | `crates/video_app/src/work_file.rs` |
 | The small picture of a layer | `thumb` | `crates/app_panels/src/thumb.rs` |
+| EVERY node, in every panel: its rows, sockets and size, then how it is drawn | `nodes::shape`, `nodes::board`, then `Scene` | `crates/app_commands/src/nodes/`, `crates/app_panels/src/nodes/draw.rs` |
+| Choosing a graph, a new one, a copy, how many use it | `nodes::picker` | `crates/app_panels/src/nodes/picker.rs` |
+| The label colours in a menu | `label_menu` | `crates/app_panels/src/label_menu.rs` |
+| What a value gets through a wire now | `App::wired` | `crates/app_commands/src/nodes/` |
+| The small picture and the drawing time of a node | `Desk::thumbs.node`, made by `Renderer::seen_nodes` | `crates/app_render/src/graph/watch.rs` |
+| What he keeps for every project | `Library`, on disk `LibraryFiles` | `crates/video_app/src/library_files.rs` |
 | The menu on a layer | `layer_menus::rows` | `crates/app_panels/src/layer_menus.rs` |
 | Label colours: a menu of their own, or among other rows | `label_menu::show`, `rows` with `follow` | `crates/app_panels/src/label_menu.rs` |
 | Files and comps carried over the clips or the picture | `media_drop` | `crates/app_panels/src/media_drop.rs` |
