@@ -49,7 +49,11 @@ fn does(ui: &Ui, desk: &Desk, sight: &Sight, at: Pos2, things: &[app_project::Th
     }
     let row = sight.number_at(at.y).unwrap_or(0);
     let from = Frame(sight.frame(at.x).round() as i64);
-    Does::Land(desk.app.media_landings(things, row, from))
+    Does::Land(if keys::in_steps(ui.ctx()) {
+        desk.app.media_landings_snapped(things, row, from, sight.frames(tokens::SNAP))
+    } else {
+        desk.app.media_landings(things, row, from)
+    })
 }
 
 /// Over the clips. Says whether the first clips of an empty comp were just put in.

@@ -370,6 +370,14 @@ fn media_land_after_each_other_on_the_first_track_with_room() {
     };
     assert_eq!(land(&b, 0, 100), [(0, 100, 130), (0, 130, 160)], "never the comp in itself");
     assert_eq!(land(&b, 0, 40), [(2, 40, 70), (2, 70, 100)], "above what is in the way");
+    let end = b.spans(0).iter().map(|s| s.1).max().unwrap();
+    for from in [end - 3, end + 3] {
+        let near = b.app.media_landings_snapped(&[inner], 0, Frame(from), 5.0);
+        assert_eq!((near[0].row, near[0].span.start), (0, Frame(end)), "right after the clip, on its track");
+    }
+    b.app.session.frame = Frame(end + 32);
+    let both = b.app.media_landings_snapped(&[inner], 0, Frame(end + 3), 5.0);
+    assert_eq!(both[0].span.start, Frame(end), "where he points comes before an end that is nearer");
     let low = b.track(0);
     b.app.toggle_track(low, app_commands::Switch::Locked).unwrap();
     assert_eq!(land(&b, 0, 100)[0].0, 1, "never on a locked track");

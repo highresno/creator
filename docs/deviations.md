@@ -146,3 +146,4 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | With the Selection tool a right-click on a shape gives the menu of its layer; with Direct selection that of the shape | He works on the whole layer with V | yes |
 | 2026-12-24 | A drawing tool also draws when there is no comp: one is made first | "New text" and media in an empty project do the same | yes |
 | 2026-12-24 | A new mask has its rectangle picked | Its place and size are what he changes first | yes |
+| 2026-12-24 | Media dragged over clips snap to their ends and to marks while Ctrl is held | Everything else in the timeline does, and without it a clip can not be put right after another | yes |

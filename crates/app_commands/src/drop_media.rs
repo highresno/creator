@@ -2,7 +2,7 @@
 //! still holds them and what is done when he lets go is the same plan.
 
 use crate::room::track_at;
-use crate::{App, add_media_layer, media_length};
+use crate::{App, add_media_layer, best_snap, media_length};
 use app_project::{EditError, LayerId, LayerKind, Project, Span, Thing};
 use app_time::Frame;
 
@@ -37,6 +37,18 @@ impl App {
             Landing { thing, row, span }
         };
         self.for_this_comp(things).into_iter().map(land).collect()
+    }
+
+    /// The same, but caught by the ends of clips and the marks that are this near. Where he points, the start of the
+    /// first one, comes before all the other ends.
+    pub fn media_landings_snapped(&self, things: &[Thing], row: usize, from: Frame, within: f64) -> Vec<Landing> {
+        let landings = self.media_landings(things, row, from);
+        let ends: Vec<_> = landings.iter().flat_map(|l| [l.span.start, l.span.end]).collect();
+        let targets = self.snap_targets(|_| true);
+        match best_snap(&[from], &targets, within).or_else(|| best_snap(&ends, &targets, within)) {
+            Some((more, _)) => self.media_landings(things, row, from + more),
+            None => landings,
+        }
     }
 
     /// Let go in the picture: from the playhead, on the first track above everything.
