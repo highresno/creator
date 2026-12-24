@@ -256,7 +256,7 @@ fn read_hex(typed: &str, now: Picked) -> Option<Picked> {
         typed.strip_prefix('#').unwrap_or(typed).chars().map(|c| c.to_digit(16)).collect::<Option<Vec<_>>>()?;
     let bytes: Vec<u32> = match digits.len() {
         3 | 4 => digits.iter().map(|d| d * 17).collect(),
-        6 | 8 => digits.chunks_exact(2).map(|p| p.iter().fold(0, |sum, d| sum * 16 + d)).collect(),
+        6 | 8 => digits.as_chunks::<2>().0.iter().map(|p| p.iter().fold(0, |sum, d| sum * 16 + d)).collect(),
         _ => return None,
     };
     let parts: Vec<f64> = bytes.iter().map(|b| f64::from(*b) / 255.0).collect();
