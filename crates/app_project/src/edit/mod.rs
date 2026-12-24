@@ -144,17 +144,17 @@ impl<'a> Edit<'a> {
         self.project.graphs.get_mut(&id).map(Arc::make_mut).ok_or(EditError::Missing("the graph"))
     }
 
-    /// Gives something the name he typed. Nothing typed = back to the name the app gives it.
+    /// Gives something the name he typed. Nothing typed = the name it had first.
     /// The ONE place where text from him becomes a name.
     pub fn rename(&mut self, thing: Thing, typed: &str) -> Result<(), EditError> {
-        let typed = Some(typed.trim()).filter(|t| !t.is_empty()).map(Name::own);
+        let typed = Some(typed.trim()).filter(|t| !t.is_empty());
         let slot = match thing {
             Thing::Track(id) => {
-                self.track(id)?.name = typed;
+                self.track(id)?.name = typed.map(Name::own);
                 return Ok(());
             }
             Thing::Item(id) => {
-                self.item(id)?.name = typed;
+                self.item(id)?.name = typed.map(Name::own);
                 return Ok(());
             }
             Thing::Marker(id) => {
@@ -173,7 +173,11 @@ impl<'a> Edit<'a> {
                 return Ok(());
             }
         };
-        *slot = typed.ok_or_else(|| EditError::BadValue("a name can not be empty".to_owned()))?;
+        let first = slot.first().clone();
+        *slot = match typed {
+            Some(text) => Name::Renamed { text: text.to_owned(), first: Box::new(first) },
+            None => first,
+        };
         Ok(())
     }
 

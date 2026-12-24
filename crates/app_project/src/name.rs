@@ -7,8 +7,10 @@ use std::sync::Arc;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Name {
-    /// He wrote it himself. Made in one place only: `Edit::rename`.
+    /// It came with a name of its own: a file, a font.
     Own(String),
+    /// He wrote it himself. Made in one place only: `Edit::rename`. The name it had first is kept, so it can come back.
+    Renamed { text: String, first: Box<Self> },
     /// "Solid 2": `kind` is a code name.
     Numbered { kind: Arc<str>, number: u32 },
     /// A word from the label table, by its code name: an input called what the value it came from is called.
@@ -21,6 +23,18 @@ impl Name {
     /// Text that comes from him: typed, or the name of one of his files. Never a word from the app.
     pub fn own(text: &str) -> Self {
         Self::Own(text.to_owned())
+    }
+
+    /// The name it had before he gave it one of his own.
+    pub fn first(&self) -> &Self {
+        match self {
+            Self::Renamed { first, .. } => first,
+            other => other,
+        }
+    }
+
+    pub fn is_renamed(&self) -> bool {
+        matches!(self, Self::Renamed { .. })
     }
 
     /// The rule for every numbered name: the lowest number that is not taken.

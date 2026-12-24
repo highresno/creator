@@ -26,6 +26,7 @@ impl Edit<'_> {
             span,
             source_start: 0.0,
             parent: None,
+            color: None,
             muted: false,
             sound_off: false,
             params: ParamSet::default(),

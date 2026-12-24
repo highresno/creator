@@ -69,7 +69,7 @@ pub struct Track {
     pub locked: bool,
     #[serde(default)]
     pub muted: bool,
-    /// Code name of one of the label colours, none = no colour.
+    /// As on a layer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Arc<str>>,
 }
@@ -284,6 +284,19 @@ impl Project {
         }
     }
 
+    /// The name a thing has, if it has one of its own: a track and a part may have none.
+    pub fn name(&self, thing: Thing) -> Option<&Name> {
+        match thing {
+            Thing::Comp(id) => self.comp(id).map(|c| &c.name),
+            Thing::Track(id) => self.comp_of(thing)?.track(id)?.name.as_ref(),
+            Thing::Layer(id) => self.layer(id).map(|l| &l.name),
+            Thing::Item(id) => self.item(id)?.name.as_ref(),
+            Thing::Mask(id) => self.mask(id).map(|m| &m.name),
+            Thing::Graph(id) => self.graph(id).map(|g| &g.name),
+            Thing::Media(id) => self.media_item(id).map(|m| &m.name),
+        }
+    }
+
     pub fn params(&self, owner: Thing) -> Option<&ParamSet> {
         match owner {
             Thing::Layer(id) => self.layer(id).map(|l| &l.params),
@@ -295,6 +308,23 @@ impl Project {
 
     pub fn prop(&self, address: &Address) -> Option<&Prop> {
         self.params(address.owner)?.get(address.param.as_str())
+    }
+
+    /// Whether a value is another than it was when its owner was new.
+    pub fn is_changed(&self, address: &Address) -> bool {
+        let sizes = || {
+            let layer = match address.owner {
+                Thing::Item(id) => self.holder(id)?,
+                owner => owner,
+            };
+            let comp = self.comp_of(layer)?;
+            let whole = comp.size.map(f64::from);
+            let own = if let Thing::Layer(id) = layer { comp.layer(id) } else { None };
+            Some(own.map_or(Sizes { comp: whole, layer: whole }, |l| self.sizes(comp, l)))
+        };
+        let sizes = sizes().unwrap_or(Sizes { comp: [0.0; 2], layer: [0.0; 2] });
+        let (Some(prop), Some(spec)) = (self.prop(address), self.spec(address)) else { return false };
+        *prop != Prop::fixed(spec.default_value(sizes))
     }
 
     /// The description of a value. The ONE place to ask: some descriptions are made while the app runs.
