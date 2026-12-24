@@ -46,8 +46,8 @@ pub fn commands() -> Vec<Command> {
         new("media.save_smart_bin_new", can_save, |app| app.save_search(true)),
         new(
             "media.new_comp",
-            |a| when(!for_comp(a).is_empty(), "no_media_selected"),
-            |app| app.new_comp_of(&for_comp(app)),
+            |a| when(!a.for_new_comp(&a.picked_media()).is_empty(), "no_media_selected"),
+            |app| app.new_comp_of(&app.for_new_comp(&app.picked_media())),
         ),
         new("media.favorite", some_media, |app| {
             // Any one that is not one yet = make them all, so they always end up the same.
@@ -123,31 +123,13 @@ fn target(app: &App) -> Result<Vec<Thing>, Reason> {
     if things.is_empty() { Err(Reason("nothing_selected")) } else { Ok(things) }
 }
 
-/// The layers that show it go too, so none of them may be on a locked track.
 fn can_delete(app: &App) -> Result<(), Reason> {
-    let project = app.store.project();
-    let layers = project.layers_showing(&target(app)?);
-    let is_locked = |l: &LayerId| {
-        let comp = project.comp_of(Thing::Layer(*l));
-        comp.is_some_and(|c| c.layer(*l).is_some_and(|l| c.is_locked(l)))
-    };
-    when(!layers.iter().any(is_locked), "locked")
+    app.can_remove(&target(app)?)
 }
 
 fn can_save(app: &App) -> Result<(), Reason> {
     when(app.is_search_new() && !app.session.media.rule.is_empty(), "nothing_to_save")?;
     when(app.places_as_filters().is_some(), "places_do_not_fit")
-}
-
-/// The picked files and comps that can become a comp.
-fn for_comp(app: &App) -> Vec<Thing> {
-    let is_there = |t: &Thing| match t {
-        Thing::Media(id) => {
-            app.store.project().media_item(*id).is_some_and(|m| !app.files.is_missing(std::path::Path::new(&m.path)))
-        }
-        _ => true,
-    };
-    app.picked_media().into_iter().filter(is_there).collect()
 }
 
 /// What the picked layers would show instead: the one file or comp that is picked.
@@ -178,6 +160,19 @@ fn can_replace(app: &App) -> Result<(), Reason> {
 }
 
 impl App {
+    /// Those of these that can become a comp: files that are there, and comps.
+    pub fn for_new_comp(&self, things: &[Thing]) -> Vec<Thing> {
+        let project = self.store.project();
+        let is_there = |t: &Thing| match t {
+            Thing::Media(id) => {
+                project.media_item(*id).is_some_and(|m| !self.files.is_missing(std::path::Path::new(&m.path)))
+            }
+            Thing::Comp(id) => project.comp(*id).is_some(),
+            _ => false,
+        };
+        things.iter().copied().filter(is_there).collect()
+    }
+
     /// The picked files, without the comps.
     pub fn picked_files(&self) -> Vec<MediaId> {
         let file = |t| match t {
@@ -201,6 +196,16 @@ impl App {
         media.view.bins = true;
         self.requests.push(ViewRequest::Rename(Thing::Bin(bin)));
         Ok(())
+    }
+
+    /// The layers that show them go too, so none of them may be on a locked track.
+    pub fn can_remove(&self, things: &[Thing]) -> Result<(), Reason> {
+        let project = self.store.project();
+        let is_locked = |l: &LayerId| {
+            let comp = project.comp_of(Thing::Layer(*l));
+            comp.is_some_and(|c| c.layer(*l).is_some_and(|l| c.is_locked(l)))
+        };
+        when(!project.layers_showing(things).iter().any(is_locked), "locked")
     }
 
     /// Takes files, comps and bins out of the project. What lies in a bin is never deleted with it.

@@ -24,6 +24,30 @@ pub fn plain(text: &str) -> String {
     text.chars().map(|c| if c == '×' { 'x' } else { small(c) }).collect()
 }
 
+/// Where in a text the searched words are, from left to right and never over each other.
+pub fn places_of(words: &[String], text: &str) -> Vec<std::ops::Range<usize>> {
+    let letters: Vec<(usize, char)> = text.char_indices().collect();
+    let plain: Vec<char> = plain(text).chars().collect();
+    let mut on = vec![false; letters.len()];
+    if words.is_empty() || plain.len() != letters.len() {
+        return Vec::new();
+    }
+    for word in words.iter().map(|w| w.chars().collect::<Vec<_>>()).filter(|w| !w.is_empty()) {
+        for (start, _) in plain.windows(word.len()).enumerate().filter(|(_, w)| **w == word) {
+            on.iter_mut().skip(start).take(word.len()).for_each(|l| *l = true);
+        }
+    }
+    let mut out: Vec<std::ops::Range<usize>> = Vec::new();
+    for ((start, letter), _) in letters.iter().zip(&on).filter(|(_, on)| **on) {
+        let end = start + letter.len_utf8();
+        match out.last_mut() {
+            Some(last) if last.end == *start => last.end = end,
+            _ => out.push(*start..end),
+        }
+    }
+    out
+}
+
 /// Looks through entries of one project at one time.
 pub struct Search<'a> {
     pub project: &'a Project,

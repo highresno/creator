@@ -324,9 +324,11 @@ dependencies = [
 name = "app_panels"
 version = "0.1.0"
 dependencies = [
+ "app_color",
  "app_commands",
  "app_geom",
  "app_labels",
+ "app_media",
  "app_project",
  "app_time",
  "app_ui_kit",
@@ -405,7 +407,9 @@ dependencies = [
  "app_commands",
  "app_expr",
  "app_labels",
+ "app_media",
  "app_project",
+ "app_time",
  "egui",
  "kurbo",
  "log",

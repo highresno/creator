@@ -5,6 +5,7 @@ mod docking;
 mod export;
 mod kept;
 mod layer_menus;
+mod media;
 mod notices;
 mod properties;
 mod search;

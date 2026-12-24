@@ -3,10 +3,12 @@
 
 mod brand;
 pub mod buttons;
+pub mod carry;
 pub mod cursors;
 mod desk;
 pub mod dialog;
 pub mod fields;
+pub mod filter_field;
 pub mod grip;
 pub mod icons;
 pub mod keys;
@@ -24,6 +26,7 @@ pub mod reorder;
 pub mod rows;
 pub mod scroll;
 pub mod search_box;
+pub mod small_pictures;
 pub mod swatch;
 pub mod text_input;
 mod thumbs;

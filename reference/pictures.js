@@ -47,6 +47,33 @@ const scenes = {
     const [x, y] = await s.clip();
     await s.page.mouse.click(x, y, { button: "right" });
   },
+  media_grid: async (s) => {
+    await s.media();
+  },
+  media_menu: async (s) => {
+    const { panel } = await s.media();
+    await panel.locator("[data-id]").nth(3).click({ button: "right" });
+  },
+  media_empty_menu: async (s) => {
+    const { page, corner } = await s.media();
+    await page.mouse.click(corner[0] - 300, corner[1] - 40, { button: "right" });
+  },
+  media_offers: async (s) => {
+    const { page } = await s.media();
+    await page.locator("#mediaHead #q").fill("type");
+  },
+  media_chip: async (s) => {
+    const { page } = await s.media();
+    await page.locator("#mediaHead #q").fill("type");
+    await page.waitForTimeout(300);
+    for (const key of ["ArrowDown", "Enter"]) await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+    await page.keyboard.type("te");
+  },
+  media_list: async (s) => {
+    await s.media();
+    await s.command("Media: List");
+  },
   settings: async (s) => {
     await s.command("New solid");
     await s.command("Settings");
@@ -67,6 +94,24 @@ async function open(browser) {
   };
   const scene = {
     page,
+    // Three comps, a picture and a film, two bins, and the picture picked.
+    media: async () => {
+      await page.evaluate(() => {
+        CreateShowEditor("media");
+        for (let i = 1; i <= 3; i++) CreateMedia.addComp({ name: `Comp ${i}`, quiet: true });
+      });
+      const panel = page.locator("#mediaHost");
+      for (const name of ["Footage", "Music"]) {
+        await panel.locator("#bNewBin").click();
+        await page.waitForTimeout(200);
+        await page.keyboard.type(name);
+        await page.keyboard.press("Enter");
+      }
+      await panel.locator("[data-id]").nth(3).click();
+      await page.waitForTimeout(500);
+      const box = await panel.locator("#content").boundingBox();
+      return { page, panel, corner: [box.x + box.width, box.y + box.height] };
+    },
     search: async (text) => {
       await spot("timeline");
       await page.keyboard.press("Control+Space");

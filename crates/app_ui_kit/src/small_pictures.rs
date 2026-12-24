@@ -1,0 +1,145 @@
+//! The small picture of a file at any moment, on a clip, in the media, in a value. It is made on another thread; until
+//! then the last one of the same file stands there.
+
+use crate::Desk;
+use crate::tokens;
+use app_media::SmallWant;
+use app_project::{MediaItem, MediaKind};
+use app_time::Frame;
+use egui::{Color32, ColorImage, Context, Id, Painter, Rect, TextureHandle, TextureOptions, pos2, vec2};
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+
+/// What became of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seen {
+    Drawn,
+    /// Not made yet: nothing or an older one was drawn.
+    Coming,
+    /// The file has no picture or can not be read.
+    Nothing,
+}
+
+/// A picture is made in one of these sizes, so that zooming a little does not make it again.
+const SIZES: [u32; 5] = [64, 128, 256, 512, 1024];
+/// The memory on the graphics card for them.
+const MOST_BYTES: usize = 256 << 20;
+
+#[derive(Default)]
+struct Shown {
+    /// Goes up when a file was read again.
+    round: u64,
+    ready: HashMap<SmallWant, Ready>,
+    /// The newest that was drawn of each file, in the same colours.
+    newest: HashMap<Arc<Path>, SmallWant>,
+    bytes: usize,
+}
+
+struct Ready {
+    texture: TextureHandle,
+    drawn: u64,
+}
+
+fn shown(ctx: &Context) -> Arc<Mutex<Shown>> {
+    ctx.data_mut(|d| Arc::clone(d.get_temp_mut_or_default::<Arc<Mutex<Shown>>>(Id::unique("small_pictures"))))
+}
+
+/// The moment that says what a film is: not the very first, that is often black.
+pub fn poster(item: &MediaItem) -> Frame {
+    let seconds = 0.1_f64.min(item.facts.seconds / 2.0);
+    at(item, seconds)
+}
+
+/// The frame of a file at this many seconds.
+pub fn at(item: &MediaItem, seconds: f64) -> Frame {
+    let last = |fps: app_time::Fps| (item.facts.seconds * fps.per_second()).round() as i64 - 1;
+    let frame = item.facts.fps.map_or(0, |f| ((seconds * f.per_second()).floor() as i64).min(last(f)).max(0));
+    Frame(frame)
+}
+
+/// Fills `rect` with it; what does not fit is cut off. `tint` = `tokens::AS_IT_IS`, or fainter.
+pub fn draw(painter: &Painter, desk: &Desk, item: &MediaItem, frame: Frame, rect: Rect, tint: Color32) -> Seen {
+    let Some(small) = desk.app.files.small().filter(|_| item.facts.kind != MediaKind::Audio) else {
+        return Seen::Nothing;
+    };
+    let ctx = painter.ctx();
+    let all = shown(ctx);
+    let mut all = all.lock().unwrap_or_else(PoisonError::into_inner);
+    all.look_again(desk.app.files.round());
+    let (profile, soft) = item.color();
+    let [width, height] = item.facts.size.map(|n| n.max(1) as f32);
+    // As large as the picture is when it covers the place, and not only as the place.
+    let scale = (rect.width() / width).max(rect.height() / height) * ctx.pixels_per_point();
+    let needed = (width.max(height) * scale).ceil() as u32;
+    let longest = SIZES.into_iter().find(|s| *s >= needed).unwrap_or(1024);
+    let want = SmallWant { path: Path::new(&item.path).into(), frame, longest, profile: profile.code, soft };
+    let mut seen = Seen::Drawn;
+    if !all.ready.contains_key(&want) {
+        match small.peek(&want) {
+            Some(Ok(picture)) => all.add(ctx, &want, &picture),
+            Some(Err(_)) => return Seen::Nothing,
+            None => seen = Seen::Coming,
+        }
+    }
+    let now = ctx.cumulative_pass_nr();
+    let key = if seen == Seen::Drawn { Some(want) } else { all.newest.get(&want.path).cloned() };
+    if let Some(ready) = key.and_then(|k| all.ready.get_mut(&k)) {
+        ready.drawn = now;
+        painter.image(ready.texture.id(), rect, covering(ready.texture.resolution_vec2(), rect.size()), tint);
+    }
+    seen
+}
+
+impl Shown {
+    fn look_again(&mut self, round: u64) {
+        if self.round != round {
+            *self = Self { round, ..Self::default() };
+        }
+    }
+
+    fn add(&mut self, ctx: &Context, want: &SmallWant, picture: &app_media::SmallPicture) {
+        let size = picture.size.map(|n| n as usize);
+        let image = ColorImage::from_rgba_unmultiplied(size, picture.pixels.as_flattened());
+        self.bytes += picture.pixels.len() * 4;
+        let texture = ctx.load_texture("small_picture", image, TextureOptions::LINEAR);
+        self.newest.insert(want.path.clone(), want.clone());
+        self.ready.insert(want.clone(), Ready { texture, drawn: ctx.cumulative_pass_nr() });
+        self.make_room(ctx.cumulative_pass_nr());
+    }
+
+    /// Those that have not been on screen for longest go first.
+    fn make_room(&mut self, now: u64) {
+        while self.bytes > MOST_BYTES {
+            let oldest = self.ready.iter().filter(|(_, r)| r.drawn + 1 < now).min_by_key(|(_, r)| r.drawn);
+            let Some(want) = oldest.map(|(want, _)| want.clone()) else { return };
+            if let Some(gone) = self.ready.remove(&want) {
+                self.bytes = self.bytes.saturating_sub(gone.texture.resolution().iter().product::<usize>() * 4);
+            }
+        }
+    }
+}
+
+/// The middle of a picture that has the shape of the place.
+fn covering(picture: egui::Vec2, place: egui::Vec2) -> Rect {
+    let scale = (place.x / picture.x).max(place.y / picture.y);
+    let part = vec2(place.x / (picture.x * scale), place.y / (picture.y * scale));
+    Rect::from_center_size(pos2(0.5, 0.5), part)
+}
+
+/// Fainter, for a file that is not there.
+pub fn faint() -> Color32 {
+    tokens::faded(tokens::AS_IT_IS, tokens::MISSING_PICTURE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_is_cut_and_never_pulled_out_of_shape() {
+        let part = covering(vec2(100.0, 200.0), vec2(160.0, 90.0));
+        assert_eq!(part.width(), 1.0);
+        assert!((part.height() - 0.28125).abs() < 1e-6 && part.center() == pos2(0.5, 0.5));
+    }
+}

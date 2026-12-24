@@ -2,11 +2,13 @@
 
 mod date;
 mod entry;
+mod offers;
 mod search;
 mod view;
 
 pub use entry::{Entry, bytes, profile_label, short_time};
-pub use search::{Search, plain, split};
+pub use offers::Offered;
+pub use search::{Search, places_of, plain, split};
 pub use view::{Column, MediaView};
 
 use crate::App;
@@ -89,12 +91,15 @@ pub struct MediaSession {
     /// Bins that show what is in them.
     pub open_bins: BTreeSet<BinId>,
     pub view: MediaView,
+    /// The panel scrolls to this one.
+    pub reveal: Option<Thing>,
 }
 
 impl MediaSession {
     pub fn pick(&mut self, things: impl IntoIterator<Item = Thing>) {
         self.picked = things.into_iter().collect();
         self.anchor = self.picked.first().copied();
+        self.reveal = self.anchor;
         self.bins_last = false;
     }
 
@@ -257,6 +262,7 @@ impl App {
         media.load(None);
         media.places = vec![bin.map_or(MediaPlace::NoBin, MediaPlace::Bin)];
         media.open_bins.extend(above);
+        media.reveal = Some(thing);
         media.bins_last = false;
     }
 }

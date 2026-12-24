@@ -111,7 +111,8 @@ impl App {
                 let parts = family.map(|f| self.target_parts(f)).unwrap_or_default();
                 parts.into_iter().map(|i| Thing::Item(i.id)).collect()
             }
-            Thing::Media(_) | Thing::Bin(_) => self.session.media.picked.iter().copied().collect(),
+            Thing::Media(_) => self.picked_media(),
+            Thing::Bin(_) | Thing::SmartBin(_) => self.picked_bins(),
             _ => Vec::new(),
         };
         if all.contains(&thing) { all } else { vec![thing] }

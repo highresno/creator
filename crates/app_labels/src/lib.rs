@@ -24,6 +24,11 @@ pub fn text(key: &str) -> &str {
     get(key).map_or(key, |l| &l.text)
 }
 
+/// The same for one of a group: `media_kind` and `video`.
+pub fn of(group: &str, code: &'static str) -> &'static str {
+    get(&format!("{group}.{code}")).map_or(code, |l| &l.text)
+}
+
 pub fn get(key: &str) -> Option<&'static Label> {
     table().get(key)
 }

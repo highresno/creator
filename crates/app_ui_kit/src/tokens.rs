@@ -119,6 +119,10 @@ pub const ICON_LARGE: f32 = 18.0;
 pub const ICON_SMALL: f32 = 14.0;
 /// The cross on a tab.
 pub const ICON_CLOSE: f32 = 12.0;
+/// The cross on a chip.
+pub const ICON_CROSS: f32 = 10.0;
+/// Nothing is here: one large quiet icon.
+pub const ICON_EMPTY: f32 = 48.0;
 pub const TOP_BAR: f32 = 40.0;
 pub const AREA_GAP: f32 = 4.0;
 /// Width and height no panel goes under.
@@ -187,11 +191,18 @@ pub const LOUPE_RING: f32 = 6.0;
 pub const SWATCH_LEAST: f32 = 18.0;
 pub const SWATCH_GAP: f32 = 5.0;
 pub const SWATCH_DOT: f32 = 5.0;
+/// A label colour to choose.
+pub const LABEL_TILE: f32 = 18.0;
+/// The edge around what is picked, in a grid of pictures or colours.
+pub const MARKED: f32 = 2.0;
 /// So long the pointer may cross other rows on its way into a submenu, in seconds.
 pub const SUBMENU_WAITS: f64 = 0.22;
 /// The field a name is changed in.
 pub const RENAME_LEAST: f32 = 72.0;
 pub const RENAME_HEIGHT: f32 = 20.0;
+/// A search field in the head of a panel, and the least room for the words.
+pub const SEARCH_FIELD: f32 = 360.0;
+pub const SEARCH_FIELD_LEAST: f32 = 140.0;
 pub const SEARCH_WIDTH: f32 = 540.0;
 pub const SEARCH_ROW: f32 = 44.0;
 pub const SEARCH_LIST: f32 = 380.0;
@@ -200,6 +211,27 @@ pub const SEARCH_LIST: f32 = 380.0;
 pub const TOOL_BOX_SIZE: f32 = 28.0;
 pub const TOOL_ICON: f32 = 19.0;
 pub const TOOL_BOX_AT: [f32; 2] = [16.0, 18.0];
+
+// ---------- the media ----------
+/// A row in the list, a bin, a detail.
+pub const MEDIA_ROW: f32 = 24.0;
+pub const MEDIA_INDENT: f32 = 12.0;
+/// The side column and the details, and how far they can be pulled.
+pub const MEDIA_BINS: [f32; 2] = [140.0, 420.0];
+pub const MEDIA_DETAILS: [f32; 2] = [200.0, 520.0];
+/// What a closed column leaves to pull it out by.
+pub const MEDIA_HANDLE: f32 = 8.0;
+pub const MEDIA_KEYS: f32 = 84.0;
+/// The picture in a row of the list.
+pub const MEDIA_MINI: [f32; 2] = [32.0, 18.0];
+/// Free under the last row of the list, to click on nothing.
+pub const MEDIA_FREE: f32 = 48.0;
+pub const BADGE: f32 = 16.0;
+pub const MISSING_PICTURE: f32 = 0.3;
+/// Rows have a little of the colour of what they are.
+pub const ROW_TINT: f32 = 0.05;
+/// A large quiet icon where there is nothing to show.
+pub const EMPTY: f32 = 0.5;
 
 // ---------- the timeline ----------
 pub const NAMES_WIDTH: f32 = 280.0;
@@ -292,6 +324,18 @@ impl Type {
         };
         FontId::new(size, FontFamily::Name(family.into()))
     }
+}
+
+/// The colour of what lies in the media: films orange, pictures yellow, sound green, comps violet.
+pub fn kind(code: &str) -> Color32 {
+    let label_of = match code {
+        "video" => "orange",
+        "image" => "yellow",
+        "audio" => "green",
+        "comp" => "violet",
+        _ => "cyan",
+    };
+    label(label_of).unwrap_or(TEXT_MUTED)
 }
 
 /// A saved label colour: a code name from [`LABELS`], or `#rrggbb`.

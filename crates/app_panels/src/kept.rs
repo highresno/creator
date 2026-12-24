@@ -2,7 +2,7 @@
 
 use crate::docking::Layouts;
 use crate::shell::Shell;
-use app_commands::{ExportChoice, Preferences, Shelf, ViewSettings};
+use app_commands::{ExportChoice, MediaView, Preferences, Shelf, ViewSettings};
 use app_project::CompId;
 use app_ui_kit::Desk;
 
@@ -13,6 +13,8 @@ pub struct Kept {
     /// The one he was in.
     pub comp: Option<CompId>,
     pub preferences: Preferences,
+    /// What the Media panel shows, and how.
+    pub media: MediaView,
     /// Where the settings window stood.
     pub settings_at: Option<[f32; 2]>,
     /// The colours he keeps.
@@ -41,6 +43,7 @@ impl Shell {
             open_comps: desk.app.open_comps(),
             comp: desk.app.session.comp,
             preferences: desk.app.preferences.clone(),
+            media: desk.app.session.media.view.clone(),
             settings_at: self.settings.dialog.at.map(Into::into),
             shelf: desk.app.shelf.clone(),
             export: desk.app.export.choice.clone(),
@@ -57,6 +60,7 @@ impl Shell {
         desk.app.shelf = kept.shelf;
         desk.app.export.choice = kept.export;
         desk.app.session.view = kept.view;
+        desk.app.session.media.view = kept.media;
         desk.app.set_open_comps(kept.open_comps);
         let project = desk.app.store.project();
         let there = kept.comp.filter(|c| project.comp(*c).is_some());

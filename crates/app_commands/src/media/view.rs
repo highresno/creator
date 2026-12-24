@@ -122,7 +122,7 @@ impl Default for MediaView {
             details_width: 280.0,
             places: Vec::new(),
             row_colors: true,
-            info_line: true,
+            info_line: false,
             searched: Vec::new(),
         }
     }

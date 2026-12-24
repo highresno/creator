@@ -133,8 +133,8 @@ pub(crate) fn sheet(ctx: &Context, id: Id, at: Pos2, rows: impl FnOnce(&mut Menu
     });
 }
 
-/// The sheet a menu or a submenu lies on. Gives where it is.
-fn level(ctx: &Context, id: Id, (at, corner): (Pos2, Align2), inside: impl FnOnce(&mut Ui)) -> Rect {
+/// The sheet a menu, a submenu or a list under a field lies on. Gives where it is.
+pub(crate) fn level(ctx: &Context, id: Id, (at, corner): (Pos2, Align2), inside: impl FnOnce(&mut Ui)) -> Rect {
     let frame = Frame::NONE
         .fill(tokens::MENU)
         .stroke(hairline(tokens::MENU_BORDER))
@@ -191,7 +191,7 @@ pub struct Row<'a> {
     pub to_the_right: bool,
     /// The words are code or numbers.
     pub code: bool,
-    /// The menu stays open when it is chosen.
+    /// One of several he may turn on: the menu stays open.
     pub stays: bool,
 }
 
@@ -336,10 +336,10 @@ impl<'a> Menu<'a> {
             self.ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::MENU_HOVER, tokens::DISABLED));
         }
         let edge = tokens::SPACE_1 + tokens::HAIRLINE;
-        let sheet = sub.width + 2.0 * edge;
-        let fits = rect.right() + edge + sheet <= ctx.content_rect().right() - tokens::SPACE_2;
+        let wide = sub.width + 2.0 * edge;
+        let fits = rect.right() + edge + wide <= ctx.content_rect().right() - tokens::SPACE_2;
         let left =
-            if fits { rect.right() + edge - tokens::HAIRLINE } else { rect.left() - edge - sheet + tokens::HAIRLINE };
+            if fits { rect.right() + edge - tokens::HAIRLINE } else { rect.left() - edge - wide + tokens::HAIRLINE };
         let (mut chosen, mut inner) = (false, Vec::new());
         let area = level(&ctx, key.with("menu"), (pos2(left, rect.top() - edge), Align2::LEFT_TOP), |ui| {
             scrolled(ui, |ui| {
@@ -460,6 +460,35 @@ impl<'a> Menu<'a> {
         self.line();
         if self.row(&row) == Pointed::Chosen {
             chosen = Some(Label::Own);
+        }
+        chosen
+    }
+}
+
+impl Menu<'_> {
+    /// The label colours in one row, for media: he picks them often. `Some(None)` = he chose no colour.
+    pub fn label_row(&mut self, current: Option<&str>) -> Option<Option<&'static str>> {
+        let all = std::iter::once(None).chain(tokens::LABELS.iter().map(|(code, color)| Some((*code, *color))));
+        let size = vec2(self.width, tokens::LABEL_TILE + 2.0 * tokens::SPACE_1);
+        let (row, _) = self.ui.allocate_exact_size(size, Sense::hover());
+        let mut chosen = None;
+        for (n, label) in all.enumerate() {
+            let left = row.left() + tokens::SPACE_2 + n as f32 * (tokens::LABEL_TILE + tokens::SPACE_1);
+            let tile = Rect::from_min_size(pos2(left, row.top() + tokens::SPACE_1), Vec2::splat(tokens::LABEL_TILE));
+            let response = self.ui.interact(tile, self.id.with(("label", n)), Sense::click());
+            let painter = self.ui.painter();
+            painter.rect_filled(tile, tokens::RADIUS_SMALL, label.map_or(tokens::SURFACE_RAISED, |l| l.1));
+            if label.is_none() {
+                paint::frame(painter, tile, tokens::RADIUS_SMALL, tokens::BORDER_CONTROL);
+            }
+            if response.hovered() || current == label.map(|l| l.0) {
+                let line = egui::Stroke::new(tokens::MARKED, tokens::TEXT);
+                painter.rect_stroke(tile.expand(1.0), tokens::RADIUS, line, egui::StrokeKind::Outside);
+            }
+            if response.clicked() {
+                self.chosen = true;
+                chosen = Some(label.map(|l| l.0));
+            }
         }
         chosen
     }

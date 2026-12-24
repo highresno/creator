@@ -100,3 +100,29 @@ pub fn shield(ctx: &Context, open: Rect) {
         area.show(ctx, |ui| ui.allocate_exact_size(rect.size(), Sense::click_and_drag()));
     }
 }
+
+/// In a list the wheel moves it, Shift + wheel sideways, and Ctrl + wheel makes what is in it larger or smaller. The
+/// middle button takes hold of it, as everywhere.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Listed {
+    /// Moved by this much.
+    By(Vec2),
+    /// So many notches larger.
+    Size(f32, Pos2),
+}
+
+pub fn listed(ui: &Ui, rect: Rect) -> Option<Listed> {
+    let at = ui.ctx().pointer_latest_pos().filter(|p| rect.contains(*p) && ui.rect_contains_pointer(rect));
+    if at.is_some() && !keys::in_steps(ui.ctx()) {
+        // Smooth, and sideways with Shift, is what egui makes of the wheel by itself.
+        let by = ui.input(|i| i.smooth_scroll_delta());
+        if by != Vec2::ZERO {
+            return Some(Listed::By(by));
+        }
+    }
+    match moved(ui, rect)? {
+        Moved::Pan(by) if !keys::in_steps(ui.ctx()) => Some(Listed::By(by)),
+        Moved::Pan(by) => Some(Listed::Size(by.x / NOTCH_PIXELS, at?)),
+        _ => None,
+    }
+}

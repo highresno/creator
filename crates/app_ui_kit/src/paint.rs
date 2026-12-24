@@ -1,7 +1,7 @@
 //! Text and lines, the same everywhere.
 
 use crate::tokens::{self, Type};
-use egui::text::{LayoutJob, TextWrapping};
+use egui::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::{Align2, Color32, Galley, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, pos2};
 use std::sync::Arc;
 
@@ -32,6 +32,48 @@ pub fn text_in(painter: &Painter, rect: Rect, align: Align2, words: &str, look: 
     let galley = painter.layout_job(job);
     let place = align.align_size_within_rect(galley.size(), rect);
     put(painter, place, galley, look);
+    place
+}
+
+/// The end of a text that is too long for `width`: of a path the last part says the most.
+pub fn end_of(painter: &Painter, words: &str, width: f32, look: Type) -> String {
+    if self::width(painter, words, look) <= width {
+        return words.to_owned();
+    }
+    let starts: Vec<usize> = words.char_indices().map(|(at, _)| at).collect();
+    let short = |at: usize| format!("\u{2026}{}", words.get(at..).unwrap_or_default());
+    // The first letter from where the rest fits.
+    let first = starts.partition_point(|at| self::width(painter, &short(*at), look) > width);
+    short(starts.get(first).copied().unwrap_or(words.len()))
+}
+
+/// The same, with the parts that were searched for in violet. `found` gives the places of the letters that are.
+pub fn text_found(
+    painter: &Painter,
+    rect: Rect,
+    align: Align2,
+    words: &str,
+    look: (Type, Color32),
+    found: &[std::ops::Range<usize>],
+) -> Rect {
+    if found.is_empty() || rect.width() <= 0.0 {
+        return text_in(painter, rect, align, words, look.0, look.1);
+    }
+    let plain = TextFormat::simple(look.0.font(), look.1);
+    // On what is picked the words are violet already.
+    let line = if look.1 == tokens::ACCENT { hairline(tokens::ACCENT) } else { Stroke::NONE };
+    let marked = TextFormat { underline: line, ..TextFormat::simple(look.0.font(), tokens::ACCENT) };
+    let mut job = LayoutJob { wrap: TextWrapping::truncate_at_width(rect.width()), ..LayoutJob::default() };
+    let mut at = 0;
+    for part in found {
+        job.append(words.get(at..part.start).unwrap_or_default(), 0.0, plain.clone());
+        job.append(words.get(part.clone()).unwrap_or_default(), 0.0, marked.clone());
+        at = part.end;
+    }
+    job.append(words.get(at..).unwrap_or_default(), 0.0, plain);
+    let galley = painter.layout_job(job);
+    let place = align.align_size_within_rect(galley.size(), rect);
+    put(painter, place, galley, look.0);
     place
 }
 

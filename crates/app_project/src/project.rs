@@ -569,11 +569,16 @@ impl MediaItem {
     /// The colour profile its pictures are read with, and whether light above white is made soft. The ONE place that
     /// knows what wins.
     pub fn color(&self) -> (&'static app_color::Profile, bool) {
-        let known = |code: &Option<Arc<str>>| code.as_deref().and_then(app_color::profile);
-        let usual = app_color::usual(self.facts.kind == MediaKind::Image);
-        let profile = known(&self.color.picked).or_else(|| known(&self.color.from_file));
-        let profile = profile.or_else(|| app_color::profile(usual)).unwrap_or(app_color::PLAIN);
+        let picked = self.color.picked.as_deref().and_then(app_color::profile);
+        let profile = picked.unwrap_or_else(|| self.usual_color());
         (profile, profile.is_bright() && self.color.soft_highlights)
+    }
+
+    /// The colour profile when none is picked.
+    pub fn usual_color(&self) -> &'static app_color::Profile {
+        let usual = app_color::usual(self.facts.kind == MediaKind::Image);
+        let own = self.color.from_file.as_deref().and_then(app_color::profile);
+        own.or_else(|| app_color::profile(usual)).unwrap_or(app_color::PLAIN)
     }
 
     /// The name of the file on the disk, whichever PC the path is from.

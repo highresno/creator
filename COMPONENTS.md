@@ -153,7 +153,15 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Search windows | `SearchBox` with a list of `Hit` | `search_box.rs` |
 | Wheel, middle button and Alt / Ctrl with them | `pointer::moved` | `pointer.rs` |
 | Something longer than its panel | `scroll::down` | `scroll.rs` |
+| Small pictures of files, in any list | `small_pictures::draw` | `small_pictures.rs` |
+| Dragging media, comps and bins from one panel to another | `carry::take`, `over`, `dropped_on` | `carry.rs` |
+| A search field with filters as chips, offers under it and buttons in it | `FilterField` | `filter_field.rs` |
+| Text with what he searched for marked, and a path cut at its start | `paint::text_found`, `paint::end_of` | `paint.rs` |
+| Wheel and middle button in a list of things | `pointer::listed` | `pointer.rs` |
 | Every question about a key that is held or pressed | `keys::*` | `keys.rs` |
+| What lies in Media, found and sorted | `App::media_entries`, `App::found_media` | `crates/app_commands/src/media/` |
+| Dialogs for files | `App::file_requests`, answered in | `crates/video_app/src/file_dialogs.rs` |
+| The work he has open, saved and put away | `WorkFile` | `crates/video_app/src/work_file.rs` |
 | The small picture of a layer | `thumb` | `crates/app_panels/src/thumb.rs` |
 | The menu on a layer | `layer_menus::rows` | `crates/app_panels/src/layer_menus.rs` |
 | Where the comp is on the screen, and back | `Stage` | `crates/app_panels/src/viewer/stage.rs` |

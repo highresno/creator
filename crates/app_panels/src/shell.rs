@@ -2,6 +2,7 @@
 
 use crate::docking::Docking;
 use crate::export::ExportWindow;
+use crate::media::Media;
 use crate::notices::Notices;
 use crate::properties::Properties;
 use crate::search::Search;
@@ -13,7 +14,7 @@ use app_commands::ViewRequest;
 use app_commands::keys::Panel;
 use app_project::CompId;
 use app_ui_kit::panel::inside;
-use app_ui_kit::{Desk, Rect, TextureId, Ui, cursors, fields, keys, panel as frames, rename, tokens, vec2};
+use app_ui_kit::{Desk, Rect, TextureId, Ui, carry, cursors, fields, keys, panel as frames, rename, tokens, vec2};
 
 /// A finished picture from the engine, ready to be shown.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -30,6 +31,7 @@ pub struct Shell {
     viewer: Viewer,
     timeline: Timeline,
     properties: Properties,
+    media: Media,
     search: Search,
     pub(crate) settings: Settings,
     pub(crate) export: ExportWindow,
@@ -39,26 +41,30 @@ pub struct Shell {
 impl Shell {
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, picture: Option<ShownPicture>) {
         frames::begin(ui.ctx(), desk);
+        carry::begin(ui.ctx());
         let whole = ui.max_rect();
         ui.painter().rect_filled(whole, tokens::SQUARE, tokens::BG);
         let (bar, rest) = whole.split_top_bottom_at_y(whole.top() + tokens::TOP_BAR);
         inside(ui, bar, "top_bar", |ui| self.top_bar.show(ui, desk, bar, &mut self.docking));
         let room = Rect::from_min_max(rest.min + vec2(tokens::AREA_GAP, 0.0), rest.max - vec2(tokens::AREA_GAP, 0.0));
-        let Self { docking, viewer, timeline, properties, .. } = self;
+        let Self { docking, viewer, timeline, properties, media, .. } = self;
         docking.show(ui, desk, room, &mut |ui, desk, which, room| {
             inside(ui, room.head, &format!("{}_head", which.code()), |ui| match which {
                 Panel::Viewer => viewer.head(ui, desk, room.head),
                 Panel::Timeline => timeline.head(ui, desk, room.head),
-                Panel::Properties | Panel::Nodes | Panel::Media => {}
+                Panel::Media => media.head(ui, desk, room.head),
+                Panel::Properties | Panel::Nodes => {}
             });
             inside(ui, room.body, which.code(), |ui| match which {
                 Panel::Viewer => viewer.body(ui, desk, room.body, picture),
                 Panel::Timeline => timeline.body(ui, desk, room.body),
                 Panel::Properties => properties.body(ui, desk, room.body),
-                Panel::Nodes | Panel::Media => {}
+                Panel::Media => media.body(ui, desk, room.body),
+                Panel::Nodes => {}
             });
         });
         desk.app.panel = self.docking.hot();
+        carry::end(ui.ctx());
         crate::layer_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
         // The key that closes it does nothing else.
@@ -116,7 +122,7 @@ impl Shell {
                 ViewRequest::OpenUpdates => self.top_bar.updates.open(),
                 ViewRequest::OpenExport => self.export.open(),
                 ViewRequest::OpenSettings(page) => self.settings.open(page),
-                ViewRequest::PickColorProfile => {}
+                ViewRequest::PickColorProfile => self.media.pick_color_profile(ui),
                 ViewRequest::OpenTools(Panel::Viewer) => Viewer::open_pie(ui),
                 other => {
                     self.viewer.asked(ui, desk, other);

@@ -1,0 +1,197 @@
+//! The Media panel as he sees it: hold the pictures up against `reference/pictures/media_*.png`.
+
+use crate::bench::Bench;
+use app_commands::media::Column;
+use app_commands::{App, MediaPlace};
+use app_project::{BinId, EntryKind, Filter, Place, Thing};
+use egui::{Key, Modifiers};
+use std::path::PathBuf;
+
+/// The middle of the pictures in the first row, from the left.
+const FIRST: [f32; 6] = [304.0, 486.0, 669.0, 851.0, 1034.0, 1216.0];
+const ROW: f32 = 716.0;
+const BIN: [f32; 2] = [100.0, 727.0];
+const SEARCH: [f32; 2] = [200.0, 640.0];
+
+/// Two comps, three films, a picture, a film on end and a sound, with the panel under the viewer.
+fn with_media() -> Bench {
+    let mut bench = Bench::with(&["comp.new", "comp.new"]);
+    let films = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../app_media/tests/files"));
+    let names = ["film_rate.mp4", "h264_groups.mov", "hevc_groups.mp4", "upright_phone.mp4", "voice.ogg"];
+    let mut files: Vec<_> = names.iter().map(|n| films.join(n)).collect();
+    files.push(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/window/red.png").into());
+    bench.window().dropped(files);
+    bench.press(21.0, 640.0);
+    bench.press(42.0, 668.0);
+    until(&mut bench, "the files are in", |a| a.store.project().media().count() == 6);
+    // Names of his own, so they stay first in the row whatever the app calls a comp.
+    let comps: Vec<_> = app(&mut bench).store.project().comps().map(|c| Thing::Comp(c.id)).collect();
+    for (comp, name) in comps.into_iter().zip(["Comp A", "Comp B"]) {
+        app(&mut bench).store.edit("test", Place::default(), |e| e.rename(comp, name)).unwrap();
+    }
+    bench.settle();
+    bench
+}
+
+fn app(bench: &mut Bench) -> &mut App {
+    &mut bench.window().desk.app
+}
+
+fn until(bench: &mut Bench, what: &str, there: impl Fn(&App) -> bool) {
+    for _ in 0..100 {
+        bench.settle();
+        if there(app(bench)) {
+            return;
+        }
+    }
+    panic!("not in ten seconds: {what}");
+}
+
+/// The names of what is picked, in the order of the panel.
+fn picked(bench: &mut Bench) -> Vec<String> {
+    let app = app(bench);
+    let picked = app.picked_media();
+    app.media_entries().into_iter().filter(|e| picked.contains(&e.thing)).map(|e| e.name).collect()
+}
+
+fn new_bin(bench: &mut Bench) -> BinId {
+    bench.window().desk.run("media.new_bin");
+    bench.settle();
+    bench.key(Modifiers::NONE, Key::Escape);
+    app(bench).store.project().bins().last().unwrap().id
+}
+
+#[test]
+fn a_click_picks_and_the_details_and_the_menu_are_about_it() {
+    let mut bench = with_media();
+    bench.press(FIRST[5], ROW);
+    assert_eq!(picked(&mut bench), ["red.png"]);
+    let seen = bench.picture("media_grid");
+    let red = |[r, g, b]: [u8; 3]| r > 200 && g < 60 && b < 60;
+    assert!(red(seen.at(1216, 700)) && red(seen.at(1455, 740)), "the picture itself, small and in the details");
+    bench.held(Modifiers::CTRL);
+    bench.press(FIRST[2], ROW);
+    bench.held(Modifiers::NONE);
+    assert_eq!(picked(&mut bench), ["film_rate.mp4", "red.png"]);
+    bench.press_right(FIRST[2], ROW);
+    bench.picture("media_menu");
+    assert_eq!(picked(&mut bench).len(), 2, "the menu is about both");
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.press(1150.0, 840.0);
+    assert!(picked(&mut bench).is_empty());
+    bench.press_right(1000.0, 840.0);
+    bench.picture("media_empty_menu");
+}
+
+#[test]
+fn media_are_dragged_into_a_bin_and_become_a_comp() {
+    let mut bench = with_media();
+    let bin = new_bin(&mut bench);
+    bench.held(Modifiers::SHIFT);
+    bench.press(FIRST[2], ROW);
+    bench.held(Modifiers::NONE);
+    bench.press(FIRST[2], ROW);
+    bench.held(Modifiers::SHIFT);
+    bench.press(FIRST[4], ROW);
+    bench.held(Modifiers::NONE);
+    assert_eq!(picked(&mut bench).len(), 3);
+    bench.carry([FIRST[3], ROW], BIN);
+    bench.picture("media_carried");
+    bench.let_go(BIN);
+    let in_bin = |a: &App| a.media_entries().iter().filter(|e| e.filing.bin == Some(bin)).count();
+    assert_eq!(in_bin(app(&mut bench)), 3, "all that were picked went along");
+    bench.window().desk.run("edit.undo");
+    assert_eq!(in_bin(app(&mut bench)), 0, "in one step");
+    // Esc on the way puts them back.
+    bench.carry([FIRST[3], ROW], BIN);
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.let_go(BIN);
+    assert_eq!(in_bin(app(&mut bench)), 0);
+    bench.press(FIRST[5], ROW);
+    bench.drag([FIRST[5], ROW], [1271.0, 871.0]);
+    let app = app(&mut bench);
+    assert_eq!(app.store.project().comps().count(), 3);
+    assert_eq!(app.comp().map(|c| c.layers().count()), Some(1), "the new comp shows the picture");
+}
+
+#[test]
+fn a_filter_is_picked_in_the_search_field_and_saved_as_a_smart_bin() {
+    let mut bench = with_media();
+    bench.press(SEARCH[0], SEARCH[1]);
+    let word = app_labels::text("filter.kind").split(' ').next_back().unwrap();
+    bench.write(word);
+    bench.picture("media_offers");
+    // The first is video.
+    bench.press(110.0, 675.0);
+    let rule = app(&mut bench).session.media.rule.clone();
+    assert_eq!((rule.words.as_str(), rule.filters.as_slice()), ("", &[Filter::Kind(EntryKind::Video)][..]));
+    bench.write("groups");
+    bench.picture("media_chip");
+    bench.key(Modifiers::NONE, Key::Enter);
+    bench.window().desk.run("media.save_smart_bin");
+    bench.settle();
+    bench.key(Modifiers::NONE, Key::Escape);
+    let app = app(&mut bench);
+    let smart = app.store.project().smart_bins().next().unwrap();
+    assert_eq!(smart.rule.filters, rule.filters);
+    assert_eq!(app.media_places(), [MediaPlace::SmartBin(smart.id)]);
+    assert_eq!(app.found_media(&app.media_entries()).len(), 2);
+}
+
+#[test]
+fn the_wheel_with_ctrl_makes_them_smaller_and_then_a_list() {
+    let mut bench = with_media();
+    bench.point(FIRST[2], ROW);
+    let tile = app(&mut bench).session.media.view.tile;
+    bench.wheel(-1.0, Modifiers::CTRL);
+    assert!(app(&mut bench).session.media.view.tile < tile);
+    for _ in 0..8 {
+        bench.wheel(-1.0, Modifiers::CTRL);
+    }
+    assert!(app(&mut bench).session.media.view.list);
+    // The first is on top again.
+    bench.wheel(20.0, Modifiers::NONE);
+    bench.press(400.0, 691.0);
+    assert_eq!(picked(&mut bench), ["Comp A"]);
+    bench.picture("media_list");
+    // The head of a column sorts, and sorts the other way. Alone it stands to the left whatever it is called.
+    app(&mut bench).session.media.view.columns = vec![Column::Name];
+    bench.settle();
+    bench.press(240.0, 667.0);
+    assert!(app(&mut bench).session.media.view.down);
+    bench.press_right(240.0, 667.0);
+    bench.picture("media_columns");
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.wheel(1.0, Modifiers::CTRL);
+    assert!(!app(&mut bench).session.media.view.list);
+}
+
+#[test]
+fn a_name_is_typed_where_it_stands() {
+    let mut bench = with_media();
+    new_bin(&mut bench);
+    for (at, name) in [([200.0 + 30.0, 777.0], "Titles"), ([70.0, 727.0], "Shoot")] {
+        bench.press_twice(at[0], at[1]);
+        bench.write(name);
+        bench.key(Modifiers::NONE, Key::Enter);
+    }
+    let project = app(&mut bench).store.project().clone();
+    let names = |t| app_labels::thing(&project, t);
+    assert_eq!(project.comps().next().map(|c| names(Thing::Comp(c.id))), Some("Titles".to_owned()));
+    assert_eq!(project.bins().next().map(|b| names(Thing::Bin(b.id))), Some("Shoot".to_owned()));
+}
+
+#[test]
+fn the_columns_beside_are_pulled_wider_and_closed() {
+    let mut bench = with_media();
+    bench.press(FIRST[2], ROW);
+    bench.drag([1315.0, 800.0], [1100.0, 800.0]);
+    let wide = app(&mut bench).session.media.view.details_width;
+    assert!(wide > 400.0, "{wide}");
+    bench.drag([204.0, 850.0], [20.0, 850.0]);
+    assert!(!app(&mut bench).session.media.view.bins);
+    // Everything about a film, in a panel that is high enough for it.
+    let edge = 624.0;
+    bench.drag([600.0, edge], [600.0, edge - 420.0]);
+    bench.picture("media_details");
+}

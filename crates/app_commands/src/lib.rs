@@ -42,7 +42,7 @@ pub use comp_cmds::Tabs;
 pub use export::{ExportChoice, ExportDesk, ExportProgress};
 pub use files::{AppFiles, FileRequest, FilesFor};
 pub use layout_cmds::{LayoutFacts, LayoutRequest};
-pub use media::{Column, Entry, MediaPlace, MediaSession, MediaView, Pick, Search};
+pub use media::{Column, Entry, MediaPlace, MediaSession, MediaView, Offered, Pick, Search};
 pub use needs::{Need, Reason};
 pub use place_media::{add_media_layer, covering, media_length};
 pub use preferences::{Preferences, SettingsPage};

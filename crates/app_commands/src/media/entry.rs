@@ -95,7 +95,7 @@ impl Entry {
     }
 
     pub fn format_text(&self) -> String {
-        let Some(item) = &self.item else { return String::new() };
+        let Some(item) = &self.item else { return text("media_kind.comp").to_owned() };
         let known = app_labels::get(&format!("media_format.{}", item.about.format));
         known.map_or_else(|| item.about.format.to_uppercase(), |l| l.text.clone())
     }
@@ -151,8 +151,8 @@ impl Entry {
     }
 }
 
-pub fn profile_label(code: &str) -> &'static str {
-    app_labels::get(&format!("color_profile.{code}")).map_or("", |l| &l.text)
+pub fn profile_label(code: &'static str) -> &'static str {
+    app_labels::of("color_profile", code)
 }
 
 /// `0:07`, `1:02:03`. Nothing for a still picture.

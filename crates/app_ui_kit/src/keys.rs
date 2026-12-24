@@ -292,6 +292,11 @@ pub fn default_wanted(response: &Response) -> bool {
     response.hovered() && !ctx.text_edit_focused() && ctx.input(|i| i.key_pressed(Key::Backspace))
 }
 
+/// Backspace went down, for a field with something before its words.
+pub(crate) fn took_back(ctx: &Context) -> bool {
+    ctx.input(|i| i.key_pressed(Key::Backspace))
+}
+
 /// Esc, and only that: typing is dropped.
 pub fn escaped(ctx: &Context) -> bool {
     let escape = ctx.input(|i| i.key_pressed(Key::Escape));
