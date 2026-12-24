@@ -1,0 +1,89 @@
+//! From a project and a moment to a picture.
+
+use crate::compose::Stage;
+use crate::films::Films;
+use crate::passes::{Onto, Passes, shader};
+use crate::picture::Picture;
+use crate::pool::{SHOWN, Texture};
+use crate::{Gpu, RenderError, Sources};
+use app_paint::StrokeShapes;
+use app_project::{CompId, Eval, Expressions, LayerId, Project};
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+/// Which picture is wanted.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Shot {
+    pub comp: CompId,
+    /// In frames of the comp. Between two frames is allowed: motion blur needs it.
+    pub frame: f64,
+    /// 1 = every pixel, 2 = half the size, 4 = a quarter ... for when he looks from afar.
+    pub divide: u32,
+    /// Only these layers of the comp are seen. `None` = all of them. Comps inside it are seen whole.
+    pub solo: Option<BTreeSet<LayerId>>,
+    /// The layer he types or paints in: its text stands still, and all of its strokes are seen.
+    pub at_work: Option<LayerId>,
+}
+
+impl Shot {
+    pub fn new(comp: CompId, frame: f64) -> Self {
+        Self { comp, frame, divide: 1, solo: None, at_work: None }
+    }
+}
+
+/// Makes pictures. Keep it: it remembers shaders, textures and film frames from one picture to the next.
+pub struct Renderer {
+    pub(crate) passes: Passes,
+    pub(crate) films: Films,
+    pub(crate) strokes: StrokeShapes,
+}
+
+impl Renderer {
+    pub fn new(gpu: Gpu) -> Self {
+        Self { passes: Passes::new(gpu), films: Films::default(), strokes: StrokeShapes::default() }
+    }
+
+    /// The comp in linear light, for the export.
+    pub fn light(&mut self, project: &Project, shot: &Shot, sources: &Sources) -> Result<Picture, RenderError> {
+        let detail = 1.0 / f64::from(shot.divide.max(1));
+        self.on_stage(project, shot, sources, |stage| stage.comp(shot.comp, shot.frame, detail))
+    }
+
+    /// The comp as the screen shows it.
+    pub fn shown(&mut self, project: &Project, shot: &Shot, sources: &Sources) -> Result<Arc<Texture>, RenderError> {
+        let light = self.light(project, shot, sources)?;
+        self.passes.watched(|passes| Ok(for_screen(passes, &light)))
+    }
+
+    /// Pictures that were not here yet were left out, or an earlier one is shown.
+    pub fn is_waiting(&self) -> bool {
+        self.films.is_waiting()
+    }
+
+    pub(crate) fn on_stage<T>(
+        &mut self,
+        project: &Project,
+        shot: &Shot,
+        sources: &Sources,
+        work: impl FnOnce(&mut Stage<'_>) -> Result<T, RenderError>,
+    ) -> Result<T, RenderError> {
+        let eval = match &sources.expressions {
+            Some(run) => Eval::new(project).with_expressions(run.as_ref() as &dyn Expressions),
+            None => Eval::new(project),
+        };
+        let (films, strokes) = (&mut self.films, &mut self.strokes);
+        films.begin();
+        let made = self.passes.watched(|passes| {
+            let mut stage = Stage::new(passes, &eval, sources, (films, strokes), shot);
+            work(&mut stage)
+        });
+        self.films.end(sources.media.as_ref());
+        made
+    }
+}
+
+pub(crate) fn for_screen(passes: &mut Passes, light: &Picture) -> Arc<Texture> {
+    let target = passes.room_for(light.texture.size(), SHOWN);
+    passes.draw(shader!("show"), &[], &[&light.texture], Onto::Nothing, &target);
+    target
+}

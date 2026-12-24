@@ -6,18 +6,26 @@
 
 mod blend;
 mod compose;
+mod content;
 mod effects;
 mod engine;
 mod error;
+mod films;
 mod gpu;
+mod marks;
+mod masks;
 mod passes;
 mod picture;
 mod pool;
 mod read;
+mod renderer;
+mod sources;
+mod stack;
 
-pub use compose::{MediaPictures, NoMedia, Renderer, Shot};
 pub use engine::{Engine, Finished, Job};
 pub use error::RenderError;
 pub use gpu::Gpu;
 pub use picture::Picture;
 pub use read::Pixels;
+pub use renderer::{Renderer, Shot};
+pub use sources::{Files, MediaPictures, NoMedia, Sources};

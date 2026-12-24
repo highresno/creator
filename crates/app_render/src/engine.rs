@@ -2,8 +2,8 @@
 //! something newer was asked for is dropped.
 
 use crate::pool::Texture;
-use crate::{Gpu, MediaPictures, RenderError, Renderer, Shot};
-use app_project::{Expressions, Project};
+use crate::{Gpu, RenderError, Renderer, Shot, Sources};
+use app_project::Project;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -13,8 +13,7 @@ use std::time::{Duration, Instant};
 pub struct Job {
     pub project: Arc<Project>,
     pub shot: Shot,
-    pub media: Arc<dyn MediaPictures + Send + Sync>,
-    pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
+    pub sources: Sources,
 }
 
 #[derive(Clone)]
@@ -56,8 +55,7 @@ impl Engine {
             let mut renderer = Renderer::new(gpu);
             while let Some(job) = next_job(&at_work) {
                 let started = Instant::now();
-                let expressions = job.expressions.as_ref().map(|e| e.as_ref() as &dyn Expressions);
-                let picture = renderer.shown(&job.project, job.shot, job.media.as_ref(), expressions);
+                let picture = renderer.shown(&job.project, &job.shot, &job.sources);
                 let finished = Finished { shot: job.shot, picture, took: started.elapsed() };
                 at_work.desk().finished = Some(finished);
                 ready();

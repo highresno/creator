@@ -156,12 +156,7 @@ impl<'a> Run<'a> {
     }
 
     fn sort_of(&self, at: &Address) -> Option<&'static str> {
-        Some(match &self.project().prop(at)?.base {
-            Value::Bool(_) | Value::Number(_) => "number",
-            Value::Pair(_) | Value::Color(_) => "list",
-            Value::Text(_) | Value::Choice(_) | Value::StyledText(_) => "text",
-            _ => return None,
-        })
+        sort_in_code(&self.project().prop(at)?.base)
     }
 
     /// The frames of the keys, in the rate of the value the code is on.
@@ -408,5 +403,15 @@ pub fn should_stop() -> bool {
             run.end.borrow_mut().get_or_insert(fault);
         }
         stop
+    })
+}
+
+/// What a value is in the code. `None` = code can not read it: outlines, curves, and what points at a layer or a mask.
+pub(crate) fn sort_in_code(value: &Value) -> Option<&'static str> {
+    Some(match value {
+        Value::Bool(_) | Value::Number(_) => "number",
+        Value::Pair(_) | Value::Color(_) => "list",
+        Value::Text(_) | Value::Choice(_) | Value::StyledText(_) => "text",
+        _ => return None,
     })
 }

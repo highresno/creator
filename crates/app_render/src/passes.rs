@@ -1,5 +1,6 @@
 //! Drawing one picture from others. Every shader is run the same way, so an effect is only its own formula.
 
+use crate::marks::MarkPasses;
 use crate::pool::{LIGHT, Pool, Texture};
 use crate::{Gpu, RenderError, blend};
 use std::collections::HashMap;
@@ -44,7 +45,8 @@ pub(crate) struct Passes {
     pipeline_layout: wgpu::PipelineLayout,
     pipelines: HashMap<(&'static str, wgpu::TextureFormat, bool), wgpu::RenderPipeline>,
     sampler: wgpu::Sampler,
-    empty: Texture,
+    pub(crate) empty: Texture,
+    pub(crate) marks: MarkPasses,
     front: String,
     encoder: Option<wgpu::CommandEncoder>,
 }
@@ -63,8 +65,8 @@ impl Passes {
         });
         let empty = Texture::new(&gpu, [1, 1], LIGHT);
         let front = format!("{}\n{}", include_str!("shaders/common.wgsl"), blend::shader());
-        let (pool, pipelines) = (Pool::default(), HashMap::new());
-        Self { gpu, pool, layout, pipeline_layout, pipelines, sampler, empty, front, encoder: None }
+        let (pool, pipelines, marks) = (Pool::default(), HashMap::new(), MarkPasses::new(&gpu));
+        Self { gpu, pool, layout, pipeline_layout, pipelines, sampler, empty, marks, front, encoder: None }
     }
 
     /// How many texels something of this size gets, and the detail that is then left: the card may not hold it whole.
@@ -85,7 +87,12 @@ impl Passes {
     }
 
     pub fn clear(&mut self, target: &Texture) {
-        let _ = self.pass(target, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
+        self.fill(target, [0.0; 4]);
+    }
+
+    /// One colour all over: light, premultiplied.
+    pub fn fill(&mut self, target: &Texture, [r, g, b, a]: [f64; 4]) {
+        let _ = self.pass(target, wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a }));
     }
 
     pub fn copy_area(&mut self, from: &Texture, to: &Texture, [x, y, width, height]: [u32; 4]) {
@@ -140,7 +147,7 @@ impl Passes {
         }
     }
 
-    fn pass(&mut self, target: &Texture, load: wgpu::LoadOp<wgpu::Color>) -> wgpu::RenderPass<'static> {
+    pub(crate) fn pass(&mut self, target: &Texture, load: wgpu::LoadOp<wgpu::Color>) -> wgpu::RenderPass<'static> {
         let attachment = wgpu::RenderPassColorAttachment {
             view: &target.view,
             depth_slice: None,
@@ -152,8 +159,8 @@ impl Passes {
     }
 
     fn bind(&self, rows: &[[f64; 4]], pictures: &[&Texture]) -> wgpu::BindGroup {
-        let numbers = rows.iter().flatten().copied().chain(std::iter::repeat(0.0)).take(ROWS * 4);
-        let bytes: Vec<u8> = numbers.flat_map(|n| (n as f32).to_le_bytes()).collect();
+        let mut bytes = bytes_of(rows);
+        bytes.resize(ROWS * 16, 0);
         let uniforms = self.gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
             contents: &bytes,
@@ -208,6 +215,17 @@ impl Passes {
         });
         self.pipelines.insert((shader.name, format, over), pipeline);
     }
+}
+
+/// Numbers as the card reads them.
+pub(crate) fn bytes_of(rows: &[[f64; 4]]) -> Vec<u8> {
+    rows.iter().flatten().flat_map(|n| (*n as f32).to_le_bytes()).collect()
+}
+
+/// Display values he picked, in linear light and premultiplied.
+pub(crate) fn to_light([r, g, b, a]: [f64; 4]) -> [f64; 4] {
+    let light = |v: f64| if v <= 0.04045 { v.max(0.0) / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+    [light(r) * a, light(g) * a, light(b) * a, a]
 }
 
 fn area(texture: &Texture, x: u32, y: u32) -> wgpu::TexelCopyTextureInfo<'_> {

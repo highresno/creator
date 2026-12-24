@@ -10,6 +10,8 @@ pub enum Shown {
     Is(&'static str, &'static [&'static str]),
     /// A switch is on, or a number is not 0 all the time.
     Used(&'static str),
+    /// A picker points at something.
+    Points(&'static str),
     /// It has a value for an axis of the font.
     HasAxes,
     All(&'static [Self]),
@@ -27,6 +29,7 @@ impl Shown {
                 let on = |v: &Value| matches!(v, Value::Bool(true)) || v.numbers().iter().any(|n| *n != 0.0);
                 on(&p.base) || p.keys.iter().any(|k| on(&k.value)) || !p.drivers.is_empty() || p.expression.is_some()
             }),
+            Self::Points(key) => matches!(values.get(key).map(|p| &p.base), Some(Value::Ref(Some(_)))),
             Self::HasAxes => values.iter().any(|(k, _)| k.as_str().starts_with(AXIS)),
             Self::All(all) => all.iter().all(|s| s.holds(values)),
             Self::Any(any) => any.iter().any(|s| s.holds(values)),
@@ -39,7 +42,7 @@ impl Shown {
         match self {
             Self::Always | Self::HasAxes => Vec::new(),
             Self::Is(key, wanted) => vec![(key, wanted)],
-            Self::Used(key) => vec![(key, &[])],
+            Self::Used(key) | Self::Points(key) => vec![(key, &[])],
             Self::All(list) | Self::Any(list) => list.iter().flat_map(Self::asks).collect(),
         }
     }

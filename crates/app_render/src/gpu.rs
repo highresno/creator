@@ -19,9 +19,18 @@ impl Gpu {
         };
         let adapter = pollster::block_on(instance.request_adapter(&wanted)).map_err(|e| none(&e))?;
         let info = adapter.get_info();
-        let describe = wgpu::DeviceDescriptor { required_limits: adapter.limits(), ..Default::default() };
+        let describe = Self::wanted(&adapter);
         let (device, queue) = pollster::block_on(adapter.request_device(&describe)).map_err(|e| none(&e))?;
         Ok(Self { device, queue, name: format!("{} ({} {})", info.name, info.driver, info.driver_info) })
+    }
+
+    /// Everything the card can hold, and what the engine makes use of when it is there. Also for the window's own.
+    pub fn wanted(card: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
+        wgpu::DeviceDescriptor {
+            required_limits: card.limits(),
+            required_features: card.features() & wgpu::Features::FLOAT32_BLENDABLE,
+            ..Default::default()
+        }
     }
 
     /// The longest side a picture can have on this card.

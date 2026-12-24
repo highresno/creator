@@ -1,219 +1,260 @@
 //! A comp at a moment: its layers laid over each other, from the bottom up.
 
-use crate::blend;
+use crate::content::{Content, Outlines, flat};
+use crate::films::Films;
+use crate::marks::Marks;
 use crate::passes::{Onto, Passes, shader};
 use crate::picture::Picture;
-use crate::pool::{SHOWN, Texture};
-use crate::{Gpu, RenderError, effects};
+use crate::pool::Texture;
+use crate::{RenderError, Shot, Sources, blend};
 use app_geom::Mat3;
-use app_project::{Comp, CompId, Eval, Expressions, Family, Layer, LayerKind, MediaId, Moment, Thing, Value};
+use app_paint::StrokeShapes;
+use app_project::{Comp, CompId, Eval, Family, Layer, LayerId, LayerKind, Moment, Thing};
+use kurbo::{Affine, Rect};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
-/// Comps in comps in comps. The project refuses rings; this is only so that a fault can not hang the card.
-const DEEPEST: usize = 32;
-
-/// Which picture is wanted.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Shot {
-    pub comp: CompId,
-    /// In frames of the comp. Between two frames is allowed: motion blur needs it.
-    pub frame: f64,
-    /// 1 = every pixel, 2 = half the size, 4 = a quarter ... for when he looks from afar.
-    pub divide: u32,
-}
-
-/// Where pictures of files come from. A picture that is not ready is left out, and asked for again later.
-pub trait MediaPictures {
-    fn picture(&self, media: MediaId, seconds: f64) -> Option<Picture>;
-}
-
-pub struct NoMedia;
-
-impl MediaPictures for NoMedia {
-    fn picture(&self, _: MediaId, _: f64) -> Option<Picture> {
-        None
-    }
-}
-
-/// Makes pictures. Keep it: it remembers shaders and textures from one picture to the next.
-pub struct Renderer {
-    pub(crate) passes: Passes,
-}
-
-impl Renderer {
-    pub fn new(gpu: Gpu) -> Self {
-        Self { passes: Passes::new(gpu) }
-    }
-
-    /// The comp in linear light, for the export.
-    pub fn light(
-        &mut self,
-        project: &app_project::Project,
-        shot: Shot,
-        media: &dyn MediaPictures,
-        expressions: Option<&dyn Expressions>,
-    ) -> Result<Picture, RenderError> {
-        let eval = Eval::new(project);
-        let eval = expressions.map_or_else(|| Eval::new(project), |e| eval.with_expressions(e));
-        let detail = 1.0 / f64::from(shot.divide.max(1));
-        self.passes.watched(|passes| Stage { passes, eval: &eval, media, depth: 0 }.comp(shot.comp, shot.frame, detail))
-    }
-
-    /// The comp as the screen shows it.
-    pub fn shown(
-        &mut self,
-        project: &app_project::Project,
-        shot: Shot,
-        media: &dyn MediaPictures,
-        expressions: Option<&dyn Expressions>,
-    ) -> Result<Arc<Texture>, RenderError> {
-        let light = self.light(project, shot, media, expressions)?;
-        self.passes.watched(|passes| {
-            let target = passes.room_for(light.texture.size(), SHOWN);
-            passes.draw(shader!("show"), &[], &[&light.texture], Onto::Nothing, &target);
-            Ok(target)
-        })
-    }
-}
+/// Drawn for an effect, a layer that is scaled up gets no more texels than this many times those of its comp.
+const MOST_FOR_EFFECTS: f64 = 4.0;
 
 /// One picture being made.
-struct Stage<'a> {
-    passes: &'a mut Passes,
-    eval: &'a Eval<'a>,
-    media: &'a dyn MediaPictures,
-    depth: usize,
+pub(crate) struct Stage<'a> {
+    pub passes: &'a mut Passes,
+    pub eval: &'a Eval<'a>,
+    pub sources: &'a Sources,
+    pub films: &'a mut Films,
+    pub stroke_shapes: &'a mut StrokeShapes,
+    pub at_work: Option<LayerId>,
+    solo: Option<&'a BTreeSet<LayerId>>,
+    pub depth: usize,
+    /// Layers whose effects are being drawn, each needed by the one before. One that needs itself is shown without them.
+    pub busy: Vec<LayerId>,
 }
 
-/// What a layer has to show, before its effects.
-enum Content {
-    Color([f64; 4]),
-    Picture(Picture),
+/// What layers are laid on.
+#[derive(Clone, Copy)]
+pub(crate) struct Board<'a> {
+    pub target: &'a Texture,
+    /// From pixels of the comp to texels.
+    pub from_comp: Mat3,
 }
 
-/// A layer on its way into its comp.
-struct Placed<'a> {
-    layer: &'a Layer,
-    moment: Moment,
-    /// From texels of the comp's picture to pixels of the layer.
-    to_layer: Mat3,
-    /// The texels of the comp it can touch: left, top, width, height.
-    touches: [u32; 4],
+/// How a layer is laid on.
+struct Laying {
+    /// From pixels of the layer to texels.
+    to_texels: Mat3,
     opacity: f64,
     blend: usize,
-    size: [f64; 2],
 }
 
-impl Stage<'_> {
-    fn comp(&mut self, id: CompId, frame: f64, detail: f64) -> Result<Picture, RenderError> {
-        let project = self.eval.project();
-        let comp = project.comp(id).ok_or(RenderError::NoComp)?;
+impl<'a> Stage<'a> {
+    pub fn new(
+        passes: &'a mut Passes,
+        eval: &'a Eval<'a>,
+        sources: &'a Sources,
+        (films, stroke_shapes): (&'a mut Films, &'a mut StrokeShapes),
+        shot: &'a Shot,
+    ) -> Self {
+        let (at_work, solo) = (shot.at_work, shot.solo.as_ref());
+        Self { passes, eval, sources, films, stroke_shapes, at_work, solo, depth: 0, busy: Vec::new() }
+    }
+
+    pub fn comp(&mut self, id: CompId, frame: f64, detail: f64) -> Result<Picture, RenderError> {
+        let comp = self.eval.project().comp(id).ok_or(RenderError::NoComp)?;
         let (size, detail) = self.passes.fit(comp.size.map(f64::from), detail);
         let texture = self.passes.room(size);
         self.passes.clear(&texture);
+        let board = Board { target: &texture, from_comp: Mat3::scaled([detail; 2]) };
         let moment = Moment { comp: id, frame };
+        let solo = self.solo.filter(|_| self.depth == 0);
         for layer in comp.draw_order() {
-            if !is_seen(comp, layer, frame) {
+            if !is_seen(comp, layer, frame) || solo.is_some_and(|s| !s.contains(&layer.id)) {
                 continue;
             }
-            let Some(placed) = self.place(comp, layer, moment, (detail, texture.size())) else { continue };
+            let opacity = self.eval.number(Thing::Layer(layer.id), "opacity", moment) / 100.0;
+            if opacity <= 0.0 {
+                continue;
+            }
+            let laying = Laying {
+                to_texels: board.from_comp.after(&self.eval.layer_matrix(layer.id, moment)),
+                opacity,
+                blend: blend::number(&self.eval.values(Thing::Layer(layer.id), moment).choice("blend")),
+            };
             if layer.kind == LayerKind::Adjustment {
-                self.adjust(&placed, &texture, detail);
+                self.adjust((comp, layer, moment), &laying, &texture, detail);
             } else {
-                self.lay(&placed, comp, &texture, detail);
+                self.lay((comp, layer, moment), &laying, &texture);
             }
         }
-        Ok(Picture { texture, origin: [0.0; 2], detail })
+        Ok(Picture::new(texture, [0.0; 2], detail))
     }
 
-    /// `None` = nothing of it can be seen.
-    fn place<'l>(
-        &self,
-        comp: &Comp,
-        layer: &'l Layer,
-        moment: Moment,
-        (detail, room): (f64, [u32; 2]),
-    ) -> Option<Placed<'l>> {
-        let owner = Thing::Layer(layer.id);
-        let opacity = self.eval.number(owner, "opacity", moment) / 100.0;
-        if opacity <= 0.0 {
-            return None;
+    /// A layer by itself, as its effects leave it, without its own opacity and blend mode: as a source for others.
+    pub fn alone(&mut self, layer: &Layer, moment: Moment, board: Board<'_>) {
+        let Some(comp) = self.eval.project().comp(moment.comp) else { return };
+        let to_texels = board.from_comp.after(&self.eval.layer_matrix(layer.id, moment));
+        self.lay((comp, layer, moment), &Laying { to_texels, opacity: 1.0, blend: blend::NORMAL }, board.target);
+    }
+
+    fn lay(&mut self, (comp, layer, moment): (&Comp, &Layer, Moment), laying: &Laying, target: &Texture) {
+        let (_, scales) = laying.to_texels.turn_and_scale();
+        let scale = scales.iter().map(|s| s.abs()).fold(0.0, f64::max);
+        if scale <= 0.0 || !scale.is_finite() {
+            return;
         }
-        let size = match (&layer.kind, self.eval.pair(owner, "solid_size", moment)) {
-            (LayerKind::Solid, size) => size,
-            _ => self.eval.project().layer_size(comp, layer),
-        };
-        let to_comp = Mat3::scaled([detail; 2]).after(&self.eval.layer_matrix(layer.id, moment));
-        let to_layer = to_comp.inverse()?;
-        let mode = self.eval.value(&app_project::Address::new(owner, "blend"), moment);
-        let blend = if let Some(Value::Choice(code)) = &mode { blend::number(code) } else { blend::NORMAL };
-        // Effects may reach outside the layer, so with effects on it anything can be touched.
-        let grows = layer.items.of(Family::Effect).iter().any(|i| i.enabled);
-        let whole = [0, 0, room[0], room[1]];
-        let touches = if grows { whole } else { touched(to_comp.corners(size), room)? };
-        Some(Placed { layer, moment, to_layer, touches, opacity, blend, size })
+        let Some(content) = self.content(layer, comp, moment, scale) else { return };
+        let [w, h] = self.layer_size(comp, layer, moment);
+        let own = [0.0, 0.0, w, h];
+        let has_effects = layer.items.of(Family::Effect).iter().any(|i| i.enabled) && !self.busy.contains(&layer.id);
+        if !has_effects {
+            return match content {
+                Content::Outlines(outlines) => self.outlines(&outlines, laying, target),
+                content => self.over(laying, &content, own, target),
+            };
+        }
+        let most = target.size().iter().map(|n| f64::from(*n)).product::<f64>() * MOST_FOR_EFFECTS;
+        let (start, own) = self.as_picture(content, own, scale, most);
+        self.busy.push(layer.id);
+        let to_comp = self.eval.layer_matrix(layer.id, moment);
+        let made = self.effects(layer, moment, start, crate::stack::Around { area: own, to_comp });
+        self.busy.pop();
+        // Where an effect has added room, the edge is where it ends. Without it, the layer's own edge stays sharp.
+        let edges = made.edges();
+        let [x, y, right, bottom] = edges;
+        let has_room = made.loose || x < own[0] || y < own[1] || right > own[2] + 1.0 || bottom > own[3] + 1.0;
+        let area = if has_room { edges } else { own };
+        self.over(laying, &Content::Picture(made), area, target);
     }
 
-    fn lay(&mut self, placed: &Placed<'_>, comp: &Comp, target: &Texture, detail: f64) {
-        let Some(content) = self.content(placed, comp, detail) else { return };
-        let items = placed.layer.items.of(Family::Effect);
-        let has_effects = items.iter().any(|i| i.enabled);
-        let [w, h] = placed.size;
-        let mut area = [0.0, 0.0, w, h];
-        let content = if has_effects {
-            let start = self.as_picture(content, placed, detail);
-            let made = effects::draw_all(self.passes, self.eval, items, placed.moment, start, (area, false));
-            let ([x, y], [across, down]) = (made.origin, made.covers());
-            // With room added, the edge is where the effect ends. Without it, the layer's own edge stays sharp.
-            if x < 0.0 || y < 0.0 {
-                area = [x.min(0.0), y.min(0.0), (x + across).max(w), (y + down).max(h)];
+    fn layer_size(&self, comp: &Comp, layer: &Layer, moment: Moment) -> [f64; 2] {
+        if layer.kind == LayerKind::Solid {
+            return self.eval.pair(Thing::Layer(layer.id), "solid_size", moment);
+        }
+        self.eval.project().layer_size(comp, layer)
+    }
+
+    /// Outlines are drawn right where they end up, texel by texel, so turning and scaling never makes them soft.
+    fn outlines(&mut self, outlines: &Outlines, laying: &Laying, target: &Texture) {
+        let Some(place) = flat(&laying.to_texels) else {
+            // Seen in perspective: drawn flat first, and larger than it is seen.
+            let (_, scales) = laying.to_texels.turn_and_scale();
+            let scale = scales.iter().map(|s| s.abs()).fold(0.0, f64::max) * 2.0;
+            let ink = outlines.ink.inflate(2.0 / scale, 2.0 / scale);
+            let picture = self.drawn_flat(outlines, ink, scale);
+            let area = picture.edges();
+            return self.over(laying, &Content::Picture(picture), area, target);
+        };
+        if laying.blend == blend::NORMAL && laying.opacity >= 1.0 && outlines.only_adds() {
+            let mut marks = Marks::new(target.size());
+            outlines.draw(&mut marks, place);
+            return self.passes.lay_marks(&marks, target);
+        }
+        let around = place.transform_rect_bbox(outlines.ink);
+        let corners = [[around.x0, around.y0], [around.x1, around.y1]];
+        let Some([left, top, width, height]) = touched(&corners, target.size()) else { return };
+        let corner = [f64::from(left), f64::from(top)];
+        let mut marks = Marks::new([width, height]);
+        outlines.draw(&mut marks, place.then_translate(-kurbo::Vec2::from((corner[0], corner[1]))));
+        let texture = self.passes.room([width, height]);
+        self.passes.clear(&texture);
+        self.passes.lay_marks(&marks, &texture);
+        let picture = Picture::new(texture, corner, 1.0);
+        let area = picture.edges();
+        let right_on = Laying { to_texels: Mat3::IDENTITY, ..*laying };
+        self.over(&right_on, &Content::Picture(picture), area, target);
+    }
+
+    fn drawn_flat(&mut self, outlines: &Outlines, area: Rect, scale: f64) -> Picture {
+        let (size, detail) = self.passes.fit([area.width(), area.height()], scale);
+        let mut marks = Marks::new(size);
+        outlines.draw(&mut marks, Affine::scale(detail) * Affine::translate(-area.origin().to_vec2()));
+        let texture = self.passes.room(size);
+        self.passes.clear(&texture);
+        self.passes.lay_marks(&marks, &texture);
+        Picture::new(texture, [area.x0, area.y0], detail)
+    }
+
+    /// Effects need a picture, also of a plain colour or of outlines. Gives the area too that counts as the layer.
+    fn as_picture(&mut self, content: Content, own: [f64; 4], scale: f64, most: f64) -> (Picture, [f64; 4]) {
+        match content {
+            Content::Picture(picture) => (picture, own),
+            Content::Color(color) => {
+                // The same everywhere, so it needs no more than its own size.
+                let [_, _, w, h] = own;
+                let (size, detail) = self.passes.fit([w, h], crate::content::detail_for(scale));
+                let texture = self.passes.room(size);
+                self.passes.fill(&texture, color);
+                (Picture::new(texture, [0.0; 2], detail), own)
             }
-            Content::Picture(made)
-        } else {
-            content
-        };
-        self.over(placed, &content, area, target);
+            Content::Outlines(outlines) => {
+                let area = outlines.own.union(outlines.ink).expand();
+                // In steps, so it does not change on every frame while the layer is scaled.
+                let detail = 2f64.powf((scale.log2() * 2.0 - 1e-6).ceil() / 2.0);
+                let detail = detail.min((most / area.area().max(1.0)).sqrt());
+                let picture = self.drawn_flat(&outlines, area, detail);
+                (picture, [area.x0, area.y0, area.x1, area.y1])
+            }
+        }
     }
 
-    fn over(&mut self, placed: &Placed<'_>, content: &Content, area: [f64; 4], target: &Texture) {
+    /// `area` = the part of the layer that is shown, in its own pixels.
+    fn over(&mut self, laying: &Laying, content: &Content, area: [f64; 4], target: &Texture) {
         let (picture, color) = match content {
             Content::Color(color) => (None, *color),
             Content::Picture(picture) => (Some(picture), [0.0; 4]),
+            Content::Outlines(_) => return,
         };
-        let from = picture.map_or([0.0; 4], covered);
+        let Some(to_layer) = laying.to_texels.inverse() else { return };
+        let [left, top, right, bottom] = area;
+        let corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map(|p| laying.to_texels.point(p));
+        let Some(touches) = touched(&corners, target.size()) else { return };
+        let from = picture.map_or([0.0; 4], |p| {
+            let ([x, y], [w, h]) = (p.origin, p.covers());
+            [x, y, w, h]
+        });
         // Normal can be laid straight on; the other modes must read what is below.
-        let below = (placed.blend != blend::NORMAL).then(|| self.below(target, placed.touches));
+        let below = (laying.blend != blend::NORMAL).then(|| self.below(target, touches));
         let flag = |on: bool| f64::from(u8::from(on));
-        let how = [placed.opacity, placed.blend as f64, flag(picture.is_some()), flag(below.is_some())];
-        let [a, b, c] = matrix_rows(&placed.to_layer);
+        let how = [laying.opacity, laying.blend as f64, flag(picture.is_some()), flag(below.is_some())];
+        let [a, b, c] = matrix_rows(&to_layer);
         let rows = [a, b, c, area, from, how, color];
-        let empty = below.is_none().then(|| self.passes.room([1, 1]));
-        let under = below.as_ref().or(empty.as_ref());
-        let pictures: Vec<&Texture> = match (picture, under) {
-            (Some(p), Some(u)) => vec![&p.texture, u],
-            (Some(p), None) => vec![&p.texture],
-            (None, Some(u)) => vec![u, u],
-            (None, None) => Vec::new(),
-        };
-        let onto = if below.is_some() { Onto::Inside(placed.touches) } else { Onto::Over(placed.touches) };
+        let nothing = self.passes.room([1, 1]);
+        let pictures = [picture.map_or(&*nothing, |p| &*p.texture), below.as_deref().unwrap_or(&nothing)];
+        let onto = if below.is_some() { Onto::Inside(touches) } else { Onto::Over(touches) };
         self.passes.draw(shader!("layer"), &rows, &pictures, onto, target);
     }
 
     /// An adjustment layer: its effects on everything below it, inside its own shape.
-    fn adjust(&mut self, placed: &Placed<'_>, target: &Texture, detail: f64) {
-        let items = placed.layer.items.of(Family::Effect);
-        if !items.iter().any(|i| i.enabled) {
+    fn adjust(
+        &mut self,
+        (comp, layer, moment): (&Comp, &Layer, Moment),
+        laying: &Laying,
+        target: &Texture,
+        detail: f64,
+    ) {
+        if !layer.items.of(Family::Effect).iter().any(|i| i.enabled && i.kind.as_str() != "mask") {
             return;
         }
-        let size = target.size();
-        let whole = [0, 0, size[0], size[1]];
-        let below = self.below(target, whole);
-        let start = Picture { texture: below.clone(), origin: [0.0; 2], detail };
-        let [w, h] = start.covers();
-        let made = effects::draw_all(self.passes, self.eval, items, placed.moment, start, ([0.0, 0.0, w, h], true));
-        let [a, b, c] = matrix_rows(&placed.to_layer);
-        let area = [0.0, 0.0, placed.size[0], placed.size[1]];
-        let rows = [a, b, c, area, [0.0; 4], [placed.opacity, placed.blend as f64, 0.0, 0.0]];
-        self.passes.draw(shader!("adjust"), &rows, &[&made.texture, &below], Onto::Inside(placed.touches), target);
+        let Some(to_layer) = laying.to_texels.inverse() else { return };
+        let [width, height] = target.size();
+        let whole = [0, 0, width, height];
+        let size = self.layer_size(comp, layer, moment);
+        let shape = [0.0, 0.0, size[0], size[1]];
+        let [a, b, c] = matrix_rows(&to_layer);
+        let frame = Picture::new(self.below(target, whole), [0.0; 2], detail);
+        let cover = self.soft_shape(layer, moment, &frame, [a, b, c, shape]);
+        let is_soft = cover.is_some();
+        let cover = self.masks_together(layer, moment, &frame, cover);
+        let touches = if is_soft { Some(whole) } else { touched(&laying.to_texels.corners(size), target.size()) };
+        let Some(touches) = touches else { return };
+        let around = crate::stack::Around { area: frame.edges(), to_comp: Mat3::IDENTITY };
+        let made = self.effects(layer, moment, frame.clone(), around);
+        let flag = |on: bool| f64::from(u8::from(on));
+        let how = [laying.opacity, laying.blend as f64, 0.0, 0.0];
+        let rows = [a, b, c, shape, [0.0; 4], how, [flag(!is_soft), flag(cover.is_some()), 0.0, 0.0]];
+        let mut pictures: Vec<&Texture> = vec![&made.texture, &frame.texture];
+        pictures.extend(cover.as_deref());
+        self.passes.draw(shader!("adjust"), &rows, &pictures, Onto::Inside(touches), target);
     }
 
     fn below(&mut self, target: &Texture, area: [u32; 4]) -> Arc<Texture> {
@@ -221,86 +262,18 @@ impl Stage<'_> {
         self.passes.copy_area(target, &copy, area);
         copy
     }
-
-    fn content(&mut self, placed: &Placed<'_>, comp: &Comp, detail: f64) -> Option<Content> {
-        let Placed { layer, moment, .. } = placed;
-        match &layer.kind {
-            LayerKind::Solid => {
-                let at = app_project::Address::layer(layer.id, "solid_color");
-                let Some(Value::Color(color)) = self.eval.value(&at, *moment) else { return None };
-                Some(Content::Color(to_light(color)))
-            }
-            LayerKind::Image { media } | LayerKind::Video { media } => {
-                self.media.picture(*media, layer.source_time(moment.frame, comp.fps)).map(Content::Picture)
-            }
-            LayerKind::Comp { comp: inner } => {
-                if self.depth >= DEEPEST {
-                    return None;
-                }
-                let shown = self.eval.project().comp(*inner)?;
-                let frame = shown.frame_inside(layer.source_time(moment.frame, comp.fps));
-                if !shown.range.holds(frame) {
-                    return None;
-                }
-                // Whole frames, unless motion blur asks for what is between them.
-                let frame = (frame + 1e-6).floor();
-                self.depth += 1;
-                let made = self.comp(*inner, frame, self.wanted_detail(placed, detail));
-                self.depth -= 1;
-                made.ok().map(Content::Picture)
-            }
-            LayerKind::Text | LayerKind::Vector | LayerKind::Paint => None,
-            LayerKind::Empty | LayerKind::Adjustment | LayerKind::Audio { .. } => None,
-        }
-    }
-
-    /// How finely the inside of a layer must be drawn to look right in this comp: never more than its own size.
-    fn wanted_detail(&self, placed: &Placed<'_>, detail: f64) -> f64 {
-        let (_, scale) = self.eval.layer_matrix(placed.layer.id, placed.moment).turn_and_scale();
-        let wanted = scale.iter().map(|s| s.abs()).fold(0.0, f64::max) * detail;
-        // In halves, so it does not change on every frame while the layer is scaled.
-        let halvings = (1.0 / wanted.clamp(1e-3, 1.0)).log2().floor();
-        2f64.powf(-halvings)
-    }
-
-    /// Effects need a picture, also of a plain colour.
-    fn as_picture(&mut self, content: Content, placed: &Placed<'_>, detail: f64) -> Picture {
-        let color = match content {
-            Content::Picture(picture) => return picture,
-            Content::Color(color) => color,
-        };
-        let (size, detail) = self.passes.fit(placed.size, self.wanted_detail(placed, detail));
-        let texture = self.passes.room(size);
-        let area = [0.0, 0.0, 1e9, 1e9];
-        let plain = [1.0, 0.0, 0.0, 0.0];
-        let rows = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], area, [0.0; 4], plain, color];
-        self.passes.draw(shader!("layer"), &rows, &[], Onto::Nothing, &texture);
-        Picture { texture, origin: [0.0; 2], detail }
-    }
 }
 
 fn is_seen(comp: &Comp, layer: &Layer, frame: f64) -> bool {
-    let muted = comp.is_muted(layer);
-    !muted && layer.span.holds(frame)
+    !comp.is_muted(layer) && layer.span.holds(frame)
 }
 
-/// Display values he picked, in linear light and premultiplied.
-fn to_light([r, g, b, a]: [f64; 4]) -> [f64; 4] {
-    let light = |v: f64| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
-    [light(r) * a, light(g) * a, light(b) * a, a]
-}
-
-fn covered(picture: &Picture) -> [f64; 4] {
-    let ([x, y], [w, h]) = (picture.origin, picture.covers());
-    [x, y, w, h]
-}
-
-fn matrix_rows(m: &Mat3) -> [[f64; 4]; 3] {
+pub(crate) fn matrix_rows(m: &Mat3) -> [[f64; 4]; 3] {
     m.0.map(|[x, y, z]| [x, y, z, 0.0])
 }
 
 /// The texels around these corners, with one more for the smooth edge.
-fn touched(corners: [app_geom::Point; 4], [w, h]: [u32; 2]) -> Option<[u32; 4]> {
+fn touched(corners: &[app_geom::Point], [w, h]: [u32; 2]) -> Option<[u32; 4]> {
     let ends = |side: usize, end: u32| {
         let all = corners.iter().filter_map(|c| c.get(side).copied());
         let low = all.clone().fold(f64::MAX, f64::min) - 1.0;

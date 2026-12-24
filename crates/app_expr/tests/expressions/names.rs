@@ -121,7 +121,12 @@ fn every_value_can_be_pointed_at() {
         );
     }
     for (to, choices) in all {
-        let code = app_expr::address(&s.eval(), &at, &to, Some(0)).unwrap();
+        let code = app_expr::address(&s.eval(), &at, &to, Some(0));
+        if to.param.as_str() == "mask" {
+            assert_eq!(code, None, "there is nothing in a mask that code can read");
+            continue;
+        }
+        let code = code.unwrap();
         s.write(&at, &format!("var v = {code}; 1"));
         let saved = s.saved(&at);
         assert!(!saved.contains('"'), "{saved}");

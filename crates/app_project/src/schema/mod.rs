@@ -42,9 +42,10 @@ pub fn item(family: Family, kind: &str) -> Option<&'static ItemSpec> {
     items(family).iter().find(|i| i.key == kind)
 }
 
-/// The parameters of a part: its own, then the ones all of its family have.
+/// The parameters of a part: its own, then the ones all of its family have. (A few effects have only their own.)
 pub fn item_params(family: Family, spec: &'static ItemSpec) -> impl Iterator<Item = &'static ParamSpec> {
-    spec.params.iter().chain(table(family).1)
+    let bare = family == Family::Effect && effects::WITHOUT_COMMON.contains(&spec.key);
+    spec.params.iter().chain(if bare { &[] } else { table(family).1 })
 }
 
 /// The parameters of a layer itself, in the order Properties shows them.

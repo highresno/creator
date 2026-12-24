@@ -3,7 +3,7 @@
 use app_commands::App;
 use app_panels::ShownPicture;
 use app_project::CompId;
-use app_render::{Engine, Gpu, Job, NoMedia, Shot};
+use app_render::{Engine, Gpu, Job, NoMedia, Shot, Sources};
 use app_ui_kit::{Context, TextureId};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
@@ -13,8 +13,7 @@ pub fn graphics_setup() -> WgpuConfiguration {
     let mut create = WgpuSetupCreateNew::without_display_handle();
     create.power_preference = wgpu::PowerPreference::HighPerformance;
     create.instance_descriptor.backends = wgpu::Backends::VULKAN | wgpu::Backends::DX12;
-    create.device_descriptor =
-        Arc::new(|card| wgpu::DeviceDescriptor { required_limits: card.limits(), ..Default::default() });
+    create.device_descriptor = Arc::new(Gpu::wanted);
     WgpuConfiguration { wgpu_setup: WgpuSetup::CreateNew(create), ..Default::default() }
 }
 
@@ -43,12 +42,13 @@ impl EnginePicture {
     pub fn picture(&mut self, app: &App, divide: u32) -> Option<ShownPicture> {
         self.take_finished();
         if let Some(comp) = app.session.comp {
-            let shot = Shot { comp, frame: app.session.frame.0 as f64, divide };
+            let shot = Shot { divide, ..Shot::new(comp, app.session.frame.0 as f64) };
             let wanted = (app.store.revision(), shot);
-            if self.asked != Some(wanted) {
+            if self.asked.as_ref() != Some(&wanted) {
+                let (fonts, expressions) = (app.fonts.clone(), app.expressions.clone());
+                let sources = Sources { fonts, expressions, media: self.media.clone() };
+                self.engine.ask(Job { project: Arc::clone(app.store.project()), shot: wanted.1.clone(), sources });
                 self.asked = Some(wanted);
-                let (project, expressions) = (Arc::clone(app.store.project()), app.expressions.clone());
-                self.engine.ask(Job { project, shot, media: self.media.clone(), expressions });
             }
         }
         self.shown.map(|(texture, comp)| ShownPicture { texture, comp })

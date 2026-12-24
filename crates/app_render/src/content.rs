@@ -1,0 +1,155 @@
+//! What a layer has to show by itself, before its effects.
+
+use crate::compose::Stage;
+use crate::marks::Marks;
+use crate::passes::to_light;
+use crate::picture::Picture;
+use app_geom::Mat3;
+use app_geom::draw::Drawn;
+use app_paint::{PaintedStroke, drawing_at, painted};
+use app_path::vector_picture;
+use app_project::content::Drawing;
+use app_project::{Address, Comp, Layer, LayerKind, Moment, Thing, Value};
+use app_text::text_picture;
+use app_time::Frame;
+use kurbo::{Affine, Rect};
+use std::ops::Range;
+use std::sync::Arc;
+
+/// Comps in comps in comps. The project refuses rings; this is only so that a fault can not hang the card.
+const DEEPEST: usize = 32;
+/// How exact outlines are worked out, in texels.
+const TOLERANCE: f64 = 0.1;
+
+pub(crate) enum Content {
+    /// One colour all over the layer. In light, premultiplied.
+    Color([f64; 4]),
+    Picture(Picture),
+    /// Drawn at the size it is needed, so it is sharp at any scale.
+    Outlines(Outlines),
+}
+
+pub(crate) struct Outlines {
+    pieces: Pieces,
+    /// Around everything that has ink, in pixels of the layer.
+    pub ink: Rect,
+    /// The layer's own box: what an effect sees as its edges, unless the ink goes further.
+    pub own: Rect,
+}
+
+enum Pieces {
+    Drawn(Vec<Drawn>),
+    Strokes(Vec<PaintedStroke>),
+}
+
+impl Outlines {
+    pub fn draw(&self, marks: &mut Marks, to_texels: Affine) {
+        match &self.pieces {
+            Pieces::Drawn(all) => all.iter().for_each(|d| marks.draw(d, to_texels)),
+            Pieces::Strokes(all) => all.iter().for_each(|s| marks.stroke(s, to_texels)),
+        }
+    }
+
+    /// Nothing in it takes away what is below, so it can go straight onto the comp.
+    pub fn only_adds(&self) -> bool {
+        match &self.pieces {
+            Pieces::Drawn(_) => true,
+            Pieces::Strokes(all) => !all.iter().any(|s| s.erase),
+        }
+    }
+}
+
+impl Stage<'_> {
+    /// `None` = nothing to see. `scale` = texels for each pixel of the layer.
+    pub(crate) fn content(&mut self, layer: &Layer, comp: &Comp, moment: Moment, scale: f64) -> Option<Content> {
+        let size = self.eval.project().layer_size(comp, layer);
+        match &layer.kind {
+            LayerKind::Solid => {
+                let color = self.eval.value(&Address::layer(layer.id, "solid_color"), moment)?;
+                if let Value::Color(color) = color { Some(Content::Color(to_light(color))) } else { None }
+            }
+            LayerKind::Image { media } | LayerKind::Video { media } => {
+                let item = self.eval.project().media_item(*media)?;
+                let seconds = layer.source_time(moment.frame, comp.fps);
+                let ask = crate::films::Ask { item, seconds, step: 1.0 / comp.fps.per_second() };
+                self.films.picture(&ask).map(Content::Picture)
+            }
+            LayerKind::Comp { comp: inner } => {
+                if self.depth >= DEEPEST {
+                    return None;
+                }
+                let shown = self.eval.project().comp(*inner)?;
+                let frame = shown.frame_inside(layer.source_time(moment.frame, comp.fps));
+                if !shown.range.holds(frame) {
+                    return None;
+                }
+                // Whole frames, unless motion blur asks for what is between them.
+                let frame = (frame + 1e-6).floor();
+                self.depth += 1;
+                let made = self.comp(*inner, frame, detail_for(scale));
+                self.depth -= 1;
+                made.ok().map(Content::Picture)
+            }
+            LayerKind::Text => {
+                let is_still = self.at_work == Some(layer.id);
+                let text = text_picture(self.eval, &self.sources.fonts, layer.id, moment, is_still)?;
+                let ink = text.ink_bounds()?;
+                Some(Content::Outlines(Outlines { ink, own: text.bounds(), pieces: Pieces::Drawn(text.drawn) }))
+            }
+            LayerKind::Vector => {
+                let vector = vector_picture(self.eval, Thing::Layer(layer.id), moment, TOLERANCE / scale.max(1e-6));
+                let ink = vector.ink_bounds()?;
+                Some(Content::Outlines(Outlines { ink, own: whole(size), pieces: Pieces::Drawn(vector.drawn()) }))
+            }
+            LayerKind::Paint => {
+                let owner = Thing::Layer(layer.id);
+                let drawing = self.drawing(owner, moment)?;
+                let part = if self.at_work == Some(layer.id) { 0.0..1.0 } else { self.painted_part(owner, moment) };
+                let strokes = self.strokes(&drawing, part, scale);
+                let ink = bounds(&strokes)?;
+                Some(Content::Outlines(Outlines { ink, own: whole(size), pieces: Pieces::Strokes(strokes) }))
+            }
+            LayerKind::Empty | LayerKind::Adjustment | LayerKind::Audio { .. } => None,
+        }
+    }
+
+    /// The drawing that shows, on a paint layer or in a mask. `None` = nothing is painted.
+    pub(crate) fn drawing(&self, owner: Thing, moment: Moment) -> Option<Arc<Drawing>> {
+        let at = Address::new(owner, "drawing");
+        let frame = self.eval.own_frame(owner, moment)?;
+        let drawing = drawing_at(self.eval.project().prop(&at)?, Frame((frame + 1e-6).floor() as i64))?;
+        (!drawing.strokes.is_empty()).then_some(drawing)
+    }
+
+    pub(crate) fn painted_part(&self, owner: Thing, moment: Moment) -> Range<f64> {
+        let values = self.eval.values(owner, moment);
+        let (a, b) = (values.share("start"), values.share("end"));
+        a.min(b)..a.max(b)
+    }
+
+    pub(crate) fn strokes(&mut self, drawing: &Drawing, part: Range<f64>, scale: f64) -> Vec<PaintedStroke> {
+        painted(drawing, part, self.stroke_shapes, TOLERANCE / scale.max(1e-6))
+    }
+}
+
+fn whole([w, h]: [f64; 2]) -> Rect {
+    Rect::new(0.0, 0.0, w, h)
+}
+
+fn bounds(strokes: &[PaintedStroke]) -> Option<Rect> {
+    strokes.iter().filter(|s| !s.erase).map(|s| s.bounds).reduce(|a, b| a.union(b))
+}
+
+/// How finely something with pixels of its own is drawn: never more than those. In halves, so it does not change on every
+/// frame while the layer is scaled.
+pub(crate) fn detail_for(scale: f64) -> f64 {
+    let halvings = (1.0 / scale.clamp(1e-3, 1.0)).log2().floor();
+    2f64.powf(-halvings)
+}
+
+/// Without perspective a matrix is six numbers.
+pub(crate) fn flat(m: &Mat3) -> Option<Affine> {
+    let [[a, b, c], [d, e, f], [g, h, i]] = m.0;
+    let is_flat = g.abs() < 1e-12 && h.abs() < 1e-12 && i.abs() > 1e-12;
+    is_flat.then(|| Affine::new([a / i, d / i, b / i, e / i, c / i, f / i]))
+}

@@ -66,10 +66,11 @@ pub fn shown(project: &Project, code: &Expression) -> String {
 }
 
 /// The code that reads `to`, for an expression on `at`: what he gets when he points at a value. `component` = the
-/// number he pointed at, used when `at` is a single number.
+/// number he pointed at, used when `at` is a single number. `None` when code can not read it.
 pub fn address(eval: &Eval<'_>, at: &Address, to: &Address, component: Option<usize>) -> Option<String> {
     let project = eval.project();
     let prop = project.prop(to)?;
+    crate::host::sort_in_code(&prop.base)?;
     let key = to.param.as_str();
     let mut code = match to.owner {
         Thing::Item(id) => {

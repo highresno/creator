@@ -349,8 +349,13 @@ name = "app_render"
 version = "0.1.0"
 dependencies = [
  "app_geom",
+ "app_media",
+ "app_paint",
+ "app_path",
  "app_project",
+ "app_text",
  "app_time",
+ "kurbo",
  "log",
  "pollster",
  "wgpu",

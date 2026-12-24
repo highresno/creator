@@ -10,8 +10,13 @@ workspace = true
 
 [dependencies]
 app_geom.workspace = true
+app_media.workspace = true
+app_paint.workspace = true
+app_path.workspace = true
 app_project.workspace = true
+app_text.workspace = true
 app_time.workspace = true
+kurbo.workspace = true
 log.workspace = true
 pollster.workspace = true
 wgpu.workspace = true
