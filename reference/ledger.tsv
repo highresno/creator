@@ -438,10 +438,8 @@ command.layer.group_remove	9	open
 command.layer.group_rename	9	open	
 command.layer.group_select	9	open	
 command.layer.group_solo	9	open	
-command.layer.new_adjustment	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.new_camera	9	partial	app_commands/tests/space.rs::the_first_camera_lies_on_top_and_makes_layers_stand_in_space
 command.layer.new_adjustment	9	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
-command.layer.new_camera	9	open	
 command.layer.open_comp	9	not_verified	video_app/tests/window/comps.rs::a_double_click_goes_in_and_the_path_goes_back
 command.layer.precompose	9	not_verified	app_project/tests/clips.rs::layers_become_a_comp_that_takes_their_place
 command.layer.three_d	9	partial	app_commands/tests/space.rs::the_switch_does_the_same_to_all_that_are_picked
