@@ -320,7 +320,7 @@ mod tests {
 
     #[test]
     fn work_found_after_a_crash_survives_another_one() {
-        let folder = folder("crash");
+        let folder = folder("two_crashes");
         let (mut file, mut store) = WorkFile::open(&folder);
         add_comp(&mut store);
         let work = file.autosave.as_mut().unwrap();
