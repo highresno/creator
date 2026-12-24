@@ -1,6 +1,7 @@
 //! What stands in the lists of the open graph: its inputs and their sections, the outputs of a group, and the lines of a
 //! menu or a repeat. Each change is one step.
 
+use super::adding::can_change_inputs;
 use crate::App;
 use app_project::graph::{Entry, Flow, GraphInput};
 use app_project::{Edit, EditError, GraphId, ItemId, Name, ParamKey, Value};
@@ -30,6 +31,11 @@ fn named<'a>(e: &'a mut Edit<'_>, graph: GraphId, line: &Line) -> Result<&'a mut
 }
 
 impl App {
+    /// A layer on a locked track keeps its values, so what takes them away waits until it is unlocked.
+    pub(super) fn no_user_is_locked(&self) -> Result<(), EditError> {
+        can_change_inputs(self).map_err(|_| EditError::Locked)
+    }
+
     fn change_list<T>(
         &mut self,
         step: &'static str,
@@ -49,6 +55,9 @@ impl App {
     }
 
     pub fn delete_line(&mut self, line: &Line) -> Result<(), EditError> {
+        if matches!(line, Line::Input(_)) {
+            self.no_user_is_locked()?;
+        }
         self.change_list("step.delete_line", |e, graph| match line {
             Line::Input(key) => e.remove_input(graph, key.as_str()),
             Line::Section(key) => e.remove_section(graph, key.as_str()),
@@ -98,8 +107,14 @@ impl App {
 
     /// Anything about one input: hidden, where its layer comes from, what new users start with, how far it goes.
     pub fn change_input(&mut self, key: &ParamKey, change: impl FnOnce(&mut GraphInput)) -> Result<(), EditError> {
+        let Some(was) = self.open_graph().and_then(|g| g.input(key.as_str())).cloned() else { return Ok(()) };
+        let mut new = was.clone();
+        change(&mut new);
+        if new.range != was.range {
+            self.no_user_is_locked()?;
+        }
         self.change_list("step.change_input", |e, graph| {
-            change(e.input(graph, key.as_str())?);
+            *e.input(graph, key.as_str())? = new;
             Ok(())
         })?;
         Ok(())

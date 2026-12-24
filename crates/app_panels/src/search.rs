@@ -46,7 +46,13 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
     let habits = &desk.app.habits;
     let place = |list: &[String], id: &str| list.iter().position(|c| c == id);
     let mut found: Vec<(u32, Hit)> = Vec::new();
-    for command in desk.commands.iter().filter(|c| c.listed && c.id != "app.search") {
+    let in_graph = panel == Some(Panel::Nodes) && desk.app.shown_graph().is_some();
+    // Over a graph an effect is a node: the row that would put it on the layer steps back.
+    let is_node = |id: &str| {
+        let kind = id.strip_prefix("effect.").filter(|_| in_graph);
+        kind.is_some_and(|kind| desk.commands.get(&format!("nodes.add_{kind}")).is_some())
+    };
+    for command in desk.commands.iter().filter(|c| c.listed && c.id != "app.search" && !is_node(&c.id)) {
         let Some(score) = app_labels::find::score(&command.label_key(), words) else { continue };
         let first = match (place(habits.recent(panel), &command.id), place(habits.pinned(panel), &command.id)) {
             _ if !words.is_empty() => None,

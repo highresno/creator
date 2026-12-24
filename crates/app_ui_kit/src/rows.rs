@@ -2,7 +2,7 @@
 
 use crate::Desk;
 use crate::buttons::tip;
-use crate::fields::{Columns, Field, code, control, font_style, named, named_and_dragged, tall};
+use crate::fields::{self, Columns, Field, code, control, font_style, named, named_and_dragged, tall};
 use crate::lines;
 use crate::paint::{bottom_line, text_in, width};
 use crate::tokens::{self, Type};
@@ -112,7 +112,7 @@ impl OpenSection {
         let at = |key: &ParamKey| Address { owner, param: key.clone() };
         let switch = section.switch.as_ref().and_then(|key| desk.app.store.project().spec(&at(key)));
         let switch = switch.map(std::borrow::Cow::into_owned);
-        let off = section.switch.as_ref().is_some_and(|key| desk.app.value_now(&at(key)) == Some(Value::Bool(false)));
+        let off = is_off(desk, owner, &section);
         let Thing::Item(user) = owner else { return Self { section, open: true, off } };
         let turned = (user, section.key.clone());
         let open = section.closed == desk.app.session.turned_sections.contains(&turned);
@@ -131,6 +131,16 @@ impl OpenSection {
     fn hides(&self, spec: &ParamSpec) -> bool {
         !self.open || self.section.switch.as_ref().is_some_and(|s| s.as_str() == spec.key)
     }
+}
+
+fn is_off(desk: &Desk, owner: Thing, section: &Section) -> bool {
+    let at = section.switch.clone().map(|param| Address { owner, param });
+    at.is_some_and(|at| fields::now(desk, &at) == Some(Value::Bool(false)))
+}
+
+/// Is this value in a section that is switched off?
+pub fn is_switched_off(desk: &Desk, at: &Address) -> bool {
+    section_of(desk, at).is_some_and(|s| is_off(desk, at.owner, &s))
 }
 
 /// The graph an effect or a group uses.

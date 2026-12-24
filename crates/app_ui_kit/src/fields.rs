@@ -175,7 +175,7 @@ impl Columns {
     }
 }
 
-fn now(desk: &Desk, at: &Address) -> Option<Value> {
+pub(crate) fn now(desk: &Desk, at: &Address) -> Option<Value> {
     let wired = desk.app.wired(at).and_then(|w| w.value);
     wired.or_else(|| desk.app.value_now(at))
 }

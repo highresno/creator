@@ -2,12 +2,11 @@
 
 use super::value_menu::plain;
 use super::{Field, open_list, put, touched_with};
-use crate::Desk;
 use crate::buttons::dropdown;
 use crate::menu::{self, Menu, Pointed, Row};
-use crate::paint::width;
-use crate::rename;
+use crate::paint::{frame, width};
 use crate::tokens::{self, Type};
+use crate::{Desk, carry, rename};
 use app_commands::ViewRequest;
 use app_labels::find::{fits, fitting};
 use app_project::schema::Control;
@@ -34,6 +33,7 @@ pub(super) fn thing(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect,
             on_mask(m, desk, field, mask);
         }
     });
+    takes_media(ui, desk, field, rect);
     let list = field.id.with("things");
     if response.clicked() {
         open_list(ui, desk, field.at, list, rect);
@@ -71,4 +71,17 @@ fn on_mask(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, mask: MaskId) {
     plain(m, desk, "menu.mask_own", None, alone, |d| d.app.give_own_mask(field.at));
     plain(m, desk, "menu.mask_remove", None, false, |d| d.app.set_value(field.at, |_| Value::Ref(None)));
     m.line();
+}
+
+/// A file he lets go of on a field for media is what it shows.
+fn takes_media(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect) {
+    let Some(carried) = carry::carried(ui.ctx()) else { return };
+    let may = desk.app.may_point_at(field.at);
+    let file = carried.iter().copied().find(|t| matches!(t, Thing::Media(_)) && may.contains(t));
+    if let Some(file) = file.filter(|_| carry::over(ui, rect).is_some()) {
+        frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
+        if carry::dropped_on(ui, rect).is_some() {
+            put(desk, field, false, Value::Ref(Some(file)));
+        }
+    }
 }

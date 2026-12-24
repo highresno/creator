@@ -46,7 +46,7 @@ impl Nodes {
         // In the middle of the panel, not of what its sign leaves.
         let middle = head.center() - vec2(tokens::CONTROL_SMALL / 2.0 + tokens::SPACE_1, 0.0);
         let room = Rect::from_center_size(middle, vec2(wide, tokens::CONTROL));
-        picker::show(ui, desk, room, shown.map(|s| s.graph), true);
+        picker::show(ui, desk, room, shown.map(|s| s.graph), None);
     }
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect) {
@@ -68,6 +68,11 @@ impl Nodes {
             desk.check(done);
         }
         self.floating(ui.ctx(), desk);
+    }
+
+    /// The panel is not on screen: what hung on the pointer goes back.
+    pub fn away(&mut self, desk: &mut Desk) {
+        self.canvas.leave(desk);
     }
 
     /// What only the panel can do.

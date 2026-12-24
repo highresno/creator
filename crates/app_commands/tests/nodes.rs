@@ -4,8 +4,8 @@
 
 use app_commands::nodes::{Line, What, may_join, shape};
 use app_commands::{App, Registry};
-use app_project::graph::kind;
-use app_project::{GraphId, ItemId, Socket};
+use app_project::graph::{GraphInput, kind};
+use app_project::{EditError, Family, GraphId, ItemId, Name, Socket, Value};
 use std::collections::BTreeSet;
 
 fn run(app: &mut App, id: &str) {
@@ -270,4 +270,52 @@ fn a_node_keeps_to_the_grid_and_its_limits_when_he_drags_its_edge() {
     assert_eq!(width(&app), Some(120.0));
     app.store.undo();
     assert_eq!(width(&app), None, "one step");
+}
+
+/// The graph each solid uses, the first layer first.
+fn used(app: &App) -> Vec<Option<GraphId>> {
+    let project = app.store.project();
+    let nodes = |l: &app_project::Layer| l.items.of(Family::Effect).iter().map(|e| project.graph_of(e)).collect();
+    let all: Vec<Vec<_>> = app.comp().unwrap().layers().map(|l| nodes(l)).collect();
+    all.into_iter().map(|of| of.into_iter().next().flatten()).collect()
+}
+
+#[test]
+fn a_graph_chosen_for_an_effect_goes_to_every_picked_layer_and_leaves_the_open_panel_alone() {
+    let mut app = start();
+    let first = app.shown_graph().unwrap();
+    run(&mut app, "layer.new_solid");
+    run(&mut app, "nodes.new_graph");
+    let (second, effect) = (app.shown_graph().unwrap(), app.nodes_effect().unwrap().id);
+    run(&mut app, "layer.new_solid");
+    let all: Vec<_> = app.comp().unwrap().layers().map(|l| l.id).collect();
+    app.pick(all);
+    app.session.nodes.pinned = Some(first.graph);
+    app.choose_graph(second.graph, Some(effect)).unwrap();
+    assert_eq!(used(&app), [Some(second.graph); 3], "the one without Nodes too");
+    assert_eq!(app.shown_graph().unwrap().graph, first.graph, "it is kept open");
+    app.new_graph_on(effect).unwrap();
+    let new = used(&app)[0].unwrap();
+    assert!(new != second.graph && used(&app) == [Some(new); 3], "in the place of the old one");
+    run(&mut app, "edit.undo");
+    app.copy_graph_of(Some(effect)).unwrap();
+    assert!(!used(&app).contains(&Some(second.graph)));
+}
+
+#[test]
+fn a_layer_on_a_locked_track_loses_nothing_when_a_graph_is_changed() {
+    let mut app = start();
+    app.add_input(GraphInput::value(Name::Word("port.value".into()), Value::Number(0.5))).unwrap();
+    let graph = app.open_graph().unwrap();
+    let (key, id, effect) = (graph.inputs[0].key.clone(), graph.id, app.nodes_effect().unwrap().id);
+    let track = app.comp().unwrap().layers().next().unwrap().track;
+    let place = app.place();
+    app.store.edit("set", place, |e| e.track(track).map(|t| t.locked = true)).unwrap();
+    let before = app.store.project().clone();
+    assert_eq!(app.delete_line(&Line::Input(key.clone())), Err(EditError::Locked));
+    assert_eq!(app.change_input(&key, |i| i.range.max = Some(0.1)), Err(EditError::Locked));
+    assert_eq!(app.copy_graph_of(Some(effect)), Err(EditError::Locked));
+    assert_eq!(*app.store.project(), before);
+    app.change_input(&key, |i| i.hidden = true).unwrap();
+    assert!(app.store.project().graph(id).unwrap().inputs[0].hidden, "that changes no layer");
 }

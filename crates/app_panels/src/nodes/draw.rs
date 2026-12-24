@@ -131,6 +131,9 @@ impl Scene<'_> {
         };
         let words = title.shrink2(vec2(tokens::SPACE_2, 0.0));
         rename::name(ui, desk, Thing::Item(item.id), words, Type::Menu, color);
+        if let Some(at) = keys::menu_wanted(&move_it) {
+            return Some(Press { on: On::Menu(item.id), at: numbers(at) });
+        }
         pressed(&size_it, On::Corner(item.id)).or_else(|| pressed(&move_it, On::Node(item.id)))
     }
 
@@ -167,7 +170,7 @@ impl Scene<'_> {
         press = self.sockets(ui, item, shape, rect).or(press);
         if whole.double_clicked() && self.board.graph.is_kind(item.id, kind::GROUP) {
             let named = shape::named(self.board.wiring.project, item);
-            if desk.app.session.pointed.name != Some(named) {
+            if desk.app.session.pointed.name != Some(named) && !rename::is_writing_word(ui.ctx()) {
                 return Some(Press { on: On::Inside(item.id), at: numbers(whole.interact_pointer_pos()?) });
             }
         }
@@ -219,8 +222,9 @@ impl Scene<'_> {
                 }
             }
             Row::Value { spec, dim } => {
+                let at = Address::new(Thing::Item(item.id), &spec.key);
                 let was = ui.opacity();
-                if *dim || self.is_off(desk, item) {
+                if *dim || self.is_off(desk, item) || rows::is_switched_off(desk, &at) {
                     ui.multiply_opacity(tokens::DISABLED);
                 }
                 self.value(ui, desk, item, spec, row);

@@ -88,7 +88,12 @@ pub(super) fn show(ctx: &Context, desk: &mut Desk, shown: &ShownGraph) {
         }
         m.line();
         if kind == kind::FRAME {
-            m.command(desk, "nodes.fit_frame");
+            let nodes = desk.app.framed_by(node);
+            let words = app_labels::text("in_menu.nodes.fit_frame");
+            if m.row(&Row { words, grey: nodes.is_empty(), ..Row::default() }) == Pointed::Chosen {
+                let done = desk.app.fit_frame(node);
+                desk.check(done);
+            }
         } else {
             for id in ["nodes.pull_out", "nodes.arrange", "nodes.add_frame"] {
                 m.command(desk, id);

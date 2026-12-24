@@ -2,7 +2,7 @@
 //! opens to swap nodes for something else.
 
 use super::canvas::Dropped;
-use app_commands::nodes::{Hand, Offer, OfferOf, Placing};
+use app_commands::nodes::{Offer, OfferOf};
 use app_project::SwapTo;
 use app_project::graph::kind;
 use app_project::schema::label_key;
@@ -16,8 +16,6 @@ pub(super) struct Palette {
     rows: Vec<Entry>,
     /// Where on the canvas he was when it opened.
     at: Option<[f64; 2]>,
-    /// It goes there at once: it is for a wire.
-    at_once: bool,
 }
 
 struct Entry {
@@ -44,12 +42,12 @@ fn corner(at: Pos2) -> SearchBox {
 impl Palette {
     pub fn all(desk: &Desk, on_screen: Pos2) -> Self {
         let rows = desk.app.offers(None).into_iter().map(|o| entry(desk, o)).collect();
-        Self { search: corner(on_screen), rows, at: desk.app.session.nodes.pointer, at_once: false }
+        Self { search: corner(on_screen), rows, at: desk.app.session.nodes.pointer }
     }
 
     pub fn for_wire(desk: &Desk, on_screen: Pos2, dropped: &Dropped) -> Self {
         let rows = desk.app.offers(Some(&dropped.from)).into_iter().map(|o| entry(desk, o)).collect();
-        Self { search: corner(on_screen), rows, at: Some(dropped.at), at_once: true }
+        Self { search: corner(on_screen), rows, at: Some(dropped.at) }
     }
 
     pub fn swap(desk: &Desk, on_screen: Pos2) -> Self {
@@ -57,7 +55,7 @@ impl Palette {
             let (name, label, about, icon) = words(desk, &of, None);
             Entry { what: Chosen::Swap(to), name, label, about, icon }
         });
-        Self { search: corner(on_screen), rows: rows.collect(), at: None, at_once: true }
+        Self { search: corner(on_screen), rows: rows.collect(), at: None }
     }
 
     /// `false` = it is done.
@@ -80,18 +78,9 @@ impl Palette {
             Chosen::Swap(to) => desk.app.swap_nodes(to),
             Chosen::Add(offer) => {
                 let (what, pulled) = (offer.what.clone(), offer.pulled.clone());
-                match (self.at, desk.app.shown_graph()) {
-                    (Some(at), Some(shown)) if self.at_once => {
-                        let placing = Placing { graph: shown.graph, what, pulled, from: at };
-                        let hand = Hand { inserts: false, ..Hand::at(at) };
-                        desk.app.begin_placing(placing).and_then(|()| desk.app.put_down(hand))
-                    }
-                    _ => {
-                        // Over the list the pointer is not on the canvas, but it was.
-                        desk.app.session.nodes.pointer = self.at;
-                        desk.app.add_to_graph(what, pulled)
-                    }
-                }
+                // Over the list the pointer is not on the canvas, but it was. What he adds hangs on it until he clicks.
+                desk.app.session.nodes.pointer = self.at;
+                desk.app.add_to_graph(what, pulled)
             }
         };
         desk.check(done);

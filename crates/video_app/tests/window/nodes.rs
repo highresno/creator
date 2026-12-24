@@ -166,7 +166,72 @@ fn a_wire_let_go_over_nothing_offers_what_fits_on_it() {
     bench.settle();
     bench.key(Modifiers::NONE, Key::Enter);
     bench.settle();
+    assert!(bench.window().desk.app.store.is_dragging(), "it hangs on the pointer until he clicks");
+    bench.press(to[0], to[1]);
+    bench.settle();
+    assert!(!bench.window().desk.app.store.is_dragging());
     assert!(has(&mut bench, "gaussian_blur", "invert.in"), "{:?}", wires(&mut bench));
+}
+
+#[test]
+fn a_node_on_the_pointer_goes_back_when_he_picks_another_layer_or_closes_the_panel() {
+    let mut bench = bench();
+    let (room, nodes) = (panel(&mut bench), graph(&mut bench).nodes().len());
+    for leave in ["layer", "panel"] {
+        bench.point(room.left() + 60.0, room.bottom() - 30.0);
+        bench.settle();
+        bench.window().desk.run("nodes.add_invert");
+        bench.settle();
+        assert!(bench.window().desk.app.store.is_dragging());
+        let layer = bench.window().desk.app.session.active;
+        if leave == "layer" {
+            bench.window().desk.app.pick([]);
+            bench.window().desk.app.session.nodes.last = None;
+        } else {
+            bench.press(65.0, room.top() + 14.0);
+        }
+        bench.settle();
+        assert!(!bench.window().desk.app.store.is_dragging(), "{leave}");
+        bench.window().desk.app.pick(layer);
+        bench.settle();
+        assert_eq!(graph(&mut bench).nodes().len(), nodes, "{leave}");
+    }
+}
+
+#[test]
+fn a_frame_has_a_menu_and_is_fitted_to_what_lies_in_it() {
+    let mut bench = bench();
+    pick(&mut bench, "glow");
+    bench.window().desk.run("nodes.add_frame");
+    let frame = node(&mut bench, kind::FRAME);
+    let before = bench.window().desk.app.board().unwrap().size(frame);
+    bench.window().desk.app.drag_frame_size(frame, [before[0] + 32.0, before[1] + 60.0]).unwrap();
+    bench.window().desk.app.store.end_drag().unwrap();
+    bench.settle();
+    let [x, y] = place(&mut bench, kind::FRAME);
+    let title = on_screen(&mut bench, [x + 60.0, y + 10.0]);
+    bench.press_right(title[0], title[1]);
+    let _ = bench.picture("nodes_frame_menu");
+    bench.window().desk.app.fit_frame(frame).unwrap();
+    assert_eq!(bench.window().desk.app.board().unwrap().size(frame), before);
+}
+
+#[test]
+fn search_over_a_graph_gives_nodes() {
+    let mut bench = bench();
+    let room = panel(&mut bench);
+    bench.point(room.left() + 60.0, room.bottom() - 30.0);
+    bench.settle();
+    bench.window().desk.run("app.search");
+    bench.settle();
+    bench.write("sharpen");
+    bench.settle();
+    let _ = bench.picture("nodes_search");
+    bench.key(Modifiers::NONE, Key::Enter);
+    bench.settle();
+    bench.press(room.left() + 60.0, room.bottom() - 30.0);
+    bench.settle();
+    let _ = node(&mut bench, "sharpen");
 }
 
 #[test]

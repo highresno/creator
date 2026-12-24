@@ -137,6 +137,7 @@ impl App {
     /// A new input of the open graph, that is open in the list then.
     pub fn add_input(&mut self, input: GraphInput) -> Result<(), EditError> {
         let Some(graph) = open(self) else { return Ok(()) };
+        self.no_user_is_locked()?;
         let key = self.store.edit("step.add_input", self.place(), |e| {
             let has_view =
                 e.project().graph(graph).is_some_and(|g| g.nodes().iter().any(|n| n.kind.as_str() == kind::IN));

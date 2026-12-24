@@ -1298,6 +1298,7 @@ step.change_section = Change section
 step.change_input = Change input
 step.delete_line = Delete
 step.add_input = New input
+step.fit_frame = Fit to nodes
 step.use_graph = Use Nodes
 step.library = Save to library
 
@@ -1514,6 +1515,7 @@ in_menu.nodes.rename = Rename…
 in_menu.nodes.duplicate = Duplicate
 in_menu.nodes.delete = Delete
 in_menu.nodes.arrange = Arrange
+in_menu.nodes.fit_frame = Fit to nodes
 in_menu.nodes.separate = Separate
 in_menu.nodes.picture_on = Show picture
 in_menu.nodes.picture_off = Hide picture

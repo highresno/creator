@@ -6,12 +6,17 @@ use super::shape::Sizes;
 use super::view::CopiedNodes;
 use crate::App;
 use app_project::graph::{Flow, OUT, kind};
-use app_project::{Edit, EditError, GraphId, ItemId, Name, ParamKey, Project, Socket};
+use app_project::{
+    Address, Edit, EditError, GraphId, ItemId, MediaId, MediaKind, Name, ParamKey, Project, Socket, Thing, Value,
+};
+use app_time::Frame;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// The pointer holds a new node a little inside its corner.
 const HELD_AT: [f64; 2] = [24.0, 14.0];
+/// From one file he drops to the next.
+const MEDIA_APART: f64 = 160.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Placing {
@@ -300,6 +305,32 @@ impl App {
     pub fn begin_placing(&mut self, placing: Placing) -> Result<(), EditError> {
         self.store.begin_drag(placing.step(), self.place())?;
         self.session.nodes.placing = Some(placing);
+        Ok(())
+    }
+
+    /// The files among these that a node can show.
+    pub fn for_nodes(&self, things: &[Thing]) -> Vec<MediaId> {
+        let project = self.store.project();
+        let is_seen = |m: &MediaId| project.media_item(*m).is_some_and(|m| m.facts.kind != MediaKind::Audio);
+        let media = things.iter().filter_map(|t| if let Thing::Media(id) = t { Some(*id) } else { None });
+        media.filter(is_seen).collect()
+    }
+
+    /// Files he let go of over the canvas: a node for each, below each other.
+    pub fn add_media_nodes(&mut self, things: &[Thing], at: [f64; 2]) -> Result<(), EditError> {
+        let Some(graph) = self.shown_graph().map(|s| s.graph) else { return Ok(()) };
+        let media = self.for_nodes(things);
+        let nodes = self.store.edit("step.add_nodes", self.place(), |e| {
+            let add = |(n, media): (usize, &MediaId)| {
+                let place = [at[0] - HELD_AT[0], at[1] - HELD_AT[1] + n as f64 * MEDIA_APART].map(board::grid);
+                let node = e.add_node(graph, "image", place)?;
+                let value = Value::Ref(Some(Thing::Media(*media)));
+                e.change_value(&Address::new(Thing::Item(node), "media"), Frame(0), &value, false)?;
+                Ok(node)
+            };
+            media.iter().enumerate().map(add).collect::<Result<Vec<_>, EditError>>()
+        })?;
+        self.pick_nodes(nodes);
         Ok(())
     }
 

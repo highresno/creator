@@ -7,11 +7,11 @@ use app_commands::nodes::board::{Board, WIRE_NEAR};
 use app_commands::nodes::shape::{self, Side};
 use app_commands::nodes::{Cut, Hand, OfferFrom, Placing, ShownGraph, What, is_new, may_join, wire};
 use app_project::graph::{Socket, kind};
-use app_project::{GraphId, ItemId};
+use app_project::{GraphId, ItemId, Thing};
 use app_ui_kit::board::{self, View, dots};
 use app_ui_kit::paint::{frame, ghost};
 use app_ui_kit::pointer::{self, Moved};
-use app_ui_kit::{Context, Desk, PointerButton, Pos2, Rect, Sense, Ui, keys, tokens};
+use app_ui_kit::{Context, Desk, PointerButton, Pos2, Rect, Sense, Ui, carry, keys, tokens};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -91,6 +91,8 @@ pub(super) struct Dropped {
 pub(super) struct Canvas {
     views: BTreeMap<GraphId, View>,
     act: Option<Act>,
+    /// The graph he does it in.
+    act_in: Option<GraphId>,
     /// The last place it hung in, so nothing is worked out again while he holds still.
     hand: Option<Hand>,
     hanging: app_commands::nodes::Hanging,
@@ -116,11 +118,21 @@ impl Canvas {
         self.frame = Some(all);
     }
 
+    pub fn leave(&mut self, desk: &mut Desk) {
+        desk.app.session.nodes.pointer = None;
+        if let Some(act) = self.act.take() {
+            self.drop_it(desk, act);
+        }
+    }
+
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, room: Rect) -> Option<Dropped> {
-        let Some(shown) = desk.app.shown_graph() else {
-            self.act = None;
-            return None;
-        };
+        let shown = desk.app.shown_graph();
+        // Another layer, another graph: what he was doing in this one is as if it never began.
+        if self.act.is_some() && self.act_in != shown.as_ref().map(|s| s.graph) {
+            self.leave(desk);
+        }
+        let shown = shown?;
+        self.act_in = Some(shown.graph);
         let is_going = self.act.is_some();
         let view = self.look(desk, &shown, room);
         self.last = Some((view, room));
@@ -153,6 +165,14 @@ impl Canvas {
             let mut press = scene.draw(ui, desk).or(on_ground);
             self.overlay(ui, &scene, at);
             self.is_over = ui.rect_contains_pointer(seen);
+            // After the nodes: a file may be for a field on one of them.
+            let fits = |t: &[Thing]| !desk.app.for_nodes(t).is_empty();
+            if carry::carried(ui.ctx()).is_some_and(|t| fits(&t))
+                && let Some((things, at)) = carry::dropped_on(ui, seen).zip(at)
+            {
+                let done = desk.app.add_media_nodes(&things, at);
+                desk.check(done);
+            }
             if ground.double_clicked() {
                 press = ground.interact_pointer_pos().map(|at| Press { on: On::Outside, at: numbers(at) });
             } else if let Some(at) = keys::menu_wanted(&ground) {
@@ -311,6 +331,7 @@ impl Canvas {
             let done = desk.app.begin_placing(placing);
             desk.check(done);
             (self.act, self.hand) = (Some(Act::Hang), None);
+            ctx.request_repaint();
         }
         let act = self.act.take()?;
         if keys::cancelled(ctx) {
@@ -477,9 +498,6 @@ impl Canvas {
             Some(Act::Line { from, .. }) => dashed(ui, &[*from, at], tokens::TEXT),
             _ => {}
         }
-        if self.act.is_some() {
-            ui.ctx().request_repaint();
-        }
     }
 }
 
@@ -490,7 +508,11 @@ fn grid_step(zoom: f32) -> f32 {
         z if z < 0.85 => 2.0,
         _ => 1.0,
     };
-    app_commands::nodes::board::GRID as f32 * zoom * times
+    let mut step = app_commands::nodes::board::GRID as f32 * zoom * times;
+    while step < tokens::DOTS_APART {
+        step *= 2.0;
+    }
+    step
 }
 
 fn wanted_view(ui: &Ui, seen: Rect, view: &View, room: Rect) -> Option<View> {

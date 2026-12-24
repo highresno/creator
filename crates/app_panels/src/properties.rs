@@ -177,7 +177,7 @@ impl Properties {
                     top += 2.0;
                     let row = room.with_min_y(top).with_max_y(top + tokens::CONTROL);
                     let graph = desk.app.store.project().graph_of(item);
-                    crate::nodes::picker::show(ui, desk, row, graph, false);
+                    crate::nodes::picker::show(ui, desk, row, graph, Some(*id));
                     top += tokens::CONTROL + tokens::SPACE_2;
                 }
                 let room = place.with_min_y(top);

@@ -4,6 +4,10 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-24 | Search over a graph shows an effect once, as a node. A number after the name (`blur 80`) is not read | An effect and a node with the same name beside each other would be a guess. The number is not built | yes |
+| 2026-12-24 | While a layer on a locked track uses a graph, its inputs can not be added, deleted or given another range | A locked layer never changes, and never loses a keyframe | yes |
+| 2026-12-24 | A clip can not be dragged from the timeline onto a layer field; it is chosen in the list. A file from Media can | Clips are not carried between panels yet | yes |
+| 2026-12-24 | Choosing a graph gives it to every picked layer, also one that has no Nodes | The same as every other action on several layers | yes |
 | 2026-12-24 | Rows of values open downwards: the clip they belong to stays where it is, and only goes up when they would not be seen | The prototype pushed the clips up from under his pointer | yes |
 | 2026-12-24 | Start, End and Length with Shift go ten times finer | The same as every other number box; the prototype had its own step here | yes |
 | 2026-12-24 | The razor on one of several picked clips cuts all of them | What is done to one is done to all | yes |

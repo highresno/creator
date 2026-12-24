@@ -138,6 +138,11 @@ pub fn word(ui: &mut Ui, what: Id, words: &str, rect: Rect, look: Type, color: C
     (typing == Typing::Done && typed != words).then(|| typed.to_owned())
 }
 
+/// The field of a [`word`] is open somewhere.
+pub fn is_writing_word(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp::<(Id, Option<Id>, String)>(Id::unique("renaming_a_word"))).is_some()
+}
+
 /// From a menu: the field opens where [`word`] draws the name of `what`.
 pub fn start_word(ctx: &Context, what: Id, words: &str) {
     let slot = Id::unique("renaming_a_word");

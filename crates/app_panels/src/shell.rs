@@ -65,7 +65,9 @@ impl Shell {
         inside(ui, bar, "top_bar", |ui| self.top_bar.show(ui, desk, bar, &mut self.docking));
         let room = Rect::from_min_max(rest.min + vec2(tokens::AREA_GAP, 0.0), rest.max - vec2(tokens::AREA_GAP, 0.0));
         let Self { docking, viewer, timeline, properties, media, nodes, .. } = self;
+        let mut has_nodes = false;
         docking.show(ui, desk, room, &mut |ui, desk, which, room| {
+            has_nodes |= which == Panel::Nodes;
             inside(ui, room.head, &format!("{}_head", which.code()), |ui| match which {
                 Panel::Viewer => viewer.head(ui, desk, room.head),
                 Panel::Timeline => timeline.head(ui, desk, room.head),
@@ -82,6 +84,9 @@ impl Shell {
             });
         });
         desk.app.panel = self.docking.hot();
+        if !has_nodes {
+            self.nodes.away(desk);
+        }
         carry::end(ui.ctx());
         crate::layer_menus::show(ui.ctx(), desk);
         crate::comp_menus::show(ui.ctx(), desk);

@@ -2,6 +2,7 @@
 //! picture whether they are [`over`] a place of its own and whether they were [`dropped_on`] it. The right button or
 //! Esc puts them back.
 
+use crate::board::on_screen;
 use crate::{keys, landing, tokens};
 use app_project::Thing;
 use egui::{Context, Id, PointerButton, Pos2, Rect, Response, Ui};
@@ -43,7 +44,7 @@ pub fn carried(ctx: &Context) -> Option<Arc<[Thing]>> {
 /// What is held over `rect` now. Ask only when the place would take it: the pointer shows that it does.
 pub fn over(ui: &Ui, rect: Rect) -> Option<Arc<[Thing]>> {
     let carried = now(ui.ctx())?;
-    let at = ui.ctx().pointer_latest_pos().filter(|p| rect.contains(*p) && ui.clip_rect().contains(*p));
+    let at = ui.ctx().pointer_latest_pos().filter(|p| on_screen(ui, rect.intersect(ui.clip_rect())).contains(*p));
     at.filter(|p| is_on_top(ui, *p))?;
     ui.ctx().data_mut(|d| d.insert_temp(slot(), Carried { welcome: true, ..carried.clone() }));
     Some(carried.things)

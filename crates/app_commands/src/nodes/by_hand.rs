@@ -64,6 +64,9 @@ impl App {
     /// A wire he let go of on a socket. `was` = where it went before.
     pub fn join(&mut self, from: &Socket, to: &Socket, was: Option<&Socket>) -> Result<(), EditError> {
         let Some(graph) = self.shown_graph().map(|s| s.graph) else { return Ok(()) };
+        if is_new(from) {
+            self.no_user_is_locked()?;
+        }
         self.store.edit("step.link", self.place(), |e| {
             was.map_or(Ok(()), |was| e.unlink(graph, was))?;
             let (from, to) = made_for(e, graph, from, to)?;
@@ -157,6 +160,18 @@ impl App {
 
     fn begin(&mut self, step: &'static str) -> Result<(), EditError> {
         if self.store.is_dragging() { Ok(()) } else { self.store.begin_drag(step, self.place()) }
+    }
+
+    /// The nodes that lie in a frame.
+    pub fn framed_by(&self, frame: ItemId) -> BTreeSet<ItemId> {
+        self.board().map(|b| b.in_frame(frame)).unwrap_or_default()
+    }
+
+    /// Makes a frame as large as what lies in it.
+    pub fn fit_frame(&mut self, frame: ItemId) -> Result<(), EditError> {
+        let (nodes, sizes) = (self.framed_by(frame), self.session.nodes.sizes.clone());
+        let Some(graph) = self.shown_graph().map(|s| s.graph) else { return Ok(()) };
+        self.store.edit("step.fit_frame", self.place(), |e| super::board::fit_frame(e, graph, frame, &nodes, &sizes))
     }
 
     /// Opens or closes a section on a group node.

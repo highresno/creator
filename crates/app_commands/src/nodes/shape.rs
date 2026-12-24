@@ -3,7 +3,7 @@
 
 use app_project::graph::{Flow, IN, NodeLook, OUT, Port, Section, Socket, Wiring, kind};
 use app_project::schema::ParamSpec;
-use app_project::{Address, Item, ItemId, Name, Project, Thing, Value, ValueKind};
+use app_project::{Address, Item, ItemId, Name, Project, Thing, ValueKind};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -263,14 +263,14 @@ impl Builder<'_> {
         }
     }
 
-    fn value(&mut self, spec: Cow<'_, ParamSpec>, dim: bool, sizes: &Sizes) {
+    fn value(&mut self, spec: Cow<'_, ParamSpec>, sizes: &Sizes) {
         let sockets = self.sockets_of(&spec);
         if self.look.tidy && !self.look.folded && !sockets.iter().any(|s| self.has_wire(Side::In, s)) {
             return;
         }
         let (flow, at) = (Flow::of(&spec), Address::new(Thing::Item(self.item.id), &spec.key));
         let high = sizes.rows.get(&at).copied().unwrap_or(VALUE_ROW);
-        let dim = dim || self.wiring.is_idle(self.item.id, &spec.key);
+        let dim = self.wiring.is_idle(self.item.id, &spec.key);
         let top = self.top;
         self.row(Row::Value { spec: spec.into_owned(), dim }, high);
         for (i, socket) in sockets.iter().enumerate() {
@@ -292,22 +292,19 @@ impl Builder<'_> {
         let project = self.wiring.project;
         let inner =
             if self.is(kind::GROUP) { project.graph_of(self.item).and_then(|g| project.graph(g)) } else { None };
-        let mut now: Option<(&Section, bool, bool)> = None;
+        let mut now: Option<(&Section, bool)> = None;
         for spec in project.rows(Thing::Item(self.item.id)) {
             let key = inner.and_then(|g| g.input(&spec.key)).and_then(|i| i.section.as_ref());
             let section = inner.zip(key).and_then(|(g, key)| g.section(key.as_str()));
             if section.map(|s| &s.key) != now.map(|(s, ..)| &s.key) {
-                now = section.map(|s| {
-                    let (open, off) = self.section(s);
-                    (s, open, off)
-                });
+                now = section.map(|s| (s, self.section(s)));
             }
-            let Some((section, open, off)) = now else {
-                self.value(spec, false, sizes);
+            let Some((section, open)) = now else {
+                self.value(spec, sizes);
                 continue;
             };
             if open && section.switch.as_ref().is_none_or(|s| s.as_str() != spec.key) {
-                self.value(spec, off, sizes);
+                self.value(spec, sizes);
                 continue;
             }
             // What is not shown keeps its wires on the line of its section.
@@ -321,17 +318,15 @@ impl Builder<'_> {
         }
     }
 
-    /// The line of a section. Is it open, and is its switch off?
-    fn section(&mut self, section: &Section) -> (bool, bool) {
+    /// The line of a section. Is it open?
+    fn section(&mut self, section: &Section) -> bool {
         let open = section.closed == self.look.turned.contains(&section.key);
         let switch = section.switch.as_ref().and_then(|key| {
             let at = Address::new(Thing::Item(self.item.id), key.as_str());
             self.wiring.project.spec(&at).map(Cow::into_owned)
         });
-        let value = section.switch.as_ref().and_then(|key| self.item.params.get(key.as_str()));
-        let off = matches!(value.map(|p| &p.base), Some(Value::Bool(false)));
         self.row(Row::Section { section: section.clone(), open, switch }, SECTION_ROW);
-        (open, off)
+        open
     }
 
     fn done(mut self) -> Shape {

@@ -99,3 +99,63 @@ fn in_the_picture_they_go_on_top_from_the_playhead_and_without_a_comp_they_make_
         assert!(now.iter().all(|l| l.span.start == Frame(0)));
     }
 }
+
+#[test]
+fn pictures_let_go_over_a_graph_become_image_nodes() {
+    let mut bench = with_media(&["layer.new_solid", "effect.effect_nodes", "nodes.open_panel"], VIEWER);
+    let film = [ITEMS[1], VIEWER + 76.0];
+    bench.carry(film, [500.0, 760.0]);
+    bench.picture("media_over_nodes");
+    bench.let_go([500.0, 760.0]);
+    bench.settle();
+    let shows = |bench: &mut Bench| -> Vec<String> {
+        let app = app(bench);
+        let graph = Arc::clone(app.open_graph().unwrap());
+        let images = graph.nodes().iter().filter(|n| n.kind.as_str() == "image");
+        images.map(|n| format!("{:?}", n.params.get("media").unwrap().base)).collect()
+    };
+    let made = shows(&mut bench);
+    assert_eq!(made.len(), 2, "all that are picked, and the sound is no picture: {made:?}");
+    assert!(made[0] != made[1] && made.iter().all(|m| m.contains("Media")), "{made:?}");
+    bench.picture("media_nodes");
+    bench.window().desk.run("edit.undo");
+    assert!(shows(&mut bench).is_empty(), "one step");
+}
+
+#[test]
+fn a_film_let_go_on_the_field_of_an_image_node_is_shown_by_it() {
+    let mut bench = with_media(&["layer.new_solid", "effect.effect_nodes", "nodes.open_panel"], VIEWER);
+    app(&mut bench).session.nodes.pointer = None;
+    bench.window().desk.run("nodes.add_image");
+    bench.window().desk.run("nodes.frame_all");
+    bench.settle();
+    bench.press(ITEMS[1], VIEWER + 76.0);
+    let field = field_of_image(&mut bench);
+    bench.carry([ITEMS[1], VIEWER + 76.0], field);
+    bench.picture("media_over_field");
+    bench.let_go(field);
+    bench.settle();
+    let graph = Arc::clone(app(&mut bench).open_graph().unwrap());
+    let images: Vec<_> = graph.nodes().iter().filter(|n| n.kind.as_str() == "image").collect();
+    assert_eq!(images.len(), 1, "it went into the field, not on the canvas");
+    assert!(format!("{:?}", images[0].params.get("media").unwrap().base).contains("Media"));
+}
+
+/// The box with what the Image node shows, on the screen.
+fn field_of_image(bench: &mut Bench) -> [f32; 2] {
+    let panels = bench.window().shell.panels();
+    let room = panels.into_iter().find(|(p, _)| *p == app_commands::keys::Panel::Nodes).map(|(_, r)| r).unwrap();
+    let mut probe = |x: f32| {
+        bench.point(x, room.bottom() - 6.0);
+        bench.settle();
+        app(bench).session.nodes.pointer.unwrap()
+    };
+    let (a, b) = (probe(room.left() + 10.0), probe(room.left() + 110.0));
+    let zoom = 100.0 / (b[0] - a[0]);
+    let board = app(bench).board().unwrap();
+    let image = board.graph.nodes().iter().find(|n| n.kind.as_str() == "image").unwrap().id;
+    let ([x, y], width) = (board.graph.place(image), board.width(image));
+    // The first row under the head, near its right edge.
+    let at = [x + width - 30.0, y + 28.0 + 16.0];
+    [room.left() + 10.0 + ((at[0] - a[0]) * zoom) as f32, room.bottom() - 6.0 + ((at[1] - a[1]) * zoom) as f32]
+}
