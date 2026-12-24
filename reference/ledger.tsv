@@ -25,8 +25,8 @@ blend.screen	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_m
 blend.soft_light	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
 blend.subtract	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
 blend.vivid_light	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
-effect.curves	3	open	
-effect.gaussian_blur	3	open	
+effect.curves	3	partial	app_render/tests/pictures/colors.rs::curves_go_through_their_points_first_all_then_each_color
+effect.gaussian_blur	3	not_verified	app_render/tests/pictures/layers.rs::a_blur_spreads_the_light_and_keeps_all_of_it
 command.app.keys	4	open	
 command.app.settings	4	open	
 command.area.maximize	4	not_verified	video_app/tests/window/docking.rs::tab_gives_a_panel_the_whole_window
@@ -311,39 +311,39 @@ command.nodes.show	8	open
 command.nodes.swap	8	open	
 command.nodes.time	8	open	
 command.nodes.ungroup	8	open	
-effect.brightness_contrast	8	open	
-effect.checker	8	open	
-effect.chroma_key	8	open	
-effect.color_balance	8	open	
-effect.corner_pin	8	open	
-effect.crop	8	open	
-effect.directional_blur	8	open	
-effect.displace	8	open	
+effect.brightness_contrast	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
+effect.checker	8	not_verified	app_render/tests/pictures/shapes.rs::checks_have_their_size_and_begin_in_the_middle
+effect.chroma_key	8	not_verified	app_render/tests/pictures/colors.rs::a_green_screen_goes_and_everything_else_stays
+effect.color_balance	8	not_verified	app_render/tests/pictures/colors.rs::a_tint_colours_and_any_grey_does_not
+effect.corner_pin	8	not_verified	app_render/tests/pictures/shapes.rs::corner_pin_puts_each_corner_where_it_is_dragged
+effect.crop	8	not_verified	app_render/tests/pictures/shapes.rs::crop_cuts_from_the_edges_of_the_layer
+effect.directional_blur	8	not_verified	app_render/tests/pictures/shapes.rs::a_directional_blur_goes_the_way_it_points
+effect.displace	8	not_verified	app_render/tests/pictures/shapes.rs::displace_moves_and_never_further_than_it_says
 effect.effect_nodes	8	open	
-effect.exposure	8	open	
-effect.glow	8	open	
-effect.gradient	8	open	
-effect.gradient_map	8	open	
-effect.grain	8	open	
-effect.hue_saturation	8	open	
-effect.invert	8	open	
-effect.lens_blur	8	open	
-effect.lens_distortion	8	open	
-effect.luma_key	8	open	
-effect.map_range	8	open	
-effect.mirror_tile	8	open	
+effect.exposure	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
+effect.glow	8	not_verified	app_render/tests/pictures/shapes.rs::a_glow_adds_light_around_what_is_bright
+effect.gradient	8	partial	app_render/tests/pictures/shapes.rs::gradients_go_from_edge_to_edge
+effect.gradient_map	8	partial	app_render/tests/pictures/colors.rs::a_gradient_map_paints_dark_to_bright
+effect.grain	8	not_verified	app_render/tests/pictures/shapes.rs::grain_is_new_on_every_frame_only_when_it_should
+effect.hue_saturation	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
+effect.invert	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
+effect.lens_blur	8	not_verified	app_render/tests/pictures/shapes.rs::blurs_keep_all_the_light
+effect.lens_distortion	8	not_verified	app_render/tests/pictures/shapes.rs::a_bent_picture_keeps_its_middle_and_moves_its_corners
+effect.luma_key	8	not_verified	app_render/tests/pictures/colors.rs::keys_and_spill_give_what_their_formula_says
+effect.map_range	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
+effect.mirror_tile	8	not_verified	app_render/tests/pictures/shapes.rs::tiles_and_blocks_repeat_and_average
 effect.paint	8	partial	app_paint/tests/paint/strokes.rs::a_drawing_paints_itself_in_the_order_it_was_painted
-effect.pixelate	8	open	
-effect.posterize	8	open	
-effect.radial_blur	8	open	
-effect.shape	8	open	
-effect.sharpen	8	open	
-effect.shrink_grow_matte	8	open	
-effect.spill_suppressor	8	open	
-effect.transform	8	open	
-effect.voronoi	8	open	
+effect.pixelate	8	not_verified	app_render/tests/pictures/shapes.rs::tiles_and_blocks_repeat_and_average
+effect.posterize	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
+effect.radial_blur	8	not_verified	app_render/tests/pictures/shapes.rs::blurs_stay_in_the_layer_or_run_past_it
+effect.shape	8	not_verified	app_render/tests/pictures/shapes.rs::shapes_have_the_size_and_the_place_they_say
+effect.sharpen	8	not_verified	app_render/tests/pictures/shapes.rs::sharpen_makes_edges_steeper_and_leaves_the_rest
+effect.shrink_grow_matte	8	not_verified	app_render/tests/pictures/shapes.rs::a_matte_grows_and_shrinks_by_as_many_pixels
+effect.spill_suppressor	8	not_verified	app_render/tests/pictures/colors.rs::keys_and_spill_give_what_their_formula_says
+effect.transform	8	not_verified	app_render/tests/pictures/shapes.rs::transform_moves_turns_and_scales_from_the_middle_of_the_layer
+effect.voronoi	8	not_verified	app_render/tests/pictures/shapes.rs::cells_have_a_middle_an_edge_and_a_color
 effect.vshape	8	partial	app_path/tests/path/shapes.rs::a_shape_is_filled_and_stroked_from_its_values
-effect.white_balance	8	open	
+effect.white_balance	8	not_verified	app_render/tests/pictures/colors.rs::a_warm_picture_is_as_bright_as_before
 node.average	8	open	
 node.blend	8	open	
 node.boolean_math	8	open	
