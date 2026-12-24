@@ -24,8 +24,8 @@ enum Renamed {
 }
 
 /// What is in the menu of the app's sign, a line between the groups.
-const APP_MENU: [&[&str]; 3] =
-    [&["edit.undo", "edit.redo", "edit.deselect"], &["app.search"], &["layout.undo", "layout.redo"]];
+const APP_MENU: [&[&str]; 4] =
+    [&["edit.undo", "edit.redo", "edit.deselect"], &["app.search"], &["layout.undo", "layout.redo"], &["app.settings"]];
 
 const TAB_TOP: f32 = 7.0;
 const CLOSE: f32 = 18.0;

@@ -121,9 +121,12 @@ fn is_code(text: &str) -> bool {
     name || !written.contains(char::is_alphabetic)
 }
 
+/// What was there before, this file, and the letters on the keys of his keyboard.
+const MAY_HAVE_THEM: [&str; 3] = ["reference/", "xtask/src/rules/ui.rs", "crates/app_panels/src/settings/keyboard.txt"];
+
 pub fn english_only(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
-    for file in files.iter().filter(|f| !f.path.starts_with("reference/") && !f.path.ends_with("rules/ui.rs")) {
+    for file in files.iter().filter(|f| !MAY_HAVE_THEM.iter().any(|m| f.path.starts_with(m))) {
         for (i, line) in file.text.lines().enumerate() {
             if line.contains(['æ', 'ø', 'å', 'Æ', 'Ø', 'Å']) {
                 let fix = "write it in English: code, comments, documents and everything on screen";

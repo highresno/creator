@@ -40,6 +40,16 @@ pub(crate) fn any_open(ctx: &Context) -> bool {
     ctx.data(|d| d.get_temp::<Open>(slot())).is_some()
 }
 
+/// One was open when this moment began: what closes it does nothing else.
+pub(crate) fn was_open(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(Id::unique("menu_was_open"))).unwrap_or(false)
+}
+
+pub(crate) fn remember_open(ctx: &Context) {
+    let open = any_open(ctx);
+    ctx.data_mut(|d| d.insert_temp(Id::unique("menu_was_open"), open));
+}
+
 /// Draws the rows when this menu is open.
 pub fn show(ctx: &Context, id: Id, rows: impl FnOnce(&mut Menu<'_>)) {
     draw(ctx, id, false, |menu, _| rows(menu));

@@ -2,6 +2,7 @@
 
 use crate::docking::Layouts;
 use crate::shell::Shell;
+use app_commands::Preferences;
 use app_project::CompId;
 use app_ui_kit::Desk;
 
@@ -11,13 +12,17 @@ pub struct Kept {
     pub open_comps: Vec<CompId>,
     /// The one he was in.
     pub comp: Option<CompId>,
+    pub preferences: Preferences,
+    /// Where the settings window stood.
+    pub settings_at: Option<[f32; 2]>,
 }
 
 impl Kept {
     /// Read from a file, it may be anything.
     #[must_use]
     pub fn sound(self) -> Self {
-        Self { layouts: self.layouts.sound(), ..self }
+        let settings_at = self.settings_at.filter(|at| at.iter().all(|n| n.is_finite()));
+        Self { layouts: self.layouts.sound(), settings_at, ..self }
     }
 }
 
@@ -27,11 +32,15 @@ impl Shell {
             layouts: self.docking.layouts.without_steps(),
             open_comps: desk.app.open_comps(),
             comp: desk.app.session.comp,
+            preferences: desk.app.preferences.clone(),
+            settings_at: self.settings.dialog.at.map(Into::into),
         }
     }
 
     pub fn take_up(&mut self, desk: &mut Desk, kept: Kept) {
         self.docking.layouts = kept.layouts;
+        self.settings.dialog.at = kept.settings_at.map(Into::into);
+        desk.app.preferences = kept.preferences;
         desk.app.set_open_comps(kept.open_comps);
         let project = desk.app.store.project();
         let there = kept.comp.filter(|c| project.comp(*c).is_some());

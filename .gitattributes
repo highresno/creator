@@ -9,3 +9,5 @@ docs/deviations.md merge=union
 docs/licences.md merge=union
 reference/ledger.tsv merge=union
 crates/app_commands/src/lib.rs merge=union
+crates/app_commands/src/registry.rs merge=union
+crates/video_app/tests/window/main.rs merge=union

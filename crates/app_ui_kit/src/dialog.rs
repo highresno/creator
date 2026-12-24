@@ -1,0 +1,106 @@
+//! A window over the panels: a title he can move it by, a cross, and room for what is in it. Settings and export are
+//! such windows. It closes with the cross, Esc, or a click beside it.
+
+use crate::buttons::{Button, tip};
+use crate::paint::{bottom_line, frame, text};
+use crate::tokens::{self, Type};
+use crate::{keys, menu, panel};
+use egui::{Align2, Area, Context, Id, Order, PointerButton, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Dialog {
+    /// Where he left it. `None` = in the middle.
+    pub at: Option<Pos2>,
+    held: Option<Held>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Held {
+    grip: Vec2,
+    before: Option<Pos2>,
+}
+
+impl Dialog {
+    /// Gives what `draw` gives, and whether it stays open. `size` is made smaller when the window has less room.
+    pub fn show<T>(
+        &mut self,
+        ctx: &Context,
+        name: &str,
+        title: &str,
+        size: Vec2,
+        draw: impl FnOnce(&mut Ui, Rect) -> T,
+    ) -> (T, bool) {
+        let screen = ctx.content_rect();
+        let size = size.min(screen.size() - Vec2::splat(2.0 * tokens::SPACE_4));
+        let rect = Rect::from_min_size(place(self.at, size, screen), size);
+        let (mut closes, typing) = (false, ctx.text_edit_focused());
+        let area = Area::new(Id::unique(("dialog", name))).order(Order::Middle).fixed_pos(rect.min).constrain(false);
+        let drawn = area.show(ctx, |ui| {
+            // What is under it does not see the pointer.
+            ui.allocate_rect(rect, Sense::click_and_drag());
+            ui.painter().rect_filled(rect, tokens::RADIUS, tokens::FLOATING);
+            let (head, body) = rect.split_top_bottom_at_y(rect.top() + tokens::CONTROL);
+            closes = self.head(ui, head, title, rect.min);
+            let drawn = panel::inside(ui, body.shrink2(vec2(tokens::HAIRLINE, 0.0)), name, |ui| draw(ui, body));
+            frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER);
+            drawn
+        });
+        let moving = self.held.is_some();
+        let outside =
+            ctx.input(|i| i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| rect.contains(p)));
+        // An open menu is closed first.
+        let free = !moving && !menu::any_open(ctx) && !menu::was_open(ctx);
+        let escaped = keys::escaped(ctx) && !typing;
+        (drawn.inner, !(closes || (free && (outside || escaped))))
+    }
+
+    /// The title and the cross. `true` when the cross was clicked.
+    fn head(&mut self, ui: &Ui, head: Rect, title: &str, corner: Pos2) -> bool {
+        bottom_line(ui.painter(), head, tokens::BORDER);
+        let words = head.left_center() + vec2(tokens::SPACE_3, 0.0);
+        text(ui.painter(), words, Align2::LEFT_CENTER, title, Type::Menu, tokens::TEXT);
+        let id = ui.scope_id().with("title");
+        let bar = ui.interact(head, id, Sense::click_and_drag());
+        if bar.drag_started_by(PointerButton::Primary)
+            && let Some(pressed) = keys::pressed_at(ui.ctx())
+        {
+            self.held = Some(Held { grip: pressed - corner, before: self.at });
+        }
+        if let Some(held) = self.held {
+            if keys::cancelled(ui.ctx()) {
+                self.at = held.before;
+                self.held = None;
+            } else if let Some(pointer) = bar.interact_pointer_pos().filter(|_| bar.dragged()) {
+                self.at = Some(pointer - held.grip);
+            } else {
+                self.held = None;
+            }
+        }
+        let cross = panel::small_button(head, head.right() - tokens::SPACE_1 - tokens::CONTROL_SMALL);
+        tip(Button::new("close").show(ui, id.with("close"), cross), app_labels::text("menu.close"), None).clicked()
+    }
+}
+
+/// Some of the title always stays on screen, so he can get hold of it.
+fn place(at: Option<Pos2>, size: Vec2, screen: Rect) -> Pos2 {
+    let at = at.unwrap_or(screen.center() - size / 2.0);
+    let left = at.x.clamp(screen.left() + tokens::DIALOG_GRIP - size.x, screen.right() - tokens::DIALOG_GRIP);
+    let top = at.y.clamp(screen.top(), (screen.bottom() - tokens::CONTROL).max(screen.top()));
+    pos2(left.round(), top.round())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_title_can_always_be_reached() {
+        let (screen, size) = (Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 900.0)), vec2(1100.0, 660.0));
+        assert_eq!(place(None, size, screen), pos2(250.0, 120.0));
+        for at in [pos2(-5000.0, -50.0), pos2(9000.0, 9000.0)] {
+            let title = Rect::from_min_size(place(Some(at), size, screen), vec2(size.x, tokens::CONTROL));
+            let seen = title.intersect(screen);
+            assert!(seen.width() >= tokens::DIALOG_GRIP && seen.height() >= tokens::CONTROL, "{seen}");
+        }
+    }
+}

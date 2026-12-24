@@ -6,6 +6,7 @@ mod docking;
 mod files;
 mod pictures;
 mod properties;
+mod settings;
 
 use app_time::Frame;
 use bench::Bench;

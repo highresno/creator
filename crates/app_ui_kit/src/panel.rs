@@ -165,6 +165,7 @@ pub fn window(ui: &Ui, rect: Rect) {
 /// At the start of each picture.
 pub fn begin(ctx: &Context, desk: &mut crate::Desk) {
     keys::forget_right_button(ctx);
+    crate::menu::remember_open(ctx);
     // Tab moves egui's focus from button to button. Only a field he types in may have it, or keys would stop working.
     if !ctx.text_edit_focused()
         && let Some(id) = ctx.memory(|m| m.focused())

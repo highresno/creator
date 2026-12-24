@@ -181,7 +181,7 @@ pub(crate) fn code_keys(ctx: &Context, has_words: bool) -> CodeKeys {
 }
 
 /// Esc, and only that: typing is dropped.
-pub(crate) fn escaped(ctx: &Context) -> bool {
+pub fn escaped(ctx: &Context) -> bool {
     ctx.input(|i| i.key_pressed(Key::Escape))
 }
 

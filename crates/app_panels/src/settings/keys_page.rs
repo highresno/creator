@@ -1,0 +1,244 @@
+//! Every key there is, straight from the one list the app itself uses: as a table, and as a keyboard to click on.
+
+use app_commands::keys::{BINDINGS, KeyBinding, Panel};
+use app_labels::text as label;
+use app_ui_kit::buttons::{key_cap, nav_row};
+use app_ui_kit::paint::{bottom_line, frame, text_in, width};
+use app_ui_kit::panel::name_of;
+use app_ui_kit::tokens::{self, Type};
+use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, pos2, scroll, vec2};
+use std::sync::OnceLock;
+
+#[derive(Default)]
+pub struct KeysPage {
+    keyboard: bool,
+    panel: Option<Panel>,
+    key: Option<&'static str>,
+}
+
+/// What the mouse does. Their words are `mouse.<code>` and `mouse_does.<code>`.
+const MOUSE: [&str; 15] = [
+    "ctrl_shift_click",
+    "ctrl_click",
+    "wheel",
+    "ctrl_right_drag",
+    "shift_right_drag",
+    "middle_drag",
+    "alt_wheel",
+    "ctrl_wheel",
+    "shift_wheel",
+    "alt_drag",
+    "double_click_comp",
+    "double_click_marker",
+    "drag_marker_end",
+    "shift_click",
+    "right_click",
+];
+
+const KEYS_WIDTH: f32 = 190.0;
+const ROW: f32 = 26.0;
+
+impl KeysPage {
+    pub fn show(&mut self, ui: &mut Ui, desk: &Desk, room: Rect) {
+        let views = [("keys_view.table", false), ("keys_view.keyboard", true)];
+        if let Some(keyboard) = choose(ui, room.min.into(), views.map(|(w, k)| (label(w), k)), self.keyboard) {
+            self.keyboard = keyboard;
+        }
+        let room = room.with_min_y(room.top() + tokens::CONTROL_SMALL + tokens::SPACE_2);
+        if self.keyboard { self.keyboard(ui, desk, room) } else { table(ui, desk, room) }
+    }
+
+    fn keyboard(&mut self, ui: &mut Ui, desk: &Desk, room: Rect) {
+        let panels = Panel::ALL.map(|p| (name_of(p), p));
+        let shown = self.panel.unwrap_or(Panel::Viewer);
+        if let Some(panel) = choose(ui, room.min.into(), panels, shown) {
+            self.panel = Some(panel);
+        }
+        let here = |b: &&KeyBinding| b.panels.is_empty() || b.panels.contains(&shown);
+        let top = room.top() + tokens::CONTROL_SMALL + tokens::SPACE_2;
+        // As large as there is room for.
+        let whole: f32 = keyboard().iter().map(wide_of).sum();
+        let key = ((room.width() - 2.0 * tokens::SPACE_3 - 2.0 * tokens::SPACE_2) / whole).min(tokens::KEY_CAP);
+        let ground = Rect::from_min_size(pos2(room.left(), top), vec2(room.width(), 6.0 * key + 2.0 * tokens::SPACE_2));
+        ui.painter().rect_filled(ground, tokens::RADIUS, tokens::SURFACE_RAISED);
+        let mut left = ground.left() + tokens::SPACE_2;
+        for block in keyboard() {
+            // The two at the right have no row of F keys.
+            let rows = block.len() as f32;
+            for (n, row) in block.iter().enumerate() {
+                let y = ground.bottom() - tokens::SPACE_2 - (rows - n as f32) * key;
+                let mut x = left;
+                for cap in row {
+                    let place = Rect::from_min_size(pos2(x, y), vec2(cap.wide * key, key)).shrink(1.5);
+                    x += cap.wide * key;
+                    if cap.key.is_empty() {
+                        continue;
+                    }
+                    let used = BINDINGS.iter().filter(here).any(|b| last(b.key) == cap.key);
+                    let current = self.key == Some(cap.key);
+                    let id = ui.scope_id().with(("cap", cap.key));
+                    if key_cap(ui, id, place, cap.shown, used, current).clicked() {
+                        self.key = Some(cap.key);
+                    }
+                }
+            }
+            left += wide_of(block) * key + tokens::SPACE_3;
+        }
+        let mut row = Rect::from_min_size(
+            pos2(room.left(), ground.bottom() + tokens::SPACE_2),
+            vec2(room.width(), tokens::CONTROL_SMALL),
+        );
+        for b in BINDINGS.iter().filter(here).filter(|b| Some(last(b.key)) == self.key) {
+            ui.painter().rect_filled(row, tokens::SQUARE, tokens::SURFACE_RAISED);
+            let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
+            let end = caps(ui, inside, b.key);
+            let words = inside.with_min_x(end + tokens::SPACE_1);
+            text_in(ui.painter(), words, Align2::LEFT_CENTER, &desk.name_of(b.command), Type::Label, tokens::TEXT);
+            row = row.translate(vec2(0.0, tokens::CONTROL_SMALL + 2.0));
+        }
+    }
+}
+
+fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
+    let column = (room.width() - KEYS_WIDTH) / Panel::ALL.len() as f32;
+    let cell = |row: Rect, n: usize| {
+        let left = row.left() + KEYS_WIDTH + n as f32 * column;
+        Rect::from_min_size(pos2(left, row.top()), vec2(column - tokens::SPACE_2, row.height()))
+    };
+    let (head, rows) = room.split_top_bottom_at_y(room.top() + ROW);
+    let title = |place: Rect, words: &str| {
+        text_in(ui.painter(), place, Align2::LEFT_CENTER, words, Type::LabelStrong, tokens::TEXT_MUTED);
+    };
+    title(head.with_min_x(head.left() + tokens::SPACE_2), label("keys_view.key"));
+    for (n, panel) in Panel::ALL.into_iter().enumerate() {
+        title(cell(head, n), name_of(panel));
+    }
+    bottom_line(ui.painter(), head, tokens::BORDER);
+    let mut keys: Vec<&str> = Vec::new();
+    for b in BINDINGS {
+        if !keys.contains(&b.key) {
+            keys.push(b.key);
+        }
+    }
+    let mut list = ui.new_child(app_ui_kit::UiBuilder::new().max_rect(rows));
+    list.shrink_clip_rect(rows);
+    scroll::down(&mut list, "keys", |ui| {
+        let next = |ui: &mut Ui| {
+            let (row, _) = ui.allocate_exact_size(vec2(rows.width(), ROW), Sense::hover());
+            bottom_line(ui.painter(), row, tokens::BORDER);
+            row
+        };
+        for key in keys {
+            let row = next(ui);
+            caps(ui, row.with_min_x(row.left() + tokens::SPACE_2), key);
+            for (n, panel) in Panel::ALL.into_iter().enumerate() {
+                if let Some(command) = app_commands::keys::command_for(key, panel) {
+                    let name = desk.name_of(command);
+                    text_in(ui.painter(), cell(row, n), Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT);
+                }
+            }
+        }
+        for code in MOUSE {
+            let row = next(ui);
+            let key = row.with_min_x(row.left() + tokens::SPACE_2).with_max_x(row.left() + KEYS_WIDTH);
+            let does = row.with_min_x(key.right());
+            let words = |what: &str| label(&format!("{what}.{code}")).to_owned();
+            text_in(ui.painter(), key, Align2::LEFT_CENTER, &words("mouse"), Type::Label, tokens::TEXT);
+            text_in(ui.painter(), does, Align2::LEFT_CENTER, &words("mouse_does"), Type::Label, tokens::TEXT);
+        }
+    });
+}
+
+/// `Ctrl+Shift+Z` as three keys. Gives where they end.
+fn caps(ui: &Ui, room: Rect, key: &str) -> f32 {
+    let mut left = room.left();
+    for part in parts(key) {
+        let wide = width(ui.painter(), part, Type::NumberSmall) + 2.0 * tokens::SPACE_1;
+        let cap = Rect::from_min_size(pos2(left, room.center().y - 9.0), vec2(wide.max(18.0), 18.0));
+        ui.painter().rect_filled(cap, tokens::RADIUS_SMALL, tokens::SURFACE_OVERLAY);
+        frame(ui.painter(), cap, tokens::RADIUS_SMALL, tokens::BORDER);
+        text_in(ui.painter(), cap, Align2::CENTER_CENTER, part, Type::NumberSmall, tokens::TEXT);
+        left = cap.right() + 2.0;
+    }
+    left
+}
+
+fn parts(key: &str) -> impl Iterator<Item = &str> {
+    // The key + itself is written `+` at the end.
+    key.split_inclusive('+').map(|p| if p.len() > 1 { p.trim_end_matches('+') } else { p })
+}
+
+/// The key itself, without what is held with it.
+fn last(key: &str) -> &str {
+    parts(key).last().unwrap_or(key)
+}
+
+/// A few words beside each other, one of them chosen.
+fn choose<T: Copy + PartialEq, const N: usize>(
+    ui: &Ui,
+    [mut left, top]: [f32; 2],
+    all: [(&str, T); N],
+    now: T,
+) -> Option<T> {
+    let mut chosen = None;
+    for (n, (words, one)) in all.into_iter().enumerate() {
+        let wide = width(ui.painter(), words, Type::Menu) + 2.0 * tokens::SPACE_2;
+        let rect = Rect::from_min_size(pos2(left, top), vec2(wide, tokens::CONTROL_SMALL));
+        if nav_row(ui, ui.scope_id().with(("choose", N, n)), rect, words, one == now).clicked() {
+            chosen = Some(one);
+        }
+        left = rect.right() + 2.0;
+    }
+    chosen
+}
+
+/// A key on his Norwegian keyboard. `key` is what the list of keys calls it, empty = nothing there.
+struct Cap {
+    key: &'static str,
+    shown: &'static str,
+    wide: f32,
+}
+
+type Block = Vec<Vec<Cap>>;
+
+/// The large block, the arrows and the numbers.
+fn keyboard() -> &'static [Block] {
+    static KEYBOARD: OnceLock<Vec<Block>> = OnceLock::new();
+    KEYBOARD.get_or_init(|| {
+        let rows = include_str!("keyboard.txt").lines().skip_while(|l| l.starts_with('#'));
+        let rows: Vec<_> = rows.collect();
+        let block = |rows: &[&'static str]| rows.iter().map(|r| r.split('\t').map(cap).collect()).collect();
+        rows.split(|r| r.is_empty()).map(block).collect()
+    })
+}
+
+fn cap(written: &'static str) -> Cap {
+    let (name, wide) = written.split_once(':').unwrap_or((written, "1"));
+    let (key, shown) = name.split_once('=').unwrap_or((name, name));
+    Cap { key: if key == "_" { "" } else { key }, shown, wide: wide.parse().unwrap_or(1.0) }
+}
+
+fn wide_of(block: &Block) -> f32 {
+    block.iter().map(|row| row.iter().map(|c| c.wide).sum()).fold(0.0, f32::max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_key_of_the_app_is_on_the_keyboard() {
+        let caps: Vec<_> = keyboard().iter().flatten().flatten().map(|c| c.key).collect();
+        let missing: Vec<_> = BINDINGS.iter().map(|b| b.key).filter(|k| !caps.contains(&last(k))).collect();
+        assert!(missing.is_empty(), "{missing:?}");
+    }
+
+    #[test]
+    fn what_the_mouse_does_has_words() {
+        for code in MOUSE {
+            for what in ["mouse", "mouse_does"] {
+                assert!(app_labels::get(&format!("{what}.{code}")).is_some(), "{what}.{code}");
+            }
+        }
+    }
+}

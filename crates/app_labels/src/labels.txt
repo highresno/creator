@@ -1344,3 +1344,46 @@ film_kind.prores_422 = ProRes 422
 film_kind.prores_422_hq = ProRes 422 HQ
 film_kind.prores_4444 = ProRes 4444
 film_kind.prores_4444_xq = ProRes 4444 XQ
+
+# ---------- settings ----------
+settings.title = Settings
+settings_page.files = Files
+settings_page.keys = Keys
+preference.auto_layer_colors = Auto layer colours
+preference.media_row_colors = Media row colours
+keys_view.table = Table
+keys_view.keyboard = Keyboard
+keys_view.key = Key
+keys_view.everywhere = Everywhere
+
+# ---------- what the mouse does, for the list of keys ----------
+mouse.ctrl_shift_click = Ctrl+Shift+click
+mouse_does.ctrl_shift_click = Nodes: show the node in the viewer (again = its next output, then off)
+mouse.ctrl_click = Ctrl+click
+mouse_does.ctrl_click = Layer groups: add the group to the solo
+mouse.wheel = Wheel
+mouse_does.wheel = Zoom
+mouse.ctrl_right_drag = Ctrl+right drag
+mouse_does.ctrl_right_drag = Nodes: cut links
+mouse.shift_right_drag = Shift+right drag
+mouse_does.shift_right_drag = Nodes: reroute points on the links it crosses
+mouse.middle_drag = Middle drag
+mouse_does.middle_drag = Pan
+mouse.alt_wheel = Alt+wheel
+mouse_does.alt_wheel = Move in time
+mouse.ctrl_wheel = Ctrl+wheel
+mouse_does.ctrl_wheel = Pan sideways · Media: thumbnail size, smallest = list
+mouse.shift_wheel = Shift+wheel
+mouse_does.shift_wheel = Media: sideways
+mouse.alt_drag = Alt+drag
+mouse_does.alt_drag = Viewer: the anchor moves, a scale handle scales evenly · Timeline: duplicate
+mouse.double_click_comp = Double-click a comp layer
+mouse_does.double_click_comp = Go into the comp
+mouse.double_click_marker = Double-click marker
+mouse_does.double_click_marker = Go to it (on its name: rename)
+mouse.drag_marker_end = Drag marker end
+mouse_does.drag_marker_end = Marker length
+mouse.shift_click = Shift+click
+mouse_does.shift_click = Value search in the timeline: pick and keep the list open
+mouse.right_click = Right-click during an operation
+mouse_does.right_click = Cancel it

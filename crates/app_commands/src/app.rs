@@ -4,6 +4,7 @@ use crate::files::{AppFiles, FileRequest};
 use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::media::MediaSession;
+use crate::preferences::{Preferences, SettingsPage};
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, Item, ItemId, KeyId, Layer, LayerId, Moment, Place, Store, Thing,
     Value,
@@ -96,6 +97,8 @@ pub enum ViewRequest {
     ToggleList(Panel),
     /// The list of colour profiles for the picked media.
     PickColorProfile,
+    /// On this page, or the one he was on.
+    OpenSettings(Option<SettingsPage>),
 }
 
 /// The project and what is picked in it. No window, no graphics card: every action can be tested with this alone.
@@ -108,6 +111,8 @@ pub struct App {
     pub file_requests: Vec<FileRequest>,
     /// The window shows them and takes them away.
     pub notices: Vec<Notice>,
+    /// What he has chosen in the settings window.
+    pub preferences: Preferences,
     /// The window keeps this right.
     pub layout: LayoutFacts,
     /// A new number each time a key goes down, `None` when none is held. Steps made while it is held become one.

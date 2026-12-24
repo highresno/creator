@@ -158,6 +158,38 @@ pub fn word_tab(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response 
     response
 }
 
+/// One of several words, the chosen one on a lighter ground: pages and views.
+pub fn nav_row(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    let lit = on || response.hovered();
+    if lit {
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::SURFACE_RAISED);
+    }
+    let color = if lit { tokens::TEXT } else { tokens::TEXT_MUTED };
+    let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
+    text_in(ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Menu, color);
+    response
+}
+
+/// A key on a drawn keyboard. Violet when it does something.
+pub fn key_cap(ui: &Ui, id: Id, rect: Rect, words: &str, used: bool, current: bool) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    let (fill, edge, color) = if used {
+        let violet = |amount| tokens::mix(tokens::ACCENT, amount, tokens::SURFACE_OVERLAY);
+        (violet(0.22), violet(0.6), tokens::TEXT)
+    } else {
+        (tokens::SURFACE_OVERLAY, tokens::BORDER, tokens::TEXT_MUTED)
+    };
+    let edge = if response.hovered() { tokens::BORDER_CONTROL } else { edge };
+    ui.painter().rect_filled(rect, tokens::RADIUS, fill);
+    frame(ui.painter(), rect, tokens::RADIUS, edge);
+    if current {
+        frame(ui.painter(), rect.expand(1.0), tokens::RADIUS, tokens::TEXT);
+    }
+    text_in(ui.painter(), rect.shrink(1.0), Align2::CENTER_CENTER, words, Type::Ruler, color);
+    response
+}
+
 /// What is chosen, with an arrow that says there is more. Values stand to the right.
 pub fn dropdown(ui: &Ui, id: Id, rect: Rect, chosen: &str) -> Response {
     let response = ui.interact(rect, id, Sense::click()).on_hover_cursor(CursorIcon::Default);

@@ -4,6 +4,7 @@
 mod brand;
 pub mod buttons;
 mod desk;
+pub mod dialog;
 pub mod fields;
 pub mod icons;
 pub mod keys;

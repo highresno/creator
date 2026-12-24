@@ -51,13 +51,20 @@ fn read(text: &str) -> Kept {
         layouts: part(&mut parts, "layouts"),
         open_comps: part(&mut parts, "open_comps"),
         comp: part(&mut parts, "comp"),
+        preferences: part(&mut parts, "preferences"),
+        settings_at: part(&mut parts, "settings_at"),
     }
     .sound()
 }
 
 fn write(kept: &Kept) -> String {
-    let parts =
-        [("layouts", value(&kept.layouts)), ("open_comps", value(&kept.open_comps)), ("comp", value(&kept.comp))];
+    let parts = [
+        ("layouts", value(&kept.layouts)),
+        ("open_comps", value(&kept.open_comps)),
+        ("comp", value(&kept.comp)),
+        ("preferences", value(&kept.preferences)),
+        ("settings_at", value(&kept.settings_at)),
+    ];
     let parts: Map<String, Value> = parts.into_iter().map(|(name, v)| (name.to_owned(), v)).collect();
     serde_json::to_string_pretty(&parts).unwrap_or_default()
 }

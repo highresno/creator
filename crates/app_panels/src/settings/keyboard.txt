@@ -1,0 +1,20 @@
+# His Norwegian keyboard, for Settings. Each line is a row, an empty line begins the next block.
+# key as in approved-keys.tsv <=what is printed on it> <:how wide>, a tab between them. _ = nothing there.
+Esc	_	F1	F2	F3	F4	_:0.5	F5	F6	F7	F8	_:0.5	F9	F10	F11	F12
+|	1	2	3	4	5	6	7	8	9	0	+	\	Backspace:2
+Tab:1.5	Q	W	E	R	T	Y	U	I	O	P	Å	¨	Enter:1.5
+Caps:1.75	A	S	D	F	G	H	J	K	L	Ø	Æ	'	_:1.25
+Shift:1.25	<	Z	X	C	V	B	N	M	,	.	-	Shift:2.75
+Ctrl:1.5	Win	Alt:1.25	Space:6.25	AltGr:1.25	_:2.25	Ctrl:1.5
+
+Insert=Ins	Home	PageUp=PgUp
+Delete=Del	End	PageDown=PgDn
+_
+_	↑
+←	↓	→
+
+Num Lock=Num	Num /=/	Num *=*	Num -=-
+Num 7=7	Num 8=8	Num 9=9	Num +=+
+Num 4=4	Num 5=5	Num 6=6
+Num 1=1	Num 2=2	Num 3=3	Num Enter=Ent
+Num 0=0:2	Num .=.

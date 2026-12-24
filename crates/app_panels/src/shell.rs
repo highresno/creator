@@ -4,6 +4,7 @@ use crate::docking::Docking;
 use crate::notices::Notices;
 use crate::properties::Properties;
 use crate::search::Search;
+use crate::settings::Settings;
 use crate::timeline::Timeline;
 use crate::top_bar::TopBar;
 use crate::viewer::Viewer;
@@ -29,6 +30,7 @@ pub struct Shell {
     timeline: Timeline,
     properties: Properties,
     search: Search,
+    pub(crate) settings: Settings,
     notices: Notices,
 }
 
@@ -56,10 +58,13 @@ impl Shell {
         });
         crate::layer_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
+        self.settings.show(ui.ctx(), desk);
         self.search.show(ui, desk);
         self.notices.show(ui, desk);
         // Last, when it is known what is under the pointer.
-        keys::run(ui.ctx(), desk, self.docking.hot());
+        if !self.settings.is_open() {
+            keys::run(ui.ctx(), desk, self.docking.hot());
+        }
         self.requests(ui, desk);
     }
 
@@ -91,6 +96,7 @@ impl Shell {
                 ViewRequest::ToggleList(_) => {}
                 ViewRequest::PickParent => crate::layer_menus::parent(ui.ctx(), None),
                 ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
+                ViewRequest::OpenSettings(page) => self.settings.open(page),
                 // The viewer thread opens the text here.
                 ViewRequest::EditText => {}
                 ViewRequest::PickColorProfile => {}

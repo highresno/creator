@@ -7,6 +7,7 @@ mod layer_menus;
 mod notices;
 mod properties;
 mod search;
+mod settings;
 mod shell;
 mod thumb;
 mod timeline;
