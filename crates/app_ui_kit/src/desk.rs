@@ -1,4 +1,4 @@
-use app_commands::{App, Pointed, Reason, Refused, Registry};
+use app_commands::{App, Notice, Pointed, Reason, Refused, Registry};
 use app_project::EditError;
 
 /// What every panel is handed: the project with what is picked, everything the app can do, and what is going on under
@@ -11,8 +11,6 @@ pub struct Desk {
     pub pointed_before: Pointed,
     /// He pulls a line to something (`whip`).
     pub pulling: bool,
-    /// Texts for him, newest last. The window shows them and takes them away.
-    pub messages: Vec<String>,
 }
 
 impl Desk {
@@ -49,7 +47,8 @@ impl Desk {
         }
     }
 
-    pub fn say(&mut self, label: &str) {
-        self.messages.push(app_labels::text(label).to_owned());
+    /// A short message at the top of the window.
+    pub fn say(&mut self, label: &'static str) {
+        self.app.notices.push(Notice { label, about: String::new() });
     }
 }

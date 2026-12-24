@@ -1,6 +1,7 @@
 //! `cargo xtask check` is the gate: nothing is pushed that does not pass it.
 //! `cargo xtask rules` runs only our own rules (a second), `cargo xtask ledger` shows how much is left.
-//! `cargo xtask libs` builds the video library if it is missing, `cargo xtask windows` builds everything for his PC.
+//! `cargo xtask libs` builds the video library if it is missing, `cargo xtask windows` builds everything for his PC,
+//! `cargo xtask release` the program he opens.
 
 mod ledger;
 mod libs;
@@ -8,6 +9,8 @@ mod rules;
 mod source;
 
 use std::process::{Command, ExitCode};
+
+const RELEASE: [&str; 6] = ["build", "--release", "--package", "video_app", "--target", libs::WINDOWS];
 
 fn main() -> ExitCode {
     let task = std::env::args().nth(1).unwrap_or_default();
@@ -17,8 +20,10 @@ fn main() -> ExitCode {
         "ledger" => ledger::summary(),
         "libs" => libs::ensure(libs::LINUX),
         "windows" => libs::ensure(libs::WINDOWS) && cargo(&["build", "--workspace", "--target", libs::WINDOWS], None),
+        // The file he opens.
+        "release" => libs::ensure(libs::WINDOWS) && cargo(&RELEASE, None),
         _ => {
-            eprintln!("cargo xtask check | rules | ledger | libs | windows");
+            eprintln!("cargo xtask check | rules | ledger | libs | windows | release");
             false
         }
     };

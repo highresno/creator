@@ -79,3 +79,27 @@ fn the_wheel_zooms_the_viewer_and_alt_goes_through_time() {
     assert_eq!(bench.window().desk.app.session.frame, Frame(3));
     bench.picture("zoomed");
 }
+
+#[test]
+fn a_message_is_seen_and_goes_away_with_a_click() {
+    let mut bench = Bench::open();
+    bench.window().desk.say("message.failed");
+    let seen = bench.picture("message");
+    let empty = Bench::open().picture("empty");
+    assert_ne!(seen.at(800, 68), empty.at(800, 68));
+    bench.press(800.0, 68.0);
+    assert_eq!(bench.picture("message_gone").at(790, 56), empty.at(790, 56));
+}
+
+#[test]
+fn space_plays_and_stops() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    bench.point(800.0, 780.0);
+    bench.key(Modifiers::NONE, Key::Space);
+    assert!(bench.window().desk.app.session.playing);
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    bench.settle();
+    assert!(bench.window().desk.app.session.frame > Frame(2));
+    bench.key(Modifiers::NONE, Key::Space);
+    assert!(!bench.window().desk.app.session.playing);
+}

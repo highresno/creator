@@ -4,7 +4,7 @@
 use crate::icons::icon;
 use crate::paint::{frame, text, width};
 use crate::tokens::{self, Type};
-use egui::{Align2, Color32, Context, LayerId, Order, Painter, Pos2, Rect, Vec2, pos2, vec2};
+use egui::{Align2, Color32, Context, LayerId, Order, Painter, Pos2, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
 
 /// Over everything in the window, under nothing.
 pub fn over_all(ctx: &Context) -> Painter {
@@ -57,6 +57,17 @@ fn card(painter: &Painter, at: Pos2, align: Align2, sign: &str, words: &str) {
     icon(painter, sign, pos2(left + tokens::ICON / 2.0, rect.center().y), tokens::ICON, tokens::TEXT_MUTED);
     let words_at = pos2(left + tokens::ICON + tokens::SPACE_2, rect.center().y);
     text(painter, words_at, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT);
+}
+
+/// A line of text over everything, in the middle from side to side. He can click it away.
+pub fn message(ui: &mut Ui, center: f32, top: f32, words: &str) -> Response {
+    let wide = width(ui.painter(), words, Type::Menu) + 2.0 * tokens::SPACE_3;
+    let rect = Rect::from_min_size(pos2((center - wide / 2.0).round(), top), vec2(wide, tokens::TILE));
+    let response = ui.allocate_rect(rect, Sense::click());
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::FLOATING);
+    frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER_CONTROL);
+    text(ui.painter(), rect.center(), Align2::CENTER_CENTER, words, Type::Menu, tokens::TEXT);
+    response
 }
 
 /// The corner of a panel can be taken hold of: a thin angle along its edge.

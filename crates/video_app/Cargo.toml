@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+app_audio.workspace = true
 app_commands.workspace = true
 app_expr.workspace = true
 app_format.workspace = true
@@ -17,8 +18,8 @@ app_media.workspace = true
 app_panels.workspace = true
 app_render.workspace = true
 app_project.workspace = true
-app_time.workspace = true
 app_text.workspace = true
+app_time.workspace = true
 app_ui_kit.workspace = true
 eframe.workspace = true
 egui-wgpu.workspace = true

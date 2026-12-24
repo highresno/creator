@@ -4,7 +4,7 @@
 mod docking;
 mod kept;
 mod layer_menus;
-mod playback;
+mod notices;
 mod properties;
 mod search;
 mod shell;

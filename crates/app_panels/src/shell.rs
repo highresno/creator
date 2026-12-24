@@ -1,7 +1,7 @@
 //! What is where in the window, and which panel the keys go to.
 
 use crate::docking::Docking;
-use crate::playback::Playback;
+use crate::notices::Notices;
 use crate::properties::Properties;
 use crate::search::Search;
 use crate::timeline::Timeline;
@@ -29,13 +29,12 @@ pub struct Shell {
     timeline: Timeline,
     properties: Properties,
     search: Search,
-    playback: Playback,
+    notices: Notices,
 }
 
 impl Shell {
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, picture: Option<ShownPicture>) {
         frames::begin(ui.ctx(), desk);
-        self.playback.run(ui, desk);
         let whole = ui.max_rect();
         ui.painter().rect_filled(whole, tokens::SQUARE, tokens::BG);
         let (bar, rest) = whole.split_top_bottom_at_y(whole.top() + tokens::TOP_BAR);
@@ -58,6 +57,7 @@ impl Shell {
         crate::layer_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
         self.search.show(ui, desk);
+        self.notices.show(ui, desk);
         // Last, when it is known what is under the pointer.
         keys::run(ui.ctx(), desk, self.docking.hot());
         self.requests(ui, desk);
