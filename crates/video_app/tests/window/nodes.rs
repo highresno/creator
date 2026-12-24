@@ -224,7 +224,7 @@ fn search_over_a_graph_gives_nodes() {
     bench.settle();
     bench.window().desk.run("app.search");
     bench.settle();
-    bench.write("sharpen");
+    bench.write(app_labels::text("effect.sharpen"));
     bench.settle();
     let _ = bench.picture("nodes_search");
     bench.key(Modifiers::NONE, Key::Enter);
