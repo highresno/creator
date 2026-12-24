@@ -10,7 +10,7 @@ mod key;
 mod seen;
 mod tools;
 
-pub(crate) use tools::moved_sides;
+pub(crate) use tools::{Outside, moved_sides};
 
 use crate::blend;
 use crate::passes::{Passes, shader};

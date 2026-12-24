@@ -5,6 +5,7 @@
 
 use crate::compose::{Board, Stage};
 use crate::content::flat;
+use crate::effects::Outside;
 use crate::marks::{Lay, Marks};
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
@@ -237,13 +238,22 @@ impl Stage<'_> {
         mask
     }
 
+    /// The same blur as all effects have. What lies outside the sheet is as its edge.
     fn feathered(&mut self, mask: Arc<Texture>, sigma: f64) -> Arc<Texture> {
         if sigma < 0.1 {
             return mask;
         }
-        let [w, h] = mask.size().map(f64::from);
-        let across = self.mask_pass(&[&mask], shader!("mask_blur"), [1.0 / w, 0.0, sigma, 0.0]);
-        self.mask_pass(&[&across], shader!("mask_blur"), [0.0, 1.0 / h, sigma, 0.0])
+        let size = mask.size();
+        let [w, h] = size.map(f64::from);
+        let edge = [[0.0, 0.0, 1.0, 1.0], [0.5 / w, 0.5 / h, f64::from(Outside::Extend as u8), 0.0]];
+        let mut now = mask;
+        for [x, y] in [[1.0 / w, 0.0], [0.0, 1.0 / h]] {
+            let target = self.passes.room(size);
+            let rows = [[x, y, sigma, 0.0], edge[0], edge[1]];
+            self.passes.draw(shader!("effects/blur"), &rows, &[&now], Onto::Nothing, &target);
+            now = target;
+        }
+        now
     }
 }
 
