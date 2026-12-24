@@ -1,0 +1,83 @@
+//! A whole small job, from an empty window to a finished film: what each part does alone is tested elsewhere.
+
+use crate::bench::Bench;
+use app_commands::{App, ExportProgress, ViewTool};
+use app_project::{Address, LayerKind};
+use app_time::Frame;
+use egui::{Key, Modifiers};
+use std::path::PathBuf;
+
+fn app(bench: &mut Bench) -> &mut App {
+    &mut bench.window().desk.app
+}
+
+fn until(bench: &mut Bench, what: &str, there: impl Fn(&mut Bench) -> bool) {
+    let done = (0..200).any(|_| {
+        bench.settle();
+        there(bench)
+    });
+    assert!(done, "never: {what}. {:?}", bench.window().shell.messages());
+}
+
+fn run(bench: &mut Bench, command: &str) {
+    assert_eq!(bench.window().desk.why_not(command), None, "{command}");
+    bench.window().desk.run(command);
+    bench.settle();
+}
+
+#[test]
+fn files_become_a_moving_star_that_is_saved_opened_again_and_exported() {
+    let folder = std::env::temp_dir().join(format!("video_app_journey_{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let films = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../app_media/tests/files"));
+    let mut bench = Bench::open();
+    bench.window().dropped(vec![films.join("h264_groups.mov"), films.join("voice.ogg")]);
+    until(&mut bench, "the files are in", |b| app(b).store.project().media().count() == 2);
+    let media = app(&mut bench).store.project().media().map(|m| app_project::Thing::Media(m.id)).collect();
+    app(&mut bench).session.media.picked = media;
+    run(&mut bench, "media.new_comp");
+    bench.picture("journey_1_comp");
+    app(&mut bench).session.view_tool = ViewTool::Star;
+    bench.drag([450.0, 150.0], [650.0, 350.0]);
+    app(&mut bench).session.view_tool = ViewTool::Select;
+    bench.picture("journey_2_star");
+    // Two keys on its place, ten frames apart.
+    let star = app(&mut bench).selected()[0].id;
+    let place = Address::layer(star, "position");
+    run(&mut bench, "key.position");
+    app(&mut bench).go_to(Frame(10));
+    bench.settle();
+    bench.point(600.0, 300.0);
+    bench.key(Modifiers::NONE, Key::G);
+    bench.point(700.0, 340.0);
+    bench.press(700.0, 340.0);
+    bench.picture("journey_3_moved");
+    let keys = |b: &mut Bench| app(b).store.project().prop(&place).map_or(0, |p| p.keys.len());
+    assert_eq!(keys(&mut bench), 2, "a value with keys gets one where he changes it");
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.write("glow");
+    bench.key(Modifiers::NONE, Key::Enter);
+    let before = bench.picture("journey_4_effect");
+    let saved = folder.join("star.create");
+    bench.window().save_project_as(&saved);
+    bench.settle();
+    run(&mut bench, "file.new_project");
+    assert_eq!(app(&mut bench).store.project().comps().count(), 0);
+    bench.window().dropped(vec![saved]);
+    until(&mut bench, "the project is open", |b| app(b).comp().is_some());
+    app(&mut bench).go_to(Frame(10));
+    until(&mut bench, "it looks as it did", |b| {
+        let now = b.picture("journey_5_opened");
+        (200..1000).step_by(50).all(|x| now.at(x, 320) == before.at(x, 320))
+    });
+    assert!(app(&mut bench).comp().unwrap().layers().any(|l| l.kind == LayerKind::Vector));
+    app(&mut bench).export.choice.folder = Some(folder.clone());
+    run(&mut bench, "file.export");
+    let film = app(&mut bench).export.path.clone();
+    bench.press(960.0, 554.0);
+    until(&mut bench, "the film is made", |b| matches!(app(b).export.progress, ExportProgress::Done(_)));
+    bench.picture("journey_6_film");
+    let made = app_media::look_into(&film).unwrap();
+    assert!(made.picture.is_some() && made.sound.is_some());
+    std::fs::remove_dir_all(&folder).unwrap();
+}

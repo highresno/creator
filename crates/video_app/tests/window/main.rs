@@ -10,6 +10,7 @@ mod export;
 mod fields;
 mod files;
 mod fonts;
+mod journey;
 mod masks;
 mod media;
 mod media_drop;

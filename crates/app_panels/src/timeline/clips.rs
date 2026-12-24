@@ -95,13 +95,14 @@ fn ground(painter: &Painter, clip: &Clip, label: Option<Color32>, over: bool, sh
 /// From the left edge to the first sign.
 const SIGNS: f32 = tokens::SPACE_1 + tokens::HAIRLINE;
 
-/// Where its small picture is. Text has none: letters could not be read this small.
+/// Where its small picture is. Text has none: letters could not be read this small. Nor has a
+/// sound: its waveform is on the clip.
 pub fn thumb_place(clip: &Clip, row: f32) -> Option<Rect> {
     let signs = if clip.layer.parent.is_some() { 2.0 } else { 1.0 };
     let left = clip.rect.left() + SIGNS + signs * (tokens::ICON_SMALL + tokens::SPACE_2);
     let side = tokens::CONTROL * row / tokens::TRACK;
     let place = Rect::from_min_size(pos2(left, clip.rect.center().y - side / 2.0), vec2(side, side));
-    (clip.layer.kind != LayerKind::Text).then_some(place)
+    (!matches!(clip.layer.kind, LayerKind::Text | LayerKind::Audio { .. })).then_some(place)
 }
 
 /// What kind it is, whether it follows another layer, a small picture, and the name.
