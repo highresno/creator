@@ -42,7 +42,7 @@ jobs:
           path: tests
           retention-days: 1
   windows:
-    needs: windows_build
+    needs: [windows_build, program]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,6 +66,13 @@ jobs:
             Pop-Location
           }
           if ($failed) { Write-Output "Failed: $failed"; exit 1 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: program
+          path: program
+      - name: Open the program and let it update itself
+        shell: pwsh
+        run: .github/try_program.ps1 (Resolve-Path program/video_app.exe)
   # The program he opens, for the update button.
   program:
     runs-on: ubuntu-latest
