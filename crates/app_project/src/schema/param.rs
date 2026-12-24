@@ -2,11 +2,14 @@ use super::Shown;
 use super::text::AXIS;
 use crate::content::{Curves, Drawing, Font, FontAxis, Gradient, Path, StyledText};
 use crate::{Name, ParamKey, ThingKind, Value, ValueKind};
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::sync::Arc;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Unit {
+    #[default]
     None,
     Pixels,
     Percent,
@@ -88,6 +91,14 @@ impl Choices {
             Self::Own(list) => list.iter().any(|(c, _)| c.as_str() == code),
         }
     }
+
+    /// The code names, in the order they are shown.
+    pub fn codes(&self) -> Vec<&str> {
+        match self {
+            Self::Fixed(list) => list.to_vec(),
+            Self::Own(list) => list.iter().map(|(c, _)| c.as_str()).collect(),
+        }
+    }
 }
 
 /// What one parameter is. Most are in the tables here; graph inputs and font axes make theirs while the app runs, so
@@ -118,6 +129,9 @@ pub struct ParamSpec {
     pub shown: Shown,
     /// May differ between letters of the same text (`StyledText::runs`).
     pub per_letter: bool,
+    /// In a graph a picture on this value counts pixel by pixel. If not, the average of the picture counts for all of it:
+    /// a rotation turns the picture as a whole.
+    pub per_pixel: bool,
 }
 
 impl ParamSpec {
@@ -142,11 +156,12 @@ impl ParamSpec {
             hidden: false,
             shown: Shown::Always,
             per_letter: false,
+            per_pixel: false,
         }
     }
 
     pub const fn number(key: &'static str, default: f64) -> Self {
-        Self::new(key, DefaultValue::Number(default))
+        Self::new(key, DefaultValue::Number(default)).per_pixel()
     }
 
     pub const fn color(key: &'static str, default: [f64; 4]) -> Self {
@@ -212,6 +227,17 @@ impl ParamSpec {
 
     pub const fn per_letter(mut self) -> Self {
         self.per_letter = true;
+        self
+    }
+
+    pub const fn per_pixel(mut self) -> Self {
+        self.per_pixel = true;
+        self
+    }
+
+    /// One number for the whole picture, also when a picture is wired to it.
+    pub const fn whole(mut self) -> Self {
+        self.per_pixel = false;
         self
     }
 

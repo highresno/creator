@@ -53,11 +53,12 @@ impl Edit<'_> {
                 fit(&mut item.params, || schema::item_params(family, spec), sizes, &mut changed);
             }
         }
+        self.settle_graphs(None);
         Ok(changed)
     }
 }
 
-fn fit<I: Iterator<Item = &'static schema::ParamSpec>>(
+pub(super) fn fit<'a, I: Iterator<Item = &'a schema::ParamSpec>>(
     params: &mut ParamSet,
     specs: impl Fn() -> I,
     sizes: schema::Sizes,

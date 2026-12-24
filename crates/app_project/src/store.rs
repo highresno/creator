@@ -207,6 +207,7 @@ fn changed<T>(
     let mut project = before.clone();
     let mut edit = Edit::new(&mut project);
     let result = change(&mut edit)?;
+    edit.settle_graphs(Some(before));
     let freed = std::mem::take(&mut edit.freed);
     project.homes = Arc::new(check(&project)?);
     locked_are_left_alone(before, &project, &freed)?;

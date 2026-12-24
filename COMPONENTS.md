@@ -11,6 +11,10 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Which moment of a clip is shown | `Layer::source_time` | `crates/app_project/src/layer.rs` |
 | Adding, sorting, removing effects, shapes, nodes | `Edit::add_item`, `Edit::items`, `Edit::remove` | `crates/app_project/src/edit/parts.rs` |
 | Copying layers with all that belongs to them | `Edit::copy_layers` | `crates/app_project/src/edit/copies.rs` |
+| What goes in and out of a node, and what a wire may go between | `Project::wiring` | `crates/app_project/src/graph/ports.rs` |
+| A graph as it is on one layer, groups and repeats and all | `Flat` | `crates/app_project/src/graph/flat.rs` |
+| The numbers in a graph | `Numbers` | `crates/app_project/src/graph/numbers.rs` |
+| What Math, Compare, Random and the others give | `graph::math` and the rest | `crates/app_project/src/graph/logic.rs` |
 | Pointing at a mask, layer, graph or file from a value | `Value::Ref`, `ParamSpec::picker` | `crates/app_project/src/value.rs` |
 | Following every pointer in the project | `Refs` | `crates/app_project/src/refs.rs` |
 | Matrices and corners | `Mat3` | `crates/app_geom/src/lib.rs` |

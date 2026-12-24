@@ -44,6 +44,13 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `prop` | A value with its keys, drivers and expression | `crates/app_project/src/animation.rs` |
 | `key` | A value at one frame (never "keyboard key" in the project crates) | same |
 | `driver` | Makes a value copy another one | same |
+| `node` | A part of a graph. Every effect is one too, under the same code name | `crates/app_project/src/schema/nodes.rs` |
+| `socket` | Where a wire begins or ends: a node and a code name | `crates/app_project/src/graph/mod.rs` |
+| `flow` | What goes through a wire: a picture, a number, a colour, a switch ... | same |
+| `carried` | A number or a colour on its way through wires. White is 1, black is 0 | `crates/app_project/src/graph/carry.rs` |
+| `port` | A socket as it is shown: name and flow | `crates/app_project/src/graph/ports.rs` |
+| `spot` | A node in the graph of one layer, through the groups it is in | `crates/app_project/src/graph/flat.rs` |
+| `mate` | The other end of a repeat | `crates/app_project/src/graph/mod.rs` |
 | `address` | Where a value is: owner and code name | `crates/app_project/src/thing.rs` |
 | `eval` | Works out what values are at a `moment` | `crates/app_project/src/eval.rs` |
 | `spec` | The description of a value or effect: default, range, unit | `crates/app_project/src/schema/mod.rs` |

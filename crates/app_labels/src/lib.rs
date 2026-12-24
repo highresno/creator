@@ -6,7 +6,7 @@
 
 pub mod find;
 
-use app_project::{LayerKind, Name, Project, Thing, Value};
+use app_project::{Family, LayerKind, Name, Project, Thing, Value, schema};
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -67,7 +67,11 @@ pub fn thing(project: &Project, thing: Thing) -> String {
             )
         }),
         Thing::Item(id) => project.holder(id).and_then(|h| project.items(h)?.get(id)).map(|(family, item)| {
-            let kind = || text(&format!("{}.{}", family.code(), item.kind.as_str())).to_owned();
+            // A group is called what the graph it stands for is called.
+            if let Some(graph) = project.graph_of(item).filter(|_| family == Family::Node) {
+                return self::thing(project, Thing::Graph(graph));
+            }
+            let kind = || text(&schema::label_key(family, item.kind.as_str())).to_owned();
             item.name.as_ref().map_or_else(kind, named)
         }),
     };
@@ -116,8 +120,7 @@ fn parse_line(line: &'static str) -> Option<(&'static str, Label)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use app_project::schema::{self, Choices};
-    use app_project::{Family, LayerKind};
+    use app_project::schema::Choices;
     use std::collections::BTreeSet;
 
     #[test]

@@ -3,18 +3,23 @@
 
 mod clips;
 mod copies;
+mod groups;
+mod inputs;
 mod layers;
 mod library;
 mod markers;
+mod nodes;
 mod parts;
 mod remove;
 mod values;
 
 pub use copies::CopyTo;
+pub(crate) use inputs::key_number;
 pub(crate) use library::check_library;
+pub use nodes::SwapTo;
 
-use crate::project::{Comp, Graph, Mask, MediaFacts, MediaItem, Project, Track};
-use crate::{AnyId, CompId, EditError, GraphId, Home, LayerId, MaskId, MediaId, Name, Span, Thing, TrackId};
+use crate::project::{Comp, Mask, MediaFacts, MediaItem, Project, Track};
+use crate::{AnyId, CompId, EditError, Graph, GraphId, Home, LayerId, MaskId, MediaId, Name, Span, Thing, TrackId};
 use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -131,8 +136,7 @@ impl<'a> Edit<'a> {
     pub fn add_graph(&mut self, name: Name, fps: Fps) -> GraphId {
         let id = self.new_id();
         self.file(id, Home::Project);
-        let (items, places, links) = (Default::default(), Default::default(), Vec::new());
-        self.project.graphs.insert(id, Arc::new(Graph { id, name, fps, items, places, links }));
+        self.project.graphs.insert(id, Arc::new(Graph::empty(id, name, fps)));
         id
     }
 

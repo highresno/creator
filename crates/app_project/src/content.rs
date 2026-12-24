@@ -1,5 +1,6 @@
 //! The big values: outlines, gradients, curves, text with styles, fonts and drawings. Each is ONE value, so a keyframe holds all of it.
 
+mod curve;
 mod drawing;
 mod font;
 

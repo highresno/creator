@@ -1,8 +1,8 @@
 use crate::content::{Font, FontAxis};
 use crate::schema::{self, AXIS, ParamSpec, Sizes, axis_spec};
 use crate::{
-    Address, AnyId, Bin, BinId, ColorChoice, CompId, FileAbout, Filing, GraphId, GroupId, Home, Item, ItemId, Items,
-    Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, MaskId, MediaId, Name, ParamKey, ParamSet, Prop, SmartBin,
+    Address, AnyId, Bin, BinId, ColorChoice, CompId, FileAbout, Filing, Graph, GraphId, GroupId, Home, Item, ItemId,
+    Items, Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, MaskId, MediaId, Name, ParamSet, Prop, SmartBin,
     SmartBinId, Span, Thing, TrackId, Value,
 };
 use app_time::{Fps, Frame};
@@ -89,39 +89,6 @@ pub struct Mask {
     /// Its shapes, from the bottom up.
     #[serde(default)]
     pub items: Items,
-}
-
-/// Nodes that work a picture or a value out. Shared by everything that points at it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Graph {
-    pub id: GraphId,
-    pub name: Name,
-    /// The rate its own keys count in: it can be used in comps with different rates.
-    pub fps: Fps,
-    /// The nodes.
-    #[serde(default)]
-    pub items: Items,
-    /// Where each node lies on the canvas.
-    #[serde(default)]
-    pub places: BTreeMap<ItemId, [f64; 2]>,
-    #[serde(default)]
-    pub links: Vec<Link>,
-}
-
-/// A line between two nodes. An input has at most one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Link {
-    pub from: Socket,
-    pub to: Socket,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Socket {
-    pub node: ItemId,
-    pub key: ParamKey,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -340,7 +307,9 @@ impl Project {
             Thing::Layer(id) => self.layer(id)?.spec(key),
             Thing::Item(id) => {
                 let (family, item) = self.items(self.holder(id)?)?.get(id)?;
-                schema::item_params(family, item.spec(family)?).find(|s| s.key == key)
+                let fixed = schema::item_params(family, item.spec(family)?).find(|s| s.key == key).map(Cow::Borrowed);
+                let made = || self.made_specs(item).into_iter().find(|s| s.key == key).map(Cow::Owned);
+                return fixed.map(|s| Self::reworded(item, s)).or_else(made);
             }
             _ => None,
         };
@@ -361,6 +330,7 @@ impl Project {
 
     /// The description of every value a thing has, in the order they are shown. The axes of its font are among them.
     pub fn specs(&self, owner: Thing) -> Vec<Cow<'static, ParamSpec>> {
+        let item = if let Thing::Item(id) = owner { self.item(id) } else { None };
         let (list, axes_after): (Vec<_>, _) = match owner {
             Thing::Layer(id) => {
                 let list = self.layer(id).map(|l| schema::layer_params(&l.kind).collect());
@@ -376,20 +346,32 @@ impl Project {
         let params = self.params(owner);
         let has = |a: &&FontAxis| params.is_some_and(|p| p.get(&format!("{AXIS}{}", a.tag)).is_some());
         let mut out = Vec::with_capacity(list.len());
+        // The inputs of a graph come before what every effect has.
+        let mut made = item.map(|i| self.made_specs(i)).unwrap_or_default();
         for spec in list {
-            out.push(Cow::Borrowed(spec));
+            if spec.key == "blend" {
+                out.extend(std::mem::take(&mut made).into_iter().map(Cow::Owned));
+            }
+            let spec = Cow::Borrowed(spec);
+            out.push(if let Some(item) = item { Self::reworded(item, spec) } else { spec });
+            let Some(spec) = out.last() else { continue };
             if spec.key == axes_after {
                 let font = self.font_of(owner);
                 out.extend(font.iter().flat_map(|f| &f.axes).filter(has).map(|a| Cow::Owned(axis_spec(a))));
             }
         }
+        out.extend(made.into_iter().map(Cow::Owned));
         out
     }
 
     /// Those that have a row now, in every panel. The ONE place that knows which values come and go with a choice.
     pub fn rows(&self, owner: Thing) -> Vec<Cow<'static, ParamSpec>> {
         let Some(params) = self.params(owner) else { return Vec::new() };
-        self.specs(owner).into_iter().filter(|s| !s.hidden && s.shown.holds(params)).collect()
+        let film = |s: &ParamSpec| match s.shown {
+            schema::Shown::Film(key) => self.points_at_film(params.get(key).map(|p| &p.base)),
+            _ => true,
+        };
+        self.specs(owner).into_iter().filter(|s| !s.hidden && s.shown.holds(params) && film(s)).collect()
     }
 
     /// The value on a frame of the comp or graph it is in, without expressions. For showing and drawing ask an `Eval`,

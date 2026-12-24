@@ -154,6 +154,9 @@ impl Refs for Graph {
         self.items.refs(see);
         self.places.keys().for_each(|n| see(Thing::Item(*n)));
         self.links.iter().flat_map(|l| [l.from.node, l.to.node]).for_each(|n| see(Thing::Item(n)));
+        self.looks.keys().chain(self.lists.keys()).for_each(|n| see(Thing::Item(*n)));
+        self.repeats.iter().flat_map(|(a, b)| [*a, *b]).for_each(|n| see(Thing::Item(n)));
+        self.inputs.iter().for_each(|i| i.default.refs(see));
     }
     fn change_refs(&mut self, to: Change<'_>) {
         let node = |id| match to(Thing::Item(id)) {
@@ -162,6 +165,11 @@ impl Refs for Graph {
         };
         self.items.change_refs(to);
         self.places = std::mem::take(&mut self.places).into_iter().filter_map(|(n, p)| Some((node(n)?, p))).collect();
+        self.looks = std::mem::take(&mut self.looks).into_iter().filter_map(|(n, l)| Some((node(n)?, l))).collect();
+        self.lists = std::mem::take(&mut self.lists).into_iter().filter_map(|(n, l)| Some((node(n)?, l))).collect();
+        let repeats = std::mem::take(&mut self.repeats).into_iter();
+        self.repeats = repeats.filter_map(|(a, b)| Some((node(a)?, node(b)?))).collect();
+        self.inputs.iter_mut().for_each(|i| i.default.change_refs(to));
         self.links.retain_mut(|l| match (node(l.from.node), node(l.to.node)) {
             (Some(from), Some(to)) => {
                 (l.from.node, l.to.node) = (from, to);

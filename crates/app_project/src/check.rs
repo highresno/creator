@@ -1,13 +1,14 @@
 //! Does the project hang together? Runs after every change; a change that fails is refused as a whole.
 
-use crate::edit::check_library;
+use crate::edit::{check_library, key_number};
 use crate::eval::MAX_CHAIN;
+use crate::graph::{GraphInput, kind};
 use crate::project::Homes;
 use crate::refs::Refs;
 use crate::schema;
 use crate::{
-    Address, AnyId, Comp, CompId, EditError, Family, Graph, GraphId, Home, Items, Layer, LayerId, LayerKind, Marker,
-    ParamSet, Project, Thing, Value,
+    Address, AnyId, Comp, CompId, EditError, Family, Graph, GraphId, Home, ItemId, Items, Layer, LayerId, LayerKind,
+    Marker, ParamKey, ParamSet, Project, Thing, Value,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -142,7 +143,65 @@ fn check_graph(graph: &Graph, ids: &mut Ids) -> Result<(), EditError> {
     let known = ends.chain(graph.places.keys().copied()).all(|n| nodes.contains(&n));
     same(known, || format!("graph {name} has a line or a place for a node that is not there"))?;
     let inputs: BTreeSet<_> = graph.links.iter().map(|l| &l.to).collect();
-    same(inputs.len() == graph.links.len(), || format!("graph {name} has two lines into one input"))
+    same(inputs.len() == graph.links.len(), || format!("graph {name} has two lines into one input"))?;
+    let listed = graph.looks.keys().chain(graph.lists.keys()).chain(graph.repeats.iter().flat_map(|(a, b)| [a, b]));
+    same(listed.into_iter().all(|n| nodes.contains(n)), || format!("graph {name} knows a node that is not there"))?;
+    let ends = |(a, b): (&ItemId, &ItemId)| graph.is_kind(*a, kind::REPEAT_IN) && graph.is_kind(*b, kind::REPEAT_OUT);
+    let all = nodes.iter().filter(|n| graph.is_kind(**n, kind::REPEAT_IN) || graph.is_kind(**n, kind::REPEAT_OUT));
+    let paired = graph.repeats.iter().all(ends) && all.count() == graph.repeats.len() * 2;
+    same(paired, || format!("graph {name} has a repeat without both its ends"))?;
+    check_made_keys(graph, ids.next)?;
+    check_order(graph)
+}
+
+/// The keys that are made while the app runs: never twice, and never one that can be given out again.
+fn check_made_keys(graph: &Graph, next: u64) -> Result<(), EditError> {
+    let name = graph.id.number();
+    let own = graph.inputs.iter().map(|i| &i.key).chain(graph.sections.iter().map(|s| &s.key));
+    let own = own.chain(graph.outputs.iter().flatten().map(|e| &e.key));
+    let mut seen = BTreeSet::new();
+    let mut fine = |key: &ParamKey| key_number(key.as_str()).is_some_and(|n| n < next) && seen.insert(key.clone());
+    same(own.into_iter().all(&mut fine), || format!("graph {name} has an input or output with a wrong key"))?;
+    for list in graph.lists.values() {
+        let keys: BTreeSet<_> = list.iter().map(|e| e.key.as_str()).collect();
+        let known = keys.iter().all(|k| key_number(k).is_some_and(|n| n < next));
+        same(known && keys.len() == list.len(), || format!("graph {name} has a list with a wrong key"))?;
+    }
+    let fits = |i: &GraphInput| i.spec().accept(&i.default).as_ref() == Some(&i.default);
+    same(graph.inputs.iter().all(fits), || format!("graph {name} has an input with an impossible default"))
+}
+
+/// Longer than anybody makes. What works a graph out goes as deep as its longest chain.
+const MAX_IN_A_ROW: usize = 1000;
+
+/// No node needs itself, and no chain is without end. The ends of a repeat hang together too.
+fn check_order(graph: &Graph) -> Result<(), EditError> {
+    let mut waits: BTreeMap<ItemId, usize> = graph.nodes().iter().map(|n| (n.id, 0)).collect();
+    let mut feeds: BTreeMap<ItemId, Vec<ItemId>> = BTreeMap::new();
+    let ways = graph.links.iter().map(|l| (l.from.node, l.to.node)).chain(graph.repeats.iter().map(|(a, b)| (*a, *b)));
+    for (from, to) in ways {
+        *waits.entry(to).or_default() += 1;
+        feeds.entry(from).or_default().push(to);
+    }
+    let mut ready: Vec<ItemId> = waits.iter().filter(|(_, n)| **n == 0).map(|(id, _)| *id).collect();
+    let (mut rounds, mut done) = (0, 0);
+    while !ready.is_empty() {
+        rounds += 1;
+        done += ready.len();
+        let mut next = Vec::new();
+        for to in ready.iter().filter_map(|n| feeds.get(n)).flatten() {
+            if let Some(left) = waits.get_mut(to) {
+                *left -= 1;
+                if *left == 0 {
+                    next.push(*to);
+                }
+            }
+        }
+        ready = next;
+    }
+    let name = graph.id.number();
+    same(done == waits.len(), || format!("graph {name} goes in a ring"))?;
+    same(rounds <= MAX_IN_A_ROW, || format!("graph {name} has too many nodes in a row"))
 }
 
 fn check_layer(comp: &Comp, layer: &Layer) -> Result<(), EditError> {

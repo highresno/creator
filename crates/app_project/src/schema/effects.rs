@@ -1,6 +1,7 @@
 //! Effects, each described once. The same line gives the effect on a layer, the node, the rows in Properties and the
 //! timeline, and the entry in search. How it is drawn is in the engine, found by `key`.
 
+use super::nodes::{GRAPH, GRAPH_EFFECT};
 use super::transform::BLEND_MODES;
 use super::{ItemSpec, ParamSpec, Shown, Unit};
 use crate::ThingKind;
@@ -33,6 +34,8 @@ const MASKED: Shown = Shown::Points("mask");
 pub static EFFECTS: &[ItemSpec] = &[
     // Cuts the layer where it stands in the list: effects after it see the cut layer.
     ItemSpec { key: "mask", category: "mask", params: &[MASK, MASK_FEATHER, MASK_EXPAND, MASK_INVERT, MASK_OPACITY] },
+    // The panel and Properties draw the picker of the graph themselves, with its name and its users.
+    ItemSpec { key: GRAPH_EFFECT, category: "utility", params: &[ParamSpec::picker(GRAPH, ThingKind::Graph).hidden()] },
     ItemSpec {
         key: "gaussian_blur",
         category: "blur",

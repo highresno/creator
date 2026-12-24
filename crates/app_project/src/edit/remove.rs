@@ -143,6 +143,16 @@ fn key_frames(project: &crate::Project, at: &Address, to: Option<app_time::Fps>,
 }
 
 impl crate::Project {
+    /// Is it in the project?
+    pub fn has(&self, thing: Thing) -> bool {
+        match thing {
+            Thing::Comp(id) => self.comp(id).is_some(),
+            Thing::Media(id) => self.media_item(id).is_some(),
+            Thing::Graph(id) => self.graph(id).is_some(),
+            _ => self.homes.contains_key(&thing.number()),
+        }
+    }
+
     /// Everything that has a list of parts: layers, masks and graphs.
     pub(crate) fn holders(&self) -> Vec<Thing> {
         let in_comps = self

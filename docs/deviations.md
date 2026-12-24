@@ -4,6 +4,9 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-24 | All values of nodes have the same kind of name in the code as effects do, and every picture into a value is worked out the same way | The prototype had a list of cases per node | no |
+| 2026-12-24 | A new input on a graph reaches layers on locked tracks too, with its default | The layer must have every value its graph asks for | no |
+| 2026-12-24 | An input of a graph never goes further than what it drives, and a value outside follows | The prototype could show a number that did something else than it said | yes |
 | 2026-12-24 | Text from right to left, also mixed with other text, reads, breaks and animates in the order it is typed | The prototype mixed up its lines and the caret | yes |
 | 2026-12-24 | A repeater stops when a copy is 10 000 times bigger than the shape | The numbers would run out and the app with them | no |
 | 2026-12-24 | "Animate text" adds to every picked animator that does not have it yet | As shape commands do for every picked shape | yes |

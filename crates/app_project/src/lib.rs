@@ -10,6 +10,7 @@ pub mod content;
 mod edit;
 mod error;
 mod eval;
+pub mod graph;
 mod id;
 mod item;
 mod layer;
@@ -24,9 +25,10 @@ mod thing;
 mod value;
 
 pub use animation::{Driver, Expression, Handle, Key, Prop};
-pub use edit::{CopyTo, Edit};
+pub use edit::{CopyTo, Edit, SwapTo};
 pub use error::EditError;
 pub use eval::{Eval, Expressions, Fault, Moment, Values};
+pub use graph::{Graph, Link, Socket};
 pub use id::{
     AnyId, BinId, CompId, GraphId, GroupId, ItemId, KeyId, LayerId, MarkerId, MaskId, MediaId, SmartBinId, TrackId,
 };
@@ -37,7 +39,7 @@ pub use library::{
 };
 pub use marker::{LayerGroup, Marker};
 pub use name::Name;
-pub use project::{Comp, Graph, Link, Mask, MediaFacts, MediaItem, MediaKind, Project, Socket, Track};
+pub use project::{Comp, Mask, MediaFacts, MediaItem, MediaKind, Project, Track};
 pub use store::{Place, Step, Store};
 pub use thing::{Address, Home, Thing, ThingKind};
 pub use value::{Value, ValueKind};

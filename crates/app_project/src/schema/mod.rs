@@ -2,6 +2,7 @@
 //! search, the file and the engine. Give a value its true range here and it gets the right control everywhere.
 
 mod effects;
+mod nodes;
 mod param;
 mod shapes;
 mod shown;
@@ -10,6 +11,7 @@ mod transform;
 
 use crate::{Family, LayerKind};
 
+pub use nodes::{COMPARE, GRAPH, GRAPH_EFFECT, LOGIC, MATH, effect_nodes, makes_picture};
 pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Unit, axis_spec};
 pub use shown::Shown;
 pub use text::{ANIMATOR_AXES_AFTER, AXIS, TEXT, TEXT_AXES_AFTER};
@@ -30,22 +32,38 @@ fn table(family: Family) -> (&'static [ItemSpec], &'static [ParamSpec]) {
         Family::Effect => (effects::EFFECTS, effects::COMMON),
         Family::Shape => (shapes::SHAPES, &[]),
         Family::Animator => (text::ANIMATORS, text::ANIMATOR_COMMON),
-        Family::Node => (&[], &[]),
+        Family::Node => (nodes::NODES, &[]),
     }
 }
 
+/// The kinds of a family. Effects are nodes too: those are in `effect_nodes`.
 pub fn items(family: Family) -> &'static [ItemSpec] {
     table(family).0
 }
 
 pub fn item(family: Family, kind: &str) -> Option<&'static ItemSpec> {
-    items(family).iter().find(|i| i.key == kind)
+    if family == Family::Node { nodes::find(kind) } else { items(family).iter().find(|i| i.key == kind) }
 }
 
-/// The parameters of a part: its own, then the ones all of its family have. (A few effects have only their own.)
+/// The parameters of a part: its own, then the ones all of its family have. (A few effects have only their own.) Values
+/// that are made while the app runs (the inputs of a graph) are not here: ask `Project::specs`.
 pub fn item_params(family: Family, spec: &'static ItemSpec) -> impl Iterator<Item = &'static ParamSpec> {
-    let bare = family == Family::Effect && effects::WITHOUT_COMMON.contains(&spec.key);
-    spec.params.iter().chain(if bare { &[] } else { table(family).1 })
+    let extra = if family == Family::Node { nodes::extra(spec.key) } else { &[] };
+    let as_node = family == Family::Node && spec.category != "node";
+    let common = match family {
+        Family::Effect | Family::Node if effects::WITHOUT_COMMON.contains(&spec.key) => &[],
+        Family::Node if as_node => effects::COMMON,
+        _ => table(family).1,
+    };
+    // An effect is the same in a graph, but a mask lies in a comp and a graph does not.
+    let fits = move |s: &&ParamSpec| !as_node || !s.key.starts_with("mask");
+    extra.iter().chain(spec.params).chain(common.iter().filter(fits))
+}
+
+/// Where the word for a kind is in `app_labels`: `effect.gaussian_blur` also when it is a node.
+pub fn label_key(family: Family, kind: &str) -> String {
+    let as_effect = family == Family::Node && !nodes::NODES.iter().any(|n| n.key == kind);
+    format!("{}.{kind}", if as_effect { Family::Effect } else { family }.code())
 }
 
 /// The parameters of a layer itself, in the order Properties shows them.
@@ -77,6 +95,7 @@ mod tests {
         for family in Family::ALL {
             groups.extend(items(family).iter().map(|i| item_params(family, i).collect()));
         }
+        groups.extend(effect_nodes().map(|i| item_params(Family::Node, i).collect()));
         for group in groups {
             let mut seen = std::collections::BTreeSet::new();
             for spec in &group {
