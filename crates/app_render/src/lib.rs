@@ -22,10 +22,11 @@ mod picture;
 mod pool;
 mod read;
 mod renderer;
+mod small;
 mod sources;
 mod stack;
 
-pub use engine::{Engine, Finished, Job};
+pub use engine::{Engine, Finished, FinishedSmall, Job, SmallJob};
 pub use error::RenderError;
 pub use glance::Reading;
 pub use gpu::Gpu;
@@ -34,6 +35,7 @@ pub use picture::Picture;
 pub use pool::Texture;
 pub use read::Pixels;
 pub use renderer::{Renderer, Shot};
+pub use small::SmallPicture;
 pub use sources::{Files, MediaPictures, NoMedia, Sources};
 
 /// How much stack a thread that makes pictures needs: a graph is followed from its end to its start, one step into the

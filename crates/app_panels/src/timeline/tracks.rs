@@ -1,7 +1,7 @@
 use super::Timeline;
 use super::view::View;
 use crate::thumb::thumb;
-use app_project::{Comp, Layer, Track};
+use app_project::{Comp, Layer, LayerKind, Track};
 use app_time::Frame;
 use app_ui_kit::buttons::Button;
 use app_ui_kit::icons::icon;
@@ -188,8 +188,13 @@ fn contents(
     icon(painter, &sign, pos2(rect.left() + 12.0, middle), tokens::ICON_SMALL, shade(tokens::TEXT_MUTED));
     let side = tokens::CONTROL * size;
     let small = Rect::from_min_size(pos2(rect.left() + 27.0, middle - side / 2.0), vec2(side, side));
-    thumb(painter, desk, layer, small, false);
-    let words = rect.with_min_x(small.right() + tokens::SPACE_2).with_max_x(rect.right() - tokens::SPACE_1);
+    // Letters can not be read this small.
+    let has_thumb = layer.kind != LayerKind::Text;
+    if has_thumb {
+        thumb(painter, desk, layer, small, false);
+    }
+    let left = if has_thumb { small.right() + tokens::SPACE_2 } else { small.left() };
+    let words = rect.with_min_x(left).with_max_x(rect.right() - tokens::SPACE_1);
     let name = app_labels::name(&layer.name, None);
     text_in(painter, words, Align2::LEFT_CENTER, &name, Type::Small, shade(tokens::TEXT));
 }

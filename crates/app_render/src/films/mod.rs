@@ -62,6 +62,8 @@ pub(crate) struct Films {
     is_waiting: bool,
     /// The picture shows light above white, so it is not softened.
     is_hdr: bool,
+    /// Only small pictures for a list are made. They are not what the viewer showed last, and need no next frame.
+    is_small: bool,
     fault: Option<RenderError>,
     /// Files that the log has been told about.
     said: HashSet<String>,
@@ -77,9 +79,15 @@ struct Ahead {
 impl Films {
     pub fn begin(&mut self, is_hdr: bool) {
         self.is_hdr = is_hdr;
+        self.is_small = false;
         self.wanted.clear();
         self.is_waiting = false;
         self.fault = None;
+    }
+
+    pub fn begin_small(&mut self) {
+        self.begin(false);
+        self.is_small = true;
     }
 
     /// Now that all films in the picture are known, what they need next is fetched, the soonest first.
@@ -87,7 +95,9 @@ impl Films {
         self.wanted.sort_by_key(|w| w.after);
         let mut seen = HashSet::new();
         self.wanted.retain(|w| seen.insert((w.item.id, w.frame)));
-        media.prepare(self.wanted.drain(..).map(|w| (w.item, w.frame)).collect());
+        if !self.is_small {
+            media.prepare(self.wanted.drain(..).map(|w| (w.item, w.frame)).collect());
+        }
         if let Some(card) = &mut self.card {
             card.let_go();
         }
@@ -141,7 +151,9 @@ impl Films {
                         picture
                     }
                 };
-                self.last.insert(place, key);
+                if !self.is_small {
+                    self.last.insert(place, key);
+                }
                 Some(picture)
             }
             Some(Err(why)) => {
@@ -158,7 +170,7 @@ impl Films {
                 if let Some(kept) = self.found(&key) {
                     return Some(kept.picture.clone());
                 }
-                let last = self.last.get(&place)?.clone();
+                let last = self.last.get(&place).filter(|_| !self.is_small)?.clone();
                 self.found(&last).map(|k| k.picture.clone())
             }
         }

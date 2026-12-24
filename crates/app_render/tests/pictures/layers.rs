@@ -88,6 +88,24 @@ fn a_blur_spreads_the_light_and_keeps_all_of_it() {
     }
 }
 
+/// The blur reaches much further out than the layer is large, and what lies outside the comp is not drawn.
+#[test]
+fn a_small_layer_is_blurred_as_far_as_it_is_seen_and_no_further() {
+    let mut scene = Scene::new();
+    let id = scene.square(4.0, [1.0; 4]);
+    let blur = scene.effect_with(id, "gaussian_blur", &[("radius", Value::Number(12.0))]);
+    scene.set(blur, "clip", Value::Bool(false));
+    let far = scene.light().at(32 - 13, 16)[3];
+    assert!(far > 0.0003, "{far} is seen 13 pixels out");
+    // Another effect after it gets all of it: the same picture, with nothing cut.
+    let last = scene.effect_with(id, "gaussian_blur", &[("radius", Value::Number(0.0))]);
+    scene.set(last, "clip", Value::Bool(false));
+    let whole = scene.light().at(32, 16)[3];
+    scene.turn_off(last);
+    let cut = scene.light().at(32, 16)[3];
+    assert!((whole - cut).abs() < 0.002, "{whole} and {cut}");
+}
+
 #[test]
 fn half_the_amount_is_half_the_effect() {
     let mut scene = Scene::new();

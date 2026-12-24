@@ -1,3 +1,4 @@
+use crate::Thumbs;
 use crate::picker::Probe;
 use app_commands::{App, Notice, Pointed, Reason, Refused, Registry};
 use app_project::EditError;
@@ -14,6 +15,7 @@ pub struct Desk {
     pub pulling: bool,
     /// The pixels under the pointer, while a colour is picked from the picture.
     pub probe: Probe,
+    pub thumbs: Thumbs,
 }
 
 impl Desk {

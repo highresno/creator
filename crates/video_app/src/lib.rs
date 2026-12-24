@@ -6,6 +6,7 @@ mod log_file;
 mod picture;
 mod project_files;
 mod sound;
+mod thumbnails;
 mod view_file;
 mod window;
 mod work_file;

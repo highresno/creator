@@ -2,8 +2,8 @@
 //! something newer was asked for is dropped.
 
 use crate::pool::Texture;
-use crate::{Gpu, RenderError, Renderer, Shot, Sources};
-use app_project::Project;
+use crate::{Gpu, RenderError, Renderer, Shot, SmallPicture, Sources};
+use app_project::{LayerId, Project};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -25,8 +25,33 @@ pub struct Finished {
     pub took: Duration,
 }
 
+/// Small pictures for lists. They are made when nothing else is asked for.
+#[derive(Clone)]
+pub struct SmallJob {
+    pub project: Arc<Project>,
+    pub sources: Sources,
+    pub layers: Vec<LayerId>,
+    pub side: u32,
+}
+
+#[derive(Clone)]
+pub struct FinishedSmall {
+    pub layer: LayerId,
+    /// `None` = there is nothing to show.
+    pub picture: Result<Option<SmallPicture>, RenderError>,
+    /// Its file was not here yet.
+    pub is_waiting: bool,
+}
+
+enum Work {
+    Shown(Job),
+    Small(SmallJob, LayerId),
+}
+
 #[derive(Default)]
 struct Desk {
+    small: Option<SmallJob>,
+    finished_small: Vec<FinishedSmall>,
     job: Option<Job>,
     finished: Option<Finished>,
     closing: bool,
@@ -55,7 +80,17 @@ impl Engine {
         let at_work = shared.clone();
         let work = move || {
             let mut renderer = Renderer::new(gpu);
-            while let Some(job) = next_job(&at_work) {
+            while let Some(work) = next_work(&at_work) {
+                let job = match work {
+                    Work::Shown(job) => job,
+                    Work::Small(job, layer) => {
+                        let picture = renderer.small(&job.project, layer, job.side, &job.sources);
+                        let is_waiting = renderer.is_waiting();
+                        at_work.desk().finished_small.push(FinishedSmall { layer, picture, is_waiting });
+                        ready();
+                        continue;
+                    }
+                };
                 let started = Instant::now();
                 let picture = renderer.shown(&job.project, &job.shot, &job.sources);
                 let is_waiting = renderer.is_waiting();
@@ -71,6 +106,17 @@ impl Engine {
     pub fn ask(&self, job: Job) {
         self.shared.desk().job = Some(job);
         self.shared.bell.notify_one();
+    }
+
+    /// Takes the place of the small pictures that were asked for before.
+    pub fn ask_small(&self, job: SmallJob) {
+        self.shared.desk().small = Some(job);
+        self.shared.bell.notify_one();
+    }
+
+    /// Those that have been made since last time.
+    pub fn finished_small(&self) -> Vec<FinishedSmall> {
+        std::mem::take(&mut self.shared.desk().finished_small)
     }
 
     /// The newest finished picture, once.
@@ -89,15 +135,20 @@ impl Drop for Engine {
     }
 }
 
-fn next_job(shared: &Shared) -> Option<Job> {
+fn next_work(shared: &Shared) -> Option<Work> {
     let mut desk = shared.desk();
     loop {
         if desk.closing {
             return None;
         }
         if let Some(job) = desk.job.take() {
-            return Some(job);
+            return Some(Work::Shown(job));
         }
+        let next = desk.small.as_mut().and_then(|job| job.layers.pop());
+        if let (Some(layer), Some(job)) = (next, &desk.small) {
+            return Some(Work::Small(job.clone(), layer));
+        }
+        desk.small = None;
         desk = shared.bell.wait(desk).unwrap_or_else(PoisonError::into_inner);
     }
 }

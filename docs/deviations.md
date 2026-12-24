@@ -65,3 +65,4 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Text, shapes and paint are drawn as outlines at the size they are seen, never from a stored picture | Sharp at every scale and every zoom | yes |
 | 2026-12-24 | A radial or linear gradient in a mask, a painted mask and a shape are put together at 32 bit | No steps in soft masks | no |
 | 2026-12-24 | While a frame of a film is being read the one before stands | The window never waits | no |
+| 2026-12-24 | The small picture of a film or comp is from the middle of its clip | The first frame is often black; the prototype showed whatever it had loaded | yes |

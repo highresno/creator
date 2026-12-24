@@ -1,5 +1,6 @@
 //! Between the engine and the window: asks for the picture that is needed now, and puts the finished one on screen.
 
+use crate::thumbnails::Thumbnails;
 use app_commands::App;
 use app_media::MediaPool;
 use app_panels::ShownPicture;
@@ -7,7 +8,7 @@ use app_project::CompId;
 use app_render::{Engine, Files, Gpu, Job, MediaPictures, NoMedia, Reading, Shot, Sources, Texture};
 use app_text::Fonts;
 use app_ui_kit::picker::{Probe, SEEN};
-use app_ui_kit::{Context, TextureId};
+use app_ui_kit::{Context, Desk, TextureId};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -32,6 +33,7 @@ pub struct EnginePicture {
     /// The same picture, to read colours from.
     newest: Option<Arc<Texture>>,
     reading: Option<Reading>,
+    thumbnails: Thumbnails,
 }
 
 /// What the newest picture was asked with. When it is no longer the same, another one is needed.
@@ -67,7 +69,8 @@ impl EnginePicture {
             }
             None => Arc::new(NoMedia),
         };
-        Ok(Self { engine, state, media, arrived, asked: None, shown: None, newest: None, reading: None })
+        let thumbnails = Thumbnails::default();
+        Ok(Self { engine, state, media, arrived, asked: None, shown: None, newest: None, reading: None, thumbnails })
     }
 
     /// The card, for another engine beside this one.
@@ -88,8 +91,7 @@ impl EnginePicture {
                     && !(a.is_waiting && a.arrived != arrived)
             };
             if !self.asked.as_ref().is_some_and(is_same) {
-                let (fonts, expressions) = (app.fonts.clone(), app.expressions.clone());
-                let sources = Sources { fonts: fonts.clone(), expressions, media: self.media.clone() };
+                let (fonts, sources) = (app.fonts.clone(), self.sources(app));
                 self.engine.ask(Job { project: Arc::clone(app.store.project()), shot: shot.clone(), sources });
                 self.asked = Some(Asked { revision, round, shot, fonts, arrived, is_waiting: false });
             }
@@ -111,6 +113,16 @@ impl EnginePicture {
             let gpu = Gpu { device: self.state.device.clone(), queue: self.state.queue.clone(), name: String::new() };
             self.reading = Some(Reading::start(&gpu, picture, at, SEEN));
         }
+    }
+
+    /// Once in each frame, after the panels have been drawn.
+    pub fn look_after_thumbnails(&mut self, ctx: &Context, desk: &mut Desk) {
+        let (sources, arrived) = (self.sources(&desk.app), self.arrived.load(Ordering::Relaxed));
+        self.thumbnails.look_after(ctx, desk, &self.engine, &sources, arrived);
+    }
+
+    fn sources(&self, app: &App) -> Sources {
+        Sources { fonts: app.fonts.clone(), expressions: app.expressions.clone(), media: self.media.clone() }
     }
 
     fn take_finished(&mut self) {

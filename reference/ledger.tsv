@@ -506,3 +506,4 @@ rule.color_picker	4	not_verified	video_app/tests/window/properties.rs::a_colour_
 rule.color_from_picture	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_taken_from_the_picture
 rule.color_swatches	4	not_verified	video_app/tests/window/properties.rs::a_colour_can_be_written_and_kept
 command.file.export	5	not_verified	video_app/tests/window/export.rs::a_comp_becomes_a_film
+rule.picture_thumb	5	not_verified	video_app/tests/window/pictures.rs::files_text_shapes_and_paint_are_seen

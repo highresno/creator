@@ -100,6 +100,7 @@ impl eframe::App for Window {
         // What he did in this frame is asked for at once, not in the next one.
         if let Some(picture) = &mut self.picture {
             picture.picture(&self.desk.app, self.shell.picture_divide());
+            picture.look_after_thumbnails(ui.ctx(), &mut self.desk);
         }
         if let Some(work) = &mut self.work {
             work.keep(&self.desk.app.store);

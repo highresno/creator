@@ -45,11 +45,11 @@ pub(crate) struct Board<'a> {
 }
 
 /// How a layer is laid on.
-struct Laying {
+pub(crate) struct Laying {
     /// From pixels of the layer to texels.
-    to_texels: Mat3,
-    opacity: f64,
-    blend: usize,
+    pub to_texels: Mat3,
+    pub opacity: f64,
+    pub blend: usize,
 }
 
 impl<'a> Stage<'a> {
@@ -143,7 +143,7 @@ impl<'a> Stage<'a> {
         self.over(laying, &Content::Picture(made), area, target);
     }
 
-    fn layer_size(&self, comp: &Comp, layer: &Layer, moment: Moment) -> [f64; 2] {
+    pub(crate) fn layer_size(&self, comp: &Comp, layer: &Layer, moment: Moment) -> [f64; 2] {
         if layer.kind == LayerKind::Solid {
             return self.eval.pair(Thing::Layer(layer.id), "solid_size", moment);
         }
@@ -151,7 +151,7 @@ impl<'a> Stage<'a> {
     }
 
     /// Outlines are drawn right where they end up, texel by texel, so turning and scaling never makes them soft.
-    fn outlines(&mut self, outlines: &Outlines, laying: &Laying, target: &Texture) {
+    pub(crate) fn outlines(&mut self, outlines: &Outlines, laying: &Laying, target: &Texture) {
         let Some(place) = flat(&laying.to_texels) else {
             // Seen in perspective: drawn flat first, and larger than it is seen.
             let (_, scales) = laying.to_texels.turn_and_scale();
@@ -215,7 +215,7 @@ impl<'a> Stage<'a> {
     }
 
     /// `area` = the part of the layer that is shown, in its own pixels.
-    fn over(&mut self, laying: &Laying, content: &Content, area: [f64; 4], target: &Texture) {
+    pub(crate) fn over(&mut self, laying: &Laying, content: &Content, area: [f64; 4], target: &Texture) {
         let (picture, color) = match content {
             Content::Color(color) => (None, *color),
             Content::Picture(picture) => (Some(picture), [0.0; 4]),

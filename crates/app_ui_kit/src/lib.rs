@@ -25,6 +25,7 @@ pub mod scroll;
 pub mod search_box;
 pub mod swatch;
 pub mod text_input;
+mod thumbs;
 pub mod tokens;
 pub mod whip;
 
@@ -34,6 +35,7 @@ pub use egui::{
     Align, Align2, Area, Color32, Context, CursorIcon, Id, LayerId, Order, Painter, PointerButton, Pos2, Rect,
     Response, Sense, Shape, Stroke, StrokeKind, TextureId, Ui, UiBuilder, Vec2, ViewportBuilder, pos2, vec2,
 };
+pub use thumbs::{Thumb, Thumbs};
 
 /// Fonts, colours of what egui draws by itself, and how fast tooltips come. Once, when the window opens.
 pub fn install(ctx: &Context) {

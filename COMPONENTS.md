@@ -72,6 +72,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Outlines, letters and brush strokes on a picture | `Marks`, then `Passes::lay_marks` | `crates/app_render/src/marks/list.rs` |
 | A decoded picture of a file as light on the card | `Films::picture` | `crates/app_render/src/films/mod.rs` |
 | A comp as the numbers of a film | `Renderer::deliver` | `crates/app_render/src/deliver.rs` |
+| The small picture of a layer | `thumb` in the panels, `Desk::thumbs`, made by `Renderer::small` | `crates/app_panels/src/thumb.rs` |
 | What a mask covers | `Stage::mask` | `crates/app_render/src/masks.rs` |
 | What a layer shows before its effects | `Stage::content`, a new kind of layer is an arm there | `crates/app_render/src/content.rs` |
 | Fonts, files and expressions for the engine | `Sources` | `crates/app_render/src/sources.rs` |
