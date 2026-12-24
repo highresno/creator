@@ -31,7 +31,7 @@ impl Notices {
         for (n, (notice, _)) in self.shown.iter().enumerate() {
             let area = Area::new(Id::unique(("notice", n))).order(Order::Foreground);
             let rect = area.fixed_pos(pos2(screen.center().x, top)).show(ctx, |ui| {
-                let response = landing::message(ui, screen.center().x, top, &words(notice));
+                let response = landing::message(ui, screen.center().x, top, &notice.text());
                 if response.clicked() {
                     read = Some(n);
                 }
@@ -43,9 +43,4 @@ impl Notices {
             self.shown.remove(n);
         }
     }
-}
-
-fn words(notice: &Notice) -> String {
-    let text = app_labels::text(notice.label);
-    if notice.about.is_empty() { text.to_owned() } else { format!("{}: {text}", notice.about) }
 }

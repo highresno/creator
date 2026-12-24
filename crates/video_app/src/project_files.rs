@@ -22,9 +22,6 @@ impl Window {
         self.dropped(dropped.iter().map(|f| f.path().to_path_buf()).collect());
         self.desk.app.look_after_files();
         self.name_the_window(ctx);
-        for notice in std::mem::take(&mut self.desk.app.notices) {
-            self.desk.messages.push(notice.text());
-        }
     }
 
     /// The file he has open stands on the window, so he can find it among others.

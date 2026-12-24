@@ -81,8 +81,6 @@ fn files(ctx: &Context, folder: Option<&Path>) -> Result<AppFiles, app_media::Me
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.look_after_files(ui.ctx(), frame);
-    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-        self.desk.app.look_after_files();
         if let Ok(fonts) = self.fonts.try_recv() {
             self.desk.app.fonts = Arc::new(fonts);
         }

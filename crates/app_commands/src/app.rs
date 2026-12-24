@@ -73,7 +73,11 @@ pub struct Notice {
 impl Notice {
     pub fn text(&self) -> String {
         let words = app_labels::text(self.label);
-        if words.contains("{}") { words.replace("{}", &self.about) } else { format!("{}: {words}", self.about) }
+        match self.about.as_str() {
+            "" => words.to_owned(),
+            about if words.contains("{}") => words.replace("{}", about),
+            about => format!("{about}: {words}"),
+        }
     }
 }
 
