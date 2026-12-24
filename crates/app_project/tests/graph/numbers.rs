@@ -138,6 +138,9 @@ fn a_repeat_starts_each_round_with_what_the_last_one_ended_with() {
     s.number(start, "repeat_rounds", 4.0);
     // ((((1·2+0)·2+1)·2+2)·2+3)
     near(s.out_at(end, &line, 0.0), 27.0);
+    // A look at a node inside it shows the last round.
+    near(s.out(times), 24.0);
+    near(s.out_at(start, "index", 0.0), 3.0);
     s.edit(|e| {
         e.item(start)?.enabled = false;
         Ok(())
@@ -193,4 +196,16 @@ fn an_expression_in_a_shared_graph_can_be_kept() {
     let eval = Eval::new(project).used_by(s.layer);
     // Without somebody to run it, it does nothing.
     near(eval.number(Thing::Item(value), "value", Moment::new(comp, Frame(0))), 0.5);
+}
+
+#[test]
+fn a_muted_node_passes_its_main_number_on() {
+    let mut s = Scene::new();
+    let math = s.add("math");
+    s.number(math, "math_a", 3.0);
+    s.edit(|e| {
+        e.item(math)?.enabled = false;
+        Ok(())
+    });
+    near(s.out(math), 3.0);
 }

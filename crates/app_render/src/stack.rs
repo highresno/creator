@@ -6,7 +6,8 @@ use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use crate::pool::Texture;
 use app_geom::Mat3;
-use app_project::{Family, Item, Layer, LayerKind, Moment};
+use app_project::schema::GRAPH_EFFECT;
+use app_project::{Family, Item, ItemId, Layer, LayerKind, Moment};
 use std::sync::Arc;
 
 pub(crate) const MASK: &str = "mask";
@@ -29,10 +30,18 @@ fn is_mask(item: &Item) -> bool {
 }
 
 impl Stage<'_> {
-    pub(crate) fn effects(&mut self, layer: &Layer, moment: Moment, start: Picture, around: Around) -> Picture {
+    /// `until` = only those that come before this one.
+    pub(crate) fn effects(
+        &mut self,
+        layer: &Layer,
+        moment: Moment,
+        start: Picture,
+        around: Around,
+        until: Option<ItemId>,
+    ) -> Picture {
         let on_adjustment = layer.kind == LayerKind::Adjustment;
         let mut picture = start;
-        for item in enabled(layer) {
+        for item in enabled(layer).take_while(|i| Some(i.id) != until) {
             if is_mask(item) {
                 // An adjustment layer has no picture of its own to cut: there it limits where all of it shows.
                 if !on_adjustment && let Some(mask) = self.mask(item, moment, &picture, &around.to_comp) {
@@ -41,7 +50,17 @@ impl Stage<'_> {
                 continue;
             }
             let setting = Setting { moment, area: around.area, on_adjustment, on_shape: false };
-            let Some(after) = effects::draw(self.passes, self.eval, item, &picture, setting) else { continue };
+            let after = if item.kind.as_str() == GRAPH_EFFECT {
+                self.graph((layer, item), moment, &picture, around)
+            } else {
+                effects::draw(self.passes, self.eval, item, &picture, setting)
+            };
+            let Some(after) = after else { continue };
+            // A node he looks at is seen as it is, however much of the graph is laid on.
+            if self.look.shown.as_ref().is_some_and(|(effect, ..)| *effect == item.id) {
+                picture = after;
+                continue;
+            }
             let mask = self.mask(item, moment, &after, &around.to_comp);
             let all = (&picture, after, mask.as_deref());
             picture = effects::mixed(self.passes, self.eval, item, all, setting);

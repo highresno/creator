@@ -11,8 +11,8 @@ pub trait Pictures {
     /// The average of what can be seen in a picture. `None` = it is not known, and counts as nothing.
     fn average(&self, picture: &Source) -> Option<[f64; 3]>;
 
-    /// The values that come out of a repeat, when its rounds depend on pictures.
-    fn after_repeat(&self, _end: &Spot) -> Option<Values> {
+    /// A repeat that has been worked out already, with its pictures.
+    fn after_repeat(&self, _end: &Spot) -> Option<Ran> {
         None
     }
 }
@@ -27,6 +27,14 @@ impl Pictures for NoPictures {
 
 /// Values by the lines of a repeat.
 pub type Values = BTreeMap<ParamKey, Carried>;
+
+/// A repeat that has gone round.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Ran {
+    pub values: Values,
+    /// The last round, for a look at a node inside it. `None` = it never went round.
+    pub last: Option<Round>,
+}
 
 /// One time around in a repeat.
 #[derive(Debug, Clone, PartialEq)]
@@ -56,6 +64,12 @@ impl<'a> Numbers<'a> {
 
     pub fn moment(&self) -> Moment {
         self.moment
+    }
+
+    /// The same at another moment. A repeat that is going on is in the same round there.
+    #[must_use]
+    pub fn at(&self, moment: Moment) -> Self {
+        Self { rounds: self.rounds.clone(), ..Self::new(self.flat, self.eval, moment) }
     }
 
     /// What a value of a node is, with what is wired to it.
@@ -106,7 +120,17 @@ impl<'a> Numbers<'a> {
         if !self.busy.borrow_mut().insert(at.clone()) {
             return None;
         }
-        let found = self.find(spot, key.as_str(), pictures);
+        let going = |start: &Spot| self.rounds.borrow().contains_key(start);
+        let found = if let Some((start, end)) = self.flat.repeat_around(spot, &going) {
+            // Seen from outside a repeat it is as the last round left it.
+            let look = || self.find(spot, key.as_str(), pictures);
+            match self.ran(&start, &end, pictures).last {
+                Some(last) => self.around(&start, last, look),
+                None => look(),
+            }
+        } else {
+            self.find(spot, key.as_str(), pictures)
+        };
         self.busy.borrow_mut().remove(&at);
         self.known.borrow_mut().insert(at, found.clone());
         found
@@ -118,6 +142,11 @@ impl<'a> Numbers<'a> {
         let is_on = |key: &str| self.is_on(spot, key, pictures);
         let choice = |key: &str| self.choice(spot, key, pictures);
         let whole = |on: bool| Carried::Number(f64::from(u8::from(on)));
+        if let Some(main) = crate::Project::main_number(item.kind.as_str())
+            && self.flat.is_off(spot)
+        {
+            return Some(Carried::Number(number(main)));
+        }
         Some(match item.kind.as_str() {
             "value" => Carried::Number(number("value")),
             "math" => {
@@ -161,7 +190,10 @@ impl<'a> Numbers<'a> {
                 Carried::Number(source.and_then(|s| self.carried(&s, pictures)).map_or(0.0, |c| c.number()))
             }
             "number_curve" => match self.value(spot, "number_curve", pictures) {
-                Some(Value::Curves(curves)) => Carried::Number(curves.at(0, number("curve_value"))),
+                Some(Value::Curves(curves)) => {
+                    let [line, ..] = curves.lines();
+                    Carried::Number(line.at(number("curve_value")))
+                }
                 _ => return None,
             },
             "random" => {
@@ -230,15 +262,21 @@ impl<'a> Numbers<'a> {
     }
 
     fn after_repeat(&self, end: &Spot, pictures: &dyn Pictures) -> Values {
-        if let Some(values) = pictures.after_repeat(end) {
-            return values;
-        }
         let Some(start) = self.start_of(end) else { return self.lines(end, pictures) };
-        let mut values = self.lines(&start, pictures);
-        for number in 0..self.rounds(&start, end, pictures) {
-            values = self.around(&start, Round { number, values }, || self.lines(end, pictures));
+        self.ran(&start, end, pictures).values
+    }
+
+    fn ran(&self, start: &Spot, end: &Spot, pictures: &dyn Pictures) -> Ran {
+        if let Some(ran) = pictures.after_repeat(end) {
+            return ran;
         }
-        values
+        let mut ran = Ran { values: self.lines(start, pictures), last: None };
+        for number in 0..self.rounds(start, end, pictures) {
+            let round = Round { number, values: ran.values };
+            let values = self.around(start, round.clone(), || self.lines(end, pictures));
+            ran = Ran { values, last: Some(round) };
+        }
+        ran
     }
 
     /// Does something as it is in one round.

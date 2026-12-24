@@ -1,0 +1,265 @@
+//! The picture of a graph: from its end back to where the pictures come from. What a graph is, and all numbers in it, is
+//! in `app_project::graph`; here is only what needs the card.
+
+mod effect;
+mod kept;
+mod measure;
+mod nodes;
+mod place;
+mod repeat;
+mod sources;
+
+pub(crate) use kept::Kept;
+
+use crate::compose::Stage;
+use crate::passes::to_open_light;
+use crate::picture::Picture;
+use crate::stack::Around;
+use app_project::graph::{Carried, Flat, Flow, Numbers, Pictures, Ran, Socket, Source, Spot, kind};
+use app_project::{Item, ItemId, Layer, LayerKind, Moment, ParamKey, Project};
+use kept::{Exact, Lines, Rounds, key_of};
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
+
+/// A look at a graph that is not the project's: nothing of it is saved or exported.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Look {
+    /// These nodes alone.
+    pub solo: BTreeSet<ItemId>,
+    /// What comes out of this node is shown instead of the end of the graph that this effect has.
+    pub shown: Option<(ItemId, Spot, ParamKey)>,
+}
+
+/// A picture and what it was made from.
+#[derive(Debug, Clone)]
+pub(crate) struct Made {
+    pub picture: Picture,
+    pub key: u64,
+}
+
+/// Where the graph is drawn.
+#[derive(Clone, Copy)]
+struct Site<'w> {
+    layer: &'w Layer,
+    /// The effect that has the graph.
+    user: &'w Item,
+    around: Around,
+    /// The moment of the picture that is being made. A Time Offset looks at another one.
+    now: Moment,
+}
+
+/// Pictures that are known in one round of a repeat. The first level is outside all of them.
+#[derive(Default)]
+struct Level {
+    start: Option<Spot>,
+    lines: Lines,
+    made: HashMap<Source, Option<Made>>,
+    ran: HashMap<Spot, Rc<Rounds>>,
+}
+
+pub(super) struct Walk<'w, 's> {
+    stage: &'w RefCell<&'w mut Stage<'s>>,
+    flat: &'w Flat<'w>,
+    numbers: Numbers<'w>,
+    site: Site<'w>,
+    /// What goes into the effect.
+    incoming: Made,
+    levels: RefCell<Vec<Level>>,
+    /// Being drawn, so nothing waits for itself.
+    busy: RefCell<HashSet<(Source, usize)>>,
+}
+
+impl Stage<'_> {
+    /// `None` = the graph changes nothing.
+    pub(crate) fn graph(
+        &mut self,
+        (layer, user): (&Layer, &Item),
+        moment: Moment,
+        picture: &Picture,
+        around: Around,
+    ) -> Option<Picture> {
+        let flat = Flat::new(self.eval.project(), user.id, &self.look.solo)?;
+        let source = match &self.look.shown {
+            Some((effect, spot, key)) if *effect == user.id => flat.out_of(spot, key),
+            _ => flat.result()?,
+        };
+        let eval = self.eval.used_by(layer.id);
+        let key = self.graphs.id_of(picture);
+        let incoming = Made { picture: picture.clone(), key };
+        let site = Site { layer, user, around, now: moment };
+        let numbers = Numbers::new(&flat, &eval, moment);
+        let stage = RefCell::new(self);
+        let made = Walk::new(&stage, &flat, numbers, site, incoming).picture(&source)?;
+        Some(made.picture)
+    }
+}
+
+impl<'w, 's> Walk<'w, 's> {
+    fn new(
+        stage: &'w RefCell<&'w mut Stage<'s>>,
+        flat: &'w Flat<'w>,
+        numbers: Numbers<'w>,
+        site: Site<'w>,
+        incoming: Made,
+    ) -> Self {
+        let levels = RefCell::new(vec![Level::default()]);
+        Self { stage, flat, numbers, site, incoming, levels, busy: RefCell::default() }
+    }
+
+    fn project(&self) -> &'w Project {
+        self.flat.project
+    }
+
+    /// The picture that comes through a wire. A number or a colour fills one. `None` = nothing comes.
+    fn picture(&self, source: &Source) -> Option<Made> {
+        let level = self.level_of(source);
+        if let Some(made) = self.levels.borrow().get(level).and_then(|l| l.made.get(source)) {
+            return made.clone();
+        }
+        let at = (source.clone(), self.levels.borrow().len());
+        if !self.busy.borrow_mut().insert(at.clone()) {
+            return None;
+        }
+        let made = self.seen(source);
+        self.busy.borrow_mut().remove(&at);
+        if let Some(level) = self.levels.borrow_mut().get_mut(level) {
+            level.made.insert(source.clone(), made.clone());
+        }
+        made
+    }
+
+    /// What is not in a repeat is the same in all of its rounds.
+    fn level_of(&self, source: &Source) -> usize {
+        let Source::Node(spot, _) = source else { return 0 };
+        let holds = |l: &Level| l.start.as_ref().is_some_and(|start| self.flat.is_in_repeat(start, spot));
+        self.levels.borrow().iter().rposition(holds).unwrap_or(0)
+    }
+
+    fn is_going(&self, start: &Spot) -> bool {
+        self.levels.borrow().iter().any(|l| l.start.as_ref() == Some(start))
+    }
+
+    /// Seen from outside a repeat, what is inside is as the last round left it.
+    fn seen(&self, source: &Source) -> Option<Made> {
+        if let Source::Node(spot, _) = source
+            && let Some((start, end)) = self.flat.repeat_around(spot, &|s| self.is_going(s))
+        {
+            let rounds = self.rounds(&start, &end);
+            if let Some(last) = &rounds.ran.last {
+                return self.in_round(&start, last.clone(), rounds.last.clone(), || self.seen(source));
+            }
+        }
+        if self.flat.flow(source) != Flow::Picture {
+            return self.filled(&self.numbers.carried(source, self)?);
+        }
+        match source {
+            Source::Incoming => Some(self.incoming.clone()),
+            Source::Input { key, .. } => self.layer_input(key),
+            Source::Node(spot, key) => self.node(spot, key),
+            Source::Nothing => None,
+        }
+    }
+
+    /// The picture on one of the ways into a node.
+    fn into(&self, spot: &Spot, key: &str) -> Option<Made> {
+        self.picture(&self.flat.into(spot, &Socket::new(spot.node, key))?)
+    }
+
+    fn has_wire(&self, spot: &Spot, key: &str) -> bool {
+        self.flat.graph(spot).is_some_and(|g| g.link_to(&Socket::new(spot.node, key)).is_some())
+    }
+
+    fn node(&self, spot: &Spot, key: &ParamKey) -> Option<Made> {
+        let item = self.flat.item(spot)?;
+        let kind = item.kind.as_str();
+        match kind {
+            kind::REPEAT_IN => return self.line_in(spot, key),
+            kind::REPEAT_OUT => return self.line_out(spot, key),
+            _ if self.flat.is_off(spot) => return self.passed_on(spot, kind),
+            _ => {}
+        }
+        match kind {
+            "blend" => self.blended(spot),
+            "switch" => {
+                let on = self.numbers.is_on(spot, "switch_on", self);
+                let (picture, number) = if on { ("b", "when_on") } else { ("a", "when_off") };
+                let is_pictures = self.has_wire(spot, "a") || self.has_wire(spot, "b");
+                // With pictures on it, its two numbers only count when they have a wire.
+                let own =
+                    || (!is_pictures || self.has_wire(spot, number)).then(|| self.number_or_picture(spot, number));
+                self.into(spot, picture).or_else(|| own()?)
+            }
+            kind::MENU => self.number_or_picture(spot, &self.numbers.choice(spot, app_project::graph::PICK, self)),
+            "time_offset" => self.offset(spot),
+            "image" => self.media(spot),
+            _ => self.own_node(spot, kind, key).unwrap_or_else(|| self.effect(spot, item)),
+        }
+    }
+
+    /// A muted node gives what comes into it first.
+    fn passed_on(&self, spot: &Spot, kind: &str) -> Option<Made> {
+        let graph = self.flat.graph(spot)?;
+        let ports = self.project().wiring(graph.id)?.ports_in(spot.node);
+        let first = ports.first().and_then(|p| self.into(spot, p.key.as_str()));
+        first.or_else(|| self.number_or_picture(spot, Project::main_number(kind)?))
+    }
+
+    /// The picture that is wired to a value, or one filled with the value.
+    fn number_or_picture(&self, spot: &Spot, key: &str) -> Option<Made> {
+        let wired = self.flat.into(spot, &spot.socket(key)).filter(|s| self.flat.flow(s) == Flow::Picture);
+        match wired {
+            Some(source) => self.picture(&source),
+            None => {
+                let spec = self.numbers.spec(spot, key)?;
+                self.filled(&Carried::leaving(&self.numbers.value(spot, key, self)?, &spec))
+            }
+        }
+    }
+
+    /// The layer's rectangle in one colour.
+    fn filled(&self, carried: &Carried) -> Option<Made> {
+        if matches!(carried, Carried::Whole(_)) {
+            return None;
+        }
+        let [r, g, b] = carried.color().map(to_open_light);
+        let frame = self.layer_frame();
+        self.keep(key_of(&("fill", Exact(&[r, g, b]), &frame)), |stage| {
+            let texture = stage.passes.room(frame.size);
+            stage.passes.fill(&texture, [r, g, b, 1.0]);
+            Some(frame.holding(texture))
+        })
+    }
+
+    /// What is there already, or what `draw` gives now. In the rounds of a repeat nothing is kept: there may be a
+    /// thousand of them.
+    fn keep(&self, key: u64, draw: impl FnOnce(&mut Stage<'s>) -> Option<Picture>) -> Option<Made> {
+        let mut stage = self.stage.borrow_mut();
+        let picture = match stage.graphs.picture(key) {
+            Some(picture) => picture,
+            None => {
+                let picture = draw(&mut stage);
+                if self.levels.borrow().len() == 1 {
+                    stage.graphs.keep(key, picture.clone());
+                }
+                picture
+            }
+        };
+        picture.map(|picture| Made { picture, key })
+    }
+}
+
+impl Pictures for Walk<'_, '_> {
+    fn average(&self, picture: &Source) -> Option<[f64; 3]> {
+        Some(self.measured(&self.picture(picture)?)?.average)
+    }
+
+    fn after_repeat(&self, end: &Spot) -> Option<Ran> {
+        let start = self.numbers.start_of(end)?;
+        Some(self.rounds(&start, end).ran.clone())
+    }
+}
+
+fn is_adjustment(layer: &Layer) -> bool {
+    layer.kind == LayerKind::Adjustment
+}

@@ -66,11 +66,9 @@ impl Passes {
         });
         let empty = Texture::new(&gpu, [1, 1], LIGHT);
         let front = [include_str!("shaders/common.wgsl"), &blend::shader(), include_str!("shaders/effect_parts.wgsl")];
+        let front = [&front[..], &[include_str!("shaders/node_parts.wgsl")]].concat();
         let (pool, pipelines, marks) = (Pool::default(), HashMap::new(), MarkPasses::new(&gpu));
-        let front = front.join(
-            "
-",
-        );
+        let front = front.join("\n");
         Self { gpu, pool, layout, pipeline_layout, pipelines, sampler, empty, marks, front, encoder: None }
     }
 
@@ -148,12 +146,17 @@ impl Passes {
         pass.draw(0..3, 0..1);
     }
 
-    /// Everything asked for is handed to the card.
+    /// Everything asked for is handed to the card, and the picture is done.
     pub fn send(&mut self) {
+        self.submit();
+        self.pool.next_round();
+    }
+
+    /// Everything asked for until now is handed to the card, so it can be read back.
+    pub fn submit(&mut self) {
         if let Some(encoder) = self.encoder.take() {
             self.gpu.queue.submit([encoder.finish()]);
         }
-        self.pool.next_round();
     }
 
     pub fn encoder(&mut self) -> &mut wgpu::CommandEncoder {
@@ -248,6 +251,15 @@ impl Passes {
 /// Numbers as the card reads them.
 pub(crate) fn bytes_of(rows: &[[f64; 4]]) -> Vec<u8> {
     rows.iter().flatten().flat_map(|n| (*n as f32).to_le_bytes()).collect()
+}
+
+/// A display value as light, with no end upwards: the same as `open_light` in the shaders.
+pub(crate) fn to_open_light(d: f64) -> f64 {
+    match d {
+        d if d > 1.0 => 1.0 + (d - 1.0) * 2.275,
+        d if d > 0.04045 => ((d + 0.055) / 1.055).powf(2.4),
+        d => d / 12.92,
+    }
 }
 
 /// Display values he picked, in linear light and premultiplied.

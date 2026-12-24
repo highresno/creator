@@ -2,6 +2,7 @@
 
 use crate::content::{Content, Outlines, flat};
 use crate::films::Films;
+use crate::graph::{Kept, Look};
 use crate::marks::Marks;
 use crate::passes::{Onto, Passes, shader};
 use crate::picture::Picture;
@@ -24,6 +25,9 @@ pub(crate) struct Stage<'a> {
     pub sources: &'a Sources,
     pub films: &'a mut Films,
     pub stroke_shapes: &'a mut StrokeShapes,
+    /// What the nodes of graphs have drawn.
+    pub graphs: &'a mut Kept,
+    pub look: &'a Look,
     pub at_work: Option<LayerId>,
     solo: Option<&'a BTreeSet<LayerId>>,
     pub depth: usize,
@@ -52,11 +56,12 @@ impl<'a> Stage<'a> {
         passes: &'a mut Passes,
         eval: &'a Eval<'a>,
         sources: &'a Sources,
-        (films, stroke_shapes): (&'a mut Films, &'a mut StrokeShapes),
+        (films, stroke_shapes, graphs): (&'a mut Films, &'a mut StrokeShapes, &'a mut Kept),
         shot: &'a Shot,
     ) -> Self {
-        let (at_work, solo) = (shot.at_work, shot.solo.as_ref());
-        Self { passes, eval, sources, films, stroke_shapes, at_work, solo, depth: 0, busy: Vec::new() }
+        let (at_work, solo, look) = (shot.at_work, shot.solo.as_ref(), &shot.look);
+        let (depth, busy) = (0, Vec::new());
+        Self { passes, eval, sources, films, stroke_shapes, graphs, look, at_work, solo, depth, busy }
     }
 
     pub fn comp(&mut self, id: CompId, frame: f64, detail: f64) -> Result<Picture, RenderError> {
@@ -96,6 +101,14 @@ impl<'a> Stage<'a> {
         self.lay((comp, layer, moment), &Laying { to_texels, opacity: 1.0, blend: blend::NORMAL }, board.target);
     }
 
+    /// A layer as a picture, without its effects, and the area that counts as the layer.
+    pub fn plain(&mut self, layer: &Layer, moment: Moment, detail: f64) -> Option<(Picture, [f64; 4])> {
+        let comp = self.eval.project().comp(moment.comp)?;
+        let content = self.content(layer, comp, moment, detail)?;
+        let [w, h] = self.layer_size(comp, layer, moment);
+        Some(self.as_picture(content, [0.0, 0.0, w, h], detail, f64::INFINITY))
+    }
+
     fn lay(&mut self, (comp, layer, moment): (&Comp, &Layer, Moment), laying: &Laying, target: &Texture) {
         let (_, scales) = laying.to_texels.turn_and_scale();
         let scale = scales.iter().map(|s| s.abs()).fold(0.0, f64::max);
@@ -116,7 +129,7 @@ impl<'a> Stage<'a> {
         let (start, own) = self.as_picture(content, own, scale, most);
         self.busy.push(layer.id);
         let to_comp = self.eval.layer_matrix(layer.id, moment);
-        let made = self.effects(layer, moment, start, crate::stack::Around { area: own, to_comp });
+        let made = self.effects(layer, moment, start, crate::stack::Around { area: own, to_comp }, None);
         self.busy.pop();
         // Where an effect has added room, the edge is where it ends. Without it, the layer's own edge stays sharp.
         let edges = made.edges();
@@ -248,7 +261,7 @@ impl<'a> Stage<'a> {
         let touches = if is_soft { Some(whole) } else { touched(&laying.to_texels.corners(size), target.size()) };
         let Some(touches) = touches else { return };
         let around = crate::stack::Around { area: frame.edges(), to_comp: Mat3::IDENTITY };
-        let made = self.effects(layer, moment, frame.clone(), around);
+        let made = self.effects(layer, moment, frame.clone(), around, None);
         let flag = |on: bool| f64::from(u8::from(on));
         let how = [laying.opacity, laying.blend as f64, 0.0, 0.0];
         let rows = [a, b, c, shape, [0.0; 4], how, [flag(!is_soft), flag(cover.is_some()), 0.0, 0.0]];

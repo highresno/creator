@@ -5,6 +5,8 @@ mod blending;
 mod colors;
 mod effects;
 mod films;
+mod graph_numbers;
+mod graphs;
 mod layers;
 mod masks;
 mod outlines;

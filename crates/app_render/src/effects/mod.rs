@@ -57,8 +57,7 @@ const DRAWERS: &[(&str, Draw)] = &[
 /// What an effect has to work with.
 pub(crate) struct Effect<'a> {
     pub passes: &'a mut Passes,
-    eval: &'a Eval<'a>,
-    item: &'a Item,
+    from: From<'a>,
     moment: Moment,
     /// The layer without the room effects have added around it: left, top, right, bottom in its own pixels. A picture
     /// that was moved has no layer around it, only itself.
@@ -72,17 +71,37 @@ pub(crate) struct Effect<'a> {
     pub wired: &'a [(&'static str, Picture)],
 }
 
+/// Where its values are.
+#[derive(Clone, Copy)]
+enum From<'a> {
+    Layer(&'a Eval<'a>, &'a Item),
+    /// A graph has worked them out already.
+    Graph(&'a [(&'static str, Value)]),
+}
+
+/// An effect as a node in a graph.
+pub(crate) struct Given<'a> {
+    pub kind: &'a str,
+    pub values: &'a [(&'static str, Value)],
+    pub pictures: &'a [(&'static str, Picture)],
+}
+
 impl<'a> Effect<'a> {
-    fn new(passes: &'a mut Passes, eval: &'a Eval<'a>, item: &'a Item, picture: &Picture, setting: Setting) -> Self {
+    fn new(passes: &'a mut Passes, from: From<'a>, picture: &Picture, setting: Setting) -> Self {
         let Setting { moment, area, on_adjustment, on_shape } = setting;
         let area = if picture.loose { picture.edges() } else { area };
-        Self { passes, eval, item, moment, area, seen: None, on_adjustment, on_shape, wired: &[] }
+        Self { passes, from, moment, area, seen: None, on_adjustment, on_shape, wired: &[] }
     }
 }
 
 impl Effect<'_> {
     fn value(&self, param: &str) -> Option<Value> {
-        self.eval.value(&Address { owner: Thing::Item(self.item.id), param: ParamKey::new(param) }, self.moment)
+        match self.from {
+            From::Layer(eval, item) => {
+                eval.value(&Address { owner: Thing::Item(item.id), param: ParamKey::new(param) }, self.moment)
+            }
+            From::Graph(values) => values.iter().find(|(key, _)| *key == param).map(|(_, value)| value.clone()),
+        }
     }
 
     /// 0 to 1. The few that have no amount are there or not.
@@ -120,12 +139,37 @@ pub(crate) fn draw(
     picture: &Picture,
     setting: Setting,
 ) -> Option<Picture> {
-    let Some((_, draw)) = DRAWERS.iter().find(|(kind, _)| *kind == item.kind.as_str()) else {
-        log::error!("effect {} can not be drawn", item.kind.as_str());
-        return None;
-    };
-    let mut effect = Effect::new(passes, eval, item, picture, setting);
+    let draw = drawer(item.kind.as_str())?;
+    let mut effect = Effect::new(passes, From::Layer(eval, item), picture, setting);
     if effect.amount() <= 0.0 { None } else { draw(&mut effect, picture) }
+}
+
+fn drawer(kind: &str) -> Option<Draw> {
+    let found = DRAWERS.iter().find(|(name, _)| *name == kind).map(|(_, draw)| *draw);
+    if found.is_none() {
+        log::error!("effect {kind} can not be drawn");
+    }
+    found
+}
+
+/// The effect as a node. How it is laid on is the graph's business, which has the same for all nodes.
+pub(crate) fn draw_given(
+    passes: &mut Passes,
+    given: &Given<'_>,
+    picture: &Picture,
+    setting: Setting,
+) -> Option<Picture> {
+    let mut effect = Effect::new(passes, From::Graph(given.values), picture, setting);
+    effect.wired = given.pictures;
+    drawer(given.kind)?(&mut effect, picture)
+}
+
+/// Effects that take a second picture, and the way in for it.
+pub(crate) const MORE_PICTURES: &[(&str, &str)] = &[("displace", "displace_map")];
+
+/// Whether the same values give another picture on the next frame.
+pub(crate) fn changes_with_time(kind: &str) -> bool {
+    kind == "grain"
 }
 
 /// The effect laid on what was there: its blend mode, how much of it, and only inside its mask, which lies over `after`.
@@ -136,7 +180,7 @@ pub(crate) fn mixed(
     (before, after, mask): (&Picture, Picture, Option<&Texture>),
     setting: Setting,
 ) -> Picture {
-    let mut effect = Effect::new(passes, eval, item, before, setting);
+    let mut effect = Effect::new(passes, From::Layer(eval, item), before, setting);
     let amount = effect.amount();
     let mode = blend::number(&effect.choice("blend"));
     if amount >= 1.0 && mode == blend::NORMAL && mask.is_none() {
@@ -157,7 +201,7 @@ mod tests {
 
     #[test]
     fn every_effect_he_can_add_is_drawn() {
-        // `crate::stack` cuts with a mask by itself. A graph gets a drawer of its own, with the Nodes panel.
+        // `crate::stack` cuts with a mask by itself. A graph is drawn by `crate::graph`.
         let all = schema::items(Family::Effect).iter().map(|i| i.key);
         let mut described: Vec<_> = all.filter(|kind| !["mask", schema::GRAPH_EFFECT].contains(kind)).collect();
         let mut drawn: Vec<_> = DRAWERS.iter().map(|(kind, _)| *kind).collect();

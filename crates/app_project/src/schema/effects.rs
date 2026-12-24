@@ -268,7 +268,7 @@ pub static EFFECTS: &[ItemSpec] = &[
         key: "displace",
         category: "distort",
         params: &[
-            pixel_pair("displace_strength", 40.0).range(-2000.0, 2000.0),
+            pixel_pair("displace_strength", 40.0).range(-2000.0, 2000.0).per_pixel(),
             pixels("displace_size", 300.0).range(1.0, 10_000.0),
             level("displace_evolution", 0.0).feel(0.01, 0.05, 3),
             edges("transparent"),
@@ -322,7 +322,7 @@ pub static EFFECTS: &[ItemSpec] = &[
         key: "transform",
         category: "utility",
         params: &[
-            percent("opacity", 100.0, 0.0, 100.0),
+            percent("opacity", 100.0, 0.0, 100.0).whole(),
             moving("anchor", "anchor_linked"),
             ParamSpec::switch("anchor_linked", false).hidden(),
             moving("position", "position_linked"),
@@ -333,7 +333,7 @@ pub static EFFECTS: &[ItemSpec] = &[
                 .feel(0.5, 5.0, 1)
                 .linked_by("scale_linked"),
             ParamSpec::switch("scale_linked", true).hidden(),
-            ROTATION,
+            ROTATION.whole(),
         ],
     },
     // ---------- pictures from nothing, and grain ----------

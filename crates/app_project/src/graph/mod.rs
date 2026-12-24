@@ -17,7 +17,7 @@ pub use carry::Carried;
 pub use carry::brightness;
 pub use flat::{Flat, Source, Spot};
 pub use logic::{chance, compare, from_hsv, logic, logic_table, map_range, math, to_hsv};
-pub use numbers::{NoPictures, Numbers, Pictures, Round};
+pub use numbers::{NoPictures, Numbers, Pictures, Ran, Round, Values};
 pub use ports::{Port, Wiring};
 
 /// Nodes that work a picture or a value out. Shared by everything that points at it.

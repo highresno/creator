@@ -13,6 +13,7 @@ mod engine;
 mod error;
 mod films;
 mod gpu;
+mod graph;
 mod marks;
 mod masks;
 mod passes;
@@ -26,7 +27,12 @@ mod stack;
 pub use engine::{Engine, Finished, Job};
 pub use error::RenderError;
 pub use gpu::Gpu;
+pub use graph::Look;
 pub use picture::Picture;
 pub use read::Pixels;
 pub use renderer::{Renderer, Shot};
 pub use sources::{Files, MediaPictures, NoMedia, Sources};
+
+/// How much stack a thread that makes pictures needs: a graph is followed from its end to its start, one step into the
+/// other, also through groups and repeats inside each other.
+pub const STACK: usize = 32 << 20;

@@ -5,6 +5,7 @@ use super::{Flow, Graph, IN, OUT, ROUND, Socket, kind};
 use crate::{AnyId, GraphId, Item, ItemId, LayerId, ParamKey, Project, Thing};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// One node at the place where it is drawn. A group used twice has its nodes twice.
@@ -37,6 +38,7 @@ pub struct Flat<'a> {
     /// Nodes that are looked at alone. The others in their graph pass on what they get.
     solo: BTreeSet<ItemId>,
     flows: RefCell<HashMap<(Spot, ParamKey), Flow>>,
+    bodies: RefCell<HashMap<Spot, Rc<BTreeSet<ItemId>>>>,
 }
 
 /// More groups in each other than a project may have.
@@ -72,7 +74,7 @@ impl<'a> Flat<'a> {
     pub fn new(project: &'a Project, user: ItemId, solo: &BTreeSet<ItemId>) -> Option<Self> {
         let root = project.graph_of(project.item(user)?)?;
         let solo = solo.clone();
-        Some(Self { project, user, root, solo, flows: RefCell::default() })
+        Some(Self { project, user, root, solo, flows: RefCell::default(), bodies: RefCell::default() })
     }
 
     pub fn root(&self) -> GraphId {
@@ -213,16 +215,34 @@ impl<'a> Flat<'a> {
         }
     }
 
+    /// The outermost repeat this node lies in that is not going round now: its start and its end.
+    pub fn repeat_around(&self, spot: &Spot, is_going: &dyn Fn(&Spot) -> bool) -> Option<(Spot, Spot)> {
+        (0..=spot.path.len()).find_map(|depth| {
+            let node = *spot.path.get(depth).unwrap_or(&spot.node);
+            let here = Spot { path: spot.path.get(..depth)?.into(), node };
+            let graph = self.graph(&here)?;
+            let around = |start: &ItemId| *start == node || self.repeated(&here.beside(*start)).contains(&node);
+            let all: Vec<_> =
+                graph.repeats.iter().filter(|(start, _)| !is_going(&here.beside(**start)) && around(start)).collect();
+            // The outer one of two holds the other.
+            let holds = |outer: &ItemId, inner: &ItemId| self.repeated(&here.beside(*outer)).contains(inner);
+            let (start, end) = all.iter().find(|(s, _)| !all.iter().any(|(o, _)| o != s && holds(o, s)))?;
+            Some((here.beside(**start), here.beside(**end)))
+        })
+    }
+
     /// The nodes between the ends of a repeat.
-    pub fn repeated(&self, start: &Spot) -> BTreeSet<ItemId> {
-        self.graph(start).map(|g| g.repeated(start.node)).unwrap_or_default()
+    pub fn repeated(&self, start: &Spot) -> Rc<BTreeSet<ItemId>> {
+        let find = || Rc::new(self.graph(start).map(|g| g.repeated(start.node)).unwrap_or_default());
+        self.bodies.borrow_mut().entry(start.clone()).or_insert_with(find).clone()
     }
 
     /// Is this node, or a group it is in, one of those that are done again in the repeat that begins at `start`?
-    pub fn is_in_repeat(&self, start: &Spot, body: &BTreeSet<ItemId>, spot: &Spot) -> bool {
+    pub fn is_in_repeat(&self, start: &Spot, spot: &Spot) -> bool {
         let depth = start.path.len();
+        let node = spot.path.get(depth).unwrap_or(&spot.node);
         spot.path.len() >= depth
             && spot.path.iter().zip(start.path.iter()).all(|(a, b)| a == b)
-            && body.contains(spot.path.get(depth).unwrap_or(&spot.node))
+            && (*node == start.node || self.repeated(start).contains(node))
     }
 }

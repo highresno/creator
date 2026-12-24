@@ -64,7 +64,7 @@ impl Engine {
                 ready();
             }
         };
-        let thread = std::thread::Builder::new().name("engine".to_owned()).spawn(work)?;
+        let thread = std::thread::Builder::new().name("engine".to_owned()).stack_size(crate::STACK).spawn(work)?;
         Ok(Self { shared, thread: Some(thread) })
     }
 

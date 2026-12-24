@@ -82,3 +82,32 @@ fn without_spill(d: vec3f, screen: u32, balance: f32, strength: f32) -> vec3f {
     let less = mix(d[screen], min(d[screen], rest_of(d, screen, balance)), strength);
     return select(d, vec3f(less), vec3u(0u, 1u, 2u) == vec3u(screen));
 }
+
+// Map Range. range: from lowest, from highest, to lowest, to highest. how: the way between, steps, clamp.
+fn ranged(d: vec3f, range: vec4f, how: vec4f) -> vec3f {
+    let to = range.zw;
+    var wide = range.y - range.x;
+    if abs(wide) < 1e-5 {
+        wide = 1e-5;
+    }
+    var f = (d - range.x) / wide;
+    switch u32(how.x) {
+        case 1u: {
+            f = floor(f * (how.y + 1.0)) / max(how.y, 1.0);
+        }
+        case 2u: {
+            f = clamp(f, ZERO, ONE);
+            f = f * f * (3.0 - 2.0 * f);
+        }
+        case 3u: {
+            f = clamp(f, ZERO, ONE);
+            f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+        }
+        default: {}
+    }
+    var out = to.x + f * (to.y - to.x);
+    if how.z > 0.5 {
+        out = clamp(out, vec3f(min(to.x, to.y)), vec3f(max(to.x, to.y)));
+    }
+    return out;
+}

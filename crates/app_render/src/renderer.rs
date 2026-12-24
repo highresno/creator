@@ -2,6 +2,7 @@
 
 use crate::compose::Stage;
 use crate::films::Films;
+use crate::graph::{Kept, Look};
 use crate::passes::{Onto, Passes, shader};
 use crate::picture::Picture;
 use crate::pool::{SHOWN, Texture};
@@ -23,11 +24,13 @@ pub struct Shot {
     pub solo: Option<BTreeSet<LayerId>>,
     /// The layer he types or paints in: its text stands still, and all of its strokes are seen.
     pub at_work: Option<LayerId>,
+    /// How he looks at the nodes of a graph.
+    pub look: Look,
 }
 
 impl Shot {
     pub fn new(comp: CompId, frame: f64) -> Self {
-        Self { comp, frame, divide: 1, solo: None, at_work: None }
+        Self { comp, frame, divide: 1, solo: None, at_work: None, look: Look::default() }
     }
 }
 
@@ -36,11 +39,13 @@ pub struct Renderer {
     pub(crate) passes: Passes,
     pub(crate) films: Films,
     pub(crate) strokes: StrokeShapes,
+    pub(crate) graphs: Kept,
 }
 
 impl Renderer {
     pub fn new(gpu: Gpu) -> Self {
-        Self { passes: Passes::new(gpu), films: Films::default(), strokes: StrokeShapes::default() }
+        let (films, strokes, graphs) = Default::default();
+        Self { passes: Passes::new(gpu), films, strokes, graphs }
     }
 
     /// The comp in linear light.
@@ -82,9 +87,10 @@ impl Renderer {
             Some(run) => Eval::new(project).with_expressions(run.as_ref() as &dyn Expressions),
             None => Eval::new(project),
         };
-        let (films, strokes) = (&mut self.films, &mut self.strokes);
+        let (films, strokes, graphs) = (&mut self.films, &mut self.strokes, &mut self.graphs);
+        graphs.begin();
         let made = self.passes.watched(|passes| {
-            let mut stage = Stage::new(passes, &eval, sources, (films, strokes), shot);
+            let mut stage = Stage::new(passes, &eval, sources, (films, strokes, graphs), shot);
             let made = work(&mut stage)?;
             stage.films.fault().map_or(Ok(made), Err)
         });

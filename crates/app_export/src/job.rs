@@ -7,6 +7,9 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 
+/// The pictures are made on this thread too, and a long graph needs this much: see `app_render::STACK`.
+const STACK: usize = 32 << 20;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExportState {
     /// So many of the frames are in the file.
@@ -68,7 +71,7 @@ impl Export {
             let result = write(&plan, checked, &mut *pictures, sounds, &theirs.progress);
             let _ = theirs.result.set(result);
         };
-        let worker = std::thread::Builder::new().name("export".into()).spawn(work);
+        let worker = std::thread::Builder::new().name("export".into()).stack_size(STACK).spawn(work);
         let worker = worker.map_err(|_| ExportError::Stopped)?;
         Ok(Self { shared, worker: Some(worker) })
     }
