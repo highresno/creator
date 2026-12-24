@@ -85,7 +85,7 @@ pub(super) fn show(ctx: &Context, desk: &mut Desk, shown: &ShownGraph) {
         }
         if has_name(kind) && kind != kind::GROUP {
             m.command(desk, "nodes.rename");
-            m.command(desk, "name.number");
+            number_names(m, desk);
         }
         m.command(desk, "nodes.label_colour");
         let look = desk.app.store.project().graph(shown.graph).map(|g| g.look(node)).unwrap_or_default();
@@ -117,12 +117,19 @@ pub(super) fn show(ctx: &Context, desk: &mut Desk, shown: &ShownGraph) {
     });
 }
 
+/// One name has nothing to count.
+fn number_names(m: &mut Menu<'_>, desk: &mut Desk) {
+    if desk.app.picked_nodes().len() > 1 {
+        m.command(desk, "name.number");
+    }
+}
+
 fn group_rows(m: &mut Menu<'_>, desk: &mut Desk, node: ItemId, item: &app_project::Item) {
     let project = desk.app.store.project();
     let users = project.graph_of(item).map_or(0, |g| project.users(g).len());
     m.command_row(desk, "nodes.enter", &Row { words: app_labels::text("in_menu.nodes.enter"), ..Row::default() });
     m.command(desk, "nodes.rename");
-    m.command(desk, "name.number");
+    number_names(m, desk);
     let own = Row { words: app_labels::text("nodes.own_copy"), grey: users < 2, ..Row::default() };
     if m.row(&own) == Pointed::Chosen {
         let done = desk.app.copy_group_of(node);

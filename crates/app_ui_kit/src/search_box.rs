@@ -1,6 +1,6 @@
 //! The search window: a field, and what fits under it. What there is to find is up to the panel that opens it.
 
-use crate::paint::{bottom_line, frame, text, text_in, width};
+use crate::paint::{bottom_line, frame, key_badge, text, text_in};
 use crate::tokens::{self, Type};
 use crate::{icons, keys, scroll, text_input};
 use egui::{Align, Align2, Area, Color32, Context, Id, Order, Pos2, Rect, Response, Sense, Ui, pos2, vec2};
@@ -135,13 +135,7 @@ pub(crate) fn line(ui: &mut Ui, row: &Line<'_>) -> Response {
     let left = rect.left() + tokens::SPACE_2;
     icons::icon(painter, row.icon, pos2(left + tokens::ICON / 2.0, rect.center().y), tokens::ICON, sign);
     let words = rect.with_min_x(left + tokens::ICON + tokens::SPACE_3).with_max_x(rect.right() - tokens::SPACE_2);
-    let badge = row.key.map(|key| {
-        let size = vec2(width(painter, key, Type::NumberSmall).ceil() + 10.0, 18.0);
-        let badge = Rect::from_min_size(words.right_center() - vec2(size.x, size.y / 2.0), size);
-        painter.rect_filled(badge, tokens::RADIUS_SMALL, tokens::surface_overlay());
-        text(painter, badge.center(), Align2::CENTER_CENTER, key, Type::NumberSmall, tokens::TEXT);
-        badge
-    });
+    let badge = row.key.map(|key| key_badge(painter, words.right_center(), key));
     let words = badge.map_or(words, |b| words.with_max_x(b.left() - tokens::SPACE_3));
     let lines = if row.about.is_empty() { [0.0, 0.0] } else { [-9.0, 9.0] };
     let [top, bottom] = lines.map(|y| words.translate(vec2(0.0, y)));

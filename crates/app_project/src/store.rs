@@ -198,6 +198,12 @@ impl Store {
         self.drag.is_some()
     }
 
+    /// The name of the drag that goes on, when it has changed the value at `at`.
+    pub fn drag_that_changes(&self, at: &Address) -> Option<&'static str> {
+        let drag = self.drag.as_ref()?;
+        (drag.before.prop(at) != self.now.prop(at)).then_some(drag.name)
+    }
+
     /// The step undo would take back.
     pub fn next_undo(&self) -> Option<&Step> {
         self.done.last()

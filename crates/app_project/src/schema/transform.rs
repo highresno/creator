@@ -13,6 +13,9 @@ pub const BLEND_MODES: &[&str] = &[
     "hue", "saturation", "color", "luminosity",
 ];
 
+/// The first of each group, which has a line over it in the list.
+pub const BLEND_GROUPS: &[&str] = &["darken", "add", "overlay", "difference", "hue"];
+
 /// Blend mode and opacity first, then where the layer is (prototype: README "Values").
 pub static TRANSFORM: &[ParamSpec] = &[
     ParamSpec::choice("blend", BLEND_MODES, "normal"),

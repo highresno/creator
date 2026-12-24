@@ -56,6 +56,11 @@ fn comp_picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along
     line(painter, rect, along);
 }
 
+/// He can go through it with the pointer.
+pub fn has_time(entry: &Entry) -> bool {
+    entry.seconds > 0.0 && !entry.missing
+}
+
 pub fn kind_icon(kind: EntryKind) -> &'static str {
     match kind {
         EntryKind::Video => "command.media.video",

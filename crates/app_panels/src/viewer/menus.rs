@@ -84,7 +84,7 @@ pub fn color_view_button(ui: &Ui, desk: &Desk, right: Pos2) {
     let rect = Rect::from_min_max(right - vec2(wide, 0.0) - half, right + half);
     let response = nav_row(ui, ui.scope_id().with("color_view"), rect, &words, false);
     if tip(response, app_labels::text("viewer.color_view"), None).clicked() {
-        menu::open(ui.ctx(), color_views(), rect.left_bottom() + vec2(0.0, tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
+        menu::open_by(ui.ctx(), color_views(), rect);
     }
 }
 

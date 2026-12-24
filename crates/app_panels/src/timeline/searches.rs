@@ -11,7 +11,7 @@ use app_ui_kit::panel::small_button;
 use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::text_input::{self, Typing};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align, Align2, Context, Desk, Id, Pos2, Rect, Sense, Ui, keys, pos2, vec2};
+use app_ui_kit::{Align, Align2, Context, Desk, Id, Pos2, Rect, Sense, Ui, keys, vec2};
 use std::collections::BTreeMap;
 
 fn popup() -> Id {
@@ -318,7 +318,7 @@ impl Searches {
         let button = Button::new("chevron_down").color(if on { tokens::ACCENT } else { tokens::TEXT_MUTED });
         let response = button.show(ui, ui.scope_id().with("more"), rect);
         if tip(response, app_labels::text("timeline.more_searches"), None).clicked() {
-            menu::open(ui.ctx(), more_id(), pos2(rect.left(), rect.bottom() + tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
+            menu::open_by(ui.ctx(), more_id(), rect);
         }
         menu::show(ui.ctx(), more_id(), |m| {
             let mut chosen = None;

@@ -16,7 +16,9 @@ pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Un
 pub(crate) use shapes::COMBINE_IN_A_MASK;
 pub use shown::Shown;
 pub use text::{ANIMATOR_AXES_AFTER, AXIS, TEXT, TEXT_AXES_AFTER};
-pub use transform::{BLEND_MODES, CAMERA, DEPTH, FADE, FOCUS_ON, IN_SPACE, LOOK_AT, SOLID, TRANSFORM, VOLUME};
+pub use transform::{
+    BLEND_GROUPS, BLEND_MODES, CAMERA, DEPTH, FADE, FOCUS_ON, IN_SPACE, LOOK_AT, SOLID, TRANSFORM, VOLUME,
+};
 
 /// A kind of effect, shape, animator or node, described once.
 #[derive(Debug, Clone, PartialEq)]

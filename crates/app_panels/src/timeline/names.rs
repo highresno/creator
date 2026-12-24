@@ -172,12 +172,14 @@ pub fn open_colors(ctx: &app_ui_kit::Context, at: app_ui_kit::Pos2) {
 pub fn menus(ui: &Ui, desk: &mut Desk) {
     let of_track = ui.ctx().data(|d| d.get_temp::<Option<app_project::TrackId>>(colors_id())).flatten();
     menu::show(ui.ctx(), colors_id(), |m| {
+        let picked = desk.app.picked_tracks();
         if of_track.is_some() {
             m.command(desk, "track.rename");
-            m.command(desk, "name.number");
+            if picked.len() > 1 {
+                m.command(desk, "name.number");
+            }
             m.line();
         }
-        let picked = desk.app.picked_tracks();
         let comp = desk.app.comp();
         let now = comp.and_then(|c| c.track(of_track.or(picked.first().copied())?)?.color.clone());
         colors(ui.ctx(), m, desk, Colored::Tracks, now.as_deref());

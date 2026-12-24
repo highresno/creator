@@ -14,6 +14,8 @@ pub fn down_to_fit<T>(ui: &mut Ui, name: &str, draw: impl FnOnce(&mut Ui) -> T) 
 
 /// As wide and as high as what is in it, but no higher than this. For lists that float.
 pub(crate) fn list<T>(ui: &mut Ui, name: &str, tallest: f32, draw: impl FnOnce(&mut Ui) -> T) -> T {
+    // What floats is as high as last time until it is told that it may grow.
+    ui.set_max_height(tallest);
     let area = ScrollArea::vertical().id_salt(name).max_height(tallest);
     area.scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden).show(ui, draw).inner
 }

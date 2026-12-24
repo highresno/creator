@@ -165,12 +165,16 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Only some of the values of a thing | `rows::some` | `rows.rs` |
 | The field of a value, chosen from its `ParamSpec` | `fields::control` | `fields.rs` |
 | A number that is not a value in the project (size of a comp, start and end) | `NumberBox` | `number_box.rs` |
-| The same for a time or in a row that is quiet until he points at it | `NumberBox` with `read` and `quiet` | `number_box.rs` |
+| The same for a time or in a row that is quiet until he points at it | `NumberBox` with `read` and `ink` | `number_box.rs` |
 | Picking a colour, anywhere; its answer comes back frame by frame | `picker::open`, `picker::answer` | `picker.rs` |
 | A colour to look at or choose | `swatch` | `swatch.rs` |
 | Taking a colour from a picture in a panel | `picker::sample` | `picker/loupe.rs` |
 | The round glass over a picture with the colour under it, for another tool | `picker::glass_over`, `picker::place_on` | `picker/loupe.rs` |
 | A number or a colour to set in a menu | `menu_rows::number`, `menu_rows::color`, `menu_rows::color_change` | `menu_rows.rs` |
+| A key as it stands on the keyboard, in a tooltip or a search | `paint::key_badge` | `paint.rs` |
+| A long name on several lines | `paint::lines_of` | `paint.rs` |
+| The sign of an effect, a shape or a mask | `icons::of_item` | `icons.rs` |
+| The value he changes by hand in the viewer is lit wherever it is shown | `App::is_changed_by_hand` | `crates/app_commands/src/values.rs` |
 | Words on a small plate over a picture | `paint::tag` | `paint.rs` |
 | Every place the pointer was since the last picture, with the pressure | `pointer::trail` | `pointer.rs` |
 | A click or a key so quick that it is over within one picture | `QuickPress`, on by itself through `install` | `quick_press.rs` |

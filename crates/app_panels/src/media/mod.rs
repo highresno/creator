@@ -93,7 +93,7 @@ impl Media {
             self.show_grid(ui, desk, rect);
         }
         if self.seen.found.is_empty() {
-            quiet_icon(ui, rect, "search");
+            quiet_icon(ui, rect, "search", tokens::ICON_EMPTY);
         }
         new_comp_field(ui, desk, rect);
     }
@@ -105,9 +105,9 @@ impl Media {
 }
 
 /// Nothing to show here.
-fn quiet_icon(ui: &Ui, rect: Rect, icon: &str) {
+fn quiet_icon(ui: &Ui, rect: Rect, icon: &str, size: f32) {
     let color = tokens::faded(tokens::TEXT_MUTED, tokens::EMPTY);
-    icons::icon(ui.painter(), icon, rect.center(), tokens::ICON_EMPTY, color);
+    icons::icon(ui.painter(), icon, rect.center(), size, color);
 }
 
 /// The column, or the handle it leaves, and what is left beside it.

@@ -57,6 +57,8 @@ pub struct Viewer {
     walk: Option<Option<Spot>>,
     /// Where everything is in the picture that is drawn now. `None` while the viewer is not seen.
     stage: Option<Stage>,
+    /// It is seen, also when it has no comp to show.
+    is_seen: bool,
     action: Option<Action>,
     /// The press that ended something is not a click on what is under it.
     spent: bool,
@@ -70,6 +72,24 @@ pub struct Viewer {
 struct Sight {
     comp: CompId,
     is_free: bool,
+}
+
+/// The tool he holds, by the pointer.
+fn show_tool(ui: &Ui, desk: &Desk, board: &Response) {
+    if board.contains_pointer() {
+        pointer::tool_box(ui.ctx(), &icons::of_command(desk.app.session.view_tool.command()));
+    }
+}
+
+/// With nothing open, what he begins to draw makes the comp it lands in.
+fn draw_in_new_comp(ui: &Ui, desk: &mut Desk, board: &Response) {
+    if desk.app.session.view_tool == ViewTool::Select {
+        return;
+    }
+    show_tool(ui, desk, board);
+    if board.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed()) {
+        desk.run("comp.new");
+    }
 }
 
 impl Viewer {
@@ -94,11 +114,12 @@ impl Viewer {
     /// Before the panels are drawn.
     pub fn begin(&mut self) {
         self.stage = None;
+        self.is_seen = false;
     }
 
     /// After them. What goes on ends when the viewer is no longer there to go on with it.
     pub fn end(&mut self, desk: &mut Desk) {
-        if self.stage.is_none() && desk.app.typing().is_some() {
+        if !self.is_seen && desk.app.typing().is_some() {
             let done = desk.app.leave_typing();
             desk.check(done);
         }
@@ -151,10 +172,14 @@ impl Viewer {
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect, picture: Option<ShownPicture>) {
         let response = ui.interact(body, ui.scope_id().with("board"), Sense::click_and_drag());
         ui.painter().rect_filled(body, tokens::SQUARE, tokens::bg());
+        self.is_seen = true;
+        if desk.app.comp().is_none() {
+            draw_in_new_comp(ui, desk, &response);
+        }
+        let Some(comp) = desk.app.comp().cloned() else { return media_drop::into_new_comp(ui, desk, body) };
         if desk.app.session.view.dots {
             guides::dots(ui.painter(), body);
         }
-        let Some(comp) = desk.app.comp().cloned() else { return media_drop::into_new_comp(ui, desk, body) };
         self.look_at(&desk.app, comp.id);
         let stage = self.navigate(ui, desk, body, &comp);
         let sheet = stage.sheet(comp.size);
@@ -179,8 +204,8 @@ impl Viewer {
         self.tools.type_keys(ui, desk);
         let sampled = self.action.is_none() && picker::sample(ui, desk, place);
         let hot = if sampled { None } else { self.use_pointer(ui, desk, &stage, &response) };
-        if Tools::is_quiet(&desk.app) && response.contains_pointer() {
-            pointer::tool_box(ui.ctx(), &icons::of_command(desk.app.session.view_tool.command()));
+        if Tools::is_quiet(&desk.app) {
+            show_tool(ui, desk, &response);
         }
         if !clean {
             if !is_free {

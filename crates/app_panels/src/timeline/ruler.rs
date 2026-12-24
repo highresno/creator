@@ -12,7 +12,7 @@ use app_ui_kit::menu::{Pointed, Row};
 use app_ui_kit::number_box::{Change, NumberBox};
 use app_ui_kit::paint::{bottom_line, standing_line, text};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Color32, Desk, Painter, PointerButton, Rect, Sense, Ui, keys, menu, pos2, vec2};
+use app_ui_kit::{Align2, Color32, Desk, Painter, PointerButton, Pos2, Rect, Sense, Ui, keys, menu, pos2, vec2};
 
 /// Every fifth frame with Ctrl.
 const FEW: i64 = 5;
@@ -37,7 +37,7 @@ fn frames(ui: &mut Ui, id: app_ui_kit::Id, rect: Rect, shown: Frame, read: &dyn 
     let spec = ParamSpec::new("frames", DefaultValue::Number(0.0)).feel(PER_FRAME, FEW as f64, 0);
     let read = |typed: &str| read(typed).map(|f| f.0 as f64);
     let number =
-        NumberBox { shown: shown.0 as f64, spec: &spec, unit: "", slider: false, read: Some(&read), quiet: false };
+        NumberBox { shown: shown.0 as f64, spec: &spec, unit: "", slider: false, read: Some(&read), ink: None };
     let hovered = ui.rect_contains_pointer(rect);
     let ground = if hovered { tokens::surface_overlay() } else { tokens::surface_raised() };
     ui.painter().rect_filled(rect, tokens::RADIUS, ground);
@@ -86,8 +86,14 @@ fn frame_number(ui: &mut Ui, comp: &Comp, place: Rect, frame: Frame) -> Change {
     let id = ui.scope_id().with("frame");
     let spec = ParamSpec::new("frames", DefaultValue::Number(0.0)).feel(PER_FRAME, FEW as f64, 0);
     let read = |typed: &str| parse_time(typed, comp.fps).map(|f| f.0 as f64);
-    let number =
-        NumberBox { shown: frame.0 as f64, spec: &spec, unit: "", slider: false, read: Some(&read), quiet: true };
+    let number = NumberBox {
+        shown: frame.0 as f64,
+        spec: &spec,
+        unit: "",
+        slider: false,
+        read: Some(&read),
+        ink: Some(tokens::TEXT_MUTED),
+    };
     number.show(ui, id, place, |hover, _| if hover { tokens::surface_raised() } else { Color32::TRANSPARENT }).1
 }
 
@@ -176,7 +182,7 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, sight: &Sight, busy: bool) {
     for marker in &sight.comp.markers {
         markers::draw(ui, desk, marker, sight.marker(marker, rect), false);
     }
-    let over_end = ends(ui, desk, sight, rect, busy);
+    let (over_end, on_end) = ends(ui, desk, sight, rect, busy);
     let at = ui.ctx().pointer_latest_pos().filter(|p| rect.contains(*p));
     let on = at.map(|at| sight.hit(&desk.app, at)).filter(|hit| *hit != Hit::Nothing);
     let scrubs = ui.scope_id().with("scrubs");
@@ -192,7 +198,7 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, sight: &Sight, busy: bool) {
         desk.app.session.playing = false;
         desk.app.go_to(in_fives(ui, sight.frame(at.x)));
     }
-    if let Some(at) = keys::menu_wanted(&response) {
+    if let Some(at) = keys::menu_wanted(&response).or(on_end) {
         match &on {
             Some(Hit::Marker(m) | Hit::MarkerEnd(m)) => markers::open_menu(ui, desk, *m, at),
             _ => {
@@ -217,17 +223,18 @@ pub fn menus(ui: &Ui, desk: &mut Desk) {
     });
 }
 
-/// Start and End to drag, but not while the hand has something: a marker lies on top of them. `true` = the pointer has
-/// one of them.
-fn ends(ui: &Ui, desk: &mut Desk, sight: &Sight, rect: Rect, busy: bool) -> bool {
-    let mut any = false;
+/// Start and End to drag, but not while the hand has something: a marker lies on top of them. Gives if the pointer
+/// has one of them, and where he asks for a menu on it.
+fn ends(ui: &Ui, desk: &mut Desk, sight: &Sight, rect: Rect, busy: bool) -> (bool, Option<Pos2>) {
+    let (mut any, mut menu) = (false, None);
     let range = sight.comp.range;
     for (part, frame, side) in [(RangePart::Start, range.start, 1.0), (RangePart::End, range.end, -1.0)] {
         let at = sight.at(frame).round();
         let hit = Rect::from_center_size(pos2(at, rect.center().y), vec2(tokens::RANGE_HIT, rect.height()));
-        let response = ui.interact(hit, ui.scope_id().with(("end", part)), Sense::drag());
+        let response = ui.interact(hit, ui.scope_id().with(("end", part)), Sense::click_and_drag());
         let on = !busy && (response.hovered() || response.dragged());
         any |= on;
+        menu = menu.or(keys::menu_wanted(&response));
         let color = if on { tokens::TEXT } else { tokens::TEXT_MUTED };
         let (top, flag) = (rect.top(), tokens::RANGE_FLAG);
         let post = Rect::from_min_max(pos2(at - 1.0, top), pos2(at + 1.0, rect.bottom() - tokens::HAIRLINE));
@@ -249,5 +256,5 @@ fn ends(ui: &Ui, desk: &mut Desk, sight: &Sight, rect: Rect, busy: bool) -> bool
         };
         desk.check(done);
     }
-    any
+    (any, menu)
 }

@@ -112,6 +112,19 @@ pub fn width(painter: &Painter, words: &str, look: Type) -> f32 {
     line_of(painter, words, look, tokens::TEXT, None).size().x
 }
 
+/// The lines the words take when none may be wider than `room`. A word alone is never cut.
+pub fn lines_of(painter: &Painter, words: &str, room: f32, look: Type) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in words.split(' ') {
+        let longer = lines.last().map(|l| format!("{l} {word}")).filter(|l| width(painter, l, look) <= room);
+        match (lines.last_mut(), longer) {
+            (Some(last), Some(longer)) => *last = longer,
+            _ => lines.push(word.to_owned()),
+        }
+    }
+    lines
+}
+
 /// Words on a small plate of their own, over anything.
 pub fn tag(painter: &Painter, center: Pos2, words: &str) {
     let wide = width(painter, words, Type::NumberSmall) + 2.0 * tokens::SPACE_2;
@@ -254,4 +267,18 @@ pub fn solo_frame(painter: &Painter, rect: Rect) {
         (rect.right_top(), rect.right_bottom()),
     ];
     sides.iter().for_each(|(from, to)| dashes(painter, *from, *to, hairline(tokens::ACCENT)));
+}
+
+/// How much room the cap of a key takes.
+pub fn key_size(painter: &Painter, key: &str) -> egui::Vec2 {
+    egui::vec2(width(painter, key, Type::NumberSmall).ceil() + 10.0, 18.0)
+}
+
+/// A key as a cap, ending at `right`. Gives where it is.
+pub fn key_badge(painter: &Painter, right: Pos2, key: &str) -> Rect {
+    let size = key_size(painter, key);
+    let cap = Rect::from_min_size(right - egui::vec2(size.x, size.y / 2.0), size);
+    painter.rect_filled(cap, tokens::RADIUS_SMALL, tokens::surface_overlay());
+    text(painter, cap.center(), Align2::CENTER_CENTER, key, Type::NumberSmall, tokens::TEXT);
+    cap
 }

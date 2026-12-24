@@ -515,3 +515,12 @@ fn every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick() {
     let each = times.fold(f64::MAX, f64::min);
     assert!(each < 0.05, "{each} s for a picture of the window");
 }
+
+#[test]
+fn the_graph_stays_when_he_lets_go_of_the_layer() {
+    let mut bench = bench();
+    let shown = graph(&mut bench).id;
+    bench.window().desk.app.pick_one(None, false);
+    bench.settle();
+    assert_eq!(graph(&mut bench).id, shown);
+}

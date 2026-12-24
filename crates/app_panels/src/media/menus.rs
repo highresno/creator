@@ -273,10 +273,10 @@ fn columns(m: &mut Menu<'_>, view: &mut MediaView) {
     }
 }
 
-fn view(m: &mut Menu<'_>, desk: &mut Desk, place: MediaPlace, count: usize) {
+fn view(m: &mut Menu<'_>, desk: &mut Desk, place: MediaPlace, seen: usize) {
     let shown = desk.app.session.media.view.places.contains(&place);
-    let (words, count) = (of("media_place", place.code()), count.to_string());
-    let row = Row { words, key: Some(&count), current: shown, stays: true, ..Row::default() };
+    let (words, count) = (of("media_place", place.code()), seen.to_string());
+    let row = Row { words, key: (seen > 0).then_some(&*count), current: shown, stays: true, ..Row::default() };
     if m.row(&row) != Pointed::Chosen {
         return;
     }

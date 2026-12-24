@@ -475,3 +475,14 @@ fn nothing_else_begins_while_copies_hang_on_the_pointer() {
     assert!(!busy(&mut bench));
     assert_eq!(layers(&mut bench).len(), 3);
 }
+
+#[test]
+fn the_menu_of_the_ruler_opens_on_the_ends_too() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    for x in [900.0, 1569.0, 311.0] {
+        bench.press_right(x, 663.0);
+        assert!(app_ui_kit::menu::any_open(&bench.harness.ctx), "at {x}");
+        bench.picture(&format!("ruler_menu_{x}"));
+        bench.key(egui::Modifiers::NONE, egui::Key::Escape);
+    }
+}

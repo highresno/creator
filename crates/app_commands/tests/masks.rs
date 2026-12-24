@@ -44,7 +44,11 @@ fn every_picked_layer_gets_a_mask_around_itself() {
     let own: Vec<_> = all.iter().filter_map(|l| masks(&a, *l).first().and_then(|(_, m)| *m)).collect();
     assert_eq!(own.len(), 2, "an empty layer has nothing to cut");
     assert_ne!(own[0], own[1]);
-    assert_eq!(a.session.parts.len(), 2, "the new effects are picked, so what he draws next goes in the mask");
+    assert_eq!(
+        a.session.parts.len(),
+        4,
+        "the new effects are picked, so what he draws next goes in the mask, and what is in them"
+    );
     let size = a.comp().unwrap().size;
     assert_eq!(corners(&a)[2], [i64::from(size[0]), i64::from(size[1])]);
     a.store.undo().unwrap();

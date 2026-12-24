@@ -149,11 +149,19 @@ impl Scene<'_> {
             self.reroute(ui, desk, item, rect);
         } else {
             self.ground(ui, desk, item, rect);
-            for placed in &shape.rows {
+            let names = shape.rows.iter().filter_map(|placed| match &placed.row {
+                Row::Value { spec, .. } => Some(width(ui.painter(), &rows::name_of(spec), Type::Label)),
+                _ => None,
+            });
+            let names = names.fold(0.0, f32::max);
+            for (n, placed) in shape.rows.iter().enumerate() {
                 let top = rect.top() + placed.top as f32;
                 let row = rect.with_min_y(top).with_max_y(top + placed.high as f32);
                 if ui.is_rect_visible(row) {
-                    self.row(ui, desk, item, placed, row);
+                    self.row(ui, desk, item, (placed, names), row);
+                    if n + 1 < shape.rows.len() && matches!(placed.row, Row::Value { .. }) {
+                        app_ui_kit::paint::bottom_line(ui.painter(), row, tokens::border());
+                    }
                 }
             }
             if shape::has_width(item.kind.as_str()) {
@@ -209,7 +217,7 @@ impl Scene<'_> {
         !item.enabled || (is_beside && works && self.board.graph.nodes().iter().any(|n| solo.contains(&n.id)))
     }
 
-    fn row(&self, ui: &mut Ui, desk: &mut Desk, item: &Item, placed: &Placed, row: Rect) {
+    fn row(&self, ui: &mut Ui, desk: &mut Desk, item: &Item, (placed, names): (&Placed, f32), row: Rect) {
         match &placed.row {
             Row::Head => self.head(ui, desk, item, row),
             Row::File => super::output::file(ui, desk, item.id, row),
@@ -229,7 +237,7 @@ impl Scene<'_> {
                 if *dim || self.is_off(desk, item) || rows::is_switched_off(desk, &at) {
                     ui.multiply_opacity(tokens::DISABLED);
                 }
-                self.value(ui, desk, item, spec, row);
+                self.value(ui, desk, item, (spec, names), row);
                 ui.set_opacity(was);
             }
             Row::AddLine => {
@@ -328,12 +336,12 @@ impl Scene<'_> {
         }
     }
 
-    fn value(&self, ui: &mut Ui, desk: &mut Desk, item: &Item, spec: &ParamSpec, row: Rect) {
+    fn value(&self, ui: &mut Ui, desk: &mut Desk, item: &Item, (spec, names): (&ParamSpec, f32), row: Rect) {
         let at = Address::new(Thing::Item(item.id), &spec.key);
         let wired = desk.app.wired(&at).is_some_and(|w| w.parts != [false; 2]);
         let color = if wired { tokens::ACCENT } else { tokens::TEXT_MUTED };
         let line = self.line(item, Side::In, &at.param);
-        rows::one(ui, desk, (&at, spec), row, |ui, desk, place, words| {
+        rows::one(ui, desk, (&at, spec, names), row, |ui, desk, place, words| {
             lines::name(ui, desk, line.as_ref(), words, place, (Type::Label, color));
         });
         let usual = shape::VALUE_ROW as f32;

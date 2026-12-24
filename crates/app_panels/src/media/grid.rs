@@ -98,7 +98,7 @@ impl Media {
 
 /// How far along a film the pointer is: over its picture it goes through time.
 pub fn scrub(ui: &Ui, entry: &Entry, picture: Rect) -> thumbs::Along {
-    let can = entry.seconds > 0.0 && !entry.missing && entry.item.is_some() && ui.rect_contains_pointer(picture);
+    let can = thumbs::has_time(entry) && ui.rect_contains_pointer(picture);
     let pointer = ui.ctx().pointer_latest_pos().filter(|_| can && !ui.input(|i| i.pointer.any_down()))?;
     Some(((pointer.x - picture.left()) / picture.width()).clamp(0.0, 1.0))
 }

@@ -27,7 +27,7 @@ pub use choice::choice_name;
 pub use color::{pick, pick_ink};
 use egui::{Color32, Id, Rect, Response, Sense, Ui, UiBuilder, pos2};
 pub(crate) use font::style as font_style;
-use number::{link_button, number};
+use number::{link_button, needs, number};
 use unfolded::small_picture;
 
 /// What a field is about.
@@ -155,6 +155,17 @@ impl Columns {
     pub fn of(block: f32, pairs: bool) -> Self {
         let field = ((block - 112.0) / 2.0).clamp(24.0, tokens::FIELD_WIDTH);
         Self { pair: pairs.then_some([field, (block - 190.0).clamp(20.0, tokens::TILE)]) }
+    }
+
+    /// Boxes wide enough for the numbers of `field`, as far as there is room for them in `block`.
+    pub(crate) fn holding(self, ui: &Ui, desk: &Desk, field: &Field<'_>, block: f32) -> Self {
+        let need = needs(ui, desk, field);
+        let [usual, link] = self.pair.unwrap_or([tokens::FIELD_WIDTH, tokens::TILE]);
+        if need <= usual {
+            return self;
+        }
+        let most = ((block - link) / 2.0 - tokens::SPACE_3).max(usual);
+        Self { pair: Some([need.min(most), link]) }
     }
 
     /// The room sliders and pairs have.

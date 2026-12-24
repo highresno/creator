@@ -35,8 +35,8 @@ pub struct NumberBox<'a> {
     pub slider: bool,
     /// Reads what he typed, when it is more than a number: a time. `None` = as a number.
     pub read: Option<&'a Read<'a>>,
-    /// Muted until the pointer is on it.
-    pub quiet: bool,
+    /// The colour of the number until the pointer is on it. `None` = as other words.
+    pub ink: Option<Color32>,
 }
 
 impl NumberBox<'_> {
@@ -66,8 +66,7 @@ impl NumberBox<'_> {
         }
         let color = match change {
             Change::Dragged(_) => tokens::ACCENT,
-            _ if self.quiet && !response.hovered() => tokens::TEXT_MUTED,
-            _ => tokens::TEXT,
+            _ => self.ink.filter(|_| !response.hovered()).unwrap_or(tokens::TEXT),
         };
         let middle = if slider { rect.top() + 12.0 } else { rect.center().y };
         let mut right = pos2(rect.right() - 5.0, middle);

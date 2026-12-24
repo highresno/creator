@@ -3,7 +3,7 @@
 use super::draw::words;
 use app_commands::nodes::Line;
 use app_project::graph::{Flow, GraphInput};
-use app_project::schema::ParamSpec;
+use app_project::schema::{Control, ParamSpec};
 use app_project::{Graph, ParamKey, Value};
 use app_ui_kit::buttons::{small_dropdown, switch};
 use app_ui_kit::menu::{self, Pointed, Row};
@@ -175,8 +175,8 @@ fn number(
     (spec, now): (&ParamSpec, f64),
     value: impl Fn(f64) -> Value,
 ) {
-    let slider = spec.min.is_some() && spec.max.is_some();
-    let field = NumberBox { shown: now, spec, unit: numbers::unit(spec.unit), slider, read: None, quiet: false };
+    let slider = spec.control() == Control::Slider;
+    let field = NumberBox { shown: now, spec, unit: numbers::unit(spec.unit), slider, read: None, ink: None };
     let held = ui.ctx().data(|d| d.get_temp::<f64>(id));
     let (_, what) = field.show(ui, id, place, ground);
     let done = match what {
@@ -235,7 +235,7 @@ fn ends(ui: &mut Ui, desk: &mut Desk, input: &GraphInput, id: Id, rows: &mut Row
             unit: numbers::unit(free.unit),
             slider: false,
             read: None,
-            quiet: false,
+            ink: None,
         };
         // An end is typed, not dragged: in between, the values it drives would be cut.
         if let (_, Change::Typed(to)) = field.show(ui, id.with(label), place, ground) {

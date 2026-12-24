@@ -71,7 +71,7 @@ fn kind(ui: &Ui, desk: &mut Desk, place: Rect) {
     let (id, now) = (ui.scope_id().with("kind"), desk.app.export.choice.kind());
     let button = place.with_min_x(place.right() - 160.0);
     if dropdown(ui, id, button, &name(now)).clicked() {
-        menu::open(ui.ctx(), id, button.left_bottom() + vec2(0.0, tokens::SPACE_1), button.width());
+        menu::open_below(ui, id, button);
     }
     menu::show(ui.ctx(), id, |m| {
         for kind in FilmKind::ALL {

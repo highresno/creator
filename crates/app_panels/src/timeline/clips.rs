@@ -50,7 +50,9 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
         drawing(&seen, desk, key, sight.at(key.frame), rect, lit.key == Some(key.id));
     }
     for marker in layer.shown_markers() {
-        app_ui_kit::panel::inside(ui, rect, "markers", |ui| {
+        // One on its first frame has half of its sign before it.
+        let room = rect.with_min_x(rect.left() - tokens::MARKER / 2.0);
+        app_ui_kit::panel::inside(ui, room, "markers", |ui| {
             markers::draw(ui, desk, marker, sight.marker(marker, rect), true);
         });
     }

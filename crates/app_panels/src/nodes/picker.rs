@@ -27,7 +27,8 @@ pub(crate) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect, chosen: Option<Grap
         }
         return;
     }
-    let buttons: &[(&str, &str)] = &[("plus", new), ("copy", "nodes.duplicate_graph"), ("pin", "nodes.pin")];
+    let buttons: &[(&str, &str)] =
+        &[("plus", new), ("copy", "nodes.duplicate_graph"), ("command.nodes.pin", "nodes.pin")];
     let buttons = if in_head && !in_render { buttons } else { buttons.get(..2).unwrap_or_default() };
     let mut right = room.right();
     for (icon, command) in buttons.iter().rev() {
@@ -100,7 +101,7 @@ fn name(ui: &mut Ui, desk: &mut Desk, id: Id, (field, of): (Rect, Option<ItemId>
         }
     }
     if response.clicked() && !on_other {
-        menu::open(ui.ctx(), id, field.left_bottom() + vec2(0.0, tokens::SPACE_1), field.width());
+        menu::open_below(ui, id, field);
     }
 }
 

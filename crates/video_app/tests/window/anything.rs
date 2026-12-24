@@ -48,7 +48,7 @@ const HELD: [Modifiers; 4] = [Modifiers::NONE, Modifiers::NONE, Modifiers::CTRL,
 
 const SOMETHING: [&str; 8] = [
     "layer.new_vector",
-    "layer.new_text",
+    "text.new",
     "effect.glow",
     "layer.new_solid",
     "effect.effect_nodes",

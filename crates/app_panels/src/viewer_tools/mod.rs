@@ -8,6 +8,7 @@ mod typing;
 use crate::viewer::stage::Stage;
 use app_commands::{App, DragView, Edges, Pointer, Pressed, ToolDrag, Under, ViewTool};
 use app_project::{EditError, LayerId};
+use app_ui_kit::menu::Row;
 use app_ui_kit::{Desk, Id, Pos2, Response, Ui, keys, menu, pointer, tokens};
 use brush::BrushTool;
 use overlay::Overlay;
@@ -166,6 +167,10 @@ impl Tools {
             desk.app.session.view_tool = ViewTool::Select;
             return true;
         }
+        // With the arrow in hand a layer is what he points at.
+        if desk.app.session.view_tool == ViewTool::Select {
+            return false;
+        }
         let found = open_on(&mut desk.app, &on_comp(ui, stage, at));
         if found {
             menu::open(ui.ctx(), shape_menu(), at, tokens::MENU_MIN_WIDTH);
@@ -200,7 +205,10 @@ impl Tools {
                     "" => menu.line(),
                     // Only the way that would change something.
                     "shape.make_smooth" | "shape.make_corner" if desk.why_not(row).is_some() => {}
-                    row => menu.command(desk, row),
+                    row => {
+                        let danger = matches!(row, "shape.delete" | "shape.delete_points");
+                        menu.command_row(desk, row, &Row { danger, ..Row::default() });
+                    }
                 }
             }
         });
@@ -227,6 +235,7 @@ const SHAPE_MENU: &[&str] = &[
     "shape.close",
     "shape.reverse",
     "",
+    "effect_name.rename",
     "shape.duplicate",
     "shape.move_up",
     "shape.move_down",

@@ -103,18 +103,20 @@ impl App {
     fn mask_layers(&mut self) -> Result<(), EditError> {
         let all: Vec<_> =
             self.maskable().into_iter().map(|l| (l, self.empty_mask_effect(l), self.middle_and_size(l))).collect();
-        let effects = self.store.edit("mask.new", self.place(), |e| {
-            let mut made = BTreeSet::new();
+        let (effects, shapes) = self.store.edit("mask.new", self.place(), |e| {
+            let (mut made, mut shapes) = (BTreeSet::new(), Vec::new());
             for (layer, effect, (position, size)) in all {
                 let (mask, effect) = add_mask_on(e, layer, effect)?;
                 let new =
                     NewShape { form: Form::Rectangle, position, size, path: Default::default(), look: Vec::new() };
-                add_shape(e, Thing::Mask(mask), new)?;
+                shapes.push(add_shape(e, Thing::Mask(mask), new)?);
                 made.insert(effect);
             }
-            Ok(made)
+            Ok((made, shapes))
         })?;
         self.show_effects(effects);
+        // Where it is and how large is what he changes first.
+        self.pick_shapes(shapes);
         Ok(())
     }
 

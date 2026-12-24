@@ -7,6 +7,7 @@ mod comps;
 mod curves;
 mod docking;
 mod drawing;
+mod empty;
 mod export;
 mod fields;
 mod files;

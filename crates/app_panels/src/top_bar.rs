@@ -6,7 +6,7 @@ use crate::updates::UpdateButton;
 use app_labels::text as label;
 use app_project::{CompId, Thing};
 use app_ui_kit::buttons::{Button, command_button, tip, word_tab};
-use app_ui_kit::icons::icon;
+use app_ui_kit::icons::{self, icon};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::{frame, standing_line, width};
 use app_ui_kit::reorder::{self, Along};
@@ -21,13 +21,17 @@ pub struct TopBar {
     pub updates: UpdateButton,
 }
 
-/// What is in the menu of the app's sign, a line between the groups.
-const APP_MENU: [&[&str]; 5] = [
-    &["edit.undo", "edit.redo", "edit.deselect"],
-    &["file.new_project", "file.open_project", "file.save_project_as", "file.import", "file.export"],
-    &["app.search"],
-    &["layout.undo", "layout.redo"],
-    &["app.settings", "app.updates"],
+/// The menus behind the sign of the app, a line between the groups.
+const APP_MENUS: [(&str, &[&[&str]]); 2] = [
+    (
+        "menu.file",
+        &[
+            &["file.new_project", "file.open_project", "file.save_project_as"],
+            &["file.import", "file.export"],
+            &["app.settings", "app.updates"],
+        ],
+    ),
+    ("menu.edit", &[&["edit.undo", "edit.redo"], &["edit.deselect"], &["layout.undo", "layout.redo"], &["app.search"]]),
 ];
 
 const TAB_TOP: f32 = 7.0;
@@ -99,7 +103,7 @@ impl TopBar {
         let more = small(plus.right() + 2.0);
         let button = Button::new("chevron_down").on(menu::is_open(ui.ctx(), id)).show(ui, id, more);
         if tip(button, label("menu.more_tabs"), None).clicked() {
-            menu::open(ui.ctx(), id, more.left_bottom() + vec2(0.0, tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
+            menu::open_by(ui.ctx(), id, more);
         }
         menu::show(ui.ctx(), id, |m| {
             for (_, (id, name, _)) in tabs.iter().enumerate().filter(|(n, _)| !shown.contains(n)) {
@@ -128,7 +132,7 @@ impl TopBar {
         rename::name(ui, desk, Thing::Comp(comp), words, Type::Menu, color);
         let close = Rect::from_center_size(rect.right_center() - vec2(4.0 + CLOSE / 2.0, 0.0), vec2(CLOSE, CLOSE));
         let mut closes = response.clicked_by(PointerButton::Middle);
-        if current || over {
+        if (current || over) && !rename::is_renaming(ui.ctx(), Thing::Comp(comp)) {
             let button = Button::new("close").icon_size(tokens::ICON_CLOSE).show(ui, id.with("close"), close);
             closes |= tip(button, label("menu.close_tab"), None).clicked();
         }
@@ -180,20 +184,13 @@ impl TopBar {
             if response.clicked() {
                 docking.open_layout(n);
             }
-            if let Some(at) = keys::menu_wanted(&response) {
+            if keys::menu_wanted(&response).is_some() {
                 docking.open_layout(n);
-                menu::open(ui.ctx(), id, at, tokens::MENU_MIN_WIDTH);
+                menu::open_by(ui.ctx(), id, rect);
             }
-            menu::show(ui.ctx(), id, |m| {
-                m.command(desk, "layout.save");
-                m.command(desk, "layout.revert");
-                m.command(desk, "layout.save_as_new");
-                m.line();
-                if m.row(&Row { words: label("menu.rename"), ..Row::default() }) == Pointed::Chosen {
-                    self.renames = Some((n, words.clone()));
-                }
-                m.command(desk, "layout.delete");
-            });
+            if layout_menu(ui, desk, id, &words) {
+                self.renames = Some((n, words));
+            }
         }
         if let Some(new) = order.dropped {
             docking.layouts.reorder(&new);
@@ -223,6 +220,29 @@ fn name_of(layouts: &Layouts, n: usize) -> String {
     layouts.all().get(n).map(|l| app_labels::name(&l.name, None)).unwrap_or_default()
 }
 
+/// The menu on a layout, which is the one in front. Says whether he wants to write a new name.
+fn layout_menu(ui: &Ui, desk: &mut Desk, id: Id, name: &str) -> bool {
+    let mut renames = false;
+    menu::show(ui.ctx(), id, |m| {
+        let save = label("in_menu.layout.save").replace("{name}", name);
+        for (command, words) in [
+            ("layout.save", save.as_str()),
+            ("layout.revert", label("in_menu.layout.revert")),
+            ("layout.save_as_new", label("in_menu.layout.save_as_new")),
+        ] {
+            let icon = icons::of_command(command);
+            m.command_row(desk, command, &Row { words, icon: Some(&icon), ..Row::default() });
+        }
+        m.line();
+        let row = Row { words: label("in_menu.layout.rename"), icon: Some("rename"), ..Row::default() };
+        renames = m.row(&row) == Pointed::Chosen;
+        let icon = icons::of_command("layout.delete");
+        let words = label("in_menu.layout.delete");
+        m.command_row(desk, "layout.delete", &Row { words, icon: Some(&icon), danger: true, ..Row::default() });
+    });
+    renames
+}
+
 fn app_menu(ui: &mut Ui, desk: &mut Desk, rect: Rect) {
     let id = ui.scope_id().with("app_menu");
     let response = tip(ui.interact(rect, id, Sense::click()), label("app.name"), None);
@@ -231,14 +251,18 @@ fn app_menu(ui: &mut Ui, desk: &mut Desk, rect: Rect) {
         frame(ui.painter(), rect.expand(tokens::HAIRLINE), tokens::RADIUS, tokens::BORDER_CONTROL);
     }
     if response.clicked() {
-        menu::open(ui.ctx(), id, rect.left_bottom() + vec2(0.0, tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
+        menu::open_by(ui.ctx(), id, rect);
     }
     menu::show(ui.ctx(), id, |m| {
-        for (n, group) in APP_MENU.iter().enumerate() {
-            if n > 0 {
-                m.line();
-            }
-            group.iter().for_each(|c| m.command(desk, c));
+        for (words, groups) in APP_MENUS {
+            m.submenu(&Row { words: label(words), ..Row::default() }, |m| {
+                for (n, group) in groups.iter().enumerate() {
+                    if n > 0 {
+                        m.line();
+                    }
+                    group.iter().for_each(|c| m.command(desk, c));
+                }
+            });
         }
     });
 }

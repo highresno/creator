@@ -4,7 +4,7 @@
 use super::{Properties, Section, Shown, mask};
 use app_project::{Address, Family, Item, ItemId, Layer, Thing, Value};
 use app_ui_kit::buttons::{Button, tip};
-use app_ui_kit::icons::{icon, of_command, of_layer, of_part};
+use app_ui_kit::icons::{icon, of_command, of_item, of_layer};
 use app_ui_kit::menu::{self, Row};
 use app_ui_kit::paint::{bottom_line, solo_frame, text, width};
 use app_ui_kit::reorder::{self, Along};
@@ -110,7 +110,7 @@ impl Properties {
     ) -> Response {
         let id = ui.scope_id().with(("part", item.id));
         let response = ui.interact(rect, id, Sense::click_and_drag());
-        let sign = of_part(family, item.kind.as_str());
+        let sign = of_item(family, item);
         let on = desk.app.session.parts.contains(&item.id);
         let color = ground(ui, rect, &response, &Look { icon: &sign, on, off: !item.enabled });
         if desk.app.session.solo_parts.contains(&item.id) {

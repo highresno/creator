@@ -10,7 +10,7 @@ pub use parts::part_rows;
 
 use crate::corner;
 use app_project::schema::{GRAPH_EFFECT, ParamSpec, TRANSFORM};
-use app_project::{Family, ItemId, Layer, LayerKind, Thing};
+use app_project::{Family, ItemId, Layer, LayerId, LayerKind, Thing};
 use app_ui_kit::buttons::tip;
 use app_ui_kit::paint::text_in;
 use app_ui_kit::tokens::{self, Type};
@@ -47,6 +47,8 @@ pub struct Properties {
     pub list: PartList,
     /// Of the layer's own values, which are shown beside or instead of picked parts.
     shown: Vec<Section>,
+    /// The text he was typing in when this was last drawn.
+    typed: Option<LayerId>,
     /// The picked parts when this was last drawn. Others = something else has picked: the timeline, a new effect.
     known: BTreeSet<ItemId>,
     /// F was pressed: the lists move, until this is drawn.
@@ -165,6 +167,12 @@ impl Properties {
         if self.known != desk.app.session.parts && !desk.app.session.parts.is_empty() {
             self.shown.clear();
         }
+        let typed = desk.app.typing().map(|t| t.layer);
+        if typed.is_some() && typed != self.typed {
+            // How the letters look is what he wants while he writes.
+            self.shown = vec![Section::Own];
+        }
+        self.typed = typed;
         self.shown.retain(|s| sections.contains(s));
         let picked = |f: Family| {
             let all = layer.items.of(f).iter().map(|i| i.id).filter(|id| desk.app.session.parts.contains(id));

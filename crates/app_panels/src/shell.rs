@@ -123,11 +123,15 @@ impl Shell {
         cursors::finish(ui.ctx());
     }
 
-    /// The panel a search is about has a thin violet edge, and Properties a dashed one while some effects are alone.
+    /// The panel a search is about has a thin violet edge, and a dashed one where some effects or nodes are alone.
     fn mark(&self, ui: &Ui, desk: &Desk) {
         let area_of =
             |which| self.docking.shown().iter().find(|(panel, _)| Some(*panel) == which).map(|(_, area)| *area);
-        if let Some(area) = area_of(Some(Panel::Properties)).filter(|_| !desk.app.solo_parts().is_empty()) {
+        let alone = [
+            (Panel::Properties, !desk.app.solo_parts().is_empty()),
+            (Panel::Nodes, !desk.app.session.nodes.of(Panel::Nodes).solo.is_empty()),
+        ];
+        for area in alone.into_iter().filter(|a| a.1).filter_map(|a| area_of(Some(a.0))) {
             paint::solo_frame(ui.painter(), area);
         }
         let open = [

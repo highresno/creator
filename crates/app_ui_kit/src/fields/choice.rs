@@ -6,7 +6,7 @@ use crate::buttons::dropdown;
 use crate::menu::{self, Pointed, Row};
 use crate::paint::width;
 use crate::tokens::{self, Type};
-use app_project::schema::{Choices, ParamSpec};
+use app_project::schema::{BLEND_GROUPS, BLEND_MODES, Choices, ParamSpec};
 use app_project::{Address, EditError, Value};
 use egui::{Context, Id, Rect, Ui};
 
@@ -30,8 +30,12 @@ pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, va
     }
     let before = Tried::keep(ui.ctx(), list, || chosen);
     let mut pointed = (None, false);
+    let is_blend = matches!(field.spec.choices, Choices::Fixed(all) if all == BLEND_MODES);
     menu::show(ui.ctx(), list, |m| {
         for (code, name) in &all {
+            if is_blend && BLEND_GROUPS.contains(&code.as_str()) {
+                m.line();
+            }
             let row = Row { words: name, current: *code == before, to_the_right: true, ..Row::default() };
             match m.row(&row) {
                 Pointed::No | Pointed::Crossed => {}

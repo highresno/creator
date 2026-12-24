@@ -65,7 +65,7 @@ fn size(ui: &mut Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
     for (axis, rect) in [left, right].into_iter().enumerate() {
         let shown = comp.size.get(axis).copied().map_or(0.0, f64::from);
         let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };
-        let (_, change) = NumberBox { shown, spec: &spec, unit: "", slider: false, read: None, quiet: false }.show(
+        let (_, change) = NumberBox { shown, spec: &spec, unit: "", slider: false, read: None, ink: None }.show(
             ui,
             id.with(axis),
             rect,
@@ -92,7 +92,7 @@ fn rate(ui: &Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
     let id = ui.scope_id().with(("comp_fps", comp.id));
     let button = inside.with_min_x(name_end + tokens::SPACE_2);
     if dropdown(ui, id, button, &app_labels::media::rate(comp.fps)).clicked() {
-        menu::open(ui.ctx(), id, button.left_bottom() + vec2(0.0, tokens::SPACE_1), button.width());
+        menu::open_below(ui, id, button);
     }
     menu::show(ui.ctx(), id, |m| {
         for fps in frame_rates() {

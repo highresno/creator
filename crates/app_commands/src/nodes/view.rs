@@ -214,6 +214,13 @@ impl App {
         self.pick_nodes(out_of);
     }
 
+    /// The panel shows this one: it stays when no layer is picked any more.
+    pub fn keep_shown_graph(&mut self) {
+        if let Some(root) = self.shown_graph().filter(|s| s.effect.is_some()).map(|s| s.root) {
+            self.session.nodes.last = Some(root);
+        }
+    }
+
     /// Opens a graph by its own, or a group.
     pub(crate) fn show_root(&mut self, graph: GraphId) {
         let is_group = self.store.project().graph(graph).is_some_and(|g| g.is_group());

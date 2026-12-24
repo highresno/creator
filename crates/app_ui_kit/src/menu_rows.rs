@@ -15,7 +15,7 @@ pub fn number(m: &mut Menu<'_>, desk: &mut Desk, id: Id, words: &str, spec: &Par
     let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };
     let field = place.shrink2(vec2(0.0, (place.height() - tokens::CONTROL_SMALL) / 2.0));
     let slider = spec.min.is_some() && spec.max.is_some();
-    let number = NumberBox { shown, spec, unit: numbers::unit(spec.unit), slider, read: None, quiet: false };
+    let number = NumberBox { shown, spec, unit: numbers::unit(spec.unit), slider, read: None, ink: None };
     let (response, change) = number.show(ui, id, field, ground);
     let before = ui.ctx().data_mut(|d| *d.get_temp_mut_or(id.with("before"), shown));
     let to = match change {

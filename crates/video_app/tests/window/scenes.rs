@@ -61,8 +61,7 @@ fn a_scene_is_seen_made_ready_and_exported() {
     let folder = tempfile::tempdir().unwrap();
     let Some((mut bench, file)) = real(folder.path()) else { return };
     count_in_a_comp(&mut bench, file);
-    bench.press(21.0, 640.0);
-    bench.press(42.0, 668.0);
+    bench.show_media(640.0);
     until(&mut bench, "the viewer has it", |a| a.scenes.link().is_some_and(|l| l.round() > 0));
     // One more pass and camera: they lie beside the first.
     let before = app(&mut bench).store.project().media().count();

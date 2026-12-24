@@ -372,6 +372,8 @@ pub const RIGHT_END: CornerRadius = CornerRadius { nw: 0, ne: 3, sw: 0, se: 3 };
 /// A tab that stands on what it belongs to.
 pub const TOP_END: CornerRadius = CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 };
 
+/// What is so near an edge of the window has its tooltip beside it.
+pub const TIP_EDGE: f32 = 80.0;
 pub const TOOLTIP_DELAY: f32 = 0.35;
 /// The pointer must go this far before a press is a drag.
 pub const DRAG_STARTS: f32 = 2.0;

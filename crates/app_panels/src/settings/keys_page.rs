@@ -3,7 +3,7 @@
 use app_commands::keys::{BINDINGS, KeyBinding, Panel};
 use app_labels::text as label;
 use app_ui_kit::buttons::{key_cap, nav_row};
-use app_ui_kit::paint::{bottom_line, frame, text_in, width};
+use app_ui_kit::paint::{bottom_line, frame, lines_of, text_in, width};
 use app_ui_kit::panel::name_of;
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, pos2, scroll, vec2};
@@ -37,6 +37,7 @@ const MOUSE: [&str; 15] = [
 
 const KEYS_WIDTH: f32 = 190.0;
 const ROW: f32 = 26.0;
+const LINE: f32 = 17.0;
 
 impl KeysPage {
     pub fn show(&mut self, ui: &mut Ui, desk: &Desk, room: Rect) {
@@ -106,6 +107,7 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
         Rect::from_min_size(pos2(left, row.top()), vec2(column - tokens::SPACE_2, row.height()))
     };
     let (head, rows) = room.split_top_bottom_at_y(room.top() + ROW);
+    ui.painter().rect_filled(head, tokens::SQUARE, tokens::surface_overlay());
     let title = |place: Rect, words: &str| {
         text_in(ui.painter(), place, Align2::LEFT_CENTER, words, Type::LabelStrong, tokens::TEXT_MUTED);
     };
@@ -123,23 +125,30 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
     let mut list = ui.new_child(app_ui_kit::UiBuilder::new().max_rect(rows));
     list.shrink_clip_rect(rows);
     scroll::down(&mut list, "keys", |ui| {
-        let next = |ui: &mut Ui| {
-            let (row, _) = ui.allocate_exact_size(vec2(rows.width(), ROW), Sense::hover());
+        let next = |ui: &mut Ui, lines: usize| {
+            let height = ROW + LINE * lines.saturating_sub(1) as f32;
+            let (row, _) = ui.allocate_exact_size(vec2(rows.width(), height), Sense::hover());
             bottom_line(ui.painter(), row, tokens::border());
             row
         };
         for key in keys {
-            let row = next(ui);
-            caps(ui, row.with_min_x(row.left() + tokens::SPACE_2), key);
-            for (n, panel) in Panel::ALL.into_iter().enumerate() {
-                if let Some(command) = app_commands::keys::listed_for(key, panel) {
-                    let name = desk.name_of(command);
-                    text_in(ui.painter(), cell(row, n), Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT);
+            let does = Panel::ALL.map(|panel| {
+                let command = app_commands::keys::listed_for(key, panel);
+                let name = command.map(|c| desk.name_of(c));
+                name.map(|n| lines_of(ui.painter(), &n, column - tokens::SPACE_2, Type::Label)).unwrap_or_default()
+            });
+            let row = next(ui, does.iter().map(Vec::len).max().unwrap_or(1));
+            let first = row.with_max_y(row.top() + ROW);
+            caps(ui, first.with_min_x(row.left() + tokens::SPACE_2), key);
+            for (n, lines) in does.iter().enumerate() {
+                for (below, words) in lines.iter().enumerate() {
+                    let place = cell(first, n).translate(vec2(0.0, LINE * below as f32));
+                    text_in(ui.painter(), place, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT);
                 }
             }
         }
         for code in MOUSE {
-            let row = next(ui);
+            let row = next(ui, 1);
             let key = row.with_min_x(row.left() + tokens::SPACE_2).with_max_x(row.left() + KEYS_WIDTH);
             let does = row.with_min_x(key.right());
             let words = |what: &str| label(&format!("{what}.{code}")).to_owned();

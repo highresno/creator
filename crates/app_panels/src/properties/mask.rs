@@ -85,7 +85,7 @@ fn point_feather(ui: &mut Ui, desk: &mut Desk, now: f64, row: Rect) {
     let rect = room.with_min_x((room.right() - tokens::FIELD_WIDTH).max(room.left()));
     let id = ui.scope_id().with("point_feather");
     let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };
-    let (_, change) = NumberBox { shown: now, spec: &spec, unit: "px", slider: false, quiet: false, read: None }
+    let (_, change) = NumberBox { shown: now, spec: &spec, unit: "px", slider: false, ink: None, read: None }
         .show(ui, id, rect, ground);
     let dragging = desk.app.store.is_dragging();
     let start = id.with("start");

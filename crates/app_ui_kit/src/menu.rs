@@ -1,7 +1,7 @@
 //! Every menu and dropdown list. Square, one lighter grey, no check marks: what is chosen is violet.
 
 use crate::board::on_screen;
-use crate::buttons::{Button, tip};
+use crate::buttons::{Button, badge, tip};
 use crate::paint::{self, hairline, text, text_in, width};
 use crate::search_box::{self, Hang, Line};
 use crate::text_input;
@@ -19,6 +19,9 @@ struct Open {
     width: f32,
     /// `at` is its right corner, not its left.
     from_right: bool,
+    /// The top of the button it hangs under, and how high it was last: with no room below it stands on the button.
+    button: Option<f32>,
+    tall: f32,
     /// The press that opened it must not close it.
     new: bool,
     /// What he typed to find a row, and the row the arrow keys are on.
@@ -30,7 +33,36 @@ struct Open {
 
 impl Open {
     fn new(id: Id, at: Pos2, width: f32) -> Self {
-        Self { id, at, width, from_right: false, new: true, typed: String::new(), lit: 0, window: None }
+        Self {
+            id,
+            at,
+            width,
+            from_right: false,
+            button: None,
+            tall: 0.0,
+            new: true,
+            typed: String::new(),
+            lit: 0,
+            window: None,
+        }
+    }
+
+    fn under(id: Id, button: Rect, width: f32) -> Self {
+        let at = button.left_bottom() + vec2(0.0, tokens::SPACE_1);
+        Self { button: Some(button.top()), ..Self::new(id, at, width) }
+    }
+
+    /// Where it hangs, and by which corner.
+    fn place(&self, room: Rect) -> (Pos2, Align2) {
+        let above = self.button.map(|top| top - tokens::SPACE_1);
+        let above = above.filter(|y| self.at.y + self.tall > room.bottom() && y - self.tall >= room.top());
+        let corner = match (self.from_right, above.is_some()) {
+            (false, false) => Align2::LEFT_TOP,
+            (true, false) => Align2::RIGHT_TOP,
+            (false, true) => Align2::LEFT_BOTTOM,
+            (true, true) => Align2::RIGHT_BOTTOM,
+        };
+        (pos2(self.at.x, above.unwrap_or(self.at.y)), corner)
     }
 }
 
@@ -45,14 +77,20 @@ pub fn open(ctx: &Context, id: Id, at: Pos2, width: f32) {
 
 /// Under a button that stands to the right in its panel: they end at the same place.
 pub fn open_under(ctx: &Context, id: Id, button: Rect) {
-    let (at, width) = (button.right_bottom() + vec2(0.0, tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
-    ctx.data_mut(|d| d.insert_temp(slot(), Open { from_right: true, ..Open::new(id, at, width) }));
+    let under = Open::under(id, button, tokens::MENU_MIN_WIDTH);
+    let at = pos2(button.right(), under.at.y);
+    ctx.data_mut(|d| d.insert_temp(slot(), Open { from_right: true, at, ..under }));
+}
+
+/// Under a button that stands to the left: they begin at the same place.
+pub fn open_by(ctx: &Context, id: Id, button: Rect) {
+    ctx.data_mut(|d| d.insert_temp(slot(), Open::under(id, button, tokens::MENU_MIN_WIDTH)));
 }
 
 /// Right under a field and as wide, also when the field is on a board that is zoomed.
 pub fn open_below(ui: &Ui, id: Id, field: Rect) {
     let field = on_screen(ui, field);
-    open(ui.ctx(), id, field.left_bottom() + vec2(0.0, tokens::SPACE_1), field.width());
+    ui.ctx().data_mut(|d| d.insert_temp(slot(), Open::under(id, field, field.width())));
 }
 
 /// One that looks like the search window, with words in its field already. `hint` stands there when it is empty.
@@ -125,8 +163,8 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
             search_box::list(ui, |ui| draw_rows(ui, &mut state));
         })
     } else {
-        let corner = if state.from_right { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
-        level(ctx, id.with("menu"), (state.at, corner), |ui| {
+        let place = state.place(ctx.content_rect().shrink(tokens::SPACE_2));
+        level(ctx, id.with("menu"), place, |ui| {
             if search {
                 state.width = state.width.max(tokens::MENU_MIN_WIDTH);
                 let size = vec2(state.width, tokens::CONTROL);
@@ -139,6 +177,7 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
             scrolled(ui, |ui| _ = draw_rows(ui, &mut state));
         })
     };
+    state.tall = area.height();
     own.push(area);
     let outside = ctx.input(|i| {
         i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| own.iter().any(|r| r.contains(p)))
@@ -342,10 +381,10 @@ impl<'a> Menu<'a> {
         let before = if row.icon.is_some() { tokens::ICON + tokens::SPACE_2 } else { 0.0 };
         let before = before + if row.swatch.is_some() { tokens::LABEL_SWATCH + tokens::SPACE_2 } else { 0.0 };
         let before = before + if row.strip.is_empty() { 0.0 } else { tokens::STRIP[0] + tokens::SPACE_2 };
-        let after = row.key.map_or(0.0, |k| width(&painter, k, Type::NumberSmall) + tokens::SPACE_4);
+        let after = row.key.map_or(0.0, |k| width(&painter, k, Type::NumberSmall) + tokens::SPACE_2);
         let end = if row.cross { CROSS } else { 0.0 };
-        let badge = if row.users > 0 { tokens::COUNT + tokens::SPACE_2 } else { 0.0 };
-        let after = after + end + badge;
+        let counted = if row.users > 0 { tokens::COUNT + tokens::SPACE_2 } else { 0.0 };
+        let after = after + end + counted;
         let after = after + if more { tokens::ICON + tokens::SPACE_2 } else { 0.0 };
         let look = if row.code { Type::Number } else { Type::Menu };
         let words = width(&painter, row.words, look).max(width(&painter, row.caption, Type::Small));
@@ -366,7 +405,8 @@ impl<'a> Menu<'a> {
         if by_keys && self.pointed.is_none() {
             self.ui.scroll_to_rect(rect, None);
         }
-        let color = match (row.current, row.danger) {
+        // What takes away warns only when it can.
+        let color = match (row.current, row.danger && !row.grey) {
             (true, _) => tokens::ACCENT,
             (_, true) => tokens::DANGER,
             _ => tokens::TEXT,
@@ -404,19 +444,10 @@ impl<'a> Menu<'a> {
             text_in(&painter, second, align, row.caption, Type::Small, shade(tokens::TEXT_MUTED));
         }
         if row.users > 0 {
-            let color = shade(tokens::TEXT_MUTED);
-            let at = inside.right_center() - vec2(end, 0.0);
-            text(&painter, at, Align2::RIGHT_CENTER, row.users, Type::NumberSmall, color);
+            badge(&painter, inside.right_center() - vec2(end, 0.0), row.users, shade(tokens::TEXT));
         }
         if let Some(key) = row.key {
-            text(
-                &painter,
-                inside.right_center(),
-                Align2::RIGHT_CENTER,
-                key,
-                Type::NumberSmall,
-                shade(tokens::TEXT_MUTED),
-            );
+            text(&painter, inside.right_center(), Align2::RIGHT_CENTER, key, Type::NumberSmall, tokens::TEXT_MUTED);
         }
         if more {
             let at = inside.right_center() - vec2(tokens::ICON / 2.0, 0.0);

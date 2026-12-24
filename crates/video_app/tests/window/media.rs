@@ -21,8 +21,7 @@ fn with_media() -> Bench {
     let mut files: Vec<_> = names.iter().map(|n| films.join(n)).collect();
     files.push(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/window/red.png").into());
     bench.window().dropped(files);
-    bench.press(21.0, 640.0);
-    bench.press(42.0, 640.0);
+    bench.show_media(640.0);
     until(&mut bench, "the files are in", |a| a.store.project().media().count() == 6);
     // Names of his own, so they stay first in the row whatever the app calls a comp.
     let comps: Vec<_> = app(&mut bench).store.project().comps().map(|c| Thing::Comp(c.id)).collect();

@@ -8,12 +8,16 @@ use app_ui_kit::{Context, Desk, Id, rename, tokens};
 /// On a tab, and on the same comp in the path. The panel opens it with `id`, and the comp in front first.
 pub fn tab(ctx: &Context, desk: &mut Desk, id: Id, comp: CompId) {
     menu::show(ctx, id, |m| {
-        if m.row(&Row { words: label("menu.rename"), ..Row::default() }) == Pointed::Chosen {
+        if m.row(&Row { words: &desk.name_of("comp.rename"), ..Row::default() }) == Pointed::Chosen {
             rename::start(ctx, desk, Thing::Comp(comp));
         }
         m.line();
-        for command in ["comp.close", "comp.close_others", "comp.close_all"] {
-            m.command(desk, command);
+        for (command, words) in [
+            ("comp.close", "menu.close"),
+            ("comp.close_others", "menu.close_others"),
+            ("comp.close_all", "menu.close_all"),
+        ] {
+            m.command_row(desk, command, &Row { words: label(words), ..Row::default() });
         }
     });
 }

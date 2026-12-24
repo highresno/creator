@@ -1,10 +1,13 @@
 //! Buttons, tiles, tabs, switches and tooltips.
 
 use crate::icons::icon;
-use crate::paint::{frame, hairline, text, text_in, width};
+use crate::paint::{frame, hairline, key_badge, key_size, text, text_in, width};
 use crate::tokens::{self, Type};
 use crate::{Desk, menu};
-use egui::{Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
+use egui::{
+    Align2, Color32, CursorIcon, Frame, Id, Margin, Painter, Pos2, Rect, RectAlign, Response, Sense, Tooltip, Ui, pos2,
+    vec2,
+};
 
 /// How a button looks when nothing is going on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,16 +131,50 @@ pub fn command_button(ui: &Ui, desk: &mut Desk, button: Button<'_>, id: &str, re
 
 /// The name of something, and its key.
 pub fn tip(response: Response, words: &str, key: Option<&str>) -> Response {
-    response.on_hover_ui(|ui| {
-        ui.set_max_width(tokens::SEARCH_WIDTH);
+    let mut tooltip = Tooltip::for_enabled(&response).gap(tokens::SPACE_2).width(tokens::SEARCH_WIDTH);
+    // Under it, but beside what stands along an edge of the window, so that it covers nothing next to it.
+    let (at, window) = (response.rect, response.ctx.content_rect());
+    let edge = at.top() > window.top() + tokens::TIP_EDGE;
+    let side = match () {
+        () if edge && at.left() < window.left() + tokens::TIP_EDGE => RectAlign::RIGHT,
+        () if edge && at.right() > window.right() - tokens::TIP_EDGE => RectAlign::LEFT,
+        () => RectAlign::BOTTOM,
+    };
+    let caps = key.map(caps);
+    let right = if caps.as_ref().is_some_and(|c| !c.is_empty()) { 6 } else { 10 };
+    let margin = Margin { left: 10, right, top: 5, bottom: 5 };
+    let frame = Frame::popup(&response.ctx.global_style()).inner_margin(margin);
+    tooltip.popup = tooltip.popup.align(side).frame(frame);
+    tooltip.show(|ui| {
         ui.horizontal(|ui| {
             menu::word(ui, words, Type::Label, tokens::TEXT);
-            if let Some(key) = key {
-                ui.add_space(tokens::SPACE_2);
+            let Some(caps) = caps else { return };
+            ui.add_space(tokens::SPACE_2);
+            for (n, cap) in caps.iter().enumerate() {
+                ui.add_space(if n > 0 { KEY_GAP } else { 0.0 });
+                let (place, _) = ui.allocate_exact_size(key_size(ui.painter(), cap), Sense::hover());
+                key_badge(ui.painter(), place.right_center(), cap);
+            }
+            if let (true, Some(key)) = (caps.is_empty(), key) {
                 menu::word(ui, key, Type::NumberSmall, tokens::TEXT_MUTED);
             }
         });
-    })
+    });
+    response
+}
+
+const KEY_GAP: f32 = 3.0;
+
+/// The keys of "Ctrl+Shift+Z" or "F F", each for itself. None when it is more than keys, like "Shift drag corner".
+fn caps(key: &str) -> Vec<&str> {
+    if key.contains(|c: char| !(c.is_ascii_alphanumeric() || c == '+' || c == ' ')) {
+        return Vec::new();
+    }
+    let words = key.split('+').flat_map(|part| match part.split_once(' ') {
+        Some((first, second)) if second.starts_with(|c: char| c.is_ascii_uppercase()) => vec![first, second],
+        _ => vec![part],
+    });
+    words.filter(|w| !w.is_empty()).collect()
 }
 
 pub fn tip_of_command(desk: &Desk, response: Response, id: &str) -> Response {
@@ -149,16 +186,23 @@ pub fn tip_of_command(desk: &Desk, response: Response, id: &str) -> Response {
 }
 
 /// How many there are of something, in a small round badge that can be clicked. Ends at `right`.
-pub fn count(ui: &Ui, id: Id, right: egui::Pos2, many: usize) -> Response {
-    let words = many.to_string();
-    let high = tokens::COUNT;
-    let wide = (width(ui.painter(), &words, Type::Small) + 10.0).max(high);
-    let rect = Rect::from_min_size(pos2(right.x - wide, right.y - high / 2.0), vec2(wide, high));
-    let response = ui.interact(rect, id, Sense::click());
-    ui.painter().rect_filled(rect, high / 2.0, tokens::faded(tokens::TEXT_MUTED, tokens::COUNT_FILL));
-    let color = if response.hovered() { tokens::ACCENT } else { tokens::TEXT };
-    text(ui.painter(), rect.center(), Align2::CENTER_CENTER, words, Type::Small, color);
+pub fn count(ui: &Ui, id: Id, right: Pos2, many: usize) -> Response {
+    let response = ui.interact(badge_at(ui.painter(), right, many), id, Sense::click());
+    badge(ui.painter(), right, many, if response.hovered() { tokens::ACCENT } else { tokens::TEXT });
     response
+}
+
+fn badge_at(painter: &Painter, right: Pos2, many: usize) -> Rect {
+    let high = tokens::COUNT;
+    let wide = (width(painter, &many.to_string(), Type::Small) + 10.0).max(high);
+    Rect::from_min_size(pos2(right.x - wide, right.y - high / 2.0), vec2(wide, high))
+}
+
+/// The same where a click is for the whole row.
+pub fn badge(painter: &Painter, right: Pos2, many: usize, color: Color32) {
+    let rect = badge_at(painter, right, many);
+    painter.rect_filled(rect, rect.height() / 2.0, tokens::faded(tokens::TEXT_MUTED, tokens::COUNT_FILL));
+    text(painter, rect.center(), Align2::CENTER_CENTER, many, Type::Small, color);
 }
 
 /// On or off. The ONE switch.

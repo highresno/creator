@@ -142,3 +142,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Numbered pictures become one film with "Make image sequence" in Media, one picture for each frame of the open comp | The prototype only had a sign for it. Not by itself, because photos from a camera have numbers too | yes |
 | 2026-12-24 | "End solo" ends all solos at once: of layers, of effects and of nodes | The prototype only ended that of layers from the search, and each of the others in its own panel, which still works | yes |
 | 2026-12-24 | M, Num / over Properties also work on the same effect of every picked layer | His rule for several picked layers | yes |
+| 2026-12-24 | File and Edit in the menu of the app's sign hold what the app can do: open, save, export, undo of the layout | The prototype had no files | yes |
+| 2026-12-24 | With the Selection tool a right-click on a shape gives the menu of its layer; with Direct selection that of the shape | He works on the whole layer with V | yes |
+| 2026-12-24 | A drawing tool also draws when there is no comp: one is made first | "New text" and media in an empty project do the same | yes |
+| 2026-12-24 | A new mask has its rectangle picked | Its place and size are what he changes first | yes |

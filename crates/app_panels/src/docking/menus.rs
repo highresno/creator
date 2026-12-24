@@ -4,79 +4,103 @@ use super::Docking;
 use super::places::{AreaAt, DividerAt};
 use app_commands::keys::Panel;
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
-use app_ui_kit::panel::name_of;
+use app_ui_kit::panel::{name_of, sign_of};
 use app_ui_kit::{Context, Id, tokens};
 
+/// In the order he finds them in.
+const PANELS: [Panel; 6] =
+    [Panel::Viewer, Panel::Properties, Panel::Timeline, Panel::Media, Panel::Nodes, Panel::Render];
+
+/// The menu of a panel. Behind its sign it begins with what can be shown there instead; by the right button it does not.
 pub(super) fn area(docking: &mut Docking, ctx: &Context, id: Id, at: &AreaAt) {
-    let which = at.area.panel();
-    let mut add_a_tab = false;
-    menu::show(ctx, id.with("menu"), |m| {
-        for panel in Panel::ALL {
-            let row = Row { words: name_of(panel), current: panel == which, ..Row::default() };
-            if m.row(&row) == Pointed::Chosen {
-                docking.layouts.current().change(|a| a.show_instead(which, panel));
-            }
+    let (which, mut add) = (at.area.panel(), false);
+    menu::show(ctx, id.with("sign"), |m| {
+        m.heading(app_labels::text("menu.panels"));
+        if let Some(panel) = panels(m, &PANELS, Some(which)) {
+            docking.layouts.current().change(|a| a.show_instead(which, panel));
         }
         m.line();
-        let full = docking.maximized.is_some();
-        let can_split = !full && !docking.layouts.current().now.free().is_empty();
-        for (words, across) in [("menu.split_across", true), ("menu.split_down", false)] {
-            if said(m, words, can_split) {
-                docking.layouts.current().change(|a| a.split(which, across, 0.5, false));
-            }
-        }
-        m.line();
-        if said(m, if full { "menu.restore" } else { "menu.maximize" }, true) {
-            docking.maximize(Some(which));
-        }
-        if at.tree > 0 {
-            if said(m, "menu.dock", !full) {
-                docking.layouts.current().change(|a| a.dock_window(which));
-            }
-        } else if said(m, "menu.float", !full && docking.layouts.current().now.can_leave(which, false)) {
-            docking.layouts.current().change(|a| a.float(which, false, [0.3, 0.2, 0.4, 0.5]).is_some());
-        }
-        m.line();
-        if said(m, if at.area.tabbed { "menu.remove_tabs" } else { "menu.make_tabs" }, true) {
-            docking.layouts.current().change(|a| a.set_tabbed(which, !at.area.tabbed));
-        }
-        if at.area.tabbed && said(m, "menu.add_tab", true) {
-            add_a_tab = true;
-        }
-        if at.area.tabbed && at.area.tabs.len() > 1 && said(m, "menu.close_tab", true) {
-            docking.layouts.current().change(|a| a.close_tab(which));
-        }
-        m.line();
-        if said(m, "menu.close_area", !full && docking.layouts.current().now.can_leave(which, false)) {
-            docking.layouts.current().change(|a| a.close(which));
-        }
+        add |= rows(docking, m, at);
     });
-    if let (true, Some(at)) = (add_a_tab, ctx.pointer_latest_pos()) {
+    menu::show(ctx, id.with("menu"), |m| add |= rows(docking, m, at));
+    if let (true, Some(at)) = (add, ctx.pointer_latest_pos()) {
         menu::open(ctx, id.with("add"), at, tokens::MENU_MIN_WIDTH);
     }
     menu::show(ctx, id.with("add"), |m| {
-        for panel in Panel::ALL.into_iter().filter(|p| !at.area.tabs.contains(p)) {
-            if m.row(&Row { words: name_of(panel), ..Row::default() }) == Pointed::Chosen {
-                docking.layouts.current().change(|a| a.add_tab(which, panel));
-            }
+        let others: Vec<_> = PANELS.into_iter().filter(|p| !at.area.tabs.contains(p)).collect();
+        if let Some(panel) = panels(m, &others, None) {
+            docking.layouts.current().change(|a| a.add_tab(which, panel));
         }
     });
 }
 
+fn panels(m: &mut Menu<'_>, all: &[Panel], now: Option<Panel>) -> Option<Panel> {
+    let chosen = all.iter().copied().filter(|panel| {
+        let row =
+            Row { words: name_of(*panel), icon: Some(sign_of(*panel)), current: Some(*panel) == now, ..Row::default() };
+        m.row(&row) == Pointed::Chosen
+    });
+    chosen.last()
+}
+
+/// `true` = he wants another panel in a tab here.
+fn rows(docking: &mut Docking, m: &mut Menu<'_>, at: &AreaAt) -> bool {
+    let which = at.area.panel();
+    let full = docking.maximized.is_some();
+    let can_split = !full && !docking.layouts.current().now.free().is_empty();
+    for (words, across) in [(("menu.split_across", "split_across"), true), (("menu.split_down", "split_down"), false)] {
+        if said(m, words, can_split) {
+            docking.layouts.current().change(|a| a.split(which, across, 0.5, false));
+        }
+    }
+    m.line();
+    if said(m, if full { ("menu.restore", "restore") } else { ("menu.maximize", "maximize") }, true) {
+        docking.maximize(Some(which));
+    }
+    if at.tree > 0 {
+        if said(m, ("menu.dock", "side_right"), !full) {
+            docking.layouts.current().change(|a| a.dock_window(which));
+        }
+    } else if said(m, ("menu.float", "float"), !full && docking.layouts.current().now.can_leave(which, false)) {
+        docking.layouts.current().change(|a| a.float(which, false, [0.3, 0.2, 0.4, 0.5]).is_some());
+    }
+    m.line();
+    if said(m, (if at.area.tabbed { "menu.remove_tabs" } else { "menu.make_tabs" }, "tabs"), true) {
+        docking.layouts.current().change(|a| a.set_tabbed(which, !at.area.tabbed));
+    }
+    let add = at.area.tabbed && said(m, ("menu.add_tab", "plus"), true);
+    if at.area.tabbed && at.area.tabs.len() > 1 && said(m, ("menu.close_tab", "close"), true) {
+        docking.layouts.current().change(|a| a.close_tab(which));
+    }
+    m.line();
+    if said(m, ("menu.close_area", "close"), !full && docking.layouts.current().now.can_leave(which, false)) {
+        docking.layouts.current().change(|a| a.close(which));
+    }
+    add
+}
+
 pub(super) fn divider(docking: &mut Docking, ctx: &Context, id: Id, divider: &DividerAt) {
     menu::show(ctx, id.with("menu"), |m| {
-        if said(m, "menu.swap_sides", true) {
+        if said(m, ("menu.swap_sides", "swap"), true) {
             docking.on_split(divider, |s| {
                 std::mem::swap(&mut s.first, &mut s.second);
                 s.part = 1.0 - s.part;
             });
         }
-        if said(m, "menu.equal_sizes", true) {
+        if said(m, ("menu.equal_sizes", if divider.across { "split_across" } else { "split_down" }), true) {
             docking.on_split(divider, |s| s.part = 0.5);
         }
     });
 }
 
-fn said(menu: &mut Menu<'_>, label: &str, can: bool) -> bool {
-    menu.row(&Row { words: app_labels::text(label), grey: !can, ..Row::default() }) == Pointed::Chosen
+/// What does the same without the menu stands to the right: `<label>_key`.
+fn said(menu: &mut Menu<'_>, (label, icon): (&str, &str), can: bool) -> bool {
+    let by_hand = match label {
+        "menu.maximize" | "menu.restore" => app_commands::keys::key_of("area.maximize"),
+        _ => app_labels::get(&format!("{label}_key")).map(|l| l.text.as_str()),
+    };
+    let danger = label == "menu.close_area";
+    let row =
+        Row { words: app_labels::text(label), icon: Some(icon), key: by_hand, grey: !can, danger, ..Row::default() };
+    menu.row(&row) == Pointed::Chosen
 }

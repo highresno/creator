@@ -222,3 +222,21 @@ fn a_label_can_have_any_colour() {
     let label = bench.window().desk.app.store.project().layer(layer).and_then(|l| l.color.clone());
     assert!(label.is_some_and(|l| l.starts_with('#')));
 }
+
+#[test]
+fn the_value_he_changes_by_hand_in_the_viewer_is_lit() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    bench.point(500.0, 300.0);
+    let layer = bench.window().desk.app.session.active.unwrap();
+    let lit = |bench: &mut Bench, param| {
+        let at = app_project::Address::layer(layer, param);
+        bench.window().desk.app.is_changed_by_hand(&at)
+    };
+    bench.key(egui::Modifiers::NONE, egui::Key::S);
+    bench.point(1270.0, 420.0);
+    bench.settle();
+    assert!(lit(&mut bench, "scale") && !lit(&mut bench, "rotation"));
+    bench.picture("scaling");
+    bench.key(egui::Modifiers::NONE, egui::Key::Enter);
+    assert!(!lit(&mut bench, "scale"));
+}

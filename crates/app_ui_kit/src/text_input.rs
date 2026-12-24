@@ -33,7 +33,12 @@ pub fn bare(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
 pub fn search(ui: &mut Ui, id: Id, rect: Rect, text: &mut String) -> bool {
     ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface());
     paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
-    let response = bare(ui, id, rect.shrink2(egui::vec2(tokens::SPACE_2, 0.0)), text, Type::Menu, Align::LEFT);
+    let inside = rect.shrink2(egui::vec2(tokens::SPACE_2, 0.0));
+    if text.is_empty() {
+        let hint = app_labels::text("search.field");
+        paint::text_in(ui.painter(), inside, egui::Align2::LEFT_CENTER, hint, Type::Menu, tokens::TEXT_MUTED);
+    }
+    let response = bare(ui, id, inside, text, Type::Menu, Align::LEFT);
     if !response.has_focus() {
         response.request_focus();
     }

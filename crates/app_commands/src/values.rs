@@ -6,6 +6,7 @@
 use crate::App;
 use crate::space_cmds::make_with_depth;
 use crate::value_rows::owners_on;
+use crate::view::Operation;
 use app_project::{Address, CompId, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
 use app_time::Fps;
 use std::collections::BTreeSet;
@@ -101,6 +102,12 @@ impl App {
             e.comp(comp)?.fps = fps;
             Ok(())
         })
+    }
+
+    /// He is changing this value by hand in the viewer: moving, scaling, turning or placing the anchor.
+    pub fn is_changed_by_hand(&self, at: &Address) -> bool {
+        let steps = Operation::ALL.map(Operation::step);
+        self.store.drag_that_changes(at).is_some_and(|name| name == "step.anchor" || steps.contains(&name))
     }
 
     /// How the two numbers of this value hang together now.

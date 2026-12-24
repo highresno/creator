@@ -24,10 +24,10 @@ use app_commands::{TimelineTool, ViewRequest};
 use app_project::{Comp, CompId, Span, Thing, TrackId};
 use app_time::Frame;
 use app_ui_kit::menu::{self, Row};
-use app_ui_kit::paint::{dashes, hairline, standing_line};
+use app_ui_kit::paint::{dashed, dashes, hairline, standing_line};
 use app_ui_kit::panel::{divider, inside};
 use app_ui_kit::pointer::{self, Moved, moved};
-use app_ui_kit::{Context, Desk, Id, Rect, Sense, Ui, fields, icons, keys, pie, pos2, rename, tokens, vec2};
+use app_ui_kit::{Context, Desk, Id, Rect, Sense, Ui, buttons, fields, icons, keys, pie, pos2, rename, tokens, vec2};
 use groups::Groups;
 use hand::{Click, Hand, Wish};
 use rows::{Holds, Rows};
@@ -95,6 +95,15 @@ struct Parts {
     groups: Option<Rect>,
 }
 
+/// With nothing open it is a place to drop what a new comp is made from.
+fn empty(ui: &mut Ui, desk: &mut Desk, body: Rect) {
+    dashed(ui.painter(), body, tokens::BORDER_CONTROL);
+    icons::icon(ui.painter(), &icons::of_command("comp.switch"), body.center(), tokens::TILE, tokens::TEXT_MUTED);
+    let over = ui.interact(body, ui.scope_id().with("empty"), Sense::hover());
+    buttons::tip(over, app_labels::text("timeline.drop_for_comp"), None);
+    media_drop::into_new_comp(ui, desk, body);
+}
+
 impl Timeline {
     pub fn fit(&mut self) {
         self.moved = false;
@@ -129,7 +138,7 @@ impl Timeline {
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect) {
         ui.painter().rect_filled(body, tokens::SQUARE, tokens::bg());
-        let Some(comp) = desk.app.comp().cloned() else { return media_drop::into_new_comp(ui, desk, body) };
+        let Some(comp) = desk.app.comp().cloned() else { return empty(ui, desk, body) };
         desk.app.tidy_timeline();
         let parts = self.parts(desk, body);
         self.look(ui, desk, &comp, &parts);

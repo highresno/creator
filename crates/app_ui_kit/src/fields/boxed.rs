@@ -44,8 +44,8 @@ impl Boxed<'_> {
         let spec = ParamSpec::number("part_of_a_value", 0.0).range(0.0, self.most);
         let spec = spec.feel(step, 10.0 * step, self.decimals).not_keyable();
         let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };
-        let (_, change) = NumberBox { shown, spec: &spec, unit: "", slider: false, read: None, quiet: false }
-            .show(ui, id, rect, ground);
+        let (_, change) =
+            NumberBox { shown, spec: &spec, unit: "", slider: false, read: None, ink: None }.show(ui, id, rect, ground);
         // The box counts from where it was when he took hold of it.
         let start = id.with("start");
         let dragging = desk.app.store.is_dragging();

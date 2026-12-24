@@ -28,7 +28,7 @@ impl Media {
         let picked = &desk.app.session.media.picked;
         let picked: Vec<&Entry> = self.seen.all.iter().filter(|e| picked.contains(&e.thing)).collect();
         match picked.as_slice() {
-            [] => quiet_icon(ui, rect, "panel_media"),
+            [] => quiet_icon(ui, rect, "panel_media", tokens::ICON),
             [one] => {
                 let one = (*one).clone();
                 scroll::down(ui, "one", |ui| self.one(ui, desk, &one));
@@ -122,7 +122,7 @@ impl Media {
         let height = (wide * 9.0 / 16.0).round();
         let whole = room(ui, tokens::SPACE_2 + height);
         let picture = Rect::from_min_size(whole.min + vec2(tokens::SPACE_2, tokens::SPACE_2), vec2(wide, height));
-        let has_time = entry.seconds > 0.0 && entry.item.is_some() && !entry.missing;
+        let has_time = thumbs::has_time(entry);
         let state = &mut self.details;
         let over = ui.interact(picture, ui.scope_id().with("preview"), Sense::click_and_drag());
         let pointer = over.interact_pointer_pos().or(over.hover_pos()).filter(|_| has_time && !state.playing);

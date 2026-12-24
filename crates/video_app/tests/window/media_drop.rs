@@ -19,9 +19,7 @@ fn with_media(commands: &[&str], head: f32) -> Bench {
     let mut bench = Bench::with(commands);
     let films = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../app_media/tests/files"));
     bench.window().dropped(["film_rate.mp4", "h264_groups.mov", "voice.ogg"].iter().map(|n| films.join(n)).collect());
-    bench.press(21.0, head);
-    // The list opens upwards where there is no room under it.
-    bench.press(42.0, if head == VIEWER { 199.0 } else { 640.0 });
+    bench.show_media(head);
     bench.until("the files are in", |bench| app(bench).store.project().media().count() == 3);
     bench.settle();
     bench

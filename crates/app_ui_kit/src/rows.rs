@@ -211,6 +211,9 @@ fn value_row(
     (names, columns): (f32, Columns),
 ) {
     let inside = insides(row);
+    let id = ui.scope_id().with(("value", at));
+    let field_of = Field { at, spec, id, small: false };
+    let columns = columns.holding(ui, desk, &field_of, inside.width());
     let wide = columns.width().unwrap_or(inside.width() - names - tokens::SPACE_2);
     let name = name_of(spec);
     let field = match spec.control() {
@@ -222,8 +225,6 @@ fn value_row(
     let is_one = spec.control() == Control::NumberField && spec.unit != Unit::Degrees;
     let end = if is_one { columns.single(inside).left() } else { field.left() };
     let label = inside.with_max_x(end - tokens::SPACE_2);
-    let id = ui.scope_id().with(("value", at));
-    let field_of = Field { at, spec, id, small: false };
     let was = ui.opacity();
     if !desk.app.store.project().counts(at.owner, spec) {
         ui.multiply_opacity(tokens::DISABLED);
@@ -231,7 +232,8 @@ fn value_row(
     let response = named_and_dragged(ui, desk, &field_of, label);
     with_note(desk, at, response);
     control(ui, desk, &field_of, field, columns);
-    text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT_MUTED);
+    let ink = if desk.app.is_changed_by_hand(at) { tokens::ACCENT } else { tokens::TEXT_MUTED };
+    text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, ink);
     ui.set_opacity(was);
 }
 
@@ -240,12 +242,12 @@ pub fn height_of_one(ui: &Ui, desk: &Desk, (at, spec): (&Address, &ParamSpec), w
     tall(ui, desk, at, spec, wide).unwrap_or(usual) + code::height(ui, desk, at, wide)
 }
 
-/// One value in a row by itself, as on a node: its field takes what its own name leaves. `draw_name` = the room for the
-/// name, for who lets him change it there.
+/// One value in a row by itself, as on a node: its field takes what `names`, the widest name of its block, leaves.
+/// `draw_name` = the room for the name, for who lets him change it there.
 pub fn one(
     ui: &mut Ui,
     desk: &mut Desk,
-    (at, spec): (&Address, &ParamSpec),
+    (at, spec, names): (&Address, &ParamSpec, f32),
     row: Rect,
     draw_name: impl FnOnce(&mut Ui, &mut Desk, Rect, &str),
 ) {
@@ -265,7 +267,7 @@ pub fn one(
     }
     let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
     let name = name_of(spec);
-    let own = width(ui.painter(), &name, Type::Label).min(inside.width() / 2.0);
+    let own = names.min(inside.width() / 2.0);
     let left = match (spec.control(), columns.width()) {
         (Control::NumberPair | Control::NumberField, Some(wide)) => inside.right() - wide,
         _ => inside.left() + own + tokens::SPACE_2,

@@ -7,6 +7,9 @@ use app_ui_kit::panel::small_button;
 use app_ui_kit::{Desk, Rect, Sense, Stroke, Ui, tokens};
 
 pub fn show(ui: &mut Ui, desk: &mut Desk, head: Rect, searches: &mut Searches) {
+    if desk.app.comp().is_none() {
+        return;
+    }
     let right = ruler::range_fields(ui, desk, head);
     let auto = small_button(head, right - 30.0);
     auto_key(ui, desk, auto);

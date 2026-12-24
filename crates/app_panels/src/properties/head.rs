@@ -66,7 +66,7 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, layer: &Layer, head: Rect) {
         Type::Label,
         tokens::TEXT_MUTED,
     );
-    let seen = !matches!(layer.kind, LayerKind::Audio { .. });
+    let seen = !matches!(layer.kind, LayerKind::Audio { .. } | LayerKind::Camera);
     if let Some(comp) = desk.app.comp().filter(|_| seen) {
         // What its letters or shapes take, where it has any.
         let around = desk.app.layer_box(layer.id).map(|[x0, y0, x1, y1]| [x1 - x0, y1 - y0]);

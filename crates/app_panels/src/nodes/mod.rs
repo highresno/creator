@@ -14,7 +14,7 @@ pub(crate) mod picker;
 mod seen;
 mod side;
 
-use crate::label_menu;
+use crate::{corner, label_menu};
 use app_commands::nodes::NodesRequest;
 use app_project::{GraphId, Thing};
 use app_ui_kit::buttons::{Button, count, tip};
@@ -58,6 +58,7 @@ impl Nodes {
     }
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect) {
+        desk.app.keep_shown_graph();
         let has_side = !desk.app.session.nodes.side_closed && desk.app.shown_graph().is_some();
         let beside = if has_side { tokens::NODES_SIDE.min(body.width() / 2.0) } else { 0.0 };
         let (canvas, side) = body.split_left_right_at_x(body.right() - beside);
@@ -77,6 +78,7 @@ impl Nodes {
             let done = desk.app.show_input_at(&key, [x - 24.0, y - 14.0]);
             desk.check(done);
         }
+        not_all(ui, desk, body);
         self.floating(ui.ctx(), desk);
     }
 
@@ -122,6 +124,21 @@ impl Nodes {
                 }
             }
         });
+    }
+}
+
+/// Says in the corner that some nodes are alone, and that the viewer shows a node, until he ends it there.
+fn not_all(ui: &Ui, desk: &mut Desk, body: Rect) {
+    let (solo, looks) = (desk.app.session.nodes.solo.len(), desk.app.looked_at().is_some());
+    let button = |words: &str, end: &str, up| {
+        let (_, response) = corner::show(ui, body, words, None, 0, up);
+        tip(response, app_labels::text(end), None).clicked()
+    };
+    if solo > 0 && button(&corner::solo_words(solo), "nodes.solo_end", 0) {
+        desk.app.session.nodes.solo.clear();
+    }
+    if looks && button(app_labels::text("nodes.looking"), "nodes.stop_looking", usize::from(solo > 0)) {
+        desk.app.session.nodes.looked_at = None;
     }
 }
 

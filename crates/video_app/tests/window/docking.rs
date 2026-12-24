@@ -121,13 +121,13 @@ fn a_panel_gets_tabs_and_they_are_dragged_out_again() {
     let menu = pos2(700.0, viewer.top() + 14.0);
     bench.click(PointerButton::Secondary, menu);
     bench.picture("panel_menu");
-    // Six panels, two ways to cut, maximize, float, make tabs, and three lines between.
-    bench.press(menu.x + 40.0, menu.y + 4.0 + 10.5 * 28.0 + 3.0 * 9.0);
+    // Two ways to cut, maximize, float, make tabs, and two lines between.
+    bench.press(menu.x + 40.0, menu.y + 4.0 + 4.5 * 28.0 + 2.0 * 9.0);
     let first = tab_width(&bench, "editor.viewer");
     bench.press(viewer.left() + 5.0 + first + 13.0, viewer.top() + 14.0);
-    bench.press(viewer.left() + 5.0 + first + 40.0, viewer.top() + 14.0 + 14.0 + 4.0 + 14.0 + 2.0 * 28.0);
+    bench.press(viewer.left() + 5.0 + first + 40.0, viewer.top() + 14.0 + 14.0 + 4.0 + 14.0 + 3.0 * 28.0);
     bench.picture("tabs");
-    assert_eq!(place(&mut bench, "nodes"), viewer, "Timeline, Properties, Nodes, Media are offered");
+    assert_eq!(place(&mut bench, "nodes"), viewer, "Properties, Timeline, Media, Nodes and Render are offered");
     bench.press(viewer.left() + 40.0, viewer.top() + 14.0);
     assert_eq!(place(&mut bench, "viewer"), viewer);
     let tab = [viewer.left() + 5.0 + first + 40.0, viewer.top() + 14.0];

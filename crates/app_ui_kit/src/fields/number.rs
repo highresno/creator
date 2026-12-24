@@ -4,9 +4,11 @@ use super::value_menu::where_it_is;
 use super::{Field, code, fill, follows, now, touched};
 use crate::buttons::{Button, tip};
 use crate::number_box::{Change, NumberBox};
-use crate::{Desk, numbers, tokens};
+use crate::paint::width;
+use crate::tokens::{self, Type};
+use crate::{Desk, numbers};
 use app_commands::{Link, Part};
-use app_project::schema::{Control, ParamSpec};
+use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Value};
 use egui::{CursorIcon, Rect, Response, Ui, vec2};
 
@@ -16,7 +18,8 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
     let Some(shown) = now(desk, field.at).and_then(|v| part.read(&v)) else { return };
     let unit = if matches!(part, Part::X | Part::Y) { "" } else { part_unit(field.spec, part) };
     let slider = field.spec.control() == Control::Slider && !field.small;
-    let number = NumberBox { shown, spec: &spec, unit, slider, read: None, quiet: false };
+    let ink = desk.app.is_changed_by_hand(field.at).then_some(tokens::ACCENT);
+    let number = NumberBox { shown, spec: &spec, unit, slider, read: None, ink };
     let (response, change) = number.show(ui, id, rect, |hover, plain| fill(desk, field, hover, plain));
     if let Some(response) = response {
         marked(ui, desk, field, &response, component(part));
@@ -28,8 +31,8 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
 pub(super) fn by_name(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: Response) -> Response {
     let response = response.on_hover_and_drag_cursor(CursorIcon::ResizeHorizontal);
     if let Some(shown) = now(desk, field.at).and_then(|v| Part::Whole.read(&v)) {
-        let change = NumberBox { shown, spec: field.spec, unit: "", slider: false, read: None, quiet: false }
-            .scrub(ui, &response);
+        let change =
+            NumberBox { shown, spec: field.spec, unit: "", slider: false, read: None, ink: None }.scrub(ui, &response);
         took(ui, desk, field, Part::Whole, change);
     }
     response
@@ -80,6 +83,20 @@ fn marked(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: &Response, comp
         let at = response.rect.left_center() + vec2(tokens::SPACE_1 + tokens::DRIVER_DOT / 2.0, 0.0);
         ui.painter().circle_filled(at, tokens::DRIVER_DOT / 2.0, tokens::DRIVER);
     }
+}
+
+/// How wide the boxes of a value must be to hold its numbers.
+pub(super) fn needs(ui: &Ui, desk: &Desk, field: &Field<'_>) -> f32 {
+    let parts: &[Part] = match field.spec.control() {
+        Control::NumberPair => &[Part::X, Part::Y],
+        Control::NumberField if field.spec.unit != Unit::Degrees => &[Part::Whole],
+        _ => return 0.0,
+    };
+    let Some(value) = now(desk, field.at) else { return 0.0 };
+    let unit = if parts.len() == 1 { numbers::unit(field.spec.unit) } else { "" };
+    let written = |part: &Part| Some(numbers::shown(part.read(&value)?, field.spec.decimals) + unit);
+    let widths = parts.iter().filter_map(written).map(|words| width(ui.painter(), &words, Type::Number));
+    widths.fold(0.0, f32::max) + tokens::SPACE_3
 }
 
 /// Turns are whole numbers and need a slow hand.

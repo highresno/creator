@@ -13,7 +13,7 @@ use app_project::schema::GRAPH_EFFECT;
 use app_project::{Address, Family, KeyId, LayerKind, Thing};
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::fields::{Columns, Field, control};
-use app_ui_kit::icons::{icon, of_part};
+use app_ui_kit::icons::{icon, of_item, of_part};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::{bottom_line, diamond, hairline, text_in, width};
 use app_ui_kit::tokens::{self, Type};
@@ -133,7 +133,7 @@ fn head(
     let mut right = rect.right() - tokens::SPACE_2;
     if let Some((family, item)) = item {
         let muted = if shown { tokens::ACCENT } else { tokens::TEXT_MUTED };
-        sign(ui, &of_part(family, item.kind.as_str()), shade(muted));
+        sign(ui, &of_item(family, item), shade(muted));
         if off || ui.rect_contains_pointer(rect) {
             let eye = Rect::from_center_size(pos2(right - 10.0, middle), vec2(20.0, 20.0));
             let words = app_labels::text(if off { "effect_list.turn_on" } else { "effect_list.turn_off" });

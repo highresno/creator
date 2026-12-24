@@ -134,7 +134,7 @@ impl Docking {
         }
         let (sign, rest) = panel::sign(ui, which, parts.head);
         if sign.clicked() {
-            menu::open(ui.ctx(), id.with("menu"), sign.rect.left_bottom() + vec2(0.0, 2.0), tokens::MENU_MIN_WIDTH);
+            menu::open_by(ui.ctx(), id.with("sign"), sign.rect);
         }
         menus::area(self, ui.ctx(), id, at);
         draw(ui, desk, which, Inside { head: rest, body: parts.body });
