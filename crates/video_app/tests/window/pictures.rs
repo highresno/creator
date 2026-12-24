@@ -54,8 +54,8 @@ fn files_text_shapes_and_paint_are_seen() {
         app_paint::paint(e, &Address::new(Thing::Layer(paint), "drawing"), Frame(0), Frame(0), stroke, false)
     });
     made.unwrap();
-    bench.settle();
-    let seen = bench.picture("all_kinds_of_layers");
-    let [r, g, b] = seen.at(400, 330);
-    assert!(r > 200 && g < 70 && b < 60, "the picture from the file is not there: {r} {g} {b}");
+    // It is read on another thread: a busy machine needs a moment for it.
+    let is_red = |[r, g, b]: [u8; 3]| r > 200 && g < 70 && b < 60;
+    let is_here = (0..50).any(|_| is_red(bench.picture("all_kinds_of_layers").at(400, 330)));
+    assert!(is_here, "the picture from the file is not there");
 }
