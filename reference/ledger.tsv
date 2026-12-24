@@ -360,7 +360,7 @@ effect.lens_distortion	8	not_verified	app_render/tests/pictures/shapes.rs::a_ben
 effect.luma_key	8	not_verified	app_render/tests/pictures/colors.rs::keys_and_spill_give_what_their_formula_says
 effect.map_range	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
 effect.mirror_tile	8	not_verified	app_render/tests/pictures/shapes.rs::tiles_and_blocks_repeat_and_average
-effect.paint	8	partial	app_paint/tests/paint/strokes.rs::a_drawing_paints_itself_in_the_order_it_was_painted
+effect.paint	8	not_verified	video_app/tests/window/drawing.rs::he_paints_erases_and_sets_the_brush_with_the_pointer
 effect.pixelate	8	not_verified	app_render/tests/pictures/shapes.rs::tiles_and_blocks_repeat_and_average
 effect.posterize	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
 effect.radial_blur	8	not_verified	app_render/tests/pictures/shapes.rs::blurs_stay_in_the_layer_or_run_past_it
@@ -370,7 +370,7 @@ effect.shrink_grow_matte	8	not_verified	app_render/tests/pictures/shapes.rs::a_m
 effect.spill_suppressor	8	not_verified	app_render/tests/pictures/colors.rs::keys_and_spill_give_what_their_formula_says
 effect.transform	8	not_verified	app_render/tests/pictures/shapes.rs::transform_moves_turns_and_scales_from_the_middle_of_the_layer
 effect.voronoi	8	not_verified	app_render/tests/pictures/shapes.rs::cells_have_a_middle_an_edge_and_a_color
-effect.vshape	8	partial	app_path/tests/path/shapes.rs::a_shape_is_filled_and_stroked_from_its_values
+effect.vshape	8	not_verified	video_app/tests/window/drawing.rs::a_dragged_rectangle_becomes_a_vector_layer_and_the_next_one_lands_in_it
 effect.white_balance	8	not_verified	app_render/tests/pictures/colors.rs::a_warm_picture_is_as_bright_as_before
 command.km.marker	9	not_verified	app_commands/tests/timeline.rs::markers_are_set_walked_picked_and_deleted
 command.layer.group_add	9	not_verified	app_commands/tests/timeline.rs::layers_alone_and_groups_of_them
