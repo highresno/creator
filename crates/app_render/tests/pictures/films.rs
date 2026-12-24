@@ -1,13 +1,13 @@
 //! Films and pictures from files, held up against `app_media::to_rgba` and `app_color`, which say what is right.
 
 use crate::scene::{RED, SIZE, Scene, near};
-use app_media::{Chroma, Coding, Layout, Matrix, Picture, to_rgba};
+use app_media::{Chroma, Coding, Layout, Matrix, MediaError, Picture, to_rgba};
 use app_project::{LayerId, LayerKind, MediaFacts, MediaItem, MediaKind, Thing, Value};
 use app_render::{MediaPictures, RenderError, Shot};
 use app_time::{Fps, Frame};
 use std::sync::{Arc, Mutex};
 
-type Answer = Option<Result<Arc<Picture>, String>>;
+type Answer = Option<Result<Arc<Picture>, MediaError>>;
 
 /// Files that are only made up. `None` = not read yet.
 struct Files {
@@ -128,7 +128,7 @@ fn every_colour_profile_is_the_same_on_the_card() {
                 let color = [x * 4, 255 - x * 4, x * 2].map(|n| f64::from(n) / 255.0);
                 let mut light = profile.to_linear(color);
                 if is_soft && profile.is_bright() {
-                    light = light.map(app_color::soften);
+                    light = app_color::soften_color(light);
                 }
                 let there = is.at(u32::from(x), 5);
                 for (is, wanted) in there.iter().zip(light) {
@@ -188,7 +188,7 @@ fn until_a_frame_is_here_the_last_one_stands() {
 
 #[test]
 fn a_file_that_can_not_be_read_is_left_out_but_stops_an_export() {
-    let mut files = Files::new(|_| Some(Err("broken".into())));
+    let mut files = Files::new(|_| Some(Err(MediaError::Impossible("broken".into()))));
     let mut scene = Scene::new();
     scene.solid(RED);
     film(&mut scene, files.clone(), SIZE);
@@ -197,7 +197,7 @@ fn a_file_that_can_not_be_read_is_left_out_but_stops_an_export() {
     Arc::get_mut(&mut files).unwrap().is_strict = true;
     scene.sources.media = files;
     let answer = scene.renderer.light(scene.store.project(), &scene.shot(), &scene.sources);
-    assert!(matches!(answer, Err(RenderError::File(_))), "{answer:?}");
+    assert!(matches!(answer, Err(RenderError::File { .. })), "{answer:?}");
 }
 
 #[test]

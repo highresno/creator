@@ -1,6 +1,6 @@
 //! What the engine is given besides the project: fonts, the code on values, and the pictures in his files.
 
-use app_media::{MediaPool, Picture, Purpose, Want};
+use app_media::{MediaError, MediaPool, Picture, Purpose, Want};
 use app_project::{Expressions, MediaItem};
 use app_text::Fonts;
 use app_time::Frame;
@@ -18,7 +18,7 @@ pub struct Sources {
 pub trait MediaPictures: Send + Sync {
     /// `None` = not here yet. The engine then shows the last one it had, and is asked again when it comes.
     /// `frame` counts in the file's own rate.
-    fn picture(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, String>>;
+    fn picture(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>>;
 
     /// These are needed now or soon, the most urgent first.
     fn prepare(&self, _: Vec<(Arc<MediaItem>, Frame)>) {}
@@ -33,7 +33,7 @@ pub trait MediaPictures: Send + Sync {
 pub struct NoMedia;
 
 impl MediaPictures for NoMedia {
-    fn picture(&self, _: &MediaItem, _: Frame) -> Option<Result<Arc<Picture>, String>> {
+    fn picture(&self, _: &MediaItem, _: Frame) -> Option<Result<Arc<Picture>, MediaError>> {
         None
     }
 }
@@ -61,10 +61,9 @@ impl Files {
 }
 
 impl MediaPictures for Files {
-    fn picture(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, String>> {
+    fn picture(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>> {
         let want = self.want(item, frame);
-        let answer = if self.is_strict() { Some(self.pool.get(&want)) } else { self.pool.peek(&want) };
-        answer.map(|a| a.map_err(|why| why.to_string()))
+        if self.is_strict() { Some(self.pool.get(&want)) } else { self.pool.peek(&want) }
     }
 
     fn prepare(&self, wants: Vec<(Arc<MediaItem>, Frame)>) {

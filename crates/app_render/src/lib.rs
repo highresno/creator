@@ -7,6 +7,7 @@
 mod blend;
 mod compose;
 mod content;
+mod deliver;
 mod effects;
 mod engine;
 mod error;

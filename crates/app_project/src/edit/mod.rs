@@ -73,6 +73,7 @@ impl<'a> Edit<'a> {
                 markers: Vec::new(),
                 groups: Vec::new(),
                 filing: Default::default(),
+                color_view: Default::default(),
             }),
         );
         let _ = self.add_track(id, None);

@@ -46,3 +46,6 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Layout changes are undone from the menu of the app's sign and from search, not with Ctrl+Alt+Z | That key is not in the list he approved | yes |
 | 2026-12-24 | Esc does not end a maximized panel, Tab does | Esc lets go of what is picked | yes |
 | 2026-12-24 | Layouts, open comps and settings are kept in the app's own folder | The prototype had them in the browser | no |
+| 2026-12-24 | Text, shapes and paint are drawn as outlines at the size they are seen, never from a stored picture | Sharp at every scale and every zoom | yes |
+| 2026-12-24 | A radial or linear gradient in a mask, a painted mask and a shape are put together at 32 bit | No steps in soft masks | no |
+| 2026-12-24 | While a frame of a film is being read the one before stands | The window never waits | no |

@@ -100,6 +100,12 @@ pub fn soften(x: f64) -> f64 {
     KNEE + (1.0 - KNEE) * over / (over + 1.0)
 }
 
+/// A colour gets softer as a whole, after its brightest part, so it keeps its hue.
+pub fn soften_color(light: [f64; 3]) -> [f64; 3] {
+    let most = light.into_iter().fold(KNEE, f64::max);
+    light.map(|x| x * soften(most) / most)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

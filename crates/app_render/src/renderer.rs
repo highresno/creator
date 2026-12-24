@@ -7,7 +7,7 @@ use crate::picture::Picture;
 use crate::pool::{SHOWN, Texture};
 use crate::{Gpu, RenderError, Sources};
 use app_paint::StrokeShapes;
-use app_project::{CompId, Eval, Expressions, LayerId, Project};
+use app_project::{ColorView, CompId, Eval, Expressions, LayerId, Project};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -43,16 +43,27 @@ impl Renderer {
         Self { passes: Passes::new(gpu), films: Films::default(), strokes: StrokeShapes::default() }
     }
 
-    /// The comp in linear light, for the export.
+    /// The comp in linear light.
     pub fn light(&mut self, project: &Project, shot: &Shot, sources: &Sources) -> Result<Picture, RenderError> {
+        let is_hdr = view(project, shot).is_hdr();
+        self.light_for((project, shot, sources), is_hdr)
+    }
+
+    pub(crate) fn light_for(
+        &mut self,
+        (project, shot, sources): (&Project, &Shot, &Sources),
+        is_hdr: bool,
+    ) -> Result<Picture, RenderError> {
         let detail = 1.0 / f64::from(shot.divide.max(1));
+        self.films.begin(is_hdr);
         self.on_stage(project, shot, sources, |stage| stage.comp(shot.comp, shot.frame, detail))
     }
 
     /// The comp as the screen shows it.
     pub fn shown(&mut self, project: &Project, shot: &Shot, sources: &Sources) -> Result<Arc<Texture>, RenderError> {
         let light = self.light(project, shot, sources)?;
-        self.passes.watched(|passes| Ok(for_screen(passes, &light)))
+        let view = view(project, shot);
+        self.passes.watched(|passes| Ok(for_screen(passes, &light, view)))
     }
 
     /// Pictures that were not here yet were left out, or an earlier one is shown.
@@ -72,7 +83,6 @@ impl Renderer {
             None => Eval::new(project),
         };
         let (films, strokes) = (&mut self.films, &mut self.strokes);
-        films.begin();
         let made = self.passes.watched(|passes| {
             let mut stage = Stage::new(passes, &eval, sources, (films, strokes), shot);
             let made = work(&mut stage)?;
@@ -83,8 +93,22 @@ impl Renderer {
     }
 }
 
-pub(crate) fn for_screen(passes: &mut Passes, light: &Picture) -> Arc<Texture> {
+pub(crate) fn for_screen(passes: &mut Passes, light: &Picture, view: ColorView) -> Arc<Texture> {
     let target = passes.room_for(light.texture.size(), SHOWN);
-    passes.draw(shader!("show"), &[], &[&light.texture], Onto::Nothing, &target);
+    passes.draw(shader!("show"), &[[view_number(view), 0.0, 0.0, 0.0]], &[&light.texture], Onto::Nothing, &target);
     target
+}
+
+/// The view's place in `common.wgsl`.
+pub(crate) fn view_number(view: ColorView) -> f64 {
+    match view {
+        ColorView::Standard => 0.0,
+        ColorView::Agx => 1.0,
+        ColorView::HdrPq => 2.0,
+        ColorView::HdrHlg => 3.0,
+    }
+}
+
+pub(crate) fn view(project: &Project, shot: &Shot) -> ColorView {
+    project.comp(shot.comp).map_or_else(ColorView::default, |c| c.color_view)
 }

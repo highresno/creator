@@ -1,30 +1,30 @@
 # What the prototype can do, one row each. The rules are in docs/ledger.md. Columns: feature, step in the plan, status, proof or reason
-blend.add	3	open	
-blend.color	3	open	
-blend.color_burn	3	open	
-blend.color_dodge	3	open	
-blend.darken	3	open	
-blend.darker_color	3	open	
-blend.difference	3	open	
-blend.divide	3	open	
-blend.exclusion	3	open	
-blend.hard_light	3	open	
-blend.hard_mix	3	open	
-blend.hue	3	open	
-blend.lighten	3	open	
-blend.lighter_color	3	open	
-blend.linear_burn	3	open	
-blend.linear_light	3	open	
-blend.luminosity	3	open	
-blend.multiply	3	open	
-blend.normal	3	open	
-blend.overlay	3	open	
-blend.pin_light	3	open	
-blend.saturation	3	open	
-blend.screen	3	open	
-blend.soft_light	3	open	
-blend.subtract	3	open	
-blend.vivid_light	3	open	
+blend.add	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.color	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.color_burn	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.color_dodge	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.darken	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.darker_color	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.difference	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.divide	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.exclusion	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.hard_light	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.hard_mix	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.hue	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.lighten	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.lighter_color	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.linear_burn	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.linear_light	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.luminosity	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.multiply	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.normal	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.overlay	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.pin_light	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.saturation	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.screen	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.soft_light	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.subtract	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
+blend.vivid_light	3	not_verified	app_render/tests/pictures/blending.rs::every_blend_mode_gives_what_the_prototype_gives
 effect.curves	3	open	
 effect.gaussian_blur	3	open	
 command.app.keys	4	open	
@@ -479,3 +479,5 @@ command.part.move_down	8	partial	app_commands/tests/every_command.rs::all_picked
 command.part.move_up	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.part.reset	8	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
 command.properties.toggle_list	4	not_verified	video_app/tests/window/properties.rs::with_no_layer_picked_the_comp_is_shown
+rule.export_colors	5	not_verified	app_render/tests/pictures/views.rs::a_film_gets_exactly_what_the_viewer_shows
+rule.color_views	5	partial	app_render/tests/pictures/views.rs::a_view_changes_what_is_seen_and_not_the_light

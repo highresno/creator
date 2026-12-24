@@ -56,6 +56,47 @@ pub struct Comp {
     pub groups: Vec<LayerGroup>,
     #[serde(default, skip_serializing_if = "Filing::is_plain")]
     pub filing: Filing,
+    /// How its light is shown.
+    #[serde(default, skip_serializing_if = "ColorView::is_standard")]
+    pub color_view: ColorView,
+}
+
+/// How the light of a comp becomes the colours of a screen. It counts for the comp that is open or exported, not for one
+/// inside another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ColorView {
+    /// Colours are exactly as they were picked.
+    #[default]
+    Standard,
+    /// Bright light goes softly towards white, as in Blender.
+    Agx,
+    /// All the light of an HDR film, dimmed so that it fits on an ordinary screen.
+    HdrPq,
+    HdrHlg,
+}
+
+impl ColorView {
+    pub const ALL: [Self; 4] = [Self::Standard, Self::Agx, Self::HdrPq, Self::HdrHlg];
+
+    /// The words are in `app_labels` under `color_view.`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Standard => "standard",
+            Self::Agx => "agx",
+            Self::HdrPq => "hdr_pq",
+            Self::HdrHlg => "hdr_hlg",
+        }
+    }
+
+    /// Light above white is shown as it is, so it is not softened in the films either.
+    pub fn is_hdr(self) -> bool {
+        matches!(self, Self::HdrPq | Self::HdrHlg)
+    }
+
+    fn is_standard(&self) -> bool {
+        *self == Self::Standard
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

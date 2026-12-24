@@ -60,8 +60,10 @@ pub(crate) struct Films {
     clock: u64,
     wanted: Vec<Ahead>,
     is_waiting: bool,
+    /// The picture shows light above white, so it is not softened.
+    is_hdr: bool,
     fault: Option<RenderError>,
-    /// Said in the log already.
+    /// Files that the log has been told about.
     said: HashSet<String>,
 }
 
@@ -73,7 +75,8 @@ struct Ahead {
 }
 
 impl Films {
-    pub fn begin(&mut self) {
+    pub fn begin(&mut self, is_hdr: bool) {
+        self.is_hdr = is_hdr;
         self.wanted.clear();
         self.is_waiting = false;
         self.fault = None;
@@ -110,6 +113,7 @@ impl Films {
             self.wanted.push(Ahead { after, item: item.clone(), frame });
         }
         let (profile, is_soft) = item.color();
+        let is_soft = is_soft && !self.is_hdr;
         let key = Key {
             media: item.id,
             path: item.path.clone(),
@@ -141,11 +145,10 @@ impl Films {
                 Some(picture)
             }
             Some(Err(why)) => {
-                let why = format!("{}: {why}", item.path);
                 if media.is_strict() {
-                    self.fault = Some(RenderError::File(why));
-                } else if self.said.insert(why.clone()) {
-                    log::warn!("a picture is left out: {why}");
+                    self.fault = Some(RenderError::File { path: item.path.clone(), error: why });
+                } else if self.said.insert(item.path.clone()) {
+                    log::warn!("{} is left out: {why}", item.path);
                 }
                 None
             }

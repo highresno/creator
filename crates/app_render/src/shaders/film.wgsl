@@ -123,7 +123,9 @@ fn light(at: vec2i) -> vec4f {
     let bent = vec3f(curve(c.r), curve(c.g), curve(c.b));
     var out = vec3f(dot(rows[3].xyz, bent), dot(rows[4].xyz, bent), dot(rows[5].xyz, bent));
     if rows[2].w > 0.5 {
-        out = vec3f(soften(out.r), soften(out.g), soften(out.b));
+        // As a whole, after its brightest part, so it keeps its hue.
+        let most = max(0.7, max(out.r, max(out.g, out.b)));
+        out *= soften(most) / most;
     }
     return vec4f(out * c.a, c.a);
 }

@@ -18,10 +18,21 @@ impl Pixels {
 impl Renderer {
     /// Waits for the card. For the export, small pictures and tests; never on the window's thread.
     pub fn read(&mut self, texture: &Texture) -> Result<Pixels, RenderError> {
+        let bytes = self.bytes(texture)?;
+        let rgba = if texture.texture.format() == LIGHT {
+            bytes.as_chunks::<2>().0.iter().map(|b| half(u16::from_le_bytes(*b))).collect()
+        } else {
+            bytes.iter().map(|b| f32::from(*b) / 255.0).collect()
+        };
+        Ok(Pixels { size: texture.size(), rgba })
+    }
+
+    /// The numbers as they are on the card, row after row.
+    pub(crate) fn bytes(&mut self, texture: &Texture) -> Result<Vec<u8>, RenderError> {
         let card = |e: &dyn std::fmt::Display| RenderError::Card(e.to_string());
-        let size @ [width, height] = texture.size();
-        let wide = texture.texture.format() == LIGHT;
-        let row = (width * if wide { 8 } else { 4 }).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let [width, height] = texture.size();
+        let line = width * texture.texture.format().block_copy_size(None).unwrap_or(4);
+        let row = line.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let gpu = self.passes.gpu.clone();
         let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -43,14 +54,9 @@ impl Renderer {
         gpu.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None }).map_err(|e| card(&e))?;
         wait.recv().map_err(|e| card(&e))?.map_err(|e| card(&e))?;
         let bytes = buffer.slice(..).get_mapped_range().map_err(|e| card(&e))?;
-        let line = width as usize * if wide { 8 } else { 4 };
-        let lines = bytes.chunks(row as usize).filter_map(|r| r.get(..line));
-        let rgba = if wide {
-            lines.flat_map(|l| l.as_chunks::<2>().0.iter().map(|b| half(u16::from_le_bytes(*b)))).collect()
-        } else {
-            lines.flat_map(|l| l.iter().map(|b| f32::from(*b) / 255.0)).collect()
-        };
-        Ok(Pixels { size, rgba })
+        let mut all = Vec::with_capacity(line as usize * height as usize);
+        bytes.chunks(row as usize).filter_map(|r| r.get(..line as usize)).for_each(|r| all.extend_from_slice(r));
+        Ok(all)
     }
 }
 

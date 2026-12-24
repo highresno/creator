@@ -6,7 +6,7 @@
 
 mod curve;
 
-pub use curve::{Curve, from_linear, soften, to_linear};
+pub use curve::{Curve, from_linear, soften, soften_color, to_linear};
 
 /// What kind of picture a profile is for. The menu has a line between them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,7 +50,9 @@ impl Profile {
     /// Light that has been through the curve, as the screen shows it, 0 to 1. For small pictures; the engine does this
     /// on the card.
     pub fn shown(&self, light: [f64; 3], soft: bool) -> [f64; 3] {
-        self.with_primaries(light).map(|x| from_linear(if soft { soften(x) } else { x }).clamp(0.0, 1.0))
+        let light = self.with_primaries(light);
+        let light = if soft { soften_color(light) } else { light };
+        light.map(|x| from_linear(x).clamp(0.0, 1.0))
     }
 }
 
