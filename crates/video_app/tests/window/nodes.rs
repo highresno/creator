@@ -162,7 +162,7 @@ fn a_wire_let_go_over_nothing_offers_what_fits_on_it() {
     bench.let_go(to);
     bench.settle();
     let _ = bench.picture("nodes_offers");
-    bench.write("invert");
+    bench.write(app_labels::text("effect.invert"));
     bench.settle();
     bench.key(Modifiers::NONE, Key::Enter);
     bench.settle();
