@@ -2,10 +2,10 @@
 
 #![cfg(test)]
 
-use app_commands::nodes::What;
+use app_commands::nodes::{Line, What, may_join, shape};
 use app_commands::{App, Registry};
 use app_project::graph::kind;
-use app_project::{GraphId, ItemId};
+use app_project::{GraphId, ItemId, Socket};
 use std::collections::BTreeSet;
 
 fn run(app: &mut App, id: &str) {
@@ -187,4 +187,87 @@ fn a_node_shown_in_the_viewer_goes_through_its_outputs_and_off() {
     }
     run(&mut app, "nodes.show");
     assert_eq!(app.looked_at(), None);
+}
+
+fn socket(app: &App, kind: &str, key: &str) -> Socket {
+    Socket::new(node(app, kind), key)
+}
+
+#[test]
+fn a_wire_from_the_empty_socket_makes_an_input_like_the_value_it_goes_to() {
+    let mut app = start();
+    app.pick_nodes([node(&app, kind::IN)]);
+    run(&mut app, "nodes.add_gaussian_blur");
+    let (from, to) = (socket(&app, kind::IN, shape::NEW), socket(&app, "gaussian_blur", "radius"));
+    assert!(may_join(&app.board().unwrap().wiring, &from, &to));
+    app.join(&from, &to, None).unwrap();
+    let graph = app.open_graph().unwrap().clone();
+    assert_eq!(graph.inputs.len(), 1);
+    let key = graph.inputs[0].key.clone();
+    assert_eq!(graph.link_to(&to).unwrap().key, key);
+
+    // A name of his, and back to the one it had.
+    let line = Line::Input(key.clone());
+    let first = graph.inputs[0].name.clone();
+    app.rename_line(&line, "Softness").unwrap();
+    assert_ne!(app.open_graph().unwrap().inputs[0].name, first);
+    app.rename_line(&line, "").unwrap();
+    assert_eq!(app.open_graph().unwrap().inputs[0].name, first);
+
+    app.add_section(Some(&key)).unwrap();
+    let section = app.open_graph().unwrap().sections[0].key.clone();
+    assert_eq!(app.open_graph().unwrap().inputs[0].section.as_ref(), Some(&section));
+    app.order_inputs(&[key, section]).unwrap();
+    assert_eq!(app.open_graph().unwrap().inputs[0].section, None, "it stands before the section now");
+
+    app.delete_line(&line).unwrap();
+    let graph = app.open_graph().unwrap();
+    assert!(graph.inputs.is_empty() && graph.link_to(&to).is_none());
+}
+
+#[test]
+fn a_ring_can_not_be_made_by_hand() {
+    let mut app = start();
+    app.pick_nodes([node(&app, kind::IN)]);
+    ["nodes.add_gaussian_blur", "nodes.add_sharpen"].iter().for_each(|id| run(&mut app, id));
+    let (from, to) = (socket(&app, "sharpen", "out"), socket(&app, "gaussian_blur", "in"));
+    assert!(!may_join(&app.board().unwrap().wiring, &from, &to));
+    assert!(app.join(&from, &to, None).is_err());
+}
+
+#[test]
+fn the_knife_cuts_every_wire_it_crosses_and_reroutes_go_on_them() {
+    let mut app = start();
+    let between = |app: &App| {
+        let line = app.board().unwrap().wires()[0].line.clone();
+        let (a, b) = (line[0], *line.last().unwrap());
+        let x = f64::midpoint(a[0], b[0]);
+        [[x, a[1].min(b[1]) - 50.0], [x, a[1].max(b[1]) + 50.0]]
+    };
+    let cut = between(&app);
+    app.add_reroutes(cut, 1.0).unwrap();
+    assert_eq!(wires(&app), chain(&[kind::IN, kind::REROUTE, kind::OUT]));
+    let first = app.board().unwrap().wires()[0].line.clone();
+    assert!((first[0][1] - first.last().unwrap()[1]).abs() < 0.01, "it lies level with the end that is near");
+    let cut = between(&app);
+    app.cut_wires(cut).unwrap();
+    assert_eq!(wires(&app).len(), 1);
+    app.cut_wires([[9000.0, 0.0], [9001.0, 0.0]]).unwrap();
+    app.store.undo();
+    assert_eq!(wires(&app).len(), 2, "a cut through nothing is no step");
+}
+
+#[test]
+fn a_node_keeps_to_the_grid_and_its_limits_when_he_drags_its_edge() {
+    let mut app = start();
+    app.pick_nodes([node(&app, kind::IN)]);
+    run(&mut app, "nodes.add_gaussian_blur");
+    let blur = node(&app, "gaussian_blur");
+    let width = |app: &App| app.open_graph().unwrap().look(blur).width;
+    app.drag_node_width(&[blur], 251.0).unwrap();
+    app.drag_node_width(&[blur], 20.0).unwrap();
+    app.store.end_drag().unwrap();
+    assert_eq!(width(&app), Some(120.0));
+    app.store.undo();
+    assert_eq!(width(&app), None, "one step");
 }

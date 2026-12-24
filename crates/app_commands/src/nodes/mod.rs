@@ -3,10 +3,12 @@
 
 mod adding;
 pub mod board;
+mod by_hand;
 mod editing;
 mod graphs;
 mod groups;
 pub mod library;
+mod lists;
 mod place;
 pub mod shape;
 mod view;
@@ -19,7 +21,9 @@ use crate::{App, Command, Reason};
 pub(crate) use adding::first_graph;
 pub use adding::{Offer, OfferFrom, OfferOf};
 pub use board::Board;
+pub use by_hand::{Cut, is_new, may_join};
 pub use library::Library;
+pub use lists::Line;
 pub use place::{Hand, Hanging, Placing, Pulled, Way, What};
 pub use view::{CopiedNodes, NodesView, ShownGraph};
 pub use wired::Wired;

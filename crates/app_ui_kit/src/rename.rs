@@ -104,7 +104,7 @@ pub fn over(ui: &mut Ui, desk: &mut Desk, thing: Thing, rect: Rect, look: Type) 
 }
 
 /// A name that belongs to no [`Thing`], such as that of an input of a graph: the same field, and what he wrote once he is
-/// done. `id` = where it stands, `what` = what is named, for [`start_word`].
+/// done; nothing = the name it had first. `id` = where it stands, `what` = what is named, for [`start_word`].
 pub fn word(ui: &mut Ui, what: Id, words: &str, rect: Rect, look: Type, color: Color32) -> Option<String> {
     let slot = Id::unique("renaming_a_word");
     let id = ui.scope_id().with(("rename", what));
@@ -125,7 +125,7 @@ pub fn word(ui: &mut Ui, what: Id, words: &str, rect: Rect, look: Type, color: C
     }
     ui.ctx().data_mut(|d| d.remove::<(Id, Option<Id>, String)>(slot));
     let typed = typed.trim();
-    (typing == Typing::Done && !typed.is_empty() && typed != words).then(|| typed.to_owned())
+    (typing == Typing::Done && typed != words).then(|| typed.to_owned())
 }
 
 /// From a menu: the field opens where [`word`] draws the name of `what`.
