@@ -26,6 +26,8 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Many small tiles, large blocks and pictures scaled far down are averaged | No flicker when they move | yes |
 | 2026-12-24 | Curves and gradients with different numbers of points go smoothly into each other between two keyframes | The prototype jumped | yes |
 | 2026-12-24 | Colour effects keep light above white | A glow can still shine after a colour change | yes |
+| 2026-12-24 | "Make smooth" and "Make corner" change every picked point, and are found in search too | The rule that an action does the same on all that is picked | yes |
+| 2026-12-24 | "Move shape up" and "down" work on several picked shapes at once | Same | yes |
 | 2026-12-24 | Text from right to left, also mixed with other text, reads, breaks and animates in the order it is typed | The prototype mixed up its lines and the caret | yes |
 | 2026-12-24 | A repeater stops when a copy is 10 000 times bigger than the shape | The numbers would run out and the app with them | no |
 | 2026-12-24 | "Animate text" adds to every picked animator that does not have it yet | As shape commands do for every picked shape | yes |

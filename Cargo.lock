@@ -228,6 +228,7 @@ dependencies = [
  "app_text",
  "app_time",
  "app_update",
+ "kurbo",
  "log",
  "serde",
 ]
@@ -330,10 +331,12 @@ dependencies = [
  "app_geom",
  "app_labels",
  "app_media",
+ "app_path",
  "app_project",
  "app_time",
  "app_ui_kit",
  "app_update",
+ "kurbo",
  "serde",
 ]
 

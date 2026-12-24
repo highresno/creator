@@ -22,3 +22,4 @@ app_text.workspace = true
 app_update.workspace = true
 log.workspace = true
 serde.workspace = true
+kurbo.workspace = true

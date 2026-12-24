@@ -7,10 +7,11 @@ mod menus;
 mod path;
 mod rulers;
 mod snap;
-mod stage;
+pub(crate) mod stage;
 mod transform;
 
 use crate::shell::ShownPicture;
+use crate::viewer_tools::Tools;
 use app_commands::places::{Held, around};
 use app_commands::{App, Operation, ViewRequest, ViewTool, Zoom};
 use app_project::{Comp, CompId, LayerId};
@@ -44,6 +45,7 @@ pub struct Viewer {
     spent: bool,
     rulers: Rulers,
     path: Path,
+    tools: Tools,
 }
 
 impl Viewer {
@@ -124,9 +126,13 @@ impl Viewer {
         }
         let sampled = self.action.is_none() && picker::sample(ui, desk, sheet);
         let hot = if sampled { None } else { self.use_pointer(ui, desk, &stage, &response) };
+        if Tools::is_quiet(&desk.app) && response.contains_pointer() {
+            pointer::tool_box(ui.ctx(), &icons::of_command(desk.app.session.view_tool.command()));
+        }
         if !clean {
             guides::draw(ui.painter(), &stage, &desk.app.session.view, comp.size);
             self.marks(ui, &desk.app, &stage, &response, hot);
+            self.tools.draw(ui, desk, &stage, &response);
             self.rulers.show(ui, desk, &stage);
             self.tiles(ui, desk, &stage);
             self.path.show(ui, desk, stage.open);
@@ -163,6 +169,10 @@ impl Viewer {
             self.act(ui, desk, stage);
             return None;
         }
+        if self.tools.is_busy() {
+            self.tools.use_pointer(ui, desk, stage, response, None);
+            return None;
+        }
         if spent && ui.ctx().input(|i| i.pointer.any_down() || i.pointer.any_released()) {
             self.spent = true;
             return None;
@@ -171,10 +181,16 @@ impl Viewer {
             desk.app.session.pointed.layer = layer_under(&desk.app, stage, at);
         }
         let clean = desk.app.session.view.clean;
-        let held = desk.app.held_layers().filter(|h| !clean && is_seen(&desk.app, h));
+        let held = desk.app.held_layers().filter(|h| !clean && !Tools::is_quiet(&desk.app) && is_seen(&desk.app, h));
         let at = response.hover_pos().filter(|p| stage.open.contains(*p));
         let hot = held.as_ref().zip(at).and_then(|(h, at)| gizmo::under(stage, h, at, keys::evenly(ui.ctx())));
         if !clean && self.rulers.use_pointer(ui, desk, stage, response, hot.is_none()) {
+            return None;
+        }
+        // A shape inside the box of its layer is nearer than the box.
+        let free = hot.is_none_or(|h| h == Kind::Move);
+        if free && self.tools.use_pointer(ui, desk, stage, response, desk.app.session.pointed.layer) {
+            self.spent = !self.tools.is_busy();
             return None;
         }
         let pressed = pointer::pressed(response);
@@ -185,7 +201,9 @@ impl Viewer {
                 return None;
             }
             // A click on a handle does nothing.
-        } else if let Some(at) = response.interact_pointer_pos().filter(|_| response.clicked()) {
+        } else if let Some(at) =
+            response.interact_pointer_pos().filter(|_| response.clicked() && !Tools::is_quiet(&desk.app))
+        {
             let hit = layer_under(&desk.app, stage, at);
             desk.app.pick_one(hit, keys::adds_to_pick(ui.ctx()));
             if let Some(layer) = hit.filter(|_| response.double_clicked()) {
@@ -193,10 +211,6 @@ impl Viewer {
             }
         }
         menus::wanted(ui, desk, stage, response);
-        let tool = desk.app.session.view_tool;
-        if hot.is_none() && response.hovered() && tool != ViewTool::Select {
-            pointer::tool_box(ui.ctx(), &icons::of_command(tool.command()));
-        }
         hot
     }
 
@@ -254,7 +268,7 @@ impl Viewer {
 
     /// Everything about the layers that lies over the picture.
     fn marks(&self, ui: &Ui, app: &App, stage: &Stage, response: &Response, hot: Option<Kind>) {
-        let (painter, held) = (ui.painter(), app.held_layers().filter(|h| is_seen(app, h)));
+        let (painter, held) = (ui.painter(), app.held_layers().filter(|h| !Tools::is_quiet(app) && is_seen(app, h)));
         let Some(comp) = app.comp() else { return };
         let lead = held.as_ref().map(|h| h.corners());
         let whole = comp.size.map(f64::from);

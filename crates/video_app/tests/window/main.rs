@@ -5,6 +5,7 @@ mod bench;
 mod comps;
 mod curves;
 mod docking;
+mod drawing;
 mod export;
 mod files;
 mod fonts;

@@ -76,8 +76,9 @@ impl Shell {
         self.search.show(ui, desk);
         self.notices.show(ui, desk);
         // Last, when it is known what is under the pointer.
+        desk.app.panel = self.docking.hot();
         if !dialog_open {
-            keys::run(ui.ctx(), desk, self.docking.hot());
+            keys::run(ui.ctx(), desk, desk.app.panel);
         }
         self.requests(ui, desk);
         self.viewer.end(desk);

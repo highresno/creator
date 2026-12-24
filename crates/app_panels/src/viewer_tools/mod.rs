@@ -1,0 +1,174 @@
+//! Drawing in the viewer. What the tools do is in `app_commands` (`tool_press` and what it gives); here the pointer and
+//! the keys are read and everything is shown.
+
+mod overlay;
+
+use crate::viewer::stage::Stage;
+use app_commands::{App, DragView, Pointer, Pressed, ToolDrag, Under, ViewTool};
+use app_project::{EditError, LayerId};
+use app_ui_kit::{Desk, Id, Pos2, Response, Ui, keys, menu, pointer, tokens};
+use overlay::Overlay;
+
+#[derive(Default)]
+pub struct Tools {
+    drag: Option<Box<ToolDrag>>,
+}
+
+impl Tools {
+    /// The handles of the layer are away: the pointer draws.
+    pub fn is_quiet(app: &App) -> bool {
+        app.session.view_tool != ViewTool::Select
+    }
+
+    /// Something goes on until the button is let go; nothing else may use the pointer.
+    pub fn is_busy(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    /// `under` = the layer there. `true` = this used the pointer now.
+    pub fn use_pointer(
+        &mut self,
+        ui: &Ui,
+        desk: &mut Desk,
+        stage: &Stage,
+        response: &Response,
+        under: Option<LayerId>,
+    ) -> bool {
+        let mut taken = self.drag.is_some();
+        if let (None, Some(at)) = (&self.drag, pointer::pressed(response)) {
+            match desk.app.tool_press(on_comp(ui, stage, at), under) {
+                Ok(Pressed::Drag(drag)) => (self.drag, taken) = (Some(drag), true),
+                Ok(Pressed::Done) => taken = true,
+                Ok(Pressed::Nothing) => {}
+                Err(why) => desk.check(Err(why)),
+            }
+        }
+        let done = self.go_on(ui, &mut desk.app, stage);
+        desk.check(done);
+        let twice = desk.app.session.view_tool == ViewTool::Direct && response.double_clicked();
+        if let Some(at) = response.interact_pointer_pos().filter(|_| twice) {
+            let done = desk.app.direct_twice(&on_comp(ui, stage, at));
+            desk.check(done);
+        }
+        self.keys(ui, desk, response);
+        taken | self.menu(ui, desk, stage, response)
+    }
+
+    fn go_on(&mut self, ui: &Ui, app: &mut App, stage: &Stage) -> Result<(), EditError> {
+        let Some(mut drag) = self.drag.take() else { return Ok(()) };
+        if keys::cancelled(ui.ctx()) {
+            keys::lets_go(ui.ctx());
+            drag.cancel(app);
+            return Ok(());
+        }
+        if let Some(at) = ui.ctx().pointer_latest_pos() {
+            drag.moved(app, on_comp(ui, stage, at))?;
+        }
+        if ui.input(|i| i.pointer.primary_down()) {
+            self.drag = Some(drag);
+            return Ok(());
+        }
+        drag.end(app)
+    }
+
+    /// Enter and Esc end the line of the pen; Esc on its own goes back to Selection.
+    fn keys(&mut self, ui: &Ui, desk: &mut Desk, response: &Response) {
+        let app = &mut desk.app;
+        if app.session.view_tool != ViewTool::Pen && app.session.growing.is_some() {
+            end_pen(desk);
+        } else if app.growing().is_some() {
+            if keys::line_is_done(ui.ctx()) {
+                end_pen(desk);
+            }
+        } else if self.drag.is_none() && Self::is_quiet(app) && response.contains_pointer() && keys::lets_go(ui.ctx()) {
+            app.session.view_tool = ViewTool::Select;
+        }
+    }
+
+    fn menu(&mut self, ui: &Ui, desk: &mut Desk, stage: &Stage, response: &Response) -> bool {
+        let Some(at) = keys::menu_wanted(response).filter(|_| self.drag.is_none()) else { return false };
+        if desk.app.growing().is_some() {
+            end_pen(desk);
+            return true;
+        }
+        let found = open_on(&mut desk.app, &on_comp(ui, stage, at));
+        if found {
+            menu::open(ui.ctx(), shape_menu(), at, tokens::MENU_MIN_WIDTH);
+        }
+        found
+    }
+
+    /// Everything of the tools that lies over the picture.
+    pub fn draw(&self, ui: &Ui, desk: &mut Desk, stage: &Stage, response: &Response) {
+        let overlay = Overlay { painter: &ui.painter().with_clip_rect(stage.open), stage: *stage };
+        overlay.shapes(&desk.app);
+        if let Some(at) = response.hover_pos().filter(|_| self.drag.is_none()) {
+            overlay.next_side(&desk.app, &on_comp(ui, stage, at));
+        }
+        overlay.drag(&self.drag.as_ref().map_or_else(DragView::default, |d| d.view()));
+        menu::show(ui.ctx(), shape_menu(), |menu| {
+            let on_point = !desk.app.session.points.is_empty();
+            for row in if on_point { POINT_MENU } else { SHAPE_MENU } {
+                match *row {
+                    "" => menu.line(),
+                    // Only the way that would change something.
+                    "shape.make_smooth" | "shape.make_corner" if desk.why_not(row).is_some() => {}
+                    row => menu.command(desk, row),
+                }
+            }
+        });
+    }
+}
+
+fn end_pen(desk: &mut Desk) {
+    let done = desk.app.end_pen().map(|_| ());
+    desk.check(done);
+}
+
+fn shape_menu() -> Id {
+    Id::unique("shape_menu")
+}
+
+/// An empty one is a line between.
+const POINT_MENU: &[&str] = &["shape.make_smooth", "shape.make_corner", "shape.delete_points"];
+const SHAPE_MENU: &[&str] = &[
+    "shape.trim",
+    "shape.repeat",
+    "shape.offset",
+    "",
+    "shape.to_path",
+    "shape.close",
+    "shape.reverse",
+    "",
+    "shape.duplicate",
+    "shape.move_up",
+    "shape.move_down",
+    "",
+    "shape.delete",
+];
+
+/// Picks what the menu is about. `false` = there is no shape here.
+fn open_on(app: &mut App, pointer: &Pointer) -> bool {
+    let direct = app.session.view_tool == ViewTool::Direct;
+    let found = if direct { app.under_direct(pointer) } else { app.shape_under(pointer).map(Under::Shape) };
+    let (shape, point) = match found {
+        Some(Under::Point { shape, at, .. }) => (shape.id(), Some(at)),
+        Some(Under::Side { shape, .. }) => (shape.id(), None),
+        Some(Under::Shape(shape) | Under::GradientEnd { shape, .. }) => (shape, None),
+        None => return false,
+    };
+    if !app.session.parts.contains(&shape) {
+        app.pick_shapes([shape]);
+    }
+    match point {
+        Some(at) if app.session.points.get(&shape).is_some_and(|p| p.contains(&at)) => {}
+        Some(at) => app.session.points = [(shape, [at].into())].into(),
+        None => app.session.points.clear(),
+    }
+    true
+}
+
+fn on_comp(ui: &Ui, stage: &Stage, at: Pos2) -> Pointer {
+    let (pixel, pressure) = (1.0 / stage.zoom, pointer::pressure(ui));
+    Pointer { at: stage.to_comp(at), pixel, pressure, held: keys::held_keys(ui.ctx()) }
+}

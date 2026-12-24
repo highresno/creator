@@ -17,6 +17,7 @@ mod timeline;
 mod top_bar;
 mod updates;
 mod viewer;
+mod viewer_tools;
 
 pub use kept::Kept;
 pub use shell::{Shell, ShownPicture};

@@ -15,6 +15,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | A graph as it is on one layer, groups and repeats and all | `Flat` | `crates/app_project/src/graph/flat.rs` |
 | The numbers in a graph | `Numbers` | `crates/app_project/src/graph/numbers.rs` |
 | What Math, Compare, Random and the others give | `graph::math` and the rest | `crates/app_project/src/graph/logic.rs` |
+| Copying one effect, shape or node | `Edit::copy_item` | same |
 | Pointing at a mask, layer, graph or file from a value | `Value::Ref`, `ParamSpec::picker` | `crates/app_project/src/value.rs` |
 | Following every pointer in the project | `Refs` | `crates/app_project/src/refs.rs` |
 | Matrices and corners | `Mat3` | `crates/app_geom/src/lib.rs` |
@@ -34,6 +35,11 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Typing, and a style on a part of a text | `replace`, `set_style` | `crates/app_text/src/edit.rs` |
 | Adding and taking away what an animator changes | `add_change`, `remove_change` | `crates/app_text/src/change.rs` |
 | Something that goes on for a while (drag, scrub, colour picker) | `Store::begin_drag`, `drag`, `end_drag`, `cancel_drag` | `crates/app_project/src/store.rs` |
+| Drawing in the viewer: what a press, a drag and a click do with the tools | `App::tool_press`, `ToolDrag` | `crates/app_commands/src/drawing/mod.rs` |
+| The shapes that are open in the viewer, of a layer or of a mask | `App::holder`, `App::tool_shapes` | `crates/app_commands/src/drawing/holder.rs` |
+| Where something new that he draws lands | `App::draw_target`, `Drawing::put` | `crates/app_commands/src/drawing/make.rs` |
+| Snapping while drawing | `App::snap_point` | `crates/app_commands/src/drawing/snap.rs` |
+| Lines, points and handles over the picture | `Overlay` | `crates/app_panels/src/viewer_tools/overlay.rs` |
 | The picked layers an action works on | `App::targets`, `App::target_values` | `crates/app_commands/src/app.rs` |
 | Greying something out | `Registry::why_not` | `crates/app_commands/src/registry.rs` |
 | Numbered names | `Name::next` | `crates/app_project/src/name.rs` |

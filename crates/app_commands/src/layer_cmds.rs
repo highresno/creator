@@ -11,6 +11,9 @@ pub fn commands() -> Vec<Command> {
             if let Some(guide) = app.guide_to_delete() {
                 return app.delete_guide(guide.id);
             }
+            if app.delete_drawn()? {
+                return Ok(());
+            }
             let (all, frame): (Vec<_>, _) = (app.targets().into_iter().map(Thing::Layer).collect(), app.session.frame);
             app.store.edit("layer.delete", app.place(), |e| e.remove(&all, frame))?;
             app.pick([]);

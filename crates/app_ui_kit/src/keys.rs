@@ -4,7 +4,7 @@
 use crate::text_input::CodeKeys;
 use crate::{Desk, menu, picker, pie};
 use app_commands::keys::{Panel, TWICE, command_for};
-use app_commands::{AXIS_KEYS, Operation};
+use app_commands::{AXIS_KEYS, HeldKeys, Operation};
 use app_project::Axis;
 use egui::{Context, Event, Id, Key, Modifiers, Pos2, Response};
 
@@ -147,6 +147,22 @@ fn escape_used() -> Id {
 fn use_escape(ctx: &Context) {
     let now = ctx.cumulative_pass_nr();
     ctx.data_mut(|d| d.insert_temp(escape_used(), now));
+}
+
+/// Shift, Ctrl and Alt, for the tools in the viewer.
+pub fn held_keys(ctx: &Context) -> HeldKeys {
+    let m = ctx.input(|i| i.modifiers);
+    HeldKeys { shift: m.shift, ctrl: m.ctrl || m.command, alt: m.alt }
+}
+
+/// Esc, used up: nothing else happens with it.
+pub fn lets_go(ctx: &Context) -> bool {
+    ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+}
+
+/// Enter or Esc, used up: what he is drawing is done.
+pub fn line_is_done(ctx: &Context) -> bool {
+    lets_go(ctx) || ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter))
 }
 
 /// Where the menu is wanted, when the right button was clicked on this and nothing was cancelled with it.

@@ -1,15 +1,24 @@
 //! What is done to picked shapes, on layers and in masks.
 
+use crate::drawing::is_outline;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason};
 use app_path::{Form, Modifier, change_points, convert_to_path, reverse, set_closed, set_modifier};
-use app_project::{Edit, EditError, Expressions, Family, Item, ItemId, Value};
+use app_project::{Edit, EditError, Expressions, Family, Item, ItemId, Thing, Value};
+use std::collections::BTreeSet;
 
 pub fn commands() -> Vec<Command> {
     let shape = |id: &'static str, need: fn(&App) -> Result<(), Reason>, run: fn(&mut App) -> Result<(), EditError>| {
         Command::new(id, Need::Check(need), ActsOn::AllSelected, run)
     };
+    let points =
+        |id: &'static str, need: fn(&App) -> Result<(), Reason>, run: fn(&mut App) -> Result<(), EditError>| {
+            Command::new(id, Need::Check(need), ActsOn::One("points are picked in what is open in the viewer"), run)
+        };
     vec![
+        points("shape.make_corner", |app| some_point(app, false), |app| app.turn_points(false)),
+        points("shape.make_smooth", |app| some_point(app, true), |app| app.turn_points(true)),
+        points("shape.delete_points", |app| when(app.has_picked_points(), "no_points_picked"), App::delete_points),
         shape("shape.offset", some_drawn, |app| switch(app, "shape.offset", Modifier::Offset)),
         shape("shape.trim", some_drawn, |app| switch(app, "shape.trim", Modifier::Trim)),
         shape("shape.repeat", some_drawn, |app| switch(app, "shape.repeat", Modifier::Repeat)),
@@ -27,21 +36,99 @@ pub fn commands() -> Vec<Command> {
         shape("shape.reverse", some_path, |app| {
             each_path(app, "shape.reverse", |e, s| change_points(e, s, None, reverse))
         }),
+        shape("shape.duplicate", some, |app| {
+            let shapes = ids(app, |_| true);
+            let copies = app.store.edit("shape.duplicate", app.place(), |e| {
+                shapes.iter().map(|s| e.copy_item(*s)).collect::<Result<Vec<_>, _>>()
+            })?;
+            app.pick_shapes(copies);
+            Ok(())
+        }),
+        shape("shape.move_up", |app| can_shift(app, Shift::Up), |app| shift(app, "shape.move_up", Shift::Up)),
+        shape("shape.move_down", |app| can_shift(app, Shift::Down), |app| shift(app, "shape.move_down", Shift::Down)),
+        shape("shape.delete", some, App::delete_shapes),
     ]
 }
 
-/// Made from numbers or points; not brush strokes, a gradient or a layer in a mask.
-fn is_drawn(shape: &Item) -> bool {
-    shape.kind.as_str() == "outline"
+fn some(app: &App) -> Result<(), Reason> {
+    when(!app.target_parts(Family::Shape).is_empty(), "no_shape_selected")
+}
+
+fn some_point(app: &App, corner: bool) -> Result<(), Reason> {
+    when(app.has_picked_points(), "no_points_picked")?;
+    when(app.any_picked_point(corner), "already_so")
+}
+
+/// The way in the list, where the first shape lies under the others.
+#[derive(Clone, Copy, PartialEq)]
+enum Shift {
+    Up,
+    Down,
+}
+
+/// Every list with picked shapes, and its order after each of them has gone one step past one that is not picked.
+fn shifted(app: &App, way: Shift) -> Vec<(Thing, Vec<ItemId>)> {
+    let (picked, project) = (ids(app, |_| true), app.store.project());
+    let holders: BTreeSet<Thing> = picked.iter().filter_map(|s| project.holder(*s)).collect();
+    let moved = |holder: Thing| {
+        let was: Vec<ItemId> = app.shape_items(holder).iter().map(|i| i.id).collect();
+        let mut order = was.clone();
+        if way == Shift::Down {
+            order.reverse();
+        }
+        for i in 1..order.len() {
+            if picked.contains(&order[i]) && !picked.contains(&order[i - 1]) {
+                order.swap(i - 1, i);
+            }
+        }
+        if way == Shift::Down {
+            order.reverse();
+        }
+        (order != was).then_some((holder, order))
+    };
+    holders.into_iter().filter_map(moved).collect()
+}
+
+fn can_shift(app: &App, way: Shift) -> Result<(), Reason> {
+    some(app)?;
+    when(!shifted(app, way).is_empty(), "already_there")
+}
+
+fn shift(app: &mut App, step: &'static str, way: Shift) -> Result<(), EditError> {
+    let orders = shifted(app, way);
+    app.store.edit(step, app.place(), |e| {
+        orders.iter().try_for_each(|(holder, order)| {
+            let place = |i: &Item| order.iter().position(|o| *o == i.id);
+            e.items(*holder)?.of_mut(Family::Shape).sort_by_key(place);
+            Ok(())
+        })
+    })
+}
+
+impl App {
+    /// The one that lay after them is picked, so he can go on.
+    pub(crate) fn delete_shapes(&mut self) -> Result<(), EditError> {
+        let (gone, frame) = (ids(self, |_| true), self.session.frame);
+        let list = self.holder().map(|h| self.shape_items(h).iter().map(|i| i.id).collect::<Vec<_>>());
+        let things: Vec<Thing> = gone.iter().copied().map(Thing::Item).collect();
+        self.store.edit("shape.delete", self.place(), |e| e.remove(&things, frame))?;
+        let next = list.and_then(|list| {
+            let at = list.iter().position(|s| gone.contains(s))?;
+            let stays = |s: &&ItemId| !gone.contains(s);
+            list.iter().skip(at).find(stays).or_else(|| list.iter().rev().find(stays)).copied()
+        });
+        self.pick_shapes(next);
+        Ok(())
+    }
 }
 
 fn is_path(shape: &Item) -> bool {
     let form = shape.params.get("form").map(|p| &p.base);
-    is_drawn(shape) && matches!(form, Some(Value::Choice(form)) if &**form == Form::Path.code())
+    is_outline(shape) && matches!(form, Some(Value::Choice(form)) if &**form == Form::Path.code())
 }
 
 fn is_form(shape: &Item) -> bool {
-    is_drawn(shape) && !is_path(shape)
+    is_outline(shape) && !is_path(shape)
 }
 
 fn is_closed(shape: &Item) -> bool {
@@ -59,7 +146,7 @@ fn some_shape(app: &App, wanted: fn(&Item) -> bool, reason: &'static str) -> Res
 }
 
 fn some_drawn(app: &App) -> Result<(), Reason> {
-    some_shape(app, is_drawn, "not_a_drawn_shape")
+    some_shape(app, is_outline, "not_a_drawn_shape")
 }
 
 fn some_form(app: &App) -> Result<(), Reason> {
@@ -74,8 +161,8 @@ fn some_path(app: &App) -> Result<(), Reason> {
 /// On all = off; else on.
 fn switch(app: &mut App, step: &'static str, modifier: Modifier) -> Result<(), EditError> {
     let is_on = |s: &&Item| s.params.get(modifier.switch()).is_some_and(|p| p.base == Value::Bool(true));
-    let on = !app.target_parts(Family::Shape).iter().filter(|s| is_drawn(s)).all(is_on);
-    let (shapes, frame) = (ids(app, is_drawn), app.session.frame);
+    let on = !app.target_parts(Family::Shape).iter().filter(|s| is_outline(s)).all(is_on);
+    let (shapes, frame) = (ids(app, is_outline), app.session.frame);
     app.store.edit(step, app.place(), |e| shapes.iter().try_for_each(|s| set_modifier(e, *s, modifier, on, frame)))
 }
 

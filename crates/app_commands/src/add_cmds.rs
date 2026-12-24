@@ -39,32 +39,47 @@ fn usual_comp(e: &mut Edit<'_>, name: Name) -> Result<CompId, EditError> {
     Ok(comp)
 }
 
-/// Right above the active layer, else on top, as long as the comp. No comp yet: one is made, in the same step. `then`
-/// gives it what its kind starts with.
+/// Where a new layer goes: right above `below`, else on top. No comp yet: one is made.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct NewLayer {
+    pub comp: Option<CompId>,
+    pub below: Option<LayerId>,
+}
+
+/// As long as the comp, on a track of its own.
+pub(crate) fn add_new_layer(
+    e: &mut Edit<'_>,
+    place: NewLayer,
+    kind: &LayerKind,
+) -> Result<(CompId, LayerId), EditError> {
+    let comp = match place.comp.filter(|c| e.project().comp(*c).is_some()) {
+        Some(comp) => comp,
+        None => {
+            let name = Name::next("comp", e.project().comps().map(|c| &c.name));
+            usual_comp(e, name)?
+        }
+    };
+    let home = e.project().comp(comp).cloned().ok_or(EditError::Missing("the comp"))?;
+    let below = place.below.and_then(|b| home.layer(b)).map(|l| l.track);
+    let track = match home.tracks.first() {
+        Some(first) if home.layers().next().is_none() && !first.locked => first.id,
+        _ => e.add_track(comp, below)?,
+    };
+    let name = Name::next(kind.code(), home.layers().map(|l| &l.name));
+    Ok((comp, e.add_layer(comp, track, home.range, kind.clone(), name)?))
+}
+
+/// Above the active layer, and then the picked one. `then` gives it what its kind starts with, in the same step.
 pub(crate) fn new_layer(
     app: &mut App,
     kind: &LayerKind,
     then: impl FnOnce(&mut Edit<'_>, LayerId) -> Result<(), EditError>,
 ) -> Result<(), EditError> {
-    let (open, active) = (app.comp().map(|c| c.id), app.session.active);
+    let place = NewLayer { comp: app.comp().map(|c| c.id), below: app.session.active };
     let (comp, layer) = app.store.edit("layer.new", app.place(), |e| {
-        let comp = match open {
-            Some(comp) => comp,
-            None => {
-                let name = Name::next("comp", e.project().comps().map(|c| &c.name));
-                usual_comp(e, name)?
-            }
-        };
-        let home = e.project().comp(comp).cloned().ok_or(EditError::Missing("the comp"))?;
-        let below = active.and_then(|a| home.layer(a)).map(|l| l.track);
-        let track = match home.tracks.first() {
-            Some(first) if home.layers().next().is_none() && !first.locked => first.id,
-            _ => e.add_track(comp, below)?,
-        };
-        let name = Name::next(kind.code(), home.layers().map(|l| &l.name));
-        let layer = e.add_layer(comp, track, home.range, kind.clone(), name)?;
-        then(e, layer)?;
-        Ok((comp, layer))
+        let made = add_new_layer(e, place, kind)?;
+        then(e, made.1)?;
+        Ok(made)
     })?;
     app.open_comp(comp);
     app.pick([layer]);

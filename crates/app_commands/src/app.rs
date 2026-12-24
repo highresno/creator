@@ -12,6 +12,7 @@ use crate::preferences::{Preferences, SettingsPage};
 use crate::routes::Routes;
 use crate::shelf::Shelf;
 use crate::{Operation, ViewSettings};
+use app_path::PointAt;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Moment, Place,
     RulerGuideId, Store, Thing, Value,
@@ -19,7 +20,7 @@ use app_project::{
 use app_text::Fonts;
 use app_time::Frame;
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// What is open and picked. Not part of the project: never saved with it and never an undo step.
@@ -46,6 +47,12 @@ pub struct Session {
     pub view_tool: ViewTool,
     /// What the viewer draws over the picture.
     pub view: ViewSettings,
+    /// Picked points of the picked shapes. May hold points that are gone; ask [`App::picked_points`].
+    pub points: BTreeMap<ItemId, BTreeSet<PointAt>>,
+    /// The line the pen adds to. Ask [`App::growing`].
+    pub growing: Option<ItemId>,
+    /// A new shape looks like this one.
+    pub last_shape: Option<ItemId>,
     pub media: MediaSession,
     /// What the Nodes panel shows.
     pub nodes: NodesView,
@@ -297,6 +304,7 @@ impl App {
         self.session.active = self.session.picked.last().copied();
         self.session.parts.clear();
         self.session.view.picked_guide = None;
+        self.session.points.clear();
     }
 
     /// The effect of the active layer that Properties shows, `None` for its Transform.

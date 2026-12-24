@@ -87,6 +87,21 @@ const SCENES: &[Scene] = &[
         let last = a.session.parts.last().copied();
         a.session.parts = last.into_iter().collect();
     }),
+    ("lowest shape picked", &["layer.new_vector"], add_and_pick_the_lowest),
+    ("points picked", &["layer.new_vector", "tool.direct"], |a| {
+        add_shapes(a);
+        let all: Vec<_> = a.session.parts.iter().map(|s| a.tool_shape(*s).unwrap()).collect();
+        a.session.points = all.iter().map(|s| (s.id(), s.points().map(|(at, _)| at).collect())).collect();
+    }),
+    ("smooth points picked", &["layer.new_vector", "tool.direct"], |a| {
+        let layer = Thing::Layer(a.session.active.unwrap());
+        let look = Vec::new();
+        let round = NewShape { form: Form::Ellipse, position: [0.0; 2], path: Path::default(), size: [90.0; 2], look };
+        let made = a.store.edit("shape", a.place(), |e| add_shape(e, layer, round)).unwrap();
+        a.session.parts.insert(made);
+        let shape = a.tool_shape(made).unwrap();
+        a.session.points = [(made, shape.points().map(|(at, _)| at).collect())].into();
+    }),
     ("shapes of a layer that is not picked", &["layer.new_vector"], |a| {
         add_shapes(a);
         a.pick([]);
@@ -328,6 +343,11 @@ fn add_shapes(app: &mut App) {
     }
 }
 
+fn add_and_pick_the_lowest(app: &mut App) {
+    add_shapes(app);
+    app.session.parts = app.selected().iter().map(|l| l.items.of(Family::Shape)[0].id).collect();
+}
+
 /// A picked paint layer with so many strokes.
 fn add_paint(app: &mut App, strokes: usize) {
     let (comp, place) = (app.session.comp.unwrap(), app.place());
@@ -406,6 +426,10 @@ fn white_does_something_and_grey_does_nothing() {
     for (name, setup, then) in SCENES {
         for command in registry.iter() {
             let mut app = scene(&registry, setup, then);
+            // The tool he has can be picked once more: a choice is never grey for being made already.
+            if app.session.view_tool.command() == command.id {
+                continue;
+            }
             let before = look(&app);
             let why = registry.why_not(&command.id, &app);
             let result = registry.run(&command.id, &mut app);
@@ -444,7 +468,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
     let first_effects = |a: &mut App| {
         a.session.parts = a.selected().iter().map(|l| l.items.of(Family::Effect)[0].id).collect();
     };
-    let setups: [Setup; 16] = [
+    let setups: [Setup; _] = [
         (&four("layer.new_solid"), nothing, &["nodes.new_graph"], nothing),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], change_effects),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], first_effects),
@@ -481,6 +505,11 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         (&["comp.new"], |a| add_sounds(a, 4), &[], nothing),
         (&four("text.new"), nothing, &[], nothing),
         (&four("layer.new_vector"), nothing, &[], add_shapes),
+        (&four("layer.new_vector"), nothing, &[], add_and_pick_the_lowest),
+        (&four("layer.new_vector"), nothing, &[], |a| {
+            add_and_pick_the_lowest(a);
+            a.session.parts = a.selected().iter().map(|l| l.items.of(Family::Shape)[1].id).collect();
+        }),
         (&["comp.new"], |a| (0..4).for_each(|_| add_paint(a, 1)), &["time.next_frame"], nothing),
     ];
     for command in registry.iter().filter(|c| c.acts_on == ActsOn::AllSelected) {

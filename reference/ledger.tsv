@@ -198,6 +198,13 @@ command.mask.link	7	open
 command.mask.new	7	open	
 command.mask.purge	7	open	
 command.shape.close	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.delete	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.delete_points	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.duplicate	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.make_corner	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.make_smooth	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.move_down	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.shape.move_up	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.shape.offset	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.shape.repeat	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.shape.reverse	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing

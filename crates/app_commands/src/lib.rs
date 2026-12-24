@@ -5,6 +5,7 @@ mod add_cmds;
 mod app;
 mod command;
 mod comp_cmds;
+mod drawing;
 mod edit_cmds;
 mod export;
 mod file_cmds;
@@ -42,6 +43,9 @@ pub use app::{App, Copied, Notice, Pointed, Session, ViewRequest, Zoom};
 pub use app_media::FilmKind;
 pub use command::{ActsOn, Command, Refused};
 pub use comp_cmds::Tabs;
+pub use drawing::{
+    DragView, GradientLine, GuideLine, HeldKeys, Landed, MASK, Pointer, Pressed, Target, ToolDrag, ToolShape, Under,
+};
 pub use export::{ExportChoice, ExportDesk, ExportProgress};
 pub use files::{AppFiles, FileRequest, FilesFor};
 pub use layout_cmds::{LayoutFacts, LayoutRequest};

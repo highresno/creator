@@ -24,6 +24,15 @@ const NOTCH_PIXELS: f32 = 100.0;
 
 /// Ctrl and the middle button: how fast it grows when it is dragged to the right or up.
 const DRAG_ZOOM: f32 = 0.006;
+/// How hard he presses with a pen, 0..1. A mouse is always 1.
+pub fn pressure(ui: &Ui) -> f64 {
+    let force = |e: &Event| match e {
+        Event::Touch { force, .. } => *force,
+        _ => None,
+    };
+    let force = ui.input(|i| i.events.iter().rev().find_map(force));
+    f64::from(force.unwrap_or(1.0).clamp(0.0, 1.0))
+}
 
 /// What the wheel and the middle button do to a view now, while the pointer is in it.
 pub fn moved(ui: &Ui, rect: Rect) -> Option<Moved> {

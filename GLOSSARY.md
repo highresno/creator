@@ -20,6 +20,7 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `ink` | What an outline is filled or stroked with: a colour or a gradient | `crates/app_geom/src/draw.rs` |
 | `pen` | How a stroke goes: width, side, corners, ends, dashes | same |
 | `contour` | One line of a path, open or closed | `crates/app_project/src/content.rs` |
+| `growing` | The open line the pen adds points to | `crates/app_commands/src/drawing/pen.rs` |
 | `side` | The curve from one point to the next | `crates/app_path/src/contour.rs` |
 | `modifier` | Offset, trim or repeat on a shape | `crates/app_path/src/change.rs` |
 | `drawing` | Brush strokes in the order they were made; a keyframe holds a whole one | `crates/app_project/src/content/drawing.rs` |
