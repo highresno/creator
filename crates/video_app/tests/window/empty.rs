@@ -47,7 +47,9 @@ fn he_is_told_what_was_taken_back() {
     let layers = |bench: &mut Bench| bench.window().desk.app.comp().map_or(0, |c| c.layers().count());
     bench.point(500.0, 300.0);
     for (held, left) in [(Modifiers::CTRL, 1), (Modifiers::CTRL | Modifiers::SHIFT, 2)] {
-        bench.key(held, Key::Z);
+        // Not until the picture is here too: on a slow machine that takes longer than the message stays.
+        bench.harness.key_press_modifiers(held, Key::Z);
+        (0..3).for_each(|_| bench.harness.step());
         assert_eq!(layers(&mut bench), left);
         assert_eq!(bench.window().shell.messages().len(), 1, "only the last one");
     }
