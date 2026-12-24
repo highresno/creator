@@ -3,7 +3,7 @@
 
 use super::nodes::{GRAPH, GRAPH_EFFECT};
 use super::transform::BLEND_MODES;
-use super::{ItemSpec, ParamSpec, Shown, Unit};
+use super::{DefaultValue, ItemSpec, ParamSpec, Shown, Unit};
 use crate::ThingKind;
 
 pub(super) const BLEND: ParamSpec = ParamSpec::choice("blend", BLEND_MODES, "normal");
@@ -21,8 +21,8 @@ pub static COMMON: &[ParamSpec] = &[
     MASK_OPACITY.when(MASKED),
 ];
 
-/// These have only their own values.
-pub static WITHOUT_COMMON: &[&str] = &["mask"];
+/// These have only their own values. Transform moves the whole picture, and half a move is a double picture.
+pub static WITHOUT_COMMON: &[&str] = &["mask", "transform"];
 
 /// The shape belongs to the mask and is shared; how it is used belongs to each that uses it. Sizes are in pixels of the
 /// comp, so the edge is equally soft on all layers.
@@ -35,21 +35,369 @@ const MASK_OPACITY: ParamSpec =
     ParamSpec::number("mask_opacity", 100.0).range(0.0, 100.0).unit(Unit::Percent).feel(0.5, 5.0, 0);
 const MASKED: Shown = Shown::Points("mask");
 
+// ---------- the sorts of values effects are made of ----------
+
+/// A share of something, 0 to 1. Black is 0 and white is 1, as everywhere.
+const fn part(key: &'static str, default: f64) -> ParamSpec {
+    level(key, default).range(0.0, 1.0)
+}
+
+/// How bright something is: black 0, white 1, and more is possible.
+const fn level(key: &'static str, default: f64) -> ParamSpec {
+    ParamSpec::number(key, default).feel(0.004, 0.05, 3)
+}
+
+const fn percent(key: &'static str, default: f64, min: f64, max: f64) -> ParamSpec {
+    ParamSpec::number(key, default).range(min, max).unit(Unit::Percent).feel(0.5, 5.0, 0)
+}
+
+const fn pixels(key: &'static str, default: f64) -> ParamSpec {
+    in_pixels(ParamSpec::number(key, default))
+}
+
+/// Across and down.
+const fn pixel_pair(key: &'static str, default: f64) -> ParamSpec {
+    in_pixels(ParamSpec::new(key, DefaultValue::Pair(default, default)))
+}
+
+const fn in_pixels(spec: ParamSpec) -> ParamSpec {
+    spec.unit(Unit::Pixels).feel(0.5, 10.0, 1)
+}
+
+const fn degrees(key: &'static str) -> ParamSpec {
+    ParamSpec::number(key, 0.0).unit(Unit::Degrees).feel(0.5, 15.0, 1)
+}
+
+/// How many. Whole numbers.
+const fn count(key: &'static str, default: f64, drag: f64) -> ParamSpec {
+    ParamSpec::number(key, default).feel(drag, 1.0, 0)
+}
+
+/// As on a layer.
+const fn moving(key: &'static str, linked_by: &'static str) -> ParamSpec {
+    ParamSpec::new(key, DefaultValue::Pair(0.0, 0.0)).unit(Unit::Pixels).linked_by(linked_by)
+}
+
+/// From the middle of the layer.
+const CENTER: ParamSpec = pixel_pair("center", 0.0);
+const ROTATION: ParamSpec = degrees("rotation");
+const RAMP: ParamSpec = ParamSpec::new("ramp", DefaultValue::BlackToWhite);
+const RAMP_BETWEEN: ParamSpec = ParamSpec::choice("ramp_between", &["linear", "smooth", "constant"], "linear");
+const KEY_BALANCE: ParamSpec = part("key_balance", 0.5);
+/// What a blur does where the layer ends. On an adjustment layer: where the comp ends.
+const CLIP: ParamSpec = ParamSpec::switch("clip", true);
+/// No tint.
+const GREY: [f64; 4] = [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0, 1.0];
+const WHITE: [f64; 4] = [1.0; 4];
+const BLACK: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
+const SCREEN_GREEN: [f64; 4] = [0.0, 177.0 / 255.0, 64.0 / 255.0, 1.0];
+
+/// What lies outside the picture when an effect reaches there.
+const fn edges(default: &'static str) -> ParamSpec {
+    ParamSpec::choice("edges", &["extend", "mirror", "transparent"], default)
+}
+
 pub static EFFECTS: &[ItemSpec] = &[
     // Cuts the layer where it stands in the list: effects after it see the cut layer.
     ItemSpec { key: "mask", category: "mask", params: &[MASK, MASK_FEATHER, MASK_EXPAND, MASK_INVERT, MASK_OPACITY] },
     // The panel and Properties draw the picker of the graph themselves, with its name and its users.
     ItemSpec { key: GRAPH_EFFECT, category: "utility", params: &[ParamSpec::picker(GRAPH, ThingKind::Graph).hidden()] },
+    // ---------- blur ----------
     ItemSpec {
         key: "gaussian_blur",
         category: "blur",
         params: &[
-            ParamSpec::number("radius", 10.0).range(0.0, 2000.0).unit(Unit::Pixels).feel(0.5, 10.0, 1),
+            pixels("radius", 10.0).range(0.0, 2000.0),
             ParamSpec::choice("dimensions", &["both", "horizontal", "vertical"], "both"),
-            ParamSpec::choice("edges", &["extend", "mirror", "transparent"], "extend"),
-            ParamSpec::switch("clip", true),
+            edges("extend"),
+            CLIP,
             ParamSpec::switch("blur_alpha", true),
             ParamSpec::switch("linear_light", true),
+        ],
+    },
+    ItemSpec {
+        key: "directional_blur",
+        category: "blur",
+        params: &[pixels("length", 50.0).range(0.0, 2000.0), degrees("angle"), edges("extend"), CLIP],
+    },
+    ItemSpec {
+        key: "radial_blur",
+        category: "blur",
+        params: &[
+            ParamSpec::choice("radial_type", &["zoom", "spin"], "zoom"),
+            percent("strength", 20.0, 0.0, 100.0),
+            CENTER,
+            edges("extend"),
+            CLIP,
+        ],
+    },
+    ItemSpec {
+        key: "lens_blur",
+        category: "blur",
+        params: &[
+            pixels("radius", 20.0).range(0.0, 500.0),
+            count("blades", 0.0, 0.05).range(0.0, 12.0),
+            ROTATION,
+            ParamSpec::number("highlights", 0.0).range(0.0, 20.0).feel(0.05, 1.0, 1),
+            edges("extend"),
+            CLIP,
+        ],
+    },
+    ItemSpec {
+        key: "sharpen",
+        category: "blur",
+        params: &[
+            percent("sharpen_strength", 100.0, 0.0, 1000.0),
+            pixels("radius", 2.0).range(0.0, 500.0),
+            part("sharpen_threshold", 0.0),
+        ],
+    },
+    // ---------- light ----------
+    ItemSpec {
+        key: "glow",
+        category: "light",
+        params: &[
+            part("threshold", 0.7),
+            part("softness", 0.1),
+            pixels("radius", 80.0).range(0.0, 2000.0),
+            ParamSpec::number("intensity", 1.0).range(0.0, 20.0).feel(0.02, 0.5, 2),
+            ParamSpec::color("glow_color", WHITE),
+        ],
+    },
+    // ---------- color ----------
+    ItemSpec { key: "curves", category: "color", params: &[ParamSpec::new("curves", DefaultValue::StraightCurves)] },
+    ItemSpec { key: "gradient_map", category: "color", params: &[RAMP, RAMP_BETWEEN] },
+    ItemSpec {
+        key: "map_range",
+        category: "color",
+        params: &[
+            level("from_min", 0.0),
+            level("from_max", 1.0),
+            level("to_min", 0.0),
+            level("to_max", 1.0),
+            ParamSpec::choice("range_between", &["linear", "stepped", "smooth", "smoother"], "linear"),
+            count("steps", 4.0, 0.1).range(1.0, 256.0).when(Shown::Is("range_between", &["stepped"])),
+            ParamSpec::switch("clamp", true),
+        ],
+    },
+    ItemSpec {
+        key: "hue_saturation",
+        category: "color",
+        params: &[
+            degrees("hue").range(-180.0, 180.0),
+            percent("saturation", 100.0, 0.0, 400.0),
+            percent("vibrance", 0.0, -100.0, 100.0),
+            percent("lightness", 0.0, -100.0, 100.0),
+        ],
+    },
+    ItemSpec {
+        key: "exposure",
+        category: "color",
+        params: &[
+            ParamSpec::number("exposure", 0.0).range(-20.0, 20.0).feel(0.02, 0.5, 2),
+            level("exposure_offset", 0.0).range(-1.0, 1.0),
+            ParamSpec::number("exposure_gamma", 1.0).range(0.01, 10.0).feel(0.01, 0.1, 2),
+        ],
+    },
+    ItemSpec {
+        key: "brightness_contrast",
+        category: "color",
+        params: &[percent("brightness", 0.0, -100.0, 100.0), percent("contrast", 0.0, -100.0, 100.0)],
+    },
+    ItemSpec {
+        key: "color_balance",
+        category: "color",
+        params: &[
+            level("lift", 0.0).range(-1.0, 1.0),
+            ParamSpec::color("lift_color", GREY),
+            ParamSpec::number("gamma", 1.0).range(0.01, 4.0).feel(0.004, 0.1, 2),
+            ParamSpec::color("gamma_color", GREY),
+            ParamSpec::number("gain", 1.0).range(0.0, 4.0).feel(0.004, 0.1, 2),
+            ParamSpec::color("gain_color", GREY),
+        ],
+    },
+    ItemSpec {
+        key: "white_balance",
+        category: "color",
+        params: &[percent("temperature", 0.0, -100.0, 100.0), percent("tint", 0.0, -100.0, 100.0)],
+    },
+    ItemSpec {
+        key: "invert",
+        category: "color",
+        params: &[ParamSpec::switch("invert_color", true), ParamSpec::switch("invert_alpha", false)],
+    },
+    ItemSpec { key: "posterize", category: "color", params: &[count("steps", 6.0, 0.1).range(2.0, 256.0)] },
+    // ---------- keying ----------
+    ItemSpec {
+        key: "chroma_key",
+        category: "key",
+        params: &[
+            ParamSpec::color("key_color", SCREEN_GREEN),
+            percent("key_gain", 100.0, 0.0, 400.0),
+            KEY_BALANCE,
+            part("key_black", 0.0),
+            part("key_white", 1.0),
+            percent("despill", 100.0, 0.0, 100.0),
+            ParamSpec::choice("key_view", &["result", "matte"], "result"),
+        ],
+    },
+    ItemSpec {
+        key: "luma_key",
+        category: "key",
+        params: &[part("luma_low", 0.1), part("luma_high", 0.3), ParamSpec::switch("luma_invert", false)],
+    },
+    ItemSpec {
+        key: "spill_suppressor",
+        category: "key",
+        params: &[
+            ParamSpec::choice("spill_color", &["red", "green", "blue"], "green"),
+            percent("spill_strength", 100.0, 0.0, 100.0),
+            KEY_BALANCE,
+        ],
+    },
+    ItemSpec {
+        key: "shrink_grow_matte",
+        category: "key",
+        params: &[
+            pixels("matte_size", -2.0).range(-500.0, 500.0).feel(0.1, 1.0, 1),
+            pixels("matte_feather", 0.0).range(0.0, 500.0).feel(0.1, 1.0, 1),
+        ],
+    },
+    // ---------- distort ----------
+    ItemSpec {
+        key: "displace",
+        category: "distort",
+        params: &[
+            pixel_pair("displace_strength", 40.0).range(-2000.0, 2000.0),
+            pixels("displace_size", 300.0).range(1.0, 10_000.0),
+            level("displace_evolution", 0.0).feel(0.01, 0.05, 3),
+            edges("transparent"),
+        ],
+    },
+    // How far each corner is moved.
+    ItemSpec {
+        key: "corner_pin",
+        category: "distort",
+        params: &[
+            pixel_pair("pin_top_left", 0.0),
+            pixel_pair("pin_top_right", 0.0),
+            pixel_pair("pin_bottom_left", 0.0),
+            pixel_pair("pin_bottom_right", 0.0),
+        ],
+    },
+    ItemSpec {
+        key: "lens_distortion",
+        category: "distort",
+        params: &[
+            percent("lens_bend", 30.0, -100.0, 100.0),
+            percent("lens_dispersion", 0.0, 0.0, 100.0),
+            ParamSpec::switch("lens_fill", false),
+            edges("transparent"),
+        ],
+    },
+    ItemSpec {
+        key: "mirror_tile",
+        category: "distort",
+        params: &[
+            ParamSpec::new("tiles", DefaultValue::Pair(2.0, 2.0)).range(0.01, 100.0).feel(0.02, 1.0, 2),
+            ParamSpec::new("tile_offset", DefaultValue::Pair(0.0, 0.0)).unit(Unit::Percent).feel(0.5, 5.0, 0),
+            ParamSpec::switch("tile_mirror", true),
+        ],
+    },
+    ItemSpec { key: "pixelate", category: "distort", params: &[pixels("pixel_size", 40.0).range(1.0, 2000.0)] },
+    ItemSpec {
+        key: "crop",
+        category: "distort",
+        params: &[
+            pixels("crop_left", 0.0).at_least(0.0),
+            pixels("crop_top", 0.0).at_least(0.0),
+            pixels("crop_right", 0.0).at_least(0.0),
+            pixels("crop_bottom", 0.0).at_least(0.0),
+            pixels("crop_feather", 0.0).range(0.0, 2000.0),
+        ],
+    },
+    // ---------- the whole picture ----------
+    // Works like the transform of a layer, but anchor and position count from the middle of the layer.
+    ItemSpec {
+        key: "transform",
+        category: "utility",
+        params: &[
+            percent("opacity", 100.0, 0.0, 100.0),
+            moving("anchor", "anchor_linked"),
+            ParamSpec::switch("anchor_linked", false).hidden(),
+            moving("position", "position_linked"),
+            ParamSpec::switch("position_linked", false).hidden(),
+            ParamSpec::new("scale", DefaultValue::Pair(100.0, 100.0))
+                .range(-1e4, 1e4)
+                .unit(Unit::Percent)
+                .feel(0.5, 5.0, 1)
+                .linked_by("scale_linked"),
+            ParamSpec::switch("scale_linked", true).hidden(),
+            ROTATION,
+        ],
+    },
+    // ---------- pictures from nothing, and grain ----------
+    ItemSpec {
+        key: "gradient",
+        category: "generate",
+        params: &[
+            ParamSpec::choice("ramp_type", &["linear", "radial", "angular"], "linear"),
+            RAMP,
+            RAMP_BETWEEN,
+            ParamSpec::number("ramp_size", 100.0).at_least(0.1).unit(Unit::Percent).feel(0.5, 5.0, 0),
+            CENTER,
+            ROTATION,
+        ],
+    },
+    ItemSpec {
+        key: "shape",
+        category: "generate",
+        params: &[
+            ParamSpec::choice("shape_type", &["rectangle", "ellipse", "polygon", "star"], "rectangle"),
+            pixel_pair("shape_size", 500.0).at_least(0.0),
+            pixels("shape_round", 0.0).at_least(0.0).when(Shown::Is("shape_type", &["rectangle"])),
+            pixels("shape_feather", 0.0).at_least(0.0),
+            count("shape_sides", 5.0, 0.05).range(3.0, 64.0).when(Shown::Is("shape_type", &["polygon", "star"])),
+            part("shape_depth", 0.5).when(Shown::Is("shape_type", &["star"])),
+            ParamSpec::color("shape_color", WHITE),
+            CENTER,
+            ROTATION,
+        ],
+    },
+    ItemSpec {
+        key: "checker",
+        category: "generate",
+        params: &[
+            pixel_pair("check_size", 100.0).at_least(1.0),
+            ParamSpec::color("color_a", WHITE),
+            ParamSpec::color("color_b", BLACK),
+            CENTER,
+            ROTATION,
+        ],
+    },
+    ItemSpec {
+        key: "voronoi",
+        category: "generate",
+        params: &[
+            ParamSpec::choice("cell_output", &["distance", "color", "edges"], "distance"),
+            ParamSpec::number("cell_scale", 8.0).range(0.0, 1000.0).feel(0.03, 1.0, 2),
+            part("cell_randomness", 1.0),
+            level("cell_evolution", 0.0).feel(0.01, 0.05, 3),
+            count("cell_seed", 0.0, 0.1),
+            CENTER,
+            ROTATION,
+        ],
+    },
+    ItemSpec {
+        key: "grain",
+        category: "generate",
+        params: &[
+            percent("grain_strength", 20.0, 0.0, 400.0),
+            pixels("grain_size", 3.0).range(0.5, 200.0).feel(0.02, 1.0, 1),
+            ParamSpec::switch("grain_color", false),
+            percent("grain_midtones", 50.0, 0.0, 100.0),
+            ParamSpec::switch("grain_animate", true),
+            count("grain_seed", 0.0, 0.1),
         ],
     },
 ];

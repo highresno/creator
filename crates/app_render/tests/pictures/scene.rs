@@ -14,19 +14,24 @@ pub const SIZE: [u32; 2] = [64, 32];
 pub struct Scene {
     pub store: Store,
     pub comp: CompId,
+    pub frame: f64,
     pub renderer: Renderer,
     pub sources: Sources,
 }
 
 impl Scene {
     pub fn new() -> Self {
+        Self::of(SIZE)
+    }
+
+    pub fn of(size: [u32; 2]) -> Self {
         let mut store = Store::default();
         let comp = store
-            .edit("test", Place::default(), |e| Ok(e.add_comp(Name::Word("test".into()), SIZE, Fps::FPS_25, Frame(50))))
+            .edit("test", Place::default(), |e| Ok(e.add_comp(Name::Word("test".into()), size, Fps::FPS_25, Frame(50))))
             .unwrap();
         let gpu = Gpu::without_window().expect("no graphics card: apt install mesa-vulkan-drivers");
         let sources = Sources { fonts: Arc::new(Fonts::new()), expressions: None, media: Arc::new(NoMedia) };
-        Self { store, comp, renderer: Renderer::new(gpu), sources }
+        Self { store, comp, frame: 0.0, renderer: Renderer::new(gpu), sources }
     }
 
     pub fn edit<T>(&mut self, change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>) -> T {
@@ -57,8 +62,33 @@ impl Scene {
         self.edit(|e| e.add_item(Thing::Layer(layer), Family::Effect, kind))
     }
 
+    /// An effect with these values.
+    pub fn effect_with(&mut self, layer: LayerId, kind: &str, values: &[(&str, Value)]) -> Thing {
+        let effect = Thing::Item(self.effect(layer, kind));
+        for (param, value) in values {
+            self.set(effect, param, value.clone());
+        }
+        effect
+    }
+
+    pub fn turn_off(&mut self, effect: Thing) {
+        let Thing::Item(id) = effect else { return };
+        self.edit(|e| {
+            e.item(id)?.enabled = false;
+            Ok(())
+        });
+    }
+
+    /// A square of one colour in the middle of the comp.
+    pub fn square(&mut self, side: f64, color: [f64; 4]) -> LayerId {
+        let layer = self.solid(color);
+        self.set(Thing::Layer(layer), "solid_size", Value::Pair([side; 2]));
+        self.set(Thing::Layer(layer), "anchor", Value::Pair([side / 2.0; 2]));
+        layer
+    }
+
     pub fn shot(&self) -> Shot {
-        Shot::new(self.comp, 0.0)
+        Shot::new(self.comp, self.frame)
     }
 
     pub fn shown(&mut self, divide: u32) -> Pixels {
@@ -71,7 +101,12 @@ impl Scene {
     }
 
     pub fn light(&mut self) -> Pixels {
-        let picture = self.renderer.light(self.store.project(), &self.shot(), &self.sources).unwrap();
+        self.light_at(1)
+    }
+
+    pub fn light_at(&mut self, divide: u32) -> Pixels {
+        let shot = Shot { divide, ..self.shot() };
+        let picture = self.renderer.light(self.store.project(), &shot, &self.sources).unwrap();
         self.renderer.read(&picture.texture).unwrap()
     }
 

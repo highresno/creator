@@ -2,6 +2,7 @@
 
 use crate::marks::MarkPasses;
 use crate::pool::{LIGHT, Pool, Texture};
+use crate::read::to_half;
 use crate::{Gpu, RenderError, blend};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -64,8 +65,12 @@ impl Passes {
             ..Default::default()
         });
         let empty = Texture::new(&gpu, [1, 1], LIGHT);
-        let front = format!("{}\n{}", include_str!("shaders/common.wgsl"), blend::shader());
+        let front = [include_str!("shaders/common.wgsl"), &blend::shader(), include_str!("shaders/effect_parts.wgsl")];
         let (pool, pipelines, marks) = (Pool::default(), HashMap::new(), MarkPasses::new(&gpu));
+        let front = front.join(
+            "
+",
+        );
         Self { gpu, pool, layout, pipeline_layout, pipelines, sampler, empty, marks, front, encoder: None }
     }
 
@@ -74,6 +79,11 @@ impl Passes {
         let longest = size.iter().copied().fold(1.0, f64::max);
         let detail = detail.min(f64::from(self.gpu.longest_side()) / longest);
         (size.map(|n| (n * detail).ceil().max(1.0) as u32), detail)
+    }
+
+    /// The longest side a picture can have on this card.
+    pub fn largest(&self) -> f64 {
+        f64::from(self.gpu.longest_side())
     }
 
     /// Room for a picture. Never larger than the card can hold, never smaller than one texel.
@@ -98,6 +108,24 @@ impl Passes {
     pub fn copy_area(&mut self, from: &Texture, to: &Texture, [x, y, width, height]: [u32; 4]) {
         let (from, to) = (area(from, x, y), area(to, x, y));
         self.encoder().copy_texture_to_texture(from, to, wgpu::Extent3d { width, height, depth_or_array_layers: 1 });
+    }
+
+    /// A picture of one row, made here and not on the card: the colours of a gradient, the heights of a curve.
+    pub fn row_of(&mut self, texels: &[[f64; 4]]) -> Arc<Texture> {
+        let size = [texels.len().max(1) as u32, 1];
+        let target = self.room(size);
+        let bytes: Vec<u8> = texels.iter().flatten().flat_map(|n| to_half(*n as f32).to_le_bytes()).collect();
+        let contents =
+            &wgpu::util::BufferInitDescriptor { label: None, contents: &bytes, usage: wgpu::BufferUsages::COPY_SRC };
+        let buffer = self.gpu.device.create_buffer_init(contents);
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(size[0] * 8), rows_per_image: None };
+        let extent = wgpu::Extent3d { width: size[0], height: 1, depth_or_array_layers: 1 };
+        self.encoder().copy_buffer_to_texture(
+            wgpu::TexelCopyBufferInfo { buffer: &buffer, layout },
+            area(&target, 0, 0),
+            extent,
+        );
+        target
     }
 
     /// Draws `shader` with these numbers and pictures.

@@ -2,6 +2,7 @@
 //! blurred already is taken off, so the look is the same and a radius that is animated does not jump.
 
 use super::Effect;
+use super::tools::Outside;
 use crate::passes::shader;
 use crate::picture::Picture;
 
@@ -14,58 +15,75 @@ const REACH: f64 = 3.5;
 const SMALLEST_SIGMA: f64 = 0.15;
 
 pub fn draw(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
-    let radius = effect.number("radius");
-    let sigma = radius * picture.detail / SIGMAS;
-    if sigma < SMALLEST_SIGMA {
+    let dimensions = effect.choice("dimensions");
+    let blur = Blur {
+        radius: effect.number("radius"),
+        along: [dimensions != "vertical", dimensions != "horizontal"],
+        outside: effect.blur_edges(picture),
+        on_display: !effect.switch("linear_light"),
+    };
+    if !blur.is_seen(picture) {
         return None;
     }
-    let dimensions = effect.choice("dimensions");
-    let along = [dimensions != "vertical", dimensions != "horizontal"];
-    let edges = effect.choice("edges");
-    // Not cut at the layer: nothing lies outside it, and the blur runs on until it has faded.
-    let runs_on = !(effect.on_adjustment && edges != "transparent" || effect.switch("clip"));
-    let grown = if runs_on && !effect.on_adjustment {
-        effect.grown(picture, along.map(|on| if on { radius * REACH / SIGMAS } else { 0.0 }))
-    } else {
-        picture.clone()
-    };
-    let mode = match edges.as_str() {
-        _ if runs_on => 2.0,
-        "transparent" => 3.0,
-        "mirror" => 1.0,
-        _ => 0.0,
-    };
-    let full = grown.texture.size();
-    let halvings = along.map(|on| if on { halvings(sigma) } else { 0 });
-    let [[mut w, mut h], [across, down]] = [full, halvings];
-    let mut now = grown.texture.clone();
-    for i in 0..across.max(down) {
-        w = if i < across { w.div_ceil(2) } else { w };
-        h = if i < down { h.div_ceil(2) } else { h };
-        now = effect.draw(shader!("copy"), &[], &[&now], [w, h]);
+    let start = if blur.outside == Outside::Empty { effect.grown(picture, blur.reach()) } else { picture.clone() };
+    let blurred = blur.draw(effect, &start);
+    if effect.switch("blur_alpha") {
+        return Some(blurred);
     }
-    let texel = [1.0 / f64::from(w), 1.0 / f64::from(h)];
-    let covers = grown.covers();
-    let [left, top, right, bottom] = effect.area;
-    let area = [
-        (left - grown.origin[0]) / covers[0],
-        (top - grown.origin[1]) / covers[1],
-        (right - grown.origin[0]) / covers[0],
-        (bottom - grown.origin[1]) / covers[1],
-    ];
-    let on_display = f64::from(u8::from(!effect.switch("linear_light")));
-    let last = [texel[0] / 2.0, texel[1] / 2.0, on_display, 0.0];
-    let ways = [([texel[0], 0.0], across, along[0]), ([0.0, texel[1]], down, along[1])];
-    for ([x, y], times, _) in ways.into_iter().filter(|(_, _, on)| *on) {
-        let rows = [[x, y, left_over(sigma, times), mode], area, last];
-        now = effect.draw(shader!("blur"), &rows, &[&now], [w, h]);
+    Some(effect.changed_with(shader!("effects/keep_alpha"), &[], &start, &[&blurred.texture]))
+}
+
+/// The one good blur, for every effect that needs one.
+pub struct Blur {
+    /// In pixels of the layer.
+    pub radius: f64,
+    /// Across, down.
+    pub along: [bool; 2],
+    pub outside: Outside,
+    /// Blurs display values instead of light.
+    pub on_display: bool,
+}
+
+impl Blur {
+    pub fn even(radius: f64, outside: Outside) -> Self {
+        Self { radius, along: [true; 2], outside, on_display: false }
     }
-    if !effect.switch("blur_alpha") {
-        now = effect.draw(shader!("keep_alpha"), &[], &[&grown.texture, &now], full);
-    } else if now.size() != full {
-        now = effect.draw(shader!("copy"), &[], &[&now], full);
+
+    fn sigma(&self, picture: &Picture) -> f64 {
+        self.radius * picture.detail / SIGMAS
     }
-    Some(Picture { texture: now, ..grown })
+
+    pub fn is_seen(&self, picture: &Picture) -> bool {
+        self.sigma(picture) >= SMALLEST_SIGMA
+    }
+
+    /// How far it goes past the picture, in pixels of the layer.
+    pub fn reach(&self) -> [f64; 2] {
+        self.along.map(|on| if on { self.radius * REACH / SIGMAS } else { 0.0 })
+    }
+
+    /// In the same place and size. Give it room first when it may go past the edge.
+    pub fn draw(&self, effect: &mut Effect<'_>, picture: &Picture) -> Picture {
+        let sigma = self.sigma(picture);
+        if !self.is_seen(picture) {
+            return picture.clone();
+        }
+        let times = self.along.map(|on| if on { halvings(sigma) } else { 0 });
+        let mut now = effect.halved(&picture.texture, times);
+        let size = now.size();
+        let [area, how] = effect.edge_rows(picture, &now, self.outside);
+        let on_display = f64::from(u8::from(self.on_display));
+        let ([w, h], [across, down]) = (size.map(f64::from), times);
+        let ways = [([1.0 / w, 0.0], across), ([0.0, 1.0 / h], down)];
+        for (([x, y], times), _) in ways.into_iter().zip(self.along).filter(|(_, on)| *on) {
+            let rows = [[x, y, left_over(sigma, times), on_display], area, how];
+            now = effect.draw(shader!("effects/blur"), &rows, &[&now], size);
+        }
+        if size != picture.texture.size() {
+            now = effect.draw(shader!("copy"), &[], &[&now], picture.texture.size());
+        }
+        Picture { texture: now, ..picture.clone() }
+    }
 }
 
 fn halvings(sigma: f64) -> u32 {

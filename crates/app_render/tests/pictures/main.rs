@@ -2,9 +2,12 @@
 #![cfg(test)]
 
 mod blending;
+mod colors;
+mod effects;
 mod films;
 mod layers;
 mod masks;
 mod outlines;
 mod scene;
+mod shapes;
 mod views;

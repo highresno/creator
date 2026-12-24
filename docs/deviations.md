@@ -7,6 +7,13 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | All values of nodes have the same kind of name in the code as effects do, and every picture into a value is worked out the same way | The prototype had a list of cases per node | no |
 | 2026-12-24 | A new input on a graph reaches layers on locked tracks too, with its default | The layer must have every value its graph asks for | no |
 | 2026-12-24 | An input of a graph never goes further than what it drives, and a value outside follows | The prototype could show a number that did something else than it said | yes |
+| 2026-12-24 | X and Y of an effect are one value with two numbers: centre, corners, tiles, check and shape size, how far Displace moves | One keyframe for both, as on layers | yes |
+| 2026-12-24 | Steps, Sides, Depth and Round are only there when they do something | Fewer rows that do nothing | yes |
+| 2026-12-24 | The see-through part of a gradient's colours counts in Gradient Map and Gradient | The colour picker has it, so it should work | yes |
+| 2026-12-24 | What an effect has put outside the layer, such as a blur that runs past it, is still there after Corner Pin, Crop and the other effects that move pixels | The prototype cut it off | yes |
+| 2026-12-24 | Many small tiles, large blocks and pictures scaled far down are averaged | No flicker when they move | yes |
+| 2026-12-24 | Curves and gradients with different numbers of points go smoothly into each other between two keyframes | The prototype jumped | yes |
+| 2026-12-24 | Colour effects keep light above white | A glow can still shine after a colour change | yes |
 | 2026-12-24 | Text from right to left, also mixed with other text, reads, breaks and animates in the order it is typed | The prototype mixed up its lines and the caret | yes |
 | 2026-12-24 | A repeater stops when a copy is 10 000 times bigger than the shape | The numbers would run out and the app with them | no |
 | 2026-12-24 | "Animate text" adds to every picked animator that does not have it yet | As shape commands do for every picked shape | yes |

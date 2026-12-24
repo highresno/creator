@@ -76,7 +76,11 @@ Look here before you build. A new shared part gets a row in the same commit.
 | What a layer shows before its effects | `Stage::content`, a new kind of layer is an arm there | `crates/app_render/src/content.rs` |
 | Fonts, files and expressions for the engine | `Sources` | `crates/app_render/src/sources.rs` |
 | Drawing on the graphics card | `Passes::draw`, one `.wgsl` file each | `crates/app_render/src/passes.rs` |
-| A new effect | One row in `DRAWERS` and one file beside it | `crates/app_render/src/effects/mod.rs` |
+| A new effect | One entry in `EFFECTS` (`crates/app_project/src/schema/effects.rs`), one row in `DRAWERS`, one function and one `.wgsl` | `crates/app_render/src/effects/mod.rs` |
+| Reading an effect's values, giving its picture more room, what lies outside the edge | `Effect::number`, `pair`, `grown`, `framed`, `Outside` | `crates/app_render/src/effects/tools.rs` |
+| Any gaussian blur, as part of something else | `Blur` | `crates/app_render/src/effects/gaussian_blur.rs` |
+| Display values, noise and edges in a shader | `seen`, `lit`, `random3`, `read_edge` | `crates/app_render/src/shaders/effect_parts.wgsl` |
+| The height of a curve and the colour of a ramp at a place | `CurveLine::at`, `Gradient::color_at` | `crates/app_project/src/content/tones.rs` |
 | Changing a value on all picked layers, its keys, its reset | `App::drag_value`, `set_value`, `toggle_key`, `reset_value` | `crates/app_commands/src/values.rs` |
 | Picking layers with a click | `App::pick_one` | `crates/app_commands/src/app.rs` |
 | What the pointer is on (a value, a name, a layer), for commands | `App::session.pointed`; panels say it while they draw | `crates/app_commands/src/app.rs` |

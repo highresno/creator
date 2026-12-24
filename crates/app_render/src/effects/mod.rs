@@ -1,20 +1,58 @@
 //! How effects are drawn. What they are called and which values they have is in `app_project`'s schema; a new effect is
 //! a line there, a file here and a line in `DRAWERS`.
 
+mod blurs;
+mod color;
+mod distort;
 mod gaussian_blur;
+mod generate;
+mod key;
+mod tools;
 
 use crate::blend;
-use crate::passes::{Onto, Passes, Shader, shader};
+use crate::passes::{Passes, shader};
 use crate::picture::Picture;
 use crate::pool::Texture;
 use app_project::{Address, Eval, Item, Moment, ParamKey, Thing, Value};
-use std::sync::Arc;
 
 /// Gives the picture with the effect on it. `None` = as it is set now it does nothing.
 /// Blend mode, amount and mask are not its business: they are the same for every effect and are done here.
 type Draw = fn(&mut Effect<'_>, &Picture) -> Option<Picture>;
 
-const DRAWERS: &[(&str, Draw)] = &[("gaussian_blur", gaussian_blur::draw)];
+const DRAWERS: &[(&str, Draw)] = &[
+    ("gaussian_blur", gaussian_blur::draw),
+    ("directional_blur", blurs::directional),
+    ("radial_blur", blurs::radial),
+    ("lens_blur", blurs::lens),
+    ("sharpen", blurs::sharpen),
+    ("glow", blurs::glow),
+    ("curves", color::curves),
+    ("gradient_map", color::gradient_map),
+    ("map_range", color::map_range),
+    ("hue_saturation", color::hue_saturation),
+    ("exposure", color::exposure),
+    ("brightness_contrast", color::brightness_contrast),
+    ("color_balance", color::color_balance),
+    ("white_balance", color::white_balance),
+    ("invert", color::invert),
+    ("posterize", color::posterize),
+    ("chroma_key", key::chroma_key),
+    ("luma_key", key::luma_key),
+    ("spill_suppressor", key::spill_suppressor),
+    ("shrink_grow_matte", key::shrink_grow_matte),
+    ("displace", distort::displace),
+    ("corner_pin", distort::corner_pin),
+    ("lens_distortion", distort::lens_distortion),
+    ("mirror_tile", distort::mirror_tile),
+    ("pixelate", distort::pixelate),
+    ("crop", distort::crop),
+    ("transform", distort::transform),
+    ("gradient", generate::gradient),
+    ("shape", generate::shape),
+    ("checker", generate::checker),
+    ("voronoi", generate::voronoi),
+    ("grain", generate::grain),
+];
 
 /// What an effect has to work with.
 pub(crate) struct Effect<'a> {
@@ -22,18 +60,23 @@ pub(crate) struct Effect<'a> {
     eval: &'a Eval<'a>,
     item: &'a Item,
     moment: Moment,
-    /// The layer without the room effects have added around it: left, top, right, bottom in its own pixels.
+    /// The layer without the room effects have added around it: left, top, right, bottom in its own pixels. A picture
+    /// that was moved has no layer around it, only itself.
     pub area: [f64; 4],
+    /// What can be seen of the layer's plane, in the same pixels. `None` = not known.
+    pub seen: Option<[f64; 4]>,
     /// It works on everything below an adjustment layer: the picture is the whole comp and can not grow.
     pub on_adjustment: bool,
     on_shape: bool,
+    /// Pictures that come in through its values instead of numbers.
+    pub wired: &'a [(&'static str, Picture)],
 }
 
 impl<'a> Effect<'a> {
     fn new(passes: &'a mut Passes, eval: &'a Eval<'a>, item: &'a Item, picture: &Picture, setting: Setting) -> Self {
         let Setting { moment, area, on_adjustment, on_shape } = setting;
         let area = if picture.loose { picture.edges() } else { area };
-        Self { passes, eval, item, moment, area, on_adjustment, on_shape }
+        Self { passes, eval, item, moment, area, seen: None, on_adjustment, on_shape, wired: &[] }
     }
 }
 
@@ -42,51 +85,19 @@ impl Effect<'_> {
         self.eval.value(&Address { owner: Thing::Item(self.item.id), param: ParamKey::new(param) }, self.moment)
     }
 
-    pub fn number(&self, param: &str) -> f64 {
-        self.value(param).and_then(|v| v.number()).unwrap_or(0.0)
+    /// 0 to 1. The few that have no amount are there or not.
+    fn amount(&self) -> f64 {
+        self.value("amount").and_then(|v| v.number()).map_or(1.0, |n| n / 100.0)
     }
 
-    pub fn switch(&self, param: &str) -> bool {
-        matches!(self.value(param), Some(Value::Bool(true)))
+    /// A picture that is wired into a value. Only in a graph.
+    pub fn picture(&self, param: &str) -> Option<Picture> {
+        self.wired.iter().find(|(key, _)| *key == param).map(|(_, picture)| picture.clone())
     }
 
-    /// The code name of what is chosen.
-    pub fn choice(&self, param: &str) -> String {
-        if self.on_shape && param == "edges" {
-            return "extend".to_owned(); // a layer that covers the comp stays whole at the comp's edge
-        }
-        if let Some(Value::Choice(code)) = self.value(param) { code.to_string() } else { String::new() }
-    }
-
-    /// `picture` as it lies under `onto`: with room around it, or a part of it.
-    fn moved(&mut self, picture: &Picture, onto: &Picture) -> Picture {
-        let ([left, top, right, bottom], [x, y], [w, h]) = (picture.edges(), onto.origin, onto.covers());
-        let place = [(left - x) / w, (top - y) / h, (right - left) / w, (bottom - top) / h];
-        let texture = self.draw(shader!("place"), &[place], &[&picture.texture], onto.texture.size());
-        Picture { texture, ..onto.clone() }
-    }
-
-    /// Draws into a new picture of this size.
-    pub fn draw(&mut self, shader: Shader, rows: &[[f64; 4]], from: &[&Texture], size: [u32; 2]) -> Arc<Texture> {
-        let target = self.passes.room(size);
-        self.passes.draw(shader, rows, from, Onto::Nothing, &target);
-        target
-    }
-
-    /// The same picture with this much empty room around it, in pixels of the layer.
-    pub fn grown(&mut self, picture: &Picture, by: [f64; 2]) -> Picture {
-        let more = by.map(|n| (n.max(0.0) * picture.detail).ceil() as u32);
-        if more == [0, 0] {
-            return picture.clone();
-        }
-        let old = picture.texture.size();
-        let size = [old[0] + 2 * more[0], old[1] + 2 * more[1]];
-        let part = |texels: u32, whole: u32| f64::from(texels) / f64::from(whole);
-        let place = [part(more[0], size[0]), part(more[1], size[1]), part(old[0], size[0]), part(old[1], size[1])];
-        let texture = self.draw(shader!("place"), &[place], &[&picture.texture], size);
-        let moved = more.map(|n| f64::from(n) / picture.detail);
-        let origin = [picture.origin[0] - moved[0], picture.origin[1] - moved[1]];
-        Picture { texture, origin, ..picture.clone() }
+    /// The frame of the comp, for what is new on every frame.
+    pub fn frame_now(&self) -> f64 {
+        self.moment.frame
     }
 }
 
@@ -114,7 +125,7 @@ pub(crate) fn draw(
         return None;
     };
     let mut effect = Effect::new(passes, eval, item, picture, setting);
-    if effect.number("amount") <= 0.0 { None } else { draw(&mut effect, picture) }
+    if effect.amount() <= 0.0 { None } else { draw(&mut effect, picture) }
 }
 
 /// The effect laid on what was there: its blend mode, how much of it, and only inside its mask, which lies over `after`.
@@ -126,18 +137,12 @@ pub(crate) fn mixed(
     setting: Setting,
 ) -> Picture {
     let mut effect = Effect::new(passes, eval, item, before, setting);
-    let amount = effect.number("amount") / 100.0;
+    let amount = effect.amount();
     let mode = blend::number(&effect.choice("blend"));
     if amount >= 1.0 && mode == blend::NORMAL && mask.is_none() {
         return after;
     }
-    let [left, top, ..] = before.edges();
-    let room = [left - after.origin[0], top - after.origin[1]];
-    let before = if after.texture.size() == before.texture.size() && room == [0.0, 0.0] {
-        before.clone()
-    } else {
-        effect.moved(before, &after)
-    };
+    let before = effect.moved(before, &after);
     let rows = [[amount, mode as f64, f64::from(u8::from(mask.is_some())), 0.0]];
     let mut pictures: Vec<&Texture> = vec![&before.texture, &after.texture];
     pictures.extend(mask);

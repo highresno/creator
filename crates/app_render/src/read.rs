@@ -72,11 +72,27 @@ fn half(bits: u16) -> f32 {
     }
 }
 
+/// And back, to the nearest. Too large becomes the largest there is.
+pub(crate) fn to_half(value: f32) -> u16 {
+    let sign = if value.is_sign_negative() { 0x8000 } else { 0 };
+    let size = value.abs().min(65504.0);
+    let bits = if size < 2f32.powi(-14) {
+        (size * 2f32.powi(24)).round() as u16
+    } else {
+        let exponent = size.log2().floor();
+        ((exponent as i32 + 14) as u16 * 1024) + (size / exponent.exp2() * 1024.0).round() as u16
+    };
+    sign | bits
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
     fn half_floats_are_read_right() {
         let all = [0x3c00, 0xc000, 0x3800, 0x0001, 0x7bff].map(super::half);
         assert_eq!(all, [1.0, -2.0, 0.5, 2f32.powi(-24), 65504.0]);
+        for bits in (0..=0x7bff_u16).chain(0x8001..=0xfbff) {
+            assert_eq!(super::to_half(super::half(bits)), bits);
+        }
     }
 }

@@ -3,10 +3,12 @@
 mod curve;
 mod drawing;
 mod font;
+mod tones;
 
 pub use drawing::{BrushStroke, Drawing};
 pub(crate) use font::tags_are_fine;
 pub use font::{Font, FontAxis, Tags};
+pub use tones::{Between, CurveLine};
 
 use crate::{ParamKey, Value};
 use serde::{Deserialize, Serialize};
@@ -114,48 +116,6 @@ impl Path {
             points: a.points.iter().zip(&b.points).map(point).collect(),
         };
         Some(Self { contours: self.contours.iter().zip(&other.contours).map(contour).collect() })
-    }
-}
-
-impl Gradient {
-    pub fn black_to_white() -> Self {
-        let stop = |at, [r, g, b]: [f64; 3]| Stop { at, color: [r, g, b, 1.0] };
-        Self { stops: vec![stop(0.0, [0.0; 3]), stop(1.0, [1.0; 3])] }
-    }
-
-    pub fn is_finite(&self) -> bool {
-        !self.stops.is_empty() && self.stops.iter().all(|s| s.at.is_finite() && s.color.iter().all(|c| c.is_finite()))
-    }
-
-    pub fn mix(&self, other: &Self, amount: f64) -> Option<Self> {
-        let stop = |(a, b): (&Stop, &Stop)| {
-            let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (a.color, b.color);
-            let color = [part(ar, br, amount), part(ag, bg, amount), part(ab, bb, amount), part(aa, ba, amount)];
-            Stop { at: part(a.at, b.at, amount), color }
-        };
-        (self.stops.len() == other.stops.len())
-            .then(|| Self { stops: self.stops.iter().zip(&other.stops).map(stop).collect() })
-    }
-}
-
-impl Curves {
-    pub fn straight() -> Self {
-        Self { channels: std::array::from_fn(|_| vec![[0.0, 0.0], [1.0, 1.0]]) }
-    }
-
-    pub fn is_finite(&self) -> bool {
-        self.channels.iter().all(|c| !c.is_empty() && c.iter().flatten().all(|n| n.is_finite()))
-    }
-
-    pub fn mix(&self, other: &Self, amount: f64) -> Option<Self> {
-        let mut out = self.clone();
-        for (own, to) in out.channels.iter_mut().zip(&other.channels) {
-            if own.len() != to.len() {
-                return None;
-            }
-            own.iter_mut().zip(to).for_each(|(p, to)| *p = part2(*p, *to, amount));
-        }
-        Some(out)
     }
 }
 

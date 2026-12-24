@@ -130,8 +130,8 @@ impl Value {
     pub fn mix(&self, other: &Self, amount: f64) -> Self {
         let mixed = match (self, other) {
             (Self::Path(a), Self::Path(b)) => a.mix(b, amount).map(|p| Self::Path(p.into())),
-            (Self::Gradient(a), Self::Gradient(b)) => a.mix(b, amount).map(|g| Self::Gradient(g.into())),
-            (Self::Curves(a), Self::Curves(b)) => a.mix(b, amount).map(|c| Self::Curves(c.into())),
+            (Self::Gradient(a), Self::Gradient(b)) => Some(Self::Gradient(a.mix(b, amount).into())),
+            (Self::Curves(a), Self::Curves(b)) => Some(Self::Curves(a.mix(b, amount).into())),
             _ if !self.numbers().is_empty() && self.same_kind(other) => {
                 let to = other.numbers();
                 Some(self.map(|i, from| to.get(i).map_or(from, |to| from + (to - from) * amount)))
