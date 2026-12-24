@@ -152,9 +152,9 @@ mod tests {
 
     #[test]
     fn every_effect_he_can_add_is_drawn() {
-        // `crate::stack` cuts with a mask by itself.
+        // `crate::stack` cuts with a mask by itself. A graph gets a drawer of its own, with the Nodes panel.
         let all = schema::items(Family::Effect).iter().map(|i| i.key);
-        let mut described: Vec<_> = all.filter(|kind| *kind != "mask").collect();
+        let mut described: Vec<_> = all.filter(|kind| !["mask", schema::GRAPH_EFFECT].contains(kind)).collect();
         let mut drawn: Vec<_> = DRAWERS.iter().map(|(kind, _)| *kind).collect();
         described.sort_unstable();
         drawn.sort_unstable();
