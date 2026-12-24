@@ -1,7 +1,9 @@
 //! The window: opens it, hands the panels their desk, shows what the engine makes, and looks after the work on disk.
 
+mod file_dialogs;
 mod log_file;
 mod picture;
+mod project_files;
 mod view_file;
 mod window;
 mod work_file;

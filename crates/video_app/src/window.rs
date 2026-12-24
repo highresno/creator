@@ -1,7 +1,8 @@
+use crate::file_dialogs::FileDialogs;
 use crate::picture::EnginePicture;
 use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
-use app_commands::AppFiles;
+use app_commands::{AppFiles, FilesFor};
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_ui_kit::{Context, Desk, Ui};
@@ -13,7 +14,9 @@ pub struct Window {
     pub desk: Desk,
     pub shell: Shell,
     picture: Option<EnginePicture>,
-    work: Option<WorkFile>,
+    pub(crate) work: Option<WorkFile>,
+    pub(crate) dialogs: FileDialogs<FilesFor>,
+    pub(crate) title: String,
     view: Option<ViewFile>,
 }
 
@@ -37,7 +40,8 @@ impl Window {
             shell.take_up(&mut desk, kept);
             view
         });
-        Ok(Self { desk, shell, picture, work, view })
+        let dialogs = FileDialogs::new(&cc.egui_ctx);
+        Ok(Self { desk, shell, picture, work, dialogs, title: String::new(), view })
     }
 }
 
@@ -60,8 +64,8 @@ fn files(ctx: &Context, folder: Option<&Path>) -> Result<AppFiles, app_media::Me
 }
 
 impl eframe::App for Window {
-    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-        self.desk.app.look_after_files();
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        self.look_after_files(ui.ctx(), frame);
         let divide = self.shell.picture_divide();
         let picture = self.picture.as_mut().and_then(|p| p.picture(&self.desk.app, divide));
         self.shell.show(ui, &mut self.desk, picture);

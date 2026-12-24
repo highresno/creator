@@ -96,7 +96,7 @@ pub fn keys_go_through_the_list(files: &[File]) -> Vec<Problem> {
 pub fn words_come_from_the_table(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
     for file in files.iter().filter(|f| in_ui(f) && !f.path.starts_with(KEYS)) {
-        let never_seen = |l: &str| ["log::", "include_", "env::var"].iter().any(|w| l.contains(w));
+        let never_seen = |l: &str| ["log::", "include_", "env::var", "Program::new("].iter().any(|w| l.contains(w));
         for (i, line) in file.app_lines().filter(|(_, l)| !never_seen(l)) {
             for text in line.split('"').skip(1).step_by(2).filter(|t| !is_code(t)) {
                 let fix = "put it in crates/app_labels/src/labels.txt and use app_labels::text(\"code.name\")";

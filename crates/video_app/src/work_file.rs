@@ -1,69 +1,187 @@
-//! His work is there again when he opens the app, also after a crash.
+//! Which project he has open and where it is saved. His work is there again when he opens the app, also after a crash.
+//!
+//! There is no Save: a project that has a file is written to it when he leaves it, as is everything else he does. One
+//! without a file is kept in the app's own folder, so New and Open never lose anything and never ask.
 
-use app_format::{Autosave, EXTENSION, FileError};
-use app_project::Store;
+use app_format::{Autosave, EXTENSION, FileError, Work};
+use app_project::{Project, Store};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::thread::JoinHandle;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 pub struct WorkFile {
     folder: PathBuf,
+    /// The project file, when it has one.
+    file: Option<PathBuf>,
+    /// The project as it is in that file. The same = nothing to write.
+    written: Arc<Project>,
     autosave: Option<Autosave>,
-    failed: Arc<AtomicBool>,
+    writing: Option<JoinHandle<Result<(), FileError>>>,
 }
+
+/// How many files that were written over are kept as they were.
+const EARLIER: usize = 100;
 
 impl WorkFile {
     /// Finds what he was working on, and starts writing down what he does from here.
     pub fn open(folder: &Path) -> (Self, Store) {
         let (last, left) = (last(folder), folder.join("autosave"));
-        let saved = fs::metadata(&last).and_then(|m| m.modified()).ok();
+        let saved = changed(&last);
         let mut found = None;
         for work in Autosave::left_behind(&left) {
             match work.project {
                 Ok(opened) if found.is_none() && saved.is_none_or(|s| work.changed > s) => {
                     log::warn!("the app did not close the normal way last time: went on from {}", work.file.display());
-                    found = Some(opened.store);
+                    found = Some((opened.store, opened.work_on));
                 }
                 Ok(_) => {}
                 Err(why) => log::error!("{} can not be opened: {why}", work.file.display()),
             }
             set_aside(folder, &work.file);
         }
-        let store = found.or_else(|| open_last(folder, &last)).unwrap_or_default();
-        let autosave = Autosave::start(&left, &store);
-        let autosave = autosave.inspect_err(|e| log::error!("no autosave: {e}")).ok();
-        (Self { folder: folder.to_path_buf(), autosave, failed: Arc::default() }, store)
+        let (store, file) = found.or_else(|| open_last(folder, &last)).unwrap_or_default();
+        // The file may be older than this work, so the first time it is always written.
+        let written = Arc::default();
+        let mut work = Self { folder: folder.to_path_buf(), file, written, autosave: None, writing: None };
+        work.start(&store);
+        (work, store)
+    }
+
+    pub fn file(&self) -> Option<&Path> {
+        self.file.as_deref()
+    }
+
+    /// Where dialogs for projects open.
+    pub fn projects_folder(&self) -> PathBuf {
+        let beside = self.file.as_deref().and_then(Path::parent);
+        beside.map_or_else(|| self.folder.join("projects"), Path::to_path_buf)
     }
 
     /// Every frame. Writing happens on another thread, so the window never waits for the disk.
     pub fn keep(&mut self, store: &Store) {
         let Some(autosave) = &mut self.autosave else { return };
-        if self.failed.swap(false, Ordering::Relaxed) {
-            autosave.failed();
+        if let Some(done) = self.writing.take_if(|w| w.is_finished()) {
+            report(done, autosave);
         }
-        let Some(work) = autosave.due(store, None, Instant::now()) else { return };
-        let failed = Arc::clone(&self.failed);
-        std::thread::spawn(move || {
-            if let Err(why) = work.write() {
-                log::error!("autosave failed: {why}");
-                failed.store(true, Ordering::Relaxed);
-            }
-        });
+        if self.writing.is_some() {
+            return;
+        }
+        if let Some(work) = autosave.due(store, self.file.as_deref(), Instant::now()) {
+            self.writing = Some(std::thread::spawn(move || Work::write(&work)));
+        }
+    }
+
+    /// An empty project. What was open is saved first.
+    pub fn start_new(&mut self, store: &Store) -> Result<Store, FileError> {
+        self.put_down(store)?;
+        Ok(self.take_up(Store::default(), None))
+    }
+
+    /// Another project. What was open is saved first, and stays open when the other can not be read.
+    pub fn go_to(&mut self, store: &Store, path: &Path) -> Result<Store, FileError> {
+        self.put_down(store)?;
+        let opened = app_format::open(path)?;
+        Ok(self.take_up(opened.store, Some(path.to_path_buf())))
+    }
+
+    /// From now on the project is in this file.
+    pub fn save_as(&mut self, store: &Store, path: &Path) -> Result<(), FileError> {
+        let path = if path.extension().is_some_and(|e| e == EXTENSION) {
+            path.to_path_buf()
+        } else {
+            let mut name = path.as_os_str().to_owned();
+            name.push(format!(".{EXTENSION}"));
+            PathBuf::from(name)
+        };
+        self.write_to(&path, store.project())?;
+        self.file = Some(path);
+        self.remember(store)
     }
 
     /// The app closes. The autosave is only let go of when the work is safe.
     pub fn close(&mut self, store: &Store) {
-        let project = store.project();
-        let done = app_format::save(project, &last(&self.folder)).and_then(|()| match self.autosave.take() {
-            Some(autosave) => autosave.finish(),
+        // His own file may be on a disk that is gone: the work is then still in the app's folder.
+        let in_file = match self.file.clone() {
+            Some(file) => self.write_to(&file, store.project()),
             None => Ok(()),
-        });
-        match done {
+        };
+        if let Err(why) = in_file {
+            log::error!("the project file could not be written on the way out: {why}");
+        }
+        match self.remember(store).and_then(|()| self.stop()) {
             Ok(()) => log::info!("closed, the work is saved"),
             Err(why) => log::error!("could not save on the way out: {why}"),
         }
+    }
+
+    /// Before another project comes: this one is safe, or he stays in it.
+    fn put_down(&mut self, store: &Store) -> Result<(), FileError> {
+        let project = store.project();
+        match self.file.clone() {
+            Some(file) => self.write_to(&file, project),
+            None if project.same_content(&Project::default()) => Ok(()),
+            None => {
+                let folder = self.folder.join("projects");
+                fs::create_dir_all(&folder)?;
+                let name = project.comps().next().map(|c| app_labels::name(&c.name, None)).unwrap_or_default();
+                app_format::save(project, &free_name(&folder, &name))
+            }
+        }
+    }
+
+    fn take_up(&mut self, store: Store, file: Option<PathBuf>) -> Store {
+        (self.file, self.written) = (file, Arc::clone(store.project()));
+        if let Err(why) = self.remember(&store).and_then(|()| self.stop()) {
+            log::error!("the change of project could not be written down: {why}");
+        }
+        self.start(&store);
+        store
+    }
+
+    /// What is open the next time the app opens.
+    fn remember(&self, store: &Store) -> Result<(), FileError> {
+        app_format::save_work(store.project(), self.file.as_deref(), &last(&self.folder))
+    }
+
+    fn start(&mut self, store: &Store) {
+        let autosave = Autosave::start(&self.folder.join("autosave"), store);
+        self.autosave = autosave.inspect_err(|e| log::error!("no autosave: {e}")).ok();
+    }
+
+    fn stop(&mut self) -> Result<(), FileError> {
+        let Some(mut autosave) = self.autosave.take() else { return Ok(()) };
+        // Else it could write the file again after it was taken away.
+        if let Some(writing) = self.writing.take() {
+            report(writing, &mut autosave);
+        }
+        autosave.finish()
+    }
+
+    /// Only when something is new. The file that was there is kept as it was: without a Save he can not choose that.
+    fn write_to(&mut self, path: &Path, project: &Arc<Project>) -> Result<(), FileError> {
+        let same_file = self.file.as_deref() == Some(path) && path.exists();
+        if same_file && project.same_content(&self.written) {
+            return Ok(());
+        }
+        if path.exists() {
+            keep_earlier(&self.folder.join("earlier"), path)?;
+        }
+        app_format::save(project, path)?;
+        self.written = Arc::clone(project);
+        Ok(())
+    }
+}
+
+fn report(writing: JoinHandle<Result<(), FileError>>, autosave: &mut Autosave) {
+    match writing.join() {
+        Ok(Ok(())) => {}
+        Ok(Err(why)) => {
+            log::error!("autosave failed: {why}");
+            autosave.failed();
+        }
+        Err(_) => autosave.failed(),
     }
 }
 
@@ -71,31 +189,73 @@ fn last(folder: &Path) -> PathBuf {
     folder.join(format!("last.{EXTENSION}"))
 }
 
-fn open_last(folder: &Path, last: &Path) -> Option<Store> {
+fn changed(file: &Path) -> Option<SystemTime> {
+    fs::metadata(file).and_then(|m| m.modified()).ok()
+}
+
+fn open_last(folder: &Path, last: &Path) -> Option<(Store, Option<PathBuf>)> {
     if !last.exists() {
         return None;
     }
-    let opened: Result<_, FileError> = app_format::open(last);
-    match opened {
-        Ok(opened) => Some(opened.store),
+    let opened = match app_format::open(last) {
+        Ok(opened) => opened,
         Err(why) => {
             log::error!("the last project can not be opened: {why}");
             // Never write over something that could not be read.
             set_aside(folder, last);
-            None
+            return None;
+        }
+    };
+    let Some(file) = opened.work_on else { return Some((opened.store, None)) };
+    // Newer than what the app left: it was changed on another computer, or put back from a copy.
+    if changed(&file) <= changed(last) {
+        return Some((opened.store, Some(file)));
+    }
+    match app_format::open(&file) {
+        Ok(newer) => Some((newer.store, Some(file))),
+        Err(why) => {
+            log::error!("{} can not be opened: {why}", file.display());
+            Some((opened.store, None))
         }
     }
+}
+
+fn stamp() -> u128 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |t| t.as_millis())
+}
+
+fn stamped(file: &Path) -> String {
+    let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    format!("{}-{name}", stamp())
 }
 
 /// Moved, never removed: it can be opened again if the wrong one was chosen.
 fn set_aside(folder: &Path, file: &Path) {
     let kept = folder.join("recovered");
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_millis());
-    let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let moved = fs::create_dir_all(&kept).and_then(|()| fs::rename(file, kept.join(format!("{stamp}-{name}"))));
+    let moved = fs::create_dir_all(&kept).and_then(|()| fs::rename(file, kept.join(stamped(file))));
     if let Err(why) = moved {
         log::error!("{} could not be set aside: {why}", file.display());
     }
+}
+
+fn keep_earlier(folder: &Path, file: &Path) -> Result<(), FileError> {
+    fs::create_dir_all(folder)?;
+    fs::copy(file, folder.join(stamped(file)))?;
+    let mut kept: Vec<_> = fs::read_dir(folder)?.filter_map(|e| Some(e.ok()?.path())).collect();
+    kept.sort();
+    let too_many = kept.len().saturating_sub(EARLIER);
+    kept.iter().take(too_many).try_for_each(fs::remove_file)?;
+    Ok(())
+}
+
+/// A file that is not there yet, called after what is in the project.
+fn free_name(folder: &Path, name: &str) -> PathBuf {
+    let safe: String = name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '_' }).collect();
+    let safe = safe.trim();
+    let safe = if safe.is_empty() { "project" } else { safe };
+    let numbered = (2..).map(|n| format!("{safe} {n}.{EXTENSION}"));
+    let mut names = std::iter::once(format!("{safe}.{EXTENSION}")).chain(numbered).map(|n| folder.join(n));
+    names.find(|p| !p.exists()).unwrap_or_else(|| folder.join(format!("{}.{EXTENSION}", stamp())))
 }
 
 #[cfg(test)]
@@ -123,6 +283,70 @@ mod tests {
         file.close(&store);
         let (_, store) = WorkFile::open(&folder);
         assert_eq!(store.project().comps().count(), 1);
+    }
+
+    fn comps(path: &Path) -> usize {
+        app_format::open(path).unwrap().store.project().comps().count()
+    }
+
+    #[test]
+    fn a_project_with_a_file_is_written_to_it_when_he_leaves_it() {
+        let folder = folder("named");
+        let (mut work, mut store) = WorkFile::open(&folder);
+        add_comp(&mut store);
+        work.save_as(&store, &folder.join("film")).unwrap();
+        let film = folder.join("film.create");
+        assert_eq!((work.file(), comps(&film)), (Some(film.as_path()), 1));
+        add_comp(&mut store);
+        let store = work.start_new(&store).unwrap();
+        assert_eq!((work.file(), store.project().comps().count(), comps(&film)), (None, 0, 2));
+        let earlier: Vec<_> = fs::read_dir(folder.join("earlier")).unwrap().collect();
+        assert_eq!(comps(&earlier[0].as_ref().unwrap().path()), 1, "the file as it was before is kept");
+        let mut store = work.go_to(&store, &film).unwrap();
+        add_comp(&mut store);
+        work.close(&store);
+        assert_eq!(comps(&film), 3);
+        let (work, store) = WorkFile::open(&folder);
+        assert_eq!((work.file(), store.project().comps().count()), (Some(film.as_path()), 3));
+    }
+
+    #[test]
+    fn a_project_without_a_file_is_not_lost_when_another_is_opened() {
+        let folder = folder("unnamed");
+        let (mut work, store) = WorkFile::open(&folder);
+        let mut store = work.start_new(&store).unwrap();
+        assert!(!folder.join("projects").exists(), "an empty one is nothing to keep");
+        add_comp(&mut store);
+        work.start_new(&store).unwrap();
+        let mut store = work.start_new(&store).unwrap();
+        let kept: Vec<_> = fs::read_dir(folder.join("projects")).unwrap().map(|e| e.unwrap().path()).collect();
+        assert_eq!(kept.iter().map(|p| comps(p)).collect::<Vec<_>>(), [1, 1]);
+        add_comp(&mut store);
+        let broken = folder.join("broken.create");
+        fs::write(&broken, "half a proj").unwrap();
+        assert!(work.go_to(&store, &broken).is_err());
+        assert_eq!((work.file(), fs::read_to_string(&broken).unwrap().as_str()), (None, "half a proj"));
+    }
+
+    #[test]
+    fn the_newest_of_the_file_and_the_work_is_what_opens() {
+        let folder = folder("newest");
+        let (mut work, mut store) = WorkFile::open(&folder);
+        add_comp(&mut store);
+        let film = folder.join("film.create");
+        work.save_as(&store, &film).unwrap();
+        work.close(&store);
+        // Changed on another computer.
+        add_comp(&mut store);
+        app_format::save(store.project(), &film).unwrap();
+        let later = SystemTime::now() + std::time::Duration::from_secs(60);
+        fs::File::options().append(true).open(&film).unwrap().set_modified(later).unwrap();
+        let (work, store) = WorkFile::open(&folder);
+        assert_eq!((work.file(), store.project().comps().count()), (Some(film.as_path()), 2));
+        drop(work);
+        fs::remove_file(&film).unwrap();
+        let (work, store) = WorkFile::open(&folder);
+        assert_eq!((work.file(), store.project().comps().count()), (Some(film.as_path()), 1), "its disk is gone");
     }
 
     #[test]

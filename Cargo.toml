@@ -42,6 +42,7 @@ eframe = { version = "0.38", default-features = false, features = ["accesskit", 
 egui-wgpu = { version = "0.38", default-features = false }
 egui_kittest = { version = "0.38", features = ["eframe", "wgpu"] }
 pollster = "1"
+rfd = "0.18"
 wgpu = { version = "30", default-features = false, features = ["std", "vulkan", "dx12", "wgsl"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

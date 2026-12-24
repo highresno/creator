@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 #[derive(Serialize)]
 struct Written<'a> {
     format: u64,
-    /// In an autosave: the project file the work belongs to.
+    /// In an autosave and in the work from last time: the project file it belongs to.
     #[serde(skip_serializing_if = "Option::is_none")]
     work_on: Option<&'a Path>,
     /// The app that wrote it, to find out what went wrong with a file.
@@ -34,7 +34,7 @@ pub struct Opened {
     /// The format the file had. Lower than `FORMAT` = it was upgraded on the way in.
     pub format: u64,
     pub app_version: String,
-    /// Only in an autosave: the file he was working on, if it had been saved.
+    /// Only in an autosave and in the work from last time: the project file it belongs to, if it has one.
     pub work_on: Option<PathBuf>,
 }
 
@@ -68,7 +68,12 @@ pub fn open(path: &Path) -> Result<Opened, FileError> {
 /// Saves so that the file is always whole: written beside it, read back, and only then put in its place.
 /// A file in an older format is kept as `name.format-1.create` first.
 pub fn save(project: &Project, path: &Path) -> Result<(), FileError> {
-    let text = write(project)?;
+    save_work(project, None, path)
+}
+
+/// The same, and it remembers which project file the work belongs to.
+pub fn save_work(project: &Project, work_on: Option<&Path>, path: &Path) -> Result<(), FileError> {
+    let text = write_work(project, work_on)?;
     read(&text)?; // never replace a good file with one that can not be opened
     keep_old_format(path)?;
     write_whole(path, &text)

@@ -1,7 +1,7 @@
 //! Files into the project, and the file the project itself is in.
 
 use crate::{ActsOn, App, Command, FileRequest, FilesFor, MediaPlace, Need};
-use app_project::BinId;
+use app_project::{BinId, Store};
 
 pub fn commands() -> Vec<Command> {
     vec![
@@ -26,6 +26,20 @@ impl App {
         match self.media_places().as_slice() {
             [MediaPlace::Bin(bin)] => Some(*bin),
             _ => None,
+        }
+    }
+
+    /// Another project takes the place of this one. How he has set the panels and his tools stays.
+    pub fn take_project(&mut self, store: Store) {
+        let old = std::mem::take(&mut self.session);
+        self.session.auto_key = old.auto_key;
+        self.session.view_tool = old.view_tool;
+        self.session.media.view = old.media.view;
+        self.requests.clear();
+        self.store = store;
+        let first = self.store.project().comps().next().map(|c| c.id);
+        if let Some(comp) = first {
+            self.open_comp(comp);
         }
     }
 }
