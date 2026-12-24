@@ -345,7 +345,20 @@ fn a_new_text_stands_in_the_middle_of_the_comp() {
     assert!((x - 1920.0).abs() < 1.0 && (y - 1080.0).abs() < 1.0, "{x} {y}");
     assert_eq!(app.requests, [app_commands::ViewRequest::EditText]);
     let value = |param| eval.number(Thing::Layer(layer), param, now);
-    assert_eq!((value("font_size"), value("axis_opsz")), (108.0, 108.0), "the axes follow the size");
+    assert_eq!((value("font_size"), value("axis_opsz")), (216.0, 144.0), "as far as the font goes");
+}
+
+#[test]
+fn a_new_text_gets_the_optical_size_of_its_letters() {
+    let registry = Registry::default();
+    let mut app = scene(&registry, &["comp.new"], |a| {
+        let comp = a.session.comp.unwrap();
+        a.store.edit("size", a.place(), |e| e.comp(comp).map(|c| c.size = [1000, 1000])).unwrap();
+    });
+    registry.run("text.new", &mut app).unwrap();
+    let (eval, now) = (app.eval(), app.now().unwrap());
+    let value = |param| eval.number(Thing::Layer(app.session.active.unwrap()), param, now);
+    assert_eq!((value("font_size"), value("axis_opsz")), (100.0, 100.0));
 }
 
 #[test]
