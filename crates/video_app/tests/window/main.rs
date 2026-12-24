@@ -3,6 +3,7 @@
 
 mod bench;
 mod docking;
+mod pictures;
 
 use app_time::Frame;
 use bench::Bench;

@@ -6,6 +6,8 @@ pub enum RenderError {
     Card(String),
     /// The comp is gone. Happens when it was deleted while its picture was being made.
     NoComp,
+    /// A file that could not be read, when that must not be passed over.
+    File(String),
 }
 
 impl std::fmt::Display for RenderError {
@@ -13,6 +15,7 @@ impl std::fmt::Display for RenderError {
         match self {
             Self::NoGraphicsCard(why) => write!(f, "no graphics card can be used: {why}"),
             Self::Card(why) => write!(f, "the graphics card stopped: {why}"),
+            Self::File(why) => write!(f, "a file can not be read: {why}"),
             Self::NoComp => write!(f, "the comp is not there"),
         }
     }

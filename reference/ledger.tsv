@@ -469,3 +469,6 @@ rule.panel_float	4	not_verified	video_app/tests/window/docking.rs::a_window_floa
 rule.panel_tabs	4	not_verified	video_app/tests/window/docking.rs::a_panel_gets_tabs_and_they_are_dragged_out_again
 rule.window_kept	4	not_verified	video_app/src/view_file.rs::what_he_did_is_there_the_next_time
 rule.comp_tabs	4	not_verified	video_app/tests/window/docking.rs::comps_have_tabs
+rule.picture_file	5	not_verified	video_app/tests/window/pictures.rs::files_text_shapes_and_paint_are_seen
+rule.picture_color_profile	5	not_verified	app_render/tests/pictures/films.rs::every_colour_profile_is_the_same_on_the_card
+rule.picture_never_waits	5	not_verified	app_render/tests/pictures/films.rs::until_a_frame_is_here_the_last_one_stands

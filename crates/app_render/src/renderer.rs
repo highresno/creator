@@ -75,7 +75,8 @@ impl Renderer {
         films.begin();
         let made = self.passes.watched(|passes| {
             let mut stage = Stage::new(passes, &eval, sources, (films, strokes), shot);
-            work(&mut stage)
+            let made = work(&mut stage)?;
+            stage.films.fault().map_or(Ok(made), Err)
         });
         self.films.end(sources.media.as_ref());
         made

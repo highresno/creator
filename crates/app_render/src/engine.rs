@@ -20,6 +20,8 @@ pub struct Job {
 pub struct Finished {
     pub shot: Shot,
     pub picture: Result<Arc<Texture>, RenderError>,
+    /// Pictures of files were not here yet. Ask again when one has come.
+    pub is_waiting: bool,
     pub took: Duration,
 }
 
@@ -56,7 +58,8 @@ impl Engine {
             while let Some(job) = next_job(&at_work) {
                 let started = Instant::now();
                 let picture = renderer.shown(&job.project, &job.shot, &job.sources);
-                let finished = Finished { shot: job.shot, picture, took: started.elapsed() };
+                let is_waiting = renderer.is_waiting();
+                let finished = Finished { shot: job.shot, picture, is_waiting, took: started.elapsed() };
                 at_work.desk().finished = Some(finished);
                 ready();
             }

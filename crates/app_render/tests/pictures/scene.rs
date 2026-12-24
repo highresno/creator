@@ -14,8 +14,8 @@ pub const SIZE: [u32; 2] = [64, 32];
 pub struct Scene {
     pub store: Store,
     pub comp: CompId,
-    renderer: Renderer,
-    sources: Sources,
+    pub renderer: Renderer,
+    pub sources: Sources,
 }
 
 impl Scene {

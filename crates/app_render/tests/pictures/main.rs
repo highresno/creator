@@ -1,6 +1,7 @@
 //! What comes out of the engine, looked at texel by texel. Runs on a real card or a software one.
 #![cfg(test)]
 
+mod films;
 mod layers;
 mod masks;
 mod outlines;

@@ -18,6 +18,7 @@ app_panels.workspace = true
 app_render.workspace = true
 app_project.workspace = true
 app_time.workspace = true
+app_text.workspace = true
 app_ui_kit.workspace = true
 eframe.workspace = true
 egui-wgpu.workspace = true
@@ -27,5 +28,6 @@ serde_json.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
+app_paint.workspace = true
 egui_kittest.workspace = true
 egui.workspace = true

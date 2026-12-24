@@ -116,6 +116,22 @@ impl Picture {
         Self { size, layout, coding, pixels: Pixels::Own(planes) }
     }
 
+    /// A picture made from numbers: each plane without filling at the end of its rows. `None` when a plane is not as
+    /// long as the layout says.
+    pub fn from_planes(size: [u32; 2], layout: Layout, coding: Coding, planes: Vec<Vec<u8>>) -> Option<Self> {
+        let planes = planes.into_iter().map(|bytes| OwnPlane { bytes, stride: 0 }).collect();
+        let mut picture = Self::own(size, layout, coding, planes);
+        let strides: Vec<_> = (0..picture.planes()).map(|i| picture.row_bytes(i)).collect();
+        let heights: Vec<_> = (0..picture.planes()).map(|i| picture.plane_size(i)[1] as usize).collect();
+        let Pixels::Own(planes) = &mut picture.pixels else { return None };
+        let whole = planes.len() == strides.len()
+            && planes.iter_mut().zip(strides).zip(heights).all(|((plane, stride), height)| {
+                plane.stride = stride;
+                plane.bytes.len() == stride * height
+            });
+        whole.then_some(picture)
+    }
+
     pub fn size(&self) -> [u32; 2] {
         self.size
     }

@@ -71,8 +71,9 @@ impl Stage<'_> {
             LayerKind::Image { media } | LayerKind::Video { media } => {
                 let item = self.eval.project().media_item(*media)?;
                 let seconds = layer.source_time(moment.frame, comp.fps);
-                let ask = crate::films::Ask { item, seconds, step: 1.0 / comp.fps.per_second() };
-                self.films.picture(&ask).map(Content::Picture)
+                let step = layer.source_time(moment.frame + 1.0, comp.fps) - seconds;
+                let ask = crate::films::Ask { layer: layer.id, item, seconds, step, detail: detail_for(scale) };
+                self.films.picture(self.passes, self.sources.media.as_ref(), &ask).map(Content::Picture)
             }
             LayerKind::Comp { comp: inner } => {
                 if self.depth >= DEEPEST {

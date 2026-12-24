@@ -1,0 +1,190 @@
+//! Pictures of files on the card, in linear light. `card.rs` hands them over, here is which ones, and how long they stay.
+//!
+//! The viewer never waits for a file. A picture that is not here yet is replaced by the last one of the same layer, and the
+//! engine is asked again when it comes.
+
+mod card;
+
+use crate::passes::Passes;
+use crate::picture::Picture;
+use crate::{MediaPictures, RenderError};
+use app_project::{LayerId, MediaId, MediaItem};
+use app_time::Frame;
+use card::FilmPass;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Weak};
+
+/// So many frames of the comp are asked for before they are needed.
+const AHEAD: u32 = 8;
+/// The memory on the card for pictures that may be needed again. He has 16 GB; this is some 25 in 4K.
+const MOST_BYTES: usize = 1536 << 20;
+/// For each texel: four numbers of 16 bits.
+const TEXEL: usize = 8;
+
+pub(crate) struct Ask<'a> {
+    pub layer: LayerId,
+    pub item: &'a Arc<MediaItem>,
+    /// Where in the file.
+    pub seconds: f64,
+    /// How much further the next frame of the comp is.
+    pub step: f64,
+    /// Texels for each pixel of the file.
+    pub detail: f64,
+}
+
+/// What makes two pictures the same.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct Key {
+    media: MediaId,
+    path: String,
+    frame: Frame,
+    size: [u32; 2],
+    halvings: u32,
+    profile: &'static str,
+    is_soft: bool,
+}
+
+struct Kept {
+    picture: Picture,
+    /// What it was made from. A light copy that has come, or a file that has changed, is another one.
+    source: Weak<app_media::Picture>,
+    used: u64,
+}
+
+#[derive(Default)]
+pub(crate) struct Films {
+    card: Option<FilmPass>,
+    kept: HashMap<Key, Kept>,
+    /// The last one that was here, for each layer.
+    last: HashMap<(LayerId, MediaId), Key>,
+    clock: u64,
+    wanted: Vec<Ahead>,
+    is_waiting: bool,
+    fault: Option<RenderError>,
+    /// Said in the log already.
+    said: HashSet<String>,
+}
+
+struct Ahead {
+    /// 0 = now.
+    after: u32,
+    item: Arc<MediaItem>,
+    frame: Frame,
+}
+
+impl Films {
+    pub fn begin(&mut self) {
+        self.wanted.clear();
+        self.is_waiting = false;
+        self.fault = None;
+    }
+
+    /// Now that all films in the picture are known, what they need next is fetched, the soonest first.
+    pub fn end(&mut self, media: &dyn MediaPictures) {
+        self.wanted.sort_by_key(|w| w.after);
+        let mut seen = HashSet::new();
+        self.wanted.retain(|w| seen.insert((w.item.id, w.frame)));
+        media.prepare(self.wanted.drain(..).map(|w| (w.item, w.frame)).collect());
+        if let Some(card) = &mut self.card {
+            card.let_go();
+        }
+        self.tidy();
+    }
+
+    pub fn is_waiting(&self) -> bool {
+        self.is_waiting
+    }
+
+    /// A file that could not be read, when that must stop the whole picture.
+    pub fn fault(&mut self) -> Option<RenderError> {
+        self.fault.take()
+    }
+
+    pub fn picture(&mut self, passes: &mut Passes, media: &dyn MediaPictures, ask: &Ask<'_>) -> Option<Picture> {
+        let item = ask.item;
+        if item.facts.size.contains(&0) {
+            return None;
+        }
+        for after in 0..=AHEAD {
+            let Some(frame) = frame_at(item, ask.seconds + ask.step * f64::from(after)) else { continue };
+            self.wanted.push(Ahead { after, item: item.clone(), frame });
+        }
+        let (profile, is_soft) = item.color();
+        let key = Key {
+            media: item.id,
+            path: item.path.clone(),
+            frame: frame_at(item, ask.seconds)?,
+            size: item.facts.size,
+            halvings: (1.0 / ask.detail.clamp(1e-3, 1.0)).log2().round() as u32,
+            profile: profile.code,
+            is_soft,
+        };
+        let place = (ask.layer, item.id);
+        match media.picture(item, key.frame) {
+            Some(Ok(source)) => {
+                let picture = match self.found(&key).filter(|k| k.source.as_ptr() == Arc::as_ptr(&source)) {
+                    Some(kept) => kept.picture.clone(),
+                    None => {
+                        let picture = self.card.get_or_insert_with(|| FilmPass::new(&passes.gpu)).draw(
+                            passes,
+                            &source,
+                            item.facts.size,
+                            ask.detail,
+                            (profile, is_soft),
+                        );
+                        let (source, used) = (Arc::downgrade(&source), self.clock);
+                        self.kept.insert(key.clone(), Kept { picture: picture.clone(), source, used });
+                        picture
+                    }
+                };
+                self.last.insert(place, key);
+                Some(picture)
+            }
+            Some(Err(why)) => {
+                let why = format!("{}: {why}", item.path);
+                if media.is_strict() {
+                    self.fault = Some(RenderError::File(why));
+                } else if self.said.insert(why.clone()) {
+                    log::warn!("a picture is left out: {why}");
+                }
+                None
+            }
+            None => {
+                self.is_waiting = true;
+                // On its way out of the memory of the decoder, but still on the card.
+                if let Some(kept) = self.found(&key) {
+                    return Some(kept.picture.clone());
+                }
+                let last = self.last.get(&place)?.clone();
+                self.found(&last).map(|k| k.picture.clone())
+            }
+        }
+    }
+
+    fn found(&mut self, key: &Key) -> Option<&Kept> {
+        self.clock += 1;
+        let kept = self.kept.get_mut(key)?;
+        kept.used = self.clock;
+        Some(kept)
+    }
+
+    /// The oldest go when there are too many.
+    fn tidy(&mut self) {
+        let bytes = |k: &Kept| k.picture.texture.size().iter().map(|n| *n as usize).product::<usize>() * TEXEL;
+        let mut all: usize = self.kept.values().map(bytes).sum();
+        while all > MOST_BYTES && self.kept.len() > 1 {
+            let Some(oldest) = self.kept.iter().min_by_key(|(_, k)| k.used).map(|(key, _)| key.clone()) else { break };
+            all -= self.kept.remove(&oldest).as_ref().map_or(0, bytes);
+        }
+        let kept = &self.kept;
+        self.last.retain(|_, key| kept.contains_key(key));
+    }
+}
+
+/// Which picture of the file is seen at this time. A still has only one; a film stands still on its last.
+fn frame_at(item: &MediaItem, seconds: f64) -> Option<Frame> {
+    let Some(fps) = item.facts.fps else { return Some(Frame(0)) };
+    let last = fps.frame_at(item.facts.seconds).0 - 1;
+    let frame = fps.frame_at(seconds);
+    (frame.0 >= 0).then(|| Frame(frame.0.min(last.max(0))))
+}

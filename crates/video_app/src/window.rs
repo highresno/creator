@@ -21,10 +21,11 @@ impl Window {
     /// `folder` = where his work is kept. `None` keeps nothing, for tests.
     pub fn new(cc: &eframe::CreationContext<'_>, folder: Option<PathBuf>) -> std::io::Result<Self> {
         app_ui_kit::install(&cc.egui_ctx);
-        let picture = cc.wgpu_render_state.clone().map(|s| EnginePicture::start(s, &cc.egui_ctx)).transpose()?;
         let mut desk = Desk::default();
         desk.app.expressions = Some(Arc::new(Scripts));
         desk.app.files = files(&cc.egui_ctx, folder.as_deref()).map_err(std::io::Error::other)?;
+        let start = |s| EnginePicture::start(s, &cc.egui_ctx, desk.app.files.pool());
+        let picture = cc.wgpu_render_state.clone().map(start).transpose()?;
         let mut shell = Shell::default();
         let work = folder.as_ref().map(|folder| {
             let (work, store) = WorkFile::open(folder);

@@ -1,12 +1,15 @@
 //! Between the engine and the window: asks for the picture that is needed now, and puts the finished one on screen.
 
 use app_commands::App;
+use app_media::MediaPool;
 use app_panels::ShownPicture;
 use app_project::CompId;
-use app_render::{Engine, Gpu, Job, NoMedia, Shot, Sources};
+use app_render::{Engine, Files, Gpu, Job, MediaPictures, NoMedia, Shot, Sources};
+use app_text::Fonts;
 use app_ui_kit::{Context, TextureId};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The strongest card in the machine, with everything it can do. (A laptop has a weak one as well.)
 pub fn graphics_setup() -> WgpuConfiguration {
@@ -20,22 +23,49 @@ pub fn graphics_setup() -> WgpuConfiguration {
 pub struct EnginePicture {
     engine: Engine,
     state: RenderState,
-    media: Arc<NoMedia>,
-    asked: Option<(u64, Shot)>,
+    media: Arc<dyn MediaPictures>,
+    /// How many pictures of files have come.
+    arrived: Arc<AtomicU64>,
+    asked: Option<Asked>,
     shown: Option<(TextureId, CompId)>,
 }
 
+/// What the newest picture was asked with. When it is no longer the same, another one is needed.
+struct Asked {
+    revision: u64,
+    /// Of the files.
+    round: u64,
+    shot: Shot,
+    fonts: Arc<Fonts>,
+    /// How many pictures of files had come by then.
+    arrived: u64,
+    /// Some of them were missing in it.
+    is_waiting: bool,
+}
+
 impl EnginePicture {
-    pub fn start(state: RenderState, ctx: &Context) -> std::io::Result<Self> {
+    pub fn start(state: RenderState, ctx: &Context, pool: Option<&Arc<MediaPool>>) -> std::io::Result<Self> {
         let info = state.adapter.get_info();
         let name = format!("{} ({:?}, {} {})", info.name, info.backend, info.driver, info.driver_info);
         log::info!("graphics card: {name}");
         // A fault on the card is written down, and the next picture tried: it never takes the app with it.
         state.device.on_uncaptured_error(Arc::new(|e| log::error!("graphics card: {e}")));
         let gpu = Gpu { device: state.device.clone(), queue: state.queue.clone(), name };
-        let ctx = ctx.clone();
-        let engine = Engine::start(gpu, move || ctx.request_repaint())?;
-        Ok(Self { engine, state, media: Arc::new(NoMedia), asked: None, shown: None })
+        let ready = ctx.clone();
+        let engine = Engine::start(gpu, move || ready.request_repaint())?;
+        let arrived = Arc::new(AtomicU64::default());
+        let media: Arc<dyn MediaPictures> = match pool {
+            Some(pool) => {
+                let (count, wake) = (arrived.clone(), ctx.clone());
+                pool.on_arrival(move || {
+                    count.fetch_add(1, Ordering::Relaxed);
+                    wake.request_repaint();
+                });
+                Arc::new(Files::to_watch(pool.clone()))
+            }
+            None => Arc::new(NoMedia),
+        };
+        Ok(Self { engine, state, media, arrived, asked: None, shown: None })
     }
 
     /// Asks when something has changed, and gives the newest picture there is.
@@ -43,12 +73,18 @@ impl EnginePicture {
         self.take_finished();
         if let Some(comp) = app.session.comp {
             let shot = Shot { divide, ..Shot::new(comp, app.session.frame.0 as f64) };
-            let wanted = (app.store.revision(), shot);
-            if self.asked.as_ref() != Some(&wanted) {
+            let (revision, round) = (app.store.revision(), app.files.round());
+            let arrived = self.arrived.load(Ordering::Relaxed);
+            let is_same = |a: &Asked| {
+                (a.revision, a.round, &a.shot) == (revision, round, &shot)
+                    && Arc::ptr_eq(&a.fonts, &app.fonts)
+                    && !(a.is_waiting && a.arrived != arrived)
+            };
+            if !self.asked.as_ref().is_some_and(is_same) {
                 let (fonts, expressions) = (app.fonts.clone(), app.expressions.clone());
-                let sources = Sources { fonts, expressions, media: self.media.clone() };
-                self.engine.ask(Job { project: Arc::clone(app.store.project()), shot: wanted.1.clone(), sources });
-                self.asked = Some(wanted);
+                let sources = Sources { fonts: fonts.clone(), expressions, media: self.media.clone() };
+                self.engine.ask(Job { project: Arc::clone(app.store.project()), shot: shot.clone(), sources });
+                self.asked = Some(Asked { revision, round, shot, fonts, arrived, is_waiting: false });
             }
         }
         self.shown.map(|(texture, comp)| ShownPicture { texture, comp })
@@ -56,6 +92,9 @@ impl EnginePicture {
 
     fn take_finished(&mut self) {
         let Some(finished) = self.engine.finished() else { return };
+        if let Some(asked) = self.asked.as_mut().filter(|a| a.shot == finished.shot) {
+            asked.is_waiting = finished.is_waiting;
+        }
         let picture = match finished.picture {
             Ok(picture) => picture,
             Err(why) => return log::error!("no picture of frame {}: {why}", finished.shot.frame),

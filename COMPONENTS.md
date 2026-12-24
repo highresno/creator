@@ -66,6 +66,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | The name of anything in the project, as it is shown | `app_labels::thing` | `crates/app_labels/src/lib.rs` |
 | The picture of a comp at a moment | `Renderer`, for the window `Engine` | `crates/app_render/src/engine.rs` |
 | Outlines, letters and brush strokes on a picture | `Marks`, then `Passes::lay_marks` | `crates/app_render/src/marks/list.rs` |
+| A decoded picture of a file as light on the card | `Films::picture` | `crates/app_render/src/films/mod.rs` |
 | What a mask covers | `Stage::mask` | `crates/app_render/src/masks.rs` |
 | What a layer shows before its effects | `Stage::content`, a new kind of layer is an arm there | `crates/app_render/src/content.rs` |
 | Fonts, files and expressions for the engine | `Sources` | `crates/app_render/src/sources.rs` |

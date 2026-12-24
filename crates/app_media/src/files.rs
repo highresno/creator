@@ -9,6 +9,7 @@ use crate::small::SmallPictures;
 use crate::watch::Watch;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 /// Tells the window that there is something new to draw.
@@ -41,6 +42,7 @@ pub struct Files<Ask> {
     looker: Option<Sender<(Ask, Vec<PathBuf>)>>,
     found: Sender<Looked<Ask>>,
     looked: Receiver<Looked<Ask>>,
+    round: AtomicU64,
 }
 
 struct Hub {
@@ -52,7 +54,7 @@ struct Hub {
 impl<Ask> Default for Files<Ask> {
     fn default() -> Self {
         let (found, looked) = channel();
-        Self { hub: None, watch: Watch::default(), looker: None, found, looked }
+        Self { hub: None, watch: Watch::default(), looker: None, found, looked, round: AtomicU64::default() }
     }
 }
 
@@ -130,10 +132,16 @@ impl<Ask: Send + 'static> Files<Ask> {
 
     /// Reads a file again from the disk.
     pub fn forget(&self, path: &Path) {
+        self.round.fetch_add(1, Ordering::Relaxed);
         if let Some(hub) = &self.hub {
             hub.pool.forget(path);
             hub.small.forget(path);
         }
+    }
+
+    /// Another number means that a file is no longer as it was: what is on screen is drawn again.
+    pub fn round(&self) -> u64 {
+        self.round.load(Ordering::Relaxed)
     }
 
     /// Not where the project says it is. A file nobody has looked for yet is not called missing.

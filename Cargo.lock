@@ -350,6 +350,7 @@ dependencies = [
 name = "app_render"
 version = "0.1.0"
 dependencies = [
+ "app_color",
  "app_geom",
  "app_media",
  "app_paint",
@@ -4360,9 +4361,11 @@ dependencies = [
  "app_format",
  "app_labels",
  "app_media",
+ "app_paint",
  "app_panels",
  "app_project",
  "app_render",
+ "app_text",
  "app_time",
  "app_ui_kit",
  "eframe",
