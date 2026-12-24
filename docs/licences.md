@@ -27,7 +27,13 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `unicode-normalization` | Letters with accents written in two ways are the same in a search | MIT or Apache-2.0 |
 | `unicode-linebreak` | Where a line may end | Apache-2.0 |
 | Google Sans Flex | The built-in font. Its licence is in `crates/app_text/assets/` | SIL Open Font License 1.1 |
+| `exr` | Reading the pictures Blender writes | BSD-3-Clause |
+| `half` | Numbers of 16 bits | MIT or Apache-2.0 |
+| `rayon` | Unpacking on all cores | MIT or Apache-2.0 |
 
 FFmpeg is built from its source by `cargo xtask libs` without the GPL and "nonfree" parts, and is linked into the app. It
 is not changed. If the app is ever given to others, they must get this list, the LGPL text and a way to link another
 FFmpeg into it (our object files, or FFmpeg as DLLs instead).
+
+The add-on in `crates/app_scenes/addon/` runs inside Blender and is GPL-3.0-or-later, as add-ons must be. It is a program of
+its own: the app only starts it and talks to it over a line on the same computer. Blender itself is not in the app.

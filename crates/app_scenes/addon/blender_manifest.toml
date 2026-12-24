@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "scene_link"
+version = "1.0.0"
+name = "Create Link"
+tagline = "Shows unsaved scenes in the video app while you work"
+maintainer = "highresno"
+type = "add-on"
+blender_version_min = "5.1.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+network = "Talks to the video app on this computer only"
+files = "Writes a copy of the scene for the video app to read"

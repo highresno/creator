@@ -14,6 +14,7 @@ app_media_ffi = { path = "crates/app_media_ffi" }
 app_media = { path = "crates/app_media" }
 app_audio = { path = "crates/app_audio" }
 app_export = { path = "crates/app_export" }
+app_scenes = { path = "crates/app_scenes" }
 app_time = { path = "crates/app_time" }
 app_project = { path = "crates/app_project" }
 app_geom = { path = "crates/app_geom" }

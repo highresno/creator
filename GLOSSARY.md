@@ -95,3 +95,11 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `fault` | Why the code on a value gives nothing: `circle`, `too_much` or something in the code | `crates/app_project/src/eval.rs` |
 | `work` | How much a value has cost to work out, in steps, never in seconds | same |
 | `scripts`, `engine` | Runs expressions; one JavaScript engine with the After Effects words in it | `crates/app_expr/src/engine.rs` |
+| `scene` | A Blender scene as media: its file, scene, camera and pass | `crates/app_project/src/library.rs` |
+| `pass` | One of the pictures a scene gives at once: colour, depth, normals ... | same |
+| `maker` | The Blender without a window that the app starts to make pictures | `crates/app_scenes/src/maker.rs` |
+| `state` (scenes) | One version of a scene file, saved or not. All pictures belong to one | `crates/app_scenes/src/store.rs` |
+| `shot` | One frame of a scene in one state and quality | `crates/app_scenes/src/state.rs` |
+| `quality`, `finals` | `Preview` is quick, `Final` is as the scene says. The export takes only finals | `crates/app_scenes/src/store.rs` |
+| `run` | The frames of one scene that a comp needs | `crates/app_scenes/src/runs.rs` |
+| `sign` | A small file that tells the add-on where a running app is | `crates/app_scenes/src/hub.rs` |

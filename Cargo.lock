@@ -385,6 +385,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_scenes"
+version = "0.1.0"
+dependencies = [
+ "app_geom",
+ "app_media",
+ "app_project",
+ "app_render",
+ "app_time",
+ "exr",
+ "half",
+ "log",
+ "rayon",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "app_text"
 version = "0.1.0"
 dependencies = [
@@ -1479,6 +1497,7 @@ dependencies = [
  "lebe",
  "miniz_oxide 0.8.9",
  "multiversion",
+ "rayon-core",
  "smallvec",
  "zune-inflate",
 ]

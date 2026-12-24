@@ -116,6 +116,11 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Where files and comps would land, and putting them there | `App::media_landings`, `media_on_top`, `land_media` | `crates/app_commands/src/drop_media.rs` |
 | Which rows of values are open under a layer | `App::rows_of`, `App::open_value` | `crates/app_commands/src/value_rows.rs` |
 | Does this row stay in a list he searches | `app_labels::find::fits` | same |
+| Does this row stay in a list he searches | `app_labels::find::fits` | same |
+| Films, images and Blender scenes as one kind of media, for the viewer and the export | `WithScenes` around `Files` | `crates/app_scenes/src/pictures.rs` |
+| Which frames of which scenes a comp needs, and which are not made yet | `runs`, `SceneLink::not_made` | `crates/app_scenes/src/runs.rs` |
+| The camera and the empties of a scene as layers | `Tracks::add_layers` | `crates/app_scenes/src/layers.rs` |
+| Everything else about Blender: what is in a file, cameras and empties, finished pictures | `SceneLink` | `crates/app_scenes/src/link.rs` |
 
 ## On screen (`crates/app_ui_kit/src/`)
 

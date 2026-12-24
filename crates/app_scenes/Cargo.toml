@@ -1,0 +1,25 @@
+[package]
+name = "app_scenes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app_geom.workspace = true
+app_media.workspace = true
+app_project.workspace = true
+app_render.workspace = true
+app_time.workspace = true
+exr = "1"
+half.workspace = true
+log.workspace = true
+rayon = "1"
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

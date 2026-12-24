@@ -12,6 +12,7 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 | 4 | `app_update` | Finds, fetches and puts in place a new version of the app |
 | 5 | `app_render`, `app_audio` | A project and a frame in, a picture or sound out |
 | 6 | `app_export` | Files out, through the same picture as the viewer |
+| 6 | `app_scenes` | Scenes from Blender as media: has their pictures made, and says which frames a film needs |
 | 7 | `app_commands` | Everything the app can do, without a window |
 | 8 | `app_ui_kit` | Tokens and building blocks. The only place that touches egui's own controls |
 | 9 | `app_panels` | Viewer, timeline, Properties, Nodes, Media |

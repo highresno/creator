@@ -25,8 +25,8 @@ impl Focus {
     }
 }
 
-/// The part of the picture's height that the largest blur is wide.
-const LARGEST_BLUR: f64 = 0.15;
+/// The part of the picture's height that the largest blur is wide. What turns a real lens into ours needs it too.
+pub const LARGEST_BLUR: f64 = 0.15;
 
 impl Eval<'_> {
     /// From the layer's own picture to the comp's picture, parents and camera included. The ONE matrix for the picture,
