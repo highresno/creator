@@ -1,5 +1,5 @@
 // A decoded picture becomes linear light, premultiplied, as large as it is needed.
-// row 0: 0 = YUV, 1 = whole RGBA, 2 = RGBA with a point; how many halvings the colour planes are, across and down; the top
+// row 0: 0 = YUV, 1 = whole RGBA, 2 = RGBA with a point, 3 = the same in 16 bits; how many halvings the colour planes are, across and down; the top
 // value of alpha (0 = has none). row 1: black, from black to white, the whole colour difference, no colour. row 2: how much
 // of the brightness is red and blue, the curve, soft highlights. rows 3-5: to the primaries of Rec.709. row 6: the
 // picture's size, and how many of its pixels go into one texel, across and down.
@@ -114,6 +114,9 @@ fn stored(at: vec2i) -> vec4f {
             return clamp(vec4f(r, g, b, a), vec4f(0.0), vec4f(1.0));
         }
         case 1u: { return vec4f(first) / top; }
+        case 3u: {
+            return vec4f(unpack2x16float(first.x | (first.y << 16u)), unpack2x16float(first.z | (first.w << 16u)));
+        }
         default: { return bitcast<vec4f>(first); }
     }
 }

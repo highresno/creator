@@ -215,6 +215,70 @@ pub struct SoundAbout {
     pub channels: u16,
 }
 
+/// What of a 3D file is shown. The names are his own, as they stand in that file.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SceneSource {
+    pub scene: String,
+    /// `None` = the camera the scene itself uses, also when it changes on the way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<String>,
+    #[serde(default, skip_serializing_if = "ScenePass::is_picture")]
+    pub pass: ScenePass,
+    /// The number the first picture has in the scene. The media itself counts from 0.
+    #[serde(default)]
+    pub first: i64,
+}
+
+/// What is shown of a scene. All but the picture itself are parts to build looks from; numbers are as they come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenePass {
+    #[default]
+    Picture,
+    /// How far away, in the units of the scene.
+    Depth,
+    /// 0 near to 1 far, as the scene has set it.
+    Mist,
+    /// Which way a surface faces.
+    Normal,
+    SurfaceColor,
+    Glow,
+    Occlusion,
+    Background,
+}
+
+impl ScenePass {
+    pub const ALL: [Self; 8] = [
+        Self::Picture,
+        Self::Depth,
+        Self::Mist,
+        Self::Normal,
+        Self::SurfaceColor,
+        Self::Glow,
+        Self::Occlusion,
+        Self::Background,
+    ];
+
+    /// The words are in `app_labels` under `scene_pass.`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Picture => "picture",
+            Self::Depth => "depth",
+            Self::Mist => "mist",
+            Self::Normal => "normal",
+            Self::SurfaceColor => "surface_color",
+            Self::Glow => "glow",
+            Self::Occlusion => "occlusion",
+            Self::Background => "background",
+        }
+    }
+
+    fn is_picture(&self) -> bool {
+        *self == Self::Picture
+    }
+}
+
 /// All that is found out about a file before it goes into the project.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewMedia {

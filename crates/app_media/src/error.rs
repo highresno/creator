@@ -16,6 +16,11 @@ pub enum MediaError {
     Damaged(String),
     /// Asked for something the format can not do.
     Impossible(String),
+    /// A picture that has to be made first, and could not be. `code` is for `labels.txt`, as `code()` gives it.
+    NotMade {
+        code: &'static str,
+        about: String,
+    },
     Canceled,
 }
 
@@ -28,6 +33,7 @@ impl MediaError {
             Self::Unknown(_) => "error.media.unknown",
             Self::Damaged(_) => "error.media.damaged",
             Self::Impossible(_) => "error.media.impossible",
+            Self::NotMade { code, .. } => code,
             Self::Canceled => "error.media.canceled",
         }
     }
@@ -56,6 +62,7 @@ impl fmt::Display for MediaError {
             Self::Unknown(what) => write!(f, "unknown kind of file: {what}"),
             Self::Damaged(what) => write!(f, "damaged file: {what}"),
             Self::Impossible(what) => write!(f, "can not be done: {what}"),
+            Self::NotMade { about, .. } => write!(f, "not made: {about}"),
             Self::Canceled => write!(f, "canceled"),
         }
     }

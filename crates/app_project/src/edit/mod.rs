@@ -127,6 +127,7 @@ impl<'a> Edit<'a> {
             about: Default::default(),
             color: Default::default(),
             filing: Default::default(),
+            scene: None,
         };
         self.project.media.insert(id, Arc::new(item));
         id

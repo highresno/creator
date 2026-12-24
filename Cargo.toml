@@ -30,6 +30,7 @@ app_panels = { path = "crates/app_panels" }
 app_render = { path = "crates/app_render" }
 serde = { version = "1", features = ["derive", "rc"] }
 kurbo = "0.13"
+half = "2"
 i_overlay = "9"
 harfrust = "0.16"
 skrifa = "0.50"

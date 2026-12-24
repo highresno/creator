@@ -139,6 +139,7 @@ fn parse_line(line: &'static str) -> Option<(&'static str, Label)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use app_project::ScenePass;
     use app_project::schema::Choices;
     use std::collections::BTreeSet;
 
@@ -157,6 +158,7 @@ mod tests {
         let layer = LayerKind::plain().into_iter().flat_map(|k| schema::layer_params(&k)).chain(schema::VOLUME);
         let mut wanted = BTreeSet::new();
         wanted.extend(schema::KNOWN_AXES.iter().map(|a| format!("axis.{a}")));
+        wanted.extend(ScenePass::ALL.iter().map(|p| format!("scene_pass.{}", p.code())));
         wanted.extend(LayerKind::plain().iter().map(|k| format!("name.{}", k.code())));
         for spec in layer
             .chain(

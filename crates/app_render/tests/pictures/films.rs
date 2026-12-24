@@ -246,3 +246,23 @@ fn the_next_clip_is_fetched_before_the_cut_and_a_film_that_is_not_here_leaves_a_
     near(at(&mut scene, 11.0), [1.0; 4]);
     assert!(scene.renderer.is_waiting() && !scene.renderer.has_hole(), "the one before stands");
 }
+
+#[test]
+fn light_from_a_3d_scene_comes_through_as_it_is() {
+    // Far above white, below black, and a glow that adds light without covering: 16 bit floats keep them all.
+    let color = [4.5_f32, -0.25, 0.125, 1.0];
+    let glow = [512.0_f32, 256.0, 0.0, 1.0 / 1024.0];
+    for (pixel, wanted) in [(color, color), (glow, [0.5, 0.25, 0.0, 1.0 / 1024.0])] {
+        let one: Vec<u8> = pixel.iter().flat_map(|v| half::f16::from_f32(*v).to_le_bytes()).collect();
+        let bytes = one.repeat((SIZE[0] * SIZE[1]) as usize);
+        let picture = Picture::from_planes(SIZE, Layout::RgbaF16, Coding::default(), vec![bytes]).unwrap();
+        let mut scene = Scene::new();
+        let layer = film(&mut scene, Files::of(picture), SIZE);
+        let media = scene.store.project().layer(layer).unwrap().kind.media().unwrap();
+        scene.edit(|e| {
+            e.media_item(media)?.color.from_file = Some("linear".into());
+            Ok(())
+        });
+        near(scene.light().at(9, 9), wanted);
+    }
+}

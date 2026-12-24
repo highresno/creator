@@ -35,6 +35,8 @@ pub enum Layout {
     Rgba8,
     /// One plane, 4 times 16 bits little-endian for each pixel.
     Rgba16,
+    /// One plane, 4 floats of 16 bits little-endian for each pixel.
+    RgbaF16,
     /// One plane, 4 floats little-endian for each pixel.
     RgbaF32,
 }
@@ -174,7 +176,7 @@ impl Picture {
         match self.layout {
             Layout::Yuv { bits, .. } => 1 + usize::from(bits > 8),
             Layout::Rgba8 => 4,
-            Layout::Rgba16 => 8,
+            Layout::Rgba16 | Layout::RgbaF16 => 8,
             Layout::RgbaF32 => 16,
         }
     }

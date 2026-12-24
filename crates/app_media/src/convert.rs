@@ -141,6 +141,11 @@ fn copy_rgba(layout: Layout, plane: Plane<'_>, y: usize, out: &mut [[u16; 4]]) {
                 *o = [[*r0, *r1], [*g0, *g1], [*b0, *b1], [*a0, *a1]].map(u16::from_le_bytes);
             }
         }
+        Layout::RgbaF16 => {
+            let halves = plane.row(y, 8).as_chunks::<2>().0.as_chunks::<4>().0;
+            let number = |v| whole(half::f16::from_le_bytes(v).to_f32());
+            out.iter_mut().zip(halves).for_each(|(o, p)| *o = p.map(number));
+        }
         _ => {
             let floats = plane.row(y, 16).as_chunks::<4>().0.as_chunks::<4>().0;
             out.iter_mut().zip(floats).for_each(|(o, p)| *o = p.map(|v| whole(f32::from_le_bytes(v))));

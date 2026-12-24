@@ -3,7 +3,7 @@
 use super::Edit;
 use crate::{
     AnyId, Bin, BinId, ColorChoice, CompId, EditError, Filing, Filter, Home, LayerId, LayerKind, MediaId, MediaItem,
-    MediaKind, Name, NewMedia, Rule, SmartBin, SmartBinId, Thing, Value, schema,
+    MediaKind, Name, NewMedia, Rule, SceneSource, SmartBin, SmartBinId, Thing, Value, schema,
 };
 use app_time::Frame;
 use std::collections::BTreeSet;
@@ -26,10 +26,24 @@ impl Edit<'_> {
                 about: file.about,
                 color,
                 filing,
+                scene: None,
             };
             item.name = Name::own(item.file_name());
             self.project.media.insert(id, Arc::new(item));
             made.push(id);
+        }
+        made
+    }
+
+    /// Scenes out of 3D files, as media that layers show like any film. Each is called what the scene is called there.
+    pub fn add_scenes(&mut self, scenes: Vec<(NewMedia, SceneSource)>, bin: Option<BinId>, added: u64) -> Vec<MediaId> {
+        let (files, sources): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();
+        let made = self.add_files(files, bin, added);
+        for (id, source) in made.iter().zip(sources) {
+            if let Ok(item) = self.media_item(*id) {
+                item.name = Name::own(&source.scene);
+                item.scene = Some(source);
+            }
         }
         made
     }

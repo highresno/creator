@@ -4,7 +4,7 @@
 
 use app_project::{
     BinId, CompId, Edit, EditError, EntryKind, FileAbout, Filter, LayerId, LayerKind, MediaFacts, MediaId, MediaKind,
-    Name, NewMedia, Place, Rule, Span, Store, Thing, Value,
+    Name, NewMedia, Place, Rule, ScenePass, SceneSource, Span, Store, Thing, Value,
 };
 use app_time::{Fps, Frame};
 
@@ -145,4 +145,20 @@ fn a_smart_bin_is_called_what_it_looks_for_until_it_gets_a_name() {
     assert_eq!(name(&store), Name::own("Sea"));
     edit(&mut store, |e| e.rename(Thing::SmartBin(id), " "));
     assert_eq!(name(&store), Name::Source);
+}
+
+#[test]
+fn a_scene_is_media_with_a_name_and_a_place_to_begin() {
+    let mut store = Store::default();
+    let source = SceneSource { scene: "Shot".into(), camera: None, pass: ScenePass::Depth, first: 1001 };
+    let new = file("D:/3d/shot.blend", MediaKind::Video, [1920, 1080]);
+    let made = store.edit("media.import", Place::default(), |e| Ok(e.add_scenes(vec![(new, source.clone())], None, 7)));
+    let item = store.project().media_item(made.unwrap()[0]).unwrap().clone();
+    assert_eq!((item.name.clone(), item.scene.clone(), item.filing.added), (Name::own("Shot"), Some(source), 7));
+    // Before its first picture there is nothing, after its last one it stands still.
+    let fps = item.facts.fps.unwrap();
+    let last = fps.frame_at(item.facts.seconds).0 - 1;
+    assert_eq!(item.frame_at(-0.01), None);
+    assert_eq!(item.frame_at(0.0), Some(Frame(0)));
+    assert_eq!(item.frame_at(1000.0), Some(Frame(last)));
 }

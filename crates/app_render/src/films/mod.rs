@@ -123,7 +123,7 @@ impl Films {
     /// The next frames are fetched, from the one that is `first` frames of the comp from now, which is at `seconds`.
     pub fn expect(&mut self, item: &Arc<MediaItem>, first: u32, seconds: f64, step: f64) {
         for after in first..=AHEAD {
-            let Some(frame) = frame_at(item, seconds + step * f64::from(after - first)) else { continue };
+            let Some(frame) = item.frame_at(seconds + step * f64::from(after - first)) else { continue };
             self.wanted.push(Ahead { after, item: item.clone(), frame });
         }
     }
@@ -144,7 +144,7 @@ impl Films {
         let key = Key {
             media: item.id,
             path: item.path.clone(),
-            frame: frame_at(item, ask.seconds)?,
+            frame: item.frame_at(ask.seconds)?,
             size: item.facts.size,
             halvings: (1.0 / ask.detail.clamp(1e-3, 1.0)).log2().round() as u32,
             profile: profile.code,
@@ -213,12 +213,4 @@ impl Films {
         let kept = &self.kept;
         self.last.retain(|_, key| kept.contains_key(key));
     }
-}
-
-/// Which picture of the file is seen at this time. A still has only one; a film stands still on its last.
-fn frame_at(item: &MediaItem, seconds: f64) -> Option<Frame> {
-    let Some(fps) = item.facts.fps else { return Some(Frame(0)) };
-    let last = fps.frame_at(item.facts.seconds).0 - 1;
-    let frame = fps.frame_at(seconds);
-    (frame.0 >= 0).then(|| Frame(frame.0.min(last.max(0))))
 }

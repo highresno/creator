@@ -6,7 +6,8 @@ use app_format::{Autosave, FORMAT, FileError, open, read, save, write};
 use app_project::content::{BrushStroke, Contour, Curves, Drawing, Font, Gradient, Path, PathPoint, StyledText};
 use app_project::{
     Address, Driver, Edit, EditError, EntryKind, Expression, Family, FileAbout, Filing, Filter, Handle, LayerKind,
-    MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule, SoundAbout, Span, Store, Thing, Value,
+    MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule, ScenePass, SceneSource, SoundAbout, Span,
+    Store, Thing, Value,
 };
 use app_time::{Fps, Frame};
 use std::fs;
@@ -36,6 +37,8 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     let about = FileAbout { format: "prores".into(), alpha: true, bytes: 123_456, sound };
     let color_profile = Some("slog3_sgamut3cine".into());
     let file = NewMedia { path: "D:/clips/A002.mov".into(), facts, about, color_profile };
+    let scene = SceneSource { scene: "Shot 3".into(), camera: Some("Low".into()), pass: ScenePass::Depth, first: 1001 };
+    e.add_scenes(vec![(NewMedia { path: "D:/3d/shot.blend".into(), ..file.clone() }, scene)], None, 1_766_000_000);
     let filed = e.add_files(vec![file], Some(inner_bin), 1_766_000_000)[0];
     e.color(filed)?.picked = Some("rec709".into());
     e.color(filed)?.soft_highlights = false;

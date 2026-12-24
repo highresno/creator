@@ -169,7 +169,7 @@ impl FilmPass {
 
 /// How the shader reads the numbers.
 struct Numbers {
-    /// What they are (0 = YUV, 1 = whole RGBA, 2 = RGBA with a point), how much smaller the colour planes are, has alpha.
+    /// What they are (0 = YUV, 1 = whole RGBA, 2 = RGBA with a point, 3 = the same in 16 bits), how much smaller the colour planes are, has alpha.
     layout: [f64; 4],
     /// Black, from black to white, the whole colour difference, no colour.
     range: [f64; 4],
@@ -202,12 +202,17 @@ impl Numbers {
             }
             Layout::Rgba8 => Self::whole(255.0),
             Layout::Rgba16 => Self::whole(TOP),
-            Layout::RgbaF32 => Self { layout: [2.0, 0.0, 0.0, 1.0], range: [0.0; 4], weights: [0.0; 2] },
+            Layout::RgbaF32 => Self::with_point(2.0),
+            Layout::RgbaF16 => Self::with_point(3.0),
         }
     }
 
     fn of_image(_: &RgbaImage) -> Self {
         Self::whole(TOP)
+    }
+
+    fn with_point(kind: f64) -> Self {
+        Self { layout: [kind, 0.0, 0.0, 1.0], range: [0.0; 4], weights: [0.0; 2] }
     }
 
     fn whole(top: f64) -> Self {
@@ -225,7 +230,7 @@ fn format_of(layout: Layout) -> wgpu::TextureFormat {
         Layout::Yuv { bits: 8, .. } => wgpu::TextureFormat::R8Uint,
         Layout::Yuv { .. } => wgpu::TextureFormat::R16Uint,
         Layout::Rgba8 => wgpu::TextureFormat::Rgba8Uint,
-        Layout::Rgba16 => wgpu::TextureFormat::Rgba16Uint,
+        Layout::Rgba16 | Layout::RgbaF16 => wgpu::TextureFormat::Rgba16Uint,
         // Read as they are, and taken for numbers with a point in the shader.
         Layout::RgbaF32 => wgpu::TextureFormat::Rgba32Uint,
     }

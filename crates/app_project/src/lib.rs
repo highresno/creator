@@ -39,8 +39,8 @@ pub use id::{
 pub use item::{Family, Item, Items, ParamKey, ParamSet};
 pub use layer::{Layer, LayerKind, Span};
 pub use library::{
-    Bin, ColorChoice, EntryKind, FileAbout, Filing, Filter, LABEL_COLORS, NewMedia, Resolution, Rule, SmartBin,
-    SoundAbout,
+    Bin, ColorChoice, EntryKind, FileAbout, Filing, Filter, LABEL_COLORS, NewMedia, Resolution, Rule, ScenePass,
+    SceneSource, SmartBin, SoundAbout,
 };
 pub use marker::{LayerGroup, Marker};
 pub use name::Name;

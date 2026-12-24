@@ -3,7 +3,7 @@ use crate::schema::{self, AXIS, ParamSpec, Sizes, axis_spec};
 use crate::{
     Address, AnyId, Bin, BinId, ColorChoice, CompId, FileAbout, Filing, Graph, GraphId, GroupId, Home, Item, ItemId,
     Items, Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, MaskId, MediaId, Name, ParamSet, Prop, RulerGuide,
-    SmartBin, SmartBinId, Span, Thing, TrackId, Value,
+    SceneSource, SmartBin, SmartBinId, Span, Thing, TrackId, Value,
 };
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
@@ -169,6 +169,9 @@ pub struct MediaItem {
     pub color: ColorChoice,
     #[serde(default, skip_serializing_if = "Filing::is_plain")]
     pub filing: Filing,
+    /// It is a 3D scene, and its pictures have to be made: `path` is the file the scene is in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<SceneSource>,
 }
 
 impl Default for Project {
@@ -579,6 +582,15 @@ impl Project {
 }
 
 impl MediaItem {
+    /// Which picture of the file is seen at this time in it, counted in its own rate. A still has only one; a film
+    /// stands still on its last. The ONE place for this: the engine shows it, and scenes are made ready after it.
+    pub fn frame_at(&self, seconds: f64) -> Option<Frame> {
+        let Some(fps) = self.facts.fps else { return Some(Frame(0)) };
+        let last = fps.frame_at(self.facts.seconds).0 - 1;
+        let frame = fps.frame_at(seconds);
+        (frame.0 >= 0).then(|| Frame(frame.0.min(last.max(0))))
+    }
+
     /// The colour profile its pictures are read with, and whether light above white is made soft. The ONE place that
     /// knows what wins.
     pub fn color(&self) -> (&'static app_color::Profile, bool) {
