@@ -335,6 +335,7 @@ impl Edit<'_> {
         for item in &mut copies {
             for (_, prop) in item.params.iter_mut() {
                 prop.keys.iter_mut().for_each(|k| k.id = self.new_id());
+                prop.expression.iter_mut().for_each(|e| e.seed = None);
                 retime(prop, home.fps, self.project.graph(to).map_or(home.fps, |g| g.fps));
             }
         }

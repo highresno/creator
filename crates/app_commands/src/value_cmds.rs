@@ -274,7 +274,7 @@ fn has_driven(app: &App) -> Result<(), Reason> {
 
 fn can_have_code(app: &App) -> Result<(), Reason> {
     let at = open(app)?;
-    when(app.store.project().spec(&at).is_some_and(|s| s.keyable), "no_code_here")
+    when(app.store.project().spec(&at).is_some_and(|s| s.can_have_code()), "no_code_here")
 }
 
 fn code_is_on(project: &Project, at: &Address) -> bool {
@@ -290,6 +290,7 @@ fn has_code_on(app: &App) -> Result<(), Reason> {
     let at = open(app)?;
     has_code(app)?;
     when(code_is_on(app.store.project(), &at), "expression_is_off")?;
+    when(app.store.project().spec(&at).is_some_and(|s| s.keyable), "no_keyframes_here")?;
     when(app.expressions.is_some(), "no_expression")
 }
 

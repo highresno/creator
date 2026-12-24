@@ -142,7 +142,7 @@ fn shapes_dragged_with_selection_catch_with_ctrl_and_keep_what_an_expression_add
     let at = Address::new(Thing::Item(shape), "position");
     let written = |app: &App| app.store.project().value(&at, Frame(0)).unwrap().pair().unwrap();
     let was = written(&app);
-    let code = Expression { source: "[value[0] + 50, value[1]]".to_owned(), refs: vec![], enabled: true };
+    let code = Expression { source: "[value[0] + 50, value[1]]".to_owned(), refs: vec![], enabled: true, seed: None };
     app.expressions = Some(Arc::new(app_expr::Scripts));
     app.store.edit("code", app.place(), |e| e.prop(&at).map(|p| p.expression = Some(code))).unwrap();
     app.pick_shapes([shape]);

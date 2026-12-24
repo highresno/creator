@@ -11,7 +11,7 @@ use crate::tokens::{self, Type};
 use crate::whip::whip;
 use crate::{Desk, keys};
 use app_project::{Address, Family, Thing};
-use egui::{Align2, Area, Context, CursorIcon, Frame, Id, Order, Pos2, Rect, Sense, Ui, pos2, vec2};
+use egui::{Align2, Area, Context, CursorIcon, Event, Frame, Id, Order, Pos2, Rect, Sense, Ui, pos2, vec2};
 
 #[derive(Debug, Clone)]
 struct Editing {
@@ -28,6 +28,16 @@ struct Editing {
     /// He sent the list of words away. It is back when he writes on.
     quiet: bool,
     new: bool,
+    /// He went to a word in the list with the arrows.
+    chose: bool,
+    /// The last code that worked. The picture shows it while he is in the middle of a word.
+    good: String,
+    /// What is wrong with what is typed now.
+    fault: Option<String>,
+    /// When he last wrote something.
+    at_time: f64,
+    /// A row showed it. When that row goes away, he is done.
+    in_row: bool,
 }
 
 fn slot() -> Id {
@@ -45,16 +55,37 @@ fn keep(ctx: &Context, now: Editing) {
 /// Opens the code of a value, with something he has already typed.
 pub fn open(ctx: &Context, desk: &mut Desk, at: &Address, typed: &str) {
     let project = desk.app.store.project();
-    let before = project.prop(at).and_then(|p| p.expression.as_ref()).map(|e| app_expr::shown(project, e));
-    if !typed.is_empty() {
-        let done = desk.app.drag_code(at, typed);
-        desk.check(done);
-    }
-    let typed = if typed.is_empty() { before.unwrap_or_default() } else { typed.to_owned() };
+    let before = project.prop(at).and_then(|p| p.expression.as_ref()).map(|e| app_expr::shown(project, at, e));
+    let before = before.unwrap_or_default();
+    // The `=` that opened it is still on its way to whoever has the keyboard next.
+    ctx.input_mut(|i| i.events.retain(|e| !matches!(e, Event::Text(_))));
+    let code = if typed.is_empty() { before.clone() } else { typed.to_owned() };
     let beside = ctx.pointer_latest_pos().unwrap_or_default();
-    let caret = typed.chars().count();
+    let caret = code.chars().count();
     let shown = ctx.cumulative_frame_nr();
-    keep(ctx, Editing { at: at.clone(), typed, caret, beside, shown, lit: 0, quiet: false, new: true });
+    let (at, at_time) = (at.clone(), ctx.input(|i| i.time));
+    let (quiet, new, chose, in_row) = (false, true, false, false);
+    let mut now = Editing {
+        at,
+        typed: code,
+        caret,
+        beside,
+        shown,
+        lit: 0,
+        quiet,
+        new,
+        chose,
+        good: before,
+        fault: None,
+        at_time,
+        in_row,
+    };
+    if typed.is_empty() {
+        now.fault = fault(desk, &now.at);
+    } else {
+        try_out(ctx, desk, &mut now);
+    }
+    keep(ctx, now);
     ctx.request_repaint();
 }
 
@@ -62,19 +93,63 @@ pub fn open(ctx: &Context, desk: &mut Desk, at: &Address, typed: &str) {
 pub fn height(ui: &Ui, desk: &Desk, at: &Address, wide: f32) -> f32 {
     let Some(words) = words_of(ui.ctx(), desk, at) else { return 0.0 };
     let place = Rect::from_min_size(Pos2::ZERO, vec2(wide, tokens::CONTROL));
-    let fault = if fault(desk, at).is_some() { LINE } else { 0.0 };
+    let fault = if told(ui.ctx(), desk, at).is_some() { LINE } else { 0.0 };
     box_height(ui, &words, code_box(place).width()) + fault + tokens::SPACE_1
 }
 
+/// The value works with what he has typed, or with the last code that did when this does not.
+fn try_out(ctx: &Context, desk: &mut Desk, now: &mut Editing) {
+    now.at_time = ctx.input(|i| i.time);
+    let done = desk.app.drag_code(&now.at, &now.typed);
+    desk.check(done);
+    now.fault = fault(desk, &now.at);
+    if now.fault.is_none() {
+        now.good.clone_from(&now.typed);
+    } else {
+        let done = desk.app.drag_code(&now.at, &now.good);
+        desk.check(done);
+    }
+}
+
+/// He is done, or takes it back. What he wrote is kept as it is, also when something is wrong with it.
+fn finish(ctx: &Context, desk: &mut Desk, now: &Editing, dropped: bool) {
+    ctx.data_mut(|d| d.remove::<Editing>(slot()));
+    if !desk.app.store.is_dragging() {
+        return;
+    }
+    if !dropped {
+        let done = desk.app.drag_code(&now.at, &now.typed);
+        desk.check(done);
+    }
+    let done = if dropped { desk.app.store.cancel_drag() } else { desk.app.store.end_drag() };
+    desk.check(done);
+}
+
 const LINE: f32 = 16.0;
-const TALLEST: f32 = 104.0;
+/// Twenty lines. Longer code is moved with the wheel, and follows the caret.
+const TALLEST: f32 = 320.0;
+/// So long after the last letter he is told that something is wrong.
+const PAUSE: f64 = 0.7;
+
+/// What to tell him: while he writes only when he stops to think.
+fn told(ctx: &Context, desk: &Desk, at: &Address) -> Option<String> {
+    let Some(now) = editing(ctx).filter(|e| e.at == *at) else { return fault(desk, at) };
+    let left = now.at_time + PAUSE - ctx.input(|i| i.time);
+    if now.fault.is_some() && left > 0.0 {
+        ctx.request_repaint_after_secs(left as f32);
+        return None;
+    }
+    // The list of words lies there.
+    let listed = !now.quiet && !fitting(desk, &now).is_empty();
+    now.fault.filter(|_| !listed)
+}
 
 fn words_of(ctx: &Context, desk: &Desk, at: &Address) -> Option<String> {
     if let Some(now) = editing(ctx).filter(|e| e.at == *at) {
         return Some(now.typed);
     }
     let project = desk.app.store.project();
-    project.prop(at)?.expression.as_ref().map(|e| app_expr::shown(project, e))
+    project.prop(at)?.expression.as_ref().map(|e| app_expr::shown(project, at, e))
 }
 
 fn box_height(ui: &Ui, words: &str, wide: f32) -> f32 {
@@ -99,7 +174,7 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
     let Some(words) = words_of(ui.ctx(), desk, at) else { return };
     let id = ui.scope_id().with(("code", at));
     let on = desk.app.store.project().prop(at).and_then(|p| p.expression.as_ref()).is_none_or(|e| e.enabled);
-    let fault = fault(desk, at).filter(|_| on);
+    let fault = told(ui.ctx(), desk, at).filter(|_| on);
     let field = code_box(place);
     let field = field.with_max_y(field.top() + box_height(ui, &words, field.width()));
     sign(ui, desk, at, id, field, on);
@@ -127,6 +202,9 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
     if let Some(fault) = fault {
         let under = Rect::from_min_size(field.left_bottom(), vec2(field.width(), LINE));
         crate::paint::text_in(ui.painter(), under, Align2::LEFT_CENTER, &fault, Type::Small, tokens::DANGER);
+        if crate::paint::width(ui.painter(), &fault, Type::Small) > under.width() {
+            tip(ui.interact(under, id.with("fault"), Sense::hover()), &fault, None);
+        }
     }
 }
 
@@ -155,9 +233,14 @@ fn write(ui: &mut Ui, desk: &mut Desk, mut now: Editing, field: Rect, id: Id, ed
     let fits = if now.quiet { Vec::new() } else { fitting(desk, &now) };
     let mut pressed = keys::code_keys(ui.ctx(), !fits.is_empty());
     if pressed.dropped && !fits.is_empty() {
-        (now.quiet, pressed.dropped) = (true, false);
+        // Esc takes the keyboard from any field; this one goes on.
+        (now.quiet, now.new, pressed.dropped) = (true, true, false);
     }
-    now.shown = ui.ctx().cumulative_frame_nr();
+    if pressed.done && !fits.is_empty() && (now.chose || !is_whole(&now)) {
+        (pressed.done, pressed.take) = (false, true);
+    }
+    (now.shown, now.in_row) = (ui.ctx().cumulative_frame_nr(), true);
+    now.chose |= pressed.step != 0;
     let last = fits.len().saturating_sub(1);
     now.lit = now.lit.saturating_add_signed(pressed.step as isize).min(last);
     if pressed.take
@@ -171,16 +254,14 @@ fn write(ui: &mut Ui, desk: &mut Desk, mut now: Editing, field: Rect, id: Id, ed
     let left = text_input::code(ui, id.with("field"), field, &mut now.typed, &mut now.caret, now.new || pressed.take);
     now.new = false;
     if now.typed != was || pressed.take {
-        (now.lit, now.quiet) = (0, false);
-        let done = desk.app.drag_code(&now.at, &now.typed);
-        desk.check(done);
+        (now.lit, now.quiet, now.chose) = (0, false, false);
+        try_out(ui.ctx(), desk, &mut now);
     }
     let picked = suggest(ui, if now.quiet { &[] } else { &fits }, now.lit, field, id);
     if let Some(word) = picked {
         take(&mut now, &word);
         now.new = true;
-        let done = desk.app.drag_code(&now.at, &now.typed);
-        desk.check(done);
+        try_out(ui.ctx(), desk, &mut now);
     }
     let CodeKeys { done, dropped, .. } = pressed;
     // The line he pulls from beside the field is part of writing it.
@@ -188,22 +269,20 @@ fn write(ui: &mut Ui, desk: &mut Desk, mut now: Editing, field: Rect, id: Id, ed
         keep(ui.ctx(), now);
         return;
     }
-    ui.ctx().data_mut(|d| d.remove::<Editing>(slot()));
-    if desk.app.store.is_dragging() {
-        let done = if dropped { desk.app.store.cancel_drag() } else { desk.app.store.end_drag() };
-        desk.check(done);
-    }
+    finish(ui.ctx(), desk, &now, dropped);
 }
 
 /// He pulled a line to another value: the code that reads it goes in where the caret is.
 fn read(ctx: &Context, desk: &mut Desk, at: &Address, to: &Address, component: Option<u8>) {
-    let Some(code) = app_expr::address(&desk.app.eval(), at, to, component.map(usize::from)) else { return };
-    match editing(ctx).filter(|e| e.at == *at) {
+    let writing = editing(ctx).filter(|e| e.at == *at);
+    let amid = writing.as_ref().is_some_and(|now| !now.typed.trim().is_empty());
+    let component = component.map(usize::from);
+    let Some(code) = app_expr::address(&desk.app.eval(), at, to, component, amid) else { return };
+    match writing {
         Some(mut now) => {
             insert(&mut now, 0, &code);
             now.new = true;
-            let done = desk.app.drag_code(&now.at, &now.typed);
-            desk.check(done);
+            try_out(ctx, desk, &mut now);
             keep(ctx, now);
         }
         None => {
@@ -235,6 +314,14 @@ fn begun(now: &Editing) -> (String, bool) {
     }
     let word: String = before.chars().rev().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
     (word.chars().rev().collect(), false)
+}
+
+/// Is what stands before the caret a word by itself, of the language or his own? Then Enter ends the writing, and does
+/// not make `timeToFrames` of `time`.
+fn is_whole(now: &Editing) -> bool {
+    let (word, quoted) = begun(now);
+    let his = || now.typed.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| *w == word).count() > 1;
+    !quoted && (app_expr::words().contains(&word) || his())
 }
 
 fn fitting(desk: &Desk, now: &Editing) -> Vec<String> {
@@ -298,6 +385,10 @@ pub fn floating(ui: &Ui, desk: &mut Desk) {
         ui.ctx().data_mut(|d| d.remove::<Editing>(slot()));
         return;
     }
+    // He went to another layer: that ends it like a press beside it.
+    if open.in_row {
+        return finish(ui.ctx(), desk, &open, false);
+    }
     let sheet = Frame::NONE.fill(tokens::menu()).stroke(crate::paint::hairline(tokens::menu_border()));
     let area = Area::new(slot().with("box")).order(Order::Foreground).fixed_pos(open.beside).constrain(true);
     area.show(ui.ctx(), |ui| {
@@ -307,4 +398,7 @@ pub fn floating(ui: &Ui, desk: &mut Desk) {
             line(ui, desk, &open.at, place);
         });
     });
+    if let Some(now) = editing(ui.ctx()) {
+        keep(ui.ctx(), Editing { in_row: false, ..now });
+    }
 }

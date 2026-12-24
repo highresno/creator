@@ -56,7 +56,7 @@ impl Scene {
 
     pub fn seen(&self, at: &Address) -> String {
         let project = self.store.project();
-        project.prop(at).unwrap().expression.as_ref().map_or(String::new(), |e| app_expr::shown(project, e))
+        project.prop(at).unwrap().expression.as_ref().map_or(String::new(), |e| app_expr::shown(project, at, e))
     }
 
     pub fn value(&self, at: &Address, frame: i64) -> Value {

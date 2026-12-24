@@ -124,7 +124,7 @@ fn a_name_that_looks_like_a_number_of_another_is_not_mixed_up() {
     for (layer, turn) in [(over, 33.0), (third, 77.0)] {
         let to = s.at(layer, "rotation");
         s.edit(|e| e.change_value(&to, Frame(0), &Value::Number(turn), false));
-        let code = app_expr::address(&s.eval(), &at, &to, None).unwrap();
+        let code = app_expr::address(&s.eval(), &at, &to, None, false).unwrap();
         assert_eq!(s.run("opacity", &code, 0), [turn], "{code}");
         let seen = s.seen(&at);
         assert_eq!(s.run("opacity", &seen, 0), [turn], "{seen}");
@@ -171,13 +171,13 @@ fn pointing_at_a_value_writes_code_that_reads_it() {
         ),
     ];
     for (to, part, wanted) in cases {
-        let code = app_expr::address(&s.eval(), &turn, &to, part).unwrap();
+        let code = app_expr::address(&s.eval(), &turn, &to, part, false).unwrap();
         assert_eq!(code, wanted);
         let found = s.try_run(&turn, &code, 0).unwrap();
         assert_eq!(found[0], s.value(&to, 0).numbers()[part.unwrap_or(0)], "{code}");
     }
     let radius = Address::new(Thing::Item(s.blur), "radius");
-    let near = app_expr::address(&s.eval(), &own, &radius, None).unwrap();
+    let near = app_expr::address(&s.eval(), &own, &radius, None, false).unwrap();
     assert_eq!(near, format!("effect({})({})", quoted("effect.gaussian_blur"), quoted("param.radius")));
 }
 
@@ -193,7 +193,7 @@ fn every_value_can_be_pointed_at() {
         );
     }
     for (to, choices) in all {
-        let code = app_expr::address(&s.eval(), &at, &to, Some(0));
+        let code = app_expr::address(&s.eval(), &at, &to, Some(0), false);
         if to.param.as_str() == "mask" {
             assert_eq!(code, None, "there is nothing in a mask that code can read");
             continue;
@@ -226,7 +226,8 @@ fn a_value_that_shares_its_name_stays_the_one_it_was() {
     let Some(hidden) = hidden.map(|s| s.key.to_string()) else { return };
     let source = format!("thisComp.layer(@0).animator(@1)(@param.{hidden})");
     let layer = s.store.project().holder(letters);
-    let code = Expression { source: source.clone(), refs: vec![layer, Some(Thing::Item(letters))], enabled: true };
+    let code =
+        Expression { source: source.clone(), refs: vec![layer, Some(Thing::Item(letters))], enabled: true, seed: None };
     s.edit(|e| {
         e.prop(&at)?.expression = Some(code);
         Ok(())

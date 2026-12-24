@@ -183,7 +183,7 @@ impl App {
     pub fn take_font(&mut self, file: &Path, bytes: Vec<u8>) -> Result<bool, EditError> {
         let (fonts, new) = self.fonts.with_file(bytes);
         let Some(first) = new.first() else { return Ok(false) };
-        self.fonts = Arc::new(fonts);
+        self.use_fonts(Arc::new(fonts));
         self.shelf.add_font_file(PathBuf::from(file));
         let style = self.fonts.plain_style(&first.family).filter(|s| s.font.key == first.key);
         let style =

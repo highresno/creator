@@ -217,6 +217,11 @@ impl ParamSpec {
         self
     }
 
+    /// Text can not go from one keyframe to the next, but code can work it out.
+    pub const fn can_have_code(&self) -> bool {
+        self.keyable || matches!(self.default, DefaultValue::NoStyledText)
+    }
+
     pub const fn unit(mut self, unit: Unit) -> Self {
         self.unit = unit;
         self

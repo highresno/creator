@@ -37,7 +37,7 @@ pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, compone
     m.command_row(desk, "value.paste_driver", &Row { caption: &whence, ..Row::default() });
     m.command(desk, "value.remove_driver");
     m.command(desk, "value.select_driven");
-    if field.spec.keyable {
+    if field.spec.can_have_code() {
         m.line();
         let code = desk.app.store.project().prop(field.at).and_then(|p| p.expression.as_ref()).map(|e| e.enabled);
         let words = |label| Row { words: app_labels::text(label), ..Row::default() };

@@ -4,8 +4,8 @@ use crate::bench::Bench;
 use app_project::{Address, Name, Thing, Value};
 use egui::{Key, Modifiers};
 
-const FONT: [f32; 2] = [1540.0, 174.0];
-const STYLE: [f32; 2] = [1540.0, 208.0];
+const FONT: [f32; 2] = [1540.0, 208.0];
+const STYLE: [f32; 2] = [1540.0, 242.0];
 
 fn text() -> Bench {
     let mut bench = Bench::with(&["text.new"]);
@@ -84,7 +84,7 @@ fn marked_letters_get_their_own_values() {
     bench.write("One two");
     bench.window().desk.app.mark(4, 7);
     bench.settle();
-    bench.press(1540.0, 242.0);
+    bench.press(1540.0, 276.0);
     bench.write("90");
     bench.key(Modifiers::NONE, Key::Enter);
     bench.picture("letters");

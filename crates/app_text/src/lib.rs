@@ -24,6 +24,6 @@ pub use edit::{replace, set_style, style_value};
 pub use face::{Face, NamedStyle, Setting};
 pub use fonts::{FontStyle, Fonts};
 pub use layout::{Layout, Letter, Line, layout};
-pub use picture::{TextPicture, text_picture};
+pub use picture::{Measuring, TextPicture, text_picture};
 pub use style::{Align, LetterCase, LetterStyle, Paragraph, Script, TextBox, TextValues, text_values};
 pub use units::{Unit, UnitBox, unit_boxes};

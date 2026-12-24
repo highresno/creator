@@ -144,7 +144,7 @@ fn a_volume_that_follows_or_is_worked_out_by_code_is_heard() {
     s.edit(|e| {
         let layer = e.layer(clip)?;
         let prop = layer.params.get_mut(to.param.as_str()).unwrap();
-        prop.expression = Some(Expression { source: "x".into(), refs: Vec::new(), enabled: true });
+        prop.expression = Some(Expression { source: "x".into(), refs: Vec::new(), enabled: true, seed: None });
         Ok(())
     });
     let input = MixInput { expressions: Some(Arc::new(Half)), ..s.input() };

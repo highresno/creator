@@ -26,6 +26,7 @@ impl Edit<'_> {
         let track = self.layer(id)?.track;
         let made = self.copy_layers(comp, &[CopyTo { layer: id, track, by: Frame(0) }])?;
         let after = *made.first().ok_or(EditError::Missing("the copy"))?;
+        self.go_on_with_chance(id, after)?;
         self.trim_start(after, frame)?;
         self.trim_end(id, frame)?;
         let old = self.layer(id)?;

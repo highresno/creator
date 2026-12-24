@@ -133,7 +133,23 @@ pub(crate) fn code(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, caret: &m
         .desired_width(inside.width());
     let mut place = ui.new_child(UiBuilder::new().max_rect(inside).id_salt(id));
     place.shrink_clip_rect(rect);
-    let shown = field.show(&mut place);
+    let mut line_now = None;
+    let shown = crate::scroll::list(&mut place, "code", inside.height(), |ui| {
+        let shown = field.show(ui);
+        if (put || shown.response.changed())
+            && let Some(range) = shown.cursor_range
+        {
+            let line = shown.galley.pos_from_cursor(range.primary).translate(shown.galley_pos.to_vec2());
+            ui.scroll_to_rect(line, None);
+            line_now = Some(line);
+        }
+        shown
+    });
+    // The panel follows too, when the field is higher than what is left of it.
+    if let Some(line) = line_now {
+        let top = line.top().clamp(rect.top(), (rect.bottom() - line.height()).max(rect.top()));
+        ui.scroll_to_rect(Rect::from_min_size(egui::pos2(rect.left(), top), line.size()), None);
+    }
     if let Some(range) = shown.cursor_range {
         *caret = range.primary.index.into();
     }

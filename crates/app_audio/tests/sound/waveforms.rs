@@ -140,7 +140,7 @@ fn everything_that_is_heard_makes_a_new_wave_and_nothing_else_does() {
     assert!(!is_new(&s), "nobody follows that one");
     s.edit(|e| {
         let prop = e.layer(source)?.params.get_mut("volume").unwrap();
-        prop.expression = Some(Expression { source: "x".into(), refs: Vec::new(), enabled: true });
+        prop.expression = Some(Expression { source: "x".into(), refs: Vec::new(), enabled: true, seed: None });
         Ok(())
     });
     assert!(is_new(&s), "code");

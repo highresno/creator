@@ -4,7 +4,7 @@
 use crate::host::{self, Run};
 use crate::translate::translate;
 use app_project::{Address, Eval, Expression, Expressions, Fault, Value};
-use rquickjs::context::{EvalOptions, intrinsic};
+use rquickjs::context::EvalOptions;
 use rquickjs::{Array, CatchResultExt, CaughtError, Context, Ctx, FromJs, Function, Object, Persistent, Runtime};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -68,8 +68,9 @@ fn with_engine<T>(work: impl FnOnce(&mut Engine) -> Result<T, Fault>) -> Result<
         None => Engine::new()?,
     };
     let done = work(&mut engine);
-    // Stopped half-way: nobody knows what it left. The next one gets a new engine, so it gives what it always gives.
-    if matches!(&done, Err(Fault::TooMuch)) {
+    // Stopped in the middle of something: nobody knows what it left. The next one gets a new engine, so it gives what
+    // it always gives. One that was told in between two steps that it is too much is as good as after any other error.
+    if engine.broken {
         return done;
     }
     ENGINES.with(|all| {
@@ -86,6 +87,7 @@ type Code = Persistent<Function<'static>>;
 /// The order of the fields is the order they go in: the functions before what they live in.
 struct Engine {
     run: Code,
+    broken: bool,
     ready: HashMap<Rc<str>, Result<Code, Fault>>,
     /// How long the code in `ready` is.
     length: usize,
@@ -94,23 +96,14 @@ struct Engine {
     runtime: Runtime,
 }
 
-type Language = (
-    intrinsic::Eval,
-    intrinsic::RegExpCompiler,
-    intrinsic::RegExp,
-    intrinsic::Json,
-    intrinsic::MapSet,
-    // Functions that wait can not be written, but the engine's own setup needs it.
-    intrinsic::Promise,
-);
-
 impl Engine {
     fn new() -> Result<Self, Fault> {
         let broken = |e: rquickjs::Error| Fault::code("engine", &e.to_string());
         let runtime = Runtime::new().map_err(broken)?;
         runtime.set_memory_limit(MEMORY);
         runtime.set_max_stack_size(CODE_STACK);
-        let context = Context::custom::<Language>(&runtime).map_err(broken)?;
+        // With all it has: what he may use of it is said in language.js (KEEP).
+        let context = Context::full(&runtime).map_err(broken)?;
         let (run, words) = context.with(|ctx| {
             let made = || {
                 let language: Function<'_> = ctx.eval(include_str!("language.js"))?;
@@ -122,7 +115,7 @@ impl Engine {
             made().catch(&ctx).map_err(|e| Fault::code("engine", &e.to_string()))
         })?;
         runtime.set_interrupt_handler(Some(Box::new(host::should_stop)));
-        Ok(Self { run, ready: HashMap::new(), length: 0, words, context, runtime })
+        Ok(Self { run, broken: false, ready: HashMap::new(), length: 0, words, context, runtime })
     }
 
     fn run(&mut self, run: &Run<'_>, source: &str, value: &Value) -> Result<Value, Fault> {
@@ -145,6 +138,7 @@ impl Engine {
         if before.saturating_sub(run.eval.work_left()) > HEAVY {
             self.runtime.run_gc();
         }
+        self.broken = run.cut_off.get() || (matches!(made, Err(Fault::TooMuch)) && run.ended().is_none());
         // He may have caught it. It is still the end.
         run.ended().map_or(made, Err)
     }
@@ -222,7 +216,8 @@ fn numbers(made: &rquickjs::Value<'_>, like: &Value) -> Result<Value, Fault> {
     // How see-through a colour is stays, unless the code says it.
     let color = matches!(like, Value::Color(_));
     let list = match made.as_array() {
-        Some(list) => all_numbers(list)?,
+        // Of [x, y, z] from code for three dimensions only what there is room for counts.
+        Some(list) => all_numbers(list, if color { 4 } else { count })?,
         None => vec![number(made)?; if color { 3 } else { count }],
     };
     if list.len() < if color { 3 } else { count } {
@@ -231,8 +226,8 @@ fn numbers(made: &rquickjs::Value<'_>, like: &Value) -> Result<Value, Fault> {
     Ok(like.map(|i, old| list.get(i).copied().unwrap_or(old)))
 }
 
-fn all_numbers(list: &Array<'_>) -> Result<Vec<f64>, Fault> {
-    list.iter::<rquickjs::Value<'_>>().map(|v| number(&v.map_err(|_| wrong())?)).collect()
+fn all_numbers(list: &Array<'_>, most: usize) -> Result<Vec<f64>, Fault> {
+    list.iter::<rquickjs::Value<'_>>().take(most).map(|v| number(&v.map_err(|_| wrong())?)).collect()
 }
 
 fn number(made: &rquickjs::Value<'_>) -> Result<f64, Fault> {

@@ -352,7 +352,7 @@ impl Reading<'_> {
         let own = [
             ("now", to_json(&now)),
             ("keyframes", keys(prop)),
-            ("expression", json!(code.map(|c| app_expr::shown(self.project, c)))),
+            ("expression", json!(code.map(|c| app_expr::shown(self.project, at, c)))),
             ("expression_is_off", json!(code.is_some_and(|c| !c.enabled))),
             ("fault", json!(fault)),
             ("follows", follows.collect()),

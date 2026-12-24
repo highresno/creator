@@ -16,7 +16,8 @@ pub fn set(edit: &mut Edit<'_>, at: &Address, code: &str, using: Option<LayerId>
     let prop = edit.prop(at)?;
     // Changing the code of one that is off does not turn it on.
     let enabled = prop.expression.as_ref().is_none_or(|old| old.enabled);
-    prop.expression = Some(app_project::Expression { enabled, ..made });
+    let seed = prop.expression.as_ref().and_then(|old| old.seed);
+    prop.expression = Some(app_project::Expression { enabled, seed, ..made });
     prop.drivers.clear();
     Ok(())
 }

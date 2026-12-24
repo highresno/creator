@@ -7,8 +7,9 @@ use crate::fonts::Fonts;
 use crate::layout::{Layout, layout};
 use crate::style::text_values;
 use app_geom::draw::{Cap, Drawn, Ink, Join, Mark, Pen, Side};
-use app_project::{Eval, LayerId, Moment};
+use app_project::{Address, Eval, Expression, Expressions, Fault, LayerId, Moment, Thing, Value};
 use kurbo::{Affine, Rect, Shape};
+use std::sync::Arc;
 
 /// A corner longer than this many half widths is cut off, so an M does not grow spikes.
 const MITER_LIMIT: f64 = 6.0;
@@ -19,6 +20,26 @@ pub struct TextPicture {
     pub layout: Layout,
     /// Bottom first.
     pub drawn: Vec<Drawn>,
+}
+
+/// Runs code that can ask how large a text is: what `app_expr` can not know, as it has no fonts.
+pub struct Measuring {
+    pub runner: Arc<dyn Expressions + Send + Sync>,
+    pub fonts: Arc<Fonts>,
+}
+
+impl Expressions for Measuring {
+    fn run(&self, eval: &Eval<'_>, at: &Address, code: &Expression, value: &Value, frame: f64) -> Result<Value, Fault> {
+        self.runner.run(eval, at, code, value, frame)
+    }
+
+    /// Around the letters as he wrote them, before animators move them.
+    fn text_size(&self, eval: &Eval<'_>, layer: LayerId, frame: f64) -> Option<[f64; 2]> {
+        let comp = eval.project().comp_of(Thing::Layer(layer))?.id;
+        let picture = text_picture(eval, &self.fonts, layer, Moment { comp, frame }, true)?;
+        let bounds = picture.bounds();
+        Some([bounds.width(), bounds.height()])
+    }
 }
 
 /// `None` when it is no text layer. `is_still` = as he typed it, without animators: while he types.
