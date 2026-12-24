@@ -153,7 +153,13 @@ impl Overlay<'_> {
         let [x, y] = [[1.0, 0.0], [0.0, 1.0]].map(|way| to_comp.moves([0.0; 2], way));
         let scale = x[0].hypot(x[1]).max(y[0].hypot(y[1])) * self.stage.zoom;
         let mut out: Vec<(Vec<Pos2>, bool)> = Vec::new();
-        let screen = |p: kurbo::Point| self.stage.to_screen(to_comp.point([p.x, p.y]));
+        // Beyond where a layer in space can be seen there is no place for it.
+        let mut out_of_sight = false;
+        let mut screen = |p: kurbo::Point| {
+            let at = self.stage.to_screen(to_comp.point([p.x, p.y]));
+            out_of_sight |= !at.is_finite();
+            if at.is_finite() { at } else { Pos2::ZERO }
+        };
         kurbo::flatten(path, FLAT / scale.max(1e-6), |element| match element {
             PathEl::MoveTo(p) => out.push((vec![screen(p)], false)),
             PathEl::ClosePath => {
@@ -170,6 +176,6 @@ impl Overlay<'_> {
                 }
             }
         });
-        out
+        if out_of_sight { Vec::new() } else { out }
     }
 }

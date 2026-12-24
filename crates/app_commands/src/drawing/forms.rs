@@ -52,6 +52,10 @@ impl FormDrag {
     pub fn moved(&mut self, app: &App, to: &Pointer, guides: &mut Vec<GuideLine>) {
         let at = app.snap_point(to, guides);
         let at = self.to_comp.inverse().map_or(at, |m| m.point(at));
+        // Beyond where a layer in space can be seen there is no place on it.
+        if !at.iter().chain(&self.from).all(|n| n.is_finite()) {
+            return;
+        }
         let ([x, y], [mut w, mut h]) = (self.from, [at[0] - self.from[0], at[1] - self.from[1]]);
         if to.held.shift {
             let side = w.abs().max(h.abs());

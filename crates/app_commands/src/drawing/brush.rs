@@ -231,7 +231,10 @@ impl Plan<'_> {
 
     /// The stroke in the pixels of what it is painted on.
     fn on(&self, to_comp: &Mat3) -> BrushStroke {
-        to_comp.inverse().map_or_else(|| self.stroke.clone(), |own| on_layer(self.stroke, &own))
+        let mut stroke = to_comp.inverse().map_or_else(|| self.stroke.clone(), |own| on_layer(self.stroke, &own));
+        // Beyond where a layer in space can be seen there is no place on it.
+        stroke.points.retain(|p| p.iter().all(|n| n.is_finite()));
+        stroke
     }
 
     fn matrix(&self, e: &Edit<'_>, layer: LayerId) -> Mat3 {

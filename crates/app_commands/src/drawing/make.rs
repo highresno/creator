@@ -33,7 +33,7 @@ pub struct Landed {
 
 /// It has a picture to cut.
 pub(crate) fn can_be_masked(kind: &LayerKind) -> bool {
-    !matches!(kind, LayerKind::Audio { .. } | LayerKind::Empty)
+    !matches!(kind, LayerKind::Audio { .. } | LayerKind::Empty | LayerKind::Camera)
 }
 
 impl App {

@@ -276,3 +276,11 @@ fn a_copied_shape_lies_over_its_original_with_a_free_name_and_is_picked() {
     registry.run("shape.delete", &mut app).unwrap();
     assert_eq!(app.picked_shapes(holder), [second], "the nearest one left");
 }
+
+#[test]
+fn a_camera_has_no_picture_to_mask_so_a_shape_gets_a_layer_of_its_own() {
+    let mut app = App::default();
+    let registry = Registry::default();
+    ["layer.new_solid", "layer.new_camera"].iter().for_each(|id| registry.run(id, &mut app).unwrap());
+    assert_eq!(app.draw_target(), app_commands::Target::NewLayer);
+}
