@@ -127,7 +127,7 @@ fn add_paint(app: &mut App, strokes: usize) {
     let points = vec![[0.0, 0.0, 1.0], [50.0, 50.0, 1.0]];
     let stroke =
         BrushStroke { erase: false, size: 10.0, hardness: 1.0, opacity: 1.0, flow: 1.0, color: [1.0; 4], points };
-    let drawing = Drawing { strokes: vec![Arc::new(stroke); strokes] };
+    let drawing = Drawing { strokes: std::iter::repeat_n(Arc::new(stroke), strokes).collect() };
     let made = app.store.edit("paint", place, |e| {
         let track = e.add_track(comp, None)?;
         let span = Span { start: Frame(0), end: Frame(250) };
@@ -199,17 +199,19 @@ fn white_does_something_and_grey_does_nothing() {
     assert!(never.is_empty(), "no scene lets these run, add one: {never:?}");
 }
 
+/// Commands and code that make four layers, then commands and code for the three that are picked.
+type Setup<'a> = (&'a [&'a str], fn(&mut App), &'a [&'a str], fn(&mut App));
+
 #[test]
 fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
     let registry = Registry::default();
-    // Each scene makes four layers, and then does something to the three that are picked.
     let key_anchor = |a: &mut App| {
         let values = a.target_values("anchor");
         a.store.edit("a", a.place(), |e| values.iter().try_for_each(|v| e.add_key(v, Frame(0)))).unwrap();
     };
     let nothing = |_: &mut App| {};
     let four = |id| [id; 4];
-    let setups: [(&[&str], fn(&mut App), &[&str], fn(&mut App)); 6] = [
+    let setups: [Setup; 6] = [
         (&four("layer.new_solid"), nothing, &[], nothing),
         (
             &four("layer.new_solid"),

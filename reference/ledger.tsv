@@ -320,7 +320,7 @@ effect.lens_distortion	8	open
 effect.luma_key	8	open	
 effect.map_range	8	open	
 effect.mirror_tile	8	open	
-effect.paint	8	open	
+effect.paint	8	partial	app_paint/tests/paint/strokes.rs::a_drawing_paints_itself_in_the_order_it_was_painted
 effect.pixelate	8	open	
 effect.posterize	8	open	
 effect.radial_blur	8	open	
@@ -330,7 +330,7 @@ effect.shrink_grow_matte	8	open
 effect.spill_suppressor	8	open	
 effect.transform	8	open	
 effect.voronoi	8	open	
-effect.vshape	8	open	
+effect.vshape	8	partial	app_path/tests/path/shapes.rs::a_shape_is_filled_and_stroked_from_its_values
 effect.white_balance	8	open	
 node.average	8	open	
 node.blend	8	open	
