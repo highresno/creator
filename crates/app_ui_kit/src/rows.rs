@@ -1,9 +1,9 @@
 //! Rows of values: a name to the left, its field to the right. The names of a block share one column.
 
+use crate::Desk;
 use crate::fields::{Columns, Field, code, control, font_style, named, tall};
 use crate::paint::{bottom_line, text_in, width};
 use crate::tokens::{self, Type};
-use crate::Desk;
 use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Family, ParamKey, Thing};
 use egui::{Align2, Rect, Ui, pos2, vec2};
