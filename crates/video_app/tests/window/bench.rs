@@ -2,11 +2,26 @@
 
 use egui::{Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, TouchPhase, pos2, vec2};
 use egui_kittest::Harness;
+use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
 use std::path::Path;
+use std::sync::OnceLock;
 use video_app::{Window, graphics_setup};
 
 /// Seconds between two pictures: two clicks after each other are one double-click, but not when it has settled.
 const STEP: f32 = 0.09;
+
+/// Kept to the end: drivers may fall over when they are loaded and let go of again by several tests at once.
+static INSTANCE: OnceLock<wgpu::Instance> = OnceLock::new();
+
+/// What the app itself asks for, on the instance all tests have in common.
+fn graphics() -> WgpuSetup {
+    let WgpuSetup::CreateNew(create) = graphics_setup().wgpu_setup else { panic!("the app makes its own") };
+    let instance = INSTANCE.get_or_init(|| wgpu::Instance::new(create.instance_descriptor)).clone();
+    let wanted = wgpu::RequestAdapterOptions { power_preference: create.power_preference, ..Default::default() };
+    let adapter = pollster::block_on(instance.request_adapter(&wanted)).unwrap();
+    let (device, queue) = pollster::block_on(adapter.request_device(&(create.device_descriptor)(&adapter))).unwrap();
+    WgpuSetup::Existing(WgpuSetupExisting { instance, adapter, device, queue })
+}
 
 pub struct Bench {
     pub harness: Harness<'static, Window>,
@@ -16,10 +31,7 @@ pub struct Bench {
 impl Bench {
     /// As large as the pictures of the prototype in `reference/pictures`.
     pub fn open() -> Self {
-        let builder = Harness::builder()
-            .with_size(vec2(1600.0, 900.0))
-            .with_step_dt(STEP)
-            .wgpu_setup(graphics_setup().wgpu_setup);
+        let builder = Harness::builder().with_size(vec2(1600.0, 900.0)).with_step_dt(STEP).wgpu_setup(graphics());
         let harness = builder.build_eframe(|cc| Window::new(cc, None).unwrap());
         Self { harness, held: Modifiers::NONE }
     }
