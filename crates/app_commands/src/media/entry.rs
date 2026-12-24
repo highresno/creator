@@ -179,11 +179,9 @@ pub fn profile_label(code: &'static str) -> &'static str {
 
 /// `0:07`, `1:02:03`. Nothing for a still picture.
 pub fn short_time(seconds: f64) -> String {
-    let s = seconds.round() as u64;
-    match (s / 3600, s / 60 % 60, s % 60) {
-        (0, 0, 0) => String::new(),
-        (0, m, s) => format!("{m}:{s:02}"),
-        (h, m, s) => format!("{h}:{m:02}:{s:02}"),
+    match seconds.round() as u64 {
+        0 => String::new(),
+        whole => app_time::format_clock(whole),
     }
 }
 

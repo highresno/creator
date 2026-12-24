@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 pub struct Preferences {
     /// How light the greys of the window are, from 0 to 10.
     pub brightness: u8,
-    /// A new layer gets the main colour of its picture, or the one of its kind.
+    /// The clip of a file or a comp that has no label shows the main colour of its picture, or the one of its kind.
     pub auto_layer_colors: bool,
     /// The rows in the media panel are tinted by kind.
     pub media_row_colors: bool,

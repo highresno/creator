@@ -11,6 +11,14 @@ pub fn format_timecode(frame: Frame, fps: Fps) -> String {
     format!("{sign}{:02}:{:02}:{:02}:{frames:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)
 }
 
+/// Whole seconds as people say them: `0:07`, `1:02:03`.
+pub fn format_clock(seconds: u64) -> String {
+    match (seconds / 3600, seconds / 60 % 60, seconds % 60) {
+        (0, m, s) => format!("{m}:{s:02}"),
+        (h, m, s) => format!("{h}:{m:02}:{s:02}"),
+    }
+}
+
 /// Reads frames (`48`, `12f`), units (`2s`, `1.5m`, `1h2m3s4f`) and clock time (`1:30`, `0:01:30`, `00:01:30:12`).
 /// `None` when it is not a time.
 pub fn parse_time(text: &str, fps: Fps) -> Option<Frame> {

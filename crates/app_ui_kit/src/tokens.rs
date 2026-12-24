@@ -1,10 +1,12 @@
 //! THE ONLY PLACE with raw colours, sizes, corners and fonts, named for what they are FOR. The values are the
 //! prototype's (`shared/tokens.css` there). Change one here and it changes everywhere. Dark only, no shadows.
 
+mod labels;
 mod surfaces;
 
 use app_color::Picked;
 use egui::{Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, Style};
+pub use labels::label_of;
 use std::sync::Arc;
 pub use surfaces::*;
 

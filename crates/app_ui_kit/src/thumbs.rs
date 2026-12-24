@@ -1,7 +1,7 @@
 use app_project::graph::Spot;
 use app_project::{CompId, LayerId};
 use app_time::Frame;
-use egui::{ColorImage, Context, TextureHandle, TextureOptions};
+use egui::{Color32, ColorImage, Context, TextureHandle, TextureOptions};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -71,13 +71,19 @@ impl Tones {
 pub struct Thumb {
     pub picture: TextureHandle,
     pub is_see_through: bool,
+    /// What there is most of in it, as a label colour. `None` = it is grey.
+    pub main: Option<Color32>,
 }
 
 impl Thumb {
     /// `rgba` = 8 bits each, multiplied with alpha.
     pub fn new(ctx: &Context, size: [u32; 2], rgba: &[u8], is_see_through: bool) -> Self {
         let image = ColorImage::from_rgba_premultiplied(size.map(|n| n as usize), rgba);
-        Self { picture: ctx.load_texture("thumb", image, TextureOptions::LINEAR), is_see_through }
+        Self {
+            picture: ctx.load_texture("thumb", image, TextureOptions::LINEAR),
+            is_see_through,
+            main: crate::tokens::label_of(rgba),
+        }
     }
 }
 

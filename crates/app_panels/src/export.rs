@@ -136,9 +136,7 @@ fn end(ui: &Ui, desk: &mut Desk, room: Rect) {
 
 /// 75 s as `1:15`.
 fn length(seconds: f64) -> String {
-    let all = seconds.ceil().max(0.0) as u64;
-    let (hours, minutes, seconds) = (all / 3600, all / 60 % 60, all % 60);
-    if hours > 0 { format!("{hours}:{minutes:02}:{seconds:02}") } else { format!("{minutes}:{seconds:02}") }
+    app_time::format_clock(seconds.ceil().max(0.0) as u64)
 }
 
 #[cfg(test)]

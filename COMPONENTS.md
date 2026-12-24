@@ -45,7 +45,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Greying something out | `Registry::why_not` | `crates/app_commands/src/registry.rs` |
 | Numbered names | `Name::next` | `crates/app_project/src/name.rs` |
 | Text on screen | `app_labels::text`, `app_labels::name` | `crates/app_labels/src/lib.rs` |
-| Typed time and timecode | `parse_time`, `format_timecode` | `crates/app_time/src/timecode.rs` |
+| Typed time, timecode, and seconds as `1:15` | `parse_time`, `format_timecode`, `format_clock` | `crates/app_time/src/timecode.rs` |
 | Time in another frame rate | `Fps::convert` | `crates/app_time/src/lib.rs` |
 | Is it muted, by itself or by its track | `Comp::is_muted` | `crates/app_project/src/project.rs` |
 | Can a layer be heard at all | `Project::has_sound` | `crates/app_project/src/project.rs` |
@@ -204,6 +204,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The small picture and the drawing time of a node | `Desk::thumbs.node`, made by `Renderer::seen_nodes` | `crates/app_render/src/graph/watch.rs` |
 | What he keeps for every project | `Library`, on disk `LibraryFiles` | `crates/video_app/src/library_files.rs` |
 | The menu on a layer | `layer_menus::rows` | `crates/app_panels/src/layer_menus.rs` |
+| The label colour a clip has by itself, from its picture or its kind | `own_color` in `timeline/clips.rs`, `tokens::label_of`, `main_color` | `crates/app_color/src/main_color.rs` |
 | Label colours: a menu of their own, or among other rows | `label_menu::show`, `rows` with `follow` | `crates/app_panels/src/label_menu.rs` |
 | Files and comps carried over the clips or the picture | `media_drop` | `crates/app_panels/src/media_drop.rs` |
 | The button that shows the tool and opens the round menu | `viewer::tool_button` | `crates/app_panels/src/viewer.rs` |

@@ -5,9 +5,11 @@
 //! its tests hold them up against [`to_linear`].
 
 mod curve;
+mod main_color;
 mod picked;
 
 pub use curve::{Curve, from_linear, soften, soften_color, to_linear};
+pub use main_color::{LabelTone, main_color};
 pub use picked::{Channel, Model, Picked, STOPS, Written, hex, with_lightness};
 
 /// What kind of picture a profile is for. The menu has a line between them.

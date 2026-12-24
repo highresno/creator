@@ -207,8 +207,8 @@ fn empty(m: &mut Menu<'_>, desk: &mut Desk) {
         view.source_names = !view.source_names;
     }
     m.line();
-    turn(m, text("media.row_colors"), &mut view.row_colors);
-    turn(m, text("media.info_line"), &mut view.info_line);
+    turn(m, text("media.row_colors"), &mut desk.app.preferences.media_row_colors);
+    turn(m, text("media.info_line"), &mut desk.app.session.media.view.info_line);
 }
 
 const SORTS: [Column; 7] =

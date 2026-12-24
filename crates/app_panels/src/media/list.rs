@@ -146,7 +146,7 @@ impl Media {
         let id = ui.scope_id().with(("row", entry.thing));
         let response = ui.interact(row, id, Sense::click_and_drag());
         let picked = desk.app.session.media.picked.contains(&entry.thing);
-        let tint = if desk.app.session.media.view.row_colors { tokens::ROW_TINT } else { 0.0 };
+        let tint = if desk.app.preferences.media_row_colors { tokens::ROW_TINT } else { 0.0 };
         let ground = tokens::mix(tokens::kind(entry.kind.code()), tint, tokens::surface());
         let ground = match (picked, response.hovered()) {
             (true, _) => tokens::mix(tokens::ACCENT, tokens::TINT, tokens::surface()),

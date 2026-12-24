@@ -312,7 +312,7 @@ pub fn with_lightness(screen: [f64; 3], change: impl Fn(f64) -> f64) -> [f64; 3]
 }
 
 /// Bjorn Ottosson's OKLab, as lightness, chroma and hue.
-fn to_oklch(light: [f64; 3]) -> [f64; 3] {
+pub(crate) fn to_oklch(light: [f64; 3]) -> [f64; 3] {
     let cones = times(
         [
             [0.412_221_470_8, 0.536_332_536_3, 0.051_445_992_9],
@@ -333,7 +333,7 @@ fn to_oklch(light: [f64; 3]) -> [f64; 3] {
     [l, a.hypot(b), b.atan2(a).to_degrees().rem_euclid(360.0)]
 }
 
-fn of_oklch([l, chroma, hue]: [f64; 3]) -> [f64; 3] {
+pub(crate) fn of_oklch([l, chroma, hue]: [f64; 3]) -> [f64; 3] {
     let (sin, cos) = hue.to_radians().sin_cos();
     let cones = times(
         [

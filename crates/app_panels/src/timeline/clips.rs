@@ -34,7 +34,8 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     let shade = |c: Color32| if clip.muted { tokens::faded(c, tokens::DISABLED) } else { c };
     let seen = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
     let over = lit.over == Some(layer.id);
-    ground(ui.painter(), clip, over, shade);
+    let label = layer.color.as_deref().and_then(tokens::label).or_else(|| own_color(desk, layer));
+    ground(ui.painter(), clip, label, over, shade);
     if matches!(layer.kind, LayerKind::Audio { .. }) {
         waves::draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), true);
     }
@@ -58,9 +59,21 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     }
 }
 
-fn ground(painter: &Painter, clip: &Clip, over: bool, shade: impl Fn(Color32) -> Color32) {
+/// The colour of a clip he has given none: of its picture, or of what it is.
+fn own_color(desk: &Desk, layer: &Layer) -> Option<Color32> {
+    let kind = match layer.kind {
+        LayerKind::Image { .. } | LayerKind::Video { .. } | LayerKind::Audio { .. } | LayerKind::Comp { .. } => {
+            tokens::kind(layer.kind.code())
+        }
+        _ => return None,
+    };
+    let picture = || matches!(layer.kind, LayerKind::Image { .. } | LayerKind::Video { .. }).then_some(layer.id);
+    let main = || desk.thumbs.get(picture()?)?.main;
+    desk.app.preferences.auto_layer_colors.then(|| main().unwrap_or(kind))
+}
+
+fn ground(painter: &Painter, clip: &Clip, label: Option<Color32>, over: bool, shade: impl Fn(Color32) -> Color32) {
     let raised = tokens::surface_raised();
-    let label = clip.layer.color.as_deref().and_then(tokens::label);
     let fill = match (label, clip.picked, over) {
         (Some(label), true, _) => tokens::mix(label, tokens::LABEL_PICKED, raised),
         (Some(label), false, _) => tokens::mix(label, tokens::LABEL_FILL, raised),

@@ -119,3 +119,4 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Picked shapes change together in Properties, all but their points | His rule for several picked things, which the prototype had for layers and effects only | yes |
 | 2026-12-24 | The menu of a shape or an animator has the same short rows as that of an effect, and a shape also trim, repeat, offset, to path, close and reverse | Shapes had no menu in the list | yes |
 | 2026-12-24 | A new solid and new shapes begin with the last colour he chose | As a new text does | yes |
+| 2026-12-24 | The colour a clip gets from its picture is worked out while it is drawn and never saved; it goes when the setting is switched off, and "Type colours" in the media and "Media row colours" in the settings are one switch | The prototype wrote it into the layer, where it stayed when the switch went off and could not be told from his own choice | yes |

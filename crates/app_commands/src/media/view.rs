@@ -95,8 +95,6 @@ pub struct MediaView {
     pub details_width: f32,
     /// The built-in places that are shown besides All.
     pub places: Vec<MediaPlace>,
-    /// Rows have the colour of what they are.
-    pub row_colors: bool,
     pub info_line: bool,
     /// What he searched for, newest first.
     pub searched: Vec<String>,
@@ -121,7 +119,6 @@ impl Default for MediaView {
             bins_width: 200.0,
             details_width: 280.0,
             places: Vec::new(),
-            row_colors: true,
             info_line: false,
             searched: Vec::new(),
         }

@@ -5,7 +5,7 @@ mod timecode;
 use serde::{Deserialize, Serialize};
 use std::ops::{Add, Sub};
 
-pub use timecode::{format_timecode, parse_time};
+pub use timecode::{format_clock, format_timecode, parse_time};
 
 /// A position or a length in the frames of one comp.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
