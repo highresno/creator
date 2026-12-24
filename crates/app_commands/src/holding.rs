@@ -369,13 +369,50 @@ impl Start {
         e.change_value(&at, frame, &Value::Pair(to), auto)
     }
 
-    fn put(&self, e: &mut Edit<'_>, change: Change, frame: Frame, auto: bool) -> Result<(), EditError> {
-        let mut set = |param: &str, value: Value| {
-            let at = Address::layer(self.layer, param);
-            // It has no such value, or it would change something that is not seen.
-            if e.project().prop(&at).is_none_or(follows) { Ok(()) } else { e.change_value(&at, frame, &value, auto) }
+    fn set(&self, e: &mut Edit<'_>, param: &str, value: &Value, how: (Frame, bool)) -> Result<(), EditError> {
+        let at = Address::layer(self.layer, param);
+        // It has no such value, or it would change something that is not seen.
+        if e.project().prop(&at).is_none_or(follows) { Ok(()) } else { e.change_value(&at, how.0, value, how.1) }
+    }
+
+    /// How far its position goes with an anchor that goes `by` in its own picture, for what is seen to stay where it is.
+    fn moves_along(&self, by: Spot) -> Spot {
+        let Values { scale: [wide, high], deep, tilt: [tilt, around], turn, .. } = self.seen;
+        let grown = [by[0] * wide / 100.0, by[1] * high / 100.0];
+        if let Above::Flat(..) = self.above {
+            let [x, y] = Mat3::rotated(turn).point(grown);
+            return [x, y, 0.0];
+        }
+        Space::turned([tilt, around, turn]).direction([grown[0], grown[1], by[2] * deep / 100.0])
+    }
+
+    /// Does `make`. If it moves the anchor the layer is still seen where it was. (`how` = the frame, and whether what
+    /// changes gets a key.)
+    pub(crate) fn in_its_place(
+        &self,
+        e: &mut Edit<'_>,
+        how: (Frame, bool),
+        make: impl FnOnce(&mut Edit<'_>) -> Result<(), EditError>,
+    ) -> Result<(), EditError> {
+        let read = |e: &Edit<'_>, param: &str| {
+            let numbers = e.project().value(&Address::layer(self.layer, param), how.0).map(|v| v.numbers().to_vec());
+            [0, 1].map(|i| numbers.as_ref().and_then(|n| n.get(i)).copied().unwrap_or(0.0))
         };
-        let (was, seen) = (self.written, self.seen);
+        let [flat, deep] = ["anchor", "anchor_z"].map(|param| read(e, param));
+        make(e)?;
+        let [flat_now, deep_now] = ["anchor", "anchor_z"].map(|param| read(e, param));
+        let by = [flat_now[0] - flat[0], flat_now[1] - flat[1], deep_now[0] - deep[0]];
+        if by == [0.0; 3] {
+            return Ok(());
+        }
+        let ([x, y], [z, _], [dx, dy, dz]) = (read(e, "position"), read(e, "position_z"), self.moves_along(by));
+        self.set(e, "position", &Value::Pair([x + dx, y + dy]), how)?;
+        if dz.abs() > 1e-9 { self.set(e, "position_z", &Value::Number(z + dz), how) } else { Ok(()) }
+    }
+
+    fn put(&self, e: &mut Edit<'_>, change: Change, frame: Frame, auto: bool) -> Result<(), EditError> {
+        let mut set = |param: &str, value: Value| self.set(e, param, &value, (frame, auto));
+        let was = self.written;
         let is_deep = matches!(self.above, Above::Space { .. });
         if let Some([x, y, z]) = self.way(change) {
             if self.carried {
@@ -413,12 +450,7 @@ impl Start {
             Change::Anchor(by) => {
                 let plus = |[a, b]: Point, [c, d]: Point| [a + c, b + d];
                 set("anchor", Value::Pair(plus(was.anchor, by)))?;
-                let grown = [by[0] * seen.scale[0] / 100.0, by[1] * seen.scale[1] / 100.0];
-                if !is_deep {
-                    return set("position", Value::Pair(plus(was.position, Mat3::rotated(seen.turn).point(grown))));
-                }
-                let ([tilt, around], [gx, gy]) = (seen.tilt, grown);
-                let [x, y, z] = Space::turned([tilt, around, seen.turn]).direction([gx, gy, 0.0]);
+                let [x, y, z] = self.moves_along([by[0], by[1], 0.0]);
                 set("position", Value::Pair(plus(was.position, [x, y])))?;
                 if z.abs() > 1e-9 { set("position_z", Value::Number(was.away + z)) } else { Ok(()) }
             }

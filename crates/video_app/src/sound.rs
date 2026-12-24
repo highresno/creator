@@ -53,7 +53,7 @@ impl Sound {
         let fault = self.player.faults().output;
         if let (Some(why), false) = (&fault, self.told) {
             log::warn!("no sound: {}", why.0);
-            app.notices.push(Notice { label: "message.no_sound_card", about: String::new() });
+            app.notices.push(Notice::new("message.no_sound_card", ""));
         }
         self.told = fault.is_some();
     }

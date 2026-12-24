@@ -149,3 +149,14 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Media dragged over clips snap to their ends and to marks while Ctrl is held | Everything else in the timeline does, and without it a clip can not be put right after another | yes |
 | 2026-12-24 | Every angle shows whole turns beside the degrees, also Rotation X and Y and that of a shape | One kind of field for all angles | yes |
 | 2026-12-24 | The 3D view can be opened when a camera is all there is in space | He places the camera first and sees where it stands | yes |
+| 2026-12-24 | Every message stands in one place at the top, also what he did to the panels | The prototype showed some at the top and some at the bottom | yes |
+| 2026-12-24 | The button on "Deleted Glow" goes away when he does something else | It would take back the wrong thing | yes |
+| 2026-12-24 | Effects are deleted, not removed, in menus and messages | One word for one action: X deletes, everywhere | yes |
+| 2026-12-24 | A switch shows its whole track also when it is off | The prototype lost the track in Properties by mistake; its other panels have it | yes |
+| 2026-12-24 | Dash and gap of a stroke have a row each | Every value has its own row, so each can have keyframes and code of its own | yes |
+| 2026-12-24 | A shape drawn with the pen has a row for its path | That is where its keyframes and code are | yes |
+| 2026-12-24 | Esc selects nothing whichever panel the pointer is over, if there is nothing to cancel | As in his list of approved keys; the prototype only did it over the viewer | yes |
+| 2026-12-24 | Esc or the right button while he moves the playhead, a value or a dividing line puts it back where it was | The prototype kept the half-finished change | yes |
+| 2026-12-24 | Rows that open under a clip push the tracks below down, and the clip stays where it is | What he points at does not move away from the pointer | yes |
+| 2026-12-24 | Nothing in a list is tried out on the picture before he moves, types or uses the arrows | The picture does not change just because a list opens | yes |
+| 2026-12-24 | The window of the app can not be made smaller than 640 by 420 | Smaller than that, things lie on top of each other | no |

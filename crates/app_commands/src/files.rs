@@ -77,7 +77,7 @@ impl App {
                 Err(why) => {
                     log::warn!("{path} was not taken in: {why}");
                     let name = path.rsplit(['/', '\\']).next().unwrap_or(&path);
-                    self.notices.push(Notice { label: why.code(), about: name.to_owned() });
+                    self.notices.push(Notice::new(why.code(), name.to_owned()));
                 }
             }
         }

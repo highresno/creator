@@ -30,7 +30,7 @@ pub fn thumb(painter: &Painter, desk: &Desk, layer: &Layer, rect: Rect, edge: bo
         }
     }
     if edge {
-        frame(painter, rect, tokens::RADIUS, tokens::border());
+        frame(painter, rect, tokens::RADIUS, tokens::BORDER_CONTROL);
     } else if is_see_through {
         // Else nobody sees how large it is.
         frame(painter, rect, tokens::SQUARE, tokens::BORDER_CONTROL);

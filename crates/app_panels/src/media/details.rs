@@ -160,8 +160,12 @@ impl Media {
     }
 
     fn color(&mut self, ui: &mut Ui, desk: &mut Desk, entry: &Entry) {
-        let Some(item) = entry.item.as_ref().filter(|_| entry.kind != EntryKind::Audio) else { return };
-        let (rect, value) = keyed(ui, text("media_column.color"), tokens::TEXT_MUTED);
+        let name = text("media_column.color");
+        let Some(item) = &entry.item else { return line(ui, name, entry.color_text(), Type::Label) };
+        if entry.kind == EntryKind::Audio {
+            return;
+        }
+        let (rect, value) = keyed(ui, name, tokens::TEXT_MUTED);
         let name = profile_label(item.color().0.code);
         let id = ui.scope_id().with("color");
         let wide = paint::width(ui.painter(), name, Type::LabelStrong) + tokens::ICON + tokens::SPACE_2;

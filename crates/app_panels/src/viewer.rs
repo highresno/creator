@@ -419,6 +419,13 @@ impl Viewer {
                 gizmo::outline(painter, stage, &outline, tokens::faded(tokens::TEXT_MUTED, tokens::FAR_OUT), true);
             }
         }
+        for layer in comp.layers().filter(|l| l.kind == LayerKind::Empty && app.is_shown(l)) {
+            let color = layer.color.as_deref().and_then(tokens::label).unwrap_or(tokens::ACCENT);
+            let wide = if app.session.picked.contains(&layer.id) { 2.0 } else { 1.0 };
+            if let Some(at) = app.anchor_seen(layer) {
+                gizmo::cross(painter, stage, at, Stroke::new(wide * tokens::HAIRLINE, color));
+            }
+        }
         let free = self.action.is_none() && !self.rulers.is_busy() && hot.is_none();
         let over = response.hover_pos().filter(|p| free && stage.open.contains(*p));
         let under = over.and_then(|at| layer_under(app, stage, at)).filter(|l| !app.session.picked.contains(l));
@@ -562,7 +569,7 @@ pub fn tool_button(ui: &Ui, desk: &Desk, rect: Rect, tool: &str, pie: Id) {
 
 fn is_seen(app: &App, held: &Held) -> bool {
     let is_there = |l: &app_project::Layer| {
-        if l.kind == LayerKind::Camera { app.cameras().iter().any(|c| c.id == l.id) } else { app.is_shown(l) }
+        if l.kind == LayerKind::Camera { app.cameras().iter().any(|c| c.id == l.id) } else { app.has_place(l) }
     };
     app.store.project().layer(held.layer).is_some_and(|l| is_there(l))
 }

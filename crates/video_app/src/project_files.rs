@@ -98,12 +98,12 @@ impl Window {
         match std::fs::read(file) {
             Ok(bytes) => match self.desk.app.take_font(file, bytes) {
                 Ok(true) => {}
-                Ok(false) => self.desk.app.notices.push(Notice { label: "message.no_font", about }),
+                Ok(false) => self.desk.app.notices.push(Notice::new("message.no_font", about)),
                 Err(why) => self.desk.check(Err(why)),
             },
             Err(why) => {
                 log::warn!("{} could not be read: {why}", file.display());
-                self.desk.app.notices.push(Notice { label: "message.file_disk", about });
+                self.desk.app.notices.push(Notice::new("message.file_disk", about));
             }
         }
     }

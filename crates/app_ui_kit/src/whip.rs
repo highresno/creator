@@ -18,13 +18,13 @@ pub fn whip(ui: &Ui, desk: &mut Desk, id: Id, rect: Rect, (sign, words): (&str, 
     if !ui.ctx().data(|d| d.get_temp::<bool>(pulled)).unwrap_or(false) {
         return None;
     }
-    if keys::cancelled(ui.ctx()) || !response.dragged() {
-        let let_go = !response.dragged();
+    let cancelled = keys::cancelled(ui.ctx());
+    if cancelled || !response.dragged() {
         ui.ctx().data_mut(|d| {
             d.remove::<bool>(pulled);
             d.remove::<bool>(dropped);
         });
-        return let_go.then(|| desk.pointed_before.clone());
+        return (!cancelled).then(|| desk.pointed_before.clone());
     }
     desk.pulling = true;
     if let Some(to) = ui.ctx().pointer_latest_pos() {

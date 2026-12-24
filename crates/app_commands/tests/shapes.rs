@@ -103,6 +103,12 @@ fn picked_points_grow_together_and_the_others_stay() {
     let mut app = two();
     let all = ids(&app);
     let at = |point| PointAt { contour: 0, point };
+    let has_handles = |app: &mut App, tool| {
+        app.session.view_tool = tool;
+        app.has_handles()
+    };
+    let tools = [ViewTool::Select, ViewTool::Text, ViewTool::Pen, ViewTool::Rectangle];
+    assert_eq!(tools.map(|tool| has_handles(&mut app, tool)), [true, true, false, false]);
     app.session.view_tool = ViewTool::Direct;
     app.session.points = [(all[0], BTreeSet::from([at(1)]))].into();
     assert!(!app.has_handles(), "a single point is only moved");

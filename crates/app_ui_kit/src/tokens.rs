@@ -246,6 +246,9 @@ pub const PATH_TEXT: f32 = 11.0;
 pub const PATH_LINE: f32 = 16.0;
 pub const PATH_LINE_HOT: f32 = 3.0;
 
+/// The window of the app is never smaller, so what stands beside each other never lies on top of each other.
+pub const WINDOW_LEAST: [f32; 2] = [640.0, 420.0];
+
 // ---------- the timeline ----------
 pub const NAMES_WIDTH: f32 = 280.0;
 pub const TRACK: f32 = 48.0;

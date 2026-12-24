@@ -182,15 +182,17 @@ pub fn menu_wanted(response: &Response) -> Option<Pos2> {
     if !response.secondary_clicked() {
         return None;
     }
-    let used = response.ctx.data_mut(|d| d.remove_temp::<bool>(no_menu())).unwrap_or(false);
+    // Only looked at: more than one asks about the same click.
+    let used = response.ctx.data(|d| d.get_temp::<bool>(no_menu())).unwrap_or(false);
     let on_screen = response.ctx.layer_transform_to_global(response.layer_id).unwrap_or_default();
     response.interact_pointer_pos().filter(|_| !used).map(|at| on_screen * at)
 }
 
-/// At the start of each picture: a right button that is no longer down has done its job.
+/// At the start of each picture: a right button that is no longer down has done its job, and a new press is a new job.
 pub(crate) fn forget_right_button(ctx: &Context) {
-    let idle = ctx.input(|i| !i.pointer.secondary_down() && !i.pointer.secondary_released());
-    if idle {
+    let is_over = ctx
+        .input(|i| i.pointer.secondary_pressed() || (!i.pointer.secondary_down() && !i.pointer.secondary_released()));
+    if is_over {
         ctx.data_mut(|d| d.remove::<bool>(no_menu()));
     }
 }

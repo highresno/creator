@@ -154,7 +154,7 @@ impl App {
             self.files.look_into(ask, self.whole_films(ask, files));
         }
         if self.scenes.line.is_none() && !scenes.is_empty() {
-            self.notices.push(Notice { label: SceneFault::NoProgram.code(), about: String::new() });
+            self.notices.push(Notice::new(SceneFault::NoProgram.code(), ""));
         }
         for file in scenes {
             self.ask_about(Some(ask), file);
@@ -191,7 +191,7 @@ impl App {
         let Some(line) = &self.scenes.line else { return };
         let answers: Vec<_> = line.said.try_iter().collect();
         for (scene, fault) in line.link.take_news() {
-            self.notices.push(Notice { label: fault.code(), about: scene });
+            self.notices.push(Notice::new(fault.code(), scene));
         }
         for (store, answer) in answers {
             if store == self.store.id() {
@@ -222,7 +222,7 @@ impl App {
             }
             Answer::Tracks(all) => self.add_tracks(&all),
             Answer::Addon(Ok(())) => {
-                self.notices.push(Notice { label: "message.scene_addon", about: String::new() });
+                self.notices.push(Notice::new("message.scene_addon", ""));
                 Ok(())
             }
             Answer::Addon(Err(why)) => {
@@ -242,7 +242,7 @@ impl App {
     fn say_fault(&mut self, why: &SceneFault, about: &str) {
         log::warn!("about a scene: {why}");
         let name = about.rsplit(['/', '\\']).next().unwrap_or(about);
-        self.notices.push(Notice { label: why.code(), about: name.to_owned() });
+        self.notices.push(Notice::new(why.code(), name.to_owned()));
     }
 
     fn take_scenes(&mut self, ask: FilesFor, file: &Path, scenes: &[SceneFacts]) -> Result<(), EditError> {

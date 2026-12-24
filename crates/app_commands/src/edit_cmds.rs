@@ -39,11 +39,25 @@ pub fn commands() -> Vec<Command> {
     ]
 }
 
-/// What changed is always on screen: undo opens the comp it happened in, and the graph if that is what changed.
+/// What changed is always on screen: undo opens the comp it happened in, and the graph if that is what changed. Layers
+/// and parts that come back are picked, as they were when he deleted them.
 fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
     let before = Arc::clone(app.store.project());
     let place = go(&mut app.store);
     app.show_after_undo(place);
+    let was_there = app.comp().filter(|c| before.comp(c.id).is_some());
+    let back: Vec<_> = was_there.into_iter().flat_map(|c| c.layers()).map(|l| l.id).collect();
+    let back: Vec<_> = back.into_iter().filter(|l| before.layer(*l).is_none()).collect();
+    if back.is_empty() {
+        let layers = app.targets().into_iter().filter_map(|l| app.store.project().layer(l));
+        let parts = layers.flat_map(|l| l.items.all()).map(|(_, part)| part.id);
+        let back: BTreeSet<_> = parts.filter(|part| before.holder(*part).is_none()).collect();
+        if !back.is_empty() {
+            app.session.parts = back;
+        }
+    } else {
+        app.pick(back);
+    }
     let graph = place.and_then(|p| p.graph);
     if let Some(graph) = graph.filter(|g| app.store.project().graph(*g) != before.graph(*g)) {
         app.reveal_graph(graph);
@@ -53,10 +67,8 @@ fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
 impl App {
     /// It may have happened where he does not look.
     fn tell_step(&mut self, label: &'static str, name: Option<&'static str>) {
-        let words = name.map(app_labels::text).unwrap_or_default();
-        let mut letters = words.chars();
-        let about = letters.next().map(|first| first.to_lowercase().chain(letters).collect()).unwrap_or_default();
-        self.notices.push(Notice { label, about });
+        let about = app_labels::inside(name.map(app_labels::text).unwrap_or_default());
+        self.notices.push(Notice::done(label, about));
     }
 
     /// Opens the comp where something was taken back or done again.

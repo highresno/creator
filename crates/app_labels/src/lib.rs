@@ -25,6 +25,12 @@ pub fn text(key: &str) -> &str {
     get(key).map_or(key, |l| &l.text)
 }
 
+/// Words that begin with a large letter, as they are in the middle of a line.
+pub fn inside(words: &str) -> String {
+    let mut letters = words.chars();
+    letters.next().map(|first| first.to_lowercase().chain(letters).collect()).unwrap_or_default()
+}
+
 /// The same for one of a group: `media_kind` and `video`.
 pub fn of(group: &str, code: &'static str) -> &'static str {
     get(&format!("{group}.{code}")).map_or(code, |l| &l.text)

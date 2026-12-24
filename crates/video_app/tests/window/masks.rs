@@ -28,7 +28,7 @@ fn a_shape_drawn_on_a_layer_is_a_mask_with_its_parts_in_properties() {
     // The last row of the list in the Mask field makes a new, empty one for this effect.
     bench.press(1565.0, 174.0);
     bench.picture("mask_field");
-    bench.press(1480.0, 267.0);
+    bench.press(1480.0, 299.0);
     let app = &mut bench.window().desk.app;
     let new = app.active_mask().unwrap();
     assert!(new != mask && app.shape_items(Thing::Mask(new)).is_empty());

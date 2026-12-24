@@ -5,58 +5,79 @@ use app_ui_kit::{Area, Desk, Id, Order, Ui, landing, pos2, tokens};
 
 /// In seconds.
 const STAYS: f64 = 5.0;
-/// What he did himself is soon read, and only the last of it is of use.
-const STAYS_BRIEF: f64 = 1.8;
-const BRIEF: [&str; 2] = ["message.undid", "message.redid"];
+/// What he did himself is soon read.
+const STAYS_OWN: f64 = 1.8;
+/// Time to reach the button.
+const STAYS_UNDO: f64 = 4.2;
 /// More than this at once is only noise; the log has them all.
 const MOST: usize = 4;
 
 #[derive(Default)]
 pub struct Notices {
-    shown: Vec<(Notice, f64)>,
+    shown: Vec<Shown>,
 }
 
-fn is_brief(notice: &Notice) -> bool {
-    BRIEF.contains(&notice.label)
+struct Shown {
+    notice: Notice,
+    since: f64,
+    /// The project as it was then.
+    revision: u64,
 }
 
-fn end((notice, since): &(Notice, f64)) -> f64 {
-    since + if is_brief(notice) { STAYS_BRIEF } else { STAYS }
+impl Shown {
+    fn end(&self) -> f64 {
+        let stays = match self.notice {
+            Notice { undo: Some(_), .. } => STAYS_UNDO,
+            Notice { is_own: true, .. } => STAYS_OWN,
+            _ => STAYS,
+        };
+        self.since + stays
+    }
+
+    /// The button takes back the last thing he did, so it must still be what the words say.
+    fn is_true(&self, revision: u64) -> bool {
+        self.notice.undo != Some("edit.undo") || self.revision == revision
+    }
 }
 
 impl Notices {
     /// What he can read now.
     pub fn texts(&self) -> Vec<String> {
-        self.shown.iter().map(|(notice, _)| notice.text()).collect()
+        self.shown.iter().map(|shown| shown.notice.text()).collect()
     }
 
     pub fn show(&mut self, ui: &Ui, desk: &mut Desk) {
         let (ctx, now) = (ui.ctx(), ui.input(|i| i.time));
+        let revision = desk.app.store.revision();
         for notice in std::mem::take(&mut desk.app.notices) {
-            self.shown.retain(|(old, _)| *old != notice && !(is_brief(old) && is_brief(&notice)));
-            self.shown.push((notice, now));
+            self.shown.retain(|Shown { notice: old, .. }| *old != notice && !(old.is_own && notice.is_own));
+            self.shown.push(Shown { notice, since: now, revision });
         }
-        self.shown.retain(|shown| now < end(shown));
+        self.shown.retain(|shown| now < shown.end() && shown.is_true(revision));
         let too_many = self.shown.len().saturating_sub(MOST);
         self.shown.drain(..too_many);
-        let Some(next) = self.shown.iter().map(end).min_by(f64::total_cmp) else { return };
+        let Some(next) = self.shown.iter().map(Shown::end).min_by(f64::total_cmp) else { return };
         ctx.request_repaint_after_secs((next - now) as f32);
         let screen = ctx.content_rect();
         let mut top = screen.top() + tokens::TOP_BAR + tokens::SPACE_3;
         let mut read = None;
-        for (n, (notice, _)) in self.shown.iter().enumerate() {
+        for (n, Shown { notice, .. }) in self.shown.iter().enumerate() {
             let area = Area::new(Id::unique(("notice", n))).order(Order::Foreground);
             let rect = area.fixed_pos(pos2(screen.center().x, top)).show(ctx, |ui| {
-                let response = landing::message(ui, screen.center().x, top, &notice.text());
-                if response.clicked() {
-                    read = Some(n);
+                let button = notice.undo.map(|_| app_labels::text("command.edit.undo"));
+                let (rect, pressed) = landing::message(ui, screen.center().x, top, (&notice.text(), button));
+                if let Some(on_button) = pressed {
+                    read = Some((n, notice.undo.filter(|_| on_button)));
                 }
-                response.rect
+                rect
             });
             top = rect.inner.bottom() + tokens::SPACE_1;
         }
-        if let Some(n) = read {
+        if let Some((n, undo)) = read {
             self.shown.remove(n);
+            if let Some(command) = undo {
+                desk.run(command);
+            }
         }
     }
 }

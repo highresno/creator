@@ -61,6 +61,6 @@ impl Desk {
 
     /// A short message at the top of the window.
     pub fn say(&mut self, label: &'static str) {
-        self.app.notices.push(Notice { label, about: String::new() });
+        self.app.notices.push(Notice::new(label, ""));
     }
 }

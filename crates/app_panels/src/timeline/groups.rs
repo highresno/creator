@@ -7,7 +7,7 @@ use app_ui_kit::buttons::{Button, tip, tip_of_command};
 use app_ui_kit::icons::{icon, of_layer};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::{bottom_line, dashed, standing_line, text, text_in, width};
-use app_ui_kit::panel::{divider, inside};
+use app_ui_kit::panel::{divider, inside, pulled};
 use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{
@@ -100,9 +100,7 @@ impl Groups {
         let id = ui.scope_id().with("grip");
         let held = ui.ctx().is_being_dragged(id);
         let response = divider(ui, id, line, held);
-        if let Some(at) = response.interact_pointer_pos().filter(|_| response.dragged()) {
-            self.width = (rect.right() - at.x).max(tokens::GROUPS_LEAST);
-        }
+        self.width = pulled(&response, self.width, -1.0).max(tokens::GROUPS_LEAST);
     }
 
     fn groups(&mut self, ui: &mut Ui, desk: &mut Desk, comp: &Comp, room: Rect, at: Option<Pos2>) -> Option<Onto> {

@@ -3,7 +3,7 @@
 
 use crate::app::Copied;
 use crate::needs::when;
-use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
+use crate::{ActsOn, App, Command, Need, Notice, Reason, ViewRequest};
 use app_project::{Address, Driver, Edit, EditError, Expressions, LayerId, Project, Value};
 use std::collections::BTreeSet;
 
@@ -18,7 +18,7 @@ pub fn commands() -> Vec<Command> {
         })
     };
     vec![
-        not_layers("value.copy_value", can_copy, |app| app.session.copied = to_copy(app)),
+        not_layers("value.copy_value", can_copy, copy),
         one("value.paste_value", can_paste, paste),
         one("value.paste_driver", can_follow, follow),
         one("value.remove_driver", is_driven, stop_following),
@@ -62,6 +62,14 @@ fn part(value: &Value, component: Option<u8>) -> Option<u8> {
 }
 
 /// A value that follows another one hands on the one it follows, so no chains are made.
+fn copy(app: &mut App) {
+    app.session.copied = to_copy(app);
+    let spec = pointed(app).ok().and_then(|at| Some(app_labels::value(app.store.project().spec(&at)?.as_ref())));
+    if let Some(name) = spec {
+        app.notices.push(Notice::done("message.copied", name));
+    }
+}
+
 fn to_copy(app: &App) -> Option<Copied> {
     let at = pointed(app).ok()?;
     let project = app.store.project();

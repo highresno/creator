@@ -2,7 +2,8 @@
 //! below.
 
 use crate::bench::Bench;
-use egui::{Key, Modifiers, PointerButton, Rect, pos2};
+use app_ui_kit::tokens::{self, Type};
+use egui::{Key, Modifiers, PointerButton, Rect, pos2, vec2};
 
 fn places(bench: &mut Bench) -> Vec<(String, Rect)> {
     bench.window().shell.panels().into_iter().map(|(p, r)| (p.code().to_owned(), r)).collect()
@@ -70,6 +71,53 @@ fn a_corner_pulled_in_cuts_and_pulled_out_joins() {
     let corner = [viewer.left() + 4.0, viewer.bottom() - 4.0];
     bench.drag(corner, [nodes.center().x, nodes.center().y]);
     assert_eq!(places(&mut bench).len(), 3);
+}
+
+/// A few pictures only: on a slow machine waiting until all is drawn takes longer than a message stays.
+fn soon(bench: &mut Bench) {
+    (0..3).for_each(|_| bench.harness.step());
+}
+
+/// Presses the button of the one message there is.
+fn press_undo(bench: &mut Bench) {
+    let [words] = &bench.window().shell.messages()[..] else { panic!("one message") };
+    let words = [words.clone(), app_labels::text("command.edit.undo").to_owned()];
+    let [words, button] = words.map(|w| bench.wide(&w, Type::Menu));
+    let right = (1600.0 + words + button) / 2.0 + tokens::SPACE_3 + tokens::SPACE_2;
+    let at = pos2(right - button, tokens::TOP_BAR + tokens::SPACE_3 + tokens::TILE / 2.0);
+    for pressed in [true, false] {
+        bench.button(PointerButton::Primary, at, pressed);
+    }
+    soon(bench);
+}
+
+#[test]
+fn what_he_did_to_the_panels_is_taken_back_from_the_message() {
+    let mut bench = Bench::open();
+    let viewer = place(&mut bench, "viewer");
+    let (from, to) = (viewer.left_bottom() + vec2(4.0, -4.0), viewer.left_bottom() + vec2(404.0, -24.0));
+    bench.carry(from.into(), to.into());
+    bench.button(PointerButton::Primary, to, false);
+    soon(&mut bench);
+    assert_eq!(places(&mut bench).len(), 4);
+    press_undo(&mut bench);
+    assert_eq!(places(&mut bench).len(), 3);
+}
+
+#[test]
+fn the_undo_of_a_message_is_never_for_something_else() {
+    let mut bench = Bench::with(&["layer.new_solid", "effect.gaussian_blur"]);
+    let run = |bench: &mut Bench, command| {
+        bench.window().desk.run(command);
+        soon(bench);
+    };
+    run(&mut bench, "part.delete");
+    press_undo(&mut bench);
+    assert!(bench.window().desk.app.comp().unwrap().layers().all(|l| l.items.all().count() == 1));
+    run(&mut bench, "part.delete");
+    assert_eq!(bench.window().shell.messages().len(), 1);
+    run(&mut bench, "layer.new_solid");
+    assert!(bench.window().shell.messages().is_empty(), "undo would take the new layer now");
 }
 
 #[test]

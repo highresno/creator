@@ -4,7 +4,7 @@
 use crate::icons::icon;
 use crate::paint::{frame, text, width};
 use crate::tokens::{self, Type};
-use egui::{Align2, Color32, Context, LayerId, Order, Painter, Pos2, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
+use egui::{Align2, Color32, Context, LayerId, Order, Painter, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
 
 /// Over everything in the window, under nothing.
 pub fn over_all(ctx: &Context) -> Painter {
@@ -59,15 +59,31 @@ fn card(painter: &Painter, at: Pos2, align: Align2, sign: &str, words: &str) {
     text(painter, words_at, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT);
 }
 
-/// A line of text over everything, in the middle from side to side. He can click it away.
-pub fn message(ui: &mut Ui, center: f32, top: f32, words: &str) -> Response {
-    let wide = width(ui.painter(), words, Type::Menu) + 2.0 * tokens::SPACE_3;
+/// A line of text over everything, in the middle from side to side, and a button after it. Gives where it is, and when he
+/// clicks it away: whether that was on the button.
+pub fn message(ui: &mut Ui, center: f32, top: f32, (words, button): (&str, Option<&str>)) -> (Rect, Option<bool>) {
+    let after = button.map_or(0.0, |b| width(ui.painter(), b, Type::Menu) + 2.0 * tokens::SPACE_2);
+    let wide = width(ui.painter(), words, Type::Menu) + 2.0 * tokens::SPACE_3 + after;
     let rect = Rect::from_min_size(pos2((center - wide / 2.0).round(), top), vec2(wide, tokens::TILE));
     let response = ui.allocate_rect(rect, Sense::click());
     ui.painter().rect_filled(rect, tokens::RADIUS, tokens::floating());
     frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER_CONTROL);
-    text(ui.painter(), rect.center(), Align2::CENTER_CENTER, words, Type::Menu, tokens::TEXT);
-    response
+    let at = pos2(rect.left() + tokens::SPACE_3, rect.center().y);
+    text(ui.painter(), at, Align2::LEFT_CENTER, words, Type::Menu, tokens::TEXT);
+    let mut pressed = response.clicked().then_some(false);
+    if let Some(words) = button {
+        let place = Rect::from_center_size(
+            pos2(rect.right() - tokens::SPACE_1 - after / 2.0, rect.center().y),
+            vec2(after, tokens::CONTROL_SMALL),
+        );
+        let response = ui.interact(place, response.id.with("button"), Sense::click());
+        if response.hovered() {
+            ui.painter().rect_filled(place, tokens::RADIUS, tokens::surface_overlay());
+        }
+        text(ui.painter(), place.center(), Align2::CENTER_CENTER, words, Type::Menu, tokens::ACCENT);
+        pressed = pressed.or(response.clicked().then_some(true));
+    }
+    (rect, pressed)
 }
 
 /// The corner of a panel can be taken hold of: a thin angle along its edge.

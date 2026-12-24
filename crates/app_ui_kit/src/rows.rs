@@ -33,7 +33,7 @@ pub fn some(
     let columns = Columns::of(place.width(), pairs);
     let names = specs.iter().filter(|s| tall(ui, desk, &address(owner, s), s, place.width()).is_none());
     let names = names.map(|s| width(ui.painter(), &name_of(s), Type::Label)).fold(0.0, f32::max);
-    let names = names.min(place.width() / 2.0 + tokens::SPACE_1);
+    let names = names.min((place.width() - tokens::SPACE_3 - tokens::SPACE_2) / 2.0 + tokens::SPACE_1);
     let is_effect = is_effect(desk, owner);
     // What he drags, types in or has a list open for goes on when its row is out of sight.
     let ctx = ui.ctx();

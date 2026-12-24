@@ -79,7 +79,7 @@ const IS_FOCUSED: Shown = Shown::Used("dof");
 pub const FADE: usize = 2;
 
 pub static VOLUME: &[ParamSpec] =
-    &[ParamSpec::number("volume", 0.0).range(-60.0, 12.0).unit(Unit::Decibel).feel(0.1, 1.0, 1)];
+    &[ParamSpec::number("volume", 0.0).range(-60.0, 12.0).unit(Unit::Decibel).feel(0.1, 1.0, 1).when(Shown::Heard)];
 
 pub static SOLID: &[ParamSpec] = &[
     ParamSpec::color("solid_color", [1.0, 1.0, 1.0, 1.0]),

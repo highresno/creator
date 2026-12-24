@@ -106,7 +106,8 @@ pub struct Copied {
     pub component: Option<u8>,
 }
 
-/// Something he should know that he did not ask for: a file that could not be read. Never an answer to a grey button.
+/// Something he should know: a file that could not be read, or what he just did where it may not be seen. Never an
+/// answer to a grey button.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
     /// Its words are in `app_labels`.
@@ -114,9 +115,26 @@ pub struct Notice {
     /// What it is about: the name of a file, a number. It stands where the words say
     /// `{}`, else in front of them.
     pub about: String,
+    /// He did it himself, so it is soon read.
+    pub is_own: bool,
+    /// The command behind the button that takes it back.
+    pub undo: Option<&'static str>,
 }
 
 impl Notice {
+    pub fn new(label: &'static str, about: impl Into<String>) -> Self {
+        Self { label, about: about.into(), is_own: false, undo: None }
+    }
+
+    /// What he did himself. Only the last of these is seen.
+    pub fn done(label: &'static str, about: impl Into<String>) -> Self {
+        Self { is_own: true, ..Self::new(label, about) }
+    }
+
+    pub fn with_undo(self, command: &'static str) -> Self {
+        Self { undo: Some(command), ..self }
+    }
+
     pub fn text(&self) -> String {
         let words = app_labels::text(self.label);
         match self.about.as_str() {

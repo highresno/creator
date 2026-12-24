@@ -4,7 +4,7 @@ use super::value_menu::plain;
 use super::{Field, open_list, put, touched_with};
 use crate::buttons::dropdown;
 use crate::menu::{self, Menu, Pointed, Row};
-use crate::paint::{frame, width};
+use crate::paint::frame;
 use crate::tokens::{self, Type};
 use crate::{Desk, carry, rename};
 use app_commands::ViewRequest;
@@ -19,15 +19,13 @@ pub(super) fn thing(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect,
         None => app_labels::text("value.points_at_nothing").to_owned(),
     };
     let words = name(desk, now);
-    let wide = width(ui.painter(), &words, Type::LabelStrong) + tokens::ICON + tokens::SPACE_1;
-    let button = rect.with_min_x((rect.right() - wide).max(rect.left()));
     let mask = if let Some(Thing::Mask(mask)) = now { Some(mask) } else { None };
     if let Some(mask) = mask.map(Thing::Mask).filter(|m| rename::is_renaming(ui.ctx(), *m)) {
-        let button = button.with_min_x((button.right() - tokens::RENAME_LEAST).max(rect.left()));
+        let button = rect.with_min_x((rect.right() - tokens::RENAME_LEAST).max(rect.left()));
         rename::over(ui, desk, mask, button, Type::LabelStrong);
         return;
     }
-    let response = dropdown(ui, field.id, button, &words);
+    let response = dropdown(ui, field.id, rect, &words);
     touched_with(ui, desk, field, &response, None, |m, desk| {
         if let Some(mask) = mask {
             on_mask(m, desk, field, mask);

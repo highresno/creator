@@ -122,10 +122,13 @@ impl Entry {
         known.map_or_else(|| item.about.format.to_uppercase(), |l| l.text.clone())
     }
 
-    /// Files with pictures have a profile. A comp is worked out in the project's own colours.
+    /// Files with pictures have a profile. A comp is worked out in the colours everything is mixed in.
     pub fn color_text(&self) -> &'static str {
-        let item = self.item.as_ref().filter(|_| self.kind != EntryKind::Audio);
-        item.map_or("", |i| text(profile_label(i.color().0.code)))
+        match &self.item {
+            _ if self.kind == EntryKind::Audio => "",
+            Some(item) => profile_label(item.color().0.code),
+            None => profile_label("linear"),
+        }
     }
 
     pub fn sound_text(&self) -> String {

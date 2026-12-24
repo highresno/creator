@@ -24,9 +24,12 @@ struct Open {
     tall: f32,
     /// The press that opened it must not close it.
     new: bool,
-    /// What he typed to find a row, and the row the arrow keys are on.
+    /// What he typed to find a row, and the row the arrow keys are on. It is on none before he types or moves, because
+    /// some lists try out what they are on.
     typed: String,
-    lit: usize,
+    lit: Option<usize>,
+    /// The row that is chosen now, where the arrow keys begin.
+    current: Option<usize>,
     /// It is a search window by the pointer, with these words in its empty field.
     window: Option<&'static str>,
 }
@@ -42,7 +45,8 @@ impl Open {
             tall: 0.0,
             new: true,
             typed: String::new(),
-            lit: 0,
+            lit: None,
+            current: None,
             window: None,
         }
     }
@@ -136,9 +140,11 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
     let Some(mut state) = ctx.data(|d| d.get_temp::<Open>(slot())).filter(|o| o.id == id) else { return };
     let (mut chosen, mut own, mut rows) = (false, Vec::new(), Some(rows));
     let (step, enter) = if search { keys::list_keys(ctx) } else { (0, false) };
-    state.lit = state.lit.saturating_add_signed(step as isize);
+    if step != 0 || state.window.is_some() {
+        state.lit = Some(state.lit.or(state.current).map_or(0, |at| at.saturating_add_signed(step as isize)));
+    }
     let mut draw_rows = |ui: &mut Ui, state: &mut Open, field: Option<Rect>| {
-        let (typed, lit) = (state.typed.clone(), search.then_some((state.lit, enter)));
+        let (typed, lit) = (state.typed.clone(), state.lit.filter(|_| search).map(|at| (at, enter)));
         let mut menu = Menu::new(ui, id, state.width, lit);
         menu.field = field;
         if let Some(rows) = rows.take() {
@@ -146,8 +152,8 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
         }
         chosen = menu.chosen;
         state.width = state.width.max(menu.widest);
-        state.lit = state.lit.min(menu.count.saturating_sub(1));
-        state.lit = menu.pointed.unwrap_or(state.lit);
+        state.current = menu.current;
+        state.lit = menu.pointed.or(state.lit.map(|at| at.min(menu.count.saturating_sub(1))));
         own = std::mem::take(&mut menu.places);
         menu.count
     };
@@ -158,7 +164,7 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
                 typing.request_focus();
             }
             if typing.changed() {
-                state.lit = 0;
+                state.lit = Some(0);
             }
             search_box::list(ui, |ui| draw_rows(ui, &mut state, Some(typing.rect)));
         })
@@ -170,7 +176,7 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
                 let size = vec2(state.width, tokens::CONTROL);
                 let (field, _) = ui.allocate_exact_size(size, Sense::hover());
                 if text_input::search(ui, id.with("search"), field, &mut state.typed) {
-                    state.lit = 0;
+                    state.lit = (!state.typed.is_empty()).then_some(0);
                 }
                 ui.add_space(tokens::SPACE_1);
             }
@@ -245,6 +251,8 @@ pub struct Menu<'a> {
     lit: Option<(usize, bool)>,
     /// The row the pointer moved to.
     pointed: Option<usize>,
+    /// The first that is chosen now.
+    current: Option<usize>,
     /// Where its open submenus are.
     places: Vec<Rect>,
     /// What he types in, when its rows are those of the search window.
@@ -322,6 +330,7 @@ impl<'a> Menu<'a> {
             count: 0,
             lit,
             pointed: None,
+            current: None,
             places: Vec::new(),
             field: None,
         }
@@ -394,6 +403,9 @@ impl<'a> Menu<'a> {
         let (rect, response) = self.ui.allocate_exact_size(size, Sense::click());
         let number = self.count;
         self.count += 1;
+        if row.current {
+            self.current.get_or_insert(number);
+        }
         let by_keys = self.lit.is_some_and(|(at, _)| at == number);
         if response.hovered() && self.ui.input(|i| i.pointer.delta() != Vec2::ZERO) {
             self.pointed = Some(number);
@@ -413,28 +425,7 @@ impl<'a> Menu<'a> {
         };
         let shade = |c: Color32| if row.grey { tokens::faded(c, tokens::DISABLED) } else { c };
         let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
-        let mut left = inside.left();
-        if let Some(icon) = row.icon {
-            let at = pos2(left + tokens::ICON / 2.0, inside.center().y);
-            icons::icon(&painter, icon, at, tokens::ICON, shade(color));
-            left += tokens::ICON + tokens::SPACE_2;
-        }
-        if let Some(swatch) = row.swatch {
-            let size = Vec2::splat(tokens::LABEL_SWATCH);
-            let square = Rect::from_center_size(pos2(left + size.x / 2.0, inside.center().y), size);
-            painter.rect_filled(square, tokens::RADIUS_SMALL, shade(swatch));
-            left += size.x + tokens::SPACE_2;
-        }
-        if !row.strip.is_empty() {
-            let [w, h] = tokens::STRIP;
-            let strip = Rect::from_center_size(pos2(left + w / 2.0, inside.center().y), vec2(w, h));
-            let part = w / row.strip.len() as f32;
-            for (i, color) in row.strip.iter().enumerate() {
-                let one = Rect::from_min_size(strip.min + vec2(part * i as f32, 0.0), vec2(part, h));
-                painter.rect_filled(one, tokens::SQUARE, *color);
-            }
-            left += w + tokens::SPACE_2;
-        }
+        let left = signs(&painter, row, inside, shade, color);
         let align = if row.to_the_right { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
         let words = Rect::from_min_max(pos2(left, inside.top()), pos2(inside.right() - after, inside.bottom()));
         let first = if row.caption.is_empty() { words } else { words.with_max_y(rect.top() + 23.0) };
@@ -658,6 +649,39 @@ impl<'a> Menu<'a> {
         }
         chosen
     }
+}
+
+/// The icon, the colour and the strip of colours before the words. Gives where the words begin.
+fn signs(
+    painter: &egui::Painter,
+    row: &Row<'_>,
+    inside: Rect,
+    shade: impl Fn(Color32) -> Color32,
+    color: Color32,
+) -> f32 {
+    let mut left = inside.left();
+    if let Some(icon) = row.icon {
+        let at = pos2(left + tokens::ICON / 2.0, inside.center().y);
+        icons::icon(painter, icon, at, tokens::ICON, shade(color));
+        left += tokens::ICON + tokens::SPACE_2;
+    }
+    if let Some(swatch) = row.swatch {
+        let size = Vec2::splat(tokens::LABEL_SWATCH);
+        let square = Rect::from_center_size(pos2(left + size.x / 2.0, inside.center().y), size);
+        painter.rect_filled(square, tokens::RADIUS_SMALL, shade(swatch));
+        left += size.x + tokens::SPACE_2;
+    }
+    if !row.strip.is_empty() {
+        let [w, h] = tokens::STRIP;
+        let strip = Rect::from_center_size(pos2(left + w / 2.0, inside.center().y), vec2(w, h));
+        let part = w / row.strip.len() as f32;
+        for (i, color) in row.strip.iter().enumerate() {
+            let one = Rect::from_min_size(strip.min + vec2(part * i as f32, 0.0), vec2(part, h));
+            painter.rect_filled(one, tokens::SQUARE, *color);
+        }
+        left += w + tokens::SPACE_2;
+    }
+    left
 }
 
 impl Menu<'_> {

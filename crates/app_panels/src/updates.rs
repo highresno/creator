@@ -100,7 +100,7 @@ impl UpdateButton {
     }
 
     fn tell(&mut self, desk: &mut Desk, look: &Look) {
-        let mut say = |label, about: &str| desk.app.notices.push(Notice { label, about: about.to_owned() });
+        let mut say = |label, about: &str| desk.app.notices.push(Notice::new(label, about.to_owned()));
         if look.is_first_time && !self.welcomed {
             self.welcomed = true;
             say("message.updated", look.installed.as_ref().map_or("", |(_, commit)| short(commit)));

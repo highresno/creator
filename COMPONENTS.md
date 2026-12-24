@@ -125,6 +125,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Which keys go to the text he types in | `keys::written_in_picture` | `crates/app_ui_kit/src/keys.rs` |
 | A new text, in the middle, at a spot or in a box | `make_text`, `NewText` | `crates/app_commands/src/text_cmds.rs` |
 | Something new that came to nothing leaves no undo step | `Store::can_forget`, `Store::forget_since` | `crates/app_project/src/store.rs` |
+| Telling him what he did where it may not be seen, with a button that takes it back | `Notice::done`, `Notice::with_undo` | `crates/app_commands/src/app.rs` |
 | Saying why something can not be done | `Desk::refuse` | `crates/app_ui_kit/src/desk.rs` |
 | Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |
 | What stays in a list he searches, the best first | `app_labels::find::fitting`, one name: `fits` | same |
@@ -161,6 +162,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A dashed line, where something will land, and the frame around a panel that shows only some layers | `paint::dashes`, `paint::ghost`, `paint::solo_frame` | `paint.rs` |
 | Buttons, on/off switches, dropdowns, tooltips | `Button`, `command_button`, `switch`, `dropdown`, `tip_of_command` | `buttons.rs` |
 | A panel: its frame, head and body, dividers | `panel`, `inside`, `divider` | `panel.rs` |
+| How wide something is while he drags the divider beside it, with Esc to take it back | `pulled` | `panel.rs` |
 | A row with a value, in any panel | `rows::block`, `rows::name_of` | `rows.rs` |
 | Only some of the values of a thing | `rows::some` | `rows.rs` |
 | The field of a value, chosen from its `ParamSpec` | `fields::control` | `fields.rs` |
@@ -225,6 +227,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Something longer than its panel | `scroll::down` | `scroll.rs` |
 | Small pictures of files, in any list | `small_pictures::draw` | `small_pictures.rs` |
 | Dragging media, comps and bins from one panel to another | `carry::take`, `over`, `dropped_on` | `carry.rs` |
+| The same with no button held, until he clicks | `carry::hang` | `carry.rs` |
 | A search field with filters as chips, offers under it and buttons in it | `FilterField` | `filter_field.rs` |
 | Text with what he searched for marked, and a path cut at its start | `paint::text_found`, `paint::end_of` | `paint.rs` |
 | Wheel and middle button in a list of things | `pointer::listed` | `pointer.rs` |

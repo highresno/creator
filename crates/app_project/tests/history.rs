@@ -465,6 +465,10 @@ fn what_can_be_heard_is_the_same_question_everywhere() {
     let hears = |s: &Scene, kind: LayerKind| s.store.project().has_sound(&kind);
     assert!(!hears(&s, LayerKind::Video { media: silent }) && hears(&s, LayerKind::Video { media: loud }));
     assert!(!hears(&s, LayerKind::Comp { comp }), "nothing in it yet");
+    let shown =
+        s.edit(|e| e.add_layer(outer, track, span(200, 210), LayerKind::Comp { comp }, Name::own("Shown"))).unwrap();
+    let has_volume = |s: &Scene| s.store.project().rows(Thing::Layer(shown)).iter().any(|r| r.key == "volume");
+    assert!(!has_volume(&s));
     s.edit(|e| {
         let inside = e.comp(comp)?.tracks[0].id;
         e.add_layer(comp, inside, span(0, 50), LayerKind::Video { media: loud }, Name::own("Clip"))?;
@@ -472,7 +476,7 @@ fn what_can_be_heard_is_the_same_question_everywhere() {
         e.track(track).map(|t| t.muted = true)
     })
     .unwrap();
-    assert!(hears(&s, LayerKind::Comp { comp }));
+    assert!(hears(&s, LayerKind::Comp { comp }) && has_volume(&s));
 
     let project = s.store.project();
     let (home, inner) = (project.comp(outer).unwrap(), project.comp(comp).unwrap());

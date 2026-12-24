@@ -27,9 +27,20 @@ pub fn icon(painter: &Painter, name: &str, center: Pos2, size: f32, color: Color
         painter.add(match (part.filled, part.closed) {
             (true, _) => Shape::convex_polygon(points, color, Stroke::NONE),
             (false, true) => Shape::closed_line(points, stroke),
-            (false, false) => Shape::line(points, stroke),
+            (false, false) => Shape::line(with_ends(points, stroke.width / 2.0), stroke),
         });
     }
+}
+
+/// The ends of a line are round in the drawing and flat on the screen, so it goes as much further as the round part.
+fn with_ends(mut points: Vec<Pos2>, more: f32) -> Vec<Pos2> {
+    let count = points.len();
+    if count > 1 {
+        let further = |end: Pos2, inside: Pos2| end + (end - inside).normalized() * more;
+        let ends = [further(points[0], points[1]), further(points[count - 1], points[count - 2])];
+        (points[0], points[count - 1]) = (ends[0], ends[1]);
+    }
+    points
 }
 
 /// In a square or a button.

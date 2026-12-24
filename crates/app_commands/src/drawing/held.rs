@@ -106,10 +106,10 @@ impl App {
         shapes.map(|h| h.corners().to_vec()).or_else(|| self.layer_outline(layer))
     }
 
-    /// The handles are seen on what is held: with Direct selection only when they are on points.
+    /// The handles are seen on what is held: with Direct selection only when they are on points, and not while he draws.
     pub fn has_handles(&self) -> bool {
         match self.session.view_tool {
-            ViewTool::Select => true,
+            ViewTool::Select | ViewTool::Text => true,
             ViewTool::Direct => self.held_points().is_some(),
             _ => false,
         }

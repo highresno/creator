@@ -79,12 +79,26 @@ impl App {
         (!outline.is_empty()).then_some(outline)
     }
 
+    /// Where its anchor is in the picture he sees. `None` = not in it.
+    pub fn anchor_seen(&self, layer: &Layer) -> Option<Point> {
+        let (eval, now) = (self.eval(), self.now()?);
+        if layer.is_in_space() {
+            return self.seen_from()?.project(eval.anchor_spot(layer.id, now));
+        }
+        Some(self.seen_matrix(layer.id)?.point(eval.pair(Thing::Layer(layer.id), "anchor", now)))
+    }
+
     /// In the picture at the playhead: there now, not muted, not hidden by solo, and something to see.
     pub fn is_shown(&self, layer: &Layer) -> bool {
+        self.has_place(layer) && self.comp().is_some_and(|c| !c.is_muted(layer))
+    }
+
+    /// The same, also when it is muted: he can still see where it is and move it when he has picked it.
+    pub fn has_place(&self, layer: &Layer) -> bool {
         let there = layer.span.contains(self.session.frame) && self.layer_box(layer.id).is_some();
         let alone = self.solo_in_viewer().is_none_or(|solo| solo.contains(&layer.id));
         let is_in_view = layer.is_in_space() || self.free_view().is_none();
-        there && is_in_view && alone && self.comp().is_some_and(|c| !c.is_muted(layer))
+        there && is_in_view && alone
     }
 
     /// The nearest layer with ink under a point of the picture: the topmost, or of neighbours in space the one that is

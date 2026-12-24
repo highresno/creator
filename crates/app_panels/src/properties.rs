@@ -128,9 +128,9 @@ impl Properties {
             let edge =
                 Rect::from_min_max(pos2(list.right() - 2.0, rest.top()), pos2(list.right() + 3.0, rest.bottom()));
             app_ui_kit::paint::standing_line(ui.painter(), list.right(), rest.top(), rest.bottom(), tokens::border());
-            let by = panel::divider(ui, ui.scope_id().with("list_edge"), edge, false).drag_delta().x;
+            let response = panel::divider(ui, ui.scope_id().with("list_edge"), edge, false);
             let widest = (rest.width() - VALUES_LEAST).max(LIST_LEAST);
-            self.list.width = (self.list.width + by).clamp(LIST_LEAST, widest);
+            self.list.width = panel::pulled(&response, self.list.width, 1.0).clamp(LIST_LEAST, widest);
             left = list.right() + tokens::HAIRLINE;
         }
         self.known.clone_from(&desk.app.session.parts);

@@ -1,6 +1,7 @@
 //! The menu behind the sign of a panel, and the one of the space between two.
 
 use super::Docking;
+use super::layouts::LayoutStep;
 use super::places::{AreaAt, DividerAt};
 use app_commands::keys::Panel;
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
@@ -17,7 +18,7 @@ pub(super) fn area(docking: &mut Docking, ctx: &Context, id: Id, at: &AreaAt) {
     menu::show(ctx, id.with("sign"), |m| {
         m.heading(app_labels::text("menu.panels"));
         if let Some(panel) = panels(m, &PANELS, Some(which)) {
-            docking.layouts.current().change(|a| a.show_instead(which, panel));
+            docking.layouts.current().change(LayoutStep::ChangePanel, |a| a.show_instead(which, panel));
         }
         m.line();
         add |= rows(docking, m, at);
@@ -29,7 +30,7 @@ pub(super) fn area(docking: &mut Docking, ctx: &Context, id: Id, at: &AreaAt) {
     menu::show(ctx, id.with("add"), |m| {
         let others: Vec<_> = PANELS.into_iter().filter(|p| !at.area.tabs.contains(p)).collect();
         if let Some(panel) = panels(m, &others, None) {
-            docking.layouts.current().change(|a| a.add_tab(which, panel));
+            docking.layouts.current().change(LayoutStep::AddTab, |a| a.add_tab(which, panel));
         }
     });
 }
@@ -50,7 +51,7 @@ fn rows(docking: &mut Docking, m: &mut Menu<'_>, at: &AreaAt) -> bool {
     let can_split = !full && !docking.layouts.current().now.free().is_empty();
     for (words, across) in [(("menu.split_across", "split_across"), true), (("menu.split_down", "split_down"), false)] {
         if said(m, words, can_split) {
-            docking.layouts.current().change(|a| a.split(which, across, 0.5, false));
+            docking.layouts.current().change(LayoutStep::Split, |a| a.split(which, across, 0.5, false));
         }
     }
     m.line();
@@ -59,22 +60,22 @@ fn rows(docking: &mut Docking, m: &mut Menu<'_>, at: &AreaAt) -> bool {
     }
     if at.tree > 0 {
         if said(m, ("menu.dock", "side_right"), !full) {
-            docking.layouts.current().change(|a| a.dock_window(which));
+            docking.layouts.current().change(LayoutStep::DockWindow, |a| a.dock_window(which));
         }
     } else if said(m, ("menu.float", "float"), !full && docking.layouts.current().now.can_leave(which, false)) {
-        docking.layouts.current().change(|a| a.float(which, false, [0.3, 0.2, 0.4, 0.5]).is_some());
+        docking.layouts.current().change(LayoutStep::Float, |a| a.float(which, false, [0.3, 0.2, 0.4, 0.5]).is_some());
     }
     m.line();
     if said(m, (if at.area.tabbed { "menu.remove_tabs" } else { "menu.make_tabs" }, "tabs"), true) {
-        docking.layouts.current().change(|a| a.set_tabbed(which, !at.area.tabbed));
+        docking.layouts.current().change(LayoutStep::Tabs, |a| a.set_tabbed(which, !at.area.tabbed));
     }
     let add = at.area.tabbed && said(m, ("menu.add_tab", "plus"), true);
     if at.area.tabbed && at.area.tabs.len() > 1 && said(m, ("menu.close_tab", "close"), true) {
-        docking.layouts.current().change(|a| a.close_tab(which));
+        docking.layouts.current().change(LayoutStep::CloseTab, |a| a.close_tab(which));
     }
     m.line();
     if said(m, ("menu.close_area", "close"), !full && docking.layouts.current().now.can_leave(which, false)) {
-        docking.layouts.current().change(|a| a.close(which));
+        docking.layouts.current().change(LayoutStep::Close, |a| a.close(which));
     }
     add
 }
@@ -82,13 +83,13 @@ fn rows(docking: &mut Docking, m: &mut Menu<'_>, at: &AreaAt) -> bool {
 pub(super) fn divider(docking: &mut Docking, ctx: &Context, id: Id, divider: &DividerAt) {
     menu::show(ctx, id.with("menu"), |m| {
         if said(m, ("menu.swap_sides", "swap"), true) {
-            docking.on_split(divider, |s| {
+            docking.on_split(LayoutStep::SwapSides, divider, |s| {
                 std::mem::swap(&mut s.first, &mut s.second);
                 s.part = 1.0 - s.part;
             });
         }
         if said(m, ("menu.equal_sizes", if divider.across { "split_across" } else { "split_down" }), true) {
-            docking.on_split(divider, |s| s.part = 0.5);
+            docking.on_split(LayoutStep::EqualSizes, divider, |s| s.part = 0.5);
         }
     });
 }

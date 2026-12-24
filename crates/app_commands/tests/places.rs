@@ -4,7 +4,7 @@
 
 use app_commands::holding::Change;
 use app_commands::places::around;
-use app_commands::{App, Registry, Switch};
+use app_commands::{App, Link, Part, Registry, Switch};
 use app_project::content::StyledText;
 use app_project::{Address, LayerId, Value};
 use app_time::Frame;
@@ -147,4 +147,37 @@ fn a_child_that_is_picked_with_its_parent_moves_as_far_as_the_parent() {
     app.held_layers().unwrap().change(&mut app, "step.move", Change::Move([100.0, 0.0])).unwrap();
     app.store.end_drag().unwrap();
     layers.iter().for_each(|l| near(middle(&app, *l), [2020.0, 1080.0]));
+}
+
+#[test]
+fn an_anchor_typed_dragged_or_put_back_leaves_every_picked_layer_where_it_is_seen() {
+    let mut app = app(&["layer.new_solid", "layer.new_solid", "layer.new_solid"]);
+    let all: Vec<_> = app.comp().unwrap().layers().map(|l| l.id).collect();
+    let [flat, turned, deep] = all[..] else { panic!() };
+    set(&mut app, turned, "scale", Value::Pair([50.0, -30.0]));
+    set(&mut app, turned, "rotation", Value::Number(33.0));
+    app.pick([deep]);
+    Registry::default().run("layer.three_d", &mut app).unwrap();
+    set(&mut app, deep, "rotation_y", Value::Number(40.0));
+    app.pick(all.clone());
+    let corners = |app: &App| all.iter().map(|l| app.layer_corners(*l).unwrap()).collect::<Vec<_>>();
+    let before = corners(&app);
+    let same = |app: &App| {
+        let now = corners(app);
+        now.iter().flatten().zip(before.iter().flatten()).for_each(|(now, was)| near(*now, *was));
+    };
+    let at = Address::layer(flat, "anchor");
+    let write = |to: f64| move |was: &Value| Part::X.write(was, to, Link::Off);
+    app.set_value(&at, write(40.0)).unwrap();
+    assert_eq!(all.iter().map(|l| pair(&app, *l, "anchor")[0]).collect::<Vec<_>>(), [40.0; 3]);
+    same(&app);
+    for to in [90.0, 300.0] {
+        app.drag_value(&at, write(to)).unwrap();
+        same(&app);
+    }
+    app.store.end_drag().unwrap();
+    app.set_value(&Address::layer(deep, "anchor_z"), |_| Value::Number(25.0)).unwrap();
+    same(&app);
+    app.reset_value(&at).unwrap();
+    same(&app);
 }

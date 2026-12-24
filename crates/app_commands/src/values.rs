@@ -4,11 +4,12 @@
 //! Resetting gives each its own default. One action = one step.
 
 use crate::App;
+use crate::holding::Start;
 use crate::space_cmds::make_with_depth;
 use crate::value_rows::owners_on;
 use crate::view::Operation;
 use app_project::{Address, CompId, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
-use app_time::Fps;
+use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 
 /// The number of a value that a field shows. Rotation is one number shown as whole turns and the rest.
@@ -129,7 +130,8 @@ impl App {
             self.store.begin_drag("step.value", self.place())?;
         }
         let (all, how, linked) = (self.same_value(at), self.change(), self.link_of(at) == Link::SameFactor);
-        self.store.drag(|e| all.iter().try_for_each(|at| make_with_depth(&how, e, at, linked, &change)))
+        let (stays, keys) = (self.stays(&all), (self.session.frame, self.session.auto_key));
+        self.store.drag(|e| in_place(e, &all, &stays, keys, |e, at| make_with_depth(&how, e, at, linked, &change)))
     }
 
     /// The same value for all.
@@ -254,8 +256,32 @@ impl App {
         change: impl Fn(&mut Edit<'_>, &Address) -> Result<(), EditError>,
     ) -> Result<(), EditError> {
         let all = self.same_value(at);
-        self.store.edit(step, self.place(), |e| all.iter().try_for_each(|at| change(e, at)))
+        let (stays, keys) = (self.stays(&all), (self.session.frame, self.session.auto_key));
+        self.store.edit(step, self.place(), |e| in_place(e, &all, &stays, keys, change))
     }
+
+    /// The layers whose anchor this is. They are to be seen where they are when it moves.
+    fn stays(&self, all: &[Address]) -> Vec<Option<Start>> {
+        let layer = |at: &Address| match at.owner {
+            Thing::Layer(layer) if matches!(at.param.as_str(), "anchor" | "anchor_z") => self.start(layer, &[]),
+            _ => None,
+        };
+        all.iter().map(layer).collect()
+    }
+}
+
+/// Changes all of them. What stands in `stays` is seen where it was.
+fn in_place(
+    e: &mut Edit<'_>,
+    all: &[Address],
+    stays: &[Option<Start>],
+    keys: (Frame, bool),
+    change: impl Fn(&mut Edit<'_>, &Address) -> Result<(), EditError>,
+) -> Result<(), EditError> {
+    all.iter().zip(stays).try_for_each(|(at, start)| match start {
+        Some(start) => start.in_its_place(e, keys, |e| change(e, at)),
+        None => change(e, at),
+    })
 }
 
 #[cfg(test)]

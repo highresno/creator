@@ -1,12 +1,14 @@
 //! Search over every command. The ONLY way to add effects.
 
+use crate::media::kind_icon;
 use app_commands::Notice;
 use app_commands::keys::Panel;
-use app_labels::find::{score, with_number};
+use app_commands::media::{Entry, short_time};
+use app_labels::find::{score, score_words, with_number};
 use app_project::schema;
 use app_ui_kit::icons::of_command;
 use app_ui_kit::search_box::{Found, Hang, Hit, SearchBox};
-use app_ui_kit::{Desk, Ui, numbers};
+use app_ui_kit::{Desk, Ui, carry, numbers};
 use std::cmp::Ordering;
 
 #[derive(Default)]
@@ -39,6 +41,14 @@ impl Search {
         match found {
             Found::Looking => {}
             Found::Closed => self.open = None,
+            Found::Chosen(code) if code.starts_with(MEDIA) => {
+                self.open = None;
+                // It hangs at the pointer, and a click puts it down in the timeline, the viewer or a graph.
+                if let Some(entry) = desk.app.media_entries().into_iter().find(|e| media_code(e) == code) {
+                    carry::hang(ui.ctx(), vec![entry.thing], kind_icon(entry.kind).to_owned(), entry.name);
+                }
+            }
+            Found::Marked(code) if code.starts_with(MEDIA) => {}
             Found::Chosen(command) => {
                 desk.app.typed_number = with_number(&open.words).1;
                 self.open = None;
@@ -51,7 +61,7 @@ impl Search {
                 let is_pinned = desk.app.habits.pinned(self.panel).contains(&command);
                 let label = if is_pinned { "message.pinned" } else { "message.unpinned" };
                 let panel = self.panel.map_or("app.name".into(), |p| format!("editor.{}", p.code()));
-                desk.app.notices.push(Notice { label, about: app_labels::text(&panel).to_owned() });
+                desk.app.notices.push(Notice::done(label, app_labels::text(&panel).to_owned()));
             }
         }
     }
@@ -83,6 +93,30 @@ pub fn amount<'a>(kind: &str, typed: &'a str) -> Option<(&'a str, String)> {
     Some((words, format!("{} {number}{gap}{unit}", app_labels::text(&format!("param.{}", spec.key)))))
 }
 
+/// What the code of media begins with. Everything else in the list is a command.
+const MEDIA: &str = "media/";
+
+fn media_code(entry: &Entry) -> String {
+    format!("{MEDIA}{:?}", entry.thing)
+}
+
+/// The files and comps of the project, by their names and by where they lie. A little behind a command that fits as well.
+fn media_hits(desk: &Desk, words: &str) -> Vec<(u32, Hit)> {
+    let project = desk.app.store.project();
+    let of = |entry: Entry| {
+        let kind = app_labels::of("media_kind", entry.kind.code());
+        let media = app_labels::text("editor.media");
+        let bin =
+            entry.filing.bin.and_then(|b| project.bin(b)).map_or_else(String::new, |b| app_labels::name(&b.name, None));
+        let score = score_words(&entry.name, &[media, kind, entry.source_name(), &bin], words)?;
+        let long = short_time(entry.seconds);
+        let about = [media, kind, &long].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>();
+        let (code, icon, about) = (media_code(&entry), kind_icon(entry.kind).to_owned(), about.join(" · "));
+        Some((score.saturating_sub(1), Hit { code, icon, name: entry.name, about, key: None, grey: false }))
+    };
+    desk.app.media_entries().into_iter().filter(|e| !e.missing).filter_map(of).collect()
+}
+
 /// The effects that come first before he types.
 const COMMON: [&str; 4] = ["gaussian_blur", "effect_nodes", "curves", "gradient_map"];
 /// How many stand there before he types.
@@ -92,7 +126,7 @@ const FIRST: usize = 14;
 fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
     let habits = &desk.app.habits;
     let place = |list: &[String], id: &str| list.iter().position(|c| c == id);
-    let mut found: Vec<(u32, Hit)> = Vec::new();
+    let mut found = if words.trim().is_empty() { Vec::new() } else { media_hits(desk, words) };
     let in_graph = panel == Some(Panel::Nodes) && desk.app.shown_graph().is_some();
     // Over a graph an effect is a node: the row that would put it on the layer steps back.
     let is_node = |id: &str| {

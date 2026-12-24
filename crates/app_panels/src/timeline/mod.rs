@@ -25,7 +25,7 @@ use app_project::{Comp, CompId, Span, Thing, TrackId};
 use app_time::Frame;
 use app_ui_kit::menu::{self, Row};
 use app_ui_kit::paint::{dashed, dashes, hairline, standing_line};
-use app_ui_kit::panel::{divider, inside};
+use app_ui_kit::panel::{divider, inside, pulled};
 use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::{Context, Desk, Id, Rect, Sense, Ui, buttons, fields, icons, keys, pie, pos2, rename, tokens, vec2};
 use groups::Groups;
@@ -178,7 +178,7 @@ impl Timeline {
             let at = sight.at(desk.app.session.frame).round();
             standing_line(ui.painter(), at, seen.top(), seen.bottom(), tokens::ACCENT);
         });
-        self.names_edge(ui, &parts, body.left());
+        self.names_edge(ui, &parts);
         inside(ui, body, "solo", |ui| solo::show(ui, desk, body, parts.clips));
         if let Some(rect) = parts.groups {
             inside(ui, rect, "groups", |ui| self.groups.show(ui, desk, &comp, rect));
@@ -430,16 +430,14 @@ impl Timeline {
         names::draw(ui, desk, sight, room, &self.carried, true);
     }
 
-    fn names_edge(&mut self, ui: &Ui, parts: &Parts, left: f32) {
+    fn names_edge(&mut self, ui: &Ui, parts: &Parts) {
         let edge = parts.names.right();
         standing_line(ui.painter(), edge - tokens::HAIRLINE, parts.clock.top(), parts.names.bottom(), tokens::border());
         let middle = pos2(edge, parts.names.center().y);
         let line = Rect::from_center_size(middle, vec2(tokens::SPACE_1, parts.names.height()));
         let id = ui.scope_id().with("names_edge");
         let response = divider(ui, id, line, ui.ctx().is_being_dragged(id));
-        if let Some(at) = response.interact_pointer_pos().filter(|_| response.dragged()) {
-            self.names_width = (at.x - left).max(tokens::NAMES_LEAST);
-        }
+        self.names_width = pulled(&response, self.names_width, 1.0).max(tokens::NAMES_LEAST);
     }
 
     /// The sign of the tool beside the pointer. Selection has none.

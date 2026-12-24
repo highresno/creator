@@ -1,7 +1,7 @@
 //! What is done to picked effects, shapes and animators: the parts of a layer that he can sort, copy and take away.
 
 use crate::needs::when;
-use crate::{ActsOn, App, Command, Need, Reason};
+use crate::{ActsOn, App, Command, Need, Notice, Reason};
 use app_project::{Address, EditError, Family, Item, ItemId, Thing};
 use std::collections::BTreeSet;
 
@@ -23,10 +23,7 @@ pub fn commands() -> Vec<Command> {
         Command::new("part.solo", Need::Check(some_effect), ActsOn::NotLayers, solo),
         part("part.move_up", |app| can_move(app, -1), |app| shift(app, "part.move_up", -1)),
         part("part.move_down", |app| can_move(app, 1), |app| shift(app, "part.move_down", 1)),
-        part("part.delete", some_part, |app| {
-            let (all, frame) = (picked(app).into_iter().map(Thing::Item).collect::<Vec<_>>(), app.session.frame);
-            app.store.edit("part.delete", app.place(), |e| e.remove(&all, frame))
-        }),
+        part("part.delete", some_part, delete),
     ]
 }
 
@@ -40,6 +37,31 @@ pub(crate) fn some_part(app: &App) -> Result<(), Reason> {
 
 fn some_effect(app: &App) -> Result<(), Reason> {
     when(!app.target_parts(Family::Effect).is_empty(), "no_effect_selected")
+}
+
+fn delete(app: &mut App) -> Result<(), EditError> {
+    let (all, frame) = (picked(app).into_iter().map(Thing::Item).collect::<Vec<_>>(), app.session.frame);
+    let names: BTreeSet<_> = all.iter().map(|part| app_labels::thing(app.store.project(), *part)).collect();
+    let next = beside(app, &picked(app));
+    app.store.edit("part.delete", app.place(), |e| e.remove(&all, frame))?;
+    app.session.parts = next;
+    let names = Vec::from_iter(names).join(", ");
+    app.notices.push(Notice::done("message.deleted", names).with_undo("edit.undo"));
+    Ok(())
+}
+
+/// In each list with picked parts: the one after them, or else the one before. It is picked when they are gone.
+fn beside(app: &App, picked: &[ItemId]) -> BTreeSet<ItemId> {
+    let project = app.store.project();
+    let of = |id: &ItemId| {
+        let items = project.items(project.holder(*id)?)?;
+        let list = ids(items.of(items.get(*id)?.0));
+        let last = list.iter().rposition(|i| picked.contains(i))?;
+        let (before, after) = list.split_at(last);
+        let is_left = |i: &&ItemId| !picked.contains(i);
+        after.iter().find(is_left).or(before.iter().rev().find(is_left)).copied()
+    };
+    picked.iter().filter_map(of).collect()
 }
 
 /// The picked effects alone on their layers. Again on the same ones ends it.
@@ -208,5 +230,10 @@ mod tests {
         commands.run("part.duplicate", &mut app).unwrap();
         let copy = *app.session.parts.first().unwrap();
         assert_eq!(ids(&app), [b, copy, c, a]);
+        for (gone, next) in [(vec![copy, c], Some(a)), (vec![a], Some(b)), (vec![b], None)] {
+            app.session.parts = gone.into_iter().collect();
+            commands.run("part.delete", &mut app).unwrap();
+            assert_eq!(app.session.parts.iter().copied().collect::<Vec<_>>(), Vec::from_iter(next));
+        }
     }
 }

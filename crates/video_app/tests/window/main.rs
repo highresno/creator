@@ -3,6 +3,7 @@
 
 mod anything;
 mod bench;
+mod cancel;
 mod comps;
 mod curves;
 mod docking;

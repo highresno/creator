@@ -7,6 +7,61 @@ use serde::{Deserialize, Serialize};
 
 const STEPS: usize = 200;
 
+/// What was done with the panels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LayoutStep {
+    Split,
+    Join,
+    Swap,
+    Close,
+    Float,
+    Dock,
+    DockWindow,
+    ChangePanel,
+    AddTab,
+    CloseTab,
+    Tabs,
+    SwapSides,
+    EqualSizes,
+    Resize,
+    Revert,
+}
+
+impl LayoutStep {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Split => "layout_step.split",
+            Self::Join => "layout_step.join",
+            Self::Swap => "layout_step.swap",
+            Self::Close => "layout_step.close",
+            Self::Float => "layout_step.float",
+            Self::Dock => "layout_step.dock",
+            Self::DockWindow => "layout_step.dock_window",
+            Self::ChangePanel => "layout_step.change_panel",
+            Self::AddTab => "layout_step.add_tab",
+            Self::CloseTab => "layout_step.close_tab",
+            Self::Tabs => "layout_step.tabs",
+            Self::SwapSides => "layout_step.swap_sides",
+            Self::EqualSizes => "layout_step.equal_sizes",
+            Self::Resize => "layout_step.resize",
+            Self::Revert => "layout_step.revert",
+        }
+    }
+
+    /// He sees it happen under his hand, and gets it back the same way.
+    fn is_quiet(self) -> bool {
+        matches!(self, Self::Resize | Self::AddTab | Self::Tabs)
+    }
+}
+
+/// What he is told about the panels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Told {
+    Did(LayoutStep),
+    TakenBack(LayoutStep),
+    DoneAgain(LayoutStep),
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Layout {
     pub name: Name,
@@ -14,9 +69,11 @@ pub struct Layout {
     /// What "Revert to saved" goes back to.
     pub saved: Arrangement,
     #[serde(skip)]
-    before: Vec<Arrangement>,
+    before: Vec<(LayoutStep, Arrangement)>,
     #[serde(skip)]
-    after: Vec<Arrangement>,
+    after: Vec<(LayoutStep, Arrangement)>,
+    #[serde(skip)]
+    told: Option<Told>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -27,7 +84,7 @@ pub struct Layouts {
 
 impl Layout {
     fn new(name: Name, arrangement: Arrangement) -> Self {
-        Self { name, saved: arrangement.clone(), now: arrangement, before: Vec::new(), after: Vec::new() }
+        Self { name, saved: arrangement.clone(), now: arrangement, before: Vec::new(), after: Vec::new(), told: None }
     }
 
     pub fn is_changed(&self) -> bool {
@@ -35,18 +92,19 @@ impl Layout {
     }
 
     /// One step. `false` = nothing changed.
-    pub fn change(&mut self, how: impl FnOnce(&mut Arrangement) -> bool) -> bool {
+    pub fn change(&mut self, step: LayoutStep, how: impl FnOnce(&mut Arrangement) -> bool) -> bool {
         let old = self.now.clone();
         let done = how(&mut self.now);
-        self.remember(old) && done
+        self.remember(step, old) && done
     }
 
     /// Something was dragged and has changed `now` all the way: that is one step from `old`.
-    pub fn remember(&mut self, old: Arrangement) -> bool {
+    pub fn remember(&mut self, step: LayoutStep, old: Arrangement) -> bool {
         if old == self.now {
             return false;
         }
-        self.before.push(old);
+        self.told = (!step.is_quiet()).then_some(Told::Did(step));
+        self.before.push((step, old));
         if self.before.len() > STEPS {
             self.before.remove(0);
         }
@@ -63,15 +121,22 @@ impl Layout {
     }
 
     pub fn undo(&mut self) {
-        if let Some(old) = self.before.pop() {
-            self.after.push(std::mem::replace(&mut self.now, old));
+        if let Some((step, old)) = self.before.pop() {
+            self.after.push((step, std::mem::replace(&mut self.now, old)));
+            self.told = Some(Told::TakenBack(step));
         }
     }
 
     pub fn redo(&mut self) {
-        if let Some(new) = self.after.pop() {
-            self.before.push(std::mem::replace(&mut self.now, new));
+        if let Some((step, new)) = self.after.pop() {
+            self.before.push((step, std::mem::replace(&mut self.now, new)));
+            self.told = Some(Told::DoneAgain(step));
         }
+    }
+
+    /// Once: what he should hear.
+    pub fn take_told(&mut self) -> Option<Told> {
+        self.told.take()
     }
 }
 
@@ -138,7 +203,7 @@ impl Layouts {
     pub fn revert(&mut self) {
         let layout = self.current();
         let saved = layout.saved.clone();
-        layout.change(|now| {
+        layout.change(LayoutStep::Revert, |now| {
             *now = saved;
             true
         });
@@ -184,8 +249,8 @@ mod tests {
     #[test]
     fn each_layout_has_its_own_way_back() {
         let mut all = Layouts::default();
-        assert!(all.current().change(|a| a.close(Panel::Timeline)));
-        assert!(!all.current().change(|_| true), "nothing changed, no step");
+        assert!(all.current().change(LayoutStep::Close, |a| a.close(Panel::Timeline)));
+        assert!(!all.current().change(LayoutStep::Close, |_| true), "nothing changed, no step");
         all.open(1);
         assert!(!all.current().can_undo());
         all.open(0);
@@ -199,10 +264,10 @@ mod tests {
     #[test]
     fn a_saved_layout_can_be_gone_back_to() {
         let mut all = Layouts::default();
-        all.current().change(|a| a.close(Panel::Timeline));
+        all.current().change(LayoutStep::Close, |a| a.close(Panel::Timeline));
         all.save();
         assert!(!all.current().is_changed());
-        all.current().change(|a| a.close(Panel::Viewer));
+        all.current().change(LayoutStep::Close, |a| a.close(Panel::Viewer));
         assert!(all.current().is_changed());
         all.revert();
         assert_eq!(all.current().now.count(), 2);

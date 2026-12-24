@@ -10,6 +10,8 @@ mod seen;
 mod side;
 mod thumbs;
 
+pub(crate) use thumbs::kind_icon;
+
 use app_ui_kit::filter_field::FilterField;
 use app_ui_kit::panel::{divider, inside};
 use app_ui_kit::{Desk, PointerButton, Rect, Ui, Vec2, carry, icons, keys, paint, pos2, tokens, vec2};

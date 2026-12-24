@@ -158,6 +158,24 @@ pub fn divider(ui: &Ui, id: Id, rect: Rect, held: bool) -> Response {
     response
 }
 
+/// How wide what stands beside a [`divider`] is while he drags it. `grows` = 1 when it is wider the further right the
+/// pointer is, -1 the other way. Esc or the right button gives it back as wide as it was.
+pub fn pulled(response: &Response, now: f32, grows: f32) -> f32 {
+    let (ctx, slot) = (&response.ctx, response.id.with("pulled"));
+    let at = ctx.pointer_latest_pos().map_or(0.0, |at| at.x);
+    if response.drag_started_by(PointerButton::Primary) {
+        let from = at - response.total_drag_delta().unwrap_or_default().x;
+        ctx.data_mut(|d| d.insert_temp(slot, (now, from)));
+    }
+    let Some((before, from)) = ctx.data(|d| d.get_temp::<(f32, f32)>(slot)) else { return now };
+    let cancelled = keys::cancelled(ctx);
+    if cancelled || !response.dragged() {
+        ctx.data_mut(|d| d.remove::<(f32, f32)>(slot));
+        return if cancelled { before } else { now };
+    }
+    before + (at - from) * grows
+}
+
 /// The ground under what floats in a window.
 pub fn window(ui: &Ui, rect: Rect) {
     ui.painter().rect_filled(rect, tokens::RADIUS, tokens::bg());

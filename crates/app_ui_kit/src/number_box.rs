@@ -120,9 +120,11 @@ impl NumberBox<'_> {
         let Some((start, raw, moved)) = ui.ctx().data(|d| d.get_temp::<(f64, f64, bool)>(id)) else {
             return Change::Nothing;
         };
-        if keys::cancelled(ui.ctx()) || !response.dragged() {
+        let cancelled = keys::cancelled(ui.ctx());
+        if cancelled || !response.dragged() {
             ui.ctx().data_mut(|d| d.remove::<(f64, f64, bool)>(id));
-            return match (moved, response.dragged()) {
+            // Esc also ends the drag for egui, so `dragged` can not say which of the two it was.
+            return match (moved, cancelled) {
                 (false, _) => Change::Nothing,
                 (true, true) => Change::Cancelled,
                 (true, false) => Change::LetGo,

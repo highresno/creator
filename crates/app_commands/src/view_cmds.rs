@@ -85,8 +85,12 @@ pub(crate) fn flat_view(app: &App) -> Result<(), Reason> {
 }
 
 fn has_tools(app: &App) -> Result<(), Reason> {
-    Need::Comp.check(app)?;
-    when(matches!(app.panel, None | Some(Panel::Viewer | Panel::Timeline)), "no_tools_here")
+    match app.panel {
+        // Drawing where there is no comp makes one.
+        None | Some(Panel::Viewer) => Ok(()),
+        Some(Panel::Timeline) => Need::Comp.check(app),
+        _ => when(false, "no_tools_here"),
+    }
 }
 
 fn can_be_moved(app: &App) -> Result<(), Reason> {

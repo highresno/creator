@@ -5,7 +5,7 @@
 use crate::board::on_screen;
 use crate::{keys, landing, tokens};
 use app_project::Thing;
-use egui::{Context, Id, PointerButton, Pos2, Rect, Response, Ui};
+use egui::{Area, Context, Id, LayerId, Order, PointerButton, Pos2, Rect, Response, Sense, Ui};
 use std::sync::Arc;
 
 #[derive(Debug, Clone)]
@@ -13,6 +13,8 @@ struct Carried {
     things: Arc<[Thing]>,
     sign: String,
     words: String,
+    /// No button is held: they go along until he clicks.
+    until_click: bool,
     /// Let go in this picture.
     let_go: bool,
     /// The pointer is on a place that takes them.
@@ -37,8 +39,22 @@ pub fn take(response: &Response, things: impl FnOnce() -> (Vec<Thing>, String, S
 
 /// They go along from now on, whatever he took hold of them by. The left button is down.
 pub fn send(ctx: &Context, things: Vec<Thing>, sign: String, words: String) {
-    let carried = Carried { things: things.into(), sign, words, let_go: false, welcome: false };
+    put(ctx, (things, sign, words), false);
+}
+
+/// They hang at the pointer with no button held, and a click puts them down.
+pub fn hang(ctx: &Context, things: Vec<Thing>, sign: String, words: String) {
+    put(ctx, (things, sign, words), true);
+}
+
+fn put(ctx: &Context, (things, sign, words): (Vec<Thing>, String, String), until_click: bool) {
+    let carried = Carried { things: things.into(), sign, words, until_click, let_go: false, welcome: false };
     ctx.data_mut(|d| d.insert_temp(slot(), carried));
+}
+
+/// Lies over everything while something hangs at the pointer, so the click that puts it down does nothing more.
+fn shield() -> LayerId {
+    LayerId::new(Order::Foreground, Id::unique("over_all_while_something_hangs"))
 }
 
 fn layer_places() -> Id {
@@ -92,7 +108,14 @@ pub fn begin(ctx: &Context) {
         stop(ctx);
         return;
     }
-    let let_go = !ctx.input(|i| i.pointer.primary_down());
+    let let_go =
+        ctx.input(|i| if carried.until_click { i.pointer.primary_pressed() } else { !i.pointer.primary_down() });
+    if carried.until_click {
+        let (layer, whole) = (shield(), ctx.content_rect());
+        let area = Area::new(layer.id).order(layer.order).fixed_pos(whole.min);
+        area.show(ctx, |ui| ui.allocate_exact_size(whole.size(), Sense::click_and_drag()));
+        keys::hold(ctx);
+    }
     ctx.data_mut(|d| d.insert_temp(slot(), Carried { let_go, welcome: false, ..carried }));
 }
 
@@ -113,5 +136,5 @@ pub fn end(ctx: &Context) {
 }
 
 fn is_on_top(ui: &Ui, at: Pos2) -> bool {
-    ui.ctx().layer_id_at(at).is_none_or(|l| l == ui.layer_id())
+    ui.ctx().layer_id_at(at).is_none_or(|l| l == ui.layer_id() || l == shield())
 }

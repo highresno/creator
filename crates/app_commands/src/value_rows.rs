@@ -118,9 +118,6 @@ pub fn value_groups(project: &Project, layer: &Layer) -> Vec<(RowGroup, Vec<Addr
     let mut out: Vec<(RowGroup, Vec<Address>)> = Vec::new();
     for spec in project.rows(owner) {
         let group = group_of(&spec.key);
-        if group == RowGroup::Sound && !project.has_sound(&layer.kind) {
-            continue;
-        }
         match out.iter_mut().find(|(g, _)| *g == group) {
             Some((_, values)) => values.push(at(owner, &spec.key)),
             None => out.push((group, vec![at(owner, &spec.key)])),

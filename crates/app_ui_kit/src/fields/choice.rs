@@ -4,8 +4,6 @@ use super::{Field, open_list, touched};
 use crate::Desk;
 use crate::buttons::dropdown;
 use crate::menu::{self, Pointed, Row};
-use crate::paint::width;
-use crate::tokens::{self, Type};
 use app_project::schema::{BLEND_GROUPS, BLEND_MODES, Choices, ParamSpec};
 use app_project::{Address, EditError, Value};
 use egui::{Context, Id, Rect, Ui};
@@ -16,9 +14,7 @@ pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, va
     let chosen = chosen.to_string();
     let all = choices(field.spec);
     let name = choice_name(field.spec, value);
-    let wide = width(ui.painter(), &name, Type::LabelStrong) + tokens::ICON + tokens::SPACE_1;
-    let button = rect.with_min_x((rect.right() - wide).max(rect.left()));
-    let response = dropdown(ui, field.id, button, &name);
+    let response = dropdown(ui, field.id, rect, &name);
     touched(ui, desk, field, &response, None);
     // While the list is open it remembers what was chosen before; the store holds the rest, as in any drag.
     let list = field.id.with("choices");
@@ -75,7 +71,8 @@ pub(super) fn try_out(
 ) {
     let done = match new {
         Some(new) => new(desk),
-        None if desk.app.store.is_dragging() => desk.app.drag_value(at, Value::clone),
+        // On none of them, so nothing is going on: a command at the end of the list can be run.
+        None if desk.app.store.is_dragging() => desk.app.store.cancel_drag(),
         None => Ok(()),
     };
     desk.check(done);

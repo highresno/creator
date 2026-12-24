@@ -410,3 +410,13 @@ fn the_click_that_ends_a_move_does_not_press_a_button_under_it() {
     assert!(!bench.window().desk.app.store.is_dragging());
     assert!(bench.window().shell.viewer_zoom() < 1.0);
 }
+
+#[test]
+fn an_empty_layer_is_seen_also_when_it_is_not_picked() {
+    let mut bench = Bench::with(&["layer.new_empty"]);
+    bench.window().desk.run("edit.deselect");
+    let seen = bench.picture("empty_layer");
+    let middle = (560..620).flat_map(|x| (300..400).map(move |y| (x, y)));
+    let violet = middle.filter(|(x, y)| seen.at(*x, *y)[2] > 200).count();
+    assert!((14..=40).contains(&violet), "a small cross: {violet}");
+}

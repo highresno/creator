@@ -123,11 +123,12 @@ impl Shell {
         cursors::finish(ui.ctx());
     }
 
-    /// The panel a search is about has a thin violet edge, and a dashed one where some effects or nodes are alone.
+    /// The panel a search is about has a thin violet edge, and a dashed one where some layers, effects or nodes are alone.
     fn mark(&self, ui: &Ui, desk: &Desk) {
         let area_of =
             |which| self.docking.shown().iter().find(|(panel, _)| Some(*panel) == which).map(|(_, area)| *area);
         let alone = [
+            (Panel::Viewer, desk.app.solo_in_viewer().is_some()),
             (Panel::Properties, !desk.app.solo_parts().is_empty()),
             (Panel::Nodes, !desk.app.session.nodes.of(Panel::Nodes).solo.is_empty()),
         ];
@@ -176,7 +177,7 @@ impl Shell {
             match request {
                 ViewRequest::OpenSearch => self.search.open(ui, desk),
                 ViewRequest::FrameAll(Panel::Timeline) => self.timeline.fit(),
-                ViewRequest::Layout(what) => self.docking.request(what),
+                ViewRequest::Layout(what) => self.docking.request(desk, what),
                 ViewRequest::Rename(thing) => rename::start(ui.ctx(), desk, thing),
                 ViewRequest::EditExpression => {
                     if let Some(at) = desk.app.session.pointed.value.clone() {

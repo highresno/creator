@@ -120,7 +120,9 @@ fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: imp
             left += tokens::ICON_SMALL + tokens::SPACE_2;
         }
         if let Some(small) = thumb_place(clip, sight.view.row) {
-            thumb(ui.painter(), desk, layer, small, false);
+            let mut painter = ui.painter().clone();
+            painter.multiply_opacity(if clip.muted { tokens::DISABLED } else { 1.0 });
+            thumb(&painter, desk, layer, small, false);
             left = small.right() + tokens::SPACE_2;
         }
         let words = rect.with_min_x(left).with_max_x(rect.right() - tokens::SPACE_1);

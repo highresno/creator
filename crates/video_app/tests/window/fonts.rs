@@ -40,8 +40,18 @@ fn the_list_of_fonts_changes_nothing_until_he_clicks() {
     let mut bench = text();
     bench.press(FONT[0], FONT[1]);
     bench.picture("fonts");
-    bench.key(Modifiers::NONE, Key::Escape);
     let font = at(&mut bench, "font");
+    let is_as_new = |bench: &mut Bench| bench.window().desk.app.is_as_new(&font);
+    assert!(is_as_new(&mut bench), "he has not been on any of them");
+    let try_first = |bench: &mut Bench| {
+        bench.point(FONT[0], FONT[1] + 64.0);
+        (0..20).for_each(|_| bench.harness.step());
+        assert!(!is_as_new(bench), "the first is under the field he searches in");
+    };
+    try_first(&mut bench);
+    bench.write("no such font");
+    assert_eq!(bench.window().desk.why_not("text.load_font"), None);
+    bench.key(Modifiers::NONE, Key::Escape);
     let app = &bench.window().desk.app;
     assert!(!app.store.is_dragging());
     assert!(app.is_as_new(&font), "{:?}", app.value_now(&font));

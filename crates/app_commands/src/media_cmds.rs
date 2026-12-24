@@ -233,7 +233,7 @@ impl App {
         let frame = self.session.frame;
         self.store.edit("media.delete", self.place(), |e| e.remove_with_layers(things, frame))?;
         if layers > 0 {
-            self.notices.push(Notice { label: "message.layers_went_too", about: layers.to_string() });
+            self.notices.push(Notice::new("message.layers_went_too", layers.to_string()));
         }
         if self.comp().is_none() {
             let other = self.store.project().comps().next().map(|c| c.id);

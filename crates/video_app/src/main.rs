@@ -29,6 +29,7 @@ fn main() -> eframe::Result {
     }
     let title = app_labels::text("app.name");
     let viewport = app_ui_kit::ViewportBuilder::default().with_title(title).with_maximized(true).with_app_id(FOLDER);
+    let viewport = viewport.with_min_inner_size(app_ui_kit::tokens::WINDOW_LEAST);
     let viewport = match eframe::icon_data::from_png_bytes(SIGN) {
         Ok(sign) => viewport.with_icon(sign),
         Err(_) => viewport,

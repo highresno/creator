@@ -117,9 +117,8 @@ fn parent(ui: &mut Ui, desk: &mut Desk, (mask, now): (MaskId, Option<LayerId>), 
         None => app_labels::text("value.points_at_nothing").to_owned(),
     };
     let words = name(desk, &now);
-    let wide = width(ui.painter(), &words, Type::LabelStrong) + tokens::ICON + tokens::SPACE_1;
     let id = ui.scope_id().with(("mask_parent", mask));
-    if dropdown(ui, id, room.with_min_x((room.right() - wide).max(room.left())), &words).clicked() {
+    if dropdown(ui, id, room, &words).clicked() {
         menu::open_below(ui, id.with("list"), room);
     }
     menu::searched(ui.ctx(), id.with("list"), |m, typed| {

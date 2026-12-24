@@ -177,7 +177,7 @@ impl Films {
             ExportState::Done(path) => {
                 self.running = None;
                 log::info!("the film is at {}", path.display());
-                app.notices.push(Notice { label: "message.film_done", about: file_name(&path) });
+                app.notices.push(Notice::new("message.film_done", file_name(&path)));
                 asked.tell(app, ExportProgress::Done(path));
             }
             ExportState::Failed(why) => self.failed(app, asked, &why),
@@ -191,7 +191,7 @@ impl Films {
         }
         asked.tell(app, ExportProgress::Failed(why.code()));
         log::error!("no film: {why}");
-        app.notices.push(Notice { label: why.code(), about: about(why) });
+        app.notices.push(Notice::new(why.code(), about(why)));
     }
 }
 

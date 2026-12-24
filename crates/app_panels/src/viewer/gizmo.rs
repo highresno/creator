@@ -420,6 +420,16 @@ fn ghost(painter: &Painter, corners: &[Pos2]) {
     dashes(painter, &ring(corners), Stroke::new(tokens::HAIRLINE, tokens::ACCENT), DASH);
 }
 
+/// What there is to see of an empty layer.
+pub fn cross(painter: &Painter, stage: &Stage, at: Point, line: Stroke) {
+    const ARM: f32 = 8.0;
+    let at = stage.sharp(stage.to_screen(at));
+    if at.is_finite() {
+        painter.hline(at.x - ARM..=at.x + ARM, at.y, line);
+        painter.vline(at.x, at.y - ARM..=at.y + ARM, line);
+    }
+}
+
 fn tiny_frame(painter: &Painter, stage: &Stage, fit: &Fit, color: Color32) {
     let Rect { min, max } = fit.frame();
     let rect = Rect::from_min_max(stage.sharp(min), stage.sharp(max));

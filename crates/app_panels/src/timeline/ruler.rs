@@ -188,10 +188,16 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, sight: &Sight, busy: bool) {
     let scrubs = ui.scope_id().with("scrubs");
     if ui.input(|i| i.pointer.button_pressed(PointerButton::Primary)) {
         let begins = response.is_pointer_button_down_on() && on.is_none() && !over_end && !busy;
-        ui.ctx().data_mut(|d| d.insert_temp(scrubs, begins));
+        // Where the playhead was, so that he can change his mind.
+        ui.ctx().data_mut(|d| d.insert_temp(scrubs, begins.then_some(desk.app.session.frame)));
     }
-    let scrubbing = ui.ctx().data(|d| d.get_temp::<bool>(scrubs)).unwrap_or(false);
-    if scrubbing
+    let scrubbing = ui.ctx().data(|d| d.get_temp::<Option<Frame>>(scrubs)).flatten();
+    if !ui.input(|i| i.pointer.primary_down()) {
+        ui.ctx().data_mut(|d| d.remove::<Option<Frame>>(scrubs));
+    } else if let Some(before) = scrubbing.filter(|_| keys::cancelled(ui.ctx())) {
+        ui.ctx().data_mut(|d| d.remove::<Option<Frame>>(scrubs));
+        desk.app.go_to(before);
+    } else if scrubbing.is_some()
         && response.is_pointer_button_down_on()
         && let Some(at) = response.interact_pointer_pos()
     {
@@ -243,7 +249,7 @@ fn ends(ui: &Ui, desk: &mut Desk, sight: &Sight, rect: Rect, busy: bool) -> (boo
         ui.painter().rect_filled(flag, tokens::SQUARE, color);
         let done = if busy {
             Ok(())
-        } else if response.dragged() && keys::cancelled(ui.ctx()) {
+        } else if (response.dragged() || response.drag_stopped()) && keys::cancelled(ui.ctx()) {
             ui.ctx().stop_dragging();
             if desk.app.store.is_dragging() { desk.app.store.cancel_drag() } else { Ok(()) }
         } else if let Some(pointer) = response.interact_pointer_pos().filter(|_| response.dragged()) {

@@ -6,23 +6,15 @@ use super::{Field, now, open_list, touched};
 use crate::Desk;
 use crate::buttons::{dropdown, tip};
 use crate::menu::{self, Menu, Pointed, Row};
-use crate::paint::width;
-use crate::tokens::{self, Type};
 use app_labels::find::fitting;
 use app_project::content::{Font, Tags};
 use app_project::{Address, Value};
 use app_text::FontStyle;
-use egui::{Id, Rect, Response, Ui};
+use egui::{Id, Rect, Ui};
 use std::sync::Arc;
 
 /// So long the pointer rests on a font before it is opened, in seconds: he may only be passing.
 const REST: f64 = 0.12;
-
-/// As wide as its words and no wider than there is room.
-fn button(ui: &Ui, id: Id, rect: Rect, words: &str) -> Response {
-    let wide = width(ui.painter(), words, Type::LabelStrong) + tokens::ICON + tokens::SPACE_1;
-    dropdown(ui, id, rect.with_min_x((rect.right() - wide).max(rect.left())), words)
-}
 
 /// The rows that fit what he types, those that fit best first. Gives the one the pointer is on, and if it was clicked.
 fn rows(m: &mut Menu<'_>, typed: &str, names: &[String], current: Option<&str>) -> Option<(usize, bool)> {
@@ -53,7 +45,7 @@ fn rested(ui: &Ui, list: Id, on: Option<(usize, bool)>) -> Option<(usize, bool)>
 }
 
 pub(super) fn font(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, font: &Font) {
-    let mut response = button(ui, field.id, rect, &font.family);
+    let mut response = dropdown(ui, field.id, rect, &font.family);
     if desk.app.fonts.is_missing(font) {
         response = tip(response, app_labels::text("message.font_missing"), None);
     }
@@ -89,7 +81,7 @@ pub(crate) fn style(ui: &Ui, desk: &mut Desk, at: &Address, id: Id, rect: Rect) 
     let Some(Value::Font(font)) = now(desk, at) else { return };
     let name = desk.app.font_style(at).unwrap_or_else(|| app_labels::text("font.own_style").to_owned());
     let list = id.with("styles");
-    if button(ui, id, rect, &name).clicked() {
+    if dropdown(ui, id, rect, &name).clicked() {
         open_list(ui, desk, at, list, rect);
     }
     if !menu::is_open(ui.ctx(), list) && !Tried::is_going(ui.ctx(), list) {
@@ -118,7 +110,7 @@ fn feature(tag: &str) -> Option<String> {
 pub(super) fn features(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, on: &Tags) {
     let names: Vec<_> = on.iter().map(|tag| feature(tag).unwrap_or_else(|| tag.to_string())).collect();
     let words = if names.is_empty() { app_labels::text("font.no_features").to_owned() } else { names.join(", ") };
-    let response = button(ui, field.id, rect, &words);
+    let response = dropdown(ui, field.id, rect, &words);
     touched(ui, desk, field, &response, None);
     let Some(Value::Font(font)) = now(desk, &Address::new(field.at.owner, "font")) else { return };
     let list = field.id.with("features");

@@ -452,6 +452,7 @@ impl Project {
         let here = |s: &ParamSpec| match s.shown {
             schema::Shown::Film(key) => self.points_at_film(params.get(key).map(|p| &p.base)),
             schema::Shown::Spreads(_) => self.spreads(owner),
+            schema::Shown::Heard => self.is_heard(owner),
             _ => true,
         };
         self.specs(owner).into_iter().filter(|s| !s.hidden && s.shown.holds(params) && here(s)).collect()
@@ -470,6 +471,11 @@ impl Project {
         let Thing::Layer(id) = owner else { return false };
         let Some((comp, layer)) = self.comp_of(owner).and_then(|c| Some((c, c.layer(id)?))) else { return false };
         layer.kind == LayerKind::Empty || comp.layers().any(|l| l.parent == Some(id) && l.is_in_space())
+    }
+
+    fn is_heard(&self, owner: Thing) -> bool {
+        let layer = if let Thing::Layer(id) = owner { self.layer(id) } else { None };
+        layer.is_some_and(|l| self.has_sound(&l.kind))
     }
 
     /// The value on a frame of the comp or graph it is in, without expressions. For showing and drawing ask an `Eval`,

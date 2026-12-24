@@ -229,6 +229,7 @@ pub fn word_tab(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response 
         ui.painter().rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::ACCENT, tokens::TINT));
         tokens::ACCENT
     } else if response.hovered() {
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
         tokens::TEXT
     } else {
         tokens::TEXT_MUTED
@@ -287,7 +288,7 @@ pub fn key_cap(ui: &Ui, id: Id, rect: Rect, words: &str, used: bool, current: bo
 pub fn dropdown(ui: &Ui, id: Id, rect: Rect, chosen: &str) -> Response {
     let response = ui.interact(rect, id, Sense::click()).on_hover_cursor(CursorIcon::Default);
     if response.hovered() {
-        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_overlay());
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
     }
     let arrow = pos2(rect.right() - tokens::ICON / 2.0, rect.center().y);
     icon(ui.painter(), "chevron_down", arrow, tokens::ICON, tokens::TEXT_MUTED);

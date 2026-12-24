@@ -9,11 +9,12 @@ mod tree;
 pub use layouts::Layouts;
 
 use app_commands::keys::Panel;
-use app_commands::{LayoutFacts, LayoutRequest};
+use app_commands::{LayoutFacts, LayoutRequest, Notice};
 use app_ui_kit::panel::{self, Inside, TabAsk};
 use app_ui_kit::{Area, Context, CursorIcon, Desk, Id, LayerId, Order, PointerButton, Pos2, Rect, Response, Sense, Ui};
 use app_ui_kit::{keys, landing, menu, pos2, text_input, tokens, vec2};
 use drag::Drag;
+use layouts::{LayoutStep, Told};
 use places::{AreaAt, DividerAt, Places};
 
 #[derive(Default)]
@@ -71,6 +72,9 @@ impl Docking {
         }
         drag::go_on(self, &ctx, &places, room);
         desk.app.layout = self.facts();
+        if let Some(told) = self.layouts.current().take_told() {
+            desk.app.notices.push(in_words(told));
+        }
     }
 
     fn places(&mut self, room: Rect) -> Places {
@@ -146,7 +150,9 @@ impl Docking {
     fn tab_row(&mut self, ui: &Ui, at: &AreaAt, row: Rect, id: Id) {
         match panel::tab_row(ui, row, &at.area.tabs, at.area.panel()) {
             Some(TabAsk::Show(panel)) => _ = self.layouts.current().now.show(panel),
-            Some(TabAsk::Close(panel)) => _ = self.layouts.current().change(|a| a.close_tab(panel)),
+            Some(TabAsk::Close(panel)) => {
+                _ = self.layouts.current().change(LayoutStep::CloseTab, |a| a.close_tab(panel))
+            }
             Some(TabAsk::Add(at)) => menu::open(ui.ctx(), id.with("add"), at, tokens::MENU_MIN_WIDTH),
             Some(TabAsk::Drag(panel)) => self.drag = Some(Drag::Panel { panel, only_tab: true }),
             None => {}
@@ -201,7 +207,7 @@ impl Docking {
                 self.drag = Some(Drag::Edge { line: places.in_line(divider), off: from - divider.at(), before });
             }
             if response.double_clicked() {
-                self.on_split(divider, |s| s.part = 0.5);
+                self.on_split(LayoutStep::EqualSizes, divider, |s| s.part = 0.5);
             }
             if let Some(at) = keys::menu_wanted(&response) {
                 menu::open(ui.ctx(), id.with("menu"), at, tokens::MENU_MIN_WIDTH);
@@ -210,10 +216,10 @@ impl Docking {
         }
     }
 
-    fn on_split(&mut self, divider: &DividerAt, how: impl FnOnce(&mut tree::Split)) {
+    fn on_split(&mut self, step: LayoutStep, divider: &DividerAt, how: impl FnOnce(&mut tree::Split)) {
         self.layouts
             .current()
-            .change(|a| a.tree(divider.tree).and_then(|t| t.nth_split(divider.split)).map(how).is_some());
+            .change(step, |a| a.tree(divider.tree).and_then(|t| t.nth_split(divider.split)).map(how).is_some());
     }
 
     /// The edges and corners of a window that floats.
@@ -256,22 +262,33 @@ impl Docking {
         self.layouts.open(n);
     }
 
-    pub fn request(&mut self, request: LayoutRequest) {
+    pub fn request(&mut self, desk: &mut Desk, request: LayoutRequest) {
         if request != LayoutRequest::Maximize && request != LayoutRequest::Save {
             self.maximized = None;
         }
         match request {
             LayoutRequest::Undo => self.layouts.current().undo(),
             LayoutRequest::Redo => self.layouts.current().redo(),
-            LayoutRequest::Save => self.layouts.save(),
+            LayoutRequest::Save => {
+                self.layouts.save();
+                desk.app.notices.push(Notice::done("message.layout_saved", self.name_of_current()));
+            }
             LayoutRequest::Revert => self.layouts.revert(),
             LayoutRequest::SaveAsNew => self.layouts.save_as_new(),
-            LayoutRequest::Delete => self.layouts.delete(),
+            LayoutRequest::Delete => {
+                let name = self.name_of_current();
+                self.layouts.delete();
+                desk.app.notices.push(Notice::done("message.layout_deleted", name));
+            }
             LayoutRequest::Maximize => self.maximize(self.hot),
             LayoutRequest::Show(panel) => {
-                self.layouts.current().change(|now| now.bring(panel));
+                self.layouts.current().change(LayoutStep::AddTab, |now| now.bring(panel));
             }
         }
+    }
+
+    fn name_of_current(&mut self) -> String {
+        app_labels::name(&self.layouts.current().name, None)
     }
 
     fn facts(&mut self) -> LayoutFacts {
@@ -284,6 +301,15 @@ impl Docking {
             others,
             areas: current.now.count(),
         }
+    }
+}
+
+fn in_words(told: Told) -> Notice {
+    let name = |step: LayoutStep| app_labels::text(step.label());
+    match told {
+        Told::Did(step) => Notice::done(step.label(), "").with_undo("layout.undo"),
+        Told::TakenBack(step) => Notice::done("message.undid", app_labels::inside(name(step))),
+        Told::DoneAgain(step) => Notice::done("message.redid", app_labels::inside(name(step))),
     }
 }
 

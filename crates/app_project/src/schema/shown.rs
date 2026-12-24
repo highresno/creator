@@ -19,6 +19,8 @@ pub enum Shown {
     Spreads(&'static str),
     /// It points at a film. `Project::rows` looks at the file.
     Film(&'static str),
+    /// The layer has something to hear. `Project::rows` looks for it.
+    Heard,
     /// It has a value for an axis of the font.
     HasAxes,
     All(&'static [Self]),
@@ -28,7 +30,7 @@ pub enum Shown {
 impl Shown {
     pub fn holds(&self, values: &ParamSet) -> bool {
         match self {
-            Self::Always => true,
+            Self::Always | Self::Heard => true,
             Self::Is(key, wanted) => {
                 matches!(values.get(key).map(|p| &p.base), Some(Value::Choice(c)) if wanted.contains(&&**c))
             }
@@ -49,7 +51,7 @@ impl Shown {
     #[cfg(test)]
     pub fn asks(&self) -> Vec<(&'static str, &'static [&'static str])> {
         match self {
-            Self::Always | Self::HasAxes => Vec::new(),
+            Self::Always | Self::HasAxes | Self::Heard => Vec::new(),
             Self::Is(key, wanted) => vec![(key, wanted)],
             Self::Used(key) | Self::Points(key) | Self::PointsNowhere(key) | Self::Spreads(key) | Self::Film(key) => {
                 vec![(key, &[])]

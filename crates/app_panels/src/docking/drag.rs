@@ -1,7 +1,7 @@
 //! What happens from he takes hold of an edge, a corner, a head or a window until he lets go. The layout follows all the
 //! way; when he lets go it is one step, and Esc or the right button puts it all back.
 
-use super::layouts::Layout;
+use super::layouts::{Layout, LayoutStep};
 use super::places::{self, AreaAt, DividerAt, Places};
 use super::tree::{Arrangement, Drop, EDGE_PART, Side};
 use super::{Docking, window_id};
@@ -103,21 +103,34 @@ pub(super) fn go_on(docking: &mut Docking, ctx: &Context, places: &Places, room:
     let layout = docking.layouts.current();
     let (panel, only_tab, before) = match drag {
         Drag::Edge { before, .. } | Drag::Size { before, .. } => {
-            layout.remember(before);
+            layout.remember(LayoutStep::Resize, before);
             return;
         }
         Drag::Window { panel, before, .. } => (panel, false, before),
         Drag::Panel { panel, only_tab } => (panel, only_tab, layout.now.clone()),
         Drag::Corner { panel, .. } => (panel, false, layout.now.clone()),
     };
-    match end {
-        End::Nothing => {}
-        End::Dock(drop) => _ = layout.now.dock(panel, only_tab, drop),
-        End::Float(place) => _ = layout.now.float(panel, only_tab, place),
-        End::Split { across, part, new_first } => _ = layout.now.split(panel, across, part, new_first),
-        End::Join(gone) => _ = layout.now.join(panel, gone),
-    }
-    layout.remember(before);
+    let step = match end {
+        // A window was moved.
+        End::Nothing => LayoutStep::Resize,
+        End::Dock(drop) => {
+            layout.now.dock(panel, only_tab, drop);
+            if matches!(drop, Drop::Swap(_)) { LayoutStep::Swap } else { LayoutStep::Dock }
+        }
+        End::Float(place) => {
+            layout.now.float(panel, only_tab, place);
+            LayoutStep::Float
+        }
+        End::Split { across, part, new_first } => {
+            layout.now.split(panel, across, part, new_first);
+            LayoutStep::Split
+        }
+        End::Join(gone) => {
+            layout.now.join(panel, gone);
+            LayoutStep::Join
+        }
+    };
+    layout.remember(step, before);
 }
 
 fn move_edge(now: &mut Arrangement, ctx: &Context, places: &Places, line: &[DividerAt], pointer: Pos2, off: f32) {
