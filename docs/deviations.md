@@ -4,6 +4,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-24 | The list of keys in Settings is made from the keys the app really has, so there is no column of verbs, and Num and arrows are on the keyboard too | The prototype kept a second list by hand | yes |
 | 2026-12-24 | All values of nodes have the same kind of name in the code as effects do, and every picture into a value is worked out the same way | The prototype had a list of cases per node | no |
 | 2026-12-24 | A new input on a graph reaches layers on locked tracks too, with its default | The layer must have every value its graph asks for | no |
 | 2026-12-24 | An input of a graph never goes further than what it drives, and a value outside follows | The prototype could show a number that did something else than it said | yes |

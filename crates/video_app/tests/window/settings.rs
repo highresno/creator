@@ -25,8 +25,8 @@ fn no_key_reaches_the_panels_while_settings_are_open() {
     let left = bench.window().desk.app.comp().unwrap().layers().count();
     assert_eq!(left, 1);
     bench.key(Modifiers::NONE, Key::Escape);
-    assert!(is_closed(&mut bench));
     assert_eq!(bench.window().desk.app.selected().len(), 1, "Esc only closed the window");
+    assert!(is_closed(&mut bench));
 }
 
 #[test]
@@ -53,7 +53,5 @@ fn every_key_is_seen_as_a_table_and_on_a_keyboard() {
 fn is_closed(bench: &mut Bench) -> bool {
     let kept = bench.window().desk.app.preferences.auto_layer_colors;
     bench.press(1318.0, 170.0);
-    let same = bench.window().desk.app.preferences.auto_layer_colors == kept;
-    bench.window().desk.run("edit.deselect");
-    same
+    bench.window().desk.app.preferences.auto_layer_colors == kept
 }

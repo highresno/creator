@@ -62,13 +62,13 @@ impl KeysPage {
         let ground = Rect::from_min_size(pos2(room.left(), top), vec2(room.width(), 6.0 * key + 2.0 * tokens::SPACE_2));
         ui.painter().rect_filled(ground, tokens::RADIUS, tokens::SURFACE_RAISED);
         let mut left = ground.left() + tokens::SPACE_2;
-        for block in keyboard() {
+        for (side, block) in keyboard().iter().enumerate() {
             // The two at the right have no row of F keys.
             let rows = block.len() as f32;
             for (n, row) in block.iter().enumerate() {
                 let y = ground.bottom() - tokens::SPACE_2 - (rows - n as f32) * key;
                 let mut x = left;
-                for cap in row {
+                for (place_in_row, cap) in row.iter().enumerate() {
                     let place = Rect::from_min_size(pos2(x, y), vec2(cap.wide * key, key)).shrink(1.5);
                     x += cap.wide * key;
                     if cap.key.is_empty() {
@@ -76,7 +76,7 @@ impl KeysPage {
                     }
                     let used = BINDINGS.iter().filter(here).any(|b| last(b.key) == cap.key);
                     let current = self.key == Some(cap.key);
-                    let id = ui.scope_id().with(("cap", cap.key));
+                    let id = ui.scope_id().with(("cap", side, n, place_in_row));
                     if key_cap(ui, id, place, cap.shown, used, current).clicked() {
                         self.key = Some(cap.key);
                     }

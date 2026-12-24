@@ -113,6 +113,9 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A field he writes in | `text_input::over`, `text_input::bare` | `text_input.rs` |
 | The frame, head, sign and tabs of an area | `panel::area`, `panel::sign`, `panel::tab_row` | `panel.rs` |
 | Fields and marks that show where something carried will land | `landing::field`, `landing::target`, `landing::carried` | `landing.rs` |
+| A window over the panels that he can move: settings, export | `Dialog` | `dialog.rs` |
+| Pages and views to choose between | `buttons::nav_row` | `buttons.rs` |
+| What he has chosen in the settings | `App::preferences` | `crates/app_commands/src/preferences.rs` |
 | Menus | `menu::open`, `menu::show` | `menu.rs` |
 | Menus: icons, colours, red rows, menus inside menus, the label colours | `menu::open`, `menu::show`, `Row`, `Menu::submenu`, `Menu::labels` | `menu.rs` |
 | A list to choose from that he can search | `menu::searched` | `menu.rs` |

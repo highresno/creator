@@ -29,6 +29,10 @@ effect.curves	3	partial	app_render/tests/pictures/colors.rs::curves_go_through_t
 effect.gaussian_blur	3	not_verified	app_render/tests/pictures/layers.rs::a_blur_spreads_the_light_and_keeps_all_of_it
 command.app.keys	4	open	
 command.app.settings	4	open	
+effect.curves	3	open	
+effect.gaussian_blur	3	open	
+command.app.keys	4	not_verified	video_app/tests/window/settings.rs::every_key_is_seen_as_a_table_and_on_a_keyboard
+command.app.settings	4	not_verified	video_app/tests/window/settings.rs::settings_open_on_a_page_and_close_with_a_click_beside_them
 command.area.maximize	4	not_verified	video_app/tests/window/docking.rs::tab_gives_a_panel_the_whole_window
 command.edit.deselect	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.edit.redo	4	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing

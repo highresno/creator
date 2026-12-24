@@ -58,11 +58,13 @@ impl Shell {
         });
         crate::layer_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
+        // The key that closes it does nothing else.
+        let dialog_open = self.settings.is_open();
         self.settings.show(ui.ctx(), desk);
         self.search.show(ui, desk);
         self.notices.show(ui, desk);
         // Last, when it is known what is under the pointer.
-        if !self.settings.is_open() {
+        if !dialog_open {
             keys::run(ui.ctx(), desk, self.docking.hot());
         }
         self.requests(ui, desk);
