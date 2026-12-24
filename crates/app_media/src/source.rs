@@ -2,7 +2,8 @@
 
 use crate::MediaError;
 use app_media_ffi::ffmpeg;
-use ffmpeg::format::context::Input;
+use ffmpeg::format::context::{Input, StreamIo};
+use ffmpeg::format::input_from_stream;
 use ffmpeg::format::stream::Disposition;
 use ffmpeg::{Packet, Rational, Stream, media};
 use std::io::Read;
@@ -36,13 +37,15 @@ impl Source {
         // What FFmpeg says goes to nobody; what matters comes back as an error.
         ONCE.call_once(|| ffmpeg::log::set_level(ffmpeg::log::Level::Quiet));
 
-        std::fs::File::open(path).map_err(|e| MediaError::disk(path, &e))?;
-        let url = url(path)?;
-        let input = ffmpeg::format::input(&url).map_err(|e| match MediaError::video(&url, e) {
+        // Opened by us and not by FFmpeg: then Windows lets him rename, move and delete a film the app has open.
+        let file = std::fs::File::open(path).map_err(|e| MediaError::disk(path, &e))?;
+        let name = path.display().to_string();
+        let failed = |e| match MediaError::video(&name, e) {
             // The disk answered above, so what is wrong here is what is in the file.
             MediaError::Damaged(what) | MediaError::Disk(what) => MediaError::Unknown(what),
             other => other,
-        })?;
+        };
+        let input = StreamIo::from_read_seek(file).and_then(|f| input_from_stream(f, None, None)).map_err(failed)?;
         let video = input.streams().filter(is_pictures).map(|s| s.index()).next();
         let sound = sound_streams(&input);
         if video.is_none() && sound.is_empty() {

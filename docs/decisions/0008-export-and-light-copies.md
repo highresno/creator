@@ -17,7 +17,8 @@ Accepted, 2026-12-24.
 - **What is heavy is measured** on his PC, not guessed from the format: more than half of real time to play, or more than
   0.15 s to jump. A copy is ProRes Proxy, at most 1920 pixels on the longest side.
 
-- **A film nobody looked at for 20 seconds is closed**, so he can rename and delete it in Windows.
+- **A film nobody looked at for 20 seconds is closed**, to free its memory. An open one can still be
+  renamed, moved and deleted in Windows, because we open it and not FFmpeg.
 
 ## Not in the first version
 

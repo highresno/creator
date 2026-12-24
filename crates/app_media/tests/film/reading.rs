@@ -91,6 +91,19 @@ fn a_phone_held_upright_stands_upright() {
 }
 
 #[test]
+fn a_film_that_is_open_can_be_renamed_and_deleted() {
+    let dir = tempfile::tempdir().unwrap();
+    let [path, other] = ["a.mov", "b.mov"].map(|n| dir.path().join(n));
+    std::fs::copy(film("h264_groups.mov"), &path).unwrap();
+    let mut reader = PictureReader::open(&path, Fps::FPS_25).unwrap();
+    let _sound = SoundReader::open(&path).unwrap();
+    assert_eq!(number(&reader.picture(Frame(3)).unwrap()), 3);
+    std::fs::rename(&path, &other).unwrap();
+    assert_eq!(number(&reader.picture(Frame(60)).unwrap()), 60);
+    std::fs::remove_file(&other).unwrap();
+}
+
+#[test]
 fn sound_facts() {
     let facts = |name: &str| look_into(&film(name)).unwrap().sound.unwrap();
     for name in ["h264_groups.mov", "h264_intra.mxf", "hevc_groups.mp4", "milliseconds.mkv"] {

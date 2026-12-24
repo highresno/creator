@@ -19,8 +19,7 @@ use std::time::{Duration, Instant};
 const READERS_EACH: usize = 3;
 /// Files that something is remembered about.
 const FILES_KNOWN: usize = 24;
-/// A film nobody has looked at for so long is let go of. Windows does not let him rename or delete an open one, and each
-/// reader has many pictures in memory.
+/// A film nobody has looked at for so long is closed: a reader has many pictures in memory.
 const OPEN_FOR: Duration = Duration::from_secs(20);
 const WORKERS: usize = 2;
 /// Of the pictures decoded on the way to the wanted one, so many are kept: he may well step back.
