@@ -2,7 +2,7 @@
 //! the project and never an undo step.
 
 use crate::App;
-use crate::value_rows::OpenRows;
+use crate::value_rows::{OpenRows, shared_values};
 use app_project::{
     Address, AnyId, Comp, EditError, GroupId, KeyId, Layer, LayerId, Marker, MarkerId, Project, Store, StoreId, Thing,
     TrackId,
@@ -180,7 +180,10 @@ impl App {
         let (Some(comp), false) = (self.comp(), self.session.keys.is_empty()) else { return Vec::new() };
         let mut found = Vec::new();
         for layer in comp.layers().filter(|l| !comp.is_locked(l)) {
-            for (at, prop) in layer_props(layer) {
+            let project = self.store.project();
+            let shared = layer.items.all().flat_map(|(_, item)| shared_values(project, item));
+            let shared = shared.filter_map(|at| project.prop(&at).map(|prop| (at, prop)));
+            for (at, prop) in layer_props(layer).chain(shared) {
                 let picked = prop.keys.iter().filter(|k| self.session.keys.contains(&k.id));
                 found.extend(picked.map(|k| PickedKey { at: at.clone(), key: k.id, frame: k.frame }));
             }

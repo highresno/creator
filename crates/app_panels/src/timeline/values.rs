@@ -4,11 +4,13 @@ use super::clips::draw_key;
 use super::names::colored;
 use super::parts;
 use super::rows::{Holds, on_track};
-use super::sight::{Clip, Sight, prop_of};
+use super::sight::{Clip, Sight};
 use super::waves;
+use app_commands::MASK;
 use app_commands::value_rows::{RowGroup, ValueRow, has_speaker};
 use app_commands::value_search::group_code;
-use app_project::{Address, KeyId, LayerKind, Thing};
+use app_project::schema::GRAPH_EFFECT;
+use app_project::{Address, Family, KeyId, LayerKind, Thing};
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::fields::{Columns, Field, control};
 use app_ui_kit::icons::{icon, of_part};
@@ -210,6 +212,10 @@ fn value(
     if let (false, RowGroup::Part(_)) = (inside, group) {
         parts.push(of_group(desk, clip, group));
     }
+    let shared = shared_with(desk, group, at);
+    if shared.is_some() && !is_alone(desk, at.owner) {
+        parts.push((Some(at.owner), app_labels::thing(desk.app.store.project(), at.owner)));
+    }
     let speaker = has_speaker(desk.app.store.project(), &clip.layer, at);
     // The sound of a clip is one row: it is called what it is, and holds the volume.
     let own = if speaker && !inside { app_labels::text("section.sound").to_owned() } else { fields::name_of(&spec) };
@@ -217,7 +223,14 @@ fn value(
     let room =
         Rect::from_min_max(pos2(left + 28.0, rect.top()), pos2(field.right() - taken - tokens::SPACE_1, rect.bottom()));
     let color = if hovered { tokens::TEXT } else { tokens::TEXT_MUTED };
+    let mark = shared.flatten();
+    let room = if mark.is_some() { room.with_max_x(room.right() - tokens::CONTROL_TINY) } else { room };
     let end = names(ui, desk, &parts, room, color);
+    if let Some((sign, words)) = mark {
+        let place = small(end + 2.0);
+        icon(ui.painter(), &sign, place.center(), tokens::ICON_SMALL, tokens::TEXT_MUTED);
+        tip(ui.interact(place, id.with("shared"), Sense::hover()), &words, None);
+    }
     if speaker {
         let off = clip.layer.sound_off;
         let sign = if off { "command.layer.sound_off" } else { "command.layer.sound" };
@@ -228,6 +241,31 @@ fn value(
             desk.run("layer.sound");
         }
     }
+}
+
+/// The only shape of a mask needs no name beside its values.
+fn is_alone(desk: &Desk, owner: Thing) -> bool {
+    let project = desk.app.store.project();
+    let Thing::Item(id) = owner else { return false };
+    let holder = project.holder(id).filter(|h| matches!(h, Thing::Mask(_)));
+    holder.and_then(|h| project.items(h)).is_some_and(|items| items.all().count() == 1)
+}
+
+/// A value in the mask or the graph of an effect: its sign, and who else has it, when others do.
+fn shared_with(desk: &Desk, group: RowGroup, at: &Address) -> Option<Option<(String, String)>> {
+    let (RowGroup::Part(effect), Thing::Item(own)) = (group, at.owner) else { return None };
+    if effect == own {
+        return None;
+    }
+    let project = desk.app.store.project();
+    let holder = project.holder(own)?;
+    let users = project.users_of(holder).len();
+    let mark = (users > 1).then(|| {
+        let kind = if matches!(holder, Thing::Graph(_)) { GRAPH_EFFECT } else { MASK };
+        let words = app_labels::text("timeline.shared_by").replacen("{}", &app_labels::thing(project, holder), 1);
+        (of_part(Family::Effect, kind), words.replacen("{}", &users.to_string(), 1))
+    });
+    Some(mark)
 }
 
 /// To the key before, a key here on or off, to the next key.
@@ -302,7 +340,7 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, over: Option<KeyId>) {
                     waves::draw(ui, desk, sight, &clip.layer, inside.shrink(tokens::HAIRLINE), false);
                 }
                 let span = clip.layer.span;
-                for key in prop_of(&clip.layer, at).map_or(&[][..], |p| &p.keys) {
+                for key in sight.keys(clip, at) {
                     let inside = key.frame >= span.start && key.frame <= span.end;
                     let place = pos2(sight.at(key.frame), strip.center().y);
                     draw_key(ui.painter(), desk, key, place, over == Some(key.id), inside);

@@ -1,7 +1,7 @@
 //! What he is doing with the pointer among the clips: from the press, or from a command, until it is kept or dropped.
 //! Everything is counted from where it began, so nothing is lost on the way.
 
-use super::sight::{Hit, Sight, drawings, prop_of};
+use super::sight::{Hit, Sight, drawings};
 use super::view::nearest;
 use app_commands::cuts::{Becomes, Cut, End, plan};
 use app_commands::{App, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
@@ -588,7 +588,7 @@ impl Going {
 fn in_box(sight: &Sight, drawn: Rect) -> (Vec<LayerId>, Vec<(LayerId, KeyId)>) {
     let clips = sight.clips.iter().filter(|c| !c.locked && c.rect.intersects(drawn)).map(|c| c.layer.id);
     let rows = sight.values().filter(|(.., strip)| drawn.y_range().contains(strip.center().y));
-    let rows = rows.map(|(clip, at, _)| (clip, prop_of(&clip.layer, at).map_or(&[][..], |p| &p.keys)));
+    let rows = rows.map(|(clip, at, _)| (clip, sight.keys(clip, at)));
     let own = sight.clips.iter().filter(|c| c.rect.intersects(drawn)).map(|c| (c, drawings(&c.layer)));
     let inside = |k: &&Key| drawn.x_range().contains(sight.at(k.frame));
     let keys = rows.chain(own).filter(|(clip, _)| !clip.locked);

@@ -420,3 +420,23 @@ fn a_clip_pulled_onto_a_field_for_a_layer_is_what_it_points_at() {
     bench.drag([900.0, 814.0], [1000.0, 814.0]);
     assert_ne!(starts(&mut bench), before);
 }
+
+#[test]
+fn the_keys_of_a_mask_stand_under_each_effect_that_uses_it() {
+    let mut bench = Bench::with(&["layer.new_solid", "mask.new"]);
+    let app = &mut bench.window().desk.app;
+    let (first, mask) = (app.session.active.unwrap(), app.active_mask().unwrap());
+    let shape = app.store.project().mask(mask).unwrap().items.all().next().unwrap().1.id;
+    bench.window().desk.run("layer.new_solid");
+    let app = &mut bench.window().desk.app;
+    app.link_mask(mask).unwrap();
+    let second = app.session.active.unwrap();
+    app.toggle_key(&Address::new(Thing::Item(shape), "size")).unwrap();
+    for layer in [first, second] {
+        let project = app.store.project();
+        let effect = project.layer(layer).unwrap().items.of(app_project::Family::Effect)[0].id;
+        app.open_group(layer, app_commands::value_rows::RowGroup::Part(effect), true);
+    }
+    app.session.timeline.rows.values_mut().for_each(|r| assert!(!r.is_empty()));
+    bench.picture("timeline_mask_keys");
+}

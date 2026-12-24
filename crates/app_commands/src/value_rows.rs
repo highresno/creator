@@ -3,7 +3,7 @@
 
 use crate::App;
 use app_project::schema::{TRANSFORM, VOLUME};
-use app_project::{Address, ItemId, Layer, LayerId, LayerKind, ParamKey, Project, Thing};
+use app_project::{Address, GraphId, Item, ItemId, Layer, LayerId, LayerKind, ParamKey, Project, Prop, Thing};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Values that belong together.
@@ -48,6 +48,45 @@ impl OpenRows {
     }
 }
 
+/// The graphs an effect draws: its own, and the groups in it, each once.
+fn graphs_in(project: &Project, item: &Item) -> Vec<GraphId> {
+    let (mut found, mut next) = (Vec::new(), Vec::from_iter(project.graph_of(item)));
+    while let Some(id) = next.pop() {
+        if !found.contains(&id) {
+            found.push(id);
+            next.extend(project.graph(id).into_iter().flat_map(|g| g.nodes()).filter_map(|n| project.graph_of(n)));
+        }
+    }
+    found
+}
+
+/// What moves in the mask or the graph an effect uses. It belongs to those, so it stands under every effect that uses
+/// them, and can be changed in any of them. The path of a mask always has its row.
+pub fn shared_values(project: &Project, effect: &Item) -> Vec<Address> {
+    let mut out = Vec::new();
+    let mut add = |item: &Item, always: &str, code: bool| {
+        let owner = Thing::Item(item.id);
+        for spec in project.rows(owner) {
+            let at = Address { owner, param: ParamKey::new(&spec.key) };
+            let moves = |p: &Prop| p.is_animated() || code && p.expression.is_some();
+            if spec.key == always || project.prop(&at).is_some_and(moves) {
+                out.push(at);
+            }
+        }
+    };
+    for (_, shape) in project.mask_of(effect).into_iter().flat_map(|m| m.items.all()) {
+        add(shape, "path", false);
+    }
+    let fps = project.fps_of(Thing::Item(effect.id));
+    for graph in graphs_in(project, effect).into_iter().filter_map(|g| project.graph(g)) {
+        // Frames of another rate would stand at the wrong place here.
+        if Some(graph.fps) == fps {
+            graph.nodes().iter().for_each(|node| add(node, "", true));
+        }
+    }
+    out
+}
+
 /// The values of a layer by group, in the order they are shown: sound first, then where it is, what it is, its parts.
 pub fn value_groups(project: &Project, layer: &Layer) -> Vec<(RowGroup, Vec<Address>)> {
     let owner = Thing::Layer(layer.id);
@@ -73,8 +112,8 @@ pub fn value_groups(project: &Project, layer: &Layer) -> Vec<(RowGroup, Vec<Addr
     out.sort_by_key(|(g, _)| *g);
     out.extend(layer.items.all().map(|(_, item)| {
         let owner = Thing::Item(item.id);
-        let values = project.rows(owner).iter().map(|s| at(owner, &s.key)).collect();
-        (RowGroup::Part(item.id), values)
+        let own = project.rows(owner).iter().map(|s| at(owner, &s.key)).collect::<Vec<_>>();
+        (RowGroup::Part(item.id), own.into_iter().chain(shared_values(project, item)).collect())
     }));
     out
 }
@@ -98,7 +137,7 @@ pub fn value_rows(project: &Project, layer: &Layer, open: &OpenRows) -> Vec<Valu
 fn worth_showing(project: &Project, layer: &Layer) -> BTreeSet<Address> {
     let all = value_groups(project, layer);
     let sound = |at: &Address| has_speaker(project, layer, at);
-    let keyed = |at: &Address| project.prop(at).is_some_and(app_project::Prop::is_animated);
+    let keyed = |at: &Address| project.prop(at).is_some_and(Prop::is_animated);
     all.into_iter().flat_map(|(_, values)| values).filter(|at| keyed(at) || sound(at)).collect()
 }
 
@@ -175,9 +214,9 @@ impl App {
                 let picked = self.session.picked.contains(&layer);
                 let all = if picked { self.same_value(at) } else { vec![at.clone()] };
                 for at in all {
-                    if let Some(layer) = self.eval().layer_of(at.owner) {
-                        self.close_value(layer, &at);
-                    }
+                    // What is in a mask or a graph is on no layer: then the row he pointed at is meant.
+                    let on = self.eval().layer_of(at.owner).unwrap_or(layer);
+                    self.close_value(on, &at);
                 }
             }
             ValueRow::Group { group: RowGroup::Part(item), .. } => {
@@ -255,6 +294,41 @@ mod tests {
         assert_eq!(rows(&app)[..2], ["group false", "opacity true"]);
         app.close_group(layer, RowGroup::Transform);
         assert!(rows(&app).is_empty());
+    }
+
+    #[test]
+    fn what_moves_in_a_shared_mask_or_graph_has_a_row_under_every_effect_that_uses_it() {
+        let (mut app, first) = solid(&["mask.new"]);
+        let mask = app.active_mask().unwrap();
+        let shape = app.store.project().mask(mask).unwrap().items.all().next().unwrap().1.id;
+        let commands = Registry::default();
+        commands.run("layer.new_solid", &mut app).unwrap();
+        app.link_mask(mask).unwrap();
+        let size = Address::new(Thing::Item(shape), "size");
+        app.toggle_key(&size).unwrap();
+        let second = app.session.active.unwrap();
+        for layer in [first, second] {
+            app.pick([layer]);
+            app.session.active = Some(layer);
+            app.show_keyed();
+            assert_eq!(rows(&app), ["size false"]);
+        }
+        let key = app.store.project().prop(&size).unwrap().keys[0].id;
+        app.pick_key(first, key, false);
+        assert!(app.picked_keys().iter().all(|k| k.at == size && k.key == key) && !app.picked_keys().is_empty());
+        app.close_row(second, &app.rows_of(app.store.project().layer(second).unwrap())[0].clone());
+        assert!(app.rows_of(app.store.project().layer(second).unwrap()).is_empty());
+        assert!(!app.rows_of(app.store.project().layer(first).unwrap()).is_empty());
+
+        commands.run("effect.effect_nodes", &mut app).unwrap();
+        commands.run("nodes.add_gaussian_blur", &mut app).unwrap();
+        let graph = app.store.project().graphs().next().unwrap();
+        let blur = graph.nodes().iter().find(|n| n.kind.as_str() == "gaussian_blur").unwrap().id;
+        let radius = Address::new(Thing::Item(blur), "radius");
+        app.toggle_key(&radius).unwrap();
+        let layer = app.selected()[0].clone();
+        let shown = worth_showing(app.store.project(), &layer);
+        assert!(shown.contains(&radius), "{shown:?}");
     }
 
     #[test]

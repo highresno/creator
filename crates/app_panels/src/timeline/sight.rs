@@ -6,7 +6,7 @@ use super::view::View;
 use app_commands::App;
 use app_commands::cuts::{Becomes, Cut, End};
 use app_commands::value_rows::ValueRow;
-use app_project::{Address, Comp, Key, KeyId, Layer, LayerId, LayerKind, Marker, MarkerId, Prop, Span, Thing};
+use app_project::{Address, Comp, Key, KeyId, Layer, LayerId, LayerKind, Marker, MarkerId, Project, Prop, Span, Thing};
 use app_time::Frame;
 use app_ui_kit::paint::{dashes, hairline};
 use app_ui_kit::{Painter, Pos2, Rect, pos2, tokens};
@@ -25,6 +25,7 @@ pub struct Sight {
     pub comp: Arc<Comp>,
     pub view: View,
     pub rows: Rows,
+    project: Arc<Project>,
     /// The part with the clips, right of the names and under the ruler.
     pub room: Rect,
     /// Above it, with the markers of the comp on its bottom edge.
@@ -63,7 +64,15 @@ impl Sight {
         cut: Option<(Cut, &[Becomes])>,
     ) -> Self {
         let (cut, plan) = cut.map_or((None, &[][..]), |(cut, plan)| (Some(cut), plan));
-        let mut sight = Self { comp: Arc::clone(comp), view, rows, room, ruler, clips: Vec::new() };
+        let mut sight = Self {
+            comp: Arc::clone(comp),
+            project: Arc::clone(app.store.project()),
+            view,
+            rows,
+            room,
+            ruler,
+            clips: Vec::new(),
+        };
         for layer in comp.draw_order().into_iter().filter(|l| app.is_listed(l.id)) {
             let Some(number) = comp.tracks.iter().position(|t| t.id == layer.track) else { continue };
             let shown = match (cut, plan.iter().find(|b| b.layer == layer.id)) {
@@ -123,6 +132,11 @@ impl Sight {
         self.clips.iter().rev().find(|c| c.rect.contains(at))
     }
 
+    /// The keys on a row under a clip. Those of a mask or a graph stay where they are when the clip is moved.
+    pub fn keys<'a>(&'a self, clip: &'a Clip, at: &Address) -> &'a [Key] {
+        prop_of(&clip.layer, at).or_else(|| self.project.prop(at)).map_or(&[], |p| &p.keys)
+    }
+
     /// The rows of values with keys on them: whose they are, the value, and where the row is.
     pub fn values(&self) -> impl Iterator<Item = (&Clip, &Address, Rect)> {
         self.rows.all.iter().filter_map(|row| match &row.holds {
@@ -161,7 +175,7 @@ impl Sight {
             if clip.locked {
                 return Hit::Locked;
             }
-            return match self.nearest_key(prop_of(&clip.layer, value).map_or(&[], |p| &p.keys), at.x) {
+            return match self.nearest_key(self.keys(clip, value), at.x) {
                 Some(key) => Hit::Key { layer: clip.layer.id, key: key.id, frame: key.frame },
                 None => Hit::Row(clip.layer.id),
             };
@@ -218,7 +232,7 @@ pub fn marker_hit<'a>(
 }
 
 /// A value of a layer as it is shown, its own or that of one of its parts.
-pub fn prop_of<'a>(layer: &'a Layer, at: &Address) -> Option<&'a Prop> {
+fn prop_of<'a>(layer: &'a Layer, at: &Address) -> Option<&'a Prop> {
     let key = at.param.as_str();
     match at.owner {
         Thing::Layer(id) if id == layer.id => layer.params.get(key),

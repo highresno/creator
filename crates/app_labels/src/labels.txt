@@ -1487,6 +1487,8 @@ timeline.layers_title = Layers
 timeline.show_layers = Show layers
 timeline.add_to = Add to {}
 timeline.count_layers = {} layers
+# The keys of a mask or a graph that several effects use: its name, and how many.
+timeline.shared_by = {}, shared by {} effects
 
 # ---------- the menu of a value ----------
 menu.close = Close

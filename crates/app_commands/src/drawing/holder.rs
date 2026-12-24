@@ -4,7 +4,7 @@
 use crate::App;
 use app_geom::Mat3;
 use app_path::{PointAt, ShapeValues, VectorPicture, shapes, vector_picture};
-use app_project::{Address, Expressions, Family, Item, ItemId, LayerId, LayerKind, MaskId, Thing, Value};
+use app_project::{Expressions, Family, Item, ItemId, LayerId, LayerKind, MaskId, Thing};
 use std::collections::BTreeSet;
 
 /// The value of an effect that points at its mask.
@@ -42,10 +42,7 @@ impl App {
     /// The mask an effect uses.
     pub fn mask_of(&self, effect: ItemId) -> Option<MaskId> {
         let project = self.store.project();
-        match project.prop(&Address::new(Thing::Item(effect), MASK)).map(|p| &p.base) {
-            Some(Value::Ref(Some(Thing::Mask(mask)))) => project.mask(*mask).map(|m| m.id),
-            _ => None,
-        }
+        Some(project.mask_of(project.item(effect)?)?.id)
     }
 
     /// The mask that is open in the viewer: that of the picked effect.

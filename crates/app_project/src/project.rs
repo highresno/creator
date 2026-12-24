@@ -260,6 +260,14 @@ impl Project {
         self.comp_of(Thing::Layer(id))?.layers.get(&id)
     }
 
+    /// The mask an effect uses.
+    pub fn mask_of(&self, item: &Item) -> Option<&Arc<Mask>> {
+        match item.params.get("mask").map(|p| &p.base) {
+            Some(crate::Value::Ref(Some(Thing::Mask(id)))) => self.mask(*id),
+            _ => None,
+        }
+    }
+
     pub fn mask(&self, id: MaskId) -> Option<&Arc<Mask>> {
         self.comp_of(Thing::Mask(id))?.masks.get(&id)
     }
