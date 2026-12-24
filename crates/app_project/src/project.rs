@@ -2,8 +2,8 @@ use crate::content::{Font, FontAxis};
 use crate::schema::{self, AXIS, ParamSpec, Sizes, axis_spec};
 use crate::{
     Address, AnyId, Bin, BinId, ColorChoice, CompId, FileAbout, Filing, Graph, GraphId, GroupId, Home, Item, ItemId,
-    Items, Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, MaskId, MediaId, Name, ParamSet, Prop, SmartBin,
-    SmartBinId, Span, Thing, TrackId, Value,
+    Items, Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, MaskId, MediaId, Name, ParamSet, Prop, RulerGuide,
+    SmartBin, SmartBinId, Span, Thing, TrackId, Value,
 };
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
@@ -59,6 +59,8 @@ pub struct Comp {
     /// How its light is shown.
     #[serde(default, skip_serializing_if = "ColorView::is_standard")]
     pub color_view: ColorView,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ruler_guides: Vec<RulerGuide>,
 }
 
 /// How the light of a comp becomes the colours of a screen. It counts for the comp that is open or exported, not for one
@@ -517,6 +519,7 @@ impl Project {
             homes.extend(comp.tracks.iter().map(|t| (t.id.number(), home)));
             homes.extend(comp.layers.keys().map(|l| (l.number(), home)));
             homes.extend(comp.masks.keys().map(|m| (m.number(), home)));
+            homes.extend(comp.ruler_guides.iter().map(|g| (g.id.number(), home)));
             homes.extend(comp.markers.iter().map(|m| (m.id.number(), home)));
             homes.extend(comp.groups.iter().map(|g| (g.id.number(), home)));
             for layer in comp.layers.values() {

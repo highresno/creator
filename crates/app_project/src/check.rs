@@ -111,6 +111,9 @@ fn check_comp(comp: &Comp, ids: &mut Ids) -> Result<(), EditError> {
     for track in &comp.tracks {
         ids.take(track.id, home, "track")?;
     }
+    for guide in &comp.ruler_guides {
+        ids.take(guide.id, home, "ruler guide")?;
+    }
     for (id, layer) in &comp.layers {
         ids.take(layer.id, home, "layer")?;
         same(id == &layer.id, || format!("layer {} is filed under another id", layer.id.number()))?;

@@ -19,7 +19,10 @@ pub(crate) use library::check_library;
 pub use nodes::SwapTo;
 
 use crate::project::{Comp, Mask, MediaFacts, MediaItem, Project, Track};
-use crate::{AnyId, CompId, EditError, Graph, GraphId, Home, LayerId, MaskId, MediaId, Name, Span, Thing, TrackId};
+use crate::{
+    AnyId, Axis, CompId, EditError, Graph, GraphId, Home, LayerId, MaskId, MediaId, Name, RulerGuide, RulerGuideId,
+    Span, Thing, TrackId,
+};
 use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -58,7 +61,8 @@ impl<'a> Edit<'a> {
         let id = self.new_id();
         self.file(id, Home::Project);
         let range = Span { start: Frame(0), end: length };
-        let (tracks, layers, masks) = (Vec::new(), Default::default(), Default::default());
+        let (markers, groups, filing, color_view, ruler_guides) = Default::default();
+        let (tracks, layers, masks) = (Default::default(), Default::default(), Default::default());
         self.project.comps.insert(
             id,
             Arc::new(Comp {
@@ -70,10 +74,11 @@ impl<'a> Edit<'a> {
                 tracks,
                 layers,
                 masks,
-                markers: Vec::new(),
-                groups: Vec::new(),
-                filing: Default::default(),
-                color_view: Default::default(),
+                markers,
+                groups,
+                filing,
+                color_view,
+                ruler_guides,
             }),
         );
         let _ = self.add_track(id, None);
@@ -91,6 +96,14 @@ impl<'a> Edit<'a> {
         let home = self.comp(comp)?;
         let at = below.and_then(|b| home.tracks.iter().position(|t| t.id == b)).map_or(home.tracks.len(), |i| i + 1);
         home.tracks.insert(at, Track { id, name: None, locked: false, muted: false, color: None });
+        self.file(id, Home::Comp(comp));
+        Ok(id)
+    }
+
+    /// A line in the viewer to place things by.
+    pub fn add_ruler_guide(&mut self, comp: CompId, axis: Axis, at: i32) -> Result<RulerGuideId, EditError> {
+        let id = self.new_id();
+        self.comp(comp)?.ruler_guides.push(RulerGuide { id, axis, at });
         self.file(id, Home::Comp(comp));
         Ok(id)
     }

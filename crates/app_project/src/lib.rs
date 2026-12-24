@@ -11,6 +11,7 @@ mod edit;
 mod error;
 mod eval;
 pub mod graph;
+mod guide;
 mod id;
 mod item;
 mod layer;
@@ -29,8 +30,10 @@ pub use edit::{CopyTo, Edit, SwapTo};
 pub use error::EditError;
 pub use eval::{Eval, Expressions, Fault, Moment, Values};
 pub use graph::{Graph, Link, Socket};
+pub use guide::{Axis, RulerGuide};
 pub use id::{
-    AnyId, BinId, CompId, GraphId, GroupId, ItemId, KeyId, LayerId, MarkerId, MaskId, MediaId, SmartBinId, TrackId,
+    AnyId, BinId, CompId, GraphId, GroupId, ItemId, KeyId, LayerId, MarkerId, MaskId, MediaId, RulerGuideId,
+    SmartBinId, TrackId,
 };
 pub use item::{Family, Item, Items, ParamKey, ParamSet};
 pub use layer::{Layer, LayerKind, Span};
