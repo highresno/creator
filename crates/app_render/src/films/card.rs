@@ -10,7 +10,7 @@ use app_media::{Layout, RgbaImage, to_rgba};
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
 
-const CODE: &str = include_str!("../shaders/film.wgsl");
+const CODE: &str = concat!(include_str!("../shaders/light.wgsl"), include_str!("../shaders/film.wgsl"));
 const PLANES: usize = 4;
 
 pub(super) struct FilmPass {

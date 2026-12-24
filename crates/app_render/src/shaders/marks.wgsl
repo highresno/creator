@@ -209,11 +209,6 @@ fn coverage(mark: Mark, texel: vec2f) -> f32 {
     return mix(top, mix(covered(vec2i(a.x, b.y)), covered(b), part.x), part.y);
 }
 
-fn light_part(v: vec3f) -> vec3f {
-    let c = max(v, vec3f(0.0));
-    return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
-}
-
 // Between two stops the colours are mixed as they are shown, as every program does.
 fn graded(mark: Mark, along: f32) -> vec4f {
     let first = u32(mark.more.y);
@@ -231,7 +226,7 @@ fn graded(mark: Mark, along: f32) -> vec4f {
             break;
         }
     }
-    return vec4f(light_part(color.rgb) * color.a, color.a);
+    return vec4f(to_light(color.rgb) * color.a, color.a);
 }
 
 @fragment

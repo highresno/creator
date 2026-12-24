@@ -9,6 +9,7 @@ use wgpu::util::DeviceExt;
 
 /// The side of a square, in texels. The same number is in the shader.
 const SQUARE: u32 = 64;
+const CODE: &str = concat!(include_str!("../shaders/light.wgsl"), include_str!("../shaders/node_measure.wgsl"));
 /// Eight numbers of four bytes for each square.
 const ANSWER: usize = 32;
 
@@ -41,7 +42,7 @@ impl MeasurePass {
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("node_measure"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("../shaders/node_measure.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(CODE.into()),
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             bind_group_layouts: &[Some(&layout)],

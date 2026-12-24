@@ -22,7 +22,7 @@ fn power10(x: f32) -> f32 {
 // The same as `app_color::to_linear`; the numbers there are the makers' own.
 fn curve(x: f32) -> f32 {
     switch u32(rows[2].z) {
-        case 0u: { return select(pow((max(x, 0.0) + 0.055) / 1.055, 2.4), x / 12.92, x <= 0.04045); }
+        case 0u: { return straight(vec3f(x)).x; }
         case 2u: {
             let n = x * 1023.0;
             return select((n - 95.0) * 0.01125 / 76.2102946929, power10((n - 420.0) / 261.5) * 0.19 - 0.01, n >= 171.2102946929);

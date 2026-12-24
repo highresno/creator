@@ -1,4 +1,4 @@
-// Adds up a square of 64 x 64 texels. Runs on its own, without common.wgsl.
+// Adds up a square of 64 x 64 texels. Runs with only light.wgsl in front.
 struct Square {
     // Display values times alpha, and alpha.
     sum: vec4f,
@@ -9,13 +9,6 @@ struct Square {
 @group(0) @binding(0) var<uniform> area: vec4f;
 @group(0) @binding(1) var picture: texture_2d<f32>;
 @group(0) @binding(2) var<storage, read_write> squares: array<Square>;
-
-fn open_display(c: vec3f) -> vec3f {
-    let low = c * 12.92;
-    let middle = 1.055 * pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.4)) - 0.055;
-    let high = 1.0 + (c - 1.0) / 2.275;
-    return select(select(middle, low, c <= vec3f(0.0031308)), high, c > vec3f(1.0));
-}
 
 @compute @workgroup_size(1)
 fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -32,7 +25,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             }
             let c = textureLoad(picture, vec2u(x, y), 0);
             let shown = open_display(select(vec3f(0.0), c.rgb / max(c.a, 1e-6), c.a > 0.0));
-            let number = dot(shown, vec3f(0.2126, 0.7152, 0.0722));
+            let number = light_of(shown);
             // What the card could not hold does not count.
             if !(abs(number) < 1e30) {
                 continue;

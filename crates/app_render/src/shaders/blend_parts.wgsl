@@ -2,10 +2,6 @@ const ZERO = vec3f(0.0);
 const HALF = vec3f(0.5);
 const ONE = vec3f(1.0);
 
-fn light_of(c: vec3f) -> f32 {
-    return dot(c, vec3f(0.2126, 0.7152, 0.0722));
-}
-
 fn saturation_of(c: vec3f) -> f32 {
     return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
 }

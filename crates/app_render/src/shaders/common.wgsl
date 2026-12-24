@@ -26,16 +26,6 @@ fn without_alpha(c: vec4f) -> vec3f {
     return select(vec3f(0.0), c.rgb / max(c.a, 1e-6), c.a > 0.0);
 }
 
-fn to_display(c: vec3f) -> vec3f {
-    let v = clamp(c, vec3f(0.0), vec3f(1.0));
-    return select(1.055 * pow(v, vec3f(1.0 / 2.4)) - 0.055, v * 12.92, v <= vec3f(0.0031308));
-}
-
-fn to_light(c: vec3f) -> vec3f {
-    let v = max(c, vec3f(0.0));
-    return select(pow((v + 0.055) / 1.055, vec3f(2.4)), v / 12.92, v <= vec3f(0.04045));
-}
-
 // The base of AgX as Blender has it, fitted by B. Wrensch.
 fn agx(light: vec3f) -> vec3f {
     let inset = mat3x3f(

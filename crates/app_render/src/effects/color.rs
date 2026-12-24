@@ -2,7 +2,6 @@
 //! above white is never cut off. Exposure and white balance are about light, so they work on that.
 
 use super::Effect;
-use crate::blend::light_of;
 use crate::passes::shader;
 use crate::picture::Picture;
 use app_project::content::{Between, CurveLine};
@@ -77,7 +76,7 @@ pub fn brightness_contrast(effect: &mut Effect<'_>, picture: &Picture) -> Option
 pub fn color_balance(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
     let tint = |param: &str| {
         let [r, g, b, _] = effect.color(param);
-        [r, g, b].map(|n| n - light_of([r, g, b]))
+        [r, g, b].map(|n| n - app_color::brightness([r, g, b]))
     };
     let [lift, gamma, gain] = ["lift", "gamma", "gain"].map(|param| effect.number(param));
     let row = |[r, g, b]: [f64; 3]| [r, g, b, 0.0];
@@ -98,7 +97,7 @@ pub fn white_balance(effect: &mut Effect<'_>, picture: &Picture) -> Option<Pictu
         return None;
     }
     let times = [warm * 0.6 + tint * 0.2, tint * -0.4, warm * -0.9 + tint * 0.2].map(f64::exp2);
-    let [r, g, b] = times.map(|n| n / light_of(times));
+    let [r, g, b] = times.map(|n| n / app_color::brightness(times));
     Some(effect.changed(shader!("effects/white_balance"), &[[r, g, b, 0.0]], picture))
 }
 

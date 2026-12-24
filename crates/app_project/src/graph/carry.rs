@@ -14,13 +14,6 @@ pub enum Carried {
     Whole(Value),
 }
 
-/// How much brightness each color gives.
-const LIGHT: [f64; 3] = [0.2126, 0.7152, 0.0722];
-
-pub fn brightness(color: [f64; 3]) -> f64 {
-    color.iter().zip(LIGHT).map(|(c, part)| c * part).sum()
-}
-
 /// 1 on a wire is this much in the value.
 fn scale(spec: &ParamSpec) -> f64 {
     if spec.unit == Unit::Percent { 100.0 } else { 1.0 }
@@ -44,7 +37,7 @@ impl Carried {
     pub fn number(&self) -> f64 {
         match self {
             Self::Number(n) => *n,
-            Self::Color(c) => brightness(*c),
+            Self::Color(c) => app_color::brightness(*c),
             Self::Whole(_) => 0.0,
         }
     }

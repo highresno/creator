@@ -42,8 +42,6 @@ pub struct Tones(pub [Vec<f32>; 4]);
 
 /// So little alpha is nothing to count.
 const NEARLY_NOTHING: u8 = 8;
-/// How light the colours are to the eye.
-const LIGHTNESS: [f32; 3] = [0.2126, 0.7152, 0.0722];
 
 impl Tones {
     /// `rgba` = 8 bits each, multiplied with alpha.
@@ -52,7 +50,7 @@ impl Tones {
         for pixel in rgba.as_chunks::<4>().0.iter().filter(|p| p[3] >= NEARLY_NOTHING) {
             let alpha = f32::from(pixel[3]);
             let [r, g, b] = [pixel[0], pixel[1], pixel[2]].map(|c| (f32::from(c) * 255.0 / alpha).min(255.0));
-            let light = r * LIGHTNESS[0] + g * LIGHTNESS[1] + b * LIGHTNESS[2];
+            let light = app_color::brightness([r, g, b].map(f64::from)) as f32;
             for (tones, at) in all.iter_mut().zip([light, r, g, b]) {
                 if let Some(one) = tones.get_mut(at.round() as usize) {
                     *one += 1.0;

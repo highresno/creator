@@ -23,6 +23,14 @@ pub enum Group {
     Log,
 }
 
+/// How much of the brightness is red, green and blue in Rec.709. In the shaders: `light_of` in `light.wgsl`.
+pub const BRIGHTNESS: [f64; 3] = [0.2126, 0.7152, 0.0722];
+
+/// How bright a colour is to the eye.
+pub fn brightness(color: [f64; 3]) -> f64 {
+    color.iter().zip(BRIGHTNESS).map(|(c, part)| c * part).sum()
+}
+
 /// Row by row.
 pub type Matrix = [[f64; 3]; 3];
 

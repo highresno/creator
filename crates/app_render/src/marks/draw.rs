@@ -10,7 +10,7 @@ use kurbo::{Affine, Rect};
 use std::collections::HashMap;
 use wgpu::util::DeviceExt;
 
-const CODE: &str = include_str!("../shaders/marks.wgsl");
+const CODE: &str = concat!(include_str!("../shaders/light.wgsl"), include_str!("../shaders/marks.wgsl"));
 const ENTRIES: usize = 5;
 
 type Row = [f64; 4];

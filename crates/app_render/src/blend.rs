@@ -41,11 +41,6 @@ const FORMULAS: &[(&str, On, &str)] = &[
     ("luminosity", On::Display, "with_light(a, light_of(b))"),
 ];
 
-/// How bright a colour is, as `light_of` in the shaders.
-pub(crate) fn light_of([r, g, b]: [f64; 3]) -> f64 {
-    0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
 pub(crate) const NORMAL: usize = 0;
 
 /// The number the shaders know a mode by. Never saved: the project holds the name.

@@ -13,6 +13,8 @@ use wgpu::util::DeviceExt;
 
 pub(crate) const ROWS: usize = 32;
 const PICTURES: usize = 4;
+/// The curves of sRGB and what brightness is, for every shader.
+const LIGHT_CODE: &str = include_str!("shaders/light.wgsl");
 /// A card that has not answered by then never will.
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
 
@@ -70,7 +72,12 @@ impl Passes {
             ..Default::default()
         });
         let empty = Texture::new(&gpu, [1, 1], LIGHT);
-        let front = [include_str!("shaders/common.wgsl"), &blend::shader(), include_str!("shaders/effect_parts.wgsl")];
+        let front = [
+            include_str!("shaders/common.wgsl"),
+            LIGHT_CODE,
+            &blend::shader(),
+            include_str!("shaders/effect_parts.wgsl"),
+        ];
         let front =
             [&front[..], &[include_str!("shaders/plane_parts.wgsl"), include_str!("shaders/node_parts.wgsl")]].concat();
         let (pool, pipelines, marks) = (Pool::default(), HashMap::new(), MarkPasses::new(&gpu));

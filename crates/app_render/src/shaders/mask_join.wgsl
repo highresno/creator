@@ -7,7 +7,7 @@ fn main(in: At) -> @location(0) vec4f {
     var b = shape.a;
     if rows[0].z > 0.5 {
         // Brightness as he sees it, black where nothing is.
-        b = to_display(vec3f(dot(shape.rgb, vec3f(0.2126, 0.7152, 0.0722)))).r;
+        b = to_display(vec3f(light_of(shape.rgb))).r;
     }
     b = clamp(b, 0.0, 1.0) * rows[0].y;
     var out = a + b - a * b;

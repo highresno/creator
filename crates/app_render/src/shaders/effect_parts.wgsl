@@ -1,14 +1,4 @@
-// What several effects need. Display values here have no end upwards: light above white stays above 1.
-fn open_display(c: vec3f) -> vec3f {
-    let up_to_white = select(1.055 * pow(max(c, ZERO), vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
-    return select(up_to_white, 1.0 + (c - 1.0) / 2.275, c > ONE);
-}
-
-fn open_light(d: vec3f) -> vec3f {
-    let up_to_white = select(pow(max(d + 0.055, ZERO) / 1.055, vec3f(2.4)), d / 12.92, d <= vec3f(0.04045));
-    return select(up_to_white, 1.0 + (d - 1.0) * 2.275, d > ONE);
-}
-
+// What several effects need.
 // The colour of a texel as he sees it, black 0 and white 1, without alpha. `lit` goes back.
 fn seen(c: vec4f) -> vec3f {
     return open_display(without_alpha(c));
