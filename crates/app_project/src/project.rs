@@ -1,8 +1,8 @@
 use crate::content::{Font, FontAxis};
 use crate::schema::{self, AXIS, ParamSpec, Sizes, axis_spec};
 use crate::{
-    Address, AnyId, CompId, GraphId, Home, Item, ItemId, Items, Layer, LayerId, LayerKind, MaskId, MediaId, Name,
-    ParamKey, ParamSet, Prop, Span, Thing, TrackId, Value,
+    Address, AnyId, CompId, GraphId, GroupId, Home, Item, ItemId, Items, Layer, LayerGroup, LayerId, LayerKind, Marker,
+    MarkerId, MaskId, MediaId, Name, ParamKey, ParamSet, Prop, Span, Thing, TrackId, Value,
 };
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
@@ -44,6 +44,11 @@ pub struct Comp {
     pub(crate) layers: BTreeMap<LayerId, Arc<Layer>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) masks: BTreeMap<MaskId, Arc<Mask>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub markers: Vec<Marker>,
+    /// In the order they are listed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<LayerGroup>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -200,13 +205,29 @@ impl Project {
         }
     }
 
+    /// The marker, and the layer it is on. `None` there = it is on the comp itself.
+    pub fn marker(&self, id: MarkerId) -> Option<(&Marker, Option<&Arc<Layer>>)> {
+        match self.homes.get(&id.number())? {
+            Home::Comp(comp) => self.comp(*comp)?.markers.iter().find(|m| m.id == id).map(|m| (m, None)),
+            Home::Holder(Thing::Layer(layer)) => {
+                let layer = self.layer(*layer)?;
+                layer.markers.iter().find(|m| m.id == id).map(|m| (m, Some(layer)))
+            }
+            _ => None,
+        }
+    }
+
+    pub fn group(&self, id: GroupId) -> Option<&LayerGroup> {
+        self.comp_of(Thing::Group(id))?.groups.iter().find(|g| g.id == id)
+    }
+
     /// The parts of a layer, mask or graph.
     pub fn items(&self, holder: Thing) -> Option<&Items> {
         match holder {
             Thing::Layer(id) => self.layer(id).map(|l| &l.items),
             Thing::Mask(id) => self.mask(id).map(|m| &m.items),
             Thing::Graph(id) => self.graph(id).map(|g| &g.items),
-            Thing::Comp(_) | Thing::Track(_) | Thing::Item(_) | Thing::Media(_) => None,
+            _ => None,
         }
     }
 
@@ -218,11 +239,14 @@ impl Project {
             Thing::Track(id) => id.number(),
             Thing::Layer(id) => id.number(),
             Thing::Mask(id) => id.number(),
+            Thing::Marker(id) => id.number(),
+            Thing::Group(id) => id.number(),
             Thing::Graph(_) | Thing::Media(_) => return None,
         };
         match self.homes.get(&number)? {
             Home::Comp(id) => self.comp(*id),
-            Home::Project | Home::Holder(_) => None,
+            Home::Holder(holder) => self.comp_of(*holder),
+            Home::Project => None,
         }
     }
 
@@ -240,7 +264,7 @@ impl Project {
             Thing::Layer(id) => self.layer(id).map(|l| &l.params),
             Thing::Mask(id) => self.mask(id).map(|m| &m.params),
             Thing::Item(id) => self.item(id).map(|i| &i.params),
-            Thing::Comp(_) | Thing::Track(_) | Thing::Graph(_) | Thing::Media(_) => None,
+            _ => None,
         }
     }
 
@@ -336,6 +360,17 @@ impl Project {
         false
     }
 
+    /// How long the source of a layer is, in seconds. `None` = it has no time of its own: a still, a solid, a text.
+    pub fn source_seconds(&self, layer: &Layer) -> Option<f64> {
+        match layer.kind {
+            LayerKind::Video { media } | LayerKind::Audio { media } => self.media_item(media).map(|m| m.facts.seconds),
+            LayerKind::Comp { comp } => {
+                self.comp(comp).map(|c| (c.range.end - c.range.start).0 as f64 / c.fps.per_second())
+            }
+            _ => None,
+        }
+    }
+
     /// The size of the layer's own picture, before scale.
     pub fn layer_size(&self, comp: &Comp, layer: &Layer) -> [f64; 2] {
         let whole = |[w, h]: [u32; 2]| [f64::from(w), f64::from(h)];
@@ -367,6 +402,12 @@ impl Project {
             homes.extend(comp.tracks.iter().map(|t| (t.id.number(), home)));
             homes.extend(comp.layers.keys().map(|l| (l.number(), home)));
             homes.extend(comp.masks.keys().map(|m| (m.number(), home)));
+            homes.extend(comp.markers.iter().map(|m| (m.id.number(), home)));
+            homes.extend(comp.groups.iter().map(|g| (g.id.number(), home)));
+            for layer in comp.layers.values() {
+                let home = Home::Holder(Thing::Layer(layer.id));
+                homes.extend(layer.markers.iter().map(|m| (m.id.number(), home)));
+            }
         }
         for holder in self.holders() {
             let items = match holder {

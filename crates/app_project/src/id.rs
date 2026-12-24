@@ -47,4 +47,8 @@ ids!(
     MediaId,
     /// A keyframe. It keeps its id when it moves in time.
     KeyId,
+    /// A marker on a comp or a layer.
+    MarkerId,
+    /// A saved choice of layers.
+    GroupId,
 );

@@ -32,7 +32,9 @@ impl Edit<'_> {
             Thing::Graph(id) => self.project.graphs.remove(&id).is_some(),
             Thing::Layer(id) => {
                 let comp = self.home_comp(thing)?;
-                self.comp(comp)?.layers.remove(&id).is_some()
+                let comp = self.comp(comp)?;
+                comp.groups.iter_mut().for_each(|g| g.layers.retain(|l| *l != id));
+                comp.layers.remove(&id).is_some()
             }
             Thing::Mask(id) => {
                 let comp = self.home_comp(thing)?;
@@ -44,6 +46,19 @@ impl Edit<'_> {
                 let before = tracks.len();
                 tracks.retain(|t| t.id != id);
                 tracks.len() < before
+            }
+            Thing::Marker(id) => {
+                let markers = self.markers(self.marker_owner(id)?)?;
+                let before = markers.len();
+                markers.retain(|m| m.id != id);
+                markers.len() < before
+            }
+            Thing::Group(id) => {
+                let comp = self.home_comp(thing)?;
+                let groups = &mut self.comp(comp)?.groups;
+                let before = groups.len();
+                groups.retain(|g| g.id != id);
+                groups.len() < before
             }
             Thing::Item(id) => {
                 let holder = self.project.holder(id).ok_or(EditError::Missing("the part"))?;
@@ -81,7 +96,7 @@ impl Edit<'_> {
                 Thing::Layer(id) => self.layer(id)?.change_refs(&stays),
                 Thing::Mask(id) => self.mask(id)?.change_refs(&stays),
                 Thing::Graph(id) => self.graph(id)?.change_refs(&stays),
-                Thing::Comp(_) | Thing::Track(_) | Thing::Item(_) | Thing::Media(_) => {}
+                _ => {}
             }
         }
         Ok(())
@@ -132,14 +147,21 @@ impl crate::Project {
     /// Whatever goes with a thing when it goes.
     pub(crate) fn inside(&self, thing: Thing) -> Vec<Thing> {
         match thing {
-            Thing::Layer(_) | Thing::Mask(_) | Thing::Graph(_) => self.owners_in(thing),
+            Thing::Layer(id) => {
+                let markers = self.layer(id).into_iter().flat_map(|l| &l.markers).map(|m| Thing::Marker(m.id));
+                self.owners_in(thing).into_iter().chain(markers).collect()
+            }
+            Thing::Mask(_) | Thing::Graph(_) => self.owners_in(thing),
             Thing::Comp(id) => {
                 let Some(comp) = self.comp(id) else { return Vec::new() };
                 let tracks = comp.tracks.iter().map(|t| Thing::Track(t.id));
-                let layers = comp.layers.keys().flat_map(|l| self.owners_in(Thing::Layer(*l)));
-                tracks.chain(layers).chain(comp.masks.keys().flat_map(|m| self.owners_in(Thing::Mask(*m)))).collect()
+                let markers = comp.markers.iter().map(|m| Thing::Marker(m.id));
+                let groups = comp.groups.iter().map(|g| Thing::Group(g.id));
+                let layers = comp.layers.keys().flat_map(|l| self.inside(Thing::Layer(*l)));
+                let masks = comp.masks.keys().flat_map(|m| self.owners_in(Thing::Mask(*m)));
+                tracks.chain(markers).chain(groups).chain(layers).chain(masks).collect()
             }
-            Thing::Track(_) | Thing::Item(_) | Thing::Media(_) => Vec::new(),
+            Thing::Track(_) | Thing::Item(_) | Thing::Media(_) | Thing::Marker(_) | Thing::Group(_) => Vec::new(),
         }
     }
 
@@ -148,7 +170,7 @@ impl crate::Project {
             Thing::Layer(id) => self.layer(id).is_some_and(|l| l.points_at(wanted)),
             Thing::Mask(id) => self.mask(id).is_some_and(|m| m.points_at(wanted)),
             Thing::Graph(id) => self.graph(id).is_some_and(|g| g.points_at(wanted)),
-            Thing::Comp(_) | Thing::Track(_) | Thing::Item(_) | Thing::Media(_) => false,
+            _ => false,
         }
     }
 }

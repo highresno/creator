@@ -50,6 +50,10 @@ pub fn thing(project: &Project, thing: Thing) -> String {
         Thing::Mask(id) => project.mask(id).map(|m| named(&m.name)),
         Thing::Graph(id) => project.graph(id).map(|g| named(&g.name)),
         Thing::Media(id) => project.media_item(id).map(|m| named(&m.name)),
+        Thing::Group(id) => project.group(id).map(|g| named(&g.name)),
+        Thing::Marker(id) => {
+            project.marker(id).map(|(m, _)| m.name.as_ref().map_or_else(|| text("name.marker").to_owned(), named))
+        }
         Thing::Track(id) => project.comp_of(thing).and_then(|c| {
             let place = c.tracks.iter().position(|t| t.id == id)?;
             Some(

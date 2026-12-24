@@ -1,7 +1,8 @@
 use crate::schema::{self, ParamSpec};
-use crate::{CompId, Items, LayerId, MediaId, Name, ParamSet, TrackId};
+use crate::{CompId, Items, LayerId, Marker, MediaId, Name, ParamSet, TrackId};
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 /// When a layer is there: frames of its comp, `end` is the first frame without it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,9 +116,19 @@ pub struct Layer {
     /// Effects, shapes, animators.
     #[serde(default, skip_serializing_if = "Items::is_empty")]
     pub items: Items,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub markers: Vec<Marker>,
+    /// Code name of one of the label colours, none = the usual look.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Arc<str>>,
 }
 
 impl Layer {
+    /// The markers that are on the clip now. Trimming leaves the others where they are, outside it.
+    pub fn shown_markers(&self) -> impl Iterator<Item = &Marker> {
+        self.markers.iter().filter(|m| self.span.contains(m.frame))
+    }
+
     pub fn spec(&self, key: &str) -> Option<&'static ParamSpec> {
         schema::layer_params(&self.kind).find(|s| s.key == key)
     }

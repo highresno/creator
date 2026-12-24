@@ -86,9 +86,7 @@ impl Edit<'_> {
             Thing::Layer(id) => &mut self.layer(id)?.params,
             Thing::Mask(id) => &mut self.mask(id)?.params,
             Thing::Item(id) => &mut self.item(id)?.params,
-            Thing::Comp(_) | Thing::Track(_) | Thing::Graph(_) | Thing::Media(_) => {
-                return Err(EditError::Missing("the value"));
-            }
+            _ => return Err(EditError::Missing("the value")),
         };
         params.get_mut(at.param.as_str()).ok_or(EditError::Missing("the value"))
     }

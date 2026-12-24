@@ -891,6 +891,8 @@ name.path = Path
 name.gradient = Gradient
 name.strokes = Brush
 name.matte = Layer
+name.group = Group
+name.marker = Marker
 
 # ---------- why something is grey ----------
 reason.no_comp = No comp

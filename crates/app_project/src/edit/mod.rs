@@ -1,8 +1,10 @@
 //! The changes that can be made. A new kind of change is a function in this folder, so every panel, command and test
 //! makes it the same way.
 
+mod clips;
 mod copies;
 mod layers;
+mod markers;
 mod parts;
 mod remove;
 mod values;
@@ -50,7 +52,21 @@ impl<'a> Edit<'a> {
         self.file(id, Home::Project);
         let range = Span { start: Frame(0), end: length };
         let (tracks, layers, masks) = (Vec::new(), Default::default(), Default::default());
-        self.project.comps.insert(id, Arc::new(Comp { id, name, size, fps, range, tracks, layers, masks }));
+        self.project.comps.insert(
+            id,
+            Arc::new(Comp {
+                id,
+                name,
+                size,
+                fps,
+                range,
+                tracks,
+                layers,
+                masks,
+                markers: Vec::new(),
+                groups: Vec::new(),
+            }),
+        );
         let _ = self.add_track(id, None);
         id
     }
@@ -126,6 +142,11 @@ impl<'a> Edit<'a> {
                 self.item(id)?.name = typed;
                 return Ok(());
             }
+            Thing::Marker(id) => {
+                self.marker(id)?.name = typed;
+                return Ok(());
+            }
+            Thing::Group(id) => &mut self.group(id)?.name,
             Thing::Comp(id) => &mut self.comp(id)?.name,
             Thing::Layer(id) => &mut self.layer(id)?.name,
             Thing::Mask(id) => &mut self.mask(id)?.name,

@@ -173,7 +173,7 @@ impl<'a> Eval<'a> {
             Thing::Layer(id) => Some(id),
             Thing::Item(id) => self.layer_of(self.project.holder(id)?),
             Thing::Graph(_) => self.using.get(),
-            Thing::Comp(_) | Thing::Track(_) | Thing::Mask(_) | Thing::Media(_) => None,
+            _ => None,
         }
     }
 

@@ -261,6 +261,8 @@ fn to_text(thing: Thing) -> String {
         Thing::Mask(_) => 'm',
         Thing::Graph(_) => 'g',
         Thing::Media(_) => 'f',
+        Thing::Marker(_) => 'k',
+        Thing::Group(_) => 'a',
     };
     format!("{letter}{}", thing.number())
 }

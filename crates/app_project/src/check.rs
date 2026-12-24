@@ -5,8 +5,8 @@ use crate::project::Homes;
 use crate::refs::Refs;
 use crate::schema;
 use crate::{
-    Address, AnyId, Comp, CompId, EditError, Family, Graph, GraphId, Home, Items, Layer, LayerId, LayerKind, ParamSet,
-    Project, Thing, Value,
+    Address, AnyId, Comp, CompId, EditError, Family, Graph, GraphId, Home, Items, Layer, LayerId, LayerKind, Marker,
+    ParamSet, Project, Thing, Value,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -55,6 +55,15 @@ impl Ids {
         same(new, || format!("{what} {number} has the id of something else"))
     }
 
+    fn take_markers(&mut self, markers: &[Marker], home: Home) -> Result<(), EditError> {
+        for marker in markers {
+            self.take(marker.id, home, "marker")?;
+            let sane = marker.length.0 >= 0 && marker.frame.0.abs() <= MAX_FRAME && marker.length.0 <= MAX_FRAME;
+            same(sane, || format!("marker {} is not at a real time", marker.id.number()))?;
+        }
+        Ok(())
+    }
+
     fn take_items(&mut self, items: &Items, holder: Thing) -> Result<(), EditError> {
         for (family, item) in items.all() {
             self.take(item.id, Home::Holder(holder), family.code())?;
@@ -96,6 +105,7 @@ fn check_comp(comp: &Comp, ids: &mut Ids) -> Result<(), EditError> {
         same(id == &layer.id, || format!("layer {} is filed under another id", layer.id.number()))?;
         check_layer(comp, layer)?;
         ids.take_items(&layer.items, Thing::Layer(layer.id))?;
+        ids.take_markers(&layer.markers, Home::Holder(Thing::Layer(layer.id)))?;
     }
     for (id, mask) in &comp.masks {
         ids.take(mask.id, home, "mask")?;
@@ -104,6 +114,12 @@ fn check_comp(comp: &Comp, ids: &mut Ids) -> Result<(), EditError> {
         same(there, || format!("mask {} follows a layer that is not in its comp", mask.id.number()))?;
         check_params(&mask.params, mask.id.number(), |_, _| None)?;
         ids.take_items(&mask.items, Thing::Mask(mask.id))?;
+    }
+    ids.take_markers(&comp.markers, home)?;
+    for group in &comp.groups {
+        ids.take(group.id, home, "group")?;
+        let there = group.layers.iter().all(|l| comp.layers.contains_key(l));
+        same(there, || format!("group {} has a layer that is not in its comp", group.id.number()))?;
     }
     Ok(())
 }
@@ -170,6 +186,8 @@ fn check_refs(project: &Project, homes: &Homes) -> Result<(), EditError> {
             Thing::Layer(id) => homes.contains_key(&id.number()),
             Thing::Mask(id) => homes.contains_key(&id.number()),
             Thing::Item(id) => homes.contains_key(&id.number()),
+            Thing::Marker(id) => homes.contains_key(&id.number()),
+            Thing::Group(id) => homes.contains_key(&id.number()),
         };
         if !there {
             lost = Some(thing);

@@ -30,6 +30,8 @@ impl Edit<'_> {
             sound_off: false,
             params: ParamSet::default(),
             items: Default::default(),
+            markers: Vec::new(),
+            color: None,
         };
         let home = Arc::clone(self.project.comp(comp).ok_or(EditError::Missing("the comp"))?);
         // The layer's own size may come from one of its values, so those are set before the sizes are asked for.
@@ -51,10 +53,11 @@ impl Edit<'_> {
         self.comp(comp)?.layers.get_mut(&id).map(Arc::make_mut).ok_or(EditError::Missing("the layer"))
     }
 
-    /// Moves a layer in time, with all its keys. Never change `span.start` to move a layer: the keys would stay behind.
+    /// Moves a layer in time, with all its keys and markers. Never change `span.start` to move a layer: the keys would stay behind.
     pub fn move_layer(&mut self, id: LayerId, by: Frame) -> Result<(), EditError> {
         let layer = self.layer(id)?;
         layer.span = layer.span.moved(by);
+        layer.markers.iter_mut().for_each(|m| m.frame = m.frame + by);
         for params in layer.param_sets_mut() {
             params.iter_mut().for_each(|(_, prop)| prop.keys.iter_mut().for_each(|k| k.frame = k.frame + by));
         }

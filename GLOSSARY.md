@@ -10,6 +10,8 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `thing` | Anything with an id that can be pointed at | `crates/app_project/src/thing.rs` |
 | `layer` | One thing on a track: solid, image, video, comp ... | `crates/app_project/src/layer.rs` |
 | `span` | When a layer is there. `end` is the first frame without it | same |
+| `marker` | A mark in time on a comp or a layer, in frames of the comp. `length` 0 = a point | `crates/app_project/src/marker.rs` |
+| `group` (layers) | A saved choice of layers in a comp. Nothing moves because of it | same |
 | `item` | A part in a list on a layer, mask or graph: an effect, a shape, an animator, a node | `crates/app_project/src/item.rs` |
 | `family` | Which list: effects, shapes, animators, nodes | same |
 | `holder` | The layer, mask or graph a part is on | same |

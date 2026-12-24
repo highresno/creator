@@ -32,9 +32,7 @@ impl Edit<'_> {
             Thing::Layer(id) => Ok(&mut self.layer(id)?.items),
             Thing::Mask(id) => Ok(&mut self.mask(id)?.items),
             Thing::Graph(id) => Ok(&mut self.graph(id)?.items),
-            Thing::Comp(_) | Thing::Track(_) | Thing::Item(_) | Thing::Media(_) => {
-                Err(EditError::Missing("a list of parts"))
-            }
+            _ => Err(EditError::Missing("a list of parts")),
         }
     }
 

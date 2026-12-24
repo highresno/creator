@@ -1,4 +1,4 @@
-use crate::{AnyId, CompId, GraphId, ItemId, LayerId, MaskId, MediaId, ParamKey, TrackId};
+use crate::{AnyId, CompId, GraphId, GroupId, ItemId, LayerId, MarkerId, MaskId, MediaId, ParamKey, TrackId};
 use serde::{Deserialize, Serialize};
 
 /// Anything that can be pointed at, by its id. The ONE type for "which one": the owner of a value, the source of a
@@ -14,6 +14,9 @@ pub enum Thing {
     Mask(MaskId),
     Graph(GraphId),
     Media(MediaId),
+    Marker(MarkerId),
+    /// A saved choice of layers.
+    Group(GroupId),
 }
 
 /// The kinds of `Thing`, for a value that may only point at one of them.
@@ -26,6 +29,8 @@ pub enum ThingKind {
     Mask,
     Graph,
     Media,
+    Marker,
+    Group,
 }
 
 impl Thing {
@@ -38,6 +43,8 @@ impl Thing {
             Self::Mask(id) => id.number(),
             Self::Graph(id) => id.number(),
             Self::Media(id) => id.number(),
+            Self::Marker(id) => id.number(),
+            Self::Group(id) => id.number(),
         }
     }
 
@@ -50,6 +57,8 @@ impl Thing {
             Self::Mask(_) => ThingKind::Mask,
             Self::Graph(_) => ThingKind::Graph,
             Self::Media(_) => ThingKind::Media,
+            Self::Marker(_) => ThingKind::Marker,
+            Self::Group(_) => ThingKind::Group,
         }
     }
 }
@@ -59,9 +68,9 @@ impl Thing {
 pub enum Home {
     /// Comps, media and graphs belong to the project itself.
     Project,
-    /// Tracks, layers and masks.
+    /// Tracks, layers, masks, groups of layers and the comp's own markers.
     Comp(CompId),
-    /// Items: the layer, mask or graph whose list they are in.
+    /// Items: the layer, mask or graph whose list they are in. Markers on a layer: that layer.
     Holder(Thing),
 }
 

@@ -36,6 +36,7 @@ impl Edit<'_> {
                 masks.push(mask);
             }
             (layer.id, layer.track) = (id, copy.track);
+            layer.markers.iter_mut().for_each(|m| m.id = self.new_id());
             self.renew(&mut layer.params, &mut layer.items, &mut new_ids);
             layers.push((layer, copy.by));
         }
@@ -50,6 +51,7 @@ impl Edit<'_> {
             layer.change_refs(&to);
             let id = layer.id;
             self.file_items(&layer.items, Thing::Layer(id));
+            layer.markers.iter().for_each(|m| self.file(m.id, Home::Holder(Thing::Layer(id))));
             self.comp(comp)?.layers.insert(id, Arc::new(layer));
             self.file(id, Home::Comp(comp));
             self.move_layer(id, by)?;
