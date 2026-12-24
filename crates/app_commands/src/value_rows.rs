@@ -68,7 +68,7 @@ pub fn shared_values(project: &Project, effect: &Item) -> Vec<Address> {
         let owner = Thing::Item(item.id);
         for spec in project.rows(owner) {
             let at = Address { owner, param: ParamKey::new(&spec.key) };
-            let moves = |p: &Prop| p.is_animated() || used == Shared::Node && p.expression.is_some();
+            let moves = |p: &Prop| p.is_animated() || p.expression.is_some();
             let always = used == Shared::Shape && spec.key == "path";
             if always || project.prop(&at).is_some_and(moves) {
                 out.push(at);
@@ -147,11 +147,11 @@ pub fn value_rows(project: &Project, layer: &Layer, open: &OpenRows) -> Vec<Valu
     out
 }
 
-/// What "show keyed values" opens: what is animated, and the row with the speaker of a clip that has sound.
+/// What "show keyed values" opens: what has keyframes or code, and the row with the speaker of a clip that has sound.
 fn worth_showing(project: &Project, layer: &Layer) -> BTreeSet<Address> {
     let all = value_groups(project, layer);
     let sound = |at: &Address| has_speaker(project, layer, at);
-    let keyed = |at: &Address| project.prop(at).is_some_and(Prop::is_animated);
+    let keyed = |at: &Address| project.prop(at).is_some_and(|p| p.is_animated() || p.expression.is_some());
     all.into_iter().flat_map(|(_, values)| values).filter(|at| keyed(at) || sound(at)).collect()
 }
 

@@ -235,6 +235,12 @@ fn value_row(
     let ink = if desk.app.is_changed_by_hand(at) { tokens::ACCENT } else { tokens::TEXT_MUTED };
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, ink);
     ui.set_opacity(was);
+    if spec.can_have_code() {
+        let button = egui::Align2::RIGHT_CENTER.align_size_within_rect(vec2(tokens::ICON, tokens::CONTROL_TINY), label);
+        // In the gap before the field, so that it lies over the name as little as it can.
+        let button = button.translate(vec2(tokens::SPACE_2 - 2.0, 0.0));
+        code::whip_from_row(ui, desk, at, (row, button), id);
+    }
 }
 
 /// How high [`one`] needs its row now, `usual` for a field like most.

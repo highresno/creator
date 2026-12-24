@@ -154,6 +154,10 @@ const SCENES: &[Scene] = &[
         write_code(a, "time * 10");
         Registry::default().run("value.expression_toggle", a).unwrap();
     }),
+    ("with copied code", THREE, |a| {
+        a.session.copied_code = Some("time * 10".to_owned());
+        point_at(a, "opacity");
+    }),
     ("in space, with a camera", &["layer.new_solid", "layer.new_solid", "layer.new_camera", "layer.select_all"], |a| {
         a.go_to(Frame(15));
     }),
@@ -581,6 +585,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         (&four("layer.new_solid"), nothing, &[], |a| {
             point_at(a, "opacity");
             Registry::default().run("value.copy_value", a).unwrap();
+            a.session.copied_code = Some("time * 10".to_owned());
             point_at(a, "rotation");
         }),
         (&four("layer.new_solid"), nothing, &[], |a| {

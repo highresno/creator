@@ -126,6 +126,21 @@ pub fn address(eval: &Eval<'_>, at: &Address, to: &Address, component: Option<us
     Some(with_part(code, prop, part))
 }
 
+/// The code for a value that follows `to`, when he pulls a line from the one to the other. From a pair to one number of
+/// another pair: only that number follows, and the other one stays his own.
+pub fn following(eval: &Eval<'_>, at: &Address, to: &Address, component: Option<usize>) -> Option<String> {
+    let parts = |at: &Address| eval.project().prop(at).map_or(0, |p| p.base.numbers().len());
+    match (parts(at), parts(to), component) {
+        (2, 2, Some(part)) => {
+            let code = address(eval, at, to, component, true)?;
+            Some(if part == 0 { format!("[{code}, value[1]]") } else { format!("[value[0], {code}]") })
+        }
+        (2, 1, _) => address(eval, at, to, None, true).map(|code| format!("[{code}, {code}]")),
+        (1, 2, None) => address(eval, at, to, Some(0), true),
+        _ => address(eval, at, to, component, false),
+    }
+}
+
 fn with_part(code: String, to: &app_project::Prop, part: Option<usize>) -> String {
     match part {
         Some(n) if to.base.numbers().len() > 1 => format!("{code}[{n}]"),

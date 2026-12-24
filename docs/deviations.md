@@ -164,3 +164,8 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Enter takes the lit word when he has gone to it with the arrows, or when what he has written is not a word by itself. Else it ends the writing. Esc first closes the list | He was left with half a word | yes |
 | 2026-12-24 | A text layer has a row with its text. A press writes in the picture; it can have an expression | There was no place to put one | yes |
 | 2026-12-24 | A word that a layer or a value does not have is told by name | It went on as nothing, and something else was said to be wrong | yes |
+| 2026-12-24 | A number in an expression is dragged where it stands, and one with a name (`var speed = 2`) also has a row under the code | He sets a wiggle by looking at the picture | yes |
+| 2026-12-24 | A line can be pulled from the row of a value itself. From X to X only that number follows | One layer follows another without writing | yes |
+| 2026-12-24 | The curve of a value with code is red where the code does not work, and is worked out a little at a time | The prototype showed nothing there, and the window must never wait | yes |
+| 2026-12-24 | `U` opens values with an expression too, and the value search finds them with "expression", also those that do not work | There was no way to see where the code was | yes |
+| 2026-12-24 | Copy expression and Paste expression, on all picked layers. A name in it means what has that name where it is pasted | As in After Effects | yes |

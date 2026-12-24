@@ -39,12 +39,14 @@ command.file.open_project	4	not_verified	video_app/tests/window/files.rs::files_
 command.file.save_project_as	4	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
 command.name.number	4	not_verified	video_app/tests/window/fields.rs::picked_layers_are_numbered_from_the_menu_of_the_name
 command.name.reset	4	not_verified	video_app/tests/window/parts.rs::an_effect_is_renamed_from_its_menu_and_backspace_brings_its_name_back
+command.value.copy_expression	4	not_verified	video_app/tests/window/code_tools.rs::code_is_copied_to_the_same_value_of_all_picked_layers
 command.value.copy_value	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
 command.value.expression	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
 command.value.expression_bake	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
 command.value.expression_remove	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
 command.value.expression_toggle	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
 command.value.paste_driver	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
+command.value.paste_expression	4	not_verified	video_app/tests/window/code_tools.rs::code_is_copied_to_the_same_value_of_all_picked_layers
 command.value.remove_driver	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
 command.value.select_driven	4	not_verified	video_app/tests/window/fields.rs::a_value_says_what_it_follows_and_the_other_one_finds_it
 command.app.search	5	not_verified	video_app/tests/window/main.rs::search_adds_an_effect_and_properties_shows_it

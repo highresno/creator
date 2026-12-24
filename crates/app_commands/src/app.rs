@@ -84,6 +84,8 @@ pub struct Session {
     pub typing: Option<Typing>,
     /// The value he copied.
     pub copied: Option<Copied>,
+    /// The code he copied, with the names he sees: on another value it reads what has those names there.
+    pub copied_code: Option<String>,
 }
 
 /// What the pointer is on, for commands about one value or one name. While a menu or search is open it is what the

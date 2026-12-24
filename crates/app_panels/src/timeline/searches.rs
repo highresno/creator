@@ -219,7 +219,14 @@ impl Searches {
             for (_, found) in &hits {
                 let (sign, caption) = (sign(found), caption(desk, found, layers));
                 let current = desk.app.is_found_open(found);
-                let row = Row { words: &found.name, icon: Some(&sign), caption: &caption, current, ..Row::default() };
+                let row = Row {
+                    words: &found.name,
+                    icon: Some(&sign),
+                    caption: &caption,
+                    current,
+                    danger: found.has_fault(),
+                    ..Row::default()
+                };
                 if m.row(&row) == Pointed::Chosen {
                     chosen = Some(found);
                 }
@@ -337,6 +344,11 @@ impl Searches {
 }
 
 fn score(found: &Found, typed: &str) -> Option<u32> {
+    // A value with code has a line of its own too. This one is for who looks for code.
+    if found.is_code() && found.wanted.value.is_some() {
+        let by_name = typed.trim().is_empty() || app_labels::find::fits(&found.name, typed).is_some();
+        return app_labels::find::fits(&format!("{} {}", found.group, found.name), typed).filter(|_| !by_name);
+    }
     let whole = format!("{} {}", found.group, found.name);
     let also = if found.wanted.value.is_none() { Vec::new() } else { vec![whole.as_str()] };
     app_labels::find::score_words(&found.name, &also, typed)
@@ -367,6 +379,9 @@ fn caption(desk: &Desk, found: &Found, layers: usize) -> String {
 
 /// An effect has its own, the values of a layer that of the command they belong to.
 fn sign(found: &Found) -> String {
+    if found.is_code() {
+        return of_command("value.expression");
+    }
     let code = match (&*found.wanted.group, found.wanted.value.as_ref().map(|v| v.as_str())) {
         // What a kind of layer has of its own.
         (group, _) if group.starts_with("name.") => {

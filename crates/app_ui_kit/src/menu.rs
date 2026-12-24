@@ -369,6 +369,7 @@ impl<'a> Menu<'a> {
             lit,
             current: row.current,
             grey: row.grey,
+            danger: row.danger,
         };
         let response = search_box::line(self.ui, &look);
         if response.hovered() && self.ui.input(|i| i.pointer.delta() != Vec2::ZERO) {

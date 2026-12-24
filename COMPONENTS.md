@@ -77,7 +77,9 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Running the code on a value | `Scripts`, given to `Eval` | `crates/app_expr/src/engine.rs` |
 | Writing, turning off, removing an expression, or making keyframes of it | `set`, `turn`, `remove`, `to_keys` | `crates/app_expr/src/changes.rs` |
 | Code as he sees it and as it is saved, and the code for a value he points at | `shown`, `written`, `address` | `crates/app_expr/src/written.rs` |
-| What is wrong with an expression, in words | `fault_text` | same |
+| The numbers in code, and the code with another one | `numbers`, `with_number` | `crates/app_expr/src/numbers.rs` |
+| The code for a value that follows another one | `following` | `crates/app_expr/src/written.rs` |
+| What is wrong with an expression, in words | `fault_text` | `crates/app_expr/src/written.rs` |
 | The name of anything in the project, as it is shown | `app_labels::thing` | `crates/app_labels/src/lib.rs` |
 | The picture of a comp at a moment | `Renderer`, for the window `Engine` | `crates/app_render/src/engine.rs` |
 | Outlines, letters and brush strokes on a picture | `Marks`, then `Passes::lay_marks` | `crates/app_render/src/marks/list.rs` |
@@ -192,6 +194,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The font of a text, its style and what else it can do | come with `fields::control`; the style row: `fields::font_style` | `fields/font.rs` |
 | A list of layers, masks, files or comps to point at | comes with `fields::control`; what is in it: `App::may_point_at` | `fields/thing.rs` |
 | The code editor of a value, and its line under a row | `fields::code::open`, `line` | `fields/code.rs` |
+| The `=` of a value with code, and the line pulled from its row | `fields::code::small_sign`, `whip_from_row` | same |
 | The menu of a value | comes with `fields::control` | `fields/value_menu.rs` |
 | How a number is shown, typed and dragged | `shown`, `typed`, `dragged`, `rounded` | `numbers.rs` |
 | A field he writes in | `text_input::over`, `text_input::bare` | `text_input.rs` |

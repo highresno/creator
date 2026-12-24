@@ -1,6 +1,7 @@
 //! The rows of values under a track: on the left the value with its field, on the right its keyframes.
 
 use super::clips::draw_key;
+use super::curves;
 use super::names::colored;
 use super::parts;
 use super::rows::{Holds, on_track};
@@ -12,7 +13,7 @@ use app_commands::value_search::group_code;
 use app_project::schema::GRAPH_EFFECT;
 use app_project::{Address, Family, KeyId, LayerKind, Thing};
 use app_ui_kit::buttons::{Button, tip};
-use app_ui_kit::fields::{Columns, Field, control};
+use app_ui_kit::fields::{Columns, Field, code, control};
 use app_ui_kit::icons::{icon, of_item, of_part};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::{bottom_line, diamond, hairline, text_in, width};
@@ -48,7 +49,8 @@ pub fn name(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, row: &Valu
             }
         }
         ValueRow::Value { at, group, inside } => {
-            if response.hovered() && !menu::any_open(ui.ctx()) {
+            let pulled_to = desk.pulling && ui.rect_contains_pointer(rect);
+            if pulled_to || response.hovered() && !menu::any_open(ui.ctx()) {
                 desk.app.session.pointed.value = Some(at.clone());
                 desk.app.session.pointed.component = None;
             }
@@ -225,7 +227,16 @@ fn value(
     let color = if hovered { tokens::TEXT } else { tokens::TEXT_MUTED };
     let mark = shared.flatten();
     let room = if mark.is_some() { room.with_max_x(room.right() - tokens::CONTROL_TINY) } else { room };
-    let end = names(ui, desk, &parts, room, color);
+    let has_code = desk.app.store.project().prop(at).is_some_and(|p| p.expression.is_some());
+    let room = if has_code { room.with_max_x(room.right() - tokens::CONTROL_TINY) } else { room };
+    let mut end = names(ui, desk, &parts, room, color);
+    if has_code {
+        code::small_sign(ui, desk, at, small(end + 2.0), id);
+        end += tokens::CONTROL_TINY;
+    } else if spec.can_have_code() {
+        let button = small(field.right() - taken - tokens::SPACE_1 - tokens::CONTROL_TINY);
+        code::whip_from_row(ui, desk, at, (rect, button), id);
+    }
     if let Some((sign, words)) = mark {
         let place = small(end + 2.0);
         icon(ui.painter(), &sign, place.center(), tokens::ICON_SMALL, tokens::TEXT_MUTED);
@@ -332,6 +343,7 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, over: Option<KeyId>) {
             }
             ValueRow::Group { .. } => {}
             ValueRow::Value { at, .. } => {
+                curves::draw(ui, desk, sight, &clip.layer, at, strip);
                 let only_sound = matches!(clip.layer.kind, LayerKind::Audio { .. });
                 if has_speaker(desk.app.store.project(), &clip.layer, at) && !only_sound {
                     let inside = along.shrink2(vec2(0.0, tokens::HAIRLINE));
