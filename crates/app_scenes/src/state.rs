@@ -78,6 +78,8 @@ pub(crate) struct State {
     /// Every pass that has been asked for, so they are all made at once.
     pub passes: HashMap<(Arc<Path>, View), BTreeSet<ScenePass>>,
     pub faults: HashMap<(Arc<Path>, Arc<str>, View), SceneFault>,
+    /// What went wrong since he was told last, and in which scene.
+    pub news: Vec<(String, SceneFault)>,
     /// The program itself can not be had.
     pub no_program: Option<SceneFault>,
     pub crashes: HashMap<Shot, u32>,
@@ -95,6 +97,13 @@ impl State {
     pub fn shot(&self, wish: &Wish, quality: Quality) -> Option<Shot> {
         let state = wish.strict.as_ref().or_else(|| self.sources.get(&wish.file)?.now())?.clone();
         Some(Shot { file: wish.file.clone(), state, view: wish.view.clone(), frame: wish.frame, quality })
+    }
+
+    pub fn fault_of(&self, file: &Arc<Path>, view: &View) -> Option<SceneFault> {
+        let Some(now) = self.sources.get(file).and_then(Source::now) else {
+            return Some(SceneFault::Missing(file.display().to_string()));
+        };
+        self.faults.get(&(file.clone(), now.clone(), view.clone())).or(self.no_program.as_ref()).cloned()
     }
 
     /// The best there is of it in memory.

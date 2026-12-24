@@ -18,6 +18,7 @@ app_labels.workspace = true
 app_media.workspace = true
 app_panels.workspace = true
 app_render.workspace = true
+app_scenes.workspace = true
 app_project.workspace = true
 app_text.workspace = true
 app_time.workspace = true
@@ -33,6 +34,7 @@ serde_json.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
+tempfile = "3"
 app_path.workspace = true
 app_paint.workspace = true
 egui_kittest.workspace = true

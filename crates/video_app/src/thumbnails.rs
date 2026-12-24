@@ -73,7 +73,7 @@ impl Known {
             media: media.and_then(|m| project.media_item(m)).cloned(),
             revision: (is_comp || layer.as_deref().is_some_and(follows)).then(|| app.store.revision()),
             layer,
-            round: if is_comp || media.is_some() { app.files.round() } else { 0 },
+            round: if is_comp || media.is_some() { app.media_round() } else { 0 },
             fonts: app.fonts.clone(),
             arrived,
             is_waiting: false,

@@ -40,6 +40,7 @@ impl App {
         self.requests.clear();
         self.store = store;
         self.files.drop_asked();
+        self.scenes.forget();
         let first = self.store.project().comps().next().map(|c| c.id);
         if let Some(comp) = first {
             self.open_comp(comp);

@@ -20,6 +20,30 @@ struct Held {
     before: Option<Pos2>,
 }
 
+/// A dialog that is opened with a request, and closed by him.
+#[derive(Default)]
+pub struct Opened {
+    pub dialog: Dialog,
+    is_open: bool,
+}
+
+impl Opened {
+    pub fn open(&mut self) {
+        self.is_open = true;
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.is_open
+    }
+
+    /// Draws nothing while it is closed.
+    pub fn show(&mut self, ctx: &Context, name: &str, title: &str, size: [f32; 2], draw: impl FnOnce(&mut Ui, Rect)) {
+        if self.is_open {
+            ((), self.is_open) = self.dialog.show(ctx, name, title, size.into(), draw);
+        }
+    }
+}
+
 impl Dialog {
     /// Gives what `draw` gives, and whether it stays open. `size` is made smaller when the window has less room.
     pub fn show<T>(

@@ -8,8 +8,10 @@ use app_commands::{ActsOn, App, LayoutFacts, MediaPlace, Refused, Registry};
 use app_path::{Form, NewShape, add_shape};
 use app_project::content::{BrushStroke, Contour, Drawing, Font, Path, PathPoint};
 use app_project::{
-    Address, Edit, Family, FileAbout, LayerKind, MediaFacts, MediaKind, Name, NewMedia, Project, Span, Thing, Value,
+    Address, Edit, Family, FileAbout, LayerKind, MediaFacts, MediaKind, Name, NewMedia, Project, ScenePass,
+    SceneSource, Span, Thing, Value,
 };
+use app_scenes::{SceneLink, SceneProgram, SceneSetup};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -279,6 +281,11 @@ const SCENES: &[Scene] = &[
     ("a mask nobody uses", &["layer.new_solid", "mask.new", "part.delete"], |_| {}),
     ("a comp in a comp", &["layer.new_solid", "layer.precompose"], |_| {}),
     ("a program that updates itself", &[], handed_out),
+    ("3D scenes", &["comp.new"], add_scenes),
+    ("3D scenes, no program can be reached", &["comp.new"], |a| {
+        add_scenes(a);
+        a.scenes = Default::default();
+    }),
 ];
 
 /// A blur and a math node on a graph.
@@ -423,6 +430,28 @@ fn add_files(app: &mut App) -> Vec<Thing> {
     made.into_iter().map(Thing::Media).collect()
 }
 
+/// Two layers that show 3D scenes, and a way to a 3D program that is not there.
+fn add_scenes(app: &mut App) {
+    let folder = std::env::temp_dir().join(format!("every_command_{}", std::process::id()));
+    let program = Some(SceneProgram::at(folder.join("none")));
+    let link = SceneLink::start(SceneSetup { folder, signs: None, program, most_bytes: 0 }).unwrap();
+    app.scenes.start(Arc::new(link), Arc::new(|| {}));
+    let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
+    let facts = MediaFacts { kind: MediaKind::Video, size: [64, 36], fps: None, seconds: 2.0, has_sound: false };
+    let file = NewMedia { path: "a.blend".into(), facts, about: FileAbout::default(), color_profile: None };
+    let source = |scene: &str| SceneSource { scene: scene.into(), camera: None, pass: ScenePass::Picture, first: 1 };
+    let new = ["One", "Two"].map(|s| (file.clone(), source(s))).to_vec();
+    let made = app.store.edit("add", app.place(), |e| {
+        let media = e.add_scenes(new, None, 0);
+        let layers = media.into_iter().zip([0, 20]).map(|(media, start)| {
+            let span = Span { start: Frame(start), end: Frame(start + 10) };
+            e.add_layer(comp, track, span, LayerKind::Video { media }, Name::Source)
+        });
+        layers.collect::<Result<Vec<_>, _>>()
+    });
+    app.pick(made.unwrap());
+}
+
 fn handed_out(app: &mut App) {
     let installed = Some((app_update::Channel::Experimental, "a1".into()));
     app.updates = app_update::Updates::only_showing(app_update::Look { installed, ..Default::default() });
@@ -438,7 +467,7 @@ type Seen = (Arc<Project>, app_commands::Session, [String; 3], app_commands::nod
 
 fn look(app: &App) -> Seen {
     let kept = [
-        format!("{}", app.requests.len() + app.file_requests.len()),
+        format!("{} {}", app.requests.len() + app.file_requests.len(), app.scenes.asked()),
         format!("{:?}", app.copied_clips),
         format!("{:?}", app.searches),
     ];

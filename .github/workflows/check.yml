@@ -20,3 +20,24 @@ jobs:
           path: .libs
           key: libs-${{ hashFiles('.cargo/config.toml', 'xtask/src/libs.rs') }}
       - run: cargo xtask check
+  # By itself, so the slow download of the 3D program never holds up the rest.
+  scenes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers nasm clang libxkbcommon0 libsm6 libxi6 libxxf86vm1 libxfixes3 libgl1 libegl1
+      - run: rustup toolchain install 1.97.0 --profile minimal && rustup default 1.97.0
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: .libs
+          key: libs-${{ hashFiles('.cargo/config.toml', 'xtask/src/libs.rs') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install bpy==5.3.1
+      - run: cargo xtask libs
+      - run: |
+          export SCENE_LIBRARY="$(command -v python)"
+          cargo test -p app_scenes
+          cargo test -p video_app --test window scenes

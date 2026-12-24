@@ -16,5 +16,5 @@ mod work_file;
 pub use log_file::write_log_in;
 pub use one_window::{Leaving, OneWindow};
 pub use picture::graphics_setup;
-pub use window::Window;
+pub use window::{SCENES_FOLDER, Window};
 pub use work_file::let_go_of_file;

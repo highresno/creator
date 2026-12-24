@@ -126,6 +126,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Films, images and Blender scenes as one kind of media, for the viewer and the export | `WithScenes` around `Files` | `crates/app_scenes/src/pictures.rs` |
 | Which frames of which scenes a comp needs, and which are not made yet | `runs`, `SceneLink::not_made` | `crates/app_scenes/src/runs.rs` |
 | The camera and the empties of a scene as layers | `Tracks::add_layers` | `crates/app_scenes/src/layers.rs` |
+| Blender scenes in the app: import, other cameras and passes, the list for a comp, camera and empties as layers | `App::scenes`, `App::scene_list` | `crates/app_commands/src/scenes.rs` |
+| The rows of what must be made of the scenes in a comp | `scenes::rows` | `crates/app_panels/src/scenes.rs` |
 | Everything else about Blender: what is in a file, cameras and empties, finished pictures | `SceneLink` | `crates/app_scenes/src/link.rs` |
 
 ## On screen (`crates/app_ui_kit/src/`)
@@ -160,7 +162,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A field he writes in | `text_input::over`, `text_input::bare` | `text_input.rs` |
 | The frame, head, sign and tabs of an area | `panel::area`, `panel::sign`, `panel::tab_row` | `panel.rs` |
 | Fields and marks that show where something carried will land | `landing::field`, `landing::target`, `landing::carried` | `landing.rs` |
-| A window over the panels that he can move: settings, export | `Dialog` | `dialog.rs` |
+| A window over the panels that he can move: settings, export | `Dialog`; opened by a request: `Opened` | `dialog.rs` |
 | Pages and views to choose between | `buttons::nav_row` | `buttons.rs` |
 | What he has chosen in the settings | `App::preferences` | `crates/app_commands/src/preferences.rs` |
 | A row that is not a value of the project | `rows::plain` | `rows.rs` |

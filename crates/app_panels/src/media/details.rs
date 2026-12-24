@@ -67,6 +67,16 @@ impl Media {
         line(ui, label("length"), &length, Type::Number);
         line(ui, label("format"), &cell(Column::Format), Type::Label);
         self.color(ui, desk, entry);
+        if let Some(scene) = entry.item.as_ref().and_then(|i| i.scene.as_ref()) {
+            line(ui, text("media.scene"), &scene.scene, Type::Label);
+            line(
+                ui,
+                text("media.scene_camera"),
+                scene.camera.as_deref().unwrap_or(text("media.scene_own_camera")),
+                Type::Label,
+            );
+            line(ui, text("media.scene_pass"), of("scene_pass", scene.pass.code()), Type::Label);
+        }
         if let Some(item) = &entry.item {
             if entry.kind != EntryKind::Audio {
                 let alpha = if item.about.alpha { "media.yes" } else { "media.no" };

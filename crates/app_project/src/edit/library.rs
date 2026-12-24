@@ -41,11 +41,27 @@ impl Edit<'_> {
         let made = self.add_files(files, bin, added);
         for (id, source) in made.iter().zip(sources) {
             if let Ok(item) = self.media_item(*id) {
-                item.name = Name::own(&source.scene);
+                item.name = scene_name(&source);
                 item.scene = Some(source);
             }
         }
         made
+    }
+
+    /// As `change_file`, with a scene in the place of a file or of another scene.
+    pub fn change_scene(
+        &mut self,
+        id: MediaId,
+        (file, source): (NewMedia, SceneSource),
+        same: bool,
+    ) -> Result<(), EditError> {
+        self.change_file(id, file, same)?;
+        let item = self.media_item(id)?;
+        if !same {
+            item.name = scene_name(&source);
+        }
+        item.scene = Some(source);
+        Ok(())
     }
 
     /// Another file in the place of this one, on every layer that shows it. `same` = it is the same film found
@@ -55,6 +71,7 @@ impl Edit<'_> {
         let old = item.facts.clone();
         (item.path, item.facts, item.about) = (file.path, file.facts, file.about);
         item.color.from_file = file.color_profile;
+        item.scene = None;
         if !same {
             item.name = Name::own(item.file_name());
             item.color = ColorChoice { from_file: item.color.from_file.take(), ..ColorChoice::default() };
@@ -252,4 +269,12 @@ pub(crate) fn check_library(project: &crate::Project) -> Result<(), EditError> {
         }
     }
     Ok(())
+}
+
+/// He gave the scene and its camera their names. Which pass it is, the app says in its own words.
+fn scene_name(source: &SceneSource) -> Name {
+    match &source.camera {
+        Some(camera) => Name::own(&format!("{} {camera}", source.scene)),
+        None => Name::own(&source.scene),
+    }
 }

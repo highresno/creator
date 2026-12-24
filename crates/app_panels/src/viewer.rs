@@ -591,7 +591,7 @@ pub(crate) fn step_time(desk: &mut Desk, frames: f32) {
 }
 
 /// 25, 23.976: no more figures than it needs.
-fn rate(fps: app_time::Fps) -> String {
+pub(crate) fn rate(fps: app_time::Fps) -> String {
     let text = format!("{:.3}", fps.per_second());
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }

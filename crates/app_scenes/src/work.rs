@@ -204,6 +204,7 @@ impl Work<'_> {
         };
         if let Some(fault) = fault {
             log::warn!("a scene can not be shown: {fault}");
+            state.news.push((shot.view.scene.clone(), fault.clone()));
             match fault {
                 SceneFault::NoProgram | SceneFault::NotStarted(_) => state.no_program = Some(fault),
                 fault => _ = state.faults.insert((shot.file.clone(), shot.state.clone(), shot.view.clone()), fault),
@@ -284,7 +285,7 @@ impl Work<'_> {
 
 impl Shared {
     /// The one that was chosen, else the one he works in, else the newest there is.
-    fn program(&self) -> Option<SceneProgram> {
+    pub fn program(&self) -> Option<SceneProgram> {
         let told = self.lock().told_program.clone();
         self.setup.program.clone().or_else(|| told.map(SceneProgram::at)).or_else(SceneProgram::find)
     }

@@ -18,6 +18,7 @@ mod nodes;
 mod parts;
 mod pictures;
 mod properties;
+mod scenes;
 mod settings;
 mod space;
 mod timeline;

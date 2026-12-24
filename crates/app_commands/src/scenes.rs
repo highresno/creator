@@ -1,0 +1,414 @@
+//! 3D scenes in the project: into it, out of it again as frames to make, and what he asks the 3D program for.
+//!
+//! The program is slow to answer, so every question goes on a thread of its own and is taken in by the next frame of the
+//! window. An answer for a project that is no longer open is thrown away.
+
+use crate::files::now;
+use crate::needs::when;
+use crate::{ActsOn, App, Command, FilesFor, Need, Notice, Reason, ViewRequest};
+use app_project::{
+    CompId, EditError, FileAbout, LayerId, LayerKind, MediaId, MediaItem, NewMedia, Project, ScenePass, SceneSource,
+    StoreId, Thing,
+};
+use app_scenes::{FinalsState, RunState, SceneFacts, SceneFault, SceneLink, Tracks, runs};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+/// Tells the window that there is an answer.
+type Wake = Arc<dyn Fn() + Send + Sync>;
+
+/// The way to the 3D program. The default has none, as on a computer where it could not be made: scenes that are in a
+/// project stay there, and nothing else in the app knows the difference.
+#[derive(Default)]
+pub struct Scenes {
+    line: Option<Line>,
+    /// What there is in files he has asked about. `None` = still being looked into.
+    known: BTreeMap<PathBuf, Option<Vec<SceneFacts>>>,
+    list: SceneList,
+    /// How many times he has asked the 3D program for something. What comes of it is seen later.
+    asked: u64,
+}
+
+struct Line {
+    link: Arc<SceneLink>,
+    wake: Wake,
+    say: Sender<(StoreId, Answer)>,
+    said: Receiver<(StoreId, Answer)>,
+}
+
+enum Answer {
+    File { ask: Option<FilesFor>, file: PathBuf, scenes: Result<Vec<SceneFacts>, SceneFault> },
+    Tracks(Vec<(LayerId, Result<Tracks, SceneFault>)>),
+    Addon(Result<(), SceneFault>),
+    List(ListKey, Vec<RunState>),
+}
+
+/// What of the scenes a comp needs. It is worked out again when anything it stands on has changed.
+#[derive(Default)]
+struct SceneList {
+    asked: Option<ListKey>,
+    is_coming: bool,
+    here: Option<(ListKey, Vec<RunState>)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ListKey {
+    comp: CompId,
+    revision: u64,
+    round: u64,
+    finals: FinalsState,
+}
+
+pub fn is_scene_file(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("blend"))
+}
+
+pub fn commands() -> Vec<Command> {
+    vec![
+        Command::new("scene.list", Need::Comp, ActsOn::WholeComp, |app| {
+            app.requests.push(ViewRequest::OpenScenes);
+            Ok(())
+        }),
+        Command::new("scene.make_all", Need::Check(some_scene_here), ActsOn::WholeComp, |app| {
+            app.make_scenes();
+            Ok(())
+        }),
+        Command::new("scene.add_layers", Need::Check(some_scene_picked), ActsOn::NotLayers, |app| {
+            app.ask_for_tracks();
+            Ok(())
+        }),
+        Command::new("scene.retry", Need::Check(is_linked), ActsOn::NotLayers, |app| {
+            app.scenes.known.clear();
+            app.scenes.asked += 1;
+            app.scenes.link().into_iter().for_each(|link| link.retry());
+            Ok(())
+        }),
+        Command::new("scene.install_addon", Need::Check(is_linked), ActsOn::NotLayers, |app| {
+            app.scenes.asked += 1;
+            app.ask_scenes(|link| Answer::Addon(link.install_addon()));
+            Ok(())
+        }),
+    ]
+}
+
+fn is_linked(app: &App) -> Result<(), Reason> {
+    when(app.scenes.line.is_some(), "no_scene_link")
+}
+
+fn some_scene_here(app: &App) -> Result<(), Reason> {
+    Need::Comp.check(app)?;
+    is_linked(app)?;
+    let project = app.store.project();
+    when(project.media().any(|m| m.scene.is_some()), "no_scene_here")
+}
+
+fn some_scene_picked(app: &App) -> Result<(), Reason> {
+    Need::Targets.check(app)?;
+    is_linked(app)?;
+    when(!app.scene_targets().is_empty(), "not_for_this_layer")
+}
+
+/// The scene a layer shows.
+fn scene_of(project: &Project, layer: LayerId) -> Option<&Arc<MediaItem>> {
+    let LayerKind::Video { media } = project.layer(layer)?.kind else { return None };
+    project.media_item(media).filter(|m| m.scene.is_some())
+}
+
+impl Scenes {
+    pub fn start(&mut self, link: Arc<SceneLink>, wake: Wake) {
+        let (say, said) = channel();
+        self.line = Some(Line { link, wake, say, said });
+    }
+
+    pub fn link(&self) -> Option<&Arc<SceneLink>> {
+        self.line.as_ref().map(|l| &l.link)
+    }
+
+    pub(crate) fn forget(&mut self) {
+        (self.known, self.list) = Default::default();
+    }
+
+    pub fn asked(&self) -> u64 {
+        self.asked
+    }
+
+    /// How far the frames are that he asked to have made.
+    pub fn finals(&self) -> FinalsState {
+        self.link().map(|l| l.finals()).unwrap_or_default()
+    }
+}
+
+impl App {
+    /// Another number means that what is on screen of films or scenes may no longer be right.
+    pub fn media_round(&self) -> u64 {
+        self.files.round() + self.scenes.link().map_or(0, |l| l.round())
+    }
+
+    /// Finds out what these files are, whatever they are. They come into the project by themselves.
+    pub fn look_into(&mut self, ask: FilesFor, files: Vec<PathBuf>) {
+        let (scenes, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| is_scene_file(f));
+        if !files.is_empty() {
+            self.files.look_into(ask, files);
+        }
+        if self.scenes.line.is_none() && !scenes.is_empty() {
+            self.notices.push(Notice { label: SceneFault::NoProgram.code(), about: String::new() });
+        }
+        for file in scenes {
+            self.ask_about(Some(ask), file);
+        }
+    }
+
+    fn ask_about(&self, ask: Option<FilesFor>, file: PathBuf) {
+        self.ask_scenes(move |link| Answer::File { ask, scenes: link.look_into(&file), file });
+    }
+
+    fn ask_scenes(&self, ask: impl FnOnce(&SceneLink) -> Answer + Send + 'static) {
+        let Some(line) = &self.scenes.line else { return };
+        let (link, wake, say, store) = (line.link.clone(), line.wake.clone(), line.say.clone(), self.store.id());
+        let asked = std::thread::Builder::new().name("scene question".to_owned()).spawn(move || {
+            // Nobody listens any more: the app has closed.
+            let _ = say.send((store, ask(&link)));
+            wake();
+        });
+        if let Err(why) = asked {
+            log::error!("no thread for a question about a scene: {why}");
+        }
+    }
+
+    /// Once for each frame.
+    pub(crate) fn look_after_scenes(&mut self) {
+        let Some(line) = &self.scenes.line else { return };
+        let answers: Vec<_> = line.said.try_iter().collect();
+        for (scene, fault) in line.link.take_news() {
+            self.notices.push(Notice { label: fault.code(), about: scene });
+        }
+        for (store, answer) in answers {
+            if store == self.store.id() {
+                self.take_answer(answer);
+            }
+        }
+    }
+
+    /// The scenes the project has now: only about these does the 3D program tell.
+    pub(crate) fn follow_scenes(&self) {
+        if let Some(link) = self.scenes.link() {
+            link.follow(self.store.project());
+        }
+    }
+
+    fn take_answer(&mut self, answer: Answer) {
+        let done = match answer {
+            Answer::File { ask, file, scenes: Ok(scenes) } => {
+                self.scenes.known.insert(file.clone(), Some(scenes.clone()));
+                ask.map_or(Ok(()), |ask| self.take_scenes(ask, &file, &scenes))
+            }
+            Answer::File { ask, file, scenes: Err(why) } => {
+                self.scenes.known.insert(file.clone(), Some(Vec::new()));
+                if ask.is_some() {
+                    self.say_fault(&why, &file.to_string_lossy());
+                }
+                Ok(())
+            }
+            Answer::Tracks(all) => self.add_tracks(&all),
+            Answer::Addon(Ok(())) => {
+                self.notices.push(Notice { label: "message.scene_addon", about: String::new() });
+                Ok(())
+            }
+            Answer::Addon(Err(why)) => {
+                self.say_fault(&why, "");
+                Ok(())
+            }
+            Answer::List(key, list) => {
+                (self.scenes.list.here, self.scenes.list.is_coming) = (Some((key, list)), false);
+                Ok(())
+            }
+        };
+        if let Err(why) = done {
+            log::error!("a scene could not go into the project: {why}");
+        }
+    }
+
+    fn say_fault(&mut self, why: &SceneFault, about: &str) {
+        log::warn!("about a scene: {why}");
+        let name = about.rsplit(['/', '\\']).next().unwrap_or(about);
+        self.notices.push(Notice { label: why.code(), about: name.to_owned() });
+    }
+
+    fn take_scenes(&mut self, ask: FilesFor, file: &Path, scenes: &[SceneFacts]) -> Result<(), EditError> {
+        let place = self.place();
+        match ask {
+            FilesFor::Import(bin) => {
+                let bin = bin.filter(|b| self.store.project().bin(*b).is_some());
+                let new = scenes.iter().map(|s| s.media(file, None, ScenePass::Picture)).collect();
+                let made = self.store.edit("step.import_media", place, |e| Ok(e.add_scenes(new, bin, now())))?;
+                self.session.media.pick(made.into_iter().map(Thing::Media));
+                Ok(())
+            }
+            FilesFor::Change { media, same } => {
+                let Some(new) = self.in_place_of(media, file, scenes) else { return Ok(()) };
+                let step = if same { "media.relink" } else { "media.replace" };
+                self.store.edit(step, place, |e| e.change_scene(media, new, same))
+            }
+            FilesFor::Again(media) => {
+                let Some(new) = self.in_place_of(media, file, scenes) else { return Ok(()) };
+                let is_known = self.store.project().media_item(media).is_some_and(|m| {
+                    (&m.facts, m.about.bytes, m.scene.as_ref()) == (&new.0.facts, new.0.about.bytes, Some(&new.1))
+                });
+                if is_known {
+                    return Ok(());
+                }
+                self.store.edit("media.reload", place, |e| e.change_scene(media, new, true))
+            }
+        }
+    }
+
+    /// The scene of the same name with the camera and the pass he had, else the first there is.
+    fn in_place_of(&self, media: MediaId, file: &Path, scenes: &[SceneFacts]) -> Option<(NewMedia, SceneSource)> {
+        let old = self.store.project().media_item(media)?.scene.as_ref();
+        let same = old.and_then(|old| scenes.iter().find(|s| s.name == old.scene).map(|s| (s, old)));
+        match same {
+            Some((scene, old)) => Some(scene.media(file, old.camera.clone(), old.pass)),
+            None => Some(scenes.first()?.media(file, None, ScenePass::Picture)),
+        }
+    }
+
+    // ---------- other cameras and passes ----------
+
+    /// The cameras of a scene that is in the project. Empty until the file has been looked into; ask again.
+    pub fn scene_cameras(&mut self, item: &MediaItem) -> Vec<String> {
+        let (Some(source), true) = (&item.scene, self.scenes.line.is_some()) else { return Vec::new() };
+        let file = PathBuf::from(&item.path);
+        match self.scenes.known.get(&file) {
+            Some(known) => {
+                let scene = known.iter().flatten().find(|s| s.name == source.scene);
+                scene.map(|s| s.cameras.clone()).unwrap_or_default()
+            }
+            None => {
+                self.scenes.known.insert(file.clone(), None);
+                self.ask_about(None, file);
+                Vec::new()
+            }
+        }
+    }
+
+    /// The same scene once more, seen by another camera or as another pass. It lies beside the first.
+    pub fn add_scene_view(&mut self, of: MediaId, change: impl Fn(&mut SceneSource)) -> Result<(), EditError> {
+        let item = self.store.project().media_item(of).ok_or(EditError::Missing("the scene"))?.clone();
+        let mut source = item.scene.clone().ok_or(EditError::Missing("the scene"))?;
+        change(&mut source);
+        let known = self.store.project().media().find(|m| m.path == item.path && m.scene.as_ref() == Some(&source));
+        if let Some(known) = known {
+            let known = Thing::Media(known.id);
+            self.session.media.pick([known]);
+            return Ok(());
+        }
+        // One sees through the picture alone: a pass is numbers for the whole frame.
+        let clear = item.about.alpha || self.is_clear(&item);
+        let about = FileAbout { alpha: clear && source.pass == ScenePass::Picture, ..item.about.clone() };
+        let color_profile = item.color.from_file.clone();
+        let file = NewMedia { path: item.path.clone(), facts: item.facts.clone(), about, color_profile };
+        let bin = item.filing.bin;
+        let made = self
+            .store
+            .edit("step.import_media", self.place(), |e| Ok(e.add_scenes(vec![(file, source)], bin, now())))?;
+        self.session.media.pick(made.into_iter().map(Thing::Media));
+        Ok(())
+    }
+
+    /// From the file, or from another pass of the same scene.
+    fn is_clear(&self, item: &MediaItem) -> bool {
+        let Some(source) = &item.scene else { return false };
+        let is_it = |m: &Arc<MediaItem>| {
+            m.path == item.path && m.about.alpha && m.scene.as_ref().is_some_and(|s| s.scene == source.scene)
+        };
+        let known = self.scenes.known.get(Path::new(&item.path)).into_iter().flatten().flatten();
+        self.store.project().media().any(is_it) || known.into_iter().any(|s| s.name == source.scene && s.clear)
+    }
+
+    // ---------- the camera and the empties ----------
+
+    fn scene_targets(&self) -> Vec<LayerId> {
+        let project = self.store.project();
+        self.targets().into_iter().filter(|l| scene_of(project, *l).is_some()).collect()
+    }
+
+    fn ask_for_tracks(&mut self) {
+        let project = self.store.project();
+        let shown = self.scene_targets().into_iter();
+        let shown: Vec<_> = shown.filter_map(|l| Some((l, scene_of(project, l)?.clone()))).collect();
+        self.scenes.asked += 1;
+        self.ask_scenes(move |link| {
+            Answer::Tracks(shown.into_iter().map(|(layer, item)| (layer, link.tracks(&item))).collect())
+        });
+    }
+
+    /// All in one step, also when several scenes were picked.
+    fn add_tracks(&mut self, all: &[(LayerId, Result<Tracks, SceneFault>)]) -> Result<(), EditError> {
+        let mut new = Vec::new();
+        for (shown, tracks) in all {
+            // He may have deleted or locked it meanwhile.
+            if scene_of(self.store.project(), *shown).is_none() || self.is_locked(Thing::Layer(*shown)) {
+                continue;
+            }
+            match tracks {
+                Ok(tracks) => new.push((*shown, tracks)),
+                Err(why) => {
+                    let about = app_labels::thing(self.store.project(), Thing::Layer(*shown));
+                    self.say_fault(why, &about);
+                }
+            }
+        }
+        if new.is_empty() {
+            return Ok(());
+        }
+        let made = self.store.edit("scene.add_layers", self.place(), |e| {
+            let mut made = Vec::new();
+            for (shown, tracks) in new {
+                made.extend(tracks.add_layers(e, shown)?);
+            }
+            Ok(made)
+        })?;
+        self.pick(made);
+        Ok(())
+    }
+
+    // ---------- what must be made ----------
+
+    /// The scenes this comp needs and how far each is. `None` = not known yet. An older answer stands until the new one
+    /// is here.
+    pub fn scene_list(&mut self, comp: CompId) -> Option<&[RunState]> {
+        let link = self.scenes.link()?;
+        let key = ListKey { comp, revision: self.store.revision(), round: link.round(), finals: link.finals() };
+        let list = &mut self.scenes.list;
+        if list.asked != Some(key) && !list.is_coming {
+            (list.asked, list.is_coming) = (Some(key), true);
+            let project = self.store.project().clone();
+            self.ask_scenes(move |link| {
+                let range = project.comp(comp).map(|c| c.range);
+                let runs = range.map(|range| runs(&project, comp, range)).unwrap_or_default();
+                Answer::List(key, link.look_over(runs))
+            });
+        }
+        let here = self.scenes.list.here.as_ref().filter(|(k, _)| k.comp == comp);
+        here.map(|(_, list)| list.as_slice())
+    }
+
+    pub fn stop_scenes(&self) {
+        self.scenes.link().into_iter().for_each(|link| link.drop_finals());
+    }
+
+    /// Has all frames of the open comp made that are not made yet.
+    pub fn make_scenes(&mut self) {
+        self.scenes.asked += 1;
+        let (Some(link), Some(comp)) = (self.scenes.link().cloned(), self.comp()) else { return };
+        let (project, id, range) = (self.store.project().clone(), comp.id, comp.range);
+        let asked = std::thread::Builder::new()
+            .name("scene finals".to_owned())
+            .spawn(move || link.make_finals(&runs(&project, id, range)));
+        if let Err(why) = asked {
+            log::error!("no thread to have scenes made: {why}");
+        }
+    }
+}

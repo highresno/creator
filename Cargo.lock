@@ -225,6 +225,7 @@ dependencies = [
  "app_paint",
  "app_path",
  "app_project",
+ "app_scenes",
  "app_text",
  "app_time",
  "app_update",
@@ -336,6 +337,7 @@ dependencies = [
  "app_media",
  "app_path",
  "app_project",
+ "app_scenes",
  "app_time",
  "app_ui_kit",
  "app_update",
@@ -4620,6 +4622,7 @@ dependencies = [
  "app_path",
  "app_project",
  "app_render",
+ "app_scenes",
  "app_text",
  "app_time",
  "app_ui_kit",
@@ -4633,6 +4636,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "tempfile",
  "wgpu",
 ]
 

@@ -167,6 +167,15 @@ impl SceneLink {
 
     /// The picture if it is here. If not it is made before everything else; ask again. `frame` counts from 0.
     pub(crate) fn peek(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, SceneFault>> {
+        self.look_at(item, frame, true)
+    }
+
+    pub(crate) fn look_at(
+        &self,
+        item: &MediaItem,
+        frame: Frame,
+        is_first: bool,
+    ) -> Option<Result<Arc<Picture>, SceneFault>> {
         let wish = wish_of(item, frame, None)?;
         let mut state = self.shared.lock();
         state.know(&wish);
@@ -176,11 +185,16 @@ impl SceneLink {
         if let Some(fault) = state.fault(&wish) {
             return Some(Err(fault));
         }
-        if state.wishes.front() != Some(&wish) {
+        if if is_first { state.wishes.front() == Some(&wish) } else { state.wishes.contains(&wish) } {
+            return None;
+        }
+        if is_first {
             state.wishes.retain(|w| *w != wish);
             state.wishes.push_front(wish);
-            self.shared.changed.notify_all();
+        } else {
+            state.wishes.push_back(wish);
         }
+        self.shared.changed.notify_all();
         None
     }
 
@@ -302,6 +316,11 @@ impl SceneLink {
     pub fn finals(&self) -> FinalsState {
         let state = self.shared.lock();
         FinalsState { waiting: state.finals.len(), done: state.finals_done, failed: state.finals_failed }
+    }
+
+    /// Those that were to be made ready wait no longer. What a film waits for goes on.
+    pub fn drop_finals(&self) {
+        self.shared.lock().finals.clear();
     }
 
     /// Stops at once, also in the middle of a picture. Whoever waits for one is told so.

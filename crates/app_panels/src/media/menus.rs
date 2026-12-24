@@ -5,7 +5,7 @@ use super::side::picked_with;
 use app_commands::media::{Column, profile_label};
 use app_commands::{Entry, MediaPlace, MediaView};
 use app_labels::{get, of, text};
-use app_project::{EntryKind, Thing};
+use app_project::{EntryKind, MediaId, MediaItem, ScenePass, SceneSource, Thing};
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
 use app_ui_kit::{Context, Desk, Id, Pos2, Ui, tokens, vec2};
 
@@ -152,6 +152,11 @@ fn items(m: &mut Menu<'_>, desk: &mut Desk, all: &[Entry]) {
             Row { words: short("media.color_profile"), icon: Some("command.media.color_profile"), ..Row::default() };
         m.submenu(&row, |m| colors(m, desk));
     }
+    if let [Entry { item: Some(item), thing: Thing::Media(id), .. }] = picked.as_slice()
+        && item.scene.is_some()
+    {
+        scene(m, desk, (*id, item));
+    }
     m.line();
     if picked.iter().any(|e| e.kind != EntryKind::Comp) {
         if things.len() == 1 {
@@ -167,6 +172,35 @@ fn items(m: &mut Menu<'_>, desk: &mut Desk, all: &[Entry]) {
         n => text("media.remove_several").replace("{}", &n.to_string()),
     };
     delete(m, desk, &words, &things);
+}
+
+/// The same scene once more, by another camera or as another pass.
+fn scene(m: &mut Menu<'_>, desk: &mut Desk, (id, item): (MediaId, &MediaItem)) {
+    let Some(source) = &item.scene else { return };
+    let add = |desk: &mut Desk, change: &dyn Fn(&mut SceneSource)| {
+        let done = desk.app.add_scene_view(id, change);
+        desk.check(done);
+    };
+    let row = Row { words: text("media.scene_camera"), icon: Some("command.media.camera"), ..Row::default() };
+    m.submenu(&row, |m| {
+        let named = desk.app.scene_cameras(item).into_iter().map(Some);
+        for camera in std::iter::once(None).chain(named) {
+            let words = camera.as_deref().unwrap_or(text("media.scene_own_camera"));
+            let current = source.camera == camera;
+            if m.row(&Row { words, current, ..Row::default() }) == Pointed::Chosen {
+                add(desk, &|s| s.camera.clone_from(&camera));
+            }
+        }
+    });
+    let row = Row { words: text("media.scene_pass"), icon: Some("command.media.color_profile"), ..Row::default() };
+    m.submenu(&row, |m| {
+        for pass in ScenePass::ALL {
+            let (words, current) = (of("scene_pass", pass.code()), pass == source.pass);
+            if m.row(&Row { words, current, ..Row::default() }) == Pointed::Chosen {
+                add(desk, &|s| s.pass = pass);
+            }
+        }
+    });
 }
 
 /// Red, and grey when a layer that shows it is locked.

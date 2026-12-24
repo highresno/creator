@@ -49,12 +49,14 @@ impl App {
         while let Some(looked) = self.files.take_looked() {
             self.take_in(looked.ask, looked.files);
         }
+        self.look_after_scenes();
         let project = self.store.project();
         if self.watched.as_ref().is_some_and(|w| Arc::ptr_eq(w, project)) {
             self.files.changed();
         } else {
             self.files.watch(project.media().map(|m| PathBuf::from(&m.path)));
             self.watched = Some(project.clone());
+            self.follow_scenes();
         }
     }
 

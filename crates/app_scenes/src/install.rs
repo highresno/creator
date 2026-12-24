@@ -13,7 +13,7 @@ pub fn signs_folder() -> Option<PathBuf> {
 
 /// Packs the add-on and has the program install it and turn it on, with the program's own commands. Takes some seconds.
 /// `folder` = `SceneSetup::folder`.
-pub fn install_addon(program: &SceneProgram, folder: &Path) -> Result<(), SceneFault> {
+pub(crate) fn install_addon(program: &SceneProgram, folder: &Path) -> Result<(), SceneFault> {
     let failed = |e: std::io::Error| SceneFault::NotStarted(e.to_string());
     let script = crate::work::write_scripts(folder).map_err(failed)?;
     let from = script.parent().unwrap_or(folder).to_string_lossy().into_owned();

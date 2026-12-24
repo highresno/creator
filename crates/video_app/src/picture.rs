@@ -9,6 +9,7 @@ use app_render::{
     Engine, Files, FreeLook, Gpu, Job, Look, MediaPictures, NoMedia, Reading, SeenNode, Shot, Sources, Texture,
     Watched, WatchedNode,
 };
+use app_scenes::{SceneLink, WithScenes};
 use app_text::Fonts;
 use app_ui_kit::picker::{Probe, SEEN};
 use app_ui_kit::{Context, Desk, NodePicture};
@@ -91,6 +92,16 @@ impl EnginePicture {
         })
     }
 
+    /// From now on also scenes have pictures. The link says itself when one has come.
+    pub fn link_scenes(&mut self, link: &Arc<SceneLink>) {
+        let (count, wake) = (self.arrived.clone(), self.ctx.clone());
+        link.on_arrival(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            wake.request_repaint();
+        });
+        self.media = Arc::new(WithScenes::new(self.media.clone(), link.clone()));
+    }
+
     /// The card, for another engine beside this one.
     pub fn gpu(&self) -> Gpu {
         gpu(&self.state)
@@ -111,7 +122,7 @@ impl EnginePicture {
                 solo: app.solo_in_viewer().cloned(),
                 ..Shot::new(comp, app.session.frame.0 as f64)
             };
-            let (revision, round) = (app.store.revision(), app.files.round());
+            let (revision, round) = (app.store.revision(), app.media_round());
             let arrived = self.arrived.load(Ordering::Relaxed);
             let is_same = |a: &Asked| {
                 (a.revision, a.round, &a.shot) == (revision, round, &shot)

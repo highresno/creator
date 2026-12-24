@@ -1,0 +1,122 @@
+//! 3D scenes in the window. With `SCENE_LIBRARY` set to a Python that has the 3D program as a library, it is the real
+//! one; without it only what must work when nobody has it is tested.
+
+use crate::bench::Bench;
+use app_commands::{App, ExportProgress};
+use app_project::{ScenePass, Thing};
+use app_scenes::{SceneProgram, SceneSetup};
+use app_time::Frame;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn open(folder: &Path, program: SceneProgram) -> Bench {
+    let mut bench = Bench::open();
+    let folder = folder.join("app");
+    let setup = SceneSetup { folder, signs: None, program: Some(program), most_bytes: 1 << 28 };
+    let ctx = bench.harness.ctx.clone();
+    bench.window().link_scenes(&ctx, setup);
+    bench
+}
+
+fn app(bench: &mut Bench) -> &mut App {
+    &mut bench.window().desk.app
+}
+
+fn until(bench: &mut Bench, what: &str, mut there: impl FnMut(&mut App) -> bool) {
+    for _ in 0..400 {
+        bench.settle();
+        if there(app(bench)) {
+            return;
+        }
+    }
+    panic!("it did not come: {what}, {:?}", bench.window().shell.messages());
+}
+
+/// The scenes of the tests of the link. `None` = there is no 3D program here.
+fn real(folder: &Path) -> Option<(Bench, PathBuf)> {
+    let Some(python) = std::env::var_os("SCENE_LIBRARY") else {
+        eprintln!("no SCENE_LIBRARY: not tested against a real 3D program");
+        return None;
+    };
+    let file = folder.join("scenes.blend");
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../app_scenes/tests/scenes/scenes.py");
+    let made = Command::new(&python).arg(script).arg(&file).output().unwrap();
+    assert!(file.is_file(), "{}", String::from_utf8_lossy(&made.stderr));
+    Some((open(folder, SceneProgram::library(python)), file))
+}
+
+/// The scene "Count" as a layer in a comp of its own size, with the Media panel in front.
+fn count_in_a_comp(bench: &mut Bench, file: PathBuf) {
+    bench.window().dropped(vec![file]);
+    until(bench, "the scenes are in", |a| a.store.project().media().count() > 1);
+    let app = app(bench);
+    let is_count = |s: &app_project::SceneSource| s.scene == "Count";
+    let count = app.store.project().media().find(|m| m.scene.as_ref().is_some_and(is_count)).unwrap().id;
+    app.session.media.pick([Thing::Media(count)]);
+    bench.window().desk.run("media.new_comp");
+    bench.settle();
+}
+
+fn left(app: &mut App) -> Option<usize> {
+    let comp = app.session.comp?;
+    app.scene_list(comp).map(|all| all.iter().map(|s| s.left).sum())
+}
+
+#[test]
+fn a_scene_is_seen_made_ready_and_exported() {
+    let folder = tempfile::tempdir().unwrap();
+    let Some((mut bench, file)) = real(folder.path()) else { return };
+    count_in_a_comp(&mut bench, file);
+    bench.press(21.0, 640.0);
+    bench.press(42.0, 668.0);
+    until(&mut bench, "the viewer has it", |a| a.scenes.link().is_some_and(|l| l.round() > 0));
+    // One more pass and camera: they lie beside the first.
+    let before = app(&mut bench).store.project().media().count();
+    let id = app(&mut bench).store.project().media().next().unwrap().id;
+    app(&mut bench).add_scene_view(id, |s| s.pass = ScenePass::Depth).unwrap();
+    assert_eq!(app(&mut bench).store.project().media().count(), before + 1);
+    std::thread::sleep(std::time::Duration::from_secs(4));
+    let seen = bench.picture("scene_media");
+    let [r, g, b] = seen.at(560, 330);
+    assert!(r > g && g > b && r > 200, "the left half of the scene shines: {:?}", [r, g, b]);
+
+    bench.window().desk.run("scene.list");
+    until(&mut bench, "what must be made is known", |a| left(a) == Some(40));
+    bench.picture("scene_list");
+    bench.window().desk.run("scene.make_all");
+    until(&mut bench, "all frames are made", |a| left(a) == Some(0));
+    bench.picture("scene_list_made");
+    bench.key(egui::Modifiers::NONE, egui::Key::Escape);
+
+    app(&mut bench).export.choice.folder = Some(folder.path().to_path_buf());
+    bench.window().desk.run("file.export");
+    bench.settle();
+    bench.press(960.0, 554.0);
+    until(&mut bench, "the film", |a| matches!(a.export.progress, ExportProgress::Done(_)));
+    let film = app_media::look_into(&app(&mut bench).export.path.clone()).unwrap();
+    assert_eq!(film.picture.unwrap().frames, 40);
+
+    bench.window().desk.run("layer.select_all");
+    bench.window().desk.run("scene.add_layers");
+    until(&mut bench, "the camera is a layer", |a| a.comp().is_some_and(|c| c.layers().count() > 1));
+    assert!(app(&mut bench).selected().iter().all(|l| l.span.start == Frame(0)));
+    bench.picture("scene_layers");
+}
+
+#[test]
+fn without_the_3d_program_he_is_told_and_the_rest_works() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("a.blend");
+    std::fs::write(&file, "a scene").unwrap();
+    let mut bench = open(folder.path(), SceneProgram::at(folder.path().join("none")));
+    bench.window().dropped(vec![file]);
+    let told = (0..200).any(|_| {
+        bench.settle();
+        !bench.window().shell.messages().is_empty()
+    });
+    assert!(told, "he hears why nothing came");
+    assert_eq!(app(&mut bench).store.project().media().count(), 0);
+    bench.window().desk.run("layer.new_solid");
+    bench.settle();
+    assert_eq!(app(&mut bench).selected().len(), 1);
+}

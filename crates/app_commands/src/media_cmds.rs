@@ -284,10 +284,11 @@ impl App {
     /// Reads the picked files again from the disk.
     pub fn reload_media(&mut self) {
         let project = self.store.project();
-        for item in self.picked_files().into_iter().filter_map(|id| project.media_item(id)) {
-            let path = std::path::PathBuf::from(&item.path);
+        let files = self.picked_files().into_iter().filter_map(|id| project.media_item(id));
+        let files: Vec<_> = files.map(|item| (item.id, std::path::PathBuf::from(&item.path))).collect();
+        for (id, path) in files {
             self.files.forget(&path);
-            self.files.look_into(FilesFor::Again(item.id), vec![path]);
+            self.look_into(FilesFor::Again(id), vec![path]);
         }
     }
 

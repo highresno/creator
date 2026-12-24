@@ -5,6 +5,7 @@ use app_commands::{App, ExportProgress, Notice};
 use app_export::{Export, ExportError, ExportPlan, ExportState, PictureAsk, PictureFault, PictureSource};
 use app_media::{FilmColor, MediaPool, RgbaImage};
 use app_render::{Files, Gpu, MediaPictures, NoMedia, RenderError, Renderer, Shot, Sources};
+use app_scenes::{SceneLink, WithScenes};
 use app_text::Fonts;
 use app_ui_kit::Context;
 use std::path::PathBuf;
@@ -63,10 +64,10 @@ impl Films {
             alpha: app.export.choice.keeps_alpha(),
             color: FilmColor::Rec709,
         };
-        let (fonts, pool) = (app.fonts.clone(), app.files.pool().cloned());
+        let (fonts, pool, link) = (app.fonts.clone(), app.files.pool().cloned(), app.scenes.link().cloned());
         let (answer, starting) = channel();
         std::thread::spawn(move || {
-            let pictures = EnginePictures { renderer: Renderer::new(gpu), fonts, media: originals(pool) };
+            let pictures = EnginePictures { renderer: Renderer::new(gpu), fonts, media: originals(pool, link) };
             // Nobody listens any more: the app has closed.
             let _ = answer.send(Export::start(plan, Box::new(pictures), Arc::new(FileSounds::strict())));
         });
@@ -89,6 +90,8 @@ impl Films {
         let Some(export) = &running.export else { return };
         if app.export.progress == ExportProgress::Stopping {
             export.cancel();
+            // It may be waiting for a frame of a scene.
+            app.scenes.link().into_iter().for_each(|link| link.interrupt());
         }
         match export.state() {
             ExportState::Working { done, all } => {
@@ -135,10 +138,14 @@ fn file_name(path: &std::path::Path) -> String {
     path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-fn originals(pool: Option<Arc<MediaPool>>) -> Arc<dyn MediaPictures> {
-    match pool {
+fn originals(pool: Option<Arc<MediaPool>>, link: Option<Arc<SceneLink>>) -> Arc<dyn MediaPictures> {
+    let files: Arc<dyn MediaPictures> = match pool {
         Some(pool) => Arc::new(Files::to_export(pool)),
         None => Arc::new(NoMedia),
+    };
+    match link {
+        Some(link) => Arc::new(WithScenes::new(files, link)),
+        None => files,
     }
 }
 

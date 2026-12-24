@@ -47,7 +47,8 @@ impl SceneFault {
         }
     }
 
-    fn about(&self) -> &str {
+    /// The file, or what the program said about it.
+    pub fn about(&self) -> &str {
         match self {
             Self::NoProgram | Self::Canceled => "",
             Self::NotStarted(about)

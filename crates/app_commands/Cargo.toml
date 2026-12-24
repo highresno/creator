@@ -12,6 +12,7 @@ workspace = true
 app_color.workspace = true
 app_geom.workspace = true
 app_project.workspace = true
+app_scenes.workspace = true
 app_time.workspace = true
 app_media.workspace = true
 app_expr.workspace = true

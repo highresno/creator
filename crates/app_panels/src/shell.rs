@@ -6,6 +6,7 @@ use crate::media::Media;
 use crate::nodes::Nodes;
 use crate::notices::Notices;
 use crate::properties::Properties;
+use crate::scenes::ScenesWindow;
 use crate::search::Search;
 use crate::settings::Settings;
 use crate::timeline::Timeline;
@@ -50,6 +51,7 @@ pub struct Shell {
     search: Search,
     pub(crate) settings: Settings,
     pub(crate) export: ExportWindow,
+    pub(crate) scenes: ScenesWindow,
     notices: Notices,
 }
 
@@ -92,9 +94,10 @@ impl Shell {
         crate::comp_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
         // The key that closes it does nothing else.
-        let dialog_open = self.settings.is_open() || self.export.is_open();
+        let dialog_open = self.settings.is_open() || self.export.0.is_open() || self.scenes.0.is_open();
         self.settings.show(ui.ctx(), desk);
         self.export.show(ui.ctx(), desk);
+        self.scenes.show(ui.ctx(), desk);
         self.search.show(ui, desk);
         self.notices.show(ui, desk);
         // Last, when it is known what is under the pointer.
@@ -153,7 +156,8 @@ impl Shell {
                 ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
                 ViewRequest::PickComp => crate::comp_menus::choose(ui.ctx()),
                 ViewRequest::OpenUpdates => self.top_bar.updates.open(),
-                ViewRequest::OpenExport => self.export.open(),
+                ViewRequest::OpenExport => self.export.0.open(),
+                ViewRequest::OpenScenes => self.scenes.0.open(),
                 ViewRequest::OpenSettings(page) => self.settings.open(page),
                 ViewRequest::PickColorProfile => self.media.pick_color_profile(ui),
                 ViewRequest::OpenTools(Panel::Viewer) => Viewer::open_pie(ui),

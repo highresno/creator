@@ -9,6 +9,7 @@ use crate::work_file::WorkFile;
 use app_commands::{AppFiles, FilesFor, Notice};
 use app_expr::Scripts;
 use app_panels::Shell;
+use app_scenes::{SceneLink, SceneSetup};
 use app_text::Fonts;
 use app_ui_kit::{Context, Desk, Ui};
 use app_update::{Step, Updates};
@@ -61,6 +62,7 @@ impl Window {
             desk.app.library = library;
             files
         });
+        let scenes = folder.as_ref().map(|folder| scenes_in(folder.join(SCENES_FOLDER)));
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
             shell.take_up(&mut desk, kept);
@@ -72,7 +74,7 @@ impl Window {
         let sound = Sound::new(desk.waves.files.clone());
         let (began, is_up, is_closing) = (Instant::now(), false, false);
         let (fonts, title) = (installed_fonts(desk.app.shelf.font_files.clone()), String::new());
-        Ok(Self {
+        let mut window = Self {
             desk,
             shell,
             picture,
@@ -88,7 +90,35 @@ impl Window {
             is_up,
             is_closing,
             leaving: Leaving::default(),
-        })
+        };
+        if let Some(setup) = scenes {
+            window.link_scenes(&cc.egui_ctx, setup);
+        }
+        Ok(window)
+    }
+}
+
+/// Beside his work, and never copied from one version of the app to another: all of it can be made again.
+pub const SCENES_FOLDER: &str = "scenes";
+/// The memory for pictures of 3D scenes: about 30 whole ones of 4K.
+const SCENE_BYTES: usize = 2 << 30;
+
+fn scenes_in(folder: PathBuf) -> SceneSetup {
+    SceneSetup { folder, signs: app_scenes::signs_folder(), program: None, most_bytes: SCENE_BYTES }
+}
+
+impl Window {
+    /// The way to the 3D program. Without it scenes show nothing, and all else is as it was.
+    pub fn link_scenes(&mut self, ctx: &Context, setup: SceneSetup) {
+        let link = match SceneLink::start(setup) {
+            Ok(link) => Arc::new(link),
+            Err(why) => return log::error!("no 3D scenes: {why}"),
+        };
+        if let Some(picture) = &mut self.picture {
+            picture.link_scenes(&link);
+        }
+        let ctx = ctx.clone();
+        self.desk.app.scenes.start(link, Arc::new(move || ctx.request_repaint()));
     }
 }
 
@@ -226,6 +256,8 @@ impl eframe::App for Window {
 
     fn on_exit(&mut self) {
         self.leaving.now();
+        // Whoever still waits for the 3D program lets go of it, so that it ends with the app.
+        self.desk.app.scenes.link().into_iter().for_each(|link| link.interrupt());
         if let Some(work) = &mut self.work {
             work.close(&self.desk.app.store);
         }

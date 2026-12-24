@@ -5,6 +5,7 @@
 //! only tells that something has changed. Nothing here is needed by the rest of the app: without the program the scenes
 //! show what is on the disk already, or nothing. Why it is made like this: `docs/decisions/0015-scenes.md`.
 
+mod desk;
 mod fault;
 mod hub;
 mod install;
@@ -22,8 +23,9 @@ mod tracks;
 mod wire;
 mod work;
 
+pub use desk::RunState;
 pub use fault::SceneFault;
-pub use install::{install_addon, signs_folder};
+pub use install::signs_folder;
 pub use link::{FinalsState, SceneLink, SceneSetup};
 pub use look::SceneFacts;
 pub use pictures::WithScenes;

@@ -18,6 +18,7 @@ kurbo.workspace = true
 app_labels.workspace = true
 app_media.workspace = true
 app_project.workspace = true
+app_scenes.workspace = true
 app_time.workspace = true
 app_ui_kit.workspace = true
 app_update.workspace = true

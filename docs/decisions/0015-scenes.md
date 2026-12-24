@@ -20,7 +20,19 @@ first, so he knows exactly which frames he must render.
   again. Without Blender, what is made already is shown, and everything else in the app works.
 - `runs` goes through a comp and gives the frames that are seen of each scene. `not_made` leaves out those that are done.
 
+## In the app
+
+- A `.blend` comes in like any file. It gives one media item for each scene in it, with the scene's own camera. Another
+  camera or pass is one more item, from the menu of the first.
+- The small picture of a scene is always its poster: running through it under the pointer would have frames made for nothing.
+- What takes Blender time to answer is asked on a thread of its own. An answer for a project he has left is thrown away.
+- The list of what must be made is for the open comp and its range, with the frame numbers of Blender. Render makes them
+  ahead of the export; without it the export makes what is missing itself.
+- Pictures are kept in the folder `scenes` beside the settings. It is not copied when the app changes version.
+
 ## Limits
+
+- A new length or size of a saved scene comes in with Reload, as for films. The pictures themselves follow at once.
 
 - Any change in a file makes all its pictures old. Nobody can know from outside which frames it touched.
 - A linked file or a texture that changes outside Blender is not noticed until the scene is saved.
@@ -37,7 +49,7 @@ first, so he knows exactly which frames he must render.
 ## Tested
 
 With Blender 5.3.1 as a library on Linux: right frame, camera, passes, crash, changed and lost file, unsaved changes, and
-that the camera and the empties agree with the picture. `SCENE_LIBRARY=<python with bpy> cargo test -p app_scenes` runs it: `bpy` is on PyPI.
+that the camera and the empties agree with the picture. In the real window: import, viewer, list, export and layers. `SCENE_LIBRARY=<python with bpy> cargo test -p app_scenes` and `-p video_app --test window scenes` run it, and so does GitHub: `bpy` is on PyPI.
 Without that, only what needs no Blender is tested.
 
 Not verified: Windows, the speed on his graphics card, the add-on's timer in a real window, and `install_addon`.

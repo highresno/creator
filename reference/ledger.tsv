@@ -584,3 +584,8 @@ rule.space_scale_depth	9	not_verified	app_commands/tests/space_moves.rs::a_linke
 rule.space_cut	9	not_verified	app_render/tests/pictures/spaces.rs::layers_that_go_through_each_other_are_cut_where_they_meet
 rule.space_focus	9	not_verified	app_render/tests/pictures/spaces.rs::what_the_camera_is_not_focused_on_is_blurred_evenly
 rule.space_nest	9	not_verified	app_project/tests/space.rs::layers_in_space_take_a_copy_of_their_camera_into_a_new_comp
+command.scene.list	11	not_verified	video_app/tests/window/scenes.rs::a_scene_is_seen_made_ready_and_exported
+command.scene.make_all	11	not_verified	video_app/tests/window/scenes.rs::a_scene_is_seen_made_ready_and_exported
+command.scene.add_layers	11	not_verified	video_app/tests/window/scenes.rs::a_scene_is_seen_made_ready_and_exported
+command.scene.retry	11	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.scene.install_addon	11	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing

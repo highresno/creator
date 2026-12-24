@@ -74,7 +74,7 @@ impl Window {
             return;
         }
         match (what, files.first()) {
-            (Dialog::Files(what), _) => self.desk.app.files.look_into(what, files),
+            (Dialog::Files(what), _) => self.desk.app.look_into(what, files),
             (Dialog::OpenProject, Some(file)) => self.open_project(file),
             (Dialog::SaveProjectAs, Some(file)) => self.save_project_as(file),
             (Dialog::ExportPlace, Some(file)) => self.desk.app.export.put_in(file.clone()),
@@ -106,7 +106,7 @@ impl Window {
             self.open_project(project);
         } else if !media.is_empty() {
             let bin = self.desk.app.bin_for_new();
-            self.desk.app.files.look_into(FilesFor::Import(bin), media);
+            self.desk.app.look_into(FilesFor::Import(bin), media);
         }
     }
 

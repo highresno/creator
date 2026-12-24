@@ -3,6 +3,7 @@
 use crate::convert::to_rgba;
 use crate::error::MediaError;
 use crate::files::Wake;
+use crate::picture::Picture;
 use crate::pool::{MediaPool, Purpose, Want};
 use app_color::{Profile, to_linear};
 use app_time::Frame;
@@ -144,10 +145,17 @@ impl Shared {
 
     fn make(&self, want: &SmallWant) -> SmallAnswer {
         let whole = Want { path: want.path.clone(), frame: want.frame, purpose: Purpose::Watch };
-        let small = to_rgba(&*self.pool.get(&whole)?).smaller(want.longest);
         let profile = app_color::profile(want.profile).unwrap_or(app_color::PLAIN);
-        let look = Look::new(profile, want.soft);
-        Ok(Arc::new(SmallPicture { size: small.size, pixels: small.pixels.iter().map(|p| look.of(*p)).collect() }))
+        Ok(Arc::new(SmallPicture::of(&*self.pool.get(&whole)?, want.longest, (profile, want.soft))))
+    }
+}
+
+impl SmallPicture {
+    /// `color` = the profile, and whether light above white is made soft.
+    pub fn of(picture: &Picture, longest: u32, color: (&'static Profile, bool)) -> Self {
+        let small = to_rgba(picture).smaller(longest);
+        let look = Look::new(color.0, color.1);
+        Self { size: small.size, pixels: small.pixels.iter().map(|p| look.of(*p)).collect() }
     }
 }
 

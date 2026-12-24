@@ -8,7 +8,7 @@ pub mod find;
 pub mod media;
 
 use app_project::schema::{self, ParamSpec};
-use app_project::{Family, LayerKind, Name, Project, Thing, Value};
+use app_project::{Family, LayerKind, MediaItem, Name, Project, ScenePass, Thing, Value};
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -56,7 +56,7 @@ pub fn thing(project: &Project, thing: Thing) -> String {
         Thing::Layer(id) => project.layer(id).map(|l| named(&l.name)),
         Thing::Mask(id) => project.mask(id).map(|m| named(&m.name)),
         Thing::Graph(id) => project.graph(id).map(|g| named(&g.name)),
-        Thing::Media(id) => project.media_item(id).map(|m| named(&m.name)),
+        Thing::Media(id) => project.media_item(id).map(|m| with_pass(m, named(&m.name))),
         Thing::Group(id) => project.group(id).map(|g| named(&g.name)),
         Thing::Marker(id) => {
             project.marker(id).map(|(m, _)| m.name.as_ref().map_or_else(|| text("name.marker").to_owned(), named))
@@ -83,6 +83,16 @@ pub fn thing(project: &Project, thing: Thing) -> String {
         }),
     };
     found.unwrap_or_default()
+}
+
+/// Two passes of a scene have the same name, so it is said which one this is, until he renames it.
+fn with_pass(item: &MediaItem, name: String) -> String {
+    match &item.scene {
+        Some(scene) if scene.pass != ScenePass::Picture && !item.name.is_renamed() => {
+            format!("{name} {}", of("scene_pass", scene.pass.code()))
+        }
+        _ => name,
+    }
 }
 
 /// What a value is called.

@@ -11,6 +11,7 @@ use crate::nodes::{Library, NodesRequest, NodesView, WiredValues};
 use crate::places::Boxes;
 use crate::preferences::{Preferences, SettingsPage};
 use crate::routes::Routes;
+use crate::scenes::Scenes;
 use crate::shelf::Shelf;
 use crate::timeline::{CopiedClips, Timeline};
 use crate::value_search::SavedSearch;
@@ -144,6 +145,8 @@ pub enum ViewRequest {
     /// On this page, or the one he was on.
     OpenSettings(Option<SettingsPage>),
     OpenExport,
+    /// What must be made of the 3D scenes.
+    OpenScenes,
     /// What is new in the app.
     OpenUpdates,
     Nodes(NodesRequest),
@@ -223,6 +226,8 @@ pub struct App {
     pub library: Library,
     /// The one way to the files on his disks.
     pub files: AppFiles,
+    /// The way to the 3D program.
+    pub scenes: Scenes,
     /// The project whose files are watched.
     pub(crate) watched: Option<Arc<app_project::Project>>,
     pub(crate) boxes: RefCell<Boxes>,

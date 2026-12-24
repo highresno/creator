@@ -26,6 +26,7 @@ pub struct Kept {
     pub habits: Habits,
     pub export: ExportChoice,
     pub export_at: Option<[f32; 2]>,
+    pub scenes_at: Option<[f32; 2]>,
     /// The list in Properties.
     pub part_list: PartList,
     /// Rulers, guides and what else the viewer shows.
@@ -74,6 +75,7 @@ impl Kept {
     pub fn sound(self) -> Self {
         let place = |at: Option<[f32; 2]>| at.filter(|at| at.iter().all(|n| n.is_finite()));
         let (settings_at, export_at) = (place(self.settings_at), place(self.export_at));
+        let scenes_at = place(self.scenes_at);
         let view = ViewSettings { guide_opacity: self.view.guide_opacity.clamp(0.0, 1.0), ..self.view };
         let part_list = self.part_list.sound();
         Self {
@@ -82,6 +84,7 @@ impl Kept {
             part_list,
             settings_at,
             export_at,
+            scenes_at,
             shelf: self.shelf.sound(),
             timeline: self.timeline.sound(),
             ..self
@@ -101,7 +104,8 @@ impl Shell {
             shelf: desk.app.shelf.clone(),
             habits: desk.app.habits.clone(),
             export: desk.app.export.choice.clone(),
-            export_at: self.export.dialog.at.map(Into::into),
+            export_at: self.export.0.dialog.at.map(Into::into),
+            scenes_at: self.scenes.0.dialog.at.map(Into::into),
             part_list: self.properties.list,
             view: ViewSettings { clean: false, picked_guide: None, ..desk.app.session.view.clone() },
             timeline: KeptTimeline {
@@ -117,7 +121,8 @@ impl Shell {
     pub fn take_up(&mut self, desk: &mut Desk, kept: Kept) {
         self.docking.layouts = kept.layouts;
         self.settings.dialog.at = kept.settings_at.map(Into::into);
-        self.export.dialog.at = kept.export_at.map(Into::into);
+        self.export.0.dialog.at = kept.export_at.map(Into::into);
+        self.scenes.0.dialog.at = kept.scenes_at.map(Into::into);
         self.properties.list = kept.part_list;
         desk.app.preferences = kept.preferences;
         desk.app.shelf = kept.shelf;

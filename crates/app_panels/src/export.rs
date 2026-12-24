@@ -3,7 +3,7 @@
 use app_commands::{ExportProgress, FileRequest, FilmKind};
 use app_labels::text as label;
 use app_ui_kit::buttons::{dropdown, small_dropdown, switch, tip, word_button};
-use app_ui_kit::dialog::Dialog;
+use app_ui_kit::dialog::Opened;
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::{progress, text_in};
 use app_ui_kit::tokens::{self, Type};
@@ -13,26 +13,11 @@ const SIZE: [f32; 2] = [460.0, 256.0];
 const BUTTON: f32 = 116.0;
 
 #[derive(Default)]
-pub struct ExportWindow {
-    pub dialog: Dialog,
-    open: bool,
-}
+pub struct ExportWindow(pub Opened);
 
 impl ExportWindow {
-    pub fn open(&mut self) {
-        self.open = true;
-    }
-
-    pub fn is_open(&self) -> bool {
-        self.open
-    }
-
     pub fn show(&mut self, ctx: &Context, desk: &mut Desk) {
-        if self.open {
-            let title = label("export.title");
-            let (_, stays) = self.dialog.show(ctx, "export", title, SIZE.into(), |ui, body| inside(ui, desk, body));
-            self.open = stays;
-        }
+        self.0.show(ctx, "export", label("export.title"), SIZE, |ui, body| inside(ui, desk, body));
     }
 }
 
@@ -52,7 +37,7 @@ fn inside(ui: &mut Ui, desk: &mut Desk, body: Rect) {
     words(ui, row(ui, "export.comp"), &app_labels::name(&comp.name, None), Type::LabelStrong);
     let frames = comp.range.end.0 - comp.range.start.0;
     let [w, h] = comp.size;
-    let rate = comp.fps.per_second();
+    let rate = crate::viewer::rate(comp.fps);
     let facts = format!("{w} \u{d7} {h} \u{b7} {rate} {} \u{b7} {frames}", label("unit.fps"));
     words(ui, row(ui, "export.frames"), &facts, Type::Number);
     let working = desk.app.export.is_working();

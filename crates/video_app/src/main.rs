@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::{Path, PathBuf};
-use video_app::{OneWindow, Window, graphics_setup, let_go_of_file, write_log_in};
+use video_app::{OneWindow, SCENES_FOLDER, Window, graphics_setup, let_go_of_file, write_log_in};
 
 /// The app's own folder. A code name, so that a new name for the app never loses his work.
 const FOLDER: &str = "video_app";
@@ -72,7 +72,8 @@ fn begin_with_what_stable_has(folder: &Path) -> std::io::Result<()> {
 }
 
 /// Files that can be made again, or are in use, stay behind.
-const STAY: [&str; 6] = ["light_copies", "autosave", "log.txt", "log.before.txt", "app.lock", "come_forward"];
+const STAY: [&str; 7] =
+    ["light_copies", SCENES_FOLDER, "autosave", "log.txt", "log.before.txt", "app.lock", "come_forward"];
 
 fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;

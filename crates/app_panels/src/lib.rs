@@ -12,6 +12,7 @@ mod media_drop;
 mod nodes;
 mod notices;
 mod properties;
+mod scenes;
 mod search;
 mod settings;
 mod shell;

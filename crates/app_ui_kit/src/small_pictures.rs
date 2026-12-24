@@ -3,7 +3,7 @@
 
 use crate::Desk;
 use crate::tokens;
-use app_media::SmallWant;
+use app_media::{Picture, SmallPicture, SmallWant};
 use app_project::{MediaItem, MediaKind};
 use app_time::Frame;
 use egui::{Color32, ColorImage, Context, Id, Painter, Rect, TextureHandle, TextureOptions, pos2, vec2};
@@ -58,6 +58,26 @@ pub fn at(item: &MediaItem, seconds: f64) -> Frame {
     Frame(frame)
 }
 
+enum Glance {
+    /// Its pictures are asked for like those of any file.
+    Film,
+    /// What it goes under here, for a file holds many scenes, and the picture when it is made.
+    Scene(Arc<Path>, Option<Arc<Picture>>),
+    Nothing,
+}
+
+fn glance(desk: &Desk, item: &MediaItem, frame: Frame) -> Glance {
+    let Some(source) = &item.scene else { return Glance::Film };
+    let Some(link) = desk.app.scenes.link() else { return Glance::Nothing };
+    let camera = source.camera.as_deref().unwrap_or_default();
+    let name = Path::new(&item.path).join(&source.scene).join(camera).join(source.pass.code());
+    match link.glance(item, frame) {
+        Some(Ok(picture)) => Glance::Scene(name.into(), Some(picture)),
+        Some(Err(_)) => Glance::Nothing,
+        None => Glance::Scene(name.into(), None),
+    }
+}
+
 /// Fills `rect` with it; what does not fit is cut off. `tint` = `tokens::AS_IT_IS`, or fainter.
 pub fn draw(painter: &Painter, desk: &Desk, item: &MediaItem, frame: Frame, rect: Rect, tint: Color32) -> Seen {
     let Some(small) = desk.app.files.small().filter(|_| item.facts.kind != MediaKind::Audio) else {
@@ -72,10 +92,29 @@ pub fn draw(painter: &Painter, desk: &Desk, item: &MediaItem, frame: Frame, rect
     let scale = (rect.width() / width).max(rect.height() / height) * ctx.pixels_per_point();
     let needed = (width.max(height) * scale).ceil() as u32;
     let longest = SIZES.into_iter().find(|s| *s >= needed).unwrap_or(1024);
-    let want = SmallWant { path: Path::new(&item.path).into(), frame, longest, profile: profile.code, soft };
-    let round = desk.app.files.round_of(&want.path);
+    // Each frame of a scene is made on purpose: one says what it is.
+    let frame = if item.scene.is_some() { poster(item) } else { frame };
+    let mut want = SmallWant { path: Path::new(&item.path).into(), frame, longest, profile: profile.code, soft };
+    let glance = match glance(desk, item, frame) {
+        Glance::Film => None,
+        Glance::Scene(name, picture) => {
+            want.path = name;
+            picture
+        }
+        Glance::Nothing => return Seen::Nothing,
+    };
+    // Another picture has another place in the memory, and is as good as another round.
+    let round = glance.as_ref().map_or_else(|| desk.app.files.round_of(&want.path), |p| Arc::as_ptr(p) as usize as u64);
     let mut seen = Seen::Drawn;
-    if all.ready.get(&want).is_none_or(|r| r.round != round) {
+    if item.scene.is_some() {
+        match glance {
+            Some(picture) if all.ready.get(&want).is_none_or(|r| r.round != round) => {
+                all.add(ctx, &want, &SmallPicture::of(&picture, longest, (profile, soft)), round);
+            }
+            Some(_) => {}
+            None => seen = Seen::Coming,
+        }
+    } else if all.ready.get(&want).is_none_or(|r| r.round != round) {
         match small.peek(&want) {
             Some(Ok(picture)) => all.add(ctx, &want, &picture, round),
             Some(Err(_)) => return Seen::Nothing,
@@ -98,7 +137,7 @@ impl Ready {
 }
 
 impl Shown {
-    fn add(&mut self, ctx: &Context, want: &SmallWant, picture: &app_media::SmallPicture, round: u64) {
+    fn add(&mut self, ctx: &Context, want: &SmallWant, picture: &SmallPicture, round: u64) {
         let size = picture.size.map(|n| n as usize);
         let image = ColorImage::from_rgba_unmultiplied(size, picture.pixels.as_flattened());
         self.bytes += picture.pixels.len() * 4;
