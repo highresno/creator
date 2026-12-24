@@ -1,7 +1,7 @@
 //! Works out the numbers, colors and switches that go through a graph.
 
 use super::{Carried, Flat, Flow, IN, PICK, ROUND, Socket, Source, Spot, kind, logic};
-use crate::{Address, Eval, ItemId, Moment, ParamKey, Thing, Value};
+use crate::{Address, Eval, Moment, ParamKey, Thing, Value};
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -303,20 +303,7 @@ impl<'a> Numbers<'a> {
 
     // ---------- for what draws and shows ----------
 
-    /// The number a picture on a value stands for at one pixel: as the value holds it.
-    pub fn in_value(&self, spot: &Spot, key: &str, number: f64) -> Option<f64> {
-        let spec = self.spec(spot, key)?;
-        Some(Carried::number_in(number, &spec))
-    }
-
     pub fn spec(&self, spot: &Spot, key: &str) -> Option<Cow<'static, crate::schema::ParamSpec>> {
         self.flat.project.node_spec(self.flat.item(spot)?, key)
-    }
-
-    /// The nodes whose repeat is going on now, for pictures that are kept apart for each round.
-    pub fn going_round(&self) -> Vec<(ItemId, u32)> {
-        let mut out: Vec<_> = self.rounds.borrow().iter().map(|(s, r)| (s.node, r.number)).collect();
-        out.sort_unstable();
-        out
     }
 }

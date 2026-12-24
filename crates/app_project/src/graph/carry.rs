@@ -1,7 +1,6 @@
 //! The one number logic: everything that goes through a wire is a number. Black is 0, white is 1, on is 1, 100 % is 1
 //! and the first line of a dropdown is 0. So everything can go into everything, and it means the same everywhere.
 
-use super::Flow;
 use crate::schema::{ParamSpec, Unit};
 use crate::{Value, ValueKind};
 
@@ -94,16 +93,5 @@ impl Carried {
             _ => return None,
         };
         value.is_finite().then_some(value)
-    }
-
-    /// How it goes on through a node that only passes it on: as what the socket says it is.
-    #[must_use]
-    pub fn as_flow(self, flow: Flow) -> Self {
-        match flow {
-            Flow::Switch => Self::Number(f64::from(u8::from(self.is_on()))),
-            Flow::Color => Self::Color(self.color()),
-            Flow::Number => Self::Number(self.number()),
-            _ => self,
-        }
     }
 }

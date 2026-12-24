@@ -2,7 +2,7 @@
 //! a wire is followed when somebody asks what comes through it.
 
 use super::{Flow, Graph, IN, OUT, ROUND, Socket, kind};
-use crate::{AnyId, GraphId, Item, ItemId, LayerId, ParamKey, Project, Thing};
+use crate::{GraphId, Item, ItemId, ParamKey, Project, Thing};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
@@ -218,14 +218,6 @@ impl<'a> Flat<'a> {
         let source = self.into(spot, socket)?;
         let whole = || self.item(spot).and_then(|i| self.project.node_spec(i, socket.key.as_str()));
         (self.flow(&source) == Flow::Picture && whole().is_some_and(|s| s.per_pixel)).then_some(source)
-    }
-
-    /// The layer another layer's picture comes from, for an input that is a picture.
-    pub fn layer_behind(&self, value: Option<crate::Value>) -> Option<LayerId> {
-        match value? {
-            crate::Value::Ref(Some(Thing::Layer(id))) if id.number() > 0 => Some(id),
-            _ => None,
-        }
     }
 
     /// The outermost repeat this node lies in that is not going round now: its start and its end.
