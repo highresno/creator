@@ -21,6 +21,18 @@ fn comp(bench: &mut Bench) -> CompId {
 const PICTURE: [f32; 2] = [520.0, 300.0];
 
 #[test]
+fn the_name_over_the_viewer_is_changed_there() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    bench.picture("viewer_name");
+    bench.press_twice(95.0, 55.0);
+    bench.picture("viewer_name_open");
+    bench.write("Opening");
+    bench.key(Modifiers::NONE, Key::Enter);
+    let app = &bench.window().desk.app;
+    assert_eq!(app_labels::name(&app.comp().unwrap().name, None), "Opening");
+}
+
+#[test]
 fn a_double_click_goes_in_and_the_path_goes_back() {
     let mut bench = nested();
     let main = comp(&mut bench);

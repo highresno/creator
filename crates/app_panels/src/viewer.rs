@@ -10,23 +10,24 @@ mod snap;
 pub(crate) mod stage;
 mod transform;
 
-use crate::media_drop;
 use crate::shell::{ShownPicture, WantedPicture};
 use crate::viewer_tools::Tools;
+use crate::{comp_menus, media_drop};
 use app_commands::holding::Held;
 use app_commands::places::{Bounds, around};
 use app_commands::{App, Operation, ViewRequest, ViewTool, Zoom};
 use app_geom::Point;
 use app_geom::space::Spot;
-use app_project::{Comp, CompId, LayerId, LayerKind};
+use app_project::{Comp, CompId, LayerId, LayerKind, Thing};
 use app_ui_kit::buttons::{Button, Look, command_button, text_tile, tip_of_command};
 use app_ui_kit::icons;
-use app_ui_kit::paint::{checker, frame, standing_line, text};
+use app_ui_kit::paint::{checker, frame, standing_line, text, width};
 use app_ui_kit::panel::small_button;
 use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{
-    Align2, Desk, Id, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, keys, picker, pie, pos2, vec2,
+    Align2, Desk, Id, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, keys, menu, picker, pie, pos2,
+    rename, vec2,
 };
 use gizmo::Gizmo;
 use path::Path;
@@ -121,19 +122,17 @@ impl Viewer {
         self.others.extend(self.sight.replace(sight).map(|s| (s, old)));
     }
 
-    pub fn head(&mut self, ui: &Ui, desk: &mut Desk, head: Rect) {
+    pub fn head(&mut self, ui: &mut Ui, desk: &mut Desk, head: Rect) {
         let Some(comp) = desk.app.comp().cloned() else { return };
         let tool = desk.app.session.view_tool.command();
         tool_button(ui, desk, small_button(head, head.left()), tool, pie_id());
-        let painter = ui.painter();
         let middle = pos2(head.left() + 39.0, head.center().y + 0.5);
-        let name = app_labels::name(&comp.name, None);
-        let after = text(painter, middle, Align2::LEFT_CENTER, name, Type::LabelBold, tokens::TEXT);
+        let after = comp_name(ui, desk, comp.id, head.with_min_x(middle.x));
         let [w, h] = comp.size;
         let facts =
             format!("{w} \u{d7} {h} \u{b7} {} {}", app_labels::media::rate(comp.fps), app_labels::text("viewer.fps"));
         let at = pos2(after.right() + tokens::SPACE_2, middle.y + 1.0);
-        text(painter, at, Align2::LEFT_CENTER, facts, Type::NumberSmall, tokens::TEXT_MUTED);
+        text(ui.painter(), at, Align2::LEFT_CENTER, facts, Type::NumberSmall, tokens::TEXT_MUTED);
         let right = small_button(head, head.right() - tokens::SPACE_1 - tokens::CONTROL_SMALL);
         guides::button(ui, desk, right);
         let button = Button::new("rulers").on(desk.app.session.view.rulers);
@@ -578,6 +577,21 @@ fn from_outside(painter: &Painter, app: &App, stage: &Stage, under: Option<Layer
         };
         draw(app.camera_lines(camera.id), stroke);
     }
+}
+
+/// The comp he looks at: its name is changed here and it has the menu of its tab. Gives the place of the name.
+fn comp_name(ui: &mut Ui, desk: &mut Desk, comp: CompId, room: Rect) -> Rect {
+    let words = app_labels::thing(desk.app.store.project(), Thing::Comp(comp));
+    let wide = width(ui.painter(), &words, Type::LabelBold).min(room.width());
+    let (rect, id) = (room.with_max_x(room.left() + wide), ui.scope_id().with("comp_name"));
+    // It takes the press, so that twice on the name does not make the panel large.
+    let response = ui.interact(rect, id, Sense::click());
+    rename::name(ui, desk, Thing::Comp(comp), rect, Type::LabelBold, tokens::TEXT);
+    if let Some(at) = keys::menu_wanted(&response) {
+        menu::open(ui.ctx(), id, at, tokens::MENU_MIN_WIDTH);
+    }
+    comp_menus::tab(ui.ctx(), desk, id, comp);
+    rect
 }
 
 fn frame_wide(painter: &Painter, sheet: Rect) {
