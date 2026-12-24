@@ -32,6 +32,14 @@ pub fn fitting<T>(all: impl IntoIterator<Item = (T, String)>, typed: &str) -> Ve
     found.into_iter().map(|(_, t, name)| (t, name)).collect()
 }
 
+/// `blur 80` = `blur` and 80. A number alone is what he looks for, not how much of it.
+pub fn with_number(typed: &str) -> (&str, Option<f64>) {
+    let typed = typed.trim_end();
+    let words = typed.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.' || c == ',' || c == '-');
+    let number = typed.get(words.len()..).and_then(|n| n.replace(',', ".").parse().ok());
+    if number.is_none() || words.trim().is_empty() { (typed, None) } else { (words.trim_end(), number) }
+}
+
 fn fit(text: &str, word: &str) -> Option<u32> {
     if text == word {
         return Some(5);
@@ -47,7 +55,17 @@ fn fit(text: &str, word: &str) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{fitting, score};
+    use super::{fitting, score, with_number};
+
+    #[test]
+    fn a_number_at_the_end_is_how_much() {
+        assert_eq!(with_number("blur 80"), ("blur", Some(80.0)));
+        assert_eq!(with_number("exposure -1,5"), ("exposure", Some(-1.5)));
+        assert_eq!(with_number("blur80"), ("blur", Some(80.0)));
+        assert_eq!(with_number("s-log3-"), ("s-log3-", None));
+        assert_eq!(with_number("23.976"), ("23.976", None));
+        assert_eq!(with_number("blur"), ("blur", None));
+    }
 
     #[test]
     fn a_list_shows_the_best_first_and_else_keeps_its_order() {

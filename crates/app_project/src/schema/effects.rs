@@ -99,6 +99,41 @@ const fn edges(default: &'static str) -> ParamSpec {
     ParamSpec::choice("edges", &["extend", "mirror", "transparent"], default)
 }
 
+/// The one value that says how much of it there is: `blur 80` in a search means this one.
+const MAIN: &[(&str, &str)] = &[
+    ("gaussian_blur", "radius"),
+    ("directional_blur", "length"),
+    ("radial_blur", "strength"),
+    ("lens_blur", "radius"),
+    ("sharpen", "sharpen_strength"),
+    ("glow", "radius"),
+    ("hue_saturation", "hue"),
+    ("exposure", "exposure"),
+    ("brightness_contrast", "brightness"),
+    ("white_balance", "temperature"),
+    ("posterize", "steps"),
+    ("chroma_key", "key_gain"),
+    ("luma_key", "luma_low"),
+    ("spill_suppressor", "spill_strength"),
+    ("shrink_grow_matte", "matte_size"),
+    ("displace", "displace_strength"),
+    ("lens_distortion", "lens_bend"),
+    ("mirror_tile", "tiles"),
+    ("pixelate", "pixel_size"),
+    ("crop", "crop_left"),
+    ("gradient", "ramp_size"),
+    ("shape", "shape_size"),
+    ("checker", "check_size"),
+    ("voronoi", "cell_scale"),
+    ("grain", "grain_strength"),
+];
+
+/// See [`MAIN`]. Of an effect, also when it is a node.
+pub fn main_value(kind: &str) -> Option<&'static ParamSpec> {
+    let (_, key) = MAIN.iter().find(|(k, _)| *k == kind)?;
+    EFFECTS.iter().find(|e| e.key == kind)?.params.iter().find(|p| p.key == *key)
+}
+
 pub static EFFECTS: &[ItemSpec] = &[
     // Cuts the layer where it stands in the list: effects after it see the cut layer.
     ItemSpec { key: "mask", category: "mask", params: &[MASK, MASK_FEATHER, MASK_EXPAND, MASK_INVERT, MASK_OPACITY] },
@@ -403,3 +438,17 @@ pub static EFFECTS: &[ItemSpec] = &[
         ],
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ValueKind;
+
+    #[test]
+    fn a_main_value_is_a_number_that_effect_has() {
+        for (kind, key) in MAIN {
+            let spec = main_value(kind).unwrap_or_else(|| panic!("{kind} has no {key}"));
+            assert!(matches!(spec.kind(), ValueKind::Number | ValueKind::Pair), "{kind}");
+        }
+    }
+}

@@ -26,6 +26,8 @@ pub struct Placing {
     pub pulled: Option<Pulled>,
     /// Where the pointer was when it began.
     pub from: [f64; 2],
+    /// For its main value, typed after its name.
+    pub number: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -141,7 +143,11 @@ impl Placing {
         let by = [hand.at[0] - self.from[0], hand.at[1] - self.from[1]];
         let one = |node: ItemId| (BTreeSet::from([node]), false);
         Ok(match &self.what {
-            What::Kind(kind) => one(e.add_node(graph, kind, place(kind))?),
+            What::Kind(kind) => {
+                let node = e.add_node(graph, kind, place(kind))?;
+                crate::add_cmds::set_main(e, node, kind, self.number)?;
+                one(node)
+            }
             What::Group(inner) => one(e.add_group_node(graph, *inner, place(""))?),
             What::NewGroup => {
                 let fps = e.graph(graph)?.fps;
@@ -270,12 +276,13 @@ impl App {
     /// Adds something: over the canvas it follows the pointer until he clicks; else it goes after the picked node, or
     /// where he looks.
     pub fn add_to_graph(&mut self, what: What, pulled: Option<Pulled>) -> Result<(), EditError> {
+        let number = self.typed_number.take();
         let Some(shown) = self.shown_graph() else { return Ok(()) };
         let view = &self.session.nodes;
         let is_copy = matches!(what, What::Copies(_));
         // Copies that do not follow the pointer lie a little beside.
         let from = view.pointer.unwrap_or(view.middle.map(|n| if is_copy { n - 2.0 * GRID } else { n }));
-        let placing = Placing { graph: shown.graph, what, pulled, from };
+        let placing = Placing { graph: shown.graph, what, pulled, from, number };
         if view.pointer.is_some() {
             self.session.nodes.placing = Some(placing);
             return Ok(());

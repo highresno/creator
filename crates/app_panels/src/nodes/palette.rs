@@ -3,6 +3,7 @@
 
 use super::canvas::Dropped;
 use app_commands::nodes::{Offer, OfferOf};
+use app_labels::find::with_number;
 use app_project::SwapTo;
 use app_project::graph::kind;
 use app_project::schema::label_key;
@@ -25,6 +26,7 @@ struct Entry {
     label: Option<String>,
     about: String,
     icon: String,
+    kind: Option<&'static str>,
 }
 
 enum Chosen {
@@ -53,7 +55,7 @@ impl Palette {
     pub fn swap(desk: &Desk, on_screen: Pos2) -> Self {
         let rows = desk.app.swap_offers().into_iter().map(|(of, to)| {
             let (name, label, about, icon) = words(desk, &of, None);
-            Entry { what: Chosen::Swap(to), name, label, about, icon }
+            Entry { what: Chosen::Swap(to), name, label, about, icon, kind: None }
         });
         Self { search: corner(on_screen), rows: rows.collect(), at: None }
     }
@@ -80,6 +82,7 @@ impl Palette {
                 let (what, pulled) = (offer.what.clone(), offer.pulled.clone());
                 // Over the list the pointer is not on the canvas, but it was. What he adds hangs on it until he clicks.
                 desk.app.session.nodes.pointer = self.at;
+                desk.app.typed_number = with_number(&self.search.words).1;
                 desk.app.add_to_graph(what, pulled)
             }
         };
@@ -89,7 +92,8 @@ impl Palette {
 
 fn entry(desk: &Desk, offer: Offer) -> Entry {
     let (name, label, about, icon) = words(desk, &offer.of, offer.socket.as_ref());
-    Entry { what: Chosen::Add(Box::new(offer)), name, label, about, icon }
+    let kind = if let OfferOf::Kind(kind) = offer.of { Some(kind) } else { None };
+    Entry { what: Chosen::Add(Box::new(offer)), name, label, about, icon, kind }
 }
 
 /// What it is called, the label with its other names, what it is, and its icon.
@@ -137,10 +141,12 @@ fn words(desk: &Desk, of: &OfferOf, socket: Option<&Name>) -> (String, Option<St
 
 /// In the order they are offered, the best fit first.
 fn hits(rows: &[Entry], typed: &str) -> Vec<Hit> {
-    let fit = |row: &Entry| {
+    let amount = |row: &Entry| row.kind.and_then(|kind| crate::search::amount(kind, typed));
+    let one = |row: &Entry, typed: &str| {
         let own = app_labels::find::fits(&row.name, typed).map(|n| n + 10);
         own.max(row.label.as_ref().and_then(|key| app_labels::find::score(key, typed)))
     };
+    let fit = |row: &Entry| one(row, typed).max(amount(row).and_then(|(words, _)| one(row, words)));
     let mut found: Vec<_> = rows.iter().enumerate().filter_map(|(n, row)| Some((fit(row)?, n, row))).collect();
     if !typed.trim().is_empty() {
         found.sort_by_key(|(fit, ..)| std::cmp::Reverse(*fit));
@@ -149,7 +155,7 @@ fn hits(rows: &[Entry], typed: &str) -> Vec<Hit> {
         code: n.to_string(),
         icon: row.icon.clone(),
         name: row.name.clone(),
-        about: row.about.clone(),
+        about: amount(row).map_or_else(|| row.about.clone(), |(_, says)| says),
         grey: false,
     };
     found.into_iter().map(hit).collect()

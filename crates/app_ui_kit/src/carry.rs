@@ -1,4 +1,4 @@
-//! Media and bins on their way from one panel to another. A panel lets them be taken with [`take`], and asks each
+//! Media, bins and layers on their way from one panel to another. A panel lets them be taken with [`take`], and asks each
 //! picture whether they are [`over`] a place of its own and whether they were [`dropped_on`] it. The right button or
 //! Esc puts them back.
 
@@ -31,9 +31,30 @@ fn now(ctx: &Context) -> Option<Carried> {
 pub fn take(response: &Response, things: impl FnOnce() -> (Vec<Thing>, String, String)) {
     if response.drag_started_by(PointerButton::Primary) {
         let (things, sign, words) = things();
-        let carried = Carried { things: things.into(), sign, words, let_go: false, welcome: false };
-        response.ctx.data_mut(|d| d.insert_temp(slot(), carried));
+        send(&response.ctx, things, sign, words);
     }
+}
+
+/// They go along from now on, whatever he took hold of them by. The left button is down.
+pub fn send(ctx: &Context, things: Vec<Thing>, sign: String, words: String) {
+    let carried = Carried { things: things.into(), sign, words, let_go: false, welcome: false };
+    ctx.data_mut(|d| d.insert_temp(slot(), carried));
+}
+
+fn layer_places() -> Id {
+    Id::unique("places_for_layers")
+}
+
+/// A place that takes layers says so each time it is drawn.
+pub fn takes_layers(ctx: &Context) {
+    let now = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| d.insert_temp(layer_places(), now));
+}
+
+/// Is there one on screen? Else a clip pulled out of the timeline is only being moved.
+pub fn has_place_for_layers(ctx: &Context) -> bool {
+    let last = ctx.data(|d| d.get_temp::<u64>(layer_places()));
+    last.is_some_and(|n| n + 1 >= ctx.cumulative_frame_nr())
 }
 
 /// What is on its way, wherever the pointer is.

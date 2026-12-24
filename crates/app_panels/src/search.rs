@@ -2,9 +2,11 @@
 
 use app_commands::Notice;
 use app_commands::keys::Panel;
+use app_labels::find::{score, with_number};
+use app_project::schema;
 use app_ui_kit::icons::of_command;
 use app_ui_kit::search_box::{Found, Hit, SearchBox};
-use app_ui_kit::{Desk, Ui};
+use app_ui_kit::{Desk, Ui, numbers};
 
 #[derive(Default)]
 pub struct Search {
@@ -26,9 +28,11 @@ impl Search {
             Found::Looking => {}
             Found::Closed => self.open = None,
             Found::Chosen(command) => {
+                desk.app.typed_number = with_number(&open.words).1;
                 self.open = None;
                 desk.app.habits.used(self.panel, &command);
                 desk.run(&command);
+                desk.app.typed_number = None;
             }
             Found::Marked(command) => {
                 desk.app.habits.pin_or_unpin(self.panel, &command);
@@ -39,6 +43,16 @@ impl Search {
             }
         }
     }
+}
+
+/// `blur 80`: the words before the number, and what the number does: "Radius 80 px". `None` = it has no such value.
+pub fn amount<'a>(kind: &str, typed: &'a str) -> Option<(&'a str, String)> {
+    let (words, number) = with_number(typed);
+    let spec = schema::main_value(kind)?;
+    let number = number?.max(spec.min.unwrap_or(f64::MIN)).min(spec.max.unwrap_or(f64::MAX));
+    let (number, unit) = (numbers::shown(number, spec.decimals), numbers::unit(spec.unit));
+    let gap = if unit == "\u{b0}" || unit.is_empty() { "" } else { " " };
+    Some((words, format!("{} {number}{gap}{unit}", app_labels::text(&format!("param.{}", spec.key)))))
 }
 
 /// What can be done now first, then the best fit. Before he types: what he used last here, and what he pinned.
@@ -53,7 +67,11 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
         kind.is_some_and(|kind| desk.commands.get(&format!("nodes.add_{kind}")).is_some())
     };
     for command in desk.commands.iter().filter(|c| c.listed && c.id != "app.search" && !is_node(&c.id)) {
-        let Some(score) = app_labels::find::score(&command.label_key(), words) else { continue };
+        let effect = command.id.strip_prefix("effect.");
+        let amount = effect.and_then(|kind| amount(kind, words));
+        // "Glow 2" can also be a name with a number in it.
+        let of_name = amount.as_ref().and_then(|(name, _)| score(&command.label_key(), name));
+        let Some(score) = score(&command.label_key(), words).max(of_name) else { continue };
         let first = match (place(habits.recent(panel), &command.id), place(habits.pinned(panel), &command.id)) {
             _ if !words.is_empty() => None,
             (Some(i), _) => Some(("search.recent", i)),
@@ -61,10 +79,11 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
             (None, None) => None,
         };
         let why_not = desk.why_not(&command.id);
-        let about = match (&why_not, command.id.strip_prefix("effect.")) {
+        let about = match (&why_not, effect) {
             (Some(why), _) => app_labels::text(&format!("reason.{}", why.0)).to_owned(),
+            (None, Some(_)) if amount.is_some() => amount.map(|(_, says)| says).unwrap_or_default(),
             (None, Some(kind)) => {
-                let group = app_project::schema::item(app_project::Family::Effect, kind).map_or("", |i| i.category);
+                let group = schema::item(app_project::Family::Effect, kind).map_or("", |i| i.category);
                 app_labels::text(&format!("category.{group}")).to_owned()
             }
             _ => String::new(),

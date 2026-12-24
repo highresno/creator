@@ -201,7 +201,7 @@ fn pick_up(app: &mut App) -> Result<(), EditError> {
     let nodes = board.with_framed(&all);
     let (graph, Some(anchor)) = (board.graph.id, all.first().copied()) else { return Ok(()) };
     let what = What::Moved { anchor, nodes };
-    app.session.nodes.placing = Some(super::Placing { graph, what, pulled: None, from: at });
+    app.session.nodes.placing = Some(super::Placing { graph, what, pulled: None, from: at, number: None });
     Ok(())
 }
 

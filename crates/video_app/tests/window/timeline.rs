@@ -392,3 +392,31 @@ fn a_click_beside_the_keyframes_keeps_all_picked_and_twice_on_the_picture_opens_
     bench.picture("timeline_clip_colour");
     assert_eq!(picked(&mut bench), 3, "all of them get the colour");
 }
+
+#[test]
+fn a_clip_pulled_onto_a_field_for_a_layer_is_what_it_points_at() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_camera"]);
+    let camera = bench.window().desk.app.selected()[0].id;
+    let look_at = app_project::Address::layer(camera, "look_at");
+    let points_at = |bench: &mut Bench| {
+        let app = &bench.window().desk.app;
+        app.eval().value(&look_at, app.now().unwrap())
+    };
+    let starts = |bench: &mut Bench| -> Vec<_> {
+        bench.window().desk.app.comp().unwrap().layers().map(|l| (l.id, l.span.start)).collect()
+    };
+    let (none, before) = (points_at(&mut bench), starts(&mut bench));
+    let (solid, _) = before.iter().copied().find(|(id, _)| *id != camera).unwrap();
+    bench.carry([900.0, 814.0], [1540.0, 365.0]);
+    bench.picture("clip_to_field");
+    assert_eq!(bench.window().desk.app.selected()[0].id, camera, "the field is still there");
+    bench.let_go([1540.0, 365.0]);
+    let points = Some(app_project::Value::Ref(Some(app_project::Thing::Layer(solid))));
+    assert_eq!(points_at(&mut bench), points);
+    assert_eq!(starts(&mut bench), before, "it did not move");
+    bench.window().desk.run("edit.undo");
+    assert_eq!(points_at(&mut bench), none, "one step");
+    // In the timeline it is moved as ever.
+    bench.drag([900.0, 814.0], [1000.0, 814.0]);
+    assert_ne!(starts(&mut bench), before);
+}

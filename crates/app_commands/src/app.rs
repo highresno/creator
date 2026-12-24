@@ -210,6 +210,8 @@ pub struct App {
     pub panel: Option<Panel>,
     /// A new number each time a key goes down, `None` when none is held. Steps made while it is held become one.
     pub held_key: Option<u64>,
+    /// The number after a name in a search: `blur 80`. For the command that is run next, and for no other.
+    pub typed_number: Option<f64>,
     /// What Copy took. The clipboard of the timeline.
     pub copied_clips: Option<CopiedClips>,
     /// His own quick searches for values. They belong to no project.

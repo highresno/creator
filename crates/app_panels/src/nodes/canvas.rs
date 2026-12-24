@@ -535,7 +535,7 @@ fn pick_up(desk: &mut Desk, anchor: ItemId, from: [f64; 2]) -> bool {
     let Some(board) = desk.app.board() else { return false };
     let (graph, nodes) = (board.graph.id, board.with_framed(&picked(&desk.app)));
     let what = What::Moved { anchor, nodes };
-    let done = desk.app.begin_placing(Placing { graph, what, pulled: None, from });
+    let done = desk.app.begin_placing(Placing { graph, what, pulled: None, from, number: None });
     let goes = done.is_ok();
     desk.check(done);
     goes

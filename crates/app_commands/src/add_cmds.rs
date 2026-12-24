@@ -1,7 +1,9 @@
 //! New comps, layers and effects.
 
 use crate::{ActsOn, App, Command, Need};
-use app_project::{Address, CompId, Edit, EditError, Family, LayerId, LayerKind, Name, Thing, schema};
+use app_project::{
+    Address, CompId, Edit, EditError, Family, ItemId, LayerId, LayerKind, Name, Thing, Value, ValueKind, schema,
+};
 use app_time::{Fps, Frame};
 
 /// Size and rate of a new comp, as in the prototype.
@@ -93,15 +95,24 @@ pub(crate) fn new_layer(
     Ok(())
 }
 
+/// What he typed after its name goes into the value that says how much of it there is.
+pub(crate) fn set_main(e: &mut Edit<'_>, item: ItemId, kind: &str, number: Option<f64>) -> Result<(), EditError> {
+    let Some((number, spec)) = number.zip(schema::main_value(kind)) else { return Ok(()) };
+    let value = if spec.kind() == ValueKind::Pair { Value::Pair([number; 2]) } else { Value::Number(number) };
+    e.change_value(&Address::new(Thing::Item(item), &spec.key), Frame(0), &value, false)
+}
+
 fn add_effect(app: &mut App, kind: &str) -> Result<(), EditError> {
     let targets = app.targets();
     let fps = app.comp().map_or(USUAL.1, |c| c.fps);
+    let number = app.typed_number.take();
     let new = app.store.edit("effect.add", app.place(), |e| {
         let new = targets.iter().map(|layer| e.add_item(Thing::Layer(*layer), Family::Effect, kind));
         let new: Vec<_> = new.collect::<Result<_, _>>()?;
         if kind == schema::GRAPH_EFFECT {
             crate::nodes::first_graph(e, &new, fps)?;
         }
+        new.iter().try_for_each(|item| set_main(e, *item, kind, number))?;
         Ok(new)
     })?;
     // Its values are what he wants next.

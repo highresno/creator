@@ -5,10 +5,10 @@ use super::sight::{Hit, Sight, drawings, prop_of};
 use super::view::nearest;
 use app_commands::cuts::{Becomes, Cut, End, plan};
 use app_commands::{App, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
-use app_project::{Axis, Key, KeyId, LayerId, MarkerId, Span};
+use app_project::{Axis, Key, KeyId, LayerId, MarkerId, Span, Thing};
 use app_time::Frame;
 use app_ui_kit::modal::{Modal, Step};
-use app_ui_kit::{Context, Desk, PointerButton, Pos2, Rect, keys, tokens};
+use app_ui_kit::{Context, Desk, PointerButton, Pos2, Rect, carry, keys, tokens};
 use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,6 +62,8 @@ struct Going {
     snapped: Option<Frame>,
     /// How far it has come, in words.
     info: String,
+    /// The clip he took hold of and what was picked before, when a field on screen could take the clip.
+    may_go: Option<(LayerId, Picked)>,
 }
 
 /// A press that is not a drag yet.
@@ -76,6 +78,8 @@ struct Press {
     more: bool,
     /// What was picked before it.
     before: Picked,
+    /// There was a field on screen that points at a layer.
+    may_go: bool,
     doing: Option<Doing>,
 }
 
@@ -169,8 +173,33 @@ impl Hand {
         self.going = Some(Going::new(doing, sight, at, held, Some(Modal::default())));
     }
 
+    /// A clip pulled out of the panel is on its way to a field that points at a layer. The clip stays where it was, and
+    /// what was picked is picked again, or the field would be gone.
+    fn goes_elsewhere(&mut self, ctx: &Context, desk: &mut Desk, panel: Rect) -> bool {
+        let is_outside = ctx.pointer_latest_pos().is_some_and(|at| !panel.contains(at));
+        let can = |g: &mut Going| is_outside && g.may_go.is_some() && matches!(g.doing, Doing::Move { .. });
+        let Some(mut going) = self.going.take_if(can) else { return false };
+        let Some((layer, before)) = going.may_go.take() else { return false };
+        going.end(desk, false);
+        desk.app.pick_again(&before);
+        let project = desk.app.store.project();
+        let kind = project.layer(layer).map_or("", |l| l.kind.code());
+        let name = app_labels::thing(project, Thing::Layer(layer));
+        carry::send(ctx, vec![Thing::Layer(layer)], format!("command.media.{kind}"), name);
+        true
+    }
+
     /// Once for each picture. `free` = a press now is meant for the clips and markers, not for something on top of them.
-    pub fn follow(&mut self, ctx: &Context, desk: &mut Desk, sight: &Sight, free: bool) -> Option<Click> {
+    pub fn follow(
+        &mut self,
+        ctx: &Context,
+        desk: &mut Desk,
+        sight: &Sight,
+        (panel, free): (Rect, bool),
+    ) -> Option<Click> {
+        if self.goes_elsewhere(ctx, desk, panel) {
+            return None;
+        }
         if let Some(going) = &mut self.going {
             let step = match &mut going.modal {
                 Some(modal) => modal.listen(ctx),
@@ -201,7 +230,7 @@ impl Hand {
         }
         if down {
             if press.at.distance(at) >= tokens::GRAB
-                && let Some(Press { at, hit, late, doing: Some(doing), .. }) = self.press.take()
+                && let Some(Press { at, hit, late, before, may_go, doing: Some(doing), .. }) = self.press.take()
             {
                 if late && !matches!(doing, Doing::Box { .. }) {
                     pick(&mut desk.app, &hit, false);
@@ -213,6 +242,7 @@ impl Hand {
                     _ => None,
                 };
                 let mut going = Going::new(doing, sight, at, held, None);
+                going.may_go = if let Hit::Clip(layer) = hit { may_go.then_some((layer, before)) } else { None };
                 going.go(ctx, desk, sight);
                 self.going = Some(going);
             }
@@ -295,7 +325,16 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::MarkerEnd(m) => Doing::Stretch(app.markers_with(*m)),
         Hit::Row(_) | Hit::Locked | Hit::Nothing => return None,
     };
-    Some(Press { at, hit, was_picked, late: ctrl && !was_picked && !beside, more, before, doing: Some(doing) })
+    Some(Press {
+        at,
+        hit,
+        was_picked,
+        late: ctrl && !was_picked && !beside,
+        more,
+        before,
+        may_go: carry::has_place_for_layers(ctx),
+        doing: Some(doing),
+    })
 }
 
 fn pick(app: &mut App, hit: &Hit, more: bool) {
@@ -324,7 +363,16 @@ fn tool_press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2, tool: Tim
     let app = &mut desk.app;
     let before = app.all_picked();
     let made = |doing| {
-        Some(Press { at, hit: hit.clone(), was_picked: false, late: false, more: false, before: before.clone(), doing })
+        Some(Press {
+            at,
+            hit: hit.clone(),
+            was_picked: false,
+            late: false,
+            more: false,
+            before: before.clone(),
+            may_go: false,
+            doing,
+        })
     };
     match tool {
         TimelineTool::Razor => {
@@ -396,7 +444,7 @@ impl Going {
     fn new(doing: Doing, sight: &Sight, at: Pos2, held: Option<Span>, modal: Option<Modal>) -> Self {
         let (frame, number) = (sight.frame(at.x), sight.number_at(at.y).unwrap_or(0));
         let height = sight.room.top() + sight.view.base - at.y;
-        Self { doing, frame, number, height, held, modal, snapped: None, info: String::new() }
+        Self { doing, frame, number, height, held, modal, snapped: None, info: String::new(), may_go: None }
     }
 
     fn go(&mut self, ctx: &Context, desk: &mut Desk, sight: &Sight) {

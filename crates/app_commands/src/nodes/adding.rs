@@ -187,7 +187,7 @@ impl App {
 
     /// The sockets of something that is not there yet: it is tried on the side.
     fn on_wire(&self, graph: GraphId, from: &OfferFrom, what: &What, of: &OfferOf) -> Vec<Offer> {
-        let placing = Placing { graph, what: what.clone(), pulled: None, from: [0.0; 2] };
+        let placing = Placing { graph, what: what.clone(), pulled: None, from: [0.0; 2], number: None };
         let tried = self.store.would(|e| {
             let (first, last) = placing.try_on(e)?;
             let project = e.project();

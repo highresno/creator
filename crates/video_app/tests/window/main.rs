@@ -100,6 +100,26 @@ fn search_adds_an_effect_and_properties_shows_it() {
 }
 
 #[test]
+fn a_number_after_the_name_in_a_search_is_how_much_there_is_of_it() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid"]);
+    bench.window().desk.run("layer.select_all");
+    bench.settle();
+    bench.point(600.0, 300.0);
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.write("gaussian 80");
+    bench.picture("search_number");
+    bench.key(Modifiers::NONE, Key::Enter);
+    let app = &bench.window().desk.app;
+    assert_eq!(app.selected().len(), 2);
+    for layer in app.selected() {
+        let effect = layer.items.of(app_project::Family::Effect)[0].id;
+        let radius = app_project::Address::new(app_project::Thing::Item(effect), "radius");
+        assert_eq!(app.eval().value(&radius, app.now().unwrap()).unwrap().number(), Some(80.0));
+    }
+    assert_eq!(app.typed_number, None);
+}
+
+#[test]
 fn search_begins_with_what_he_used_last_and_pinned_in_that_panel() {
     let mut bench = Bench::with(&["layer.new_solid"]);
     bench.point(600.0, 300.0);

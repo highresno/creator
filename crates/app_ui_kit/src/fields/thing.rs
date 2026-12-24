@@ -33,7 +33,7 @@ pub(super) fn thing(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect,
             on_mask(m, desk, field, mask);
         }
     });
-    takes_media(ui, desk, field, rect);
+    takes_carried(ui, desk, field, rect);
     let list = field.id.with("things");
     if response.clicked() {
         open_list(ui, desk, field.at, list, rect);
@@ -73,15 +73,18 @@ fn on_mask(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, mask: MaskId) {
     m.line();
 }
 
-/// A file he lets go of on a field for media is what it shows.
-fn takes_media(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect) {
+/// A file he lets go of on a field for media, or a clip on one for a layer, is what it points at.
+fn takes_carried(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect) {
+    if field.spec.control() == Control::Picker(ThingKind::Layer) {
+        carry::takes_layers(ui.ctx());
+    }
     let Some(carried) = carry::carried(ui.ctx()) else { return };
     let may = desk.app.may_point_at(field.at);
-    let file = carried.iter().copied().find(|t| matches!(t, Thing::Media(_)) && may.contains(t));
-    if let Some(file) = file.filter(|_| carry::over(ui, rect).is_some()) {
+    let thing = carried.iter().copied().find(|t| may.contains(t));
+    if let Some(thing) = thing.filter(|_| carry::over(ui, rect).is_some()) {
         frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
         if carry::dropped_on(ui, rect).is_some() {
-            put(desk, field, false, Value::Ref(Some(file)));
+            put(desk, field, false, Value::Ref(Some(thing)));
         }
     }
 }

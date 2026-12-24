@@ -145,7 +145,7 @@ impl Timeline {
         // A button, a field or a divider that lies on top takes the press.
         let other = ui.ctx().dragged_id().is_some_and(|id| id != clips.id);
         let pressed = clips.is_pointer_button_down_on() && !other;
-        let click = self.hand.follow(ui.ctx(), desk, &sight, over && (pressed || on_marker));
+        let click = self.hand.follow(ui.ctx(), desk, &sight, (body, over && (pressed || on_marker)));
         if let Some(click) = click {
             clicked(ui, desk, &sight, &click);
         }
