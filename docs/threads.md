@@ -28,4 +28,8 @@ there, leave a plain one and do not build a second. 0 is asked when something in
 ## Third round, when the second stands
 
 Camera and 3D layers (done; how: `docs/decisions/0016-space.md`). The Render panel (done; how:
-`docs/decisions/0017-render.md`). The link to Blender. Speed on his PC.
+`docs/decisions/0017-render.md`). The link to Blender (done; how:
+`docs/decisions/0015-scenes.md`). The clean-up for duplicates (done 24 December).
+
+All of it is built. What is left needs his PC, his films or his eyes: the `open` rows in `reference/ledger.tsv`, and every
+`not_verified` row until he has used it. From here on a change is made by whoever he asks, in the files of its area above.
