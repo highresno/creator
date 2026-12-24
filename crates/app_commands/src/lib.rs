@@ -35,7 +35,6 @@ mod view;
 mod view_cmds;
 mod view_tools;
 
-pub use app::{App, Copied, Notice, Pointed, Session, ViewRequest};
 pub use app::{App, Copied, Notice, Pointed, Session, ViewRequest, Zoom};
 pub use app_media::FilmKind;
 pub use command::{ActsOn, Command, Refused};
