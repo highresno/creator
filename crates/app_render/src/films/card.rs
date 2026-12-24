@@ -6,7 +6,7 @@ use crate::passes::{Passes, bytes_of};
 use crate::picture::Picture;
 use crate::pool::{LIGHT, Texture};
 use app_color::{Curve, Profile};
-use app_media::{Layout, Matrix, RgbaImage, to_rgba};
+use app_media::{Layout, RgbaImage, to_rgba};
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
 
@@ -181,20 +181,12 @@ const TOP: f64 = 65_535.0;
 
 impl Numbers {
     fn of(source: &app_media::Picture) -> Self {
-        let weights = match source.coding().matrix {
-            Matrix::Rec601 => [0.299, 0.114],
-            Matrix::Rec709 => [0.2126, 0.0722],
-            Matrix::Rec2020 => [0.2627, 0.0593],
-        };
+        let weights = source.coding().matrix.weights();
         match source.layout() {
             Layout::Yuv { chroma, bits, alpha } => {
                 let step = f64::from(1_u32 << (bits - 8));
                 let top = 256.0 * step - 1.0;
-                let (black, bright, color) = if source.coding().full_range {
-                    (0.0, top, top)
-                } else {
-                    (16.0 * step, 219.0 * step, 224.0 * step)
-                };
+                let [black, bright, color] = source.coding().range(bits);
                 let [across, down] = chroma.shift().map(f64::from);
                 // The top value of alpha follows from the number of bits.
                 let has_alpha = if alpha { top } else { 0.0 };

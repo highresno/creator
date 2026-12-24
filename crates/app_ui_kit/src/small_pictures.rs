@@ -53,9 +53,7 @@ pub fn poster(item: &MediaItem) -> Frame {
 
 /// The frame of a file at this many seconds.
 pub fn at(item: &MediaItem, seconds: f64) -> Frame {
-    let last = |fps: app_time::Fps| (item.facts.seconds * fps.per_second()).round() as i64 - 1;
-    let frame = item.facts.fps.map_or(0, |f| ((seconds * f.per_second()).floor() as i64).min(last(f)).max(0));
-    Frame(frame)
+    item.frame_at(seconds).unwrap_or_default()
 }
 
 enum Glance {

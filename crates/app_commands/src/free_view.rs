@@ -4,7 +4,7 @@
 use crate::App;
 use crate::holding::Deep;
 use app_geom::space::{Space, Spot, View, length, minus};
-use app_geom::{Mat3, NEAREST, Point, tenths};
+use app_geom::{Mat3, NEAREST, Point, from_line, tenths};
 use app_project::schema::LOOK_AT;
 use app_project::{Address, Comp, EditError, Layer, LayerId, LayerKind, Value};
 
@@ -202,7 +202,7 @@ impl App {
     pub(crate) fn camera_at(&self, at: Point, reach: f64) -> Option<LayerId> {
         self.free_view()?;
         let comp = self.comp()?;
-        let is_near = |line: [Point; 2]| from_line(line, at) <= reach * 1.5;
+        let is_near = |line: [Point; 2]| from_line(at, line[0], line[1]) <= reach * 1.5;
         let mut open = self.cameras().into_iter().filter(|c| !comp.is_locked(c));
         open.find(|c| self.camera_lines(c.id).into_iter().any(is_near)).map(|c| c.id)
     }
@@ -272,12 +272,6 @@ fn line_in(view: &View, [a, b]: [Spot; 2]) -> Option<[Point; 2]> {
         [mx + x / w, my + y / w]
     };
     Some([seen(a), seen(b)])
-}
-
-fn from_line([[ax, ay], [bx, by]]: [Point; 2], [x, y]: Point) -> f64 {
-    let (dx, dy) = (bx - ax, by - ay);
-    let part = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
-    (x - ax - part * dx).hypot(y - ay - part * dy)
 }
 
 impl Deep {

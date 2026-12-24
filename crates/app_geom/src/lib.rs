@@ -11,6 +11,13 @@ pub fn tenths(n: f64) -> f64 {
     (n * 10.0).round() / 10.0
 }
 
+/// How far a point is from a straight line that ends in `a` and `b`. For everything he takes hold of.
+pub fn from_line([x, y]: Point, [ax, ay]: Point, [bx, by]: Point) -> f64 {
+    let (dx, dy) = (bx - ax, by - ay);
+    let along = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
+    (x - ax - along * dx).hypot(y - ay - along * dy)
+}
+
 /// Nothing closer than this share of the distance where things have their own size is seen: it would be endlessly large.
 pub const NEAREST: f64 = 0.02;
 

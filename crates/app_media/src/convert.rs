@@ -2,7 +2,7 @@
 //! Here it makes small pictures for the lists and the pictures that go into a new file.
 
 use crate::error::MediaError;
-use crate::picture::{Chroma, Coding, Layout, Matrix, Picture, Plane};
+use crate::picture::{Chroma, Coding, Layout, Picture, Plane};
 use app_media_ffi::ffmpeg::format::Pixel;
 use app_media_ffi::ffmpeg::frame;
 use rayon::prelude::*;
@@ -66,25 +66,6 @@ impl RgbaImage {
     }
 }
 
-/// How much of the brightness is red and blue.
-fn weights(matrix: Matrix) -> [f32; 2] {
-    match matrix {
-        Matrix::Rec601 => [0.299, 0.114],
-        Matrix::Rec709 => [0.2126, 0.0722],
-        Matrix::Rec2020 => [0.2627, 0.0593],
-    }
-}
-
-/// Black, and the length from black to white and of the whole colour difference, in stored numbers.
-fn range(coding: Coding, bits: u8) -> [f32; 3] {
-    let step = f32::from(1_u16 << (bits - 8));
-    if coding.full_range {
-        [0.0, 256.0 * step - 1.0, 256.0 * step - 1.0]
-    } else {
-        [16.0, 219.0, 224.0].map(|v| v * step)
-    }
-}
-
 /// What a picture looks like in RGB.
 pub fn to_rgba(picture: &Picture) -> RgbaImage {
     let mut out = RgbaImage::new(picture.size());
@@ -97,10 +78,10 @@ pub fn to_rgba(picture: &Picture) -> RgbaImage {
     };
     let (Some(u), Some(v)) = (picture.plane(1), picture.plane(2)) else { return out };
     let a = if alpha { picture.plane(3) } else { None };
-    let [black, bright, colour] = range(picture.coding(), bits);
+    let [black, bright, colour] = picture.coding().range(bits).map(|n| n as f32);
     let middle = f32::from(128_u16 << (bits - 8));
     let top = f32::from(u16::MAX >> (16 - bits));
-    let [red, blue] = weights(picture.coding().matrix);
+    let [red, blue] = picture.coding().matrix.weights().map(|n| n as f32);
     let green = 1.0 - red - blue;
 
     out.pixels.par_chunks_mut(width).enumerate().for_each(|(y, row)| {
@@ -207,8 +188,8 @@ pub(crate) fn to_yuv(
         return Err(MediaError::Impossible("a picture without a size, or with too few pixels".into()));
     }
     let mut out = frame::Video::new(format, width, height);
-    let [black, bright, colour] = range(coding, 10);
-    let [red, blue] = weights(coding.matrix);
+    let [black, bright, colour] = coding.range(10).map(|n| n as f32);
+    let [red, blue] = coding.matrix.weights().map(|n| n as f32);
     let green = 1.0 - red - blue;
     let value = |v: u16| f32::from(v) / TOP;
     let light = move |p: &[u16; 4]| red * value(p[0]) + green * value(p[1]) + blue * value(p[2]);
@@ -249,6 +230,7 @@ fn fill(out: &mut frame::Video, plane: usize, image: &RgbaImage, value: impl Fn(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picture::Matrix;
 
     fn patches() -> RgbaImage {
         // Broad patches, so halving the colour changes nothing inside them.

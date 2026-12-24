@@ -56,11 +56,34 @@ pub enum Matrix {
     Rec2020,
 }
 
+impl Matrix {
+    /// How much of the brightness is red and blue.
+    pub fn weights(self) -> [f64; 2] {
+        match self {
+            Self::Rec601 => [0.299, 0.114],
+            Self::Rec709 => [0.2126, 0.0722],
+            Self::Rec2020 => [0.2627, 0.0593],
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Coding {
     pub matrix: Matrix,
     /// 0 to the top value, instead of the video range (16 to 235 in 8 bits).
     pub full_range: bool,
+}
+
+impl Coding {
+    /// Black, and the length from black to white and of the whole colour difference, in stored numbers.
+    pub fn range(self, bits: u8) -> [f64; 3] {
+        let step = f64::from(1_u32 << (bits - 8));
+        if self.full_range {
+            [0.0, 256.0 * step - 1.0, 256.0 * step - 1.0]
+        } else {
+            [16.0, 219.0, 224.0].map(|v| v * step)
+        }
+    }
 }
 
 /// A decoded picture. `alpha` is straight: the colour is not multiplied with it.

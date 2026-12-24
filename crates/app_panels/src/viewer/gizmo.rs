@@ -195,9 +195,8 @@ pub fn under(stage: &Stage, held: &Held, pointer: Pos2, alt: bool) -> Option<Kin
 }
 
 fn from_line(p: Pos2, a: Pos2, b: Pos2) -> f32 {
-    let along = b - a;
-    let part = ((p - a).dot(along) / along.length_sq().max(f32::MIN_POSITIVE)).clamp(0.0, 1.0);
-    p.distance(a + along * part)
+    let [p, a, b] = [p, a, b].map(|p| [f64::from(p.x), f64::from(p.y)]);
+    app_geom::from_line(p, a, b) as f32
 }
 
 /// The sign of the pointer over a handle: which way it goes, seen from the middle of the layer.

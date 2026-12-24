@@ -75,14 +75,13 @@ fn size(ui: &mut Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
 fn rate(ui: &Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
     let inside = label(ui, row, "param.fps");
     let id = ui.scope_id().with(("comp_fps", comp.id));
-    let name = |per_second: f64| format!("{per_second:.3}").trim_end_matches('0').trim_end_matches('.').to_owned();
     let button = inside.with_min_x(inside.right() - tokens::FIELD_WIDTH - tokens::ICON);
-    if dropdown(ui, id, button, &name(comp.fps.per_second())).clicked() {
+    if dropdown(ui, id, button, &app_labels::media::rate(comp.fps)).clicked() {
         menu::open(ui.ctx(), id, button.left_bottom() + vec2(0.0, tokens::SPACE_1), button.width());
     }
     menu::show(ui.ctx(), id, |m| {
         for fps in frame_rates() {
-            let words = name(fps.per_second());
+            let words = app_labels::media::rate(fps);
             let row = Row { words: &words, current: fps == comp.fps, to_the_right: true, code: true, ..Row::default() };
             if m.row(&row) == Pointed::Chosen {
                 let done = desk.app.set_frame_rate(comp.id, fps);

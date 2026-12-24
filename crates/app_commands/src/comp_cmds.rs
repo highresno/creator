@@ -2,7 +2,7 @@
 //! undo step.
 
 use crate::needs::when;
-use crate::{ActsOn, App, Command, Need, Reason};
+use crate::{App, Command, Need, Reason};
 use app_project::{CompId, LayerId};
 use app_time::Frame;
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,15 +27,15 @@ type Go = fn(&mut App);
 
 pub fn commands() -> Vec<Command> {
     let mut out = vec![
-        view("comp.close", Need::Comp, |app| {
+        Command::looks("comp.close", Need::Comp, |app| {
             let current = app.session.comp;
             app.close_comps(|c| Some(c) == current);
         }),
-        view("comp.close_others", Need::Check(others_open), |app| {
+        Command::looks("comp.close_others", Need::Check(others_open), |app| {
             let current = app.session.comp;
             app.close_comps(|c| Some(c) != current);
         }),
-        view("comp.close_all", Need::Comp, |app| app.close_comps(|_| true)),
+        Command::looks("comp.close_all", Need::Comp, |app| app.close_comps(|_| true)),
     ];
     let tabs: [(Check, Go); 9] = [
         (is_there::<0>, go::<0>),
@@ -49,16 +49,9 @@ pub fn commands() -> Vec<Command> {
         (is_there::<8>, go::<8>),
     ];
     for (i, (need, go)) in tabs.into_iter().enumerate() {
-        out.push(view(&format!("comp.tab_{}", i + 1), Need::Check(need), go).only_a_key());
+        out.push(Command::looks(format!("comp.tab_{}", i + 1), Need::Check(need), go).only_a_key());
     }
     out
-}
-
-fn view(id: &str, need: Need, run: impl Fn(&mut App) + Send + Sync + 'static) -> Command {
-    Command::new(id, need, ActsOn::NotLayers, move |app| {
-        run(app);
-        Ok(())
-    })
 }
 
 fn others_open(app: &App) -> Result<(), Reason> {

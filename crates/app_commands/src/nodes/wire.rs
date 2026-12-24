@@ -43,14 +43,7 @@ fn pieces(line: &[Point]) -> impl Iterator<Item = (Point, Point)> {
 
 /// How far a point is from a line.
 pub fn distance(p: Point, line: &[Point]) -> f64 {
-    let to_piece = |(a, b): (Point, Point)| {
-        let d = [b[0] - a[0], b[1] - a[1]];
-        let long = d[0] * d[0] + d[1] * d[1];
-        let t = if long > 0.0 { ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / long } else { 0.0 };
-        let t = t.clamp(0.0, 1.0);
-        (p[0] - a[0] - t * d[0]).hypot(p[1] - a[1] - t * d[1])
-    };
-    pieces(line).map(to_piece).fold(f64::INFINITY, f64::min)
+    pieces(line).map(|(a, b)| app_geom::from_line(p, a, b)).fold(f64::INFINITY, f64::min)
 }
 
 /// Where a straight cut crosses a line first.

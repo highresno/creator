@@ -37,7 +37,7 @@ fn inside(ui: &mut Ui, desk: &mut Desk, body: Rect) {
     words(ui, row(ui, "export.comp"), &app_labels::name(&comp.name, None), Type::LabelStrong);
     let frames = comp.range.end.0 - comp.range.start.0;
     let [w, h] = comp.size;
-    let rate = crate::viewer::rate(comp.fps);
+    let rate = app_labels::media::rate(comp.fps);
     let facts = format!("{w} \u{d7} {h} \u{b7} {rate} {} \u{b7} {frames}", label("unit.fps"));
     words(ui, row(ui, "export.frames"), &facts, Type::Number);
     let working = desk.app.export.is_working();

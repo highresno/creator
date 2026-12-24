@@ -20,6 +20,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Following every pointer in the project | `Refs` | `crates/app_project/src/refs.rs` |
 | Matrices and corners | `Mat3` | `crates/app_geom/src/lib.rs` |
 | Rounding what he drags to one figure after the point | `tenths` | same |
+| How far a point is from a line, for hitting wires, handles and strokes | `from_line` | same |
 | What text, shapes and paint hand over to be drawn | `Drawn` | `crates/app_geom/src/draw.rs` |
 | Many values of one thing at a moment | `Eval::values` | `crates/app_project/src/eval.rs` |
 | What a vector layer or a mask looks like, its box, what is under the pointer | `vector_picture` | `crates/app_path/src/picture.rs` |
@@ -138,6 +139,11 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Blender scenes in the app: import, other cameras and passes, the list for a comp, camera and empties as layers | `App::scenes`, `App::scene_list` | `crates/app_commands/src/scenes.rs` |
 | The rows of what must be made of the scenes in a comp | `scenes::rows` | `crates/app_panels/src/scenes.rs` |
 | Everything else about Blender: what is in a file, cameras and empties, finished pictures | `SceneLink` | `crates/app_scenes/src/link.rs` |
+| A file name from what he typed, and one that is free in a folder | `as_file_name`, `file_name`, `free` | `crates/app_commands/src/file_names.rs` |
+| Writing a file whole or not at all | `write_whole` | `crates/app_format/src/file.rs` |
+| A command that only changes what is seen, with no undo step | `Command::looks` | `crates/app_commands/src/command.rs` |
+| A frame rate in words | `media::rate` | `crates/app_labels/src/media.rs` |
+| How a film's colours are coded | `Matrix::weights`, `Coding::range` | `crates/app_media/src/picture.rs` |
 
 ## On screen (`crates/app_ui_kit/src/`)
 

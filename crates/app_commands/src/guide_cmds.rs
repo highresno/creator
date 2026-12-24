@@ -9,18 +9,18 @@ use app_project::{Axis, EditError, RulerGuide, RulerGuideId};
 pub fn commands() -> Vec<Command> {
     let mut all: Vec<_> = Guide::ALL.into_iter().map(turn).collect();
     all.extend([
-        view("guide.off", Need::Check(some_guide), |app| app.session.view.guides.clear()),
+        Command::looks("guide.off", Need::Check(some_guide), |app| app.session.view.guides.clear()),
         add("rguide.add_horizontal", Axis::Y),
         add("rguide.add_vertical", Axis::X),
-        view("rguide.edit", Need::Check(guide_picked), |app| {
+        Command::looks("rguide.edit", Need::Check(guide_picked), |app| {
             let picked = app.picked_guide().map(|g| ViewRequest::EditGuide(g.id));
             app.requests.extend(picked);
         }),
-        view("rguide.show", Need::Check(flat_view), |app| {
+        Command::looks("rguide.show", Need::Check(flat_view), |app| {
             let view = &mut app.session.view;
             (view.ruler_guides, view.picked_guide) = (!view.ruler_guides, None);
         }),
-        view("rguide.lock", Need::Check(flat_view), |app| {
+        Command::looks("rguide.lock", Need::Check(flat_view), |app| {
             let view = &mut app.session.view;
             (view.ruler_guides_locked, view.picked_guide) = (!view.ruler_guides_locked, None);
         }),
@@ -36,15 +36,8 @@ pub fn commands() -> Vec<Command> {
     all
 }
 
-fn view(id: impl Into<String>, need: Need, run: impl Fn(&mut App) + Send + Sync + 'static) -> Command {
-    Command::new(id, need, ActsOn::NotLayers, move |app| {
-        run(app);
-        Ok(())
-    })
-}
-
 fn turn(guide: Guide) -> Command {
-    view(format!("guide.{}", guide.code()), Need::Check(flat_view), move |app| {
+    Command::looks(format!("guide.{}", guide.code()), Need::Check(flat_view), move |app| {
         let on = &mut app.session.view.guides;
         if !on.remove(&guide) {
             on.insert(guide);

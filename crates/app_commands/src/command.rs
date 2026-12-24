@@ -50,6 +50,14 @@ impl Command {
         Self { id: id.into(), needs, acts_on, run: Box::new(run), listed: true }
     }
 
+    /// Only changes what is seen, never the project, so it can not fail.
+    pub fn looks(id: impl Into<String>, needs: Need, run: impl Fn(&mut App) + Send + Sync + 'static) -> Self {
+        Self::new(id, needs, ActsOn::NotLayers, move |app| {
+            run(app);
+            Ok(())
+        })
+    }
+
     pub fn only_a_key(self) -> Self {
         Self { listed: false, ..self }
     }

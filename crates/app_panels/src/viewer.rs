@@ -130,7 +130,8 @@ impl Viewer {
         let name = app_labels::name(&comp.name, None);
         let after = text(painter, middle, Align2::LEFT_CENTER, name, Type::LabelBold, tokens::TEXT);
         let [w, h] = comp.size;
-        let facts = format!("{w} \u{d7} {h} \u{b7} {} {}", rate(comp.fps), app_labels::text("viewer.fps"));
+        let facts =
+            format!("{w} \u{d7} {h} \u{b7} {} {}", app_labels::media::rate(comp.fps), app_labels::text("viewer.fps"));
         let at = pos2(after.right() + tokens::SPACE_2, middle.y + 1.0);
         text(painter, at, Align2::LEFT_CENTER, facts, Type::NumberSmall, tokens::TEXT_MUTED);
         let right = small_button(head, head.right() - tokens::SPACE_1 - tokens::CONTROL_SMALL);
@@ -607,10 +608,4 @@ pub(crate) fn step_time(desk: &mut Desk, frames: f32) {
     let by = app_time::Frame(frames.round() as i64);
     let to = desk.app.session.frame + by;
     desk.app.go_to(to);
-}
-
-/// 25, 23.976: no more figures than it needs.
-pub(crate) fn rate(fps: app_time::Fps) -> String {
-    let text = format!("{:.3}", fps.per_second());
-    text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
