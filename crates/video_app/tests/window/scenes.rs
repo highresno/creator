@@ -104,6 +104,28 @@ fn a_scene_is_seen_made_ready_and_exported() {
 }
 
 #[test]
+fn a_scene_goes_through_render_to_a_film_that_makes_its_own_frames() {
+    let folder = tempfile::tempdir().unwrap();
+    let Some((mut bench, file)) = real(folder.path()) else { return };
+    count_in_a_comp(&mut bench, file);
+    let films = folder.path().join("films");
+    std::fs::create_dir(&films).unwrap();
+    app(&mut bench).export.choice.folder = Some(films);
+    let place = app(&mut bench).place();
+    let comp = app(&mut bench).session.comp.unwrap();
+    app(&mut bench).store.edit("range", place, |e| e.comp(comp).map(|c| c.range.end = Frame(6))).unwrap();
+    bench.window().desk.run("render.add_comp");
+    bench.settle();
+    bench.window().desk.run("render.start_all");
+    let output = app(&mut bench).outputs()[0];
+    let state = |a: &App| a.films.of(output).map(|f| f.progress.clone()).unwrap_or_default();
+    until(&mut bench, "the film", |a| matches!(state(a), ExportProgress::Done(_)));
+    let ExportProgress::Done(path) = state(app(&mut bench)) else { panic!("not done") };
+    assert_eq!(app_media::look_into(&path).unwrap().picture.unwrap().frames, 6);
+    until(&mut bench, "the list knows they are made", |a| left(a) == Some(0));
+}
+
+#[test]
 fn without_the_3d_program_he_is_told_and_the_rest_works() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("a.blend");
