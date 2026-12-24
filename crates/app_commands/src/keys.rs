@@ -99,7 +99,6 @@ pub const BINDINGS: &[KeyBinding] = &[
     // The only action with two keys (Magnus 2026-12-21).
     KeyBinding { key: "Delete", panels: LAYER_PANELS, command: "layer.delete" },
     KeyBinding { key: "Shift+X", panels: LAYER_PANELS, command: "layer.ripple_delete" },
-    KeyBinding { key: "Ctrl+G", panels: LAYER_PANELS, command: "layer.precompose" },
     KeyBinding { key: "V", panels: TOOL_PANELS, command: "tool.select" },
     viewer("A", "tool.direct"),
     viewer("P", "tool.pen"),
@@ -300,8 +299,6 @@ mod tests {
         ("search", &["Ctrl+Space Space", "Shift+Enter"]),
         ("fields and names", &["Backspace", "I"]),
         ("an operation that goes on", &["Z"]),
-        // Being built in Properties now: take these out when they are there.
-        ("properties", &["properties\tM", "properties\tNum /", "properties\tF", "properties\tF F"]),
     ];
 
     #[test]
@@ -314,10 +311,7 @@ mod tests {
                 let bound = BINDINGS
                     .iter()
                     .any(|b| b.key == key && (b.panels.is_empty() || b.panels.iter().any(|p| p.code() == panel)));
-                !bound
-                    && !READ_ELSEWHERE
-                        .iter()
-                        .any(|(_, keys)| keys.iter().any(|k| *k == key || *k == format!("{panel}\t{key}")))
+                !bound && !READ_ELSEWHERE.iter().any(|(_, keys)| keys.contains(&key))
             })
             .collect();
         assert!(missing.is_empty(), "nothing happens on these: {missing:#?}");
