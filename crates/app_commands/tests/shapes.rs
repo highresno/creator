@@ -259,3 +259,19 @@ fn each_drawing_tool_is_chosen_by_its_command_and_draws_its_own_form() {
         assert_eq!(app.session.view_tool, tool);
     }
 }
+
+#[test]
+fn what_is_picked_in_a_layer_is_framed_and_not_all_of_the_layer() {
+    let mut app = two();
+    let layer = app.session.active.unwrap();
+    let around = |app: &App| {
+        let outline = app.picked_outline(layer).unwrap();
+        outline.iter().map(|p| p[0].round()).fold([f64::MAX, f64::MIN], |[a, b], x| [a.min(x), b.max(x)])
+    };
+    assert_eq!(around(&app), [100.0, 700.0]);
+    let last = ids(&app)[1];
+    app.pick_shapes([last]);
+    assert_eq!(around(&app), [500.0, 700.0]);
+    app.pick_shapes([]);
+    assert_eq!(around(&app), [100.0, 700.0]);
+}

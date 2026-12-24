@@ -410,8 +410,9 @@ impl Viewer {
         let whole = comp.size.map(f64::from);
         let is_free = app.free_view().is_some();
         for layer in comp.layers().filter(|l| app.is_shown(l)) {
-            let Some(outline) = app.layer_outline(layer.id) else { continue };
             let picked = app.session.picked.contains(&layer.id);
+            let outline = if picked { app.picked_outline(layer.id) } else { app.layer_outline(layer.id) };
+            let Some(outline) = outline else { continue };
             if picked && lead.is_none_or(|lead| lead[..] != outline) {
                 gizmo::outline(painter, stage, &outline, tokens::ACCENT, false);
             } else if !picked && !is_free && is_outside(&outline, whole) {

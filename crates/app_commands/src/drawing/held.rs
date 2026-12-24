@@ -6,7 +6,7 @@ use crate::places::{around, follows};
 use crate::{App, ViewTool, Way};
 use app_geom::{Mat3, NEAREST, Point, tenths};
 use app_path::{PointAt, move_points, outline, outline_bounds};
-use app_project::{Address, Edit, EditError, Expressions, ItemId, Thing, Value};
+use app_project::{Address, Edit, EditError, Expressions, ItemId, LayerId, Thing, Value};
 use app_time::Frame;
 use kurbo::{Affine, Rect};
 use std::collections::BTreeSet;
@@ -98,6 +98,12 @@ impl App {
             ViewTool::Direct => self.held_points().or_else(|| self.held_shapes()).or_else(|| self.held_layers()),
             _ => self.held_layers(),
         }
+    }
+
+    /// Around what is picked of a picked layer: its picked shapes, or all of it.
+    pub fn picked_outline(&self, layer: LayerId) -> Option<Vec<Point>> {
+        let shapes = self.held_shapes().filter(|h| h.has_box && self.holder() == Some(Thing::Layer(layer)));
+        shapes.map(|h| h.corners().to_vec()).or_else(|| self.layer_outline(layer))
     }
 
     /// The handles are seen on what is held: with Direct selection only when they are on points.
