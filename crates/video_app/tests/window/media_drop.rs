@@ -22,14 +22,9 @@ fn with_media(commands: &[&str], head: f32) -> Bench {
     bench.press(21.0, head);
     // The list opens upwards where there is no room under it.
     bench.press(42.0, if head == VIEWER { 199.0 } else { 640.0 });
-    for _ in 0..100 {
-        bench.settle();
-        if app(&mut bench).store.project().media().count() == 3 {
-            bench.settle();
-            return bench;
-        }
-    }
-    panic!("not in ten seconds");
+    bench.until("the files are in", |bench| app(bench).store.project().media().count() == 3);
+    bench.settle();
+    bench
 }
 
 fn app(bench: &mut Bench) -> &mut App {

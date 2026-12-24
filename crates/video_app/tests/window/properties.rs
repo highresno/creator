@@ -183,17 +183,11 @@ fn a_colour_is_taken_from_the_picture() {
     let top = Address::layer(active(&mut bench), "scale");
     bench.window().desk.app.set_value(&top, |_| Value::Pair([50.0, 50.0])).unwrap();
     // Not before the picture shows what is there now.
-    let is_there = |bench: &mut Bench| bench.picture("loupe").at(230, 130)[0] < 100;
-    assert!((0..40).any(|_| is_there(&mut bench)));
+    bench.until("the lower layer is seen", |bench| bench.picture("loupe").at(230, 130)[0] < 100);
     bench.press(COLOR[0], COLOR[1]);
     bench.press(230.0, 130.0);
     // The pixels come from the card when it has time.
-    for _ in 0..40 {
-        if color(&mut bench) != [1.0; 4] {
-            break;
-        }
-        bench.settle();
-    }
+    bench.until("the pixels", |bench| color(bench) != [1.0; 4]);
     bench.picture("loupe");
     let [r, g, b, _] = color(&mut bench);
     assert!((r - 0.2).abs() < 0.01 && (g - 0.4).abs() < 0.01 && (b - 0.8).abs() < 0.01, "{r} {g} {b}");

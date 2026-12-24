@@ -145,6 +145,20 @@ fn a_drag_is_one_step_and_starts_from_the_same_place_every_time() {
 }
 
 #[test]
+fn a_drag_that_is_held_still_is_nothing_new_to_draw() {
+    let mut s = scene(1);
+    let at = s.at(0, "opacity");
+    s.store.begin_drag("value", Place::default()).unwrap();
+    let mut seen = Vec::new();
+    for to in [40.0, 40.0, 100.0, 100.0] {
+        s.store.drag(|e| e.change_value(&at, Frame(0), &Value::Number(to), false)).unwrap();
+        assert_eq!(s.number(&at, 0), to);
+        seen.push(s.store.revision());
+    }
+    assert!(seen[0] == seen[1] && seen[1] < seen[2] && seen[2] == seen[3], "{seen:?}");
+}
+
+#[test]
 fn a_cancelled_or_empty_change_leaves_no_step() {
     let mut s = scene(1);
     let at = s.at(0, "opacity");

@@ -56,14 +56,12 @@ fn files_text_shapes_and_paint_are_seen() {
     made.unwrap();
     // It is read on another thread: a busy machine needs a moment for it.
     let is_red = |[r, g, b]: [u8; 3]| r > 200 && g < 70 && b < 60;
-    let is_here = (0..50).any(|_| is_red(bench.picture("all_kinds_of_layers").at(400, 330)));
-    assert!(is_here, "the picture from the file is not there");
+    bench.until("the picture from the file", |b| is_red(b.picture("all_kinds_of_layers").at(400, 330)));
     // The same on its clip, the second track from below.
-    let has_thumb = (0..50).any(|_| {
+    bench.until("the small picture on the clip", |bench| {
         let seen = bench.picture("all_kinds_of_layers");
         is_red(seen.at(346, 824)) && !is_red(seen.at(346, 857))
     });
-    assert!(has_thumb, "the clip has no small picture");
     // Another colour profile is seen there too.
     let before = bench.picture("all_kinds_of_layers").at(346, 824);
     let made = bench.window().desk.app.store.edit("test", Place::default(), |e| {
@@ -72,6 +70,5 @@ fn files_text_shapes_and_paint_are_seen() {
         Ok(())
     });
     made.unwrap();
-    let is_new = (0..50).any(|_| bench.picture("all_kinds_of_layers").at(346, 824) != before);
-    assert!(is_new, "the small picture is still the old one");
+    bench.until("a new small picture", |b| b.picture("all_kinds_of_layers").at(346, 824) != before);
 }

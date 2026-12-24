@@ -46,11 +46,7 @@ fn a_comp_becomes_a_film() {
     bench.picture("export");
     let path = bench.window().desk.app.export.path.clone();
     press_the_button(&mut bench);
-    let done = (0..200).any(|_| {
-        bench.settle();
-        matches!(progress(&mut bench), ExportProgress::Done(_))
-    });
-    assert!(done, "{:?} {:?}", progress(&mut bench), bench.window().shell.messages());
+    bench.until("the film is made", |bench| matches!(progress(bench), ExportProgress::Done(_)));
     bench.picture("export_done");
     let film = app_media::look_into(&path).unwrap();
     let picture = film.picture.unwrap();
@@ -64,18 +60,10 @@ fn a_film_that_is_stopped_leaves_nothing() {
     let folder = folder("export_stopped");
     let mut bench = ready(&folder, 5000);
     press_the_button(&mut bench);
-    let going = (0..100).any(|_| {
-        bench.settle();
-        matches!(progress(&mut bench), ExportProgress::Working { done: 1.., .. })
-    });
-    assert!(going, "{:?}", progress(&mut bench));
+    bench.until("it has begun", |bench| matches!(progress(bench), ExportProgress::Working { done: 1.., .. }));
     bench.picture("export_working");
     press_the_button(&mut bench);
-    let stopped = (0..100).any(|_| {
-        bench.settle();
-        progress(&mut bench) == ExportProgress::None
-    });
-    assert!(stopped, "{:?}", progress(&mut bench));
+    bench.until("it has stopped", |bench| progress(bench) == ExportProgress::None);
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
     std::fs::remove_dir_all(&folder).unwrap();
 }

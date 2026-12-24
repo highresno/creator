@@ -38,13 +38,7 @@ fn app(bench: &mut Bench) -> &mut App {
 }
 
 fn until(bench: &mut Bench, what: &str, there: impl Fn(&App) -> bool) {
-    for _ in 0..100 {
-        bench.settle();
-        if there(app(bench)) {
-            return;
-        }
-    }
-    panic!("not in ten seconds: {what}");
+    bench.until(what, |bench| there(app(bench)));
 }
 
 /// The names of what is picked, in the order of the panel.
@@ -237,14 +231,9 @@ fn a_comp_shows_what_is_in_it() {
     let mut bench = with_media();
     let before = bench.picture("media_comps_empty").at(FIRST[1] as u32, ROW as u32);
     bench.window().desk.run("layer.new_solid");
-    let mut seen = before;
-    for _ in 0..20 {
-        seen = bench.picture("media_comps").at(FIRST[1] as u32, ROW as u32);
-        if seen != before {
-            break;
-        }
-    }
-    assert_eq!(seen[..3], [255, 255, 255]);
+    let now = |bench: &mut Bench| bench.picture("media_comps").at(FIRST[1] as u32, ROW as u32);
+    bench.until("it has a picture", |bench| now(bench) != before);
+    assert_eq!(now(&mut bench), [255, 255, 255]);
 }
 
 #[test]
@@ -255,10 +244,5 @@ fn a_sound_shows_its_waveform() {
         let seen = bench.picture("media_waveform");
         (0..90).filter(|x| seen.at(voice[0] as u32 - 45 + x, voice[1] as u32)[0] > 100).count()
     };
-    for _ in 0..50 {
-        if (25..35).contains(&bars(&mut bench)) {
-            return;
-        }
-    }
-    panic!("no bars");
+    bench.until("the bars", |bench| (25..35).contains(&bars(bench)));
 }

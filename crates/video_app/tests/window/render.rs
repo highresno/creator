@@ -63,14 +63,6 @@ fn progress(bench: &mut Bench, output: ItemId) -> ExportProgress {
     bench.window().desk.app.films.of(output).map(|f| f.progress.clone()).unwrap_or_default()
 }
 
-fn wait_until(bench: &mut Bench, is_so: impl Fn(&mut Bench) -> bool) {
-    let came = (0..300).any(|_| {
-        bench.settle();
-        is_so(bench)
-    });
-    assert!(came, "{:?}", bench.window().shell.messages());
-}
-
 /// The one strong button of the list at the right, that makes all.
 fn press_export_all(bench: &mut Bench) {
     let room = panel(bench);
@@ -101,7 +93,7 @@ fn a_comp_goes_into_render_and_comes_out_as_a_film() {
     bench.window().desk.run("nodes.frame_all");
     bench.picture("render_own_size");
     press_export_all(&mut bench);
-    wait_until(&mut bench, |b| matches!(progress(b, output), ExportProgress::Done(_)));
+    bench.until("the film is made", |b| matches!(progress(b, output), ExportProgress::Done(_)));
     bench.picture("render_done");
     let ExportProgress::Done(path) = progress(&mut bench, output) else { panic!("not done") };
     assert!(path.starts_with(&folder));
@@ -111,7 +103,7 @@ fn a_comp_goes_into_render_and_comes_out_as_a_film() {
     // Once more: the first film stays.
     let before = std::fs::read(&path).unwrap();
     press_export_all(&mut bench);
-    wait_until(&mut bench, |b| matches!(progress(b, output), ExportProgress::Done(_)));
+    bench.until("it is made again", |b| matches!(progress(b, output), ExportProgress::Done(_)));
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
     assert!(std::fs::read(&path).unwrap() == before);
     std::fs::remove_dir_all(&folder).unwrap();
@@ -127,7 +119,8 @@ fn films_are_made_one_after_the_other() {
     bench.settle();
     let outputs = bench.window().desk.app.outputs();
     press_export_all(&mut bench);
-    wait_until(&mut bench, |b| matches!(progress(b, outputs[0]), ExportProgress::Working { done: 1.., .. }));
+    bench
+        .until("the first has begun", |b| matches!(progress(b, outputs[0]), ExportProgress::Working { done: 1.., .. }));
     assert_eq!(progress(&mut bench, outputs[1]), ExportProgress::Waiting);
     go_there(&mut bench);
     bench.window().desk.run("nodes.frame_all");
@@ -136,7 +129,7 @@ fn films_are_made_one_after_the_other() {
     let app = &mut bench.window().desk.app;
     app.pick_nodes([outputs[0]]);
     bench.window().desk.run("render.cancel");
-    wait_until(&mut bench, |b| matches!(progress(b, outputs[1]), ExportProgress::Done(_)));
+    bench.until("the second is made", |b| matches!(progress(b, outputs[1]), ExportProgress::Done(_)));
     assert_eq!(progress(&mut bench, outputs[0]), ExportProgress::None);
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
     assert!(!bench.window().desk.app.is_making_films());

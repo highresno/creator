@@ -136,12 +136,7 @@ fn how_much_there_is_of_each_tone_stands_behind_the_curve() {
     app.set_value(&Address::layer(layer, "text"), |_| Value::StyledText(words.clone().into())).unwrap();
     app.set_value(&Address::layer(layer, "text_color"), |_| Value::Color([0.2, 0.4, 0.8, 1.0])).unwrap();
     bench.window().desk.run("effect.curves");
-    for _ in 0..40 {
-        bench.settle();
-        if bench.window().desk.thumbs.tones(layer).is_some() {
-            break;
-        }
-    }
+    bench.until("the tones", |bench| bench.window().desk.thumbs.tones(layer).is_some());
     bench.picture("curve_tones");
     let desk = &bench.window().desk;
     let most = |of: usize| {

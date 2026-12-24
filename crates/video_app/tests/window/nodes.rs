@@ -341,8 +341,10 @@ fn a_large_graph_with_frames_repeats_and_inputs() {
         let blur = node(&mut bench, "gaussian_blur");
         bench.window().desk.app.shown_graph().unwrap().spot(blur)
     };
-    let seen = bench.window().desk.thumbs.node(&spot).unwrap();
-    assert!(seen.picture.is_some() && seen.milliseconds.is_some());
+    bench.until("the node shows its picture and its time", |bench| {
+        let seen = bench.window().desk.thumbs.node(&spot);
+        seen.is_some_and(|seen| seen.picture.is_some() && seen.milliseconds.is_some())
+    });
 }
 
 fn inputs(bench: &mut Bench) -> Vec<String> {

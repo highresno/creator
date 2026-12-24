@@ -131,7 +131,10 @@ impl Store {
     pub fn drag<T>(&mut self, change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>) -> Result<T, EditError> {
         let before = Arc::clone(&self.drag.as_ref().ok_or(EditError::NoDrag)?.before);
         let (after, result) = changed(&before, change)?;
-        self.show(after);
+        // It is asked in every frame, also while he holds still. Then there is nothing new to draw.
+        if after.next_id > self.now.next_id || !after.same_content(&self.now) {
+            self.show(after);
+        }
         Ok(result)
     }
 

@@ -11,14 +11,6 @@ fn app(bench: &mut Bench) -> &mut App {
     &mut bench.window().desk.app
 }
 
-fn until(bench: &mut Bench, what: &str, there: impl Fn(&mut Bench) -> bool) {
-    let done = (0..200).any(|_| {
-        bench.settle();
-        there(bench)
-    });
-    assert!(done, "never: {what}. {:?}", bench.window().shell.messages());
-}
-
 fn run(bench: &mut Bench, command: &str) {
     assert_eq!(bench.window().desk.why_not(command), None, "{command}");
     bench.window().desk.run(command);
@@ -32,7 +24,7 @@ fn files_become_a_moving_star_that_is_saved_opened_again_and_exported() {
     let films = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../app_media/tests/files"));
     let mut bench = Bench::open();
     bench.window().dropped(vec![films.join("h264_groups.mov"), films.join("voice.ogg")]);
-    until(&mut bench, "the files are in", |b| app(b).store.project().media().count() == 2);
+    bench.until("the files are in", |b| app(b).store.project().media().count() == 2);
     let media = app(&mut bench).store.project().media().map(|m| app_project::Thing::Media(m.id)).collect();
     app(&mut bench).session.media.picked = media;
     run(&mut bench, "media.new_comp");
@@ -64,9 +56,9 @@ fn files_become_a_moving_star_that_is_saved_opened_again_and_exported() {
     run(&mut bench, "file.new_project");
     assert_eq!(app(&mut bench).store.project().comps().count(), 0);
     bench.window().dropped(vec![saved]);
-    until(&mut bench, "the project is open", |b| app(b).comp().is_some());
+    bench.until("the project is open", |b| app(b).comp().is_some());
     app(&mut bench).go_to(Frame(10));
-    until(&mut bench, "it looks as it did", |b| {
+    bench.until("it looks as it did", |b| {
         let now = b.picture("journey_5_opened");
         (200..1000).step_by(50).all(|x| now.at(x, 320) == before.at(x, 320))
     });
@@ -75,7 +67,7 @@ fn files_become_a_moving_star_that_is_saved_opened_again_and_exported() {
     run(&mut bench, "file.export");
     let film = app(&mut bench).export.path.clone();
     bench.press(960.0, 554.0);
-    until(&mut bench, "the film is made", |b| matches!(app(b).export.progress, ExportProgress::Done(_)));
+    bench.until("the film is made", |b| matches!(app(b).export.progress, ExportProgress::Done(_)));
     bench.picture("journey_6_film");
     let made = app_media::look_into(&film).unwrap();
     assert!(made.picture.is_some() && made.sound.is_some());

@@ -5,10 +5,14 @@ use egui_kittest::Harness;
 use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
 use std::path::Path;
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 use video_app::{Window, graphics_setup};
 
 /// Seconds between two pictures: two clicks after each other are one double-click, but not when it has settled.
 const STEP: f32 = 0.09;
+
+/// Only what will never come takes this long.
+const LONGEST_WAIT: Duration = Duration::from_secs(120);
 
 /// Kept to the end: drivers may fall over when they are loaded and let go of again by several tests at once.
 static INSTANCE: OnceLock<wgpu::Instance> = OnceLock::new();
@@ -149,13 +153,23 @@ impl Bench {
 
     /// Until the engine has had time to answer.
     pub fn settle(&mut self) {
-        // On a busy machine the engine needs longer for its picture.
-        for n in 0..100 {
+        // On a busy machine the engine needs longer for its picture. While it plays there is always one more coming.
+        let most = if self.window().desk.app.session.playing { 100 } else { 2000 };
+        for n in 0..most {
             if n >= 6 && !self.window().is_picture_coming() {
                 break;
             }
             self.harness.step();
-            std::thread::sleep(std::time::Duration::from_millis(15));
+            std::thread::sleep(Duration::from_millis(15));
+        }
+    }
+
+    /// For what is made on another thread: however long a slow machine needs, but not forever.
+    pub fn until(&mut self, what: &str, there: impl Fn(&mut Self) -> bool) {
+        let began = Instant::now();
+        while !there(self) {
+            assert!(began.elapsed() < LONGEST_WAIT, "never: {what}. {:?}", self.window().shell.messages());
+            self.settle();
         }
     }
 

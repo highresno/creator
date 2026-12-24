@@ -22,14 +22,8 @@ fn app(bench: &mut Bench) -> &mut App {
     &mut bench.window().desk.app
 }
 
-fn until(bench: &mut Bench, what: &str, mut there: impl FnMut(&mut App) -> bool) {
-    for _ in 0..400 {
-        bench.settle();
-        if there(app(bench)) {
-            return;
-        }
-    }
-    panic!("it did not come: {what}, {:?}", bench.window().shell.messages());
+fn until(bench: &mut Bench, what: &str, there: impl Fn(&mut App) -> bool) {
+    bench.until(what, |bench| there(app(bench)));
 }
 
 /// The scenes of the tests of the link. `None` = there is no 3D program here.
@@ -132,11 +126,7 @@ fn without_the_3d_program_he_is_told_and_the_rest_works() {
     std::fs::write(&file, "a scene").unwrap();
     let mut bench = open(folder.path(), SceneProgram::at(folder.path().join("none")));
     bench.window().dropped(vec![file]);
-    let told = (0..200).any(|_| {
-        bench.settle();
-        !bench.window().shell.messages().is_empty()
-    });
-    assert!(told, "he hears why nothing came");
+    bench.until("he hears why nothing came", |bench| !bench.window().shell.messages().is_empty());
     assert_eq!(app(&mut bench).store.project().media().count(), 0);
     bench.window().desk.run("layer.new_solid");
     bench.settle();
