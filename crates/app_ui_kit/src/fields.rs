@@ -22,7 +22,7 @@ use app_commands::Part;
 use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Value};
 use choice::choice;
-pub use color::pick;
+pub use color::{pick, pick_ink};
 use egui::{Color32, Id, Rect, Response, Sense, Ui, UiBuilder, pos2};
 pub(crate) use font::style as font_style;
 use number::{link_button, number};
@@ -83,8 +83,7 @@ fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Co
             let response = switch(ui, field.id, rect.right_center(), on);
             touched(ui, desk, field, &response, None);
             if response.clicked() {
-                let done = desk.app.set_value(field.at, |_| Value::Bool(!on));
-                desk.check(done);
+                put(desk, field, false, Value::Bool(!on));
             }
         }
         Control::Dropdown => choice(ui, desk, field, rect, &value),
@@ -191,6 +190,17 @@ pub(crate) fn named(ui: &Ui, desk: &mut Desk, field: &Field<'_>, name: Rect) {
     touched(ui, desk, field, &ui.interact(name, field.id.with("name"), Sense::click()), None);
 }
 
+/// The same, and a single number can be dragged by its name.
+pub(crate) fn named_and_dragged(ui: &Ui, desk: &mut Desk, field: &Field<'_>, name: Rect) {
+    let is_number = matches!(field.spec.control(), Control::Slider | Control::NumberField);
+    if !is_number || field.spec.unit == Unit::Degrees {
+        return named(ui, desk, field, name);
+    }
+    let response = ui.interact(name, field.id.with("name"), Sense::click_and_drag());
+    let response = number::by_name(ui, desk, field, response);
+    touched(ui, desk, field, &response, None);
+}
+
 /// `more` = rows of its own, over those every value has.
 fn touched_with(
     ui: &Ui,
@@ -214,13 +224,22 @@ fn touched_with(
     }
     menu::show(ui.ctx(), menu_id, |m| {
         more(m, desk);
-        value_menu::rows(m, desk, field);
+        value_menu::rows(m, desk, field, component);
     });
 }
 
 /// What it follows decides, not he.
 fn follows(desk: &Desk, at: &Address) -> bool {
     desk.app.store.project().prop(at).is_some_and(|p| !p.drivers.is_empty())
+}
+
+/// Opens the list of a dropdown under it.
+fn open_list(ui: &Ui, desk: &mut Desk, at: &Address, list: Id, rect: Rect) {
+    if follows(desk, at) {
+        desk.say("reason.follows_another");
+    } else {
+        menu::open_below(ui, list, rect);
+    }
 }
 
 /// The same new value on all picked layers. `going` = he has not let go yet.
@@ -235,6 +254,9 @@ fn put(desk: &mut Desk, field: &Field<'_>, going: bool, new: Value) {
         desk.app.set_value(field.at, |_| new.clone())
     };
     desk.check(done);
+    if !going {
+        desk.app.remember(field.at);
+    }
 }
 
 /// Yellow when it has keys, stronger when one is on this frame. Violet when it follows something.

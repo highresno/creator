@@ -31,7 +31,7 @@ pub struct Shell {
     top_bar: TopBar,
     viewer: Viewer,
     timeline: Timeline,
-    properties: Properties,
+    pub(crate) properties: Properties,
     media: Media,
     nodes: Nodes,
     search: Search,

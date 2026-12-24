@@ -12,7 +12,7 @@ use app_commands::keys::Panel;
 use app_commands::{LayoutFacts, LayoutRequest};
 use app_ui_kit::panel::{self, Inside, TabAsk};
 use app_ui_kit::{Area, Context, CursorIcon, Desk, Id, LayerId, Order, PointerButton, Pos2, Rect, Response, Sense, Ui};
-use app_ui_kit::{keys, landing, menu, pos2, tokens, vec2};
+use app_ui_kit::{keys, landing, menu, pos2, text_input, tokens, vec2};
 use drag::Drag;
 use places::{AreaAt, DividerAt, Places};
 
@@ -48,7 +48,10 @@ impl Docking {
             let under = ctx.pointer_latest_pos().and_then(|p| self.area_under(&ctx, &places, p, None));
             self.hot = under.map(|a| a.area.panel()).or(self.hot);
         }
-        for at in places.areas.iter().filter(|a| a.tree == 0) {
+        let typed_in = text_input::place(&ctx).map(|r| r.center());
+        let is_first = |a: &&AreaAt| typed_in.is_some_and(|p| a.rect.contains(p));
+        let ground = || places.areas.iter().filter(|a| a.tree == 0);
+        for at in ground().filter(is_first).chain(ground().filter(|a| !is_first(a))) {
             self.area(ui, desk, at, draw);
         }
         self.dividers(ui, &places, 0);

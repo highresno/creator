@@ -37,9 +37,7 @@ pub fn show(ctx: &Context, desk: &mut Desk) {
             Some(layer) => app_labels::thing(project, Thing::Layer(*layer)),
             None => app_labels::text("layer.no_parent").to_owned(),
         };
-        let mut found: Vec<_> = found.into_iter().map(|l| (l, name(&l))).collect();
-        found.retain(|(_, name)| app_labels::find::fits(name, typed).is_some());
-        found.sort_by_key(|(_, name)| std::cmp::Reverse(app_labels::find::fits(name, typed)));
+        let found = app_labels::find::fitting(found.into_iter().map(|l| (l, name(&l))), typed);
         let mut chosen = None;
         for (layer, name) in &found {
             let row = Row { words: name, current: *layer == now, to_the_right: true, ..Row::default() };

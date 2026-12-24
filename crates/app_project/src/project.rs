@@ -364,19 +364,8 @@ impl Project {
 
     /// Whether a value is another than it was when its owner was new.
     pub fn is_changed(&self, address: &Address) -> bool {
-        let sizes = || {
-            let layer = match address.owner {
-                Thing::Item(id) => self.holder(id)?,
-                owner => owner,
-            };
-            let comp = self.comp_of(layer)?;
-            let whole = comp.size.map(f64::from);
-            let own = if let Thing::Layer(id) = layer { comp.layer(id) } else { None };
-            Some(own.map_or(Sizes::of_comp(whole), |l| self.sizes(comp, l)))
-        };
-        let sizes = sizes().unwrap_or(Sizes::none());
-        let (Some(prop), Some(spec)) = (self.prop(address), self.spec(address)) else { return false };
-        *prop != Prop::fixed(spec.default_value(sizes))
+        let (Some(prop), Some(new)) = (self.prop(address), self.default_of(address)) else { return false };
+        *prop != Prop::fixed(new)
     }
 
     /// The description of a value. The ONE place to ask: some descriptions are made while the app runs.

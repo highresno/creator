@@ -4594,6 +4594,7 @@ dependencies = [
  "app_media",
  "app_paint",
  "app_panels",
+ "app_path",
  "app_project",
  "app_render",
  "app_text",

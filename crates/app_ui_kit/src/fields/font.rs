@@ -2,13 +2,13 @@
 //! pointer is on.
 
 use super::choice::{Tried, try_out};
-use super::{Field, now, touched};
+use super::{Field, now, open_list, touched};
 use crate::Desk;
 use crate::buttons::{dropdown, tip};
 use crate::menu::{self, Menu, Pointed, Row};
 use crate::paint::width;
 use crate::tokens::{self, Type};
-use app_labels::find::fits;
+use app_labels::find::fitting;
 use app_project::content::{Font, Tags};
 use app_project::{Address, Value};
 use app_text::FontStyle;
@@ -24,19 +24,11 @@ fn button(ui: &Ui, id: Id, rect: Rect, words: &str) -> Response {
     dropdown(ui, id, rect.with_min_x((rect.right() - wide).max(rect.left())), words)
 }
 
-fn open(ui: &Ui, list: Id, rect: Rect) {
-    menu::open_below(ui, list, rect);
-}
-
 /// The rows that fit what he types, those that fit best first. Gives the one the pointer is on, and if it was clicked.
 fn rows(m: &mut Menu<'_>, typed: &str, names: &[String], current: Option<&str>) -> Option<(usize, bool)> {
-    let mut fitting: Vec<_> = names.iter().enumerate().filter_map(|(i, n)| Some((fits(n, typed)?, i, n))).collect();
-    if !typed.is_empty() {
-        fitting.sort_by_key(|(score, i, _)| (std::cmp::Reverse(*score), *i));
-    }
     let mut on = None;
-    for (_, i, words) in fitting {
-        match m.row(&Row { words, current: current == Some(words), ..Row::default() }) {
+    for (i, words) in fitting(names.iter().cloned().enumerate(), typed) {
+        match m.row(&Row { words: &words, current: current == Some(&*words), ..Row::default() }) {
             Pointed::No | Pointed::Crossed => {}
             Pointed::Over => on = Some((i, false)),
             Pointed::Chosen => on = Some((i, true)),
@@ -68,7 +60,7 @@ pub(super) fn font(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, font
     touched(ui, desk, field, &response, None);
     let list = field.id.with("fonts");
     if response.clicked() {
-        open(ui, list, rect);
+        open_list(ui, desk, field.at, list, rect);
     }
     if !menu::is_open(ui.ctx(), list) && !Tried::is_going(ui.ctx(), list) {
         return;
@@ -98,7 +90,7 @@ pub(crate) fn style(ui: &Ui, desk: &mut Desk, at: &Address, id: Id, rect: Rect) 
     let name = desk.app.font_style(at).unwrap_or_else(|| app_labels::text("font.own_style").to_owned());
     let list = id.with("styles");
     if button(ui, id, rect, &name).clicked() {
-        open(ui, list, rect);
+        open_list(ui, desk, at, list, rect);
     }
     if !menu::is_open(ui.ctx(), list) && !Tried::is_going(ui.ctx(), list) {
         return;
@@ -134,7 +126,7 @@ pub(super) fn features(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, 
     let all: Vec<_> =
         face.iter().flat_map(|f| &f.features).filter_map(|t| Some((Arc::clone(t), feature(t)?))).collect();
     if response.clicked() && !all.is_empty() {
-        open(ui, list, rect);
+        open_list(ui, desk, field.at, list, rect);
     }
     menu::show(ui.ctx(), list, |m| {
         for (tag, name) in &all {

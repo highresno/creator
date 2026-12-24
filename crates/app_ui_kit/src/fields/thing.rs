@@ -1,12 +1,12 @@
 //! A value that points at something: a mask, a layer, a file. A list he can search, with nothing on top.
 
-use super::{Field, put, touched};
+use super::{Field, open_list, put, touched};
 use crate::Desk;
 use crate::buttons::dropdown;
 use crate::menu::{self, Pointed, Row};
 use crate::paint::width;
 use crate::tokens::{self, Type};
-use app_labels::find::fits;
+use app_labels::find::fitting;
 use app_project::{Thing, Value};
 use egui::{Rect, Ui};
 
@@ -21,12 +21,11 @@ pub(super) fn thing(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, now
     touched(ui, desk, field, &response, None);
     let list = field.id.with("things");
     if response.clicked() {
-        menu::open_below(ui, list, rect);
+        open_list(ui, desk, field.at, list, rect);
     }
     menu::searched(ui.ctx(), list, |m, typed| {
         let all = std::iter::once(None).chain(desk.app.may_point_at(field.at).into_iter().map(Some));
-        let mut found: Vec<_> = all.map(|t| (t, name(desk, t))).collect();
-        found.retain(|(_, name)| fits(name, typed).is_some());
+        let found = fitting(all.map(|t| (t, name(desk, t))).collect::<Vec<_>>(), typed);
         for (thing, words) in &found {
             let row = Row { words, current: *thing == now, ..Row::default() };
             if m.row(&row) == Pointed::Chosen {

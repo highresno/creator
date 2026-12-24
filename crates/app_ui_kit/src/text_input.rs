@@ -1,8 +1,9 @@
 //! The ONE field for typing: values, names, search.
 
+use crate::board::on_screen;
 use crate::tokens::{self, Type};
 use crate::{keys, paint};
-use egui::{Align, FontSelection, Id, Rect, Response, TextEdit, Ui, UiBuilder};
+use egui::{Align, Context, FontSelection, Id, Rect, Response, TextEdit, Ui, UiBuilder};
 
 /// What came out of it this time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,11 +52,28 @@ pub fn over(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
         ui.ctx().data_mut(|d| d.insert_temp(id, true));
         return Typing::Going;
     }
-    if !response.lost_focus() {
+    let place = on_screen(ui, rect);
+    ui.ctx().data_mut(|d| d.insert_temp(typed_in(), place));
+    // A press beside it ends it at once, before the press does something to what he types in.
+    let beside = ui.input(|i| i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| place.contains(p)));
+    if beside {
+        response.surrender_focus();
+    } else if !response.lost_focus() {
         return Typing::Going;
     }
     ui.ctx().data_mut(|d| d.remove::<bool>(id));
+    ui.ctx().data_mut(|d| d.remove::<Rect>(typed_in()));
     if keys::escaped(ui.ctx()) { Typing::Dropped } else { Typing::Done }
+}
+
+fn typed_in() -> Id {
+    Id::unique("the_field_he_types_in")
+}
+
+/// Where the field is that he types in. The panel around it is drawn first, so that a press in another panel finds
+/// what he wrote already kept.
+pub fn place(ctx: &Context) -> Option<Rect> {
+    ctx.data(|d| d.get_temp::<Rect>(typed_in())).filter(|_| ctx.text_edit_focused())
 }
 
 /// Ends typing from the inside, as when another field takes over.

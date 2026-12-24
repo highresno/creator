@@ -1,6 +1,6 @@
 //! Dropdown lists.
 
-use super::{Field, touched};
+use super::{Field, open_list, touched};
 use crate::Desk;
 use crate::buttons::dropdown;
 use crate::menu::{self, Pointed, Row};
@@ -23,7 +23,7 @@ pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, va
     // While the list is open it remembers what was chosen before; the store holds the rest, as in any drag.
     let list = field.id.with("choices");
     if response.clicked() {
-        menu::open_below(ui, list, rect);
+        open_list(ui, desk, field.at, list, rect);
     }
     if !menu::is_open(ui.ctx(), list) && !Tried::is_going(ui.ctx(), list) {
         return;

@@ -191,6 +191,9 @@ pub fn set_form(
     expressions: Option<&dyn Expressions>,
 ) -> Result<(), EditError> {
     let was = form_of(edit, shape)?;
+    if form == was {
+        return Ok(());
+    }
     if form == Form::Path {
         return convert_to_path(edit, shape, expressions);
     }

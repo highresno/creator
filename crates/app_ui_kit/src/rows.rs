@@ -1,7 +1,7 @@
 //! Rows of values: a name to the left, its field to the right. The names of a block share one column.
 
 use crate::Desk;
-use crate::fields::{Columns, Field, code, control, font_style, named, tall};
+use crate::fields::{Columns, Field, code, control, font_style, named, named_and_dragged, tall};
 use crate::paint::{bottom_line, text_in, width};
 use crate::tokens::{self, Type};
 use app_project::schema::{Control, ParamSpec, Unit};
@@ -32,6 +32,12 @@ pub fn some(
     let names = names.map(|s| width(ui.painter(), &name_of(s), Type::Label)).fold(0.0, f32::max);
     let names = names.min(place.width() / 2.0 + tokens::SPACE_1);
     let is_effect = is_effect(desk, owner);
+    // What he drags, types in or has a list open for goes on when its row is out of sight.
+    let ctx = ui.ctx();
+    let at_work = desk.app.store.is_dragging()
+        || ctx.dragged_id().is_some()
+        || ctx.text_edit_focused()
+        || crate::menu::any_open(ctx);
     let mut top = place.top();
     for (i, spec) in specs.iter().enumerate() {
         if is_effect && spec.key == OUTPUT && i > 0 {
@@ -45,7 +51,7 @@ pub fn some(
         let row = Rect::from_min_size(pos2(place.left(), top), vec2(place.width(), tall.unwrap_or(high)));
         let under = code::height(ui, desk, &at, place.width());
         let whole = row.with_max_y(row.bottom() + under);
-        if ui.is_rect_visible(whole) {
+        if ui.is_rect_visible(whole) || at_work {
             if tall.is_some() {
                 let id = ui.scope_id().with(("value", &at));
                 control(ui, desk, &Field { at: &at, spec, id, small: false }, row, columns);
@@ -131,7 +137,7 @@ fn value_row(
     if !desk.app.store.project().counts(at.owner, spec) {
         ui.multiply_opacity(tokens::DISABLED);
     }
-    named(ui, desk, &field_of, label);
+    named_and_dragged(ui, desk, &field_of, label);
     control(ui, desk, &field_of, field, columns);
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT_MUTED);
     ui.set_opacity(was);

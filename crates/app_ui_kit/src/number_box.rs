@@ -100,7 +100,8 @@ impl NumberBox<'_> {
         })
     }
 
-    fn scrub(&self, ui: &Ui, response: &Response) -> Change {
+    /// The drag, also by something else than the box: its name.
+    pub(crate) fn scrub(&self, ui: &Ui, response: &Response) -> Change {
         // From where it was when the drag began, where it is now before it is rounded, and whether it has moved.
         let id = response.id.with("drag");
         if response.drag_started_by(egui::PointerButton::Primary) {

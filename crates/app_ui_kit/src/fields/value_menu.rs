@@ -8,22 +8,25 @@ use crate::{Desk, keys};
 use app_commands::Copied;
 use app_project::Address;
 
-pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>) {
+pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, component: Option<u8>) {
+    let locked = desk.app.is_locked(field.at.owner);
     let copied = desk.app.session.copied.clone();
     let says =
         |desk: &Desk, words: fn(&Desk, &Copied) -> String| copied.as_ref().map_or(String::new(), |c| words(desk, c));
     let (value, whence) = (says(desk, copied_value), says(desk, copied_from));
     let as_new = desk.app.is_as_new(field.at);
-    plain(m, desk, "menu.reset", Some(keys::RESET), as_new, |desk| desk.app.reset_value(field.at));
+    plain(m, desk, "menu.reset", Some(keys::RESET), locked || as_new, |desk| desk.app.reset_part(field.at, component));
     m.command(desk, "value.copy_value");
     m.command_row(desk, "value.paste_value", &Row { caption: &value, ..Row::default() });
     if field.spec.keyable {
         m.line();
         let key = desk.app.has_key_here(field.at);
         let animated = desk.app.store.project().prop(field.at).is_some_and(|p| p.is_animated());
-        plain(m, desk, "menu.add_key", Some(keys::KEY_HERE), key != Some(false), |d| d.app.toggle_key(field.at));
-        plain(m, desk, "menu.delete_key", None, key != Some(true), |d| d.app.toggle_key(field.at));
-        plain(m, desk, "menu.clear_keys", None, !animated, |d| d.app.clear_keys(field.at));
+        plain(m, desk, "menu.add_key", Some(keys::KEY_HERE), locked || key != Some(false), |d| {
+            d.app.toggle_key(field.at)
+        });
+        plain(m, desk, "menu.delete_key", None, locked || key != Some(true), |d| d.app.toggle_key(field.at));
+        plain(m, desk, "menu.clear_keys", None, locked || !animated, |d| d.app.clear_keys(field.at));
     }
     if desk.app.store.project().is_on_a_node(field.at) {
         m.line();

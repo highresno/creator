@@ -111,7 +111,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Which panel the pointer is in, for a command | `App::panel` | `crates/app_commands/src/app.rs` |
 | Moving clips in time | `App::drag_layers` | `crates/app_commands/src/layer_cmds.rs` |
 | Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |
-| Does this row stay in a list he searches | `app_labels::find::fits` | same |
+| What stays in a list he searches, the best first | `app_labels::find::fitting`, one name: `fits` | same |
 
 ## On screen (`crates/app_ui_kit/src/`)
 
@@ -131,7 +131,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Picking a colour, anywhere; its answer comes back frame by frame | `picker::open`, `picker::answer` | `picker.rs` |
 | A colour to look at or choose | `swatch` | `swatch.rs` |
 | Taking a colour from a picture in a panel | `picker::sample` | `picker/loupe.rs` |
-| The colour picker for a colour in the project, from any place | `fields::pick` | `fields/color.rs` |
+| The colour picker for a colour in the project, from any place; for the colour a layer is made of | `fields::pick`, `fields::pick_ink` with `App::inks` | `fields/color.rs` |
 | Curves and gradients, whole or as a small picture in a low row (`Field::small`) | come with `fields::control`; how high: `fields::tall` | `fields/curves.rs`, `fields/ramp.rs`, `fields/unfolded.rs` |
 | Taking hold of a point, a stop or a handle | `grip` | `grip.rs` |
 | A list where the picture shows what the pointer is on, and nothing is kept before he clicks | `try_out` | `fields/choice.rs` |

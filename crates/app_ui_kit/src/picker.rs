@@ -170,7 +170,7 @@ pub fn show(ui: &Ui, desk: &mut Desk) {
     now.changed = false;
     let from_picture = loupe::taken(ctx);
     if let Some(color) = from_picture.color {
-        now.change(Picked { stops: now.picked.stops, alpha: now.picked.alpha, ..Picked::of(color, Some(now.picked)) });
+        now.change(Picked { alpha: now.picked.alpha, ..Picked::of(color, Some(now.picked)) });
     }
     let area = Area::new(id).order(Order::Foreground).fixed_pos(at).constrain(false);
     let whole = Rect::from_min_size(at, vec2(wide, now.height));

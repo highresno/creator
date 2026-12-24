@@ -4,7 +4,7 @@
 use crate::app::Copied;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
-use app_project::{Address, Driver, Edit, EditError, Expressions, LayerId, Project, Thing, Value};
+use app_project::{Address, Driver, Edit, EditError, Expressions, LayerId, Project, Value};
 use std::collections::BTreeSet;
 
 pub fn commands() -> Vec<Command> {
@@ -50,22 +50,8 @@ fn pointed(app: &App) -> Result<Address, Reason> {
 /// The value under the pointer, when it may be changed.
 fn open(app: &App) -> Result<Address, Reason> {
     let at = pointed(app)?;
-    when(!is_locked(app, &at), "locked")?;
+    when(!app.is_locked(at.owner), "locked")?;
     Ok(at)
-}
-
-fn layer_of(project: &Project, owner: Thing) -> Option<LayerId> {
-    match owner {
-        Thing::Layer(id) => Some(id),
-        Thing::Item(id) => project.holder(id).and_then(|h| layer_of(project, h)),
-        _ => None,
-    }
-}
-
-fn is_locked(app: &App, at: &Address) -> bool {
-    let project = app.store.project();
-    let Some(comp) = project.comp_of(at.owner) else { return false };
-    layer_of(project, at.owner).and_then(|l| comp.layer(l)).is_some_and(|l| comp.is_locked(l))
 }
 
 // ---------- copy and paste ----------
@@ -243,6 +229,22 @@ fn stop_following(app: &mut App) -> Result<(), EditError> {
 }
 
 /// The layers with something that follows this value, or that follows the same one as it does.
+impl App {
+    /// Does another value follow this one?
+    pub fn leads(&self, at: &Address) -> bool {
+        let now = Some(self.store.revision());
+        let mut leaders = self.leaders.borrow_mut();
+        if leaders.0 != now {
+            let project = self.store.project();
+            let on_layers = project.comps().flat_map(|c| c.layers()).flat_map(|l| l.param_sets());
+            let sets = on_layers.chain(project.graphs().flat_map(|g| g.nodes()).map(|n| &n.params));
+            let drivers = sets.flat_map(|set| set.iter()).flat_map(|(_, prop)| &prop.drivers);
+            *leaders = (now, drivers.map(|d| d.source.clone()).collect());
+        }
+        leaders.1.contains(at)
+    }
+}
+
 fn driven(app: &App) -> Vec<LayerId> {
     let (Ok(at), Some(comp)) = (pointed(app), app.comp()) else { return Vec::new() };
     let project = app.store.project();

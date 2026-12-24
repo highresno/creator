@@ -1,13 +1,14 @@
 //! Numbers of the project: a slider when both ends are known, else a box (`NumberBox`).
 
+use super::value_menu::where_it_is;
 use super::{Field, code, fill, follows, now, touched};
-use crate::buttons::Button;
+use crate::buttons::{Button, tip};
 use crate::number_box::{Change, NumberBox};
 use crate::{Desk, numbers, tokens};
 use app_commands::{Link, Part};
 use app_project::schema::{Control, ParamSpec};
 use app_project::{Address, Value};
-use egui::{Rect, Ui, vec2};
+use egui::{CursorIcon, Rect, Response, Ui, vec2};
 
 pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part, rect: Rect) {
     let id = field.id.with(part);
@@ -18,8 +19,22 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
     let number = NumberBox { shown, spec: &spec, unit, slider };
     let (response, change) = number.show(ui, id, rect, |hover, plain| fill(desk, field, hover, plain));
     if let Some(response) = response {
-        touched(ui, desk, field, &response, component(part));
+        marked(ui, desk, field, &response, component(part));
     }
+    took(ui, desk, field, part, change);
+}
+
+/// He drags the number by the name in front of it.
+pub(super) fn by_name(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: Response) -> Response {
+    let response = response.on_hover_and_drag_cursor(CursorIcon::ResizeHorizontal);
+    if let Some(shown) = now(desk, field.at).and_then(|v| Part::Whole.read(&v)) {
+        let change = NumberBox { shown, spec: field.spec, unit: "", slider: false }.scrub(ui, &response);
+        took(ui, desk, field, Part::Whole, change);
+    }
+    response
+}
+
+fn took(ui: &Ui, desk: &mut Desk, field: &Field<'_>, part: Part, change: Change) {
     let follows = follows(desk, field.at);
     let link = desk.app.link_of(field.at);
     let done = match change {
@@ -32,7 +47,11 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
         Change::Dragged(by) => {
             desk.app.drag_value(field.at, |was| part.write(was, part.read(was).unwrap_or(0.0) + by, link))
         }
-        Change::LetGo if desk.app.store.is_dragging() => desk.app.store.end_drag(),
+        Change::LetGo if desk.app.store.is_dragging() => {
+            let done = desk.app.store.end_drag();
+            desk.app.remember(field.at);
+            done
+        }
         Change::Cancelled if desk.app.store.is_dragging() => desk.app.store.cancel_drag(),
         Change::LetGo | Change::Cancelled => Ok(()),
         Change::Typed(number) => desk.app.set_value(field.at, |was| part.write(was, number, link)),
@@ -46,6 +65,20 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
         }
     };
     desk.check(done);
+}
+
+/// A dot when others follow this number. When it follows one itself: which, while the pointer is on it.
+fn marked(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: &Response, component: Option<u8>) {
+    touched(ui, desk, field, response, component);
+    let prop = desk.app.store.project().prop(field.at);
+    let driver = prop.and_then(|p| p.drivers.iter().find(|d| d.component.is_none() || d.component == component));
+    if let Some(driver) = driver {
+        let from = where_it_is(desk, &driver.source, driver.source_component);
+        tip(response.clone(), &format!("{} {from}", app_labels::text("value.driven_by")), None);
+    } else if desk.app.leads(field.at) {
+        let at = response.rect.left_center() + vec2(tokens::SPACE_1 + tokens::DRIVER_DOT / 2.0, 0.0);
+        ui.painter().circle_filled(at, tokens::DRIVER_DOT / 2.0, tokens::DRIVER);
+    }
 }
 
 /// Turns are whole numbers and need a slow hand.

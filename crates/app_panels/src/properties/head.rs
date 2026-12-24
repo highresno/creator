@@ -2,7 +2,7 @@
 
 use crate::layer_menus;
 use crate::thumb::thumb;
-use app_project::{Address, Family, Layer, LayerKind, Thing};
+use app_project::{Layer, LayerKind, Thing};
 use app_ui_kit::buttons::small_dropdown;
 use app_ui_kit::menu::{self, Menu, Row};
 use app_ui_kit::paint::{bottom_line, text};
@@ -15,20 +15,13 @@ const LINE: f32 = 18.0;
 
 /// A click on the picture of a plain or a drawn layer changes its colour, on all that are picked.
 fn color_of_layer(ui: &Ui, desk: &mut Desk, layer: &Layer, small: Rect) {
-    let at = match layer.kind {
-        LayerKind::Solid => Address::layer(layer.id, "solid_color"),
-        LayerKind::Vector => {
-            let Some(shape) = layer.items.of(Family::Shape).iter().find(|s| s.params.get("fill_color").is_some())
-            else {
-                return;
-            };
-            Address::new(Thing::Item(shape.id), "fill_color")
-        }
-        _ => return,
-    };
+    let inks = desk.app.inks(layer.id);
+    if inks.is_empty() {
+        return;
+    }
     let id = ui.scope_id().with(("layer_color", layer.id));
     if ui.interact(small, id, Sense::click()).clicked() {
-        fields::pick(ui.ctx(), desk, &at, id, small);
+        fields::pick_ink(ui.ctx(), desk, inks, id, small);
     }
 }
 

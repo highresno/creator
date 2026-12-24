@@ -2,8 +2,9 @@
 
 use crate::keys::Panel;
 use crate::needs::when;
+use crate::part_cmds::{picked, some_part};
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
-use app_project::{EditError, Family, Name, Thing};
+use app_project::{EditError, Name, Thing};
 
 pub fn commands() -> Vec<Command> {
     vec![
@@ -12,10 +13,9 @@ pub fn commands() -> Vec<Command> {
             app.requests.extend(active.map(|l| ViewRequest::Rename(Thing::Layer(l))));
             Ok(())
         }),
-        Command::new("effect_name.rename", Need::Check(an_effect), ActsOn::NotLayers, |app| {
-            let effect = app.target_parts(Family::Effect).first().map(|e| Thing::Item(e.id));
-            let shown = app.shown_effect().map(Thing::Item).or(effect);
-            app.requests.extend(shown.map(ViewRequest::Rename));
+        Command::new("effect_name.rename", Need::Check(some_part), ActsOn::NotLayers, |app| {
+            let part = app.shown_effect().or_else(|| picked(app).first().copied());
+            app.requests.extend(part.map(|p| ViewRequest::Rename(Thing::Item(p))));
             Ok(())
         }),
         Command::new("name.reset", Need::Check(a_renamed_name), ActsOn::AllSelected, |app| {
@@ -28,35 +28,16 @@ pub fn commands() -> Vec<Command> {
     ]
 }
 
-fn an_effect(app: &App) -> Result<(), Reason> {
-    Need::Targets.check(app)?;
-    when(!app.target_parts(Family::Effect).is_empty(), "no_effect_selected")
-}
-
 fn a_renamed_name(app: &App) -> Result<(), Reason> {
     let name = app.session.pointed.name.ok_or(Reason("no_name_here"))?;
     let (all, project) = (app.same_name(name), app.store.project());
-    when(!all.iter().any(|t| is_locked(app, *t)), "locked")?;
+    when(!all.iter().any(|t| app.is_locked(*t)), "locked")?;
     // A part or a track has no name before he gives it one.
     let is_his = |t: &Thing| match t {
         Thing::Item(_) | Thing::Track(_) => project.name(*t).is_some(),
         _ => project.name(*t).is_some_and(Name::is_renamed),
     };
     when(all.iter().any(is_his), "not_renamed")
-}
-
-fn is_locked(app: &App, thing: Thing) -> bool {
-    let project = app.store.project();
-    let layer = match thing {
-        Thing::Layer(id) => Some(id),
-        Thing::Item(id) => match project.holder(id) {
-            Some(Thing::Layer(id)) => Some(id),
-            _ => None,
-        },
-        _ => None,
-    };
-    let Some(comp) = project.comp_of(thing) else { return false };
-    layer.and_then(|l| comp.layer(l)).is_some_and(|l| comp.is_locked(l))
 }
 
 /// What the pointer is on when that is one of several, else the picked layers.

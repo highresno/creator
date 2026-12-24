@@ -33,6 +33,7 @@ serde_json.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
+app_path.workspace = true
 app_paint.workspace = true
 egui_kittest.workspace = true
 egui.workspace = true

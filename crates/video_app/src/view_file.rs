@@ -72,6 +72,7 @@ fn read(text: &str) -> (Kept, bool) {
         habits: part(&mut parts, &mut whole, "habits"),
         export: part(&mut parts, &mut whole, "export"),
         export_at: part(&mut parts, &mut whole, "export_at"),
+        part_list: part(&mut parts, &mut whole, "part_list"),
         view: part(&mut parts, &mut whole, "view"),
     };
     (kept.sound(), whole)
@@ -89,6 +90,7 @@ fn write(kept: &Kept) -> String {
         ("habits", value(&kept.habits)),
         ("export", value(&kept.export)),
         ("export_at", value(&kept.export_at)),
+        ("part_list", value(&kept.part_list)),
         ("view", value(&kept.view)),
     ];
     let parts: Map<String, Value> = parts.into_iter().map(|(name, v)| (name.to_owned(), v)).collect();

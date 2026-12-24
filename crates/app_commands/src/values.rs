@@ -133,12 +133,12 @@ impl App {
         self.on_same("step.reset_value", at, |e, at| how.reset(e, at))
     }
 
-    /// Whether resetting it would change nothing, on any of the picked layers.
+    /// Whether resetting it would change nothing, on any of the picked layers. What it follows decides, not he.
     pub fn is_as_new(&self, at: &Address) -> bool {
         let project = self.store.project();
         let as_new = |at: &Address| {
-            let new = project.default_of(at).map(Prop::fixed);
-            new.as_ref() == project.prop(at)
+            let is_driven = project.prop(at).is_some_and(|p| !p.drivers.is_empty());
+            is_driven || project.default_of(at) == project.value(at, self.session.frame)
         };
         self.session.letters.is_none() && self.same_value(at).iter().all(as_new)
     }
@@ -164,13 +164,18 @@ impl App {
         }
     }
 
-    /// Backspace over one line of the curves puts only that one back.
+    /// Backspace over one line of the curves or one number of a pair puts only that one back.
     pub fn reset_part(&mut self, at: &Address, component: Option<u8>) -> Result<(), EditError> {
         match (self.store.project().prop(at).map(|p| p.base.kind()), component) {
             (Some(ValueKind::Curves), Some(channel)) => self.set_value(at, |was| match was {
                 Value::Curves(curves) => Value::Curves(curves.with_straight(channel.into()).into()),
                 other => other.clone(),
             }),
+            (Some(ValueKind::Pair), Some(axis)) => {
+                let new = self.store.project().default_of(at).ok_or(EditError::Missing("the value"))?;
+                let (part, link) = (if axis == 0 { Part::X } else { Part::Y }, self.link_of(at));
+                self.set_value(at, |was| part.write(was, part.read(&new).unwrap_or(0.0), link))
+            }
             _ => self.reset_value(at),
         }
     }

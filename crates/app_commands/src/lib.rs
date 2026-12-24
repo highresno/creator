@@ -12,6 +12,7 @@ mod file_cmds;
 mod files;
 mod guide_cmds;
 pub mod habits;
+mod ink;
 mod key_cmds;
 pub mod keys;
 mod layer_cmds;

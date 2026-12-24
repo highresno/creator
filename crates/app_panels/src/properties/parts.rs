@@ -133,7 +133,7 @@ impl Properties {
             }
             menu::open(ui.ctx(), id, at, tokens::MENU_MIN_WIDTH);
         }
-        part_menu(ui, desk, id);
+        part_menu(ui, desk, id, family);
         response
     }
 
@@ -183,7 +183,7 @@ fn mix(desk: &Desk, item: &Item) -> Option<f64> {
     }
 }
 
-fn part_menu(ui: &Ui, desk: &mut Desk, id: Id) {
+fn part_menu(ui: &Ui, desk: &mut Desk, id: Id, family: Family) {
     menu::show(ui.ctx(), id, |m| {
         m.command(desk, "part.reset");
         m.line();
@@ -191,6 +191,12 @@ fn part_menu(ui: &Ui, desk: &mut Desk, id: Id) {
         m.command(desk, "part.duplicate");
         m.command(desk, "part.move_up");
         m.command(desk, "part.move_down");
+        if family == Family::Shape {
+            m.line();
+            for id in ["trim", "repeat", "offset", "to_path", "close", "reverse"] {
+                m.command(desk, &format!("shape.{id}"));
+            }
+        }
         m.line();
         m.command_row(desk, "part.delete", &Row { danger: true, ..Row::default() });
     });

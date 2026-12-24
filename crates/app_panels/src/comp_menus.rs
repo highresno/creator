@@ -32,10 +32,8 @@ pub fn choose(ctx: &Context) {
 pub fn show(ctx: &Context, desk: &mut Desk) {
     menu::searched(ctx, all(), |m, typed| {
         let project = desk.app.store.project();
-        let mut found: Vec<_> =
-            project.comps().map(|c| (c.id, app_labels::thing(project, Thing::Comp(c.id)))).collect();
-        found.retain(|(_, name)| app_labels::find::fits(name, typed).is_some());
-        found.sort_by_key(|(_, name)| std::cmp::Reverse(app_labels::find::fits(name, typed)));
+        let all = project.comps().map(|c| (c.id, app_labels::thing(project, Thing::Comp(c.id))));
+        let found = app_labels::find::fitting(all, typed);
         for (comp, name) in &found {
             let row = Row { words: name, current: Some(*comp) == desk.app.session.comp, ..Row::default() };
             if m.row(&row) == Pointed::Chosen {

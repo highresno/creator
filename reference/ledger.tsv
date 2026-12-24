@@ -37,7 +37,7 @@ command.file.import	4	not_verified	video_app/tests/window/files.rs::files_let_go
 command.file.new_project	4	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
 command.file.open_project	4	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
 command.file.save_project_as	4	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
-command.name.number	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.name.number	4	not_verified	video_app/tests/window/fields.rs::picked_layers_are_numbered_from_the_menu_of_the_name
 command.name.reset	4	not_verified	video_app/tests/window/parts.rs::an_effect_is_renamed_from_its_menu_and_backspace_brings_its_name_back
 command.value.copy_value	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
 command.value.expression	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
@@ -46,7 +46,7 @@ command.value.expression_remove	4	not_verified	video_app/tests/window/parts.rs::
 command.value.expression_toggle	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away
 command.value.paste_driver	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
 command.value.remove_driver	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
-command.value.select_driven	4	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.value.select_driven	4	not_verified	video_app/tests/window/fields.rs::a_value_says_what_it_follows_and_the_other_one_finds_it
 command.app.search	5	not_verified	video_app/tests/window/main.rs::search_adds_an_effect_and_properties_shows_it
 command.comp.close	5	not_verified	app_commands/src/comp_cmds.rs::closing_a_tab_goes_to_the_next_and_keeps_the_comp
 command.comp.close_all	5	not_verified	app_commands/src/comp_cmds.rs::closing_a_tab_goes_to_the_next_and_keeps_the_comp
@@ -91,8 +91,8 @@ command.layer.delete	5	not_verified	video_app/tests/window/parts.rs::a_layer_los
 command.layer.duplicate	5	open	
 command.layer.label_colour	5	not_verified	video_app/tests/window/properties.rs::a_label_can_have_any_colour
 command.layer.move	5	not_verified	video_app/tests/window/viewer.rs::g_moves_all_that_is_picked_until_a_click_and_that_click_picks_nothing
-command.layer.new_empty	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.layer.new_solid	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.new_empty	5	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
+command.layer.new_solid	5	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
 command.layer.nudge_left	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.nudge_left_10	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.nudge_right	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -101,7 +101,7 @@ command.layer.parent	5	not_verified	video_app/tests/window/properties.rs::a_pare
 command.layer.paste	5	open	
 command.layer.remove_all_effects	5	not_verified	video_app/tests/window/parts.rs::a_layer_loses_its_parent_and_its_effects_from_the_menu_of_its_name
 command.layer.rename	5	not_verified	video_app/tests/window/properties.rs::a_name_given_to_one_of_several_goes_to_all
-command.layer.replace_source	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.replace_source	5	not_verified	app_commands/tests/fields.rs::clips_lose_their_sound_and_get_another_file_all_at_once
 command.layer.reset_position	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
 command.layer.reset_rotation	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
 command.layer.reset_scale	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
@@ -110,11 +110,11 @@ command.layer.ripple_end	5	open
 command.layer.ripple_start	5	open	
 command.layer.rotate	5	not_verified	app_commands/tests/places.rs::growing_and_turning_give_each_the_same_and_typing_the_same_size
 command.layer.scale	5	not_verified	app_panels/src/viewer/transform.rs::scaling_with_the_key_goes_by_the_distance_to_the_anchor
-command.layer.select_all	5	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.select_all	5	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
 command.layer.select_at_playhead	5	open	
 command.layer.solo	5	open	
 command.layer.solo_viewer	5	open	
-command.layer.sound	5	partial	app_commands/tests/every_command.rs::all_picked_layers_follow_in_one_step_and_the_others_are_left_alone
+command.layer.sound	5	not_verified	app_commands/tests/fields.rs::clips_lose_their_sound_and_get_another_file_all_at_once
 command.layer.split	5	open	
 command.layer.split_all	5	open	
 command.layer.track_down	5	open	
@@ -189,7 +189,7 @@ command.view.zoom_25	5	not_verified	video_app/tests/window/viewer.rs::the_keys_f
 command.view.zoom_400	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
 command.view.zoom_50	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
 command.view.zoom_800	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
-command.layer.new_vector	7	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.new_vector	7	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
 command.mask.brush	7	open	
 command.mask.follow	7	open	
 command.mask.gradient	7	open	
@@ -440,6 +440,8 @@ command.layer.group_select	9	open
 command.layer.group_solo	9	open	
 command.layer.new_adjustment	9	partial	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.layer.new_camera	9	partial	app_commands/tests/space.rs::the_first_camera_lies_on_top_and_makes_layers_stand_in_space
+command.layer.new_adjustment	9	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
+command.layer.new_camera	9	open	
 command.layer.open_comp	9	not_verified	video_app/tests/window/comps.rs::a_double_click_goes_in_and_the_path_goes_back
 command.layer.precompose	9	not_verified	app_project/tests/clips.rs::layers_become_a_comp_that_takes_their_place
 command.layer.three_d	9	partial	app_commands/tests/space.rs::the_switch_does_the_same_to_all_that_are_picked

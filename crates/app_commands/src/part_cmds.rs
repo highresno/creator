@@ -22,11 +22,11 @@ pub fn commands() -> Vec<Command> {
     ]
 }
 
-fn picked(app: &App) -> Vec<ItemId> {
+pub(crate) fn picked(app: &App) -> Vec<ItemId> {
     SORTED.into_iter().flat_map(|family| app.target_parts(family)).map(|i| i.id).collect()
 }
 
-fn some_part(app: &App) -> Result<(), Reason> {
+pub(crate) fn some_part(app: &App) -> Result<(), Reason> {
     when(!picked(app).is_empty(), "no_effect_selected")
 }
 
@@ -107,9 +107,30 @@ fn shift(app: &mut App, step: &'static str, by: isize) -> Result<(), EditError> 
 }
 
 impl App {
-    /// He dragged the parts of one list to this order.
+    /// He dragged the parts of one list to this order. The same parts on the other picked layers follow.
     pub fn sort_parts(&mut self, holder: Thing, family: Family, order: &[usize]) -> Result<(), EditError> {
-        self.store.edit("step.order", self.place(), |e| e.sort_items(holder, family, order))
+        let project = self.store.project();
+        let items = |of: Thing| project.items(of).map_or(&[][..], |i| i.of(family));
+        let sorted = order.iter().filter_map(|n| items(holder).get(*n));
+        // For each of them in the new order: itself and its likes.
+        let same: Vec<Vec<ItemId>> = sorted.map(|i| self.same_part(i.id)).collect();
+        let others = self.targets().into_iter().map(Thing::Layer).filter(|o| *o != holder);
+        let orders = others.map(|other| {
+            let all = items(other);
+            let place = |ids: &Vec<ItemId>| all.iter().position(|i| ids.contains(&i.id));
+            let wanted: Vec<usize> = same.iter().filter_map(place).collect();
+            let mut next = wanted.iter().copied();
+            // What the first layer does not have keeps its place.
+            let order = (0..all.len()).map(|n| if wanted.contains(&n) { next.next().unwrap_or(n) } else { n });
+            (other, order.collect())
+        });
+        let mut all: Vec<(Thing, Vec<usize>)> = vec![(holder, order.to_vec())];
+        if same.iter().any(|ids| ids.len() > 1) {
+            all.extend(orders);
+        }
+        self.store.edit("step.order", self.place(), |e| {
+            all.iter().try_for_each(|(holder, order)| e.sort_items(*holder, family, order))
+        })
     }
 
     /// On or off, the same for the same part on every picked layer.

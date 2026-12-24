@@ -25,6 +25,8 @@ struct Editing {
     shown: u64,
     /// Which of the words that fit is lit.
     lit: usize,
+    /// He sent the list of words away. It is back when he writes on.
+    quiet: bool,
     new: bool,
 }
 
@@ -41,14 +43,18 @@ fn keep(ctx: &Context, now: Editing) {
 }
 
 /// Opens the code of a value, with something he has already typed.
-pub fn open(ctx: &Context, desk: &Desk, at: &Address, typed: &str) {
+pub fn open(ctx: &Context, desk: &mut Desk, at: &Address, typed: &str) {
     let project = desk.app.store.project();
     let before = project.prop(at).and_then(|p| p.expression.as_ref()).map(|e| app_expr::shown(project, e));
+    if !typed.is_empty() {
+        let done = desk.app.drag_code(at, typed);
+        desk.check(done);
+    }
     let typed = if typed.is_empty() { before.unwrap_or_default() } else { typed.to_owned() };
     let beside = ctx.pointer_latest_pos().unwrap_or_default();
     let caret = typed.chars().count();
     let shown = ctx.cumulative_frame_nr();
-    keep(ctx, Editing { at: at.clone(), typed, caret, beside, shown, lit: 0, new: true });
+    keep(ctx, Editing { at: at.clone(), typed, caret, beside, shown, lit: 0, quiet: false, new: true });
     ctx.request_repaint();
 }
 
@@ -146,8 +152,11 @@ fn sign(ui: &Ui, desk: &mut Desk, at: &Address, id: Id, field: Rect, on: bool) {
 
 /// The field while he writes. What he writes works at once, as one step in the end.
 fn write(ui: &mut Ui, desk: &mut Desk, mut now: Editing, field: Rect, id: Id, edge: egui::Color32) {
-    let fits = fitting(desk, &now);
-    let pressed = keys::code_keys(ui.ctx(), !fits.is_empty());
+    let fits = if now.quiet { Vec::new() } else { fitting(desk, &now) };
+    let mut pressed = keys::code_keys(ui.ctx(), !fits.is_empty());
+    if pressed.dropped && !fits.is_empty() {
+        (now.quiet, pressed.dropped) = (true, false);
+    }
     now.shown = ui.ctx().cumulative_frame_nr();
     let last = fits.len().saturating_sub(1);
     now.lit = now.lit.saturating_add_signed(pressed.step as isize).min(last);
@@ -162,11 +171,11 @@ fn write(ui: &mut Ui, desk: &mut Desk, mut now: Editing, field: Rect, id: Id, ed
     let left = text_input::code(ui, id.with("field"), field, &mut now.typed, &mut now.caret, now.new || pressed.take);
     now.new = false;
     if now.typed != was || pressed.take {
-        now.lit = 0;
+        (now.lit, now.quiet) = (0, false);
         let done = desk.app.drag_code(&now.at, &now.typed);
         desk.check(done);
     }
-    let picked = suggest(ui, &fits, now.lit, field, id);
+    let picked = suggest(ui, if now.quiet { &[] } else { &fits }, now.lit, field, id);
     if let Some(word) = picked {
         take(&mut now, &word);
         now.new = true;

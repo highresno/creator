@@ -10,22 +10,40 @@ use app_project::{Family, ItemId, Layer, LayerKind, Thing};
 use app_ui_kit::paint::text_in;
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Desk, Rect, Ui, UiBuilder, panel, pos2, rows, scroll, vec2};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+/// The list of what the layer has: is it open, and how wide.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PartList {
+    pub open: bool,
+    pub width: f32,
+}
+
+impl Default for PartList {
+    fn default() -> Self {
+        Self { open: true, width: LIST }
+    }
+}
+
+impl PartList {
+    /// Read from a file, it may be anything.
+    #[must_use]
+    pub fn sound(self) -> Self {
+        let width = if self.width.is_finite() { self.width.max(LIST_LEAST) } else { LIST };
+        Self { width, ..self }
+    }
+}
+
+#[derive(Default)]
 pub struct Properties {
-    list_open: bool,
-    list_width: f32,
+    pub list: PartList,
     /// Of the layer's own values, which are shown beside or instead of picked parts.
     shown: Vec<Section>,
     /// The picked parts when this was last drawn. Others = something else has picked: the timeline, a new effect.
     known: BTreeSet<ItemId>,
-}
-
-impl Default for Properties {
-    fn default() -> Self {
-        Self { list_open: true, list_width: LIST, shown: Vec::new(), known: BTreeSet::new() }
-    }
 }
 
 /// The values of the layer itself come in one or two sections.
@@ -88,15 +106,15 @@ impl Properties {
         head::show(ui, desk, layer, top);
         let shown = self.shown(desk, layer);
         let mut left = rest.left();
-        if self.list_open {
-            let list = rest.with_max_x(rest.left() + self.list_width);
+        if self.list.open {
+            let list = rest.with_max_x(rest.left() + self.list.width);
             panel::inside(ui, list, "list", |ui| self.parts(ui, desk, layer, list, &shown));
             let edge =
                 Rect::from_min_max(pos2(list.right() - 2.0, rest.top()), pos2(list.right() + 3.0, rest.bottom()));
             app_ui_kit::paint::standing_line(ui.painter(), list.right(), rest.top(), rest.bottom(), tokens::BORDER);
             let by = panel::divider(ui, ui.scope_id().with("list_edge"), edge, false).drag_delta().x;
             let widest = (rest.width() - VALUES_LEAST).max(LIST_LEAST);
-            self.list_width = (self.list_width + by).clamp(LIST_LEAST, widest);
+            self.list.width = (self.list.width + by).clamp(LIST_LEAST, widest);
             left = list.right() + tokens::HAIRLINE;
         }
         self.known.clone_from(&desk.app.session.parts);
@@ -105,7 +123,7 @@ impl Properties {
 
     /// N over this panel.
     pub fn toggle_list(&mut self) {
-        self.list_open = !self.list_open;
+        self.list.open = !self.list.open;
     }
 
     /// Everything that has a block of values now, in the order of the list. Never nothing.
@@ -134,7 +152,7 @@ impl Properties {
     fn values(&self, ui: &mut Ui, desk: &mut Desk, layer: &Layer, place: Rect, shown: &[Shown]) {
         let mut inner = ui.new_child(UiBuilder::new().max_rect(place).id_salt("values"));
         // What is alone needs no heading: the list says what it is.
-        let headings = shown.len() > 1 || !self.list_open;
+        let headings = shown.len() > 1 || !self.list.open;
         scroll::down(&mut inner, "values", |ui| {
             let place = ui.max_rect().shrink2(vec2(tokens::SPACE_2, 0.0));
             let mut top = ui.cursor().top() + tokens::SPACE_2;

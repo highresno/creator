@@ -2,9 +2,10 @@
 //! and what the next new text begins with.
 
 use crate::{App, FileRequest};
+use app_path::{Form, set_form};
 use app_project::content::StyledText;
 use app_project::schema::AXIS;
-use app_project::{Address, Edit, EditError, LayerId, LayerKind, Project, Thing, Value};
+use app_project::{Address, Edit, EditError, Expressions, LayerId, LayerKind, Project, Thing, Value};
 use app_text::{FontStyle, set_style, style_value};
 use app_time::Frame;
 use std::ops::Range;
@@ -17,6 +18,9 @@ pub struct Letters {
     pub layer: LayerId,
     pub range: Range<usize>,
 }
+
+/// What a new solid and a new shape have from the last one, in `Shelf::last`.
+const KEPT: &[&str] = &["solid_color", "fill", "fill_color", "stroke", "stroke_color", "stroke_width"];
 
 /// The size a letter is read at follows its size, so no style sets it.
 const FOLLOWS_SIZE: &str = "opsz";
@@ -51,6 +55,7 @@ pub(crate) struct Change {
     pub frame: Frame,
     pub auto_key: bool,
     pub letters: Option<Letters>,
+    pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
 }
 
 impl Change {
@@ -63,7 +68,7 @@ impl Change {
     pub fn make(&self, e: &mut Edit<'_>, at: &Address, new: impl Fn(&Value) -> Value) -> Result<(), EditError> {
         let layers = e.project().value(at, self.frame).ok_or(EditError::Missing("the value"))?;
         let Some(range) = self.range(e.project(), at) else {
-            return e.change_value(at, self.frame, &new(&layers), self.auto_key);
+            return self.put(e, at, &new(&layers));
         };
         let param = at.param.as_str();
         let text = styled(e.project(), at.owner);
@@ -71,15 +76,28 @@ impl Change {
         let new = new(own.unwrap_or(&layers));
         let new = e.project().spec(at).and_then(|s| s.accept(&new)).ok_or(EditError::Missing("the value"))?;
         if write(e, at.owner, &range, param, Some(&new).filter(|n| **n != layers))? {
-            e.change_value(at, self.frame, &new, self.auto_key)?;
+            self.put(e, at, &new)?;
         }
         Ok(())
+    }
+
+    fn put(&self, e: &mut Edit<'_>, at: &Address, new: &Value) -> Result<(), EditError> {
+        // A shape that becomes a path gets its points, and the other way its size.
+        if let (Thing::Item(shape), "form", Value::Choice(code)) = (at.owner, at.param.as_str(), new) {
+            let form = Form::from_code(code);
+            let code = self.expressions.as_deref().map(|e| e as &dyn Expressions);
+            return set_form(e, shape, form, self.frame, code);
+        }
+        e.change_value(at, self.frame, new, self.auto_key)
     }
 
     pub fn reset(&self, e: &mut Edit<'_>, at: &Address) -> Result<(), EditError> {
         match self.range(e.project(), at) {
             Some(range) if !write(e, at.owner, &range, at.param.as_str(), None)? => Ok(()),
-            _ => e.reset_value(at),
+            _ => {
+                let new = e.project().default_of(at).ok_or(EditError::Missing("the value"))?;
+                self.put(e, at, &new)
+            }
         }
     }
 
@@ -99,8 +117,13 @@ impl Change {
 
 impl App {
     pub(crate) fn change(&self) -> Change {
-        let Self { session, .. } = self;
-        Change { frame: session.frame, auto_key: session.auto_key, letters: session.letters.clone() }
+        let session = &self.session;
+        Change {
+            frame: session.frame,
+            auto_key: session.auto_key,
+            letters: session.letters.clone(),
+            expressions: self.expressions.clone(),
+        }
     }
 
     /// What a field shows: the value on this frame, or that of the first of the letters he has marked.
@@ -133,8 +156,11 @@ impl App {
         name.map(str::to_owned)
     }
 
-    /// He has chosen this value and is done with it: the next new text begins with the same font and colour.
+    /// He has chosen this value and is done with it: the next new text, solid or shape begins with the same.
     pub fn remember(&mut self, at: &Address) {
+        if let Some(value) = self.value_now(at).filter(|_| KEPT.contains(&at.param.as_str())) {
+            self.shelf.last.insert(at.param.as_str().to_owned(), value);
+        }
         let Thing::Layer(layer) = at.owner else { return };
         let is_text = self.store.project().layer(layer).is_some_and(|l| l.kind == LayerKind::Text);
         if !is_text || self.change().range(self.store.project(), at).is_some() {

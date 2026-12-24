@@ -15,6 +15,8 @@ struct Picking {
     id: Id,
     at: Address,
     stop: Option<usize>,
+    /// These and no others get the colour. `None` = as with every value.
+    only: Option<Vec<Address>>,
 }
 
 fn slot() -> Id {
@@ -32,7 +34,19 @@ pub(super) fn color(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, val
     }
 }
 
-/// Opens the picker for a colour in the project, beside `anchor`. Also for a click on the picture of a plain layer.
+/// For a click on the picture of a layer: the colour it is made of, on all that are picked (`App::inks`).
+pub fn pick_ink(ctx: &Context, desk: &mut Desk, all: Vec<Address>, id: Id, anchor: Rect) {
+    let Some(first) = all.first().cloned() else { return };
+    pick(ctx, desk, &first, id, anchor);
+    ctx.data_mut(|d| {
+        if let Some(mut now) = d.get_temp::<Picking>(slot()).filter(|p| p.id == id) {
+            now.only = Some(all);
+            d.insert_temp(slot(), now);
+        }
+    });
+}
+
+/// Opens the picker for a colour in the project, beside `anchor`.
 pub fn pick(ctx: &Context, desk: &mut Desk, at: &Address, id: Id, anchor: Rect) {
     let Some(title) = desk.app.store.project().spec(at).map(|spec| name_of(&spec)) else { return };
     if let Some(Value::Color(color)) = now(desk, at) {
@@ -54,12 +68,12 @@ fn open(ctx: &Context, desk: &mut Desk, (at, stop): (&Address, Option<usize>), a
         return;
     }
     picker::open(ctx, asked);
-    ctx.data_mut(|d| d.insert_temp(slot(), Picking { id: asked.id, at: at.clone(), stop }));
+    ctx.data_mut(|d| d.insert_temp(slot(), Picking { id: asked.id, at: at.clone(), stop, only: None }));
 }
 
 /// After the picker: what he chose goes into the project. All of it is one step.
 pub(super) fn follow(ctx: &Context, desk: &mut Desk) {
-    let Some(Picking { id, at, stop }) = ctx.data(|d| d.get_temp(slot())) else { return };
+    let Some(Picking { id, at, stop, only }) = ctx.data(|d| d.get_temp(slot())) else { return };
     while let Some(answer) = picker::answer(ctx, id) {
         let dragging = desk.app.store.is_dragging();
         let done = match answer {
@@ -70,7 +84,10 @@ pub(super) fn follow(ctx: &Context, desk: &mut Desk) {
                     }
                     _ => Value::Color(color),
                 };
-                desk.app.drag_value(&at, |_| new.clone())
+                match &only {
+                    Some(all) => desk.app.drag_all(all, &new),
+                    None => desk.app.drag_value(&at, |_| new.clone()),
+                }
             }
             Answer::Kept if dragging => desk.app.store.end_drag(),
             Answer::Dropped if dragging => desk.app.store.cancel_drag(),

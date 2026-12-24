@@ -15,7 +15,6 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Esc in the middle of a drag only takes the drag back; what is picked stays picked | It did two things at once | yes |
 | 2026-12-24 | The list of keys in Settings is made from the keys the app really has, so there is no column of verbs, and Num and arrows are on the keyboard too | The prototype kept a second list by hand | yes |
 | 2026-12-24 | "Recent" in the colour picker is there from the first colour he picks | An empty row says nothing | yes |
-| 2026-12-24 | A colour taken from the picture is the light that is there, also above white | The prototype read what the screen showed | yes |
 | 2026-12-24 | All values of nodes have the same kind of name in the code as effects do, and every picture into a value is worked out the same way | The prototype had a list of cases per node | no |
 | 2026-12-24 | A new input on a graph reaches layers on locked tracks too, with its default | The layer must have every value its graph asks for | no |
 | 2026-12-24 | An input of a graph never goes further than what it drives, and a value outside follows | The prototype could show a number that did something else than it said | yes |
@@ -98,3 +97,6 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Open, Save and Save as run while the window waits | They take milliseconds for a project file; to be moved to a thread of their own if a very large project shows it | no |
 | 2026-12-24 | A new comp from several media lies in the order the panel shows, the first on top | The prototype used the order he clicked in, which can not be seen | yes |
 | 2026-12-24 | "Reload" also reads length, size and rate again, and a file that was changed on the disk shows its new picture by itself | A film exported again had its old length | yes |
+| 2026-12-24 | Picked shapes change together in Properties, all but their points | His rule for several picked things, which the prototype had for layers and effects only | yes |
+| 2026-12-24 | The menu of a shape or an animator has the same short rows as that of an effect, and a shape also trim, repeat, offset, to path, close and reverse | Shapes had no menu in the list | yes |
+| 2026-12-24 | A new solid and new shapes begin with the last colour he chose | As a new text does | yes |

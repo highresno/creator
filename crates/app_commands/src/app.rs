@@ -197,6 +197,8 @@ pub struct App {
     /// The project whose files are watched.
     pub(crate) watched: Option<Arc<app_project::Project>>,
     pub(crate) boxes: RefCell<Boxes>,
+    /// The values that others follow, and the project they were found in.
+    pub(crate) leaders: RefCell<(Option<u64>, BTreeSet<Address>)>,
     pub(crate) wired: RefCell<WiredValues>,
 }
 
@@ -262,8 +264,21 @@ impl App {
     /// same effect on the others: the second blur here is the second blur there. `at` itself is always among them,
     /// also when its layer is not picked.
     pub fn same_value(&self, at: &Address) -> Vec<Address> {
-        let all = self.same_owner(at).into_iter().map(|owner| Address { owner, param: at.param.clone() });
+        let mut owners = self.same_owner(at);
+        owners.extend(self.shapes_with(at).into_iter().filter(|o| !owners.contains(o)).collect::<Vec<_>>());
+        let all = owners.into_iter().map(|owner| Address { owner, param: at.param.clone() });
         all.filter(|a| a == at || self.store.project().prop(a).is_some()).collect()
+    }
+
+    /// Is it on a layer of a track he has locked?
+    pub fn is_locked(&self, thing: Thing) -> bool {
+        let project = self.store.project();
+        let layer = match thing {
+            Thing::Item(id) => project.holder(id),
+            other => Some(other),
+        };
+        let (Some(Thing::Layer(id)), Some(comp)) = (layer, project.comp_of(thing)) else { return false };
+        comp.layer(id).is_some_and(|l| comp.is_locked(l))
     }
 
     fn same_owner(&self, at: &Address) -> Vec<Thing> {
@@ -289,6 +304,16 @@ impl App {
             }
         };
         targets.into_iter().filter_map(owner_on).collect()
+    }
+
+    /// Picked shapes are changed as one, all but their points.
+    fn shapes_with(&self, at: &Address) -> Vec<Thing> {
+        let Thing::Item(id) = at.owner else { return Vec::new() };
+        let shapes = self.target_parts(Family::Shape);
+        if at.param.as_str() == "path" || !shapes.iter().any(|s| s.id == id) {
+            return Vec::new();
+        }
+        shapes.iter().map(|s| Thing::Item(s.id)).collect()
     }
 
     /// A picked node, and the others of its kind that are picked with it.

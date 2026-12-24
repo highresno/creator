@@ -20,6 +20,13 @@ pub fn fits(name: &str, typed: &str) -> Option<u32> {
     typed.to_lowercase().split_whitespace().try_fold(0, |sum, word| fit(&name, word).map(|n| sum + n))
 }
 
+/// What fits of these names, the best first and else in the order they came. For every list he can search.
+pub fn fitting<T>(all: impl IntoIterator<Item = (T, String)>, typed: &str) -> Vec<(T, String)> {
+    let mut found: Vec<_> = all.into_iter().filter_map(|(t, name)| Some((fits(&name, typed)?, t, name))).collect();
+    found.sort_by_key(|(score, ..)| std::cmp::Reverse(*score));
+    found.into_iter().map(|(_, t, name)| (t, name)).collect()
+}
+
 fn fit(text: &str, word: &str) -> Option<u32> {
     if text == word {
         return Some(5);
@@ -35,7 +42,15 @@ fn fit(text: &str, word: &str) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::score;
+    use super::{fitting, score};
+
+    #[test]
+    fn a_list_shows_the_best_first_and_else_keeps_its_order() {
+        let all = || [(1, "Big sky".to_owned()), (2, "Sky".to_owned()), (3, "Sea".to_owned())];
+        let found = |typed| fitting(all(), typed).into_iter().map(|(n, _)| n).collect::<Vec<_>>();
+        assert_eq!(found("sky"), [2, 1]);
+        assert_eq!(found(""), [1, 2, 3]);
+    }
 
     #[test]
     fn names_from_other_apps_are_found_too_and_a_whole_name_wins() {

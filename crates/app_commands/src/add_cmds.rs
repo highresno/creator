@@ -1,7 +1,7 @@
 //! New comps, layers and effects.
 
 use crate::{ActsOn, App, Command, Need};
-use app_project::{CompId, Edit, EditError, Family, LayerId, LayerKind, Name, Thing, schema};
+use app_project::{Address, CompId, Edit, EditError, Family, LayerId, LayerKind, Name, Thing, schema};
 use app_time::{Fps, Frame};
 
 /// Size and rate of a new comp, as in the prototype.
@@ -15,7 +15,13 @@ pub fn commands() -> Vec<Command> {
         ("layer.new_adjustment", LayerKind::Adjustment),
         ("layer.new_vector", LayerKind::Vector),
     ] {
-        out.push(Command::new(id, Need::Always, ActsOn::NotLayers, move |app| new_layer(app, &kind, |_, _| Ok(()))));
+        out.push(Command::new(id, Need::Always, ActsOn::NotLayers, move |app| {
+            let color = app.shelf.last.get("solid_color").cloned().filter(|_| kind == LayerKind::Solid);
+            new_layer(app, &kind, |e, layer| match color {
+                Some(color) => e.change_value(&Address::layer(layer, "solid_color"), Frame(0), &color, false),
+                None => Ok(()),
+            })
+        }));
     }
     for effect in schema::items(Family::Effect) {
         let id = format!("{}.{}", Family::Effect.code(), effect.key);

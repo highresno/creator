@@ -1,6 +1,7 @@
 //! What the window remembers from one time to the next. A new panel gets a field here and a line in `view_file.rs`.
 
 use crate::docking::Layouts;
+use crate::properties::PartList;
 use crate::shell::Shell;
 use app_commands::{ExportChoice, Habits, MediaView, Preferences, Shelf, ViewSettings};
 use app_project::CompId;
@@ -23,6 +24,8 @@ pub struct Kept {
     pub habits: Habits,
     pub export: ExportChoice,
     pub export_at: Option<[f32; 2]>,
+    /// The list in Properties.
+    pub part_list: PartList,
     /// Rulers, guides and what else the viewer shows.
     pub view: ViewSettings,
 }
@@ -34,7 +37,16 @@ impl Kept {
         let place = |at: Option<[f32; 2]>| at.filter(|at| at.iter().all(|n| n.is_finite()));
         let (settings_at, export_at) = (place(self.settings_at), place(self.export_at));
         let view = ViewSettings { guide_opacity: self.view.guide_opacity.clamp(0.0, 1.0), ..self.view };
-        Self { layouts: self.layouts.sound(), view, settings_at, export_at, shelf: self.shelf.sound(), ..self }
+        let part_list = self.part_list.sound();
+        Self {
+            layouts: self.layouts.sound(),
+            view,
+            part_list,
+            settings_at,
+            export_at,
+            shelf: self.shelf.sound(),
+            ..self
+        }
     }
 }
 
@@ -51,6 +63,7 @@ impl Shell {
             habits: desk.app.habits.clone(),
             export: desk.app.export.choice.clone(),
             export_at: self.export.dialog.at.map(Into::into),
+            part_list: self.properties.list,
             view: ViewSettings { clean: false, picked_guide: None, ..desk.app.session.view.clone() },
         }
     }
@@ -59,6 +72,7 @@ impl Shell {
         self.docking.layouts = kept.layouts;
         self.settings.dialog.at = kept.settings_at.map(Into::into);
         self.export.dialog.at = kept.export_at.map(Into::into);
+        self.properties.list = kept.part_list;
         desk.app.preferences = kept.preferences;
         desk.app.shelf = kept.shelf;
         desk.app.habits = kept.habits;

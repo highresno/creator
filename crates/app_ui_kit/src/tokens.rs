@@ -85,6 +85,8 @@ pub const SWATCH_EDGE: Color32 = Color32::from_rgba_premultiplied(41, 41, 41, 41
 // ---------- strengths ----------
 pub const KEY_HERE_FILL: f32 = 0.30;
 pub const KEY_FILL: f32 = 0.12;
+/// On a value that others follow.
+pub const DRIVER_DOT: f32 = 5.0;
 pub const DRIVER_FILL: f32 = 0.45;
 pub const DISABLED: f32 = 0.45;
 /// A field that a wire decides about.
