@@ -3,6 +3,7 @@
 use crate::docking::Docking;
 use crate::export::ExportWindow;
 use crate::media::Media;
+use crate::nodes::Nodes;
 use crate::notices::Notices;
 use crate::properties::Properties;
 use crate::search::Search;
@@ -32,6 +33,7 @@ pub struct Shell {
     timeline: Timeline,
     properties: Properties,
     media: Media,
+    nodes: Nodes,
     search: Search,
     pub(crate) settings: Settings,
     pub(crate) export: ExportWindow,
@@ -48,20 +50,21 @@ impl Shell {
         let (bar, rest) = whole.split_top_bottom_at_y(whole.top() + tokens::TOP_BAR);
         inside(ui, bar, "top_bar", |ui| self.top_bar.show(ui, desk, bar, &mut self.docking));
         let room = Rect::from_min_max(rest.min + vec2(tokens::AREA_GAP, 0.0), rest.max - vec2(tokens::AREA_GAP, 0.0));
-        let Self { docking, viewer, timeline, properties, media, .. } = self;
+        let Self { docking, viewer, timeline, properties, media, nodes, .. } = self;
         docking.show(ui, desk, room, &mut |ui, desk, which, room| {
             inside(ui, room.head, &format!("{}_head", which.code()), |ui| match which {
                 Panel::Viewer => viewer.head(ui, desk, room.head),
                 Panel::Timeline => timeline.head(ui, desk, room.head),
                 Panel::Media => media.head(ui, desk, room.head),
-                Panel::Properties | Panel::Nodes => {}
+                Panel::Nodes => nodes.head(ui, desk, room.head),
+                Panel::Properties => {}
             });
             inside(ui, room.body, which.code(), |ui| match which {
                 Panel::Viewer => viewer.body(ui, desk, room.body, picture),
                 Panel::Timeline => timeline.body(ui, desk, room.body),
                 Panel::Properties => properties.body(ui, desk, room.body),
                 Panel::Media => media.body(ui, desk, room.body),
-                Panel::Nodes => {}
+                Panel::Nodes => nodes.body(ui, desk, room.body),
             });
         });
         desk.app.panel = self.docking.hot();
@@ -134,6 +137,7 @@ impl Shell {
                 ViewRequest::OpenSettings(page) => self.settings.open(page),
                 ViewRequest::PickColorProfile => self.media.pick_color_profile(ui),
                 ViewRequest::OpenTools(Panel::Viewer) => Viewer::open_pie(ui),
+                ViewRequest::Nodes(what) => self.nodes.asked(ui.ctx(), desk, what),
                 other => {
                     self.viewer.asked(ui, desk, other);
                 }

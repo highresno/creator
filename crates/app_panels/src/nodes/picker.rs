@@ -1,0 +1,127 @@
+//! Which graph: its name, how many use it, and the list of all graphs. In the head of the panel, and in Properties for
+//! an effect that is a graph.
+
+use app_project::{GraphId, Thing};
+use app_ui_kit::buttons::{Button, Look, command_button, count, tip, word_button};
+use app_ui_kit::menu::{self, Pointed, Row};
+use app_ui_kit::paint::{frame, text_in};
+use app_ui_kit::tokens::{self, Type};
+use app_ui_kit::{Align2, Desk, Id, Rect, Sense, Ui, icons, pos2, rename, vec2};
+
+/// `chosen` = the graph it is about. `in_head` = of the panel: with edges, and the button that keeps it open.
+pub(crate) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect, chosen: Option<GraphId>, in_head: bool) {
+    let id = ui.scope_id().with("which_graph");
+    let has_any = desk.app.store.project().graphs().next().is_some() || !desk.app.library.is_empty();
+    if !has_any {
+        let words = desk.name_of("nodes.new_graph");
+        let wide = app_ui_kit::paint::width(ui.painter(), &words, Type::Label) + 2.0 * tokens::SPACE_3;
+        let button = Rect::from_center_size(room.center(), vec2(wide, tokens::CONTROL));
+        if word_button(ui, id.with("first"), button, &words, false).clicked() {
+            desk.run("nodes.new_graph");
+        }
+        return;
+    }
+    let buttons: &[(&str, &str)] =
+        &[("plus", "nodes.new_graph"), ("copy", "nodes.duplicate_graph"), ("pin", "nodes.pin")];
+    let buttons = if in_head { buttons } else { buttons.get(..2).unwrap_or_default() };
+    let mut right = room.right();
+    for (icon, command) in buttons.iter().rev() {
+        let rect = Rect::from_min_size(
+            pos2(right - tokens::CONTROL, room.center().y - tokens::CONTROL / 2.0),
+            vec2(tokens::CONTROL, tokens::CONTROL),
+        );
+        let is_on = *command == "nodes.pin" && desk.app.session.nodes.pinned.is_some();
+        let (look, color) = if in_head { (Look::Tile, tokens::TEXT_MUTED) } else { (Look::Plain, tokens::TEXT) };
+        command_button(ui, desk, Button::new(icon).look(look).color(color).on(is_on), command, rect);
+        if in_head && !is_on {
+            frame(ui.painter(), rect, tokens::RADIUS, tokens::BORDER_CONTROL);
+        }
+        right = rect.left() - tokens::SPACE_1;
+    }
+    let field = Rect::from_min_max(
+        pos2(room.left(), room.center().y - tokens::CONTROL / 2.0),
+        pos2(right, room.center().y + tokens::CONTROL / 2.0),
+    );
+    name(ui, desk, id, (field, in_head), chosen);
+    list(ui, desk, id, chosen);
+}
+
+fn name(ui: &mut Ui, desk: &mut Desk, id: Id, (field, in_head): (Rect, bool), chosen: Option<GraphId>) {
+    let response = ui.interact(field, id.with("field"), Sense::click());
+    let painter = ui.painter();
+    let ground = if response.hovered() { tokens::SURFACE_OVERLAY } else { tokens::SURFACE_RAISED };
+    if in_head || response.hovered() {
+        painter.rect_filled(field, tokens::RADIUS, ground);
+    }
+    if in_head {
+        frame(painter, field, tokens::RADIUS, tokens::BORDER_CONTROL);
+    }
+    let pad = if in_head { tokens::SPACE_2 } else { 0.0 };
+    let mut inside = field.with_min_x(field.left() + pad).with_max_x(field.right() - tokens::SPACE_2);
+    let arrow = inside.right_center() - vec2(tokens::ICON_SMALL / 2.0, 0.0);
+    icons::icon(painter, "chevron_down", arrow, tokens::ICON_SMALL, tokens::TEXT_MUTED);
+    inside.max.x -= tokens::ICON_SMALL + tokens::SPACE_1;
+    let mut on_other = false;
+    match chosen {
+        Some(graph) => {
+            let users = desk.app.store.project().users(graph).len();
+            if users > 1 {
+                let badge = count(ui, id.with("users"), inside.right_center(), users);
+                inside.max.x = badge.rect.left() - tokens::SPACE_1;
+                on_other = badge.hovered();
+                if tip(badge, app_labels::text("nodes.own_copy"), None).clicked() {
+                    let done = desk.app.copy_shown_graph();
+                    desk.check(done);
+                }
+            }
+            rename::name(ui, desk, Thing::Graph(graph), inside, Type::Label, tokens::TEXT);
+        }
+        None => {
+            let words = app_labels::text("nodes.choose");
+            text_in(ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
+        }
+    }
+    if response.clicked() && !on_other {
+        menu::open(ui.ctx(), id, field.left_bottom() + vec2(0.0, tokens::SPACE_1), field.width());
+    }
+}
+
+fn list(ui: &Ui, desk: &mut Desk, id: Id, chosen: Option<GraphId>) {
+    menu::searched(ui.ctx(), id, |m, typed| {
+        let project = std::sync::Arc::clone(desk.app.store.project());
+        let fits = |name: &str| app_labels::find::fits(name, typed).is_some();
+        for graph in project.graphs() {
+            let words = app_labels::thing(&project, Thing::Graph(graph.id));
+            if !fits(&words) {
+                continue;
+            }
+            let icon = if graph.is_group() { "command.nodes.group" } else { "command.effect.effect_nodes" };
+            let users = project.users(graph.id).len();
+            let current = chosen == Some(graph.id);
+            let row = Row { words: &words, icon: Some(icon), current, users, cross: true, ..Row::default() };
+            let done = match m.row(&row) {
+                Pointed::Chosen => desk.app.choose_graph(graph.id),
+                Pointed::Crossed => desk.app.delete_graph(graph.id),
+                _ => continue,
+            };
+            desk.check(done);
+        }
+        let library = desk.app.library.clone();
+        let mut rest = library.not_in(&project).filter(|(_, kept)| fits(&kept.name())).peekable();
+        if rest.peek().is_some() {
+            m.line();
+            m.heading(app_labels::text("nodes.library"));
+        }
+        for (number, kept) in rest {
+            let words = kept.name();
+            match m.row(&Row { words: &words, icon: Some("bookmark"), cross: true, ..Row::default() }) {
+                Pointed::Chosen => {
+                    let done = desk.app.choose_kept(number);
+                    desk.check(done);
+                }
+                Pointed::Crossed => desk.app.library.remove(number),
+                _ => {}
+            }
+        }
+    });
+}

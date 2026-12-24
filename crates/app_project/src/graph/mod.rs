@@ -145,6 +145,9 @@ pub struct InputRange {
     pub drag: f64,
     pub snap: f64,
     pub decimals: u8,
+    /// He set its ends himself: it does not grow with what it drives.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own: bool,
 }
 
 /// Inputs that belong together, under one line that opens and closes.
@@ -403,14 +406,14 @@ impl Flow {
 
 impl Default for InputRange {
     fn default() -> Self {
-        Self { unit: Unit::None, min: None, max: None, drag: 0.004, snap: 0.05, decimals: 3 }
+        Self { unit: Unit::None, min: None, max: None, drag: 0.004, snap: 0.05, decimals: 3, own: false }
     }
 }
 
 impl InputRange {
     pub fn of(spec: &ParamSpec) -> Self {
         let ParamSpec { unit, min, max, drag, snap, decimals, .. } = *spec;
-        Self { unit, min, max, drag, snap, decimals }
+        Self { unit, min, max, drag, snap, decimals, own: false }
     }
 }
 
@@ -425,7 +428,7 @@ impl GraphInput {
 
     /// The description of its value on who uses the graph.
     pub fn spec(&self) -> ParamSpec {
-        let InputRange { unit, min, max, drag, snap, decimals } = self.range;
+        let InputRange { unit, min, max, drag, snap, decimals, .. } = self.range;
         let default = match self.flow() {
             Flow::Picture => DefaultValue::Ref(ThingKind::Layer),
             Flow::Media => DefaultValue::Ref(ThingKind::Media),

@@ -1,7 +1,8 @@
 //! A board larger than its panel, that he moves and zooms: what is on it is drawn in its own measure, fields and all.
 
+use crate::tokens;
 use egui::emath::TSTransform;
-use egui::{Area, Id, LayerId, Pos2, Rect, Sense, Ui, Vec2};
+use egui::{Area, Id, LayerId, Painter, Pos2, Rect, Sense, Shape, Ui, Vec2, vec2};
 
 /// Which part of the board is seen, and how large.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -72,12 +73,21 @@ pub fn show<T>(ui: &Ui, name: &str, room: Rect, view: &View, draw: impl FnOnce(&
     shown.inner
 }
 
+/// The dots behind a board. `first` = where one of them is; they are this far from each other.
+pub fn dots(painter: &Painter, room: Rect, first: Pos2, step: f32) {
+    let from = (room.min - first) / step;
+    let count = room.size() / step;
+    let all = (0..=count.y as i32 + 1).flat_map(|y| (0..=count.x as i32 + 1).map(move |x| vec2(x as f32, y as f32)));
+    let dot = |place: Vec2| Rect::from_center_size((first + (from.floor() + place) * step).round(), vec2(2.0, 2.0));
+    painter.extend(all.map(|p| Shape::rect_filled(dot(p), tokens::SQUARE, tokens::DOT)));
+}
+
 /// Where something in this part of the window is on the screen, also when it is on a board.
 pub fn on_screen(ui: &Ui, rect: Rect) -> Rect {
     ui.ctx().layer_transform_to_global(ui.layer_id()).map_or(rect, |t| t * rect)
 }
 
 /// How much larger than usual things are drawn there.
-pub(crate) fn zoom_of(painter: &egui::Painter) -> f32 {
+pub(crate) fn zoom_of(painter: &Painter) -> f32 {
     painter.ctx().layer_transform_to_global(painter.layer_id()).map_or(1.0, |t| t.scaling)
 }

@@ -131,7 +131,7 @@ pub fn cancelled(ctx: &Context) -> bool {
         (i.consume_key(Modifiers::NONE, Key::Escape), i.pointer.button_pressed(egui::PointerButton::Secondary))
     });
     if right {
-        ctx.data_mut(|d| d.insert_temp(no_menu(), true));
+        no_menu_now(ctx);
     }
     if escape {
         use_escape(ctx);
@@ -181,6 +181,11 @@ pub(crate) fn forget_right_button(ctx: &Context) {
     if idle {
         ctx.data_mut(|d| d.remove::<bool>(no_menu()));
     }
+}
+
+/// The right button does something else until it is let go: its menu does not come.
+pub fn no_menu_now(ctx: &Context) {
+    ctx.data_mut(|d| d.insert_temp(no_menu(), true));
 }
 
 fn no_menu() -> Id {

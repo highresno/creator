@@ -280,11 +280,8 @@ pub fn pixels(painter: &Painter, stage: &Stage, sheet: Rect) {
 
 /// The board behind the comp.
 pub fn dots(painter: &Painter, body: Rect) {
-    let step = tokens::DOT_STEP;
-    let (across, down) = ((body.width() / step) as i32 + 1, (body.height() / step) as i32 + 1);
-    let all = (0..down).flat_map(|y| (0..across).map(move |x| vec2(x as f32 + 0.5, y as f32 + 0.5)));
-    let dot = |place| Rect::from_center_size((body.min + place * step).round(), vec2(2.0, 2.0));
-    painter.extend(all.map(|p| app_ui_kit::Shape::rect_filled(dot(p), tokens::SQUARE, tokens::DOT)));
+    let half = tokens::DOT_STEP / 2.0;
+    app_ui_kit::board::dots(painter, body, body.min + vec2(half, half), tokens::DOT_STEP);
 }
 
 #[cfg(test)]

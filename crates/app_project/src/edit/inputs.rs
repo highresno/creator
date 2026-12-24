@@ -344,7 +344,7 @@ impl Edit<'_> {
         home.links.retain(|l| !loose.contains(&l.to));
         for (key, [min, max]) in ranges {
             if let Some(input) = home.inputs.iter_mut().find(|i| i.key == key) {
-                (input.range.min, input.range.max) = (min, max);
+                (input.range.min, input.range.max) = input.range.within(min, max);
             }
         }
         for input in &mut home.inputs {
@@ -389,6 +389,20 @@ impl Edit<'_> {
                     }
                 }
             }
+        }
+    }
+}
+
+impl InputRange {
+    /// Its ends when the values it drives go from `low` to `high`. Ends he set himself stay, inside those.
+    fn within(&self, low: Option<f64>, high: Option<f64>) -> (Option<f64>, Option<f64>) {
+        if !self.own {
+            return (low, high);
+        }
+        let inside = |end: f64| end.max(low.unwrap_or(end)).min(high.unwrap_or(end));
+        match (self.min.map(inside).or(low), self.max.map(inside).or(high)) {
+            (Some(min), Some(max)) if min >= max => (low, high),
+            ends => ends,
         }
     }
 }

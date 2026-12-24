@@ -37,7 +37,7 @@ fn rows(m: &mut Menu<'_>, typed: &str, names: &[String], current: Option<&str>) 
     let mut on = None;
     for (_, i, words) in fitting {
         match m.row(&Row { words, current: current == Some(words), ..Row::default() }) {
-            Pointed::No => {}
+            Pointed::No | Pointed::Crossed => {}
             Pointed::Over => on = Some((i, false)),
             Pointed::Chosen => on = Some((i, true)),
         }

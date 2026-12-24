@@ -1,4 +1,5 @@
 use app_project::LayerId;
+use app_project::graph::Spot;
 use egui::{ColorImage, Context, TextureHandle, TextureOptions};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -10,6 +11,14 @@ pub struct Thumbs {
     made: BTreeMap<LayerId, Thumb>,
     wanted_tones: RefCell<BTreeSet<LayerId>>,
     tones: BTreeMap<LayerId, Tones>,
+    nodes: RefCell<BTreeSet<Spot>>,
+    pictures: BTreeMap<Spot, NodePicture>,
+}
+
+/// What a node of the open graph gives, and how long it took.
+pub struct NodePicture {
+    pub picture: Option<TextureHandle>,
+    pub milliseconds: f64,
 }
 
 /// How much there is of each tone in a layer before its effects, from black to white, the most of one is 1: of how
@@ -69,6 +78,21 @@ impl Thumbs {
     pub fn tones(&self, layer: LayerId) -> Option<&Tones> {
         self.wanted_tones.borrow_mut().insert(layer);
         self.tones.get(&layer)
+    }
+
+    /// The picture of a node in the graph he looks at. The same as for `get`.
+    pub fn node(&self, node: &Spot) -> Option<&NodePicture> {
+        self.nodes.borrow_mut().insert(node.clone());
+        self.pictures.get(node)
+    }
+
+    pub fn take_wanted_nodes(&self) -> BTreeSet<Spot> {
+        self.nodes.take()
+    }
+
+    /// Only those that are asked for are kept.
+    pub fn put_nodes(&mut self, pictures: BTreeMap<Spot, NodePicture>) {
+        self.pictures = pictures;
     }
 
     /// The layers that were drawn since last time: those whose picture, and those whose tones.

@@ -5,7 +5,7 @@ mod comp;
 mod head;
 mod parts;
 
-use app_project::schema::{ParamSpec, TRANSFORM};
+use app_project::schema::{GRAPH_EFFECT, ParamSpec, TRANSFORM};
 use app_project::{Family, ItemId, Layer, LayerKind, Thing};
 use app_ui_kit::paint::text_in;
 use app_ui_kit::tokens::{self, Type};
@@ -147,6 +147,17 @@ impl Properties {
                     let row = place.with_min_y(top).with_max_y(top + tokens::CONTROL_SMALL);
                     heading(ui, desk, layer, *one, row);
                     top = row.bottom();
+                }
+                let room = place.with_min_y(top);
+                if let Shown::Part(id) = one
+                    && let Some(item) = layer.items.of(Family::Effect).iter().find(|i| i.id == *id)
+                    && item.kind.as_str() == GRAPH_EFFECT
+                {
+                    top += 2.0;
+                    let row = room.with_min_y(top).with_max_y(top + tokens::CONTROL);
+                    let graph = desk.app.store.project().graph_of(item);
+                    crate::nodes::picker::show(ui, desk, row, graph, false);
+                    top += tokens::CONTROL + tokens::SPACE_2;
                 }
                 let room = place.with_min_y(top);
                 top += match one {

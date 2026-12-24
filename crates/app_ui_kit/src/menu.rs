@@ -177,6 +177,9 @@ pub struct Menu<'a> {
     places: Vec<Rect>,
 }
 
+/// How wide the cross at the end of a row is to hit.
+const CROSS: f32 = 24.0;
+
 /// What a row says and whether it can be chosen.
 #[derive(Debug, Clone, Default)]
 pub struct Row<'a> {
@@ -201,6 +204,10 @@ pub struct Row<'a> {
     pub code: bool,
     /// One of several he may turn on: the menu stays open.
     pub stays: bool,
+    /// How many use it, when there are any.
+    pub users: usize,
+    /// It can be taken away: a cross at its end.
+    pub cross: bool,
 }
 
 /// What the pointer does with a row.
@@ -209,6 +216,8 @@ pub enum Pointed {
     No,
     Over,
     Chosen,
+    /// The cross at its end.
+    Crossed,
 }
 
 /// What he chose among the label colours.
@@ -235,9 +244,17 @@ impl<'a> Menu<'a> {
 
     pub fn row(&mut self, row: &Row<'_>) -> Pointed {
         let (rect, over, clicked) = self.draw_row(row, false);
-        let _ = rect;
         if over {
             self.leave_submenu();
+        }
+        if row.cross {
+            let at = Rect::from_center_size(rect.right_center() - vec2(CROSS / 2.0, 0.0), Vec2::splat(CROSS));
+            let response = self.ui.interact(at, self.id.with(("cross", self.count)), Sense::click());
+            let color = if response.hovered() { tokens::DANGER } else { tokens::TEXT_MUTED };
+            icons::icon(self.ui.painter(), "close", at.center(), tokens::ICON_CLOSE, color);
+            if response.clicked() {
+                return Pointed::Crossed;
+            }
         }
         if clicked {
             self.chosen |= !row.stays;
@@ -253,6 +270,9 @@ impl<'a> Menu<'a> {
         let before = before + if row.swatch.is_some() { tokens::LABEL_SWATCH + tokens::SPACE_2 } else { 0.0 };
         let before = before + if row.strip.is_empty() { 0.0 } else { tokens::STRIP[0] + tokens::SPACE_2 };
         let after = row.key.map_or(0.0, |k| width(&painter, k, Type::NumberSmall) + tokens::SPACE_4);
+        let end = if row.cross { CROSS } else { 0.0 };
+        let badge = if row.users > 0 { tokens::COUNT + tokens::SPACE_2 } else { 0.0 };
+        let after = after + end + badge;
         let after = after + if more { tokens::ICON + tokens::SPACE_2 } else { 0.0 };
         let look = if row.code { Type::Number } else { Type::Menu };
         let words = width(&painter, row.words, look).max(width(&painter, row.caption, Type::Small));
@@ -309,6 +329,11 @@ impl<'a> Menu<'a> {
         if !row.caption.is_empty() {
             let second = words.with_min_y(rect.top() + 22.0).with_max_y(rect.bottom() - tokens::SPACE_1);
             text_in(&painter, second, align, row.caption, Type::Small, shade(tokens::TEXT_MUTED));
+        }
+        if row.users > 0 {
+            let color = shade(tokens::TEXT_MUTED);
+            let at = inside.right_center() - vec2(end, 0.0);
+            text(&painter, at, Align2::RIGHT_CENTER, row.users, Type::NumberSmall, color);
         }
         if let Some(key) = row.key {
             text(

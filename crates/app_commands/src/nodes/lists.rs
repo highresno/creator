@@ -39,14 +39,13 @@ impl App {
         self.store.edit(step, self.place(), |e| change(e, graph)).map(Some)
     }
 
-    /// Nothing typed = the name it had first.
-    pub fn rename_line(&mut self, line: &Line, typed: &str) -> Result<(), EditError> {
-        self.change_list("step.rename", |e, graph| {
+    /// Nothing typed = the name it had first. `graph` = the one the line is in: a group node shows those of its group.
+    pub fn rename_line(&mut self, graph: GraphId, line: &Line, typed: &str) -> Result<(), EditError> {
+        self.store.edit("step.rename", self.place(), |e| {
             let name = named(e, graph, line)?;
             *name = name.renamed(typed);
             Ok(())
-        })?;
-        Ok(())
+        })
     }
 
     pub fn delete_line(&mut self, line: &Line) -> Result<(), EditError> {

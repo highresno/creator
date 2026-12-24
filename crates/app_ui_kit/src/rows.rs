@@ -137,6 +137,11 @@ fn value_row(
     ui.set_opacity(was);
 }
 
+/// How high [`one`] needs its row now, `usual` for a field like most.
+pub fn height_of_one(ui: &Ui, desk: &Desk, (at, spec): (&Address, &ParamSpec), wide: f32, usual: f32) -> f32 {
+    tall(ui, desk, at, spec, wide).unwrap_or(usual) + code::height(ui, desk, at, wide)
+}
+
 /// One value in a row by itself, as on a node: its field takes what its own name leaves. `draw_name` = the room for the
 /// name, for who lets him change it there.
 pub fn one(
@@ -146,6 +151,11 @@ pub fn one(
     row: Rect,
     draw_name: impl FnOnce(&mut Ui, &mut Desk, Rect, &str),
 ) {
+    let under = code::height(ui, desk, at, row.width());
+    if under > 0.0 {
+        code::line(ui, desk, at, row.with_min_y(row.bottom() - under));
+    }
+    let row = row.with_max_y(row.bottom() - under);
     let id = ui.scope_id().with(("value", at));
     let field = Field { at, spec, id, small: false };
     named(ui, desk, &field, row);

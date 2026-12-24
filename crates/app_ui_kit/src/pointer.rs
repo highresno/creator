@@ -95,6 +95,11 @@ pub fn pressed(response: &Response) -> Option<Pos2> {
     response.interact_pointer_pos().filter(|_| now)
 }
 
+/// Did the right button go down in this part now?
+pub fn pressed_right(ui: &Ui, rect: Rect) -> bool {
+    ui.input(|i| i.pointer.button_pressed(PointerButton::Secondary)) && ui.rect_contains_pointer(rect)
+}
+
 /// Nothing outside `open` gets the pointer: something goes on until he clicks, and that click must not do more.
 pub fn shield(ctx: &Context, open: Rect) {
     let whole = ctx.content_rect();

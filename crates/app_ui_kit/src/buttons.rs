@@ -148,6 +148,19 @@ pub fn tip_of_command(desk: &Desk, response: Response, id: &str) -> Response {
     tip(response, &words, app_commands::keys::key_of(id))
 }
 
+/// How many there are of something, in a small round badge that can be clicked. Ends at `right`.
+pub fn count(ui: &Ui, id: Id, right: egui::Pos2, many: usize) -> Response {
+    let words = many.to_string();
+    let high = tokens::COUNT;
+    let wide = (width(ui.painter(), &words, Type::Small) + 10.0).max(high);
+    let rect = Rect::from_min_size(pos2(right.x - wide, right.y - high / 2.0), vec2(wide, high));
+    let response = ui.interact(rect, id, Sense::click());
+    ui.painter().rect_filled(rect, high / 2.0, tokens::faded(tokens::TEXT_MUTED, tokens::COUNT_FILL));
+    let color = if response.hovered() { tokens::ACCENT } else { tokens::TEXT };
+    text(ui.painter(), rect.center(), Align2::CENTER_CENTER, words, Type::Small, color);
+    response
+}
+
 /// On or off. The ONE switch.
 pub fn switch(ui: &Ui, id: Id, center_right: egui::Pos2, on: bool) -> Response {
     let [w, h] = tokens::SWITCH;

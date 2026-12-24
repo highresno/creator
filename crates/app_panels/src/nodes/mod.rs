@@ -1,0 +1,154 @@
+//! The Nodes panel: a graph on a canvas, the list of its inputs beside it, and which graph it is in the head.
+//!
+//! All that one panel remembers is in [`Nodes`], so a second panel with nodes is a second one of these.
+
+mod canvas;
+mod details;
+mod draw;
+mod menus;
+mod palette;
+pub(crate) mod picker;
+mod seen;
+mod side;
+
+use crate::label_menu;
+use app_commands::nodes::NodesRequest;
+use app_project::{GraphId, Thing};
+use app_ui_kit::buttons::{Button, count, tip};
+use app_ui_kit::menu::{self, Pointed, Row};
+use app_ui_kit::paint::width;
+use app_ui_kit::tokens::{self, Type};
+use app_ui_kit::{Context, Desk, Id, Rect, Ui, panel, pos2, rename, vec2};
+use canvas::Canvas;
+use palette::Palette;
+
+#[derive(Default)]
+pub struct Nodes {
+    canvas: Canvas,
+    palette: Option<Palette>,
+}
+
+fn colors() -> Id {
+    Id::unique("label_of_nodes")
+}
+
+fn kept_graphs() -> Id {
+    Id::unique("graphs_in_library")
+}
+
+impl Nodes {
+    pub fn head(&self, ui: &mut Ui, desk: &mut Desk, head: Rect) {
+        let shown = desk.app.shown_graph();
+        if let Some(shown) = shown.as_ref().filter(|s| s.is_inside()) {
+            return crumbs(ui, desk, head, (shown.root, &shown.path), shown.graph);
+        }
+        let wide = tokens::NODES_PICKER.min(head.width() - 2.0 * tokens::SPACE_4 - 2.0 * tokens::ICON);
+        // In the middle of the panel, not of what its sign leaves.
+        let middle = head.center() - vec2(tokens::CONTROL_SMALL / 2.0 + tokens::SPACE_1, 0.0);
+        let room = Rect::from_center_size(middle, vec2(wide, tokens::CONTROL));
+        picker::show(ui, desk, room, shown.map(|s| s.graph), true);
+    }
+
+    pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect) {
+        let has_side = !desk.app.session.nodes.side_closed && desk.app.shown_graph().is_some();
+        let beside = if has_side { tokens::NODES_SIDE.min(body.width() / 2.0) } else { 0.0 };
+        let (canvas, side) = body.split_left_right_at_x(body.right() - beside);
+        let dropped = panel::inside(ui, canvas, "canvas", |ui| self.canvas.show(ui, desk, canvas));
+        if let Some(dropped) = dropped {
+            let at = self.canvas.on_screen(dropped.at);
+            self.palette = Some(Palette::for_wire(desk, at, &dropped));
+        }
+        if has_side
+            && let Some((key, at)) = panel::inside(ui, side, "side", |ui| side::show(ui, desk, side))
+            && canvas.contains(at)
+        {
+            let [x, y] = self.canvas.on_board(at);
+            // The pointer holds it where it would hold a new node.
+            let done = desk.app.show_input_at(&key, [x - 24.0, y - 14.0]);
+            desk.check(done);
+        }
+        self.floating(ui.ctx(), desk);
+    }
+
+    /// What only the panel can do.
+    pub fn asked(&mut self, ctx: &Context, desk: &Desk, what: NodesRequest) {
+        let at = crate::layer_menus::by_the_pointer(ctx);
+        match what {
+            NodesRequest::Palette => self.palette = Some(Palette::all(desk, at)),
+            NodesRequest::Swap => self.palette = Some(Palette::swap(desk, at)),
+            NodesRequest::TakeFromLibrary => menu::open(ctx, kept_graphs(), at, tokens::NODES_PICKER),
+            NodesRequest::PickColor => label_menu::open(ctx, colors()),
+            NodesRequest::FramePicked => self.canvas.bring_into_view(false),
+            NodesRequest::FrameAll => self.canvas.bring_into_view(true),
+        }
+    }
+
+    fn floating(&mut self, ctx: &Context, desk: &mut Desk) {
+        if self.palette.as_mut().is_some_and(|p| !p.show(ctx, desk)) {
+            self.palette = None;
+        }
+        let first = desk.app.picked_nodes().first().map(|n| n.id);
+        let now = first.and_then(|n| desk.app.open_graph()?.look(n).color);
+        label_menu::show(ctx, desk, colors(), now.as_deref(), |app, color| app.color_nodes(color));
+        menu::searched(ctx, kept_graphs(), |m, typed| {
+            let library = desk.app.library.clone();
+            for (number, kept) in library.iter() {
+                let words = kept.name();
+                if app_labels::find::fits(&words, typed).is_some()
+                    && m.row(&Row { words: &words, icon: Some("delete"), ..Row::default() }) == Pointed::Chosen
+                {
+                    desk.app.library.remove(number);
+                }
+            }
+        });
+    }
+}
+
+/// Inside a group: the way in, and its own name.
+fn crumbs(ui: &mut Ui, desk: &mut Desk, head: Rect, (root, path): (GraphId, &[app_project::ItemId]), graph: GraphId) {
+    let project = std::sync::Arc::clone(desk.app.store.project());
+    let name = |graph: GraphId| app_labels::thing(&project, Thing::Graph(graph));
+    let outer: Vec<String> = std::iter::once(root)
+        .chain(path.iter().filter_map(|n| project.graph_of(project.item(*n)?)))
+        .take(path.len())
+        .map(|g| format!("{} \u{203a}", name(g)))
+        .collect();
+    let id = ui.scope_id().with("crumbs");
+    let wide = |words: &str| width(ui.painter(), words, Type::Label) + 2.0 * tokens::SPACE_2;
+    let own = wide(&name(graph)).max(tokens::FIELD_WIDTH);
+    let users = project.users(graph).len();
+    let whole = outer.iter().map(|w| wide(w) + tokens::SPACE_1).sum::<f32>() + own + 2.0 * tokens::CONTROL;
+    let mut at = pos2((head.center().x - whole / 2.0).max(head.left() + 2.0 * tokens::CONTROL), head.center().y);
+    let mut next = |wide: f32| {
+        let half = tokens::CONTROL_SMALL / 2.0;
+        let rect = Rect::from_min_max(at - vec2(0.0, half), at + vec2(wide, half));
+        at.x = rect.right() + tokens::SPACE_1;
+        rect
+    };
+    for (left, words) in outer.iter().enumerate() {
+        let rect = next(wide(words));
+        if app_ui_kit::buttons::word_button(ui, id.with(left), rect, words, false).clicked() {
+            desk.app.leave_group(left);
+        }
+    }
+    let place = next(own);
+    app_ui_kit::paint::frame(ui.painter(), place, tokens::RADIUS, tokens::BORDER_CONTROL);
+    let mut words = place.shrink2(vec2(tokens::SPACE_2, 0.0));
+    if users > 1 {
+        let badge = count(ui, id.with("users"), words.right_center(), users);
+        words.max.x = badge.rect.left() - tokens::SPACE_1;
+        if tip(badge, app_labels::text("nodes.own_copy"), None).clicked()
+            && let Some(node) = path.last()
+        {
+            let done = desk.app.copy_group_of(*node);
+            desk.check(done);
+        }
+    }
+    rename::name(ui, desk, Thing::Graph(graph), words, Type::Label, tokens::TEXT);
+    let cross = next(tokens::CONTROL_SMALL);
+    let button = Button::new("close").icon_size(tokens::ICON_CLOSE).show(ui, id.with("delete"), cross);
+    if tip(button, app_labels::text("nodes.unpack"), None).clicked() {
+        let done = desk.app.delete_graph(graph);
+        desk.check(done);
+    }
+}

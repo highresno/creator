@@ -209,9 +209,9 @@ fn a_wire_from_the_empty_socket_makes_an_input_like_the_value_it_goes_to() {
     // A name of his, and back to the one it had.
     let line = Line::Input(key.clone());
     let first = graph.inputs[0].name.clone();
-    app.rename_line(&line, "Softness").unwrap();
+    app.rename_line(graph.id, &line, "Softness").unwrap();
     assert_ne!(app.open_graph().unwrap().inputs[0].name, first);
-    app.rename_line(&line, "").unwrap();
+    app.rename_line(graph.id, &line, "").unwrap();
     assert_eq!(app.open_graph().unwrap().inputs[0].name, first);
 
     app.add_section(Some(&key)).unwrap();

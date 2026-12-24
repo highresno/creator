@@ -34,7 +34,7 @@ pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, va
         for (code, name) in &all {
             let row = Row { words: name, current: *code == before, to_the_right: true, ..Row::default() };
             match m.row(&row) {
-                Pointed::No => {}
+                Pointed::No | Pointed::Crossed => {}
                 Pointed::Over => pointed = (Some(code), false),
                 Pointed::Chosen => pointed = (Some(code), true),
             }

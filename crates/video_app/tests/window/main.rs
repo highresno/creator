@@ -10,6 +10,7 @@ mod export;
 mod files;
 mod fonts;
 mod media;
+mod nodes;
 mod parts;
 mod pictures;
 mod properties;

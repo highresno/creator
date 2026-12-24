@@ -56,7 +56,14 @@ pub fn of_part(family: Family, kind: &str) -> String {
     match family {
         Family::Shape => of_command("effect.vshape"),
         Family::Animator => of_command("effect.text_animator"),
-        Family::Effect | Family::Node => of_command(&format!("{}.{kind}", family.code())),
+        Family::Effect => of_command(&format!("effect.{kind}")),
+        Family::Node => match kind {
+            "in" => of_command("nodes.add_inputs"),
+            "out" => of_command("nodes.output"),
+            "group" => of_command("nodes.group"),
+            "repeat_in" | "repeat_out" => of_command("nodes.add_repeat"),
+            _ => of_command(&format!("nodes.add_{kind}")),
+        },
     }
 }
 

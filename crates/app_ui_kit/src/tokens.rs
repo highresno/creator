@@ -256,6 +256,43 @@ pub const KEY_SIZE: f32 = 9.0;
 pub const KEY_SIZE_SUM: f32 = 8.0;
 pub const TICK: f32 = 64.0;
 
+// ---------- nodes ----------
+/// A socket for a picture, one for a value, and those of a reroute.
+pub const SOCKET: f32 = 9.0;
+pub const SOCKET_VALUE: f32 = 7.0;
+pub const SOCKET_SMALL: f32 = 6.0;
+/// The empty socket that makes a new one.
+pub const SOCKET_NEW: f32 = 0.7;
+/// On the screen: this near a socket is on it.
+pub const SOCKET_NEAR: f32 = 15.0;
+/// A wire for pictures, for values, and one that is meant now.
+pub const WIRE: f32 = 1.5;
+pub const WIRE_VALUE: f32 = 1.0;
+pub const WIRE_HOT: f32 = 3.0;
+pub const WIRE_DASH: [f32; 2] = [3.0, 2.0];
+pub const PULL_DASH: [f32; 2] = [4.0, 4.0];
+/// How much is left of a wire he has pulled out.
+pub const PULLED_OUT: f32 = 0.2;
+/// The colour of a node, on its header.
+pub const NODE_TINT: f32 = 0.28;
+pub const FRAME_FILL: f32 = 0.9;
+/// The edge of a node that he can pull.
+pub const NODE_GRIP: f32 = 6.0;
+/// Around what is done again, more for every repeat inside it.
+pub const REPEAT_ROOM: f32 = 14.0;
+/// The box he picks with.
+pub const PICK_FILL: f32 = 0.12;
+/// How far a graph can be zoomed, how far it is when all of it is shown, and the room around it then.
+pub const NODES_ZOOM: [f32; 2] = [0.2, 3.0];
+pub const NODES_FIT: [f32; 2] = [0.2, 1.5];
+pub const NODES_MARGIN: f32 = 40.0;
+/// The list of inputs beside the nodes.
+pub const NODES_SIDE: f32 = 200.0;
+pub const NODES_PICKER: f32 = 220.0;
+/// How many use something.
+pub const COUNT: f32 = 18.0;
+pub const COUNT_FILL: f32 = 0.28;
+
 // ---------- corners ----------
 pub const RADIUS: CornerRadius = CornerRadius::same(3);
 pub const RADIUS_SMALL: CornerRadius = CornerRadius::same(2);
