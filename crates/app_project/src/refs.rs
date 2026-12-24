@@ -50,8 +50,7 @@ impl Refs for Prop {
         self.expression.iter().flat_map(|e| &e.refs).flatten().for_each(|t| see(*t));
     }
     fn change_refs(&mut self, to: Change<'_>) {
-        self.base.change_refs(to);
-        self.keys.iter_mut().for_each(|k| k.value.change_refs(to));
+        self.values_mut().for_each(|value| value.change_refs(to));
         self.drivers.retain_mut(|d| match to(d.source.owner) {
             Some(owner) => {
                 d.source.owner = owner;

@@ -225,6 +225,7 @@ fn an_animated_path_gets_a_key_and_new_points_in_all_of_them() {
     let path = Address::new(Thing::Item(shape), "path");
     a.toggle_key(&path).unwrap();
     a.go_to(Frame(10));
+    a.session.auto_key = true;
     drag(&mut a, [320.0, 320.0], [400.0, 400.0], NONE);
     a.direct_twice(&pointer([200.0, 100.0], NONE)).unwrap();
     let prop = a.store.project().prop(&path).unwrap();

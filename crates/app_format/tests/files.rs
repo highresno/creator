@@ -68,7 +68,7 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     e.layer(nested)?.source_start = 0.5;
     let position = Address::layer(solid, "position");
     e.add_key(&position, Frame(0))?;
-    e.change_value(&position, Frame(50), &Value::Pair([0.1, -3.5]), false)?;
+    e.set_key(&position, Frame(50), &Value::Pair([0.1, -3.5]))?;
     let ease = Handle { time: 0.3, value: 0.0 };
     e.prop(&position)?.keys[0].after = vec![ease; 2];
     let follow = Driver { component: Some(1), source: position, source_component: Some(0) };

@@ -56,9 +56,7 @@ impl Scene {
 
     fn key(&mut self, layer: LayerId, frame: i64, values: &[(&str, Value)]) {
         self.edit(|e| {
-            values
-                .iter()
-                .try_for_each(|(param, value)| e.change_value(&Address::layer(layer, param), Frame(frame), value, true))
+            values.iter().try_for_each(|(param, value)| e.set_key(&Address::layer(layer, param), Frame(frame), value))
         });
     }
 

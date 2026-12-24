@@ -14,6 +14,8 @@ The numbers are in the tokens and in the specs; this is what they are for. Taken
   The one exception: Ctrl+wheel in Media changes the size of the pictures.
 - **Values.** Slider when both ends are known, else a number to drag sideways. Values stand to the right. Backspace over
   a value resets it. Ctrl while dragging = steps.
+- **Keys are asked for.** Auto key gives keys only to values that already have some. With it off, a change between two
+  keys is seen until the playhead moves; `I` keys the value under the pointer, else all he changed on this frame.
 - **Names** are edited where they stand, on double-click. Never in a dialog.
 - **Moving a clip:** the clip follows, a ghost stays where it was. **Trimming:** nothing moves until you let go.
 - **One pointer:** always the same arrow, with a small box beside it for the tool.

@@ -111,7 +111,7 @@ pub fn change_points(
 ) -> Result<(), EditError> {
     convert_to_path(edit, shape, expressions)?;
     let prop = edit.prop(&at(shape, "path"))?;
-    for value in std::iter::once(&mut prop.base).chain(prop.keys.iter_mut().map(|k| &mut k.value)) {
+    for value in prop.values_mut() {
         if let Value::Path(path) = value {
             *path = Arc::new(change(path));
         }
@@ -134,7 +134,7 @@ pub fn convert_to_path(
     let keys = paths
         .into_iter()
         .map(|(frame, (path, hold))| Key { hold, ..Key::new(edit.new_id::<KeyId>(), frame, Value::Path(path)) });
-    let prop = Prop { keys: keys.collect(), ..Prop::fixed(Value::Path(base)) };
+    let prop = Prop::keyed(Value::Path(base), keys.collect());
     *edit.prop(&at(shape, "path"))? = prop;
     for param in FORM_NUMBERS {
         let prop = edit.prop(&at(shape, param))?;
@@ -225,7 +225,7 @@ fn shift(edit: &mut Edit<'_>, shape: ItemId, area: Rect, frame: Frame) -> Result
     let [x, y] = value("scale").and_then(|v| v.pair()).unwrap_or([100.0; 2]).map(|n| n / 100.0);
     let by = (Affine::rotate(turn) * Affine::scale_non_uniform(x, y) * area.center()).to_vec2();
     let prop = edit.prop(&at(shape, "position"))?;
-    for value in std::iter::once(&mut prop.base).chain(prop.keys.iter_mut().map(|k| &mut k.value)) {
+    for value in prop.values_mut() {
         *value = value.map(|i, n| n + if i == 0 { by.x } else { by.y });
     }
     Ok(())

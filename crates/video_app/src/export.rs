@@ -84,7 +84,7 @@ impl Films {
     pub fn start(&mut self, app: &mut App) {
         let (Some(comp), None) = (app.export.comp, &self.waiting) else { return };
         self.waiting = Some(ExportPlan {
-            project: Arc::clone(app.store.project()),
+            project: app.store.without_held(),
             expressions: app.expressions.clone(),
             comp,
             output: None,

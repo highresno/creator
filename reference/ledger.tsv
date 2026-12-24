@@ -602,3 +602,7 @@ command.render.start_all	5	not_verified	video_app/tests/window/render.rs::films_
 command.render.start_picked	5	not_verified	video_app/tests/window/render.rs::a_comp_goes_into_render_and_comes_out_as_a_film
 rule.render_new_version	5	not_verified	app_commands/tests/render.rs::an_older_film_is_never_written_over_unless_the_output_says_so
 rule.render_snapshot	5	not_verified	app_commands/tests/render.rs::what_he_does_after_he_asked_is_not_in_the_film
+rule.auto_key	5	not_verified	app_commands/tests/auto_key.rs::auto_key_never_gives_a_value_its_first_key
+rule.held_value	5	not_verified	app_commands/tests/auto_key.rs::without_auto_key_a_change_between_keys_is_seen_until_the_playhead_moves
+rule.key_what_changed	5	not_verified	app_commands/tests/auto_key.rs::one_step_keys_all_that_was_changed_here_on_every_picked_layer
+rule.shared_keys_in_timeline	5	not_verified	app_commands/src/value_rows.rs::what_moves_in_a_shared_mask_or_graph_has_a_row_under_every_effect_that_uses_it

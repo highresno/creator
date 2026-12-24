@@ -64,27 +64,44 @@ fn graphs_in(project: &Project, item: &Item) -> Vec<GraphId> {
 /// them, and can be changed in any of them. The path of a mask always has its row.
 pub fn shared_values(project: &Project, effect: &Item) -> Vec<Address> {
     let mut out = Vec::new();
-    let mut add = |item: &Item, always: &str, code: bool| {
+    for (item, used) in shared_items(project, effect) {
         let owner = Thing::Item(item.id);
         for spec in project.rows(owner) {
             let at = Address { owner, param: ParamKey::new(&spec.key) };
-            let moves = |p: &Prop| p.is_animated() || code && p.expression.is_some();
-            if spec.key == always || project.prop(&at).is_some_and(moves) {
+            let moves = |p: &Prop| p.is_animated() || used == Shared::Node && p.expression.is_some();
+            let always = used == Shared::Shape && spec.key == "path";
+            if always || project.prop(&at).is_some_and(moves) {
                 out.push(at);
             }
         }
-    };
-    for (_, shape) in project.mask_of(effect).into_iter().flat_map(|m| m.items.all()) {
-        add(shape, "path", false);
-    }
-    let fps = project.fps_of(Thing::Item(effect.id));
-    for graph in graphs_in(project, effect).into_iter().filter_map(|g| project.graph(g)) {
-        // Frames of another rate would stand at the wrong place here.
-        if Some(graph.fps) == fps {
-            graph.nodes().iter().for_each(|node| add(node, "", true));
-        }
     }
     out
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shared {
+    Shape,
+    Node,
+}
+
+/// The shapes of the mask and the nodes of the graphs an effect uses.
+fn shared_items<'a>(project: &'a Project, effect: &Item) -> Vec<(&'a Item, Shared)> {
+    let shapes =
+        project.mask_of(effect).into_iter().flat_map(|m| m.items.all()).map(|(_, shape)| (shape, Shared::Shape));
+    let fps = project.fps_of(Thing::Item(effect.id));
+    let graphs = graphs_in(project, effect).into_iter().filter_map(|g| project.graph(g));
+    // Frames of another rate would stand at the wrong place here.
+    let nodes = graphs.filter(|g| Some(g.fps) == fps).flat_map(|g| g.nodes()).map(|node| (node, Shared::Node));
+    shapes.chain(nodes).collect()
+}
+
+/// All that has values of its own on a layer, and in the masks and graphs its effects use.
+pub(crate) fn owners_on(project: &Project, layer: &Layer) -> BTreeSet<Thing> {
+    let parts = layer.items.all().flat_map(|(_, item)| {
+        let shared = shared_items(project, item).into_iter().map(|(item, _)| Thing::Item(item.id));
+        std::iter::once(Thing::Item(item.id)).chain(shared)
+    });
+    std::iter::once(Thing::Layer(layer.id)).chain(parts).collect()
 }
 
 /// The values of a layer by group, in the order they are shown: sound first, then where it is, what it is, its parts.

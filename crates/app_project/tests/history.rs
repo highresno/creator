@@ -198,11 +198,11 @@ fn an_id_is_never_used_again() {
 }
 
 #[test]
-fn editing_an_animated_value_makes_a_key() {
+fn a_key_can_be_put_anywhere_with_its_value() {
     let mut s = scene(1);
     let at = s.at(0, "opacity");
     s.edit(|e| e.add_key(&at, Frame(0))).unwrap();
-    s.set(&at, 10, Value::Number(0.0)).unwrap();
+    s.edit(|e| e.set_key(&at, Frame(10), &Value::Number(0.0))).unwrap();
     assert_eq!([0, 5, 10].map(|f| s.number(&at, f)), [100.0, 50.0, 0.0]);
 }
 
@@ -245,7 +245,7 @@ fn a_follower_keeps_its_movement_when_its_source_goes() {
     s.edit(|e| {
         e.add_key(&follower, Frame(4))?;
         e.add_key(&master, Frame(0))?;
-        e.change_value(&master, Frame(10), &Value::Number(0.0), false)?;
+        e.set_key(&master, Frame(10), &Value::Number(0.0))?;
         e.add_driver(&follower, follow(&master))
     })
     .unwrap();
@@ -367,7 +367,7 @@ fn comps_with_other_rates_meet_at_the_same_second() {
             let layer = e.add_layer(comp, track, span(0, 100), LayerKind::Solid, Name::own("S"))?;
             let at = Address::layer(layer, "opacity");
             for (frame, value) in [(0, 0.0), (100, 100.0)] {
-                e.change_value(&at, Frame(frame), &Value::Number(value), true)?;
+                e.set_key(&at, Frame(frame), &Value::Number(value))?;
             }
             e.add_driver(&slow, follow(&at))?;
             Ok(at)

@@ -57,7 +57,7 @@ pub fn to_keys(
     let still = shown.iter().all(|(_, v)| *v == base);
     let keys = if still { Vec::new() } else { keys };
     let keys = keys.into_iter().map(|(frame, value)| Key::new(edit.new_id(), frame, value)).collect();
-    *edit.prop(at)? = Prop { keys, ..Prop::fixed(base) };
+    *edit.prop(at)? = Prop::keyed(base, keys);
     Ok(())
 }
 

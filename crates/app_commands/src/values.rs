@@ -5,8 +5,10 @@
 
 use crate::App;
 use crate::space_cmds::make_with_depth;
+use crate::value_rows::owners_on;
 use app_project::{Address, CompId, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
 use app_time::Fps;
+use std::collections::BTreeSet;
 
 /// The number of a value that a field shows. Rotation is one number shown as whole turns and the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -198,6 +200,38 @@ impl App {
             (false, true) => e.remove_keys(at, |k| k.frame == frame),
             _ => Ok(()),
         })
+    }
+
+    /// With auto key off nothing he changes gets a key by itself. This gives one to all he has changed on the picked
+    /// layers since the playhead came here, in one step. `false` = there was nothing.
+    pub fn key_what_changed(&mut self) -> Result<bool, EditError> {
+        if self.session.auto_key {
+            return Ok(false);
+        }
+        let (project, frame) = (self.store.project(), self.session.frame);
+        let targets = self.targets();
+        let layers = targets.iter().filter_map(|l| project.layer(*l));
+        let owners: BTreeSet<Thing> = layers.flat_map(|l| owners_on(project, l)).collect();
+        let all = owners.iter().flat_map(|o| {
+            let params = project.params(*o).into_iter().flat_map(|p| p.iter());
+            params.map(|(key, prop)| (Address { owner: *o, param: key.clone() }, prop))
+        });
+        let changed: Vec<Address> = all
+            .filter(|(at, prop)| {
+                let now = prop.keyed_value(frame.0 as f64);
+                // A drawing has its own rule for when a new one begins (`app_paint::paint`).
+                now.kind() != ValueKind::Drawing
+                    && self.has_key_here(at) == Some(false)
+                    && self.store.value_before(at, frame).is_some_and(|before| before != now)
+            })
+            .map(|(at, _)| at)
+            .collect();
+        if changed.is_empty() {
+            return Ok(false);
+        }
+        let key_all = |e: &mut Edit<'_>| changed.iter().try_for_each(|at| e.add_key(at, frame));
+        self.store.edit("step.keyframe", self.place(), key_all)?;
+        Ok(true)
     }
 
     /// Takes all keys of the value away. It keeps what it shows now.

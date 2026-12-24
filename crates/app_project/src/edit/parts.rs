@@ -84,7 +84,7 @@ pub(super) fn fit<'a, I: Iterator<Item = &'a schema::ParamSpec>>(
     params.add_missing(specs(), sizes);
     for spec in specs() {
         let Some(prop) = params.get_mut(&spec.key) else { continue };
-        for value in std::iter::once(&mut prop.base).chain(prop.keys.iter_mut().map(|k| &mut k.value)) {
+        for value in prop.values_mut() {
             let fits = spec.accept(value).unwrap_or_else(|| spec.default_value(sizes));
             if fits != *value {
                 changed.push(spec.key.to_string());

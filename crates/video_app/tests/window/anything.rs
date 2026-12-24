@@ -113,8 +113,10 @@ fn play(seed: u64, steps: usize) {
         };
         println!("{step} {did}");
         bench.harness.step();
-        let app = &bench.window().desk.app;
+        let app = &mut bench.window().desk.app;
         if !app.store.is_dragging() && step % 20 == 0 {
+            // What is held between keys is never in a file.
+            app.store.playhead_moved();
             let project = app.store.project();
             let again = app_format::read(&app_format::write(project).unwrap()).unwrap();
             assert!(again.store.repaired().is_empty(), "{step}: {:?}", again.store.repaired());

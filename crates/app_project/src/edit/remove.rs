@@ -127,7 +127,7 @@ impl Edit<'_> {
                 _ => key,
             }
         });
-        Prop { base: value(frame), keys: keys.collect(), ..prop.clone() }
+        Prop { base: value(frame), keys: keys.collect(), held: None, ..prop.clone() }
     }
 }
 

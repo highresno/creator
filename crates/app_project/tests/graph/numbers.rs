@@ -157,7 +157,7 @@ fn time_and_keys_count_in_the_comp() {
     let at = Address::new(Thing::Item(value), "value");
     s.edit(|e| {
         e.add_key(&at, Frame(0))?;
-        e.change_value(&at, Frame(10), &Value::Number(1.5), false)
+        e.set_key(&at, Frame(10), &Value::Number(1.5))
     });
     near(s.out_at(value, OUT, 5.0), 1.0);
 }

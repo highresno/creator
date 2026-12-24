@@ -430,7 +430,11 @@ impl App {
 
     /// The time the picture is worked out for never goes before 0.
     pub fn go_to(&mut self, frame: Frame) {
-        self.session.frame = frame.max(Frame(0));
+        let frame = frame.max(Frame(0));
+        if self.session.frame != frame {
+            self.session.frame = frame;
+            self.store.playhead_moved();
+        }
     }
 }
 

@@ -20,18 +20,19 @@ pub(super) fn fill_axes(params: &mut ParamSet, font: &Font) {
 }
 
 impl Edit<'_> {
-    /// The value is changed by a field, a drag or a paste. An animated value gets a key on this frame, so an edit is
-    /// never lost when the playhead moves; with auto key on, every value does.
+    /// The value is changed by a field, a drag or a paste. A value without keys never gets one from this. One with keys
+    /// gets a key on this frame with auto key on, or when it has one here already. Else what he sees is held until the
+    /// playhead moves: a key is something he asks for.
     pub fn change_value(&mut self, at: &Address, frame: Frame, value: &Value, auto_key: bool) -> Result<(), EditError> {
         let spec = self.spec(at)?;
         let value = spec.accept(value).ok_or_else(|| EditError::BadValue(format!("{value:?} for {}", spec.key)))?;
         let new: KeyId = self.new_id();
         let prop = self.prop(at)?;
         let was = prop.base.clone();
-        if prop.is_animated() || (auto_key && spec.keyable) {
-            prop.set_key(frame, value.clone(), new);
-        } else {
-            prop.base = value.clone();
+        match (prop.is_animated(), auto_key || prop.key_at(frame).is_some()) {
+            (false, _) => prop.base = value.clone(),
+            (true, true) => prop.set_key(frame, value.clone(), new),
+            (true, false) => prop.hold_value(frame, value.clone()),
         }
         if let (Thing::Layer(id), Value::Font(font), "font") = (at.owner, &value, at.param.as_str()) {
             fill_axes(&mut self.layer(id)?.params, font);
@@ -44,10 +45,17 @@ impl Edit<'_> {
 
     /// A key with the value shown now.
     pub fn add_key(&mut self, at: &Address, frame: Frame) -> Result<(), EditError> {
-        if !self.spec(at)?.keyable {
+        let value = self.project.value(at, frame).ok_or(EditError::Missing("the value"))?;
+        self.set_key(at, frame, &value)
+    }
+
+    /// A key with this value, whether the value has keys already or not.
+    pub fn set_key(&mut self, at: &Address, frame: Frame, value: &Value) -> Result<(), EditError> {
+        let spec = self.spec(at)?;
+        if !spec.keyable {
             return Err(EditError::BadValue(format!("{} can not have keyframes", at.param.as_str())));
         }
-        let value = self.project.value(at, frame).ok_or(EditError::Missing("the value"))?;
+        let value = spec.accept(value).ok_or_else(|| EditError::BadValue(format!("{value:?} for {}", spec.key)))?;
         let new = self.new_id();
         self.prop(at)?.set_key(frame, value, new);
         Ok(())
@@ -63,7 +71,24 @@ impl Edit<'_> {
         let prop = self.prop(at)?;
         prop.base = prop.keyed_value(frame.0 as f64);
         prop.keys.clear();
+        prop.held = None;
         Ok(())
+    }
+
+    /// What was changed between keys and never got one is let go of. `false` = there was nothing.
+    pub(crate) fn let_go_of_held(&mut self) -> Result<bool, EditError> {
+        let project = &*self.project;
+        let owners = project.holders().into_iter().flat_map(|h| project.owners_in(h));
+        let all = owners.filter_map(|o| Some((o, project.params(o)?)));
+        let held = all.flat_map(|(o, params)| {
+            params
+                .iter()
+                .filter(|(_, p)| p.held.is_some())
+                .map(move |(key, _)| Address { owner: o, param: key.clone() })
+        });
+        let held: Vec<Address> = held.collect();
+        held.iter().try_for_each(|at| self.prop(at).map(|p| p.held = None))?;
+        Ok(!held.is_empty())
     }
 
     /// Back to the default. Keys, drivers and the expression go with it.

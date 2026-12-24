@@ -1,7 +1,8 @@
 //! Holds the project and its one history. Ctrl+Z follows the order things were done in, across every panel and comp.
 
 use crate::check::check;
-use crate::{CompId, Edit, EditError, GraphId, LayerId, Project};
+use crate::{Address, CompId, Edit, EditError, GraphId, LayerId, Project, Value};
+use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -50,6 +51,10 @@ pub struct Store {
     undone: Vec<Step>,
     drag: Option<Drag>,
     revision: u64,
+    /// How many steps there were when the playhead came to where it stands.
+    here_since: usize,
+    /// Nothing was held in this revision.
+    let_go_at: Option<u64>,
     /// What had to be changed in the file that was opened: code names of values.
     repaired: Vec<String>,
 }
@@ -110,6 +115,35 @@ impl Store {
         self.show(after);
         self.remember(name, place, join, before);
         Ok(result)
+    }
+
+    /// The playhead stands on another frame. What he changed between keys there without giving it one is gone; that is
+    /// no step. Not while he drags: then it waits for the next time.
+    pub fn playhead_moved(&mut self) {
+        self.here_since = self.done.len();
+        if self.drag.is_some() || self.let_go_at == Some(self.revision) {
+            return;
+        }
+        let kept = self.without_held();
+        if !Arc::ptr_eq(&kept, &self.now) {
+            self.show(Arc::unwrap_or_clone(kept));
+        }
+        self.let_go_at = Some(self.revision);
+    }
+
+    /// The project as a film shows it: what is only held between keys is not in it.
+    pub fn without_held(&self) -> Arc<Project> {
+        let mut project = Project::clone(&self.now);
+        match Edit::new(&mut project).let_go_of_held() {
+            Ok(true) => Arc::new(project),
+            _ => Arc::clone(&self.now),
+        }
+    }
+
+    /// What a value showed when the playhead came to this frame. Of a thing made since then: when it was just made.
+    pub fn value_before(&self, at: &Address, frame: Frame) -> Option<Value> {
+        let since = self.done.get(self.here_since..)?;
+        since.iter().find_map(|step| Some(step.other.prop(at)?.keyed_value(frame.0 as f64)))
     }
 
     /// What would come of a change, without making it: to know if a button is grey.
@@ -178,6 +212,7 @@ impl Store {
             return None;
         }
         let step = self.done.pop()?;
+        self.here_since = self.here_since.min(self.done.len());
         let step = self.swap(step);
         let place = step.before;
         self.undone.push(step);

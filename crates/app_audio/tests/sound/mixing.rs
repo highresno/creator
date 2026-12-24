@@ -52,7 +52,7 @@ fn any_piece_sounds_the_same_as_in_the_whole() {
     s.edit(|e| {
         for (frame, value) in [(5, 0.0), (20, -30.0), (30, 6.0)] {
             e.add_key(&at, Frame(frame))?;
-            e.change_value(&at, Frame(frame), &Value::Number(value), true)?;
+            e.set_key(&at, Frame(frame), &Value::Number(value))?;
         }
         Ok(())
     });
@@ -103,7 +103,7 @@ fn volume_follows_its_keys_evenly() {
     s.edit(|e| {
         for (frame, value) in [(10, 0.0), (20, -20.0)] {
             e.add_key(&at, Frame(frame))?;
-            e.change_value(&at, Frame(frame), &Value::Number(value), true)?;
+            e.set_key(&at, Frame(frame), &Value::Number(value))?;
         }
         Ok(())
     });

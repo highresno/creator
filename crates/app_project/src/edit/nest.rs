@@ -228,7 +228,6 @@ fn only_outside(params: &mut ParamSet, moving: &BTreeSet<LayerId>) {
 
 fn change_values(params: &mut ParamSet, to: crate::refs::Change<'_>) {
     for (_, prop) in params.iter_mut() {
-        prop.base.change_refs(to);
-        prop.keys.iter_mut().for_each(|k| k.value.change_refs(to));
+        prop.values_mut().for_each(|value| value.change_refs(to));
     }
 }

@@ -100,7 +100,7 @@ fn a_drawing_holds_until_the_next_one() {
     };
     let drawing = |x| Value::Drawing(Drawing { strokes: vec![stroke(x)] }.into());
     for (frame, x) in [(0, 1.0), (10, 2.0)] {
-        store.edit("paint", Place::default(), |e| e.change_value(&at, Frame(frame), &drawing(x), true)).unwrap();
+        store.edit("paint", Place::default(), |e| e.set_key(&at, Frame(frame), &drawing(x))).unwrap();
     }
     let shown = [0, 9, 10, 50].map(|f| store.project().value(&at, Frame(f)));
     assert_eq!(shown, [1.0, 1.0, 2.0, 2.0].map(|x| Some(drawing(x))));

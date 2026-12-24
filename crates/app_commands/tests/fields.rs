@@ -81,7 +81,8 @@ fn a_reset_keeps_the_keys_and_one_number_of_a_pair_goes_alone() {
     let (opacity, scale) = (Address::layer(layer, "opacity"), Address::layer(layer, "scale"));
     app.set_value(&opacity, |_| Value::Number(20.0)).unwrap();
     app.toggle_key(&opacity).unwrap();
-    app.session.frame = Frame(10);
+    app.go_to(Frame(10));
+    app.toggle_key(&opacity).unwrap();
     app.set_value(&opacity, |_| Value::Number(60.0)).unwrap();
     app.reset_value(&opacity).unwrap();
     let project = app.store.project();

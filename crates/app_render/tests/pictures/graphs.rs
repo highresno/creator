@@ -365,8 +365,8 @@ fn time_offset_shows_the_layer_at_another_moment() {
     let layer = scene.add(LayerKind::Solid);
     let color = app_project::Address::new(Thing::Layer(layer), "solid_color");
     scene.edit(|e| {
-        e.change_value(&color, Frame(0), &Value::Color(RED), true)?;
-        e.change_value(&color, Frame(10), &Value::Color([0.0, 0.0, 1.0, 1.0]), true)
+        e.set_key(&color, Frame(0), &Value::Color(RED))?;
+        e.set_key(&color, Frame(10), &Value::Color([0.0, 0.0, 1.0, 1.0]))
     });
     let mut g = Graph::on_layer(scene, layer);
     let offset = g.add("time_offset", &[("time_offset", float(-10.0))]);

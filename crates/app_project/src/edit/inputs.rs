@@ -233,7 +233,7 @@ impl Edit<'_> {
         let to_spec = self.project.node_spec(to_item, to.key.as_str())?;
         let own = to_item.params.get(to.key.as_str())?.base.clone();
         let turned = |v: &Value| Carried::leaving(v, &from_spec).arriving(&to_spec, &own, to.part);
-        let mut new = Prop { base: turned(&old.base)?, ..old.clone() };
+        let mut new = Prop { base: turned(&old.base)?, held: None, ..old.clone() };
         for (key, old) in new.keys.iter_mut().zip(&old.keys) {
             key.value = turned(&old.value)?;
         }

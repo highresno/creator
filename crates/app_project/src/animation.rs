@@ -78,6 +78,10 @@ pub struct Prop {
     pub drivers: Vec<Driver>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expression: Option<Expression>,
+    /// Changed by hand between the keys, with auto key off: shown on this one frame until the playhead leaves it
+    /// (`Store::playhead_moved`). Never in a file.
+    #[serde(skip)]
+    pub(crate) held: Option<(Frame, Value)>,
 }
 
 impl Key {
@@ -95,7 +99,11 @@ impl Key {
 
 impl Prop {
     pub fn fixed(base: Value) -> Self {
-        Self { base, keys: Vec::new(), drivers: Vec::new(), expression: None }
+        Self { base, keys: Vec::new(), drivers: Vec::new(), expression: None, held: None }
+    }
+
+    pub fn keyed(base: Value, keys: Vec<Key>) -> Self {
+        Self { keys, ..Self::fixed(base) }
     }
 
     pub fn is_animated(&self) -> bool {
@@ -110,9 +118,23 @@ impl Prop {
         self.keys.binary_search_by_key(&frame, |k| k.frame).ok().and_then(|i| self.keys.get(i))
     }
 
+    /// The value itself and that of each key, for a change that has to reach all of them.
+    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Value> {
+        let held = self.held.iter_mut().map(|(_, value)| value);
+        std::iter::once(&mut self.base).chain(self.keys.iter_mut().map(|k| &mut k.value)).chain(held)
+    }
+
     /// The value from base and keys. For fields, engine and export ask `Eval`: drivers and expressions come on top.
     /// Held before the first key and after the last one.
     pub fn keyed_value(&self, frame: f64) -> Value {
+        // Also in the parts of a frame that motion blur asks for.
+        match self.held.as_ref().filter(|(at, _)| at.0 as f64 == frame.round()) {
+            Some((_, value)) => value.clone(),
+            None => self.value_of_keys(frame),
+        }
+    }
+
+    fn value_of_keys(&self, frame: f64) -> Value {
         let after = self.keys.partition_point(|k| k.frame.0 as f64 <= frame);
         let next = self.keys.get(after);
         let Some(from) = after.checked_sub(1).and_then(|i| self.keys.get(i)) else {
@@ -125,6 +147,7 @@ impl Prop {
 
     /// Sets the value of the key on this frame. `new` is the id for a key that is not there yet.
     pub fn set_key(&mut self, frame: Frame, value: Value, new: KeyId) {
+        self.held = None;
         match self.keys.binary_search_by_key(&frame, |k| k.frame) {
             Ok(i) => {
                 if let Some(key) = self.keys.get_mut(i) {
@@ -135,8 +158,14 @@ impl Prop {
         }
     }
 
+    /// An animated value is changed without a key: what the keys say comes back when the playhead moves.
+    pub(crate) fn hold_value(&mut self, frame: Frame, value: Value) {
+        self.held = (self.value_of_keys(frame.0 as f64) != value).then_some((frame, value));
+    }
+
     /// Takes keys away. When none are left, the value stays what the last one of them was.
     pub fn remove_keys(&mut self, gone: impl Fn(&Key) -> bool) -> bool {
+        self.held = None;
         let before = self.keys.len();
         let last = self.keys.last().map(|k| k.value.clone());
         self.keys.retain(|k| !gone(k));
@@ -148,6 +177,7 @@ impl Prop {
 
     /// Puts keys on new frames. Where one lands on a key that stays, the moved one wins.
     pub fn move_keys(&mut self, to: impl Fn(&Key) -> Option<Frame>) {
+        self.held = None;
         let (mut moved, mut stay) = (Vec::new(), Vec::new());
         for key in self.keys.drain(..) {
             match to(&key) {
@@ -168,7 +198,9 @@ impl Prop {
         match () {
             () if !fits(&self.base) => Some("a value it can not have"),
             () if !sorted => Some("keys out of order"),
-            () if !self.keys.iter().all(|k| fits(&k.value)) => Some("a key it can not have"),
+            () if !self.keys.iter().map(|k| &k.value).chain(self.held.iter().map(|(_, v)| v)).all(fits) => {
+                Some("a key it can not have")
+            }
             () if !self.keys.iter().all(Key::handles_fit) => Some("a key with a broken curve"),
             () => None,
         }

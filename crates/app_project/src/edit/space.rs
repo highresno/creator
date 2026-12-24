@@ -65,6 +65,9 @@ impl Edit<'_> {
         let spots: Vec<(Frame, Spot)> =
             frames.iter().filter_map(|f| Some((*f, to(self.spot(id, holders, f.0 as f64)?)))).collect();
         let base = to(base);
+        // What is held between keys turns with the rest, or it would jump.
+        let held = props.iter().find_map(|p| p.held.as_ref()).map(|(frame, _)| *frame);
+        let held = held.and_then(|f| Some((f, to(self.spot(id, holders, f.0 as f64)?))));
         for param in params {
             let value = |spot: Spot, old: &Value| {
                 let mine: Vec<f64> =
@@ -76,8 +79,9 @@ impl Edit<'_> {
             let new = value(base, &old);
             let wanted: Vec<(Frame, Value, KeyId)> =
                 spots.iter().map(|(frame, spot)| (*frame, value(*spot, &old), self.new_id())).collect();
+            let held = held.map(|(frame, spot)| (frame, value(spot, &old)));
             let prop = self.prop(&at)?;
-            prop.base = new;
+            (prop.base, prop.held) = (new, None);
             let has_none = prop.keys.is_empty();
             if has_none && wanted.iter().all(|(_, value, _)| is_near(value, &prop.base)) {
                 continue;
@@ -89,6 +93,9 @@ impl Edit<'_> {
                         prop.set_key(*frame, value.clone(), *id);
                     }
                 }
+            }
+            if let Some((frame, value)) = held.filter(|(f, _)| prop.is_animated() && prop.key_at(*f).is_none()) {
+                prop.hold_value(frame, value);
             }
         }
         Ok(())

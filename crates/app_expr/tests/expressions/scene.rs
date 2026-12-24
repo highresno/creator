@@ -88,7 +88,7 @@ impl Scene {
     }
 
     pub fn key(&mut self, at: &Address, frame: i64, value: Value) {
-        self.edit(|e| e.change_value(at, Frame(frame), &value, true));
+        self.edit(|e| e.set_key(at, Frame(frame), &value));
     }
 }
 

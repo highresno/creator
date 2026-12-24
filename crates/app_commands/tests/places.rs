@@ -113,6 +113,7 @@ fn an_animated_layer_gets_a_key_where_it_is_reset() {
     let mut app = app(&["layer.new_solid", "key.position"]);
     let layer = app.session.active.unwrap();
     app.go_to(Frame(10));
+    app.session.auto_key = true;
     let held = app.held_layers().unwrap();
     held.change(&mut app, "step.move", Change::Move([9.4, 0.0])).unwrap();
     app.store.end_drag().unwrap();

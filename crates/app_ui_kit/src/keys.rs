@@ -42,6 +42,7 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
                 let done = desk.app.toggle_key(&at);
                 desk.check(done);
             }
+            (KEY_HERE, _) if key_what_changed(desk) => {}
             _ => {
                 let twice = pressed_twice(ctx, &key).then(|| command_for(&format!("{key} {key}"), panel, &desk.app));
                 if let Some(command) = twice.flatten().or_else(|| command_for(&key, panel, &desk.app)) {
@@ -50,6 +51,14 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
             }
         }
     }
+}
+
+/// `false` = nothing was changed here, so the key means something else.
+fn key_what_changed(desk: &mut Desk) -> bool {
+    let done = desk.app.key_what_changed();
+    let keyed = *done.as_ref().unwrap_or(&true);
+    desk.check(done.map(|_| ()));
+    keyed
 }
 
 /// The same key as last time, and soon after it.

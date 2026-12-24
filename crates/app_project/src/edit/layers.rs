@@ -89,8 +89,7 @@ pub(super) fn put_in_front(params: &mut ParamSet, change: &Mat3) {
     let (turn, [sx, sy]) = change.turn_and_scale();
     let mut each = |key: &str, new: &dyn Fn(&Value) -> Value| {
         if let Some(prop) = params.get_mut(key) {
-            prop.base = new(&prop.base);
-            prop.keys.iter_mut().for_each(|k| k.value = new(&k.value));
+            prop.values_mut().for_each(|value| *value = new(value));
         }
     };
     each("position", &|v| v.pair().map_or_else(|| v.clone(), |p| Value::Pair(change.point(p))));

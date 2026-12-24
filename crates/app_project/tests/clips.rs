@@ -22,7 +22,7 @@ fn scene() -> Scene {
             let track = e.comp(comp)?.tracks[0].id;
             let span = Span { start: Frame(10), end: Frame(60) };
             let clip = e.add_layer(comp, track, span, LayerKind::Solid, Name::own("Solid"))?;
-            e.change_value(&Address::layer(clip, "opacity"), Frame(20), &Value::Number(50.0), true)?;
+            e.set_key(&Address::layer(clip, "opacity"), Frame(20), &Value::Number(50.0))?;
             Ok((comp, clip))
         })
         .unwrap();
@@ -283,7 +283,7 @@ fn what_follows_across_the_border_keeps_its_time() {
             Ok(other)
         })
         .unwrap();
-    s.edit(|e| e.change_value(&Address::layer(clip, "opacity"), Frame(40), &Value::Number(90.0), true)).unwrap();
+    s.edit(|e| e.set_key(&Address::layer(clip, "opacity"), Frame(40), &Value::Number(90.0))).unwrap();
     let at = |s: &Scene| s.store.project().value(&Address::layer(other, "opacity"), Frame(30));
     let before = at(&s);
     let (inner, _) = s.edit(|e| e.nest_layers(&[clip], Name::own("Inside"), Frame(0))).unwrap();

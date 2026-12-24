@@ -47,7 +47,9 @@ fn files_become_a_moving_star_that_is_saved_opened_again_and_exported() {
     bench.press(700.0, 340.0);
     bench.picture("journey_3_moved");
     let keys = |b: &mut Bench| app(b).store.project().prop(&place).map_or(0, |p| p.keys.len());
-    assert_eq!(keys(&mut bench), 2, "a value with keys gets one where he changes it");
+    assert_eq!(keys(&mut bench), 1, "auto key is off");
+    bench.key(Modifiers::NONE, Key::I);
+    assert_eq!(keys(&mut bench), 2, "I gives what he changed here its key");
     bench.key(Modifiers::CTRL, Key::Space);
     bench.write(app_labels::text("effect.glow"));
     bench.key(Modifiers::NONE, Key::Enter);

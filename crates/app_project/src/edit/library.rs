@@ -112,8 +112,7 @@ impl Edit<'_> {
         });
         if let Some(anchor) = layer.params.get_mut("anchor") {
             let moved = |v: &Value| v.map(|i, n| n * part.get(i).copied().unwrap_or(1.0));
-            anchor.base = moved(&anchor.base);
-            anchor.keys.iter_mut().for_each(|k| k.value = moved(&k.value));
+            anchor.values_mut().for_each(|value| *value = moved(value));
         }
         Ok(())
     }

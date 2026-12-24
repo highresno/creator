@@ -43,7 +43,7 @@ impl Scene {
     }
 
     pub fn key(&mut self, shape: ItemId, param: &str, frame: i64, value: Value) {
-        self.edit(|e| e.change_value(&at(shape, param), Frame(frame), &value, true));
+        self.edit(|e| e.set_key(&at(shape, param), Frame(frame), &value));
     }
 
     pub fn moment(&self, frame: i64) -> Moment {

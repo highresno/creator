@@ -349,7 +349,7 @@ impl App {
             // Two of them never write over each other, whatever they say about older films.
             replace &= !asked.contains(&wanted);
             let path = if replace { wanted } else { new_version(&wanted, |p| p.exists() || asked.contains(p)) };
-            let project = Arc::clone(self.store.project());
+            let project = self.store.without_held();
             let progress = ExportProgress::Waiting;
             self.films.ask(Film { output, project, path, replace, progress, elsewhere: false });
         }
