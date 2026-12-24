@@ -239,7 +239,7 @@ impl Scene<'_> {
                     vec2(row.width() - 2.0 * tokens::SPACE_2, tokens::CONTROL_SMALL),
                 );
                 if word_button(ui, id, button, app_labels::text("nodes.add_line"), false).clicked() {
-                    let done = desk.app.add_menu_line(item.id);
+                    let done = desk.app.add_menu_lines(&[item.id]);
                     desk.check(done);
                 }
             }

@@ -81,8 +81,11 @@ impl App {
         Ok(())
     }
 
-    pub fn add_menu_line(&mut self, node: ItemId) -> Result<(), EditError> {
-        self.change_list("nodes.menu_item", |e, graph| e.add_line(graph, node, Flow::Number, None))?;
+    /// One more line in each of these menu nodes.
+    pub fn add_menu_lines(&mut self, nodes: &[ItemId]) -> Result<(), EditError> {
+        self.change_list("nodes.menu_item", |e, graph| {
+            nodes.iter().try_for_each(|node| e.add_line(graph, *node, Flow::Number, None).map(drop))
+        })?;
         Ok(())
     }
 

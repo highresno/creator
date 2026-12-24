@@ -93,6 +93,8 @@ impl Registry {
 #[cfg(test)]
 mod tests {
     use super::all;
+    use crate::Command;
+    use std::collections::BTreeSet;
 
     #[test]
     fn no_two_commands_share_a_name() {
@@ -101,5 +103,15 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), count);
+    }
+
+    /// The keys he sets, what he has pinned and what he used last are kept by code name.
+    #[test]
+    fn a_command_that_has_been_built_keeps_its_code_name() {
+        let now: BTreeSet<_> = all().iter().map(Command::label_key).collect();
+        let rows = include_str!("../../../reference/ledger.tsv").lines().map(|l| l.split('\t').collect::<Vec<_>>());
+        let built = rows.filter(|r| r[0].starts_with("command.") && !["open", "dropped"].contains(&r[2]));
+        let gone: Vec<_> = built.map(|r| r[0].to_owned()).filter(|id| !now.contains(id)).collect();
+        assert!(gone.is_empty(), "code names never change, only labels.txt does. Put these back: {gone:?}");
     }
 }

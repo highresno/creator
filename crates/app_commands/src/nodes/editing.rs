@@ -37,6 +37,14 @@ pub(super) fn commands() -> Vec<Command> {
         on("nodes.move", can_move, pick_up),
         on("nodes.mute", |a| a_node(a, does_something), mute),
         on("nodes.solo", |a| not_in_render(a).and_then(|()| a_node(a, does_something)), solo),
+        on(
+            "nodes.menu_item",
+            |a| a_node(a, |k| k == kind::MENU),
+            |app| {
+                let menus = app.picked_nodes().into_iter().filter(|n| n.kind.as_str() == kind::MENU);
+                app.add_menu_lines(&menus.map(|n| n.id).collect::<Vec<_>>())
+            },
+        ),
         on("nodes.show", can_show, |app| {
             let first = app.picked_nodes().first().map(|n| n.id);
             first.into_iter().for_each(|n| app.look_at(n));
