@@ -246,9 +246,6 @@ fn spiral([mut w, mut h]: Point) -> Vec<[f64; 4]> {
             2 => w -= side,
             _ => h -= side,
         }
-        if side > w + h + side {
-            break;
-        }
     }
     out
 }

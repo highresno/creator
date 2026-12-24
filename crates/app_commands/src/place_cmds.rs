@@ -1,6 +1,7 @@
 //! Putting picked layers back in place, and their anchors in the middle.
 
 use crate::needs::{Reason, some_value, when};
+use crate::places::follows;
 use crate::{ActsOn, App, Command, Need};
 use app_project::{Address, EditError, Thing, Value};
 
@@ -35,8 +36,7 @@ fn default(app: &App, at: &Address) -> Option<Value> {
 /// to put back.
 fn is_away(app: &App, at: &Address) -> bool {
     let Some(prop) = app.store.project().prop(at) else { return false };
-    let follows = prop.drivers.iter().any(|d| d.component.is_none());
-    !follows && Some(prop.keyed_value(app.session.frame.0 as f64)) != default(app, at)
+    !follows(prop) && Some(prop.keyed_value(app.session.frame.0 as f64)) != default(app, at)
 }
 
 fn any_away(app: &App, param: &str) -> Result<(), Reason> {

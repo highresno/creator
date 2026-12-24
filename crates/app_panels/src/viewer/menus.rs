@@ -3,7 +3,7 @@
 use super::stage::Stage;
 use crate::layer_menus;
 use app_commands::ViewRequest;
-use app_project::ColorView;
+use app_project::{Address, ColorView};
 use app_ui_kit::buttons::{nav_row, tip};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::width;
@@ -30,8 +30,10 @@ pub fn open_key_menu(ui: &Ui, at: Pos2) {
 pub fn wanted(ui: &Ui, desk: &mut Desk, stage: &Stage, response: &Response) {
     let Some(at) = keys::menu_wanted(response) else { return };
     let hit = super::layer_under(&desk.app, stage, at);
-    if let Some(hit) = hit.filter(|h| !desk.app.session.picked.contains(h)) {
-        desk.app.pick_one(Some(hit), false);
+    match hit {
+        Some(hit) if desk.app.session.picked.contains(&hit) => desk.app.session.active = Some(hit),
+        Some(hit) => desk.app.pick_one(Some(hit), false),
+        None => {}
     }
     menu::open(ui.ctx(), if hit.is_some() { on_layer() } else { color_views() }, at, tokens::MENU_MIN_WIDTH);
 }
@@ -51,9 +53,17 @@ pub fn show(ui: &Ui, desk: &mut Desk) {
         }
     });
     menu::show(ui.ctx(), key_menu(), |m| {
-        for value in ["position", "scale", "rotation", "opacity"] {
+        let app = &desk.app;
+        let keyed = ["position", "scale", "rotation", "opacity"].map(|value| {
+            let all = app.target_values(value);
+            let here =
+                |at: &Address| app.store.project().prop(at).is_some_and(|p| p.key_at(app.session.frame).is_some());
+            (value, !all.is_empty() && all.iter().all(here))
+        });
+        for (value, current) in keyed {
             let (id, name) = (format!("key.{value}"), format!("param.{value}"));
-            let row = Row { words: app_labels::text(&name), grey: desk.why_not(&id).is_some(), ..Row::default() };
+            let row =
+                Row { words: app_labels::text(&name), grey: desk.why_not(&id).is_some(), current, ..Row::default() };
             if m.row(&row) == Pointed::Chosen {
                 desk.run(&id);
             }

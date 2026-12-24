@@ -134,11 +134,7 @@ impl App {
     /// The layers that can be the parent of all the picked ones: not one of them, and nothing that hangs on one of them.
     pub fn possible_parents(&self) -> Vec<LayerId> {
         let (Some(comp), targets) = (self.comp(), self.targets()) else { return Vec::new() };
-        let hangs_on_one = |id: LayerId| {
-            let mut above = std::iter::successors(Some(id), |id| comp.layer(*id)?.parent);
-            above.by_ref().take(comp.layers().count()).any(|id| targets.contains(&id))
-        };
-        comp.draw_order().iter().rev().map(|l| l.id).filter(|l| !hangs_on_one(*l)).collect()
+        comp.draw_order().iter().rev().map(|l| l.id).filter(|l| !comp.hangs_on(*l, &targets)).collect()
     }
 
     /// Ties every picked layer to this one, or frees them. They stay where they are now.

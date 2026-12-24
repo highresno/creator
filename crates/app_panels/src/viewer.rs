@@ -12,7 +12,7 @@ mod transform;
 use crate::shell::ShownPicture;
 use app_commands::places::{Held, around};
 use app_commands::{App, Operation, ViewRequest, ViewTool, Zoom};
-use app_project::{Comp, LayerId};
+use app_project::{Comp, CompId, LayerId};
 use app_ui_kit::buttons::{Button, Look, command_button, text_tile, tip_of_command};
 use app_ui_kit::icons;
 use app_ui_kit::paint::{checker, frame, standing_line, text};
@@ -23,6 +23,7 @@ use app_ui_kit::{Align2, Desk, Id, Pos2, Rect, Response, Sense, Ui, keys, picker
 use gizmo::Gizmo;
 use rulers::Rulers;
 use stage::{Camera, Stage};
+use std::collections::HashMap;
 use transform::{Action, Helds, Kind};
 
 /// How near a thin line is near enough, in points on the screen.
@@ -31,7 +32,10 @@ const REACH: f64 = 4.0;
 #[derive(Default)]
 pub struct Viewer {
     camera: Camera,
-    /// Where everything was last time; a request that comes between two pictures needs it.
+    /// The comp it looks at, and how he left the others.
+    comp: Option<CompId>,
+    others: HashMap<CompId, Camera>,
+    /// Where everything is in the picture that is drawn now. `None` while the viewer is not seen.
     stage: Option<Stage>,
     action: Option<Action>,
     /// The press that ended something is not a click on what is under it.
@@ -50,6 +54,29 @@ impl Viewer {
     /// 1 = a pixel on the screen for every pixel of the comp.
     pub fn zoom(&self) -> f32 {
         self.camera.zoom()
+    }
+
+    /// Before the panels are drawn.
+    pub fn begin(&mut self) {
+        self.stage = None;
+    }
+
+    /// After them. What goes on ends when the viewer is no longer there to go on with it.
+    pub fn end(&mut self, desk: &mut Desk) {
+        if self.stage.is_none() && (self.action.take().is_some() | self.rulers.let_go()) {
+            let done = desk.app.store.cancel_drag();
+            desk.check(done);
+        }
+    }
+
+    /// Each comp is looked at in its own way.
+    fn look_at(&mut self, comp: CompId) {
+        if self.comp == Some(comp) {
+            return;
+        }
+        let new = self.others.remove(&comp).unwrap_or_default();
+        let old = std::mem::replace(&mut self.camera, new);
+        self.others.extend(self.comp.replace(comp).map(|c| (c, old)));
     }
 
     pub fn head(&mut self, ui: &Ui, desk: &mut Desk, head: Rect) {
@@ -77,10 +104,8 @@ impl Viewer {
         if desk.app.session.view.dots {
             guides::dots(ui.painter(), body);
         }
-        let Some(comp) = desk.app.comp().cloned() else {
-            self.stage = None;
-            return;
-        };
+        let Some(comp) = desk.app.comp().cloned() else { return };
+        self.look_at(comp.id);
         let stage = self.navigate(ui, desk, body, &comp);
         let sheet = stage.sheet(comp.size);
         checker(ui.painter(), sheet);
@@ -138,7 +163,7 @@ impl Viewer {
             desk.app.session.pointed.layer = layer_under(&desk.app, stage, at);
         }
         let clean = desk.app.session.view.clean;
-        let held = desk.app.held_layers().filter(|_| !clean && lead_is_shown(&desk.app));
+        let held = desk.app.held_layers().filter(|h| !clean && is_seen(&desk.app, h));
         let at = response.hover_pos().filter(|p| stage.open.contains(*p));
         let hot = held.as_ref().zip(at).and_then(|(h, at)| gizmo::under(stage, h, at, keys::evenly(ui.ctx())));
         if !clean && self.rulers.use_pointer(ui, desk, stage, response, hot.is_none()) {
@@ -148,7 +173,7 @@ impl Viewer {
         if let (Some(held), Some(kind), Some(at)) = (held, hot, at) {
             gizmo::cursor(ui.ctx(), stage, &held, kind, at);
             if pressed.is_some() {
-                self.begin(desk, stage, (kind, held), false, at);
+                self.take_hold(desk, stage, (kind, held), false, at);
                 return None;
             }
             // A click on a handle does nothing.
@@ -164,7 +189,7 @@ impl Viewer {
         hot
     }
 
-    fn begin(&mut self, desk: &mut Desk, stage: &Stage, (kind, held): (Kind, Held), by_key: bool, at: Pos2) {
+    fn take_hold(&mut self, desk: &mut Desk, stage: &Stage, (kind, held): (Kind, Held), by_key: bool, at: Pos2) {
         let action = Action::new(kind, by_key, held, stage.to_comp(at));
         // At once, so that every command waits until it is over.
         let begun = desk.app.store.begin_drag(action.step(), desk.app.place());
@@ -218,7 +243,7 @@ impl Viewer {
 
     /// Everything about the layers that lies over the picture.
     fn marks(&self, ui: &Ui, app: &App, stage: &Stage, response: &Response, hot: Option<Kind>) {
-        let (painter, held) = (ui.painter(), app.held_layers().filter(|_| lead_is_shown(app)));
+        let (painter, held) = (ui.painter(), app.held_layers().filter(|h| is_seen(app, h)));
         let Some(comp) = app.comp() else { return };
         let lead = held.as_ref().map(|h| h.corners());
         let whole = comp.size.map(f64::from);
@@ -259,6 +284,10 @@ impl Viewer {
         if tip_of_command(desk, tile, "view.actual_pixels").clicked() {
             self.camera.zoom_to(ui.ctx(), stage, 1.0, stage.open.center());
         }
+        // The click that ends something does not press them.
+        if self.action.is_some() || self.spent {
+            ui.interact(first.union(one), id.with("nothing"), Sense::click());
+        }
         let line = one.right() + tokens::SPACE_2;
         standing_line(ui.painter(), line, one.top() + 8.0, one.bottom() - 8.0, tokens::BORDER);
         let percent = format!("{:.0}%", stage.zoom * f64::from(stage.pixels_per_point) * 100.0);
@@ -270,8 +299,9 @@ impl Viewer {
     /// Does what a command asked for. `false` = it is not for the viewer.
     pub fn asked(&mut self, ui: &Ui, desk: &mut Desk, request: ViewRequest) -> bool {
         let Some(stage) = self.stage else { return false };
-        let pointer = ui.ctx().pointer_latest_pos().filter(|p| stage.body.contains(*p));
-        let at = pointer.unwrap_or(stage.open.center());
+        let middle = stage.open.center();
+        let pointer = ui.ctx().pointer_latest_pos();
+        let at = pointer.filter(|p| stage.body.contains(*p)).unwrap_or(middle);
         match request {
             ViewRequest::Zoom(zoom) => self.look(ui, &desk.app, &stage, zoom, at),
             ViewRequest::Transform(operation) => {
@@ -281,7 +311,8 @@ impl Viewer {
                     Operation::Turn => Kind::Turn,
                 };
                 if let Some(held) = desk.app.held_layers().filter(|_| self.action.is_none()) {
-                    self.begin(desk, &stage, (kind, held), true, at);
+                    // From where the pointer is, also outside the viewer: it goes on from there.
+                    self.take_hold(desk, &stage, (kind, held), true, pointer.unwrap_or(middle));
                 }
             }
             ViewRequest::EditGuide(guide) => self.rulers.type_place(&desk.app, guide),
@@ -342,27 +373,26 @@ fn tool_button(ui: &Ui, desk: &Desk, rect: Rect) {
     }
 }
 
-/// The layer that shows the handles can be seen now.
-fn lead_is_shown(app: &App) -> bool {
-    let targets = app.targets();
-    let lead = app.session.active.filter(|a| targets.contains(a)).or(targets.last().copied());
-    lead.and_then(|l| app.store.project().layer(l)).is_some_and(|l| app.is_shown(l))
+fn is_seen(app: &App, held: &Held) -> bool {
+    app.store.project().layer(held.layer).is_some_and(|l| app.is_shown(l))
 }
 
 fn is_outside(corners: [app_geom::Point; 4], [w, h]: app_geom::Point) -> bool {
     around(corners).is_some_and(|[x0, y0, x1, y1]| x1 <= 0.0 || y1 <= 0.0 || x0 >= w || y0 >= h)
 }
 
-/// What a click here picks. A layer too small to hit is also caught in its frame.
+/// What a click here picks. One too small to hit is also caught in its frame, unless something in front of it is hit.
 fn layer_under(app: &App, stage: &Stage, at: Pos2) -> Option<LayerId> {
-    if let Some(hit) = app.layer_at(stage.to_comp(at), REACH / stage.zoom) {
-        return Some(hit);
+    let frame = |l: LayerId| gizmo::catch_frame(stage, app.layer_corners(l)?);
+    let hit = app.layer_at(stage.to_comp(at), REACH / stage.zoom);
+    if hit.and_then(frame).is_some() {
+        return hit;
     }
     let comp = app.comp()?;
     let order = comp.draw_order();
-    let mut open = order.iter().rev().filter(|l| app.is_shown(l) && !comp.is_locked(l));
-    let frame = |l: LayerId| gizmo::catch_frame(stage, app.layer_corners(l)?);
-    open.find(|l| frame(l.id).is_some_and(|f| f.contains(at))).map(|l| l.id)
+    let in_front = order.iter().rev().take_while(|l| Some(l.id) != hit);
+    let mut open = in_front.filter(|l| app.is_shown(l) && !comp.is_locked(l));
+    open.find(|l| frame(l.id).is_some_and(|f| f.contains(at))).map(|l| l.id).or(hit)
 }
 
 pub(crate) fn step_time(desk: &mut Desk, frames: f32) {

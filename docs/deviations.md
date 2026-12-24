@@ -80,3 +80,5 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Files dropped from Explorer go into the bin he looks in, wherever they are let go | Windows says where only when they are let go | yes |
 | 2026-12-24 | A project without a file is put away in the app's folder when he opens another, and the file that is saved over is kept beside it | Nothing is lost | yes |
 | 2026-12-24 | "Media: Remove from project" is grey when a layer that shows it is on a locked track | A locked track is never touched | yes |
+| 2026-12-24 | A layer that is picked together with its parent moves as far as the parent, not twice as far | The prototype moved it by itself and with the parent; "the same on all" means the same distance on screen | yes |
+| 2026-12-24 | G, S, R and the handles leave a value alone when it follows another value | It would change a number nobody sees | no |

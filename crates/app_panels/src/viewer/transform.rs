@@ -119,7 +119,9 @@ impl Action {
     }
 
     fn number(&self) -> Option<f64> {
-        self.typed.parse().ok().filter(|n: &f64| n.is_finite())
+        // A stray sign at the end does not take away what stands before it.
+        let ends = (1..=self.typed.len()).rev();
+        ends.filter_map(|end| self.typed.get(..end)?.parse().ok()).find(|n: &f64| n.is_finite())
     }
 
     /// `places` = what it can catch on, across and down; asked for only when Ctrl is held. `zoom` = points on the
@@ -175,8 +177,8 @@ impl Action {
         self.round = [now, sum];
         // In a mirrored parent the layer turns the other way.
         let mirrored = {
-            let (_, [x, y]) = self.held.matrix.turn_and_scale();
-            x * y * self.held.scale[0] * self.held.scale[1] < 0.0
+            let (_, [x, y]) = self.held.axes.turn_and_scale();
+            x * y < 0.0
         };
         let by = if mirrored { -sum } else { sum };
         Change::Turn(if keys.steps { in_steps(self.held.turn + by, TURN_STEP) - self.held.turn } else { by })
@@ -189,18 +191,23 @@ impl Action {
         Some([x - ax, y - ay])
     }
 
+    /// The same after its scale: also there when it has none.
+    fn grown(&self, at: Point) -> Option<Point> {
+        Some(self.held.axes.inverse()?.point(at))
+    }
+
     fn scaled(&self, to: Point, keys: Helds) -> Change {
         if let Some(number) = self.number() {
             return Change::GrowTo(number, self.axis);
         }
-        let long = |at| self.own(at).map_or(0.0, |[x, y]| (x * self.held.scale[0]).hypot(y * self.held.scale[1]));
+        let long = |at| self.grown(at).map_or(0.0, |[x, y]| x.hypot(y));
         let (was, now) = (long(self.from), long(to));
         let by = if was > 1e-6 { now / was } else { 1.0 };
         self.grow([by; 2], keys, false)
     }
 
     fn pulled(&self, handle: Handle, to: Point, keys: Helds) -> Change {
-        let Some((was, now)) = self.own(self.from).zip(self.own(to)) else { return Change::Grow([1.0; 2]) };
+        let Some((was, now)) = self.grown(self.from).zip(self.grown(to)) else { return Change::Grow([1.0; 2]) };
         let [x0, y0, x1, y1] = self.held.bounds;
         let place = handle.place(self.held.bounds);
         let [u, v] = [place[0] - self.held.anchor[0], place[1] - self.held.anchor[1]];
@@ -208,17 +215,19 @@ impl Action {
         // With the anchor in line with the handle there is nothing to pull that way.
         let pulls = [across && u.abs() > IN_LINE * (x1 - x0), down && v.abs() > IN_LINE * (y1 - y0)];
         // The handle keeps its distance to the pointer.
-        let there = [u + now[0] - was[0], v + now[1] - was[1]];
+        let [sx, sy] = self.held.scale.map(|s| s / 100.0);
+        let from = [u * sx, v * sy];
+        let there = [from[0] + now[0] - was[0], from[1] + now[1] - was[1]];
         if keys.evenly {
-            let [sx, sy] = self.held.scale;
-            let along = |n: f64, scale: f64, on: bool| if on { n * scale } else { 0.0 };
-            let (mx, my) = (along(u, sx, across), along(v, sy, down));
+            let (mx, my) = (if across { from[0] } else { 0.0 }, if down { from[1] } else { 0.0 });
             let far = mx * mx + my * my;
             let pulled = pulls[0] || pulls[1];
-            let by = if pulled && far > 0.0 { (there[0] * sx * mx + there[1] * sy * my) / far } else { 1.0 };
+            let by = if pulled && far > 0.0 { (there[0] * mx + there[1] * my) / far } else { 1.0 };
             return self.grow([by; 2], keys, true);
         }
-        let by = [if pulls[0] { there[0] / u } else { 1.0 }, if pulls[1] { there[1] / v } else { 1.0 }];
+        // What has no size that way can not be so many times larger.
+        let times = |i: usize| if pulls[i] && from[i].abs() > 1e-9 { there[i] / from[i] } else { 1.0 };
+        let by = [times(0), times(1)];
         self.grow(by, keys, false)
     }
 
@@ -274,17 +283,34 @@ fn in_steps(n: f64, step: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use app_geom::Mat3;
+    use app_project::LayerId;
     use std::rc::Rc;
+
+    pub fn a_layer() -> LayerId {
+        let mut app = app_commands::App::default();
+        app_commands::Registry::default().run("layer.new_solid", &mut app).unwrap();
+        app.session.active.unwrap()
+    }
 
     /// 100 x 50 with the anchor in the middle, at 200, 200.
     fn held(scale: Point, turn: f64) -> Held {
         let place = Mat3::moved([200.0, 200.0]).after(&Mat3::rotated(turn));
         let matrix = place.after(&Mat3::scaled(scale.map(|s| s / 100.0))).after(&Mat3::moved([-50.0, -25.0]));
         let bounds = [0.0, 0.0, 100.0, 50.0];
-        Held { bounds, matrix, anchor: [50.0, 25.0], scale, turn, has_anchor: true, put: Rc::new(|_, _| Ok(())) }
+        Held {
+            layer: a_layer(),
+            axes: place,
+            bounds,
+            matrix,
+            anchor: [50.0, 25.0],
+            scale,
+            turn,
+            has_anchor: true,
+            put: Rc::new(|_, _| Ok(())),
+        }
     }
 
     const NONE: Helds = Helds { straight: false, steps: false, evenly: false };
@@ -361,6 +387,22 @@ mod tests {
         action.key(Moving::Along(Axis::X));
         assert_eq!(action.axis, None);
         assert!(action.key(Moving::Keep));
+    }
+
+    #[test]
+    fn a_layer_with_no_width_can_still_be_made_higher() {
+        let handle = Kind::Scale(Some(Handle::Side(2)));
+        let mut action = Action::new(handle, false, held([0.0, 100.0], 90.0), [175.0, 200.0]);
+        same(come_to(&mut action, [150.0, 200.0], NONE), Change::Grow([1.0, 2.0]));
+    }
+
+    #[test]
+    fn a_stray_sign_after_a_number_keeps_the_number() {
+        let mut action = Action::new(Kind::Move, true, held([100.0; 2], 0.0), [0.0; 2]);
+        for figure in ['1', '2', '-'] {
+            action.key(Moving::Figure(figure));
+        }
+        assert_eq!(action.number(), Some(12.0));
     }
 
     #[test]

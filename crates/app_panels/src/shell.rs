@@ -42,6 +42,7 @@ impl Shell {
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, picture: Option<ShownPicture>) {
         frames::begin(ui.ctx(), desk);
         carry::begin(ui.ctx());
+        self.viewer.begin();
         let whole = ui.max_rect();
         ui.painter().rect_filled(whole, tokens::SQUARE, tokens::BG);
         let (bar, rest) = whole.split_top_bottom_at_y(whole.top() + tokens::TOP_BAR);
@@ -78,6 +79,7 @@ impl Shell {
             keys::run(ui.ctx(), desk, self.docking.hot());
         }
         self.requests(ui, desk);
+        self.viewer.end(desk);
         Viewer::pie(ui, desk);
         cursors::finish(ui.ctx());
     }

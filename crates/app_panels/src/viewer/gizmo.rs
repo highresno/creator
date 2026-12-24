@@ -369,7 +369,9 @@ mod tests {
         let matrix = Mat3::moved([300.0, 300.0]);
         let bounds = [0.0, 0.0, 200.0, 100.0];
         let put = Rc::new(|_: &mut app_project::Edit<'_>, _| Ok(()));
-        Held { bounds, matrix, anchor: [100.0, 50.0], scale: [100.0; 2], turn: 0.0, has_anchor: true, put }
+        let axes = Mat3::moved([400.0, 350.0]);
+        let layer = super::super::transform::tests::a_layer();
+        Held { layer, axes, bounds, matrix, anchor: [100.0, 50.0], scale: [100.0; 2], turn: 0.0, has_anchor: true, put }
     }
 
     #[test]

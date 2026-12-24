@@ -360,3 +360,53 @@ fn alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe() {
     let keyed = |param| app.store.project().prop(&Address::layer(layer, param)).unwrap().is_animated();
     assert_eq!((keyed("position"), keyed("scale")), (false, true), "the second row");
 }
+
+#[test]
+fn nothing_is_held_when_the_viewer_is_not_seen_and_each_comp_has_its_own_look() {
+    let mut bench = small_solid();
+    let run = |bench: &mut Bench, id: &str| {
+        bench.window().desk.run(id);
+        bench.settle();
+    };
+    bench.point(MIDDLE[0], 760.0);
+    run(&mut bench, "area.maximize");
+    run(&mut bench, "layer.move");
+    assert!(!bench.window().desk.app.store.is_dragging());
+    run(&mut bench, "area.maximize");
+    run(&mut bench, "view.zoom_400");
+    let first = bench.window().desk.app.session.comp.unwrap();
+    run(&mut bench, "comp.new");
+    assert!(bench.window().shell.viewer_zoom() < 1.0, "a new one is seen whole");
+    bench.window().desk.app.open_comp(first);
+    bench.settle();
+    assert!((bench.window().shell.viewer_zoom() - 4.0).abs() < 1e-3);
+}
+
+#[test]
+fn a_locked_guide_is_unlocked_by_its_own_menu_and_one_moved_away_can_come_back() {
+    let mut bench = Bench::with(&["comp.new", "view.rulers", "rguide.add_horizontal", "rguide.lock"]);
+    let place = bench.window().desk.app.comp().unwrap().ruler_guides[0].at;
+    // With the rulers on, the middle of the comp is 10 lower.
+    bench.press_right(300.0, 355.0);
+    bench.picture("viewer_locked_guide_menu");
+    bench.press(330.0, 440.0);
+    assert!(!bench.window().desk.app.session.view.ruler_guides_locked);
+    bench.drag([300.0, 355.0], [300.0, 75.0]);
+    let guides = |bench: &mut Bench| -> Vec<i32> {
+        bench.window().desk.app.comp().unwrap().ruler_guides.iter().map(|g| g.at).collect()
+    };
+    assert!(guides(&mut bench).is_empty());
+    bench.key(Modifiers::CTRL, Key::Z);
+    assert_eq!(guides(&mut bench), [place], "one step");
+}
+
+#[test]
+fn the_click_that_ends_a_move_does_not_press_a_button_under_it() {
+    let mut bench = small_solid();
+    bench.point(MIDDLE[0], MIDDLE[1]);
+    bench.key(Modifiers::NONE, Key::G);
+    // On 1:1.
+    bench.press(77.0, 588.0);
+    assert!(!bench.window().desk.app.store.is_dragging());
+    assert!(bench.window().shell.viewer_zoom() < 1.0);
+}

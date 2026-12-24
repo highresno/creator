@@ -8,8 +8,8 @@ use app_project::{Axis, RulerGuide, RulerGuideId};
 use app_ui_kit::paint::{text, turned_text};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{
-    Align, Align2, CursorIcon, Desk, Id, Painter, Pos2, Rect, Response, Shape, Stroke, Ui, keys, menu, numbers,
-    pointer, pos2, text_input, vec2,
+    Align, Align2, CursorIcon, Desk, Id, Painter, Pos2, Rect, Response, Stroke, Ui, keys, menu, numbers, pointer, pos2,
+    text_input, vec2,
 };
 
 /// How wide they are.
@@ -60,6 +60,11 @@ impl Rulers {
         self.dragged.is_some()
     }
 
+    /// Lets go of a guide that is being moved. `true` = there was one.
+    pub fn let_go(&mut self) -> bool {
+        self.dragged.take().is_some()
+    }
+
     pub fn type_place(&mut self, app: &App, guide: RulerGuideId) {
         let found = app.comp().and_then(|c| c.ruler_guides.iter().find(|g| g.id == guide));
         self.typing = found.map(|g| (g.id, g.at.to_string()));
@@ -91,7 +96,9 @@ impl Rulers {
             return true;
         }
         let Some(guide) = under(&desk.app, stage, at).filter(|_| free) else { return false };
-        self.menu(ui, desk, response, guide);
+        if self.menu(ui, desk, response, guide) {
+            return true;
+        }
         if desk.app.session.view.ruler_guides_locked {
             return false;
         }
@@ -115,7 +122,9 @@ impl Rulers {
         let Some(mut dragged) = self.dragged else { return };
         if keys::cancelled(ui.ctx()) {
             self.dragged = None;
-            desk.app.session.view.picked_guide = None;
+            if dragged.guide.is_err() {
+                desk.app.session.view.picked_guide = None;
+            }
             let done = desk.app.store.cancel_drag();
             return desk.check(done);
         }
@@ -145,22 +154,27 @@ impl Rulers {
         self.dragged = Some(dragged);
         if !ui.ctx().input(|i| i.pointer.primary_down()) {
             self.dragged = None;
-            if dragged.gone && dragged.moved {
-                desk.app.session.view.picked_guide = None;
-            }
+            let away = dragged.gone && dragged.moved;
             // A click on a ruler makes nothing, a click on a guide only picks it.
-            let done = if dragged.moved { desk.app.store.end_drag() } else { desk.app.store.cancel_drag() };
+            let kept = dragged.moved && !away;
+            let done = if kept { desk.app.store.end_drag() } else { desk.app.store.cancel_drag() };
             desk.check(done);
+            if away {
+                desk.app.session.view.picked_guide = None;
+                let done = guide.map_or(Ok(()), |g| desk.app.delete_guide(g));
+                desk.check(done);
+            }
         }
     }
 
-    fn menu(&mut self, ui: &Ui, desk: &mut Desk, response: &Response, guide: RulerGuide) {
-        if let Some(at) = keys::menu_wanted(response) {
-            if !desk.app.session.view.ruler_guides_locked {
-                desk.app.pick_guide(guide.id);
-            }
-            menu::open(ui.ctx(), menu_id(), at, tokens::MENU_MIN_WIDTH);
+    /// `true` = it was opened now.
+    fn menu(&mut self, ui: &Ui, desk: &mut Desk, response: &Response, guide: RulerGuide) -> bool {
+        let Some(at) = keys::menu_wanted(response) else { return false };
+        if !desk.app.session.view.ruler_guides_locked {
+            desk.app.pick_guide(guide.id);
         }
+        menu::open(ui.ctx(), menu_id(), at, tokens::MENU_MIN_WIDTH);
+        true
     }
 
     /// The menu of a guide, the field for its place, and the lines. After everything else, so they lie on top.
@@ -239,6 +253,8 @@ impl Rulers {
                 if let Some(place) = numbers::typed_place(&typed, f64::from(guide.at), whole) {
                     let done = desk.app.set_guide(id, place.round() as i32);
                     desk.check(done);
+                } else {
+                    desk.say("message.not_a_number");
                 }
             }
         }
@@ -256,7 +272,7 @@ fn guide_menu(ui: &Ui, desk: &mut Desk) {
         m.command(desk, "rguide.edit");
         let words = app_labels::text("step.delete_guide");
         let key = app_commands::keys::key_of("layer.delete");
-        let row = menu::Row { words, key, grey: locked || picked.is_none(), ..menu::Row::default() };
+        let row = menu::Row { words, key, grey: locked || picked.is_none(), danger: true, ..menu::Row::default() };
         if let (menu::Pointed::Chosen, Some(guide)) = (m.row(&row), picked) {
             let done = desk.app.delete_guide(guide.id);
             desk.check(done);
@@ -266,7 +282,7 @@ fn guide_menu(ui: &Ui, desk: &mut Desk) {
         if m.row(&menu::Row { words, ..menu::Row::default() }) == menu::Pointed::Chosen {
             desk.run("rguide.lock");
         }
-        m.command(desk, "rguide.clear");
+        m.command_row(desk, "rguide.clear", &menu::Row { danger: true, ..menu::Row::default() });
     });
 }
 
@@ -327,8 +343,7 @@ fn strips(ui: &Ui, stage: &Stage) {
         painter.rect_filled(strip, tokens::SQUARE, tokens::SURFACE);
         painter.rect_filled(line, tokens::SQUARE, tokens::BORDER);
     }
-    let zoom = stage.zoom * f64::from(stage.pixels_per_point) / f64::from(stage.pixels_per_point);
-    let step = STEPS.into_iter().find(|s| s * zoom >= ROOM).unwrap_or(50_000.0);
+    let step = STEPS.into_iter().find(|s| s * stage.zoom >= ROOM).unwrap_or(50_000.0);
     let parts = if step.to_string().starts_with('2') { 4 } else { 5 };
     for axis in Axis::BOTH {
         numbers_along(painter, stage, axis, step, parts);
@@ -342,7 +357,6 @@ fn numbers_along(painter: &Painter, stage: &Stage, axis: Axis, step: f64, parts:
     let small = step / parts as f64;
     let ends = [stage.open.min, stage.open.max].map(|p| axis.of(stage.to_comp(p)));
     let [first, last] = [(ends[0] / small).floor() as i64, (ends[1] / small).ceil() as i64];
-    let mut ticks = Vec::new();
     for i in first..=last {
         let value = i as f64 * small;
         let place = stage.sharp(stage.to_screen([value; 2]));
@@ -351,13 +365,7 @@ fn numbers_along(painter: &Painter, stage: &Stage, axis: Axis, step: f64, parts:
             continue;
         }
         let whole = i % parts == 0;
-        let long = RULER * if whole { LONG_TICK } else { SHORT_TICK };
-        let Rect { min, .. } = stage.open;
-        let line = match axis {
-            Axis::X => [pos2(at, min.y - long), pos2(at, min.y)],
-            Axis::Y => [pos2(min.x - long, at), pos2(min.x, at)],
-        };
-        ticks.push(Shape::line_segment(line, Stroke::new(tokens::HAIRLINE, tokens::TEXT_MUTED)));
+        tick(painter, stage, axis, at, if whole { LONG_TICK } else { SHORT_TICK }, tokens::TEXT_MUTED);
         if whole {
             let words = value.round().to_string();
             let Rect { min, .. } = stage.body;
@@ -379,7 +387,6 @@ fn numbers_along(painter: &Painter, stage: &Stage, axis: Axis, step: f64, parts:
             }
         }
     }
-    painter.extend(ticks);
 }
 
 /// Lines something caught on, across the whole panel.

@@ -7,12 +7,12 @@ use app_project::{Axis, LayerId, RulerGuideId};
 /// How near is near enough, in points on the screen.
 pub const REACH: f64 = 8.0;
 
-/// Places on one axis: the edges and the middle of the comp and of the layers, and the ruler guides.
+/// Places on one axis, not of what is moving or hangs on it: the edges and the middle of the comp and of the layers, and the ruler guides.
 pub fn places(app: &App, axis: Axis, moving: &[LayerId], guide: Option<RulerGuideId>) -> Vec<f64> {
     let Some(comp) = app.comp() else { return Vec::new() };
     let whole = f64::from(axis.of(comp.size));
     let mut out = vec![0.0, whole / 2.0, whole];
-    for layer in comp.layers().filter(|l| !moving.contains(&l.id) && app.is_shown(l)) {
+    for layer in comp.layers().filter(|l| !comp.hangs_on(l.id, moving) && app.is_shown(l)) {
         let Some([x0, y0, x1, y1]) = app.layer_corners(layer.id).and_then(around) else { continue };
         let (from, to) = (axis.of([x0, y0]), axis.of([x1, y1]));
         out.extend([from, f64::midpoint(from, to), to]);

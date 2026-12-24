@@ -596,6 +596,12 @@ impl Comp {
         self.layers.get(&id)
     }
 
+    /// It is one of these, or one of them is its parent or above that.
+    pub fn hangs_on(&self, layer: LayerId, these: &[LayerId]) -> bool {
+        let above = std::iter::successors(Some(layer), |id| self.layer(*id)?.parent);
+        above.take(self.layers().count()).any(|id| these.contains(&id))
+    }
+
     pub fn masks(&self) -> impl Iterator<Item = &Arc<Mask>> {
         self.masks.values()
     }

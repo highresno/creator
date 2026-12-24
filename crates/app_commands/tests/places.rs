@@ -119,3 +119,30 @@ fn an_animated_layer_gets_a_key_where_it_is_reset() {
     let keys = |app: &App| app.selected()[0].params.get("position").unwrap().keys.len();
     assert_eq!((keys(&app), pair(&app, layer, "position")), (2, [1920.0, 1080.0]));
 }
+
+#[test]
+fn what_is_written_changes_and_an_expression_on_it_is_not_counted_twice() {
+    let mut app = app(&["layer.new_solid"]);
+    app.expressions = Some(std::sync::Arc::new(app_expr::Scripts));
+    let layer = app.session.active.unwrap();
+    let at = Address::layer(layer, "position");
+    app.write_code(&at, "[value[0] + 100, value[1]]").unwrap();
+    let seen = |app: &App| app.eval().value(&at, app.now().unwrap()).unwrap().pair().unwrap();
+    near(seen(&app), [2020.0, 1080.0]);
+    app.held_layers().unwrap().change(&mut app, "step.move", Change::Move([10.0, 0.0])).unwrap();
+    app.store.end_drag().unwrap();
+    near(seen(&app), [2030.0, 1080.0]);
+}
+
+#[test]
+fn a_child_that_is_picked_with_its_parent_moves_as_far_as_the_parent() {
+    let mut app = app(&["layer.new_solid", "layer.new_solid"]);
+    let layers: Vec<_> = app.comp().unwrap().draw_order().iter().map(|l| l.id).collect();
+    app.pick([layers[0]]);
+    app.set_parent(Some(layers[1])).unwrap();
+    app.pick(layers.clone());
+    let middle = |app: &App, l| app.eval().layer_matrix(l, app.now().unwrap()).point([1920.0, 1080.0]);
+    app.held_layers().unwrap().change(&mut app, "step.move", Change::Move([100.0, 0.0])).unwrap();
+    app.store.end_drag().unwrap();
+    layers.iter().for_each(|l| near(middle(&app, *l), [2020.0, 1080.0]));
+}

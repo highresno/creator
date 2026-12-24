@@ -2,7 +2,7 @@
 
 use crate::App;
 use app_geom::{Mat3, Point};
-use app_project::{Address, Axis, Edit, EditError, Layer, LayerId, LayerKind, Thing, Value};
+use app_project::{Address, Axis, Edit, EditError, Layer, LayerId, LayerKind, Prop, Thing, Value};
 use app_time::Frame;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -49,6 +49,10 @@ pub struct Held {
     pub bounds: Bounds,
     /// From its own picture to the comp.
     pub matrix: Mat3,
+    /// Its axes as they lie in the comp, from the anchor, before its own scale.
+    pub axes: Mat3,
+    /// The layer it is, or is on.
+    pub layer: LayerId,
     /// In its own picture.
     pub anchor: Point,
     /// In percent, as the fields show it.
@@ -103,12 +107,39 @@ pub(crate) struct Boxes {
 #[derive(Clone, Copy)]
 struct Start {
     layer: LayerId,
+    /// What he wrote or keyed. What is changed starts from this, so an expression on it is not counted twice.
+    written: Values,
+    /// What is seen.
+    seen: Values,
+    /// One it hangs on is moved too and takes it along.
+    carried: bool,
+    /// From where its position is counted to the comp, and back.
+    above: Mat3,
+    parent: Mat3,
+}
+
+#[derive(Clone, Copy)]
+struct Values {
     position: Point,
     scale: Point,
     turn: f64,
     anchor: Point,
-    /// From the comp to where its position is counted.
-    parent: Mat3,
+}
+
+impl Values {
+    fn read(value: impl Fn(&str) -> Option<Value>) -> Option<Self> {
+        Some(Self {
+            position: value("position")?.pair()?,
+            scale: value("scale")?.pair()?,
+            turn: value("rotation")?.number()?,
+            anchor: value("anchor")?.pair()?,
+        })
+    }
+}
+
+/// What it follows decides, not what is written in it.
+pub(crate) fn follows(prop: &Prop) -> bool {
+    prop.drivers.iter().any(|d| d.component.is_none())
 }
 
 fn plus([a, b]: Point, [c, d]: Point) -> Point {
@@ -186,30 +217,35 @@ impl App {
         let targets: Vec<_> = self.targets().into_iter().filter(|l| self.layer_box(*l).is_some()).collect();
         let lead = self.session.active.filter(|a| targets.contains(a)).or(targets.last().copied())?;
         let (now, frame, auto) = (self.now()?, self.session.frame, self.session.auto_key);
-        let all: Vec<_> = targets.iter().filter_map(|l| self.start(*l)).collect();
+        let all: Vec<_> = targets.iter().filter_map(|l| self.start(*l, &targets)).collect();
         let own = all.iter().find(|s| s.layer == lead)?;
         Some(Held {
             bounds: self.layer_box(lead)?,
             matrix: self.eval().layer_matrix(lead, now),
-            anchor: own.anchor,
-            scale: own.scale,
-            turn: own.turn,
+            axes: own.above.after(&Mat3::moved(own.seen.position)).after(&Mat3::rotated(own.seen.turn)),
+            layer: lead,
+            anchor: own.seen.anchor,
+            scale: own.seen.scale,
+            turn: own.seen.turn,
             has_anchor: true,
             put: Rc::new(move |e, change| all.iter().try_for_each(|s| s.put(e, change, frame, auto))),
         })
     }
 
-    fn start(&self, layer: LayerId) -> Option<Start> {
-        let (eval, now) = (self.eval(), self.now()?);
-        let value = |param: &str| eval.value(&Address::layer(layer, param), now);
-        let parent = self.store.project().layer(layer)?.parent;
+    /// `moved` = all that are moved together.
+    fn start(&self, layer: LayerId, moved: &[LayerId]) -> Option<Start> {
+        let (eval, now, project) = (self.eval(), self.now()?, self.store.project());
+        let written =
+            |param: &str| Some(project.prop(&Address::layer(layer, param))?.keyed_value(self.session.frame.0 as f64));
+        let parent = project.layer(layer)?.parent;
+        let comp = project.comp_of(Thing::Layer(layer))?;
         let above = parent.map_or(Mat3::IDENTITY, |p| eval.layer_matrix(p, now));
         Some(Start {
             layer,
-            position: value("position")?.pair()?,
-            scale: value("scale")?.pair()?,
-            turn: value("rotation")?.number()?,
-            anchor: value("anchor")?.pair()?,
+            written: Values::read(written)?,
+            seen: Values::read(|param| eval.value(&Address::layer(layer, param), now))?,
+            carried: parent.is_some_and(|p| comp.hangs_on(p, moved)),
+            above,
             parent: above.inverse().unwrap_or(Mat3::IDENTITY),
         })
     }
@@ -217,7 +253,7 @@ impl App {
     /// The anchors go to the middle of what they belong to, which stays where it is.
     pub(crate) fn center_anchors(&mut self) -> Result<(), EditError> {
         let (frame, auto) = (self.session.frame, self.session.auto_key);
-        let all: Vec<_> = self.off_center().into_iter().filter_map(|(l, by)| Some((self.start(l)?, by))).collect();
+        let all: Vec<_> = self.off_center().into_iter().filter_map(|(l, by)| Some((self.start(l, &[])?, by))).collect();
         self.store.edit("layer.center_anchor", self.place(), |e| {
             all.iter().try_for_each(|(start, by)| start.put(e, Change::Anchor(*by), frame, auto))
         })
@@ -226,7 +262,7 @@ impl App {
     /// The targets whose anchor is not in the middle, and how far it is to there.
     pub(crate) fn off_center(&self) -> Vec<(LayerId, Point)> {
         let one = |layer: LayerId| {
-            let ([x0, y0, x1, y1], [ax, ay]) = (self.layer_box(layer)?, self.start(layer)?.anchor);
+            let ([x0, y0, x1, y1], [ax, ay]) = (self.layer_box(layer)?, self.start(layer, &[])?.seen.anchor);
             let by = [f64::midpoint(x0, x1) - ax, f64::midpoint(y0, y1) - ay];
             (by[0].hypot(by[1]) > 1e-6).then_some((layer, by))
         };
@@ -236,17 +272,22 @@ impl App {
 
 impl Start {
     fn put(&self, e: &mut Edit<'_>, change: Change, frame: Frame, auto: bool) -> Result<(), EditError> {
-        let mut set =
-            |param: &str, value: Value| e.change_value(&Address::layer(self.layer, param), frame, &value, auto);
+        let mut set = |param: &str, value: Value| {
+            let at = Address::layer(self.layer, param);
+            // It would change something that is not seen.
+            if e.project().prop(&at).is_some_and(follows) { Ok(()) } else { e.change_value(&at, frame, &value, auto) }
+        };
+        let (was, seen) = (self.written, self.seen);
         match change {
+            Change::Move(_) if self.carried => Ok(()),
             Change::Move(by) => {
                 let [zero, by] = [[0.0; 2], by].map(|p| self.parent.point(p));
-                let to = plus(self.position, [by[0] - zero[0], by[1] - zero[1]]);
+                let to = plus(was.position, [by[0] - zero[0], by[1] - zero[1]]);
                 set("position", Value::Pair(to.map(f64::round)))
             }
-            Change::Grow([x, y]) => set("scale", Value::Pair([self.scale[0] * x, self.scale[1] * y].map(tenths))),
+            Change::Grow([x, y]) => set("scale", Value::Pair([was.scale[0] * x, was.scale[1] * y].map(tenths))),
             Change::GrowTo(percent, axis) => {
-                let [x, y] = self.scale;
+                let [x, y] = was.scale;
                 let to = match axis {
                     Some(Axis::X) => [percent, y],
                     Some(Axis::Y) => [x, percent],
@@ -255,11 +296,11 @@ impl Start {
                 };
                 set("scale", Value::Pair(to.map(tenths)))
             }
-            Change::Turn(by) => set("rotation", Value::Number(tenths(self.turn + by))),
+            Change::Turn(by) => set("rotation", Value::Number(tenths(was.turn + by))),
             Change::Anchor(by) => {
-                set("anchor", Value::Pair(plus(self.anchor, by)))?;
-                let grown = [by[0] * self.scale[0] / 100.0, by[1] * self.scale[1] / 100.0];
-                set("position", Value::Pair(plus(self.position, Mat3::rotated(self.turn).point(grown))))
+                set("anchor", Value::Pair(plus(was.anchor, by)))?;
+                let grown = [by[0] * seen.scale[0] / 100.0, by[1] * seen.scale[1] / 100.0];
+                set("position", Value::Pair(plus(was.position, Mat3::rotated(seen.turn).point(grown))))
             }
         }
     }
