@@ -2,10 +2,12 @@
 //! is never seen as held, and all that begins with a press would miss it: the time ruler, a slider, a node. And the first
 //! letters after the key for search would run as keys of their own, before the search is there to take them.
 
-use egui::{Context, Event, Plugin, PointerButton, RawInput};
+use crate::keys;
+use egui::{Context, Event, Key, Modifiers, Plugin, PointerButton, RawInput};
 
-/// One press in each picture, of a button or a key, and it is not let go of in the same one. What comes after waits with
-/// it, so the order stays as he did it. What he writes in a field does not wait.
+/// One press in each picture, of a button or a key (the same key again counts as one), and it is not let go of in the same one, nor in one where the
+/// pointer moved: what he drops something on must see it over itself first. What comes after waits with
+/// it, so the order stays as he did it. What he writes in a text does not wait.
 #[derive(Debug, Default)]
 pub(crate) struct QuickPress {
     waiting: Vec<Event>,
@@ -19,7 +21,7 @@ impl Plugin for QuickPress {
     fn input_hook(&mut self, ctx: &Context, input: &mut RawInput) {
         let mut events = std::mem::take(&mut self.waiting);
         events.append(&mut input.events);
-        self.waiting = events.split_off(first_of_next(&events, ctx.text_edit_focused()));
+        self.waiting = events.split_off(first_of_next(&events, keys::is_writing(ctx)));
         input.events = events;
         if !self.waiting.is_empty() {
             ctx.request_repaint();
@@ -30,35 +32,42 @@ impl Plugin for QuickPress {
 /// Where what belongs to the next picture begins, else the end.
 fn first_of_next(events: &[Event], writes: bool) -> usize {
     let mut held: Vec<PointerButton> = Vec::new();
-    let mut has_pressed = false;
+    let (mut last, mut has_moved) = (None, false);
     for (n, event) in events.iter().enumerate() {
-        let waits = match event {
+        let press = match event {
             Event::PointerButton { button, pressed: true, .. } => {
                 held.push(*button);
-                has_pressed
+                Press::Button
             }
-            Event::PointerButton { button, .. } => {
-                if held.contains(button) {
-                    return n;
-                }
+            Event::PointerButton { button, .. } if held.contains(button) || has_moved => return n,
+            Event::PointerMoved(_) => {
+                has_moved = true;
                 continue;
             }
             // A key that repeats because it is held must not pile up.
-            Event::Key { pressed: true, repeat: false, .. } if !writes => has_pressed,
+            Event::Key { key, modifiers, pressed: true, repeat: false, .. } if !writes => Press::Key(*key, *modifiers),
             _ => continue,
         };
-        if waits {
+        // The same key again, such as undo many times, means the same again and need not wait.
+        let again = press != Press::Button && last == Some(press);
+        if last.is_some() && !again {
             return n;
         }
-        has_pressed = true;
+        last = Some(press);
     }
     events.len()
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Press {
+    Button,
+    Key(Key, Modifiers),
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{Key, Modifiers, pos2};
+    use egui::pos2;
 
     fn button(pressed: bool) -> Event {
         let (pos, button) = (pos2(1.0, 1.0), PointerButton::Primary);
@@ -82,6 +91,13 @@ mod tests {
         assert_eq!(seen, [vec![button(false), button(true)], vec![button(false)]]);
     }
 
+    #[test]
+    fn what_he_carries_is_seen_where_it_is_before_it_is_let_go() {
+        let there = Event::PointerMoved(pos2(9.0, 9.0));
+        assert_eq!(first_of_next(&[there.clone(), button(false)], false), 1);
+        assert_eq!(first_of_next(&[button(false), there], false), 2);
+    }
+
     fn key(key: Key, repeat: bool) -> Event {
         Event::Key { key, physical_key: None, pressed: true, repeat, modifiers: Modifiers::NONE }
     }
@@ -93,6 +109,7 @@ mod tests {
         assert_eq!(first_of_next(&keys, true), 3);
         assert_eq!(first_of_next(&[key(Key::ArrowRight, false), key(Key::ArrowRight, true)], false), 2);
         assert_eq!(first_of_next(&[key(Key::G, false), button(true)], false), 1);
+        assert_eq!(first_of_next(&[key(Key::Z, false), key(Key::Z, false)], false), 2, "undo twice");
     }
 
     #[test]

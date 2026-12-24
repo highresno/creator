@@ -32,6 +32,21 @@ fn type_keys(bench: &mut Bench, words: &str) {
 }
 
 #[test]
+fn he_writes_faster_than_the_picture() {
+    let mut bench = Bench::with(&["comp.new"]);
+    bench.point(620.0, 330.0);
+    bench.key(Modifiers::NONE, Key::T);
+    bench.press(480.0, 300.0);
+    for letter in "award".chars() {
+        let key = Key::from_name(&letter.to_uppercase().to_string()).unwrap();
+        let press = Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+        bench.harness.input_mut().events.extend([press, Event::Text(letter.to_string())]);
+    }
+    bench.harness.step();
+    assert_eq!(words(&mut bench), "award", "one letter in each picture");
+}
+
+#[test]
 fn he_writes_in_the_picture_and_no_key_does_anything_else() {
     let mut bench = Bench::with(&["comp.new"]);
     bench.point(620.0, 330.0);

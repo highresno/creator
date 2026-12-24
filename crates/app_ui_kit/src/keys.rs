@@ -280,6 +280,8 @@ pub fn written_in_picture(ctx: &Context, app: &App) -> Vec<Written> {
         return Vec::new();
     }
     hold(ctx);
+    let picture = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(in_picture(), picture));
     let events = ctx.input(|i| i.events.clone());
     let out: Vec<_> = events.into_iter().filter_map(|event| written_by(event, app)).collect();
     if out.contains(&Written::Done) {
@@ -287,6 +289,16 @@ pub fn written_in_picture(ctx: &Context, app: &App) -> Vec<Written> {
         use_escape(ctx);
     }
     out
+}
+
+fn in_picture() -> Id {
+    Id::unique("written_in_picture")
+}
+
+/// What he types goes to a text now, in a field or in the picture.
+pub(crate) fn is_writing(ctx: &Context) -> bool {
+    let last = ctx.data(|d| d.get_temp::<u64>(in_picture()));
+    ctx.text_edit_focused() || last.is_some_and(|last| last + 1 >= ctx.cumulative_pass_nr())
 }
 
 fn written_by(event: Event, app: &App) -> Option<Written> {
