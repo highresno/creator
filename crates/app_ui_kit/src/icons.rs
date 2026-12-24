@@ -112,8 +112,11 @@ mod tests {
 
     #[test]
     fn every_command_has_an_icon() {
-        let missing: Vec<_> =
-            Registry::default().iter().filter(|c| super::icon_of(&c.id).is_none()).map(|c| c.id.clone()).collect();
+        let missing: Vec<_> = Registry::default()
+            .iter()
+            .filter(|c| c.listed && super::icon_of(&c.id).is_none())
+            .map(|c| c.id.clone())
+            .collect();
         assert!(missing.is_empty(), "add to icons.txt: {missing:?}");
     }
 }

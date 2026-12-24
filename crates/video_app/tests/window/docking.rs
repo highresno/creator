@@ -12,6 +12,11 @@ fn place(bench: &mut Bench, panel: &str) -> Rect {
     places(bench).into_iter().find(|(p, _)| p == panel).unwrap_or_else(|| panic!("{panel} is not shown")).1
 }
 
+fn tab_width(bench: &Bench, label: &str) -> f32 {
+    let painter = bench.harness.ctx.debug_painter();
+    (app_ui_kit::paint::width(&painter, app_labels::text(label), app_ui_kit::tokens::Type::Label) + 64.0).min(180.0)
+}
+
 /// The empty part of a head.
 fn head(rect: Rect) -> [f32; 2] {
     [rect.right() - 60.0, rect.top() + 4.0]
@@ -118,13 +123,14 @@ fn a_panel_gets_tabs_and_they_are_dragged_out_again() {
     bench.picture("panel_menu");
     // Five panels, two ways to cut, maximize, float, make tabs, and three lines between.
     bench.press(menu.x + 40.0, menu.y + 4.0 + 9.5 * 28.0 + 3.0 * 9.0);
-    bench.press(viewer.left() + 120.0, viewer.top() + 14.0);
-    bench.press(viewer.left() + 150.0, viewer.top() + 14.0 + 14.0 + 4.0 + 14.0 + 2.0 * 28.0);
+    let first = tab_width(&bench, "editor.viewer");
+    bench.press(viewer.left() + 5.0 + first + 13.0, viewer.top() + 14.0);
+    bench.press(viewer.left() + 5.0 + first + 40.0, viewer.top() + 14.0 + 14.0 + 4.0 + 14.0 + 2.0 * 28.0);
     bench.picture("tabs");
     assert_eq!(place(&mut bench, "nodes"), viewer, "Timeline, Properties, Nodes, Media are offered");
     bench.press(viewer.left() + 40.0, viewer.top() + 14.0);
     assert_eq!(place(&mut bench, "viewer"), viewer);
-    let tab = [viewer.left() + 150.0, viewer.top() + 14.0];
+    let tab = [viewer.left() + 5.0 + first + 40.0, viewer.top() + 14.0];
     bench.drag(tab, [viewer.center().x - 36.0, viewer.center().y]);
     let (nodes, viewer) = (place(&mut bench, "nodes"), place(&mut bench, "viewer"));
     assert!((nodes.right() + 4.0 - viewer.left()).abs() < 1.0);
