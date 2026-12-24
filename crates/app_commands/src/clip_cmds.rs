@@ -154,6 +154,9 @@ fn gap(app: &App) -> Option<(TrackId, Span)> {
 }
 
 fn can_close(app: &App) -> Result<(), Reason> {
+    if app.guide_to_delete().is_some() {
+        return Ok(());
+    }
     Need::Layers.check(app)?;
     when(!app.targets().is_empty() || gap(app).is_some(), "no_clip_and_no_gap")
 }
@@ -170,6 +173,9 @@ fn closed_up(comp: &Comp, gone: &[LayerId]) -> Vec<(LayerId, Frame)> {
 }
 
 fn ripple_delete(app: &mut App) -> Result<(), EditError> {
+    if let Some(guide) = app.guide_to_delete() {
+        return app.delete_guide(guide.id);
+    }
     let (gone, frame) = (app.targets(), app.session.frame);
     let Some(comp) = app.comp().cloned() else { return Ok(()) };
     let moved = if gone.is_empty() {
@@ -291,6 +297,19 @@ mod tests {
         aim(&mut app, 55);
         registry.run("layer.ripple_delete", &mut app).unwrap();
         assert_eq!(all_spans(&app), [(0, 50), (50, 60)]);
+    }
+
+    #[test]
+    fn a_picked_guide_goes_before_the_layers_in_the_viewer() {
+        let (mut app, clips, registry) = row(&[(0, 50)]);
+        registry.run("rguide.add_vertical", &mut app).unwrap();
+        app.panel = Some(crate::keys::Panel::Viewer);
+        registry.run("layer.ripple_delete", &mut app).unwrap();
+        assert!(app.comp().unwrap().ruler_guides.is_empty());
+        assert_eq!(all_spans(&app), [(0, 50)]);
+        app.pick([clips[0]]);
+        registry.run("layer.ripple_delete", &mut app).unwrap();
+        assert!(all_spans(&app).is_empty());
     }
 
     #[test]

@@ -98,6 +98,8 @@ pub const BINDINGS: &[KeyBinding] = &[
     KeyBinding { key: "X", panels: LAYER_PANELS, command: "layer.delete" },
     // The only action with two keys (Magnus 2026-12-21).
     KeyBinding { key: "Delete", panels: LAYER_PANELS, command: "layer.delete" },
+    KeyBinding { key: "Shift+X", panels: LAYER_PANELS, command: "layer.ripple_delete" },
+    KeyBinding { key: "Ctrl+G", panels: LAYER_PANELS, command: "layer.precompose" },
     KeyBinding { key: "V", panels: TOOL_PANELS, command: "tool.select" },
     viewer("A", "tool.direct"),
     viewer("P", "tool.pen"),
@@ -146,7 +148,6 @@ pub const BINDINGS: &[KeyBinding] = &[
     timeline("E", "layer.ripple_end"),
     timeline("Shift+W", "layer.trim_start"),
     timeline("Shift+E", "layer.trim_end"),
-    timeline("Shift+X", "layer.ripple_delete"),
     timeline("Ctrl+C", "layer.copy"),
     timeline("Ctrl+X", "layer.cut"),
     timeline("Ctrl+V", "layer.paste"),
@@ -292,6 +293,34 @@ mod tests {
                 && b.panels.iter().all(|p| approved.contains(&(code(p), b.key)) || with_ctrl(p, b.key));
             assert!(everywhere || here, "{} for {} is not in approved-keys.tsv: ask Magnus first", b.key, b.command);
         }
+    }
+
+    /// Keys that are no command: the place that reads each of them.
+    const READ_ELSEWHERE: &[(&str, &[&str])] = &[
+        ("search", &["Ctrl+Space Space", "Shift+Enter"]),
+        ("fields and names", &["Backspace", "I"]),
+        ("an operation that goes on", &["Z"]),
+        // Being built in Properties now: take these out when they are there.
+        ("properties", &["properties\tM", "properties\tNum /", "properties\tF", "properties\tF F"]),
+    ];
+
+    #[test]
+    fn every_key_magnus_approved_does_something() {
+        let lines = include_str!("../approved-keys.tsv").lines().filter(|l| !l.starts_with('#'));
+        let missing: Vec<_> = lines
+            .filter(|line| {
+                let mut parts = line.split('\t');
+                let (panel, key) = (parts.next().unwrap(), parts.next().unwrap());
+                let bound = BINDINGS
+                    .iter()
+                    .any(|b| b.key == key && (b.panels.is_empty() || b.panels.iter().any(|p| p.code() == panel)));
+                !bound
+                    && !READ_ELSEWHERE
+                        .iter()
+                        .any(|(_, keys)| keys.iter().any(|k| *k == key || *k == format!("{panel}\t{key}")))
+            })
+            .collect();
+        assert!(missing.is_empty(), "nothing happens on these: {missing:#?}");
     }
 
     #[test]
