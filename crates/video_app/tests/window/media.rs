@@ -231,3 +231,18 @@ fn media_let_go_on_the_viewer_become_layers_on_top_from_the_playhead() {
     bench.key(Modifiers::CTRL, Key::Z);
     assert_eq!(layers(&mut bench).len(), 1, "one step");
 }
+
+#[test]
+fn a_comp_shows_what_is_in_it() {
+    let mut bench = with_media();
+    let before = bench.picture("media_comps_empty").at(FIRST[1] as u32, ROW as u32);
+    bench.window().desk.run("layer.new_solid");
+    let mut seen = before;
+    for _ in 0..20 {
+        seen = bench.picture("media_comps").at(FIRST[1] as u32, ROW as u32);
+        if seen != before {
+            break;
+        }
+    }
+    assert_eq!(seen[..3], [255, 255, 255]);
+}

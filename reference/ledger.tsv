@@ -533,7 +533,7 @@ rule.media_names	6	not_verified	video_app/tests/window/media.rs::a_name_is_typed
 rule.media_drop_files	6	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
 rule.project_kept_when_another_opens	6	not_verified	video_app/src/work_file.rs::a_project_without_a_file_is_not_lost_when_another_is_opened
 rule.media_waveform	6	open	a sound file shows a sign, not its waveform; Waves has the numbers
-rule.media_comp_picture	6	open	a comp shows an empty picture until the engine can draw small ones for lists
+rule.media_comp_picture	6	not_verified	video_app/tests/window/media.rs::a_comp_shows_what_is_in_it
 rule.media_image_sequence	6	open	numbered pictures come in as single stills; the prototype only had a sign for it
 rule.color_picker	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_picked_and_all_of_it_is_one_step
 rule.color_from_picture	4	not_verified	video_app/tests/window/properties.rs::a_colour_is_taken_from_the_picture

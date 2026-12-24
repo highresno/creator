@@ -1,14 +1,17 @@
-use app_project::LayerId;
 use app_project::graph::Spot;
+use app_project::{CompId, LayerId};
+use app_time::Frame;
 use egui::{ColorImage, Context, TextureHandle, TextureOptions};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Small square pictures of layers. A panel takes the one it needs while it draws; the window has the missing ones made.
+/// Small pictures of layers, squares, and of comps in their own shape. A panel takes the one it needs while it draws; the window has the missing ones made.
 #[derive(Default)]
 pub struct Thumbs {
     wanted: RefCell<BTreeSet<LayerId>>,
     made: BTreeMap<LayerId, Thumb>,
+    wanted_comps: RefCell<BTreeMap<CompId, Frame>>,
+    comps: BTreeMap<CompId, Thumb>,
     wanted_tones: RefCell<BTreeSet<LayerId>>,
     tones: BTreeMap<LayerId, Tones>,
     nodes: RefCell<BTreeSet<Spot>>,
@@ -72,8 +75,8 @@ pub struct Thumb {
 
 impl Thumb {
     /// `rgba` = 8 bits each, multiplied with alpha.
-    pub fn new(ctx: &Context, side: u32, rgba: &[u8], is_see_through: bool) -> Self {
-        let image = ColorImage::from_rgba_premultiplied([side as usize; 2], rgba);
+    pub fn new(ctx: &Context, size: [u32; 2], rgba: &[u8], is_see_through: bool) -> Self {
+        let image = ColorImage::from_rgba_premultiplied(size.map(|n| n as usize), rgba);
         Self { picture: ctx.load_texture("thumb", image, TextureOptions::LINEAR), is_see_through }
     }
 }
@@ -83,6 +86,21 @@ impl Thumbs {
     pub fn get(&self, layer: LayerId) -> Option<&Thumb> {
         self.wanted.borrow_mut().insert(layer);
         self.made.get(&layer)
+    }
+
+    /// A comp on a frame. The same as for `get`; until that frame is made the last one stands there.
+    pub fn comp(&self, comp: CompId, frame: Frame) -> Option<&Thumb> {
+        self.wanted_comps.borrow_mut().insert(comp, frame);
+        self.comps.get(&comp)
+    }
+
+    /// The comps that were drawn since last time.
+    pub fn take_wanted_comps(&self) -> BTreeMap<CompId, Frame> {
+        self.wanted_comps.take()
+    }
+
+    pub fn put_comp(&mut self, comp: CompId, thumb: Thumb) {
+        self.comps.insert(comp, thumb);
     }
 
     /// The colours in the layer on the frame he is on. The same as for `get`.
@@ -134,7 +152,8 @@ impl Thumbs {
     }
 
     /// Only those that are still in the project.
-    pub fn keep(&mut self, is_there: impl Fn(LayerId) -> bool) {
+    pub fn keep(&mut self, is_there: impl Fn(LayerId) -> bool, has_comp: impl Fn(CompId) -> bool) {
+        self.comps.retain(|comp, _| has_comp(*comp));
         self.made.retain(|layer, _| is_there(*layer));
         self.tones.retain(|layer, _| is_there(*layer));
     }

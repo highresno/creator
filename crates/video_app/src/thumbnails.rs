@@ -1,10 +1,9 @@
-//! Keeps the small pictures of the layers that are on screen up to date.
+//! Keeps the small pictures of the layers and comps that are on screen up to date.
 
 use app_commands::App;
-use app_project::{Layer, LayerId, LayerKind, MediaItem};
-use app_render::{Engine, FinishedSmall, Small, SmallJob, Sources};
+use app_project::{CompId, Layer, LayerId, LayerKind, MediaItem};
+use app_render::{Engine, FinishedSmall, Small, SmallJob, SmallPicture, Sources};
 use app_text::Fonts;
-use app_time::Frame;
 use app_ui_kit::{Context, Desk, Thumb, Tones};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -12,22 +11,41 @@ use std::time::{Duration, Instant};
 
 /// In texels: sharp in the largest place it is shown.
 const SIDE: u32 = 128;
+/// Comps are shown larger, in the media.
+const COMP_SIDE: u32 = 512;
 /// While he changes something they follow a few times in a second, not in every frame.
 const REST: Duration = Duration::from_millis(250);
 
 #[derive(Default)]
 pub struct Thumbnails {
-    /// Of each layer: the one for lists, and the one its colours are counted in.
-    known: BTreeMap<(LayerId, bool), Known>,
+    known: BTreeMap<What, Known>,
     /// How many the engine still has to make.
     under_way: usize,
     asked: Option<Instant>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum What {
+    /// The one for lists.
+    Layer(LayerId),
+    /// The one its colours are counted in.
+    Tones(LayerId),
+    Comp(CompId),
+}
+
+fn what(of: Small) -> What {
+    match of {
+        Small::Layer(layer) => What::Layer(layer),
+        Small::Whole(layer, _) => What::Tones(layer),
+        Small::Comp(comp, _) => What::Comp(comp),
+    }
+}
+
 /// What a small picture was made from.
 struct Known {
     of: Small,
-    layer: Arc<Layer>,
+    /// `None` for a comp.
+    layer: Option<Arc<Layer>>,
     media: Option<Arc<MediaItem>>,
     /// Of the project, when anything else in it may count: for a comp, and for values that follow others.
     revision: Option<u64>,
@@ -41,30 +59,40 @@ struct Known {
 }
 
 impl Known {
-    fn new(app: &App, layer: &Arc<Layer>, whole_on: Option<Frame>, arrived: u64) -> Self {
-        let is_comp = matches!(layer.kind, LayerKind::Comp { .. });
-        let media = layer.kind.media();
-        Self {
-            of: Small { layer: layer.id, whole_on },
-            layer: layer.clone(),
-            media: media.and_then(|m| app.store.project().media_item(m)).cloned(),
-            revision: (is_comp || follows(layer)).then(|| app.store.revision()),
+    fn new(app: &App, of: Small, arrived: u64) -> Option<Self> {
+        let project = app.store.project();
+        let layer = match of {
+            Small::Layer(id) | Small::Whole(id, _) => Some(project.layer(id)?.clone()),
+            Small::Comp(comp, _) => project.comp(comp).map(|_| None)?,
+        };
+        let kind = layer.as_ref().map(|l| &l.kind);
+        let is_comp = kind.is_none_or(|k| matches!(k, LayerKind::Comp { .. }));
+        let media = kind.and_then(LayerKind::media);
+        Some(Self {
+            of,
+            media: media.and_then(|m| project.media_item(m)).cloned(),
+            revision: (is_comp || layer.as_deref().is_some_and(follows)).then(|| app.store.revision()),
+            layer,
             round: if is_comp || media.is_some() { app.files.round() } else { 0 },
             fonts: app.fonts.clone(),
             arrived,
             is_waiting: false,
-        }
+        })
     }
 
     fn is_same(&self, now: &Self) -> bool {
-        Arc::ptr_eq(&self.layer, &now.layer)
-            && match (&self.media, &now.media) {
-                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-                (a, b) => a.is_none() && b.is_none(),
-            }
+        same(self.layer.as_ref(), now.layer.as_ref())
+            && same(self.media.as_ref(), now.media.as_ref())
             && (self.of, self.revision, self.round) == (now.of, now.revision, now.round)
             && Arc::ptr_eq(&self.fonts, &now.fonts)
             && !(self.is_waiting && self.arrived != now.arrived)
+    }
+}
+
+fn same<T>(a: Option<&Arc<T>>, b: Option<&Arc<T>>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (a, b) => a.is_none() && b.is_none(),
     }
 }
 
@@ -82,18 +110,20 @@ impl Thumbnails {
             self.take(ctx, desk, made);
         }
         let project = Arc::clone(desk.app.store.project());
-        desk.thumbs.keep(|id| project.layer(id).is_some());
-        self.known.retain(|(id, _), _| project.layer(*id).is_some());
+        desk.thumbs.keep(|id| project.layer(id).is_some(), |id| project.comp(id).is_some());
+        self.known.retain(|what, _| match what {
+            What::Layer(id) | What::Tones(id) => project.layer(*id).is_some(),
+            What::Comp(id) => project.comp(*id).is_some(),
+        });
         let mut now = BTreeMap::new();
         let [pictures, tones] = desk.thumbs.take_wanted();
         let frame = desk.app.session.frame;
-        let whole = tones.into_iter().map(|id| (id, Some(frame)));
-        for (id, whole_on) in pictures.into_iter().map(|id| (id, None)).chain(whole) {
-            let Some(layer) = project.layer(id) else { continue };
-            let new = Known::new(&desk.app, layer, whole_on, arrived);
-            let key = (id, whole_on.is_some());
-            if !self.known.get(&key).is_some_and(|k| k.is_same(&new)) {
-                now.insert(key, new);
+        let comps = desk.thumbs.take_wanted_comps().into_iter().map(|(id, frame)| Small::Comp(id, frame));
+        let whole = tones.into_iter().map(|id| Small::Whole(id, frame));
+        for of in pictures.into_iter().map(Small::Layer).chain(whole).chain(comps) {
+            let Some(new) = Known::new(&desk.app, of, arrived) else { continue };
+            if !self.known.get(&what(of)).is_some_and(|k| k.is_same(&new)) {
+                now.insert(what(of), new);
             }
         }
         if now.is_empty() || self.under_way > 0 {
@@ -105,29 +135,31 @@ impl Thumbnails {
         if !is_first && rested < REST {
             return ctx.request_repaint_after(REST - rested);
         }
-        let wanted: Vec<_> = now.values().map(|k| k.of).collect();
+        let side = |of| if matches!(of, Small::Comp(..)) { COMP_SIDE } else { SIDE };
+        let wanted: Vec<_> = now.values().map(|k| (k.of, side(k.of))).collect();
         (self.under_way, self.asked) = (wanted.len(), Some(Instant::now()));
         self.known.extend(now);
-        engine.ask_small(SmallJob { project, sources: sources.clone(), wanted, side: SIDE });
+        engine.ask_small(SmallJob { project, sources: sources.clone(), wanted });
     }
 
     fn take(&mut self, ctx: &Context, desk: &mut Desk, made: FinishedSmall) {
         let FinishedSmall { of, picture, is_waiting } = made;
-        if let Some(known) = self.known.get_mut(&(of.layer, of.whole_on.is_some())) {
+        if let Some(known) = self.known.get_mut(&what(of)) {
             known.is_waiting = is_waiting;
         }
         let picture = picture.unwrap_or_else(|why| {
-            log::error!("no small picture of a layer: {why}");
+            log::error!("no small picture: {why}");
             None
         });
         // Until the new one is here the old one stands.
-        if of.whole_on.is_some() {
-            if picture.is_some() || !is_waiting {
-                desk.thumbs.put_tones(of.layer, picture.map(|p| Tones::count(&p.rgba)));
-            }
-        } else if picture.is_some() || !is_waiting {
-            let thumb = picture.map(|p| Thumb::new(ctx, p.side, &p.rgba, p.is_see_through));
-            desk.thumbs.put(of.layer, thumb);
+        if picture.is_none() && is_waiting {
+            return;
+        }
+        let thumb = |p: SmallPicture| Thumb::new(ctx, p.size, &p.rgba, p.is_see_through);
+        match of {
+            Small::Whole(layer, _) => desk.thumbs.put_tones(layer, picture.map(|p| Tones::count(&p.rgba))),
+            Small::Layer(layer) => desk.thumbs.put(layer, picture.map(thumb)),
+            Small::Comp(comp, _) => _ = picture.map(|p| desk.thumbs.put_comp(comp, thumb(p))),
         }
         ctx.request_repaint();
     }

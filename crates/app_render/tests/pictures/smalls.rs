@@ -7,12 +7,12 @@ use app_render::{Small, SmallPicture};
 use app_time::Frame;
 
 fn small(scene: &mut Scene, layer: LayerId) -> Option<SmallPicture> {
-    let of = Small { layer, whole_on: None };
+    let of = Small::Layer(layer);
     scene.renderer.small(scene.store.project(), of, 64, &scene.sources).unwrap()
 }
 
 fn at(picture: &SmallPicture, x: usize, y: usize) -> [u8; 4] {
-    let start = (y * picture.side as usize + x) * 4;
+    let start = (y * picture.size[0] as usize + x) * 4;
     [0, 1, 2, 3].map(|i| picture.rgba[start + i])
 }
 
@@ -59,7 +59,19 @@ fn a_comp_and_paint_fill_the_square_from_the_middle() {
 fn all_of_a_layer_is_in_the_square_when_its_colours_are_counted() {
     let mut scene = Scene::new();
     let layer = scene.solid(RED);
-    let of = Small { layer, whole_on: Some(Frame(0)) };
+    let of = Small::Whole(layer, Frame(0));
     let picture = scene.renderer.small(scene.store.project(), of, 64, &scene.sources).unwrap().unwrap();
     assert_eq!([at(&picture, 32, 32), at(&picture, 32, 1)], [[255, 0, 0, 255], [0; 4]]);
+}
+
+#[test]
+fn a_comp_has_its_own_shape_and_all_that_is_in_it() {
+    let mut scene = Scene::new();
+    scene.solid(RED);
+    let [w, h] = scene.store.project().comp(scene.comp).unwrap().size;
+    let of = Small::Comp(scene.comp, Frame(0));
+    let picture = scene.renderer.small(scene.store.project(), of, w / 2, &scene.sources).unwrap().unwrap();
+    assert_eq!(picture.size, [w / 2, h / 2]);
+    assert_eq!(at(&picture, 5, 5), [255, 0, 0, 255]);
+    assert!(!picture.is_see_through);
 }

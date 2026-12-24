@@ -1,4 +1,4 @@
-//! Small pictures of layers, for clips and lists: what a layer shows by itself, without effects and place.
+//! Small pictures for clips and lists: of a layer, what it shows by itself, without effects and place; of a comp, all.
 
 use crate::compose::{Laying, Stage};
 use crate::content::Content;
@@ -6,7 +6,7 @@ use crate::passes::{Onto, shader};
 use crate::pool::{SHOWN, Texture};
 use crate::{RenderError, Renderer, Shot, Sources, blend};
 use app_geom::Mat3;
-use app_project::{Layer, LayerId, LayerKind, Moment, Project};
+use app_project::{CompId, Layer, LayerId, LayerKind, Moment, Project};
 use app_time::Frame;
 use kurbo::Rect;
 use std::sync::Arc;
@@ -16,22 +16,25 @@ const SOLID: u8 = 250;
 
 /// What a small picture is of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Small {
-    pub layer: LayerId,
-    /// All of the layer on this frame. `None` = the middle of its clip, so large that it fills the square.
-    pub whole_on: Option<Frame>,
+pub enum Small {
+    /// In the middle of its clip, so large that it fills the square.
+    Layer(LayerId),
+    /// All of the layer on this frame, in a square.
+    Whole(LayerId, Frame),
+    /// A comp in its own shape.
+    Comp(CompId, Frame),
 }
 
-/// A square, as the screen shows it: 8 bits each, multiplied with alpha.
+/// As the screen shows it: 8 bits each, multiplied with alpha.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SmallPicture {
-    pub side: u32,
+    pub size: [u32; 2],
     pub rgba: Vec<u8>,
     pub is_see_through: bool,
 }
 
 impl Renderer {
-    /// `None` = it has nothing to show, or its file has not been read yet
+    /// `side` = that of the square, and about the longest of a comp. `None` = it has nothing to show, or its file has not been read yet
     /// ([`Renderer::is_waiting`]).
     pub fn small(
         &mut self,
@@ -40,21 +43,34 @@ impl Renderer {
         side: u32,
         sources: &Sources,
     ) -> Result<Option<SmallPicture>, RenderError> {
-        let id = of.layer;
+        let (id, whole_on) = match of {
+            Small::Layer(layer) => (layer, None),
+            Small::Whole(layer, frame) => (layer, Some(frame)),
+            Small::Comp(comp, frame) => {
+                let Some([w, h]) = project.comp(comp).map(|c| c.size) else { return Ok(None) };
+                let shot = Shot { divide: (w.max(h) / side.max(1)).max(1), ..Shot::new(comp, frame.0 as f64) };
+                let texture = self.shown(project, &shot, sources)?;
+                return self.small_picture(&texture).map(Some);
+            }
+        };
         let thing = app_project::Thing::Layer(id);
         let (Some(layer), Some(comp)) = (project.layer(id), project.comp_of(thing)) else { return Ok(None) };
         let middle = ((layer.span.start.0 + layer.span.end.0) as f64 / 2.0).floor();
-        let middle = of.whole_on.map_or(middle, |frame| frame.0 as f64);
+        let middle = whole_on.map_or(middle, |frame| frame.0 as f64);
         // Text without what its animators do now, and all that is painted.
         let shot = Shot { at_work: Some(id), ..Shot::new(comp.id, middle) };
         self.films.begin_small();
         let moment = Moment { comp: comp.id, frame: middle };
-        let made = self
-            .on_stage(project, &shot, sources, |stage| Ok(stage.small(layer, moment, side, of.whole_on.is_some())))?;
+        let made =
+            self.on_stage(project, &shot, sources, |stage| Ok(stage.small(layer, moment, side, whole_on.is_some())))?;
         let Some(texture) = made else { return Ok(None) };
-        let rgba = self.bytes(&texture)?;
+        self.small_picture(&texture).map(Some)
+    }
+
+    fn small_picture(&mut self, texture: &Texture) -> Result<SmallPicture, RenderError> {
+        let rgba = self.bytes(texture)?;
         let is_see_through = rgba.iter().skip(3).step_by(4).any(|a| *a < SOLID);
-        Ok(Some(SmallPicture { side, rgba, is_see_through }))
+        Ok(SmallPicture { size: texture.size(), rgba, is_see_through })
     }
 }
 

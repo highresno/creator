@@ -35,8 +35,8 @@ pub struct Finished {
 pub struct SmallJob {
     pub project: Arc<Project>,
     pub sources: Sources,
-    pub wanted: Vec<Small>,
-    pub side: u32,
+    /// With how large each should be.
+    pub wanted: Vec<(Small, u32)>,
 }
 
 #[derive(Clone)]
@@ -50,7 +50,7 @@ pub struct FinishedSmall {
 
 enum Work {
     Shown(Job),
-    Small(SmallJob, Small),
+    Small(SmallJob, (Small, u32)),
 }
 
 #[derive(Default)]
@@ -89,8 +89,8 @@ impl Engine {
             while let Some(work) = next_work(&at_work) {
                 let job = match work {
                     Work::Shown(job) => job,
-                    Work::Small(job, of) => {
-                        let picture = renderer.small(&job.project, of, job.side, &job.sources);
+                    Work::Small(job, (of, side)) => {
+                        let picture = renderer.small(&job.project, of, side, &job.sources);
                         let is_waiting = renderer.is_waiting();
                         at_work.desk().finished_small.push(FinishedSmall { of, picture, is_waiting });
                         ready();

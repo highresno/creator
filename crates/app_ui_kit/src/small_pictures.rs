@@ -124,7 +124,7 @@ impl Shown {
 }
 
 /// The middle of a picture that has the shape of the place.
-fn covering(picture: egui::Vec2, place: egui::Vec2) -> Rect {
+pub fn covering(picture: egui::Vec2, place: egui::Vec2) -> Rect {
     let scale = (place.x / picture.x).max(place.y / picture.y);
     let part = vec2(place.x / (picture.x * scale), place.y / (picture.y * scale));
     Rect::from_center_size(pos2(0.5, 0.5), part)

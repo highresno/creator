@@ -1,7 +1,8 @@
 //! The small picture of a file or a comp, with its signs.
 
 use app_commands::Entry;
-use app_project::EntryKind;
+use app_project::{EntryKind, Thing};
+use app_time::Frame;
 use app_ui_kit::small_pictures::{self, Seen};
 use app_ui_kit::tokens::Type;
 use app_ui_kit::{Align2, Color32, Desk, Painter, Rect, icons, paint, pos2, tokens, vec2};
@@ -18,7 +19,7 @@ pub fn picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along:
     if see_through {
         paint::checker(painter, rect);
     }
-    let Some(item) = &entry.item else { return };
+    let Some(item) = &entry.item else { return comp_picture(painter, desk, entry, rect, along) };
     let frame = along
         .map_or_else(|| small_pictures::poster(item), |t| small_pictures::at(item, f64::from(t) * item.facts.seconds));
     let tint = if entry.missing { small_pictures::faint() } else { tokens::AS_IT_IS };
@@ -27,10 +28,29 @@ pub fn picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along:
         let size = (rect.height() * 0.4).min(tokens::ICON_EMPTY);
         icons::icon(painter, kind_icon(entry.kind), rect.center(), size, tokens::TEXT_MUTED);
     }
+    line(painter, rect, along);
+}
+
+/// Where in it the pointer is.
+fn line(painter: &Painter, rect: Rect, along: Along) {
     if let Some(along) = along {
         let x = (rect.left() + along * rect.width()).floor();
         paint::standing_line(painter, x, rect.top(), rect.bottom(), tokens::ACCENT);
     }
+}
+
+fn comp_picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along: Along) {
+    let Thing::Comp(id) = entry.thing else { return };
+    let Some(comp) = desk.app.store.project().comp(id) else { return };
+    let length = (comp.range.end - comp.range.start).0;
+    // Its middle, as for a clip that shows it.
+    let frame = (length as f64 * f64::from(along.unwrap_or(0.5))).floor() as i64;
+    let frame = comp.range.start + Frame(frame.clamp(0, (length - 1).max(0)));
+    if let Some(thumb) = desk.thumbs.comp(id, frame) {
+        let part = small_pictures::covering(thumb.picture.resolution_vec2(), rect.size());
+        painter.image(thumb.picture.id(), rect, part, tokens::AS_IT_IS);
+    }
+    line(painter, rect, along);
 }
 
 pub fn kind_icon(kind: EntryKind) -> &'static str {
