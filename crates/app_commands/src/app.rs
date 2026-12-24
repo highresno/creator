@@ -17,8 +17,8 @@ use crate::value_search::SavedSearch;
 use crate::{Operation, ViewSettings};
 use app_path::PointAt;
 use app_project::{
-    Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Moment, Place,
-    RulerGuideId, Store, Thing, Value,
+    Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Moment, ParamKey,
+    Place, RulerGuideId, Store, Thing, Value,
 };
 use app_text::Fonts;
 use app_time::Frame;
@@ -61,6 +61,8 @@ pub struct Session {
     /// What the Nodes panel shows.
     pub nodes: NodesView,
     pub pointed: Pointed,
+    /// Sections of the inputs of a graph that he has the other way round in Properties than the graph says, by effect.
+    pub turned_sections: BTreeSet<(ItemId, ParamKey)>,
     /// The letters he has marked while he types in a text. Values that can differ between letters are then theirs.
     /// Whoever lets him type sets it, and clears it when he is done.
     pub letters: Option<Letters>,

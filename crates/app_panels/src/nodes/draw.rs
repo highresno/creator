@@ -5,16 +5,15 @@ use super::canvas::{On, Press};
 use app_commands::nodes::board::{Board, Wire};
 use app_commands::nodes::shape::{self, Placed, Plug, Row, Shape as NodeShape, Side};
 use app_commands::nodes::{Line, ShownGraph, is_new, wire};
-use app_project::graph::{Flow, NodeLook, Port, Section, Socket, kind};
+use app_project::graph::{Flow, NodeLook, Port, Socket, kind};
 use app_project::schema::ParamSpec;
 use app_project::{Address, Family, GraphId, Item, ItemId, Name, Thing};
 use app_ui_kit::buttons::{Button, count, tip, word_button};
-use app_ui_kit::fields::{self, Columns, Field};
 use app_ui_kit::icons::{icon, of_part};
 use app_ui_kit::paint::{frame, hairline, text_in, width};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Color32, CursorIcon, Desk, Id, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, pos2, vec2};
-use app_ui_kit::{keys, pointer, rename, rows};
+use app_ui_kit::{Align2, Color32, CursorIcon, Desk, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, pos2, vec2};
+use app_ui_kit::{keys, lines, pointer, rename, rows};
 
 /// What is on the canvas now, and what the hand does with it.
 pub(super) struct Scene<'a> {
@@ -214,7 +213,10 @@ impl Scene<'_> {
             Row::Port(side, port) => self.port(ui, desk, item, (*side, port), row),
             Row::New(_) => {}
             Row::Section { section, open, switch } => {
-                self.section(ui, desk, item, (section, *open, switch.as_ref()), row);
+                if lines::section(ui, desk, item.id, (section, *open, switch.as_ref()), row) {
+                    let done = desk.app.turn_section(item.id, &section.key);
+                    desk.check(done);
+                }
             }
             Row::Value { spec, dim } => {
                 let was = ui.opacity();
@@ -314,38 +316,9 @@ impl Scene<'_> {
             }
         };
         let line = self.line(item, side, &port.key);
-        line_name(ui, desk, line.as_ref(), &words, place, (Type::Small, color));
+        lines::name(ui, desk, line.as_ref(), &words, place, (Type::Small, color));
         if let Some((graph, line)) = line.filter(|_| ui.rect_contains_pointer(row)) {
             super::menus::point_at_line(ui, item.id, graph, line);
-        }
-    }
-
-    fn section(
-        &self,
-        ui: &mut Ui,
-        desk: &mut Desk,
-        item: &Item,
-        (section, open, switch): (&Section, bool, Option<&ParamSpec>),
-        row: Rect,
-    ) {
-        let id = ui.scope_id().with(("section", item.id, &section.key));
-        let response = ui.interact(row, id, Sense::click());
-        let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
-        let mut words = section_name(ui, inside, open);
-        if let Some(spec) = switch {
-            let at = Address::new(Thing::Item(item.id), &spec.key);
-            let field = Field { at: &at, spec, id: id.with("switch"), small: true };
-            let place = inside.with_min_x(inside.right() - tokens::SWITCH[0]);
-            fields::control(ui, desk, &field, place, Columns::of(row.width(), false));
-            words.max.x = place.left() - tokens::SPACE_1;
-        }
-        let graph = self.board.wiring.project.graph_of(item);
-        let line = graph.map(|g| (g, Line::Section(section.key.clone())));
-        let name = app_labels::name(&section.name, None);
-        line_name(ui, desk, line.as_ref(), &name, words, (Type::Small, tokens::TEXT));
-        if response.clicked() {
-            let done = desk.app.turn_section(item.id, &section.key);
-            desk.check(done);
         }
     }
 
@@ -355,7 +328,7 @@ impl Scene<'_> {
         let color = if wired { tokens::ACCENT } else { tokens::TEXT_MUTED };
         let line = self.line(item, Side::In, &at.param);
         rows::one(ui, desk, (&at, spec), row, |ui, desk, place, words| {
-            line_name(ui, desk, line.as_ref(), words, place, (Type::Label, color));
+            lines::name(ui, desk, line.as_ref(), words, place, (Type::Label, color));
         });
         let usual = shape::VALUE_ROW as f32;
         let high = f64::from(rows::height_of_one(ui, desk, (&at, spec), row.width(), usual));
@@ -421,37 +394,6 @@ fn socket(ui: &Ui, plug: &Plug, at: Pos2, (hovered, is_target, is_dot): (bool, b
     if is_target {
         painter.circle_stroke(at, size / 2.0 + tokens::SPACE_1, hairline(tokens::ACCENT));
     }
-}
-
-/// The arrow of a section, and the room for its name.
-pub(super) fn section_name(ui: &Ui, inside: Rect, open: bool) -> Rect {
-    let arrow = inside.left_center() + vec2(tokens::ICON_SMALL / 2.0, 0.0);
-    let sign = if open { "chevron_down" } else { "chevron_right" };
-    icon(ui.painter(), sign, arrow, tokens::ICON_CLOSE, tokens::TEXT_MUTED);
-    inside.with_min_x(inside.left() + tokens::ICON_SMALL + tokens::SPACE_1)
-}
-
-/// The name of an input, an output, a section or a line, that he can change where it stands.
-pub(super) fn line_name(
-    ui: &mut Ui,
-    desk: &mut Desk,
-    line: Option<&(GraphId, Line)>,
-    words: &str,
-    place: Rect,
-    (look, color): (Type, Color32),
-) {
-    let Some((graph, line)) = line else {
-        text_in(ui.painter(), place, Align2::LEFT_CENTER, words, look, color);
-        return;
-    };
-    if let Some(typed) = rename::word(ui, line_id(*graph, line), words, place, look, color) {
-        let done = desk.app.rename_line(*graph, line, &typed);
-        desk.check(done);
-    }
-}
-
-pub(super) fn line_id(graph: GraphId, line: &Line) -> Id {
-    Id::unique(("a_line_of", graph, line))
 }
 
 fn tint(look: &NodeLook) -> Option<Color32> {

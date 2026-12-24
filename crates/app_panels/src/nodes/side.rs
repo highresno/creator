@@ -1,6 +1,6 @@
 //! The inputs of the open graph, in the order they have in Properties, and the outputs of a group.
 
-use super::draw::{line_id, line_name, words};
+use super::draw::words;
 use app_commands::nodes::Line;
 use app_project::graph::{Entry, Flow, GraphInput, Section};
 use app_project::{Graph, Name, ParamKey, Value};
@@ -8,7 +8,7 @@ use app_ui_kit::menu::{self, Menu, Pointed, Row};
 use app_ui_kit::paint::{standing_line, text, text_in, width};
 use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Context, Desk, Id, Pos2, Rect, Sense, Ui, keys, panel, pos2, rename, scroll, vec2};
+use app_ui_kit::{Align2, Context, Desk, Id, Pos2, Rect, Sense, Ui, keys, lines, panel, pos2, rename, scroll, vec2};
 
 /// What is a row in the list.
 enum Of<'a> {
@@ -193,7 +193,7 @@ fn row(
         inside.max.x -= wide + tokens::SPACE_2;
     }
     let line = (graph.id, of.line());
-    line_name(ui, desk, Some(&line), &words(name), inside, (Type::Label, color));
+    lines::name(ui, desk, Some(&line), &words(name), inside, (Type::Label, color));
     if response.clicked()
         && let Of::Input(input) = of
     {
@@ -220,7 +220,7 @@ fn outputs(ui: &mut Ui, desk: &mut Desk, graph: &Graph, (entries, list): (&[Entr
         }
         let line = (graph.id, Line::Output(entry.key.clone()));
         let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
-        line_name(ui, desk, Some(&line), &words(&entry.name), inside, (Type::Label, tokens::TEXT));
+        lines::name(ui, desk, Some(&line), &words(&entry.name), inside, (Type::Label, tokens::TEXT));
         if let Some(at) = keys::menu_wanted(&response) {
             ui.ctx().data_mut(|d| d.insert_temp(row_menu(), line.1));
             menu::open(ui.ctx(), row_menu(), at, tokens::MENU_MIN_WIDTH);
@@ -277,7 +277,7 @@ fn menus(ctx: &Context, desk: &mut Desk, graph: &Graph) {
 
 fn rename_row(m: &mut Menu<'_>, ctx: &Context, graph: &Graph, line: &Line, name: &Name) {
     if m.row(&Row { words: app_labels::text("in_menu.layer.rename"), ..Row::default() }) == Pointed::Chosen {
-        rename::start_word(ctx, line_id(graph.id, line), &words(name));
+        rename::start_word(ctx, lines::id(graph.id, line), &words(name));
     }
 }
 

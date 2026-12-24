@@ -1,12 +1,11 @@
 //! The menus on the canvas: of nodes, of a line on a node, and of the canvas itself.
 
-use super::draw::line_id;
 use app_commands::nodes::shape::{self, has_name};
 use app_commands::nodes::{Line, ShownGraph};
 use app_project::graph::kind;
 use app_project::{GraphId, ItemId};
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
-use app_ui_kit::{Context, Desk, Id, Pos2, Ui, rename, tokens};
+use app_ui_kit::{Context, Desk, Id, Pos2, Ui, lines, rename, tokens};
 
 fn nodes() -> Id {
     Id::unique("menu_of_nodes")
@@ -127,7 +126,7 @@ fn line_rows(
 ) {
     let Some((words, place, many)) = place_of(desk, graph, line) else { return };
     if m.row(&Row { words: app_labels::text("in_menu.layer.rename"), ..Row::default() }) == Pointed::Chosen {
-        rename::start_word(ctx, line_id(graph, line), &words);
+        rename::start_word(ctx, lines::id(graph, line), &words);
     }
     // Only its name can be changed from outside a group.
     let is_open = graph == open;

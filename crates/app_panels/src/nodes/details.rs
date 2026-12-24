@@ -1,6 +1,6 @@
 //! What one input of a graph is like: seen or not, his own words about it, what new users start with, how far it goes.
 
-use super::draw::{line_name, words};
+use super::draw::words;
 use app_commands::nodes::Line;
 use app_project::graph::{Flow, GraphInput};
 use app_project::schema::ParamSpec;
@@ -13,7 +13,7 @@ use app_ui_kit::picker::{self, Answer, Asked};
 use app_ui_kit::swatch::swatch;
 use app_ui_kit::text_input::{self, Typing};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align, Align2, Color32, Desk, Id, Rect, Sense, Ui, numbers, pos2, vec2};
+use app_ui_kit::{Align, Align2, Color32, Desk, Id, Rect, Sense, Ui, lines, numbers, pos2, vec2};
 
 /// The words before the fields share one column.
 const NAMES: f32 = 55.0;
@@ -50,7 +50,7 @@ pub(super) fn show(ui: &mut Ui, desk: &mut Desk, graph: &Graph, input: &GraphInp
     let line = (graph.id, Line::Input(input.key.clone()));
     let id = ui.scope_id().with((graph.id, &input.key));
     ui.scope(|ui| {
-        line_name(ui, desk, Some(&line), &words(&input.name), head, (Type::LabelStrong, tokens::TEXT));
+        lines::name(ui, desk, Some(&line), &words(&input.name), head, (Type::LabelStrong, tokens::TEXT));
     });
     let mut rows = Rows { room, top: head.bottom() };
     let place = rows.next(ui, "nodes.input_shown");

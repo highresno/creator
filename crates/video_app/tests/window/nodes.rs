@@ -381,3 +381,27 @@ fn the_wheel_zooms_and_a_node_is_made_wider_at_its_edge() {
     bench.settle();
     let _ = bench.picture("nodes_close");
 }
+
+#[test]
+fn a_section_of_the_inputs_opens_and_closes_in_properties_and_its_switch_greys_it() {
+    let mut bench = bench();
+    let input = |word: &str, value| GraphInput::value(Name::Word(word.into()), value);
+    for new in [input("port.value", Value::Number(0.5)), input("node.color", Value::Color([1.0, 0.5, 0.0, 1.0]))] {
+        bench.window().desk.app.add_input(new).unwrap();
+    }
+    let key = graph(&mut bench).inputs[1].key.clone();
+    let app = &mut bench.window().desk.app;
+    app.add_section(Some(&key)).unwrap();
+    let section = app.open_graph().unwrap().sections[0].key.clone();
+    app.switch_section(&section).unwrap();
+    bench.settle();
+    bench.press(1563.0, 246.0);
+    bench.point(10.0, 10.0);
+    bench.settle();
+    assert_ne!(bench.picture("nodes_section_off").at(1565, 280), color, "what is in it is grey");
+    bench.press(1500.0, 246.0);
+    bench.settle();
+    assert_eq!(bench.window().desk.app.session.turned_sections.len(), 1);
+    let _ = bench.picture("nodes_section_closed");
+    assert!(!graph(&mut bench).sections[0].closed, "the graph itself is as it was");
+}

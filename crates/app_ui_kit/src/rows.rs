@@ -1,12 +1,15 @@
 //! Rows of values: a name to the left, its field to the right. The names of a block share one column.
 
 use crate::Desk;
+use crate::buttons::tip;
 use crate::fields::{Columns, Field, code, control, font_style, named, named_and_dragged, tall};
+use crate::lines;
 use crate::paint::{bottom_line, text_in, width};
 use crate::tokens::{self, Type};
+use app_project::graph::Section;
 use app_project::schema::{Control, ParamSpec, Unit};
-use app_project::{Address, Family, ParamKey, Thing};
-use egui::{Align2, Rect, Ui, pos2, vec2};
+use app_project::{Address, Family, GraphId, ItemId, ParamKey, Thing, Value};
+use egui::{Align2, Rect, Response, Ui, pos2, vec2};
 
 /// Every value of one thing, in the order its description has. Gives the height it took.
 pub fn block(ui: &mut Ui, desk: &mut Desk, owner: Thing, place: Rect) -> f32 {
@@ -39,6 +42,7 @@ pub fn some(
         || ctx.text_edit_focused()
         || crate::menu::any_open(ctx);
     let mut top = place.top();
+    let mut section: Option<OpenSection> = None;
     for (i, spec) in specs.iter().enumerate() {
         if is_effect && spec.key == OUTPUT && i > 0 {
             top += output_heading(ui, place, top);
@@ -47,6 +51,21 @@ pub fn some(
             top += tokens::APART;
         }
         let at = address(owner, spec);
+        let own = section_of(desk, &at);
+        if own.as_ref().map(|s| &s.key) != section.as_ref().map(|s| &s.section.key) {
+            section = own.map(|own| {
+                let row = Rect::from_min_size(pos2(place.left(), top), vec2(place.width(), high));
+                top = row.bottom();
+                OpenSection::show(ui, desk, owner, own, row)
+            });
+        }
+        if section.as_ref().is_some_and(|s| s.hides(spec)) {
+            continue;
+        }
+        let was = ui.opacity();
+        if section.as_ref().is_some_and(|s| s.off) {
+            ui.multiply_opacity(tokens::DISABLED);
+        }
         let tall = tall(ui, desk, &at, spec, place.width());
         let row = Rect::from_min_size(pos2(place.left(), top), vec2(place.width(), tall.unwrap_or(high)));
         let under = code::height(ui, desk, &at, place.width());
@@ -65,6 +84,7 @@ pub fn some(
                 bottom_line(ui.painter(), whole, tokens::border());
             }
         }
+        ui.set_opacity(was);
         top = whole.bottom();
         if spec.control() == Control::Font {
             let row = row.translate(vec2(0.0, top - row.top()));
@@ -77,6 +97,62 @@ pub fn some(
         }
     }
     top - place.top()
+}
+
+/// A section of the inputs of a graph, on the effect that uses it.
+struct OpenSection {
+    section: Section,
+    open: bool,
+    /// Its switch is off: what is in it does nothing.
+    off: bool,
+}
+
+impl OpenSection {
+    fn show(ui: &mut Ui, desk: &mut Desk, owner: Thing, section: Section, row: Rect) -> Self {
+        let at = |key: &ParamKey| Address { owner, param: key.clone() };
+        let switch = section.switch.as_ref().and_then(|key| desk.app.store.project().spec(&at(key)));
+        let switch = switch.map(std::borrow::Cow::into_owned);
+        let off = section.switch.as_ref().is_some_and(|key| desk.app.value_now(&at(key)) == Some(Value::Bool(false)));
+        let Thing::Item(user) = owner else { return Self { section, open: true, off } };
+        let turned = (user, section.key.clone());
+        let open = section.closed == desk.app.session.turned_sections.contains(&turned);
+        if lines::section(ui, desk, user, (&section, open, switch.as_ref()), row) {
+            let all = &mut desk.app.session.turned_sections;
+            if !all.remove(&turned) {
+                all.insert(turned);
+            }
+            ui.ctx().request_repaint();
+        }
+        bottom_line(ui.painter(), row, tokens::BORDER);
+        Self { section, open, off }
+    }
+
+    /// The switch stands on the line of the section itself.
+    fn hides(&self, spec: &ParamSpec) -> bool {
+        !self.open || self.section.switch.as_ref().is_some_and(|s| s.as_str() == spec.key)
+    }
+}
+
+/// The graph an effect or a group uses.
+pub(crate) fn graph_used(desk: &Desk, user: ItemId) -> Option<GraphId> {
+    let project = desk.app.store.project();
+    project.graph_of(project.items(project.holder(user)?)?.get(user)?.1)
+}
+
+fn section_of(desk: &Desk, at: &Address) -> Option<Section> {
+    let Thing::Item(user) = at.owner else { return None };
+    let graph = desk.app.store.project().graph(graph_used(desk, user)?)?;
+    let key = graph.input(at.param.as_str())?.section.as_ref()?;
+    graph.section(key.as_str()).cloned()
+}
+
+/// What he has written himself about an input comes when the pointer rests on its name.
+fn with_note(desk: &Desk, at: &Address, response: Response) {
+    let Thing::Item(user) = at.owner else { return };
+    let graph = graph_used(desk, user).and_then(|g| desk.app.store.project().graph(g));
+    if let Some(note) = graph.and_then(|g| g.input(at.param.as_str())).and_then(|i| i.note.as_deref()) {
+        tip(response, note, None);
+    }
 }
 
 /// The first of the values every effect has after its own.
@@ -139,7 +215,8 @@ fn value_row(
     if !desk.app.store.project().counts(at.owner, spec) {
         ui.multiply_opacity(tokens::DISABLED);
     }
-    named_and_dragged(ui, desk, &field_of, label);
+    let response = named_and_dragged(ui, desk, &field_of, label);
+    with_note(desk, at, response);
     control(ui, desk, &field_of, field, columns);
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, tokens::TEXT_MUTED);
     ui.set_opacity(was);
@@ -166,7 +243,8 @@ pub fn one(
     let row = row.with_max_y(row.bottom() - under);
     let id = ui.scope_id().with(("value", at));
     let field = Field { at, spec, id, small: false };
-    named(ui, desk, &field, row);
+    let response = named(ui, desk, &field, row);
+    with_note(desk, at, response);
     let pairs = spec.control() == Control::NumberPair || turns(spec);
     let columns = Columns::of(row.width(), pairs);
     if tall(ui, desk, at, spec, row.width()).is_some() {

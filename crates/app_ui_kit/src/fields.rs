@@ -186,12 +186,14 @@ fn touched(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: &Response, com
 }
 
 /// Over its name, or the rest of its row, it is the whole value, not one of its numbers.
-pub(crate) fn named(ui: &Ui, desk: &mut Desk, field: &Field<'_>, name: Rect) {
-    touched(ui, desk, field, &ui.interact(name, field.id.with("name"), Sense::click()), None);
+pub(crate) fn named(ui: &Ui, desk: &mut Desk, field: &Field<'_>, name: Rect) -> Response {
+    let response = ui.interact(name, field.id.with("name"), Sense::click());
+    touched(ui, desk, field, &response, None);
+    response
 }
 
 /// The same, and a single number can be dragged by its name.
-pub(crate) fn named_and_dragged(ui: &Ui, desk: &mut Desk, field: &Field<'_>, name: Rect) {
+pub(crate) fn named_and_dragged(ui: &Ui, desk: &mut Desk, field: &Field<'_>, name: Rect) -> Response {
     let is_number = matches!(field.spec.control(), Control::Slider | Control::NumberField);
     if !is_number || field.spec.unit == Unit::Degrees {
         return named(ui, desk, field, name);
@@ -199,6 +201,7 @@ pub(crate) fn named_and_dragged(ui: &Ui, desk: &mut Desk, field: &Field<'_>, nam
     let response = ui.interact(name, field.id.with("name"), Sense::click_and_drag());
     let response = number::by_name(ui, desk, field, response);
     touched(ui, desk, field, &response, None);
+    response
 }
 
 /// `more` = rows of its own, over those every value has.
