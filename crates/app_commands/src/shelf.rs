@@ -76,7 +76,9 @@ impl Shelf {
         if self.folders.is_empty() {
             self.folders = Self::default().folders;
         }
-        self.open = self.open.min(self.folders.len() - 1);
+        if self.open >= self.folders.len() {
+            self.open = 0;
+        }
         self
     }
 

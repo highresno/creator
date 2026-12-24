@@ -221,7 +221,7 @@ fn a_label_can_have_any_colour() {
     bench.press(842.0, 730.0);
     bench.picture("own_label");
     bench.press(1000.0, 650.0);
-    bench.press(600.0, 720.0);
+    bench.press(700.0, 640.0);
     let layer = active(&mut bench);
     let label = bench.window().desk.app.store.project().layer(layer).and_then(|l| l.color.clone());
     assert!(label.is_some_and(|l| l.starts_with('#')));
