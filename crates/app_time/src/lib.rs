@@ -80,6 +80,14 @@ impl Fps {
         let bottom = i128::from(self.num) * i128::from(other.den);
         Frame(i64::try_from(top.div_euclid(bottom)).unwrap_or(i64::MAX))
     }
+
+    /// A moment between frames, counted in the frames of `other` instead. What falls on a whole frame is that frame, not
+    /// a hair before it: a layer that begins there would else come one picture late.
+    pub fn carry(self, frame: f64, other: Self) -> f64 {
+        let top = f64::from(self.den) * f64::from(other.num);
+        let bottom = f64::from(self.num) * f64::from(other.den);
+        if self == other { frame } else { frame * top / bottom }
+    }
 }
 
 impl TryFrom<(u32, u32)> for Fps {
@@ -114,6 +122,19 @@ mod tests {
         // 86400 frames of 23.976 last 3603.6 s, which is 90090 frames of 25.
         assert_eq!(film.convert(Frame(86_400), Fps::FPS_25), Frame(90_090));
         assert_eq!(film.convert(Frame(-1), Fps::FPS_25), Frame(-2));
+    }
+
+    #[test]
+    fn a_moment_between_frames_keeps_its_fraction() {
+        let film = Fps::new(24000, 1001).unwrap();
+        assert!(film.carry(1000.25, film).to_bits() == 1000.25_f64.to_bits());
+        assert!((Fps::FPS_25.carry(12.5, Fps::new(50, 1).unwrap()) - 25.0).abs() < 1e-9);
+        let rates = [film, Fps::FPS_25, Fps::new(24, 1).unwrap(), Fps::new(60000, 1001).unwrap()];
+        for (from, to) in rates.iter().flat_map(|a| rates.iter().map(move |b| (*a, *b))) {
+            for n in (0..200_000).step_by(7) {
+                assert_eq!(Frame(from.carry(n as f64, to).floor() as i64), from.convert(Frame(n), to));
+            }
+        }
     }
 
     #[test]

@@ -172,19 +172,17 @@ impl<'a> Run<'a> {
     /// The frames of the keys, in the rate of the value the code is on.
     fn keys(&self, owner: &str, key: &str) -> Result<Vec<f64>, Fault> {
         let (at, project) = (Address::new(self.thing(owner)?, key), self.project());
-        let rate = |thing| project.fps_of(thing).map(|f| f.per_second());
+        let rate = |thing| project.fps_of(thing);
         let (Some(prop), Some(there), Some(here)) = (project.prop(&at), rate(at.owner), rate(self.at.owner)) else {
             return Ok(Vec::new());
         };
-        let same = (there - here).abs() < f64::EPSILON;
-        let frame = |f: f64| if same { f } else { f / there * here };
-        Ok(prop.keys.iter().map(|k| frame(k.frame.0 as f64)).collect())
+        Ok(prop.keys.iter().map(|k| there.carry(k.frame.0 as f64, here)).collect())
     }
 
     /// Is it there now, and not turned off?
     fn is_active(&self, comp: &Comp, layer: &Layer) -> bool {
-        let here = self.project().fps_of(self.at.owner).unwrap_or(comp.fps).per_second();
-        layer.span.holds(self.frame / here * comp.fps.per_second()) && !comp.is_muted(layer)
+        let here = self.project().fps_of(self.at.owner).unwrap_or(comp.fps);
+        layer.span.holds(here.carry(self.frame, comp.fps)) && !comp.is_muted(layer)
     }
 
     fn fact(&self, id: &str, what: &str) -> Result<Fact, Fault> {

@@ -31,8 +31,7 @@ impl FilmFacts {
 
     /// The frame of the lead comp that picture `n` of the film shows, with its fraction when the rates differ.
     pub fn comp_frame(&self, lead: &Comp, n: i64) -> f64 {
-        let start = self.range.start.0 as f64;
-        if self.fps == lead.fps { start + n as f64 } else { start + self.fps.seconds(Frame(n)) * lead.fps.per_second() }
+        self.range.start.0 as f64 + self.fps.carry(n as f64, lead.fps)
     }
 }
 

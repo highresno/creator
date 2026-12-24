@@ -246,7 +246,7 @@ impl<'a> Eval<'a> {
         }
         let there = self.project.fps_of(owner)?;
         let here = self.project.comp(moment.comp)?.fps;
-        Some(if there == here { moment.frame } else { moment.frame / here.per_second() * there.per_second() })
+        Some(here.carry(moment.frame, there))
     }
 
     fn shown(&self, at: &Address, frame: f64) -> Option<Value> {
@@ -340,7 +340,7 @@ impl<'a> Eval<'a> {
     /// `frame` counts in the rate of `here`.
     fn seen_from(&self, here: Thing, at: &Address, frame: f64) -> Option<Answer> {
         let (from, to) = (self.project.fps_of(here)?, self.project.fps_of(at.owner)?);
-        let frame = if from == to { frame } else { frame / from.per_second() * to.per_second() };
+        let frame = from.carry(frame, to);
         let before = self.using.replace(self.layer_of(here));
         let answer = self.answer(at, frame);
         self.using.set(before);
