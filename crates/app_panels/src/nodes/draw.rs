@@ -212,6 +212,8 @@ impl Scene<'_> {
     fn row(&self, ui: &mut Ui, desk: &mut Desk, item: &Item, placed: &Placed, row: Rect) {
         match &placed.row {
             Row::Head => self.head(ui, desk, item, row),
+            Row::File => super::output::file(ui, desk, item.id, row),
+            Row::Export => super::output::export(ui, desk, item.id, row),
             Row::Picture => super::seen::picture(ui, desk, self.shown, item.id, row),
             Row::Port(side, port) => self.port(ui, desk, item, (*side, port), row),
             Row::New(_) => {}

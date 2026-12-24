@@ -48,6 +48,7 @@ pub struct Shell {
     pub(crate) properties: Properties,
     media: Media,
     nodes: Nodes,
+    render: Nodes,
     search: Search,
     pub(crate) settings: Settings,
     pub(crate) export: ExportWindow,
@@ -66,15 +67,18 @@ impl Shell {
         let (bar, rest) = whole.split_top_bottom_at_y(whole.top() + tokens::TOP_BAR);
         inside(ui, bar, "top_bar", |ui| self.top_bar.show(ui, desk, bar, &mut self.docking));
         let room = Rect::from_min_max(rest.min + vec2(tokens::AREA_GAP, 0.0), rest.max - vec2(tokens::AREA_GAP, 0.0));
-        let Self { docking, viewer, timeline, properties, media, nodes, .. } = self;
-        let mut has_nodes = false;
+        let Self { docking, viewer, timeline, properties, media, nodes, render, .. } = self;
+        let mut away = vec![Panel::Nodes, Panel::Render];
         docking.show(ui, desk, room, &mut |ui, desk, which, room| {
-            has_nodes |= which == Panel::Nodes;
+            away.retain(|panel| *panel != which);
+            // While a panel is drawn its own nodes are at hand.
+            desk.app.session.nodes.turn_to(Some(which));
             inside(ui, room.head, &format!("{}_head", which.code()), |ui| match which {
                 Panel::Viewer => viewer.head(ui, desk, room.head),
                 Panel::Timeline => timeline.head(ui, desk, room.head),
                 Panel::Media => media.head(ui, desk, room.head),
                 Panel::Nodes => nodes.head(ui, desk, room.head),
+                Panel::Render => render.head(ui, desk, room.head),
                 Panel::Properties => {}
             });
             inside(ui, room.body, which.code(), |ui| match which {
@@ -83,12 +87,15 @@ impl Shell {
                 Panel::Properties => properties.body(ui, desk, room.body),
                 Panel::Media => media.body(ui, desk, room.body),
                 Panel::Nodes => nodes.body(ui, desk, room.body),
+                Panel::Render => render.body(ui, desk, room.body),
             });
         });
-        desk.app.panel = self.docking.hot();
-        if !has_nodes {
-            self.nodes.away(desk);
+        for panel in away {
+            desk.app.session.nodes.turn_to(Some(panel));
+            let canvas = if panel == Panel::Render { &mut self.render } else { &mut self.nodes };
+            canvas.away(desk);
         }
+        desk.app.enter_panel(self.docking.hot());
         carry::end(ui.ctx());
         crate::layer_menus::show(ui.ctx(), desk);
         crate::comp_menus::show(ui.ctx(), desk);
@@ -101,7 +108,7 @@ impl Shell {
         self.search.show(ui, desk);
         self.notices.show(ui, desk);
         // Last, when it is known what is under the pointer.
-        desk.app.panel = self.docking.hot();
+        desk.app.enter_panel(self.docking.hot());
         if !dialog_open {
             keys::run(ui.ctx(), desk, desk.app.panel);
         }
@@ -161,7 +168,12 @@ impl Shell {
                 ViewRequest::OpenSettings(page) => self.settings.open(page),
                 ViewRequest::PickColorProfile => self.media.pick_color_profile(ui),
                 ViewRequest::OpenTools(Panel::Viewer) => Viewer::open_pie(ui),
-                ViewRequest::Nodes(what) => self.nodes.asked(ui.ctx(), desk, what),
+                ViewRequest::Nodes(panel, what) => {
+                    let was = desk.app.session.nodes.turn_to(Some(panel));
+                    let asked = if panel == Panel::Render { &mut self.render } else { &mut self.nodes };
+                    asked.asked(ui.ctx(), desk, what);
+                    desk.app.session.nodes.turn_to(Some(was));
+                }
                 other => {
                     if !self.viewer.asked(ui, desk, other) {
                         self.timeline.ask(other);

@@ -2,6 +2,7 @@
 
 #![cfg(test)]
 
+mod files;
 mod groups;
 mod inputs;
 mod nodes;

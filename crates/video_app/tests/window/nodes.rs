@@ -482,7 +482,8 @@ fn every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick() {
         "repeat" => vec![kind::REPEAT_IN.to_owned(), kind::REPEAT_OUT.to_owned()],
         kind => vec![kind.to_owned()],
     };
-    for command in commands.iter().filter(|c| c.starts_with("nodes.add_")) {
+    let for_films = |command: &str| kind::is_for_files(command.trim_start_matches("nodes.add_"));
+    for command in commands.iter().filter(|c| c.starts_with("nodes.add_") && !for_films(c)) {
         let kind = command.trim_start_matches("nodes.add_").to_owned();
         pick(&mut bench, "glow");
         let before = graph(&mut bench);

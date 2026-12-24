@@ -9,7 +9,7 @@ use crate::pool::{SHOWN, Texture};
 use crate::{Gpu, RenderError, Sources};
 use app_geom::space::View;
 use app_paint::StrokeShapes;
-use app_project::{ColorView, CompId, Eval, Expressions, LayerId, Project};
+use app_project::{ColorView, CompId, Eval, Expressions, ItemId, LayerId, Project};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -29,6 +29,8 @@ pub struct Shot {
     pub look: Look,
     /// Only what stands in space, seen from somewhere else than the camera.
     pub free: Option<FreeLook>,
+    /// What comes into this Output node instead of the comp, which is then the one that gives it its time.
+    pub output: Option<ItemId>,
 }
 
 /// Space seen from outside. Never blurred by a camera, and nothing flat is in it.
@@ -41,7 +43,7 @@ pub struct FreeLook {
 
 impl Shot {
     pub fn new(comp: CompId, frame: f64) -> Self {
-        Self { comp, frame, divide: 1, solo: None, at_work: None, look: Look::default(), free: None }
+        Self { comp, frame, divide: 1, solo: None, at_work: None, look: Look::default(), free: None, output: None }
     }
 }
 
@@ -72,7 +74,10 @@ impl Renderer {
     ) -> Result<Picture, RenderError> {
         let detail = 1.0 / f64::from(shot.divide.max(1));
         self.films.begin(is_hdr);
-        self.on_stage(project, shot, sources, |stage| stage.comp(shot.comp, shot.frame, detail))
+        self.on_stage(project, shot, sources, |stage| match shot.output {
+            Some(output) => stage.output(output, shot.frame, detail),
+            None => stage.comp(shot.comp, shot.frame, detail),
+        })
     }
 
     /// The comp as the screen shows it.

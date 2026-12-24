@@ -4,8 +4,8 @@ use crate::error::ExportError;
 use crate::job::Progress;
 use crate::plan::{Checked, ExportPlan, PictureAsk, PictureSource};
 use app_audio::{BLOCK, MixInput, Mixer, Rate, SoundSource};
-use app_media::{FilmSpec, FilmWriter, RgbaImage};
-use app_project::Span;
+use app_media::{FilmWriter, RgbaImage};
+use app_project::graph::FilmFacts;
 use app_time::Frame;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -23,13 +23,13 @@ pub(crate) fn write(
     sounds: Arc<dyn SoundSource>,
     progress: &Progress,
 ) -> Result<PathBuf, ExportError> {
-    let Checked { range, film: spec, sound } = checked;
+    let Checked { facts, frames, film: spec, sound } = checked;
     let film = FilmWriter::create(&plan.path, &spec, plan.replace).map_err(ExportError::Film)?;
-    let sound = sound.map(|(input, rate)| Sound::new(input, rate, sounds, range, &spec));
+    let sound = sound.map(|(input, rate)| Sound::new(input, rate, sounds, &facts, frames));
     let (give, take) = sync_channel(WAITING);
     let film = std::thread::scope(|scope| {
-        let packing = scope.spawn(move || pack(film, sound, range, &take, progress));
-        let made = make_pictures(plan, range, pictures, &give, progress);
+        let packing = scope.spawn(move || pack(film, sound, &take, progress));
+        let made = make_pictures(plan, (&facts, frames), pictures, &give, progress);
         drop(give); // so that the other one knows there are no more
         let film = packing.join().unwrap_or(Err(ExportError::Stopped))?;
         made.map(|()| film)
@@ -40,22 +40,27 @@ pub(crate) fn write(
 
 fn make_pictures(
     plan: &ExportPlan,
-    range: Span,
+    (facts, frames): (&FilmFacts, i64),
     pictures: &mut dyn PictureSource,
     give: &SyncSender<RgbaImage>,
     progress: &Progress,
 ) -> Result<(), ExportError> {
-    for frame in (range.start.0..range.end.0).map(Frame) {
+    let comp = plan.project.comp(facts.lead).ok_or(ExportError::NoComp)?;
+    for n in 0..frames {
         progress.check()?;
+        let frame = facts.comp_frame(comp, n);
         let ask = PictureAsk {
             project: &plan.project,
             expressions: plan.expressions.as_ref(),
-            comp: plan.comp,
+            comp: facts.lead,
+            output: plan.output,
             frame,
             color: plan.color,
             alpha: plan.alpha,
         };
-        let image = pictures.picture(&ask).map_err(|fault| ExportError::Picture { frame, fault })?;
+        let image = pictures
+            .picture(&ask)
+            .map_err(|fault| ExportError::Picture { frame: Frame(frame.floor() as i64), fault })?;
         if give.send(image).is_err() {
             break; // the other one stopped, and says why
         }
@@ -66,7 +71,6 @@ fn make_pictures(
 fn pack(
     mut film: FilmWriter,
     mut sound: Option<Sound>,
-    range: Span,
     take: &Receiver<RgbaImage>,
     progress: &Progress,
 ) -> Result<FilmWriter, ExportError> {
@@ -74,7 +78,7 @@ fn pack(
         progress.check()?;
         film.push(&image).map_err(ExportError::Film)?;
         if let Some(sound) = &mut sound {
-            sound.push_until(range.start + Frame(n), &mut film)?;
+            sound.push_until(Frame(n), &mut film)?;
         }
         progress.done(n);
     }
@@ -85,22 +89,25 @@ struct Sound {
     mixer: Mixer,
     input: MixInput,
     rate: Rate,
+    /// The rate of the film: the comp may have another.
     fps: app_time::Fps,
     /// The next sample moment of the comp.
     at: i64,
+    start: i64,
     end: i64,
 }
 
 impl Sound {
-    fn new(input: MixInput, rate: Rate, sounds: Arc<dyn SoundSource>, range: Span, spec: &FilmSpec) -> Self {
-        let place = |frame| rate.first_sample(frame, spec.fps);
-        let (at, end) = (place(range.start), place(range.end));
-        Self { mixer: Mixer::new(sounds, rate), input, rate, fps: spec.fps, at, end }
+    fn new(input: MixInput, rate: Rate, sounds: Arc<dyn SoundSource>, facts: &FilmFacts, frames: i64) -> Self {
+        let lead = input.project.comp(facts.lead).map_or(facts.fps, |c| c.fps);
+        let start = rate.first_sample(facts.range.start, lead);
+        let end = start + rate.first_sample(Frame(frames), facts.fps);
+        Self { mixer: Mixer::new(sounds, rate), input, rate, fps: facts.fps, at: start, start, end }
     }
 
-    /// Writes what is heard before a frame, and a little more: whole pieces are quickest to mix.
+    /// Writes what is heard before a frame of the film, and a little more: whole pieces are quickest to mix.
     fn push_until(&mut self, frame: Frame, film: &mut FilmWriter) -> Result<(), ExportError> {
-        while self.at < self.rate.first_sample(frame, self.fps).min(self.end) {
+        while self.at < (self.start + self.rate.first_sample(frame, self.fps)).min(self.end) {
             let end = ((self.at.div_euclid(PIECE) + 1) * PIECE).min(self.end);
             let mut piece = vec![[0.0; 2]; (end - self.at) as usize];
             let faults = self.mixer.mix(&self.input, self.at, &mut piece);

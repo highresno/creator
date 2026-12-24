@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 pub const WIDTH: f64 = 188.0;
 /// Kinds with long names start wider.
 const WIDE: f64 = 224.0;
-const WIDE_KINDS: &[&str] = &["corner_pin", "displace", "lens_distortion", "random", "set_alpha"];
+const WIDE_KINDS: &[&str] = &["corner_pin", "displace", "lens_distortion", "random", "set_alpha", kind::FILE];
 /// How narrow and how wide he can drag one.
 pub const WIDTHS: [f64; 2] = [120.0, 640.0];
 /// An Inputs or Output node.
@@ -72,6 +72,10 @@ pub enum Row {
     },
     /// The button that adds a line to a menu.
     AddLine,
+    /// Which file it goes to.
+    File,
+    /// The button that makes the film, and how far it has come.
+    Export,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -176,6 +180,10 @@ pub fn shape(wiring: &Wiring<'_>, node: ItemId, sizes: &Sizes) -> Shape {
     match kind {
         kind::REPEAT_IN | kind::REPEAT_OUT => b.new_socket(Side::In),
         kind::MENU => _ = b.row(Row::AddLine, BUTTON_ROW),
+        kind::FILE => {
+            b.row(Row::File, VALUE_ROW);
+            b.row(Row::Export, BUTTON_ROW);
+        }
         _ => {}
     }
     b.done()

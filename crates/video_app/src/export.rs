@@ -18,17 +18,46 @@ const LOOK: Duration = Duration::from_millis(200);
 /// So many frames before a guess at the time is worth anything.
 const ENOUGH: i64 = 5;
 
-/// The one film being made, if any.
+/// Makes the films of the export window and of Render, one at a time: two would only take the card from each other.
 #[derive(Default)]
 pub struct Films {
     running: Option<Running>,
+    /// The export window's film, while one of Render is being made. It goes before the others that wait.
+    waiting: Option<ExportPlan>,
 }
 
 struct Running {
+    asked: Asked,
     /// Checking the plan looks at the disk, so that is not done here.
     starting: Receiver<Result<Export, ExportError>>,
     export: Option<Export>,
     began: Instant,
+}
+
+/// Who asked for it, and is told how it goes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Asked {
+    Window,
+    Render,
+}
+
+impl Asked {
+    fn progress(self, app: &mut App) -> Option<&mut ExportProgress> {
+        match self {
+            Self::Window => Some(&mut app.export.progress),
+            Self::Render => app.films.making().map(|f| &mut f.progress),
+        }
+    }
+
+    fn tell(self, app: &mut App, now: ExportProgress) {
+        if let Some(progress) = self.progress(app) {
+            *progress = now;
+        }
+    }
+
+    fn is_stopping(self, app: &mut App) -> bool {
+        self.progress(app).is_some_and(|p| *p == ExportProgress::Stopping)
+    }
 }
 
 /// The engine as the one who writes the film wants it.
@@ -40,7 +69,7 @@ struct EnginePictures {
 
 impl PictureSource for EnginePictures {
     fn picture(&mut self, ask: &PictureAsk<'_>) -> Result<RgbaImage, PictureFault> {
-        let shot = Shot::new(ask.comp, ask.frame.0 as f64);
+        let shot = Shot { output: ask.output, ..Shot::new(ask.comp, ask.frame) };
         let (fonts, media) = (self.fonts.clone(), self.media.clone());
         let sources = Sources { fonts, expressions: ask.expressions.cloned(), media };
         self.renderer.deliver(ask.project, &shot, &sources, (ask.color, ask.alpha)).map_err(|why| match why {
@@ -51,74 +80,129 @@ impl PictureSource for EnginePictures {
 }
 
 impl Films {
-    pub fn start(&mut self, app: &mut App, gpu: Option<Gpu>) {
-        let (Some(comp), Some(gpu), None) = (app.export.comp, gpu, &self.running) else { return };
-        let plan = ExportPlan {
+    /// The film of the export window. It waits when another one is being made.
+    pub fn start(&mut self, app: &mut App) {
+        let (Some(comp), None) = (app.export.comp, &self.waiting) else { return };
+        self.waiting = Some(ExportPlan {
             project: Arc::clone(app.store.project()),
             expressions: app.expressions.clone(),
             comp,
+            output: None,
             range: None,
+            sound: true,
             path: app.export.path.clone(),
             replace: app.export.replace,
             kind: app.export.choice.kind(),
             alpha: app.export.choice.keeps_alpha(),
             color: FilmColor::Rec709,
-        };
-        let (fonts, pool, link) = (app.fonts.clone(), app.files.pool().cloned(), app.scenes.link().cloned());
-        let (answer, starting) = channel();
-        std::thread::spawn(move || {
-            let pictures = EnginePictures { renderer: Renderer::new(gpu), fonts, media: originals(pool, link) };
-            // Nobody listens any more: the app has closed.
-            let _ = answer.send(Export::start(plan, Box::new(pictures), Arc::new(FileSounds::strict())));
         });
-        self.running = Some(Running { starting, export: None, began: Instant::now() });
-        app.export.progress = ExportProgress::Working { done: 0, all: 0, left: None };
+        app.export.progress = ExportProgress::Waiting;
     }
 
-    /// Every frame: how far it has come, for the window to show.
-    pub fn look(&mut self, app: &mut App, ctx: &Context) {
+    /// Every frame: begins the next one, and says how far it has come. `gpu` = the card, `None` without one.
+    pub fn look(&mut self, app: &mut App, ctx: &Context, gpu: impl FnOnce() -> Option<Gpu>) {
+        if self.waiting.is_some() && Asked::Window.is_stopping(app) {
+            self.waiting = None;
+            app.export.progress = ExportProgress::None;
+        }
+        if self.running.is_none()
+            && let Some((asked, plan)) = self.take_next(app)
+        {
+            match gpu() {
+                Some(gpu) => self.running = Some(begin(app, gpu, asked, plan)),
+                None => asked.tell(app, ExportProgress::Failed("message.no_picture")),
+            }
+        }
+        if self.running.is_some() {
+            ctx.request_repaint_after(LOOK);
+            self.go_on(app);
+        }
+    }
+
+    fn take_next(&mut self, app: &mut App) -> Option<(Asked, ExportPlan)> {
+        if let Some(plan) = self.waiting.take() {
+            app.export.progress = ExportProgress::Working { done: 0, all: 0, left: None };
+            return Some((Asked::Window, plan));
+        }
+        let place = app.films.next()?;
+        app.films.begin(place);
+        let film = app.films.get(place)?;
+        let Some(packing) = film.packing() else {
+            Asked::Render.tell(app, ExportProgress::Failed(ExportError::NoComp.code()));
+            return None;
+        };
+        let plan = ExportPlan {
+            project: Arc::clone(&film.project),
+            expressions: app.expressions.clone(),
+            comp: packing.comp,
+            output: Some(film.output),
+            range: None,
+            sound: packing.sound,
+            path: film.path.clone(),
+            replace: film.replace,
+            kind: packing.kind,
+            alpha: packing.alpha,
+            color: packing.color,
+        };
+        Some((Asked::Render, plan))
+    }
+
+    fn go_on(&mut self, app: &mut App) {
         let Some(running) = &mut self.running else { return };
-        ctx.request_repaint_after(LOOK);
+        let asked = running.asked;
         if running.export.is_none() {
             match running.starting.try_recv() {
                 Ok(Ok(export)) => (running.export, running.began) = (Some(export), Instant::now()),
-                Ok(Err(why)) => return self.failed(app, &why),
+                Ok(Err(why)) => return self.failed(app, asked, &why),
                 Err(std::sync::mpsc::TryRecvError::Empty) => return,
-                Err(_) => return self.failed(app, &ExportError::Stopped),
+                Err(_) => return self.failed(app, asked, &ExportError::Stopped),
             }
         }
         let Some(export) = &running.export else { return };
-        if app.export.progress == ExportProgress::Stopping {
+        let is_stopping = asked.is_stopping(app);
+        if is_stopping {
             export.cancel();
             // It may be waiting for a frame of a scene.
             app.scenes.link().into_iter().for_each(|link| link.interrupt());
         }
         match export.state() {
             ExportState::Working { done, all } => {
-                if app.export.progress != ExportProgress::Stopping {
+                if !is_stopping {
                     let each = running.began.elapsed().as_secs_f64() / done.max(1) as f64;
                     let left = (done >= ENOUGH).then_some(each * (all - done) as f64);
-                    app.export.progress = ExportProgress::Working { done, all, left };
+                    asked.tell(app, ExportProgress::Working { done, all, left });
                 }
             }
             ExportState::Done(path) => {
                 self.running = None;
                 log::info!("the film is at {}", path.display());
                 app.notices.push(Notice { label: "message.film_done", about: file_name(&path) });
-                app.export.progress = ExportProgress::Done(path);
+                asked.tell(app, ExportProgress::Done(path));
             }
-            ExportState::Failed(why) => self.failed(app, &why),
+            ExportState::Failed(why) => self.failed(app, asked, &why),
         }
     }
 
-    fn failed(&mut self, app: &mut App, why: &ExportError) {
+    fn failed(&mut self, app: &mut App, asked: Asked, why: &ExportError) {
         self.running = None;
-        app.export.progress = ExportProgress::None;
-        if *why != ExportError::Canceled {
-            log::error!("no film: {why}");
-            app.notices.push(Notice { label: why.code(), about: about(why) });
+        if *why == ExportError::Canceled {
+            return asked.tell(app, ExportProgress::None);
         }
+        asked.tell(app, ExportProgress::Failed(why.code()));
+        log::error!("no film: {why}");
+        app.notices.push(Notice { label: why.code(), about: about(why) });
     }
+}
+
+fn begin(app: &App, gpu: Gpu, asked: Asked, plan: ExportPlan) -> Running {
+    let (fonts, pool, link) = (app.fonts.clone(), app.files.pool().cloned(), app.scenes.link().cloned());
+    let (answer, starting) = channel();
+    std::thread::spawn(move || {
+        let pictures = EnginePictures { renderer: Renderer::new(gpu), fonts, media: originals(pool, link) };
+        // Nobody listens any more: the app has closed.
+        let _ = answer.send(Export::start(plan, Box::new(pictures), Arc::new(FileSounds::strict())));
+    });
+    Running { asked, starting, export: None, began: Instant::now() }
 }
 
 /// The file it is about, when there is one.

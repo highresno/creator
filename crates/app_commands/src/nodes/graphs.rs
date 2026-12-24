@@ -1,7 +1,7 @@
 //! Whole graphs: new ones, which one a layer uses, and the library.
 
 use super::adding::{can_change_inputs, use_graph};
-use super::{NodesRequest, a_graph, library};
+use super::{NodesRequest, a_graph, library, not_in_render};
 use crate::keys::Panel;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, LayoutRequest, Need, Reason, ViewRequest};
@@ -34,7 +34,7 @@ pub(super) fn commands() -> Vec<Command> {
         }),
         on("nodes.pin", can_pin, |app| {
             let shown = app.shown_graph().map(|s| s.graph);
-            let view = &mut app.session.nodes;
+            let view = &mut *app.session.nodes;
             view.pinned = if view.pinned.is_some() { None } else { shown };
             view.path.clear();
             Ok(())
@@ -48,7 +48,7 @@ pub(super) fn commands() -> Vec<Command> {
             "nodes.library_remove",
             |a| when(!a.library.is_empty(), "library_empty"),
             |app| {
-                app.requests.push(ViewRequest::Nodes(NodesRequest::TakeFromLibrary));
+                app.requests.push(ViewRequest::Nodes(app.session.nodes.panel(), NodesRequest::TakeFromLibrary));
                 Ok(())
             },
         ),
@@ -77,6 +77,7 @@ fn own_graph(app: &App) -> Result<(), Reason> {
 }
 
 fn can_pin(app: &App) -> Result<(), Reason> {
+    not_in_render(app)?;
     when(app.session.nodes.pinned.is_some() || app.shown_graph().is_some(), "no_nodes")
 }
 
@@ -141,10 +142,13 @@ impl App {
         if !new.is_empty() {
             self.session.parts = new.into_iter().chain(lead).collect();
         }
-        // What he keeps open stays open when he chooses in another panel.
+        // It is about layers, also when he found it from Render. What he keeps open stays open when he chooses in
+        // another panel.
+        let was = self.session.nodes.turn_to(None);
         if lead.is_none() || self.session.nodes.pinned.is_none() {
             self.show_root(graph);
         }
+        self.session.nodes.turn_to(Some(was));
         Ok(())
     }
 
@@ -166,7 +170,8 @@ impl App {
     }
 
     fn only_opens(&self, of: Option<ItemId>, is_group: bool) -> bool {
-        is_group || of.is_none() && (self.session.nodes.pinned.is_some() || self.session.active.is_none())
+        let view = &self.session.nodes;
+        is_group || of.is_none() && (view.in_render() || view.pinned.is_some() || self.session.active.is_none())
     }
 
     /// From the library into this project.
@@ -198,8 +203,12 @@ impl App {
             return Err(EditError::Locked);
         }
         let copy = self.store.edit("nodes.duplicate_graph", self.place(), |e| {
-            let is_group = project.graph(graph).is_some_and(|g| g.is_group());
-            let name = Name::next(if is_group { "node_group" } else { "graph" }, e.project().graphs().map(|g| &g.name));
+            let kind = match project.graph(graph) {
+                Some(g) if g.is_group() => "node_group",
+                Some(g) if g.makes_files => "render_setup",
+                _ => "graph",
+            };
+            let name = Name::next(kind, e.project().graphs().map(|g| &g.name));
             let copy = e.copy_graph(&project, graph, name)?;
             on.iter().filter(|_| is_used).try_for_each(|effect| use_graph(e, *effect, copy))?;
             Ok(copy)
@@ -239,6 +248,7 @@ fn to_keep(app: &App) -> Option<GraphId> {
 
 fn can_keep(app: &App) -> Result<(), Reason> {
     let graph = to_keep(app).ok_or(Reason("no_nodes"))?;
+    when(app.store.project().graph(graph).is_some_and(|g| !g.makes_files), "not_in_render")?;
     let number = app.store.project().graph(graph).and_then(|g| g.library.clone());
     let kept = number.as_ref().and_then(|n| app.library.get(n));
     let now = number.as_ref().and_then(|n| library::pack(app.store.project(), graph, n).ok());

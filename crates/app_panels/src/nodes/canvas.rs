@@ -158,7 +158,7 @@ impl Canvas {
             pulled: self.pull().and_then(|p| p.was.clone()),
         };
         let mut moved = None;
-        let press = board::show(ui, "nodes", room, &view, |ui| {
+        let press = board::show(ui, desk.app.session.nodes.panel().code(), room, &view, |ui| {
             let seen = view.seen(room);
             let ground = ui.interact(seen, ui.scope_id().with("ground"), Sense::click_and_drag());
             let on_ground = pointer::pressed(&ground).map(|at| Press { on: On::Board, at: numbers(at) });
@@ -264,9 +264,9 @@ impl Canvas {
                 if !desk.app.session.parts.contains(&node) {
                     desk.app.pick_nodes([node]);
                 }
-                menus::open(ctx, node, point(at));
+                menus::open(ctx, desk, node, point(at));
             }
-            On::BoardMenu => menus::open_board(ctx, point(at)),
+            On::BoardMenu => menus::open_board(ctx, desk, point(at)),
             On::Inside(node) => desk.app.enter_group(node),
             On::Outside => {
                 let done = desk.app.add_reroute_at(at, f64::from(zoom));

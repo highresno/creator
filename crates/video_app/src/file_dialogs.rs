@@ -2,6 +2,7 @@
 //! while one is open.
 
 use app_format::EXTENSION;
+use app_project::ItemId;
 use app_ui_kit::Context;
 use rfd::{AsyncFileDialog, FileHandle};
 use std::future::Future;
@@ -16,6 +17,8 @@ pub enum Dialog<For> {
     OpenProject,
     SaveProjectAs,
     ExportPlace,
+    /// Of this Output in Render.
+    FilmPlace(ItemId),
     Font,
 }
 
@@ -56,7 +59,7 @@ impl<For: Copy + Send + 'static> FileDialogs<For> {
             Dialog::Files(_) | Dialog::OpenProject | Dialog::Font => {
                 self.wait(what, dialog.pick_file(), |file| vec![file])
             }
-            Dialog::ExportPlace => {}
+            Dialog::ExportPlace | Dialog::FilmPlace(_) => {}
             Dialog::SaveProjectAs => {
                 let name = format!("{}.{EXTENSION}", app_labels::text("file.project_name"));
                 self.wait(what, dialog.set_file_name(name).save_file(), |file| vec![file]);
@@ -65,7 +68,7 @@ impl<For: Copy + Send + 'static> FileDialogs<For> {
     }
 
     /// Where a film goes. The system asks before he takes the place of another.
-    pub fn save_film(&mut self, now: &Path, frame: &eframe::Frame) {
+    pub fn save_film(&mut self, what: Dialog<For>, now: &Path, frame: &eframe::Frame) {
         if self.open {
             return;
         }
@@ -75,7 +78,7 @@ impl<For: Copy + Send + 'static> FileDialogs<For> {
             dialog = dialog.set_directory(folder);
         }
         let dialog = dialog.add_filter(app_labels::text("file.film"), &["mov"]);
-        self.wait(Dialog::ExportPlace, dialog.save_file(), |file| vec![file]);
+        self.wait(what, dialog.save_file(), |file| vec![file]);
     }
 
     /// What he chose, once. Closing the dialog gives no files.

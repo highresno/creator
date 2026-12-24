@@ -38,6 +38,7 @@ mod place_media;
 pub mod places;
 mod preferences;
 mod registry;
+pub mod render;
 pub mod room;
 mod routes;
 mod scenes;

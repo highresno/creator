@@ -63,7 +63,7 @@ impl Export {
         sounds: Arc<dyn SoundSource>,
     ) -> Result<Self, ExportError> {
         let checked = plan.check()?;
-        let all = checked.range.end.0 - checked.range.start.0;
+        let all = checked.frames;
         let progress = Progress { all, ..Progress::default() };
         let shared = Arc::new(Shared { progress, result: OnceLock::new() });
         let theirs = Arc::clone(&shared);

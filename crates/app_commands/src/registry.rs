@@ -38,6 +38,7 @@ fn all() -> Vec<Command> {
         crate::part_cmds::commands(),
         crate::preferences::commands(),
         crate::place_cmds::commands(),
+        crate::render::commands(),
         crate::shape_cmds::commands(),
         crate::text_cmds::commands(),
         crate::time_cmds::commands(),

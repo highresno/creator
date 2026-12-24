@@ -223,3 +223,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Seeing and using the real window in a test | `Bench` | `crates/video_app/tests/window/bench.rs` |
 | What the window remembers from last time: layouts, open tabs, settings, how a panel is set | `Kept`, one field each | `crates/app_panels/src/kept.rs` |
 | Where the panels are, and moving them | `Docking` | `crates/app_panels/src/docking/` |
+| The canvas of nodes, in Nodes and in Render | `Nodes`, one per panel. What each looks at: `NodeViews`; whose turn it is: `App::enter_panel`, `App::shown_in` | `crates/app_panels/src/nodes/`, `crates/app_commands/src/nodes/view.rs` |
+| Films being made, waiting and done | `App::films`, `App::start_films`, `App::stop_film` | `crates/app_commands/src/render.rs` |
+| Where a film goes, and its next version | `App::film_place` | `crates/app_commands/src/render.rs` |
+| What a film from an Output is: size, rate, range, format | `Project::film_facts` | `crates/app_project/src/graph/output.rs` |
+| How far a film has come, in words and as a part | `export::state` | `crates/app_panels/src/export.rs` |

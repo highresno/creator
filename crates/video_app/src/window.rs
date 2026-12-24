@@ -157,7 +157,7 @@ impl Window {
     /// Something that must not be cut short.
     fn is_in_the_middle(&self, ctx: &Context) -> bool {
         let app = &self.desk.app;
-        app.export.is_working() || app.store.is_dragging() || self.dialogs.is_open() || ctx.egui_wants_keyboard_input()
+        app.is_making_films() || app.store.is_dragging() || self.dialogs.is_open() || ctx.egui_wants_keyboard_input()
     }
 
     /// Says when this version has shown that it works, and makes room for the next one when it is ready.
@@ -225,7 +225,8 @@ impl Window {
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.look_after_files(ui.ctx(), frame);
-        self.films.look(&mut self.desk.app, ui.ctx());
+        let picture = &self.picture;
+        self.films.look(&mut self.desk.app, ui.ctx(), || picture.as_ref().map(EnginePicture::gpu));
         if let Ok(fonts) = self.fonts.try_recv() {
             self.desk.app.fonts = Arc::new(fonts);
         }

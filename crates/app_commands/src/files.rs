@@ -2,7 +2,7 @@
 
 use crate::{App, Notice};
 use app_media::{Details, Files, Found};
-use app_project::{BinId, FileAbout, MediaId, NewMedia, SoundAbout, Thing};
+use app_project::{BinId, FileAbout, ItemId, MediaId, NewMedia, SoundAbout, Thing};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -36,6 +36,10 @@ pub enum FileRequest {
     StartExport,
     /// The film that was made, in its folder.
     ShowExport,
+    /// Where the films of this Output go, then to `App::put_film_in`.
+    ChooseFilmPlace(ItemId),
+    /// What this Output made, in its folder.
+    ShowFilm(ItemId),
     /// Then to `App::take_font`.
     ChooseFont,
 }

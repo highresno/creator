@@ -7,9 +7,10 @@ use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::letters::Letters;
 use crate::media::MediaSession;
-use crate::nodes::{Library, NodesRequest, NodesView, WiredValues};
+use crate::nodes::{Library, NodeViews, NodesRequest, WiredValues};
 use crate::places::Boxes;
 use crate::preferences::{Preferences, SettingsPage};
+use crate::render::Films;
 use crate::routes::Routes;
 use crate::scenes::Scenes;
 use crate::shelf::Shelf;
@@ -61,8 +62,8 @@ pub struct Session {
     pub last_shape: Option<ItemId>,
     pub timeline: Timeline,
     pub media: MediaSession,
-    /// What the Nodes panel shows.
-    pub nodes: NodesView,
+    /// What the panels with nodes show.
+    pub nodes: NodeViews,
     pub pointed: Pointed,
     /// Sections of the inputs of a graph that he has the other way round in Properties than the graph says, by effect.
     pub turned_sections: BTreeSet<(ItemId, ParamKey)>,
@@ -149,7 +150,8 @@ pub enum ViewRequest {
     OpenScenes,
     /// What is new in the app.
     OpenUpdates,
-    Nodes(NodesRequest),
+    /// Of this panel with nodes.
+    Nodes(Panel, NodesRequest),
     /// The round menu, with the tools of this panel.
     OpenTools(Panel),
     /// Move, scale or turn what is picked with the pointer, until he clicks.
@@ -202,11 +204,13 @@ pub struct App {
     /// What he has chosen in the settings window.
     pub preferences: Preferences,
     pub export: ExportDesk,
+    /// The films of Render.
+    pub films: Films,
     /// New versions of the app itself.
     pub updates: app_update::Updates,
     /// The window keeps this right.
     pub layout: LayoutFacts,
-    /// The panel under the pointer: keys and tools are for that one.
+    /// The panel under the pointer: keys and tools are for that one. Set it with [`App::enter_panel`].
     pub panel: Option<Panel>,
     /// A new number each time a key goes down, `None` when none is held. Steps made while it is held become one.
     pub held_key: Option<u64>,

@@ -158,6 +158,8 @@ pub struct ParamSpec {
     /// In a graph a picture on this value counts pixel by pixel. If not, the average of the picture counts for all of it:
     /// a rotation turns the picture as a whole.
     pub per_pixel: bool,
+    /// Decides how something is made, not what is seen: no keyframes, and no wire goes into it.
+    pub setting: bool,
 }
 
 impl ParamSpec {
@@ -185,6 +187,7 @@ impl ParamSpec {
             counts: Shown::Always,
             per_letter: false,
             per_pixel: false,
+            setting: false,
         }
     }
 
@@ -272,6 +275,11 @@ impl ParamSpec {
     pub const fn per_pixel(mut self) -> Self {
         self.per_pixel = true;
         self
+    }
+
+    pub const fn setting(mut self) -> Self {
+        self.setting = true;
+        self.not_keyable()
     }
 
     /// One number for the whole picture, also when a picture is wired to it.

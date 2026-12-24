@@ -26,6 +26,29 @@ pub const MATH: &[&str] = &[
 pub const COMPARE: &[&str] = &["less_than", "less_equal", "greater_than", "greater_equal", "equal", "not_equal"];
 pub const LOGIC: &[&str] = &["and", "or", "not", "xor", "xnor", "nand", "nor", "nimply", "imply"];
 
+/// The kinds of film an Output can make: only what the app can really write. `app_media::FilmKind` has the same.
+#[rustfmt::skip]
+pub const FILM_KINDS: &[&str] =
+    &["prores_422_proxy", "prores_422_lt", "prores_422", "prores_422_hq", "prores_4444", "prores_4444_xq"];
+const WITH_ALPHA: &[&str] = &["prores_4444", "prores_4444_xq"];
+/// `source` = as the comp has it.
+pub const FILM_RATES: &[&str] = &["source", "23.976", "24", "25", "29.97", "30", "50", "59.94", "60"];
+
+/// How a picture is put on a canvas of another size.
+const FRAME_FIT: ParamSpec = ParamSpec::choice("frame_fit", &["fit", "fill", "stretch", "original"], "fit").setting();
+
+const fn canvas(key: &'static str) -> ParamSpec {
+    ParamSpec::new(key, DefaultValue::Pair(1920.0, 1080.0))
+        .range(16.0, 16384.0)
+        .unit(Unit::Pixels)
+        .feel(1.0, 10.0, 0)
+        .setting()
+}
+
+const fn film_frame(key: &'static str, default: f64) -> ParamSpec {
+    plain(key, default).unit(Unit::Frames).feel(0.2, 5.0, 0).when(Shown::Is("film_range", &["own"])).setting()
+}
+
 /// The node that stands for a graph inside another one, and the effect that puts one on a layer. Both point at it with
 /// this value.
 pub const GRAPH: &str = "graph";
@@ -139,6 +162,35 @@ pub static NODES: &[ItemSpec] = &[
     node!("time_offset", [plain("time_offset", -5.0).unit(Unit::Frames).feel(0.1, 5.0, 0).whole()]),
     node!("repeat_in", [ParamSpec::number("repeat_rounds", 3.0).range(0.0, 1000.0).feel(0.05, 1.0, 0)]),
     node!("repeat_out", []),
+    node!("comp_source", [ParamSpec::picker("comp", ThingKind::Comp)]),
+    node!("resize", [canvas("canvas_size"), FRAME_FIT]),
+    node!(
+        "file_output",
+        [
+            ParamSpec::choice("film_kind", FILM_KINDS, "prores_422_hq").setting(),
+            ParamSpec::switch("film_alpha", true).when(Shown::Is("film_kind", WITH_ALPHA)).setting(),
+            // `auto` = Rec.709. HDR is never chosen for him.
+            ParamSpec::choice(
+                "color_profile",
+                &["auto", "rec709", "display_p3", "rec2020", "rec2100_pq", "rec2100_hlg"],
+                "auto",
+            )
+            .setting(),
+            ParamSpec::choice("film_size", &["source", "own"], "source").apart().setting(),
+            canvas("canvas_size").when(Shown::Is("film_size", &["own"])),
+            FRAME_FIT.when(Shown::Is("film_size", &["own"])),
+            ParamSpec::choice("film_rate", FILM_RATES, "source").setting(),
+            ParamSpec::choice("film_range", &["source", "own"], "source").setting(),
+            // The last one is in the film too.
+            film_frame("range_first", 0.0),
+            film_frame("range_last", 249.0),
+            ParamSpec::switch("film_sound", true).setting(),
+            ParamSpec::choice("if_file_exists", &["new_version", "replace"], "new_version").apart().setting(),
+            // Empty = the name of the comp, and where films go.
+            ParamSpec::new("file_name", DefaultValue::Text("")).hidden().setting(),
+            ParamSpec::new("file_folder", DefaultValue::Text("")).hidden().setting(),
+        ],
+    ),
 ];
 
 /// Values an effect only has as a node. Map Range works on one number too, when it has no picture.

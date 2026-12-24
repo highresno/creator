@@ -552,7 +552,7 @@ mod tests {
         let mut a = edit();
         assert!(a.split(Viewer, true, 0.3, true));
         assert_eq!(shown(&a), [Nodes, Viewer, Properties, Timeline]);
-        assert!(a.split(Viewer, true, 0.5, false));
+        assert!(a.split(Viewer, true, 0.5, false) && a.split(Viewer, true, 0.5, false));
         assert!(!a.split(Viewer, true, 0.5, false), "every panel is shown");
     }
 

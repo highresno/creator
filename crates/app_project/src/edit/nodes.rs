@@ -37,8 +37,18 @@ impl Edit<'_> {
         Ok(graph)
     }
 
+    /// A graph where comps come in and files go out. Empty.
+    pub fn new_file_graph(&mut self, name: Name, fps: Fps) -> Result<GraphId, EditError> {
+        let graph = self.add_graph(name, fps);
+        self.graph(graph)?.makes_files = true;
+        Ok(graph)
+    }
+
     /// A new node with the default of every value. A menu starts with two lines.
     pub fn add_node(&mut self, graph: GraphId, kind: &str, at: [f64; 2]) -> Result<ItemId, EditError> {
+        if !self.graph(graph)?.may_hold(kind) {
+            return Err(refused("this graph can not have such a node"));
+        }
         let node = self.add_item(Thing::Graph(graph), Family::Node, kind)?;
         let home = self.graph(graph)?;
         home.places.insert(node, at);
@@ -60,6 +70,9 @@ impl Edit<'_> {
     pub fn add_group_node(&mut self, graph: GraphId, inner: GraphId, at: [f64; 2]) -> Result<ItemId, EditError> {
         if self.project.graph_holds(inner, graph) {
             return Err(refused("a group can not hold itself"));
+        }
+        if self.graph(inner)?.makes_files {
+            return Err(refused("what makes files can not be a group"));
         }
         let node = self.add_node(graph, kind::GROUP, at)?;
         self.item(node)?.params.insert(GRAPH, Prop::fixed(Value::Ref(Some(Thing::Graph(inner)))));
@@ -301,7 +314,10 @@ impl Edit<'_> {
         let nodes = Self::with_mates(from, source, nodes);
         let mut new = BTreeMap::new();
         let mut copies = Vec::new();
-        for item in home.nodes().iter().filter(|n| nodes.contains(&n.id) && n.kind.as_str() != kind::OUT) {
+        let there = self.project.graph(to).ok_or(EditError::Missing("the graph"))?;
+        let fits = |kind: &str| kind != kind::OUT && there.may_hold(kind);
+        let fits: Vec<_> = home.nodes().iter().filter(|n| nodes.contains(&n.id) && fits(n.kind.as_str())).collect();
+        for item in fits {
             if from.graph_of(item).is_some_and(|inner| self.project.graph_holds(inner, to)) {
                 continue;
             }
@@ -386,6 +402,7 @@ impl Edit<'_> {
         let copy = self.add_graph(name, old.fps);
         let new = self.graph(copy)?;
         (new.inputs, new.outputs, new.sections) = (old.inputs.clone(), old.outputs.clone(), old.sections.clone());
+        new.makes_files = old.makes_files;
         let all: BTreeSet<ItemId> = old.nodes().iter().map(|n| n.id).collect();
         let nodes = self.copy_nodes(from, graph, &all, copy, [0.0; 2])?;
         for end in old.nodes().iter().filter(|n| n.kind.as_str() == kind::OUT) {
@@ -450,6 +467,9 @@ impl Edit<'_> {
             return Err(refused("a group can not hold itself"));
         }
         let code = if let SwapTo::Kind(kind) = to { kind.as_str() } else { kind::GROUP };
+        if !wiring.graph.may_hold(code) {
+            return Err(refused("this graph can not have such a node"));
+        }
         let spec = schema::item(Family::Node, code).ok_or(EditError::Missing("that kind of node"))?;
         let home = self.graph(graph)?;
         home.links.retain(|l| l.from.node != node && l.to.node != node);

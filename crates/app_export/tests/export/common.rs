@@ -50,7 +50,7 @@ pub struct Painter {
 
 impl PictureSource for Painter {
     fn picture(&mut self, ask: &PictureAsk<'_>) -> Result<RgbaImage, PictureFault> {
-        let frame = ask.frame.0;
+        let frame = ask.frame.floor() as i64;
         assert!(self.panic_at != Some(frame), "as when the engine breaks down");
         if self.fault_at == Some(frame) {
             return Err(PictureFault::Engine("no memory left on the graphics card".into()));
@@ -145,7 +145,9 @@ impl Scene {
             project: Arc::clone(self.store.project()),
             expressions: None,
             comp: self.comp,
+            output: None,
             range: None,
+            sound: true,
             path: self.path("film.mov"),
             replace: false,
             kind: FilmKind::Prores4444,

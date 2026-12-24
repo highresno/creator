@@ -92,7 +92,7 @@ pub(super) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect) -> Option<Taken> {
     taken
 }
 
-fn heading(ui: &Ui, room: Rect, label: &str) {
+pub(super) fn heading(ui: &Ui, room: Rect, label: &str) {
     let at = pos2(room.left() + tokens::SPACE_2, room.top() + tokens::TILE / 2.0);
     text(ui.painter(), at, Align2::LEFT_CENTER, app_labels::text(label), Type::LabelStrong, tokens::TEXT);
 }

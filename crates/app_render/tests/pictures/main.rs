@@ -10,6 +10,7 @@ mod graphs;
 mod layers;
 mod masks;
 mod outlines;
+mod outputs;
 mod scene;
 mod shapes;
 mod smalls;

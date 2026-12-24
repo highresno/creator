@@ -160,7 +160,7 @@ impl App {
             ThingKind::Mask => comp.into_iter().flat_map(|c| c.masks()).map(|m| Thing::Mask(m.id)).collect(),
             ThingKind::Media => project.media().map(|m| Thing::Media(m.id)).collect(),
             ThingKind::Comp => project.comps().map(|c| Thing::Comp(c.id)).collect(),
-            ThingKind::Graph => project.graphs().map(|g| Thing::Graph(g.id)).collect(),
+            ThingKind::Graph => project.graphs().filter(|g| !g.makes_files).map(|g| Thing::Graph(g.id)).collect(),
             _ => Vec::new(),
         }
     }

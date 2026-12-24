@@ -1,11 +1,14 @@
-//! The Nodes panel: a graph on a canvas, the list of its inputs beside it, and which graph it is in the head.
+//! The Nodes panel: a graph on a canvas, the list of its inputs beside it, and which graph it is in the head. Render is
+//! the same with graphs that make files, and the list of films beside the canvas.
 //!
-//! All that one panel remembers is in [`Nodes`], so a second panel with nodes is a second one of these.
+//! All that one panel remembers is in [`Nodes`], so each of them has one of these.
 
 mod canvas;
 mod details;
 mod draw;
+mod films;
 mod menus;
+mod output;
 mod palette;
 pub(crate) mod picker;
 mod seen;
@@ -28,12 +31,17 @@ pub struct Nodes {
     palette: Option<Palette>,
 }
 
-fn colors() -> Id {
-    Id::unique("label_of_nodes")
+/// Both panels may be on screen: what floats belongs to one of them.
+fn floating_id(desk: &Desk, name: &'static str) -> Id {
+    Id::unique((name, desk.app.session.nodes.panel().code()))
 }
 
-fn kept_graphs() -> Id {
-    Id::unique("graphs_in_library")
+fn colors(desk: &Desk) -> Id {
+    floating_id(desk, "label_of_nodes")
+}
+
+fn kept_graphs(desk: &Desk) -> Id {
+    floating_id(desk, "graphs_in_library")
 }
 
 impl Nodes {
@@ -58,7 +66,9 @@ impl Nodes {
             let at = self.canvas.on_screen(dropped.at);
             self.palette = Some(Palette::for_wire(desk, at, &dropped));
         }
-        if has_side
+        if has_side && desk.app.session.nodes.in_render() {
+            panel::inside(ui, side, "films", |ui| films::show(ui, desk, side));
+        } else if has_side
             && let Some((key, at)) = panel::inside(ui, side, "side", |ui| side::show(ui, desk, side))
             && canvas.contains(at)
         {
@@ -81,8 +91,8 @@ impl Nodes {
         match what {
             NodesRequest::Palette => self.palette = Some(Palette::all(desk, at)),
             NodesRequest::Swap => self.palette = Some(Palette::swap(desk, at)),
-            NodesRequest::TakeFromLibrary => menu::open(ctx, kept_graphs(), at, tokens::NODES_PICKER),
-            NodesRequest::PickColor => label_menu::open(ctx, colors()),
+            NodesRequest::TakeFromLibrary => menu::open(ctx, kept_graphs(desk), at, tokens::NODES_PICKER),
+            NodesRequest::PickColor => label_menu::open(ctx, colors(desk)),
             NodesRequest::FramePicked => self.canvas.bring_into_view(false),
             NodesRequest::FrameAll => self.canvas.bring_into_view(true),
         }
@@ -94,8 +104,9 @@ impl Nodes {
         }
         let first = desk.app.picked_nodes().first().map(|n| n.id);
         let now = first.and_then(|n| desk.app.open_graph()?.look(n).color);
-        label_menu::show(ctx, desk, colors(), now.as_deref(), |app, color| app.color_nodes(color));
-        menu::searched(ctx, kept_graphs(), |m, typed| {
+        let id = colors(desk);
+        label_menu::show(ctx, desk, id, now.as_deref(), |app, color| app.color_nodes(color));
+        menu::searched(ctx, kept_graphs(desk), |m, typed| {
             let library = desk.app.library.clone();
             for (number, kept) in library.iter() {
                 let words = kept.name();

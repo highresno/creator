@@ -64,7 +64,7 @@ fn on_a_node(app: &App) -> Result<Vec<(Socket, bool)>, Reason> {
 fn can_expose(app: &App) -> Result<(), Reason> {
     let sockets = on_a_node(app)?;
     when(sockets.iter().any(|(_, wired)| !wired), "is_linked")?;
-    super::adding::can_change_inputs(app)
+    super::adding::can_add_inputs(app)
 }
 
 fn can_unlink(app: &App) -> Result<(), Reason> {
@@ -86,9 +86,9 @@ type All = Rc<BTreeMap<Address, Wired>>;
 /// What they were worked out from.
 type From = (u64, Option<Moment>, ShownGraph);
 
-/// The last ones.
+/// The last ones, of each panel with nodes.
 #[derive(Default)]
-pub(crate) struct WiredValues(Option<(From, All)>);
+pub(crate) struct WiredValues([Option<(From, All)>; 2]);
 
 /// Only the engine has the pictures. A number that needs one is not known here.
 struct Asked(Cell<bool>);
@@ -109,12 +109,14 @@ impl App {
 
     fn wired_values(&self) -> Option<All> {
         let now = (self.store.revision(), self.now(), self.shown_graph()?);
-        let mut kept = self.wired.borrow_mut();
-        if let Some((_, all)) = kept.0.as_ref().filter(|(from, _)| *from == now) {
+        let mut all_kept = self.wired.borrow_mut();
+        let [of_layers, of_files] = &mut all_kept.0;
+        let kept = if self.session.nodes.in_render() { of_files } else { of_layers };
+        if let Some((_, all)) = kept.as_ref().filter(|(from, _)| *from == now) {
             return Some(Rc::clone(all));
         }
         let all = Rc::new(self.work_out(&now.2));
-        kept.0 = Some((now, Rc::clone(&all)));
+        *kept = Some((now, Rc::clone(&all)));
         Some(all)
     }
 

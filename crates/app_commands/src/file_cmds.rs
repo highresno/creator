@@ -38,6 +38,7 @@ impl App {
         self.session.view = old.view;
         self.session.view.picked_guide = None;
         self.requests.clear();
+        self.films.leave_project();
         self.store = store;
         self.files.drop_asked();
         self.scenes.forget();

@@ -27,6 +27,7 @@ impl Edit<'_> {
         let value = spec.accept(value).ok_or_else(|| EditError::BadValue(format!("{value:?} for {}", spec.key)))?;
         let new: KeyId = self.new_id();
         let prop = self.prop(at)?;
+        let was = prop.base.clone();
         if prop.is_animated() || (auto_key && spec.keyable) {
             prop.set_key(frame, value.clone(), new);
         } else {
@@ -34,6 +35,9 @@ impl Edit<'_> {
         }
         if let (Thing::Layer(id), Value::Font(font), "font") = (at.owner, &value, at.param.as_str()) {
             fill_axes(&mut self.layer(id)?.params, font);
+        }
+        if matches!(at.param.as_str(), "film_size" | "film_range") {
+            self.begin_with_the_comp(at, &was, &value);
         }
         Ok(())
     }

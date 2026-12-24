@@ -4,6 +4,7 @@ mod carry;
 mod flat;
 mod logic;
 mod numbers;
+mod output;
 mod ports;
 
 use crate::schema::{Choices, DefaultValue, ParamSpec, Unit};
@@ -18,6 +19,7 @@ pub use carry::brightness;
 pub use flat::{Flat, Source, Spot};
 pub use logic::{chance, compare, from_hsv, logic, logic_table, map_range, math, to_hsv};
 pub use numbers::{NoPictures, Numbers, Pictures, Ran, Round, Values};
+pub use output::FilmFacts;
 pub use ports::{Port, Wiring};
 
 /// Nodes that work a picture or a value out. Shared by everything that points at it.
@@ -56,6 +58,9 @@ pub struct Graph {
     /// Its number in his library, when it is kept there for other projects.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<Arc<str>>,
+    /// Comps come in and files go out: it belongs to no layer and stands in no other graph.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub makes_files: bool,
 }
 
 /// A wire between two nodes. An input has at most one.
@@ -205,7 +210,17 @@ pub mod kind {
     pub const REPEAT_IN: &str = "repeat_in";
     pub const REPEAT_OUT: &str = "repeat_out";
     pub const MENU: &str = "menu_switch";
+    /// A whole comp. Only in a graph that makes files, so a comp can never hold itself.
+    pub const COMP: &str = "comp_source";
+    pub const RESIZE: &str = "resize";
+    /// Everything that comes into it becomes one file.
+    pub const FILE: &str = "file_output";
     pub use crate::schema::GRAPH_EFFECT as EFFECT;
+
+    /// The kinds that only a graph that makes files can have.
+    pub fn is_for_files(kind: &str) -> bool {
+        matches!(kind, COMP | RESIZE | FILE)
+    }
 }
 
 /// The picture on the header, and the socket of a node with one output.
@@ -236,11 +251,17 @@ impl Graph {
             lists: BTreeMap::new(),
             repeats: BTreeMap::new(),
             library: None,
+            makes_files: false,
         }
     }
 
     pub fn is_group(&self) -> bool {
         self.outputs.is_some()
+    }
+
+    /// Can this kind of node lie here? What makes files has no picture from outside and no end of its own.
+    pub fn may_hold(&self, kind: &str) -> bool {
+        if self.makes_files { !matches!(kind, kind::IN | kind::OUT) } else { !kind::is_for_files(kind) }
     }
 
     pub fn nodes(&self) -> &[Item] {
@@ -347,6 +368,9 @@ impl Socket {
 
 impl Flow {
     pub fn of(spec: &ParamSpec) -> Self {
+        if spec.setting {
+            return Self::Other;
+        }
         Self::of_value(&spec.default_value(crate::schema::Sizes::none()), spec.kind())
     }
 

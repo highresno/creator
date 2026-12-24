@@ -72,6 +72,11 @@ impl<'a> Numbers<'a> {
         Self { rounds: self.rounds.clone(), ..Self::new(self.flat, self.eval, moment) }
     }
 
+    /// What a value is by itself at this moment, whatever is wired to it.
+    pub fn own_value(&self, at: &Address) -> Option<Value> {
+        self.eval.value(at, self.moment)
+    }
+
     /// What a value of a node is, with what is wired to it.
     pub fn value(&self, spot: &Spot, key: &str, pictures: &dyn Pictures) -> Option<Value> {
         let item = self.flat.item(spot)?;

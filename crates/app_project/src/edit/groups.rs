@@ -32,7 +32,7 @@ fn refused(why: &str) -> EditError {
 fn movable(project: &Project, graph: GraphId, nodes: &BTreeSet<ItemId>) -> BTreeSet<ItemId> {
     let Some(home) = project.graph(graph) else { return BTreeSet::new() };
     let is_end = |n: &ItemId| home.is_kind(*n, kind::IN) || home.is_kind(*n, kind::OUT);
-    let there = |n: &ItemId| home.node(*n).is_some() && !is_end(n);
+    let there = |n: &ItemId| home.node(*n).is_some_and(|i| !kind::is_for_files(i.kind.as_str())) && !is_end(n);
     Edit::with_mates(project, graph, nodes).into_iter().filter(there).collect()
 }
 

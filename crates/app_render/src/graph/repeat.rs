@@ -106,10 +106,8 @@ impl Walk<'_, '_> {
     /// Its own values as they are now, and all that is in it when it is a group.
     fn key_of_node(&self, spot: &Spot, item: &Item) -> u64 {
         let owner = Thing::Item(item.id);
-        let moment = self.numbers.moment();
         let specs = self.project().specs(owner);
-        let eval = self.stage.borrow().eval.used_by(self.site.layer.id);
-        let values: Vec<_> = specs.iter().map(|s| eval.value(&Address::new(owner, &s.key), moment)).collect();
+        let values: Vec<_> = specs.iter().map(|s| self.numbers.own_value(&Address::new(owner, &s.key))).collect();
         let inner = if item.kind.as_str() == kind::GROUP { self.project().graph_of(item) } else { None };
         let inner = inner.and_then(|g| self.project().graph(g));
         let nodes: Vec<u64> =

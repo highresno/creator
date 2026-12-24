@@ -110,6 +110,8 @@ impl EnginePicture {
     /// Asks when something has changed, and gives the newest picture there is.
     pub fn picture(&mut self, desk: &mut Desk, wanted: WantedPicture) -> Option<ShownPicture> {
         self.take_finished(desk);
+        // The viewer shows layers, also while he works in Render.
+        let at_hand = desk.app.session.nodes.turn_to(None);
         let watched = watched(desk);
         let app = &desk.app;
         if let Some(comp) = app.session.comp {
@@ -135,6 +137,7 @@ impl EnginePicture {
                 self.asked = Some(Asked { revision, round, shot, fonts, arrived, is_waiting: false });
             }
         }
+        desk.app.session.nodes.turn_to(Some(at_hand));
         self.shown
     }
 

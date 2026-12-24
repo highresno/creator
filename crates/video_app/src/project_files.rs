@@ -2,7 +2,6 @@
 
 use crate::Window;
 use crate::file_dialogs::{Dialog, show_in_folder};
-use crate::picture::EnginePicture;
 use app_commands::{ExportProgress, FileRequest, FilesFor, Notice};
 use app_format::{EXTENSION, FileError};
 use app_project::Store;
@@ -53,11 +52,18 @@ impl Window {
             }
             FileRequest::ChooseExportPlace => {
                 let path = &self.desk.app.export.path;
-                self.dialogs.save_film(path, frame);
+                self.dialogs.save_film(Dialog::ExportPlace, path, frame);
             }
-            FileRequest::StartExport => {
-                let gpu = self.picture.as_ref().map(EnginePicture::gpu);
-                self.films.start(&mut self.desk.app, gpu);
+            FileRequest::StartExport => self.films.start(&mut self.desk.app),
+            FileRequest::ChooseFilmPlace(output) => {
+                if let Some((path, _)) = self.desk.app.film_place(output) {
+                    self.dialogs.save_film(Dialog::FilmPlace(output), &path, frame);
+                }
+            }
+            FileRequest::ShowFilm(output) => {
+                if let Some(ExportProgress::Done(path)) = self.desk.app.films.of(output).map(|f| &f.progress) {
+                    show_in_folder(path);
+                }
             }
             FileRequest::ShowExport => {
                 if let ExportProgress::Done(path) = &self.desk.app.export.progress {
@@ -78,6 +84,10 @@ impl Window {
             (Dialog::OpenProject, Some(file)) => self.open_project(file),
             (Dialog::SaveProjectAs, Some(file)) => self.save_project_as(file),
             (Dialog::ExportPlace, Some(file)) => self.desk.app.export.put_in(file.clone()),
+            (Dialog::FilmPlace(output), Some(file)) => {
+                let done = self.desk.app.put_film_in(output, file);
+                self.desk.check(done);
+            }
             (Dialog::Font, Some(file)) => self.open_font(file),
             (_, None) => {}
         }

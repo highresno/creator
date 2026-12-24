@@ -25,17 +25,20 @@ pub(super) fn commands() -> Vec<Command> {
     let mut out: Vec<Command> = kinds()
         .map(|kind| {
             let run = move |app: &mut App| app.add_to_graph(What::Kind(kind.to_owned()), None);
-            Command::new(format!("nodes.add_{kind}"), Need::Check(a_graph), ActsOn::NotLayers, run)
+            let need = if kind::is_for_files(kind) { a_file_graph } else { a_graph };
+            Command::new(format!("nodes.add_{kind}"), Need::Check(need), ActsOn::NotLayers, run)
         })
         .collect();
     out.extend([
-        add("nodes.add_inputs".into(), |app| app.add_to_graph(What::Kind(kind::IN.into()), None)),
+        Command::new("nodes.add_inputs", Need::Check(with_inputs), ActsOn::NotLayers, |app| {
+            app.add_to_graph(What::Kind(kind::IN.into()), None)
+        }),
         add("nodes.add_repeat".into(), |app| app.add_to_graph(What::Repeat, None)),
         add("nodes.add_frame".into(), add_frame),
-        Command::new("nodes.add_layer_input", Need::Check(can_change_inputs), ActsOn::AllUsers, |app| {
+        Command::new("nodes.add_layer_input", Need::Check(can_add_inputs), ActsOn::AllUsers, |app| {
             app.add_input(GraphInput::picture(Name::Word("name.layer".into())))
         }),
-        add("nodes.add_section".into(), |app| {
+        Command::new("nodes.add_section", Need::Check(with_inputs), ActsOn::NotLayers, |app| {
             let (Some(graph), input) = (open(app), app.session.nodes.input.clone()) else { return Ok(()) };
             let place = app.place();
             app.store.edit("nodes.add_section", place, |e| {
@@ -44,11 +47,11 @@ pub(super) fn commands() -> Vec<Command> {
             })
         }),
         add("nodes.palette".into(), |app| {
-            app.requests.push(ViewRequest::Nodes(NodesRequest::Palette));
+            app.requests.push(ViewRequest::Nodes(app.session.nodes.panel(), NodesRequest::Palette));
             Ok(())
         }),
         Command::new("nodes.swap", Need::Check(|a| a_node(a, can_swap)), ActsOn::NotLayers, |app| {
-            app.requests.push(ViewRequest::Nodes(NodesRequest::Swap));
+            app.requests.push(ViewRequest::Nodes(app.session.nodes.panel(), NodesRequest::Swap));
             Ok(())
         }),
     ]);
@@ -57,6 +60,23 @@ pub(super) fn commands() -> Vec<Command> {
 
 fn open(app: &App) -> Option<GraphId> {
     app.shown_graph().map(|s| s.graph)
+}
+
+fn a_file_graph(app: &App) -> Result<(), Reason> {
+    when(app.session.nodes.in_render(), "only_in_render")?;
+    a_graph(app)?;
+    when(app.open_graph().is_some_and(|g| g.makes_files), "is_a_group")
+}
+
+/// What makes files gets nothing from outside.
+fn with_inputs(app: &App) -> Result<(), Reason> {
+    a_graph(app)?;
+    when(app.open_graph().is_some_and(|g| !g.makes_files), "not_in_render")
+}
+
+pub(super) fn can_add_inputs(app: &App) -> Result<(), Reason> {
+    with_inputs(app)?;
+    can_change_inputs(app)
 }
 
 /// Everybody who uses the graph gets the new value, so none of them may be locked.
@@ -160,9 +180,10 @@ impl App {
         let plain = |what, of| Offer { what, pulled: None, of, socket: None, near: true };
         let mut new = vec![(What::Repeat, OfferOf::Repeat)];
         new.extend(kinds().map(|k| (What::Kind(k.to_owned()), OfferOf::Kind(k))));
-        let groups = project.graphs().filter(|g| !project.graph_holds(g.id, shown.graph));
+        let groups = project.graphs().filter(|g| !g.makes_files && !project.graph_holds(g.id, shown.graph));
         new.extend(groups.map(|g| (What::Group(g.id), OfferOf::Group(g.id))));
-        let is_group = project.graph(shown.graph).is_some_and(|g| g.is_group());
+        let Some(open) = project.graph(shown.graph) else { return Vec::new() };
+        let has_room = |what: &What| !matches!(what, What::Kind(kind) if !open.may_hold(kind));
         let Some(from) = from else {
             new.push((What::Kind(kind::IN.into()), OfferOf::Kind(kind::IN)));
             new.push((What::Kind(kind::FRAME.into()), OfferOf::Kind(kind::FRAME)));
@@ -172,12 +193,12 @@ impl App {
                 (what, OfferOf::Library(Arc::clone(number)))
             });
             new.extend(brought);
-            return new.into_iter().map(|(what, of)| plain(what, of)).collect();
+            return new.into_iter().filter(|(what, _)| has_room(what)).map(|(what, of)| plain(what, of)).collect();
         };
-        if matches!(from, OfferFrom::Input(_)) && !is_group {
+        if matches!(from, OfferFrom::Input(_)) && !open.is_group() && !open.makes_files {
             new.push((layer_picture(), OfferOf::LayerPicture));
         }
-        for (what, of) in new {
+        for (what, of) in new.into_iter().filter(|(what, _)| has_room(what)) {
             out.extend(self.on_wire(shown.graph, from, &what, &of));
         }
         // What fits as it is comes first; the rest stays in its order.
@@ -235,8 +256,11 @@ impl App {
     /// What the picked nodes can become.
     pub fn swap_offers(&self) -> Vec<(OfferOf, SwapTo)> {
         let (Some(graph), project) = (open(self), self.store.project()) else { return Vec::new() };
-        let kinds = kinds().filter(|k| *k != kind::REROUTE).map(|k| (OfferOf::Kind(k), SwapTo::Kind(k.to_owned())));
-        let groups = project.graphs().filter(|g| !project.graph_holds(g.id, graph));
+        let Some(open) = project.graph(graph) else { return Vec::new() };
+        let kinds = kinds()
+            .filter(|k| *k != kind::REROUTE && open.may_hold(k))
+            .map(|k| (OfferOf::Kind(k), SwapTo::Kind(k.to_owned())));
+        let groups = project.graphs().filter(|g| !g.makes_files && !project.graph_holds(g.id, graph));
         kinds.chain(groups.map(|g| (OfferOf::Group(g.id), SwapTo::Group(g.id)))).collect()
     }
 }
@@ -274,7 +298,7 @@ fn free_inputs(project: &Project, graph: GraphId, node: ItemId) -> Vec<Free> {
 
 /// An effect that has no graph yet gets the first there is in the project. When there are others he chooses.
 pub(crate) fn first_graph(e: &mut Edit<'_>, effects: &[ItemId], fps: app_time::Fps) -> Result<(), EditError> {
-    if e.project().graphs().any(|g| !g.is_group()) {
+    if e.project().graphs().any(|g| !g.is_group() && !g.makes_files) {
         return Ok(());
     }
     let graph = super::graphs::new_graph(e, fps)?;

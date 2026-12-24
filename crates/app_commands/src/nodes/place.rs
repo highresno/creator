@@ -7,7 +7,7 @@ use super::view::CopiedNodes;
 use crate::App;
 use app_project::graph::{Flow, OUT, kind};
 use app_project::{
-    Address, Edit, EditError, GraphId, ItemId, MediaId, MediaKind, Name, ParamKey, Project, Socket, Thing, Value,
+    Address, Edit, EditError, GraphId, ItemId, MediaKind, Name, ParamKey, Project, Socket, Thing, Value,
 };
 use app_time::Frame;
 use std::collections::{BTreeMap, BTreeSet};
@@ -315,27 +315,33 @@ impl App {
         Ok(())
     }
 
-    /// The files among these that a node can show.
-    pub fn for_nodes(&self, things: &[Thing]) -> Vec<MediaId> {
+    /// Those among these that a node can show: files, and in Render also comps.
+    pub fn for_nodes(&self, things: &[Thing]) -> Vec<Thing> {
         let project = self.store.project();
-        let is_seen = |m: &MediaId| project.media_item(*m).is_some_and(|m| m.facts.kind != MediaKind::Audio);
-        let media = things.iter().filter_map(|t| if let Thing::Media(id) = t { Some(*id) } else { None });
-        media.filter(is_seen).collect()
+        let is_seen = |thing: &Thing| match thing {
+            Thing::Media(m) => project.media_item(*m).is_some_and(|m| m.facts.kind != MediaKind::Audio),
+            Thing::Comp(_) => self.session.nodes.in_render(),
+            _ => false,
+        };
+        things.iter().copied().filter(is_seen).collect()
     }
 
-    /// Files he let go of over the canvas: a node for each, below each other.
+    /// What he let go of over the canvas: a node for each, below each other.
     pub fn add_media_nodes(&mut self, things: &[Thing], at: [f64; 2]) -> Result<(), EditError> {
         let Some(graph) = self.shown_graph().map(|s| s.graph) else { return Ok(()) };
-        let media = self.for_nodes(things);
+        let things = self.for_nodes(things);
         let nodes = self.store.edit("step.add_nodes", self.place(), |e| {
-            let add = |(n, media): (usize, &MediaId)| {
+            let add = |(n, thing): (usize, &Thing)| {
                 let place = [at[0] - HELD_AT[0], at[1] - HELD_AT[1] + n as f64 * MEDIA_APART].map(board::grid);
-                let node = e.add_node(graph, "image", place)?;
-                let value = Value::Ref(Some(Thing::Media(*media)));
-                e.change_value(&Address::new(Thing::Item(node), "media"), Frame(0), &value, false)?;
+                let (kind, param) = match thing {
+                    Thing::Comp(_) => (kind::COMP, "comp"),
+                    _ => ("image", "media"),
+                };
+                let node = e.add_node(graph, kind, place)?;
+                e.change_value(&Address::new(Thing::Item(node), param), Frame(0), &Value::Ref(Some(*thing)), false)?;
                 Ok(node)
             };
-            media.iter().enumerate().map(add).collect::<Result<Vec<_>, EditError>>()
+            things.iter().enumerate().map(add).collect::<Result<Vec<_>, EditError>>()
         })?;
         self.pick_nodes(nodes);
         Ok(())

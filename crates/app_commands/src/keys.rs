@@ -13,10 +13,12 @@ pub enum Panel {
     Properties,
     Nodes,
     Media,
+    /// The same canvas as Nodes: comps go in, files come out.
+    Render,
 }
 
 impl Panel {
-    pub const ALL: [Self; 5] = [Self::Viewer, Self::Timeline, Self::Properties, Self::Nodes, Self::Media];
+    pub const ALL: [Self; 6] = [Self::Viewer, Self::Timeline, Self::Properties, Self::Nodes, Self::Media, Self::Render];
 
     pub fn code(self) -> &'static str {
         match self {
@@ -25,6 +27,7 @@ impl Panel {
             Self::Properties => "properties",
             Self::Nodes => "nodes",
             Self::Media => "media",
+            Self::Render => "render",
         }
     }
 }
@@ -58,15 +61,18 @@ const fn media(key: &'static str, command: &'static str) -> KeyBinding {
 pub const TWICE: f64 = 0.35;
 
 /// All but Media, where a letter is typed into its search.
-const TOOL_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties, Panel::Nodes];
+const TOOL_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties, Panel::Nodes, Panel::Render];
+
+/// Two panels, one canvas: what a key does with a node it does in both.
+const NODE_PANELS: &[Panel] = &[Panel::Nodes, Panel::Render];
 
 const fn nodes(key: &'static str, command: &'static str) -> KeyBinding {
-    KeyBinding { key, panels: &[Panel::Nodes], command }
+    KeyBinding { key, panels: NODE_PANELS, command }
 }
 
 /// F2 there is about layers; media have a name of their own to change.
 const NAMED: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties];
-/// In Nodes Tab goes into a group first.
+/// In Nodes and Render Tab goes into a group first.
 const MAXIMIZED: &[Panel] = &[Panel::Viewer, Panel::Timeline, Panel::Properties, Panel::Media];
 const LAYER_PANELS: &[Panel] = &[Panel::Viewer, Panel::Timeline];
 
@@ -271,10 +277,14 @@ mod tests {
             let lines = include_str!("../approved-keys.tsv").lines();
             plain.is_some_and(|p| lines.into_iter().any(|l| l.starts_with(&p) && l.contains("(Ctrl = ")))
         };
+        // Render is the canvas of Nodes with the same commands, so what he approved for Nodes counts there. A key that is
+        // only for Render needs a line of its own.
+        let code = |p: &Panel| if *p == Panel::Render { Panel::Nodes.code() } else { p.code() };
         for b in BINDINGS {
+            assert!(b.panels != [Panel::Render], "{} is only for Render: ask Magnus first", b.key);
             let everywhere = approved.contains(&("*", b.key));
             let here = !b.panels.is_empty()
-                && b.panels.iter().all(|p| approved.contains(&(p.code(), b.key)) || with_ctrl(p, b.key));
+                && b.panels.iter().all(|p| approved.contains(&(code(p), b.key)) || with_ctrl(p, b.key));
             assert!(everywhere || here, "{} for {} is not in approved-keys.tsv: ask Magnus first", b.key, b.command);
         }
     }

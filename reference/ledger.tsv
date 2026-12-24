@@ -589,3 +589,16 @@ command.scene.make_all	11	not_verified	video_app/tests/window/scenes.rs::a_scene
 command.scene.add_layers	11	not_verified	video_app/tests/window/scenes.rs::a_scene_is_seen_made_ready_and_exported
 command.scene.retry	11	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.scene.install_addon	11	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.add_comp_source	5	not_verified	app_commands/tests/render.rs::a_comp_that_is_sent_gets_an_output_of_its_own
+command.nodes.add_file_output	5	not_verified	app_render/tests/pictures/outputs.rs::a_comp_right_into_an_output_is_the_comp
+command.nodes.add_resize	5	not_verified	app_render/tests/pictures/outputs.rs::a_resize_fits_fills_and_stretches
+command.render.add_comp	5	not_verified	app_commands/tests/render.rs::a_comp_that_is_sent_gets_an_output_of_its_own
+command.render.cancel	5	not_verified	app_commands/tests/render.rs::a_film_that_waits_is_taken_out_of_the_line
+command.render.choose_place	5	not_verified	app_commands/tests/render.rs::several_outputs_share_a_folder_and_not_a_name
+command.render.new_setup	5	not_verified	video_app/tests/window/render.rs::a_comp_goes_into_render_and_comes_out_as_a_film
+command.render.open_panel	5	not_verified	video_app/tests/window/render.rs::a_comp_goes_into_render_and_comes_out_as_a_film
+command.render.show_file	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.render.start_all	5	not_verified	video_app/tests/window/render.rs::films_are_made_one_after_the_other
+command.render.start_picked	5	not_verified	video_app/tests/window/render.rs::a_comp_goes_into_render_and_comes_out_as_a_film
+rule.render_new_version	5	not_verified	app_commands/tests/render.rs::an_older_film_is_never_written_over_unless_the_output_says_so
+rule.render_snapshot	5	not_verified	app_commands/tests/render.rs::what_he_does_after_he_asked_is_not_in_the_film

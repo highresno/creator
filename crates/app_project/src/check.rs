@@ -40,6 +40,7 @@ pub fn check(project: &Project) -> Result<Homes, EditError> {
         same(id == &bin.id, || format!("smart bin {} is filed under another id", bin.id.number()))?;
     }
     check_library(project)?;
+    check_file_graphs(project)?;
     check_refs(project, &ids.homes)?;
     let mut fine = BTreeSet::new();
     for id in project.comps.keys() {
@@ -155,6 +156,21 @@ fn check_graph(graph: &Graph, ids: &mut Ids) -> Result<(), EditError> {
     same(paired, || format!("graph {name} has a repeat without both its ends"))?;
     check_made_keys(graph, ids.next)?;
     check_order(graph)
+}
+
+/// What makes files stands alone: nothing uses it, it asks nobody for anything, and only it has comps and files.
+fn check_file_graphs(project: &Project) -> Result<(), EditError> {
+    for graph in project.graphs.values() {
+        let name = graph.id.number();
+        let fits = graph.nodes().iter().all(|n| graph.may_hold(n.kind.as_str()));
+        same(fits, || format!("graph {name} has a node that can not lie there"))?;
+        if graph.makes_files {
+            let alone = graph.inputs.is_empty() && graph.sections.is_empty() && !graph.is_group();
+            same(alone && graph.library.is_none(), || format!("graph {name} makes files and is something else too"))?;
+            same(project.users(graph.id).is_empty(), || format!("graph {name} makes files and is used as a group"))?;
+        }
+    }
+    Ok(())
 }
 
 /// The keys that are made while the app runs: never twice, and never one that can be given out again.

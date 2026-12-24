@@ -1,5 +1,6 @@
 //! The menus on the canvas: of nodes, of a line on a node, and of the canvas itself.
 
+use super::floating_id;
 use app_commands::nodes::shape::{self, has_name};
 use app_commands::nodes::{Line, ShownGraph};
 use app_project::graph::kind;
@@ -7,12 +8,12 @@ use app_project::{GraphId, ItemId};
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
 use app_ui_kit::{Context, Desk, Id, Pos2, Ui, lines, rename, tokens};
 
-fn nodes() -> Id {
-    Id::unique("menu_of_nodes")
+fn nodes(desk: &Desk) -> Id {
+    floating_id(desk, "menu_of_nodes")
 }
 
-fn canvas() -> Id {
-    Id::unique("menu_of_canvas")
+fn canvas(desk: &Desk) -> Id {
+    floating_id(desk, "menu_of_canvas")
 }
 
 /// The line on a node the pointer is on, for the menu that may open there.
@@ -28,37 +29,49 @@ pub(super) fn point_at_line(ui: &Ui, node: ItemId, graph: GraphId, line: Line) {
 }
 
 /// On a node; a line of it that he points at has its own rows first.
-pub(super) fn open(ctx: &Context, node: ItemId, at: Pos2) {
+pub(super) fn open(ctx: &Context, desk: &Desk, node: ItemId, at: Pos2) {
     let now = ctx.cumulative_pass_nr();
     let line = ctx.data(|d| d.get_temp::<(u64, PointedLine)>(pointed()));
     let line = line.filter(|(when, (on, ..))| *when == now && *on == node).map(|(_, line)| line);
-    ctx.data_mut(|d| d.insert_temp(nodes(), (node, line)));
-    menu::open(ctx, nodes(), at, tokens::MENU_MIN_WIDTH);
+    let id = nodes(desk);
+    ctx.data_mut(|d| d.insert_temp(id, (node, line)));
+    menu::open(ctx, id, at, tokens::MENU_MIN_WIDTH);
 }
 
-pub(super) fn open_board(ctx: &Context, at: Pos2) {
-    menu::open(ctx, canvas(), at, tokens::MENU_MIN_WIDTH);
+pub(super) fn open_board(ctx: &Context, desk: &Desk, at: Pos2) {
+    menu::open(ctx, canvas(desk), at, tokens::MENU_MIN_WIDTH);
 }
 
 pub(super) fn show(ctx: &Context, desk: &mut Desk, shown: &ShownGraph) {
-    menu::show(ctx, canvas(), |m| {
+    menu::show(ctx, canvas(desk), |m| {
         for id in ["nodes.palette", "nodes.paste"] {
             m.command(desk, id);
+        }
+        if desk.app.session.nodes.in_render() {
+            m.line();
+            m.command(desk, "render.add_comp");
+            m.command(desk, "render.start_all");
         }
         m.line();
         for id in ["nodes.arrange", "nodes.add_frame", "nodes.select_all", "nodes.frame_all"] {
             m.command(desk, id);
         }
     });
-    let Some((node, line)) = ctx.data(|d| d.get_temp::<(ItemId, Option<PointedLine>)>(nodes())) else { return };
+    let Some((node, line)) = ctx.data(|d| d.get_temp::<(ItemId, Option<PointedLine>)>(nodes(desk))) else { return };
     let Some(item) = desk.app.store.project().graph(shown.graph).and_then(|g| g.node(node)).cloned() else { return };
     let kind = item.kind.as_str();
-    menu::show(ctx, nodes(), |m| {
+    menu::show(ctx, nodes(desk), |m| {
         if let Some((_, graph, line)) = &line {
             line_rows(m, ctx, desk, (*graph, line), (shown.graph, node));
         }
         match kind {
             kind::GROUP => group_rows(m, desk, node, &item),
+            kind::FILE => {
+                for id in ["render.start_picked", "render.cancel", "render.choose_place", "render.show_file"] {
+                    m.command(desk, id);
+                }
+                m.line();
+            }
             kind::IN => {
                 m.command(desk, "nodes.duplicate");
                 m.command(desk, "nodes.hide_unused");
@@ -76,7 +89,7 @@ pub(super) fn show(ctx: &Context, desk: &mut Desk, shown: &ShownGraph) {
         }
         m.command(desk, "nodes.label_colour");
         let look = desk.app.store.project().graph(shown.graph).map(|g| g.look(node)).unwrap_or_default();
-        if !matches!(kind, kind::OUT | kind::FRAME | kind::REROUTE) {
+        if !desk.app.session.nodes.in_render() && !matches!(kind, kind::OUT | kind::FRAME | kind::REROUTE) {
             let word = |on: bool, a: &'static str, b: &'static str| app_labels::text(if on { a } else { b });
             let words = word(look.picture, "in_menu.nodes.picture_off", "in_menu.nodes.picture_on");
             m.command_row(desk, "nodes.picture", &Row { words, ..Row::default() });

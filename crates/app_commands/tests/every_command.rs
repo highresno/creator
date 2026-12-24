@@ -244,6 +244,31 @@ const SCENES: &[Scene] = &[
         pick_nodes(a, |k| k == "math");
         lock_first(a);
     }),
+    ("Render, empty", &["render.new_setup"], in_render),
+    ("Render, an Output picked", FILMS, in_render),
+    ("Render, an Output picked in Nodes", FILMS, |_| {}),
+    ("Render, all picked", FILMS, |a| {
+        in_render(a);
+        pick_nodes(a, |_| true);
+        a.session.nodes.pointer = Some([100.0, 100.0]);
+        a.session.nodes.copied = None;
+    }),
+    ("Render, films wait", FILMS, |a| {
+        in_render(a);
+        run(a, "render.start_all");
+    }),
+    ("Render, a film is done", FILMS, |a| {
+        in_render(a);
+        run(a, "render.start_all");
+        a.films.begin(0);
+        a.films.making().unwrap().progress = app_commands::ExportProgress::Done("a.mov".into());
+    }),
+    ("Render, a group open", FILMS, |a| {
+        in_render(a);
+        run(a, "nodes.add_gaussian_blur");
+        run(a, "nodes.group");
+        run(a, "nodes.enter");
+    }),
     ("empty paint layer", &["comp.new"], |a| add_paint(a, 0)),
     ("painted", &["comp.new"], |a| {
         add_paint(a, 1);
@@ -287,6 +312,14 @@ const SCENES: &[Scene] = &[
         a.scenes = Default::default();
     }),
 ];
+
+/// A comp that goes to a film in Render, the Output picked.
+const FILMS: &[&str] = &["layer.new_solid", "render.add_comp"];
+
+fn in_render(app: &mut App) {
+    app.requests.clear();
+    app.enter_panel(Some(Panel::Render));
+}
 
 /// A blur and a math node on a graph.
 const NODES: &[&str] = &["layer.new_solid", "effect.effect_nodes", "nodes.add_gaussian_blur", "nodes.add_math"];
@@ -462,14 +495,15 @@ fn lock_first(app: &mut App) {
     app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
 }
 
-/// The last two: what else the app keeps, copied clips and saved searches, and his own groups of nodes.
-type Seen = (Arc<Project>, app_commands::Session, [String; 3], app_commands::nodes::Library);
+/// The last two: what else the app keeps, copied clips, saved searches and films on their way, and his own groups of nodes.
+type Seen = (Arc<Project>, app_commands::Session, [String; 4], app_commands::nodes::Library);
 
 fn look(app: &App) -> Seen {
     let kept = [
         format!("{} {}", app.requests.len() + app.file_requests.len(), app.scenes.asked()),
         format!("{:?}", app.copied_clips),
         format!("{:?}", app.searches),
+        format!("{:?}", app.films.all().iter().map(|f| (&f.path, &f.progress)).collect::<Vec<_>>()),
     ];
     (Arc::clone(app.store.project()), app.session.clone(), kept, app.library.clone())
 }

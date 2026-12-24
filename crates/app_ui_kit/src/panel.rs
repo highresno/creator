@@ -56,6 +56,7 @@ pub fn name_of(panel: Panel) -> &'static str {
         Panel::Properties => "editor.properties",
         Panel::Nodes => "editor.nodes",
         Panel::Media => "editor.media",
+        Panel::Render => "editor.render",
     })
 }
 
@@ -66,6 +67,7 @@ pub fn sign_of(panel: Panel) -> &'static str {
         Panel::Properties => "panel_properties",
         Panel::Nodes => "panel_nodes",
         Panel::Media => "panel_media",
+        Panel::Render => "panel_render",
     }
 }
 

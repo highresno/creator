@@ -49,6 +49,7 @@ impl GraphInput {
 impl Edit<'_> {
     /// Adds an input after the others of its section. Everybody who uses the graph starts with its default.
     pub fn add_input(&mut self, graph: GraphId, mut input: GraphInput) -> Result<ParamKey, EditError> {
+        self.asks_for_values(graph)?;
         input.key = self.new_key("input");
         let key = input.key.clone();
         let home = self.graph(graph)?;
@@ -56,6 +57,14 @@ impl Edit<'_> {
         home.sort_inputs();
         self.settle_users(graph);
         Ok(key)
+    }
+
+    /// What makes files has nobody outside to ask.
+    fn asks_for_values(&mut self, graph: GraphId) -> Result<(), EditError> {
+        if self.graph(graph)?.makes_files {
+            return Err(EditError::BadValue("a graph that makes files has no inputs or outputs".to_owned()));
+        }
+        Ok(())
     }
 
     /// The input a wire from the empty socket makes: named and shaped as the value it goes to.
@@ -140,6 +149,7 @@ impl Edit<'_> {
     }
 
     pub fn add_section(&mut self, graph: GraphId, input: Option<&str>) -> Result<ParamKey, EditError> {
+        self.asks_for_values(graph)?;
         let key = self.new_key("section");
         let home = self.graph(graph)?;
         let name = Name::next("section", home.sections.iter().map(|s| &s.name));

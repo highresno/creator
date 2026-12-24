@@ -41,6 +41,8 @@ impl ExportChoice {
 pub enum ExportProgress {
     #[default]
     None,
+    /// For the films before it.
+    Waiting,
     /// Frames, and about how many seconds are left when that can be said.
     Working {
         done: i64,
@@ -50,6 +52,14 @@ pub enum ExportProgress {
     /// He has asked for it to stop.
     Stopping,
     Done(PathBuf),
+    /// Why, as the code of its words.
+    Failed(&'static str),
+}
+
+impl ExportProgress {
+    pub fn is_working(&self) -> bool {
+        matches!(self, Self::Waiting | Self::Working { .. } | Self::Stopping)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -65,7 +75,7 @@ pub struct ExportDesk {
 
 impl ExportDesk {
     pub fn is_working(&self) -> bool {
-        matches!(self.progress, ExportProgress::Working { .. } | ExportProgress::Stopping)
+        self.progress.is_working()
     }
 
     /// He has chosen a place in the system's window, which has asked about a film that is there already.
@@ -84,7 +94,7 @@ impl ExportDesk {
     }
 }
 
-const FILM: &str = "mov";
+pub(crate) const FILM: &str = "mov";
 
 pub fn commands() -> Vec<Command> {
     vec![Command::new("file.export", Need::Comp, ActsOn::NotLayers, |app| {
@@ -110,6 +120,11 @@ impl App {
         self.export.progress = ExportProgress::None;
     }
 
+    /// Any film at all, from the window or from Render.
+    pub fn is_making_films(&self) -> bool {
+        self.export.is_working() || self.films.is_working()
+    }
+
     pub fn start_export(&mut self) {
         if !self.export.is_working() {
             self.export.find_free_place();
@@ -119,7 +134,7 @@ impl App {
 }
 
 /// Windows does not allow all letters in the name of a file, and no dot or space at its end.
-fn as_file_name(name: &str) -> String {
+pub(crate) fn as_file_name(name: &str) -> String {
     let allowed = |c: char| !c.is_control() && !r#"<>:"/\|?*"#.contains(c);
     let kept: String = name.chars().map(|c| if allowed(c) { c } else { '_' }).collect();
     let kept = kept.trim_end_matches(['.', ' ']).trim_start();

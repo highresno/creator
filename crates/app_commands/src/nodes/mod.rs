@@ -25,7 +25,7 @@ pub use by_hand::{Cut, is_new, may_join};
 pub use library::Library;
 pub use lists::Line;
 pub use place::{Hand, Hanging, Placing, Pulled, Way, What};
-pub use view::{CopiedNodes, NodesView, ShownGraph};
+pub use view::{CopiedNodes, NodeViews, NodesView, ShownGraph};
 pub use wired::Wired;
 pub(crate) use wired::WiredValues;
 
@@ -51,6 +51,11 @@ pub fn commands() -> Vec<Command> {
 
 fn a_graph(app: &App) -> Result<(), Reason> {
     when(app.shown_graph().is_some(), "no_nodes")
+}
+
+/// For what is only about a graph on a layer.
+fn not_in_render(app: &App) -> Result<(), Reason> {
+    when(!app.session.nodes.in_render(), "not_in_render")
 }
 
 /// Is one of the picked nodes of a kind this works on?

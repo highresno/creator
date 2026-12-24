@@ -129,3 +129,6 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | A new solid and new shapes begin with the last colour he chose | As a new text does | yes |
 | 2026-12-24 | The colour a clip gets from its picture is worked out while it is drawn and never saved; it goes when the setting is switched off, and "Type colours" in the media and "Media row colours" in the settings are one switch | The prototype wrote it into the layer, where it stayed when the switch went off and could not be told from his own choice | yes |
 | 2026-12-24 | A sound in the timeline has no small picture before its name | The prototype drew the same made-up bars for every sound; the real waveform is on the clip | yes |
+| 2026-12-24 | There is a Render panel: comps go in, films come out, with all picture nodes between. A film gets a new name (`_v002`) instead of writing over the one before | The prototype could not make films this way; reasons in `docs/decisions/0017-render.md` | yes |
+| 2026-12-24 | The keys of the Nodes panel also work in the Render panel | It is the same canvas with the same commands. No key was added | yes |
+| 2026-12-24 | "Arrange nodes" is grey when there are none | It would do nothing | yes |

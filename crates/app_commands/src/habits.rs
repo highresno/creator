@@ -18,12 +18,13 @@ pub struct Habits {
 
 impl Default for Habits {
     fn default() -> Self {
-        let first: [(Panel, &[&str]); 5] = [
+        let first: [(Panel, &[&str]); 6] = [
             (Panel::Viewer, &["view.frame_selected", "km.mute", "layer.solo", "view.rulers", "view.clean"]),
             (Panel::Timeline, &["layer.solo", "km.mute", "km.marker", "km.solo_end", "app.keys"]),
             (Panel::Properties, &["km.mute", "layer.solo", "km.solo_end", "layer.remove_all_effects", "app.keys"]),
             (Panel::Nodes, &["nodes.add_blend", "nodes.add_gaussian_blur", "nodes.mute", "nodes.solo", "km.solo_end"]),
             (Panel::Media, &["app.keys"]),
+            (Panel::Render, &["render.start_all", "render.add_comp", "nodes.add_resize", "nodes.mute"]),
         ];
         let pinned = first.map(|(panel, ids)| (panel.code().to_owned(), ids.iter().map(|i| (*i).to_owned()).collect()));
         Self { recent: BTreeMap::new(), pinned: pinned.into() }

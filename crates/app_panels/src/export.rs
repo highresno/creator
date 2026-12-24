@@ -92,30 +92,51 @@ fn end(ui: &Ui, desk: &mut Desk, room: Rect) {
     let said = |words: &str| {
         text_in(ui.painter(), left, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
     };
-    match desk.app.export.progress.clone() {
-        ExportProgress::None => {
+    let now = desk.app.export.progress.clone();
+    match &now {
+        ExportProgress::None | ExportProgress::Failed(_) => {
             if press("export.start", true) {
                 desk.app.start_export();
             }
         }
-        ExportProgress::Working { done, all, left: seconds } => {
-            let (words, bar) = left.split_top_bottom_at_y(left.bottom() - tokens::SPACE_2);
-            let part = done as f32 / all.max(1) as f32;
-            let rest = seconds.map(|s| format!(" \u{b7} {}", length(s))).unwrap_or_default();
-            let far = format!("{done} / {all}{rest}");
-            text_in(ui.painter(), words, Align2::LEFT_CENTER, &far, Type::Number, tokens::TEXT);
-            progress(ui.painter(), bar, part);
+        ExportProgress::Waiting => {
+            said(&state(&now).0);
             if press("export.cancel", false) {
                 desk.app.export.progress = ExportProgress::Stopping;
             }
         }
-        ExportProgress::Stopping => said(label("export.stopping")),
+        ExportProgress::Working { .. } => {
+            let (words, bar) = left.split_top_bottom_at_y(left.bottom() - tokens::SPACE_2);
+            let (far, part) = state(&now);
+            text_in(ui.painter(), words, Align2::LEFT_CENTER, &far, Type::Number, tokens::TEXT);
+            progress(ui.painter(), bar, part.unwrap_or_default());
+            if press("export.cancel", false) {
+                desk.app.export.progress = ExportProgress::Stopping;
+            }
+        }
+        ExportProgress::Stopping => said(&state(&now).0),
         ExportProgress::Done(_) => {
-            said(label("export.done"));
+            said(&state(&now).0);
             if press("export.show", false) {
                 desk.app.file_requests.push(FileRequest::ShowExport);
             }
         }
+    }
+}
+
+/// How it goes with a film, in words, and how much of it is done while it is being made.
+pub(crate) fn state(now: &ExportProgress) -> (String, Option<f32>) {
+    let words = |code: &str| (label(code).to_owned(), None);
+    match now {
+        ExportProgress::None => Default::default(),
+        ExportProgress::Waiting => words("export.waiting"),
+        ExportProgress::Working { done, all, left } => {
+            let rest = left.map(|s| format!(" \u{b7} {}", length(s))).unwrap_or_default();
+            (format!("{done} / {all}{rest}"), Some(*done as f32 / (*all).max(1) as f32))
+        }
+        ExportProgress::Stopping => words("export.stopping"),
+        ExportProgress::Done(_) => words("export.done"),
+        ExportProgress::Failed(why) => (format!("{} \u{b7} {}", label("export.failed"), label(why)), None),
     }
 }
 

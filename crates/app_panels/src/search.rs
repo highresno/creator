@@ -24,6 +24,8 @@ impl Search {
 
     pub fn show(&mut self, ui: &Ui, desk: &mut Desk) {
         let Some(open) = &mut self.open else { return };
+        // What he finds is about the panel he was in, wherever the list lies.
+        desk.app.enter_panel(self.panel);
         match open.show(ui.ctx(), |words| hits(desk, self.panel, words)) {
             Found::Looking => {}
             Found::Closed => self.open = None,

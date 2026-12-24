@@ -5,6 +5,7 @@ mod effect;
 mod kept;
 mod measure;
 mod nodes;
+mod output;
 mod place;
 mod repeat;
 mod sources;
@@ -18,7 +19,7 @@ use crate::passes::to_open_light;
 use crate::picture::Picture;
 use crate::stack::Around;
 use app_project::graph::{Carried, Flat, Flow, Numbers, Pictures, Ran, Socket, Source, Spot, kind};
-use app_project::{Item, ItemId, Layer, LayerKind, Moment, ParamKey, Project};
+use app_project::{Item, ItemId, Layer, LayerId, LayerKind, Moment, ParamKey, Project};
 use kept::{Exact, Lines, Rounds, key_of};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -45,8 +46,13 @@ pub(crate) struct Made {
 /// Where the graph is drawn.
 #[derive(Clone, Copy)]
 struct Site<'w> {
-    layer: &'w Layer,
-    /// The effect that has the graph.
+    /// The layer the effect is on. `None` = it makes a file.
+    layer: Option<&'w Layer>,
+    /// Films of image nodes are kept by it.
+    id: LayerId,
+    /// The frame where the films of image nodes begin.
+    begins: f64,
+    /// The effect that has the graph, or the Output.
     user: &'w Item,
     around: Around,
     /// The moment of the picture that is being made. A Time Offset looks at another one.
@@ -91,7 +97,8 @@ impl Stage<'_> {
         let eval = self.eval.used_by(layer.id);
         let key = self.graphs.id_of(picture);
         let incoming = Made { picture: picture.clone(), key };
-        let site = Site { layer, user, around, now: moment };
+        let begins = layer.span.start.0 as f64;
+        let site = Site { layer: Some(layer), id: layer.id, begins, user, around, now: moment };
         let numbers = Numbers::new(&flat, &eval, moment);
         let watched = self.look.watched.as_ref().filter(|w| w.effect == user.id).map(|w| w.nodes.clone());
         let stage = RefCell::new(self);
@@ -200,6 +207,8 @@ impl<'w, 's> Walk<'w, 's> {
             kind::MENU => self.number_or_picture(spot, &self.numbers.choice(spot, app_project::graph::PICK, self)),
             "time_offset" => self.offset(spot),
             "image" => self.media(spot),
+            kind::COMP => self.whole_comp(spot),
+            kind::RESIZE => self.resized(spot),
             _ => self.own_node(spot, kind, key).unwrap_or_else(|| self.effect(spot, item)),
         }
     }
@@ -268,6 +277,6 @@ impl Pictures for Walk<'_, '_> {
     }
 }
 
-fn is_adjustment(layer: &Layer) -> bool {
-    layer.kind == LayerKind::Adjustment
+fn is_adjustment(layer: Option<&Layer>) -> bool {
+    layer.is_some_and(|l| l.kind == LayerKind::Adjustment)
 }

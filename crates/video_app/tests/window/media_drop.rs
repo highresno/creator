@@ -21,7 +21,7 @@ fn with_media(commands: &[&str], head: f32) -> Bench {
     bench.window().dropped(["film_rate.mp4", "h264_groups.mov", "voice.ogg"].iter().map(|n| films.join(n)).collect());
     bench.press(21.0, head);
     // The list opens upwards where there is no room under it.
-    bench.press(42.0, if head == VIEWER { 199.0 } else { 668.0 });
+    bench.press(42.0, if head == VIEWER { 199.0 } else { 640.0 });
     for _ in 0..100 {
         bench.settle();
         if app(&mut bench).store.project().media().count() == 3 {
@@ -120,6 +120,28 @@ fn pictures_let_go_over_a_graph_become_image_nodes() {
     bench.picture("media_nodes");
     bench.window().desk.run("edit.undo");
     assert!(shows(&mut bench).is_empty(), "one step");
+}
+
+#[test]
+fn a_comp_let_go_over_render_becomes_a_node_there() {
+    let mut bench = with_media(&["layer.new_solid", "render.new_setup", "render.open_panel"], VIEWER);
+    let comps = |bench: &mut Bench| {
+        let app = app(bench);
+        let graph = app.shown_in(app_commands::keys::Panel::Render).unwrap().graph;
+        let comp = app_project::Value::Ref(app.session.comp.map(app_project::Thing::Comp));
+        let nodes = app.store.project().graph(graph).unwrap().nodes();
+        nodes.iter().filter(|n| n.params.get("comp").is_some_and(|c| c.base == comp)).count()
+    };
+    // A name of his own, so it is first whatever the app calls a comp.
+    let comp = app_project::Thing::Comp(app(&mut bench).session.comp.unwrap());
+    app(&mut bench).store.edit("test", app_project::Place::default(), |e| e.rename(comp, "A")).unwrap();
+    bench.settle();
+    let before = comps(&mut bench);
+    bench.press(ITEMS[0], VIEWER + 76.0);
+    bench.carry([ITEMS[0], VIEWER + 76.0], [500.0, 760.0]);
+    bench.let_go([500.0, 760.0]);
+    bench.settle();
+    assert_eq!(comps(&mut bench), before + 1);
 }
 
 #[test]

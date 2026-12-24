@@ -8,12 +8,23 @@ use crate::passes::{Onto, shader};
 use crate::stack::Around;
 use app_geom::Mat3;
 use app_project::graph::{IN, Spot};
-use app_project::{Layer, LayerId, Moment, ParamKey, Thing, Value};
+use app_project::{Layer, Moment, ParamKey, Thing, Value};
 use std::cell::RefCell;
+
+/// How large something is shown in a room of this size.
+pub(super) fn fitted(own: [f64; 2], [w, h]: [f64; 2], how: &str) -> [f64; 2] {
+    let [across, down] = [w / own[0].max(1.0), h / own[1].max(1.0)];
+    match how {
+        "stretch" => [w, h],
+        "fill" => own.map(|n| n * across.max(down)),
+        "original" => own,
+        _ => own.map(|n| n * across.min(down)),
+    }
+}
 
 impl Walk<'_, '_> {
     /// What a picker of the effect or of a node points at. Pickers have no keyframes.
-    fn pointed(&self, owner: app_project::ItemId, key: &str) -> Option<Thing> {
+    pub(super) fn pointed(&self, owner: app_project::ItemId, key: &str) -> Option<Thing> {
         match self.project().params(Thing::Item(owner))?.get(key).map(|p| &p.base) {
             Some(Value::Ref(thing)) => *thing,
             _ => None,
@@ -27,7 +38,7 @@ impl Walk<'_, '_> {
         let input = self.project().graph(self.flat.root())?.input(key.as_str())?;
         let layer = self.project().layer(id)?;
         let is_here = self.project().comp_of(Thing::Layer(id)).is_some_and(|c| c.id == self.site.now.comp);
-        if !is_here || id == self.site.layer.id || !layer.span.holds(self.site.now.frame) {
+        if !is_here || id == self.site.id || !layer.span.holds(self.site.now.frame) {
             return None;
         }
         if input.from_source { self.source_of(layer) } else { self.layer_in_comp(layer) }
@@ -73,10 +84,9 @@ impl Walk<'_, '_> {
     /// The layer itself at another moment, through the effects before this one. What lies below an adjustment layer
     /// stays as it is.
     fn incoming_at(&self, moment: Moment) -> Option<Made> {
-        let layer = self.site.layer;
-        if is_adjustment(layer) {
+        let Some(layer) = self.site.layer.filter(|l| !is_adjustment(Some(*l))) else {
             return Some(self.incoming.clone());
-        }
+        };
         let mut stage = self.stage.borrow_mut();
         let (start, area) = stage.plain(layer, moment, self.incoming.picture.detail)?;
         let picture = stage.effects(
@@ -97,7 +107,7 @@ impl Walk<'_, '_> {
         let fps = self.project().comp(self.site.now.comp)?.fps.per_second();
         let number = |key| self.numbers.number(spot, key, self);
         let speed = number("media_speed") / 100.0;
-        let played = (self.numbers.moment().frame - self.site.layer.span.start.0 as f64) / fps * speed;
+        let played = (self.numbers.moment().frame - self.site.begins) / fps * speed;
         let (mut seconds, length) = (number("media_start") + played, item.facts.seconds);
         if self.numbers.is_on(spot, "media_loop", self) && length > 0.0 {
             seconds = seconds.rem_euclid(length);
@@ -105,16 +115,9 @@ impl Walk<'_, '_> {
         let frame = self.layer_frame();
         let [left, top, right, bottom] = self.site.around.area;
         let ([w, h], own) = ([right - left, bottom - top], item.facts.size.map(f64::from));
-        let [across, down] = [w / own[0].max(1.0), h / own[1].max(1.0)];
-        let shown = match &*self.numbers.choice(spot, "media_fit", self) {
-            "stretch" => [w, h],
-            "fill" => own.map(|n| n * across.max(down)),
-            "original" => own,
-            _ => own.map(|n| n * across.min(down)),
-        };
+        let shown = fitted(own, [w, h], &self.numbers.choice(spot, "media_fit", self));
         let detail = (shown[0] / own[0].max(1.0)).min(1.0) * frame.detail;
-        let layer: LayerId = self.site.layer.id;
-        let ask = Ask { layer, item, seconds, step: speed / fps, detail };
+        let ask = Ask { layer: self.site.id, item, seconds, step: speed / fps, detail };
         let (film, film_id) = {
             let mut stage = self.stage.borrow_mut();
             let stage = &mut **stage;

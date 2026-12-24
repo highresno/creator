@@ -211,6 +211,7 @@ impl Wiring<'_> {
         match item.kind.as_str() {
             kind::OUT => self.graph.outputs.as_ref().map_or_else(|| vec![picture(IN, "picture")], |o| list_ports(o)),
             kind::REROUTE => vec![port(IN, "any", Flow::Any)],
+            kind::FILE | kind::RESIZE => vec![picture(IN, "picture")],
             kind::GROUP => {
                 let Some(inner) = self.inner(item) else { return Vec::new() };
                 let own = (!inner.is_group()).then(|| picture(IN, "picture"));
@@ -237,7 +238,7 @@ impl Wiring<'_> {
         let Some(item) = self.graph.node(node) else { return Vec::new() };
         let hsv = matches!(item.params.get("color_model").map(|p| &p.base), Some(Value::Choice(c)) if &**c == "hsv");
         let names: &[(&str, &str)] = match item.kind.as_str() {
-            kind::OUT | kind::FRAME => &[],
+            kind::OUT | kind::FRAME | kind::FILE => &[],
             kind::IN => {
                 let own = (!self.graph.is_group()).then(|| port(OUT, "picture", Flow::Picture));
                 let made = self.graph.inputs.iter();
@@ -282,7 +283,7 @@ impl Wiring<'_> {
         let into = |to: &Socket| self.link_to(to).map(|from| self.flow_out(from));
         let named = |list: &[Entry]| list.iter().find(|e| e.key == socket.key).map_or(Flow::Any, |e| e.flow);
         match item.kind.as_str() {
-            kind::OUT | kind::FRAME => Flow::Any,
+            kind::OUT | kind::FRAME | kind::FILE => Flow::Any,
             kind::IN if key == OUT => Flow::Picture,
             kind::IN => self.graph.input(key).map_or(Flow::Any, super::GraphInput::flow),
             kind::REROUTE => into(&Socket::new(item.id, IN)).unwrap_or(Flow::Any),

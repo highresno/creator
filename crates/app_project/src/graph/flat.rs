@@ -32,7 +32,7 @@ pub enum Source {
 /// The graph of one effect on one layer.
 pub struct Flat<'a> {
     pub project: &'a Project,
-    /// The effect that uses it.
+    /// The effect that uses it, or the Output node when it makes files.
     pub user: ItemId,
     root: GraphId,
     /// Nodes that are looked at alone. The others in their graph pass on what they get.
@@ -75,6 +75,19 @@ impl<'a> Flat<'a> {
         let root = project.graph_of(project.item(user)?)?;
         let solo = solo.clone();
         Some(Self { project, user, root, solo, flows: RefCell::default(), bodies: RefCell::default() })
+    }
+
+    /// The graph an Output node lies in, for the film it makes.
+    pub fn of_output(project: &'a Project, output: ItemId) -> Option<Self> {
+        let Some(Thing::Graph(root)) = project.holder(output) else { return None };
+        project.graph(root)?.is_kind(output, kind::FILE).then(|| Self {
+            project,
+            user: output,
+            root,
+            solo: BTreeSet::new(),
+            flows: RefCell::default(),
+            bodies: RefCell::default(),
+        })
     }
 
     pub fn root(&self) -> GraphId {
@@ -134,7 +147,7 @@ impl<'a> Flat<'a> {
         };
         match item.kind.as_str() {
             kind::REROUTE => through(spot, &spot.socket(IN)).or(nothing),
-            kind::OUT | kind::FRAME => nothing,
+            kind::OUT | kind::FRAME | kind::FILE => nothing,
             kind::IN => {
                 let whole = key.as_str() == OUT;
                 let Some(group) = spot.outside() else {

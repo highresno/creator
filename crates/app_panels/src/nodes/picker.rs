@@ -14,19 +14,21 @@ use app_ui_kit::{Align2, Desk, Id, Rect, Sense, Ui, icons, pos2, rename, vec2};
 pub(crate) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect, chosen: Option<GraphId>, of: Option<ItemId>) {
     let id = ui.scope_id().with(("which_graph", of));
     let in_head = of.is_none();
-    let has_any = desk.app.store.project().graphs().next().is_some() || !desk.app.library.is_empty();
+    let in_render = desk.app.session.nodes.in_render();
+    let new = if in_render { "render.new_setup" } else { "nodes.new_graph" };
+    let has_kept = !in_render && !desk.app.library.is_empty();
+    let has_any = desk.app.store.project().graphs().any(|g| g.makes_files == in_render) || has_kept;
     if !has_any {
-        let words = desk.name_of("nodes.new_graph");
+        let words = desk.name_of(new);
         let wide = app_ui_kit::paint::width(ui.painter(), &words, Type::Label) + 2.0 * tokens::SPACE_3;
         let button = Rect::from_center_size(room.center(), vec2(wide, tokens::CONTROL));
         if word_button(ui, id.with("first"), button, &words, false).clicked() {
-            desk.run("nodes.new_graph");
+            desk.run(new);
         }
         return;
     }
-    let buttons: &[(&str, &str)] =
-        &[("plus", "nodes.new_graph"), ("copy", "nodes.duplicate_graph"), ("pin", "nodes.pin")];
-    let buttons = if in_head { buttons } else { buttons.get(..2).unwrap_or_default() };
+    let buttons: &[(&str, &str)] = &[("plus", new), ("copy", "nodes.duplicate_graph"), ("pin", "nodes.pin")];
+    let buttons = if in_head && !in_render { buttons } else { buttons.get(..2).unwrap_or_default() };
     let mut right = room.right();
     for (icon, command) in buttons.iter().rev() {
         let rect = Rect::from_min_size(
@@ -92,7 +94,8 @@ fn name(ui: &mut Ui, desk: &mut Desk, id: Id, (field, of): (Rect, Option<ItemId>
             rename::name(ui, desk, Thing::Graph(graph), inside, Type::Label, tokens::TEXT);
         }
         None => {
-            let words = app_labels::text("nodes.choose");
+            let is_files = desk.app.session.nodes.in_render();
+            let words = app_labels::text(if is_files { "nodes.choose_render" } else { "nodes.choose" });
             text_in(ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
         }
     }
@@ -107,12 +110,17 @@ fn list(ui: &Ui, desk: &mut Desk, id: Id, (chosen, of): (Option<GraphId>, Option
     menu::searched(ui.ctx(), id, |m, typed| {
         let project = std::sync::Arc::clone(desk.app.store.project());
         let fits = |name: &str| app_labels::find::fits(name, typed).is_some();
-        for graph in project.graphs().filter(|g| may_be(g.is_group())) {
+        let in_render = desk.app.session.nodes.in_render();
+        for graph in project.graphs().filter(|g| g.makes_files == in_render && may_be(g.is_group())) {
             let words = app_labels::thing(&project, Thing::Graph(graph.id));
             if !fits(&words) {
                 continue;
             }
-            let icon = if graph.is_group() { "command.nodes.group" } else { "command.effect.effect_nodes" };
+            let icon = match graph.is_group() {
+                true => "command.nodes.group",
+                false if in_render => "panel_render",
+                false => "command.effect.effect_nodes",
+            };
             let users = project.users(graph.id).len();
             let current = chosen == Some(graph.id);
             let row = Row { words: &words, icon: Some(icon), current, users, cross: true, ..Row::default() };
@@ -122,6 +130,9 @@ fn list(ui: &Ui, desk: &mut Desk, id: Id, (chosen, of): (Option<GraphId>, Option
                 _ => continue,
             };
             desk.check(done);
+        }
+        if in_render {
+            return;
         }
         let library = desk.app.library.clone();
         let kept_here = |kept: &Kept| may_be(kept.home().is_some_and(|g| g.is_group())) && fits(&kept.name());

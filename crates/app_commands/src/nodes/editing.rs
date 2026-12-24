@@ -4,7 +4,7 @@ use super::board::{self, Board};
 use super::place::What;
 use super::shape::{has_name, has_width, is_partial, usual_width};
 use super::view::CopiedNodes;
-use super::{NodesRequest, a_graph, a_node};
+use super::{NodesRequest, a_graph, a_node, not_in_render};
 use crate::needs::when;
 use crate::{ActsOn, App, Command, LayoutRequest, Need, Reason, ViewRequest};
 use app_project::graph::{Flow, NodeLook, Socket, Spot, kind};
@@ -36,7 +36,7 @@ pub(super) fn commands() -> Vec<Command> {
         }),
         on("nodes.move", can_move, pick_up),
         on("nodes.mute", |a| a_node(a, does_something), mute),
-        on("nodes.solo", |a| a_node(a, does_something), solo),
+        on("nodes.solo", |a| not_in_render(a).and_then(|()| a_node(a, does_something)), solo),
         on("nodes.show", can_show, |app| {
             let first = app.picked_nodes().first().map(|n| n.id);
             first.into_iter().for_each(|n| app.look_at(n));
@@ -51,7 +51,7 @@ pub(super) fn commands() -> Vec<Command> {
             })
         }),
         on("nodes.pull_out", can_pull_out, pull_out),
-        on("nodes.arrange", a_graph, |app| {
+        on("nodes.arrange", has_nodes, |app| {
             let Some(graph) = open(app) else { return Ok(()) };
             let sizes = &app.session.nodes.sizes;
             let place = app.place();
@@ -74,12 +74,12 @@ pub(super) fn commands() -> Vec<Command> {
         ),
         on(
             "nodes.picture",
-            |a| a_node(a, gives_something),
+            |a| not_in_render(a).and_then(|()| a_node(a, gives_something)),
             |app| switch(app, "nodes.picture", gives_something, |l| l.picture, |l, on| l.picture = on),
         ),
         on(
             "nodes.time",
-            |a| a_node(a, gives_something),
+            |a| not_in_render(a).and_then(|()| a_node(a, gives_something)),
             |app| switch(app, "nodes.time", gives_something, |l| l.time, |l, on| l.time = on),
         ),
         on("nodes.reset_width", can_reset_width, |app| app.set_node_width(None)),
@@ -109,11 +109,16 @@ fn open(app: &App) -> Option<GraphId> {
 }
 
 fn ask(app: &mut App, what: NodesRequest) -> Result<(), EditError> {
-    app.requests.push(ViewRequest::Nodes(what));
+    app.requests.push(ViewRequest::Nodes(app.session.nodes.panel(), what));
     Ok(())
 }
 
 // ---------- which nodes ----------
+
+fn has_nodes(app: &App) -> Result<(), Reason> {
+    a_graph(app)?;
+    when(app.open_graph().is_some_and(|g| !g.nodes().is_empty()), "graph_is_empty")
+}
 
 fn is_box(kind: &str) -> bool {
     !matches!(kind, kind::FRAME | kind::REROUTE)
@@ -184,9 +189,10 @@ fn can_paste(app: &App) -> Result<(), Reason> {
     a_graph(app)?;
     let project = app.store.project();
     let open = open(app);
+    let has_room = |n: &&Item| app.open_graph().is_some_and(|g| g.may_hold(n.kind.as_str()));
     let fits = |c: &CopiedNodes| {
         let home = c.project.graph(c.graph);
-        let mut nodes = home.into_iter().flat_map(|g| g.nodes()).filter(|n| c.nodes.contains(&n.id));
+        let mut nodes = home.into_iter().flat_map(|g| g.nodes()).filter(|n| c.nodes.contains(&n.id)).filter(has_room);
         // A group does not go into itself.
         nodes.any(|n| c.project.graph_of(n).zip(open).is_none_or(|(inner, open)| !project.graph_holds(inner, open)))
     };
@@ -234,6 +240,7 @@ fn solo(app: &mut App) -> Result<(), EditError> {
 }
 
 fn can_show(app: &App) -> Result<(), Reason> {
+    not_in_render(app)?;
     a_node(app, gives_something)?;
     let first = app.picked_nodes().first().is_some_and(|n| gives_something(n.kind.as_str()));
     when(first, "not_for_this_node")?;
