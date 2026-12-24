@@ -130,7 +130,9 @@ fn space_is_seen_from_outside_and_the_camera_goes_there() {
     let [a, b] = app.camera_lines(camera)[0];
     assert_eq!(app.layer_at([f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1])], 2.0), Some(camera));
     assert_eq!(registry.why_not("view.rulers", &app).map(|r| r.0), Some("in_free_view"));
-    assert_eq!(registry.why_not("tool.pen", &app).map(|r| r.0), Some("in_free_view"));
+    for id in ["tool.pen", "mask.brush"] {
+        assert_eq!(registry.why_not(id, &app).map(|r| r.0), Some("in_free_view"));
+    }
     // Round what is looked at, which stays where it is.
     let around = app.orbit_middle().unwrap();
     let before = app.free_view().unwrap().project(around).unwrap();

@@ -3,7 +3,7 @@
 use crate::places::{Bounds, corners, follows};
 use crate::{App, Way};
 use app_geom::space::{Parts, Space, Spot, View, dot};
-use app_geom::{Mat3, NEAREST, Point};
+use app_geom::{Mat3, NEAREST, Point, tenths};
 use app_project::schema::LOOK_AT;
 use app_project::{Address, Edit, EditError, LayerId, LayerKind, Thing, Value};
 use app_time::Frame;
@@ -203,11 +203,6 @@ impl Values {
     }
 }
 
-/// One figure after the point, as the fields count.
-fn tenths(n: f64) -> f64 {
-    (n * 10.0).round() / 10.0
-}
-
 /// In whole pixels, but what did not move keeps its parts of one.
 fn moved(was: f64, by: f64) -> f64 {
     if by.abs() < 1e-4 { was } else { (was + by).round() }
@@ -300,7 +295,7 @@ impl App {
 
     /// The anchors go to the middle of what they belong to, which stays where it is.
     pub(crate) fn center_anchors(&mut self) -> Result<(), EditError> {
-        self.center_these(&self.off_center(), "layer.center_anchor", None)
+        self.center_these(&self.off_center(), "layer.center_anchor", None, self.session.auto_key)
     }
 
     /// `off` = how far each is from the middle, `join` as for `Store::edit_joined`.
@@ -309,8 +304,9 @@ impl App {
         off: &[(LayerId, Point)],
         step: &'static str,
         join: Option<u64>,
+        auto: bool,
     ) -> Result<(), EditError> {
-        let (frame, auto) = (self.session.frame, self.session.auto_key);
+        let frame = self.session.frame;
         let all: Vec<_> = off.iter().filter_map(|(l, by)| Some((self.start(*l, &[])?, *by))).collect();
         self.store.edit_joined(step, self.place(), join, |e| {
             all.iter().try_for_each(|(start, by)| start.put(e, Change::Anchor(*by), frame, auto))

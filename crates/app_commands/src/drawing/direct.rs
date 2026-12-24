@@ -2,9 +2,10 @@
 //! gradients with Direct selection.
 
 use super::make::is_outline;
-use super::snap::snapped;
+use super::snap::{caught, snapped};
 use super::{DragView, GuideLine, LINE_REACH, POINT_REACH, Pointer, SIDE_REACH, ToolShape, eighths, one_way};
 use crate::App;
+use crate::holding::{Change, Put};
 use app_geom::{Mat3, Point};
 use app_path::{
     Near, Part, PointAt, bend, convert_to_path, flip, is_corner, is_smooth, move_points, nearest, point_at, set_handle,
@@ -28,9 +29,9 @@ pub(super) struct Start {
 
 pub(super) enum DirectDrag {
     Shapes {
-        /// With where each was.
-        shapes: Vec<(ItemId, Point)>,
-        inverse: Mat3,
+        put: Put,
+        /// What of them catches with Ctrl, in the comp.
+        sides: [Vec<f64>; 2],
         /// Let go without moving: only this one stays picked.
         tap: Option<ItemId>,
     },
@@ -211,10 +212,8 @@ impl App {
     fn drag_shapes(&mut self, holder: Thing, tap: Option<ItemId>) -> Option<DirectDrag> {
         let picked = self.picked_shapes(holder);
         self.session.last_shape = picked.last().copied().or(self.session.last_shape);
-        let (eval, now) = (self.eval(), self.now()?);
-        let place = |id: ItemId| (id, eval.pair(Thing::Item(id), "position", now));
-        let shapes = picked.into_iter().map(place).collect();
-        Some(DirectDrag::Shapes { shapes, inverse: self.holder_matrix(holder).inverse()?, tap })
+        let (put, sides) = self.shapes_to_move(holder);
+        Some(DirectDrag::Shapes { put, sides, tap })
     }
 
     pub(super) fn direct_press(
@@ -424,14 +423,9 @@ impl DirectDrag {
             if to.held.shift { eighths(way) } else { way }
         };
         match self {
-            Self::Shapes { shapes, inverse, .. } => {
-                let [dx, dy] = inverse.moves(from.at, by);
-                app.store.drag(|e| {
-                    shapes.iter().try_for_each(|(shape, [x, y])| {
-                        let at = Address::new(Thing::Item(*shape), "position");
-                        e.change_value(&at, frame, &Value::Pair([x + dx, y + dy]), auto)
-                    })
-                })
+            Self::Shapes { put, sides, .. } => {
+                let by = if to.held.ctrl { caught(app, sides, by, to.pixel, guides) } else { by };
+                app.store.drag(|e| put(e, Change::Move(by)))
             }
             Self::Points { starts, spot, .. } => {
                 let by = if to.held.ctrl { snapped_move(app, *spot, by, to.pixel, starts, guides) } else { by };

@@ -296,6 +296,34 @@ fn the_ends_of_a_range_are_dragged_over_the_letters() {
     pull(&mut app, handles[0].line[1], to, NONE);
     let start = app.value_now(&at("start")).unwrap().number().unwrap();
     assert!((start - 25.0).abs() < 1.5, "{start}");
+    let track = app.comp().unwrap().layers().next().unwrap().track;
+    app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
+    assert!(app.range_handles().is_empty(), "a locked layer has none");
+}
+
+#[test]
+fn a_rest_right_before_the_end_makes_no_step_of_its_own_and_the_middle_gets_no_keys() {
+    let mut app = app(&["text.new"]);
+    write(&mut app, "One");
+    app.end_typing().unwrap();
+    app.session.auto_key = true;
+    app.begin_typing(layer(&app), None, None).unwrap();
+    go(&mut app, CaretStep::Side { forward: true, by_word: false }, false);
+    write(&mut app, " and two");
+    app.rest_typing();
+    app.end_typing().unwrap();
+    let anchor = Address::layer(layer(&app), "anchor");
+    assert!(app.store.project().prop(&anchor).is_none_or(|p| p.keys.is_empty()));
+    app.store.undo();
+    assert_eq!(styled(&app).text, "One");
+}
+
+#[test]
+fn a_new_text_stays_when_he_cannot_see_where_he_writes() {
+    let mut app = app(&["text.new"]);
+    app.leave_typing().unwrap();
+    assert!(app.typing().is_none());
+    assert_eq!(app.comp().unwrap().layers().count(), 1);
 }
 
 #[test]

@@ -5,9 +5,10 @@
 use app_commands::holding::Change;
 use app_commands::{App, HeldKeys, Pointer, Pressed, Registry, ToolShape, ViewTool};
 use app_path::PointAt;
-use app_project::{Address, ItemId, Thing, Value};
+use app_project::{Address, Expression, ItemId, Thing, Value};
 use app_time::Frame;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 fn run(app: &mut App, id: &str) {
     Registry::default().run(id, app).unwrap_or_else(|e| panic!("{id}: {e:?}"));
@@ -126,6 +127,31 @@ fn ctrl_catches_on_the_ruler_guides_that_are_seen() {
     app.store.undo();
     draw(&mut app, ViewTool::Rectangle, [100.0, 100.0], [636.0, 420.0], true);
     assert_eq!(boxes(&app)[0][2], 636);
+}
+
+#[test]
+fn shapes_dragged_with_selection_catch_with_ctrl_and_keep_what_an_expression_adds() {
+    let mut app = two();
+    let shape = ids(&app)[0];
+    let at = Address::new(Thing::Item(shape), "position");
+    let written = |app: &App| app.store.project().value(&at, Frame(0)).unwrap().pair().unwrap();
+    let was = written(&app);
+    let code = Expression { source: "[value[0] + 50, value[1]]".to_owned(), refs: vec![], enabled: true };
+    app.expressions = Some(Arc::new(app_expr::Scripts));
+    app.store.edit("code", app.place(), |e| e.prop(&at).map(|p| p.expression = Some(code))).unwrap();
+    app.pick_shapes([shape]);
+    let [x, y, right, _] = boxes(&app)[0];
+    assert_eq!([x, right], [150, 350]);
+    let comp = app.session.comp.unwrap();
+    app.store.edit("guide", app.place(), |e| e.add_ruler_guide(comp, app_project::Axis::X, 400)).unwrap();
+    let at_point = |at, ctrl| Pointer { at, pixel: 1.0, pressure: 1.0, held: HeldKeys { ctrl, ..HeldKeys::default() } };
+    let Pressed::Drag(mut drag) = app.tool_press(at_point([250.0, 200.0], false), None).unwrap() else { panic!() };
+    drag.moved(&mut app, at_point([296.0, 220.0], true)).unwrap();
+    drag.end(&mut app).unwrap();
+    assert_eq!(boxes(&app)[0], [200, y + 20, 400, 320]);
+    assert_eq!(written(&app), [was[0] + 50.0, was[1] + 20.0]);
+    change(&mut app, Change::Move([10.0, 0.0]));
+    assert_eq!(boxes(&app)[0][0], 210);
 }
 
 #[test]

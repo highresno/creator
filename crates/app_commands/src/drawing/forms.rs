@@ -3,7 +3,7 @@
 use super::make::Target;
 use super::{DragView, GuideLine, Pointer};
 use crate::{App, ViewTool};
-use app_geom::{Mat3, Point};
+use app_geom::{Mat3, Point, tenths};
 use app_path::{Form, NewShape, ellipse, outline, polygon, rectangle, star};
 use app_project::EditError;
 use app_project::content::Path;
@@ -32,10 +32,6 @@ pub(crate) fn form_of(tool: ViewTool) -> Form {
         ViewTool::Star => Form::Star,
         _ => Form::Rectangle,
     }
-}
-
-fn tenth(n: f64) -> f64 {
-    (n * 10.0).round() / 10.0
 }
 
 impl App {
@@ -71,9 +67,9 @@ impl FormDrag {
         let Some([middle, size]) = self.now.filter(|[_, [w, h]]| *w >= 1.0 || *h >= 1.0) else { return Ok(()) };
         let new = NewShape {
             form: self.form,
-            position: middle.map(tenth),
+            position: middle.map(tenths),
             path: Path::default(),
-            size: size.map(tenth),
+            size: size.map(tenths),
             look: app.last_look(),
         };
         let drawing = app.drawing_on(self.target);

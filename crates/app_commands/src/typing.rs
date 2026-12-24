@@ -27,6 +27,8 @@ pub struct Typing {
     to: usize,
     /// What he writes without a rest is one step for undo, and has the same number.
     burst: u64,
+    /// The number of the last step he wrote.
+    written: Option<u64>,
     /// How many steps there were before the text was made. `None` = it was there already.
     before: Option<usize>,
     /// The anchor stood in the middle of the text, so it stays there.
@@ -115,7 +117,8 @@ impl App {
         self.session.playing = false;
         self.session.at_work = Some(layer);
         let (burst, end) = (self.next_burst(), text.text.len());
-        self.session.typing = Some(Typing { layer, from: 0, to: 0, burst, before, is_centered, aim: None });
+        self.session.typing =
+            Some(Typing { layer, from: 0, to: 0, burst, written: None, before, is_centered, aim: None });
         self.mark(at.unwrap_or(0), at.unwrap_or(end));
         Ok(())
     }
@@ -143,6 +146,16 @@ impl App {
         let frame = self.session.frame;
         self.store.edit("layer.delete", self.place(), |e| e.remove(&[owner], frame))?;
         self.tidy_timeline();
+        Ok(())
+    }
+
+    /// He can no longer see where he writes. An empty text stays: it may be new, made where no viewer is open.
+    pub fn leave_typing(&mut self) -> Result<(), EditError> {
+        let owner = self.session.typing.as_ref().map(|t| Thing::Layer(t.layer));
+        if owner.and_then(|o| styled(self.store.project(), o)).is_some_and(|text| !text.text.is_empty()) {
+            return self.end_typing();
+        }
+        (self.session.typing, self.session.letters, self.session.at_work) = (None, None, None);
         Ok(())
     }
 
@@ -294,6 +307,9 @@ impl App {
         let at = Address::layer(typing.layer, "text");
         self.store
             .edit_joined(TYPING, self.place(), Some(typing.burst), |e| e.change_value(&at, Frame(0), &new, false))?;
+        if let Some(typing) = &mut self.session.typing {
+            typing.written = Some(typing.burst);
+        }
         self.mark(to, to);
         Ok(())
     }
@@ -301,7 +317,7 @@ impl App {
     /// Part of what he typed last, so undo takes both.
     fn keep_centered(&mut self, typing: &Typing) -> Result<(), EditError> {
         let off = self.off_center_of([typing.layer]);
-        self.center_these(&off, TYPING, Some(typing.burst))
+        self.center_these(&off, TYPING, typing.written, false)
     }
 
     /// The text at a point of the picture, when `under` is one he may type in.

@@ -97,8 +97,13 @@ impl Tools {
 
     /// What he types, before the viewer looks at the keys or the pointer.
     pub fn type_keys(&mut self, ui: &Ui, desk: &mut Desk) {
-        if self.drag.is_none() {
+        let is_busy = self.is_busy();
+        if !(is_busy && desk.app.store.is_dragging()) {
             self.typing.keys(ui, desk);
+        }
+        if is_busy {
+            // The button is down: no command runs.
+            keys::hold(ui.ctx());
         }
     }
 
@@ -120,7 +125,10 @@ impl Tools {
         }
         let trail: Vec<_> =
             trail.into_iter().map(|(at, pressure)| Pointer { pressure, ..on_comp(ui, stage, at) }).collect();
-        drag.moved_along(app, &trail)?;
+        if let Err(why) = drag.moved_along(app, &trail) {
+            drag.cancel(app);
+            return Err(why);
+        }
         if ui.input(|i| i.pointer.primary_down()) {
             self.drag = Some(drag);
             return Ok(());
@@ -136,6 +144,9 @@ impl Tools {
         let app = &mut desk.app;
         if app.session.view_tool != ViewTool::Pen && app.session.growing.is_some() {
             end_pen(desk);
+        } else if app.session.growing.is_some() && app.growing().is_none() {
+            // He has picked something else since.
+            app.session.growing = None;
         } else if app.growing().is_some() {
             if keys::line_is_done(ui.ctx()) {
                 end_pen(desk);
@@ -149,6 +160,10 @@ impl Tools {
         let Some(at) = keys::menu_wanted(response).filter(|_| self.drag.is_none()) else { return false };
         if desk.app.growing().is_some() {
             end_pen(desk);
+            return true;
+        }
+        if desk.app.session.view_tool == ViewTool::Text {
+            desk.app.session.view_tool = ViewTool::Select;
             return true;
         }
         let found = open_on(&mut desk.app, &on_comp(ui, stage, at));

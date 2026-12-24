@@ -115,7 +115,13 @@ impl App {
         let Some(mut drag) = drag else { return Ok(None) };
         self.store.begin_drag(drag.step(), self.place())?;
         self.session.points.clear();
-        let landed = drag.run(self, None)?;
+        let landed = match drag.run(self, None) {
+            Ok(landed) => landed,
+            Err(why) => {
+                self.store.cancel_drag()?;
+                return Err(why);
+            }
+        };
         if matches!(drag.what, What::New { .. }) {
             self.land(landed);
             self.session.growing = landed.shape;

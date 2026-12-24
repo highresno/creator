@@ -2,6 +2,7 @@
 
 use crate::contour::{bounds, moved_path, to_point};
 use crate::shape::{Form, corners, own_path};
+use app_geom::tenths;
 use app_project::content::Path;
 use app_project::schema::Sizes;
 use app_project::{
@@ -46,10 +47,6 @@ fn choice(code: &str) -> Value {
 
 fn path_value(path: Path) -> Value {
     Value::Path(Arc::new(path))
-}
-
-fn tenth(n: f64) -> f64 {
-    (n * 10.0).round() / 10.0
 }
 
 fn is_outline(edit: &Edit<'_>, shape: ItemId) -> bool {
@@ -206,7 +203,7 @@ pub fn set_form(
     }
     if was == Form::Path {
         if let Some(area) = path_box(edit, shape, frame) {
-            edit.prop(&at(shape, "size"))?.base = Value::Pair([tenth(area.width()), tenth(area.height())]);
+            edit.prop(&at(shape, "size"))?.base = Value::Pair([tenths(area.width()), tenths(area.height())]);
             shift(edit, shape, area, frame)?;
         }
         edit.clear_keys(&at(shape, "path"), frame)?;
@@ -313,7 +310,7 @@ fn spread_copies(edit: &mut Edit<'_>, shape: ItemId, frame: Frame) -> Result<(),
         crate::contour::outline_bounds(&line).map_or(0.0, |b| b.width())
     };
     if width > 0.0 {
-        edit.prop(&param)?.base = Value::Pair([tenth(width * 1.2), 0.0]);
+        edit.prop(&param)?.base = Value::Pair([tenths(width * 1.2), 0.0]);
     }
     Ok(())
 }

@@ -4,7 +4,7 @@
 use crate::App;
 use crate::holding::Deep;
 use app_geom::space::{Space, Spot, View, length, minus};
-use app_geom::{Mat3, NEAREST, Point};
+use app_geom::{Mat3, NEAREST, Point, tenths};
 use app_project::schema::LOOK_AT;
 use app_project::{Address, Comp, EditError, Layer, LayerId, LayerKind, Value};
 
@@ -232,8 +232,8 @@ impl App {
         let above = above.map_or(Space::IDENTITY, |p| self.eval().space(p, now));
         let old = self.eval().space_parts(camera, now).turn;
         let parts = above.inverse().unwrap_or(Space::IDENTITY).after(&place).parts([0.0; 3], old);
-        let round = |n: f64| (n * 10.0).round() / 10.0;
-        let ([px, py, pz], [rx, ry, rz]) = (parts.position.map(round), parts.turn.map(round));
+
+        let ([px, py, pz], [rx, ry, rz]) = (parts.position.map(tenths), parts.turn.map(tenths));
         let new = [
             (LOOK_AT, Value::Ref(None)),
             ("position", Value::Pair([px, py])),

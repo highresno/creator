@@ -19,6 +19,11 @@ fn the_window_rests_when_nothing_happens() {
     rests(&mut bench, "an empty window");
     for id in ["comp.new", "layer.new_solid", "effect.glow", "text.new", "layer.new_camera", "key.position"] {
         bench.window().desk.run(id);
+        if bench.window().desk.app.typing().is_some() {
+            // The caret blinks as long as he writes.
+            bench.write("Words");
+            bench.key(Modifiers::NONE, Key::Escape);
+        }
         rests(&mut bench, id);
     }
     bench.point(600.0, 300.0);

@@ -19,6 +19,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Pointing at a mask, layer, graph or file from a value | `Value::Ref`, `ParamSpec::picker` | `crates/app_project/src/value.rs` |
 | Following every pointer in the project | `Refs` | `crates/app_project/src/refs.rs` |
 | Matrices and corners | `Mat3` | `crates/app_geom/src/lib.rs` |
+| Rounding what he drags to one figure after the point | `tenths` | same |
 | What text, shapes and paint hand over to be drawn | `Drawn` | `crates/app_geom/src/draw.rs` |
 | Many values of one thing at a moment | `Eval::values` | `crates/app_project/src/eval.rs` |
 | What a vector layer or a mask looks like, its box, what is under the pointer | `vector_picture` | `crates/app_path/src/picture.rs` |

@@ -6,6 +6,11 @@ pub mod space;
 
 pub type Point = [f64; 2];
 
+/// One figure after the point, as the fields count.
+pub fn tenths(n: f64) -> f64 {
+    (n * 10.0).round() / 10.0
+}
+
 /// Nothing closer than this share of the distance where things have their own size is seen: it would be endlessly large.
 pub const NEAREST: f64 = 0.02;
 

@@ -6,7 +6,7 @@ use super::make::{Landed, add_mask_on};
 use crate::add_cmds::{NewLayer, add_new_layer};
 use crate::needs::Reason;
 use crate::{App, ViewTool};
-use app_geom::{Mat3, Point};
+use app_geom::{Mat3, Point, tenths};
 use app_paint::{Smoother, on_layer, paint};
 use app_path::add_part;
 use app_project::content::BrushStroke;
@@ -118,7 +118,10 @@ impl App {
         }
         let step = if drag.stroke.erase { "step.erase" } else { "step.paint" };
         self.store.begin_drag(step, self.place())?;
-        drag.show(self)?;
+        if let Err(why) = drag.show(self) {
+            self.store.cancel_drag()?;
+            return Err(why);
+        }
         Ok(Ok(drag))
     }
 }
@@ -281,7 +284,7 @@ impl Plan<'_> {
                 let part = add_part(e, Thing::Mask(mask), "strokes", "strokes")?;
                 // Its middle is where the first stroke begins.
                 let first = self.stroke.points.first().map_or([0.0; 2], |[x, y, _]| [*x, *y]);
-                let first = place.inverse().unwrap_or(Mat3::IDENTITY).point(first).map(|n| (n * 10.0).round() / 10.0);
+                let first = place.inverse().unwrap_or(Mat3::IDENTITY).point(first).map(tenths);
                 let at = Address::new(Thing::Item(part), "position");
                 e.change_value(&at, Frame(0), &Value::Pair(first), false)?;
                 part

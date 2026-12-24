@@ -191,8 +191,8 @@ pub fn no_menu_now(ctx: &Context) {
     ctx.data_mut(|d| d.insert_temp(no_menu(), true));
 }
 
-/// Something follows the pointer with no button held ([`crate::modal`]): no command runs in this picture.
-pub(crate) fn hold(ctx: &Context) {
+/// Something follows the pointer, with no button held ([`crate::modal`]) or while one is: no command runs in this picture.
+pub fn hold(ctx: &Context) {
     ctx.data_mut(|d| d.insert_temp(hands_full(), true));
 }
 

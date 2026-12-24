@@ -1,11 +1,10 @@
 //! The handles, and G, S and R, on picked shapes and on picked points: the same as on layers.
 
 use super::direct::{Start, put_path, start};
-use super::make::is_outline;
 use crate::holding::{Change, Held, Put};
-use crate::places::follows;
+use crate::places::{around, follows};
 use crate::{App, ViewTool, Way};
-use app_geom::{Mat3, NEAREST, Point};
+use app_geom::{Mat3, NEAREST, Point, tenths};
 use app_path::{PointAt, move_points, outline, outline_bounds};
 use app_project::{Address, Edit, EditError, Expressions, ItemId, Thing, Value};
 use app_time::Frame;
@@ -17,6 +16,8 @@ use std::rc::Rc;
 struct Was {
     shape: ItemId,
     position: Point,
+    /// Where it is seen: an expression may put it somewhere else.
+    seen: Point,
     scale: Point,
     turn: f64,
 }
@@ -69,15 +70,13 @@ impl Step {
     }
 }
 
-fn tenths(n: f64) -> f64 {
-    (n * 10.0).round() / 10.0
-}
-
 impl Was {
     fn put(&self, e: &mut Edit<'_>, step: &Step, frame: Frame, auto: bool) -> Result<(), EditError> {
-        let to = step.matrix() * kurbo::Point::new(self.position[0], self.position[1]);
+        let to = step.matrix() * kurbo::Point::new(self.seen[0], self.seen[1]);
+        let by = [to.x - self.seen[0], to.y - self.seen[1]];
+        let position = [0, 1].map(|i| tenths(self.position[i] + by[i]));
         let values = [
-            ("position", Value::Pair([to.x, to.y].map(tenths)), step.matrix() != Affine::IDENTITY),
+            ("position", Value::Pair(position), by[0].hypot(by[1]) > 1e-6),
             ("scale", Value::Pair([0, 1].map(|i| tenths(self.scale[i] * step.grow[i]))), step.grow != [1.0; 2]),
             ("rotation", Value::Number(tenths(self.turn + step.turn)), step.turn != 0.0),
         ];
@@ -114,26 +113,8 @@ impl App {
         let holder = self.holder()?;
         let picked = self.picked_shapes(holder);
         let shapes: Vec<_> = self.tool_shapes(holder).into_iter().filter(|s| picked.contains(&s.id())).collect();
-        let items = self.shape_items(holder).iter().filter(|i| picked.contains(&i.id) && is_outline(i));
-        let project = self.store.project();
-        let (frame, auto) = (self.session.frame, self.session.auto_key);
-        let was = |shape: ItemId| {
-            let value = |param| project.value(&Address::new(Thing::Item(shape), param), frame);
-            Some(Was {
-                shape,
-                position: value("position")?.pair()?,
-                scale: value("scale").and_then(|v| v.pair()).unwrap_or([100.0; 2]),
-                turn: value("rotation").and_then(|v| v.number()).unwrap_or(0.0),
-            })
-        };
-        let all: Vec<Was> = items.filter_map(|i| was(i.id)).collect();
         let place = self.holder_matrix(holder);
-        let put = |around: Point, now: Point| -> Put {
-            Rc::new(move |e, change| {
-                let step = Step::of(change, around, now, &place);
-                all.iter().try_for_each(|was| was.put(e, &step, frame, auto))
-            })
-        };
+        let put = |around: Point, now: Point| self.put_shapes(holder, around, now);
         let bounds = |path: &app_project::content::Path, by: Affine| outline_bounds(&(by * outline(path)));
         if let [shape] = &shapes[..] {
             let (seen, written) = (&shape.values, self.eval());
@@ -149,6 +130,38 @@ impl App {
         let boxes = shapes.iter().filter_map(|s| bounds(&s.values.path, s.values.place));
         let (whole, own) = in_middle(boxes.reduce(|a, b| a.union(b))?, &place);
         self.held_around(whole, own.0, put(own.1, [100.0; 2]))
+    }
+
+    /// Changes all the picked shapes, with what else is picked in there.
+    fn put_shapes(&self, holder: Thing, around: Point, now: Point) -> Put {
+        let (project, place) = (self.store.project(), self.holder_matrix(holder));
+        let (frame, auto) = (self.session.frame, self.session.auto_key);
+        let was = |shape: ItemId| {
+            let at = |param| Address::new(Thing::Item(shape), param);
+            let value = |param| project.value(&at(param), frame);
+            let position = value("position")?.pair()?;
+            Some(Was {
+                shape,
+                position,
+                seen: self.eval().value(&at("position"), self.now()?).and_then(|v| v.pair()).unwrap_or(position),
+                scale: value("scale").and_then(|v| v.pair()).unwrap_or([100.0; 2]),
+                turn: value("rotation").and_then(|v| v.number()).unwrap_or(0.0),
+            })
+        };
+        let all: Vec<Was> = self.picked_shapes(holder).into_iter().filter_map(was).collect();
+        Rc::new(move |e, change| {
+            let step = Step::of(change, around, now, &place);
+            all.iter().try_for_each(|was| was.put(e, &step, frame, auto))
+        })
+    }
+
+    /// What moves the picked shapes, and what of them catches on lines: the sides and the middle of the box around them.
+    pub(super) fn shapes_to_move(&self, holder: Thing) -> (Put, [Vec<f64>; 2]) {
+        let sides = self
+            .held_shapes()
+            .and_then(|h| around(h.corners()))
+            .map(|[x0, y0, x1, y1]| [vec![x0, f64::midpoint(x0, x1), x1], vec![y0, f64::midpoint(y0, y1), y1]]);
+        (self.put_shapes(holder, [0.0; 2], [100.0; 2]), sides.unwrap_or_default())
     }
 
     /// Picked points, when there is more than one: a single one is only moved.

@@ -107,7 +107,9 @@ impl TypingTool {
         let Some(at) = response.hover_pos().filter(|p| stage.open.contains(*p)) else { return };
         let is_tool = app.session.view_tool == ViewTool::Text;
         let in_text = app.typing().is_some_and(|t| app.is_in_text(t.layer, &on_comp(ui, stage, at)));
-        if in_text || (is_tool && app.open_text(under).is_some()) {
+        if app.range_under(&on_comp(ui, stage, at)).is_some() {
+            cursors::scale(ui.ctx(), cursors::Along::Across);
+        } else if in_text || (is_tool && app.open_text(under).is_some()) {
             cursors::typing(ui.ctx());
         }
     }

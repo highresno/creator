@@ -4,6 +4,7 @@
 use crate::drawing::{MASK, add_mask_on, can_be_masked, use_mask};
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest, ViewTool};
+use app_geom::tenths;
 use app_path::{Form, NewShape, add_part, add_shape};
 use app_project::{Address, Edit, EditError, Family, ItemId, LayerId, MaskId, Thing, Value};
 use app_time::Frame;
@@ -17,7 +18,7 @@ pub fn commands() -> Vec<Command> {
             app.add_mask_part("mask.gradient", "gradient")
         }),
         Command::new("mask.layer", masked, ActsOn::AllSelected, |app| app.add_mask_part("mask.layer", "matte")),
-        Command::new("mask.brush", masked, ActsOn::One("the brush paints in one mask"), |app| {
+        Command::new("mask.brush", Need::Check(some_paintable), ActsOn::One("the brush paints in one mask"), |app| {
             let Some(layer) = app.open_layer() else { return Ok(()) };
             if app.active_mask().is_none() && app.empty_mask_effect(layer).is_none() {
                 let made = app.store.edit("mask.brush", app.place(), |e| add_mask_on(e, layer, None))?;
@@ -37,6 +38,11 @@ pub fn commands() -> Vec<Command> {
             app.store.edit("mask.purge", app.place(), |e| e.remove(&unused, frame))
         }),
     ]
+}
+
+fn some_paintable(app: &App) -> Result<(), Reason> {
+    when(app.free_view().is_none(), "in_free_view")?;
+    some_maskable(app)
 }
 
 fn some_maskable(app: &App) -> Result<(), Reason> {
@@ -114,7 +120,6 @@ impl App {
 
     fn middle_and_size(&self, layer: LayerId) -> ([f64; 2], [f64; 2]) {
         let [x0, y0, x1, y1] = self.layer_box(layer).unwrap_or_default();
-        let tenths = |n: f64| (n * 10.0).round() / 10.0;
         ([f64::midpoint(x0, x1), f64::midpoint(y0, y1)].map(tenths), [x1 - x0, y1 - y0].map(tenths))
     }
 

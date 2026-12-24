@@ -1,10 +1,10 @@
 //! Typing in the picture, with the keyboard and the pointer.
 
 use crate::bench::Bench;
-use app_commands::App;
+use app_commands::{App, ViewTool};
 use app_project::{Address, Family, Thing, Value};
 use app_time::Frame;
-use egui::{CursorIcon, Event, Key, Modifiers};
+use egui::{CursorIcon, Event, Key, Modifiers, PointerButton, Pos2};
 
 fn app(bench: &mut Bench) -> &mut App {
     &mut bench.window().desk.app
@@ -51,6 +51,29 @@ fn he_writes_in_the_picture_and_no_key_does_anything_else() {
     assert!(app(&mut bench).typing().is_none());
     assert_eq!(app(&mut bench).selected().len(), 1, "Esc only ends the typing");
     assert_eq!(words(&mut bench), "mask pen\nx");
+}
+
+#[test]
+fn no_key_reaches_a_command_while_he_marks_with_the_button_held() {
+    let mut bench = Bench::with(&["text.new"]);
+    bench.write("Hello");
+    bench.point(612.0, 345.0);
+    bench.button(PointerButton::Primary, Pos2::new(612.0, 345.0), true);
+    bench.point(640.0, 345.0);
+    type_keys(&mut bench, "x");
+    bench.button(PointerButton::Primary, Pos2::new(640.0, 345.0), false);
+    bench.settle();
+    assert_eq!(app(&mut bench).comp().unwrap().layers().count(), 1);
+    assert!(words(&mut bench).contains('x'));
+}
+
+#[test]
+fn a_right_click_puts_the_text_tool_away() {
+    let mut bench = Bench::with(&["comp.new"]);
+    bench.point(620.0, 330.0);
+    bench.key(Modifiers::NONE, Key::T);
+    bench.press_right(620.0, 330.0);
+    assert_eq!(app(&mut bench).session.view_tool, ViewTool::Select);
 }
 
 #[test]

@@ -98,7 +98,7 @@ impl Viewer {
     /// After them. What goes on ends when the viewer is no longer there to go on with it.
     pub fn end(&mut self, desk: &mut Desk) {
         if self.stage.is_none() && desk.app.typing().is_some() {
-            let done = desk.app.end_typing();
+            let done = desk.app.leave_typing();
             desk.check(done);
         }
         if self.stage.is_none() && (self.action.take().is_some() | self.rulers.let_go()) {

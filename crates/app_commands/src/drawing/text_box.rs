@@ -3,7 +3,7 @@
 use super::{Kind, Pointer, ToolDrag};
 use crate::holding::Start;
 use crate::{App, ViewTool};
-use app_geom::{Mat3, Point};
+use app_geom::{Mat3, Point, tenths};
 use app_project::{Address, EditError, Eval, Family, ItemId, LayerId, LayerKind, Moment, Thing, Value};
 use app_text::{Fonts, Layout, Unit, UnitBox, text_picture, unit_boxes};
 use std::sync::Arc;
@@ -63,7 +63,7 @@ impl App {
     /// The animator whose range is shown over the text.
     fn shown_range(&self) -> Option<(LayerId, ItemId, Layout, Vec<UnitBox>, f64)> {
         let (project, now) = (self.store.project(), self.now()?);
-        let layer = self.session.active.and_then(|l| project.layer(l))?;
+        let layer = self.open_layer().and_then(|l| project.layer(l))?;
         let is_open = self.is_shown(layer) && !self.session.view.clean && self.session.typing.is_none();
         if layer.kind != LayerKind::Text || !is_open || self.session.view_tool != ViewTool::Select {
             return None;
@@ -198,7 +198,7 @@ impl RangeDrag {
         let part = ((x - unit.bounds.x0) / unit.bounds.width().max(1e-6)).clamp(0.0, 1.0);
         let at = i as f64 + if to.held.ctrl { part.round() } else { part };
         let share = at / self.units.len() as f64 * 100.0 - self.shift;
-        let share = (share.clamp(0.0, 100.0) * 10.0).round() / 10.0;
+        let share = tenths(share.clamp(0.0, 100.0));
         app.drag_value(&self.at, |_| Value::Number(share))
     }
 }

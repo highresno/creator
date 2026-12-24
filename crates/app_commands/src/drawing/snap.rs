@@ -59,3 +59,23 @@ impl crate::App {
         snapped(pointer.at, pointer.pixel, &self.lines_to_snap(), &others, |_, _| false, guides)
     }
 }
+
+/// The way things go when one of their `sides` catches on a line of the comp. A way they do not go at all stays shut.
+pub(super) fn caught(
+    app: &crate::App,
+    sides: &[Vec<f64>; 2],
+    [x, y]: Point,
+    pixel: f64,
+    guides: &mut Vec<GuideLine>,
+) -> Point {
+    let [standing, lying] = app.lines_to_snap();
+    let nearest = |sides: &[f64], lines: &[f64], by: f64| {
+        let all = sides.iter().flat_map(|side| lines.iter().map(move |line| (line - side, *line)));
+        let near = all.filter(|(to, _)| by != 0.0 && (to - by).abs() <= REACH * pixel);
+        near.min_by(|a, b| (a.0 - by).abs().total_cmp(&(b.0 - by).abs()))
+    };
+    let (to_x, to_y) = (nearest(&sides[0], &standing, x), nearest(&sides[1], &lying, y));
+    guides.extend(to_x.map(|(_, line)| GuideLine::X(line)));
+    guides.extend(to_y.map(|(_, line)| GuideLine::Y(line)));
+    [to_x.map_or(x, |(by, _)| by), to_y.map_or(y, |(by, _)| by)]
+}
