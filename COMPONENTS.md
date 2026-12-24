@@ -173,6 +173,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A number or a colour to set in a menu | `menu_rows::number`, `menu_rows::color`, `menu_rows::color_change` | `menu_rows.rs` |
 | Words on a small plate over a picture | `paint::tag` | `paint.rs` |
 | Every place the pointer was since the last picture, with the pressure | `pointer::trail` | `pointer.rs` |
+| A click or a key so quick that it is over within one picture | `QuickPress`, on by itself through `install` | `quick_press.rs` |
 | The colour picker for a colour in the project, from any place; for the colour a layer is made of | `fields::pick`, `fields::pick_ink` with `App::inks` | `fields/color.rs` |
 | Curves and gradients, whole or as a small picture in a low row (`Field::small`) | come with `fields::control`; how high: `fields::tall` | `fields/curves.rs`, `fields/ramp.rs`, `fields/unfolded.rs` |
 | Taking hold of a point, a stop or a handle | `grip` | `grip.rs` |

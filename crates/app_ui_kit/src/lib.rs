@@ -25,6 +25,7 @@ pub mod panel;
 pub mod picker;
 pub mod pie;
 pub mod pointer;
+mod quick_press;
 pub mod rename;
 pub mod reorder;
 pub mod rows;
@@ -50,4 +51,5 @@ pub use thumbs::{NodePicture, Thumb, Thumbs, Tones};
 /// Fonts, colours of what egui draws by itself, and how fast tooltips come. Once, when the window opens.
 pub fn install(ctx: &Context) {
     tokens::install(ctx);
+    ctx.add_plugin(quick_press::QuickPress::default());
 }

@@ -151,6 +151,35 @@ fn the_wheel_zooms_the_viewer_and_alt_goes_through_time() {
 }
 
 #[test]
+fn a_click_so_quick_that_it_is_over_in_one_picture_still_counts() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let pos = egui::pos2(900.0, 675.0);
+    bench.point(pos.x, pos.y);
+    for pressed in [true, false] {
+        let (button, modifiers) = (egui::PointerButton::Primary, Modifiers::NONE);
+        bench.harness.input_mut().events.push(egui::Event::PointerButton { pos, button, pressed, modifiers });
+    }
+    bench.settle();
+    assert!(bench.window().desk.app.session.frame > Frame(0), "the time ruler never saw it");
+}
+
+#[test]
+fn what_he_writes_right_after_the_key_for_search_goes_into_the_search() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    bench.point(600.0, 300.0);
+    let press = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+    let events = &mut bench.harness.input_mut().events;
+    events.push(press(Key::Space, Modifiers::CTRL));
+    // X alone would delete the layer.
+    for (key, letter) in [(Key::X, "x"), (Key::T, "t")] {
+        events.extend([press(key, Modifiers::NONE), egui::Event::Text(letter.to_owned())]);
+    }
+    bench.settle();
+    assert_eq!(bench.window().desk.app.selected().len(), 1, "the letter ran as a key");
+    bench.picture("search_quick");
+}
+
+#[test]
 fn a_message_is_seen_and_goes_away_with_a_click() {
     let mut bench = Bench::open();
     bench.window().desk.say("message.failed");
