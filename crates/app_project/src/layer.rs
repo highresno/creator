@@ -24,6 +24,10 @@ impl Span {
     pub fn moved(self, by: Frame) -> Self {
         Self { start: self.start + by, end: self.end + by }
     }
+    /// With at least one frame on both sides of it: a cut there leaves two pieces.
+    pub fn has_inside(self, frame: Frame) -> bool {
+        self.start < frame && frame < self.end
+    }
     pub fn overlaps(self, other: Self) -> bool {
         self.start < other.end && other.start < self.end
     }

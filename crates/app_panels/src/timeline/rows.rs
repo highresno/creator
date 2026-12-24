@@ -4,7 +4,7 @@
 use super::view::View;
 use app_commands::{App, value_rows::ValueRow};
 use app_project::{Comp, Layer, LayerId, TrackId};
-use app_ui_kit::tokens;
+use app_ui_kit::{Rect, pos2, tokens};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,9 +59,29 @@ pub fn list(app: &App, comp: &Comp) -> Vec<Holds> {
 
 /// The layers of a track that he sees, in time.
 pub fn on_track(app: &App, comp: &Comp, track: TrackId) -> Vec<Arc<Layer>> {
-    let mut on: Vec<_> = comp.layers().filter(|l| l.track == track && app.is_listed(l.id)).cloned().collect();
+    let mut on = all_on_track(comp, track);
+    on.retain(|l| app.is_listed(l.id));
+    on
+}
+
+/// The same with those that solo has hidden.
+pub fn all_on_track(comp: &Comp, track: TrackId) -> Vec<Arc<Layer>> {
+    let mut on: Vec<_> = comp.layers().filter(|l| l.track == track).cloned().collect();
     on.sort_by_key(|l| (l.span.start, l.id));
     on
+}
+
+/// The same place in the rows, so far up from the lowest, when the tracks get another height. Rows of values keep theirs.
+pub fn scaled(list: &[Holds], up: f32, [before, now]: [f32; 2]) -> f32 {
+    let (mut left, mut out) = (up, 0.0);
+    for holds in list.iter().filter(|_| up > 0.0) {
+        let (old, new) = (holds.height(before), holds.height(now));
+        if left <= old {
+            return out + new * left / old;
+        }
+        (left, out) = (left - old, out + new);
+    }
+    out + left * now / before
 }
 
 /// From where to where the rows of some tracks reach, counted up from the lowest row.
@@ -101,6 +121,13 @@ impl Rows {
         self.all.iter().find(|r| y >= r.top && y < r.top + r.height)
     }
 
+    /// Everything that some rows cover, across `room`.
+    pub fn block(&self, room: Rect, wanted: impl Fn(&Row) -> bool) -> Rect {
+        let own = self.all.iter().filter(|r| wanted(r));
+        let (top, bottom) = own.fold((f32::MAX, f32::MIN), |(a, b), r| (a.min(r.top), b.max(r.top + r.height)));
+        Rect::from_min_max(pos2(room.left(), room.top() + top), pos2(room.right(), room.top() + bottom))
+    }
+
     pub fn clips(&self, number: usize) -> Option<&Row> {
         self.all.iter().find(|r| matches!(r.holds, Holds::Clips { number: n, .. } if n == number))
     }
@@ -127,6 +154,7 @@ mod tests {
         let kinds: Vec<_> = list.iter().map(|h| (h.number(), matches!(h, Holds::Clips { .. }))).collect();
         assert_eq!(kinds, [(0, true), (1, false), (1, false), (1, true)]);
         assert_eq!(reach(&list, 48.0, |n| n == 1), [48.0, 140.0]);
+        assert_eq!(scaled(&list, 48.0 + 44.0 + 24.0, [48.0, 24.0]), 24.0 + 44.0 + 12.0);
         let view = View { base: 200.0, row: 48.0, ..View::default() };
         let rows = Rows::lay(list, &view);
         assert_eq!(rows.at(199.0).map(|r| r.holds.number()), Some(0));

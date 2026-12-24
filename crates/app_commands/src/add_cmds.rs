@@ -89,7 +89,7 @@ pub(crate) fn new_layer(
         Ok(made)
     })?;
     app.open_comp(comp);
-    app.pick([layer]);
+    app.pick_new([layer]);
     Ok(())
 }
 

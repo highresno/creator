@@ -79,22 +79,31 @@ fn ground(painter: &Painter, clip: &Clip, over: bool, shade: impl Fn(Color32) ->
     painter.rect_stroke(clip.rect, tokens::SQUARE, edge, StrokeKind::Inside);
 }
 
+/// From the left edge to the first sign.
+const SIGNS: f32 = tokens::SPACE_1 + tokens::HAIRLINE;
+
+/// Where its small picture is. Text has none: letters could not be read this small.
+pub fn thumb_place(clip: &Clip, row: f32) -> Option<Rect> {
+    let signs = if clip.layer.parent.is_some() { 2.0 } else { 1.0 };
+    let left = clip.rect.left() + SIGNS + signs * (tokens::ICON_SMALL + tokens::SPACE_2);
+    let side = tokens::CONTROL * row / tokens::TRACK;
+    let place = Rect::from_min_size(pos2(left, clip.rect.center().y - side / 2.0), vec2(side, side));
+    (clip.layer.kind != LayerKind::Text).then_some(place)
+}
+
 /// What kind it is, whether it follows another layer, a small picture, and the name.
 fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: impl Fn(Color32) -> Color32) {
     let (rect, layer) = (clip.rect, &clip.layer);
     let middle = rect.center().y;
     let kind = format!("command.media.{}", layer.kind.code());
-    let mut left = rect.left() + tokens::SPACE_1 + tokens::HAIRLINE;
+    let mut left = rect.left() + SIGNS;
     app_ui_kit::panel::inside(ui, rect, "contents", |ui| {
         for sign in [Some(kind.as_str()), layer.parent.map(|_| "command.layer.parent")].into_iter().flatten() {
             let at = pos2(left + tokens::ICON_SMALL / 2.0, middle);
             icon(ui.painter(), sign, at, tokens::ICON_SMALL, shade(tokens::TEXT_MUTED));
             left += tokens::ICON_SMALL + tokens::SPACE_2;
         }
-        // Letters could not be read this small.
-        if layer.kind != LayerKind::Text {
-            let side = tokens::CONTROL * sight.view.row / tokens::TRACK;
-            let small = Rect::from_min_size(pos2(left, middle - side / 2.0), vec2(side, side));
+        if let Some(small) = thumb_place(clip, sight.view.row) {
             thumb(ui.painter(), desk, layer, small, false);
             left = small.right() + tokens::SPACE_2;
         }
@@ -106,9 +115,9 @@ fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: imp
 /// Where a layer has keys, whatever they are for. Only to look at: open its rows to move them.
 fn sum_keys(painter: &Painter, desk: &Desk, sight: &Sight, clip: &Clip) {
     let layer = &clip.layer;
-    let own = drawings(layer);
+    let own: BTreeSet<_> = drawings(layer).iter().map(|k| k.id).collect();
     let props = layer.param_sets().flat_map(|set| set.iter()).flat_map(|(_, prop)| &prop.keys);
-    let frames: BTreeSet<Frame> = props.filter(|k| !own.iter().any(|o| o.id == k.id)).map(|k| k.frame).collect();
+    let frames: BTreeSet<Frame> = props.filter(|k| !own.contains(&k.id)).map(|k| k.frame).collect();
     for frame in frames.into_iter().filter(|f| *f >= layer.span.start && *f <= layer.span.end) {
         let at = pos2(sight.at(frame), clip.rect.center().y);
         let fill = tokens::faded(tokens::TEXT, tokens::KEY_SUM_FILL);

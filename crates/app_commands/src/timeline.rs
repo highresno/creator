@@ -96,6 +96,16 @@ pub struct Timeline {
     pub landings: Vec<crate::Landing>,
 }
 
+/// Everything he has picked here, to put it back.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Picked {
+    pub layers: BTreeSet<LayerId>,
+    pub active: Option<LayerId>,
+    pub keys: BTreeSet<KeyId>,
+    pub markers: BTreeSet<MarkerId>,
+    pub tracks: BTreeSet<TrackId>,
+}
+
 /// Clips as they were when they were copied.
 #[derive(Debug, Clone)]
 pub struct CopiedClips {
@@ -155,10 +165,10 @@ impl App {
         all
     }
 
-    /// Every marker he can see, in time: those of the comp and those on clips.
+    /// Every marker he can see, in time: those of the comp and those on clips, but not on tracks that are hidden.
     pub fn shown_markers(&self) -> Vec<Marker> {
         let Some(comp) = self.comp() else { return Vec::new() };
-        let seen = |l: &&Arc<Layer>| self.is_listed(l.id) && !comp.is_muted(l);
+        let seen = |l: &&Arc<Layer>| self.is_listed(l.id) && comp.track(l.track).is_some_and(|t| !t.muted);
         let on_clips = comp.layers().filter(seen).flat_map(|l| l.shown_markers());
         let mut all: Vec<_> = comp.markers.iter().chain(on_clips).cloned().collect();
         all.sort_by_key(|m| (m.frame, m.id.number()));
@@ -196,17 +206,47 @@ impl App {
         self.session.timeline.tracks = held;
     }
 
-    /// Picks a keyframe, with the layer it is on.
+    /// Picks a keyframe, with the layer it is on. The other layers stay picked when that is one of them.
     pub fn pick_key(&mut self, layer: LayerId, key: KeyId, more: bool) {
         let mut keys = if more { std::mem::take(&mut self.session.keys) } else { BTreeSet::new() };
         if !keys.remove(&key) {
             keys.insert(key);
         }
-        let mut layers = if more { self.session.picked.clone() } else { BTreeSet::new() };
+        let stay = more || self.session.picked.contains(&layer);
+        let mut layers = if stay { self.session.picked.clone() } else { BTreeSet::new() };
         layers.insert(layer);
         self.pick(layers);
         self.session.active = Some(layer);
         self.session.keys = keys;
+    }
+
+    /// A click beside the keyframes of a layer: it is the active one, and the keyframes are let go of.
+    pub fn pick_row(&mut self, layer: LayerId) {
+        if self.session.picked.contains(&layer) {
+            self.pick(self.session.picked.clone());
+            self.session.active = Some(layer);
+        } else {
+            self.pick_one(Some(layer), false);
+        }
+    }
+
+    pub fn all_picked(&self) -> Picked {
+        let (session, timeline) = (&self.session, &self.session.timeline);
+        Picked {
+            layers: session.picked.clone(),
+            active: session.active,
+            keys: session.keys.clone(),
+            markers: timeline.markers.clone(),
+            tracks: timeline.tracks.clone(),
+        }
+    }
+
+    pub fn pick_again(&mut self, was: &Picked) {
+        self.pick(was.layers.iter().copied());
+        self.session.active = was.active;
+        self.session.keys.clone_from(&was.keys);
+        self.session.timeline.markers.clone_from(&was.markers);
+        self.session.timeline.tracks.clone_from(&was.tracks);
     }
 
     pub fn pick_marker(&mut self, marker: MarkerId, more: bool) {
@@ -228,13 +268,14 @@ impl App {
             return;
         };
         let timeline = &mut self.session.timeline;
-        let there = |g: &GroupId| comp.groups.iter().any(|c| c.id == *g);
-        let by_groups = !timeline.solo_groups.is_empty();
         timeline.solo.layers.retain(|l| comp.layer(*l).is_some());
-        timeline.group = timeline.group.filter(there);
-        timeline.solo_groups.retain(there);
-        if by_groups && timeline.solo_groups.is_empty() {
-            timeline.solo.layers.clear();
+        timeline.group = timeline.group.filter(|g| comp.groups.iter().any(|c| c.id == *g));
+        timeline.tracks.retain(|t| comp.track(*t).is_some());
+        // While he drags, keyframes can lie on top of each other and come back.
+        if !self.store.is_dragging() {
+            let markers = self.picked_markers().iter().map(|m| m.id).collect();
+            self.session.timeline.markers = markers;
+            self.session.keys = self.picked_keys().iter().map(|k| k.key).collect();
         }
         self.follow_groups();
     }

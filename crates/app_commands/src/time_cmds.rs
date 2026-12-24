@@ -2,7 +2,7 @@
 
 use crate::needs::{Reason, when};
 use crate::{ActsOn, App, Command, Need};
-use app_project::{EditError, Span};
+use app_project::{CompId, EditError, Span};
 use app_time::Frame;
 
 pub fn commands() -> Vec<Command> {
@@ -74,12 +74,16 @@ fn can_set(app: &App, wanted: Range) -> Result<(), Reason> {
     when(wanted(app) != app.comp().map(|c| c.range), "already_there")
 }
 
-fn set_range(app: &mut App, step: &'static str, wanted: Range) -> Result<(), EditError> {
-    let Some((comp, range)) = app.session.comp.zip(wanted(app)) else { return Ok(()) };
+fn write(app: &mut App, step: &'static str, comp: CompId, range: Span) -> Result<(), EditError> {
     app.store.edit(step, app.place(), |e| {
         e.comp(comp)?.range = range;
         Ok(())
     })
+}
+
+fn set_range(app: &mut App, step: &'static str, wanted: Range) -> Result<(), EditError> {
+    let Some((comp, range)) = app.session.comp.zip(wanted(app)) else { return Ok(()) };
+    write(app, step, comp, range)
 }
 
 /// Start, End and Length as he counts them: End is the last frame that is there.
@@ -122,10 +126,7 @@ impl RangePart {
 impl App {
     pub fn set_range(&mut self, part: RangePart, to: Frame) -> Result<(), EditError> {
         let Some((id, range)) = self.comp().map(|c| (c.id, part.write(c.range, to))) else { return Ok(()) };
-        self.store.edit(part.step(), self.place(), |e| {
-            e.comp(id)?.range = range;
-            Ok(())
-        })
+        write(self, part.step(), id, range)
     }
 
     /// The same while he drags. It is a step first when the drag ends.

@@ -5,7 +5,7 @@ use super::sight::Sight;
 use app_commands::Shift;
 use app_commands::cuts::traces;
 use app_project::{Span, TrackId};
-use app_ui_kit::paint::{dashes, frame, ghost, hairline, standing_line};
+use app_ui_kit::paint::{dashed, dashes, frame, ghost, standing_line};
 use app_ui_kit::{Rect, Stroke, Ui, pos2, tokens};
 
 pub fn draw(ui: &Ui, sight: &Sight, hand: &Hand) {
@@ -25,11 +25,7 @@ pub fn draw(ui: &Ui, sight: &Sight, hand: &Hand) {
         _ => {}
     }
     if let Some(drawn) = hand.drawn_box(sight) {
-        let corners = [(drawn.left_top(), drawn.right_top()), (drawn.left_bottom(), drawn.right_bottom())];
-        let sides = [(drawn.left_top(), drawn.left_bottom()), (drawn.right_top(), drawn.right_bottom())];
-        for (from, to) in corners.into_iter().chain(sides) {
-            dashes(ui.painter(), from, to, hairline(tokens::TEXT_MUTED));
-        }
+        dashed(ui.painter(), drawn, tokens::TEXT_MUTED);
     }
     if let Some(at) = hand.snapped() {
         standing_line(ui.painter(), sight.at(at), sight.room.top(), sight.room.bottom(), tokens::ACCENT);

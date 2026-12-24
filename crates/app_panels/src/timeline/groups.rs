@@ -1,8 +1,7 @@
 //! The groups of layers, in a list of their own at the right side: a click shows only the layers of a group. Under them
 //! all layers, to pick and to carry onto a group.
 
-use super::rows::on_track;
-use app_commands::App;
+use super::rows::all_on_track;
 use app_project::{Comp, GroupId, Layer, LayerGroup, LayerId, Thing};
 use app_ui_kit::buttons::{Button, tip, tip_of_command};
 use app_ui_kit::icons::{icon, of_layer};
@@ -54,16 +53,9 @@ enum Onto {
 }
 
 /// The top track first, as in the timeline.
-fn all_layers(app: &App, comp: &Comp) -> Vec<Arc<Layer>> {
-    let solo = &app.session.timeline.solo.layers;
+fn all_layers(comp: &Comp) -> Vec<Arc<Layer>> {
     // Those that solo has hidden are here too, to be added to it.
-    let on = |track| {
-        let mut on: Vec<_> = comp.layers().filter(|l| l.track == track).cloned().collect();
-        on.sort_by_key(|l| (l.span.start, l.id));
-        on
-    };
-    let some = |t: &app_project::Track| if solo.is_empty() { on_track(app, comp, t.id) } else { on(t.id) };
-    comp.tracks.iter().rev().flat_map(some).collect()
+    comp.tracks.iter().rev().flat_map(|t| all_on_track(comp, t.id)).collect()
 }
 
 impl Groups {
@@ -139,7 +131,7 @@ impl Groups {
             let response = self.group(ui, desk, comp, group, head);
             reorder::grab(sorted(), &response, i, &[]);
             if place.height() > row {
-                let own = all_layers(&desk.app, comp).into_iter().filter(|l| group.layers.contains(&l.id));
+                let own = all_layers(comp).into_iter().filter(|l| group.layers.contains(&l.id));
                 for (n, layer) in own.enumerate() {
                     self.layer(ui, desk, &layer, head.translate(vec2(0.0, row * (n + 1) as f32)), Some(group));
                 }
@@ -211,7 +203,7 @@ impl Groups {
 
     fn layers(&mut self, ui: &mut Ui, desk: &mut Desk, comp: &Comp, room: Rect) {
         let row = tokens::CONTROL_SMALL;
-        let all = all_layers(&desk.app, comp);
+        let all = all_layers(comp);
         let (space, _) = ui.allocate_exact_size(vec2(room.width(), row * all.len() as f32), Sense::hover());
         for (n, layer) in all.iter().enumerate() {
             let at = pos2(room.left(), space.top() + row * n as f32);
@@ -285,7 +277,7 @@ impl Groups {
     fn pick(&mut self, ui: &Ui, desk: &mut Desk, layer: LayerId) {
         let (range, more) = (keys::fine(ui.ctx()), keys::in_steps(ui.ctx()));
         let Some(comp) = desk.app.comp().cloned() else { return };
-        let all = all_layers(&desk.app, &comp);
+        let all = all_layers(&comp);
         let place = |id: LayerId| all.iter().position(|l| l.id == id);
         if let (true, Some(a), Some(b)) = (range, self.anchor.and_then(place), place(layer)) {
             let between = all.get(a.min(b)..=a.max(b)).unwrap_or(&[]);

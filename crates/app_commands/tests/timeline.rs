@@ -371,7 +371,7 @@ fn media_land_after_each_other_on_the_first_track_with_room() {
     assert_eq!(land(&b, 0, 100), [(0, 100, 130), (0, 130, 160)], "never the comp in itself");
     assert_eq!(land(&b, 0, 40), [(2, 40, 70), (2, 70, 100)], "above what is in the way");
     let low = b.track(0);
-    b.app.toggle_tracks(&[low], app_commands::Switch::Locked).unwrap();
+    b.app.toggle_track(low, app_commands::Switch::Locked).unwrap();
     assert_eq!(land(&b, 0, 100)[0].0, 1, "never on a locked track");
     b.at(10);
     let on_top = b.app.media_on_top(&[inner]);

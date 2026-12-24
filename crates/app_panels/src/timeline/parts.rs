@@ -4,7 +4,7 @@ use super::rows::{Holds, Row, Rows};
 use app_commands::value_rows::{RowGroup, ValueRow};
 use app_project::{Comp, Family, ItemId, Layer, LayerId, Thing};
 use app_ui_kit::reorder::{self, Along};
-use app_ui_kit::{Desk, Id, LayerId as Above, Order, Rect, Response, Ui, UiBuilder, pos2};
+use app_ui_kit::{Desk, Id, LayerId as Above, Order, Rect, Response, Ui, UiBuilder};
 
 /// The parts of one layer that are sorted among themselves.
 fn list(layer: LayerId, family: Family) -> Id {
@@ -56,12 +56,7 @@ pub fn sort(ui: &mut Ui, desk: &mut Desk, comp: &Comp, rows: &mut Rows, room: Re
 fn follow(ui: &mut Ui, desk: &mut Desk, (layer, family): (&Layer, Family), rows: &mut Rows, room: Rect) {
     let (items, shown) = (layer.items.of(family), shown(layer, family, rows));
     let ids: Vec<_> = shown.iter().filter_map(|n| items.get(*n)).map(|i| i.id).collect();
-    let block = |item: &ItemId| {
-        let own = rows.all.iter().filter(|r| part_of(r) == Some((layer.id, *item)));
-        let (top, bottom) = own.fold((f32::MAX, f32::MIN), |(a, b), r| (a.min(r.top), b.max(r.top + r.height)));
-        Rect::from_min_max(pos2(room.left(), room.top() + top), pos2(room.right(), room.top() + bottom))
-    };
-    let blocks: Vec<_> = ids.iter().map(block).collect();
+    let blocks: Vec<_> = ids.iter().map(|i| rows.block(room, |r| part_of(r) == Some((layer.id, *i)))).collect();
     let id = list(layer.id, family);
     let mut above = ui.new_child(UiBuilder::new().max_rect(room).layer_id(Above::new(Order::Middle, id)));
     above.shrink_clip_rect(room);

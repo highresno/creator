@@ -317,3 +317,78 @@ fn effects_are_sorted_by_dragging_their_rows() {
     bench.let_go([200.0, 892.0]);
     assert_eq!(order(&mut bench), [before[2], before[1], before[0]]);
 }
+
+fn picked(bench: &mut Bench) -> usize {
+    bench.window().desk.app.session.picked.len()
+}
+
+#[test]
+fn a_press_on_the_solo_button_does_not_reach_the_clip_under_it() {
+    let mut bench = three();
+    bench.press(x(100), y(1));
+    bench.window().desk.run("layer.solo");
+    bench.settle();
+    bench.window().desk.app.session.timeline.tool = TimelineTool::Razor;
+    // The button that ends it stands in the lower right corner of the clips.
+    bench.press(1560.0, 873.0);
+    assert!(!bench.window().desk.app.is_solo());
+    assert_eq!((layers(&mut bench).len(), picked(&mut bench)), (3, 1));
+}
+
+#[test]
+fn a_box_that_is_dropped_puts_back_what_was_picked() {
+    let mut bench = three();
+    bench.window().desk.run("layer.select_all");
+    bench.settle();
+    bench.carry([x(240), y(0)], [x(170), y(1)]);
+    assert_eq!(picked(&mut bench), 0);
+    bench.click(PointerButton::Secondary, egui::pos2(x(170), y(1)));
+    bench.let_go([x(170), y(1)]);
+    assert_eq!(picked(&mut bench), 3);
+}
+
+#[test]
+fn a_number_after_g_is_frames_and_with_y_tracks() {
+    let mut bench = three();
+    bench.press(x(60), y(0));
+    let track = |bench: &mut Bench| {
+        let comp = bench.window().desk.app.comp().unwrap().clone();
+        let layer = bench.window().desk.app.session.active.and_then(|l| comp.layer(l)).unwrap().clone();
+        (layer.span.start.0, comp.tracks.iter().position(|t| t.id == layer.track).unwrap())
+    };
+    bench.key(Modifiers::NONE, Key::G);
+    bench.point(x(80), y(2));
+    bench.write("-10");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(track(&mut bench), (-10, 0), "the pointer over another track does not matter");
+    bench.key(Modifiers::NONE, Key::G);
+    bench.key(Modifiers::NONE, Key::Y);
+    bench.write("4");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(track(&mut bench), (-10, 4));
+}
+
+#[test]
+fn a_marker_at_the_start_is_dragged_and_not_the_start() {
+    let mut bench = three();
+    bench.window().desk.app.mark_comp(Frame(0)).unwrap();
+    bench.settle();
+    bench.drag([x(0), 676.0], [x(50), 676.0]);
+    let comp = bench.window().desk.app.comp().unwrap().clone();
+    assert_eq!((comp.markers[0].frame, comp.range.start), (Frame(50), Frame(0)));
+}
+
+#[test]
+fn a_click_beside_the_keyframes_keeps_all_picked_and_twice_on_the_picture_opens_the_colour() {
+    let mut bench = three();
+    bench.window().desk.run("layer.select_all");
+    let layer = layers(&mut bench)[0].id;
+    let at = Address::new(Thing::Layer(layer), "opacity");
+    bench.window().desk.app.open_value(layer, &at);
+    bench.settle();
+    bench.press(x(200), 875.0);
+    assert_eq!((picked(&mut bench), bench.window().desk.app.session.active), (3, Some(layer)));
+    bench.press_twice(x(0) + 36.0, y(0));
+    bench.picture("timeline_clip_colour");
+    assert_eq!(picked(&mut bench), 3, "all of them get the colour");
+}

@@ -9,8 +9,8 @@ pub fn commands() -> Vec<Command> {
     let picked =
         |id, need, run: fn(&mut App) -> Result<(), EditError>| Command::new(id, need, ActsOn::Picked("tracks"), run);
     vec![
-        picked("track.hidden", Need::Check(some_track), |app| app.toggle_tracks(&app.picked_tracks(), Switch::Hidden)),
-        picked("track.locked", Need::Check(some_track), |app| app.toggle_tracks(&app.picked_tracks(), Switch::Locked)),
+        picked("track.hidden", Need::Check(some_track), |app| toggle(app, Switch::Hidden)),
+        picked("track.locked", Need::Check(some_track), |app| toggle(app, Switch::Locked)),
         picked("track.colour", Need::Check(some_track), |app| {
             app.requests.push(ViewRequest::TrackColors);
             Ok(())
@@ -47,12 +47,23 @@ fn some_track(app: &App) -> Result<(), Reason> {
     when(!app.picked_tracks().is_empty(), "no_track_selected")
 }
 
+/// Any one on = turn all off, so they always end up the same.
+fn toggle(app: &mut App, switch: Switch) -> Result<(), EditError> {
+    let (tracks, comp) = (app.picked_tracks(), app.comp());
+    let any = comp.is_some_and(|c| tracks.iter().filter_map(|t| c.track(*t)).any(|t| switch.read(t)));
+    app.switch_tracks(&tracks, switch, !any)
+}
+
 impl App {
-    /// All on = off, else on, so they always end up the same. Clips on a track that is locked are let go of, but the
-    /// track stays picked: the next press works on it again, and brings the clips back.
-    pub fn toggle_tracks(&mut self, tracks: &[TrackId], switch: Switch) -> Result<(), EditError> {
-        let Some(comp) = self.comp().cloned() else { return Ok(()) };
-        let on = !tracks.iter().filter_map(|t| comp.track(*t)).all(|t| switch.read(t));
+    /// The button on a track: it does what it says there, on all picked tracks when this is one of them.
+    pub fn toggle_track(&mut self, track: TrackId, switch: Switch) -> Result<(), EditError> {
+        let on = self.comp().and_then(|c| c.track(track)).is_some_and(|t| switch.read(t));
+        self.switch_tracks(&self.tracks_with(track), switch, !on)
+    }
+
+    /// Clips on a track that is locked are let go of, but the track stays picked: the next press works on it again, and
+    /// brings the clips back.
+    fn switch_tracks(&mut self, tracks: &[TrackId], switch: Switch, on: bool) -> Result<(), EditError> {
         let step = if switch == Switch::Hidden { "step.hide_track" } else { "step.lock_track" };
         let held: Vec<_> = self.picked_tracks().into_iter().filter(|t| tracks.contains(t)).collect();
         self.edit_each(step, tracks, |e, id| {
@@ -136,10 +147,13 @@ mod tests {
         assert_eq!((app.targets().len(), app.picked_tracks()), (0, vec![tracks[0], tracks[2]]));
         registry.run("track.locked", &mut app).unwrap();
         assert_eq!((read(&app, Switch::Locked), app.targets().len()), (vec![false; 3], 2));
-        app.toggle_tracks(&[tracks[0]], Switch::Hidden).unwrap();
+        app.switch_tracks(&[tracks[0]], Switch::Hidden, true).unwrap();
         registry.run("track.hidden", &mut app).unwrap();
-        assert_eq!(read(&app, Switch::Hidden), [true, false, true], "one was on: now both are");
-        app.toggle_tracks(&app.tracks_with(tracks[1]), Switch::Hidden).unwrap();
+        assert_eq!(read(&app, Switch::Hidden), [false; 3], "one was on: now all are off");
+        app.switch_tracks(&[tracks[0]], Switch::Hidden, true).unwrap();
+        app.toggle_track(tracks[2], Switch::Hidden).unwrap();
+        assert_eq!(read(&app, Switch::Hidden), [true, false, true], "the button on the one that was off");
+        app.toggle_track(tracks[1], Switch::Hidden).unwrap();
         assert_eq!(read(&app, Switch::Hidden), [true; 3], "not a picked one: only itself");
     }
 
@@ -149,7 +163,7 @@ mod tests {
         let order = |app: &App| app.comp().unwrap().tracks.iter().map(|t| t.id).collect::<Vec<_>>();
         app.reorder_tracks(&[t[0], t[1]], 1).unwrap();
         assert_eq!(order(&app), [t[2], t[0], t[1]]);
-        app.toggle_tracks(&[t[0]], Switch::Locked).unwrap();
+        app.switch_tracks(&[t[0]], Switch::Locked, true).unwrap();
         app.reorder_tracks(&[t[0], t[2]], 9).unwrap();
         assert_eq!(order(&app), [t[0], t[1], t[2]]);
     }

@@ -76,7 +76,7 @@ pub use room::Shift;
 pub use routes::{Route, Routes, Step};
 pub use shelf::Shelf;
 pub use time_cmds::RangePart;
-pub use timeline::{PickedKey, Snap, TimelineTool, best_snap};
+pub use timeline::{Picked, PickedKey, Snap, TimelineTool, best_snap};
 pub use track_cmds::Switch;
 pub use values::{Link, Part, frame_rates};
 pub use view::{AXIS_KEYS, Guide, Operation, Shape, ViewSettings};

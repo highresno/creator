@@ -28,12 +28,7 @@ pub fn colors_id() -> Id {
 pub fn sort(ui: &mut Ui, desk: &mut Desk, comp: &Comp, rows: &mut Rows, room: Rect, carried: &mut Vec<usize>) {
     // From the top down, as they stand: each track with the values under it.
     let numbers: Vec<_> = (0..comp.tracks.len()).rev().collect();
-    let block = |number: &usize| {
-        let own = rows.all.iter().filter(|r| r.holds.number() == *number);
-        let (top, bottom) = own.fold((f32::MAX, f32::MIN), |(a, b), r| (a.min(r.top), b.max(r.top + r.height)));
-        Rect::from_min_max(pos2(room.left(), room.top() + top), pos2(room.right(), room.top() + bottom))
-    };
-    let blocks: Vec<_> = numbers.iter().map(block).collect();
+    let blocks: Vec<_> = numbers.iter().map(|n| rows.block(room, |r| r.holds.number() == *n)).collect();
     // What shows where they land lies over the rows, which are drawn later.
     let over = LayerId::new(Order::Middle, list());
     let mut above = ui.new_child(UiBuilder::new().max_rect(room).layer_id(over));
@@ -161,7 +156,7 @@ fn switches(ui: &Ui, desk: &mut Desk, track: &Track, rect: Rect) {
         let sign = Button::new(sign).on(on).icon_size(tokens::ICON_SMALL);
         let response = sign.show(ui, ui.scope_id().with((words, track.id)), button(right));
         if tip(response, app_labels::text(words), None).clicked() {
-            let done = desk.app.toggle_tracks(&desk.app.tracks_with(track.id), switch);
+            let done = desk.app.toggle_track(track.id, switch);
             desk.check(done);
         }
     }

@@ -152,7 +152,7 @@ impl App {
         }
         let from = std::sync::Arc::clone(self.store.project());
         let made = self.store.edit("step.copy_layers", self.place(), |e| copy(e, &from, comp.id, &clips, to))?;
-        self.pick(made);
+        self.pick_new(made);
         Ok(())
     }
 
@@ -198,7 +198,7 @@ impl App {
         let shift = first_room(&comp, &clips, self.session.frame - first, 0);
         let made =
             self.store.edit("layer.paste", self.place(), |e| copy(e, &copied.project, comp.id, &clips, shift))?;
-        self.pick(made);
+        self.pick_new(made);
         Ok(())
     }
 }

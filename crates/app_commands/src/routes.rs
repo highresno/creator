@@ -43,7 +43,7 @@ pub fn commands() -> Vec<Command> {
             let made = app
                 .store
                 .edit("layer.precompose", app.place(), |e| e.nest_layers(&layers, name, frame).map(|(_, layer)| layer));
-            app.pick([made?]);
+            app.pick_new([made?]);
             Ok(())
         }),
         Command::new("comp.switch", Need::Check(another_comp), ActsOn::NotLayers, |app| {

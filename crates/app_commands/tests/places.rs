@@ -103,7 +103,7 @@ fn a_text_is_held_around_its_letters_and_locked_layers_are_not_held() {
     assert!(x1 - x0 > 10.0 && y1 - y0 > 10.0);
     assert_eq!(around(app.layer_corners(text).unwrap()).map(|b| b[2] > b[0]), Some(true));
     let track = app.comp().unwrap().tracks[0].id;
-    app.toggle_tracks(&[track], Switch::Locked).unwrap();
+    app.toggle_track(track, Switch::Locked).unwrap();
     assert!(app.held_layers().is_none());
 }
 

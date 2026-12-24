@@ -213,32 +213,28 @@ impl App {
 
     /// What a saved search finds on these layers now. What he typed finds a whole group instead of each of its values.
     pub fn hits(&self, search: &SavedSearch) -> Vec<Found> {
-        let typed = search.typed.trim();
-        let fits = |name: &str| !typed.is_empty() && app_labels::find::score_words(name, &[""; 0], typed).is_some();
-        let mut whole: Vec<(Arc<str>, usize)> = Vec::new();
-        let mut out = Vec::new();
-        for found in self.values_to_find() {
-            let wanted = search.wanted.contains(&found.wanted);
-            let group = (found.wanted.group.clone(), found.nth);
-            let on = if found.wanted.value.is_none() {
-                let on = wanted || fits(&found.name);
-                whole.extend(on.then_some(group));
-                on
-            } else {
-                wanted || !whole.contains(&group) && fits(&found.name)
-            };
-            out.extend(on.then_some(found));
-        }
-        out
+        hits(&self.values_to_find(), search).into_iter().cloned().collect()
     }
 
-    pub fn search_state(&self, search: &SavedSearch) -> SearchState {
-        let hits = self.hits(search);
+    /// How each of his searches stands now. All at once, because looking up the values is what takes time.
+    pub fn search_states(&self) -> Vec<SearchState> {
+        if self.searches.is_empty() {
+            return Vec::new();
+        }
+        let all = self.values_to_find();
+        self.searches.iter().map(|s| self.state_of(&hits(&all, s))).collect()
+    }
+
+    fn state_of(&self, hits: &[&Found]) -> SearchState {
         match hits.iter().all(|h| self.is_found_open(h)) {
             _ if hits.is_empty() => SearchState::Missing,
             true => SearchState::Open,
             false => SearchState::Closed,
         }
+    }
+
+    pub fn search_state(&self, search: &SavedSearch) -> SearchState {
+        self.state_of(&hits(&self.values_to_find(), search))
     }
 
     /// Shows only what it finds, or closes that when it is open. `more` = leave what is open.
@@ -274,6 +270,26 @@ impl App {
             self.searches.push(search);
         }
     }
+}
+
+fn hits<'a>(all: &'a [Found], search: &SavedSearch) -> Vec<&'a Found> {
+    let typed = search.typed.trim();
+    let fits = |name: &str| !typed.is_empty() && app_labels::find::score_words(name, &[""; 0], typed).is_some();
+    let mut whole: Vec<(Arc<str>, usize)> = Vec::new();
+    let mut out = Vec::new();
+    for found in all {
+        let wanted = search.wanted.contains(&found.wanted);
+        let group = (found.wanted.group.clone(), found.nth);
+        let on = if found.wanted.value.is_none() {
+            let on = wanted || fits(&found.name);
+            whole.extend(on.then_some(group));
+            on
+        } else {
+            wanted || !whole.contains(&group) && fits(&found.name)
+        };
+        out.extend(on.then_some(found));
+    }
+    out
 }
 
 #[cfg(test)]

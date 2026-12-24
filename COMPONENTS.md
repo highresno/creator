@@ -118,7 +118,6 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Where files and comps would land, and putting them there | `App::media_landings`, `media_on_top`, `land_media` | `crates/app_commands/src/drop_media.rs` |
 | Which rows of values are open under a layer | `App::rows_of`, `App::open_value` | `crates/app_commands/src/value_rows.rs` |
 | Does this row stay in a list he searches | `app_labels::find::fits` | same |
-| Does this row stay in a list he searches | `app_labels::find::fits` | same |
 | Films, images and Blender scenes as one kind of media, for the viewer and the export | `WithScenes` around `Files` | `crates/app_scenes/src/pictures.rs` |
 | Which frames of which scenes a comp needs, and which are not made yet | `runs`, `SceneLink::not_made` | `crates/app_scenes/src/runs.rs` |
 | The camera and the empties of a scene as layers | `Tracks::add_layers` | `crates/app_scenes/src/layers.rs` |
@@ -165,7 +164,6 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A round button in the corner of the top bar, with a dot for something new | `buttons::round` | `buttons.rs` |
 | What hangs under a button until he clicks elsewhere | `dialog::under` | `dialog.rs` |
 | The next film, and how far the one being made is | `App::export` | `crates/app_commands/src/export.rs` |
-| Menus | `menu::open`, `menu::show` | `menu.rs` |
 | Menus: icons, colours, red rows, menus inside menus, the label colours | `menu::open`, `menu::show`, `Row`, `Menu::submenu`, `Menu::labels` | `menu.rs` |
 | A list to choose from that he can search | `menu::searched` | `menu.rs` |
 | The same with what is chosen as chips over it, or with words in its field already | `Menu::chips`, `menu::open_with` | `menu.rs` |

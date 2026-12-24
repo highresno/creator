@@ -16,7 +16,9 @@ pub fn commands() -> Vec<Command> {
             let (cut, picked) = (under_playhead(app), app.targets());
             let made = split(app, &cut)?;
             if cut.iter().any(|l| picked.contains(l)) {
-                app.pick(made);
+                app.pick_new(made);
+            } else {
+                app.solo_with(made);
             }
             Ok(())
         }),
@@ -26,7 +28,9 @@ pub fn commands() -> Vec<Command> {
             ActsOn::Picked("every clip under the playhead"),
             |app| {
                 let all: Vec<_> = cut_through(app).iter().map(|l| l.id).collect();
-                split(app, &all).map(|_| ())
+                let made = split(app, &all)?;
+                app.solo_with(made);
+                Ok(())
             },
         ),
         all("layer.trim_start", Need::Check(can_cut), |app| trim(app, "layer.trim_start", Cut::Trim(End::Start))),
@@ -70,7 +74,7 @@ pub fn commands() -> Vec<Command> {
 fn cut_through(app: &App) -> Vec<&Arc<Layer>> {
     let Some(comp) = app.comp() else { return Vec::new() };
     let frame = app.session.frame;
-    comp.layers().filter(|l| l.span.start < frame && frame < l.span.end && app.can_pick(comp, l)).collect()
+    comp.layers().filter(|l| l.span.has_inside(frame) && app.can_pick(comp, l)).collect()
 }
 
 fn aimed_track(app: &App) -> Option<TrackId> {

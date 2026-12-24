@@ -79,8 +79,15 @@ pub fn lines(ui: &Ui, desk: &Desk, sight: &Sight) {
     }
 }
 
-/// The right button on a marker: it is picked first, unless it already is.
+/// The right button on a marker: it is picked first, unless it already is, and so is the clip it is on. What the menu
+/// says about clips is then about that one, or all picked ones.
 pub fn open_menu(ui: &Ui, desk: &mut Desk, marker: MarkerId, at: Pos2) {
+    let on = desk.app.store.project().marker(marker).and_then(|(_, layer)| layer.map(|l| l.id));
+    if let Some(layer) = on.filter(|l| !desk.app.session.picked.contains(l)) {
+        let markers = std::mem::take(&mut desk.app.session.timeline.markers);
+        desk.app.pick_one(Some(layer), false);
+        desk.app.session.timeline.markers = markers;
+    }
     if !desk.app.session.timeline.markers.contains(&marker) {
         desk.app.pick_marker(marker, false);
     }

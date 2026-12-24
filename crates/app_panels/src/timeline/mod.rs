@@ -27,7 +27,7 @@ use app_ui_kit::menu::{self, Row};
 use app_ui_kit::paint::{dashes, hairline, standing_line};
 use app_ui_kit::panel::{divider, inside};
 use app_ui_kit::pointer::{self, Moved, moved};
-use app_ui_kit::{Desk, Id, Rect, Sense, Ui, icons, keys, pie, pos2, rename, tokens, vec2};
+use app_ui_kit::{Desk, Id, Rect, Sense, Ui, fields, icons, keys, pie, pos2, rename, tokens, vec2};
 use groups::Groups;
 use hand::{Click, Hand, Wish};
 use rows::{Holds, Rows};
@@ -142,9 +142,12 @@ impl Timeline {
         let free = !pie::any_open(ui.ctx());
         let over = free && (on_top(parts.clips) || on_marker);
         aim(ui, desk, &sight, &parts, over);
-        let click = self.hand.follow(ui.ctx(), desk, &sight, over);
+        // A button, a field or a divider that lies on top takes the press.
+        let other = ui.ctx().dragged_id().is_some_and(|id| id != clips.id);
+        let pressed = clips.is_pointer_button_down_on() && !other;
+        let click = self.hand.follow(ui.ctx(), desk, &sight, over && (pressed || on_marker));
         if let Some(click) = click {
-            clicked(desk, &click);
+            clicked(ui, desk, &sight, &click);
         }
         if let Some(at) = keys::menu_wanted(&clips) {
             open_menu(ui, desk, &sight, at);
@@ -154,7 +157,7 @@ impl Timeline {
         let sight = Sight::new(&desk.app, &comp, self.view, rows, places, self.hand.cut());
         inside(ui, parts.clips, "clips", |ui| self.clips(ui, desk, &sight, over));
         inside(ui, parts.names, "names", |ui| self.names(ui, desk, &sight, parts.names));
-        inside(ui, parts.ruler, "ruler", |ui| ruler::show(ui, desk, &sight, self.hand.doing().is_some()));
+        inside(ui, parts.ruler, "ruler", |ui| ruler::show(ui, desk, &sight, self.hand.is_busy()));
         inside(ui, parts.clock, "clock", |ui| ruler::clock(ui, desk, &comp, parts.clock, &self.hand));
         let seen = parts.ruler.union(parts.clips);
         inside(ui, seen, "playhead", |ui| {
@@ -238,50 +241,45 @@ impl Timeline {
 
     fn show_layers(&mut self, desk: &Desk, comp: &Comp, room: view::Room, on: impl Fn(app_project::LayerId) -> bool) {
         let layers: Vec<_> = comp.layers().filter(|l| on(l.id)).collect();
-        let Some(start) = layers.iter().map(|l| l.span.start).min() else { return };
-        let end = layers.iter().map(|l| l.span.end).max().unwrap_or(start);
+        // Picked keyframes may lie outside their clips.
+        let keys = desk.app.picked_keys();
+        let Some(start) = layers.iter().map(|l| l.span.start).chain(keys.iter().map(|k| k.frame)).min() else { return };
+        let end = layers.iter().map(|l| l.span.end).chain(keys.iter().map(|k| k.frame)).max().unwrap_or(start);
         let list = rows::list(&desk.app, comp);
         let track = |n: usize| comp.tracks.get(n).is_some_and(|t| layers.iter().any(|l| l.track == t.id));
         self.view.show(comp, Span { start, end }, room, |row| rows::reach(&list, row, track));
         self.moved = true;
     }
 
-    /// Picked keyframes, else picked clips, else everything.
+    /// Picked clips and keyframes, else everything.
     fn show_picked(&mut self, desk: &Desk, comp: &Comp, room: view::Room) {
-        let keys = desk.app.picked_keys();
         let picked = &desk.app.session.picked;
         if picked.is_empty() {
             self.fit();
-            return;
-        }
-        self.show_layers(desk, comp, room, |l| picked.contains(&l));
-        let (first, last) = (keys.iter().map(|k| k.frame).min(), keys.iter().map(|k| k.frame).max());
-        if let (Some(start), Some(end)) = (first, last)
-            && start < end
-        {
-            let list = rows::list(&desk.app, comp);
-            let on = |n: usize| {
-                let track = comp.tracks.get(n).map(|t| t.id);
-                comp.layers().any(|l| picked.contains(&l.id) && Some(l.track) == track)
-            };
-            self.view.show(comp, Span { start, end }, room, |row| rows::reach(&list, row, on));
+        } else {
+            self.show_layers(desk, comp, room, |l| picked.contains(&l));
         }
     }
 
     /// A name he is to type is brought into view.
     fn reveal(&mut self, desk: &Desk, comp: &Comp, parts: &Parts, thing: Thing) {
+        let project = desk.app.store.project();
+        let marker = match thing {
+            Thing::Marker(id) => project.marker(id),
+            _ => None,
+        };
         let layer = match thing {
             Thing::Layer(id) => comp.layer(id),
-            _ => None,
+            _ => marker.and_then(|(_, layer)| layer),
         };
         let track = match thing {
             Thing::Track(id) => Some(id),
             _ => layer.map(|l| l.track),
         };
-        let Some(number) = track.and_then(|id| comp.tracks.iter().position(|t| t.id == id)) else { return };
+        let number = track.and_then(|id| comp.tracks.iter().position(|t| t.id == id));
         let laid = Rows::lay(rows::list(&desk.app, comp), &self.view);
         let (margin, high) = (tokens::TIME_MARGIN, parts.clips.height());
-        if let Some(row) = laid.clips(number) {
+        if let Some(row) = number.and_then(|n| laid.clips(n)) {
             if row.top < 0.0 {
                 self.view.base += margin - row.top;
                 self.moved = true;
@@ -290,10 +288,13 @@ impl Timeline {
                 self.moved = true;
             }
         }
-        if let Some(layer) = layer {
-            let (start, end) = (self.view.x(layer.span.start.0 as f64), self.view.x(layer.span.end.0 as f64));
-            if end < tokens::RENAME_LEAST || start > parts.clips.width() - tokens::RENAME_LEAST {
-                self.view.first = layer.span.start.0 as f64 - f64::from(margin) / self.view.scale;
+        // The name of a marker stands at its first frame, that of a clip as long as something of it is seen.
+        let span = marker.map(|(m, _)| Span { start: m.frame, end: m.frame }).or(layer.map(|l| l.span));
+        if let Some(span) = span {
+            let (start, end) = (self.view.x(span.start.0 as f64), self.view.x(span.end.0 as f64));
+            let least = if marker.is_some() { 0.0 } else { tokens::RENAME_LEAST };
+            if end < least || start > parts.clips.width() - tokens::RENAME_LEAST {
+                self.view.first = span.start.0 as f64 - f64::from(margin) / self.view.scale;
                 self.moved = true;
             }
         }
@@ -311,7 +312,8 @@ impl Timeline {
                 }
                 // What is under the pointer stays there, also up and down.
                 let y = at.y - parts.clips.top();
-                self.view.base = y + (self.view.base - y) * self.view.row / before;
+                let up = rows::scaled(&rows::list(&desk.app, comp), self.view.base - y, [before, self.view.row]);
+                self.view.base = y + up;
                 self.moved = true;
             }
             Some(Moved::Pan(by)) => {
@@ -493,18 +495,33 @@ fn aim(ui: &Ui, desk: &mut Desk, sight: &Sight, parts: &Parts, over: bool) {
     }
 }
 
-/// Twice on a keyframe or a marker goes there, twice on a comp opens it.
-fn clicked(desk: &mut Desk, click: &Click) {
-    if !click.twice {
-        return;
-    }
+/// Twice on a keyframe or a marker goes there, twice on a comp opens it, twice on the picture of a solid or of shapes
+/// picks their colour.
+fn clicked(ui: &Ui, desk: &mut Desk, sight: &Sight, click: &Click) {
+    let Some(before) = &click.twice else { return };
     match click.hit {
         Hit::Key { frame, .. } => {
             desk.app.session.playing = false;
             desk.app.go_to(frame);
         }
         Hit::Marker(marker) if desk.app.session.pointed.name.is_none() => markers::go(desk, marker),
-        Hit::Clip(layer) if desk.app.session.pointed.name.is_none() => desk.app.enter(layer),
+        Hit::Clip(layer) if desk.app.session.pointed.name.is_none() => {
+            if desk.app.session.timeline.tool != TimelineTool::Select {
+                return;
+            }
+            let thumb = sight.clip(layer).and_then(|c| clips::thumb_place(c, sight.view.row));
+            match thumb.filter(|r| r.contains(click.at)) {
+                Some(thumb) if !desk.app.inks(layer).is_empty() => {
+                    // The first click of the two picked only this one: all that were picked get the colour.
+                    if before.layers.contains(&layer) {
+                        desk.app.pick_again(before);
+                    }
+                    let id = ui.scope_id().with(("clip_color", layer));
+                    fields::pick_ink(ui.ctx(), desk, desk.app.inks(layer), id, thumb);
+                }
+                _ => desk.app.enter(layer),
+            }
+        }
         _ => {}
     }
 }

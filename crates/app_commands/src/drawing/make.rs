@@ -78,7 +78,7 @@ impl App {
             self.open_comp(comp);
         }
         if let Some(layer) = landed.layer.filter(|l| !self.session.picked.contains(l)) {
-            self.pick([layer]);
+            self.pick_new([layer]);
         }
         if let Some(effect) = landed.effect {
             self.session.parts.clear();

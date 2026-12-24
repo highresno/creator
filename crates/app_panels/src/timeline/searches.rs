@@ -1,7 +1,8 @@
 //! Finding values: the list he searches in, and the searches he keeps as buttons in the head of the panel.
 
+use app_commands::value_rows::OpenRows;
 use app_commands::value_search::{Found, SavedSearch, SearchState};
-use app_project::Thing;
+use app_project::{LayerId, StoreId, Thing};
 use app_ui_kit::buttons::{Button, tip, tip_of_command};
 use app_ui_kit::icons::{of_command, of_layer};
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
@@ -11,6 +12,7 @@ use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::text_input::{self, Typing};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align, Align2, Context, Desk, Id, Pos2, Rect, Sense, Ui, keys, pos2, vec2};
+use std::collections::BTreeMap;
 
 fn popup() -> Id {
     Id::unique("value_search")
@@ -32,13 +34,46 @@ fn more_id() -> Id {
 pub struct Searches {
     /// The one he changes in the list, else it makes a new one.
     editing: Option<usize>,
+    /// How they stand, and all that decides it: worked out again when something of it is new.
+    states: (Option<Known>, Vec<SearchState>),
+    /// What was open before he clicked one: the first of two clicks has run it.
+    before: BTreeMap<LayerId, OpenRows>,
     /// The one that gets another name, and what he has typed.
     renaming: Option<(usize, String)>,
     /// What a click on a layer in the list asks for: show it.
     pub show_picked: bool,
 }
 
+#[derive(Debug, PartialEq)]
+struct Known {
+    store: StoreId,
+    revision: u64,
+    layers: Vec<LayerId>,
+    rows: BTreeMap<LayerId, OpenRows>,
+    searches: Vec<SavedSearch>,
+}
+
 impl Searches {
+    fn look(&mut self, desk: &Desk) {
+        if desk.app.searches.is_empty() {
+            return;
+        }
+        let now = Some(Known {
+            store: desk.app.store.id(),
+            revision: desk.app.store.revision(),
+            layers: desk.app.searched_layers().iter().map(|l| l.id).collect(),
+            rows: desk.app.session.timeline.rows.clone(),
+            searches: desk.app.searches.clone(),
+        });
+        if self.states.0 != now {
+            self.states = (now, desk.app.search_states());
+        }
+    }
+
+    fn state(&self, i: usize) -> SearchState {
+        self.states.1.get(i).copied().unwrap_or(SearchState::Missing)
+    }
+
     pub fn open(&mut self, ctx: &Context, at: Pos2) {
         self.editing = None;
         menu::open(ctx, popup(), at, LIST);
@@ -46,6 +81,7 @@ impl Searches {
 
     /// The button for the list, and one for each search he keeps. Those without room are in a list behind an arrow.
     pub fn buttons(&mut self, ui: &mut Ui, desk: &mut Desk, room: Rect) {
+        self.look(desk);
         let first = small_button(room, room.left());
         let grey = desk.why_not("timeline.search_values").is_some();
         let color = if grey { tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED) } else { tokens::TEXT_MUTED };
@@ -81,7 +117,7 @@ impl Searches {
         }
         if !all_fit {
             let left = places.last().map_or(first.right(), |r| r.right()) + 2.0;
-            hidden(ui, desk, shown, small_button(room, left));
+            self.hidden(ui, desk, shown, small_button(room, left));
         }
         self.menu(ui, desk);
     }
@@ -102,7 +138,7 @@ impl Searches {
             }
             return;
         }
-        let state = desk.app.search_state(&search);
+        let state = self.state(i);
         let response = ui.interact(rect, ui.scope_id().with(("search", i)), Sense::click_and_drag());
         let (ground, color) = match (state, response.hovered()) {
             (SearchState::Open, _) => (Some(tokens::faded(tokens::ACCENT, tokens::TINT)), tokens::ACCENT),
@@ -122,10 +158,10 @@ impl Searches {
         let missing = app_labels::text("timeline.search_missing").to_owned();
         let response = tip(response, &if state == SearchState::Missing { missing } else { search.text() }, None);
         if response.double_clicked() {
-            // The first click of the two has run it: that is taken back by running it again.
-            desk.app.run_search(&search, true);
+            desk.app.session.timeline.rows = std::mem::take(&mut self.before);
             self.renaming = Some((i, search.title()));
         } else if response.clicked() {
+            self.before = desk.app.session.timeline.rows.clone();
             desk.app.run_search(&search, keys::fine(ui.ctx()));
         }
         if let Some(at) = keys::menu_wanted(&response) {
@@ -222,14 +258,15 @@ impl Searches {
         }
     }
 
-    fn saved(&self, m: &mut Menu<'_>, desk: &mut Desk, typed: &str) {
+    fn saved(&mut self, m: &mut Menu<'_>, desk: &mut Desk, typed: &str) {
+        self.look(desk);
         let mut chosen = None;
-        for search in &desk.app.searches {
+        for (i, search) in desk.app.searches.iter().enumerate() {
             let (title, about) = (search.title(), search.text());
             if app_labels::find::score_words(&title, &[about.as_str()], typed).is_none() && !typed.is_empty() {
                 continue;
             }
-            let state = desk.app.search_state(search);
+            let state = self.state(i);
             let caption = app_labels::text("timeline.saved_search");
             let row = Row {
                 words: &title,
@@ -269,33 +306,32 @@ impl Searches {
             self.show_picked = true;
         }
     }
+
+    /// The searches there is no room for.
+    fn hidden(&self, ui: &Ui, desk: &mut Desk, first: usize, rect: Rect) {
+        let on = self.states.1.iter().skip(first).any(|s| *s == SearchState::Open);
+        let button = Button::new("chevron_down").color(if on { tokens::ACCENT } else { tokens::TEXT_MUTED });
+        let response = button.show(ui, ui.scope_id().with("more"), rect);
+        if tip(response, app_labels::text("timeline.more_searches"), None).clicked() {
+            menu::open(ui.ctx(), more_id(), pos2(rect.left(), rect.bottom() + tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
+        }
+        menu::show(ui.ctx(), more_id(), |m| {
+            let mut chosen = None;
+            for (i, search) in desk.app.searches.iter().enumerate().skip(first) {
+                let (words, state) = (search.title(), self.state(i));
+                let (current, grey) = (state == SearchState::Open, state == SearchState::Missing);
+                if m.row(&Row { words: &words, current, grey, ..Row::default() }) == Pointed::Chosen {
+                    chosen = Some(search.clone());
+                }
+            }
+            if let Some(search) = chosen {
+                desk.app.run_search(&search, keys::fine(ui.ctx()));
+            }
+        });
+    }
 }
 
 const LIST: f32 = 320.0;
-
-/// The searches there is no room for.
-fn hidden(ui: &Ui, desk: &mut Desk, first: usize, rect: Rect) {
-    let open = |s: &SavedSearch| desk.app.search_state(s) == SearchState::Open;
-    let on = desk.app.searches.iter().skip(first).any(open);
-    let button = Button::new("chevron_down").color(if on { tokens::ACCENT } else { tokens::TEXT_MUTED });
-    let response = button.show(ui, ui.scope_id().with("more"), rect);
-    if tip(response, app_labels::text("timeline.more_searches"), None).clicked() {
-        menu::open(ui.ctx(), more_id(), pos2(rect.left(), rect.bottom() + tokens::SPACE_1), tokens::MENU_MIN_WIDTH);
-    }
-    menu::show(ui.ctx(), more_id(), |m| {
-        let mut chosen = None;
-        for search in desk.app.searches.iter().skip(first) {
-            let (words, state) = (search.title(), desk.app.search_state(search));
-            let (current, grey) = (state == SearchState::Open, state == SearchState::Missing);
-            if m.row(&Row { words: &words, current, grey, ..Row::default() }) == Pointed::Chosen {
-                chosen = Some(search.clone());
-            }
-        }
-        if let Some(search) = chosen {
-            desk.app.run_search(&search, keys::fine(ui.ctx()));
-        }
-    });
-}
 
 fn score(found: &Found, typed: &str) -> Option<u32> {
     let whole = format!("{} {}", found.group, found.name);

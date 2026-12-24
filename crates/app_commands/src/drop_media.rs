@@ -57,7 +57,7 @@ impl App {
             };
             landings.iter().map(put).collect::<Result<Vec<_>, _>>()
         })?;
-        self.pick(made);
+        self.pick_new(made);
         Ok(())
     }
 

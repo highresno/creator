@@ -10,8 +10,9 @@ pub fn commands() -> Vec<Command> {
     vec![
         new("layer.solo", Need::Check(can_solo), |app| {
             let picked: BTreeSet<_> = app.selected().iter().map(|l| l.id).collect();
-            let on = picked != app.session.timeline.solo.layers;
-            app.solo(if on { picked } else { BTreeSet::new() });
+            // What is alone already: everything again.
+            let off = app.is_solo() && picked.is_subset(&app.session.timeline.solo.layers);
+            app.solo(if off { BTreeSet::new() } else { picked });
             Ok(())
         }),
         new("layer.solo_viewer", Need::Always, |app| {
@@ -61,7 +62,7 @@ pub fn commands() -> Vec<Command> {
 
 fn can_solo(app: &App) -> Result<(), Reason> {
     Need::Layers.check(app)?;
-    when(!app.selected().is_empty(), "no_layer_selected")
+    when(app.is_solo() || !app.selected().is_empty(), "no_layer_selected")
 }
 
 fn current(app: &App) -> Option<&LayerGroup> {
@@ -142,14 +143,33 @@ impl App {
         }
     }
 
-    /// While groups are alone, a change of them shows at once.
+    /// Picks clips he just made. While some are alone, the new ones are among them, so he never works on what he does
+    /// not see. Groups stay as they are.
+    pub fn pick_new(&mut self, made: impl IntoIterator<Item = LayerId>) {
+        self.pick(made);
+        self.solo_with(self.session.picked.clone());
+        self.let_go_of_hidden();
+    }
+
+    /// While some layers are alone, these new ones are too.
+    pub(crate) fn solo_with(&mut self, made: impl IntoIterator<Item = LayerId>) {
+        if self.is_solo() && self.session.timeline.solo_groups.is_empty() {
+            self.session.timeline.solo.layers.extend(made);
+        }
+    }
+
+    /// While groups are alone, a change of them shows at once. One that is empty now is not alone any more.
     pub(crate) fn follow_groups(&mut self) {
         let Some(comp) = self.comp().cloned() else { return };
         if self.session.timeline.solo_groups.is_empty() {
             return;
         }
-        let on = comp.groups.iter().filter(|g| self.session.timeline.solo_groups.contains(&g.id));
-        self.session.timeline.solo.layers = on.flat_map(|g| g.layers.iter().copied()).collect();
+        let solo = &mut self.session.timeline.solo_groups;
+        let on =
+            comp.groups.iter().filter(|g| solo.contains(&g.id) && g.layers.iter().any(|l| comp.layer(*l).is_some()));
+        let on: Vec<_> = on.collect();
+        *solo = on.iter().map(|g| g.id).collect();
+        self.session.timeline.solo.layers = on.iter().flat_map(|g| g.layers.iter().copied()).collect();
         self.let_go_of_hidden();
     }
 
@@ -232,6 +252,39 @@ mod tests {
         assert!(app.solo_in_viewer().is_none());
         registry.run("layer.solo", &mut app).unwrap();
         assert!(app.is_listed(l[2]), "the same ones again: off");
+        registry.run("layer.solo", &mut app).unwrap();
+        app.pick([l[0]]);
+        registry.run("layer.solo", &mut app).unwrap();
+        assert!(!app.is_solo(), "one of them: off too");
+        registry.run("layer.solo", &mut app).unwrap();
+        app.pick([]);
+        registry.run("layer.solo", &mut app).unwrap();
+        assert!(!app.is_solo(), "with nothing picked as well");
+    }
+
+    #[test]
+    fn what_he_makes_while_some_are_alone_is_seen() {
+        let (mut app, registry, l) = three();
+        app.pick([l[0]]);
+        registry.run("layer.solo", &mut app).unwrap();
+        app.go_to(app_time::Frame(20));
+        for id in ["layer.split", "layer.duplicate", "layer.copy", "layer.paste", "layer.new_solid"] {
+            registry.run(id, &mut app).unwrap();
+            assert!(app.selected().iter().all(|l| app.is_listed(l.id)) && !app.selected().is_empty(), "{id}");
+        }
+        assert!(!app.is_listed(l[1]));
+    }
+
+    #[test]
+    fn a_group_that_is_emptied_is_not_alone_any_more() {
+        let (mut app, _, l) = three();
+        app.group_layers(&[l[0]]).unwrap();
+        let group = app.session.timeline.group.unwrap();
+        app.solo_group(group, false);
+        app.take_from_group(group, &[l[0]]).unwrap();
+        assert!(!app.is_solo() && app.session.timeline.solo_groups.is_empty());
+        app.add_to_group(&[l[1]]).unwrap();
+        assert!(app.is_listed(l[2]));
     }
 
     #[test]

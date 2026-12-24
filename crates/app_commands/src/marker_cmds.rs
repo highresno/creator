@@ -64,8 +64,11 @@ pub fn commands() -> Vec<Command> {
 }
 
 fn some_picked(app: &App) -> Result<(), Reason> {
+    if !app.picked_markers().is_empty() {
+        return Ok(());
+    }
     some_marker(app)?;
-    when(!app.picked_markers().is_empty(), "no_marker_selected")
+    Err(Reason("no_marker_selected"))
 }
 
 fn some_marker(app: &App) -> Result<(), Reason> {
@@ -155,15 +158,18 @@ fn marked_comp(app: &App) -> Result<(), Reason> {
     when(app.comp().is_some_and(|c| !c.markers.is_empty()), "no_comp_markers")
 }
 
-fn beside(app: &App, way: i64) -> Option<Frame> {
+fn beside(app: &App, way: i64) -> Option<Marker> {
     let now = app.session.frame;
-    let all = app.shown_markers().into_iter().map(|m| m.frame).filter(|f| *f >= Frame(0) && (*f - now).0 * way > 0);
-    all.min_by_key(|f| (*f - now).0.abs())
+    let all = app.shown_markers().into_iter().filter(|m| m.frame >= Frame(0) && (m.frame - now).0 * way > 0);
+    all.min_by_key(|m| (m.frame - now).0.abs())
 }
 
 fn go(app: &mut App, way: i64) -> Result<(), EditError> {
     app.session.playing = false;
-    beside(app, way).into_iter().for_each(|f| app.go_to(f));
+    if let Some(marker) = beside(app, way) {
+        app.go_to(marker.frame);
+        app.pick_marker(marker.id, false);
+    }
     Ok(())
 }
 
@@ -197,11 +203,12 @@ impl App {
         if picked.contains(&marker) { picked } else { vec![marker] }
     }
 
-    /// Markers follow the pointer, counted from where they were when the drag began. One on a clip stays on it.
+    /// Markers follow the pointer, counted from where they were when the drag began. One on a clip stays on it,
+    /// one on the comp never goes before 0.
     pub fn move_markers(&mut self, markers: &[MarkerId], by: Frame) -> Result<(), EditError> {
         self.drag_markers("step.move_markers", markers, |marker, last| {
             let to = marker.frame + by;
-            marker.frame = last.map_or(to, |(first, end)| to.clamp(first, end - Frame(1)));
+            marker.frame = last.map_or(to.max(Frame(0)), |(first, end)| to.clamp(first, end - Frame(1)));
         })
     }
 
@@ -325,5 +332,23 @@ mod tests {
         registry.run("marker.next", &mut app).unwrap();
         assert_eq!(app.session.frame, Frame(60));
         assert_eq!(registry.why_not("marker.next", &app), Some(Reason("no_marker_after")));
+        assert_eq!(app.picked_markers().iter().map(|m| m.frame).collect::<Vec<_>>(), [Frame(60)], "it is picked too");
+    }
+
+    #[test]
+    fn markers_of_a_clip_that_is_off_still_work_and_those_of_the_comp_stop_at_zero() {
+        let (mut app, registry) = two_solids();
+        for id in ["km.marker", "km.mute"] {
+            registry.run(id, &mut app).unwrap();
+        }
+        let first = app.shown_markers().first().unwrap().id;
+        app.pick_marker(first, false);
+        registry.run("marker.delete", &mut app).unwrap();
+        assert_eq!(frames(&app).len(), 1);
+        app.mark_comp(Frame(5)).unwrap();
+        let own = app.comp().unwrap().markers[0].id;
+        app.move_markers(&[own], Frame(-50)).unwrap();
+        app.store.end_drag().unwrap();
+        assert_eq!(app.comp().unwrap().markers[0].frame, Frame(0));
     }
 }

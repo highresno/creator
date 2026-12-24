@@ -94,10 +94,12 @@ impl App {
     pub fn razor(&mut self, layers: &[app_project::LayerId], frame: Frame) -> Result<(), EditError> {
         let Some(comp) = self.comp().cloned() else { return Ok(()) };
         let inside = |l: &&app_project::LayerId| {
-            comp.layer(**l).is_some_and(|l| l.span.start < frame && frame < l.span.end && self.can_pick(&comp, l))
+            comp.layer(**l).is_some_and(|l| l.span.has_inside(frame) && self.can_pick(&comp, l))
         };
         let cut: Vec<_> = layers.iter().filter(inside).copied().collect();
-        self.store
-            .edit("layer.split", self.place(), |e| cut.iter().try_for_each(|l| e.split_layer(*l, frame).map(|_| ())))
+        let made: Vec<_> =
+            self.store.edit("layer.split", self.place(), |e| cut.iter().map(|l| e.split_layer(*l, frame)).collect())?;
+        self.solo_with(made);
+        Ok(())
     }
 }

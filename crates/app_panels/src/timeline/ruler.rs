@@ -176,7 +176,7 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, sight: &Sight, busy: bool) {
     for marker in &sight.comp.markers {
         markers::draw(ui, desk, marker, sight.marker(marker, rect), false);
     }
-    let over_end = ends(ui, desk, sight, rect);
+    let over_end = ends(ui, desk, sight, rect, busy);
     let at = ui.ctx().pointer_latest_pos().filter(|p| rect.contains(*p));
     let on = at.map(|at| sight.hit(&desk.app, at)).filter(|hit| *hit != Hit::Nothing);
     let scrubs = ui.scope_id().with("scrubs");
@@ -217,15 +217,16 @@ pub fn menus(ui: &Ui, desk: &mut Desk) {
     });
 }
 
-/// Start and End to drag. `true` = the pointer has one of them.
-fn ends(ui: &Ui, desk: &mut Desk, sight: &Sight, rect: Rect) -> bool {
+/// Start and End to drag, but not while the hand has something: a marker lies on top of them. `true` = the pointer has
+/// one of them.
+fn ends(ui: &Ui, desk: &mut Desk, sight: &Sight, rect: Rect, busy: bool) -> bool {
     let mut any = false;
     let range = sight.comp.range;
     for (part, frame, side) in [(RangePart::Start, range.start, 1.0), (RangePart::End, range.end, -1.0)] {
         let at = sight.at(frame).round();
         let hit = Rect::from_center_size(pos2(at, rect.center().y), vec2(tokens::RANGE_HIT, rect.height()));
         let response = ui.interact(hit, ui.scope_id().with(("end", part)), Sense::drag());
-        let on = response.hovered() || response.dragged();
+        let on = !busy && (response.hovered() || response.dragged());
         any |= on;
         let color = if on { tokens::TEXT } else { tokens::TEXT_MUTED };
         let (top, flag) = (rect.top(), tokens::RANGE_FLAG);
@@ -233,7 +234,9 @@ fn ends(ui: &Ui, desk: &mut Desk, sight: &Sight, rect: Rect) -> bool {
         ui.painter().rect_filled(post, tokens::SQUARE, color);
         let flag = Rect::from_two_pos(pos2(at, top), pos2(at + flag * side, top + flag));
         ui.painter().rect_filled(flag, tokens::SQUARE, color);
-        let done = if response.dragged() && keys::cancelled(ui.ctx()) {
+        let done = if busy {
+            Ok(())
+        } else if response.dragged() && keys::cancelled(ui.ctx()) {
             ui.ctx().stop_dragging();
             if desk.app.store.is_dragging() { desk.app.store.cancel_drag() } else { Ok(()) }
         } else if let Some(pointer) = response.interact_pointer_pos().filter(|_| response.dragged()) {
