@@ -2,7 +2,7 @@
 
 use crate::bench::Bench;
 use app_commands::App;
-use app_project::Layer;
+use app_project::{Layer, Thing};
 use app_time::Frame;
 use egui::Modifiers;
 use std::path::PathBuf;
@@ -173,4 +173,32 @@ fn field_of_image(bench: &mut Bench) -> [f32; 2] {
     // The first row under the head, near its right edge.
     let at = [x + width - 30.0, y + 28.0 + 16.0];
     [room.left() + 10.0 + ((at[0] - a[0]) * zoom) as f32, room.bottom() - 6.0 + ((at[1] - a[1]) * zoom) as f32]
+}
+
+#[test]
+fn a_film_with_sound_has_its_waveform_on_the_clip() {
+    let films = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../app_media/tests/files"));
+    let mut bench = Bench::open();
+    bench.window().dropped(vec![films.join("h264_groups.mov")]);
+    let media = |b: &mut Bench| b.window().desk.app.store.project().media().next().map(|m| Thing::Media(m.id));
+    bench.until("the film is in", |b| media(b).is_some());
+    let film = media(&mut bench);
+    bench.window().desk.app.session.media.pick(film);
+    bench.window().desk.run("media.new_comp");
+    bench.settle();
+    // From Media back to the clips.
+    bench.press(65.0, TIMELINE);
+    // Its sound is a short beep each second. High up on the clip only those are seen, and only two of them here.
+    let bars = |bench: &mut Bench, name: &str| {
+        let seen = bench.picture(name);
+        let light = |x, y| seen.at(x, y).iter().map(|c| u32::from(*c)).sum::<u32>();
+        (600..1200).filter(|x| light(*x, 795) > light(620, 795) + 60).count()
+    };
+    bench.until("the bars", |bench| bars(bench, "clip_wave") >= 2);
+    bench.window().desk.run("layer.select_all");
+    bench.settle();
+    assert!(bars(&mut bench, "clip_wave_picked") >= 2);
+    bench.window().desk.run("layer.sound");
+    bench.settle();
+    assert_eq!(bars(&mut bench, "clip_wave_off"), 0, "it is dimmed");
 }

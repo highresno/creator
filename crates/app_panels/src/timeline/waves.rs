@@ -13,7 +13,7 @@ pub fn draw(ui: &Ui, desk: &Desk, sight: &Sight, layer: &Layer, rect: Rect, quie
     let Some(wave) = desk.waves.layer(ui.ctx(), &desk.app, sight.comp.id, layer) else { return };
     let color = match (layer.sound_off, quiet) {
         (true, _) => tokens::faded(tokens::TEXT_MUTED, tokens::WAVE_OFF),
-        (false, true) => tokens::faded(tokens::TEXT_MUTED, tokens::WAVE_INSIDE),
+        (false, true) => tokens::faded(tokens::TEXT, tokens::WAVE_INSIDE),
         (false, false) => tokens::TEXT_MUTED,
     };
     let (step, start) = (tokens::WAVE_STEP, sight.at(layer.span.start));

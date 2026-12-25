@@ -40,7 +40,7 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     let label = layer.color.as_deref().and_then(tokens::label).or_else(|| own_color(ui.ctx(), desk, layer));
     ground(ui.painter(), clip, label, over, shade);
     without_source(&seen, desk, sight, clip);
-    if matches!(layer.kind, LayerKind::Audio { .. }) {
+    if matches!(layer.kind, LayerKind::Audio { .. } | LayerKind::Video { .. }) {
         waves::draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), true);
     }
     if lit.ruled.contains(&layer.id) {
