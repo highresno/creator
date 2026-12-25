@@ -84,7 +84,8 @@ fn appearance(ui: &Ui, preferences: &mut Preferences, room: Rect) {
 fn files(ui: &Ui, preferences: &mut Preferences, room: Rect) {
     let colors = ("preference.auto_layer_colors", &mut preferences.auto_layer_colors);
     let row = switch_row(ui, room, colors);
-    switch_row(ui, row, ("preference.media_row_colors", &mut preferences.media_row_colors));
+    let row = switch_row(ui, row, ("preference.media_row_colors", &mut preferences.media_row_colors));
+    switch_row(ui, row, ("preference.new_layers_at_playhead", &mut preferences.new_layers_at_playhead));
 }
 
 /// Whether an AI may work in the app, and the programs it is asked from.

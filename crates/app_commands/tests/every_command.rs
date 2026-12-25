@@ -64,6 +64,12 @@ const SCENES: &[Scene] = &[
         let values = a.target_values("anchor");
         a.store.edit("key", a.place(), |e| values.iter().try_for_each(|v| e.add_key(v, Frame(0)))).unwrap();
     }),
+    ("three on a crooked line", &["layer.new_solid", "layer.new_solid", "layer.new_solid", "layer.select_all"], |a| {
+        for (layer, at) in a.targets().into_iter().zip([[0.0, 0.0], [100.0, 500.0], [900.0, 700.0]]) {
+            let to = Address::layer(layer, "position");
+            a.store.edit("place", a.place(), |e| e.change_value(&to, Frame(0), &Value::Pair(at), false)).unwrap();
+        }
+    }),
     ("moved, scaled and turned", &["layer.new_solid"], move_about),
     ("a guide over the comp", &["comp.new", "guide.thirds"], |_| {}),
     ("a ruler guide picked", &["comp.new", "rguide.add_vertical"], |a| a.panel = Some(Panel::Viewer)),

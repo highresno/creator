@@ -40,7 +40,8 @@ pub fn wanted(ui: &Ui, desk: &mut Desk, stage: &Stage, response: &Response) {
 
 pub fn show(ui: &Ui, desk: &mut Desk) {
     menu::show(ui.ctx(), on_layer(), |m| {
-        layer_menus::rows(m, desk, &["view.frame_selected", "view.transform"]);
+        let more = [layer_menus::SWITCHES, layer_menus::PLACES];
+        layer_menus::rows(m, desk, &["view.frame_selected", "view.transform"], more);
     });
     menu::show(ui.ctx(), color_views(), |m| {
         let Some(now) = desk.app.comp().map(|c| c.color_view) else { return };

@@ -7,20 +7,15 @@ use app_project::{Axis, LayerId, RulerGuideId};
 /// How near is near enough, in points on the screen.
 pub const REACH: f64 = 8.0;
 
-/// Places on one axis, not of what is moving or hangs on it: the edges and the middle of the comp and of the layers, and the ruler guides.
+/// Places on one axis, not of what is moving or hangs on it: the edges and the middle of the comp and of the layers, and the guides he sees.
 pub fn places(app: &App, axis: Axis, moving: &[LayerId], guide: Option<RulerGuideId>) -> Vec<f64> {
     // Seen from outside nothing lies along the edges of the picture.
     let Some(comp) = app.comp().filter(|_| app.free_view().is_none()) else { return Vec::new() };
-    let whole = f64::from(axis.of(comp.size));
-    let mut out = vec![0.0, whole / 2.0, whole];
+    let mut out = app.seen_lines(axis, guide);
     for layer in comp.layers().filter(|l| !comp.hangs_on(l.id, moving) && app.is_shown(l)) {
         let Some([x0, y0, x1, y1]) = app.layer_outline(layer.id).and_then(around) else { continue };
         let (from, to) = (axis.of([x0, y0]), axis.of([x1, y1]));
         out.extend([from, f64::midpoint(from, to), to]);
-    }
-    if app.session.view.ruler_guides {
-        let others = comp.ruler_guides.iter().filter(|g| g.axis == axis && Some(g.id) != guide);
-        out.extend(others.map(|g| f64::from(g.at)));
     }
     out
 }

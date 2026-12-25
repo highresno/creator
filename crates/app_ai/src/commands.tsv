@@ -60,12 +60,22 @@ km.marker	yes
 km.mute	yes
 km.show_keyed	no	it only changes what he sees
 km.solo_end	no	solo is for his eye
+layer.align_bottom	yes
+layer.align_left	yes
+layer.align_middle_x	yes
+layer.align_middle_y	yes
+layer.align_right	yes
+layer.align_top	yes
 layer.center_anchor	yes
 layer.clear_parent	yes
 layer.copy	yes
 layer.cut	yes
 layer.delete	yes
+layer.distribute_x	yes
+layer.distribute_y	yes
 layer.duplicate	yes
+layer.fill_comp	yes
+layer.fit_comp	yes
 layer.group_add	yes
 layer.group_delete	yes
 layer.group_new	yes
@@ -73,6 +83,7 @@ layer.group_remove	yes
 layer.group_rename	no	it waits for typing. Use rename in change
 layer.group_select	yes
 layer.group_solo	no	solo is for his eye. Use layers in the tool look
+layer.in_a_row	yes
 layer.label_colour	no	it opens a list. Use set_layer in change
 layer.move	no	it waits for the pointer. Set position in change
 layer.new_adjustment	yes

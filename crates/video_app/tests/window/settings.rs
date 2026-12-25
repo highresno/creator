@@ -14,6 +14,8 @@ fn settings_open_on_a_page_and_close_with_a_click_beside_them() {
     assert_ne!(bench.window().desk.app.preferences.auto_layer_colors, was);
     bench.press(1318.0, 202.0);
     assert!(!bench.window().desk.app.preferences.media_row_colors);
+    bench.press(1318.0, 234.0);
+    assert!(bench.window().desk.app.preferences.new_layers_at_playhead);
     // Under the window lies the timeline. The click only closes.
     bench.press(1500.0, 800.0);
     assert!(is_closed(&mut bench));

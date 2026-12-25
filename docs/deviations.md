@@ -4,6 +4,10 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | Align (left, centre, right, top, middle, bottom), Distribute, Fit to comp and Fill comp are in the search. Several line up with each other, one alone with the comp. No keys | Lining up took a move and a number for each layer (report 204) | yes |
+| 2026-12-25 | A setting makes new layers start at the playhead and last 5 seconds, a camera still as long as the comp. Put in a row lays the picked clips after each other, each on its own track, and the comp gets longer when it must | A title took four more steps each time, and several films lay on top of each other (report 203) | yes |
+| 2026-12-25 | Ctrl catches on every straight line he has turned on over the picture: thirds, golden, safe areas and frames. The menu on a layer in the viewer has Mute, Solo, 3D, Parent, Centre anchor and Reset | The lines were seen and nothing held on to them, and the menu lacked what he uses there (report 202) | yes |
+| 2026-12-25 | Trim, Repeat and Offset work on all shapes of the picked layers when none is picked. The drawing before is red and the one after is blue in onion skin | One layer at a time, and the two drawings looked the same (report 201) | yes |
 | 2026-12-25 | He is told when layers used one he deletes, as a mask or in their nodes, with Undo beside it. A group that held all the layers he pre-composes gets the new comp in their place | He said yes to it on a card. Before, others were uncovered without a word, and the group was left empty | yes |
 | 2026-12-25 | A text grows out of its middle when its size, font or anything else in it changes, for as long as the anchor is in the middle. Not when that value has keys. Old projects look as they did until something is changed | He said yes to it on a card. Before, he had to centre it again each time | yes |
 | 2026-12-25 | A text box is as high as he draws it. Turning a box on puts it around the text as it is, and the text stays where it is, also when the box is turned off | He said yes to it on a card | yes |

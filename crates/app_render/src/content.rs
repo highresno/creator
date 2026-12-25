@@ -23,6 +23,10 @@ const DEEPEST: usize = 32;
 const TOLERANCE: f64 = 0.1;
 /// How much is seen of the drawings before and after.
 const FAINT: f64 = 0.25;
+/// What the drawing before and the one after are tinted with, so he sees which way it goes.
+const TINTS: [[f64; 3]; 2] = [[1.0, 0.3, 0.25], [0.25, 0.65, 1.0]];
+/// How much of the colour is the tint.
+const TINTED: f64 = 0.75;
 
 pub(crate) enum Content {
     /// One colour all over the layer. In light, premultiplied.
@@ -139,8 +143,10 @@ impl Stage<'_> {
         };
         let laying = Laying { to_texels, opacity: FAINT, blend: blend::NORMAL };
         let whole = Rect::new(0.0, 0.0, 0.0, 0.0);
-        for drawing in around(prop, Frame((frame + 1e-6).floor() as i64)).into_iter().flatten() {
-            let strokes = self.strokes(&drawing, 0.0..1.0, 1.0);
+        for (drawing, tint) in around(prop, Frame((frame + 1e-6).floor() as i64)).into_iter().zip(TINTS) {
+            let Some(drawing) = drawing else { continue };
+            let mut strokes = self.strokes(&drawing, 0.0..1.0, 1.0);
+            strokes.iter_mut().for_each(|stroke| put_tint(stroke, tint));
             if let Some(ink) = bounds(&strokes) {
                 let outlines = Outlines { ink, own: whole, pieces: Pieces::Strokes(strokes) };
                 self.outlines(&outlines, &laying, board.target);
@@ -156,6 +162,17 @@ impl Stage<'_> {
 
     pub(crate) fn strokes(&mut self, drawing: &Drawing, part: Range<f64>, scale: f64) -> Vec<PaintedStroke> {
         painted(drawing, part, self.stroke_shapes, TOLERANCE / scale.max(1e-6))
+    }
+}
+
+fn put_tint(stroke: &mut PaintedStroke, tint: [f64; 3]) {
+    let color = match &mut stroke.mark {
+        app_paint::Mark::Outline(Drawn { ink: app_geom::draw::Ink::Color(color), .. })
+        | app_paint::Mark::Dabs { color, .. } => color,
+        app_paint::Mark::Outline(_) => return,
+    };
+    for (part, tint) in color.iter_mut().zip(tint) {
+        *part += (tint - *part) * TINTED;
     }
 }
 

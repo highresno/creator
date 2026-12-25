@@ -2,8 +2,8 @@
 
 #![cfg(test)]
 
-use app_commands::{App, HeldKeys, Pointer, Pressed, Registry, ToolShape, ViewTool};
-use app_project::{Address, Family, LayerKind, Name, Thing, Value};
+use app_commands::{App, Guide, HeldKeys, Pointer, Pressed, Registry, ToolShape, ViewTool};
+use app_project::{Address, Axis, Family, LayerKind, Name, Thing, Value};
 use app_time::Frame;
 
 const NONE: HeldKeys = HeldKeys { shift: false, ctrl: false, alt: false };
@@ -88,6 +88,27 @@ fn shift_makes_it_square_alt_starts_in_the_middle_and_ctrl_snaps() {
     let mut a = app(&["comp.new"], ViewTool::Rectangle);
     drag(&mut a, [5.0, 3.0], [1917.0, 1084.0], CTRL);
     assert_eq!((points(&a)[0], points(&a)[2]), ([0, 0], [1920, 1080]));
+}
+
+#[test]
+fn ctrl_catches_on_the_lines_he_sees_over_the_comp() {
+    let to = |guides: &[&str], clean: bool| {
+        let mut a = app(&[&["comp.new"], guides].concat(), ViewTool::Rectangle);
+        a.session.view.clean = clean;
+        drag(&mut a, [600.0, 600.0], [1283.0, 722.0], CTRL);
+        points(&a)[2]
+    };
+    assert_eq!(to(&[], false), [1283, 722]);
+    assert_eq!(to(&["guide.thirds"], false), [1280, 720]);
+    assert_eq!(to(&["guide.thirds"], true), [1283, 722], "they are not seen");
+    let lines = |guide: Guide, axis: Axis| {
+        let mut a = app(&["comp.new"], ViewTool::Rectangle);
+        a.session.view.guides.insert(guide);
+        a.seen_lines(axis, None)[3..].iter().map(|n| n.round() as i64).collect::<Vec<_>>()
+    };
+    assert_eq!(lines(Guide::Safe, Axis::X), [134, 3706, 192, 3648]);
+    assert_eq!(lines(Guide::Frame(app_commands::Shape::Square), Axis::X), [840, 3000]);
+    assert!(lines(Guide::Diagonals, Axis::X).is_empty());
 }
 
 #[test]

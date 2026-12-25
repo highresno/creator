@@ -499,7 +499,24 @@ impl Start {
         if dz.abs() > 1e-9 { self.set(e, "position_z", &Value::Number(z + dz), how) } else { Ok(()) }
     }
 
-    fn put(&self, e: &mut Edit<'_>, change: Change, frame: Frame, auto: bool) -> Result<(), EditError> {
+    /// So many times larger around its anchor, and then this far in the picture. Exactly, so that no thin line is left
+    /// open along an edge.
+    pub(crate) fn fit(
+        &self,
+        e: &mut Edit<'_>,
+        times: f64,
+        by: Point,
+        frame: Frame,
+        auto: bool,
+    ) -> Result<(), EditError> {
+        let scale = self.written.scale.map(|was| plus(was, was * (times - 1.0)));
+        if scale != self.written.scale {
+            self.set(e, "scale", &Value::Pair(scale), (frame, auto))?;
+        }
+        self.put(e, Change::Move(by, Given::Number), frame, auto)
+    }
+
+    pub(crate) fn put(&self, e: &mut Edit<'_>, change: Change, frame: Frame, auto: bool) -> Result<(), EditError> {
         let mut set = |param: &str, value: Value| self.set(e, param, &value, (frame, auto));
         let was = self.written;
         let is_deep = matches!(self.above, Above::Space { .. });

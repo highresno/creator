@@ -10,7 +10,6 @@ use app_ui_kit::menu::{self, Menu, Pointed, Row};
 use app_ui_kit::paint::arc;
 use app_ui_kit::{Desk, Id, Painter, Pos2, Rect, Ui, keys, menu_rows, pos2, tokens, vec2};
 
-const SAFE: [f64; 2] = [0.93, 0.90];
 const SAFE_DASH: [f32; 2] = [6.0, 4.0];
 /// A part of the shortest side.
 const CROSS: f64 = 0.04;
@@ -129,21 +128,20 @@ impl Look<'_> {
     }
 
     fn guide(&self, guide: Guide, [w, h]: Point) {
-        let grid = |parts: [f64; 2]| {
-            let all = parts.map(|k| [[[w * k, 0.0], [w * k, h]], [[0.0, h * k], [w, h * k]]]);
-            self.lines(all.as_flattened());
-        };
+        let boxes = guide.boxes([w, h]).into_iter().map(|size| self.frame(size, [w, h]));
         match guide {
-            Guide::Thirds => grid([1.0 / 3.0, 2.0 / 3.0]),
-            Guide::Golden => grid([0.382, 0.618]),
+            Guide::Thirds | Guide::Golden => {
+                for k in guide.grid().into_iter().flatten() {
+                    self.lines(&[[[w * k, 0.0], [w * k, h]], [[0.0, h * k], [w, h * k]]]);
+                }
+            }
             Guide::Diagonals => self.lines(&[[[0.0, 0.0], [w, h]], [[w, 0.0], [0.0, h]]]),
             Guide::Center => {
                 let ([x, y], far) = ([w / 2.0, h / 2.0], w.min(h) * CROSS);
                 self.lines(&[[[x - far, y], [x + far, y]], [[x, y - far], [x, y + far]]]);
             }
             Guide::Safe => {
-                for part in SAFE {
-                    let rect = self.frame([w * part, h * part], [w, h]);
+                for rect in boxes {
                     self.line.dashed(self.painter, &super::lines::ring(&super::lines::box_points(rect)), SAFE_DASH);
                 }
             }
@@ -154,11 +152,11 @@ impl Look<'_> {
                     self.line.open(self.painter, &round);
                 }
             }
-            Guide::Frame(shape) => {
-                let wide = w.min(h * shape.ratio());
-                let rect = self.frame([wide, wide / shape.ratio()], [w, h]);
-                self.dim(rect);
-                self.line.closed(self.painter, &super::lines::box_points(rect));
+            Guide::Frame(_) => {
+                for rect in boxes {
+                    self.dim(rect);
+                    self.line.closed(self.painter, &super::lines::box_points(rect));
+                }
             }
         }
     }
