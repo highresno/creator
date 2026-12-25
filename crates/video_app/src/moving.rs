@@ -54,7 +54,7 @@ impl Window {
             // Whatever happens, the file comes back: without it nothing he does would be written down.
             let moved = catch_unwind(AssertUnwindSafe(|| to.done(&mut work, &project)));
             wake.request_repaint();
-            (work, moved.unwrap_or_else(|_| Err(FileError::Unreadable("it broke down on the way".into()))))
+            (work, moved.unwrap_or_else(|_| Err(FileError::Unreadable(app_labels::text("error.broke").into()))))
         });
         self.moving = Some(Moving { worker, from });
     }

@@ -88,7 +88,7 @@ impl PictureSource for EnginePictures {
     }
 
     fn take(&mut self) -> Result<RgbaImage, PictureFault> {
-        let first = self.begun.pop_front().ok_or(PictureFault::Engine("no picture was begun".into()))?;
+        let first = self.begun.pop_front().ok_or(PictureFault::Engine(app_labels::text("error.broke").to_owned()))?;
         self.renderer.delivered(first).map_err(fault)
     }
 }

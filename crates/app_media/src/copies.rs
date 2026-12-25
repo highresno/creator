@@ -176,6 +176,10 @@ impl LightCopies {
         self.shared.changed.notify_all();
     }
 
+    pub fn is_paused(&self) -> bool {
+        self.shared.lock().paused
+    }
+
     /// Forgets what is known about a film: it was changed, or could not be read and is back.
     pub fn forget(&self, film: &Path) {
         let mut state = self.shared.lock();

@@ -11,7 +11,7 @@ mod repeat;
 mod sources;
 mod watch;
 
-pub(crate) use kept::Kept;
+pub(crate) use kept::{Kept, key_of};
 pub use watch::{SeenNode, Watched, WatchedNode};
 
 use crate::compose::Stage;
@@ -20,7 +20,7 @@ use crate::picture::Picture;
 use crate::stack::Around;
 use app_project::graph::{Carried, Flat, Flow, Numbers, Pictures, Ran, Socket, Source, Spot, kind};
 use app_project::{Family, Item, ItemId, Layer, LayerId, LayerKind, Moment, ParamKey, Project};
-use kept::{Exact, Lines, Rounds, id_of, key_of};
+use kept::{Exact, Lines, Rounds, id_of};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;

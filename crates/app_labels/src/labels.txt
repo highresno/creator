@@ -1443,6 +1443,7 @@ error.scene.no_scene = The scene is not in the file
 error.scene.no_camera = The camera is not in the scene
 error.scene.failed = Blender could not make this picture
 error.scene.changed = The scene was saved while it was exported
+error.broke = It broke down on the way
 error.export.no_comp = No comp
 error.export.no_frames = No frames in the range
 error.export.exists = File already exists
