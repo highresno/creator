@@ -16,6 +16,9 @@ pub struct About {
     /// A sign of what was in that file when it was last read or written here. Another one now = someone else changed it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_sign: Option<String>,
+    /// Of what is being written there at this moment. Found there after a crash, it is his own work.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub coming_sign: Option<String>,
     /// There is work here that the project file does not have.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub not_in_file: bool,
