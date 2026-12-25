@@ -165,7 +165,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | --- | --- | --- |
 | Colours, sizes, corners, fonts | `tokens::*`, `Type` | `tokens.rs` |
 | Icons (Hugeicons, by name or by command) | `icon`, `icon_in`, `of_command`, `of_layer`, `of_part` | `icons.rs` |
-| Text, hairlines, frames, the checker, a key diamond | `text`, `text_in`, `bottom_line`, `frame`, `checker`, `diamond` | `paint.rs` |
+| Text, hairlines, frames, the checker, slanting lines, a key diamond | `text`, `text_in`, `bottom_line`, `frame`, `checker`, `hatch` (nothing is there), `diamond` | `paint.rs` |
 | A dashed line, where something will land, and the frame around a panel that shows only some layers | `paint::dashes`, `paint::ghost`, `paint::solo_frame` | `paint.rs` |
 | Buttons, on/off switches, dropdowns, tooltips | `Button`, `command_button`, `switch`, `dropdown`, `tip_of_command` | `buttons.rs` |
 | A panel: its frame, head and body, dividers | `panel`, `inside`, `divider` | `panel.rs` |

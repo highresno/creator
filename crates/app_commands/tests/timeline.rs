@@ -389,3 +389,25 @@ fn media_land_after_each_other_on_the_first_track_with_room() {
     b.undo();
     assert_eq!(b.app.comp().unwrap().tracks.len(), 2, "the new track goes with it");
 }
+
+#[test]
+fn with_keyframes_or_markers_picked_the_clips_are_left_alone() {
+    let mut b = Bench::new();
+    b.at(10).pick(&[0]).run("key.position");
+    let layer = b.clips[0];
+    let key = b.app.store.project().layer(layer).unwrap().params.get("position").unwrap().keys[0].id;
+    b.app.pick_key(layer, key, false);
+    assert!(b.grey("layer.cut") && b.grey("layer.ripple_delete"));
+    b.run("key.delete_selected");
+    assert!(b.app.picked_keys().is_empty());
+    b.undo();
+    assert_eq!(b.app.picked_keys().iter().map(|k| k.key).collect::<Vec<_>>(), [key], "what came back is picked");
+    assert!(b.grey("layer.cut"));
+    b.pick(&[0]);
+    assert!(!b.grey("layer.cut") && !b.grey("layer.ripple_delete"));
+    b.run("km.marker");
+    let marker = b.app.picked_markers()[0].id;
+    assert!(b.grey("layer.cut"));
+    b.run("marker.delete").undo();
+    assert_eq!(b.app.picked_markers().iter().map(|m| m.id).collect::<Vec<_>>(), [marker]);
+}

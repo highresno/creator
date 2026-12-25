@@ -45,6 +45,7 @@ pub mod render;
 pub mod room;
 mod routes;
 mod scenes;
+mod seen_at;
 mod shape_cmds;
 pub mod shelf;
 mod space_cmds;

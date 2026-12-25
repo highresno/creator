@@ -1,8 +1,9 @@
 //! Where layers are in the picture, and which one is under a point of it.
 
 use crate::App;
+use crate::seen_at::Spot;
 use app_geom::{Mat3, NEAREST, Point};
-use app_project::{Layer, LayerId, LayerKind, Prop, StoreId, Thing};
+use app_project::{Comp, Layer, LayerId, LayerKind, Moment, Prop, StoreId, Thing};
 use app_time::Frame;
 use std::collections::HashMap;
 
@@ -10,7 +11,7 @@ use std::collections::HashMap;
 pub type Bounds = [f64; 4];
 
 /// How far a drawn curve may be from the real one when only its box is wanted.
-const TOLERANCE: f64 = 0.25;
+pub(crate) const TOLERANCE: f64 = 0.25;
 
 fn own_corners([x0, y0, x1, y1]: Bounds) -> [Point; 4] {
     [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
@@ -54,15 +55,19 @@ impl App {
         let project = self.store.project();
         let layer = project.layer(id)?;
         layer.params.get("position").filter(|_| layer.kind != LayerKind::Camera)?;
-        let comp = project.comp_of(Thing::Layer(id))?;
-        let now = self.now()?;
+        Some(self.box_of(project.comp_of(Thing::Layer(id))?, layer, self.now()?))
+    }
+
+    /// The same for a layer in any comp, at any moment of that comp.
+    pub(crate) fn box_of(&self, comp: &Comp, layer: &Layer, now: Moment) -> Bounds {
+        let (eval, id) = (self.eval(), layer.id);
         let own = match layer.kind {
-            LayerKind::Text => app_text::text_picture(&self.eval(), &self.fonts, id, now, false).map(|p| p.bounds()),
-            LayerKind::Vector => app_path::vector_picture(&self.eval(), Thing::Layer(id), now, TOLERANCE).bounds(),
+            LayerKind::Text => app_text::text_picture(&eval, &self.fonts, id, now, false).map(|p| p.bounds()),
+            LayerKind::Vector => app_path::vector_picture(&eval, Thing::Layer(id), now, TOLERANCE).bounds(),
             _ => None,
         };
-        let [w, h] = project.layer_size(comp, layer);
-        Some(own.map_or([0.0, 0.0, w, h], |r| [r.x0, r.y0, r.x1, r.y1]))
+        let [w, h] = self.store.project().layer_size(comp, layer);
+        own.map_or([0.0, 0.0, w, h], |r| [r.x0, r.y0, r.x1, r.y1])
     }
 
     /// Its corners in the picture he sees, from the top left and clockwise. `None` = it has none, or one of them is
@@ -102,15 +107,19 @@ impl App {
     }
 
     /// The nearest layer with ink under a point of the picture: the topmost, or of neighbours in space the one that is
-    /// closest there. Not one on a locked track. `reach` = how close is close enough, for thin lines.
+    /// closest there. Where none has any, the one whose box is there. Not one on a locked track. `reach` = how close is close enough, for thin lines.
     pub fn layer_at(&self, at: Point, reach: f64) -> Option<LayerId> {
         if let Some(camera) = self.camera_at(at, reach) {
             return Some(camera);
         }
+        self.nearest_at(at, reach, true).or_else(|| self.nearest_at(at, reach, false))
+    }
+
+    fn nearest_at(&self, at: Point, reach: f64, with_ink: bool) -> Option<LayerId> {
         let comp = self.comp()?;
         let mut nearest: Option<(f64, LayerId)> = None;
         for layer in comp.draw_order().into_iter().rev().filter(|l| self.is_shown(l)) {
-            let hit = if comp.is_locked(layer) { None } else { self.hit(layer, at, reach) };
+            let hit = if comp.is_locked(layer) { None } else { self.hit(layer, at, reach, with_ink) };
             if layer.is_in_space() {
                 // In the same plane the upper one is hit.
                 let is_nearer = |depth: &f64| nearest.is_none_or(|(least, _)| *depth < least - 0.02);
@@ -124,22 +133,23 @@ impl App {
         nearest.map(|(_, layer)| layer)
     }
 
-    /// How far away the layer is under a point of the picture. `None` = it has no ink there.
-    fn hit(&self, layer: &Layer, at: Point, reach: f64) -> Option<f64> {
+    /// How far away the layer is under a point of the picture. `None` = it is not there, or has no ink there.
+    fn hit(&self, layer: &Layer, at: Point, reach: f64, with_ink: bool) -> Option<f64> {
         let (now, eval) = (self.now()?, self.eval());
         let matrix = self.seen_matrix(layer.id)?;
         let own = matrix.inverse()?.point(at);
         if matrix.depth(own) < NEAREST {
             return None;
         }
-        let is_on = if layer.kind == LayerKind::Vector {
-            let [sx, sy] = matrix.scale_at(own);
-            let reach = reach / sx.max(sy).max(f64::MIN_POSITIVE);
-            app_path::vector_picture(&eval, Thing::Layer(layer.id), now, TOLERANCE).ink_at(own, reach).is_some()
-        } else {
+        let [sx, sy] = matrix.scale_at(own);
+        let spot = Spot { at: own, reach: reach / sx.max(sy).max(f64::MIN_POSITIVE) };
+        // Lines are thinner than what he can hit, so a shape is never asked only for its box.
+        let is_shape = layer.kind == LayerKind::Vector;
+        let is_in_box = || {
             let ([x, y], [x0, y0, x1, y1]) = (own, self.layer_box(layer.id)?);
-            (x0..x1).contains(&x) && (y0..y1).contains(&y)
+            Some((x0..x1).contains(&x) && (y0..y1).contains(&y))
         };
+        let is_on = (is_shape || is_in_box()?) && (!(with_ink || is_shape) || self.has_ink(layer, spot, now));
         let [x, y] = own;
         is_on.then(|| self.seen_from().map_or(0.0, |v| v.depth(eval.space(layer.id, now).point([x, y, 0.0]))))
     }

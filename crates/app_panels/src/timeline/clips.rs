@@ -6,13 +6,14 @@ use super::sight::{Clip, Sight, drawings};
 use super::waves;
 use crate::thumb::thumb;
 use app_commands::cuts::End;
-use app_project::{Key, KeyId, Layer, LayerKind, Thing};
-use app_time::Frame;
+use app_project::{Key, KeyId, Layer, LayerKind, Project, Span, Thing};
+use app_time::{Fps, Frame};
 use app_ui_kit::icons::icon;
-use app_ui_kit::paint::{across, diamond, hairline, standing_line};
+use app_ui_kit::paint::{across, diamond, hairline, hatch, standing_line};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Color32, Desk, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, pos2, rename, vec2};
 use std::collections::BTreeSet;
+use std::path::Path;
 
 /// What the pointer does to how clips look.
 #[derive(Debug, Default)]
@@ -36,6 +37,7 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     let over = lit.over == Some(layer.id);
     let label = layer.color.as_deref().and_then(tokens::label).or_else(|| own_color(desk, layer));
     ground(ui.painter(), clip, label, over, shade);
+    without_source(&seen, desk, sight, clip);
     if matches!(layer.kind, LayerKind::Audio { .. }) {
         waves::draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), true);
     }
@@ -94,6 +96,28 @@ fn ground(painter: &Painter, clip: &Clip, label: Option<Color32>, over: bool, sh
     painter.rect_stroke(clip.rect, tokens::SQUARE, edge, StrokeKind::Inside);
 }
 
+/// What of the clip lies before its source begins or after it ends: nothing new is seen or heard there.
+fn beyond_source(project: &Project, fps: Fps, layer: &Layer) -> [Option<Span>; 2] {
+    let Some(long) = project.source_seconds(layer) else { return [None; 2] };
+    let span = layer.span;
+    // As a frame that is partly there still shows something.
+    let at = |seconds: f64| {
+        let frames = (seconds - layer.source_start) * fps.per_second();
+        (span.start + Frame((frames - 1e-3).ceil() as i64)).clamp(span.start, span.end)
+    };
+    let (begins, ends) = (at(0.0), at(long));
+    let part = |start: Frame, end: Frame| (start < end).then_some(Span { start, end });
+    [part(span.start, begins), part(ends, span.end)]
+}
+
+fn without_source(painter: &Painter, desk: &Desk, sight: &Sight, clip: &Clip) {
+    let inside = clip.rect.shrink(tokens::HAIRLINE);
+    for part in beyond_source(desk.app.store.project(), sight.comp.fps, &clip.layer).into_iter().flatten() {
+        let place = Rect::from_x_y_ranges(sight.at(part.start)..=sight.at(part.end), inside.y_range());
+        hatch(painter, place.intersect(inside));
+    }
+}
+
 /// From the left edge to the first sign.
 const SIGNS: f32 = tokens::SPACE_1 + tokens::HAIRLINE;
 
@@ -107,7 +131,14 @@ pub fn thumb_place(clip: &Clip, row: f32) -> Option<Rect> {
     (!matches!(clip.layer.kind, LayerKind::Text | LayerKind::Audio { .. })).then_some(place)
 }
 
-/// What kind it is, whether it follows another layer, a small picture, and the name.
+fn file_of<'a>(desk: &'a Desk, layer: &Layer) -> Option<&'a Path> {
+    let (LayerKind::Image { media } | LayerKind::Video { media } | LayerKind::Audio { media }) = layer.kind else {
+        return None;
+    };
+    desk.app.store.project().media_item(media).map(|m| Path::new(&*m.path))
+}
+
+/// What kind it is, whether it follows another layer, a small picture, whether its file is gone, and the name.
 fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: impl Fn(Color32) -> Color32) {
     let (rect, layer) = (clip.rect, &clip.layer);
     let middle = rect.center().y;
@@ -125,8 +156,20 @@ fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: imp
             thumb(&painter, desk, layer, small, false);
             left = small.right() + tokens::SPACE_2;
         }
+        let is_missing = file_of(desk, layer).is_some_and(|path| desk.app.files.is_missing(path));
+        if is_missing {
+            icon(
+                ui.painter(),
+                "warning",
+                pos2(left + tokens::ICON_SMALL / 2.0, middle),
+                tokens::ICON_SMALL,
+                tokens::DANGER,
+            );
+            left += tokens::ICON_SMALL + tokens::SPACE_2;
+        }
+        let color = if is_missing { tokens::DANGER } else { tokens::TEXT };
         let words = rect.with_min_x(left).with_max_x(rect.right() - tokens::SPACE_1);
-        rename::name(ui, desk, Thing::Layer(layer.id), words, Type::Small, shade(tokens::TEXT));
+        rename::name(ui, desk, Thing::Layer(layer.id), words, Type::Small, shade(color));
     });
 }
 

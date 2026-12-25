@@ -104,6 +104,12 @@ pub fn checker() -> [Color32; 2] {
     [now(5), now(3)]
 }
 
+/// What a see-through picture lies on, both squares as one colour, 0 to 1.
+pub fn behind_picture() -> [f64; 3] {
+    let [a, b] = checker().map(|c| c.to_array());
+    from_fn(|i| (f64::from(a[i]) + f64::from(b[i])) / 510.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

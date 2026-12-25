@@ -486,3 +486,45 @@ fn the_menu_of_the_ruler_opens_on_the_ends_too() {
         bench.key(egui::Modifiers::NONE, egui::Key::Escape);
     }
 }
+
+#[test]
+fn a_press_beside_the_timeline_leaves_the_copy_where_the_clip_is() {
+    let mut bench = three();
+    bench.press(x(60), y(1));
+    bench.point(x(60), y(1));
+    bench.window().desk.run("km.duplicate_move");
+    bench.settle();
+    let names = bench.window().shell.panels();
+    let viewer = names.iter().find(|(p, _)| *p == app_commands::keys::Panel::Viewer).unwrap().1;
+    bench.press(viewer.left() + 40.0, viewer.bottom() - 40.0);
+    let all = layers(&mut bench);
+    assert_eq!(all.len(), 4);
+    let [first, second] = all.iter().filter(|l| l.span.start == Frame(40)).collect::<Vec<_>>()[..] else {
+        panic!("the copy is somewhere else: {all:?}")
+    };
+    assert_eq!(first.span, second.span);
+    // Without copies it all goes back.
+    bench.press(x(20), y(0));
+    bench.key(Modifiers::NONE, Key::G);
+    bench.point(x(120), y(0));
+    bench.press(viewer.left() + 40.0, viewer.bottom() - 40.0);
+    assert_eq!(span(&mut bench, 0), [0, 100]);
+    assert!(!bench.window().desk.app.store.is_dragging());
+}
+
+#[test]
+fn ctrl_adds_to_what_is_picked_with_the_edit_tools_too() {
+    let mut bench = three();
+    bench.press(x(60), y(0));
+    for tool in [TimelineTool::Ripple, TimelineTool::Roll, TimelineTool::Slip, TimelineTool::Slide] {
+        bench.window().desk.app.session.timeline.tool = tool;
+        bench.held(Modifiers::CTRL);
+        bench.press(x(100), y(1));
+        bench.held(Modifiers::NONE);
+        assert_eq!(picked(&mut bench), 2, "{tool:?}");
+        bench.window().desk.app.session.timeline.tool = TimelineTool::Select;
+        bench.press(x(20), y(0));
+        bench.press(x(230), y(0));
+        bench.press(x(20), y(0));
+    }
+}

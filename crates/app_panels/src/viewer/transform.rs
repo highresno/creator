@@ -179,9 +179,11 @@ impl Action {
             let far = if keys.steps { in_steps(pulled, SPACE_STEP) } else { pulled };
             return Change::Shift(way.unit().map(|n| n * self.number().unwrap_or(far)));
         }
-        let typed = self.number().filter(|_| self.axis.is_some());
+        let typed = self.number();
         let furthest = if by[0].abs() >= by[1].abs() { Axis::X } else { Axis::Y };
         let axis = self.axis.and_then(Way::axis).or(keys.straight.then_some(furthest));
+        // A number without an axis is for x.
+        let axis = axis.filter(|_| typed.is_none() || self.axis.is_some()).or(typed.map(|_| Axis::X));
         if let Some(number) = typed {
             by = [number; 2];
         }
@@ -443,6 +445,7 @@ pub(super) mod tests {
         same(come_to(&mut action, to, STEPS), Change::Move([12.0, 0.0]));
         action.key(Moving::Along(Way::X));
         assert_eq!(action.axis, None);
+        same(come_to(&mut action, to, NONE), Change::Move([12.0, 0.0]));
         assert!(action.key(Moving::Keep));
     }
 

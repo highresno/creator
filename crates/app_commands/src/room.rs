@@ -158,7 +158,7 @@ impl App {
     }
 
     /// Copies on the first tracks above with room.
-    pub(crate) fn duplicate_clips(&mut self) -> Result<(), EditError> {
+    pub fn duplicate_clips(&mut self) -> Result<(), EditError> {
         let targets = self.targets();
         let Some(to) = self.comp().map(|c| first_room(c, &clips_of(c, &targets), Frame(0), 1)) else { return Ok(()) };
         self.copy_clips(&targets, to)

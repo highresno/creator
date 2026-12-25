@@ -51,6 +51,10 @@ pub const BRAND: [Color32; 4] = [grey(0x29_25_38), grey(0x9B_7F_E8), ACCENT, gre
 
 // ---------- the picture ----------
 pub const CHECKER_SIZE: f32 = 8.0;
+/// Lines over a part of a clip that has nothing to show, and what is under them.
+pub const HATCH: Color32 = Color32::from_rgba_premultiplied(64, 64, 68, 72);
+pub const HATCH_DIM: Color32 = Color32::from_rgba_premultiplied(4, 4, 5, 110);
+pub const HATCH_STEP: f32 = 6.0;
 /// Over an area that will be gone.
 pub const SCRIM: Color32 = Color32::from_rgba_premultiplied(4, 4, 5, 95);
 pub const DOT_STEP: f32 = 22.0;

@@ -13,6 +13,7 @@ use app_render::{
 use app_scenes::{SceneLink, WithScenes};
 use app_text::Fonts;
 use app_ui_kit::picker::{Probe, SEEN};
+use app_ui_kit::tokens;
 use app_ui_kit::{Context, Desk, NodePicture};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
@@ -126,6 +127,7 @@ impl EnginePicture {
                 solo: app.solo_in_viewer().cloned(),
                 at_work: app.session.at_work,
                 onion: app.onion_layer(),
+                behind: Some(tokens::behind_picture()),
                 ..Shot::new(comp, app.session.frame.0 as f64)
             };
             let round = app.media_round();

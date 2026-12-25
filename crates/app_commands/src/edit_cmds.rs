@@ -2,8 +2,9 @@
 
 use crate::keys::Panel;
 use crate::needs::{Reason, when};
+use crate::timeline::layer_props;
 use crate::{ActsOn, App, Command, Need, Notice};
-use app_project::{LayerId, Place, Step, Store};
+use app_project::{LayerId, Place, Project, Step, Store};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -52,7 +53,9 @@ fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
         let layers = app.targets().into_iter().filter_map(|l| app.store.project().layer(l));
         let parts = layers.flat_map(|l| l.items.all()).map(|(_, part)| part.id);
         let back: BTreeSet<_> = parts.filter(|part| before.holder(*part).is_none()).collect();
-        if !back.is_empty() {
+        if back.is_empty() {
+            pick_signs_back(app, &before);
+        } else {
             app.session.parts = back;
         }
     } else {
@@ -61,6 +64,36 @@ fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
     let graph = place.and_then(|p| p.graph);
     if let Some(graph) = graph.filter(|g| app.store.project().graph(*g) != before.graph(*g)) {
         app.reveal_graph(graph);
+    }
+}
+
+/// Keyframes and markers that came back are picked again, so the next X is about them and not about their clips.
+fn pick_signs_back(app: &mut App, before: &Project) {
+    let Some((comp, was)) = app.comp().and_then(|c| Some((Arc::clone(c), before.comp(c.id)?))) else { return };
+    let mut keys = BTreeSet::new();
+    let mut markers: BTreeSet<_> = comp.markers.iter().map(|m| m.id).collect();
+    was.markers.iter().for_each(|m| _ = markers.remove(&m.id));
+    let mut on = BTreeSet::new();
+    for layer in comp.layers() {
+        // What did not change is the same thing in memory.
+        let Some(old) = was.layer(layer.id).filter(|old| !Arc::ptr_eq(old, layer)) else { continue };
+        let old_keys: BTreeSet<_> = layer_props(old).flat_map(|(_, p)| &p.keys).map(|k| k.id).collect();
+        let new: Vec<_> = layer_props(layer).flat_map(|(_, p)| &p.keys).map(|k| k.id).collect();
+        let new: Vec<_> = new.into_iter().filter(|k| !old_keys.contains(k)).collect();
+        if !new.is_empty() {
+            on.insert(layer.id);
+            keys.extend(new);
+        }
+        markers.extend(layer.markers.iter().map(|m| m.id).filter(|m| old.markers.iter().all(|o| o.id != *m)));
+    }
+    if !on.is_empty() {
+        let active = app.session.active;
+        app.pick(app.session.picked.union(&on).copied().collect::<Vec<_>>());
+        app.session.active = active.or(app.session.active);
+        app.session.keys = keys;
+    }
+    if !markers.is_empty() {
+        app.session.timeline.markers = markers;
     }
 }
 

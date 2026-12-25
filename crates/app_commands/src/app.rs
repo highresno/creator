@@ -298,6 +298,8 @@ pub struct App {
     /// The project whose files are watched.
     pub(crate) watched: Option<Arc<app_project::Project>>,
     pub(crate) boxes: RefCell<Boxes>,
+    /// The shapes of strokes that were asked for, for as long as the strokes are there.
+    pub(crate) stroke_shapes: RefCell<app_paint::StrokeShapes>,
     /// The values that others follow, and the project they were found in.
     pub(crate) leaders: RefCell<(Option<u64>, BTreeSet<Address>)>,
     pub(crate) wired: RefCell<WiredValues>,

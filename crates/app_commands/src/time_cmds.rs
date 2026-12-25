@@ -57,14 +57,12 @@ fn edge<const WAY: i64>(app: &App) -> Frame {
 
 /// The playhead stands on the first frame that is played.
 fn start_here(app: &App) -> Option<Span> {
-    let range = app.comp()?.range;
-    Some(Span { start: app.session.frame.min(range.end - Frame(1)), ..range })
+    Some(RangePart::Start.put(app.comp()?.range, app.session.frame))
 }
 
 /// The playhead stands on the last frame that is played.
 fn end_here(app: &App) -> Option<Span> {
-    let range = app.comp()?.range;
-    Some(Span { end: app.session.frame.max(range.start) + Frame(1), ..range })
+    Some(RangePart::End.put(app.comp()?.range, app.session.frame))
 }
 
 type Range = fn(&App) -> Option<Span>;
@@ -114,6 +112,19 @@ impl RangePart {
         }
     }
 
+    /// The same, but an end that is put past the other one takes that one along: the comp is as long as it was.
+    fn put(self, range: Span, to: Frame) -> Span {
+        let (to, long) = (to.max(Frame(0)), range.end - range.start);
+        match self {
+            Self::Start if to >= range.end => Span { start: to, end: to + long },
+            Self::End if to < range.start => {
+                let end = to + Frame(1);
+                Span { start: (end - long).max(Frame(0)), end }
+            }
+            _ => self.write(range, to),
+        }
+    }
+
     fn step(self) -> &'static str {
         match self {
             Self::Start => "time.set_start",
@@ -125,7 +136,7 @@ impl RangePart {
 
 impl App {
     pub fn set_range(&mut self, part: RangePart, to: Frame) -> Result<(), EditError> {
-        let Some((id, range)) = self.comp().map(|c| (c.id, part.write(c.range, to))) else { return Ok(()) };
+        let Some((id, range)) = self.comp().map(|c| (c.id, part.put(c.range, to))) else { return Ok(()) };
         write(self, part.step(), id, range)
     }
 
@@ -162,13 +173,20 @@ mod tests {
     use crate::Registry;
 
     #[test]
-    fn the_range_follows_the_playhead_and_never_turns_around() {
+    fn the_range_follows_the_playhead_and_never_falls_together() {
         let (mut app, registry) = (App::default(), Registry::default());
         registry.run("layer.new_solid", &mut app).unwrap();
         let range = |app: &App| app.comp().map(|c| (c.range.start.0, c.range.end.0)).unwrap();
-        for (id, frame, wanted) in
-            [("time.set_start", 10, (10, 250)), ("time.set_end", 20, (10, 21)), ("time.set_start", 90, (20, 21))]
-        {
+        for (id, frame, wanted) in [
+            ("time.set_start", 10, (10, 250)),
+            ("time.set_end", 20, (10, 21)),
+            ("time.set_start", 90, (90, 101)),
+            ("time.set_end", 95, (90, 96)),
+            // The start goes out of the way, as far as there is room.
+            ("time.set_end", 50, (45, 51)),
+            ("time.set_end", 2, (0, 3)),
+            ("time.set_start", 20, (20, 23)),
+        ] {
             app.go_to(Frame(frame));
             registry.run(id, &mut app).unwrap();
             assert_eq!(range(&app), wanted);
