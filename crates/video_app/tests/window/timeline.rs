@@ -593,3 +593,33 @@ fn while_he_plays_nothing_else_is_made_that_can_wait() {
     drop(bench);
     let _ = std::fs::remove_dir_all(folder);
 }
+
+#[test]
+fn the_view_turns_like_a_page_when_the_playhead_goes_out_of_it() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let line = |bench: &mut Bench, name: &str| {
+        let seen = bench.picture(name);
+        let is_line = |x: &u32| {
+            (850..890).all(|y| {
+                let [r, g, b] = seen.at(*x, y);
+                b > 200 && r > 120 && g < 190
+            })
+        };
+        (200..1600).find(is_line)
+    };
+    bench.point(300.0, 800.0);
+    for _ in 0..12 {
+        bench.wheel(1.0, Modifiers::NONE);
+    }
+    bench.window().desk.app.go_to(Frame(200));
+    bench.settle();
+    let after = line(&mut bench, "followed_there");
+    assert!(after.is_some());
+    bench.window().desk.app.go_to(Frame(199));
+    bench.settle();
+    let step = line(&mut bench, "followed_a_step");
+    assert!(step < after, "still in it: the view stands still");
+    bench.window().desk.app.go_to(Frame(0));
+    bench.settle();
+    assert!(line(&mut bench, "followed_back").is_some());
+}

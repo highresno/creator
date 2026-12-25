@@ -44,6 +44,8 @@ pub struct Timeline {
     moved: bool,
     /// What everything was last fitted to: the comp, the room, how many tracks are in use, and how long the comp is.
     fitted: Option<(CompId, view::Room, usize, Span)>,
+    /// Where the playhead was in the picture before this.
+    followed: Option<(CompId, Frame)>,
     /// The rows of values under each track in the picture before this.
     open: Vec<(TrackId, usize)>,
     before_solo: solo::Before,
@@ -63,6 +65,7 @@ impl Default for Timeline {
             view: View::default(),
             moved: false,
             fitted: None,
+            followed: None,
             open: Vec::new(),
             before_solo: solo::Before::default(),
             hand: Hand::default(),
@@ -197,6 +200,7 @@ impl Timeline {
     fn look(&mut self, ui: &Ui, desk: &mut Desk, comp: &Arc<Comp>, parts: &Parts) {
         let room = [parts.clips.width(), parts.clips.height()];
         self.navigate(ui, desk, comp, parts);
+        self.follow(ui, desk, comp, room[0]);
         self.keep_in_place(desk, comp, room[1]);
         let solo = desk.app.session.timeline.solo.layers.clone();
         match self.before_solo.turned(&solo, self.view, self.moved) {
@@ -235,6 +239,28 @@ impl Timeline {
         if let Some(thing) = rename::wanted(ui.ctx()) {
             self.reveal(desk, comp, parts, thing);
         }
+    }
+
+    /// The view turns like a page when the playhead goes out of it. He may look elsewhere while it plays, and a hand on
+    /// the mouse is never moved away from.
+    fn follow(&mut self, ui: &Ui, desk: &Desk, comp: &Comp, width: f32) {
+        let frame = desk.app.session.frame;
+        let (is_playing, before) = (desk.app.session.playing, self.followed.replace((comp.id, frame)));
+        let Some((_, before)) = before.filter(|(id, before)| *id == comp.id && *before != frame) else { return };
+        let is_seen = |f: Frame| (0.0..=width).contains(&self.view.x(f.0 as f64));
+        let looks_elsewhere = is_playing && !is_seen(before);
+        if is_seen(frame) || looks_elsewhere || ui.input(|i| i.pointer.any_down()) {
+            return;
+        }
+        let (margin, at) = (f64::from(tokens::TIME_MARGIN) / self.view.scale, frame.0 as f64);
+        self.view.first = if frame > before || is_playing {
+            at - margin
+        } else {
+            // He goes back: what comes before it is seen, but not what is before the comp.
+            let page = f64::from(width) / self.view.scale;
+            (at + margin - page).max(frame.min(comp.range.start).0 as f64 - margin)
+        };
+        self.moved = true;
     }
 
     /// Rows of values open downwards: the clip they belong to stays where it is. Of several, the active one. It only goes
