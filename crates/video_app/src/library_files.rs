@@ -158,7 +158,10 @@ mod tests {
         let goes_on = |files: &mut LibraryFiles, told: &mut i32| {
             for _ in 0..20 {
                 *told += i32::from(!files.keep(&app.library));
-                std::thread::sleep(Duration::from_millis(5));
+                // However slow the disk is.
+                while files.writing.as_ref().is_some_and(|w| !w.is_finished()) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
             }
         };
         goes_on(&mut files, &mut told);
