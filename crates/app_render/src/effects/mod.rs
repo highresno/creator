@@ -16,7 +16,7 @@ pub(crate) use tools::{Outside, moved_sides};
 use crate::blend;
 use crate::passes::{Passes, shader};
 use crate::picture::Picture;
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use app_project::{Address, Eval, Item, Moment, ParamKey, Thing, Value};
 
 /// Gives the picture with the effect on it. `None` = as it is set now it does nothing.

@@ -1,7 +1,7 @@
 //! What comes into an Output node: whole comps, nodes between them, and a canvas of the size the film has. There is no
 //! layer here; the canvas is the area everything lies in.
 
-use super::kept::Exact;
+use super::kept::{Exact, id_of};
 use super::place::Frame;
 use super::sources::fitted;
 use super::{Level, Made, Site, Walk, key_of};
@@ -124,7 +124,7 @@ impl Walk<'_, '_> {
         let [w, h] = comp.size.map(f64::from);
         // On whole pixels, so a comp that is an odd number smaller stays sharp.
         picture.origin = [(left + (right - left - w) / 2.0).round(), (top + (bottom - top - h) / 2.0).round()];
-        let key = stage.graphs.id_of(&picture);
+        let key = id_of(&picture);
         Some(Made { picture, key })
     }
 

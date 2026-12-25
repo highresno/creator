@@ -1,4 +1,4 @@
-use crate::pool::{LIGHT, Texture};
+use crate::recorded::Texture;
 use crate::{Gpu, Pixels};
 use std::sync::mpsc::{Receiver, channel};
 
@@ -37,10 +37,10 @@ impl Reading {
             mapped_at_creation: false,
         });
         let (done, answer) = channel();
-        if picture.texture.format() != LIGHT {
+        if let Some(room) = picture.room().filter(|_| !picture.is_light()) {
             let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
             let from =
-                wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x, y, z: 0 }, ..picture.texture.as_image_copy() };
+                wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x, y, z: 0 }, ..room.texture.as_image_copy() };
             let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ROW), rows_per_image: None };
             let area = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
             encoder.copy_texture_to_buffer(from, wgpu::TexelCopyBufferInfo { buffer: &buffer, layout }, area);

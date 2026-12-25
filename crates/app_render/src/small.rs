@@ -3,7 +3,8 @@
 use crate::compose::{Laying, Stage};
 use crate::content::Content;
 use crate::passes::{Onto, shader};
-use crate::pool::{SHOWN, Texture};
+use crate::pool::SHOWN;
+use crate::recorded::Texture;
 use crate::{RenderError, Renderer, Shot, Sources, blend};
 use app_geom::Mat3;
 use app_project::{CompId, Layer, LayerId, LayerKind, Moment, Project};

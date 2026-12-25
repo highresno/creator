@@ -9,7 +9,7 @@ use crate::effects::{LARGEST_SIGMA, Outside, SIGMAS};
 use crate::marks::{Lay, Marks};
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use app_geom::Mat3;
 use app_geom::draw::{Ink, InkStop};
 use app_paint::{PaintedStroke, is_ever_painted};

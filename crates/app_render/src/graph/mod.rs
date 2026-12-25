@@ -20,7 +20,7 @@ use crate::picture::Picture;
 use crate::stack::Around;
 use app_project::graph::{Carried, Flat, Flow, Numbers, Pictures, Ran, Socket, Source, Spot, kind};
 use app_project::{Family, Item, ItemId, Layer, LayerId, LayerKind, Moment, ParamKey, Project};
-use kept::{Exact, Lines, Rounds, key_of};
+use kept::{Exact, Lines, Rounds, id_of, key_of};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
@@ -104,7 +104,7 @@ impl Stage<'_> {
             _ => flat.result()?,
         };
         let eval = self.eval.used_by(layer.id);
-        let key = self.graphs.id_of(picture);
+        let key = id_of(picture);
         let incoming = Made { picture: picture.clone(), key };
         // Where the clip would have begun: a cut or a trim never moves the film.
         let fps = self.eval.project().comp(moment.comp).map_or(0.0, |c| c.fps.per_second());
@@ -140,6 +140,11 @@ impl<'w, 's> Walk<'w, 's> {
     fn picture(&self, source: &Source) -> Option<Made> {
         let level = self.level_of(source);
         if let Some(made) = self.levels.borrow().get(level).and_then(|l| l.made.get(source)) {
+            let mut stage = self.stage.borrow_mut();
+            if let Some(made) = made.as_ref().filter(|_| stage.graphs.is_timing) {
+                // What goes into the node that is on the clock does not count.
+                stage.passes.made(&made.picture.texture);
+            }
             return made.clone();
         }
         let at = (source.clone(), self.levels.borrow().len());

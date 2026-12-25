@@ -55,6 +55,7 @@ impl Renderer {
         let numbers = self.passes.watched(|passes| {
             let target = passes.room_for(size, wgpu::TextureFormat::Rgba16Uint);
             passes.draw(shader!("deliver"), &[how, a, b, c], &[&light.texture], Onto::Nothing, &target);
+            passes.made(&target);
             Ok(target)
         })?;
         self.send_back(&numbers).map(Delivery)

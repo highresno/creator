@@ -4,7 +4,8 @@
 use super::Walk;
 use super::place::Frame;
 use crate::passes::{Onto, shader};
-use crate::pool::{SHOWN, Texture};
+use crate::pool::SHOWN;
+use crate::recorded::Texture;
 use crate::renderer::view_number;
 use crate::{RenderError, Renderer};
 use app_project::graph::{Source, Spot};
@@ -87,15 +88,25 @@ impl Walk<'_, '_> {
         Some(shown)
     }
 
-    /// Everything that goes into it is there by now, so only its own work is done again.
+    /// Drawn twice: once so that everything that goes into it is there, and once on the clock.
     fn time(&self, source: &Source) -> Duration {
         self.picture(source);
-        self.stage.borrow().passes.wait_for_card();
         self.stage.borrow_mut().graphs.is_timing = true;
+        self.draw_again(source);
         let began = Instant::now();
-        self.seen(source);
-        self.stage.borrow().passes.wait_for_card();
+        self.draw_again(source);
+        let took = began.elapsed();
         self.stage.borrow_mut().graphs.is_timing = false;
-        began.elapsed()
+        took
+    }
+
+    fn draw_again(&self, source: &Source) {
+        let made = self.seen(source);
+        let mut stage = self.stage.borrow_mut();
+        if let Some(made) = made {
+            stage.passes.made_again(&made.picture.texture);
+        }
+        stage.passes.submit();
+        stage.passes.wait_for_card();
     }
 }

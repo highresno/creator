@@ -1,8 +1,10 @@
 //! Drawing one picture from others. Every shader is run the same way, so an effect is only its own formula.
 
+use crate::make::Still;
 use crate::marks::MarkPasses;
-use crate::pool::{LIGHT, Pool, Texture};
+use crate::pool::{LIGHT, Pool, Room};
 use crate::read::to_half;
+use crate::recorded::{Step, Texture};
 use crate::{Gpu, RenderError, blend};
 use app_color::{Curve, to_linear};
 use std::collections::HashMap;
@@ -45,12 +47,15 @@ pub(crate) enum Onto {
 
 pub(crate) struct Passes {
     pub gpu: Gpu,
-    pool: Pool,
+    pub(crate) pool: Pool,
+    pub(crate) still: Still,
+    /// How many textures have been handed in from outside.
+    handed_in: u64,
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
     pipelines: HashMap<(&'static str, wgpu::TextureFormat, bool), wgpu::RenderPipeline>,
     sampler: wgpu::Sampler,
-    pub(crate) empty: Texture,
+    pub(crate) empty: Room,
     pub(crate) marks: MarkPasses,
     front: String,
     encoder: Option<wgpu::CommandEncoder>,
@@ -68,7 +73,7 @@ impl Passes {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let empty = Texture::new(&gpu, [1, 1], LIGHT);
+        let empty = Room::new(&gpu, [1, 1], LIGHT);
         let front = [
             include_str!("shaders/common.wgsl"),
             LIGHT_CODE,
@@ -79,7 +84,8 @@ impl Passes {
             [&front[..], &[include_str!("shaders/plane_parts.wgsl"), include_str!("shaders/node_parts.wgsl")]].concat();
         let (pool, pipelines, marks) = (Pool::default(), HashMap::new(), MarkPasses::new(&gpu));
         let front = front.join("\n");
-        Self { gpu, pool, layout, pipeline_layout, pipelines, sampler, empty, marks, front, encoder: None }
+        let (still, handed_in, encoder) = Default::default();
+        Self { gpu, pool, still, handed_in, layout, pipeline_layout, pipelines, sampler, empty, marks, front, encoder }
     }
 
     /// How many texels something of this size gets, and the detail that is then left: the card may not hold it whole.
@@ -97,11 +103,17 @@ impl Passes {
     /// Room for a picture. Never larger than the card can hold, never smaller than one texel.
     pub fn room(&mut self, size: [u32; 2]) -> Arc<Texture> {
         let longest = self.gpu.longest_side();
-        self.pool.take(&self.gpu, size.map(|n| n.clamp(1, longest)), LIGHT)
+        self.room_for(size.map(|n| n.clamp(1, longest)), LIGHT)
     }
 
     pub fn room_for(&mut self, size: [u32; 2], format: wgpu::TextureFormat) -> Arc<Texture> {
-        self.pool.take(&self.gpu, size, format)
+        Arc::new(Texture::blank(size, format))
+    }
+
+    /// Something that was drawn on the card by somebody else.
+    pub fn handed_in(&mut self, room: Arc<Room>) -> Arc<Texture> {
+        self.handed_in += 1;
+        Arc::new(Texture::outside(room, self.handed_in))
     }
 
     pub fn clear(&mut self, target: &Texture) {
@@ -109,35 +121,58 @@ impl Passes {
     }
 
     /// One colour all over: light, premultiplied.
-    pub fn fill(&mut self, target: &Texture, [r, g, b, a]: [f64; 4]) {
-        let _ = self.pass(target, wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a }));
+    pub fn fill(&mut self, target: &Texture, color: [f64; 4]) {
+        self.record(target, Step::Fill(color), &[]);
     }
 
-    pub fn copy_area(&mut self, from: &Texture, to: &Texture, [x, y, width, height]: [u32; 4]) {
-        let (from, to) = (area(from, x, y), area(to, x, y));
-        self.encoder().copy_texture_to_texture(from, to, wgpu::Extent3d { width, height, depth_or_array_layers: 1 });
+    pub fn copy_area(&mut self, from: &Texture, to: &Texture, area: [u32; 4]) {
+        self.record(to, Step::Copy(area), &[from]);
     }
 
     /// A picture of one row, made here and not on the card: the colours of a gradient, the heights of a curve.
     pub fn row_of(&mut self, texels: &[[f64; 4]]) -> Arc<Texture> {
-        let size = [texels.len().max(1) as u32, 1];
-        let target = self.room(size);
-        let bytes: Vec<u8> = texels.iter().flatten().flat_map(|n| to_half(*n as f32).to_le_bytes()).collect();
-        let contents =
-            &wgpu::util::BufferInitDescriptor { label: None, contents: &bytes, usage: wgpu::BufferUsages::COPY_SRC };
-        let buffer = self.gpu.device.create_buffer_init(contents);
-        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(size[0] * 8), rows_per_image: None };
-        let extent = wgpu::Extent3d { width: size[0], height: 1, depth_or_array_layers: 1 };
-        self.encoder().copy_buffer_to_texture(
-            wgpu::TexelCopyBufferInfo { buffer: &buffer, layout },
-            area(&target, 0, 0),
-            extent,
-        );
+        let target = self.room([texels.len().max(1) as u32, 1]);
+        let bytes = texels.iter().flatten().flat_map(|n| to_half(*n as f32).to_le_bytes()).collect();
+        self.record(&target, Step::Texels(bytes), &[]);
         target
     }
 
     /// Draws `shader` with these numbers and pictures.
     pub fn draw(&mut self, shader: Shader, rows: &[[f64; 4]], pictures: &[&Texture], onto: Onto, target: &Texture) {
+        self.record(target, Step::Draw { shader, rows: rows.to_vec(), onto }, pictures);
+    }
+
+    pub(crate) fn fill_on_card(&mut self, target: &Room, [r, g, b, a]: [f64; 4]) {
+        let _ = self.pass(target, wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a }));
+    }
+
+    pub(crate) fn copy_on_card(&mut self, from: &Room, to: &Room, [x, y, width, height]: [u32; 4]) {
+        let (from, to) = (area(from, x, y), area(to, x, y));
+        self.encoder().copy_texture_to_texture(from, to, wgpu::Extent3d { width, height, depth_or_array_layers: 1 });
+    }
+
+    pub(crate) fn texels_on_card(&mut self, bytes: &[u8], target: &Room) {
+        let width = target.size()[0];
+        let contents =
+            &wgpu::util::BufferInitDescriptor { label: None, contents: bytes, usage: wgpu::BufferUsages::COPY_SRC };
+        let buffer = self.gpu.device.create_buffer_init(contents);
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 8), rows_per_image: None };
+        let extent = wgpu::Extent3d { width, height: 1, depth_or_array_layers: 1 };
+        self.encoder().copy_buffer_to_texture(
+            wgpu::TexelCopyBufferInfo { buffer: &buffer, layout },
+            area(target, 0, 0),
+            extent,
+        );
+    }
+
+    pub(crate) fn draw_on_card(
+        &mut self,
+        shader: Shader,
+        rows: &[[f64; 4]],
+        pictures: &[Arc<Room>],
+        onto: Onto,
+        target: &Room,
+    ) {
         let format = target.texture.format();
         let over = matches!(onto, Onto::Over(_));
         self.make_pipeline(shader, format, over);
@@ -178,7 +213,7 @@ impl Passes {
 
     /// Lets go of all textures. After the card has run out of memory, some of them are not there.
     pub fn forget(&mut self) {
-        self.pool = Pool::default();
+        (self.pool, self.still) = Default::default();
     }
 
     pub fn encoder(&mut self) -> &mut wgpu::CommandEncoder {
@@ -200,7 +235,7 @@ impl Passes {
         }
     }
 
-    pub(crate) fn pass(&mut self, target: &Texture, load: wgpu::LoadOp<wgpu::Color>) -> wgpu::RenderPass<'static> {
+    pub(crate) fn pass(&mut self, target: &Room, load: wgpu::LoadOp<wgpu::Color>) -> wgpu::RenderPass<'static> {
         let attachment = wgpu::RenderPassColorAttachment {
             view: &target.view,
             depth_slice: None,
@@ -211,7 +246,7 @@ impl Passes {
         self.encoder().begin_render_pass(&describe).forget_lifetime()
     }
 
-    fn bind(&self, rows: &[[f64; 4]], pictures: &[&Texture]) -> wgpu::BindGroup {
+    fn bind(&self, rows: &[[f64; 4]], pictures: &[Arc<Room>]) -> wgpu::BindGroup {
         let mut bytes = bytes_of(rows);
         bytes.resize(ROWS * 16, 0);
         let uniforms = self.gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -223,7 +258,7 @@ impl Passes {
             wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
             wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.sampler) },
         ];
-        let pictures = pictures.iter().copied().chain(std::iter::repeat(&self.empty)).take(PICTURES);
+        let pictures = pictures.iter().map(|p| &**p).chain(std::iter::repeat(&self.empty)).take(PICTURES);
         entries.extend((2..).zip(pictures).map(|(binding, picture)| wgpu::BindGroupEntry {
             binding,
             resource: wgpu::BindingResource::TextureView(&picture.view),
@@ -286,7 +321,7 @@ pub(crate) fn to_light([r, g, b, a]: [f64; 4]) -> [f64; 4] {
     [light(r), light(g), light(b), a]
 }
 
-fn area(texture: &Texture, x: u32, y: u32) -> wgpu::TexelCopyTextureInfo<'_> {
+fn area(texture: &Room, x: u32, y: u32) -> wgpu::TexelCopyTextureInfo<'_> {
     wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x, y, z: 0 }, ..texture.texture.as_image_copy() }
 }
 

@@ -3,7 +3,7 @@
 use super::Effect;
 use crate::passes::{Onto, Shader, shader};
 use crate::picture::Picture;
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use app_geom::Mat3;
 use app_project::Value;
 use app_project::content::{Curves, Gradient};

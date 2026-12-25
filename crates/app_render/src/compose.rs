@@ -7,7 +7,7 @@ use crate::graph::{Kept, Look};
 use crate::marks::Marks;
 use crate::passes::{Onto, Passes, shader};
 use crate::picture::Picture;
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use crate::stack::Around;
 use crate::{FreeLook, RenderError, Shot, Sources, blend};
 use app_geom::Mat3;

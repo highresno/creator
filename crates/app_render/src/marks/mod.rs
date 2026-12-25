@@ -7,5 +7,5 @@ mod draw;
 mod list;
 mod sheet;
 
-pub(crate) use draw::MarkPasses;
+pub(crate) use draw::{MarkPasses, MarkSheet};
 pub(crate) use list::{Lay, Marks};

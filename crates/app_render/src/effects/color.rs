@@ -26,7 +26,7 @@ pub fn curves(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
 }
 
 /// The colours of the ramp of an effect, from left to right.
-pub fn ramp(effect: &mut Effect<'_>) -> std::sync::Arc<crate::pool::Texture> {
+pub fn ramp(effect: &mut Effect<'_>) -> std::sync::Arc<crate::recorded::Texture> {
     let (ramp, between) = (effect.gradient("ramp"), Between::of(&effect.choice("ramp_between")));
     let colors: Vec<_> = places().map(|at| ramp.color_at(at, between)).collect();
     effect.passes.row_of(&colors)
