@@ -61,12 +61,12 @@ impl Notices {
         }
         let screen = ctx.content_rect();
         let mut top = screen.top() + tokens::TOP_BAR + tokens::SPACE_3;
-        // It stays for as long as the AI works, and is no button.
-        if let Some(name) = &desk.app.ai_works_on {
-            let words = Notice::new("message.ai_works_on", &**name).text();
-            let area = Area::new(Id::unique("ai_works_on")).order(Order::Foreground).interactable(false);
+        // They stay for as long as they are true, and are no buttons.
+        let ai_works = desk.app.ai_works_on.as_ref().map(|name| Notice::new("message.ai_works_on", &**name));
+        for (n, notice) in desk.app.warning.map(|w| Notice::new(w, "")).into_iter().chain(ai_works).enumerate() {
+            let area = Area::new(Id::unique(("standing", n))).order(Order::Foreground).interactable(false);
             let line = area.fixed_pos(pos2(screen.center().x, top));
-            let line = line.show(ctx, |ui| landing::message(ui, screen.center().x, top, (&words, None)).0);
+            let line = line.show(ctx, |ui| landing::message(ui, screen.center().x, top, (&notice.text(), None)).0);
             top = line.inner.bottom() + tokens::SPACE_1;
         }
         let mut read = None;

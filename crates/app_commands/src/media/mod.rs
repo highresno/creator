@@ -122,10 +122,22 @@ pub enum Pick {
 }
 
 impl App {
-    /// The picked files and comps that are there, as they came.
+    /// The picked files and comps that he sees now, as they came. What a search or another bin hides is let be.
     pub fn picked_media(&self) -> Vec<Thing> {
-        let project = self.store.project();
-        self.session.media.picked.iter().copied().filter(|t| project.filing(*t).is_some()).collect()
+        let (project, picked) = (self.store.project(), &self.session.media.picked);
+        if picked.is_empty() {
+            return Vec::new();
+        }
+        let is_all_shown = self.session.media.rule.is_empty() && self.media_places() == [MediaPlace::All];
+        let found: BTreeSet<Thing> = if is_all_shown {
+            BTreeSet::new()
+        } else {
+            let (entries, search, places) = (self.media_entries(), self.media_search(), self.media_places());
+            let is_found = |e: &&Entry| self.is_media_found(&search, e, &places, &self.session.media.rule);
+            entries.iter().filter(is_found).map(|e| e.thing).collect()
+        };
+        let is_seen = |t: &Thing| project.filing(*t).is_some() && (is_all_shown || found.contains(t));
+        picked.iter().copied().filter(is_seen).collect()
     }
 
     /// These files, comps or bins from the top of the panel down. Those that are not on screen come last.

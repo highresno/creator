@@ -1,6 +1,7 @@
 //! The panels, put together from `app_ui_kit`. Nothing here draws its own controls, reads a key or keeps a copy of the
 //! project: a panel asks the `Desk` what is there, shows it, and hands back commands and changes.
 
+mod closing;
 mod comp_menus;
 mod corner;
 mod docking;

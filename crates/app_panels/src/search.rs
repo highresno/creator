@@ -122,6 +122,18 @@ const COMMON: [&str; 4] = ["gaussian_blur", "effect_nodes", "curves", "gradient_
 /// How many stand there before he types.
 const FIRST: usize = 14;
 
+/// They change where he works, not what he works on. Undo does not bring that back, so they come last, behind what is
+/// grey, until he names what they are about.
+fn is_far(command: &str, words: &str) -> bool {
+    let about = match command {
+        "file.new_project" => "search.is_project",
+        "layout.undo" | "layout.redo" | "layout.revert" | "layout.save_as_new" | "layout.delete" => "search.is_layout",
+        _ => return false,
+    };
+    // "lay" can still become "layer".
+    !words.split_whitespace().any(|w| w.chars().count() > 3 && score(about, w).is_some())
+}
+
 /// What can be done now first, then the best fit. Before he types: what he used last here, what he pinned, and effects.
 fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
     let habits = &desk.app.habits;
@@ -177,7 +189,10 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
     }
     // Before he types effects stand in their own order, with those most used first.
     let by_name = |x: &Hit, y: &Hit| if words.is_empty() { Ordering::Equal } else { x.name.cmp(&y.name) };
-    found.sort_by(|(a, x), (b, y)| x.grey.cmp(&y.grey).then(b.cmp(a)).then_with(|| by_name(x, y)));
+    let far = |hit: &Hit| !words.is_empty() && is_far(&hit.code, words);
+    found.sort_by(|(a, x), (b, y)| {
+        far(x).cmp(&far(y)).then(x.grey.cmp(&y.grey)).then(b.cmp(a)).then_with(|| by_name(x, y))
+    });
     if words.is_empty() {
         found.truncate(FIRST);
     }

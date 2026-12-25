@@ -16,8 +16,13 @@ static WITHOUT_WINDOW: OnceLock<wgpu::Instance> = OnceLock::new();
 impl Gpu {
     pub fn without_window() -> Result<Self, RenderError> {
         let none = |e: &dyn std::fmt::Display| RenderError::NoGraphicsCard(e.to_string());
-        let instance =
-            WITHOUT_WINDOW.get_or_init(|| wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle()));
+        let instance = WITHOUT_WINDOW.get_or_init(|| {
+            // Not OpenGL: just being asked what it has, it falls over when several threads ask at once.
+            wgpu::Instance::new(wgpu::InstanceDescriptor {
+                backends: wgpu::Backends::PRIMARY,
+                ..wgpu::InstanceDescriptor::new_without_display_handle()
+            })
+        });
         let wanted = wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             ..Default::default()

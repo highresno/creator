@@ -27,6 +27,9 @@ pub fn in_fives(ui: &Ui, frame: f64) -> Frame {
 
 /// Outside the comp is dark, without end.
 pub fn outside(painter: &Painter, sight: &Sight, room: Rect) {
+    if !room.is_positive() {
+        return;
+    }
     let x = |frame: Frame| sight.at(frame).clamp(room.left(), room.right());
     painter.rect_filled(room.with_max_x(x(sight.comp.range.start)), tokens::SQUARE, tokens::DIM);
     painter.rect_filled(room.with_min_x(x(sight.comp.range.end)), tokens::SQUARE, tokens::DIM);

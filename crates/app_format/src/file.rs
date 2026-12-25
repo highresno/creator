@@ -6,12 +6,28 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// What an autosave and the work from last time know about themselves. Nothing of it stands in a project file.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct About {
+    /// The project file it belongs to, if it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub work_on: Option<PathBuf>,
+    /// A sign of what was in that file when it was last read or written here. Another one now = someone else changed it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_sign: Option<String>,
+    /// There is work here that the project file does not have.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub not_in_file: bool,
+    /// Goes up each time something is written, so what is newest does not hang on a clock. 0 = from an older app.
+    pub number: u64,
+}
+
 #[derive(Serialize)]
 struct Written<'a> {
     format: u64,
-    /// In an autosave and in the work from last time: the project file it belongs to.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    work_on: Option<&'a Path>,
+    #[serde(flatten)]
+    about: Option<&'a About>,
     /// The app that wrote it, to find out what went wrong with a file.
     app_version: &'static str,
     project: &'a Project,
@@ -20,8 +36,8 @@ struct Written<'a> {
 #[derive(Deserialize)]
 struct Head {
     format: u64,
-    #[serde(default)]
-    work_on: Option<PathBuf>,
+    #[serde(flatten)]
+    about: About,
     #[serde(default)]
     app_version: String,
     project: serde_json::Value,
@@ -34,16 +50,19 @@ pub struct Opened {
     /// The format the file had. Lower than `FORMAT` = it was upgraded on the way in.
     pub format: u64,
     pub app_version: String,
-    /// Only in an autosave and in the work from last time: the project file it belongs to, if it has one.
-    pub work_on: Option<PathBuf>,
+    pub about: About,
 }
 
 pub fn write(project: &Project) -> Result<String, FileError> {
-    write_work(project, None)
+    write_whole_of(project, None)
 }
 
-pub(crate) fn write_work(project: &Project, work_on: Option<&Path>) -> Result<String, FileError> {
-    let file = Written { format: FORMAT, work_on, app_version: env!("CARGO_PKG_VERSION"), project };
+pub(crate) fn write_work(project: &Project, about: &About) -> Result<String, FileError> {
+    write_whole_of(project, Some(about))
+}
+
+fn write_whole_of(project: &Project, about: Option<&About>) -> Result<String, FileError> {
+    let file = Written { format: FORMAT, about, app_version: env!("CARGO_PKG_VERSION"), project };
     serde_json::to_string_pretty(&file).map_err(|e| FileError::Unreadable(e.to_string()))
 }
 
@@ -54,11 +73,11 @@ pub fn read(text: &str) -> Result<Opened, FileError> {
         let unknown = e.to_string().starts_with("unknown ");
         if unknown { FileError::TooNew { what: e.to_string() } } else { bad(e) }
     };
-    let Head { format, app_version, work_on, mut project } = serde_json::from_str(text).map_err(bad)?;
+    let Head { format, app_version, about, mut project } = serde_json::from_str(text).map_err(bad)?;
     upgrade(&mut project, format)?;
     let project: Project = serde_json::from_value(project).map_err(newer)?;
     let store = Store::open(project).map_err(FileError::Broken)?;
-    Ok(Opened { store, format, app_version, work_on })
+    Ok(Opened { store, format, app_version, about })
 }
 
 pub fn open(path: &Path) -> Result<Opened, FileError> {
@@ -68,15 +87,18 @@ pub fn open(path: &Path) -> Result<Opened, FileError> {
 /// Saves so that the file is always whole: written beside it, read back, and only then put in its place.
 /// A file in an older format is kept as `name.format-1.create` first.
 pub fn save(project: &Project, path: &Path) -> Result<(), FileError> {
-    save_work(project, None, path)
+    put(&write(project)?, path)
 }
 
-/// The same, and it remembers which project file the work belongs to.
-pub fn save_work(project: &Project, work_on: Option<&Path>, path: &Path) -> Result<(), FileError> {
-    let text = write_work(project, work_on)?;
-    read(&text)?; // never replace a good file with one that can not be opened
+/// The same for the work itself, with what is known about it.
+pub fn save_work(project: &Project, about: &About, path: &Path) -> Result<(), FileError> {
+    put(&write_work(project, about)?, path)
+}
+
+fn put(text: &str, path: &Path) -> Result<(), FileError> {
+    read(text)?; // never replace a good file with one that can not be opened
     keep_old_format(path)?;
-    write_whole(path, &text)
+    write_whole(path, text)
 }
 
 /// All or nothing, also when the power goes or the disk is full. For every file of the app that is written over.

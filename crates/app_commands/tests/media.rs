@@ -186,6 +186,24 @@ fn x_deletes_the_bins_or_the_media_whichever_was_picked_last() {
 }
 
 #[test]
+fn what_a_search_or_another_bin_hides_is_let_be() {
+    let mut p = Panel::new();
+    p.pick(&["Sea wide.mov", "Waves.wav", "Boat 2.png"]);
+    p.search("boat", &[]);
+    assert_eq!(p.app.picked_media(), [p.thing("Boat 2.png")]);
+    p.run("media.favorite");
+    p.run("media.delete");
+    assert_eq!(p.app.store.project().media().count(), 4);
+    assert_eq!(p.grey("media.delete"), Some("nothing_selected"), "the others are picked but not seen");
+    p.search("", &[]);
+    assert_eq!(p.app.picked_media().len(), 2);
+    let favorites = p.app.media_entries().iter().filter(|e| e.filing.favorite).count();
+    assert_eq!(favorites, 0);
+    p.run("media.delete");
+    assert!(p.app.notices.last().unwrap().text().contains('2'));
+}
+
+#[test]
 fn deleting_the_open_comp_opens_another() {
     let mut p = Panel::new();
     p.run("comp.new");

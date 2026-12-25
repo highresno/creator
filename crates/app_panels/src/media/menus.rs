@@ -110,7 +110,7 @@ impl Media {
 
 fn items(m: &mut Menu<'_>, desk: &mut Desk, all: &[Entry]) {
     let things = desk.app.picked_media();
-    let picked: Vec<_> = all.iter().filter(|e| desk.app.session.media.picked.contains(&e.thing)).collect();
+    let picked: Vec<_> = all.iter().filter(|e| things.contains(&e.thing)).collect();
     let Some(first) = picked.first() else { return };
     let all_favorites = picked.iter().all(|e| e.filing.favorite);
     if choose(m, text(if all_favorites { "media.no_favorite" } else { "media.favorite" }), "favorite") {

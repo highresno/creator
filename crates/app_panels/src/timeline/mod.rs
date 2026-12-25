@@ -127,14 +127,15 @@ impl Timeline {
 
     fn parts(&self, desk: &Desk, body: Rect) -> Parts {
         let open = desk.app.session.timeline.show_groups;
-        let edge = if open { body.right() - self.groups.room(body) } else { body.right() };
+        let edge = if open { body.right() - self.groups.room(body).round() } else { body.right() };
         let (main, side) = body.split_left_right_at_x(edge);
         let (top, rows) = main.split_top_bottom_at_y(main.top() + tokens::CONTROL);
         let most = (main.width() * tokens::NAMES_MOST).max(tokens::NAMES_LEAST);
-        let edge = main.left() + self.names_width.clamp(tokens::NAMES_LEAST, most).round();
+        let edge = main.left() + self.names_width.clamp(tokens::NAMES_LEAST, most).min(main.width()).round();
         let (clock, ruler) = top.split_left_right_at_x(edge);
         let (names, clips) = rows.split_left_right_at_x(edge);
-        Parts { clock, ruler, names, clips, groups: open.then_some(side) }
+        let has_room = side.width() >= tokens::CONTROL;
+        Parts { clock, ruler, names, clips, groups: (open && has_room).then_some(side) }
     }
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect) {

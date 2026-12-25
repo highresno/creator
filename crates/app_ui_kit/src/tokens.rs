@@ -271,6 +271,8 @@ pub const TICK: f32 = 64.0;
 /// How far the column of names can be dragged: the least, and the most as a part of the panel.
 pub const NAMES_LEAST: f32 = 120.0;
 pub const NAMES_MOST: f32 = 0.6;
+/// What is left for the clips in a narrow panel.
+pub const CLIPS_LEAST: f32 = 40.0;
 /// The label colour of a clip: its fill, its edge, and its fill when it is picked.
 pub const LABEL_FILL: f32 = 0.28;
 pub const LABEL_EDGE: f32 = 0.75;

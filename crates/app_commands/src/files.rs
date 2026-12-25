@@ -48,6 +48,10 @@ pub enum FileRequest {
     ChooseFont,
     /// So that this program can reach the app.
     ConnectAi(AiProgram),
+    /// He was asked: the app closes now. `anyway` = also when it loses something.
+    Close {
+        anyway: bool,
+    },
 }
 
 /// A program where he asks an AI to do something in the app.
@@ -75,7 +79,10 @@ impl App {
     /// Once for each frame: takes in the files that have been looked into, and keeps an eye on those of the project.
     pub fn look_after_files(&mut self) {
         self.look_after_search();
-        while let Some(looked) = self.files.take_looked() {
+        // While he drags or a colour picker stands open nothing else can be changed: they wait until he is done.
+        while !self.store.is_dragging()
+            && let Some(looked) = self.files.take_looked()
+        {
             self.take_in(looked.ask, looked.files);
         }
         self.look_after_scenes();

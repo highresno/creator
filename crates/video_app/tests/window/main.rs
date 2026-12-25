@@ -9,6 +9,7 @@ mod code;
 mod code_tools;
 mod comps;
 mod curves;
+mod danger;
 mod docking;
 mod drawing;
 mod empty;

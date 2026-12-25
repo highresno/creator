@@ -100,6 +100,11 @@ impl Media {
         new_comp_field(ui, desk, rect);
     }
 
+    /// The panel is not on screen: a menu that a command opened is.
+    pub fn away(&mut self, ui: &mut Ui, desk: &mut Desk) {
+        self.show_menus(ui, desk);
+    }
+
     /// The list of colour profiles, from a command.
     pub fn pick_color_profile(&mut self, ui: &Ui) {
         self.menus.colors(ui.ctx());

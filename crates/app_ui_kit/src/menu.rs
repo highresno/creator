@@ -32,7 +32,12 @@ struct Open {
     current: Option<usize>,
     /// It is a search window by the pointer, with these words in its empty field.
     window: Option<&'static str>,
+    /// How many pictures have begun since it was drawn.
+    waited: u8,
 }
+
+/// Opened in one picture it is drawn in that or the next one.
+const LONGEST_UNSEEN: u8 = 2;
 
 impl Open {
     fn new(id: Id, at: Pos2, width: f32) -> Self {
@@ -48,6 +53,7 @@ impl Open {
             lit: None,
             current: None,
             window: None,
+            waited: 0,
         }
     }
 
@@ -121,6 +127,18 @@ pub(crate) fn was_open(ctx: &Context) -> bool {
 }
 
 pub(crate) fn remember_open(ctx: &Context) {
+    // What it belongs to is no longer there to draw it. Nothing could close it, and it takes every key.
+    let is_gone = ctx.data_mut(|d| {
+        let mut open = d.get_temp::<Open>(slot());
+        let waited = open.as_mut().map_or(0, |o| {
+            o.waited += 1;
+            o.waited
+        });
+        open.filter(|_| waited <= LONGEST_UNSEEN).map(|o| d.insert_temp(slot(), o)).is_none() && waited > 0
+    });
+    if is_gone {
+        close(ctx);
+    }
     let open = any_open(ctx);
     ctx.data_mut(|d| d.insert_temp(Id::unique("menu_was_open"), open));
 }
@@ -138,6 +156,7 @@ pub fn searched(ctx: &Context, id: Id, rows: impl FnOnce(&mut Menu<'_>, &str)) {
 
 fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &str)) {
     let Some(mut state) = ctx.data(|d| d.get_temp::<Open>(slot())).filter(|o| o.id == id) else { return };
+    state.waited = 0;
     let (mut chosen, mut own, mut rows) = (false, Vec::new(), Some(rows));
     let (step, enter) = if search { keys::list_keys(ctx) } else { (0, false) };
     if step != 0 || state.window.is_some() {

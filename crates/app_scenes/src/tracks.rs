@@ -62,7 +62,8 @@ pub struct CameraPose {
 }
 
 impl Tracks {
-    pub(crate) fn of(answer: Value) -> Result<Self, SceneFault> {
+    /// From what the program answers.
+    pub fn of(answer: Value) -> Result<Self, SceneFault> {
         #[derive(Deserialize)]
         struct Answer {
             camera: Vec<Lens>,
