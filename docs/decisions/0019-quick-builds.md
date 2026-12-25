@@ -15,6 +15,13 @@ Accepted, 2026-12-25 (Magnus pressed "Bygg"). Beside note 14, not instead of it.
 - When he is away, there is no use for one.
 - Not built on his PC: he would need a compiler, and the work is in the thread's machine already.
 
-How to hand one over: copy the finished file to `/mnt/project-files/quick/`, then with the tools for his PC to
-`C:\Personal\Github\create-quick\`. The number in the name is new each time, because Windows does not let a program that
-runs be written over. Take away the thread's own older ones, and all of them when the change is in `experimental`.
+## How to hand one over
+
+1. Copy the packed file (`<name>.tar.xz`) to `/mnt/project-files/quick/`.
+2. `device_commit_files` puts it in `C:\Personal\Github\create-quick\`, in about 3 seconds. The limit is 25 MB a file.
+3. `device_bash`, which is a Linux with his folder in `~/mnt/Github`: `tar -xf <name>.tar.xz` in `create-quick`. 7 seconds.
+4. Check its SHA-256, then tell him which file to open. He closes the app or the quick build that is open first.
+
+The number in the name of the program is new each time, because Windows does not let one that runs be written over.
+Old ones stay there until he deletes them: do not ask for the right to delete, it covers his whole folder. A thread that
+began while his PC was off may have no way to it, and then asks another thread to do 2 to 4.

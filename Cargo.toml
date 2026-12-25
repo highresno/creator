@@ -88,4 +88,5 @@ lto = "thin"
 inherits = "release"
 lto = "off"
 incremental = true
+strip = "symbols"
 codegen-units = 256

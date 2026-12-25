@@ -59,18 +59,29 @@ fn quick(name: Option<String>) -> bool {
         return false;
     }
     let folder = built("quick");
-    let free = (1..).map(|n| folder.join(format!("{name}-{n}.exe"))).find(|f| !f.exists());
-    let Some(ready) = free else { return false };
-    match std::fs::copy(folder.join("video_app.exe"), &ready) {
-        Ok(_) => {
-            println!("ready: {}", ready.display());
-            true
-        }
-        Err(why) => {
-            eprintln!("{}: {why}", ready.display());
-            false
-        }
+    let place = |n: u32| folder.join(format!("{name}-{n}.exe"));
+    let Some(number) = (1..).find(|n| !place(*n).exists()) else { return false };
+    let ready = place(number);
+    if let Err(why) = std::fs::copy(folder.join("video_app.exe"), &ready) {
+        eprintln!("{}: {why}", ready.display());
+        return false;
     }
+    // What carries it to his PC takes 25 MB at most. The same name each time: nothing can be deleted there.
+    let (packed, program) = (folder.join(format!("{name}.tar.xz")), format!("{name}-{number}.exe"));
+    let tar = Command::new("tar")
+        .env("XZ_OPT", "-T0 -3")
+        .arg("-cJf")
+        .arg(&packed)
+        .arg("-C")
+        .arg(&folder)
+        .arg(program)
+        .status();
+    if !tar.is_ok_and(|s| s.success()) {
+        eprintln!("{} could not be packed. It needs tar and xz", packed.display());
+        return false;
+    }
+    println!("ready: {}\npacked: {}", ready.display(), packed.display());
+    true
 }
 
 fn check() -> bool {
