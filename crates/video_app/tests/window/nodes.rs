@@ -153,6 +153,53 @@ fn a_wire_is_pulled_from_socket_to_socket_and_out_again() {
     assert!(!has(&mut bench, kind::IN, "glow.in"), "{:?}", wires(&mut bench));
 }
 
+/// How many points of the picture beside a socket, between two nodes and below the wire that is there, have the color of
+/// a wire he pulls. `side` 1 = to the right of it.
+fn pulled_beside(bench: &mut Bench, name: &str, [x, y]: [f32; 2], side: f32) -> usize {
+    let seen = bench.picture(name);
+    // Thin and in dashes, so its color is mixed with the ground; all else there is grey.
+    let is_pulled = |x: f32, y: f32| {
+        let [_, green, blue] = seen.at(x as u32, y as u32);
+        blue > green.saturating_add(25)
+    };
+    let places = (5..36).flat_map(|i| (4..90).map(move |j| (x + side * i as f32, y + j as f32)));
+    places.filter(|(x, y)| is_pulled(*x, *y)).count()
+}
+
+#[test]
+fn a_wire_is_not_there_until_he_pulls_and_never_makes_a_ring() {
+    let mut bench = bench();
+    let out = (socket(&mut bench, Side::Out, "gaussian_blur", "out"), 1.0);
+    let into = (socket(&mut bench, Side::In, "glow", "radius"), -1.0);
+    let before = graph(&mut bench).links;
+    for (i, (from, away)) in [out, into].into_iter().enumerate() {
+        // Beside the middle of the socket, and a hand that is not quite still.
+        for beside in [0.0, 5.0] {
+            let press = [from[0] + away * beside, from[1]];
+            let at = [press[0] - away * 2.0, press[1] + 1.0];
+            bench.carry(press, at);
+            assert_eq!(pulled_beside(&mut bench, &format!("nodes_press_{i}"), from, away), 0, "{i}, {beside}");
+            bench.let_go(at);
+            assert_eq!(bench.find(app_labels::text("effect.invert")), None, "no list opens");
+        }
+        // To the side the wire does not leave from.
+        for [x, y] in [[6.0, 3.0], [12.0, 10.0], [25.0, 40.0]] {
+            let at = [from[0] - away * x, from[1] + y];
+            bench.carry(from, at);
+            assert_eq!(pulled_beside(&mut bench, &format!("nodes_behind_{i}"), from, away), 0, "{i}, {x}");
+            bench.key(Modifiers::NONE, Key::Escape);
+            bench.let_go(at);
+        }
+        // Away from it there is a wire.
+        let at = [from[0] + away * 30.0, from[1] + 60.0];
+        bench.carry(from, at);
+        assert!(pulled_beside(&mut bench, &format!("nodes_pulled_{i}"), from, away) > 20, "{i}");
+        bench.key(Modifiers::NONE, Key::Escape);
+        bench.let_go(at);
+    }
+    assert_eq!(graph(&mut bench).links, before);
+}
+
 #[test]
 fn a_wire_let_go_over_nothing_offers_what_fits_on_it() {
     let mut bench = bench();

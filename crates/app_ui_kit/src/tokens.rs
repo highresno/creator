@@ -349,6 +349,8 @@ pub const SOCKET_SMALL: f32 = 6.0;
 pub const SOCKET_NEW: f32 = 0.7;
 /// On the screen: this near a socket is on it.
 pub const SOCKET_NEAR: f32 = 15.0;
+/// So far on the screen he must go before a press on a socket pulls a wire.
+pub const PULL_STARTS: f64 = 4.0;
 /// A wire for pictures, for values, and one that is meant now.
 pub const WIRE: f32 = 1.5;
 pub const WIRE_VALUE: f32 = 1.0;

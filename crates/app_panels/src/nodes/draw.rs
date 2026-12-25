@@ -455,7 +455,7 @@ pub(super) fn dashed(ui: &Ui, line: &[[f64; 2]], color: Color32) {
 }
 
 pub(super) fn pull(ui: &Ui, from: [f64; 2], to: [f64; 2]) {
-    dashed(ui, &wire::route(from, to), tokens::ACCENT);
+    dashed(ui, &wire::loose(from, to), tokens::ACCENT);
 }
 
 /// The name of an input as he gave it, or the app's.

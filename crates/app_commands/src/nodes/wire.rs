@@ -26,6 +26,12 @@ pub fn route(a: Point, b: Point) -> Vec<Point> {
     line
 }
 
+/// While one end hangs on the pointer. Back to the left it is straight: the pointer has no side to go round to, and a bend
+/// as large as the one between two nodes would be a ring when the ends are close.
+pub fn loose(a: Point, b: Point) -> Vec<Point> {
+    if b[0] < a[0] { vec![a, b] } else { route(a, b) }
+}
+
 fn bend(line: &mut Vec<Point>, a: Point, b: Point, reach: [f64; 2]) {
     let (p, q) = ([a[0] + reach[0], a[1]], [b[0] - reach[1], b[1]]);
     for step in 1..=STEPS {
@@ -80,4 +86,27 @@ pub fn crosses_box(line: &[Point], [low, high]: [Point; 2]) -> bool {
         }
         start <= end
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_loose_wire_never_goes_past_its_ends() {
+        let a = [100.0, 100.0];
+        for x in -60..=60 {
+            for y in -60..=60 {
+                let b = [a[0] + f64::from(x) * 4.0, a[1] + f64::from(y) * 4.0];
+                let line = loose(a, b);
+                assert_eq!((line.first(), line.last()), (Some(&a), Some(&b)));
+                for p in line {
+                    for k in 0..2 {
+                        let (low, high) = (a[k].min(b[k]) - 1e-9, a[k].max(b[k]) + 1e-9);
+                        assert!((low..=high).contains(&p[k]), "{b:?}: {p:?}");
+                    }
+                }
+            }
+        }
+    }
 }
