@@ -31,5 +31,5 @@ pub fn swatch(ui: &Ui, id: Id, rect: Rect, color: [f64; 4], chosen: bool) -> Res
 }
 
 pub fn ring(painter: &Painter, rect: Rect) {
-    frame(painter, rect.expand(tokens::SPACE_1 / 2.0), tokens::RADIUS, tokens::ACCENT);
+    frame(painter, rect.expand(tokens::SPACE_1 / 2.0), tokens::RADIUS, tokens::accent());
 }

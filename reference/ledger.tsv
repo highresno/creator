@@ -517,6 +517,8 @@ rule.picture_text	7	not_verified	app_render/tests/pictures/outlines.rs::text_is_
 rule.picture_vector	7	not_verified	app_render/tests/pictures/outlines.rs::a_shape_is_sharp_however_much_it_is_scaled_up
 rule.picture_paint	7	not_verified	app_render/tests/pictures/outlines.rs::a_brush_stroke_counts_once_and_the_eraser_takes_away_from_its_own_layer_only
 rule.comp_tab_keys	5	not_verified	app_commands/src/comp_cmds.rs::a_comp_is_as_he_left_it
+command.mode.edit	4	not_verified	app_commands/src/mode.rs::each_mode_has_its_own_open_tracks_and_rows
+command.mode.composite	4	not_verified	app_commands/src/mode.rs::each_mode_has_its_own_open_tracks_and_rows
 command.layout.undo	4	not_verified	app_panels/src/docking/layouts.rs::each_layout_has_its_own_way_back
 command.layout.redo	4	not_verified	app_panels/src/docking/layouts.rs::each_layout_has_its_own_way_back
 command.layout.save	4	not_verified	app_panels/src/docking/layouts.rs::a_saved_layout_can_be_gone_back_to

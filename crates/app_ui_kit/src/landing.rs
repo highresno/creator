@@ -80,7 +80,7 @@ pub fn message(ui: &mut Ui, center: f32, top: f32, (words, button): (&str, Optio
         if response.hovered() {
             ui.painter().rect_filled(place, tokens::RADIUS, tokens::surface_overlay());
         }
-        text(ui.painter(), place.center(), Align2::CENTER_CENTER, words, Type::Menu, tokens::ACCENT);
+        text(ui.painter(), place.center(), Align2::CENTER_CENTER, words, Type::Menu, tokens::accent());
         pressed = pressed.or(response.clicked().then_some(true));
     }
     (rect, pressed)

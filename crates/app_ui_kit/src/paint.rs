@@ -80,8 +80,8 @@ pub fn text_found(
     }
     let plain = TextFormat::simple(look.0.font(), look.1);
     // On what is picked the words are violet already.
-    let line = if look.1 == tokens::ACCENT { hairline(tokens::ACCENT) } else { Stroke::NONE };
-    let marked = TextFormat { underline: line, ..TextFormat::simple(look.0.font(), tokens::ACCENT) };
+    let line = if look.1 == tokens::accent() { hairline(tokens::accent()) } else { Stroke::NONE };
+    let marked = TextFormat { underline: line, ..TextFormat::simple(look.0.font(), tokens::accent()) };
     let mut job = LayoutJob { wrap: TextWrapping::truncate_at_width(rect.width()), ..LayoutJob::default() };
     let mut at = 0;
     for part in found {
@@ -168,7 +168,7 @@ pub fn progress(painter: &Painter, rect: Rect, part: f32) {
     let line = Rect::from_center_size(rect.center(), egui::vec2(rect.width(), tokens::PROGRESS));
     painter.rect_filled(line, tokens::RADIUS_SMALL, tokens::surface_overlay());
     let done = line.with_max_x(line.left() + line.width() * part.clamp(0.0, 1.0));
-    painter.rect_filled(done, tokens::RADIUS_SMALL, tokens::ACCENT);
+    painter.rect_filled(done, tokens::RADIUS_SMALL, tokens::accent());
 }
 
 /// The pattern under everything see-through.
@@ -226,8 +226,8 @@ pub fn diamond(painter: &Painter, center: Pos2, size: f32, fill: Color32, edge: 
 
 /// Where something will land, or was: the ONE look for that, everywhere.
 pub fn ghost(painter: &Painter, rect: Rect) {
-    painter.rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::ACCENT, tokens::TINT));
-    dashed(painter, rect, tokens::ACCENT);
+    painter.rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::accent(), tokens::TINT));
+    dashed(painter, rect, tokens::accent());
 }
 
 /// A dashed frame: something can be there.
@@ -292,7 +292,7 @@ pub fn solo_frame(painter: &Painter, rect: Rect) {
         (rect.left_top(), rect.left_bottom()),
         (rect.right_top(), rect.right_bottom()),
     ];
-    sides.iter().for_each(|(from, to)| dashes(painter, *from, *to, hairline(tokens::ACCENT)));
+    sides.iter().for_each(|(from, to)| dashes(painter, *from, *to, hairline(tokens::accent())));
 }
 
 /// How much room the cap of a key takes.
@@ -325,7 +325,7 @@ mod tests {
     #[test]
     fn a_needle_does_not_reach_across_the_window() {
         let needle = [pos2(0.0, 0.0), pos2(100.0, 0.05), pos2(0.0, 0.1)];
-        let stroke = Stroke::new(2.0, crate::tokens::ACCENT);
+        let stroke = Stroke::new(2.0, crate::tokens::accent());
         assert!(reach(around(&needle, stroke)) < 110.0);
         assert!(reach(egui::Shape::closed_line(needle.to_vec(), stroke)) > 110.0, "or egui does it by itself now");
     }

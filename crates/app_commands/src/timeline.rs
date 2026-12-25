@@ -92,6 +92,8 @@ pub struct Timeline {
     pub open: BTreeMap<TrackId, bool>,
     /// The rows of values that are open under each layer.
     pub rows: BTreeMap<LayerId, OpenRows>,
+    /// The same two as he left them in the other mode.
+    pub away: Folded,
     pub show_groups: bool,
     /// The group he last clicked: what the commands for groups work on.
     pub group: Option<GroupId>,
@@ -99,6 +101,13 @@ pub struct Timeline {
     pub solo_groups: BTreeSet<GroupId>,
     /// Where what he holds over the picture will be. The timeline shows it and forgets it.
     pub landings: Vec<crate::Landing>,
+}
+
+/// What he has opened and closed in the timeline.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Folded {
+    pub open: BTreeMap<TrackId, bool>,
+    pub rows: BTreeMap<LayerId, OpenRows>,
 }
 
 /// Everything he has picked here, to put it back.

@@ -264,7 +264,7 @@ type State = (bool, bool);
 
 fn ink(state: State) -> egui::Color32 {
     match state {
-        (true, _) => tokens::ACCENT,
+        (true, _) => tokens::accent(),
         (_, true) => tokens::TEXT,
         _ => tokens::TEXT_MUTED,
     }
@@ -272,15 +272,15 @@ fn ink(state: State) -> egui::Color32 {
 
 fn wedge(ui: &Ui, center: Pos2, [near, far]: [f32; 2], angles: [f32; 2], state: State) {
     let fill = match state {
-        (true, true) => tokens::mix(tokens::ACCENT, tokens::TINT_HOVER, tokens::menu()),
-        (true, false) => tokens::mix(tokens::ACCENT, tokens::TINT, tokens::menu()),
+        (true, true) => tokens::mix(tokens::accent(), tokens::TINT_HOVER, tokens::menu()),
+        (true, false) => tokens::mix(tokens::accent(), tokens::TINT, tokens::menu()),
         (false, true) => tokens::menu_hover(),
         (false, false) => return,
     };
     let path = arc(center, f32::midpoint(near, far), angles);
     ui.painter().add(egui::Shape::line(path, Stroke::new(far - near, fill)));
     if state.0 {
-        edge(ui, center, [near, far], angles, hairline(tokens::faded(tokens::ACCENT, tokens::TINT_EDGE)));
+        edge(ui, center, [near, far], angles, hairline(tokens::faded(tokens::accent(), tokens::TINT_EDGE)));
     }
 }
 

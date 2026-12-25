@@ -105,7 +105,7 @@ impl Media {
             let rect = ruled(ui, tokens::MEDIA_ROW);
             let row = ui.interact(rect, ui.scope_id().with(("used_in", comp)), Sense::click());
             let inside = rect.shrink2(vec2(tokens::SPACE_3, 0.0));
-            let color = if row.hovered() { tokens::ACCENT } else { tokens::TEXT };
+            let color = if row.hovered() { tokens::accent() } else { tokens::TEXT };
             let sign = inside.with_max_x(inside.left() + tokens::ICON);
             icons::icon_in(ui.painter(), "command.media.comp", sign, tokens::TEXT_MUTED);
             let words = inside.with_min_x(sign.right() + tokens::SPACE_2);
@@ -207,7 +207,7 @@ fn missing(ui: &mut Ui, desk: &mut Desk) {
     let words = text("media_place.missing");
     paint::text_in(ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Label, tokens::DANGER);
     let name = text("in_menu.media.relink");
-    let wide = paint::width(ui.painter(), name, Type::LabelStrong) + 2.0 * tokens::SPACE_2;
+    let wide = paint::width(ui.painter(), name, Type::Menu) + 2.0 * tokens::SPACE_2;
     let button = Align2::RIGHT_CENTER.align_size_within_rect(vec2(wide, tokens::CONTROL_SMALL), inside);
     if buttons::word_tab(ui, ui.scope_id().with("relink"), button, name, false).clicked() {
         desk.run("media.relink");

@@ -57,7 +57,7 @@ pub fn follow(ctx: &Context, desk: &mut Desk, id: Id, set: impl Fn(&mut App, Opt
 }
 
 fn own(ctx: &Context, id: Id, now: Option<&str>) {
-    let start = now.and_then(tokens::label).unwrap_or(tokens::ACCENT);
+    let start = now.and_then(tokens::label).unwrap_or(tokens::accent());
     let [r, g, b, _] = start.to_array().map(|n| f64::from(n) / 255.0);
     let anchor = Rect::from_min_size(by_the_pointer(ctx), Vec2::ZERO);
     let (id, title) = (id.with("own"), app_labels::text("step.label"));

@@ -146,7 +146,7 @@ impl Searches {
         let state = self.state(i);
         let response = ui.interact(rect, ui.scope_id().with(("search", i)), Sense::click_and_drag());
         let (ground, color) = match (state, response.hovered()) {
-            (SearchState::Open, _) => (Some(tokens::faded(tokens::ACCENT, tokens::TINT)), tokens::ACCENT),
+            (SearchState::Open, _) => (Some(tokens::faded(tokens::accent(), tokens::TINT)), tokens::accent()),
             (SearchState::Missing, _) => (None, tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED)),
             (_, true) => (Some(tokens::surface_raised()), tokens::TEXT),
             _ => (None, tokens::TEXT_MUTED),
@@ -155,7 +155,7 @@ impl Searches {
             ui.painter().rect_filled(rect, tokens::RADIUS, ground);
         }
         if state == SearchState::Open {
-            frame(ui.painter(), rect, tokens::RADIUS, tokens::faded(tokens::ACCENT, tokens::TINT_EDGE));
+            frame(ui.painter(), rect, tokens::RADIUS, tokens::faded(tokens::accent(), tokens::TINT_EDGE));
         }
         let words = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
         text_in(ui.painter(), words, Align2::LEFT_CENTER, &search.title(), Type::LabelStrong, color);
@@ -322,7 +322,7 @@ impl Searches {
     /// The searches there is no room for.
     fn hidden(&self, ui: &Ui, desk: &mut Desk, first: usize, rect: Rect) {
         let on = self.states.1.iter().skip(first).any(|s| *s == SearchState::Open);
-        let button = Button::new("chevron_down").color(if on { tokens::ACCENT } else { tokens::TEXT_MUTED });
+        let button = Button::new("chevron_down").color(if on { tokens::accent() } else { tokens::TEXT_MUTED });
         let response = button.show(ui, ui.scope_id().with("more"), rect);
         if tip(response, app_labels::text("timeline.more_searches"), None).clicked() {
             menu::open_by(ui.ctx(), more_id(), rect);

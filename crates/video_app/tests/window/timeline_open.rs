@@ -2,7 +2,8 @@
 
 use crate::bench::{Bench, Seen};
 use crate::timeline::x;
-use app_project::{LayerId, LayerKind, Name, Place, Span};
+use app_commands::Mode;
+use app_project::{Address, LayerId, LayerKind, Name, Place, Span};
 use app_time::Frame;
 use egui::{Key, Modifiers, PointerButton};
 
@@ -10,7 +11,8 @@ const NAMES: [&str; 4] = ["Back", "Middle", "Front", "High"];
 
 /// The lowest track has three that lie over each other, 0 to 100, 60 to 160 and 80 to 130, the last in front. The next
 /// has one, 20 to 120.
-fn piled() -> (Bench, [LayerId; 4]) {
+/// He is in Edit, where tracks are closed until he opens them.
+pub fn piled() -> (Bench, [LayerId; 4]) {
     let mut bench = Bench::with(&["layer.new_solid"]);
     let app = &mut bench.window().desk.app;
     let (comp, first) = app.comp().map(|c| (c.id, c.draw_order()[0].id)).unwrap();
@@ -37,6 +39,7 @@ fn piled() -> (Bench, [LayerId; 4]) {
         Ok(all)
     });
     let layers = layers.unwrap();
+    app.set_mode(Mode::Edit);
     app.pick([]);
     bench.settle();
     (bench, layers)
@@ -67,7 +70,7 @@ fn row(bench: &Bench, name: &str) -> f32 {
 }
 
 /// The middle of the row of a track without a name, counted from the lowest.
-fn track_row(bench: &Bench, number: usize) -> f32 {
+pub fn track_row(bench: &Bench, number: usize) -> f32 {
     row(bench, &format!("{}{number}", app_labels::text("name.track")))
 }
 
@@ -271,8 +274,8 @@ fn values_stand_under_the_row_of_their_layer() {
     let (mut bench, [_, middle, _, _]) = piled();
     let app = &mut bench.window().desk.app;
     app.pick([middle]);
-    bench.window().desk.run("key.position");
-    bench.window().desk.run("km.show_keyed");
+    let at = Address::layer(middle, "position");
+    bench.window().desk.app.open_value(middle, &at);
     bench.settle();
     bench.picture("open_values_closed");
     open(&mut bench);
@@ -331,4 +334,35 @@ fn what_is_locked_is_looked_into_but_not_changed() {
     bench.drag([x(140), from], [x(170), from]);
     bench.picture("open_locked");
     assert_eq!((steps(&mut bench), stacks(&mut bench), layers.map(|l| span(&mut bench, l))), before);
+}
+
+#[test]
+fn picked_layers_on_other_tracks_come_along_with_a_row() {
+    let (mut bench, [back, middle, front, high]) = piled();
+    open(&mut bench);
+    bench.window().desk.app.pick([back, high]);
+    bench.settle();
+    let (from, to) = (row(&bench, "Back"), row(&bench, "Front"));
+    bench.drag([60.0, from], [60.0, to - 12.0]);
+    let after = stacks(&mut bench);
+    let above: Vec<_> = after.concat().into_iter().skip_while(|l| *l != front).skip(1).collect();
+    assert_eq!(above, [back, high], "both lie over the others: {after:?}");
+    assert!(after.concat().contains(&middle));
+}
+
+#[test]
+fn a_track_with_one_layer_gets_a_name_of_its_own_in_composite() {
+    let (mut bench, [.., high]) = piled();
+    bench.window().desk.app.set_mode(Mode::Composite);
+    bench.window().desk.app.pick([high]);
+    bench.settle();
+    row(&bench, "High");
+    bench.window().desk.run("track.rename");
+    bench.settle();
+    bench.key(Modifiers::CTRL, Key::A);
+    bench.write("Titles");
+    bench.key(Modifiers::NONE, Key::Enter);
+    row(&bench, "Titles");
+    let project = bench.window().desk.app.store.project().clone();
+    assert_eq!(app_labels::thing(&project, app_project::Thing::Layer(high)), "High");
 }

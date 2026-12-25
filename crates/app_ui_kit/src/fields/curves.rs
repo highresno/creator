@@ -103,7 +103,7 @@ fn chips(ui: &Ui, id: Id, row: Rect, state: &mut State, now: &Curves) {
         painter.rect_filled(chip, tokens::RADIUS, tokens::surface_raised());
         let on = channel == state.channel;
         if on {
-            frame(painter, chip, tokens::RADIUS, tokens::ACCENT);
+            frame(painter, chip, tokens::RADIUS, tokens::accent());
         }
         let shade = match channel {
             0 if !on && !response.hovered() => tokens::TEXT_MUTED,
@@ -269,12 +269,12 @@ impl Graph {
         }
         let shade = color(state.channel);
         for (i, point) in now.points(state.channel).iter().enumerate() {
-            let fill = if state.picked == Some(i) { tokens::ACCENT } else { tokens::surface() };
+            let fill = if state.picked == Some(i) { tokens::accent() } else { tokens::surface() };
             tile(painter, self.on_screen(*point), fill, shade);
         }
         if let Some(point) = state.going {
             let faint = |c| tokens::faded(c, tokens::GOING);
-            tile(painter, self.on_screen(point), faint(tokens::ACCENT), faint(shade));
+            tile(painter, self.on_screen(point), faint(tokens::accent()), faint(shade));
         }
     }
 }

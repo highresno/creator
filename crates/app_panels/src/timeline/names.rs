@@ -5,7 +5,7 @@ use super::rows::{Block, Holds, Row, Rows, on_track};
 use super::sight::{Clip, Sight};
 use super::{on_clip, values};
 use crate::layer_menus::{Colored, colors};
-use app_commands::Switch;
+use app_commands::{Mode, Switch};
 use app_project::{Between, Comp, LayerId, Thing, Track};
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::menu;
@@ -64,25 +64,29 @@ fn drop_blocks(desk: &mut Desk, comp: &Comp, moved: &[Block], over: Option<Block
             }
         }
     };
-    let single = moved.iter().filter_map(|b| if let Block::Layer(_, layer) = b { Some(*layer) } else { None });
-    let mut layers: Vec<LayerId> = single.collect();
     let whole: Vec<_> = moved
         .iter()
         .filter_map(|b| if let Block::Track(n) | Block::Head(n) = b { track(*n) } else { None })
         .filter(|t| !t.locked)
         .map(|t| t.id)
         .collect();
-    let has_track = whole.len() == moved.len() || moved.iter().any(|b| matches!(b, Block::Head(_)));
+    let has_track = |n: usize| track(n).is_some_and(|t| whole.contains(&t.id));
     let done = match to {
-        Between::Tracks(under) if has_track => {
+        Between::Tracks(under) if moved.iter().all(|b| has_track(b.number())) => {
             // Its place among those that stay.
             let at = comp.tracks.iter().take(under).filter(|t| !whole.contains(&t.id)).count();
             desk.app.reorder_tracks(&whole, at)
         }
         _ => {
-            if has_track {
-                layers = whole.iter().flat_map(|t| comp.stack(*t)).map(|l| l.id).collect();
+            let mut layers: Vec<LayerId> = whole.iter().flat_map(|t| comp.stack(*t)).map(|l| l.id).collect();
+            layers.extend(moved.iter().filter_map(|b| if let Block::Layer(_, l) = b { Some(*l) } else { None }));
+            // The picked ones on tracks that are closed have no row to carry, and come along all the same.
+            let picked = desk.app.targets();
+            if layers.iter().any(|l| picked.contains(l)) {
+                layers.extend(picked);
             }
+            layers.sort_unstable();
+            layers.dedup();
             desk.app.put_layers(&layers, to)
         }
     };
@@ -136,12 +140,12 @@ fn grab(sight: &Sight, response: &app_ui_kit::Response, own: Block, comes: impl 
 /// The ground of a name, brighter when it is picked.
 fn ground(ui: &Ui, track: Option<&Track>, on: bool, rect: Rect) {
     let under = if on { tokens::surface_raised() } else { tokens::surface() };
-    let under = if on { tokens::mix(tokens::ACCENT, tokens::TRACK_SELECTED_FILL, under) } else { under };
+    let under = if on { tokens::mix(tokens::accent(), tokens::TRACK_SELECTED_FILL, under) } else { under };
     ui.painter().rect_filled(rect, tokens::SQUARE, colored(track, tokens::TRACK_COLOR, under));
 }
 
 fn picked_line(ui: &Ui, rect: Rect) {
-    ui.painter().rect_filled(rect.with_max_x(rect.left() + 2.0), tokens::SQUARE, tokens::ACCENT);
+    ui.painter().rect_filled(rect.with_max_x(rect.left() + 2.0), tokens::SQUARE, tokens::accent());
 }
 
 /// A button in the row, so far from its right end.
@@ -181,10 +185,16 @@ fn name(
         switches(ui, desk, track, rect);
     }
     let is_open = matches!(row.holds, Holds::Head { .. });
-    if is_open || on_track(&desk.app, &sight.comp, track.id).len() > 1 {
+    let layers = on_track(&desk.app, &sight.comp, track.id);
+    if is_open || layers.len() > 1 {
         arrow(ui, desk, track, is_open, rect);
     }
-    rename::name(ui, desk, Thing::Track(track.id), words, Type::Label, tokens::TEXT);
+    // One that holds a single layer is that layer, as in After Effects, until he gives the track a name.
+    let single =
+        layers.first().filter(|_| layers.len() == 1 && track.name.is_none() && desk.app.mode() == Mode::Composite);
+    let own = Thing::Track(track.id);
+    let named = single.filter(|_| !rename::is_renaming(ui.ctx(), own)).map_or(own, |l| Thing::Layer(l.id));
+    rename::name(ui, desk, named, words, Type::Label, tokens::TEXT);
     let more = keys::adds_to_pick(ui.ctx());
     if response.clicked() || (response.drag_started_by(PointerButton::Primary) && !on) {
         desk.app.pick_tracks(&[track.id], more);

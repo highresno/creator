@@ -136,6 +136,21 @@ impl Bench {
         app_ui_kit::paint::width(&painter, app_labels::text(label), look)
     }
 
+    /// How far to the right the tabs of the comps begin, after Edit and Composite.
+    pub fn after_modes(&self) -> f32 {
+        let most = app_ui_kit::tokens::MODE_TAB_MAX;
+        let wide = |label| (self.wide(label, app_ui_kit::tokens::Type::Menu) + 24.0).min(most);
+        wide("in_menu.mode.edit") + wide("in_menu.mode.composite") + app_ui_kit::tokens::SPACE_2
+    }
+
+    /// Every track in one row, also with several clips.
+    pub fn close_tracks(&mut self) {
+        let app = &mut self.window().desk.app;
+        let tracks: Vec<_> = app.comp().into_iter().flat_map(|c| &c.tracks).map(|t| t.id).collect();
+        app.open_tracks(&tracks, false);
+        self.settle();
+    }
+
     /// The middle of these words on the screen. The topmost, when they stand there more than once.
     pub fn find(&self, words: &str) -> Option<Pos2> {
         let shown = self.harness.output().shapes.iter().rev();

@@ -511,8 +511,8 @@ impl Canvas {
             }
             Some(Act::Box { from, .. }) => {
                 let rect = Rect::from_two_pos(point(*from), point(at));
-                ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::ACCENT, tokens::PICK_FILL));
-                frame(ui.painter(), rect, tokens::SQUARE, tokens::ACCENT);
+                ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::accent(), tokens::PICK_FILL));
+                frame(ui.painter(), rect, tokens::SQUARE, tokens::accent());
             }
             Some(Act::Line { from, .. }) => dashed(ui, &[*from, at], tokens::TEXT),
             _ => {}

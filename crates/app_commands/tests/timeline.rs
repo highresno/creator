@@ -4,7 +4,7 @@
 
 use app_commands::keys::Panel;
 use app_commands::timeline::{Aim, Over};
-use app_commands::{App, Registry, TimelineTool, ViewRequest};
+use app_commands::{App, Mode, Registry, TimelineTool, ViewRequest};
 use app_project::{LayerId, LayerKind, Name, Place, Span, Thing, TrackId};
 use app_time::Frame;
 
@@ -20,6 +20,8 @@ type Spans = Vec<(i64, i64)>;
 impl Bench {
     fn new() -> Self {
         let (mut app, registry) = (App::default(), Registry::default());
+        // Tracks are closed there.
+        app.set_mode(Mode::Edit);
         registry.run("comp.new", &mut app).unwrap();
         let (comp, low) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
         let clips = app.store.edit("setup", Place::default(), |e| {

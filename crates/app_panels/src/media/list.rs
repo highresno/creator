@@ -149,7 +149,7 @@ impl Media {
         let tint = if desk.app.preferences.media_row_colors { tokens::ROW_TINT } else { 0.0 };
         let ground = tokens::mix(tokens::kind(entry.kind.code()), tint, tokens::surface());
         let ground = match (picked, response.hovered()) {
-            (true, _) => tokens::mix(tokens::ACCENT, tokens::TINT, tokens::surface()),
+            (true, _) => tokens::mix(tokens::accent(), tokens::TINT, tokens::surface()),
             (false, true) => tokens::mix(tokens::surface_raised(), 0.7, ground),
             _ => ground,
         };
@@ -179,7 +179,7 @@ impl Media {
                     paint::frame(ui.painter(), mini, tokens::RADIUS_SMALL, tokens::BORDER_CONTROL);
                 }
                 let color = match (picked, entry.missing) {
-                    (true, _) => tokens::ACCENT,
+                    (true, _) => tokens::accent(),
                     (_, true) => tokens::DANGER,
                     _ => tokens::TEXT,
                 };
@@ -188,7 +188,7 @@ impl Media {
             }
             Column::Kind => {
                 let words = words(desk);
-                let color = if found(&words).is_empty() { tokens::TEXT_MUTED } else { tokens::ACCENT };
+                let color = if found(&words).is_empty() { tokens::TEXT_MUTED } else { tokens::accent() };
                 icons::icon_in(ui.painter(), thumbs::kind_icon(entry.kind), place, color);
                 let response = ui.interact(place, ui.scope_id().with(("kind", entry.thing)), Sense::hover());
                 app_ui_kit::buttons::tip(response, &words, None);
@@ -198,7 +198,7 @@ impl Media {
                 let project = desk.app.store.project();
                 let name = |c: &app_project::CompId| app_labels::thing(project, app_project::Thing::Comp(*c));
                 let hit = entry.used_in.iter().any(|c| !found(&name(c)).is_empty());
-                let color = if hit { tokens::ACCENT } else { tokens::TEXT_MUTED };
+                let color = if hit { tokens::accent() } else { tokens::TEXT_MUTED };
                 paint::text_in(ui.painter(), place, Align2::RIGHT_CENTER, &words(desk), Type::Number, color);
             }
             Column::File => {

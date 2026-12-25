@@ -16,4 +16,12 @@ project and never a step in undo.
 - **What is dropped between rows and would cover something splits the track** (`Edit::put_between`), so that every cut stays
   in sight when the track is closed.
 
+## Edit and Composite
+
+`Mode` (`app_commands/src/mode.rs`) only says what he sees from the start: which tracks are open, which rows of values, the
+layouts and the accent colour (`tokens::accent()`). It is never in the project, and no command does something else because
+of it: what a drop does follows from whether the track is open. A third mode later, for sound or stills, is one more
+variant with its own layouts in `docking/layouts.rs` and its colour in `tokens/accents.rs`; `Timeline::away` then needs
+one place for each mode.
+
 Hard to undo: files with places in them.

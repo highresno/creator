@@ -269,7 +269,7 @@ fn touched_with(
 ) {
     let pulled_to = desk.pulling && ui.rect_contains_pointer(response.rect);
     if pulled_to {
-        frame(ui.painter(), response.rect, tokens::RADIUS, tokens::ACCENT);
+        frame(ui.painter(), response.rect, tokens::RADIUS, tokens::accent());
     }
     if pulled_to || (response.hovered() && !menu::any_open(ui.ctx())) {
         desk.app.session.pointed.value = Some(field.at.clone());

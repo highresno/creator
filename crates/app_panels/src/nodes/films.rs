@@ -101,7 +101,7 @@ fn row(ui: &mut Ui, desk: &mut Desk, entry: &Entry, n: usize, rect: Rect) {
     );
     let inside = inside.with_max_x(small.left() - tokens::SPACE_1);
     let (name, below) = inside.split_top_bottom_at_y(inside.center().y);
-    let color = if is_picked { tokens::ACCENT } else { tokens::TEXT };
+    let color = if is_picked { tokens::accent() } else { tokens::TEXT };
     let color = if entry.is_off { tokens::faded(color, tokens::DISABLED) } else { color };
     text_in(ui.painter(), name, Align2::LEFT_CENTER, &entry.name, Type::Label, color);
     far(ui, below, &entry.now);

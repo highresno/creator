@@ -160,7 +160,7 @@ impl Groups {
         let (on, current) = (timeline.solo_groups.contains(&group.id), timeline.group == Some(group.id));
         let there = group.layers.iter().filter(|l| comp.layer(**l).is_some()).count();
         let ground = match () {
-            () if on => Some(tokens::ACCENT),
+            () if on => Some(tokens::accent()),
             () if current || response.hovered() => Some(tokens::surface_raised()),
             () => None,
         };
@@ -168,8 +168,8 @@ impl Groups {
             ui.painter().rect_filled(rect, tokens::SQUARE, ground);
         }
         let shade = |c| if there == 0 { tokens::faded(c, tokens::DISABLED) } else { c };
-        let muted = shade(if on { tokens::ON_ACCENT } else { tokens::TEXT_MUTED });
-        let words = shade(if on { tokens::ON_ACCENT } else { tokens::TEXT });
+        let muted = shade(if on { tokens::on_accent() } else { tokens::TEXT_MUTED });
+        let words = shade(if on { tokens::on_accent() } else { tokens::TEXT });
         let middle = rect.center().y;
         let mut left = rect.left() + tokens::SPACE_2 + tokens::ICON / 2.0;
         let arrow = Rect::from_center_size(pos2(left, middle), vec2(tokens::ICON, tokens::ICON));
@@ -222,13 +222,13 @@ impl Groups {
         let hidden = !desk.app.is_listed(layer.id);
         let hovered = ui.rect_contains_pointer(rect);
         if picked {
-            ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::ACCENT, tokens::TINT));
+            ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::accent(), tokens::TINT));
         } else if hovered {
             ui.painter().rect_filled(rect, tokens::SQUARE, tokens::surface_raised());
         }
         let shade = |c| if locked || (hidden && !picked) { tokens::faded(c, tokens::DISABLED) } else { c };
         let (sign, words) = match (picked, of) {
-            (true, _) => (tokens::ACCENT, tokens::ACCENT),
+            (true, _) => (tokens::accent(), tokens::accent()),
             (_, Some(_)) => (tokens::TEXT_MUTED, tokens::TEXT_MUTED),
             _ => (tokens::TEXT_MUTED, tokens::TEXT),
         };
@@ -331,8 +331,8 @@ fn title(ui: &Ui, rect: Rect, words: &str) {
 }
 
 fn drop_here(ui: &Ui, rect: Rect) {
-    ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::ACCENT, tokens::TINT));
-    dashed(ui.painter(), rect, tokens::ACCENT);
+    ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::accent(), tokens::TINT));
+    dashed(ui.painter(), rect, tokens::accent());
 }
 
 /// Out of the group it is under, or into the one that is alone.

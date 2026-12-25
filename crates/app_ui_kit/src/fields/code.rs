@@ -191,7 +191,7 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
     {
         read(ui.ctx(), desk, at, to, pointed.component);
     }
-    let edge = if fault.is_some() { tokens::DANGER } else { tokens::ACCENT };
+    let edge = if fault.is_some() { tokens::DANGER } else { tokens::accent() };
     match editing(ui.ctx()).filter(|e| e.at == *at) {
         Some(now) => write(ui, desk, now, field, id, edge),
         None => {
@@ -249,7 +249,7 @@ pub fn small_sign(ui: &Ui, desk: &mut Desk, at: &Address, place: Rect, id: Id) {
     let fault = fault(desk, at).filter(|_| on);
     let color = match (&fault, on) {
         (Some(_), _) => tokens::DANGER,
-        (None, true) => tokens::ACCENT,
+        (None, true) => tokens::accent(),
         (None, false) => tokens::TEXT_MUTED,
     };
     let response = tip(ui.interact(place, id.with("sign"), Sense::click()), &fault.unwrap_or(words), None);
@@ -274,7 +274,7 @@ fn sign(ui: &Ui, desk: &mut Desk, at: &Address, id: Id, field: Rect, on: bool) {
     if response.hovered() {
         ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
     }
-    let color = if on { tokens::ACCENT } else { tokens::TEXT_MUTED };
+    let color = if on { tokens::accent() } else { tokens::TEXT_MUTED };
     text(ui.painter(), rect.center(), Align2::CENTER_CENTER, "=", Type::Code, color);
     if response.clicked() && editing(ui.ctx()).is_none() {
         let done = desk.app.turn_code(at, !on);

@@ -40,6 +40,7 @@ const TEN: &[&str] = &["comp.new"; 10];
 const SCENES: &[Scene] = &[
     ("nothing", &[], |_| {}),
     ("empty comp", &["comp.new"], |_| {}),
+    ("in Edit", &["mode.edit"], |_| {}),
     ("several comps", TEN, |_| {}),
     ("several comps, first open", TEN, |a| {
         let first = a.open_comps()[0];

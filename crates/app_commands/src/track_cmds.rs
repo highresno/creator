@@ -117,11 +117,12 @@ impl App {
     /// Puts layers between two rows. The tracks that come of it are open as the one they were a part of.
     pub fn put_layers(&mut self, layers: &[LayerId], to: Between) -> Result<(), EditError> {
         let Some(comp) = self.comp().cloned() else { return Ok(()) };
+        let is_open = matches!(to, Between::Layers(track, _) if self.is_open(track));
         self.store.edit("step.move_layers", self.place(), |e| e.put_between(comp.id, layers, to))?;
         let made = self.comp().into_iter().flat_map(|c| &c.tracks).map(|t| t.id);
         let made: Vec<_> = made.filter(|t| comp.track(*t).is_none()).collect();
-        if let Between::Layers(track, _) = to {
-            self.open_tracks(&made, self.is_open(track));
+        if let Between::Layers(..) = to {
+            self.open_tracks(&made, is_open);
         }
         Ok(())
     }

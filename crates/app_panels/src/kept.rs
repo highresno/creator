@@ -119,6 +119,7 @@ impl Shell {
     }
 
     pub fn take_up(&mut self, desk: &mut Desk, kept: Kept) {
+        desk.app.set_mode(kept.layouts.mode());
         self.docking.layouts = kept.layouts;
         self.settings.dialog.at = kept.settings_at.map(Into::into);
         self.export.0.dialog.at = kept.export_at.map(Into::into);

@@ -67,6 +67,7 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `place` | Of a layer: its place among the others on its track, 0 = by time. Decides who is in front | `crates/app_project/src/layer.rs` |
 | `stack` | All layers of a track, the one at the back first | same |
 | `open` | Of a track: it shows a row for each layer | `crates/app_commands/src/timeline.rs` |
+| `mode` | Edit or Composite: how he works, not a kind of comp | `crates/app_commands/src/mode.rs` |
 | `aim` | Which track and time the pointer is over: what cuts without a picked clip and markers go by | `crates/app_commands/src/timeline.rs` |
 | `solo` | Some layers alone in the timeline, and in the viewer too unless he says otherwise | same |
 | `group` | A saved choice of layers to see alone. Nothing moves because of it | `crates/app_commands/src/group_cmds.rs` |

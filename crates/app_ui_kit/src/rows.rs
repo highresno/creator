@@ -234,7 +234,7 @@ fn value_row(
     let response = named_and_dragged(ui, desk, &field_of, if is_wide { row } else { label });
     with_note(desk, at, response);
     control(ui, desk, &field_of, field, columns);
-    let ink = if desk.app.is_changed_by_hand(at) { tokens::ACCENT } else { tokens::TEXT_MUTED };
+    let ink = if desk.app.is_changed_by_hand(at) { tokens::accent() } else { tokens::TEXT_MUTED };
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, ink);
     ui.set_opacity(was);
     if spec.can_have_code() {

@@ -186,7 +186,7 @@ fn row(
             }
             let from = if input.from_source { "nodes.from_source" } else { "nodes.from_layer" };
             let note = (input.flow() == Flow::Picture).then(|| app_labels::text(from));
-            let color = if is_picked { tokens::ACCENT } else { tokens::TEXT };
+            let color = if is_picked { tokens::accent() } else { tokens::TEXT };
             (&input.name, note, if input.hidden { tokens::faded(color, 0.5) } else { color })
         }
     };

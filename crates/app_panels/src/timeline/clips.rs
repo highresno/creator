@@ -6,6 +6,7 @@ use super::ruler::ticks;
 use super::sight::{Clip, Sight, drawings};
 use super::waves;
 use crate::thumb::thumb;
+use app_commands::Mode;
 use app_commands::cuts::End;
 use app_project::{Key, KeyId, Layer, LayerKind, Project, Span, Thing};
 use app_time::{Fps, Frame};
@@ -49,7 +50,9 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     } else {
         contents(ui, desk, sight, clip, shade);
     }
-    sum_keys(&seen, desk, sight, clip);
+    if desk.app.mode() == Mode::Composite {
+        sum_keys(&seen, desk, sight, clip);
+    }
     let on_clip = drawings(layer).iter().filter(|k| layer.span.contains(k.frame));
     for key in on_clip {
         drawing(&seen, desk, key, sight.at(key.frame), rect, lit.key == Some(key.id));
@@ -101,7 +104,7 @@ pub fn covered(ui: &Ui, desk: &Desk, sight: &Sight) {
         );
         hatch(ui.painter(), rect);
         if clip.picked {
-            app_ui_kit::paint::frame(ui.painter(), rect, tokens::SQUARE, tokens::ACCENT);
+            app_ui_kit::paint::frame(ui.painter(), rect, tokens::SQUARE, tokens::accent());
         }
     }
     for pile in &sight.piles {
@@ -136,13 +139,13 @@ fn ground(painter: &Painter, clip: &Clip, label: Option<Color32>, over: bool, sh
     let fill = match (label, clip.picked, over) {
         (Some(label), true, _) => tokens::mix(label, tokens::LABEL_PICKED, raised),
         (Some(label), false, _) => tokens::mix(label, tokens::LABEL_FILL, raised),
-        (None, true, _) => tokens::mix(tokens::ACCENT, tokens::CLIP_SELECTED_FILL, raised),
+        (None, true, _) => tokens::mix(tokens::accent(), tokens::CLIP_SELECTED_FILL, raised),
         (None, false, true) => tokens::surface_overlay(),
         (None, false, false) => raised,
     };
     let edge = match (clip.picked, clip.active, label) {
         (true, true, _) => Stroke::new(2.0, tokens::TEXT),
-        (true, false, _) => Stroke::new(2.0, tokens::ACCENT),
+        (true, false, _) => Stroke::new(2.0, tokens::accent()),
         (_, _, Some(label)) => hairline(tokens::mix(label, tokens::LABEL_EDGE, raised)),
         _ => hairline(tokens::BORDER_CONTROL),
     };
@@ -290,7 +293,7 @@ fn drawing(painter: &Painter, desk: &Desk, key: &Key, x: f32, rect: Rect, over: 
 
 /// The end lights up, so he sees that a drag here cuts and does not move.
 fn trim_light(painter: &Painter, rect: Rect, end: End) {
-    let (lit, off) = (tokens::faded(tokens::ACCENT, tokens::CLIP_SELECTED_FILL), Color32::TRANSPARENT);
+    let (lit, off) = (tokens::faded(tokens::accent(), tokens::CLIP_SELECTED_FILL), Color32::TRANSPARENT);
     let (bar, glow) = (tokens::TRIM_BAR, tokens::TRIM_GLOW);
     let bar = match end {
         End::Start => {
@@ -302,7 +305,7 @@ fn trim_light(painter: &Painter, rect: Rect, end: End) {
             rect.with_min_x(rect.right() - bar)
         }
     };
-    painter.rect_filled(bar, tokens::SQUARE, tokens::ACCENT);
+    painter.rect_filled(bar, tokens::SQUARE, tokens::accent());
 }
 
 /// The time in its own source. A still counts from its own beginning.

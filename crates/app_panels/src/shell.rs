@@ -69,6 +69,9 @@ impl Shell {
         carry::begin(ui.ctx());
         self.viewer.begin();
         tokens::set_brightness(ui.ctx(), desk.app.preferences.brightness);
+        tokens::set_mode(ui.ctx(), desk.app.mode());
+        self.docking.enter(desk.app.mode());
+        desk.app.settle_tracks();
         let whole = ui.max_rect();
         ui.painter().rect_filled(whole, tokens::SQUARE, tokens::bg());
         let (bar, rest) = whole.split_top_bottom_at_y(whole.top() + tokens::TOP_BAR);
@@ -155,7 +158,7 @@ impl Shell {
         ];
         let about = self.search.about().or_else(|| open.into_iter().find(|(is_open, _)| *is_open).map(|(_, p)| p));
         if let Some(area) = area_of(about) {
-            paint::frame(ui.painter(), area, tokens::RADIUS, tokens::ACCENT);
+            paint::frame(ui.painter(), area, tokens::RADIUS, tokens::accent());
         }
     }
 
@@ -174,9 +177,15 @@ impl Shell {
         self.docking.shown().to_vec()
     }
 
-    /// The names of his layouts, from the left.
+    /// The names of his layouts in this mode, from the left.
     pub fn layouts(&self) -> Vec<String> {
-        self.docking.layouts.all().iter().map(|l| app_labels::name(&l.name, None)).collect()
+        let layouts = &self.docking.layouts;
+        layouts
+            .in_mode()
+            .iter()
+            .filter_map(|n| layouts.all().get(*n))
+            .map(|l| app_labels::name(&l.name, None))
+            .collect()
     }
 
     /// The short messages that are on screen.

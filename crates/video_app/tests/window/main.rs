@@ -22,6 +22,7 @@ mod masks;
 mod media;
 mod media_drop;
 mod menus;
+mod modes;
 mod node_fields;
 mod nodes;
 mod numbers;

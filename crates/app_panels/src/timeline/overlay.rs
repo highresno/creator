@@ -38,7 +38,7 @@ pub fn draw(ui: &Ui, sight: &Sight, hand: &Hand) {
         dashed(ui.painter(), drawn, tokens::TEXT_MUTED);
     }
     if let Some(at) = hand.snapped() {
-        standing_line(ui.painter(), sight.at(at), sight.room.top(), sight.room.bottom(), tokens::ACCENT);
+        standing_line(ui.painter(), sight.at(at), sight.room.top(), sight.room.bottom(), tokens::accent());
     }
 }
 
@@ -51,8 +51,8 @@ pub fn gaps(ui: &Ui, app: &App, sight: &Sight) {
     for gap in &gaps {
         let number = sight.comp.tracks.iter().position(|t| t.id == gap.track);
         let Some(place) = number.and_then(|n| sight.place(gap.span, n, None)) else { continue };
-        ui.painter().rect_filled(place, tokens::SQUARE, tokens::faded(tokens::ACCENT, tokens::CLIP_SELECTED_FILL));
-        frame(ui.painter(), place, tokens::SQUARE, tokens::ACCENT);
+        ui.painter().rect_filled(place, tokens::SQUARE, tokens::faded(tokens::accent(), tokens::CLIP_SELECTED_FILL));
+        frame(ui.painter(), place, tokens::SQUARE, tokens::accent());
     }
     for clip in app.stops_closing(&gaps).into_iter().filter_map(|l| sight.clip(l)) {
         frame(ui.painter(), clip.rect, tokens::SQUARE, tokens::DANGER);
@@ -100,7 +100,7 @@ fn traces_of(ui: &Ui, sight: &Sight, plan: &[Becomes], cut: Cut, row: Option<Lay
         for rect in left_of(whole, covers) {
             ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::bg(), tokens::LOST));
             let Cut::Trim(end) = cut else {
-                frame(ui.painter(), rect, tokens::SQUARE, tokens::faded(tokens::ACCENT, tokens::LOST_EDGE));
+                frame(ui.painter(), rect, tokens::SQUARE, tokens::faded(tokens::accent(), tokens::LOST_EDGE));
                 continue;
             };
             // The time of its source goes on here, so he sees where in it he lets go.
@@ -111,7 +111,7 @@ fn traces_of(ui: &Ui, sight: &Sight, plan: &[Becomes], cut: Cut, row: Option<Lay
                 let seen = ui.painter().with_clip_rect(rect.intersect(sight.room));
                 source_ruler(&seen, sight, &clip.layer, whole.union(clip.rect));
             }
-            dashed(ui.painter(), rect, tokens::ACCENT);
+            dashed(ui.painter(), rect, tokens::accent());
         }
     }
     for (track, at) in &traces.was {

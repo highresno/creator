@@ -28,12 +28,12 @@ pub fn show(ui: &Ui, room: Rect, words: &str, sign: Option<&str>, more: usize, u
     let place = |n: usize| around.min + vec2(pad + (high + pad) * n as f32, pad);
     let end = Rect::from_min_size(place(more), vec2(wide, high));
     let response = ui.interact(end, ui.scope_id().with(("corner_end", up)), Sense::click());
-    ui.painter().rect_filled(end, tokens::RADIUS, tokens::ACCENT);
+    ui.painter().rect_filled(end, tokens::RADIUS, tokens::accent());
     let (left, middle) = (end.left() + tokens::SPACE_2, end.center().y);
     if let Some(sign) = sign {
-        icon(ui.painter(), sign, pos2(left + tokens::ICON / 2.0, middle), tokens::ICON, tokens::ON_ACCENT);
+        icon(ui.painter(), sign, pos2(left + tokens::ICON / 2.0, middle), tokens::ICON, tokens::on_accent());
     }
     let at = pos2(left + before, middle);
-    text(ui.painter(), at, Align2::LEFT_CENTER, words, Type::LabelStrong, tokens::ON_ACCENT);
+    text(ui.painter(), at, Align2::LEFT_CENTER, words, Type::LabelStrong, tokens::on_accent());
     ((0..more).map(|n| Rect::from_min_size(place(n), vec2(high, high))).collect(), response)
 }

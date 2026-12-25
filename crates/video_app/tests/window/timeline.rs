@@ -248,6 +248,7 @@ fn ripple_takes_the_clips_after_it_along_and_slip_leaves_them() {
         Ok(())
     });
     done.unwrap();
+    bench.close_tracks();
     bench.point(x(60), y(0));
     bench.key(Modifiers::NONE, Key::B);
     bench.carry([x(90), y(0)], [x(70), y(0)]);
@@ -706,6 +707,7 @@ fn picked_tracks_follow_and_a_clip_in_the_way_is_shown() {
         .store
         .edit("test", app_project::Place::default(), |e| e.add_layer(comp, top, span, LayerKind::Solid, Name::Source));
     done.unwrap();
+    bench.close_tracks();
     bench.press(100.0, y(1));
     bench.held(Modifiers::SHIFT);
     bench.press(100.0, y(2));

@@ -171,7 +171,7 @@ impl Media {
         let missing = row.place == MediaPlace::Missing;
         let (sign, words) = match (missing, now) {
             (true, _) => (tokens::DANGER, tokens::DANGER),
-            (_, true) => (tokens::ACCENT, tokens::TEXT),
+            (_, true) => (tokens::accent(), tokens::TEXT),
             _ => (tokens::TEXT_MUTED, tokens::TEXT),
         };
         let icon = pos2(row.from + tokens::ICON / 2.0, rect.center().y);
@@ -256,6 +256,6 @@ fn lit(ui: &Ui, rect: Rect) {
 }
 
 fn lit_with(ui: &Ui, rect: Rect, edge: f32) {
-    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::ACCENT, tokens::TINT));
-    paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::faded(tokens::ACCENT, edge));
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::accent(), tokens::TINT));
+    paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::faded(tokens::accent(), edge));
 }

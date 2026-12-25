@@ -18,7 +18,7 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
     let Some(shown) = now(desk, field.at).and_then(|v| part.read(&v)) else { return };
     let unit = part_unit(field.spec, part);
     let slider = field.spec.control() == Control::Slider && !field.small;
-    let ink = desk.app.is_changed_by_hand(field.at).then_some(tokens::ACCENT);
+    let ink = desk.app.is_changed_by_hand(field.at).then_some(tokens::accent());
     let ink = ink.or_else(|| desk.app.is_mixed(field.at, component(part)).then_some(tokens::TEXT_MUTED));
     // A place in the picture can be written as a part of it.
     let whole = desk
@@ -159,7 +159,7 @@ pub(super) fn link_button(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rec
 /// The link button in the room between two numbers. Pressed?
 pub fn link_between(ui: &Ui, id: Id, rect: Rect, on: bool) -> bool {
     let button = Button::new(if on { "link" } else { "unlink" }).icon_size(tokens::ICON_SMALL);
-    let button = button.color(if on { tokens::ACCENT } else { tokens::TEXT });
+    let button = button.color(if on { tokens::accent() } else { tokens::TEXT });
     let rect = Rect::from_center_size(rect.center(), vec2(rect.width().min(tokens::CONTROL), tokens::CONTROL));
     button.show(ui, id.with("link"), rect).clicked()
 }

@@ -525,7 +525,7 @@ impl<'a> Menu<'a> {
         }
         // What takes away warns only when it can.
         let color = match (row.current, row.danger && !row.grey) {
-            (true, _) => tokens::ACCENT,
+            (true, _) => tokens::accent(),
             (_, true) => tokens::DANGER,
             _ => tokens::TEXT,
         };

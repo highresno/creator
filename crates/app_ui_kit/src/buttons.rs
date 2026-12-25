@@ -69,9 +69,9 @@ fn ground(ui: &Ui, rect: Rect, look: Look, on: bool, hover: bool) -> Option<Colo
     let painter = ui.painter();
     let (fill, edge, color) = match (on, look, hover) {
         (true, ..) => (
-            Some(tokens::faded(tokens::ACCENT, tokens::TINT)),
-            Some(tokens::faded(tokens::ACCENT, tokens::TINT_EDGE)),
-            Some(tokens::ACCENT),
+            Some(tokens::faded(tokens::accent(), tokens::TINT)),
+            Some(tokens::faded(tokens::accent(), tokens::TINT_EDGE)),
+            Some(tokens::accent()),
         ),
         (_, Look::Plain, false) => (None, None, None),
         (_, Look::Plain, true) => (Some(tokens::surface_overlay()), None, Some(tokens::TEXT)),
@@ -101,17 +101,17 @@ pub fn round(ui: &Ui, id: Id, rect: Rect, sign: &str, (open, new, part): (bool, 
     let (painter, center, radius) = (ui.painter(), rect.center(), rect.width() / 2.0);
     let lit = open || response.hovered();
     painter.circle_filled(center, radius, if lit { tokens::surface_overlay() } else { tokens::surface_raised() });
-    let edge = if open { tokens::ACCENT } else { tokens::border() };
+    let edge = if open { tokens::accent() } else { tokens::border() };
     painter.circle_stroke(center, radius - tokens::HAIRLINE / 2.0, hairline(edge));
     icon(painter, sign, center, tokens::ICON_SMALL, if lit { tokens::TEXT } else { tokens::TEXT_MUTED });
     if let Some(part) = part {
         let step = std::f32::consts::TAU * part.clamp(0.02, 1.0) / 48.0;
         let point = |n: u8| center + egui::Vec2::angled(f32::from(n) * step - std::f32::consts::FRAC_PI_2) * radius;
-        let ring = egui::Shape::line((0..=48).map(point).collect(), egui::Stroke::new(2.0, tokens::ACCENT));
+        let ring = egui::Shape::line((0..=48).map(point).collect(), egui::Stroke::new(2.0, tokens::accent()));
         painter.add(ring);
     } else if new {
         let dot = rect.right_top() + vec2(-4.0, 4.0);
-        painter.circle(dot, 4.0, tokens::ACCENT, egui::Stroke::new(2.0, tokens::bg()));
+        painter.circle(dot, 4.0, tokens::accent(), egui::Stroke::new(2.0, tokens::bg()));
     }
     response
 }
@@ -188,7 +188,7 @@ pub fn tip_of_command(desk: &Desk, response: Response, id: &str) -> Response {
 /// How many there are of something, in a small round badge that can be clicked. Ends at `right`.
 pub fn count(ui: &Ui, id: Id, right: Pos2, many: usize) -> Response {
     let response = ui.interact(badge_at(ui.painter(), right, many), id, Sense::click());
-    badge(ui.painter(), right, many, if response.hovered() { tokens::ACCENT } else { tokens::TEXT });
+    badge(ui.painter(), right, many, if response.hovered() { tokens::accent() } else { tokens::TEXT });
     response
 }
 
@@ -211,8 +211,8 @@ pub fn switch(ui: &Ui, id: Id, center_right: egui::Pos2, on: bool) -> Response {
     let rect = Rect::from_min_size(pos2(center_right.x - w, center_right.y - h / 2.0), vec2(w, h));
     let response = ui.interact(rect, id, Sense::click());
     let along = ui.ctx().animate_bool(id, on);
-    let ground = tokens::mix(tokens::ACCENT, along, tokens::surface_overlay());
-    let knob = tokens::mix(tokens::ON_ACCENT, along, tokens::TEXT_MUTED);
+    let ground = tokens::mix(tokens::accent(), along, tokens::surface_overlay());
+    let knob = tokens::mix(tokens::on_accent(), along, tokens::TEXT_MUTED);
     let radius = tokens::SWITCH_KNOB / 2.0;
     let (from, to) = (rect.left() + SWITCH_INSET + radius, rect.right() - SWITCH_INSET - radius);
     ui.painter().rect_filled(rect, h / 2.0, ground);
@@ -226,15 +226,32 @@ const SWITCH_INSET: f32 = 3.0;
 pub fn word_tab(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response {
     let response = ui.interact(rect, id, Sense::click_and_drag());
     let color = if on {
-        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::ACCENT, tokens::TINT));
-        tokens::ACCENT
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::accent(), tokens::TINT));
+        tokens::accent()
     } else if response.hovered() {
         ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
         tokens::TEXT
     } else {
         tokens::TEXT_MUTED
     };
-    text(ui.painter(), rect.center(), Align2::CENTER_CENTER, words, Type::Menu, color);
+    let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
+    text_in(ui.painter(), inside, Align2::CENTER_CENTER, words, Type::Menu, color);
+    response
+}
+
+/// One of a few words of which one always holds, and what else he sees depends on it: the chosen one is filled.
+pub fn chosen_tab(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    let color = if on {
+        ui.painter().rect_filled(rect, tokens::RADIUS, tokens::accent());
+        tokens::on_accent()
+    } else if response.hovered() {
+        tokens::TEXT
+    } else {
+        tokens::TEXT_MUTED
+    };
+    let inside = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
+    text_in(ui.painter(), inside, Align2::CENTER_CENTER, words, Type::Menu, color);
     response
 }
 
@@ -255,9 +272,9 @@ pub fn nav_row(ui: &Ui, id: Id, rect: Rect, words: &str, on: bool) -> Response {
 pub fn word_button(ui: &Ui, id: Id, rect: Rect, words: &str, strong: bool) -> Response {
     let response = ui.interact(rect, id, Sense::click());
     let color = if strong {
-        let fill = if response.hovered() { tokens::mix(tokens::TEXT, 0.2, tokens::ACCENT) } else { tokens::ACCENT };
+        let fill = if response.hovered() { tokens::mix(tokens::TEXT, 0.2, tokens::accent()) } else { tokens::accent() };
         ui.painter().rect_filled(rect, tokens::RADIUS, fill);
-        tokens::ON_ACCENT
+        tokens::on_accent()
     } else {
         ground(ui, rect, Look::Tile, false, response.hovered()).unwrap_or(tokens::TEXT)
     };
@@ -269,7 +286,7 @@ pub fn word_button(ui: &Ui, id: Id, rect: Rect, words: &str, strong: bool) -> Re
 pub fn key_cap(ui: &Ui, id: Id, rect: Rect, words: &str, used: bool, current: bool) -> Response {
     let response = ui.interact(rect, id, Sense::click());
     let (fill, edge, color) = if used {
-        let violet = |amount| tokens::mix(tokens::ACCENT, amount, tokens::surface_overlay());
+        let violet = |amount| tokens::mix(tokens::accent(), amount, tokens::surface_overlay());
         (violet(0.22), violet(0.6), tokens::TEXT)
     } else {
         (tokens::surface_overlay(), tokens::border(), tokens::TEXT_MUTED)

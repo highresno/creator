@@ -131,9 +131,9 @@ fn head(
     let off = item.is_some_and(|(_, i)| !i.enabled);
     let shown = item.is_some_and(|(_, i)| clip.active && desk.app.session.parts.contains(&i.id));
     if shown {
-        ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::ACCENT, tokens::TINT));
+        ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::accent(), tokens::TINT));
     }
-    let color = if shown { tokens::ACCENT } else { tokens::TEXT };
+    let color = if shown { tokens::accent() } else { tokens::TEXT };
     let shade = |c: Color32| if off { tokens::faded(c, tokens::DISABLED) } else { c };
     let middle = rect.center().y;
     let mut left = rect.left() + tokens::SPACE_2;
@@ -144,7 +144,7 @@ fn head(
     sign(ui, if open { "chevron_down" } else { "chevron_right" }, tokens::TEXT_MUTED);
     let mut right = rect.right() - tokens::SPACE_2;
     if let Some((family, item)) = item {
-        let muted = if shown { tokens::ACCENT } else { tokens::TEXT_MUTED };
+        let muted = if shown { tokens::accent() } else { tokens::TEXT_MUTED };
         sign(ui, &of_item(family, item), shade(muted));
         if off || ui.rect_contains_pointer(rect) {
             let eye = Rect::from_center_size(pos2(right - 10.0, middle), vec2(20.0, 20.0));
@@ -342,7 +342,7 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, over: Option<KeyId>) {
                 let shown = clip.active && item.is_some_and(|i| desk.app.session.parts.contains(&i.id));
                 let label = clip.layer.color.as_deref().and_then(tokens::label);
                 let (color, amount) = match shown {
-                    true => (label.unwrap_or(tokens::ACCENT), tokens::LABEL_EDGE),
+                    true => (label.unwrap_or(tokens::accent()), tokens::LABEL_EDGE),
                     false => (label.unwrap_or(tokens::TEXT_MUTED), tokens::LINE_FILL),
                 };
                 let color = tokens::mix(color, amount, tokens::surface_overlay());

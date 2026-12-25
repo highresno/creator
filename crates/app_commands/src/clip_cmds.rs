@@ -281,9 +281,9 @@ fn has_track(app: &App, up: i64) -> Result<(), Reason> {
 fn to_track(app: &mut App, step: &'static str, up: i64) -> Result<(), EditError> {
     let (Some(shift), Some(comp)) = (room::step(app, 0, up), app.comp().cloned()) else { return Ok(()) };
     let clips = room::clips_of(&comp, &app.targets());
-    let open = app.opened();
+    let (open, frame) = (app.opened(), app.session.frame);
     app.store.edit_joined(step, app.place(), app.held_key, |e| {
-        room::put(e, comp.id, &clips, shift, &|t| room::stepped_on(&open, t))
+        room::put(e, comp.id, &clips, shift, &|t| room::stepped_on(&open, t), frame)
     })
 }
 
@@ -312,6 +312,8 @@ mod tests {
     /// Solids from and to these frames on one track, and one below the next.
     fn row(spans: &[(i64, i64)]) -> (App, Vec<LayerId>, Registry) {
         let (mut app, registry) = (App::default(), Registry::default());
+        // Tracks are closed there.
+        app.set_mode(crate::Mode::Edit);
         registry.run("comp.new", &mut app).unwrap();
         let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
         let made = app.store.edit("setup", app.place(), |e| {

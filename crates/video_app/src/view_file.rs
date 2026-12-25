@@ -162,6 +162,23 @@ mod tests {
     }
 
     #[test]
+    fn layouts_written_before_there_were_modes_are_read() {
+        let mut parts: Value = serde_json::from_str(&write(&Kept::default())).unwrap();
+        let layouts = parts["layouts"].as_object_mut().unwrap();
+        layouts.remove("mode");
+        layouts["current"] = 0.into();
+        let all = layouts["all"].as_array_mut().unwrap();
+        all.drain(..2);
+        for (layout, name) in all.iter_mut().zip(["layout.edit", "layout.panel_left", "layout.viewer_only"]) {
+            layout["name"] = serde_json::to_value(app_project::Name::Word(name.into())).unwrap();
+            for new in ["only_in", "left_in"] {
+                layout.as_object_mut().unwrap().remove(new).unwrap();
+            }
+        }
+        assert_eq!(read(&parts.to_string(), ""), (Kept::default(), true));
+    }
+
+    #[test]
     fn a_wrong_byte_takes_nothing_from_him() {
         let folder = std::env::temp_dir().join(format!("view_file_{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();

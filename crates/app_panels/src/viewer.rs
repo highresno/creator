@@ -430,13 +430,13 @@ impl Viewer {
             let outline = if picked { app.picked_outline(layer.id) } else { app.layer_outline(layer.id) };
             let Some(outline) = outline else { continue };
             if picked && lead.is_none_or(|lead| lead[..] != outline) {
-                gizmo::outline(painter, stage, &outline, tokens::ACCENT, false);
+                gizmo::outline(painter, stage, &outline, tokens::accent(), false);
             } else if !picked && !is_free && is_outside(&outline, whole) {
                 gizmo::outline(painter, stage, &outline, tokens::faded(tokens::TEXT_MUTED, tokens::FAR_OUT), true);
             }
         }
         for layer in comp.layers().filter(|l| l.kind == LayerKind::Empty && app.is_shown(l)) {
-            let color = layer.color.as_deref().and_then(tokens::label).unwrap_or(tokens::ACCENT);
+            let color = layer.color.as_deref().and_then(tokens::label).unwrap_or(tokens::accent());
             let wide = if app.session.picked.contains(&layer.id) { 2.0 } else { 1.0 };
             if let Some(at) = app.anchor_seen(layer) {
                 gizmo::cross(painter, stage, at, Stroke::new(wide * tokens::HAIRLINE, color));
@@ -457,7 +457,7 @@ impl Viewer {
             frame_wide(painter, stage.sheet(comp.size));
         }
         if app.typing().is_some() && app.text_box_to_pull().is_none() {
-            return gizmo::outline(painter, stage, &held.corners(), tokens::ACCENT, false);
+            return gizmo::outline(painter, stage, &held.corners(), tokens::accent(), false);
         }
         let gizmo = Gizmo { stage, held: &held, hot, action: self.action.as_ref() };
         gizmo.draw(painter);
@@ -623,7 +623,7 @@ fn from_outside(painter: &Painter, app: &App, stage: &Stage, under: Option<Layer
     for camera in app.cameras() {
         let is_lit = under == Some(camera.id) || films == Some(camera.id);
         let stroke = match app.session.picked.contains(&camera.id) {
-            true => Stroke::new(2.0 * tokens::HAIRLINE, tokens::ACCENT),
+            true => Stroke::new(2.0 * tokens::HAIRLINE, tokens::accent()),
             false if is_lit => Stroke::new(tokens::HAIRLINE, tokens::OVERLAY_LINE),
             false => Stroke::new(tokens::HAIRLINE, tokens::TEXT_MUTED),
         };
@@ -647,7 +647,7 @@ fn comp_name(ui: &mut Ui, desk: &mut Desk, comp: CompId, room: Rect) -> Rect {
 }
 
 fn frame_wide(painter: &Painter, sheet: Rect) {
-    let stroke = Stroke::new(2.0 * tokens::HAIRLINE, tokens::ACCENT);
+    let stroke = Stroke::new(2.0 * tokens::HAIRLINE, tokens::accent());
     painter.rect_stroke(sheet, tokens::SQUARE, stroke, StrokeKind::Middle);
 }
 

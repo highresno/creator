@@ -23,7 +23,7 @@ pub fn list_id() -> Id {
 }
 
 fn color(marker: &Marker) -> Color32 {
-    marker.color.as_deref().and_then(tokens::label).unwrap_or(tokens::ACCENT)
+    marker.color.as_deref().and_then(tokens::label).unwrap_or(tokens::accent())
 }
 
 /// `rect` = from its frame to its end. On a clip its name has no ground of its own.

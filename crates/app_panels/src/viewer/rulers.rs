@@ -208,7 +208,7 @@ impl Rulers {
             let width = if active { 2.0 } else { 1.0 };
             painter.line_segment(ends, Stroke::new(3.0, tokens::faded(tokens::HALO, seen)));
             let strong = if active { seen } else { seen * 0.8 };
-            painter.line_segment(ends, Stroke::new(width, tokens::faded(tokens::ACCENT, strong)));
+            painter.line_segment(ends, Stroke::new(width, tokens::faded(tokens::accent(), strong)));
         };
         for guide in app.comp().into_iter().flat_map(|c| &c.ruler_guides) {
             line(guide.axis, guide.at, self.is_active(app, guide.id), 1.0);
@@ -225,7 +225,7 @@ impl Rulers {
             if number(guide.axis, at) < number(guide.axis, stage.open.min) {
                 continue;
             }
-            tick(painter, stage, guide.axis, number(guide.axis, at), LONG_TICK, tokens::ACCENT);
+            tick(painter, stage, guide.axis, number(guide.axis, at), LONG_TICK, tokens::accent());
             if self.is_active(app, guide.id) {
                 pill(painter, stage, guide.axis, number(guide.axis, at), &guide.at.to_string());
             }
@@ -326,10 +326,10 @@ fn pill(painter: &Painter, stage: &Stage, axis: Axis, at: f32, words: &str) {
         Axis::X => Rect::from_min_size(pos2(from, body.top() + 2.0), vec2(long, high)),
         Axis::Y => Rect::from_min_size(pos2(body.left() + 2.0, from), vec2(high, long)),
     };
-    painter.rect_filled(rect, tokens::RADIUS, tokens::ACCENT);
+    painter.rect_filled(rect, tokens::RADIUS, tokens::accent());
     match axis {
-        Axis::X => _ = text(painter, rect.center(), Align2::CENTER_CENTER, words, Type::Ruler, tokens::ON_ACCENT),
-        Axis::Y => turned_text(painter, rect.center(), Align2::CENTER_CENTER, words, Type::Ruler, tokens::ON_ACCENT),
+        Axis::X => _ = text(painter, rect.center(), Align2::CENTER_CENTER, words, Type::Ruler, tokens::on_accent()),
+        Axis::Y => turned_text(painter, rect.center(), Align2::CENTER_CENTER, words, Type::Ruler, tokens::on_accent()),
     }
 }
 
@@ -349,7 +349,7 @@ fn strips(ui: &Ui, stage: &Stage) {
         numbers_along(painter, stage, axis, step, parts);
     }
     if let Some(at) = ui.ctx().pointer_latest_pos().filter(|p| body.contains(*p)) {
-        Axis::BOTH.into_iter().for_each(|a| tick(painter, stage, a, number(a, at), 1.0, tokens::ACCENT));
+        Axis::BOTH.into_iter().for_each(|a| tick(painter, stage, a, number(a, at), 1.0, tokens::accent()));
     }
 }
 
@@ -397,6 +397,6 @@ pub fn caught(painter: &Painter, stage: &Stage, places: &[(Axis, f64)]) {
             Axis::X => [pos2(place.x, stage.body.top()), pos2(place.x, stage.body.bottom())],
             Axis::Y => [pos2(stage.body.left(), place.y), pos2(stage.body.right(), place.y)],
         };
-        Line::new(1.0, tokens::ACCENT).edge(0.0).dashed(painter, &ends, super::lines::DASH);
+        Line::new(1.0, tokens::accent()).edge(0.0).dashed(painter, &ends, super::lines::DASH);
     }
 }

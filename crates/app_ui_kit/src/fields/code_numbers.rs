@@ -74,7 +74,7 @@ pub(super) fn at_rest(ui: &Ui, desk: &mut Desk, at: &Address, (field, id): (Rect
         let held = response.hovered() || response.dragged();
         if over || held {
             let line = Rect::from_min_max(pos2(place.left() + 1.0, place.bottom() - 1.0), place.max - vec2(1.0, 0.0));
-            let color = if held { tokens::ACCENT } else { tokens::faded(tokens::ACCENT, tokens::DISABLED) };
+            let color = if held { tokens::accent() } else { tokens::faded(tokens::accent(), tokens::DISABLED) };
             ui.painter().rect_filled(line, tokens::SQUARE, color);
         }
         let spec = spec(number);

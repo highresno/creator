@@ -168,6 +168,8 @@ media.select_all	yes
 media.show_in_bin	no	it only changes what he sees
 media.show_in_folder	no	it only changes what he sees
 media.sides	no	it only changes what he sees
+mode.composite	no	how he works is his
+mode.edit	no	how he works is his
 name.number	yes
 name.reset	yes
 nodes.add_average	no	it waits for the pointer. Use add_node in change

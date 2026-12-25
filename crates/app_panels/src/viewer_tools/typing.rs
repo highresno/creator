@@ -119,7 +119,7 @@ impl TypingTool {
         for area in app.marked_areas() {
             let corners = area.map(|p| overlay.stage.to_screen(p));
             if corners.iter().all(|c| c.is_finite()) {
-                let tint = tokens::faded(tokens::ACCENT, MARKED);
+                let tint = tokens::faded(tokens::accent(), MARKED);
                 overlay.painter.add(Shape::convex_polygon(corners.into(), tint, Stroke::NONE));
             }
         }
@@ -136,7 +136,7 @@ impl TypingTool {
         text_input::writing_at(ui, Rect::from_two_pos(ends[0], ends[1]));
         if part < SEEN {
             overlay.painter.line_segment(ends, Stroke::new(CARET_HALO, tokens::HALO));
-            overlay.painter.line_segment(ends, Stroke::new(CARET, tokens::ACCENT));
+            overlay.painter.line_segment(ends, Stroke::new(CARET, tokens::accent()));
         }
     }
 }

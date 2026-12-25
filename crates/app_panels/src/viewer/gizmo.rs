@@ -143,7 +143,7 @@ impl Arrow {
 
     fn draw(&self, painter: &Painter, is_hot: bool) {
         let color = match self.way {
-            Way::X => tokens::ACCENT,
+            Way::X => tokens::accent(),
             Way::Y => tokens::OVERLAY_LINE,
             Way::Z => tokens::TEXT_MUTED,
         };
@@ -241,10 +241,10 @@ impl Gizmo<'_> {
             ghost(painter, &self.screen(&action.held.corners()));
         }
         if fit.is_tiny() && matches!(kind, None | Some(Kind::Move)) {
-            tiny_frame(painter, stage, &fit, tokens::ACCENT);
+            tiny_frame(painter, stage, &fit, tokens::accent());
             return;
         }
-        Line::new(1.0, tokens::ACCENT).edge(1.5).closed(painter, &corners.map(|p| stage.sharp(p)));
+        Line::new(1.0, tokens::accent()).edge(1.5).closed(painter, &corners.map(|p| stage.sharp(p)));
         if !matches!(kind, Some(Kind::Move | Kind::Anchor)) {
             self.handles(painter, &fit);
         }
@@ -252,7 +252,7 @@ impl Gizmo<'_> {
         if let Some(action) = self.action.filter(|a| a.kind == Kind::Anchor) {
             for catch in action.catches() {
                 let center = stage.to_screen(self.held.matrix.point(catch));
-                painter.circle(center, 2.5, tokens::HALO, Stroke::new(tokens::HAIRLINE, tokens::ACCENT));
+                painter.circle(center, 2.5, tokens::HALO, Stroke::new(tokens::HAIRLINE, tokens::accent()));
             }
         }
         if self.held.has_anchor {
@@ -287,7 +287,7 @@ impl Gizmo<'_> {
             let seen = if hot { 1.0 } else { fit.side(i) };
             if seen > 0.0 {
                 let (along, middle) = ((to - from).normalized() * (PILL.x - PILL.y) / 2.0, from.lerp(to, 0.5));
-                let color = if hot { tokens::OVERLAY_LINE } else { tokens::ACCENT };
+                let color = if hot { tokens::OVERLAY_LINE } else { tokens::accent() };
                 for (more, color) in [(1.0, tokens::HALO), (0.0, color)] {
                     pill(painter, [middle - along, middle + along], PILL.y / 2.0 + more, tokens::faded(color, seen));
                 }
@@ -297,7 +297,7 @@ impl Gizmo<'_> {
             let corner = at(&fit.corners, i);
             let arm = |to: usize, long: f32| corner + (at(&fit.corners, to) - corner).normalized() * long;
             let points = [arm(i + 1, fit.arm(i)), corner, arm(i + 3, fit.arm(i + 3))];
-            let color = if self.is_hot(Handle::Corner(i)) { tokens::OVERLAY_LINE } else { tokens::ACCENT };
+            let color = if self.is_hot(Handle::Corner(i)) { tokens::OVERLAY_LINE } else { tokens::accent() };
             Line::new(fit.wide(), color).open(painter, &points);
         }
     }
@@ -314,13 +314,13 @@ impl Gizmo<'_> {
         // Thin slices: a whole pie can be hollow, and that shape can not be filled in one go.
         for pair in round.windows(2) {
             let slice = [&[center], pair].concat();
-            let tint = tokens::faded(tokens::ACCENT, tokens::TINT);
+            let tint = tokens::faded(tokens::accent(), tokens::TINT);
             painter.add(Shape::convex_polygon(slice, tint, Stroke::NONE));
         }
-        Line::new(1.5, tokens::ACCENT).open(painter, &round);
+        Line::new(1.5, tokens::accent()).open(painter, &round);
         let ray = |degrees: f32, long: f32| [center, center + Vec2::angled(degrees.to_radians()) * long];
         Line::new(1.0, tokens::OVERLAY_LINE).dashed(painter, &ray(from, SWEEP), [3.0, 3.0]);
-        Line::new(1.5, tokens::ACCENT).open(painter, &ray(to, SWEEP + 10.0));
+        Line::new(1.5, tokens::accent()).open(painter, &ray(to, SWEEP + 10.0));
     }
 
     /// A ring, with the layer's own x and y as arrows. Something in space has its own.
@@ -330,7 +330,7 @@ impl Gizmo<'_> {
         let (center, busy) = (place(self.held.anchor), self.action.is_some());
         let (long, seen) = if busy { (ARROW, 1.0) } else { ((fit.size * 0.3).min(ARROW), arrows_seen(fit)) };
         if seen > 0.0 && self.held.deep.is_none() {
-            for (toward, color) in [([x + 1.0, y], tokens::ACCENT), ([x, y + 1.0], tokens::OVERLAY_LINE)] {
+            for (toward, color) in [([x + 1.0, y], tokens::accent()), ([x, y + 1.0], tokens::OVERLAY_LINE)] {
                 let way = (place(toward) - center).normalized();
                 let (tip, head) = (center + way * long, ARROW_HEAD * (long / 20.0).min(1.0));
                 let side = |turn: f32| tip + Vec2::angled(way.angle() + turn) * head;
@@ -349,9 +349,9 @@ impl Gizmo<'_> {
             fit.ring()
         };
         painter.circle(center, radius, tokens::HALO, Stroke::new(3.5, tokens::HALO));
-        painter.circle_stroke(center, radius, Stroke::new(1.5, tokens::ACCENT));
+        painter.circle_stroke(center, radius, Stroke::new(1.5, tokens::accent()));
         let caught = self.action.is_some_and(|a| a.kind == Kind::Anchor && !a.caught.is_empty());
-        painter.circle_filled(center, 1.6, if caught { tokens::OVERLAY_LINE } else { tokens::ACCENT });
+        painter.circle_filled(center, 1.6, if caught { tokens::OVERLAY_LINE } else { tokens::accent() });
     }
 
     /// The numbers it has come to.
@@ -427,9 +427,9 @@ fn pill(painter: &Painter, ends: [Pos2; 2], radius: f32, color: Color32) {
 
 /// Where it was: the one look for that in the whole app.
 fn ghost(painter: &Painter, corners: &[Pos2]) {
-    let tint = tokens::faded(tokens::ACCENT, tokens::TINT);
+    let tint = tokens::faded(tokens::accent(), tokens::TINT);
     painter.add(Shape::convex_polygon(corners.to_vec(), tint, Stroke::NONE));
-    dashes(painter, &ring(corners), Stroke::new(tokens::HAIRLINE, tokens::ACCENT), DASH);
+    dashes(painter, &ring(corners), Stroke::new(tokens::HAIRLINE, tokens::accent()), DASH);
 }
 
 /// What there is to see of an empty layer.

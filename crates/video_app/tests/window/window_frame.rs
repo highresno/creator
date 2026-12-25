@@ -68,13 +68,16 @@ fn the_empty_part_moves_the_window_and_a_double_click_fills_the_screen() {
     assert_eq!(asked(&mut bench, &twice), [ViewportCommand::Maximized(true)]);
     bench.settle();
     // A tab is not the bar.
-    let tab = egui::pos2(90.0, 20.0);
-    let there = egui::pos2(160.0, 20.0);
+    let modes = bench.after_modes();
+    let tab = egui::pos2(90.0 + modes, 20.0);
+    let there = egui::pos2(160.0 + modes, 20.0);
     let carried = [(tab, None), (tab, Some(true)), (there, None), (there, None), (tab, None), (tab, Some(false))];
     assert_eq!(asked(&mut bench, &carried), []);
     bench.settle();
     // Nor is a button, also when the pointer slips off it.
-    for from in [egui::pos2(24.0, 20.0), egui::pos2(182.0, 20.0), egui::pos2(1578.0, 20.0)] {
+    for from in
+        [egui::pos2(24.0, 20.0), egui::pos2(100.0, 20.0), egui::pos2(182.0 + modes, 20.0), egui::pos2(1578.0, 20.0)]
+    {
         let to = from + vec2(-60.0, 8.0);
         let slipped = [(from, None), (from, Some(true)), (to, None), (to, None), (to, Some(false))];
         assert_eq!(asked(&mut bench, &slipped), [], "{from}");

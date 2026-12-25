@@ -39,7 +39,7 @@ impl Overlay<'_> {
         let place = app.holder_matrix(holder);
         for shape in shapes.iter().filter(|s| in_mask || draws || picked.contains(&s.id())) {
             let (wide, color) =
-                if picked.contains(&shape.id()) { (THICK, tokens::ACCENT) } else { (THIN, tokens::TEXT_MUTED) };
+                if picked.contains(&shape.id()) { (THICK, tokens::accent()) } else { (THIN, tokens::TEXT_MUTED) };
             self.line(&shape.values.outline(), &place, wide, color);
             if in_mask {
                 self.soft_edge(shape, &place);
@@ -75,12 +75,12 @@ impl Overlay<'_> {
             for handle in [p.before, p.after].into_iter().filter(|[x, y]| x.hypot(*y) > 1e-6) {
                 let end = screen([p.at[0] + handle[0], p.at[1] + handle[1]]);
                 self.stick(screen(p.at), end);
-                self.painter.circle(end, HANDLE, tokens::TEXT, Stroke::new(THICK, tokens::ACCENT));
+                self.painter.circle(end, HANDLE, tokens::TEXT, Stroke::new(THICK, tokens::accent()));
             }
         }
         for (at, spot) in shape.points() {
             let on = picked.contains(&at);
-            let (fill, edge) = if on { (tokens::ACCENT, tokens::HALO) } else { (tokens::TEXT, tokens::ACCENT) };
+            let (fill, edge) = if on { (tokens::accent(), tokens::HALO) } else { (tokens::TEXT, tokens::accent()) };
             let square = Rect::from_center_size(self.stage.to_screen(spot).round(), vec2(2.0 * POINT, 2.0 * POINT));
             self.painter.rect(square, tokens::SQUARE, fill, Stroke::new(THICK, edge), StrokeKind::Middle);
         }
@@ -92,7 +92,7 @@ impl Overlay<'_> {
         self.stick(ends[0], ends[1]);
         for (at, color) in ends.into_iter().zip(line.colors) {
             self.painter.circle(at, GRADIENT_END, tokens::picked(color), Stroke::new(4.0, tokens::HALO));
-            self.painter.circle_stroke(at, GRADIENT_END, Stroke::new(2.0, tokens::ACCENT));
+            self.painter.circle_stroke(at, GRADIENT_END, Stroke::new(2.0, tokens::accent()));
         }
     }
 
@@ -104,19 +104,19 @@ impl Overlay<'_> {
         path.curve_to(side.p1, side.p2, side.p3);
         let points = self.flat(&path, &shape.to_comp);
         points.into_iter().for_each(|(line, _)| {
-            self.painter.add(Shape::line(line, Stroke::new(THIN, tokens::ACCENT)));
+            self.painter.add(Shape::line(line, Stroke::new(THIN, tokens::accent())));
         });
     }
 
     /// What the drag shows that is not in the project yet.
     pub fn drag(&self, view: &DragView) {
         if let Some(outline) = &view.outline {
-            self.line(outline, &Mat3::IDENTITY, THICK, tokens::ACCENT);
+            self.line(outline, &Mat3::IDENTITY, THICK, tokens::accent());
         }
         if let Some([a, b]) = view.box_ {
             let rect = Rect::from_two_pos(self.stage.to_screen(a), self.stage.to_screen(b));
-            self.painter.rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::ACCENT, tokens::TINT));
-            app_ui_kit::paint::frame(self.painter, rect, tokens::SQUARE, tokens::ACCENT);
+            self.painter.rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::accent(), tokens::TINT));
+            app_ui_kit::paint::frame(self.painter, rect, tokens::SQUARE, tokens::accent());
         }
         let body = self.stage.open;
         for guide in &view.guides {
@@ -130,7 +130,7 @@ impl Overlay<'_> {
                     [Pos2::new(body.left(), y), Pos2::new(body.right(), y)]
                 }
             };
-            self.painter.line_segment(ends, Stroke::new(tokens::HAIRLINE, tokens::ACCENT));
+            self.painter.line_segment(ends, Stroke::new(tokens::HAIRLINE, tokens::accent()));
         }
     }
 
@@ -143,16 +143,16 @@ impl Overlay<'_> {
                 continue;
             }
             self.painter.line_segment(ends, Stroke::new(RANGE + HALO_MORE, tokens::HALO));
-            self.painter.line_segment(ends, Stroke::new(RANGE, tokens::ACCENT));
+            self.painter.line_segment(ends, Stroke::new(RANGE, tokens::accent()));
             let knob = if handle.which == "start" { top } else { bottom };
-            self.painter.circle(knob, RANGE_KNOB, tokens::ACCENT, Stroke::new(THICK, tokens::HALO));
+            self.painter.circle(knob, RANGE_KNOB, tokens::accent(), Stroke::new(THICK, tokens::HALO));
         }
     }
 
     /// From a point to its handle.
     fn stick(&self, from: Pos2, to: Pos2) {
         self.painter.line_segment([from, to], Stroke::new(THIN + HALO_MORE, tokens::HALO));
-        self.painter.line_segment([from, to], Stroke::new(THIN, tokens::ACCENT));
+        self.painter.line_segment([from, to], Stroke::new(THIN, tokens::accent()));
     }
 
     pub fn line(&self, path: &BezPath, to_comp: &Mat3, wide: f32, color: Color32) {

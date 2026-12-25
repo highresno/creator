@@ -1,9 +1,11 @@
 //! THE ONLY PLACE with raw colours, sizes, corners and fonts, named for what they are FOR. The values are the
 //! prototype's (`shared/tokens.css` there). Change one here and it changes everywhere. Dark only, no shadows.
 
+mod accents;
 mod labels;
 mod surfaces;
 
+pub use accents::*;
 use app_color::Picked;
 use egui::{Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, Style};
 pub use labels::label_of;
@@ -22,9 +24,6 @@ pub const TEXT: Color32 = grey(0xEE_EE_F2);
 pub const TEXT_MUTED: Color32 = grey(0x96_96_A2);
 
 // ---------- colours with a meaning ----------
-/// On, selected, active. The playhead.
-pub const ACCENT: Color32 = grey(0xB9_A5_F6);
-pub const ON_ACCENT: Color32 = grey(0x14_12_1C);
 /// Keyframes, and a value that has one here.
 pub const KEY: Color32 = grey(0xE8_C5_47);
 /// Auto keying is on.
@@ -47,7 +46,7 @@ pub const LABELS: [(&str, Color32); 8] = [
 ];
 /// The knob of a slider in the settings.
 pub const SLIDER_KNOB: f32 = 12.0;
-pub const BRAND: [Color32; 4] = [grey(0x29_25_38), grey(0x9B_7F_E8), ACCENT, grey(0xDC_D2_FB)];
+pub const BRAND: [Color32; 4] = [grey(0x29_25_38), grey(0x9B_7F_E8), grey(0xB9_A5_F6), grey(0xDC_D2_FB)];
 
 // ---------- the picture ----------
 pub const CHECKER_SIZE: f32 = 8.0;
@@ -138,6 +137,8 @@ pub const AREA_SNAP: f32 = 14.0;
 /// The widest a comp's tab gets.
 pub const TAB_MAX: f32 = 220.0;
 pub const PANEL_TAB_MAX: f32 = 180.0;
+/// The widest one of the modes gets on the top bar.
+pub const MODE_TAB_MAX: f32 = 96.0;
 pub const TAB: f32 = 26.0;
 pub const FIELD_WIDTH: f32 = 64.0;
 /// What a name of a value keeps when the numbers beside it are long.
@@ -571,7 +572,7 @@ fn style(style: &mut Style) {
     look.text_edit_bg_color = Some(Color32::TRANSPARENT);
     look.window_stroke = Stroke::new(HAIRLINE, surface_overlay());
     look.menu_corner_radius = RADIUS_FLOATING;
-    look.selection.bg_fill = mix(ACCENT, 0.35, surface());
+    look.selection.bg_fill = mix(accent(), 0.35, surface());
     look.selection.stroke = Stroke::new(HAIRLINE, TEXT);
     look.text_cursor.stroke = Stroke::new(HAIRLINE, TEXT);
     look.window_corner_radius = RADIUS;

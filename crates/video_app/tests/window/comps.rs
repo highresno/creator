@@ -58,14 +58,15 @@ fn a_double_click_goes_in_and_the_path_goes_back() {
 fn a_tab_is_dragged_to_another_place_and_renamed_where_it_stands() {
     let mut bench = Bench::with(&["comp.new", "comp.new", "comp.new"]);
     let before = bench.window().desk.app.open_comps();
-    bench.carry([90.0, 20.0], [330.0, 20.0]);
+    let modes = bench.after_modes();
+    bench.carry([90.0 + modes, 20.0], [330.0 + modes, 20.0]);
     bench.picture("comp_tab_dragged");
-    bench.let_go([330.0, 20.0]);
+    bench.let_go([330.0 + modes, 20.0]);
     let after = bench.window().desk.app.open_comps();
     assert_ne!(after, before);
     assert_eq!(after.iter().copied().collect::<std::collections::BTreeSet<_>>().len(), 3);
     assert_ne!(after[0], before[0]);
-    bench.press_twice(94.0, 20.0);
+    bench.press_twice(94.0 + modes, 20.0);
     bench.write("Titles");
     bench.key(Modifiers::NONE, Key::Enter);
     let project = bench.window().desk.app.store.project().clone();

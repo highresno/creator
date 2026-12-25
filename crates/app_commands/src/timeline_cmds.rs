@@ -73,9 +73,10 @@ fn nudge(id: &'static str, by: i64, need: fn(&App) -> Result<(), Reason>) -> Com
         }
         let (Some(shift), Some(comp)) = (room::step(app, by, 0), app.comp().cloned()) else { return Ok(()) };
         let clips = room::clips_of(&comp, &app.targets());
-        let open = app.opened();
-        app.store
-            .edit_joined(id, place, join, |e| room::put(e, comp.id, &clips, shift, &|t| room::stepped_on(&open, t)))
+        let (open, frame) = (app.opened(), app.session.frame);
+        app.store.edit_joined(id, place, join, |e| {
+            room::put(e, comp.id, &clips, shift, &|t| room::stepped_on(&open, t), frame)
+        })
     })
 }
 

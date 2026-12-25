@@ -191,7 +191,7 @@ pub(super) fn row(list: Rect, top: f32) -> Rect {
 fn ground(ui: &Ui, rect: Rect, response: &Response, look: &Look<'_>) -> app_ui_kit::Color32 {
     let painter = ui.painter();
     let (ground, sign, color) = match (look.on, response.hovered()) {
-        (true, _) => (Some(tokens::faded(tokens::ACCENT, tokens::TINT)), tokens::ACCENT, tokens::ACCENT),
+        (true, _) => (Some(tokens::faded(tokens::accent(), tokens::TINT)), tokens::accent(), tokens::accent()),
         (_, true) => (Some(tokens::surface_raised()), tokens::TEXT, tokens::TEXT),
         _ => (None, tokens::TEXT_MUTED, tokens::TEXT),
     };

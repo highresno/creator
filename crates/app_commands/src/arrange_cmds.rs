@@ -242,8 +242,9 @@ fn can_follow(app: &App) -> Result<(), Reason> {
 fn in_a_row(app: &mut App) -> Result<(), EditError> {
     let (all, Some(comp)) = (after_each_other(app), app.comp().map(|c| c.id)) else { return Ok(()) };
     let end = all.iter().map(|(clip, shift)| clip.span.moved(shift.by).end).max();
+    let frame = app.session.frame;
     app.store.edit("layer.in_a_row", app.place(), |e| {
-        all.iter().try_for_each(|(clip, shift)| put(e, comp, &[*clip], *shift, &|_| Lands::Beside))?;
+        all.iter().try_for_each(|(clip, shift)| put(e, comp, &[*clip], *shift, &|_| Lands::Beside, frame))?;
         let range = &mut e.comp(comp)?.range;
         range.end = range.end.max(end.unwrap_or(range.end));
         Ok(())

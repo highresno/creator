@@ -3,9 +3,10 @@
 use crate::comp_menus;
 use crate::docking::{Docking, Layouts};
 use crate::updates::UpdateButton;
+use app_commands::Mode;
 use app_labels::text as label;
 use app_project::{CompId, Thing};
-use app_ui_kit::buttons::{Button, command_button, tip, word_tab};
+use app_ui_kit::buttons::{Button, chosen_tab, command_button, tip, word_tab};
 use app_ui_kit::icons::{self, icon};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::{frame, standing_line, width};
@@ -13,13 +14,15 @@ use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::text_input::{self, Typing};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::window_frame;
-use app_ui_kit::{Align, Desk, Id, PointerButton, Rect, Response, Sense, Ui, brand, keys, pos2, rename, vec2};
+use app_ui_kit::{Align, Desk, Id, PointerButton, Pos2, Rect, Response, Sense, Ui, brand, keys, pos2, rename, vec2};
 
 #[derive(Default)]
 pub struct TopBar {
     /// The layout he is writing a new name for.
     renames: Option<(usize, String)>,
     pub updates: UpdateButton,
+    /// What Edit and Composite take beside the sign of the app.
+    modes_width: f32,
 }
 
 /// The menus behind the sign of the app, a line between the groups.
@@ -50,9 +53,10 @@ impl TopBar {
         app_menu(ui, desk, Rect::from_min_size(bar.min + vec2(8.0, 4.0), vec2(tokens::TILE, tokens::TILE)));
         let bar = window_frame::buttons(ui, bar);
         let bar = self.updates.show(ui, desk, bar);
+        self.modes_width = modes(ui, desk, pos2(bar.left() + SIGN, bar.top() + 6.0)) + tokens::SPACE_2;
         let layouts = self.layouts(ui, desk, bar, docking);
         let end = layouts - tokens::SPACE_2 - tokens::WINDOW_GRIP;
-        let room = Rect::from_min_max(pos2(bar.left() + SIGN, bar.top()), pos2(end, bar.bottom()));
+        let room = Rect::from_min_max(pos2(bar.left() + SIGN + self.modes_width, bar.top()), pos2(end, bar.bottom()));
         let tabs = self.comps(ui, desk, room);
         // Only where nothing stands: a press that slips off a button must not move the window.
         let empty = window_frame::bar(ui, bar.with_min_x(tabs).with_max_x(layouts));
@@ -121,7 +125,7 @@ impl TopBar {
             frame(painter, rect, tokens::RADIUS, tokens::border());
         }
         let color = if current || over { tokens::TEXT } else { tokens::TEXT_MUTED };
-        let sign = if current { tokens::ACCENT } else { color };
+        let sign = if current { tokens::accent() } else { color };
         icon(painter, "command.comp.switch", rect.left_center() + vec2(17.0, 0.0), tokens::ICON, sign);
         let words = rect.with_min_x(rect.left() + 33.0).with_max_x(rect.right() - CLOSE - 8.0);
         rename::name(ui, desk, Thing::Comp(comp), words, Type::Menu, color);
@@ -152,9 +156,16 @@ impl TopBar {
             self.renames = Some((n, name_of(&docking.layouts, n)));
         }
         let mut right = bar.right() - 8.0;
-        let names: Vec<_> = (0..docking.layouts.all().len()).map(|n| name_of(&docking.layouts, n)).collect();
-        let widths: Vec<f32> = names.iter().map(|name| width(ui.painter(), name, Type::Menu) + 24.0).collect();
-        let shown = that_fit(&widths, Some(docking.layouts.current_place()), bar.width() - NOT_LAYOUTS);
+        // Those of the mode he is in, by their places among all.
+        let here = docking.layouts.in_mode();
+        let names: Vec<_> = here.iter().map(|n| name_of(&docking.layouts, *n)).collect();
+        let room = bar.width() - NOT_LAYOUTS - self.modes_width;
+        // A long name is cut in a narrow window, so that there is always room to take hold of it.
+        let most = (room - tokens::TAB - tokens::SPACE_1 - 2.0).max(tokens::WINDOW_GRIP);
+        let wide = |name: &String| (width(ui.painter(), name, Type::Menu) + 24.0).min(most);
+        let widths: Vec<f32> = names.iter().map(wide).collect();
+        let open = here.iter().position(|n| *n == docking.layouts.current_place());
+        let shown = that_fit(&widths, open, room);
         let mut stand: Vec<_> = shown
             .iter()
             .rev()
@@ -168,7 +179,8 @@ impl TopBar {
         stand.reverse();
         let list = ui.scope_id().with("layouts");
         let order = reorder::run(ui, list, Along::X, &stand);
-        for (place, (n, rect)) in shown.iter().copied().zip(order.places.iter().copied()).enumerate() {
+        let places: Vec<usize> = shown.iter().filter_map(|n| here.get(*n)).copied().collect();
+        for (place, (n, rect)) in places.iter().copied().zip(order.places.iter().copied()).enumerate() {
             let words = name_of(&docking.layouts, n);
             if let Some(new) = self.writing(ui, n, rect) {
                 docking.layouts.rename(n, &new);
@@ -195,13 +207,13 @@ impl TopBar {
             }
         }
         if let Some(new) = order.dropped {
-            docking.layouts.reorder(&in_all(names.len(), &shown, &new));
+            docking.layouts.reorder(&in_all(docking.layouts.all().len(), &places, &new));
         }
         if shown.len() < names.len() {
             let at = pos2(right - tokens::TAB, bar.top() + TAB_TOP);
             let arrow = Rect::from_min_size(at, vec2(tokens::TAB, tokens::TAB));
             let hidden =
-                names.iter().enumerate().filter(|(n, _)| !shown.contains(n)).map(|(n, name)| (n, name.as_str()));
+                names.iter().enumerate().filter(|(n, _)| !shown.contains(n)).map(|(n, name)| (here[n], name.as_str()));
             if let Some(n) = more(ui, "more_layouts", arrow, "menu.more_layouts", hidden) {
                 docking.open_layout(n);
             }
@@ -230,6 +242,25 @@ impl TopBar {
 
 fn name_of(layouts: &Layouts, n: usize) -> String {
     layouts.all().get(n).map(|l| app_labels::name(&l.name, None)).unwrap_or_default()
+}
+
+/// Edit and Composite. Gives how much room they take.
+fn modes(ui: &Ui, desk: &mut Desk, at: Pos2) -> f32 {
+    let words = [label("in_menu.mode.edit"), label("in_menu.mode.composite")];
+    let wide = words.map(|w| (width(ui.painter(), w, Type::Menu) + 24.0).min(tokens::MODE_TAB_MAX));
+    let whole = Rect::from_min_size(at, vec2(wide.iter().sum(), tokens::CONTROL));
+    ui.painter().rect_filled(whole, tokens::RADIUS, tokens::surface());
+    frame(ui.painter(), whole, tokens::RADIUS, tokens::border());
+    let mut left = whole.left();
+    for ((mode, words), wide) in Mode::ALL.into_iter().zip(words).zip(wide) {
+        let rect = Rect::from_min_size(pos2(left, whole.top()), vec2(wide, whole.height()));
+        left = rect.right();
+        let response = chosen_tab(ui, ui.scope_id().with(mode.command()), rect, words, desk.app.mode() == mode);
+        if response.clicked() && desk.app.mode() != mode {
+            desk.run(mode.command());
+        }
+    }
+    whole.width()
 }
 
 /// The menu on a layout, which is the one in front. Says whether he wants to write a new name.

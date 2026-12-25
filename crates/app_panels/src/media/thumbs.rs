@@ -42,7 +42,7 @@ pub fn picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along:
 fn line(painter: &Painter, rect: Rect, along: Along) {
     if let Some(along) = along {
         let x = (rect.left() + along * rect.width()).floor();
-        paint::standing_line(painter, x, rect.top(), rect.bottom(), tokens::ACCENT);
+        paint::standing_line(painter, x, rect.top(), rect.bottom(), tokens::accent());
     }
 }
 

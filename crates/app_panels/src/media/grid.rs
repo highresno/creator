@@ -75,7 +75,7 @@ impl Media {
             thumbs::missing_sign(ui.painter(), picture);
         }
         if picked {
-            let line = Stroke::new(tokens::MARKED, tokens::ACCENT);
+            let line = Stroke::new(tokens::MARKED, tokens::accent());
             ui.painter().rect_stroke(picture.expand(1.0), tokens::RADIUS, line, StrokeKind::Outside);
         } else {
             let color = if response.hovered() { tokens::BORDER_CONTROL } else { tokens::border() };
@@ -87,7 +87,7 @@ impl Media {
         );
         let middle: Pos2 = pos2(row.left() + tokens::LABEL_SWATCH / 2.0, row.center().y);
         let row = row.with_min_x(row.left() + thumbs::label(ui.painter(), entry, middle));
-        self.name(ui, desk, entry, row, if picked { tokens::ACCENT } else { tokens::TEXT });
+        self.name(ui, desk, entry, row, if picked { tokens::accent() } else { tokens::TEXT });
         if desk.app.session.media.view.info_line {
             let line = Rect::from_min_size(row.left_bottom() + vec2(0.0, tokens::SPACE_1), vec2(row.width(), INFO));
             self.found_words(ui, line, &entry.info(), (Type::NumberSmall, tokens::TEXT_MUTED));

@@ -100,7 +100,7 @@ impl FilterField {
             ui.ctx().memory_mut(|m| m.request_focus(id));
         }
         let focused = ui.ctx().memory(|m| m.has_focus(id));
-        frame(&painter, field, tokens::RADIUS, if focused { tokens::ACCENT } else { tokens::border() });
+        frame(&painter, field, tokens::RADIUS, if focused { tokens::accent() } else { tokens::border() });
         let sign = Rect::from_min_size(field.min + vec2(tokens::SPACE_2, 0.0), vec2(tokens::ICON, size.y));
         icons::icon_in(&painter, "search", sign, tokens::TEXT_MUTED);
 
@@ -242,13 +242,13 @@ fn chip_strip(ui: &mut Ui, id: Id, strip: Rect, chips: &[String], widths: &[f32]
     let mut taken = None;
     for (n, (words, wide)) in chips.iter().zip(widths).enumerate() {
         let rect = Rect::from_center_size(pos2(left + wide / 2.0, strip.center().y), vec2(*wide, CHIP));
-        inside.painter().rect_filled(rect, tokens::RADIUS_SMALL, tokens::faded(tokens::ACCENT, tokens::TINT));
+        inside.painter().rect_filled(rect, tokens::RADIUS_SMALL, tokens::faded(tokens::accent(), tokens::TINT));
         let at = pos2(rect.left() + tokens::SPACE_1, rect.center().y);
-        text(inside.painter(), at, Align2::LEFT_CENTER, words, Type::LabelStrong, tokens::ACCENT);
+        text(inside.painter(), at, Align2::LEFT_CENTER, words, Type::LabelStrong, tokens::accent());
         let cross = rect.with_min_x(rect.right() - CROSS);
         let button = inside.interact(cross, id.with(("chip", n)), Sense::click());
         let shade = if button.hovered() { 1.0 } else { tokens::HOVER_LINE };
-        let color = tokens::faded(tokens::ACCENT, shade);
+        let color = tokens::faded(tokens::accent(), shade);
         icons::icon(inside.painter(), "close", cross.center(), tokens::ICON_CROSS, color);
         if button.clicked() {
             taken = Some(n);

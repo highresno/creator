@@ -214,6 +214,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Fields and marks that show where something carried will land | `landing::field`, `landing::target`, `landing::carried` | `landing.rs` |
 | The frame of the app's own window: moving it, its three buttons, its edges | `window_frame::{bar, buttons, edges}` | `window_frame.rs` |
 | A window over the panels that he can move: settings, export | `Dialog`; opened by a request: `Opened` | `dialog.rs` |
+| Two or three words of which one always holds, filled: the modes at the top | `buttons::chosen_tab` | `buttons.rs` |
 | Pages and views to choose between | `buttons::nav_row` | `buttons.rs` |
 | What he has chosen in the settings | `App::preferences` | `crates/app_commands/src/preferences.rs` |
 | A row that is not a value of the project | `rows::plain` | `rows.rs` |

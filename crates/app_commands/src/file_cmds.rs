@@ -34,6 +34,7 @@ impl App {
     /// Another project takes the place of this one. How he has set the panels and his tools stays.
     pub fn take_project(&mut self, store: Store) {
         let old = std::mem::take(&mut self.session);
+        self.session.mode = old.mode;
         self.session.auto_key = old.auto_key;
         self.session.view_tool = old.view_tool;
         self.session.media.view = old.media.view;

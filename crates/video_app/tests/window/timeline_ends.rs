@@ -33,7 +33,7 @@ fn the_end_of_a_clip_is_taken_beside_it_and_the_middle_of_a_gap_is_not() {
     });
     done.unwrap();
     app.pick([]);
-    bench.settle();
+    bench.close_tracks();
     let middle = (x(120) + x(123)) / 2.0;
     bench.press(middle, y(1));
     assert_eq!(bench.window().desk.app.picked_gaps().len(), 1);

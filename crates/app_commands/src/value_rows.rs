@@ -3,7 +3,7 @@
 
 use crate::App;
 use app_project::schema::{TRANSFORM, VOLUME};
-use app_project::{Address, GraphId, Item, ItemId, Layer, LayerId, LayerKind, ParamKey, Project, Prop, Thing};
+use app_project::{Address, GraphId, Item, ItemId, Layer, LayerId, LayerKind, ParamKey, Project, Prop, Thing, TrackId};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Values that belong together.
@@ -186,6 +186,12 @@ impl App {
         let project = std::sync::Arc::clone(self.store.project());
         let layers: Vec<_> = self.selected().into_iter().cloned().collect();
         let any_open = layers.iter().any(|l| !self.rows_of(l).is_empty());
+        // On a closed track with several layers there is no row of the layer for them to stand under.
+        let shut = |t: &TrackId| !self.is_open(*t) && self.comp().is_some_and(|c| c.stack(*t).len() > 1);
+        let tracks: BTreeSet<TrackId> = layers.iter().map(|l| l.track).filter(shut).collect();
+        if !any_open {
+            self.open_tracks(&tracks.into_iter().collect::<Vec<_>>(), true);
+        }
         for layer in layers {
             let values = if any_open { BTreeSet::new() } else { worth_showing(&project, &layer) };
             self.session.timeline.rows.insert(layer.id, OpenRows { values, ..OpenRows::default() });

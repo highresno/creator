@@ -103,9 +103,9 @@ fn pill(ui: &mut Ui, desk: &mut Desk, route: &Route, i: usize, rect: Rect, ways:
     let response = ui.interact(rect, id, Sense::click());
     let is_open = Some(step.comp) == desk.app.session.comp;
     let (fill, edge) =
-        if is_open { (tokens::ACCENT, tokens::ACCENT) } else { (tokens::surface(), tokens::BORDER_CONTROL) };
+        if is_open { (tokens::accent(), tokens::accent()) } else { (tokens::surface(), tokens::BORDER_CONTROL) };
     let color = match (is_open, ui.rect_contains_pointer(rect)) {
-        (true, _) => tokens::ON_ACCENT,
+        (true, _) => tokens::on_accent(),
         (_, true) => tokens::TEXT,
         _ => tokens::TEXT_MUTED,
     };
@@ -155,7 +155,7 @@ fn line(ui: &mut Ui, desk: &mut Desk, route: &Route, i: usize, left: f32) -> Cho
     let response = tip(ui.interact(rect, id, Sense::click()), label("path.same_place"), None);
     let hot = response.hovered() || menu::is_open(ui.ctx(), id);
     let (high, color) =
-        if hot { (tokens::PATH_LINE_HOT, tokens::ACCENT) } else { (tokens::HAIRLINE, tokens::BORDER_CONTROL) };
+        if hot { (tokens::PATH_LINE_HOT, tokens::accent()) } else { (tokens::HAIRLINE, tokens::BORDER_CONTROL) };
     let thin = Rect::from_center_size(rect.center(), vec2(tokens::PATH_LINE, high));
     ui.painter().rect_filled(thin, tokens::SQUARE, color);
     if response.clicked() {

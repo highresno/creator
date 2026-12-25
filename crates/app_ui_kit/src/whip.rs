@@ -37,7 +37,7 @@ pub fn whip(ui: &Ui, desk: &mut Desk, id: Id, rect: Rect, (sign, words): (&str, 
         let over_all = ui.ctx().layer_painter(LayerId::new(Order::Tooltip, id));
         let from = on_screen(ui, rect).center();
         over_all.line_segment([from, to], Stroke::new(tokens::WHIP + 2.0 * tokens::HAIRLINE, tokens::HALO));
-        over_all.line_segment([from, to], Stroke::new(tokens::WHIP, tokens::ACCENT));
+        over_all.line_segment([from, to], Stroke::new(tokens::WHIP, tokens::accent()));
     }
     ui.ctx().request_repaint();
     None

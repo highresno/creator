@@ -100,7 +100,7 @@ fn draw(ui: &Ui, desk: &Desk, sight: &Sight, landings: &[Landing]) {
         ghost(ui.painter(), rect);
         let name = app_labels::thing(desk.app.store.project(), landing.thing);
         let room = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
-        text_in(ui.painter(), room, Align2::LEFT_CENTER, &name, Type::Small, tokens::ACCENT);
+        text_in(ui.painter(), room, Align2::LEFT_CENTER, &name, Type::Small, tokens::accent());
     }
     sight.landing_line(ui.painter(), first);
 }

@@ -80,7 +80,7 @@ fn takes_carried(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect) {
     let may = desk.app.may_point_at(field.at);
     let thing = carried.iter().copied().find(|t| may.contains(t));
     if let Some(thing) = thing.filter(|_| carry::over(ui, rect).is_some()) {
-        frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
+        frame(ui.painter(), rect, tokens::RADIUS, tokens::accent());
         if carry::dropped_on(ui, rect).is_some() {
             put(desk, field, false, Value::Ref(Some(thing)));
         }

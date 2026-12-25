@@ -209,7 +209,7 @@ impl Timeline {
         let seen = parts.ruler.union(parts.clips);
         inside(ui, seen, "playhead", |ui| {
             let at = sight.at(desk.app.session.frame).round();
-            standing_line(ui.painter(), at, seen.top(), seen.bottom(), tokens::ACCENT);
+            standing_line(ui.painter(), at, seen.top(), seen.bottom(), tokens::accent());
         });
         self.names_edge(ui, &parts);
         inside(ui, body, "solo", |ui| solo::show(ui, desk, body, parts.clips));

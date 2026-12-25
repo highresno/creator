@@ -75,7 +75,7 @@ impl NumberBox<'_> {
             ruler(ui, rect, self.spec.share(self.shown).unwrap_or(0.0));
         }
         let color = match change {
-            Change::Dragged(_) => tokens::ACCENT,
+            Change::Dragged(_) => tokens::accent(),
             _ => self.ink.filter(|_| !response.hovered()).unwrap_or(tokens::TEXT),
         };
         let middle = if slider { rect.top() + 12.0 } else { rect.center().y };
@@ -245,5 +245,5 @@ fn ruler(ui: &Ui, rect: Rect, along: f64) {
     }
     let x = line.left() + (line.width() - 2.0) * along.clamp(0.0, 1.0) as f32;
     let mark = Rect::from_min_size(pos2(x, line.bottom() - 9.0), vec2(2.0, 9.0));
-    painter.rect_filled(mark, tokens::SQUARE, tokens::ACCENT);
+    painter.rect_filled(mark, tokens::SQUARE, tokens::accent());
 }

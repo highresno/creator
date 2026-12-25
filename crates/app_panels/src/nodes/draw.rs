@@ -90,7 +90,7 @@ impl Scene<'_> {
         let left = if self.pulled.as_ref() == Some(&wire.to) { tokens::PULLED_OUT } else { 1.0 };
         let is_value = !matches!(wire.flow, Flow::Picture | Flow::Any);
         let (wide, color) = match (is_hot, is_value) {
-            (true, _) => (tokens::WIRE_HOT, tokens::ACCENT),
+            (true, _) => (tokens::WIRE_HOT, tokens::accent()),
             (_, true) => (tokens::WIRE_VALUE, tokens::TEXT_MUTED),
             _ => (tokens::WIRE, tokens::TEXT_MUTED),
         };
@@ -114,8 +114,8 @@ impl Scene<'_> {
             let all = body.iter().copied().chain([*start, *end]);
             let Some([low, high]) = self.board.around(all) else { continue };
             let rect = Rect::from_min_max(point(low), point(high)).expand(tokens::REPEAT_ROOM * (inside as f32 + 1.0));
-            ui.painter().rect_filled(rect, tokens::RADIUS_SMALL, tokens::faded(tokens::ACCENT, tokens::LANDING));
-            frame(ui.painter(), rect, tokens::RADIUS_SMALL, tokens::faded(tokens::ACCENT, tokens::TINT_EDGE));
+            ui.painter().rect_filled(rect, tokens::RADIUS_SMALL, tokens::faded(tokens::accent(), tokens::LANDING));
+            frame(ui.painter(), rect, tokens::RADIUS_SMALL, tokens::faded(tokens::accent(), tokens::TINT_EDGE));
         }
     }
 
@@ -130,10 +130,10 @@ impl Scene<'_> {
         let painter = ui.painter();
         let ground = tokens::faded(tint.unwrap_or(tokens::surface()), tokens::FRAME_FILL);
         painter.rect_filled(rect, tokens::RADIUS_SMALL, ground);
-        let edge = if is_picked { tokens::faded(tokens::ACCENT, tokens::TINT_EDGE) } else { tokens::border() };
+        let edge = if is_picked { tokens::faded(tokens::accent(), tokens::TINT_EDGE) } else { tokens::border() };
         frame(painter, rect, tokens::RADIUS_SMALL, edge);
         let color = match (is_picked, tint) {
-            (true, _) => tokens::ACCENT,
+            (true, _) => tokens::accent(),
             (_, Some(_)) => tokens::TEXT,
             _ => tokens::TEXT_MUTED,
         };
@@ -164,7 +164,7 @@ impl Scene<'_> {
             let look = self.board.graph.look(item.id);
             let plain = tokens::mix(tokens::BORDER_CONTROL, 0.5, tokens::surface());
             let is_on = self.is_picked(desk, item.id) || self.looked_at == Some(item.id);
-            let color = if is_on { tokens::ACCENT } else { tint(&look).unwrap_or(plain) };
+            let color = if is_on { tokens::accent() } else { tint(&look).unwrap_or(plain) };
             ui.painter().rect_filled(rect, tokens::RADIUS_SMALL, color);
             for placed in shape.rows.iter().filter(|p| matches!(p.row, Row::Picture)) {
                 super::seen::picture(ui, desk, self.shown, item.id, row_of(rect, placed));
@@ -224,11 +224,11 @@ impl Scene<'_> {
             app_ui_kit::paint::bottom_line(painter, head, tokens::border());
         }
         let is_on = self.is_picked(desk, item.id) || self.looked_at == Some(item.id);
-        frame(painter, rect, tokens::RADIUS_SMALL, if is_on { tokens::ACCENT } else { tokens::BORDER_CONTROL });
+        frame(painter, rect, tokens::RADIUS_SMALL, if is_on { tokens::accent() } else { tokens::BORDER_CONTROL });
     }
 
     fn reroute(&self, ui: &Ui, desk: &Desk, item: &Item, rect: Rect) {
-        let edge = if self.is_picked(desk, item.id) { tokens::ACCENT } else { tokens::TEXT_MUTED };
+        let edge = if self.is_picked(desk, item.id) { tokens::accent() } else { tokens::TEXT_MUTED };
         let (at, radius) = (rect.center(), rect.width() / 2.0);
         ui.painter().circle(at, radius - tokens::HAIRLINE / 2.0, tokens::surface_raised(), hairline(edge));
     }
@@ -283,7 +283,7 @@ impl Scene<'_> {
         let look = self.board.graph.look(item.id);
         let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
         let shade = if self.is_off(desk, item) { tokens::DISABLED } else { 1.0 };
-        let color = if self.is_picked(desk, item.id) { tokens::ACCENT } else { tokens::TEXT };
+        let color = if self.is_picked(desk, item.id) { tokens::accent() } else { tokens::TEXT };
         let sign = if tint(&look).is_some() { tokens::TEXT } else { tokens::TEXT_MUTED };
         let at = inside.left_center() + vec2(tokens::ICON / 2.0, 0.0);
         icon(ui.painter(), &of_part(Family::Node, kind), at, tokens::ICON, tokens::faded(sign, shade));
@@ -306,7 +306,7 @@ impl Scene<'_> {
                 vec2(tokens::ICON, tokens::ICON),
             );
             words.max.x = eye.left() - tokens::SPACE_1;
-            let button = Button::new("eye").icon_size(tokens::ICON_SMALL).color(tokens::ACCENT);
+            let button = Button::new("eye").icon_size(tokens::ICON_SMALL).color(tokens::accent());
             if tip(button.show(ui, id.with("eye"), eye), app_labels::text("nodes.stop_looking"), None).clicked() {
                 desk.app.session.nodes.looked_at = None;
             }
@@ -363,7 +363,7 @@ impl Scene<'_> {
     fn value(&self, ui: &mut Ui, desk: &mut Desk, item: &Item, (spec, names): (&ParamSpec, f32), row: Rect) {
         let at = Address::new(Thing::Item(item.id), &spec.key);
         let wired = desk.app.wired(&at).is_some_and(|w| w.parts != [false; 2]);
-        let color = if wired { tokens::ACCENT } else { tokens::TEXT_MUTED };
+        let color = if wired { tokens::accent() } else { tokens::TEXT_MUTED };
         let line = self.line(item, Side::In, &at.param);
         rows::one(ui, desk, (&at, spec, names), row, |ui, desk, place, words| {
             lines::name(ui, desk, line.as_ref(), words, place, (Type::Label, color));
@@ -411,9 +411,9 @@ fn socket(ui: &Ui, plug: &Plug, at: Pos2, (hovered, is_target, is_dot): (bool, b
     let is_on = hovered || is_target;
     let left = if is_new && !is_on { tokens::SOCKET_NEW } else { 1.0 };
     let (fill, edge) = if is_on && !is_new {
-        (tokens::ACCENT, tokens::ACCENT)
+        (tokens::accent(), tokens::accent())
     } else {
-        let edge = if is_on { tokens::ACCENT } else { tokens::TEXT_MUTED };
+        let edge = if is_on { tokens::accent() } else { tokens::TEXT_MUTED };
         (tokens::surface_overlay(), edge)
     };
     let (fill, line) = (tokens::faded(fill, left), hairline(tokens::faded(edge, left)));
@@ -435,7 +435,7 @@ fn socket(ui: &Ui, plug: &Plug, at: Pos2, (hovered, is_target, is_dot): (bool, b
         painter.circle(at, radius, fill, line);
     }
     if is_target {
-        painter.circle_stroke(at, size / 2.0 + tokens::SPACE_1, hairline(tokens::ACCENT));
+        painter.circle_stroke(at, size / 2.0 + tokens::SPACE_1, hairline(tokens::accent()));
     }
 }
 
@@ -455,7 +455,7 @@ pub(super) fn dashed(ui: &Ui, line: &[[f64; 2]], color: Color32) {
 }
 
 pub(super) fn pull(ui: &Ui, from: [f64; 2], to: [f64; 2]) {
-    dashed(ui, &wire::loose(from, to), tokens::ACCENT);
+    dashed(ui, &wire::loose(from, to), tokens::accent());
 }
 
 /// The name of an input as he gave it, or the app's.

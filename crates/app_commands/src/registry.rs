@@ -44,6 +44,7 @@ fn all() -> Vec<Command> {
         crate::shape_cmds::commands(),
         crate::text_cmds::commands(),
         crate::time_cmds::commands(),
+        crate::mode::commands(),
         crate::timeline_cmds::commands(),
         crate::track_cmds::commands(),
         crate::value_cmds::commands(),

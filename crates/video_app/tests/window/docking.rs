@@ -189,10 +189,11 @@ fn comps_have_tabs() {
     let mut bench = Bench::with(&["comp.new"; 14]);
     bench.picture("comp_tabs");
     let open = bench.window().desk.app.open_comps();
-    bench.press(110.0, 20.0);
+    let first = 110.0 + bench.after_modes();
+    bench.press(first, 20.0);
     assert_eq!(bench.window().desk.app.session.comp, Some(open[0]));
-    bench.click(PointerButton::Middle, pos2(110.0, 20.0));
+    bench.click(PointerButton::Middle, pos2(first, 20.0));
     assert_eq!(bench.window().desk.app.open_comps(), open[1..]);
-    bench.click(PointerButton::Secondary, pos2(110.0, 20.0));
+    bench.click(PointerButton::Secondary, pos2(first, 20.0));
     bench.picture("comp_tab_menu");
 }

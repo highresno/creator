@@ -244,7 +244,7 @@ fn draw_stops(painter: &Painter, strip: Rect, under: Rect, now: &Gradient, state
     };
     for (i, stop) in now.stops.iter().enumerate() {
         let on = state.picked == Some(i);
-        let edge = if on { tokens::ACCENT } else { tokens::TEXT_MUTED };
+        let edge = if on { tokens::accent() } else { tokens::TEXT_MUTED };
         if on {
             frame(painter, tile(stop.at).expand(tokens::HAIRLINE), tokens::RADIUS, edge);
         }
@@ -253,7 +253,7 @@ fn draw_stops(painter: &Painter, strip: Rect, under: Rect, now: &Gradient, state
     if let Some(stop) = state.going {
         let [r, g, b, a] = stop.color;
         let faint = [r, g, b, a * f64::from(tokens::GOING)];
-        swatch::draw(painter, tile(stop.at), faint, tokens::faded(tokens::ACCENT, tokens::GOING));
+        swatch::draw(painter, tile(stop.at), faint, tokens::faded(tokens::accent(), tokens::GOING));
     }
 }
 

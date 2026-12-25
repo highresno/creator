@@ -295,8 +295,10 @@ fn ends(comp: &Comp, seams: Vec<Seam>, by: i64, open: IsOpen<'_>) -> Vec<Becomes
             (None, Some(l)) if !is_open => seen(l, End::Start),
             _ => at,
         };
-        // Farther out it would only go on under what hides it.
-        if seen != at && (seen < at) == (by > 0) {
+        // Farther out it would only go on under what hides it, and one that is hidden all of the way has no end to see.
+        let is_seen = |l: &Arc<Layer>| l.span.start < seen && seen < l.span.end;
+        let is_out = by == 0 || (seen < at) == (by > 0);
+        if seen != at && (is_out || !before.iter().chain(&after).all(is_seen)) {
             continue;
         }
         let low = match &before {
@@ -522,6 +524,16 @@ mod tests {
         assert_eq!(s.after(&[0], Cut::Trim(End::Finish), 10)[0], (0, 50, 0), "longer it would only be hidden");
         assert_eq!(s.after(&[1], Cut::Trim(End::Start), -10)[1], (30, 90, -10), "that lies over the first already");
         assert_eq!(s.after(&[1], Cut::Trim(End::Finish), 90)[1], (40, 120, 0));
+    }
+
+    #[test]
+    fn what_is_not_seen_at_all_on_a_closed_track_is_left_alone_and_so_is_an_end_that_came_back() {
+        let mut s = scene(&[(10, 20), (10, 40)]);
+        for (end, by) in [(End::Finish, -2), (End::Start, 2), (End::Finish, 2)] {
+            assert_eq!(s.after(&[0, 1], Cut::Trim(end), by)[0], (10, 20, 0));
+        }
+        let mut s = scene(&[(0, 50), (40, 90)]);
+        assert_eq!(s.after(&[0], Cut::Trim(End::Finish), 0)[0], (0, 50, 0));
     }
 
     #[test]

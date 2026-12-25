@@ -135,7 +135,7 @@ pub(crate) fn line(ui: &mut Ui, row: &Line<'_>) -> Response {
         painter.rect_filled(rect, tokens::RADIUS, tokens::surface_overlay());
     }
     let shade = |color: Color32| if row.grey { tokens::faded(color, tokens::DISABLED) } else { color };
-    let sign = shade(if row.lit || row.current { tokens::ACCENT } else { tokens::TEXT_MUTED });
+    let sign = shade(if row.lit || row.current { tokens::accent() } else { tokens::TEXT_MUTED });
     let left = rect.left() + tokens::SPACE_2;
     icons::icon(painter, row.icon, pos2(left + tokens::ICON / 2.0, rect.center().y), tokens::ICON, sign);
     let words = rect.with_min_x(left + tokens::ICON + tokens::SPACE_3).with_max_x(rect.right() - tokens::SPACE_2);
@@ -144,7 +144,7 @@ pub(crate) fn line(ui: &mut Ui, row: &Line<'_>) -> Response {
     let lines = if row.about.is_empty() { [0.0, 0.0] } else { [-9.0, 9.0] };
     let [top, bottom] = lines.map(|y| words.translate(vec2(0.0, y)));
     let color = match (row.current, row.danger) {
-        (true, _) => tokens::ACCENT,
+        (true, _) => tokens::accent(),
         (_, true) => tokens::DANGER,
         _ => tokens::TEXT,
     };

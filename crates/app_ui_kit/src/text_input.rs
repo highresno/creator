@@ -33,7 +33,7 @@ pub fn bare(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
 /// there until he writes. `true` = he wrote.
 pub fn search(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, hint: &str) -> bool {
     ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface());
-    paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
+    paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::accent());
     let inside = rect.shrink2(egui::vec2(tokens::SPACE_2, 0.0));
     if text.is_empty() {
         paint::text_in(ui.painter(), inside, egui::Align2::LEFT_CENTER, hint, Type::Menu, tokens::TEXT_MUTED);
@@ -49,7 +49,7 @@ pub fn search(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, hint: &str) ->
 pub fn over(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, align: Align) -> Typing {
     let first = !ui.ctx().memory(|m| m.has_focus(id)) && !ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
     ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface());
-    paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
+    paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::accent());
     let response = bare(ui, id, rect.shrink2(egui::vec2(tokens::SPACE_1, 0.0)), text, look, align);
     if first {
         response.request_focus();

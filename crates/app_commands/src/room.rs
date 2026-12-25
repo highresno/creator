@@ -1,7 +1,8 @@
 //! Where clips can go. What he drags goes anywhere but onto a locked track: on an open track it lies over the others, on
 //! a closed one it cuts what is under it. What a key steps, copies or pastes finds a place where nothing is in its way.
 
-use crate::{App, Notice};
+use crate::mode::OPEN_MOST;
+use crate::{App, Mode, Notice};
 use app_project::{Comp, CompId, CopyTo, Edit, EditError, Laid, Lands, LayerId, Project, Span, Thing, TrackId};
 use app_time::Frame;
 use std::collections::{BTreeMap, BTreeSet};
@@ -95,13 +96,15 @@ pub fn step(app: &App, by: i64, up: i64) -> Option<Shift> {
     ways.into_iter().find(|s| fits(comp, &clips, *s, &targets, &|t| app.is_open(t)))
 }
 
-/// Moves clips. `lands` = what they do with the others there; the tracks he sees no rows of say so.
+/// Moves clips. `lands` = what they do with the others there. What hung on
+/// one that goes away stays as it is at `frame`.
 pub fn put(
     e: &mut Edit<'_>,
     comp: CompId,
     clips: &[Clip],
     shift: Shift,
     lands: &dyn Fn(TrackId) -> Lands,
+    frame: Frame,
 ) -> Result<(), EditError> {
     let before = e.project().comp(comp).cloned().ok_or(EditError::Missing("the comp"))?;
     for clip in clips {
@@ -113,7 +116,7 @@ pub fn put(
     }
     let is_moved = |l: &LayerId| clips.iter().any(|c| c.layer == *l);
     let laid: Vec<Laid> = before.draw_order().iter().map(|l| l.id).filter(is_moved).map(|l| (l, None)).collect();
-    e.lay(&before, &laid, lands, Frame(0))
+    e.lay(&before, &laid, lands, frame)
 }
 
 /// The copies of `clips`, laid as `lands` says. The first of them at the back.
@@ -123,10 +126,11 @@ fn lay_copies(
     clips: &[Clip],
     made: &[LayerId],
     lands: &dyn Fn(TrackId) -> Lands,
+    frame: Frame,
 ) -> Result<(), EditError> {
     let of = |l: LayerId| clips.iter().zip(made).find(|(c, _)| c.layer == l).map(|(_, new)| (*new, Some(l)));
     let laid: Vec<Laid> = before.draw_order().iter().filter_map(|l| of(l.id)).collect();
-    e.lay(before, &laid, lands, Frame(0))
+    e.lay(before, &laid, lands, frame)
 }
 
 /// Copies of clips from this or an earlier state of the project. A copy that has a number gets a number of its own.
@@ -183,7 +187,11 @@ fn give_numbers(e: &mut Edit<'_>, comp: CompId, made: &[LayerId]) -> Result<(), 
 impl App {
     /// He sees a row for each layer on this track, and there they may lie over each other.
     pub fn is_open(&self, track: TrackId) -> bool {
-        self.session.timeline.open.get(&track).copied().unwrap_or_default()
+        let few = || {
+            let on = self.comp().map_or(0, |c| c.layers().filter(|l| l.track == track).count());
+            self.mode() == Mode::Composite && on <= OPEN_MOST
+        };
+        self.session.timeline.open.get(&track).copied().unwrap_or_else(few)
     }
 
     /// Shows a row for each layer on these tracks, or all of them on one. It changes nothing in the project.
@@ -194,6 +202,18 @@ impl App {
     /// The same for the track of an arrow he clicks: all picked ones when it is one of them.
     pub fn toggle_open(&mut self, track: TrackId) {
         self.open_tracks(&self.tracks_with(track), !self.is_open(track));
+    }
+
+    /// Which tracks are open from the start is decided once, when he first sees them: none folds up or opens under his
+    /// hands because of what he puts on it or takes away.
+    pub fn settle_tracks(&mut self) {
+        if self.mode() != Mode::Composite || self.store.is_dragging() {
+            return;
+        }
+        let known = &self.session.timeline.open;
+        let tracks = self.comp().into_iter().flat_map(|c| &c.tracks).map(|t| t.id);
+        let new: Vec<_> = tracks.filter(|t| !known.contains_key(t)).map(|t| (t, self.is_open(t))).collect();
+        self.session.timeline.open.extend(new);
     }
 
     /// The open tracks now, for a change that must not ask again on the way.
@@ -210,16 +230,17 @@ impl App {
             if to == Shift::default() {
                 return Ok(to);
             }
+            self.settle_tracks();
             self.store.begin_drag("step.move_layers", self.place())?;
         }
-        let (comp, open) = (self.session.comp, self.opened());
+        let (comp, open, frame) = (self.session.comp, self.opened(), self.session.frame);
         self.store.drag(|e| {
             let id = comp.ok_or(EditError::Missing("the comp"))?;
             let home = e.project().comp(id).cloned().ok_or(EditError::Missing("the comp"))?;
             let clips = clips_of(&home, layers);
             let shift = nearest(&home, &clips, to, last);
             if shift != Shift::default() {
-                put(e, id, &clips, shift, &|t| dropped_on(&open, t))?;
+                put(e, id, &clips, shift, &|t| dropped_on(&open, t), frame)?;
             }
             Ok(shift)
         })
@@ -244,10 +265,10 @@ impl App {
         if !can_go(&comp, &clips, to) {
             return Ok(());
         }
-        let (from, open) = (std::sync::Arc::clone(self.store.project()), self.opened());
+        let (from, open, frame) = (std::sync::Arc::clone(self.store.project()), self.opened(), self.session.frame);
         let made = self.store.edit("step.copy_layers", self.place(), |e| {
             let made = copy(e, &from, comp.id, &clips, to)?;
-            lay_copies(e, &comp, &clips, &made, &|t| dropped_on(&open, t))?;
+            lay_copies(e, &comp, &clips, &made, &|t| dropped_on(&open, t), frame)?;
             Ok(made)
         })?;
         self.pick_new(made);
@@ -358,6 +379,8 @@ mod tests {
     /// Solids from and to these frames, each on the track with this number.
     pub(crate) fn clips(spans: &[(usize, i64, i64)]) -> (App, Vec<LayerId>) {
         let (mut app, registry) = (App::default(), Registry::default());
+        // Tracks are closed there.
+        app.set_mode(Mode::Edit);
         registry.run("comp.new", &mut app).unwrap();
         let comp = app.session.comp.unwrap();
         let made = app.store.edit("setup", app.place(), |e| {
@@ -402,6 +425,55 @@ mod tests {
         app.store.end_drag().unwrap();
         app.store.undo();
         assert!(app.store.project().same_content(&before));
+    }
+
+    #[test]
+    fn a_track_does_not_open_or_close_under_his_hands() {
+        let many: Vec<_> = (0..13).map(|n| (0, 20 * n, 20 * n + 10)).collect();
+        let (mut app, all) = clips(&many);
+        app.set_mode(Mode::Composite);
+        let track = app.comp().unwrap().tracks[0].id;
+        // Right over the next one: twelve are left, and it still cuts.
+        let to = Shift { by: Frame(20), up: 0 };
+        let last = app.move_clips(&all[..1], to, Shift::default()).unwrap();
+        app.move_clips(&all[..1], to, last).unwrap();
+        assert_eq!(read(&app)[0].len(), 12);
+        app.store.end_drag().unwrap();
+        app.settle_tracks();
+        assert!(!app.is_open(track));
+        // Twelve that are open from the start stay so when one more comes.
+        let (mut app, all) = clips(&many[1..]);
+        app.set_mode(Mode::Composite);
+        app.settle_tracks();
+        app.split_clips(&all[..1], Frame(25)).unwrap();
+        app.settle_tracks();
+        let track = app.comp().unwrap().tracks[0].id;
+        assert!(read(&app)[0].len() == 13 && app.is_open(track));
+    }
+
+    #[test]
+    fn what_hung_on_a_clip_that_is_cut_away_stays_where_it_is_now() {
+        let (mut app, all) = clips(&[(0, 0, 50), (0, 100, 120), (1, 0, 150)]);
+        let (parent, child) = (all[1], all[2]);
+        let place = |layer| app_project::Address::layer(layer, "position");
+        let at = |x: f64| app_project::Value::Pair([x, 0.0]);
+        let made = app.store.edit("setup", app_project::Place::default(), |e| {
+            e.add_key(&place(parent), Frame(0))?;
+            e.set_key(&place(parent), Frame(0), &at(0.0))?;
+            e.set_key(&place(parent), Frame(110), &at(300.0))?;
+            e.set_parent(child, Some(parent), Frame(110))
+        });
+        made.unwrap();
+        app.go_to(Frame(110));
+        let seen = |app: &App| {
+            let moment = app_project::Moment::new(app.session.comp.unwrap(), Frame(110));
+            app_project::Eval::new(app.store.project()).layer_matrix(child, moment)
+        };
+        let before = seen(&app);
+        app.move_clips(&all[..1], Shift { by: Frame(90), up: 0 }, Shift::default()).unwrap();
+        app.store.end_drag().unwrap();
+        assert!(app.store.project().layer(parent).is_none());
+        assert_eq!(seen(&app), before);
     }
 
     #[test]

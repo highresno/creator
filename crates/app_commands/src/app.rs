@@ -19,7 +19,7 @@ use crate::timeline::{CopiedClips, Timeline};
 use crate::typing::Typing;
 use crate::value_search::SavedSearch;
 use crate::view_cmds::USE_AGX;
-use crate::{FreeView, Operation, ViewSettings};
+use crate::{FreeView, Mode, Operation, ViewSettings};
 use app_path::PointAt;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Memory, Moment,
@@ -34,6 +34,8 @@ use std::sync::Arc;
 /// What is open and picked. Not part of the project: never saved with it and never an undo step.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Session {
+    /// How he works now. Ask [`App::mode`], and change it with [`App::set_mode`].
+    pub mode: Mode,
     pub comp: Option<CompId>,
     /// The open comps. Ask [`App::open_comps`].
     pub tabs: Tabs,

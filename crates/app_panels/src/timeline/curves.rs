@@ -132,7 +132,7 @@ fn paint(ui: &Ui, made: &[(f32, Option<[f64; 2]>)], parts: usize, room: Rect) {
             much if much > 1e-9 => room.bottom() - ((n - low) / much) as f32 * room.height(),
             _ => room.center().y,
         };
-        let color = if part == 0 { tokens::ACCENT } else { tokens::faded(tokens::ACCENT, tokens::CURVE_SECOND) };
+        let color = if part == 0 { tokens::accent() } else { tokens::faded(tokens::accent(), tokens::CURVE_SECOND) };
         for run in made.split(|(_, v)| v.is_none()) {
             line(run.iter().filter_map(|(x, v)| Some(pos2(*x, y(of(v.as_ref()?))))).collect(), color);
         }

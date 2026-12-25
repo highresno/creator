@@ -198,7 +198,7 @@ fn new_comp_field(ui: &Ui, desk: &mut Desk, rect: Rect) {
     } else {
         paint::dashed(ui.painter(), place, tokens::BORDER_CONTROL);
     }
-    let color = if over { tokens::ACCENT } else { tokens::TEXT_MUTED };
+    let color = if over { tokens::accent() } else { tokens::TEXT_MUTED };
     icons::icon_in(ui.painter(), "command.media.comp", place, color);
     if over && carry::dropped_on(ui, place).is_some() {
         let done = desk.app.new_comp_of(&desk.app.as_shown(things));
