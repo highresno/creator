@@ -57,7 +57,6 @@ pub const HATCH_DIM: Color32 = Color32::from_rgba_premultiplied(4, 4, 5, 110);
 pub const HATCH_STEP: f32 = 6.0;
 /// Over an area that will be gone.
 pub const SCRIM: Color32 = Color32::from_rgba_premultiplied(4, 4, 5, 95);
-pub const DOT_STEP: f32 = 22.0;
 /// Time outside the comp.
 pub const DIM: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 115);
 /// Between the pixels of the picture, seen from very near.
@@ -372,7 +371,7 @@ pub const PICK_FILL: f32 = 0.12;
 pub const NODES_ZOOM: [f32; 2] = [0.05, 3.0];
 /// Below this nothing on a node can be read, so only its shape and colour are drawn.
 pub const NODES_FAR: f32 = 0.3;
-/// The dots of the canvas are never closer than this.
+/// The dots of a board are never closer than this.
 pub const DOTS_APART: f32 = 12.0;
 pub const NODES_FIT: [f32; 2] = [0.05, 1.5];
 pub const NODES_MARGIN: f32 = 40.0;

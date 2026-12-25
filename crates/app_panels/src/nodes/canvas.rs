@@ -140,7 +140,8 @@ impl Canvas {
         let view = self.look(desk, &shown, room);
         self.last = Some((view, room));
         ui.painter().rect_filled(room, tokens::SQUARE, tokens::bg());
-        let step = grid_step(view.zoom);
+        // Where nodes snap.
+        let step = board::dots_apart(app_commands::nodes::board::GRID as f32, view.zoom);
         dots(ui.painter(), room, view.to_screen(room, Pos2::ZERO), step);
         let at = ui.ctx().pointer_latest_pos().map(|p| numbers(view.to_board(room, p)));
         self.tell(&mut desk.app, &view, room, at);
@@ -517,20 +518,6 @@ impl Canvas {
             _ => {}
         }
     }
-}
-
-/// The dots stand where nodes snap; seen from far there are fewer.
-fn grid_step(zoom: f32) -> f32 {
-    let times = match zoom {
-        z if z < 0.5 => 4.0,
-        z if z < 0.85 => 2.0,
-        _ => 1.0,
-    };
-    let mut step = app_commands::nodes::board::GRID as f32 * zoom * times;
-    while step < tokens::DOTS_APART {
-        step *= 2.0;
-    }
-    step
 }
 
 fn wanted_view(ui: &Ui, seen: Rect, view: &View, room: Rect) -> Option<View> {

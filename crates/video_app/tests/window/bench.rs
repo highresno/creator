@@ -256,6 +256,11 @@ impl Bench {
     /// What is on screen, also written to `target/window/<name>.png` to hold up against `reference/pictures`.
     pub fn picture(&mut self, name: &str) -> Seen {
         self.settle();
+        self.picture_now(name)
+    }
+
+    /// As it is after the last step, also when something still moves.
+    pub fn picture_now(&mut self, name: &str) -> Seen {
         // It gives up after ten seconds, and a graphics card made of software among many tests can need more.
         let began = Instant::now();
         let picture = loop {

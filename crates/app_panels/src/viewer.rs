@@ -189,11 +189,11 @@ impl Viewer {
             draw_in_new_comp(ui, desk, &response);
         }
         let Some(comp) = desk.app.comp().cloned() else { return media_drop::into_new_comp(ui, desk, body) };
-        if desk.app.session.view.dots {
-            guides::dots(ui.painter(), body);
-        }
         self.look_at(&desk.app, comp.id);
         let stage = self.navigate(ui, desk, body, &comp);
+        if desk.app.session.view.dots {
+            guides::dots(ui.painter(), &stage);
+        }
         let sheet = stage.sheet(comp.size);
         let (clean, is_free) = (desk.app.session.view.clean, desk.app.free_view().is_some());
         if !is_free {

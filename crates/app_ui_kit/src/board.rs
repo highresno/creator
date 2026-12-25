@@ -73,12 +73,28 @@ pub fn show<T>(ui: &Ui, name: &str, room: Rect, view: &View, draw: impl FnOnce(&
     shown.inner
 }
 
+/// How far apart the dots of a board are on the screen: they stand on its `grid`, and seen from far there are fewer.
+/// Every other one goes at a time, so those that stay do not move.
+pub fn dots_apart(grid: f32, zoom: f32) -> f32 {
+    let times = match zoom {
+        z if z < 0.5 => 4.0,
+        z if z < 0.85 => 2.0,
+        _ => 1.0,
+    };
+    let mut step = grid * zoom * times;
+    while step < tokens::DOTS_APART {
+        step *= 2.0;
+    }
+    step
+}
+
 /// The dots behind a board. `first` = where one of them is; they are this far from each other.
 pub fn dots(painter: &Painter, room: Rect, first: Pos2, step: f32) {
     let from = (room.min - first) / step;
     let count = room.size() / step;
     let all = (0..=count.y as i32 + 1).flat_map(|y| (0..=count.x as i32 + 1).map(move |x| vec2(x as f32, y as f32)));
-    let dot = |place: Vec2| Rect::from_center_size((first + (from.floor() + place) * step).round(), vec2(2.0, 2.0));
+    // Rounded from the first one, so they all move as one when it does.
+    let dot = |place: Vec2| Rect::from_center_size(first + ((from.floor() + place) * step).round(), vec2(2.0, 2.0));
     // There may be thousands, so they are one shape.
     let mut dots = egui::Mesh::default();
     all.for_each(|p| dots.add_colored_rect(dot(p), tokens::dot()));

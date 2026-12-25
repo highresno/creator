@@ -5,6 +5,7 @@ use super::stage::Stage;
 use app_commands::{Guide, ViewSettings};
 use app_geom::Point;
 use app_project::schema::{ParamSpec, Unit};
+use app_ui_kit::board;
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
 use app_ui_kit::paint::arc;
@@ -15,6 +16,8 @@ const SAFE_DASH: [f32; 2] = [6.0, 4.0];
 const CROSS: f64 = 0.04;
 /// After this many turns there is nothing left to see.
 const TURNS: usize = 12;
+/// At this zoom the dots are as in Nodes at 100 %: about where a whole comp in 4K is seen.
+const DOTS_USUAL: f32 = 0.25;
 
 fn menu_id() -> Id {
     Id::unique("composition_guides")
@@ -236,15 +239,41 @@ pub fn pixels(painter: &Painter, stage: &Stage, sheet: Rect) {
     }
 }
 
-/// The board behind the comp.
-pub fn dots(painter: &Painter, body: Rect) {
-    let half = tokens::DOT_STEP / 2.0;
-    app_ui_kit::board::dots(painter, body, body.min + vec2(half, half), tokens::DOT_STEP);
+/// The board behind the comp, with the dots of Nodes. They lie still beside the comp when it is moved and zoomed.
+pub fn dots(painter: &Painter, stage: &Stage) {
+    board::dots(painter, stage.body, stage.corner, dots_apart(stage.zoom as f32));
+}
+
+/// As in Nodes, but he can go much nearer here, and then more dots come between them.
+fn dots_apart(zoom: f32) -> f32 {
+    let mut zoom = zoom / DOTS_USUAL;
+    while zoom >= 2.0 {
+        zoom /= 2.0;
+    }
+    board::dots_apart(app_commands::nodes::board::GRID as f32, zoom)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::spiral;
+    use super::{dots_apart, spiral};
+    use app_ui_kit::tokens;
+
+    #[test]
+    fn the_dots_are_never_dense_or_far_apart_and_those_that_stay_do_not_move() {
+        let mut before: Option<f32> = None;
+        for part in 0..=2000 {
+            let zoom = 0.002 * 100_000_f32.powf(part as f32 / 2000.0);
+            let step = dots_apart(zoom);
+            assert!((tokens::DOTS_APART..=2.7 * tokens::DOTS_APART).contains(&step), "{step} at {zoom}");
+            // On the comp the distance only doubles or halves.
+            let on_comp = step / zoom;
+            if let Some(was) = before {
+                let times = (on_comp / was).log2();
+                assert!((times - times.round()).abs() < 1e-3 && times.abs() < 1.5, "{times} at {zoom}");
+            }
+            before = Some(on_comp);
+        }
+    }
 
     #[test]
     fn the_spiral_goes_on_where_it_was() {

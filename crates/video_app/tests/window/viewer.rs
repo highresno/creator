@@ -1,7 +1,7 @@
 //! The viewer: handles, keys, rulers, guides and menus, with the pointer.
 //! A new comp is 3840 x 2160 and lies from 177, 102 to 1040, 588 on the screen, 0.225 points for each of its pixels.
 
-use crate::bench::Bench;
+use crate::bench::{Bench, Seen};
 use app_commands::Guide;
 use app_project::{Address, Axis, ColorView, Value};
 use egui::{Key, Modifiers, PointerButton, pos2};
@@ -286,6 +286,24 @@ fn what_lies_under_and_over_the_picture_is_turned_on_and_off() {
     bench.wheel(8.0, Modifiers::NONE);
     look(&mut bench, "view.pixel_grid", "viewer_pixel_grid");
     look(&mut bench, "view.clean", "viewer_clean_comp");
+}
+
+#[test]
+fn the_dots_go_with_the_comp_in_the_same_picture() {
+    let mut bench = Bench::with(&["comp.new"]);
+    // Under the comp, without what lies in the corners of the viewer.
+    let part = |seen: &Seen, by: [u32; 2]| -> Vec<[u8; 3]> {
+        (592..614).flat_map(|y| (400..900).map(move |x| [x, y])).map(|[x, y]| seen.at(x + by[0], y + by[1])).collect()
+    };
+    let before = bench.picture("viewer_dots_before");
+    let ground = before.at(400, 600);
+    assert!(part(&before, [0, 0]).iter().any(|c| *c != ground), "there are dots");
+    bench.button(PointerButton::Middle, pos2(600.0, 345.0), true);
+    bench.point(607.0, 350.0);
+    let after = bench.picture_now("viewer_dots_moved");
+    assert!(before != after, "it is moved");
+    assert!(part(&before, [0, 0]) == part(&after, [7, 5]), "the dots are where the comp is");
+    bench.button(PointerButton::Middle, pos2(607.0, 350.0), false);
 }
 
 #[test]

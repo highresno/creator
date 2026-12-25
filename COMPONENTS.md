@@ -225,7 +225,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A list to choose from that he can search | `menu::searched` | `menu.rs` |
 | The same with what is chosen as chips over it, or with words in its field already | `Menu::chips`, `menu::open_window` | `menu.rs` |
 | A name he can change by a double-click | `rename::name`, `rename::over`; from a command `rename::start` | `rename.rs` |
-| A canvas that is moved and zoomed: the view, its dots, one layer for all that lies on it | `board` | `board.rs` |
+| A canvas that is moved and zoomed: the view, one layer for all that lies on it, and its dots (also behind the comp in the viewer) | `board` | `board.rs` |
 | One value in a row by itself, as on a node | `rows::one`, `rows::height_of_one` | `rows.rs` |
 | Names of inputs, outputs, lines and sections that he can change, and the line of a section | `lines::name`, `lines::section` | `lines.rs` |
 | A word that is not the name of a thing in the project, changed where it stands | `rename::word`, `rename::start_word` | `rename.rs` |
