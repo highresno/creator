@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 impl Edit<'_> {
     /// Takes things away, with all that is in them. What pointed at them is set free first: a value that followed one
-    /// keeps looking the way it did, a child stays where it is at `frame`, a mask field becomes empty.
+    /// keeps looking the way it did, a child stays where it is at `frame`, a mask goes on moving, a mask field becomes empty.
     /// Media and comps that a layer shows can not go before the layer does.
     pub fn remove(&mut self, things: &[Thing], frame: Frame) -> Result<(), EditError> {
         let mut going: BTreeSet<Thing> = things.iter().copied().collect();
@@ -90,7 +90,8 @@ impl Edit<'_> {
             if let Thing::Mask(id) = holder
                 && before.mask(id).and_then(|m| m.follows).is_some_and(|l| points(Thing::Layer(l)))
             {
-                self.set_follows(id, None, frame)?;
+                let loose = self.loose_mask(id, frame)?;
+                *self.mask(id)? = loose;
             }
             for owner in before.owners_in(holder).into_iter().filter(|o| !going.contains(o)) {
                 for (key, prop) in before.params(owner).into_iter().flat_map(|p| p.iter()) {
@@ -112,7 +113,7 @@ impl Edit<'_> {
     }
 
     /// The same movement without what it follows: a key wherever it or a source has one.
-    fn without_drivers(&mut self, before: &crate::Project, at: &Address, prop: &Prop, frame: Frame) -> Prop {
+    pub(super) fn without_drivers(&mut self, before: &crate::Project, at: &Address, prop: &Prop, frame: Frame) -> Prop {
         let eval = Eval::new(before);
         let mut frames = BTreeSet::new();
         key_frames(before, at, before.fps_of(at.owner), &mut frames);

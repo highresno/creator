@@ -106,7 +106,9 @@ impl Stage<'_> {
         let eval = self.eval.used_by(layer.id);
         let key = self.graphs.id_of(picture);
         let incoming = Made { picture: picture.clone(), key };
-        let begins = layer.span.start.0 as f64;
+        // Where the clip would have begun: a cut or a trim never moves the film.
+        let fps = self.eval.project().comp(moment.comp).map_or(0.0, |c| c.fps.per_second());
+        let begins = layer.span.start.0 as f64 - layer.source_start * fps;
         let site = Site { layer: Some(layer), id: layer.id, begins, user, around, now: moment };
         let numbers = Numbers::new(&flat, &eval, moment);
         let watched = self.look.watched.as_ref().filter(|w| w.effect == user.id).map(|w| w.nodes.clone());

@@ -1,8 +1,13 @@
 use super::Edit;
+use super::nest::change_values;
+use super::sources::sources_of;
 use crate::refs::Refs;
-use crate::{CompId, EditError, Home, ItemId, Items, Layer, LayerId, Mask, Name, ParamSet, Project, Thing, TrackId};
+use crate::{
+    Address, CompId, EditError, Eval, Home, ItemId, Items, Layer, LayerId, LayerKind, Mask, Name, ParamSet, Project,
+    Prop, Thing, TrackId,
+};
 use app_time::Frame;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Where a copy goes.
@@ -24,7 +29,83 @@ impl Edit<'_> {
 
     /// The same from an earlier state of this project, where the layers may be gone since. What the copies point at
     /// and is not there any more is let go.
+    ///
+    /// In another comp they look the same as where they were: masks come along, movement they got from a layer that does
+    /// not becomes keyframes, and what cuts them out comes as a copy nobody sees.
     pub fn paste_layers(&mut self, from: &Project, comp: CompId, copies: &[CopyTo]) -> Result<Vec<LayerId>, EditError> {
+        let mut from = from.clone();
+        let mut all = copies.to_vec();
+        let away = |from: &Project, layer| from.comp_of(Thing::Layer(layer)).is_some_and(|c| c.id != comp);
+        if copies.iter().any(|c| away(&from, c.layer)) {
+            all = self.with_sources(&mut from, comp, copies)?;
+            Edit::new(&mut from).loosen(&all)?;
+        }
+        self.keep_movement(&mut from, &all)?;
+        let made = self.paste(&from, comp, &all)?;
+        for source in made.iter().skip(copies.len()) {
+            self.layer(*source)?.muted = true;
+        }
+        Ok(made.into_iter().take(copies.len()).collect())
+    }
+
+    /// Also the layers in the other comp that are needed to see these, each to a new track on top.
+    fn with_sources(&mut self, from: &mut Project, comp: CompId, copies: &[CopyTo]) -> Result<Vec<CopyTo>, EditError> {
+        let mut out = copies.to_vec();
+        let homes: BTreeSet<CompId> =
+            copies.iter().filter_map(|c| from.comp_of(Thing::Layer(c.layer))).map(|c| c.id).collect();
+        for home in homes {
+            let by = copies.first().map_or(Frame(0), |c| c.by);
+            for layer in sources_of(from, home, &|l| copies.iter().any(|c| c.layer == l)) {
+                out.push(CopyTo { layer, track: self.add_track(comp, None)?, by });
+            }
+        }
+        Ok(out)
+    }
+
+    /// Before they are copied out of their comp, in a project that is only made for it: nothing hangs on what stays.
+    fn loosen(&mut self, copies: &[CopyTo]) -> Result<(), EditError> {
+        let comes = |l: LayerId| copies.iter().any(|c| c.layer == l);
+        for copy in copies {
+            let Some(layer) = self.project.layer(copy.layer).cloned() else { continue };
+            let start = layer.span.start;
+            if layer.kind == LayerKind::Camera {
+                self.loosen_camera(layer.id, &comes, start)?;
+            } else if layer.parent.is_some_and(|p| !comes(p)) {
+                self.loosen_layer(layer.id, start)?;
+            }
+            let home = self.home_comp(Thing::Layer(layer.id))?;
+            let masks: Vec<_> = self.project.comp(home).into_iter().flat_map(|c| c.masks()).cloned().collect();
+            let used = masks.iter().filter(|m| layer.points_at(|t| t == Thing::Mask(m.id)));
+            for mask in used.filter(|m| m.follows.is_some_and(|l| !comes(l))) {
+                let loose = self.loose_mask(mask.id, start)?;
+                *self.mask(mask.id)? = loose;
+            }
+        }
+        Ok(())
+    }
+
+    /// A value that follows one that is gone by now moves on as it did.
+    fn keep_movement(&mut self, from: &mut Project, copies: &[CopyTo]) -> Result<(), EditError> {
+        let before = from.clone();
+        let eval = Eval::new(&before);
+        for copy in copies {
+            let Some(start) = before.layer(copy.layer).map(|l| l.span.start) else { continue };
+            for owner in before.owners_in(Thing::Layer(copy.layer)) {
+                for (key, prop) in before.params(owner).into_iter().flat_map(|p| p.iter()) {
+                    let comes = |t: Thing| copies.iter().any(|c| eval.layer_of(t) == Some(c.layer));
+                    let is_gone = |t: Thing| !comes(t) && !self.project.has(t);
+                    if prop.drivers.iter().any(|d| is_gone(d.source.owner)) {
+                        let at = Address { owner, param: key.clone() };
+                        let kept = self.without_drivers(&before, &at, prop, start);
+                        *Edit::new(from).prop(&at)? = Prop { drivers: Vec::new(), ..kept };
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn paste(&mut self, from: &Project, comp: CompId, copies: &[CopyTo]) -> Result<Vec<LayerId>, EditError> {
         let mut new_ids: BTreeMap<Thing, Thing> = BTreeMap::new();
         let mut layers = Vec::new();
         let mut masks = Vec::new();
@@ -33,7 +114,12 @@ impl Edit<'_> {
             let id: LayerId = self.new_id();
             new_ids.insert(Thing::Layer(layer.id), Thing::Layer(id));
             let home = from.comp_of(Thing::Layer(layer.id)).ok_or(EditError::Missing("the comp"))?;
-            for original in home.masks().filter(|m| m.follows == Some(layer.id)) {
+            let is_away = home.id != comp;
+            let is_used = |id| is_away && layer.points_at(|t| t == Thing::Mask(id));
+            for original in home.masks().filter(|m| m.follows == Some(layer.id) || is_used(m.id)) {
+                if is_away && new_ids.contains_key(&Thing::Mask(original.id)) {
+                    continue;
+                }
                 let mut mask = Mask::clone(original);
                 mask.id = self.new_id();
                 new_ids.insert(Thing::Mask(original.id), Thing::Mask(mask.id));
@@ -46,18 +132,21 @@ impl Edit<'_> {
             layers.push((layer, copy.by));
         }
         let there = Arc::clone(&self.project.homes);
-        let to = |thing: Thing| {
-            let new = new_ids.get(&thing).copied();
+        // A value that follows another one, and code, may reach into another comp.
+        let far = |thing: Thing| {
+            let stays = || there.contains_key(&thing.number()).then_some(thing);
+            new_ids.get(&thing).copied().or_else(stays)
+        };
+        let is_new: BTreeSet<Thing> = new_ids.values().copied().collect();
+        let near = |thing: Thing| {
             let here = || from.comp_of(thing).is_none_or(|c| c.id == comp);
-            let stays = || there.contains_key(&thing.number());
-            new.or_else(|| {
-                let reaches = here() || !matches!(thing, Thing::Layer(_) | Thing::Mask(_));
-                (reaches && stays()).then_some(thing)
-            })
+            (is_new.contains(&thing) || !matches!(thing, Thing::Layer(_) | Thing::Mask(_)) || here()).then_some(thing)
         };
         let mut made = Vec::new();
         for (mut layer, by) in layers {
-            layer.change_refs(&to);
+            layer.change_refs(&far);
+            layer.parent = layer.parent.filter(|p| near(Thing::Layer(*p)).is_some());
+            layer.param_sets_mut().for_each(|p| change_values(p, &near));
             let id = layer.id;
             self.file_items(&layer.items, Thing::Layer(id));
             layer.markers.iter().for_each(|m| self.file(m.id, Home::Holder(Thing::Layer(id))));
@@ -67,7 +156,10 @@ impl Edit<'_> {
             made.push(id);
         }
         for mut mask in masks {
-            mask.change_refs(&to);
+            mask.change_refs(&far);
+            mask.follows = mask.follows.filter(|l| near(Thing::Layer(*l)).is_some());
+            change_values(&mut mask.params, &near);
+            mask.items.all_mut().for_each(|(_, i)| change_values(&mut i.params, &near));
             self.file_items(&mask.items, Thing::Mask(mask.id));
             self.file(mask.id, Home::Comp(comp));
             self.comp(comp)?.masks.insert(mask.id, Arc::new(mask));

@@ -4,6 +4,10 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | A layer that comes to another comp, or loses the layer it hangs on, gets its movement as keyframes, and the masks it uses come along | It jumped, or stood still | yes |
+| 2026-12-25 | What cuts a layer out comes along into another comp as a copy that is muted | The layer was no longer cut out | yes |
+| 2026-12-25 | A clip that cuts out others is there twice in their masks after a cut. Where that can not be, he is told | The others were gone after the cut | yes |
+| 2026-12-25 | A film in Nodes plays on over a cut and a trim | It began again at every cut | yes |
 | 2026-12-25 | The part of a clip that has no film or sound under it has slanting lines | He could pull a film longer than it is and not see that the last picture stands still | yes |
 | 2026-12-25 | A clip whose file is gone has the same sign and colour as in Media | He found the hole first when he played or exported | yes |
 | 2026-12-25 | With keyframes or markers picked, Cut and Ripple delete are grey, and those that come back with undo are picked | Whole clips were cut away | yes |

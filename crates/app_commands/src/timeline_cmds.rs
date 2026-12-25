@@ -98,8 +98,7 @@ impl App {
             comp.layer(**l).is_some_and(|l| l.span.has_inside(frame) && self.can_pick(&comp, l))
         };
         let cut: Vec<_> = layers.iter().filter(inside).copied().collect();
-        let made: Vec<_> =
-            self.store.edit("layer.split", self.place(), |e| cut.iter().map(|l| e.split_layer(*l, frame)).collect())?;
+        let made = self.split_clips(&cut, frame)?;
         self.solo_with(made);
         Ok(())
     }

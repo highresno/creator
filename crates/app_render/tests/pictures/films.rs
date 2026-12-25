@@ -1,5 +1,6 @@
 //! Films and pictures from files, held up against `app_media::to_rgba` and `app_color`, which say what is right.
 
+use crate::graphs::Graph;
 use crate::scene::{RED, SIZE, Scene, near};
 use app_media::{Chroma, Coding, Layout, Matrix, MediaError, Picture, to_rgba};
 use app_project::{LayerId, LayerKind, MediaFacts, MediaItem, MediaKind, Thing, Value};
@@ -265,4 +266,23 @@ fn light_from_a_3d_scene_comes_through_as_it_is() {
         });
         near(scene.light().at(9, 9), wanted);
     }
+}
+
+#[test]
+fn a_film_in_nodes_plays_on_over_a_cut_and_after_a_trim() {
+    let files = Files::new(|frame| Some(Ok(Arc::new(grey(frame.0 as u8 * 5)))));
+    let mut scene = Scene::new();
+    film(&mut scene, files, SIZE);
+    let layer = scene.solid(RED);
+    let media = scene.store.project().media().next().unwrap().id;
+    let mut graph = Graph::on_layer(scene, layer);
+    let node = graph.add("image", &[("media", Value::Ref(Some(Thing::Media(media))))]);
+    graph.ends_with(node, "out");
+    let mut scene = graph.scene;
+    let seen = |scene: &mut Scene| scene.shown_as(&Shot { frame: 20.0, ..scene.shot() }).at(5, 5);
+    near(seen(&mut scene), [100.0 / 255.0, 100.0 / 255.0, 100.0 / 255.0, 1.0]);
+    let after = scene.edit(|e| e.split_layer(layer, Frame(10)));
+    near(seen(&mut scene), [100.0 / 255.0, 100.0 / 255.0, 100.0 / 255.0, 1.0]);
+    scene.edit(|e| e.trim_start(after, Frame(15)));
+    near(seen(&mut scene), [100.0 / 255.0, 100.0 / 255.0, 100.0 / 255.0, 1.0]);
 }
