@@ -407,8 +407,8 @@ fn add_plain(
     let home = work.edit.project().comp(comp).ok_or("the comp is gone")?;
     let first = home.layers().next().is_none();
     let top = above.and_then(|t| home.layers().find(|l| l.track == t)).map(|l| l.id);
-    let (_, layer) =
-        add_new_layer(work.edit, NewLayer { comp: Some(comp), below: top, from: None }, kind).map_err(said)?;
+    let (_, layer) = add_new_layer(work.edit, NewLayer { comp: Some(comp), below: top, ..NewLayer::default() }, kind)
+        .map_err(said)?;
     let made = work.edit.project().layer(layer).map(|l| l.track);
     if let Some((wanted, made)) = wanted.zip(made).filter(|(a, b)| a != b) {
         work.edit.layer(layer).map_err(said)?.track = wanted;

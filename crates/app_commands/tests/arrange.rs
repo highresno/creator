@@ -125,6 +125,7 @@ fn a_new_layer_starts_at_the_playhead_when_he_wants_that() {
     let mut new = |id: &str, at: i64, wanted: bool| {
         app.preferences.new_layers_at_playhead = wanted;
         app.go_to(Frame(at));
+        app.pick([]);
         run(&mut app, id);
         let span = app.store.project().layer(app.session.active.unwrap()).unwrap().span;
         (span.start.0, span.end.0)
@@ -133,4 +134,59 @@ fn a_new_layer_starts_at_the_playhead_when_he_wants_that() {
     assert_eq!(new("layer.new_solid", 40, true), (40, 165));
     assert_eq!(new("layer.new_empty", 200, true), (200, 250), "not past the end");
     assert_eq!(new("layer.new_camera", 40, true), (0, 250), "the picture would jump");
+}
+
+fn span(app: &App, layer: LayerId) -> (i64, i64) {
+    let span = app.store.project().layer(layer).unwrap().span;
+    (span.start.0, span.end.0)
+}
+
+/// Three clips with a hole before the last. The lowest one is the last in time.
+fn clips() -> (App, Vec<LayerId>) {
+    let (mut app, all) = small(&[[400.0, 300.0]; 3]);
+    app.store
+        .edit("setup", app.place(), |e| {
+            for (layer, (start, end)) in all.iter().zip([(150, 200), (20, 60), (50, 90)]) {
+                e.layer(*layer)?.span = Span { start: Frame(start), end: Frame(end) };
+            }
+            Ok(())
+        })
+        .unwrap();
+    (app, all)
+}
+
+#[test]
+fn a_new_layer_is_as_long_as_the_picked_clips_and_lies_above_them() {
+    let (mut app, all) = clips();
+    app.preferences.new_layers_at_playhead = true;
+    for id in ["layer.new_solid", "layer.new_empty", "layer.new_adjustment", "layer.new_vector"] {
+        app.pick([all[1]]);
+        run(&mut app, id);
+        assert_eq!(span(&app, app.session.active.unwrap()), (20, 60), "{id}");
+        // The one he took last is not the topmost.
+        app.pick([all[1]]);
+        app.pick_one(Some(all[0]), true);
+        run(&mut app, id);
+        let new = app.session.active.unwrap();
+        assert_eq!(span(&app, new), (20, 200), "{id}");
+        let order: Vec<_> = app.comp().unwrap().draw_order().iter().map(|l| l.id).collect();
+        let at = |layer| order.iter().position(|l| *l == layer).unwrap();
+        assert_eq!(at(new), at(all[1]) + 1, "{id}: right above the topmost of them");
+    }
+    app.pick(all);
+    run(&mut app, "layer.new_camera");
+    assert_eq!(span(&app, app.session.active.unwrap()), (0, 250), "the picture would jump");
+}
+
+#[test]
+fn a_text_is_as_long_as_the_picked_clips_unless_he_would_not_see_it() {
+    let new = |at: i64| {
+        let (mut app, all) = clips();
+        app.pick([all[0], all[1]]);
+        app.go_to(Frame(at));
+        run(&mut app, "text.new");
+        span(&app, app.session.active.unwrap())
+    };
+    assert_eq!(new(100), (20, 200), "also in the hole between them");
+    assert_eq!(new(220), (0, 250));
 }

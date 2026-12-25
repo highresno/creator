@@ -185,7 +185,7 @@ impl BrushDrag {
         let plan = Plan {
             target: self.target,
             stroke: &self.stroke,
-            place: app.new_layer_place(),
+            place: app.drawn_layer_place(),
             frame: app.session.frame,
             auto_key: app.session.auto_key,
             code: app.code(),
@@ -252,10 +252,9 @@ impl Plan<'_> {
         eval.layer_matrix(layer, Moment::new(comp.id, self.frame))
     }
 
-    /// The new layer is there as long as the one it is painted over, and moves with it.
+    /// The new layer moves with the one it is painted over.
     fn follow(&self, e: &mut Edit<'_>, layer: LayerId, over: LayerId) -> Result<(), EditError> {
         let Some(below) = e.project().layer(over).cloned() else { return Ok(()) };
-        e.layer(layer)?.span = below.span;
         if below.kind == LayerKind::Adjustment {
             return Ok(());
         }

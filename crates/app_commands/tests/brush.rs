@@ -208,3 +208,28 @@ fn a_mask_is_painted_frame_by_frame_once_it_has_two_drawings() {
     run(&mut a, "paint.duplicate_drawing");
     assert_eq!(shown(&a, owner).strokes.len(), 1);
 }
+
+#[test]
+fn a_first_stroke_is_there_as_long_as_the_picked_clips_and_never_where_it_is_not_seen() {
+    let painted = |at: i64| {
+        let mut a = app(&["layer.new_solid", "layer.new_solid"], ViewTool::Brush);
+        let all: Vec<_> = a.comp().unwrap().layers().map(|l| l.id).collect();
+        a.store
+            .edit("t", a.place(), |e| {
+                for (layer, (start, end)) in all.iter().zip([(20, 60), (100, 150)]) {
+                    e.layer(*layer)?.span = app_project::Span { start: Frame(start), end: Frame(end) };
+                }
+                Ok(())
+            })
+            .unwrap();
+        a.pick(all);
+        a.go_to(Frame(at));
+        assert_eq!(stroke(&mut a, LINE, NONE), None);
+        let layer = a.store.project().layer(active(&a)).unwrap().clone();
+        assert_eq!(shown(&a, Thing::Layer(layer.id)).strokes.len(), 1);
+        (layer.kind == LayerKind::Paint).then_some((layer.span.start.0, layer.span.end.0))
+    };
+    assert_eq!(painted(110), Some((20, 150)), "over the active one");
+    assert_eq!(painted(80), Some((20, 150)), "in the hole between them");
+    assert_eq!(painted(200), Some((0, 250)));
+}

@@ -56,7 +56,9 @@ fn usual_comp(e: &mut Edit<'_>, name: Name) -> Result<CompId, EditError> {
 pub struct NewLayer {
     pub comp: Option<CompId>,
     pub below: Option<LayerId>,
-    /// It starts here and lasts a few seconds. `None` = it is as long as the comp.
+    /// As long as this, before anything else.
+    pub over: Option<Span>,
+    /// It starts here and lasts a few seconds. Neither of them = it is as long as the comp.
     pub from: Option<Frame>,
 }
 
@@ -66,9 +68,11 @@ const SHORT: f64 = 5.0;
 impl NewLayer {
     fn span(self, comp: &Comp, kind: &LayerKind) -> Span {
         // With a camera that stops, the picture would jump in the middle.
-        let from = self.from.filter(|f| *kind != LayerKind::Camera && comp.range.contains(*f));
+        if *kind == LayerKind::Camera {
+            return comp.range;
+        }
         let short = |start| Span { start, end: (start + comp.fps.frame_at(SHORT)).min(comp.range.end) };
-        from.map_or(comp.range, short)
+        self.over.or(self.from.filter(|f| comp.range.contains(*f)).map(short)).unwrap_or(comp.range)
     }
 }
 
@@ -96,13 +100,14 @@ pub fn add_new_layer(e: &mut Edit<'_>, place: NewLayer, kind: &LayerKind) -> Res
     Ok((comp, e.add_layer(comp, track, place.span(&home, kind), kind.clone(), name)?))
 }
 
-/// Above the active layer, and then the picked one. `then` gives it what its kind starts with, in the same step.
+/// Above the picked layers, and then the picked one itself. `then` gives it what its kind starts with, in the same step.
 pub(crate) fn new_layer(
     app: &mut App,
     kind: &LayerKind,
     then: impl FnOnce(&mut Edit<'_>, LayerId) -> Result<(), EditError>,
 ) -> Result<(), EditError> {
-    let place = app.new_layer_place();
+    // A text is typed in the picture at once.
+    let place = if *kind == LayerKind::Text { app.drawn_layer_place() } else { app.new_layer_place() };
     let (comp, layer) = app.store.edit("layer.new", app.place(), |e| {
         let made = add_new_layer(e, place, kind)?;
         then(e, made.1)?;
