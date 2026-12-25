@@ -306,7 +306,7 @@ pub const RANGE_HIT: f32 = 10.0;
 pub const RANGE_FLAG: f32 = 6.0;
 pub const RANGE_FIELD: f32 = 92.0;
 pub const WAVE_OFF: f32 = 0.14;
-pub const WAVE_INSIDE: f32 = 0.5;
+pub const WAVE_INSIDE: f32 = 0.4;
 pub const WAVE_STEP: f32 = 3.0;
 /// Between two places on the curve of a value with code, and how strong its second number is.
 pub const CURVE_STEP: f32 = 3.0;
