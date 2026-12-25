@@ -6,7 +6,7 @@ use app_project::{Comp, Thing};
 use app_ui_kit::buttons::dropdown;
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::number_box::{Change, NumberBox};
-use app_ui_kit::paint::{bottom_line, frame, rounded_picture, text};
+use app_ui_kit::paint::{bottom_line, frame, rounded_picture, text, text_in};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Color32, Desk, Id, Rect, Ui, pos2, small_pictures, vec2};
 use std::sync::Arc;
@@ -70,20 +70,24 @@ fn stands_still(ui: &Ui, desk: &Desk) -> bool {
 /// In seconds: longer than between two steps when a key is held.
 const STANDS_AFTER: f64 = 0.25;
 
-/// The name of a row. Gives the room in the row, and where the name ends.
-fn label(ui: &Ui, row: Rect, key: &str) -> (Rect, f32) {
+/// The name of a row, and how much stands beside it whatever the name is. Gives the room in the row, and where the name ends.
+fn label(ui: &Ui, row: Rect, key: &str, beside: f32) -> (Rect, f32) {
     let inside = Rect::from_min_max(row.min + vec2(tokens::SPACE_3, 1.5), row.max - vec2(tokens::SPACE_2, 2.5));
     let words = app_labels::text(key);
-    let name = text(ui.painter(), inside.left_center(), Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
+    let place = inside.with_max_x(inside.right() - beside - tokens::SPACE_2);
+    let name = text_in(ui.painter(), place, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
     (inside, name.right())
 }
 
 fn size(ui: &mut Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
-    let (inside, _) = label(ui, row, "param.comp_size");
-    let (spec, wide) = (side(), tokens::FIELD_WIDTH);
+    let (inside, name_end) = label(ui, row, "param.comp_size", 2.0 * tokens::CONTROL + tokens::SPACE_1);
+    // In a narrow panel the space between them goes first, and then they are narrower.
+    let room = (inside.right() - name_end - tokens::SPACE_2).max(0.0);
+    let gap = (room - 2.0 * tokens::FIELD_WIDTH).clamp(tokens::SPACE_1, 2.0 * tokens::SPACE_4);
+    let (spec, wide) = (side(), tokens::FIELD_WIDTH.min((room - gap).max(0.0) / 2.0));
     let id = ui.scope_id().with(("comp_size", comp.id));
     let right = inside.with_min_x(inside.right() - wide);
-    let between = right.left() - 2.0 * tokens::SPACE_4;
+    let between = right.left() - gap;
     let left = Rect::from_min_max(pos2(between - wide, inside.top()), pos2(between, inside.bottom()));
     for (axis, rect) in [left, right].into_iter().enumerate() {
         let shown = comp.size.get(axis).copied().map_or(0.0, f64::from);
@@ -111,7 +115,7 @@ fn size(ui: &mut Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
 }
 
 fn rate(ui: &Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
-    let (inside, name_end) = label(ui, row, "param.fps");
+    let (inside, name_end) = label(ui, row, "param.fps", 2.0 * tokens::CONTROL);
     let id = ui.scope_id().with(("comp_fps", comp.id));
     let button = inside.with_min_x(name_end + tokens::SPACE_2);
     if dropdown(ui, id, button, &app_labels::media::rate(comp.fps)).clicked() {

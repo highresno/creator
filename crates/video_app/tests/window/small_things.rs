@@ -173,6 +173,13 @@ fn in_a_narrow_window_the_names_of_values_stay() {
     bench.harness.set_size(egui::vec2(1100.0, 900.0));
     bench.picture("properties_narrow");
     assert!(bench.find(name).is_some(), "the list gives way and not the names");
+    // As small as it gets, with the comp in it.
+    bench.window().desk.app.pick([]);
+    bench.harness.set_size(egui::vec2(640.0, 420.0));
+    bench.picture("properties_least");
+    let size = bench.find(app_labels::text("param.comp_size")).unwrap();
+    let first = bench.find("3840").unwrap();
+    assert!(first.x > size.x + 20.0, "the number stands beside its name and not over it");
 }
 
 #[test]
