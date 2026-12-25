@@ -640,3 +640,71 @@ fn what_stops_a_clip_has_an_edge_while_he_holds_it() {
     bench.let_go([x(50), y(1)]);
     assert_eq!(red(&mut bench, "not_stopped"), 0);
 }
+
+#[test]
+fn a_click_marks_a_gap_and_x_closes_it() {
+    let mut bench = three();
+    let starts = |bench: &mut Bench| [0, 1, 2].map(|n| layers(bench)[n].span.start.0);
+    bench.press(x(20), y(1));
+    bench.picture("timeline_gap");
+    assert_eq!(bench.window().desk.app.picked_gaps().len(), 1);
+    bench.held(Modifiers::SHIFT);
+    bench.press(x(20), y(2));
+    bench.held(Modifiers::NONE);
+    assert_eq!(bench.window().desk.app.picked_gaps().len(), 2);
+    bench.key(Modifiers::NONE, Key::X);
+    assert_eq!(starts(&mut bench), [0, 0, 0]);
+    bench.key(Modifiers::CTRL, Key::Z);
+    assert_eq!(starts(&mut bench), [0, 40, 80], "one step");
+    bench.press(x(245), y(1));
+    assert!(bench.window().desk.app.picked_gaps().is_empty(), "nothing comes after it");
+    bench.press(x(20), y(1));
+    bench.key(Modifiers::NONE, Key::Delete);
+    assert_eq!(starts(&mut bench), [0, 0, 80]);
+    bench.key(Modifiers::CTRL, Key::Z);
+    bench.press_right(x(20), y(2));
+    bench.picture("timeline_gap_menu");
+    assert_eq!(bench.window().desk.app.picked_gaps().len(), 1);
+    bench.key(Modifiers::NONE, Key::Escape);
+    // With a clip picked the menu leaves it picked, and still closes the gap.
+    bench.press(x(60), y(0));
+    bench.press_right(x(20), y(2));
+    assert_eq!(bench.window().desk.app.session.picked.len(), 1);
+    bench.choose("command.layer.close_gap");
+    assert_eq!(starts(&mut bench), [0, 40, 0]);
+}
+
+#[test]
+fn picked_tracks_follow_and_a_clip_in_the_way_is_shown() {
+    let mut bench = three();
+    // A click on the name of a track picks it with its clips.
+    bench.press(100.0, y(1));
+    bench.held(Modifiers::SHIFT);
+    bench.press(100.0, y(2));
+    bench.held(Modifiers::NONE);
+    bench.press(x(20), y(1));
+    assert!(bench.window().desk.app.session.picked.is_empty());
+    assert_eq!(bench.window().desk.app.picked_tracks().len(), 2);
+    bench.picture("timeline_gap_tracks");
+    bench.key(Modifiers::NONE, Key::X);
+    assert_eq!([0, 1, 2].map(|n| layers(&mut bench)[n].span.start.0), [0, 0, 40]);
+    bench.key(Modifiers::CTRL, Key::Z);
+    // A clip on the other track that begins in the gap has no room for the one after it.
+    let app = &mut bench.window().desk.app;
+    let top = app.comp().unwrap().tracks[2].id;
+    let comp = app.session.comp.unwrap();
+    let span = Span { start: Frame(10), end: Frame(75) };
+    let done = app
+        .store
+        .edit("test", app_project::Place::default(), |e| e.add_layer(comp, top, span, LayerKind::Solid, Name::Source));
+    done.unwrap();
+    bench.press(100.0, y(1));
+    bench.held(Modifiers::SHIFT);
+    bench.press(100.0, y(2));
+    bench.held(Modifiers::NONE);
+    bench.press(x(20), y(1));
+    bench.picture("timeline_gap_in_the_way");
+    let before = bench.window().desk.app.store.project().clone();
+    bench.key(Modifiers::NONE, Key::X);
+    assert!(bench.window().desk.app.store.project().same_content(&before));
+}

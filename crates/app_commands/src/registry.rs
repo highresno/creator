@@ -23,6 +23,7 @@ fn all() -> Vec<Command> {
         crate::edit_cmds::commands(),
         crate::export::commands(),
         crate::file_cmds::commands(),
+        crate::gaps::commands(),
         crate::guide_cmds::commands(),
         crate::group_cmds::commands(),
         crate::key_cmds::commands(),

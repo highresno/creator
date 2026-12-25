@@ -2,8 +2,8 @@
 
 use super::hand::{Doing, Hand};
 use super::sight::Sight;
-use app_commands::Shift;
 use app_commands::cuts::traces;
+use app_commands::{App, Shift};
 use app_project::{Span, Thing, TrackId};
 use app_ui_kit::paint::{dashed, dashes, frame, ghost, standing_line};
 use app_ui_kit::{Rect, Stroke, Ui, pos2, tokens};
@@ -36,6 +36,23 @@ pub fn draw(ui: &Ui, sight: &Sight, hand: &Hand) {
     }
     if let Some(at) = hand.snapped() {
         standing_line(ui.painter(), sight.at(at), sight.room.top(), sight.room.bottom(), tokens::ACCENT);
+    }
+}
+
+/// The marked gaps, and the clips that keep them from closing.
+pub fn gaps(ui: &Ui, app: &App, sight: &Sight) {
+    let gaps = app.picked_gaps();
+    if gaps.is_empty() {
+        return;
+    }
+    for gap in &gaps {
+        let number = sight.comp.tracks.iter().position(|t| t.id == gap.track);
+        let Some(place) = number.and_then(|n| sight.place(gap.span, n)) else { continue };
+        ui.painter().rect_filled(place, tokens::SQUARE, tokens::faded(tokens::ACCENT, tokens::CLIP_SELECTED_FILL));
+        frame(ui.painter(), place, tokens::SQUARE, tokens::ACCENT);
+    }
+    for clip in app.stops_closing(&gaps).into_iter().filter_map(|l| sight.clip(l)) {
+        frame(ui.painter(), clip.rect, tokens::SQUARE, tokens::DANGER);
     }
 }
 

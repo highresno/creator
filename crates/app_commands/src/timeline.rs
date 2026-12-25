@@ -1,8 +1,8 @@
 //! What is picked, open and chosen in the timeline, beside layers. Like the rest of `Session` it is never saved with
 //! the project and never an undo step.
 
-use crate::App;
 use crate::value_rows::{OpenRows, shared_values};
+use crate::{App, Gap};
 use app_project::{
     Address, AnyId, Comp, EditError, GroupId, KeyId, Layer, LayerId, Marker, MarkerId, Project, Store, StoreId, Thing,
     TrackId,
@@ -83,6 +83,8 @@ pub struct Timeline {
     pub tracks: BTreeSet<TrackId>,
     /// May hold markers that are gone; ask [`App::picked_markers`].
     pub markers: BTreeSet<MarkerId>,
+    /// May hold gaps that are gone; ask [`App::picked_gaps`].
+    pub gaps: Vec<Gap>,
     pub aim: Option<Aim>,
     pub solo: Solo,
     /// The rows of values that are open under each layer.
@@ -104,6 +106,7 @@ pub struct Picked {
     pub keys: BTreeSet<KeyId>,
     pub markers: BTreeSet<MarkerId>,
     pub tracks: BTreeSet<TrackId>,
+    pub gaps: Vec<Gap>,
 }
 
 /// Clips as they were when they were copied.
@@ -243,6 +246,7 @@ impl App {
             keys: session.keys.clone(),
             markers: timeline.markers.clone(),
             tracks: timeline.tracks.clone(),
+            gaps: timeline.gaps.clone(),
         }
     }
 
@@ -252,6 +256,7 @@ impl App {
         self.session.keys.clone_from(&was.keys);
         self.session.timeline.markers.clone_from(&was.markers);
         self.session.timeline.tracks.clone_from(&was.tracks);
+        self.session.timeline.gaps.clone_from(&was.gaps);
     }
 
     pub fn pick_marker(&mut self, marker: MarkerId, more: bool) {
@@ -264,6 +269,7 @@ impl App {
         }
         markers.insert(marker);
         self.session.keys.clear();
+        self.session.timeline.gaps.clear();
     }
 
     /// Lets go of what is gone after undo or another comp, so nothing works on things that are not there.

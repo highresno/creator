@@ -121,6 +121,7 @@ command.layer.replace_source	5	not_verified	app_commands/tests/fields.rs::clips_
 command.layer.reset_position	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
 command.layer.reset_rotation	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
 command.layer.reset_scale	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
+command.layer.close_gap	5	not_verified	app_commands/tests/gaps.rs::a_marked_gap_is_closed_on_its_own_track_in_one_step
 command.layer.ripple_delete	5	not_verified	app_commands/tests/timeline.rs::deleting_leaves_a_gap_and_ripple_does_not
 command.layer.ripple_end	5	not_verified	app_commands/tests/timeline.rs::trims_bring_the_ends_to_the_playhead_and_ripple_closes_the_gap
 command.layer.ripple_start	5	not_verified	app_commands/tests/timeline.rs::trims_bring_the_ends_to_the_playhead_and_ripple_closes_the_gap
@@ -580,6 +581,7 @@ rule.timeline_razor	5	not_verified	video_app/tests/window/timeline.rs::the_razor
 rule.timeline_ripple_and_slip	5	not_verified	video_app/tests/window/timeline.rs::ripple_takes_the_clips_after_it_along_and_slip_leaves_them
 rule.timeline_roll	5	not_verified	app_commands/src/cuts.rs::a_roll_moves_the_cut_between_two
 rule.timeline_slide	5	not_verified	app_commands/src/cuts.rs::a_slide_lets_the_neighbours_make_room
+rule.timeline_gaps	5	not_verified	video_app/tests/window/timeline.rs::a_click_marks_a_gap_and_x_closes_it
 rule.timeline_box	5	not_verified	video_app/tests/window/timeline.rs::a_box_picks_the_clips_it_touches
 rule.timeline_sort_tracks	5	not_verified	video_app/tests/window/timeline.rs::a_track_is_carried_to_another_place_with_what_is_on_it
 rule.timeline_ruler_and_range	5	not_verified	video_app/tests/window/timeline.rs::the_playhead_follows_the_pointer_in_the_ruler_and_the_ends_can_be_dragged
