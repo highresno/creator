@@ -40,14 +40,9 @@ pub(super) fn snapped(
 }
 
 impl crate::App {
-    /// Along x and along y: the edges and the middle of the comp, and the ruler guides that are seen.
+    /// Along x and along y.
     pub(super) fn lines_to_snap(&self) -> [Vec<f64>; 2] {
-        let Some(comp) = self.comp() else { return [Vec::new(), Vec::new()] };
-        [Axis::X, Axis::Y].map(|axis| {
-            let whole = f64::from(axis.of(comp.size));
-            let guides = comp.ruler_guides.iter().filter(|g| self.session.view.ruler_guides && g.axis == axis);
-            [0.0, whole / 2.0, whole].into_iter().chain(guides.map(|g| f64::from(g.at))).collect()
-        })
+        Axis::BOTH.map(|axis| self.seen_lines(axis, None))
     }
 
     /// The spot, or the line close to it when Ctrl is held.

@@ -89,7 +89,8 @@ impl App {
     }
 
     pub(crate) fn new_layer_place(&self) -> NewLayer {
-        NewLayer { comp: self.session.comp, below: self.session.active }
+        let from = self.preferences.new_layers_at_playhead.then_some(self.session.frame);
+        NewLayer { comp: self.comp().map(|c| c.id), below: self.session.active, from }
     }
 }
 

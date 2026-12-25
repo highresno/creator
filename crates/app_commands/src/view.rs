@@ -1,9 +1,13 @@
 //! How the viewer shows things. His own, not the project's: never saved with it and never an undo step.
 
+use app_geom::Point;
 use app_geom::space::Spot;
 use app_project::{Axis, RulerGuideId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+
+/// The parts of a comp that are safe for the picture and for words.
+const SAFE: [f64; 2] = [0.93, 0.90];
 
 /// Lines over the comp to compose by. Several can be on at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -60,6 +64,35 @@ impl Guide {
         Self::Frame(Shape::Square),
     ];
 
+    /// The sizes of the boxes it draws in the middle of a comp, the largest first.
+    pub fn boxes(self, [w, h]: Point) -> Vec<Point> {
+        match self {
+            Self::Safe => SAFE.map(|part| [w * part, h * part]).to_vec(),
+            Self::Frame(shape) => {
+                let wide = w.min(h * shape.ratio());
+                vec![[wide, wide / shape.ratio()]]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Where its straight lines cross the comp, as parts of each side.
+    pub fn grid(self) -> Option<[f64; 2]> {
+        match self {
+            Self::Thirds => Some([1.0 / 3.0, 2.0 / 3.0]),
+            Self::Golden => Some([0.382, 0.618]),
+            _ => None,
+        }
+    }
+
+    /// Where its lines stand (x) and lie (y). One that is curved or on a slant has none.
+    fn lines(self, size: Point, axis: Axis) -> impl Iterator<Item = f64> {
+        let whole = axis.of(size);
+        let grid = self.grid().into_iter().flatten().map(move |part| whole * part);
+        let sides = move |of: Point| [(whole - axis.of(of)) / 2.0, f64::midpoint(whole, axis.of(of))];
+        grid.chain(self.boxes(size).into_iter().flat_map(sides))
+    }
+
     /// The command that turns it on and off is `guide.` and this.
     pub fn code(self) -> &'static str {
         match self {
@@ -75,6 +108,19 @@ impl Guide {
             Self::Frame(Shape::Vertical) => "r916",
             Self::Frame(Shape::Square) => "r11",
         }
+    }
+}
+
+impl crate::App {
+    /// Where on one axis there is something to catch on in the comp itself: its edges and middle, and the lines he sees
+    /// over it. `without` = the ruler guide that is moving.
+    pub fn seen_lines(&self, axis: Axis, without: Option<RulerGuideId>) -> Vec<f64> {
+        let Some(comp) = self.comp() else { return Vec::new() };
+        let (size, view) = (comp.size.map(f64::from), &self.session.view);
+        let whole = axis.of(size);
+        let ruled = comp.ruler_guides.iter().filter(|g| view.ruler_guides && g.axis == axis && Some(g.id) != without);
+        let guides = view.guides.iter().filter(|_| !view.clean).flat_map(|g| g.lines(size, axis));
+        [0.0, whole / 2.0, whole].into_iter().chain(ruled.map(|g| f64::from(g.at))).chain(guides).collect()
     }
 }
 

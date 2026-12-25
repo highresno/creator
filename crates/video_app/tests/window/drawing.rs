@@ -135,8 +135,10 @@ fn the_drawings_before_and_after_are_seen_faintly() {
     bench.window().desk.run("paint.onion");
     let with = bench.picture("onion");
     assert_eq!(with.at(600, 300), without.at(600, 300));
-    for x in [500, 700] {
-        assert!(with.at(x, 300)[0] > without.at(x, 300)[0] + 30, "{x}");
+    // Warm before, cold after.
+    for (x, color) in [(500, 0), (700, 2)] {
+        assert!(with.at(x, 300)[color] > without.at(x, 300)[color] + 30, "{x}");
+        assert!(with.at(x, 300)[color] > with.at(x, 300)[2 - color] + 15, "{x}");
     }
 }
 

@@ -4,8 +4,8 @@ use crate::mask_cmds::some_picture;
 use crate::value_rows::RowGroup;
 use crate::{ActsOn, App, Command, Need};
 use app_project::{
-    Address, CompId, Edit, EditError, Family, ItemId, LayerId, LayerKind, Name, Project, Thing, Value, ValueKind,
-    schema,
+    Address, Comp, CompId, Edit, EditError, Family, ItemId, LayerId, LayerKind, Name, Project, Span, Thing, Value,
+    ValueKind, schema,
 };
 use app_time::{Fps, Frame};
 use std::sync::Arc;
@@ -56,9 +56,23 @@ fn usual_comp(e: &mut Edit<'_>, name: Name) -> Result<CompId, EditError> {
 pub struct NewLayer {
     pub comp: Option<CompId>,
     pub below: Option<LayerId>,
+    /// It starts here and lasts a few seconds. `None` = it is as long as the comp.
+    pub from: Option<Frame>,
 }
 
-/// As long as the comp, on a track of its own.
+/// How long a new layer from the playhead is, in seconds.
+const SHORT: f64 = 5.0;
+
+impl NewLayer {
+    fn span(self, comp: &Comp, kind: &LayerKind) -> Span {
+        // With a camera that stops, the picture would jump in the middle.
+        let from = self.from.filter(|f| *kind != LayerKind::Camera && comp.range.contains(*f));
+        let short = |start| Span { start, end: (start + comp.fps.frame_at(SHORT)).min(comp.range.end) };
+        from.map_or(comp.range, short)
+    }
+}
+
+/// On a track of its own.
 pub fn add_new_layer(e: &mut Edit<'_>, place: NewLayer, kind: &LayerKind) -> Result<(CompId, LayerId), EditError> {
     let comp = match place.comp.filter(|c| e.project().comp(*c).is_some()) {
         Some(comp) => comp,
@@ -79,7 +93,7 @@ pub fn add_new_layer(e: &mut Edit<'_>, place: NewLayer, kind: &LayerKind) -> Res
         LayerKind::Text => Name::Source,
         _ => Name::next(kind.code(), home.layers().map(|l| &l.name)),
     };
-    Ok((comp, e.add_layer(comp, track, home.range, kind.clone(), name)?))
+    Ok((comp, e.add_layer(comp, track, place.span(&home, kind), kind.clone(), name)?))
 }
 
 /// Above the active layer, and then the picked one. `then` gives it what its kind starts with, in the same step.
@@ -88,7 +102,7 @@ pub(crate) fn new_layer(
     kind: &LayerKind,
     then: impl FnOnce(&mut Edit<'_>, LayerId) -> Result<(), EditError>,
 ) -> Result<(), EditError> {
-    let place = NewLayer { comp: app.comp().map(|c| c.id), below: app.session.active };
+    let place = app.new_layer_place();
     let (comp, layer) = app.store.edit("layer.new", app.place(), |e| {
         let made = add_new_layer(e, place, kind)?;
         then(e, made.1)?;

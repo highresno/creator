@@ -16,6 +16,7 @@ impl Default for Registry {
 fn all() -> Vec<Command> {
     let families = [
         crate::add_cmds::commands(),
+        crate::arrange_cmds::commands(),
         crate::clip_cmds::commands(),
         crate::comp_cmds::commands(),
         crate::routes::commands(),

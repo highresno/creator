@@ -177,6 +177,9 @@ fn the_drawings_before_and_after_are_faint_and_only_when_he_asks() {
     for x in [10, 50] {
         assert!((is.at(x, 16)[3] - 0.25).abs() < 0.02, "{:?}", is.at(x, 16));
     }
+    // Each has a tint of its own: warm before, cold after.
+    let [before, after] = [10, 50].map(|x| is.at(x, 16));
+    assert!(before[0] > before[2] * 1.5 && after[2] > after[0] * 1.5, "{before:?} {after:?}");
     near(is.at(30, 16), alone.at(30, 16));
 }
 

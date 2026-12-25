@@ -4,7 +4,7 @@ use crate::drawing::is_outline;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason};
 use app_path::{Form, Modifier, change_points, convert_to_path, reverse, set_closed, set_modifier};
-use app_project::{Edit, EditError, Expressions, Family, Item, ItemId, Thing, Value};
+use app_project::{Edit, EditError, Expressions, Family, Item, ItemId, LayerId, LayerKind, Thing, Value};
 use std::collections::BTreeSet;
 
 pub fn commands() -> Vec<Command> {
@@ -19,9 +19,9 @@ pub fn commands() -> Vec<Command> {
         points("shape.make_corner", |app| some_point(app, false), |app| app.turn_points(false)),
         points("shape.make_smooth", |app| some_point(app, true), |app| app.turn_points(true)),
         points("shape.delete_points", |app| when(app.has_picked_points(), "no_points_picked"), App::delete_points),
-        shape("shape.offset", some_drawn, |app| switch(app, "shape.offset", Modifier::Offset)),
-        shape("shape.trim", some_drawn, |app| switch(app, "shape.trim", Modifier::Trim)),
-        shape("shape.repeat", some_drawn, |app| switch(app, "shape.repeat", Modifier::Repeat)),
+        shape("shape.offset", some_meant, |app| switch(app, "shape.offset", Modifier::Offset)),
+        shape("shape.trim", some_meant, |app| switch(app, "shape.trim", Modifier::Trim)),
+        shape("shape.repeat", some_meant, |app| switch(app, "shape.repeat", Modifier::Repeat)),
         shape("shape.to_path", some_form, |app| {
             let (forms, code) = (ids(app, is_form), app.expressions.clone());
             let code = code.as_ref().map(|c| -> &dyn Expressions { c.as_ref() });
@@ -158,11 +158,28 @@ fn some_path(app: &App) -> Result<(), Reason> {
     some_shape(app, is_path, "not_a_path")
 }
 
+/// The picked outlines, and all of those on a picked layer where none is.
+fn meant(app: &App) -> Vec<&Item> {
+    let (picked, project) = (app.target_parts(Family::Shape), app.store.project());
+    // A picked shape in a mask: then he is not thinking of the layer it is on.
+    let in_masks = picked.iter().any(|s| !matches!(project.holder(s.id), Some(Thing::Layer(_))));
+    let holders: BTreeSet<_> = picked.iter().filter_map(|s| project.holder(s.id)).collect();
+    let is_whole = |l: &LayerId| !in_masks && !holders.contains(&Thing::Layer(*l));
+    let layers = app.targets().into_iter().filter(is_whole).filter_map(|l| project.layer(l));
+    let whole = layers.filter(|l| l.kind == LayerKind::Vector).flat_map(|l| l.items.of(Family::Shape));
+    picked.into_iter().chain(whole).filter(|s| is_outline(s)).collect()
+}
+
+fn some_meant(app: &App) -> Result<(), Reason> {
+    if meant(app).is_empty() { some_drawn(app) } else { Ok(()) }
+}
+
 /// On all = off; else on.
 fn switch(app: &mut App, step: &'static str, modifier: Modifier) -> Result<(), EditError> {
     let is_on = |s: &&Item| s.params.get(modifier.switch()).is_some_and(|p| p.base == Value::Bool(true));
-    let on = !app.target_parts(Family::Shape).iter().filter(|s| is_outline(s)).all(is_on);
-    let (shapes, frame) = (ids(app, is_outline), app.session.frame);
+    let (shapes, frame) = (meant(app), app.session.frame);
+    let on = !shapes.iter().all(is_on);
+    let shapes: Vec<_> = shapes.into_iter().map(|s| s.id).collect();
     app.store.edit(step, app.place(), |e| shapes.iter().try_for_each(|s| set_modifier(e, *s, modifier, on, frame)))
 }
 

@@ -196,6 +196,25 @@ fn trim_repeat_and_offset_are_switched_for_all_picked() {
 }
 
 #[test]
+fn with_no_shape_picked_a_modifier_goes_on_all_shapes_of_the_picked_layers() {
+    let mut app = two();
+    let first = ids(&app);
+    app.pick([]);
+    draw(&mut app, ViewTool::Ellipse, [800.0, 100.0], [900.0, 300.0], false);
+    let all = [first.clone(), ids(&app)].concat();
+    assert_eq!((all.len(), app.comp().unwrap().layers().count()), (3, 2));
+    let is_on = |app: &App| all.iter().map(|s| value(app, *s, "trim_on") == Value::Bool(true)).collect::<Vec<_>>();
+    app.session.parts.clear();
+    run(&mut app, "layer.select_all");
+    run(&mut app, "shape.trim");
+    assert_eq!(is_on(&app), [true; 3]);
+    // One is picked on the one layer: there it is only that one.
+    app.session.parts = [first[0]].into();
+    run(&mut app, "shape.trim");
+    assert_eq!(is_on(&app), [false, true, false]);
+}
+
+#[test]
 fn forms_become_paths_that_look_the_same_and_can_be_opened_and_turned_around() {
     let mut app = two();
     let was = boxes(&app);

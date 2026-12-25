@@ -481,7 +481,7 @@ impl Timeline {
         let slots: Vec<pie::Slot> = TimelineTool::ALL.iter().map(|t| vec![t.command()]).collect();
         let now = desk.app.session.timeline.tool.command();
         pie::show(ui.ctx(), desk, pie_id(), &slots, now);
-        menu::show(ui.ctx(), on_clip(), |m| layer_menus::rows(m, desk, &["timeline.frame_selected"]));
+        menu::show(ui.ctx(), on_clip(), |m| layer_menus::rows(m, desk, &["timeline.frame_selected"], [&[], &[]]));
         menu::show(ui.ctx(), on_nothing(), |m| {
             const NEW: [&str; 6] = [
                 "layer.new_adjustment",

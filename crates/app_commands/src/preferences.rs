@@ -13,13 +13,21 @@ pub struct Preferences {
     pub auto_layer_colors: bool,
     /// The rows in the media panel are tinted by kind.
     pub media_row_colors: bool,
+    /// A new layer starts at the playhead and lasts a few seconds, else it is as long as the comp.
+    pub new_layers_at_playhead: bool,
     /// An AI he has connected can work in the app.
     pub ai_may_work: bool,
 }
 
 impl Default for Preferences {
     fn default() -> Self {
-        Self { brightness: 5, auto_layer_colors: true, media_row_colors: true, ai_may_work: false }
+        Self {
+            brightness: 5,
+            auto_layer_colors: true,
+            media_row_colors: true,
+            new_layers_at_playhead: false,
+            ai_may_work: false,
+        }
     }
 }
 
