@@ -39,6 +39,7 @@ mod thumbs;
 pub mod tokens;
 pub mod waveform;
 pub mod whip;
+pub mod window_frame;
 
 pub use brand::brand;
 pub use desk::Desk;

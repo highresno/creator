@@ -19,6 +19,7 @@ use app_commands::{App, ViewRequest};
 use app_geom::space::View;
 use app_project::CompId;
 use app_ui_kit::panel::inside;
+use app_ui_kit::window_frame;
 use app_ui_kit::{
     Desk, Rect, TextureId, Ui, carry, cursors, fields, keys, paint, panel as frames, rename, tokens, vec2,
 };
@@ -131,6 +132,7 @@ impl Shell {
         self.requests(ui, desk);
         self.viewer.end(desk);
         Viewer::pie(ui, desk);
+        window_frame::edges(ui.ctx());
         cursors::finish(ui.ctx());
     }
 

@@ -31,7 +31,7 @@ fn bench(look: Look) -> Bench {
 }
 
 fn open(bench: &mut Bench) {
-    bench.press(1579.0, 20.0);
+    bench.press(1579.0 - 3.0 * app_ui_kit::tokens::WINDOW_BUTTON, 20.0);
     bench.point(1200.0, 860.0);
 }
 

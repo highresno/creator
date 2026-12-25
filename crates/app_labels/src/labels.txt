@@ -1569,6 +1569,7 @@ menu.close = Close
 menu.close_others = Close others
 menu.close_all = Close all
 menu.more_tabs = More tabs
+menu.more_layouts = More layouts
 menu.close_tab = Close tab
 menu.rename = Rename
 menu.split_across = Split side by side
@@ -1664,6 +1665,7 @@ landing.none_left = Every panel is shown
 
 # ---------- what the window says ----------
 app.name = Create
+window.minimize = Minimize
 layout.edit = Edit
 layout.panel_left = Panel left
 layout.viewer_only = Viewer only

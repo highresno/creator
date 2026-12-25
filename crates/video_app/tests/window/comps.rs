@@ -79,8 +79,9 @@ fn a_layout_is_dragged_to_another_place() {
     let before = names(&mut bench);
     let painter = bench.harness.ctx.debug_painter();
     let wide = |name: &String| app_ui_kit::paint::width(&painter, name, app_ui_kit::tokens::Type::Menu) + 26.0;
-    let first = 1594.0 - before.iter().map(wide).sum::<f32>() + 20.0;
-    bench.drag([first, 20.0], [1570.0, 20.0]);
+    let end = 1600.0 - 3.0 * app_ui_kit::tokens::WINDOW_BUTTON;
+    let first = end - 6.0 - before.iter().map(wide).sum::<f32>() + 20.0;
+    bench.drag([first, 20.0], [end - 30.0, 20.0]);
     let after = names(&mut bench);
     assert_eq!(after, [before[1].clone(), before[2].clone(), before[0].clone()]);
     bench.picture("layouts_sorted");

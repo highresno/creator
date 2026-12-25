@@ -210,6 +210,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A field he writes in | `text_input::over`, `text_input::bare` | `text_input.rs` |
 | The frame, head, sign and tabs of an area | `panel::area`, `panel::sign`, `panel::tab_row` | `panel.rs` |
 | Fields and marks that show where something carried will land | `landing::field`, `landing::target`, `landing::carried` | `landing.rs` |
+| The frame of the app's own window: moving it, its three buttons, its edges | `window_frame::{bar, buttons, edges}` | `window_frame.rs` |
 | A window over the panels that he can move: settings, export | `Dialog`; opened by a request: `Opened` | `dialog.rs` |
 | Pages and views to choose between | `buttons::nav_row` | `buttons.rs` |
 | What he has chosen in the settings | `App::preferences` | `crates/app_commands/src/preferences.rs` |

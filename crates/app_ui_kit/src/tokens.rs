@@ -256,6 +256,12 @@ pub const PATH_LINE_HOT: f32 = 3.0;
 
 /// The window of the app is never smaller, so what stands beside each other never lies on top of each other.
 pub const WINDOW_LEAST: [f32; 2] = [640.0, 420.0];
+/// How wide minimize, maximize and close are. They are as high as the bar.
+pub const WINDOW_BUTTON: f32 = 44.0;
+/// Room on the top bar where nothing ever stands, so that he can always move the window.
+pub const WINDOW_GRIP: f32 = 40.0;
+/// How near the edge of the window he takes hold of its size.
+pub const WINDOW_EDGE: f32 = 5.0;
 
 // ---------- the timeline ----------
 pub const NAMES_WIDTH: f32 = 280.0;

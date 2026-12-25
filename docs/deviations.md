@@ -5,6 +5,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
 | 2026-12-25 | A film with sound has its waveform on the clip, behind the name, in the same look as a sound. Mute audio dims it | He said yes to it on a card. He had to listen his way to where to cut (report 211) | yes |
+| 2026-12-25 | The app has one line at the top: his comps, layouts and updates stand on the line with minimize, maximize and close. The name of the project file is on the taskbar only | He said yes to it on a card. Two lines took room and said nothing | yes |
 | 2026-12-25 | A scene seen through AgX in Blender gives a question once for each comp, with a button that turns AgX on. Pictures follow the percent he has set in Blender. Depth is seen from near (black) to far (white), and nodes still get the metres | He said yes to it on a card. Before, colours and size were not as in Blender, and Depth was all white (report 208) | yes |
 | 2026-12-25 | A new version is only kept when the project is open and has been drawn, else the one before comes back. Films say their timecode. Auto key is off at start on purpose | He said yes to it on a card (report 207) | no |
 | 2026-12-25 | Blend in Nodes has Keep the shape under, on in new graphs. Graphs from before look as they did | He said yes to it on a card. A gradient laid over a layer filled its whole box (report 206) | yes |

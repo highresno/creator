@@ -4,7 +4,7 @@
 use crate::buttons::{Button, tip};
 use crate::paint::{bottom_line, frame, text};
 use crate::tokens::{self, Type};
-use crate::{keys, menu, panel};
+use crate::{keys, menu, panel, window_frame};
 use egui::{Align2, Area, Context, Id, Order, PointerButton, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -75,7 +75,7 @@ impl Dialog {
         let outside =
             ctx.input(|i| i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| rect.contains(p)));
         // An open menu is closed first.
-        let free = !moving && !menu::any_open(ctx) && !menu::was_open(ctx);
+        let free = !moving && !window_frame::is_held(ctx) && !menu::any_open(ctx) && !menu::was_open(ctx);
         let escaped = keys::escaped(ctx) && !typing;
         (drawn.inner, !(closes || (free && (outside || escaped))))
     }

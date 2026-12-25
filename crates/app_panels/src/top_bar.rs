@@ -12,6 +12,7 @@ use app_ui_kit::paint::{frame, standing_line, width};
 use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::text_input::{self, Typing};
 use app_ui_kit::tokens::{self, Type};
+use app_ui_kit::window_frame;
 use app_ui_kit::{Align, Desk, Id, PointerButton, Rect, Response, Sense, Ui, brand, keys, pos2, rename, vec2};
 
 #[derive(Default)]
@@ -36,36 +37,41 @@ const APP_MENUS: [(&str, &[&[&str]]); 2] = [
 
 const TAB_TOP: f32 = 7.0;
 const CLOSE: f32 = 18.0;
+/// The open comp never gets less than this.
+const TAB_LEAST: f32 = CLOSE + 2.0 * tokens::TAB;
+/// What the sign of the app takes.
+const SIGN: f32 = 52.0;
+/// The layouts leave this much of the bar: the sign, the open comp, the plus, the arrow and a place to take hold of.
+const NOT_LAYOUTS: f32 =
+    SIGN + TAB_LEAST + 2.0 * (tokens::TAB + tokens::SPACE_1) + tokens::WINDOW_GRIP + tokens::SPACE_6;
 
 impl TopBar {
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, bar: Rect, docking: &mut Docking) {
         app_menu(ui, desk, Rect::from_min_size(bar.min + vec2(8.0, 4.0), vec2(tokens::TILE, tokens::TILE)));
+        let bar = window_frame::buttons(ui, bar);
         let bar = self.updates.show(ui, desk, bar);
         let layouts = self.layouts(ui, desk, bar, docking);
-        self.comps(ui, desk, Rect::from_min_max(pos2(bar.left() + 52.0, bar.top()), pos2(layouts - 8.0, bar.bottom())));
+        let end = layouts - tokens::SPACE_2 - tokens::WINDOW_GRIP;
+        let room = Rect::from_min_max(pos2(bar.left() + SIGN, bar.top()), pos2(end, bar.bottom()));
+        let tabs = self.comps(ui, desk, room);
+        // Only where nothing stands: a press that slips off a button must not move the window.
+        let empty = window_frame::bar(ui, bar.with_min_x(tabs).with_max_x(layouts));
+        comps_menu(ui, desk, &empty);
     }
 
-    /// The open comps, those that fit, and an arrow with the rest.
-    fn comps(&mut self, ui: &mut Ui, desk: &mut Desk, room: Rect) {
+    /// The open comps, those that fit, and an arrow with the rest. Gives where they end.
+    fn comps(&mut self, ui: &mut Ui, desk: &mut Desk, room: Rect) -> f32 {
         let open = desk.app.open_comps();
         let project = desk.app.store.project();
+        let after = tokens::TAB + tokens::SPACE_1;
+        // In a narrow window the open comp gets what is left beside the plus and the arrow.
+        let most = (room.width() - 2.0 * after).clamp(TAB_LEAST, tokens::TAB_MAX);
         let named = open.iter().filter_map(|id| {
             let name = app_labels::name(&project.comp(*id)?.name, None);
-            let wide = (width(ui.painter(), &name, Type::Menu) + 64.0).min(tokens::TAB_MAX);
+            let wide = (width(ui.painter(), &name, Type::Menu) + 64.0).min(most);
             Some((*id, name, wide))
         });
         let tabs: Vec<_> = named.collect();
-        let bar = ui.interact(room, ui.scope_id().with("comps"), Sense::click());
-        if let Some(at) = keys::menu_wanted(&bar) {
-            menu::open(ui.ctx(), bar.id, at, tokens::MENU_MIN_WIDTH);
-        }
-        menu::show(ui.ctx(), bar.id, |m| {
-            m.command(desk, "comp.new");
-            m.command(desk, "comp.switch");
-            m.line();
-            m.command(desk, "comp.close_all");
-        });
-        let after = tokens::TAB + tokens::SPACE_1;
         let widths: Vec<f32> = tabs.iter().map(|t| t.2).collect();
         let current = tabs.iter().position(|t| Some(t.0) == desk.app.session.comp);
         let shown = that_fit(&widths, current, room.width() - after);
@@ -86,32 +92,21 @@ impl TopBar {
             }
         }
         if let Some(new) = order.dropped {
-            // Those there is no room for keep their places.
-            let mut all: Vec<_> = tabs.iter().map(|t| t.0).collect();
-            for (place, from) in shown.iter().zip(new) {
-                all[*place] = tabs[shown[from]].0;
-            }
-            desk.app.set_open_comps(all);
+            let all = in_all(tabs.len(), &shown, &new);
+            desk.app.set_open_comps(all.into_iter().map(|n| tabs[n].0).collect());
         }
         let small = |x: f32| Rect::from_min_size(pos2(x, room.top() + TAB_TOP), vec2(tokens::TAB, tokens::TAB));
         let plus = small(left + 2.0);
         command_button(ui, desk, Button::new("plus_thin").icon_size(tokens::ICON_LARGE), "comp.new", plus);
         if shown.len() == tabs.len() {
-            return;
+            return plus.right();
         }
-        let id = ui.scope_id().with("more");
-        let more = small(plus.right() + 2.0);
-        let button = Button::new("chevron_down").on(menu::is_open(ui.ctx(), id)).show(ui, id, more);
-        if tip(button, label("menu.more_tabs"), None).clicked() {
-            menu::open_by(ui.ctx(), id, more);
+        let arrow = small(plus.right() + 2.0);
+        let hidden = tabs.iter().enumerate().filter(|(n, _)| !shown.contains(n)).map(|(_, t)| (t.0, t.1.as_str()));
+        if let Some(comp) = more(ui, "more", arrow, "menu.more_tabs", hidden) {
+            desk.app.open_comp(comp);
         }
-        menu::show(ui.ctx(), id, |m| {
-            for (_, (id, name, _)) in tabs.iter().enumerate().filter(|(n, _)| !shown.contains(n)) {
-                if m.row(&Row { words: name, ..Row::default() }) == Pointed::Chosen {
-                    desk.app.open_comp(*id);
-                }
-            }
-        });
+        arrow.right()
     }
 
     fn comp(&self, ui: &mut Ui, desk: &mut Desk, rect: Rect, comp: CompId, current: bool) -> Response {
@@ -150,18 +145,21 @@ impl TopBar {
         response
     }
 
-    /// His layouts at the far right. Gives where they begin.
+    /// His layouts, those that fit, and an arrow with the rest. Gives where they begin.
     fn layouts(&mut self, ui: &mut Ui, desk: &mut Desk, bar: Rect, docking: &mut Docking) -> f32 {
         if std::mem::take(&mut docking.names_new) {
             let n = docking.layouts.current_place();
             self.renames = Some((n, name_of(&docking.layouts, n)));
         }
         let mut right = bar.right() - 8.0;
-        let count = docking.layouts.all().len();
-        let mut stand: Vec<_> = (0..count)
+        let names: Vec<_> = (0..docking.layouts.all().len()).map(|n| name_of(&docking.layouts, n)).collect();
+        let widths: Vec<f32> = names.iter().map(|name| width(ui.painter(), name, Type::Menu) + 24.0).collect();
+        let shown = that_fit(&widths, Some(docking.layouts.current_place()), bar.width() - NOT_LAYOUTS);
+        let mut stand: Vec<_> = shown
+            .iter()
             .rev()
             .map(|n| {
-                let wide = width(ui.painter(), &name_of(&docking.layouts, n), Type::Menu) + 24.0;
+                let wide = widths[*n];
                 let rect = Rect::from_min_size(pos2(right - wide, bar.top() + 6.0), vec2(wide, tokens::CONTROL));
                 right = rect.left() - 2.0;
                 rect
@@ -170,7 +168,7 @@ impl TopBar {
         stand.reverse();
         let list = ui.scope_id().with("layouts");
         let order = reorder::run(ui, list, Along::X, &stand);
-        for (n, rect) in order.places.iter().copied().enumerate() {
+        for (place, (n, rect)) in shown.iter().copied().zip(order.places.iter().copied()).enumerate() {
             let words = name_of(&docking.layouts, n);
             if let Some(new) = self.writing(ui, n, rect) {
                 docking.layouts.rename(n, &new);
@@ -180,7 +178,7 @@ impl TopBar {
             }
             let id = ui.scope_id().with(("layout", n));
             let response = word_tab(ui, id, rect, &words, n == docking.layouts.current_place());
-            reorder::grab(list, &response, n, &[]);
+            reorder::grab(list, &response, place, &[]);
             if response.double_clicked() {
                 self.renames = Some((n, words));
                 continue;
@@ -197,7 +195,17 @@ impl TopBar {
             }
         }
         if let Some(new) = order.dropped {
-            docking.layouts.reorder(&new);
+            docking.layouts.reorder(&in_all(names.len(), &shown, &new));
+        }
+        if shown.len() < names.len() {
+            let at = pos2(right - tokens::TAB, bar.top() + TAB_TOP);
+            let arrow = Rect::from_min_size(at, vec2(tokens::TAB, tokens::TAB));
+            let hidden =
+                names.iter().enumerate().filter(|(n, _)| !shown.contains(n)).map(|(n, name)| (n, name.as_str()));
+            if let Some(n) = more(ui, "more_layouts", arrow, "menu.more_layouts", hidden) {
+                docking.open_layout(n);
+            }
+            right = arrow.left() - 2.0;
         }
         standing_line(ui.painter(), right - 7.0, bar.top() + 6.0, bar.top() + 34.0, tokens::border());
         right - 7.0
@@ -271,6 +279,46 @@ fn app_menu(ui: &mut Ui, desk: &mut Desk, rect: Rect) {
     });
 }
 
+/// The menu where nothing stands on the bar.
+fn comps_menu(ui: &Ui, desk: &mut Desk, empty: &Response) {
+    if let Some(at) = keys::menu_wanted(empty) {
+        menu::open(ui.ctx(), empty.id, at, tokens::MENU_MIN_WIDTH);
+    }
+    menu::show(ui.ctx(), empty.id, |m| {
+        m.command(desk, "comp.new");
+        m.command(desk, "comp.switch");
+        m.line();
+        m.command(desk, "comp.close_all");
+    });
+}
+
+/// An arrow with those there was no room for. Gives the one he chose.
+fn more<'a, T>(ui: &Ui, name: &str, rect: Rect, words: &str, hidden: impl Iterator<Item = (T, &'a str)>) -> Option<T> {
+    let id = ui.scope_id().with(name);
+    let button = Button::new("chevron_down").on(menu::is_open(ui.ctx(), id)).show(ui, id, rect);
+    if tip(button, label(words), None).clicked() {
+        menu::open_by(ui.ctx(), id, rect);
+    }
+    let mut chosen = None;
+    menu::show(ui.ctx(), id, |m| {
+        for (what, words) in hidden {
+            if m.row(&Row { words, ..Row::default() }) == Pointed::Chosen {
+                chosen = Some(what);
+            }
+        }
+    });
+    chosen
+}
+
+/// The new order of all, when those that are shown were sorted. Those there is no room for keep their places.
+fn in_all(count: usize, shown: &[usize], new: &[usize]) -> Vec<usize> {
+    let mut all: Vec<usize> = (0..count).collect();
+    for (place, from) in shown.iter().zip(new) {
+        all[*place] = shown[*from];
+    }
+    all
+}
+
 /// Which tabs there is room for, in their order. The open comp is always among them.
 fn that_fit(widths: &[f32], current: Option<usize>, room: f32) -> Vec<usize> {
     let all: f32 = widths.iter().map(|w| w + 2.0).sum();
@@ -290,7 +338,7 @@ fn that_fit(widths: &[f32], current: Option<usize>, room: f32) -> Vec<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::that_fit;
+    use super::{in_all, that_fit};
 
     #[test]
     fn the_open_comp_is_always_seen() {
@@ -299,5 +347,10 @@ mod tests {
         assert_eq!(that_fit(&widths, Some(5), 310.0), [0, 5]);
         assert_eq!(that_fit(&widths, None, 310.0), [0, 1]);
         assert_eq!(that_fit(&widths, Some(4), 50.0), [4]);
+    }
+
+    #[test]
+    fn what_is_hidden_keeps_its_place() {
+        assert_eq!(in_all(5, &[0, 2, 4], &[2, 0, 1]), [4, 1, 0, 3, 2]);
     }
 }

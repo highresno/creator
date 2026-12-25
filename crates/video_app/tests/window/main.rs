@@ -37,6 +37,7 @@ mod timeline;
 mod typing;
 mod updates;
 mod viewer;
+mod window_frame;
 
 use app_time::Frame;
 use bench::Bench;
