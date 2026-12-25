@@ -29,6 +29,15 @@ fn search(bench: &mut Bench, words: &str) {
 }
 
 #[test]
+fn a_search_with_one_wrong_letter_finds_it() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    bench.point(600.0, 300.0);
+    search(&mut bench, "gausian 80");
+    let layers = bench.window().desk.app.selected();
+    assert_eq!(layers[0].items.of(app_project::Family::Effect)[0].kind.as_str(), "gaussian_blur");
+}
+
+#[test]
 fn a_menu_that_nobody_draws_lets_go_of_the_keys() {
     let mut bench = Bench::with(&["layer.new_solid"]);
     menu::open(&bench.harness.ctx, Id::unique("nobody draws this"), pos2(300.0, 300.0), 100.0);

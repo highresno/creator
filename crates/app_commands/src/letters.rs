@@ -139,11 +139,8 @@ impl App {
     /// The font at `at` and on all picked texts, with the axes its style has. Part of a drag, so a list can show each
     /// font while the pointer is on it; `Store::end_drag` keeps it.
     pub fn drag_font(&mut self, at: &Address, style: &FontStyle) -> Result<(), EditError> {
-        if !self.store.is_dragging() {
-            self.store.begin_drag("step.value", self.place())?;
-        }
-        let (all, change) = (self.same_value(at), self.change());
-        self.store.drag(|e| all.iter().try_for_each(|at| change.font(e, at, style)))
+        let change = self.change();
+        self.drag_same(at, |e, at| change.font(e, at, style))
     }
 
     /// What the style is called that this font has now. `None` = its axes stand somewhere else than any style.

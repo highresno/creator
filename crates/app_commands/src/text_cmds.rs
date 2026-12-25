@@ -128,7 +128,7 @@ pub fn place_text(
         NewText::Middle => ("center", [width / 2.0, height / 2.0]),
         NewText::At(at) => ("left", at),
         NewText::Box { corner: [x, y], size: [wide, high] } => {
-            set("box", Value::Choice("auto".into()))?;
+            set("box", Value::Choice("fixed".into()))?;
             set("box_width", Value::Number(wide.round()))?;
             set("box_height", Value::Number(high.round()))?;
             ("left", [x + wide.round() / 2.0, y])

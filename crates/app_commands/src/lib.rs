@@ -52,6 +52,7 @@ mod shape_cmds;
 pub mod shelf;
 mod space_cmds;
 mod text_cmds;
+mod text_place;
 mod time_cmds;
 pub mod timeline;
 mod timeline_cmds;

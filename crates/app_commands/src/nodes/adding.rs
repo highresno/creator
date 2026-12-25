@@ -183,6 +183,14 @@ impl App {
         let groups = project.graphs().filter(|g| !g.makes_files && !project.graph_holds(g.id, shown.graph));
         new.extend(groups.map(|g| (What::Group(g.id), OfferOf::Group(g.id))));
         let Some(open) = project.graph(shown.graph) else { return Vec::new() };
+        if open.makes_files {
+            // What such a graph is made of: comps in, files out.
+            new.sort_by_key(|(what, _)| match what {
+                What::Kind(kind) if kind == kind::COMP => 0,
+                What::Kind(kind) if kind == kind::FILE => 1,
+                _ => 2,
+            });
+        }
         let has_room = |what: &What| !matches!(what, What::Kind(kind) if !open.may_hold(kind));
         let Some(from) = from else {
             new.push((What::Kind(kind::IN.into()), OfferOf::Kind(kind::IN)));

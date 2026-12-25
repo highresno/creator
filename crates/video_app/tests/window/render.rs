@@ -176,6 +176,11 @@ fn with_nothing_in_it_there_is_one_button() {
     bench.point(at.x, at.y);
     bench.key(egui::Modifiers::SHIFT, egui::Key::A);
     bench.picture("render_palette");
+    // Comps in and files out stand first.
+    bench.key(egui::Modifiers::NONE, egui::Key::Enter);
+    let app = &bench.window().desk.app;
+    let graph = app.shown_in(Panel::Render).and_then(|s| app.store.project().graph(s.graph)).unwrap();
+    assert_eq!(graph.nodes().iter().filter(|n| n.kind.as_str() == kind::COMP).count(), 2);
 }
 
 #[test]

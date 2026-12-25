@@ -2,7 +2,7 @@
 
 use crate::refs::Refs;
 use crate::schema::{FOCUS_ON, LOOK_AT};
-use crate::{CompId, LayerId, ParamSet, Project, Thing, Value};
+use crate::{CompId, Layer, LayerId, ParamSet, Project, Thing, Value};
 use std::collections::BTreeSet;
 
 /// The layers that are chosen in these values. Not what a camera looks at: that is a place and not a picture.
@@ -32,6 +32,17 @@ pub(super) fn sources_of(project: &Project, comp: CompId, of: &dyn Fn(LayerId) -
 }
 
 impl Project {
+    /// The layers beside these that are cut out by one of them, or take it in: they look different without it.
+    pub fn need_these(&self, layers: &[LayerId]) -> Vec<LayerId> {
+        let Some(home) = layers.first().and_then(|l| self.comp_of(Thing::Layer(*l))) else { return Vec::new() };
+        let points_there = |set: &ParamSet| picks_layers(set).any(|l| layers.contains(&l));
+        let masks: Vec<_> =
+            home.masks().filter(|m| m.items.all().any(|(_, i)| points_there(&i.params))).map(|m| m.id).collect();
+        let needs =
+            |l: &Layer| l.param_sets().any(points_there) || masks.iter().any(|m| l.points_at(|t| t == Thing::Mask(*m)));
+        home.layers().filter(|l| !layers.contains(&l.id) && needs(l)).map(|l| l.id).collect()
+    }
+
     /// Is there somebody who shows only this half of a clip that was cut in `after` and `half`? Nodes take in one layer,
     /// and a mask that keeps what is inside of two things can not keep what is inside of either.
     pub fn misses_half(&self, half: LayerId, after: LayerId) -> bool {

@@ -2,7 +2,9 @@ use super::sources::{picks_layers, sources_of};
 use super::{CopyTo, Edit};
 use crate::refs::Refs;
 use crate::schema::{FOCUS_ON, LOOK_AT};
-use crate::{CompId, EditError, Home, Layer, LayerId, LayerKind, Mask, MaskId, Name, ParamSet, Span, Thing};
+use crate::{
+    CompId, EditError, Home, Layer, LayerGroup, LayerId, LayerKind, Mask, MaskId, Name, ParamSet, Span, Thing,
+};
 use crate::{Project, Track, TrackId, Value};
 use app_time::Frame;
 use std::collections::{BTreeMap, BTreeSet};
@@ -64,6 +66,10 @@ impl Edit<'_> {
             (new.range, new.color_view) = (Span { start, end }.moved(by), home.color_view);
         }
         let new_mask = |id| masks.get(&id).copied();
+        // A group they were all in gets the comp in their place.
+        let whole = home.groups.iter().filter(|g| picked.iter().all(|l| g.layers.contains(l)));
+        let place = |g: &LayerGroup| g.layers.iter().position(|l| picked.contains(l)).unwrap_or(0);
+        let whole: Vec<_> = whole.map(|g| (g.id, place(g))).collect();
         for old in &order {
             let mut layer = Layer::clone(old);
             let old_home = self.comp(from)?;
@@ -81,6 +87,10 @@ impl Edit<'_> {
         self.comp(from)?.tracks.retain(|t| !only_for_them.contains(&t.id));
         let track = self.place_for(from, &home, &shown, Span { start, end })?;
         let layer = self.add_layer(from, track, Span { start, end }, LayerKind::Comp { comp }, Name::Source)?;
+        for (group, place) in whole {
+            let group = self.group(group)?;
+            group.layers.insert(place.min(group.layers.len()), layer);
+        }
         if stand_in {
             left.extend(picked.iter().map(|l| (*l, layer)));
         }

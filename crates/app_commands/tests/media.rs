@@ -510,8 +510,9 @@ impl Drop for Folder {
     }
 }
 
-fn said(p: &mut Panel) -> Vec<String> {
-    std::mem::take(&mut p.app.notices).iter().map(|n| n.text()).collect()
+/// What it is about and the code of the words, for those can change.
+fn said(p: &mut Panel) -> Vec<(&'static str, String)> {
+    std::mem::take(&mut p.app.notices).into_iter().map(|n| (n.label, n.about)).collect()
 }
 
 #[test]
@@ -535,7 +536,7 @@ fn when_one_missing_file_is_found_the_others_are_too() {
     let path = |p: &Panel, n: usize| p.app.store.project().media_item(made[n]).unwrap().path.clone();
     let is_new = |p: &Panel| [0, 1, 2, 3].map(|n| path(p, n).contains("new"));
     assert_eq!(is_new(&p), [true, true, true, false]);
-    assert_eq!((said(&mut p), p.app.store.steps()), (vec!["2 more missing files found".to_owned()], steps + 1));
+    assert_eq!((said(&mut p), p.app.store.steps()), (vec![("message.files_found", "2".to_owned())], steps + 1));
     p.run("edit.undo");
     assert_eq!(is_new(&p), [false; 4]);
 }
@@ -569,7 +570,7 @@ fn a_folder_becomes_a_bin_and_no_file_comes_twice() {
     p.app.look_into(FilesFor::Import(None), vec![first, deep]);
     p.app.look_after_files();
     assert_eq!((p.app.picked_media(), p.app.store.steps()), (picked, steps + 1), "those that are there are picked");
-    assert_eq!(said(&mut p), ["2 files are in the project already"]);
+    assert_eq!(said(&mut p), [("message.files_are_there", "2".to_owned())]);
 
     // More came into the folder: it goes into the bin that is there.
     let third = folder.file("Day/three.png");
@@ -590,7 +591,7 @@ fn numbered_pictures_with_a_hole_are_one_film_and_he_is_told() {
     let made = p.app.picked_files();
     let film = p.app.store.project().media_item(made[0]).unwrap();
     assert_eq!((made.len(), film.file_name(), film.facts.seconds), (1, "s_[0001-0009].png", 9.0 / 25.0));
-    assert_eq!(said(&mut p), ["Pictures missing in s_[0001-0009].png: 4, 7-8"]);
+    assert_eq!(said(&mut p), [("message.pictures_missing", "s_[0001-0009].png: 4, 7-8".to_owned())]);
 }
 
 #[test]

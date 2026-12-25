@@ -43,6 +43,54 @@ pub fn fitting<T>(all: impl IntoIterator<Item = (T, String)>, typed: &str) -> Ve
     found.into_iter().map(|(_, t, name)| (t, name)).collect()
 }
 
+/// He may have got one letter wrong: his words again, with each that is in none of these names changed to the nearest
+/// one that is. For a search that found nothing. `None` = there is nothing near.
+pub fn mended(typed: &str, names: impl IntoIterator<Item = String>) -> Option<String> {
+    let names: Vec<String> = names.into_iter().map(|n| plain(&n)).collect();
+    let typed = plain(typed);
+    let mut is_changed = false;
+    let words = typed.split_whitespace().map(|word| {
+        // A short word with a letter wrong can be anything.
+        if word.chars().count() < 5 || names.iter().any(|n| fit(n, word).is_some()) {
+            return Some(word);
+        }
+        is_changed = true;
+        let all = names.iter().flat_map(|n| n.split(|c: char| !c.is_alphanumeric()));
+        let near = all.filter_map(|known| Some((nearness(word, known)?, known.len(), known)));
+        near.min().map(|(.., known)| known)
+    });
+    let words = words.collect::<Option<Vec<_>>>()?.join(" ");
+    is_changed.then_some(words)
+}
+
+/// 0 = one letter is wrong, missing, too many or has changed places with the next. 1 = the same, but he is not done with
+/// the word yet.
+fn nearness(typed: &str, known: &str) -> Option<u8> {
+    let (typed, known): (Vec<char>, Vec<char>) = (typed.chars().collect(), known.chars().collect());
+    if is_one_off(&typed, &known) {
+        return Some(0);
+    }
+    let mut begun = (typed.len() - 1..=typed.len() + 1).filter_map(|long| known.get(..long));
+    begun.any(|begun| is_one_off(&typed, begun)).then_some(1)
+}
+
+fn is_one_off(a: &[char], b: &[char]) -> bool {
+    let same = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let (a, b) = (a.get(same..).unwrap_or(&[]), b.get(same..).unwrap_or(&[]));
+    match (a, b) {
+        ([x, y, a @ ..], [p, q, b @ ..]) if (x, y) == (q, p) && a == b => true,
+        ([_, a @ ..], [_, b @ ..]) if a == b => true,
+        ([_, rest @ ..], b) if rest == b => true,
+        (a, [_, rest @ ..]) => a == rest,
+        _ => false,
+    }
+}
+
+/// All that this label can be found by.
+pub fn names_of(key: &str) -> Vec<String> {
+    get(key).map_or_else(Vec::new, |l| [std::slice::from_ref(&l.text), &l.aliases].concat())
+}
+
 /// `blur 80` = `blur` and 80. A number alone is what he looks for, not how much of it.
 pub fn with_number(typed: &str) -> (&str, Option<f64>) {
     let typed = typed.trim_end();
@@ -82,6 +130,21 @@ mod tests {
             );
         }
         assert!(super::is_whole("Centre", "center"));
+    }
+
+    #[test]
+    fn one_wrong_letter_is_put_right() {
+        let mended = |typed| {
+            let names = ["Gaussian Blur", "Curves", "Fill colour"].map(str::to_owned);
+            super::mended(typed, names)
+        };
+        for typed in ["gausian", "gaussain", "gausssian", "gaussiam", "Gausi"] {
+            assert_eq!(mended(typed).as_deref(), Some("gaussian"), "{typed}");
+        }
+        assert_eq!(mended("gausian blur 80").as_deref(), Some("gaussian blur 80"));
+        for no in ["curves", "curvs blr2x", "sharpen", "", "blrr", "gassiam"] {
+            assert_eq!(mended(no), None, "{no}");
+        }
     }
 
     #[test]

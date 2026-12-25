@@ -154,9 +154,18 @@ fn can_delete(app: &App) -> Result<(), Reason> {
 
 fn delete(app: &mut App, step: &'static str) -> Result<(), EditError> {
     let (all, frame): (Vec<_>, _) = (app.targets().into_iter().map(Thing::Layer).collect(), app.session.frame);
+    let bare = left_bare(app);
     app.store.edit(step, app.place(), |e| e.remove(&all, frame))?;
     app.pick([]);
+    app.notices.extend(bare);
     Ok(())
+}
+
+/// Deleting the targets changes how others look, perhaps on another frame than this: he is to know at once.
+fn left_bare(app: &App) -> Option<Notice> {
+    let count = app.store.project().need_these(&app.targets()).len();
+    let said = Notice::of_so_many("message.layer_needed_it", "message.layers_needed_it", count)?;
+    Some(said.with_undo("edit.undo"))
 }
 
 /// The empty space under the pointer, when a clip comes after it.
@@ -216,6 +225,7 @@ fn ripple_delete(app: &mut App) -> Result<(), EditError> {
     } else {
         closed_up(&comp, &gone)
     };
+    let bare = left_bare(app);
     let things: Vec<_> = gone.into_iter().map(Thing::Layer).collect();
     app.store.edit("layer.ripple_delete", app.place(), |e| {
         e.remove(&things, frame)?;
@@ -223,6 +233,7 @@ fn ripple_delete(app: &mut App) -> Result<(), EditError> {
     })?;
     if !things.is_empty() {
         app.pick([]);
+        app.notices.extend(bare);
     }
     Ok(())
 }
