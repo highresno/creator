@@ -2,10 +2,11 @@
 //! that went into it: the shader, every number, and the numbers of the pictures it was made from. Two with the same
 //! number hold the same picture, so what stands still is never drawn twice, and nothing can be shown that is too old.
 
+use crate::graph::key_of;
 use crate::marks::MarkSheet;
 use crate::passes::{Onto, Shader};
 use crate::pool::{LIGHT, Room};
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// One pass, or a few that belong together.
@@ -127,13 +128,13 @@ impl Texture {
     /// Nothing has been drawn on it: what is in it is left over from something else.
     pub(crate) fn blank(size: [u32; 2], format: wgpu::TextureFormat) -> Self {
         let (work, room) = Default::default();
-        Self::holding(Version { id: number(&("blank", size, format)), is_made: false, size, format, work, room })
+        Self::holding(Version { id: key_of(&("blank", size, format)), is_made: false, size, format, work, room })
     }
 
     /// Something that is there already. `id` = never used for another one.
     pub(crate) fn outside(room: Arc<Room>, id: u64) -> Self {
         let (size, format) = (room.size(), room.texture.format());
-        let id = number(&("outside", id));
+        let id = key_of(&("outside", id));
         let (work, room) = (Mutex::default(), Mutex::new(Some(room)));
         Self::holding(Version { id, is_made: false, size, format, work, room })
     }
@@ -145,7 +146,7 @@ impl Texture {
         let (size, format) = (now.size, now.format);
         let before = step.needs_target().then(|| now.clone());
         let ids: Vec<_> = from.iter().chain(&before).map(|v| v.id).collect();
-        let id = number(&(&step, ids, size, format));
+        let id = key_of(&(&step, ids, size, format));
         let work = Mutex::new(Some(Work { step, before, from }));
         *now = Arc::new(Version { id, is_made: true, size, format, work, room: Mutex::default() });
         id
@@ -181,12 +182,6 @@ impl Texture {
     pub fn view(&self) -> Option<wgpu::TextureView> {
         self.room().map(|room| room.view.clone())
     }
-}
-
-fn number(what: &impl Hash) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    what.hash(&mut hasher);
-    hasher.finish()
 }
 
 #[cfg(test)]

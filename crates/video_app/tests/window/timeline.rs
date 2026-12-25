@@ -2,7 +2,7 @@
 
 use crate::bench::Bench;
 use app_commands::TimelineTool;
-use app_project::{Address, Layer, Span, Thing, Value};
+use app_project::{Address, Layer, LayerKind, Name, Span, Thing, Value};
 use app_time::Frame;
 use egui::{Key, Modifiers, PointerButton};
 use std::sync::Arc;
@@ -527,4 +527,65 @@ fn ctrl_adds_to_what_is_picked_with_the_edit_tools_too() {
         bench.press(x(230), y(0));
         bench.press(x(20), y(0));
     }
+}
+
+#[test]
+fn hundreds_of_layers_that_are_all_picked_stay_quick() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let app = &mut bench.window().desk.app;
+    let comp = app.comp().unwrap().id;
+    let many = app.store.edit("test", app_project::Place::default(), |e| {
+        let span = Span { start: Frame(0), end: Frame(100) };
+        (0..600)
+            .map(|_| {
+                let track = e.add_track(comp, None)?;
+                e.add_layer(comp, track, span, LayerKind::Empty, Name::Word("test".into()))
+            })
+            .collect::<Result<Vec<_>, _>>()
+    });
+    app.pick(many.unwrap());
+    bench.settle();
+    // The quickest of some, for others may keep the machine busy.
+    let times = (0..10).map(|_| {
+        let start = std::time::Instant::now();
+        bench.harness.step();
+        start.elapsed().as_secs_f64()
+    });
+    let each = times.fold(f64::MAX, f64::min);
+    assert!(each < 0.1, "{each} s for a picture of the window");
+}
+
+#[test]
+fn while_he_plays_nothing_else_is_made_that_can_wait() {
+    let folder = std::env::temp_dir().join(format!("create_play_{}", std::process::id()));
+    let mut bench = Bench::open_in(Some(folder.clone()));
+    for command in ["layer.new_solid", "edit.deselect"] {
+        bench.window().desk.run(command);
+    }
+    let waits = |bench: &mut Bench| bench.window().desk.app.files.copies().unwrap().is_paused();
+    // The small picture of the comp in Properties: a new one is another texture.
+    let small = |bench: &mut Bench| {
+        let desk = &bench.window().desk;
+        desk.thumbs.last_of_comp(desk.app.comp().unwrap().id).map(|t| t.picture.id())
+    };
+    bench.until("the first small picture", |b| small(b).is_some());
+    let before = small(&mut bench);
+    let layer = bench.window().desk.app.comp().unwrap().draw_order()[0].id;
+    let at = Address::new(Thing::Layer(layer), "position");
+    for (frame, x) in [(0, 0.0), (100, 1900.0)] {
+        let app = &mut bench.window().desk.app;
+        let key = |e: &mut app_project::Edit<'_>| e.set_key(&at, Frame(frame), &Value::Pair([x, 500.0]));
+        app.store.edit("test", app_project::Place::default(), key).unwrap();
+    }
+    assert!(!waits(&mut bench));
+    bench.window().desk.app.session.playing = true;
+    bench.settle();
+    assert!(waits(&mut bench));
+    assert_eq!(small(&mut bench), before);
+    bench.window().desk.app.session.playing = false;
+    bench.harness.step();
+    assert!(!waits(&mut bench));
+    bench.until("a small picture of where he stopped", |b| small(b) != before);
+    drop(bench);
+    let _ = std::fs::remove_dir_all(folder);
 }

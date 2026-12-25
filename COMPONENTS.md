@@ -90,6 +90,9 @@ Look here before you build. A new shared part gets a row in the same commit.
 | What a layer shows before its effects | `Stage::content`, a new kind of layer is an arm there | `crates/app_render/src/content.rs` |
 | Fonts, files and expressions for the engine | `Sources` | `crates/app_render/src/sources.rs` |
 | Drawing on the graphics card | `Passes::draw`, one `.wgsl` file each | `crates/app_render/src/passes.rs` |
+| Never drawing the same twice: a texture's number says all that it was made from | `Texture::record`, `Passes::made` | `crates/app_render/src/recorded.rs`, `crates/app_render/src/make.rs` |
+| Whether one layer is among those an action works on | `App::is_target` | `crates/app_commands/src/app.rs` |
+| Saving and opening without stopping the window | `Moving` | `crates/video_app/src/moving.rs` |
 | A new effect | One entry in `EFFECTS` (`crates/app_project/src/schema/effects.rs`), one row in `DRAWERS`, one function and one `.wgsl` | `crates/app_render/src/effects/mod.rs` |
 | Reading an effect's values, giving its picture more room, what lies outside the edge | `Effect::number`, `pair`, `grown`, `framed`, `Outside` | `crates/app_render/src/effects/tools.rs` |
 | Any gaussian blur, as part of something else | `Blur` | `crates/app_render/src/effects/gaussian_blur.rs` |

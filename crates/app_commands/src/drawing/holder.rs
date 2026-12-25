@@ -36,7 +36,7 @@ impl ToolShape {
 impl App {
     /// The active layer, when it may be changed.
     pub fn open_layer(&self) -> Option<LayerId> {
-        self.session.active.filter(|active| self.targets().contains(active))
+        self.session.active.filter(|active| self.is_target(*active))
     }
 
     /// The mask an effect uses.

@@ -326,7 +326,14 @@ impl App {
     /// What an action works on: every picked layer that is not on a locked track. The ONE place this rule is.
     pub fn targets(&self) -> Vec<LayerId> {
         let Some(comp) = self.comp() else { return Vec::new() };
-        self.selected().iter().filter(|l| !comp.is_locked(l)).map(|l| l.id).collect()
+        let locked: BTreeSet<_> = comp.tracks.iter().filter(|t| t.locked).map(|t| t.id).collect();
+        self.selected().iter().filter(|l| !locked.contains(&l.track)).map(|l| l.id).collect()
+    }
+
+    /// Whether this one is among the targets. It costs nothing, however many are picked.
+    pub fn is_target(&self, layer: LayerId) -> bool {
+        let there = self.comp().and_then(|comp| Some((comp, comp.layer(layer)?)));
+        self.session.picked.contains(&layer) && there.is_some_and(|(comp, layer)| !comp.is_locked(layer))
     }
 
     /// The addresses of one value on every target that has it.

@@ -9,7 +9,7 @@ use app_project::{EditError, Name, Thing};
 pub fn commands() -> Vec<Command> {
     vec![
         Command::new("layer.rename", Need::Targets, ActsOn::NotLayers, |app| {
-            let active = app.session.active.filter(|a| app.targets().contains(a)).or(app.targets().last().copied());
+            let active = app.session.active.filter(|a| app.is_target(*a)).or(app.targets().last().copied());
             app.requests.extend(active.map(|l| ViewRequest::Rename(Thing::Layer(l))));
             Ok(())
         }),

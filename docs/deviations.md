@@ -4,6 +4,10 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | Nodes that are too far away to be read show only their colour, shape and small picture, with no words, fields or sockets | A graph with hundreds of nodes made the window slow | yes |
+| 2026-12-25 | Blender makes the finished picture under the playhead first, and the quick ones around it after | The quick one could take longer than the finished one | yes |
+| 2026-12-25 | The small picture of the comp in Properties waits while it plays or he scrubs | The whole comp was drawn twice for each frame | yes |
+| 2026-12-25 | Light copies are not made while he plays or a film is made | They took the strength of the PC | no |
 | 2026-12-25 | While a film or Blender is slow, a small clock stands beside the zoom in the viewer | The old frame stood there as if it was the right one | yes |
 | 2026-12-25 | What he asks of Blender while it makes a frame says that it waits | Nothing happened and nothing was said | yes |
 | 2026-12-25 | The camera from Blender fits the scene also in a comp of another shape. A clip that is moved or turned says that it can not | Text he fastened to the scene slid away | yes |
