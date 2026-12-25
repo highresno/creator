@@ -497,7 +497,8 @@ impl Folder {
 
     /// The same picture under this name, in as many folders as it says.
     fn file(&self, name: &str) -> PathBuf {
-        let path = self.0.join(name);
+        // Each part by itself, so that it is written as Windows writes it there.
+        let path = name.split('/').fold(self.0.clone(), |at, part| at.join(part));
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/../video_app/tests/window/red.png"), &path).unwrap();
         path

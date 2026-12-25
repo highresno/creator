@@ -131,6 +131,11 @@ mod tests {
         let leaving = first.watch_with(move || _ = count.fetch_add(1, Ordering::Relaxed));
         let film = PathBuf::from("/films/my film.create");
         assert!(OneWindow::open(&folder, std::slice::from_ref(&film)).is_none());
+        // The second one goes as soon as its question is taken, and the first may not have read it to the end yet.
+        let began = Instant::now();
+        while came.load(Ordering::Relaxed) == 0 && began.elapsed() < PATIENCE {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         assert_eq!((leaving.take_files(), leaving.take_files()), (vec![film], Vec::new()));
         assert_eq!(came.load(Ordering::Relaxed), 1);
         leaving.now();
