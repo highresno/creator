@@ -201,9 +201,9 @@ mod tests {
             let state = format!("d{n}");
             store.begin_state(file, &state, |s| s == held);
             let at = store.of_state(file, &state);
-            fs::create_dir_all(&at).unwrap();
-            let time = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000 + n);
-            fs::File::open(at).unwrap().set_modified(time).unwrap();
+            fs::create_dir_all(at).unwrap();
+            // Windows does not open a folder as a file, so its time can not be set: each is truly made after the last.
+            std::thread::sleep(std::time::Duration::from_millis(30));
         };
         let there = || [1, 2, 3, 4, 5].map(|n| store.of_state(file, &format!("d{n}")).exists());
         for n in 1..=3 {
