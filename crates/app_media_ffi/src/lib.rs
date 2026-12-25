@@ -28,6 +28,23 @@ pub fn is_length_guessed(input: &Input) -> bool {
     unsafe { (*input.as_ptr()).duration_estimation_method == AVFMT_DURATION_FROM_BITRATE }
 }
 
+/// The times where a jump into this stream can land, in its own units, and the last time the file says anything about.
+/// `None` when it does not say, or not yet: some files only tell after the first jump.
+pub fn jump_places(stream: &ffmpeg::Stream<'_>) -> Option<(Vec<i64>, i64)> {
+    use ffmpeg::ffi::{AVINDEX_KEYFRAME, avformat_index_get_entries_count, avformat_index_get_entry};
+    // SAFETY: the stream belongs to an input that is borrowed for as long as this runs.
+    let count = unsafe { avformat_index_get_entries_count(stream.as_ptr()) };
+    let entry = |index| {
+        // SAFETY: as above. FFmpeg gives null for an entry that is not there, and one that is there stays until the
+        // stream is used again. Here it is copied at once.
+        let entry = unsafe { avformat_index_get_entry(stream.as_ptr().cast_mut(), index).as_ref() }?;
+        Some((entry.timestamp, entry.flags() & AVINDEX_KEYFRAME != 0))
+    };
+    let all: Vec<_> = (0..count).filter_map(entry).collect();
+    let last = all.iter().map(|(time, _)| *time).max()?;
+    Some((all.into_iter().filter(|(_, lands)| *lands).map(|(time, _)| time).collect(), last))
+}
+
 /// Two half pictures woven together, as the container says it.
 pub fn is_interlaced(stream: &ffmpeg::Stream<'_>) -> bool {
     use ffmpeg::ffi::AVFieldOrder::{AV_FIELD_BB, AV_FIELD_BT, AV_FIELD_TB, AV_FIELD_TT};

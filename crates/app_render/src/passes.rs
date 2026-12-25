@@ -7,16 +7,13 @@ use crate::{Gpu, RenderError, blend};
 use app_color::{Curve, to_linear};
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::mpsc::channel;
 use wgpu::util::DeviceExt;
 
 pub(crate) const ROWS: usize = 32;
 const PICTURES: usize = 4;
 /// The curves of sRGB and what brightness is, for every shader.
 const LIGHT_CODE: &str = include_str!("shaders/light.wgsl");
-/// A card that has not answered by then never will.
-const LONGEST_WAIT: Duration = Duration::from_secs(10);
 
 /// A shader: its name and the code of its `main`. `common.wgsl` and the blend modes are put in front of it.
 #[derive(Debug, Clone, Copy)]
@@ -172,19 +169,11 @@ impl Passes {
         }
     }
 
-    /// Waits until the card has drawn what it was handed. It asks again and again instead of letting the card wake it,
-    /// because that holds the window back too.
+    /// Waits until the card has drawn what it was handed.
     pub fn wait_for_card(&self) {
-        let is_done = Arc::new(AtomicBool::new(false));
-        let done = is_done.clone();
-        self.gpu.queue.on_submitted_work_done(move || done.store(true, Ordering::Release));
-        let began = Instant::now();
-        while began.elapsed() < LONGEST_WAIT && self.gpu.device.poll(wgpu::PollType::Poll).is_ok() {
-            if is_done.load(Ordering::Acquire) {
-                break;
-            }
-            std::thread::sleep(Duration::from_micros(300));
-        }
+        let (done, answer) = channel();
+        self.gpu.queue.on_submitted_work_done(move || _ = done.send(()));
+        self.gpu.answer(&answer);
     }
 
     /// Lets go of all textures. After the card has run out of memory, some of them are not there.

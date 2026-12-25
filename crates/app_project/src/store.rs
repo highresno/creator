@@ -1,6 +1,7 @@
 //! Holds the project and its one history. Ctrl+Z follows the order things were done in, across every panel and comp.
 
 use crate::check::check;
+use crate::check_change::check_change;
 use crate::{Address, CompId, Edit, EditError, GraphId, LayerId, Project, Value};
 use app_time::Frame;
 use std::collections::BTreeSet;
@@ -343,14 +344,15 @@ fn changed<T>(
     let result = change(&mut edit)?;
     edit.settle_graphs(Some(before));
     let freed = std::mem::take(&mut edit.freed);
-    project.homes = Arc::new(check(&project)?);
+    project.homes = check_change(before, &project)?;
     locked_are_left_alone(before, &project, &freed)?;
     Ok((project, result))
 }
 
 /// A layer on a locked track is never changed, whoever asks. Only setting it free from something that goes is allowed.
 fn locked_are_left_alone(before: &Project, after: &Project, freed: &BTreeSet<LayerId>) -> Result<(), EditError> {
-    for (old, new) in before.comps().filter_map(|c| Some((c, after.comp(c.id)?))) {
+    let comps = before.comps().filter_map(|c| Some((c, after.comp(c.id)?)));
+    for (old, new) in comps.filter(|(old, new)| !Arc::ptr_eq(old, new)) {
         for track in old.tracks.iter().filter(|t| t.locked) {
             if new.track(track.id).is_some_and(|t| !t.locked) {
                 continue;

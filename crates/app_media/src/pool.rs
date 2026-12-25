@@ -4,7 +4,7 @@ use crate::copies::LightCopies;
 use crate::details::{Details, look_into};
 use crate::error::MediaError;
 use crate::picture::Picture;
-use crate::reader::PictureReader;
+use crate::reader::{Groups, PictureReader};
 use crate::still::read_still;
 use app_project::MediaKind;
 use app_time::Frame;
@@ -22,6 +22,8 @@ const FILES_KNOWN: usize = 24;
 /// A film nobody has looked at for so long is closed: a reader has many pictures in memory.
 const OPEN_FOR: Duration = Duration::from_secs(20);
 const WORKERS: usize = 2;
+/// An export goes straight on, and needs only this part of the memory beside what the viewer has.
+const EXPORT_SHARE: usize = 4;
 /// Of the pictures decoded on the way to the wanted one, so many are kept: he may well step back.
 const KEPT_ON_THE_WAY: usize = 16;
 
@@ -64,7 +66,8 @@ type Listener = Arc<dyn Fn() + Send + Sync>;
 #[derive(Default)]
 struct State {
     cache: HashMap<Want, Kept>,
-    bytes: usize,
+    /// Of the pictures in it, for each purpose.
+    bytes: [usize; 2],
     clock: u64,
     wishes: VecDeque<(Want, Keep)>,
     /// Being read right now.
@@ -91,6 +94,9 @@ struct OpenFile {
     /// What the readers read: the film itself or its light copy.
     source: PathBuf,
     idle: Vec<Idle>,
+    /// Somebody has been in it. The first one goes alone: then it is known how the file is built.
+    is_known: bool,
+    groups: Option<Arc<Groups>>,
     /// How many are out reading.
     out: usize,
     used: u64,
@@ -152,12 +158,27 @@ impl MediaPool {
         self.shared.get(want, Keep::Nothing)
     }
 
-    /// What will soon be asked for, in that order. Takes the place of what was wished before.
-    pub fn prepare(&self, wants: impl IntoIterator<Item = Want>) {
+    /// What will soon be asked for, in that order. Takes the place of what was wished before for the same purpose: the
+    /// viewer and an export do not know of each other.
+    pub fn prepare(&self, purpose: Purpose, wants: impl IntoIterator<Item = Want>) {
         let mut state = self.shared.lock();
-        let wishes = wants.into_iter().filter(|w| !state.cache.contains_key(w)).map(|w| (w, Keep::Whole)).collect();
-        state.wishes = wishes;
+        state.wishes.retain(|(w, _)| w.purpose != purpose);
+        let new: Vec<_> = wants.into_iter().filter(|w| !state.cache.contains_key(w)).collect();
+        let place = if purpose == Purpose::Watch { 0 } else { state.wishes.len() };
+        for (n, want) in new.into_iter().enumerate() {
+            state.wishes.insert(place + n, (want, Keep::Whole));
+        }
+        drop(state);
         self.shared.changed.notify_all();
+    }
+
+    /// Lets go of all other files: another project is open.
+    pub fn keep_only(&self, wanted: impl Fn(&Path) -> bool) {
+        let mut state = self.shared.lock();
+        state.files.retain(|(path, _), _| wanted(path));
+        state.cache.retain(|want, _| wanted(&want.path));
+        state.wishes.retain(|(want, _)| wanted(&want.path));
+        state.count_bytes();
     }
 
     /// Lets go of a file: it was changed or replaced, or could not be read and is back.
@@ -165,7 +186,7 @@ impl MediaPool {
         let mut state = self.shared.lock();
         state.files.retain(|(p, _), _| **p != *path);
         state.cache.retain(|w, _| *w.path != *path);
-        state.bytes = state.cache.values().map(Kept::bytes).sum();
+        state.count_bytes();
         drop(state);
         if let Some(copies) = &self.shared.copies {
             copies.forget(path);
@@ -197,18 +218,29 @@ impl State {
         Some(kept.answer.clone())
     }
 
+    fn count_bytes(&mut self) {
+        self.bytes = [0; 2];
+        for (want, kept) in &self.cache {
+            self.bytes[want.purpose as usize] += kept.bytes();
+        }
+    }
+
+    /// The pictures for an export only push out each other, and what he works on stays.
     fn keep(&mut self, want: Want, answer: Answer, most_bytes: usize) {
         self.clock += 1;
+        let (purpose, new) = (want.purpose, want.clone());
+        let most_bytes = if purpose == Purpose::Export { most_bytes / EXPORT_SHARE } else { most_bytes };
         let kept = Kept { answer, used: self.clock };
-        self.bytes += kept.bytes();
+        let bytes = &mut self.bytes[purpose as usize];
+        *bytes += kept.bytes();
         if let Some(old) = self.cache.insert(want, kept) {
-            self.bytes -= old.bytes();
+            *bytes -= old.bytes();
         }
-        while self.bytes > most_bytes && self.cache.len() > 1 {
-            let oldest = self.cache.iter().min_by_key(|(_, k)| k.used).map(|(w, _)| w.clone());
-            if let Some(old) = oldest.and_then(|w| self.cache.remove(&w)) {
-                self.bytes -= old.bytes();
-            }
+        while *bytes > most_bytes {
+            let others = self.cache.iter().filter(|(w, _)| w.purpose == purpose && **w != new);
+            let oldest = others.min_by_key(|(_, k)| k.used).map(|(w, _)| w.clone());
+            let Some(old) = oldest.and_then(|w| self.cache.remove(&w)) else { return };
+            *bytes -= old.bytes();
         }
     }
 }
@@ -311,12 +343,6 @@ impl Shared {
 
     /// Takes the reader that comes there soonest. `None`: somebody reads this already, or is on the way there.
     fn begin(&self, state: &mut State, want: &Want) -> Option<Job> {
-        let on_the_way = state.busy.iter().any(|b| {
-            b.path == want.path && b.purpose == want.purpose && (0..READERS_NEAR).contains(&(want.frame.0 - b.frame.0))
-        });
-        if on_the_way {
-            return None;
-        }
         let light = match want.purpose {
             Purpose::Watch => self.copies.as_ref().and_then(|c| c.ready(&want.path)),
             Purpose::Export => None,
@@ -334,8 +360,18 @@ impl Shared {
             // The light copy came: go over to it. What is decoded already stays good.
             file.idle.clear();
             file.source.clone_from(&source);
+            (file.is_known, file.groups) = (false, None);
         }
-        let near = file.idle.iter().position(|i| i.reader.is_near(want.frame));
+        let on_the_way = |at: Frame| {
+            (0..READERS_NEAR).contains(&(want.frame.0 - at.0))
+                || file.groups.as_ref().is_some_and(|g| g.go_on(at, want.frame))
+        };
+        let mut busy = state.busy.iter().filter(|b| b.path == want.path && b.purpose == want.purpose);
+        if busy.any(|b| !file.is_known || on_the_way(b.frame)) {
+            return None;
+        }
+        let near = file.idle.iter().enumerate().filter(|(_, i)| i.reader.is_near(want.frame));
+        let near = near.max_by_key(|(_, i)| i.reader.position()).map(|(place, _)| place);
         let place = near.or((file.idle.len() + file.out >= READERS_EACH && !file.idle.is_empty()).then_some(0));
         if place.is_none() && file.out >= READERS_EACH {
             return None;
@@ -364,6 +400,8 @@ impl Shared {
             file.out = file.out.saturating_sub(1);
             file.details = job.details;
             if file.source == job.source {
+                file.is_known = true;
+                file.groups = job.reader.as_ref().and_then(|r| r.groups()).or(file.groups.as_ref()).cloned();
                 file.idle.extend(job.reader.map(|reader| Idle { reader, since: Instant::now() }));
             }
             if keep == Keep::Whole {
@@ -445,5 +483,75 @@ fn close_oldest(files: &mut HashMap<(Arc<Path>, Purpose), OpenFile>) {
         let idle = files.iter().filter(|(_, f)| f.out == 0).min_by_key(|(_, f)| f.used);
         let Some(oldest) = idle.map(|(key, _)| key.clone()) else { return };
         files.remove(&oldest);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Nobody reads: what would be done is looked at.
+    fn quiet() -> MediaPool {
+        let mut pool = MediaPool::new(100, None).unwrap();
+        pool.shared.lock().closing = true;
+        pool.shared.changed.notify_all();
+        pool.workers.drain(..).for_each(|w| w.join().unwrap());
+        pool
+    }
+
+    fn want(frame: i64, purpose: Purpose) -> Want {
+        Want { path: Path::new("film.mov").into(), frame: Frame(frame), purpose }
+    }
+
+    fn wishes(pool: &MediaPool) -> Vec<(i64, Purpose)> {
+        pool.shared.lock().wishes.iter().map(|(w, _)| (w.frame.0, w.purpose)).collect()
+    }
+
+    #[test]
+    fn an_export_and_the_viewer_do_not_take_each_others_wishes() {
+        use Purpose::{Export, Watch};
+        let pool = quiet();
+        pool.prepare(Export, [1, 2].map(|n| want(n, Export)));
+        pool.prepare(Watch, [8, 9].map(|n| want(n, Watch)));
+        assert_eq!(wishes(&pool), [(8, Watch), (9, Watch), (1, Export), (2, Export)]);
+        pool.prepare(Export, [want(3, Export)]);
+        assert_eq!(wishes(&pool), [(8, Watch), (9, Watch), (3, Export)]);
+        pool.prepare(Watch, []);
+        assert_eq!(wishes(&pool), [(3, Export)]);
+    }
+
+    #[test]
+    fn an_export_pushes_nothing_of_the_viewer_out_of_the_memory() {
+        let pool = quiet();
+        let film = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files/uneven.mp4");
+        let picture = PictureReader::open(&film, app_time::Fps::FPS_25).unwrap().picture(Frame(0)).unwrap();
+        let mut state = pool.shared.lock();
+        let most = picture.bytes() * 4;
+        for n in 0..4 {
+            state.keep(want(n, Purpose::Watch), Ok(picture.clone()), most);
+        }
+        for n in 0..9 {
+            state.keep(want(n, Purpose::Export), Ok(picture.clone()), most);
+        }
+        let kept = |p| state.cache.keys().filter(|w| w.purpose == p).count();
+        assert_eq!([kept(Purpose::Watch), kept(Purpose::Export)], [4, 1]);
+        drop(state);
+        pool.keep_only(|_| false);
+        let state = pool.shared.lock();
+        assert_eq!((state.cache.len(), state.bytes, state.wishes.len()), (0, [0; 2], 0));
+    }
+
+    #[test]
+    fn nobody_reads_a_stretch_that_another_is_on_its_way_through() {
+        let pool = quiet();
+        let mut state = pool.shared.lock();
+        let take = |state: &mut State, frame| pool.shared.begin(state, &want(frame, Purpose::Watch)).is_some();
+        assert!(take(&mut state, 215));
+        assert!(!take(&mut state, 500), "the first one goes alone");
+        let file = state.files.values_mut().next().unwrap();
+        file.is_known = true;
+        file.groups = Some(Arc::new(Groups::new(vec![0, 250, 500], 749)));
+        assert!(!take(&mut state, 219) && !take(&mut state, 249), "the one at 215 comes by there");
+        assert!(take(&mut state, 260), "a jump lands nearer");
     }
 }

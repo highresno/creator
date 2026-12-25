@@ -1,5 +1,6 @@
 use crate::pool::{LIGHT, Texture};
 use crate::{RenderError, Renderer};
+use std::sync::mpsc::{Receiver, channel};
 
 /// A picture back from the card, row by row, four numbers for each pixel.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,16 +30,26 @@ impl Renderer {
 
     /// The numbers as they are on the card, row after row.
     pub(crate) fn bytes(&mut self, texture: &Texture) -> Result<Vec<u8>, RenderError> {
-        let card = |e: &dyn std::fmt::Display| RenderError::Card(e.to_string());
-        let [width, height] = texture.size();
+        let back = self.send_back(texture)?;
+        let mut all = Vec::with_capacity(back.line * back.size[1] as usize);
+        self.take(back, |row| all.extend_from_slice(row))?;
+        Ok(all)
+    }
+
+    /// Sends it on its way. The next picture can be drawn before this one is taken.
+    pub(crate) fn send_back(&mut self, texture: &Texture) -> Result<Back, RenderError> {
+        let size @ [width, height] = texture.size();
         let line = width * texture.texture.format().block_copy_size(None).unwrap_or(4);
         let row = line.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let gpu = self.passes.gpu.clone();
-        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: u64::from(row) * u64::from(height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
+        let bytes = u64::from(row) * u64::from(height);
+        let used = self.used.iter().position(|b| b.size() == bytes).map(|at| self.used.swap_remove(at));
+        let buffer = used.unwrap_or_else(|| {
+            self.passes.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: bytes,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            })
         });
         let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None };
         self.passes.encoder().copy_texture_to_buffer(
@@ -47,17 +58,46 @@ impl Renderer {
             wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
         );
         self.passes.send();
-        let (done, wait) = std::sync::mpsc::channel();
-        buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
-            let _ = done.send(result);
-        });
-        gpu.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None }).map_err(|e| card(&e))?;
-        wait.recv().map_err(|e| card(&e))?.map_err(|e| card(&e))?;
-        let bytes = buffer.slice(..).get_mapped_range().map_err(|e| card(&e))?;
-        let mut all = Vec::with_capacity(line as usize * height as usize);
-        bytes.chunks(row as usize).filter_map(|r| r.get(..line as usize)).for_each(|r| all.extend_from_slice(r));
-        Ok(all)
+        let answer = asked(&buffer);
+        Ok(Back { size, line: line as usize, row: row as usize, buffer, answer })
     }
+
+    /// Waits for a picture that is on its way, and hands over its rows from the top.
+    pub(crate) fn take(&mut self, back: Back, mut each: impl FnMut(&[u8])) -> Result<(), RenderError> {
+        let card = |e: &dyn std::fmt::Display| RenderError::Card(e.to_string());
+        let Back { line, row, buffer, answer, .. } = back;
+        self.passes.gpu.answer(&answer).ok_or(RenderError::Card("it does not answer".into()))?.map_err(|e| card(&e))?;
+        {
+            let bytes = buffer.slice(..).get_mapped_range().map_err(|e| card(&e))?;
+            bytes.chunks(row).filter_map(|r| r.get(..line)).for_each(&mut each);
+        }
+        buffer.unmap();
+        self.used.truncate(BUFFERS - 1);
+        self.used.insert(0, buffer);
+        Ok(())
+    }
+}
+
+/// So many are kept to be used again: an export has two pictures on their way at once.
+const BUFFERS: usize = 2;
+
+/// A picture on its way back from the card.
+pub(crate) struct Back {
+    pub size: [u32; 2],
+    /// The bytes of a row, and how far it is from one row to the next.
+    line: usize,
+    row: usize,
+    buffer: wgpu::Buffer,
+    answer: Receiver<Result<(), wgpu::BufferAsyncError>>,
+}
+
+/// Asks for what is in a buffer. The answer comes when the card has filled it.
+pub(crate) fn asked(buffer: &wgpu::Buffer) -> Receiver<Result<(), wgpu::BufferAsyncError>> {
+    let (done, answer) = channel();
+    buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+        let _ = done.send(result);
+    });
+    answer
 }
 
 /// 16 bit float to 32 bit.

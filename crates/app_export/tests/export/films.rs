@@ -1,6 +1,6 @@
 //! A film that comes out holds the comp: each frame, its alpha and its sound.
 
-use crate::common::{SIZE, Scene, distance, export, heard, painted, span, start, waiting};
+use crate::common::{Painter, SIZE, Scene, distance, export, heard, painted, span, start, waiting};
 use app_export::ExportState;
 use app_media::{FilmKind, PictureReader, SoundReader, look_into, to_rgba};
 use app_project::LayerKind;
@@ -19,8 +19,11 @@ fn samples(path: &Path) -> Vec<f32> {
 fn a_comp_comes_back_frame_for_frame_with_alpha_and_sound() {
     let mut scene = Scene::new(Fps::FPS_25, 60);
     scene.sound("a.wav", span(0, 60));
-    let path = export(scene.plan()).unwrap();
+    let painter = Painter::default();
+    let most = painter.most_begun.clone();
+    let path = start(scene.plan(), painter).unwrap().wait().unwrap();
     assert_eq!(path, scene.path("film.mov"));
+    assert_eq!(most.load(std::sync::atomic::Ordering::Relaxed), 2, "one is drawn while the last is fetched");
 
     let details = look_into(&path).unwrap();
     let facts = details.picture.unwrap();

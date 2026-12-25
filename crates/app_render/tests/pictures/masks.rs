@@ -270,3 +270,22 @@ fn a_frame_without_a_stroke_covers_nothing_but_a_mask_never_painted_is_no_limit(
     assert!(sum(&scene.light()) > 10.0);
     assert_eq!(sum(&scene.light_of(5.0)), 0.0);
 }
+
+#[test]
+fn one_that_is_grown_or_shrunk_without_end_is_full_or_empty() {
+    let (mut scene, _, [_, user, shape]) = masked();
+    let began = std::time::Instant::now();
+    for (by, all) in [(60.0, 1.0), (5_000.0, 1.0), (1e9, 1.0), (-60.0, 0.0), (-1e9, 0.0)] {
+        scene.set(user, "mask_expand", Value::Number(by));
+        let is = scene.light();
+        for (x, y) in [(0, 0), (63, 31), (32, 16)] {
+            assert!((is.at(x, y)[3] - all).abs() < 0.02, "{by} at {x}, {y}: {:?}", is.at(x, y));
+        }
+    }
+    // One that lies outside comes in when it grows.
+    scene.set(shape, "position", Value::Pair([-100.0, 16.0]));
+    scene.set(user, "mask_expand", Value::Number(120.0));
+    let is = scene.light();
+    assert!(is.at(8, 16)[3] > 0.98 && is.at(50, 16)[3] < 0.02, "{:?} {:?}", is.at(8, 16), is.at(50, 16));
+    assert!(began.elapsed().as_secs() < 60, "{:?}", began.elapsed());
+}

@@ -79,20 +79,26 @@ impl Ids {
     fn take_items(&mut self, items: &Items, holder: Thing) -> Result<(), EditError> {
         for (family, item) in items.all() {
             self.take(item.id, Home::Holder(holder), family.code())?;
-            let name = item.id.number();
-            let spec = item.spec(family).ok_or_else(|| {
-                EditError::Broken(format!("{} {name} is of an unknown kind: {}", family.code(), item.kind.as_str()))
-            })?;
-            check_params(&item.params, name, |key, value| {
-                let known = schema::item_params(family, spec).find(|s| s.key == key);
-                known.map(|s| s.accept(value).as_ref() == Some(value))
-            })?;
-            for wanted in schema::item_params(family, spec) {
-                same(item.params.get(&wanted.key).is_some(), || format!("part {name} lacks {}", wanted.key))?;
-            }
         }
-        Ok(())
+        check_items(items)
     }
+}
+
+pub(crate) fn check_items(items: &Items) -> Result<(), EditError> {
+    for (family, item) in items.all() {
+        let name = item.id.number();
+        let spec = item.spec(family).ok_or_else(|| {
+            EditError::Broken(format!("{} {name} is of an unknown kind: {}", family.code(), item.kind.as_str()))
+        })?;
+        check_params(&item.params, name, |key, value| {
+            let known = schema::item_params(family, spec).find(|s| s.key == key);
+            known.map(|s| s.accept(value).as_ref() == Some(value))
+        })?;
+        for wanted in schema::item_params(family, spec) {
+            same(item.params.get(&wanted.key).is_some(), || format!("part {name} lacks {}", wanted.key))?;
+        }
+    }
+    Ok(())
 }
 
 fn same(ok: bool, why: impl FnOnce() -> String) -> Result<(), EditError> {
@@ -223,7 +229,7 @@ fn check_order(graph: &Graph) -> Result<(), EditError> {
     same(rounds <= MAX_IN_A_ROW, || format!("graph {name} has too many nodes in a row"))
 }
 
-fn check_layer(comp: &Comp, layer: &Layer) -> Result<(), EditError> {
+pub(crate) fn check_layer(comp: &Comp, layer: &Layer) -> Result<(), EditError> {
     let name = layer.id.number();
     same(comp.track(layer.track).is_some(), || format!("layer {name} is on a track that does not exist"))?;
     same(layer.span.start < layer.span.end, || format!("layer {name} has no length"))?;

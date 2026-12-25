@@ -1,5 +1,7 @@
 use crate::RenderError;
 use std::sync::OnceLock;
+use std::sync::mpsc::{Receiver, TryRecvError};
+use std::time::Duration;
 
 /// The graphics card. The window hands over its own; tests and export without a window open one here.
 #[derive(Debug, Clone)]
@@ -41,6 +43,19 @@ impl Gpu {
             required_features: card.features() & wgpu::Features::FLOAT32_BLENDABLE,
             ..Default::default()
         }
+    }
+
+    /// Waits for something the card was asked. `None`: it has stopped, and will never say. It is asked again and again
+    /// instead of waking us itself, because that holds the window back too.
+    pub(crate) fn answer<T>(&self, answer: &Receiver<T>) -> Option<T> {
+        while self.device.poll(wgpu::PollType::Poll).is_ok() {
+            match answer.try_recv() {
+                Ok(answer) => return Some(answer),
+                Err(TryRecvError::Disconnected) => return None,
+                Err(TryRecvError::Empty) => std::thread::sleep(Duration::from_micros(300)),
+            }
+        }
+        None
     }
 
     /// The longest side a picture can have on this card.

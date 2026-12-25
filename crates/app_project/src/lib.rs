@@ -6,6 +6,7 @@
 
 mod animation;
 mod check;
+mod check_change;
 pub mod content;
 mod edit;
 mod error;

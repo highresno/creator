@@ -13,6 +13,8 @@ use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 /// Pictures that wait to be packed. A 4K picture takes 66 MB.
 const WAITING: usize = 2;
+/// So many pictures are being drawn when the next is begun.
+const BEGUN: i64 = 1;
 /// Sound is mixed in pieces of this many moments, about a sixth of a second.
 const PIECE: i64 = 8 * BLOCK as i64;
 
@@ -46,23 +48,27 @@ fn make_pictures(
     progress: &Progress,
 ) -> Result<(), ExportError> {
     let comp = plan.project.comp(facts.lead).ok_or(ExportError::NoComp)?;
-    for n in 0..frames {
+    let failed = |n, fault| ExportError::Picture { frame: Frame(facts.comp_frame(comp, n).floor() as i64), fault };
+    // Goes on past the last frame until all that were begun are taken.
+    for n in 0..frames + BEGUN {
         progress.check()?;
-        let frame = facts.comp_frame(comp, n);
-        let ask = PictureAsk {
-            project: &plan.project,
-            expressions: plan.expressions.as_ref(),
-            comp: facts.lead,
-            output: plan.output,
-            frame,
-            color: plan.color,
-            alpha: plan.alpha,
-        };
-        let image = pictures
-            .picture(&ask)
-            .map_err(|fault| ExportError::Picture { frame: Frame(frame.floor() as i64), fault })?;
-        if give.send(image).is_err() {
-            break; // the other one stopped, and says why
+        if n < frames {
+            let ask = PictureAsk {
+                project: &plan.project,
+                expressions: plan.expressions.as_ref(),
+                comp: facts.lead,
+                output: plan.output,
+                frame: facts.comp_frame(comp, n),
+                color: plan.color,
+                alpha: plan.alpha,
+            };
+            pictures.begin(&ask).map_err(|fault| failed(n, fault))?;
+        }
+        if let last @ 0.. = n - BEGUN {
+            let image = pictures.take().map_err(|fault| failed(last, fault))?;
+            if give.send(image).is_err() {
+                break; // the other one stopped, and says why
+            }
         }
     }
     Ok(())

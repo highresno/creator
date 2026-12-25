@@ -1,6 +1,7 @@
 //! The comp as the numbers that go into a film.
 
 use crate::passes::{Onto, shader};
+use crate::read::Back;
 use crate::renderer::{view, view_number};
 use crate::{RenderError, Renderer, Shot, Sources};
 use app_color::Curve;
@@ -19,8 +20,20 @@ impl Renderer {
         project: &Project,
         shot: &Shot,
         sources: &Sources,
-        (color, alpha): (FilmColor, bool),
+        how: (FilmColor, bool),
     ) -> Result<RgbaImage, RenderError> {
+        let picture = self.deliver_later(project, shot, sources, how)?;
+        self.delivered(picture)
+    }
+
+    /// The same, but it only begins: the card draws it while something else is done, such as beginning the next one.
+    pub fn deliver_later(
+        &mut self,
+        project: &Project,
+        shot: &Shot,
+        sources: &Sources,
+        (color, alpha): (FilmColor, bool),
+    ) -> Result<Delivery, RenderError> {
         let shot = Shot { divide: 1, ..shot.clone() };
         let comp = project.comp(shot.comp).ok_or(RenderError::NoComp)?;
         let profile = app_color::profiles().find(|p| FilmColor::from_profile(p.code) == Some(color));
@@ -44,10 +57,22 @@ impl Renderer {
             passes.draw(shader!("deliver"), &[how, a, b, c], &[&light.texture], Onto::Nothing, &target);
             Ok(target)
         })?;
-        let bytes = self.bytes(&numbers)?;
-        let pixels = bytes.as_chunks::<8>().0.iter();
-        let pixels =
-            pixels.map(|[r, s, g, h, b, c, a, t]| [[*r, *s], [*g, *h], [*b, *c], [*a, *t]].map(u16::from_le_bytes));
-        Ok(RgbaImage { size, pixels: pixels.collect() })
+        self.send_back(&numbers).map(Delivery)
+    }
+
+    /// Waits until a picture that was begun is finished.
+    pub fn delivered(&mut self, Delivery(back): Delivery) -> Result<RgbaImage, RenderError> {
+        let size @ [width, height] = back.size;
+        let mut pixels = Vec::with_capacity(width as usize * height as usize);
+        self.take(back, |row| {
+            let row = row.as_chunks::<8>().0.iter();
+            pixels.extend(
+                row.map(|[r, s, g, h, b, c, a, t]| [[*r, *s], [*g, *h], [*b, *c], [*a, *t]].map(u16::from_le_bytes)),
+            );
+        })?;
+        Ok(RgbaImage { size, pixels })
     }
 }
+
+/// A picture for a film that the card still works on. See `Renderer::deliver_later`.
+pub struct Delivery(Back);

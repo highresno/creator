@@ -12,6 +12,31 @@ use std::sync::Arc;
 /// How far ahead it is quicker to decode on than to jump, in frames.
 const NEAR_INTRA: i64 = 2;
 const NEAR_GROUPS: i64 = 12;
+/// Within one group the pictures on the way have to be decoded in any case. Longer ones than this are not believed.
+const LONGEST_GROUP: i64 = 600;
+
+/// Where the groups of a film begin, as far as the file says so: only there a jump can land.
+#[derive(Debug, Default)]
+pub(crate) struct Groups {
+    starts: Vec<i64>,
+    last: i64,
+}
+
+impl Groups {
+    pub fn new(starts: Vec<i64>, last: i64) -> Self {
+        Self { starts, last }
+    }
+
+    /// Whether one who has got to `at` comes to `wanted` soonest by going on.
+    pub fn go_on(&self, at: Frame, wanted: Frame) -> bool {
+        let ahead = wanted.0 - at.0;
+        if !(0..=LONGEST_GROUP).contains(&ahead) || wanted.0 > self.last {
+            return false;
+        }
+        let begun = self.starts.partition_point(|start| *start <= wanted.0);
+        begun.checked_sub(1).and_then(|i| self.starts.get(i)).is_some_and(|start| *start <= at.0)
+    }
+}
 
 /// Reads the pictures of one file. One thread at a time; for several places in a file at once, open several.
 ///
@@ -28,6 +53,7 @@ pub struct PictureReader {
     /// How many frames there must be. A broken or missing picture then gives an error instead of the one before it.
     strict: Option<i64>,
     coding: Option<Coding>,
+    groups: Option<Arc<Groups>>,
 }
 
 impl PictureReader {
@@ -52,7 +78,7 @@ impl PictureReader {
 
     /// On top of any decoder.
     pub fn on(stream: Box<dyn PictureStream>, fps: Fps) -> Self {
-        Self { stream, fps, last: None, ahead: None, until: Moment(0), strict: None, coding: None }
+        Self { stream, fps, last: None, ahead: None, until: Moment(0), strict: None, coding: None, groups: None }
     }
 
     /// For a light copy: its numbers are the original's, so they are read the original's way.
@@ -77,7 +103,27 @@ impl PictureReader {
     /// Whether `frame` comes soon by decoding on.
     pub fn is_near(&self, frame: Frame) -> bool {
         let near = if self.stream.is_intra() { NEAR_INTRA } else { NEAR_GROUPS };
-        self.position().is_some_and(|p| (0..=near).contains(&(frame.0 - p.0)))
+        let is_near = |at: Frame| {
+            (0..=near).contains(&(frame.0 - at.0)) || self.groups.as_ref().is_some_and(|g| g.go_on(at, frame))
+        };
+        self.position().is_some_and(is_near)
+    }
+
+    /// Known once it has read something.
+    pub(crate) fn groups(&self) -> Option<&Arc<Groups>> {
+        self.groups.as_ref()
+    }
+
+    fn learn_groups(&mut self) {
+        if self.groups.is_some() || self.stream.is_intra() {
+            return;
+        }
+        let Some((starts, last)) = self.stream.landings() else { return };
+        // Files with B pictures say when a picture is decoded, which is a little before it is shown. How much is seen
+        // from the first one.
+        let early = starts.first().map_or(0, |first| first.0.min(0));
+        let shown = |at: Moment| self.nearest(Moment(at.0 - early));
+        self.groups = Some(Arc::new(Groups::new(starts.into_iter().map(shown).collect(), shown(last))));
     }
 
     /// The picture at `frame`. Before the first: the first. After the last: the last.
@@ -104,6 +150,7 @@ impl PictureReader {
         frame: Frame,
         passed: &mut impl FnMut(Frame, &Arc<Picture>),
     ) -> Result<Arc<Picture>, MediaError> {
+        self.learn_groups();
         if !self.is_near(frame) {
             self.jump(self.start_of(frame))?;
         }

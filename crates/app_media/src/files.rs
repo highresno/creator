@@ -125,6 +125,13 @@ impl<Ask: Send + 'static> Files<Ask> {
         self.asking += 1;
     }
 
+    /// Lets go of the pictures of all other files, when another project is open.
+    pub fn keep_only(&self, wanted: impl Fn(&Path) -> bool) {
+        if let Some(pool) = self.pool() {
+            pool.keep_only(wanted);
+        }
+    }
+
     /// The decoded pictures of all films, for the engine and the panels. `None` without a window.
     pub fn pool(&self) -> Option<&Arc<MediaPool>> {
         self.hub.as_ref().map(|h| &h.pool)

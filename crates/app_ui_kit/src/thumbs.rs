@@ -98,6 +98,11 @@ impl Thumbs {
         self.comps.get(&comp)
     }
 
+    /// The last one that was made of a comp, without asking for another.
+    pub fn last_of_comp(&self, comp: CompId) -> Option<&Thumb> {
+        self.comps.get(&comp)
+    }
+
     /// The comps that were drawn since last time.
     pub fn take_wanted_comps(&self) -> BTreeMap<CompId, Frame> {
         self.wanted_comps.take()

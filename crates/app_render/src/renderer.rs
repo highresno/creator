@@ -69,12 +69,14 @@ pub struct Renderer {
     pub(crate) films: Films,
     pub(crate) strokes: StrokeShapes,
     pub(crate) graphs: Kept,
+    /// Buffers that pictures came back from the card in, for the next ones.
+    pub(crate) used: Vec<wgpu::Buffer>,
 }
 
 impl Renderer {
     pub fn new(gpu: Gpu) -> Self {
         let (films, strokes, graphs) = Default::default();
-        Self { passes: Passes::new(gpu), films, strokes, graphs }
+        Self { passes: Passes::new(gpu), films, strokes, graphs, used: Vec::new() }
     }
 
     /// The comp in linear light.

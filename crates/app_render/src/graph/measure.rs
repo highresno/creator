@@ -5,6 +5,7 @@ use super::kept::Measured;
 use super::{Made, Walk};
 use crate::passes::{Passes, bytes_of};
 use crate::pool::Texture;
+use crate::read::asked;
 use wgpu::util::DeviceExt;
 
 /// The side of a square, in texels. The same number is in the shader.
@@ -92,12 +93,7 @@ impl MeasurePass {
         }
         encoder.copy_buffer_to_buffer(&answers, 0, &back, 0, bytes);
         passes.submit();
-        let (done, wait) = std::sync::mpsc::channel();
-        back.slice(..).map_async(wgpu::MapMode::Read, move |result| {
-            let _ = done.send(result);
-        });
-        device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None }).ok()?;
-        wait.recv().ok()?.ok()?;
+        passes.gpu.answer(&asked(&back))?.ok()?;
         let read = back.slice(..).get_mapped_range().ok()?;
         let squares = read.as_chunks::<ANSWER>().0.iter().map(|square| {
             let (numbers, _) = square.as_chunks::<4>();

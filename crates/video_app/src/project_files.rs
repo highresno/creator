@@ -2,9 +2,9 @@
 
 use crate::Window;
 use crate::file_dialogs::{Dialog, show_in_folder};
+use crate::moving::Move;
 use app_commands::{ExportProgress, FileRequest, FilesFor, Notice};
 use app_format::{EXTENSION, FileError};
-use app_project::Store;
 use app_ui_kit::Context;
 use eframe::egui::ViewportCommand;
 use std::path::{Path, PathBuf};
@@ -12,6 +12,10 @@ use std::path::{Path, PathBuf};
 impl Window {
     /// Every frame.
     pub(crate) fn look_after_files(&mut self, ctx: &Context, frame: &eframe::Frame) {
+        self.look_after_move();
+        if self.is_moving() {
+            return;
+        }
         for request in std::mem::take(&mut self.desk.app.file_requests) {
             self.file_request(request, ctx, frame);
         }
@@ -44,7 +48,7 @@ impl Window {
             }
             FileRequest::OpenProject => self.dialogs.open(Dialog::OpenProject, false, folder, frame),
             FileRequest::SaveProjectAs => self.dialogs.open(Dialog::SaveProjectAs, false, folder, frame),
-            FileRequest::NewProject => self.new_project(),
+            FileRequest::NewProject => self.move_project(Move::New),
             FileRequest::ShowInFolder(media) => {
                 if let Some(media) = self.desk.app.store.project().media_item(media) {
                     app_media::files_of(Path::new(&media.path)).first().iter().for_each(|file| show_in_folder(file));
@@ -129,37 +133,15 @@ impl Window {
         }
     }
 
-    fn new_project(&mut self) {
-        let new = match &mut self.work {
-            Some(work) => work.start_new(&self.desk.app.store),
-            None => Ok(Store::default()),
-        };
-        self.take_project(new);
-    }
-
     pub fn open_project(&mut self, file: &Path) {
-        let opened = match &mut self.work {
-            Some(work) => work.go_to(&self.desk.app.store, file),
-            None => app_format::open(file).map(|o| o.store),
-        };
-        self.take_project(opened);
+        self.move_project(Move::Open(file.to_path_buf()));
     }
 
     pub fn save_project_as(&mut self, file: &Path) {
-        let saved = match &mut self.work {
-            Some(work) => work.save_as(&self.desk.app.store, file),
-            None => app_format::save(self.desk.app.store.project(), file),
-        };
-        self.say_what_went_wrong(saved);
+        self.move_project(Move::SaveAs(file.to_path_buf()));
     }
 
-    fn take_project(&mut self, store: Result<Store, FileError>) {
-        if let Some(store) = self.say_what_went_wrong(store) {
-            self.desk.app.take_project(store);
-        }
-    }
-
-    fn say_what_went_wrong<T>(&mut self, done: Result<T, FileError>) -> Option<T> {
+    pub(crate) fn say_what_went_wrong<T>(&mut self, done: Result<T, FileError>) -> Option<T> {
         done.inspect_err(|why| {
             log::error!("a project file: {why}");
             self.desk.say(match why {

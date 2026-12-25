@@ -179,7 +179,9 @@ impl State {
 
     /// The next thing to have made. `true` = it is one of the finals he asked to have ready.
     pub fn next_shot(&mut self) -> Option<(Shot, bool)> {
-        let wish = self.urgent.iter().chain(&self.wishes).find_map(|wish| {
+        // He has asked for the finished ones: of what is ahead of the playhead no quick ones are made first.
+        let ahead = if self.finals.is_empty() { self.wishes.len() } else { 1 };
+        let wish = self.urgent.iter().chain(self.wishes.iter().take(ahead)).find_map(|wish| {
             let shot = self.shot(wish, made_for(wish))?;
             let has_better = self.kept.keys().any(|(k, pass)| *pass == wish.pass && is_better(k, &shot));
             let key = (shot, wish.pass);
@@ -187,7 +189,12 @@ impl State {
             (is_needed && self.is_open(&key.0)).then_some(key.0)
         });
         if let Some(shot) = wish {
-            return Some((shot, false));
+            let finished = Shot { quality: Quality::Final, ..shot.clone() };
+            // What he looks at is one of them: then it is made once, and right.
+            let Some(at) = self.finals.iter().position(|f| *f == finished) else { return Some((shot, false)) };
+            self.finals.remove(at);
+            self.finals.push_front(finished.clone());
+            return Some((finished, true));
         }
         while let Some(shot) = self.finals.front().cloned() {
             if self.is_held_back(&shot) {
@@ -256,4 +263,40 @@ fn is_better(a: &Shot, than: &Shot) -> bool {
     a.quality == Quality::Final
         && than.quality == Quality::Preview
         && (&a.file, &a.state, &a.view, a.frame) == (&than.file, &than.state, &than.view, than.frame)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shot(frame: i64, quality: Quality) -> Shot {
+        let view = View { scene: "One".into(), camera: None };
+        Shot { file: Path::new("a.blend").into(), state: "now".into(), view, frame, quality }
+    }
+
+    fn wish(frame: i64) -> Wish {
+        let Shot { file, view, .. } = shot(frame, Quality::Final);
+        Wish { file, view, frame, pass: ScenePass::Picture, strict: None }
+    }
+
+    #[test]
+    fn when_he_asks_for_the_finished_ones_the_one_he_looks_at_comes_first_and_none_is_made_quickly() {
+        let mut state = State::default();
+        state.sources.insert(Path::new("a.blend").into(), Source { disk: Some("now".into()), ..Source::default() });
+        state.wishes = [12, 13].map(wish).into();
+        let quick = [12, 13].map(|n| (shot(n, Quality::Preview), ScenePass::Picture));
+        state.absent.extend(quick);
+        assert_eq!(state.next_shot(), Some((shot(12, Quality::Preview), false)));
+        state.finals = [10, 11, 12, 13].map(|n| shot(n, Quality::Final)).into();
+        assert_eq!(state.next_shot(), Some((shot(12, Quality::Final), true)));
+        assert_eq!(state.finals.front(), Some(&shot(12, Quality::Final)));
+        state.finals.pop_front();
+        state.made(&shot(12, Quality::Final));
+        state.absent.remove(&(shot(12, Quality::Preview), ScenePass::Picture));
+        assert_eq!(state.next_shot(), Some((shot(10, Quality::Final), true)), "not a quick one of 13");
+        // Another place, that is not among them.
+        state.wishes = [wish(30)].into();
+        state.absent.insert((shot(30, Quality::Preview), ScenePass::Picture));
+        assert_eq!(state.next_shot(), Some((shot(30, Quality::Preview), false)));
+    }
 }

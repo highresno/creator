@@ -599,11 +599,41 @@ impl Project {
 
     /// Same content, whatever ids have been used up on the way.
     pub fn same_content(&self, other: &Self) -> bool {
-        self.comps == other.comps
-            && self.media == other.media
-            && self.graphs == other.graphs
-            && self.bins == other.bins
-            && self.smart_bins == other.smart_bins
+        is_like(&self.comps, &other.comps, |a, b| a.is_same_but_layers(b) && is_like(&a.layers, &b.layers, Layer::eq))
+            && is_like(&self.media, &other.media, MediaItem::eq)
+            && is_like(&self.graphs, &other.graphs, Graph::eq)
+            && is_like(&self.bins, &other.bins, Bin::eq)
+            && is_like(&self.smart_bins, &other.smart_bins, SmartBin::eq)
+    }
+}
+
+/// Most things are shared by a project and the one before it, so they need not be compared.
+fn is_like<K: PartialEq, V>(a: &BTreeMap<K, Arc<V>>, b: &BTreeMap<K, Arc<V>>, alike: impl Fn(&V, &V) -> bool) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|((a, x), (b, y))| a == b && (Arc::ptr_eq(x, y) || alike(x, y)))
+}
+
+impl Comp {
+    /// Everything but its layers. All that a comp has is named here, so nothing new can be forgotten.
+    pub(crate) fn is_same_but_layers(&self, other: &Self) -> bool {
+        let Self {
+            id,
+            name,
+            size,
+            fps,
+            range,
+            tracks,
+            layers: _,
+            masks,
+            markers,
+            groups,
+            filing,
+            color_view,
+            ruler_guides,
+        } = self;
+        (id, name, size, fps, range) == (&other.id, &other.name, &other.size, &other.fps, &other.range)
+            && (tracks, markers, groups) == (&other.tracks, &other.markers, &other.groups)
+            && (filing, color_view, ruler_guides) == (&other.filing, &other.color_view, &other.ruler_guides)
+            && is_like(masks, &other.masks, Mask::eq)
     }
 }
 
@@ -659,10 +689,19 @@ impl Comp {
 
     /// Bottom to top: by track, then by time, then by age.
     pub fn draw_order(&self) -> Vec<&Arc<Layer>> {
-        let place = |layer: &Layer| self.tracks.iter().position(|t| t.id == layer.track);
-        let mut layers: Vec<_> = self.layers.values().collect();
-        layers.sort_by_key(|l| (place(l), l.span.start, l.id));
-        layers
+        let places: BTreeMap<_, _> = self.tracks.iter().enumerate().map(|(at, t)| (t.id, at)).collect();
+        let place = |l: &Arc<Layer>| (places.get(&l.track).copied(), l.span.start, l.id);
+        let mut layers: Vec<_> = self.layers.values().map(|l| (place(l), l)).collect();
+        layers.sort_unstable_by_key(|(place, _)| *place);
+        layers.into_iter().map(|(_, layer)| layer).collect()
+    }
+
+    /// The layers of each track that has some, in time.
+    pub fn by_track(&self) -> BTreeMap<TrackId, Vec<&Arc<Layer>>> {
+        let mut tracks: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        self.layers.values().for_each(|l| tracks.entry(l.track).or_default().push(l));
+        tracks.values_mut().for_each(|on| on.sort_by_key(|l| (l.span.start, l.id)));
+        tracks
     }
 
     pub fn track(&self, id: TrackId) -> Option<&Track> {

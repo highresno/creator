@@ -1,7 +1,6 @@
 //! The groups of layers, in a list of their own at the right side: a click shows only the layers of a group. Under them
 //! all layers, to pick and to carry onto a group.
 
-use super::rows::all_on_track;
 use app_project::{Comp, GroupId, Layer, LayerGroup, LayerId, Thing};
 use app_ui_kit::buttons::{Button, tip, tip_of_command};
 use app_ui_kit::icons::{icon, of_layer};
@@ -55,7 +54,8 @@ enum Onto {
 /// The top track first, as in the timeline.
 fn all_layers(comp: &Comp) -> Vec<Arc<Layer>> {
     // Those that solo has hidden are here too, to be added to it.
-    comp.tracks.iter().rev().flat_map(|t| all_on_track(comp, t.id)).collect()
+    let mut tracks = comp.by_track();
+    comp.tracks.iter().rev().flat_map(|t| tracks.remove(&t.id).unwrap_or_default()).cloned().collect()
 }
 
 impl Groups {

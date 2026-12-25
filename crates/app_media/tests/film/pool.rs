@@ -122,7 +122,7 @@ fn the_pool_gives_the_right_picture_to_many_at_once() {
                     let frame = (n + thread * 17) % 80;
                     let name = ["h264_groups.mov", "hevc_groups.mp4"][(n % 2) as usize];
                     if n % 5 == 0 {
-                        pool.prepare((frame..frame + 6).map(|f| want(name, f, Purpose::Watch)));
+                        pool.prepare(Purpose::Watch, (frame..frame + 6).map(|f| want(name, f, Purpose::Watch)));
                     }
                     let picture = pool.get(&want(name, frame, Purpose::Watch)).unwrap();
                     assert_eq!(number(&picture), frame, "{name}");

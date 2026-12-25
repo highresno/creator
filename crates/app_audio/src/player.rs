@@ -115,6 +115,14 @@ impl Player {
         Some(playing.last.map_or(playing.from, |place| place.rate.frame_at(place.at, fps)))
     }
 
+    /// How long it is until the next frame is heard, after the one that was asked for last. Until the sound comes out
+    /// it can begin at any time, so then it is only a little.
+    pub fn next_in(&self) -> Option<Duration> {
+        let playing = self.playing.as_ref()?;
+        let fps = playing.input.project.comp(playing.input.comp)?.fps;
+        Some(playing.last.map_or(LOOK, |place| place.rate.until_next(place.at, fps)))
+    }
+
     pub fn faults(&self) -> PlayFaults {
         self.faults.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }

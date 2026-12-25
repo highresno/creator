@@ -77,7 +77,7 @@ impl MediaPictures for Files {
     }
 
     fn prepare(&self, wants: Vec<(Arc<MediaItem>, Frame)>) {
-        self.pool.prepare(wants.iter().map(|(item, frame)| self.want(item, *frame)));
+        self.pool.prepare(self.purpose, wants.iter().map(|(item, frame)| self.want(item, *frame)));
     }
 
     fn is_strict(&self) -> bool {

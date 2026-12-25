@@ -8,7 +8,7 @@ use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::number_box::{Change, NumberBox};
 use app_ui_kit::paint::{bottom_line, frame, rounded_picture, text};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Color32, Desk, Rect, Ui, pos2, small_pictures, vec2};
+use app_ui_kit::{Align2, Color32, Desk, Id, Rect, Ui, pos2, small_pictures, vec2};
 use std::sync::Arc;
 
 /// Smaller or larger than this no picture can be made.
@@ -34,7 +34,12 @@ pub fn settings(ui: &mut Ui, desk: &mut Desk, body: Rect) {
 fn what(ui: &mut Ui, desk: &mut Desk, comp: &Arc<Comp>, head: Rect) {
     let (small, words) = super::head::frame_of(ui, head);
     ui.painter().rect_filled(small, tokens::RADIUS, tokens::surface_raised());
-    if let Some(thumb) = desk.thumbs.comp(comp.id, desk.app.session.frame) {
+    let thumb = if stands_still(ui, desk) {
+        desk.thumbs.comp(comp.id, desk.app.session.frame)
+    } else {
+        desk.thumbs.last_of_comp(comp.id)
+    };
+    if let Some(thumb) = thumb {
         let part = small_pictures::covering(thumb.picture.resolution_vec2(), small.size());
         rounded_picture(ui.painter(), small, thumb.picture.id(), part);
     }
@@ -46,6 +51,24 @@ fn what(ui: &mut Ui, desk: &mut Desk, comp: &Arc<Comp>, head: Rect) {
     let count = comp.layers().count();
     text(ui.painter(), row.right_center(), Align2::RIGHT_CENTER, count, Type::Number, tokens::TEXT_MUTED);
 }
+
+/// The whole comp is drawn once more for a picture this small. That waits until he has found his frame.
+fn stands_still(ui: &Ui, desk: &Desk) -> bool {
+    let (now, frame) = (ui.input(|i| i.time), desk.app.session.frame);
+    let known = Id::unique("comp_picture_frame");
+    let (last, since) = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(known, || (frame, f64::MIN)));
+    if last != frame {
+        ui.data_mut(|d| d.insert_temp(known, (frame, now)));
+    }
+    let left = if last == frame { since + STANDS_AFTER - now } else { STANDS_AFTER };
+    if left > 0.0 && !desk.app.session.playing {
+        ui.ctx().request_repaint_after_secs(left as f32);
+    }
+    left <= 0.0 && !desk.app.session.playing
+}
+
+/// In seconds: longer than between two steps when a key is held.
+const STANDS_AFTER: f64 = 0.25;
 
 /// The name of a row. Gives the room in the row, and where the name ends.
 fn label(ui: &Ui, row: Rect, key: &str) -> (Rect, f32) {

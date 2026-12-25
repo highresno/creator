@@ -39,8 +39,13 @@ pub struct Bench {
 impl Bench {
     /// As large as the pictures of the prototype in `reference/pictures`.
     pub fn open() -> Self {
+        Self::open_in(None)
+    }
+
+    /// With his work kept in this folder.
+    pub fn open_in(folder: Option<std::path::PathBuf>) -> Self {
         let builder = Harness::builder().with_size(vec2(1600.0, 900.0)).with_step_dt(STEP).wgpu_setup(graphics());
-        let harness = builder.build_eframe(|cc| Window::new(cc, None).unwrap());
+        let harness = builder.build_eframe(|cc| Window::new(cc, folder).unwrap());
         Self { harness, held: Modifiers::NONE, clipboard: String::new() }
     }
 

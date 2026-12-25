@@ -10,6 +10,7 @@ use app_project::{Address, Comp, Key, KeyId, Layer, LayerId, LayerKind, Marker, 
 use app_time::Frame;
 use app_ui_kit::paint::{dashes, hairline};
 use app_ui_kit::{Painter, Pos2, Rect, pos2, tokens};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 pub struct Clip {
@@ -73,8 +74,9 @@ impl Sight {
             ruler,
             clips: Vec::new(),
         };
+        let numbers: BTreeMap<_, _> = comp.tracks.iter().enumerate().map(|(number, t)| (t.id, number)).collect();
         for layer in comp.draw_order().into_iter().filter(|l| app.is_listed(l.id)) {
-            let Some(number) = comp.tracks.iter().position(|t| t.id == layer.track) else { continue };
+            let Some(number) = numbers.get(&layer.track).copied() else { continue };
             let shown = match (cut, plan.iter().find(|b| b.layer == layer.id)) {
                 (Some(cut), Some(becomes)) => Arc::new(becomes.preview(layer, comp.fps, cut)),
                 _ => Arc::clone(layer),
