@@ -220,7 +220,9 @@ impl App {
             return;
         }
         self.open_found(found);
-        let layers: BTreeSet<_> = found.at.iter().map(|s| s.layer).collect();
+        let comp = self.comp();
+        let is_open = |l: &LayerId| comp.is_some_and(|c| c.layer(*l).is_some_and(|layer| self.can_pick(c, layer)));
+        let layers: BTreeSet<_> = found.at.iter().map(|s| s.layer).filter(is_open).collect();
         if !layers.is_subset(&self.session.picked) {
             let active = self.session.active;
             self.pick(self.session.picked.union(&layers).copied().collect::<Vec<_>>());
@@ -383,6 +385,16 @@ mod tests {
         );
         app.toggle_found(&found);
         assert!(app.open_values().is_empty());
+    }
+
+    #[test]
+    fn a_layer_on_a_locked_track_is_never_picked() {
+        let (mut app, _) = blurred();
+        let locked = app.selected()[0].clone();
+        app.pick([]);
+        app.store.edit("lock", app.place(), |e| e.track(locked.track).map(|t| t.locked = true)).unwrap();
+        app.toggle_found(&find(&app.values_to_find(), Some("radius"), 0).clone());
+        assert!(!app.session.picked.contains(&locked.id) && app.session.picked.len() == 1);
     }
 
     #[test]

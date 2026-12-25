@@ -72,3 +72,24 @@ fn files_text_shapes_and_paint_are_seen() {
     made.unwrap();
     bench.until("a new small picture", |b| b.picture("all_kinds_of_layers").at(346, 824) != before);
 }
+
+#[test]
+fn a_clip_says_where_its_film_ends_and_that_its_file_is_gone() {
+    let mut bench = Bench::with(&["comp.new"]);
+    let facts = MediaFacts {
+        kind: MediaKind::Video,
+        size: [1920, 1080],
+        fps: Some(app_time::Fps::new(25, 1).unwrap()),
+        seconds: 2.0,
+        has_sound: false,
+    };
+    let made = bench.window().desk.app.store.edit("test", Place::default(), |e| {
+        let gone = e.add_media("gone", "/nowhere/gone.mov", facts);
+        let layer = add(e, LayerKind::Video { media: gone }, &[])?;
+        e.layer(layer)?.source_start = -1.0;
+        Ok(layer)
+    });
+    made.unwrap();
+    bench.settle();
+    bench.picture("clip_without_source");
+}

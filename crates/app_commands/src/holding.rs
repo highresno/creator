@@ -478,6 +478,12 @@ impl Start {
             return if is_deep && to_z != was.away { set("position_z", Value::Number(to_z)) } else { Ok(()) };
         }
         match change {
+            // Its parent takes it along.
+            Change::Grow(_) | Change::GrowTo(..) | Change::Deepen(_) | Change::Turn(_) | Change::Tilt(..)
+                if self.carried =>
+            {
+                Ok(())
+            }
             Change::Move(_) | Change::Shift(_) => Ok(()),
             Change::Grow([x, y]) => set("scale", Value::Pair([was.scale[0] * x, was.scale[1] * y].map(tenths))),
             Change::GrowTo(percent, Some(Way::Z)) if is_deep => set("scale_z", Value::Number(tenths(percent))),
@@ -489,7 +495,8 @@ impl Start {
                     Some(Way::X) => [percent, y],
                     Some(_) => [x, percent],
                     None if x == 0.0 => [percent; 2],
-                    None => [percent, y * percent / x],
+                    // A mirrored one stays mirrored the way it is.
+                    None => [percent * x.signum(), y * percent / x.abs()],
                 };
                 set("scale", Value::Pair(to.map(tenths)))
             }

@@ -101,7 +101,14 @@ pub fn glass_over(ui: &Ui, desk: &mut Desk, sheet: Rect, pointer: Pos2) -> Optio
 /// The colour itself, without what shows through it. `None` = there is nothing there.
 fn solid(pixel: &[f32; 4]) -> Option<[f64; 4]> {
     let [r, g, b, a] = pixel.map(f64::from);
-    (a > 0.0).then(|| [r / a, g / a, b / a, 1.0].map(|n| n.min(1.0)))
+    let light = |x: f64| app_color::to_linear(app_color::Curve::Srgb, x);
+    // The picture was mixed in light with what it lies on.
+    let own = |(seen, behind): (f64, f64)| {
+        let (seen, behind) = (light(seen + behind * (1.0 - a)), light(behind) * (1.0 - a));
+        app_color::from_linear(((seen - behind) / a).clamp(0.0, 1.0))
+    };
+    let [x, y, z] = tokens::behind_picture();
+    (a > 0.0).then(|| if a < 1.0 { [own((r, x)), own((g, y)), own((b, z)), 1.0] } else { [r, g, b, 1.0] })
 }
 
 fn glass(ui: &Ui, center: Vec2, pixels: &[[f32; 4]], middle: Option<[f64; 4]>) {

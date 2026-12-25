@@ -4,6 +4,15 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | The part of a clip that has no film or sound under it has slanting lines | He could pull a film longer than it is and not see that the last picture stands still | yes |
+| 2026-12-25 | A clip whose file is gone has the same sign and colour as in Media | He found the hole first when he played or exported | yes |
+| 2026-12-25 | With keyframes or markers picked, Cut and Ripple delete are grey, and those that come back with undo are picked | Whole clips were cut away | yes |
+| 2026-12-25 | Set start after the end, or Set end before the start, takes the other one along | The comp became one frame long | yes |
+| 2026-12-25 | A press beside the timeline while copies hang on the pointer leaves them over the clips they are of | They landed far away in time | yes |
+| 2026-12-25 | A number typed after G without an axis is for X | It was thrown away | yes |
+| 2026-12-25 | A click in the viewer goes to what is seen there, through the empty parts of comps, pictures, paint and masks | An empty layer on top took every click | yes |
+| 2026-12-25 | What is half see-through is mixed in light in the viewer, over the same dark squares as before | A fade over nothing was darker than in the finished film | yes |
+| 2026-12-25 | A layer picked together with its parent is turned and scaled only by the parent | It was turned and scaled twice | yes |
 | 2026-12-25 | In the search a whole name comes first, also when it is grey, and of two that fit as well the shorter one | `Split at playhead` and Enter could cut every track | yes |
 | 2026-12-25 | Space again in an empty search goes to the search of Media, the values over Properties, or all panels, also when it does not come right after the first | The prototype wanted both within a third of a second | yes |
 | 2026-12-25 | Commands about a panel that is not on the screen are grey | They seemed to do nothing | yes |

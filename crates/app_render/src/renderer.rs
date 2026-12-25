@@ -33,6 +33,9 @@ pub struct Shot {
     pub free: Option<FreeLook>,
     /// What comes into this Output node instead of the comp, which is then the one that gives it its time.
     pub output: Option<ItemId>,
+    /// The colour the window lays the picture on, in display values. What is half see-through is then as light on it as
+    /// in a film. `None` = it is not known.
+    pub behind: Option<[f64; 3]>,
 }
 
 /// Space seen from outside. Never blurred by a camera, and nothing flat is in it.
@@ -55,6 +58,7 @@ impl Shot {
             look: Look::default(),
             free: None,
             output: None,
+            behind: None,
         }
     }
 }
@@ -96,7 +100,7 @@ impl Renderer {
     pub fn shown(&mut self, project: &Project, shot: &Shot, sources: &Sources) -> Result<Arc<Texture>, RenderError> {
         let light = self.light(project, shot, sources)?;
         let view = view(project, shot);
-        let made = self.passes.watched(|passes| Ok(for_screen(passes, &light, view)));
+        let made = self.passes.watched(|passes| Ok(for_screen(passes, &light, view, shot.behind)));
         self.checked(made)
     }
 
@@ -143,9 +147,16 @@ impl Renderer {
     }
 }
 
-pub(crate) fn for_screen(passes: &mut Passes, light: &Picture, view: ColorView) -> Arc<Texture> {
+pub(crate) fn for_screen(
+    passes: &mut Passes,
+    light: &Picture,
+    view: ColorView,
+    behind: Option<[f64; 3]>,
+) -> Arc<Texture> {
     let target = passes.room_for(light.texture.size(), SHOWN);
-    passes.draw(shader!("show"), &[[view_number(view), 0.0, 0.0, 0.0]], &[&light.texture], Onto::Nothing, &target);
+    let [r, g, b] = behind.unwrap_or_default();
+    let rows = [[view_number(view), f64::from(u8::from(behind.is_some())), 0.0, 0.0], [r, g, b, 1.0]];
+    passes.draw(shader!("show"), &rows, &[&light.texture], Onto::Nothing, &target);
     target
 }
 

@@ -184,6 +184,23 @@ pub fn checker(painter: &Painter, rect: Rect) {
     painter.add(mesh);
 }
 
+/// Slanting lines over a part where there is nothing.
+pub fn hatch(painter: &Painter, rect: Rect) {
+    let seen = rect.intersect(painter.clip_rect());
+    if !seen.is_positive() {
+        return;
+    }
+    painter.rect_filled(seen, tokens::SQUARE, tokens::HATCH_DIM);
+    let (inside, high) = (painter.with_clip_rect(seen), rect.height());
+    // Counted from the edge of the whole part, so they stand still when he goes sideways.
+    let first = ((seen.left() - rect.left()) / tokens::HATCH_STEP).floor();
+    let mut x = rect.left() + first * tokens::HATCH_STEP;
+    while x < seen.right() + high {
+        inside.line_segment([Pos2::new(x, rect.top()), Pos2::new(x - high, rect.bottom())], hairline(tokens::HATCH));
+        x += tokens::HATCH_STEP;
+    }
+}
+
 /// A small picture with the corners of what it stands in. `part` = what is seen of it, 0 to 1.
 pub fn rounded_picture(painter: &Painter, rect: Rect, picture: egui::TextureId, part: Rect) {
     let shape = egui::epaint::RectShape::filled(rect, tokens::RADIUS, tokens::AS_IT_IS);

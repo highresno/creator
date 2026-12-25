@@ -372,3 +372,17 @@ fn each_animate_command_adds_what_it_changes_to_the_picked_animator_of_every_pic
         assert_eq!(count(&app), [1; 3], "{id}: one step");
     }
 }
+
+#[test]
+fn a_text_beside_the_playhead_is_written_in_on_its_nearest_frame() {
+    let mut app = app(&["text.new"]);
+    write(&mut app, "abc");
+    app.end_typing().unwrap();
+    app.go_to(Frame(40));
+    // The playhead is now on the first frame after it.
+    run(&mut app, "layer.trim_end");
+    run(&mut app, "text.edit");
+    assert_eq!(app.session.frame, Frame(39));
+    write(&mut app, "d");
+    assert_eq!(&*styled(&app).text, "d", "all of it was marked");
+}

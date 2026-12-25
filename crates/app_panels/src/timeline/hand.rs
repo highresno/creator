@@ -189,6 +189,23 @@ impl Hand {
         true
     }
 
+    /// A press beside the panel is meant for something else. What follows the pointer without a button goes back, copies
+    /// lie by what they are of, and the press counts where it is.
+    fn let_lie(&mut self, ctx: &Context, desk: &mut Desk, panel: Rect) -> bool {
+        let is_pressed = ctx.input(|i| i.pointer.button_pressed(PointerButton::Primary));
+        let is_outside = ctx.pointer_latest_pos().is_some_and(|at| !panel.contains(at));
+        let Some(going) = self.going.take_if(|g| g.modal.is_some() && is_pressed && is_outside) else {
+            return false;
+        };
+        let is_copy = matches!(going.doing, Doing::Copy { .. });
+        going.end(desk, false);
+        if is_copy {
+            let done = desk.app.duplicate_clips();
+            desk.check(done);
+        }
+        true
+    }
+
     /// Once for each picture. `free` = a press now is meant for the clips and markers, not for something on top of them.
     pub fn follow(
         &mut self,
@@ -198,6 +215,9 @@ impl Hand {
         (panel, free): (Rect, bool),
     ) -> Option<Click> {
         if self.goes_elsewhere(ctx, desk, panel) {
+            return None;
+        }
+        if self.let_lie(ctx, desk, panel) {
             return None;
         }
         if let Some(going) = &mut self.going {
@@ -402,7 +422,7 @@ fn tool_press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2, tool: Tim
     }
     let clip = clip?;
     if !app.session.picked.contains(&clip.layer.id) {
-        app.pick_one(Some(clip.layer.id), false);
+        app.pick_one(Some(clip.layer.id), keys::adds_to_pick(ctx));
     }
     let end = nearer_end(sight, clip.layer.span, at.x);
     let cut = match tool {

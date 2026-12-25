@@ -50,7 +50,7 @@ pub fn commands() -> Vec<Command> {
             app.say_copied();
             Ok(())
         }),
-        all("layer.cut", Need::Targets, |app| {
+        all("layer.cut", Need::Check(can_take), |app| {
             app.copy_picked();
             delete(app, "layer.cut")
         }),
@@ -154,11 +154,23 @@ fn gap(app: &App) -> Option<(TrackId, Span)> {
     (start < end).then_some((track.id, Span { start, end }))
 }
 
+/// With keyframes or markers picked he is not thinking of the clips they are on.
+fn nothing_on_clips(app: &App) -> Result<(), Reason> {
+    when(app.picked_keys().is_empty(), "keyframes_selected")?;
+    when(app.picked_markers().is_empty(), "markers_selected")
+}
+
+fn can_take(app: &App) -> Result<(), Reason> {
+    Need::Targets.check(app)?;
+    nothing_on_clips(app)
+}
+
 fn can_close(app: &App) -> Result<(), Reason> {
     if app.guide_to_delete().is_some() {
         return Ok(());
     }
     Need::Layers.check(app)?;
+    nothing_on_clips(app)?;
     when(!app.targets().is_empty() || gap(app).is_some(), "no_clip_and_no_gap")
 }
 
@@ -199,8 +211,8 @@ fn ripple_delete(app: &mut App) -> Result<(), EditError> {
 
 fn can_paste(app: &App) -> Result<(), Reason> {
     Need::Comp.check(app)?;
-    let copied = app.copied_clips.as_ref().is_some_and(|c| c.is_of(&app.store) && !c.layers.is_empty());
-    when(copied, "nothing_copied")?;
+    let copied = app.copied_clips.as_ref().filter(|c| !c.layers.is_empty()).ok_or(Reason("nothing_copied"))?;
+    when(copied.is_of(&app.store), "copied_elsewhere")?;
     when(!app.can_paste().is_empty(), "comp_in_itself")
 }
 
@@ -260,6 +272,20 @@ mod tests {
     fn aim(app: &mut App, frame: i64) {
         let track = app.comp().map(|c| c.tracks[0].id);
         app.session.timeline.aim = Some(Aim { over: Over::Rows, track, frame: Frame(frame) });
+    }
+
+    #[test]
+    fn clips_from_another_project_say_why_they_can_not_be_pasted() {
+        let (mut app, registry) = (App::default(), Registry::default());
+        registry.run("comp.new", &mut app).unwrap();
+        let why = |app: &App| registry.why_not("layer.paste", app).map(|r| r.0);
+        assert_eq!(why(&app), Some("nothing_copied"));
+        registry.run("layer.new_solid", &mut app).unwrap();
+        registry.run("layer.copy", &mut app).unwrap();
+        assert_eq!(why(&app), None);
+        app.take_project(app_project::Store::default());
+        registry.run("comp.new", &mut app).unwrap();
+        assert_eq!(why(&app), Some("copied_elsewhere"));
     }
 
     #[test]

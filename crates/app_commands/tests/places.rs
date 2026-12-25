@@ -6,7 +6,7 @@ use app_commands::holding::Change;
 use app_commands::places::around;
 use app_commands::{App, Link, Part, Registry, Switch};
 use app_project::content::StyledText;
-use app_project::{Address, LayerId, Value};
+use app_project::{Address, LayerId, Thing, Value};
 use app_time::Frame;
 use std::sync::Arc;
 
@@ -218,4 +218,71 @@ fn an_anchor_typed_dragged_or_put_back_leaves_every_picked_layer_where_it_is_see
     same(&app);
     app.reset_value(&at).unwrap();
     same(&app);
+}
+
+#[test]
+fn a_child_that_is_picked_with_its_parent_turns_and_grows_only_once() {
+    for change in [Change::Turn(30.0), Change::Grow([2.0; 2]), Change::GrowTo(200.0, None)] {
+        let mut app = app(&["layer.new_solid", "layer.new_solid"]);
+        let layers: Vec<_> = app.comp().unwrap().draw_order().iter().map(|l| l.id).collect();
+        app.pick([layers[0]]);
+        app.set_parent(Some(layers[1])).unwrap();
+        app.pick(layers.clone());
+        app.held_layers().unwrap().change(&mut app, "step.scale", change).unwrap();
+        app.store.end_drag().unwrap();
+        let [child, parent] = [layers[0], layers[1]].map(|l| app.layer_corners(l).unwrap());
+        for (child, parent) in child.into_iter().zip(parent) {
+            near(child, parent);
+        }
+    }
+}
+
+#[test]
+fn a_mirrored_layer_that_gets_a_size_stays_mirrored() {
+    let mut app = app(&["layer.new_solid"]);
+    let layer = app.session.active.unwrap();
+    for (was, wanted) in [([-120.0, 120.0], [-50.0, 50.0]), ([100.0, -40.0], [50.0, -20.0])] {
+        set(&mut app, layer, "scale", Value::Pair(was));
+        app.held_layers().unwrap().change(&mut app, "step.scale", Change::GrowTo(50.0, None)).unwrap();
+        app.store.end_drag().unwrap();
+        near(pair(&app, layer, "scale"), wanted);
+    }
+}
+
+/// A small solid in the middle, with one over it that covers everything.
+fn covered(over: &str) -> (App, LayerId, LayerId) {
+    let app = app(&["layer.new_solid", over]);
+    let layers: Vec<_> = app.comp().unwrap().draw_order().iter().map(|l| l.id).collect();
+    (app, layers[0], layers[1])
+}
+
+const HERE: [f64; 2] = [1000.0, 700.0];
+
+#[test]
+fn a_click_goes_through_what_has_nothing_to_see_there() {
+    let (app_, below, over) = covered("layer.new_adjustment");
+    assert_eq!(app_.layer_at(HERE, 1.0), Some(below));
+    let mut alone = app_;
+    alone.store.edit("gone", alone.place(), |e| e.remove(&[Thing::Layer(below)], Frame(0))).unwrap();
+    assert_eq!(alone.layer_at(HERE, 1.0), Some(over), "nothing else is there");
+    let (mut app, below, over) = covered("layer.new_solid");
+    assert_eq!(app.layer_at(HERE, 1.0), Some(over));
+    set(&mut app, over, "opacity", Value::Number(0.0));
+    assert_eq!(app.layer_at(HERE, 1.0), Some(below));
+}
+
+#[test]
+fn a_comp_is_hit_where_its_own_layers_are() {
+    let (mut app, below, over) = covered("layer.new_solid");
+    set(&mut app, over, "solid_size", Value::Pair([200.0, 200.0]));
+    app.pick([over]);
+    Registry::default().run("layer.precompose", &mut app).unwrap();
+    let nested = app.session.active.unwrap();
+    let corner = app.layer_corners(nested).unwrap()[0];
+    assert!(corner[0] < 1.0, "it is as large as the comp: {corner:?}");
+    assert_eq!(app.layer_at(HERE, 1.0), Some(below));
+    let inner = app.store.project().comps().flat_map(|c| c.layers()).find(|l| l.id == over).unwrap().id;
+    let at = pair(&app, inner, "position");
+    let anchor = pair(&app, inner, "anchor");
+    assert_eq!(app.layer_at([at[0] - anchor[0] + 100.0, at[1] - anchor[1] + 100.0], 1.0), Some(nested));
 }

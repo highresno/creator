@@ -108,6 +108,10 @@ impl App {
         if self.session.active != Some(layer) || self.session.picked.len() != 1 {
             self.pick_one(Some(layer), false);
         }
+        // The nearest frame where it can be seen.
+        if let Some(span) = self.store.project().layer(layer).map(|l| l.span).filter(|s| s.start < s.end) {
+            self.go_to(self.session.frame.clamp(span.start, span.end - Frame(1)));
+        }
         let keyed = |param: &str| {
             let prop = self.store.project().prop(&Address::layer(layer, param));
             prop.is_some_and(|p| !p.keys.is_empty() || !p.drivers.is_empty())
