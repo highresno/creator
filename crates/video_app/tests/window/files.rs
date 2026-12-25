@@ -41,6 +41,9 @@ fn files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened() {
 fn a_clip_has_the_colour_of_its_picture_until_he_turns_that_off() {
     let mut bench = Bench::with(&["comp.new"]);
     bench.window().dropped(vec![red()]);
+    // Media came in front of it.
+    bench.settle();
+    bench.press(60.0, 640.0);
     bench.until("the file is in", |bench| count(bench) == (1, 1));
     let app = &mut bench.window().desk.app;
     let media = app.store.project().media().next().unwrap().id;

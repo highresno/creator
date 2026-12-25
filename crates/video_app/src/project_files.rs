@@ -4,7 +4,8 @@ use crate::Window;
 use crate::file_dialogs::{Dialog, show_in_folder};
 use crate::moving::Move;
 use app_commands::file_names::file_name;
-use app_commands::{ExportProgress, FileRequest, FilesFor, Notice};
+use app_commands::keys::Panel;
+use app_commands::{ExportProgress, FileRequest, FilesFor, LayoutRequest, Notice, ViewRequest};
 use app_format::{EXTENSION, FileError};
 use app_ui_kit::Context;
 use eframe::egui::ViewportCommand;
@@ -138,8 +139,12 @@ impl Window {
         }
     }
 
+    /// What he lets go over the window comes into Media, so he is to see it there.
     pub(crate) fn import(&mut self, media: Vec<PathBuf>) {
         if !media.is_empty() {
+            if self.desk.app.layout.is_away(Panel::Media) {
+                self.desk.app.requests.push(ViewRequest::Layout(LayoutRequest::Show(Panel::Media)));
+            }
             let bin = self.desk.app.bin_for_new();
             self.desk.app.look_into(FilesFor::Import(bin), media);
         }

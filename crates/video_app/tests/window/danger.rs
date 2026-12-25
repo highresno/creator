@@ -208,3 +208,30 @@ fn he_is_asked_when_closing_would_lose_something() {
     bench.window().desk.app.warning = Some("message.work_not_saved");
     bench.picture("warning");
 }
+
+#[test]
+fn a_file_he_lets_go_of_is_seen_in_media() {
+    let mut bench = Bench::with(&["comp.new"]);
+    let is_seen = |bench: &mut Bench| bench.window().shell.panels().iter().any(|(p, _)| *p == Panel::Media);
+    assert!(!is_seen(&mut bench));
+    bench.window().dropped(vec![red()]);
+    bench.until("the file is in", |bench| !media(bench).is_empty());
+    bench.settle();
+    bench.picture("dropped_in_media");
+    assert!(is_seen(&mut bench));
+    let (there, picked) = (media(&mut bench), bench.window().desk.app.picked_media());
+    assert_eq!(picked, there);
+}
+
+#[test]
+fn a_key_that_can_not_work_now_says_why_for_a_moment() {
+    let mut bench = Bench::with(&["comp.new"]);
+    bench.point(600.0, 300.0);
+    bench.key(Modifiers::NONE, Key::Escape);
+    assert!(bench.window().shell.messages().is_empty(), "Esc is only a way out");
+    bench.harness.key_press(Key::M);
+    bench.harness.step();
+    let why = bench.window().desk.why_not("km.mute").unwrap();
+    assert_eq!(bench.window().shell.messages(), [app_labels::text(app_labels::key("reason", why.0).unwrap())]);
+    bench.picture("why_not");
+}
