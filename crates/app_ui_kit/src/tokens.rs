@@ -86,6 +86,8 @@ pub const DRIVER_FILL: f32 = 0.45;
 pub const DISABLED: f32 = 0.45;
 /// A field that a wire decides about.
 pub const WIRED: f32 = 0.6;
+/// A field the picked layers do not agree about.
+pub const MIXED: f32 = 0.6;
 pub const TINT: f32 = 0.14;
 pub const TINT_EDGE: f32 = 0.45;
 pub const TINT_HOVER: f32 = 0.26;

@@ -424,6 +424,11 @@ pub fn list_keys(ctx: &Context) -> (i32, bool) {
     })
 }
 
+/// Tab in a field: on to the next one, or with Shift back to the one before (`true`).
+pub(crate) fn tabbed(ctx: &Context) -> Option<bool> {
+    ctx.input(|i| i.key_pressed(Key::Tab).then_some(i.modifiers.shift))
+}
+
 /// Space in a search with nothing typed yet, used up. With Ctrl still held from the first one, or without.
 pub(crate) fn space_again(ctx: &Context) -> bool {
     ctx.input_mut(|i| {

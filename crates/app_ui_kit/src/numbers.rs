@@ -75,10 +75,15 @@ pub fn typed(text: &str, now: f64) -> Option<f64> {
     for unit in ["px", "%", "\u{b0}", "db"] {
         clean = clean.replace(unit, "");
     }
-    let clean = if clean.starts_with(['+', '*', '/']) { format!("({now}){clean}") } else { clean };
+    let clean = if is_from_now(&clean) { format!("({now}){clean}") } else { clean };
     let mut reader = Reader { rest: clean.chars().filter(|c| !c.is_whitespace()).collect(), at: 0, depth: 0 };
     let number = reader.sum()?;
     (reader.at == reader.rest.len() && number.is_finite()).then_some(number)
+}
+
+/// It says what to do with the number that is there.
+pub fn is_from_now(text: &str) -> bool {
+    text.trim_start().starts_with(['+', '*', '/'])
 }
 
 /// A place typed in pixels, or as a part of the whole: `50%`.

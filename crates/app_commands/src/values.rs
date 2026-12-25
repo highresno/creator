@@ -165,6 +165,21 @@ impl App {
         self.on_same("step.reset_value", at, |e, at| how.reset(e, at))
     }
 
+    /// The picked layers do not agree about this value. `component` = one number of a pair.
+    pub fn is_mixed(&self, at: &Address, component: Option<u8>) -> bool {
+        if self.targets().len() < 2 && self.session.parts.len() < 2 {
+            return false;
+        }
+        let (Some(now), eval) = (self.now(), self.eval()) else { return false };
+        let shown = |at: &Address| {
+            let value = eval.value(at, now)?;
+            let one = component.and_then(|c| value.numbers().get(usize::from(c)).copied());
+            Some(one.map_or(value, Value::Number))
+        };
+        let mine = shown(at);
+        self.same_value(at).iter().any(|other| other != at && shown(other) != mine)
+    }
+
     /// Whether resetting it would change nothing, on any of the picked layers. What it follows decides, not he.
     /// `component` = one number of a pair.
     pub fn is_as_new(&self, at: &Address, component: Option<u8>) -> bool {

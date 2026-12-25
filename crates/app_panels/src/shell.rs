@@ -81,6 +81,7 @@ impl Shell {
             away.retain(|panel| *panel != which);
             // While a panel is drawn its own nodes are at hand.
             desk.app.session.nodes.turn_to(Some(which));
+            app_ui_kit::number_box::new_panel(ui.ctx());
             inside(ui, room.head, &format!("{}_head", which.code()), |ui| match which {
                 Panel::Viewer => viewer.head(ui, desk, room.head),
                 Panel::Timeline => timeline.head(ui, desk, room.head),

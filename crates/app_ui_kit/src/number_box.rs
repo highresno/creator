@@ -6,7 +6,7 @@ use crate::text_input::{self, Typing};
 use crate::tokens::{self, Type};
 use crate::{keys, numbers, pointer};
 use app_project::schema::ParamSpec;
-use egui::{Align, Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
+use egui::{Align, Align2, Color32, Context, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
 
 /// What he does with it now.
 #[derive(Debug, Clone, PartialEq)]
@@ -63,8 +63,9 @@ impl NumberBox<'_> {
         }
         let response =
             ui.interact(rect, id, Sense::click_and_drag()).on_hover_and_drag_cursor(CursorIcon::ResizeHorizontal);
-        if response.clicked() {
-            ui.ctx().data_mut(|d| d.insert_temp(id, numbers::shown(self.shown, self.spec.decimals)));
+        let words = || numbers::shown(self.shown, self.spec.decimals);
+        if response.clicked() || Tabbed::comes_to(ui, id, rect, &words()) {
+            ui.ctx().data_mut(|d| d.insert_temp(id, words()));
         }
         let change = self.scrub(ui, &response);
         let slider = self.slider;
@@ -99,6 +100,7 @@ impl NumberBox<'_> {
         // A number that is as before but was written again counts: it is for all that are picked.
         let is_written = id.with("is_written");
         if typing == Typing::Going {
+            Tabbed::hears(ui);
             if typed != opened || text_input::is_written(ui) {
                 ui.ctx().data_mut(|d| d.insert_temp(is_written, true));
             }
@@ -111,6 +113,9 @@ impl NumberBox<'_> {
             return Some(Change::Nothing);
         }
         ui.ctx().data_mut(|d| d.remove::<String>(id));
+        if typing == Typing::Done {
+            Tabbed::leaves(ui, id);
+        }
         let was_written = ui.ctx().data_mut(|d| d.remove_temp::<bool>(is_written)).is_some() || typed != opened;
         if typing == Typing::Dropped || !was_written {
             return Some(Change::Nothing);
@@ -150,6 +155,80 @@ impl NumberBox<'_> {
         ui.ctx().data_mut(|d| d.insert_temp(id, (start, raw, moved)));
         if moved { Change::Dragged(to - start) } else { Change::Nothing }
     }
+}
+
+/// Tab goes from the number he types in to the next one in the panel, with Shift to the one before.
+#[derive(Clone, Default)]
+pub(crate) struct Tabbed {
+    /// The one drawn last, and what it shows.
+    last: Option<(Id, String)>,
+    /// The next one that is drawn is to open.
+    goes_on: bool,
+    /// Tab was pressed in the one he types in. `true` = with Shift.
+    pressed: Option<bool>,
+}
+
+impl Tabbed {
+    fn slot() -> Id {
+        Id::unique("tab_between_numbers")
+    }
+
+    fn change<T>(ctx: &Context, change: impl FnOnce(&mut Self) -> T) -> T {
+        ctx.data_mut(|d| change(d.get_temp_mut_or_default(Self::slot())))
+    }
+
+    /// Whether this one opens now.
+    fn comes_to(ui: &Ui, id: Id, rect: Rect, shown: &str) -> bool {
+        if !ui.is_enabled() {
+            return false;
+        }
+        let opens = Self::change(ui.ctx(), |t| {
+            t.last = Some((id, shown.to_owned()));
+            std::mem::take(&mut t.goes_on)
+        });
+        if opens {
+            ui.scroll_to_rect(rect, None);
+            ui.ctx().request_repaint();
+        }
+        opens
+    }
+
+    /// With Shift the field first knows in the next picture that he has left it.
+    fn hears(ui: &Ui) {
+        if let Some(back) = keys::tabbed(ui.ctx()) {
+            Self::change(ui.ctx(), |t| t.pressed = Some(back));
+        }
+    }
+
+    /// He is done in this one.
+    fn leaves(ui: &Ui, id: Id) {
+        Self::hears(ui);
+        let before = Self::change(ui.ctx(), |t| {
+            let back = t.pressed.take()?;
+            t.goes_on = !back;
+            t.last.take().filter(|(last, _)| back && *last != id)
+        });
+        if let Some((before, words)) = before {
+            // Shift+Tab has given it the keyboard already, but it is to open as if he had clicked.
+            ui.ctx().memory_mut(|m| m.surrender_focus(before));
+            ui.ctx().data_mut(|d| d.insert_temp(before, words));
+            ui.ctx().request_repaint();
+        }
+    }
+}
+
+/// Tab goes past the number that is drawn next: something else decides it. Give what this gives to `pass_on` after it.
+pub(crate) fn pass(ctx: &Context) -> Tabbed {
+    Tabbed::change(ctx, std::mem::take)
+}
+
+pub(crate) fn pass_on(ctx: &Context, before: Tabbed) {
+    Tabbed::change(ctx, |t| *t = before);
+}
+
+/// Another panel is drawn now: Tab never leaves the one he is in.
+pub fn new_panel(ctx: &Context) {
+    Tabbed::change(ctx, |t| (t.last, t.goes_on) = (None, false));
 }
 
 /// A line with a tick for every tenth, a taller one in the middle, and the violet mark.

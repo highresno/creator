@@ -1,0 +1,136 @@
+//! Numbers he types: on several layers, from one to the next, and what they look like when they are not kept.
+
+use crate::bench::{Bench, Seen};
+use app_project::{Address, LayerId, Value};
+use app_time::Frame;
+use egui::{Key, Modifiers};
+
+const BOX: f32 = 1560.0;
+const OPACITY: f32 = 205.0;
+
+fn value(bench: &mut Bench, layer: LayerId, param: &str) -> Value {
+    bench.window().desk.app.value_now(&Address::layer(layer, param)).unwrap()
+}
+
+/// Two solids that are both picked. The first one has these.
+fn two(set: &[(&str, Value)]) -> (Bench, [LayerId; 2]) {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid"]);
+    let app = &mut bench.window().desk.app;
+    let last = app.session.active.unwrap();
+    let first = app.comp().unwrap().layers().map(|l| l.id).find(|l| *l != last).unwrap();
+    app.pick([]);
+    for (param, value) in set {
+        app.set_value(&Address::layer(first, param), |_| value.clone()).unwrap();
+    }
+    app.pick([first, last]);
+    app.session.active = Some(last);
+    bench.settle();
+    (bench, [first, last])
+}
+
+/// How many points in the row look like this.
+fn count(seen: &Seen, y: f32, is_it: impl Fn([u8; 3]) -> bool) -> usize {
+    let (top, bottom) = (y as u32 - 14, y as u32 + 14);
+    (top..bottom).flat_map(|y| (1400..1590).map(move |x| (x, y))).filter(|(x, y)| is_it(seen.at(*x, *y))).count()
+}
+
+fn yellow([r, g, b]: [u8; 3]) -> bool {
+    r > 150 && g > 120 && b < 100
+}
+
+#[test]
+fn a_number_that_is_not_kept_has_a_mark_until_he_moves_on_or_keeps_it() {
+    let mut bench = Bench::with(&["layer.new_solid", "key.opacity"]);
+    let app = &mut bench.window().desk.app;
+    app.session.auto_key = false;
+    app.go_to(Frame(25));
+    let before = count(&bench.picture("kept"), OPACITY, yellow);
+    bench.press(BOX, OPACITY);
+    bench.write("60");
+    bench.key(Modifiers::NONE, Key::Enter);
+    let marked = count(&bench.picture("not_kept"), OPACITY, yellow);
+    assert!(marked > before + 20, "{marked} {before}");
+    bench.window().desk.app.go_to(Frame(30));
+    assert_eq!(count(&bench.picture("moved_on"), OPACITY, yellow), before);
+}
+
+#[test]
+fn what_he_adds_is_added_to_the_number_of_each_layer() {
+    let (mut bench, [first, last]) = two(&[("opacity", Value::Number(50.0))]);
+    let numbers = |bench: &mut Bench| [first, last].map(|l| value(bench, l, "opacity").number().unwrap());
+    let mut write = |words: &str| {
+        bench.press(BOX, OPACITY);
+        bench.write(words);
+        bench.key(Modifiers::NONE, Key::Enter);
+        numbers(&mut bench)
+    };
+    assert_eq!(write("/2"), [25.0, 50.0]);
+    assert_eq!(write("+10"), [35.0, 60.0]);
+    assert_eq!(write("10"), [10.0, 10.0]);
+}
+
+#[test]
+fn a_number_the_picked_layers_do_not_share_is_drawn_softer() {
+    let (mut bench, _) = two(&[("opacity", Value::Number(50.0)), ("blend", Value::choice("screen"))]);
+    let bright = |[r, g, b]: [u8; 3]| r > 215 && g > 215 && b > 215;
+    let mixed = count(&bench.picture("mixed"), OPACITY, bright);
+    bench.press(BOX, OPACITY);
+    bench.write("100");
+    bench.key(Modifiers::NONE, Key::Enter);
+    let same = count(&bench.picture("not_mixed"), OPACITY, bright);
+    assert!(same > mixed + 5, "{same} {mixed}");
+}
+
+#[test]
+fn tab_goes_from_number_to_number_and_back() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let layer = bench.window().desk.app.session.active.unwrap();
+    bench.press(BOX, OPACITY);
+    bench.write("40");
+    bench.key(Modifiers::NONE, Key::Tab);
+    bench.write("111");
+    bench.key(Modifiers::NONE, Key::Tab);
+    bench.write("222");
+    bench.key(Modifiers::SHIFT, Key::Tab);
+    bench.write("333");
+    bench.key(Modifiers::SHIFT, Key::Tab);
+    bench.picture("tab_back");
+    bench.write("50");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(value(&mut bench, layer, "opacity"), Value::Number(50.0));
+    assert_eq!(value(&mut bench, layer, "position").numbers()[..2], [333.0, 222.0]);
+}
+
+#[test]
+fn arrows_and_enter_choose_in_an_open_list() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let layer = bench.window().desk.app.session.active.unwrap();
+    let was = value(&mut bench, layer, "blend");
+    let at = bench.find(app_labels::text("enum.blend.normal")).unwrap();
+    bench.press(at.x, at.y);
+    bench.key(Modifiers::NONE, Key::ArrowDown);
+    bench.key(Modifiers::NONE, Key::ArrowDown);
+    bench.key(Modifiers::NONE, Key::ArrowUp);
+    bench.picture("list_by_keys");
+    bench.key(Modifiers::NONE, Key::Enter);
+    let now = value(&mut bench, layer, "blend");
+    assert_ne!(now, was);
+    bench.key(Modifiers::NONE, Key::ArrowDown);
+    assert_eq!(value(&mut bench, layer, "blend"), now, "the list is closed");
+}
+
+#[test]
+fn copied_keys_come_back_at_the_playhead() {
+    let mut bench = Bench::with(&["layer.new_solid", "key.opacity"]);
+    let layer = bench.window().desk.app.session.active.unwrap();
+    let at = Address::layer(layer, "opacity");
+    let app = &mut bench.window().desk.app;
+    app.session.keys = app.store.project().prop(&at).unwrap().keys.iter().map(|k| k.id).collect();
+    bench.point(700.0, 800.0);
+    bench.key(Modifiers::CTRL, Key::C);
+    bench.window().desk.app.go_to(Frame(40));
+    bench.settle();
+    bench.key(Modifiers::CTRL, Key::V);
+    let keys = bench.window().desk.app.store.project().prop(&at).unwrap().keys.clone();
+    assert_eq!(keys.iter().map(|k| k.frame.0).collect::<Vec<_>>(), [0, 40]);
+}
