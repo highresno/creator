@@ -2,11 +2,8 @@
 //! sideways, the middle button takes hold of the view.
 
 use crate::board::on_screen;
-use crate::{icons, keys, menu, paint, tokens};
-use egui::{
-    Area, Context, Event, Id, LayerId, MouseWheelUnit, Order, PointerButton, Pos2, Rect, Response, Sense, Ui, Vec2,
-    vec2,
-};
+use crate::keys;
+use egui::{Area, Context, Event, Id, MouseWheelUnit, Order, PointerButton, Pos2, Rect, Response, Sense, Ui, Vec2};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Moved {
@@ -131,22 +128,6 @@ pub fn walked_by_hand(ui: &Ui, rect: Rect) -> Option<Vec2> {
         ui.input(|i| (i.pointer.button_down(PointerButton::Middle), i.pointer.delta(), i.pointer.press_origin()));
     let is_mine = down && keys::around(ui.ctx()) && from.is_some_and(|p| on_screen(ui, rect).contains(p));
     is_mine.then_some(by)
-}
-
-/// The chosen tool in a box beside the pointer. The pointer itself is always the same arrow. Gone while a button is down or
-/// a menu is open.
-pub fn tool_box(ctx: &Context, icon: &str) {
-    let Some(at) = ctx.pointer_latest_pos().filter(|_| !ctx.input(|i| i.pointer.any_down()) && !menu::any_open(ctx))
-    else {
-        return;
-    };
-    let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("tool_box")));
-    let size = Vec2::splat(tokens::TOOL_BOX_SIZE);
-    let rect = Rect::from_min_size((at + Vec2::from(tokens::TOOL_BOX_AT)).round(), size);
-    painter.rect_filled(rect, tokens::RADIUS_FLOATING, tokens::TOOL_BOX);
-    paint::frame(&painter, rect, tokens::RADIUS_FLOATING, tokens::TOOL_EDGE);
-    paint::frame(&painter, rect.expand2(vec2(1.0, 1.0)), tokens::RADIUS_FLOATING, tokens::TOOL_RING);
-    icons::icon(&painter, icon, rect.center(), tokens::TOOL_ICON, tokens::TOOL_INK);
 }
 
 /// Where the left button went down on this, just now. For what must follow the hand from the first pixel.

@@ -151,7 +151,26 @@ fn guides_menus_and_the_round_menu_look_right() {
     bench.harness.key_up(Key::Q);
     bench.settle();
     assert_ne!(bench.window().desk.app.session.view_tool, app_commands::ViewTool::Pen);
-    bench.picture("viewer_tool_box");
+}
+
+#[test]
+fn the_tool_is_one_picture_with_the_arrow_and_gone_while_he_draws() {
+    let mut bench = small_solid();
+    let size = |bench: &Bench| {
+        let output = bench.harness.output();
+        output.platform_output.cursor_image.as_ref().map(|c| c.size[0]).unwrap()
+    };
+    bench.point(600.0, 300.0);
+    let alone = size(&bench);
+    bench.window().desk.run("tool.pen");
+    bench.settle();
+    let with_box = size(&bench);
+    assert!(with_box > alone * 2, "{with_box} beside {alone}");
+    bench.window().desk.run("tool.rect");
+    bench.settle();
+    bench.button(PointerButton::Primary, pos2(600.0, 300.0), true);
+    bench.settle();
+    assert_eq!(size(&bench), alone);
 }
 
 #[test]

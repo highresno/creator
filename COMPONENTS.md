@@ -236,7 +236,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Pulling a line from one thing to another | `whip` | `whip.rs` |
 | The round tool menu | `pie::open`, `pie::show` with the commands of the tools | `pie.rs` |
 | The pointer: always the same arrow, a sign over handles | `cursors::scale`, `cursors::turn`; egui's own names become our drawings | `cursors.rs` |
-| The box beside the pointer that shows the tool | `pointer::tool_box` | `pointer.rs` |
+| The box beside the pointer that shows the tool | `cursors::tool_box` | `cursors.rs` |
 | Something that follows the hand from the press, and keeping clicks away from the rest meanwhile | `pointer::pressed`, `pointer::shield` | `pointer.rs` |
 | Following the pointer without a button, with numbers typed on the way (G, S) | `modal::Modal` | `modal.rs` |
 | A place typed in pixels or as `50%` | `numbers::typed_place` | `numbers.rs` |
