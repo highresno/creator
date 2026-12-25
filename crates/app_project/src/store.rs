@@ -346,6 +346,7 @@ impl Store {
         if before.same_content(&self.now) {
             return;
         }
+        self.tidy_tracks(&before);
         let request = self.request.clone();
         let joins = join.is_some()
             && self.undone.is_empty()
@@ -360,6 +361,17 @@ impl Store {
         }
         self.undone.clear();
         self.made += 1;
+    }
+
+    /// Part of the step that left them empty. Not while someone builds something in several steps.
+    fn tidy_tracks(&mut self, before: &Project) {
+        if self.request.is_some() {
+            return;
+        }
+        let mut tidy = Project::clone(&self.now);
+        if Edit::new(&mut tidy).drop_empty_tracks(before) == Ok(true) {
+            self.show(tidy);
+        }
     }
 
     /// Back to an earlier project, but ids that were used stay used.
