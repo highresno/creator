@@ -126,9 +126,12 @@ impl Stage<'_> {
     }
 
     /// The drawings before and after the one of this paint layer that shows, faintly over everything.
-    pub(crate) fn drawings_around(&mut self, layer: &Layer, moment: Moment, board: &Board<'_>) {
-        let owner = Thing::Layer(layer.id);
-        let to_texels = board.from_comp.after(&self.eval.layer_matrix(layer.id, moment));
+    pub(crate) fn drawings_around(&mut self, owner: Thing, moment: Moment, board: &Board<'_>) {
+        let place = match owner {
+            Thing::Layer(layer) => self.eval.layer_matrix(layer, moment),
+            _ => self.painted_place(owner, moment),
+        };
+        let to_texels = board.from_comp.after(&place);
         let (Some(prop), Some(frame)) =
             (self.eval.project().prop(&Address::new(owner, "drawing")), self.eval.own_frame(owner, moment))
         else {

@@ -1,6 +1,6 @@
 //! Text with a style becomes letters with a place.
 
-use crate::face::{Face, Instance, Placed, Setting};
+use crate::face::{Cluster, Face, Instance, Placed, Setting};
 use crate::fonts::Fonts;
 use crate::lines;
 use crate::style::{LetterCase, LetterStyle, Script, TextBox, TextValues};
@@ -256,44 +256,69 @@ impl Run<'_> {
 
     fn shape(&self, part: &Part, features: &[(Arc<str>, bool)], blank: &Letter, first: usize, out: &mut Vec<Letter>) {
         let clusters = blank.style.instance.shape(&part.text, features, part.level.is_rtl());
-        let place = |i: usize| part.from.get(i).copied().unwrap_or(part.end);
-        for (i, cluster) in clusters.iter().enumerate() {
-            let next = clusters.get(i + 1).map_or(part.text.len(), |n| n.start);
-            let (start, end) = (place(cluster.start), place(next));
-            let known = out.len() > first;
-            // One typed character that became two letters is still one: a German sharp s in capitals.
-            if let Some(last) = out.last_mut().filter(|l| known && l.range.start == start && !l.is_break) {
-                last.glyphs.extend(cluster.glyphs.iter().map(|g| Placed { x: g.x + last.em, ..*g }));
-                last.em += cluster.advance;
-                last.range.end = last.range.end.max(end);
+        let ends = |i: usize| clusters.get(i + 1).map_or(part.text.len(), |n| n.start);
+        let mut i = 0;
+        while let Some(cluster) = clusters.get(i) {
+            let Some(face) = self.stand_in(part, cluster, ends(i), blank) else {
+                self.add_letter(part, cluster, ends(i), blank, first, out);
+                i += 1;
                 continue;
-            }
-            let typed = self.text.get(start..end.max(start)).unwrap_or_default();
-            let mut letter = Letter {
-                range: start..end.max(start),
-                glyphs: cluster.glyphs.clone(),
-                em: cluster.advance,
-                is_space: !typed.is_empty() && typed.chars().all(char::is_whitespace),
-                ..blank.clone()
             };
-            if cluster.missing {
-                self.borrow_glyphs(part.text.get(cluster.start..next).unwrap_or_default(), &mut letter);
+            // Letters beside each other that the font lacks are shaped together: in Arabic they are joined.
+            let mut last = i;
+            while let Some(next) = clusters.get(last + 1) {
+                let same = self.stand_in(part, next, ends(last + 1), blank).is_some_and(|f| Arc::ptr_eq(&f, &face));
+                if !same {
+                    break;
+                }
+                last += 1;
             }
-            out.push(letter);
+            let setting = face.setting(|_| None);
+            let blank = Letter { instance: face.at(&setting), setting, face, ..blank.clone() };
+            let piece = part.text.get(cluster.start..ends(last)).unwrap_or_default();
+            let borrowed = blank.instance.shape(piece, &[], part.level.is_rtl());
+            for (n, own) in borrowed.iter().enumerate() {
+                let end = cluster.start + borrowed.get(n + 1).map_or(piece.len(), |next| next.start);
+                let own = Cluster { start: cluster.start + own.start, ..own.clone() };
+                self.add_letter(part, &own, end, &blank, first, out);
+            }
+            i = last + 1;
         }
     }
 
-    /// A letter the font lacks comes from another font, in the same size and colour. The line stays as high as it is.
-    fn borrow_glyphs(&self, shown: &str, letter: &mut Letter) {
-        let Some(face) = self.fonts.stand_in(shown, &letter.style.face) else { return };
-        letter.setting = face.setting(|_| None);
-        letter.instance = face.at(&letter.setting);
-        letter.face = face;
-        letter.glyphs.clear();
-        letter.em = 0.0;
-        for cluster in &*letter.instance.shape(shown, &[], letter.level.is_rtl()) {
-            letter.glyphs.extend(cluster.glyphs.iter().map(|g| Placed { x: g.x + letter.em, ..*g }));
-            letter.em += cluster.advance;
+    /// The font a letter comes from when the chosen one lacks it, in the same size and colour. The line stays as high as
+    /// it is.
+    fn stand_in(&self, part: &Part, cluster: &Cluster, end: usize, blank: &Letter) -> Option<Arc<Face>> {
+        let shown = part.text.get(cluster.start..end).filter(|_| cluster.missing)?;
+        self.fonts.stand_in(shown, &blank.style.face)
+    }
+
+    fn add_letter(
+        &self,
+        part: &Part,
+        cluster: &Cluster,
+        end: usize,
+        blank: &Letter,
+        first: usize,
+        out: &mut Vec<Letter>,
+    ) {
+        let place = |i: usize| part.from.get(i).copied().unwrap_or(part.end);
+        let (start, end) = (place(cluster.start), place(end));
+        let known = out.len() > first;
+        // One typed character that became two letters is still one: a German sharp s in capitals.
+        if let Some(last) = out.last_mut().filter(|l| known && l.range.start == start && !l.is_break) {
+            last.glyphs.extend(cluster.glyphs.iter().map(|g| Placed { x: g.x + last.em, ..*g }));
+            last.em += cluster.advance;
+            last.range.end = last.range.end.max(end);
+            return;
         }
+        let typed = self.text.get(start..end.max(start)).unwrap_or_default();
+        out.push(Letter {
+            range: start..end.max(start),
+            glyphs: cluster.glyphs.clone(),
+            em: cluster.advance,
+            is_space: !typed.is_empty() && typed.chars().all(char::is_whitespace),
+            ..blank.clone()
+        });
     }
 }

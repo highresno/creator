@@ -1,10 +1,12 @@
-//! Drawings in time on paint layers.
+//! Drawings in time, on paint layers and in the mask he paints in.
 
+use crate::drawing::PaintTarget;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason};
 use app_paint::{drawing_at, new_drawing};
 use app_project::content::Drawing;
-use app_project::{Address, EditError, Layer, LayerKind, Prop, Value};
+use app_project::{Address, EditError, Layer, LayerKind, Prop, Thing, Value};
+use app_time::Frame;
 use std::sync::Arc;
 
 const DRAWING: &str = "drawing";
@@ -27,23 +29,44 @@ pub fn commands() -> Vec<Command> {
 fn some_drawings(app: &App) -> Result<(), Reason> {
     Need::Comp.check(app)?;
     let has = app.comp().is_some_and(|c| c.layers().any(|l| l.kind == LayerKind::Paint));
-    when(has, "no_drawing_layer")
+    when(has || painted_mask(app).is_some(), "no_drawing_layer")
 }
 
-fn paint_layers(app: &App) -> Vec<(&Layer, &Prop)> {
+/// What is painted in time: a paint layer that is picked, or the mask he paints in.
+struct Painted<'a> {
+    at: Address,
+    prop: &'a Prop,
+    /// Where its first drawing begins.
+    start: Frame,
+    is_shown: bool,
+}
+
+fn painted_mask(app: &App) -> Option<Painted<'_>> {
+    let Ok(PaintTarget::Mask(_, Some(part))) = app.paint_target() else { return None };
+    let at = Address::new(Thing::Item(part), DRAWING);
+    let prop = app.store.project().prop(&at)?;
+    Some(Painted { at, prop, start: Frame(0), is_shown: true })
+}
+
+fn painted(app: &App) -> Vec<Painted<'_>> {
+    if let Some(mask) = painted_mask(app) {
+        return vec![mask];
+    }
     let layers = app.targets().into_iter().filter_map(|id| app.store.project().layer(id));
     let paint = layers.filter(|l| l.kind == LayerKind::Paint);
-    paint.filter_map(|l| Some((l.as_ref(), l.params.get(DRAWING)?))).collect()
+    paint.filter_map(|l| of_layer(app, l)).collect()
 }
 
-fn is_shown(app: &App, layer: &Layer) -> bool {
-    layer.span.holds(app.session.frame.0 as f64)
+fn of_layer<'a>(app: &App, layer: &'a Layer) -> Option<Painted<'a>> {
+    let is_shown = layer.span.holds(app.session.frame.0 as f64);
+    let (at, prop) = (Address::layer(layer.id, DRAWING), layer.params.get(DRAWING)?);
+    Some(Painted { at, prop, start: layer.span.start, is_shown })
 }
 
-/// The drawing a layer starts with is there from its first frame.
-fn is_free(app: &App, layer: &Layer, prop: &Prop) -> bool {
+/// The drawing it starts with is there from its first frame.
+fn is_free(app: &App, one: &Painted<'_>) -> bool {
     let frame = app.session.frame;
-    is_shown(app, layer) && prop.key_at(frame).is_none() && (prop.is_animated() || frame != layer.span.start)
+    one.is_shown && one.prop.key_at(frame).is_none() && (one.prop.is_animated() || frame != one.start)
 }
 
 /// The picked one, else the one that shows.
@@ -57,25 +80,24 @@ fn to_copy(app: &App, prop: &Prop) -> Option<Arc<Drawing>> {
 
 fn has_room(app: &App) -> Result<(), Reason> {
     Need::Targets.check(app)?;
-    let layers = paint_layers(app);
-    when(!layers.is_empty(), "no_paint_layer")?;
-    when(layers.iter().any(|(l, _)| is_shown(app, l)), "playhead_outside")?;
-    when(layers.iter().any(|(l, prop)| is_free(app, l, prop)), "already_a_drawing")
+    let all = painted(app);
+    when(!all.is_empty(), "no_paint_layer")?;
+    when(all.iter().any(|one| one.is_shown), "playhead_outside")?;
+    when(all.iter().any(|one| is_free(app, one)), "already_a_drawing")
 }
 
 fn has_drawing(app: &App) -> Result<(), Reason> {
     has_room(app)?;
-    let mut free = paint_layers(app).into_iter().filter(|(l, prop)| is_free(app, l, prop));
-    when(free.any(|(_, prop)| to_copy(app, prop).is_some()), "no_drawing_to_copy")
+    let mut free = painted(app).into_iter().filter(|one| is_free(app, one));
+    when(free.any(|one| to_copy(app, one.prop).is_some()), "no_drawing_to_copy")
 }
 
-/// A drawing at the playhead on every layer that has room for one.
+/// A drawing at the playhead on everything that has room for one.
 fn add(app: &mut App, step: &'static str, make: fn(&App, &Prop) -> Option<Arc<Drawing>>) -> Result<(), EditError> {
-    let free = paint_layers(app).into_iter().filter(|(l, prop)| is_free(app, l, prop));
-    let new = free.filter_map(|(l, prop)| Some((l.id, l.span.start, make(app, prop)?)));
-    let (new, frame): (Vec<_>, _) = (new.collect(), app.session.frame);
+    let free = painted(app).into_iter().filter(|one| is_free(app, one));
+    let new: Vec<_> = free.filter_map(|one| Some((make(app, one.prop)?, one.at, one.start))).collect();
+    let frame = app.session.frame;
     app.store.edit(step, app.place(), |e| {
-        new.into_iter()
-            .try_for_each(|(l, start, drawing)| new_drawing(e, &Address::layer(l, DRAWING), frame, start, drawing))
+        new.into_iter().try_for_each(|(drawing, at, start)| new_drawing(e, &at, frame, start, drawing))
     })
 }

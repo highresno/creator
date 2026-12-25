@@ -24,6 +24,7 @@ use crate::{App, Reason, Session, ViewTool};
 use app_geom::Point;
 use app_project::{EditError, LayerId};
 use brush::BrushDrag;
+pub(crate) use brush::PaintTarget;
 use direct::DirectDrag;
 use forms::FormDrag;
 use kurbo::BezPath;

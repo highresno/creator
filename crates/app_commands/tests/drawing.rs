@@ -285,3 +285,25 @@ fn a_camera_has_no_picture_to_mask_so_a_shape_gets_a_layer_of_its_own() {
     ["layer.new_solid", "layer.new_camera"].iter().for_each(|id| registry.run(id, &mut app).unwrap());
     assert_eq!(app.draw_target(), app_commands::Target::NewLayer);
 }
+
+#[test]
+fn one_click_with_the_pen_that_comes_to_nothing_leaves_nothing() {
+    let mut a = app(&["comp.new"], ViewTool::Pen);
+    let before = a.store.steps();
+    click(&mut a, [100.0, 100.0]);
+    a.end_pen().unwrap();
+    assert_eq!(a.comp().unwrap().layers().count(), 0);
+    assert!(a.store.steps() == before && a.store.redo().is_none());
+}
+
+#[test]
+fn the_pen_takes_a_point_that_is_there() {
+    let mut a = app(&["comp.new"], ViewTool::Pen);
+    for at in [[100.0, 100.0], [300.0, 100.0], [300.0, 300.0], [100.0, 100.0]] {
+        click(&mut a, at);
+    }
+    assert!(a.growing().is_none());
+    click(&mut a, [301.0, 101.0]);
+    assert_eq!(points(&a), [[100, 100], [300, 100], [300, 300]]);
+    assert_eq!(a.session.points.values().flatten().map(|at| at.point).collect::<Vec<_>>(), [1]);
+}

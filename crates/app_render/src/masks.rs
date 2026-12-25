@@ -177,6 +177,15 @@ impl Stage<'_> {
         Some(Part { source, combine, opacity })
     }
 
+    /// From the strokes of a mask to the comp.
+    pub(crate) fn painted_place(&self, strokes: Thing, moment: Moment) -> Mat3 {
+        let project = self.eval.project();
+        let holder = if let Thing::Item(id) = strokes { project.holder(id) } else { None };
+        let mask = if let Some(Thing::Mask(id)) = holder { project.mask(id) } else { None };
+        let follows = mask.and_then(|m| m.follows).map_or(Mat3::IDENTITY, |l| self.eval.layer_matrix(l, moment));
+        follows.after(&placed(&self.eval.values(strokes, moment)).into())
+    }
+
     fn put(&mut self, sheet: &mut Sheet, part: &Part<'_>, place: Affine, (from_comp, moment): (Mat3, Moment)) {
         let adds = matches!(part.combine, Combine::Own | Combine::Add);
         let size = sheet.texture.size();

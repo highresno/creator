@@ -45,3 +45,15 @@ fn a_file_that_is_no_font_adds_nothing() {
     assert!(fonts.add_file(b"not a font".to_vec()).is_empty());
     assert_eq!(fonts.families().len(), 1);
 }
+
+/// `files/joined.ttf` has one Arabic letter: 1000 wide alone, 300 first in a word, 200 in the middle and 600 last.
+#[test]
+fn letters_from_another_font_are_joined_to_each_other() {
+    let mut scene = Scene::new("\u{628}\u{628}\u{628} \u{628}");
+    assert!(scene.fonts.add_file(include_bytes!("../files/joined.ttf").to_vec()).len() == 1);
+    let layout = scene.layout();
+    let wide: Vec<_> = layout.letters.iter().filter(|l| !l.is_space).map(|l| l.advance).collect();
+    let alone = wide[3];
+    assert_eq!(wide.iter().map(|w| (w / alone * 10.0).round()).collect::<Vec<_>>(), [3.0, 2.0, 6.0, 10.0]);
+    assert_eq!(layout.letters.iter().map(|l| l.range.clone()).collect::<Vec<_>>(), [0..2, 2..4, 4..6, 6..7, 7..9]);
+}
