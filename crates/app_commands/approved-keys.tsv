@@ -136,7 +136,10 @@ timeline	Home	Go to Start
 timeline	End	Go to End
 timeline	Ctrl+Home	Set Start at the playhead
 timeline	Ctrl+End	Set End at the playhead
-viewer	Num 1	100%
+viewer	Num 1	With 3D layers: from the front. Without: 100%
+viewer	Num 3	3D layers from the right
+viewer	Num 7	3D layers from the top
+viewer	Num 9	3D layers from the opposite side
 viewer	Num 2	Zoom 200 / 400 / 800% (Ctrl = 1/n)
 viewer	Num 4	Zoom 200 / 400 / 800% (Ctrl = 1/n)
 viewer	Num 8	Zoom 200 / 400 / 800% (Ctrl = 1/n)

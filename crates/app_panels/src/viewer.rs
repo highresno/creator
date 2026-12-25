@@ -38,7 +38,7 @@ use transform::{Action, Helds, Kind};
 
 /// How near a thin line is near enough, in points on the screen.
 const REACH: f64 = 4.0;
-/// Shift and the middle button: so many degrees for each point it is dragged.
+/// The middle button: so many degrees for each point it is dragged.
 const WALK: f32 = 0.35;
 /// Room for the arrows around what is framed in space, as a part of it.
 const ROOM: f64 = 0.06;
@@ -53,8 +53,8 @@ pub struct Viewer {
     others: HashMap<Sight, Camera>,
     /// He came to this for the first time, so all of it is to be framed.
     is_new: bool,
-    /// He walks around: what he walks around, or that there is nothing.
-    walk: Option<Option<Spot>>,
+    /// What he walks around now.
+    walk: Option<Spot>,
     /// Where everything is in the picture that is drawn now. `None` while the viewer is not seen.
     stage: Option<Stage>,
     /// It is seen, also when it has no comp to show.
@@ -239,7 +239,7 @@ impl Viewer {
     }
 
     fn navigate(&mut self, ui: &Ui, desk: &mut Desk, body: Rect, comp: &Comp) -> Stage {
-        let is_walking = self.walk(ui, desk, body, comp);
+        let is_walking = self.walk(ui, desk, body);
         let view = &desk.app.session.view;
         let open = rulers::beside(body, view.rulers && !view.clean && desk.app.free_view().is_none());
         let mut stage = self.camera.stage(ui.ctx(), body, open, comp.size);
@@ -266,34 +266,28 @@ impl Viewer {
         self.camera.stage(ui.ctx(), body, open, comp.size)
     }
 
-    /// Around what is picked in space, else around everything there. From the picture of the camera it begins where the
-    /// camera stands.
-    fn walk(&mut self, ui: &Ui, desk: &mut Desk, body: Rect, comp: &Comp) -> bool {
-        let is_open = self.action.is_none() && !desk.app.session.view.clean;
+    /// Out of the picture of the camera, to where the camera stands. Everything stays where he sees it.
+    fn step_outside(&mut self, desk: &mut Desk, comp: CompId) {
+        if desk.app.free_view().is_some() {
+            return;
+        }
+        desk.app.look_freely(true);
+        let mut there = self.camera;
+        there.fits = false;
+        self.others.insert(Sight { comp, is_free: true }, there);
+        self.look_at(&desk.app, comp);
+    }
+
+    /// Around what is picked in space, else around everything there. Only when he looks at space from outside: the mouse
+    /// alone never takes him out of the picture of the comp.
+    fn walk(&mut self, ui: &Ui, desk: &mut Desk, body: Rect) -> bool {
+        let is_open = self.action.is_none() && desk.app.free_view().is_some();
         let Some(by) = pointer::walked_by_hand(ui, body).filter(|_| is_open) else {
             self.walk = None;
             return false;
         };
-        let around = match self.walk {
-            Some(around) => around,
-            None if desk.app.has_space() => {
-                if desk.app.free_view().is_none() {
-                    desk.app.look_freely(true);
-                    // Everything stays where he sees it.
-                    let mut there = self.camera;
-                    there.fits = false;
-                    self.others.insert(Sight { comp: comp.id, is_free: true }, there);
-                    self.look_at(&desk.app, comp.id);
-                }
-                desk.app.orbit_middle()
-            }
-            None => {
-                desk.say("reason.nothing_in_space");
-                None
-            }
-        };
-        self.walk = Some(around);
-        if let Some(around) = around {
+        self.walk = self.walk.or_else(|| desk.app.orbit_middle());
+        if let Some(around) = self.walk.filter(|_| by != vec2(0.0, 0.0)) {
             desk.app.orbit(around, [f64::from(by.x * WALK), f64::from(-by.y * WALK)]);
         }
         true
@@ -516,6 +510,12 @@ impl Viewer {
             }
             ViewRequest::TurnFreeView if desk.app.free_view().is_some() => desk.app.look_through_camera(),
             ViewRequest::TurnFreeView => desk.app.look_freely(false),
+            ViewRequest::LookFrom(side) => {
+                let Some((comp, size)) = desk.app.comp().map(|c| (c.id, c.size)) else { return true };
+                self.step_outside(desk, comp);
+                desk.app.look_from(side);
+                self.camera.center(size);
+            }
             ViewRequest::CameraHere => {
                 let Some(comp) = desk.app.comp().map(|c| (c.id, c.size)) else { return true };
                 let done = desk.app.camera_here(Camera::seen(&stage, comp.1));

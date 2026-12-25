@@ -2,7 +2,7 @@
 
 use crate::keys::Panel;
 use crate::needs::{Reason, when};
-use crate::{ActsOn, App, Command, Need, Operation, ViewRequest, ViewSettings, Zoom};
+use crate::{ActsOn, App, Command, Need, Operation, Side, ViewRequest, ViewSettings, Zoom};
 use app_project::{ColorView, EditError};
 
 pub fn commands() -> Vec<Command> {
@@ -30,7 +30,11 @@ pub fn commands() -> Vec<Command> {
         }),
     ];
     all.extend([
-        ask("view.free_3d", Need::Check(has_space), ViewRequest::TurnFreeView),
+        ask("view.free_3d", Need::Check(can_look_freely), ViewRequest::TurnFreeView),
+        ask("view.front", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Front)),
+        ask("view.right", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Right)),
+        ask("view.top", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Top)),
+        ask("view.opposite", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Opposite)),
         ask("view.camera_here", Need::Check(can_go_here), ViewRequest::CameraHere),
     ]);
     let steps = [("800", 800.0), ("400", 400.0), ("200", 200.0), ("50", 50.0), ("25", 25.0), ("12", 12.5)];
@@ -86,6 +90,12 @@ fn one_shown(app: &App) -> Result<(), Reason> {
 fn has_space(app: &App) -> Result<(), Reason> {
     Need::Layers.check(app)?;
     when(app.has_space(), "nothing_in_space")
+}
+
+/// The clean view is always the picture of the comp, so nothing would be seen of it.
+fn can_look_freely(app: &App) -> Result<(), Reason> {
+    has_space(app)?;
+    when(!app.session.view.clean, "in_clean_view")
 }
 
 fn can_go_here(app: &App) -> Result<(), Reason> {

@@ -397,6 +397,10 @@ view.frame_all	no	it only changes what he sees
 view.frame_comp	no	it only changes what he sees
 view.frame_selected	no	it only changes what he sees
 view.free_3d	no	it only changes what he sees
+view.front	no	it only changes what he sees
+view.opposite	no	it only changes what he sees
+view.right	no	it only changes what he sees
+view.top	no	it only changes what he sees
 view.pixel_grid	no	it only changes what he sees
 view.rulers	no	it only changes what he sees
 view.transform	no	it only changes what he sees

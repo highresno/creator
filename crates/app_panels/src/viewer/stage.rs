@@ -155,6 +155,12 @@ impl Camera {
         (self.glide, self.fits) = (None, false);
     }
 
+    /// The middle of the comp in the middle of the panel, as near as he is.
+    pub fn center(&mut self, [w, h]: [u32; 2]) {
+        self.view = View { zoom: self.zoom(), center: vec2(w as f32, h as f32) / 2.0 };
+        (self.glide, self.fits) = (None, false);
+    }
+
     /// All of this in sight.
     pub fn frame(&mut self, ctx: &Context, stage: &Stage, bounds: Bounds) {
         self.go(ctx, framed(stage.body, stage.open, bounds, stage.pixels_per_point), FRAME_TIME, None);

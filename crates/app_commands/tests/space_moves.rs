@@ -2,7 +2,7 @@
 #![cfg(test)]
 
 use app_commands::holding::{Change, Given};
-use app_commands::{App, Registry, Way};
+use app_commands::{App, Registry, Side, Way};
 use app_project::schema::{IN_SPACE, LOOK_AT};
 use app_project::{Address, LayerId, LayerKind, Thing, Value};
 
@@ -190,4 +190,52 @@ fn a_camera_alone_can_be_looked_at_from_outside() {
     assert!(registry.why_not("view.free_3d", &app).is_none());
     app.look_freely(false);
     assert!(app.free_view().is_some());
+}
+
+#[test]
+fn from_a_side_there_is_no_perspective_until_he_walks_on() {
+    let (registry, mut app) = app(&["layer.new_solid", "layer.three_d"]);
+    let solid = of(&app, &LayerKind::Solid);
+    app.set_value(&Address::layer(solid, "scale"), |_| Value::Pair([50.0; 2])).unwrap();
+    app.set_value(&Address::layer(solid, "position"), |_| Value::Pair([500.0, 700.0])).unwrap();
+    let film = app.store.project().clone();
+    let ahead = |app: &App| app.free_view().unwrap().place().z.map(|n| n.round() + 0.0);
+    let wide = |app: &App| {
+        let corners = app.layer_corners(solid).unwrap();
+        (corners[1][0] - corners[0][0]).hypot(corners[1][1] - corners[0][1])
+    };
+    let before = wide(&app);
+    for (side, wanted) in [
+        (Side::Front, [0.0, 0.0, 1.0]),
+        (Side::Right, [-1.0, 0.0, 0.0]),
+        (Side::Opposite, [1.0, 0.0, 0.0]),
+        (Side::Top, [0.0, 1.0, 0.0]),
+        (Side::Opposite, [0.0, -1.0, 0.0]),
+        (Side::Front, [0.0, 0.0, 1.0]),
+    ] {
+        app.look_from(side);
+        assert_eq!(ahead(&app), wanted, "{side:?}");
+        let (view, around) = (app.free_view().unwrap(), app.orbit_middle().unwrap());
+        let [x, y] = view.project(around).unwrap();
+        assert!((x - view.middle[0]).abs() < 1e-3 && (y - view.middle[1]).abs() < 1e-3, "{side:?} {x} {y}");
+        // As far to the side as before, whatever lies nearer or further away.
+        let [ax, ay, az] = around;
+        let deeper = view.project([ax + wanted[0] * 900.0, ay + wanted[1] * 900.0, az + wanted[2] * 900.0]).unwrap();
+        assert!((deeper[0] - x).abs() < 1e-3 && (deeper[1] - y).abs() < 1e-3);
+    }
+    assert!((wide(&app) - before).abs() < before * 0.01, "as large as it was: {} {before}", wide(&app));
+    let around = app.orbit_middle().unwrap();
+    let flat = app.free_view().unwrap();
+    app.orbit(around, [30.0, 0.0]);
+    let deep = app.free_view().unwrap();
+    assert!(deep.distance < flat.distance / 100.0, "the perspective is back");
+    let ([ax, ay], [bx, by]) = (flat.project(around).unwrap(), deep.project(around).unwrap());
+    assert!((ax - bx).hypot(ay - by) < 1e-3, "and what he walks around stays");
+    let large = |v: &app_geom::space::View| v.depth(around) / v.distance;
+    assert!((large(&flat) - large(&deep)).abs() < 1e-6);
+    assert!(*app.store.project() == film, "nothing in the film is changed");
+    registry.run("view.clean", &mut app).unwrap();
+    for id in ["view.free_3d", "view.front", "view.right", "view.top", "view.opposite"] {
+        assert_eq!(registry.why_not(id, &app).map(|r| r.0), Some("in_clean_view"));
+    }
 }

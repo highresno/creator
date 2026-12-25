@@ -16,6 +16,21 @@ const FIRST_FAR: f64 = 3.0;
 /// The frame a camera is drawn with is this part of the way out to where things are their own size.
 const SIGN: f64 = 0.35;
 
+/// So many times as far away as through his lens there is no perspective left to see.
+const FLAT: f64 = 1000.0;
+/// Steeper than this is straight up or down.
+const UPRIGHT: f64 = STEEPEST + 0.5;
+
+/// From where he looks straight at space.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Front,
+    Right,
+    Top,
+    /// Across from where he is now.
+    Opposite,
+}
+
 /// How he looks at the space of a comp.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FreeView {
@@ -25,7 +40,10 @@ pub struct FreeView {
     /// Degrees up or down, and around. It never rolls.
     tilt: f64,
     turn: f64,
-    distance: f64,
+    /// How far away a thing is its own size through his lens.
+    lens: f64,
+    /// Straight from a side there is no perspective, so what stands in line is seen in line.
+    is_flat: bool,
 }
 
 impl FreeView {
@@ -34,7 +52,18 @@ impl FreeView {
     }
 
     fn view(&self, comp: &Comp) -> View {
-        View::from_place(&self.place(), self.distance, comp.size.map(f64::from))
+        View::from_place(&self.place(), self.distance(), comp.size.map(f64::from))
+    }
+
+    fn distance(&self) -> f64 {
+        if self.is_flat { self.lens * FLAT } else { self.lens }
+    }
+
+    /// Where a camera stands. It lets go of the roll.
+    fn at_camera(view: &View) -> Self {
+        let [tilt, turn, _] = view.place().parts([0.0; 3], [0.0; 3]).turn;
+        let tilt = tilt.clamp(-STEEPEST, STEEPEST);
+        Self { is_on: true, at: view.at, tilt, turn, lens: view.distance, is_flat: false }
     }
 }
 
@@ -105,23 +134,13 @@ impl App {
         let Some(comp) = self.comp().filter(|_| self.has_space()) else { return };
         let (id, before) = (comp.id, self.session.free.get(&comp.id).copied());
         let new = if from_camera {
-            self.seen_from().map(|view| {
-                let turn = view.place().parts([0.0; 3], [0.0; 3]).turn;
-                let [tilt, turn, _] = turn;
-                FreeView {
-                    is_on: true,
-                    at: view.at,
-                    tilt: tilt.clamp(-STEEPEST, STEEPEST),
-                    turn,
-                    distance: view.distance,
-                }
-            })
+            self.seen_from().map(|view| FreeView::at_camera(&view))
         } else {
             before.or_else(|| {
                 let (middle, far) = self.reach(&self.things())?;
-                let ([tilt, turn], distance) = (FIRST, far * FIRST_FAR);
-                let back = Space::turned([tilt, turn, 0.0]).z.map(|n| -n * distance);
-                Some(FreeView { is_on: true, at: plus(middle, back), tilt, turn, distance })
+                let ([tilt, turn], lens) = (FIRST, far * FIRST_FAR);
+                let back = Space::turned([tilt, turn, 0.0]).z.map(|n| -n * lens);
+                Some(FreeView { is_on: true, at: plus(middle, back), tilt, turn, lens, is_flat: false })
             })
         };
         if let Some(new) = new {
@@ -148,11 +167,35 @@ impl App {
         }
     }
 
-    /// Walks so many degrees around a spot, which stays where it is in the picture.
+    /// Looks from a side at what he would walk around, which comes to the middle of the picture as large as it was.
+    pub fn look_from(&mut self, side: Side) {
+        if self.free_view().is_none() {
+            self.look_freely(true);
+        }
+        let Some((middle, view)) = self.orbit_middle().zip(self.free_view()) else { return };
+        let free = self.session.comp.and_then(|c| self.session.free.get_mut(&c));
+        let Some(free) = free.filter(|f| f.is_on) else { return };
+        let away = view.depth(middle) / view.distance;
+        let away = if away > NEAREST { away } else { 1.0 };
+        let is_upright = free.tilt.abs() > UPRIGHT;
+        (free.tilt, free.turn) = match side {
+            Side::Front => (0.0, 0.0),
+            Side::Right => (0.0, -90.0),
+            Side::Top => (-90.0, 0.0),
+            Side::Opposite if is_upright => (-free.tilt, free.turn),
+            Side::Opposite => (free.tilt, free.turn + 180.0),
+        };
+        free.is_flat |= side != Side::Opposite;
+        free.at = minus(middle, free.place().z.map(|n| n * away * free.distance()));
+    }
+
+    /// Walks so many degrees around a spot, which stays where it is in the picture. The perspective comes back.
     pub fn orbit(&mut self, around: Spot, [turn, tilt]: Point) {
         let free = self.session.comp.and_then(|c| self.session.free.get_mut(&c));
         let Some(free) = free.filter(|f| f.is_on) else { return };
-        let Some(seen) = free.place().inverse().map(|back| back.point(around)) else { return };
+        let Some([x, y, away]) = free.place().inverse().map(|back| back.point(around)) else { return };
+        let seen = [x, y, away * free.lens / free.distance()];
+        free.is_flat = false;
         free.turn += turn;
         free.tilt = (free.tilt + tilt).clamp(-STEEPEST, STEEPEST);
         free.at = minus(around, free.place().direction(seen));

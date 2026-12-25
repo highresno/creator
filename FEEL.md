@@ -11,7 +11,8 @@ The numbers are in the tokens and in the specs; this is what they are for. Taken
   the pointer decides what it works on.
 - **Never a dead button.** What would do nothing is grey and says why in a few words.
 - **Navigation.** Wheel zooms, middle button pans, Alt+wheel moves in time, Ctrl+wheel goes sideways, in every panel.
-  The one exception: Ctrl+wheel in Media changes the size of the pictures.
+  Two exceptions: Ctrl+wheel in Media changes the size of the pictures, and in the 3D view the
+  middle button walks around, as in Blender, and Shift with it pans. The mouse alone never goes in or out of the 3D view.
 - **Values.** Slider when both ends are known, else a number to drag sideways. Values stand to the right. Backspace over
   a value resets it. Ctrl while dragging = steps.
 - **Keys are asked for.** Auto key gives keys only to values that already have some. With it off, a change between two

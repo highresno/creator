@@ -116,13 +116,34 @@ pub(crate) fn as_key(event: &Event, held: Modifiers) -> Option<(Key, Modifiers)>
     // In a slow picture he may have let go of Ctrl already.
     let held_then = if with_ctrl { held } else { Modifiers::CTRL };
     match event {
-        Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
+        Event::Key { key, physical_key, pressed: true, modifiers, .. } => {
+            Some((meant(*key, *physical_key), *modifiers))
+        }
         Event::Copy => Some((Key::C, held_then)),
         // Windows also says Cut for Shift+Delete, which is no key of his.
         Event::Cut if with_ctrl || !held.shift => Some((Key::X, held_then)),
         Event::Paste(_) | Event::PasteImage(_) => Some((Key::V, held_then)),
         _ => None,
     }
+}
+
+/// Without Num Lock Windows says Insert, End or an arrow for the number keys at the side. They mean their numbers all the
+/// same, as in Blender. The keys that are only Insert, End and arrows have no number under them.
+fn meant(key: Key, under: Option<Key>) -> Key {
+    let is_side = matches!(
+        key,
+        Key::Insert
+            | Key::Clear
+            | Key::End
+            | Key::ArrowDown
+            | Key::PageDown
+            | Key::ArrowLeft
+            | Key::ArrowRight
+            | Key::Home
+            | Key::ArrowUp
+            | Key::PageUp
+    );
+    under.filter(|k| is_side && k.name().parse::<u8>().is_ok()).unwrap_or(key)
 }
 
 /// Is this key, written as in the approved list, held down now?
@@ -134,8 +155,8 @@ pub(crate) fn is_down(ctx: &Context, key: &str) -> bool {
 pub(crate) fn went_down(ctx: &Context, key: &str) -> bool {
     ctx.input(|i| {
         i.events.iter().any(|e| match e {
-            Event::Key { key: k, pressed: true, repeat: false, modifiers, .. } => {
-                written(*k, *modifiers).as_deref() == Some(key)
+            Event::Key { key: k, physical_key, pressed: true, repeat: false, modifiers, .. } => {
+                written(meant(*k, *physical_key), *modifiers).as_deref() == Some(key)
             }
             _ => false,
         })
@@ -273,8 +294,13 @@ pub fn moving(ctx: &Context) -> Vec<Moving> {
         let one = |event: &Event| match event {
             Event::Key { key: Key::Enter, pressed: true, repeat: false, .. } => vec![Moving::Keep],
             Event::Key { key: Key::Backspace, pressed: true, .. } => vec![Moving::Erase],
-            Event::Key { key, pressed: true, repeat: false, modifiers, .. } => {
-                let key = written(*key, *modifiers);
+            Event::Key { key, physical_key, pressed: true, repeat: false, modifiers, .. } => {
+                let meant = meant(*key, *physical_key);
+                // Without Num Lock the window writes no figure for it.
+                if meant != *key {
+                    return meant.name().chars().map(Moving::Figure).collect();
+                }
+                let key = written(meant, *modifiers);
                 key.and_then(|k| axis(&k).or_else(|| instead(&k))).into_iter().collect()
             }
             Event::Text(text) => {
@@ -376,9 +402,9 @@ pub fn adds_to_pick(ctx: &Context) -> bool {
     in_steps(ctx) || fine(ctx)
 }
 
-/// Shift with the middle button: walk around what is there.
-pub(crate) fn around(ctx: &Context) -> bool {
-    fine(ctx)
+/// Shift or Ctrl with the middle button: move or zoom the view, also where the button alone walks around.
+pub(crate) fn moves_view(ctx: &Context) -> bool {
+    fine(ctx) || in_steps(ctx)
 }
 
 pub fn sideways(ctx: &Context) -> bool {

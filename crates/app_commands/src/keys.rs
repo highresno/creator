@@ -139,6 +139,9 @@ pub const BINDINGS: &[KeyBinding] = &[
     viewer("Num 0", "view.free_3d"),
     viewer("Ctrl+Alt+Num 0", "view.camera_here"),
     viewer("Num 1", "view.actual_pixels"),
+    viewer("Num 3", "view.right"),
+    viewer("Num 7", "view.top"),
+    viewer("Num 9", "view.opposite"),
     viewer("Num 2", "view.zoom_200"),
     viewer("Num 4", "view.zoom_400"),
     viewer("Num 8", "view.zoom_800"),
@@ -242,6 +245,7 @@ pub const OTHER_KEYS: &[OtherKey] = &[
     },
     OtherKey { key: "I", panels: &[Panel::Timeline, Panel::Properties], words: "key_does.key_here" },
     OtherKey { key: "Z", panels: &[Panel::Viewer], words: "key_does.along_z" },
+    OtherKey { key: "Num 1", panels: &[Panel::Viewer], words: "key_does.front" },
 ];
 
 /// Every key there is in a panel with what it does, as the name of a command or as words of its own.
@@ -251,23 +255,50 @@ pub fn keys_in(panel: Panel) -> impl Iterator<Item = (&'static str, Result<&'sta
     bound.map(|b| (b.key, Ok(b.command))).chain(other.map(|k| (k.key, Err(k.words))))
 }
 
-/// In the timeline the same verb works on what he has picked or points at. A key that stands for `command` there runs
+/// In a panel the same key works on what he has picked, points at or looks at. A key that stands for `command` there runs
 /// `instead` when that is what he has. The first that fits wins.
 struct Instead {
+    panel: Panel,
     command: &'static str,
     instead: &'static str,
     when: fn(&App) -> bool,
 }
 
 const INSTEAD: &[Instead] = &[
-    Instead { command: "layer.delete", instead: "layer.group_delete", when: over_groups },
-    Instead { command: "layer.delete", instead: "marker.delete", when: |a| !a.picked_markers().is_empty() },
-    Instead { command: "layer.delete", instead: "key.delete_selected", when: |a| !a.picked_keys().is_empty() },
-    Instead { command: "layer.delete", instead: "layer.close_gap", when: |a| !a.picked_gaps().is_empty() },
-    Instead { command: "layer.copy", instead: "key.copy", when: |a| !a.picked_keys().is_empty() },
-    Instead { command: "layer.paste", instead: "key.paste", when: App::has_copied_keys },
-    Instead { command: "layer.rename", instead: "layer.group_rename", when: over_groups },
-    Instead { command: "layer.rename", instead: "marker.rename", when: |a| !a.picked_markers().is_empty() },
+    Instead { panel: Panel::Viewer, command: "view.actual_pixels", instead: "view.front", when: App::has_space },
+    Instead { panel: Panel::Timeline, command: "layer.delete", instead: "layer.group_delete", when: over_groups },
+    Instead {
+        panel: Panel::Timeline,
+        command: "layer.delete",
+        instead: "marker.delete",
+        when: |a| !a.picked_markers().is_empty(),
+    },
+    Instead {
+        panel: Panel::Timeline,
+        command: "layer.delete",
+        instead: "key.delete_selected",
+        when: |a| !a.picked_keys().is_empty(),
+    },
+    Instead {
+        panel: Panel::Timeline,
+        command: "layer.delete",
+        instead: "layer.close_gap",
+        when: |a| !a.picked_gaps().is_empty(),
+    },
+    Instead {
+        panel: Panel::Timeline,
+        command: "layer.copy",
+        instead: "key.copy",
+        when: |a| !a.picked_keys().is_empty(),
+    },
+    Instead { panel: Panel::Timeline, command: "layer.paste", instead: "key.paste", when: App::has_copied_keys },
+    Instead { panel: Panel::Timeline, command: "layer.rename", instead: "layer.group_rename", when: over_groups },
+    Instead {
+        panel: Panel::Timeline,
+        command: "layer.rename",
+        instead: "marker.rename",
+        when: |a| !a.picked_markers().is_empty(),
+    },
 ];
 
 fn over_groups(app: &App) -> bool {
@@ -283,7 +314,7 @@ pub fn listed_for(key: &str, panel: Panel) -> Option<&'static str> {
 /// The command for a key in a panel now.
 pub fn command_for(key: &str, panel: Panel, app: &App) -> Option<&'static str> {
     let command = listed_for(key, panel)?;
-    let other = INSTEAD.iter().find(|i| panel == Panel::Timeline && i.command == command && (i.when)(app));
+    let other = INSTEAD.iter().find(|i| panel == i.panel && i.command == command && (i.when)(app));
     Some(other.map_or(command, |i| i.instead))
 }
 

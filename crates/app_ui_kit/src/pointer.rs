@@ -122,11 +122,12 @@ pub fn zoomed_by_hand(ui: &Ui, rect: Rect) -> Option<(f32, Pos2)> {
     Some((((by.x - by.y) * DRAG_ZOOM).exp(), from))
 }
 
-/// Shift and the middle button: how far it is dragged now, for a view one can walk around in. Ask before `moved`.
+/// The middle button alone: how far it is dragged now, for a view one can walk around in. With a key it moves or zooms the
+/// view, as everywhere. Ask before `moved`.
 pub fn walked_by_hand(ui: &Ui, rect: Rect) -> Option<Vec2> {
     let (down, by, from) =
         ui.input(|i| (i.pointer.button_down(PointerButton::Middle), i.pointer.delta(), i.pointer.press_origin()));
-    let is_mine = down && keys::around(ui.ctx()) && from.is_some_and(|p| on_screen(ui, rect).contains(p));
+    let is_mine = down && !keys::moves_view(ui.ctx()) && from.is_some_and(|p| on_screen(ui, rect).contains(p));
     is_mine.then_some(by)
 }
 

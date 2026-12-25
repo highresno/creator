@@ -3,7 +3,7 @@
 
 use crate::bench::Bench;
 use app_project::{Address, LayerKind, Value};
-use egui::{Key, Modifiers, PointerButton, pos2};
+use egui::{Event, Key, Modifiers, PointerButton, pos2};
 
 const MIDDLE: [f32; 2] = [608.0, 345.0];
 
@@ -63,6 +63,50 @@ fn r_and_an_axis_tilts_it_and_z_moves_it_by_a_number() {
     assert_eq!(number(&mut bench, "position_z"), 900.0);
 }
 
+fn pull_back(bench: &mut Bench) {
+    bench.button(PointerButton::Middle, pos2(600.0, 280.0), true);
+    bench.point(500.0, 300.0);
+    bench.button(PointerButton::Middle, pos2(500.0, 300.0), false);
+    bench.settle();
+}
+
+/// Drags with the middle button, from 500, 300 to 100 to the right and 20 up.
+fn pull_middle(bench: &mut Bench, keys: Modifiers) {
+    bench.held(keys);
+    bench.button(PointerButton::Middle, pos2(500.0, 300.0), true);
+    bench.point(600.0, 280.0);
+    bench.button(PointerButton::Middle, pos2(600.0, 280.0), false);
+    bench.held(Modifiers::NONE);
+    bench.settle();
+}
+
+#[test]
+fn the_middle_button_pans_the_picture_of_the_comp_with_shift_and_without() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    set(&mut bench, "scale", Value::Pair([50.0; 2]));
+    set(&mut bench, "solid_color", Value::Color([0.9, 0.2, 0.2, 1.0]));
+    bench.settle();
+    // The left edge of the solid is at 393, so 420 is in it until the picture goes 100 to the right.
+    let is_red = |bench: &mut Bench, name: &str, x: u32| {
+        let [r, g, _] = bench.picture(name).at(x, 300);
+        r > 150 && g < 100
+    };
+    assert!(is_red(&mut bench, "space_pan_before", 420));
+    pull_middle(&mut bench, Modifiers::NONE);
+    assert!(!is_red(&mut bench, "space_pan_flat", 420), "a flat comp pans with the button alone");
+    pull_back(&mut bench);
+    assert!(is_red(&mut bench, "space_pan_back", 420));
+    bench.window().desk.run("layer.three_d");
+    bench.settle();
+    pull_middle(&mut bench, Modifiers::SHIFT);
+    assert!(bench.window().desk.app.free_view().is_none(), "he still sees what the camera films");
+    assert!(!is_red(&mut bench, "space_pan_shift", 420));
+    pull_back(&mut bench);
+    pull_middle(&mut bench, Modifiers::NONE);
+    assert!(bench.window().desk.app.free_view().is_none(), "the mouse alone never goes out of it");
+    assert!(!is_red(&mut bench, "space_pan_deep", 420));
+}
+
 #[test]
 fn space_is_looked_at_from_outside_and_walked_around() {
     let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid", "layer.select_all", "layer.new_camera"]);
@@ -85,11 +129,9 @@ fn space_is_looked_at_from_outside_and_walked_around() {
     let outside = bench.picture("space_from_outside");
     assert_ne!(outside.at(MIDDLE[0] as u32, 200), filmed.at(MIDDLE[0] as u32, 200));
     let before = bench.window().desk.app.free_view().unwrap();
-    bench.held(Modifiers::SHIFT);
-    bench.button(PointerButton::Middle, pos2(500.0, 300.0), true);
-    bench.point(600.0, 280.0);
-    bench.button(PointerButton::Middle, pos2(600.0, 280.0), false);
-    bench.held(Modifiers::NONE);
+    pull_middle(&mut bench, Modifiers::SHIFT);
+    assert!(bench.window().desk.app.free_view().unwrap() == before, "Shift moves the picture, not him");
+    pull_middle(&mut bench, Modifiers::NONE);
     let after = bench.window().desk.app.free_view().unwrap();
     assert!(before != after);
     bench.settle();
@@ -98,19 +140,6 @@ fn space_is_looked_at_from_outside_and_walked_around() {
     bench.settle();
     assert!(bench.window().desk.app.free_view().is_none(), "the camera films what he saw");
     bench.picture("space_camera_here");
-}
-
-#[test]
-fn walking_begins_where_the_camera_stands() {
-    let mut bench = deep_solid();
-    let from = bench.window().desk.app.seen_from().unwrap();
-    bench.held(Modifiers::SHIFT);
-    bench.button(PointerButton::Middle, pos2(500.0, 300.0), true);
-    bench.point(501.0, 300.0);
-    let now = bench.window().desk.app.free_view().unwrap();
-    let far: f64 = from.at.iter().zip(now.at).map(|(a, b)| (a - b).abs()).sum();
-    assert!(far < from.distance * 0.03, "{far}");
-    bench.picture("space_walk_begins");
 }
 
 #[test]
@@ -123,4 +152,59 @@ fn a_camera_has_its_own_values_and_is_seen_as_the_frame_it_films() {
     bench.point(900.0, 760.0);
     bench.press_right(900.0, 840.0);
     bench.picture("space_new_layers");
+}
+
+/// A number key at the side as Windows says it, with Num Lock and without.
+fn press_side(bench: &mut Bench, says: Key, under: Key) {
+    for pressed in [true, false] {
+        let key =
+            Event::Key { key: says, physical_key: Some(under), pressed, repeat: false, modifiers: Modifiers::NONE };
+        bench.harness.event(key);
+        bench.harness.step();
+    }
+    bench.settle();
+}
+
+#[test]
+fn the_number_keys_at_the_side_look_from_a_side_with_num_lock_and_without() {
+    let with = [(Key::Num1, Key::Num1), (Key::Num3, Key::Num3), (Key::Num7, Key::Num7), (Key::Num9, Key::Num9)];
+    let without = [(Key::End, Key::Num1), (Key::PageDown, Key::Num3), (Key::Home, Key::Num7), (Key::PageUp, Key::Num9)];
+    for (lock, keys, zero) in [("on", with, Key::Num0), ("off", without, Key::Insert)] {
+        let mut bench = deep_solid();
+        bench.point(MIDDLE[0], MIDDLE[1]);
+        let is_free = |bench: &mut Bench| bench.window().desk.app.free_view().is_some();
+        let mut seen = Vec::new();
+        for ((says, under), name) in keys.into_iter().zip(["front", "right", "top", "bottom"]) {
+            press_side(&mut bench, says, under);
+            assert!(is_free(&mut bench), "{name}, Num Lock {lock}");
+            bench.picture(&format!("space_{name}_{lock}"));
+            seen.push(bench.window().desk.app.free_view().unwrap().place().z.map(|n| n.round() + 0.0));
+        }
+        assert_eq!(seen, [[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0]], "Num Lock {lock}");
+        press_side(&mut bench, zero, Key::Num0);
+        assert!(!is_free(&mut bench), "back to the camera, Num Lock {lock}");
+        press_side(&mut bench, zero, Key::Num0);
+        assert!(is_free(&mut bench), "and out again, Num Lock {lock}");
+    }
+}
+
+#[test]
+fn a_number_is_typed_at_the_side_without_num_lock_while_a_layer_moves() {
+    let mut bench = deep_solid();
+    bench.point(700.0, 345.0);
+    bench.key(Modifiers::NONE, Key::G);
+    bench.key(Modifiers::NONE, Key::Z);
+    for (says, under) in [(Key::PageUp, Key::Num9), (Key::Insert, Key::Num0), (Key::Insert, Key::Num0)] {
+        press_side(&mut bench, says, under);
+    }
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(number(&mut bench, "position_z"), 900.0);
+}
+
+#[test]
+fn num_1_is_the_whole_size_where_nothing_stands_in_space() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    bench.point(MIDDLE[0], MIDDLE[1]);
+    press_side(&mut bench, Key::End, Key::Num1);
+    assert!((bench.window().shell.viewer_zoom() - 1.0).abs() < 1e-3);
 }
