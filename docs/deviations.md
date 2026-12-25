@@ -4,6 +4,11 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | A numbered row of pictures with holes becomes one film as long as the numbers say, for as long as at least half of the pictures are there. In a hole the picture before it stays. He is told which are missing when the film is made and when it is exported | He said yes to it on a card. Before, one lost frame gave two films out of time, without a word | yes |
+| 2026-12-25 | A folder let go over the app becomes a bin with its name, with bins in it for the folders in it. A file that is in the project already is not added again: the one that is there is picked and he is told. Scenes out of 3D files can still come twice, for another camera | He said yes to it on a card | yes |
+| 2026-12-25 | A drag from empty ground in Media draws a box and picks what it touches, as in the timeline. Ctrl or Shift adds | He said yes to it on a card. No new key | yes |
+| 2026-12-25 | When he finds one missing file again, the others that are missing are looked for in the same folder and in folders that moved the same way, all in one step. Only a file of the same name, size, speed and length is taken | He said yes to it on a card | yes |
+| 2026-12-25 | When a bin is deleted only that one goes. The bins and files that lay right in it move up one step | He said yes to it on a card. Before, the bins in it went too | yes |
 | 2026-12-25 | A key that can not work now says why for a moment, with the words of the search | Nothing happened, and he could not know if it was the key or the app | yes |
 | 2026-12-25 | Media comes in front when files are let go over the window and it is not shown | They seemed to vanish | yes |
 | 2026-12-25 | The clip or the locked track that stops what he drags has an orange edge | The clip only stood still | yes |

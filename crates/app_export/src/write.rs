@@ -25,7 +25,7 @@ pub(crate) fn write(
     sounds: Arc<dyn SoundSource>,
     progress: &Progress,
 ) -> Result<PathBuf, ExportError> {
-    let Checked { facts, frames, film: spec, sound } = checked;
+    let Checked { facts, frames, film: spec, sound, .. } = checked;
     let film = FilmWriter::create(&plan.path, &spec, plan.replace).map_err(ExportError::Film)?;
     let sound = sound.map(|(input, rate)| Sound::new(input, rate, sounds, &facts, frames));
     let (give, take) = sync_channel(WAITING);

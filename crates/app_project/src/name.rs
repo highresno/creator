@@ -33,6 +33,11 @@ impl Name {
         }
     }
 
+    /// It is called this, by a file or by him. Never of words from the app.
+    pub fn is_called(&self, words: &str) -> bool {
+        matches!(self, Self::Own(text) | Self::Renamed { text, .. } if text == words)
+    }
+
     pub fn is_renamed(&self) -> bool {
         matches!(self, Self::Renamed { .. })
     }

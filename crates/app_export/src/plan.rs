@@ -2,7 +2,7 @@ use crate::error::{ExportError, PictureFault};
 use app_audio::{MixInput, Rate};
 use app_media::{FilmColor, FilmKind, FilmSound, FilmSpec, MediaError, RgbaImage};
 use app_project::graph::{FilmFacts, kind};
-use app_project::{Comp, CompId, Expressions, Item, ItemId, Layer, LayerKind, MediaItem, Project, Span, Thing, Value};
+use app_project::{Comp, CompId, Expressions, Item, ItemId, Layer, LayerKind, Project, Span, Thing, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -64,6 +64,15 @@ pub(crate) struct Checked {
     pub film: FilmSpec,
     /// What to listen to, and how fast. `None` when there is nothing with sound in the comp.
     pub sound: Option<(MixInput, Rate)>,
+    /// The films of numbered pictures where some are not there.
+    pub holes: Vec<Holes>,
+}
+
+/// A film of numbered pictures, and the numbers it has no picture for. The one before is seen there.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Holes {
+    pub path: String,
+    pub numbers: String,
 }
 
 impl ExportPlan {
@@ -84,7 +93,7 @@ impl ExportPlan {
             return Err(ExportError::Film(MediaError::Impossible("a ProRes film ends in .mov".into())));
         }
         self.check_place()?;
-        self.check_files(comp, facts.range)?;
+        let holes = self.check_files(comp, facts.range)?;
         let rate = Rate::HZ_48000;
         let has_sound = self.sound && self.project.has_sound(&LayerKind::Comp { comp: self.comp });
         let input = MixInput {
@@ -102,7 +111,7 @@ impl ExportPlan {
             color: self.color,
             sound: has_sound.then_some(FilmSound { rate: rate.hz(), channels: 2 }),
         };
-        Ok(Checked { facts, frames: facts.frames(comp), film, sound: has_sound.then_some((input, rate)) })
+        Ok(Checked { facts, frames: facts.frames(comp), film, sound: has_sound.then_some((input, rate)), holes })
     }
 
     fn check_place(&self) -> Result<(), ExportError> {
@@ -142,17 +151,14 @@ impl ExportPlan {
         used
     }
 
-    /// The files of all layers that are seen or heard in the range, in the comps inside too.
-    fn check_files(&self, main: &Comp, range: Span) -> Result<(), ExportError> {
+    /// The files of all layers that are seen or heard in the range, in the comps inside too. Gives those with holes.
+    fn check_files(&self, main: &Comp, range: Span) -> Result<Vec<Holes>, ExportError> {
         let (mut seen, mut next) = (BTreeSet::from([main.id]), vec![main]);
-        let mut missing = BTreeSet::new();
+        let mut used = BTreeSet::new();
         for thing in self.output.map(|o| self.used_before(o)).unwrap_or_default() {
             match thing {
                 Thing::Comp(id) if seen.insert(id) => next.extend(self.project.comp(id).map(|c| &**c)),
-                Thing::Media(id) => {
-                    let item = self.project.media_item(id).filter(|m| !is_there(m));
-                    missing.extend(item.map(|m| m.path.clone()));
-                }
+                Thing::Media(id) => used.extend(self.project.media_item(id).map(|m| m.path.as_str())),
                 _ => {}
             }
         }
@@ -165,14 +171,20 @@ impl ExportPlan {
                     next.extend(self.project.comp(*inner).map(|c| &**c));
                 }
                 let item = layer.kind.media().and_then(|m| self.project.media_item(m));
-                missing.extend(item.filter(|m| !is_there(m)).map(|m| m.path.clone()));
+                used.extend(item.map(|m| m.path.as_str()));
             }
         }
-        if missing.is_empty() { Ok(()) } else { Err(ExportError::FilesMissing(missing.into_iter().collect())) }
+        let missing: Vec<_> = used.iter().filter(|p| !is_there(p)).map(|p| (*p).to_owned()).collect();
+        if !missing.is_empty() {
+            return Err(ExportError::FilesMissing(missing));
+        }
+        let holes = used.iter().map(|p| Holes { path: (*p).to_owned(), numbers: app_media::holes_in(Path::new(p)) });
+        Ok(holes.filter(|h| !h.numbers.is_empty()).collect())
     }
 }
 
-/// All of it: of numbered pictures, every one.
-fn is_there(media: &MediaItem) -> bool {
-    app_media::files_of(Path::new(&media.path)).iter().all(|f| f.is_file())
+/// Of numbered pictures: the first and the last. In a hole between them the one before is seen, and he is told.
+fn is_there(path: &str) -> bool {
+    let files = app_media::files_of(Path::new(path));
+    [files.first(), files.last()].into_iter().flatten().all(|f| f.is_file())
 }

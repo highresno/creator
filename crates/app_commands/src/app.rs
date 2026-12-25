@@ -309,6 +309,8 @@ pub struct App {
     pub files: AppFiles,
     /// The way to the 3D program.
     pub scenes: Scenes,
+    /// Films he has found again, while the others that are missing are looked for beside them.
+    pub(crate) relinking: std::collections::VecDeque<crate::arrivals::Relinking>,
     /// The project whose files are watched.
     pub(crate) watched: Option<Arc<app_project::Project>>,
     pub(crate) boxes: RefCell<Boxes>,

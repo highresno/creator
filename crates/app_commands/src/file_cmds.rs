@@ -43,6 +43,7 @@ impl App {
         self.films.leave_project();
         self.store = store;
         self.files.drop_asked();
+        self.relinking.clear();
         let paths: BTreeSet<_> = self.store.project().media().map(|m| PathBuf::from(&m.path)).collect();
         self.files.keep_only(|path| paths.contains(path));
         self.scenes.forget();

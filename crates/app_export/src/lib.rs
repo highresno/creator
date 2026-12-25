@@ -9,4 +9,4 @@ mod write;
 
 pub use error::{ExportError, PictureFault};
 pub use job::{Export, ExportState};
-pub use plan::{ExportPlan, PictureAsk, PictureSource};
+pub use plan::{ExportPlan, Holes, PictureAsk, PictureSource};

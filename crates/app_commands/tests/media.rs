@@ -485,6 +485,114 @@ fn numbered_pictures_become_one_film_in_their_place() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// A folder of its own that is gone when the test is over.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let folder = std::env::temp_dir().join(format!("app_commands_{name}_{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        Self(folder)
+    }
+
+    /// The same picture under this name, in as many folders as it says.
+    fn file(&self, name: &str) -> PathBuf {
+        let path = self.0.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/../video_app/tests/window/red.png"), &path).unwrap();
+        path
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn said(p: &mut Panel) -> Vec<String> {
+    std::mem::take(&mut p.app.notices).iter().map(|n| n.text()).collect()
+}
+
+#[test]
+fn when_one_missing_file_is_found_the_others_are_too() {
+    let (mut p, folder) = (Panel::new(), Folder::new("relink"));
+    let old: Vec<_> = ["old/a.png", "old/b.png", "old/deep/c.png", "old/other.png"].map(|n| folder.file(n)).into();
+    p.app.look_into(FilesFor::Import(None), old);
+    p.app.look_after_files();
+    let made = p.app.picked_files();
+    std::fs::rename(folder.0.join("old"), folder.0.join("new")).unwrap();
+    // It has the name of one of them, but it is another film.
+    let film = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app_media/tests/files/uneven.mp4");
+    std::fs::copy(film, folder.0.join("new/other.png")).unwrap();
+    // Seen as missing only once somebody has looked.
+    p.app.files.watch([]);
+    let paths: Vec<_> = p.app.store.project().media().map(|m| PathBuf::from(&m.path)).collect();
+    p.app.files.watch(paths);
+    let (steps, _) = (p.app.store.steps(), said(&mut p));
+    p.app.look_into(FilesFor::Change { media: made[0], same: true }, vec![folder.0.join("new/a.png")]);
+    p.app.look_after_files();
+    let path = |p: &Panel, n: usize| p.app.store.project().media_item(made[n]).unwrap().path.clone();
+    let is_new = |p: &Panel| [0, 1, 2, 3].map(|n| path(p, n).contains("new"));
+    assert_eq!(is_new(&p), [true, true, true, false]);
+    assert_eq!((said(&mut p), p.app.store.steps()), (vec!["2 more missing files found".to_owned()], steps + 1));
+    p.run("edit.undo");
+    assert_eq!(is_new(&p), [false; 4]);
+}
+
+#[test]
+fn a_folder_becomes_a_bin_and_no_file_comes_twice() {
+    let (mut p, folder) = (Panel::new(), Folder::new("folders"));
+    let first = folder.file("Day/one.png");
+    let deep = folder.file("Day/Close/two.png");
+    std::fs::write(folder.file("Day/Notes/words.png"), "not a picture").unwrap();
+    let above = p.bin(None);
+    let (steps, day) = (p.app.store.steps(), folder.0.join("Day"));
+    p.app.look_into(FilesFor::Import(Some(above)), vec![day.clone()]);
+    p.app.look_after_files();
+    let bins = |p: &Panel| {
+        let project = p.app.store.project();
+        let of = |m: &app_project::MediaItem| {
+            let path = project.bin_path(m.filing.bin.unwrap());
+            path.iter().map(|b| app_labels::thing(project, Thing::Bin(b.id))).collect::<Vec<_>>().join("/")
+        };
+        p.app.picked_files().iter().map(|m| of(project.media_item(*m).unwrap())).collect::<Vec<_>>()
+    };
+    let bin = app_labels::thing(p.app.store.project(), Thing::Bin(above));
+    let mut found = bins(&p);
+    found.sort();
+    assert_eq!(found, [format!("{bin}/Day"), format!("{bin}/Day/Close")]);
+    assert_eq!((p.app.store.project().bins().count(), p.app.store.steps()), (3, steps + 1));
+
+    let picked = p.app.picked_media();
+    p.app.session.media.pick([]);
+    p.app.look_into(FilesFor::Import(None), vec![first, deep]);
+    p.app.look_after_files();
+    assert_eq!((p.app.picked_media(), p.app.store.steps()), (picked, steps + 1), "those that are there are picked");
+    assert_eq!(said(&mut p), ["2 files are in the project already"]);
+
+    // More came into the folder: it goes into the bin that is there.
+    let third = folder.file("Day/three.png");
+    p.app.look_into(FilesFor::Import(Some(above)), vec![day, third]);
+    p.app.look_after_files();
+    assert_eq!((p.app.store.project().bins().count(), p.app.picked_files().len()), (3, 3));
+    assert_eq!(p.app.media_entries().iter().filter(|e| e.name == "three.png").count(), 1);
+}
+
+#[test]
+fn numbered_pictures_with_a_hole_are_one_film_and_he_is_told() {
+    let (mut p, folder) = (Panel::new(), Folder::new("holes"));
+    let names = [1, 2, 3, 5, 6, 9].map(|n| folder.file(&format!("s_{n:04}.png")));
+    p.app.look_into(FilesFor::Import(None), names.into());
+    p.app.look_after_files();
+    p.run("media.make_sequence");
+    p.app.look_after_files();
+    let made = p.app.picked_files();
+    let film = p.app.store.project().media_item(made[0]).unwrap();
+    assert_eq!((made.len(), film.file_name(), film.facts.seconds), (1, "s_[0001-0009].png", 9.0 / 25.0));
+    assert_eq!(said(&mut p), ["Pictures missing in s_[0001-0009].png: 4, 7-8"]);
+}
+
 #[test]
 fn a_file_that_is_gone_takes_no_layers_place() {
     let mut p = Panel::new();

@@ -30,7 +30,7 @@ pub use files::{Files, Found, Looked, Wake};
 pub use picture::{Chroma, Coding, Layout, Matrix, Picture, Plane};
 pub use pool::{MediaPool, Purpose, Want};
 pub use reader::PictureReader;
-pub use sequence::{files_of, is_in_sequence, is_sequence, sequence_around, sequences_in};
+pub use sequence::{files_of, holes_in, is_in_sequence, is_sequence, sequence_around, sequences_in};
 pub use small::{SmallAnswer, SmallPicture, SmallPictures, SmallWant};
 pub use sound::{Channel, SoundFacts, SoundReader};
 pub use source::Moment;

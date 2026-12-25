@@ -5,7 +5,7 @@ use crate::copies::{CopyState, LightCopies};
 use crate::details::{Details, look_into};
 use crate::error::MediaError;
 use crate::pool::MediaPool;
-use crate::sequence::files_of;
+use crate::sequence::{files_of, holes_in};
 use crate::small::SmallPictures;
 use crate::watch::Watch;
 use std::collections::BTreeMap;
@@ -29,6 +29,10 @@ pub struct Found {
     pub path: PathBuf,
     pub bytes: u64,
     pub details: Result<Details, MediaError>,
+    /// The folders it lay in, from the one that was asked about and down. Empty when it was asked about itself.
+    pub folders: Vec<String>,
+    /// The numbers of the pictures that are not there: see [`holes_in`].
+    pub holes: String,
 }
 
 /// The room light copies may take on the disk.
@@ -203,22 +207,26 @@ fn find(paths: &[PathBuf]) -> Vec<Found> {
         if path.is_dir() {
             // In a folder there is always something else too; only what can be used is taken from it.
             let mut inside = Vec::new();
-            all_in(path, 0, &mut inside);
-            found.extend(inside.iter().map(|p| look(p)).filter(|f| f.details.is_ok()));
+            all_in(path, &[], &mut inside);
+            found.extend(inside.into_iter().map(|(p, f)| look(&p, f)).filter(|f| f.details.is_ok()));
         } else {
-            found.push(look(path));
+            found.push(look(path, Vec::new()));
         }
     }
     found
 }
 
-fn look(path: &Path) -> Found {
+fn look(path: &Path, folders: Vec<String>) -> Found {
     let bytes = files_of(path).iter().filter_map(|p| p.metadata().ok()).map(|m| m.len()).sum();
-    Found { path: path.to_owned(), bytes, details: look_into(path) }
+    Found { path: path.to_owned(), bytes, details: look_into(path), folders, holes: holes_in(path) }
 }
 
-fn all_in(folder: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+/// With the folders each lies in, `above` first.
+fn all_in(folder: &Path, above: &[String], out: &mut Vec<(PathBuf, Vec<String>)>) {
     let Ok(entries) = std::fs::read_dir(folder) else { return };
+    let mut folders = above.to_vec();
+    // A whole disk has no name.
+    folders.extend(folder.file_name().map(|n| n.to_string_lossy().into_owned()));
     let mut entries: Vec<_> = entries.flatten().map(|e| e.path()).collect();
     entries.sort();
     for path in entries {
@@ -227,9 +235,9 @@ fn all_in(folder: &Path, depth: usize, out: &mut Vec<PathBuf>) {
             continue;
         }
         if !path.is_dir() {
-            out.push(path);
-        } else if depth < DEEPEST && !path.is_symlink() {
-            all_in(&path, depth + 1, out);
+            out.push((path, folders.clone()));
+        } else if folders.len() <= DEEPEST && !path.is_symlink() {
+            all_in(&path, &folders, out);
         }
     }
 }

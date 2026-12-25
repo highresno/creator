@@ -140,6 +140,17 @@ impl Edit<'_> {
         id
     }
 
+    /// The bin that is called what this folder is called. It is made when it is not there.
+    pub fn bin_of_folder(&mut self, folder: &str, parent: Option<BinId>) -> Result<BinId, EditError> {
+        let there = self.project.bins().find(|b| b.parent == parent && b.name.is_called(folder)).map(|b| b.id);
+        if let Some(there) = there {
+            return Ok(there);
+        }
+        let made = self.add_bin(parent);
+        self.bin(made)?.name = Name::own(folder);
+        Ok(made)
+    }
+
     pub(super) fn bin(&mut self, id: BinId) -> Result<&mut Bin, EditError> {
         self.project.bins.get_mut(&id).map(Arc::make_mut).ok_or(EditError::Missing("the bin"))
     }
@@ -180,6 +191,11 @@ impl Edit<'_> {
         let before = self.project.clone();
         let goes = |id: BinId| going.contains(&Thing::Bin(id));
         let above = |id: BinId| before.bin_path(id).iter().rev().map(|b| b.id).find(|b| !goes(*b));
+        for (bin, parent) in before.bins().filter(|b| !goes(b.id)).filter_map(|b| Some((b.id, b.parent?))) {
+            if goes(parent) {
+                self.bin(bin)?.parent = above(parent);
+            }
+        }
         let media = before.media().map(|m| Thing::Media(m.id));
         for thing in media.chain(before.comps().map(|c| Thing::Comp(c.id))) {
             if let Some(bin) = before.filing(thing).and_then(|f| f.bin).filter(|b| goes(*b)) {

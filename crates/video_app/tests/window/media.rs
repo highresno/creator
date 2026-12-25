@@ -245,3 +245,25 @@ fn a_sound_shows_its_waveform() {
     };
     bench.until("the bars", |bench| (25..35).contains(&bars(bench)));
 }
+
+#[test]
+fn a_box_from_empty_ground_picks_what_it_touches() {
+    let mut bench = with_media();
+    // From the free ground under the row, over the third and the fourth.
+    bench.carry([700.0, 850.0], [820.0, ROW]);
+    bench.picture("media_box");
+    bench.let_go([820.0, ROW]);
+    let two = picked(&mut bench);
+    assert_eq!(two.len(), 2);
+    // With Ctrl held another box adds to them.
+    bench.held(Modifiers::CTRL);
+    bench.drag([FIRST[4], 850.0], [FIRST[4] + 20.0, ROW]);
+    bench.held(Modifiers::NONE);
+    assert_eq!(picked(&mut bench).len(), 3);
+    // Esc in the middle of one puts back what was picked.
+    bench.carry([1200.0, 850.0], [300.0, ROW]);
+    assert_eq!(picked(&mut bench).len(), 8);
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.let_go([300.0, ROW]);
+    assert_eq!(picked(&mut bench).len(), 3);
+}
