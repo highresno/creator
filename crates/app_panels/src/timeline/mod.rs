@@ -29,7 +29,9 @@ use app_ui_kit::menu::{self, Row};
 use app_ui_kit::paint::{dashed, dashes, hairline, standing_line};
 use app_ui_kit::panel::{divider, inside, pulled};
 use app_ui_kit::pointer::{self, Moved, moved};
-use app_ui_kit::{Context, Desk, Id, Rect, Sense, Ui, buttons, fields, icons, keys, pie, pos2, rename, tokens, vec2};
+use app_ui_kit::{
+    Context, Desk, Id, Rect, Sense, Ui, buttons, cursors, fields, icons, keys, pie, pos2, rename, tokens, vec2,
+};
 use groups::Groups;
 use hand::{Click, Hand, Wish};
 use rows::{Holds, Rows};
@@ -475,7 +477,7 @@ impl Timeline {
     fn tool_box(&self, ui: &Ui, desk: &Desk, over: bool) {
         let tool = desk.app.session.timeline.tool;
         if over && tool != TimelineTool::Select && !self.hand.is_modal() {
-            pointer::tool_box(ui.ctx(), &icons::of_command(tool.command()));
+            cursors::tool_box(ui.ctx(), &icons::of_command(tool.command()));
         }
     }
 

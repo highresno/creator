@@ -26,8 +26,8 @@ use app_ui_kit::panel::small_button;
 use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{
-    Align2, Desk, Id, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, keys, menu, picker, pie, pos2,
-    rename, vec2,
+    Align2, Desk, Id, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, cursors, keys, menu, picker, pie,
+    pos2, rename, vec2,
 };
 use gizmo::Gizmo;
 use path::Path;
@@ -77,7 +77,7 @@ struct Sight {
 /// The tool he holds, by the pointer.
 fn show_tool(ui: &Ui, desk: &Desk, board: &Response) {
     if board.contains_pointer() {
-        pointer::tool_box(ui.ctx(), &icons::of_command(desk.app.session.view_tool.command()));
+        cursors::tool_box(ui.ctx(), &icons::of_command(desk.app.session.view_tool.command()));
     }
 }
 

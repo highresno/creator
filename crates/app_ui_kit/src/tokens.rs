@@ -67,10 +67,9 @@ pub const HALO: Color32 = Color32::from_rgba_premultiplied(0, 0, 0, 140);
 /// Lines over the picture that are not chosen: composition guides, handles.
 pub const OVERLAY_LINE: Color32 = Color32::from_rgba_premultiplied(230, 230, 230, 230);
 /// The box beside the pointer with the tool in it.
-pub const TOOL_BOX: Color32 = Color32::WHITE;
+pub const TOOL_BOX: Color32 = grey(0x26_26_2C);
 pub const TOOL_INK: Color32 = grey(0x11_11_11);
-pub const TOOL_EDGE: Color32 = HALO;
-pub const TOOL_RING: Color32 = Color32::from_rgba_premultiplied(153, 153, 153, 153);
+pub const TOOL_EDGE: Color32 = grey(0x9A_9A_A6);
 /// The one pointer: white with a dark edge, and the signs that take its place over handles.
 pub const POINTER: [Color32; 2] = [Color32::WHITE, TOOL_INK];
 /// The hairline in a swatch, so dark colours are seen on dark.

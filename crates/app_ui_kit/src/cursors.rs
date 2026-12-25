@@ -1,9 +1,10 @@
-//! What the mouse pointer looks like. It is always the same arrow and hits at its tip; a tool never changes it (a box
-//! beside it shows the tool, `pointer::tool_box`). Only handles that scale or rotate, and fields, have a sign of their own.
+//! What the mouse pointer looks like. It is always the same arrow and hits at its tip; a tool never changes it. A box
+//! beside it shows the tool (`tool_box`). The two are ONE picture that the system moves: what the app draws itself comes
+//! later than the pointer. Only handles that scale or rotate, and fields, have a sign of their own, without the box.
 
-use crate::{icons, tokens};
+use crate::{icons, menu, tokens};
 use egui::{Color32, Context, CursorIcon, CustomCursorImage, Id};
-use kurbo::{Affine, BezPath, ParamCurveNearest, Point, Shape};
+use kurbo::{Affine, BezPath, ParamCurveNearest, Point, Rect, Shape};
 
 const ARROW_SIZE: f64 = 20.0;
 const ARROW_TIP: f64 = 2.0;
@@ -64,14 +65,29 @@ pub fn typing(ctx: &Context) {
     ctx.set_cursor_icon(CursorIcon::Text);
 }
 
+/// The chosen tool in a box beside the arrow, in this picture. Gone while a button is down or a menu is open.
+pub fn tool_box(ctx: &Context, icon: &str) {
+    if !ctx.input(|i| i.pointer.any_down()) && !menu::any_open(ctx) {
+        ctx.data_mut(|d| d.insert_temp(tool_id(), icon.to_owned()));
+    }
+}
+
+fn tool_id() -> Id {
+    Id::unique("cursor_tool")
+}
+
 /// Last in each picture: our own drawing of the sign that was asked for, and the arrow when none was.
 pub fn finish(ctx: &Context) {
+    let tool = ctx.data_mut(|d| d.remove_temp::<String>(tool_id()));
     let (asked, drawn_already) = ctx.output(|o| (o.cursor_icon, o.cursor_image.is_some()));
     if drawn_already {
         return;
     }
     let (name, degrees) = match asked {
-        CursorIcon::Default => return ctx.set_cursor_image(Some(arrow(ctx))),
+        CursorIcon::Default => {
+            let arrow = tool.map_or_else(|| arrow(ctx), |tool| arrow_with(ctx, &tool));
+            return ctx.set_cursor_image(Some(arrow));
+        }
         CursorIcon::ResizeHorizontal => ("pointer_scale", 0.0),
         CursorIcon::ResizeVertical => ("pointer_scale", 90.0),
         CursorIcon::ResizeNwSe => ("pointer_scale", 45.0),
@@ -89,9 +105,40 @@ pub fn finish(ctx: &Context) {
 
 fn arrow(ctx: &Context) -> CustomCursorImage {
     kept(ctx, Id::unique("cursor_arrow"), |scale| {
-        let [light, dark] = tokens::POINTER;
-        let lines = [Line { wide: 1.5, color: dark }];
-        drawn(&icons::outline("pointer"), Some(light), &lines, (ARROW_SIZE, ARROW_TIP), scale)
+        let mut sheet = Sheet::new(ARROW_SIZE, scale);
+        draw_arrow(&mut sheet);
+        sheet.done(ARROW_TIP)
+    })
+}
+
+fn draw_arrow(sheet: &mut Sheet) {
+    let [light, dark] = tokens::POINTER;
+    sheet.draw(&icons::outline("pointer"), Some(light), &[Line { wide: 1.5, color: dark }]);
+}
+
+fn arrow_with(ctx: &Context, tool: &str) -> CustomCursorImage {
+    kept(ctx, Id::unique("cursor_arrow").with(tool), |scale| {
+        let [across, down] = tokens::TOOL_BOX_AT.map(|n| ARROW_TIP + f64::from(n));
+        let size = f64::from(tokens::TOOL_BOX_SIZE);
+        let mut sheet = Sheet::new(across.max(down) + size + 1.0, scale);
+        let rect =
+            Rect::new(sheet.whole(across), sheet.whole(down), sheet.whole(across + size), sheet.whole(down + size));
+        // The edge is whole pixels, and lies inside the box. The dark line around it is seen on light clips.
+        let edge = scale.round().max(1.0) / scale;
+        let corner = f64::from(tokens::RADIUS_FLOATING.nw);
+        let around = |inside: f64| rect.inset(-inside).to_rounded_rect(corner - inside).to_path(0.02);
+        sheet.draw(&around(-edge / 2.0), None, &[Line { wide: edge, color: tokens::TOOL_INK }]);
+        sheet.draw(&around(edge / 2.0), Some(tokens::TOOL_BOX), &[Line { wide: edge, color: tokens::TOOL_EDGE }]);
+        let icon = f64::from(tokens::TOOL_ICON) / icons::BOX;
+        let corner = rect.center().to_vec2() - kurbo::Vec2::splat(f64::from(tokens::TOOL_ICON) / 2.0);
+        let place = Affine::translate(corner) * Affine::scale(icon);
+        for (path, is_filled) in icons::paths(tool) {
+            let line = Line { wide: f64::from(icons::LINE) * icon, color: tokens::TEXT };
+            let (fill, lines) = if is_filled { (Some(tokens::TEXT), vec![]) } else { (None, vec![line]) };
+            sheet.draw(&(place * path), fill, &lines);
+        }
+        draw_arrow(&mut sheet);
+        sheet.done(ARROW_TIP)
     })
 }
 
@@ -112,7 +159,6 @@ struct Line {
     color: Color32,
 }
 
-/// `(size, tip)`: how large the square is, and where on it the pointer hits, the same across and down.
 fn drawn(
     path: &BezPath,
     fill: Option<Color32>,
@@ -120,28 +166,65 @@ fn drawn(
     (size, tip): (f64, f64),
     scale: f64,
 ) -> CustomCursorImage {
-    let pixels = (size * scale).ceil().max(1.0) as u16;
-    let mut rgba = Vec::with_capacity(usize::from(pixels) * usize::from(pixels) * 4);
-    for y in 0..pixels {
-        for x in 0..pixels {
-            let at = Point::new((f64::from(x) + 0.5) / scale, (f64::from(y) + 0.5) / scale);
+    let mut sheet = Sheet::new(size, scale);
+    sheet.draw(path, fill, lines);
+    sheet.done(tip)
+}
+
+/// What a sign is drawn on. It is measured in points; `scale` pixels to each.
+struct Sheet {
+    pixels: u16,
+    scale: f64,
+    colors: Vec<[f64; 4]>,
+}
+
+impl Sheet {
+    /// `size` points across and down.
+    fn new(size: f64, scale: f64) -> Self {
+        let pixels = (size * scale).ceil().max(1.0) as u16;
+        Self { pixels, scale, colors: vec![[0.0; 4]; usize::from(pixels) * usize::from(pixels)] }
+    }
+
+    /// Over what is there: the inside first, then the lines, the first of them lowest.
+    fn draw(&mut self, path: &BezPath, fill: Option<Color32>, lines: &[Line]) {
+        let mut flat = BezPath::new();
+        kurbo::flatten(path, 0.02, |element| flat.push(element));
+        let more = lines.iter().map(|l| l.wide / 2.0).fold(0.0, f64::max) + 1.0;
+        let near = flat.bounding_box().inflate(more, more);
+        let scale = self.scale;
+        for (i, color) in self.colors.iter_mut().enumerate() {
+            let (x, y) = (i % usize::from(self.pixels), i / usize::from(self.pixels));
+            let at = Point::new((x as f64 + 0.5) / scale, (y as f64 + 0.5) / scale);
+            if !near.contains(at) {
+                continue;
+            }
             let away =
-                path.segments().map(|s| s.nearest(at, 1e-3).distance_sq.sqrt()).fold(f64::INFINITY, f64::min) * scale;
-            let mut color = [0.0_f64; 4];
+                flat.segments().map(|s| s.nearest(at, 1e-3).distance_sq.sqrt()).fold(f64::INFINITY, f64::min) * scale;
             if let Some(fill) = fill {
-                let depth = if path.contains(at) { away } else { -away };
-                over(&mut color, fill, depth + 0.5);
+                let depth = if flat.contains(at) { away } else { -away };
+                over(color, fill, depth + 0.5);
             }
             for line in lines {
-                over(&mut color, line.color, line.wide * scale / 2.0 - away + 0.5);
+                over(color, line.color, line.wide * scale / 2.0 - away + 0.5);
             }
-            let [r, g, b, a] = color;
-            let plain = |n: f64| if a > 0.0 { (n / a).round() as u8 } else { 0 };
-            rgba.extend([plain(r), plain(g), plain(b), (a * 255.0).round() as u8]);
         }
     }
-    let tip = (tip * scale).round() as u16;
-    CustomCursorImage { rgba: rgba.into(), size: [pixels; 2], hotspot: [tip; 2] }
+
+    /// The nearest place that is a whole pixel, so a straight edge there is sharp.
+    fn whole(&self, points: f64) -> f64 {
+        (points * self.scale).round() / self.scale
+    }
+
+    /// `tip`: where on it the pointer hits, the same across and down.
+    fn done(self, tip: f64) -> CustomCursorImage {
+        let plain = |[r, g, b, a]: [f64; 4]| {
+            let whole = |n: f64| if a > 0.0 { (n / a).round() as u8 } else { 0 };
+            [whole(r), whole(g), whole(b), (a * 255.0).round() as u8]
+        };
+        let rgba: Vec<u8> = self.colors.into_iter().flat_map(plain).collect();
+        let tip = (tip * self.scale).round() as u16;
+        CustomCursorImage { rgba: rgba.into(), size: [self.pixels; 2], hotspot: [tip; 2] }
+    }
 }
 
 fn over(under: &mut [f64; 4], color: Color32, covered: f64) {
@@ -174,5 +257,30 @@ mod tests {
         let at = |x: usize, y: usize| picture.rgba[(y * w + x) * 4..][..4].to_vec();
         assert_eq!((at(8, 9), at(19, 19)), (vec![255; 4], vec![0; 4]));
         assert_eq!(picture.hotspot, [2, 2]);
+    }
+
+    #[test]
+    fn the_tool_is_in_the_picture_of_the_arrow() {
+        let ctx = Context::default();
+        let shown = || {
+            finish(&ctx);
+            ctx.output_mut(|o| o.cursor_image.take()).unwrap()
+        };
+        let alone = shown();
+        tool_box(&ctx, "command.tool.razor");
+        let razor = shown();
+        let at = |x: usize, y: usize| razor.rgba[(y * usize::from(razor.size[0]) + x) * 4..][..4].to_vec();
+        assert_eq!((razor.hotspot, at(8, 9)), (alone.hotspot, vec![255; 4]), "the same arrow hits at the same place");
+        assert_eq!(at(22, 32), tokens::TOOL_BOX.to_array());
+        assert_eq!(
+            (at(18, 34), at(45, 34)),
+            (tokens::TOOL_EDGE.to_array().to_vec(), tokens::TOOL_EDGE.to_array().to_vec())
+        );
+        assert_eq!(shown().size, alone.size, "nobody asked for a tool in the next picture");
+        tool_box(&ctx, "command.tool.razor");
+        assert!(std::sync::Arc::ptr_eq(&shown().rgba, &razor.rgba), "drawn once");
+        tool_box(&ctx, "command.tool.razor");
+        ctx.set_cursor_icon(CursorIcon::ResizeHorizontal);
+        assert_eq!(shown().size, [24, 24], "a handle has its own sign, without the box");
     }
 }

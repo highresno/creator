@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 /// The icons are drawn on a square this large.
-const BOX: f64 = 24.0;
-const LINE: f32 = 1.5;
+pub(crate) const BOX: f64 = 24.0;
+pub(crate) const LINE: f32 = 1.5;
 
 struct Part {
     points: Vec<Pos2>,
@@ -102,11 +102,16 @@ fn icon_of(id: &str) -> Option<&'static str> {
     family.max_by_key(|k| k.len()).copied()
 }
 
-/// The lines of an icon as they are written, for a sign that is not drawn on the screen: the pointer.
-pub(crate) fn outline(name: &str) -> BezPath {
+/// The parts of an icon, and which are filled, for a sign that is not drawn on the screen: the pointer.
+pub(crate) fn paths(name: &str) -> Vec<(BezPath, bool)> {
     let line = LIST.lines().filter_map(|l| l.split_once('\t')).find(|(n, _)| *n == name);
     let parts = line.into_iter().flat_map(|(_, parts)| parts.split(" | ")).filter_map(|p| p.split_once(' '));
-    parts.filter_map(|(_, path)| BezPath::from_svg(path).ok()).flatten().collect()
+    parts.filter_map(|(how, path)| whole_path(how, path)).collect()
+}
+
+/// All of them as one.
+pub(crate) fn outline(name: &str) -> BezPath {
+    paths(name).into_iter().flat_map(|(path, _)| path).collect()
 }
 
 const LIST: &str = include_str!("icons.txt");
@@ -123,12 +128,17 @@ fn read(parts: &str) -> Vec<Part> {
     parts.split(" | ").filter_map(|p| p.split_once(' ')).flat_map(|(how, path)| read_path(how, path)).collect()
 }
 
-fn read_path(how: &str, path: &str) -> Vec<Part> {
-    let Ok(mut path) = BezPath::from_svg(path) else { return Vec::new() };
+/// A part as it is written, turned as it says, and whether it is filled.
+fn whole_path(how: &str, path: &str) -> Option<(BezPath, bool)> {
+    let mut path = BezPath::from_svg(path).ok()?;
     if let Some(turn) = how.split_once('@').and_then(|(_, t)| t.parse::<f64>().ok()) {
         path.apply_affine(Affine::rotate_about(turn.to_radians(), (BOX / 2.0, BOX / 2.0)));
     }
-    let filled = how.starts_with('F');
+    Some((path, how.starts_with('F')))
+}
+
+fn read_path(how: &str, path: &str) -> Vec<Part> {
+    let Some((path, filled)) = whole_path(how, path) else { return Vec::new() };
     let mut out: Vec<Part> = Vec::new();
     kurbo::flatten(path, 0.02, |element| match element {
         PathEl::MoveTo(p) => out.push(Part { points: vec![point(p)], closed: false, filled }),
