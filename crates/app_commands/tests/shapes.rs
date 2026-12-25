@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use app_commands::holding::Change;
+use app_commands::holding::{Change, Given};
 use app_commands::{App, HeldKeys, Pointer, Pressed, Registry, ToolShape, ViewTool};
 use app_path::PointAt;
 use app_project::{Address, Expression, ItemId, Thing, Value};
@@ -78,7 +78,7 @@ fn several_shapes_have_one_box_and_grow_and_turn_around_its_middle() {
     change(&mut app, Change::Turn(90.0));
     assert_eq!(boxes(&app), [[300, -100, 500, 100], [300, 300, 500, 500]]);
     app.store.undo();
-    change(&mut app, Change::Move([10.0, 20.0]));
+    change(&mut app, Change::Move([10.0, 20.0], Given::Hand));
     assert_eq!(boxes(&app), [[110, 120, 310, 320], [510, 120, 710, 320]]);
 }
 
@@ -156,7 +156,7 @@ fn shapes_dragged_with_selection_catch_with_ctrl_and_keep_what_an_expression_add
     drag.end(&mut app).unwrap();
     assert_eq!(boxes(&app)[0], [200, y + 20, 400, 320]);
     assert_eq!(written(&app), [was[0] + 50.0, was[1] + 20.0]);
-    change(&mut app, Change::Move([10.0, 0.0]));
+    change(&mut app, Change::Move([10.0, 0.0], Given::Hand));
     assert_eq!(boxes(&app)[0][0], 210);
 }
 

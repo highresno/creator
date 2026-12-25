@@ -2,7 +2,7 @@ use super::Edit;
 use super::values::fill_axes;
 use crate::layer::{Layer, LayerKind, Span};
 use crate::schema;
-use crate::{CompId, EditError, Eval, Home, LayerId, Moment, Name, ParamSet, Thing, TrackId, Value};
+use crate::{CompId, EditError, Home, LayerId, Moment, Name, ParamSet, Thing, TrackId, Value};
 use app_geom::Mat3;
 use app_time::Frame;
 use std::sync::Arc;
@@ -71,7 +71,7 @@ impl Edit<'_> {
             return self.set_parent_in_space(id, parent, Moment::new(comp, frame));
         }
         let above = |edit: &Self, parent: Option<LayerId>| {
-            parent.map_or(Mat3::IDENTITY, |p| Eval::new(edit.project).flat_matrix(p, Moment::new(comp, frame)))
+            parent.map_or(Mat3::IDENTITY, |p| edit.runner.eval(edit.project).flat_matrix(p, Moment::new(comp, frame)))
         };
         let old = above(self, self.project.layer(id).and_then(|l| l.parent));
         // Under a parent squeezed flat there is no place to keep; it is then tied as it is.

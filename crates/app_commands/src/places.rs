@@ -145,11 +145,23 @@ impl App {
         let spot = Spot { at: own, reach: reach / sx.max(sy).max(f64::MIN_POSITIVE) };
         // Lines are thinner than what he can hit, so a shape is never asked only for its box.
         let is_shape = layer.kind == LayerKind::Vector;
-        let is_in_box = || {
+        let is_near = || {
             let ([x, y], [x0, y0, x1, y1]) = (own, self.layer_box(layer.id)?);
-            Some((x0..x1).contains(&x) && (y0..y1).contains(&y))
+            // The same goes for what is made thin.
+            let room =
+                |long: f64, scale: f64| if long * scale < 2.0 * reach { reach / scale.max(NEAREST) } else { 0.0 };
+            let (beside, above) = (room(x1 - x0, sx), room(y1 - y0, sy));
+            let is_in = |x_room: f64, y_room: f64| {
+                (x0 - x_room..x1 + x_room).contains(&x) && (y0 - y_room..y1 + y_room).contains(&y)
+            };
+            Some((is_in(0.0, 0.0), is_in(beside, above)))
         };
-        let is_on = (is_shape || is_in_box()?) && (!(with_ink || is_shape) || self.has_ink(layer, spot, now));
+        let is_on = if is_shape {
+            self.has_ink(layer, spot, now)
+        } else {
+            let (is_in, is_near) = is_near()?;
+            is_near && (!is_in || !with_ink || self.has_ink(layer, spot, now))
+        };
         let [x, y] = own;
         is_on.then(|| self.seen_from().map_or(0.0, |v| v.depth(eval.space(layer.id, now).point([x, y, 0.0]))))
     }

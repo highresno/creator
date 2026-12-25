@@ -21,6 +21,8 @@ const READERS_EACH: usize = 3;
 const FILES_KNOWN: usize = 24;
 /// A film nobody has looked at for so long is closed: a reader has many pictures in memory.
 const OPEN_FOR: Duration = Duration::from_secs(20);
+/// A fault is believed for so long before the file is tried again.
+const TRY_AGAIN: Duration = Duration::from_secs(5);
 const WORKERS: usize = 2;
 /// An export goes straight on, and needs only this part of the memory beside what the viewer has.
 const EXPORT_SHARE: usize = 4;
@@ -79,6 +81,8 @@ struct State {
 struct Kept {
     answer: Answer,
     used: u64,
+    /// A fault holds only so long: a virus scanner or a sync program may have had the file for a moment.
+    since: Instant,
 }
 
 struct Idle {
@@ -213,6 +217,9 @@ impl Kept {
 impl State {
     fn kept(&mut self, want: &Want) -> Option<Answer> {
         self.clock += 1;
+        if self.cache.get(want).is_some_and(|k| k.answer.is_err() && k.since.elapsed() >= TRY_AGAIN) {
+            self.cache.remove(want);
+        }
         let kept = self.cache.get_mut(want)?;
         kept.used = self.clock;
         Some(kept.answer.clone())
@@ -230,7 +237,7 @@ impl State {
         self.clock += 1;
         let (purpose, new) = (want.purpose, want.clone());
         let most_bytes = if purpose == Purpose::Export { most_bytes / EXPORT_SHARE } else { most_bytes };
-        let kept = Kept { answer, used: self.clock };
+        let kept = Kept { answer, used: self.clock, since: Instant::now() };
         let bytes = &mut self.bytes[purpose as usize];
         *bytes += kept.bytes();
         if let Some(old) = self.cache.insert(want, kept) {

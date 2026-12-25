@@ -11,7 +11,9 @@ use app_time::{Fps, Frame};
 use app_ui_kit::icons::icon;
 use app_ui_kit::paint::{across, diamond, hairline, hatch, standing_line};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Color32, Desk, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, pos2, rename, vec2};
+use app_ui_kit::{
+    Color32, Context, Desk, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, pos2, rename, small_pictures, vec2,
+};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -35,18 +37,18 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     let shade = |c: Color32| if clip.muted { tokens::faded(c, tokens::DISABLED) } else { c };
     let seen = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
     let over = lit.over == Some(layer.id);
-    let label = layer.color.as_deref().and_then(tokens::label).or_else(|| own_color(desk, layer));
+    let label = layer.color.as_deref().and_then(tokens::label).or_else(|| own_color(ui.ctx(), desk, layer));
     ground(ui.painter(), clip, label, over, shade);
     without_source(&seen, desk, sight, clip);
     if matches!(layer.kind, LayerKind::Audio { .. }) {
         waves::draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), true);
     }
-    sum_keys(&seen, desk, sight, clip);
     if lit.ruled.contains(&layer.id) {
         source_ruler(&seen, sight, layer, rect);
     } else {
         contents(ui, desk, sight, clip, shade);
     }
+    sum_keys(&seen, desk, sight, clip);
     let on_clip = drawings(layer).iter().filter(|k| layer.span.contains(k.frame));
     for key in on_clip {
         drawing(&seen, desk, key, sight.at(key.frame), rect, lit.key == Some(key.id));
@@ -63,8 +65,9 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     }
 }
 
-/// The colour of a clip he has given none: of its picture, or of what it is.
-fn own_color(desk: &Desk, layer: &Layer) -> Option<Color32> {
+/// The colour of a clip he has given none: of its picture, or of what it is. That of a film is the colour of the whole
+/// film, so it stays the same when he trims or slips it.
+fn own_color(ctx: &Context, desk: &Desk, layer: &Layer) -> Option<Color32> {
     let kind = match layer.kind {
         LayerKind::Image { .. } | LayerKind::Video { .. } | LayerKind::Audio { .. } | LayerKind::Comp { .. } => {
             tokens::kind(layer.kind.code())
@@ -72,7 +75,13 @@ fn own_color(desk: &Desk, layer: &Layer) -> Option<Color32> {
         _ => return None,
     };
     let picture = || matches!(layer.kind, LayerKind::Image { .. } | LayerKind::Video { .. }).then_some(layer.id);
-    let main = || desk.thumbs.get(picture()?)?.main;
+    let of_film = || match layer.kind {
+        LayerKind::Video { media } => {
+            small_pictures::film_color(ctx, desk, desk.app.store.project().media_item(media)?)
+        }
+        _ => None,
+    };
+    let main = || of_film().or_else(|| desk.thumbs.get(picture()?)?.main);
     desk.app.preferences.auto_layer_colors.then(|| main().unwrap_or(kind))
 }
 
@@ -173,14 +182,15 @@ fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: imp
     });
 }
 
-/// Where a layer has keys, whatever they are for. Only to look at: open its rows to move them.
+/// Where a layer has keys, whatever they are for: along the bottom, over the name and the small picture. Only to look at: open its rows to move them.
 fn sum_keys(painter: &Painter, desk: &Desk, sight: &Sight, clip: &Clip) {
     let layer = &clip.layer;
     let own: BTreeSet<_> = drawings(layer).iter().map(|k| k.id).collect();
     let props = layer.param_sets().flat_map(|set| set.iter()).flat_map(|(_, prop)| &prop.keys);
     let frames: BTreeSet<Frame> = props.filter(|k| !own.contains(&k.id)).map(|k| k.frame).collect();
+    let low = clip.rect.bottom() - tokens::KEY_SIZE_SUM / 2.0 - 2.0 * tokens::HAIRLINE;
     for frame in frames.into_iter().filter(|f| *f >= layer.span.start && *f <= layer.span.end) {
-        let at = pos2(sight.at(frame), clip.rect.center().y);
+        let at = pos2(sight.at(frame), low.max(clip.rect.center().y));
         let fill = tokens::faded(tokens::TEXT, tokens::KEY_SUM_FILL);
         diamond(painter, at, tokens::KEY_SIZE_SUM, fill, Stroke::NONE);
         if frame == desk.app.session.frame {

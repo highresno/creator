@@ -68,21 +68,28 @@ fn make_active(desk: &mut Desk, clip: &Clip) {
     }
 }
 
-/// Names after each other with a dot between them, each to be renamed on its own. Gives where they end.
+/// Names after each other with a dot between them, each to be renamed on its own. Where there is too little room the
+/// first is cut: the last says which value it is. Gives where they end.
 fn names(ui: &mut Ui, desk: &mut Desk, parts: &[(Option<Thing>, String)], room: Rect, color: Color32) -> f32 {
+    let dot = " \u{b7} ";
+    let rest: f32 = parts
+        .iter()
+        .skip(1)
+        .map(|(_, words)| width(ui.painter(), dot, Type::Small) + width(ui.painter(), words, Type::Small))
+        .sum();
     let mut left = room.left();
     for (i, (thing, words)) in parts.iter().enumerate() {
         if i > 0 {
-            let dot = " \u{b7} ";
             text_in(ui.painter(), room.with_min_x(left), Align2::LEFT_CENTER, dot, Type::Small, color);
             left += width(ui.painter(), dot, Type::Small);
         }
-        let place = room.with_min_x(left.min(room.right()));
+        let end = if i == 0 { (room.right() - rest).max(left + tokens::RENAME_LEAST) } else { room.right() };
+        let place = room.with_min_x(left.min(room.right())).with_max_x(end.min(room.right()));
         match thing {
             Some(thing) => rename::name(ui, desk, *thing, place, Type::Small, color),
             None => _ = text_in(ui.painter(), place, Align2::LEFT_CENTER, words, Type::Small, color),
         }
-        left += width(ui.painter(), words, Type::Small);
+        left += width(ui.painter(), words, Type::Small).min(place.width());
     }
     left.min(room.right())
 }

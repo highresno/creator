@@ -23,6 +23,8 @@ pub struct NodesView {
     pub path: Vec<ItemId>,
     /// The input that is open in the list beside the canvas.
     pub input: Option<ParamKey>,
+    /// The panel says which line of the list is under the pointer.
+    pub over_line: Option<super::Line>,
     /// The node the viewer shows instead of the end of the graph, and which of its outputs.
     pub looked_at: Option<(Spot, ParamKey)>,
     /// Nodes that are looked at alone: the others pass on what they get.

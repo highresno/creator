@@ -57,4 +57,29 @@ impl Name {
         let number = (1..).find(|n| !used.contains(n)).unwrap_or(u32::MAX);
         Self::Numbered { kind: kind.into(), number }
     }
+
+    /// What a copy is called that stands beside these. A number of its own; one he named himself gets one behind it, and
+    /// what follows a file or a text goes on doing so.
+    #[must_use]
+    pub fn of_copy<'a>(&self, taken: impl Iterator<Item = &'a Self>) -> Self {
+        match self {
+            Self::Numbered { kind, .. } => Self::next(kind, taken),
+            Self::Renamed { text, first } => {
+                let taken: BTreeSet<&str> = taken
+                    .filter_map(|n| match n {
+                        Self::Renamed { text, .. } => Some(text.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                if !taken.contains(text.as_str()) {
+                    return self.clone();
+                }
+                let stem = text.trim_end_matches(|c: char| c.is_ascii_digit());
+                let stem = if stem.ends_with(' ') { stem.trim_end() } else { text };
+                let free = (2_u32..).map(|n| format!("{stem} {n}")).find(|t| !taken.contains(t.as_str()));
+                Self::Renamed { text: free.unwrap_or_else(|| text.clone()), first: first.clone() }
+            }
+            _ => self.clone(),
+        }
+    }
 }

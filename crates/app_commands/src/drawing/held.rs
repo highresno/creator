@@ -48,8 +48,8 @@ impl Step {
             [to[0] - around[0], to[1] - around[1]]
         };
         match change {
-            Change::Move(by) => Self { by: along(by), ..still },
-            Change::Shift([x, y, _]) => Self { by: [x, y], ..still },
+            Change::Move(by, _) => Self { by: along(by), ..still },
+            Change::Shift([x, y, _], _) => Self { by: [x, y], ..still },
             Change::Grow(grow) => Self { grow, ..still },
             Change::GrowTo(percent, None) => Self { grow: [times(percent, now[0]); 2], ..still },
             Change::GrowTo(percent, Some(Way::X)) => Self { grow: [times(percent, now[0]), 1.0], ..still },

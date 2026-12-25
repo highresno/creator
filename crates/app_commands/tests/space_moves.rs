@@ -1,7 +1,7 @@
 //! Moving layers in space, and looking at them from outside.
 #![cfg(test)]
 
-use app_commands::holding::Change;
+use app_commands::holding::{Change, Given};
 use app_commands::{App, Registry, Way};
 use app_project::schema::{IN_SPACE, LOOK_AT};
 use app_project::{Address, LayerId, LayerKind, Thing, Value};
@@ -44,7 +44,7 @@ fn a_layer_far_away_follows_the_pointer_and_keeps_its_distance() {
     let away = app.seen_from().unwrap().distance;
     set(&mut app, solid, "position_z", away.round());
     let (before, was) = (app.held_layers().unwrap().pivot(), value(&app, solid, "position").pair().unwrap());
-    change(&mut app, Change::Move([100.0, -40.0]));
+    change(&mut app, Change::Move([100.0, -40.0], Given::Hand));
     let (after, now) = (app.held_layers().unwrap().pivot(), value(&app, solid, "position").pair().unwrap());
     assert!((after[0] - before[0] - 100.0).abs() < 1.0 && (after[1] - before[1] + 40.0).abs() < 1.0);
     assert!((now[0] - was[0] - 200.0).abs() < 1.5, "twice as far where everything is half as large");
@@ -59,7 +59,7 @@ fn it_is_moved_along_z_and_the_arrow_shows_which_way_that_is() {
     assert!(deep.run(Way::Z).is_made_up, "straight away from who looks");
     let run = deep.run(Way::X);
     assert!(!run.is_made_up && (run.by[0] - 1.0).abs() < 1e-3 && run.by[1].abs() < 1e-3);
-    change(&mut app, Change::Shift([0.0, 0.0, 250.0]));
+    change(&mut app, Change::Shift([0.0, 0.0, 250.0], Given::Hand));
     assert_eq!(number(&app, solid, "position_z"), 250.0);
     change(&mut app, Change::Tilt(Way::Y, 33.0));
     assert_eq!(number(&app, solid, "rotation_y"), 33.0);
@@ -73,7 +73,7 @@ fn flat_and_deep_layers_that_are_picked_are_moved_together() {
     let ids: Vec<_> = app.targets();
     let places = |app: &App| -> Vec<_> { ids.iter().map(|l| value(app, *l, "position").pair().unwrap()).collect() };
     let before = places(&app);
-    change(&mut app, Change::Move([30.0, 10.0]));
+    change(&mut app, Change::Move([30.0, 10.0], Given::Hand));
     for (was, now) in before.iter().zip(places(&app)) {
         assert_eq!([was[0] + 30.0, was[1] + 10.0], now);
     }

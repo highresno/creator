@@ -26,7 +26,7 @@ pub use nodes::SwapTo;
 use crate::project::{Comp, Mask, MediaFacts, MediaItem, Project, Track};
 use crate::{
     AnyId, Axis, CompId, EditError, Graph, GraphId, Home, LayerId, MaskId, MediaId, Name, RulerGuide, RulerGuideId,
-    Span, Thing, TrackId,
+    Runner, Span, Thing, TrackId,
 };
 use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
@@ -38,11 +38,13 @@ pub struct Edit<'a> {
     pub(crate) project: &'a mut Project,
     /// Layers that changed only because something they pointed at went away. The one change a locked layer allows.
     pub(crate) freed: BTreeSet<LayerId>,
+    /// To know where things are that move by code.
+    pub(crate) runner: Runner,
 }
 
 impl<'a> Edit<'a> {
     pub(crate) fn new(project: &'a mut Project) -> Self {
-        Self { project, freed: BTreeSet::new() }
+        Self { project, freed: BTreeSet::new(), runner: Runner::default() }
     }
 
     pub fn project(&self) -> &Project {

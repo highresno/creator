@@ -2,7 +2,7 @@
 //! menu or a repeat. Each change is one step.
 
 use super::adding::can_change_inputs;
-use crate::App;
+use crate::{App, Reason};
 use app_project::graph::{Entry, Flow, GraphInput};
 use app_project::{Edit, EditError, GraphId, ItemId, Name, ParamKey, Value};
 
@@ -54,10 +54,13 @@ impl App {
         })
     }
 
+    /// An input takes the values of those that use it along, so none of them may be on a locked track.
+    pub fn can_delete_line(&self, line: &Line) -> Result<(), Reason> {
+        if matches!(line, Line::Input(_)) { can_change_inputs(self) } else { Ok(()) }
+    }
+
     pub fn delete_line(&mut self, line: &Line) -> Result<(), EditError> {
-        if matches!(line, Line::Input(_)) {
-            self.no_user_is_locked()?;
-        }
+        self.can_delete_line(line).map_err(|_| EditError::Locked)?;
         self.change_list("step.delete_line", |e, graph| match line {
             Line::Input(key) => e.remove_input(graph, key.as_str()),
             Line::Section(key) => e.remove_section(graph, key.as_str()),

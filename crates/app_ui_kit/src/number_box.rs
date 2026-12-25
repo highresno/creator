@@ -83,9 +83,10 @@ impl NumberBox<'_> {
             text(ui.painter(), right, Align2::RIGHT_CENTER, self.unit, Type::Number, tokens::TEXT_MUTED);
             right.x -= width(ui.painter(), self.unit, Type::Number) + UNIT_GAP;
         }
-        // One that has no room ends with ..., so it is never read as another number.
-        let words = numbers::shown(self.shown, self.spec.decimals);
+        // What is behind the point goes first. One that still has no room ends with ..., so it is never read as another number.
         let room = Rect::from_center_size(right, vec2(0.0, rect.height())).with_min_x(rect.left() + 1.0);
+        let fits = |words: &str| width(ui.painter(), words, Type::Number) <= room.width();
+        let words = numbers::shown_within(self.shown, self.spec.decimals, fits);
         text_in(ui.painter(), room, Align2::RIGHT_CENTER, &words, Type::Number, color);
         (Some(response), change)
     }
@@ -114,10 +115,12 @@ impl NumberBox<'_> {
         if typing == Typing::Dropped || !was_written {
             return Some(Change::Nothing);
         }
-        Some(match self.read.map_or_else(|| numbers::typed(&typed, self.shown), |read| read(&typed)) {
-            Some(number) => Change::Typed(number),
-            None => Change::Nonsense,
-        })
+        Some(
+            match self.read.map_or_else(|| numbers::typed_in(&typed, self.shown, self.spec.unit), |read| read(&typed)) {
+                Some(number) => Change::Typed(number),
+                None => Change::Nonsense,
+            },
+        )
     }
 
     /// The drag, also by something else than the box: its name.

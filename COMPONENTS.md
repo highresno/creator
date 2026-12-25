@@ -47,6 +47,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Greying something out | `Registry::why_not` | `crates/app_commands/src/registry.rs` |
 | Numbered names | `Name::next` | `crates/app_project/src/name.rs` |
 | Text on screen | `app_labels::text`, `app_labels::name` | `crates/app_labels/src/lib.rs` |
+| A sentence with one thing put into it | `app_labels::filled` | `crates/app_labels/src/lib.rs` |
+| The name of a copy: the lowest free number behind his own | `Name::of_copy` | `crates/app_project/src/name.rs` |
 | Typed time, timecode, and seconds as `1:15` | `parse_time`, `format_timecode`, `format_clock` | `crates/app_time/src/timecode.rs` |
 | Time in another frame rate | `Fps::convert` | `crates/app_time/src/lib.rs` |
 | Is it muted, by itself or by its track | `Comp::is_muted` | `crates/app_project/src/project.rs` |
@@ -189,6 +191,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A long name on several lines | `paint::lines_of` | `paint.rs` |
 | The sign of an effect, a shape or a mask | `icons::of_item` | `icons.rs` |
 | The value he changes by hand in the viewer is lit wherever it is shown | `App::is_changed_by_hand` | `crates/app_commands/src/values.rs` |
+| A line around a shape, also around one that is as thin as a needle | `paint::around` | `paint.rs` |
 | Words on a small plate over a picture | `paint::tag` | `paint.rs` |
 | Every place the pointer was since the last picture, with the pressure | `pointer::trail` | `pointer.rs` |
 | A click or a key so quick that it is over within one picture | `QuickPress`, on by itself through `install` | `quick_press.rs` |
@@ -269,6 +272,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | What the window remembers from last time: layouts, open tabs, settings, how a panel is set | `Kept`, one field each | `crates/app_panels/src/kept.rs` |
 | Where the panels are, and moving them | `Docking` | `crates/app_panels/src/docking/` |
 | The canvas of nodes, in Nodes and in Render | `Nodes`, one per panel. What each looks at: `NodeViews`; whose turn it is: `App::enter_panel`, `App::shown_in` | `crates/app_panels/src/nodes/`, `crates/app_commands/src/nodes/view.rs` |
+| Half films left by a crash | `HalfFilms` | `crates/video_app/src/half_films.rs` |
 | Films being made, waiting and done | `App::films`, `App::start_films`, `App::stop_film` | `crates/app_commands/src/render.rs` |
 | Where a film goes, and its next version | `App::film_place` | `crates/app_commands/src/render.rs` |
 | What a film from an Output is: size, rate, range, format | `Project::film_facts` | `crates/app_project/src/graph/output.rs` |

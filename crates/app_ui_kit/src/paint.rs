@@ -134,6 +134,15 @@ pub fn tag(painter: &Painter, center: Pos2, words: &str) {
     text(painter, center, Align2::CENTER_CENTER, words, Type::NumberSmall, tokens::TEXT);
 }
 
+/// A line all the way round. It begins in the middle of a side: egui cuts sharp corners off on open lines, but draws them
+/// without an end on closed ones, right across the window.
+pub fn around(points: &[Pos2], stroke: Stroke) -> egui::Shape {
+    let [first, second, ..] = points else { return egui::Shape::Noop };
+    let middle = *first + (*second - *first) / 2.0;
+    let rest = points.iter().skip(1).chain([first]).copied();
+    egui::Shape::line(std::iter::once(middle).chain(rest).chain([middle]).collect(), stroke)
+}
+
 pub fn hairline(color: Color32) -> Stroke {
     Stroke::new(tokens::HAIRLINE, color)
 }
@@ -298,4 +307,26 @@ pub fn key_badge(painter: &Painter, right: Pos2, key: &str) -> Rect {
     painter.rect_filled(cap, tokens::RADIUS_SMALL, tokens::surface_overlay());
     text(painter, cap.center(), Align2::CENTER_CENTER, key, Type::NumberSmall, tokens::TEXT);
     cap
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How far from the points the line reaches, as it is drawn.
+    fn reach(shape: egui::Shape) -> f32 {
+        let options = egui::epaint::TessellationOptions::default();
+        let mut mesh = egui::Mesh::default();
+        let mut tessellator = egui::epaint::Tessellator::new(1.0, options, [1, 1], Vec::new());
+        tessellator.tessellate_shape(shape, &mut mesh);
+        mesh.vertices.iter().map(|v| v.pos.to_vec2().length()).fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn a_needle_does_not_reach_across_the_window() {
+        let needle = [pos2(0.0, 0.0), pos2(100.0, 0.05), pos2(0.0, 0.1)];
+        let stroke = Stroke::new(2.0, crate::tokens::ACCENT);
+        assert!(reach(around(&needle, stroke)) < 110.0);
+        assert!(reach(egui::Shape::closed_line(needle.to_vec(), stroke)) > 110.0, "or egui does it by itself now");
+    }
 }

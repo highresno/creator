@@ -2,7 +2,7 @@
 //! knows from flat layers, and the depth beside it.
 
 use super::Edit;
-use crate::{Address, CompId, CopyTo, EditError, Eval, KeyId, LayerId, LayerKind, Moment, Prop, TrackId, Value};
+use crate::{Address, CompId, CopyTo, EditError, KeyId, LayerId, LayerKind, Moment, Prop, TrackId, Value};
 use app_geom::space::{Space, Spot};
 use app_time::Frame;
 use std::collections::BTreeSet;
@@ -23,7 +23,8 @@ impl Edit<'_> {
         parent: Option<LayerId>,
         moment: Moment,
     ) -> Result<(), EditError> {
-        let above = |edit: &Self, parent: Option<LayerId>| parent.map(|p| Eval::new(edit.project).space(p, moment));
+        let above =
+            |edit: &Self, parent: Option<LayerId>| parent.map(|p| edit.runner.eval(edit.project).space(p, moment));
         let old = above(self, self.project.layer(id).and_then(|l| l.parent)).unwrap_or(Space::IDENTITY);
         // Under a parent squeezed flat there is no place to keep; it is then tied as it is.
         let new = above(self, parent).unwrap_or(Space::IDENTITY).inverse();

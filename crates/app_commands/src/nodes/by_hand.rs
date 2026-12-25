@@ -20,12 +20,17 @@ pub fn is_new(socket: &Socket) -> bool {
     socket.key.as_str() == NEW
 }
 
+/// A wire between these would go in a loop.
+pub fn makes_loop(wiring: &Wiring<'_>, from: &Socket, to: &Socket) -> bool {
+    from.node == to.node || wiring.graph.before(from.node).contains(&to.node)
+}
+
 /// May he let go of a wire here? An empty socket takes whatever a new input, output or line can be.
 pub fn may_join(wiring: &Wiring<'_>, from: &Socket, to: &Socket) -> bool {
     if !is_new(from) && !is_new(to) {
         return wiring.may_link(from, to);
     }
-    if from.node == to.node || wiring.graph.before(from.node).contains(&to.node) {
+    if makes_loop(wiring, from, to) {
         return false;
     }
     match (is_new(from), is_new(to)) {

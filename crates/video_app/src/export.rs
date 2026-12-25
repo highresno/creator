@@ -1,5 +1,6 @@
 //! Makes the film: the same engine as the viewer, on the side, with the files themselves and never their light copies.
 
+use crate::half_films::HalfFilms;
 use app_audio::FileSounds;
 use app_commands::file_names::file_name;
 use app_commands::{App, ExportProgress, Notice};
@@ -19,6 +20,8 @@ use std::time::{Duration, Instant};
 const LOOK: Duration = Duration::from_millis(200);
 /// So many frames before a guess at the time is worth anything.
 const ENOUGH: i64 = 5;
+/// The guess stands on so many of the last ones. Those before may have been ready, or from an easier part of the film.
+const LATELY: i64 = 10;
 
 /// Makes the films of the export window and of Render, one at a time: two would only take the card from each other.
 #[derive(Default)]
@@ -26,6 +29,7 @@ pub struct Films {
     running: Option<Running>,
     /// The export window's film, while one of Render is being made. It goes before the others that wait.
     waiting: Option<ExportPlan>,
+    half: Arc<HalfFilms>,
 }
 
 struct Running {
@@ -33,7 +37,26 @@ struct Running {
     /// Checking the plan looks at the disk, so that is not done here.
     starting: Receiver<Result<Export, ExportError>>,
     export: Option<Export>,
-    began: Instant,
+    pace: Pace,
+}
+
+/// When how many frames were done, the latest last.
+#[derive(Default)]
+struct Pace(VecDeque<(i64, Instant)>);
+
+impl Pace {
+    /// How many seconds are left, by how fast it has gone lately.
+    fn left(&mut self, done: i64, all: i64, now: Instant) -> Option<f64> {
+        if self.0.back().is_none_or(|(last, _)| *last != done) {
+            self.0.push_back((done, now));
+        }
+        while self.0.get(1).is_some_and(|(second, _)| done - second >= LATELY) {
+            self.0.pop_front();
+        }
+        let (from, since) = *self.0.front()?;
+        let each = now.duration_since(since).as_secs_f64() / (done - from).max(1) as f64;
+        (done >= ENOUGH && done > from).then_some(each * (all - done) as f64)
+    }
 }
 
 /// Who asked for it, and is told how it goes.
@@ -94,6 +117,14 @@ impl PictureSource for EnginePictures {
 }
 
 impl Films {
+    /// `folder` = of the app. What it left half done there when it stopped the last time is taken away.
+    pub fn in_folder(folder: Option<PathBuf>) -> Self {
+        let half = Arc::new(HalfFilms::open(folder));
+        let sweep = Arc::clone(&half);
+        std::thread::spawn(move || sweep.take_away());
+        Self { half, ..Self::default() }
+    }
+
     /// The film of the export window. It waits when another one is being made.
     pub fn start(&mut self, app: &mut App) {
         let (Some(comp), None) = (app.export.comp, &self.waiting) else { return };
@@ -123,8 +154,8 @@ impl Films {
             && let Some((asked, plan)) = self.take_next(app)
         {
             match gpu() {
-                Some(gpu) => self.running = Some(begin(app, gpu, asked, plan)),
-                None => asked.tell(app, ExportProgress::Failed("message.no_picture")),
+                Some(gpu) => self.running = Some(begin(app, gpu, asked, plan, &self.half)),
+                None => asked.tell(app, ExportProgress::Failed("message.no_picture", String::new())),
             }
         }
         if self.running.is_some() {
@@ -142,7 +173,7 @@ impl Films {
         app.films.begin(place);
         let film = app.films.get(place)?;
         let Some(packing) = film.packing() else {
-            Asked::Render.tell(app, ExportProgress::Failed(ExportError::NoComp.code()));
+            Asked::Render.tell(app, ExportProgress::Failed(ExportError::NoComp.code(), String::new()));
             return None;
         };
         let plan = ExportPlan {
@@ -166,7 +197,7 @@ impl Films {
         let asked = running.asked;
         if running.export.is_none() {
             match running.starting.try_recv() {
-                Ok(Ok(export)) => (running.export, running.began) = (Some(export), Instant::now()),
+                Ok(Ok(export)) => running.export = Some(export),
                 Ok(Err(why)) => return self.failed(app, asked, &why),
                 Err(std::sync::mpsc::TryRecvError::Empty) => return,
                 Err(_) => return self.failed(app, asked, &ExportError::Stopped),
@@ -182,13 +213,13 @@ impl Films {
         match export.state() {
             ExportState::Working { done, all } => {
                 if !is_stopping {
-                    let each = running.began.elapsed().as_secs_f64() / done.max(1) as f64;
-                    let left = (done >= ENOUGH).then_some(each * (all - done) as f64);
+                    let left = running.pace.left(done, all, Instant::now());
                     asked.tell(app, ExportProgress::Working { done, all, left });
                 }
             }
             ExportState::Done(path) => {
                 self.running = None;
+                self.half.is_over();
                 log::info!("the film is at {}", path.display());
                 app.notices.push(Notice::new("message.film_done", file_name(&path)));
                 asked.tell(app, ExportProgress::Done(path));
@@ -199,25 +230,28 @@ impl Films {
 
     fn failed(&mut self, app: &mut App, asked: Asked, why: &ExportError) {
         self.running = None;
+        self.half.is_over();
         if *why == ExportError::Canceled {
             return asked.tell(app, ExportProgress::None);
         }
-        asked.tell(app, ExportProgress::Failed(why.code()));
+        asked.tell(app, ExportProgress::Failed(why.code(), about(why)));
         log::error!("no film: {why}");
         app.notices.push(Notice::new(why.code(), about(why)));
     }
 }
 
-fn begin(app: &App, gpu: Gpu, asked: Asked, plan: ExportPlan) -> Running {
+fn begin(app: &App, gpu: Gpu, asked: Asked, plan: ExportPlan, half: &Arc<HalfFilms>) -> Running {
+    let half = Arc::clone(half);
     let (fonts, pool, link) = (app.fonts.clone(), app.files.pool().cloned(), app.scenes.link().cloned());
     let (answer, starting) = channel();
     std::thread::spawn(move || {
         let (renderer, media) = (Renderer::new(gpu), originals(pool, link));
         let pictures = EnginePictures { renderer, fonts, media, begun: VecDeque::new() };
+        half.begins(&plan.path);
         // Nobody listens any more: the app has closed.
         let _ = answer.send(Export::start(plan, Box::new(pictures), Arc::new(FileSounds::strict())));
     });
-    Running { asked, starting, export: None, began: Instant::now() }
+    Running { asked, starting, export: None, pace: Pace::default() }
 }
 
 /// The file it is about, when there is one.
@@ -256,8 +290,22 @@ pub fn films_folder() -> Option<PathBuf> {
 mod tests {
     use super::*;
     use app_commands::Registry;
+    use app_media::LightCopies;
     use app_project::{Address, Value};
     use app_time::Frame;
+
+    #[test]
+    fn the_time_left_is_that_of_the_last_frames() {
+        let (mut pace, start) = (Pace::default(), Instant::now());
+        // A hundred were made already and fly by, and then each takes six seconds.
+        let mut left = None;
+        for done in 0..=115 {
+            let slow = (done - 100).max(0) as u64;
+            left = pace.left(done, 125, start + Duration::from_millis(done as u64 + slow * 6000));
+        }
+        assert!((left.unwrap() - 60.0).abs() < 1.0, "{left:?}");
+        assert_eq!(Pace::default().left(3, 125, start), None);
+    }
 
     #[test]
     fn a_value_he_only_tried_is_not_in_the_film() {
@@ -273,5 +321,30 @@ mod tests {
         films.start(&mut app);
         let plan = films.waiting.unwrap();
         assert_eq!(plan.project.value(&at, Frame(10)), Some(Value::Number(100.0)));
+    }
+
+    #[test]
+    fn a_film_is_made_from_his_files_and_not_from_the_light_copies() {
+        let path =
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../app_media/tests/files/h264_groups.mov"));
+        let folder = tempfile::tempdir().unwrap();
+        let copies = Arc::new(LightCopies::new(folder.path(), u64::MAX).unwrap());
+        copies.want_always(path);
+        let began = Instant::now();
+        while copies.ready(path).is_none() {
+            assert!(began.elapsed() < Duration::from_secs(60), "the copy never came");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let mut store = app_project::Store::default();
+        let facts = app_media::look_into(path).unwrap().facts;
+        let add = |e: &mut app_project::Edit<'_>| Ok(e.add_media("a", &path.to_string_lossy(), facts));
+        let media = store.edit("x", app_project::Place::default(), add).unwrap();
+        let media = store.project().media().find(|m| m.id == media).unwrap().clone();
+        let seen = |copies| {
+            let pool = Arc::new(MediaPool::new(1 << 28, copies).unwrap());
+            let picture = originals(Some(pool), None).picture(&media, Frame(7)).unwrap().unwrap();
+            app_media::to_rgba(&picture)
+        };
+        assert!(seen(Some(copies)) == seen(None));
     }
 }

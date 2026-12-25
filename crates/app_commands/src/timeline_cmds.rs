@@ -87,8 +87,8 @@ fn can_nudge(app: &App, by: i64) -> Result<(), Reason> {
 
 impl App {
     /// What a tool did, when he lets go: one step.
-    pub fn cut_clips(&mut self, changes: &[crate::cuts::Becomes]) -> Result<(), EditError> {
-        self.store.edit("step.trim", self.place(), |e| changes.iter().try_for_each(|c| c.apply(e)))
+    pub fn cut_clips(&mut self, cut: crate::cuts::Cut, changes: &[crate::cuts::Becomes]) -> Result<(), EditError> {
+        self.store.edit(cut.step(), self.place(), |e| changes.iter().try_for_each(|c| c.apply(e)))
     }
 
     /// Cuts these clips at a frame, those that have it inside.

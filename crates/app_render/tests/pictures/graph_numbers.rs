@@ -190,6 +190,21 @@ fn coordinates_and_noise_cover_the_layer() {
     assert!((average - 0.5).abs() < 0.15 && least < 0.4, "{average} {least}");
 }
 
+#[test]
+fn noise_is_as_fine_with_a_large_seed_as_with_a_small_one() {
+    let steps = |seed: f64| {
+        let mut g = Graph::new();
+        let noise = g.add("noise", &[("noise_seed", Value::Number(seed))]);
+        g.ends_with(noise, OUT);
+        let pixels = g.scene.light();
+        let row: Vec<_> = (0..64).map(|x| number(pixels.at(x, 16)[0])).collect();
+        // Beside each other the same number twice is a block.
+        row.windows(2).filter(|pair| (pair[0] - pair[1]).abs() < 1e-6).count()
+    };
+    let [small, large] = [3.0, 9_000_000.0].map(steps);
+    assert!(large <= small + 3, "{large} of 63 are blocks, and {small} with a small seed");
+}
+
 /// A picture of one number goes through as if it were a plain number, also right on a step.
 #[test]
 fn whole_numbers_from_a_picture_are_whole() {

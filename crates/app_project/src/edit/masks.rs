@@ -1,6 +1,6 @@
 use super::Edit;
 use crate::refs::Refs;
-use crate::{Address, EditError, Eval, Home, LayerId, Mask, MaskId, Moment, Name, Thing};
+use crate::{Address, EditError, Home, LayerId, Mask, MaskId, Moment, Name, Thing};
 use app_geom::Mat3;
 use app_time::Frame;
 use std::collections::BTreeMap;
@@ -12,7 +12,7 @@ impl Edit<'_> {
     pub fn set_follows(&mut self, id: MaskId, layer: Option<LayerId>, frame: Frame) -> Result<(), EditError> {
         let comp = self.home_comp(Thing::Mask(id))?;
         let place = |edit: &Self, layer: Option<LayerId>| {
-            layer.map_or(Mat3::IDENTITY, |l| Eval::new(edit.project).layer_matrix(l, Moment::new(comp, frame)))
+            layer.map_or(Mat3::IDENTITY, |l| edit.runner.eval(edit.project).layer_matrix(l, Moment::new(comp, frame)))
         };
         let old = place(self, self.project.mask(id).and_then(|m| m.follows));
         let change = place(self, layer).inverse().map_or(Mat3::IDENTITY, |new| new.after(&old));

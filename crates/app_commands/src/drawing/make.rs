@@ -31,18 +31,13 @@ pub struct Landed {
     pub shape: Option<ItemId>,
 }
 
-/// It has a picture to cut.
-pub(crate) fn can_be_masked(kind: &LayerKind) -> bool {
-    !matches!(kind, LayerKind::Audio { .. } | LayerKind::Empty | LayerKind::Camera)
-}
-
 impl App {
     pub fn draw_target(&self) -> Target {
         if let Some(holder) = self.holder() {
             return Target::In(holder);
         }
         let layer = self.open_layer().and_then(|l| self.store.project().layer(l));
-        layer.filter(|l| can_be_masked(&l.kind)).map_or(Target::NewLayer, |l| Target::NewMask(l.id))
+        layer.filter(|l| l.kind.has_picture()).map_or(Target::NewLayer, |l| Target::NewMask(l.id))
     }
 
     /// From the pixels the drawing is counted in to the comp.

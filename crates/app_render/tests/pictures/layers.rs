@@ -212,3 +212,27 @@ fn a_picture_too_large_for_the_card_is_made_smaller_not_a_crash() {
     let [w, h] = is.size.map(f64::from);
     assert!((w / h - 327.68).abs() < 6.0, "the shape changed: {w} x {h}");
 }
+
+#[test]
+fn the_exclusion_of_something_brighter_than_white_is_never_below_black() {
+    let mut scene = Scene::new();
+    scene.solid([1.0; 4]);
+    for mode in ["add", "exclusion"] {
+        let layer = scene.solid([1.0; 4]);
+        scene.set(Thing::Layer(layer), "blend", Value::choice(mode));
+    }
+    near(scene.light().at(5, 5), [0.0, 0.0, 0.0, 1.0]);
+}
+
+#[test]
+fn a_line_thinner_than_a_texel_is_as_much_fainter() {
+    let mut scene = Scene::new();
+    let layer = scene.solid([1.0; 4]);
+    let layer = Thing::Layer(layer);
+    scene.set(layer, "solid_size", Value::Pair([20.0; 2]));
+    scene.set(layer, "anchor", Value::Pair([10.0; 2]));
+    scene.set(layer, "scale", Value::Pair([1.25, 100.0]));
+    let is = scene.light();
+    let across: f32 = (0..SIZE[0]).map(|x| is.at(x, SIZE[1] / 2)[0]).sum();
+    assert!((across - 0.25).abs() < 0.03, "{across}");
+}

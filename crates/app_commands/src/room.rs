@@ -1,7 +1,7 @@
 //! Where clips can go: over other clips never, and not on a locked track. Moving, copying and pasting all ask here.
 
 use crate::{App, Notice};
-use app_project::{Comp, CopyTo, Edit, EditError, LayerId, Name, Project, Span, Thing, TrackId};
+use app_project::{Comp, CompId, CopyTo, Edit, EditError, LayerId, Project, Span, Thing, TrackId};
 use app_time::Frame;
 use std::collections::BTreeMap;
 
@@ -93,27 +93,51 @@ pub fn put(e: &mut Edit<'_>, comp: app_project::CompId, clips: &[Clip], shift: S
 fn copy(
     e: &mut Edit<'_>,
     from: &Project,
-    comp: app_project::CompId,
+    comp: CompId,
     clips: &[Clip],
     shift: Shift,
 ) -> Result<Vec<LayerId>, EditError> {
-    let to = |e: &mut Edit<'_>, c: &Clip| {
-        Ok(CopyTo { layer: c.layer, track: track_at(e, comp, c.row + shift.up)?, by: shift.by })
-    };
-    let copies = clips.iter().map(|c| to(e, c)).collect::<Result<Vec<_>, EditError>>()?;
+    let copies = places(e, comp, clips, shift)?;
     let made = e.paste_layers(from, comp, &copies)?;
-    for layer in &made {
+    give_numbers(e, comp, &made)?;
+    Ok(made)
+}
+
+fn places(e: &mut Edit<'_>, comp: CompId, clips: &[Clip], shift: Shift) -> Result<Vec<CopyTo>, EditError> {
+    let mut to = |c: &Clip| Ok(CopyTo { layer: c.layer, track: track_at(e, comp, c.row + shift.up)?, by: shift.by });
+    clips.iter().map(&mut to).collect()
+}
+
+/// The clips he cut, put in for the first time: they are themselves again, with all that hung on them.
+fn bring_back(
+    e: &mut Edit<'_>,
+    [before, after]: [&Project; 2],
+    comp: CompId,
+    clips: &[Clip],
+    shift: Shift,
+) -> Result<Vec<LayerId>, EditError> {
+    let to = places(e, comp, clips, shift)?;
+    let made = e.bring_back_layers(before, after, comp, &to)?;
+    let is_taken = |id: &LayerId| {
+        let name = e.project().layer(*id).map(|l| &l.name);
+        let mut others = e.project().comp(comp).into_iter().flat_map(|c| c.layers()).filter(|l| l.id != *id);
+        others.any(|l| Some(&l.name) == name)
+    };
+    let taken: Vec<_> = made.iter().copied().filter(is_taken).collect();
+    give_numbers(e, comp, &taken)?;
+    Ok(made)
+}
+
+/// No two are called the same, unless they follow the same file.
+fn give_numbers(e: &mut Edit<'_>, comp: CompId, made: &[LayerId]) -> Result<(), EditError> {
+    for layer in made {
         let home = e.project().comp(comp).cloned().ok_or(EditError::Missing("the comp"))?;
         let others = home.layers().filter(|l| l.id != *layer).map(|l| &l.name);
-        let number = match home.layer(*layer).map(|l| &l.name) {
-            Some(Name::Numbered { kind, .. }) => Some(Name::next(kind, others)),
-            _ => None,
-        };
-        if let Some(name) = number {
+        if let Some(name) = home.layer(*layer).map(|l| l.name.of_copy(others)) {
             e.layer(*layer)?.name = name;
         }
     }
-    Ok(made)
+    Ok(())
 }
 
 impl App {
@@ -179,7 +203,7 @@ impl App {
     pub(crate) fn copy_picked(&mut self) {
         let project = std::sync::Arc::clone(self.store.project());
         self.copied_clips =
-            Some(crate::timeline::CopiedClips { store: self.store.id(), project, layers: self.targets() });
+            Some(crate::timeline::CopiedClips { store: self.store.id(), project, layers: self.targets(), cut: None });
         self.copied_names = Some(self.names_of(self.targets().into_iter().map(Thing::Layer)));
     }
 
@@ -210,8 +234,12 @@ impl App {
         let (Some(comp), Some(copied)) = (self.comp().cloned(), self.copied_clips.clone()) else { return Ok(()) };
         let first = clips.iter().map(|c| c.span.start).min().unwrap_or_default();
         let shift = first_room(&comp, &clips, self.session.frame - first, 0);
-        let made =
-            self.store.edit("layer.paste", self.place(), |e| copy(e, &copied.project, comp.id, &clips, shift))?;
+        let made = self.store.edit("layer.paste", self.place(), |e| match &copied.cut {
+            Some(cut) if e.can_come_back(&copied.project, comp.id, &copied.layers) => {
+                bring_back(e, [&copied.project, cut], comp.id, &clips, shift)
+            }
+            _ => copy(e, &copied.project, comp.id, &clips, shift),
+        })?;
         self.pick_new(made);
         Ok(())
     }
@@ -252,6 +280,7 @@ fn up_to(comp: &Comp, clips: &[Clip], to: Shift, from: Frame, moving: &[LayerId]
 mod tests {
     use super::*;
     use crate::Registry;
+    use app_project::Name;
 
     /// Solids from and to these frames, each on the track with this number.
     pub(crate) fn clips(spans: &[(usize, i64, i64)]) -> (App, Vec<LayerId>) {

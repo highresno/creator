@@ -80,7 +80,7 @@ fn random_change(scene: &mut Scene, dice: &mut Dice) -> Result<(), EditError> {
     let opacity = Address::layer(a, "opacity");
     let other = Address::layer(b, "opacity");
     let what = dice.roll(14);
-    scene.store.edit("random", Place { comp: Some(comp), graph: None }, |e| match what {
+    scene.store.edit("random", Place { comp: Some(comp), ..Place::default() }, |e| match what {
         0 => e.add_layer(comp, track, span(frame.0, frame.0 + 5), LayerKind::Empty, Name::own("E")).map(|_| ()),
         1 => e.remove(&[Thing::Layer(a)], frame),
         2 | 3 => e.change_value(&opacity, frame, &Value::Number(amount), what == 3),
@@ -483,4 +483,19 @@ fn what_can_be_heard_is_the_same_question_everywhere() {
     assert!(home.is_muted(home.layer(solid).unwrap()), "muted by its track");
     assert_eq!(inner.frame_inside(0.5), 35.0, "it begins where its range begins");
     assert!(inner.range.holds(10.0) && inner.range.holds(59.99) && !inner.range.holds(60.0) && !inner.range.holds(9.9));
+}
+
+#[test]
+fn only_the_last_thousands_of_steps_are_kept() {
+    let Scene { mut store, layers, .. } = scene(1);
+    let at = Address::layer(layers[0], "opacity");
+    for n in 0..5_100 {
+        let value = Value::Number(f64::from(n % 100));
+        store.edit("set", Place::default(), |e| e.change_value(&at, Frame(0), &value, false)).unwrap();
+    }
+    let mut back = 0;
+    while store.undo().is_some() {
+        back += 1;
+    }
+    assert_eq!(back, 5_000);
 }

@@ -1,5 +1,6 @@
 //! New comps, layers and effects.
 
+use crate::mask_cmds::some_picture;
 use crate::value_rows::RowGroup;
 use crate::{ActsOn, App, Command, Need};
 use app_project::{
@@ -30,7 +31,7 @@ pub fn commands() -> Vec<Command> {
     }
     for effect in schema::items(Family::Effect) {
         let id = format!("{}.{}", Family::Effect.code(), effect.key);
-        out.push(Command::new(id, Need::Targets, ActsOn::AllSelected, |app| add_effect(app, effect.key)));
+        out.push(Command::new(id, Need::Check(some_picture), ActsOn::AllSelected, |app| add_effect(app, effect.key)));
     }
     out
 }
@@ -106,7 +107,7 @@ pub(crate) fn set_main(e: &mut Edit<'_>, item: ItemId, kind: &str, number: Optio
 }
 
 fn add_effect(app: &mut App, kind: &str) -> Result<(), EditError> {
-    let (targets, number) = (app.targets(), app.typed_number.take());
+    let (targets, number) = (app.with_picture(), app.typed_number.take());
     let add = put_effect(app, kind, number);
     let new = app.store.edit("effect.add", app.place(), add)?;
     // Its values are what he wants next, and it has a row under its layer.
@@ -120,7 +121,7 @@ fn put_effect(
     kind: &str,
     number: Option<f64>,
 ) -> impl FnOnce(&mut Edit<'_>) -> Result<Vec<ItemId>, EditError> + use<> {
-    let (targets, kind) = (app.targets(), kind.to_owned());
+    let (targets, kind) = (app.with_picture(), kind.to_owned());
     let fps = app.comp().map_or(USUAL.1, |c| c.fps);
     move |e| {
         let new = targets.iter().map(|layer| e.add_item(Thing::Layer(*layer), Family::Effect, &kind));

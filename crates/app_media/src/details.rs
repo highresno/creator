@@ -51,6 +51,9 @@ pub fn look_into(path: &Path) -> Result<Details, MediaError> {
     if let Some(sequence) = Sequence::of(path) {
         return of_sequence(&sequence);
     }
+    if std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == 0) {
+        return Err(MediaError::Empty(path.display().to_string()));
+    }
     if let Some(head) = still::head(path)? {
         return Ok(of_still(head));
     }
@@ -90,7 +93,7 @@ pub fn look_into(path: &Path) -> Result<Details, MediaError> {
         stored_size,
         bits,
         chroma,
-        coding: decode::coding(decoder.color_space(), range, decoder.height()),
+        coding: decode::coding(decoder.color_space(), range, [decoder.width(), decoder.height()]),
         alpha,
         lost_alpha: !alpha && stream.metadata().get("alpha_mode") == Some("1"),
         intra: is_intra(decoder.id()) || is_intra_profile(decoder.profile()),

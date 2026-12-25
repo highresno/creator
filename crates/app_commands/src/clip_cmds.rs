@@ -52,7 +52,10 @@ pub fn commands() -> Vec<Command> {
         }),
         all("layer.cut", Need::Check(can_take), |app| {
             app.copy_picked();
-            delete(app, "layer.cut")
+            delete(app, "layer.cut")?;
+            let after = Arc::clone(app.store.project());
+            app.copied_clips.iter_mut().for_each(|c| c.cut = Some(Arc::clone(&after)));
+            Ok(())
         }),
         new("layer.paste", Need::Check(can_paste), App::paste_clips),
         new("layer.duplicate", Need::Targets, App::duplicate_clips),

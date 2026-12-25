@@ -7,8 +7,9 @@ use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::simplify::SimplifyShape;
 use i_overlay::float::single::SingleFloatOverlay;
 use i_overlay::mesh::float::outline::offset::OutlineOffset;
-use i_overlay::mesh::float::style::{LineJoin, OutlineStyle};
-use kurbo::{BezPath, PathEl};
+use i_overlay::mesh::float::stroke::offset::StrokeOffset;
+use i_overlay::mesh::float::style::{LineJoin, OutlineStyle, StrokeStyle};
+use kurbo::{BezPath, ParamCurveCurvature, PathEl, PathSeg};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Combine {
@@ -102,12 +103,35 @@ pub fn stroke_area(path: &BezPath, pen: &Pen, tolerance: f64) -> BezPath {
             style = style.with_dashes((-pen.dash_shift).rem_euclid(dash + gap), [dash, gap]);
         }
     }
-    let area = kurbo::stroke(path.iter(), &style, &Default::default(), tolerance);
+    let area = if closed && pen.dash.is_none() && turns_inside_out(path, width / 2.0) {
+        // The inner edge then runs over the outer one the other way round, and the two cancel each other out: holes.
+        let limit = 2.0 * (1.0 / pen.miter_limit.max(1.0)).asin();
+        let join = match pen.join {
+            Join::Miter => LineJoin::Miter(limit),
+            Join::Round => LineJoin::Round(arc_step(width / 2.0, tolerance)),
+            Join::Bevel => LineJoin::Bevel,
+        };
+        let pieces = rings(path, tolerance).stroke(StrokeStyle::new(width).line_join(join), true);
+        from_rings(pieces.into_iter().flatten())
+    } else {
+        kurbo::stroke(path.iter(), &style, &Default::default(), tolerance)
+    };
     match side {
         Side::Center => area,
         Side::Inside => combine(&area, path, Combine::Intersect, tolerance),
         Side::Outside => combine(&area, path, Combine::Subtract, tolerance),
     }
+}
+
+/// The pen reaches further in than a curve is round, or than a side is long.
+fn turns_inside_out(path: &BezPath, reach: f64) -> bool {
+    let bends =
+        |curve: &dyn Fn(f64) -> f64| [0.0, 0.25, 0.5, 0.75, 1.0].into_iter().any(|t| curve(t).abs() * reach > 1.0);
+    path.segments().any(|piece| match piece {
+        PathSeg::Line(line) => (line.p1 - line.p0).hypot() < reach,
+        PathSeg::Quad(quad) => bends(&|t| quad.curvature(t)),
+        PathSeg::Cubic(cubic) => bends(&|t| cubic.curvature(t)),
+    })
 }
 
 const MOST_DASHES: f64 = 20_000.0;

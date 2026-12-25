@@ -140,6 +140,8 @@ pub const TAB_MAX: f32 = 220.0;
 pub const PANEL_TAB_MAX: f32 = 180.0;
 pub const TAB: f32 = 26.0;
 pub const FIELD_WIDTH: f32 = 64.0;
+/// What a name of a value keeps when the numbers beside it are long.
+pub const NAME_LEAST: f32 = 56.0;
 /// The number boxes under a curve or a gradient.
 pub const BOX_WIDTH: f32 = 40.0;
 /// A point on a curve, and how near a press must be to be on it.

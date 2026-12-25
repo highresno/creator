@@ -54,6 +54,11 @@ pub fn rows(ui: &mut Ui, desk: &mut Desk, comp: CompId) {
         let all = state.run.frames.len();
         let (far, look, color) = match &state.fault {
             Some(why) => (label(why.code()).to_owned(), Type::Label, tokens::DANGER),
+            None if !state.missing.is_empty() => (
+                format!("{} \u{b7} {} / {all}", label("scenes.missing"), all - state.left),
+                Type::Label,
+                tokens::DANGER,
+            ),
             None => (format!("{} / {all}", all - state.left), Type::Number, tokens::TEXT),
         };
         let painter = ui.painter().with_clip_rect(count.intersect(ui.clip_rect()));
@@ -65,7 +70,9 @@ pub fn rows(ui: &mut Ui, desk: &mut Desk, comp: CompId) {
             paint::progress(ui.painter(), bar, (all - state.left) as f32 / all as f32);
         }
         let why = state.fault.as_ref().map(|f| [label(f.code()), f.about()].join(": "));
-        let whole = [state.run.file.display().to_string(), called, numbers].into_iter().chain(why);
+        let gone =
+            (!state.missing.is_empty()).then(|| format!("{}: {}", label("scenes.missing"), state.missing.join(", ")));
+        let whole = [state.run.file.display().to_string(), called, numbers].into_iter().chain(why).chain(gone);
         let whole = whole.collect::<Vec<_>>().join(" \u{b7} ");
         tip(over.with_new_rect(rect), &whole, None);
     }
@@ -88,18 +95,30 @@ fn numbers(state: &RunState) -> String {
     state.run.ranges().iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
+/// The frame the 3D program has been at for long, and how long: `Blender is at frame 12 · Room · 4:05`.
+pub(crate) fn waits(desk: &Desk) -> Option<String> {
+    let now = desk.app.scenes.waits_for()?;
+    let frame = app_labels::filled("scenes.at_frame", &now.frame.to_string());
+    Some(format!("{frame} \u{b7} {} \u{b7} {}", now.scene, crate::export::length(now.seconds)))
+}
+
 /// How many are left, and the button that makes them.
 fn foot(ui: &Ui, desk: &mut Desk, comp: CompId, room: Rect) {
     let finals = desk.app.scenes.finals();
-    let left: usize = desk.app.scene_list(comp).unwrap_or_default().iter().map(|s| s.left).sum();
+    let list = desk.app.scene_list(comp).unwrap_or_default();
+    let left: usize = list.iter().map(|s| s.left).sum();
+    let can_be_made = list.iter().any(app_scenes::RunState::can_be_made);
     let button = room.with_min_x(room.right() - BUTTON);
     let words = room.with_max_x(button.left() - tokens::SPACE_3);
     let press =
         |words: &str, strong| word_button(ui, ui.scope_id().with("make"), button, label(words), strong).clicked();
     if finals.waiting > 0 {
+        // How long it has been at a frame is seen, also when nothing comes.
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
         let (far, bar) = words.split_top_bottom_at_y(words.bottom() - tokens::SPACE_2);
         let all = finals.waiting + finals.done + finals.failed;
-        let far_text = format!("{} / {all}", finals.done);
+        let far_text = [format!("{} / {all}", finals.done)].into_iter().chain(waits(desk)).collect::<Vec<_>>();
+        let far_text = far_text.join(" \u{b7} ");
         paint::text_in(ui.painter(), far, Align2::LEFT_CENTER, &far_text, Type::Number, tokens::TEXT);
         paint::progress(ui.painter(), bar, finals.done as f32 / all as f32);
         if press("scenes.stop", false) {
@@ -108,8 +127,13 @@ fn foot(ui: &Ui, desk: &mut Desk, comp: CompId, room: Rect) {
     } else if left > 0 {
         let far_text = format!("{left} {}", label("scenes.left"));
         paint::text_in(ui.painter(), words, Align2::LEFT_CENTER, &far_text, Type::Label, tokens::TEXT_MUTED);
-        if press("scenes.make", true) {
-            desk.run("scene.make_all");
+        // What has something wrong with it is not made by asking once more: that must be put right first.
+        let (words, command) = match can_be_made {
+            true => ("scenes.make", "scene.make_all"),
+            false => ("scenes.again", "scene.retry"),
+        };
+        if press(words, true) {
+            desk.run(command);
         }
     }
 }

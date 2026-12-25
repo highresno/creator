@@ -682,7 +682,7 @@ fn a_command_that_is_not_for_all_picked_changes_none_or_says_it_is_for_one() {
 #[test]
 fn a_changed_effect_value_goes_to_the_same_effect_on_the_other_picked_layers() {
     let registry = Registry::default();
-    let two = ["layer.new_solid", "layer.new_solid", "layer.new_empty", "layer.select_all"];
+    let two = ["layer.new_solid", "layer.new_solid", "layer.new_adjustment", "layer.select_all"];
     let mut app = scene(&registry, &two, |_| {});
     registry.run("effect.gaussian_blur", &mut app).unwrap();
     registry.run("effect.gaussian_blur", &mut app).unwrap();

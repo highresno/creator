@@ -44,7 +44,13 @@ impl Bench {
 
     /// With his work kept in this folder.
     pub fn open_in(folder: Option<std::path::PathBuf>) -> Self {
-        let builder = Harness::builder().with_size(vec2(1600.0, 900.0)).with_step_dt(STEP).wgpu_setup(graphics());
+        Self::open_as(folder, 1.0)
+    }
+
+    /// `scaling` = how large Windows draws everything: 1.5 is 150 %.
+    pub fn open_as(folder: Option<std::path::PathBuf>, scaling: f32) -> Self {
+        let builder = Harness::builder().with_size(vec2(1600.0, 900.0)).with_pixels_per_point(scaling);
+        let builder = builder.with_step_dt(STEP).wgpu_setup(graphics());
         let harness = builder.build_eframe(|cc| Window::new(cc, folder).unwrap());
         Self { harness, held: Modifiers::NONE, clipboard: String::new() }
     }
@@ -112,6 +118,22 @@ impl Bench {
     pub fn wide(&self, label: &str, look: app_ui_kit::tokens::Type) -> f32 {
         let painter = self.harness.ctx.layer_painter(egui::LayerId::background());
         app_ui_kit::paint::width(&painter, app_labels::text(label), look)
+    }
+
+    /// The middle of these words on the screen. The topmost, when they stand there more than once.
+    pub fn find(&self, words: &str) -> Option<Pos2> {
+        let shown = self.harness.output().shapes.iter().rev();
+        shown.filter(|one| one.clip_rect.is_positive()).find_map(|one| match &one.shape {
+            egui::Shape::Text(text) if text.galley.text() == words => Some(text.visual_bounding_rect().center()),
+            _ => None,
+        })
+    }
+
+    /// The row with this label in the menu that stands open.
+    pub fn choose(&mut self, label: &str) {
+        let words = app_labels::text(label);
+        let at = self.find(words).unwrap_or_else(|| panic!("{words} is not there"));
+        self.press(at.x, at.y);
     }
 
     /// Ctrl, Alt or Shift, held until the next call.

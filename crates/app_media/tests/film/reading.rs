@@ -214,10 +214,13 @@ fn files_that_are_no_films_say_so() {
     assert!(matches!(look(&dir.path().join("gone.mov")), MediaError::Missing(_)));
     let text = dir.path().join("text.mov");
     std::fs::write(&text, "this is not a film").unwrap();
-    assert!(matches!(look(&text), MediaError::Unknown(_)));
+    assert!(matches!(look(&text), MediaError::Damaged(_)), "it should have been a film");
+    let note = dir.path().join("note.txt");
+    std::fs::write(&note, "this is not a film").unwrap();
+    assert!(matches!(look(&note), MediaError::Unknown(_)));
     let empty = dir.path().join("empty.mp4");
     std::fs::write(&empty, "").unwrap();
-    assert!(matches!(look(&empty), MediaError::Unknown(_)));
+    assert!(matches!(look(&empty), MediaError::Empty(_)));
     assert!(matches!(SoundReader::open(&film("film_rate.mp4")), Err(MediaError::Impossible(_))));
 }
 

@@ -87,7 +87,10 @@ pub(super) fn fit<'a, I: Iterator<Item = &'a schema::ParamSpec>>(
         for value in prop.values_mut() {
             let fits = spec.accept(value).unwrap_or_else(|| spec.default_value(sizes));
             if fits != *value {
-                changed.push(spec.key.to_string());
+                // Counts had parts nobody saw, and nothing looks different without them.
+                if !spec.counted {
+                    changed.push(spec.key.to_string());
+                }
                 *value = fits;
             }
         }

@@ -21,7 +21,7 @@ use crate::{App, Command, Reason};
 pub use adding::first_graph;
 pub use adding::{Offer, OfferFrom, OfferOf};
 pub use board::Board;
-pub use by_hand::{Cut, is_new, may_join};
+pub use by_hand::{Cut, is_new, makes_loop, may_join};
 pub use library::Library;
 pub use lists::Line;
 pub use place::{Hand, Hanging, Placing, Pulled, Way, What};

@@ -168,7 +168,7 @@ fn a_long_film_in_a_strange_rate_is_not_refused_at_the_end() {
 }
 
 fn pool_with(folder: &Path) -> (Arc<LightCopies>, MediaPool) {
-    let copies = Arc::new(LightCopies::new(folder).unwrap());
+    let copies = Arc::new(LightCopies::new(folder, u64::MAX).unwrap());
     (copies.clone(), MediaPool::new(1 << 26, Some(copies)).unwrap())
 }
 
@@ -188,7 +188,7 @@ fn a_film_does_not_suffer_when_its_light_copy_is_gone() {
 #[test]
 fn a_film_that_changes_while_its_copy_is_made_gets_a_copy_of_the_new_one() {
     let dir = tempfile::tempdir().unwrap();
-    let copies = LightCopies::new(&dir.path().join("copies")).unwrap();
+    let copies = LightCopies::new(&dir.path().join("copies"), u64::MAX).unwrap();
     let path: PathBuf = dir.path().join("a.mov");
     std::fs::copy(film("h264_groups.mov"), &path).unwrap();
     copies.want_always(&path);

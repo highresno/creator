@@ -10,7 +10,7 @@ use std::sync::Arc;
 #[test]
 fn a_copy_has_the_same_picture_at_every_frame() {
     let dir = tempfile::tempdir().unwrap();
-    let copies = LightCopies::new(dir.path()).unwrap();
+    let copies = LightCopies::new(dir.path(), u64::MAX).unwrap();
     for (name, count) in [("hevc_groups.mp4", 80), ("uneven.mp4", 60), ("late_pictures.ts", 80), ("film_rate.mp4", 60)]
     {
         copies.want_always(&film(name));
@@ -31,7 +31,7 @@ fn a_copy_has_the_same_picture_at_every_frame() {
 fn the_viewer_gets_the_copy_and_the_export_the_original() {
     let dir = tempfile::tempdir().unwrap();
     for name in ["h264_groups.mov", "upright_phone.mp4", "full_range.mov"] {
-        let copies = Arc::new(LightCopies::new(dir.path()).unwrap());
+        let copies = Arc::new(LightCopies::new(dir.path(), u64::MAX).unwrap());
         copies.want_always(&film(name));
         assert!(matches!(settled(&copies, &film(name)), CopyState::Ready(_)));
         let pool = MediaPool::new(1 << 28, Some(copies)).unwrap();
@@ -57,7 +57,7 @@ fn a_copy_is_found_again_and_a_changed_film_gets_a_new_one() {
     let path = films.join("a.mov");
     std::fs::copy(film("h264_groups.mov"), &path).unwrap();
     let make = |path: &std::path::Path| {
-        let copies = LightCopies::new(&folder).unwrap();
+        let copies = LightCopies::new(&folder, u64::MAX).unwrap();
         copies.want_always(path);
         settled(&copies, path)
     };
@@ -72,7 +72,7 @@ fn a_copy_is_found_again_and_a_changed_film_gets_a_new_one() {
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
 
     // Only what is in use stays when room is needed.
-    let copies = LightCopies::new(&folder).unwrap();
+    let copies = LightCopies::new(&folder, u64::MAX).unwrap();
     copies.want(&moved);
     assert_eq!(settled(&copies, &moved), second);
     copies.tidy(0).unwrap();
@@ -82,7 +82,7 @@ fn a_copy_is_found_again_and_a_changed_film_gets_a_new_one() {
 #[test]
 fn a_small_film_needs_no_copy_and_a_missing_one_says_so() {
     let dir = tempfile::tempdir().unwrap();
-    let copies = LightCopies::new(dir.path()).unwrap();
+    let copies = LightCopies::new(dir.path(), u64::MAX).unwrap();
     let gone = dir.path().join("gone.mov");
     copies.want(&gone);
     assert!(matches!(settled(&copies, &gone), CopyState::Failed(MediaError::Missing(_))));
@@ -92,7 +92,7 @@ fn a_small_film_needs_no_copy_and_a_missing_one_says_so() {
 #[test]
 fn a_copy_that_is_asked_for_comes_even_when_the_film_was_thought_light_enough() {
     let dir = tempfile::tempdir().unwrap();
-    let copies = LightCopies::new(dir.path()).unwrap();
+    let copies = LightCopies::new(dir.path(), u64::MAX).unwrap();
     copies.want(&film("film_rate.mp4"));
     copies.want_always(&film("film_rate.mp4"));
     assert!(matches!(settled(&copies, &film("film_rate.mp4")), CopyState::Ready(_)));
@@ -101,7 +101,7 @@ fn a_copy_that_is_asked_for_comes_even_when_the_film_was_thought_light_enough() 
 #[test]
 fn a_copy_waits_while_he_plays_and_stops_when_the_app_closes() {
     let dir = tempfile::tempdir().unwrap();
-    let copies = LightCopies::new(dir.path()).unwrap();
+    let copies = LightCopies::new(dir.path(), u64::MAX).unwrap();
     copies.pause(true);
     copies.want_always(&film("h264_groups.mov"));
     std::thread::sleep(std::time::Duration::from_millis(100));
@@ -175,4 +175,33 @@ fn a_list_keeps_only_the_picture_it_shows() {
     assert_eq!(number(&picture), 9);
     assert!(pool.peek(&shown).is_some());
     assert!(pool.peek(&before).is_none(), "one that was decoded on the way was kept");
+}
+
+#[test]
+fn copies_are_tidied_after_each_new_one_and_never_one_in_use() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = dir.path().join("0000.mov");
+    std::fs::write(&old, "an old copy that nobody uses").unwrap();
+    let copies = LightCopies::new(dir.path(), 1).unwrap();
+    copies.want_always(&film("film_rate.mp4"));
+    let CopyState::Ready(new) = settled(&copies, &film("film_rate.mp4")) else { panic!("no copy") };
+    let began = std::time::Instant::now();
+    while old.exists() && began.elapsed().as_secs() < 10 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(!old.exists() && new.exists());
+}
+
+#[test]
+fn a_file_that_was_held_for_a_moment_is_tried_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.mov");
+    std::fs::write(&path, "half of it").unwrap();
+    let pool = MediaPool::new(1 << 26, None).unwrap();
+    let wanted = Want { path: path.as_path().into(), frame: Frame(5), purpose: Purpose::Watch };
+    assert!(pool.get(&wanted).is_err());
+    std::fs::copy(film("film_rate.mp4"), &path).unwrap();
+    assert!(pool.get(&wanted).is_err(), "not at once: a film that is broken is asked for in every frame");
+    std::thread::sleep(std::time::Duration::from_millis(5100));
+    assert!(pool.get(&wanted).is_ok());
 }

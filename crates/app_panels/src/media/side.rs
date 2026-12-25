@@ -29,6 +29,7 @@ impl Media {
         }
         let mut inside = ui.new_child(app_ui_kit::UiBuilder::new().max_rect(room).id_salt("places"));
         inside.shrink_clip_rect(room.expand(tokens::HAIRLINE));
+        let mut end = room.top();
         scroll::down(&mut inside, "places", |ui| {
             self.built_in(ui, desk);
             self.bins_head(ui, desk);
@@ -46,7 +47,21 @@ impl Media {
                     self.menus.open(ui.ctx(), Which::Place(place), at);
                 }
             }
+            end = ui.cursor().top();
         });
+        let empty = room.with_min_y(end.max(room.top()));
+        if empty.is_positive() {
+            self.bins_come_out(ui, desk, empty);
+        }
+    }
+
+    /// Bins let go here come out of the bin they are in.
+    fn bins_come_out(&mut self, ui: &Ui, desk: &mut Desk, rect: Rect) {
+        let bins = carry::carried(ui.ctx()).filter(|t| t.iter().all(|t| matches!(t, Thing::Bin(_))));
+        if bins.is_some() && carry::over(ui, rect).is_some() {
+            lit(ui, rect);
+            self.drop_in(ui, desk, rect, None);
+        }
     }
 
     fn built_in(&mut self, ui: &mut Ui, desk: &mut Desk) {
@@ -96,12 +111,7 @@ impl Media {
             let done = desk.app.new_bin(None);
             desk.check(done);
         }
-        // Bins let go here come out of the bin they are in.
-        let bins = carry::carried(ui.ctx()).filter(|t| t.iter().all(|t| matches!(t, Thing::Bin(_))));
-        if bins.is_some() && carry::over(ui, rect).is_some() {
-            lit(ui, rect);
-            self.drop_in(ui, desk, rect, None);
-        }
+        self.bins_come_out(ui, desk, rect);
     }
 
     fn bins(&mut self, ui: &mut Ui, desk: &mut Desk, parent: Option<BinId>, level: usize) {
@@ -192,6 +202,8 @@ impl Media {
         if carry::carried(ui.ctx()).is_some_and(|t| welcome(&t)) && carry::over(ui, rect).is_some() {
             lit(ui, rect);
             self.drop_in(ui, desk, rect, to.flatten());
+        } else if row.place == MediaPlace::All {
+            self.bins_come_out(ui, desk, rect);
         }
         response
     }

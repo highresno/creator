@@ -70,7 +70,11 @@ pub(super) fn new_graph(e: &mut Edit<'_>, fps: Fps) -> Result<GraphId, EditError
 
 /// Not when all he picked is locked.
 fn can_make(app: &App) -> Result<(), Reason> {
-    when(app.selected().is_empty() || !app.targets().is_empty(), "locked")
+    if app.selected().is_empty() {
+        return Ok(());
+    }
+    when(!app.targets().is_empty(), "locked")?;
+    when(!app.with_picture().is_empty(), "no_picture")
 }
 
 fn own_graph(app: &App) -> Result<(), Reason> {
@@ -96,7 +100,7 @@ fn effects(app: &App, project: &Project, lead: Option<ItemId>) -> Vec<(LayerId, 
         let picked = led.or_else(|| effects.iter().filter(is_nodes).find(|i| app.session.parts.contains(&i.id)));
         picked.or_else(|| effects.iter().find(is_nodes)).map(|i| i.id)
     };
-    app.targets().into_iter().map(|l| (l, own(l))).collect()
+    app.with_picture().into_iter().map(|l| (l, own(l))).collect()
 }
 
 /// Which effects get the graph. The other layers get a new effect.
@@ -123,7 +127,10 @@ impl App {
     ) -> Result<(), EditError> {
         let project = Arc::clone(self.store.project());
         let all = effects(self, &project, lead).into_iter();
-        let on: Vec<_> = all.map(|(l, e)| (l, e.filter(|e| takes(&project, *e)))).collect();
+        let on = all.map(|(l, e)| (l, e.filter(|e| takes(&project, *e))));
+        // Sound has nothing for nodes to work on.
+        let can = |l: LayerId| project.layer(l).is_some_and(|l| l.kind.has_picture());
+        let on: Vec<_> = on.filter(|(layer, effect)| effect.is_some() || can(*layer)).collect();
         if on.is_empty() && lead.is_some() {
             return Err(EditError::Locked);
         }

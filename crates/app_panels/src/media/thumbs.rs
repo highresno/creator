@@ -27,9 +27,13 @@ pub fn picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along:
     let wave = if sound && !entry.missing { desk.waves.file(painter.ctx(), &desk.app, item) } else { None };
     if let Some(wave) = wave {
         waveform::whole(painter, rect, &wave, item.facts.seconds, tokens::TEXT_MUTED);
-    } else if seen == Seen::Nothing && !entry.missing {
+    } else if matches!(seen, Seen::Nothing | Seen::Broken) && !entry.missing {
         let size = (rect.height() * 0.4).min(tokens::ICON_EMPTY);
-        icons::icon(painter, kind_icon(entry.kind), rect.center(), size, tokens::TEXT_MUTED);
+        let (icon, color) = match seen {
+            Seen::Broken => ("warning", tokens::DANGER),
+            _ => (kind_icon(entry.kind), tokens::TEXT_MUTED),
+        };
+        icons::icon(painter, icon, rect.center(), size, color);
     }
     line(painter, rect, along);
 }

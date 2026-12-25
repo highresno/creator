@@ -536,3 +536,17 @@ fn the_graph_stays_when_he_lets_go_of_the_layer() {
     bench.settle();
     assert_eq!(graph(&mut bench).id, shown);
 }
+
+#[test]
+fn x_over_the_list_of_inputs_is_for_the_input_and_not_for_the_picked_node() {
+    let mut bench = bench();
+    bench.window().desk.app.add_input(GraphInput::value(Name::Word("port.value".into()), Value::Number(0.5))).unwrap();
+    pick(&mut bench, "gaussian_blur");
+    bench.settle();
+    let nodes = graph(&mut bench).nodes().len();
+    let first = row(&mut bench, 0);
+    bench.point(first[0], first[1]);
+    bench.settle();
+    bench.key(Modifiers::NONE, Key::X);
+    assert_eq!((graph(&mut bench).nodes().len(), inputs(&mut bench).len()), (nodes, 0));
+}

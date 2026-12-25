@@ -80,7 +80,7 @@ enum Shown {
 const HEAD: f32 = 80.0;
 const LIST: f32 = 168.0;
 const LIST_LEAST: f32 = 96.0;
-const VALUES_LEAST: f32 = 160.0;
+const VALUES_LEAST: f32 = 204.0;
 
 impl Section {
     fn of(kind: &LayerKind) -> &'static [Self] {
@@ -122,7 +122,9 @@ impl Properties {
         head::show(ui, desk, layer, top);
         let shown = self.shown(desk, layer);
         let mut left = rest.left();
-        if self.list.open {
+        // Where names and numbers would have no room beside it, it gives way.
+        let has_list = self.list.open && rest.width() >= LIST_LEAST + VALUES_LEAST;
+        if has_list {
             // In a narrow panel the list gives way, not the numbers. It is as wide as he left it when there is room again.
             let widest = (rest.width() - VALUES_LEAST).max(LIST_LEAST);
             let width = self.list.width.min(widest);
@@ -139,7 +141,7 @@ impl Properties {
             left = list.right() + tokens::HAIRLINE;
         }
         self.known.clone_from(&desk.app.session.parts);
-        self.values(ui, desk, layer, rest.with_min_x(left), &shown);
+        self.values(ui, desk, layer, rest.with_min_x(left), (&shown, has_list));
         self.look = None;
         solo(ui, desk, body);
     }
@@ -152,7 +154,11 @@ impl Properties {
     /// Moves the list that is being drawn to the first of these places, when he asked for it.
     fn bring_into_view(&self, ui: &Ui, start: f32, picked: Option<Rect>) {
         match (self.look, picked) {
-            (Some(Look::Picked), Some(rect)) => ui.scroll_to_rect(rect, None),
+            // Of one that is higher than the panel he sees the beginning.
+            (Some(Look::Picked), Some(rect)) => {
+                let is_high = rect.height() > ui.clip_rect().height();
+                ui.scroll_to_rect(rect, is_high.then_some(Align::Min));
+            }
             (Some(_), _) => {
                 let top = Rect::from_min_size(pos2(ui.max_rect().left(), start), vec2(1.0, 1.0));
                 ui.scroll_to_rect(top, Some(Align::Min));
@@ -195,10 +201,17 @@ impl Properties {
         own.chain(parts.into_iter().map(Shown::Part)).collect()
     }
 
-    fn values(&mut self, ui: &mut Ui, desk: &mut Desk, layer: &Layer, place: Rect, shown: &[Shown]) {
+    fn values(
+        &mut self,
+        ui: &mut Ui,
+        desk: &mut Desk,
+        layer: &Layer,
+        place: Rect,
+        (shown, has_list): (&[Shown], bool),
+    ) {
         let mut inner = ui.new_child(UiBuilder::new().max_rect(place).id_salt("values"));
         // What is alone needs no heading: the list says what it is.
-        let headings = shown.len() > 1 || !self.list.open;
+        let headings = shown.len() > 1 || !has_list;
         scroll::down(&mut inner, "values", |ui| {
             let place = ui.max_rect().shrink2(vec2(tokens::SPACE_2, 0.0));
             let mut top = ui.cursor().top() + tokens::SPACE_2;

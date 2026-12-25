@@ -59,6 +59,7 @@ impl Nodes {
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect) {
         desk.app.keep_shown_graph();
+        desk.app.session.nodes.over_line = None;
         let has_side = !desk.app.session.nodes.side_closed && desk.app.shown_graph().is_some();
         let beside = if has_side { tokens::NODES_SIDE.min(body.width() / 2.0) } else { 0.0 };
         let (canvas, side) = body.split_left_right_at_x(body.right() - beside);

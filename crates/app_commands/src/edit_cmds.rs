@@ -11,14 +11,16 @@ use std::sync::Arc;
 pub fn commands() -> Vec<Command> {
     vec![
         Command::new("edit.undo", Need::Undo, ActsOn::NotLayers, |app| {
-            let name = app.store.next_undo().map(words_of);
-            step(app, app_project::Store::undo);
+            let Some(last) = app.store.next_undo() else { return Ok(()) };
+            let (name, [to, from]) = (words_of(last), last.places().map(Place::clone));
+            step(app, app_project::Store::undo, &from, &to);
             app.tell_step("message.undid", name);
             Ok(())
         }),
         Command::new("edit.redo", Need::Redo, ActsOn::NotLayers, |app| {
-            let name = app.store.next_redo().map(words_of);
-            step(app, app_project::Store::redo);
+            let Some(next) = app.store.next_redo() else { return Ok(()) };
+            let (name, [from, to]) = (words_of(next), next.places().map(Place::clone));
+            step(app, app_project::Store::redo, &from, &to);
             app.tell_step("message.redid", name);
             Ok(())
         }),
@@ -41,14 +43,25 @@ pub fn commands() -> Vec<Command> {
 }
 
 /// What changed is always on screen: undo opens the comp it happened in, and the graph if that is what changed. Layers
-/// and parts that come back are picked, as they were when he deleted them.
-fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
+/// and parts that come back are picked, as they were when he deleted them. When all that was picked is gone, what was
+/// picked there is picked. A step that moved the playhead moves it back, unless he has moved it since.
+fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>, from: &Place, to: &Place) {
     let before = Arc::clone(app.store.project());
+    let is_there = (app.session.comp, app.session.frame) == (from.comp, from.frame);
+    let solo = there(&app.session.timeline.solo.layers, &before);
+    let is_solo_as_left = solo == there(&from.solo, &before);
     let place = go(&mut app.store);
-    app.show_after_undo(place);
+    app.show_after_undo(place.as_ref());
+    if is_there && from.comp == to.comp && from.frame != to.frame {
+        app.go_to(to.frame);
+    }
     let was_there = app.comp().filter(|c| before.comp(c.id).is_some());
     let back: Vec<_> = was_there.into_iter().flat_map(|c| c.layers()).map(|l| l.id).collect();
     let back: Vec<_> = back.into_iter().filter(|l| before.layer(*l).is_none()).collect();
+    // One that was alone went with what is taken back now, so it is alone again.
+    if is_solo_as_left && back.iter().any(|l| to.solo.contains(l)) {
+        app.session.timeline.solo.layers = there(&to.solo, &Arc::clone(app.store.project()));
+    }
     if back.is_empty() {
         let layers = app.targets().into_iter().filter_map(|l| app.store.project().layer(l));
         let parts = layers.flat_map(|l| l.items.all()).map(|(_, part)| part.id);
@@ -61,10 +74,27 @@ fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
     } else {
         app.pick(back);
     }
+    pick_as_then(app, to);
     let graph = place.and_then(|p| p.graph);
     if let Some(graph) = graph.filter(|g| app.store.project().graph(*g) != before.graph(*g)) {
         app.reveal_graph(graph);
     }
+}
+
+fn there(layers: &BTreeSet<LayerId>, project: &Project) -> BTreeSet<LayerId> {
+    layers.iter().copied().filter(|l| project.layer(*l).is_some()).collect()
+}
+
+fn pick_as_then(app: &mut App, then: &Place) {
+    let Some(comp) = app.comp() else { return };
+    let is_here = |l: &&LayerId| comp.layer(**l).is_some();
+    if app.session.picked.is_empty() || app.session.picked.iter().any(|l| is_here(&l)) {
+        return;
+    }
+    let active = app.session.active.filter(|a| comp.layer(*a).is_some());
+    let picked: Vec<_> = then.picked.iter().filter(is_here).copied().collect();
+    app.pick(picked);
+    app.session.active = active.filter(|a| app.session.picked.contains(a)).or(app.session.active);
 }
 
 /// Keyframes and markers that came back are picked again, so the next X is about them and not about their clips.
@@ -105,12 +135,12 @@ fn words_of(step: &Step) -> String {
 
 impl App {
     /// It may have happened where he does not look.
-    fn tell_step(&mut self, label: &'static str, name: Option<String>) {
-        self.notices.push(Notice::done(label, name.unwrap_or_default()));
+    fn tell_step(&mut self, label: &'static str, name: String) {
+        self.notices.push(Notice::done(label, name));
     }
 
     /// Opens the comp where something was taken back or done again.
-    pub(crate) fn show_after_undo(&mut self, place: Option<Place>) {
+    pub(crate) fn show_after_undo(&mut self, place: Option<&Place>) {
         let there = |comp: &app_project::CompId| self.store.project().comp(*comp).is_some();
         let comp = place.and_then(|p| p.comp).filter(there);
         if let Some(comp) = comp {

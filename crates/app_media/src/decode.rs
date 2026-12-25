@@ -249,13 +249,14 @@ pub(crate) fn layout(format: Pixel) -> Option<Layout> {
     }
 }
 
-pub(crate) fn coding(space: color::Space, range: color::Range, height: u32) -> Coding {
+pub(crate) fn coding(space: color::Space, range: color::Range, size: [u32; 2]) -> Coding {
     let matrix = match space {
         color::Space::BT709 => Matrix::Rec709,
         color::Space::BT2020NCL | color::Space::BT2020CL => Matrix::Rec2020,
         color::Space::SMPTE170M | color::Space::BT470BG | color::Space::FCC => Matrix::Rec601,
-        // Not said: small pictures come from the time of tube television.
-        _ if height < 720 => Matrix::Rec601,
+        // Not said: pictures of that size come from the time of tube television. A wide one that is low is a cut of a new
+        // film.
+        _ if size[0] < 1280 && size[1] <= 576 => Matrix::Rec601,
         _ => Matrix::Rec709,
     };
     Coding { matrix, full_range: range == color::Range::JPEG }
@@ -268,7 +269,8 @@ pub(crate) fn range(format: Pixel, said: color::Range) -> color::Range {
 }
 
 fn to_picture(mut frame: frame::Video, convert: &mut Option<Scaler>) -> Result<Picture, MediaError> {
-    let coding = coding(frame.color_space(), range(frame.format(), frame.color_range()), frame.height());
+    let coding =
+        coding(frame.color_space(), range(frame.format(), frame.color_range()), [frame.width(), frame.height()]);
     // The J formats are the same planes with the full range in their name. The scaler would then change the numbers.
     match frame.format() {
         Pixel::YUVJ420P => frame.set_format(Pixel::YUV420P),
@@ -360,4 +362,16 @@ fn turned(picture: Picture, turns: u8, convert: &mut Option<Scaler>) -> Result<P
     let [w, h] = picture.size();
     let size = if turns == 2 { [w, h] } else { [h, w] };
     Ok(Picture::own(size, picture.layout(), picture.coding(), planes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_film_that_does_not_say_how_it_is_coded_is_old_only_when_it_is_small_both_ways() {
+        let of = |size| coding(color::Space::Unspecified, color::Range::MPEG, size).matrix;
+        assert_eq!([[720, 576], [640, 480], [576, 320]].map(of), [Matrix::Rec601; 3]);
+        assert_eq!([[1920, 540], [1280, 544], [576, 1024], [960, 720]].map(of), [Matrix::Rec709; 4]);
+    }
 }

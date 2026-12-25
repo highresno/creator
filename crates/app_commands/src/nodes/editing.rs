@@ -12,12 +12,20 @@ use app_project::{Edit, EditError, Graph, GraphId, Item, ItemId, ParamKey};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+/// The line under the pointer, or what is picked.
+fn delete_pointed(app: &mut App) -> Result<(), EditError> {
+    match app.session.nodes.over_line.take() {
+        Some(line) => app.delete_line(&line),
+        None => delete(app, "step.delete_nodes"),
+    }
+}
+
 pub(super) fn commands() -> Vec<Command> {
     let on = |id: &str, need: fn(&App) -> Result<(), Reason>, run: fn(&mut App) -> Result<(), EditError>| {
         Command::new(id, Need::Check(need), ActsOn::NotLayers, run)
     };
     vec![
-        on("nodes.delete", can_delete, |app| delete(app, "step.delete_nodes")),
+        on("nodes.delete", can_delete, delete_pointed),
         on("nodes.duplicate", can_copy, |app| {
             let nodes = to_copy(app);
             app.add_to_graph(What::Copies(nodes), None)
@@ -158,6 +166,14 @@ fn picked(app: &App, fits: impl Fn(&str) -> bool) -> Vec<ItemId> {
 
 /// The Output stays, and so does the last Inputs node.
 fn can_delete(app: &App) -> Result<(), Reason> {
+    a_graph(app)?;
+    if let Some(line) = &app.session.nodes.over_line {
+        return app.can_delete_line(line);
+    }
+    can_delete_picked(app)
+}
+
+fn can_delete_picked(app: &App) -> Result<(), Reason> {
     a_graph(app)?;
     let picked = app.picked_nodes();
     when(!picked.is_empty(), "no_node_selected")?;

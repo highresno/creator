@@ -64,7 +64,7 @@ impl FormDrag {
     }
 
     pub fn end(self, app: &mut App) -> Result<(), EditError> {
-        let Some([middle, size]) = self.now.filter(|[_, [w, h]]| *w >= 1.0 || *h >= 1.0) else { return Ok(()) };
+        let Some([middle, size]) = self.now.filter(|[_, [w, h]]| *w >= 1.0 && *h >= 1.0) else { return Ok(()) };
         let new = NewShape {
             form: self.form,
             position: middle.map(tenths),

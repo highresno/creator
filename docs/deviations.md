@@ -4,6 +4,25 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | In a narrow Properties the list to the left gives way | The names of the values had no room | yes |
+| 2026-12-25 | The number beside a trim, slip or slide is how far the clip went, not the pointer | It went on when the clip had stopped | yes |
+| 2026-12-25 | Undo and redo also bring back what was picked, what was in solo and where the playhead stood | He had to pick and find his way back himself | yes |
+| 2026-12-25 | Undo goes 5 000 steps back | It had no end and could take all memory | no |
+| 2026-12-25 | The marks for keyframes stand along the bottom of a clip | They lay under its name and its picture | yes |
+| 2026-12-25 | A film clip has the colour of the middle of the film | It changed while he trimmed | yes |
+| 2026-12-25 | The timeline shows the whole comp when it gets another length | The end was out of sight | yes |
+| 2026-12-25 | A click on a handle, without a drag, picks the layer under it | Nothing happened | yes |
+| 2026-12-25 | A layer that is made very thin can be clicked a little beside it | It was almost impossible to hit | no |
+| 2026-12-25 | A copy of a name of his own gets a number: Sign, Sign 2 | Both were called Sign | yes |
+| 2026-12-25 | The anchor of a line he draws with the pen follows its middle | It stood where the first point was | yes |
+| 2026-12-25 | A new mask for an effect begins with a box around the layer | It was empty, and Feather did nothing | yes |
+| 2026-12-25 | Enter in the field for a colour keeps it and closes the picker | Esc after it took the colour away | yes |
+| 2026-12-25 | What counts something, such as copies and points, has no decimals | 2.4 copies was shown and drawn as 2 | yes |
+| 2026-12-25 | Clear guides is grey while the guides are locked | It deleted them | yes |
+| 2026-12-25 | A film that waits for Blender says for which frame, and for how long | It stood still without a word | yes |
+| 2026-12-25 | A Blender scene without a camera, or with pictures that are gone, says so when it comes in | He first saw it in the finished film | yes |
+| 2026-12-25 | The time left of an export is reckoned from the last ten frames | A slow end was not in it | yes |
+| 2026-12-25 | Why an Output failed stands on the node, red | It was cut off in the list | yes |
 | 2026-12-25 | Nodes that are too far away to be read show only their colour, shape and small picture, with no words, fields or sockets | A graph with hundreds of nodes made the window slow | yes |
 | 2026-12-25 | Blender makes the finished picture under the playhead first, and the quick ones around it after | The quick one could take longer than the finished one | yes |
 | 2026-12-25 | The small picture of the comp in Properties waits while it plays or he scrubs | The whole comp was drawn twice for each frame | yes |

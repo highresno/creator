@@ -4,9 +4,9 @@ use crate::export::state;
 use app_commands::{ExportProgress, FileRequest};
 use app_project::{Address, ItemId, Thing};
 use app_ui_kit::buttons::{Button, Look, small_dropdown, tip, word_button};
-use app_ui_kit::paint::{progress, text_in};
+use app_ui_kit::paint::{progress, text_in, width};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Desk, Rect, Ui, vec2};
+use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, vec2};
 
 /// Its name; the whole path when he points at it. A click opens the system's window.
 pub(super) fn file(ui: &Ui, desk: &mut Desk, output: ItemId, row: Rect) {
@@ -52,6 +52,14 @@ pub(super) fn export(ui: &mut Ui, desk: &mut Desk, output: ItemId, row: Rect) {
         if tip(folder, app_labels::text("export.show"), None).clicked() {
             desk.app.file_requests.push(FileRequest::ShowFilm(output));
         }
+    }
+    let mut room = room;
+    if let Some(why) = desk.app.film_trouble(output) {
+        let wide = width(ui.painter(), app_labels::text("export.start"), Type::LabelStrong) + 2.0 * tokens::SPACE_2;
+        let (words, button) = room.split_left_right_at_x(room.right() - wide);
+        text_in(ui.painter(), words, Align2::LEFT_CENTER, &why, Type::Label, tokens::DANGER);
+        tip(ui.interact(words, id.with("why"), Sense::hover()), &why, None);
+        room = button;
     }
     ui.scope(|ui| {
         if !desk.app.can_start_film(output) {

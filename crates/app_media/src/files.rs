@@ -77,7 +77,7 @@ impl<Ask: Send + 'static> Files<Ask> {
     /// `copies` = the app's own folder for light copies; without one the originals are watched. `most_bytes` is the
     /// memory for decoded pictures.
     pub fn start(copies: Option<&Path>, most_bytes: usize, wake: Wake) -> Result<Self, MediaError> {
-        let copies = copies.map(LightCopies::new).transpose()?.map(Arc::new);
+        let copies = copies.map(|folder| LightCopies::new(folder, MOST_COPIES)).transpose()?.map(Arc::new);
         let pool = Arc::new(MediaPool::new(most_bytes, copies.clone())?);
         let arrived = wake.clone();
         pool.on_arrival(move || arrived());

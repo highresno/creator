@@ -7,7 +7,8 @@ use crate::App;
 use app_geom::{Mat3, Point};
 use app_path::{Form, NewShape, Part, PointAt, center_path, change_points, nearest, reverse, set_handle};
 use app_project::content::{Contour, Path, PathPoint};
-use app_project::{Edit, EditError, Expressions, ItemId, Thing, Value};
+use app_project::{Address, Edit, EditError, Eval, Expressions, Family, ItemId, LayerKind, Moment, Thing, Value};
+use app_time::Frame;
 use kurbo::CubicBez;
 use std::sync::Arc;
 
@@ -75,7 +76,7 @@ impl App {
             // A layer that was made for it goes too, and there is nothing to undo.
             if let Some(before) = self.session.pen_from.take().filter(|b| self.store.can_forget(*b, &[NEW, HANDLE])) {
                 let place = self.store.forget_since(before);
-                self.show_after_undo(place);
+                self.show_after_undo(place.as_ref());
                 return Ok(true);
             }
             let (thing, frame) = (Thing::Item(shape.id()), self.session.frame);
@@ -287,5 +288,25 @@ fn change(
 ) -> Result<Landed, EditError> {
     change_points(e, shape, code, change)?;
     center_path(e, shape)?;
+    center_own_layer(e, shape)?;
     Ok(Landed::default())
+}
+
+/// The layer that was made for this line turns and scales around the middle of it, also as it grows. One he has moved,
+/// turned or keyed stays as he has it.
+fn center_own_layer(e: &mut Edit<'_>, shape: ItemId) -> Result<(), EditError> {
+    let project = e.project();
+    let Some(Thing::Layer(id)) = project.holder(shape) else { return Ok(()) };
+    let (Some(layer), Some(comp)) = (project.layer(id), project.comp_of(Thing::Layer(id))) else { return Ok(()) };
+    let is_alone = project.items(Thing::Layer(id)).is_some_and(|i| i.of(Family::Shape).len() == 1);
+    let place = ["anchor", "position"].map(|param| Address::layer(id, param));
+    let is_plain = place.iter().all(|at| project.prop(at).is_none_or(|p| p.keys.is_empty() && p.drivers.is_empty()));
+    if layer.kind != LayerKind::Vector || !is_alone || !is_plain || layer.parent.is_some() || layer.is_in_space() {
+        return Ok(());
+    }
+    if Eval::new(project).flat_matrix(id, Moment::new(comp.id, Frame(0))) != Mat3::IDENTITY {
+        return Ok(());
+    }
+    let Some(middle) = project.value(&Address::new(Thing::Item(shape), "position"), Frame(0)) else { return Ok(()) };
+    place.iter().try_for_each(|at| e.change_value(at, Frame(0), &middle, false))
 }

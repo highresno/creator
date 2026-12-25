@@ -21,7 +21,7 @@ use crate::{FreeView, Operation, ViewSettings};
 use app_path::PointAt;
 use app_project::{
     Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Memory, Moment,
-    ParamKey, Place, RulerGuideId, Store, StoreId, Thing, Value,
+    ParamKey, Place, RulerGuideId, Runner, Store, StoreId, Thing, Value,
 };
 use app_text::{Fonts, Measuring};
 use app_time::Frame;
@@ -140,6 +140,15 @@ impl Notice {
         match names {
             [name] => Self::done(one, name.clone()),
             _ => Self::done(many, names.len().to_string()),
+        }
+    }
+
+    /// What happened to so many. `None` = to none. The words for one stand alone.
+    pub(crate) fn of_so_many(one: &'static str, many: &'static str, count: usize) -> Option<Self> {
+        match count {
+            0 => None,
+            1 => Some(Self::new(one, "")),
+            _ => Some(Self::new(many, count.to_string())),
         }
     }
 
@@ -460,6 +469,7 @@ impl App {
         self.fonts = Arc::clone(&fonts);
         if let Some(runner) = self.runner.clone() {
             self.expressions = Some(Arc::new(Measuring { runner, fonts }));
+            self.store.run_expressions(Runner(self.expressions.clone()));
         }
         self.memory.take();
     }
@@ -489,7 +499,13 @@ impl App {
     }
 
     pub fn place(&self) -> Place {
-        Place { comp: self.session.comp, graph: self.shown_graph().map(|g| g.graph) }
+        Place {
+            comp: self.session.comp,
+            graph: self.shown_graph().map(|g| g.graph),
+            frame: self.session.frame,
+            picked: self.session.picked.clone(),
+            solo: self.session.timeline.solo.layers.clone(),
+        }
     }
 
     pub fn pick(&mut self, layers: impl IntoIterator<Item = LayerId>) {

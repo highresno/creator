@@ -120,7 +120,7 @@ impl FilterField {
             ui.ctx().memory_mut(|m| m.request_focus(id));
         }
         let was_empty = words.is_empty();
-        let typed = bare(ui, id, typing, words, Type::Menu, Align::LEFT);
+        let typed = bare(ui, id, typing, words, Type::Menu, Align::LEFT).accessible_name(hint);
 
         let mut left = field.right() - after;
         if !count.is_empty() {

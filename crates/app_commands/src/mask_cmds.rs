@@ -1,7 +1,7 @@
 //! Masks and who uses them. A mask belongs to the comp and is shared: what is drawn in it changes for every effect that
 //! points at it, while feather, expand, invert and opacity belong to each of those effects.
 
-use crate::drawing::{MASK, add_mask_on, can_be_masked, use_mask};
+use crate::drawing::{MASK, add_mask_on, use_mask};
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest, ViewTool};
 use app_geom::tenths;
@@ -11,7 +11,7 @@ use app_time::Frame;
 use std::collections::BTreeSet;
 
 pub fn commands() -> Vec<Command> {
-    let masked = Need::Check(some_maskable);
+    let masked = Need::Check(some_picture);
     vec![
         Command::new("mask.new", masked, ActsOn::AllSelected, App::mask_layers),
         Command::new("mask.gradient", masked, ActsOn::AllSelected, |app| {
@@ -42,16 +42,16 @@ pub fn commands() -> Vec<Command> {
 
 fn some_paintable(app: &App) -> Result<(), Reason> {
     when(app.free_view().is_none(), "in_free_view")?;
-    some_maskable(app)
+    some_picture(app)
 }
 
-fn some_maskable(app: &App) -> Result<(), Reason> {
+pub(crate) fn some_picture(app: &App) -> Result<(), Reason> {
     Need::Targets.check(app)?;
-    when(!app.maskable().is_empty(), "not_for_this_layer")
+    when(!app.with_picture().is_empty(), "no_picture")
 }
 
 fn some_mask(app: &App) -> Result<(), Reason> {
-    some_maskable(app)?;
+    some_picture(app)?;
     when(app.comp().is_some_and(|c| c.masks().next().is_some()), "no_masks")
 }
 
@@ -65,10 +65,15 @@ fn some_unused(app: &App) -> Result<(), Reason> {
     when(!app.unused_masks().is_empty(), "no_unused_masks")
 }
 
+fn rectangle(e: &mut Edit<'_>, mask: MaskId, position: [f64; 2], size: [f64; 2]) -> Result<ItemId, EditError> {
+    let new = NewShape { form: Form::Rectangle, position, size, path: Default::default(), look: Vec::new() };
+    add_shape(e, Thing::Mask(mask), new)
+}
+
 impl App {
-    /// The picked layers that have a picture to cut.
-    fn maskable(&self) -> Vec<LayerId> {
-        let layer = |l: &LayerId| self.store.project().layer(*l).is_some_and(|l| can_be_masked(&l.kind));
+    /// The picked layers that have a picture, to cut or to put an effect on.
+    pub(crate) fn with_picture(&self) -> Vec<LayerId> {
+        let layer = |l: &LayerId| self.store.project().layer(*l).is_some_and(|l| l.kind.has_picture());
         self.targets().into_iter().filter(layer).collect()
     }
 
@@ -102,14 +107,12 @@ impl App {
     /// Every picked layer gets a mask of its own with a rectangle around what is seen of it.
     fn mask_layers(&mut self) -> Result<(), EditError> {
         let all: Vec<_> =
-            self.maskable().into_iter().map(|l| (l, self.empty_mask_effect(l), self.middle_and_size(l))).collect();
+            self.with_picture().into_iter().map(|l| (l, self.empty_mask_effect(l), self.middle_and_size(l))).collect();
         let (effects, shapes) = self.store.edit("mask.new", self.place(), |e| {
             let (mut made, mut shapes) = (BTreeSet::new(), Vec::new());
             for (layer, effect, (position, size)) in all {
                 let (mask, effect) = add_mask_on(e, layer, effect)?;
-                let new =
-                    NewShape { form: Form::Rectangle, position, size, path: Default::default(), look: Vec::new() };
-                shapes.push(add_shape(e, Thing::Mask(mask), new)?);
+                shapes.push(rectangle(e, mask, position, size)?);
                 made.insert(effect);
             }
             Ok((made, shapes))
@@ -128,7 +131,7 @@ impl App {
     /// A gradient or another layer: in the open mask of each picked layer, or in a new one.
     fn add_mask_part(&mut self, step: &'static str, kind: &'static str) -> Result<(), EditError> {
         let all: Vec<_> = self
-            .maskable()
+            .with_picture()
             .into_iter()
             .map(|l| (l, self.masks_picked_on(l).next(), self.empty_mask_effect(l), self.middle_and_size(l)))
             .collect();
@@ -199,7 +202,7 @@ impl App {
 
     /// The picked layers share a mask that is there: each gets a Mask effect that uses it.
     pub fn link_mask(&mut self, mask: MaskId) -> Result<(), EditError> {
-        let all: Vec<_> = self.maskable().into_iter().map(|l| (l, self.empty_mask_effect(l))).collect();
+        let all: Vec<_> = self.with_picture().into_iter().map(|l| (l, self.empty_mask_effect(l))).collect();
         let effects = self.store.edit("mask.link", self.place(), |e| {
             let link = |(layer, effect): &(LayerId, Option<ItemId>)| {
                 let effect = match effect {
@@ -214,15 +217,22 @@ impl App {
         Ok(())
     }
 
-    /// An empty mask for the effect with this Mask field, and one for the same effect on every other picked layer. What
-    /// is drawn next goes into it.
+    /// A new mask for the effect with this Mask field, and one for the same effect on every other picked layer, each
+    /// with a rectangle around what is seen of its layer. What is drawn next goes into it.
     pub fn give_new_mask(&mut self, at: &Address) -> Result<(), EditError> {
-        self.each_mask_field("mask.new", at, |e, layer, effect| add_mask_on(e, layer, Some(effect)).map(|_| ()))
+        let mut shapes = Vec::new();
+        self.each_mask_field("mask.new", at, |e, layer, effect, (position, size)| {
+            let (mask, _) = add_mask_on(e, layer, Some(effect))?;
+            shapes.push(rectangle(e, mask, position, size)?);
+            Ok(())
+        })?;
+        self.pick_shapes(shapes);
+        Ok(())
     }
 
     /// The effect no longer shares its mask: it gets one like it for itself.
     pub fn give_own_mask(&mut self, at: &Address) -> Result<(), EditError> {
-        self.each_mask_field("step.mask_own", at, |e, _, effect| {
+        self.each_mask_field("step.mask_own", at, |e, _, effect, _| {
             let at = Address::new(Thing::Item(effect), MASK);
             let Some(Value::Ref(Some(Thing::Mask(mask)))) = e.project().prop(&at).map(|p| p.base.clone()) else {
                 return Ok(());
@@ -236,15 +246,17 @@ impl App {
         &mut self,
         step: &'static str,
         at: &Address,
-        mut change: impl FnMut(&mut Edit<'_>, LayerId, ItemId) -> Result<(), EditError>,
+        mut change: impl FnMut(&mut Edit<'_>, LayerId, ItemId, ([f64; 2], [f64; 2])) -> Result<(), EditError>,
     ) -> Result<(), EditError> {
         let project = self.store.project();
         let field = |at: Address| {
             let Thing::Item(effect) = at.owner else { return None };
             let Some(Thing::Layer(layer)) = project.holder(effect) else { return None };
-            Some((layer, effect))
+            Some((layer, effect, self.middle_and_size(layer)))
         };
         let all: Vec<_> = self.same_value(at).into_iter().filter_map(field).collect();
-        self.store.edit(step, self.place(), |e| all.iter().try_for_each(|(layer, effect)| change(e, *layer, *effect)))
+        self.store.edit(step, self.place(), |e| {
+            all.iter().try_for_each(|(layer, effect, place)| change(e, *layer, *effect, *place))
+        })
     }
 }

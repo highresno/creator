@@ -113,6 +113,8 @@ pub struct CopiedClips {
     pub(crate) store: StoreId,
     pub(crate) project: Arc<Project>,
     pub(crate) layers: Vec<LayerId>,
+    /// The project right after they were cut out of it.
+    pub(crate) cut: Option<Arc<Project>>,
 }
 
 /// A picked keyframe: whose, which, and when.

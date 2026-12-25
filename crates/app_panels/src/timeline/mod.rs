@@ -42,8 +42,8 @@ pub struct Timeline {
     view: View,
     /// He has moved it himself: it no longer follows the size of the panel.
     moved: bool,
-    /// What everything was last fitted to: the comp, the room, and how many tracks are in use.
-    fitted: Option<(CompId, view::Room, usize)>,
+    /// What everything was last fitted to: the comp, the room, how many tracks are in use, and how long the comp is.
+    fitted: Option<(CompId, view::Room, usize, Span)>,
     /// The rows of values under each track in the picture before this.
     open: Vec<(TrackId, usize)>,
     before_solo: solo::Before,
@@ -210,15 +210,15 @@ impl Timeline {
             self.fit();
         }
         // Nothing moves away from under his hand.
-        let held = self.hand.doing().is_some() || !self.carried.is_empty();
+        let held = self.hand.doing().is_some() || !self.carried.is_empty() || desk.app.store.is_dragging();
         let used = view::used_tracks(comp);
-        let wanted = Some((comp.id, room, used));
+        let wanted = Some((comp.id, room, used, comp.range));
         if held {
             self.fitted = wanted;
         } else if self.moved {
             self.view.row = view::row_height(comp, self.view.scale, room);
         } else if self.fitted != wanted {
-            let same_room = self.fitted.is_some_and(|(_, before, _)| before == room);
+            let same_room = self.fitted.is_some_and(|(_, before, _, range)| (before, range) == (room, comp.range));
             self.fitted = wanted;
             let list = rows::list(&desk.app, comp);
             // A track more or less moves nothing, as long as he sees all of them.

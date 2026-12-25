@@ -17,8 +17,10 @@ pub enum Seen {
     Drawn,
     /// Not made yet: nothing or an older one was drawn.
     Coming,
-    /// The file has no picture or can not be read.
+    /// The file has no picture.
     Nothing,
+    /// It has one, but it can not be read.
+    Broken,
 }
 
 /// A picture is made in one of these sizes, so that zooming a little does not make it again.
@@ -32,6 +34,8 @@ struct Shown {
     /// The newest that was drawn of each file, in the same colours.
     newest: HashMap<Arc<Path>, SmallWant>,
     bytes: usize,
+    /// The colour of films, and the round of the file it is of.
+    colors: HashMap<Arc<Path>, (u64, Option<Color32>)>,
 }
 
 struct Ready {
@@ -54,6 +58,23 @@ pub fn poster(item: &MediaItem) -> Frame {
 /// The frame of a file at this many seconds.
 pub fn at(item: &MediaItem, seconds: f64) -> Frame {
     item.frame_at(seconds).unwrap_or_default()
+}
+
+/// What there is most of in the middle of a film, as a label colour. `None` = it is grey, or not known yet.
+pub fn film_color(ctx: &Context, desk: &Desk, item: &MediaItem) -> Option<Color32> {
+    let small = desk.app.files.small().filter(|_| item.scene.is_none())?;
+    let all = shown(ctx);
+    let mut all = all.lock().unwrap_or_else(PoisonError::into_inner);
+    let round = desk.app.files.round_of(Path::new(&item.path));
+    if let Some((_, color)) = all.colors.get(Path::new(&item.path)).filter(|(of, _)| *of == round) {
+        return *color;
+    }
+    let (profile, soft) = item.color();
+    let (path, frame) = (Path::new(&item.path).into(), at(item, item.facts.seconds / 2.0));
+    let want = SmallWant { path, frame, longest: SIZES[0], profile: profile.code, soft };
+    let color = small.peek(&want)?.ok().and_then(|picture| tokens::label_of(picture.pixels.as_flattened()));
+    all.colors.insert(want.path, (round, color));
+    color
 }
 
 enum Glance {
@@ -115,7 +136,7 @@ pub fn draw(painter: &Painter, desk: &Desk, item: &MediaItem, frame: Frame, rect
     } else if all.ready.get(&want).is_none_or(|r| r.round != round) {
         match small.peek(&want) {
             Some(Ok(picture)) => all.add(ctx, &want, &picture, round),
-            Some(Err(_)) => return Seen::Nothing,
+            Some(Err(_)) => return Seen::Broken,
             None => seen = Seen::Coming,
         }
     }

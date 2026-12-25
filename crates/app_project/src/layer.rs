@@ -67,6 +67,11 @@ impl LayerKind {
         [Self::Solid, Self::Empty, Self::Adjustment, Self::Text, Self::Vector, Self::Paint, Self::Camera]
     }
 
+    /// There is something of it to see, for an effect or a mask to work on.
+    pub fn has_picture(&self) -> bool {
+        !matches!(self, Self::Audio { .. } | Self::Empty | Self::Camera)
+    }
+
     /// The code name of the kind, for names, icons and search.
     pub fn code(&self) -> &'static str {
         match self {

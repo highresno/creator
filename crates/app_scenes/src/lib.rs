@@ -23,7 +23,7 @@ mod tracks;
 mod wire;
 mod work;
 
-pub use desk::RunState;
+pub use desk::{Making, RunState};
 pub use fault::SceneFault;
 pub use install::signs_folder;
 pub use link::{FinalsState, SceneLink, SceneSetup};

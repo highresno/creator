@@ -161,7 +161,10 @@ fn a_colour_can_be_written_and_kept() {
     bench.key(Modifiers::NONE, Key::Enter);
     let hex = app_ui_kit::tokens::picked(color(&mut bench));
     assert_eq!(hex.to_array(), [0xFF, 0x8A, 0x3D, 0xFF]);
-    bench.press(1520.0, 547.0);
+    // Enter kept it and closed the picker.
+    bench.press(COLOR[0], COLOR[1]);
+    // The colour he wrote is now among the last ones, over the saved.
+    bench.press(1520.0, 610.0);
     assert_eq!(bench.window().desk.app.shelf.swatches().len(), 10);
 }
 

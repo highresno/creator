@@ -2,17 +2,24 @@
 
 use crate::check::check;
 use crate::check_change::check_change;
-use crate::{Address, CompId, Edit, EditError, GraphId, LayerId, Project, Value};
+use crate::{Address, CompId, Edit, EditError, GraphId, LayerId, Project, Runner, Value};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// What was open, so undo and redo can show where something happened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// So many steps back are kept. Each of them may hold much that is nowhere else.
+const MOST_STEPS: usize = 5_000;
+
+/// What was open, where the playhead stood and what was picked, so undo and redo can show where something happened.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Place {
     pub comp: Option<CompId>,
     pub graph: Option<GraphId>,
+    pub frame: Frame,
+    pub picked: BTreeSet<LayerId>,
+    /// Those that were alone.
+    pub solo: BTreeSet<LayerId>,
 }
 
 /// Something he has asked another to do in the app: an AI. All it changes is one step, however many changes it takes.
@@ -34,6 +41,13 @@ pub struct Step {
     /// Joined with the next one that has the same number.
     join: Option<u64>,
     other: Arc<Project>,
+}
+
+impl Step {
+    /// Where he was before it, and after it.
+    pub fn places(&self) -> [&Place; 2] {
+        [&self.before, &self.after]
+    }
 }
 
 #[derive(Debug)]
@@ -59,9 +73,13 @@ pub struct Store {
     id: StoreId,
     now: Arc<Project>,
     done: Vec<Step>,
+    /// So many were there before them, and are forgotten.
+    forgotten: usize,
     undone: Vec<Step>,
     drag: Option<Drag>,
     revision: u64,
+    /// Goes up each time something is remembered, also when it joins the step before.
+    made: u64,
     /// How many steps there were when the playhead came to where it stands.
     here_since: usize,
     /// Nothing was held in this revision.
@@ -70,6 +88,7 @@ pub struct Store {
     repaired: Vec<String>,
     /// What is done now is done for this one.
     request: Option<Request>,
+    runner: Runner,
 }
 
 impl Store {
@@ -79,6 +98,11 @@ impl Store {
         let repaired = Edit::new(&mut project).modernise()?;
         project.homes = Arc::new(check(&project)?);
         Ok(Self { now: Arc::new(project), repaired, ..Self::default() })
+    }
+
+    /// What runs the code in values, so that a change can keep something where he sees it.
+    pub fn run_expressions(&mut self, runner: Runner) {
+        self.runner = runner;
     }
 
     /// Ids of things only mean something in the store they come from.
@@ -124,7 +148,7 @@ impl Store {
             return Err(EditError::Busy);
         }
         let before = Arc::clone(&self.now);
-        let (after, result) = changed(&before, change)?;
+        let (after, result) = changed(&before, &self.runner, change)?;
         self.show(after);
         self.remember(name, place, join, before);
         Ok(result)
@@ -136,12 +160,17 @@ impl Store {
         if self.request.is_some() {
             return;
         }
-        self.here_since = self.done.len();
+        self.here_since = self.steps();
         if self.drag.is_some() || self.let_go_at == Some(self.revision) {
             return;
         }
         let kept = self.without_held();
         if !Arc::ptr_eq(&kept, &self.now) {
+            // To take back a step that only made what is gone now would change nothing he can see.
+            while self.done.last().is_some_and(|step| let_go(&step.other).same_content(&kept)) {
+                self.done.pop();
+            }
+            self.here_since = self.steps();
             self.show(Arc::unwrap_or_clone(kept));
         }
         self.let_go_at = Some(self.revision);
@@ -165,22 +194,18 @@ impl Store {
 
     /// The project as a film shows it: what is only held between keys is not in it.
     pub fn without_held(&self) -> Arc<Project> {
-        let mut project = Project::clone(&self.now);
-        match Edit::new(&mut project).let_go_of_held() {
-            Ok(true) => Arc::new(project),
-            _ => Arc::clone(&self.now),
-        }
+        let_go(&self.now)
     }
 
     /// What a value showed when the playhead came to this frame. Of a thing made since then: when it was just made.
     pub fn value_before(&self, at: &Address, frame: Frame) -> Option<Value> {
-        let since = self.done.get(self.here_since..)?;
+        let since = self.since(self.here_since)?;
         since.iter().find_map(|step| Some(step.other.prop(at)?.keyed_value(frame.0 as f64)))
     }
 
     /// What would come of a change, without making it: to know if a button is grey.
     pub fn would<T>(&self, change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>) -> Result<T, EditError> {
-        changed(&self.now, change).map(|(_, result)| result)
+        changed(&self.now, &self.runner, change).map(|(_, result)| result)
     }
 
     /// The project as it would be after a change, to look at. Nothing is made and nothing is remembered.
@@ -188,7 +213,7 @@ impl Store {
         &self,
         change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>,
     ) -> Result<Arc<Project>, EditError> {
-        changed(&self.now, change).map(|(project, _)| Arc::new(project))
+        changed(&self.now, &self.runner, change).map(|(project, _)| Arc::new(project))
     }
 
     /// A change that goes on for a while (dragging, scrubbing, a colour picker): live, but one step in the end.
@@ -204,7 +229,7 @@ impl Store {
     /// lossless and nothing adds up on the way.
     pub fn drag<T>(&mut self, change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>) -> Result<T, EditError> {
         let before = Arc::clone(&self.drag.as_ref().ok_or(EditError::NoDrag)?.before);
-        let (after, result) = changed(&before, change)?;
+        let (after, result) = changed(&before, &self.runner, change)?;
         // It is asked in every frame, also while he holds still. Then there is nothing new to draw.
         if after.next_id > self.now.next_id || !after.same_content(&self.now) {
             self.show(after);
@@ -245,6 +270,12 @@ impl Store {
         self.undone.last()
     }
 
+    /// Another number: something was done, whether undo has a new step for it or it joined the last one. What is only held
+    /// between keys, undo and redo change the revision and not this.
+    pub fn made(&self) -> u64 {
+        self.made
+    }
+
     /// Says what is open after the last step, when that step changed it (a new comp is opened). Redo goes there.
     pub fn moved_to(&mut self, place: Place) {
         if let Some(step) = self.done.last_mut().filter(|_| self.undone.is_empty()) {
@@ -258,9 +289,9 @@ impl Store {
             return None;
         }
         let step = self.done.pop()?;
-        self.here_since = self.here_since.min(self.done.len());
+        self.here_since = self.here_since.min(self.steps());
         let step = self.swap(step);
-        let place = step.before;
+        let place = step.before.clone();
         self.undone.push(step);
         Some(place)
     }
@@ -271,19 +302,24 @@ impl Store {
         }
         let step = self.undone.pop()?;
         let step = self.swap(step);
-        let place = step.after;
+        let place = step.after.clone();
         self.done.push(step);
         Some(place)
     }
 
-    /// How many steps undo can take back.
+    /// How many things were done, those that undo no longer has among them.
     pub fn steps(&self) -> usize {
-        self.done.len()
+        self.forgotten + self.done.len()
+    }
+
+    /// What was done after the first `before` steps. `None` when some of it is forgotten.
+    fn since(&self, before: usize) -> Option<&[Step]> {
+        self.done.get(before.checked_sub(self.forgotten)?..)
     }
 
     /// Is all that was done after the first `before` steps one of `names`?
     pub fn can_forget(&self, before: usize, names: &[&str]) -> bool {
-        let new = self.done.get(before..).filter(|_| self.drag.is_none());
+        let new = self.since(before).filter(|_| self.drag.is_none());
         new.is_some_and(|new| new.iter().all(|step| names.contains(&step.name)))
     }
 
@@ -291,7 +327,7 @@ impl Store {
     /// on came to nothing. Says where it was.
     pub fn forget_since(&mut self, before: usize) -> Option<Place> {
         let mut place = None;
-        while self.done.len() > before {
+        while self.steps() > before {
             place = Some(self.undo()?);
         }
         if place.is_some() {
@@ -316,9 +352,14 @@ impl Store {
             && self.done.last().is_some_and(|s| s.join == join && s.request.is_none());
         let goes_on = request.is_some() && self.last_request() == request.as_ref();
         if !(joins && request.is_none()) && !goes_on {
-            self.done.push(Step { name, request, before: place, after: place, join, other: before });
+            self.done.push(Step { name, request, before: place.clone(), after: place, join, other: before });
+            if self.done.len() > MOST_STEPS {
+                self.done.remove(0);
+                self.forgotten += 1;
+            }
         }
         self.undone.clear();
+        self.made += 1;
     }
 
     /// Back to an earlier project, but ids that were used stay used.
@@ -335,16 +376,27 @@ impl Store {
     }
 }
 
+fn let_go(project: &Arc<Project>) -> Arc<Project> {
+    let mut own = Project::clone(project);
+    match Edit::new(&mut own).let_go_of_held() {
+        Ok(true) => Arc::new(own),
+        _ => Arc::clone(project),
+    }
+}
+
 fn changed<T>(
     before: &Project,
+    runner: &Runner,
     change: impl FnOnce(&mut Edit<'_>) -> Result<T, EditError>,
 ) -> Result<(Project, T), EditError> {
     let mut project = before.clone();
-    let mut edit = Edit::new(&mut project);
+    let mut edit = Edit { runner: runner.clone(), ..Edit::new(&mut project) };
     let result = change(&mut edit)?;
     edit.settle_graphs(Some(before));
     let freed = std::mem::take(&mut edit.freed);
-    project.homes = check_change(before, &project)?;
+    // One table for as many steps as it is right for.
+    let homes = check_change(before, &project)?;
+    project.homes = if homes == before.homes { Arc::clone(&before.homes) } else { homes };
     locked_are_left_alone(before, &project, &freed)?;
     Ok((project, result))
 }

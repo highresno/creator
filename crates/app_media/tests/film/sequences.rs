@@ -73,7 +73,7 @@ fn a_picture_that_is_gone_broken_or_of_another_size_stops_a_film_and_not_the_vie
 fn heavy_pictures_get_a_light_copy_with_the_same_colours() {
     let [dir, own] = [tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap()];
     let path = shot(dir.path());
-    let copies = LightCopies::new(own.path()).unwrap();
+    let copies = LightCopies::new(own.path(), u64::MAX).unwrap();
     copies.want_always(&path);
     let CopyState::Ready(copy) = settled(&copies, &path) else { panic!("no copy") };
     assert_eq!(look_into(&copy).unwrap().picture.unwrap().frames, COUNT);

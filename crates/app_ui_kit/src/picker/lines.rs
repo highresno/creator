@@ -9,7 +9,7 @@ use crate::number_box::{Change, NumberBox};
 use crate::paint::{text_in, width};
 use crate::text_input::{self, Typing};
 use crate::tokens::{self, Type};
-use crate::{icons, paint};
+use crate::{icons, keys, paint};
 use app_color::{Channel, Model, Picked, STOPS, Written, hex};
 use app_commands::Shelf;
 use app_project::schema::ParamSpec;
@@ -205,7 +205,10 @@ pub fn written(ui: &mut Ui, shelf: &mut Shelf, now: &mut Open, rect: Rect) {
         }
         match typing {
             Typing::Going => now.typed = Some(typed),
-            Typing::Done => read.into_iter().for_each(|picked| now.change(picked)),
+            Typing::Done => {
+                now.written = read.is_some() && keys::entered(ui.ctx());
+                read.into_iter().for_each(|picked| now.change(picked));
+            }
             Typing::Dropped => {}
         }
         return;

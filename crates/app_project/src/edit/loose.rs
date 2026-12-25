@@ -184,11 +184,14 @@ impl Edit<'_> {
         let frames = frames_of(hanging.collect());
         let moments: Vec<_> = frames.iter().map(|f| Moment::new(comp.id, *f)).collect();
         let eval = Eval::new(&before);
+        // Its own code runs after this too, so only the other one is seen with its code.
+        let runner = self.runner.clone();
+        let there = runner.eval(&before);
         let tracks = if layer.is_in_space() {
-            let above = moving(&frames, |f| eval.space(parent, Moment::new(comp.id, f)), axes);
+            let above = moving(&frames, |f| there.space(parent, Moment::new(comp.id, f)), axes);
             above.map(|above| space_tracks(&eval, id, &moments, &above))
         } else {
-            let above = moving(&frames, |f| eval.flat_matrix(parent, Moment::new(comp.id, f)), corners);
+            let above = moving(&frames, |f| there.flat_matrix(parent, Moment::new(comp.id, f)), corners);
             above.map(|above| flat_tracks(&eval, Thing::Layer(id), &moments, &above))
         };
         let Some(tracks) = tracks else { return self.set_parent(id, None, frame) };
@@ -210,8 +213,10 @@ impl Edit<'_> {
         let frames = frames_of(users.map(|l| l.span).collect());
         let moments: Vec<_> = frames.iter().map(|f| Moment::new(comp.id, *f)).collect();
         let eval = Eval::new(&before);
-        let Some(above) = moving(&frames, |f| eval.layer_matrix(followed, Moment::new(comp.id, f)), corners) else {
-            let change = eval.layer_matrix(followed, Moment::new(comp.id, frame));
+        let runner = self.runner.clone();
+        let there = runner.eval(&before);
+        let Some(above) = moving(&frames, |f| there.layer_matrix(followed, Moment::new(comp.id, f)), corners) else {
+            let change = there.layer_matrix(followed, Moment::new(comp.id, frame));
             mask.items.all_mut().for_each(|(_, shape)| put_in_front(&mut shape.params, &change));
             return Ok(mask);
         };

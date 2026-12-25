@@ -64,3 +64,44 @@ fn he_can_stop_a_film_that_waits() {
     assert_eq!(waits.join().unwrap().unwrap_err(), MediaError::Canceled);
     near(at(&seen(&viewer(&link), &item, 0).unwrap(), 5, 5), counted(101));
 }
+
+#[test]
+fn a_scene_without_a_camera_and_with_pictures_that_are_gone_says_both() {
+    let Some(bench) = Bench::new() else { return };
+    let file = bench.dir.path().join("empty.blend");
+    let make = format!(
+        "import bpy\nfor o in list(bpy.data.objects):\n  bpy.data.objects.remove(o)\nbpy.context.scene.camera = None\n\
+         image = bpy.data.images.new('Wood', 4, 4)\nimage.source = 'FILE'\nimage.filepath = '//gone/wood.png'\n\
+         image.use_fake_user = True\nbpy.ops.wm.save_as_mainfile(filepath={:?})",
+        file.display().to_string()
+    );
+    std::process::Command::new(&bench.python).args(["-c", &make]).output().unwrap();
+    let link = bench.link();
+    let facts = link.look_into(&file).unwrap().remove(0);
+    assert!(facts.cameras.is_empty());
+    let missing = link.take_missing();
+    assert!(missing.iter().any(|(_, names)| names.iter().any(|n| n.contains("wood.png"))), "{missing:?}");
+    assert!(link.take_missing().is_empty(), "he is told once");
+    let item = {
+        let mut store = app_project::Store::default();
+        let new = facts.media(&file, None, ScenePass::Picture);
+        let add = |e: &mut app_project::Edit<'_>| Ok(e.add_scenes(vec![new], None, 0)[0]);
+        let id = store.edit("media.import", app_project::Place::default(), add).unwrap();
+        store.project().media_item(id).unwrap().clone()
+    };
+    assert_eq!(code(film(&link).picture(&item, Frame(1)).unwrap()), "error.scene.without_camera");
+}
+
+#[test]
+fn a_film_that_waits_says_for_which_picture_and_how_long() {
+    let Some(bench) = Bench::new() else { return };
+    let link = bench.link();
+    assert!(link.making().is_none());
+    let item = bench.count(None, ScenePass::Picture);
+    let (own, film_item) = (link.clone(), item.clone());
+    let waits = std::thread::spawn(move || film(&own).picture(&film_item, Frame(2)).unwrap());
+    let making = wait("it is being made", || link.making());
+    assert_eq!((making.scene.as_ref(), making.frame), ("Count", 103));
+    waits.join().unwrap().unwrap();
+    wait("it is made", || link.making().is_none().then_some(()));
+}

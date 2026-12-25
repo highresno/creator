@@ -3,8 +3,8 @@ use super::nest::change_values;
 use super::sources::sources_of;
 use crate::refs::Refs;
 use crate::{
-    Address, CompId, EditError, Eval, Home, ItemId, Items, Layer, LayerId, LayerKind, Mask, Name, ParamSet, Project,
-    Prop, Thing, TrackId,
+    Address, CompId, EditError, Eval, Home, ItemId, Items, Layer, LayerId, LayerKind, Mask, ParamSet, Project, Prop,
+    Thing, TrackId,
 };
 use app_time::Frame;
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +17,10 @@ pub struct CopyTo {
     pub track: TrackId,
     /// How much later than the original.
     pub by: Frame,
+}
+
+fn copy_of<T: Clone>(one: &Arc<T>) -> T {
+    T::clone(one)
 }
 
 impl Edit<'_> {
@@ -46,6 +50,76 @@ impl Edit<'_> {
             self.layer(*source)?.muted = true;
         }
         Ok(made.into_iter().take(copies.len()).collect())
+    }
+
+    /// Were these cut out of this comp, and are they still gone?
+    pub fn can_come_back(&self, before: &Project, comp: CompId, layers: &[LayerId]) -> bool {
+        let is_from_here = |l: &LayerId| before.comp_of(Thing::Layer(*l)).is_some_and(|c| c.id == comp);
+        layers.iter().all(|l| is_from_here(l) && !self.project.has(Thing::Layer(*l)))
+    }
+
+    /// Layers that were cut, put in again as themselves: what pointed at them does so again, unless it was changed
+    /// since. `before` and `after` = the project on both sides of the cut.
+    pub fn bring_back_layers(
+        &mut self,
+        before: &Project,
+        after: &Project,
+        comp: CompId,
+        back: &[CopyTo],
+    ) -> Result<Vec<LayerId>, EditError> {
+        let mut from = before.clone();
+        self.keep_movement(&mut from, back)?;
+        let coming: BTreeSet<Thing> = back.iter().flat_map(|c| before.inside(Thing::Layer(c.layer))).collect();
+        for copy in back {
+            let mut layer = Layer::clone(from.layer(copy.layer).ok_or(EditError::Missing("the layer"))?);
+            layer.track = copy.track;
+            self.file_items(&layer.items, Thing::Layer(layer.id));
+            layer.markers.iter().for_each(|m| self.file(m.id, Home::Holder(Thing::Layer(copy.layer))));
+            self.comp(comp)?.layers.insert(copy.layer, Arc::new(layer));
+            self.file(copy.layer, Home::Comp(comp));
+            self.move_layer(copy.layer, copy.by)?;
+        }
+        let there = Arc::clone(&self.project.homes);
+        let stays = |thing: Thing| (self.project.has(thing) || there.contains_key(&thing.number())).then_some(thing);
+        let mut again = Vec::new();
+        for holder in before.holders() {
+            let is_cut = coming.contains(&holder);
+            if !is_cut && !before.points_at(holder, |t| coming.contains(&t)) {
+                continue;
+            }
+            let (mut layer, mut mask, mut graph) = (None, None, None);
+            match holder {
+                Thing::Layer(id) if is_cut => layer = self.project.layer(id).map(copy_of),
+                Thing::Layer(id) if self.project.layer(id) == after.layer(id) => layer = before.layer(id).map(copy_of),
+                Thing::Mask(id) if self.project.mask(id) == after.mask(id) => mask = before.mask(id).map(copy_of),
+                Thing::Graph(id) if self.project.graph(id) == after.graph(id) => graph = before.graph(id).map(copy_of),
+                _ => {}
+            }
+            layer.iter_mut().for_each(|l| l.change_refs(&stays));
+            mask.iter_mut().for_each(|m| m.change_refs(&stays));
+            graph.iter_mut().for_each(|g| g.change_refs(&stays));
+            again.push((holder, layer, mask, graph));
+        }
+        for (holder, layer, mask, graph) in again {
+            if let (Thing::Layer(id), Some(new)) = (holder, layer) {
+                *self.layer(id)? = new;
+                self.freed.insert(id);
+            }
+            if let (Thing::Mask(id), Some(new)) = (holder, mask) {
+                *self.mask(id)? = new;
+            }
+            if let (Thing::Graph(id), Some(new)) = (holder, graph) {
+                *self.graph(id)? = new;
+            }
+        }
+        let groups = before.comp(comp).map(|c| c.groups.clone()).unwrap_or_default();
+        for group in &mut self.comp(comp)?.groups {
+            let Some(old) = groups.iter().find(|g| g.id == group.id) else { continue };
+            let is_back = |l: &&LayerId| coming.contains(&Thing::Layer(**l)) && !group.layers.contains(l);
+            let back: Vec<_> = old.layers.iter().filter(is_back).copied().collect();
+            group.layers.extend(back);
+        }
+        Ok(back.iter().map(|c| c.layer).collect())
     }
 
     /// Also the layers in the other comp that are needed to see these, each to a new track on top.
@@ -173,10 +247,10 @@ impl Edit<'_> {
         let holder = self.project.holder(id).ok_or(gone.clone())?;
         let (family, item) = self.project.items(holder).and_then(|i| i.get(id)).ok_or(gone)?;
         let mut copy = item.clone();
-        if let Some(Name::Numbered { kind, .. }) = &item.name {
+        if let Some(name) = &item.name {
             let taken =
                 self.project.items(holder).into_iter().flat_map(|i| i.of(family)).filter_map(|i| i.name.as_ref());
-            copy.name = Some(Name::next(kind, taken));
+            copy.name = Some(name.of_copy(taken));
         }
         copy.id = self.new_id();
         self.renew_keys(&mut copy.params);

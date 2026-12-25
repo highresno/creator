@@ -1,5 +1,6 @@
 //! Lines over the picture. Each has a dark edge, so it is seen on anything.
 
+use app_ui_kit::paint::around;
 use app_ui_kit::{Color32, Painter, Pos2, Rect, Shape, Stroke, pos2, tokens};
 
 /// How much wider the dark edge is than the line.
@@ -32,7 +33,7 @@ impl Line {
     }
 
     pub fn closed(self, painter: &Painter, points: &[Pos2]) {
-        painter.extend(self.strokes().map(|s| Shape::closed_line(points.to_vec(), s)));
+        painter.extend(self.strokes().map(|s| around(points, s)));
     }
 
     pub fn dashed(self, painter: &Painter, points: &[Pos2], dash: [f32; 2]) {

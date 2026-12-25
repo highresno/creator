@@ -1,7 +1,7 @@
 //! New versions of the app: a round button at the far right of the top bar, and what hangs under it.
 
 use app_commands::Notice;
-use app_labels::text as label;
+use app_labels::{filled, text as label};
 use app_ui_kit::buttons::{nav_row, round, switch, tip, word_button};
 use app_ui_kit::dialog::under;
 use app_ui_kit::icons::icon;
@@ -35,10 +35,6 @@ pub struct UpdateButton {
 /// The hash as people write it.
 fn short(commit: &str) -> &str {
     commit.get(..7).unwrap_or(commit)
-}
-
-fn filled(key: &str, about: &str) -> String {
-    label(key).replacen("{}", about, 1)
 }
 
 fn name_of(channel: Channel) -> &'static str {

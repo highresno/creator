@@ -4,7 +4,7 @@ use crate::graphs::Graph;
 use crate::scene::{RED, SIZE, Scene, near};
 use app_media::{Chroma, Coding, Layout, Matrix, MediaError, Picture, to_rgba};
 use app_project::{LayerId, LayerKind, MediaFacts, MediaItem, MediaKind, Thing, Value};
-use app_render::{MediaPictures, RenderError, Shot};
+use app_render::{Engine, Gpu, Job, MediaPictures, RenderError, Shot};
 use app_time::{Fps, Frame};
 use std::sync::{Arc, Mutex};
 
@@ -34,7 +34,8 @@ impl Files {
 
 impl MediaPictures for Files {
     fn picture(&self, _: &MediaItem, frame: Frame) -> Answer {
-        self.answer.lock().unwrap()(frame)
+        // Also after an answer that broke.
+        self.answer.lock().unwrap_or_else(std::sync::PoisonError::into_inner)(frame)
     }
 
     fn prepare(&self, wants: Vec<(Arc<MediaItem>, Frame)>) {
@@ -287,4 +288,26 @@ fn a_film_in_nodes_plays_on_over_a_cut_and_after_a_trim() {
     near(seen(&mut scene), [100.0 / 255.0, 100.0 / 255.0, 100.0 / 255.0, 1.0]);
     scene.edit(|e| e.trim_start(after, Frame(15)));
     near(seen(&mut scene), [100.0 / 255.0, 100.0 / 255.0, 100.0 / 255.0, 1.0]);
+}
+
+#[test]
+fn a_picture_that_breaks_the_drawing_costs_that_one_alone() {
+    let mut scene = Scene::new();
+    let files =
+        Files::new(|frame| if frame.0 == 3 { panic!("a fault in the drawing") } else { Some(Ok(Arc::new(grey(255)))) });
+    film(&mut scene, files, SIZE);
+    let engine = Engine::start(Gpu::without_window().unwrap(), || {}).unwrap();
+    let mut made = |frame: f64| {
+        let shot = Shot { frame, ..scene.shot() };
+        engine.ask(Job { project: Arc::clone(scene.store.project()), shot, sources: scene.sources.clone() });
+        let began = std::time::Instant::now();
+        loop {
+            if let Some(finished) = engine.finished() {
+                return finished.picture.map(|_| ()).map_err(|why| matches!(why, RenderError::Card(_)));
+            }
+            assert!(began.elapsed().as_secs() < 60, "nothing came");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    assert_eq!([1.0, 3.0, 4.0].map(&mut made), [Ok(()), Err(true), Ok(())]);
 }

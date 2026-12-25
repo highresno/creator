@@ -14,6 +14,8 @@ pub enum MediaError {
     Full(String),
     /// Nothing we know how to read, or a part of it that we do not know.
     Unknown(String),
+    /// Not one byte in it: a copy that never began, for example.
+    Empty(String),
     /// The right kind of file, but something in it is broken.
     Damaged(String),
     /// Asked for something the format can not do.
@@ -34,6 +36,7 @@ impl MediaError {
             Self::Disk(_) => "error.media.disk",
             Self::Full(_) => "error.media.full",
             Self::Unknown(_) => "error.media.unknown",
+            Self::Empty(_) => "error.media.empty",
             Self::Damaged(_) => "error.media.damaged",
             Self::Impossible(_) => "error.media.impossible",
             Self::NotMade { code, .. } => code,
@@ -68,6 +71,7 @@ impl fmt::Display for MediaError {
             Self::Missing(what) => write!(f, "the file is not there: {what}"),
             Self::Disk(what) => write!(f, "disk: {what}"),
             Self::Full(what) => write!(f, "the disk is full: {what}"),
+            Self::Empty(what) => write!(f, "the file is empty: {what}"),
             Self::Unknown(what) => write!(f, "unknown kind of file: {what}"),
             Self::Damaged(what) => write!(f, "damaged file: {what}"),
             Self::Impossible(what) => write!(f, "can not be done: {what}"),

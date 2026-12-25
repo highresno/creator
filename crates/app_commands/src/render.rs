@@ -340,8 +340,21 @@ impl App {
 
     /// A comp is wired to it, and it is not under way already.
     pub fn can_start_film(&self, output: ItemId) -> bool {
-        self.store.project().film_facts(output).is_some()
+        self.store.project().film_facts(output).is_some_and(|f| f.range.start < f.range.end)
             && !self.films.of(output).is_some_and(|f| f.progress.is_working())
+    }
+
+    /// What he should know about the film of an Output that is not being made: why the last one failed, or why there
+    /// can be none.
+    pub fn film_trouble(&self, output: ItemId) -> Option<String> {
+        let facts = self.store.project().film_facts(output)?;
+        if facts.range.start >= facts.range.end {
+            return Some(app_labels::text("error.export.no_frames").to_owned());
+        }
+        match &self.films.of(output)?.progress {
+            ExportProgress::Failed(why, about) => Some(crate::Notice::new(why, about.as_str()).text()),
+            _ => None,
+        }
     }
 
     /// Puts them in the line, in this order.

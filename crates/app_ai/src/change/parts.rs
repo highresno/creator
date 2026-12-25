@@ -105,6 +105,9 @@ impl AddPart {
             let shapes = if is_vector { format!(". Shapes: {}", kinds(Family::Shape)) } else { String::new() };
             return Err(format!("there is no \"{}\". Effects: {}{shapes}", self.kind, kinds(Family::Effect)));
         }
+        if !home.kind.has_picture() {
+            return Err(format!("{} has no picture for an effect", written(Thing::Layer(layer))));
+        }
         let effect = work.edit.add_item(Thing::Layer(layer), Family::Effect, &self.kind).map_err(said)?;
         let fps = work.edit.project().fps_of(Thing::Layer(layer));
         if let Some(fps) = fps.filter(|_| self.kind == schema::GRAPH_EFFECT) {

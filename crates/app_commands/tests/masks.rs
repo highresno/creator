@@ -108,7 +108,8 @@ fn layers_share_a_mask_and_one_can_get_its_own() {
     assert!(own != first && a.mask_users(first) == 2);
     assert_eq!(a.shape_items(Thing::Mask(own)).len(), 1, "it looks like the one it had");
     a.give_new_mask(&field).unwrap();
-    assert!(a.shape_items(Thing::Mask(masks(&a, all[0])[0].1.unwrap())).is_empty());
+    let new = masks(&a, all[0])[0].1.unwrap();
+    assert!(new != own && a.shape_items(Thing::Mask(new)).len() == 1, "a new one is a box over all of it");
 }
 
 #[test]

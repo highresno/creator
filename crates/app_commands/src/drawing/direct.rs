@@ -5,7 +5,7 @@ use super::make::is_outline;
 use super::snap::{caught, snapped};
 use super::{DragView, GuideLine, LINE_REACH, POINT_REACH, Pointer, SIDE_REACH, ToolShape, eighths, one_way};
 use crate::App;
-use crate::holding::{Change, Put};
+use crate::holding::{Change, Given, Put};
 use app_geom::{Mat3, Point};
 use app_path::{
     Near, Part, PointAt, bend, convert_to_path, flip, is_corner, is_smooth, move_points, nearest, point_at, set_handle,
@@ -425,7 +425,7 @@ impl DirectDrag {
         match self {
             Self::Shapes { put, sides, .. } => {
                 let by = if to.held.ctrl { caught(app, sides, by, to.pixel, guides) } else { by };
-                app.store.drag(|e| put(e, Change::Move(by)))
+                app.store.drag(|e| put(e, Change::Move(by, Given::Hand)))
             }
             Self::Points { starts, spot, .. } => {
                 let by = if to.held.ctrl { snapped_move(app, *spot, by, to.pixel, starts, guides) } else { by };

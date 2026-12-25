@@ -10,10 +10,10 @@ pub fn score(key: &str, typed: &str) -> Option<u32> {
 
 /// The same for something that has no label of its own: a layer, an effect he renamed.
 pub fn score_words(name: &str, others: &[impl AsRef<str>], typed: &str) -> Option<u32> {
-    let name = name.to_lowercase();
-    let others: Vec<String> = others.iter().map(|a| a.as_ref().to_lowercase()).collect();
+    let name = plain(name);
+    let others: Vec<String> = others.iter().map(|a| plain(a.as_ref())).collect();
     let whole = if is_whole(&name, typed) { WHOLE } else { 0 };
-    typed.to_lowercase().split_whitespace().try_fold(whole, |sum, word| {
+    plain(typed).split_whitespace().try_fold(whole, |sum, word| {
         let best = fit(&name, word).map(|n| n + 10);
         let other = others.iter().filter_map(|a| fit(a, word)).max();
         best.max(other).map(|n| sum + n)
@@ -25,15 +25,15 @@ const WHOLE: u32 = 1000;
 
 /// He has typed the whole name, letter for letter: then it is this one he means, whatever else fits.
 pub fn is_whole(name: &str, typed: &str) -> bool {
-    let words = |t: &str| t.to_lowercase().split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+    let words = |t: &str| plain(t).split_whitespace().map(str::to_owned).collect::<Vec<_>>();
     !typed.trim().is_empty() && words(name) == words(typed)
 }
 
 /// The same for a name he wrote himself, which is in no table.
 pub fn fits(name: &str, typed: &str) -> Option<u32> {
-    let name = name.to_lowercase();
+    let name = plain(name);
     let whole = if is_whole(&name, typed) { WHOLE } else { 0 };
-    typed.to_lowercase().split_whitespace().try_fold(whole, |sum, word| fit(&name, word).map(|n| sum + n))
+    plain(typed).split_whitespace().try_fold(whole, |sum, word| fit(&name, word).map(|n| sum + n))
 }
 
 /// What fits of these names, the best first and else in the order they came. For every list he can search.
@@ -49,6 +49,11 @@ pub fn with_number(typed: &str) -> (&str, Option<f64>) {
     let words = typed.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.' || c == ',' || c == '-');
     let number = typed.get(words.len()..).and_then(|n| n.replace(',', ".").parse().ok());
     if number.is_none() || words.trim().is_empty() { (typed, None) } else { (words.trim_end(), number) }
+}
+
+/// Small letters, and one way to spell what is spelled in two.
+fn plain(words: &str) -> String {
+    words.to_lowercase().replace("colour", "color").replace("centre", "center").replace("grey", "gray")
 }
 
 fn fit(text: &str, word: &str) -> Option<u32> {
@@ -67,6 +72,17 @@ fn fit(text: &str, word: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::{fitting, score, with_number};
+
+    #[test]
+    fn both_ways_to_spell_a_word_are_found() {
+        for typed in ["colour", "color", "Colo"] {
+            assert!(
+                super::fits("Fill colour", typed).is_some() && super::fits("fill color", typed).is_some(),
+                "{typed}"
+            );
+        }
+        assert!(super::is_whole("Centre", "center"));
+    }
 
     #[test]
     fn a_number_at_the_end_is_how_much() {
