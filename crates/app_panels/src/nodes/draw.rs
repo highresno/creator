@@ -21,6 +21,7 @@ pub(super) struct Scene<'a> {
     pub shown: &'a ShownGraph,
     /// The node the viewer shows.
     pub looked_at: Option<ItemId>,
+    pub zoom: f32,
     /// The socket a wire would go on if he let go now.
     pub target: Option<(Side, Socket)>,
     /// The wires something would go on, by where they go.
@@ -42,6 +43,11 @@ fn line_of(line: &[[f64; 2]]) -> Vec<Pos2> {
 }
 
 impl Scene<'_> {
+    /// So far away that no word can be read.
+    fn is_far(&self) -> bool {
+        self.zoom < tokens::NODES_FAR
+    }
+
     pub fn rect(&self, node: ItemId) -> Rect {
         Rect::from_min_size(point(self.board.graph.place(node)), {
             let [w, h] = self.board.size(node);
@@ -88,8 +94,10 @@ impl Scene<'_> {
             (_, true) => (tokens::WIRE_VALUE, tokens::TEXT_MUTED),
             _ => (tokens::WIRE, tokens::TEXT_MUTED),
         };
+        // Never thinner than a pixel.
+        let wide = wide.max(self.zoom.recip());
         let stroke = Stroke::new(wide, tokens::faded(color, left));
-        if is_value {
+        if is_value && !self.is_far() {
             let [dash, gap] = tokens::WIRE_DASH;
             ui.painter().extend(Shape::dashed_line(&points, stroke, dash, gap));
         } else {
@@ -147,6 +155,21 @@ impl Scene<'_> {
         let mut press = pressed(&whole, On::Node(item.id));
         if item.kind.as_str() == kind::REROUTE {
             self.reroute(ui, desk, item, rect);
+        } else if self.is_far() {
+            let was = ui.opacity();
+            if self.is_off(desk, item) {
+                ui.multiply_opacity(tokens::DISABLED);
+            }
+            // An edge is too thin to be seen, so what it says is said by all of the node.
+            let look = self.board.graph.look(item.id);
+            let plain = tokens::mix(tokens::BORDER_CONTROL, 0.5, tokens::surface());
+            let is_on = self.is_picked(desk, item.id) || self.looked_at == Some(item.id);
+            let color = if is_on { tokens::ACCENT } else { tint(&look).unwrap_or(plain) };
+            ui.painter().rect_filled(rect, tokens::RADIUS_SMALL, color);
+            for placed in shape.rows.iter().filter(|p| matches!(p.row, Row::Picture)) {
+                super::seen::picture(ui, desk, self.shown, item.id, row_of(rect, placed));
+            }
+            ui.set_opacity(was);
         } else {
             self.ground(ui, desk, item, rect);
             let names = shape.rows.iter().filter_map(|placed| match &placed.row {
@@ -155,8 +178,7 @@ impl Scene<'_> {
             });
             let names = names.fold(0.0, f32::max);
             for (n, placed) in shape.rows.iter().enumerate() {
-                let top = rect.top() + placed.top as f32;
-                let row = rect.with_min_y(top).with_max_y(top + placed.high as f32);
+                let row = row_of(rect, placed);
                 if ui.is_rect_visible(row) {
                     self.row(ui, desk, item, (placed, names), row);
                     if n + 1 < shape.rows.len() && matches!(placed.row, Row::Value { .. }) {
@@ -172,10 +194,12 @@ impl Scene<'_> {
                 press = pressed(&edge, On::Edge(item.id)).or(press);
             }
         }
-        if self.board.graph.look(item.id).time {
+        if self.board.graph.look(item.id).time && !self.is_far() {
             super::seen::time(ui, desk, self.shown, item.id, rect.left_top());
         }
-        press = self.sockets(ui, item, shape, rect).or(press);
+        if !self.is_far() {
+            press = self.sockets(ui, item, shape, rect).or(press);
+        }
         if whole.double_clicked() && self.board.graph.is_kind(item.id, kind::GROUP) {
             let named = shape::named(self.board.wiring.project, item);
             if desk.app.session.pointed.name != Some(named) && !rename::is_writing_word(ui.ctx()) {
@@ -374,6 +398,11 @@ impl Scene<'_> {
         }
         press
     }
+}
+
+fn row_of(node: Rect, placed: &Placed) -> Rect {
+    let top = node.top() + placed.top as f32;
+    node.with_min_y(top).with_max_y(top + placed.high as f32)
 }
 
 fn socket(ui: &Ui, plug: &Plug, at: Pos2, (hovered, is_target, is_dot): (bool, bool, bool)) {

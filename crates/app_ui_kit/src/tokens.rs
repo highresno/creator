@@ -356,6 +356,8 @@ pub const REPEAT_ROOM: f32 = 14.0;
 pub const PICK_FILL: f32 = 0.12;
 /// How far a graph can be zoomed, how far it is when all of it is shown, and the room around it then.
 pub const NODES_ZOOM: [f32; 2] = [0.05, 3.0];
+/// Below this nothing on a node can be read, so only its shape and colour are drawn.
+pub const NODES_FAR: f32 = 0.3;
 /// The dots of the canvas are never closer than this.
 pub const DOTS_APART: f32 = 12.0;
 pub const NODES_FIT: [f32; 2] = [0.05, 1.5];

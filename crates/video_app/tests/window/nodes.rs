@@ -515,6 +515,17 @@ fn every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick() {
     });
     let each = times.fold(f64::MAX, f64::min);
     assert!(each < 0.05, "{each} s for a picture of the window");
+    // Too far away to read anything there is next to nothing to draw, but he can still pick a node.
+    let shapes = |bench: &mut Bench| {
+        bench.settle();
+        bench.harness.output().shapes.len()
+    };
+    let (far, nodes) = (shapes(&mut bench), graph(&mut bench).nodes().len());
+    let _ = bench.picture("nodes_far_away");
+    assert!(far < nodes * 4, "{far} shapes for {nodes} nodes");
+    let at = head(&mut bench, "glow");
+    bench.press(at[0], at[1]);
+    assert_eq!(picked(&mut bench).len(), 1);
 }
 
 #[test]
