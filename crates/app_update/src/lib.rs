@@ -8,7 +8,7 @@ mod place;
 mod state;
 mod updates;
 
-pub use builds::{Build, Channel, Note, own_build};
+pub use builds::{Build, Channel, Note, own_build, quick_build};
 pub use place::{finish, is_up};
 pub use state::Entry;
 pub use updates::{Fault, Look, Step, Updates};

@@ -41,9 +41,15 @@ jobs:
           name: tests
           path: tests
           retention-days: 1
+          compression-level: 1
+  # Four machines share the tests: one alone needs 17 minutes.
   windows:
-    needs: [windows_build, program]
+    needs: windows_build
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -57,28 +63,39 @@ jobs:
           New-Item -ItemType Directory -Force /home/runner/work/creator | Out-Null
           New-Item -ItemType Junction -Path /home/runner/work/creator/creator -Target $env:GITHUB_WORKSPACE | Out-Null
           $failed = @()
+          $ran = 0
           foreach ($program in Get-ChildItem tests/*.exe) {
             $crate = $program.Name.Split('@')[0]
             Push-Location "/home/runner/work/creator/creator/crates/$crate"
-            Write-Output "== $($program.Name)"
-            & $program.FullName
+            # Every fourth test of every program, by name.
+            $all = @(& $program.FullName --list --format terse | Where-Object { $_ -match ': test$' })
+            if ($LASTEXITCODE -ne 0) { $failed += $program.Name }
+            $mine = @(for ($i = ${{ matrix.part }}; $i -lt $all.Count; $i += 4) { $all[$i] -replace ': test$' })
+            Write-Output "== $($program.Name): $($mine.Count) of $($all.Count)"
+            if (-not $mine) { Pop-Location; continue }
+            $ran += $mine.Count
+            & $program.FullName --exact @mine
             # 101 = a test failed. Anything else = the program itself fell over. That has been seen in the drawing of
             # Windows without a graphics card, so it may try once more, and says so.
             if ($LASTEXITCODE -notin 0, 101) {
               Write-Output ("::warning::{0} ended with 0x{1:X8} and is run again" -f $program.Name, $LASTEXITCODE)
-              & $program.FullName
+              & $program.FullName --exact @mine
             }
             if ($LASTEXITCODE -ne 0) { $failed += $program.Name }
             Pop-Location
           }
-          if ($failed) { Write-Output "Failed: $failed"; exit 1 }
+          Write-Output "$ran tests"
+          if ($failed -or -not $ran) { Write-Output "Failed: $failed"; exit 1 }
+  try_program:
+    needs: program
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        if: success() || failure()
         with:
           name: program
           path: program
       - name: Open the program and let it update itself
-        if: success() || failure()
         shell: pwsh
         run: .github/try_program.ps1 (Resolve-Path program/video_app.exe)
   # The program he opens, for the update button.
@@ -106,7 +123,8 @@ jobs:
           path: target/x86_64-pc-windows-gnu/release/video_app.exe
           retention-days: 1
   publish:
-    needs: [program, windows]
+    needs: [program, windows, try_program]
+    if: github.ref_name == 'experimental' || github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

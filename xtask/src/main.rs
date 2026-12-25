@@ -1,16 +1,16 @@
 //! `cargo xtask check` is the gate: nothing is pushed that does not pass it.
 //! `cargo xtask rules` runs only our own rules (a second), `cargo xtask ledger` shows how much is left.
 //! `cargo xtask libs` builds the video library if it is missing, `cargo xtask windows` builds everything for his PC,
-//! `cargo xtask release` the program he opens.
+//! `cargo xtask release` the program he opens, `cargo xtask quick <name>` one he can try minutes after a change
+//! (`docs/decisions/0019-quick-builds.md`).
 
 mod ledger;
 mod libs;
 mod rules;
 mod source;
 
+use std::path::PathBuf;
 use std::process::{Command, ExitCode};
-
-const RELEASE: [&str; 5] = ["build", "--release", "--target", libs::WINDOWS, "--package"];
 
 fn main() -> ExitCode {
     let task = std::env::args().nth(1).unwrap_or_default();
@@ -19,11 +19,12 @@ fn main() -> ExitCode {
         "rules" => own_rules(),
         "ledger" => ledger::summary(),
         "libs" => libs::ensure(libs::LINUX),
-        "windows" => libs::ensure(libs::WINDOWS) && cargo(&["build", "--workspace", "--target", libs::WINDOWS], None),
+        "windows" => libs::ensure(libs::WINDOWS) && cargo(&["build", "--workspace", "--target", libs::WINDOWS], &[]),
         // The file he opens.
-        "release" => libs::ensure(libs::WINDOWS) && release(),
+        "release" => libs::ensure(libs::WINDOWS) && release("release", None),
+        "quick" => libs::ensure(libs::WINDOWS) && quick(std::env::args().nth(2)),
         _ => {
-            eprintln!("cargo xtask check | rules | ledger | libs | windows | release");
+            eprintln!("cargo xtask check | rules | ledger | libs | windows | release | quick <name>");
             false
         }
     };
@@ -31,27 +32,61 @@ fn main() -> ExitCode {
 }
 
 /// The program he opens is one file, with the bridge for an AI inside it.
-fn release() -> bool {
-    let folder = std::env::current_dir().unwrap_or_default().join("target").join(libs::WINDOWS).join("release");
-    let bridge = folder.join("app_bridge.exe").display().to_string();
-    let build = |package, env| cargo(&[&RELEASE[..], &[package]].concat(), env);
-    build("app_bridge", None) && build("video_app", Some(("APP_BRIDGE", &bridge)))
+fn release(profile: &str, quick: Option<&str>) -> bool {
+    let bridge = built(profile).join("app_bridge.exe").display().to_string();
+    let build = |package, env: &[(&str, &str)]| {
+        cargo(&["build", "--target", libs::WINDOWS, "--profile", profile, "--package", package], env)
+    };
+    let named = quick.map(|name| ("APP_QUICK", name));
+    let env: Vec<_> = [("APP_BRIDGE", bridge.as_str())].into_iter().chain(named).collect();
+    build("app_bridge", &[]) && build("video_app", &env)
+}
+
+fn built(profile: &str) -> PathBuf {
+    std::env::current_dir().unwrap_or_default().join("target").join(libs::WINDOWS).join(profile)
+}
+
+/// Built like the program he opens, but a change takes seconds. Each thread has its own name, so that none is in the way
+/// of another. The number is new each time: Windows does not let a program that runs be written over.
+fn quick(name: Option<String>) -> bool {
+    let is_plain =
+        |n: &String| !n.is_empty() && n.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    let Some(name) = name.filter(is_plain) else {
+        eprintln!("cargo xtask quick <name>: a short name of what is new, only a-z, 0-9 and -");
+        return false;
+    };
+    if !own_rules() || !release("quick", Some(&name)) {
+        return false;
+    }
+    let folder = built("quick");
+    let free = (1..).map(|n| folder.join(format!("{name}-{n}.exe"))).find(|f| !f.exists());
+    let Some(ready) = free else { return false };
+    match std::fs::copy(folder.join("video_app.exe"), &ready) {
+        Ok(_) => {
+            println!("ready: {}", ready.display());
+            true
+        }
+        Err(why) => {
+            eprintln!("{}: {why}", ready.display());
+            false
+        }
+    }
 }
 
 fn check() -> bool {
-    let renamed = Some(("CREATE_RENAME_TEST", "1"));
+    let renamed = [("CREATE_RENAME_TEST", "1")];
     own_rules()
         && libs::ensure(libs::LINUX)
-        && cargo(&["fmt", "--all", "--check"], None)
-        && cargo(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"], None)
-        && cargo(&["test", "--workspace", "--quiet"], None)
+        && cargo(&["fmt", "--all", "--check"], &[])
+        && cargo(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"], &[])
+        && cargo(&["test", "--workspace", "--quiet"], &[])
         // Every display name changed: nothing may depend on one.
-        && cargo(&["test", "--workspace", "--quiet"], renamed)
+        && cargo(&["test", "--workspace", "--quiet"], &renamed)
 }
 
-fn cargo(args: &[&str], env: Option<(&str, &str)>) -> bool {
-    println!("> cargo {} {}", args.join(" "), env.map_or(String::new(), |(k, v)| format!("({k}={v})")));
-    let ok = Command::new("cargo").args(args).envs(env).status().is_ok_and(|s| s.success());
+fn cargo(args: &[&str], env: &[(&str, &str)]) -> bool {
+    println!("> cargo {} {}", args.join(" "), env.iter().map(|(k, v)| format!("({k}={v})")).collect::<String>());
+    let ok = Command::new("cargo").args(args).envs(env.iter().copied()).status().is_ok_and(|s| s.success());
     if !ok {
         eprintln!("FAILED: cargo {}", args.join(" "));
     }

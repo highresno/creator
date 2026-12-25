@@ -33,8 +33,8 @@ impl Window {
     /// The file he has open stands on the window, so he can find it among others.
     fn name_the_window(&mut self, ctx: &Context) {
         let file = self.work.as_ref().and_then(|w| w.file()).and_then(Path::file_stem);
-        let app = app_labels::text("app.name");
-        let title = file.map_or_else(|| app.to_owned(), |f| format!("{} \u{2013} {app}", f.to_string_lossy()));
+        let app = crate::name_of_this_build();
+        let title = file.map_or_else(|| app.clone(), |f| format!("{} \u{2013} {app}", f.to_string_lossy()));
         if title != self.title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
             self.title = title;

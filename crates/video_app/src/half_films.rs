@@ -5,13 +5,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+/// The name of the note.
+pub const BEGUN: &str = "film_begun";
+
 /// The note: the film, and under it the half ones that were there before this one began. Those are not ours.
 #[derive(Debug, Default)]
 pub struct HalfFilms(Mutex<Option<PathBuf>>);
 
 impl HalfFilms {
     pub fn open(folder: Option<PathBuf>) -> Self {
-        Self(Mutex::new(folder.map(|f| f.join("film_begun"))))
+        Self(Mutex::new(folder.map(|f| f.join(BEGUN))))
     }
 
     /// Looks at the disk, so not from the thread of the window.

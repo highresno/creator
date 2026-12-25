@@ -82,3 +82,10 @@ debug = false
 
 [profile.release]
 lto = "thin"
+
+# `cargo xtask quick`: as fast to use as the one he opens, or nearly, and built again in seconds.
+[profile.quick]
+inherits = "release"
+lto = "off"
+incremental = true
+codegen-units = 256

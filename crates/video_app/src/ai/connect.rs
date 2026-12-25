@@ -22,8 +22,8 @@ pub(super) fn name_in_lists() -> String {
 }
 
 pub(super) fn name_on_screen() -> String {
-    let name = app_labels::text("app.name");
-    if is_experimental() { format!("{name} {}", app_labels::text("channel.experimental")) } else { name.to_owned() }
+    let name = crate::name_of_this_build();
+    if is_experimental() { format!("{name} {}", app_labels::text("channel.experimental")) } else { name }
 }
 
 /// How it went, when there is something to tell.
