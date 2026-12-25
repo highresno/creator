@@ -46,9 +46,11 @@ key.clear_opacity	yes
 key.clear_position	yes
 key.clear_rotation	yes
 key.clear_scale	yes
+key.copy	yes
 key.delete_selected	yes
 key.menu	no	it opens a list. Use key in change
 key.opacity	yes
+key.paste	yes
 key.position	yes
 key.rotation	yes
 key.scale	yes

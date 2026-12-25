@@ -262,6 +262,8 @@ const INSTEAD: &[Instead] = &[
     Instead { command: "layer.delete", instead: "layer.group_delete", when: over_groups },
     Instead { command: "layer.delete", instead: "marker.delete", when: |a| !a.picked_markers().is_empty() },
     Instead { command: "layer.delete", instead: "key.delete_selected", when: |a| !a.picked_keys().is_empty() },
+    Instead { command: "layer.copy", instead: "key.copy", when: |a| !a.picked_keys().is_empty() },
+    Instead { command: "layer.paste", instead: "key.paste", when: App::has_copied_keys },
     Instead { command: "layer.rename", instead: "layer.group_rename", when: over_groups },
     Instead { command: "layer.rename", instead: "marker.rename", when: |a| !a.picked_markers().is_empty() },
 ];

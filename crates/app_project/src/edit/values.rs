@@ -66,6 +66,15 @@ impl Edit<'_> {
         Ok(())
     }
 
+    /// This key with its curves, from another place. One on its frame gives way.
+    pub fn put_key(&mut self, at: &Address, key: Key) -> Result<KeyId, EditError> {
+        let frame = key.frame;
+        self.set_key(at, frame, &key.value)?;
+        let there = self.prop(at)?.keys.iter_mut().find(|k| k.frame == frame).ok_or(EditError::Missing("the key"))?;
+        *there = Key { id: there.id, value: there.value.clone(), ..key };
+        Ok(there.id)
+    }
+
     /// Takes the chosen keys away. With the last one the value stays what that one was.
     pub fn remove_keys(&mut self, at: &Address, gone: impl Fn(&Key) -> bool) -> Result<(), EditError> {
         if self.prop(at)?.remove_keys(gone) { Ok(()) } else { Err(EditError::Missing("the keyframe")) }

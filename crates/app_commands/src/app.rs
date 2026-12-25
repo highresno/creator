@@ -1,5 +1,6 @@
 use crate::ViewTool;
 use crate::comp_cmds::Tabs;
+use crate::copied_keys::CopiedKeys;
 use crate::export::ExportDesk;
 use crate::files::{AppFiles, FileRequest};
 use crate::habits::Habits;
@@ -286,6 +287,8 @@ pub struct App {
     pub tried: Option<Arc<app_project::Project>>,
     /// What Copy took. The clipboard of the timeline.
     pub copied_clips: Option<CopiedClips>,
+    /// The keyframes he copied, when they were copied last. Ctrl+V is for them then.
+    pub copied_keys: Option<CopiedKeys>,
     /// For the clipboard of the computer: the names of what he copied. Without words there Ctrl+V never comes to the app.
     pub copied_names: Option<String>,
     /// His own quick searches for values. They belong to no project.
@@ -551,6 +554,6 @@ impl App {
     }
 }
 
-fn same_kind<'a>(layer: &'a Layer, family: Family, item: &'a Item) -> impl Iterator<Item = &'a Item> {
+pub(crate) fn same_kind<'a>(layer: &'a Layer, family: Family, item: &'a Item) -> impl Iterator<Item = &'a Item> {
     layer.items.of(family).iter().filter(|i| i.kind == item.kind)
 }

@@ -22,6 +22,11 @@ pub fn commands() -> Vec<Command> {
             app.session.keys.clear();
             Ok(())
         }),
+        Command::new("key.copy", Need::Check(some_picked), ActsOn::Picked("keyframes"), |app| {
+            app.copy_keys();
+            Ok(())
+        }),
+        Command::new("key.paste", Need::Check(App::can_paste_keys), ActsOn::AllSelected, App::paste_keys),
         ask("key.scale_selected", Need::Check(some_picked), ViewRequest::ScaleKeys),
         key("key.position", "position", |a| unkeyed(a, "position")),
         key("key.scale", "scale", |a| unkeyed(a, "scale")),
@@ -144,6 +149,57 @@ mod tests {
         let project = app.store.project();
         let one = |a: &Address| project.prop(a).unwrap().keys.iter().map(|k| k.frame.0).collect();
         app.target_values("position").iter().map(one).collect()
+    }
+
+    #[test]
+    fn copied_keys_land_at_the_playhead_on_all_picked_layers() {
+        let (mut app, registry) = keyed_solids();
+        let all = app.targets();
+        let run = |app: &mut App, id| registry.run(id, app).unwrap();
+        let values = app.target_values("position");
+        // Only those of the first one, from frame 10. One is to stand still.
+        app.store
+            .edit("setup", app.place(), |e| {
+                e.prop(&values[0])?.keys[1].hold = true;
+                e.set_key(&values[0], Frame(10), &app_project::Value::Pair([7.0, 8.0]))
+            })
+            .unwrap();
+        app.session.keys =
+            app.picked_keys().iter().filter(|k| k.at == values[0] && k.frame >= Frame(10)).map(|k| k.key).collect();
+        let command = |app: &App, key| crate::keys::command_for(key, crate::keys::Panel::Timeline, app);
+        assert_eq!(command(&app, "Ctrl+C"), Some("key.copy"));
+        run(&mut app, "key.copy");
+        run(&mut app, "layer.new_solid");
+        let new = app.targets()[0];
+        app.pick(all.into_iter().chain([new]));
+        app.go_to(Frame(50));
+        assert_eq!(command(&app, "Ctrl+V"), Some("key.paste"));
+        run(&mut app, "key.paste");
+        let mut found = frames(&app);
+        found.sort();
+        assert_eq!(found, [vec![0, 10, 20, 50, 60], vec![0, 10, 20, 50, 60], vec![50, 60]]);
+        assert_eq!(app.picked_keys().len(), 6, "the new ones are picked");
+        for at in app.target_values("position") {
+            let key = app.store.project().prop(&at).unwrap().key_at(Frame(50)).unwrap().clone();
+            assert!(key.hold && key.value.numbers()[0] == 7.0);
+        }
+        app.session.keys.clear();
+        run(&mut app, "layer.copy");
+        assert_eq!(command(&app, "Ctrl+V"), Some("layer.paste"), "clips were copied last");
+    }
+
+    #[test]
+    fn keys_from_several_layers_come_back_to_each_its_own() {
+        let (mut app, registry) = keyed_solids();
+        let values = app.target_values("position");
+        app.store
+            .edit("setup", app.place(), |e| e.set_key(&values[1], Frame(0), &app_project::Value::Pair([5.0, 5.0])))
+            .unwrap();
+        registry.run("key.copy", &mut app).unwrap();
+        app.go_to(Frame(100));
+        registry.run("key.paste", &mut app).unwrap();
+        let shown = |f| values.iter().map(|v| app.store.project().value(v, Frame(f)).unwrap()).collect::<Vec<_>>();
+        assert_eq!(shown(100), shown(0));
     }
 
     #[test]
