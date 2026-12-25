@@ -3,8 +3,8 @@
 use crate::media::kind_icon;
 use app_commands::keys::Panel;
 use app_commands::media::{Entry, short_time};
-use app_commands::{Notice, ViewRequest};
-use app_labels::find::{is_whole, score, score_words, with_number};
+use app_commands::{Command, Notice, ViewRequest};
+use app_labels::find::{is_whole, mended, names_of, score, score_words, with_number};
 use app_project::schema;
 use app_ui_kit::icons::of_command;
 use app_ui_kit::search_box::{Found, Hang, Hit, SearchBox};
@@ -142,8 +142,36 @@ fn is_far(command: &str, words: &str) -> bool {
     !words.split_whitespace().any(|w| w.chars().count() > 3 && score(about, w).is_some())
 }
 
-/// What can be done now first, then the best fit. Before he types: what he used last here, what he pinned, and effects.
+/// When nothing is called what he typed he may have got a letter wrong.
 fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
+    let found = fitting(desk, panel, words);
+    if !found.is_empty() {
+        return found;
+    }
+    let commands = desk.commands.iter().filter(|c| c.listed).flat_map(|c| names_of(&c.label_key()));
+    let media = desk.app.media_entries().into_iter().map(|e| e.name);
+    mended(words, commands.chain(media)).map(|words| fitting(desk, panel, &words)).unwrap_or_default()
+}
+
+/// What this command does is done in this panel.
+fn is_of(panel: Option<Panel>, command: &Command) -> bool {
+    let family = match panel {
+        Some(Panel::Media) => "media.",
+        Some(Panel::Nodes) => "nodes.",
+        Some(Panel::Render) => "render.",
+        Some(Panel::Timeline) => "timeline.",
+        Some(Panel::Properties) => "properties.",
+        Some(Panel::Viewer) => "view.",
+        None => return false,
+    };
+    command.id.starts_with(family)
+        || command.panel == panel
+        || panel == Some(Panel::Media) && command.id == "file.import"
+}
+
+/// What can be done now first, then the best fit, and of two that fit as well the one of this panel. Before he types:
+/// what he used last here, what he pinned, what else can be done in the panel, and effects.
+fn fitting(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
     let habits = &desk.app.habits;
     let place = |list: &[String], id: &str| list.iter().position(|c| c == id);
     let mut found = if words.trim().is_empty() { Vec::new() } else { media_hits(desk, words) };
@@ -165,10 +193,14 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
             (None, Some(i)) => Some(("search.pinned", i + 100)),
             (None, None) => None,
         };
-        if words.is_empty() && first.is_none() && effect.is_none() {
+        let is_own = is_of(panel, command);
+        if words.is_empty() && first.is_none() && effect.is_none() && !is_own {
             continue;
         }
         let why_not = desk.why_not(&command.id);
+        if words.is_empty() && first.is_none() && is_own && why_not.is_some() {
+            continue;
+        }
         let about = match (&why_not, effect) {
             (Some(why), _) => app_labels::text(&format!("reason.{}", why.0)).to_owned(),
             (None, Some(_)) if amount.is_some() => amount.map(|(_, says)| says).unwrap_or_default(),
@@ -185,9 +217,13 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
             None => about,
         };
         let common = effect.filter(|_| words.is_empty()).and_then(|kind| COMMON.iter().position(|c| *c == kind));
+        // Effects are for layers, so where the layers are they come before the rest of what the panel can do.
+        let has_layers = matches!(panel, Some(Panel::Viewer | Panel::Timeline | Panel::Properties));
         let score = match (first, common) {
             (Some((_, i)), _) => u32::MAX - i as u32,
             (None, Some(i)) => u32::MAX / 2 - i as u32,
+            (None, None) if words.is_empty() && is_own && !has_layers => u32::MAX / 2 + 1,
+            (None, None) if words.is_empty() && !is_own => score + 1,
             (None, None) => score,
         };
         let grey = why_not.is_some();
@@ -203,6 +239,7 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
     };
     // Also when it is grey: then Enter does nothing, rather than something else.
     let other = |hit: &Hit| !is_whole(&hit.name, words);
+    let is_here = |hit: &Hit| desk.commands.get(&hit.code).is_some_and(|c| is_of(panel, c));
     let far = |hit: &Hit| !words.is_empty() && is_far(&hit.code, words);
     found.sort_by(|(a, x), (b, y)| {
         other(x)
@@ -210,6 +247,7 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
             .then(far(x).cmp(&far(y)))
             .then(x.grey.cmp(&y.grey))
             .then(b.cmp(a))
+            .then(is_here(y).cmp(&is_here(x)))
             .then_with(|| by_name(x, y))
     });
     if words.is_empty() {

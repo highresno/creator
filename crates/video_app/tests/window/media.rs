@@ -247,6 +247,23 @@ fn a_sound_shows_its_waveform() {
 }
 
 #[test]
+fn the_search_over_media_begins_with_what_is_done_there() {
+    let mut bench = with_media();
+    // As he may have it from before: nothing of Media among what is pinned.
+    let media = Some(app_commands::keys::Panel::Media);
+    for id in ["media.new_bin", "file.import", "media.list", "media.new_comp"] {
+        app(&mut bench).habits.pin_or_unpin(media, id);
+    }
+    bench.press(FIRST[2], ROW);
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.picture("media_search_first");
+    let own = bench.find(app_labels::text("command.media.new_bin")).expect("it can be done here");
+    let keys = bench.find(app_labels::text("command.app.keys")).unwrap();
+    assert!(own.y > keys.y, "what he pinned comes first");
+    assert!(bench.find(app_labels::text("effect.gaussian_blur")).is_none_or(|e| e.y > own.y));
+}
+
+#[test]
 fn a_box_from_empty_ground_picks_what_it_touches() {
     let mut bench = with_media();
     // From the free ground under the row, over the third and the fourth.

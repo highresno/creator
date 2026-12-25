@@ -4,8 +4,8 @@
 //! Resetting gives each its own default. One action = one step.
 
 use crate::App;
-use crate::holding::Start;
 use crate::space_cmds::make_with_depth;
+use crate::text_place::Stays;
 use crate::value_rows::owners_on;
 use crate::view::Operation;
 use app_project::{Address, CompId, Driver, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
@@ -146,12 +146,21 @@ impl App {
 
     /// `change` is given what each value was when the drag began, also halfway through it.
     pub fn drag_value(&mut self, at: &Address, change: impl Fn(&Value) -> Value) -> Result<(), EditError> {
+        let (how, linked) = (self.change(), self.link_of(at) == Link::SameFactor);
+        self.drag_same(at, |e, at| make_with_depth(&how, e, at, linked, &change))
+    }
+
+    pub(crate) fn drag_same(
+        &mut self,
+        at: &Address,
+        change: impl Fn(&mut Edit<'_>, &Address) -> Result<(), EditError>,
+    ) -> Result<(), EditError> {
         if !self.store.is_dragging() {
             self.store.begin_drag("step.value", self.place())?;
         }
-        let (all, how, linked) = (self.same_value(at), self.change(), self.link_of(at) == Link::SameFactor);
+        let all = self.same_value(at);
         let (stays, keys) = (self.stays(&all), (self.session.frame, self.session.auto_key));
-        self.store.drag(|e| in_place(e, &all, &stays, keys, |e, at| make_with_depth(&how, e, at, linked, &change)))
+        self.store.drag(|e| in_place(e, &all, &stays, keys, change))
     }
 
     /// The same value for all.
@@ -300,27 +309,24 @@ impl App {
         self.store.edit(step, self.place(), |e| in_place(e, &all, &stays, keys, change))
     }
 
-    /// The layers whose anchor this is. They are to be seen where they are when it moves.
-    fn stays(&self, all: &[Address]) -> Vec<Option<Start>> {
-        let layer = |at: &Address| match at.owner {
-            Thing::Layer(layer) if matches!(at.param.as_str(), "anchor" | "anchor_z") => self.start(layer, &[]),
-            _ => None,
-        };
-        all.iter().map(layer).collect()
+    /// What is to be seen of the layers when these change.
+    fn stays(&self, all: &[Address]) -> Vec<Stays> {
+        all.iter().map(|at| Stays::of(self, at)).collect()
     }
 }
 
-/// Changes all of them. What stands in `stays` is seen where it was.
+/// Changes all of them, with what `stays` says of each.
 fn in_place(
     e: &mut Edit<'_>,
     all: &[Address],
-    stays: &[Option<Start>],
+    stays: &[Stays],
     keys: (Frame, bool),
     change: impl Fn(&mut Edit<'_>, &Address) -> Result<(), EditError>,
 ) -> Result<(), EditError> {
-    all.iter().zip(stays).try_for_each(|(at, start)| match start {
-        Some(start) => start.in_its_place(e, keys, |e| change(e, at)),
-        None => change(e, at),
+    all.iter().zip(stays).try_for_each(|(at, stays)| match stays {
+        Stays::InPlace(start) => start.in_its_place(e, keys, |e| change(e, at)),
+        Stays::Text(place) => place.keep(e, at, |e| change(e, at)),
+        Stays::Free => change(e, at),
     })
 }
 

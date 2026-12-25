@@ -4,6 +4,10 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | He is told when layers used one he deletes, as a mask or in their nodes, with Undo beside it. A group that held all the layers he pre-composes gets the new comp in their place | He said yes to it on a card. Before, others were uncovered without a word, and the group was left empty | yes |
+| 2026-12-25 | A text grows out of its middle when its size, font or anything else in it changes, for as long as the anchor is in the middle. Not when that value has keys. Old projects look as they did until something is changed | He said yes to it on a card. Before, he had to centre it again each time | yes |
+| 2026-12-25 | A text box is as high as he draws it. Turning a box on puts it around the text as it is, and the text stays where it is, also when the box is turned off | He said yes to it on a card | yes |
+| 2026-12-25 | Before he types, the search over Media, Nodes and Render begins with what is done there. One wrong letter in a word of five or more is put right when nothing is found. In Render, Comp and Output come first in the list of nodes | He said yes to it on a card | yes |
 | 2026-12-25 | A numbered row of pictures with holes becomes one film as long as the numbers say, for as long as at least half of the pictures are there. In a hole the picture before it stays. He is told which are missing when the film is made and when it is exported | He said yes to it on a card. Before, one lost frame gave two films out of time, without a word | yes |
 | 2026-12-25 | A folder let go over the app becomes a bin with its name, with bins in it for the folders in it. A file that is in the project already is not added again: the one that is there is picked and he is told. Scenes out of 3D files can still come twice, for another camera | He said yes to it on a card | yes |
 | 2026-12-25 | A drag from empty ground in Media draws a box and picks what it touches, as in the timeline. Ctrl or Shift adds | He said yes to it on a card. No new key | yes |

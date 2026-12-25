@@ -3,7 +3,7 @@
 #![cfg(test)]
 
 use app_commands::{App, Registry, Typed};
-use app_project::{Family, Thing};
+use app_project::{Family, Thing, Value};
 
 /// A new text he has written in. One he writes nothing in goes away again.
 fn written(registry: &Registry) -> App {
@@ -40,6 +40,68 @@ fn a_new_text_stands_in_the_middle_of_the_comp() {
     assert!((x - 1920.0).abs() < 1.0 && (y - 1080.0).abs() < 1.0, "{x} {y}");
     let value = |param| eval.number(Thing::Layer(layer), param, now);
     assert_eq!((value("font_size"), value("axis_opsz")), (216.0, 144.0), "as far as the font goes");
+}
+
+/// From where to where the picked text goes, in the comp.
+fn seen(app: &App) -> [[f64; 2]; 2] {
+    let layer = app.session.active.unwrap();
+    let matrix = app.eval().layer_matrix(layer, app.now().unwrap());
+    let [x0, y0, x1, y1] = app.layer_box(layer).unwrap();
+    [matrix.point([x0, y0]), matrix.point([x1, y1])]
+}
+
+fn middle([a, b]: [[f64; 2]; 2]) -> [f64; 2] {
+    [f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1])]
+}
+
+fn is_near(a: [f64; 2], b: [f64; 2]) -> bool {
+    a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1.0)
+}
+
+#[test]
+fn a_larger_text_grows_out_of_its_middle_until_he_moves_the_anchor() {
+    let mut app = written(&Registry::default());
+    let layer = app.session.active.unwrap();
+    let at = |param| app_project::Address::layer(layer, param);
+    let (before, size) = (seen(&app), Value::Number(500.0));
+    app.set_value(&at("font_size"), |_| size.clone()).unwrap();
+    let after = seen(&app);
+    assert!(after[1][1] - after[0][1] > 1.5 * (before[1][1] - before[0][1]));
+    assert!(is_near(middle(after), middle(before)), "{after:?} {before:?}");
+    for to in [300.0, 700.0] {
+        app.drag_value(&at("font_size"), |_| Value::Number(to)).unwrap();
+        assert!(is_near(middle(seen(&app)), middle(before)), "also while he pulls");
+    }
+    app.store.end_drag().unwrap();
+
+    let own = Value::Pair([40.0, 10.0]);
+    app.set_value(&at("anchor"), |_| own.clone()).unwrap();
+    app.set_value(&at("font_size"), |_| size.clone()).unwrap();
+    assert_eq!(app.store.project().prop(&at("anchor")).unwrap().base, own, "it is where he put it");
+}
+
+#[test]
+fn a_text_stays_where_it_is_when_it_gets_a_box_and_when_it_loses_it() {
+    for align in ["left", "center", "right"] {
+        for kind in ["auto", "fixed"] {
+            let mut app = written(&Registry::default());
+            let layer = app.session.active.unwrap();
+            let at = |param| app_project::Address::layer(layer, param);
+            app.set_value(&at("align"), |_| Value::choice(align)).unwrap();
+            let (before, steps) = (seen(&app), app.store.steps());
+            app.set_value(&at("box"), |_| Value::choice(kind)).unwrap();
+            assert_eq!(app.store.steps(), steps + 1);
+            let after = seen(&app);
+            assert!(
+                is_near(after[0], before[0]) && is_near(after[1], before[1]),
+                "{align} {kind}: {before:?} {after:?}"
+            );
+            assert_eq!(app.text_layout(layer).unwrap().lines.len(), 1);
+            app.set_value(&at("box"), |_| Value::choice("point")).unwrap();
+            let after = seen(&app);
+            assert!(is_near(after[0], before[0]) && is_near(after[1], before[1]), "{align} {kind}, back");
+        }
+    }
 }
 
 #[test]

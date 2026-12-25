@@ -177,3 +177,26 @@ fn he_is_told_when_a_mask_can_only_see_half_of_a_clip_he_cut() {
         assert_eq!(parts, if is_told { 2 } else { 3 }, "{how}");
     }
 }
+
+#[test]
+fn he_is_told_when_others_are_uncovered_by_what_he_deletes() {
+    let mut a = app(&["layer.new_solid", "layer.new_solid", "layer.new_solid", "mask.new", "mask.layer"]);
+    let all = layers(&a);
+    let first = a.active_mask().unwrap();
+    a.pick([all[1], all[2]]);
+    a.link_mask(first).unwrap();
+    let mask = a.store.project().mask(first).unwrap();
+    let part = mask.items.of(Family::Shape).iter().find(|s| s.kind.as_str() == "matte").unwrap().id;
+    let to = Value::Ref(Some(Thing::Layer(all[0])));
+    a.set_value(&Address::new(Thing::Item(part), "layer"), |_| to.clone()).unwrap();
+    a.notices.clear();
+    a.pick([all[0]]);
+    run(&mut a, "layer.delete");
+    let said: Vec<_> = a.notices.iter().map(|n| (n.label, n.about.as_str(), n.undo)).collect();
+    assert_eq!(said, [("message.layers_needed_it", "2", Some("edit.undo"))]);
+    run(&mut a, "edit.undo");
+    a.notices.clear();
+    a.pick(all);
+    run(&mut a, "layer.delete");
+    assert!(a.notices.is_empty(), "nobody is left to be uncovered");
+}

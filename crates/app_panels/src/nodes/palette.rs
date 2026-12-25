@@ -3,7 +3,7 @@
 
 use super::canvas::Dropped;
 use app_commands::nodes::{Offer, OfferOf};
-use app_labels::find::with_number;
+use app_labels::find::{mended, names_of, with_number};
 use app_project::SwapTo;
 use app_project::graph::kind;
 use app_project::schema::label_key;
@@ -139,8 +139,21 @@ fn words(desk: &Desk, of: &OfferOf, socket: Option<&Name>) -> (String, Option<St
     (name, label, about, icon)
 }
 
-/// In the order they are offered, the best fit first.
+/// When nothing is called what he typed he may have got a letter wrong.
 fn hits(rows: &[Entry], typed: &str) -> Vec<Hit> {
+    let found = fitting(rows, typed);
+    if !found.is_empty() {
+        return found;
+    }
+    let names = |row: &Entry| {
+        let others = row.label.iter().flat_map(|key| names_of(key));
+        std::iter::once(row.name.clone()).chain(others).collect::<Vec<_>>()
+    };
+    mended(typed, rows.iter().flat_map(names)).map(|typed| fitting(rows, &typed)).unwrap_or_default()
+}
+
+/// In the order they are offered, the best fit first.
+fn fitting(rows: &[Entry], typed: &str) -> Vec<Hit> {
     let amount = |row: &Entry| row.kind.and_then(|kind| crate::search::amount(kind, typed));
     let one = |row: &Entry, typed: &str| {
         let own = app_labels::find::fits(&row.name, typed).map(|n| n + 10);

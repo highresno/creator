@@ -315,3 +315,26 @@ fn a_turned_layer_keeps_its_angle_under_a_mirrored_parent() {
     s.edit(|e| e.set_parent(other, None, Frame(0)));
     same(&before, &all(|f| placed(&s.project(), other, f)), "free again");
 }
+
+#[test]
+fn a_group_gets_the_comp_in_place_of_what_was_all_in_it() {
+    let mut scene = scene();
+    let [a, b, c] = [scene.mover, scene.other, scene.third];
+    let comp = scene.comp;
+    let whole = scene.edit(|e| e.add_group(comp, vec![c, a, b]));
+    let part = scene.edit(|e| e.add_group(comp, vec![b, c]));
+    let (_, layer) = scene.nest(&[a, b]);
+    let in_group =
+        |id| scene.store.project().comp(comp).unwrap().groups.iter().find(|g| g.id == id).unwrap().layers.clone();
+    assert_eq!((in_group(whole), in_group(part)), (vec![c, layer], vec![c]));
+}
+
+#[test]
+fn it_is_known_who_is_cut_out_by_a_layer() {
+    let mut scene = scene();
+    let [user, source, other] = [scene.mover, scene.other, scene.third];
+    scene.matte(user, source);
+    let project = scene.store.project();
+    assert_eq!(project.need_these(&[source]), [user]);
+    assert!(project.need_these(&[source, user]).is_empty() && project.need_these(&[other, user]).is_empty());
+}
