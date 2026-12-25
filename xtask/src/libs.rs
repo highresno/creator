@@ -8,10 +8,28 @@ const SOURCE: &str = "https://github.com/FFmpeg/FFmpeg";
 /// Release 9.1. A new commit or another list below: raise the number in `.cargo/config.toml`.
 const COMMIT: &str = "74e4393595cf2b5857f0da925c4e0dd74ea306e5";
 
+/// What pictures stored as PNG are packed with. Release 1.3.1.
+const ZLIB: &str = "https://github.com/madler/zlib";
+const ZLIB_COMMIT: &str = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf";
+
+const ZLIB_PARTS: [(&str, &str); 11] = [
+    ("adler32.c", "adler32.o"),
+    ("compress.c", "compress.o"),
+    ("crc32.c", "crc32.o"),
+    ("deflate.c", "deflate.o"),
+    ("infback.c", "infback.o"),
+    ("inffast.c", "inffast.o"),
+    ("inflate.c", "inflate.o"),
+    ("inftrees.c", "inftrees.o"),
+    ("trees.c", "trees.o"),
+    ("uncompr.c", "uncompr.o"),
+    ("zutil.c", "zutil.o"),
+];
+
 pub const LINUX: &str = "x86_64-unknown-linux-gnu";
 pub const WINDOWS: &str = "x86_64-pc-windows-gnu";
 
-const DECODERS: &str = "prores,h264,hevc,dnxhd,cfhd,mjpeg,mpeg4,mpeg2video,vp8,vp9,qtrle,v210,rawvideo,\
+const DECODERS: &str = "prores,h264,hevc,dnxhd,cfhd,mjpeg,mpeg4,mpeg2video,vp8,vp9,qtrle,v210,rawvideo,png,\
     aac,mp3float,ac3,eac3,flac,alac,opus,vorbis,\
     pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_u8,pcm_s8,pcm_bluray";
 const DEMUXERS: &str = "mov,mxf,matroska,mpegts,avi,wav,w64,aiff,caf,mp3,aac,flac,ogg";
@@ -41,24 +59,43 @@ fn build(target: &str) -> Result<(), String> {
     let work = place.with_extension("work");
     let source = work.join("source");
     let _ = std::fs::remove_dir_all(&work);
-    std::fs::create_dir_all(&source).map_err(|e| e.to_string())?;
-    run(&source, "git", &["init", "--quiet"])?;
-    run(&source, "git", &["fetch", "--quiet", "--depth", "1", SOURCE, COMMIT])?;
-    run(&source, "git", &["-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD"])?;
+    fetch(&source, SOURCE, COMMIT)?;
+    let zlib = zlib(&work, target)?;
 
     // Installed beside its place and then moved, so a build that was cut off is never taken for a finished one.
     let done = work.join("done");
-    let options = options(target, &place);
+    let options = options(target, &place, &zlib);
     run(&source, "./configure", &options.iter().map(String::as_str).collect::<Vec<_>>())?;
     check_parts(&source)?;
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     run(&source, "make", &["--quiet", &format!("-j{cores}")])?;
     run(&source, "make", &["--quiet", "install", &format!("DESTDIR={}", done.display())])?;
     let built = done.join(place.strip_prefix("/").unwrap_or(&place));
+    // Into the library that needs it: then whoever links that one has it, and nobody has to know.
+    let codec = built.join("lib/libavcodec.a").display().to_string();
+    run(&zlib, &format!("{}ar", tools(target)), &[&["rs", codec.as_str()][..], &ZLIB_PARTS.map(|p| p.1)].concat())?;
     // Asks for a header that comes with newer Windows kits only. We do not use it.
     let _ = std::fs::remove_file(built.join("include/libavutil/hwcontext_d3d12va.h"));
     std::fs::rename(&built, &place).map_err(|e| format!("{}: {e}", built.display()))?;
     std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
+}
+
+fn fetch(into: &Path, from: &str, commit: &str) -> Result<(), String> {
+    std::fs::create_dir_all(into).map_err(|e| e.to_string())?;
+    run(into, "git", &["init", "--quiet"])?;
+    run(into, "git", &["fetch", "--quiet", "--depth", "1", from, commit])?;
+    run(into, "git", &["-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD"])
+}
+
+/// Its own recipe is another for each system, and it is only a handful of files.
+fn zlib(work: &Path, target: &str) -> Result<PathBuf, String> {
+    let folder = work.join("zlib");
+    fetch(&folder, ZLIB, ZLIB_COMMIT)?;
+    let files = ZLIB_PARTS.map(|p| p.0);
+    run(&folder, &format!("{}gcc", tools(target)), &[&["-O3", "-fPIC", "-DHAVE_UNISTD_H", "-c"][..], &files].concat())?;
+    // For FFmpeg to try, when it finds out what there is.
+    run(&folder, &format!("{}ar", tools(target)), &[&["rcs", "libz.a"][..], &ZLIB_PARTS.map(|p| p.1)].concat())?;
+    Ok(folder)
 }
 
 /// Configure leaves out a part that needs something else that is turned off, and says nothing.
@@ -84,7 +121,12 @@ fn place(target: &str) -> Result<PathBuf, String> {
     Ok(place.to_owned())
 }
 
-fn options(target: &str, place: &Path) -> Vec<String> {
+/// What stands before the names of the tools that build for this system.
+fn tools(target: &str) -> &'static str {
+    if target == WINDOWS { "x86_64-w64-mingw32-" } else { "" }
+}
+
+fn options(target: &str, place: &Path, zlib: &Path) -> Vec<String> {
     let mut out: Vec<String> = [
         "--disable-everything",
         "--disable-autodetect",
@@ -97,18 +139,20 @@ fn options(target: &str, place: &Path) -> Vec<String> {
         "--enable-static",
         "--enable-pic",
         "--enable-protocol=file",
+        "--enable-zlib",
     ]
     .map(str::to_owned)
     .to_vec();
     out.push(format!("--prefix={}", place.display()));
+    out.push(format!("--extra-cflags=-I{}", zlib.display()));
+    out.push(format!("--extra-ldflags=-L{}", zlib.display()));
     let lists = [("decoder", DECODERS), ("demuxer", DEMUXERS), ("parser", PARSERS), ("encoder", ENCODERS)];
     for (kind, names) in lists.into_iter().chain([("muxer", MUXERS), ("bsf", FILTERS)]) {
         out.push(format!("--enable-{kind}={names}"));
     }
     if target == WINDOWS {
-        let cross =
-            ["--target-os=mingw32", "--arch=x86_64", "--cross-prefix=x86_64-w64-mingw32-", "--enable-w32threads"];
-        out.extend(cross.map(str::to_owned));
+        out.extend(["--target-os=mingw32", "--arch=x86_64", "--enable-w32threads"].map(str::to_owned));
+        out.push(format!("--cross-prefix={}", tools(target)));
     }
     out
 }

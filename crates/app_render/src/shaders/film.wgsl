@@ -1,7 +1,7 @@
 // A decoded picture becomes linear light, premultiplied, as large as it is needed.
 // row 0: 0 = YUV, 1 = whole RGBA, 2 = RGBA with a point, 3 = the same in 16 bits; how many halvings the colour planes are, across and down; the top
 // value of alpha (0 = has none). row 1: black, from black to white, the whole colour difference, no colour. row 2: how much
-// of the brightness is red and blue, the curve, soft highlights. rows 3-5: to the primaries of Rec.709. row 6: the
+// of the brightness is red and blue, the curve, soft highlights. rows 3-5: to the primaries of Rec.709; the top value of a colour. row 6: the
 // picture's size, and how many of its pixels go into one texel, across and down.
 @group(0) @binding(0) var<uniform> rows: array<vec4f, 7>;
 @group(0) @binding(1) var plane_0: texture_2d<u32>;
@@ -59,6 +59,8 @@ fn curve(x: f32) -> f32 {
         case 11u: {
             return select((exp((x - 0.55991073) / 0.17883277) + 0.28466892) / 12.0, x * x / 3.0, x <= 0.5) / 0.26496256;
         }
+        case 12u: { return pow(max(x, 0.0), 2.19921875); }
+        case 13u: { return pow(max(x, 0.0), 1.8); }
         default: { return x; }
     }
 }
@@ -111,7 +113,8 @@ fn stored(at: vec2i) -> vec4f {
             if top > 0.0 {
                 a = f32(textureLoad(plane_3, at, 0).x) / top;
             }
-            return clamp(vec4f(r, g, b, a), vec4f(0.0), vec4f(1.0));
+            // Cameras write brighter than white, as far as the numbers go.
+            return clamp(vec4f(r, g, b, a), vec4f(0.0), vec4f(vec3f(rows[3].w), 1.0));
         }
         case 1u: { return vec4f(first) / top; }
         case 3u: {

@@ -82,6 +82,23 @@ pub(crate) fn head(path: &Path) -> Result<Option<Head>, MediaError> {
     }))
 }
 
+/// So much brighter than its alpha a colour may be. Beyond it 16 bits would soon be full.
+const MOST: f32 = 1024.0;
+
+/// 3D programs multiply the colour with alpha, our pictures do not. Light that covers nothing (a glow, fire) has no alpha
+/// to divide by: it gets the least that keeps its light, so it still adds up as it should.
+pub fn straight([r, g, b, alpha]: [f32; 4]) -> [f32; 4] {
+    if alpha == 1.0 {
+        return [r, g, b, alpha];
+    }
+    let most = [r, g, b].iter().fold(0.0_f32, |a, b| a.max(b.abs()));
+    let alpha = alpha.clamp(0.0, 1.0).max((most / MOST).min(1.0));
+    if alpha <= 0.0 {
+        return [0.0; 4];
+    }
+    [r / alpha, g / alpha, b / alpha, alpha]
+}
+
 /// Reads a still picture, turned as the camera was held.
 pub fn read_still(path: &Path) -> Result<Picture, MediaError> {
     let Some(format) = format(path)? else {
@@ -101,6 +118,11 @@ pub fn read_still(path: &Path) -> Result<Picture, MediaError> {
     let size = [image.width(), image.height()];
     let color = image.color();
     let deep = color.bytes_per_pixel() / color.channel_count();
+    if format == ImageFormat::OpenExr
+        && let DynamicImage::ImageRgba32F(image) = &mut image
+    {
+        image.pixels_mut().for_each(|p| p.0 = straight(p.0));
+    }
     let (layout, bytes) = match deep {
         1 => (Layout::Rgba8, image.into_rgba8().into_raw()),
         2 => (Layout::Rgba16, image.into_rgba16().iter().flat_map(|v| v.to_le_bytes()).collect()),
@@ -108,4 +130,19 @@ pub fn read_still(path: &Path) -> Result<Picture, MediaError> {
     };
     let stride = bytes.len() / (size[1] as usize).max(1);
     Ok(Picture::own(size, layout, Coding::default(), vec![OwnPlane { bytes, stride }]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colours_stand_alone_and_light_without_alpha_stays() {
+        assert_eq!(straight([0.25, 0.5, 0.125, 0.5]), [0.5, 1.0, 0.25, 0.5]);
+        assert_eq!(straight([4.0, 0.5, 0.0, 1.0]), [4.0, 0.5, 0.0, 1.0]);
+        assert_eq!(straight([0.0; 4]), [0.0; 4]);
+        let [r, g, _, alpha] = straight([2.0, 1.0, 0.0, 0.0]);
+        assert!(alpha < 0.002, "it covers next to nothing");
+        assert!((r * alpha - 2.0).abs() < 0.01 && (g * alpha - 1.0).abs() < 0.01, "and gives all its light");
+    }
 }

@@ -22,6 +22,28 @@ fn read(picture: texture_2d<f32>, uv: vec2f) -> vec4f {
     return textureSampleLevel(picture, smooth_sampler, uv, 0.0);
 }
 
+// How far reads stand apart that take in so many of a picture's texels, as a part of them: one read is itself a texel wide,
+// so where nothing is made smaller they are all the same one, and it grows from there without a jump.
+fn spread(wide: vec2f) -> vec2f {
+    return sqrt(max(wide * wide - 1.0, vec2f(0.0))) / max(wide, vec2f(1e-6));
+}
+
+// The average of all that a texel covers. How far the picture goes by from one texel to the next, across and down, in uv.
+fn read_all(picture: texture_2d<f32>, uv: vec2f, across: vec2f, down: vec2f) -> vec4f {
+    let size = vec2f(textureDimensions(picture));
+    let wide = vec2f(length(across * size), length(down * size));
+    let taps = vec2i(clamp(ceil(wide - 0.02), vec2f(1.0), vec2f(8.0)));
+    let apart = spread(wide);
+    var sum = vec4f(0.0);
+    for (var y = 0; y < taps.y; y++) {
+        for (var x = 0; x < taps.x; x++) {
+            let part = ((vec2f(f32(x), f32(y)) + 0.5) / vec2f(taps) - 0.5) * apart;
+            sum += read(picture, uv + across * part.x + down * part.y);
+        }
+    }
+    return sum / f32(taps.x * taps.y);
+}
+
 fn without_alpha(c: vec4f) -> vec3f {
     return select(vec3f(0.0), c.rgb / max(c.a, 1e-6), c.a > 0.0);
 }

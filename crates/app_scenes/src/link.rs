@@ -5,6 +5,7 @@ use crate::fault::SceneFault;
 use crate::hub::Hub;
 use crate::look::SceneFacts;
 use crate::program::SceneProgram;
+use crate::read::holds;
 use crate::runs::SceneRun;
 use crate::state::{Shot, Source, State, Wish};
 use crate::store::{Quality, Store, View};
@@ -286,13 +287,18 @@ impl SceneLink {
                 continue;
             };
             let frames = run.frames.iter().copied();
-            let frames: Vec<_> =
-                frames.filter(|f| !self.shared.store.path(&final_shot(run, &now, *f)).is_file()).collect();
+            let frames: Vec<_> = frames.filter(|f| !self.is_made(run, &final_shot(run, &now, *f))).collect();
             if !frames.is_empty() {
                 left.push(SceneRun { frames, ..run.clone() });
             }
         }
         left
+    }
+
+    /// It is on the disk with all that is wanted of it. One that was just made can not be had with more.
+    fn is_made(&self, run: &SceneRun, shot: &Shot) -> bool {
+        let path = self.shared.store.path(shot);
+        path.is_file() && (holds(&path, &run.passes) || self.shared.lock().fresh.contains(shot))
     }
 
     /// Makes these ready as they will be in the film, whenever nothing else is asked for. The viewer goes over to them
@@ -342,6 +348,11 @@ impl SceneLink {
         state.round += 1;
         drop(state);
         self.shared.tell();
+    }
+
+    /// The 3D program is at something, so a question must wait for its turn.
+    pub fn is_busy(&self) -> bool {
+        self.shared.lock().is_making || !self.shared.errands().is_empty()
     }
 
     /// The scenes in a file. Waits for the 3D program, so not on the thread of the window.

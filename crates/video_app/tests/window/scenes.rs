@@ -131,3 +131,51 @@ fn without_the_3d_program_he_is_told_and_the_rest_works() {
     bench.settle();
     assert_eq!(app(&mut bench).selected().len(), 1);
 }
+
+/// A scene the 3D program never gets ready.
+#[test]
+#[cfg(unix)]
+fn a_picture_that_is_late_has_a_mark_and_one_that_is_right_has_none() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = tempfile::tempdir().unwrap();
+    let (program, file) = (folder.path().join("program"), folder.path().join("a.blend"));
+    std::fs::write(&program, "#!/bin/sh\nexec sleep 20\n").unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(&file, "a scene").unwrap();
+    let mut bench = open(folder.path(), SceneProgram::at(&program));
+    bench.window().desk.run("comp.new");
+    bench.settle();
+    let mark = |bench: &mut Bench, name: &str| {
+        let seen = bench.picture(name);
+        let bright = |[r, g, b]: [u8; 3]| u32::from(r) + u32::from(g) + u32::from(b);
+        let [left, top, right, bottom] = [184, 581, 202, 587];
+        (top..bottom)
+            .flat_map(|y| (left..right).map(move |x| (x, y)))
+            .filter(|(x, y)| bright(seen.at(*x, *y)) > 250)
+            .count()
+    };
+    assert_eq!(mark(&mut bench, "scene_not_late"), 0);
+    let facts = app_scenes::SceneFacts {
+        name: "One".into(),
+        cameras: vec![],
+        size: [640, 360],
+        fps: app_time::Fps::FPS_25,
+        first: 1,
+        last: 25,
+        clear: false,
+    };
+    let app = app(&mut bench);
+    let (comp, place) = (app.session.comp.unwrap(), app.place());
+    let new = facts.media(&file, None, ScenePass::Picture);
+    app.store
+        .edit("add", place, |e| {
+            let media = e.add_scenes(vec![new], None, 0)[0];
+            let track = e.comp(comp)?.tracks[0].id;
+            let span = app_project::Span { start: Frame(0), end: Frame(25) };
+            e.add_layer(comp, track, span, app_project::LayerKind::Video { media }, app_project::Name::Source)
+        })
+        .unwrap();
+    bench.settle();
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert!(mark(&mut bench, "scene_late") > 10);
+}

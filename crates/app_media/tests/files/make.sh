@@ -40,6 +40,13 @@ ffmpeg -v error -y -i /tmp/pictures.avi -frames:v 12 -c:v mjpeg -pix_fmt yuvj422
 ffmpeg -v error -y -i /tmp/lying.mp4 -f lavfi -i "$TICK" -map 0:v -map 1:a -c:v copy -c:a flac -map_metadata -1 -fflags +bitexact -f matroska - | cat > long_sound.mkv
 ffmpeg -v error -y -f lavfi -i "$TICK" -c:a libopus -b:a 32k voice.ogg
 
+# A loud second and then almost nothing, in as many bits as each needs, and no word of how long it is.
+ffmpeg -v error -y -f lavfi -i "aevalsrc='if(lt(t,1),random(0)-0.5,if(lt(mod(t,1),0.01),0.8,0))':s=44100:d=8" -c:a libmp3lame -q:a 4 -write_xing 0 -id3v2_version 0 no_length.mp3
+# Half clear, as pictures to lay over others: PNG in a MOV, and VP9, whose alpha is a film of its own beside the picture.
+CLEAR="color=red@0.5:s=64x36:r=25:d=0.4,format=rgba"
+ffmpeg -v error -y -f lavfi -i "$CLEAR" -c:v png png_in.mov
+ffmpeg -v error -y -f lavfi -i "$CLEAR" -c:v libvpx-vp9 -pix_fmt yuva420p -auto-alt-ref 0 clear.webm
+
 pictures 60 24000/1001
 ffmpeg -v error -y -i /tmp/pictures.avi $AVC10 -x264-params "keyint=48:bframes=2" film_rate.mp4
 pictures 60 30

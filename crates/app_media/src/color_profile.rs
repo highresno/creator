@@ -46,6 +46,9 @@ pub(crate) fn of_icc(icc: &[u8]) -> Option<&'static str> {
         ("Display P3", "display_p3"),
         ("P3 D65", "display_p3"),
         ("2020", "rec2020"),
+        ("Adobe RGB", "adobe_rgb"),
+        ("ProPhoto", "prophoto"),
+        ("ROMM", "prophoto"),
         ("Linear", "linear"),
         ("linear", "linear"),
         ("sRGB", "srgb"),
@@ -137,6 +140,8 @@ mod tests {
         };
         assert_eq!(of_icc(&profile("sRGB IEC61966-2.1")), Some("srgb"));
         assert_eq!(of_icc(&profile("Rec. ITU-R BT.2020-1")), Some("rec2020"));
+        assert_eq!(of_icc(&profile("Adobe RGB (1998)")), Some("adobe_rgb"));
+        assert_eq!(of_icc(&profile("ProPhoto RGB")), Some("prophoto"));
         assert_eq!(of_icc(&profile("Camera RGB")), None);
         assert_eq!(of_icc(b"cut off"), None);
     }

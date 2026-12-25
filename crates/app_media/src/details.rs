@@ -36,6 +36,8 @@ pub struct PictureFacts {
     /// How its YUV becomes RGB. A light copy keeps the same numbers, so this holds for it too.
     pub coding: Coding,
     pub alpha: bool,
+    /// It has alpha that can not be read (VP8 and VP9 keep it as a film of its own).
+    pub lost_alpha: bool,
     /// Every picture stands on its own.
     pub intra: bool,
     /// Two half pictures woven together, from older cameras. Shown as it is.
@@ -90,6 +92,7 @@ pub fn look_into(path: &Path) -> Result<Details, MediaError> {
         chroma,
         coding: decode::coding(decoder.color_space(), range, decoder.height()),
         alpha,
+        lost_alpha: !alpha && stream.metadata().get("alpha_mode") == Some("1"),
         intra: is_intra(decoder.id()) || is_intra_profile(decoder.profile()),
         interlaced: app_media_ffi::is_interlaced(&stream),
         frames,
@@ -154,6 +157,7 @@ fn of_still(head: still::Head) -> Details {
         chroma: None,
         coding: Coding::default(),
         alpha: head.alpha,
+        lost_alpha: false,
         intra: true,
         interlaced: false,
         frames: 1,
@@ -214,8 +218,9 @@ fn rate(average: Rational, smallest: Rational) -> Fps {
         Fps::new(num, den).ok()
     };
     let Some(average) = read(average).or_else(|| read(smallest)) else { return Fps::FPS_25 };
-    // A phone that skips pictures has a strange average; the rate it aims at is the one between most of its pictures.
-    let aim = read(smallest).filter(|s| s.per_second() < average.per_second() * 2.0);
+    // A phone or a screen recorder that skips pictures has a strange average. The rate it aims at is the shortest time
+    // from one picture to the next.
+    let aim = read(smallest).filter(|s| s.per_second() > average.per_second());
     usual(average).or_else(|| usual(aim?)).unwrap_or(average)
 }
 
@@ -236,6 +241,10 @@ mod tests {
         assert_eq!(read(0, 0), (25, 1));
         let skips = rate(Rational::new(49, 2), Rational::new(30, 1));
         assert_eq!(<(u32, u32)>::from(skips), (30, 1));
+        let still_screen = rate(Rational::new(2560, 141), Rational::new(60, 1));
+        assert_eq!(<(u32, u32)>::from(still_screen), (60, 1));
+        let counts_in_moments = rate(Rational::new(2560, 141), Rational::new(1000, 1));
+        assert_eq!(<(u32, u32)>::from(counts_in_moments), (2560, 141));
     }
 
     #[test]

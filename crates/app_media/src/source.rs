@@ -1,7 +1,7 @@
 //! Opening a file and finding the parts we use: one picture stream and its sound.
 
 use crate::MediaError;
-use app_media_ffi::ffmpeg;
+use app_media_ffi::{ffmpeg, is_length_guessed};
 use ffmpeg::format::context::{Input, StreamIo};
 use ffmpeg::format::input_from_stream;
 use ffmpeg::format::stream::Disposition;
@@ -67,14 +67,17 @@ impl Source {
         let stream = self.stream(index)?;
         let base = stream.time_base();
         let begins = |start: i64| if start == NONE { 0 } else { micros(start, base).saturating_sub(self.zero) };
-        if !matches!(stream.duration(), NONE | 0) {
+        let is_guessed = is_length_guessed(&self.input);
+        if !is_guessed && !matches!(stream.duration(), NONE | 0) {
             return Ok(begins(stream.start_time()).saturating_add(micros(stream.duration(), base)));
         }
         if let Some(end) = stream.metadata().get("DURATION").and_then(clock) {
             return Ok(end.saturating_sub(self.zero));
         }
         let whole = self.input.duration().max(0);
-        let mut end = self.last_end(index, whole - Moment::SECOND)?;
+        // Where the end is follows from the length, and a guess can be far off: then all of it is gone through.
+        let near = if is_guessed { 0 } else { whole - Moment::SECOND };
+        let mut end = self.last_end(index, near)?;
         if end.is_none() {
             end = self.last_end(index, 0)?;
         }

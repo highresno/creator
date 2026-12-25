@@ -30,6 +30,8 @@ pub struct ShownPicture {
     pub comp: CompId,
     /// The part of the endless picture it shows, when space is looked at from outside. `None` = the comp.
     pub area: Option<Bounds>,
+    /// A film or a scene is slow, and what is seen of it is not the right frame yet.
+    pub is_late: bool,
 }
 
 /// The picture the viewer needs.

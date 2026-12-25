@@ -127,6 +127,7 @@ pub(crate) fn make(shared: &Shared, hub: &Hub, script: &Path) {
             return;
         }
         if let Some((shot, is_final)) = state.next_shot() {
+            state.is_making = true;
             drop(state);
             work.shoot(&shot, is_final);
             busy = Instant::now();
@@ -187,6 +188,7 @@ impl Work<'_> {
             _ => self.ask(&shot.file, &shot.state, self.order(shot, &path)),
         };
         let mut state = self.shared.lock();
+        state.is_making = false;
         let fault = match made {
             Ok(_) => {
                 state.made(shot);

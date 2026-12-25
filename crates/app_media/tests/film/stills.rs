@@ -58,6 +58,17 @@ fn deep_pictures_stay_deep() {
     assert_eq!(f32::from_le_bytes(first), 4.5);
 }
 
+/// Every program that writes OpenEXR multiplies the colour with alpha. Our pictures have it alone.
+#[test]
+fn an_exr_with_soft_edges_has_the_colour_it_was_made_with() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("soft.exr");
+    DynamicImage::from(ImageBuffer::from_fn(16, 16, |_, _| Rgba([0.25_f32, 0.5, 0.0, 0.5]))).save(&path).unwrap();
+    let picture = read_still(&path).unwrap();
+    let first = picture.plane(0).unwrap().row(0, 16).as_chunks::<4>().0;
+    assert_eq!(first.iter().take(4).map(|b| f32::from_le_bytes(*b)).collect::<Vec<_>>(), [0.5, 1.0, 0.0, 0.5]);
+}
+
 #[test]
 fn a_broken_picture_says_so() {
     let dir = tempfile::tempdir().unwrap();

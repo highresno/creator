@@ -20,26 +20,13 @@ fn plane_cover(texel: vec2f) -> f32 {
     return clamp(min(min(left, right), min(top, bottom)), 0.0, 1.0);
 }
 
-// The picture at a texel. In perspective a part of it may be much smaller than it was drawn, so many of its texels are
-// put together there.
+// The picture at a texel. It may be smaller there than it was drawn, so many of its texels are put together.
 fn plane_read(picture: texture_2d<f32>, texel: vec2f) -> vec4f {
     let spot = vec3f(texel, 1.0);
     let away = dot(rows[2].xyz, spot);
     let at = vec2f(dot(rows[0].xyz, spot), dot(rows[1].xyz, spot)) / away;
     let uv = (at - rows[4].xy) / rows[4].zw;
-    if all(rows[2].xy == vec2f(0.0)) {
-        return read(picture, uv);
-    }
     let across = (vec2f(rows[0].x, rows[1].x) - at * rows[2].x) / away / rows[4].zw;
     let down = (vec2f(rows[0].y, rows[1].y) - at * rows[2].y) / away / rows[4].zw;
-    let size = vec2f(textureDimensions(picture));
-    let taps = vec2i(clamp(ceil(vec2f(length(across * size), length(down * size)) - 0.25), vec2f(1.0), vec2f(8.0)));
-    var sum = vec4f(0.0);
-    for (var y = 0; y < taps.y; y++) {
-        for (var x = 0; x < taps.x; x++) {
-            let part = (vec2f(f32(x), f32(y)) + 0.5) / vec2f(taps) - 0.5;
-            sum += read(picture, uv + across * part.x + down * part.y);
-        }
-    }
-    return sum / f32(taps.x * taps.y);
+    return read_all(picture, uv, across, down);
 }

@@ -3,6 +3,9 @@
 pub enum Curve {
     Srgb,
     Linear,
+    /// 563/256, as Adobe wrote it down.
+    AdobeRgb,
+    ProPhoto,
     /// Sony.
     SLog3,
     /// ARRI, at EI 800.
@@ -31,6 +34,8 @@ pub fn to_linear(curve: Curve, x: f64) -> f64 {
         Curve::Srgb if x <= 0.04045 => x / 12.92,
         Curve::Srgb => ((x + 0.055) / 1.055).powf(2.4),
         Curve::Linear => x,
+        Curve::AdobeRgb => x.max(0.0).powf(563.0 / 256.0),
+        Curve::ProPhoto => x.max(0.0).powf(1.8),
         Curve::SLog3 if x >= 171.210_294_692_9 / 1023.0 => ten((x * 1023.0 - 420.0) / 261.5) * 0.19 - 0.01,
         Curve::SLog3 => (x * 1023.0 - 95.0) * 0.01125 / (171.210_294_692_9 - 95.0),
         Curve::LogC3 if x > 5.367655 * 0.010591 + 0.092809 => (ten((x - 0.385537) / 0.24719) - 0.052272) / 5.555556,
@@ -110,9 +115,11 @@ pub fn soften_color(light: [f64; 3]) -> [f64; 3] {
 mod tests {
     use super::*;
 
-    const ALL: [Curve; 12] = [
+    const ALL: [Curve; 14] = [
         Curve::Srgb,
         Curve::Linear,
+        Curve::AdobeRgb,
+        Curve::ProPhoto,
         Curve::SLog3,
         Curve::LogC3,
         Curve::LogC4,

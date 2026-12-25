@@ -18,6 +18,7 @@ use app_ui_kit::{Context, Desk, NodePicture};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 /// The strongest card in the machine, with everything it can do. (A laptop has a weak one as well.)
 pub fn graphics_setup() -> WgpuConfiguration {
@@ -27,6 +28,9 @@ pub fn graphics_setup() -> WgpuConfiguration {
     create.device_descriptor = Arc::new(Gpu::wanted);
     WgpuConfiguration { wgpu_setup: WgpuSetup::CreateNew(create), ..Default::default() }
 }
+
+/// So long what is missing in the picture may take before it is said.
+const LATE: Duration = Duration::from_millis(300);
 
 pub struct EnginePicture {
     engine: Engine,
@@ -41,6 +45,8 @@ pub struct EnginePicture {
     newest: Option<Arc<Texture>>,
     reading: Option<Reading>,
     thumbnails: Thumbnails,
+    /// Since when something in the picture on screen is missing or older than it should be.
+    late_since: Option<Instant>,
     /// The card could not make a picture, and he has not been told yet.
     has_failed: bool,
 }
@@ -90,6 +96,7 @@ impl EnginePicture {
             newest: None,
             reading: None,
             thumbnails,
+            late_since: None,
             has_failed: false,
         })
     }
@@ -146,7 +153,11 @@ impl EnginePicture {
             }
         }
         desk.app.session.nodes.turn_to(Some(at_hand));
-        self.shown
+        let waited = self.late_since.map(|since| since.elapsed());
+        if let Some(left) = waited.and_then(|w| LATE.checked_sub(w)) {
+            self.ctx.request_repaint_after(left);
+        }
+        self.shown.map(|s| ShownPicture { is_late: waited.is_some_and(|w| w >= LATE), ..s })
     }
 
     /// Fetches the pixels he looks at. It takes a moment: they come with one of the next pictures of the window.
@@ -197,6 +208,7 @@ impl EnginePicture {
         if let Some(asked) = self.asked.as_mut().filter(|a| a.shot == finished.shot) {
             asked.is_waiting = finished.is_waiting;
         }
+        self.late_since = finished.is_waiting.then(|| self.late_since.unwrap_or_else(Instant::now));
         self.show_nodes(desk, finished.nodes);
         let picture = match finished.picture {
             Ok(picture) => picture,
@@ -224,7 +236,7 @@ impl EnginePicture {
             None => painter.register_native_texture_with_sampler_options(device, view, sampler),
         };
         let area = finished.shot.free.map(|f| f.area);
-        self.shown = Some(ShownPicture { texture, comp: finished.shot.comp, area });
+        self.shown = Some(ShownPicture { texture, comp: finished.shot.comp, area, is_late: false });
         drop(painter);
         self.newest = Some(picture);
     }
