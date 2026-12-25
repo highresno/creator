@@ -152,7 +152,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     // ---------- blur ----------
     ItemSpec {
         key: "gaussian_blur",
-        category: "blur",
+        category: "filter",
         params: &[
             pixels("radius", 10.0).range(0.0, 2000.0),
             ParamSpec::choice("dimensions", &["both", "horizontal", "vertical"], "both"),
@@ -164,12 +164,12 @@ pub static EFFECTS: &[ItemSpec] = &[
     },
     ItemSpec {
         key: "directional_blur",
-        category: "blur",
+        category: "filter",
         params: &[pixels("length", 50.0).range(0.0, 2000.0), degrees("angle"), EDGES, CLIP],
     },
     ItemSpec {
         key: "radial_blur",
-        category: "blur",
+        category: "filter",
         params: &[
             ParamSpec::choice("radial_type", &["zoom", "spin"], "zoom"),
             percent("strength", 20.0, 0.0, 100.0),
@@ -180,7 +180,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     },
     ItemSpec {
         key: "lens_blur",
-        category: "blur",
+        category: "filter",
         params: &[
             pixels("radius", 20.0).range(0.0, 500.0),
             count("blades", 0.0, 0.05).range(0.0, 12.0),
@@ -192,7 +192,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     },
     ItemSpec {
         key: "sharpen",
-        category: "blur",
+        category: "filter",
         params: &[
             percent("sharpen_strength", 100.0, 0.0, 1000.0),
             pixels("radius", 2.0).range(0.0, 500.0),
@@ -202,7 +202,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     // ---------- light ----------
     ItemSpec {
         key: "glow",
-        category: "light",
+        category: "filter",
         params: &[
             part("threshold", 0.7),
             part("softness", 0.1),
@@ -216,7 +216,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     ItemSpec { key: "gradient_map", category: "color", params: &[RAMP, RAMP_BETWEEN] },
     ItemSpec {
         key: "map_range",
-        category: "color",
+        category: "math",
         params: &[
             level("from_min", 0.0),
             level("from_max", 1.0),
@@ -313,7 +313,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     // ---------- distort ----------
     ItemSpec {
         key: "displace",
-        category: "distort",
+        category: "transform",
         params: &[
             pixel_pair("displace_strength", 40.0).range(-2000.0, 2000.0).per_pixel(),
             pixels("displace_size", 300.0).range(1.0, 10_000.0),
@@ -324,7 +324,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     // How far each corner is moved.
     ItemSpec {
         key: "corner_pin",
-        category: "distort",
+        category: "transform",
         params: &[
             pixel_pair("pin_top_left", 0.0),
             pixel_pair("pin_top_right", 0.0),
@@ -334,7 +334,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     },
     ItemSpec {
         key: "lens_distortion",
-        category: "distort",
+        category: "transform",
         params: &[
             percent("lens_bend", 30.0, -100.0, 100.0),
             percent("lens_dispersion", 0.0, 0.0, 100.0),
@@ -344,17 +344,17 @@ pub static EFFECTS: &[ItemSpec] = &[
     },
     ItemSpec {
         key: "mirror_tile",
-        category: "distort",
+        category: "transform",
         params: &[
             ParamSpec::new("tiles", DefaultValue::Pair(2.0, 2.0)).range(0.01, 100.0).feel(0.02, 1.0, 2),
             ParamSpec::new("tile_offset", DefaultValue::Pair(0.0, 0.0)).unit(Unit::Percent).feel(0.5, 5.0, 0),
             ParamSpec::switch("tile_mirror", true),
         ],
     },
-    ItemSpec { key: "pixelate", category: "distort", params: &[pixels("pixel_size", 40.0).range(1.0, 2000.0)] },
+    ItemSpec { key: "pixelate", category: "filter", params: &[pixels("pixel_size", 40.0).range(1.0, 2000.0)] },
     ItemSpec {
         key: "crop",
-        category: "distort",
+        category: "transform",
         params: &[
             pixels("crop_left", 0.0).at_least(0.0),
             pixels("crop_top", 0.0).at_least(0.0),
@@ -367,7 +367,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     // Works like the transform of a layer, but anchor and position count from the middle of the layer.
     ItemSpec {
         key: "transform",
-        category: "utility",
+        category: "transform",
         params: &[
             percent("opacity", 100.0, 0.0, 100.0).whole(),
             moving("anchor", "anchor_linked"),
@@ -437,7 +437,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     },
     ItemSpec {
         key: "grain",
-        category: "generate",
+        category: "filter",
         params: &[
             percent("grain_strength", 20.0, 0.0, 400.0),
             pixels("grain_size", 3.0).range(0.5, 200.0).feel(0.02, 1.0, 1),

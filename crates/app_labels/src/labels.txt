@@ -627,7 +627,6 @@ node.repeat_out = Repeat Output
 node.comp_source = Comp
 node.resize = Resize
 node.file_output = Output
-category.node = Node
 
 # ---------- sockets of nodes ----------
 port.picture = Image
@@ -658,14 +657,18 @@ port.angle = Angle
 port.round = Iteration
 
 # ---------- effect groups ----------
-category.blur = Blur
 category.color = Colour
-category.distort = Distort
+category.filter = Filter
 category.generate = Generate
+category.group = Group
+category.input = Input
 category.key = Keying
-category.light = Light
+category.layout = Layout
 category.mask = Mask
+category.math = Math
+category.output = Output
 category.text = Text
+category.transform = Transform
 category.utility = Utility
 category.vector = Vector
 

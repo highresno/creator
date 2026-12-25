@@ -332,7 +332,7 @@ command.nodes.link_picked	8	not_verified	app_commands/tests/every_command.rs::wh
 command.nodes.menu_item	8	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.nodes.new_graph	8	not_verified	app_commands/tests/nodes.rs::a_new_graph_goes_to_every_picked_layer_and_a_copy_too
 command.nodes.open_panel	8	not_verified	video_app/tests/window/nodes.rs::a_graph_is_shown_whole_with_its_nodes_wires_and_inputs
-command.nodes.palette	8	not_verified	video_app/tests/window/nodes.rs::a_wire_let_go_over_nothing_offers_what_fits_on_it
+command.nodes.palette	8	not_verified	video_app/tests/window/nodes.rs::what_can_be_added_is_sorted_into_categories_he_can_look_through
 command.nodes.paste	8	not_verified	app_commands/tests/nodes.rs::copies_lie_beside_and_keep_the_wires_between_them
 command.nodes.picture	8	not_verified	video_app/tests/window/nodes.rs::a_large_graph_with_frames_repeats_and_inputs
 command.nodes.pin	8	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing

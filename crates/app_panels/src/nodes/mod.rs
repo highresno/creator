@@ -66,7 +66,7 @@ impl Nodes {
         let dropped = panel::inside(ui, canvas, "canvas", |ui| self.canvas.show(ui, desk, canvas));
         if let Some(dropped) = dropped {
             let at = self.canvas.on_screen(dropped.at);
-            self.palette = Some(Palette::for_wire(desk, at, &dropped));
+            self.palette = Some(Palette::for_wire(ui.ctx(), desk, at, &dropped));
         }
         if has_side && desk.app.session.nodes.in_render() {
             panel::inside(ui, side, "films", |ui| films::show(ui, desk, side));
@@ -97,8 +97,8 @@ impl Nodes {
     pub fn asked(&mut self, ctx: &Context, desk: &Desk, what: NodesRequest) {
         let at = crate::layer_menus::by_the_pointer(ctx);
         match what {
-            NodesRequest::Palette => self.palette = Some(Palette::all(desk, at)),
-            NodesRequest::Swap => self.palette = Some(Palette::swap(desk, at)),
+            NodesRequest::Palette => self.palette = Some(Palette::all(ctx, desk, at)),
+            NodesRequest::Swap => self.palette = Some(Palette::swap(ctx, desk, at)),
             NodesRequest::TakeFromLibrary => menu::open(ctx, kept_graphs(desk), at, tokens::NODES_PICKER),
             NodesRequest::PickColor => label_menu::open(ctx, colors(desk)),
             NodesRequest::FramePicked => self.canvas.bring_into_view(false),

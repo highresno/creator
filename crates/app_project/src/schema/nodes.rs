@@ -57,20 +57,49 @@ pub const GRAPH: &str = "graph";
 pub(crate) const KEEP_SHAPE: &str = "keep_shape";
 
 macro_rules! node {
-    ($key:literal, [$($param:expr),* $(,)?] $(,)?) => {
-        ItemSpec { key: $key, category: "node", params: &[$($param),*] }
+    ($key:literal, $category:literal, [$($param:expr),* $(,)?] $(,)?) => {
+        ItemSpec { key: $key, category: $category, params: &[$($param),*] }
     };
 }
 
+/// What the list of nodes to add is sorted into, in this order, and the kinds that stand first there. After them come the
+/// effects and then the other nodes, as they are described. Every node and every effect is in one of these.
+const CATEGORIES: &[(&str, &[&str])] = &[
+    ("input", &["in", "comp_source", "image"]),
+    ("output", &[]),
+    ("color", &["blend"]),
+    ("filter", &[]),
+    ("key", &[]),
+    ("transform", &["transform", "crop", "corner_pin", "mirror_tile"]),
+    ("generate", &[]),
+    ("math", &["math", "map_range", "number_curve", "compare", "boolean_math", "random"]),
+    ("utility", &["switch", "menu_switch", "repeat_in"]),
+    ("group", &[]),
+    ("layout", &["frame"]),
+];
+
+/// The categories of what can be added to a graph, in the order they are shown.
+pub fn categories() -> impl Iterator<Item = &'static str> {
+    CATEGORIES.iter().map(|(category, _)| *category)
+}
+
+/// Where this kind stands among the others of its category: the lowest first.
+pub fn place_in_category(kind: &str) -> usize {
+    let first = CATEGORIES.iter().find_map(|(_, first)| first.iter().position(|k| *k == kind));
+    let described = || effect_nodes().chain(NODES).position(|i| i.key == kind).unwrap_or(usize::MAX / 2);
+    first.unwrap_or_else(|| CATEGORIES.len() + described())
+}
+
 pub static NODES: &[ItemSpec] = &[
-    node!("in", []),
-    node!("out", []),
-    node!("reroute", []),
-    node!("frame", []),
-    node!("group", [ParamSpec::picker(GRAPH, ThingKind::Graph).hidden()]),
+    node!("in", "input", []),
+    node!("out", "output", []),
+    node!("reroute", "layout", []),
+    node!("frame", "layout", []),
+    node!("group", "group", [ParamSpec::picker(GRAPH, ThingKind::Graph).hidden()]),
     // Off in those that were made before it came: see `Edit::add_node`.
-    node!("blend", [BLEND, AMOUNT, ParamSpec::switch(KEEP_SHAPE, false)]),
+    node!("blend", "color", [BLEND, AMOUNT, ParamSpec::switch(KEEP_SHAPE, false)]),
     node!(
+        "math",
         "math",
         [
             ParamSpec::choice("math_operation", MATH, "add"),
@@ -79,11 +108,12 @@ pub static NODES: &[ItemSpec] = &[
             ParamSpec::switch("math_clamp", false),
         ],
     ),
-    node!("value", [plain("value", 0.5)]),
-    node!("color", [ParamSpec::color("color", [1.0; 4])]),
-    node!("switch", [ParamSpec::switch("switch_on", true), plain("when_off", 0.0), plain("when_on", 1.0)]),
+    node!("value", "input", [plain("value", 0.5)]),
+    node!("color", "input", [ParamSpec::color("color", [1.0; 4])]),
+    node!("switch", "utility", [ParamSpec::switch("switch_on", true), plain("when_off", 0.0), plain("when_on", 1.0)]),
     node!(
         "compare",
+        "math",
         [
             ParamSpec::choice("compare_operation", COMPARE, "greater_than"),
             plain("compare_a", 0.0),
@@ -93,6 +123,7 @@ pub static NODES: &[ItemSpec] = &[
     ),
     node!(
         "combine_color",
+        "color",
         [
             ParamSpec::choice("color_model", &["rgb", "hsv"], "rgb"),
             share("channel_1", 0.0),
@@ -103,11 +134,13 @@ pub static NODES: &[ItemSpec] = &[
     ),
     node!(
         "separate_color",
+        "color",
         [ParamSpec::choice("color_model", &["rgb", "hsv"], "rgb"), ParamSpec::color("color", [1.0; 4])],
     ),
-    node!("scene_time", []),
+    node!("scene_time", "input", []),
     node!(
         "noise",
+        "generate",
         [
             ParamSpec::number("noise_scale", 5.0).range(0.0, 1000.0).feel(0.03, 1.0, 2),
             ParamSpec::number("noise_detail", 2.0).range(0.0, 12.0).feel(0.02, 1.0, 2),
@@ -116,11 +149,20 @@ pub static NODES: &[ItemSpec] = &[
             plain("noise_seed", 0.0).feel(0.1, 1.0, 0),
         ],
     ),
-    node!("average", []),
-    node!("coordinates", [ParamSpec::choice("coordinate_unit", &["normalized", "uniform", "pixels"], "normalized")]),
-    node!("number_curve", [plain("curve_value", 0.5), ParamSpec::new("number_curve", DefaultValue::StraightCurve)]),
+    node!("average", "math", []),
+    node!(
+        "coordinates",
+        "input",
+        [ParamSpec::choice("coordinate_unit", &["normalized", "uniform", "pixels"], "normalized")]
+    ),
+    node!(
+        "number_curve",
+        "math",
+        [plain("curve_value", 0.5), ParamSpec::new("number_curve", DefaultValue::StraightCurve)]
+    ),
     node!(
         "random",
+        "math",
         [
             plain("random_min", 0.0),
             plain("random_max", 1.0),
@@ -131,6 +173,7 @@ pub static NODES: &[ItemSpec] = &[
     ),
     node!(
         "boolean_math",
+        "math",
         [
             ParamSpec::choice("logic_operation", LOGIC, "and"),
             ParamSpec::switch("logic_a", false).per_pixel(),
@@ -138,9 +181,10 @@ pub static NODES: &[ItemSpec] = &[
         ],
     ),
     // Which one is a choice between the lines of its own list, made while the app runs.
-    node!("menu_switch", []),
+    node!("menu_switch", "utility", []),
     node!(
         "set_alpha",
+        "key",
         [
             share("alpha_value", 1.0),
             ParamSpec::choice("alpha_from", &["luminance", "alpha"], "luminance"),
@@ -150,6 +194,7 @@ pub static NODES: &[ItemSpec] = &[
     ),
     node!(
         "image",
+        "input",
         [
             ParamSpec::picker("media", ThingKind::Media),
             ParamSpec::choice("media_fit", &["fit", "fill", "stretch", "original"], "fit"),
@@ -163,13 +208,18 @@ pub static NODES: &[ItemSpec] = &[
             ParamSpec::switch("media_loop", true).when(Shown::Film("media")),
         ],
     ),
-    node!("time_offset", [plain("time_offset", -5.0).unit(Unit::Frames).feel(0.1, 5.0, 0).whole()]),
-    node!("repeat_in", [ParamSpec::number("repeat_rounds", 3.0).range(0.0, 1000.0).feel(0.05, 1.0, 0).counted()]),
-    node!("repeat_out", []),
-    node!("comp_source", [ParamSpec::picker("comp", ThingKind::Comp)]),
-    node!("resize", [canvas("canvas_size"), FRAME_FIT]),
+    node!("time_offset", "utility", [plain("time_offset", -5.0).unit(Unit::Frames).feel(0.1, 5.0, 0).whole()]),
+    node!(
+        "repeat_in",
+        "utility",
+        [ParamSpec::number("repeat_rounds", 3.0).range(0.0, 1000.0).feel(0.05, 1.0, 0).counted()]
+    ),
+    node!("repeat_out", "utility", []),
+    node!("comp_source", "input", [ParamSpec::picker("comp", ThingKind::Comp)]),
+    node!("resize", "transform", [canvas("canvas_size"), FRAME_FIT]),
     node!(
         "file_output",
+        "output",
         [
             ParamSpec::choice("film_kind", FILM_KINDS, "prores_422_hq").setting(),
             ParamSpec::switch("film_alpha", true).when(Shown::Is("film_kind", WITH_ALPHA)).setting(),
@@ -219,6 +269,28 @@ pub fn effect_nodes() -> impl Iterator<Item = &'static ItemSpec> {
     EFFECTS.iter().filter(|e| !NOT_NODES.contains(&e.key))
 }
 
+/// It is a node only, no effect.
+pub(super) fn is_own(kind: &str) -> bool {
+    NODES.iter().any(|n| n.key == kind)
+}
+
 pub(super) fn find(kind: &str) -> Option<&'static ItemSpec> {
     NODES.iter().find(|n| n.key == kind).or_else(|| effect_nodes().find(|e| e.key == kind))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_node_is_in_a_category_of_the_list_and_what_stands_first_there_belongs_there() {
+        for node in NODES.iter().chain(effect_nodes()) {
+            assert!(categories().any(|c| c == node.category), "{}: {} is not in CATEGORIES", node.key, node.category);
+        }
+        for (category, first) in CATEGORIES {
+            for kind in *first {
+                assert_eq!(find(kind).map(|n| n.category), Some(*category), "{kind}");
+            }
+        }
+    }
 }

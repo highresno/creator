@@ -223,6 +223,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The next film, and how far the one being made is | `App::export` | `crates/app_commands/src/export.rs` |
 | Menus: icons, colours, red rows, menus inside menus, the label colours | `menu::open`, `menu::show`, `Row`, `Menu::submenu`, `Menu::labels` | `menu.rs` |
 | A list to choose from that he can search | `menu::searched` | `menu.rs` |
+| Things to add: in submenus he can look through, and all of them found when he types | `menu::open_to_add` with `menu::searched` | `menu.rs` |
+| Where a node or an effect belongs among what can be added, and in what order | `ItemSpec::category`, `schema::categories`, `schema::place_in_category` | `crates/app_project/src/schema/nodes.rs` |
 | The same with what is chosen as chips over it, or with words in its field already | `Menu::chips`, `menu::open_window` | `menu.rs` |
 | A name he can change by a double-click | `rename::name`, `rename::over`; from a command `rename::start` | `rename.rs` |
 | A canvas that is moved and zoomed: the view, one layer for all that lies on it, and its dots (also behind the comp in the viewer) | `board` | `board.rs` |

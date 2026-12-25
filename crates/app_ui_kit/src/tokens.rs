@@ -217,6 +217,8 @@ pub const SEARCH_FIELD_LEAST: f32 = 140.0;
 pub const SEARCH_WIDTH: f32 = 540.0;
 pub const SEARCH_ROW: f32 = 44.0;
 pub const SEARCH_LIST: f32 = 380.0;
+/// The rows of the list of what can be added.
+pub const ADD_LIST: f32 = 240.0;
 
 /// The box beside the pointer, its icon, and where it is from the tip.
 pub const TOOL_BOX_SIZE: f32 = 28.0;

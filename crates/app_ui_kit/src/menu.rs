@@ -1,5 +1,7 @@
 //! Every menu and dropdown list. Square, one lighter grey, no check marks: what is chosen is violet.
 
+mod submenu;
+
 use crate::board::on_screen;
 use crate::buttons::{Button, badge, tip};
 use crate::paint::{self, hairline, text, text_in, width};
@@ -10,6 +12,8 @@ use crate::{Desk, icons, keys, picker};
 use egui::{
     Align2, Area, Color32, Context, Frame, Id, LayerId, Margin, Order, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2,
 };
+
+use submenu::{Sub, has_keys, submenu_of};
 
 #[derive(Debug, Clone, PartialEq)]
 struct Open {
@@ -34,6 +38,9 @@ struct Open {
     open_rows: Vec<usize>,
     /// It is a search window by the pointer, with these words in its empty field.
     window: Option<&'static str>,
+    /// Other words for its empty field. Then it hangs on the pointer, with room for a long list under it from the start,
+    /// so the field stays where it is while he types.
+    hint: Option<&'static str>,
     /// How many pictures have begun since it was drawn.
     waited: u8,
 }
@@ -56,6 +63,7 @@ impl Open {
             current: None,
             open_rows: Vec::new(),
             window: None,
+            hint: None,
             waited: 0,
         }
     }
@@ -71,13 +79,9 @@ impl Open {
         if is_pointing {
             self.lit = None;
         }
-        let (from, mut rows) = (self.lit.or(self.current), self.open_rows.iter().copied());
-        let next = match by {
-            0 => return,
-            1.. => rows.find(|r| from.is_none_or(|f| *r > f)),
-            _ => rows.rev().find(|r| from.is_none_or(|f| *r < f)),
-        };
-        self.lit = next.or(self.lit).or(from);
+        if by != 0 {
+            self.lit = next_row(self.lit.or(self.current), &self.open_rows, by);
+        }
     }
 
     /// Where it hangs, and by which corner.
@@ -92,6 +96,26 @@ impl Open {
         };
         (pos2(self.at.x, above.unwrap_or(self.at.y)), corner)
     }
+}
+
+/// From this row to the next one that is not grey, or it stays.
+fn next_row(from: Option<usize>, open: &[usize], by: i32) -> Option<usize> {
+    let mut rows = open.iter().copied();
+    let next = if by > 0 {
+        rows.find(|r| from.is_none_or(|f| *r > f))
+    } else {
+        rows.rev().find(|r| from.is_none_or(|f| *r < f))
+    };
+    next.or(from)
+}
+
+/// What was pressed for the menu, or for the submenu that has the keys.
+#[derive(Debug, Clone, Copy, Default)]
+struct Pressed {
+    step: i32,
+    enter: bool,
+    /// 1 = into the submenu, -1 = out of it.
+    side: i32,
 }
 
 fn slot() -> Id {
@@ -125,6 +149,14 @@ pub fn open_below(ui: &Ui, id: Id, field: Rect) {
 pub fn open_window(ctx: &Context, id: Id, at: Pos2, hint: &'static str, typed: String) {
     let wide = tokens::SEARCH_WIDTH - 2.0 * tokens::SPACE_1;
     ctx.data_mut(|d| d.insert_temp(slot(), Open { typed, window: Some(hint), ..Open::new(id, at, wide) }));
+}
+
+/// By the pointer, to be drawn with [`searched`]: things to add, in submenus until he types. `hint` stands in its field.
+pub fn open_to_add(ctx: &Context, id: Id, at: Pos2, hint: &'static str) {
+    let room = ctx.content_rect().shrink(tokens::SPACE_2);
+    let tall = tokens::CONTROL + tokens::SEARCH_LIST + 4.0 * tokens::SPACE_1;
+    let at = pos2(at.x, at.y.min(room.bottom() - tall).max(room.top()));
+    ctx.data_mut(|d| d.insert_temp(slot(), Open { hint: Some(hint), ..Open::new(id, at, tokens::ADD_LIST) }));
 }
 
 pub fn close(ctx: &Context) {
@@ -179,15 +211,27 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
     // In a field of a menu the keys are for the field.
     let is_free = search || !ctx.egui_wants_keyboard_input();
     let (step, enter) = if is_free { keys::list_keys(ctx) } else { (0, false) };
+    // With words in the field these move in the words.
+    let is_empty = state.typed.trim().is_empty();
+    let side = if is_free && is_empty { keys::side_keys(ctx) } else { 0 };
+    if state.new || !is_empty {
+        ctx.data_mut(|d| d.remove::<Sub>(submenu_of(id)));
+    }
+    let pressed = Pressed { step, enter, side };
+    let is_deeper = has_keys(ctx, id);
+    let Pressed { step, enter, .. } = if is_deeper { Pressed::default() } else { pressed };
     if !search {
         state.step(step, ctx.input(|i| i.pointer.delta() != Vec2::ZERO));
     } else if step != 0 || state.window.is_some() {
         state.lit = Some(state.lit.or(state.current).map_or(0, |at| at.saturating_add_signed(step as isize)));
     }
-    let mut draw_rows = |ui: &mut Ui, state: &mut Open, field: Option<Rect>| {
+    let is_moved = step != 0 || state.new;
+    let mut draw_rows = |ui: &mut Ui, state: &mut Open, field: Option<Rect>, is_typed: bool| {
         let (typed, lit) = (state.typed.clone(), state.lit.map(|at| (at, enter)));
         let mut menu = Menu::new(ui, id, state.width, lit);
         menu.field = field;
+        menu.pressed = pressed;
+        menu.follows = is_moved || is_typed;
         if let Some(rows) = rows.take() {
             rows(&mut menu, &typed);
         }
@@ -195,7 +239,7 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
         state.width = state.width.max(menu.widest);
         state.current = menu.current;
         let pointed = menu.pointed.filter(|_| search);
-        state.lit = pointed.or(state.lit.map(|at| at.min(menu.count.saturating_sub(1))));
+        state.lit = menu.came_back.or(pointed).or(state.lit.map(|at| at.min(menu.count.saturating_sub(1))));
         state.open_rows = std::mem::take(&mut menu.open_rows);
         own = std::mem::take(&mut menu.places);
         menu.count
@@ -209,21 +253,25 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
             if typing.changed() {
                 state.lit = Some(0);
             }
-            search_box::list(ui, |ui| draw_rows(ui, &mut state, Some(typing.rect)));
+            search_box::list(ui, |ui| draw_rows(ui, &mut state, Some(typing.rect), typing.changed()));
         })
     } else {
         let place = state.place(ctx.content_rect().shrink(tokens::SPACE_2));
         level(ctx, id.with("menu"), place, |ui| {
+            let mut is_typed = false;
             if search {
                 state.width = state.width.max(tokens::MENU_MIN_WIDTH);
                 let size = vec2(state.width, tokens::CONTROL);
                 let (field, _) = ui.allocate_exact_size(size, Sense::hover());
-                if text_input::search(ui, id.with("search"), field, &mut state.typed) {
+                let hint = state.hint.unwrap_or_else(|| app_labels::text("search.field"));
+                is_typed = text_input::search(ui, id.with("search"), field, &mut state.typed, hint);
+                if is_typed {
                     state.lit = (!state.typed.is_empty()).then_some(0);
                 }
                 ui.add_space(tokens::SPACE_1);
             }
-            scrolled(ui, |ui| _ = draw_rows(ui, &mut state, None));
+            let tallest = state.hint.map_or(f32::INFINITY, |_| tokens::SEARCH_LIST);
+            scrolled(ui, tallest, |ui| _ = draw_rows(ui, &mut state, None, is_typed));
         })
     };
     state.tall = area.height();
@@ -277,9 +325,9 @@ pub(crate) fn level(ctx: &Context, id: Id, (at, corner): (Pos2, Align2), inside:
     area.show(ctx, |ui| frame.show(ui, inside)).response.rect
 }
 
-/// A long list is no taller than most of the window.
-fn scrolled(ui: &mut Ui, inside: impl FnOnce(&mut Ui)) {
-    let tallest = ui.ctx().content_rect().height() * tokens::MENU_TALLEST;
+/// A long list is no taller than this, or than most of the window.
+fn scrolled(ui: &mut Ui, tallest: f32, inside: impl FnOnce(&mut Ui)) {
+    let tallest = tallest.min(ui.ctx().content_rect().height() * tokens::MENU_TALLEST);
     crate::scroll::list(ui, "rows", tallest, inside);
 }
 
@@ -292,6 +340,14 @@ pub struct Menu<'a> {
     count: usize,
     /// The row the arrow keys are on, and whether Enter was pressed.
     lit: Option<(usize, bool)>,
+    /// What was pressed: for this one, or for its open submenu.
+    pressed: Pressed,
+    /// The row the keys are on was just reached, so it is brought into sight. Else the wheel moves the list.
+    follows: bool,
+    /// The pointer rests here, but the keys have left for the menu before: nothing is lit.
+    is_left: bool,
+    /// The row whose submenu the keys came out of.
+    came_back: Option<usize>,
     /// The row the pointer moved to.
     pointed: Option<usize>,
     /// The first that is chosen now.
@@ -318,6 +374,8 @@ pub struct Row<'a> {
     pub strip: &'a [Color32],
     /// A line of small words under it: which value, from where.
     pub caption: &'a str,
+    /// To the right in quiet words: where it belongs, or what it will be.
+    pub about: &'a str,
     /// To the right: the key that does the same, or how many use it.
     pub key: Option<&'a str>,
     /// It is what is chosen now.
@@ -356,14 +414,6 @@ pub enum Label {
     Own,
 }
 
-/// The submenu that is open in a menu, and since when the pointer has been on another row.
-#[derive(Debug, Clone, Copy)]
-struct Sub {
-    row: Id,
-    left_at: Option<f64>,
-    width: f32,
-}
-
 impl<'a> Menu<'a> {
     fn new(ui: &'a mut Ui, id: Id, width: f32, lit: Option<(usize, bool)>) -> Self {
         Self {
@@ -374,6 +424,10 @@ impl<'a> Menu<'a> {
             chosen: false,
             count: 0,
             lit,
+            pressed: Pressed::default(),
+            follows: false,
+            is_left: false,
+            came_back: None,
             pointed: None,
             current: None,
             open_rows: Vec::new(),
@@ -421,7 +475,7 @@ impl<'a> Menu<'a> {
         if response.hovered() && self.ui.input(|i| i.pointer.delta() != Vec2::ZERO) {
             self.pointed = Some(number);
         }
-        if lit && self.pointed.is_none() {
+        if lit && self.follows {
             self.ui.scroll_to_rect(response.rect, None);
         }
         let entered = lit && self.lit.is_some_and(|(_, enter)| enter);
@@ -438,6 +492,8 @@ impl<'a> Menu<'a> {
         let before = before + if row.swatch.is_some() { tokens::LABEL_SWATCH + tokens::SPACE_2 } else { 0.0 };
         let before = before + if row.strip.is_empty() { 0.0 } else { tokens::STRIP[0] + tokens::SPACE_2 };
         let after = row.key.map_or(0.0, |k| width(&painter, k, Type::NumberSmall) + tokens::SPACE_2);
+        let about = if row.about.is_empty() { 0.0 } else { width(&painter, row.about, Type::Label) + tokens::SPACE_4 };
+        let after = after + about;
         let end = if row.cross { CROSS } else { 0.0 };
         let counted = if row.users > 0 { tokens::COUNT + tokens::SPACE_2 } else { 0.0 };
         let after = after + end + counted;
@@ -460,11 +516,11 @@ impl<'a> Menu<'a> {
         if response.hovered() && self.ui.input(|i| i.pointer.delta() != Vec2::ZERO) {
             self.pointed = Some(number);
         }
-        let over = (if self.lit.is_some() { by_keys } else { response.hovered() }) && !row.grey;
+        let over = (if self.lit.is_some() { by_keys } else { response.hovered() && !self.is_left }) && !row.grey;
         if over {
             painter.rect_filled(rect, tokens::SQUARE, tokens::menu_hover());
         }
-        if by_keys && self.pointed.is_none() {
+        if by_keys && self.follows {
             self.ui.scroll_to_rect(rect, None);
         }
         // What takes away warns only when it can.
@@ -484,6 +540,10 @@ impl<'a> Menu<'a> {
             let second = words.with_min_y(rect.top() + 22.0).with_max_y(rect.bottom() - tokens::SPACE_1);
             text_in(&painter, second, align, row.caption, Type::Small, shade(tokens::TEXT_MUTED));
         }
+        if !row.about.is_empty() {
+            let color = shade(tokens::TEXT_MUTED);
+            text(&painter, inside.right_center(), Align2::RIGHT_CENTER, row.about, Type::Label, color);
+        }
         if row.users > 0 {
             badge(&painter, inside.right_center() - vec2(end, 0.0), row.users, shade(tokens::TEXT));
         }
@@ -496,71 +556,6 @@ impl<'a> Menu<'a> {
         }
         let entered = by_keys && self.lit.is_some_and(|(_, enter)| enter);
         (rect, over, !row.grey && (response.clicked() || entered))
-    }
-
-    /// A row that opens more rows beside it while the pointer is on it. They share an edge with this menu.
-    pub fn submenu(&mut self, row: &Row<'_>, rows: impl FnOnce(&mut Menu<'_>)) {
-        let ctx = self.ui.ctx().clone();
-        let (slot, key) = (self.id.with("submenu"), self.id.with(("row", self.count)));
-        let (rect, over, clicked) = self.draw_row(row, true);
-        let open = ctx.data(|d| d.get_temp::<Sub>(slot));
-        if (over || clicked) && open.is_none_or(|o| o.row != key) && self.may_switch(open) {
-            ctx.data_mut(|d| d.insert_temp(slot, Sub { row: key, left_at: None, width: tokens::MENU_MIN_WIDTH }));
-        }
-        let Some(mut sub) = ctx.data(|d| d.get_temp::<Sub>(slot)).filter(|o| o.row == key) else { return };
-        if over {
-            sub.left_at = None;
-        } else {
-            self.ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::menu_hover(), tokens::DISABLED));
-        }
-        let edge = tokens::SPACE_1 + tokens::HAIRLINE;
-        let wide = sub.width + 2.0 * edge;
-        let fits = rect.right() + edge + wide <= ctx.content_rect().right() - tokens::SPACE_2;
-        let left =
-            if fits { rect.right() + edge - tokens::HAIRLINE } else { rect.left() - edge - wide + tokens::HAIRLINE };
-        let (mut chosen, mut inner) = (false, Vec::new());
-        let area = level(&ctx, key.with("menu"), (pos2(left, rect.top() - edge), Align2::LEFT_TOP), |ui| {
-            scrolled(ui, |ui| {
-                let mut menu = Menu::new(ui, key, sub.width, None);
-                rows(&mut menu);
-                chosen = menu.chosen;
-                sub.width = sub.width.max(menu.widest);
-                inner = std::mem::take(&mut menu.places);
-            });
-        });
-        if ctx.pointer_latest_pos().is_some_and(|p| area.contains(p)) {
-            sub.left_at = None;
-        }
-        self.places.push(area);
-        self.places.append(&mut inner);
-        self.chosen |= chosen;
-        // Another row may have closed it.
-        if ctx.data(|d| d.get_temp::<Sub>(slot)).is_some_and(|o| o.row == key) {
-            ctx.data_mut(|d| d.insert_temp(slot, sub));
-        }
-    }
-
-    /// The pointer is on another row than the one that is open. On its way into the submenu it may cross that row, so
-    /// it gets a moment.
-    fn may_switch(&self, open: Option<Sub>) -> bool {
-        let Some(mut open) = open else { return true };
-        let ctx = self.ui.ctx();
-        let now = ctx.input(|i| i.time);
-        let since = *open.left_at.get_or_insert(now);
-        if now - since > tokens::SUBMENU_WAITS {
-            return true;
-        }
-        ctx.data_mut(|d| d.insert_temp(self.id.with("submenu"), open));
-        ctx.request_repaint();
-        false
-    }
-
-    fn leave_submenu(&self) {
-        let slot = self.id.with("submenu");
-        let open = self.ui.ctx().data(|d| d.get_temp::<Sub>(slot));
-        if open.is_some() && self.may_switch(open) {
-            self.ui.ctx().data_mut(|d| d.remove::<Sub>(slot));
-        }
     }
 
     /// Words with a field to the right, as wide as `field`. Gives the row and where the field stands.
