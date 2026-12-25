@@ -67,6 +67,18 @@ fn shrinking_text_keeps_its_words_whole_and_fits() {
 }
 
 #[test]
+fn shrinking_text_also_fits_a_low_box_and_its_letter_spacing_shrinks_along() {
+    let mut scene = boxed("one two three four five six", "shrink", 900.0, 90.0);
+    let low = scene.layout();
+    assert!(low.shrink < 0.9 && low.size[1] <= 90.0, "{} {:?}", low.shrink, low.size);
+    scene.set("tracking", Number(200.0));
+    let layout = scene.layout();
+    scene.set("box", choice("auto"));
+    assert!(layout.shrink < 1.0);
+    assert_near(layout.letters[0].advance, scene.layout().letters[0].advance * layout.shrink, 1e-6);
+}
+
+#[test]
 fn a_box_with_a_height_puts_the_text_at_the_top_middle_or_bottom() {
     let first = |place: &str| {
         let mut scene = boxed("Hi", "fixed", 500.0, 400.0);

@@ -237,3 +237,27 @@ pub fn films_folder() -> Option<PathBuf> {
     let videos = home.join("videos");
     Some(if videos.is_dir() { videos } else { home })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use app_commands::Registry;
+    use app_project::{Address, Value};
+    use app_time::Frame;
+
+    #[test]
+    fn a_value_he_only_tried_is_not_in_the_film() {
+        let (mut app, commands) = (App::default(), Registry::default());
+        for command in ["layer.new_solid", "key.opacity", "file.export"] {
+            commands.run(command, &mut app).unwrap();
+        }
+        app.go_to(Frame(10));
+        let (at, place) = (Address::layer(app.session.active.unwrap(), "opacity"), app.place());
+        app.store.edit("x", place, |e| e.change_value(&at, Frame(10), &Value::Number(20.0), false)).unwrap();
+        assert_eq!(app.value_now(&at), Some(Value::Number(20.0)));
+        let mut films = Films::default();
+        films.start(&mut app);
+        let plan = films.waiting.unwrap();
+        assert_eq!(plan.project.value(&at, Frame(10)), Some(Value::Number(100.0)));
+    }
+}

@@ -1,6 +1,8 @@
 use crate::scene::{GREY, RED, SIZE, Scene, near};
-use app_project::{LayerKind, Name, Thing, Value};
+use app_project::{LayerKind, Name, Span, Thing, Value};
+use app_render::Shot;
 use app_time::{Fps, Frame};
+use std::collections::BTreeSet;
 
 #[test]
 fn a_colour_comes_out_as_it_was_picked_and_nothing_is_see_through() {
@@ -154,6 +156,30 @@ fn a_comp_in_a_comp_shows_its_layers_and_half_size_looks_the_same() {
     assert_eq!(half.size, [32, 16]);
     near(half.at(16, 8), [0.2, 0.6, 0.9, 1.0]);
     near(half.at(5, 8), [0.0; 4]);
+}
+
+#[test]
+fn a_comp_in_a_comp_runs_at_its_own_rate_from_its_own_start_also_in_solo() {
+    let mut scene = Scene::new();
+    let outer = scene.comp;
+    let inner = scene.edit(|e| {
+        let inner = e.add_comp(Name::Word("test".into()), SIZE, Fps::new(50, 1).unwrap(), Frame(120));
+        e.comp(inner)?.range.start = Frame(20);
+        Ok(inner)
+    });
+    scene.comp = inner;
+    let flash = scene.solid([0.2, 0.6, 0.9, 1.0]);
+    // Two frames of its own are one of the other comp.
+    scene.edit(|e| e.layer(flash).map(|l| l.span = Span { start: Frame(30), end: Frame(32) }));
+    scene.comp = outer;
+    let clip = scene.add(LayerKind::Comp { comp: inner });
+    scene.edit(|e| e.move_layer(clip, Frame(5)));
+    for solo in [None, Some(BTreeSet::from([clip]))] {
+        for (frame, alpha) in [(9.0, 0.0), (10.0, 1.0), (11.0, 0.0)] {
+            let shot = Shot { frame, solo: solo.clone(), ..scene.shot() };
+            assert_eq!(scene.shown_as(&shot).at(32, 16)[3], alpha, "frame {frame}, {solo:?}");
+        }
+    }
 }
 
 #[test]

@@ -115,6 +115,19 @@ mod tests {
     }
 
     #[test]
+    fn a_change_of_solo_or_of_the_project_is_heard_while_it_plays() {
+        let (mut app, _) = playing();
+        let (comp, layer) = (app.session.comp.unwrap(), app.selected()[0].id);
+        let before = input(&app, comp).unwrap();
+        assert!(same(&before, &input(&app, comp).unwrap()));
+        app.session.timeline.solo.layers = [layer].into();
+        assert!(!same(&before, &input(&app, comp).unwrap()));
+        app.session.timeline.solo.layers.clear();
+        Registry::default().run("layer.new_empty", &mut app).unwrap();
+        assert!(!same(&before, &input(&app, comp).unwrap()));
+    }
+
+    #[test]
     fn it_starts_again_at_the_end() {
         let (mut app, mut sound) = playing();
         let end = app.comp().unwrap().range.end;
