@@ -78,6 +78,9 @@ struct Pull {
     /// Where it went before.
     was: Option<Socket>,
     from: [f64; 2],
+    /// Where he pressed. Until he has gone a little way from there it is a press, and nothing is seen of it.
+    pressed: [f64; 2],
+    goes: bool,
     target: Option<Socket>,
 }
 
@@ -225,8 +228,9 @@ impl Canvas {
         nodes.middle = numbers(view.to_board(room, room.center()));
     }
 
+    /// The wire he pulls, once it goes.
     fn pull(&self) -> Option<&Pull> {
-        if let Some(Act::Wire(pull)) = &self.act { Some(pull) } else { None }
+        if let Some(Act::Wire(pull)) = &self.act { Some(pull).filter(|p| p.goes) } else { None }
     }
 
     fn target(&self) -> Option<(Side, Socket)> {
@@ -277,9 +281,9 @@ impl Canvas {
                     desk.app.leave_group(scene.shown.path.len() - 1);
                 }
             }
-            On::Socket(side, socket) => self.act = Some(Act::Wire(pull_from(scene.board, side, socket))),
+            On::Socket(side, socket) => self.act = Some(Act::Wire(pull_from(scene.board, side, socket, at))),
             On::Board => match near_socket(scene.board, at, zoom, |_, _| true) {
-                Some((side, socket)) => self.act = Some(Act::Wire(pull_from(scene.board, side, socket))),
+                Some((side, socket)) => self.act = Some(Act::Wire(pull_from(scene.board, side, socket, at))),
                 None => {
                     let before = if keys::adds_to_pick(ctx) { picked(&desk.app) } else { BTreeSet::new() };
                     desk.app.pick_nodes(before.iter().copied());
@@ -364,12 +368,13 @@ impl Canvas {
                 }
             }
             Act::Wire(mut pull) => {
-                if is_far(pull.from, 4.0) || pull.target.is_some() {
+                pull.goes |= is_far(pull.pressed, tokens::PULL_STARTS);
+                if pull.goes {
                     pull.target = desk.app.board().and_then(|b| near_target(&b, &pull, at, view.zoom));
                 }
                 if held {
                     self.act = Some(Act::Wire(pull));
-                } else if is_far(pull.from, 4.0) {
+                } else if pull.goes && is_far(pull.pressed, tokens::PULL_STARTS) {
                     return self.let_go(desk, pull, at, view.zoom);
                 }
             }
@@ -496,7 +501,7 @@ impl Canvas {
         }
         let Some(at) = at else { return };
         match &self.act {
-            Some(Act::Wire(pull_of)) => {
+            Some(Act::Wire(pull_of)) if pull_of.goes => {
                 let end = match self.target() {
                     Some((side, socket)) => scene.board.socket_at(side, &socket),
                     None => at,
@@ -555,14 +560,17 @@ fn pick_up(desk: &mut Desk, anchor: ItemId, from: [f64; 2]) -> bool {
 }
 
 /// A wire in this socket comes along; a free one begins a new wire.
-fn pull_from(board: &Board<'_>, side: Side, socket: Socket) -> Pull {
+fn pull_from(board: &Board<'_>, side: Side, socket: Socket, pressed: [f64; 2]) -> Pull {
     let linked = if side == Side::In { board.wiring.link_to(&socket).cloned() } else { None };
     match linked {
         Some(from) => {
             let at = board.socket_at(Side::Out, &from);
-            Pull { end: from, side: Side::Out, was: Some(socket), from: at, target: None }
+            Pull { end: from, side: Side::Out, was: Some(socket), from: at, pressed, goes: false, target: None }
         }
-        None => Pull { from: board.socket_at(side, &socket), end: socket, side, was: None, target: None },
+        None => {
+            let from = board.socket_at(side, &socket);
+            Pull { end: socket, side, was: None, from, pressed, goes: false, target: None }
+        }
     }
 }
 
