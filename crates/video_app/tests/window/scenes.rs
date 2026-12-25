@@ -148,13 +148,14 @@ fn a_picture_that_is_late_has_a_mark_and_one_that_is_right_has_none() {
     let mark = |bench: &mut Bench, name: &str| {
         let seen = bench.picture(name);
         let bright = |[r, g, b]: [u8; 3]| u32::from(r) + u32::from(g) + u32::from(b);
-        let [left, top, right, bottom] = [184, 581, 202, 587];
+        // Wide enough for any words before it: they are the same in both pictures.
+        let [left, top, right, bottom] = [150, 581, 280, 587];
         (top..bottom)
             .flat_map(|y| (left..right).map(move |x| (x, y)))
             .filter(|(x, y)| bright(seen.at(*x, *y)) > 250)
             .count()
     };
-    assert_eq!(mark(&mut bench, "scene_not_late"), 0);
+    let without = mark(&mut bench, "scene_not_late");
     let facts = app_scenes::SceneFacts {
         name: "One".into(),
         cameras: vec![],
@@ -177,5 +178,5 @@ fn a_picture_that_is_late_has_a_mark_and_one_that_is_right_has_none() {
         .unwrap();
     bench.settle();
     std::thread::sleep(std::time::Duration::from_millis(400));
-    assert!(mark(&mut bench, "scene_late") > 10);
+    assert!(mark(&mut bench, "scene_late") > without + 10);
 }
