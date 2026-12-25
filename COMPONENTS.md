@@ -146,6 +146,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Finding by what he types, in every search field | `app_labels::find::score` | `crates/app_labels/src/find.rs` |
 | What stays in a list he searches, the best first | `app_labels::find::fitting`, one name: `fits` | same |
 | Moving, copying and pasting clips where there is room | `App::move_clips`, `App::copy_clips`, `room::fits` | `crates/app_commands/src/room.rs` |
+| The empty space before a clip: finding, marking and closing it, and what is in the way | `App::gap_at`, `pick_gap`, `stops_closing` | `crates/app_commands/src/gaps.rs` |
 | Trim, ripple, roll, slip and slide: what becomes of every clip, before it is done | `cuts::plan`, `cuts::traces` | `crates/app_commands/src/cuts.rs` |
 | Where files and comps would land, and putting them there | `App::media_landings`, `media_on_top`, `land_media` | `crates/app_commands/src/drop_media.rs` |
 | Which rows of values are open under a layer | `App::rows_of`, `App::open_value` | `crates/app_commands/src/value_rows.rs` |

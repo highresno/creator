@@ -163,6 +163,7 @@ fn something_picked(app: &App) -> Result<(), Reason> {
     }
     let (session, timeline) = (&app.session, &app.session.timeline);
     let nothing = session.picked.is_empty() && session.keys.is_empty() && session.view.picked_guide.is_none();
+    let nothing = nothing && app.picked_gaps().is_empty();
     when(!(nothing && timeline.markers.is_empty() && timeline.tracks.is_empty()), "nothing_selected")
 }
 

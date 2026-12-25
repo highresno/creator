@@ -69,6 +69,7 @@ layer.align_right	yes
 layer.align_top	yes
 layer.center_anchor	yes
 layer.clear_parent	yes
+layer.close_gap	no	it needs the gap he marked. Move the clips in change
 layer.copy	yes
 layer.cut	yes
 layer.delete	yes

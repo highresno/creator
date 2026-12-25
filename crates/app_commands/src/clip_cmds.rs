@@ -168,19 +168,6 @@ fn left_bare(app: &App) -> Option<Notice> {
     Some(said.with_undo("edit.undo"))
 }
 
-/// The empty space under the pointer, when a clip comes after it.
-fn gap(app: &App) -> Option<(TrackId, Span)> {
-    let (comp, aim) = (app.comp()?, app.session.timeline.aim?);
-    let track = comp.track(aim.track?).filter(|t| !t.locked)?;
-    let on = || comp.layers().filter(|l| l.track == track.id);
-    if on().any(|l| l.span.contains(aim.frame)) {
-        return None;
-    }
-    let start = on().filter(|l| l.span.end <= aim.frame).map(|l| l.span.end).max().unwrap_or_default().max(Frame(0));
-    let end = on().filter(|l| l.span.start > aim.frame).map(|l| l.span.start).min()?;
-    (start < end).then_some((track.id, Span { start, end }))
-}
-
 /// With keyframes or markers picked he is not thinking of the clips they are on.
 fn nothing_on_clips(app: &App) -> Result<(), Reason> {
     when(app.picked_keys().is_empty(), "keyframes_selected")?;
@@ -198,7 +185,12 @@ fn can_close(app: &App) -> Result<(), Reason> {
     }
     Need::Layers.check(app)?;
     nothing_on_clips(app)?;
-    when(!app.targets().is_empty() || gap(app).is_some(), "no_clip_and_no_gap")
+    if !app.targets().is_empty() {
+        return Ok(());
+    }
+    let gaps = app.gaps_to_close();
+    when(!gaps.is_empty(), "no_clip_and_no_gap")?;
+    app.has_room_to_close(&gaps)
 }
 
 /// How much was taken away before each clip that stays, on its own track.
@@ -217,24 +209,19 @@ fn ripple_delete(app: &mut App) -> Result<(), EditError> {
         return app.delete_guide(guide.id);
     }
     let (gone, frame) = (app.targets(), app.session.frame);
+    if gone.is_empty() {
+        return app.close_gaps(&app.gaps_to_close());
+    }
     let Some(comp) = app.comp().cloned() else { return Ok(()) };
-    let moved = if gone.is_empty() {
-        let Some((track, hole)) = gap(app) else { return Ok(()) };
-        let after = comp.layers().filter(|l| l.track == track && l.span.start >= hole.end);
-        after.map(|l| (l.id, hole.end - hole.start)).collect()
-    } else {
-        closed_up(&comp, &gone)
-    };
+    let moved = closed_up(&comp, &gone);
     let bare = left_bare(app);
     let things: Vec<_> = gone.into_iter().map(Thing::Layer).collect();
     app.store.edit("layer.ripple_delete", app.place(), |e| {
         e.remove(&things, frame)?;
         moved.iter().try_for_each(|(l, by)| e.move_layer(*l, Frame(0) - *by))
     })?;
-    if !things.is_empty() {
-        app.pick([]);
-        app.notices.extend(bare);
-    }
+    app.pick([]);
+    app.notices.extend(bare);
     Ok(())
 }
 

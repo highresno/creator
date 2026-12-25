@@ -407,6 +407,7 @@ impl Timeline {
         ruler::outside(ui.painter(), sight, sight.room);
         picked.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit));
         markers::lines(ui, desk, sight);
+        overlay::gaps(ui, &desk.app, sight);
         overlay::draw(ui, sight, &self.hand);
         if media_drop::over_clips(ui, desk, sight) {
             self.fit();
@@ -491,6 +492,10 @@ impl Timeline {
                 "text.new",
                 "layer.new_camera",
             ];
+            if !desk.app.gaps_to_close().is_empty() {
+                m.command(desk, "layer.close_gap");
+                m.line();
+            }
             NEW.iter().for_each(|id| m.command(desk, id));
             m.line();
             m.command(desk, "layer.paste");
@@ -585,6 +590,13 @@ fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
             }
         }
         Hit::Locked => {}
+        Hit::Gap(gap) => {
+            // What is new goes over the clip he has picked, so that stays picked.
+            if desk.app.session.picked.is_empty() && !desk.app.picked_gaps().contains(&gap) {
+                desk.app.pick_gap(gap, false);
+            }
+            menu::open(ui.ctx(), on_nothing(), at, tokens::MENU_MIN_WIDTH);
+        }
         _ => menu::open(ui.ctx(), on_nothing(), at, tokens::MENU_MIN_WIDTH),
     }
 }

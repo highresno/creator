@@ -330,13 +330,13 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::Clip(l) | Hit::End(l, _) => app.session.picked.contains(l),
         Hit::Key { key, .. } => app.session.keys.contains(key),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.session.timeline.markers.contains(m),
-        Hit::Row(_) | Hit::Locked | Hit::Nothing => false,
+        Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => false,
     };
     if hit == Hit::Locked {
         return None;
     }
     // With Ctrl a drag draws a box, so a press has not picked anything yet. From an end or a marker it snaps.
-    let (ctrl, beside) = (keys::in_steps(ctx), matches!(hit, Hit::Row(_) | Hit::Nothing));
+    let (ctrl, beside) = (keys::in_steps(ctx), matches!(hit, Hit::Row(_) | Hit::Gap(_) | Hit::Nothing));
     let boxes = beside || ctrl && !matches!(hit, Hit::End(..) | Hit::Marker(_) | Hit::MarkerEnd(_));
     if !was_picked && !boxes && !ctrl {
         pick(app, &hit, more);
@@ -351,7 +351,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::Key { .. } => Doing::Keys(app.picked_keys()),
         Hit::Marker(m) => Doing::Markers(app.markers_with(*m)),
         Hit::MarkerEnd(m) => Doing::Stretch(app.markers_with(*m)),
-        Hit::Row(_) | Hit::Locked | Hit::Nothing => return None,
+        Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => return None,
     };
     Some(Press {
         at,
@@ -371,6 +371,7 @@ fn pick(app: &mut App, hit: &Hit, more: bool) {
         Hit::Key { layer, key, .. } => app.pick_key(*layer, *key, more),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.pick_marker(*m, more),
         Hit::Row(layer) if !more => app.pick_row(*layer),
+        Hit::Gap(gap) => app.pick_gap(*gap, more),
         Hit::Nothing if !more => app.pick([]),
         Hit::Row(_) | Hit::Nothing | Hit::Locked => {}
     }
@@ -378,7 +379,7 @@ fn pick(app: &mut App, hit: &Hit, more: bool) {
 
 /// He let go without a drag: one of several is now alone, or taken out, and a click beside everything lets go of all.
 fn release(desk: &mut Desk, press: &Press) {
-    let beside = matches!(press.hit, Hit::Row(_) | Hit::Nothing);
+    let beside = matches!(press.hit, Hit::Row(_) | Hit::Gap(_) | Hit::Nothing);
     if desk.app.session.timeline.tool == TimelineTool::Select && (press.was_picked || press.late || beside) {
         pick(&mut desk.app, &press.hit, press.more);
     }

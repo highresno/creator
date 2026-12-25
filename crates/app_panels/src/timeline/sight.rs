@@ -3,9 +3,9 @@
 
 use super::rows::{Holds, Row, Rows};
 use super::view::View;
-use app_commands::App;
 use app_commands::cuts::{Becomes, Cut, End};
 use app_commands::value_rows::ValueRow;
+use app_commands::{App, Gap};
 use app_project::{Address, Comp, Key, KeyId, Layer, LayerId, LayerKind, Marker, MarkerId, Project, Prop, Span, Thing};
 use app_time::Frame;
 use app_ui_kit::paint::{dashes, hairline};
@@ -50,6 +50,8 @@ pub enum Hit {
     Clip(LayerId),
     /// Beside the keys on a row of values.
     Row(LayerId),
+    /// The empty space before a clip.
+    Gap(Gap),
     /// On a locked track.
     Locked,
     Nothing,
@@ -185,7 +187,12 @@ impl Sight {
         let on_row = self.rows.at(at.y - self.room.top());
         match on_row.map(|r| &r.holds) {
             Some(Holds::Values { layer, .. }) => Hit::Row(*layer),
-            _ => Hit::Nothing,
+            Some(Holds::Clips { number, .. }) => {
+                let track = self.comp.tracks.get(*number);
+                let gap = track.and_then(|t| app.gap_at(t.id, Frame(self.frame(at.x).floor() as i64)));
+                gap.map_or(Hit::Nothing, Hit::Gap)
+            }
+            None => Hit::Nothing,
         }
     }
 

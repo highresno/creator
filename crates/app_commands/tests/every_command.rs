@@ -54,6 +54,12 @@ const SCENES: &[Scene] = &[
     ("one picked", &["layer.new_solid"], |a| a.go_to(Frame(15))),
     ("three picked", THREE, |a| a.go_to(Frame(15))),
     ("undone", &["layer.new_solid", "layer.new_empty", "edit.undo"], |_| {}),
+    ("a gap marked", &["layer.new_solid"], |a| {
+        let (layer, track) = a.selected().first().map(|l| (l.id, l.track)).unwrap();
+        a.store.edit("later", a.place(), |e| e.move_layer(layer, Frame(20))).unwrap();
+        let gap = a.gap_at(track, Frame(5)).unwrap();
+        a.pick_gap(gap, false);
+    }),
     (
         "keyed",
         &["layer.new_solid", "key.position", "key.scale", "key.rotation", "key.opacity", "time.next_frame"],

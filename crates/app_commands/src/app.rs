@@ -528,6 +528,7 @@ impl App {
         self.session.keys.clear();
         self.session.timeline.markers.clear();
         self.session.timeline.tracks.clear();
+        self.session.timeline.gaps.clear();
     }
 
     /// The effect of the active layer that Properties shows, `None` for its Transform.
