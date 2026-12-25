@@ -1,6 +1,6 @@
 use super::Edit;
 use crate::refs::Refs;
-use crate::{Address, EditError, Key, Prop, Thing};
+use crate::{Address, Comp, EditError, Key, Project, Prop, Thing, Track};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -25,6 +25,26 @@ impl Edit<'_> {
             homes.remove(&thing.number());
         }
         Ok(())
+    }
+
+    /// The topmost clip of a comp was moved down or went away: the empty tracks that are left above it go too, up to one
+    /// that he has given a name, a colour or a switch. The lowest track always stays.
+    pub(crate) fn drop_empty_tracks(&mut self, before: &Project) -> Result<bool, EditError> {
+        let top = |comp: &Comp| {
+            let used: BTreeSet<_> = comp.layers().map(|l| l.track).collect();
+            comp.tracks.iter().rposition(|t| used.contains(&t.id))
+        };
+        let mut empty = Vec::new();
+        for (now, was) in self.project.comps().filter_map(|c| Some((c, before.comp(c.id)?))) {
+            if Arc::ptr_eq(now, was) || top(now) >= top(was) {
+                continue;
+            }
+            let above = now.tracks.iter().skip(top(now).map_or(1, |at| at + 1)).rev();
+            let is_plain = |t: &&Track| t.name.is_none() && t.color.is_none() && !t.locked && !t.muted;
+            empty.extend(above.take_while(is_plain).map(|t| Thing::Track(t.id)));
+        }
+        self.remove(&empty, Frame(0))?;
+        Ok(!empty.is_empty())
     }
 
     fn take_out(&mut self, thing: Thing) -> Result<(), EditError> {

@@ -411,3 +411,26 @@ fn with_keyframes_or_markers_picked_the_clips_are_left_alone() {
     b.run("marker.delete").undo();
     assert_eq!(b.app.picked_markers().iter().map(|m| m.id).collect::<Vec<_>>(), [marker]);
 }
+
+#[test]
+fn empty_tracks_at_the_top_go_when_the_clip_that_was_there_does() {
+    let mut b = Bench::new();
+    let count = |b: &Bench| b.app.comp().unwrap().tracks.len();
+    b.pick(&[2]);
+    (0..3).for_each(|_| {
+        b.run("layer.track_up");
+    });
+    assert_eq!(count(&b), 5);
+    b.run("layer.track_down");
+    assert_eq!(count(&b), 4, "the one it left");
+    b.undo();
+    assert_eq!(count(&b), 5, "in the same step");
+    let named = b.app.comp().unwrap().tracks[2].id;
+    b.app.color_tracks(&[named], Some("red")).unwrap();
+    b.run("layer.delete");
+    assert_eq!(count(&b), 3, "one he has given a colour stays, and what is under it");
+    b.run("layer.select_all").run("layer.delete");
+    assert_eq!(count(&b), 3);
+    b.app.color_tracks(&[named], None).unwrap();
+    assert_eq!(count(&b), 3, "only a clip that goes takes tracks with it");
+}
