@@ -173,8 +173,8 @@ impl Window {
     /// Now and then, also while the window is hidden.
     fn keep_work(&mut self, ctx: &Context) {
         if let Some(work) = &mut self.work {
-            if work.keep(&self.desk.app.store) {
-                ctx.request_repaint_after(LOOK_AGAIN);
+            if let Some(wait) = work.keep(&self.desk.app.store) {
+                ctx.request_repaint_after(wait);
             }
             self.desk.app.warning = work.is_failing.then_some("message.work_not_saved");
             work.news.drain(..).for_each(|label| self.desk.say(label));

@@ -4,6 +4,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | His project file is written every five minutes while he works, and each project keeps its own earlier versions: the last hundred, and one for each day before them | It stood still until he left the project, and small projects pushed out the versions of the big one | no |
 | 2026-12-25 | In a narrow Properties the list to the left gives way | The names of the values had no room | yes |
 | 2026-12-25 | The number beside a trim, slip or slide is how far the clip went, not the pointer | It went on when the clip had stopped | yes |
 | 2026-12-25 | Undo and redo also bring back what was picked, what was in solo and where the playhead stood | He had to pick and find his way back himself | yes |

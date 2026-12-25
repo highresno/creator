@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// How many files that were written over are kept as they were.
+/// So many of the last times a project was written over are all kept. Of those before them the first of each day is.
 const EARLIER: usize = 100;
 
 /// Stands in the app's folder from the start until the app has run for a while, with how many times it has begun since.
@@ -46,24 +46,76 @@ pub fn set_aside(folder: &Path, file: &Path) {
     }
 }
 
-/// A copy of the file before it is written over. A full disk here must never stop his file from being written, so the
-/// copy is then beside the file, and at worst there is none.
+/// A copy of the file before it is written over, among the others of the same project. A full disk here must never stop
+/// his file from being written, so the copy is then beside the file, and at worst there is none.
 pub fn keep_earlier(folder: &Path, file: &Path) {
+    let folder = folder.join(own_name(file));
     let copy = |to: &Path| {
         fs::copy(file, to).inspect_err(|_| {
             // Half a copy only takes room.
             _ = fs::remove_file(to);
         })
     };
-    if let Err(why) = fs::create_dir_all(folder).and_then(|()| copy(&folder.join(stamped(file)))) {
+    if let Err(why) = fs::create_dir_all(&folder).and_then(|()| copy(&folder.join(stamped(file)))) {
         log::error!("the file as it was could not be kept in the app's folder: {why}");
         if let Err(why) = copy(&file.with_extension(format!("earlier.{EXTENSION}"))) {
             log::error!("nor beside it: {why}");
         }
         return;
     }
+    thin_out(&folder);
+}
+
+/// One folder for each project. Two of one name in different places are not the same one.
+fn own_name(file: &Path) -> String {
+    let name = file.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    format!("{name} {:08x}", crc32fast::hash(file.to_string_lossy().as_bytes()))
+}
+
+fn thin_out(folder: &Path) {
+    let day = |file: &Path| {
+        let name = file.file_name()?.to_str()?;
+        name.split_once('-')?.0.parse::<u128>().ok().map(|time| time / 86_400_000)
+    };
     let mut kept: Vec<_> = fs::read_dir(folder).into_iter().flatten().filter_map(|e| Some(e.ok()?.path())).collect();
     kept.sort();
-    let too_many = kept.len().saturating_sub(EARLIER);
-    kept.iter().take(too_many).for_each(|old| _ = fs::remove_file(old));
+    let old = &kept[..kept.len().saturating_sub(EARLIER)];
+    for (before, file) in old.iter().zip(old.iter().skip(1)) {
+        if day(file).is_some() && day(before) == day(file) {
+            _ = fs::remove_file(file);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_project_has_its_own_earlier_files_and_old_days_keep_one() {
+        let folder = std::env::temp_dir().join(format!("video_app_earlier_{}", std::process::id()));
+        _ = fs::remove_dir_all(&folder);
+        let earlier = folder.join("earlier");
+        let count = |file: &Path| fs::read_dir(earlier.join(own_name(file))).unwrap().count();
+        let (big, small) = (folder.join("a").join("film.create"), folder.join("b").join("film.create"));
+        for file in [&big, &small] {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "a project").unwrap();
+        }
+        let own = earlier.join(own_name(&big));
+        fs::create_dir_all(&own).unwrap();
+        // Three days long ago, each with fifty.
+        for (day, n) in (0..3_u64).flat_map(|day| (0..50_u64).map(move |n| (day, n))) {
+            let time = (20_000 + day) * 86_400_000 + n * 300_000;
+            fs::write(own.join(format!("{time}-film.create")), "older").unwrap();
+        }
+        keep_earlier(&earlier, &big);
+        assert_eq!(count(&big), 102, "the last hundred, and one of each day before them");
+        for _ in 0..3 {
+            keep_earlier(&earlier, &small);
+        }
+        assert_eq!(count(&big), 102, "another project takes nothing from it");
+        assert!(count(&small) >= 1);
+        fs::remove_dir_all(&folder).unwrap();
+    }
 }

@@ -28,7 +28,7 @@ pub struct Autosave {
 pub struct Work {
     file: PathBuf,
     project: Arc<Project>,
-    about: About,
+    pub about: About,
 }
 
 /// Work left behind by an app that did not close the normal way.
@@ -68,9 +68,14 @@ impl Autosave {
         if now.duration_since(since) < WAIT {
             return None;
         }
+        Some(self.now(store, about))
+    }
+
+    /// To be written whether it is due or not.
+    pub fn now(&mut self, store: &Store, about: impl FnOnce() -> About) -> Work {
         self.saved = store.revision();
         self.waiting = None;
-        Some(Work { file: self.file.clone(), project: Arc::clone(store.project()), about: about() })
+        Work { file: self.file.clone(), project: Arc::clone(store.project()), about: about() }
     }
 
     /// Something is not written yet.

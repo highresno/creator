@@ -5,6 +5,7 @@ mod beside;
 mod export;
 mod file_dialogs;
 mod half_films;
+mod his_file;
 mod kept_files;
 mod library_files;
 mod log_file;
