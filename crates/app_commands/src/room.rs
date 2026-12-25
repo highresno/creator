@@ -204,6 +204,7 @@ impl App {
         let project = std::sync::Arc::clone(self.store.project());
         self.copied_clips =
             Some(crate::timeline::CopiedClips { store: self.store.id(), project, layers: self.targets(), cut: None });
+        self.copied_keys = None;
         self.copied_names = Some(self.names_of(self.targets().into_iter().map(Thing::Layer)));
     }
 

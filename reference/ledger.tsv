@@ -74,9 +74,11 @@ command.key.clear_opacity	5	not_verified	app_commands/tests/timeline.rs::keys_ar
 command.key.clear_position	5	not_verified	app_commands/tests/timeline.rs::keys_are_set_and_taken_away_on_all_picked_layers
 command.key.clear_rotation	5	not_verified	app_commands/tests/timeline.rs::keys_are_set_and_taken_away_on_all_picked_layers
 command.key.clear_scale	5	not_verified	app_commands/tests/timeline.rs::keys_are_set_and_taken_away_on_all_picked_layers
+command.key.copy	5	not_verified	app_commands/src/key_cmds.rs::copied_keys_land_at_the_playhead_on_all_picked_layers
 command.key.delete_selected	5	not_verified	app_commands/tests/timeline.rs::picked_keys_are_deleted_and_the_others_stay
 command.key.menu	5	not_verified	video_app/tests/window/viewer.rs::alt_with_g_s_and_r_puts_back_and_i_gives_a_keyframe
 command.key.opacity	5	not_verified	app_commands/tests/timeline.rs::keys_are_set_and_taken_away_on_all_picked_layers
+command.key.paste	5	not_verified	app_commands/src/key_cmds.rs::copied_keys_land_at_the_playhead_on_all_picked_layers
 command.key.position	5	not_verified	app_commands/tests/timeline.rs::keys_are_set_and_taken_away_on_all_picked_layers
 command.key.rotation	5	not_verified	app_commands/tests/timeline.rs::keys_are_set_and_taken_away_on_all_picked_layers
 command.key.scale	5	not_verified	app_commands/tests/timeline.rs::keys_are_set_and_taken_away_on_all_picked_layers

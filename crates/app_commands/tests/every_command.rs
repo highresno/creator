@@ -289,9 +289,11 @@ const SCENES: &[Scene] = &[
     ("paint, later", &["comp.new"], |a| add_paint(a, 0, 15)),
     ("clip on the second track", &["layer.new_solid", "layer.track_up"], |a| a.go_to(Frame(15))),
     ("copied", &["layer.new_solid", "layer.copy", "edit.deselect"], |a| a.go_to(Frame(400))),
-    ("keys picked", &["layer.new_solid", "key.position", "key.scale"], |a| {
-        let (project, values) = (a.store.project(), a.target_values("position"));
-        a.session.keys = values.iter().flat_map(|v| &project.prop(v).unwrap().keys).map(|k| k.id).collect();
+    ("keys picked", &["layer.new_solid", "key.position", "key.scale"], pick_keys_of_position),
+    ("keys copied", &["layer.new_solid", "key.position"], |a| {
+        pick_keys_of_position(a);
+        run(a, "key.copy");
+        a.go_to(Frame(15));
     }),
     ("marker on a clip", &["layer.new_solid", "time.next_frame", "km.marker", "time.next_frame"], |_| {}),
     ("marker on the comp, later", &["comp.new", "time.next_frame", "km.marker", "time.start"], |_| {}),
@@ -318,6 +320,11 @@ const SCENES: &[Scene] = &[
         a.scenes = Default::default();
     }),
 ];
+
+fn pick_keys_of_position(app: &mut App) {
+    let (project, values) = (app.store.project(), app.target_values("position"));
+    app.session.keys = values.iter().flat_map(|v| &project.prop(v).unwrap().keys).map(|k| k.id).collect();
+}
 
 /// A comp that goes to a film in Render, the Output picked.
 const FILMS: &[&str] = &["layer.new_solid", "render.add_comp"];
@@ -506,12 +513,13 @@ fn lock_first(app: &mut App) {
 }
 
 /// The last two: what else the app keeps, copied clips, saved searches and films on their way, and his own groups of nodes.
-type Seen = (Arc<Project>, app_commands::Session, [String; 4], app_commands::nodes::Library);
+type Seen = (Arc<Project>, app_commands::Session, [String; 5], app_commands::nodes::Library);
 
 fn look(app: &App) -> Seen {
     let kept = [
         format!("{} {}", app.requests.len() + app.file_requests.len() + app.notices.len(), app.scenes.asked()),
         format!("{:?}", app.copied_clips),
+        format!("{:?}", app.copied_keys),
         format!("{:?}", app.searches),
         format!("{:?}", app.films.all().iter().map(|f| (&f.path, &f.progress)).collect::<Vec<_>>()),
     ];
@@ -605,6 +613,11 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         }),
         (&four("layer.new_solid"), nothing, &[], |a| write_code(a, "time * 10")),
         (&four("layer.new_solid"), nothing, &["time.next_frame"], nothing),
+        (&four("layer.new_solid"), nothing, &["key.position"], |a| {
+            pick_keys_of_position(a);
+            run(a, "key.copy");
+            a.go_to(Frame(15));
+        }),
         (&["comp.new"], |a| add_sounds(a, 4), &[], another_file),
         (&four("layer.new_solid"), nothing, &[], nothing),
         (

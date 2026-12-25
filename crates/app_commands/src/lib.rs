@@ -7,6 +7,7 @@ mod brushes;
 mod clip_cmds;
 mod command;
 mod comp_cmds;
+mod copied_keys;
 pub mod cuts;
 mod drawing;
 mod drop_media;
