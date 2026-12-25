@@ -32,7 +32,7 @@ fn pick(bench: &mut Bench, kind: &str) {
     bench.window().desk.app.pick_nodes([node]);
 }
 
-fn panel(bench: &mut Bench) -> Rect {
+pub fn panel(bench: &mut Bench) -> Rect {
     let panels = bench.window().shell.panels();
     panels.into_iter().find(|(p, _)| *p == Panel::Nodes).map(|(_, r)| r).unwrap()
 }
@@ -50,7 +50,7 @@ fn a_graph_is_shown_whole_with_its_nodes_wires_and_inputs() {
 }
 
 /// Where a place on the canvas is on the screen.
-fn on_screen(bench: &mut Bench, [x, y]: [f64; 2]) -> [f32; 2] {
+pub fn on_screen(bench: &mut Bench, [x, y]: [f64; 2]) -> [f32; 2] {
     let room = panel(bench);
     let probe = |bench: &mut Bench, x: f32, y: f32| {
         bench.point(x, y);
