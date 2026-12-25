@@ -220,6 +220,101 @@ fn a_wire_let_go_over_nothing_offers_what_fits_on_it() {
     assert!(has(&mut bench, "gaussian_blur", "invert.in"), "{:?}", wires(&mut bench));
 }
 
+/// The list of what can be added, opened with its key where nothing lies.
+fn add_node(bench: &mut Bench) -> egui::Pos2 {
+    let room = panel(bench);
+    let at = pos2(room.left() + 60.0, room.bottom() - 30.0);
+    bench.point(at.x, at.y);
+    bench.settle();
+    bench.key(Modifiers::SHIFT, Key::A);
+    bench.settle();
+    at
+}
+
+fn sees(bench: &Bench, label: &str) -> bool {
+    bench.find(app_labels::text(label)).is_some()
+}
+
+#[test]
+fn what_can_be_added_is_sorted_into_categories_he_can_look_through() {
+    let mut bench = bench();
+    let at = add_node(&mut bench);
+    for category in ["input", "color", "filter", "key", "transform", "generate", "math", "utility", "group", "layout"] {
+        assert!(sees(&bench, &format!("category.{category}")), "{category}");
+    }
+    assert!(!sees(&bench, "effect.invert"));
+    let color = bench.find(app_labels::text("category.color")).unwrap();
+    bench.point(color.x, color.y);
+    bench.settle();
+    let _ = bench.picture("nodes_add");
+    bench.choose("effect.invert");
+    bench.settle();
+    assert!(!sees(&bench, "category.key"), "it closes");
+    assert!(bench.window().desk.app.store.is_dragging(), "it hangs on the pointer until he clicks");
+    bench.press(at.x, at.y);
+    bench.settle();
+    let _ = node(&mut bench, "invert");
+}
+
+#[test]
+fn the_arrow_keys_go_into_a_category_and_out_again() {
+    let mut bench = bench();
+    let at = add_node(&mut bench);
+    let keys = |bench: &mut Bench, keys: &[Key]| {
+        for key in keys {
+            bench.key(Modifiers::NONE, *key);
+            bench.settle();
+        }
+    };
+    // Into the first, out, two down past Colour to Filter, and there the second.
+    keys(&mut bench, &[Key::ArrowDown, Key::ArrowRight, Key::ArrowDown, Key::ArrowLeft]);
+    keys(&mut bench, &[Key::ArrowDown, Key::ArrowDown, Key::ArrowRight, Key::ArrowDown]);
+    let _ = bench.picture("nodes_add_keys");
+    keys(&mut bench, &[Key::Enter]);
+    bench.press(at.x, at.y);
+    bench.settle();
+    let _ = node(&mut bench, "directional_blur");
+}
+
+#[test]
+fn the_keys_go_on_from_the_row_the_pointer_was_on() {
+    let mut bench = bench();
+    let at = add_node(&mut bench);
+    // A space alone is no search.
+    bench.write(" ");
+    for category in ["category.filter", "effect.sharpen"] {
+        let row = bench.find(app_labels::text(category)).unwrap();
+        bench.point(row.x, row.y);
+        bench.settle();
+    }
+    // Out to Filter, down to Keying, and in to the first one there.
+    for key in [Key::ArrowLeft, Key::ArrowDown, Key::ArrowRight, Key::Enter] {
+        bench.key(Modifiers::NONE, key);
+        bench.settle();
+    }
+    bench.press(at.x, at.y);
+    bench.settle();
+    let _ = node(&mut bench, "chroma_key");
+}
+
+#[test]
+fn he_can_also_type_and_the_field_stays_where_it_is() {
+    let mut bench = bench();
+    let _ = add_node(&mut bench);
+    let hint = bench.find(app_labels::text("nodes.add")).unwrap();
+    bench.write("sharp");
+    bench.settle();
+    let _ = bench.picture("nodes_add_typed");
+    // The middle of other letters is a little higher or lower.
+    assert!((bench.find("sharp").unwrap().y - hint.y).abs() < 4.0);
+    assert!(sees(&bench, "effect.sharpen") && sees(&bench, "category.filter") && !sees(&bench, "category.key"));
+    for _ in 0..5 {
+        bench.key(Modifiers::NONE, Key::Backspace);
+    }
+    bench.settle();
+    assert!(sees(&bench, "category.key") && !sees(&bench, "effect.sharpen"), "all is closed again");
+}
+
 #[test]
 fn a_node_on_the_pointer_goes_back_when_he_picks_another_layer_or_closes_the_panel() {
     let mut bench = bench();

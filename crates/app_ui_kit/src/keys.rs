@@ -433,6 +433,15 @@ pub fn list_keys(ctx: &Context) -> (i32, bool) {
     })
 }
 
+/// Into what opens beside a list (1) and out of it again (-1), used up.
+pub(crate) fn side_keys(ctx: &Context) -> i32 {
+    ctx.input_mut(|i| {
+        let into = i.consume_key(Modifiers::NONE, Key::ArrowRight);
+        let out = i.consume_key(Modifiers::NONE, Key::ArrowLeft);
+        i32::from(into) - i32::from(out)
+    })
+}
+
 /// Tab in a field: on to the next one, or with Shift back to the one before (`true`).
 pub(crate) fn tabbed(ctx: &Context) -> Option<bool> {
     ctx.input(|i| i.key_pressed(Key::Tab).then_some(i.modifiers.shift))

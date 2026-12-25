@@ -29,13 +29,13 @@ pub fn bare(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
     inside.add_sized(rect.size(), field)
 }
 
-/// The field on top of a list that he can search in. It has the keyboard as long as the list is open. `true` = he wrote.
-pub fn search(ui: &mut Ui, id: Id, rect: Rect, text: &mut String) -> bool {
+/// The field on top of a list that he can search in. It has the keyboard as long as the list is open. `hint` stands
+/// there until he writes. `true` = he wrote.
+pub fn search(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, hint: &str) -> bool {
     ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface());
     paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::ACCENT);
     let inside = rect.shrink2(egui::vec2(tokens::SPACE_2, 0.0));
     if text.is_empty() {
-        let hint = app_labels::text("search.field");
         paint::text_in(ui.painter(), inside, egui::Align2::LEFT_CENTER, hint, Type::Menu, tokens::TEXT_MUTED);
     }
     let response = bare(ui, id, inside, text, Type::Menu, Align::LEFT);

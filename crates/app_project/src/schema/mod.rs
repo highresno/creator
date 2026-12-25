@@ -12,7 +12,10 @@ mod transform;
 use crate::{Family, LayerKind};
 
 pub(crate) use nodes::KEEP_SHAPE;
-pub use nodes::{COMPARE, FILM_KINDS, FILM_RATES, GRAPH, GRAPH_EFFECT, LOGIC, MATH, effect_nodes, makes_picture};
+pub use nodes::{
+    COMPARE, FILM_KINDS, FILM_RATES, GRAPH, GRAPH_EFFECT, LOGIC, MATH, categories, effect_nodes, makes_picture,
+    place_in_category,
+};
 pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Unit, axis_spec};
 pub(crate) use shapes::COMBINE_IN_A_MASK;
 pub use shown::Shown;
@@ -26,6 +29,7 @@ pub use transform::{
 pub struct ItemSpec {
     /// Code name: stable for ever, it is in the project files.
     pub key: &'static str,
+    /// Where it stands in the lists it is added from. Of a node or an effect: one of `categories`.
     pub category: &'static str,
     pub params: &'static [ParamSpec],
 }
@@ -53,7 +57,7 @@ pub fn item(family: Family, kind: &str) -> Option<&'static ItemSpec> {
 /// that are made while the app runs (the inputs of a graph) are not here: ask `Project::specs`.
 pub fn item_params(family: Family, spec: &'static ItemSpec) -> impl Iterator<Item = &'static ParamSpec> {
     let extra = if family == Family::Node { nodes::extra(spec.key) } else { &[] };
-    let as_node = family == Family::Node && spec.category != "node";
+    let as_node = family == Family::Node && !nodes::is_own(spec.key);
     let common = match family {
         Family::Effect | Family::Node if effects::WITHOUT_COMMON.contains(&spec.key) => &[],
         Family::Node if as_node => effects::COMMON,
