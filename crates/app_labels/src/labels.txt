@@ -1818,6 +1818,7 @@ message.copied = Copied {}
 message.items_copied = Copied {} items
 message.reloaded = Reloaded {}
 message.items_reloaded = Reloaded {} items
+message.half_missed = Nodes or a mask still use only the first half of {}
 message.solo_in_viewer = Solo is seen in the viewer too
 message.solo_in_timeline = Solo is only in the timeline
 message.undid = Undid {}

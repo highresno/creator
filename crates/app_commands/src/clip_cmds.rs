@@ -3,7 +3,7 @@
 
 use crate::cuts::{Cut, End, plan};
 use crate::needs::{Reason, when};
-use crate::{ActsOn, App, Command, Need, room};
+use crate::{ActsOn, App, Command, Need, Notice, room};
 use app_project::{Comp, EditError, Layer, LayerId, Span, Thing, TrackId};
 use app_time::Frame;
 use std::sync::Arc;
@@ -110,8 +110,23 @@ fn can_cut_any(app: &App) -> Result<(), Reason> {
 }
 
 fn split(app: &mut App, layers: &[LayerId]) -> Result<Vec<LayerId>, EditError> {
-    let frame = app.session.frame;
-    app.store.edit("layer.split", app.place(), |e| layers.iter().map(|l| e.split_layer(*l, frame)).collect())
+    app.split_clips(layers, app.session.frame)
+}
+
+impl App {
+    /// Cuts them in two and gives the second halves. He is told when somebody can only show the first half of one.
+    pub(crate) fn split_clips(&mut self, layers: &[LayerId], frame: Frame) -> Result<Vec<LayerId>, EditError> {
+        let made: Vec<_> = self
+            .store
+            .edit("layer.split", self.place(), |e| layers.iter().map(|l| e.split_layer(*l, frame)).collect())?;
+        let project = self.store.project();
+        let missed = layers.iter().zip(&made).filter(|(half, after)| project.misses_half(**half, **after));
+        let names = self.names_of(missed.map(|(half, _)| Thing::Layer(*half)));
+        if !names.is_empty() {
+            self.notices.push(Notice::new("message.half_missed", names));
+        }
+        Ok(made)
+    }
 }
 
 /// Brings an end of the clips under the playhead to it.

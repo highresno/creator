@@ -19,7 +19,7 @@ impl Edit<'_> {
         let mask = self.mask(id)?;
         mask.follows = layer;
         if change != Mat3::IDENTITY {
-            mask.items.all_mut().for_each(|(_, shape)| super::layers::put_in_front(&mut shape.params, &change));
+            mask.items.all_mut().for_each(|(_, shape)| super::loose::put_in_front(&mut shape.params, &change));
         }
         Ok(())
     }

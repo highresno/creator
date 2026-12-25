@@ -153,3 +153,26 @@ fn unused_masks_are_cleaned_away() {
     assert_eq!(a.comp().unwrap().masks().count(), 1);
     assert!(Registry::default().why_not("mask.purge", &a).is_some());
 }
+
+#[test]
+fn he_is_told_when_a_mask_can_only_see_half_of_a_clip_he_cut() {
+    for (how, is_told) in [("add", false), ("subtract", false), ("intersect", true)] {
+        let mut a = app(&["layer.new_solid", "layer.new_solid", "mask.new", "mask.layer"]);
+        let comp = a.comp().unwrap().clone();
+        let mask = comp.masks().next().unwrap();
+        let part = mask.items.of(Family::Shape).iter().find(|s| s.kind.as_str() == "matte").unwrap().id;
+        let user = comp.layers().find(|l| !masks(&a, l.id).is_empty()).unwrap().id;
+        let source = comp.layers().find(|l| l.id != user).unwrap().id;
+        let made = a.store.edit("set", a.place(), |e| {
+            let to = Value::Ref(Some(Thing::Layer(source)));
+            e.change_value(&Address::new(Thing::Item(part), "layer"), Frame(0), &to, false)?;
+            e.change_value(&Address::new(Thing::Item(part), "combine"), Frame(0), &Value::choice(how), false)
+        });
+        made.unwrap();
+        a.razor(&[source], Frame(10)).unwrap();
+        let told = a.notices.iter().any(|n| n.label == "message.half_missed");
+        assert_eq!(told, is_told, "{how}");
+        let parts = a.store.project().mask(mask.id).unwrap().items.of(Family::Shape).len();
+        assert_eq!(parts, if is_told { 2 } else { 3 }, "{how}");
+    }
+}

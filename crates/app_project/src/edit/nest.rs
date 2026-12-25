@@ -1,5 +1,7 @@
-use super::Edit;
+use super::sources::{picks_layers, sources_of};
+use super::{CopyTo, Edit};
 use crate::refs::Refs;
+use crate::schema::{FOCUS_ON, LOOK_AT};
 use crate::{CompId, EditError, Home, Layer, LayerId, LayerKind, Mask, MaskId, Name, ParamSet, Span, Thing};
 use crate::{Project, Track, TrackId, Value};
 use app_time::Frame;
@@ -19,8 +21,17 @@ impl Edit<'_> {
         let first = layers.first().ok_or(gone.clone())?;
         let from = self.home_comp(Thing::Layer(*first))?;
         let picked: BTreeSet<LayerId> = layers.iter().copied().collect();
-        let (cameras, only_for_them) = self.cameras_for(from, &picked, frame)?;
-        let moving: BTreeSet<LayerId> = picked.iter().copied().chain(cameras).collect();
+        // What they are cut out by, or show, comes along as copies nobody sees, and what others need of them stays as such.
+        let brought = sources_of(self.project, from, &|l| picked.contains(&l));
+        let stand_in = self.can_stand_in(from, &picked);
+        let needed = if stand_in { BTreeSet::new() } else { sources_of(self.project, from, &|l| !picked.contains(&l)) };
+        let (into, tracks_in) = self.unseen_copies(from, &brought)?;
+        let (mut left, _) = self.unseen_copies(from, &needed)?;
+        let with_sources: BTreeSet<LayerId> = picked.iter().chain(into.values()).copied().collect();
+        let (cameras, mut only_for_them) = self.cameras_for(from, &with_sources, frame)?;
+        only_for_them.extend(tracks_in);
+        let moving: BTreeSet<LayerId> = with_sources.iter().copied().chain(cameras).collect();
+        self.cut_cameras(from, &moving, frame)?;
         self.cut_parents(from, &moving, frame)?;
         let home = Arc::clone(self.project.comp(from).ok_or(EditError::Missing("the comp"))?);
         let order: Vec<_> = home.draw_order().into_iter().filter(|l| moving.contains(&l.id)).cloned().collect();
@@ -37,6 +48,15 @@ impl Edit<'_> {
         let mut sets = order.iter().flat_map(|l| l.param_sets()).chain(sets);
         let counts = sets.any(|p| counts_frames(self.project, p, &moving)) || followed(self.project, &moving);
         let by = if counts { Frame(0) } else { Frame(0) - start };
+        let mut loose = BTreeMap::new();
+        for mask in home.masks() {
+            let goes = masks.get(&mask.id);
+            let is_cut = |inside: bool| mask.follows.is_some_and(|l| moving.contains(&l) != inside);
+            let in_two = goes.is_some_and(|new| *new != mask.id);
+            if is_cut(goes.is_some()) || in_two && is_cut(false) {
+                loose.insert(mask.id, self.loose_mask(mask.id, frame)?);
+            }
+        }
         let comp = self.add_comp(name, home.size, home.fps, Frame(1));
         let tracks = self.tracks_like(comp, &home.tracks, &order)?;
         {
@@ -50,18 +70,21 @@ impl Edit<'_> {
             old_home.layers.remove(&old.id);
             old_home.groups.iter_mut().for_each(|g| g.layers.retain(|l| *l != old.id));
             layer.track = tracks.get(&old.track).copied().ok_or(gone.clone())?;
-            layer.param_sets_mut().for_each(|p| only_inside(p, &moving, &new_mask));
+            layer.param_sets_mut().for_each(|p| only_inside(p, (&moving, &into), &new_mask));
             self.comp(comp)?.layers.insert(layer.id, Arc::new(layer));
             self.file(old.id, Home::Comp(comp));
             self.move_layer(old.id, by)?;
         }
         for (old, new) in &masks {
-            self.move_mask(from, comp, (*old, *new), by, &moving)?;
+            self.move_mask(from, comp, (*old, *new), by, (&moving, &into), loose.get(old))?;
         }
-        self.free_the_rest(from, &moving)?;
         self.comp(from)?.tracks.retain(|t| !only_for_them.contains(&t.id));
         let track = self.place_for(from, &home, &shown, Span { start, end })?;
         let layer = self.add_layer(from, track, Span { start, end }, LayerKind::Comp { comp }, Name::Source)?;
+        if stand_in {
+            left.extend(picked.iter().map(|l| (*l, layer)));
+        }
+        self.free_the_rest(from, (&moving, &left), &loose)?;
         if let [alone] = &*shown {
             // It mixes with what is below the comp now.
             let normal = self.project.layer(layer).and_then(|l| l.params.get("blend")).cloned();
@@ -79,11 +102,57 @@ impl Edit<'_> {
         let all: Vec<_> = self.project.comp(comp).into_iter().flat_map(|c| c.layers()).cloned().collect();
         for layer in all {
             if layer.parent.is_some_and(|p| moving.contains(&p) != moving.contains(&layer.id)) {
-                self.set_parent(layer.id, None, frame)?;
+                self.loosen_layer(layer.id, frame)?;
                 self.freed.insert(layer.id);
             }
         }
         Ok(())
+    }
+
+    /// No camera looks across the border either.
+    fn cut_cameras(&mut self, comp: CompId, moving: &BTreeSet<LayerId>, frame: Frame) -> Result<(), EditError> {
+        let all: Vec<_> = self.project.comp(comp).into_iter().flat_map(|c| c.layers()).cloned().collect();
+        for camera in all.into_iter().filter(|l| l.kind == LayerKind::Camera) {
+            let is_inside = moving.contains(&camera.id);
+            let aims = [LOOK_AT, FOCUS_ON]
+                .iter()
+                .filter_map(|p| camera.params.get(p))
+                .any(|p| matches!(p.base, Value::Ref(Some(Thing::Layer(to))) if moving.contains(&to) != is_inside));
+            if aims {
+                self.loosen_camera(camera.id, &|l| moving.contains(&l) == is_inside, frame)?;
+                self.freed.insert(camera.id);
+            }
+        }
+        Ok(())
+    }
+
+    /// Copies that are only there for others, each on a new track on top: which is a copy of which, and their tracks.
+    fn unseen_copies(
+        &mut self,
+        comp: CompId,
+        layers: &BTreeSet<LayerId>,
+    ) -> Result<(BTreeMap<LayerId, LayerId>, Vec<TrackId>), EditError> {
+        let mut copies = Vec::new();
+        for layer in layers {
+            copies.push(CopyTo { layer: *layer, track: self.add_track(comp, None)?, by: Frame(0) });
+        }
+        let made = self.copy_layers(comp, &copies)?;
+        for copy in &made {
+            self.layer(*copy)?.muted = true;
+        }
+        Ok((layers.iter().copied().zip(made).collect(), copies.into_iter().map(|c| c.track).collect()))
+    }
+
+    /// One layer that cuts out others can be replaced by the comp it goes into, if that looks the same.
+    fn can_stand_in(&self, comp: CompId, picked: &BTreeSet<LayerId>) -> bool {
+        let Some(home) = self.project.comp(comp) else { return false };
+        let [alone] = &*picked.iter().filter_map(|l| home.layer(*l)).collect::<Vec<_>>() else { return false };
+        let is_whole = alone.params.get("opacity").is_some_and(|p| {
+            p.keys.is_empty() && p.drivers.is_empty() && p.expression.is_none() && p.base.number() == Some(100.0)
+        });
+        // Nodes take a layer without its place, so there the comp is something else.
+        let by_layers = home.layers().any(|l| l.param_sets().any(|set| picks_layers(set).any(|l| l == alone.id)));
+        is_whole && !by_layers && !home.is_muted(alone)
     }
 
     /// The tracks of the layers, in their order, with their names and colours.
@@ -130,12 +199,16 @@ impl Edit<'_> {
         to: CompId,
         (old, new): (MaskId, MaskId),
         by: Frame,
-        moving: &BTreeSet<LayerId>,
+        (moving, copies): Border<'_>,
+        loose: Option<&Mask>,
     ) -> Result<(), EditError> {
         let missing = EditError::Missing("the mask");
         let home = self.comp(from)?;
         let there = if old == new { home.masks.remove(&old) } else { home.masks.get(&old).cloned() };
-        let mut mask = Mask::clone(&*there.ok_or(missing)?);
+        let there = there.ok_or(missing)?;
+        // One in two pieces may be cut loose on the other side only.
+        let is_cut = there.follows.is_some_and(|l| !moving.contains(&l));
+        let mut mask = Mask::clone(loose.filter(|_| is_cut).unwrap_or(&there));
         if old != new {
             mask.id = new;
             let mut ids = BTreeMap::new();
@@ -146,7 +219,7 @@ impl Edit<'_> {
         mask.follows = mask.follows.filter(|l| moving.contains(l));
         let sets = std::iter::once(&mut mask.params).chain(mask.items.all_mut().map(|(_, i)| &mut i.params));
         for params in sets {
-            only_inside(params, moving, &|_| None);
+            only_inside(params, (moving, copies), &|_| None);
             params.iter_mut().for_each(|(_, p)| p.keys.iter_mut().for_each(|k| k.frame = k.frame + by));
         }
         self.comp(to)?.masks.insert(new, Arc::new(mask));
@@ -154,19 +227,29 @@ impl Edit<'_> {
         Ok(())
     }
 
-    /// What stays no longer uses a layer that went.
-    fn free_the_rest(&mut self, comp: CompId, moving: &BTreeSet<LayerId>) -> Result<(), EditError> {
+    /// What stays no longer uses a layer that went, but what is there instead of it.
+    fn free_the_rest(
+        &mut self,
+        comp: CompId,
+        (moving, instead): Border<'_>,
+        loose: &BTreeMap<MaskId, Mask>,
+    ) -> Result<(), EditError> {
         let home = Arc::clone(self.project.comp(comp).ok_or(EditError::Missing("the comp"))?);
         let went = |t| matches!(t, Thing::Layer(l) if moving.contains(&l));
         for layer in home.layers().filter(|l| l.points_at(went)) {
-            self.layer(layer.id)?.param_sets_mut().for_each(|p| only_outside(p, moving));
+            self.layer(layer.id)?.param_sets_mut().for_each(|p| only_outside(p, (moving, instead)));
             self.freed.insert(layer.id);
         }
         for mask in home.masks().filter(|m| m.points_at(went)) {
+            let is_cut = mask.follows.is_some_and(|l| moving.contains(&l));
+            let cut = loose.get(&mask.id).filter(|_| is_cut).cloned();
             let mask = self.mask(mask.id)?;
+            if let Some(cut) = cut {
+                *mask = cut;
+            }
             mask.follows = mask.follows.filter(|l| !moving.contains(l));
-            only_outside(&mut mask.params, moving);
-            mask.items.all_mut().for_each(|(_, i)| only_outside(&mut i.params, moving));
+            only_outside(&mut mask.params, (moving, instead));
+            mask.items.all_mut().for_each(|(_, i)| only_outside(&mut i.params, (moving, instead)));
         }
         Ok(())
     }
@@ -185,6 +268,9 @@ impl Edit<'_> {
         if free { Ok(top) } else { self.add_track(comp, Some(top)) }
     }
 }
+
+/// The layers that go, and what is used instead of some on the other side.
+type Border<'a> = (&'a BTreeSet<LayerId>, &'a BTreeMap<LayerId, LayerId>);
 
 fn is_inside(project: &Project, thing: Thing, moving: &BTreeSet<LayerId>) -> bool {
     match thing {
@@ -211,22 +297,23 @@ fn followed(project: &Project, moving: &BTreeSet<LayerId>) -> bool {
 
 /// A layer or mask is chosen among those in the same comp. A value that follows one, or code that names one, may reach
 /// further and is left alone.
-fn only_inside(params: &mut ParamSet, moving: &BTreeSet<LayerId>, mask: &dyn Fn(MaskId) -> Option<MaskId>) {
+fn only_inside(params: &mut ParamSet, (moving, copies): Border<'_>, mask: &dyn Fn(MaskId) -> Option<MaskId>) {
     change_values(params, &|thing| match thing {
-        Thing::Layer(l) => moving.contains(&l).then_some(thing),
+        Thing::Layer(l) if moving.contains(&l) => Some(thing),
+        Thing::Layer(l) => copies.get(&l).copied().map(Thing::Layer),
         Thing::Mask(m) => mask(m).map(Thing::Mask),
         _ => Some(thing),
     });
 }
 
-fn only_outside(params: &mut ParamSet, moving: &BTreeSet<LayerId>) {
+fn only_outside(params: &mut ParamSet, (moving, instead): Border<'_>) {
     change_values(params, &|thing| match thing {
-        Thing::Layer(l) if moving.contains(&l) => None,
+        Thing::Layer(l) if moving.contains(&l) => instead.get(&l).copied().map(Thing::Layer),
         _ => Some(thing),
     });
 }
 
-fn change_values(params: &mut ParamSet, to: crate::refs::Change<'_>) {
+pub(super) fn change_values(params: &mut ParamSet, to: crate::refs::Change<'_>) {
     for (_, prop) in params.iter_mut() {
         prop.values_mut().for_each(|value| value.change_refs(to));
     }

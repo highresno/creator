@@ -2,8 +2,7 @@
 //! knows from flat layers, and the depth beside it.
 
 use super::Edit;
-use crate::schema::{FOCUS_ON, LOOK_AT};
-use crate::{Address, CompId, CopyTo, EditError, Eval, KeyId, LayerId, LayerKind, Moment, Prop, Thing, TrackId, Value};
+use crate::{Address, CompId, CopyTo, EditError, Eval, KeyId, LayerId, LayerKind, Moment, Prop, TrackId, Value};
 use app_geom::space::{Space, Spot};
 use app_time::Frame;
 use std::collections::BTreeSet;
@@ -124,34 +123,9 @@ impl Edit<'_> {
         }
         let made = self.copy_layers(comp, &copies)?;
         for camera in &made {
-            self.free_camera(*camera, moving, Moment::new(comp, frame))?;
+            self.loosen_camera(*camera, &|l| moving.contains(&l), frame)?;
         }
         Ok((made, copies.into_iter().map(|c| c.track).collect()))
-    }
-
-    /// What it points at stays behind: it keeps the direction and the focus it has now.
-    fn free_camera(&mut self, id: LayerId, moving: &BTreeSet<LayerId>, moment: Moment) -> Result<(), EditError> {
-        let home = Arc::clone(self.project.comp(moment.comp).ok_or(EditError::Missing("the comp"))?);
-        let eval = Eval::new(self.project);
-        let view = eval.view_of(&home, id, moment);
-        let stays = |param| match self.project.prop(&Address::layer(id, param))?.base {
-            Value::Ref(Some(Thing::Layer(to))) if !moving.contains(&to) => Some(to),
-            _ => None,
-        };
-        let focus = stays(FOCUS_ON).map(|to| view.depth(eval.anchor_spot(to, moment)));
-        let is_aimed = stays(LOOK_AT).is_some();
-        self.set_parent(id, None, Frame(moment.frame as i64))?;
-        if let Some(distance) = focus {
-            self.prop(&Address::layer(id, "focus"))?.base = Value::Number(distance.max(1.0));
-        }
-        if is_aimed {
-            let old = self.spot(id, TURN, moment.frame).unwrap_or_default();
-            let turn = view.place().parts([0.0; 3], old).turn;
-            for ((param, _), degrees) in TURN.into_iter().zip(turn) {
-                *self.prop(&Address::layer(id, param))? = Prop::fixed(Value::Number(degrees));
-            }
-        }
-        Ok(())
     }
 }
 

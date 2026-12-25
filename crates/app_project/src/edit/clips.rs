@@ -1,6 +1,9 @@
+use super::nest::change_values;
+use super::sources::picks_layers;
 use super::{CopyTo, Edit};
-use crate::{EditError, LayerId, Marker, Thing};
+use crate::{CompId, EditError, Family, LayerId, Marker, Thing, Value};
 use app_time::{Fps, Frame};
+use std::sync::Arc;
 
 /// Cutting. The clip changes, the picture under it does not: every frame that is left shows what it showed before.
 impl Edit<'_> {
@@ -20,13 +23,14 @@ impl Edit<'_> {
     }
 
     /// Cuts a clip in two at `frame`. The new clip is what comes after the cut; it is in the same groups. A marker with
-    /// a length that reaches over the cut is cut too.
+    /// a length that reaches over the cut is cut too. What the clip cuts out is cut out by both.
     pub fn split_layer(&mut self, id: LayerId, frame: Frame) -> Result<LayerId, EditError> {
         let comp = self.home_comp(Thing::Layer(id))?;
         let track = self.layer(id)?.track;
         let made = self.copy_layers(comp, &[CopyTo { layer: id, track, by: Frame(0) }])?;
         let after = *made.first().ok_or(EditError::Missing("the copy"))?;
         self.go_on_with_chance(id, after)?;
+        self.cut_out_by_both(comp, id, after)?;
         self.trim_start(after, frame)?;
         self.trim_end(id, frame)?;
         let old = self.layer(id)?;
@@ -37,6 +41,31 @@ impl Edit<'_> {
             group.layers.push(after);
         }
         Ok(after)
+    }
+
+    /// A mask that has one half of a clip in it gets the other half too, right after it.
+    fn cut_out_by_both(&mut self, comp: CompId, id: LayerId, after: LayerId) -> Result<(), EditError> {
+        let home = Arc::clone(self.project.comp(comp).ok_or(EditError::Missing("the comp"))?);
+        for mask in home.masks() {
+            let list = mask.items.of(Family::Shape);
+            for (i, part) in list.iter().enumerate().rev() {
+                if !picks_layers(&part.params).any(|l| l == id) {
+                    continue;
+                }
+                let how = |code: &str| matches!(part.params.get("combine").map(|p| &p.base), Some(Value::Choice(c)) if &**c == code);
+                // Only one of the halves is there at a time, so what is left where either is can only be said of the first.
+                if how("intersect") && list.iter().take(i).any(|p| p.enabled) {
+                    continue;
+                }
+                let new = self.copy_item(part.id)?;
+                let part = self.item(new)?;
+                change_values(&mut part.params, &|t| Some(if t == Thing::Layer(id) { Thing::Layer(after) } else { t }));
+                if let Some(combine) = part.params.get_mut("combine").filter(|_| how("own") || how("intersect")) {
+                    combine.base = Value::choice("add");
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Shows another part of the source: `by` frames later in time shows what came earlier. Markers sit on the picture,

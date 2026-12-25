@@ -78,21 +78,8 @@ impl Edit<'_> {
         let change = above(self, parent).inverse().map_or(Mat3::IDENTITY, |new| new.after(&old));
         self.layer(id)?.parent = parent;
         if change != Mat3::IDENTITY {
-            put_in_front(&mut self.layer(id)?.params, &change);
+            super::loose::put_in_front(&mut self.layer(id)?.params, &change);
         }
         Ok(())
     }
-}
-
-/// Puts `change` in front of the place of a layer or a shape, in the value and in every key.
-pub(super) fn put_in_front(params: &mut ParamSet, change: &Mat3) {
-    let (turn, [sx, sy]) = change.turn_and_scale();
-    let mut each = |key: &str, new: &dyn Fn(&Value) -> Value| {
-        if let Some(prop) = params.get_mut(key) {
-            prop.values_mut().for_each(|value| *value = new(value));
-        }
-    };
-    each("position", &|v| v.pair().map_or_else(|| v.clone(), |p| Value::Pair(change.point(p))));
-    each("rotation", &|v| v.map(|_, r| r + turn));
-    each("scale", &|v| v.map(|i, s| s * if i == 0 { sx } else { sy }));
 }
