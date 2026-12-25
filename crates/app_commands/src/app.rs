@@ -147,6 +147,14 @@ impl Notice {
     }
 }
 
+/// Closing now would lose something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhyStay {
+    /// The disk takes no more, for example.
+    NotSaved,
+    MakingFilm,
+}
+
 /// Something only the window can do. The command asks; the panel does it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ViewRequest {
@@ -232,6 +240,10 @@ pub struct App {
     pub file_requests: Vec<FileRequest>,
     /// The window shows them and takes them away.
     pub notices: Vec<Notice>,
+    /// Something wrong that is still so. It stands on the screen until it is right again. A label.
+    pub warning: Option<&'static str>,
+    /// Why the app has not closed though he asked it to. The window asks him what to do.
+    pub stays: Option<WhyStay>,
     /// What he has chosen in the settings window.
     pub preferences: Preferences,
     /// What an AI works on for him now, in his words.

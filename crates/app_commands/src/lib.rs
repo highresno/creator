@@ -63,7 +63,7 @@ mod view_cmds;
 mod view_tools;
 
 pub use add_cmds::{NewLayer, add_new_layer};
-pub use app::{App, Copied, Notice, Pointed, Session, ViewRequest, Zoom};
+pub use app::{App, Copied, Notice, Pointed, Session, ViewRequest, WhyStay, Zoom};
 pub use app_media::FilmKind;
 pub use brushes::{Brush, BrushPart, Brushes};
 pub use command::{ActsOn, Command, Refused};

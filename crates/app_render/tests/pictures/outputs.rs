@@ -125,6 +125,36 @@ fn a_resize_fits_fills_and_stretches() {
 }
 
 #[test]
+fn an_output_of_another_size_shows_the_whole_comp_in_its_place() {
+    let mut f = Films::new();
+    let (comp, _) = f.plain([40, 20], GREEN);
+    let source = f.comp(comp);
+    f.wire(source, (f.film, IN));
+    f.set(f.film, "film_size", Value::choice("own"));
+    let (green, empty) = ([0, 255, 0, 255], [0; 4]);
+    // The size, how, and the first and the last point with something in it.
+    for (size, how, from, to) in [
+        ([80, 40], "fit", [0, 0], [79, 39]),
+        ([32, 16], "fit", [0, 0], [31, 15]),
+        ([60, 60], "fit", [0, 15], [59, 44]),
+        ([60, 60], "fill", [0, 0], [59, 59]),
+        ([60, 60], "stretch", [0, 0], [59, 59]),
+        ([60, 60], "original", [10, 20], [49, 39]),
+    ] {
+        f.set(f.film, "canvas_size", Value::Pair(size.map(f64::from)));
+        f.set(f.film, "frame_fit", Value::choice(how));
+        let film = f.at(0.0);
+        assert_eq!(film.size, size);
+        assert_eq!([from, to].map(|at| texel(&film, at)), [green; 2], "{size:?} {how}");
+        let full = film.pixels.iter().filter(|p| p[3] != 0).count() as u32;
+        assert_eq!(full, (to[0] + 1 - from[0]) * (to[1] + 1 - from[1]), "{size:?} {how}");
+        if from != [0, 0] {
+            assert_eq!(texel(&film, [0, 0]), empty, "{size:?} {how}");
+        }
+    }
+}
+
+#[test]
 fn an_output_with_a_size_of_its_own_and_a_layer_that_becomes_larger_stays_sharp() {
     let mut f = Films::new();
     let layer = f.scene.solid(RED);

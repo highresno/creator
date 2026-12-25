@@ -377,13 +377,61 @@ impl Start {
 
     /// How far its position goes with an anchor that goes `by` in its own picture, for what is seen to stay where it is.
     fn moves_along(&self, by: Spot) -> Spot {
-        let Values { scale: [wide, high], deep, tilt: [tilt, around], turn, .. } = self.seen;
+        self.moves_as(&self.seen, by)
+    }
+
+    /// The same with other values than those that are seen now.
+    fn moves_as(&self, seen: &Values, by: Spot) -> Spot {
+        let Values { scale: [wide, high], deep, tilt: [tilt, around], turn, .. } = *seen;
         let grown = [by[0] * wide / 100.0, by[1] * high / 100.0];
         if let Above::Flat(..) = self.above {
             let [x, y] = Mat3::rotated(turn).point(grown);
             return [x, y, 0.0];
         }
         Space::turned([tilt, around, turn]).direction([grown[0], grown[1], by[2] * deep / 100.0])
+    }
+
+    /// An anchor without keys is another one all the time, so a position that has keys goes along at each of them.
+    fn moves_always(&self, e: &mut Edit<'_>, by: Spot, now: Frame) -> Result<(), EditError> {
+        for (param, axes) in [("position", &[0, 1][..]), ("position_z", &[2])] {
+            let at = Address::layer(self.layer, param);
+            let Some(prop) = e.project().prop(&at).filter(|p| !follows(p)) else { continue };
+            // What the value is without keys, at each key, and what he sees now when that is held.
+            let mut frames = vec![now];
+            frames.extend(prop.keys.iter().map(|k| k.frame));
+            frames.push(now);
+            let far: Vec<_> = frames.iter().map(|f| self.moves_as(&self.seen_at(e.project(), *f), by)).collect();
+            for (value, far) in e.prop(&at)?.values_mut().zip(far) {
+                let numbers = value.numbers();
+                let to = |i: usize| numbers.get(i).copied().unwrap_or(0.0) + axes.get(i).map_or(0.0, |a| far[*a]);
+                *value = if axes.len() == 2 { Value::Pair([to(0), to(1)]) } else { Value::Number(to(0)) };
+            }
+        }
+        Ok(())
+    }
+
+    /// Its values at another time. What an expression makes is taken as it is now.
+    fn seen_at(&self, project: &app_project::Project, frame: Frame) -> Values {
+        let Some(comp) = project.comp_of(Thing::Layer(self.layer)) else { return self.seen };
+        let (eval, then) = (app_project::Eval::new(project), app_project::Moment::new(comp.id, frame));
+        let is_known = |at: &Address| project.prop(at).is_some_and(|p| p.expression.is_none());
+        let read =
+            |param: &str| Some(Address::layer(self.layer, param)).filter(is_known).and_then(|at| eval.value(&at, then));
+        let number = |param: &str, else_: f64| read(param).and_then(|v| v.number()).unwrap_or(else_);
+        let [tilt, around] = self.seen.tilt;
+        Values {
+            scale: read("scale").and_then(|v| v.pair()).unwrap_or(self.seen.scale),
+            turn: number("rotation", self.seen.turn),
+            deep: number("scale_z", self.seen.deep),
+            tilt: [number("rotation_x", tilt), number("rotation_y", around)],
+            ..self.seen
+        }
+    }
+
+    /// Is the anchor the same all the time?
+    fn has_still_anchor(&self, e: &Edit<'_>) -> bool {
+        let moves = |param: &str| e.project().prop(&Address::layer(self.layer, param)).is_some_and(|p| p.is_animated());
+        !moves("anchor") && !moves("anchor_z")
     }
 
     /// Does `make`. If it moves the anchor the layer is still seen where it was. (`how` = the frame, and whether what
@@ -399,11 +447,15 @@ impl Start {
             [0, 1].map(|i| numbers.as_ref().and_then(|n| n.get(i)).copied().unwrap_or(0.0))
         };
         let [flat, deep] = ["anchor", "anchor_z"].map(|param| read(e, param));
+        let is_still = self.has_still_anchor(e);
         make(e)?;
         let [flat_now, deep_now] = ["anchor", "anchor_z"].map(|param| read(e, param));
         let by = [flat_now[0] - flat[0], flat_now[1] - flat[1], deep_now[0] - deep[0]];
         if by == [0.0; 3] {
             return Ok(());
+        }
+        if is_still {
+            return self.moves_always(e, by, how.0);
         }
         let ([x, y], [z, _], [dx, dy, dz]) = (read(e, "position"), read(e, "position_z"), self.moves_along(by));
         self.set(e, "position", &Value::Pair([x + dx, y + dy]), how)?;
@@ -449,7 +501,12 @@ impl Start {
             Change::Turn(by) | Change::Tilt(_, by) => set("rotation", Value::Number(tenths(was.turn + by))),
             Change::Anchor(by) => {
                 let plus = |[a, b]: Point, [c, d]: Point| [a + c, b + d];
+                let is_still = self.has_still_anchor(e);
+                let mut set = |param: &str, value: Value| self.set(e, param, &value, (frame, auto));
                 set("anchor", Value::Pair(plus(was.anchor, by)))?;
+                if is_still {
+                    return self.moves_always(e, [by[0], by[1], 0.0], frame);
+                }
                 let [x, y, z] = self.moves_along([by[0], by[1], 0.0]);
                 set("position", Value::Pair(plus(was.position, [x, y])))?;
                 if z.abs() > 1e-9 { set("position_z", Value::Number(was.away + z)) } else { Ok(()) }

@@ -2,7 +2,7 @@
 //! when the app closes the normal way, so whatever is left at start is from a crash.
 
 use crate::file::{read, write_whole, write_work};
-use crate::{EXTENSION, FileError, Opened};
+use crate::{About, EXTENSION, FileError, Opened};
 use app_project::{Project, Store};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ pub struct Autosave {
 pub struct Work {
     file: PathBuf,
     project: Arc<Project>,
-    work_on: Option<PathBuf>,
+    about: About,
 }
 
 /// Work left behind by an app that did not close the normal way.
@@ -43,6 +43,7 @@ impl Autosave {
     /// `folder` is the app's own.
     pub fn start(folder: &Path, store: &Store) -> Result<Self, FileError> {
         fs::create_dir_all(folder)?;
+        sweep(folder);
         let mut number = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |t| t.as_nanos());
         loop {
             let file = folder.join(format!("work-{number}.{EXTENSION}"));
@@ -57,9 +58,10 @@ impl Autosave {
         }
     }
 
-    /// Call it every frame. `Some` = this should be written now. `work_on` = the project file, if there is one yet.
-    pub fn due(&mut self, store: &Store, work_on: Option<&Path>, now: Instant) -> Option<Work> {
-        if store.revision() == self.saved || store.is_dragging() {
+    /// Call it every frame. `Some` = this should be written now. Also in the middle of a drag: a colour picker may stand
+    /// open for an hour, and half a drag back is better than all before it lost.
+    pub fn due(&mut self, store: &Store, about: impl FnOnce() -> About, now: Instant) -> Option<Work> {
+        if store.revision() == self.saved {
             return None;
         }
         let since = *self.waiting.get_or_insert(now);
@@ -68,8 +70,7 @@ impl Autosave {
         }
         self.saved = store.revision();
         self.waiting = None;
-        let work_on = work_on.map(Path::to_path_buf);
-        Some(Work { file: self.file.clone(), project: Arc::clone(store.project()), work_on })
+        Some(Work { file: self.file.clone(), project: Arc::clone(store.project()), about: about() })
     }
 
     /// Something is not written yet.
@@ -111,14 +112,28 @@ impl Autosave {
                 Some(Recovered { file, changed, project })
             })
             .collect();
-        found.sort_by_key(|r| std::cmp::Reverse(r.changed));
+        let number = |r: &Recovered| r.project.as_ref().map_or(0, |p| p.about.number);
+        found.sort_by_key(|r| std::cmp::Reverse((number(r), r.changed)));
         found
     }
 }
 
 impl Work {
     pub fn write(&self) -> Result<(), FileError> {
-        write_whole(&self.file, &write_work(&self.project, self.work_on.as_deref())?)
+        // The app's folder may have been taken away while it runs.
+        self.file.parent().map_or(Ok(()), fs::create_dir_all)?;
+        write_whole(&self.file, &write_work(&self.project, &self.about)?)
+    }
+}
+
+/// Locks and half files of apps that died before they had any work to leave.
+fn sweep(folder: &Path) {
+    for path in fs::read_dir(folder).into_iter().flatten().filter_map(|e| Some(e.ok()?.path())) {
+        let is_ours = path.extension().is_some_and(|e| e == "lock" || e == "saving");
+        let work = path.with_extension(EXTENSION);
+        if is_ours && !work.exists() && !is_running(&work) {
+            _ = fs::remove_file(path);
+        }
     }
 }
 

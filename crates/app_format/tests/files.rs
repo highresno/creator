@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use app_format::{Autosave, FORMAT, FileError, open, read, save, write};
+use app_format::{About, Autosave, FORMAT, FileError, open, read, save, write};
 use app_project::content::{BrushStroke, Contour, Curves, Drawing, Font, Gradient, Path, PathPoint, StyledText};
 use app_project::{
     Address, Driver, Edit, EditError, EntryKind, Expression, Family, FileAbout, Filing, Filter, Handle, LayerKind,
@@ -205,16 +205,42 @@ fn saving_replaces_the_file_as_a_whole() {
 }
 
 #[test]
+fn work_is_written_down_also_while_a_colour_picker_stands_open() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut store = everything();
+    let mut autosave = Autosave::start(folder.path(), &store).unwrap();
+    store.begin_drag("test", Place::default()).unwrap();
+    store.drag(|e| Ok(e.add_comp(Name::own("New"), [64, 64], Fps::FPS_25, Frame(10)))).unwrap();
+    let start = Instant::now();
+    assert!(autosave.due(&store, About::default, start).is_none());
+    assert!(autosave.due(&store, About::default, start + Duration::from_secs(6)).is_some());
+}
+
+#[test]
+fn what_a_dead_app_left_without_work_is_swept_away() {
+    let folder = tempfile::tempdir().unwrap();
+    for name in ["work-1.lock", "work-1.saving", "work-2.lock", "work-2.create"] {
+        fs::write(folder.path().join(name), "").unwrap();
+    }
+    let mine = Autosave::start(folder.path(), &Store::default()).unwrap();
+    let mut left: Vec<_> = fs::read_dir(folder.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+    left.sort();
+    assert_eq!(left[1..], ["work-2.create", "work-2.lock"], "what has work in it stays");
+    mine.finish().unwrap();
+}
+
+#[test]
 fn a_crash_leaves_the_work_and_a_normal_close_does_not() {
     let folder = tempfile::tempdir().unwrap();
     let store = everything();
     let film = path::Path::new("D:/film.create");
+    let about = || About { work_on: Some(film.to_path_buf()), number: 7, ..About::default() };
     let mut autosave = Autosave::start(folder.path(), &Store::default()).unwrap();
     let start = Instant::now();
-    assert!(autosave.due(&store, Some(film), start).is_none(), "not on every change");
-    let work = autosave.due(&store, Some(film), start + Duration::from_secs(6)).unwrap();
+    assert!(autosave.due(&store, about, start).is_none(), "not on every change");
+    let work = autosave.due(&store, about, start + Duration::from_secs(6)).unwrap();
     work.write().unwrap();
-    assert!(autosave.due(&store, None, start + Duration::from_secs(60)).is_none(), "nothing new to write");
+    assert!(autosave.due(&store, about, start + Duration::from_secs(60)).is_none(), "nothing new to write");
     assert!(Autosave::left_behind(folder.path()).is_empty(), "that app is still running");
 
     drop(autosave); // a crash
@@ -223,7 +249,7 @@ fn a_crash_leaves_the_work_and_a_normal_close_does_not() {
     assert_eq!(found.len(), 1);
     let project = found[0].project.as_ref().unwrap();
     assert_eq!(project.store.project(), store.project());
-    assert_eq!(project.work_on.as_deref(), Some(film));
+    assert_eq!(project.about, about());
 
     next.finish().unwrap();
     assert_eq!(Autosave::left_behind(folder.path()).len(), 1, "a normal close never touches the work of a crash");

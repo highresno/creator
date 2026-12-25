@@ -22,6 +22,10 @@ fn set(app: &mut App, layer: LayerId, param: &str, value: Value) {
         .unwrap();
 }
 
+fn set_at(app: &mut App, layer: LayerId, frame: i64, param: &str, value: Value) {
+    app.store.edit("set", app.place(), |e| e.set_key(&Address::layer(layer, param), Frame(frame), &value)).unwrap();
+}
+
 fn pair(app: &App, layer: LayerId, param: &str) -> [f64; 2] {
     app.eval().value(&Address::layer(layer, param), app.now().unwrap()).unwrap().pair().unwrap()
 }
@@ -92,6 +96,40 @@ fn the_anchor_moves_and_the_picture_stays() {
     near(app.layer_corners(layer).unwrap()[0], corners[0]);
     let [x0, y0, x1, y1] = app.layer_box(layer).unwrap();
     near(pair(&app, layer, "anchor"), [x1 / 2.0 + x0 / 2.0, y1 / 2.0 + y0 / 2.0]);
+}
+
+#[test]
+fn the_picture_stays_at_all_times_when_only_the_position_has_keys() {
+    for auto in [false, true] {
+        let mut app = app(&["layer.new_solid", "key.position", "key.rotation"]);
+        let layer = app.session.active.unwrap();
+        app.go_to(Frame(40));
+        app.session.auto_key = true;
+        set_at(&mut app, layer, 40, "position", Value::Pair([900.0, 300.0]));
+        set_at(&mut app, layer, 40, "rotation", Value::Number(90.0));
+        app.session.auto_key = auto;
+        let corners = |app: &mut App, at: i64| {
+            app.go_to(Frame(at));
+            app.layer_corners(layer).unwrap()
+        };
+        let before = [0, 40].map(|at| corners(&mut app, at));
+        app.go_to(Frame(20));
+        let now = app.layer_corners(layer).unwrap();
+        let held = app.held_layers().unwrap();
+        held.change(&mut app, "step.anchor", Change::Anchor([-70.0, 11.0])).unwrap();
+        held.change(&mut app, "step.anchor", Change::Anchor([-170.0, 21.0])).unwrap();
+        app.store.end_drag().unwrap();
+        for (at, was) in [0, 40].into_iter().zip(before) {
+            for (now, was) in corners(&mut app, at).into_iter().zip(was) {
+                near(now, was);
+            }
+        }
+        // Turning on the way it can not be exact, but it is no jump of its whole way either.
+        let after = corners(&mut app, 20);
+        let far = (after[0][0] - now[0][0]).hypot(after[0][1] - now[0][1]);
+        assert!(far < 60.0, "{far}");
+        assert_eq!(app.store.project().prop(&Address::layer(layer, "position")).unwrap().keys.len(), 2);
+    }
 }
 
 #[test]

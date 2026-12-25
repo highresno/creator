@@ -118,7 +118,8 @@ fn copy(
 
 impl App {
     /// The clips follow the pointer: `to` is counted from where they were when the drag began, `last` is where they
-    /// are now. Without room they go as far as they can on the way: another time on the same track, else they stay.
+    /// are now. Without room they go as far as they can on the way: another time on the same track, or right against
+    /// what is in the way.
     /// Gives back where they are after it.
     pub fn move_clips(&mut self, layers: &[LayerId], to: Shift, last: Shift) -> Result<Shift, EditError> {
         if !self.store.is_dragging() {
@@ -204,8 +205,34 @@ impl App {
 }
 
 fn nearest(comp: &Comp, clips: &[Clip], to: Shift, last: Shift, moving: &[LayerId]) -> Shift {
-    let ways = [to, Shift { up: last.up, ..to }];
-    ways.into_iter().find(|s| fits(comp, clips, *s, moving)).unwrap_or(last)
+    let beside = Shift { up: last.up, ..to };
+    let found = [to, beside].into_iter().find(|s| fits(comp, clips, *s, moving));
+    found.or_else(|| up_to(comp, clips, beside, last.by, moving)).unwrap_or(last)
+}
+
+/// From `to` back towards `from`: the first place where they fit, right against what is in the way.
+fn up_to(comp: &Comp, clips: &[Clip], to: Shift, from: Frame, moving: &[LayerId]) -> Option<Shift> {
+    // How far a clip can not go because of another one: more than this and less than that.
+    let mut shut = Vec::new();
+    for clip in clips {
+        let track = comp.tracks.get(usize::try_from(clip.row + to.up).ok()?);
+        let others = comp.layers().filter(|l| track.is_some_and(|t| t.id == l.track) && !moving.contains(&l.id));
+        shut.extend(others.map(|l| (l.span.start - clip.span.end, l.span.end - clip.span.start)));
+    }
+    let mut by = to.by;
+    if from < by {
+        shut.sort_by_key(|(_, end)| std::cmp::Reverse(*end));
+    } else {
+        shut.sort_by_key(|(start, _)| *start);
+    }
+    for (start, end) in shut {
+        if start < by && by < end {
+            by = if from < to.by { start } else { end };
+        }
+    }
+    let is_on_the_way = (from.min(to.by)..=from.max(to.by)).contains(&by);
+    let place = Shift { by, ..to };
+    (is_on_the_way && fits(comp, clips, place, moving)).then_some(place)
 }
 
 #[cfg(test)]
@@ -244,8 +271,10 @@ mod tests {
             places(app)[0]
         };
         assert_eq!(go(&mut app, 4, 0), (0, 4));
-        assert_eq!(go(&mut app, 20, 0), (0, 4), "in the way: it stays where it was");
+        assert_eq!(go(&mut app, 20, 0), (0, 10), "in the way: it lies right against it");
+        assert_eq!(go(&mut app, 45, 0), (0, 10), "also when the pointer is far into it");
         assert_eq!(go(&mut app, 80, 0), (0, 80), "past the other one there is room");
+        assert_eq!(go(&mut app, 75, 0), (0, 80), "and back it stops on that side");
         assert_eq!(go(&mut app, 0, 1), (0, 0), "no room above: another time on its own track");
         assert_eq!(go(&mut app, 0, 2), (2, 0), "a new track");
         app.store.end_drag().unwrap();

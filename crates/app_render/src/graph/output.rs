@@ -64,7 +64,9 @@ impl Stage<'_> {
         let (size, detail) = self.passes.fit(facts.size.map(f64::from), detail);
         let numbers = Numbers::new(&flat, self.eval, now);
         let incoming = self.nothing(detail);
-        let whole = Frame { origin: [0.0; 2], size, detail, loose: false };
+        // A canvas of another size lies in the middle of the one everything was drawn on.
+        let corner = [0, 1].map(|i| (f64::from(from[i]) - f64::from(facts.size[i])) / 2.0);
+        let whole = Frame { origin: corner, size, detail, loose: false };
         let stage = RefCell::new(self);
         let walk = Walk::new(&stage, &flat, numbers, site, incoming);
         let how = choice(user.params.get("frame_fit"));
@@ -82,7 +84,7 @@ impl Stage<'_> {
                 texture
             }
         };
-        Ok(whole.holding(texture))
+        Ok(Frame { origin: [0.0; 2], ..whole }.holding(texture))
     }
 
     /// Stands for the picture that would come from a layer. Only how fine it is counts.

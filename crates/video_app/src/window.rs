@@ -7,7 +7,7 @@ use crate::picture::EnginePicture;
 use crate::sound::Sound;
 use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
-use app_commands::{AppFiles, FilesFor};
+use app_commands::{AppFiles, FilesFor, WhyStay};
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
@@ -37,6 +37,8 @@ pub struct Window {
     began: Instant,
     is_up: bool,
     is_closing: bool,
+    /// He has said that it may lose what it can not keep.
+    pub(crate) may_close: bool,
     pub leaving: Leaving,
 }
 
@@ -91,6 +93,7 @@ impl Window {
             began,
             is_up,
             is_closing,
+            may_close: false,
             leaving: Leaving::default(),
         };
         if let Some(setup) = scenes {
@@ -157,12 +160,32 @@ impl Window {
             if work.keep(&self.desk.app.store) {
                 ctx.request_repaint_after(LOOK_AGAIN);
             }
+            self.desk.app.warning = work.is_failing.then_some("message.work_not_saved");
             work.news.drain(..).for_each(|label| self.desk.say(label));
         }
         if let Some(library) = &mut self.library
             && !library.keep(&self.desk.app.library)
         {
             self.desk.say("message.library_not_saved");
+        }
+    }
+
+    /// He closes the app. It stays open when that would lose something, and asks.
+    fn look_after_closing(&mut self, ctx: &Context) {
+        if self.is_closing || self.may_close || !ctx.input(|i| i.viewport().close_requested()) {
+            return;
+        }
+        let saved = self.work.as_mut().map_or(Ok(()), |w| w.save(&self.desk.app.store));
+        let why = match saved {
+            Err(why) => {
+                log::error!("the app stays open, the work could not be saved: {why}");
+                Some(WhyStay::NotSaved)
+            }
+            Ok(()) => self.desk.app.is_making_films().then_some(WhyStay::MakingFilm),
+        };
+        if why.is_some() {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.desk.app.stays = why;
         }
     }
 
@@ -274,6 +297,7 @@ impl eframe::App for Window {
         self.films.look(&mut self.desk.app, ctx, || picture.as_ref().map(EnginePicture::gpu));
         self.keep_work(ctx);
         self.look_after_updates(ctx);
+        self.look_after_closing(ctx);
     }
 
     fn on_exit(&mut self) {

@@ -4,6 +4,10 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | A dragged clip that has no room lies right against the one in its way | It stopped wherever it was one picture earlier | yes |
+| 2026-12-25 | In the search the commands that change the layout or the project come last, until he names them | `delete` and Enter with nothing picked took his layout | yes |
+| 2026-12-25 | X and the other commands for files are only about the picked ones he sees, and say what was deleted | A search hid files that were deleted too | yes |
+| 2026-12-25 | The app asks before it closes when the work can not be saved or a film is being made, and says it as long as it can not save | He lost what he did after the disk was full | yes |
 | 2026-12-24 | Search over a graph shows an effect once, as a node. A number after the name (`blur 80`) is not read | An effect and a node with the same name beside each other would be a guess. The number is not built | yes |
 | 2026-12-24 | While a layer on a locked track uses a graph, its inputs can not be added, deleted or given another range | A locked layer never changes, and never loses a keyframe | yes |
 | 2026-12-24 | A clip can not be dragged from the timeline onto a layer field; it is chosen in the list. A file from Media can | Clips are not carried between panels yet | yes |

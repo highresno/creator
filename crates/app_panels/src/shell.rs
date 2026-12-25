@@ -1,5 +1,6 @@
 //! What is where in the window, and which panel the keys go to.
 
+use crate::closing::ClosingWindow;
 use crate::docking::Docking;
 use crate::export::ExportWindow;
 use crate::media::Media;
@@ -55,6 +56,7 @@ pub struct Shell {
     pub(crate) settings: Settings,
     pub(crate) export: ExportWindow,
     pub(crate) scenes: ScenesWindow,
+    closing: ClosingWindow,
     notices: Notices,
 }
 
@@ -70,7 +72,7 @@ impl Shell {
         inside(ui, bar, "top_bar", |ui| self.top_bar.show(ui, desk, bar, &mut self.docking));
         let room = Rect::from_min_max(rest.min + vec2(tokens::AREA_GAP, 0.0), rest.max - vec2(tokens::AREA_GAP, 0.0));
         let Self { docking, viewer, timeline, properties, media, nodes, render, .. } = self;
-        let mut away = vec![Panel::Nodes, Panel::Render];
+        let mut away = vec![Panel::Nodes, Panel::Render, Panel::Media];
         // The panel it hangs in says so again.
         desk.app.session.hangs = false;
         docking.show(ui, desk, room, &mut |ui, desk, which, room| {
@@ -96,6 +98,10 @@ impl Shell {
         });
         self.mark(ui, desk);
         for panel in away {
+            if panel == Panel::Media {
+                self.media.away(ui, desk);
+                continue;
+            }
             desk.app.session.nodes.turn_to(Some(panel));
             let canvas = if panel == Panel::Render { &mut self.render } else { &mut self.nodes };
             canvas.away(desk);
@@ -106,10 +112,12 @@ impl Shell {
         crate::comp_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
         // The key that closes it does nothing else.
-        let dialog_open = self.settings.is_open() || self.export.0.is_open() || self.scenes.0.is_open();
+        let dialog_open =
+            self.settings.is_open() || self.export.0.is_open() || self.scenes.0.is_open() || desk.app.stays.is_some();
         self.settings.show(ui.ctx(), desk);
         self.export.show(ui.ctx(), desk);
         self.scenes.show(ui.ctx(), desk);
+        self.closing.show(ui.ctx(), desk);
         self.search.show(ui, desk);
         self.notices.show(ui, desk);
         // Last, when it is known what is under the pointer.

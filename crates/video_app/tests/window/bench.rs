@@ -20,7 +20,9 @@ static INSTANCE: OnceLock<wgpu::Instance> = OnceLock::new();
 /// What the app itself asks for, on the instance all tests have in common.
 fn graphics() -> WgpuSetup {
     let WgpuSetup::CreateNew(create) = graphics_setup().wgpu_setup else { panic!("the app makes its own") };
-    let instance = INSTANCE.get_or_init(|| wgpu::Instance::new(create.instance_descriptor)).clone();
+    // Not OpenGL: just being asked what it has, it falls over when several tests ask at once.
+    let wanted = wgpu::InstanceDescriptor { backends: wgpu::Backends::PRIMARY, ..create.instance_descriptor };
+    let instance = INSTANCE.get_or_init(|| wgpu::Instance::new(wanted)).clone();
     let wanted = wgpu::RequestAdapterOptions { power_preference: create.power_preference, ..Default::default() };
     let adapter = pollster::block_on(instance.request_adapter(&wanted)).unwrap();
     let (device, queue) = pollster::block_on(adapter.request_device(&(create.device_descriptor)(&adapter))).unwrap();

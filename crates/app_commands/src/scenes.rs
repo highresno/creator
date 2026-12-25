@@ -39,9 +39,20 @@ struct Line {
     said: Receiver<(StoreId, Answer)>,
 }
 
+/// What came of a question about the layer that shows a scene.
+type OfLayer = (LayerId, Result<Tracks, SceneFault>);
+
 enum Answer {
-    File { ask: Option<FilesFor>, file: PathBuf, scenes: Result<Vec<SceneFacts>, SceneFault> },
-    Tracks(Vec<(LayerId, Result<Tracks, SceneFault>)>),
+    File {
+        ask: Option<FilesFor>,
+        file: PathBuf,
+        scenes: Result<Vec<SceneFacts>, SceneFault>,
+    },
+    /// What was picked when he asked, and what he had done.
+    Tracks {
+        asked_with: (Vec<LayerId>, u64),
+        all: Vec<OfLayer>,
+    },
     Addon(Result<(), SceneFault>),
     List(ListKey, Vec<RunState>),
 }
@@ -189,7 +200,10 @@ impl App {
     /// Once for each frame.
     pub(crate) fn look_after_scenes(&mut self) {
         let Some(line) = &self.scenes.line else { return };
-        let answers: Vec<_> = line.said.try_iter().collect();
+        // Nothing else can be changed while he drags or a colour picker stands open, and what he writes in must not go
+        // away: they wait until he is done.
+        let is_free = !self.store.is_dragging() && self.typing().is_none();
+        let answers: Vec<_> = if is_free { line.said.try_iter().collect() } else { Vec::new() };
         for (scene, fault) in line.link.take_news() {
             self.notices.push(Notice::new(fault.code(), scene));
         }
@@ -220,7 +234,7 @@ impl App {
                 }
                 Ok(())
             }
-            Answer::Tracks(all) => self.add_tracks(&all),
+            Answer::Tracks { asked_with, all } => self.add_tracks(&all, &asked_with),
             Answer::Addon(Ok(())) => {
                 self.notices.push(Notice::new("message.scene_addon", ""));
                 Ok(())
@@ -349,13 +363,21 @@ impl App {
         let shown = self.scene_targets().into_iter();
         let shown: Vec<_> = shown.filter_map(|l| Some((l, scene_of(project, l)?.clone()))).collect();
         self.scenes.asked += 1;
+        let asked_with = self.at_hand();
         self.ask_scenes(move |link| {
-            Answer::Tracks(shown.into_iter().map(|(layer, item)| (layer, link.tracks(&item))).collect())
+            let all = shown.into_iter().map(|(layer, item)| (layer, link.tracks(&item))).collect();
+            Answer::Tracks { asked_with, all }
         });
     }
 
-    /// All in one step, also when several scenes were picked.
-    fn add_tracks(&mut self, all: &[(LayerId, Result<Tracks, SceneFault>)]) -> Result<(), EditError> {
+    /// What he is at: what is picked, and how far he has come.
+    fn at_hand(&self) -> (Vec<LayerId>, u64) {
+        (self.session.picked.iter().copied().collect(), self.store.revision())
+    }
+
+    /// All in one step, also when several scenes were picked. They are only picked if he is still where he asked.
+    fn add_tracks(&mut self, all: &[OfLayer], asked_with: &(Vec<LayerId>, u64)) -> Result<(), EditError> {
+        let is_still_there = self.at_hand() == *asked_with;
         let mut new = Vec::new();
         for (shown, tracks) in all {
             // He may have deleted or locked it meanwhile.
@@ -380,7 +402,9 @@ impl App {
             }
             Ok(made)
         })?;
-        self.pick(made);
+        if is_still_there {
+            self.pick(made);
+        }
         Ok(())
     }
 
@@ -420,5 +444,51 @@ impl App {
         if let Err(why) = asked {
             log::error!("no thread to have scenes made: {why}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Registry;
+    use app_project::{MediaFacts, MediaKind, Name, Span};
+    use app_time::Frame;
+
+    /// A comp with a scene in it, picked, and what the 3D program answers about it.
+    fn scene() -> (App, LayerId, Vec<OfLayer>) {
+        let mut app = App::default();
+        Registry::default().run("comp.new", &mut app).unwrap();
+        let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
+        let facts = MediaFacts { kind: MediaKind::Video, size: [64, 36], fps: None, seconds: 2.0, has_sound: false };
+        let file = NewMedia { path: "a.blend".into(), facts, about: FileAbout::default(), color_profile: None };
+        let source = SceneSource { scene: "One".into(), camera: None, pass: ScenePass::Picture, first: 1 };
+        let made = app.store.edit("add", app.place(), |e| {
+            let media = e.add_scenes(vec![(file, source)], None, 0)[0];
+            let span = Span { start: Frame(0), end: Frame(1) };
+            e.add_layer(comp, track, span, LayerKind::Video { media }, Name::Source)
+        });
+        let layer = made.unwrap();
+        app.pick([layer]);
+        let at = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 5.0, 0.0, 0.0, 0.0, 1.0];
+        let lens = serde_json::json!({ "at": at, "reach": 1.4, "shift": [0.0, 0.0], "flat": false, "f_stop": 2.8 });
+        let answer = serde_json::json!({ "camera": [lens], "things": [{ "name": "Mark", "at": [at] }] });
+        (app, layer, vec![(layer, Tracks::of(answer))])
+    }
+
+    #[test]
+    fn the_camera_is_picked_when_it_comes_unless_he_has_gone_on() {
+        let (mut app, layer, all) = scene();
+        let asked_with = app.at_hand();
+        app.add_tracks(&all, &asked_with).unwrap();
+        assert_eq!(app.comp().unwrap().layers().count(), 3);
+        assert!(!app.session.picked.contains(&layer) && app.session.picked.len() == 2);
+
+        let (mut app, _, all) = scene();
+        let asked_with = app.at_hand();
+        Registry::default().run("layer.new_solid", &mut app).unwrap();
+        let solid = app.session.active;
+        app.add_tracks(&all, &asked_with).unwrap();
+        assert_eq!(app.comp().unwrap().layers().count(), 4, "they are there");
+        assert_eq!((app.session.picked.len(), app.session.active), (1, solid), "but he goes on with his own");
     }
 }

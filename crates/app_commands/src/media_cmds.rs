@@ -230,11 +230,16 @@ impl App {
     /// Takes files, comps and bins out of the project. What lies in a bin is never deleted with it.
     pub fn remove_media(&mut self, things: &[Thing]) -> Result<(), EditError> {
         let layers = self.store.project().layers_showing(things).len();
+        let (label, about) = match things {
+            [one] => ("message.deleted", app_labels::thing(self.store.project(), *one)),
+            _ => ("message.items_deleted", things.len().to_string()),
+        };
         let frame = self.session.frame;
         self.store.edit("media.delete", self.place(), |e| e.remove_with_layers(things, frame))?;
         if layers > 0 {
             self.notices.push(Notice::new("message.layers_went_too", layers.to_string()));
         }
+        self.notices.push(Notice::done(label, about).with_undo("edit.undo"));
         if self.comp().is_none() {
             let other = self.store.project().comps().next().map(|c| c.id);
             match other {

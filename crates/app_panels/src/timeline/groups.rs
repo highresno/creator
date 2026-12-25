@@ -59,10 +59,11 @@ fn all_layers(comp: &Comp) -> Vec<Arc<Layer>> {
 }
 
 impl Groups {
-    /// How wide it is in a panel as wide as this.
+    /// How wide it is in a panel as wide as this. It gives way to the names and the clips.
     pub fn room(&self, body: Rect) -> f32 {
         let most = (body.width() * tokens::GROUPS_MOST).max(tokens::GROUPS_LEAST);
-        self.width.clamp(tokens::GROUPS_LEAST, most)
+        let free = (body.width() - tokens::NAMES_LEAST - tokens::CLIPS_LEAST).max(0.0);
+        self.width.clamp(tokens::GROUPS_LEAST, most).min(free)
     }
 
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, comp: &Comp, rect: Rect) {

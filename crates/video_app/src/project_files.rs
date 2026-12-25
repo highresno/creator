@@ -76,6 +76,10 @@ impl Window {
                     ai.connect(program, ctx);
                 }
             }
+            FileRequest::Close { anyway } => {
+                self.may_close = anyway;
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
             FileRequest::Reload => self.desk.app.reload_media(),
         }
     }
