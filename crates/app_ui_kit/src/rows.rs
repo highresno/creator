@@ -229,7 +229,9 @@ fn value_row(
     if !desk.app.store.project().counts(at.owner, spec) {
         ui.multiply_opacity(tokens::DISABLED);
     }
-    let response = named_and_dragged(ui, desk, &field_of, label);
+    // A switch or a colour is smaller than its room, and what is left is the value too.
+    let is_wide = matches!(spec.control(), Control::Switch | Control::Color);
+    let response = named_and_dragged(ui, desk, &field_of, if is_wide { row } else { label });
     with_note(desk, at, response);
     control(ui, desk, &field_of, field, columns);
     let ink = if desk.app.is_changed_by_hand(at) { tokens::ACCENT } else { tokens::TEXT_MUTED };

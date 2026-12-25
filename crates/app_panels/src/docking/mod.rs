@@ -26,6 +26,8 @@ pub struct Docking {
     /// The panel under the pointer. Keys go to it.
     hot: Option<Panel>,
     shown: Vec<(Panel, Rect)>,
+    /// The current layout is new: he gives it a name.
+    pub(crate) names_new: bool,
 }
 
 /// Draws what is in a panel.
@@ -274,7 +276,10 @@ impl Docking {
                 desk.app.notices.push(Notice::done("message.layout_saved", self.name_of_current()));
             }
             LayoutRequest::Revert => self.layouts.revert(),
-            LayoutRequest::SaveAsNew => self.layouts.save_as_new(),
+            LayoutRequest::SaveAsNew => {
+                self.layouts.save_as_new();
+                self.names_new = true;
+            }
             LayoutRequest::Delete => {
                 let name = self.name_of_current();
                 self.layouts.delete();

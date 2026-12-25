@@ -2,10 +2,10 @@
 
 use super::draw::{Scene, dashed, numbers, point, pull};
 use super::menus;
-use app_commands::App;
 use app_commands::nodes::board::{Board, WIRE_NEAR};
 use app_commands::nodes::shape::{self, Side};
-use app_commands::nodes::{Cut, Hand, OfferFrom, Placing, ShownGraph, What, is_new, may_join, wire};
+use app_commands::nodes::{Cut, Hand, OfferFrom, Placing, ShownGraph, What, is_new, makes_loop, may_join, wire};
+use app_commands::{App, Reason};
 use app_project::graph::{Socket, kind};
 use app_project::{GraphId, ItemId, Thing};
 use app_ui_kit::board::{self, View, dots};
@@ -370,7 +370,7 @@ impl Canvas {
                 if held {
                     self.act = Some(Act::Wire(pull));
                 } else if is_far(pull.from, 4.0) {
-                    return self.let_go(desk, pull, at);
+                    return self.let_go(desk, pull, at, view.zoom);
                 }
             }
             Act::Box { from, before } => {
@@ -452,12 +452,24 @@ impl Canvas {
     }
 
     /// On a socket it is a wire; over nothing one that had a place comes out, and a new one asks what goes there.
-    fn let_go(&mut self, desk: &mut Desk, pull: Pull, at: [f64; 2]) -> Option<Dropped> {
+    fn let_go(&mut self, desk: &mut Desk, pull: Pull, at: [f64; 2], zoom: f32) -> Option<Dropped> {
         if let Some(target) = &pull.target {
             let (from, to) = if pull.side == Side::Out { (&pull.end, target) } else { (target, &pull.end) };
             // Back where it was is no change.
             let done = if pull.was.as_ref() == Some(to) { Ok(()) } else { desk.app.join(from, to, pull.was.as_ref()) };
             desk.check(done);
+            return None;
+        }
+        let loops = |side: Side, socket: &Socket, board: &Board<'_>| {
+            let (from, to) = if pull.side == Side::Out { (&pull.end, socket) } else { (socket, &pull.end) };
+            side != pull.side && makes_loop(&board.wiring, from, to)
+        };
+        let is_loop = desk
+            .app
+            .board()
+            .is_some_and(|b| near_socket(&b, at, zoom, |side, socket| loops(side, socket, &b)).is_some());
+        if is_loop && self.is_over {
+            desk.refuse(&Reason("in_a_loop"));
             return None;
         }
         let is_on_node = desk.app.board().is_none_or(|b| node_at(&b, at).is_some());

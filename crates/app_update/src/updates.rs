@@ -101,6 +101,9 @@ pub struct Updates {
 
 type Wake = Box<dyn Fn() + Send>;
 
+/// Nobody writes to a download that has stood still for so long.
+const PART_IS_OLD: Duration = Duration::from_secs(3600);
+
 impl Updates {
     /// `wake` = something new can be seen.
     pub fn start(wake: impl Fn() + Send + 'static) -> Self {
@@ -115,6 +118,7 @@ impl Updates {
         if let Err(why) = std::fs::create_dir_all(&folder) {
             log::error!("no room for updates beside the program: {why}");
         }
+        remove_old_parts(&folder);
         let mut state = State::read(&folder);
         let look = Look {
             installed: Some((installed.0, installed.1.to_owned())),
@@ -309,20 +313,44 @@ impl Worker {
             self.change(|l| l.step = Step::Downloading { done, all: build.bytes });
             !self.canceled.load(Ordering::Relaxed)
         });
+        // Whatever stops it from here, half a program is not left behind.
+        let part = Part(part);
         came.map_err(|why| (why != FetchFault::Canceled).then_some(Fault::Offline))?;
         self.change(|l| l.step = Step::Verifying);
-        let sum = fetch::sha256(&part).map_err(|_| Some(Fault::Disk))?;
+        let sum = fetch::sha256(&part.0).map_err(|_| Some(Fault::Disk))?;
         if !sum.eq_ignore_ascii_case(&build.sha256) {
             log::error!("the update has the sum {sum}, not {}", build.sha256);
-            let _ = std::fs::remove_file(&part);
             return Err(Some(Fault::Damaged));
         }
-        std::fs::rename(&part, &next).map_err(|_| Some(Fault::Disk))?;
+        std::fs::rename(&part.0, &next).map_err(|_| Some(Fault::Disk))?;
         make_runnable(&next);
         let coming = Entry { commit: build.commit.clone(), channel, at: now(), words };
         State { coming: Some(coming), ..State::read(&self.folder) }.write(&self.folder);
         self.change(|l| l.step = Step::Restarting);
         Ok(())
+    }
+}
+
+/// A download that is not whole yet. It goes away with this, unless it has been given its real name.
+struct Part(PathBuf);
+
+impl Drop for Part {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Those that were left when the app or the PC was shut down in the middle of one. One that was written to a moment ago
+/// may belong to another app that is fetching now.
+fn remove_old_parts(folder: &Path) {
+    let is_old = |file: &std::fs::DirEntry| {
+        let changed = file.metadata().and_then(|m| m.modified()).ok();
+        changed.and_then(|at| at.elapsed().ok()).is_some_and(|age| age >= PART_IS_OLD)
+    };
+    for file in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        if file.path().extension().is_some_and(|e| e == "part") && is_old(&file) {
+            let _ = std::fs::remove_file(file.path());
+        }
     }
 }
 
@@ -414,6 +442,7 @@ mod tests {
         scene.updates.update();
         let look = scene.until(|l| l.fault.is_some());
         assert_eq!((look.fault, look.step), (Some(Fault::Damaged), Step::Idle));
+        assert_eq!(parts(&scene.folder), 0, "nothing of it is left");
         scene.updates.dismiss();
         scene.until(|l| l.fault.is_none());
     }
@@ -426,6 +455,24 @@ mod tests {
         scene.updates.choose(Channel::Stable);
         let look = scene.until(|l| l.channel == Channel::Stable && l.checked.is_some() && !l.checking);
         assert!(look.next().is_none() && look.is_switch());
+    }
+
+    fn parts(folder: &Path) -> usize {
+        let files = fs::read_dir(folder.join("own/updates")).unwrap().flatten();
+        files.filter(|f| f.path().extension().is_some_and(|e| e == "part")).count()
+    }
+
+    #[test]
+    fn only_old_halves_are_taken_away_at_the_start() {
+        let folder = tempfile::tempdir().unwrap();
+        let [old, new] = ["next.1.part", "next.2.part"].map(|n| folder.path().join(n));
+        for (path, age) in [(&old, 7200), (&new, 5)] {
+            fs::write(path, "half").unwrap();
+            let time = SystemTime::now() - Duration::from_secs(age);
+            fs::File::options().write(true).open(path).unwrap().set_modified(time).unwrap();
+        }
+        remove_old_parts(folder.path());
+        assert!(!old.exists() && new.exists(), "another app may be fetching the new one");
     }
 
     #[test]

@@ -38,7 +38,7 @@ const FORMULAS: &[(&str, On, &str)] = &[
     // As near white as the pictures between can say it.
     ("hard_mix", On::DisplayWhole, "step(vec3f(0.998), a + b)"),
     ("difference", On::Light, "abs(a - b)"),
-    ("exclusion", On::Light, "a + b - 2.0 * a * b"),
+    ("exclusion", On::Light, "max(a + min(b, ONE) - 2.0 * a * min(b, ONE), ZERO)"),
     ("subtract", On::Light, "max(a - b, ZERO)"),
     ("divide", On::Light, "a / max(b, vec3f(1e-4))"),
     ("hue", On::Display, "with_light(with_saturation(b, saturation_of(a)), light_of(a))"),

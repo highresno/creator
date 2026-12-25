@@ -40,7 +40,7 @@ pub fn find<'a, T>(list: &'a [Named<T>], wanted: &str) -> Option<&'a Named<T>> {
         // One of two went away or got its own name: the number has no meaning any more.
         exact(name, nth).or_else(|| exact(name, 0))
     };
-    let loose = || list.iter().find(|n| n.text.to_lowercase() == wanted.to_lowercase());
+    let loose = || list.iter().find(|n| app_labels::find::is_whole(&n.text, wanted));
     exact(wanted, 0).or_else(numbered).or_else(loose)
 }
 

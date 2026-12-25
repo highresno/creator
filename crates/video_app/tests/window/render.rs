@@ -177,3 +177,18 @@ fn with_nothing_in_it_there_is_one_button() {
     bench.key(egui::Modifiers::SHIFT, egui::Key::A);
     bench.picture("render_palette");
 }
+
+#[test]
+fn the_reason_a_film_failed_stands_on_its_output() {
+    let folder = tempfile::tempdir().unwrap();
+    // A file where the folder should be.
+    let taken = folder.path().join("taken");
+    std::fs::write(&taken, "a file").unwrap();
+    let mut bench = bench(&taken, 5);
+    let output = output(&mut bench);
+    bench.window().desk.app.start_films(&[output]);
+    bench.until("it has failed", |bench| bench.window().desk.app.film_trouble(output).is_some());
+    bench.picture("render_failed");
+    let app = &bench.window().desk.app;
+    assert!(app.notices.iter().any(|n| Some(n.text()) == app.film_trouble(output)) || !app.is_making_films());
+}

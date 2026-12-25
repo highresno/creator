@@ -143,6 +143,8 @@ pub struct ParamSpec {
     /// Ctrl while dragging goes in these steps.
     pub snap: f64,
     pub decimals: u8,
+    /// It counts something: there is nothing between two whole numbers.
+    pub counted: bool,
     pub choices: Choices,
     pub keyable: bool,
     /// Has a link button between its two numbers, stored in the switch with this key.
@@ -181,6 +183,7 @@ impl ParamSpec {
             drag: 1.0,
             snap: 10.0,
             decimals: 1,
+            counted: false,
             choices,
             keyable: true,
             linked_by: None,
@@ -251,6 +254,11 @@ impl ParamSpec {
         self.drag = drag;
         self.snap = snap;
         self.decimals = decimals;
+        self
+    }
+
+    pub const fn counted(mut self) -> Self {
+        self.counted = true;
         self
     }
 
@@ -378,7 +386,7 @@ impl ParamSpec {
         if let Value::Choice(c) = value {
             return self.choices.has(c).then(|| value.clone());
         }
-        Some(value.map(|_, n| self.held(n)))
+        Some(value.map(|_, n| self.held(if self.counted { n.round() } else { n })))
     }
 
     /// Where a number has to stop. `None` = it goes on.

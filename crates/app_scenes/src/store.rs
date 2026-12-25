@@ -14,6 +14,8 @@ pub(crate) const PREVIEW_SIDE: u32 = 1280;
 pub(crate) const PREVIEW_SAMPLES: u32 = 16;
 /// The room all pictures may take. He makes films: this is some minutes in 4K.
 const MOST_BYTES: u64 = 100 << 30;
+/// So many saved versions of one file keep their pictures: he may go back to the one before.
+const VERSIONS: usize = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Quality {
@@ -54,7 +56,7 @@ impl Store {
                 let _ = fs::remove_dir_all(state);
             }
         }
-        store.tidy(MOST_BYTES);
+        store.tidy_up();
         Ok(store)
     }
 
@@ -91,6 +93,24 @@ impl Store {
     pub fn drop_state(&self, file: &Path, state: &str) {
         let _ = fs::remove_file(self.copy(state));
         let _ = fs::remove_dir_all(self.of_state(file, state));
+    }
+
+    /// Also while the app is open: he may make many films in one day.
+    pub fn tidy_up(&self) {
+        self.tidy(MOST_BYTES);
+    }
+
+    /// The first picture of a state is about to be made: of the other saved versions of the file only the newest stay.
+    /// `is_held` = a film is being made from it.
+    pub fn begin_state(&self, file: &Path, state: &str, is_held: impl Fn(&str) -> bool) {
+        let own = self.of_state(file, state);
+        let Some(all) = own.parent().filter(|_| !own.exists()) else { return };
+        let used = |at: &PathBuf| fs::metadata(at).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
+        let mut saved: Vec<_> = folders(all).into_iter().filter(|f| name_of(f).starts_with('d')).collect();
+        saved.sort_by_key(|at| std::cmp::Reverse(used(at)));
+        for old in saved.into_iter().skip(VERSIONS - 1).filter(|f| !is_held(&name_of(f))) {
+            let _ = fs::remove_dir_all(old);
+        }
     }
 
     /// The views that were used longest ago go when there is too much.
@@ -170,5 +190,29 @@ mod tests {
         assert_eq!(there(&store), [false, true, false]);
         store.becomes(Path::new("/a.blend"), "d1", "d2");
         assert!(store.path(&shot("new", "d2")).exists());
+    }
+
+    #[test]
+    fn only_the_two_newest_saved_versions_keep_their_pictures() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::open(folder.path()).unwrap();
+        let file = Path::new("/a.blend");
+        let begin = |n: u64, held: &str| {
+            let state = format!("d{n}");
+            store.begin_state(file, &state, |s| s == held);
+            let at = store.of_state(file, &state);
+            fs::create_dir_all(&at).unwrap();
+            let time = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000 + n);
+            fs::File::open(at).unwrap().set_modified(time).unwrap();
+        };
+        let there = || [1, 2, 3, 4, 5].map(|n| store.of_state(file, &format!("d{n}")).exists());
+        for n in 1..=3 {
+            begin(n, "");
+        }
+        assert_eq!(there(), [false, true, true, false, false]);
+        begin(4, "d2");
+        assert_eq!(there(), [false, true, true, true, false], "a film is made from the second");
+        begin(5, "");
+        assert_eq!(there(), [false, false, false, true, true]);
     }
 }

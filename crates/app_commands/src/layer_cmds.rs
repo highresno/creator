@@ -1,8 +1,8 @@
 //! What is done to picked layers.
 
 use crate::needs::{Reason, when};
-use crate::{ActsOn, App, Command, Need, ViewRequest};
-use app_project::{Edit, EditError, Family, LayerId, Thing};
+use crate::{ActsOn, App, Command, Need, Notice, ViewRequest};
+use app_project::{Address, Edit, EditError, Family, LayerId, Thing};
 
 pub fn commands() -> Vec<Command> {
     vec![
@@ -93,7 +93,21 @@ impl App {
         let (targets, frame) = (self.targets(), self.session.frame);
         let new = targets.into_iter().filter(|l| self.store.project().layer(*l).is_some_and(|l| l.parent != parent));
         let new: Vec<_> = new.collect();
-        self.store.edit("step.parent", self.place(), |e| new.iter().try_for_each(|l| e.set_parent(*l, parent, frame)))
+        self.store
+            .edit("step.parent", self.place(), |e| new.iter().try_for_each(|l| e.set_parent(*l, parent, frame)))?;
+        // Where these are is worked out from something else, so it can not be changed to keep them in place.
+        let project = self.store.project();
+        let leads = |l: &&LayerId| {
+            ["position", "rotation", "scale"].iter().any(|key| {
+                let prop = project.prop(&Address::layer(**l, key));
+                prop.is_some_and(|p| !p.drivers.is_empty() || p.expression.is_some())
+            })
+        };
+        let names = self.names_of(new.iter().filter(leads).map(|l| Thing::Layer(*l)));
+        if !names.is_empty() {
+            self.notices.push(Notice::new("message.place_is_worked_out", names));
+        }
+        Ok(())
     }
 
     /// The label colour of every picked layer: a code name, `#rrggbb`, or none.

@@ -50,7 +50,12 @@ impl Part {
     pub fn write(self, value: &Value, number: f64, link: Link) -> Value {
         match self {
             Self::Whole => value.map(|_, _| number),
-            Self::Turns => value.map(|_, n| number.round() * TURN + n % TURN),
+            Self::Turns => value.map(|_, n| {
+                // The rest goes the way the turns do, or the field would show another number than he wrote.
+                let (whole, rest) = (number.trunc(), n % TURN);
+                let is_against = whole * rest < 0.0;
+                number * TURN + if is_against { rest + TURN.copysign(whole) } else { rest }
+            }),
             Self::Degrees => value.map(|_, n| (n / TURN).trunc() * TURN + number),
             Self::X | Self::Y => {
                 let mine = usize::from(self == Self::Y);
@@ -360,7 +365,10 @@ mod tests {
     fn rotation_is_whole_turns_and_the_rest() {
         let rotation = Value::Number(-400.0);
         assert_eq!((Part::Turns.read(&rotation), Part::Degrees.read(&rotation)), (Some(-1.0), Some(-40.0)));
-        assert_eq!(Part::Turns.write(&rotation, 2.0, Link::Off), Value::Number(680.0));
+        assert_eq!(Part::Turns.write(&rotation, 2.0, Link::Off), Value::Number(1040.0));
+        let typed = |was, turns| Part::Turns.write(&Value::Number(was), turns, Link::Off);
+        assert_eq!((typed(-90.0, 1.0), typed(-90.0, 0.0)), (Value::Number(630.0), Value::Number(-90.0)));
+        assert_eq!((typed(0.0, 2.5), typed(90.0, -1.0)), (Value::Number(900.0), Value::Number(-630.0)));
         assert_eq!(Part::Degrees.write(&Value::Number(370.0), 90.0, Link::Off), Value::Number(450.0));
     }
 }

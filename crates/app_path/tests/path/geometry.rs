@@ -123,6 +123,17 @@ fn a_pen_goes_on_inside_or_outside_the_line() {
 }
 
 #[test]
+fn a_pen_far_wider_than_the_shape_leaves_no_holes() {
+    let circle = drawn(ellipse([40.0, 40.0]));
+    for join in [Join::Miter, Join::Round, Join::Bevel] {
+        let pen = Pen { join, ..pen(120.0, Side::Center) };
+        assert_near(area(&stroke_area(&circle, &pen, TOLERANCE)), PI * 80.0 * 80.0, 60.0);
+        let inside = stroke_area(&square(100.0), &pen, TOLERANCE).winding(kurbo::Point::new(1.0, 2.0));
+        assert_ne!(inside, 0, "the middle is covered from all sides");
+    }
+}
+
+#[test]
 fn dashes_have_a_length_a_gap_and_a_place() {
     let open = outline(&line(false, &[[0.0, 0.0], [100.0, 0.0]]));
     let dashed = |dash_shift| {

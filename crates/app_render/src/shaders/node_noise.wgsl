@@ -21,12 +21,24 @@ fn perlin(p: vec3f) -> f32 {
     return mix(near, far, w.z);
 }
 
+// Far from zero there are too few decimals left for a place, so a large seed is mixed to one that is near.
+fn near_seed(seed: f32) -> f32 {
+    if abs(seed) <= 1000.0 {
+        return seed;
+    }
+    var bits = bitcast<u32>(seed) * 2654435761u;
+    bits ^= bits >> 15u;
+    bits *= 2246822519u;
+    bits ^= bits >> 13u;
+    return f32(bits & 0xffffu) / 65.536;
+}
+
 @fragment
 fn main(in: At) -> @location(0) vec4f {
     let n = numbers_at(in.uv);
     let detail = clamp(n.y, 0.0, 12.0);
     let roughness = clamp(n.z, 0.0, 1.0);
-    let seed = select(rows[2].x, read(picture_1, in.uv).r, rows[2].y > 0.5);
+    let seed = near_seed(select(rows[2].x, read(picture_1, in.uv).r, rows[2].y > 0.5));
     let size = rows[2].zw;
     let away = vec3f(seed * 17.13 + 100.0, seed * 31.7 + 100.0, seed * 7.9);
     let p = vec3f((in.uv - 0.5) * size / min(size.x, size.y) * n.x, n.w) + away;

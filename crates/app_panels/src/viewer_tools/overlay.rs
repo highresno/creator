@@ -5,6 +5,7 @@ use app_commands::{App, DragView, GuideLine, Pointer, ToolShape, ViewTool};
 use app_geom::{Mat3, Point};
 use app_path::{PointAt, soft_edge};
 use app_project::{ItemId, Thing};
+use app_ui_kit::paint::around;
 use app_ui_kit::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, tokens, vec2};
 use kurbo::{BezPath, PathEl};
 
@@ -60,7 +61,7 @@ impl Overlay<'_> {
         }
         for edge in values.path.contours.iter().filter_map(|c| soft_edge(c, values.place)) {
             let ends = edge.iter().map(|p| p.at + p.fade).map(|p| self.stage.to_screen(to_comp.point([p.x, p.y])));
-            self.painter.add(Shape::closed_line(ends.collect(), Stroke::new(THIN, tokens::TEXT_MUTED)));
+            self.painter.add(around(&ends.collect::<Vec<_>>(), Stroke::new(THIN, tokens::TEXT_MUTED)));
         }
     }
 
@@ -159,7 +160,7 @@ impl Overlay<'_> {
         for (wide, color) in [(wide + HALO_MORE, tokens::HALO), (wide, color)] {
             for (points, closed) in &lines {
                 let (points, stroke) = (points.clone(), Stroke::new(wide, color));
-                let shape = if *closed { Shape::closed_line(points, stroke) } else { Shape::line(points, stroke) };
+                let shape = if *closed { around(&points, stroke) } else { Shape::line(points, stroke) };
                 self.painter.add(shape);
             }
         }

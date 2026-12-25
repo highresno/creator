@@ -4,6 +4,7 @@ mod ai;
 mod beside;
 mod export;
 mod file_dialogs;
+mod half_films;
 mod kept_files;
 mod library_files;
 mod log_file;

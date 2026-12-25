@@ -40,3 +40,16 @@ pub fn from_rings(rings: impl Iterator<Item = Ring>) -> BezPath {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kurbo::Shape;
+
+    #[test]
+    fn a_triangle_is_an_outline_too() {
+        let mut path = BezPath::from_svg("M0 0 L10 0 L0 10 Z").unwrap();
+        path.extend(kurbo::Rect::new(20.0, 0.0, 30.0, 10.0).path_elements(0.1));
+        assert!((one_area(&path, 0.1).area().abs() - 150.0).abs() < 0.1);
+    }
+}

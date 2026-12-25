@@ -27,6 +27,30 @@ pub enum Cut {
     Slide,
 }
 
+impl Cut {
+    /// What undo calls it.
+    pub(crate) fn step(self) -> &'static str {
+        match self {
+            Self::Trim(_) => "step.trim",
+            Self::Ripple(_) => "step.ripple",
+            Self::Roll(_) => "step.roll",
+            Self::Slip => "step.slip",
+            Self::Slide => "step.slide",
+        }
+    }
+
+    /// The letter that stands beside how far it goes: the one of the tool.
+    pub fn sign(self) -> &'static str {
+        match self {
+            Self::Trim(_) => "timeline.trimming",
+            Self::Ripple(_) => "timeline.rippling",
+            Self::Roll(_) => "timeline.rolling",
+            Self::Slip => "timeline.slipping",
+            Self::Slide => "timeline.sliding",
+        }
+    }
+}
+
 /// What a clip becomes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Becomes {
@@ -52,6 +76,20 @@ impl Becomes {
     /// An end of it is cut or let out, or its source moves: more than a move.
     pub fn is_cut(&self) -> bool {
         self.span != self.was.moved(self.moved) || self.slipped != Frame(0)
+    }
+
+    /// How far what he took hold of really goes.
+    pub fn far(&self, cut: Cut) -> Frame {
+        let length = |s: Span| s.end - s.start;
+        match cut {
+            // In a ripple at the start the clip stays where it is, and what is after closes up.
+            Cut::Ripple(End::Start) => length(self.was) - length(self.span),
+            Cut::Trim(End::Start) | Cut::Roll(End::Start) => self.span.start - self.was.start,
+            Cut::Ripple(End::Finish) => length(self.span) - length(self.was),
+            Cut::Trim(End::Finish) | Cut::Roll(End::Finish) => self.span.end - self.was.end,
+            Cut::Slip => self.slipped,
+            Cut::Slide => self.moved,
+        }
     }
 
     /// The clip as a whole is shown somewhere else while he drags, not only its end.

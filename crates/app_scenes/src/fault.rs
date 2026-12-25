@@ -14,6 +14,8 @@ pub enum SceneFault {
     Damaged(String),
     NoScene(String),
     NoCamera(String),
+    /// There is not one camera in the whole scene.
+    WithoutCamera(String),
     /// The program said no. Its own words.
     Failed(String),
     /// Saved anew while a film was made from it, so the film would have had two versions in it.
@@ -28,6 +30,7 @@ impl SceneFault {
             "damaged" => Self::Damaged(about),
             "no_scene" => Self::NoScene(about),
             "no_camera" => Self::NoCamera(about),
+            "without_camera" => Self::WithoutCamera(about),
             _ => Self::Failed(about),
         }
     }
@@ -41,6 +44,7 @@ impl SceneFault {
             Self::Damaged(_) => "error.media.damaged",
             Self::NoScene(_) => "error.scene.no_scene",
             Self::NoCamera(_) => "error.scene.no_camera",
+            Self::WithoutCamera(_) => "error.scene.without_camera",
             Self::Failed(_) => "error.scene.failed",
             Self::Changed(_) => "error.scene.changed",
             Self::Canceled => "error.media.canceled",
@@ -57,6 +61,7 @@ impl SceneFault {
             | Self::Damaged(about)
             | Self::NoScene(about)
             | Self::NoCamera(about)
+            | Self::WithoutCamera(about)
             | Self::Failed(about)
             | Self::Changed(about) => about,
         }

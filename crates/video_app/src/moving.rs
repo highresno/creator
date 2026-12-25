@@ -4,6 +4,7 @@
 
 use crate::Window;
 use crate::work_file::WorkFile;
+use app_commands::file_names::file_name;
 use app_format::FileError;
 use app_project::{Project, Store};
 use eframe::egui::{Event, RawInput};
@@ -25,9 +26,18 @@ type Moved = Result<Option<Store>, FileError>;
 pub(crate) struct Moving {
     worker: JoinHandle<(WorkFile, Moved)>,
     from: Arc<Project>,
+    /// The name of the file.
+    about: String,
 }
 
 impl Move {
+    fn about(&self) -> String {
+        match self {
+            Self::New => String::new(),
+            Self::Open(file) | Self::SaveAs(file) => file_name(file),
+        }
+    }
+
     fn done(self, work: &mut WorkFile, project: &Arc<Project>) -> Moved {
         match self {
             Self::New => work.start_new(project).map(Some),
@@ -40,14 +50,14 @@ impl Move {
 impl Window {
     pub(crate) fn move_project(&mut self, to: Move) {
         self.wait_for_move();
-        let from = self.desk.app.store.without_held();
+        let (from, about) = (self.desk.app.store.without_held(), to.about());
         let Some(mut work) = self.work.take() else {
             let moved = match to {
                 Move::New => Ok(Some(Store::default())),
                 Move::Open(file) => app_format::open(&file).map(|o| Some(o.store)),
                 Move::SaveAs(file) => app_format::save(&from, &file).map(|()| None),
             };
-            return self.take_moved(moved);
+            return self.take_moved(moved, &about);
         };
         let (project, wake) = (Arc::clone(&from), self.ctx.clone());
         let worker = std::thread::spawn(move || {
@@ -56,7 +66,7 @@ impl Window {
             wake.request_repaint();
             (work, moved.unwrap_or_else(|_| Err(FileError::Unreadable(app_labels::text("error.broke").into()))))
         });
-        self.moving = Some(Moving { worker, from });
+        self.moving = Some(Moving { worker, from, about });
     }
 
     /// A project is on its way in or out.
@@ -73,7 +83,7 @@ impl Window {
 
     /// Only the app that closes has to wait.
     pub(crate) fn wait_for_move(&mut self) {
-        let Some(Moving { worker, from }) = self.moving.take() else { return };
+        let Some(Moving { worker, from, about }) = self.moving.take() else { return };
         let Ok((work, moved)) = worker.join() else {
             return log::error!("the project file was lost on the way");
         };
@@ -86,12 +96,15 @@ impl Window {
             }
         }
         self.work = Some(work);
-        self.take_moved(moved);
+        self.take_moved(moved, &about);
     }
 
-    fn take_moved(&mut self, moved: Moved) {
-        if let Some(Some(store)) = self.say_what_went_wrong(moved) {
+    fn take_moved(&mut self, moved: Moved, about: &str) {
+        // They were let go together with this project, and have nothing to do in another one.
+        let media = std::mem::take(&mut self.come_along);
+        if let Some(Some(store)) = self.say_what_went_wrong(moved, about) {
             self.desk.app.take_project(store);
+            self.import(media);
         }
     }
 

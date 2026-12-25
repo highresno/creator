@@ -2,7 +2,7 @@
 
 use crate::{App, Notice};
 use app_media::{Details, Files, Found, is_in_sequence, is_sequence};
-use app_project::{BinId, Edit, EditError, FileAbout, ItemId, MediaId, MediaItem, NewMedia, SoundAbout, Thing};
+use app_project::{BinId, Edit, EditError, FileAbout, ItemId, MediaId, MediaItem, NewMedia, Runner, SoundAbout, Thing};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -79,6 +79,7 @@ impl App {
     /// Once for each frame: takes in the files that have been looked into, and keeps an eye on those of the project.
     pub fn look_after_files(&mut self) {
         self.look_after_search();
+        self.store.run_expressions(Runner(self.expressions.clone()));
         // While he drags or a colour picker stands open nothing else can be changed: they wait until he is done.
         while !self.store.is_dragging()
             && let Some(looked) = self.files.take_looked()

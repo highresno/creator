@@ -160,7 +160,7 @@ pub static NODES: &[ItemSpec] = &[
         ],
     ),
     node!("time_offset", [plain("time_offset", -5.0).unit(Unit::Frames).feel(0.1, 5.0, 0).whole()]),
-    node!("repeat_in", [ParamSpec::number("repeat_rounds", 3.0).range(0.0, 1000.0).feel(0.05, 1.0, 0)]),
+    node!("repeat_in", [ParamSpec::number("repeat_rounds", 3.0).range(0.0, 1000.0).feel(0.05, 1.0, 0).counted()]),
     node!("repeat_out", []),
     node!("comp_source", [ParamSpec::picker("comp", ThingKind::Comp)]),
     node!("resize", [canvas("canvas_size"), FRAME_FIT]),

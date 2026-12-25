@@ -304,6 +304,7 @@ impl SceneLink {
     /// Makes these ready as they will be in the film, whenever nothing else is asked for. The viewer goes over to them
     /// one by one. Takes the place of what was asked for before. Asks the disk, so not on the thread of the window.
     pub fn make_finals(&self, runs: &[SceneRun]) {
+        self.shared.store.tidy_up();
         let mut shots = Vec::new();
         for run in self.not_made(runs) {
             let now = self.state_of(&run.file).unwrap_or_else(|| "none".into());
@@ -352,7 +353,7 @@ impl SceneLink {
 
     /// The 3D program is at something, so a question must wait for its turn.
     pub fn is_busy(&self) -> bool {
-        self.shared.lock().is_making || !self.shared.errands().is_empty()
+        self.shared.lock().making.is_some() || !self.shared.errands().is_empty()
     }
 
     /// The scenes in a file. Waits for the 3D program, so not on the thread of the window.

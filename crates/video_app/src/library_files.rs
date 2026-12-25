@@ -10,15 +10,24 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 type Graphs = BTreeMap<Arc<str>, Arc<Project>>;
+
+/// What is on the disk when it has gone well, else why not.
+type Writing = JoinHandle<Result<Graphs, FileError>>;
+
+/// How long to wait before it is tried again.
+const TRY_AGAIN: Duration = Duration::from_secs(5);
 
 pub struct LibraryFiles {
     /// Of the app. The files are in one of its own in there.
     folder: PathBuf,
     /// As they are on the disk.
     written: Graphs,
-    writing: Option<JoinHandle<Result<(), FileError>>>,
+    writing: Option<Writing>,
+    /// The last try went wrong, then.
+    failed: Option<Instant>,
 }
 
 fn file(folder: &Path, number: &str) -> PathBuf {
@@ -42,7 +51,7 @@ impl LibraryFiles {
         };
         let library = Library::new(files.into_iter().filter_map(read));
         let written = graphs(&library);
-        (Self { folder: folder.to_path_buf(), written, writing: None }, library)
+        (Self { folder: folder.to_path_buf(), written, writing: None, failed: None }, library)
     }
 
     /// Every frame. Writing happens on another thread. `false` = the last ones could not be written.
@@ -50,34 +59,45 @@ impl LibraryFiles {
         if self.writing.as_ref().is_some_and(|w| !w.is_finished()) {
             return true;
         }
-        let is_fine = self.finish();
+        let was_failing = self.failed.is_some();
+        // He is told once, not at every try.
+        let is_fine = self.finish() || was_failing;
+        if self.failed.is_some_and(|f| f.elapsed() < TRY_AGAIN) {
+            return is_fine;
+        }
         let is_same = |(number, kept): (&Arc<str>, &app_commands::nodes::library::Kept)| {
             self.written.get(number).is_some_and(|w| Arc::ptr_eq(w, &kept.project))
         };
         if library.iter().count() == self.written.len() && library.iter().all(is_same) {
             return is_fine;
         }
-        let (now, before) = (graphs(library), std::mem::take(&mut self.written));
-        self.written.clone_from(&now);
-        let folder = self.folder.clone();
-        self.writing = Some(std::thread::spawn(move || write(&folder, &before, &now)));
+        let (now, before, folder) = (graphs(library), self.written.clone(), self.folder.clone());
+        self.writing = Some(std::thread::spawn(move || write(&folder, &before, &now).map(|()| now)));
         is_fine
     }
 
     /// What he has just kept is on the disk after this.
     pub fn close(&mut self, library: &Library) {
         self.finish();
+        self.failed = None;
         self.keep(library);
         self.finish();
     }
 
     fn finish(&mut self) -> bool {
         let Some(writing) = self.writing.take() else { return true };
-        let done = writing.join().unwrap_or(Ok(()));
-        if let Err(why) = &done {
-            log::error!("the library could not be written: {why}");
+        match writing.join() {
+            Ok(Ok(written)) => (self.written, self.failed) = (written, None),
+            Ok(Err(why)) => {
+                log::error!("the library could not be written: {why}");
+                self.failed = Some(Instant::now());
+            }
+            Err(_) => {
+                log::error!("the library stopped in the middle");
+                self.failed = Some(Instant::now());
+            }
         }
-        done.is_ok()
+        self.failed.is_none()
     }
 }
 
@@ -121,5 +141,31 @@ mod tests {
         files.close(&app.library);
         assert!(kept(&folder).is_empty());
         assert_eq!(fs::read_dir(folder.join("recovered")).unwrap().count(), 1, "the file is not lost");
+    }
+
+    #[test]
+    fn what_could_not_be_written_is_tried_again_and_told_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = folder.path().join("app");
+        let (mut files, _) = LibraryFiles::open(&place);
+        let mut app = App::default();
+        let commands = app_commands::Registry::default();
+        ["nodes.new_graph", "nodes.library_save"].iter().for_each(|c| commands.run(c, &mut app).unwrap());
+        // A file where the folder should be.
+        let _ = fs::remove_dir_all(&place);
+        fs::write(&place, "in the way").unwrap();
+        let mut told = 0;
+        let goes_on = |files: &mut LibraryFiles, told: &mut i32| {
+            for _ in 0..20 {
+                *told += i32::from(!files.keep(&app.library));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        goes_on(&mut files, &mut told);
+        assert_eq!(told, 1);
+        fs::remove_file(&place).unwrap();
+        files.failed = Instant::now().checked_sub(TRY_AGAIN);
+        goes_on(&mut files, &mut told);
+        assert_eq!((told, kept(&place).len()), (1, 1));
     }
 }

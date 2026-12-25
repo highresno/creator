@@ -192,6 +192,7 @@ pub fn bytes(bytes: u64) -> String {
     match bytes as f64 / 1e6 {
         _ if bytes == 0 => String::new(),
         mb if mb >= 1000.0 => format!("{:.1} GB", mb / 1000.0),
-        mb => format!("{} MB", mb.round().max(1.0)),
+        mb if mb >= 1.0 => format!("{} MB", mb.round()),
+        mb => format!("{} KB", (mb * 1000.0).round().max(1.0)),
     }
 }

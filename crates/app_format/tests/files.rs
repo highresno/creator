@@ -205,6 +205,19 @@ fn saving_replaces_the_file_as_a_whole() {
 }
 
 #[test]
+fn a_file_in_an_old_format_is_kept_beside_the_new_one() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("film.create");
+    let old = write(everything().project()).unwrap().replacen(&format!("\"format\": {FORMAT}"), "\"format\": 0", 1);
+    fs::write(&path, &old).unwrap();
+    for _ in 0..2 {
+        save(Store::default().project(), &path).unwrap();
+        assert_eq!(fs::read_to_string(folder.path().join("film.format-0.create")).unwrap(), old);
+    }
+    assert_eq!(open(&path).unwrap().store.project(), Store::default().project());
+}
+
+#[test]
 fn work_is_written_down_also_while_a_colour_picker_stands_open() {
     let folder = tempfile::tempdir().unwrap();
     let mut store = everything();

@@ -30,7 +30,7 @@ mod value;
 pub use animation::{Driver, Expression, Handle, Key, Prop};
 pub use edit::{CopyTo, Edit, SwapTo};
 pub use error::EditError;
-pub use eval::{Eval, Expressions, Fault, Memory, Moment, Values};
+pub use eval::{Eval, Expressions, Fault, Memory, Moment, Runner, Values};
 pub use graph::{Graph, Link, Socket};
 pub use guide::{Axis, RulerGuide};
 pub use id::{

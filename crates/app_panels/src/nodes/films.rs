@@ -105,6 +105,9 @@ fn row(ui: &mut Ui, desk: &mut Desk, entry: &Entry, n: usize, rect: Rect) {
     let color = if entry.is_off { tokens::faded(color, tokens::DISABLED) } else { color };
     text_in(ui.painter(), name, Align2::LEFT_CENTER, &entry.name, Type::Label, color);
     far(ui, below, &entry.now);
+    if let Some(why) = entry.output.and_then(|o| desk.app.film_trouble(o)) {
+        tip(response.clone(), &why, None);
+    }
     let button = |sign: &'static str, words: &str| {
         let button = Button::new(sign).icon_size(tokens::ICON_SMALL).show(ui, id.with(sign), small);
         tip(button, app_labels::text(words), None).clicked()

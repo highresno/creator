@@ -31,6 +31,17 @@ pub(crate) struct Source {
     pub zero: i64,
 }
 
+/// Names of films and sound. Of such a file it is known what it should have been.
+const ENDINGS: [&str; 20] = [
+    "mov", "mp4", "m4v", "mxf", "mkv", "webm", "avi", "mts", "m2ts", "ts", "mpg", "mpeg", "wmv", "wav", "mp3", "m4a",
+    "aac", "flac", "ogg", "aif",
+];
+
+fn is_film_by_name(path: &Path) -> bool {
+    let ending = path.extension().unwrap_or_default();
+    ENDINGS.iter().any(|e| ending.eq_ignore_ascii_case(e))
+}
+
 impl Source {
     pub fn open(path: &Path) -> Result<Self, MediaError> {
         static ONCE: Once = Once::new();
@@ -42,6 +53,7 @@ impl Source {
         let name = path.display().to_string();
         let failed = |e| match MediaError::video(&name, e) {
             // The disk answered above, so what is wrong here is what is in the file.
+            MediaError::Damaged(what) | MediaError::Disk(what) if is_film_by_name(path) => MediaError::Damaged(what),
             MediaError::Damaged(what) | MediaError::Disk(what) => MediaError::Unknown(what),
             other => other,
         };

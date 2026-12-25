@@ -35,6 +35,16 @@ pub struct Typing {
     is_centered: bool,
     /// Where he is on the line while he goes up and down, also past lines that are shorter.
     aim: Option<f64>,
+    /// What was marked after each step, with the text as it was then: undo and redo bring it back.
+    marks: Vec<Mark>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Mark {
+    steps: usize,
+    text: String,
+    from: usize,
+    to: usize,
 }
 
 impl Typing {
@@ -121,8 +131,17 @@ impl App {
         self.session.playing = false;
         self.session.at_work = Some(layer);
         let (burst, end) = (self.next_burst(), text.text.len());
-        self.session.typing =
-            Some(Typing { layer, from: 0, to: 0, burst, written: None, before, is_centered, aim: None });
+        self.session.typing = Some(Typing {
+            layer,
+            from: 0,
+            to: 0,
+            burst,
+            written: None,
+            before,
+            is_centered,
+            aim: None,
+            marks: Vec::new(),
+        });
         self.mark(at.unwrap_or(0), at.unwrap_or(end));
         Ok(())
     }
@@ -144,7 +163,7 @@ impl App {
         }
         if let Some(before) = typing.before.filter(|b| self.store.can_forget(*b, WHILE_NEW)) {
             let place = self.store.forget_since(before);
-            self.show_after_undo(place);
+            self.show_after_undo(place.as_ref());
             return Ok(());
         }
         let frame = self.session.frame;
@@ -171,9 +190,22 @@ impl App {
         if !is_open || self.session.active != Some(typing.layer) || self.session.view_tool != ViewTool::Select {
             return self.end_typing();
         }
+        let text = styled(self.store.project(), Thing::Layer(typing.layer)).unwrap_or_default().text.to_string();
+        let steps = self.store.steps();
+        let is_new_text = typing.marks.last().is_some_and(|last| last.text != text);
+        let then = typing.marks.iter().find(|m| is_new_text && m.steps == steps && m.text == text);
         // Undo may have taken letters away.
-        self.set_marked(typing.from, typing.to);
+        let (from, to) = then.map_or((typing.from, typing.to), |m| (m.from, m.to));
+        self.set_marked(from, to);
+        self.keep_mark(steps, text);
         Ok(())
+    }
+
+    /// The last one is always how it is now.
+    fn keep_mark(&mut self, steps: usize, text: String) {
+        let Some(typing) = &mut self.session.typing else { return };
+        typing.marks.retain(|m| m.steps != steps);
+        typing.marks.push(Mark { steps, text, from: typing.from, to: typing.to });
     }
 
     /// What he writes after this is a step of its own.
@@ -315,6 +347,8 @@ impl App {
             typing.written = Some(typing.burst);
         }
         self.mark(to, to);
+        let text = styled(self.store.project(), Thing::Layer(typing.layer)).unwrap_or_default().text.to_string();
+        self.keep_mark(self.store.steps(), text);
         Ok(())
     }
 

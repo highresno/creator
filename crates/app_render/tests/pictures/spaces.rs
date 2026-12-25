@@ -178,6 +178,20 @@ fn what_the_camera_is_not_focused_on_is_blurred_evenly() {
 }
 
 #[test]
+fn what_is_blurred_by_the_camera_goes_on_past_the_edge_of_the_picture() {
+    let mut scene = Scene::of([192, 108]);
+    // Far larger than the picture: no edge of it is near.
+    sheet(&mut scene, 600.0, [1.0; 4], &[]);
+    let camera = camera(&mut scene, &[]);
+    scene.set(camera, "dof", Value::Bool(true));
+    scene.set(camera, "focus", Value::Number(192.0 * 50.0 / 36.0 * 2.0));
+    let is = scene.light();
+    for (x, y) in [(0, 0), (191, 107), (0, 54), (96, 0)] {
+        assert!(is.at(x, y)[3] > 0.98, "{x}, {y}: {:?}", is.at(x, y));
+    }
+}
+
+#[test]
 fn an_adjustment_layer_changes_what_stands_in_space_below_it_and_divides() {
     let mut scene = Scene::new();
     sheet(&mut scene, 16.0, RED, &[("position_z", -20.0)]);

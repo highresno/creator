@@ -221,3 +221,21 @@ fn a_number_pasted_on_one_side_takes_the_linked_one_along() {
     Registry::default().run("value.paste_value", &mut app).unwrap();
     assert_eq!(app.value_now(&Address::layer(layer, "scale")), Some(Value::Pair([42.0, 42.0])));
 }
+
+#[test]
+fn what_one_side_follows_stays_when_the_other_gets_something_to_follow() {
+    let mut app = app(&["layer.new_solid"]);
+    let layer = active(&app);
+    let scale = Address::layer(layer, "scale");
+    for (source, side) in [("opacity", 0), ("rotation", 1)] {
+        for (param, component, command) in
+            [(source, None, "value.copy_value"), ("scale", Some(side), "value.paste_driver")]
+        {
+            app.session.pointed.value = Some(Address::layer(layer, param));
+            app.session.pointed.component = component;
+            Registry::default().run(command, &mut app).unwrap();
+        }
+    }
+    let followed: Vec<_> = [0, 1].into_iter().map(|side| app.follows(&scale, Some(side))).collect();
+    assert_eq!(followed, [true, true]);
+}

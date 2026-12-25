@@ -82,7 +82,7 @@ fn why_a_film_stopped_stands_there_until_he_tries_again() {
     std::fs::remove_dir_all(&folder).unwrap();
     std::fs::write(&folder, "not a folder").unwrap();
     press_the_button(&mut bench);
-    bench.until("it has failed", |bench| matches!(progress(bench), ExportProgress::Failed(_)));
+    bench.until("it has failed", |bench| matches!(progress(bench), ExportProgress::Failed(..)));
     let red = bench.picture("export_failed");
     let is_red = |x| red.at(x, 554)[0] > 180 && red.at(x, 554)[2] < 140;
     assert!((580..840).any(is_red), "the reason is beside the button");

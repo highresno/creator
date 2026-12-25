@@ -8,7 +8,7 @@ use app_commands::holding::Held;
 use app_geom::Point;
 use app_geom::space::{Spot, minus};
 use app_ui_kit::cursors;
-use app_ui_kit::paint::{arc, frame, text, width};
+use app_ui_kit::paint::{arc, around, frame, text, width};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{
     Align2, Color32, Context, Id, Order, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2,
@@ -358,6 +358,18 @@ impl Gizmo<'_> {
     pub fn numbers(&self) -> Option<String> {
         let action = self.action?;
         let (now, was) = (self.held, &action.held);
+        if action.refused.is_some() {
+            let is_tilt = matches!(action.kind, Kind::Turn) && was.deep.is_some();
+            let is_deep = matches!(action.kind, Kind::Scale(_)) && was.deep.is_some();
+            let why = if is_tilt {
+                "viewer.is_aimed"
+            } else if is_deep {
+                "viewer.no_depth"
+            } else {
+                "viewer.is_flat"
+            };
+            return Some(app_labels::text(why).to_owned());
+        }
         let sign = |n: f64| if n == 0.0 { 0.0 } else { n };
         let way = action.axis.filter(|_| now.deep.is_some());
         Some(match action.kind {
@@ -451,7 +463,7 @@ pub fn outline(painter: &Painter, stage: &Stage, layer: &[Point], color: Color32
     if dashed {
         dashes(painter, &ring(&points), stroke, DASH);
     } else {
-        painter.add(Shape::closed_line(points, stroke));
+        painter.add(around(&points, stroke));
     }
 }
 
@@ -472,7 +484,7 @@ pub fn beside_pointer(ctx: &Context, words: &str) {
             let (half, high) = (CHANGE_WIDTH / 2.0 - 0.75, 4.0);
             let top = at + vec2(CHANGE_WIDTH / 2.0, -high);
             let points = vec![top, at + vec2(CHANGE_WIDTH / 2.0 + half, high), at + vec2(0.75, high)];
-            painter.add(Shape::closed_line(points, Stroke::new(1.25, tokens::TEXT)));
+            painter.add(around(&points, Stroke::new(1.25, tokens::TEXT)));
             at.x += CHANGE_WIDTH;
         }
         text(&painter, at, Align2::LEFT_CENTER, piece, Type::Number, tokens::TEXT);

@@ -25,6 +25,11 @@ pub fn text(key: &str) -> &str {
     get(key).map_or(key, |l| &l.text)
 }
 
+/// The text for a code name with something of his in it, where `{}` stands.
+pub fn filled(key: &str, about: &str) -> String {
+    text(key).replacen("{}", about, 1)
+}
+
 /// What a step in the history is called: as the command that made it, when it has the name of one.
 pub fn step(name: &'static str) -> &'static str {
     let found = get(name).or_else(|| get(&format!("command.{name}"))).or_else(|| get(&format!("step.{name}")));

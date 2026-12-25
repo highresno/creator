@@ -2,7 +2,7 @@
 //! numbers out; `App` changes the project.
 
 use super::snap;
-use app_commands::holding::{Change, Held};
+use app_commands::holding::{Change, Given, Held};
 use app_commands::places::around;
 use app_commands::{Operation, Way};
 use app_geom::Point;
@@ -85,6 +85,8 @@ pub struct Action {
     /// Where the pointer was then, in the comp.
     pub from: Point,
     pub axis: Option<Way>,
+    /// He asked for a way it can not go, so it stands still until he takes that back.
+    pub refused: Option<Way>,
     typed: String,
     /// The direction last seen, and how far it has gone round in all.
     round: [f64; 2],
@@ -108,7 +110,17 @@ impl Action {
             Kind::Arrow(way) => (Kind::Move, Some(way)),
             other => (other, None),
         };
-        Self { kind, by_key, held, from, axis, typed: String::new(), round: [0.0; 2], caught: Vec::new() }
+        Self {
+            kind,
+            by_key,
+            held,
+            from,
+            axis,
+            refused: None,
+            typed: String::new(),
+            round: [0.0; 2],
+            caught: Vec::new(),
+        }
     }
 
     pub fn step(&self) -> &'static str {
@@ -124,14 +136,20 @@ impl Action {
     pub fn key(&mut self, key: Moving) -> bool {
         match key {
             Moving::Keep => return true,
-            Moving::Along(way) if self.may(way) => self.axis = Some(way).filter(|w| self.axis != Some(*w)),
+            Moving::Along(way) if self.may(way) => {
+                self.axis = Some(way).filter(|w| self.axis != Some(*w));
+                self.refused = None;
+            }
+            Moving::Along(way) if self.kind != Kind::Anchor => {
+                self.refused = Some(way).filter(|w| self.refused != Some(*w));
+            }
             Moving::Instead(operation) if self.by_key => {
                 self.kind = match operation {
                     Operation::Move => Kind::Move,
                     Operation::Scale => Kind::Scale(None),
                     Operation::Turn => Kind::Turn,
                 };
-                (self.axis, self.round) = (None, [0.0; 2]);
+                (self.axis, self.refused, self.round) = (None, None, [0.0; 2]);
                 self.typed.clear();
             }
             Moving::Figure(figure) if self.by_key => self.typed.push(figure),
@@ -162,6 +180,9 @@ impl Action {
     /// screen for each pixel of the comp.
     pub fn change(&mut self, to: Point, keys: Helds, zoom: f64, places: impl Fn(Axis) -> Vec<f64>) -> Change {
         self.caught.clear();
+        if self.refused.is_some() {
+            return Change::Move([0.0; 2], Given::Hand);
+        }
         match self.kind {
             Kind::Move | Kind::Arrow(_) => self.moved(to, keys, zoom, places),
             Kind::Turn => self.turned(to, keys),
@@ -177,7 +198,8 @@ impl Action {
             let ([x, y], [dx, dy]) = (deep.run(way).by, by);
             let pulled = (dx * x + dy * y) / (x * x + y * y);
             let far = if keys.steps { in_steps(pulled, SPACE_STEP) } else { pulled };
-            return Change::Shift(way.unit().map(|n| n * self.number().unwrap_or(far)));
+            let (far, from) = self.number().map_or((far, Given::Hand), |n| (n, Given::Number));
+            return Change::Shift(way.unit().map(|n| n * far), from);
         }
         let typed = self.number();
         let furthest = if by[0].abs() >= by[1].abs() { Axis::X } else { Axis::Y };
@@ -205,7 +227,7 @@ impl Action {
                 }
             }
         }
-        Change::Move(by)
+        Change::Move(by, if typed.is_some() { Given::Number } else { Given::Hand })
     }
 
     fn turned(&mut self, to: Point, keys: Helds) -> Change {
@@ -266,15 +288,24 @@ impl Action {
         let [sx, sy] = self.held.scale.map(|s| s / 100.0);
         let from = [u * sx, v * sy];
         let there = [from[0] + now[0] - was[0], from[1] + now[1] - was[1]];
+        // What has no size has its handles on its anchor, so it grows whichever way he pulls.
+        let from_nothing = |i: usize| 1.0 + (now[i] - was[i]).abs() / [u, v][i].abs();
         if keys.evenly {
             let (mx, my) = (if across { from[0] } else { 0.0 }, if down { from[1] } else { 0.0 });
             let far = mx * mx + my * my;
             let pulled = pulls[0] || pulls[1];
-            let by = if pulled && far > 0.0 { (there[0] * mx + there[1] * my) / far } else { 1.0 };
+            let by = match far > 0.0 {
+                _ if !pulled => 1.0,
+                true => (there[0] * mx + there[1] * my) / far,
+                false => [0, 1].into_iter().filter(|i| pulls[*i]).map(from_nothing).fold(1.0, f64::max),
+            };
             return self.grow([by; 2], keys, true);
         }
-        // What has no size that way can not be so many times larger.
-        let times = |i: usize| if pulls[i] && from[i].abs() > 1e-9 { there[i] / from[i] } else { 1.0 };
+        let times = |i: usize| match from[i].abs() > 1e-9 {
+            _ if !pulls[i] => 1.0,
+            true => there[i] / from[i],
+            false => from_nothing(i),
+        };
         let by = [times(0), times(1)];
         self.grow(by, keys, false)
     }
@@ -285,17 +316,13 @@ impl Action {
             Some(Way::Y) => by[0] = 1.0,
             Some(Way::Z) => {
                 let was = self.held.deep.map_or(100.0, |d| Way::Z.of(d.parts.scale) * 100.0);
-                let is_round = keys.steps && was != 0.0;
-                return Change::Deepen(if is_round { in_steps(by[0] * was, SCALE_STEP) / was } else { by[0] });
+                return Change::Deepen(if keys.steps { stepped(by[0], was) } else { by[0] });
             }
             None => {}
         }
         if keys.steps {
-            let step = |by: f64, scale: f64| {
-                if scale == 0.0 || by == 1.0 { by } else { in_steps(by * scale, SCALE_STEP) / scale }
-            };
             let [sx, sy] = self.held.scale;
-            by = if evenly { [step(by[0], sx); 2] } else { [step(by[0], sx), step(by[1], sy)] };
+            by = if evenly { [stepped(by[0], sx); 2] } else { [stepped(by[0], sx), stepped(by[1], sy)] };
         }
         Change::Grow(by)
     }
@@ -316,7 +343,12 @@ impl Action {
                 place = catch;
             }
         }
-        let [x, y] = if self.caught.is_empty() { place.map(f64::round) } else { place };
+        if self.caught.is_empty() {
+            // In whole pixels, of the comp where the layer is larger there.
+            let fine = self.held.matrix.scale_at(place).map(|s| s.max(1.0));
+            place = [0, 1].map(|i| (place[i] * fine[i]).round() / fine[i]);
+        }
+        let [x, y] = place;
         Change::Anchor([x - ax, y - ay])
     }
 
@@ -328,6 +360,15 @@ impl Action {
         let points = xs.into_iter().flat_map(|x| ys.map(|y| [x, y]));
         all.iter_mut().zip(points).for_each(|(slot, point)| *slot = point);
         all
+    }
+}
+
+/// So many times larger that it lands on a round number of percent. `was` = in percent.
+fn stepped(by: f64, was: f64) -> f64 {
+    match was == 0.0 {
+        _ if by == 1.0 => by,
+        true => 1.0 + in_steps((by - 1.0) * 100.0, SCALE_STEP) / 100.0,
+        false => in_steps(by * was, SCALE_STEP) / was,
     }
 }
 
@@ -379,12 +420,12 @@ pub(super) mod tests {
     fn same(change: Change, wanted: Change) {
         let number = |way: Way| Way::ALL.iter().position(|w| *w == way).unwrap() as f64;
         let numbers = |c: Change| match c {
-            Change::Move([x, y]) => [0.0, x, y, 0.0],
+            Change::Move([x, y], _) => [0.0, x, y, 0.0],
             Change::Grow([x, y]) => [1.0, x, y, 0.0],
             Change::GrowTo(n, way) => [2.0, n, way.map_or(-1.0, number), 0.0],
             Change::Turn(n) => [3.0, n, 0.0, 0.0],
             Change::Anchor([x, y]) => [4.0, x, y, 0.0],
-            Change::Shift([x, y, z]) => [5.0, x, y, z],
+            Change::Shift([x, y, z], _) => [5.0, x, y, z],
             Change::Deepen(n) => [6.0, n, 0.0, 0.0],
             Change::Tilt(way, n) => [7.0, number(way), n, 0.0],
         };
@@ -434,18 +475,18 @@ pub(super) mod tests {
     fn moving_holds_to_an_axis_catches_and_takes_a_number() {
         let mut action = Action::new(Kind::Move, true, held([100.0; 2], 0.0), [200.0, 200.0]);
         let to = [207.0, 230.0];
-        same(come_to(&mut action, to, NONE), Change::Move([7.0, 30.0]));
-        same(come_to(&mut action, to, Helds { straight: true, ..NONE }), Change::Move([0.0, 30.0]));
-        same(come_to(&mut action, to, STEPS), Change::Move([10.0, 35.0]));
+        same(come_to(&mut action, to, NONE), Change::Move([7.0, 30.0], Given::Hand));
+        same(come_to(&mut action, to, Helds { straight: true, ..NONE }), Change::Move([0.0, 30.0], Given::Hand));
+        same(come_to(&mut action, to, STEPS), Change::Move([10.0, 35.0], Given::Hand));
         assert_eq!(action.caught, [(Axis::X, 260.0), (Axis::Y, 260.0)]);
         action.key(Moving::Along(Way::X));
-        same(come_to(&mut action, to, NONE), Change::Move([7.0, 0.0]));
+        same(come_to(&mut action, to, NONE), Change::Move([7.0, 0.0], Given::Hand));
         "120".chars().for_each(|c| _ = action.key(Moving::Figure(c)));
         action.key(Moving::Erase);
-        same(come_to(&mut action, to, STEPS), Change::Move([12.0, 0.0]));
+        same(come_to(&mut action, to, STEPS), Change::Move([12.0, 0.0], Given::Hand));
         action.key(Moving::Along(Way::X));
         assert_eq!(action.axis, None);
-        same(come_to(&mut action, to, NONE), Change::Move([12.0, 0.0]));
+        same(come_to(&mut action, to, NONE), Change::Move([12.0, 0.0], Given::Hand));
         assert!(action.key(Moving::Keep));
     }
 
@@ -482,7 +523,7 @@ pub(super) mod tests {
         let mut action = Action::new(Kind::Anchor, false, held([200.0; 2], 0.0), [203.0, 200.0]);
         same(come_to(&mut action, [203.0, 200.0], NONE), Change::Anchor([0.0; 2]));
         same(come_to(&mut action, [233.0, 200.0], NONE), Change::Anchor([15.0, 0.0]));
-        same(come_to(&mut action, [308.0, 254.0], NONE), Change::Anchor([53.0, 27.0]));
+        same(come_to(&mut action, [308.0, 254.0], NONE), Change::Anchor([52.5, 27.0]));
         same(come_to(&mut action, [308.0, 254.0], STEPS), Change::Anchor([50.0, 25.0]));
     }
 
@@ -504,10 +545,10 @@ pub(super) mod tests {
         let to = [from[0] + x * 64.0, from[1] + y * 64.0];
         let mut action = Action::new(Kind::Arrow(Way::Z), false, held, from);
         assert_eq!((action.kind, action.axis), (Kind::Move, Some(Way::Z)));
-        same(come_to(&mut action, to, NONE), Change::Shift([0.0, 0.0, 64.0]));
-        same(come_to(&mut action, to, STEPS), Change::Shift([0.0, 0.0, 60.0]));
+        same(come_to(&mut action, to, NONE), Change::Shift([0.0, 0.0, 64.0], Given::Hand));
+        same(come_to(&mut action, to, STEPS), Change::Shift([0.0, 0.0, 60.0], Given::Hand));
         action.key(Moving::Along(Way::Z));
-        same(come_to(&mut action, to, NONE), Change::Move([x * 64.0, y * 64.0]));
+        same(come_to(&mut action, to, NONE), Change::Move([x * 64.0, y * 64.0], Given::Hand));
     }
 
     #[test]

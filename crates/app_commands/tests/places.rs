@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use app_commands::holding::Change;
+use app_commands::holding::{Change, Given};
 use app_commands::places::around;
 use app_commands::{App, Link, Part, Registry, Switch};
 use app_project::content::StyledText;
@@ -53,7 +53,7 @@ fn three_layers_move_as_far_also_one_in_a_turned_parent_as_one_step() {
     let before = [a, b, c].map(|l| place(&app, l));
     let held = app.held_layers().unwrap();
     for by in [[5.0, 500.0], [100.0, 30.0]] {
-        held.change(&mut app, "step.move", Change::Move(by)).unwrap();
+        held.change(&mut app, "step.move", Change::Move(by, Given::Hand)).unwrap();
     }
     app.store.end_drag().unwrap();
     for (layer, [x, y]) in [a, b, c].into_iter().zip(before) {
@@ -153,7 +153,7 @@ fn an_animated_layer_gets_a_key_where_it_is_reset() {
     app.go_to(Frame(10));
     app.session.auto_key = true;
     let held = app.held_layers().unwrap();
-    held.change(&mut app, "step.move", Change::Move([9.4, 0.0])).unwrap();
+    held.change(&mut app, "step.move", Change::Move([9.4, 0.0], Given::Hand)).unwrap();
     app.store.end_drag().unwrap();
     Registry::default().run("layer.reset_position", &mut app).unwrap();
     let keys = |app: &App| app.selected()[0].params.get("position").unwrap().keys.len();
@@ -169,7 +169,7 @@ fn what_is_written_changes_and_an_expression_on_it_is_not_counted_twice() {
     app.write_code(&at, "[value[0] + 100, value[1]]").unwrap();
     let seen = |app: &App| app.eval().value(&at, app.now().unwrap()).unwrap().pair().unwrap();
     near(seen(&app), [2020.0, 1080.0]);
-    app.held_layers().unwrap().change(&mut app, "step.move", Change::Move([10.0, 0.0])).unwrap();
+    app.held_layers().unwrap().change(&mut app, "step.move", Change::Move([10.0, 0.0], Given::Hand)).unwrap();
     app.store.end_drag().unwrap();
     near(seen(&app), [2030.0, 1080.0]);
 }
@@ -182,7 +182,7 @@ fn a_child_that_is_picked_with_its_parent_moves_as_far_as_the_parent() {
     app.set_parent(Some(layers[1])).unwrap();
     app.pick(layers.clone());
     let middle = |app: &App, l| app.eval().layer_matrix(l, app.now().unwrap()).point([1920.0, 1080.0]);
-    app.held_layers().unwrap().change(&mut app, "step.move", Change::Move([100.0, 0.0])).unwrap();
+    app.held_layers().unwrap().change(&mut app, "step.move", Change::Move([100.0, 0.0], Given::Hand)).unwrap();
     app.store.end_drag().unwrap();
     layers.iter().for_each(|l| near(middle(&app, *l), [2020.0, 1080.0]));
 }

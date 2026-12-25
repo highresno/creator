@@ -4,6 +4,7 @@
 use crate::recorded::Texture;
 use crate::{Gpu, RenderError, Renderer, SeenNode, Shot, Small, SmallPicture, Sources};
 use app_project::Project;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -53,6 +54,48 @@ enum Work {
     Small(SmallJob, (Small, u32)),
 }
 
+enum Made {
+    Shown(Box<Finished>),
+    Small(FinishedSmall),
+}
+
+fn make(renderer: &mut Renderer, work: Work) -> Made {
+    let job = match work {
+        Work::Shown(job) => *job,
+        Work::Small(job, (of, side)) => {
+            let picture = renderer.small(&job.project, of, side, &job.sources);
+            return Made::Small(FinishedSmall { of, picture, is_waiting: renderer.is_waiting() });
+        }
+    };
+    let started = Instant::now();
+    let picture = renderer.shown(&job.project, &job.shot, &job.sources);
+    // Else pictures pile up on the card, and the window waits behind them.
+    renderer.passes.wait_for_card();
+    let (is_waiting, has_hole) = (renderer.is_waiting(), renderer.has_hole());
+    let nodes = renderer.seen_nodes().unwrap_or_else(|why| {
+        log::error!("no pictures of nodes: {why}");
+        Vec::new()
+    });
+    let took = started.elapsed();
+    Made::Shown(Box::new(Finished { nodes, shot: job.shot, picture, is_waiting, has_hole, took }))
+}
+
+/// What is said when a small picture (`Ok`) or the one on screen could not be made at all.
+fn broke_down(of: Result<Small, Shot>) -> Made {
+    let why = RenderError::Card("the drawing broke down".to_owned());
+    match of {
+        Ok(of) => Made::Small(FinishedSmall { of, picture: Err(why), is_waiting: false }),
+        Err(shot) => Made::Shown(Box::new(Finished {
+            shot,
+            picture: Err(why),
+            is_waiting: false,
+            has_hole: false,
+            nodes: Vec::new(),
+            took: Duration::ZERO,
+        })),
+    }
+}
+
 #[derive(Default)]
 struct Desk {
     small: Option<SmallJob>,
@@ -85,30 +128,21 @@ impl Engine {
         let shared = Arc::new(Shared { desk: Mutex::default(), bell: Condvar::new() });
         let at_work = shared.clone();
         let work = move || {
-            let mut renderer = Renderer::new(gpu);
+            let mut renderer = Renderer::new(gpu.clone());
             while let Some(work) = next_work(&at_work) {
-                let job = match work {
-                    Work::Shown(job) => *job,
-                    Work::Small(job, (of, side)) => {
-                        let picture = renderer.small(&job.project, of, side, &job.sources);
-                        let is_waiting = renderer.is_waiting();
-                        at_work.desk().finished_small.push(FinishedSmall { of, picture, is_waiting });
-                        ready();
-                        continue;
-                    }
+                let of = match &work {
+                    Work::Shown(job) => Err(job.shot.clone()),
+                    Work::Small(_, (of, _)) => Ok(*of),
                 };
-                let started = Instant::now();
-                let picture = renderer.shown(&job.project, &job.shot, &job.sources);
-                // Else pictures pile up on the card, and the window waits behind them.
-                renderer.passes.wait_for_card();
-                let (is_waiting, has_hole) = (renderer.is_waiting(), renderer.has_hole());
-                let nodes = renderer.seen_nodes().unwrap_or_else(|why| {
-                    log::error!("no pictures of nodes: {why}");
-                    Vec::new()
+                // A picture that breaks the drawing down costs that picture. The next one gets a drawer in good order.
+                let made = catch_unwind(AssertUnwindSafe(|| make(&mut renderer, work))).unwrap_or_else(|_| {
+                    renderer = Renderer::new(gpu.clone());
+                    broke_down(of)
                 });
-                let finished =
-                    Finished { nodes, shot: job.shot, picture, is_waiting, has_hole, took: started.elapsed() };
-                at_work.desk().finished = Some(finished);
+                match made {
+                    Made::Shown(finished) => at_work.desk().finished = Some(*finished),
+                    Made::Small(finished) => at_work.desk().finished_small.push(finished),
+                }
                 ready();
             }
         };

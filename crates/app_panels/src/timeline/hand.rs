@@ -139,6 +139,7 @@ impl Hand {
         let going = self.going.as_ref()?;
         let sign = match going.doing {
             Doing::Scale { .. } => "timeline.scaling",
+            Doing::Cut { cut, .. } => cut.sign(),
             _ => "timeline.moving",
         };
         (!going.info.is_empty()).then_some((sign, going.info.as_str()))
@@ -530,7 +531,7 @@ impl Going {
                 Ok(())
             }
         };
-        if !matches!(self.doing, Doing::Scale { .. }) {
+        if !matches!(self.doing, Doing::Scale { .. } | Doing::Box { .. }) {
             self.info = self.words(by);
         }
         desk.check(done);
@@ -541,6 +542,10 @@ impl Going {
         let sign = |n: i64| if n < 0 { format!("\u{2212}{}", -n) } else { format!("+{n}") };
         let shift = match &self.doing {
             Doing::Move { last, .. } | Doing::Copy { last, .. } => *last,
+            Doing::Cut { cut, plan, .. } => {
+                let held = plan.iter().find(|b| Some(b.was) == self.held).or(plan.first());
+                Shift { by: held.map_or(Frame(0), |b| b.far(*cut)), up: 0 }
+            }
             _ => Shift { by, up: 0 },
         };
         let mut parts = vec![format!("{}{}", sign(shift.by.0), app_labels::text("unit.frames"))];
@@ -590,7 +595,7 @@ impl Going {
     fn end(self, desk: &mut Desk, keep: bool) {
         let app = &mut desk.app;
         let done = match &self.doing {
-            Doing::Cut { plan, .. } if keep && !plan.is_empty() => app.cut_clips(plan),
+            Doing::Cut { plan, cut, .. } if keep && !plan.is_empty() => app.cut_clips(*cut, plan),
             Doing::Copy { layers, last, .. } if keep => app.copy_clips(layers, *last),
             Doing::Box { was, .. } if !keep => {
                 app.pick_again(was);

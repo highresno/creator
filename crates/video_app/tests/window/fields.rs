@@ -90,13 +90,13 @@ fn a_shape_has_its_own_rows_in_the_menu_and_a_name() {
 fn the_list_is_as_wide_and_as_open_as_he_left_it() {
     let mut bench = Bench::with(&["layer.new_solid"]);
     let edge = 1384.0;
-    bench.drag([edge, 500.0], [edge + 40.0, 500.0]);
+    bench.drag([edge, 500.0], [edge - 40.0, 500.0]);
     let kept = |bench: &mut Bench| {
         let window = bench.window();
         window.shell.kept(&window.desk).part_list
     };
     let now = kept(&mut bench);
-    assert!(now.open && now.width > 190.0, "{now:?}");
+    assert!(now.open && (now.width - 128.0).abs() < 4.0, "{now:?}");
     bench.point(edge - 60.0, 500.0);
     bench.window().desk.run("properties.toggle_list");
     bench.settle();

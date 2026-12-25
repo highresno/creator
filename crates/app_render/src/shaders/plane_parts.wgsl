@@ -17,7 +17,10 @@ fn plane_cover(texel: vec2f) -> f32 {
     let top = line_cover(rows[1].xyz - rows[3].y * rows[2].xyz, texel);
     let right = line_cover(rows[3].z * rows[2].xyz - rows[0].xyz, texel);
     let bottom = line_cover(rows[3].w * rows[2].xyz - rows[1].xyz, texel);
-    return clamp(min(min(left, right), min(top, bottom)), 0.0, 1.0);
+    // Of something thinner than a texel only that much of the texel is covered.
+    let across = clamp(min(left, 1.0) + min(right, 1.0) - 1.0, 0.0, 1.0);
+    let down = clamp(min(top, 1.0) + min(bottom, 1.0) - 1.0, 0.0, 1.0);
+    return across * down;
 }
 
 // The picture at a texel. It may be smaller there than it was drawn, so many of its texels are put together.

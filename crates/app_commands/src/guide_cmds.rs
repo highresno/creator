@@ -24,7 +24,7 @@ pub fn commands() -> Vec<Command> {
             let view = &mut app.session.view;
             (view.ruler_guides_locked, view.picked_guide) = (!view.ruler_guides_locked, None);
         }),
-        Command::new("rguide.clear", Need::Check(some_ruler_guide), ActsOn::NotLayers, |app| {
+        Command::new("rguide.clear", Need::Check(some_free_guide), ActsOn::NotLayers, |app| {
             let comp = app.session.comp.ok_or(EditError::Missing("the comp"))?;
             app.session.view.picked_guide = None;
             app.store.edit("rguide.clear", app.place(), |e| {
@@ -67,6 +67,11 @@ fn some_ruler_guide(app: &App) -> Result<(), Reason> {
     when(app.comp().is_some_and(|c| !c.ruler_guides.is_empty()), "no_guides")
 }
 
+fn some_free_guide(app: &App) -> Result<(), Reason> {
+    some_ruler_guide(app)?;
+    when(!app.session.view.ruler_guides_locked, "guides_locked")
+}
+
 fn guide_picked(app: &App) -> Result<(), Reason> {
     some_ruler_guide(app)?;
     when(app.picked_guide().is_some(), "no_guide_selected")
@@ -93,14 +98,16 @@ impl App {
 
     pub fn delete_guide(&mut self, guide: RulerGuideId) -> Result<(), EditError> {
         let place = self.place();
-        self.store.edit("step.delete_guide", place, |e| remove(e, place.comp, guide))?;
+        let comp = place.comp;
+        self.store.edit("step.delete_guide", place, |e| remove(e, comp, guide))?;
         self.session.view.picked_guide = None;
         Ok(())
     }
 
     pub fn set_guide(&mut self, guide: RulerGuideId, at: i32) -> Result<(), EditError> {
         let place = self.place();
-        self.store.edit("step.move_guide", place, |e| put(e, place.comp, guide, at))
+        let comp = place.comp;
+        self.store.edit("step.move_guide", place, |e| put(e, comp, guide, at))
     }
 
     /// A guide follows the pointer: a new one from a ruler (`Err` = which way it lies), or one that is there. `at` =
@@ -111,10 +118,11 @@ impl App {
         at: Option<i32>,
     ) -> Result<Option<RulerGuideId>, EditError> {
         let place = self.place();
+        let comp = place.comp;
         if !self.store.is_dragging() {
             self.store.begin_drag(if guide.is_ok() { "step.move_guide" } else { "step.new_guide" }, place)?;
         }
-        let comp = place.comp.ok_or(EditError::Missing("the comp"))?;
+        let comp = comp.ok_or(EditError::Missing("the comp"))?;
         self.store.drag(|e| match (guide, at) {
             (Err(axis), Some(at)) => e.add_ruler_guide(comp, axis, at).map(Some),
             (Ok(guide), Some(at)) => put(e, Some(comp), guide, at).map(|()| Some(guide)),

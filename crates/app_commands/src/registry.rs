@@ -70,10 +70,9 @@ impl Registry {
     }
 
     pub fn run(&self, id: &str, app: &mut App) -> Result<(), Refused> {
-        let (command, before) = (self.check(id, app)?, app.store.revision());
+        let (command, before) = (self.check(id, app)?, app.store.made());
         (command.run)(app).map_err(Refused::Failed)?;
-        let made_a_step = app.store.revision() != before && app.store.next_redo().is_none();
-        if made_a_step {
+        if app.store.made() != before {
             app.store.moved_to(app.place());
         }
         Ok(())

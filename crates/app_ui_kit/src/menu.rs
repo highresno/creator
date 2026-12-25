@@ -711,8 +711,11 @@ impl Menu<'_> {
         let size = vec2(self.width, tokens::LABEL_TILE + 2.0 * tokens::SPACE_1);
         let (row, _) = self.ui.allocate_exact_size(size, Sense::hover());
         let mut chosen = None;
+        // As far apart as there is room for.
+        let room = self.width - 2.0 * tokens::SPACE_2 - tokens::LABEL_TILE;
+        let step = (room / tokens::LABELS.len() as f32).floor().min(tokens::LABEL_TILE + tokens::SPACE_1);
         for (n, label) in all.enumerate() {
-            let left = row.left() + tokens::SPACE_2 + n as f32 * (tokens::LABEL_TILE + tokens::SPACE_1);
+            let left = row.left() + tokens::SPACE_2 + n as f32 * step;
             let tile = Rect::from_min_size(pos2(left, row.top() + tokens::SPACE_1), Vec2::splat(tokens::LABEL_TILE));
             let response = self.ui.interact(tile, self.id.with(("label", n)), Sense::click());
             let painter = self.ui.painter();

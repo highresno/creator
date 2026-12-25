@@ -3,7 +3,7 @@
 use super::value_menu::where_it_is;
 use super::{Field, code, fill, now, touched};
 use crate::buttons::{Button, tip};
-use crate::number_box::{Change, NumberBox, room_for};
+use crate::number_box::{Change, NumberBox, Read, room_for};
 use crate::tokens;
 use crate::{Desk, numbers};
 use app_commands::{Link, Part};
@@ -18,7 +18,15 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
     let unit = part_unit(field.spec, part);
     let slider = field.spec.control() == Control::Slider && !field.small;
     let ink = desk.app.is_changed_by_hand(field.at).then_some(tokens::ACCENT);
-    let number = NumberBox { shown, spec: &spec, unit, slider, read: None, ink };
+    // A place in the picture can be written as a part of it.
+    let whole = desk
+        .app
+        .comp()
+        .filter(|_| field.spec.key == "position")
+        .and_then(|c| c.size.get(usize::from(part == Part::Y)).copied());
+    let place = |typed: &str| numbers::typed_place(typed, shown, whole.map_or(1.0, f64::from));
+    let read: Option<&Read<'_>> = if whole.is_some() { Some(&place) } else { None };
+    let number = NumberBox { shown, spec: &spec, unit, slider, read, ink };
     let (response, change) = number.show(ui, id, rect, |hover, plain| fill(desk, field, component(part), hover, plain));
     if let Some(response) = response {
         marked(ui, desk, field, &response, component(part));

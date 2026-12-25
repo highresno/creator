@@ -92,6 +92,18 @@ fn draw_in_new_comp(ui: &Ui, desk: &mut Desk, board: &Response) {
     }
 }
 
+/// A click on a handle, without a drag, is for another layer that is under it.
+fn pick_under_handle(ctx: &app_ui_kit::Context, desk: &mut Desk, stage: &Stage, action: &Action) -> bool {
+    let from = stage.to_screen(action.from);
+    let is_click = ctx.pointer_latest_pos().is_some_and(|at| at.distance(from) < tokens::GRAB);
+    let under = layer_under(&desk.app, stage, from).filter(|l| is_click && !desk.app.session.picked.contains(l));
+    let Some(layer) = under else { return false };
+    let done = desk.app.store.cancel_drag();
+    desk.check(done);
+    desk.app.pick_one(Some(layer), keys::adds_to_pick(ctx));
+    true
+}
+
 impl Viewer {
     pub fn wanted(&self, app: &App) -> WantedPicture {
         let zoom = f64::from(self.camera.zoom());
@@ -337,7 +349,6 @@ impl Viewer {
                 self.take_hold(desk, stage, (kind, held), false, at);
                 return None;
             }
-            // A click on a handle does nothing.
         } else if let Some(at) =
             response.interact_pointer_pos().filter(|_| response.clicked() && !Tools::is_quiet(&desk.app))
         {
@@ -394,6 +405,10 @@ impl Viewer {
         }
         let (pressed, down) = ctx.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down()));
         over |= if action.by_key { pressed } else { !down };
+        if over && !action.by_key && pick_under_handle(ctx, desk, stage, &action) {
+            self.spent = true;
+            return;
+        }
         if over {
             self.spent = true;
             let done = desk.app.store.end_drag();

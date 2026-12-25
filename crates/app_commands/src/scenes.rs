@@ -11,11 +11,14 @@ use app_project::{
     CompId, EditError, FileAbout, LayerId, LayerKind, MediaId, MediaItem, NewMedia, Project, ScenePass, SceneSource,
     StoreId, Thing,
 };
-use app_scenes::{FinalsState, RunState, SceneFacts, SceneFault, SceneLink, Tracks, runs};
+use app_scenes::{FinalsState, Making, RunState, SceneFacts, SceneFault, SceneLink, Tracks, runs};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+
+/// So many seconds for one frame before it is said.
+const LONG: f64 = 10.0;
 
 /// Tells the window that there is an answer.
 type Wake = Arc<dyn Fn() + Send + Sync>;
@@ -79,11 +82,11 @@ pub fn is_scene_file(path: &Path) -> bool {
 
 pub fn commands() -> Vec<Command> {
     vec![
-        Command::new("scene.list", Need::Comp, ActsOn::WholeComp, |app| {
+        Command::new("scene.list", Need::Check(some_scene), ActsOn::WholeComp, |app| {
             app.requests.push(ViewRequest::OpenScenes);
             Ok(())
         }),
-        Command::new("scene.make_all", Need::Check(some_scene_here), ActsOn::WholeComp, |app| {
+        Command::new("scene.make_all", Need::Check(some_scene_to_make), ActsOn::WholeComp, |app| {
             app.make_scenes();
             Ok(())
         }),
@@ -109,11 +112,19 @@ fn is_linked(app: &App) -> Result<(), Reason> {
     when(app.scenes.line.is_some(), "no_scene_link")
 }
 
-fn some_scene_here(app: &App) -> Result<(), Reason> {
+fn some_scene(app: &App) -> Result<(), Reason> {
     Need::Comp.check(app)?;
+    when(app.store.project().media().any(|m| m.scene.is_some()), "no_scene_here")
+}
+
+/// When all that is left has something wrong with it, asking again changes nothing before that is put right.
+fn some_scene_to_make(app: &App) -> Result<(), Reason> {
     is_linked(app)?;
-    let project = app.store.project();
-    when(project.media().any(|m| m.scene.is_some()), "no_scene_here")
+    some_scene(app)?;
+    let here = app.scenes.list.here.as_ref().filter(|(key, _)| Some(key.comp) == app.session.comp);
+    let is_stuck =
+        here.is_some_and(|(_, list)| list.iter().any(|s| s.left > 0) && !list.iter().any(RunState::can_be_made));
+    when(!is_stuck, "scene_faults")
 }
 
 fn some_scene_picked(app: &App) -> Result<(), Reason> {
@@ -144,6 +155,11 @@ impl Scenes {
 
     pub fn asked(&self) -> u64 {
         self.asked
+    }
+
+    /// The picture the 3D program is at, when it has been at it for so long that he may wonder.
+    pub fn waits_for(&self) -> Option<Making> {
+        self.link()?.making().filter(|m| m.seconds >= LONG)
     }
 
     /// How far the frames are that he asked to have made.
@@ -217,6 +233,10 @@ impl App {
         for (scene, fault) in line.link.take_news() {
             self.notices.push(Notice::new(fault.code(), scene));
         }
+        for (file, names) in line.link.take_missing() {
+            log::warn!("{} uses files that are gone: {}", file.display(), names.join(", "));
+            self.notices.push(Notice::new("message.scene_files_gone", names.join(", ")));
+        }
         for (store, answer) in answers {
             if store == self.store.id() {
                 self.take_answer(answer);
@@ -277,6 +297,11 @@ impl App {
                 let bin = bin.filter(|b| self.store.project().bin(*b).is_some());
                 let new = scenes.iter().map(|s| s.media(file, None, ScenePass::Picture)).collect();
                 let made = self.store.edit("step.import_media", place, |e| Ok(e.add_scenes(new, bin, now())))?;
+                let blind = scenes.iter().filter(|s| s.cameras.is_empty()).map(|s| s.name.clone());
+                let blind = blind.collect::<Vec<_>>().join(", ");
+                if !blind.is_empty() {
+                    self.notices.push(Notice::new(SceneFault::WithoutCamera(String::new()).code(), blind));
+                }
                 self.session.media.pick(made.into_iter().map(Thing::Media));
                 Ok(())
             }

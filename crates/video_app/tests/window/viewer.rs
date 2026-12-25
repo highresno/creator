@@ -317,6 +317,8 @@ fn guides_are_added_locked_hidden_and_cleared() {
     bench.window().desk.run("rguide.show");
     bench.settle();
     assert!(seen != bench.picture("viewer_guides_hidden"));
+    assert!(bench.window().desk.why_not("rguide.clear").is_some(), "locked guides stay");
+    bench.window().desk.run("rguide.lock");
     bench.window().desk.run("rguide.clear");
     assert!(there(&mut bench).is_empty());
 }

@@ -3,6 +3,7 @@
 use crate::Window;
 use crate::file_dialogs::{Dialog, show_in_folder};
 use crate::moving::Move;
+use app_commands::file_names::file_name;
 use app_commands::{ExportProgress, FileRequest, FilesFor, Notice};
 use app_format::{EXTENSION, FileError};
 use app_ui_kit::Context;
@@ -124,10 +125,21 @@ impl Window {
     /// Files let go over the window: a project is opened, everything else goes into the media.
     pub fn dropped(&mut self, files: Vec<PathBuf>) {
         let (projects, media): (Vec<_>, Vec<_>) =
-            files.into_iter().partition(|f| f.extension().is_some_and(|e| e == EXTENSION));
+            files.into_iter().partition(|f| f.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION)));
         if let Some(project) = projects.first() {
+            for other in projects.iter().skip(1) {
+                self.desk.app.notices.push(Notice::new("message.one_project", file_name(other)));
+            }
+            self.wait_for_move();
+            self.come_along = media;
             self.open_project(project);
-        } else if !media.is_empty() {
+        } else {
+            self.import(media);
+        }
+    }
+
+    pub(crate) fn import(&mut self, media: Vec<PathBuf>) {
+        if !media.is_empty() {
             let bin = self.desk.app.bin_for_new();
             self.desk.app.look_into(FilesFor::Import(bin), media);
         }
@@ -141,14 +153,15 @@ impl Window {
         self.move_project(Move::SaveAs(file.to_path_buf()));
     }
 
-    pub(crate) fn say_what_went_wrong<T>(&mut self, done: Result<T, FileError>) -> Option<T> {
+    pub(crate) fn say_what_went_wrong<T>(&mut self, done: Result<T, FileError>, about: &str) -> Option<T> {
         done.inspect_err(|why| {
             log::error!("a project file: {why}");
-            self.desk.say(match why {
+            let label = match why {
                 FileError::Disk(_) => "message.file_disk",
                 FileError::Unreadable(_) | FileError::Broken(_) => "message.file_unreadable",
                 FileError::TooNew { .. } => "message.file_too_new",
-            });
+            };
+            self.desk.app.notices.push(Notice::new(label, about));
         })
         .ok()
     }

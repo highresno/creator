@@ -152,6 +152,10 @@ impl TopBar {
 
     /// His layouts at the far right. Gives where they begin.
     fn layouts(&mut self, ui: &mut Ui, desk: &mut Desk, bar: Rect, docking: &mut Docking) -> f32 {
+        if std::mem::take(&mut docking.names_new) {
+            let n = docking.layouts.current_place();
+            self.renames = Some((n, name_of(&docking.layouts, n)));
+        }
         let mut right = bar.right() - 8.0;
         let count = docking.layouts.all().len();
         let mut stand: Vec<_> = (0..count)

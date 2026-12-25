@@ -41,6 +41,8 @@ pub struct Window {
     is_closing: bool,
     /// Another project is on its way, or this one to another place.
     pub(crate) moving: Option<Moving>,
+    /// Files that were let go together with a project. They are taken in when it is open.
+    pub(crate) come_along: Vec<PathBuf>,
     /// The light copies stand still.
     copies_wait: bool,
     /// He has said that it may lose what it can not keep.
@@ -71,6 +73,7 @@ impl Window {
             files
         });
         let ai = folder.as_ref().map(|folder| folder.join(AI_FOLDER));
+        let films = Films::in_folder(folder.clone());
         let scenes = folder.as_ref().map(|folder| scenes_in(folder.join(SCENES_FOLDER)));
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
@@ -95,7 +98,8 @@ impl Window {
             library,
             dialogs,
             title,
-            films: Films::default(),
+            films,
+            come_along: Vec::new(),
             ai: None,
             sound,
             fonts,

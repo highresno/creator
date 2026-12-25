@@ -127,7 +127,7 @@ pub(crate) fn make(shared: &Shared, hub: &Hub, script: &Path) {
             return;
         }
         if let Some((shot, is_final)) = state.next_shot() {
-            state.is_making = true;
+            state.making = Some((shot.clone(), Instant::now()));
             drop(state);
             work.shoot(&shot, is_final);
             busy = Instant::now();
@@ -183,12 +183,13 @@ impl Work<'_> {
 
     fn shoot(&mut self, shot: &Shot, is_final: bool) {
         let path = self.shared.store.path(shot);
+        self.shared.store.begin_state(&shot.file, &shot.state, |state| self.shared.lock().is_pinned(&shot.file, state));
         let made = match path.parent().map(std::fs::create_dir_all) {
             Some(Err(why)) => Err(MakerFault::Refused(SceneFault::Failed(format!("{}: {why}", path.display())))),
             _ => self.ask(&shot.file, &shot.state, self.order(shot, &path)),
         };
         let mut state = self.shared.lock();
-        state.is_making = false;
+        state.making = None;
         let fault = match made {
             Ok(_) => {
                 state.made(shot);
@@ -280,6 +281,10 @@ impl Work<'_> {
                 return Err(refused());
             }
             self.opened = wanted;
+        }
+        if let Some(names) = answer.as_ref().ok().and_then(|a| a.get("missing")?.as_array()) {
+            let names = names.iter().filter_map(|n| n.as_str()).map(str::to_owned).collect();
+            self.shared.lock().now_missing(file, names);
         }
         answer
     }

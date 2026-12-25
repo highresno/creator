@@ -91,6 +91,8 @@ pub struct LightCopies {
 
 struct Shared {
     folder: PathBuf,
+    /// All copies together may take so much.
+    most_bytes: u64,
     state: Mutex<State>,
     changed: Condvar,
 }
@@ -120,13 +122,18 @@ struct Job {
 
 impl LightCopies {
     /// `folder` is the app's own and holds nothing else.
-    pub fn new(folder: &Path) -> Result<Self, MediaError> {
+    pub fn new(folder: &Path, most_bytes: u64) -> Result<Self, MediaError> {
         std::fs::create_dir_all(folder).map_err(|e| MediaError::disk(folder, &e))?;
         // What was left when the app was shut down in the middle of a copy.
         for path in files_in(folder)?.filter(|p| p.extension().is_some_and(|e| e == "part")) {
             let _ = std::fs::remove_file(path);
         }
-        let shared = Arc::new(Shared { folder: folder.to_owned(), state: Mutex::default(), changed: Condvar::new() });
+        let shared = Arc::new(Shared {
+            folder: folder.to_owned(),
+            most_bytes,
+            state: Mutex::default(),
+            changed: Condvar::new(),
+        });
         let own = shared.clone();
         let worker = crate::thread("light copies", move || own.work())?;
         Ok(Self { shared, worker: Some(worker) })
@@ -190,23 +197,7 @@ impl LightCopies {
 
     /// Removes the copies that were not used for longest until they take at most `most_bytes`. Those in use now stay.
     pub fn tidy(&self, most_bytes: u64) -> Result<(), MediaError> {
-        let state = self.shared.lock();
-        let used = |path: &Path| state.films.values().any(|f| matches!(&f.state, CopyState::Ready(p) if p == path));
-        let mut all: Vec<(SystemTime, u64, PathBuf)> = files_in(&self.shared.folder)?
-            .filter(|p| p.extension().is_some_and(|e| e == "mov"))
-            .filter_map(|p| p.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len(), p))))
-            .collect();
-        all.sort();
-        let mut bytes: u64 = all.iter().map(|(_, size, _)| size).sum();
-        for (_, size, path) in all {
-            if bytes <= most_bytes {
-                break;
-            }
-            if !used(&path) && std::fs::remove_file(&path).is_ok() {
-                bytes -= size;
-            }
-        }
-        Ok(())
+        self.shared.tidy(most_bytes)
     }
 }
 
@@ -233,12 +224,37 @@ impl Shared {
     fn work(&self) {
         while let Some(job) = self.next() {
             let result = self.look_after(&job);
-            let mut state = self.lock();
-            // Forgotten meanwhile: then nobody wants to know.
-            if let Some(film) = state.film(&job) {
-                film.state = result.unwrap_or_else(CopyState::Failed);
+            {
+                let mut state = self.lock();
+                // Forgotten meanwhile: then nobody wants to know.
+                if let Some(film) = state.film(&job) {
+                    film.state = result.unwrap_or_else(CopyState::Failed);
+                }
+            }
+            if let Err(why) = self.tidy(self.most_bytes) {
+                log::warn!("old light copies stay: {why}");
             }
         }
+    }
+
+    fn tidy(&self, most_bytes: u64) -> Result<(), MediaError> {
+        let state = self.lock();
+        let used = |path: &Path| state.films.values().any(|f| matches!(&f.state, CopyState::Ready(p) if p == path));
+        let mut all: Vec<(SystemTime, u64, PathBuf)> = files_in(&self.folder)?
+            .filter(|p| p.extension().is_some_and(|e| e == "mov"))
+            .filter_map(|p| p.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len(), p))))
+            .collect();
+        all.sort();
+        let mut bytes: u64 = all.iter().map(|(_, size, _)| size).sum();
+        for (_, size, path) in all {
+            if bytes <= most_bytes {
+                break;
+            }
+            if !used(&path) && std::fs::remove_file(&path).is_ok() {
+                bytes -= size;
+            }
+        }
+        Ok(())
     }
 
     fn next(&self) -> Option<Job> {

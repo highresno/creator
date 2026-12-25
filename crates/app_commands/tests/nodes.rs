@@ -319,3 +319,14 @@ fn a_layer_on_a_locked_track_loses_nothing_when_a_graph_is_changed() {
     app.change_input(&key, |i| i.hidden = true).unwrap();
     assert!(app.store.project().graph(id).unwrap().inputs[0].hidden, "that changes no layer");
 }
+
+#[test]
+fn an_input_that_a_locked_layer_uses_says_so_before_he_presses() {
+    let mut app = start();
+    app.add_input(GraphInput::value(Name::Word("port.value".into()), Value::Number(0.5))).unwrap();
+    let line = Line::Input(app.open_graph().unwrap().inputs[0].key.clone());
+    assert!(app.can_delete_line(&line).is_ok());
+    let track = app.comp().unwrap().layers().next().unwrap().track;
+    app.store.edit("set", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
+    assert!(app.can_delete_line(&line).is_err());
+}

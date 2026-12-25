@@ -1,6 +1,7 @@
 //! What the Media panel changes: files, bins and smart bins.
 
 use super::Edit;
+use crate::refs::Refs;
 use crate::{
     AnyId, Bin, BinId, ColorChoice, CompId, EditError, Filing, Filter, Home, LayerId, LayerKind, MediaId, MediaItem,
     MediaKind, Name, NewMedia, Rule, SceneSource, SmartBin, SmartBinId, Thing, Value, schema,
@@ -222,6 +223,19 @@ impl crate::Project {
             .filter(|l| l.kind.shows().is_some_and(|t| things.contains(&t)))
             .map(|l| l.id)
             .collect()
+    }
+
+    /// How many nodes, effects and other parts use any of these. Those on layers that show them are not counted.
+    pub fn parts_using(&self, things: &[Thing]) -> usize {
+        let things: BTreeSet<Thing> = things.iter().copied().collect();
+        let going: BTreeSet<Thing> = things.iter().flat_map(|t| self.inside(*t)).collect();
+        let shows = |holder: &Thing| {
+            let Thing::Layer(id) = holder else { return false };
+            self.layer(*id).and_then(|l| l.kind.shows()).is_some_and(|t| things.contains(&t))
+        };
+        let stay = self.holders().into_iter().filter(|h| !going.contains(h) && !shows(h));
+        let parts = stay.filter_map(|h| self.items(h)).flat_map(|i| i.all());
+        parts.filter(|(_, item)| item.points_at(|t| things.contains(&t))).count()
     }
 }
 

@@ -71,6 +71,26 @@ pub trait Expressions {
     }
 }
 
+/// What runs expressions, handed to whoever changes the project: then something that moves by code is where he sees it.
+#[derive(Clone, Default)]
+pub struct Runner(pub Option<std::sync::Arc<dyn Expressions + Send + Sync>>);
+
+impl std::fmt::Debug for Runner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple(stringify!(Runner)).field(&self.0.is_some()).finish()
+    }
+}
+
+impl Runner {
+    pub(crate) fn eval<'a>(&'a self, project: &'a Project) -> Eval<'a> {
+        let eval = Eval::new(project);
+        match &self.0 {
+            Some(runner) => eval.with_expressions(runner.as_ref()),
+            None => eval,
+        }
+    }
+}
+
 /// Why an expression has no result. What asked for its value has the same fault.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Fault {

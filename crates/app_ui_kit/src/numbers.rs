@@ -24,6 +24,19 @@ pub fn unit(unit: Unit) -> &'static str {
     }
 }
 
+/// The same with as many figures behind the point as `fits` has room for.
+pub fn shown_within(number: f64, decimals: u8, fits: impl Fn(&str) -> bool) -> String {
+    let all = (0..=decimals).rev().map(|places| shown(number, places));
+    let mut last = String::new();
+    for text in all {
+        if fits(&text) {
+            return text;
+        }
+        last = text;
+    }
+    last
+}
+
 /// A drag: where it is now, before it is rounded, so slow movements are not lost.
 pub fn dragged(from: f64, by: f64, spec: &ParamSpec, fine: bool) -> f64 {
     spec.held(from + by * spec.drag * if fine { 0.1 } else { 1.0 })
@@ -31,14 +44,34 @@ pub fn dragged(from: f64, by: f64, spec: &ParamSpec, fine: bool) -> f64 {
 
 /// What is shown and kept: whole steps with Ctrl, else as fine as the value is counted.
 pub fn rounded(number: f64, spec: &ParamSpec, steps: bool) -> f64 {
-    let step = if steps { spec.snap } else { 10f64.powi(-i32::from(spec.decimals.max(1))) };
+    let step = if steps { spec.snap } else { 10f64.powi(-i32::from(spec.decimals)) };
     // Dividing by a whole number gives 0.3, multiplying with 0.1 gives 0.30000000000000004.
     if step < 1.0 { (number / step).round() / (1.0 / step).round() } else { (number / step).round() * step }
 }
 
+/// Typed in a field of this unit, which may be written behind it. A percent of something that is no percent is nothing.
+pub fn typed_in(text: &str, now: f64, of: Unit) -> Option<f64> {
+    if text.contains('%') && !matches!(of, Unit::Percent | Unit::None) {
+        return None;
+    }
+    let text = text.trim().to_lowercase();
+    let own = unit(of).to_lowercase();
+    let written: &[&str] = match of {
+        Unit::Pixels => &["pixels", "pixel"],
+        Unit::Degrees => &["degrees", "degree", "deg", "\u{d7}", "x"],
+        Unit::Frames => &["frames", "frame"],
+        Unit::PerSecond => &["/s"],
+        Unit::Millimeters => &["mm"],
+        Unit::None | Unit::Percent | Unit::Decibel => &[],
+    };
+    let units = written.iter().copied().chain(Some(&*own).filter(|u| !u.is_empty()));
+    let number = units.into_iter().find_map(|u| text.strip_suffix(u)).unwrap_or(&text);
+    typed(number, now)
+}
+
 /// `24`, `20*2`, `(3+4)/2`, and from what it is now: `+10`, `*2`, `/3`. A minus first is a negative number.
 pub fn typed(text: &str, now: f64) -> Option<f64> {
-    let mut clean: String = text.trim().replace(',', ".").to_lowercase();
+    let mut clean: String = text.trim().replace(',', ".").replace('\u{2212}', "-").to_lowercase();
     for unit in ["px", "%", "\u{b0}", "db"] {
         clean = clean.replace(unit, "");
     }
@@ -140,6 +173,31 @@ mod tests {
     }
 
     #[test]
+    fn figures_behind_the_point_go_before_the_name_does() {
+        let within = |letters: usize| shown_within(1234.567, 2, |text| text.chars().count() <= letters);
+        assert_eq!([within(9), within(4)], [shown(1234.567, 2), shown(1234.567, 0)]);
+        assert_eq!(within(1), shown(1234.567, 0), "and then it is cut where all see it");
+    }
+
+    #[test]
+    fn the_unit_of_the_field_can_be_written() {
+        let all = [
+            ("35 mm", Unit::Millimeters, Some(35.0)),
+            ("90 deg", Unit::Degrees, Some(90.0)),
+            ("2\u{d7}", Unit::Degrees, Some(2.0)),
+            ("12 frames", Unit::Frames, Some(12.0)),
+            ("3 /s", Unit::PerSecond, Some(3.0)),
+            ("\u{2212}5", Unit::None, Some(-5.0)),
+            ("50%", Unit::Percent, Some(50.0)),
+            ("50%", Unit::Pixels, None),
+            ("35 mm", Unit::Pixels, None),
+        ];
+        for (text, unit, wanted) in all {
+            assert_eq!(typed_in(text, 1.0, unit), wanted, "{text}");
+        }
+    }
+
+    #[test]
     fn a_place_can_be_a_part_of_the_whole() {
         assert_eq!(typed_place("50%", 0.0, 1920.0), Some(960.0));
         assert_eq!(typed_place("100/4 %", 0.0, 1920.0), Some(480.0));
@@ -161,6 +219,7 @@ mod tests {
         assert_eq!(dragged(10.0, 10.0, &spec, true), 10.5);
         assert_eq!(dragged(90.0, 500.0, &spec, false), 100.0);
         assert_eq!(rounded(13.7, &spec, true), 15.0);
-        assert_eq!(rounded(0.299_999, &spec, false), 0.3);
+        assert_eq!(rounded(13.7, &spec, false), 14.0);
+        assert_eq!(rounded(0.299_999, &spec.feel(0.5, 5.0, 1), false), 0.3);
     }
 }

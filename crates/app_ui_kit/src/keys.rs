@@ -46,10 +46,18 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
             _ => {
                 let twice = pressed_twice(ctx, &key).then(|| command_for(&format!("{key} {key}"), panel, &desk.app));
                 if let Some(command) = twice.flatten().or_else(|| command_for(&key, panel, &desk.app)) {
+                    say_why_not(desk, command);
                     desk.run(command);
                 }
             }
         }
+    }
+}
+
+/// Delete on something that always has to be there. For other keys the grey button says it.
+fn say_why_not(desk: &mut Desk, command: &str) {
+    if let Some(why) = desk.why_not(command).filter(|why| why.0 == "not_for_this_node") {
+        desk.refuse(&why);
     }
 }
 

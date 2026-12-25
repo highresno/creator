@@ -74,7 +74,7 @@ fn without_auto_key_a_change_between_keys_is_seen_until_the_playhead_moves() {
     let steps = b.app.store.steps();
     b.app.go_to(Frame(6));
     b.app.go_to(Frame(5));
-    assert_eq!((b.shown("opacity"), b.app.store.steps()), (50.0, steps));
+    assert_eq!((b.shown("opacity"), b.app.store.steps()), (50.0, steps - 1), "a step that is gone is nothing to undo");
     // Where there is a key, the change is of that one.
     b.app.go_to(Frame(10));
     b.set("opacity", 80.0);

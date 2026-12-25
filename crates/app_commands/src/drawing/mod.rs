@@ -16,7 +16,7 @@ mod text_box;
 pub use direct::{GradientLine, Under};
 pub use holder::{MASK, ToolShape};
 pub use make::{Landed, Target};
-pub(crate) use make::{add_mask_on, can_be_masked, is_outline, use_mask};
+pub(crate) use make::{add_mask_on, is_outline, use_mask};
 pub use snap::GuideLine;
 pub use text_box::{Edges, RangeHandle};
 

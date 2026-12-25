@@ -167,6 +167,9 @@ fn row(
     let is_picked = matches!(of, Of::Input(i) if picked.is_some_and(|p| p.key == i.key));
     let painter = ui.painter();
     let is_carried = reorder::carried(ui.ctx(), inputs_list()).is_some_and(|c| c.contains(&n));
+    if response.hovered() {
+        desk.app.session.nodes.over_line = Some(of.line());
+    }
     if response.hovered() || is_picked || is_carried {
         painter.rect_filled(rect, tokens::SQUARE, tokens::surface_raised());
     }
@@ -215,6 +218,9 @@ fn outputs(ui: &mut Ui, desk: &mut Desk, graph: &Graph, (entries, list): (&[Entr
         let (Some(entry), Some(rect)) = (entries.get(n), order.places.get(n)) else { continue };
         let response = ui.interact(*rect, ui.scope_id().with(("output", &entry.key)), Sense::click_and_drag());
         reorder::grab(id, &response, n, &[]);
+        if response.hovered() {
+            desk.app.session.nodes.over_line = Some(Line::Output(entry.key.clone()));
+        }
         if response.hovered() || order.carried.contains(&n) {
             ui.painter().rect_filled(*rect, tokens::SQUARE, tokens::surface_raised());
         }
@@ -282,7 +288,10 @@ fn rename_row(m: &mut Menu<'_>, ctx: &Context, graph: &Graph, line: &Line, name:
 }
 
 fn delete_row(m: &mut Menu<'_>, desk: &mut Desk, line: &Line, label: &str) {
-    if m.row(&Row { words: app_labels::text(label), danger: true, ..Row::default() }) == Pointed::Chosen {
+    let why_not = desk.app.can_delete_line(line).err().and_then(|why| app_labels::key("reason", why.0));
+    let caption = why_not.map_or("", app_labels::text);
+    let row = Row { words: app_labels::text(label), caption, grey: why_not.is_some(), danger: true, ..Row::default() };
+    if m.row(&row) == Pointed::Chosen {
         let done = desk.app.delete_line(line);
         desk.check(done);
     }

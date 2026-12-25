@@ -13,10 +13,11 @@ use std::rc::Rc;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Change {
     /// This far in the picture. What stands in space keeps its distance to who looks.
-    Move(Point),
+    Move(Point, Given),
     /// This far in the space of the comp.
-    Shift(Spot),
-    /// So many times larger along its own axes, around its anchor.
+    Shift(Spot, Given),
+    /// So many times larger along its own axes, around its anchor. What has no size gets as many percent as another gets
+    /// more.
     Grow(Point),
     /// This many percent wide or high, with the same shape as before; only the way named.
     GrowTo(f64, Option<Way>),
@@ -30,11 +31,20 @@ pub enum Change {
     Anchor(Point),
 }
 
+/// Where a change comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Given {
+    /// It lands on whole pixels of the comp.
+    Hand,
+    /// He wrote it, so it goes just as far.
+    Number,
+}
+
 impl Change {
     fn is_nothing(self) -> bool {
         match self {
-            Self::Move(by) | Self::Anchor(by) => by == [0.0; 2],
-            Self::Shift(by) => by == [0.0; 3],
+            Self::Move(by, _) | Self::Anchor(by) => by == [0.0; 2],
+            Self::Shift(by, _) => by == [0.0; 3],
             Self::Grow(by) => by == [1.0; 2],
             Self::Deepen(by) => by == 1.0,
             Self::Turn(by) | Self::Tilt(_, by) => by == 0.0,
@@ -203,9 +213,19 @@ impl Values {
     }
 }
 
-/// In whole pixels, but what did not move keeps its parts of one.
-fn moved(was: f64, by: f64) -> f64 {
-    if by.abs() < 1e-4 { was } else { (was + by).round() }
+/// How far it goes, so that it lands on a whole pixel. What does not move keeps its parts of one.
+fn to_whole(was: f64, by: f64) -> f64 {
+    if by.abs() < 1e-4 { 0.0 } else { (was + by).round() - was }
+}
+
+/// Without what working it out adds far behind the point.
+fn plus(was: f64, by: f64) -> f64 {
+    if by.abs() < 1e-9 { was } else { ((was + by) * 1e6).round() / 1e6 }
+}
+
+/// So many times larger.
+fn grown(was: f64, by: f64) -> f64 {
+    tenths(if was == 0.0 { ((by - 1.0) * 100.0).max(0.0) } else { was * by })
 }
 
 impl App {
@@ -331,17 +351,34 @@ impl App {
 impl Start {
     /// The change as a move in the space its position is counted in. `None` = it is another change.
     fn way(&self, change: Change) -> Option<Spot> {
+        let (Change::Move(_, given) | Change::Shift(_, given)) = change else { return None };
+        // It is the place in the comp that is whole, for what it hangs on may be larger or turned.
+        let whole = |was: Spot, by: Spot| {
+            let to = |(was, by): (f64, f64)| if given == Given::Hand { to_whole(was, by) } else { by };
+            let ([a, b, c], [x, y, z]) = (was, by);
+            [(a, x), (b, y), (c, z)].map(to)
+        };
+        let [px, py] = self.written.position;
         match (change, self.above) {
-            (Change::Move(by) | Change::Shift([by @ .., _]), Above::Flat(_, back)) => {
-                let ([x, y], [x0, y0]) = (back.point(by), back.point([0.0; 2]));
+            (Change::Move([x, y], _) | Change::Shift([x, y, _], _), Above::Flat(to, back)) => {
+                let [cx, cy] = to.point([px, py]);
+                let [x, y, _] = whole([cx, cy, 0.0], [x, y, 0.0]);
+                let ([x, y], [x0, y0]) = (back.point([x, y]), back.point([0.0; 2]));
                 Some([x - x0, y - y0, 0.0])
             }
-            // Along the picture, as far there as the pointer went.
-            (Change::Move([x, y]), Above::Space { back, view, spot }) => {
-                let far = Some(view.depth(spot) / view.distance).filter(|far| *far > NEAREST).unwrap_or(1.0);
-                Some(back.direction(view.place().direction([x * far, y * far, 0.0])))
+            (_, Above::Space { back, view, spot }) => {
+                let by = match change {
+                    Change::Shift(by, _) => by,
+                    // Along the picture, as far there as the pointer went.
+                    Change::Move([x, y], _) => {
+                        let far = Some(view.depth(spot) / view.distance).filter(|far| *far > NEAREST).unwrap_or(1.0);
+                        view.place().direction([x * far, y * far, 0.0])
+                    }
+                    _ => return None,
+                };
+                let was = back.inverse().unwrap_or(Space::IDENTITY).point([px, py, self.written.away]);
+                Some(back.direction(whole(was, by)))
             }
-            (Change::Shift(by), Above::Space { back, .. }) => Some(back.direction(by)),
             _ => None,
         }
     }
@@ -470,8 +507,8 @@ impl Start {
             if self.carried {
                 return Ok(());
             }
-            let ([px, py], to_z) = (was.position, moved(was.away, z));
-            let to = [moved(px, x), moved(py, y)];
+            let ([px, py], to_z) = (was.position, plus(was.away, z));
+            let to = [plus(px, x), plus(py, y)];
             if to != was.position {
                 set("position", Value::Pair(to))?;
             }
@@ -484,10 +521,10 @@ impl Start {
             {
                 Ok(())
             }
-            Change::Move(_) | Change::Shift(_) => Ok(()),
-            Change::Grow([x, y]) => set("scale", Value::Pair([was.scale[0] * x, was.scale[1] * y].map(tenths))),
+            Change::Move(..) | Change::Shift(..) => Ok(()),
+            Change::Grow([x, y]) => set("scale", Value::Pair([grown(was.scale[0], x), grown(was.scale[1], y)])),
             Change::GrowTo(percent, Some(Way::Z)) if is_deep => set("scale_z", Value::Number(tenths(percent))),
-            Change::Deepen(by) if is_deep => set("scale_z", Value::Number(tenths(was.deep * by))),
+            Change::Deepen(by) if is_deep => set("scale_z", Value::Number(grown(was.deep, by))),
             Change::GrowTo(_, Some(Way::Z)) | Change::Deepen(_) => Ok(()),
             Change::GrowTo(percent, way) => {
                 let [x, y] = was.scale;

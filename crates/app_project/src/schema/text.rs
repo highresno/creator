@@ -38,7 +38,9 @@ pub static TEXT: &[ParamSpec] = &[
     percent("word_spacing", 0.0),
     pixels("baseline", 0.0).per_letter(),
     pixels("paragraph_spacing", 0.0),
-    pixels("indent", 0.0),
+    // In the middle of a point there is no side to go in from.
+    pixels("indent", 0.0)
+        .counts_when(Any(&[Is("align", &["left", "right", "justify"]), Is("box", &["auto", "fixed", "shrink"])])),
     ParamSpec::choice("box", &["point", "auto", "fixed", "shrink"], "point").apart(),
     pixels("box_width", 1000.0).at_least(1.0).feel(1.0, 10.0, 1).when(Is("box", &["auto", "fixed", "shrink"])),
     pixels("box_height", 400.0).at_least(1.0).feel(1.0, 10.0, 1).when(Is("box", &["fixed", "shrink"])),
@@ -134,6 +136,7 @@ pub static ANIMATORS: &[ItemSpec] = &[ItemSpec {
         number("seed", 1.0)
             .range(0.0, 9999.0)
             .feel(0.1, 1.0, 0)
+            .counted()
             .when(Any(&[Is("order", &["random"]), Is("timing", &["wiggle"])])),
         ParamSpec::new("anchor", DefaultValue::Pair(50.0, 50.0))
             .unit(Unit::Percent)

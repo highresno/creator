@@ -1,6 +1,6 @@
 use super::Edit;
 use crate::refs::Refs;
-use crate::{Address, EditError, Eval, Key, Prop, Thing};
+use crate::{Address, EditError, Key, Prop, Thing};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -114,7 +114,15 @@ impl Edit<'_> {
 
     /// The same movement without what it follows: a key wherever it or a source has one.
     pub(super) fn without_drivers(&mut self, before: &crate::Project, at: &Address, prop: &Prop, frame: Frame) -> Prop {
-        let eval = Eval::new(before);
+        // Its own code stays on it and runs after this.
+        let mut plain = before.clone();
+        if prop.expression.is_some()
+            && let Ok(own) = Edit::new(&mut plain).prop(at)
+        {
+            own.expression = None;
+        }
+        let runner = self.runner.clone();
+        let eval = runner.eval(&plain);
         let mut frames = BTreeSet::new();
         key_frames(before, at, before.fps_of(at.owner), &mut frames);
         let value = |f| eval.on_frame(at, f).unwrap_or_else(|| prop.keyed_value(frame.0 as f64));

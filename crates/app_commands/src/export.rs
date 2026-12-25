@@ -54,8 +54,8 @@ pub enum ExportProgress {
     /// He has asked for it to stop.
     Stopping,
     Done(PathBuf),
-    /// Why, as the code of its words.
-    Failed(&'static str),
+    /// Why, as the code of its words, and what it is about: a file, for example.
+    Failed(&'static str, String),
 }
 
 impl ExportProgress {

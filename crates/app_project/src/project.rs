@@ -461,13 +461,19 @@ impl Project {
     /// Those that have a row now, in every panel. The ONE place that knows which values come and go with a choice.
     pub fn rows(&self, owner: Thing) -> Vec<Cow<'static, ParamSpec>> {
         let Some(params) = self.params(owner) else { return Vec::new() };
+        // There is nothing of an empty layer to fade or to lay on others.
+        let is_empty = matches!(owner, Thing::Layer(id) if self.layer(id).is_some_and(|l| l.kind == LayerKind::Empty));
+        let fades = |s: &ParamSpec| schema::TRANSFORM.iter().take(schema::FADE).any(|f| f.key == s.key);
         let here = |s: &ParamSpec| match s.shown {
             schema::Shown::Film(key) => self.points_at_film(params.get(key).map(|p| &p.base)),
             schema::Shown::Spreads(_) => self.spreads(owner),
             schema::Shown::Heard => self.is_heard(owner),
             _ => true,
         };
-        self.specs(owner).into_iter().filter(|s| !s.hidden && s.shown.holds(params) && here(s)).collect()
+        self.specs(owner)
+            .into_iter()
+            .filter(|s| !s.hidden && s.shown.holds(params) && here(s) && !(is_empty && fades(s)))
+            .collect()
     }
 
     /// Does it do anything as its neighbours are now? Its row is grey if not.

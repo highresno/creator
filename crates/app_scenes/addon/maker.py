@@ -40,10 +40,11 @@ class Maker:
     def __init__(self):
         self.loaded = None
         self.own = {}
+        self.missing = []
 
     def answer(self, ask):
         self.load(ask["open"], ask["state"])
-        return getattr(self, "do_" + ask["do"])(ask)
+        return {**getattr(self, "do_" + ask["do"])(ask), "missing": self.missing}
 
     def load(self, path, state):
         if self.loaded == (path, state):
@@ -63,6 +64,7 @@ class Maker:
             for node in tree.nodes:
                 if node.bl_idname == "CompositorNodeOutputFile":
                     node.mute = True
+        self.missing = missing_files()
         self.loaded = (path, state)
 
     def scene(self, ask):
@@ -83,7 +85,8 @@ class Maker:
             for marker in scene.timeline_markers:
                 marker.camera = None
         elif scene.camera is None and not any(m.camera for m in scene.timeline_markers):
-            raise Refused("no_camera", scene.name)
+            has_one = any(thing.type == "CAMERA" for thing in scene.objects)
+            raise Refused("no_camera" if has_one else "without_camera", scene.name)
         for window in bpy.context.window_manager.windows:
             window.scene = scene
         return scene
@@ -135,6 +138,17 @@ class Maker:
                     at = things.setdefault(thing.name, [])
                     at.append(rows(thing.evaluated_get(graph).matrix_world))
         return {"camera": camera, "things": [{"name": n, "at": at} for n, at in things.items()]}
+
+
+def missing_files():
+    """Pictures and libraries the file uses that are not on the disk. Without a word they come out pink, or not at all."""
+    gone = [bpy.path.abspath(library.filepath, library=library.parent) for library in bpy.data.libraries]
+    for image in bpy.data.images:
+        if image.source in {"FILE", "SEQUENCE", "MOVIE", "TILED"} and image.filepath and image.packed_file is None:
+            path = bpy.path.abspath(image.filepath, library=image.library)
+            tiles = [str(tile.number) for tile in image.tiles] if image.source == "TILED" else ["1001"]
+            gone.append(path.replace("<UDIM>", tiles[0]))
+    return sorted({os.path.basename(path) for path in gone if not os.path.isfile(path)})
 
 
 def settings_of(scene):

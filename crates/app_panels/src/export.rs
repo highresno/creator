@@ -1,6 +1,6 @@
 //! The window for making a film: what of, which kind, where to, and how far it has come.
 
-use app_commands::{ExportProgress, FileRequest, FilmKind};
+use app_commands::{ExportProgress, FileRequest, FilmKind, Notice};
 use app_labels::text as label;
 use app_ui_kit::buttons::{dropdown, small_dropdown, switch, tip, word_button};
 use app_ui_kit::dialog::Opened;
@@ -96,7 +96,7 @@ fn end(ui: &Ui, desk: &mut Desk, room: Rect) {
     let said = |words: &str| say(words, tokens::TEXT_MUTED);
     let now = desk.app.export.progress.clone();
     match &now {
-        ExportProgress::None | ExportProgress::Failed(_) => {
+        ExportProgress::None | ExportProgress::Failed(..) => {
             // It stands there until he tries again: he may not have been here when it stopped.
             say(&state(&now).0, tokens::DANGER);
             if press("export.start", true) {
@@ -112,6 +112,8 @@ fn end(ui: &Ui, desk: &mut Desk, room: Rect) {
         ExportProgress::Working { .. } => {
             let (words, bar) = left.split_top_bottom_at_y(left.bottom() - tokens::SPACE_2);
             let (far, part) = state(&now);
+            // Else it looks the same as when it has stopped for good.
+            let far = [far].into_iter().chain(crate::scenes::waits(desk)).collect::<Vec<_>>().join(" \u{b7} ");
             text_in(ui.painter(), words, Align2::LEFT_CENTER, &far, Type::Number, tokens::TEXT);
             progress(ui.painter(), bar, part.unwrap_or_default());
             if press("export.cancel", false) {
@@ -140,12 +142,15 @@ pub(crate) fn state(now: &ExportProgress) -> (String, Option<f32>) {
         }
         ExportProgress::Stopping => words("export.stopping"),
         ExportProgress::Done(_) => words("export.done"),
-        ExportProgress::Failed(why) => (format!("{} \u{b7} {}", label("export.failed"), label(why)), None),
+        ExportProgress::Failed(why, about) => {
+            let why = Notice::new(why, about.as_str()).text();
+            (format!("{} \u{b7} {why}", label("export.failed")), None)
+        }
     }
 }
 
 /// 75 s as `1:15`.
-fn length(seconds: f64) -> String {
+pub(crate) fn length(seconds: f64) -> String {
     app_time::format_clock(seconds.ceil().max(0.0) as u64)
 }
 

@@ -63,6 +63,8 @@ struct Open {
     typing: bool,
     /// What it was when he began to drag a number.
     held: Option<(Picked, f64)>,
+    /// He wrote the whole colour and pressed Enter: that is the one.
+    written: bool,
     naming: Option<swatches::Naming>,
 }
 
@@ -111,6 +113,7 @@ pub fn open(ctx: &Context, asked: &Asked<'_>) {
         typed: None,
         typing: false,
         held: None,
+        written: false,
         naming: None,
     };
     ctx.data_mut(|d| d.insert_temp(slot(), new));
@@ -194,7 +197,7 @@ pub fn show(ui: &Ui, desk: &mut Desk) {
         ctx.input(|i| i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| whole.contains(p)));
     let outside = outside && !menu && !now.new && !from_picture.over;
     now.new = false;
-    if outside || (!busy && keys::entered(ctx)) {
+    if outside || now.written || (!busy && keys::entered(ctx)) {
         close(ctx, desk, &now, Answer::Kept);
         if outside {
             ctx.data_mut(|d| d.insert_temp(closed(), Some(now.id)));

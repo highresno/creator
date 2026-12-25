@@ -107,6 +107,8 @@ fn progress(now: &ExportProgress) -> Json {
         }
         ExportProgress::Stopping => json!({ "state": "stopping" }),
         ExportProgress::Done(path) => json!({ "state": "done", "file": path }),
-        ExportProgress::Failed(why) => json!({ "state": "failed", "why": app_labels::text(why) }),
+        ExportProgress::Failed(why, about) => {
+            json!({ "state": "failed", "why": app_labels::text(why), "about": about })
+        }
     }
 }

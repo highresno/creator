@@ -53,6 +53,8 @@ impl ExportError {
             Self::Picture { fault: PictureFault::File { error, .. }, .. } => error.code(),
             Self::Picture { .. } => "error.export.picture",
             Self::Sound { .. } => "error.export.sound",
+            Self::Film(MediaError::Missing(_)) => "error.export.no_folder",
+            Self::Film(MediaError::Disk(_)) => "error.export.folder",
             Self::Film(error) => error.code(),
             Self::Canceled => "error.export.canceled",
             Self::Stopped => "error.export.stopped",

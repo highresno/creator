@@ -7,6 +7,7 @@ use app_project::ScenePass;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 /// One picture the 3D program can make: all its passes come in one file.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -73,8 +74,8 @@ pub(crate) struct State {
     pub never: HashSet<Key>,
     /// To be made ready when nothing else is asked for.
     pub finals: VecDeque<Shot>,
-    /// A picture is being made just now.
-    pub is_making: bool,
+    /// The picture that is being made just now, and since when.
+    pub making: Option<(Shot, Instant)>,
     pub finals_done: usize,
     pub finals_failed: usize,
     /// Every pass that has been asked for, so they are all made at once.
@@ -82,6 +83,10 @@ pub(crate) struct State {
     pub faults: HashMap<(Arc<Path>, Arc<str>, View), SceneFault>,
     /// What went wrong since he was told last, and in which scene.
     pub news: Vec<(String, SceneFault)>,
+    /// What each file uses that is not on the disk, by name.
+    pub missing: HashMap<Arc<Path>, Vec<String>>,
+    /// Those of them he has not been told about.
+    pub new_missing: Vec<(Arc<Path>, Vec<String>)>,
     /// The program itself can not be had.
     pub no_program: Option<SceneFault>,
     pub crashes: HashMap<Shot, u32>,
@@ -106,6 +111,18 @@ impl State {
             return Some(SceneFault::Missing(file.display().to_string()));
         };
         self.faults.get(&(file.clone(), now.clone(), view.clone())).or(self.no_program.as_ref()).cloned()
+    }
+
+    /// The program has said what it could not find for this file.
+    pub fn now_missing(&mut self, file: &Arc<Path>, names: Vec<String>) {
+        if self.missing.get(file).map_or(&[][..], Vec::as_slice) == names {
+            return;
+        }
+        if !names.is_empty() {
+            self.new_missing.push((file.clone(), names.clone()));
+        }
+        self.missing.insert(file.clone(), names);
+        self.round += 1;
     }
 
     /// The best there is of it in memory.

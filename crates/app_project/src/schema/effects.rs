@@ -70,7 +70,7 @@ const fn degrees(key: &'static str) -> ParamSpec {
 
 /// How many. Whole numbers.
 const fn count(key: &'static str, default: f64, drag: f64) -> ParamSpec {
-    ParamSpec::number(key, default).feel(drag, 1.0, 0)
+    ParamSpec::number(key, default).feel(drag, 1.0, 0).counted()
 }
 
 /// As on a layer.
@@ -136,7 +136,17 @@ pub fn main_value(kind: &str) -> Option<&'static ParamSpec> {
 
 pub static EFFECTS: &[ItemSpec] = &[
     // Cuts the layer where it stands in the list: effects after it see the cut layer.
-    ItemSpec { key: "mask", category: "mask", params: &[MASK, MASK_FEATHER, MASK_EXPAND, MASK_INVERT, MASK_OPACITY] },
+    ItemSpec {
+        key: "mask",
+        category: "mask",
+        params: &[
+            MASK,
+            MASK_FEATHER.when(MASKED),
+            MASK_EXPAND.when(MASKED),
+            MASK_INVERT.when(MASKED),
+            MASK_OPACITY.when(MASKED),
+        ],
+    },
     // The panel and Properties draw the picker of the graph themselves, with its name and its users.
     ItemSpec { key: GRAPH_EFFECT, category: "utility", params: &[ParamSpec::picker(GRAPH, ThingKind::Graph).hidden()] },
     // ---------- blur ----------

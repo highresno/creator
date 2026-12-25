@@ -228,7 +228,7 @@ fn a_file_that_goes_says_how_many_layers_went_with_it() {
     p.pick(&["Sea wide.mov"]);
     p.run("media.delete");
     assert_eq!(p.app.comp().unwrap().layers().count(), 0);
-    assert!(p.app.notices[0].text().contains('1'), "{:?}", p.app.notices[0].text());
+    assert_eq!(p.app.notices[0].label, "message.layer_went_too");
 }
 
 #[test]

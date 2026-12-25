@@ -189,7 +189,9 @@ impl Columns {
         }
         // One number leaves the room of the other for the name.
         let is_one = field.spec.control() == Control::NumberField && field.spec.unit != Unit::Degrees;
-        let most = if is_one { block * 0.7 } else { (block - link) / 2.0 - tokens::SPACE_3 }.max(usual);
+        // Some letters of the name always have room.
+        let least = tokens::NAME_LEAST;
+        let most = if is_one { (block * 0.7).min(block - least) } else { (block - link - least) / 2.0 }.max(usual);
         Self { pair: Some([need.min(most), link]) }
     }
 

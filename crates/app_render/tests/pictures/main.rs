@@ -6,6 +6,7 @@ mod colors;
 mod effects;
 mod exact;
 mod films;
+mod formulas;
 mod graph_numbers;
 mod graphs;
 mod layers;
