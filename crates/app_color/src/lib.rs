@@ -87,6 +87,10 @@ pub const PLAIN: &Profile = &new("rec709", Group::Display, Curve::Srgb, SAME);
 
 const SAME: Matrix = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 const P3: Matrix = [[1.22494, -0.22494, 0.0], [-0.042057, 1.042057, 0.0], [-0.019638, -0.078636, 1.098274]];
+const ADOBE_RGB: Matrix = [[1.398356, -0.398356, 0.0], [0.0, 1.0, 0.0], [0.0, -0.042929, 1.042929]];
+/// Its white is that of paper (D50), brought to ours as ICC does it (Bradford).
+const PROPHOTO: Matrix =
+    [[2.034381, -0.727636, -0.306745], [-0.228826, 1.231743, -0.002917], [-0.008559, -0.153267, 1.161826]];
 const REC2020: Matrix =
     [[1.660491, -0.587641, -0.07285], [-0.12455, 1.1329, -0.008349], [-0.018151, -0.100579, 1.11873]];
 
@@ -119,6 +123,8 @@ const FINISHED: &[Profile] = &[
     new("srgb", Group::Display, Curve::Srgb, SAME),
     new("display_p3", Group::Display, Curve::Srgb, P3),
     new("rec2020", Group::Display, Curve::Srgb, REC2020),
+    new("adobe_rgb", Group::Display, Curve::AdobeRgb, ADOBE_RGB),
+    new("prophoto", Group::Display, Curve::ProPhoto, PROPHOTO),
     new("linear", Group::Display, Curve::Linear, SAME),
     new("rec2100_pq", Group::Hdr, Curve::Pq, REC2020),
     new("rec2100_hlg", Group::Hdr, Curve::Hlg, REC2020),

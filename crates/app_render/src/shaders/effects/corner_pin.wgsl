@@ -16,10 +16,5 @@ fn main(in: At) -> @location(0) vec4f {
         return vec4f(0.0);
     }
     let inside = clamp(min(at, 1.0 - at) / step + 0.5, vec2f(0.0), vec2f(1.0));
-    var sum = vec4f(0.0);
-    for (var i = 0; i < 4; i++) {
-        let part = vec2f(f32(i & 1), f32(i >> 1u)) * 0.5 - 0.25;
-        sum += read(picture_0, at + across * part.x + down * part.y);
-    }
-    return sum * 0.25 * inside.x * inside.y;
+    return read_all(picture_0, at, across, down) * inside.x * inside.y;
 }

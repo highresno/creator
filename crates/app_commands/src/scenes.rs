@@ -180,8 +180,18 @@ impl App {
         files.into_iter().map(whole).collect()
     }
 
-    fn ask_about(&self, ask: Option<FilesFor>, file: PathBuf) {
+    fn ask_about(&mut self, ask: Option<FilesFor>, file: PathBuf) {
+        if ask.is_some() {
+            self.say_if_busy();
+        }
         self.ask_scenes(move |link| Answer::File { ask, scenes: link.look_into(&file), file });
+    }
+
+    /// He asked for something and nothing will be seen of it yet: the 3D program does one thing at a time.
+    fn say_if_busy(&mut self) {
+        if self.scenes.link().is_some_and(|link| link.is_busy()) {
+            self.notices.push(Notice::new("message.scene_waits", ""));
+        }
     }
 
     fn ask_scenes(&self, ask: impl FnOnce(&SceneLink) -> Answer + Send + 'static) {
@@ -363,6 +373,7 @@ impl App {
         let shown = self.scene_targets().into_iter();
         let shown: Vec<_> = shown.filter_map(|l| Some((l, scene_of(project, l)?.clone()))).collect();
         self.scenes.asked += 1;
+        self.say_if_busy();
         let asked_with = self.at_hand();
         self.ask_scenes(move |link| {
             let all = shown.into_iter().map(|(layer, item)| (layer, link.tracks(&item))).collect();
@@ -395,6 +406,7 @@ impl App {
         if new.is_empty() {
             return Ok(());
         }
+        let is_exact = new.iter().all(|(shown, tracks)| tracks.fits(self.store.project(), *shown));
         let made = self.store.edit("scene.add_layers", self.place(), |e| {
             let mut made = Vec::new();
             for (shown, tracks) in new {
@@ -404,6 +416,9 @@ impl App {
         })?;
         if is_still_there {
             self.pick(made);
+        }
+        if !is_exact {
+            self.notices.push(Notice::new("message.scene_camera_apart", ""));
         }
         Ok(())
     }
@@ -490,5 +505,42 @@ mod tests {
         app.add_tracks(&all, &asked_with).unwrap();
         assert_eq!(app.comp().unwrap().layers().count(), 4, "they are there");
         assert_eq!((app.session.picked.len(), app.session.active), (1, solid), "but he goes on with his own");
+    }
+
+    #[test]
+    fn the_lens_follows_how_wide_the_scene_is_shown() {
+        let added = |size: [u32; 2], change: &dyn Fn(&mut App, Thing)| {
+            let (mut app, layer, all) = scene();
+            let comp = app.comp().unwrap().id;
+            app.store.edit("size", app.place(), |e| e.comp(comp).map(|c| c.size = size)).unwrap();
+            change(&mut app, Thing::Layer(layer));
+            app.add_tracks(&all, &app.at_hand()).unwrap();
+            let project = app.store.project();
+            let camera = project.comp(comp).unwrap().layers().find(|l| l.kind == LayerKind::Camera).unwrap().id;
+            let focal = app_project::Eval::new(project).number(
+                Thing::Layer(camera),
+                "focal",
+                app_project::Moment::new(comp, Frame(0)),
+            );
+            (focal, app.notices.iter().any(|n| n.label == "message.scene_camera_apart"))
+        };
+        let placed = |scale: f64, x: f64| {
+            move |app: &mut App, layer: Thing| {
+                let set = |param: &'static str, value: [f64; 2]| {
+                    (app_project::Address::new(layer, param), app_project::Value::Pair(value))
+                };
+                let all = [set("scale", [scale; 2]), set("anchor", [32.0, 18.0]), set("position", [x, 64.0])];
+                let done = app.store.edit("set", app.place(), |e| {
+                    all.into_iter()
+                        .try_for_each(|(at, value)| e.prop(&at).map(|p| *p = app_project::Prop::fixed(value)))
+                });
+                done.unwrap();
+            }
+        };
+        // 64 wide in a comp of 64, and the same made twice as wide to fill the height of a square one.
+        let (whole, twice) = (added([64, 128], &placed(100.0, 32.0)), added([64, 128], &placed(200.0, 32.0)));
+        assert!((twice.0 - whole.0 * 2.0).abs() < 1e-6, "{} should be twice {}", twice.0, whole.0);
+        assert!(!whole.1 && !twice.1);
+        assert!(added([64, 128], &placed(100.0, 40.0)).1, "he is told that it can not fit");
     }
 }

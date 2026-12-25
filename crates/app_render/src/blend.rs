@@ -7,7 +7,12 @@ use app_project::schema::BLEND_MODES;
 
 enum On {
     Light,
+    /// Worked out up to white. Light above it in what lies below goes through as white does.
     Display,
+    /// The same, but the light is that of what is laid over.
+    DisplayOver,
+    /// Nothing is left above white: it only gives black and white.
+    DisplayWhole,
 }
 
 /// In the order of `BLEND_MODES`.
@@ -30,7 +35,8 @@ const FORMULAS: &[(&str, On, &str)] = &[
     ("linear_light", On::Display, "clamp(a + 2.0 * b - ONE, ZERO, ONE)"),
     ("vivid_light", On::Display, "select(dodge(a, 2.0 * b - ONE), burn(a, 2.0 * b), b < HALF)"),
     ("pin_light", On::Display, "select(max(a, 2.0 * b - ONE), min(a, 2.0 * b), b < HALF)"),
-    ("hard_mix", On::Display, "step(vec3f(0.9999), a + b)"),
+    // As near white as the pictures between can say it.
+    ("hard_mix", On::DisplayWhole, "step(vec3f(0.998), a + b)"),
     ("difference", On::Light, "abs(a - b)"),
     ("exclusion", On::Light, "a + b - 2.0 * a * b"),
     ("subtract", On::Light, "max(a - b, ZERO)"),
@@ -38,7 +44,7 @@ const FORMULAS: &[(&str, On, &str)] = &[
     ("hue", On::Display, "with_light(with_saturation(b, saturation_of(a)), light_of(a))"),
     ("saturation", On::Display, "with_light(with_saturation(a, saturation_of(b)), light_of(a))"),
     ("color", On::Display, "with_light(b, light_of(a))"),
-    ("luminosity", On::Display, "with_light(a, light_of(b))"),
+    ("luminosity", On::DisplayOver, "with_light(a, light_of(b))"),
 ];
 
 pub(crate) const NORMAL: usize = 0;
@@ -50,11 +56,17 @@ pub(crate) fn number(mode: &str) -> usize {
 
 /// `blend_over(mode, below, above)` in the language of the card.
 pub(crate) fn shader() -> String {
-    let cases = FORMULAS.iter().enumerate().map(|(i, (_, on, formula))| match on {
-        On::Light => format!("case {i}u: {{ return {formula}; }}\n"),
-        On::Display => format!("case {i}u: {{ return on_display({i}u, to_display(a0), to_display(b0)); }}\n"),
+    let cases = FORMULAS.iter().enumerate().map(|(i, (_, on, formula))| {
+        let shown = format!("on_display({i}u, to_display(a0), to_display(b0))");
+        let answer = match on {
+            On::Light => (*formula).to_owned(),
+            On::Display => format!("{shown} + past_white(a0) * on_display({i}u, ONE, to_display(b0))"),
+            On::DisplayOver => format!("{shown} + past_white(b0)"),
+            On::DisplayWhole => shown,
+        };
+        format!("case {i}u: {{ return {answer}; }}\n")
     });
-    let display = FORMULAS.iter().enumerate().filter(|(_, (_, on, _))| matches!(on, On::Display));
+    let display = FORMULAS.iter().enumerate().filter(|(_, (_, on, _))| !matches!(on, On::Light));
     let display = display.map(|(i, (_, _, formula))| format!("case {i}u: {{ return to_light({formula}); }}\n"));
     format!(
         "{}\nfn on_display(mode: u32, a: vec3f, b: vec3f) -> vec3f {{ switch mode {{\n{}default: {{ return b; }} }} }}\n\

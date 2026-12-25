@@ -5,7 +5,7 @@ use crate::Gpu;
 use crate::passes::{Passes, bytes_of};
 use crate::picture::Picture;
 use crate::pool::{LIGHT, Texture};
-use app_color::{Curve, Profile};
+use app_color::{Curve, Group, Profile};
 use app_media::{Layout, RgbaImage, to_rgba};
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
@@ -114,7 +114,9 @@ impl FilmPass {
         // A light copy has no more to give than it has.
         let (texels, detail) = passes.fit(shown, detail.min(ratio(0).max(ratio(1))));
         let step = [ratio(0) / detail, ratio(1) / detail];
-        let [a, b, c] = profile.to_rec709.map(|[r, g, b]| [r, g, b, 0.0]);
+        // The curves for HDR have an end of their own.
+        let top = if profile.group == Group::Hdr { 1.0 } else { numbers.top };
+        let [a, b, c] = profile.to_rec709.map(|[r, g, b]| [r, g, b, top]);
         let curve = f64::from(curve_number(profile.curve));
         let end = there.map(f64::from);
         let rows = [
@@ -175,6 +177,8 @@ struct Numbers {
     range: [f64; 4],
     /// How much of the brightness is red and blue; the top value is in `layout`'s place for RGBA.
     weights: [f64; 2],
+    /// How bright they can say that something is. White is 1.
+    top: f64,
 }
 
 const TOP: f64 = 65_535.0;
@@ -190,7 +194,12 @@ impl Numbers {
                 let [across, down] = chroma.shift().map(f64::from);
                 // The top value of alpha follows from the number of bits.
                 let has_alpha = if alpha { top } else { 0.0 };
-                Self { layout: [0.0, across, down, has_alpha], range: [black, bright, color, 128.0 * step], weights }
+                Self {
+                    layout: [0.0, across, down, has_alpha],
+                    range: [black, bright, color, 128.0 * step],
+                    weights,
+                    top: (top - black) / bright,
+                }
             }
             Layout::Rgba8 => Self::whole(255.0),
             Layout::Rgba16 => Self::whole(TOP),
@@ -204,11 +213,11 @@ impl Numbers {
     }
 
     fn with_point(kind: f64) -> Self {
-        Self { layout: [kind, 0.0, 0.0, 1.0], range: [0.0; 4], weights: [0.0; 2] }
+        Self { layout: [kind, 0.0, 0.0, 1.0], range: [0.0; 4], weights: [0.0; 2], top: 1.0 }
     }
 
     fn whole(top: f64) -> Self {
-        Self { layout: [1.0, 0.0, 0.0, top], range: [0.0; 4], weights: [0.0; 2] }
+        Self { layout: [1.0, 0.0, 0.0, top], range: [0.0; 4], weights: [0.0; 2], top: 1.0 }
     }
 }
 
@@ -243,6 +252,8 @@ fn curve_number(curve: Curve) -> u8 {
         Curve::DLog => 9,
         Curve::Pq => 10,
         Curve::Hlg => 11,
+        Curve::AdobeRgb => 12,
+        Curve::ProPhoto => 13,
     }
 }
 

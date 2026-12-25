@@ -2,6 +2,10 @@ const ZERO = vec3f(0.0);
 const HALF = vec3f(0.5);
 const ONE = vec3f(1.0);
 
+fn past_white(c: vec3f) -> vec3f {
+    return max(c - ONE, ZERO);
+}
+
 fn saturation_of(c: vec3f) -> f32 {
     return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
 }

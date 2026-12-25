@@ -1,9 +1,13 @@
 //! The camera and the empties of a scene as layers, so what he adds in the comp stands in the scene.
 
 use crate::tracks::{CameraPose, PER_UNIT, SceneSpace, Tracks};
+use app_geom::Point;
 use app_geom::space::{FILM_WIDTH, Space};
 use app_project::schema::IN_SPACE;
-use app_project::{Address, Edit, EditError, LARGEST_BLUR, LayerId, LayerKind, Name, Prop, Span, Thing, Value};
+use app_project::{
+    Address, Edit, EditError, Eval, LARGEST_BLUR, Layer, LayerId, LayerKind, MediaItem, Moment, Name, Project, Prop,
+    Span, Thing, Value,
+};
 use app_time::Frame;
 
 /// A value for each frame of the comp the scene is shown in, in the order `Among::frames` has.
@@ -15,6 +19,39 @@ struct Among {
     span: Span,
     frames: Vec<usize>,
     space: SceneSpace,
+    shown: Shown,
+}
+
+/// How the picture of the scene lies in the comp.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Shown {
+    /// As a part of the comp's width.
+    wide: f64,
+    /// It fills the middle, as large all the time and neither turned nor pulled. Our camera looks straight ahead: only
+    /// such a picture it can match.
+    is_plain: bool,
+}
+
+impl Shown {
+    fn of(project: &Project, layer: &Layer, item: &MediaItem) -> Option<Self> {
+        let comp = project.comp_of(Thing::Layer(layer.id))?;
+        let size = comp.size.map(f64::from);
+        let one = |frame: Frame| {
+            let matrix = Eval::new(project).layer_matrix(layer.id, Moment::new(comp.id, frame));
+            matrix.corners(item.facts.size.map(f64::from))
+        };
+        let ([a, b, c, d], last) = (one(layer.span.start), one(Frame(layer.span.end.0 - 1)));
+        let near = |p: Point, q: Point| p.iter().zip(q).all(|(p, q)| (p - q).abs() < 0.5);
+        let (wide, high) =
+            ([b[0] - a[0], 0.0], [0.0, (b[0] - a[0]) * f64::from(item.facts.size[1]) / f64::from(item.facts.size[0])]);
+        let is_level = [(b, wide), (d, high), (c, [wide[0], high[1]])]
+            .iter()
+            .all(|(p, by)| near(*p, [a[0] + by[0], a[1] + by[1]]));
+        let is_middle = near([a[0] + c[0], a[1] + c[1]], size);
+        let is_still = [a, b, c, d].into_iter().zip(last).all(|(p, q)| near(p, q));
+        let wide = (b[0] - a[0]).hypot(b[1] - a[1]) / size[0];
+        Some(Self { wide, is_plain: is_level && is_middle && is_still })
+    }
 }
 
 impl Tracks {
@@ -30,11 +67,19 @@ impl Tracks {
             edit.rename(Thing::Layer(id), name)?;
             made.push(id);
         }
-        let camera = among.each(&self.camera(among.space));
+        let camera = among.each(&self.camera(among.space, among.shown.wide));
         if !camera.iter().any(|c| c.is_flat) {
             made.insert(0, among.add(edit, LayerKind::Camera, filming(&camera, among.space))?);
         }
         Ok(made)
+    }
+
+    /// The layers can lie exactly on the picture of this layer.
+    pub fn fits(&self, project: &Project, shown: LayerId) -> bool {
+        let layer = project.layer(shown);
+        let item = layer.and_then(|l| project.media_item(l.kind.media()?));
+        let place = layer.zip(item).and_then(|(layer, item)| Shown::of(project, layer, item));
+        place.is_some_and(|p| p.is_plain) && !self.is_shifted()
     }
 }
 
@@ -48,7 +93,8 @@ impl Among {
         let at = |frame: i64| item.frame_at(layer.source_time(frame as f64, comp.fps)).map_or(0, |f| f.0);
         let frames = (layer.span.start.0..layer.span.end.0).map(|f| usize::try_from(at(f)).unwrap_or(0));
         let space = SceneSpace { size: comp.size.map(f64::from), per_unit: PER_UNIT };
-        Ok(Self { layer: shown, span: layer.span, frames: frames.collect(), space })
+        let place = Shown::of(project, layer, item).ok_or(EditError::Missing("the scene"))?;
+        Ok(Self { shown: place, layer: shown, span: layer.span, frames: frames.collect(), space })
     }
 
     fn each<T: Copy>(&self, all: &[T]) -> Vec<T> {
@@ -114,7 +160,8 @@ fn filming(camera: &[CameraPose], space: SceneSpace) -> Vec<OverTime> {
     let mut values = standing(&places);
     // A camera always stands in space, and has no size.
     values.retain(|(param, _)| *param != IN_SPACE && !param.starts_with("scale"));
-    values.push(("focal", over_time(camera, |c| Value::Number(c.focal))));
+    // As short and as long as ours can be.
+    values.push(("focal", over_time(camera, |c| Value::Number(c.focal.clamp(1.0, 2000.0)))));
     if camera.iter().all(|c| c.focus.is_some()) {
         values.push(("dof", vec![Value::Bool(true)]));
         values.push(("focus", over_time(camera, |c| Value::Number(c.focus.unwrap_or(1.0).max(1.0)))));

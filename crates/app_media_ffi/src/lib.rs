@@ -21,6 +21,13 @@ pub fn keep_streams(input: &mut Input, keep: &[usize]) {
     }
 }
 
+/// The file does not say how long it is: FFmpeg has divided its size by how many bits its first second takes.
+pub fn is_length_guessed(input: &Input) -> bool {
+    use ffmpeg::ffi::AVDurationEstimationMethod::AVFMT_DURATION_FROM_BITRATE;
+    // SAFETY: a plain field of a context that lives as long as `input`.
+    unsafe { (*input.as_ptr()).duration_estimation_method == AVFMT_DURATION_FROM_BITRATE }
+}
+
 /// Two half pictures woven together, as the container says it.
 pub fn is_interlaced(stream: &ffmpeg::Stream<'_>) -> bool {
     use ffmpeg::ffi::AVFieldOrder::{AV_FIELD_BB, AV_FIELD_BT, AV_FIELD_TB, AV_FIELD_TT};

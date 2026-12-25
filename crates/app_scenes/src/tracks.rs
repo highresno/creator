@@ -73,17 +73,24 @@ impl Tracks {
         answer.map(|a| Self { camera: a.camera, things: a.things }).map_err(|e| SceneFault::Failed(e.to_string()))
     }
 
-    pub fn camera(&self, space: SceneSpace) -> Vec<CameraPose> {
+    /// `wide`: how wide the picture of the scene is shown, as a part of the comp. It is made larger or smaller to fill a
+    /// comp of another shape, and the lens must follow.
+    pub fn camera(&self, space: SceneSpace, wide: f64) -> Vec<CameraPose> {
         let one = |lens @ Lens { shift: [x, y], .. }: &Lens| CameraPose {
             // Theirs looks against its own z, with its y up.
             place: space.place(&lens.at, [[1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]]),
-            focal: lens.reach * FILM_WIDTH,
-            shift: [-x, *y],
+            focal: lens.reach * FILM_WIDTH * wide,
+            shift: [-x * wide, *y * wide],
             is_flat: lens.flat,
             focus: lens.focus.map(|f| f * space.per_unit),
             f_stop: lens.f_stop,
         };
         self.camera.iter().map(one).collect()
+    }
+
+    /// Whether it looks past its own middle, as a lens that is shifted does.
+    pub(crate) fn is_shifted(&self) -> bool {
+        self.camera.iter().any(|c| c.shift.iter().any(|n| n.abs() >= 1e-3))
     }
 
     /// The empties by the names they have in the scene.

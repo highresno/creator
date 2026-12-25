@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 type Answer = Option<Result<Arc<Picture>, MediaError>>;
 
 /// Files that are only made up. `None` = not read yet.
-struct Files {
+pub struct Files {
     answer: Mutex<Box<dyn Fn(Frame) -> Answer + Send>>,
     wishes: Mutex<Vec<Frame>>,
     is_strict: bool,
@@ -22,7 +22,7 @@ impl Files {
         Arc::new(Self { answer: Mutex::new(Box::new(answer)), wishes: Mutex::default(), is_strict: false })
     }
 
-    fn of(picture: Picture) -> Arc<Self> {
+    pub fn of(picture: Picture) -> Arc<Self> {
         let picture = Arc::new(picture);
         Self::new(move |_| Some(Ok(picture.clone())))
     }
@@ -46,7 +46,7 @@ impl MediaPictures for Files {
     }
 }
 
-fn film(scene: &mut Scene, files: Arc<Files>, size: [u32; 2]) -> LayerId {
+pub fn film(scene: &mut Scene, files: Arc<Files>, size: [u32; 2]) -> LayerId {
     scene.sources.media = files;
     let fps = Some(Fps::FPS_25);
     let facts = MediaFacts { kind: MediaKind::Video, size, fps, seconds: 2.0, has_sound: false };
@@ -101,7 +101,9 @@ fn every_layout_gives_the_same_colours_as_the_rest_of_the_app() {
         for (x, y) in [(0, 0), (1, 0), (2, 1), (31, 7), (32, 8), (33, 9), (62, 30), (63, 31)] {
             let [r, g, b, a] = right.pixels[(y * SIZE[0] + x) as usize].map(|n| f64::from(n) / 65_535.0);
             let [r, g, b] = profile.to_linear([r, g, b]).map(|n| (n * a) as f32);
+            // Those for the lists have nothing above white.
             let there = is.at(x, y);
+            let there = there.map(|n| n.min(there[3]));
             let far = there.iter().zip([r, g, b, a as f32]).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
             assert!(far < 0.003, "{kind:?} at {x} {y}: {there:?} should be {:?}", [r, g, b, a as f32]);
         }

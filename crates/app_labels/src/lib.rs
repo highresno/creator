@@ -193,7 +193,7 @@ mod tests {
             let (name, fps) = (app_project::Name::own("All"), app_time::Fps::FPS_25);
             let graphs = [e.new_graph(name.clone(), fps)?, e.new_file_graph(name, fps)?];
             for kind in schema::items(Family::Node).iter().filter(|k| !k.key.starts_with("repeat")) {
-                let made = graphs.map(|g| e.add_node(g, &kind.key, [0.0, 0.0]).is_ok());
+                let made = graphs.map(|g| e.add_node(g, kind.key, [0.0, 0.0]).is_ok());
                 assert!(made.contains(&true), "{}", kind.key);
             }
             Ok(graphs)

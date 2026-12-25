@@ -1,7 +1,7 @@
 //! Every kind of file, every frame, in every order.
 
 use crate::common::{check, film, first_tick, number, reader, shuffled};
-use app_media::{Channel, Chroma, MediaError, PictureReader, SoundReader, look_into};
+use app_media::{Channel, Chroma, MediaError, PictureReader, SoundReader, look_into, to_rgba};
 use app_project::MediaKind;
 use app_time::{Fps, Frame};
 use std::path::Path;
@@ -118,6 +118,33 @@ fn sound_that_goes_on_after_the_pictures_does_not_make_the_film_longer() {
     let details = look_into(&film("long_sound.mkv")).unwrap();
     assert_eq!(details.picture.unwrap().frames, 10);
     assert!((details.sound.unwrap().moments - 153_600).abs() < 1000);
+}
+
+/// An MP3 without its length: the first second takes many times more room than the rest.
+#[test]
+fn a_length_that_is_only_a_guess_is_counted() {
+    let path = film("no_length.mp3");
+    let facts = look_into(&path).unwrap().sound.unwrap();
+    assert!((facts.moments - 8 * 44_100).abs() < 4000, "{} is not 8 s", facts.moments);
+    let mut whole = vec![0.0; 8 * 44_100];
+    SoundReader::open(&path).unwrap().read(0, &mut whole).unwrap();
+    let at = 7 * 44_100 - 2000;
+    let mut late = vec![0.0; 4000];
+    SoundReader::open(&path).unwrap().read(at, &mut late).unwrap();
+    assert!((first_tick(&late, 1) as i64 - 2000).abs() < 1200, "the tick of the last second is there");
+    let off = whole[at as usize..].iter().zip(&late).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    assert!(off < 1e-3, "and it is the same after a jump: {off}");
+}
+
+#[test]
+fn a_film_of_png_keeps_its_alpha_and_one_that_loses_it_says_so() {
+    let png = look_into(&film("png_in.mov")).unwrap().picture.unwrap();
+    assert!((png.format.as_str(), png.alpha, png.lost_alpha, png.frames) == ("png", true, false, 10), "{png:?}");
+    let [r, g, _, a] = to_rgba(&reader("png_in.mov").picture(Frame(5)).unwrap()).pixels[0];
+    assert!(r > 60_000 && g < 4000 && a.abs_diff(32_768) < 600, "{r} {g} {a}");
+    let webm = look_into(&film("clear.webm")).unwrap().picture.unwrap();
+    assert!(!webm.alpha && webm.lost_alpha);
+    assert!(!look_into(&film("h264_groups.mov")).unwrap().picture.unwrap().lost_alpha);
 }
 
 #[test]

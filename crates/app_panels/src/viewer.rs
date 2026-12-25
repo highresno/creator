@@ -195,6 +195,7 @@ impl Viewer {
             }
             ui.painter().image(picture.texture, place, whole, tokens::AS_IT_IS);
         }
+        let is_late = picture.is_some_and(|p| p.is_late);
         if !is_free {
             frame(ui.painter(), sheet.expand(tokens::HAIRLINE), tokens::SQUARE, tokens::BORDER_CONTROL);
             if desk.app.session.view.pixel_grid && !clean {
@@ -217,7 +218,7 @@ impl Viewer {
             if !is_free {
                 self.rulers.show(ui, desk, &stage);
             }
-            self.tiles(ui, desk, &stage);
+            self.tiles(ui, desk, &stage, is_late);
             self.path.show(ui, desk, stage.open);
         }
         media_drop::over_picture(ui, desk, body);
@@ -453,7 +454,7 @@ impl Viewer {
         }
     }
 
-    fn tiles(&mut self, ui: &Ui, desk: &mut Desk, stage: &Stage) {
+    fn tiles(&mut self, ui: &Ui, desk: &mut Desk, stage: &Stage, is_late: bool) {
         let id = ui.scope_id();
         let corner = pos2(stage.open.left() + 16.0, stage.open.bottom() - 48.0);
         let first = Rect::from_min_size(corner, vec2(tokens::TILE, tokens::TILE));
@@ -474,6 +475,9 @@ impl Viewer {
         let words = if self.camera.fits { app_labels::text("viewer.fit").to_owned() } else { percent };
         let at = pos2(line + 40.0, one.center().y);
         text(ui.painter(), at, Align2::CENTER_CENTER, words, Type::NumberThin, tokens::TEXT);
+        if is_late {
+            icons::icon(ui.painter(), "clock", at + vec2(48.0, 0.0), tokens::ICON, tokens::TEXT_MUTED);
+        }
     }
 
     /// Does what a command asked for. `false` = it is not for the viewer.

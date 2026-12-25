@@ -1,6 +1,6 @@
 use crate::bench::{Bench, at, count_facts, counted, exact, film, near, seen, viewer, wait};
 use app_media::Picture;
-use app_project::{Eval, LayerKind, Moment, Name, Place, ScenePass, Span, Store};
+use app_project::{Address, Eval, LayerKind, Moment, Name, Place, Prop, ScenePass, Span, Store, Value};
 use app_render::MediaPictures;
 use app_scenes::{SceneLink, SceneProgram, SceneSetup, SceneSpace, runs};
 use app_time::{Fps, Frame};
@@ -120,7 +120,7 @@ fn the_camera_and_an_empty_are_where_the_picture_shows_them() {
     let item = scene("Shifted");
     let tracks = link.tracks(&item).unwrap();
     let space = SceneSpace { size: [1920.0, 1080.0], per_unit: 100.0 };
-    let camera = tracks.camera(space);
+    let camera = tracks.camera(space, 1.0);
     let (name, places) = tracks.empties(space).next().unwrap();
     assert_eq!((name, camera.len(), places.len()), ("Mark.001", 3, 3));
     for (frame, (lens, place)) in camera.iter().zip(places).enumerate() {
@@ -151,6 +151,9 @@ fn they_become_layers_that_follow_the_picture() {
             let span = Span { start: Frame(10), end: Frame(14) };
             let shown = e.add_layer(comp, track, span, LayerKind::Video { media }, Name::Source)?;
             e.layer(shown)?.source_start = step;
+            // As he puts it there: it fills the comp.
+            let fills = 1920.0 / f64::from(marks.size[0]) * 100.0;
+            *e.prop(&Address::layer(shown, "scale"))? = Prop::fixed(Value::Pair([fills; 2]));
             Ok((comp, tracks.add_layers(e, shown)?))
         })
         .unwrap();

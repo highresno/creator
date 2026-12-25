@@ -4,6 +4,7 @@
 mod blending;
 mod colors;
 mod effects;
+mod exact;
 mod films;
 mod graph_numbers;
 mod graphs;

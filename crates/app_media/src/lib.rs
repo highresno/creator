@@ -34,7 +34,7 @@ pub use sequence::{files_of, is_in_sequence, is_sequence, sequence_around, seque
 pub use small::{SmallAnswer, SmallPicture, SmallPictures, SmallWant};
 pub use sound::{Channel, SoundFacts, SoundReader};
 pub use source::Moment;
-pub use still::read_still;
+pub use still::{read_still, straight};
 pub use writer::{FilmColor, FilmKind, FilmSound, FilmSpec, FilmWriter};
 
 fn thread(name: &str, work: impl FnOnce() + Send + 'static) -> Result<std::thread::JoinHandle<()>, MediaError> {

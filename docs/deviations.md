@@ -4,6 +4,25 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | While a film or Blender is slow, a small clock stands beside the zoom in the viewer | The old frame stood there as if it was the right one | yes |
+| 2026-12-25 | What he asks of Blender while it makes a frame says that it waits | Nothing happened and nothing was said | yes |
+| 2026-12-25 | The camera from Blender fits the scene also in a comp of another shape. A clip that is moved or turned says that it can not | Text he fastened to the scene slid away | yes |
+| 2026-12-25 | "Blender scenes" counts a frame as made only when it has every pass that is used | It said all was done, and the export made them all again | yes |
+| 2026-12-25 | A picture that is made a little smaller is read from all the pixels it covers | Fine detail flickered between 51 and 99 % | yes |
+| 2026-12-25 | Corner Pin and Mirror/Tile are as sharp as the picture where nothing is made smaller | The picture went soft when a move began | yes |
+| 2026-12-25 | Whites above 100 % in camera film are kept | Skies and lamps could not be brought back with Exposure | yes |
+| 2026-12-25 | Blend modes made around grey let light above white through | A grain on Overlay made highlights flat | yes |
+| 2026-12-25 | Hard Mix is white where the two add up to just under white (0.998) | It gave noise | yes |
+| 2026-12-25 | Grow Matte takes the nearest colour | It made stripes and ghosts | yes |
+| 2026-12-25 | Gaussian Blur without Linear light makes no dark ring | The colour was bent together with its alpha | yes |
+| 2026-12-25 | OpenEXR pictures with soft edges have no dark edges | Their colour is multiplied with alpha in the file | yes |
+| 2026-12-25 | Adobe RGB and ProPhoto RGB are in the list of colour profiles | Such photos looked dull | yes |
+| 2026-12-25 | A film with uneven time between its pictures gets the rate of its shortest step | Screen recordings lost most of their pictures | yes |
+| 2026-12-25 | MOV films with PNG inside open. A WebM that loses its alpha says so | The first was refused, the second covered what was below | yes |
+| 2026-12-25 | An MP3 that does not say how long it is gets its length counted | Half the sound was gone in the film | yes |
+| 2026-12-25 | The pen on a point of a picked shape picks that point, and one click that comes to nothing leaves no layer | It put a second point on top of the first | yes |
+| 2026-12-25 | A painted mask is painted frame by frame like a painted layer, with onion skin | New drawing was always grey there | yes |
+| 2026-12-25 | Letters that are missing in the font and come from another one are joined and placed as in that one | Arabic came out as loose letters | yes |
 | 2026-12-25 | A number that is dragged to the side of the window goes on from the other side | It stopped where the screen stops | yes |
 | 2026-12-25 | Hue is a slider without whole turns, and a hue goes on past 180 degrees | The box for turns could not work, and the colour stood still | yes |
 | 2026-12-25 | A number that has no room ends with ..., and the list in Properties gives way in a narrow panel | Numbers lay over each other | yes |

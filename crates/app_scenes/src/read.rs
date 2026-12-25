@@ -1,6 +1,6 @@
 //! From the file the 3D program wrote to a picture the engine takes.
 
-use app_media::{Coding, Layout, Picture};
+use app_media::{Coding, Layout, Picture, straight};
 use app_project::ScenePass;
 use exr::block::reader::{ChunksReader, Reader};
 use exr::error::Error;
@@ -9,7 +9,7 @@ use exr::meta::attribute::SampleType;
 use half::f16;
 use half::slice::HalfFloatSliceExt;
 use rayon::prelude::*;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
@@ -36,13 +36,22 @@ fn endings(pass: ScenePass) -> &'static [&'static str] {
     }
 }
 
+/// Which part of the file it is.
+fn place_of(head: &MetaData, pass: ScenePass) -> Option<usize> {
+    let names = head.headers.iter().map(|h| h.own_attributes.layer_name.as_ref().map(ToString::to_string));
+    let names: Vec<String> = names.map(Option::unwrap_or_default).collect();
+    endings(pass).iter().find_map(|end| names.iter().position(|n| n.ends_with(end)))
+}
+
+/// Whether the file has all these, by what stands at its beginning.
+pub(crate) fn holds(path: &Path, passes: &BTreeSet<ScenePass>) -> bool {
+    MetaData::read_from_file(path, false).is_ok_and(|head| passes.iter().all(|p| place_of(&head, *p).is_some()))
+}
+
 pub(crate) fn read_picture(path: &Path, pass: ScenePass) -> Result<Picture, ReadFault> {
     let broken = |e: Error| ReadFault::Broken(format!("{}: {e}", path.display()));
     let head = MetaData::read_from_file(path, false).map_err(broken)?;
-    let names = head.headers.iter().map(|h| h.own_attributes.layer_name.as_ref().map(ToString::to_string));
-    let names: Vec<String> = names.map(Option::unwrap_or_default).collect();
-    let place = endings(pass).iter().find_map(|end| names.iter().position(|n| n.ends_with(end)));
-    let place = place.ok_or(ReadFault::NoPass)?;
+    let place = place_of(&head, pass).ok_or(ReadFault::NoPass)?;
 
     let Planes { size, all } = planes(path, place).map_err(broken)?;
     let mut all: HashMap<char, Vec<f16>> = all;
@@ -62,7 +71,7 @@ pub(crate) fn read_picture(path: &Path, pass: ScenePass) -> Result<Picture, Read
             let at = |plane: &Option<Vec<f16>>| plane.as_ref().and_then(|p| p.get(from + x)).copied();
             let r = first.get(from + x).copied().unwrap_or_default();
             let (g, b) = (at(&second).unwrap_or(r), at(&third).unwrap_or(r));
-            let out = straight([r, g, b], at(&alpha).unwrap_or(f16::ONE));
+            let out = straight([r, g, b, at(&alpha).unwrap_or(f16::ONE)].map(f16::to_f32)).map(f16::from_f32);
             pixel.as_chunks_mut::<2>().0.iter_mut().zip(out).for_each(|(p, v)| *p = v.to_le_bytes());
         }
     });
@@ -122,26 +131,6 @@ fn planes(path: &Path, place: usize) -> Result<Planes, Error> {
 /// A longer side is a fault in the file.
 const MOST_PIXELS: usize = 32_768;
 
-/// So much brighter than its alpha a colour may be. Beyond it 16 bits would soon be full.
-const MOST: f32 = 1024.0;
-
-/// The program multiplies the colour with alpha, our pictures do not. Light that covers nothing (a glow, fire) has no
-/// alpha to divide by: it gets the least that keeps its light, so it still adds up as it should.
-fn straight(color: [f16; 3], alpha: f16) -> [f16; 4] {
-    let [r, g, b] = color;
-    if alpha == f16::ONE {
-        return [r, g, b, alpha];
-    }
-    let light = color.map(f16::to_f32);
-    let most = light.iter().fold(0.0_f32, |a, b| a.max(b.abs()));
-    let alpha = alpha.to_f32().clamp(0.0, 1.0).max((most / MOST).min(1.0));
-    if alpha <= 0.0 {
-        return [f16::ZERO; 4];
-    }
-    let [r, g, b] = light.map(|v| f16::from_f32(v / alpha));
-    [r, g, b, f16::from_f32(alpha)]
-}
-
 fn invalid(what: &'static str) -> Error {
     Error::Invalid(what.into())
 }
@@ -149,18 +138,19 @@ fn invalid(what: &'static str) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn seen(color: [f32; 3], alpha: f32) -> [f32; 4] {
-        straight(color.map(f16::from_f32), f16::from_f32(alpha)).map(f16::to_f32)
-    }
+    use exr::prelude::*;
 
     #[test]
-    fn colours_stand_alone_and_light_without_alpha_stays() {
-        assert_eq!(seen([0.25, 0.5, 0.125], 0.5), [0.5, 1.0, 0.25, 0.5]);
-        assert_eq!(seen([4.0, 0.5, 0.0], 1.0), [4.0, 0.5, 0.0, 1.0]);
-        assert_eq!(seen([0.0; 3], 0.0), [0.0; 4]);
-        let [r, g, _, alpha] = seen([2.0, 1.0, 0.0], 0.0);
-        assert!(alpha < 0.002, "it covers next to nothing");
-        assert!((r * alpha - 2.0).abs() < 0.01 && (g * alpha - 1.0).abs() < 0.01, "and gives all its light");
+    fn a_file_says_which_passes_it_has() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("1.exr");
+        let part = |name: &str| {
+            let channels = SpecificChannels::rgb(|_: Vec2<usize>| (1.0_f32, 0.5_f32, 0.0_f32));
+            Layer::new((4, 4), LayerAttributes::named(name), Encoding::FAST_LOSSLESS, channels)
+        };
+        Image::from_layer(part("ViewLayer.Combined")).write().to_file(&path).unwrap();
+        assert!(holds(&path, &[ScenePass::Picture].into()));
+        assert!(!holds(&path, &[ScenePass::Picture, ScenePass::Depth].into()));
+        assert!(!holds(&folder.path().join("2.exr"), &[].into()));
     }
 }

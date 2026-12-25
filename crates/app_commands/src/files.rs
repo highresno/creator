@@ -100,11 +100,16 @@ impl App {
         let mut good = Vec::new();
         for file in files {
             let path = file.path.display().to_string();
+            let name = path.rsplit(['/', '\\']).next().unwrap_or(&path);
             match &file.details {
-                Ok(details) => good.push(self.new_media(ask, &file, details)),
+                Ok(details) => {
+                    if details.picture.as_ref().is_some_and(|p| p.lost_alpha) && !matches!(ask, FilesFor::Again(_)) {
+                        self.notices.push(Notice::new("message.film_lost_alpha", name.to_owned()));
+                    }
+                    good.push(self.new_media(ask, &file, details));
+                }
                 Err(why) => {
                     log::warn!("{path} was not taken in: {why}");
-                    let name = path.rsplit(['/', '\\']).next().unwrap_or(&path);
                     self.notices.push(Notice::new(why.code(), name.to_owned()));
                 }
             }

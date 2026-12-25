@@ -73,6 +73,8 @@ pub(crate) struct State {
     pub never: HashSet<Key>,
     /// To be made ready when nothing else is asked for.
     pub finals: VecDeque<Shot>,
+    /// A picture is being made just now.
+    pub is_making: bool,
     pub finals_done: usize,
     pub finals_failed: usize,
     /// Every pass that has been asked for, so they are all made at once.

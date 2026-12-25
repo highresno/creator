@@ -94,6 +94,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Reading an effect's values, giving its picture more room, what lies outside the edge | `Effect::number`, `pair`, `grown`, `framed`, `Outside` | `crates/app_render/src/effects/tools.rs` |
 | Any gaussian blur, as part of something else | `Blur` | `crates/app_render/src/effects/gaussian_blur.rs` |
 | Display values, noise and edges in a shader | `seen`, `lit`, `random3`, `read_edge` | `crates/app_render/src/shaders/effect_parts.wgsl` |
+| A picture where it may be made smaller, without flicker | `read_all`, `spread` | `crates/app_render/src/shaders/common.wgsl` |
+| Colour multiplied with alpha, as 3D programs write it | `app_media::straight` | `crates/app_media/src/still.rs` |
 | The height of a curve and the colour of a ramp at a place | `CurveLine::at`, `Gradient::color_at` | `crates/app_project/src/content/tones.rs` |
 | A colour as he picks it: its numbers, how it is written, light above white | `Picked`, `Written`, `hex` | `crates/app_color/src/picked.rs` |
 | The colours he used last and those he keeps | `App::shelf` | `crates/app_commands/src/shelf.rs` |
