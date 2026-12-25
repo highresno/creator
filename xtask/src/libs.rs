@@ -74,6 +74,11 @@ fn build(target: &str) -> Result<(), String> {
     // Into the library that needs it: then whoever links that one has it, and nobody has to know.
     let codec = built.join("lib/libavcodec.a").display().to_string();
     run(&zlib, &format!("{}ar", tools(target)), &[&["rs", codec.as_str()][..], &ZLIB_PARTS.map(|p| p.1)].concat())?;
+    for name in ["libavcodec", "libavformat", "libavutil"] {
+        let recipe = built.join(format!("lib/pkgconfig/{name}.pc"));
+        let words = std::fs::read_to_string(&recipe).map_err(|e| format!("{}: {e}", recipe.display()))?;
+        std::fs::write(&recipe, words.replace(" -lz", "")).map_err(|e| format!("{}: {e}", recipe.display()))?;
+    }
     // Asks for a header that comes with newer Windows kits only. We do not use it.
     let _ = std::fs::remove_file(built.join("include/libavutil/hwcontext_d3d12va.h"));
     std::fs::rename(&built, &place).map_err(|e| format!("{}: {e}", built.display()))?;
