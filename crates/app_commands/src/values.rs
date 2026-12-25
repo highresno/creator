@@ -78,16 +78,17 @@ pub fn frame_rates() -> impl Iterator<Item = Fps> {
     all.into_iter().filter_map(|(num, den)| Fps::new(num, den).ok())
 }
 
-/// The sides of a comp stay within what the graphics card can draw.
-fn side(pixels: f64) -> u32 {
-    pixels.round().clamp(16.0, 16384.0) as u32
+/// The size of a comp with one side changed. Both stay within what the graphics card can draw.
+fn along(mut size: [u32; 2], axis: usize, new: impl Fn(f64) -> f64) -> [u32; 2] {
+    size.iter_mut().skip(axis).take(1).for_each(|s| *s = new(f64::from(*s)).round().clamp(16.0, 16384.0) as u32);
+    size
 }
 
 impl App {
     pub fn set_comp_size(&mut self, comp: CompId, axis: usize, to: f64) -> Result<(), EditError> {
         self.store.edit("step.comp_size", self.place(), |e| {
-            e.comp(comp)?.size.iter_mut().skip(axis).take(1).for_each(|s| *s = side(to));
-            Ok(())
+            let old = e.comp(comp)?.size;
+            e.resize_comp(comp, along(old, axis, |_| to))
         })
     }
 
@@ -97,8 +98,8 @@ impl App {
             self.store.begin_drag("step.comp_size", self.place())?;
         }
         self.store.drag(|e| {
-            e.comp(comp)?.size.iter_mut().skip(axis).take(1).for_each(|s| *s = side(f64::from(*s) + by));
-            Ok(())
+            let old = e.comp(comp)?.size;
+            e.resize_comp(comp, along(old, axis, |s| s + by))
         })
     }
 
