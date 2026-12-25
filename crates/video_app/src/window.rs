@@ -14,7 +14,7 @@ use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
 use app_text::Fonts;
 use app_ui_kit::{Context, Desk, Ui};
-use app_update::{Step, Updates};
+use app_update::{Step, Updates, quick_build};
 use eframe::egui::{RawInput, ViewportCommand};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -65,7 +65,8 @@ impl Window {
         desk.app.updates = Updates::start(move || wake.request_repaint());
         let mut shell = Shell::default();
         let work = folder.as_ref().map(|folder| {
-            let (work, store) = WorkFile::open(folder);
+            let (mut work, store) = WorkFile::open(folder);
+            work.only_copies = quick_build().is_some();
             desk.app.store = store;
             work
         });

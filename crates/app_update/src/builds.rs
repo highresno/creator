@@ -68,6 +68,12 @@ pub fn own_build() -> Option<(Channel, &'static str)> {
     Some((Channel::from_code(option_env!("APP_CHANNEL")?)?, option_env!("APP_COMMIT")?))
 }
 
+/// The name of a quick build: one that a thread puts on his PC before the tests have run (`cargo xtask quick <name>`).
+/// It lies beside the app, works on a copy of his project, and never updates itself.
+pub fn quick_build() -> Option<&'static str> {
+    option_env!("APP_QUICK")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

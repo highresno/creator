@@ -115,3 +115,4 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `quality`, `finals` | `Preview` is quick, `Final` is as the scene says. The export takes only finals | `crates/app_scenes/src/store.rs` |
 | `run` | The frames of one scene that a comp needs | `crates/app_scenes/src/runs.rs` |
 | `sign` | A small file that tells the add-on where a running app is | `crates/app_scenes/src/hub.rs` |
+| quick build | A program one thread puts on his PC minutes after a change, beside the app and with a copy of his work | `docs/decisions/0019-quick-builds.md` |

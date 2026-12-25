@@ -96,9 +96,50 @@ fn a_copy_of_the_folder_never_writes_in_his_file() {
     add_comp(&mut store);
     work.save_as(store.project(), &folder.join("film")).unwrap();
     work.close(&store);
-    let_go_of_file(&folder);
+    take_work_along(&folder, &folder);
     let (work, store) = WorkFile::open(&folder);
     assert_eq!((work.file(), store.project().comps().count()), (None, 1));
+}
+
+#[test]
+fn a_copy_begins_with_what_he_has_open_now() {
+    let (his, copy) = (folder("open_now"), folder("open_now_copy"));
+    let (mut work, mut store) = WorkFile::open(&his);
+    add_comp(&mut store);
+    work.save_as(store.project(), &his.join("film")).unwrap();
+    add_comp(&mut store);
+    work.number += 1;
+    let about = About { work_on: work.file.clone(), number: work.number, ..About::default() };
+    work.autosave.as_mut().unwrap().now(&store, || about).write().unwrap();
+    for file in ["film_begun", "view.saving"] {
+        fs::write(his.join(file), "").unwrap();
+    }
+    crate::begin_with_a_copy(&copy, &his).unwrap();
+    assert!(!copy.join("film_begun").exists() && !copy.join("view.saving").exists());
+    let (other, mut store) = WorkFile::open(&copy);
+    assert_eq!((other.file(), store.project().comps().count()), (None, 2));
+    drop(other);
+
+    // It is only copied the first time.
+    add_comp(&mut store);
+    crate::begin_with_a_copy(&copy, &his).unwrap();
+    assert_eq!(WorkFile::open(&copy).1.project().comps().count(), 2);
+}
+
+#[test]
+fn a_quick_build_never_writes_in_his_file() {
+    let folder = folder("only_copies");
+    let (mut work, mut store) = WorkFile::open(&folder);
+    let film = folder.join("film.create");
+    add_comp(&mut store);
+    app_format::save(store.project(), &film).unwrap();
+    work.only_copies = true;
+    let mut store = work.go_to(store.project(), &film).unwrap();
+    add_comp(&mut store);
+    work.close(&store);
+    assert_eq!(comps(&film), 1);
+    let (work, store) = WorkFile::open(&folder);
+    assert_eq!((work.file(), store.project().comps().count()), (None, 2));
 }
 
 fn comps(path: &Path) -> usize {

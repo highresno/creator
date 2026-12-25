@@ -46,6 +46,8 @@ pub struct WorkFile {
     starting: Option<Instant>,
     /// What he should know about how it was opened or left. Labels in `app_labels`. The window takes them away.
     pub news: Vec<&'static str>,
+    /// What he opens is a copy, and his own file is never written to. For quick builds, which nobody has tested.
+    pub only_copies: bool,
 }
 
 /// How long to wait before the autosave is begun again.
@@ -131,6 +133,7 @@ impl WorkFile {
             is_failing: false,
             starting: Some(Instant::now()),
             news,
+            only_copies: false,
         };
         work.tell_repaired(&store);
         if waits && work.file.is_some() && !matches!(work.put_in_file(store.project()), Ok(InFile::Yes(_))) {
@@ -273,6 +276,9 @@ impl WorkFile {
         self.tell_repaired(&opened.store);
         let written = Arc::clone(opened.store.project());
         let store = found_again(opened.store, path);
+        if self.only_copies {
+            return Ok(self.take_up(Taken { store, ..Taken::default() }));
+        }
         Ok(self.take_up(Taken { store, file: Some(path.to_path_buf()), sign, written }))
     }
 
@@ -461,14 +467,25 @@ fn read_last(folder: &Path, last: &Path, news: &mut Vec<&'static str>) -> Option
     opened.ok()
 }
 
-/// For a copy of the app's folder: the work in it no longer belongs to his file, so the copy never writes there.
-pub fn let_go_of_file(folder: &Path) {
-    let last = last(folder);
-    if !last.exists() {
+/// For a copy of the app's folder: the newest of his work goes along, also what another app has open now. It does not
+/// belong to his file any more, so the copy never writes there.
+pub fn take_work_along(from: &Path, to: &Path) {
+    let last = last(to);
+    let open = |file: PathBuf| match app_format::open(&file) {
+        Ok(work) => Some(work),
+        Err(why) => {
+            log::error!("{} does not come along: {why}", file.display());
+            None
+        }
+    };
+    let begun = fs::read_dir(from.join("autosave")).into_iter().flatten().filter_map(|e| Some(e.ok()?.path()));
+    let begun = begun.filter(|file| file.extension().is_some_and(|e| e == EXTENSION));
+    let works = last.exists().then(|| last.clone()).into_iter().chain(begun).filter_map(open);
+    let Some(work) = works.max_by_key(|w| w.about.number) else {
+        let _ = fs::remove_file(last);
         return;
-    }
-    let done = app_format::open(&last).and_then(|o| app_format::save_work(o.store.project(), &About::default(), &last));
-    if let Err(why) = done {
+    };
+    if let Err(why) = app_format::save_work(work.store.project(), &About::default(), &last) {
         log::error!("the work in the copy could not be set free: {why}");
         let _ = fs::remove_file(last);
     }
