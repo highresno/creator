@@ -123,6 +123,15 @@ mod tests {
     }
 
     #[test]
+    fn film_rates_count_to_24_and_seconds_are_real_ones() {
+        let film = Fps::new(24000, 1001).unwrap();
+        assert_eq!(format_timecode(Frame(24), film), "00:00:01:00");
+        assert_eq!(format_timecode(Frame(23), film), "00:00:00:23");
+        let ten_minutes = parse_time("600s", film).unwrap();
+        assert!((film.seconds(ten_minutes) - 600.0).abs() < 0.05, "{ten_minutes:?}");
+    }
+
+    #[test]
     fn a_timecode_reads_back_as_the_same_frame() {
         for fps in [Fps::FPS_25, Fps::new(24000, 1001).unwrap(), Fps::new(60, 1).unwrap()] {
             for n in [-1500, -1, 0, 1, 24, 25, 1499, 90_000, 2_160_000] {

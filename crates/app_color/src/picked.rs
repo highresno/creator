@@ -408,6 +408,17 @@ mod tests {
     }
 
     #[test]
+    fn what_he_types_keeps_what_it_says_nothing_about() {
+        let now = Picked { stops: 1.5, alpha: 0.4, ..Picked::of(ORANGE, None) };
+        for (written, typed) in [(Written::Hex, "3366ff"), (Written::Hsl, "220 100 60"), (Written::Rgb, "51 102 255")] {
+            let typed = written.read(typed, now).unwrap();
+            assert_eq!((typed.stops, typed.alpha), (1.5, 0.4), "{written:?}");
+            assert!((typed.hue - 225.0).abs() < 6.0, "{written:?}: {}", typed.hue);
+        }
+        assert_eq!(Written::Hex.read("3366ff80", now).unwrap().stops, 1.5);
+    }
+
+    #[test]
     fn what_he_types_is_read_as_it_is_written() {
         let orange = Picked::of(ORANGE, None);
         for written in Written::ALL {

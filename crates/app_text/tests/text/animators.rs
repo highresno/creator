@@ -43,6 +43,17 @@ fn a_stagger_brings_the_letters_in_one_after_the_other() {
 }
 
 #[test]
+fn letters_can_come_from_the_middle_or_from_both_ends() {
+    let mut scene = Scene::new("ABCDE");
+    let item = scene.animator(&on(&[FADE[0].clone(), FADE[1].clone(), ("delay", Number(20.0))]));
+    let there = |scene: &Scene, frame| opacities(&scene.picture(frame)).len();
+    scene.set_item(item, "order", choice("center"));
+    assert_eq!([22, 42, 62].map(|at| there(&scene, at)), [1, 3, 5]);
+    scene.set_item(item, "order", choice("edges"));
+    assert_eq!([22, 42, 62].map(|at| there(&scene, at)), [2, 4, 5]);
+}
+
+#[test]
 fn on_the_way_out_the_last_letter_is_gone_on_the_last_frame() {
     let mut scene = Scene::new("AB");
     let mut values = on(&FADE);
