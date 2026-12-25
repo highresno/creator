@@ -7,6 +7,7 @@ mod file_dialogs;
 mod kept_files;
 mod library_files;
 mod log_file;
+mod moving;
 mod one_window;
 mod picture;
 mod project_files;

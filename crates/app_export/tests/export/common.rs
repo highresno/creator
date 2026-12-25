@@ -7,8 +7,10 @@ use app_project::{
     CompId, Edit, EditError, LayerId, LayerKind, MediaFacts, MediaId, MediaItem, MediaKind, Name, Place, Span, Store,
 };
 use app_time::{Fps, Frame};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::Duration;
 use tempfile::TempDir;
@@ -46,11 +48,20 @@ pub struct Painter {
     pub panic_at: Option<i64>,
     pub wait_at: Option<(i64, SyncSender<()>, Receiver<()>)>,
     pub wrong_size: bool,
+    /// Those that are begun and not taken, and the most there ever were.
+    pub begun: VecDeque<i64>,
+    pub most_begun: Arc<AtomicUsize>,
 }
 
 impl PictureSource for Painter {
-    fn picture(&mut self, ask: &PictureAsk<'_>) -> Result<RgbaImage, PictureFault> {
-        let frame = ask.frame.floor() as i64;
+    fn begin(&mut self, ask: &PictureAsk<'_>) -> Result<(), PictureFault> {
+        self.begun.push_back(ask.frame.floor() as i64);
+        self.most_begun.fetch_max(self.begun.len(), Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn take(&mut self) -> Result<RgbaImage, PictureFault> {
+        let frame = self.begun.pop_front().unwrap();
         assert!(self.panic_at != Some(frame), "as when the engine breaks down");
         if self.fault_at == Some(frame) {
             return Err(PictureFault::Engine("no memory left on the graphics card".into()));

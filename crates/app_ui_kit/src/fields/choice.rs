@@ -5,14 +5,13 @@ use crate::Desk;
 use crate::buttons::dropdown;
 use crate::menu::{self, Pointed, Row};
 use app_project::schema::{BLEND_GROUPS, BLEND_MODES, Choices, ParamSpec};
-use app_project::{Address, EditError, Value};
+use app_project::{Address, EditError, Name, ParamKey, Value};
 use egui::{Context, Id, Rect, Ui};
 
 /// A list. The picture shows each choice while the pointer is on it; nothing is kept before he clicks.
 pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) {
     let Value::Choice(chosen) = value else { return };
     let chosen = chosen.to_string();
-    let all = choices(field.spec);
     let name = choice_name(field.spec, value);
     let response = dropdown(ui, field.id, rect, &name);
     touched(ui, desk, field, &response, None);
@@ -24,7 +23,7 @@ pub(super) fn choice(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, va
     if !menu::is_open(ui.ctx(), list) && !Tried::is_going(ui.ctx(), list) {
         return;
     }
-    let before = Tried::keep(ui.ctx(), list, || chosen);
+    let (all, before) = (choices(field.spec), Tried::keep(ui.ctx(), list, || chosen));
     let mut pointed = (None, false);
     let is_blend = matches!(field.spec.choices, Choices::Fixed(all) if all == BLEND_MODES);
     menu::show(ui.ctx(), list, |m| {
@@ -92,19 +91,25 @@ pub(super) fn try_out(
 /// What a dropdown says when this is chosen.
 pub fn choice_name(spec: &ParamSpec, value: &Value) -> String {
     let Value::Choice(chosen) = value else { return String::new() };
-    let found = choices(spec).into_iter().find(|(code, _)| **code == **chosen);
-    found.map_or_else(|| chosen.to_string(), |(_, name)| name)
+    let found = match &spec.choices {
+        Choices::Fixed(list) => list.iter().find(|code| ***code == **chosen).map(|code| fixed_name(spec, code)),
+        Choices::Own(list) => list.iter().find(|(code, _)| *code.as_str() == **chosen).map(own_name),
+    };
+    found.unwrap_or_else(|| chosen.to_string())
+}
+
+fn fixed_name(spec: &ParamSpec, code: &str) -> String {
+    app_labels::text(&format!("enum.{}.{code}", spec.key)).to_owned()
+}
+
+fn own_name((_, name): &(ParamKey, Name)) -> String {
+    app_labels::name(name, None)
 }
 
 /// Code and name of everything a dropdown can be.
 pub(super) fn choices(spec: &ParamSpec) -> Vec<(String, String)> {
     match &spec.choices {
-        Choices::Fixed(list) => {
-            let name = |code: &str| app_labels::text(&format!("enum.{}.{code}", spec.key)).to_owned();
-            list.iter().map(|code| ((*code).to_owned(), name(code))).collect()
-        }
-        Choices::Own(list) => {
-            list.iter().map(|(code, name)| (code.as_str().to_owned(), app_labels::name(name, None))).collect()
-        }
+        Choices::Fixed(list) => list.iter().map(|code| ((*code).to_owned(), fixed_name(spec, code))).collect(),
+        Choices::Own(list) => list.iter().map(|own| (own.0.as_str().to_owned(), own_name(own))).collect(),
     }
 }

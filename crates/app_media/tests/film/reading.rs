@@ -25,6 +25,15 @@ fn every_frame_is_the_right_one_forwards() {
 }
 
 #[test]
+fn a_jump_inside_a_group_goes_on_from_where_it_stands() {
+    let mut reader = reader("h264_groups.mov");
+    reader.picture(Frame(30)).unwrap();
+    let mut on_the_way = Vec::new();
+    let picture = reader.picture_with(Frame(45), |at, _| on_the_way.push(at.0)).unwrap();
+    assert_eq!((number(&picture), on_the_way), (45, (31..=45).collect()));
+}
+
+#[test]
 fn every_frame_is_the_right_one_backwards() {
     for (name, count) in FILMS {
         check(name, &mut reader(name), (0..count).rev());

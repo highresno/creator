@@ -69,10 +69,10 @@ mod tests {
             let (path, facts) = (path.to_string_lossy().into_owned(), facts.clone());
             store.edit("media", Place::default(), |e| Ok(e.add_media("a", &path, facts))).unwrap();
         }
-        work.save_as(&store, &old.join("p.create")).unwrap();
-        work.start_new(&store).unwrap();
+        work.save_as(store.project(), &old.join("p.create")).unwrap();
+        work.start_new(store.project()).unwrap();
         fs::rename(&old, &new).unwrap();
-        let store = work.go_to(&Store::default(), &new.join("p.create")).unwrap();
+        let store = work.go_to(Store::default().project(), &new.join("p.create")).unwrap();
         let paths: Vec<_> = store.project().media().map(|m| PathBuf::from(&m.path)).collect();
         assert_eq!(paths, [new.join("clips/a.mov"), PathBuf::from("/gone/b.mov")]);
         assert_eq!(store.steps(), 0, "nothing for him to take back");

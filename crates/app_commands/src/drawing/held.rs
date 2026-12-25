@@ -102,7 +102,9 @@ impl App {
 
     /// Around what is picked of a picked layer: its picked shapes, or all of it.
     pub fn picked_outline(&self, layer: LayerId) -> Option<Vec<Point>> {
-        let shapes = self.held_shapes().filter(|h| h.has_box && self.holder() == Some(Thing::Layer(layer)));
+        // Shapes are only picked in one layer. Whether it is this one is known at once, what is picked of them is not.
+        let is_holder = self.holder() == Some(Thing::Layer(layer));
+        let shapes = is_holder.then(|| self.held_shapes()).flatten().filter(|h| h.has_box);
         shapes.map(|h| h.corners().to_vec()).or_else(|| self.layer_outline(layer))
     }
 

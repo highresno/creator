@@ -47,10 +47,14 @@ pub struct PictureAsk<'a> {
 }
 
 /// Makes the pictures: the engine that also fills the viewer. A fault is an answer, never a picture without
-/// the part that failed. It is asked for one frame after the other from a thread of its own.
+/// the part that failed. It is asked for one frame after the other from a thread of its own, and the next one is begun
+/// before the last is taken: the card draws while the numbers are moved.
 pub trait PictureSource: Send {
-    /// As large as the comp, or as the Output node says.
-    fn picture(&mut self, ask: &PictureAsk<'_>) -> Result<RgbaImage, PictureFault>;
+    fn begin(&mut self, ask: &PictureAsk<'_>) -> Result<(), PictureFault>;
+
+    /// Waits for the first of those that were begun and are not taken yet. As large as the comp, or as the Output node
+    /// says.
+    fn take(&mut self) -> Result<RgbaImage, PictureFault>;
 }
 
 /// A plan that can be carried out.

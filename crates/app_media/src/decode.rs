@@ -5,7 +5,7 @@ use crate::error::MediaError;
 use crate::picture::{Chroma, Coding, Layout, Matrix, OwnPlane, Picture};
 use crate::source::{Moment, Source, micros};
 use app_media_ffi::ffmpeg;
-use app_media_ffi::{Scaler, keep_streams};
+use app_media_ffi::{Scaler, jump_places, keep_streams};
 use ffmpeg::codec::{Id, Profile, threading};
 use ffmpeg::format::Pixel;
 use ffmpeg::software::scaling;
@@ -33,6 +33,12 @@ pub trait PictureStream: Send {
 
     /// Every picture stands on its own (ProRes, All-Intra), so a jump lands on the wanted one.
     fn is_intra(&self) -> bool;
+
+    /// Where a jump can land, in order, and the last moment that is known of. `None` when the file does not say, or not
+    /// before the first jump.
+    fn landings(&self) -> Option<(Vec<Moment>, Moment)> {
+        None
+    }
 
     /// From now on a picture that is damaged or lost in decoding is an error, also when the decoder can hide it.
     fn be_strict(&mut self);
@@ -170,6 +176,12 @@ impl PictureStream for ProcessorDecoder {
 
     fn is_intra(&self) -> bool {
         self.intra
+    }
+
+    fn landings(&self) -> Option<(Vec<Moment>, Moment)> {
+        let (places, last) = jump_places(&self.source.stream(self.stream).ok()?)?;
+        let place = |time| Moment(micros(time, self.base).saturating_sub(self.source.zero));
+        Some((places.into_iter().map(place).collect(), place(last)))
     }
 }
 

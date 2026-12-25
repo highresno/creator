@@ -130,7 +130,7 @@ impl WorkFile {
             work.news.push("message.file_not_written");
         }
         // Safe under its new name before the old one is moved: the app may stop again at once.
-        match work.remember(&store) {
+        match work.remember(store.project()) {
             Ok(()) => aside.iter().for_each(|file| set_aside(folder, file)),
             Err(why) => log::error!("what was found could not be written down, so it stays where it is: {why}"),
         }
@@ -179,20 +179,20 @@ impl WorkFile {
     }
 
     /// An empty project. The one he had is kept first.
-    pub fn start_new(&mut self, store: &Store) -> Result<Store, FileError> {
-        self.put_down(store)?;
+    pub fn start_new(&mut self, project: &Arc<Project>) -> Result<Store, FileError> {
+        self.put_down(project)?;
         Ok(self.take_up(Taken::default()))
     }
 
     /// Another project. The one he had is kept first, but only when the other one can be opened.
-    pub fn go_to(&mut self, store: &Store, path: &Path) -> Result<Store, FileError> {
+    pub fn go_to(&mut self, project: &Arc<Project>, path: &Path) -> Result<Store, FileError> {
         let is_same = self.file.as_deref() == Some(path);
         if is_same {
-            self.put_down(store)?;
+            self.put_down(project)?;
         }
         let (sign, opened) = (sign_of(path), app_format::open(path)?);
         if !is_same {
-            self.put_down(store)?;
+            self.put_down(project)?;
         }
         self.tell_repaired(&opened.store);
         let written = Arc::clone(opened.store.project());
@@ -201,7 +201,7 @@ impl WorkFile {
     }
 
     /// From now on the project is in this file.
-    pub fn save_as(&mut self, store: &Store, path: &Path) -> Result<(), FileError> {
+    pub fn save_as(&mut self, project: &Arc<Project>, path: &Path) -> Result<(), FileError> {
         let path = if path.extension().is_some_and(|e| e == EXTENSION) {
             path.to_path_buf()
         } else {
@@ -209,8 +209,8 @@ impl WorkFile {
             name.push(format!(".{EXTENSION}"));
             PathBuf::from(name)
         };
-        self.write_to(path, store.project())?;
-        self.remember(store)
+        self.write_to(path, project)?;
+        self.remember(project)
     }
 
     /// Everything is on the disk after this: in his file or in the app's folder. The app goes on.
@@ -220,7 +220,7 @@ impl WorkFile {
         if let Err(why) = &in_file {
             log::error!("the project file could not be written: {why}");
         }
-        let kept = self.remember(store);
+        let kept = self.remember(store.project());
         let is_safe = match self.file {
             Some(_) => matches!(in_file, Ok(InFile::Yes)),
             None => store.project().same_content(&Project::default()),
@@ -248,8 +248,7 @@ impl WorkFile {
     }
 
     /// Before another project comes: this one is safe, or he stays in it.
-    fn put_down(&mut self, store: &Store) -> Result<(), FileError> {
-        let project = store.project();
+    fn put_down(&mut self, project: &Arc<Project>) -> Result<(), FileError> {
         if let Some(file) = self.file.clone() {
             match self.put_in_file(project) {
                 Ok(InFile::Yes) => return Ok(()),
@@ -263,22 +262,27 @@ impl WorkFile {
         } else if project.same_content(&Project::default()) {
             return Ok(());
         }
-        let folder = self.folder.join("projects");
-        fs::create_dir_all(&folder)?;
-        let named = self.file.as_deref().and_then(Path::file_stem).map(|n| n.to_string_lossy().into_owned());
-        let name = named.or_else(|| project.comps().next().map(|c| app_labels::name(&c.name, None)));
-        let name = as_file_name(&name.unwrap_or_else(|| "project".to_owned()));
-        app_format::save(project, &free(&folder.join(format!("{name}.{EXTENSION}"))))?;
+        self.keep_aside(project)?;
         if self.file.is_some() {
             self.news.push("message.kept_in_projects");
         }
         Ok(())
     }
 
+    /// As a project of its own in the app's folder.
+    pub fn keep_aside(&self, project: &Arc<Project>) -> Result<(), FileError> {
+        let folder = self.folder.join("projects");
+        fs::create_dir_all(&folder)?;
+        let named = self.file.as_deref().and_then(Path::file_stem).map(|n| n.to_string_lossy().into_owned());
+        let name = named.or_else(|| project.comps().next().map(|c| app_labels::name(&c.name, None)));
+        let name = as_file_name(&name.unwrap_or_else(|| "project".to_owned()));
+        app_format::save(project, &free(&folder.join(format!("{name}.{EXTENSION}"))))
+    }
+
     fn take_up(&mut self, taken: Taken) -> Store {
         let Taken { store, file, sign, written } = taken;
         (self.file, self.sign, self.written) = (file, sign, written);
-        if let Err(why) = self.remember(&store).and_then(|()| self.stop()) {
+        if let Err(why) = self.remember(store.project()).and_then(|()| self.stop()) {
             log::error!("the change of project could not be written down: {why}");
         }
         self.start(&store);
@@ -286,8 +290,7 @@ impl WorkFile {
     }
 
     /// What is open the next time the app opens.
-    fn remember(&mut self, store: &Store) -> Result<(), FileError> {
-        let project = store.project();
+    fn remember(&mut self, project: &Arc<Project>) -> Result<(), FileError> {
         let about = About {
             work_on: self.file.clone(),
             file_sign: self.sign.clone(),
@@ -554,7 +557,7 @@ mod tests {
         let folder = folder("copy");
         let (mut work, mut store) = WorkFile::open(&folder);
         add_comp(&mut store);
-        work.save_as(&store, &folder.join("film")).unwrap();
+        work.save_as(store.project(), &folder.join("film")).unwrap();
         work.close(&store);
         let_go_of_file(&folder);
         let (work, store) = WorkFile::open(&folder);
@@ -570,15 +573,15 @@ mod tests {
         let folder = folder("named");
         let (mut work, mut store) = WorkFile::open(&folder);
         add_comp(&mut store);
-        work.save_as(&store, &folder.join("film")).unwrap();
+        work.save_as(store.project(), &folder.join("film")).unwrap();
         let film = folder.join("film.create");
         assert_eq!((work.file(), comps(&film)), (Some(film.as_path()), 1));
         add_comp(&mut store);
-        let store = work.start_new(&store).unwrap();
+        let store = work.start_new(store.project()).unwrap();
         assert_eq!((work.file(), store.project().comps().count(), comps(&film)), (None, 0, 2));
         let earlier: Vec<_> = fs::read_dir(folder.join("earlier")).unwrap().collect();
         assert_eq!(comps(&earlier[0].as_ref().unwrap().path()), 1, "the file as it was before is kept");
-        let mut store = work.go_to(&store, &film).unwrap();
+        let mut store = work.go_to(store.project(), &film).unwrap();
         add_comp(&mut store);
         work.close(&store);
         assert_eq!(comps(&film), 3);
@@ -590,17 +593,17 @@ mod tests {
     fn a_project_without_a_file_is_not_lost_when_another_is_opened() {
         let folder = folder("unnamed");
         let (mut work, store) = WorkFile::open(&folder);
-        let mut store = work.start_new(&store).unwrap();
+        let mut store = work.start_new(store.project()).unwrap();
         assert!(!folder.join("projects").exists(), "an empty one is nothing to keep");
         add_comp(&mut store);
-        work.start_new(&store).unwrap();
-        let mut store = work.start_new(&store).unwrap();
+        work.start_new(store.project()).unwrap();
+        let mut store = work.start_new(store.project()).unwrap();
         let kept: Vec<_> = fs::read_dir(folder.join("projects")).unwrap().map(|e| e.unwrap().path()).collect();
         assert_eq!(kept.iter().map(|p| comps(p)).collect::<Vec<_>>(), [1, 1]);
         add_comp(&mut store);
         let broken = folder.join("broken.create");
         fs::write(&broken, "half a proj").unwrap();
-        assert!(work.go_to(&store, &broken).is_err());
+        assert!(work.go_to(store.project(), &broken).is_err());
         assert_eq!((work.file(), fs::read_to_string(&broken).unwrap().as_str()), (None, "half a proj"));
     }
 
@@ -610,7 +613,7 @@ mod tests {
         let (mut work, mut store) = WorkFile::open(&folder);
         add_comp(&mut store);
         let film = folder.join("film.create");
-        work.save_as(&store, &film).unwrap();
+        work.save_as(store.project(), &film).unwrap();
         work.close(&store);
         // Changed on another computer.
         add_comp(&mut store);
@@ -664,7 +667,7 @@ mod tests {
         let (mut work, mut store) = WorkFile::open(&folder);
         add_comp(&mut store);
         let film = folder.join("film.create");
-        work.save_as(&store, &film).unwrap();
+        work.save_as(store.project(), &film).unwrap();
         (folder, film, work, store)
     }
 
@@ -678,7 +681,7 @@ mod tests {
         let own = folder.join("film 2.create");
         assert_eq!((work.file(), store.project().comps().count()), (Some(own.as_path()), 2));
         assert_eq!(work.news, ["message.recovered", "message.file_changed_elsewhere"]);
-        work.start_new(&store).unwrap();
+        work.start_new(store.project()).unwrap();
         assert_eq!((comps(&film), comps(&own)), (3, 2));
     }
 
@@ -693,10 +696,10 @@ mod tests {
         // Now both have done something.
         add_comp(&mut store);
         changed_elsewhere(&film, SystemTime::now() - hour);
-        let store = work.start_new(&store).unwrap();
+        let store = work.start_new(store.project()).unwrap();
         assert_eq!(work.news, ["message.file_changed_elsewhere"]);
         assert_eq!((comps(&film), comps(&folder.join("film 2.create"))), (5, 4));
-        let mut store = work.go_to(&store, &film).unwrap();
+        let mut store = work.go_to(store.project(), &film).unwrap();
         add_comp(&mut store);
         changed_elsewhere(&film, SystemTime::now() - hour);
         work.close(&store);
@@ -744,7 +747,7 @@ mod tests {
         work.save(&store).unwrap();
         assert_eq!((comps(&film), comps(&folder.join("film.earlier.create"))), (2, 1));
         // Without a file of his own there is nowhere left.
-        let mut store = work.start_new(&store).unwrap();
+        let mut store = work.start_new(store.project()).unwrap();
         work.save(&store).unwrap();
         add_comp(&mut store);
         add_comp(&mut store);
@@ -766,13 +769,13 @@ mod tests {
         let (folder, _, mut work, mut store) = named("gone");
         let away = folder.join("stick");
         fs::create_dir_all(&away).unwrap();
-        work.save_as(&store, &away.join("film")).unwrap();
+        work.save_as(store.project(), &away.join("film")).unwrap();
         add_comp(&mut store);
         fs::remove_dir_all(&away).unwrap();
         work.close(&store);
         let (mut work, store) = WorkFile::open(&folder);
         assert_eq!(work.news, ["message.file_not_written"]);
-        let new = work.start_new(&store).unwrap();
+        let new = work.start_new(store.project()).unwrap();
         assert_eq!((new.project().comps().count(), work.file()), (0, None));
         assert_eq!(work.news.last(), Some(&"message.kept_in_projects"));
         assert_eq!(comps(&folder.join("projects").join("film.create")), 2);

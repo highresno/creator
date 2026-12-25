@@ -2,6 +2,8 @@
 
 use crate::{ActsOn, App, Command, FileRequest, FilesFor, MediaPlace, Need};
 use app_project::{BinId, Store};
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 pub fn commands() -> Vec<Command> {
     vec![
@@ -41,6 +43,8 @@ impl App {
         self.films.leave_project();
         self.store = store;
         self.files.drop_asked();
+        let paths: BTreeSet<_> = self.store.project().media().map(|m| PathBuf::from(&m.path)).collect();
+        self.files.keep_only(|path| paths.contains(path));
         self.scenes.forget();
         let first = self.store.project().comps().next().map(|c| c.id);
         if let Some(comp) = first {

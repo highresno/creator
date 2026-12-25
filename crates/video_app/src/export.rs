@@ -5,10 +5,11 @@ use app_commands::file_names::file_name;
 use app_commands::{App, ExportProgress, Notice};
 use app_export::{Export, ExportError, ExportPlan, ExportState, PictureAsk, PictureFault, PictureSource};
 use app_media::{FilmColor, MediaPool, RgbaImage};
-use app_render::{Files, Gpu, MediaPictures, NoMedia, RenderError, Renderer, Shot, Sources};
+use app_render::{Delivery, Files, Gpu, MediaPictures, NoMedia, RenderError, Renderer, Shot, Sources};
 use app_scenes::{SceneLink, WithScenes};
 use app_text::Fonts;
 use app_ui_kit::Context;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
@@ -66,17 +67,29 @@ struct EnginePictures {
     renderer: Renderer,
     fonts: Arc<Fonts>,
     media: Arc<dyn MediaPictures>,
+    begun: VecDeque<Delivery>,
+}
+
+fn fault(why: RenderError) -> PictureFault {
+    match why {
+        RenderError::File { path, error } => PictureFault::File { path, error },
+        other => PictureFault::Engine(other.to_string()),
+    }
 }
 
 impl PictureSource for EnginePictures {
-    fn picture(&mut self, ask: &PictureAsk<'_>) -> Result<RgbaImage, PictureFault> {
+    fn begin(&mut self, ask: &PictureAsk<'_>) -> Result<(), PictureFault> {
         let shot = Shot { output: ask.output, ..Shot::new(ask.comp, ask.frame) };
         let (fonts, media) = (self.fonts.clone(), self.media.clone());
         let sources = Sources { fonts, expressions: ask.expressions.cloned(), media };
-        self.renderer.deliver(ask.project, &shot, &sources, (ask.color, ask.alpha)).map_err(|why| match why {
-            RenderError::File { path, error } => PictureFault::File { path, error },
-            other => PictureFault::Engine(other.to_string()),
-        })
+        let picture = self.renderer.deliver_later(ask.project, &shot, &sources, (ask.color, ask.alpha));
+        self.begun.push_back(picture.map_err(fault)?);
+        Ok(())
+    }
+
+    fn take(&mut self) -> Result<RgbaImage, PictureFault> {
+        let first = self.begun.pop_front().ok_or(PictureFault::Engine("no picture was begun".into()))?;
+        self.renderer.delivered(first).map_err(fault)
     }
 }
 
@@ -199,7 +212,8 @@ fn begin(app: &App, gpu: Gpu, asked: Asked, plan: ExportPlan) -> Running {
     let (fonts, pool, link) = (app.fonts.clone(), app.files.pool().cloned(), app.scenes.link().cloned());
     let (answer, starting) = channel();
     std::thread::spawn(move || {
-        let pictures = EnginePictures { renderer: Renderer::new(gpu), fonts, media: originals(pool, link) };
+        let (renderer, media) = (Renderer::new(gpu), originals(pool, link));
+        let pictures = EnginePictures { renderer, fonts, media, begun: VecDeque::new() };
         // Nobody listens any more: the app has closed.
         let _ = answer.send(Export::start(plan, Box::new(pictures), Arc::new(FileSounds::strict())));
     });

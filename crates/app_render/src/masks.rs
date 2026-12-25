@@ -41,6 +41,9 @@ struct Sheet {
     marks: Marks,
 }
 
+/// In texels along its longest side: so large the sheet of a mask may always be.
+const LARGEST_SHEET: f64 = 4096.0;
+
 impl Stage<'_> {
     /// The mask of an effect, right over `picture`. `None` = it has none, or one without anything in it: no limit.
     pub(crate) fn mask(
@@ -60,7 +63,10 @@ impl Stage<'_> {
         // Sizes are in pixels of the comp.
         let texels = picture.detail / to_comp_scale;
         let sigma = values.number("mask_feather").max(0.0) * texels / SIGMAS;
-        let expand = values.number("mask_expand") * texels;
+        // From here on everything is full, or empty: also of a shape far outside the comp.
+        let comp = self.eval.project().comp(moment.comp)?.size.map(f64::from);
+        let far = (right - left).hypot(bottom - top) * to_comp_scale + comp[0].hypot(comp[1]) * 4.0;
+        let expand = values.number("mask_expand").clamp(-far, far) * texels;
         let (invert, opacity) = (values.is_on("mask_invert"), values.share("mask_opacity"));
 
         // Softer ones are worked out at half the size, or a quarter: nobody can see the difference.
@@ -68,8 +74,10 @@ impl Stage<'_> {
         let size = picture.texture.size().map(f64::from);
         let around = |part: f64| (sigma * part * SIGMAS + expand.abs() * part + 2.0).ceil();
         let longest = size[0].max(size[1]);
+        // Growing far is rough work: a sheet not much larger than what is masked is enough for it.
+        let most = f64::from(self.passes.gpu.longest_side()).min((longest * 2.0).max(LARGEST_SHEET));
         let mut part = 0.5_f64.powf(halvings);
-        while longest * part + 2.0 * around(part) > f64::from(self.passes.gpu.longest_side()) && part > 1e-3 {
+        while longest * part + 2.0 * around(part) > most && part > 1e-3 {
             part /= 2.0;
         }
         let room = around(part);

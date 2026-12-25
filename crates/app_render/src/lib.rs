@@ -28,6 +28,7 @@ mod sources;
 mod space;
 mod stack;
 
+pub use deliver::Delivery;
 pub use engine::{Engine, Finished, FinishedSmall, Job, SmallJob};
 pub use error::RenderError;
 pub use glance::Reading;

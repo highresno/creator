@@ -103,7 +103,7 @@ class Maker:
         if render.engine == "CYCLES":
             scene.cycles.samples = samples
             # Few samples without it are only noise.
-            scene.cycles.use_denoising = own["denoise"] or most is not None
+            scene.cycles.use_denoising = own["denoise"] or samples < own["samples"]
         elif hasattr(scene, "eevee"):
             scene.eevee.taa_render_samples = samples
         shown = next((layer for layer in scene.view_layers if layer.use), None)

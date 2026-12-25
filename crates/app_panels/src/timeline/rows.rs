@@ -43,9 +43,10 @@ pub struct Rows {
 
 /// Every row that is there, the lowest first: each track with the values of its layers under it.
 pub fn list(app: &App, comp: &Comp) -> Vec<Holds> {
-    let mut out = Vec::new();
+    let (mut out, mut tracks) = (Vec::new(), comp.by_track());
     for (number, track) in comp.tracks.iter().enumerate() {
-        let layers = on_track(app, comp, track.id);
+        let mut layers = tracks.remove(&track.id).unwrap_or_default();
+        layers.retain(|l| app.is_listed(l.id));
         let values = layers.iter().flat_map(|l| {
             let layer = l.id;
             app.rows_of(l).into_iter().map(move |row| Holds::Values { number, layer, row })
@@ -59,14 +60,7 @@ pub fn list(app: &App, comp: &Comp) -> Vec<Holds> {
 
 /// The layers of a track that he sees, in time.
 pub fn on_track(app: &App, comp: &Comp, track: TrackId) -> Vec<Arc<Layer>> {
-    let mut on = all_on_track(comp, track);
-    on.retain(|l| app.is_listed(l.id));
-    on
-}
-
-/// The same with those that solo has hidden.
-pub fn all_on_track(comp: &Comp, track: TrackId) -> Vec<Arc<Layer>> {
-    let mut on: Vec<_> = comp.layers().filter(|l| l.track == track).cloned().collect();
+    let mut on: Vec<_> = comp.layers().filter(|l| l.track == track && app.is_listed(l.id)).cloned().collect();
     on.sort_by_key(|l| (l.span.start, l.id));
     on
 }

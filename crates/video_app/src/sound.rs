@@ -4,6 +4,7 @@ use app_audio::{FileSounds, MixInput, Player, default_output};
 use app_commands::{App, Notice};
 use app_time::Frame;
 use std::sync::Arc;
+use std::time::Duration;
 
 pub struct Sound {
     player: Player,
@@ -18,14 +19,14 @@ impl Sound {
         Self { player: Player::new(files, default_output()), now: None, told: false }
     }
 
-    /// Once for each frame, before anything is drawn. `true` = it plays, so another frame is wanted.
-    pub fn run(&mut self, app: &mut App) -> bool {
+    /// Once for each frame, before anything is drawn. While it plays: how soon the next frame of the comp is due.
+    pub fn run(&mut self, app: &mut App) -> Option<Duration> {
         let Some(input) = app.session.comp.filter(|_| app.session.playing).and_then(|c| input(app, c)) else {
             app.session.playing = false;
             if self.now.take().is_some() {
                 self.player.stop();
             }
-            return false;
+            return None;
         };
         let at = app.session.frame;
         match &mut self.now {
@@ -46,7 +47,7 @@ impl Sound {
             *last = app.session.frame;
         }
         self.tell(app);
-        true
+        self.player.next_in()
     }
 
     fn tell(&mut self, app: &mut App) {
@@ -73,7 +74,7 @@ fn same(a: &MixInput, b: &MixInput) -> bool {
 mod tests {
     use super::*;
     use app_commands::Registry;
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
     fn playing() -> (App, Sound) {
         let mut app = App::default();
@@ -99,7 +100,7 @@ mod tests {
         until(&mut app, &mut sound, |a| a.session.frame >= Frame(102));
         assert!(app.session.frame < Frame(125));
         app.session.playing = false;
-        assert!(!sound.run(&mut app));
+        assert_eq!(sound.run(&mut app), None);
         let stopped = app.session.frame;
         sound.run(&mut app);
         assert_eq!(app.session.frame, stopped);
@@ -139,6 +140,6 @@ mod tests {
     fn without_a_comp_nothing_plays() {
         let (mut app, mut sound) = (App::default(), Sound::new(Arc::default()));
         app.session.playing = true;
-        assert!(!sound.run(&mut app) && !app.session.playing);
+        assert!(sound.run(&mut app).is_none() && !app.session.playing);
     }
 }

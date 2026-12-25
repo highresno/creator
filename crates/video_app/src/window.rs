@@ -2,6 +2,7 @@ use crate::ai::{AI_FOLDER, AiLine};
 use crate::export::{Films, films_folder};
 use crate::file_dialogs::FileDialogs;
 use crate::library_files::LibraryFiles;
+use crate::moving::Moving;
 use crate::one_window::Leaving;
 use crate::picture::EnginePicture;
 use crate::sound::Sound;
@@ -14,7 +15,7 @@ use app_scenes::{SceneLink, SceneSetup};
 use app_text::Fonts;
 use app_ui_kit::{Context, Desk, Ui};
 use app_update::{Step, Updates};
-use eframe::egui::ViewportCommand;
+use eframe::egui::{RawInput, ViewportCommand};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
@@ -22,6 +23,7 @@ use std::time::{Duration, Instant};
 
 /// Everything there is while the app runs.
 pub struct Window {
+    pub(crate) ctx: Context,
     pub desk: Desk,
     pub shell: Shell,
     pub(crate) picture: Option<EnginePicture>,
@@ -37,6 +39,10 @@ pub struct Window {
     began: Instant,
     is_up: bool,
     is_closing: bool,
+    /// Another project is on its way, or this one to another place.
+    pub(crate) moving: Option<Moving>,
+    /// The light copies stand still.
+    copies_wait: bool,
     /// He has said that it may lose what it can not keep.
     pub(crate) may_close: bool,
     pub leaving: Leaving,
@@ -81,6 +87,7 @@ impl Window {
         let (began, is_up, is_closing) = (Instant::now(), false, false);
         let (fonts, title) = (installed_fonts(desk.app.shelf.font_files.clone()), String::new());
         let mut window = Self {
+            ctx: cc.egui_ctx.clone(),
             desk,
             shell,
             picture,
@@ -96,6 +103,8 @@ impl Window {
             began,
             is_up,
             is_closing,
+            moving: None,
+            copies_wait: false,
             may_close: false,
             leaving: Leaving::default(),
         };
@@ -178,6 +187,7 @@ impl Window {
         if self.is_closing || self.may_close || !ctx.input(|i| i.viewport().close_requested()) {
             return;
         }
+        self.wait_for_move();
         let saved = self.work.as_mut().map_or(Ok(()), |w| w.save(&self.desk.app.store));
         let why = match saved {
             Err(why) => {
@@ -194,7 +204,7 @@ impl Window {
 
     /// Files he has opened with the app from outside, once nothing else is going on.
     fn look_after_asked(&mut self) {
-        if !self.desk.app.store.is_dragging() && !self.dialogs.is_open() {
+        if !self.is_moving() && !self.desk.app.store.is_dragging() && !self.dialogs.is_open() {
             let files = self.leaving.take_files();
             self.dropped(files);
         }
@@ -208,6 +218,7 @@ impl Window {
             || app.is_making_films()
             || app.store.is_dragging()
             || self.dialogs.is_open()
+            || self.is_moving()
             || ctx.egui_wants_keyboard_input()
     }
 
@@ -240,6 +251,18 @@ impl Window {
         if self.is_closing {
             self.leaving.now();
             ctx.send_viewport_cmd(ViewportCommand::Close);
+        }
+    }
+
+    /// Light copies wait while he plays or a film is made: those need the machine for themselves.
+    fn pause_copies(&mut self) {
+        let app = &self.desk.app;
+        let paused = app.session.playing || app.is_making_films();
+        if paused != self.copies_wait
+            && let Some(copies) = app.files.copies()
+        {
+            copies.pause(paused);
+            self.copies_wait = paused;
         }
     }
 
@@ -279,9 +302,10 @@ impl eframe::App for Window {
         if let Ok(fonts) = self.fonts.try_recv() {
             self.desk.app.use_fonts(Arc::new(fonts));
         }
-        if self.sound.run(&mut self.desk.app) {
-            ui.ctx().request_repaint();
+        if let Some(next) = self.sound.run(&mut self.desk.app) {
+            ui.ctx().request_repaint_after(next);
         }
+        self.pause_copies();
         let wanted = self.shell.wanted_picture(&self.desk.app);
         let picture = self.picture.as_mut().and_then(|p| p.picture(&mut self.desk, wanted));
         self.desk.thumbs.begin();
@@ -300,7 +324,9 @@ impl eframe::App for Window {
 
     /// Also when the window is hidden, unlike `ui`.
     fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
-        if let Some(ai) = &mut self.ai {
+        if let Some(ai) = &mut self.ai
+            && self.moving.is_none()
+        {
             let picture = &self.picture;
             ai.look(&mut self.desk.app, ctx, &|| picture.as_ref().map(EnginePicture::gpu));
         }
@@ -312,10 +338,15 @@ impl eframe::App for Window {
         self.look_after_closing(ctx);
     }
 
+    fn raw_input_hook(&mut self, _: &Context, input: &mut RawInput) {
+        self.hold_back(input);
+    }
+
     fn on_exit(&mut self) {
         self.leaving.now();
         // Whoever still waits for the 3D program lets go of it, so that it ends with the app.
         self.desk.app.scenes.link().into_iter().for_each(|link| link.interrupt());
+        self.wait_for_move();
         if let Some(work) = &mut self.work {
             work.close(&self.desk.app.store);
         }

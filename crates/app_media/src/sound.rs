@@ -136,6 +136,9 @@ impl SoundReader {
 /// Packed sound (AAC, MP3, Opus) comes out right only after the blocks before it. Decode from this many moments before.
 const WARM_UP: i64 = 12_288;
 
+/// So many moments of the block before stay with each new one.
+const KEPT_BEFORE: usize = 1024;
+
 /// One stream of sound.
 struct Track {
     source: Source,
@@ -147,9 +150,13 @@ struct Track {
     warm_up: i64,
     /// The file's clock counts coarser than one moment (MKV counts milliseconds).
     coarse: bool,
-    /// The decoded block, and the moment it begins at.
+    /// The decoded block with the end of the one before, and the moment that begins at.
     block: Vec<f32>,
     at: i64,
+    /// The block that came last, on its way there.
+    new: Vec<f32>,
+    #[cfg(test)]
+    jumps: u32,
     /// The moment after the last decoded block, when we know where we are.
     next: Option<i64>,
     /// Where the very first block begins, and how long blocks are: the grid that a coarse clock is put right by.
@@ -179,6 +186,9 @@ impl Track {
             coarse: i64::from(base.denominator()) < rate * i64::from(base.numerator()),
             decoder,
             block: Vec::new(),
+            new: Vec::new(),
+            #[cfg(test)]
+            jumps: 0,
             at: 0,
             next: None,
             grid: None,
@@ -246,6 +256,10 @@ impl Track {
     }
 
     fn restart(&mut self, at: i64) -> Result<(), MediaError> {
+        #[cfg(test)]
+        {
+            self.jumps += 1;
+        }
         self.source.seek(Moment(rescale(at, Rational::new(1, self.rate as i32), Moment::SECOND)))?;
         self.decoder.flush();
         self.block.clear();
@@ -260,9 +274,18 @@ impl Track {
             match self.decoder.receive_frame(&mut frame) {
                 Ok(()) => {
                     let long = frame.samples() as i64;
-                    self.at = self.begin(&frame, long);
-                    self.next = Some(self.at + long);
-                    values(&frame, self.width, &mut self.block)?;
+                    let (at, end) = (self.begin(&frame, long), self.block_end());
+                    values(&frame, self.width, &mut self.new)?;
+                    if at == end {
+                        // One who changes the rate asks for a little of the block before with each new one.
+                        let gone = self.block.len().saturating_sub(KEPT_BEFORE * self.width);
+                        self.block.drain(..gone);
+                    } else {
+                        self.block.clear();
+                    }
+                    self.at = at - (self.block.len() / self.width) as i64;
+                    self.next = Some(at + long);
+                    self.block.append(&mut self.new);
                     return Ok(true);
                 }
                 Err(ffmpeg::Error::Eof) => return Ok(false),
@@ -408,5 +431,29 @@ fn channels(decoder: &decoder::Audio) -> Vec<Channel> {
         (false, 1) => vec![Channel::Center],
         (false, 2) => vec![Channel::Left, Channel::Right],
         _ => vec![Channel::Other; count],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asking_again_for_a_little_of_what_came_before_does_not_go_back_in_the_file() {
+        for name in ["hevc_groups.mp4", "no_length.mp3", "voice.ogg"] {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files").join(name);
+            let mut reader = SoundReader::open(&path).unwrap();
+            let (width, blocks) = (reader.facts.channels.len(), 60);
+            let mut whole = vec![0.0; blocks * 512 * width];
+            SoundReader::open(&path).unwrap().read(0, &mut whole).unwrap();
+            // As one who changes the rate asks: each block with the end of the one before.
+            for from in (512..blocks * 512).step_by(512) {
+                let mut part = vec![0.0; 512 * width];
+                reader.read(from as i64 - 64, &mut part).unwrap();
+                let there = (from - 64) * width;
+                assert_eq!(part, whole[there..(there + part.len()).min(whole.len())], "{name} at {from}");
+            }
+            assert!(reader.tracks[0].jumps <= 2, "{name}: {} jumps", reader.tracks[0].jumps);
+        }
     }
 }
