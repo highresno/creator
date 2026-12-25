@@ -227,6 +227,7 @@ fn new_bin(m: &mut Menu<'_>, desk: &mut Desk) {
 fn empty(m: &mut Menu<'_>, desk: &mut Desk) {
     command(m, desk, "file.import");
     new_bin(m, desk);
+    command(m, desk, "media.select_all");
     m.line();
     let view = &mut desk.app.session.media.view;
     m.submenu(&Row { words: text("media.sort_by"), icon: Some("sort"), ..Row::default() }, |m| {

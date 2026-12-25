@@ -198,6 +198,7 @@ command.media.rename	6	not_verified	video_app/tests/window/media.rs::a_name_is_t
 command.media.replace	6	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.media.save_smart_bin	6	not_verified	video_app/tests/window/media.rs::a_filter_is_picked_in_the_search_field_and_saved_as_a_smart_bin
 command.media.save_smart_bin_new	6	not_verified	app_commands/tests/media.rs::a_smart_bin_saves_what_is_on_screen_and_changes_are_a_trial
+command.media.select_all	6	not_verified	video_app/tests/window/media.rs::ctrl_a_picks_all_that_is_shown_and_in_the_search_field_the_words
 command.media.show_in_bin	6	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.media.show_in_folder	6	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.media.sides	6	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
@@ -571,6 +572,7 @@ rule.viewer_guide_look	5	not_verified	video_app/tests/window/viewer.rs::guides_h
 rule.viewer_ruler_guides	5	not_verified	video_app/tests/window/viewer.rs::a_guide_is_pulled_out_of_the_ruler_moved_typed_and_dropped
 rule.tool_pie	5	not_verified	video_app/tests/window/viewer.rs::guides_menus_and_the_round_menu_look_right
 command.app.updates	4	not_verified	video_app/tests/window/updates.rs::what_is_new_hangs_under_the_round_button
+rule.media_open_files	6	not_verified	video_app/tests/window/media.rs::twice_on_empty_ground_asks_for_files
 rule.media_escape	6	not_verified	app_commands/tests/media.rs::esc_over_the_media_empties_the_search_first_and_then_lets_go_of_them
 rule.media_names_counted	6	not_verified	app_commands/tests/media.rs::several_are_named_from_the_top_down_and_not_as_they_came
 rule.media_reload	6	not_verified	app_commands/tests/media.rs::a_film_that_was_exported_again_has_its_new_length_after_reload

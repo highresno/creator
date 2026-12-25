@@ -164,6 +164,7 @@ media.rename	no	it waits for typing. Use rename in change
 media.replace	no	files from the disk are not yours to choose yet
 media.save_smart_bin	no	it saves the search he has on his screen
 media.save_smart_bin_new	no	it saves the search he has on his screen
+media.select_all	yes
 media.show_in_bin	no	it only changes what he sees
 media.show_in_folder	no	it only changes what he sees
 media.sides	no	it only changes what he sees

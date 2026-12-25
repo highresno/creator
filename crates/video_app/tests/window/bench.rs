@@ -89,6 +89,22 @@ impl Bench {
         self.settle();
     }
 
+    /// What a double-click here asks the system for. It is taken before a window for files opens.
+    pub fn asked_by_two_presses(&mut self, x: f32, y: f32) -> Vec<app_commands::FileRequest> {
+        let pos = pos2(x, y);
+        self.point(x, y);
+        for pressed in [true, false, true, false] {
+            let (button, modifiers) = (PointerButton::Primary, Modifiers::NONE);
+            self.harness.event(Event::PointerButton { pos, button, pressed, modifiers });
+        }
+        let mut asked = Vec::new();
+        for _ in 0..8 {
+            self.harness.step();
+            asked.append(&mut self.window().desk.app.file_requests);
+        }
+        asked
+    }
+
     /// The menu of what is there.
     pub fn press_right(&mut self, x: f32, y: f32) {
         self.click(PointerButton::Secondary, pos2(x, y));

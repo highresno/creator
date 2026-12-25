@@ -2,7 +2,7 @@
 
 use crate::bench::Bench;
 use app_commands::media::Column;
-use app_commands::{App, MediaPlace};
+use app_commands::{App, FileRequest, FilesFor, MediaPlace};
 use app_project::{BinId, EntryKind, Filter, Place, Thing};
 use egui::{Key, Modifiers};
 use std::path::PathBuf;
@@ -283,4 +283,44 @@ fn a_box_from_empty_ground_picks_what_it_touches() {
     bench.key(Modifiers::NONE, Key::Escape);
     bench.let_go([300.0, ROW]);
     assert_eq!(picked(&mut bench).len(), 3);
+}
+
+#[test]
+fn ctrl_a_picks_all_that_is_shown_and_in_the_search_field_the_words() {
+    let mut bench = with_media();
+    bench.point(1150.0, 840.0);
+    bench.key(Modifiers::CTRL, Key::A);
+    assert_eq!(picked(&mut bench).len(), 8);
+    bench.picture("media_all");
+    bench.press(1150.0, 840.0);
+    assert!(picked(&mut bench).is_empty());
+    bench.press(SEARCH[0], SEARCH[1]);
+    bench.write("groups");
+    // As the window says it: a field looks for the one, and the keys of the app for the other.
+    bench.key(Modifiers::CTRL | Modifiers::COMMAND, Key::A);
+    assert!(picked(&mut bench).is_empty(), "he is writing");
+    bench.write("mp4");
+    assert_eq!(app(&mut bench).session.media.rule.words, "mp4", "the words were picked, so these took their place");
+    bench.key(Modifiers::NONE, Key::Enter);
+    bench.window().desk.run("media.list");
+    bench.settle();
+    bench.point(1150.0, 840.0);
+    bench.key(Modifiers::CTRL, Key::A);
+    assert_eq!(picked(&mut bench), ["film_rate.mp4", "hevc_groups.mp4", "upright_phone.mp4"]);
+    bench.picture("media_all_found");
+}
+
+#[test]
+fn twice_on_empty_ground_asks_for_files() {
+    let mut bench = with_media();
+    let bin = new_bin(&mut bench);
+    let import = |bin| [FileRequest::Choose(FilesFor::Import(bin))];
+    assert_eq!(bench.asked_by_two_presses(1000.0, 840.0), import(None));
+    assert_eq!(bench.asked_by_two_presses(FIRST[2], ROW), [], "that is a film");
+    bench.window().desk.run("media.list");
+    bench.settle();
+    assert_eq!(bench.asked_by_two_presses(FIRST[2], ROW), [], "and a row of the list");
+    app(&mut bench).pick_place(MediaPlace::Bin(bin), false);
+    bench.settle();
+    assert_eq!(bench.asked_by_two_presses(700.0, 760.0), import(Some(bin)), "into the bin he looks in, which is empty");
 }

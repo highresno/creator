@@ -9,6 +9,7 @@ use app_project::{
     Value,
 };
 use app_time::{Fps, Frame};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 struct Panel {
@@ -605,4 +606,39 @@ fn a_file_that_is_gone_takes_no_layers_place() {
     assert_eq!(p.grey("layer.replace_source"), None, "nobody has looked for it yet");
     p.app.look_after_files();
     assert_eq!(p.grey("layer.replace_source"), Some("file_missing"));
+}
+
+#[test]
+fn select_all_picks_what_is_shown_and_nothing_else() {
+    let mut p = Panel::new();
+    p.run("media.select_all");
+    assert_eq!(p.app.picked_media().len(), 5);
+    assert_eq!(p.grey("media.select_all"), Some("already_selected"));
+    p.search("boat", &[]);
+    p.run("media.select_all");
+    p.search("", &[]);
+    let boats = BTreeSet::from([p.thing("Boat 2.png"), p.thing("Boat 10.png")]);
+    assert_eq!(p.app.session.media.picked, boats, "what the search hid is let go of");
+    p.search("nothing like this", &[]);
+    assert_eq!(p.grey("media.select_all"), Some("no_media_here"));
+    p.search("", &[]);
+
+    let outer = p.bin(None);
+    let inner = p.bin(Some(outer));
+    let (wide, waves) = (p.thing("Sea wide.mov"), p.thing("Waves.wav"));
+    p.app.move_to_bin(&[wide], Some(outer)).unwrap();
+    p.app.move_to_bin(&[waves], Some(inner)).unwrap();
+    p.app.pick_place(MediaPlace::Bin(outer), false);
+    p.run("media.select_all");
+    assert_eq!(p.app.session.media.picked, BTreeSet::from([wide, waves]), "all he sees, with the bins inside it");
+    p.app.pick_place(MediaPlace::Bin(outer), false);
+    p.run("media.select_all");
+    p.run("media.delete");
+    let project = p.app.store.project();
+    assert_eq!((project.media().count(), project.bins().count()), (3, 2), "X is about the media, not the bin");
+    p.app.pick_place(MediaPlace::All, false);
+    p.run("media.select_all");
+    let boat = p.thing("Boat 2.png");
+    p.app.store.edit("test", Place::default(), |e| e.remove(&[boat], Frame(0))).unwrap();
+    assert_eq!(p.grey("media.select_all"), Some("already_selected"), "one that is gone is not left to pick");
 }

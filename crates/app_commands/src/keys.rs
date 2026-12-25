@@ -188,6 +188,7 @@ pub const BINDINGS: &[KeyBinding] = &[
     timeline("Shift+→", "time.forward_10"),
     timeline("Home", "time.start"),
     timeline("End", "time.end"),
+    media("Ctrl+A", "media.select_all"),
     media("X", "media.delete"),
     media("Delete", "media.delete"),
     media("N", "media.sides"),

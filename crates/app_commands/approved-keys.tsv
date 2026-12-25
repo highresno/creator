@@ -94,6 +94,7 @@ properties	X	Delete selected effect
 properties	Delete	Delete selected effect
 nodes	X	Delete selected nodes
 nodes	Delete	Delete selected nodes
+media	Ctrl+A	Select all media that are shown
 media	X	Delete selected bins or media
 media	Delete	Delete selected bins or media
 viewer	M	Mute selected layers

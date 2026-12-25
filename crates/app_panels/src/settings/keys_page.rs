@@ -17,7 +17,7 @@ pub struct KeysPage {
 }
 
 /// What the mouse does. Their words are `mouse.<code>` and `mouse_does.<code>`.
-const MOUSE: [&str; 15] = [
+const MOUSE: [&str; 16] = [
     "ctrl_shift_click",
     "ctrl_click",
     "wheel",
@@ -30,6 +30,7 @@ const MOUSE: [&str; 15] = [
     "alt_drag",
     "double_click_comp",
     "double_click_marker",
+    "double_click_media",
     "drag_marker_end",
     "shift_click",
     "right_click",

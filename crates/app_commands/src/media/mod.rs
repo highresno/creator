@@ -129,15 +129,25 @@ impl App {
             return Vec::new();
         }
         let is_all_shown = self.session.media.rule.is_empty() && self.media_places() == [MediaPlace::All];
-        let found: BTreeSet<Thing> = if is_all_shown {
-            BTreeSet::new()
-        } else {
-            let (entries, search, places) = (self.media_entries(), self.media_search(), self.media_places());
-            let is_found = |e: &&Entry| self.is_media_found(&search, e, &places, &self.session.media.rule);
-            entries.iter().filter(is_found).map(|e| e.thing).collect()
-        };
+        let found = if is_all_shown { BTreeSet::new() } else { self.shown_media() };
         let is_seen = |t: &Thing| project.filing(*t).is_some() && (is_all_shown || found.contains(t));
         picked.iter().copied().filter(is_seen).collect()
+    }
+
+    /// All that the panel shows now, also what he has to scroll to.
+    pub fn shown_media(&self) -> BTreeSet<Thing> {
+        let (entries, search, places) = (self.media_entries(), self.media_search(), self.media_places());
+        let is_found = |e: &&Entry| self.is_media_found(&search, e, &places, &self.session.media.rule);
+        entries.iter().filter(is_found).map(|e| e.thing).collect()
+    }
+
+    /// Picks all that is shown and nothing else. The panel stays where he has scrolled to.
+    pub fn pick_all_media(&mut self) {
+        let order: Vec<Thing> = self.found_media(&self.media_entries()).iter().map(|e| e.thing).collect();
+        let media = &mut self.session.media;
+        media.anchor = media.anchor.filter(|a| order.contains(a)).or(order.first().copied());
+        media.picked = order.into_iter().collect();
+        media.bins_last = false;
     }
 
     /// These files, comps or bins from the top of the panel down. Those that are not on screen come last.

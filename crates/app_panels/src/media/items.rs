@@ -64,7 +64,8 @@ impl Media {
         });
     }
 
-    /// Between and beside the media: a click lets go of them, a drag draws a box around those he wants.
+    /// Between and beside the media: a click lets go of them, two ask for files to add, and a drag
+    /// draws a box around those he wants.
     pub(super) fn background(&mut self, ui: &Ui, desk: &mut Desk, rect: Rect) {
         let response = ui.interact(rect, ui.scope_id().with("background"), Sense::click_and_drag());
         if response.drag_started_by(PointerButton::Primary)
@@ -76,6 +77,9 @@ impl Media {
         }
         if response.clicked() && !keys::adds_to_pick(ui.ctx()) {
             desk.app.session.media.pick([]);
+        }
+        if response.double_clicked() && !keys::adds_to_pick(ui.ctx()) {
+            desk.run("file.import");
         }
         if let Some(at) = keys::menu_wanted(&response) {
             self.menus.open(ui.ctx(), Which::Empty, at);

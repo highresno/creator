@@ -63,6 +63,11 @@ pub fn commands() -> Vec<Command> {
                 Ok(())
             },
         ),
+        new("media.select_all", can_pick_all, |app| {
+            app.pick_all_media();
+            Ok(())
+        })
+        .in_panel(Panel::Media),
         new("media.favorite", some_media, |app| {
             // Any one that is not one yet = make them all, so they always end up the same.
             let (things, project) = (app.picked_media(), app.store.project());
@@ -126,6 +131,16 @@ fn some_side(_: &App) -> Result<(), Reason> {
 
 fn some_media(app: &App) -> Result<(), Reason> {
     when(!app.picked_media().is_empty(), "no_media_selected")
+}
+
+fn can_pick_all(app: &App) -> Result<(), Reason> {
+    let (shown, project) = (app.shown_media(), app.store.project());
+    // One that a search hides counts: it is let go of. One that is gone does not.
+    let mut picked = app.session.media.picked.clone();
+    picked.retain(|t| project.filing(*t).is_some());
+    when(!shown.is_empty(), "no_media_here")?;
+    // With a bin picked last, X is about that one until the media are picked again.
+    when(shown != picked || app.session.media.bins_last, "already_selected")
 }
 
 fn one_file(app: &App) -> Result<(), Reason> {
