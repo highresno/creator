@@ -1,5 +1,6 @@
 //! Taking hold of something and moving it: a point on a curve, a stop on a gradient. It begins when the button goes down
-//! and not only when the pointer moves; Esc or the right button takes it back.
+//! and not only when the pointer moves; Esc or the right button takes it back. The places are where the thing itself is
+//! drawn, also on a board he has moved and zoomed.
 
 use crate::keys;
 use egui::{Id, Pos2, Response};
@@ -28,6 +29,9 @@ pub fn grip(response: &Response) -> Grip {
     let slot = Id::unique("grip").with(response.id);
     let (at, pressed, down) =
         ctx.input(|i| (i.pointer.latest_pos(), i.pointer.primary_pressed(), i.pointer.primary_down()));
+    // The pointer is on the screen, and what he takes hold of may be on a board.
+    let to_here = ctx.layer_transform_from_global(response.layer_id).unwrap_or_default();
+    let at = at.map(|at| to_here * at);
     let Some(mut hold) = ctx.data(|d| d.get_temp::<Hold>(slot)) else {
         let Some(from) = at.filter(|_| pressed && response.is_pointer_button_down_on()) else { return Grip::No };
         ctx.data_mut(|d| d.insert_temp(slot, Hold { from, moved: false, over: false }));
