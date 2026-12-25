@@ -1,3 +1,4 @@
+use app_geom::Mat3;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -32,6 +33,17 @@ pub struct BrushStroke {
 }
 
 impl Drawing {
+    /// The same strokes somewhere else.
+    #[must_use]
+    pub fn moved(&self, shift: &Mat3) -> Self {
+        let place = |[x, y, pressure]: &[f64; 3]| {
+            let [x, y] = shift.point([*x, *y]);
+            [x, y, *pressure]
+        };
+        let moved = |s: &BrushStroke| BrushStroke { points: s.points.iter().map(place).collect(), ..s.clone() };
+        Self { strokes: self.strokes.iter().map(|s| Arc::new(moved(s))).collect() }
+    }
+
     /// Well formed: real numbers, shares inside 0..1 and no stroke without a point.
     pub fn is_finite(&self) -> bool {
         self.strokes.iter().all(|s| s.is_fine())

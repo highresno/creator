@@ -14,6 +14,7 @@ mod nest;
 mod nodes;
 mod parts;
 mod remove;
+mod resize;
 mod sources;
 mod space;
 mod values;
@@ -92,7 +93,7 @@ impl<'a> Edit<'a> {
         id
     }
 
-    /// For size, rate, range and tracks. Layers and masks have their own functions.
+    /// For range and tracks. Size and rate have `resize_comp` and `retime_comp`, layers and masks have their own functions.
     pub fn comp(&mut self, id: CompId) -> Result<&mut Comp, EditError> {
         self.project.comps.get_mut(&id).map(Arc::make_mut).ok_or(EditError::Missing("the comp"))
     }
