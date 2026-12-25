@@ -2,3 +2,5 @@ target/
 *.log
 /out/
 .libs/
+# Films a window test writes beside itself.
+/crates/video_app/*.mov
