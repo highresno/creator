@@ -30,6 +30,7 @@ pub struct Media {
     details: Details,
     menus: Menus,
     pulled: Option<Pulled>,
+    boxed: Option<items::Boxed>,
 }
 
 /// A column on its way to another width, and how it was before.
@@ -94,6 +95,7 @@ impl Media {
         } else {
             self.show_grid(ui, desk, rect);
         }
+        self.pick_in_box(ui, desk, rect);
         if self.seen.found.is_empty() {
             quiet_icon(ui, rect, "search", tokens::ICON_EMPTY);
         }

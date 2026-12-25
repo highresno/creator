@@ -197,7 +197,14 @@ impl Films {
         let asked = running.asked;
         if running.export.is_none() {
             match running.starting.try_recv() {
-                Ok(Ok(export)) => running.export = Some(export),
+                Ok(Ok(export)) => {
+                    let told = export.holes().iter().map(|holes| {
+                        let name = file_name(&PathBuf::from(&holes.path));
+                        Notice::new("message.pictures_missing", format!("{name}: {}", holes.numbers))
+                    });
+                    app.notices.extend(told);
+                    running.export = Some(export);
+                }
                 Ok(Err(why)) => return self.failed(app, asked, &why),
                 Err(std::sync::mpsc::TryRecvError::Empty) => return,
                 Err(_) => return self.failed(app, asked, &ExportError::Stopped),

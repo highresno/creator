@@ -41,7 +41,7 @@ fn a_file_is_called_what_it_is_called_on_the_disk() {
 }
 
 #[test]
-fn a_bin_never_takes_what_lies_in_it_along() {
+fn only_the_bin_itself_goes_and_what_lay_in_it_moves_up() {
     let mut store = Store::default();
     let (outer, middle, inner) = edit(&mut store, |e| {
         let outer = e.add_bin(None);
@@ -54,15 +54,17 @@ fn a_bin_never_takes_what_lies_in_it_along() {
     });
     edit(&mut store, |e| e.remove(&[Thing::Bin(middle)], Frame(0)));
     let bin_of = |s: &Store| s.project().media_item(deep).unwrap().filing.bin;
-    assert_eq!(bin_of(&store), Some(outer), "it moved up to the bin above");
-    assert_eq!(store.project().bins().count(), 1, "the bins in it go too");
+    assert_eq!(bin_of(&store), Some(inner), "a file stays in the bin it lies in");
+    let parents = |s: &Store| s.project().bins().map(|b| (b.id, b.parent)).collect::<Vec<_>>();
+    assert_eq!(parents(&store), [(outer, None), (inner, Some(outer))], "and that one moves up");
     let filters = |s: &Store| s.project().smart_bin(smart).unwrap().rule.filters.clone();
-    assert_eq!(filters(&store), [Filter::Bin(outer), Filter::Bin(outer)]);
+    assert_eq!(filters(&store), [Filter::Bin(inner), Filter::Bin(outer)]);
+    edit(&mut store, |e| e.remove(&[Thing::Bin(inner)], Frame(0)));
+    assert_eq!((bin_of(&store), filters(&store)), (Some(outer), vec![Filter::Bin(outer), Filter::Bin(outer)]));
     edit(&mut store, |e| e.remove(&[Thing::Bin(outer)], Frame(0)));
     assert_eq!((bin_of(&store), filters(&store)), (None, vec![Filter::NoBin, Filter::NoBin]));
-    store.undo();
-    store.undo();
-    assert_eq!(bin_of(&store), Some(inner));
+    (0..3).for_each(|_| _ = store.undo());
+    assert_eq!((bin_of(&store), store.project().bins().count()), (Some(inner), 3));
 }
 
 #[test]
@@ -72,8 +74,10 @@ fn several_bins_at_once_also_when_one_lies_in_the_other() {
         let outer = e.add_bin(None);
         Ok((outer, e.add_bin(Some(outer))))
     });
+    let deepest = edit(&mut store, |e| Ok(e.add_bin(Some(inner))));
     edit(&mut store, |e| e.remove(&[Thing::Bin(outer), Thing::Bin(inner)], Frame(0)));
-    assert_eq!(store.project().bins().count(), 0);
+    let left: Vec<_> = store.project().bins().map(|b| (b.id, b.parent)).collect();
+    assert_eq!(left, [(deepest, None)], "past both that went");
 }
 
 #[test]

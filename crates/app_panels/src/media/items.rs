@@ -10,9 +10,19 @@ use app_ui_kit::tokens::Type;
 use app_ui_kit::{
     Align2, Color32, Desk, PointerButton, Rect, Response, Sense, Ui, Vec2, carry, keys, paint, rename, tokens, vec2,
 };
+use std::collections::BTreeSet;
 
 /// How wide a small picture can be. One notch under the smallest is the list.
 const TILES: [f32; 8] = [96.0, 120.0, 144.0, 168.0, 208.0, 256.0, 304.0, 360.0];
+
+/// A box he draws from empty ground.
+pub(super) struct Boxed {
+    /// Counted from the corner of all of them.
+    from: Vec2,
+    /// What was picked before.
+    was: BTreeSet<Thing>,
+    adds: bool,
+}
 
 impl Media {
     pub(super) fn item(&mut self, ui: &Ui, desk: &mut Desk, entry: &Entry, response: &Response) {
@@ -54,14 +64,49 @@ impl Media {
         });
     }
 
-    /// Between and beside the media.
+    /// Between and beside the media: a click lets go of them, a drag draws a box around those he wants.
     pub(super) fn background(&mut self, ui: &Ui, desk: &mut Desk, rect: Rect) {
-        let response = ui.interact(rect, ui.scope_id().with("background"), Sense::click());
+        let response = ui.interact(rect, ui.scope_id().with("background"), Sense::click_and_drag());
+        if response.drag_started_by(PointerButton::Primary)
+            && let Some(from) = ui.input(|i| i.pointer.press_origin())
+        {
+            let was = desk.app.session.media.picked.clone();
+            self.boxed =
+                Some(Boxed { from: from - rect.min + self.scrolled(), was, adds: keys::adds_to_pick(ui.ctx()) });
+        }
         if response.clicked() && !keys::adds_to_pick(ui.ctx()) {
             desk.app.session.media.pick([]);
         }
         if let Some(at) = keys::menu_wanted(&response) {
             self.menus.open(ui.ctx(), Which::Empty, at);
+        }
+    }
+
+    /// How far the media have moved. The rows of the list are as wide as the panel and only their columns go sideways.
+    fn scrolled(&self) -> Vec2 {
+        vec2(0.0, self.moved.y)
+    }
+
+    /// The box he draws, over the media. All it touches are picked.
+    pub(super) fn pick_in_box(&mut self, ui: &Ui, desk: &mut Desk, rect: Rect) {
+        let Some(boxed) = self.boxed.take() else { return };
+        if keys::cancelled(ui.ctx()) {
+            desk.app.session.media.picked = boxed.was;
+            return;
+        }
+        let Some(pointer) = ui.ctx().pointer_latest_pos() else { return };
+        // From the corner of all of them, so it stays around them when he scrolls.
+        let to = pointer.clamp(rect.min, rect.max) - rect.min + self.scrolled();
+        let drawn = Rect::from_two_pos(boxed.from.to_pos2(), to.to_pos2());
+        let inside = (0..self.seen.found.len()).filter(|n| self.place_of(desk, rect, *n).intersects(drawn));
+        let inside: Vec<_> = inside.filter_map(|n| self.seen.found.get(n)).map(|e| e.thing).collect();
+        let media = &mut desk.app.session.media;
+        (media.bins_last, media.anchor) = (false, inside.first().copied().or(media.anchor));
+        media.picked = if boxed.adds { boxed.was.clone() } else { Default::default() };
+        media.picked.extend(inside);
+        paint::dashed(ui.painter(), drawn.translate(rect.min.to_vec2() - self.scrolled()), tokens::TEXT_MUTED);
+        if ui.input(|i| i.pointer.primary_down()) {
+            self.boxed = Some(boxed);
         }
     }
 

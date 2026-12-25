@@ -2,7 +2,7 @@
 
 use crate::common::{middle_fault, settled, shuffled};
 use app_media::{
-    CopyState, Files, LightCopies, MediaError, MediaPool, PictureReader, Purpose, Want, look_into, sequence_around,
+    CopyState, Files, LightCopies, MediaPool, PictureReader, Purpose, Want, holes_in, look_into, sequence_around,
     to_rgba,
 };
 use app_project::MediaKind;
@@ -51,22 +51,45 @@ fn every_picture_is_the_right_frame_in_any_order_and_at_any_rate() {
 }
 
 #[test]
-fn a_picture_that_is_gone_broken_or_of_another_size_stops_a_film_and_not_the_viewer() {
+fn a_picture_that_is_broken_or_of_another_size_stops_a_film_and_not_the_viewer() {
     let dir = tempfile::tempdir().unwrap();
     let path = shot(dir.path());
-    std::fs::remove_file(dir.path().join("a_0008.png")).unwrap();
     std::fs::write(dir.path().join("a_0010.png"), b"half a pic").unwrap();
     picture(7, 80).save(dir.path().join("a_0012.png")).unwrap();
     let mut strict = PictureReader::open_strict(&path, Fps::FPS_25, COUNT).unwrap();
     assert_eq!(red(&strict.picture(Frame(0)).unwrap()), 0);
-    assert!(matches!(strict.picture(Frame(3)), Err(MediaError::Missing(_))));
     for frame in [5, 7] {
         assert!(strict.picture(Frame(frame)).is_err(), "{frame}");
     }
     let pool = MediaPool::new(1 << 26, None).unwrap();
     let get = |frame| pool.get(&Want { path: path.as_path().into(), frame: Frame(frame), purpose: Purpose::Watch });
-    assert!(get(3).is_err(), "it says so");
+    assert!(get(5).is_err(), "it says so");
     assert_eq!(red(&get(4).unwrap()), 4, "the others are there");
+}
+
+#[test]
+fn in_a_hole_the_picture_before_it_stays_and_its_number_is_told() {
+    let [dir, own] = [tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap()];
+    let path = shot(dir.path());
+    assert_eq!(holes_in(&path), "");
+    for gone in [8, 11, 12, 13] {
+        std::fs::remove_file(dir.path().join(format!("a_{gone:04}.png"))).unwrap();
+    }
+    assert_eq!(sequence_around(&dir.path().join("a_0020.png")), Some(path.clone()));
+    assert_eq!(holes_in(&path), "8, 11-13");
+    let seen = |frame| match frame {
+        3 => 2,
+        6..=8 => 5,
+        _ => frame,
+    };
+    let copies = LightCopies::new(own.path(), u64::MAX).unwrap();
+    copies.want_always(&path);
+    let CopyState::Ready(copy) = settled(&copies, &path) else { panic!("no copy") };
+    assert_eq!(look_into(&copy).unwrap().picture.unwrap().frames, COUNT);
+    let mut reader = PictureReader::open_strict(&path, Fps::FPS_25, COUNT).unwrap();
+    for frame in (0..COUNT).chain(shuffled(COUNT)) {
+        assert_eq!(red(&reader.picture(Frame(frame)).unwrap()), seen(frame), "{frame}");
+    }
 }
 
 #[test]

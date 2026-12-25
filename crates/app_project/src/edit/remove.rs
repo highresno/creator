@@ -16,7 +16,7 @@ impl Edit<'_> {
         }
         self.set_free(&going, frame)?;
         self.empty_bins(&going)?;
-        let things = without_those_inside(self.project, things, &going);
+        let things = without_those_inside(self.project, things);
         for thing in &things {
             self.take_out(*thing)?;
         }
@@ -160,14 +160,11 @@ impl Edit<'_> {
     }
 }
 
-/// Only the outermost of what is asked for is taken out: a bin in a bin, and a layer in a comp, go with it. (Bins are
-/// filed beside each other, so those inside are named too.)
-fn without_those_inside(project: &crate::Project, things: &[Thing], going: &BTreeSet<Thing>) -> Vec<Thing> {
+/// Only the outermost of what is asked for is taken out: a layer in a comp goes with it.
+fn without_those_inside(project: &Project, things: &[Thing]) -> Vec<Thing> {
     let inner: BTreeSet<Thing> =
         things.iter().flat_map(|t| project.inside(*t).into_iter().filter(move |i| i != t)).collect();
-    let bins = going.iter().filter(|t| matches!(t, Thing::Bin(_)));
-    let others = things.iter().filter(|t| !matches!(t, Thing::Bin(_)) && !inner.contains(t));
-    others.chain(bins).copied().collect()
+    things.iter().filter(|t| !inner.contains(t)).copied().collect()
 }
 
 fn key_frames(project: &crate::Project, at: &Address, to: Option<app_time::Fps>, out: &mut BTreeSet<Frame>) {
@@ -219,11 +216,9 @@ impl crate::Project {
                 let masks = comp.masks.keys().flat_map(|m| self.owners_in(Thing::Mask(*m)));
                 tracks.chain(markers).chain(groups).chain(layers).chain(masks).collect()
             }
-            Thing::Bin(id) => {
-                let inside = self.bins().filter(|b| b.id != id && self.is_in_bin(b.id, id));
-                inside.map(|b| Thing::Bin(b.id)).collect()
-            }
-            Thing::Track(_)
+            // What lies in a bin moves up, the bins in it too.
+            Thing::Bin(_)
+            | Thing::Track(_)
             | Thing::Item(_)
             | Thing::Media(_)
             | Thing::SmartBin(_)

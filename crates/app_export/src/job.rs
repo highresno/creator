@@ -1,5 +1,5 @@
 use crate::error::ExportError;
-use crate::plan::{ExportPlan, PictureSource};
+use crate::plan::{ExportPlan, Holes, PictureSource};
 use crate::write::write;
 use app_audio::SoundSource;
 use std::path::PathBuf;
@@ -27,6 +27,7 @@ pub enum ExportState {
 pub struct Export {
     shared: Arc<Shared>,
     worker: Option<JoinHandle<()>>,
+    holes: Vec<Holes>,
 }
 
 struct Shared {
@@ -62,7 +63,8 @@ impl Export {
         mut pictures: Box<dyn PictureSource>,
         sounds: Arc<dyn SoundSource>,
     ) -> Result<Self, ExportError> {
-        let checked = plan.check()?;
+        let mut checked = plan.check()?;
+        let holes = std::mem::take(&mut checked.holes);
         let all = checked.frames;
         let progress = Progress { all, ..Progress::default() };
         let shared = Arc::new(Shared { progress, result: OnceLock::new() });
@@ -73,7 +75,12 @@ impl Export {
         };
         let worker = std::thread::Builder::new().name("export".into()).stack_size(STACK).spawn(work);
         let worker = worker.map_err(|_| ExportError::Stopped)?;
-        Ok(Self { shared, worker: Some(worker) })
+        Ok(Self { shared, worker: Some(worker), holes })
+    }
+
+    /// The films in it where some pictures are not there. He is to know before it is done.
+    pub fn holes(&self) -> &[Holes] {
+        &self.holes
     }
 
     pub fn state(&self) -> ExportState {

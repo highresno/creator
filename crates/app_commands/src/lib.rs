@@ -3,6 +3,7 @@
 
 mod add_cmds;
 mod app;
+mod arrivals;
 mod brushes;
 mod clip_cmds;
 mod command;

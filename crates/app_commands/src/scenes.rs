@@ -292,7 +292,7 @@ impl App {
     fn take_scenes(&mut self, ask: FilesFor, file: &Path, scenes: &[SceneFacts]) -> Result<(), EditError> {
         let place = self.place();
         match ask {
-            FilesFor::Sequence => Ok(()),
+            FilesFor::Sequence | FilesFor::OthersMissing => Ok(()),
             FilesFor::Import(bin) => {
                 let bin = bin.filter(|b| self.store.project().bin(*b).is_some());
                 let new = scenes.iter().map(|s| s.media(file, None, ScenePass::Picture)).collect();

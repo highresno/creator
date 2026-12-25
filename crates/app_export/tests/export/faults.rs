@@ -1,7 +1,7 @@
 //! What goes wrong is said, and leaves nothing behind.
 
 use crate::common::{Painter, Scene, export, span, start, waiting};
-use app_export::{ExportError, ExportState, PictureFault};
+use app_export::{ExportError, ExportState, Holes, PictureFault};
 use app_media::{FilmKind, MediaError};
 use app_project::{LayerKind, Name};
 use app_time::{Fps, Frame};
@@ -100,6 +100,22 @@ fn a_film_that_may_go_is_replaced() {
     assert_eq!(export(plan.clone()).unwrap(), plan.path);
     assert!(app_media::look_into(&plan.path).is_ok());
     assert_eq!(scene.films(), ["film.mov"]);
+}
+
+#[test]
+fn numbered_pictures_with_a_hole_are_exported_and_the_hole_is_told() {
+    let mut scene = scene();
+    let pictures = ["s_1.png", "s_2.png", "s_5.png"].map(|n| scene.path(n));
+    pictures.iter().for_each(|p| std::fs::write(p, "a picture").unwrap());
+    let path = scene.path("s_[1-5].png");
+    let media = scene.file(&path);
+    scene.layer(scene.comp, LayerKind::Video { media }, span(0, 5));
+    let film = start(scene.plan(), Painter::default()).unwrap();
+    let holes = Holes { path: path.to_str().unwrap().to_owned(), numbers: "3-4".to_owned() };
+    assert_eq!(film.holes(), [holes]);
+    // Without its last one it is not all there.
+    std::fs::remove_file(&pictures[2]).unwrap();
+    assert!(matches!(start(scene.plan(), Painter::default()), Err(ExportError::FilesMissing(_))));
 }
 
 #[test]

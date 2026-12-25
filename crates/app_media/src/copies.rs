@@ -339,9 +339,10 @@ fn fingerprint(film: &Path) -> Result<u64, MediaError> {
     file.seek(SeekFrom::Start(about.len().saturating_sub(PART))).map_err(disk)?;
     file.take(PART).read_to_end(&mut bytes).map_err(disk)?;
     for path in files.iter().skip(1) {
-        let about = path.metadata().map_err(disk)?;
-        let changed = about.modified().ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok());
-        bytes.extend(about.len().to_le_bytes());
+        // A picture that is not there is a hole in the film: when it comes it is another film.
+        let about = path.metadata().ok();
+        let changed = about.as_ref().and_then(|a| a.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).ok());
+        bytes.extend(about.map_or(0, |a| a.len()).to_le_bytes());
         bytes.extend(changed.unwrap_or_default().as_secs().to_le_bytes());
     }
     // FNV-1a: the same in every version of the app.
