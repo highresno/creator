@@ -18,7 +18,7 @@ mod value_menu;
 use crate::buttons::switch;
 use crate::grip::Grip;
 use crate::menu::Menu;
-use crate::paint::{frame, text_in};
+use crate::paint::{dashed, frame, text_in};
 use crate::tokens::Type;
 use crate::{Desk, keys, menu, picker, tokens};
 use app_commands::Part;
@@ -68,6 +68,11 @@ fn locked(ui: &mut Ui, on: bool, draw: impl FnOnce(&mut Ui)) {
 /// `wired` = the numbers of a pair that a wire decides.
 fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Columns, wired: [bool; 2]) {
     let Some(value) = now(desk, field.at) else { return };
+    let is_number = matches!(field.spec.control(), Control::Slider | Control::NumberField | Control::NumberPair);
+    let was = ui.opacity();
+    if !is_number && desk.app.is_mixed(field.at, None) {
+        ui.multiply_opacity(tokens::MIXED);
+    }
     match field.spec.control() {
         Control::Slider if !field.small => number(ui, desk, field, Part::Whole, rect),
         Control::NumberField if field.spec.unit == Unit::Degrees => {
@@ -111,6 +116,7 @@ fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Co
         Control::StyledText => written(ui, desk, field, rect, &value),
         Control::Text | Control::Path | Control::Drawing => {}
     }
+    ui.set_opacity(was);
 }
 
 /// How high a value is that needs the whole width and has no name before it. `None` = an ordinary row.
@@ -224,12 +230,17 @@ pub(crate) fn now(desk: &Desk, at: &Address) -> Option<Value> {
 /// `component` = the number of a pair.
 fn touched(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: &Response, component: Option<u8>) {
     touched_with(ui, desk, field, response, component, |_, _| {});
+    let (project, frame) = (desk.app.store.project(), desk.app.session.frame);
+    if project.prop(field.at).is_some_and(|p| p.is_only_here(frame, component)) {
+        // No key has it, so it goes when the playhead moves.
+        dashed(ui.painter(), response.rect, tokens::KEY);
+    }
 }
 
 /// Over its name, or the rest of its row, it is the whole value, not one of its numbers.
 pub(crate) fn named(ui: &Ui, desk: &mut Desk, field: &Field<'_>, name: Rect) -> Response {
     let response = ui.interact(name, field.id.with("name"), Sense::click());
-    touched(ui, desk, field, &response, None);
+    touched_with(ui, desk, field, &response, None, |_, _| {});
     response
 }
 
@@ -241,7 +252,7 @@ pub(crate) fn named_and_dragged(ui: &Ui, desk: &mut Desk, field: &Field<'_>, nam
     }
     let response = ui.interact(name, field.id.with("name"), Sense::click_and_drag());
     let response = number::by_name(ui, desk, field, response);
-    touched(ui, desk, field, &response, None);
+    touched_with(ui, desk, field, &response, None, |_, _| {});
     response
 }
 

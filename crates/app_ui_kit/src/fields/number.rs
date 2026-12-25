@@ -3,13 +3,14 @@
 use super::value_menu::where_it_is;
 use super::{Field, code, fill, now, touched};
 use crate::buttons::{Button, tip};
-use crate::number_box::{Change, NumberBox, Read, room_for};
+use crate::number_box::{self, Change, NumberBox, Read, room_for};
 use crate::tokens;
 use crate::{Desk, numbers};
 use app_commands::{Link, Part};
 use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Value};
 use egui::{CursorIcon, Rect, Response, Ui, vec2};
+use std::cell::RefCell;
 
 pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part, rect: Rect) {
     let id = field.id.with(part);
@@ -18,20 +19,33 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
     let unit = part_unit(field.spec, part);
     let slider = field.spec.control() == Control::Slider && !field.small;
     let ink = desk.app.is_changed_by_hand(field.at).then_some(tokens::ACCENT);
+    let ink = ink.or_else(|| desk.app.is_mixed(field.at, component(part)).then_some(tokens::TEXT_MUTED));
     // A place in the picture can be written as a part of it.
     let whole = desk
         .app
         .comp()
         .filter(|_| field.spec.key == "position")
         .and_then(|c| c.size.get(usize::from(part == Part::Y)).copied());
-    let place = |typed: &str| numbers::typed_place(typed, shown, whole.map_or(1.0, f64::from));
-    let read: Option<&Read<'_>> = if whole.is_some() { Some(&place) } else { None };
-    let number = NumberBox { shown, spec: &spec, unit, slider, read, ink };
+    let from = |typed: &str, was: f64| match whole {
+        Some(whole) => numbers::typed_place(typed, was, f64::from(whole)),
+        None => numbers::typed_in(typed, was, spec.unit),
+    };
+    // `+10` is said of each layer's own number.
+    let sum = RefCell::new(None);
+    let read: &Read<'_> = &|typed: &str| {
+        sum.replace(numbers::is_from_now(typed).then(|| typed.to_owned()));
+        from(typed, shown)
+    };
+    let number = NumberBox { shown, spec: &spec, unit, slider, read: Some(read), ink };
+    let passed = desk.app.follows(field.at, component(part)).then(|| number_box::pass(ui.ctx()));
     let (response, change) = number.show(ui, id, rect, |hover, plain| fill(desk, field, component(part), hover, plain));
+    passed.into_iter().for_each(|p| number_box::pass_on(ui.ctx(), p));
     if let Some(response) = response {
         marked(ui, desk, field, &response, component(part));
     }
-    took(ui, desk, field, part, change);
+    let sum = sum.into_inner();
+    let each = |was: f64| sum.as_ref().and_then(|typed| from(typed, was));
+    took(ui, desk, field, part, change, &each);
 }
 
 /// He drags the number by the name in front of it.
@@ -40,12 +54,13 @@ pub(super) fn by_name(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: Res
     if let Some(shown) = now(desk, field.at).and_then(|v| Part::Whole.read(&v)) {
         let change =
             NumberBox { shown, spec: field.spec, unit: "", slider: false, read: None, ink: None }.scrub(ui, &response);
-        took(ui, desk, field, Part::Whole, change);
+        took(ui, desk, field, Part::Whole, change, &|_| None);
     }
     response
 }
 
-fn took(ui: &Ui, desk: &mut Desk, field: &Field<'_>, part: Part, change: Change) {
+/// `each` = what a layer gets by its own number, when he wrote what to do with it.
+fn took(ui: &Ui, desk: &mut Desk, field: &Field<'_>, part: Part, change: Change, each: &dyn Fn(f64) -> Option<f64>) {
     let follows = desk.app.follows(field.at, component(part));
     let link = desk.app.link_to_change(field.at);
     let done = match change {
@@ -65,7 +80,10 @@ fn took(ui: &Ui, desk: &mut Desk, field: &Field<'_>, part: Part, change: Change)
         }
         Change::Cancelled if desk.app.store.is_dragging() => desk.app.store.cancel_drag(),
         Change::LetGo | Change::Cancelled => Ok(()),
-        Change::Typed(number) => desk.app.set_value(field.at, |was| part.write(was, number, link)),
+        Change::Typed(number) => {
+            let own = |was: &Value| part.read(was).and_then(each).unwrap_or(number);
+            desk.app.set_value(field.at, |was| part.write(was, own(was), link))
+        }
         Change::Nonsense => {
             desk.say("message.not_a_number");
             Ok(())

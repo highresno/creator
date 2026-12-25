@@ -134,6 +134,15 @@ impl Prop {
         std::iter::once(&mut self.base).chain(self.keys.iter_mut().map(|k| &mut k.value)).chain(held)
     }
 
+    /// What he changed between the keys on this frame, and no key has. It is gone when the playhead moves. `component` =
+    /// one number of a pair.
+    pub fn is_only_here(&self, frame: Frame, component: Option<u8>) -> bool {
+        let Some((_, held)) = self.held.as_ref().filter(|(at, _)| *at == frame) else { return false };
+        let keyed = self.value_of_keys(frame.0 as f64);
+        let one = |value: &Value| component.and_then(|c| value.numbers().get(usize::from(c)).copied());
+        one(held).zip(one(&keyed)).map_or(*held != keyed, |(a, b)| a != b)
+    }
+
     /// The value and all its keys so many times as large, handles too.
     pub(crate) fn scale_by(&mut self, times: f64) {
         self.values_mut().for_each(|value| *value = value.map(|_, n| n * times));

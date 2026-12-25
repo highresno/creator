@@ -4,6 +4,12 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | The timeline turns to the next page when the playhead goes out of it, while it plays and when he jumps | He lost the place he was at | yes |
+| 2026-12-25 | Ctrl+C and Ctrl+V over the timeline copy keyframes when some are picked, and paste them at the playhead on all picked layers | Keyframes could not be copied | yes |
+| 2026-12-25 | Tab and Shift+Tab go from number to number while he types. The arrows and Enter choose in every open list | He had to take the mouse for each number | yes |
+| 2026-12-25 | A value the picked layers do not share is drawn softer | It looked as if all of them had it | yes |
+| 2026-12-25 | `+10`, `*2` and `/2` in a number are worked out from the number of each picked layer | All of them got the number of the one he saw | yes |
+| 2026-12-25 | A changed value that is not kept, because auto key is off and there is no keyframe here, has a dashed yellow frame | It vanished without a sign when the playhead moved | yes |
 | 2026-12-25 | Clips, keyframes, markers and the playhead keep their second when a comp gets another frame rate, and so do clips pasted into a comp with another rate | They kept their frame numbers, so everything became longer or shorter | yes |
 | 2026-12-25 | A new comp size keeps the middle in the middle, in the comp and where the comp is shown, also for guides and locked layers | Everything was counted from the upper left corner | yes |
 | 2026-12-25 | His project file is written every five minutes while he works, and each project keeps its own earlier versions: the last hundred, and one for each day before them | It stood still until he left the project, and small projects pushed out the versions of the big one | no |

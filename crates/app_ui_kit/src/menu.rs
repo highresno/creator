@@ -30,6 +30,8 @@ struct Open {
     lit: Option<usize>,
     /// The row that is chosen now, where the arrow keys begin.
     current: Option<usize>,
+    /// The rows that can be chosen, for the arrow keys in a list without a field.
+    open_rows: Vec<usize>,
     /// It is a search window by the pointer, with these words in its empty field.
     window: Option<&'static str>,
     /// How many pictures have begun since it was drawn.
@@ -52,6 +54,7 @@ impl Open {
             typed: String::new(),
             lit: None,
             current: None,
+            open_rows: Vec::new(),
             window: None,
             waited: 0,
         }
@@ -60,6 +63,21 @@ impl Open {
     fn under(id: Id, button: Rect, width: f32) -> Self {
         let at = button.left_bottom() + vec2(0.0, tokens::SPACE_1);
         Self { button: Some(button.top()), ..Self::new(id, at, width) }
+    }
+
+    /// The arrow keys in a list without a field: from the row that is chosen, past the grey ones. The pointer takes over
+    /// as soon as it moves.
+    fn step(&mut self, by: i32, is_pointing: bool) {
+        if is_pointing {
+            self.lit = None;
+        }
+        let (from, mut rows) = (self.lit.or(self.current), self.open_rows.iter().copied());
+        let next = match by {
+            0 => return,
+            1.. => rows.find(|r| from.is_none_or(|f| *r > f)),
+            _ => rows.rev().find(|r| from.is_none_or(|f| *r < f)),
+        };
+        self.lit = next.or(self.lit).or(from);
     }
 
     /// Where it hangs, and by which corner.
@@ -158,12 +176,16 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
     let Some(mut state) = ctx.data(|d| d.get_temp::<Open>(slot())).filter(|o| o.id == id) else { return };
     state.waited = 0;
     let (mut chosen, mut own, mut rows) = (false, Vec::new(), Some(rows));
-    let (step, enter) = if search { keys::list_keys(ctx) } else { (0, false) };
-    if step != 0 || state.window.is_some() {
+    // In a field of a menu the keys are for the field.
+    let is_free = search || !ctx.egui_wants_keyboard_input();
+    let (step, enter) = if is_free { keys::list_keys(ctx) } else { (0, false) };
+    if !search {
+        state.step(step, ctx.input(|i| i.pointer.delta() != Vec2::ZERO));
+    } else if step != 0 || state.window.is_some() {
         state.lit = Some(state.lit.or(state.current).map_or(0, |at| at.saturating_add_signed(step as isize)));
     }
     let mut draw_rows = |ui: &mut Ui, state: &mut Open, field: Option<Rect>| {
-        let (typed, lit) = (state.typed.clone(), state.lit.filter(|_| search).map(|at| (at, enter)));
+        let (typed, lit) = (state.typed.clone(), state.lit.map(|at| (at, enter)));
         let mut menu = Menu::new(ui, id, state.width, lit);
         menu.field = field;
         if let Some(rows) = rows.take() {
@@ -172,7 +194,9 @@ fn draw(ctx: &Context, id: Id, search: bool, rows: impl FnOnce(&mut Menu<'_>, &s
         chosen = menu.chosen;
         state.width = state.width.max(menu.widest);
         state.current = menu.current;
-        state.lit = menu.pointed.or(state.lit.map(|at| at.min(menu.count.saturating_sub(1))));
+        let pointed = menu.pointed.filter(|_| search);
+        state.lit = pointed.or(state.lit.map(|at| at.min(menu.count.saturating_sub(1))));
+        state.open_rows = std::mem::take(&mut menu.open_rows);
         own = std::mem::take(&mut menu.places);
         menu.count
     };
@@ -272,6 +296,8 @@ pub struct Menu<'a> {
     pointed: Option<usize>,
     /// The first that is chosen now.
     current: Option<usize>,
+    /// Those that are not grey.
+    open_rows: Vec<usize>,
     /// Where its open submenus are.
     places: Vec<Rect>,
     /// What he types in, when its rows are those of the search window.
@@ -350,6 +376,7 @@ impl<'a> Menu<'a> {
             lit,
             pointed: None,
             current: None,
+            open_rows: Vec::new(),
             places: Vec::new(),
             field: None,
         }
@@ -425,6 +452,9 @@ impl<'a> Menu<'a> {
         self.count += 1;
         if row.current {
             self.current.get_or_insert(number);
+        }
+        if !row.grey {
+            self.open_rows.push(number);
         }
         let by_keys = self.lit.is_some_and(|(at, _)| at == number);
         if response.hovered() && self.ui.input(|i| i.pointer.delta() != Vec2::ZERO) {
