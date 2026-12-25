@@ -86,6 +86,9 @@ impl Registry {
             return Err(Refused::Grey(Reason("busy")));
         }
         command.needs.check(app).map_err(Refused::Grey)?;
+        if let Some(panel) = command.panel.filter(|p| app.layout.is_away(*p)) {
+            return Err(Refused::Grey(Reason(panel.not_open())));
+        }
         Ok(command)
     }
 }

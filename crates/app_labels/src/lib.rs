@@ -25,6 +25,12 @@ pub fn text(key: &str) -> &str {
     get(key).map_or(key, |l| &l.text)
 }
 
+/// What a step in the history is called: as the command that made it, when it has the name of one.
+pub fn step(name: &'static str) -> &'static str {
+    let found = get(name).or_else(|| get(&format!("command.{name}"))).or_else(|| get(&format!("step.{name}")));
+    found.map_or(name, |l| &l.text)
+}
+
 /// Words that begin with a large letter, as they are in the middle of a line.
 pub fn inside(words: &str) -> String {
     let mut letters = words.chars();

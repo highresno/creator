@@ -30,6 +30,16 @@ pub fn labels_are_there(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
     for file in files {
         for (i, line) in file.app_lines() {
+            // The name of a step is seen when he takes it back.
+            for ask in ["edit(\"", "edit_joined(\"", "begin_drag(\"", "edit_paths(\""] {
+                let names = line.match_indices(ask).filter_map(|(at, _)| line[at + ask.len()..].split('"').next());
+                let has =
+                    |n: &str| ["", "command.", "step."].iter().any(|g| known.contains(format!("{g}{n}").as_str()));
+                for name in names.filter(|n| !n.is_empty() && !has(n)) {
+                    let fix = "add it to crates/app_labels/src/labels.txt as step.<name>";
+                    out.push(Problem::new(&file.path, i, format!("the step {name} has no words"), fix));
+                }
+            }
             for ask in ["text(\"", "say(\"", "refuse(\"", "label: \"", "news.push(\""] {
                 let names = line.match_indices(ask).filter_map(|(at, _)| line[at + ask.len()..].split('"').next());
                 for name in names.filter(|n| n.contains('.') && !n.contains(['{', ' ']) && !known.contains(n)) {
@@ -148,6 +158,7 @@ mod tests {
         let ask = |line| labels_are_there(&[labels.clone(), File::new("crates/app_panels/src/x.rs", line)]).len();
         assert_eq!(ask("desk.say(\"message.failed\");"), 0);
         assert_eq!(ask("desk.say(\"message.fialed\");"), 1);
+        assert_eq!(ask("app.store.edit(\"layer.gone\", place, |e| Ok(()))"), 1);
         assert_eq!(ask("Notice { label: \"message.gone\", about }"), 1);
     }
 

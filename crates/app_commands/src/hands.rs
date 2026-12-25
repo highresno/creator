@@ -43,6 +43,8 @@ impl App {
     pub fn with_hands<T>(&mut self, hands: &mut Hands, work: impl FnOnce(&mut Self) -> T) -> T {
         self.swap_hands(hands);
         let done = work(self);
+        // The clipboard of the computer is his alone.
+        self.copied_names = None;
         self.swap_hands(hands);
         done
     }

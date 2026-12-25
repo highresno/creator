@@ -8,19 +8,21 @@ use app_project::{ColorView, EditError};
 pub fn commands() -> Vec<Command> {
     let mut all = vec![
         ask("app.search", Need::Always, ViewRequest::OpenSearch),
-        ask("view.frame_comp", Need::Comp, ViewRequest::Zoom(Zoom::Comp)),
-        ask("view.frame_all", Need::Comp, ViewRequest::Zoom(Zoom::All)),
-        ask("view.frame_selected", Need::Comp, ViewRequest::Zoom(Zoom::Picked)),
-        ask("view.actual_pixels", Need::Comp, ViewRequest::Zoom(Zoom::Percent(100.0))),
-        ask("properties.frame_selected", Need::Layers, ViewRequest::FrameSelected(Panel::Properties)),
-        ask("properties.frame_all", Need::Layers, ViewRequest::FrameAll(Panel::Properties)),
-        ask("properties.toggle_list", Need::Always, ViewRequest::ToggleList(Panel::Properties)),
+        ask("view.frame_comp", Need::Comp, ViewRequest::Zoom(Zoom::Comp)).in_panel(Panel::Viewer),
+        ask("view.frame_all", Need::Comp, ViewRequest::Zoom(Zoom::All)).in_panel(Panel::Viewer),
+        ask("view.frame_selected", Need::Comp, ViewRequest::Zoom(Zoom::Picked)).in_panel(Panel::Viewer),
+        ask("view.actual_pixels", Need::Comp, ViewRequest::Zoom(Zoom::Percent(100.0))).in_panel(Panel::Viewer),
+        ask("properties.frame_selected", Need::Layers, ViewRequest::FrameSelected(Panel::Properties))
+            .in_panel(Panel::Properties),
+        ask("properties.frame_all", Need::Layers, ViewRequest::FrameAll(Panel::Properties)).in_panel(Panel::Properties),
+        ask("properties.toggle_list", Need::Check(one_shown), ViewRequest::ToggleList(Panel::Properties))
+            .in_panel(Panel::Properties),
         ask("key.menu", Need::Targets, ViewRequest::OpenKeyMenu),
-        ask("view.transform", Need::Comp, ViewRequest::PickColorView),
+        ask("view.transform", Need::Comp, ViewRequest::PickColorView).in_panel(Panel::Viewer),
         Command { needs: Need::Check(flat_view), ..turn("view.rulers", |view| &mut view.rulers) },
         Command { needs: Need::Check(flat_view), ..turn("view.pixel_grid", |view| &mut view.pixel_grid) },
-        turn("view.dots", |view| &mut view.dots),
-        turn("view.clean", |view| &mut view.clean),
+        Command { needs: Need::Comp, ..turn("view.dots", |view| &mut view.dots) },
+        Command { needs: Need::Comp, ..turn("view.clean", |view| &mut view.clean) },
         Command::new("tool.menu", Need::Check(has_tools), ActsOn::NotLayers, |app| {
             let panel = app.panel.unwrap_or(Panel::Viewer);
             app.requests.push(ViewRequest::OpenTools(panel));
@@ -32,8 +34,9 @@ pub fn commands() -> Vec<Command> {
         ask("view.camera_here", Need::Check(can_go_here), ViewRequest::CameraHere),
     ]);
     let steps = [("800", 800.0), ("400", 400.0), ("200", 200.0), ("50", 50.0), ("25", 25.0), ("12", 12.5)];
-    let zoom =
-        |(name, percent)| ask(format!("view.zoom_{name}"), Need::Comp, ViewRequest::Zoom(Zoom::Percent(percent)));
+    let zoom = |(name, percent)| {
+        ask(format!("view.zoom_{name}"), Need::Comp, ViewRequest::Zoom(Zoom::Percent(percent))).in_panel(Panel::Viewer)
+    };
     all.extend(steps.map(zoom));
     all.extend(Operation::ALL.map(|o| ask(o.command(), Need::Check(can_be_moved), ViewRequest::Transform(o))));
     all
@@ -63,6 +66,11 @@ impl App {
             Ok(())
         })
     }
+}
+
+fn one_shown(app: &App) -> Result<(), Reason> {
+    Need::Layers.check(app)?;
+    when(!app.selected().is_empty(), "no_layer_selected")
 }
 
 fn has_space(app: &App) -> Result<(), Reason> {

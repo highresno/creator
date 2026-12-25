@@ -1,6 +1,6 @@
 //! Every key there is, straight from the one list the app itself uses: as a table, and as a keyboard to click on.
 
-use app_commands::keys::{BINDINGS, KeyBinding, Panel};
+use app_commands::keys::{Panel, keys_in};
 use app_labels::text as label;
 use app_ui_kit::buttons::{key_cap, nav_row};
 use app_ui_kit::paint::{bottom_line, frame, lines_of, text_in, width};
@@ -55,7 +55,6 @@ impl KeysPage {
         if let Some(panel) = choose(ui, room.min.into(), panels, shown) {
             self.panel = Some(panel);
         }
-        let here = |b: &&KeyBinding| b.panels.is_empty() || b.panels.contains(&shown);
         let top = room.top() + tokens::CONTROL_SMALL + tokens::SPACE_2;
         // As large as there is room for.
         let whole: f32 = keyboard().iter().map(wide_of).sum();
@@ -75,7 +74,7 @@ impl KeysPage {
                     if cap.key.is_empty() {
                         continue;
                     }
-                    let used = BINDINGS.iter().filter(here).any(|b| last(b.key) == cap.key);
+                    let used = keys_in(shown).any(|(key, _)| last(key) == cap.key);
                     let current = self.key == Some(cap.key);
                     let id = ui.scope_id().with(("cap", side, n, place_in_row));
                     if key_cap(ui, id, place, cap.shown, used, current).clicked() {
@@ -89,12 +88,12 @@ impl KeysPage {
             pos2(room.left(), ground.bottom() + tokens::SPACE_2),
             vec2(room.width(), tokens::CONTROL_SMALL),
         );
-        for b in BINDINGS.iter().filter(here).filter(|b| Some(last(b.key)) == self.key) {
+        for (key, does) in keys_in(shown).filter(|(key, _)| Some(last(key)) == self.key) {
             ui.painter().rect_filled(row, tokens::SQUARE, tokens::surface_raised());
             let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
-            let end = caps(ui, inside, b.key);
+            let end = caps(ui, inside, key);
             let words = inside.with_min_x(end + tokens::SPACE_1);
-            text_in(ui.painter(), words, Align2::LEFT_CENTER, &desk.name_of(b.command), Type::Label, tokens::TEXT);
+            text_in(ui.painter(), words, Align2::LEFT_CENTER, &in_words(desk, does), Type::Label, tokens::TEXT);
             row = row.translate(vec2(0.0, tokens::CONTROL_SMALL + 2.0));
         }
     }
@@ -117,9 +116,9 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
     }
     bottom_line(ui.painter(), head, tokens::border());
     let mut keys: Vec<&str> = Vec::new();
-    for b in BINDINGS {
-        if !keys.contains(&b.key) {
-            keys.push(b.key);
+    for (key, _) in Panel::ALL.into_iter().flat_map(keys_in) {
+        if !keys.contains(&key) {
+            keys.push(key);
         }
     }
     let mut list = ui.new_child(app_ui_kit::UiBuilder::new().max_rect(rows));
@@ -133,8 +132,7 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
         };
         for key in keys {
             let does = Panel::ALL.map(|panel| {
-                let command = app_commands::keys::listed_for(key, panel);
-                let name = command.map(|c| desk.name_of(c));
+                let name = keys_in(panel).find(|(k, _)| *k == key).map(|(_, does)| in_words(desk, does));
                 name.map(|n| lines_of(ui.painter(), &n, column - tokens::SPACE_2, Type::Label)).unwrap_or_default()
             });
             let row = next(ui, does.iter().map(Vec::len).max().unwrap_or(1));
@@ -158,6 +156,10 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
     });
 }
 
+fn in_words(desk: &Desk, does: Result<&str, &str>) -> String {
+    does.map_or_else(|words| label(words).to_owned(), |command| desk.name_of(command))
+}
+
 /// `Ctrl+Shift+Z` as three keys. Gives where they end.
 fn caps(ui: &Ui, room: Rect, key: &str) -> f32 {
     let mut left = room.left();
@@ -173,8 +175,8 @@ fn caps(ui: &Ui, room: Rect, key: &str) -> f32 {
 }
 
 fn parts(key: &str) -> impl Iterator<Item = &str> {
-    // One pressed twice is written `F F`.
-    let (key, again) = key.split_once(' ').filter(|(a, b)| a == b).map_or((key, None), |(a, b)| (a, Some(b)));
+    // One pressed twice is written `F F`, also when something was held the first time.
+    let (key, again) = key.split_once(' ').filter(|(a, b)| a.ends_with(b)).map_or((key, None), |(a, b)| (a, Some(b)));
     // The key + itself is written `+` at the end.
     let once = key.split_inclusive('+').map(|p| if p.len() > 1 { p.trim_end_matches('+') } else { p });
     once.chain(again)
@@ -241,7 +243,8 @@ mod tests {
     #[test]
     fn every_key_of_the_app_is_on_the_keyboard() {
         let caps: Vec<_> = keyboard().iter().flatten().flatten().map(|c| c.key).collect();
-        let missing: Vec<_> = BINDINGS.iter().map(|b| b.key).filter(|k| !caps.contains(&last(k))).collect();
+        let missing: Vec<_> =
+            Panel::ALL.into_iter().flat_map(keys_in).map(|(k, _)| k).filter(|k| !caps.contains(&last(k))).collect();
         assert!(missing.is_empty(), "{missing:?}");
     }
 

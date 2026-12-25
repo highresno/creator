@@ -267,7 +267,7 @@ impl Docking {
             self.maximized = None;
         }
         match request {
-            LayoutRequest::Undo => self.layouts.current().undo(),
+            LayoutRequest::Undo => self.layouts.undo(),
             LayoutRequest::Redo => self.layouts.current().redo(),
             LayoutRequest::Save => {
                 self.layouts.save();
@@ -278,7 +278,7 @@ impl Docking {
             LayoutRequest::Delete => {
                 let name = self.name_of_current();
                 self.layouts.delete();
-                desk.app.notices.push(Notice::done("message.layout_deleted", name));
+                desk.app.notices.push(Notice::done("message.layout_deleted", name).with_undo("layout.undo"));
             }
             LayoutRequest::Maximize => self.maximize(self.hot),
             LayoutRequest::Show(panel) => {
@@ -292,14 +292,15 @@ impl Docking {
     }
 
     fn facts(&mut self) -> LayoutFacts {
-        let others = self.layouts.all().len() > 1;
+        let (others, can_undo) = (self.layouts.all().len() > 1, self.layouts.can_undo());
         let current = self.layouts.current();
         LayoutFacts {
-            can_undo: current.can_undo(),
+            can_undo,
             can_redo: current.can_redo(),
             changed: current.is_changed(),
             others,
             areas: current.now.count(),
+            away: Panel::ALL.map(|p| !self.shown.iter().any(|(shown, _)| *shown == p)),
         }
     }
 }

@@ -4,6 +4,11 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | In the search a whole name comes first, also when it is grey, and of two that fit as well the shorter one | `Split at playhead` and Enter could cut every track | yes |
+| 2026-12-25 | Space again in an empty search goes to the search of Media, the values over Properties, or all panels, also when it does not come right after the first | The prototype wanted both within a third of a second | yes |
+| 2026-12-25 | Commands about a panel that is not on the screen are grey | They seemed to do nothing | yes |
+| 2026-12-25 | Files that are not where they were are looked for beside the project | A moved project folder had every file offline | yes |
+| 2026-12-25 | A layout that was deleted comes back with Undo in the message | There was no way back | yes |
 | 2026-12-25 | A dragged clip that has no room lies right against the one in its way | It stopped wherever it was one picture earlier | yes |
 | 2026-12-25 | In the search the commands that change the layout or the project come last, until he names them | `delete` and Enter with nothing picked took his layout | yes |
 | 2026-12-25 | X and the other commands for files are only about the picked ones he sees, and say what was deleted | A search hid files that were deleted too | yes |

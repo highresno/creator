@@ -1,8 +1,10 @@
 //! The window: opens it, hands the panels their desk, shows what the engine makes, and looks after the work on disk.
 
 mod ai;
+mod beside;
 mod export;
 mod file_dialogs;
+mod kept_files;
 mod library_files;
 mod log_file;
 mod one_window;

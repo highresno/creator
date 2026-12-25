@@ -11,6 +11,11 @@ use app_ui_kit::{Desk, Rect, Ui};
 const SAVE: &str = "media.save_smart_bin";
 
 impl Media {
+    /// He wants to type in the field.
+    pub fn search_asked(&mut self) {
+        self.field.ask();
+    }
+
     pub(super) fn search(&mut self, ui: &mut Ui, desk: &mut Desk, room: Rect) {
         let project = desk.app.store.project().clone();
         let rule = desk.app.session.media.rule.clone();

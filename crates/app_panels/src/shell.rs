@@ -204,6 +204,7 @@ impl Shell {
                 ViewRequest::OpenExport => self.export.0.open(),
                 ViewRequest::OpenScenes => self.scenes.0.open(),
                 ViewRequest::OpenSettings(page) => self.settings.open(page),
+                ViewRequest::SearchMedia => self.media.search_asked(),
                 ViewRequest::PickColorProfile => self.media.pick_color_profile(ui),
                 ViewRequest::OpenTools(Panel::Viewer) => Viewer::open_pie(ui),
                 ViewRequest::Nodes(panel, what) => {
@@ -219,6 +220,9 @@ impl Shell {
                 }
             }
             ui.ctx().request_repaint();
+        }
+        if let Some(names) = desk.app.copied_names.take() {
+            ui.ctx().copy_text(names);
         }
     }
 }

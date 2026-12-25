@@ -16,11 +16,11 @@ pub fn commands() -> Vec<Command> {
             let picked = app.picked_guide().map(|g| ViewRequest::EditGuide(g.id));
             app.requests.extend(picked);
         }),
-        Command::looks("rguide.show", Need::Check(flat_view), |app| {
+        Command::looks("rguide.show", Need::Check(some_ruler_guide), |app| {
             let view = &mut app.session.view;
             (view.ruler_guides, view.picked_guide) = (!view.ruler_guides, None);
         }),
-        Command::looks("rguide.lock", Need::Check(flat_view), |app| {
+        Command::looks("rguide.lock", Need::Check(some_ruler_guide), |app| {
             let view = &mut app.session.view;
             (view.ruler_guides_locked, view.picked_guide) = (!view.ruler_guides_locked, None);
         }),

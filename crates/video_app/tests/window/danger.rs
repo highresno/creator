@@ -57,6 +57,67 @@ fn colour_profiles_open_from_the_search_also_when_media_is_not_shown() {
 }
 
 #[test]
+fn ctrl_c_x_and_v_work_as_the_window_says_them() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let clips = |bench: &mut Bench| bench.window().desk.app.comp().map_or(0, |c| c.layers().count());
+    bench.point(800.0, 800.0);
+    bench.key(Modifiers::CTRL, Key::V);
+    assert_eq!(clips(&mut bench), 1, "nothing copied");
+    bench.key(Modifiers::CTRL, Key::C);
+    assert!(!bench.clipboard.is_empty(), "else Ctrl+V never comes");
+    bench.window().desk.run("layer.delete");
+    bench.key(Modifiers::CTRL, Key::V);
+    assert_eq!(clips(&mut bench), 1);
+    bench.key(Modifiers::CTRL, Key::X);
+    assert_eq!(clips(&mut bench), 0);
+    bench.key(Modifiers::CTRL, Key::V);
+    bench.key(Modifiers::CTRL, Key::V);
+    assert_eq!(clips(&mut bench), 2);
+}
+
+#[test]
+fn space_again_searches_in_the_panel_itself() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let shown = |bench: &mut Bench| bench.window().desk.app.session.media.rule.words.clone();
+    let left = place(&mut bench, Panel::Viewer);
+    bench.show_media(left.top() + 14.0);
+    let media = place(&mut bench, Panel::Media).center();
+    bench.point(media.x, media.y);
+    for second in [Modifiers::CTRL, Modifiers::NONE] {
+        bench.key(Modifiers::CTRL, Key::Space);
+        bench.key(second, Key::Space);
+        bench.write("a");
+        bench.picture("space_again_media");
+        bench.key(Modifiers::NONE, Key::Enter);
+        assert_eq!(shown(&mut bench), "a", "the field of Media has it");
+        bench.window().desk.app.clear_media_search();
+        bench.settle();
+    }
+    let properties = place(&mut bench, Panel::Properties).center();
+    bench.point(properties.x, properties.y);
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.key(Modifiers::CTRL, Key::Space);
+    bench.write(app_labels::text("param.opacity"));
+    bench.picture("space_again_values");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert!(!bench.window().desk.app.open_values().is_empty(), "the value is open in the timeline");
+}
+
+#[test]
+fn a_whole_name_is_the_command_he_gets() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid", "time.next_frame"]);
+    let first = bench.window().desk.app.comp().unwrap().draw_order()[0].id;
+    bench.window().desk.app.pick([first]);
+    search(&mut bench, app_labels::text("command.layer.split"));
+    assert_eq!(bench.window().desk.app.comp().unwrap().layers().count(), 3, "only the picked one");
+    // Also when it can not run: then nothing does.
+    let before = bench.window().desk.app.store.revision();
+    bench.window().desk.app.pick([]);
+    search(&mut bench, app_labels::text("command.layer.duplicate"));
+    assert_eq!(bench.window().desk.app.store.revision(), before);
+}
+
+#[test]
 fn delete_with_nothing_picked_never_takes_the_layout() {
     let mut bench = Bench::with(&["layer.new_solid", "layer.select_none"]);
     bench.point(600.0, 300.0);

@@ -1,7 +1,7 @@
 //! The graphs he keeps for all his projects: a folder with one project file for each. Read when the app opens, written
 //! when one of them changes.
 
-use crate::work_file::set_aside;
+use crate::kept_files::set_aside;
 use app_commands::nodes::Library;
 use app_format::{EXTENSION, FileError};
 use app_project::Project;

@@ -2,7 +2,7 @@
 
 use crate::App;
 use app_geom::{Mat3, NEAREST, Point};
-use app_project::{Layer, LayerId, LayerKind, Prop, Thing};
+use app_project::{Layer, LayerId, LayerKind, Prop, StoreId, Thing};
 use app_time::Frame;
 use std::collections::HashMap;
 
@@ -30,7 +30,7 @@ pub fn around(points: impl IntoIterator<Item = Point>) -> Option<Bounds> {
 /// Text and shapes take a while to measure, so each is measured once until something changes.
 #[derive(Default)]
 pub(crate) struct Boxes {
-    at: Option<(u64, Frame)>,
+    at: Option<(StoreId, u64, Frame)>,
     known: HashMap<LayerId, Option<Bounds>>,
 }
 
@@ -42,7 +42,7 @@ pub(crate) fn follows(prop: &Prop) -> bool {
 impl App {
     /// Around the layer in its own picture: around the letters of a text and the lines of shapes. `None` for sound.
     pub fn layer_box(&self, layer: LayerId) -> Option<Bounds> {
-        let now = (self.store.revision(), self.session.frame);
+        let now = (self.store.id(), self.store.revision(), self.session.frame);
         let mut boxes = self.boxes.borrow_mut();
         if boxes.at != Some(now) {
             *boxes = Boxes { at: Some(now), known: HashMap::new() };

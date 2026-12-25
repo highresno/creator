@@ -15,10 +15,13 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     let folder = own_folder();
+    // A file he has double-clicked, or let go of on the sign of the app.
+    let files: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).filter(|f| f.is_file()).collect();
+    let files: Vec<PathBuf> = files.into_iter().filter_map(|f| std::path::absolute(f).ok()).collect();
     let mut only = None;
     if let Some(folder) = &folder {
         let begun = begin_with_what_stable_has(folder);
-        only = OneWindow::open(folder);
+        only = OneWindow::open(folder, &files);
         if only.is_none() {
             return Ok(());
         }
@@ -41,6 +44,7 @@ fn main() -> eframe::Result {
         Box::new(|cc| {
             let mut window = Window::new(cc, folder)?;
             window.leaving = only.map(|o| o.watch(&cc.egui_ctx)).unwrap_or_default();
+            window.dropped(files);
             Ok(Box::new(window))
         }),
     );
@@ -72,8 +76,17 @@ fn begin_with_what_stable_has(folder: &Path) -> std::io::Result<()> {
 }
 
 /// Files that can be made again, or are in use, stay behind.
-const STAY: [&str; 8] =
-    [AI_FOLDER, "light_copies", SCENES_FOLDER, "autosave", "log.txt", "log.before.txt", "app.lock", "come_forward"];
+const STAY: [&str; 9] = [
+    AI_FOLDER,
+    "light_copies",
+    SCENES_FOLDER,
+    "autosave",
+    "log.txt",
+    "log.before.txt",
+    "app.lock",
+    "come_forward",
+    "starting",
+];
 
 fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;

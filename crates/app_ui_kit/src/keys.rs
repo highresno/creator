@@ -73,7 +73,8 @@ fn pressed_twice(ctx: &Context, key: &str) -> bool {
 /// Steps made while a key is held are one step for undo, so each time a key goes down it gets a number.
 fn count_held(ctx: &Context, desk: &mut Desk) {
     let (new, any) = ctx.input(|i| {
-        let new = i.events.iter().any(|e| matches!(e, Event::Key { pressed: true, repeat: false, .. }));
+        let is_new = |e: &Event| !matches!(e, Event::Key { repeat: true, .. }) && as_key(e, i.modifiers).is_some();
+        let new = i.events.iter().any(is_new);
         (new, !i.keys_down.is_empty())
     });
     if new {
@@ -89,13 +90,22 @@ fn count_held(ctx: &Context, desk: &mut Desk) {
 }
 
 fn pressed(ctx: &Context) -> Vec<(Key, Modifiers)> {
-    ctx.input(|i| {
-        let keys = i.events.iter().filter_map(|e| match e {
-            Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
-            _ => None,
-        });
-        keys.collect()
-    })
+    ctx.input(|i| i.events.iter().filter_map(|e| as_key(e, i.modifiers)).collect())
+}
+
+/// The window makes words of their own out of Ctrl+C, X and V, and then says nothing of the keys. `held` = what is held.
+pub(crate) fn as_key(event: &Event, held: Modifiers) -> Option<(Key, Modifiers)> {
+    let with_ctrl = held.ctrl || held.command;
+    // In a slow picture he may have let go of Ctrl already.
+    let held_then = if with_ctrl { held } else { Modifiers::CTRL };
+    match event {
+        Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
+        Event::Copy => Some((Key::C, held_then)),
+        // Windows also says Cut for Shift+Delete, which is no key of his.
+        Event::Cut if with_ctrl || !held.shift => Some((Key::X, held_then)),
+        Event::Paste(_) | Event::PasteImage(_) => Some((Key::V, held_then)),
+        _ => None,
+    }
 }
 
 /// Is this key, written as in the approved list, held down now?
@@ -403,6 +413,19 @@ pub fn list_keys(ctx: &Context) -> (i32, bool) {
         let down = i.consume_key(Modifiers::NONE, Key::ArrowDown);
         let up = i.consume_key(Modifiers::NONE, Key::ArrowUp);
         (i32::from(down) - i32::from(up), i.key_pressed(Key::Enter))
+    })
+}
+
+/// Space in a search with nothing typed yet, used up. With Ctrl still held from the first one, or without.
+pub(crate) fn space_again(ctx: &Context) -> bool {
+    ctx.input_mut(|i| {
+        let before = i.events.len();
+        i.events.retain(|e| !matches!(e, Event::Key { key: Key::Space, pressed: true, repeat: false, .. }));
+        let again = i.events.len() < before;
+        if again {
+            i.events.retain(|e| !matches!(e, Event::Text(words) if words == " "));
+        }
+        again
     })
 }
 

@@ -58,6 +58,7 @@ pub struct FilterField {
     had_focus: bool,
     /// He pressed an offer: letting go of the button must not take him out of the field.
     stays: bool,
+    asked: bool,
 }
 
 const CHIP: f32 = 18.0;
@@ -68,6 +69,11 @@ impl FilterField {
     /// He is in it.
     pub fn is_open(&self) -> bool {
         self.had_focus
+    }
+
+    /// He wants to type in it, from a key.
+    pub fn ask(&mut self) {
+        self.asked = true;
     }
 
     /// `room` = all there is in the head; it takes what it needs. `hint` stands in the empty field.
@@ -90,6 +96,9 @@ impl FilterField {
         let field = field.translate(vec2(0.0, -tokens::HAIRLINE / 2.0));
 
         painter.rect_filled(field, tokens::RADIUS, tokens::bg());
+        if std::mem::take(&mut self.asked) {
+            ui.ctx().memory_mut(|m| m.request_focus(id));
+        }
         let focused = ui.ctx().memory(|m| m.has_focus(id));
         frame(&painter, field, tokens::RADIUS, if focused { tokens::ACCENT } else { tokens::border() });
         let sign = Rect::from_min_size(field.min + vec2(tokens::SPACE_2, 0.0), vec2(tokens::ICON, size.y));

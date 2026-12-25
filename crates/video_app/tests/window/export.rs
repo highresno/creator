@@ -56,6 +56,40 @@ fn a_comp_becomes_a_film() {
 }
 
 #[test]
+fn the_window_shows_the_film_also_when_its_comp_is_gone() {
+    let folder = folder("export_gone");
+    let mut bench = ready(&folder, 5000);
+    let facts = bench.window().desk.app.film_facts().unwrap();
+    press_the_button(&mut bench);
+    bench.until("it has begun", |bench| matches!(progress(bench), ExportProgress::Working { done: 1.., .. }));
+    bench.window().desk.run("file.new_project");
+    bench.settle();
+    assert!(bench.window().desk.app.comp().is_none());
+    assert_eq!(bench.window().desk.app.film_facts(), Some(facts));
+    assert!(bench.window().desk.why_not("file.export").is_none(), "he can always come to it");
+    bench.picture("export_gone");
+    press_the_button(&mut bench);
+    bench.until("it has stopped", |bench| progress(bench) == ExportProgress::None);
+    bench.settle();
+    assert_eq!(bench.window().desk.app.film_facts(), None);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn why_a_film_stopped_stands_there_until_he_tries_again() {
+    let folder = folder("export_failed");
+    let mut bench = ready(&folder, 12);
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::write(&folder, "not a folder").unwrap();
+    press_the_button(&mut bench);
+    bench.until("it has failed", |bench| matches!(progress(bench), ExportProgress::Failed(_)));
+    let red = bench.picture("export_failed");
+    let is_red = |x| red.at(x, 554)[0] > 180 && red.at(x, 554)[2] < 140;
+    assert!((580..840).any(is_red), "the reason is beside the button");
+    std::fs::remove_file(&folder).unwrap();
+}
+
+#[test]
 fn a_film_that_is_stopped_leaves_nothing() {
     let folder = folder("export_stopped");
     let mut bench = ready(&folder, 5000);

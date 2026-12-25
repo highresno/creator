@@ -13,6 +13,19 @@ pub struct LayoutFacts {
     pub changed: bool,
     pub others: bool,
     pub areas: usize,
+    /// The panels he does not see now, as in [`Panel::ALL`].
+    pub away: [bool; Panel::ALL.len()],
+}
+
+impl LayoutFacts {
+    /// It is in front now, so there is nothing to open.
+    pub fn is_seen(&self, panel: Panel) -> bool {
+        self.areas > 0 && !self.is_away(panel)
+    }
+
+    pub fn is_away(&self, panel: Panel) -> bool {
+        Panel::ALL.iter().zip(self.away).any(|(p, away)| *p == panel && away)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

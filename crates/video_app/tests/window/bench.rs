@@ -32,6 +32,8 @@ fn graphics() -> WgpuSetup {
 pub struct Bench {
     pub harness: Harness<'static, Window>,
     held: Modifiers,
+    /// The clipboard of the computer.
+    pub clipboard: String,
 }
 
 impl Bench {
@@ -39,7 +41,7 @@ impl Bench {
     pub fn open() -> Self {
         let builder = Harness::builder().with_size(vec2(1600.0, 900.0)).with_step_dt(STEP).wgpu_setup(graphics());
         let harness = builder.build_eframe(|cc| Window::new(cc, None).unwrap());
-        Self { harness, held: Modifiers::NONE }
+        Self { harness, held: Modifiers::NONE, clipboard: String::new() }
     }
 
     /// The window with these commands already run.
@@ -144,7 +146,23 @@ impl Bench {
     }
 
     pub fn key(&mut self, modifiers: Modifiers, key: Key) {
-        self.harness.key_press_modifiers(modifiers, key);
+        // The window itself says this for these three, and nothing of the keys. Without anything to paste it says nothing.
+        let event = match key {
+            Key::C if modifiers.ctrl => Some(Event::Copy),
+            Key::X if modifiers.ctrl => Some(Event::Cut),
+            Key::V if modifiers.ctrl && self.clipboard.is_empty() => return,
+            Key::V if modifiers.ctrl => Some(Event::Paste(self.clipboard.clone())),
+            _ => None,
+        };
+        match event {
+            Some(event) => {
+                for one in [Event::ModifiersChanged(modifiers), event, Event::ModifiersChanged(Modifiers::NONE)] {
+                    self.harness.event(one);
+                    self.step();
+                }
+            }
+            None => self.harness.key_press_modifiers(modifiers, key),
+        }
         self.settle();
     }
 
@@ -161,6 +179,15 @@ impl Bench {
         assert!(!app_ui_kit::menu::any_open(&self.harness.ctx), "a panel was chosen");
     }
 
+    fn step(&mut self) {
+        self.harness.step();
+        for command in &self.harness.output().platform_output.commands {
+            if let egui::OutputCommand::CopyText(words) = command {
+                self.clipboard.clone_from(words);
+            }
+        }
+    }
+
     /// Until the engine has had time to answer.
     pub fn settle(&mut self) {
         // On a busy machine the engine needs longer for its picture. While it plays there is always one more coming.
@@ -169,7 +196,7 @@ impl Bench {
             if n >= 6 && !self.window().is_picture_coming() {
                 break;
             }
-            self.harness.step();
+            self.step();
             std::thread::sleep(Duration::from_millis(15));
         }
     }

@@ -29,16 +29,17 @@ fn inside(ui: &mut Ui, desk: &mut Desk, body: Rect) {
         top = rect.bottom() + tokens::SPACE_1;
         rows::plain(ui, rect, label(name))
     };
-    let project = desk.app.store.project();
-    let Some(comp) = desk.app.export.comp.and_then(|c| project.comp(c)) else { return };
+    if desk.app.film_facts().is_none() {
+        desk.app.ready_for_export();
+    }
+    let Some(film) = desk.app.film_facts() else { return };
     let words = |ui: &Ui, place: Rect, words: &str, look| {
         text_in(ui.painter(), place, Align2::RIGHT_CENTER, words, look, tokens::TEXT);
     };
-    words(ui, row(ui, "export.comp"), &app_labels::name(&comp.name, None), Type::LabelStrong);
-    let frames = comp.range.end.0 - comp.range.start.0;
-    let [w, h] = comp.size;
-    let rate = app_labels::media::rate(comp.fps);
-    let facts = format!("{w} \u{d7} {h} \u{b7} {rate} {} \u{b7} {frames}", label("unit.fps"));
+    words(ui, row(ui, "export.comp"), &film.name, Type::LabelStrong);
+    let [w, h] = film.size;
+    let rate = app_labels::media::rate(film.fps);
+    let facts = format!("{w} \u{d7} {h} \u{b7} {rate} {} \u{b7} {}", label("unit.fps"), film.frames);
     words(ui, row(ui, "export.frames"), &facts, Type::Number);
     let working = desk.app.export.is_working();
     let (kind_row, alpha_row, place_row) = (row(ui, "export.kind"), row(ui, "export.alpha"), row(ui, "export.place"));
@@ -89,12 +90,15 @@ fn end(ui: &Ui, desk: &mut Desk, room: Rect) {
     let left = room.with_max_x(button.left() - tokens::SPACE_3);
     let press =
         |words: &str, strong| word_button(ui, ui.scope_id().with("run"), button, label(words), strong).clicked();
-    let said = |words: &str| {
-        text_in(ui.painter(), left, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
+    let say = |words: &str, color| {
+        text_in(ui.painter(), left, Align2::LEFT_CENTER, words, Type::Label, color);
     };
+    let said = |words: &str| say(words, tokens::TEXT_MUTED);
     let now = desk.app.export.progress.clone();
     match &now {
         ExportProgress::None | ExportProgress::Failed(_) => {
+            // It stands there until he tries again: he may not have been here when it stopped.
+            say(&state(&now).0, tokens::DANGER);
             if press("export.start", true) {
                 desk.app.start_export();
             }

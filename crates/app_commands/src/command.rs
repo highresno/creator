@@ -1,3 +1,4 @@
+use crate::keys::Panel;
 use crate::{App, Need, Reason};
 use app_project::EditError;
 
@@ -28,6 +29,8 @@ pub struct Command {
     pub run: Run,
     /// In search. Not for what is only there for a key.
     pub listed: bool,
+    /// Nothing would be seen of it when this panel is not on the screen.
+    pub panel: Option<Panel>,
 }
 
 /// Why a command did not run.
@@ -47,7 +50,7 @@ impl Command {
         acts_on: ActsOn,
         run: impl Fn(&mut App) -> Result<(), EditError> + Send + Sync + 'static,
     ) -> Self {
-        Self { id: id.into(), needs, acts_on, run: Box::new(run), listed: true }
+        Self { id: id.into(), needs, acts_on, run: Box::new(run), listed: true, panel: None }
     }
 
     /// Only changes what is seen, never the project, so it can not fail.
@@ -60,6 +63,11 @@ impl Command {
 
     pub fn only_a_key(self) -> Self {
         Self { listed: false, ..self }
+    }
+
+    /// Grey while that panel is not on the screen.
+    pub fn in_panel(self, panel: Panel) -> Self {
+        Self { panel: Some(panel), ..self }
     }
 
     /// Where its name is in `app_labels`. An effect is added by its own name.

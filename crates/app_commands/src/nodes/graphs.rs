@@ -11,6 +11,10 @@ use app_project::{Edit, EditError, Family, GraphId, ItemId, LayerId, Name, Proje
 use app_time::Fps;
 use std::sync::Arc;
 
+fn can_open(app: &App) -> Result<(), Reason> {
+    when(!app.layout.is_seen(Panel::Nodes), "already_shown")
+}
+
 pub(super) fn commands() -> Vec<Command> {
     let on = |id: &str, need: fn(&App) -> Result<(), Reason>, run: fn(&mut App) -> Result<(), EditError>| {
         Command::new(id, Need::Check(need), ActsOn::NotLayers, run)
@@ -39,7 +43,7 @@ pub(super) fn commands() -> Vec<Command> {
             view.path.clear();
             Ok(())
         }),
-        Command::new("nodes.open_panel", Need::Always, ActsOn::NotLayers, |app| {
+        Command::new("nodes.open_panel", Need::Check(can_open), ActsOn::NotLayers, |app| {
             app.requests.push(ViewRequest::Layout(LayoutRequest::Show(Panel::Nodes)));
             Ok(())
         }),

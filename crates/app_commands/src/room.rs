@@ -1,7 +1,7 @@
 //! Where clips can go: over other clips never, and not on a locked track. Moving, copying and pasting all ask here.
 
-use crate::App;
-use app_project::{Comp, CopyTo, Edit, EditError, LayerId, Name, Project, Span, TrackId};
+use crate::{App, Notice};
+use app_project::{Comp, CopyTo, Edit, EditError, LayerId, Name, Project, Span, Thing, TrackId};
 use app_time::Frame;
 use std::collections::BTreeMap;
 
@@ -164,10 +164,23 @@ impl App {
         self.copy_clips(&targets, to)
     }
 
+    /// One on each line.
+    pub(crate) fn names_of(&self, things: impl IntoIterator<Item = Thing>) -> String {
+        let one = |t| app_labels::thing(self.store.project(), t).replace(['\n', '\r'], " ");
+        things.into_iter().map(one).collect::<Vec<_>>().join("\n")
+    }
+
+    /// Nothing on the screen changes when he copies, so he is told.
+    pub(crate) fn say_copied(&mut self) {
+        let names: Vec<_> = self.copied_names.iter().flat_map(|n| n.lines()).map(str::to_owned).collect();
+        self.notices.push(Notice::of_all("message.copied", "message.items_copied", &names));
+    }
+
     pub(crate) fn copy_picked(&mut self) {
         let project = std::sync::Arc::clone(self.store.project());
         self.copied_clips =
             Some(crate::timeline::CopiedClips { store: self.store.id(), project, layers: self.targets() });
+        self.copied_names = Some(self.names_of(self.targets().into_iter().map(Thing::Layer)));
     }
 
     /// The copied clips that can be put in the open comp.

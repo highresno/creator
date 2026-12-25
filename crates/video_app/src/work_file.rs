@@ -6,6 +6,8 @@
 //! His file may be changed on another computer. The app remembers a sign of what it last saw there, and never writes over
 //! anything else: what he did here then becomes a project of its own beside it.
 
+use crate::beside::found_again;
+use crate::kept_files::{self, TRIES, begins, keep_earlier, set_aside};
 use app_commands::file_names::{as_file_name, free};
 use app_format::{About, Autosave, EXTENSION, FileError, Opened, Work};
 use app_project::{Project, Store};
@@ -13,7 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime};
 
 pub struct WorkFile {
     folder: PathBuf,
@@ -33,6 +35,8 @@ pub struct WorkFile {
     tried: Instant,
     /// The last try to write his work down went wrong.
     pub is_failing: bool,
+    /// While it stands on the disk, the start is not over: see `trouble`.
+    starting: Option<Instant>,
     /// What he should know about how it was opened or left. Labels in `app_labels`. The window takes them away.
     pub news: Vec<&'static str>,
 }
@@ -40,8 +44,8 @@ pub struct WorkFile {
 /// How long to wait before the autosave is begun again.
 const TRY_AGAIN: Duration = Duration::from_secs(5);
 
-/// How many files that were written over are kept as they were.
-const EARLIER: usize = 100;
+/// Running for so long with a project, the app can be opened with it.
+const SAFE_AFTER: Duration = Duration::from_secs(20);
 
 /// A project that is about to be opened, and the file it belongs to.
 #[derive(Default)]
@@ -66,6 +70,12 @@ impl WorkFile {
     pub fn open(folder: &Path) -> (Self, Store) {
         let last = last(folder);
         let mut news = Vec::new();
+        if begins(folder) > TRIES {
+            log::error!("the app stopped {TRIES} times while this project was opened, so it starts without it");
+            let left = Autosave::left_behind(&folder.join("autosave")).into_iter().map(|work| work.file);
+            left.chain(last.exists().then(|| last.clone())).for_each(|file| set_aside(folder, &file));
+            news.push("message.opened_empty");
+        }
         let saved = changed(&last);
         let before = read_last(folder, &last, &mut news);
         let mut number = before.as_ref().map_or(0, |b| b.about.number);
@@ -97,7 +107,10 @@ impl WorkFile {
         let waits = !is_crash && before.as_ref().is_some_and(|b| b.about.not_in_file);
         let found = crashed.or_else(|| before.map(|b| (b, saved)));
         let taken = found.map(|(work, when)| belongs_to(work, when, &mut news)).unwrap_or_default();
-        let Taken { store, file, sign, written } = taken;
+        let Taken { mut store, file, sign, written } = taken;
+        if let Some(file) = &file {
+            store = found_again(store, file);
+        }
         let mut work = Self {
             folder: folder.to_path_buf(),
             file,
@@ -109,6 +122,7 @@ impl WorkFile {
             writing: None,
             tried: Instant::now(),
             is_failing: false,
+            starting: Some(Instant::now()),
             news,
         };
         work.tell_repaired(&store);
@@ -137,6 +151,9 @@ impl WorkFile {
     /// Every frame. Writing happens on another thread, so the window never waits for the disk. `true` = something waits
     /// to be written, so ask again soon.
     pub fn keep(&mut self, store: &Store) -> bool {
+        if self.starting.is_some_and(|since| since.elapsed() > SAFE_AFTER) {
+            self.is_started();
+        }
         if self.autosave.is_none() && self.tried.elapsed() > TRY_AGAIN {
             self.start(store);
             // What he did meanwhile is not written yet.
@@ -179,7 +196,8 @@ impl WorkFile {
         }
         self.tell_repaired(&opened.store);
         let written = Arc::clone(opened.store.project());
-        Ok(self.take_up(Taken { store: opened.store, file: Some(path.to_path_buf()), sign, written }))
+        let store = found_again(opened.store, path);
+        Ok(self.take_up(Taken { store, file: Some(path.to_path_buf()), sign, written }))
     }
 
     /// From now on the project is in this file.
@@ -213,8 +231,16 @@ impl WorkFile {
         })
     }
 
+    /// The project can be opened, so nothing is wrong with it.
+    fn is_started(&mut self) {
+        if self.starting.take().is_some() {
+            kept_files::is_up(&self.folder);
+        }
+    }
+
     /// The app closes. The autosave is only let go of when the work is safe.
     pub fn close(&mut self, store: &Store) {
+        self.is_started();
         match self.save(store).and_then(|()| self.stop()) {
             Ok(()) => log::info!("closed, the work is saved"),
             Err(why) => log::error!("could not save on the way out: {why}"),
@@ -430,46 +456,6 @@ pub fn let_go_of_file(folder: &Path) {
     }
 }
 
-fn stamp() -> u128 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |t| t.as_millis())
-}
-
-fn stamped(file: &Path) -> String {
-    let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    format!("{}-{name}", stamp())
-}
-
-/// Moved, never removed: it can be opened again if the wrong one was chosen.
-pub(crate) fn set_aside(folder: &Path, file: &Path) {
-    let kept = folder.join("recovered");
-    let moved = fs::create_dir_all(&kept).and_then(|()| fs::rename(file, kept.join(stamped(file))));
-    if let Err(why) = moved {
-        log::error!("{} could not be set aside: {why}", file.display());
-    }
-}
-
-/// A copy of the file before it is written over. A full disk here must never stop his file from being written, so the
-/// copy is then beside the file, and at worst there is none.
-fn keep_earlier(folder: &Path, file: &Path) {
-    let copy = |to: &Path| {
-        fs::copy(file, to).inspect_err(|_| {
-            // Half a copy only takes room.
-            _ = fs::remove_file(to);
-        })
-    };
-    if let Err(why) = fs::create_dir_all(folder).and_then(|()| copy(&folder.join(stamped(file)))) {
-        log::error!("the file as it was could not be kept in the app's folder: {why}");
-        if let Err(why) = copy(&file.with_extension(format!("earlier.{EXTENSION}"))) {
-            log::error!("nor beside it: {why}");
-        }
-        return;
-    }
-    let mut kept: Vec<_> = fs::read_dir(folder).into_iter().flatten().filter_map(|e| Some(e.ok()?.path())).collect();
-    kept.sort();
-    let too_many = kept.len().saturating_sub(EARLIER);
-    kept.iter().take(too_many).for_each(|old| _ = fs::remove_file(old));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -506,6 +492,7 @@ mod tests {
         assert!(work.due(&store, About::default, Instant::now()).is_none());
         let later = Instant::now() + std::time::Duration::from_secs(9);
         work.due(&store, About::default, later).unwrap().write().unwrap();
+        file.is_started();
         // The lock goes, the file stays: that is a crash.
         drop(file);
         for _ in 0..2 {
@@ -513,6 +500,13 @@ mod tests {
             assert_eq!(store.project().comps().count(), 1);
             drop(file);
         }
+        // Twice on the way up is enough: it may be the project that stops the app.
+        let (mut file, store) = WorkFile::open(&folder);
+        assert_eq!((store.project().comps().count(), &file.news[..]), (0, &["message.opened_empty"][..]));
+        let kept = fs::read_dir(folder.join("recovered")).unwrap().filter_map(|e| Some(e.ok()?.path()));
+        assert!(kept.map(|f| comps(&f)).max() == Some(1), "his work is kept");
+        file.close(&store);
+        assert!(!folder.join(kept_files::STARTING).exists());
     }
 
     #[test]

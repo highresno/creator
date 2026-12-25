@@ -12,17 +12,28 @@ pub fn score(key: &str, typed: &str) -> Option<u32> {
 pub fn score_words(name: &str, others: &[impl AsRef<str>], typed: &str) -> Option<u32> {
     let name = name.to_lowercase();
     let others: Vec<String> = others.iter().map(|a| a.as_ref().to_lowercase()).collect();
-    typed.to_lowercase().split_whitespace().try_fold(0, |sum, word| {
+    let whole = if is_whole(&name, typed) { WHOLE } else { 0 };
+    typed.to_lowercase().split_whitespace().try_fold(whole, |sum, word| {
         let best = fit(&name, word).map(|n| n + 10);
         let other = others.iter().filter_map(|a| fit(a, word)).max();
         best.max(other).map(|n| sum + n)
     })
 }
 
+/// More than the words of a name can give together.
+const WHOLE: u32 = 1000;
+
+/// He has typed the whole name, letter for letter: then it is this one he means, whatever else fits.
+pub fn is_whole(name: &str, typed: &str) -> bool {
+    let words = |t: &str| t.to_lowercase().split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+    !typed.trim().is_empty() && words(name) == words(typed)
+}
+
 /// The same for a name he wrote himself, which is in no table.
 pub fn fits(name: &str, typed: &str) -> Option<u32> {
     let name = name.to_lowercase();
-    typed.to_lowercase().split_whitespace().try_fold(0, |sum, word| fit(&name, word).map(|n| sum + n))
+    let whole = if is_whole(&name, typed) { WHOLE } else { 0 };
+    typed.to_lowercase().split_whitespace().try_fold(whole, |sum, word| fit(&name, word).map(|n| sum + n))
 }
 
 /// What fits of these names, the best first and else in the order they came. For every list he can search.

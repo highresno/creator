@@ -48,8 +48,11 @@ fn first_of_next(events: &[Event], writes: bool) -> usize {
                 continue;
             }
             // A key that repeats because it is held must not pile up.
-            Event::Key { key, modifiers, pressed: true, repeat: false, .. } if !writes => Press::Key(*key, *modifiers),
-            _ => continue,
+            Event::Key { repeat: true, .. } => continue,
+            other => match keys::as_key(other, Modifiers::CTRL).filter(|_| !writes) {
+                Some((key, modifiers)) => Press::Key(key, modifiers),
+                None => continue,
+            },
         };
         // The same key again, such as undo many times, means the same again and need not wait.
         let again = press != Press::Button && last == Some(press);
@@ -115,6 +118,7 @@ mod tests {
 
     #[test]
     fn keys_wait_for_each_other_but_not_while_he_writes() {
+        assert_eq!(first_of_next(&[Event::Copy, Event::Paste("a".to_owned())], false), 1);
         let keys = [key(Key::G, false), Event::Text("g".into()), key(Key::X, false)];
         assert_eq!(first_of_next(&keys, false), 2);
         assert_eq!(first_of_next(&keys, true), 3);
