@@ -9,6 +9,11 @@ fn alpha_at(uv: vec2f) -> f32 {
     return max(max(all.x, all.y), max(all.z, all.w));
 }
 
+// Two numbers that are as good as the same, when a picture held one of them.
+fn same(a: f32, b: f32) -> bool {
+    return abs(a - b) < 0.002 * max(abs(b), 1.0);
+}
+
 // The one number a texel stands for: black 0, white 1.
 fn number_of(c: vec4f) -> f32 {
     return light_of(seen(c));

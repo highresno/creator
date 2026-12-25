@@ -123,14 +123,19 @@ impl Properties {
         let shown = self.shown(desk, layer);
         let mut left = rest.left();
         if self.list.open {
-            let list = rest.with_max_x(rest.left() + self.list.width);
+            // In a narrow panel the list gives way, not the numbers. It is as wide as he left it when there is room again.
+            let widest = (rest.width() - VALUES_LEAST).max(LIST_LEAST);
+            let width = self.list.width.min(widest);
+            let list = rest.with_max_x(rest.left() + width);
             panel::inside(ui, list, "list", |ui| self.parts(ui, desk, layer, list, &shown));
             let edge =
                 Rect::from_min_max(pos2(list.right() - 2.0, rest.top()), pos2(list.right() + 3.0, rest.bottom()));
             app_ui_kit::paint::standing_line(ui.painter(), list.right(), rest.top(), rest.bottom(), tokens::border());
             let response = panel::divider(ui, ui.scope_id().with("list_edge"), edge, false);
-            let widest = (rest.width() - VALUES_LEAST).max(LIST_LEAST);
-            self.list.width = panel::pulled(&response, self.list.width, 1.0).clamp(LIST_LEAST, widest);
+            let pulled = panel::pulled(&response, width, 1.0);
+            if pulled != width {
+                self.list.width = pulled.clamp(LIST_LEAST, widest);
+            }
             left = list.right() + tokens::HAIRLINE;
         }
         self.known.clone_from(&desk.app.session.parts);

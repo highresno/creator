@@ -81,12 +81,55 @@ impl Edit<'_> {
                 GraphInput::picture(if plain { Name::Word("port.picture".into()) } else { port.name })
             }
             (None, Some(spec)) => {
-                let now = item.params.get(to.key.as_str()).map(|p| p.base.clone());
-                GraphInput::like(&spec, now.ok_or(EditError::Missing("the value"))?, to.part)
+                let now = item.params.get(to.key.as_str()).ok_or(EditError::Missing("the value"))?;
+                let now = now.keys.first().map_or(&now.base, |k| &k.value).clone();
+                let input = GraphInput::like(&spec, now, to.part);
+                let key = self.add_input(graph, input)?;
+                self.hand_out(graph, &key, to)?;
+                return Ok(key);
             }
             (None, None) => return Err(EditError::Missing("the value")),
         };
         self.add_input(graph, input)
+    }
+
+    /// Everybody who uses the graph gets the keys and what else the value has that becomes this input, so nothing
+    /// stands still. The value itself is a plain one from then on.
+    fn hand_out(&mut self, graph: GraphId, input: &ParamKey, to: &Socket) -> Result<(), EditError> {
+        let users = self.project.users(graph);
+        let old = self.project.item(to.node).and_then(|i| i.params.get(to.key.as_str())).cloned();
+        let is_plain = |p: &Prop| p.keys.is_empty() && p.drivers.is_empty() && p.expression.is_none();
+        let Some(old) = old.filter(|p| !is_plain(p) && !users.is_empty()) else { return Ok(()) };
+        let mine = |v: &Value| match (to.part, v) {
+            (Some(part), Value::Pair(pair)) => Value::Number(pair.get(usize::from(part)).copied().unwrap_or(0.0)),
+            _ => v.clone(),
+        };
+        let rates = [Thing::Item(to.node)].map(|t| self.project.fps_of(t));
+        for user in users {
+            let mut new = Prop { base: mine(&old.base), held: None, ..old.clone() };
+            for key in &mut new.keys {
+                (key.id, key.value) = (self.new_id(), mine(&key.value));
+            }
+            if to.part.is_some() {
+                // Code gives both numbers at once, and is of no use to one of them.
+                new.expression = None;
+                new.drivers.retain(|d| d.component.is_none() || d.component == to.part);
+                for driver in &mut new.drivers {
+                    driver.source_component = driver.source_component.or(driver.component.map_or(to.part, |_| None));
+                    driver.component = None;
+                }
+            }
+            if let ([Some(from)], Some(there)) = (rates, self.project.fps_of(Thing::Item(user))) {
+                super::nodes::retime(&mut new, from, there);
+            }
+            self.item(user)?.params.insert(input.as_str(), new);
+        }
+        // With a wire on one number of a pair the other one goes on by itself.
+        if to.part.is_none() {
+            let now = old.keys.first().map_or(old.base, |k| k.value.clone());
+            self.item(to.node)?.params.insert(to.key.as_str(), Prop::fixed(now));
+        }
+        Ok(())
     }
 
     /// For its name, default, range and the like. The range is held to what it drives, and values to the range.
@@ -442,7 +485,7 @@ impl crate::graph::Wiring<'_> {
                     return None;
                 }
                 let turned = |end: Option<f64>| end.map(|e| e * own / unit(&spec));
-                let [low, high] = [turned(spec.min), turned(spec.max)];
+                let [low, high] = spec.ends().map(turned);
                 let wider = |a: Option<f64>, b: Option<f64>, pick: fn(f64, f64) -> f64| Some(pick(a?, b?));
                 ends = Some(
                     ends.map_or([low, high], |[min, max]| [wider(min, low, f64::min), wider(max, high, f64::max)]),

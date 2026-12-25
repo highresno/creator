@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use app_commands::{App, Registry};
+use app_commands::{App, Link, Part, Registry};
 use app_path::{Form, NewShape, add_shape};
 use app_project::content::Path;
 use app_project::{
@@ -105,7 +105,7 @@ fn a_value_that_follows_is_not_reset_and_the_one_it_follows_knows() {
     let place = app.place();
     app.store.edit("set", place, |e| e.add_driver(&rotation, driver)).unwrap();
     assert!(app.leads(&opacity) && !app.leads(&rotation));
-    assert!(app.is_as_new(&rotation), "nothing to reset");
+    assert!(app.is_as_new(&rotation, None), "nothing to reset");
     app.store.undo();
     assert!(!app.leads(&opacity));
 }
@@ -186,4 +186,38 @@ fn clips_lose_their_sound_and_get_another_file_all_at_once() {
     assert!(is_all(&app, &|l| l.kind == LayerKind::Audio { media: other }));
     app.store.undo();
     assert!(is_all(&app, &|l| l.kind != LayerKind::Audio { media: other }), "one step");
+}
+
+#[test]
+fn only_the_number_that_follows_is_locked() {
+    let mut app = app(&["layer.new_solid"]);
+    let layer = active(&app);
+    let (scale, turn) = (Address::layer(layer, "scale"), Address::layer(layer, "rotation"));
+    let driver = Driver { component: Some(0), source: turn, source_component: None };
+    app.store.edit("set", app.place(), |e| e.add_driver(&scale, driver)).unwrap();
+    assert_eq!([None, Some(0), Some(1)].map(|c| app.follows(&scale, c)), [true, true, false]);
+    assert!(app.link_of(&scale) != Link::Off && app.link_to_change(&scale) == Link::Off, "the other one stays");
+    assert!(app.is_as_new(&scale, Some(1)));
+    app.reset_part(&scale, Some(1)).unwrap();
+    app.store.undo().unwrap();
+    assert!(!app.follows(&scale, None), "putting back what is as new was no step");
+    app.store.redo().unwrap();
+    app.set_value(&scale, |v| Part::Y.write(v, 40.0, Link::Off)).unwrap();
+    assert!(!app.is_as_new(&scale, Some(1)));
+}
+
+#[test]
+fn a_number_pasted_on_one_side_takes_the_linked_one_along() {
+    let mut app = app(&["layer.new_solid"]);
+    let layer = active(&app);
+    app.set_value(&Address::layer(layer, "opacity"), |_| Value::Number(42.0)).unwrap();
+    let point = |app: &mut App, param: &str, component| {
+        app.session.pointed.value = Some(Address::layer(layer, param));
+        app.session.pointed.component = component;
+    };
+    point(&mut app, "opacity", None);
+    Registry::default().run("value.copy_value", &mut app).unwrap();
+    point(&mut app, "scale", Some(0));
+    Registry::default().run("value.paste_value", &mut app).unwrap();
+    assert_eq!(app.value_now(&Address::layer(layer, "scale")), Some(Value::Pair([42.0, 42.0])));
 }

@@ -187,6 +187,26 @@ mod tests {
     }
 
     #[test]
+    fn every_value_of_every_node_is_called_something() {
+        let mut store = app_project::Store::default();
+        let made = store.edit("test", app_project::Place::default(), |e| {
+            let (name, fps) = (app_project::Name::own("All"), app_time::Fps::FPS_25);
+            let graphs = [e.new_graph(name.clone(), fps)?, e.new_file_graph(name, fps)?];
+            for kind in schema::items(Family::Node).iter().filter(|k| !k.key.starts_with("repeat")) {
+                let made = graphs.map(|g| e.add_node(g, &kind.key, [0.0, 0.0]).is_ok());
+                assert!(made.contains(&true), "{}", kind.key);
+            }
+            Ok(graphs)
+        });
+        let project = store.project();
+        for node in made.unwrap().iter().flat_map(|g| project.graph(*g).unwrap().nodes()) {
+            for spec in project.rows(app_project::Thing::Item(node.id)) {
+                assert!(!value(&spec).starts_with("param."), "{} of {}", spec.key, node.kind.as_str());
+            }
+        }
+    }
+
+    #[test]
     fn everything_described_in_the_schema_has_a_name() {
         let layer = LayerKind::plain().into_iter().flat_map(|k| schema::layer_params(&k)).chain(schema::VOLUME);
         let (mut wanted, mut hidden) = (BTreeSet::new(), BTreeSet::new());
@@ -211,6 +231,8 @@ mod tests {
         assert!(missing.is_empty(), "add to labels.txt: {missing:?}");
         // Fields in Properties that are no value in the schema.
         hidden.extend(["comp_size", "fps", "mask_parent", "point_feather"].map(|field| format!("param.{field}")));
+        // Made while the app runs, for nodes.
+        hidden.extend(["menu_item", "range_value"].map(|made| format!("param.{made}")));
         let described = ["param.", "enum.", "category."];
         let left_over: Vec<_> = all()
             .map(|(key, _)| key)

@@ -209,3 +209,42 @@ fn a_muted_node_passes_its_main_number_on() {
     });
     near(s.out(math), 3.0);
 }
+
+#[test]
+fn a_muted_node_that_gives_something_else_passes_its_first_number_on() {
+    let first = [("compare", "compare_a"), ("random", "random_min"), ("combine_color", "channel_1")];
+    for (kind, key) in first {
+        let mut s = Scene::new();
+        let node = s.add(kind);
+        s.number(node, key, 0.7);
+        s.edit(|e| {
+            e.item(node)?.enabled = false;
+            Ok(())
+        });
+        near(s.out(node), 0.7);
+    }
+    let mut s = Scene::new();
+    let node = s.add("boolean_math");
+    s.set(node, "logic_a", Value::Bool(true));
+    s.edit(|e| {
+        e.item(node)?.enabled = false;
+        Ok(())
+    });
+    near(s.out(node), 1.0);
+}
+
+#[test]
+fn a_hue_goes_round() {
+    let mut s = Scene::new();
+    let [node, one] = ["combine_color", "value"].map(|k| s.add(k));
+    s.set(node, "color_model", Value::choice("hsv"));
+    s.number(node, "channel_2", 1.0);
+    s.number(node, "channel_3", 1.0);
+    s.number(one, "value", 1.5);
+    s.wire((one, OUT), (node, "channel_1"));
+    assert_eq!(s.arrives(node, "channel_1"), Some(Value::Number(1.5)));
+    let hue = s.add("hue_saturation");
+    s.number(one, "value", 270.0);
+    s.wire((one, OUT), (hue, "hue"));
+    assert_eq!(s.arrives(hue, "hue"), Some(Value::Number(270.0)));
+}

@@ -189,3 +189,34 @@ fn coordinates_and_noise_cover_the_layer() {
     let least = all.iter().copied().fold(1.0, f64::min);
     assert!((average - 0.5).abs() < 0.15 && least < 0.4, "{average} {least}");
 }
+
+/// A picture of one number goes through as if it were a plain number, also right on a step.
+#[test]
+fn whole_numbers_from_a_picture_are_whole() {
+    let through = |kind: &str, values: &[(&str, Value)], key: &str, number: f64| {
+        let mut g = Graph::new();
+        let even = ramp(&mut g, "x", number, number);
+        let node = g.add(kind, values);
+        g.wire((even, OUT), (node, key));
+        g.ends_with(node, OUT);
+        super::graphs::number(g.middle()[0])
+    };
+    for op in ["floor", "ceil", "fraction", "modulo", "snap", "less_than", "greater_than"] {
+        for a in [-2.0, 0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 7.0] {
+            for b in [0.5, 1.0, 2.0] {
+                let values = [("math_operation", Value::choice(op)), ("math_b", Value::Number(b))];
+                close(through("math", &values, "math_a", a), math(op, a, b), &format!("{a} {op} {b}"));
+            }
+        }
+    }
+    for op in COMPARE.iter().take(4) {
+        for a in [0.5, 1.0, 3.0] {
+            let values = [("compare_operation", Value::choice(op)), ("compare_b", Value::Number(a))];
+            let wanted = f64::from(u8::from(compare(op, a, a, 0.0)));
+            close(through("compare", &values, "compare_a", a), wanted, &format!("{a} {op} itself"));
+        }
+    }
+    let steps = [("range_between", Value::choice("stepped")), ("steps", Value::Number(3.0))];
+    let wanted = map_range(0.75, [0.0, 1.0], [0.0, 1.0], "stepped", 3.0, true);
+    close(through("map_range", &steps, "in", 0.75), wanted, "stepped");
+}

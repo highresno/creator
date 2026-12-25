@@ -29,7 +29,7 @@ pub fn number(m: &mut Menu<'_>, desk: &mut Desk, id: Id, words: &str, spec: &Par
         Change::Nothing if response.is_some_and(|r| keys::default_wanted(&r)) => usual,
         Change::Nothing | Change::LetGo | Change::Code(_) => shown,
     };
-    let to = to.max(spec.min.unwrap_or(f64::MIN)).min(spec.max.unwrap_or(f64::MAX));
+    let to = spec.held(to);
     if !matches!(change, Change::Dragged(_)) {
         ui.ctx().data_mut(|d| d.insert_temp(id.with("before"), to));
     }

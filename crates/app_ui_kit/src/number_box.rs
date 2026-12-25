@@ -1,10 +1,10 @@
 //! A number to drag sideways or click and type in, wherever it comes from. Shift is finer, Ctrl goes in steps, Esc or
 //! the right button takes it back.
 
-use crate::paint::{text, width};
+use crate::paint::{text, text_in, width};
 use crate::text_input::{self, Typing};
 use crate::tokens::{self, Type};
-use crate::{keys, numbers};
+use crate::{keys, numbers, pointer};
 use app_project::schema::ParamSpec;
 use egui::{Align, Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
 
@@ -25,6 +25,16 @@ pub enum Change {
 
 /// How to read what he types, when it is more than a number.
 pub type Read<'a> = dyn Fn(&str) -> Option<f64> + 'a;
+
+/// To the right of the number, and between it and its unit.
+const EDGE: f32 = 5.0;
+const UNIT_GAP: f32 = 3.0;
+
+/// How wide a box must be for this number.
+pub(crate) fn room_for(ui: &Ui, shown: f64, decimals: u8, unit: &str) -> f32 {
+    let unit = if unit.is_empty() { 0.0 } else { width(ui.painter(), unit, Type::Number) + UNIT_GAP };
+    width(ui.painter(), &numbers::shown(shown, decimals), Type::Number) + unit + 2.0 * EDGE
+}
 
 pub struct NumberBox<'a> {
     pub shown: f64,
@@ -61,35 +71,36 @@ impl NumberBox<'_> {
         let plain = if slider { Color32::TRANSPARENT } else { tokens::surface_raised() };
         ui.painter().rect_filled(rect, tokens::RADIUS, fill(response.hovered(), plain));
         if slider {
-            let ends = self.spec.min.zip(self.spec.max);
-            ruler(ui, rect, ends.map_or(0.0, |(min, max)| (self.shown - min) / (max - min)));
+            ruler(ui, rect, self.spec.share(self.shown).unwrap_or(0.0));
         }
         let color = match change {
             Change::Dragged(_) => tokens::ACCENT,
             _ => self.ink.filter(|_| !response.hovered()).unwrap_or(tokens::TEXT),
         };
         let middle = if slider { rect.top() + 12.0 } else { rect.center().y };
-        let mut right = pos2(rect.right() - 5.0, middle);
+        let mut right = pos2(rect.right() - EDGE, middle);
         if !self.unit.is_empty() {
             text(ui.painter(), right, Align2::RIGHT_CENTER, self.unit, Type::Number, tokens::TEXT_MUTED);
-            right.x -= width(ui.painter(), self.unit, Type::Number) + 3.0;
+            right.x -= width(ui.painter(), self.unit, Type::Number) + UNIT_GAP;
         }
-        text(
-            ui.painter(),
-            right,
-            Align2::RIGHT_CENTER,
-            numbers::shown(self.shown, self.spec.decimals),
-            Type::Number,
-            color,
-        );
+        // One that has no room ends with ..., so it is never read as another number.
+        let words = numbers::shown(self.shown, self.spec.decimals);
+        let room = Rect::from_center_size(right, vec2(0.0, rect.height())).with_min_x(rect.left() + 1.0);
+        text_in(ui.painter(), room, Align2::RIGHT_CENTER, &words, Type::Number, color);
         (Some(response), change)
     }
 
     /// While he types.
     fn type_over(&self, ui: &mut Ui, id: Id, rect: Rect) -> Option<Change> {
         let mut typed = ui.ctx().data(|d| d.get_temp::<String>(id))?;
+        let opened = typed.clone();
         let typing = text_input::over(ui, id.with("typing"), rect, &mut typed, Type::Number, Align::RIGHT);
+        // A number that is as before but was written again counts: it is for all that are picked.
+        let is_written = id.with("is_written");
         if typing == Typing::Going {
+            if typed != opened || text_input::is_written(ui) {
+                ui.ctx().data_mut(|d| d.insert_temp(is_written, true));
+            }
             if let Some(code) = typed.strip_prefix('=').filter(|_| self.spec.keyable) {
                 text_input::leave(ui, id.with("typing"));
                 ui.ctx().data_mut(|d| d.remove::<String>(id));
@@ -99,13 +110,12 @@ impl NumberBox<'_> {
             return Some(Change::Nothing);
         }
         ui.ctx().data_mut(|d| d.remove::<String>(id));
-        if typing == Typing::Dropped {
+        let was_written = ui.ctx().data_mut(|d| d.remove_temp::<bool>(is_written)).is_some() || typed != opened;
+        if typing == Typing::Dropped || !was_written {
             return Some(Change::Nothing);
         }
-        let written = |n: f64| numbers::shown(n, self.spec.decimals);
         Some(match self.read.map_or_else(|| numbers::typed(&typed, self.shown), |read| read(&typed)) {
-            Some(number) if written(number) != written(self.shown) => Change::Typed(number),
-            Some(_) => Change::Nothing,
+            Some(number) => Change::Typed(number),
             None => Change::Nonsense,
         })
     }
@@ -130,7 +140,8 @@ impl NumberBox<'_> {
                 (true, false) => Change::LetGo,
             };
         }
-        let raw = numbers::dragged(raw, f64::from(response.drag_delta().x), self.spec, keys::fine(ui.ctx()));
+        let raw =
+            numbers::dragged(raw, f64::from(pointer::pulled_sideways(ui, response)), self.spec, keys::fine(ui.ctx()));
         let to = numbers::rounded(raw, self.spec, keys::in_steps(ui.ctx()));
         let moved = moved || to != start;
         ui.ctx().data_mut(|d| d.insert_temp(id, (start, raw, moved)));

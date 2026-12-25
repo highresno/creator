@@ -41,7 +41,7 @@ fn the_list_of_fonts_changes_nothing_until_he_clicks() {
     bench.press(FONT[0], FONT[1]);
     bench.picture("fonts");
     let font = at(&mut bench, "font");
-    let is_as_new = |bench: &mut Bench| bench.window().desk.app.is_as_new(&font);
+    let is_as_new = |bench: &mut Bench| bench.window().desk.app.is_as_new(&font, None);
     assert!(is_as_new(&mut bench), "he has not been on any of them");
     let try_first = |bench: &mut Bench| {
         bench.point(FONT[0], FONT[1] + 64.0);
@@ -54,7 +54,7 @@ fn the_list_of_fonts_changes_nothing_until_he_clicks() {
     bench.key(Modifiers::NONE, Key::Escape);
     let app = &bench.window().desk.app;
     assert!(!app.store.is_dragging());
-    assert!(app.is_as_new(&font), "{:?}", app.value_now(&font));
+    assert!(app.is_as_new(&font, None), "{:?}", app.value_now(&font));
 }
 
 #[test]

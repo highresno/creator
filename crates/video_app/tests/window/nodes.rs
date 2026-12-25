@@ -426,6 +426,7 @@ fn a_frame_is_dragged_with_what_is_in_it_and_made_larger_at_its_corner() {
     bench.drag(at, [at[0], at[1] + 30.0]);
     bench.settle();
     let (now, moved) = (place(&mut bench, kind::FRAME), place(&mut bench, "gaussian_blur"));
+    assert_eq!(picked(&mut bench), [kind::FRAME], "what lies in it only came along");
     assert!(now[1] > frame[1]);
     assert_eq!(now[1] - frame[1], moved[1] - inside[1]);
     let corner = on_screen(&mut bench, [now[0] + size[0] - 3.0, now[1] + size[1] - 3.0]);

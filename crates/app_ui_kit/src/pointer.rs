@@ -24,6 +24,9 @@ const NOTCH_PIXELS: f32 = 100.0;
 
 /// Ctrl and the middle button: how fast it grows when it is dragged to the right or up.
 const DRAG_ZOOM: f32 = 0.006;
+/// So far in from the side it comes in at, in pixels.
+const ROUND: f32 = 4.0;
+
 /// How hard he presses with a pen, 0..1. A mouse is always 1.
 pub fn pressure(ui: &Ui) -> f64 {
     let force = |e: &Event| match e {
@@ -32,6 +35,35 @@ pub fn pressure(ui: &Ui) -> f64 {
     };
     let force = ui.input(|i| i.events.iter().rev().find_map(force));
     f64::from(force.unwrap_or(1.0).clamp(0.0, 1.0))
+}
+
+/// How far he has pulled it sideways since the last picture. The screen has no end for it: at one side of the window the
+/// pointer comes in again at the other.
+pub fn pulled_sideways(ui: &Ui, response: &Response) -> f32 {
+    let (ctx, id) = (ui.ctx(), response.id.with("round"));
+    let mut by = response.drag_delta().x;
+    // The jump is not his.
+    if let Some(jump) = ctx.data(|d| d.get_temp::<f32>(id))
+        && (by - jump).abs() < jump.abs() / 2.0
+    {
+        by -= jump;
+        ctx.data_mut(|d| d.remove::<f32>(id));
+    }
+    let window = ctx.viewport_rect();
+    let Some(at) = ctx.pointer_latest_pos().filter(|_| response.dragged()) else {
+        ctx.data_mut(|d| d.remove::<f32>(id));
+        return by;
+    };
+    let to = if at.x >= window.right() - 1.0 {
+        window.left() + ROUND
+    } else if at.x <= window.left() {
+        window.right() - ROUND
+    } else {
+        return by;
+    };
+    ctx.data_mut(|d| d.insert_temp(id, to - at.x));
+    ctx.send_viewport_cmd(egui::ViewportCommand::CursorPosition(egui::pos2(to, at.y)));
+    by
 }
 
 /// Every place the pointer has been since the last picture, with how hard he pressed there. A fast hand gives several.

@@ -229,7 +229,7 @@ impl<'w, 's> Walk<'w, 's> {
         let graph = self.flat.graph(spot)?;
         let ports = self.project().wiring(graph.id)?.ports_in(spot.node);
         let first = ports.first().and_then(|p| self.into(spot, p.key.as_str()));
-        first.or_else(|| self.number_or_picture(spot, Project::main_number(kind)?))
+        first.or_else(|| self.number_or_picture(spot, Project::number_passed_on(kind)?))
     }
 
     /// The picture that is wired to a value, or one filled with the value.

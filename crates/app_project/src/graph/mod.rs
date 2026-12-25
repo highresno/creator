@@ -435,7 +435,8 @@ impl Default for InputRange {
 
 impl InputRange {
     pub fn of(spec: &ParamSpec) -> Self {
-        let ParamSpec { unit, min, max, drag, snap, decimals, .. } = *spec;
+        let ParamSpec { unit, drag, snap, decimals, .. } = *spec;
+        let [min, max] = spec.ends();
         Self { unit, min, max, drag, snap, decimals, own: false }
     }
 }

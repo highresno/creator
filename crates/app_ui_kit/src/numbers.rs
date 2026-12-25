@@ -26,8 +26,7 @@ pub fn unit(unit: Unit) -> &'static str {
 
 /// A drag: where it is now, before it is rounded, so slow movements are not lost.
 pub fn dragged(from: f64, by: f64, spec: &ParamSpec, fine: bool) -> f64 {
-    let to = from + by * spec.drag * if fine { 0.1 } else { 1.0 };
-    to.max(spec.min.unwrap_or(f64::MIN)).min(spec.max.unwrap_or(f64::MAX))
+    spec.held(from + by * spec.drag * if fine { 0.1 } else { 1.0 })
 }
 
 /// What is shown and kept: whole steps with Ctrl, else as fine as the value is counted.

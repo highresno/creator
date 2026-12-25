@@ -221,7 +221,7 @@ pub static EFFECTS: &[ItemSpec] = &[
         key: "hue_saturation",
         category: "color",
         params: &[
-            degrees("hue").range(-180.0, 180.0),
+            degrees("hue").around(-180.0, 180.0),
             percent("saturation", 100.0, 0.0, 400.0),
             percent("vibrance", 0.0, -100.0, 100.0),
             percent("lightness", 0.0, -100.0, 100.0),

@@ -4,6 +4,12 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | A number that is dragged to the side of the window goes on from the other side | It stopped where the screen stops | yes |
+| 2026-12-25 | Hue is a slider without whole turns, and a hue goes on past 180 degrees | The box for turns could not work, and the colour stood still | yes |
+| 2026-12-25 | A number that has no room ends with ..., and the list in Properties gives way in a narrow panel | Numbers lay over each other | yes |
+| 2026-12-25 | A value with keyframes that becomes an input gives its keyframes to the layers that use the graph | It stood still | yes |
+| 2026-12-25 | Compare, Boolean Math, Combine Color and Random hand on their first number when they are muted | Mute did nothing | yes |
+| 2026-12-25 | Moving a frame with nodes in it picks only the frame | X after it deleted the nodes too | yes |
 | 2026-12-25 | A layer that comes to another comp, or loses the layer it hangs on, gets its movement as keyframes, and the masks it uses come along | It jumped, or stood still | yes |
 | 2026-12-25 | What cuts a layer out comes along into another comp as a copy that is muted | The layer was no longer cut out | yes |
 | 2026-12-25 | A clip that cuts out others is there twice in their masks after a cut. Where that can not be, he is told | The others were gone after the cut | yes |
