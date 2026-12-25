@@ -7,7 +7,7 @@ use crate::picture::EnginePicture;
 use crate::sound::Sound;
 use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
-use app_commands::{AppFiles, FilesFor, WhyStay};
+use app_commands::{AppFiles, FilesFor, Notice, WhyStay};
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
@@ -69,6 +69,9 @@ impl Window {
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
             shell.take_up(&mut desk, kept);
+            if view.was_damaged {
+                desk.app.notices.push(Notice::new("message.settings_damaged", ""));
+            }
             let films = &mut desk.app.export.choice.folder;
             *films = films.take().filter(|f| f.is_dir()).or_else(films_folder);
             view
@@ -189,6 +192,14 @@ impl Window {
         }
     }
 
+    /// Files he has opened with the app from outside, once nothing else is going on.
+    fn look_after_asked(&mut self) {
+        if !self.desk.app.store.is_dragging() && !self.dialogs.is_open() {
+            let files = self.leaving.take_files();
+            self.dropped(files);
+        }
+    }
+
     /// Something that must not be cut short.
     fn is_in_the_middle(&self, ctx: &Context) -> bool {
         let app = &self.desk.app;
@@ -297,6 +308,7 @@ impl eframe::App for Window {
         self.films.look(&mut self.desk.app, ctx, || picture.as_ref().map(EnginePicture::gpu));
         self.keep_work(ctx);
         self.look_after_updates(ctx);
+        self.look_after_asked();
         self.look_after_closing(ctx);
     }
 

@@ -1,10 +1,10 @@
 //! Search over every command. The ONLY way to add effects.
 
 use crate::media::kind_icon;
-use app_commands::Notice;
 use app_commands::keys::Panel;
 use app_commands::media::{Entry, short_time};
-use app_labels::find::{score, score_words, with_number};
+use app_commands::{Notice, ViewRequest};
+use app_labels::find::{is_whole, score, score_words, with_number};
 use app_project::schema;
 use app_ui_kit::icons::of_command;
 use app_ui_kit::search_box::{Found, Hang, Hit, SearchBox};
@@ -41,6 +41,14 @@ impl Search {
         match found {
             Found::Looking => {}
             Found::Closed => self.open = None,
+            Found::Again => {
+                self.open = self.open.take().filter(|_| !matches!(self.panel, Some(Panel::Media | Panel::Properties)));
+                match self.panel.take() {
+                    Some(Panel::Media) => desk.app.requests.push(ViewRequest::SearchMedia),
+                    Some(Panel::Properties) => desk.run("timeline.search_values"),
+                    _ => {}
+                }
+            }
             Found::Chosen(code) if code.starts_with(MEDIA) => {
                 self.open = None;
                 // It hangs at the pointer, and a click puts it down in the timeline, the viewer or a graph.
@@ -188,10 +196,21 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
         found.push((score, Hit { code: command.id.clone(), icon, name, about, key, grey }));
     }
     // Before he types effects stand in their own order, with those most used first.
-    let by_name = |x: &Hit, y: &Hit| if words.is_empty() { Ordering::Equal } else { x.name.cmp(&y.name) };
+    let by_name = |x: &Hit, y: &Hit| {
+        // Of two that fit as well the one with least else in its name is nearest to what he typed.
+        let long = |hit: &Hit| hit.name.chars().count();
+        if words.is_empty() { Ordering::Equal } else { long(x).cmp(&long(y)).then_with(|| x.name.cmp(&y.name)) }
+    };
+    // Also when it is grey: then Enter does nothing, rather than something else.
+    let other = |hit: &Hit| !is_whole(&hit.name, words);
     let far = |hit: &Hit| !words.is_empty() && is_far(&hit.code, words);
     found.sort_by(|(a, x), (b, y)| {
-        far(x).cmp(&far(y)).then(x.grey.cmp(&y.grey)).then(b.cmp(a)).then_with(|| by_name(x, y))
+        other(x)
+            .cmp(&other(y))
+            .then(far(x).cmp(&far(y)))
+            .then(x.grey.cmp(&y.grey))
+            .then(b.cmp(a))
+            .then_with(|| by_name(x, y))
     });
     if words.is_empty() {
         found.truncate(FIRST);

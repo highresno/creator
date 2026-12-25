@@ -10,6 +10,8 @@ pub enum MediaError {
     Missing(String),
     /// The disk said no: full, write-protected, in use.
     Disk(String),
+    /// There is no more room on it.
+    Full(String),
     /// Nothing we know how to read, or a part of it that we do not know.
     Unknown(String),
     /// The right kind of file, but something in it is broken.
@@ -30,6 +32,7 @@ impl MediaError {
         match self {
             Self::Missing(_) => "error.media.missing",
             Self::Disk(_) => "error.media.disk",
+            Self::Full(_) => "error.media.full",
             Self::Unknown(_) => "error.media.unknown",
             Self::Damaged(_) => "error.media.damaged",
             Self::Impossible(_) => "error.media.impossible",
@@ -40,7 +43,11 @@ impl MediaError {
 
     pub fn disk(path: &Path, e: &io::Error) -> Self {
         let text = format!("{}: {e}", path.display());
-        if e.kind() == io::ErrorKind::NotFound { Self::Missing(text) } else { Self::Disk(text) }
+        match e.kind() {
+            io::ErrorKind::NotFound => Self::Missing(text),
+            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => Self::Full(text),
+            _ => Self::Disk(text),
+        }
     }
 
     pub(crate) fn video(what: &str, e: ffmpeg::Error) -> Self {
@@ -48,6 +55,7 @@ impl MediaError {
         match e {
             ffmpeg::Error::InvalidData => Self::Damaged(text),
             ffmpeg::Error::DecoderNotFound | ffmpeg::Error::DemuxerNotFound => Self::Unknown(text),
+            ffmpeg::Error::Other { errno: ffmpeg::error::ENOSPC } => Self::Full(text),
             ffmpeg::Error::Other { .. } => Self::Disk(text),
             _ => Self::Damaged(text),
         }
@@ -59,6 +67,7 @@ impl fmt::Display for MediaError {
         match self {
             Self::Missing(what) => write!(f, "the file is not there: {what}"),
             Self::Disk(what) => write!(f, "disk: {what}"),
+            Self::Full(what) => write!(f, "the disk is full: {what}"),
             Self::Unknown(what) => write!(f, "unknown kind of file: {what}"),
             Self::Damaged(what) => write!(f, "damaged file: {what}"),
             Self::Impossible(what) => write!(f, "can not be done: {what}"),
@@ -69,3 +78,15 @@ impl fmt::Display for MediaError {
 }
 
 impl std::error::Error for MediaError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_disk_has_words_of_its_own() {
+        let from_disk = MediaError::disk(Path::new("a.mov"), &io::ErrorKind::StorageFull.into());
+        let from_film = MediaError::video("a.mov", ffmpeg::Error::Other { errno: ffmpeg::error::ENOSPC });
+        assert_eq!([from_disk.code(), from_film.code()], ["error.media.full"; 2]);
+    }
+}

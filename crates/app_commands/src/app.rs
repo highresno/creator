@@ -133,6 +133,14 @@ impl Notice {
         Self { is_own: true, ..Self::new(label, about) }
     }
 
+    /// What was done with these: the name of it when it is one, else how many.
+    pub(crate) fn of_all(one: &'static str, many: &'static str, names: &[String]) -> Self {
+        match names {
+            [name] => Self::done(one, name.clone()),
+            _ => Self::done(many, names.len().to_string()),
+        }
+    }
+
     pub fn with_undo(self, command: &'static str) -> Self {
         Self { undo: Some(command), ..self }
     }
@@ -212,6 +220,8 @@ pub enum ViewRequest {
     /// Picked keyframes are spread out from the playhead or drawn towards it.
     ScaleKeys,
     SearchValues,
+    /// The search field of Media.
+    SearchMedia,
     GoToMarker,
     MarkerColors,
     TrackColors,
@@ -265,6 +275,8 @@ pub struct App {
     pub tried: Option<Arc<app_project::Project>>,
     /// What Copy took. The clipboard of the timeline.
     pub copied_clips: Option<CopiedClips>,
+    /// For the clipboard of the computer: the names of what he copied. Without words there Ctrl+V never comes to the app.
+    pub copied_names: Option<String>,
     /// His own quick searches for values. They belong to no project.
     pub searches: Vec<SavedSearch>,
     /// Runs the code he writes on values (`app_expr`).

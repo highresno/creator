@@ -1,7 +1,8 @@
 //! Some layers alone, and groups of layers: saved choices of what to see alone. Nothing moves because of a group.
 
+use crate::keys::Panel;
 use crate::needs::{Reason, when};
-use crate::{ActsOn, App, Command, Need, ViewRequest};
+use crate::{ActsOn, App, Command, Need, Notice, ViewRequest};
 use app_project::{EditError, GroupId, LayerGroup, LayerId, Thing};
 use std::collections::BTreeSet;
 
@@ -18,6 +19,9 @@ pub fn commands() -> Vec<Command> {
         new("layer.solo_viewer", Need::Always, |app| {
             let solo = &mut app.session.timeline.solo;
             solo.only_timeline = !solo.only_timeline;
+            let only = solo.only_timeline;
+            let label = if only { "message.solo_in_timeline" } else { "message.solo_in_viewer" };
+            app.notices.push(Notice::done(label, ""));
             Ok(())
         }),
         new("km.solo_end", Need::Check(some_solo), |app| {
@@ -29,7 +33,8 @@ pub fn commands() -> Vec<Command> {
         new("timeline.groups", Need::Comp, |app| {
             app.session.timeline.show_groups = !app.session.timeline.show_groups;
             Ok(())
-        }),
+        })
+        .in_panel(Panel::Timeline),
         new("layer.group_new", Need::Targets, |app| app.group_layers(&app.targets())),
         new("layer.group_add", Need::Check(can_add), |app| {
             let targets = app.targets();

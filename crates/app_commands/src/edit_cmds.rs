@@ -66,7 +66,7 @@ fn step(app: &mut App, go: fn(&mut Store) -> Option<Place>) {
 
 /// What a step is called: what he asked an AI for, or what he did himself.
 fn words_of(step: &Step) -> String {
-    let own = || app_labels::inside(app_labels::text(step.name));
+    let own = || app_labels::inside(app_labels::step(step.name));
     step.request.as_ref().map_or_else(own, |r| r.name.to_string())
 }
 

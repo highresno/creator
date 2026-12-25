@@ -17,11 +17,17 @@ pub fn commands() -> Vec<Command> {
         Command::new("paint.duplicate_drawing", Need::Check(has_drawing), ActsOn::AllSelected, |app| {
             add(app, "paint.duplicate_drawing", to_copy)
         }),
-        Command::new("paint.onion", Need::Comp, ActsOn::NotLayers, |app| {
+        Command::new("paint.onion", Need::Check(some_drawings), ActsOn::NotLayers, |app| {
             app.session.view.onion = !app.session.view.onion;
             Ok(())
         }),
     ]
+}
+
+fn some_drawings(app: &App) -> Result<(), Reason> {
+    Need::Comp.check(app)?;
+    let has = app.comp().is_some_and(|c| c.layers().any(|l| l.kind == LayerKind::Paint));
+    when(has, "no_drawing_layer")
 }
 
 fn paint_layers(app: &App) -> Vec<(&Layer, &Prop)> {

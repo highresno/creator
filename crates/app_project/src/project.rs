@@ -201,6 +201,18 @@ impl Project {
         self.media.values()
     }
 
+    /// `find` gives the new path of a file that is not where it was. `false` = nothing was moved.
+    pub fn move_files(&mut self, find: impl Fn(&str) -> Option<String>) -> bool {
+        let mut moved = false;
+        for item in self.media.values_mut() {
+            if let Some(path) = find(&item.path) {
+                Arc::make_mut(item).path = path;
+                moved = true;
+            }
+        }
+        moved
+    }
+
     pub fn media_item(&self, id: MediaId) -> Option<&Arc<MediaItem>> {
         self.media.get(&id)
     }

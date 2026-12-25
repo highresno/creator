@@ -4,9 +4,10 @@
 use app_ui_kit::Context;
 use eframe::egui::ViewportCommand;
 use std::fs::{self, File, TryLockError};
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 const LOOK: Duration = Duration::from_millis(200);
@@ -20,23 +21,34 @@ pub struct OneWindow {
     asked: PathBuf,
 }
 
-/// The app closes: it does not come forward any more, and the next one waits until it is gone.
+/// Between the window and the one who watches for other starts. When the app closes it does not come forward any more,
+/// and the next one waits until it is gone.
 #[derive(Clone, Default)]
-pub struct Leaving(Arc<AtomicBool>);
+pub struct Leaving {
+    is_leaving: Arc<AtomicBool>,
+    /// The files other starts were for.
+    files: Arc<Mutex<Vec<PathBuf>>>,
+}
 
 impl Leaving {
     pub fn now(&self) {
-        self.0.store(true, Ordering::Relaxed);
+        self.is_leaving.store(true, Ordering::Relaxed);
+    }
+
+    /// What he has opened with the app from outside since last time.
+    pub fn take_files(&self) -> Vec<PathBuf> {
+        std::mem::take(&mut self.files.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
 
 impl OneWindow {
     /// `None` = the app is open already and has come forward.
-    pub fn open(folder: &Path) -> Option<Self> {
-        Self::open_within(folder, PATIENCE)
+    /// `files` = what he wants to open. The one that is open gets them.
+    pub fn open(folder: &Path, files: &[PathBuf]) -> Option<Self> {
+        Self::open_within(folder, files, PATIENCE)
     }
 
-    fn open_within(folder: &Path, patience: Duration) -> Option<Self> {
+    fn open_within(folder: &Path, files: &[PathBuf], patience: Duration) -> Option<Self> {
         let asked = folder.join("come_forward");
         let file = fs::create_dir_all(folder).and_then(|()| File::create(folder.join("app.lock")));
         let Ok(file) = file else { return Some(Self { lock: None, asked }) };
@@ -52,7 +64,7 @@ impl OneWindow {
                 Err(TryLockError::WouldBlock) => {}
             }
             if !has_asked {
-                has_asked = fs::write(&asked, "").is_ok();
+                has_asked = ask(&asked, files).is_ok();
             } else if !asked.exists() {
                 return None;
             }
@@ -81,13 +93,27 @@ impl OneWindow {
             let _lock = self.lock;
             loop {
                 std::thread::sleep(LOOK);
-                if !stop.0.load(Ordering::Relaxed) && self.asked.exists() && fs::remove_file(&self.asked).is_ok() {
+                if stop.is_leaving.load(Ordering::Relaxed) || !self.asked.exists() {
+                    continue;
+                }
+                let files = fs::read_to_string(&self.asked).unwrap_or_default();
+                if fs::remove_file(&self.asked).is_ok() {
+                    let files = files.lines().filter(|l| !l.is_empty()).map(PathBuf::from);
+                    stop.files.lock().unwrap_or_else(PoisonError::into_inner).extend(files);
                     forward();
                 }
             }
         });
         leaving
     }
+}
+
+/// Whole at once, so that the other never reads half of it. One file on each line.
+fn ask(asked: &Path, files: &[PathBuf]) -> std::io::Result<()> {
+    let half = asked.with_extension("new");
+    let mut file = File::create(&half)?;
+    files.iter().try_for_each(|f| writeln!(file, "{}", f.display()))?;
+    fs::rename(half, asked)
 }
 
 #[cfg(test)]
@@ -99,14 +125,16 @@ mod tests {
     fn a_second_one_brings_the_first_forward_and_waits_for_one_that_leaves() {
         let folder = std::env::temp_dir().join(format!("video_app_one_{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
-        let first = OneWindow::open(&folder).unwrap();
+        let first = OneWindow::open(&folder, &[]).unwrap();
         let came = Arc::new(AtomicUsize::new(0));
         let count = came.clone();
         let leaving = first.watch_with(move || _ = count.fetch_add(1, Ordering::Relaxed));
-        assert!(OneWindow::open(&folder).is_none());
+        let film = PathBuf::from("/films/my film.create");
+        assert!(OneWindow::open(&folder, std::slice::from_ref(&film)).is_none());
+        assert_eq!((leaving.take_files(), leaving.take_files()), (vec![film], Vec::new()));
         assert_eq!(came.load(Ordering::Relaxed), 1);
         leaving.now();
-        assert!(OneWindow::open_within(&folder, Duration::from_millis(500)).is_none(), "it still runs");
+        assert!(OneWindow::open_within(&folder, &[], Duration::from_millis(500)).is_none(), "it still runs");
         assert_eq!(came.load(Ordering::Relaxed), 1);
     }
 }

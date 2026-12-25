@@ -80,6 +80,16 @@ pub struct Layout {
 pub struct Layouts {
     all: Vec<Layout>,
     current: usize,
+    #[serde(skip)]
+    deleted: Option<Deleted>,
+}
+
+/// The last one he deleted, where it was, and how much had been done to the panels by then.
+#[derive(Debug, Clone, PartialEq)]
+struct Deleted {
+    place: usize,
+    layout: Layout,
+    steps: usize,
 }
 
 impl Layout {
@@ -153,7 +163,7 @@ impl Default for Layouts {
             own("layout.panel_left", over_the_timeline(0.24, properties, viewer.clone())),
             own("layout.viewer_only", viewer),
         ];
-        Self { all, current: 0 }
+        Self { all, current: 0, deleted: None }
     }
 }
 
@@ -171,7 +181,7 @@ impl Layouts {
     /// For the file. The way back is only for as long as the app is open.
     pub fn without_steps(&self) -> Self {
         let bare = |l: &Layout| Layout { saved: l.saved.clone(), ..Layout::new(l.name.clone(), l.now.clone()) };
-        Self { all: self.all.iter().map(bare).collect(), current: self.current }
+        Self { all: self.all.iter().map(bare).collect(), current: self.current, deleted: None }
     }
 
     pub fn all(&self) -> &[Layout] {
@@ -220,9 +230,35 @@ impl Layouts {
     /// Not the last one.
     pub fn delete(&mut self) {
         if self.all.len() > 1 {
-            self.all.remove(self.current);
+            let layout = self.all.remove(self.current);
+            self.deleted = Some(Deleted { place: self.current, layout, steps: self.steps() });
             self.current = self.current.min(self.all.len() - 1);
         }
+    }
+
+    fn steps(&self) -> usize {
+        self.all.iter().map(|l| l.before.len()).sum()
+    }
+
+    /// The last thing he did was to delete one.
+    fn has_just_deleted(&self) -> bool {
+        self.deleted.as_ref().is_some_and(|d| d.steps == self.steps())
+    }
+
+    pub fn can_undo(&mut self) -> bool {
+        self.has_just_deleted() || self.current().can_undo()
+    }
+
+    /// The last step with the panels, or the layout he deleted after it.
+    pub fn undo(&mut self) {
+        if self.has_just_deleted()
+            && let Some(Deleted { place, layout, .. }) = self.deleted.take()
+        {
+            self.current = place.min(self.all.len());
+            self.all.insert(self.current, layout);
+            return;
+        }
+        self.current().undo();
     }
 
     pub fn rename(&mut self, n: usize, name: &str) {
@@ -285,6 +321,28 @@ mod tests {
         assert_eq!(all.all()[1].name, Name::own("Mine"));
         all.save_as_new();
         assert_eq!(all.current().name, Name::next("layout", std::iter::empty()));
+    }
+
+    #[test]
+    fn a_deleted_layout_comes_back_as_it_was() {
+        let mut all = Layouts::default();
+        all.open(1);
+        all.current().change(LayoutStep::Close, |a| a.close(Panel::Timeline));
+        let before = all.clone();
+        all.delete();
+        assert!(all.can_undo() && all.all().len() == 2);
+        all.undo();
+        assert_eq!(all, before);
+        all.undo();
+        assert!(!all.current().is_changed(), "then the step before it");
+        // What he did after it goes first.
+        all.delete();
+        all.open(0);
+        all.current().change(LayoutStep::Close, |a| a.close(Panel::Viewer));
+        all.undo();
+        assert_eq!((all.all().len(), all.can_undo()), (2, true));
+        all.undo();
+        assert_eq!(all.all().len(), 3);
     }
 
     #[test]

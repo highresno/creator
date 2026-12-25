@@ -158,7 +158,7 @@ pub fn commands() -> Vec<Command> {
         Command::new(id, need, ActsOn::NotLayers, run)
     };
     vec![
-        on("render.open_panel", Need::Always, |app| {
+        on("render.open_panel", Need::Check(|a| when(!a.layout.is_seen(Panel::Render), "already_shown")), |app| {
             show_panel(app);
             Ok(())
         }),

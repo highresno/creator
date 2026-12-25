@@ -1,6 +1,7 @@
 //! What is done to files, comps and bins in the Media panel.
 
 use crate::drop_media::kind_of;
+use crate::keys::Panel;
 use crate::media::MediaView;
 use crate::needs::when;
 use crate::{
@@ -97,6 +98,9 @@ pub fn commands() -> Vec<Command> {
         |a| when(!a.picked_files().is_empty(), "no_media_selected"),
         |app| {
             app.file_requests.push(FileRequest::Reload);
+            let names: Vec<_> =
+                app.picked_files().iter().map(|m| app_labels::thing(app.store.project(), Thing::Media(*m))).collect();
+            app.notices.push(Notice::of_all("message.reloaded", "message.items_reloaded", &names));
             Ok(())
         },
     ));
@@ -112,6 +116,7 @@ fn view(id: &'static str, need: fn(&App) -> Result<(), Reason>, change: fn(&mut 
         change(&mut app.session.media.view);
         Ok(())
     })
+    .in_panel(Panel::Media)
 }
 
 /// Can only fail when nothing was there to bring back, and then N opens both.
@@ -230,16 +235,14 @@ impl App {
     /// Takes files, comps and bins out of the project. What lies in a bin is never deleted with it.
     pub fn remove_media(&mut self, things: &[Thing]) -> Result<(), EditError> {
         let layers = self.store.project().layers_showing(things).len();
-        let (label, about) = match things {
-            [one] => ("message.deleted", app_labels::thing(self.store.project(), *one)),
-            _ => ("message.items_deleted", things.len().to_string()),
-        };
+        let names: Vec<_> = things.iter().map(|t| app_labels::thing(self.store.project(), *t)).collect();
+        let done = Notice::of_all("message.deleted", "message.items_deleted", &names);
         let frame = self.session.frame;
         self.store.edit("media.delete", self.place(), |e| e.remove_with_layers(things, frame))?;
         if layers > 0 {
             self.notices.push(Notice::new("message.layers_went_too", layers.to_string()));
         }
-        self.notices.push(Notice::done(label, about).with_undo("edit.undo"));
+        self.notices.push(done.with_undo("edit.undo"));
         if self.comp().is_none() {
             let other = self.store.project().comps().next().map(|c| c.id);
             match other {

@@ -53,6 +53,8 @@ impl Need {
             Self::OtherTool(tool) => {
                 // Nothing can be drawn on space.
                 when(tool == ViewTool::Select || app.free_view().is_none(), "in_free_view")?;
+                // The others make a comp when there is none.
+                when(!matches!(tool, ViewTool::Direct | ViewTool::Eraser) || app.comp().is_some(), "no_comp")?;
                 when(app.session.view_tool != tool, "already_there")
             }
             Self::Check(check) => check(app),

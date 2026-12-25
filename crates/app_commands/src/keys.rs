@@ -30,6 +30,18 @@ impl Panel {
             Self::Render => "render",
         }
     }
+
+    /// The reason that what is only seen there is grey.
+    pub(crate) fn not_open(self) -> &'static str {
+        match self {
+            Self::Viewer => "no_viewer",
+            Self::Timeline => "no_timeline",
+            Self::Properties => "no_properties",
+            Self::Nodes => "no_nodes",
+            Self::Media => "no_media_panel",
+            Self::Render => "no_render",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -203,6 +215,41 @@ pub const BINDINGS: &[KeyBinding] = &[
     nodes("N", "nodes.toggle_side"),
 ];
 
+/// A key that is no command: the field, the name or the movement it is about reads it itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OtherKey {
+    pub key: &'static str,
+    pub panels: &'static [Panel],
+    /// What it does, in `app_labels`.
+    pub words: &'static str,
+}
+
+pub const OTHER_KEYS: &[OtherKey] = &[
+    OtherKey { key: "Ctrl+Space Space", panels: &[Panel::Media], words: "key_does.search_media" },
+    OtherKey { key: "Ctrl+Space Space", panels: &[Panel::Properties], words: "key_does.search_values" },
+    OtherKey {
+        key: "Ctrl+Space Space",
+        panels: &[Panel::Viewer, Panel::Timeline, Panel::Nodes, Panel::Render],
+        words: "key_does.search_all",
+    },
+    OtherKey { key: "Shift+Enter", panels: &[Panel::Timeline], words: "key_does.keep_open" },
+    OtherKey { key: "Backspace", panels: &[Panel::Viewer, Panel::Media], words: "key_does.reset_name" },
+    OtherKey {
+        key: "Backspace",
+        panels: &[Panel::Timeline, Panel::Properties, Panel::Nodes, Panel::Render],
+        words: "key_does.reset",
+    },
+    OtherKey { key: "I", panels: &[Panel::Timeline, Panel::Properties], words: "key_does.key_here" },
+    OtherKey { key: "Z", panels: &[Panel::Viewer], words: "key_does.along_z" },
+];
+
+/// Every key there is in a panel with what it does, as the name of a command or as words of its own.
+pub fn keys_in(panel: Panel) -> impl Iterator<Item = (&'static str, Result<&'static str, &'static str>)> {
+    let bound = BINDINGS.iter().filter(move |b| b.panels.is_empty() || b.panels.contains(&panel));
+    let other = OTHER_KEYS.iter().filter(move |k| k.panels.contains(&panel));
+    bound.map(|b| (b.key, Ok(b.command))).chain(other.map(|k| (k.key, Err(k.words))))
+}
+
 /// In the timeline the same verb works on what he has picked or points at. A key that stands for `command` there runs
 /// `instead` when that is what he has. The first that fits wins.
 struct Instead {
@@ -294,13 +341,6 @@ mod tests {
         }
     }
 
-    /// Keys that are no command: the place that reads each of them.
-    const READ_ELSEWHERE: &[(&str, &[&str])] = &[
-        ("search", &["Ctrl+Space Space", "Shift+Enter"]),
-        ("fields and names", &["Backspace", "I"]),
-        ("an operation that goes on", &["Z"]),
-    ];
-
     #[test]
     fn every_key_magnus_approved_does_something() {
         let lines = include_str!("../approved-keys.tsv").lines().filter(|l| !l.starts_with('#'));
@@ -308,13 +348,14 @@ mod tests {
             .filter(|line| {
                 let mut parts = line.split('\t');
                 let (panel, key) = (parts.next().unwrap(), parts.next().unwrap());
-                let bound = BINDINGS
-                    .iter()
-                    .any(|b| b.key == key && (b.panels.is_empty() || b.panels.iter().any(|p| p.code() == panel)));
-                !bound && !READ_ELSEWHERE.iter().any(|(_, keys)| keys.contains(&key))
+                let there = |p: &Panel| panel == "*" || p.code() == panel;
+                !Panel::ALL.iter().filter(|p| there(p)).any(|p| super::keys_in(*p).any(|(k, _)| k == key))
             })
             .collect();
         assert!(missing.is_empty(), "nothing happens on these: {missing:#?}");
+        for other in super::OTHER_KEYS {
+            assert!(app_labels::get(other.words).is_some(), "{} has no words", other.words);
+        }
     }
 
     #[test]

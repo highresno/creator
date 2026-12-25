@@ -26,6 +26,8 @@ pub enum Found {
     Chosen(String),
     /// The right button on one.
     Marked(String),
+    /// Space in the empty field: he wants to search in something else.
+    Again,
 }
 
 /// Where the window hangs on the pointer. It is moved so that all of it is on screen.
@@ -163,6 +165,9 @@ impl SearchBox {
 
     pub fn show(&mut self, ctx: &Context, hint: &str, hits: impl Fn(&str) -> Vec<Hit>) -> Found {
         let mut found = Found::Looking;
+        if !self.new && self.words.is_empty() && keys::space_again(ctx) {
+            found = Found::Again;
+        }
         let (step, enter) = keys::list_keys(ctx);
         let id = Id::unique("search_box");
         let hang = self.hang;

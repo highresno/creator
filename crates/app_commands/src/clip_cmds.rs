@@ -47,6 +47,7 @@ pub fn commands() -> Vec<Command> {
         all("layer.ripple_delete", Need::Check(can_close), ripple_delete),
         new("layer.copy", Need::Targets, |app| {
             app.copy_picked();
+            app.say_copied();
             Ok(())
         }),
         all("layer.cut", Need::Targets, |app| {

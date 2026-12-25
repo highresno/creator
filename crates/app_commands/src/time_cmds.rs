@@ -11,7 +11,7 @@ pub fn commands() -> Vec<Command> {
             app.session.playing = !app.session.playing;
             Ok(())
         }),
-        Command::new("time.auto_key", Need::Always, ActsOn::NotLayers, |app| {
+        Command::new("time.auto_key", Need::Comp, ActsOn::NotLayers, |app| {
             app.session.auto_key = !app.session.auto_key;
             Ok(())
         }),

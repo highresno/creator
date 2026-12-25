@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const FILE: &str = "view.json";
+/// As it was at the last start that could read all of it.
+const GOOD: &str = "view.good.json";
 const EVERY: Duration = Duration::from_secs(1);
 const AFTER_A_FAULT: Duration = Duration::from_secs(60);
 
@@ -16,20 +18,28 @@ pub struct ViewFile {
     file: PathBuf,
     written: String,
     looked: Instant,
+    /// Something in it could not be read, and is as it was at the start before.
+    pub was_damaged: bool,
 }
 
 impl ViewFile {
     pub fn open(folder: &Path) -> (Self, Kept) {
         let file = folder.join(FILE);
-        let text = fs::read_to_string(&file).unwrap_or_default();
-        let (kept, whole) = read(&text);
-        if !whole && !text.is_empty() {
+        // One wrong byte takes its own part with it, not all of them.
+        let text_of = |file: &Path| fs::read(file).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+        let (text, good) = (text_of(&file), folder.join(GOOD));
+        let there = text.is_ok();
+        let (kept, whole) = read(&text.unwrap_or_default(), &text_of(&good).unwrap_or_default());
+        let was_damaged = there && !whole;
+        if was_damaged {
             // A newer version may have written it: it can be put back.
             let aside = folder.join("recovered").join(FILE);
             let done = fs::create_dir_all(folder.join("recovered")).and_then(|()| fs::copy(&file, aside));
             log::warn!("{FILE} was not whole, it is kept in the folder recovered: {}", done.is_ok());
+        } else if there && let Err(why) = fs::copy(&file, &good) {
+            log::error!("no copy of the layouts and settings: {why}");
         }
-        (Self { file, written: String::new(), looked: Instant::now() }, kept)
+        (Self { file, written: String::new(), looked: Instant::now(), was_damaged }, kept)
     }
 
     /// Now and then, and when the app closes. Nothing is written when nothing is new.
@@ -52,10 +62,14 @@ impl ViewFile {
     }
 }
 
-/// Each part by itself: one that can not be read is as new, and the others are kept. `false` = something was lost.
-fn read(text: &str) -> (Kept, bool) {
-    let mut parts: Map<String, Value> = serde_json::from_str(text).unwrap_or_default();
+/// Each part by itself: one that can not be read is as in `good`, or else as new, and the others are kept. `false` =
+/// something could not be read.
+fn read(text: &str, good: &str) -> (Kept, bool) {
+    let parts: Map<String, Value> = serde_json::from_str(text).unwrap_or_default();
     let mut whole = !parts.is_empty();
+    let spare: Map<String, Value> =
+        if text == good { Map::new() } else { serde_json::from_str(good).unwrap_or_default() };
+    let mut parts = Parts { all_is_lost: !whole, now: parts, spare };
     let kept = Kept {
         layouts: part(&mut parts, &mut whole, "layouts"),
         open_comps: part(&mut parts, &mut whole, "open_comps"),
@@ -100,13 +114,24 @@ fn value(part: &impl Serialize) -> Value {
     serde_json::to_value(part).unwrap_or_default()
 }
 
-fn part<T: DeserializeOwned + Default>(parts: &mut Map<String, Value>, whole: &mut bool, name: &str) -> T {
-    let Some(value) = parts.remove(name) else { return T::default() };
-    serde_json::from_value(value).unwrap_or_else(|why| {
-        log::error!("{name} in {FILE} can not be read: {why}");
-        *whole = false;
-        T::default()
-    })
+struct Parts {
+    now: Map<String, Value>,
+    spare: Map<String, Value>,
+    /// Nothing of the file could be read.
+    all_is_lost: bool,
+}
+
+fn part<T: DeserializeOwned + Default>(parts: &mut Parts, whole: &mut bool, name: &str) -> T {
+    let read = |value: Value| serde_json::from_value(value).map_err(|e| log::error!("{name} in {FILE}: {e}"));
+    let now = parts.now.remove(name).map(read);
+    if let Some(Ok(part)) = now {
+        return part;
+    }
+    *whole &= now.is_none();
+    // One that is not there is new in this version, unless nothing at all could be read.
+    let is_lost = now.is_some() || parts.all_is_lost;
+    let spare = parts.spare.remove(name).filter(|_| is_lost);
+    spare.and_then(|value| read(value).ok()).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -124,7 +149,7 @@ mod tests {
         kept.timeline.searches.push(SavedSearch { name: None, wanted: vec![wanted], typed: "blur".to_owned() });
         kept.timeline.names_width = 200.0;
         kept.view.guides.extend(app_commands::Guide::ALL);
-        assert_eq!(read(&write(&kept)), (kept, true));
+        assert_eq!(read(&write(&kept), ""), (kept, true));
     }
 
     #[test]
@@ -132,7 +157,32 @@ mod tests {
         let mut kept = Kept::default();
         kept.layouts.save_as_new();
         let text = write(&kept).replacen("\"open_comps\": []", "\"open_comps\": \"?\"", 1);
-        assert_eq!(read(&text), (kept, false));
-        assert_eq!(read("not a file"), (Kept::default(), false));
+        assert_eq!(read(&text, ""), (kept, false));
+        assert_eq!(read("not a file", ""), (Kept::default(), false));
+    }
+
+    #[test]
+    fn a_wrong_byte_takes_nothing_from_him() {
+        let folder = std::env::temp_dir().join(format!("view_file_{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let mut kept = Kept::default();
+        kept.layouts.save_as_new();
+        kept.view.rulers = true;
+        ViewFile::open(&folder).0.keep(|| kept.clone(), true);
+        let (view, was) = ViewFile::open(&folder);
+        assert!(was == kept && !view.was_damaged);
+        let file = folder.join(FILE);
+        let good = fs::read(&file).unwrap();
+        for place in [0, good.len() / 3, good.len() / 2, good.len() - 2] {
+            let mut bad = good.clone();
+            bad[place] = 0xff;
+            fs::write(&file, &bad).unwrap();
+            let (view, now) = ViewFile::open(&folder);
+            assert!(now == kept, "a wrong byte at {place}");
+            assert!(view.was_damaged || place == good.len() / 3 || place == good.len() / 2);
+        }
+        fs::write(&file, "").unwrap();
+        assert!(ViewFile::open(&folder).1 == kept);
+        fs::remove_dir_all(&folder).unwrap();
     }
 }

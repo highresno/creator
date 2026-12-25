@@ -24,6 +24,7 @@ pub(super) fn commands() -> Vec<Command> {
         }),
         on("nodes.copy", can_copy, |app| {
             copy(app);
+            app.say_copied();
             Ok(())
         }),
         on("nodes.cut", can_copy, |app| {
@@ -190,6 +191,8 @@ fn to_copy(app: &App) -> BTreeSet<ItemId> {
 fn copy(app: &mut App) {
     let Some(graph) = open(app) else { return };
     let (project, nodes) = (Arc::clone(app.store.project()), to_copy(app));
+    let named = |n: &ItemId| project.item(*n).map(|n| super::shape::named(&project, n));
+    app.copied_names = Some(app.names_of(nodes.iter().filter_map(named)));
     app.session.nodes.copied = Some(CopiedNodes { project, graph, nodes });
 }
 

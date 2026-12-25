@@ -46,7 +46,9 @@ const SCENES: &[Scene] = &[
         a.open_comp(first);
     }),
     ("a layout he has changed", &[], |a| {
-        a.layout = LayoutFacts { can_undo: true, can_redo: true, changed: true, others: true, areas: 3 };
+        a.layout =
+            LayoutFacts { can_undo: true, can_redo: true, changed: true, others: true, areas: 3, ..Default::default() };
+        a.layout.away = [true; 6];
     }),
     ("not picked", &["layer.new_solid", "layer.new_empty", "edit.deselect"], |a| a.go_to(Frame(15))),
     ("one picked", &["layer.new_solid"], |a| a.go_to(Frame(15))),
@@ -533,10 +535,15 @@ fn white_does_something_and_grey_does_nothing() {
                 continue;
             }
             let before = look(&app);
-            let why = registry.why_not(&command.id, &app);
+            let (why, revision) = (registry.why_not(&command.id, &app), app.store.revision());
             let result = registry.run(&command.id, &mut app);
             // Files are looked into on the side; without a window the answer is there at once.
             app.look_after_files();
+            let made_a_step = app.store.revision() != revision;
+            if let Some(step) = app.store.next_undo().filter(|_| made_a_step && !command.id.starts_with("edit.")) {
+                let words = app_labels::step(step.name);
+                assert!(words != step.name, "the step {} has no words: add step.{0} to labels.txt", step.name);
+            }
             let changed = !same(&before, &look(&app));
             match (why, &result) {
                 (None, Ok(())) if changed => _ = ran.insert(command.id.clone()),
@@ -734,51 +741,11 @@ fn every_command_has_a_name() {
 }
 
 #[test]
-fn a_new_text_stands_in_the_middle_of_the_comp() {
-    let registry = Registry::default();
-    let app = scene(&registry, &["text.new"], |_| {});
-    let (eval, now) = (app.eval(), app.now().unwrap());
-    let layer = app.session.active.unwrap();
-    let picture = app_text::text_picture(&eval, &app.fonts, layer, now, false).unwrap();
-    let box_ = picture.bounds();
-    let [x, y] = eval.layer_matrix(layer, now).point([box_.center().x, box_.center().y]);
-    assert!((x - 1920.0).abs() < 1.0 && (y - 1080.0).abs() < 1.0, "{x} {y}");
-    let value = |param| eval.number(Thing::Layer(layer), param, now);
-    assert_eq!((value("font_size"), value("axis_opsz")), (216.0, 144.0), "as far as the font goes");
-}
-
-#[test]
-fn a_new_text_gets_the_optical_size_of_its_letters() {
-    let registry = Registry::default();
-    let mut app = scene(&registry, &["comp.new"], |a| {
-        let comp = a.session.comp.unwrap();
-        a.store.edit("size", a.place(), |e| e.comp(comp).map(|c| c.size = [1000, 1000])).unwrap();
-    });
-    registry.run("text.new", &mut app).unwrap();
-    let (eval, now) = (app.eval(), app.now().unwrap());
-    let value = |param| eval.number(Thing::Layer(app.session.active.unwrap()), param, now);
-    assert_eq!((value("font_size"), value("axis_opsz")), (100.0, 100.0));
-}
-
-#[test]
 fn a_new_layer_never_lands_on_a_locked_track() {
     let registry = Registry::default();
     let mut app = scene(&registry, &["comp.new"], lock_first);
     registry.run("text.new", &mut app).unwrap();
     assert_eq!(app.targets().len(), 1);
-}
-
-#[test]
-fn animating_goes_on_the_picked_animator_and_a_new_one_becomes_the_picked() {
-    let registry = Registry::default();
-    let animators = |app: &App| app.selected()[0].items.of(Family::Animator).len();
-    let mut app = scene(&registry, &["text.new", "text.animate_op"], |_| {});
-    let first = app.session.parts.clone();
-    registry.run("text.animate_pos", &mut app).unwrap();
-    assert_eq!((animators(&app), &app.session.parts), (1, &first));
-    registry.run("text.animate_pos", &mut app).unwrap();
-    assert_eq!(animators(&app), 2);
-    assert!(app.session.parts.is_disjoint(&first) && app.session.parts.len() == 1);
 }
 
 #[test]

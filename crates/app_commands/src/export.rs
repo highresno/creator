@@ -1,9 +1,10 @@
 //! What he has set for the next film, and how far the one being made has come. The window makes it; the panel shows it.
 
 use crate::file_names::{as_file_name, free};
-use crate::{ActsOn, App, Command, FileRequest, Need, ViewRequest};
+use crate::{ActsOn, App, Command, FileRequest, Need, Reason, ViewRequest};
 use app_media::FilmKind;
-use app_project::{CompId, Thing};
+use app_project::{CompId, StoreId, Thing};
+use app_time::Fps;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -63,6 +64,15 @@ impl ExportProgress {
     }
 }
 
+/// What the film is of. Kept while it is made, for the comp may be deleted and the project closed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FilmFacts {
+    pub name: String,
+    pub size: [u32; 2],
+    pub fps: Fps,
+    pub frames: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ExportDesk {
     pub choice: ExportChoice,
@@ -74,6 +84,9 @@ pub struct ExportDesk {
     pub progress: ExportProgress,
     /// For this film alone, when it was not he who chose. His own choice stays as it is.
     asked: Option<ExportChoice>,
+    /// The project that `comp` is in, and what the film was of when it was begun.
+    project: Option<StoreId>,
+    begun: Option<FilmFacts>,
 }
 
 impl ExportDesk {
@@ -104,8 +117,13 @@ impl ExportDesk {
 
 pub(crate) const FILM: &str = "mov";
 
+/// He can always see and stop the film that is being made.
+fn can_export(app: &App) -> Result<(), Reason> {
+    if app.export.is_working() { Ok(()) } else { Need::Comp.check(app) }
+}
+
 pub fn commands() -> Vec<Command> {
-    vec![Command::new("file.export", Need::Comp, ActsOn::NotLayers, |app| {
+    vec![Command::new("file.export", Need::Check(can_export), ActsOn::NotLayers, |app| {
         app.requests.push(ViewRequest::OpenExport);
         app.ready_for_export();
         Ok(())
@@ -114,7 +132,7 @@ pub fn commands() -> Vec<Command> {
 
 impl App {
     /// A film that is being made is shown as it is. Else the open comp is the next one.
-    fn ready_for_export(&mut self) {
+    pub fn ready_for_export(&mut self) {
         if self.export.is_working() {
             return;
         }
@@ -122,11 +140,25 @@ impl App {
         self.next_film(comp.id, None, None);
     }
 
+    /// What the window for export is about. `None` = that comp is gone, and no film is made of it now.
+    pub fn film_facts(&self) -> Option<FilmFacts> {
+        let begun = self.export.begun.clone().filter(|_| self.export.progress != ExportProgress::None);
+        begun.or_else(|| self.next_facts())
+    }
+
+    fn next_facts(&self) -> Option<FilmFacts> {
+        let id = self.export.comp.filter(|_| self.export.project == Some(self.store.id()))?;
+        let comp = self.store.project().comp(id)?;
+        let frames = comp.range.end.0 - comp.range.start.0;
+        Some(FilmFacts { name: app_labels::name(&comp.name, None), size: comp.size, fps: comp.fps, frames })
+    }
+
     fn next_film(&mut self, comp: CompId, name: Option<&str>, asked: Option<ExportChoice>) {
         let name = name.map_or_else(|| app_labels::thing(self.store.project(), Thing::Comp(comp)), str::to_owned);
         self.export.asked = asked;
         let folder = self.export.chosen().folder.clone().unwrap_or_default();
         self.export.comp = Some(comp);
+        self.export.project = Some(self.store.id());
         self.export.path = free(&folder.join(format!("{}.{FILM}", as_file_name(&name))));
         self.export.replace = false;
         self.export.progress = ExportProgress::None;
@@ -162,7 +194,12 @@ impl App {
     }
 
     fn begin_film(&mut self) {
-        if !self.export.is_working() {
+        if self.export.is_working() {
+            return;
+        }
+        self.export.begun = self.next_facts();
+        // The comp may have gone while the window was open.
+        if self.export.begun.is_some() {
             self.export.find_free_place();
             self.file_requests.push(FileRequest::StartExport);
         }

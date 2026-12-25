@@ -13,18 +13,19 @@ pub fn commands() -> Vec<Command> {
     let tools = TimelineTool::ALL.into_iter().filter(|t| *t != TimelineTool::Select);
     let mut out: Vec<_> = tools
         .map(|tool| {
-            Command::new(tool.command(), Need::Always, ActsOn::NotLayers, move |app| {
+            Command::new(tool.command(), Need::Comp, ActsOn::NotLayers, move |app| {
                 app.session.timeline.tool = tool;
                 Ok(())
             })
         })
         .collect();
     out.extend([
-        ask("timeline.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Timeline)),
-        ask("timeline.frame_selected", Need::Comp, ViewRequest::FrameSelected(Panel::Timeline)),
-        ask("timeline.search_values", Need::Layers, ViewRequest::SearchValues),
-        ask("timeline.move", Need::Check(can_move), ViewRequest::MoveWithPointer),
-        ask("km.duplicate_move", Need::Targets, ViewRequest::CopyWithPointer),
+        ask("timeline.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Timeline)).in_panel(Panel::Timeline),
+        ask("timeline.frame_selected", Need::Comp, ViewRequest::FrameSelected(Panel::Timeline))
+            .in_panel(Panel::Timeline),
+        ask("timeline.search_values", Need::Layers, ViewRequest::SearchValues).in_panel(Panel::Timeline),
+        ask("timeline.move", Need::Check(can_move), ViewRequest::MoveWithPointer).in_panel(Panel::Timeline),
+        ask("km.duplicate_move", Need::Targets, ViewRequest::CopyWithPointer).in_panel(Panel::Timeline),
         Command::new("timeline.save_search", Need::Check(can_save), ActsOn::NotLayers, |app| {
             let search = app.search_of_open("");
             app.keep_search(search);
