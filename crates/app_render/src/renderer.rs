@@ -9,7 +9,7 @@ use crate::pool::{SHOWN, Texture};
 use crate::{Gpu, RenderError, Sources};
 use app_geom::space::View;
 use app_paint::StrokeShapes;
-use app_project::{ColorView, CompId, Eval, Expressions, ItemId, LayerId, Project};
+use app_project::{ColorView, CompId, Eval, Expressions, ItemId, LayerId, Project, Thing};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -26,7 +26,7 @@ pub struct Shot {
     /// The layer he types or paints in: its text stands still, and all of its strokes are seen.
     pub at_work: Option<LayerId>,
     /// The paint layer whose drawings before and after are seen faintly over the comp.
-    pub onion: Option<LayerId>,
+    pub onion: Option<Thing>,
     /// How he looks at the nodes of a graph.
     pub look: Look,
     /// Only what stands in space, seen from somewhere else than the camera.

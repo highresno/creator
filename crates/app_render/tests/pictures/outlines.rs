@@ -173,15 +173,11 @@ fn the_drawings_before_and_after_are_faint_and_only_when_he_asks() {
     let shot = Shot { frame: 10.0, ..scene.shot() };
     let alone = scene.shown_as(&shot);
     assert_eq!([10, 30, 50].map(|x| alone.at(x, 16)[3] > 0.5), [false, true, false]);
-    let is = scene.shown_as(&Shot { onion: layer_of(layer), ..shot });
+    let is = scene.shown_as(&Shot { onion: Some(layer), ..shot });
     for x in [10, 50] {
         assert!((is.at(x, 16)[3] - 0.25).abs() < 0.02, "{:?}", is.at(x, 16));
     }
     near(is.at(30, 16), alone.at(30, 16));
-}
-
-fn layer_of(thing: Thing) -> Option<LayerId> {
-    if let Thing::Layer(id) = thing { Some(id) } else { None }
 }
 
 #[test]
@@ -216,4 +212,8 @@ fn a_stroke_with_pressure_has_a_clean_edge() {
         assert!((0.44..0.53).contains(&above) && (0.44..0.53).contains(&below), "at {x}: {above} {below}");
         near(is.at(x, 16), [1.0, 0.0, 0.0, 1.0]);
     }
+}
+
+fn layer_of(thing: Thing) -> Option<LayerId> {
+    if let Thing::Layer(id) = thing { Some(id) } else { None }
 }

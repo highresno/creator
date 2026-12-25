@@ -187,3 +187,24 @@ fn over_a_layer_in_space_the_paint_lies_in_its_plane() {
         assert!((at[0] - seen[0]).abs() < 1e-3 && (at[1] - seen[1]).abs() < 1e-3, "{at:?} {seen:?}");
     }
 }
+
+#[test]
+fn a_mask_is_painted_frame_by_frame_once_it_has_two_drawings() {
+    let mut a = app(&["layer.new_solid", "mask.brush"], ViewTool::Brush);
+    stroke(&mut a, LINE, NONE);
+    let mask = Thing::Mask(a.active_mask().unwrap());
+    let owner = Thing::Item(a.shape_items(mask)[0].id);
+    a.go_to(Frame(10));
+    run(&mut a, "paint.new_drawing");
+    assert!(shown(&a, owner).strokes.is_empty());
+    a.session.auto_key = true;
+    a.go_to(Frame(20));
+    stroke(&mut a, LINE, NONE);
+    let frames: Vec<_> = drawing(&a, owner).keys.iter().map(|k| k.frame.0).collect();
+    assert_eq!(frames, [0, 10, 20]);
+    run(&mut a, "paint.onion");
+    assert_eq!(a.onion(), Some(owner));
+    a.go_to(Frame(30));
+    run(&mut a, "paint.duplicate_drawing");
+    assert_eq!(shown(&a, owner).strokes.len(), 1);
+}

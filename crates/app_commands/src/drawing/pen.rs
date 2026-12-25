@@ -11,6 +11,9 @@ use app_project::{Edit, EditError, Expressions, ItemId, Thing, Value};
 use kurbo::CubicBez;
 use std::sync::Arc;
 
+const NEW: &str = "shape.new";
+const HANDLE: &str = "shape.handle";
+
 /// Handles pulled out of the point: where, and whether only the new one.
 type Pull = Option<(Point, bool)>;
 
@@ -69,6 +72,12 @@ impl App {
         self.session.growing = None;
         let Some(shape) = shape else { return Ok(false) };
         if shape.points().count() < 2 {
+            // A layer that was made for it goes too, and there is nothing to undo.
+            if let Some(before) = self.session.pen_from.take().filter(|b| self.store.can_forget(*b, &[NEW, HANDLE])) {
+                let place = self.store.forget_since(before);
+                self.show_after_undo(place);
+                return Ok(true);
+            }
             let (thing, frame) = (Thing::Item(shape.id()), self.session.frame);
             self.store.edit("shape.delete", self.place(), |e| e.remove(&[thing], frame))?;
         }
@@ -113,6 +122,9 @@ impl App {
             Some(PenDrag { what, spot, inverse })
         };
         let Some(mut drag) = drag else { return Ok(None) };
+        if matches!(drag.what, What::New { .. }) {
+            self.session.pen_from = Some(self.store.steps());
+        }
         self.store.begin_drag(drag.step(), self.place())?;
         self.session.points.clear();
         let landed = match drag.run(self, None) {
@@ -172,6 +184,15 @@ impl App {
             return Ok(true);
         }
         let picked = self.picked_shapes(holder);
+        // A point that is there is taken before the side it is on, never doubled.
+        let there = shapes.iter().rev().filter(|s| picked.contains(&s.id())).find_map(|s| {
+            let near = s.points().find(|(_, at)| pointer.is_near(*at, POINT_REACH))?;
+            Some((s.id(), near.0))
+        });
+        if let Some(point) = there {
+            self.session.points = [(point.0, [point.1].into())].into();
+            return Ok(true);
+        }
         let sides = shapes.iter().filter(|s| picked.contains(&s.id()));
         let near = sides.filter_map(|s| Some((s.id(), nearest(&s.values.path, &s.to_comp, pointer.at)?)));
         let near = near.filter(|(_, n)| n.distance <= super::SIDE_REACH * pointer.pixel);
@@ -186,10 +207,10 @@ impl App {
 impl PenDrag {
     fn step(&self) -> &'static str {
         match self.what {
-            What::New { .. } => "shape.new",
+            What::New { .. } => NEW,
             What::Add { .. } => "shape.add_point",
             What::Close { .. } => "shape.close",
-            What::Again { .. } => "shape.handle",
+            What::Again { .. } => HANDLE,
         }
     }
 

@@ -33,7 +33,7 @@ pub(crate) struct Stage<'a> {
     pub graphs: &'a mut Kept,
     pub look: &'a Look,
     pub at_work: Option<LayerId>,
-    onion: Option<LayerId>,
+    onion: Option<Thing>,
     solo: Option<&'a BTreeSet<LayerId>>,
     free: Option<&'a FreeLook>,
     pub depth: usize,
@@ -124,8 +124,8 @@ impl<'a> Stage<'a> {
             }
         }
         self.stand((comp, &in_space, moment), &board);
-        if let Some(layer) = self.onion.filter(|_| self.depth == 0).and_then(|id| comp.layer(id)) {
-            self.drawings_around(layer, moment, &board);
+        if let Some(owner) = self.onion.filter(|_| self.depth == 0) {
+            self.drawings_around(owner, moment, &board);
         }
         Ok(Picture::new(texture, [left, top], detail))
     }

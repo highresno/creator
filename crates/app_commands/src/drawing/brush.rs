@@ -31,15 +31,19 @@ pub enum PaintTarget {
 }
 
 impl App {
-    /// The paint layer whose drawings before and after are seen now. Never in a clean picture, nor while it plays.
-    pub fn onion_layer(&self) -> Option<LayerId> {
+    /// The paint layer, or the strokes of the mask he paints in, whose drawings before and after are seen now. Never in
+    /// a clean picture, nor while it plays.
+    pub fn onion(&self) -> Option<Thing> {
         let (session, comp) = (&self.session, self.comp()?);
         if !session.view.onion || session.view.clean || session.playing {
             return None;
         }
         let layer = comp.layer(session.active?)?;
         let is_seen = layer.span.contains(session.frame) && !comp.is_muted(layer);
-        (layer.kind == LayerKind::Paint && is_seen).then_some(layer.id)
+        if let Ok(PaintTarget::Mask(_, Some(part))) = self.paint_target() {
+            return Some(Thing::Item(part));
+        }
+        (layer.kind == LayerKind::Paint && is_seen).then_some(Thing::Layer(layer.id))
     }
 
     /// Where the next stroke goes, or why it can not.
@@ -274,7 +278,8 @@ impl Plan<'_> {
         paint(e, &Address::layer(layer, DRAWING), self.frame, start, stroke, self.auto_key)
     }
 
-    /// A mask has one drawing, whatever auto key says: its strokes paint themselves with start and end.
+    /// A mask has one drawing, whatever auto key says: its strokes paint themselves with start and end. Once he has made
+    /// a second one it is painted frame by frame, as a layer is.
     fn paint_mask(&self, e: &mut Edit<'_>, mask: MaskId, part: Option<ItemId>) -> Result<ItemId, EditError> {
         let follows = e.project().mask(mask).and_then(|m| m.follows);
         let place = follows.map_or(Mat3::IDENTITY, |l| self.matrix(e, l));
@@ -307,7 +312,9 @@ impl Plan<'_> {
         // Where strokes take away from the mask, more of them is less mask.
         stroke.erase ^= takes;
         stroke.color = [1.0; 4];
-        paint(e, &Address::new(owner, DRAWING), self.frame, Frame(0), stroke, false)?;
+        let at = Address::new(owner, DRAWING);
+        let in_time = e.project().prop(&at).is_some_and(|p| p.is_animated());
+        paint(e, &at, self.frame, Frame(0), stroke, self.auto_key && in_time)?;
         Ok(part)
     }
 }

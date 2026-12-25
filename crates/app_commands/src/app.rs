@@ -64,6 +64,8 @@ pub struct Session {
     pub points: BTreeMap<ItemId, BTreeSet<PointAt>>,
     /// The line the pen adds to. Ask [`App::growing`].
     pub growing: Option<ItemId>,
+    /// How many steps there were before the pen began on a new shape.
+    pub(crate) pen_from: Option<usize>,
     /// A new shape looks like this one.
     pub last_shape: Option<ItemId>,
     pub timeline: Timeline,

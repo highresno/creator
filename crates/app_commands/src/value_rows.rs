@@ -74,6 +74,10 @@ pub fn shared_values(project: &Project, effect: &Item) -> Vec<Address> {
                 out.push(at);
             }
         }
+        let drawing = Address::new(owner, "drawing");
+        if used == Shared::Shape && project.prop(&drawing).is_some_and(Prop::is_animated) {
+            out.push(drawing);
+        }
     }
     out
 }
