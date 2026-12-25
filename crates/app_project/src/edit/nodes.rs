@@ -4,7 +4,7 @@
 use super::Edit;
 use crate::graph::{Entry, Flow, GraphInput, IN, Link, OUT, Socket, kind};
 use crate::refs::Refs;
-use crate::schema::{self, GRAPH};
+use crate::schema::{self, GRAPH, KEEP_SHAPE};
 use crate::{EditError, Family, GraphId, Item, ItemId, Name, Project, Prop, Thing, Value};
 use app_time::Fps;
 use std::collections::{BTreeMap, BTreeSet};
@@ -63,7 +63,19 @@ impl Edit<'_> {
             }
             _ => {}
         }
+        self.start_node(graph, node)?;
         Ok(node)
+    }
+
+    /// What a new node has that one from an older project has not. On a layer, what is laid over it stays inside it; in
+    /// what makes files there is no shape to keep.
+    fn start_node(&mut self, graph: GraphId, node: ItemId) -> Result<(), EditError> {
+        if !self.graph(graph)?.makes_files
+            && let Some(keeps) = self.item(node)?.params.get_mut(KEEP_SHAPE)
+        {
+            keeps.base = Value::Bool(true);
+        }
+        Ok(())
     }
 
     /// A node that stands for another graph.
@@ -491,6 +503,7 @@ impl Edit<'_> {
             self.add_line(graph, node, Flow::Number, None)?;
             self.add_line(graph, node, Flow::Number, None)?;
         }
+        self.start_node(graph, node)?;
         self.settle_item(node);
         for link in into.iter().filter(|l| !pictures.contains(&l.from)) {
             self.try_link(graph, &link.from, &link.to);

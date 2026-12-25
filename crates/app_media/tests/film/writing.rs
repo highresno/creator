@@ -133,6 +133,26 @@ fn the_colours_a_film_is_made_for_are_written_in_it() {
 }
 
 #[test]
+fn a_film_says_its_timecode_and_that_its_pictures_and_pixels_are_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    for (num, den) in [(24_000, 1001), (25, 1), (30_000, 1001), (120, 1)] {
+        let path = dir.path().join(format!("{num}.mov"));
+        let spec = FilmSpec { fps: Fps::new(num, den).unwrap(), ..spec(FilmKind::Prores422) };
+        let mut film = FilmWriter::create(&path, &spec, true).unwrap();
+        film.push(&picture(spec.size, 3)).unwrap();
+        film.finish().unwrap();
+        let file = std::fs::read(&path).unwrap();
+        let place = |word: &[u8]| file.windows(4).rposition(|w| w == word);
+        for word in [b"tmcd", b"fiel", b"pasp"] {
+            assert!(place(word).is_some(), "{num}/{den}: no {}", String::from_utf8_lossy(word));
+        }
+        assert_eq!(file[place(b"fiel").unwrap() + 4], 1, "one picture at a time");
+        let details = look_into(&path).unwrap();
+        assert_eq!((details.facts.fps, details.picture.map(|p| p.frames)), (Some(spec.fps), Some(1)));
+    }
+}
+
+#[test]
 fn a_film_that_is_not_finished_leaves_nothing_behind() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("film.mov");

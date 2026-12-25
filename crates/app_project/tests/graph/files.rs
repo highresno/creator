@@ -83,6 +83,8 @@ fn a_resize_decides_the_size_and_the_first_comp_the_time() {
     let small = s.edit(|e| Ok(e.add_comp(Name::own("Small"), [500, 400], Fps::new(24, 1).unwrap(), Frame(48))));
     let (a, b) = (comp_node(&mut s, small), comp_node(&mut s, main));
     let (blend, resize, film) = (s.add("blend"), s.add(kind::RESIZE), s.add(kind::FILE));
+    let keeps = s.store.project().params(Thing::Item(blend)).unwrap().get("keep_shape").unwrap().base.clone();
+    assert_eq!(keeps, Value::Bool(false), "no layer, no shape to keep");
     s.wire((a, OUT), (blend, "a"));
     s.wire((b, OUT), (blend, "b"));
     s.wire((blend, OUT), (film, IN));

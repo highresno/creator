@@ -18,6 +18,7 @@ use crate::shelf::Shelf;
 use crate::timeline::{CopiedClips, Timeline};
 use crate::typing::Typing;
 use crate::value_search::SavedSearch;
+use crate::view_cmds::USE_AGX;
 use crate::{FreeView, Operation, ViewSettings};
 use app_path::PointAt;
 use app_project::{
@@ -122,7 +123,7 @@ pub struct Notice {
     pub about: String,
     /// He did it himself, so it is soon read.
     pub is_own: bool,
-    /// The command behind the button that takes it back.
+    /// The command behind its button: what takes it back, or what he may want now.
     pub undo: Option<&'static str>,
 }
 
@@ -155,6 +156,11 @@ impl Notice {
 
     pub fn with_undo(self, command: &'static str) -> Self {
         Self { undo: Some(command), ..self }
+    }
+
+    /// The code of the words on the button.
+    pub fn button(&self) -> Option<&'static str> {
+        self.undo.map(|command| if command == USE_AGX { "command.comp.use_agx" } else { "command.edit.undo" })
     }
 
     pub fn text(&self) -> String {

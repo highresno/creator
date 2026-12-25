@@ -38,6 +38,8 @@ pub fn commands() -> Vec<Command> {
         ask(format!("view.zoom_{name}"), Need::Comp, ViewRequest::Zoom(Zoom::Percent(percent))).in_panel(Panel::Viewer)
     };
     all.extend(steps.map(zoom));
+    let use_agx = |app: &mut App| app.set_color_view(ColorView::Agx);
+    all.push(Command::new(USE_AGX, Need::Check(can_use_agx), ActsOn::WholeComp, use_agx));
     all.extend(Operation::ALL.map(|o| ask(o.command(), Need::Check(can_be_moved), ViewRequest::Transform(o))));
     all
 }
@@ -55,6 +57,14 @@ fn turn(id: &'static str, which: fn(&mut ViewSettings) -> &mut bool) -> Command 
         *on = !*on;
         Ok(())
     })
+}
+
+/// The comp is seen as Blender shows its scenes, which is not how the app shows light by itself.
+pub(crate) const USE_AGX: &str = "comp.use_agx";
+
+fn can_use_agx(app: &App) -> Result<(), Reason> {
+    let comp = app.comp().ok_or(Reason("no_comp"))?;
+    when(comp.color_view != ColorView::Agx, "already_there")
 }
 
 impl App {

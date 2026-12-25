@@ -58,6 +58,7 @@ fn make_pictures(
                 expressions: plan.expressions.as_ref(),
                 comp: facts.lead,
                 output: plan.output,
+                divide: plan.divide(),
                 frame: facts.comp_frame(comp, n),
                 color: plan.color,
                 alpha: plan.alpha,

@@ -8,7 +8,7 @@ mod card;
 use crate::passes::Passes;
 use crate::picture::Picture;
 use crate::{MediaPictures, RenderError};
-use app_project::{LayerId, MediaId, MediaItem};
+use app_project::{LayerId, MediaId, MediaItem, ScenePass};
 use app_time::Frame;
 use card::FilmPass;
 use std::collections::{HashMap, HashSet};
@@ -30,6 +30,8 @@ pub(crate) struct Ask<'a> {
     pub step: f64,
     /// Texels for each pixel of the file.
     pub detail: f64,
+    /// It is for looking at. Distances are then seen from near to far; as they are, nearly all of them are above white.
+    pub to_look_at: bool,
 }
 
 /// What makes two pictures the same.
@@ -42,6 +44,7 @@ struct Key {
     halvings: u32,
     profile: &'static str,
     is_soft: bool,
+    is_distance: bool,
 }
 
 struct Kept {
@@ -141,6 +144,8 @@ impl Films {
         self.expect(item, 0, ask.seconds, ask.step);
         let (profile, is_soft) = item.color();
         let is_soft = is_soft && !self.is_hdr;
+        let has_distances = item.scene.as_ref().is_some_and(|s| s.pass == ScenePass::Depth);
+        let is_distance = has_distances && (ask.to_look_at || self.is_small);
         let key = Key {
             media: item.id,
             path: item.path.clone(),
@@ -149,6 +154,7 @@ impl Films {
             halvings: (1.0 / ask.detail.clamp(1e-3, 1.0)).log2().round() as u32,
             profile: profile.code,
             is_soft,
+            is_distance,
         };
         let place = (ask.layer, item.id);
         let answer = match self.is_small {
@@ -165,7 +171,7 @@ impl Films {
                             &source,
                             item.facts.size,
                             ask.detail,
-                            (profile, is_soft),
+                            (profile, is_soft, is_distance),
                         );
                         let (source, used) = (Arc::downgrade(&source), self.clock);
                         self.kept.insert(key.clone(), Kept { picture: picture.clone(), source, used });

@@ -1762,6 +1762,7 @@ node.blend.blend=screen
 node.blend.blend=soft_light
 node.blend.blend=subtract
 node.blend.blend=vivid_light
+node.blend.keep_shape
 node.boolean_math
 node.boolean_math.logic_a
 node.boolean_math.logic_b

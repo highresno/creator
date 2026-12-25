@@ -38,6 +38,8 @@ pub struct Window {
     view: Option<ViewFile>,
     began: Instant,
     is_up: bool,
+    /// The panels have been drawn, with his last project in them.
+    has_drawn: bool,
     is_closing: bool,
     /// Another project is on its way, or this one to another place.
     pub(crate) moving: Option<Moving>,
@@ -106,6 +108,7 @@ impl Window {
             view,
             began,
             is_up,
+            has_drawn: false,
             is_closing,
             moving: None,
             copies_wait: false,
@@ -229,7 +232,8 @@ impl Window {
     /// Says when this version has shown that it works, and makes room for the next one when it is ready.
     fn look_after_updates(&mut self, ctx: &Context) {
         if !self.is_up {
-            self.is_up = self.began.elapsed() >= WORKS_AFTER;
+            let is_shown = self.has_drawn && !self.is_picture_coming();
+            self.is_up = has_proved_itself(self.began.elapsed(), is_shown);
             if self.is_up {
                 app_update::is_up();
             } else {
@@ -278,8 +282,15 @@ impl Window {
     }
 }
 
-/// A window that has been drawn for so long works.
+/// A new version stays when it has lived for so long and has drawn his last project.
 const WORKS_AFTER: Duration = Duration::from_secs(4);
+/// A picture that takes longer than this is slow, and the window may be hidden. Well before `app_update` gives up on it.
+const WORKS_ANYWAY: Duration = Duration::from_secs(25);
+
+/// `is_shown` = the picture of his project is on the screen.
+fn has_proved_itself(alive: Duration, is_shown: bool) -> bool {
+    alive >= WORKS_ANYWAY || (is_shown && alive >= WORKS_AFTER)
+}
 
 /// While something waits to be done and nobody touches the app.
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
@@ -324,6 +335,7 @@ impl eframe::App for Window {
             picture.look_after_thumbnails(ui.ctx(), &mut self.desk);
         }
         self.keep_view(false);
+        self.has_drawn = true;
     }
 
     /// Also when the window is hidden, unlike `ui`.
@@ -358,5 +370,18 @@ impl eframe::App for Window {
             library.close(&self.desk.app.library);
         }
         self.keep_view(true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_version_stays_first_when_his_project_is_drawn() {
+        let after = |seconds, is_shown| has_proved_itself(Duration::from_secs(seconds), is_shown);
+        assert!(!after(1, true) && after(5, true));
+        assert!(!after(20, false), "it may still break while it draws");
+        assert!(after(30, false), "only slow");
     }
 }

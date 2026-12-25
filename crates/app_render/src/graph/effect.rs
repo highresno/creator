@@ -4,7 +4,7 @@
 //! picture, and those are mixed pixel by pixel. So every effect can do it, and a new one needs nothing for it.
 
 use super::kept::{Exact, Written};
-use super::nodes::map_rows;
+use super::nodes::{Laid, map_rows};
 use super::place::Frame;
 use super::{Made, Walk, is_adjustment, key_of};
 use crate::compose::Stage;
@@ -91,7 +91,7 @@ impl Walk<'_, '_> {
         let pictures: Vec<_> = more.filter_map(|(_, port)| Some((*port, self.into(spot, port)?))).collect();
         let after = self.drawn(kind, &before, (&values, &swept, &pictures))?;
         if schema::item_params(Family::Node, spec).any(|p| p.key == "amount") {
-            self.mixed(spot, (&before, &after), false)
+            self.mixed(spot, (&before, &after), Laid::Instead)
         } else {
             Some(after)
         }

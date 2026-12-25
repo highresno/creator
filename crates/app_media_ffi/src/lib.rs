@@ -53,6 +53,15 @@ pub fn is_interlaced(stream: &ffmpeg::Stream<'_>) -> bool {
     [AV_FIELD_TT, AV_FIELD_BB, AV_FIELD_TB, AV_FIELD_BT].contains(&order)
 }
 
+/// Whole pictures, not half ones woven together: written in the container, where delivery checks look. Before its head is
+/// written.
+pub fn say_progressive(stream: &mut ffmpeg::StreamMut<'_>) {
+    use ffmpeg::ffi::AVFieldOrder::AV_FIELD_PROGRESSIVE;
+    // SAFETY: a stream always has its parameters, `&mut` means that nobody else reads them now, and this is a plain field
+    // that is meant to be set by the caller.
+    unsafe { (*(*stream.as_mut_ptr()).codecpar).field_order = AV_FIELD_PROGRESSIVE };
+}
+
 /// FFmpeg's scaler, as something that can move to another thread with the reader that owns it.
 pub struct Scaler(pub ffmpeg::software::scaling::Context);
 

@@ -5,13 +5,16 @@ use crate::details::read_back;
 use crate::error::MediaError;
 use crate::picture::{Chroma, Coding, Matrix};
 use crate::source::url;
-use app_media_ffi::ffmpeg;
+use app_media_ffi::{ffmpeg, say_progressive};
 use app_time::Fps;
 use ffmpeg::codec::threading;
 use ffmpeg::format::Pixel;
 use ffmpeg::util::color;
 use ffmpeg::{ChannelLayout, Dictionary, Packet, Rational, encoder, format, frame};
 use std::path::{Path, PathBuf};
+
+/// The timecode of the first picture. Some who receive films ask for one.
+const FIRST_FRAME: &str = "00:00:00:00";
 
 /// The kinds of ProRes, lightest first. The names are Apple's own and are not shown from here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -166,10 +169,14 @@ impl FilmWriter {
         stream.set_time_base(Rational::new(den, num));
         stream.set_avg_frame_rate(Rational::new(num, den));
         stream.set_rate(Rational::new(num, den));
+        say_progressive(&mut stream);
         if let (Some(encoder), Some(sound)) = (&sound, spec.sound) {
             let mut stream = file.add_stream_with(encoder).map_err(failed)?;
             stream.set_time_base(Rational::new(1, sound.rate as i32));
         }
+        let mut about = Dictionary::new();
+        about.set("timecode", FIRST_FRAME);
+        file.set_metadata(about);
         file.write_header().map_err(failed)?;
         Ok(Self {
             spec: spec.clone(),
@@ -339,6 +346,7 @@ fn picture_encoder(spec: &FilmSpec) -> Result<encoder::video::Encoder, ffmpeg::E
     video.set_format(encoder_format(spec));
     video.set_time_base(Rational::new(den as i32, num as i32));
     video.set_frame_rate(Some(Rational::new(num as i32, den as i32)));
+    video.set_aspect_ratio(Rational::new(1, 1));
     video.set_color_primaries(primaries);
     video.set_color_transfer_characteristic(curve);
     video.set_colorspace(space);

@@ -73,7 +73,7 @@ impl Notices {
         for (n, Shown { notice, .. }) in self.shown.iter().enumerate() {
             let area = Area::new(Id::unique(("notice", n))).order(Order::Foreground);
             let rect = area.fixed_pos(pos2(screen.center().x, top)).show(ctx, |ui| {
-                let button = notice.undo.map(|_| app_labels::text("command.edit.undo"));
+                let button = notice.button().map(app_labels::text);
                 let (rect, pressed) = landing::message(ui, screen.center().x, top, (&notice.text(), button));
                 if let Some(on_button) = pressed {
                     read = Some((n, notice.undo.filter(|_| on_button)));

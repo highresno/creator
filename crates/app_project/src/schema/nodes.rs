@@ -53,6 +53,9 @@ const fn film_frame(key: &'static str, default: f64) -> ParamSpec {
 /// this value.
 pub const GRAPH: &str = "graph";
 
+/// A Blend node shows nothing of the top where the base has nothing.
+pub(crate) const KEEP_SHAPE: &str = "keep_shape";
+
 macro_rules! node {
     ($key:literal, [$($param:expr),* $(,)?] $(,)?) => {
         ItemSpec { key: $key, category: "node", params: &[$($param),*] }
@@ -65,7 +68,8 @@ pub static NODES: &[ItemSpec] = &[
     node!("reroute", []),
     node!("frame", []),
     node!("group", [ParamSpec::picker(GRAPH, ThingKind::Graph).hidden()]),
-    node!("blend", [BLEND, AMOUNT]),
+    // Off in those that were made before it came: see `Edit::add_node`.
+    node!("blend", [BLEND, AMOUNT, ParamSpec::switch(KEEP_SHAPE, false)]),
     node!(
         "math",
         [

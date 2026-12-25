@@ -73,6 +73,7 @@ pub fn count_facts() -> SceneFacts {
         first: 101,
         last: 140,
         clear: true,
+        agx: true,
     }
 }
 

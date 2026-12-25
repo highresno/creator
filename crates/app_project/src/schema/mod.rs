@@ -11,6 +11,7 @@ mod transform;
 
 use crate::{Family, LayerKind};
 
+pub(crate) use nodes::KEEP_SHAPE;
 pub use nodes::{COMPARE, FILM_KINDS, FILM_RATES, GRAPH, GRAPH_EFFECT, LOGIC, MATH, effect_nodes, makes_picture};
 pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Unit, axis_spec};
 pub(crate) use shapes::COMBINE_IN_A_MASK;

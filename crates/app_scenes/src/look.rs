@@ -18,6 +18,9 @@ pub struct SceneFacts {
     pub last: i64,
     /// One sees through where there is nothing.
     pub clear: bool,
+    /// In Blender he sees it through AgX.
+    #[serde(default)]
+    pub agx: bool,
 }
 
 impl SceneFacts {

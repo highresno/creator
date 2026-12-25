@@ -18,6 +18,8 @@ struct Args {
     outputs: Option<Vec<String>>,
     format: Option<String>,
     transparent: Option<bool>,
+    /// In percent of the comp.
+    size: Option<u32>,
     name: Option<String>,
     folder: Option<PathBuf>,
 }
@@ -63,6 +65,10 @@ fn start(app: &mut App, asked: &Args, comp: Option<CompId>) -> Result<Json, Refu
         choice.set_kind(FilmKind::from_code(format).ok_or_else(|| format!("format is one of {}", known()))?);
     }
     choice.alpha = asked.transparent.unwrap_or(choice.alpha);
+    // His own choice of size is for his next film, so one that is not asked for a size is whole.
+    let size = asked.size.unwrap_or(100);
+    let divide = ExportChoice::DIVIDES.into_iter().find(|d| 100 / d == size);
+    choice.set_divide(divide.ok_or("size is 100, 50 or 25")?);
     if let Some(folder) = &asked.folder {
         if !folder.is_dir() {
             return Err(format!("there is no folder {}", folder.display()));

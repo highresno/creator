@@ -48,7 +48,6 @@ fn count_in_a_comp(bench: &mut Bench, file: PathBuf) {
     let count = app.store.project().media().find(|m| m.scene.as_ref().is_some_and(is_count)).unwrap().id;
     app.session.media.pick([Thing::Media(count)]);
     bench.window().desk.run("media.new_comp");
-    bench.settle();
 }
 
 fn left(app: &mut App) -> Option<usize> {
@@ -61,6 +60,7 @@ fn a_scene_is_seen_made_ready_and_exported() {
     let folder = tempfile::tempdir().unwrap();
     let Some((mut bench, file)) = real(folder.path()) else { return };
     count_in_a_comp(&mut bench, file);
+    bench.settle();
     bench.show_media(640.0);
     until(&mut bench, "the viewer has it", |a| a.scenes.link().is_some_and(|l| l.round() > 0));
     // One more pass and camera: they lie beside the first.
@@ -84,7 +84,7 @@ fn a_scene_is_seen_made_ready_and_exported() {
     app(&mut bench).export.choice.folder = Some(folder.path().to_path_buf());
     bench.window().desk.run("file.export");
     bench.settle();
-    bench.press(960.0, 554.0);
+    bench.press(960.0, 570.0);
     until(&mut bench, "the film", |a| matches!(a.export.progress, ExportProgress::Done(_)));
     let film = app_media::look_into(&app(&mut bench).export.path.clone()).unwrap();
     assert_eq!(film.picture.unwrap().frames, 40);
@@ -101,6 +101,7 @@ fn a_scene_goes_through_render_to_a_film_that_makes_its_own_frames() {
     let folder = tempfile::tempdir().unwrap();
     let Some((mut bench, file)) = real(folder.path()) else { return };
     count_in_a_comp(&mut bench, file);
+    bench.settle();
     let films = folder.path().join("films");
     std::fs::create_dir(&films).unwrap();
     app(&mut bench).export.choice.folder = Some(films);
@@ -164,6 +165,7 @@ fn a_picture_that_is_late_has_a_mark_and_one_that_is_right_has_none() {
         first: 1,
         last: 25,
         clear: false,
+        agx: false,
     };
     let app = app(&mut bench);
     let (comp, place) = (app.session.comp.unwrap(), app.place());
@@ -179,4 +181,32 @@ fn a_picture_that_is_late_has_a_mark_and_one_that_is_right_has_none() {
     bench.settle();
     std::thread::sleep(std::time::Duration::from_millis(400));
     assert!(mark(&mut bench, "scene_late") > without + 10);
+}
+
+#[test]
+fn he_is_asked_about_agx_when_the_scene_uses_it() {
+    use app_project::ColorView::{Agx, Standard};
+    let folder = tempfile::tempdir().unwrap();
+    let Some((mut bench, file)) = real(folder.path()) else { return };
+    count_in_a_comp(&mut bench, file);
+    let view_of = |app: &App| app.comp().unwrap().color_view;
+    // Not `settle`: the time passes, and the message with it.
+    let about = app_labels::text("message.scene_uses_agx");
+    let is_said = |bench: &mut Bench| bench.window().shell.messages().iter().any(|m| m.contains(about));
+    for _ in 0..20 {
+        bench.harness.step();
+    }
+    assert!(is_said(&mut bench));
+    assert_eq!(view_of(app(&mut bench)), Standard, "nothing changes by itself");
+    bench.picture("scene_agx");
+    bench.window().desk.run("comp.use_agx");
+    bench.settle();
+    assert_eq!(view_of(app(&mut bench)), Agx);
+    // Once is enough, also when he takes it back.
+    bench.window().desk.run("edit.undo");
+    for _ in 0..20 {
+        bench.harness.step();
+    }
+    assert_eq!(view_of(app(&mut bench)), Standard);
+    assert!(!is_said(&mut bench));
 }

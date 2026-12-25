@@ -42,6 +42,7 @@ def settle(scene, size, first, last):
 
 count = bpy.context.scene
 count.name = "Count"
+count.view_settings.view_transform = "AgX"
 settle(count, (64, 36), 101, 140)
 count.render.fps, count.render.fps_base = 24, 1.001
 mesh = bpy.data.meshes.new("Left half")
@@ -83,5 +84,10 @@ def marked(name, shift):
 
 marked("Marks", (0, 0))
 marked("Shifted", (0.1, -0.05))
+small = bpy.data.scenes.new("Half")
+settle(small, (65, 36), 1, 2)
+small.render.resolution_percentage = 50
+small.view_settings.view_transform = "Standard"
+small.camera = camera(small, "Still", (0, -10, 0), (math.pi / 2, 0, 0))
 
 bpy.ops.wm.save_as_mainfile(filepath=sys.argv[1])

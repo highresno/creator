@@ -102,7 +102,7 @@ fn fault(why: RenderError) -> PictureFault {
 
 impl PictureSource for EnginePictures {
     fn begin(&mut self, ask: &PictureAsk<'_>) -> Result<(), PictureFault> {
-        let shot = Shot { output: ask.output, ..Shot::new(ask.comp, ask.frame) };
+        let shot = Shot { output: ask.output, divide: ask.divide, ..Shot::new(ask.comp, ask.frame) };
         let (fonts, media) = (self.fonts.clone(), self.media.clone());
         let sources = Sources { fonts, expressions: ask.expressions.cloned(), media };
         let picture = self.renderer.deliver_later(ask.project, &shot, &sources, (ask.color, ask.alpha));
@@ -133,6 +133,7 @@ impl Films {
             expressions: app.expressions.clone(),
             comp,
             output: None,
+            divide: app.export.chosen().divide(),
             range: None,
             sound: true,
             path: app.export.path.clone(),
@@ -181,6 +182,7 @@ impl Films {
             expressions: app.expressions.clone(),
             comp: packing.comp,
             output: Some(film.output),
+            divide: 1,
             range: None,
             sound: packing.sound,
             path: film.path.clone(),

@@ -17,11 +17,13 @@ pub struct ExportChoice {
     /// Keep what is see-through, with a kind that can.
     pub alpha: bool,
     pub folder: Option<PathBuf>,
+    /// The film is so many times smaller than the comp: one of `DIVIDES`.
+    divide: u32,
 }
 
 impl Default for ExportChoice {
     fn default() -> Self {
-        Self { kind: FilmKind::Prores422Hq.code().to_owned(), alpha: true, folder: None }
+        Self { kind: FilmKind::Prores422Hq.code().to_owned(), alpha: true, folder: None, divide: 1 }
     }
 }
 
@@ -32,6 +34,17 @@ impl ExportChoice {
 
     pub fn set_kind(&mut self, kind: FilmKind) {
         kind.code().clone_into(&mut self.kind);
+    }
+
+    /// All of the comp, half and a quarter.
+    pub const DIVIDES: [u32; 3] = [1, 2, 4];
+
+    pub fn divide(&self) -> u32 {
+        Self::DIVIDES.into_iter().find(|d| *d == self.divide).unwrap_or(1)
+    }
+
+    pub fn set_divide(&mut self, divide: u32) {
+        self.divide = divide;
     }
 
     pub fn keeps_alpha(&self) -> bool {
@@ -150,7 +163,8 @@ impl App {
         let id = self.export.comp.filter(|_| self.export.project == Some(self.store.id()))?;
         let comp = self.store.project().comp(id)?;
         let frames = comp.range.end.0 - comp.range.start.0;
-        Some(FilmFacts { name: app_labels::name(&comp.name, None), size: comp.size, fps: comp.fps, frames })
+        let size = comp.size.map(|n| n.div_ceil(self.export.chosen().divide()));
+        Some(FilmFacts { name: app_labels::name(&comp.name, None), size, fps: comp.fps, frames })
     }
 
     fn next_film(&mut self, comp: CompId, name: Option<&str>, asked: Option<ExportChoice>) {

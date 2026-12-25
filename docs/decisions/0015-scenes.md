@@ -14,7 +14,8 @@ first, so he knows exactly which frames he must render.
 - The Blender he works in never makes pictures. The add-on there writes a copy of the unsaved scene when he has been
   still for a moment, and the maker takes that. His file is never written.
 - They talk over a line on this computer only. Who calls must know a word that is new each time the app starts.
-- Preview: longest side 1280, at most 16 samples. Final: as the scene says. The viewer shows a final where there is one.
+- Preview: longest side 1280 but never more than his percent in Blender, at most 16 samples. Final: as the scene says,
+  percent too, so that is also the size of the media. The viewer shows a final where there is one.
   The export takes only finals, and only of one version of the file, so no film mixes two.
 - When the maker crashes it is started again. When the same picture crashes it twice, the scene gets a fault until he asks
   again. Without Blender, what is made already is shown, and everything else in the app works.
@@ -29,6 +30,11 @@ first, so he knows exactly which frames he must render.
 - The list of what must be made is for the open comp and its range, with the frame numbers of Blender. Render makes them
   ahead of the export; without it the export makes what is missing itself.
 - Pictures are kept in the folder `scenes` beside the settings. It is not copied when the app changes version.
+
+- The app does not follow the view of a scene by itself, since a comp can hold several. A scene seen through AgX gives a
+  question once for each comp.
+- Depth is metres. To look at it, 0.3 m is black and 300 m is white, in equal steps for each doubling, and always the same
+  so that nothing flickers. Nodes get the metres.
 
 ## Limits
 

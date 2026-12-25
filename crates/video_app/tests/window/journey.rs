@@ -75,7 +75,7 @@ fn files_become_a_moving_star_that_is_saved_opened_again_and_exported() {
     app(&mut bench).export.choice.folder = Some(folder.clone());
     run(&mut bench, "file.export");
     let film = app(&mut bench).export.path.clone();
-    bench.press(960.0, 554.0);
+    bench.press(960.0, 570.0);
     bench.until("the film is made", |b| matches!(app(b).export.progress, ExportProgress::Done(_)));
     bench.picture("journey_6_film");
     let made = app_media::look_into(&film).unwrap();

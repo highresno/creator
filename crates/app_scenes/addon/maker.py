@@ -99,8 +99,10 @@ class Maker:
         own = self.own[scene.name]
         render = scene.render
         longest = max(render.resolution_x, render.resolution_y)
-        side = ask.get("side") or longest
-        render.resolution_percentage = max(1, min(100, math.ceil(side * 100 / longest)))
+        # A preview is never larger than what he has asked Blender for.
+        side = ask.get("side")
+        smaller = own["percent"] if side is None else math.ceil(side * 100 / longest)
+        render.resolution_percentage = max(1, min(own["percent"], smaller))
         most = ask.get("samples")
         samples = own["samples"] if most is None else min(own["samples"], most)
         if render.engine == "CYCLES":
@@ -153,7 +155,11 @@ def missing_files():
 
 def settings_of(scene):
     """As it is in the file. One ask changes some of it, and the next must not notice."""
-    own = {"camera": scene.camera, "cuts": [marker.camera for marker in scene.timeline_markers]}
+    own = {
+        "camera": scene.camera,
+        "cuts": [marker.camera for marker in scene.timeline_markers],
+        "percent": scene.render.resolution_percentage,
+    }
     if scene.render.engine == "CYCLES":
         return {**own, "samples": scene.cycles.samples, "denoise": scene.cycles.use_denoising}
     samples = getattr(getattr(scene, "eevee", None), "taa_render_samples", 1)
@@ -185,11 +191,13 @@ def facts_of(scene):
     return {
         "name": scene.name,
         "cameras": [thing.name for thing in scene.objects if thing.type == "CAMERA"],
-        "size": [render.resolution_x, render.resolution_y],
+        # In whole numbers, as Blender counts them itself.
+        "size": [max(1, side * render.resolution_percentage // 100) for side in (render.resolution_x, render.resolution_y)],
         "fps": [render.fps * 1000, round(render.fps_base * 1000)],
         "first": scene.frame_start,
         "last": scene.frame_end,
         "clear": render.film_transparent,
+        "agx": scene.view_settings.view_transform == "AgX",
     }
 
 

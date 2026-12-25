@@ -10,7 +10,7 @@ use app_media::{FilmColor, RgbaImage};
 use app_project::Project;
 
 impl Renderer {
-    /// The whole comp, or what comes into an Output node, in full size, in the colours of the film: in Rec.709 exactly what the viewer shows. `alpha` =
+    /// The whole comp, or what comes into an Output node, in the colours of the film: in Rec.709 exactly what the viewer shows. `alpha` =
     /// what is see-through stays so, and the colours are not multiplied with it. Without it the comp lies on black, mixed
     /// in light as all else in it. The viewer has its checkerboard there, so only what covers can look the same.
     ///
@@ -34,7 +34,6 @@ impl Renderer {
         sources: &Sources,
         (color, alpha): (FilmColor, bool),
     ) -> Result<Delivery, RenderError> {
-        let shot = Shot { divide: 1, ..shot.clone() };
         let comp = project.comp(shot.comp).ok_or(RenderError::NoComp)?;
         let profile = app_color::profiles().find(|p| FilmColor::from_profile(p.code) == Some(color));
         let profile = profile.unwrap_or(app_color::PLAIN);
@@ -43,15 +42,16 @@ impl Renderer {
             Curve::Hlg => 2.0,
             _ => 0.0,
         };
-        let light = self.light_for((project, &shot, sources), curve > 0.0 || comp.color_view.is_hdr())?;
+        let light = self.light_for((project, shot, sources), curve > 0.0 || comp.color_view.is_hdr())?;
         let size = light.texture.size();
         let wanted = shot.output.and_then(|o| project.film_facts(o)).map_or(comp.size, |f| f.size);
+        let wanted = wanted.map(|n| n.div_ceil(shot.divide.max(1)));
         if size != wanted {
             return Err(RenderError::Card(format!("it can not hold {} x {} pixels", wanted[0], wanted[1])));
         }
         let to_film = Mat3(profile.to_rec709).inverse().unwrap_or(Mat3::IDENTITY);
         let [a, b, c] = to_film.0.map(|[r, g, b]| [r, g, b, 0.0]);
-        let how = [view_number(view(project, &shot)), curve, f64::from(u8::from(!alpha)), 0.0];
+        let how = [view_number(view(project, shot)), curve, f64::from(u8::from(!alpha)), 0.0];
         let numbers = self.passes.watched(|passes| {
             let target = passes.room_for(size, wgpu::TextureFormat::Rgba16Uint);
             passes.draw(shader!("deliver"), &[how, a, b, c], &[&light.texture], Onto::Nothing, &target);

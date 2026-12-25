@@ -56,6 +56,7 @@ command.comp.close_others	5	not_verified	app_commands/src/comp_cmds.rs::closing_
 command.comp.new	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.comp.rename	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.comp.switch	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.comp.use_agx	5	not_verified	video_app/tests/window/scenes.rs::he_is_asked_about_agx_when_the_scene_uses_it
 command.guide.center	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
 command.guide.diag	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
 command.guide.off	5	not_verified	video_app/tests/window/viewer.rs::every_guide_is_seen
