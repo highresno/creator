@@ -153,6 +153,7 @@ impl Canvas {
             board: &board,
             shown: &shown,
             looked_at: looked_at.map(|s| s.node),
+            zoom: view.zoom,
             target: self.target(),
             hot: self.hot(&board, at, view.zoom, ui.ctx()),
             pulled: self.pull().and_then(|p| p.was.clone()),
