@@ -110,9 +110,11 @@ fn he_asks_and_it_happens_in_the_window() {
     let (mut bench, mut ai, _folder) = connected();
     let request = ai.do_it(&mut bench, "begin", &json!({ "name": "Lag en tittel" }))["request"].clone();
     ai.do_it(&mut bench, "change", &json!({ "request": request, "changes": titles() }));
-    let seen = bench.picture("ai_works");
-    let [r, g, b] = seen.at(700, 330);
-    assert!(b > 120 && r < 90 && g < 110, "the blue ground is seen: {:?}", [r, g, b]);
+    // The picture may come a moment after the answer.
+    bench.until("the blue ground is seen", |bench| {
+        let [r, g, b] = bench.picture("ai_works").at(700, 330);
+        b > 120 && r < 90 && g < 110
+    });
     ai.ask("look", &json!({ "request": request, "frames": [0, 10], "size": 640 }));
     let looked = ai.answer(&mut bench);
     let kinds: Vec<_> = looked["content"].as_array().unwrap().iter().map(|c| c["type"].as_str().unwrap()).collect();
