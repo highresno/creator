@@ -4,7 +4,7 @@
 use super::sight::{Hit, Sight, drawings};
 use super::view::nearest;
 use app_commands::cuts::{Becomes, Cut, End, plan};
-use app_commands::{App, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
+use app_commands::{App, Clip, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
 use app_project::{Axis, Key, KeyId, LayerId, MarkerId, Span, Thing};
 use app_time::Frame;
 use app_ui_kit::modal::{Modal, Step};
@@ -60,6 +60,8 @@ struct Going {
     modal: Option<Modal>,
     /// The time something has snapped to.
     snapped: Option<Frame>,
+    /// What keeps it from going where the pointer is.
+    stops: BTreeSet<Thing>,
     /// How far it has come, in words.
     info: String,
     /// The clip he took hold of and what was picked before, when a field on screen could take the clip.
@@ -103,6 +105,11 @@ pub struct Hand {
 impl Hand {
     pub fn doing(&self) -> Option<&Doing> {
         self.going.as_ref().map(|g| &g.doing)
+    }
+
+    /// The clips and tracks that are in the way.
+    pub fn stops(&self) -> impl Iterator<Item = Thing> {
+        self.going.iter().flat_map(|g| g.stops.iter().copied())
     }
 
     /// Something is held, also before it has moved.
@@ -465,7 +472,18 @@ impl Going {
     fn new(doing: Doing, sight: &Sight, at: Pos2, held: Option<Span>, modal: Option<Modal>) -> Self {
         let (frame, number) = (sight.frame(at.x), sight.number_at(at.y).unwrap_or(0));
         let height = sight.room.top() + sight.view.base - at.y;
-        Self { doing, frame, number, height, held, modal, snapped: None, info: String::new(), may_go: None }
+        Self {
+            doing,
+            frame,
+            number,
+            height,
+            held,
+            modal,
+            snapped: None,
+            stops: BTreeSet::new(),
+            info: String::new(),
+            may_go: None,
+        }
     }
 
     fn go(&mut self, ctx: &Context, desk: &mut Desk, sight: &Sight) {
@@ -531,10 +549,27 @@ impl Going {
                 Ok(())
             }
         };
+        self.stops = self.what_stops(app, Shift { by, up });
         if !matches!(self.doing, Doing::Scale { .. } | Doing::Box { .. }) {
             self.info = self.words(by);
         }
         desk.check(done);
+    }
+
+    fn what_stops(&self, app: &App, to: Shift) -> BTreeSet<Thing> {
+        let (Doing::Move { layers, was, last } | Doing::Copy { layers, was, last }) = &self.doing else {
+            return BTreeSet::new();
+        };
+        if *last == to {
+            return BTreeSet::new();
+        }
+        let clip = |(layer, (span, row)): (&LayerId, &(Span, usize))| Clip {
+            layer: *layer,
+            row: i64::try_from(*row).unwrap_or(0),
+            span: *span,
+        };
+        let clips: Vec<_> = layers.iter().zip(was).map(clip).collect();
+        app.stops(&clips, to, matches!(self.doing, Doing::Copy { .. }))
     }
 
     /// `+5f · T+1 · X`, and what he types as he types it.

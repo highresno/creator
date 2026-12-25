@@ -87,7 +87,7 @@ pub use needs::{Need, Reason};
 pub use place_media::{add_media_layer, covering, media_length};
 pub use preferences::{Preferences, SettingsPage};
 pub use registry::Registry;
-pub use room::Shift;
+pub use room::{Clip, Shift};
 pub use routes::{Route, Routes, Step};
 pub use scenes::{Scenes, is_scene_file};
 pub use shelf::Shelf;
