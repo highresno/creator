@@ -623,3 +623,20 @@ fn the_view_turns_like_a_page_when_the_playhead_goes_out_of_it() {
     bench.settle();
     assert!(line(&mut bench, "followed_back").is_some());
 }
+
+#[test]
+fn what_stops_a_clip_has_an_edge_while_he_holds_it() {
+    let mut bench = three();
+    let red = |bench: &mut Bench, name: &str| {
+        let seen = bench.picture(name);
+        let is_red = |(x, y): &(u32, u32)| {
+            let [r, g, b] = seen.at(*x, *y);
+            r > 220 && (120..170).contains(&g) && (80..130).contains(&b)
+        };
+        (300..1590).flat_map(|x| (700..890).map(move |y| (x, y))).filter(is_red).count()
+    };
+    bench.carry([x(50), y(0)], [x(50), y(1)]);
+    assert!(red(&mut bench, "stopped_by_a_clip") > 200);
+    bench.let_go([x(50), y(1)]);
+    assert_eq!(red(&mut bench, "not_stopped"), 0);
+}

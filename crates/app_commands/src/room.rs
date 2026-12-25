@@ -33,14 +33,23 @@ pub fn clips_of(comp: &Comp, layers: &[LayerId]) -> Vec<Clip> {
 /// Is there room for all of them there? `moving` leave their own place, so those are not in the way. Above the top
 /// track there is always room: new tracks are made.
 pub fn fits(comp: &Comp, clips: &[Clip], shift: Shift, moving: &[LayerId]) -> bool {
-    clips.iter().all(|clip| {
-        let Ok(row) = usize::try_from(clip.row + shift.up) else { return false };
-        let Some(track) = comp.tracks.get(row) else { return true };
-        let span = clip.span.moved(shift.by);
-        let in_the_way =
-            |l: &app_project::Layer| l.track == track.id && l.span.overlaps(span) && !moving.contains(&l.id);
-        !track.locked && !comp.layers().any(|l| in_the_way(l))
-    })
+    clips.iter().all(|clip| clip.row + shift.up >= 0 && in_the_way(comp, clip, shift, moving).next().is_none())
+}
+
+/// What stops a clip there: the track itself when it is locked, else other clips.
+fn in_the_way<'a>(
+    comp: &'a Comp,
+    clip: &Clip,
+    shift: Shift,
+    moving: &'a [LayerId],
+) -> impl Iterator<Item = Thing> + 'a {
+    let track = usize::try_from(clip.row + shift.up).ok().and_then(|row| comp.tracks.get(row));
+    let locked = track.filter(|t| t.locked).map(|t| Thing::Track(t.id));
+    let open = track.filter(|t| !t.locked).map(|t| t.id);
+    let span = clip.span.moved(shift.by);
+    let others = open.into_iter().flat_map(|_| comp.layers());
+    let others = others.filter(move |l| Some(l.track) == open && l.span.overlaps(span) && !moving.contains(&l.id));
+    locked.into_iter().chain(others.map(|l| Thing::Layer(l.id)))
 }
 
 /// The first place at or after `from` tracks up where all of them fit together.
@@ -166,6 +175,14 @@ impl App {
     /// Where copies of these would land: the same rule as moving, but the originals are in the way.
     pub fn room_for_copies(&self, layers: &[LayerId], to: Shift, last: Shift) -> Shift {
         self.comp().map_or(last, |comp| nearest(comp, &clips_of(comp, layers), to, last, &[]))
+    }
+
+    /// The clips and the locked tracks that keep these from going where he wants them. `is_copy` = the originals stay, so
+    /// they are in the way too.
+    pub fn stops(&self, clips: &[Clip], to: Shift, is_copy: bool) -> BTreeSet<Thing> {
+        let moving: Vec<_> = clips.iter().filter(|_| !is_copy).map(|c| c.layer).collect();
+        let Some(comp) = self.comp() else { return BTreeSet::new() };
+        clips.iter().flat_map(|c| in_the_way(comp, c, to, &moving)).collect()
     }
 
     /// Copies clips to a place with room and picks the copies.

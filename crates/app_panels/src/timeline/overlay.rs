@@ -4,7 +4,7 @@ use super::hand::{Doing, Hand};
 use super::sight::Sight;
 use app_commands::Shift;
 use app_commands::cuts::traces;
-use app_project::{Span, TrackId};
+use app_project::{Span, Thing, TrackId};
 use app_ui_kit::paint::{dashed, dashes, frame, ghost, standing_line};
 use app_ui_kit::{Rect, Stroke, Ui, pos2, tokens};
 
@@ -24,12 +24,24 @@ pub fn draw(ui: &Ui, sight: &Sight, hand: &Hand) {
         Some(Doing::Cut { plan, cut, .. }) => cuts(ui, sight, &traces(plan, *cut)),
         _ => {}
     }
+    for thing in hand.stops() {
+        let place = match thing {
+            Thing::Layer(id) => sight.clip(id).map(|c| c.rect),
+            _ => track_place(sight, thing),
+        };
+        place.into_iter().for_each(|r| frame(ui.painter(), r, tokens::SQUARE, tokens::DANGER));
+    }
     if let Some(drawn) = hand.drawn_box(sight) {
         dashed(ui.painter(), drawn, tokens::TEXT_MUTED);
     }
     if let Some(at) = hand.snapped() {
         standing_line(ui.painter(), sight.at(at), sight.room.top(), sight.room.bottom(), tokens::ACCENT);
     }
+}
+
+fn track_place(sight: &Sight, thing: Thing) -> Option<Rect> {
+    let number = sight.comp.tracks.iter().position(|t| Thing::Track(t.id) == thing)?;
+    sight.rows.clips(number).map(|row| sight.strip(row).shrink(tokens::HAIRLINE))
 }
 
 fn landing(ui: &Ui, sight: &Sight, was: &[(Span, usize)], last: Shift) {
