@@ -569,7 +569,6 @@ fn while_he_plays_nothing_else_is_made_that_can_wait() {
         desk.thumbs.last_of_comp(desk.app.comp().unwrap().id).map(|t| t.picture.id())
     };
     bench.until("the first small picture", |b| small(b).is_some());
-    let before = small(&mut bench);
     let layer = bench.window().desk.app.comp().unwrap().draw_order()[0].id;
     let at = Address::new(Thing::Layer(layer), "position");
     for (frame, x) in [(0, 0.0), (100, 1900.0)] {
@@ -581,6 +580,11 @@ fn while_he_plays_nothing_else_is_made_that_can_wait() {
     bench.window().desk.app.session.playing = true;
     bench.settle();
     assert!(waits(&mut bench));
+    // One that was on its way when he began may still come.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    bench.settle();
+    let before = small(&mut bench);
+    bench.settle();
     assert_eq!(small(&mut bench), before);
     bench.window().desk.app.session.playing = false;
     bench.harness.step();
