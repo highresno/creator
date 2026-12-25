@@ -14,7 +14,7 @@ pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, compone
     let says =
         |desk: &Desk, words: fn(&Desk, &Copied) -> String| copied.as_ref().map_or(String::new(), |c| words(desk, c));
     let (value, whence) = (says(desk, copied_value), says(desk, copied_from));
-    let as_new = desk.app.is_as_new(field.at);
+    let as_new = desk.app.is_as_new(field.at, component);
     plain(m, desk, "menu.reset", Some(keys::RESET), locked || as_new, |desk| desk.app.reset_part(field.at, component));
     m.command(desk, "value.copy_value");
     m.command_row(desk, "value.paste_value", &Row { caption: &value, ..Row::default() });

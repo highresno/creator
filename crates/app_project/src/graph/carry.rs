@@ -55,9 +55,7 @@ impl Carried {
 
     /// A number as a value of this kind holds it: 1 is 100 %, and it stays in the range.
     pub fn number_in(number: f64, spec: &ParamSpec) -> f64 {
-        let number = number * scale(spec);
-        let number = spec.min.map_or(number, |min| number.max(min));
-        spec.max.map_or(number, |max| number.min(max))
+        spec.held(number * scale(spec))
     }
 
     /// What arrives in a value. `own` = what it would be without the wire: the other number of a pair stays.

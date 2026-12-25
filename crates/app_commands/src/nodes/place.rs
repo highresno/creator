@@ -361,7 +361,7 @@ impl App {
             hanging.on = Some(on.to);
             put = self.store.drag(|e| placing.put(e, hand, &sizes, false))?;
         }
-        self.pick_nodes(put.nodes);
+        self.pick_placed(&placing, put.nodes);
         Ok(hanging)
     }
 
@@ -373,7 +373,7 @@ impl App {
         match put {
             Ok(put) => {
                 self.store.end_drag()?;
-                self.pick_nodes(put.nodes);
+                self.pick_placed(&placing, put.nodes);
                 Ok(())
             }
             Err(why) => {
@@ -389,12 +389,16 @@ impl App {
         if self.store.is_dragging() {
             self.store.cancel_drag()?;
         }
-        let was = match placing.what {
-            What::Moved { nodes, .. } | What::Copies(nodes) => nodes,
-            _ => BTreeSet::new(),
-        };
-        self.pick_nodes(was);
+        let was = if let What::Copies(nodes) = &placing.what { nodes.clone() } else { BTreeSet::new() };
+        self.pick_placed(&placing, was);
         Ok(())
+    }
+
+    /// What is new is picked. Moving picks nothing: what lies in a frame only comes along.
+    fn pick_placed(&mut self, placing: &Placing, nodes: BTreeSet<ItemId>) {
+        if !matches!(placing.what, What::Moved { .. }) {
+            self.pick_nodes(nodes);
+        }
     }
 }
 

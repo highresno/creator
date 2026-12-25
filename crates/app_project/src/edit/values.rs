@@ -29,6 +29,11 @@ impl Edit<'_> {
         let new: KeyId = self.new_id();
         let prop = self.prop(at)?;
         let was = prop.base.clone();
+        // A number that follows another value keeps its own under it.
+        let own = prop.keyed_value(frame.0 as f64);
+        let own = own.numbers();
+        let is_driven = |i: usize| prop.drivers.iter().any(|d| d.component.is_some_and(|c| usize::from(c) == i));
+        let value = value.map(|i, n| own.get(i).copied().filter(|_| is_driven(i)).unwrap_or(n));
         match (prop.is_animated(), auto_key || prop.key_at(frame).is_some()) {
             (false, _) => prop.base = value.clone(),
             (true, true) => prop.set_key(frame, value.clone(), new),

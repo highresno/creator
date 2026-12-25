@@ -162,3 +162,60 @@ fn picked_layers_are_numbered_from_the_menu_of_the_name() {
     names.sort();
     assert_eq!(names, ["Sky 1", "Sky 2"]);
 }
+
+#[test]
+fn a_number_that_already_stands_there_goes_to_the_others_when_he_types_it() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid"]);
+    let last = active(&mut bench);
+    let app = &mut bench.window().desk.app;
+    let first = app.comp().unwrap().layers().map(|l| l.id).find(|l| *l != last).unwrap();
+    app.pick([]);
+    app.set_value(&Address::layer(first, "opacity"), |_| Value::Number(50.0)).unwrap();
+    app.pick([first, last]);
+    app.session.active = Some(last);
+    bench.settle();
+    bench.press(BOX, OPACITY[1]);
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(number(&mut bench, first, "opacity"), 50.0, "he wrote nothing");
+    bench.press(BOX, OPACITY[1]);
+    bench.write("100");
+    bench.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(number(&mut bench, first, "opacity"), 100.0);
+}
+
+#[test]
+fn a_number_goes_on_when_the_pointer_comes_to_the_side_of_the_window() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let layer = active(&mut bench);
+    let y = ROTATION[1];
+    bench.button(egui::PointerButton::Primary, egui::pos2(BOX, y), true);
+    bench.point(BOX + 20.0, y);
+    bench.point(1599.0, y);
+    let there = number(&mut bench, layer, "rotation");
+    // The window puts the pointer at the other side.
+    bench.point(4.0, y);
+    assert_eq!(number(&mut bench, layer, "rotation"), there, "the jump is not his");
+    bench.point(104.0, y);
+    bench.let_go([104.0, y]);
+    assert_eq!(number(&mut bench, layer, "rotation"), there + 50.0);
+}
+
+#[test]
+fn long_numbers_and_a_hue_have_room() {
+    let mut bench = Bench::with(&["layer.new_solid", "effect.hue_saturation"]);
+    let layer = active(&mut bench);
+    let hue = bench.window().desk.app.store.project().layer(layer).unwrap().items.of(app_project::Family::Effect)[0].id;
+    let hue = Address::new(Thing::Item(hue), "hue");
+    let app = &mut bench.window().desk.app;
+    app.set_value(&hue, |_| Value::Number(270.0)).unwrap();
+    assert_eq!(app.value_now(&hue), Some(Value::Number(270.0)), "the whole circle, and on");
+    bench.settle();
+    bench.picture("hue_slider");
+    let app = &mut bench.window().desk.app;
+    app.session.parts.clear();
+    app.set_value(&Address::layer(layer, "position"), |_| Value::Pair([9_999_999_999.0, -1234.5])).unwrap();
+    app.set_value(&Address::layer(layer, "scale"), |_| Value::Pair([-100.0, 22222.2])).unwrap();
+    app.set_value(&Address::layer(layer, "rotation"), |_| Value::Number(-359.5)).unwrap();
+    bench.settle();
+    bench.picture("long_numbers");
+}

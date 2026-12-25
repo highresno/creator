@@ -147,10 +147,10 @@ impl<'a> Numbers<'a> {
         let is_on = |key: &str| self.is_on(spot, key, pictures);
         let choice = |key: &str| self.choice(spot, key, pictures);
         let whole = |on: bool| Carried::Number(f64::from(u8::from(on)));
-        if let Some(main) = crate::Project::main_number(item.kind.as_str())
+        if let Some(first) = crate::Project::number_passed_on(item.kind.as_str())
             && self.flat.is_off(spot)
         {
-            return Some(Carried::Number(number(main)));
+            return Some(Carried::leaving(&self.value(spot, first, pictures)?, &*self.spec(spot, first)?));
         }
         Some(match item.kind.as_str() {
             "value" => Carried::Number(number("value")),

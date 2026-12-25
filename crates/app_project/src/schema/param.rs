@@ -136,6 +136,8 @@ pub struct ParamSpec {
     /// The true range: where the value stops having an effect. `None` = no end.
     pub min: Option<f64>,
     pub max: Option<f64>,
+    /// The range is a whole circle: a number may go on past its ends and means the same as one turn before.
+    pub around: bool,
     /// How much one pixel of dragging changes it.
     pub drag: f64,
     /// Ctrl while dragging goes in these steps.
@@ -175,6 +177,7 @@ impl ParamSpec {
             unit: Unit::None,
             min: None,
             max: None,
+            around: false,
             drag: 1.0,
             snap: 10.0,
             decimals: 1,
@@ -231,6 +234,12 @@ impl ParamSpec {
         self.min = Some(min);
         self.max = Some(max);
         self
+    }
+
+    /// The whole circle.
+    pub const fn around(mut self, min: f64, max: f64) -> Self {
+        self.around = true;
+        self.range(min, max)
     }
 
     pub const fn at_least(mut self, min: f64) -> Self {
@@ -350,7 +359,7 @@ impl ParamSpec {
             // What a font can be is known, also when it is wide.
             ValueKind::Number if self.key.starts_with(AXIS) => Control::Slider,
             ValueKind::Number => match (self.min, self.max) {
-                (Some(min), Some(max)) if max - min <= 256.0 => Control::Slider,
+                (Some(min), Some(max)) if self.around || max - min <= 256.0 => Control::Slider,
                 _ => Control::NumberField,
             },
         }
@@ -369,9 +378,25 @@ impl ParamSpec {
         if let Value::Choice(c) = value {
             return self.choices.has(c).then(|| value.clone());
         }
-        let low = self.min.unwrap_or(f64::MIN);
-        let high = self.max.unwrap_or(f64::MAX);
-        Some(value.map(|_, n| n.max(low).min(high)))
+        Some(value.map(|_, n| self.held(n)))
+    }
+
+    /// Where a number has to stop. `None` = it goes on.
+    pub fn ends(&self) -> [Option<f64>; 2] {
+        if self.around { [None; 2] } else { [self.min, self.max] }
+    }
+
+    /// The nearest number it can be.
+    pub fn held(&self, number: f64) -> f64 {
+        let [low, high] = self.ends();
+        number.max(low.unwrap_or(f64::MIN)).min(high.unwrap_or(f64::MAX))
+    }
+
+    /// How far a number is from the lower end to the upper, 0..1. `None` = it has no two ends.
+    pub fn share(&self, number: f64) -> Option<f64> {
+        let (min, max) = self.min.zip(self.max)?;
+        let share = (number - min) / (max - min);
+        Some(if self.around && !(0.0..=1.0).contains(&share) { share.rem_euclid(1.0) } else { share })
     }
 }
 

@@ -8,7 +8,7 @@ use crate::holding::Start;
 use crate::space_cmds::make_with_depth;
 use crate::value_rows::owners_on;
 use crate::view::Operation;
-use app_project::{Address, CompId, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
+use app_project::{Address, CompId, Driver, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
 use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 
@@ -124,6 +124,17 @@ impl App {
         }
     }
 
+    /// Does another value or its code decide this number? `None` = any of its numbers.
+    pub fn follows(&self, at: &Address, component: Option<u8>) -> bool {
+        let is_mine = |d: &Driver| component.is_none() || d.component.is_none() || d.component == component;
+        self.store.project().prop(at).is_some_and(|p| p.drivers.iter().any(is_mine))
+    }
+
+    /// The same as `link_of` for who changes it: a number that follows another value stays as it is.
+    pub fn link_to_change(&self, at: &Address) -> Link {
+        if self.follows(at, None) { Link::Off } else { self.link_of(at) }
+    }
+
     /// `change` is given what each value was when the drag began, also halfway through it.
     pub fn drag_value(&mut self, at: &Address, change: impl Fn(&Value) -> Value) -> Result<(), EditError> {
         if !self.store.is_dragging() {
@@ -146,11 +157,16 @@ impl App {
     }
 
     /// Whether resetting it would change nothing, on any of the picked layers. What it follows decides, not he.
-    pub fn is_as_new(&self, at: &Address) -> bool {
+    /// `component` = one number of a pair.
+    pub fn is_as_new(&self, at: &Address, component: Option<u8>) -> bool {
         let project = self.store.project();
         let as_new = |at: &Address| {
-            let is_driven = project.prop(at).is_some_and(|p| !p.drivers.is_empty());
-            is_driven || project.default_of(at) == project.value(at, self.session.frame)
+            let part = |v: Option<Value>| match (v, component) {
+                (Some(Value::Pair(pair)), Some(c)) => pair.get(usize::from(c)).map(|n| Value::Number(*n)),
+                (v, _) => v,
+            };
+            let is_new = || part(project.default_of(at)) == part(project.value(at, self.session.frame));
+            self.follows(at, component) || is_new()
         };
         self.session.letters.as_ref().is_none_or(|l| l.range.is_empty()) && self.same_value(at).iter().all(as_new)
     }
@@ -185,7 +201,7 @@ impl App {
             }),
             (Some(ValueKind::Pair), Some(axis)) => {
                 let new = self.store.project().default_of(at).ok_or(EditError::Missing("the value"))?;
-                let (part, link) = (if axis == 0 { Part::X } else { Part::Y }, self.link_of(at));
+                let (part, link) = (if axis == 0 { Part::X } else { Part::Y }, self.link_to_change(at));
                 self.set_value(at, |was| part.write(was, part.read(&new).unwrap_or(0.0), link))
             }
             _ => self.reset_value(at),

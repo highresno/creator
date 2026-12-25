@@ -1,6 +1,7 @@
 use crate::scene::Scene;
 use app_project::graph::{Flow, GraphInput, Socket};
 use app_project::{Address, LayerId, Name, Thing, Value};
+use app_time::Frame;
 
 /// An input made from the radius of a blur, wired to it.
 fn with_input(s: &mut Scene) -> (app_project::ItemId, String) {
@@ -117,4 +118,26 @@ fn a_dropdown_input_follows_the_menu_it_drives() {
     let effect = s.effect;
     s.set(effect, key.as_str(), Value::choice(&last));
     assert_eq!(s.out(menu), 3.0);
+}
+
+#[test]
+fn a_value_that_moves_goes_on_moving_when_it_becomes_an_input() {
+    let mut s = Scene::new();
+    let (blur, graph, start) = (s.add("gaussian_blur"), s.graph, s.start);
+    let inside = Address::new(Thing::Item(blur), "radius");
+    s.edit(|e| {
+        e.set_key(&inside, Frame(0), &Value::Number(10.0))?;
+        e.set_key(&inside, Frame(20), &Value::Number(50.0))
+    });
+    let to = Socket::new(blur, "radius");
+    let key = s.edit(|e| {
+        let key = e.input_for(graph, &to)?;
+        e.link(graph, &Socket::new(start, key.as_str()), &to)?;
+        Ok(key)
+    });
+    let project = s.store.project();
+    let mine = project.prop(&Address::new(Thing::Item(s.effect), key.as_str())).unwrap();
+    let keys: Vec<_> = mine.keys.iter().map(|k| (k.frame.0, k.value.clone())).collect();
+    assert_eq!(keys, [(0, Value::Number(10.0)), (20, Value::Number(50.0))]);
+    assert!(!project.prop(&inside).unwrap().is_animated());
 }

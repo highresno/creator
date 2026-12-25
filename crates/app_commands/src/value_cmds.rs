@@ -3,7 +3,7 @@
 
 use crate::app::Copied;
 use crate::needs::when;
-use crate::{ActsOn, App, Command, Need, Notice, Reason, ViewRequest};
+use crate::{ActsOn, App, Command, Need, Notice, Part, Reason, ViewRequest};
 use app_project::{Address, Driver, Edit, EditError, Expressions, LayerId, Project, Value};
 use std::collections::BTreeSet;
 
@@ -129,7 +129,8 @@ fn can_paste(app: &App) -> Result<(), Reason> {
     let was = shown(&at).ok_or(Reason("no_value_here"))?;
     let new = |was: &Value| pasted(copied, was, part(was, app.session.pointed.component));
     let new_here = new(&was).and_then(|v| project.spec(&at)?.accept(&v)).ok_or(Reason("another_kind"))?;
-    when(project.prop(&at).is_some_and(|p| p.drivers.is_empty() && !code_is_on(project, &at)), "follows_another")?;
+    let component = part(&was, app.session.pointed.component);
+    when(!app.follows(&at, component) && !code_is_on(project, &at), "follows_another")?;
     let changes = |at: &Address| {
         let was = shown(at)?;
         Some(new(&was).and_then(|v| project.spec(at)?.accept(&v))? != was)
@@ -140,7 +141,16 @@ fn can_paste(app: &App) -> Result<(), Reason> {
 fn paste(app: &mut App) -> Result<(), EditError> {
     let (Ok(at), Some(copied)) = (pointed(app), app.session.copied.clone()) else { return Ok(()) };
     let component = app.session.pointed.component;
-    app.set_value(&at, |was| pasted(&copied, was, part(was, component)).unwrap_or_else(|| was.clone()))
+    let link = app.link_to_change(&at);
+    app.set_value(&at, |was| {
+        let component = part(was, component);
+        let new = pasted(&copied, was, component).unwrap_or_else(|| was.clone());
+        // On one number of a pair it is as if he typed it there: the other one goes along.
+        match component.map(|c| if c == 0 { Part::X } else { Part::Y }) {
+            Some(part) => part.read(&new).map_or(new, |n| part.write(was, n, link)),
+            None => new,
+        }
+    })
 }
 
 // ---------- following another value ----------

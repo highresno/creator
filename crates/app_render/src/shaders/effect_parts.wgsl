@@ -81,6 +81,11 @@ fn without_spill(d: vec3f, screen: u32, balance: f32, strength: f32) -> vec3f {
     return select(d, vec3f(less), vec3u(0u, 1u, 2u) == vec3u(screen));
 }
 
+// A picture holds a number a hair too high or too low. One that is as good as whole is whole.
+fn steady(number: f32) -> f32 {
+    return select(number, round(number), abs(number - round(number)) < 0.002 * max(abs(number), 1.0));
+}
+
 // Map Range. range: from lowest, from highest, to lowest, to highest. how: the way between, steps, clamp.
 fn ranged(d: vec3f, range: vec4f, how: vec4f) -> vec3f {
     let to = range.zw;
@@ -91,7 +96,8 @@ fn ranged(d: vec3f, range: vec4f, how: vec4f) -> vec3f {
     var f = (d - range.x) / wide;
     switch u32(how.x) {
         case 1u: {
-            f = floor(f * (how.y + 1.0)) / max(how.y, 1.0);
+            let step = f * (how.y + 1.0);
+            f = floor(vec3f(steady(step.x), steady(step.y), steady(step.z))) / max(how.y, 1.0);
         }
         case 2u: {
             f = clamp(f, ZERO, ONE);

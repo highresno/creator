@@ -1,11 +1,10 @@
 //! Numbers of the project: a slider when both ends are known, else a box (`NumberBox`).
 
 use super::value_menu::where_it_is;
-use super::{Field, code, fill, follows, now, touched};
+use super::{Field, code, fill, now, touched};
 use crate::buttons::{Button, tip};
-use crate::number_box::{Change, NumberBox};
-use crate::paint::width;
-use crate::tokens::{self, Type};
+use crate::number_box::{Change, NumberBox, room_for};
+use crate::tokens;
 use crate::{Desk, numbers};
 use app_commands::{Link, Part};
 use app_project::schema::{Control, ParamSpec, Unit};
@@ -16,11 +15,11 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
     let id = field.id.with(part);
     let spec = part_spec(field.spec, part);
     let Some(shown) = now(desk, field.at).and_then(|v| part.read(&v)) else { return };
-    let unit = if matches!(part, Part::X | Part::Y) { "" } else { part_unit(field.spec, part) };
+    let unit = part_unit(field.spec, part);
     let slider = field.spec.control() == Control::Slider && !field.small;
     let ink = desk.app.is_changed_by_hand(field.at).then_some(tokens::ACCENT);
     let number = NumberBox { shown, spec: &spec, unit, slider, read: None, ink };
-    let (response, change) = number.show(ui, id, rect, |hover, plain| fill(desk, field, hover, plain));
+    let (response, change) = number.show(ui, id, rect, |hover, plain| fill(desk, field, component(part), hover, plain));
     if let Some(response) = response {
         marked(ui, desk, field, &response, component(part));
     }
@@ -39,8 +38,8 @@ pub(super) fn by_name(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: Res
 }
 
 fn took(ui: &Ui, desk: &mut Desk, field: &Field<'_>, part: Part, change: Change) {
-    let follows = follows(desk, field.at);
-    let link = desk.app.link_of(field.at);
+    let follows = desk.app.follows(field.at, component(part));
+    let link = desk.app.link_to_change(field.at);
     let done = match change {
         Change::Nothing => Ok(()),
         // What it follows decides.
@@ -89,14 +88,16 @@ fn marked(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: &Response, comp
 pub(super) fn needs(ui: &Ui, desk: &Desk, field: &Field<'_>) -> f32 {
     let parts: &[Part] = match field.spec.control() {
         Control::NumberPair => &[Part::X, Part::Y],
-        Control::NumberField if field.spec.unit != Unit::Degrees => &[Part::Whole],
+        Control::NumberField if field.spec.unit == Unit::Degrees => &[Part::Turns, Part::Degrees],
+        Control::NumberField => &[Part::Whole],
         _ => return 0.0,
     };
     let Some(value) = now(desk, field.at) else { return 0.0 };
-    let unit = if parts.len() == 1 { numbers::unit(field.spec.unit) } else { "" };
-    let written = |part: &Part| Some(numbers::shown(part.read(&value)?, field.spec.decimals) + unit);
-    let widths = parts.iter().filter_map(written).map(|words| width(ui.painter(), &words, Type::Number));
-    widths.fold(0.0, f32::max) + tokens::SPACE_3
+    let room = |part: &Part| {
+        let decimals = part_spec(field.spec, *part).decimals;
+        Some(room_for(ui, part.read(&value)?, decimals, part_unit(field.spec, *part)))
+    };
+    parts.iter().filter_map(room).fold(0.0, f32::max)
 }
 
 /// Turns are whole numbers and need a slow hand.
@@ -105,7 +106,11 @@ fn part_spec(spec: &ParamSpec, part: Part) -> ParamSpec {
 }
 
 fn part_unit(spec: &ParamSpec, part: Part) -> &'static str {
-    if part == Part::Turns { "\u{d7}" } else { numbers::unit(spec.unit) }
+    match part {
+        Part::Turns => "\u{d7}",
+        Part::X | Part::Y => "",
+        Part::Whole | Part::Degrees => numbers::unit(spec.unit),
+    }
 }
 
 fn component(part: Part) -> Option<u8> {

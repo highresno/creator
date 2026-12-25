@@ -125,7 +125,8 @@ impl Project {
             (true, "channel_3") => "port.value",
             _ => return spec,
         };
-        Cow::Owned(ParamSpec { name: Some(Name::Word(word.into())), ..spec.into_owned() })
+        let around = word == "port.hue";
+        Cow::Owned(ParamSpec { name: Some(Name::Word(word.into())), around, ..spec.into_owned() })
     }
 
     pub(crate) fn points_at_film(&self, value: Option<&Value>) -> bool {
@@ -140,6 +141,17 @@ impl Project {
             "map_range" => Some("range_value"),
             "number_curve" => Some("curve_value"),
             _ => None,
+        }
+    }
+
+    /// The value a node that is off hands on: its first number or switch.
+    pub fn number_passed_on(kind: &str) -> Option<&'static str> {
+        match kind {
+            "compare" => Some("compare_a"),
+            "boolean_math" => Some("logic_a"),
+            "combine_color" => Some("channel_1"),
+            "random" => Some("random_min"),
+            _ => Self::main_number(kind),
         }
     }
 

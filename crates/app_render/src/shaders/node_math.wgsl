@@ -12,15 +12,15 @@ fn math(op: u32, a: f32, b: f32) -> f32 {
         case 8u: { return exp(min(a, 80.0)); }
         case 9u: { return min(a, b); }
         case 10u: { return max(a, b); }
-        case 11u: { return select(0.0, 1.0, a < b); }
-        case 12u: { return select(0.0, 1.0, a > b); }
+        case 11u: { return select(0.0, 1.0, a < b && !same(a, b)); }
+        case 12u: { return select(0.0, 1.0, a > b && !same(a, b)); }
         case 13u: { return sign(a); }
         case 14u: { return floor(a + 0.5); }
-        case 15u: { return floor(a); }
-        case 16u: { return ceil(a); }
-        case 17u: { return a - floor(a); }
-        case 18u: { return select(0.0, a - b * trunc(a / b), b != 0.0); }
-        case 19u: { return select(a, floor(a / b) * b, b != 0.0); }
+        case 15u: { return floor(steady(a)); }
+        case 16u: { return ceil(steady(a)); }
+        case 17u: { return max(a - floor(steady(a)), 0.0); }
+        case 18u: { return select(0.0, a - b * trunc(steady(a / b)), b != 0.0); }
+        case 19u: { return select(a, floor(steady(a / b)) * b, b != 0.0); }
         case 20u: { return sin(a); }
         case 21u: { return cos(a); }
         default: { return tan(a); }

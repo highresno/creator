@@ -71,6 +71,11 @@ pub fn over(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
     if keys::escaped(ui.ctx()) { Typing::Dropped } else { Typing::Done }
 }
 
+/// Letters came since the last picture, also when they make the same words again.
+pub(crate) fn is_written(ui: &Ui) -> bool {
+    ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_) | egui::Event::Paste(_))))
+}
+
 /// He types in the picture and not in a field. The window then takes letters that are put together, and shows what there
 /// is to choose from by the caret.
 pub fn writing_at(ui: &Ui, caret: Rect) {

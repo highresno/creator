@@ -141,7 +141,7 @@ fn with_room(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value:
 /// The first line of a text. A press lets him write in the picture, the one place for that.
 fn written(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) {
     let response = ui.interact(rect, field.id, Sense::click()).on_hover_cursor(CursorIcon::Text);
-    let color = fill(desk, field, response.hovered(), Color32::TRANSPARENT);
+    let color = fill(desk, field, None, response.hovered(), Color32::TRANSPARENT);
     ui.painter().rect_filled(rect, tokens::RADIUS, color);
     let words = in_words::in_words(desk.app.store.project(), None, value);
     let first = words.lines().next().unwrap_or_default();
@@ -187,7 +187,9 @@ impl Columns {
         if need <= usual {
             return self;
         }
-        let most = ((block - link) / 2.0 - tokens::SPACE_3).max(usual);
+        // One number leaves the room of the other for the name.
+        let is_one = field.spec.control() == Control::NumberField && field.spec.unit != Unit::Degrees;
+        let most = if is_one { block * 0.7 } else { (block - link) / 2.0 - tokens::SPACE_3 }.max(usual);
         Self { pair: Some([need.min(most), link]) }
     }
 
@@ -270,7 +272,7 @@ fn touched_with(
 
 /// What it follows decides, not he.
 fn follows(desk: &Desk, at: &Address) -> bool {
-    desk.app.store.project().prop(at).is_some_and(|p| !p.drivers.is_empty())
+    desk.app.follows(at, None)
 }
 
 /// Opens the list of a dropdown under it.
@@ -312,10 +314,11 @@ fn put(desk: &mut Desk, field: &Field<'_>, going: bool, new: Value) {
 }
 
 /// Yellow when it has keys, stronger when one is on this frame. Violet when it follows something.
-fn fill(desk: &Desk, field: &Field<'_>, hover: bool, plain: Color32) -> Color32 {
+/// `component` = the number of a pair it is about.
+fn fill(desk: &Desk, field: &Field<'_>, component: Option<u8>, hover: bool, plain: Color32) -> Color32 {
     let tinted = |color, amount| tokens::mix(color, amount, tokens::surface_raised());
     let Some(prop) = desk.app.store.project().prop(field.at) else { return plain };
-    if !prop.drivers.is_empty() || prop.expression.as_ref().is_some_and(|e| e.enabled) {
+    if desk.app.follows(field.at, component) || prop.expression.as_ref().is_some_and(|e| e.enabled) {
         return tinted(tokens::DRIVER, tokens::DRIVER_FILL);
     }
     if desk.app.has_key_here(field.at) == Some(true) {

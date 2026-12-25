@@ -95,7 +95,7 @@ impl Tried {
 pub fn amount<'a>(kind: &str, typed: &'a str) -> Option<(&'a str, String)> {
     let (words, number) = with_number(typed);
     let spec = schema::main_value(kind)?;
-    let number = number?.max(spec.min.unwrap_or(f64::MIN)).min(spec.max.unwrap_or(f64::MAX));
+    let number = spec.held(number?);
     let (number, unit) = (numbers::shown(number, spec.decimals), numbers::unit(spec.unit));
     let gap = if unit == "\u{b0}" || unit.is_empty() { "" } else { " " };
     Some((words, format!("{} {number}{gap}{unit}", app_labels::text(&format!("param.{}", spec.key)))))
