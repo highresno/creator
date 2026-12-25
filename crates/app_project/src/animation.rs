@@ -134,6 +134,13 @@ impl Prop {
         std::iter::once(&mut self.base).chain(self.keys.iter_mut().map(|k| &mut k.value)).chain(held)
     }
 
+    /// The value and all its keys so many times as large, handles too.
+    pub(crate) fn scale_by(&mut self, times: f64) {
+        self.values_mut().for_each(|value| *value = value.map(|_, n| n * times));
+        let handles = self.keys.iter_mut().flat_map(|k| k.after.iter_mut().chain(&mut k.before));
+        handles.for_each(|handle| handle.value *= times);
+    }
+
     /// The value from base and keys. For fields, engine and export ask `Eval`: drivers and expressions come on top.
     /// Held before the first key and after the last one.
     pub fn keyed_value(&self, frame: f64) -> Value {

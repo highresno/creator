@@ -33,7 +33,7 @@ pub struct WorkFile {
     autosave: Option<Autosave>,
     writing: Option<JoinHandle<Kept>>,
     /// On its way into his own file. The autosave goes on meanwhile: his disk may take its time.
-    filing: Option<(Arc<Project>, JoinHandle<Result<InFile, FileError>>)>,
+    filing: Option<Filing>,
     /// The sign his file gets when that is done, so a crash in the middle is not taken for someone else's work.
     coming: Option<String>,
     /// When it was last seen to that his own file has what he did.
@@ -56,6 +56,9 @@ const FILE_EVERY: Duration = Duration::from_secs(5 * 60);
 
 /// When to look again while something waits to be written.
 const SOON: Duration = Duration::from_secs(1);
+
+/// What is on its way into his own file, and who writes it.
+type Filing = (Arc<Project>, JoinHandle<Result<InFile, FileError>>);
 
 /// What came of an autosave, and what goes into his own file after it, with the sign that will have.
 struct Kept {
@@ -178,7 +181,7 @@ impl WorkFile {
         if self.writing.is_some() {
             return Some(SOON);
         }
-        let to = self.to_file(store);
+        let to = self.due_in_file(store);
         let Some(autosave) = &mut self.autosave else { return Some(SOON) };
         let about = || {
             self.number += 1;
@@ -206,7 +209,7 @@ impl WorkFile {
     }
 
     /// What should go into his own file now. Never half a drag: he may open the file on another computer.
-    fn to_file(&mut self, store: &Store) -> Option<ToFile> {
+    fn due_in_file(&mut self, store: &Store) -> Option<ToFile> {
         let file = self.file.clone()?;
         let is_time = self.filed.elapsed() >= FILE_EVERY && self.filing.is_none() && !store.is_dragging();
         if !is_time || Arc::ptr_eq(store.project(), &self.written) {

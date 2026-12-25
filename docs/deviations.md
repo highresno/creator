@@ -4,6 +4,8 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | Clips, keyframes, markers and the playhead keep their second when a comp gets another frame rate, and so do clips pasted into a comp with another rate | They kept their frame numbers, so everything became longer or shorter | yes |
+| 2026-12-25 | A new comp size keeps the middle in the middle, in the comp and where the comp is shown, also for guides and locked layers | Everything was counted from the upper left corner | yes |
 | 2026-12-25 | His project file is written every five minutes while he works, and each project keeps its own earlier versions: the last hundred, and one for each day before them | It stood still until he left the project, and small projects pushed out the versions of the big one | no |
 | 2026-12-25 | In a narrow Properties the list to the left gives way | The names of the values had no room | yes |
 | 2026-12-25 | The number beside a trim, slip or slide is how far the clip went, not the pointer | It went on when the clip had stopped | yes |
