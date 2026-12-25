@@ -103,12 +103,15 @@ impl App {
         })
     }
 
-    /// Clips and keyframes keep their frames, so nothing is rounded away and going back gives what was there.
+    /// Clips, keyframes and the playhead keep their second.
     pub fn set_frame_rate(&mut self, comp: CompId, fps: Fps) -> Result<(), EditError> {
-        self.store.edit("step.frame_rate", self.place(), |e| {
-            e.comp(comp)?.fps = fps;
-            Ok(())
-        })
+        let old = self.store.project().comp(comp).map(|c| c.fps);
+        self.store.edit("step.frame_rate", self.place(), |e| e.retime_comp(comp, fps))?;
+        if let Some(old) = old.filter(|_| self.session.comp == Some(comp)) {
+            self.go_to(old.convert(self.session.frame, fps));
+            self.store.moved_to(self.place());
+        }
+        Ok(())
     }
 
     /// He is changing this value by hand in the viewer: moving, scaling, turning or placing the anchor.

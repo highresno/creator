@@ -10,6 +10,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Where a layer is, for drawing, handles and hits | `Eval::layer_matrix` | `crates/app_project/src/eval.rs` |
 | Which moment of a clip is shown | `Layer::source_time` | `crates/app_project/src/layer.rs` |
 | Adding, sorting, removing effects, shapes, nodes | `Edit::add_item`, `Edit::items`, `Edit::remove` | `crates/app_project/src/edit/parts.rs` |
+| Another size for a comp: the middle stays | `Edit::resize_comp` | `crates/app_project/src/edit/resize.rs` |
+| Another frame rate for a comp: the seconds stay | `Edit::retime_comp`, `Project::with_rate` | `crates/app_project/src/edit/retime.rs` |
 | Copying layers with all that belongs to them | `Edit::copy_layers` | `crates/app_project/src/edit/copies.rs` |
 | What goes in and out of a node, and what a wire may go between | `Project::wiring` | `crates/app_project/src/graph/ports.rs` |
 | A graph as it is on one layer, groups and repeats and all | `Flat` | `crates/app_project/src/graph/flat.rs` |
@@ -250,6 +252,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Every question about a key that is held or pressed | `keys::*` | `keys.rs` |
 | What lies in Media, found and sorted | `App::media_entries`, `App::found_media` | `crates/app_commands/src/media/` |
 | Dialogs for files | `App::file_requests`, answered in | `crates/video_app/src/file_dialogs.rs` |
+| Writing to his own project file, and whether someone else changed it | `ToFile`, `belongs_to` | `crates/video_app/src/his_file.rs` |
 | The work he has open, saved and put away | `WorkFile` | `crates/video_app/src/work_file.rs` |
 | The small picture of a layer | `thumb` | `crates/app_panels/src/thumb.rs` |
 | EVERY node, in every panel: its rows, sockets and size, then how it is drawn | `nodes::shape`, `nodes::board`, then `Scene` | `crates/app_commands/src/nodes/`, `crates/app_panels/src/nodes/draw.rs` |

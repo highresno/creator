@@ -243,13 +243,13 @@ impl AddComp {
 impl SetComp {
     pub fn run(self, work: &mut Work<'_, '_>) -> Done {
         let comp = work.comp(self.comp.as_ref())?;
-        let home = work.edit.comp(comp).map_err(said)?;
         if let Some(fps) = self.fps {
-            home.fps = rate(fps)?;
+            work.edit.retime_comp(comp, rate(fps)?).map_err(said)?;
         }
         if let Some(new) = self.size {
-            home.size = size(new)?;
+            work.edit.resize_comp(comp, size(new)?).map_err(said)?;
         }
+        let home = work.edit.comp(comp).map_err(said)?;
         if let Some(view) = self.color_view {
             home.color_view = view;
         }

@@ -3,7 +3,7 @@
 use crate::{App, Notice};
 use app_project::{Comp, CompId, CopyTo, Edit, EditError, LayerId, Project, Span, Thing, TrackId};
 use app_time::Frame;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How far clips go: in time, and how many tracks up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -213,32 +213,46 @@ impl App {
         if !copied.is_of(&self.store) {
             return Vec::new();
         }
+        self.clips_in(&copied.project, comp, &copied.layers)
+    }
+
+    /// Those of the copied layers that `comp` can show, where they lie in the project they are copied from.
+    fn clips_in(&self, from: &Project, comp: CompId, layers: &[LayerId]) -> Vec<Clip> {
         let now = self.store.project();
         let mut out = Vec::new();
         let mut by_home: BTreeMap<_, Vec<LayerId>> = BTreeMap::new();
-        for layer in &copied.layers {
-            let Some(home) = copied.project.comp_of(app_project::Thing::Layer(*layer)) else { continue };
-            if copied.project.layer(*layer).is_some_and(|l| now.can_show(comp, &l.kind)) {
+        for layer in layers {
+            let Some(home) = from.comp_of(app_project::Thing::Layer(*layer)) else { continue };
+            if from.layer(*layer).is_some_and(|l| now.can_show(comp, &l.kind)) {
                 by_home.entry(home.id).or_default().push(*layer);
             }
         }
         for (home, layers) in by_home {
-            out.extend(copied.project.comp(home).map(|c| clips_of(c, &layers)).into_iter().flatten());
+            out.extend(from.comp(home).map(|c| clips_of(c, &layers)).into_iter().flatten());
         }
         out
     }
 
     /// The first one lands at the playhead, all on the tracks they came from or together on the first ones with room.
     pub(crate) fn paste_clips(&mut self) -> Result<(), EditError> {
-        let clips = self.can_paste();
         let (Some(comp), Some(copied)) = (self.comp().cloned(), self.copied_clips.clone()) else { return Ok(()) };
+        // From a comp with another rate they come as long as they are there, in seconds.
+        let mut from = copied.project;
+        let homes: BTreeSet<_> =
+            copied.layers.iter().filter_map(|l| from.comp_of(Thing::Layer(*l))).map(|c| c.id).collect();
+        for home in homes {
+            if from.comp(home).is_some_and(|c| c.fps != comp.fps) {
+                from = std::sync::Arc::new(from.with_rate(home, comp.fps)?);
+            }
+        }
+        let clips = self.clips_in(&from, comp.id, &copied.layers);
         let first = clips.iter().map(|c| c.span.start).min().unwrap_or_default();
         let shift = first_room(&comp, &clips, self.session.frame - first, 0);
         let made = self.store.edit("layer.paste", self.place(), |e| match &copied.cut {
-            Some(cut) if e.can_come_back(&copied.project, comp.id, &copied.layers) => {
-                bring_back(e, [&copied.project, cut], comp.id, &clips, shift)
+            Some(cut) if e.can_come_back(&from, comp.id, &copied.layers) => {
+                bring_back(e, [&from, cut], comp.id, &clips, shift)
             }
-            _ => copy(e, &copied.project, comp.id, &clips, shift),
+            _ => copy(e, &from, comp.id, &clips, shift),
         })?;
         self.pick_new(made);
         Ok(())
@@ -363,5 +377,31 @@ mod tests {
         assert!(registry.why_not("layer.paste", &app).is_none());
         app.open_comp(inner);
         assert!(registry.why_not("layer.paste", &app).is_some());
+    }
+
+    #[test]
+    fn a_clip_is_as_long_in_a_comp_with_another_rate_and_so_is_the_playhead_in_its_own() {
+        let registry = Registry::default();
+        let (mut app, all) = clips(&[(0, 10, 60), (1, 35, 60)]);
+        let (home, at) = (app.session.comp.unwrap(), app_project::Address::layer(all[0], "opacity"));
+        app.store.edit("t", app.place(), |e| e.set_key(&at, Frame(35), &app_project::Value::Number(5.0))).unwrap();
+        app.pick(all);
+        registry.run("layer.copy", &mut app).unwrap();
+        registry.run("comp.new", &mut app).unwrap();
+        let fast = app_time::Fps::new(50, 1).unwrap();
+        app.set_frame_rate(app.session.comp.unwrap(), fast).unwrap();
+        app.go_to(Frame(7));
+        registry.run("layer.paste", &mut app).unwrap();
+        let mut made: Vec<_> = app.selected().iter().map(|l| (l.span.start.0, l.span.end.0)).collect();
+        made.sort_unstable();
+        assert_eq!(made, [(7, 107), (57, 107)]);
+        let first = app.selected().iter().find(|l| l.span.start == Frame(7)).map(|l| l.params.clone()).unwrap();
+        assert_eq!(first.get("opacity").unwrap().keys[0].frame, Frame(57));
+        app.open_comp(home);
+        app.go_to(Frame(30));
+        app.set_frame_rate(home, fast).unwrap();
+        assert_eq!(app.session.frame, Frame(60));
+        registry.run("edit.undo", &mut app).unwrap();
+        assert_eq!(app.session.frame, Frame(30));
     }
 }

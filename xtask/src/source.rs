@@ -29,7 +29,8 @@ impl File {
 
     /// Code that is in the app: not a test file, not the test module, not comments.
     pub fn app_lines(&self) -> impl Iterator<Item = (usize, &str)> {
-        let code = self.is_rust() && self.path.contains("/src/");
+        // `tests.rs` is the test module when it has a file of its own.
+        let code = self.is_rust() && self.path.contains("/src/") && !self.path.ends_with("/tests.rs");
         let (mut after_mark, mut in_tests) = (false, false);
         let lines = self.text.lines().enumerate().filter(move |(_, l)| {
             if l.starts_with("#[cfg(test)]") {
@@ -83,5 +84,6 @@ mod tests {
         let lines = |text| File::new("crates/a/src/x.rs", text).app_lines().map(|(i, _)| i).collect::<Vec<_>>();
         assert_eq!(lines("#[cfg(test)]\nmod tests;\nfn a() {}"), [3]);
         assert_eq!(lines("fn a() {}\n#[cfg(test)]\nmod tests {\n    x\n}\nfn b() {}"), [1, 6]);
+        assert_eq!(File::new("crates/a/src/x/tests.rs", "fn a() {}").app_lines().count(), 0);
     }
 }

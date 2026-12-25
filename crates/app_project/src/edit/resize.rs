@@ -76,10 +76,9 @@ impl Edit<'_> {
         let home = Arc::clone(self.project.comp(id).ok_or(EditError::Missing("the comp"))?);
         for camera in home.layers().filter(|l| l.kind == LayerKind::Camera) {
             self.freed.insert(camera.id);
-            let Some(focal) = self.layer(camera.id)?.params.get_mut("focal") else { continue };
-            focal.values_mut().for_each(|value| *value = value.map(|_, n| n * lens));
-            let handles = focal.keys.iter_mut().flat_map(|k| k.after.iter_mut().chain(&mut k.before));
-            handles.for_each(|handle| handle.value *= lens);
+            if let Some(focal) = self.layer(camera.id)?.params.get_mut("focal") {
+                focal.scale_by(lens);
+            }
         }
         Ok(())
     }

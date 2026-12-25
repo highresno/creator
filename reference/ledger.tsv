@@ -537,7 +537,7 @@ rule.media_size_with_wheel	6	not_verified	video_app/tests/window/media.rs::the_w
 rule.media_columns	6	not_verified	video_app/tests/window/media.rs::the_wheel_with_ctrl_makes_them_smaller_and_then_a_list
 rule.media_names	6	not_verified	video_app/tests/window/media.rs::a_name_is_typed_where_it_stands
 rule.media_drop_files	6	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
-rule.project_kept_when_another_opens	6	not_verified	video_app/src/work_file.rs::a_project_without_a_file_is_not_lost_when_another_is_opened
+rule.project_kept_when_another_opens	6	not_verified	video_app/src/work_file/tests.rs::a_project_without_a_file_is_not_lost_when_another_is_opened
 rule.media_waveform	6	not_verified	video_app/tests/window/media.rs::a_sound_shows_its_waveform
 rule.media_comp_picture	6	not_verified	video_app/tests/window/media.rs::a_comp_shows_what_is_in_it
 rule.media_image_sequence	6	not_verified	app_media/tests/film/sequences.rs::every_picture_is_the_right_frame_in_any_order_and_at_any_rate

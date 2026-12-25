@@ -140,3 +140,70 @@ fn what_is_in_the_middle_stays_there_when_the_comp_gets_another_size() {
 fn pair_in(project: &app_project::Project, layer: LayerId) -> Point {
     project.prop(&Address::layer(layer, "position")).unwrap().base.pair().unwrap()
 }
+
+fn frames(scene: &Scene, layer: LayerId, param: &str) -> Vec<i64> {
+    let prop = scene.store.project().prop(&Address::layer(layer, param)).unwrap();
+    prop.keys.iter().map(|k| k.frame.0).collect()
+}
+
+#[test]
+fn everything_keeps_its_second_when_the_comp_gets_another_rate() {
+    let mut scene = Scene::new();
+    let comp = scene.comp;
+    let text = scene.add(comp, LayerKind::Text, &[]);
+    let outer = scene.edit(|e| Ok(e.add_comp(Name::own("O"), [1920, 1080], Fps::FPS_25, Frame(100))));
+    let shows = scene.add(outer, LayerKind::Comp { comp }, &[]);
+    let letters = scene.edit(|e| {
+        for frame in [0, 25, 75] {
+            e.set_key(&Address::layer(text, "opacity"), Frame(frame), &Value::Number(1.0))?;
+        }
+        e.add_marker(Thing::Layer(text), Frame(50))?;
+        e.layer(text)?.markers[0].length = Frame(10);
+        let mask = mask(e, comp, None)?;
+        let shape = e.project().mask(mask).unwrap().items.of(Family::Shape)[0].id;
+        e.set_key(&Address::new(Thing::Item(shape), "opacity"), Frame(25), &Value::Number(1.0))?;
+        let letters = e.add_item(Thing::Layer(text), Family::Animator, "letters")?;
+        let track = e.project().layer(text).unwrap().track;
+        e.track(track)?.locked = true;
+        Ok(letters)
+    });
+    let was = scene.store.project().clone();
+    let fast = Fps::new(50, 1).unwrap();
+    scene.edit(|e| e.retime_comp(comp, fast));
+    let project = scene.store.project();
+    let home = project.comp(comp).unwrap();
+    let layer = project.layer(text).unwrap();
+    assert_eq!((home.fps, home.range.end, layer.span.end), (fast, Frame(200), Frame(200)));
+    assert_eq!(frames(&scene, text, "opacity"), [0, 50, 150]);
+    assert_eq!((layer.markers[0].frame, layer.markers[0].length), (Frame(100), Frame(20)));
+    let shape = &home.masks().next().unwrap().items.of(Family::Shape)[0];
+    assert_eq!(shape.params.get("opacity").unwrap().keys[0].frame, Frame(50));
+    let delay = project.prop(&Address::new(Thing::Item(letters), "delay")).unwrap();
+    assert_eq!(delay.base.number(), Some(4.0), "it is counted in frames");
+    assert_eq!(project.source_seconds(project.layer(shows).unwrap()), Some(4.0));
+    assert_eq!(project.layer(shows).unwrap().span.end, Frame(100), "the other comp has its own rate");
+    scene.edit(|e| e.retime_comp(comp, Fps::FPS_25));
+    assert!(scene.store.project().same_content(&was), "there and back");
+}
+
+#[test]
+fn short_clips_never_lie_over_each_other_in_a_slower_comp() {
+    let mut scene = Scene::new();
+    let comp = scene.comp;
+    let fast = Fps::new(60, 1).unwrap();
+    let made = scene.edit(|e| {
+        e.retime_comp(comp, fast)?;
+        let track = e.add_track(comp, None)?;
+        let add = |i| {
+            let span = Span { start: Frame(i), end: Frame(i + 1) };
+            e.add_layer(comp, track, span, LayerKind::Solid, Name::own("L"))
+        };
+        (0..7).map(add).collect::<Result<Vec<_>, _>>()
+    });
+    scene.edit(|e| e.set_key(&Address::layer(made[0], "opacity"), Frame(0), &Value::Number(1.0)));
+    scene.edit(|e| e.set_key(&Address::layer(made[0], "opacity"), Frame(1), &Value::Number(2.0)));
+    scene.edit(|e| e.retime_comp(comp, Fps::new(24, 1).unwrap()));
+    let spans: Vec<_> = made.iter().map(|l| scene.store.project().layer(*l).unwrap().span).collect();
+    assert!(spans.iter().all(|s| s.start < s.end) && spans.windows(2).all(|s| s[0].end <= s[1].start), "{spans:?}");
+    assert_eq!(frames(&scene, made[0], "opacity"), [0], "one key on a frame");
+}
