@@ -183,6 +183,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A row with a value, in any panel | `rows::block`, `rows::name_of` | `rows.rs` |
 | Only some of the values of a thing | `rows::some` | `rows.rs` |
 | The field of a value, chosen from its `ParamSpec` | `fields::control` | `fields.rs` |
+| The link button between two numbers. A pair in the schema gets it with `ParamSpec::grows_by` (a size) or `moves_by` (a place) and a switch made with `ParamSpec::link` | comes with `fields::control`; elsewhere: `fields::link_between` in `Columns::pair` | `fields/number.rs` |
 | A number that is not a value in the project (size of a comp, start and end) | `NumberBox` | `number_box.rs` |
 | The same for a time or in a row that is quiet until he points at it | `NumberBox` with `read` and `ink` | `number_box.rs` |
 | Picking a colour, anywhere; its answer comes back frame by frame | `picker::open`, `picker::answer` | `picker.rs` |

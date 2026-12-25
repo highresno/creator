@@ -4,7 +4,7 @@
 
 use app_commands::holding::{Change, Given};
 use app_commands::places::around;
-use app_commands::{App, Link, Part, Registry, Switch};
+use app_commands::{App, Part, Registry, Switch};
 use app_project::content::StyledText;
 use app_project::{Address, LayerId, Thing, Value};
 use app_time::Frame;
@@ -205,7 +205,7 @@ fn an_anchor_typed_dragged_or_put_back_leaves_every_picked_layer_where_it_is_see
         now.iter().flatten().zip(before.iter().flatten()).for_each(|(now, was)| near(*now, *was));
     };
     let at = Address::layer(flat, "anchor");
-    let write = |to: f64| move |was: &Value| Part::X.write(was, to, Link::Off);
+    let write = |to: f64| move |was: &Value| Part::X.write(was, to, None);
     app.set_value(&at, write(40.0)).unwrap();
     assert_eq!(all.iter().map(|l| pair(&app, *l, "anchor")[0]).collect::<Vec<_>>(), [40.0; 3]);
     same(&app);

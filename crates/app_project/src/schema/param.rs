@@ -74,6 +74,15 @@ impl Sizes {
     }
 }
 
+/// What the other number of a pair does when they are linked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tie {
+    /// Moves just as far: a place.
+    SameStep,
+    /// Grows just as much: a size.
+    SameFactor,
+}
+
 /// The control a value gets. Never chosen per value: it follows from the kind and the range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Control {
@@ -147,8 +156,8 @@ pub struct ParamSpec {
     pub counted: bool,
     pub choices: Choices,
     pub keyable: bool,
-    /// Has a link button between its two numbers, stored in the switch with this key.
-    pub linked_by: Option<&'static str>,
+    /// Every pair has a link button between its two numbers. What it does, and the switch that says if it is on.
+    pub linked_by: Option<(&'static str, Tie)>,
     /// Belongs to another value (such as the link switch), so it gets no row of its own.
     pub hidden: bool,
     /// The first of some that belong together: a little room over its row.
@@ -262,9 +271,21 @@ impl ParamSpec {
         self
     }
 
-    pub const fn linked_by(mut self, key: &'static str) -> Self {
-        self.linked_by = Some(key);
+    /// A pair that is a place. `key` = its switch, made with `link`.
+    pub const fn moves_by(mut self, key: &'static str) -> Self {
+        self.linked_by = Some((key, Tie::SameStep));
         self
+    }
+
+    /// A pair that is a size.
+    pub const fn grows_by(mut self, key: &'static str) -> Self {
+        self.linked_by = Some((key, Tie::SameFactor));
+        self
+    }
+
+    /// The switch behind the link button of a pair.
+    pub const fn link(key: &'static str, is_on: bool) -> Self {
+        Self::switch(key, is_on).hidden()
     }
 
     pub const fn hidden(mut self) -> Self {

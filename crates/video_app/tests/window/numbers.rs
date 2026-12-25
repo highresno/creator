@@ -134,3 +134,33 @@ fn copied_keys_come_back_at_the_playhead() {
     let keys = bench.window().desk.app.store.project().prop(&at).unwrap().keys.clone();
     assert_eq!(keys.iter().map(|k| k.frame.0).collect::<Vec<_>>(), [0, 40]);
 }
+
+#[test]
+fn every_pair_has_its_link_button_and_so_has_the_size_of_a_comp() {
+    let mut bench = Bench::with(&["comp.new"]);
+    let (width, height) = (bench.find("3840").unwrap(), bench.find("2160").unwrap());
+    let link = [(width.x + height.x) / 2.0, width.y];
+    bench.picture("link_comp_off");
+    let size = |bench: &mut Bench| bench.window().desk.app.comp().map(|c| (c.size, c.size_linked)).unwrap();
+    bench.press(link[0], link[1]);
+    bench.settle();
+    assert_eq!(size(&mut bench), ([3840, 2160], true), "the numbers stay");
+    bench.press(width.x, width.y);
+    bench.settle();
+    bench.write("1920");
+    bench.key(egui::Modifiers::NONE, egui::Key::Enter);
+    bench.settle();
+    bench.picture("link_comp_on");
+    assert_eq!(size(&mut bench), ([1920, 1080], true));
+
+    let mut bench = Bench::with(&["layer.new_solid", "effect.mirror_tile", "effect.corner_pin", "effect.shape"]);
+    bench.settle();
+    bench.picture("link_effects");
+    let mut bench = Bench::with(&["layer.new_solid", "effect.effect_nodes", "nodes.open_panel"]);
+    bench.settle();
+    for command in ["nodes.add_mirror_tile", "nodes.arrange", "nodes.frame_all"] {
+        bench.window().desk.run(command);
+        bench.settle();
+    }
+    bench.picture("link_nodes");
+}

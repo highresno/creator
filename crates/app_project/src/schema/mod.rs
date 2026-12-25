@@ -16,7 +16,7 @@ pub use nodes::{
     COMPARE, FILM_KINDS, FILM_RATES, GRAPH, GRAPH_EFFECT, LOGIC, MATH, categories, effect_nodes, makes_picture,
     place_in_category,
 };
-pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Unit, axis_spec};
+pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Tie, Unit, axis_spec};
 pub(crate) use shapes::COMBINE_IN_A_MASK;
 pub use shown::Shown;
 pub use text::{ANIMATOR_AXES_AFTER, AXIS, TEXT, TEXT_AXES_AFTER};
@@ -118,6 +118,11 @@ mod tests {
                     assert!(wanted.iter().all(|w| asked.choices.has(w)), "{} waits for a choice {key} lacks", spec.key);
                 }
                 assert!(seen.insert(&spec.key), "{} is used twice", spec.key);
+                if spec.control() == Control::NumberPair && !spec.hidden {
+                    let (link, _) = spec.linked_by.unwrap_or_else(|| panic!("{} has no link button", spec.key));
+                    let switch = group.iter().find(|s| s.key == link);
+                    assert!(switch.is_some_and(|s| s.hidden && s.control() == Control::Switch), "{link}");
+                }
                 let default = spec.default_value(sizes);
                 assert_eq!(spec.accept(&default), Some(default), "{}", spec.key);
             }

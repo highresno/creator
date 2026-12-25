@@ -5,7 +5,8 @@
 use app_commands::nodes::{Line, What, may_join, shape};
 use app_commands::{App, Registry};
 use app_project::graph::{GraphInput, kind};
-use app_project::{EditError, Family, GraphId, ItemId, Name, Socket, Value};
+use app_project::schema::Tie;
+use app_project::{Address, EditError, Family, GraphId, ItemId, Name, Socket, Thing, Value};
 use std::collections::BTreeSet;
 
 fn run(app: &mut App, id: &str) {
@@ -329,4 +330,19 @@ fn an_input_that_a_locked_layer_uses_says_so_before_he_presses() {
     let track = app.comp().unwrap().layers().next().unwrap().track;
     app.store.edit("set", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
     assert!(app.can_delete_line(&line).is_err());
+}
+
+#[test]
+fn a_number_with_a_wire_is_not_taken_along_by_the_one_beside_it() {
+    let mut app = start();
+    run(&mut app, "nodes.add_mirror_tile");
+    run(&mut app, "nodes.add_value");
+    let (tile, value) = (node(&app, "mirror_tile"), node(&app, "value"));
+    let tiles = Address::new(Thing::Item(tile), "tiles");
+    assert_eq!(app.link_to_change(&tiles), Some(Tie::SameFactor));
+    let graph = app.open_graph().unwrap().id;
+    let from = app.store.project().wiring(graph).unwrap().ports_out(value)[0].key.clone();
+    let (from, to) = (Socket::new(value, from.as_str()), Socket::part(tile, "tiles", 0));
+    app.store.edit("wire", app.place(), |e| e.link(graph, &from, &to)).unwrap();
+    assert_eq!(app.link_to_change(&tiles), None);
 }

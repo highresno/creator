@@ -80,6 +80,7 @@ impl<'a> Edit<'a> {
                 id,
                 name,
                 size,
+                size_linked: false,
                 fps,
                 range,
                 tracks,

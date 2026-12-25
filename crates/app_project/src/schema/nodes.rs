@@ -42,8 +42,11 @@ const fn canvas(key: &'static str) -> ParamSpec {
         .range(16.0, 16384.0)
         .unit(Unit::Pixels)
         .feel(1.0, 10.0, 0)
+        .grows_by("canvas_size_linked")
         .setting()
 }
+
+const CANVAS_LINKED: ParamSpec = ParamSpec::link("canvas_size_linked", false).setting();
 
 const fn film_frame(key: &'static str, default: f64) -> ParamSpec {
     plain(key, default).unit(Unit::Frames).feel(0.2, 5.0, 0).when(Shown::Is("film_range", &["own"])).setting()
@@ -216,7 +219,7 @@ pub static NODES: &[ItemSpec] = &[
     ),
     node!("repeat_out", "utility", []),
     node!("comp_source", "input", [ParamSpec::picker("comp", ThingKind::Comp)]),
-    node!("resize", "transform", [canvas("canvas_size"), FRAME_FIT]),
+    node!("resize", "transform", [canvas("canvas_size"), CANVAS_LINKED, FRAME_FIT]),
     node!(
         "file_output",
         "output",
@@ -232,6 +235,7 @@ pub static NODES: &[ItemSpec] = &[
             .setting(),
             ParamSpec::choice("film_size", &["source", "own"], "source").apart().setting(),
             canvas("canvas_size").when(Shown::Is("film_size", &["own"])),
+            CANVAS_LINKED,
             FRAME_FIT.when(Shown::Is("film_size", &["own"])),
             ParamSpec::choice("film_rate", FILM_RATES, "source").setting(),
             ParamSpec::choice("film_range", &["source", "own"], "source").setting(),

@@ -21,18 +21,18 @@ pub static TRANSFORM: &[ParamSpec] = &[
     ParamSpec::choice("blend", BLEND_MODES, "normal"),
     ParamSpec::number("opacity", 100.0).range(0.0, 100.0).unit(Unit::Percent).feel(0.5, 5.0, 0),
     ParamSpec::switch(IN_SPACE, false),
-    ParamSpec::new("anchor", DefaultValue::LayerCenter).unit(Unit::Pixels).linked_by("anchor_linked"),
-    ParamSpec::switch("anchor_linked", false).hidden(),
+    ParamSpec::new("anchor", DefaultValue::LayerCenter).unit(Unit::Pixels).moves_by("anchor_linked"),
+    ParamSpec::link("anchor_linked", false),
     ParamSpec::number("anchor_z", 0.0).unit(Unit::Pixels).when(IS_IN_SPACE),
-    ParamSpec::new("position", DefaultValue::CompCenter).unit(Unit::Pixels).linked_by("position_linked"),
-    ParamSpec::switch("position_linked", false).hidden(),
+    ParamSpec::new("position", DefaultValue::CompCenter).unit(Unit::Pixels).moves_by("position_linked"),
+    ParamSpec::link("position_linked", false),
     ParamSpec::number("position_z", 0.0).unit(Unit::Pixels).when(IS_IN_SPACE),
     ParamSpec::new("scale", DefaultValue::Pair(100.0, 100.0))
         .range(-1e4, 1e4)
         .unit(Unit::Percent)
         .feel(0.5, 5.0, 1)
-        .linked_by("scale_linked"),
-    ParamSpec::switch("scale_linked", true).hidden(),
+        .grows_by("scale_linked"),
+    ParamSpec::link("scale_linked", true),
     ParamSpec::number("scale_z", 100.0)
         .range(-1e4, 1e4)
         .unit(Unit::Percent)
@@ -52,8 +52,8 @@ pub const DEPTH: &[&str] = &[IN_SPACE, "anchor_z", "position_z", "scale_z", "rot
 
 /// A camera. It turns by itself, or it looks at a layer and only rolls.
 pub static CAMERA: &[ParamSpec] = &[
-    ParamSpec::new("position", DefaultValue::CompCenter).unit(Unit::Pixels).linked_by("position_linked"),
-    ParamSpec::switch("position_linked", false).hidden(),
+    ParamSpec::new("position", DefaultValue::CompCenter).unit(Unit::Pixels).moves_by("position_linked"),
+    ParamSpec::link("position_linked", false),
     ParamSpec::new("position_z", DefaultValue::ViewDistance(-1.0)).unit(Unit::Pixels),
     ParamSpec::number("rotation_x", 0.0).unit(Unit::Degrees).feel(0.5, 15.0, 1).when(Shown::PointsNowhere(LOOK_AT)),
     ParamSpec::number("rotation_y", 0.0).unit(Unit::Degrees).feel(0.5, 15.0, 1).when(Shown::PointsNowhere(LOOK_AT)),

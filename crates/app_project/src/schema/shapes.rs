@@ -35,14 +35,25 @@ const fn gradient_end(key: &'static str, x: f64) -> ParamSpec {
     ParamSpec::new(key, DefaultValue::Pair(x, 0.0)).unit(Unit::Percent).feel(0.5, 5.0, 1)
 }
 const fn size() -> ParamSpec {
-    ParamSpec::new("size", DefaultValue::Pair(400.0, 400.0)).unit(Unit::Pixels).range(0.0, 1e5).feel(1.0, 10.0, 1)
+    ParamSpec::new("size", DefaultValue::Pair(400.0, 400.0))
+        .unit(Unit::Pixels)
+        .range(0.0, 1e5)
+        .feel(1.0, 10.0, 1)
+        .grows_by("size_linked")
 }
 const SCALE: ParamSpec = ParamSpec::new("scale", DefaultValue::Pair(100.0, 100.0))
     .range(-1e4, 1e4)
     .unit(Unit::Percent)
     .feel(0.5, 5.0, 1)
-    .linked_by("scale_linked");
-const SCALE_LINKED: ParamSpec = ParamSpec::switch("scale_linked", true).hidden();
+    .grows_by("scale_linked");
+const SIZE_LINKED: ParamSpec = ParamSpec::link("size_linked", true);
+const POSITION: ParamSpec = place("position", [0.0, 0.0]).moves_by("position_linked").apart();
+const POSITION_LINKED: ParamSpec = ParamSpec::link("position_linked", false);
+const GRADIENT_START: ParamSpec = gradient_end("gradient_start", -50.0).moves_by("gradient_start_linked").apart();
+const GRADIENT_START_LINKED: ParamSpec = ParamSpec::link("gradient_start_linked", false);
+const GRADIENT_END: ParamSpec = gradient_end("gradient_end", 50.0).moves_by("gradient_end_linked");
+const GRADIENT_END_LINKED: ParamSpec = ParamSpec::link("gradient_end_linked", false);
+const SCALE_LINKED: ParamSpec = ParamSpec::link("scale_linked", true);
 const ROTATION: ParamSpec = ParamSpec::number("rotation", 0.0).unit(Unit::Degrees).feel(0.5, 15.0, 1);
 const WHITE: [f64; 4] = [1.0; 4];
 
@@ -54,6 +65,7 @@ pub static SHAPES: &[ItemSpec] = &[
             ParamSpec::choice("form", &["rectangle", "ellipse", "polygon", "star", "path"], "rectangle"),
             ParamSpec::new("path", DefaultValue::NoPath).when(Is("form", &["path"])),
             size().when(Is("form", &["rectangle", "ellipse", "polygon", "star"])),
+            SIZE_LINKED,
             number("points", 5.0).range(3.0, 100.0).feel(0.05, 1.0, 0).counted().when(Is("form", &["polygon", "star"])),
             percent("inner_radius", 50.0).when(Is("form", &["star"])),
             pixels("corner_radius", 0.0).at_least(0.0).when(Is("form", &["rectangle", "polygon", "star", "path"])),
@@ -74,9 +86,12 @@ pub static SHAPES: &[ItemSpec] = &[
             pixels("dash", 0.0).at_least(0.0).feel(0.5, 5.0, 1).when(STROKED),
             pixels("dash_gap", 0.0).at_least(0.0).feel(0.5, 5.0, 1).when(STROKED),
             pixels("dash_shift", 0.0).feel(0.5, 5.0, 1).when(STROKED),
-            gradient_end("gradient_start", -50.0).when(All(&[OWN, GRADED])).apart(),
-            gradient_end("gradient_end", 50.0).when(All(&[OWN, GRADED])),
-            place("position", [0.0, 0.0]).apart(),
+            GRADIENT_START.when(All(&[OWN, GRADED])),
+            GRADIENT_START_LINKED,
+            GRADIENT_END.when(All(&[OWN, GRADED])),
+            GRADIENT_END_LINKED,
+            POSITION,
+            POSITION_LINKED,
             SCALE,
             SCALE_LINKED,
             ROTATION,
@@ -90,7 +105,8 @@ pub static SHAPES: &[ItemSpec] = &[
             number("trim_shift", 0.0).unit(Unit::Percent).when(Used("trim_on")),
             ParamSpec::switch("repeat_on", false).hidden(),
             number("repeat_copies", 3.0).range(0.0, 1000.0).feel(0.05, 1.0, 0).counted().when(Used("repeat_on")),
-            place("repeat_position", [100.0, 0.0]).when(Used("repeat_on")),
+            place("repeat_position", [100.0, 0.0]).moves_by("repeat_position_linked").when(Used("repeat_on")),
+            ParamSpec::link("repeat_position_linked", false),
             number("repeat_rotation", 0.0).unit(Unit::Degrees).feel(0.5, 15.0, 1).when(Used("repeat_on")),
             number("repeat_scale", 100.0).unit(Unit::Percent).range(-1e4, 1e4).when(Used("repeat_on")),
             percent("repeat_opacity", 100.0).when(Used("repeat_on")),
@@ -103,10 +119,14 @@ pub static SHAPES: &[ItemSpec] = &[
         params: &[
             ParamSpec::choice("gradient_type", &["linear", "radial"], "linear"),
             size(),
+            SIZE_LINKED,
             COMBINE,
-            gradient_end("gradient_start", -50.0).apart(),
-            gradient_end("gradient_end", 50.0),
-            place("position", [0.0, 0.0]).apart(),
+            GRADIENT_START,
+            GRADIENT_START_LINKED,
+            GRADIENT_END,
+            GRADIENT_END_LINKED,
+            POSITION,
+            POSITION_LINKED,
             SCALE,
             SCALE_LINKED,
             ROTATION,
@@ -121,7 +141,8 @@ pub static SHAPES: &[ItemSpec] = &[
             percent("start", 0.0),
             percent("end", 100.0),
             COMBINE,
-            place("position", [0.0, 0.0]).apart(),
+            POSITION,
+            POSITION_LINKED,
             SCALE,
             SCALE_LINKED,
             ROTATION,

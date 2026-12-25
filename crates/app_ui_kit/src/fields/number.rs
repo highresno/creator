@@ -6,10 +6,10 @@ use crate::buttons::{Button, tip};
 use crate::number_box::{self, Change, NumberBox, Read, room_for};
 use crate::tokens;
 use crate::{Desk, numbers};
-use app_commands::{Link, Part};
+use app_commands::Part;
 use app_project::schema::{Control, ParamSpec, Unit};
 use app_project::{Address, Value};
-use egui::{CursorIcon, Rect, Response, Ui, vec2};
+use egui::{CursorIcon, Id, Rect, Response, Ui, vec2};
 use std::cell::RefCell;
 
 pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part, rect: Rect) {
@@ -148,13 +148,18 @@ fn component(part: Part) -> Option<u8> {
 }
 
 pub(super) fn link_button(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect) {
-    let Some(key) = field.spec.linked_by else { return };
-    let on = desk.app.link_of(field.at) != Link::Off;
-    let button = Button::new(if on { "link" } else { "unlink" }).icon_size(tokens::ICON_SMALL);
-    let button = button.color(if on { tokens::ACCENT } else { tokens::TEXT });
-    let rect = Rect::from_center_size(rect.center(), vec2(rect.width().min(tokens::CONTROL), tokens::CONTROL));
-    if button.show(ui, field.id.with("link"), rect).clicked() {
+    let Some((key, _)) = field.spec.linked_by else { return };
+    let on = desk.app.link_of(field.at).is_some();
+    if link_between(ui, field.id, rect, on) {
         let done = desk.app.set_value(&Address::new(field.at.owner, key), |_| Value::Bool(!on));
         desk.check(done);
     }
+}
+
+/// The link button in the room between two numbers. Pressed?
+pub fn link_between(ui: &Ui, id: Id, rect: Rect, on: bool) -> bool {
+    let button = Button::new(if on { "link" } else { "unlink" }).icon_size(tokens::ICON_SMALL);
+    let button = button.color(if on { tokens::ACCENT } else { tokens::TEXT });
+    let rect = Rect::from_center_size(rect.center(), vec2(rect.width().min(tokens::CONTROL), tokens::CONTROL));
+    button.show(ui, id.with("link"), rect).clicked()
 }

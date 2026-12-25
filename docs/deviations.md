@@ -4,6 +4,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-26 | Every value with two numbers has the link button between them, in all panels, and so has the size of a comp. A size grows as much on both sides, a place moves as far. Sizes in effects and shapes begin linked, places and resolutions do not. When one number of a linked size is zero, the other one stays | He asked for it and said yes on a card. Only Transform had it | yes |
 | 2026-12-25 | A press on a socket shows nothing until he has gone 4 px. A wire he pulls to the side it does not leave from is straight, and never goes round in a ring. Wires between two nodes go as before | A ring flashed at every press on an output. He said yes to it on a card | yes |
 | 2026-12-25 | With clips picked, a new layer goes from where the first of them begins to where the last one ends, and lies above them all. This comes before the setting with 5 seconds; a camera is still as long as the comp. What he draws or types at a time outside the picked clips is made as if none were picked | He asked for it and said yes on a card. Outside their time he would not have seen what he drew | yes |
 | 2026-12-25 | The dots behind the comp in the viewer go with it when it is moved and zoomed, and get fewer from far, as in Nodes. In the free 3D view they go with moving and zooming, and stand still while he turns around | He asked for the background of Nodes there and said yes on a card | yes |

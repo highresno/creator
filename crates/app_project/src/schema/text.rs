@@ -86,15 +86,17 @@ pub static ANIMATORS: &[ItemSpec] = &[ItemSpec {
         ParamSpec::new("position", DefaultValue::Pair(0.0, 0.0))
             .unit(Unit::Pixels)
             .feel(1.0, 10.0, 1)
+            .moves_by("position_linked")
             .when(Used("position_on")),
+        ParamSpec::link("position_linked", false),
         moves("scale_on"),
         ParamSpec::new("scale", DefaultValue::Pair(100.0, 100.0))
             .range(-1e5, 1e5)
             .unit(Unit::Percent)
             .feel(0.5, 5.0, 1)
-            .linked_by("scale_linked")
+            .grows_by("scale_linked")
             .when(Used("scale_on")),
-        ParamSpec::switch("scale_linked", true).hidden(),
+        ParamSpec::link("scale_linked", true),
         moves("rotation_on"),
         number("rotation", 0.0).unit(Unit::Degrees).feel(0.5, 15.0, 1).when(Used("rotation_on")),
         moves("skew_on"),
@@ -142,7 +144,9 @@ pub static ANIMATORS: &[ItemSpec] = &[ItemSpec {
             .unit(Unit::Percent)
             .range(-1e4, 1e4)
             .feel(0.5, 5.0, 1)
+            .moves_by("anchor_linked")
             .when(TURNS),
+        ParamSpec::link("anchor_linked", false),
         ParamSpec::switch("keep_spacing", false).when(Shown::HasAxes),
     ],
 }];

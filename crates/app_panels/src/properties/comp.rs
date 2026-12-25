@@ -4,6 +4,7 @@ use app_commands::frame_rates;
 use app_project::schema::ParamSpec;
 use app_project::{Comp, Thing};
 use app_ui_kit::buttons::dropdown;
+use app_ui_kit::fields::{Columns, link_between};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::number_box::{Change, NumberBox};
 use app_ui_kit::paint::{bottom_line, frame, rounded_picture, text, text_in};
@@ -80,15 +81,14 @@ fn label(ui: &Ui, row: Rect, key: &str, beside: f32) -> (Rect, f32) {
 }
 
 fn size(ui: &mut Ui, desk: &mut Desk, comp: &Comp, row: Rect) {
-    let (inside, name_end) = label(ui, row, "param.comp_size", 2.0 * tokens::CONTROL + tokens::SPACE_1);
-    // In a narrow panel the space between them goes first, and then they are narrower.
-    let room = (inside.right() - name_end - tokens::SPACE_2).max(0.0);
-    let gap = (room - 2.0 * tokens::FIELD_WIDTH).clamp(tokens::SPACE_1, 2.0 * tokens::SPACE_4);
-    let (spec, wide) = (side(), tokens::FIELD_WIDTH.min((room - gap).max(0.0) / 2.0));
-    let id = ui.scope_id().with(("comp_size", comp.id));
-    let right = inside.with_min_x(inside.right() - wide);
-    let between = right.left() - gap;
-    let left = Rect::from_min_max(pos2(between - wide, inside.top()), pos2(between, inside.bottom()));
+    let columns = Columns::of(row.width(), true);
+    let (inside, _) = label(ui, row, "param.comp_size", columns.width().unwrap_or(0.0));
+    let [left, between, right] = columns.pair(inside);
+    let (spec, id) = (side(), ui.scope_id().with(("comp_size", comp.id)));
+    if link_between(ui, id, between, comp.size_linked) {
+        let done = desk.app.link_comp_size(comp.id, !comp.size_linked);
+        desk.check(done);
+    }
     for (axis, rect) in [left, right].into_iter().enumerate() {
         let shown = comp.size.get(axis).copied().map_or(0.0, f64::from);
         let ground = |hover: bool, plain: Color32| if hover { tokens::surface_overlay() } else { plain };

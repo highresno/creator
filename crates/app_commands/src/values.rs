@@ -8,7 +8,8 @@ use crate::space_cmds::make_with_depth;
 use crate::text_place::Stays;
 use crate::value_rows::owners_on;
 use crate::view::Operation;
-use app_project::{Address, CompId, Driver, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
+use app_project::schema::Tie;
+use app_project::{Address, Comp, CompId, Driver, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
 use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 
@@ -20,16 +21,6 @@ pub enum Part {
     Y,
     Turns,
     Degrees,
-}
-
-/// What the other number of a pair does when they are linked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Link {
-    Off,
-    /// Moves just as far: position, anchor.
-    SameStep,
-    /// Grows just as much: scale.
-    SameFactor,
 }
 
 const TURN: f64 = 360.0;
@@ -47,7 +38,7 @@ impl Part {
     }
 
     /// The value with this number in it.
-    pub fn write(self, value: &Value, number: f64, link: Link) -> Value {
+    pub fn write(self, value: &Value, number: f64, link: Option<Tie>) -> Value {
         match self {
             Self::Whole => value.map(|_, _| number),
             Self::Turns => value.map(|_, n| {
@@ -62,10 +53,17 @@ impl Part {
                 let was = self.read(value).unwrap_or(0.0);
                 value.map(|i, other| match link {
                     _ if i == mine => number,
-                    Link::Off => other,
-                    Link::SameStep => other + number - was,
-                    Link::SameFactor if was == 0.0 => number,
-                    Link::SameFactor => other * (number / was),
+                    None => other,
+                    Some(Tie::SameStep) => other + number - was,
+                    // Nothing can grow from zero: two of them become the same, else the other one keeps what he gave it.
+                    Some(Tie::SameFactor) if was == 0.0 => {
+                        if other == 0.0 {
+                            number
+                        } else {
+                            other
+                        }
+                    }
+                    Some(Tie::SameFactor) => other * (number / was),
                 })
             }
         }
@@ -79,16 +77,19 @@ pub fn frame_rates() -> impl Iterator<Item = Fps> {
 }
 
 /// The size of a comp with one side changed. Both stay within what the graphics card can draw.
-fn along(mut size: [u32; 2], axis: usize, new: impl Fn(f64) -> f64) -> [u32; 2] {
-    size.iter_mut().skip(axis).take(1).for_each(|s| *s = new(f64::from(*s)).round().clamp(16.0, 16384.0) as u32);
-    size
+fn along(comp: &Comp, axis: usize, new: impl Fn(f64) -> f64) -> [u32; 2] {
+    let part = if axis == 0 { Part::X } else { Part::Y };
+    let old = Value::Pair(comp.size.map(f64::from));
+    let link = comp.size_linked.then_some(Tie::SameFactor);
+    let size = part.write(&old, new(part.read(&old).unwrap_or(0.0)).round(), link).pair();
+    size.map_or(comp.size, |size| size.map(|s| s.round().clamp(16.0, 16384.0) as u32))
 }
 
 impl App {
     pub fn set_comp_size(&mut self, comp: CompId, axis: usize, to: f64) -> Result<(), EditError> {
         self.store.edit("step.comp_size", self.place(), |e| {
-            let old = e.comp(comp)?.size;
-            e.resize_comp(comp, along(old, axis, |_| to))
+            let size = along(e.comp(comp)?, axis, |_| to);
+            e.resize_comp(comp, size)
         })
     }
 
@@ -98,8 +99,16 @@ impl App {
             self.store.begin_drag("step.comp_size", self.place())?;
         }
         self.store.drag(|e| {
-            let old = e.comp(comp)?.size;
-            e.resize_comp(comp, along(old, axis, |s| s + by))
+            let size = along(e.comp(comp)?, axis, |s| s + by);
+            e.resize_comp(comp, size)
+        })
+    }
+
+    /// Whether the height of a comp grows with its width.
+    pub fn link_comp_size(&mut self, comp: CompId, is_on: bool) -> Result<(), EditError> {
+        self.store.edit("step.value", self.place(), |e| {
+            e.comp(comp)?.size_linked = is_on;
+            Ok(())
         })
     }
 
@@ -120,17 +129,12 @@ impl App {
         self.store.drag_that_changes(at).is_some_and(|name| name == "step.anchor" || steps.contains(&name))
     }
 
-    /// How the two numbers of this value hang together now.
-    pub fn link_of(&self, at: &Address) -> Link {
+    /// How the two numbers of this value hang together now. `None` = each goes alone.
+    pub fn link_of(&self, at: &Address) -> Option<Tie> {
         let project = self.store.project();
-        let Some(key) = project.spec(at).and_then(|s| s.linked_by) else { return Link::Off };
+        let (key, tie) = project.spec(at)?.linked_by?;
         let switch = Address::new(at.owner, key);
-        let on = project.prop(&switch).is_some_and(|p| p.base == Value::Bool(true));
-        match (on, at.param.as_str()) {
-            (false, _) => Link::Off,
-            (true, "scale") => Link::SameFactor,
-            (true, _) => Link::SameStep,
-        }
+        project.prop(&switch).is_some_and(|p| p.base == Value::Bool(true)).then_some(tie)
     }
 
     /// Does another value or its code decide this number? `None` = any of its numbers.
@@ -139,14 +143,15 @@ impl App {
         self.store.project().prop(at).is_some_and(|p| p.drivers.iter().any(is_mine))
     }
 
-    /// The same as `link_of` for who changes it: a number that follows another value stays as it is.
-    pub fn link_to_change(&self, at: &Address) -> Link {
-        if self.follows(at, None) { Link::Off } else { self.link_of(at) }
+    /// The same as `link_of` for who changes it: a number that follows another value or a wire stays as it is.
+    pub fn link_to_change(&self, at: &Address) -> Option<Tie> {
+        let is_led = self.follows(at, None) || self.wired(at).is_some();
+        if is_led { None } else { self.link_of(at) }
     }
 
     /// `change` is given what each value was when the drag began, also halfway through it.
     pub fn drag_value(&mut self, at: &Address, change: impl Fn(&Value) -> Value) -> Result<(), EditError> {
-        let (how, linked) = (self.change(), self.link_of(at) == Link::SameFactor);
+        let (how, linked) = (self.change(), self.link_of(at) == Some(Tie::SameFactor));
         self.drag_same(at, |e, at| make_with_depth(&how, e, at, linked, &change))
     }
 
@@ -165,7 +170,7 @@ impl App {
 
     /// The same value for all.
     pub fn set_value(&mut self, at: &Address, change: impl Fn(&Value) -> Value) -> Result<(), EditError> {
-        let (how, linked) = (self.change(), self.link_of(at) == Link::SameFactor);
+        let (how, linked) = (self.change(), self.link_of(at) == Some(Tie::SameFactor));
         self.on_same("step.value", at, |e, at| make_with_depth(&how, e, at, linked, &change))
     }
 
@@ -354,14 +359,14 @@ mod tests {
     fn dragging_moves_all_as_far_and_typing_gives_all_the_same() {
         let (mut app, [a, b]) = two_solids();
         app.pick([]);
-        app.set_value(&b, |v| Part::X.write(v, 100.0, Link::Off)).unwrap();
+        app.set_value(&b, |v| Part::X.write(v, 100.0, None)).unwrap();
         Registry::default().run("layer.select_all", &mut app).unwrap();
         for far in [5.0, 10.0] {
-            app.drag_value(&a, |v| Part::X.write(v, Part::X.read(v).unwrap() + far, Link::Off)).unwrap();
+            app.drag_value(&a, |v| Part::X.write(v, Part::X.read(v).unwrap() + far, None)).unwrap();
         }
         app.store.end_drag().unwrap();
         assert_eq!((pair(&app, &a), pair(&app, &b)), ([1930.0, 1080.0], [110.0, 1080.0]));
-        app.set_value(&a, |v| Part::X.write(v, 7.0, Link::Off)).unwrap();
+        app.set_value(&a, |v| Part::X.write(v, 7.0, None)).unwrap();
         assert_eq!((pair(&app, &a), pair(&app, &b)), ([7.0, 1080.0], [7.0, 1080.0]));
         app.store.undo();
         app.store.undo();
@@ -381,19 +386,20 @@ mod tests {
     #[test]
     fn linked_numbers_follow_each_other() {
         let scale = Value::Pair([50.0, 100.0]);
-        assert_eq!(Part::X.write(&scale, 25.0, Link::SameFactor), Value::Pair([25.0, 50.0]));
-        assert_eq!(Part::Y.write(&scale, 90.0, Link::SameStep), Value::Pair([40.0, 90.0]));
-        assert_eq!(Part::Y.write(&Value::Pair([3.0, 0.0]), 9.0, Link::SameFactor), Value::Pair([9.0, 9.0]));
+        assert_eq!(Part::X.write(&scale, 25.0, Some(Tie::SameFactor)), Value::Pair([25.0, 50.0]));
+        assert_eq!(Part::Y.write(&scale, 90.0, Some(Tie::SameStep)), Value::Pair([40.0, 90.0]));
+        assert_eq!(Part::Y.write(&Value::Pair([3.0, 0.0]), 9.0, Some(Tie::SameFactor)), Value::Pair([3.0, 9.0]));
+        assert_eq!(Part::Y.write(&Value::Pair([0.0; 2]), 9.0, Some(Tie::SameFactor)), Value::Pair([9.0; 2]));
     }
 
     #[test]
     fn rotation_is_whole_turns_and_the_rest() {
         let rotation = Value::Number(-400.0);
         assert_eq!((Part::Turns.read(&rotation), Part::Degrees.read(&rotation)), (Some(-1.0), Some(-40.0)));
-        assert_eq!(Part::Turns.write(&rotation, 2.0, Link::Off), Value::Number(1040.0));
-        let typed = |was, turns| Part::Turns.write(&Value::Number(was), turns, Link::Off);
+        assert_eq!(Part::Turns.write(&rotation, 2.0, None), Value::Number(1040.0));
+        let typed = |was, turns| Part::Turns.write(&Value::Number(was), turns, None);
         assert_eq!((typed(-90.0, 1.0), typed(-90.0, 0.0)), (Value::Number(630.0), Value::Number(-90.0)));
         assert_eq!((typed(0.0, 2.5), typed(90.0, -1.0)), (Value::Number(900.0), Value::Number(-630.0)));
-        assert_eq!(Part::Degrees.write(&Value::Number(370.0), 90.0, Link::Off), Value::Number(450.0));
+        assert_eq!(Part::Degrees.write(&Value::Number(370.0), 90.0, None), Value::Number(450.0));
     }
 }

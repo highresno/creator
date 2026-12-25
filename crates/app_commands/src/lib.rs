@@ -101,6 +101,6 @@ pub use time_cmds::RangePart;
 pub use timeline::{Picked, PickedKey, Snap, TimelineTool, best_snap};
 pub use track_cmds::Switch;
 pub use typing::{CaretStep, Typed, Typing};
-pub use values::{Link, Part, frame_rates};
+pub use values::{Part, frame_rates};
 pub use view::{AXIS_KEYS, Guide, Operation, Shape, ViewSettings, Way};
 pub use view_tools::ViewTool;

@@ -29,6 +29,7 @@ pub use choice::choice_name;
 pub use color::{pick, pick_ink};
 use egui::{Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, UiBuilder, pos2, vec2};
 pub(crate) use font::style as font_style;
+pub use number::link_between;
 use number::{link_button, needs, number};
 use unfolded::small_picture;
 
@@ -206,7 +207,8 @@ impl Columns {
         self.pair.map(|[field, link]| 2.0 * field + link)
     }
 
-    fn pair(self, rect: Rect) -> [Rect; 3] {
+    /// The first box, the link button and the second box.
+    pub fn pair(self, rect: Rect) -> [Rect; 3] {
         let [field, link] = self.pair.unwrap_or([tokens::FIELD_WIDTH, tokens::TILE]);
         let right = rect.with_min_x(rect.right() - field);
         let between = Rect::from_min_max(pos2(right.left() - link, rect.top()), right.left_bottom());

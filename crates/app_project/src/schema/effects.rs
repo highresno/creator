@@ -74,12 +74,13 @@ const fn count(key: &'static str, default: f64, drag: f64) -> ParamSpec {
 }
 
 /// As on a layer.
-const fn moving(key: &'static str, linked_by: &'static str) -> ParamSpec {
-    ParamSpec::new(key, DefaultValue::Pair(0.0, 0.0)).unit(Unit::Pixels).linked_by(linked_by)
+const fn moving(key: &'static str, link: &'static str) -> ParamSpec {
+    ParamSpec::new(key, DefaultValue::Pair(0.0, 0.0)).unit(Unit::Pixels).moves_by(link)
 }
 
 /// From the middle of the layer.
-const CENTER: ParamSpec = pixel_pair("center", 0.0);
+const CENTER: ParamSpec = pixel_pair("center", 0.0).moves_by("center_linked");
+const CENTER_LINKED: ParamSpec = ParamSpec::link("center_linked", false);
 const ROTATION: ParamSpec = degrees("rotation");
 const RAMP: ParamSpec = ParamSpec::new("ramp", DefaultValue::BlackToWhite);
 const RAMP_BETWEEN: ParamSpec = ParamSpec::choice("ramp_between", &["linear", "smooth", "constant"], "linear");
@@ -174,6 +175,7 @@ pub static EFFECTS: &[ItemSpec] = &[
             ParamSpec::choice("radial_type", &["zoom", "spin"], "zoom"),
             percent("strength", 20.0, 0.0, 100.0),
             CENTER,
+            CENTER_LINKED,
             EDGES,
             CLIP,
         ],
@@ -315,7 +317,11 @@ pub static EFFECTS: &[ItemSpec] = &[
         key: "displace",
         category: "transform",
         params: &[
-            pixel_pair("displace_strength", 40.0).range(-2000.0, 2000.0).per_pixel(),
+            pixel_pair("displace_strength", 40.0)
+                .range(-2000.0, 2000.0)
+                .per_pixel()
+                .grows_by("displace_strength_linked"),
+            ParamSpec::link("displace_strength_linked", true),
             pixels("displace_size", 300.0).range(1.0, 10_000.0),
             level("displace_evolution", 0.0).feel(0.01, 0.05, 3),
             edges("transparent"),
@@ -326,10 +332,14 @@ pub static EFFECTS: &[ItemSpec] = &[
         key: "corner_pin",
         category: "transform",
         params: &[
-            pixel_pair("pin_top_left", 0.0),
-            pixel_pair("pin_top_right", 0.0),
-            pixel_pair("pin_bottom_left", 0.0),
-            pixel_pair("pin_bottom_right", 0.0),
+            pixel_pair("pin_top_left", 0.0).moves_by("pin_top_left_linked"),
+            ParamSpec::link("pin_top_left_linked", false),
+            pixel_pair("pin_top_right", 0.0).moves_by("pin_top_right_linked"),
+            ParamSpec::link("pin_top_right_linked", false),
+            pixel_pair("pin_bottom_left", 0.0).moves_by("pin_bottom_left_linked"),
+            ParamSpec::link("pin_bottom_left_linked", false),
+            pixel_pair("pin_bottom_right", 0.0).moves_by("pin_bottom_right_linked"),
+            ParamSpec::link("pin_bottom_right_linked", false),
         ],
     },
     ItemSpec {
@@ -346,8 +356,16 @@ pub static EFFECTS: &[ItemSpec] = &[
         key: "mirror_tile",
         category: "transform",
         params: &[
-            ParamSpec::new("tiles", DefaultValue::Pair(2.0, 2.0)).range(0.01, 100.0).feel(0.02, 1.0, 2),
-            ParamSpec::new("tile_offset", DefaultValue::Pair(0.0, 0.0)).unit(Unit::Percent).feel(0.5, 5.0, 0),
+            ParamSpec::new("tiles", DefaultValue::Pair(2.0, 2.0))
+                .range(0.01, 100.0)
+                .feel(0.02, 1.0, 2)
+                .grows_by("tiles_linked"),
+            ParamSpec::link("tiles_linked", true),
+            ParamSpec::new("tile_offset", DefaultValue::Pair(0.0, 0.0))
+                .unit(Unit::Percent)
+                .feel(0.5, 5.0, 0)
+                .moves_by("tile_offset_linked"),
+            ParamSpec::link("tile_offset_linked", false),
             ParamSpec::switch("tile_mirror", true),
         ],
     },
@@ -371,15 +389,15 @@ pub static EFFECTS: &[ItemSpec] = &[
         params: &[
             percent("opacity", 100.0, 0.0, 100.0).whole(),
             moving("anchor", "anchor_linked"),
-            ParamSpec::switch("anchor_linked", false).hidden(),
+            ParamSpec::link("anchor_linked", false),
             moving("position", "position_linked"),
-            ParamSpec::switch("position_linked", false).hidden(),
+            ParamSpec::link("position_linked", false),
             ParamSpec::new("scale", DefaultValue::Pair(100.0, 100.0))
                 .range(-1e4, 1e4)
                 .unit(Unit::Percent)
                 .feel(0.5, 5.0, 1)
-                .linked_by("scale_linked"),
-            ParamSpec::switch("scale_linked", true).hidden(),
+                .grows_by("scale_linked"),
+            ParamSpec::link("scale_linked", true),
             ROTATION.whole(),
         ],
     },
@@ -393,6 +411,7 @@ pub static EFFECTS: &[ItemSpec] = &[
             RAMP_BETWEEN,
             ParamSpec::number("ramp_size", 100.0).at_least(0.1).unit(Unit::Percent).feel(0.5, 5.0, 0),
             CENTER,
+            CENTER_LINKED,
             ROTATION,
         ],
     },
@@ -401,13 +420,15 @@ pub static EFFECTS: &[ItemSpec] = &[
         category: "generate",
         params: &[
             ParamSpec::choice("shape_type", &["rectangle", "ellipse", "polygon", "star"], "rectangle"),
-            pixel_pair("shape_size", 500.0).at_least(0.0),
+            pixel_pair("shape_size", 500.0).at_least(0.0).grows_by("shape_size_linked"),
+            ParamSpec::link("shape_size_linked", true),
             pixels("shape_round", 0.0).at_least(0.0).when(Shown::Is("shape_type", &["rectangle"])),
             pixels("shape_feather", 0.0).at_least(0.0),
             count("shape_sides", 5.0, 0.05).range(3.0, 64.0).when(Shown::Is("shape_type", &["polygon", "star"])),
             part("shape_depth", 0.5).when(Shown::Is("shape_type", &["star"])),
             ParamSpec::color("shape_color", WHITE),
             CENTER,
+            CENTER_LINKED,
             ROTATION,
         ],
     },
@@ -415,10 +436,12 @@ pub static EFFECTS: &[ItemSpec] = &[
         key: "checker",
         category: "generate",
         params: &[
-            pixel_pair("check_size", 100.0).at_least(1.0),
+            pixel_pair("check_size", 100.0).at_least(1.0).grows_by("check_size_linked"),
+            ParamSpec::link("check_size_linked", true),
             ParamSpec::color("color_a", WHITE),
             ParamSpec::color("color_b", BLACK),
             CENTER,
+            CENTER_LINKED,
             ROTATION,
         ],
     },
@@ -432,6 +455,7 @@ pub static EFFECTS: &[ItemSpec] = &[
             level("cell_evolution", 0.0).feel(0.01, 0.05, 3),
             count("cell_seed", 0.0, 0.1),
             CENTER,
+            CENTER_LINKED,
             ROTATION,
         ],
     },

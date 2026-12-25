@@ -41,6 +41,9 @@ pub struct Comp {
     pub id: CompId,
     pub name: Name,
     pub size: [u32; 2],
+    /// The link button between the two: one side grows as much as the other.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub size_linked: bool,
     pub fps: Fps,
     /// The part that is played and exported.
     pub range: Span,
@@ -625,6 +628,7 @@ impl Comp {
             id,
             name,
             size,
+            size_linked,
             fps,
             range,
             tracks,
@@ -637,6 +641,7 @@ impl Comp {
             ruler_guides,
         } = self;
         (id, name, size, fps, range) == (&other.id, &other.name, &other.size, &other.fps, &other.range)
+            && *size_linked == other.size_linked
             && (tracks, markers, groups) == (&other.tracks, &other.markers, &other.groups)
             && (filing, color_view, ruler_guides) == (&other.filing, &other.color_view, &other.ruler_guides)
             && is_like(masks, &other.masks, Mask::eq)

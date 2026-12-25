@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use app_commands::{App, Link, Part, Registry};
+use app_commands::{App, Part, Registry};
 use app_path::{Form, NewShape, add_shape};
 use app_project::content::Path;
 use app_project::{
@@ -196,13 +196,13 @@ fn only_the_number_that_follows_is_locked() {
     let driver = Driver { component: Some(0), source: turn, source_component: None };
     app.store.edit("set", app.place(), |e| e.add_driver(&scale, driver)).unwrap();
     assert_eq!([None, Some(0), Some(1)].map(|c| app.follows(&scale, c)), [true, true, false]);
-    assert!(app.link_of(&scale) != Link::Off && app.link_to_change(&scale) == Link::Off, "the other one stays");
+    assert!(app.link_of(&scale).is_some() && app.link_to_change(&scale).is_none(), "the other one stays");
     assert!(app.is_as_new(&scale, Some(1)));
     app.reset_part(&scale, Some(1)).unwrap();
     app.store.undo().unwrap();
     assert!(!app.follows(&scale, None), "putting back what is as new was no step");
     app.store.redo().unwrap();
-    app.set_value(&scale, |v| Part::Y.write(v, 40.0, Link::Off)).unwrap();
+    app.set_value(&scale, |v| Part::Y.write(v, 40.0, None)).unwrap();
     assert!(!app.is_as_new(&scale, Some(1)));
 }
 
@@ -238,4 +238,47 @@ fn what_one_side_follows_stays_when_the_other_gets_something_to_follow() {
     }
     let followed: Vec<_> = [0, 1].into_iter().map(|side| app.follows(&scale, Some(side))).collect();
     assert_eq!(followed, [true, true]);
+}
+
+#[test]
+fn a_size_keeps_its_shape_and_a_place_moves_as_far_when_linked() {
+    let (mut app, shapes) = squares(3);
+    let size = at(shapes[0], "size");
+    app.set_value(&at(shapes[0], "size_linked"), |_| Value::Bool(false)).unwrap();
+    app.set_value(&size, |_| Value::Pair([50.0, 100.0])).unwrap();
+    app.set_value(&at(shapes[0], "size_linked"), |_| Value::Bool(true)).unwrap();
+    let link = app.link_to_change(&size);
+    app.set_value(&size, |was| Part::X.write(was, 100.0, link)).unwrap();
+    assert_eq!(values(&app, &shapes, "size"), vec![Value::Pair([100.0, 200.0]); 3], "on all that are picked");
+    let place = at(shapes[0], "position");
+    assert_eq!(app.link_to_change(&place), None, "a place begins with each number alone");
+    app.set_value(&at(shapes[0], "position_linked"), |_| Value::Bool(true)).unwrap();
+    let link = app.link_to_change(&place);
+    app.drag_value(&place, |was| Part::Y.write(was, Part::Y.read(was).unwrap() + 7.0, link)).unwrap();
+    app.store.end_drag().unwrap();
+    let moved = [0.0, 100.0, 200.0].map(|x| Value::Pair([x + 7.0, 7.0]));
+    assert_eq!(values(&app, &shapes, "position"), moved);
+    app.store.undo();
+    assert_eq!(values(&app, &shapes, "position")[0], Value::Pair([0.0; 2]), "one step");
+}
+
+#[test]
+fn a_comp_keeps_its_shape_only_when_its_size_is_linked() {
+    let mut app = app(&["comp.new"]);
+    let comp = app.session.comp.unwrap();
+    let size = |app: &App| app.store.project().comp(comp).unwrap().size;
+    app.set_comp_size(comp, 0, 1920.0).unwrap();
+    app.set_comp_size(comp, 1, 1080.0).unwrap();
+    assert_eq!(size(&app), [1920, 1080], "one side alone");
+    app.link_comp_size(comp, true).unwrap();
+    app.set_comp_size(comp, 0, 1280.0).unwrap();
+    assert_eq!(size(&app), [1280, 720]);
+    app.drag_comp_size(comp, 1, 100.0).unwrap();
+    app.drag_comp_size(comp, 1, 360.0).unwrap();
+    app.store.end_drag().unwrap();
+    assert_eq!(size(&app), [1920, 1080], "counted from where the drag began");
+    app.store.undo();
+    app.store.undo();
+    app.store.undo();
+    assert!(!app.store.project().comp(comp).unwrap().size_linked);
 }
