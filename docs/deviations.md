@@ -4,6 +4,8 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | The end of a clip is taken up to 14 px inside it and 8 px beside it. The middle third of a short clip still moves it, and the middle third of a small gap still picks the gap | He often missed it, and said yes to it on a card | yes |
+| 2026-12-25 | While he drags the end of a clip with Selection, the clip shows the time of its source, also in the dark part, and that part has a dashed purple frame | He asked for it and said yes on a card | yes |
 | 2026-12-25 | A film with sound has its waveform on the clip, behind the name, in the same look as a sound. Mute audio dims it | He said yes to it on a card. He had to listen his way to where to cut (report 211) | yes |
 | 2026-12-25 | The app has one line at the top: his comps, layouts and updates stand on the line with minimize, maximize and close. The name of the project file is on the taskbar only | He said yes to it on a card. Two lines took room and said nothing | yes |
 | 2026-12-25 | A click on the empty space before a clip marks it, Shift or Ctrl adds more, and X, Delete, Shift+X or its menu closes it. Only that track moves, or all picked tracks when it is on one of them. When a clip is in the way it has an orange edge and nothing moves | He asked for it as in Premiere and said yes on a card. No new key | yes |

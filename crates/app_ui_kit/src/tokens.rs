@@ -268,7 +268,9 @@ pub const NAMES_WIDTH: f32 = 280.0;
 pub const TRACK: f32 = 48.0;
 pub const SUB_ROW: f32 = 22.0;
 pub const CLIP_INSET: f32 = 3.0;
-pub const TRIM_HIT: f32 = 10.0;
+/// How far from the end of a clip he takes hold of it: on the clip, and beside it.
+pub const TRIM_HIT: f32 = 14.0;
+pub const TRIM_BESIDE: f32 = 8.0;
 pub const TIME_MARGIN: f32 = 24.0;
 pub const KEY_SIZE: f32 = 9.0;
 pub const KEY_SIZE_SUM: f32 = 8.0;

@@ -251,7 +251,7 @@ fn trim_light(painter: &Painter, rect: Rect, end: End) {
 }
 
 /// The time in its own source. A still counts from its own beginning.
-fn source_ruler(painter: &Painter, sight: &Sight, layer: &Layer, rect: Rect) {
+pub fn source_ruler(painter: &Painter, sight: &Sight, layer: &Layer, rect: Rect) {
     let fps = sight.comp.fps;
     let has_time = matches!(layer.kind, LayerKind::Video { .. } | LayerKind::Audio { .. } | LayerKind::Comp { .. });
     let first = if has_time { layer.source_start * fps.per_second() } else { 0.0 };

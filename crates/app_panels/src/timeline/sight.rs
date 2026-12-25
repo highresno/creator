@@ -151,7 +151,32 @@ impl Sight {
         })
     }
 
+    /// What a press takes. Right beside a clip that is its end.
     pub fn hit(&self, app: &App, at: Pos2) -> Hit {
+        match self.under(app, at) {
+            free @ (Hit::Gap(_) | Hit::Nothing) if !self.ruler.contains(at) => {
+                self.end_beside(at).map_or(free, |(layer, end)| Hit::End(layer, end))
+            }
+            hit => hit,
+        }
+    }
+
+    /// The nearest end beside the pointer. The middle third of a gap stays free, so that he can pick the gap.
+    fn end_beside(&self, at: Pos2) -> Option<(LayerId, End)> {
+        let row = || self.clips.iter().filter(|c| c.rect.y_range().contains(at.y));
+        let before = row().filter(|c| c.rect.right() <= at.x).max_by(|a, b| a.rect.right().total_cmp(&b.rect.right()));
+        let after = row().filter(|c| c.rect.left() >= at.x).min_by(|a, b| a.rect.left().total_cmp(&b.rect.left()));
+        let begins = before.map(|c| c.rect.right()).or_else(|| Some(self.at(Frame(0))).filter(|zero| *zero <= at.x));
+        let gap = begins.zip(after).map_or(f32::INFINITY, |(begins, after)| after.rect.left() - begins);
+        let near = tokens::TRIM_BESIDE.min(gap / 3.0);
+        let end =
+            |clip: Option<&Clip>, far: f32, end| clip.filter(|c| far <= near && !c.locked).map(|c| (c.layer.id, end));
+        end(before, before.map_or(0.0, |c| at.x - c.rect.right()), End::Finish)
+            .or_else(|| end(after, after.map_or(0.0, |c| c.rect.left() - at.x), End::Start))
+    }
+
+    /// What the pointer is on.
+    pub fn under(&self, app: &App, at: Pos2) -> Hit {
         let picked = |m: &Marker| app.session.timeline.markers.contains(&m.id);
         if self.ruler.contains(at) {
             let markers = self.comp.markers.iter().map(|m| (m, self.marker(m, self.ruler)));

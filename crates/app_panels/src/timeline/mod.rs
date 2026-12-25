@@ -20,6 +20,7 @@ mod view;
 mod waves;
 
 use crate::{layer_menus, media_drop};
+use app_commands::cuts::Cut;
 use app_commands::timeline::{Aim, Over};
 use app_commands::{TimelineTool, ViewRequest};
 use app_project::{Comp, CompId, Span, Thing, TrackId};
@@ -425,10 +426,12 @@ impl Timeline {
     /// What the pointer lights up, and which clips show the time of their source.
     fn lit(&self, ui: &Ui, desk: &Desk, sight: &Sight, over: bool) -> clips::Lit {
         let mut lit = clips::Lit::default();
-        if let Some((_, plan)) = self.hand.cut() {
-            if desk.app.session.timeline.tool.cuts() {
-                lit.ruled = plan.iter().map(|b| b.layer).collect();
-            }
+        if let Some(hand::Doing::Cut { layers, cut, plan }) = self.hand.doing() {
+            lit.ruled = match cut {
+                // From the start, also those that can not go further.
+                Cut::Trim(_) => layers.iter().copied().collect(),
+                _ => plan.iter().map(|b| b.layer).collect(),
+            };
             return lit;
         }
         let at = ui.ctx().pointer_latest_pos().filter(|_| over && self.hand.doing().is_none());
@@ -437,20 +440,19 @@ impl Timeline {
         if let Hit::Key { key, .. } = hit {
             lit.key = Some(key);
         }
+        let tool = desk.app.session.timeline.tool;
+        if let (TimelineTool::Select, Hit::End(layer, end)) = (tool, hit) {
+            lit.end = Some((layer, end));
+        }
         let Some(clip) = sight.clip_at(at).filter(|c| !c.locked) else { return lit };
         let layer = clip.layer.id;
         lit.over = Some(layer);
-        let tool = desk.app.session.timeline.tool;
         if tool.cuts() {
             lit.ruled.insert(layer);
         }
-        lit.end = match (tool, hit) {
-            (TimelineTool::Select, Hit::End(_, end)) => Some((layer, end)),
-            (TimelineTool::Ripple | TimelineTool::Roll, _) => {
-                Some((layer, hand::nearer_end(sight, clip.layer.span, at.x)))
-            }
-            _ => None,
-        };
+        if matches!(tool, TimelineTool::Ripple | TimelineTool::Roll) {
+            lit.end = Some((layer, hand::nearer_end(sight, clip.layer.span, at.x)));
+        }
         lit
     }
 
@@ -574,7 +576,7 @@ fn clicked(ui: &Ui, desk: &mut Desk, sight: &Sight, click: &Click) {
 
 /// The right button picks what it is on when that was not picked, so the menu works on what he pointed at.
 fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
-    match sight.hit(&desk.app, at) {
+    match sight.under(&desk.app, at) {
         Hit::Marker(marker) | Hit::MarkerEnd(marker) => markers::open_menu(ui, desk, marker, at),
         Hit::Clip(_) | Hit::End(..) | Hit::Key { .. } if sight.clip_at(at).is_some() => {
             let clip = sight.clip_at(at).filter(|c| !c.picked).map(|c| c.layer.id);

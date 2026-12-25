@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 /// Three solids of 100 frames after each other in time, each on a track of its own. The lowest is at y 838 or so when
 /// the whole comp is shown; ask [`middle`].
-fn three() -> Bench {
+pub fn three() -> Bench {
     let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid", "layer.new_solid"]);
     let app = &mut bench.window().desk.app;
     let layers: Vec<_> = app.comp().unwrap().draw_order().iter().map(|l| l.id).collect();
@@ -26,22 +26,22 @@ fn three() -> Bench {
     bench
 }
 
-fn layers(bench: &mut Bench) -> Vec<Arc<Layer>> {
+pub fn layers(bench: &mut Bench) -> Vec<Arc<Layer>> {
     bench.window().desk.app.comp().unwrap().draw_order().into_iter().cloned().collect()
 }
 
-fn span(bench: &mut Bench, number: usize) -> [i64; 2] {
+pub fn span(bench: &mut Bench, number: usize) -> [i64; 2] {
     let span = layers(bench)[number].span;
     [span.start.0, span.end.0]
 }
 
 /// Where a frame is on the screen while the whole comp of 250 frames is shown.
-fn x(frame: i64) -> f32 {
+pub fn x(frame: i64) -> f32 {
     309.0 + frame as f32 * 1262.0 / 250.0
 }
 
 /// The middle of a track, counted from the lowest, of three.
-fn y(number: usize) -> f32 {
+pub fn y(number: usize) -> f32 {
     839.0 - 48.0 * number as f32
 }
 
