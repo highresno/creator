@@ -1,6 +1,7 @@
 //! What he is doing with the pointer among the clips: from the press, or from a command, until it is kept or dropped.
 //! Everything is counted from where it began, so nothing is lost on the way.
 
+use super::rows::Rows;
 use super::sight::{Hit, Sight, drawings};
 use super::view::nearest;
 use app_commands::cuts::{Becomes, Cut, End, plan};
@@ -55,6 +56,9 @@ struct Going {
     frame: f64,
     number: usize,
     height: f32,
+    /// The rows as they were then: a layer that leaves an open track takes its row away, and those under the pointer
+    /// must not change because of it.
+    rows: Rows,
     held: Option<Span>,
     /// Set when no button is held: it goes on until a click.
     modal: Option<Modal>,
@@ -123,6 +127,12 @@ impl Hand {
             Some(Doing::Cut { plan, cut, .. }) => Some((*cut, plan)),
             _ => None,
         }
+    }
+
+    /// He looks at another part of the tracks while he holds something.
+    pub fn looks(&mut self, by: f32) {
+        let rows = self.going.iter_mut().flat_map(|g| &mut g.rows.all);
+        rows.for_each(|r| r.top += by);
     }
 
     pub fn is_modal(&self) -> bool {
@@ -309,7 +319,7 @@ fn marker_span(app: &App, marker: MarkerId) -> Option<Span> {
 
 fn moving(sight: &Sight, layers: Vec<LayerId>, copies: bool) -> Doing {
     let place = |l: &LayerId| {
-        let layer = &sight.clip(*l)?.layer;
+        let layer = sight.comp.layer(*l)?;
         Some((layer.span, sight.comp.tracks.iter().position(|t| t.id == layer.track)?))
     };
     let (was, last) = (layers.iter().filter_map(place).collect(), Shift::default());
@@ -330,9 +340,13 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::Clip(l) | Hit::End(l, _) => app.session.picked.contains(l),
         Hit::Key { key, .. } => app.session.keys.contains(key),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.session.timeline.markers.contains(m),
-        Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => false,
+        Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => false,
     };
     if hit == Hit::Locked {
+        return None;
+    }
+    if let Hit::Pile(track) = hit {
+        app.open_tracks(&[track], true);
         return None;
     }
     // With Ctrl a drag draws a box, so a press has not picked anything yet. From an end or a marker it snaps.
@@ -351,7 +365,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::Key { .. } => Doing::Keys(app.picked_keys()),
         Hit::Marker(m) => Doing::Markers(app.markers_with(*m)),
         Hit::MarkerEnd(m) => Doing::Stretch(app.markers_with(*m)),
-        Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => return None,
+        Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => return None,
     };
     Some(Press {
         at,
@@ -373,7 +387,7 @@ fn pick(app: &mut App, hit: &Hit, more: bool) {
         Hit::Row(layer) if !more => app.pick_row(*layer),
         Hit::Gap(gap) => app.pick_gap(*gap, more),
         Hit::Nothing if !more => app.pick([]),
-        Hit::Row(_) | Hit::Nothing | Hit::Locked => {}
+        Hit::Row(_) | Hit::Pile(_) | Hit::Nothing | Hit::Locked => {}
     }
 }
 
@@ -417,7 +431,7 @@ fn tool_press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2, tool: Tim
                 let on = keys::fine(ctx) || Some(c.layer.track) == own;
                 !c.locked && on && c.layer.span.end.0 as f64 > from
             };
-            let mut found: BTreeSet<_> = sight.clips.iter().filter(after).map(|c| c.layer.id).collect();
+            let mut found: BTreeSet<_> = sight.layers.iter().filter(after).map(|c| c.layer.id).collect();
             if keys::in_steps(ctx) {
                 found.extend(app.session.picked.iter().copied());
             }
@@ -464,7 +478,7 @@ pub fn razor(ctx: &Context, app: &App, sight: &Sight, at: Pos2) -> Option<(Frame
         clip => clip == Some(id),
     };
     let inside = |c: &&super::sight::Clip| c.layer.span.has_inside(frame);
-    let cut: Vec<_> = sight.clips.iter().filter(|c| !c.locked && wanted(c.layer.id)).filter(inside).collect();
+    let cut: Vec<_> = sight.layers.iter().filter(|c| !c.locked && wanted(c.layer.id)).filter(inside).collect();
     let hit = keys::fine(ctx) || cut.iter().any(|c| Some(c.layer.id) == clip);
     (hit && !cut.is_empty()).then(|| (frame, cut.iter().map(|c| c.layer.id).collect()))
 }
@@ -478,6 +492,7 @@ impl Going {
             frame,
             number,
             height,
+            rows: sight.rows.clone(),
             held,
             modal,
             snapped: None,
@@ -503,7 +518,8 @@ impl Going {
                 self.snapped = Some(to);
             }
         }
-        let number = sight.number_at(at.y).unwrap_or(0);
+        let row = self.rows.at((at.y - sight.room.top()).max(0.0));
+        let number = row.map_or(0, |r| r.holds.number());
         let mut up = i64::try_from(number).unwrap_or(0) - i64::try_from(self.number).unwrap_or(0);
         match (self.modal.as_ref().and_then(|m| m.axis), typed) {
             // A number is for frames, with Y for tracks.
@@ -533,7 +549,9 @@ impl Going {
             Doing::Markers(ids) => app.move_markers(ids, by),
             Doing::Stretch(ids) => app.stretch_markers(ids, by),
             Doing::Cut { layers, cut, plan: now } => {
-                *now = app.comp().map_or_else(Vec::new, |comp| plan(app.store.project(), comp, layers, *cut, by));
+                *now = app.comp().map_or_else(Vec::new, |comp| {
+                    plan(app.store.project(), comp, layers, (*cut, by), &|t| app.is_open(t))
+                });
                 Ok(())
             }
             Doing::Box { was, adds, to } => {
@@ -570,7 +588,7 @@ impl Going {
             span: *span,
         };
         let clips: Vec<_> = layers.iter().zip(was).map(clip).collect();
-        app.stops(&clips, to, matches!(self.doing, Doing::Copy { .. }))
+        app.stops(&clips, to)
     }
 
     /// `+5f · T+1 · X`, and what he types as he types it.
@@ -647,10 +665,10 @@ impl Going {
 
 /// The clips a box touches, and the keys in it: on the rows of values, and the drawings on paint clips.
 fn in_box(sight: &Sight, drawn: Rect) -> (Vec<LayerId>, Vec<(LayerId, KeyId)>) {
-    let clips = sight.clips.iter().filter(|c| !c.locked && c.rect.intersects(drawn)).map(|c| c.layer.id);
+    let clips = sight.layers.iter().filter(|c| !c.locked && c.rect.intersects(drawn)).map(|c| c.layer.id);
     let rows = sight.values().filter(|(.., strip)| drawn.y_range().contains(strip.center().y));
     let rows = rows.map(|(clip, at, _)| (clip, sight.keys(clip, at)));
-    let own = sight.clips.iter().filter(|c| c.rect.intersects(drawn)).map(|c| (c, drawings(&c.layer)));
+    let own = sight.layers.iter().filter(|c| c.rect.intersects(drawn)).map(|c| (c, drawings(&c.layer)));
     let inside = |k: &&Key| drawn.x_range().contains(sight.at(k.frame));
     let keys = rows.chain(own).filter(|(clip, _)| !clip.locked);
     let keys = keys.flat_map(|(clip, all)| all.iter().filter(inside).map(|k| (clip.layer.id, k.id)));

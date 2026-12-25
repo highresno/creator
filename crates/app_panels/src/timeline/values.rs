@@ -94,9 +94,12 @@ fn names(ui: &mut Ui, desk: &mut Desk, parts: &[(Option<Thing>, String)], room: 
     left.min(room.right())
 }
 
-/// The layer's own name comes first where several stand on one track.
+/// The layer's own name comes first where several stand on one track, and none of them has a row.
 fn of_layer(desk: &Desk, sight: &Sight, clip: &Clip) -> Vec<(Option<Thing>, String)> {
-    let several = on_track(&desk.app, &sight.comp, clip.layer.track).len() > 1;
+    let number = sight.comp.tracks.iter().position(|t| t.id == clip.layer.track);
+    let row = number.and_then(|n| sight.rows.of_layer(n, clip.layer.id));
+    let has_row = row.is_some_and(|r| matches!(r.holds, Holds::Layer { .. }));
+    let several = !has_row && on_track(&desk.app, &sight.comp, clip.layer.track).len() > 1;
     let thing = Thing::Layer(clip.layer.id);
     several.then(|| (Some(thing), app_labels::thing(desk.app.store.project(), thing))).into_iter().collect()
 }

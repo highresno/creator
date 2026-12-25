@@ -1,7 +1,8 @@
-//! Where clips can go: over other clips never, and not on a locked track. Moving, copying and pasting all ask here.
+//! Where clips can go. What he drags goes anywhere but onto a locked track: on an open track it lies over the others, on
+//! a closed one it cuts what is under it. What a key steps, copies or pastes finds a place where nothing is in its way.
 
 use crate::{App, Notice};
-use app_project::{Comp, CompId, CopyTo, Edit, EditError, LayerId, Project, Span, Thing, TrackId};
+use app_project::{Comp, CompId, CopyTo, Edit, EditError, Laid, Lands, LayerId, Project, Span, Thing, TrackId};
 use app_time::Frame;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -30,33 +31,41 @@ pub fn clips_of(comp: &Comp, layers: &[LayerId]) -> Vec<Clip> {
     layers.iter().filter_map(clip).collect()
 }
 
-/// Is there room for all of them there? `moving` leave their own place, so those are not in the way. Above the top
-/// track there is always room: new tracks are made.
-pub fn fits(comp: &Comp, clips: &[Clip], shift: Shift, moving: &[LayerId]) -> bool {
-    clips.iter().all(|clip| clip.row + shift.up >= 0 && in_the_way(comp, clip, shift, moving).next().is_none())
+/// Is the track open? See [`App::is_open`].
+pub type IsOpen<'a> = &'a dyn Fn(TrackId) -> bool;
+
+/// Can they lie there without covering another clip that he does not see? `moving` leave their own place, so those are
+/// not in the way. Above the top track there is always room: new tracks are made.
+pub fn fits(comp: &Comp, clips: &[Clip], shift: Shift, moving: &[LayerId], open: IsOpen<'_>) -> bool {
+    can_go(comp, clips, shift) && !clips.iter().any(|clip| is_shut(comp, clip, shift, moving, open))
 }
 
-/// What stops a clip there: the track itself when it is locked, else other clips.
-fn in_the_way<'a>(
-    comp: &'a Comp,
-    clip: &Clip,
-    shift: Shift,
-    moving: &'a [LayerId],
-) -> impl Iterator<Item = Thing> + 'a {
-    let track = usize::try_from(clip.row + shift.up).ok().and_then(|row| comp.tracks.get(row));
-    let locked = track.filter(|t| t.locked).map(|t| Thing::Track(t.id));
-    let open = track.filter(|t| !t.locked).map(|t| t.id);
+/// No track under the lowest, and not onto a locked one.
+fn can_go(comp: &Comp, clips: &[Clip], shift: Shift) -> bool {
+    clips.iter().all(|clip| clip.row + shift.up >= 0 && track_on(comp, clip, shift).is_none_or(|t| !t.locked))
+}
+
+fn track_on<'a>(comp: &'a Comp, clip: &Clip, shift: Shift) -> Option<&'a app_project::Track> {
+    usize::try_from(clip.row + shift.up).ok().and_then(|row| comp.tracks.get(row))
+}
+
+/// Is another clip in the way there? Those it lies over already are not, as long as it stays on its track.
+fn is_shut(comp: &Comp, clip: &Clip, shift: Shift, moving: &[LayerId], open: IsOpen<'_>) -> bool {
+    let Some(track) = track_on(comp, clip, shift).filter(|t| !open(t.id)) else { return false };
     let span = clip.span.moved(shift.by);
-    let others = open.into_iter().flat_map(|_| comp.layers());
-    let others = others.filter(move |l| Some(l.track) == open && l.span.overlaps(span) && !moving.contains(&l.id));
-    locked.into_iter().chain(others.map(|l| Thing::Layer(l.id)))
+    let stays = shift.up == 0 && moving.contains(&clip.layer);
+    let is_met = |span: Span| stays && span.overlaps(clip.span);
+    let mut others = comp.layers().filter(|l| l.track == track.id && !moving.contains(&l.id));
+    others.any(|l| l.span.overlaps(span) && !is_met(l.span))
 }
 
 /// The first place at or after `from` tracks up where all of them fit together.
 fn first_room(comp: &Comp, clips: &[Clip], by: Frame, from: i64) -> Shift {
     let ups = from..from + i64::try_from(comp.tracks.len()).unwrap_or(0) + 1;
     let place = |up| Shift { by, up };
-    ups.map(place).find(|s| fits(comp, clips, *s, &[])).unwrap_or(place(i64::try_from(comp.tracks.len()).unwrap_or(0)))
+    ups.map(place)
+        .find(|s| fits(comp, clips, *s, &[], &|_| false))
+        .unwrap_or(place(i64::try_from(comp.tracks.len()).unwrap_or(0)))
 }
 
 /// The track on a row; those that are missing up to there are made.
@@ -83,11 +92,18 @@ pub fn step(app: &App, by: i64, up: i64) -> Option<Shift> {
         let most = i64::try_from(comp.tracks.len()).unwrap_or(0) + 1;
         (1..=most).map(|n| Shift { by: Frame(0), up: n * up.signum() }).collect()
     };
-    ways.into_iter().find(|s| fits(comp, &clips, *s, &targets))
+    ways.into_iter().find(|s| fits(comp, &clips, *s, &targets, &|t| app.is_open(t)))
 }
 
-/// Moves clips to a place that was found free.
-pub fn put(e: &mut Edit<'_>, comp: app_project::CompId, clips: &[Clip], shift: Shift) -> Result<(), EditError> {
+/// Moves clips. `lands` = what they do with the others there; the tracks he sees no rows of say so.
+pub fn put(
+    e: &mut Edit<'_>,
+    comp: CompId,
+    clips: &[Clip],
+    shift: Shift,
+    lands: &dyn Fn(TrackId) -> Lands,
+) -> Result<(), EditError> {
+    let before = e.project().comp(comp).cloned().ok_or(EditError::Missing("the comp"))?;
     for clip in clips {
         e.move_layer(clip.layer, shift.by)?;
         if shift.up != 0 {
@@ -95,7 +111,22 @@ pub fn put(e: &mut Edit<'_>, comp: app_project::CompId, clips: &[Clip], shift: S
             e.layer(clip.layer)?.track = track;
         }
     }
-    Ok(())
+    let is_moved = |l: &LayerId| clips.iter().any(|c| c.layer == *l);
+    let laid: Vec<Laid> = before.draw_order().iter().map(|l| l.id).filter(is_moved).map(|l| (l, None)).collect();
+    e.lay(&before, &laid, lands, Frame(0))
+}
+
+/// The copies of `clips`, laid as `lands` says. The first of them at the back.
+fn lay_copies(
+    e: &mut Edit<'_>,
+    before: &Comp,
+    clips: &[Clip],
+    made: &[LayerId],
+    lands: &dyn Fn(TrackId) -> Lands,
+) -> Result<(), EditError> {
+    let of = |l: LayerId| clips.iter().zip(made).find(|(c, _)| c.layer == l).map(|(_, new)| (*new, Some(l)));
+    let laid: Vec<Laid> = before.draw_order().iter().filter_map(|l| of(l.id)).collect();
+    e.lay(before, &laid, lands, Frame(0))
 }
 
 /// Copies of clips from this or an earlier state of the project. A copy that has a number gets a number of its own.
@@ -150,9 +181,29 @@ fn give_numbers(e: &mut Edit<'_>, comp: CompId, made: &[LayerId]) -> Result<(), 
 }
 
 impl App {
+    /// He sees a row for each layer on this track, and there they may lie over each other.
+    pub fn is_open(&self, track: TrackId) -> bool {
+        self.session.timeline.open.get(&track).copied().unwrap_or_default()
+    }
+
+    /// Shows a row for each layer on these tracks, or all of them on one. It changes nothing in the project.
+    pub fn open_tracks(&mut self, tracks: &[TrackId], open: bool) {
+        self.session.timeline.open.extend(tracks.iter().map(|t| (*t, open)));
+    }
+
+    /// The same for the track of an arrow he clicks: all picked ones when it is one of them.
+    pub fn toggle_open(&mut self, track: TrackId) {
+        self.open_tracks(&self.tracks_with(track), !self.is_open(track));
+    }
+
+    /// The open tracks now, for a change that must not ask again on the way.
+    pub(crate) fn opened(&self) -> BTreeSet<TrackId> {
+        let tracks = self.comp().into_iter().flat_map(|c| &c.tracks).map(|t| t.id);
+        tracks.filter(|t| self.is_open(*t)).collect()
+    }
+
     /// The clips follow the pointer: `to` is counted from where they were when the drag began, `last` is where they
-    /// are now. Without room they go as far as they can on the way: another time on the same track, or right against
-    /// what is in the way.
+    /// are now. They stop only at a locked track: then they go on in time on the track they are on.
     /// Gives back where they are after it.
     pub fn move_clips(&mut self, layers: &[LayerId], to: Shift, last: Shift) -> Result<Shift, EditError> {
         if !self.store.is_dragging() {
@@ -161,39 +212,44 @@ impl App {
             }
             self.store.begin_drag("step.move_layers", self.place())?;
         }
-        let comp = self.session.comp;
+        let (comp, open) = (self.session.comp, self.opened());
         self.store.drag(|e| {
             let id = comp.ok_or(EditError::Missing("the comp"))?;
             let home = e.project().comp(id).cloned().ok_or(EditError::Missing("the comp"))?;
             let clips = clips_of(&home, layers);
-            let shift = nearest(&home, &clips, to, last, layers);
-            put(e, id, &clips, shift)?;
+            let shift = nearest(&home, &clips, to, last);
+            if shift != Shift::default() {
+                put(e, id, &clips, shift, &|t| dropped_on(&open, t))?;
+            }
             Ok(shift)
         })
     }
 
-    /// Where copies of these would land: the same rule as moving, but the originals are in the way.
+    /// Where copies of these would land: the same rule as moving.
     pub fn room_for_copies(&self, layers: &[LayerId], to: Shift, last: Shift) -> Shift {
-        self.comp().map_or(last, |comp| nearest(comp, &clips_of(comp, layers), to, last, &[]))
+        self.comp().map_or(last, |comp| nearest(comp, &clips_of(comp, layers), to, last))
     }
 
-    /// The clips and the locked tracks that keep these from going where he wants them. `is_copy` = the originals stay, so
-    /// they are in the way too.
-    pub fn stops(&self, clips: &[Clip], to: Shift, is_copy: bool) -> BTreeSet<Thing> {
-        let moving: Vec<_> = clips.iter().filter(|_| !is_copy).map(|c| c.layer).collect();
+    /// The locked tracks that keep these from going where he wants them.
+    pub fn stops(&self, clips: &[Clip], to: Shift) -> BTreeSet<Thing> {
         let Some(comp) = self.comp() else { return BTreeSet::new() };
-        clips.iter().flat_map(|c| in_the_way(comp, c, to, &moving)).collect()
+        let on = clips.iter().filter_map(|c| track_on(comp, c, to));
+        on.filter(|t| t.locked).map(|t| Thing::Track(t.id)).collect()
     }
 
-    /// Copies clips to a place with room and picks the copies.
+    /// Copies clips to where he let go of them and picks the copies.
     pub fn copy_clips(&mut self, layers: &[LayerId], to: Shift) -> Result<(), EditError> {
         let Some(comp) = self.comp().cloned() else { return Ok(()) };
         let clips = clips_of(&comp, layers);
-        if !fits(&comp, &clips, to, &[]) {
+        if !can_go(&comp, &clips, to) {
             return Ok(());
         }
-        let from = std::sync::Arc::clone(self.store.project());
-        let made = self.store.edit("step.copy_layers", self.place(), |e| copy(e, &from, comp.id, &clips, to))?;
+        let (from, open) = (std::sync::Arc::clone(self.store.project()), self.opened());
+        let made = self.store.edit("step.copy_layers", self.place(), |e| {
+            let made = copy(e, &from, comp.id, &clips, to)?;
+            lay_copies(e, &comp, &clips, &made, &|t| dropped_on(&open, t))?;
+            Ok(made)
+        })?;
         self.pick_new(made);
         Ok(())
     }
@@ -277,35 +333,20 @@ impl App {
     }
 }
 
-fn nearest(comp: &Comp, clips: &[Clip], to: Shift, last: Shift, moving: &[LayerId]) -> Shift {
-    let beside = Shift { up: last.up, ..to };
-    let found = [to, beside].into_iter().find(|s| fits(comp, clips, *s, moving));
-    found.or_else(|| up_to(comp, clips, beside, last.by, moving)).unwrap_or(last)
+/// On an open track he sees that they lie over each other. On a closed one nothing may be hidden without him knowing.
+fn dropped_on(open: &BTreeSet<TrackId>, track: TrackId) -> Lands {
+    if open.contains(&track) { Lands::Over } else { Lands::Cuts }
 }
 
-/// From `to` back towards `from`: the first place where they fit, right against what is in the way.
-fn up_to(comp: &Comp, clips: &[Clip], to: Shift, from: Frame, moving: &[LayerId]) -> Option<Shift> {
-    // How far a clip can not go because of another one: more than this and less than that.
-    let mut shut = Vec::new();
-    for clip in clips {
-        let track = comp.tracks.get(usize::try_from(clip.row + to.up).ok()?);
-        let others = comp.layers().filter(|l| track.is_some_and(|t| t.id == l.track) && !moving.contains(&l.id));
-        shut.extend(others.map(|l| (l.span.start - clip.span.end, l.span.end - clip.span.start)));
-    }
-    let mut by = to.by;
-    if from < by {
-        shut.sort_by_key(|(_, end)| std::cmp::Reverse(*end));
-    } else {
-        shut.sort_by_key(|(start, _)| *start);
-    }
-    for (start, end) in shut {
-        if start < by && by < end {
-            by = if from < to.by { start } else { end };
-        }
-    }
-    let is_on_the_way = (from.min(to.by)..=from.max(to.by)).contains(&by);
-    let place = Shift { by, ..to };
-    (is_on_the_way && fits(comp, clips, place, moving)).then_some(place)
+/// Where there was room for them.
+pub(crate) fn stepped_on(open: &BTreeSet<TrackId>, track: TrackId) -> Lands {
+    if open.contains(&track) { Lands::Over } else { Lands::Beside }
+}
+
+/// Where a locked track is in the way they stay on the tracks they are on.
+fn nearest(comp: &Comp, clips: &[Clip], to: Shift, last: Shift) -> Shift {
+    let beside = Shift { up: last.up, ..to };
+    [to, beside].into_iter().find(|s| can_go(comp, clips, *s)).unwrap_or(last)
 }
 
 #[cfg(test)]
@@ -336,25 +377,88 @@ mod tests {
         clips_of(comp, &all).iter().map(|c| (c.row, c.span.start.0)).collect()
     }
 
+    /// Each track from the lowest, and the clips on it from the back.
+    fn read(app: &App) -> Vec<Vec<(i64, i64)>> {
+        let comp = app.comp().unwrap();
+        let on = |t: TrackId| comp.stack(t).iter().map(|l| (l.span.start.0, l.span.end.0)).collect();
+        comp.tracks.iter().map(|t| on(t.id)).collect()
+    }
+
     #[test]
-    fn dragged_clips_never_lie_over_others_and_go_back_when_it_is_undone() {
+    fn a_dragged_clip_cuts_what_is_under_it_and_one_undo_brings_it_back() {
         let (mut app, all) = clips(&[(0, 0, 50), (0, 60, 80), (1, 0, 80)]);
-        let (picked, mut last) = ([all[0]], Shift::default());
+        let (picked, mut last, before) = ([all[0]], Shift::default(), app.store.project().clone());
         let mut go = |app: &mut App, by, up| {
             last = app.move_clips(&picked, Shift { by: Frame(by), up }, last).unwrap();
-            places(app)[0]
+            read(app)
         };
-        assert_eq!(go(&mut app, 4, 0), (0, 4));
-        assert_eq!(go(&mut app, 20, 0), (0, 10), "in the way: it lies right against it");
-        assert_eq!(go(&mut app, 45, 0), (0, 10), "also when the pointer is far into it");
-        assert_eq!(go(&mut app, 80, 0), (0, 80), "past the other one there is room");
-        assert_eq!(go(&mut app, 75, 0), (0, 80), "and back it stops on that side");
-        assert_eq!(go(&mut app, 0, 1), (0, 0), "no room above: another time on its own track");
-        assert_eq!(go(&mut app, 0, 2), (2, 0), "a new track");
+        assert_eq!(go(&mut app, 4, 0)[0], [(4, 54), (60, 80)]);
+        assert_eq!(go(&mut app, 20, 0)[0], [(20, 70), (70, 80)]);
+        assert_eq!(go(&mut app, 40, 0)[0], [(40, 90)], "all of it is under");
+        assert_eq!(go(&mut app, 4, 0)[0], [(4, 54), (60, 80)], "back on the way: nothing was lost");
+        assert_eq!(go(&mut app, 10, 1), [vec![(60, 80)], vec![(0, 10), (10, 60), (60, 80)]]);
+        assert_eq!(go(&mut app, 0, 2)[2], [(0, 50)], "a new track");
+        assert_eq!(go(&mut app, 0, -1)[2], [(0, 50)], "there is nothing under the lowest");
         app.store.end_drag().unwrap();
-        assert_eq!(app.comp().unwrap().tracks.len(), 3);
         app.store.undo();
-        assert_eq!((places(&app)[0], app.comp().unwrap().tracks.len()), ((0, 0), 2));
+        assert!(app.store.project().same_content(&before));
+    }
+
+    #[test]
+    fn on_an_open_track_clips_lie_over_each_other() {
+        let (mut app, all) = clips(&[(0, 0, 50), (0, 60, 80), (1, 0, 80)]);
+        let tracks: Vec<_> = app.comp().unwrap().tracks.iter().map(|t| t.id).collect();
+        app.open_tracks(&tracks[..1], true);
+        let drop = |app: &mut App, layer: usize, by, up| {
+            app.move_clips(&[all[layer]], Shift { by: Frame(by), up }, Shift::default()).unwrap();
+            app.store.end_drag().unwrap();
+            read(app)
+        };
+        assert_eq!(drop(&mut app, 1, -65, 0)[0], [(0, 50), (-5, 15)], "it stays in front");
+        assert_eq!(drop(&mut app, 2, 0, -1)[0], [(0, 50), (-5, 15), (0, 80)], "what comes lies over them all");
+        assert_eq!(drop(&mut app, 0, 0, 1), [vec![(-5, 15), (0, 80)], vec![(0, 50)]]);
+        app.open_tracks(&tracks[..1], false);
+        assert_eq!(read(&app)[0], [(-5, 15), (0, 80)], "closing cuts nothing");
+    }
+
+    #[test]
+    fn a_copy_cuts_what_it_is_let_go_on_and_lies_right_over_its_own_on_an_open_track() {
+        let (mut app, all) = clips(&[(0, 0, 50), (0, 60, 80)]);
+        app.copy_clips(&all[..1], Shift { by: Frame(40), up: 0 }).unwrap();
+        assert_eq!(read(&app)[0], [(0, 40), (40, 90)]);
+        app.store.undo();
+        let track = app.comp().unwrap().tracks[0].id;
+        app.open_tracks(&[track], true);
+        app.copy_clips(&all[..1], Shift { by: Frame(40), up: 0 }).unwrap();
+        assert_eq!(read(&app)[0], [(0, 50), (40, 90), (60, 80)]);
+    }
+
+    #[test]
+    fn a_locked_track_is_in_the_way() {
+        let (mut app, all) = clips(&[(0, 0, 50), (1, 0, 80)]);
+        let high = app.comp().unwrap().tracks[1].id;
+        app.toggle_track(high, crate::Switch::Locked).unwrap();
+        let to = Shift { by: Frame(5), up: 1 };
+        let went = app.move_clips(&all[..1], to, Shift::default()).unwrap();
+        assert_eq!((went, read(&app)), (Shift { by: Frame(5), up: 0 }, vec![vec![(5, 55)], vec![(0, 80)]]));
+        let clip = clips_of(app.comp().unwrap(), &all[..1])[0];
+        assert_eq!(app.stops(&[clip], to).into_iter().collect::<Vec<_>>(), [Thing::Track(high)]);
+    }
+
+    #[test]
+    fn a_key_steps_a_clip_only_where_there_is_room() {
+        let (mut app, all) = clips(&[(0, 0, 50), (0, 52, 80), (1, 0, 80)]);
+        app.pick([all[0]]);
+        assert_eq!(step(&app, 5, 0), Some(Shift { by: Frame(2), up: 0 }));
+        assert_eq!(step(&app, 0, 1), Some(Shift { by: Frame(0), up: 2 }));
+        let tracks: Vec<_> = app.comp().unwrap().tracks.iter().map(|t| t.id).collect();
+        app.open_tracks(&tracks, true);
+        assert_eq!(step(&app, 5, 0), Some(Shift { by: Frame(5), up: 0 }));
+        assert_eq!(step(&app, 0, 1), Some(Shift { by: Frame(0), up: 1 }));
+        app.move_clips(&all[..1], Shift { by: Frame(10), up: 0 }, Shift::default()).unwrap();
+        app.store.end_drag().unwrap();
+        app.open_tracks(&tracks, false);
+        assert_eq!(step(&app, 5, 0), Some(Shift { by: Frame(5), up: 0 }), "it lies over that one already");
     }
 
     #[test]

@@ -145,6 +145,17 @@ impl Bench {
         })
     }
 
+    /// The same, for what stands in a column at the left.
+    pub fn find_left_of(&self, words: &str, right: f32) -> Option<Pos2> {
+        let shown = self.harness.output().shapes.iter().rev();
+        shown.filter(|one| one.clip_rect.is_positive()).find_map(|one| match &one.shape {
+            egui::Shape::Text(text) if text.galley.text() == words => {
+                Some(text.visual_bounding_rect().center()).filter(|at| at.x < right)
+            }
+            _ => None,
+        })
+    }
+
     /// The row with this label in the menu that stands open.
     pub fn choose(&mut self, label: &str) {
         let words = app_labels::text(label);

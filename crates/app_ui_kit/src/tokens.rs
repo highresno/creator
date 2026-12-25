@@ -265,6 +265,16 @@ pub const WINDOW_EDGE: f32 = 5.0;
 pub const NAMES_WIDTH: f32 = 280.0;
 pub const TRACK: f32 = 48.0;
 pub const SUB_ROW: f32 = 22.0;
+/// The name of an open track, and how much of a track a layer in it is high.
+pub const HEAD_ROW: f32 = 28.0;
+pub const LAYER_ROW: f32 = 40.0 / 48.0;
+/// The striped edge of what lies under a clip, and how much of a low clip it may be.
+pub const UNDER: f32 = 11.0;
+pub const UNDER_MOST: f32 = 0.3;
+/// The place for how many lie under a clip.
+pub const PILE_WIDTH: f32 = 30.0;
+/// The bar that stands for the clips of an open track beside its name.
+pub const HEAD_BAR: f32 = 5.0;
 pub const CLIP_INSET: f32 = 3.0;
 /// How far from the end of a clip he takes hold of it: on the clip, and beside it.
 pub const TRIM_HIT: f32 = 14.0;

@@ -275,7 +275,20 @@ impl Edit<'_> {
         let seen = layers.iter().rev().find(|l| !before.is_muted(l));
         let top = seen.or(layers.last()).ok_or(EditError::Missing("the layer"))?.track;
         let free = self.project.comp(comp).is_some_and(|c| c.is_free(top, span, None));
-        if free { Ok(top) } else { self.add_track(comp, Some(top)) }
+        if free {
+            return Ok(top);
+        }
+        let new = self.add_track(comp, Some(top))?;
+        // What lay in front of it on the same track still does.
+        let stays = |l: &LayerId| self.project.layer(*l).is_some_and(|l| l.track == top);
+        let stack = before.stack(top);
+        let front = stack.iter().rev().take_while(|l| !layers.iter().any(|own| own.id == l.id));
+        let mut upper: Vec<_> = front.map(|l| l.id).filter(stays).collect();
+        upper.reverse();
+        if upper.iter().any(|l| before.layer(*l).is_some_and(|l| l.span.overlaps(span))) {
+            self.lift(comp, &upper, new)?;
+        }
+        Ok(new)
     }
 }
 

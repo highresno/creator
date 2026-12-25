@@ -1,11 +1,12 @@
 //! Cutting, trimming, copying and stepping clips. Cuts work on the picked clips under the playhead, else on the clip
 //! there on the track under the pointer; never on one on another track.
 
-use crate::cuts::{Cut, End, plan};
+use crate::cuts::{Cut, End, apply, plan};
 use crate::needs::{Reason, when};
 use crate::{ActsOn, App, Command, Need, Notice, room};
 use app_project::{Comp, EditError, Layer, LayerId, Span, Thing, TrackId};
 use app_time::Frame;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub fn commands() -> Vec<Command> {
@@ -91,8 +92,12 @@ fn under_playhead(app: &App) -> Vec<LayerId> {
     if !picked.is_empty() {
         return picked;
     }
-    let track = aimed_track(app);
-    all.iter().filter(|l| Some(l.track) == track).map(|l| l.id).collect()
+    let Some((comp, track)) = app.comp().zip(aimed_track(app)) else { return Vec::new() };
+    // Of those that lie over each other: the one he points at when each has a row, else the one he sees.
+    let here: Vec<_> = comp.stack(track).into_iter().filter(|l| all.iter().any(|a| a.id == l.id)).collect();
+    let pointed = here.iter().find(|l| app.is_open(track) && app.session.pointed.layer == Some(l.id));
+    let one = pointed.or_else(|| here.iter().rev().find(|l| !comp.is_muted(l))).or(here.last());
+    one.map(|l| l.id).into_iter().collect()
 }
 
 fn spans(app: &App, layers: &[LayerId]) -> Vec<Span> {
@@ -136,16 +141,22 @@ impl App {
 fn trim(app: &mut App, step: &'static str, cut: Cut) -> Result<(), EditError> {
     let (layers, frame) = (under_playhead(app), app.session.frame);
     let Some(comp) = app.comp().cloned() else { return Ok(()) };
-    let project = Arc::clone(app.store.project());
     let by = |l: &LayerId| {
         let span = comp.layer(*l)?.span;
         let from = if matches!(cut, Cut::Trim(End::Start) | Cut::Ripple(End::Start)) { span.start } else { span.end };
         Some(frame - from)
     };
-    // Only one clip on a track can be under the playhead, so none is in the way of another.
-    let changes: Vec<_> =
-        layers.iter().filter_map(|l| Some(plan(&project, &comp, &[*l], cut, by(l)?))).flatten().collect();
-    app.store.edit(step, app.place(), |e| changes.iter().try_for_each(|c| c.apply(e)))
+    // The playhead is inside each of them, so a trim meets nothing, and one that is hidden there is cut there too.
+    let is_trim = matches!(cut, Cut::Trim(_));
+    let open = app.opened();
+    app.store.edit(step, app.place(), |e| {
+        layers.iter().filter_map(|l| Some((*l, by(l)?))).try_for_each(|(layer, by)| {
+            let now = e.project().clone();
+            let Some(comp) = now.comp(comp.id) else { return Ok(()) };
+            let changes = plan(&now, comp, &[layer], (cut, by), &|t| is_trim || open.contains(&t));
+            apply(e, &changes, &open)
+        })
+    })
 }
 
 fn can_delete(app: &App) -> Result<(), Reason> {
@@ -193,15 +204,42 @@ fn can_close(app: &App) -> Result<(), Reason> {
     app.has_room_to_close(&gaps)
 }
 
-/// How much was taken away before each clip that stays, on its own track.
-fn closed_up(comp: &Comp, gone: &[LayerId]) -> Vec<(LayerId, Frame)> {
-    let gone: Vec<_> = gone.iter().filter_map(|l| comp.layer(*l)).collect();
-    let before = |l: &Layer| {
-        let on = gone.iter().filter(|g| g.track == l.track && g.span.end <= l.span.start);
-        Frame(on.map(|g| (g.span.end - g.span.start).0).sum())
-    };
-    let stays = comp.layers().filter(|l| !gone.iter().any(|g| g.id == l.id));
-    stays.map(|l| (l.id, before(l))).filter(|(_, by)| *by != Frame(0)).collect()
+/// How far each clip that stays goes to the left on its own track. What lay over one that goes, and began before its end,
+/// stays; nothing comes to lie under that on a closed track.
+fn closed_up(comp: &Comp, gone: &[LayerId], open: &BTreeSet<TrackId>) -> Vec<(LayerId, Frame)> {
+    let mut out = Vec::new();
+    for track in &comp.tracks {
+        let (go, stay): (Vec<_>, Vec<_>) =
+            comp.stack(track.id).into_iter().map(|l| (l.id, l.span)).partition(|(id, _)| gone.contains(id));
+        let mut stay: Vec<_> = stay.into_iter().map(|(id, span)| (id, span, span)).collect();
+        // From the right, so those on the left are where they were.
+        for hole in whole(go.into_iter().map(|(_, span)| span).collect()).into_iter().rev() {
+            let after = |s: &Span| s.start >= hole.end;
+            let ends = stay.iter().filter(|(_, was, _)| !after(was)).map(|(_, _, now)| now.end).max();
+            let first = stay.iter().filter(|(_, was, _)| after(was)).map(|(_, _, now)| now.start).min();
+            let least = if open.contains(&track.id) { hole.start } else { hole.start.max(ends.unwrap_or(hole.start)) };
+            let far = first.map_or(Frame(0), |first| (hole.end - hole.start).min(first - least)).max(Frame(0));
+            for (_, _, now) in stay.iter_mut().filter(|(_, was, _)| after(was)) {
+                *now = now.moved(Frame(0) - far);
+            }
+        }
+        out.extend(stay.iter().map(|(id, was, now)| (*id, was.start - now.start)));
+    }
+    out.retain(|(_, by)| *by != Frame(0));
+    out
+}
+
+/// The same times, with those that lie over each other made one.
+fn whole(mut spans: Vec<Span>) -> Vec<Span> {
+    spans.sort_by_key(|s| s.start);
+    let mut out: Vec<Span> = Vec::new();
+    for span in spans {
+        match out.last_mut().filter(|last| last.overlaps(span)) {
+            Some(last) => last.end = last.end.max(span.end),
+            None => out.push(span),
+        }
+    }
+    out
 }
 
 fn ripple_delete(app: &mut App) -> Result<(), EditError> {
@@ -213,12 +251,15 @@ fn ripple_delete(app: &mut App) -> Result<(), EditError> {
         return app.close_gaps(&app.gaps_to_close());
     }
     let Some(comp) = app.comp().cloned() else { return Ok(()) };
-    let moved = closed_up(&comp, &gone);
+    let open = app.opened();
+    let moved = closed_up(&comp, &gone, &open);
     let bare = left_bare(app);
     let things: Vec<_> = gone.into_iter().map(Thing::Layer).collect();
     app.store.edit("layer.ripple_delete", app.place(), |e| {
         e.remove(&things, frame)?;
-        moved.iter().try_for_each(|(l, by)| e.move_layer(*l, Frame(0) - *by))
+        e.keep_places(comp.id, &|t| open.contains(&t), |e| {
+            moved.iter().try_for_each(|(l, by)| e.move_layer(*l, Frame(0) - *by))
+        })
     })?;
     app.pick([]);
     app.notices.extend(bare);
@@ -240,7 +281,10 @@ fn has_track(app: &App, up: i64) -> Result<(), Reason> {
 fn to_track(app: &mut App, step: &'static str, up: i64) -> Result<(), EditError> {
     let (Some(shift), Some(comp)) = (room::step(app, 0, up), app.comp().cloned()) else { return Ok(()) };
     let clips = room::clips_of(&comp, &app.targets());
-    app.store.edit_joined(step, app.place(), app.held_key, |e| room::put(e, comp.id, &clips, shift))
+    let open = app.opened();
+    app.store.edit_joined(step, app.place(), app.held_key, |e| {
+        room::put(e, comp.id, &clips, shift, &|t| room::stepped_on(&open, t))
+    })
 }
 
 /// On the track under the pointer, else the topmost one.
@@ -340,6 +384,29 @@ mod tests {
         aim(&mut app, 55);
         registry.run("layer.ripple_delete", &mut app).unwrap();
         assert_eq!(all_spans(&app), [(0, 50), (50, 60)]);
+    }
+
+    #[test]
+    fn what_lies_over_a_clip_that_goes_stays_and_nothing_hides_under_it() {
+        // The second reaches 10 frames past the end of the first.
+        let spans = [(0, 50), (40, 60), (60, 90), (100, 120)];
+        let (mut app, clips, registry) = row(&spans);
+        app.pick([clips[0]]);
+        registry.run("layer.ripple_delete", &mut app).unwrap();
+        assert_eq!(all_spans(&app), [(40, 60), (60, 90), (100, 120)]);
+        registry.run("edit.undo", &mut app).unwrap();
+        app.pick([clips[0], clips[1]]);
+        registry.run("layer.ripple_delete", &mut app).unwrap();
+        assert_eq!(all_spans(&app), [(0, 30), (40, 60)], "the time of both goes once");
+    }
+
+    #[test]
+    fn a_trim_to_the_playhead_also_works_under_another_clip() {
+        let (mut app, clips, registry) = row(&[(0, 50), (30, 60)]);
+        app.pick([clips[0]]);
+        app.go_to(Frame(40));
+        registry.run("layer.trim_end", &mut app).unwrap();
+        assert_eq!(all_spans(&app), [(0, 40), (30, 60)]);
     }
 
     #[test]

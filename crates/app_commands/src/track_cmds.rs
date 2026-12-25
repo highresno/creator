@@ -2,7 +2,7 @@
 
 use crate::needs::{Reason, when};
 use crate::{ActsOn, App, Command, Need, ViewRequest};
-use app_project::{Edit, EditError, Layer, Thing, Track, TrackId};
+use app_project::{Between, Edit, EditError, Layer, LayerId, Thing, Track, TrackId};
 use std::sync::Arc;
 
 pub fn commands() -> Vec<Command> {
@@ -11,6 +11,12 @@ pub fn commands() -> Vec<Command> {
     vec![
         picked("track.hidden", Need::Check(some_track), |app| toggle(app, Switch::Hidden)),
         picked("track.locked", Need::Check(some_track), |app| toggle(app, Switch::Locked)),
+        Command::new("track.open", Need::Check(some_layers), ActsOn::NotLayers, |app| {
+            let tracks = app.picked_tracks();
+            let open = tracks.iter().any(|t| app.is_open(*t));
+            app.open_tracks(&tracks, !open);
+            Ok(())
+        }),
         picked("track.colour", Need::Check(some_track), |app| {
             app.requests.push(ViewRequest::TrackColors);
             Ok(())
@@ -45,6 +51,13 @@ impl Switch {
 fn some_track(app: &App) -> Result<(), Reason> {
     Need::Comp.check(app)?;
     when(!app.picked_tracks().is_empty(), "no_track_selected")
+}
+
+/// A track with one layer looks the same open and closed.
+fn some_layers(app: &App) -> Result<(), Reason> {
+    some_track(app)?;
+    let several = |t: &TrackId| app.comp().is_some_and(|c| c.stack(*t).len() > 1);
+    when(app.picked_tracks().iter().any(several), "one_layer_on_track")
 }
 
 /// Any one on = turn all off, so they always end up the same.
@@ -99,6 +112,18 @@ impl App {
             e.track(id)?.color.clone_from(&color);
             Ok(())
         })
+    }
+
+    /// Puts layers between two rows. The tracks that come of it are open as the one they were a part of.
+    pub fn put_layers(&mut self, layers: &[LayerId], to: Between) -> Result<(), EditError> {
+        let Some(comp) = self.comp().cloned() else { return Ok(()) };
+        self.store.edit("step.move_layers", self.place(), |e| e.put_between(comp.id, layers, to))?;
+        let made = self.comp().into_iter().flat_map(|c| &c.tracks).map(|t| t.id);
+        let made: Vec<_> = made.filter(|t| comp.track(*t).is_none()).collect();
+        if let Between::Layers(track, _) = to {
+            self.open_tracks(&made, self.is_open(track));
+        }
+        Ok(())
     }
 
     /// Puts tracks at another place in the pile, with their clips, name, colour and switches. `at` counts the tracks

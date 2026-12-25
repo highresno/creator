@@ -1,25 +1,48 @@
 //! Where everything in the rows is now: the ONE answer for drawing and for the pointer. Clips stand here as they are
 //! shown, which while he trims is as they will be.
 
-use super::rows::{Holds, Row, Rows};
+use super::covered::{Piece, pieces, runs};
+use super::rows::{Holds, Row, Rows, is_unfolded};
 use super::view::View;
 use app_commands::cuts::{Becomes, Cut, End};
 use app_commands::value_rows::ValueRow;
 use app_commands::{App, Gap};
-use app_project::{Address, Comp, Key, KeyId, Layer, LayerId, LayerKind, Marker, MarkerId, Project, Prop, Span, Thing};
+use app_project::{
+    Address, Comp, Key, KeyId, Layer, LayerId, LayerKind, Marker, MarkerId, Project, Prop, Span, Thing, TrackId,
+};
 use app_time::Frame;
 use app_ui_kit::paint::{dashes, hairline};
-use app_ui_kit::{Painter, Pos2, Rect, pos2, tokens};
-use std::collections::BTreeMap;
+use app_ui_kit::{Painter, Pos2, Rect, pos2, tokens, vec2};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
+#[derive(Clone)]
 pub struct Clip {
     pub layer: Arc<Layer>,
     pub rect: Rect,
+    /// Where he takes hold of its start and its end is at the edges of this part.
+    pub ends: [bool; 2],
+    /// The clip is seen here for the first time from the left, so its name stands here.
+    pub is_first: bool,
+    /// How much of its lower edge shows what lies under it.
+    pub low: f32,
     pub picked: bool,
     pub active: bool,
     pub locked: bool,
     pub muted: bool,
+}
+
+/// The edge of a clip that lies under another one on the same row.
+pub struct Under {
+    pub layer: LayerId,
+    pub rect: Rect,
+}
+
+/// More than one lies under a clip here.
+pub struct Pile {
+    pub track: TrackId,
+    pub count: usize,
+    pub rect: Rect,
 }
 
 pub struct Sight {
@@ -31,8 +54,13 @@ pub struct Sight {
     pub room: Rect,
     /// Above it, with the markers of the comp on its bottom edge.
     pub ruler: Rect,
-    /// From the bottom up.
+    /// What is seen of the clips, from the bottom up. On a track that is not open one clip may lie over others: then it
+    /// may be here in several parts, or not at all.
     pub clips: Vec<Clip>,
+    /// Each layer once, as a whole.
+    pub layers: Vec<Clip>,
+    pub under: Vec<Under>,
+    pub piles: Vec<Pile>,
 }
 
 /// What is under the pointer.
@@ -48,6 +76,8 @@ pub enum Hit {
     },
     End(LayerId, End),
     Clip(LayerId),
+    /// The number of clips under another one.
+    Pile(TrackId),
     /// Beside the keys on a row of values.
     Row(LayerId),
     /// The empty space before a clip.
@@ -75,25 +105,84 @@ impl Sight {
             room,
             ruler,
             clips: Vec::new(),
+            layers: Vec::new(),
+            under: Vec::new(),
+            piles: Vec::new(),
         };
-        let numbers: BTreeMap<_, _> = comp.tracks.iter().enumerate().map(|(number, t)| (t.id, number)).collect();
-        for layer in comp.draw_order().into_iter().filter(|l| app.is_listed(l.id)) {
-            let Some(number) = numbers.get(&layer.track).copied() else { continue };
-            let shown = match (cut, plan.iter().find(|b| b.layer == layer.id)) {
-                (Some(cut), Some(becomes)) => Arc::new(becomes.preview(layer, comp.fps, cut)),
-                _ => Arc::clone(layer),
-            };
-            let Some(rect) = sight.place(shown.span, number) else { continue };
-            sight.clips.push(Clip {
-                rect,
-                picked: app.session.picked.contains(&layer.id),
-                active: app.session.active == Some(layer.id),
-                locked: comp.is_locked(layer),
-                muted: comp.is_muted(layer),
-                layer: shown,
-            });
+        let mut tracks = comp.by_track();
+        for (number, track) in comp.tracks.iter().enumerate() {
+            let on = tracks.remove(&track.id).unwrap_or_default();
+            let first = sight.layers.len();
+            for layer in on.into_iter().filter(|l| app.is_listed(l.id)) {
+                let shown = match (cut, plan.iter().find(|b| b.layer == layer.id)) {
+                    (Some(cut), Some(becomes)) => Arc::new(becomes.preview(layer, comp.fps, cut)),
+                    _ => Arc::clone(layer),
+                };
+                let Some(rect) = sight.place(shown.span, number, Some(layer.id)) else { continue };
+                sight.layers.push(Clip {
+                    rect,
+                    ends: [true; 2],
+                    is_first: true,
+                    low: 0.0,
+                    picked: app.session.picked.contains(&layer.id),
+                    active: app.session.active == Some(layer.id),
+                    locked: track.locked,
+                    muted: comp.is_muted(layer),
+                    layer: shown,
+                });
+            }
+            let on = sight.layers.get(first..).unwrap_or_default();
+            if is_unfolded(app, track.id, on.len()) || !lie_over(on) {
+                sight.clips.extend(on.to_vec());
+            } else {
+                sight.one_over_the_other(track.id, first);
+            }
         }
         sight
+    }
+
+    /// The clips of a track from `first` on, in one row: what is seen of each, and the edges of what lies under.
+    fn one_over_the_other(&mut self, track: TrackId, first: usize) {
+        let on = self.layers.get(first..).unwrap_or_default().to_vec();
+        let pieces = pieces(&on.iter().map(|c| (c.layer.span, !c.layer.muted)).collect::<Vec<_>>());
+        let mut seen = BTreeSet::new();
+        for (span, parts) in runs(&pieces) {
+            let Some(clip) = parts.first().and_then(|p| on.get(p.top)) else { continue };
+            let rect = self.across(span, clip.rect);
+            let low = if parts.iter().any(|p| !p.under.is_empty()) {
+                (rect.height() * tokens::UNDER_MOST).min(tokens::UNDER).round()
+            } else {
+                0.0
+            };
+            let ends = [End::Start, End::Finish].map(|end| {
+                let (at, own) = (seen_end(&on, clip, end), if end == End::Start { span.start } else { span.end });
+                at == own
+            });
+            self.clips.push(Clip { rect, ends, is_first: seen.insert(clip.layer.id), low, ..clip.clone() });
+            for piece in parts {
+                let Some(under) = piece.under.first().and_then(|i| on.get(*i)) else { continue };
+                let rect = self.across(piece.span, rect);
+                self.under.push(Under { layer: under.layer.id, rect: rect.with_min_y(rect.bottom() - low) });
+            }
+            self.piles.extend(self.pile(track, parts, rect));
+        }
+    }
+
+    /// The most that lie under the clip somewhere, at its right end when there is room, but
+    /// not where he takes hold of the end.
+    fn pile(&self, track: TrackId, parts: &[Piece], rect: Rect) -> Option<Pile> {
+        let count = parts.iter().map(|p| p.under.len()).max().filter(|n| *n > 1)?;
+        let place = rect.intersect(self.room);
+        let size = vec2(tokens::PILE_WIDTH, tokens::CONTROL_TINY.min(rect.height() * (1.0 - tokens::UNDER_MOST)));
+        let gap = tokens::HAIRLINE * 2.0;
+        let room = Rect::from_min_size(pos2(place.right() - tokens::TRIM_HIT - gap - size.x, place.top() + gap), size);
+        (place.width() > 2.0 * size.x).then_some(Pile { track, count, rect: room })
+    }
+
+    /// As high as `on`, from the start of a time to its end.
+    fn across(&self, span: Span, on: Rect) -> Rect {
+        let (left, right) = (self.at(span.start), self.at(span.end));
+        on.with_min_x(left).with_max_x(right.max(left + 2.0))
     }
 
     pub fn x(&self, frame: f64) -> f32 {
@@ -114,9 +203,10 @@ impl Sight {
         Rect::from_min_max(pos2(self.room.left(), top), pos2(self.room.right(), top + row.height))
     }
 
-    /// Where a clip of this length on this track would be.
-    pub fn place(&self, span: Span, number: usize) -> Option<Rect> {
-        let row = self.rows.clips(number)?;
+    /// Where a clip of this length on this track would be: on an open one in the row of the layer, when it has one there.
+    pub fn place(&self, span: Span, number: usize, layer: Option<LayerId>) -> Option<Rect> {
+        let own = layer.and_then(|l| self.rows.of_layer(number, l));
+        let row = own.or_else(|| self.rows.of_track(number))?;
         let (left, right) = (self.at(span.start), self.at(span.end));
         let top = self.room.top() + row.top + tokens::CLIP_INSET;
         let bottom = top + row.height - 2.0 * tokens::CLIP_INSET - tokens::HAIRLINE;
@@ -129,11 +219,13 @@ impl Sight {
     }
 
     pub fn clip(&self, layer: LayerId) -> Option<&Clip> {
-        self.clips.iter().find(|c| c.layer.id == layer)
+        self.layers.iter().find(|c| c.layer.id == layer)
     }
 
+    /// On the striped edge that is the clip under the one he sees.
     pub fn clip_at(&self, at: Pos2) -> Option<&Clip> {
-        self.clips.iter().rev().find(|c| c.rect.contains(at))
+        let under = self.under.iter().find(|u| u.rect.contains(at)).and_then(|u| self.clip(u.layer));
+        under.or_else(|| self.clips.iter().rev().find(|c| c.rect.contains(at)))
     }
 
     /// The keys on a row under a clip. Those of a mask or a graph stay where they are when the clip is moved.
@@ -182,9 +274,15 @@ impl Sight {
             let markers = self.comp.markers.iter().map(|m| (m, self.marker(m, self.ruler)));
             return marker_hit(markers, picked, at).unwrap_or(Hit::Nothing);
         }
+        if let Some(pile) = self.piles.iter().find(|p| p.rect.contains(at)) {
+            return Hit::Pile(pile.track);
+        }
         if let Some(clip) = self.clip_at(at) {
             if clip.locked {
                 return Hit::Locked;
+            }
+            if self.under.iter().any(|u| u.rect.contains(at)) {
+                return Hit::Clip(clip.layer.id);
             }
             let markers = clip.layer.shown_markers().map(|m| (m, self.marker(m, clip.rect)));
             if let Some(hit) = marker_hit(markers, picked, at) {
@@ -195,8 +293,8 @@ impl Sight {
             }
             let near = tokens::TRIM_HIT.min(clip.rect.width() / 3.0);
             return match () {
-                () if at.x < clip.rect.left() + near => Hit::End(clip.layer.id, End::Start),
-                () if at.x > clip.rect.right() - near => Hit::End(clip.layer.id, End::Finish),
+                () if clip.ends[0] && at.x < clip.rect.left() + near => Hit::End(clip.layer.id, End::Start),
+                () if clip.ends[1] && at.x > clip.rect.right() - near => Hit::End(clip.layer.id, End::Finish),
                 () => Hit::Clip(clip.layer.id),
             };
         }
@@ -212,6 +310,7 @@ impl Sight {
         let on_row = self.rows.at(at.y - self.room.top());
         match on_row.map(|r| &r.holds) {
             Some(Holds::Values { layer, .. }) => Hit::Row(*layer),
+            Some(Holds::Head { .. } | Holds::Layer { .. }) => Hit::Nothing,
             Some(Holds::Clips { number, .. }) => {
                 let track = self.comp.tracks.get(*number);
                 let gap = track.and_then(|t| app.gap_at(t.id, Frame(self.frame(at.x).floor() as i64)));
@@ -243,6 +342,23 @@ impl Sight {
     pub fn frames(&self, pixels: f32) -> f64 {
         f64::from(pixels) / self.view.scale
     }
+}
+
+fn lie_over(clips: &[Clip]) -> bool {
+    let mut spans: Vec<Span> = clips.iter().map(|c| c.layer.span).collect();
+    spans.sort_by_key(|s| s.start);
+    let mut last = Frame(i64::MIN);
+    spans.into_iter().any(|s| {
+        let over = s.start < last;
+        last = last.max(s.end);
+        over
+    })
+}
+
+/// Where he takes hold of an end. `on` = all on the track from the back.
+fn seen_end(on: &[Clip], clip: &Clip, end: End) -> Frame {
+    let over = on.iter().rev().take_while(|c| c.layer.id != clip.layer.id).filter(|c| !c.layer.muted);
+    app_commands::cuts::seen_end(clip.layer.span, &over.map(|c| c.layer.span).collect::<Vec<_>>(), end)
 }
 
 /// The marker under the pointer, the last drawn first. Its handle is there when it has a length or is picked.

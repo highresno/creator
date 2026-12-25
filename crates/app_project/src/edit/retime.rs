@@ -68,6 +68,10 @@ impl Rates {
 
 impl Edit<'_> {
     pub fn retime_comp(&mut self, id: CompId, fps: Fps) -> Result<(), EditError> {
+        self.keep_places(id, &|_| false, |e| e.count_in(id, fps))
+    }
+
+    fn count_in(&mut self, id: CompId, fps: Fps) -> Result<(), EditError> {
         let home = self.comp(id)?;
         let rates = Rates(home.fps, fps);
         if home.fps == fps {
@@ -81,14 +85,18 @@ impl Edit<'_> {
         }
         let mut layers: Vec<&mut Layer> = home.layers.values_mut().map(Arc::make_mut).collect();
         layers.sort_by_key(|l| l.span.start);
-        let mut taken: BTreeMap<TrackId, Frame> = BTreeMap::new();
+        // Where the clips on each track ended and end now.
+        let mut ends: BTreeMap<TrackId, Vec<[Frame; 2]>> = BTreeMap::new();
         for layer in layers {
+            let was = layer.span;
             rates.layer(layer);
-            // Clips of a frame or two may have lost their place to the one before.
-            let free = taken.get(&layer.track).copied().unwrap_or(layer.span.start);
-            layer.span.start = layer.span.start.max(free);
+            // Clips of a frame or two may have lost their place to the one before. Those that lay over it still may.
+            let ends = ends.entry(layer.track).or_default();
+            let free = ends.iter().filter(|[then, _]| *then <= was.start).map(|[_, now]| *now).max();
+            layer.span.start = layer.span.start.max(free.unwrap_or(layer.span.start));
             layer.span.end = layer.span.end.max(layer.span.start + Frame(1));
-            taken.insert(layer.track, layer.span.end);
+            ends.retain(|[then, now]| *then > was.start || Some(*now) == free);
+            ends.push([was.end, layer.span.end]);
         }
         // Nothing moves in time, so this also goes for locked ones.
         self.freed.extend(self.project.comp(id).into_iter().flat_map(|c| c.layers()).map(|l| l.id));

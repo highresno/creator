@@ -27,6 +27,8 @@ impl Edit<'_> {
     pub fn split_layer(&mut self, id: LayerId, frame: Frame) -> Result<LayerId, EditError> {
         let comp = self.home_comp(Thing::Layer(id))?;
         let track = self.layer(id)?.track;
+        let stack = self.project.comp(comp).into_iter().flat_map(|c| c.stack(track));
+        let mut order: Vec<_> = stack.map(|l| l.id).collect();
         let made = self.copy_layers(comp, &[CopyTo { layer: id, track, by: Frame(0) }])?;
         let after = *made.first().ok_or(EditError::Missing("the copy"))?;
         self.go_on_with_chance(id, after)?;
@@ -40,6 +42,9 @@ impl Edit<'_> {
         for group in self.comp(comp)?.groups.iter_mut().filter(|g| g.layers.contains(&id)) {
             group.layers.push(after);
         }
+        // Both halves lie where the whole one did.
+        order.insert(order.iter().position(|l| *l == id).map_or(order.len(), |i| i + 1), after);
+        self.order_layers(&order)?;
         Ok(after)
     }
 

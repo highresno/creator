@@ -18,12 +18,14 @@ mod resize;
 mod retime;
 mod sources;
 mod space;
+mod stack;
 mod values;
 
 pub use copies::CopyTo;
 pub(crate) use inputs::key_number;
 pub(crate) use library::check_library;
 pub use nodes::SwapTo;
+pub use stack::{Between, Laid, Lands};
 
 use crate::project::{Comp, Mask, MediaFacts, MediaItem, Project, Track};
 use crate::{

@@ -6,7 +6,7 @@ use crate::places::{Bounds, around, follows};
 use crate::room::{Clip, Shift, clips_of, fits, put};
 use crate::{ActsOn, App, Command, Need};
 use app_geom::Point;
-use app_project::{Axis, EditError, LayerId, Thing};
+use app_project::{Axis, EditError, Lands, LayerId, Thing};
 use app_time::Frame;
 use std::collections::BTreeMap;
 
@@ -225,7 +225,9 @@ fn after_each_other(app: &App) -> Vec<(Clip, Shift)> {
         let by = at - clip.span.start;
         at = at + (clip.span.end - clip.span.start);
         let ups = 0..=i64::try_from(comp.tracks.len()).unwrap_or(0);
-        out.extend(ups.map(|up| Shift { by, up }).find(|s| fits(comp, &[clip], *s, &targets)).map(|s| (clip, s)));
+        out.extend(
+            ups.map(|up| Shift { by, up }).find(|s| fits(comp, &[clip], *s, &targets, &|_| false)).map(|s| (clip, s)),
+        );
     }
     out
 }
@@ -241,7 +243,7 @@ fn in_a_row(app: &mut App) -> Result<(), EditError> {
     let (all, Some(comp)) = (after_each_other(app), app.comp().map(|c| c.id)) else { return Ok(()) };
     let end = all.iter().map(|(clip, shift)| clip.span.moved(shift.by).end).max();
     app.store.edit("layer.in_a_row", app.place(), |e| {
-        all.iter().try_for_each(|(clip, shift)| put(e, comp, &[*clip], *shift))?;
+        all.iter().try_for_each(|(clip, shift)| put(e, comp, &[*clip], *shift, &|_| Lands::Beside))?;
         let range = &mut e.comp(comp)?.range;
         range.end = range.end.max(end.unwrap_or(range.end));
         Ok(())

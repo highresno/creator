@@ -1,6 +1,7 @@
 use super::Edit;
 use super::nest::change_values;
 use super::sources::sources_of;
+use super::stack::Lands;
 use crate::refs::Refs;
 use crate::{
     Address, CompId, EditError, Eval, Home, ItemId, Items, Layer, LayerId, LayerKind, Mask, ParamSet, Project, Prop,
@@ -67,6 +68,7 @@ impl Edit<'_> {
         comp: CompId,
         back: &[CopyTo],
     ) -> Result<Vec<LayerId>, EditError> {
+        let there_before = Arc::clone(self.project.comp(comp).ok_or(EditError::Missing("the comp"))?);
         let mut from = before.clone();
         self.keep_movement(&mut from, back)?;
         let coming: BTreeSet<Thing> = back.iter().flat_map(|c| before.inside(Thing::Layer(c.layer))).collect();
@@ -119,6 +121,10 @@ impl Edit<'_> {
             let back: Vec<_> = old.layers.iter().filter(is_back).copied().collect();
             group.layers.extend(back);
         }
+        let depth = before.comp(comp).map(|c| c.draw_order()).unwrap_or_default();
+        let is_back = |l: &LayerId| back.iter().any(|c| c.layer == *l);
+        let laid: Vec<_> = depth.iter().map(|l| l.id).filter(is_back).map(|l| (l, None)).collect();
+        self.lay(&there_before, &laid, &|_| Lands::Beside, Frame(0))?;
         Ok(back.iter().map(|c| c.layer).collect())
     }
 
@@ -180,6 +186,7 @@ impl Edit<'_> {
     }
 
     fn paste(&mut self, from: &Project, comp: CompId, copies: &[CopyTo]) -> Result<Vec<LayerId>, EditError> {
+        let before = Arc::clone(self.project.comp(comp).ok_or(EditError::Missing("the comp"))?);
         let mut new_ids: BTreeMap<Thing, Thing> = BTreeMap::new();
         let mut layers = Vec::new();
         let mut masks = Vec::new();
@@ -229,6 +236,11 @@ impl Edit<'_> {
             self.move_layer(id, by)?;
             made.push(id);
         }
+        // They lie to each other as those they are copies of.
+        let depth: Vec<_> = from.comps().flat_map(|c| c.draw_order()).map(|l| l.id).collect();
+        let mut laid: Vec<_> = made.iter().zip(copies).map(|(new, copy)| (*new, Some(copy.layer))).collect();
+        laid.sort_by_key(|(_, of)| depth.iter().position(|l| Some(*l) == *of));
+        self.lay(&before, &laid, &|_| Lands::Beside, Frame(0))?;
         for mut mask in masks {
             mask.change_refs(&far);
             mask.follows = mask.follows.filter(|l| near(Thing::Layer(*l)).is_some());

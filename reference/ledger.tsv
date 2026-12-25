@@ -171,6 +171,7 @@ command.tool.track	5	not_verified	app_commands/tests/timeline.rs::each_tool_is_c
 command.track.colour	5	not_verified	app_commands/tests/timeline.rs::what_needs_the_pointer_or_a_list_is_asked_of_the_panel
 command.track.hidden	5	not_verified	app_commands/tests/timeline.rs::switches_of_a_track_go_on_all_picked_ones
 command.track.locked	5	not_verified	app_commands/tests/timeline.rs::switches_of_a_track_go_on_all_picked_ones
+command.track.open	5	not_verified	app_commands/tests/timeline.rs::a_track_with_several_layers_opens_and_closes
 command.track.rename	5	not_verified	app_commands/tests/timeline.rs::what_needs_the_pointer_or_a_list_is_asked_of_the_panel
 command.view.actual_pixels	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
 command.view.clean	5	not_verified	video_app/tests/window/viewer.rs::clean_view_hides_what_lies_over_the_picture_and_it_can_not_be_grabbed

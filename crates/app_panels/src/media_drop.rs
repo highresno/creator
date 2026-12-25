@@ -96,7 +96,7 @@ pub fn over_clips(ui: &Ui, desk: &mut Desk, sight: &Sight) -> bool {
 fn draw(ui: &Ui, desk: &Desk, sight: &Sight, landings: &[Landing]) {
     let Some(first) = landings.iter().map(|l| l.span.start).min() else { return };
     for landing in landings {
-        let Some(rect) = sight.place(landing.span, landing.row) else { continue };
+        let Some(rect) = sight.place(landing.span, landing.row, None) else { continue };
         ghost(ui.painter(), rect);
         let name = app_labels::thing(desk.app.store.project(), landing.thing);
         let room = rect.shrink2(vec2(tokens::SPACE_2, 0.0));

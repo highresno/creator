@@ -411,7 +411,7 @@ fn add_plain(
         .map_err(said)?;
     let made = work.edit.project().layer(layer).map(|l| l.track);
     if let Some((wanted, made)) = wanted.zip(made).filter(|(a, b)| a != b) {
-        work.edit.layer(layer).map_err(said)?.track = wanted;
+        work.edit.to_track(layer, wanted).map_err(said)?;
         // The track that was made for it, not one that was there.
         if !first {
             work.edit.remove(&[Thing::Track(made)], Frame(0)).map_err(said)?;
@@ -453,7 +453,7 @@ impl Move {
             work.edit.move_layer(layer, by).map_err(said)?;
             if let Some(track) = &self.track {
                 let track = work.track_of(work.comp_of(layer)?, track)?;
-                work.edit.layer(layer).map_err(said)?.track = track;
+                work.edit.to_track(layer, track).map_err(said)?;
             }
         }
         Ok(())

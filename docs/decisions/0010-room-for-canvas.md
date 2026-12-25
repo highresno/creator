@@ -31,5 +31,7 @@ one to the other changes nothing in the project. Checked:
 - To drag a layer in between two clips that share a track, that track becomes two: the clips above it and those below. That
   is one command on the project, and nothing moves in the picture. It is not there yet.
 
+The last point is built since: see 0020.
+
 So the timeline keeps two things apart: the list of rows (what is on each) and the drawing of rows. No code that draws or
 hits a row may take for granted that a row is a track.

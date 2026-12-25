@@ -110,7 +110,7 @@ fn undo_says_which_kind_of_cut_it_was() {
                 let mut a = app(&["layer.new_solid"]);
                 a.go_to(Frame(30));
                 let (clips, project) = (layers(&a), a.store.project().clone());
-                let by = plan(&project, a.comp().unwrap(), &clips, Cut::Trim(End::Start), Frame(5));
+                let by = plan(&project, a.comp().unwrap(), &clips, (Cut::Trim(End::Start), Frame(5)), &|_| false);
                 a.cut_clips(cut, &by).unwrap();
                 a.store.next_undo().unwrap().name
             })
@@ -341,7 +341,7 @@ fn the_number_beside_a_cut_is_how_far_the_clip_went() {
         (Cut::Ripple(End::Start), 3, 3),
         (Cut::Ripple(End::Finish), -4, -4),
     ] {
-        let plan = plan(a.store.project(), a.comp().unwrap(), &clips, cut, Frame(pulled));
+        let plan = plan(a.store.project(), a.comp().unwrap(), &clips, (cut, Frame(pulled)), &|_| false);
         assert_eq!(plan[0].far(cut), Frame(wanted), "{cut:?} by {pulled}");
     }
 }

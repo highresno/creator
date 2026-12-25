@@ -66,6 +66,7 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     let nested = e.add_layer(comp, high, span(100, 120), LayerKind::Comp { comp: inner }, Name::own("Mine"))?;
     e.layer(video)?.parent = Some(solid);
     e.layer(nested)?.source_start = 0.5;
+    e.layer(nested)?.place = 1;
     let position = Address::layer(solid, "position");
     e.add_key(&position, Frame(0))?;
     e.set_key(&position, Frame(50), &Value::Pair([0.1, -3.5]))?;

@@ -42,6 +42,21 @@ pub fn commands() -> Vec<Command> {
     ]
 }
 
+impl App {
+    /// The eye beside its name: out of the result or in it again, with all that are picked when it is one of them.
+    pub fn toggle_layer(&mut self, layer: LayerId) -> Result<(), EditError> {
+        let picked = self.session.picked.contains(&layer);
+        let all = if picked { self.targets() } else { vec![layer] };
+        let mute = self.store.project().layer(layer).is_some_and(|l| !l.muted);
+        self.store.edit("km.mute", self.place(), |e| {
+            all.iter().try_for_each(|l| {
+                e.layer(*l)?.muted = mute;
+                Ok(())
+            })
+        })
+    }
+}
+
 /// The same change on every target, as one step.
 fn each(
     app: &mut App,

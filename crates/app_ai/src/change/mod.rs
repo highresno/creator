@@ -212,13 +212,20 @@ pub fn change(app: &mut App, args: &Json) -> Result<Json, Refusal> {
         (app.comp().map(|c| c.id), app.session.frame, Arc::clone(&app.fonts), app.expressions.clone());
     let (how, revision) = (app.change(), app.store.revision());
     let work = |edit: &mut Edit<'_>| {
-        let before = overlaps::overlaps(edit.project());
+        let was = edit.project().clone();
         let (names, notes) = Default::default();
         let mut work = Work { edit, names, comp, frame, fonts, expressions, how, notes };
         let done = ops.into_iter().enumerate().try_for_each(|(i, op)| {
             work.one(op).map_err(|why| format!("change {} ({}): {why}", i + 1, name_of(all.get(i))))
         });
-        let done = done.and_then(|()| overlaps::none_new(work.edit.project(), &before));
+        let done = done.and_then(|()| {
+            for comp in was.comps() {
+                if work.edit.project().comp(comp.id).is_some() {
+                    work.edit.put_back_places(comp, &|_| false).map_err(said)?;
+                }
+            }
+            overlaps::none_new(work.edit.project(), &was)
+        });
         done.map_err(|refusal| {
             why = Some(refusal);
             // Never shown: `why` is.

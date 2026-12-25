@@ -23,6 +23,7 @@ impl Edit<'_> {
             kind,
             name,
             track,
+            place: 0,
             span,
             source_start: 0.0,
             parent: None,
@@ -45,6 +46,7 @@ impl Edit<'_> {
         }
         self.comp(comp)?.layers.insert(id, Arc::new(layer));
         self.file(id, Home::Comp(comp));
+        self.place_new(comp, id)?;
         Ok(id)
     }
 

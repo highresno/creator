@@ -269,6 +269,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Files and comps carried over the clips or the picture | `media_drop` | `crates/app_panels/src/media_drop.rs` |
 | The button that shows the tool and opens the round menu | `viewer::tool_button` | `crates/app_panels/src/viewer.rs` |
 | The menu of an effect or another part, in Properties and in the timeline | `parts::part_rows` | `crates/app_panels/src/properties/parts.rs` |
+| Which clip is seen where when several lie over each other in one row | `covered::pieces`, `covered::runs` | `crates/app_panels/src/timeline/covered.rs` |
+| What clips do to others where he puts them: cut them, lie over them or stand beside them | `Edit::lay` with `Lands`, `Edit::put_between` | `crates/app_project/src/edit/stack.rs` |
 | Where clips and rows of the timeline are, for drawing and for the pointer | `Sight`, `rows::list` | `crates/app_panels/src/timeline/` |
 | Where the comp is on the screen, and back | `Stage` | `crates/app_panels/src/viewer/stage.rs` |
 | Lines over the picture, seen on anything | `Line`, `dashes` | `crates/app_panels/src/viewer/lines.rs` |

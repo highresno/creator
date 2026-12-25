@@ -434,3 +434,44 @@ fn empty_tracks_at_the_top_go_when_the_clip_that_was_there_does() {
     b.app.color_tracks(&[named], None).unwrap();
     assert_eq!(count(&b), 3, "only a clip that goes takes tracks with it");
 }
+
+#[test]
+fn a_track_with_several_layers_opens_and_closes() {
+    let mut b = Bench::new();
+    let steps = b.app.store.steps();
+    b.pick(&[2]);
+    assert!(b.grey("track.open"), "the high one has one layer");
+    let low = b.track(0);
+    b.pick(&[0]).run("track.open");
+    assert!(b.app.is_open(low));
+    b.run("track.open");
+    assert!(!b.app.is_open(low));
+    assert_eq!(b.app.store.steps(), steps, "how he looks at it is not a step");
+}
+
+#[test]
+fn a_cut_where_he_points_takes_one_of_those_that_lie_over_each_other() {
+    let mut b = Bench::new();
+    let (low, [back, _, front]) = (b.track(0), b.clips);
+    b.app
+        .store
+        .edit("setup", Place::default(), |e| {
+            e.to_track(front, low)?;
+            e.layer(front)?.place = 1;
+            Ok(())
+        })
+        .unwrap();
+    b.app.pick([]);
+    let comp = b.app.comp().unwrap();
+    assert_eq!(comp.stack(low).last().map(|l| l.id), Some(front));
+    b.point(0, 20).at(20).run("layer.split");
+    assert_eq!(b.app.comp().unwrap().layer(back).unwrap().span.end, Frame(50), "it is not seen there");
+    assert_eq!(b.app.comp().unwrap().layer(front).unwrap().span.end, Frame(20));
+    b.undo();
+    b.app.pick([]);
+    b.app.open_tracks(&[low], true);
+    b.app.session.pointed.layer = Some(back);
+    b.point(0, 20).at(20).run("layer.split");
+    assert_eq!(b.app.comp().unwrap().layer(back).unwrap().span.end, Frame(20));
+    assert_eq!(b.app.comp().unwrap().layer(front).unwrap().span.end, Frame(100));
+}

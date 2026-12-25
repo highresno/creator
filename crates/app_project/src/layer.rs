@@ -124,6 +124,10 @@ pub struct Layer {
     pub kind: LayerKind,
     pub name: Name,
     pub track: TrackId,
+    /// How far up it lies among the layers on its track, the highest in front. Of those with the same, the one that
+    /// begins later is in front. Only `edit::stack` writes it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub place: u32,
     pub span: Span,
     /// Where in the source `span.start` is, in seconds. Seconds, because the source has its own frame rate.
     /// Never count with it yourself: ask `Layer::source_time`.
@@ -146,6 +150,10 @@ pub struct Layer {
     /// Code name of one of the label colours, or `#rrggbb` for one of his own. None = the usual look.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Arc<str>>,
+}
+
+fn is_zero(place: &u32) -> bool {
+    *place == 0
 }
 
 impl Layer {

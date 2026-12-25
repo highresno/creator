@@ -2,6 +2,7 @@
 //! what the pointer does with them ([`hand`]), and then everything is drawn from that.
 
 mod clips;
+mod covered;
 mod curves;
 mod groups;
 mod hand;
@@ -49,17 +50,41 @@ pub struct Timeline {
     fitted: Option<(CompId, view::Room, usize, Span)>,
     /// Where the playhead was in the picture before this.
     followed: Option<(CompId, Frame)>,
-    /// The rows of values under each track in the picture before this.
-    open: Vec<(TrackId, usize)>,
+    /// How high each track was in the picture before this, beside its own row, and whether it was open.
+    open: Vec<(TrackId, Under)>,
     before_solo: solo::Before,
     hand: Hand,
     searches: Searches,
     pub(crate) groups: Groups,
     pub(crate) names_width: f32,
-    /// Tracks on their way to another place, counted from the lowest.
-    carried: Vec<usize>,
+    /// Rows are on their way to another place.
+    carries: bool,
     /// What a command wants, which needs to know where everything is.
     wishes: Vec<ViewRequest>,
+}
+
+/// How many rows of values a track has under it, and of layers when it is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Under {
+    values: usize,
+    layers: usize,
+}
+
+impl Under {
+    fn of(list: &[Holds], number: usize) -> Self {
+        let own = || list.iter().filter(|h| h.number() == number);
+        Self {
+            values: own().filter(|h| matches!(h, Holds::Values { .. })).count(),
+            layers: own().filter(|h| matches!(h, Holds::Layer { .. })).count(),
+        }
+    }
+
+    /// How much higher that makes the track.
+    fn height(self, row: f32) -> f32 {
+        let (head, layer) = (tokens::HEAD_ROW.min(row), Holds::layer_height(row));
+        let opened = if self.layers > 0 { head + self.layers as f32 * layer - row } else { 0.0 };
+        self.values as f32 * tokens::SUB_ROW + opened
+    }
 }
 
 impl Default for Timeline {
@@ -75,7 +100,7 @@ impl Default for Timeline {
             searches: Searches::default(),
             groups: Groups::default(),
             names_width: tokens::NAMES_WIDTH,
-            carried: Vec::new(),
+            carries: false,
             wishes: Vec::new(),
         }
     }
@@ -153,7 +178,7 @@ impl Timeline {
         // Names lie over the clips when their column is narrow, so what is wide is taken first.
         let clips = ui.interact(parts.clips, ui.scope_id().with("clips"), Sense::click_and_drag());
         let mut rows = Rows::lay(rows::list(&desk.app, &comp), &self.view);
-        names::sort(ui, desk, &comp, &mut rows, parts.names, &mut self.carried);
+        self.carries = names::sort(ui, desk, &comp, &mut rows, parts.names);
         parts::sort(ui, desk, &comp, &mut rows, parts.names);
         let places = [parts.ruler, parts.clips];
         let sight = Sight::new(&desk.app, &comp, self.view, rows.clone(), places, self.hand.cut());
@@ -217,7 +242,7 @@ impl Timeline {
             self.fit();
         }
         // Nothing moves away from under his hand.
-        let held = self.hand.doing().is_some() || !self.carried.is_empty() || desk.app.store.is_dragging();
+        let held = self.hand.doing().is_some() || self.carries || desk.app.store.is_dragging();
         let used = view::used_tracks(comp);
         let wanted = Some((comp.id, room, used, comp.range));
         if held {
@@ -240,6 +265,11 @@ impl Timeline {
             self.show_picked(desk, comp, room);
         }
         if let Some(thing) = rename::wanted(ui.ctx()) {
+            // It is written on the clip, or in its row where the clip lies under others.
+            let layer = if let Thing::Layer(id) = thing { comp.layer(id) } else { None };
+            if let Some(layer) = layer.filter(|l| covered::is_hidden(comp, l)) {
+                desk.app.open_tracks(&[layer.track], true);
+            }
             self.reveal(desk, comp, parts, thing);
         }
     }
@@ -266,13 +296,11 @@ impl Timeline {
         self.moved = true;
     }
 
-    /// Rows of values open downwards: the clip they belong to stays where it is. Of several, the active one. It only goes
+    /// Rows of layers and of values open downwards: the track or the clip they belong to stays where it is. Of several, the active one. It only goes
     /// up when they would not be seen under it.
     fn keep_in_place(&mut self, desk: &Desk, comp: &Comp, height: f32) {
         let list = rows::list(&desk.app, comp);
-        let under =
-            |number: usize| list.iter().filter(|h| h.number() == number && matches!(h, Holds::Values { .. })).count();
-        let now: Vec<_> = comp.tracks.iter().enumerate().map(|(n, t)| (t.id, under(n))).collect();
+        let now: Vec<_> = comp.tracks.iter().enumerate().map(|(n, t)| (t.id, Under::of(&list, n))).collect();
         let before = std::mem::replace(&mut self.open, now);
         if before.iter().map(|b| b.0).ne(self.open.iter().map(|b| b.0)) {
             return;
@@ -281,9 +309,11 @@ impl Timeline {
         let active = desk.app.session.active.and_then(|l| comp.layer(l)).map(|l| l.track);
         let active = comp.tracks.iter().position(|t| Some(t.id) == active).filter(changed);
         let Some(still) = active.or_else(|| (0..before.len()).rev().find(changed)) else { return };
-        let up_to = |all: &[(TrackId, usize)]| all.iter().take(still + 1).map(|(_, rows)| *rows).sum::<usize>() as f32;
+        let row = self.view.row;
+        let up_to =
+            |all: &[(TrackId, Under)]| all.iter().take(still + 1).map(|(_, under)| under.height(row)).sum::<f32>();
         let more = up_to(&self.open) - up_to(&before);
-        self.view.base += more * tokens::SUB_ROW;
+        self.view.base += more;
         let [bottom, top] = rows::reach(&list, self.view.row, |n| n == still).map(|up| self.view.base - up);
         if more > 0.0 && bottom > height {
             self.view.base -= (bottom - height).min(top.max(0.0));
@@ -330,7 +360,8 @@ impl Timeline {
         let number = track.and_then(|id| comp.tracks.iter().position(|t| t.id == id));
         let laid = Rows::lay(rows::list(&desk.app, comp), &self.view);
         let (margin, high) = (tokens::TIME_MARGIN, parts.clips.height());
-        if let Some(row) = number.and_then(|n| laid.clips(n)) {
+        let row = number.and_then(|n| layer.and_then(|l| laid.of_layer(n, l.id)).or_else(|| laid.of_track(n)));
+        if let Some(row) = row {
             if row.top < 0.0 {
                 self.view.base += margin - row.top;
                 self.moved = true;
@@ -370,6 +401,7 @@ impl Timeline {
             Some(Moved::Pan(by)) => {
                 self.view.first -= f64::from(by.x) / self.view.scale;
                 self.view.base += by.y;
+                self.hand.looks(by.y);
                 self.moved = true;
             }
             Some(Moved::Time(frames)) => crate::viewer::step_time(desk, frames),
@@ -406,9 +438,11 @@ impl Timeline {
         let lit = self.lit(ui, desk, sight, over);
         values::lanes(ui, desk, sight, lit.key);
         let (picked, others): (Vec<_>, Vec<_>) = sight.clips.iter().partition(|c| c.picked);
+        clips::heads(ui, desk, sight);
         others.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit));
         ruler::outside(ui.painter(), sight, sight.room);
         picked.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit));
+        clips::covered(ui, desk, sight);
         markers::lines(ui, desk, sight);
         overlay::gaps(ui, &desk.app, sight);
         overlay::draw(ui, sight, &self.hand);
@@ -459,8 +493,8 @@ impl Timeline {
     }
 
     fn names(&mut self, ui: &mut Ui, desk: &mut Desk, sight: &Sight, room: Rect) {
-        names::draw(ui, desk, sight, room, &self.carried, false);
-        names::draw(ui, desk, sight, room, &self.carried, true);
+        names::draw(ui, desk, sight, room, false);
+        names::draw(ui, desk, sight, room, true);
     }
 
     fn names_edge(&mut self, ui: &Ui, parts: &Parts) {
@@ -536,10 +570,7 @@ fn aim(ui: &Ui, desk: &mut Desk, sight: &Sight, parts: &Parts, over: bool) {
         upper.and_then(in_part).map(|_| Aim { over: Over::Groups, track: None, frame: app.session.frame })
     };
     if let Some(at) = at.filter(|_| over) {
-        let of_row = sight.rows.at(at.y - sight.room.top()).and_then(|r| match &r.holds {
-            Holds::Values { layer, .. } => Some(*layer),
-            Holds::Clips { .. } => None,
-        });
+        let of_row = sight.rows.at(at.y - sight.room.top()).and_then(|r| r.holds.layer());
         let layer = sight.clip_at(at).map(|c| c.layer.id).or(of_row);
         app.session.pointed.layer = layer.or(app.session.pointed.layer);
     }
@@ -559,7 +590,8 @@ fn clicked(ui: &Ui, desk: &mut Desk, sight: &Sight, click: &Click) {
             if desk.app.session.timeline.tool != TimelineTool::Select {
                 return;
             }
-            let thumb = sight.clip(layer).and_then(|c| clips::thumb_place(c, sight.view.row));
+            let clip = sight.clip_at(click.at).filter(|c| c.layer.id == layer);
+            let thumb = clip.and_then(|c| clips::thumb_place(c, sight.view.row));
             match thumb.filter(|r| r.contains(click.at)) {
                 Some(thumb) if !desk.app.inks(layer).is_empty() => {
                     // The first click of the two picked only this one: all that were picked get the colour.
@@ -608,15 +640,19 @@ fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
 /// The ground of each track behind its clips.
 fn grounds(ui: &Ui, sight: &Sight) {
     for row in &sight.rows.all {
-        let Holds::Clips { number, used, .. } = &row.holds else { continue };
+        let used = match &row.holds {
+            Holds::Clips { used, .. } => *used,
+            Holds::Head { .. } | Holds::Layer { .. } => true,
+            Holds::Values { .. } => continue,
+        };
         let strip = sight.strip(row);
         if !strip.intersects(sight.room) {
             continue;
         }
-        let track = sight.comp.tracks.get(*number);
+        let track = sight.comp.tracks.get(row.holds.number());
         let ground = names::colored(track, tokens::TRACK_COLOR, tokens::bg());
         ui.painter().rect_filled(strip, tokens::SQUARE, ground);
-        let line = if *used { tokens::border() } else { tokens::faded(tokens::border(), tokens::EMPTY_LINE) };
+        let line = if used { tokens::border() } else { tokens::faded(tokens::border(), tokens::EMPTY_LINE) };
         app_ui_kit::paint::bottom_line(ui.painter(), strip, line);
     }
 }

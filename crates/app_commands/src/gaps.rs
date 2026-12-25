@@ -60,10 +60,17 @@ fn close(comp: &Comp, tracks: &[TrackId], mut times: Vec<Span>) -> Closing {
         let mut on: Vec<_> = comp.layers().filter(|l| l.track == *track).collect();
         on.sort_by_key(|l| l.span.start);
         let to = |span: Span| span.moved(Frame(0) - far(span.start));
-        // Two that go equally far are to each other as they were.
-        let nearer = |two: &&[&std::sync::Arc<app_project::Layer>]| far(two[0].span.start) != far(two[1].span.start);
-        let in_the_way = on.windows(2).filter(nearer).filter(|two| to(two[0].span).end > to(two[1].span).start);
-        stops.extend(in_the_way.map(|two| two[0].id));
+        // The one that reaches farthest of those that go so far. Two that go equally far are to each other as they were.
+        let mut reach: Vec<(Frame, Frame, LayerId)> = Vec::new();
+        for clip in &on {
+            let (by, now) = (far(clip.span.start), to(clip.span));
+            stops.extend(reach.iter().filter(|(b, end, _)| *b != by && *end > now.start).map(|(.., id)| *id));
+            match reach.last_mut().filter(|(b, ..)| *b == by) {
+                Some(last) if last.1 < now.end => *last = (by, now.end, clip.id),
+                Some(_) => {}
+                None => reach.push((by, now.end, clip.id)),
+            }
+        }
         let begins_in_it = |l: &&&std::sync::Arc<app_project::Layer>| apart.iter().any(|t| t.contains(l.span.start));
         stops.extend(on.iter().filter(begins_in_it).map(|l| l.id));
         moves.extend(on.iter().map(|l| (l.id, far(l.span.start))).filter(|(_, by)| *by != Frame(0)));
@@ -137,8 +144,11 @@ impl App {
 
     pub(crate) fn close_gaps(&mut self, gaps: &[Gap]) -> Result<(), EditError> {
         let Ok(moves) = self.closing(gaps) else { return Ok(()) };
+        let (Some(comp), open) = (self.session.comp, self.opened()) else { return Ok(()) };
         self.store.edit("layer.close_gap", self.place(), |e| {
-            moves.iter().try_for_each(|(layer, by)| e.move_layer(*layer, Frame(0) - *by))
+            e.keep_places(comp, &|t| open.contains(&t), |e| {
+                moves.iter().try_for_each(|(layer, by)| e.move_layer(*layer, Frame(0) - *by))
+            })
         })?;
         self.session.timeline.gaps.clear();
         Ok(())

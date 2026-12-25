@@ -9,8 +9,12 @@ use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Holds {
-    /// The clips of a track. Upwards there is no end of tracks: those that are not made yet have no id.
+    /// All clips of a track. Upwards there is no end of tracks: those that are not made yet have no id.
     Clips { number: usize, track: Option<TrackId>, used: bool },
+    /// The name of a track that is open, with its layers in the rows under it.
+    Head { number: usize, track: TrackId },
+    /// One layer of an open track.
+    Layer { number: usize, layer: LayerId },
     /// A value of a layer, or the head of a group of them.
     Values { number: usize, layer: LayerId, row: ValueRow },
 }
@@ -19,12 +23,51 @@ impl Holds {
     /// The track it belongs to, counted from the lowest.
     pub fn number(&self) -> usize {
         match self {
-            Self::Clips { number, .. } | Self::Values { number, .. } => *number,
+            Self::Clips { number, .. }
+            | Self::Head { number, .. }
+            | Self::Layer { number, .. }
+            | Self::Values { number, .. } => *number,
+        }
+    }
+
+    /// How high a layer of an open track is.
+    pub fn layer_height(track: f32) -> f32 {
+        (track * tokens::LAYER_ROW).round().max(tokens::SUB_ROW)
+    }
+
+    /// The layer it is about, when it is about one alone.
+    pub fn layer(&self) -> Option<LayerId> {
+        match self {
+            Self::Layer { layer, .. } | Self::Values { layer, .. } => Some(*layer),
+            Self::Clips { .. } | Self::Head { .. } => None,
         }
     }
 
     pub fn height(&self, track: f32) -> f32 {
-        if matches!(self, Self::Clips { .. }) { track } else { tokens::SUB_ROW }
+        match self {
+            Self::Clips { .. } => track,
+            Self::Head { .. } => tokens::HEAD_ROW.min(track),
+            Self::Layer { .. } => Self::layer_height(track),
+            Self::Values { .. } => tokens::SUB_ROW,
+        }
+    }
+}
+
+/// What is taken along when a row is dragged to another place: a track with all under it, or one layer of an open track.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Block {
+    Track(usize),
+    Head(usize),
+    Layer(usize, LayerId),
+    /// The place between an open track and the one under it. It has no height.
+    Under(usize),
+}
+
+impl Block {
+    pub fn number(self) -> usize {
+        match self {
+            Self::Track(n) | Self::Head(n) | Self::Layer(n, _) | Self::Under(n) => n,
+        }
     }
 }
 
@@ -34,6 +77,8 @@ pub struct Row {
     /// From the top of the room.
     pub top: f32,
     pub height: f32,
+    /// On its way to another place, so it lies over the others.
+    pub carried: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -41,28 +86,39 @@ pub struct Rows {
     pub all: Vec<Row>,
 }
 
-/// Every row that is there, the lowest first: each track with the values of its layers under it.
+/// Every row that is there, the lowest first: each track with the values of its layers under it, or, when it is open, its
+/// name, and under that a row for each layer with the values of that one.
 pub fn list(app: &App, comp: &Comp) -> Vec<Holds> {
     let (mut out, mut tracks) = (Vec::new(), comp.by_track());
     for (number, track) in comp.tracks.iter().enumerate() {
         let mut layers = tracks.remove(&track.id).unwrap_or_default();
         layers.retain(|l| app.is_listed(l.id));
-        let values = layers.iter().flat_map(|l| {
+        let values = |l: &Arc<Layer>| {
             let layer = l.id;
-            app.rows_of(l).into_iter().map(move |row| Holds::Values { number, layer, row })
-        });
-        let values: Vec<_> = values.collect();
-        out.extend(values.into_iter().rev());
-        out.push(Holds::Clips { number, track: Some(track.id), used: !layers.is_empty() });
+            app.rows_of(l).into_iter().rev().map(move |row| Holds::Values { number, layer, row })
+        };
+        if is_unfolded(app, track.id, layers.len()) {
+            for layer in &layers {
+                out.extend(values(layer));
+                out.push(Holds::Layer { number, layer: layer.id });
+            }
+            out.push(Holds::Head { number, track: track.id });
+        } else {
+            out.extend(layers.iter().rev().flat_map(|l| values(l)));
+            out.push(Holds::Clips { number, track: Some(track.id), used: !layers.is_empty() });
+        }
     }
     out
 }
 
-/// The layers of a track that he sees, in time.
+/// A track with one layer looks the same open and closed.
+pub fn is_unfolded(app: &App, track: TrackId, layers: usize) -> bool {
+    layers > 1 && app.is_open(track)
+}
+
+/// The layers of a track that he sees, from the back to the front.
 pub fn on_track(app: &App, comp: &Comp, track: TrackId) -> Vec<Arc<Layer>> {
-    let mut on: Vec<_> = comp.layers().filter(|l| l.track == track && app.is_listed(l.id)).cloned().collect();
-    on.sort_by_key(|l| (l.span.start, l.id));
-    on
+    comp.stack(track).into_iter().filter(|l| app.is_listed(l.id)).cloned().collect()
 }
 
 /// The same place in the rows, so far up from the lowest, when the tracks get another height. Rows of values keep theirs.
@@ -100,11 +156,12 @@ impl Rows {
             let height = holds.height(view.row);
             at -= height;
             next = holds.number() + 1;
-            all.push(Row { holds, top: at, height });
+            all.push(Row { holds, top: at, height, carried: false });
         }
         while at > 0.0 {
             at -= view.row;
-            all.push(Row { holds: Holds::Clips { number: next, track: None, used: false }, top: at, height: view.row });
+            let holds = Holds::Clips { number: next, track: None, used: false };
+            all.push(Row { holds, top: at, height: view.row, carried: false });
             next += 1;
         }
         Self { all }
@@ -122,13 +179,68 @@ impl Rows {
         Rect::from_min_max(pos2(room.left(), room.top() + top), pos2(room.right(), room.top() + bottom))
     }
 
-    pub fn clips(&self, number: usize) -> Option<&Row> {
-        self.all.iter().find(|r| matches!(r.holds, Holds::Clips { number: n, .. } if n == number))
+    /// The row of a track itself: with its clips, or only its name when it is open.
+    pub fn of_track(&self, number: usize) -> Option<&Row> {
+        self.all.iter().find(|r| match r.holds {
+            Holds::Clips { number: n, .. } | Holds::Head { number: n, .. } => n == number,
+            _ => false,
+        })
     }
 
-    /// While tracks are sorted: moves everything that belongs to one.
-    pub fn slide(&mut self, number: usize, by: f32) {
-        self.all.iter_mut().filter(|r| r.holds.number() == number).for_each(|r| r.top += by);
+    /// The row the clip of a layer is in.
+    pub fn of_layer(&self, number: usize, layer: LayerId) -> Option<&Row> {
+        let own = self.all.iter().find(|r| r.holds == Holds::Layer { number, layer });
+        own.or_else(|| self.of_track(number))
+    }
+
+    /// Everything that can change places, from the top down.
+    pub fn blocks(&self) -> Vec<Block> {
+        let mut out = Vec::new();
+        let mut opened = None;
+        for row in self.all.iter().rev() {
+            let block = match &row.holds {
+                Holds::Clips { number, track: Some(_), .. } => Block::Track(*number),
+                Holds::Head { number, .. } => Block::Head(*number),
+                Holds::Layer { number, layer } => Block::Layer(*number, *layer),
+                Holds::Clips { track: None, .. } | Holds::Values { .. } => continue,
+            };
+            // The lowest row of an open track was passed.
+            out.extend(opened.filter(|n| *n != block.number()).map(Block::Under));
+            opened = if matches!(block, Block::Track(_)) { None } else { Some(block.number()) };
+            out.push(block);
+        }
+        out.extend(opened.map(Block::Under));
+        out
+    }
+
+    /// The rows that go with a block. The values of a layer do so.
+    pub fn is_in(&self, row: &Row, block: Block) -> bool {
+        match block {
+            Block::Track(n) => row.holds.number() == n,
+            Block::Head(n) => matches!(row.holds, Holds::Head { number, .. } if number == n),
+            Block::Layer(n, layer) => row.holds.number() == n && row.holds.layer() == Some(layer),
+            Block::Under(_) => false,
+        }
+    }
+
+    /// Where a block stands, across `room`.
+    pub fn place_of(&self, room: Rect, block: Block) -> Rect {
+        match block {
+            Block::Under(n) => {
+                let track = self.block(room, |r| r.holds.number() == n);
+                track.with_min_y(track.bottom())
+            }
+            _ => self.block(room, |r| self.is_in(r, block)),
+        }
+    }
+
+    /// While rows are sorted: moves everything that belongs to a block.
+    pub fn slide(&mut self, block: Block, by: f32, carried: bool) {
+        let own: Vec<bool> = self.all.iter().map(|r| self.is_in(r, block)).collect();
+        for (row, _) in self.all.iter_mut().zip(own).filter(|(_, own)| *own) {
+            row.top += by;
+            row.carried = carried;
+        }
     }
 }
 
@@ -155,5 +267,39 @@ mod tests {
         assert_eq!(rows.at(140.0).map(|r| r.top), Some(130.0));
         assert!(matches!(rows.at(10.0).unwrap().holds, Holds::Clips { number: 3, track: None, .. }));
         assert!(rows.at(201.0).is_none());
+    }
+
+    #[test]
+    fn an_open_track_has_a_row_for_each_layer_and_one_that_has_only_one_looks_the_same() {
+        let (mut app, commands) = (App::default(), Registry::default());
+        for id in ["layer.new_solid", "layer.new_solid", "layer.new_solid", "key.position", "km.show_keyed"] {
+            commands.run(id, &mut app).unwrap();
+        }
+        let comp = app.comp().unwrap().clone();
+        let tracks: Vec<_> = comp.tracks.iter().map(|t| t.id).collect();
+        let layers: Vec<_> = comp.draw_order().iter().map(|l| l.id).collect();
+        // The topmost comes down to the lowest.
+        app.open_tracks(&tracks, true);
+        app.put_layers(&layers[2..], app_project::Between::Layers(tracks[0], 1)).unwrap();
+        let comp = app.comp().unwrap().clone();
+        assert_eq!(comp.tracks.len(), 3, "they last as long, so it got a track of its own");
+        app.store.edit("t", app.place(), |e| e.to_track(layers[2], tracks[0])).unwrap();
+        let comp = app.comp().unwrap().clone();
+        let list = list(&app, &comp);
+        let found: Vec<_> = list.iter().map(|h| (h.number(), h.layer().is_some(), h.height(48.0))).collect();
+        assert_eq!(
+            found,
+            [(0, true, 40.0), (0, true, 22.0), (0, true, 40.0), (0, false, 28.0), (1, false, 48.0), (2, false, 48.0)]
+        );
+        let rows = Rows::lay(list, &View { base: 200.0, row: 48.0, ..View::default() });
+        let blocks = rows.blocks();
+        let own = [Block::Head(0), Block::Layer(0, layers[2]), Block::Layer(0, layers[0]), Block::Under(0)];
+        assert_eq!(blocks[..2], [Block::Track(2), Block::Track(1)]);
+        let blocks = &blocks[2..];
+        assert_eq!(blocks, own);
+        let room = Rect::from_min_max(pos2(0.0, 0.0), pos2(10.0, 200.0));
+        assert_eq!(rows.place_of(room, blocks[1]).height(), 62.0, "with its values");
+        let end = rows.place_of(room, blocks[3]);
+        assert_eq!([end.top(), end.bottom()], [200.0; 2]);
     }
 }

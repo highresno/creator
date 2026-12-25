@@ -87,6 +87,9 @@ pub struct Timeline {
     pub gaps: Vec<Gap>,
     pub aim: Option<Aim>,
     pub solo: Solo,
+    /// The tracks he has opened or closed: an open one has a row for each layer, and there they may lie over each
+    /// other. Ask [`App::is_open`].
+    pub open: BTreeMap<TrackId, bool>,
     /// The rows of values that are open under each layer.
     pub rows: BTreeMap<LayerId, OpenRows>,
     pub show_groups: bool,

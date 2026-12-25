@@ -19,7 +19,7 @@ fn part_of(row: &Row) -> Option<(LayerId, ItemId)> {
                 _ => None,
             }
         }
-        Holds::Clips { .. } => None,
+        Holds::Clips { .. } | Holds::Head { .. } | Holds::Layer { .. } => None,
     }
 }
 

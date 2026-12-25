@@ -1,6 +1,7 @@
 //! The clips and what is on them.
 
 use super::markers;
+use super::rows::Holds;
 use super::ruler::ticks;
 use super::sight::{Clip, Sight, drawings};
 use super::waves;
@@ -9,10 +10,10 @@ use app_commands::cuts::End;
 use app_project::{Key, KeyId, Layer, LayerKind, Project, Span, Thing};
 use app_time::{Fps, Frame};
 use app_ui_kit::icons::icon;
-use app_ui_kit::paint::{across, diamond, hairline, hatch, standing_line};
+use app_ui_kit::paint::{across, diamond, hairline, hatch, standing_line, text_in};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{
-    Color32, Context, Desk, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, pos2, rename, small_pictures, vec2,
+    Align2, Color32, Context, Desk, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, pos2, rename, small_pictures, vec2,
 };
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -37,7 +38,7 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     let shade = |c: Color32| if clip.muted { tokens::faded(c, tokens::DISABLED) } else { c };
     let seen = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
     let over = lit.over == Some(layer.id);
-    let label = layer.color.as_deref().and_then(tokens::label).or_else(|| own_color(ui.ctx(), desk, layer));
+    let label = color_of(ui.ctx(), desk, layer);
     ground(ui.painter(), clip, label, over, shade);
     without_source(&seen, desk, sight, clip);
     if matches!(layer.kind, LayerKind::Audio { .. } | LayerKind::Video { .. }) {
@@ -53,15 +54,60 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     for key in on_clip {
         drawing(&seen, desk, key, sight.at(key.frame), rect, lit.key == Some(key.id));
     }
-    for marker in layer.shown_markers() {
+    let is_here = |frame: Frame| (rect.left()..=rect.right()).contains(&sight.at(frame));
+    for marker in layer.shown_markers().filter(|m| is_here(m.frame)) {
         // One on its first frame has half of its sign before it.
         let room = rect.with_min_x(rect.left() - tokens::MARKER / 2.0);
         app_ui_kit::panel::inside(ui, room, "markers", |ui| {
             markers::draw(ui, desk, marker, sight.marker(marker, rect), true);
         });
     }
-    if let Some((_, end)) = lit.end.filter(|(l, _)| *l == layer.id) {
+    let has_end = |end: End| clip.ends[usize::from(end == End::Finish)];
+    if let Some((_, end)) = lit.end.filter(|(l, end)| *l == layer.id && has_end(*end)) {
         trim_light(&seen, rect, end);
+    }
+}
+
+/// The colour a clip has: the one he gave it, or its own.
+fn color_of(ctx: &Context, desk: &Desk, layer: &Layer) -> Option<Color32> {
+    layer.color.as_deref().and_then(tokens::label).or_else(|| own_color(ctx, desk, layer))
+}
+
+/// Beside the name of an open track: when there is something on it.
+pub fn heads(ui: &Ui, desk: &Desk, sight: &Sight) {
+    for row in &sight.rows.all {
+        let Holds::Head { track, .. } = row.holds else { continue };
+        let line = sight.strip(row);
+        let line = Rect::from_center_size(line.center(), vec2(line.width(), tokens::HEAD_BAR));
+        for clip in sight.layers.iter().filter(|c| c.layer.track == track) {
+            let color = color_of(ui.ctx(), desk, &clip.layer).unwrap_or(tokens::TEXT_MUTED);
+            let color = tokens::mix(color, tokens::LABEL_EDGE, tokens::surface_raised());
+            let bar = line.with_min_x(clip.rect.left()).with_max_x(clip.rect.right());
+            ui.painter().rect_filled(bar, tokens::SQUARE, color);
+        }
+    }
+}
+
+/// The striped edges of what lies under other clips, and how many where it is more than one.
+pub fn covered(ui: &Ui, desk: &Desk, sight: &Sight) {
+    for under in &sight.under {
+        let Some(clip) = sight.clip(under.layer) else { continue };
+        let rect = under.rect.shrink(tokens::HAIRLINE);
+        let color = color_of(ui.ctx(), desk, &clip.layer).unwrap_or(tokens::TEXT_MUTED);
+        ui.painter().rect_filled(
+            rect,
+            tokens::SQUARE,
+            tokens::mix(color, tokens::LABEL_PICKED, tokens::surface_raised()),
+        );
+        hatch(ui.painter(), rect);
+        if clip.picked {
+            app_ui_kit::paint::frame(ui.painter(), rect, tokens::SQUARE, tokens::ACCENT);
+        }
+    }
+    for pile in &sight.piles {
+        ui.painter().rect_filled(pile.rect, tokens::RADIUS_SMALL, tokens::bg());
+        let words = format!("+{}", pile.count);
+        text_in(ui.painter(), pile.rect, Align2::CENTER_CENTER, &words, Type::Small, tokens::TEXT);
     }
 }
 
@@ -135,8 +181,9 @@ const SIGNS: f32 = tokens::SPACE_1 + tokens::HAIRLINE;
 pub fn thumb_place(clip: &Clip, row: f32) -> Option<Rect> {
     let signs = if clip.layer.parent.is_some() { 2.0 } else { 1.0 };
     let left = clip.rect.left() + SIGNS + signs * (tokens::ICON_SMALL + tokens::SPACE_2);
-    let side = tokens::CONTROL * row / tokens::TRACK;
-    let place = Rect::from_min_size(pos2(left, clip.rect.center().y - side / 2.0), vec2(side, side));
+    let side = (tokens::CONTROL * row / tokens::TRACK).min(clip.rect.height() - clip.low - 2.0 * tokens::HAIRLINE);
+    let middle = clip.rect.center().y - clip.low / 2.0;
+    let place = Rect::from_min_size(pos2(left, middle - side / 2.0), vec2(side, side));
     (!matches!(clip.layer.kind, LayerKind::Text | LayerKind::Audio { .. })).then_some(place)
 }
 
@@ -149,7 +196,7 @@ fn file_of<'a>(desk: &'a Desk, layer: &Layer) -> Option<&'a Path> {
 
 /// What kind it is, whether it follows another layer, a small picture, whether its file is gone, and the name.
 fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: impl Fn(Color32) -> Color32) {
-    let (rect, layer) = (clip.rect, &clip.layer);
+    let (rect, layer) = (clip.rect.with_max_y(clip.rect.bottom() - clip.low), &clip.layer);
     let middle = rect.center().y;
     let kind = format!("command.media.{}", layer.kind.code());
     let mut left = rect.left() + SIGNS;
@@ -177,8 +224,16 @@ fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: imp
             left += tokens::ICON_SMALL + tokens::SPACE_2;
         }
         let color = if is_missing { tokens::DANGER } else { tokens::TEXT };
-        let words = rect.with_min_x(left).with_max_x(rect.right() - tokens::SPACE_1);
-        rename::name(ui, desk, Thing::Layer(layer.id), words, Type::Small, shade(color));
+        let pile = sight.piles.iter().map(|p| p.rect).find(|p| rect.contains(p.center()));
+        let right = pile.map_or(rect.right(), |p| p.left());
+        let words = rect.with_min_x(left).with_max_x(right - tokens::SPACE_1);
+        let thing = Thing::Layer(layer.id);
+        if clip.is_first {
+            rename::name(ui, desk, thing, words, Type::Small, shade(color));
+        } else {
+            let name = app_labels::thing(desk.app.store.project(), thing);
+            text_in(ui.painter(), words, Align2::LEFT_CENTER, &name, Type::Small, shade(color));
+        }
     });
 }
 
@@ -188,7 +243,7 @@ fn sum_keys(painter: &Painter, desk: &Desk, sight: &Sight, clip: &Clip) {
     let own: BTreeSet<_> = drawings(layer).iter().map(|k| k.id).collect();
     let props = layer.param_sets().flat_map(|set| set.iter()).flat_map(|(_, prop)| &prop.keys);
     let frames: BTreeSet<Frame> = props.filter(|k| !own.contains(&k.id)).map(|k| k.frame).collect();
-    let low = clip.rect.bottom() - tokens::KEY_SIZE_SUM / 2.0 - 2.0 * tokens::HAIRLINE;
+    let low = clip.rect.bottom() - clip.low - tokens::KEY_SIZE_SUM / 2.0 - 2.0 * tokens::HAIRLINE;
     for frame in frames.into_iter().filter(|f| *f >= layer.span.start && *f <= layer.span.end) {
         let at = pos2(sight.at(frame), low.max(clip.rect.center().y));
         let fill = tokens::faded(tokens::TEXT, tokens::KEY_SUM_FILL);

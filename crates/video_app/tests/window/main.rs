@@ -36,6 +36,7 @@ mod small_things;
 mod space;
 mod timeline;
 mod timeline_ends;
+mod timeline_open;
 mod typing;
 mod updates;
 mod viewer;

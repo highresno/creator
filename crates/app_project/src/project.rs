@@ -693,20 +693,20 @@ impl Comp {
         self.masks.values()
     }
 
-    /// Bottom to top: by track, then by time, then by age.
+    /// Bottom to top: by track, then by its place there, then by time, then by age.
     pub fn draw_order(&self) -> Vec<&Arc<Layer>> {
         let places: BTreeMap<_, _> = self.tracks.iter().enumerate().map(|(at, t)| (t.id, at)).collect();
-        let place = |l: &Arc<Layer>| (places.get(&l.track).copied(), l.span.start, l.id);
+        let place = |l: &Arc<Layer>| (places.get(&l.track).copied(), l.place, l.span.start, l.id);
         let mut layers: Vec<_> = self.layers.values().map(|l| (place(l), l)).collect();
         layers.sort_unstable_by_key(|(place, _)| *place);
         layers.into_iter().map(|(_, layer)| layer).collect()
     }
 
-    /// The layers of each track that has some, in time.
+    /// The layers of each track that has some, the one at the back first.
     pub fn by_track(&self) -> BTreeMap<TrackId, Vec<&Arc<Layer>>> {
         let mut tracks: BTreeMap<_, Vec<_>> = BTreeMap::new();
         self.layers.values().for_each(|l| tracks.entry(l.track).or_default().push(l));
-        tracks.values_mut().for_each(|on| on.sort_by_key(|l| (l.span.start, l.id)));
+        tracks.values_mut().for_each(|on| on.sort_by_key(|l| (l.place, l.span.start, l.id)));
         tracks
     }
 

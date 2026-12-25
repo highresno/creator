@@ -374,6 +374,7 @@ tool.track	no	it is a tool for the pointer
 track.colour	no	it opens a list. Use set_track in change
 track.hidden	yes
 track.locked	no	what he has locked is his to unlock
+track.open	no	it only changes what he sees in the timeline
 track.rename	no	it waits for typing. Use rename in change
 value.copy_value	yes
 value.copy_expression	yes

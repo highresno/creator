@@ -73,7 +73,9 @@ fn nudge(id: &'static str, by: i64, need: fn(&App) -> Result<(), Reason>) -> Com
         }
         let (Some(shift), Some(comp)) = (room::step(app, by, 0), app.comp().cloned()) else { return Ok(()) };
         let clips = room::clips_of(&comp, &app.targets());
-        app.store.edit_joined(id, place, join, |e| room::put(e, comp.id, &clips, shift))
+        let open = app.opened();
+        app.store
+            .edit_joined(id, place, join, |e| room::put(e, comp.id, &clips, shift, &|t| room::stepped_on(&open, t)))
     })
 }
 
@@ -88,7 +90,8 @@ fn can_nudge(app: &App, by: i64) -> Result<(), Reason> {
 impl App {
     /// What a tool did, when he lets go: one step.
     pub fn cut_clips(&mut self, cut: crate::cuts::Cut, changes: &[crate::cuts::Becomes]) -> Result<(), EditError> {
-        self.store.edit(cut.step(), self.place(), |e| changes.iter().try_for_each(|c| c.apply(e)))
+        let open = self.opened();
+        self.store.edit(cut.step(), self.place(), |e| crate::cuts::apply(e, changes, &open))
     }
 
     /// Cuts these clips at a frame, those that have it inside.
