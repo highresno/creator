@@ -153,6 +153,7 @@ fn to_do() -> Vec<Json> {
                 "outputs": texts("Output nodes to make instead of a comp."),
                 "format": text("state says which there are. Left out = what he used last."),
                 "transparent": { "type": "boolean" },
+                "size": { "type": "integer", "enum": [100, 50, 25], "description": "percent of the comp, 100 when left out" },
                 "name": text("The name of the file. Left out = the name of the comp."),
                 "folder": text("A folder that is there. Left out = the one he used last."),
             }),

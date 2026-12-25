@@ -4,6 +4,10 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | A scene seen through AgX in Blender gives a question once for each comp, with a button that turns AgX on. Pictures follow the percent he has set in Blender. Depth is seen from near (black) to far (white), and nodes still get the metres | He said yes to it on a card. Before, colours and size were not as in Blender, and Depth was all white (report 208) | yes |
+| 2026-12-25 | A new version is only kept when the project is open and has been drawn, else the one before comes back. Films say their timecode. Auto key is off at start on purpose | He said yes to it on a card (report 207) | no |
+| 2026-12-25 | Blend in Nodes has Keep the shape under, on in new graphs. Graphs from before look as they did | He said yes to it on a card. A gradient laid over a layer filled its whole box (report 206) | yes |
+| 2026-12-25 | The export window has a size: 100, 50 or 25 %. It is 100 until he changes it | He said yes to it on a card (report 205) | yes |
 | 2026-12-25 | Align (left, centre, right, top, middle, bottom), Distribute, Fit to comp and Fill comp are in the search. Several line up with each other, one alone with the comp. No keys | Lining up took a move and a number for each layer (report 204) | yes |
 | 2026-12-25 | A setting makes new layers start at the playhead and last 5 seconds, a camera still as long as the comp. Put in a row lays the picked clips after each other, each on its own track, and the comp gets longer when it must | A title took four more steps each time, and several films lay on top of each other (report 203) | yes |
 | 2026-12-25 | Ctrl catches on every straight line he has turned on over the picture: thirds, golden, safe areas and frames. The menu on a layer in the viewer has Mute, Solo, 3D, Parent, Centre anchor and Reset | The lines were seen and nothing held on to them, and the menu lacked what he uses there (report 202) | yes |

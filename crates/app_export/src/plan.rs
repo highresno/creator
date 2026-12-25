@@ -17,6 +17,8 @@ pub struct ExportPlan {
     /// What comes into this Output node, not the comp alone. The comp is then the first one on its way, and the size, the
     /// rate and the range are what the node says.
     pub output: Option<ItemId>,
+    /// The film is so many times smaller than the comp. Not for an Output: it says itself how large it is.
+    pub divide: u32,
     /// `None` = the range of the comp.
     pub range: Option<Span>,
     /// With the sound of the comp, when it has any.
@@ -38,6 +40,8 @@ pub struct PictureAsk<'a> {
     pub comp: CompId,
     /// See `ExportPlan::output`.
     pub output: Option<ItemId>,
+    /// See `ExportPlan::divide`.
+    pub divide: u32,
     /// Between two frames of the comp when the film has another rate.
     pub frame: f64,
     /// What the numbers in the picture must mean.
@@ -52,8 +56,8 @@ pub struct PictureAsk<'a> {
 pub trait PictureSource: Send {
     fn begin(&mut self, ask: &PictureAsk<'_>) -> Result<(), PictureFault>;
 
-    /// Waits for the first of those that were begun and are not taken yet. As large as the comp, or as the Output node
-    /// says.
+    /// Waits for the first of those that were begun and are not taken yet. As large as the comp divided as asked,
+    /// or as the Output node says.
     fn take(&mut self) -> Result<RgbaImage, PictureFault>;
 }
 
@@ -104,7 +108,7 @@ impl ExportPlan {
             solo: None,
         };
         let film = FilmSpec {
-            size: facts.size,
+            size: facts.size.map(|n| n.div_ceil(self.divide())),
             fps: facts.fps,
             kind: self.kind,
             alpha: self.alpha,
@@ -112,6 +116,10 @@ impl ExportPlan {
             sound: has_sound.then_some(FilmSound { rate: rate.hz(), channels: 2 }),
         };
         Ok(Checked { facts, frames: facts.frames(comp), film, sound: has_sound.then_some((input, rate)), holes })
+    }
+
+    pub(crate) fn divide(&self) -> u32 {
+        if self.output.is_some() { 1 } else { self.divide.max(1) }
     }
 
     fn check_place(&self) -> Result<(), ExportError> {

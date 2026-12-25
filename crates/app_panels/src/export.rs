@@ -1,6 +1,6 @@
 //! The window for making a film: what of, which kind, where to, and how far it has come.
 
-use app_commands::{ExportProgress, FileRequest, FilmKind, Notice};
+use app_commands::{ExportChoice, ExportProgress, FileRequest, FilmKind, Notice};
 use app_labels::text as label;
 use app_ui_kit::buttons::{dropdown, small_dropdown, switch, tip, word_button};
 use app_ui_kit::dialog::Opened;
@@ -9,7 +9,7 @@ use app_ui_kit::paint::{progress, text_in};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Context, Desk, Rect, Ui, pos2, rows, vec2};
 
-const SIZE: [f32; 2] = [460.0, 256.0];
+const SIZE: [f32; 2] = [460.0, 288.0];
 const BUTTON: f32 = 116.0;
 
 #[derive(Default)]
@@ -42,11 +42,13 @@ fn inside(ui: &mut Ui, desk: &mut Desk, body: Rect) {
     let facts = format!("{w} \u{d7} {h} \u{b7} {rate} {} \u{b7} {}", label("unit.fps"), film.frames);
     words(ui, row(ui, "export.frames"), &facts, Type::Number);
     let working = desk.app.export.is_working();
-    let (kind_row, alpha_row, place_row) = (row(ui, "export.kind"), row(ui, "export.alpha"), row(ui, "export.place"));
+    let [size_row, kind_row, alpha_row, place_row] =
+        ["export.size", "export.kind", "export.alpha", "export.place"].map(|name| row(ui, name));
     ui.scope(|ui| {
         if working {
             ui.disable();
         }
+        size(ui, desk, size_row);
         kind(ui, desk, kind_row);
         let choice = &mut desk.app.export.choice;
         ui.scope(|ui| {
@@ -67,21 +69,44 @@ fn inside(ui: &mut Ui, desk: &mut Desk, body: Rect) {
     end(ui, desk, room.with_min_y(room.bottom() - tokens::TILE));
 }
 
+fn size(ui: &Ui, desk: &mut Desk, place: Rect) {
+    let name = |divide: u32| format!("{} %", 100 / divide.max(1));
+    let now = desk.app.export.choice.divide();
+    if let Some(divide) = one_of(ui, "size", place, now, ExportChoice::DIVIDES, name) {
+        desk.app.export.choice.set_divide(divide);
+    }
+}
+
 fn kind(ui: &Ui, desk: &mut Desk, place: Rect) {
     let name = |kind: FilmKind| label(&format!("film_kind.{}", kind.code())).to_owned();
-    let (id, now) = (ui.scope_id().with("kind"), desk.app.export.choice.kind());
-    let button = place.with_min_x(place.right() - 160.0);
+    if let Some(kind) = one_of(ui, "kind", place, desk.app.export.choice.kind(), FilmKind::ALL, name) {
+        desk.app.export.choice.set_kind(kind);
+    }
+}
+
+/// The one that is chosen, with the others in a menu under it.
+fn one_of<T: Copy + PartialEq>(
+    ui: &Ui,
+    id: &str,
+    place: Rect,
+    now: T,
+    all: impl IntoIterator<Item = T>,
+    name: impl Fn(T) -> String,
+) -> Option<T> {
+    let (id, button) = (ui.scope_id().with(id), place.with_min_x(place.right() - 160.0));
     if dropdown(ui, id, button, &name(now)).clicked() {
         menu::open_below(ui, id, button);
     }
+    let mut chosen = None;
     menu::show(ui.ctx(), id, |m| {
-        for kind in FilmKind::ALL {
-            let row = Row { words: &name(kind), current: kind == now, to_the_right: true, ..Row::default() };
+        for one in all {
+            let row = Row { words: &name(one), current: one == now, to_the_right: true, ..Row::default() };
             if m.row(&row) == Pointed::Chosen {
-                desk.app.export.choice.set_kind(kind);
+                chosen = Some(one);
             }
         }
     });
+    chosen
 }
 
 /// How far it is, and the button that fits.

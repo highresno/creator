@@ -5,14 +5,15 @@
 
 use crate::files::now;
 use crate::needs::when;
+use crate::view_cmds::USE_AGX;
 use crate::{ActsOn, App, Command, FilesFor, Need, Notice, Reason, ViewRequest};
 use app_media::{is_sequence, sequence_around};
 use app_project::{
-    CompId, EditError, FileAbout, LayerId, LayerKind, MediaId, MediaItem, NewMedia, Project, ScenePass, SceneSource,
-    StoreId, Thing,
+    ColorView, CompId, EditError, FileAbout, Layer, LayerId, LayerKind, MediaId, MediaItem, NewMedia, Project,
+    ScenePass, SceneSource, StoreId, Thing,
 };
 use app_scenes::{FinalsState, Making, RunState, SceneFacts, SceneFault, SceneLink, Tracks, runs};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -33,6 +34,10 @@ pub struct Scenes {
     list: SceneList,
     /// How many times he has asked the 3D program for something. What comes of it is seen later.
     asked: u64,
+    /// The comps where he has been told that a scene in it is seen through AgX in Blender, and how far he had come when
+    /// that was looked at last.
+    told_of_agx: BTreeSet<CompId>,
+    looked_at: Option<(StoreId, CompId, u64)>,
 }
 
 struct Line {
@@ -150,7 +155,7 @@ impl Scenes {
     }
 
     pub(crate) fn forget(&mut self) {
-        (self.known, self.list) = Default::default();
+        (self.known, self.list, self.told_of_agx) = Default::default();
     }
 
     pub fn asked(&self) -> u64 {
@@ -241,6 +246,32 @@ impl App {
             if store == self.store.id() {
                 self.take_answer(answer);
             }
+        }
+        if is_free {
+            self.tell_of_agx();
+        }
+    }
+
+    /// Once for each comp, when a scene he has just brought in comes into it. What he has chosen himself stays.
+    fn tell_of_agx(&mut self) {
+        let Some(comp) = self.comp() else { return };
+        let now = (self.store.id(), comp.id, self.store.revision());
+        if self.scenes.looked_at == Some(now) {
+            return;
+        }
+        let (id, project) = (comp.id, self.store.project());
+        let is_agx = |layer: &Arc<Layer>| {
+            let item = scene_of(project, layer.id)?;
+            let source = item.scene.as_ref().filter(|s| s.pass == ScenePass::Picture)?;
+            let known = self.scenes.known.get(Path::new(&item.path))?.as_ref()?;
+            known.iter().find(|s| s.name == source.scene && s.agx).map(|s| s.name.clone())
+        };
+        let is_plain = comp.color_view == ColorView::Standard && !self.scenes.told_of_agx.contains(&id);
+        let found = is_plain.then(|| comp.layers().find_map(is_agx)).flatten();
+        self.scenes.looked_at = Some(now);
+        if let Some(scene) = found {
+            self.scenes.told_of_agx.insert(id);
+            self.notices.push(Notice::new("message.scene_uses_agx", scene).with_undo(USE_AGX));
         }
     }
 

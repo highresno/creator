@@ -166,7 +166,7 @@ impl Walk<'_, '_> {
             let from = [&*numbers, &before.picture.texture];
             stage.node_pass(shader!("node_map_range"), &[values, on, row], &from, &frame)
         })?;
-        self.mixed(spot, (&before, &after), false)
+        self.mixed(spot, (&before, &after), Laid::Instead)
     }
 
     fn separated(&self, spot: &Spot, key: &ParamKey) -> Option<Made> {
@@ -241,25 +241,25 @@ impl Walk<'_, '_> {
         let (Some(base), Some(top)) = (self.into(spot, "a"), self.into(spot, "b")) else {
             return self.into(spot, "a").or_else(|| self.into(spot, "b"));
         };
-        self.mixed(spot, (&base, &top), true)
+        let is_kept = self.numbers.is_on(spot, "keep_shape", self);
+        self.mixed(spot, (&base, &top), if is_kept { Laid::Inside } else { Laid::Over })
     }
 
-    /// `after` on `before`, by the blend mode and the amount of the node. `over` = a picture without a blend mode of
-    /// its own is laid over what is below, instead of taking its place.
-    pub(super) fn mixed(&self, spot: &Spot, (before, after): (&Made, &Made), over: bool) -> Option<Made> {
+    /// `after` on `before`, by the blend mode and the amount of the node.
+    pub(super) fn mixed(&self, spot: &Spot, (before, after): (&Made, &Made), laid: Laid) -> Option<Made> {
         let mode = crate::blend::number(&self.numbers.choice(spot, "blend", self));
         let map = self.flat.picture_on(spot, &spot.socket("amount")).and_then(|s| self.picture(&s));
         let amount = if map.is_some() { 1.0 } else { self.numbers.number(spot, "amount", self) / 100.0 };
         if amount <= 0.0 {
             return Some(before.clone());
         }
-        if amount >= 1.0 && mode == crate::blend::NORMAL && map.is_none() && !over {
+        if amount >= 1.0 && mode == crate::blend::NORMAL && map.is_none() && laid == Laid::Instead {
             return Some(after.clone());
         }
         let area = self.site.around.area;
         let pictures = [&before.picture, &after.picture];
         let frame = Frame::all(&pictures, self.stage.borrow().passes)?;
-        let row = [amount, mode as f64, f64::from(u8::from(map.is_some())), f64::from(u8::from(over))];
+        let row = [amount, mode as f64, f64::from(u8::from(map.is_some())), f64::from(laid as u8)];
         let keys = (before.key, after.key, map.as_ref().map(|m| m.key));
         self.keep(key_of(&("mix", keys, Exact(&row))), |stage| {
             let [below, above] = pictures.map(|p| stage.laid(p, &frame));
@@ -269,6 +269,17 @@ impl Walk<'_, '_> {
             stage.node_pass(shader!("mix_effect"), &[row], &from, &frame)
         })
     }
+}
+
+/// How a picture without a blend mode of its own meets the one below.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub(super) enum Laid {
+    /// It takes its place.
+    Instead = 0,
+    Over = 1,
+    /// Over it, and only where that one is.
+    Inside = 2,
 }
 
 impl Stage<'_> {

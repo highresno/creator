@@ -10,7 +10,7 @@ fn span(start: i64, end: i64) -> Span {
 }
 
 fn shot(first: i64, last: i64, fps: Fps) -> SceneFacts {
-    SceneFacts { name: "Shot".into(), cameras: vec![], size: [1920, 1080], fps, first, last, clear: false }
+    SceneFacts { name: "Shot".into(), cameras: vec![], size: [1920, 1080], fps, first, last, clear: false, agx: false }
 }
 
 fn film(

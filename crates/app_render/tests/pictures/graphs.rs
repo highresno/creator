@@ -248,6 +248,29 @@ fn blend_lays_the_top_over_the_base() {
     near(g.middle(), [0.0, 0.0, 1.0, 1.0]);
 }
 
+#[test]
+fn what_is_laid_over_a_layer_stays_inside_its_shape() {
+    let mut g = Graph::on([0.0, 0.0, 1.0, 1.0]);
+    let (base, top) = (g.add("set_alpha", &[]), g.add("color", &[("color", Value::Color(RED))]));
+    let blend = g.add("blend", &[]);
+    g.wire((g.start, OUT), (base, IN));
+    g.wire((base, OUT), (blend, "a"));
+    g.wire((top, OUT), (blend, "b"));
+    g.ends_with(blend, OUT);
+    let mut with = |there: f64, amount: f64, keeps: bool| {
+        g.scene.set(Thing::Item(base), "alpha_value", float(there));
+        g.scene.set(Thing::Item(blend), "amount", float(amount));
+        g.scene.set(Thing::Item(blend), "keep_shape", Value::Bool(keeps));
+        g.middle()
+    };
+    near(with(0.0, 100.0, true), [0.0; 4]);
+    // As in a project from before the switch came.
+    near(with(0.0, 100.0, false), [1.0, 0.0, 0.0, 1.0]);
+    near(with(0.5, 100.0, true), [0.5, 0.0, 0.0, 0.5]);
+    near(with(1.0, 100.0, true), [1.0, 0.0, 0.0, 1.0]);
+    near(with(1.0, 50.0, true), [0.5, 0.0, 0.5, 1.0]);
+}
+
 fn with_blur_and_turn() -> (Graph, [ItemId; 2]) {
     let mut scene = Scene::new();
     let layer = scene.solid(RED);

@@ -117,7 +117,7 @@ impl Walk<'_, '_> {
         let ([w, h], own) = ([right - left, bottom - top], item.facts.size.map(f64::from));
         let shown = fitted(own, [w, h], &self.numbers.choice(spot, "media_fit", self));
         let detail = (shown[0] / own[0].max(1.0)).min(1.0) * frame.detail;
-        let ask = Ask { layer: self.site.id, item, seconds, step: speed / fps, detail };
+        let ask = Ask { layer: self.site.id, item, seconds, step: speed / fps, detail, to_look_at: false };
         let (film, film_id) = {
             let mut stage = self.stage.borrow_mut();
             let stage = &mut **stage;

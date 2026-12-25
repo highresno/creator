@@ -112,6 +112,7 @@ fn another_kind_in_the_same_place_keeps_what_fits() {
     assert_eq!(s.home().link_to(&Socket::new(blur, "amount")), Some(&Socket::new(value, OUT)));
     let params = s.store.project().params(Thing::Item(blur)).unwrap();
     assert_eq!(params.get("amount").unwrap().base, Value::Number(20.0));
+    assert_eq!(params.get("keep_shape").unwrap().base, Value::Bool(true), "a new one on a layer stays in its shape");
     assert!(params.get("radius").is_none());
 }
 

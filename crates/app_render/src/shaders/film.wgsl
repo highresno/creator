@@ -61,6 +61,9 @@ fn curve(x: f32) -> f32 {
         }
         case 12u: { return pow(max(x, 0.0), 2.19921875); }
         case 13u: { return pow(max(x, 0.0), 1.8); }
+        // A distance in metres: 0.3 is black and 300 is white, and each time it doubles is the same step on the screen. Always
+        // the same, so nothing flickers when something comes nearer.
+        case 14u: { return straight(vec3f(clamp(log(max(x, 0.3) / 0.3) / log(1000.0), 0.0, 1.0))).x; }
         default: { return x; }
     }
 }

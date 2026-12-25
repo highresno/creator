@@ -77,7 +77,7 @@ impl FilmPass {
         source: &app_media::Picture,
         size: [u32; 2],
         detail: f64,
-        color: (&Profile, bool),
+        color: (&Profile, bool, bool),
     ) -> Picture {
         let longest = passes.gpu.longest_side();
         if source.size().iter().any(|n| *n > longest) {
@@ -103,7 +103,7 @@ impl FilmPass {
         passes: &mut Passes,
         numbers: &Numbers,
         planes: &[Load<'_>],
-        (size, detail, (profile, is_soft)): ([u32; 2], f64, (&Profile, bool)),
+        (size, detail, (profile, is_soft, is_distance)): ([u32; 2], f64, (&Profile, bool, bool)),
     ) -> Picture {
         let there = planes.first().map_or(size, |p| p.size);
         let shown = size.map(f64::from);
@@ -117,7 +117,7 @@ impl FilmPass {
         // The curves for HDR have an end of their own.
         let top = if profile.group == Group::Hdr { 1.0 } else { numbers.top };
         let [a, b, c] = profile.to_rec709.map(|[r, g, b]| [r, g, b, top]);
-        let curve = f64::from(curve_number(profile.curve));
+        let curve = f64::from(if is_distance { DISTANCE } else { curve_number(profile.curve) });
         let end = there.map(f64::from);
         let rows = [
             numbers.layout,
@@ -236,6 +236,9 @@ fn format_of(layout: Layout) -> wgpu::TextureFormat {
         Layout::RgbaF32 => wgpu::TextureFormat::Rgba32Uint,
     }
 }
+
+/// The place in `film.wgsl` of what shows distances from near to far. It is no profile a file can have.
+const DISTANCE: u8 = 14;
 
 /// The curve's place in `film.wgsl`.
 fn curve_number(curve: Curve) -> u8 {

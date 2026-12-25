@@ -16,6 +16,17 @@ fn a_scene_says_what_it_is() {
 }
 
 #[test]
+fn a_scene_at_half_size_gives_pictures_of_half_the_size() {
+    let Some(bench) = Bench::new() else { return };
+    let link = bench.link();
+    let half = link.look_into(&bench.file).unwrap().into_iter().find(|s| s.name == "Half").unwrap();
+    assert_eq!((half.size, half.agx), ([32, 18], false));
+    let item = bench.item(&half, None, ScenePass::Picture);
+    assert_eq!(seen(&viewer(&link), &item, 0).unwrap().size(), [32, 18]);
+    assert_eq!(film(&link).picture(&item, Frame(1)).unwrap().unwrap().size(), [32, 18]);
+}
+
+#[test]
 fn each_frame_is_the_right_one_and_is_there_after_a_restart_without_the_program() {
     let Some(bench) = Bench::new() else { return };
     let item = bench.count(None, ScenePass::Picture);

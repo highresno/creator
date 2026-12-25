@@ -157,6 +157,7 @@ impl Scene {
             expressions: None,
             comp: self.comp,
             output: None,
+            divide: 1,
             range: None,
             sound: true,
             path: self.path("film.mov"),

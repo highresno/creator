@@ -330,11 +330,13 @@ fn a_film_gets_a_free_name_and_his_own_choice_stays() {
     assert!(bench.call("export", start.clone()).unwrap_err().contains("folder"));
     std::fs::write(folder.path().join("Titles.mov"), "his film").unwrap();
     bench.app.export.choice.folder = Some(folder.path().to_owned());
+    bench.app.export.choice.set_divide(4);
     let his = bench.app.export.choice.clone();
     bench.call("export", start.clone()).unwrap();
     assert_eq!(bench.app.file_requests, [FileRequest::StartExport]);
     assert_ne!(bench.app.export.path, folder.path().join("Titles.mov"));
     assert_eq!((bench.app.export.chosen().kind().code(), &bench.app.export.choice), ("prores_4444", &his));
+    assert_eq!(bench.app.export.chosen().divide(), 1, "his small one was not asked for");
     bench.app.export.progress = ExportProgress::Waiting;
     assert!(bench.call("export", start).unwrap_err().contains("being made already"));
     let state = bench.call("export", json!({ "do": "stop" })).unwrap();

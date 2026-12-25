@@ -1,4 +1,4 @@
-//! From the button to a film on the disk. The window is 460 x 256 and opens in the middle: from 570, 322.
+//! From the button to a film on the disk. The window is 460 x 288 and opens in the middle: from 570, 306.
 
 use crate::bench::Bench;
 use app_commands::ExportProgress;
@@ -32,7 +32,7 @@ fn ready(folder: &Path, frames: i64) -> Bench {
 }
 
 fn press_the_button(bench: &mut Bench) {
-    bench.press(960.0, 554.0);
+    bench.press(960.0, 570.0);
 }
 
 fn progress(bench: &mut Bench) -> ExportProgress {
@@ -52,6 +52,22 @@ fn a_comp_becomes_a_film() {
     let picture = film.picture.unwrap();
     assert_eq!((picture.stored_size, picture.frames), ([320, 180], 12));
     assert_eq!(bench.window().shell.messages().len(), 1, "he is told, also when he is somewhere else in the app");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn a_film_can_be_a_quarter_of_the_size() {
+    let folder = folder("export_small");
+    let mut bench = ready(&folder, 6);
+    bench.press(960.0, 410.0);
+    bench.picture("export_sizes");
+    bench.press(990.0, 512.0);
+    assert_eq!(bench.window().desk.app.export.choice.divide(), 4);
+    let path = bench.window().desk.app.export.path.clone();
+    press_the_button(&mut bench);
+    bench.until("the film is made", |bench| matches!(progress(bench), ExportProgress::Done(_)));
+    let picture = app_media::look_into(&path).unwrap().picture.unwrap();
+    assert_eq!((picture.stored_size, picture.frames), ([80, 45], 6));
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
@@ -84,7 +100,7 @@ fn why_a_film_stopped_stands_there_until_he_tries_again() {
     press_the_button(&mut bench);
     bench.until("it has failed", |bench| matches!(progress(bench), ExportProgress::Failed(..)));
     let red = bench.picture("export_failed");
-    let is_red = |x| red.at(x, 554)[0] > 180 && red.at(x, 554)[2] < 140;
+    let is_red = |x| red.at(x, 570)[0] > 180 && red.at(x, 570)[2] < 140;
     assert!((580..840).any(is_red), "the reason is beside the button");
     std::fs::remove_file(&folder).unwrap();
 }

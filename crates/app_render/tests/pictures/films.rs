@@ -3,7 +3,7 @@
 use crate::graphs::Graph;
 use crate::scene::{RED, SIZE, Scene, near};
 use app_media::{Chroma, Coding, Layout, Matrix, MediaError, Picture, to_rgba};
-use app_project::{LayerId, LayerKind, MediaFacts, MediaItem, MediaKind, Thing, Value};
+use app_project::{LayerId, LayerKind, MediaFacts, MediaItem, MediaKind, ScenePass, SceneSource, Thing, Value};
 use app_render::{Engine, Gpu, Job, MediaPictures, RenderError, Shot};
 use app_time::{Fps, Frame};
 use std::sync::{Arc, Mutex};
@@ -269,6 +269,36 @@ fn light_from_a_3d_scene_comes_through_as_it_is() {
         });
         near(scene.light().at(9, 9), wanted);
     }
+}
+
+#[test]
+fn distances_are_seen_from_near_to_far_and_are_themselves_in_nodes() {
+    let looks = |metres: f32, in_nodes: bool| {
+        let one = [metres, metres, metres, 1.0].map(|v| half::f16::from_f32(v).to_le_bytes());
+        let bytes = one.as_flattened().repeat((SIZE[0] * SIZE[1]) as usize);
+        let picture = Picture::from_planes(SIZE, Layout::RgbaF16, Coding::default(), vec![bytes]).unwrap();
+        let mut scene = Scene::new();
+        let layer = film(&mut scene, Files::of(picture), SIZE);
+        let media = scene.store.project().layer(layer).unwrap().kind.media().unwrap();
+        scene.edit(|e| {
+            let item = e.media_item(media)?;
+            item.color.from_file = Some("linear".into());
+            item.scene = Some(SceneSource { scene: "S".into(), camera: None, pass: ScenePass::Depth, first: 1 });
+            Ok(())
+        });
+        if in_nodes {
+            let mut graph = Graph::on_layer(scene, layer);
+            graph.chain(&[]);
+            scene = graph.scene;
+            return scene.light().at(9, 9)[0];
+        }
+        scene.shown(1).at(9, 9)[0]
+    };
+    let seen = [0.1, 1.0, 10.0, 100.0, 60_000.0].map(|metres| looks(metres, false));
+    for (is, wanted) in seen.into_iter().zip([0.0, 0.174, 0.508, 0.841, 1.0]) {
+        assert!((is - wanted).abs() < 0.01, "{seen:?}");
+    }
+    assert!((looks(10.0, true) - 10.0).abs() < 0.01);
 }
 
 #[test]
