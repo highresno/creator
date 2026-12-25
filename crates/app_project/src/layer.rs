@@ -28,6 +28,10 @@ impl Span {
     pub fn has_inside(self, frame: Frame) -> bool {
         self.start < frame && frame < self.end
     }
+    /// The shortest one that holds both, with what is between them.
+    pub fn around(self, other: Self) -> Self {
+        Self { start: self.start.min(other.start), end: self.end.max(other.end) }
+    }
     pub fn overlaps(self, other: Self) -> bool {
         self.start < other.end && other.start < self.end
     }

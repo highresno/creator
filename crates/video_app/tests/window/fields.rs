@@ -120,6 +120,29 @@ fn new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_on
 }
 
 #[test]
+fn a_new_layer_lies_over_the_picked_clips_from_the_first_to_the_last() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid", "layer.new_solid"]);
+    let app = &mut bench.window().desk.app;
+    let all = app.comp().unwrap().layers().map(|l| l.id).collect::<Vec<_>>();
+    let span = |start, end| app_project::Span { start: app_time::Frame(start), end: app_time::Frame(end) };
+    let spans = [span(30, 80), span(120, 190), span(0, 250)];
+    app.store
+        .edit("setup", app.place(), |e| {
+            for (layer, span) in all.iter().zip(spans) {
+                e.layer(*layer)?.span = span;
+            }
+            Ok(())
+        })
+        .unwrap();
+    app.pick(all[..2].to_vec());
+    bench.window().desk.run("layer.new_adjustment");
+    bench.settle();
+    bench.picture("new_layer_over_picked_clips");
+    let new = active(&mut bench);
+    assert_eq!(bench.window().desk.app.store.project().layer(new).unwrap().span, span(30, 190));
+}
+
+#[test]
 fn a_value_says_what_it_follows_and_the_other_one_finds_it() {
     let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid"]);
     let follower = active(&mut bench);

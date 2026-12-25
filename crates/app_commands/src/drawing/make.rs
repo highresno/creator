@@ -7,7 +7,8 @@ use crate::add_cmds::{NewLayer, add_new_layer};
 use app_geom::Mat3;
 use app_path::{NewShape, add_shape};
 use app_project::{
-    Address, CompId, Edit, EditError, Family, Item, ItemId, LayerId, LayerKind, MaskId, Name, Project, Thing, Value,
+    Address, CompId, Edit, EditError, Family, Item, ItemId, LayerId, LayerKind, MaskId, Name, Project, Span, Thing,
+    Value,
 };
 use app_time::Frame;
 
@@ -88,9 +89,19 @@ impl App {
         }
     }
 
+    /// Above all the picked layers, from where the first of them begins to where the last one ends.
     pub(crate) fn new_layer_place(&self) -> NewLayer {
+        let picked = self.selected();
         let from = self.preferences.new_layers_at_playhead.then_some(self.session.frame);
-        NewLayer { comp: self.comp().map(|c| c.id), below: self.session.active, from }
+        let below = picked.last().map(|l| l.id).or(self.session.active);
+        let over = picked.iter().map(|l| l.span).reduce(Span::around);
+        NewLayer { comp: self.comp().map(|c| c.id), below, over, from }
+    }
+
+    /// The same for what he draws or types in the picture: it is never made at a time where he would not see it.
+    pub(crate) fn drawn_layer_place(&self) -> NewLayer {
+        let place = self.new_layer_place();
+        NewLayer { over: place.over.filter(|o| o.contains(self.session.frame)), ..place }
     }
 }
 
@@ -132,7 +143,7 @@ pub(crate) struct Drawing {
 impl App {
     pub(crate) fn drawing_on(&self, target: Target) -> Drawing {
         let empty_effect = if let Target::NewMask(layer) = target { self.empty_mask_effect(layer) } else { None };
-        Drawing { target, place: self.new_layer_place(), empty_effect }
+        Drawing { target, place: self.drawn_layer_place(), empty_effect }
     }
 }
 
