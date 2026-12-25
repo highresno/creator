@@ -4,7 +4,7 @@
 use crate::Gpu;
 use crate::passes::{Passes, bytes_of};
 use crate::picture::Picture;
-use crate::pool::{LIGHT, Texture};
+use crate::pool::{LIGHT, Room};
 use app_color::{Curve, Group, Profile};
 use app_media::{Layout, RgbaImage, to_rgba};
 use std::sync::Arc;
@@ -16,9 +16,9 @@ const PLANES: usize = 4;
 pub(super) struct FilmPass {
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
-    empty: Texture,
+    empty: Room,
     /// The planes of this picture. The card reads them only when all of it is sent, so none is used twice before that.
-    held: Vec<Arc<Texture>>,
+    held: Vec<Arc<Room>>,
 }
 
 /// One plane on its way: its numbers, the bytes from row to row, and how the card holds them.
@@ -61,7 +61,7 @@ impl FilmPass {
             multiview_mask: None,
             cache: None,
         });
-        let empty = Texture::new(gpu, [1, 1], wgpu::TextureFormat::R8Uint);
+        let empty = Room::new(gpu, [1, 1], wgpu::TextureFormat::R8Uint);
         Self { layout, pipeline, empty, held: Vec::new() }
     }
 
@@ -129,7 +129,7 @@ impl FilmPass {
             [end[0], end[1], step[0], step[1]],
         ];
         let textures: Vec<_> = planes.iter().map(|p| self.plane(passes, p)).collect();
-        let target = passes.room(texels);
+        let target = passes.pool.take(&passes.gpu, texels, LIGHT);
         let uniforms = passes.gpu.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
             contents: &bytes_of(&rows),
@@ -152,12 +152,12 @@ impl FilmPass {
         pass.draw(0..3, 0..1);
         drop(pass);
         self.held.extend(textures);
-        Picture::new(target, [0.0; 2], detail)
+        Picture::new(passes.handed_in(target), [0.0; 2], detail)
     }
 
-    fn plane(&self, passes: &mut Passes, load: &Load<'_>) -> Arc<Texture> {
+    fn plane(&self, passes: &mut Passes, load: &Load<'_>) -> Arc<Room> {
         let [width, height] = load.size;
-        let texture = passes.room_for(load.size, load.format);
+        let texture = passes.pool.take(&passes.gpu, load.size, load.format);
         let layout = wgpu::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(load.stride as u32),

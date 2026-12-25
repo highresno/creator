@@ -4,7 +4,7 @@ use crate::compose::Stage;
 use crate::effects::{self, Setting};
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use app_geom::Mat3;
 use app_project::schema::GRAPH_EFFECT;
 use app_project::{Item, ItemId, Layer, LayerKind, Moment};

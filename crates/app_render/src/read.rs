@@ -1,4 +1,4 @@
-use crate::pool::{LIGHT, Texture};
+use crate::recorded::Texture;
 use crate::{RenderError, Renderer};
 use std::sync::mpsc::{Receiver, channel};
 
@@ -20,7 +20,7 @@ impl Renderer {
     /// Waits for the card. For the export, small pictures and tests; never on the window's thread.
     pub fn read(&mut self, texture: &Texture) -> Result<Pixels, RenderError> {
         let bytes = self.bytes(texture)?;
-        let rgba = if texture.texture.format() == LIGHT {
+        let rgba = if texture.is_light() {
             bytes.as_chunks::<2>().0.iter().map(|b| half(u16::from_le_bytes(*b))).collect()
         } else {
             bytes.iter().map(|b| f32::from(*b) / 255.0).collect()
@@ -38,8 +38,12 @@ impl Renderer {
 
     /// Sends it on its way. The next picture can be drawn before this one is taken.
     pub(crate) fn send_back(&mut self, texture: &Texture) -> Result<Back, RenderError> {
-        let size @ [width, height] = texture.size();
-        let line = width * texture.texture.format().block_copy_size(None).unwrap_or(4);
+        let room = match texture.room() {
+            Some(room) => room,
+            None => self.passes.watched(|passes| Ok(passes.made(texture)))?,
+        };
+        let size @ [width, height] = room.size();
+        let line = width * room.texture.format().block_copy_size(None).unwrap_or(4);
         let row = line.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let bytes = u64::from(row) * u64::from(height);
         let used = self.used.iter().position(|b| b.size() == bytes).map(|at| self.used.swap_remove(at));
@@ -53,7 +57,7 @@ impl Renderer {
         });
         let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None };
         self.passes.encoder().copy_texture_to_buffer(
-            texture.texture.as_image_copy(),
+            room.texture.as_image_copy(),
             wgpu::TexelCopyBufferInfo { buffer: &buffer, layout },
             wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
         );

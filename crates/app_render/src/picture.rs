@@ -1,4 +1,4 @@
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use std::sync::Arc;
 
 /// Something drawn, and which part of its layer (or comp) it covers. An effect may need room outside the layer, and a

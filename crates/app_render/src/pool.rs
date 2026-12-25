@@ -13,13 +13,13 @@ const KEEP_FOR: u64 = 30;
 const KEEP_MOST: u64 = 1 << 30;
 
 #[derive(Debug)]
-pub struct Texture {
-    pub(crate) texture: wgpu::Texture,
-    pub(crate) view: wgpu::TextureView,
+pub(crate) struct Room {
+    pub texture: wgpu::Texture,
+    pub view: wgpu::TextureView,
 }
 
-impl Texture {
-    pub(crate) fn new(gpu: &Gpu, [width, height]: [u32; 2], format: wgpu::TextureFormat) -> Self {
+impl Room {
+    pub fn new(gpu: &Gpu, [width, height]: [u32; 2], format: wgpu::TextureFormat) -> Self {
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT
             | wgpu::TextureUsages::TEXTURE_BINDING
             | wgpu::TextureUsages::COPY_SRC
@@ -42,26 +42,21 @@ impl Texture {
         [self.texture.width(), self.texture.height()]
     }
 
-    fn bytes(&self) -> u64 {
+    pub fn bytes(&self) -> u64 {
         let texel = self.texture.format().block_copy_size(None).unwrap_or(8);
         u64::from(self.texture.width()) * u64::from(self.texture.height()) * u64::from(texel)
-    }
-
-    /// For the window, which shows it as it is.
-    pub fn view(&self) -> &wgpu::TextureView {
-        &self.view
     }
 }
 
 #[derive(Default)]
 pub(crate) struct Pool {
-    all: Vec<(Arc<Texture>, u64)>,
+    all: Vec<(Arc<Room>, u64)>,
     round: u64,
 }
 
 impl Pool {
     /// One that nobody holds any more, or a new one. What is in it is left over from before: draw over all of it.
-    pub fn take(&mut self, gpu: &Gpu, size: [u32; 2], format: wgpu::TextureFormat) -> Arc<Texture> {
+    pub fn take(&mut self, gpu: &Gpu, size: [u32; 2], format: wgpu::TextureFormat) -> Arc<Room> {
         let round = self.round;
         let free = self
             .all
@@ -72,7 +67,7 @@ impl Pool {
             return texture.clone();
         }
         self.let_go();
-        let texture = Arc::new(Texture::new(gpu, size, format));
+        let texture = Arc::new(Room::new(gpu, size, format));
         self.all.push((texture.clone(), round));
         texture
     }

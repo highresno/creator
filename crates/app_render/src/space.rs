@@ -3,7 +3,7 @@
 use crate::compose::{Board, Laying, Ready, Stage, matrix_rows};
 use crate::content::Content;
 use crate::passes::{Onto, ROWS, shader};
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use crate::sorting::{Cut, Piece, Sheet, sorted};
 use app_geom::Mat3;
 use app_geom::space::{Space, View};

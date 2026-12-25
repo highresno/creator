@@ -4,10 +4,12 @@ use super::list::{Cover, Lay, Mark, Marks};
 use super::sheet::{Sheet, room, sheets};
 use crate::Gpu;
 use crate::passes::{Passes, bytes_of, to_light};
-use crate::pool::{LIGHT, Texture};
+use crate::pool::{LIGHT, Room};
+use crate::recorded::{Step as Recorded, Texture, hash_rows};
 use app_geom::draw::{Ink, InkStop};
 use kurbo::{Affine, Rect};
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use wgpu::util::DeviceExt;
 
 const CODE: &str = concat!(include_str!("../shaders/light.wgsl"), include_str!("../shaders/marks.wgsl"));
@@ -122,8 +124,33 @@ impl MarkPasses {
     }
 }
 
+/// Marks that share a sheet, ready for the card.
+#[derive(Debug)]
+pub(crate) struct MarkSheet {
+    size: [u32; 2],
+    load: Load,
+    /// Those that are laid on in the same way go together: how, and how many.
+    lays: Vec<(Lay, u32)>,
+}
+
+impl MarkSheet {
+    fn new(marks: &[Mark], sheet: &Sheet) -> Self {
+        let same = marks.chunk_by(|a, b| a.lay == b.lay);
+        let lays = same.filter_map(|same| Some((same.first()?.lay, same.len() as u32))).collect();
+        Self { size: sheet.size, load: Load::new(marks, sheet), lays }
+    }
+}
+
+impl Hash for MarkSheet {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        let Load { lines, dabs, soft, marks, stops, blurs } = &self.load;
+        (self.size, &self.lays, blurs).hash(state);
+        [lines, dabs, soft, marks, stops].into_iter().for_each(|rows| hash_rows(rows, state));
+    }
+}
+
 /// The numbers of one sheet and what is on it.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Load {
     lines: Vec<Row>,
     dabs: Vec<Row>,
@@ -139,47 +166,38 @@ impl Passes {
         let rooms: Vec<_> = marks.all.iter().map(room).collect();
         for sheet in sheets(&rooms, self.gpu.longest_side()) {
             let on_it = marks.all.get(sheet.marks.clone()).unwrap_or_default();
-            self.lay_sheet(on_it, &sheet, target);
+            self.record(target, Recorded::Marks(MarkSheet::new(on_it, &sheet)), &[]);
         }
     }
 
-    fn lay_sheet(&mut self, marks: &[Mark], sheet: &Sheet, target: &Texture) {
-        let load = Load::new(marks, sheet);
+    pub(crate) fn marks_on_card(&mut self, MarkSheet { size, load, lays }: &MarkSheet, target: &Room) {
         let format = self.marks.sheet_format;
-        let covered = self.room_for(sheet.size, format);
+        let covered = self.pool.take(&self.gpu, *size, format);
         let (lines, dabs) = ((load.lines.len() / 2) as u32, (load.dabs.len() / 3) as u32);
         let soft = (load.soft.len() / 2) as u32;
-        let numbers = Numbers::new(&self.gpu, &load);
+        let numbers = Numbers::new(&self.gpu, load);
         let steps = [
             (Step::Lines, &numbers.lines, 0..4, 0..lines),
             (Step::Dabs, &numbers.dabs, 0..4, 0..dabs),
             (Step::Soft, &numbers.soft, 0..soft, 0..u32::from(soft > 0)),
         ];
-        self.clear(&covered);
+        self.fill_on_card(&covered, [0.0; 4]);
         for (step, pieces, corners, times) in steps {
             if !times.is_empty() {
                 self.mark_step(step, (pieces, &numbers), None, &covered, &[(corners, times)]);
             }
         }
         if !load.blurs.is_empty() {
-            let across = self.room_for(sheet.size, format);
+            let across = self.pool.take(&self.gpu, *size, format);
             let parts: Vec<_> = load.blurs.iter().map(|i| (0..4, *i..i + 1)).collect();
             self.mark_step(Step::BlurAcross, (&numbers.lines, &numbers), Some(&covered), &across, &parts);
             self.mark_step(Step::BlurDown, (&numbers.lines, &numbers), Some(&across), &covered, &parts);
         }
-        // Those that are laid on in the same way go together.
         let mut at = 0;
-        for same in marks.chunk_by(|a, b| a.lay == b.lay) {
-            let Some(first) = same.first() else { continue };
-            let end = at + same.len() as u32;
-            self.mark_step(
-                Step::Ink(first.lay),
-                (&numbers.lines, &numbers),
-                Some(&covered),
-                target,
-                &[(0..4, at..end)],
-            );
-            at = end;
+        for (lay, many) in lays {
+            let parts = [(0..4, at..at + many)];
+            self.mark_step(Step::Ink(*lay), (&numbers.lines, &numbers), Some(&covered), target, &parts);
+            at += many;
         }
     }
 
@@ -187,8 +205,8 @@ impl Passes {
         &mut self,
         step: Step,
         (pieces, numbers): (&wgpu::Buffer, &Numbers),
-        from: Option<&Texture>,
-        target: &Texture,
+        from: Option<&Room>,
+        target: &Room,
         draws: &[(std::ops::Range<u32>, std::ops::Range<u32>)],
     ) {
         let pipeline = self.marks.pipeline(&self.gpu, step);

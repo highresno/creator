@@ -1,7 +1,7 @@
 //! Makes pictures on a thread of its own. The window asks for the newest and never waits; what it did not get to before
 //! something newer was asked for is dropped.
 
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use crate::{Gpu, RenderError, Renderer, SeenNode, Shot, Small, SmallPicture, Sources};
 use app_project::Project;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};

@@ -5,7 +5,7 @@ use super::Walk;
 use crate::compose::Stage;
 use crate::passes::{Onto, Passes, shader};
 use crate::picture::Picture;
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 

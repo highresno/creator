@@ -17,4 +17,5 @@ mod shapes;
 mod smalls;
 mod spaces;
 mod stacks;
+mod still;
 mod views;

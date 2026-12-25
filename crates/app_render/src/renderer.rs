@@ -5,7 +5,8 @@ use crate::films::Films;
 use crate::graph::{Kept, Look};
 use crate::passes::{Onto, Passes, shader};
 use crate::picture::Picture;
-use crate::pool::{SHOWN, Texture};
+use crate::pool::SHOWN;
+use crate::recorded::Texture;
 use crate::{Gpu, RenderError, Sources};
 use app_geom::space::View;
 use app_paint::StrokeShapes;
@@ -102,8 +103,17 @@ impl Renderer {
     pub fn shown(&mut self, project: &Project, shot: &Shot, sources: &Sources) -> Result<Arc<Texture>, RenderError> {
         let light = self.light(project, shot, sources)?;
         let view = view(project, shot);
-        let made = self.passes.watched(|passes| Ok(for_screen(passes, &light, view, shot.behind)));
+        let made = self.passes.watched(|passes| {
+            let shown = for_screen(passes, &light, view, shot.behind);
+            passes.made(&shown);
+            Ok(shown)
+        });
         self.checked(made)
+    }
+
+    /// How many steps the card has been given since the beginning. What stands still takes none.
+    pub fn steps_done(&self) -> u64 {
+        self.passes.steps_done()
     }
 
     /// Pictures that were not here yet were left out, or an earlier one is shown.
@@ -129,6 +139,7 @@ impl Renderer {
         };
         let (films, strokes, graphs) = (&mut self.films, &mut self.strokes, &mut self.graphs);
         graphs.begin();
+        self.passes.begin();
         let made = self.passes.watched(|passes| {
             let mut stage = Stage::new(passes, &eval, sources, (films, strokes, graphs), shot);
             let made = work(&mut stage)?;

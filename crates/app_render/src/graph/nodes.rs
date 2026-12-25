@@ -7,7 +7,7 @@ use super::{Made, Walk, key_of};
 use crate::compose::Stage;
 use crate::passes::{Onto, Shader, shader};
 use crate::picture::Picture;
-use crate::pool::Texture;
+use crate::recorded::Texture;
 use app_project::graph::{IN, Spot, logic_table};
 use app_project::schema::{COMPARE, MATH};
 use app_project::{ParamKey, Value};

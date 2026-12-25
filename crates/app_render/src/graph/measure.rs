@@ -4,8 +4,8 @@
 use super::kept::Measured;
 use super::{Made, Walk};
 use crate::passes::{Passes, bytes_of};
-use crate::pool::Texture;
 use crate::read::asked;
+use crate::recorded::Texture;
 use wgpu::util::DeviceExt;
 
 /// The side of a square, in texels. The same number is in the shader.
@@ -62,7 +62,8 @@ impl MeasurePass {
 
     /// `area` = what counts, in texels: left, top, right, bottom.
     fn run(&self, passes: &mut Passes, texture: &Texture, area: [f64; 4]) -> Option<Measured> {
-        let [across, down] = texture.size().map(|n| n.div_ceil(SQUARE));
+        let room = passes.made(texture);
+        let [across, down] = room.size().map(|n| n.div_ceil(SQUARE));
         let bytes = u64::from(across) * u64::from(down) * ANSWER as u64;
         let device = passes.gpu.device.clone();
         let make = |usage| {
@@ -80,7 +81,7 @@ impl MeasurePass {
             layout: &self.layout,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&texture.view) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&room.view) },
                 wgpu::BindGroupEntry { binding: 2, resource: answers.as_entire_binding() },
             ],
         });

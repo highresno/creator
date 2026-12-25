@@ -221,7 +221,8 @@ impl EnginePicture {
         if finished.has_hole && self.shown.is_some_and(|s| s.comp == finished.shot.comp) {
             return;
         }
-        let (device, view, mut painter) = (&self.state.device, picture.view(), self.state.renderer.write());
+        let Some(view) = &picture.view() else { return };
+        let (device, mut painter) = (&self.state.device, self.state.renderer.write());
         // Sharp pixels when he looks closer, even when it is smaller than the screen.
         let sampler = wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Nearest,

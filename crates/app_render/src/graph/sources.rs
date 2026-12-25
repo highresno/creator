@@ -1,6 +1,6 @@
 //! Pictures that come into a graph from outside: other layers, files, and what goes into the effect at another moment.
 
-use super::kept::Exact;
+use super::kept::{Exact, id_of};
 use super::{Level, Made, Walk, is_adjustment, key_of};
 use crate::compose::Board;
 use crate::films::Ask;
@@ -52,14 +52,14 @@ impl Walk<'_, '_> {
         let target = stage.passes.room(frame.size);
         stage.passes.clear(&target);
         stage.alone(layer, self.site.now, Board { target: &target, from_comp: onto });
-        let key = key_of(&("layer", stage.graphs.new_id()));
-        Some(Made { picture: frame.holding(target), key })
+        let picture = frame.holding(target);
+        Some(Made { key: id_of(&picture), picture })
     }
 
     fn source_of(&self, layer: &Layer) -> Option<Made> {
         let mut stage = self.stage.borrow_mut();
         let (picture, _) = stage.plain(layer, self.site.now, self.incoming.picture.detail)?;
-        let key = stage.graphs.id_of(&picture);
+        let key = id_of(&picture);
         Some(Made { picture, key })
     }
 
@@ -96,7 +96,7 @@ impl Walk<'_, '_> {
             Around { area, seen: None, ..self.site.around },
             Some(self.site.user.id),
         );
-        let key = stage.graphs.id_of(&picture);
+        let key = id_of(&picture);
         Some(Made { picture, key })
     }
 
@@ -122,7 +122,7 @@ impl Walk<'_, '_> {
             let mut stage = self.stage.borrow_mut();
             let stage = &mut **stage;
             let film = stage.films.picture(stage.passes, stage.sources.media.as_ref(), &ask)?;
-            let id = stage.graphs.id_of(&film);
+            let id = id_of(&film);
             (film, id)
         };
         let corner = [left + (w - shown[0]) / 2.0, top + (h - shown[1]) / 2.0];
