@@ -124,13 +124,12 @@ fn there_is_always_room_to_take_hold_of_the_window() {
         bench.harness.set_size(vec2(wide, 600.0));
         bench.settle();
         bench.picture(&format!("frame_{wide}"));
-        // Just before the first layout, or the arrow in front of them.
-        let names = bench.window().shell.layouts();
-        let first = names.iter().filter_map(|n| bench.find(n)).map(|at| at.x).fold(wide, f32::min);
-        let from = egui::pos2(first - if wide < 700.0 { 90.0 } else { 60.0 }, 20.0);
+        let bar = bench.harness.ctx.read_response(egui::Id::unique("window_bar")).unwrap().rect;
+        assert!(bar.width() >= tokens::WINDOW_GRIP, "{wide}: {bar}");
+        let from = bar.center();
         let to = from + vec2(12.0, 4.0);
         let moved = [(from, None), (from, Some(true)), (to, None), (to, None), (to, Some(false))];
-        assert_eq!(asked(&mut bench, &moved), [ViewportCommand::StartDrag], "{wide}");
+        assert_eq!(asked(&mut bench, &moved), [ViewportCommand::StartDrag], "{wide}: {bar}");
         bench.settle();
     }
 }
