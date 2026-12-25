@@ -4,6 +4,10 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-25 | A key that can not work now says why for a moment, with the words of the search | Nothing happened, and he could not know if it was the key or the app | yes |
+| 2026-12-25 | Media comes in front when files are let go over the window and it is not shown | They seemed to vanish | yes |
+| 2026-12-25 | The clip or the locked track that stops what he drags has an orange edge | The clip only stood still | yes |
+| 2026-12-25 | Empty tracks at the top go when the clip that was there is moved down or deleted, but not one with a name, a colour or a switch that is on | They could not be taken away, and made all rows lower | yes |
 | 2026-12-25 | The timeline turns to the next page when the playhead goes out of it, while it plays and when he jumps | He lost the place he was at | yes |
 | 2026-12-25 | Ctrl+C and Ctrl+V over the timeline copy keyframes when some are picked, and paste them at the playhead on all picked layers | Keyframes could not be copied | yes |
 | 2026-12-25 | Tab and Shift+Tab go from number to number while he types. The arrows and Enter choose in every open list | He had to take the mouse for each number | yes |

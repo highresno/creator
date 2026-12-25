@@ -4,7 +4,7 @@
 use crate::text_input::CodeKeys;
 use crate::{Desk, dialog, menu, picker, pie};
 use app_commands::keys::{Panel, TWICE, command_for, listed_for};
-use app_commands::{AXIS_KEYS, App, CaretStep, HeldKeys, Operation, Typed, Way};
+use app_commands::{AXIS_KEYS, App, CaretStep, HeldKeys, Notice, Operation, Typed, Way};
 use egui::{Context, Event, Id, ImeEvent, Key, Modifiers, Pos2, Response};
 
 /// These two work on the value under the pointer, not on what is picked.
@@ -25,6 +25,8 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
     if taken || was_taken {
         return;
     }
+    // A key that is still held has done what it could.
+    let is_new = ctx.input(|i| i.events.iter().any(|e| is_first(e, i.modifiers)));
     for (key, modifiers) in pressed(ctx) {
         if key == Key::Escape && ctx.data(|d| d.get_temp(escape_used())) == Some(ctx.cumulative_pass_nr()) {
             continue;
@@ -46,7 +48,9 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
             _ => {
                 let twice = pressed_twice(ctx, &key).then(|| command_for(&format!("{key} {key}"), panel, &desk.app));
                 if let Some(command) = twice.flatten().or_else(|| command_for(&key, panel, &desk.app)) {
-                    say_why_not(desk, command);
+                    if is_new && key != "Esc" {
+                        say_why_not(desk, command);
+                    }
                     desk.run(command);
                 }
             }
@@ -54,10 +58,11 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
     }
 }
 
-/// Delete on something that always has to be there. For other keys the grey button says it.
+/// The same words as in the search, for a moment. A step past the first or the last frame says it by itself.
 fn say_why_not(desk: &mut Desk, command: &str) {
-    if let Some(why) = desk.why_not(command).filter(|why| why.0 == "not_for_this_node") {
-        desk.refuse(&why);
+    if let Some(why) = desk.why_not(command).filter(|_| !command.starts_with("time.")) {
+        let words = app_labels::key("reason", why.0).unwrap_or("message.failed");
+        desk.app.notices.push(Notice::done(words, ""));
     }
 }
 
@@ -81,8 +86,7 @@ fn pressed_twice(ctx: &Context, key: &str) -> bool {
 /// Steps made while a key is held are one step for undo, so each time a key goes down it gets a number.
 fn count_held(ctx: &Context, desk: &mut Desk) {
     let (new, any) = ctx.input(|i| {
-        let is_new = |e: &Event| !matches!(e, Event::Key { repeat: true, .. }) && as_key(e, i.modifiers).is_some();
-        let new = i.events.iter().any(is_new);
+        let new = i.events.iter().any(|e| is_first(e, i.modifiers));
         (new, !i.keys_down.is_empty())
     });
     if new {
@@ -95,6 +99,11 @@ fn count_held(ctx: &Context, desk: &mut Desk) {
     } else if !any {
         desk.app.held_key = None;
     }
+}
+
+/// A key goes down, and is not only held.
+fn is_first(event: &Event, held: Modifiers) -> bool {
+    !matches!(event, Event::Key { repeat: true, .. }) && as_key(event, held).is_some()
 }
 
 fn pressed(ctx: &Context) -> Vec<(Key, Modifiers)> {

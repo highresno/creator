@@ -18,8 +18,8 @@ const ITEMS: [f32; 2] = [304.0, 486.0];
 fn with_media(commands: &[&str], head: f32) -> Bench {
     let mut bench = Bench::with(commands);
     let films = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../app_media/tests/files"));
-    bench.window().dropped(["film_rate.mp4", "h264_groups.mov", "voice.ogg"].iter().map(|n| films.join(n)).collect());
     bench.show_media(head);
+    bench.window().dropped(["film_rate.mp4", "h264_groups.mov", "voice.ogg"].iter().map(|n| films.join(n)).collect());
     bench.until("the files are in", |bench| app(bench).store.project().media().count() == 3);
     bench.settle();
     bench
