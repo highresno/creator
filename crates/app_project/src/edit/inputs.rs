@@ -17,11 +17,18 @@ impl GraphInput {
             range: InputRange::default(),
             choices: Vec::new(),
             media: false,
+            file: false,
+            setting: false,
             from_source: false,
             section: None,
             hidden: false,
             note: None,
         }
+    }
+
+    /// A film that is packed.
+    pub fn film(name: Name) -> Self {
+        Self { file: true, ..Self::picture(name) }
     }
 
     pub fn value(name: Name, default: Value) -> Self {
@@ -41,8 +48,8 @@ impl GraphInput {
         };
         let choices = spec.choices.codes().into_iter();
         let choices = choices.filter_map(|code| Some((ParamKey::new(code), word(code)?))).collect();
-        let media = Flow::of(spec) == Flow::Media;
-        Self { range: InputRange::of(spec), choices, media, ..Self::value(name, now) }
+        let (media, setting) = (Flow::of(spec) == Flow::Media, spec.setting);
+        Self { setting, range: InputRange::of(spec), choices, media, ..Self::value(name, now) }
     }
 }
 
@@ -59,9 +66,10 @@ impl Edit<'_> {
         Ok(key)
     }
 
-    /// What makes files has nobody outside to ask.
+    /// What makes files and is no group has nobody outside to ask.
     fn asks_for_values(&mut self, graph: GraphId) -> Result<(), EditError> {
-        if self.graph(graph)?.makes_files {
+        let home = self.graph(graph)?;
+        if home.makes_files && !home.is_group() {
             return Err(EditError::BadValue("a graph that makes files has no inputs or outputs".to_owned()));
         }
         Ok(())
@@ -73,11 +81,12 @@ impl Edit<'_> {
         let item = wiring.graph.node(to.node).ok_or(EditError::Missing("the node"))?;
         let as_port = wiring.ports_in(to.node).into_iter().find(|p| p.key == to.key && to.part.is_none());
         let input = match (as_port, self.project.node_spec(item, to.key.as_str())) {
-            (Some(port), _) if port.flow != Flow::Picture && port.flow != Flow::Any => {
+            (Some(port), _) if port.flow == Flow::File => GraphInput::film(port.name),
+            (Some(port), _) if port.flow.is_value() => {
                 GraphInput::value(Name::Word("port.value".into()), port.flow.start())
             }
             (Some(port), _) => {
-                let plain = matches!(port.name, Name::Word(ref w) if &**w == "port.any");
+                let plain = matches!(port.name, Name::Word(ref w) if matches!(&**w, "port.any" | "port.film"));
                 GraphInput::picture(if plain { Name::Word("port.picture".into()) } else { port.name })
             }
             (None, Some(spec)) => {
@@ -362,8 +371,8 @@ impl Edit<'_> {
         let effects = layers.flat_map(|c| c.layers()).flat_map(|l| l.items.of(Family::Effect));
         let effects = effects.filter(|i| i.kind.as_str() == kind::EFFECT);
         let nodes = self.project.graphs().filter(|_| all).flat_map(|g| g.nodes());
-        let made = [kind::GROUP, kind::MENU, kind::REPEAT_IN, kind::REPEAT_OUT];
-        effects.chain(nodes.filter(|n| made.contains(&n.kind.as_str()))).map(|i| i.id).collect()
+        let made = |kind: &str| kind == kind::GROUP || kind::has_lines(kind);
+        effects.chain(nodes.filter(|n| made(n.kind.as_str()))).map(|i| i.id).collect()
     }
 
     fn settle_graph(&mut self, graph: GraphId) {
@@ -415,7 +424,7 @@ impl Edit<'_> {
         let made: BTreeSet<_> = self.project.made_specs(item).into_iter().map(|s| s.key).collect();
         let is_input = |key: &str| self.project.graphs().any(|g| g.input(key).is_some());
         let old = |key: &str| {
-            let ours = ["input.", "choice.", "state."].iter().any(|p| key.starts_with(p));
+            let ours = ["input.", "choice.", "state.", "source.", "rule."].iter().any(|p| key.starts_with(p));
             ours && !made.contains(key) && !(key.starts_with("input.") && is_input(key))
         };
         let keys: Vec<ParamKey> = item.params.iter().map(|(k, _)| k).filter(|k| old(k.as_str())).cloned().collect();
@@ -509,7 +518,11 @@ impl crate::graph::Wiring<'_> {
 impl Flow {
     /// The code name of what a new line, input or output of this kind is called.
     pub fn word(self) -> &'static str {
-        if matches!(self, Self::Picture | Self::Any) { "picture" } else { "value" }
+        match self {
+            Self::Picture | Self::Any => "picture",
+            Self::File => "file",
+            _ => "value",
+        }
     }
 }
 
@@ -541,5 +554,5 @@ impl crate::Graph {
 /// The number at the end of a key that was made while the app ran.
 pub(crate) fn key_number(key: &str) -> Option<u64> {
     let (of, number) = key.split_once('.')?;
-    ["input", "output", "choice", "state", "section"].contains(&of).then(|| number.parse().ok())?
+    ["input", "output", "choice", "state", "section", "source", "rule"].contains(&of).then(|| number.parse().ok())?
 }

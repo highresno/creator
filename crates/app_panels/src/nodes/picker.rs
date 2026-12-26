@@ -63,6 +63,11 @@ pub(crate) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect, chosen: Option<Grap
     list(ui, desk, id, (chosen, of));
 }
 
+/// How something from the library comes into a project.
+pub(super) fn how(linked: bool) -> &'static str {
+    app_labels::text(if linked { "nodes.as_linked" } else { "nodes.as_own" })
+}
+
 fn name(ui: &mut Ui, desk: &mut Desk, id: Id, (field, of): (Rect, Option<ItemId>), chosen: Option<GraphId>) {
     let in_head = of.is_none();
     let response = ui.interact(field, id.with("field"), Sense::click());
@@ -137,20 +142,27 @@ fn list(ui: &Ui, desk: &mut Desk, id: Id, (chosen, of): (Option<GraphId>, Option
         }
         let library = desk.app.library.clone();
         let kept_here = |kept: &Kept| may_be(kept.home().is_some_and(|g| g.is_group())) && fits(&kept.name());
-        let mut rest = library.not_in(&project).filter(|(_, kept)| kept_here(kept)).peekable();
+        let mut rest = library.iter().filter(|(_, kept)| kept_here(kept)).peekable();
         if rest.peek().is_some() {
             m.line();
             m.heading(app_labels::text("nodes.library"));
         }
         for (number, kept) in rest {
             let words = kept.name();
-            match m.row(&Row { words: &words, icon: Some("bookmark"), cross: true, ..Row::default() }) {
-                Pointed::Chosen => {
-                    let done = desk.app.choose_kept(number, of);
-                    desk.check(done);
+            for linked in [true, false] {
+                // What is linked here already stands among those of the project.
+                if linked && library.is_linked_in(&project, number) {
+                    continue;
                 }
-                Pointed::Crossed => desk.app.library.remove(number),
-                _ => {}
+                let (icon, about) = (if linked { "link" } else { "bookmark" }, how(linked));
+                match m.row(&Row { words: &words, icon: Some(icon), about, cross: true, ..Row::default() }) {
+                    Pointed::Chosen => {
+                        let done = desk.app.choose_kept(number, linked, of);
+                        desk.check(done);
+                    }
+                    Pointed::Crossed => desk.app.library.remove(number),
+                    _ => {}
+                }
             }
         }
     });

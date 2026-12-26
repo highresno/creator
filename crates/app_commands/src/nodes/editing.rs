@@ -48,9 +48,9 @@ pub(super) fn commands() -> Vec<Command> {
         on("nodes.solo", |a| not_in_render(a).and_then(|()| a_node(a, does_something)), solo),
         on(
             "nodes.menu_item",
-            |a| a_node(a, |k| k == kind::MENU),
+            |a| a_node(a, has_lines),
             |app| {
-                let menus = app.picked_nodes().into_iter().filter(|n| n.kind.as_str() == kind::MENU);
+                let menus = app.picked_nodes().into_iter().filter(|n| has_lines(n.kind.as_str()));
                 app.add_menu_lines(&menus.map(|n| n.id).collect::<Vec<_>>())
             },
         ),
@@ -119,6 +119,11 @@ pub(super) fn commands() -> Vec<Command> {
             Ok(())
         }),
     ]
+}
+
+/// He can add lines to it with a button.
+pub(super) fn has_lines(kind: &str) -> bool {
+    kind::is_source(kind) || matches!(kind, kind::MENU | kind::NAME | kind::FILE)
 }
 
 fn open(app: &App) -> Option<GraphId> {

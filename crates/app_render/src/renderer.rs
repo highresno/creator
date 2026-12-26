@@ -10,6 +10,7 @@ use crate::recorded::Texture;
 use crate::{Gpu, RenderError, Sources};
 use app_geom::space::View;
 use app_paint::StrokeShapes;
+use app_project::graph::FilmId;
 use app_project::{ColorView, CompId, Eval, Expressions, ItemId, LayerId, Project, Thing};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -36,8 +37,8 @@ pub struct Shot {
     pub look: Look,
     /// Only what stands in space, seen from somewhere else than the camera.
     pub free: Option<FreeLook>,
-    /// What comes into this Output node instead of the comp, which is then the one that gives it its time.
-    pub output: Option<ItemId>,
+    /// The picture of this film instead of the comp, which is then the one that gives it its time.
+    pub output: Option<FilmId>,
     /// The colour the window lays the picture on, in display values. What is half see-through is then as light on it as
     /// in a film. `None` = it is not known.
     pub behind: Option<[f64; 3]>,
@@ -99,7 +100,7 @@ impl Renderer {
     ) -> Result<Picture, RenderError> {
         let detail = 1.0 / f64::from(shot.divide.max(1));
         self.films.begin(is_hdr);
-        self.on_stage(project, shot, sources, |stage| match shot.output {
+        self.on_stage(project, shot, sources, |stage| match &shot.output {
             Some(output) => stage.output(output, shot.frame, detail),
             None => stage.comp(shot.comp, shot.frame, detail),
         })

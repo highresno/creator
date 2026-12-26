@@ -2,7 +2,8 @@
 
 use crate::{App, Notice};
 use app_media::{Details, Files, Found, is_in_sequence, is_sequence};
-use app_project::{BinId, Edit, EditError, FileAbout, ItemId, MediaId, MediaItem, NewMedia, Runner, SoundAbout, Thing};
+use app_project::graph::FilmId;
+use app_project::{BinId, Edit, EditError, FileAbout, MediaId, MediaItem, NewMedia, Runner, SoundAbout, Thing};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -25,7 +26,7 @@ pub enum FilesFor {
 }
 
 /// Something about files that only the window can do: a dialog, another program, the file the project is in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileRequest {
     /// Choose files for this.
     Choose(FilesFor),
@@ -42,10 +43,10 @@ pub enum FileRequest {
     StartExport,
     /// The film that was made, in its folder.
     ShowExport,
-    /// Where the films of this Output go, then to `App::put_film_in`.
-    ChooseFilmPlace(ItemId),
-    /// What this Output made, in its folder.
-    ShowFilm(ItemId),
+    /// The folder for the values in `App::folder_for`, then to `App::put_folder`.
+    ChooseFolder,
+    /// A film that was made, in its folder.
+    ShowFilm(FilmId),
     /// Then to `App::take_font`.
     ChooseFont,
     /// So that this program can reach the app.

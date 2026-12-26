@@ -11,6 +11,10 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
+mod moved;
+
+pub(crate) use moved::MovedMedia;
+
 /// Everything that is saved. Cheap to copy: the parts are shared until one of them changes, so undo, the engine and a
 /// running export each keep their own whole project without waiting for each other.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -37,10 +41,6 @@ pub struct Project {
 }
 
 pub(crate) type Homes = HashMap<u64, Home>;
-
-/// What became of each media item: the old one, kept so that nothing else gets its address, and the new one. `None` = it
-/// was not moved.
-pub(crate) type MovedMedia = HashMap<*const MediaItem, Option<(Arc<MediaItem>, Arc<MediaItem>)>>;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -210,42 +210,6 @@ impl Project {
 
     pub fn media(&self) -> impl Iterator<Item = &Arc<MediaItem>> {
         self.media.values()
-    }
-
-    /// `find` gives the new path of a file that is not where it was. `false` = nothing was moved.
-    pub fn move_files(&mut self, find: impl Fn(&str) -> Option<String>) -> bool {
-        self.follow_files(&find, &mut MovedMedia::default())
-    }
-
-    /// The same for several projects that share most of their media: they still share them afterwards.
-    pub(crate) fn follow_files(&mut self, find: &impl Fn(&str) -> Option<String>, known: &mut MovedMedia) -> bool {
-        let mut moved = false;
-        for item in self.media.values_mut() {
-            let new = known.entry(Arc::as_ptr(item)).or_insert_with(|| {
-                let path = find(&item.path)?;
-                Some((Arc::clone(item), Arc::new(MediaItem { path, ..MediaItem::clone(item) })))
-            });
-            if let Some((_, new)) = new {
-                *item = Arc::clone(new);
-                moved = true;
-            }
-        }
-        for graph in self.graphs.values_mut() {
-            let folders = graph.items.all().filter_map(|(_, i)| Some((i.id, find(i.film_folder()?)?)));
-            let folders: HashMap<_, _> = folders.collect();
-            if !folders.is_empty() {
-                let nodes = Arc::make_mut(graph).items.all_mut().map(|(_, i)| i);
-                nodes.for_each(|node| _ = folders.get(&node.id).map(|folder| node.put_films_in(folder)));
-                moved = true;
-            }
-        }
-        for folder in &mut self.pinned_folders {
-            if let Some(path) = find(folder) {
-                *folder = path.into();
-                moved = true;
-            }
-        }
-        moved
     }
 
     /// Folders he has pinned in this project.

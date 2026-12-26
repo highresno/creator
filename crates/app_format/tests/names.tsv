@@ -1787,7 +1787,7 @@ node.combine_color.color_model
 node.combine_color.color_model=hsv
 node.combine_color.color_model=rgb
 node.comp_source
-node.comp_source.comp
+node.comp_source.comp	until 2
 node.compare
 node.compare.compare_a
 node.compare.compare_b
@@ -1805,51 +1805,51 @@ node.coordinates.coordinate_unit=normalized
 node.coordinates.coordinate_unit=pixels
 node.coordinates.coordinate_unit=uniform
 node.file_output
-node.file_output.canvas_size
-node.file_output.color_profile
-node.file_output.color_profile=auto
-node.file_output.color_profile=display_p3
-node.file_output.color_profile=rec2020
-node.file_output.color_profile=rec2100_hlg
-node.file_output.color_profile=rec2100_pq
-node.file_output.color_profile=rec709
+node.file_output.canvas_size	until 2
+node.file_output.color_profile	until 2
+node.file_output.color_profile=auto	until 2
+node.file_output.color_profile=display_p3	until 2
+node.file_output.color_profile=rec2020	until 2
+node.file_output.color_profile=rec2100_hlg	until 2
+node.file_output.color_profile=rec2100_pq	until 2
+node.file_output.color_profile=rec709	until 2
 node.file_output.file_folder
-node.file_output.file_name
-node.file_output.film_alpha
-node.file_output.film_kind
-node.file_output.film_kind=prores_422
-node.file_output.film_kind=prores_422_hq
-node.file_output.film_kind=prores_422_lt
-node.file_output.film_kind=prores_422_proxy
-node.file_output.film_kind=prores_4444
-node.file_output.film_kind=prores_4444_xq
-node.file_output.film_range
-node.file_output.film_range=own
-node.file_output.film_range=source
-node.file_output.film_rate
-node.file_output.film_rate=23.976
-node.file_output.film_rate=24
-node.file_output.film_rate=25
-node.file_output.film_rate=29.97
-node.file_output.film_rate=30
-node.file_output.film_rate=50
-node.file_output.film_rate=59.94
-node.file_output.film_rate=60
-node.file_output.film_rate=source
-node.file_output.film_size
-node.file_output.film_size=own
-node.file_output.film_size=source
-node.file_output.film_sound
-node.file_output.frame_fit
-node.file_output.frame_fit=fill
-node.file_output.frame_fit=fit
-node.file_output.frame_fit=original
-node.file_output.frame_fit=stretch
+node.file_output.file_name	until 2
+node.file_output.film_alpha	until 2
+node.file_output.film_kind	until 2
+node.file_output.film_kind=prores_422	until 2
+node.file_output.film_kind=prores_422_hq	until 2
+node.file_output.film_kind=prores_422_lt	until 2
+node.file_output.film_kind=prores_422_proxy	until 2
+node.file_output.film_kind=prores_4444	until 2
+node.file_output.film_kind=prores_4444_xq	until 2
+node.file_output.film_range	until 2
+node.file_output.film_range=own	until 2
+node.file_output.film_range=source	until 2
+node.file_output.film_rate	until 2
+node.file_output.film_rate=23.976	until 2
+node.file_output.film_rate=24	until 2
+node.file_output.film_rate=25	until 2
+node.file_output.film_rate=29.97	until 2
+node.file_output.film_rate=30	until 2
+node.file_output.film_rate=50	until 2
+node.file_output.film_rate=59.94	until 2
+node.file_output.film_rate=60	until 2
+node.file_output.film_rate=source	until 2
+node.file_output.film_size	until 2
+node.file_output.film_size=own	until 2
+node.file_output.film_size=source	until 2
+node.file_output.film_sound	until 2
+node.file_output.frame_fit	until 2
+node.file_output.frame_fit=fill	until 2
+node.file_output.frame_fit=fit	until 2
+node.file_output.frame_fit=original	until 2
+node.file_output.frame_fit=stretch	until 2
 node.file_output.if_file_exists
 node.file_output.if_file_exists=new_version
 node.file_output.if_file_exists=replace
-node.file_output.range_first
-node.file_output.range_last
+node.file_output.range_first	until 2
+node.file_output.range_last	until 2
 node.frame
 node.group
 node.group.graph
@@ -2093,7 +2093,7 @@ effect.radial_blur.center_linked
 effect.shape.center_linked
 effect.shape.shape_size_linked
 effect.voronoi.center_linked
-node.file_output.canvas_size_linked
+node.file_output.canvas_size_linked	until 2
 node.resize.canvas_size_linked
 shape.gradient.gradient_end_linked
 shape.gradient.gradient_start_linked
@@ -2158,3 +2158,100 @@ effect.denoise.mask_expand
 effect.denoise.mask_feather
 effect.denoise.mask_invert
 effect.denoise.mask_opacity
+flow=file
+flow=text
+node.crop_frame
+node.crop_frame.canvas_size
+node.crop_frame.canvas_size_linked
+node.crop_frame.crop_at
+node.crop_frame.crop_at_linked
+node.crop_frame.crop_shape
+node.crop_frame.crop_shape=16_9
+node.crop_frame.crop_shape=1_1
+node.crop_frame.crop_shape=4_5
+node.crop_frame.crop_shape=9_16
+node.crop_frame.crop_shape=own
+node.encode
+node.encode.bitrate
+node.encode.bitrate_mode
+node.encode.bitrate_mode=fixed
+node.encode.bitrate_mode=quality
+node.encode.color_profile
+node.encode.color_profile=auto
+node.encode.color_profile=display_p3
+node.encode.color_profile=rec2020
+node.encode.color_profile=rec2100_hlg
+node.encode.color_profile=rec2100_pq
+node.encode.color_profile=rec709
+node.encode.film_alpha
+node.encode.film_depth
+node.encode.film_depth=10
+node.encode.film_depth=8
+node.encode.film_kind
+node.encode.film_kind=av1
+node.encode.film_kind=h264
+node.encode.film_kind=hevc
+node.encode.film_kind=prores_422
+node.encode.film_kind=prores_422_hq
+node.encode.film_kind=prores_422_lt
+node.encode.film_kind=prores_422_proxy
+node.encode.film_kind=prores_4444
+node.encode.film_kind=prores_4444_xq
+node.encode.film_quality
+node.encode.film_range
+node.encode.film_range=own
+node.encode.film_range=source
+node.encode.film_rate
+node.encode.film_rate=23.976
+node.encode.film_rate=24
+node.encode.film_rate=25
+node.encode.film_rate=29.97
+node.encode.film_rate=30
+node.encode.film_rate=50
+node.encode.film_rate=59.94
+node.encode.film_rate=60
+node.encode.film_rate=source
+node.encode.film_sound
+node.encode.range_first
+node.encode.range_last
+node.film_name
+node.media_source
+rule.case.case=lower
+rule.case.case=title
+rule.case.case=upper
+rule.date.date=day_month_year
+rule.date.date=month_day
+rule.date.date=short
+rule.date.date=time
+rule.date.date=year
+rule.date.date=year_month
+rule.date.date=year_month_day
+rule.delimiter.between
+rule.remove.count
+rule.remove.remove=first
+rule.remove.remove=last
+rule.remove.remove=these
+rule.remove.these
+rule.replace.find
+rule.replace.with
+rule.tag.tag=format
+rule.tag.tag=rate
+rule.tag.tag=resolution
+rule.tag.tag=shape
+rule.tag.tag=size
+rule.tag.tag=workflow
+rule.text.words
+rule.version.before
+rule.version.digits
+rule=case
+rule=date
+rule=delimiter
+rule=original
+rule=previous
+rule=remove
+rule=replace
+rule=tag
+rule=text
+rule=version
+unit=folder
+unit=megabits

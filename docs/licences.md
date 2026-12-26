@@ -23,6 +23,7 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `stacker` | Room for long chains of expressions | MIT or Apache-2.0 |
 | `scoped-tls-hkt` | Lending the project to a running expression | MIT or Apache-2.0 |
 | FFmpeg 9.1, commit `74e4393595cf2b5857f0da925c4e0dd74ea306e5` | Reading and writing video and sound | LGPL 2.1 or later |
+| nv-codec-headers | How FFmpeg asks the graphics card to pack and unpack films. Built into it | MIT |
 | `skrifa` | Reading fonts: outlines, axes, names | MIT or Apache-2.0 |
 | `harfrust` | Shaping text: kerning, joined letters, accents | MIT |
 | `fontdb` | Finding the fonts on the computer | MIT |

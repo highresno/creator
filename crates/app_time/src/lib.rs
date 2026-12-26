@@ -59,6 +59,12 @@ impl Fps {
         f64::from(self.num) / f64::from(self.den)
     }
 
+    /// `23.976`, `25`: no more decimals than there are.
+    pub fn written(self) -> String {
+        let text = format!("{:.3}", self.per_second());
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    }
+
     /// The whole number a timecode counts to: 24 for 23.976.
     pub fn timecode_base(self) -> i64 {
         (self.per_second().round() as i64).max(1)
@@ -106,6 +112,12 @@ impl From<Fps> for (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rate_is_written_with_no_more_decimals_than_it_has() {
+        assert_eq!(Fps::new(24000, 1001).unwrap().written(), "23.976");
+        assert_eq!(Fps::FPS_25.written(), "25");
+    }
 
     #[test]
     fn a_frame_survives_the_trip_through_seconds() {

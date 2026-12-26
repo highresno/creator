@@ -1,5 +1,6 @@
 //! The picture of the comp, moved around freely on an endless board, with handles, rulers and guides over it.
 
+mod cropping;
 mod gizmo;
 mod guides;
 pub(crate) mod lines;
@@ -29,6 +30,7 @@ use app_ui_kit::{
     Align2, Desk, Id, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, cursors, keys, menu, picker, pie,
     pos2, rename, vec2,
 };
+use cropping::{Cropping, Taken};
 use gizmo::Gizmo;
 use path::Path;
 use rulers::Rulers;
@@ -63,6 +65,7 @@ pub struct Viewer {
     /// The press that ended something is not a click on what is under it.
     spent: bool,
     rulers: Rulers,
+    cropping: Cropping,
     path: Path,
     tools: Tools,
 }
@@ -90,6 +93,11 @@ fn draw_in_new_comp(ui: &Ui, desk: &mut Desk, board: &Response) {
     if board.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed()) {
         desk.run("comp.new");
     }
+}
+
+/// The handles of what is picked are there. The frame of a crop has their place while he works with it.
+fn has_gizmo(app: &App, held: &Held) -> bool {
+    app.has_handles() && is_seen(app, held) && cropping::seen(app).is_none()
 }
 
 /// A click on a handle, without a drag, is for another layer that is under it.
@@ -135,7 +143,7 @@ impl Viewer {
             let done = desk.app.leave_typing();
             desk.check(done);
         }
-        if self.stage.is_none() && (self.action.take().is_some() | self.rulers.let_go()) {
+        if self.stage.is_none() && (self.action.take().is_some() | self.rulers.let_go() | self.cropping.let_go()) {
             let done = desk.app.store.cancel_drag();
             desk.check(done);
         }
@@ -224,6 +232,7 @@ impl Viewer {
             if !is_free {
                 guides::draw(ui.painter(), &stage, &desk.app.session.view, comp.size);
             }
+            self.cropping.show(ui, desk, &stage);
             Tools::draw_under_handles(ui, &desk.app, &stage);
             self.marks(ui, &desk.app, &stage, &response, hot);
             self.tools.draw(ui, desk, &stage, &response);
@@ -313,7 +322,7 @@ impl Viewer {
             desk.app.session.pointed.layer = layer_under(&desk.app, stage, at);
         }
         let clean = desk.app.session.view.clean;
-        let held = desk.app.held().filter(|h| !clean && desk.app.has_handles() && is_seen(&desk.app, h));
+        let held = desk.app.held().filter(|h| !clean && has_gizmo(&desk.app, h));
         let at = response.hover_pos().filter(|p| stage.open.contains(*p));
         let hot = held.as_ref().zip(at).and_then(|(h, at)| gizmo::under(stage, h, at, keys::evenly(ui.ctx())));
         // With Direct selection a point under the pointer is nearer than the box around it.
@@ -325,6 +334,18 @@ impl Viewer {
         let has_rulers = !clean && desk.app.free_view().is_none();
         if has_rulers && self.rulers.use_pointer(ui, desk, stage, response, hot.is_none()) {
             return None;
+        }
+        if !Tools::is_quiet(&desk.app) || self.cropping.is_busy() {
+            match self.cropping.use_pointer(ui, desk, stage, response) {
+                Taken::No => {}
+                Taken::Yes => return None,
+                Taken::Click => {
+                    let hit = response.hover_pos().and_then(|at| layer_under(&desk.app, stage, at));
+                    desk.app.pick_one(hit, keys::adds_to_pick(ui.ctx()));
+                    self.spent = true;
+                    return None;
+                }
+            }
         }
         // A shape inside the box of its layer is nearer than the box.
         let free = hot.is_none_or(|h| h == Kind::Move);
@@ -414,7 +435,7 @@ impl Viewer {
 
     /// Everything about the layers that lies over the picture.
     fn marks(&self, ui: &Ui, app: &App, stage: &Stage, response: &Response, hot: Option<Kind>) {
-        let (painter, held) = (ui.painter(), app.held().filter(|h| app.has_handles() && is_seen(app, h)));
+        let (painter, held) = (ui.painter(), app.held().filter(|h| has_gizmo(app, h)));
         let is_bare = app.is_stroke_dragged();
         let held = held.filter(|_| !is_bare);
         let Some(comp) = app.comp() else { return };

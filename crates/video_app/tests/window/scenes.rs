@@ -111,8 +111,8 @@ fn a_scene_goes_through_render_to_a_film_that_makes_its_own_frames() {
     bench.window().desk.run("render.add_comp");
     bench.settle();
     bench.window().desk.run("render.start_all");
-    let output = app(&mut bench).outputs()[0];
-    let state = |a: &App| a.films.of(output).map(|f| f.progress.clone()).unwrap_or_default();
+    let film = app(&mut bench).planned()[0].film.clone();
+    let state = |a: &App| a.films.of(&film).map(|f| f.progress.clone()).unwrap_or_default();
     until(&mut bench, "the film", |a| matches!(state(a), ExportProgress::Done(_)));
     let ExportProgress::Done(path) = state(app(&mut bench)) else { panic!("not done") };
     assert_eq!(app_media::look_into(&path).unwrap().picture.unwrap().frames, 6);

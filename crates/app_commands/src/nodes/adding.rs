@@ -68,10 +68,10 @@ fn a_file_graph(app: &App) -> Result<(), Reason> {
     when(app.open_graph().is_some_and(|g| g.makes_files), "is_a_group")
 }
 
-/// What makes files gets nothing from outside.
+/// What makes files gets something from outside only as a group.
 fn with_inputs(app: &App) -> Result<(), Reason> {
     a_graph(app)?;
-    when(app.open_graph().is_some_and(|g| !g.makes_files), "not_in_render")
+    when(app.open_graph().is_some_and(|g| !g.makes_files || g.is_group()), "not_in_a_group")
 }
 
 pub(super) fn can_add_inputs(app: &App) -> Result<(), Reason> {
@@ -131,8 +131,11 @@ pub enum OfferOf {
     Kind(&'static str),
     Repeat,
     Group(GraphId),
-    /// By its number in the library.
-    Library(Arc<str>),
+    /// By its number in the library: as it is there, or as his own to change.
+    Library {
+        number: Arc<str>,
+        linked: bool,
+    },
     NewGroup,
     Input(Name),
     NewInput,
@@ -180,15 +183,15 @@ impl App {
         let plain = |what, of| Offer { what, pulled: None, of, socket: None, near: true };
         let mut new = vec![(What::Repeat, OfferOf::Repeat)];
         new.extend(kinds().map(|k| (What::Kind(k.to_owned()), OfferOf::Kind(k))));
-        let groups = project.graphs().filter(|g| !g.makes_files && !project.graph_holds(g.id, shown.graph));
-        new.extend(groups.map(|g| (What::Group(g.id), OfferOf::Group(g.id))));
         let Some(open) = project.graph(shown.graph) else { return Vec::new() };
+        let groups = project.graphs().filter(|g| may_lie_in(g, open) && !project.graph_holds(g.id, shown.graph));
+        new.extend(groups.map(|g| (What::Group(g.id), OfferOf::Group(g.id))));
         if open.makes_files {
-            // What such a graph is made of: comps in, files out.
+            // What such a graph is made of comes first, in the order it stands in a chain.
+            const CHAIN: [&str; 6] = [kind::COMP, kind::MEDIA, kind::CROP, kind::ENCODE, kind::NAME, kind::FILE];
             new.sort_by_key(|(what, _)| match what {
-                What::Kind(kind) if kind == kind::COMP => 0,
-                What::Kind(kind) if kind == kind::FILE => 1,
-                _ => 2,
+                What::Kind(kind) => CHAIN.iter().position(|k| k == kind).unwrap_or(CHAIN.len()),
+                _ => CHAIN.len(),
             });
         }
         let has_room = |what: &What| !matches!(what, What::Kind(kind) if !open.may_hold(kind));
@@ -196,11 +199,7 @@ impl App {
             new.push((What::Kind(kind::IN.into()), OfferOf::Kind(kind::IN)));
             new.push((What::Kind(kind::FRAME.into()), OfferOf::Kind(kind::FRAME)));
             new.push((What::NewGroup, OfferOf::NewGroup));
-            let brought = self.library.not_in(project).map(|(number, kept)| {
-                let what = What::Brought { project: Arc::clone(&kept.project), graph: kept.graph };
-                (what, OfferOf::Library(Arc::clone(number)))
-            });
-            new.extend(brought);
+            new.extend(self.offered_kept(open));
             return new.into_iter().filter(|(what, _)| has_room(what)).map(|(what, of)| plain(what, of)).collect();
         };
         if matches!(from, OfferFrom::Input(_)) && !open.is_group() && !open.makes_files {
@@ -212,6 +211,22 @@ impl App {
         // What fits as it is comes first; the rest stays in its order.
         out.sort_by_key(|o| !o.near);
         out
+    }
+
+    /// From the library, for this graph: linked, when it is not here that way already, and as a copy of his own.
+    fn offered_kept(&self, open: &app_project::Graph) -> Vec<(What, OfferOf)> {
+        let project = self.store.project();
+        let fits = |kept: &super::library::Kept| kept.home().is_some_and(|g| may_lie_in(g, open));
+        let kept = self.library.iter().filter(|(_, kept)| fits(kept));
+        let ways = kept.flat_map(|(number, kept)| {
+            [true, false].map(|linked| {
+                let (link, number) = (kept.link(number, linked), Arc::clone(number));
+                let what = What::Brought { project: Arc::clone(&kept.project), graph: kept.graph, link };
+                (what, OfferOf::Library { number, linked })
+            })
+        });
+        let is_here = |of: &OfferOf| matches!(of, OfferOf::Library { number, linked: true } if self.library.is_linked_in(project, number));
+        ways.filter(|(_, of)| !is_here(of)).collect()
     }
 
     /// The sockets of something that is not there yet: it is tried on the side.
@@ -268,9 +283,14 @@ impl App {
         let kinds = kinds()
             .filter(|k| *k != kind::REROUTE && open.may_hold(k))
             .map(|k| (OfferOf::Kind(k), SwapTo::Kind(k.to_owned())));
-        let groups = project.graphs().filter(|g| !g.makes_files && !project.graph_holds(g.id, graph));
+        let groups = project.graphs().filter(|g| may_lie_in(g, open) && !project.graph_holds(g.id, graph));
         kinds.chain(groups.map(|g| (OfferOf::Group(g.id), SwapTo::Group(g.id)))).collect()
     }
+}
+
+/// Can a graph be a node in this one? What makes files only where files are made, and only as a group.
+fn may_lie_in(graph: &app_project::Graph, open: &app_project::Graph) -> bool {
+    !graph.makes_files || open.makes_files && graph.is_group()
 }
 
 /// The inputs of the graph for a socket: a new one, or one that is there.

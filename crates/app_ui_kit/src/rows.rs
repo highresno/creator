@@ -236,7 +236,7 @@ fn value_row(
     // What he sees of these is smaller than their room, and what is left is the value too.
     let is_wide = matches!(
         spec.control(),
-        Control::Switch | Control::Color | Control::Path | Control::Drawing | Control::Hints | Control::Text
+        Control::Switch | Control::Color | Control::Path | Control::Drawing | Control::Hints | Control::Folder
     );
     let response = named_and_dragged(ui, desk, &field_of, if is_wide { row } else { label });
     with_note(desk, at, response);

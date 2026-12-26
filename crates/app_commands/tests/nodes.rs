@@ -134,7 +134,8 @@ fn a_group_from_the_library_comes_into_another_project() {
     other.library = app.library.clone();
     let (number, _) = app.library.iter().next().unwrap();
     let kept = other.library.get(number).unwrap().clone();
-    other.add_to_graph(What::Brought { project: kept.project.clone(), graph: kept.graph }, None).unwrap();
+    let link = kept.link(number, false);
+    other.add_to_graph(What::Brought { project: kept.project.clone(), graph: kept.graph, link }, None).unwrap();
     let inner = other.store.project().graph_of(other.picked_nodes()[0]).unwrap();
     let inner = other.store.project().graph(inner).unwrap();
     assert!(inner.nodes().iter().any(|n| n.kind.as_str() == "gaussian_blur"));

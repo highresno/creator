@@ -151,8 +151,10 @@ impl App {
         let (project, view) = (self.store.project(), self.session.nodes.of(panel));
         let exists = |g: &GraphId| project.graph(*g).is_some();
         let (effect, root) = if panel == Panel::Render {
-            let mut all = project.graphs().filter(|g| g.makes_files).map(|g| g.id);
-            let last = view.last.filter(|last| project.graph(*last).is_some_and(|g| g.makes_files));
+            let mut all = project.graphs().filter(|g| g.makes_files && !g.is_group()).map(|g| g.id);
+            // A group he opened by itself stays, as the kept one does in Nodes.
+            let is_one = |g: &GraphId| project.graph(*g).is_some_and(|g| g.makes_files);
+            let last = view.pinned.filter(is_one).or(view.last.filter(is_one));
             (None, last.or_else(|| all.next())?)
         } else if let Some(root) = view.pinned.filter(exists) {
             let layer = self.session.active.and_then(|l| project.layer(l));

@@ -1,20 +1,27 @@
-//! Beside the canvas of Render: the Outputs of the open setup from the top down, what is still being made of others, and
+//! Beside the canvas of Render: every film of the open setup from the top down, what is still being made of others, and
 //! the button that makes all.
 
 use super::output::far;
 use super::side::heading;
 use app_commands::ExportProgress;
+use app_commands::file_names::file_name;
+use app_commands::render::{Film, Planned};
 use app_project::ItemId;
+use app_project::graph::FilmId;
 use app_ui_kit::buttons::{Button, tip, word_button};
 use app_ui_kit::paint::{bottom_line, standing_line, text_in};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, panel, pos2, scroll, vec2};
+use std::path::PathBuf;
 
-/// One film in the list. It may be of an Output that is not in the open setup.
+/// One film in the list. It may be of an Output folder that is not in the open setup.
 struct Entry {
     name: String,
+    /// The folders below the one he has chosen.
+    below: String,
+    path: PathBuf,
     /// In the open setup.
-    output: Option<ItemId>,
+    planned: Option<Planned>,
     now: ExportProgress,
     /// Its place in the line.
     place: Option<usize>,
@@ -53,32 +60,37 @@ pub(super) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect) {
     });
 }
 
-fn entries(desk: &Desk) -> Vec<Entry> {
-    let (project, films) = (desk.app.store.project(), &desk.app.films);
-    let open = desk.app.outputs();
-    let own = open.iter().map(|output| {
-        let film = films.of(*output);
-        let made = film.map(app_commands::render::Film::file_name);
-        let planned = || {
-            desk.app.film_place(*output).map(|(p, _)| p.file_name().unwrap_or_default().to_string_lossy().into_owned())
+fn entries(desk: &mut Desk) -> Vec<Entry> {
+    desk.app.look_at_places();
+    let plan = desk.app.planned();
+    let films = &desk.app.films;
+    let own = plan.iter().map(|planned| {
+        let place = films.all().iter().position(|f| f.id == planned.film && !f.is_elsewhere());
+        let film = place.and_then(|n| films.get(n));
+        let is_working = film.is_some_and(|f| f.progress.is_working());
+        // What it is called once he has asked for it, else what it would be called now.
+        let (path, name) = match film.filter(|f| f.progress.is_working()) {
+            Some(film) => (&film.path, film.file_name()),
+            None => (&planned.path, file_name(&planned.path)),
         };
+        let below = planned.shown.parent().map(|f| f.display().to_string()).unwrap_or_default();
         Entry {
-            name: made
-                .or_else(planned)
-                .unwrap_or_else(|| app_labels::thing(project, app_project::Thing::Item(*output))),
-            output: Some(*output),
+            name,
+            below,
+            path: path.clone(),
+            planned: Some(planned.clone()),
             now: film.map(|f| f.progress.clone()).unwrap_or_default(),
-            place: film.and_then(|f| films.all().iter().position(|g| std::ptr::eq(f, g))),
-            is_off: !desk.app.can_start_film(*output) && film.is_none_or(|f| !f.progress.is_working())
-                || project.item(*output).is_some_and(|i| !i.enabled),
+            place,
+            is_off: !is_working && !(planned.is_on && desk.app.can_start_film(planned)),
         }
     });
-    let is_own =
-        |f: &app_commands::render::Film| open.iter().any(|o| films.of(*o).is_some_and(|own| std::ptr::eq(own, f)));
+    let is_own = |f: &Film| !f.is_elsewhere() && plan.iter().any(|p| p.film == f.id);
     let others = films.all().iter().enumerate().filter(|(_, f)| f.progress.is_working() && !is_own(f));
     let others = others.map(|(place, film)| Entry {
         name: film.file_name(),
-        output: None,
+        below: String::new(),
+        path: film.path.clone(),
+        planned: None,
         now: film.progress.clone(),
         place: Some(place),
         is_off: false,
@@ -86,10 +98,18 @@ fn entries(desk: &Desk) -> Vec<Entry> {
     own.chain(others).collect()
 }
 
+/// What he picks when he presses on a film: the node in the open graph that makes it.
+fn node_of(desk: &Desk, film: &FilmId) -> Option<ItemId> {
+    let shown = desk.app.shown_graph()?;
+    let inside = film.output.path.strip_prefix(shown.path.as_slice())?;
+    Some(inside.first().copied().unwrap_or(film.output.node))
+}
+
 fn row(ui: &mut Ui, desk: &mut Desk, entry: &Entry, n: usize, rect: Rect) {
     let id = ui.scope_id().with(("film", n));
     let response = ui.interact(rect, id, Sense::click());
-    let is_picked = entry.output.is_some_and(|o| desk.app.session.parts.contains(&o));
+    let node = entry.planned.as_ref().and_then(|p| node_of(desk, &p.film));
+    let is_picked = node.is_some_and(|node| desk.app.session.parts.contains(&node));
     if response.hovered() || is_picked {
         ui.painter().rect_filled(rect, tokens::SQUARE, tokens::surface_raised());
     }
@@ -104,9 +124,19 @@ fn row(ui: &mut Ui, desk: &mut Desk, entry: &Entry, n: usize, rect: Rect) {
     let color = if is_picked { tokens::accent() } else { tokens::TEXT };
     let color = if entry.is_off { tokens::faded(color, tokens::DISABLED) } else { color };
     text_in(ui.painter(), name, Align2::LEFT_CENTER, &entry.name, Type::Label, color);
-    far(ui, below, &entry.now);
-    if let Some(why) = entry.output.and_then(|o| desk.app.film_trouble(o)) {
-        tip(response.clone(), &why, None);
+    let why = entry.planned.as_ref().and_then(|p| desk.app.film_trouble(p));
+    match &why {
+        Some(why) if !entry.now.is_working() => {
+            _ = text_in(ui.painter(), below, Align2::LEFT_CENTER, why, Type::Label, tokens::DANGER);
+        }
+        None if entry.now == ExportProgress::None => {
+            _ = text_in(ui.painter(), below, Align2::LEFT_CENTER, &entry.below, Type::Label, tokens::TEXT_MUTED);
+        }
+        _ => far(ui, below, &entry.now),
+    }
+    let whole = why.unwrap_or_else(|| entry.path.display().to_string());
+    if !whole.is_empty() {
+        tip(response.clone(), &whole, None);
     }
     let button = |sign: &'static str, words: &str| {
         let button = Button::new(sign).icon_size(tokens::ICON_SMALL).show(ui, id.with(sign), small);
@@ -118,19 +148,21 @@ fn row(ui: &mut Ui, desk: &mut Desk, entry: &Entry, n: usize, rect: Rect) {
         {
             desk.app.stop_film(place);
         }
-    } else if let (ExportProgress::Done(_), Some(output)) = (&entry.now, entry.output)
+    } else if let (ExportProgress::Done(_), Some(planned)) = (&entry.now, &entry.planned)
         && button("command.render.show_file", "export.show")
     {
-        desk.app.file_requests.push(app_commands::FileRequest::ShowFilm(output));
+        desk.app.file_requests.push(app_commands::FileRequest::ShowFilm(planned.film.clone()));
     }
     if response.clicked()
-        && let Some(output) = entry.output
+        && let Some(node) = node
     {
-        let mut picked = if app_ui_kit::keys::adds_to_pick(ui.ctx()) { desk.app.picked_outputs() } else { Vec::new() };
-        if picked.contains(&output) {
-            picked.retain(|o| *o != output);
+        let adds = app_ui_kit::keys::adds_to_pick(ui.ctx());
+        let mut picked: Vec<ItemId> =
+            if adds { desk.app.picked_nodes().iter().map(|n| n.id).collect() } else { Vec::new() };
+        if picked.contains(&node) {
+            picked.retain(|o| *o != node);
         } else {
-            picked.push(output);
+            picked.push(node);
         }
         desk.app.pick_nodes(picked);
     }

@@ -52,6 +52,15 @@ impl Project {
         layers.chain(nodes).filter(uses).map(|i| i.id).collect()
     }
 
+    /// Does everything that uses this graph lie in one that makes files?
+    pub(crate) fn is_only_in_files(&self, graph: GraphId) -> bool {
+        let makes_files = |user: &ItemId| match self.holder(*user) {
+            Some(Thing::Graph(g)) => self.graph(g).is_some_and(|g| g.makes_files),
+            _ => false,
+        };
+        self.users(graph).iter().all(makes_files)
+    }
+
     /// Is this graph the other one, or in it somewhere?
     pub fn graph_holds(&self, outer: GraphId, inner: GraphId) -> bool {
         let (mut seen, mut next) = (std::collections::BTreeSet::new(), vec![outer]);
@@ -78,7 +87,7 @@ impl Project {
             kind::EFFECT => inner().into_iter().flat_map(|g| g.inputs.iter().map(|i| self.input_spec(g, i))).collect(),
             kind::GROUP => {
                 let Some(graph) = inner() else { return Vec::new() };
-                let values = graph.inputs.iter().filter(|i| i.flow() != Flow::Picture);
+                let values = graph.inputs.iter().filter(|i| i.flow().is_value());
                 values.map(|i| ParamSpec { hidden: false, ..self.input_spec(graph, i) }).collect()
             }
             kind::MENU => {
@@ -91,6 +100,10 @@ impl Project {
                 };
                 std::iter::once(pick).chain(entries.iter().map(entry_spec)).collect()
             }
+            kind::COMP | kind::MEDIA => {
+                entries().iter().flat_map(|e| super::sources::line_specs(&item.kind, e)).collect()
+            }
+            kind::NAME | kind::FILE => entries().iter().flat_map(|e| super::names::rule_specs(item, e)).collect(),
             kind::REPEAT_IN | kind::REPEAT_OUT => {
                 entries().iter().filter(|e| e.flow != Flow::Picture).map(entry_spec).collect()
             }
@@ -189,6 +202,8 @@ pub(super) fn worked_out_flow(
             let color = |l: &Link| l.to.key.as_str() != PICK && flow(&l.to) == Some(Flow::Color);
             if graph.links_into(item.id).any(color) { Flow::Color } else { Flow::Number }
         }
+        kind::ENCODE => return Flow::File,
+        kind::NAME => return flow(&Socket::new(item.id, IN)).unwrap_or(Flow::Any),
         _ => return Flow::Picture,
     };
     // What makes a number makes a picture once a picture sits on one of its numbers.
@@ -223,12 +238,14 @@ impl Wiring<'_> {
         match item.kind.as_str() {
             kind::OUT => self.graph.outputs.as_ref().map_or_else(|| vec![picture(IN, "picture")], |o| list_ports(o)),
             kind::REROUTE => vec![port(IN, "any", Flow::Any)],
-            kind::FILE | kind::RESIZE => vec![picture(IN, "picture")],
+            kind::NAME => vec![port(IN, "film", Flow::Any)],
+            kind::FILE => vec![port(IN, "file", Flow::File)],
+            kind::RESIZE | kind::CROP | kind::ENCODE => vec![picture(IN, "picture")],
             kind::GROUP => {
                 let Some(inner) = self.inner(item) else { return Vec::new() };
                 let own = (!inner.is_group()).then(|| picture(IN, "picture"));
-                let made = inner.inputs.iter().filter(|i| i.flow() == Flow::Picture);
-                let made = made.map(|i| Port { key: i.key.clone(), name: i.name.clone(), flow: Flow::Picture });
+                let made = inner.inputs.iter().filter(|i| !i.flow().is_value());
+                let made = made.map(|i| Port { key: i.key.clone(), name: i.name.clone(), flow: i.flow() });
                 own.into_iter().chain(made).collect()
             }
             kind::REPEAT_IN | kind::REPEAT_OUT => {
@@ -298,7 +315,7 @@ impl Wiring<'_> {
             kind::OUT | kind::FRAME | kind::FILE => Flow::Any,
             kind::IN if key == OUT => Flow::Picture,
             kind::IN => self.graph.input(key).map_or(Flow::Any, super::GraphInput::flow),
-            kind::REROUTE => into(&Socket::new(item.id, IN)).unwrap_or(Flow::Any),
+            kind if Project::passes_all(kind) => into(&Socket::new(item.id, IN)).unwrap_or(Flow::Any),
             kind::GROUP => {
                 let outputs = |g: &Graph| g.outputs.as_ref().map_or(Flow::Picture, |o| named(o));
                 self.inner(item).map_or(Flow::Any, outputs)
@@ -314,8 +331,40 @@ impl Wiring<'_> {
         let Some(item) = self.graph.node(socket.node) else { return Flow::Other };
         let ports = self.ports_in(socket.node);
         let as_port = ports.iter().find(|p| p.key == socket.key && socket.part.is_none()).map(|p| p.flow);
-        as_port
-            .unwrap_or_else(|| self.project.node_spec(item, socket.key.as_str()).map_or(Flow::Other, |s| Flow::of(&s)))
+        as_port.unwrap_or_else(|| {
+            self.project.node_spec(item, socket.key.as_str()).map_or(Flow::Other, |s| self.flow_of(&s))
+        })
+    }
+
+    /// What decides how a film is made can be set from outside the group it lies in, and by nothing else.
+    fn flow_of(&self, spec: &ParamSpec) -> Flow {
+        let from_outside = spec.setting && self.graph.makes_files && self.graph.is_group();
+        if from_outside && !matches!(spec.kind(), crate::ValueKind::Ref(_)) {
+            Flow::of_setting(spec)
+        } else {
+            Flow::of(spec)
+        }
+    }
+
+    /// May this output feed a value that decides how a film is made? Only an input of the graph that is such a value too,
+    /// and has no choice the other lacks.
+    fn may_set(&self, from: &Socket, to: &Socket) -> bool {
+        let Some(input) = self.input_behind(from, 0) else { return false };
+        let spec = self.graph.node(to.node).and_then(|n| self.project.node_spec(n, to.key.as_str()));
+        let knows = |spec: &ParamSpec| input.choices.iter().all(|(code, _)| spec.choices.has(code.as_str()));
+        input.setting && spec.is_some_and(|s| knows(&s))
+    }
+
+    fn input_behind(&self, from: &Socket, depth: usize) -> Option<&super::GraphInput> {
+        if self.graph.is_kind(from.node, kind::REROUTE) && depth < LONGEST {
+            return self.input_behind(self.link_to(&Socket::new(from.node, IN))?, depth + 1);
+        }
+        self.graph.input(from.key.as_str()).filter(|_| self.graph.is_kind(from.node, kind::IN))
+    }
+
+    fn is_setting(&self, socket: &Socket) -> bool {
+        let spec = self.graph.node(socket.node).and_then(|n| self.project.node_spec(n, socket.key.as_str()));
+        spec.is_some_and(|s| s.setting)
     }
 
     /// Whether a picture that is wired to this value counts pixel by pixel.
@@ -348,7 +397,7 @@ impl Wiring<'_> {
     pub fn sockets_in(&self, node: ItemId) -> Vec<(Socket, Flow)> {
         let ports = self.ports_in(node).into_iter().map(|p| (Socket::new(node, p.key.as_str()), p.flow));
         let values = self.project.rows(Thing::Item(node)).into_iter().flat_map(|spec| {
-            let flow = Flow::of(&spec);
+            let flow = self.flow_of(&spec);
             let pair = spec.kind() == crate::ValueKind::Pair;
             let parts = if pair { vec![Some(0), Some(1)] } else { vec![None] };
             parts.into_iter().map(move |part| (Socket { part, ..Socket::new(node, &spec.key) }, flow))
@@ -366,15 +415,30 @@ impl Wiring<'_> {
         if !out.fits(self.flow_in(to)) {
             return false;
         }
+        let sets = self.is_setting(to);
+        if sets && !self.may_set(from, to)
+            || !sets
+                && self.input_behind(from, 0).is_some_and(|i| i.setting)
+                && !self.graph.is_kind(to.node, kind::REROUTE)
+        {
+            return false;
+        }
         // An empty reroute can already feed several sockets: what comes now must fit them all.
-        !self.graph.is_kind(to.node, kind::REROUTE) || self.fits_after(out, to.node, 0)
+        !self.passes(to.node) || to.key.as_str() != IN || self.fits_after(out, to.node, 0)
+    }
+
+    fn passes(&self, node: ItemId) -> bool {
+        self.graph.node(node).is_some_and(|n| Project::passes_all(n.kind.as_str()))
     }
 
     fn fits_after(&self, flow: Flow, node: ItemId, depth: usize) -> bool {
         depth >= LONGEST
             || self.graph.links_from(node).all(|l| {
-                let on = self.graph.is_kind(l.to.node, kind::REROUTE);
-                if on { self.fits_after(flow, l.to.node, depth + 1) } else { flow.fits(self.flow_in(&l.to)) }
+                if self.passes(l.to.node) && l.to.key.as_str() == IN {
+                    self.fits_after(flow, l.to.node, depth + 1)
+                } else {
+                    flow.fits(self.flow_in(&l.to))
+                }
             })
     }
 }

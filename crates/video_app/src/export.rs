@@ -3,10 +3,11 @@
 use crate::half_films::HalfFilms;
 use app_audio::FileSounds;
 use app_commands::file_names::file_name;
+use app_commands::render::packing;
 use app_commands::{App, ExportProgress, Notice};
 use app_cutout::WithCutouts;
 use app_export::{Export, ExportError, ExportPlan, ExportState, PictureAsk, PictureFault, PictureSource};
-use app_media::{FilmColor, MediaPool, RgbaImage};
+use app_media::{FilmColor, MediaPool, RgbaImage, Squeeze};
 use app_render::{Delivery, Files, Gpu, MediaPictures, NoMedia, RenderError, Renderer, Shot, Sources};
 use app_scenes::WithScenes;
 use app_text::Fonts;
@@ -103,7 +104,7 @@ fn fault(why: RenderError) -> PictureFault {
 
 impl PictureSource for EnginePictures {
     fn begin(&mut self, ask: &PictureAsk<'_>) -> Result<(), PictureFault> {
-        let shot = Shot { output: ask.output, divide: ask.divide, ..Shot::new(ask.comp, ask.frame) };
+        let shot = Shot { output: ask.output.cloned(), divide: ask.divide, ..Shot::new(ask.comp, ask.frame) };
         let (fonts, media) = (self.fonts.clone(), self.media.clone());
         let sources = Sources { fonts, expressions: ask.expressions.cloned(), media };
         let picture = self.renderer.deliver_later(ask.project, &shot, &sources, (ask.color, ask.alpha));
@@ -142,6 +143,8 @@ impl Films {
             kind: app.export.chosen().kind(),
             alpha: app.export.chosen().keeps_alpha(),
             color: FilmColor::Rec709,
+            squeeze: Squeeze::default(),
+            deep: true,
         });
         app.export.progress = ExportProgress::Waiting;
     }
@@ -179,15 +182,17 @@ impl Films {
         let place = app.films.next()?;
         app.films.begin(place);
         let film = app.films.get(place)?;
-        let Some(packing) = film.packing() else {
+        let project = film.to_make();
+        let made_of = packing(&project, &film.id).and_then(|(facts, packing)| Some((facts.lead.comp()?, packing)));
+        let Some((comp, packing)) = made_of else {
             Asked::Render.tell(app, ExportProgress::Failed(ExportError::NoComp.code(), String::new()));
             return None;
         };
         let plan = ExportPlan {
-            project: Arc::clone(&film.project),
+            project,
             expressions: app.expressions.clone(),
-            comp: packing.comp,
-            output: Some(film.output),
+            comp,
+            output: Some(film.id.clone()),
             divide: 1,
             range: None,
             sound: packing.sound,
@@ -196,6 +201,8 @@ impl Films {
             kind: packing.kind,
             alpha: packing.alpha,
             color: packing.color,
+            squeeze: packing.squeeze,
+            deep: packing.deep,
         };
         Some((Asked::Render, plan))
     }
@@ -231,6 +238,11 @@ impl Films {
                 if !is_stopping {
                     let left = running.pace.left(done, all, Instant::now());
                     asked.tell(app, ExportProgress::Working { done, all, left });
+                }
+            }
+            ExportState::Checking { done, all } => {
+                if !is_stopping {
+                    asked.tell(app, ExportProgress::Checking { done, all });
                 }
             }
             ExportState::Done(path) => {

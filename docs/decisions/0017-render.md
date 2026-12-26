@@ -1,6 +1,7 @@
 # 17. Films come out of a panel of nodes
 
-Accepted, 2026-12-24 (decided by the thread that built it). Magnus asked for a panel of its own called Render, built of
+Accepted, 2026-12-24 (decided by the thread that built it). Changed 2026-12-26 by `0025-export-workflows.md`: what is said there
+counts where the two differ. Magnus asked for a panel of its own called Render, built of
 the same blocks as Nodes. The rest here is our choice, for him to look over.
 
 - A setup is a `Graph` with `makes_files`. It is edited, drawn, copied and saved as every other graph. Nodes and Render are

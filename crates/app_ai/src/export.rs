@@ -4,9 +4,11 @@ use crate::Refusal;
 use crate::refs::{Names, written};
 use crate::values::rounded;
 use app_commands::{App, ExportChoice, ExportProgress, FilmKind};
+use app_project::graph::FilmId;
 use app_project::{CompId, Thing};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 #[derive(Deserialize)]
@@ -14,7 +16,7 @@ struct Args {
     #[serde(rename = "do")]
     what: String,
     comp: Option<String>,
-    /// Output nodes, instead of a comp.
+    /// Output folder nodes, instead of a comp.
     outputs: Option<Vec<String>>,
     format: Option<String>,
     transparent: Option<bool>,
@@ -41,14 +43,21 @@ pub fn export(app: &mut App, args: &Json, comp: Option<CompId>) -> Result<Json, 
 fn start(app: &mut App, asked: &Args, comp: Option<CompId>) -> Result<Json, Refusal> {
     let names = Names::default();
     if let Some(outputs) = &asked.outputs {
-        let outputs = outputs
-            .iter()
-            .map(|o| match names.thing(app.store.project(), o)? {
-                Thing::Item(id) if app.can_start_film(id) => Ok(id),
-                _ => Err(format!("{o} is not an Output with a comp wired to it, or its film is being made already")),
-            })
-            .collect::<Result<Vec<_>, Refusal>>()?;
-        app.start_new_films(&outputs);
+        let all = every_film(app);
+        let mut films: Vec<FilmId> = Vec::new();
+        for output in outputs {
+            let node = names.thing(app.store.project(), output)?;
+            let own = all.iter().filter(|f| node == Thing::Item(f.output.node) && is_ready(app, f));
+            let before = films.len();
+            films.extend(own.cloned());
+            if films.len() == before {
+                return Err(format!(
+                    "{output} is not an Output folder that a comp or a file comes to through an Encode, or its films \
+                     are being made already"
+                ));
+            }
+        }
+        app.start_new_films(&films);
         return Ok(state(app));
     }
     let comp = match asked.comp.as_ref().map(|c| names.thing(app.store.project(), c)).transpose()? {
@@ -82,8 +91,18 @@ fn start(app: &mut App, asked: &Args, comp: Option<CompId>) -> Result<Json, Refu
     Ok(state(app))
 }
 
-fn state(app: &App) -> Json {
+/// Those of all setups, each comp and file on its way to each Output folder.
+fn every_film(app: &App) -> Vec<FilmId> {
     let project = app.store.project();
+    project.graphs().filter(|g| g.makes_files && !g.is_group()).flat_map(|g| project.films(g.id)).collect()
+}
+
+fn is_ready(app: &App, film: &FilmId) -> bool {
+    app.store.project().film_facts(film).is_some_and(|f| f.range.start < f.range.end)
+        && !app.films.of(film).is_some_and(|f| f.progress.is_working())
+}
+
+fn state(app: &App) -> Json {
     let of_comp = app.export.comp.filter(|_| app.export.progress != ExportProgress::None).map(|comp| {
         let mut film = progress(&app.export.progress);
         film["comp"] = json!(written(Thing::Comp(comp)));
@@ -92,13 +111,12 @@ fn state(app: &App) -> Json {
     });
     let of_outputs = app.films.all().iter().map(|f| {
         let mut film = progress(&f.progress);
-        film["output"] = json!(written(Thing::Item(f.output)));
+        film["output"] = json!(written(Thing::Item(f.id.output.node)));
         film["file"] = json!(f.path);
         film
     });
     let films: Vec<Json> = of_comp.into_iter().chain(of_outputs).collect();
-    let outputs = project.graphs().filter(|g| g.makes_files).flat_map(|g| project.film_outputs(g.id));
-    let outputs: Vec<_> = outputs.map(|o| written(Thing::Item(o))).collect();
+    let outputs: BTreeSet<_> = every_film(app).iter().map(|f| written(Thing::Item(f.output.node))).collect();
     let formats = FilmKind::ALL.map(FilmKind::code);
     let choice: &ExportChoice = &app.export.choice;
     json!({ "films": films, "outputs": outputs, "formats": formats, "his_folder": choice.folder })
@@ -111,6 +129,7 @@ fn progress(now: &ExportProgress) -> Json {
         ExportProgress::Working { done, all, left } => {
             json!({ "state": "working", "frames_done": done, "frames": all, "seconds_left": left.map(rounded) })
         }
+        ExportProgress::Checking { done, all } => json!({ "state": "checking", "frames_checked": done, "frames": all }),
         ExportProgress::Stopping => json!({ "state": "stopping" }),
         ExportProgress::Done(path) => json!({ "state": "done", "file": path }),
         ExportProgress::Failed(why, about) => {

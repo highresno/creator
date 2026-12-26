@@ -71,6 +71,29 @@ pub fn over(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, look: Type, alig
     if keys::escaped(ui.ctx()) { Typing::Dropped } else { Typing::Done }
 }
 
+/// One line of words that he can change where they stand: a press opens them. Gives the field while he does not type, and
+/// what he has written when he is done and it is something else.
+pub fn field(ui: &mut Ui, id: Id, rect: Rect, was: &str) -> (Option<Response>, Option<String>) {
+    if let Some(mut typed) = ui.ctx().data(|d| d.get_temp::<String>(id)) {
+        let how = over(ui, id.with("field"), rect, &mut typed, Type::Label, Align::LEFT);
+        ui.ctx().data_mut(|d| match how {
+            Typing::Going => _ = d.insert_temp(id, typed.clone()),
+            Typing::Done | Typing::Dropped => d.remove::<String>(id),
+        });
+        return (None, Some(typed).filter(|t| matches!(how, Typing::Done) && t != was));
+    }
+    let response = ui.interact(rect, id, egui::Sense::click()).on_hover_cursor(egui::CursorIcon::Text);
+    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
+    let edge = if response.hovered() { tokens::TEXT_MUTED } else { tokens::BORDER_CONTROL };
+    paint::frame(ui.painter(), rect, tokens::RADIUS, edge);
+    let inside = rect.shrink2(egui::vec2(tokens::SPACE_1, 0.0));
+    paint::text_in(ui.painter(), inside, egui::Align2::LEFT_CENTER, was, Type::Label, tokens::TEXT);
+    if response.clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(id, was.to_owned()));
+    }
+    (Some(response), None)
+}
+
 /// Letters came since the last picture, also when they make the same words again.
 pub(crate) fn is_written(ui: &Ui) -> bool {
     ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_) | egui::Event::Paste(_))))

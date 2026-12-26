@@ -1,6 +1,7 @@
 //! The changes that can be made. A new kind of change is a function in this folder, so every panel, command and test
 //! makes it the same way.
 
+mod assets;
 mod clips;
 mod copies;
 mod groups;
@@ -21,6 +22,7 @@ mod space;
 mod stack;
 mod values;
 
+pub(crate) use assets::linked_are_left_alone;
 pub use copies::CopyTo;
 pub(crate) use inputs::key_number;
 pub(crate) use library::check_library;
@@ -42,13 +44,15 @@ pub struct Edit<'a> {
     pub(crate) project: &'a mut Project,
     /// Layers that changed only because something they pointed at went away. The one change a locked layer allows.
     pub(crate) freed: BTreeSet<LayerId>,
+    /// Linked graphs that get another version.
+    pub(crate) updated: BTreeSet<GraphId>,
     /// To know where things are that move by code.
     pub(crate) runner: Runner,
 }
 
 impl<'a> Edit<'a> {
     pub(crate) fn new(project: &'a mut Project) -> Self {
-        Self { project, freed: BTreeSet::new(), runner: Runner::default() }
+        Self { project, freed: BTreeSet::new(), updated: BTreeSet::new(), runner: Runner::default() }
     }
 
     pub fn project(&self) -> &Project {

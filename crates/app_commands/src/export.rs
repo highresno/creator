@@ -29,7 +29,8 @@ impl Default for ExportChoice {
 
 impl ExportChoice {
     pub fn kind(&self) -> FilmKind {
-        FilmKind::from_code(&self.kind).unwrap_or(FilmKind::Prores422Hq)
+        // The small ones are for Render, where he chooses how small.
+        FilmKind::from_code(&self.kind).filter(|k| !k.is_small()).unwrap_or(FilmKind::Prores422Hq)
     }
 
     pub fn set_kind(&mut self, kind: FilmKind) {
@@ -64,6 +65,11 @@ pub enum ExportProgress {
         all: i64,
         left: Option<f64>,
     },
+    /// It is written, and is played through to see that every picture in it is as it was made.
+    Checking {
+        done: i64,
+        all: i64,
+    },
     /// He has asked for it to stop.
     Stopping,
     Done(PathBuf),
@@ -73,7 +79,7 @@ pub enum ExportProgress {
 
 impl ExportProgress {
     pub fn is_working(&self) -> bool {
-        matches!(self, Self::Waiting | Self::Working { .. } | Self::Stopping)
+        matches!(self, Self::Waiting | Self::Working { .. } | Self::Checking { .. } | Self::Stopping)
     }
 }
 

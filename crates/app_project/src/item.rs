@@ -2,7 +2,7 @@ use crate::schema::{self, ItemSpec, ParamSpec, Sizes};
 use crate::{ItemId, LayerKind, Name, Prop, Thing, Value};
 use serde::{Deserialize, Serialize};
 use std::borrow::Borrow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// A code name: of a parameter, an effect, a choice.
@@ -115,22 +115,17 @@ pub struct Item {
 }
 
 impl Item {
-    /// Where the films of an Output go, when he has chosen that.
-    pub(crate) fn film_folder(&self) -> Option<&str> {
-        match self.params.get(FILM_FOLDER).map(|p| &p.base) {
-            Some(Value::Text(folder)) => Some(&**folder).filter(|f| !f.is_empty()),
+    /// The folders among its values: that of an Output folder, and those a group asks its user for.
+    pub(crate) fn folders<'a>(&'a self, keys: &'a BTreeSet<ParamKey>) -> impl Iterator<Item = (&'a ParamKey, &'a str)> {
+        self.params.iter().filter(|(key, _)| keys.contains(*key)).filter_map(|(key, prop)| match &prop.base {
+            Value::Text(folder) if !folder.is_empty() => Some((key, &**folder)),
             _ => None,
-        }
-    }
-
-    pub(crate) fn put_films_in(&mut self, folder: &str) {
-        if let Some(prop) = self.params.get_mut(FILM_FOLDER) {
-            prop.base = Value::Text(folder.into());
-        }
+        })
     }
 }
 
-const FILM_FOLDER: &str = "file_folder";
+/// Where the films of an Output folder go, when he has chosen that.
+pub(crate) const FILM_FOLDER: &str = "file_folder";
 
 /// The lists of one layer, mask or graph.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

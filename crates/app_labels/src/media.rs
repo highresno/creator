@@ -6,8 +6,7 @@ use app_time::Fps;
 
 /// `25`, `23.976`.
 pub fn rate(fps: Fps) -> String {
-    let text = format!("{:.3}", fps.per_second());
-    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    fps.written()
 }
 
 /// The names of the bins it lies in and its own, from the outside in: `Shoot / Day 1`.

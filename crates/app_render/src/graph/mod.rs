@@ -225,6 +225,9 @@ impl<'w, 's> Walk<'w, 's> {
             "image" => self.media(spot),
             kind::COMP => self.whole_comp(spot),
             kind::RESIZE => self.resized(spot),
+            kind::CROP => self.cropped(spot),
+            // A name changes nothing in the picture.
+            kind::NAME => self.into(spot, app_project::graph::IN),
             _ => self.own_node(spot, kind, key).unwrap_or_else(|| self.effect(spot, item)),
         }
     }

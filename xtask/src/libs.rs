@@ -12,6 +12,11 @@ const COMMIT: &str = "74e4393595cf2b5857f0da925c4e0dd74ea306e5";
 const ZLIB: &str = "https://github.com/madler/zlib";
 const ZLIB_COMMIT: &str = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf";
 
+/// How to ask an NVIDIA card to pack and unpack films. Only headers: the driver has the rest. Release 12.1.14.0, which
+/// asks for a driver from 2023 or later.
+const NVIDIA: &str = "https://github.com/FFmpeg/nv-codec-headers";
+const NVIDIA_COMMIT: &str = "1889e62e2d35ff7aa9baca2bceb14f053785e6f1";
+
 const ZLIB_PARTS: [(&str, &str); 11] = [
     ("adler32.c", "adler32.o"),
     ("compress.c", "compress.o"),
@@ -30,12 +35,14 @@ pub const LINUX: &str = "x86_64-unknown-linux-gnu";
 pub const WINDOWS: &str = "x86_64-pc-windows-gnu";
 
 const DECODERS: &str = "prores,h264,hevc,dnxhd,cfhd,mjpeg,mpeg4,mpeg2video,vp8,vp9,qtrle,v210,rawvideo,png,\
+    av1_cuvid,\
     aac,mp3float,ac3,eac3,flac,alac,opus,vorbis,\
     pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_u8,pcm_s8,pcm_bluray";
 const DEMUXERS: &str = "mov,mxf,matroska,mpegts,avi,wav,w64,aiff,caf,mp3,aac,flac,ogg";
-const PARSERS: &str = "h264,hevc,mpegaudio,aac,ac3,flac,opus,vorbis,mpeg4video,mpegvideo,mjpeg,vp8,vp9,dnxhd";
-const ENCODERS: &str = "prores_ks,pcm_s24le,pcm_s16le,pcm_f32le";
-const MUXERS: &str = "mov,wav";
+const PARSERS: &str = "h264,hevc,av1,mpegaudio,aac,ac3,flac,opus,vorbis,mpeg4video,mpegvideo,mjpeg,vp8,vp9,dnxhd";
+/// `mpeg4` is for the tests alone: a computer without an NVIDIA card makes the same kind of file with it.
+const ENCODERS: &str = "prores_ks,h264_nvenc,hevc_nvenc,av1_nvenc,mpeg4,aac,pcm_s24le,pcm_s16le,pcm_f32le";
+const MUXERS: &str = "mov,mp4,wav";
 /// `extract_extradata` and `vp9_superframe_split` are what the demuxers and decoders above ask for by themselves.
 const FILTERS: &str = "extract_extradata,vp9_superframe_split,aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb";
 
@@ -62,9 +69,11 @@ fn build(target: &str) -> Result<(), String> {
     fetch(&source, SOURCE, COMMIT)?;
     let zlib = zlib(&work, target)?;
 
+    let nvidia = nvidia(&work)?;
+
     // Installed beside its place and then moved, so a build that was cut off is never taken for a finished one.
     let done = work.join("done");
-    let options = options(target, &place, &zlib);
+    let options = options(target, &place, &zlib, &nvidia);
     run(&source, "./configure", &options.iter().map(String::as_str).collect::<Vec<_>>())?;
     check_parts(&source)?;
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
@@ -124,6 +133,19 @@ fn zlib(work: &Path, target: &str) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
+/// Its headers, and a program that tells where they are.
+fn nvidia(work: &Path) -> Result<PathBuf, String> {
+    let folder = work.join("nvidia");
+    fetch(&folder, NVIDIA, NVIDIA_COMMIT)?;
+    let place = std::path::absolute(&folder).map_err(|e| e.to_string())?;
+    run(&folder, "make", &["--quiet", "all", &format!("PREFIX={}", place.display())])?;
+    let asks = place.join("where");
+    let script = format!("#!/bin/sh\nPKG_CONFIG_PATH='{}' exec pkg-config \"$@\"\n", place.display());
+    std::fs::write(&asks, script).map_err(|e| e.to_string())?;
+    run(&folder, "chmod", &["+x", "where"])?;
+    Ok(place)
+}
+
 /// Configure leaves out a part that needs something else that is turned off, and says nothing.
 fn check_parts(source: &Path) -> Result<(), String> {
     let list = std::fs::read_to_string(source.join("config_components.h")).map_err(|e| e.to_string())?;
@@ -152,7 +174,7 @@ fn tools(target: &str) -> &'static str {
     if target == WINDOWS { "x86_64-w64-mingw32-" } else { "" }
 }
 
-fn options(target: &str, place: &Path, zlib: &Path) -> Vec<String> {
+fn options(target: &str, place: &Path, zlib: &Path, nvidia: &Path) -> Vec<String> {
     let mut out: Vec<String> = [
         "--disable-everything",
         "--disable-autodetect",
@@ -166,11 +188,16 @@ fn options(target: &str, place: &Path, zlib: &Path) -> Vec<String> {
         "--enable-pic",
         "--enable-protocol=file",
         "--enable-zlib",
+        "--enable-ffnvcodec",
+        "--enable-nvenc",
+        "--enable-cuvid",
     ]
     .map(str::to_owned)
     .to_vec();
     out.push(format!("--prefix={}", place.display()));
-    out.push(format!("--extra-cflags=-I{}", zlib.display()));
+    // It asks this program where the headers are, and for Windows it would look for one with another name.
+    out.push(format!("--pkg-config={}", nvidia.join("where").display()));
+    out.push(format!("--extra-cflags=-I{} -I{}", zlib.display(), nvidia.join("include").display()));
     out.push(format!("--extra-ldflags=-L{}", zlib.display()));
     let lists = [("decoder", DECODERS), ("demuxer", DEMUXERS), ("parser", PARSERS), ("encoder", ENCODERS)];
     for (kind, names) in lists.into_iter().chain([("muxer", MUXERS), ("bsf", FILTERS)]) {

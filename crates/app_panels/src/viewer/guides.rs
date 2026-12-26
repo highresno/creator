@@ -157,7 +157,7 @@ impl Look<'_> {
             }
             Guide::Frame(_) => {
                 for rect in boxes {
-                    self.dim(rect);
+                    dim(self.painter, rect, self.seen);
                     self.line.closed(self.painter, &super::lines::box_points(rect));
                 }
             }
@@ -169,20 +169,20 @@ impl Look<'_> {
         let corner = [(whole_w - w) / 2.0, (whole_h - h) / 2.0];
         Rect::from_min_max(self.at(corner), self.at([corner[0] + w, corner[1] + h]))
     }
+}
 
-    /// Everything but `rect`.
-    fn dim(&self, rect: Rect) {
-        let whole = self.painter.clip_rect();
-        let beside = whole.with_min_y(rect.top()).with_max_y(rect.bottom());
-        for part in [
-            whole.with_max_y(rect.top()),
-            whole.with_min_y(rect.bottom()),
-            beside.with_max_x(rect.left()),
-            beside.with_min_x(rect.right()),
-        ] {
-            if part.is_positive() {
-                self.painter.rect_filled(part, tokens::SQUARE, tokens::faded(tokens::DIM, self.seen));
-            }
+/// Everything but `rect`, as far as the painter may draw.
+pub fn dim(painter: &Painter, rect: Rect, seen: f32) {
+    let whole = painter.clip_rect();
+    let beside = whole.with_min_y(rect.top()).with_max_y(rect.bottom());
+    for part in [
+        whole.with_max_y(rect.top()),
+        whole.with_min_y(rect.bottom()),
+        beside.with_max_x(rect.left()),
+        beside.with_min_x(rect.right()),
+    ] {
+        if part.is_positive() {
+            painter.rect_filled(part, tokens::SQUARE, tokens::faded(tokens::DIM, seen));
         }
     }
 }

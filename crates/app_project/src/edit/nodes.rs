@@ -2,7 +2,7 @@
 //! not know how big a node is on the screen.
 
 use super::Edit;
-use crate::graph::{Entry, Flow, GraphInput, IN, Link, OUT, Socket, kind};
+use crate::graph::{Entry, Flow, GraphInput, IN, Link, ORIGINAL, OUT, PREVIOUS, Socket, kind};
 use crate::refs::Refs;
 use crate::schema::{self, GRAPH, KEEP_SHAPE};
 use crate::{EditError, Family, GraphId, Item, ItemId, Name, Project, Prop, Thing, Value};
@@ -46,9 +46,7 @@ impl Edit<'_> {
 
     /// A new node with the default of every value. A menu starts with two lines.
     pub fn add_node(&mut self, graph: GraphId, kind: &str, at: [f64; 2]) -> Result<ItemId, EditError> {
-        if !self.graph(graph)?.may_hold(kind) {
-            return Err(refused("this graph can not have such a node"));
-        }
+        self.make_room(graph, kind)?;
         let node = self.add_item(Thing::Graph(graph), Family::Node, kind)?;
         let home = self.graph(graph)?;
         home.places.insert(node, at);
@@ -57,14 +55,53 @@ impl Edit<'_> {
                 let look = home.looks.entry(node).or_default();
                 (look.width, look.height) = (Some(360.0), Some(220.0));
             }
-            kind::MENU => {
-                self.add_line(graph, node, Flow::Number, None)?;
-                self.add_line(graph, node, Flow::Number, None)?;
-            }
-            _ => {}
+            _ => self.begin_list(graph, node, kind)?,
         }
         self.start_node(graph, node)?;
         Ok(node)
+    }
+
+    /// Refused when such a node can not lie there. An ordinary group that is only used where files are made becomes one
+    /// for that.
+    pub(super) fn make_room(&mut self, graph: GraphId, kind: &str) -> Result<(), EditError> {
+        let home = self.project.graph(graph).ok_or(EditError::Missing("the graph"))?;
+        if home.may_hold(kind) {
+            return Ok(());
+        }
+        if !home.is_group() || self.project.users(graph).is_empty() || !self.project.is_only_in_files(graph) {
+            return Err(refused("this graph can not have such a node"));
+        }
+        self.graph(graph)?.makes_files = true;
+        Ok(())
+    }
+
+    /// The lines a new node starts with.
+    fn begin_list(&mut self, graph: GraphId, node: ItemId, kind: &str) -> Result<(), EditError> {
+        let lines = match kind {
+            kind::MENU => 2,
+            kind::COMP | kind::MEDIA | kind::NAME => 1,
+            _ => 0,
+        };
+        for _ in 0..lines {
+            let line = self.add_line(graph, node, Flow::Number, None)?;
+            if kind == kind::NAME {
+                self.item(node)?.params.insert(line.as_str(), Prop::fixed(Value::choice(ORIGINAL)));
+            }
+        }
+        Ok(())
+    }
+
+    /// A Name that comes after another one goes on with what that says, as long as he has not touched it.
+    fn follow_name(&mut self, graph: GraphId, node: ItemId) -> Result<(), EditError> {
+        let Some(home) = self.project.graph(graph).filter(|g| g.is_kind(node, kind::NAME)) else { return Ok(()) };
+        let is_after = home.before(node).iter().any(|n| home.is_kind(*n, kind::NAME));
+        let [only] = home.list(node) else { return Ok(()) };
+        let key = only.key.clone();
+        let item = self.item(node)?;
+        if is_after && item.params.get(key.as_str()).is_some_and(|p| p.base == Value::choice(ORIGINAL)) {
+            item.params.insert(key.as_str(), Prop::fixed(Value::choice(PREVIOUS)));
+        }
+        Ok(())
     }
 
     /// What a new node has that one from an older project has not. On a layer, what is laid over it stays inside it; in
@@ -83,13 +120,20 @@ impl Edit<'_> {
         if self.project.graph_holds(inner, graph) {
             return Err(refused("a group can not hold itself"));
         }
-        if self.graph(inner)?.makes_files {
-            return Err(refused("what makes files can not be a group"));
-        }
+        self.make_room_for_group(graph, inner)?;
         let node = self.add_node(graph, kind::GROUP, at)?;
         self.item(node)?.params.insert(GRAPH, Prop::fixed(Value::Ref(Some(Thing::Graph(inner)))));
         self.settle_item(node);
         Ok(node)
+    }
+
+    /// A group that makes files stands only where files are made.
+    fn make_room_for_group(&mut self, graph: GraphId, inner: GraphId) -> Result<(), EditError> {
+        let inner = self.project.graph(inner).ok_or(EditError::Missing("the graph"))?;
+        if inner.makes_files && !inner.is_group() {
+            return Err(refused("what makes files and stands alone can not be a group"));
+        }
+        if inner.makes_files { self.make_room(graph, kind::FILE) } else { Ok(()) }
     }
 
     /// The two ends of a repeat, with one thing that goes round.
@@ -111,7 +155,8 @@ impl Edit<'_> {
         if !wiring.may_link(from, to) {
             return Err(refused("these can not be wired together"));
         }
-        self.put_link(graph, from.clone(), to.clone())
+        self.put_link(graph, from.clone(), to.clone())?;
+        self.follow_name(graph, to.node)
     }
 
     pub(super) fn put_link(&mut self, graph: GraphId, from: Socket, to: Socket) -> Result<(), EditError> {
@@ -139,7 +184,7 @@ impl Edit<'_> {
         let first_out = Socket::new(node, out.first()?.key.as_str());
         match item.kind.as_str() {
             kind::IN | kind::OUT | kind::FRAME | kind::REPEAT_IN | kind::REPEAT_OUT => None,
-            kind::REROUTE => Some((Socket::new(node, IN), first_out)),
+            kind if Project::passes_all(kind) => Some((Socket::new(node, IN), first_out)),
             kind::GROUP => {
                 let out = Socket::new(node, out.iter().find(|p| p.flow == flow)?.key.as_str());
                 let sockets = wiring.sockets_in(node);
@@ -261,7 +306,7 @@ impl Edit<'_> {
         start.unwrap_or(node)
     }
 
-    /// One more line in a menu or a repeat.
+    /// One more line in a menu or a repeat, a comp or file more in a source, or a rule more in a name.
     pub fn add_line(
         &mut self,
         graph: GraphId,
@@ -270,6 +315,18 @@ impl Edit<'_> {
         name: Option<Name>,
     ) -> Result<crate::ParamKey, EditError> {
         let owner = self.list_owner(graph, node);
+        let kind = self.project.graph(graph).and_then(|g| g.node(owner)).map(|n| n.kind.clone());
+        let of_films = match kind.as_ref().map(crate::ParamKey::as_str) {
+            Some(kind) if kind::is_source(kind) => Some(Entry::source(self.new_key("source"))),
+            Some(kind::NAME | kind::FILE) => Some(Entry::rule(self.new_key("rule"))),
+            _ => None,
+        };
+        if let Some(line) = of_films {
+            let key = line.key.clone();
+            self.graph(graph)?.lists.entry(owner).or_default().push(line);
+            self.settle_item(owner);
+            return Ok(key);
+        }
         let menu = self.project.graph(graph).is_some_and(|g| g.is_kind(owner, kind::MENU));
         let flow = if menu { Flow::Number } else { flow.for_list() };
         let key = self.new_key(if menu { "choice" } else { "state" });
@@ -284,12 +341,13 @@ impl Edit<'_> {
         Ok(key)
     }
 
-    /// Never the last one.
+    /// Never the last one of a menu or a repeat.
     pub fn remove_line(&mut self, graph: GraphId, node: ItemId, key: &str) -> Result<(), EditError> {
         let owner = self.list_owner(graph, node);
         let home = self.graph(graph)?;
+        let is_of_films = home.node(owner).is_some_and(|n| kind::is_for_files(n.kind.as_str()));
         let list = home.lists.get_mut(&owner).ok_or(EditError::Missing("the list"))?;
-        if list.len() < 2 {
+        if list.len() < 2 && !is_of_films {
             return Err(refused("a list keeps one line"));
         }
         list.retain(|e| e.key.as_str() != key);
@@ -327,10 +385,13 @@ impl Edit<'_> {
         let mut new = BTreeMap::new();
         let mut copies = Vec::new();
         let there = self.project.graph(to).ok_or(EditError::Missing("the graph"))?;
+        let makes_files = there.makes_files;
         let fits = |kind: &str| kind != kind::OUT && there.may_hold(kind);
         let fits: Vec<_> = home.nodes().iter().filter(|n| nodes.contains(&n.id) && fits(n.kind.as_str())).collect();
         for item in fits {
-            if from.graph_of(item).is_some_and(|inner| self.project.graph_holds(inner, to)) {
+            let inner = from.graph_of(item);
+            let is_for_files = |g: GraphId| from.graph(g).is_some_and(|g| g.makes_files);
+            if inner.is_some_and(|g| self.project.graph_holds(g, to) || is_for_files(g) && !makes_files) {
                 continue;
             }
             let id: ItemId = self.new_id();
@@ -479,10 +540,11 @@ impl Edit<'_> {
         {
             return Err(refused("a group can not hold itself"));
         }
-        let code = if let SwapTo::Kind(kind) = to { kind.as_str() } else { kind::GROUP };
-        if !wiring.graph.may_hold(code) {
-            return Err(refused("this graph can not have such a node"));
+        if let SwapTo::Group(inner) = to {
+            self.make_room_for_group(graph, *inner)?;
         }
+        let code = if let SwapTo::Kind(kind) = to { kind.as_str() } else { kind::GROUP };
+        self.make_room(graph, code)?;
         let spec = schema::item(Family::Node, code).ok_or(EditError::Missing("that kind of node"))?;
         let home = self.graph(graph)?;
         home.links.retain(|l| l.from.node != node && l.to.node != node);
@@ -499,10 +561,7 @@ impl Edit<'_> {
         if let SwapTo::Group(inner) = to {
             item.params.insert(GRAPH, Prop::fixed(Value::Ref(Some(Thing::Graph(*inner)))));
         }
-        if code == kind::MENU {
-            self.add_line(graph, node, Flow::Number, None)?;
-            self.add_line(graph, node, Flow::Number, None)?;
-        }
+        self.begin_list(graph, node, code)?;
         self.start_node(graph, node)?;
         self.settle_item(node);
         for link in into.iter().filter(|l| !pictures.contains(&l.from)) {
@@ -546,7 +605,7 @@ pub(super) fn retime(prop: &mut Prop, from: Fps, to: Fps) {
 }
 
 /// A graph and the groups in it, each after what it holds.
-fn inside_first(project: &Project, graph: GraphId) -> Vec<GraphId> {
+pub(super) fn inside_first(project: &Project, graph: GraphId) -> Vec<GraphId> {
     let (mut found, mut next) = (vec![graph], vec![graph]);
     while let Some(id) = next.pop() {
         let nodes = project.graph(id).into_iter().flat_map(|g| g.nodes());

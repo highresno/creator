@@ -3,15 +3,15 @@
 use super::{Done, Given, Work, said};
 use crate::refs::written;
 use app_project::graph::{Flow, Socket};
-use app_project::{Family, GraphId, ItemId, Name, Thing, schema};
-use app_time::Fps;
+use app_project::{Address, Family, GraphId, ItemId, Name, Thing, Value, schema};
+use app_time::{Fps, Frame};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AddGraph {
     name: Option<String>,
-    /// It makes films: comps go in, and each Output node is a file.
+    /// It makes films: comps and files go in, and each comes out as a file for each Output folder.
     #[serde(default)]
     makes_files: bool,
     #[serde(rename = "as")]
@@ -32,6 +32,14 @@ pub struct AddNode {
     values: Given,
     #[serde(rename = "as")]
     called: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddLine {
+    node: String,
+    /// For a source of films: the comp or the file.
+    shows: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -134,6 +142,23 @@ impl AddNode {
         };
         work.set_all(Thing::Item(node), &self.values, None)?;
         work.made(self.called.as_ref(), Thing::Item(node))
+    }
+}
+
+impl AddLine {
+    pub fn run(self, work: &mut Work<'_, '_>) -> Done {
+        let node = work.part(&self.node)?;
+        let Some(Thing::Graph(graph)) = work.edit.project().holder(node) else {
+            return Err(format!("{} is not a node", self.node));
+        };
+        let key = work.edit.add_line(graph, node, Flow::Number, None).map_err(said)?;
+        if let Some(shows) = &self.shows {
+            let shown = Value::Ref(Some(work.thing(shows)?));
+            let at = Address::new(Thing::Item(node), key.as_str());
+            work.edit.change_value(&at, Frame(0), &shown, false).map_err(said)?;
+        }
+        work.notes.push(format!("the line is {}. {}", key.as_str(), work.sockets(graph, node)));
+        Ok(())
     }
 }
 

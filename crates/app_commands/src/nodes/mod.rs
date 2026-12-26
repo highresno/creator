@@ -2,6 +2,7 @@
 //! the graph; the panel only turns them into places on the screen.
 
 mod adding;
+mod assets;
 pub mod board;
 mod by_hand;
 mod editing;
@@ -45,8 +46,35 @@ pub enum NodesRequest {
 }
 
 pub fn commands() -> Vec<Command> {
-    let all = [adding::commands(), editing::commands(), graphs::commands(), groups::commands(), wired::commands()];
-    all.into_iter().flatten().collect()
+    let changing = [adding::commands(), editing::commands(), graphs::commands(), groups::commands(), wired::commands()];
+    let changing = changing.into_iter().flatten().map(|command| {
+        if LEAVE_IT_AS_IT_IS.contains(&command.id.as_str()) { command } else { command.when_also(not_linked) }
+    });
+    changing.chain(assets::commands()).collect()
+}
+
+/// These change nothing in the graph that is open, so they are for a linked one too.
+const LEAVE_IT_AS_IT_IS: &[&str] = &[
+    "nodes.copy",
+    "nodes.delete_graph",
+    "nodes.duplicate_graph",
+    "nodes.enter",
+    "nodes.frame_all",
+    "nodes.frame_selected",
+    "nodes.new_graph",
+    "nodes.open_panel",
+    "nodes.pin",
+    "nodes.select_all",
+    "nodes.select_linked",
+    "nodes.show",
+    "nodes.solo",
+    "nodes.toggle_side",
+];
+
+/// What is open is his own to change, and not as the library has it.
+fn not_linked(app: &App) -> Result<(), Reason> {
+    let graph = app.shown_graph().map(|s| s.graph);
+    when(graph.is_none_or(|g| !app.is_locked_graph(g)), "linked")
 }
 
 fn a_graph(app: &App) -> Result<(), Reason> {

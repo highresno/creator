@@ -32,8 +32,18 @@ fn refused(why: &str) -> EditError {
 fn movable(project: &Project, graph: GraphId, nodes: &BTreeSet<ItemId>) -> BTreeSet<ItemId> {
     let Some(home) = project.graph(graph) else { return BTreeSet::new() };
     let is_end = |n: &ItemId| home.is_kind(*n, kind::IN) || home.is_kind(*n, kind::OUT);
-    let there = |n: &ItemId| home.node(*n).is_some_and(|i| !kind::is_for_files(i.kind.as_str())) && !is_end(n);
+    let there = |n: &ItemId| home.node(*n).is_some() && !is_end(n);
     Edit::with_mates(project, graph, nodes).into_iter().filter(there).collect()
+}
+
+/// Is there one among them that can only lie where files are made?
+fn holds_films(project: &Project, graph: GraphId, nodes: &BTreeSet<ItemId>) -> bool {
+    let is_one = |n: &crate::Item| {
+        let inner = project.graph_of(n).and_then(|g| project.graph(g));
+        kind::is_for_files(n.kind.as_str()) || inner.is_some_and(|g| g.makes_files)
+    };
+    let home = project.graph(graph).map_or(&[][..], |g| g.nodes());
+    home.iter().any(|n| nodes.contains(&n.id) && is_one(n))
 }
 
 /// Would the nodes, taken as one, need themselves? Then something between them is left out.
@@ -56,21 +66,21 @@ fn input_for_wire(wiring: &Wiring<'_>, link: &Link) -> Option<GraphInput> {
         let like = GraphInput::like(&spec, now, link.to.part);
         return Some(GraphInput { name: name(like.name.clone()), ..like });
     };
+    let is_film = flow == Flow::File;
+    let picture = |name: Name| if is_film { GraphInput::film(name) } else { GraphInput::picture(name) };
     let passes = wiring.graph.is_kind(link.to.node, kind::REROUTE) && flow.is_value();
     Some(match from {
         Some(from) if passes => GraphInput { section: None, ..from.clone() },
         _ if passes => GraphInput::value(Name::Word("port.value".into()), flow.start()),
-        _ if wiring.graph.is_kind(link.to.node, kind::REROUTE) => {
-            GraphInput::picture(name(Name::Word("port.picture".into())))
-        }
-        _ => GraphInput::picture(name(port.name)),
+        _ if wiring.graph.is_kind(link.to.node, kind::REROUTE) => picture(name(Name::Word("port.picture".into()))),
+        _ => picture(name(port.name)),
     })
 }
 
 /// Wires that can share one input: the same source, and both a picture or both a value.
 fn shares(wiring: &Wiring<'_>, link: &Link) -> (Socket, bool) {
     let flow = wiring.flow_in(&link.to);
-    let picture = flow == Flow::Picture || flow == Flow::Any && !wiring.flow_out(&link.from).is_value();
+    let picture = flow.is_stream() || flow == Flow::Any && !wiring.flow_out(&link.from).is_value();
     (link.from.clone(), picture)
 }
 
@@ -171,7 +181,9 @@ impl Edit<'_> {
             return Err(refused("nodes between these are left out"));
         }
         let inner = self.add_graph(name, wiring.graph.fps);
-        self.graph(inner)?.outputs = Some(Vec::new());
+        let needs_files = holds_films(&before, graph, &nodes);
+        let home = self.graph(inner)?;
+        (home.outputs, home.makes_files) = (Some(Vec::new()), needs_files);
         let cut = self.move_nodes(graph, inner, &nodes)?;
         let start = self.add_node(inner, kind::IN, [edges.left - 256.0, edges.top])?;
         let end = self.add_node(inner, kind::OUT, [edges.right + 96.0, edges.top])?;
@@ -283,6 +295,9 @@ impl Edit<'_> {
         }
         if has_gap(wiring.graph, &nodes.iter().copied().chain([group]).collect()) {
             return Err(refused("nodes between these are left out"));
+        }
+        if holds_films(&before, graph, &nodes) {
+            self.make_room(inner, kind::FILE)?;
         }
         let sole = before.users(inner).len() == 1;
         let end = self.first_of(inner, kind::OUT).ok_or(EditError::Missing("the Output node"))?;

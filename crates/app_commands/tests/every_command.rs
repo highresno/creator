@@ -292,11 +292,37 @@ const SCENES: &[Scene] = &[
     ("Render, empty", &["render.new_setup"], in_render),
     ("Render, an Output picked", FILMS, in_render),
     ("Render, an Output picked in Nodes", FILMS, |_| {}),
+    ("Render, a workflow linked to an older version", FILMS, |a| {
+        keep_workflow(a);
+        let graph = a.store.project().graph_of(a.picked_nodes()[0]).unwrap();
+        a.store
+            .edit("link", a.place(), |e| {
+                let asset = e.graph(graph)?.asset.as_mut().unwrap();
+                (asset.linked, asset.version) = (true, "older".into());
+                Ok(())
+            })
+            .unwrap();
+    }),
+    ("Render, a workflow of his own that he has changed", FILMS, |a| {
+        keep_workflow(a);
+        let graph = a.store.project().graph_of(a.picked_nodes()[0]).unwrap();
+        a.store.edit("name", a.place(), |e| e.rename(app_project::Thing::Graph(graph), "Reels")).unwrap();
+    }),
     ("Render, all picked", FILMS, |a| {
         in_render(a);
         pick_nodes(a, |_| true);
         a.session.nodes.pointer = Some([100.0, 100.0]);
         a.session.nodes.copied = None;
+    }),
+    ("Render, a crop he has moved for this comp", FILMS, |a| {
+        in_render(a);
+        pick_nodes(a, |k| k == "comp_source");
+        a.session.nodes.pointer = None;
+        run(a, "nodes.add_crop_frame");
+        let seen = a.crop_seen().unwrap();
+        a.store.begin_drag("render.move_frame", a.place()).unwrap();
+        a.move_crop(&seen, [0.0, 0.0]).unwrap();
+        a.store.end_drag().unwrap();
     }),
     ("Render, films wait", FILMS, |a| {
         in_render(a);
@@ -388,6 +414,14 @@ fn pick_nodes(app: &mut App, wanted: fn(&str) -> bool) {
 fn point_at_node(app: &mut App, param: &str) {
     let node = app.picked_nodes()[0].id;
     app.session.pointed.value = Some(Address::new(Thing::Item(node), param));
+}
+
+/// The end of the chain as a group in the library, picked.
+fn keep_workflow(a: &mut App) {
+    in_render(a);
+    pick_nodes(a, |k| k == "encode" || k == "file_output");
+    run(a, "nodes.group");
+    run(a, "nodes.library_save");
 }
 
 fn make_group(app: &mut App) {

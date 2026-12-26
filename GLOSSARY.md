@@ -62,6 +62,10 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `spot` | A node in the graph of one layer, through the groups it is in | `crates/app_project/src/graph/flat.rs` |
 | `section` | A heading in the inputs of a graph that opens and closes, with a switch if he wants | `crates/app_project/src/graph/mod.rs` |
 | `line` | One of the inputs, outputs or sections of a graph, or an entry of a menu or a repeat | `crates/app_commands/src/nodes/lists.rs` |
+| `source` (of films) | A node whose lines are comps or files: each line is a film of its own | `crates/app_project/src/graph/sources.rs` |
+| `rule` | A line of a Name node or an Output folder: a part of a name, or something done to it | `crates/app_project/src/graph/names.rs` |
+| `lead` | The comp or file a film is made of. It gives the length, the rate and the sound | `crates/app_project/src/graph/output.rs` |
+| `linked` | A graph as the library has it: it can not be changed in the project | `crates/app_project/src/edit/assets.rs` |
 | `plug` | A socket with a place on a node | `crates/app_commands/src/nodes/shape.rs` |
 | `watched` | A node whose picture or time is asked for beside the picture of the comp | `crates/app_render/src/graph/watch.rs` |
 | `mate` | The other end of a repeat | `crates/app_project/src/graph/mod.rs` |

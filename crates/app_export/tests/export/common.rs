@@ -165,6 +165,8 @@ impl Scene {
             kind: FilmKind::Prores4444,
             alpha: true,
             color: FilmColor::Rec709,
+            squeeze: Default::default(),
+            deep: true,
         }
     }
 

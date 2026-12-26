@@ -301,7 +301,7 @@ properties.frame_selected	no	it only changes what he sees
 properties.toggle_list	no	it only changes what he sees
 render.add_comp	yes
 render.cancel	no	use the tool export
-render.choose_place	no	files from the disk are not yours to choose yet. Set file_folder and file_name on the Output
+render.choose_place	no	files from the disk are not yours to choose yet. Set file_folder on the Output folder
 render.new_setup	yes
 render.open_panel	no	it only changes what he sees
 render.show_file	no	it only changes what he sees
@@ -428,3 +428,12 @@ view.zoom_25	no	it only changes what he sees
 view.zoom_400	no	it only changes what he sees
 view.zoom_50	no	it only changes what he sees
 view.zoom_800	no	it only changes what he sees
+nodes.add_crop_frame	no	it waits for the pointer. Use add_node in change
+nodes.add_encode	no	it waits for the pointer. Use add_node in change
+nodes.add_film_name	no	it waits for the pointer. Use add_node in change
+nodes.add_media_source	no	it waits for the pointer. Use add_node in change
+nodes.library_update	no	it writes over what he keeps for other projects
+nodes.make_own	yes
+nodes.update_all_linked	no	he says himself when finished work may change
+nodes.update_linked	no	he says himself when finished work may change
+render.share_frame	yes

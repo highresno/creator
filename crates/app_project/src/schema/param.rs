@@ -19,6 +19,10 @@ pub enum Unit {
     Frames,
     PerSecond,
     Millimeters,
+    /// Millions of bits each second.
+    Megabits,
+    /// Not a number: the text is a path to a folder.
+    Folder,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -94,6 +98,8 @@ pub enum Control {
     Color,
     Dropdown,
     Text,
+    /// Chosen in the window for files.
+    Folder,
     /// Pick a layer, a mask, a file ...
     Picker(ThingKind),
     Path,
@@ -386,6 +392,7 @@ impl ParamSpec {
             ValueKind::Bool => Control::Switch,
             ValueKind::Color => Control::Color,
             ValueKind::Choice => Control::Dropdown,
+            ValueKind::Text if self.unit == Unit::Folder => Control::Folder,
             ValueKind::Text => Control::Text,
             ValueKind::Pair => Control::NumberPair,
             ValueKind::Ref(to) => Control::Picker(to.unwrap_or(ThingKind::Layer)),

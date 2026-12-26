@@ -3,7 +3,7 @@
 #![cfg(test)]
 
 use app_denoise::{CleanLink, CleanSetup, WithClean};
-use app_media::{FilmColor, FilmKind, FilmSpec, FilmWriter, MediaPool, RgbaImage, look_into, to_rgba};
+use app_media::{FilmColor, FilmKind, FilmSpec, FilmWriter, MediaPool, RgbaImage, Squeeze, look_into, to_rgba};
 use app_project::{Address, CompId, Family, LayerId, LayerKind, MediaItem, Name, Place, Span, Store, Thing};
 use app_render::{CleanAsk, Cleaning, Files, Gpu, MediaPictures, Renderer};
 use app_time::{Fps, Frame};
@@ -33,7 +33,8 @@ fn picture(n: i64, alpha: bool) -> RgbaImage {
 
 fn film(path: &Path, alpha: bool) {
     let kind = if alpha { FilmKind::Prores4444 } else { FilmKind::Prores422Hq };
-    let spec = FilmSpec { size: SIZE, fps: Fps::FPS_25, kind, alpha, color: FilmColor::Rec709, sound: None };
+    let (fps, color, squeeze) = (Fps::FPS_25, FilmColor::Rec709, Squeeze::default());
+    let spec = FilmSpec { size: SIZE, fps, kind, alpha, color, sound: None, squeeze, deep: true };
     let mut film = FilmWriter::create(path, &spec, true).unwrap();
     (0..FRAMES).for_each(|n| film.push(&picture(n, alpha)).unwrap());
     film.finish().unwrap();

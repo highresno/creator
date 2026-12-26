@@ -62,6 +62,12 @@ pub fn say_progressive(stream: &mut ffmpeg::StreamMut<'_>) {
     unsafe { (*(*stream.as_mut_ptr()).codecpar).field_order = AV_FIELD_PROGRESSIVE };
 }
 
+/// The four letters that say in the file what a stream is packed with. Before its head is written.
+pub fn set_tag(stream: &mut ffmpeg::StreamMut<'_>, tag: [u8; 4]) {
+    // SAFETY: as in `say_progressive`.
+    unsafe { (*(*stream.as_mut_ptr()).codecpar).codec_tag = u32::from_le_bytes(tag) };
+}
+
 /// FFmpeg's scaler, as something that can move to another thread with the reader that owns it.
 pub struct Scaler(pub ffmpeg::software::scaling::Context);
 

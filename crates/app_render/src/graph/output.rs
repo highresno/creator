@@ -1,9 +1,8 @@
-//! What comes into an Output node: whole comps, nodes between them, and a canvas of the size the film has. There is no
+//! What comes into an Output folder: whole comps, nodes between them, and a canvas of the size the film has. There is no
 //! layer here; the canvas is the area everything lies in.
 
 use super::kept::{Exact, id_of};
 use super::place::Frame;
-use super::sources::fitted;
 use super::{Level, Made, Site, Walk, key_of};
 use crate::RenderError;
 use crate::compose::Stage;
@@ -11,8 +10,8 @@ use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use crate::stack::Around;
 use app_geom::Mat3;
-use app_project::graph::{Flat, IN, Numbers, Source, Spot};
-use app_project::{AnyId, ItemId, LayerId, Moment, Value};
+use app_project::graph::{FilmId, Flat, IN, Numbers, Source, Spot};
+use app_project::{AnyId, LayerId, Moment, Value};
 use std::cell::RefCell;
 
 /// How a picture is put on a canvas of another size.
@@ -33,29 +32,21 @@ fn on_canvas(size: [u32; 2]) -> Around {
     Around { area: area(size), seen: None, to_comp: Mat3::IDENTITY }
 }
 
-fn choice(value: Option<&app_project::Prop>) -> &str {
-    match value.map(|p| &p.base) {
-        Some(Value::Choice(c)) => c,
-        _ => "",
-    }
-}
-
 impl Stage<'_> {
-    /// The picture an Output gets. `frame` is one of the comp that gives it its time.
-    pub(crate) fn output(&mut self, output: ItemId, frame: f64, detail: f64) -> Result<Picture, RenderError> {
+    /// The picture that is packed for this film. `frame` is one of the comp that gives it its time.
+    pub(crate) fn output(&mut self, film: &FilmId, frame: f64, detail: f64) -> Result<Picture, RenderError> {
         let project = self.eval.project();
-        let facts = project.film_facts(output).ok_or(RenderError::NoComp)?;
-        let (flat, user) = (Flat::of_output(project, output), project.item(output));
+        let facts = project.film_facts(film).ok_or(RenderError::NoComp)?;
+        let (flat, user) = (Flat::of_film(project, film), project.item(film.output.node));
         let (flat, user) = flat.zip(user).ok_or(RenderError::NoComp)?;
-        let lead = project.comp(facts.lead).ok_or(RenderError::NoComp)?;
-        let spot = Spot::new(output);
-        let source = Flat::into(&flat, &spot, &spot.socket(IN)).ok_or(RenderError::NoComp)?;
-        let from = flat.canvas_before(&spot).unwrap_or(facts.size);
-        let now = Moment { comp: facts.lead, frame };
+        let lead = facts.lead.comp().and_then(|c| project.comp(c)).ok_or(RenderError::NoComp)?;
+        let source = Flat::into(&flat, &facts.encode, &facts.encode.socket(IN)).ok_or(RenderError::NoComp)?;
+        let from = flat.canvas_before(&facts.encode).unwrap_or(facts.size);
+        let now = Moment { comp: lead.id, frame };
         let site = Site {
             layer: None,
             // No layer has the number of a node, so nothing is kept in the place of something else.
-            id: LayerId::from_number(output.number()),
+            id: LayerId::from_number(film.output.node.number()),
             begins: lead.range.start.0 as f64,
             user,
             around: on_canvas(from),
@@ -64,17 +55,10 @@ impl Stage<'_> {
         let (size, detail) = self.passes.fit(facts.size.map(f64::from), detail);
         let numbers = Numbers::new(&flat, self.eval, now);
         let incoming = self.nothing(detail);
-        // A canvas of another size lies in the middle of the one everything was drawn on.
-        let corner = [0, 1].map(|i| (f64::from(from[i]) - f64::from(facts.size[i])) / 2.0);
-        let whole = Frame { origin: corner, size, detail, loose: false };
+        // Some films have only even sizes. Then the last row or column is left out.
+        let whole = Frame { origin: [0.0; 2], size, detail, loose: false };
         let stage = RefCell::new(self);
-        let walk = Walk::new(&stage, &flat, numbers, site, incoming);
-        let how = choice(user.params.get("frame_fit"));
-        let made = if from == facts.size {
-            walk.picture(&source)
-        } else {
-            walk.refitted(&source, &Refit { from, onto: facts.size, how })
-        };
+        let made = Walk::new(&stage, &flat, numbers, site, incoming).picture(&source);
         let mut stage = stage.borrow_mut();
         let texture = match &made {
             Some(made) => stage.laid(&made.picture, &whole),
@@ -84,7 +68,7 @@ impl Stage<'_> {
                 texture
             }
         };
-        Ok(Frame { origin: [0.0; 2], ..whole }.holding(texture))
+        Ok(whole.holding(texture))
     }
 
     /// Stands for the picture that would come from a layer. Only how fine it is counts.
@@ -130,28 +114,47 @@ impl Walk<'_, '_> {
 
     pub(super) fn resized(&self, spot: &Spot) -> Option<Made> {
         let source = self.flat.into(spot, &spot.socket(IN))?;
-        let params = &self.flat.item(spot)?.params;
-        let Some(Value::Pair(size)) = params.get("canvas_size").map(|p| &p.base) else { return None };
+        let Some(Value::Pair(size)) = self.flat.setting(spot, "canvas_size") else { return None };
         let onto = size.map(|n| n.round().max(1.0) as u32);
         let from = self.flat.canvas_before(spot).unwrap_or(onto);
-        self.refitted(&source, &Refit { from, onto, how: choice(params.get("frame_fit")) })
+        self.refitted(&source, &Refit { from, onto, how: &self.flat.code(spot, "frame_fit") })
+    }
+
+    /// What lies inside the frame, on a canvas of that size.
+    pub(super) fn cropped(&self, spot: &Spot) -> Option<Made> {
+        let source = self.flat.into(spot, &spot.socket(IN))?;
+        let ([x, y], size) = self.flat.crop_frame(spot)?;
+        let from = self.flat.canvas_before(spot)?;
+        let [w, h] = size.map(f64::from);
+        let detail = self.incoming.picture.detail;
+        let made = self.on_own_canvas(from, detail).picture(&source)?;
+        let inside = Frame::around([x, y, x + w, y + h], detail, false, self.stage.borrow().passes);
+        let [left, top, right, bottom] = self.site.around.area;
+        let origin = [(left + (right - left - w) / 2.0).round(), (top + (bottom - top - h) / 2.0).round()];
+        let outside = Frame { origin, ..inside };
+        let key = key_of(&("crop", made.key, &inside, &outside));
+        self.keep(key, |stage| Some(outside.holding(stage.laid(&made.picture, &inside))))
+    }
+
+    /// The same walk on a canvas of another size: what comes before a node that changes it.
+    fn on_own_canvas(&self, size: [u32; 2], detail: f64) -> Self {
+        let incoming = self.stage.borrow_mut().nothing(detail);
+        let site = Site { around: on_canvas(size), ..self.site };
+        // In a repeat it is still the same round, but nothing that was drawn on this canvas counts.
+        let same = |l: &Level| Level { start: l.start.clone(), lines: l.lines.clone(), ..Level::default() };
+        let levels = RefCell::new(self.levels.borrow().iter().map(same).collect());
+        let numbers = self.numbers.at(self.numbers.moment());
+        Self { incoming, levels, numbers, site, busy: RefCell::default(), ..*self }
     }
 
     /// Everything before it is drawn once more as finely as it will be seen, so text and shapes stay sharp when they
     /// get larger and nothing flickers when it gets smaller. Then it is laid in the middle of the new canvas.
     fn refitted(&self, source: &Source, refit: &Refit<'_>) -> Option<Made> {
         let (own, room) = (refit.from.map(f64::from), refit.onto.map(f64::from));
-        let shown = fitted(own, room, refit.how);
+        let shown = app_project::graph::fitted(own, room, refit.how);
         let detail = self.incoming.picture.detail;
         let times = (shown[0] / own[0]).max(shown[1] / own[1]).min(MOST);
-        let incoming = self.stage.borrow_mut().nothing(detail * times);
-        let site = Site { around: on_canvas(refit.from), ..self.site };
-        // In a repeat it is still the same round, but nothing that was drawn on this canvas counts.
-        let same = |l: &Level| Level { start: l.start.clone(), lines: l.lines.clone(), ..Level::default() };
-        let levels = RefCell::new(self.levels.borrow().iter().map(same).collect());
-        let numbers = self.numbers.at(self.numbers.moment());
-        let there = Walk { incoming, levels, numbers, site, busy: RefCell::default(), ..*self };
-        let made = there.picture(source)?;
+        let made = self.on_own_canvas(refit.from, detail * times).picture(source)?;
         let canvas = Frame::around(area(refit.from), detail * times, false, self.stage.borrow().passes);
         let [left, top, right, bottom] = self.site.around.area;
         let corner = [left + (right - left - room[0]) / 2.0, top + (bottom - top - room[1]) / 2.0];

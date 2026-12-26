@@ -13,11 +13,12 @@ mod palette;
 pub(crate) mod picker;
 mod seen;
 mod side;
+mod words;
 
 use crate::{corner, label_menu};
 use app_commands::nodes::NodesRequest;
 use app_project::{GraphId, Thing};
-use app_ui_kit::buttons::{Button, count, tip};
+use app_ui_kit::buttons::{Button, count, tip, word_button};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::width;
 use app_ui_kit::tokens::{self, Type};
@@ -46,6 +47,7 @@ fn kept_graphs(desk: &Desk) -> Id {
 
 impl Nodes {
     pub fn head(&self, ui: &mut Ui, desk: &mut Desk, head: Rect) {
+        from_library(ui, desk, head);
         let shown = desk.app.shown_graph();
         if let Some(shown) = shown.as_ref().filter(|s| s.is_inside()) {
             return crumbs(ui, desk, head, (shown.root, &shown.path), shown.graph);
@@ -143,6 +145,34 @@ fn not_all(ui: &Ui, desk: &mut Desk, body: Rect) {
     }
 }
 
+/// At the end of the head: that the library has something newer, and that what he looks at is as the library has it. A
+/// press takes the new versions in, and makes this one his own.
+fn from_library(ui: &Ui, desk: &mut Desk, head: Rect) {
+    let mut right = head.right() - tokens::SPACE_2;
+    let mut button = |words: &str, about: &str, strong| {
+        let size = vec2(width(ui.painter(), words, Type::LabelStrong) + 2.0 * tokens::SPACE_2, tokens::CONTROL_SMALL);
+        let place = Rect::from_min_size(pos2(right - size.x, head.center().y - size.y / 2.0), size);
+        right = place.left() - tokens::SPACE_1;
+        tip(word_button(ui, ui.scope_id().with(("library", strong)), place, words, strong), about, None).clicked()
+    };
+    let old = desk.app.outdated().len();
+    if old > 0
+        && button(
+            &format!("{} {old}", app_labels::text("nodes.newer")),
+            app_labels::text("command.nodes.update_all_linked"),
+            true,
+        )
+    {
+        desk.run("nodes.update_all_linked");
+    }
+    if let Some(shown) = desk.app.shown_graph().filter(|s| desk.app.is_locked_graph(s.graph))
+        && button(app_labels::text("nodes.as_linked"), app_labels::text("command.nodes.make_own"), false)
+    {
+        let done = desk.app.make_own(shown.graph);
+        desk.check(done);
+    }
+}
+
 /// Inside a group: the way in, and its own name.
 fn crumbs(ui: &mut Ui, desk: &mut Desk, head: Rect, (root, path): (GraphId, &[app_project::ItemId]), graph: GraphId) {
     let project = std::sync::Arc::clone(desk.app.store.project());
@@ -166,7 +196,7 @@ fn crumbs(ui: &mut Ui, desk: &mut Desk, head: Rect, (root, path): (GraphId, &[ap
     };
     for (left, words) in outer.iter().enumerate() {
         let rect = next(wide(words));
-        if app_ui_kit::buttons::word_button(ui, id.with(left), rect, words, false).clicked() {
+        if word_button(ui, id.with(left), rect, words, false).clicked() {
             desk.app.leave_group(left);
         }
     }
