@@ -161,6 +161,8 @@ pub static SHAPES: &[ItemSpec] = &[
             percent("opacity", 100.0),
         ],
     },
+    // A place of his own on what is followed through a film. Only on a trace.
+    ItemSpec { key: super::SPOT, category: "trace", params: &[POSITION, POSITION_LINKED] },
     // Found and followed in a film from where he has painted on it.
     ItemSpec {
         key: "cutout",

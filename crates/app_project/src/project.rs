@@ -464,10 +464,18 @@ impl Project {
             schema::Shown::Heard => self.is_heard(owner),
             _ => true,
         };
+        // What is followed through a film is an area and nothing more: it has no colour and cuts nothing.
+        let is_followed = matches!(owner, Thing::Item(id) if self.is_on_trace(id));
+        let is_area = |s: &ParamSpec| !is_followed || schema::OF_AN_AREA.contains(&&*s.key);
         self.specs(owner)
             .into_iter()
-            .filter(|s| !s.hidden && s.shown.holds(params) && here(s) && !(is_empty && fades(s)))
+            .filter(|s| !s.hidden && s.shown.holds(params) && here(s) && is_area(s) && !(is_empty && fades(s)))
             .collect()
+    }
+
+    /// It is a part of what is followed through a film.
+    pub fn is_on_trace(&self, part: ItemId) -> bool {
+        matches!(self.holder(part), Some(Thing::Layer(id)) if self.layer(id).is_some_and(|l| l.kind == LayerKind::Trace))
     }
 
     /// Does it do anything as its neighbours are now? Its row is grey if not.
@@ -559,7 +567,9 @@ impl Project {
             },
             LayerKind::Empty => [100.0, 100.0],
             // A camera is as large as the picture it films.
-            LayerKind::Adjustment | LayerKind::Vector | LayerKind::Paint | LayerKind::Camera => whole(comp.size),
+            LayerKind::Adjustment | LayerKind::Vector | LayerKind::Paint | LayerKind::Camera | LayerKind::Trace => {
+                whole(comp.size)
+            }
             // Letters can only be measured with the font: ask `app_text`. Point text starts at 0, 0.
             LayerKind::Text => [0.0; 2],
             LayerKind::Image { media } | LayerKind::Video { media } | LayerKind::Audio { media } => {
@@ -709,6 +719,12 @@ impl Comp {
     pub fn hangs_on(&self, layer: LayerId, these: &[LayerId]) -> bool {
         let above = std::iter::successors(Some(layer), |id| self.layer(*id)?.parent);
         above.take(self.layers().count()).any(|id| these.contains(&id))
+    }
+
+    /// Whose time it is in, when it hangs on this layer: a trace has none of its own, but that of its film.
+    pub fn moves_with(&self, on: Option<LayerId>) -> Option<LayerId> {
+        let trace = self.layer(on?).filter(|l| l.kind == LayerKind::Trace);
+        trace.map_or(on, |trace| trace.parent.or(on))
     }
 
     pub fn masks(&self) -> impl Iterator<Item = &Arc<Mask>> {

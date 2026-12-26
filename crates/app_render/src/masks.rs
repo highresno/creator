@@ -114,7 +114,7 @@ impl Stage<'_> {
         from_comp: Mat3,
         size: [u32; 2],
     ) -> Option<Arc<Texture>> {
-        let to_comp = mask.follows.map_or(Mat3::IDENTITY, |layer| self.eval.layer_matrix(layer, moment));
+        let to_comp = self.eval.mask_matrix(mask, moment);
         let place = from_comp.after(&to_comp);
         if let Some(place) = flat(&place) {
             return self.parts_flat(mask, moment, (from_comp, place), size).map(|(texture, _)| texture);
@@ -207,7 +207,7 @@ impl Stage<'_> {
         let project = self.eval.project();
         let holder = if let Thing::Item(id) = strokes { project.holder(id) } else { None };
         let mask = if let Some(Thing::Mask(id)) = holder { project.mask(id) } else { None };
-        let follows = mask.and_then(|m| m.follows).map_or(Mat3::IDENTITY, |l| self.eval.layer_matrix(l, moment));
+        let follows = mask.map_or(Mat3::IDENTITY, |m| self.eval.mask_matrix(m, moment));
         follows.after(&placed(&self.eval.values(strokes, moment)).into())
     }
 

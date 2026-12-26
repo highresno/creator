@@ -1,3 +1,4 @@
+use crate::content::Trace;
 use crate::schema::{self, ParamSpec};
 use crate::{ClipTime, CompId, Items, LayerId, Marker, MediaId, Name, ParamSet, TrackId};
 use app_time::{Fps, Frame};
@@ -63,6 +64,8 @@ pub enum LayerKind {
     Paint,
     /// Where the comp is seen from. It shows nothing itself.
     Camera,
+    /// Something flat that is followed through the film it hangs on. It shows nothing itself; what hangs on it goes along.
+    Trace,
 }
 
 impl LayerKind {
@@ -73,7 +76,7 @@ impl LayerKind {
 
     /// There is something of it to see, for an effect or a mask to work on.
     pub fn has_picture(&self) -> bool {
-        !matches!(self, Self::Audio { .. } | Self::Empty | Self::Camera)
+        !matches!(self, Self::Audio { .. } | Self::Empty | Self::Camera | Self::Trace)
     }
 
     /// It shows something that goes on by itself, so its speed can be another.
@@ -95,6 +98,7 @@ impl LayerKind {
             Self::Vector => "vector",
             Self::Paint => "paint",
             Self::Camera => "camera",
+            Self::Trace => "trace",
         }
     }
 
@@ -117,7 +121,8 @@ impl LayerKind {
             | Self::Text
             | Self::Vector
             | Self::Paint
-            | Self::Camera => None,
+            | Self::Camera
+            | Self::Trace => None,
         }
     }
 }
@@ -143,6 +148,9 @@ pub struct Layer {
     pub time: ClipTime,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<LayerId>,
+    /// What it hangs on is a trace: the frame of the film they were tied in. There it lies as its own values say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tied_at: Option<i64>,
     /// Out of the result: no picture and no sound.
     #[serde(default)]
     pub muted: bool,
@@ -165,6 +173,14 @@ fn is_zero(place: &u32) -> bool {
 }
 
 impl Layer {
+    /// How it moves, when it is a trace.
+    pub fn trace(&self) -> Option<&Arc<Trace>> {
+        match self.params.get(schema::TRACED).map(|p| &p.base) {
+            Some(crate::Value::Trace(trace)) if self.kind == LayerKind::Trace => Some(trace),
+            _ => None,
+        }
+    }
+
     /// The markers that are on the clip now. Trimming leaves the others where they are, outside it.
     pub fn shown_markers(&self) -> impl Iterator<Item = &Marker> {
         self.markers.iter().filter(|m| self.span.contains(m.frame))

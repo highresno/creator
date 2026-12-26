@@ -57,18 +57,22 @@ impl App {
     /// Where the shapes are that the tools show and change.
     pub fn holder(&self) -> Option<Thing> {
         let layer = self.open_layer()?;
-        let is_vector = self.store.project().layer(layer).is_some_and(|l| l.kind == LayerKind::Vector);
+        let kind = self.store.project().layer(layer).map(|l| &l.kind);
+        let is_vector = matches!(kind, Some(LayerKind::Vector | LayerKind::Trace));
         self.active_mask().map(Thing::Mask).or(is_vector.then_some(Thing::Layer(layer)))
     }
 
     /// From the pixels shapes are counted in to the comp. A mask lies as the layer it follows.
     pub fn holder_matrix(&self, holder: Thing) -> Mat3 {
-        let layer = match holder {
-            Thing::Layer(layer) => Some(layer),
-            Thing::Mask(mask) => self.store.project().mask(mask).and_then(|m| m.follows),
+        let project = self.store.project();
+        let place = match holder {
+            Thing::Layer(layer) => self.seen_matrix(layer),
+            Thing::Mask(mask) => project.mask(mask).and_then(|m| {
+                let is_free = self.free_view().is_some();
+                if is_free { self.seen_matrix(m.follows?) } else { Some(self.eval().mask_matrix(m, self.now()?)) }
+            }),
             _ => None,
         };
-        let place = layer.and_then(|layer| self.seen_matrix(layer));
         place.unwrap_or(Mat3::IDENTITY)
     }
 

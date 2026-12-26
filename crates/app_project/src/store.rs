@@ -39,6 +39,8 @@ pub struct Step {
     pub request: Option<Request>,
     before: Place,
     after: Place,
+    /// No other step has this number.
+    number: u64,
     /// Joined with the next one that has the same number.
     join: Option<u64>,
     other: Arc<Project>,
@@ -274,6 +276,31 @@ impl Store {
         }
     }
 
+    /// The step undo would take back, to say later that something belongs to it: see `fill_in`.
+    pub fn last_step(&self) -> Option<u64> {
+        self.done.last().map(|step| step.number)
+    }
+
+    /// Something that step set going has found out more. It belongs to what he did then and is no step of its own, so
+    /// everything since has it too. `false` = the step was taken back: nobody waits for it any more. Not while he drags.
+    pub fn fill_in(&mut self, step: u64, at: &Address, change: impl Fn(&mut Value)) -> bool {
+        let Some(since) = self.done.iter().position(|s| s.number == step) else { return false };
+        let fill = |project: &mut Arc<Project>| {
+            let mut new = Project::clone(project);
+            let done = Edit::new(&mut new).prop(at).map(|prop| change(&mut prop.base));
+            if done.is_ok() && check_change(project, &new).is_ok() {
+                *project = Arc::new(new);
+            }
+        };
+        self.done.iter_mut().skip(since + 1).for_each(|step| fill(&mut step.other));
+        if let Some(drag) = &mut self.drag {
+            fill(&mut drag.before);
+        }
+        fill(&mut self.now);
+        self.revision = self.revision.wrapping_add(1);
+        true
+    }
+
     pub fn is_dragging(&self) -> bool {
         self.drag.is_some()
     }
@@ -376,7 +403,8 @@ impl Store {
             && self.done.last().is_some_and(|s| s.join == join && s.request.is_none());
         let goes_on = request.is_some() && self.last_request() == request.as_ref();
         if !(joins && request.is_none()) && !goes_on {
-            self.done.push(Step { name, request, before: place.clone(), after: place, join, other: before });
+            let number = self.made + 1;
+            self.done.push(Step { name, request, number, before: place.clone(), after: place, join, other: before });
             if self.done.len() > MOST_STEPS {
                 self.done.remove(0);
                 self.forgotten += 1;

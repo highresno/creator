@@ -25,7 +25,7 @@ fn names() -> BTreeSet<String> {
         }
         all.insert(name);
     };
-    for kind in LayerKind::plain() {
+    for kind in LayerKind::plain().into_iter().chain([LayerKind::Trace]) {
         thing(format!("layer.{}", kind.code()), &mut schema::layer_params(&kind));
     }
     thing("layer.video".to_owned(), &mut schema::TRANSFORM.iter().chain(schema::VOLUME));

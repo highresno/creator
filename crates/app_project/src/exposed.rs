@@ -69,7 +69,10 @@ impl Project {
         // The engine asks what lies in space, and what an effect is, once for all who show the comp.
         let is_plain = self.spec(at).is_some_and(|s| !s.hidden && !s.setting);
         let is_fine = |value: &Value| {
-            !matches!(value, Value::Ref(_) | Value::Path(_) | Value::Drawing(_) | Value::Hints(_) | Value::Tags(_))
+            !matches!(
+                value,
+                Value::Ref(_) | Value::Path(_) | Value::Drawing(_) | Value::Hints(_) | Value::Trace(_) | Value::Tags(_)
+            )
         };
         is_plain && at.param.as_str() != crate::schema::IN_SPACE && self.start_of(at).as_ref().is_some_and(is_fine)
     }

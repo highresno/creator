@@ -5,7 +5,7 @@
 
 use crate::eval::MAX_CHAIN;
 use crate::schema::{FOCUS_ON, LOOK_AT};
-use crate::{Comp, Eval, Layer, LayerId, LayerKind, Moment, Thing, Value};
+use crate::{Comp, Eval, Layer, LayerId, LayerKind, Mask, Moment, Thing, Value};
 use app_geom::Mat3;
 use app_geom::space::{Parts, Space, Spot, View};
 
@@ -35,19 +35,55 @@ impl Eval<'_> {
     pub fn layer_matrix(&self, layer: LayerId, moment: Moment) -> Mat3 {
         self.at_home(layer, moment).map_or(Mat3::IDENTITY, |(comp, layer, moment)| {
             if layer.is_in_space() {
-                self.view(comp, moment).matrix(&self.space(layer.id, moment))
-            } else {
-                self.flat_matrix(layer.id, moment)
+                return self.view(comp, moment).matrix(&self.space(layer.id, moment));
+            }
+            // What is followed in a film lies on it as it is seen, also when the film itself stands in space.
+            let trace = self.with_parents(layer.id).find(|(id, _)| self.is_on_deep_film(*id));
+            match trace.and_then(|(trace, _)| Some((trace, comp.layer(trace)?.parent?))) {
+                Some((trace, film)) => {
+                    let above = self.layer_matrix(film, moment);
+                    above.after(&self.matrix_up_to(layer.id, moment, |id| id == trace))
+                }
+                None => self.flat_matrix(layer.id, moment),
             }
         })
+    }
+
+    /// The same for a mask: from where its shapes are counted to the comp. It lies as what it follows.
+    pub fn mask_matrix(&self, mask: &Mask, moment: Moment) -> Mat3 {
+        mask.follows.map_or(Mat3::IDENTITY, |to| self.matrix_under(to, mask.tied_at, moment))
+    }
+
+    /// What lies under a layer, when it was tied to it in this frame of the film (`Layer::tied_at`).
+    pub(crate) fn matrix_under(&self, layer: LayerId, tied_at: Option<i64>, moment: Moment) -> Mat3 {
+        self.layer_matrix(layer, moment).after(&self.rest(layer, tied_at))
+    }
+
+    /// The same in the picture's plane.
+    pub(crate) fn flat_under(&self, layer: LayerId, tied_at: Option<i64>, moment: Moment) -> Mat3 {
+        self.flat_matrix(layer, moment).after(&self.rest(layer, tied_at))
+    }
+
+    /// The frame of its film that a trace is at, for what is tied to it now. `None` = it is no trace, or has no film.
+    pub fn trace_frame(&self, trace: LayerId, moment: Moment) -> Option<i64> {
+        let (_, layer, now) = self.at_home(trace, moment)?;
+        layer.trace()?;
+        self.film_frame(layer, now.frame)
     }
 
     /// The same without any depth: what a flat layer has, and what it gets from its parents. A flat layer that hangs on
     /// one in space follows only what that one does in the picture's plane.
     pub fn flat_matrix(&self, layer: LayerId, moment: Moment) -> Mat3 {
+        self.matrix_up_to(layer, moment, |_| false)
+    }
+
+    fn matrix_up_to(&self, layer: LayerId, moment: Moment, is_last: impl Fn(LayerId) -> bool) -> Mat3 {
         let mut matrix = Mat3::IDENTITY;
-        for id in self.with_parents(layer) {
-            matrix = self.own_matrix(id, moment).after(&matrix);
+        for (id, tied_at) in self.with_parents(layer) {
+            matrix = self.own_matrix(id, moment).after(&self.rest(id, tied_at)).after(&matrix);
+            if is_last(id) {
+                break;
+            }
         }
         matrix
     }
@@ -55,8 +91,8 @@ impl Eval<'_> {
     /// Where a layer stands. A flat one lies at depth 0, and moves what hangs on it only in its own plane.
     pub fn space(&self, layer: LayerId, moment: Moment) -> Space {
         let mut place = Space::IDENTITY;
-        for id in self.with_parents(layer) {
-            place = self.own_space(id, moment).after(&place);
+        for (id, tied_at) in self.with_parents(layer) {
+            place = self.own_space(id, tied_at, moment).after(&place);
         }
         place
     }
@@ -137,15 +173,18 @@ impl Eval<'_> {
         }
     }
 
-    fn own_space(&self, layer: LayerId, moment: Moment) -> Space {
+    fn own_space(&self, layer: LayerId, tied_at: Option<i64>, moment: Moment) -> Space {
         if self.project().layer(layer).is_some_and(|l| l.is_in_space()) {
             return Space::placed(&self.space_parts(layer, moment), self.anchor(layer, moment));
         }
-        Space::from(&self.own_matrix(layer, moment))
+        Space::from(&self.own_matrix(layer, moment).after(&self.rest(layer, tied_at)))
     }
 
     fn own_matrix(&self, layer: LayerId, moment: Moment) -> Mat3 {
         let owner = Thing::Layer(layer);
+        if let Some(own) = self.project().layer(layer).filter(|l| l.kind == LayerKind::Trace) {
+            return self.trace_matrix(own, moment);
+        }
         if self.project().params(owner).is_none_or(|p| p.get("position").is_none()) {
             return Mat3::IDENTITY; // sound has no place
         }
@@ -159,9 +198,49 @@ impl Eval<'_> {
             .after(&Mat3::moved([-ax, -ay]))
     }
 
-    /// The layer, what it hangs on, and so on up.
-    fn with_parents(&self, layer: LayerId) -> impl Iterator<Item = LayerId> {
-        std::iter::successors(Some(layer), |id| self.project().layer(*id)?.parent).take(MAX_CHAIN + 1)
+    /// From the frame a trace was drawn in to the one that is seen now. Between two frames it is on its way.
+    fn trace_matrix(&self, layer: &Layer, moment: Moment) -> Mat3 {
+        let Some(trace) = layer.trace() else { return Mat3::IDENTITY };
+        let at = |frame: f64| self.film_frame(layer, frame).map_or(Mat3::IDENTITY, |f| trace.pose(f));
+        let (whole, part) = ((moment.frame + 1e-6).floor(), (moment.frame + 1e-6).fract());
+        if part < 1e-5 {
+            return at(whole);
+        }
+        let (Mat3([a, b, c]), Mat3([x, y, z])) = (at(whole), at(whole + 1.0));
+        let row = |from: [f64; 3], to: [f64; 3]| {
+            let mut out = from;
+            out.iter_mut().zip(to).for_each(|(n, to)| *n += (to - *n) * part);
+            out
+        };
+        Mat3([row(a, x), row(b, y), row(c, z)])
+    }
+
+    /// Which frame of the film it hangs on is seen. It counts past the ends of the clip too.
+    fn film_frame(&self, trace: &Layer, frame: f64) -> Option<i64> {
+        let comp = self.project().comp_of(Thing::Layer(trace.id))?;
+        let film = comp.layer(trace.parent?)?;
+        let LayerKind::Video { media } = film.kind else { return None };
+        Some(self.project().media_item(media)?.frame_at(film.picture_time(frame, comp.fps))?.0)
+    }
+
+    /// Something tied to a trace lies as it says itself in the frame it was tied in.
+    fn rest(&self, layer: LayerId, tied_at: Option<i64>) -> Mat3 {
+        let trace = || self.project().layer(layer)?.trace()?.pose(tied_at?).inverse();
+        trace().unwrap_or(Mat3::IDENTITY)
+    }
+
+    fn is_on_deep_film(&self, layer: LayerId) -> bool {
+        let own = self.project().layer(layer).filter(|l| l.kind == LayerKind::Trace);
+        own.and_then(|l| self.project().layer(l.parent?)).is_some_and(|film| film.is_in_space())
+    }
+
+    /// The layer, what it hangs on, and so on up. With each the frame the one before was tied to it in.
+    fn with_parents(&self, layer: LayerId) -> impl Iterator<Item = (LayerId, Option<i64>)> {
+        let above = |(id, _): &(LayerId, Option<i64>)| {
+            let own = self.project().layer(*id)?;
+            Some((own.parent?, own.tied_at))
+        };
+        std::iter::successors(Some((layer, None)), above).take(MAX_CHAIN + 1)
     }
 
     /// A layer in its own comp, and the moment there.

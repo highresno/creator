@@ -138,7 +138,9 @@ fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Co
                 begins = words::folder(ui, desk, field, rect, now);
             }
         }
-        Control::Path | Control::Drawing | Control::Hints => begins = stopwatch::alone(ui, desk, field, rect),
+        Control::Path | Control::Drawing | Control::Hints | Control::Trace => {
+            begins = stopwatch::alone(ui, desk, field, rect)
+        }
     }
     ui.set_opacity(was);
     begins

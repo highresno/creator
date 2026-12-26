@@ -7,6 +7,7 @@ mod param;
 mod shapes;
 mod shown;
 mod text;
+mod trace;
 mod transform;
 
 use crate::{Family, LayerKind};
@@ -20,6 +21,8 @@ pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Ti
 pub(crate) use shapes::COMBINE_IN_A_MASK;
 pub use shown::Shown;
 pub use text::{ANIMATOR_AXES_AFTER, AXIS, TEXT, TEXT_AXES_AFTER};
+pub(crate) use trace::OF_AN_AREA;
+pub use trace::{LEAVE_OUT, MOTION, SPOT, TRACED};
 pub use transform::{
     BLEND_GROUPS, BLEND_MODES, CAMERA, DEPTH, FADE, FOCUS_ON, IN_SPACE, LOOK_AT, SOLID, TRANSFORM, VOLUME,
 };
@@ -87,6 +90,7 @@ pub fn layer_params(kind: &LayerKind) -> impl Iterator<Item = &'static ParamSpec
             (TRANSFORM, &[], &[])
         }
         LayerKind::Camera => (&[], &[], CAMERA),
+        LayerKind::Trace => (&[], &[], trace::TRACE),
     };
     let is_flat = *kind == LayerKind::Adjustment;
     // What a solid is made of stands right under its opacity.
@@ -105,6 +109,7 @@ mod tests {
     fn every_description_accepts_its_own_default_and_no_key_is_used_twice() {
         let sizes = Sizes { layer: [100.0, 50.0], ..Sizes::of_comp([1920.0, 1080.0]) };
         let mut groups: Vec<Vec<_>> = LayerKind::plain().iter().map(|k| layer_params(k).collect()).collect();
+        groups.push(layer_params(&LayerKind::Trace).collect());
         groups.push(TRANSFORM.iter().chain(VOLUME).collect());
         for family in Family::ALL {
             groups.extend(items(family).iter().map(|i| item_params(family, i).collect()));

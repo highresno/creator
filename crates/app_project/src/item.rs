@@ -68,7 +68,7 @@ impl ParamSet {
 pub enum Family {
     /// On a layer: changes its picture, first in the list is worked out first.
     Effect,
-    /// On a vector layer or in a mask.
+    /// On a vector layer, on a trace or in a mask.
     Shape,
     /// On a text layer: moves its letters.
     Animator,
@@ -83,7 +83,9 @@ impl Family {
     pub fn belongs(self, holder: Thing, layer: Option<&LayerKind>) -> bool {
         match self {
             Self::Effect => matches!(holder, Thing::Layer(_)),
-            Self::Shape => matches!(holder, Thing::Mask(_)) || layer == Some(&LayerKind::Vector),
+            Self::Shape => {
+                matches!(holder, Thing::Mask(_)) || matches!(layer, Some(LayerKind::Vector | LayerKind::Trace))
+            }
             Self::Animator => layer == Some(&LayerKind::Text),
             Self::Node => matches!(holder, Thing::Graph(_)),
         }

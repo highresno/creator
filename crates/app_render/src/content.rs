@@ -123,7 +123,11 @@ impl Stage<'_> {
                 let (pieces, ink) = self.lowest_strokes(layer, moment, scale)?;
                 Some(Content::Outlines(Outlines { ink, own: whole(size), pieces }))
             }
-            LayerKind::Empty | LayerKind::Adjustment | LayerKind::Camera | LayerKind::Audio { .. } => None,
+            LayerKind::Empty
+            | LayerKind::Adjustment
+            | LayerKind::Camera
+            | LayerKind::Trace
+            | LayerKind::Audio { .. } => None,
         }
     }
 

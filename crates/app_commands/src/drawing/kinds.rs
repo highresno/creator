@@ -101,7 +101,7 @@ pub(crate) fn use_drawn(
 pub(crate) fn place_of_strokes(eval: &Eval<'_>, part: ItemId, now: Moment) -> Mat3 {
     let (owner, project) = (Thing::Item(part), eval.project());
     let holder = if let Some(Thing::Mask(id)) = project.holder(part) { project.mask(id) } else { None };
-    let follows = holder.and_then(|h| h.follows).map_or(Mat3::IDENTITY, |layer| eval.layer_matrix(layer, now));
+    let follows = holder.map_or(Mat3::IDENTITY, |h| eval.mask_matrix(h, now));
     let [across, down] = eval.pair(owner, "scale", now);
     follows
         .after(&Mat3::moved(eval.pair(owner, "position", now)))

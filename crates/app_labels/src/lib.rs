@@ -216,12 +216,13 @@ mod tests {
 
     #[test]
     fn everything_described_in_the_schema_has_a_name() {
-        let layer = LayerKind::plain().into_iter().flat_map(|k| schema::layer_params(&k)).chain(schema::VOLUME);
+        let kinds = || LayerKind::plain().into_iter().chain([LayerKind::Trace]);
+        let layer = kinds().flat_map(|k| schema::layer_params(&k)).chain(schema::VOLUME);
         let (mut wanted, mut hidden) = (BTreeSet::new(), BTreeSet::new());
         wanted.extend(schema::KNOWN_AXES.iter().map(|a| format!("axis.{a}")));
         wanted.extend(ScenePass::ALL.iter().map(|p| format!("scene_pass.{}", p.code())));
         wanted.extend(app_project::graph::rule_labels());
-        wanted.extend(LayerKind::plain().iter().map(|k| format!("name.{}", k.code())));
+        wanted.extend(kinds().map(|k| format!("name.{}", k.code())));
         for spec in layer.chain(
             Family::ALL.into_iter().flat_map(|f| schema::items(f).iter().flat_map(move |i| schema::item_params(f, i))),
         ) {

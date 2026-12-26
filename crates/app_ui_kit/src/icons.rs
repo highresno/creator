@@ -73,6 +73,7 @@ pub fn of_item(project: &Project, family: Family, item: &Item) -> String {
         ("outline", Some(form)) => of_command(&format!("tool.{form}")),
         ("gradient", _) if family == Family::Shape => of_command("mask.gradient"),
         ("cutout", _) if family == Family::Shape => of_command("tool.cutout"),
+        ("spot", _) if family == Family::Shape => of_command("trace.spot"),
         ("strokes", _) if family == Family::Shape => of_command("paint.brush"),
         (kind, _) => of_part(family, kind),
     }

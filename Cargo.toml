@@ -27,6 +27,7 @@ app_ai = { path = "crates/app_ai" }
 app_bridge = { path = "crates/app_bridge" }
 app_browse = { path = "crates/app_browse" }
 app_labels = { path = "crates/app_labels" }
+app_trace = { path = "crates/app_trace" }
 app_line = { path = "crates/app_line" }
 app_text = { path = "crates/app_text" }
 app_path = { path = "crates/app_path" }
@@ -84,6 +85,10 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
+
+# It looks at every pixel of a film over and over.
+[profile.dev.package.app_trace]
+opt-level = 3
 
 [profile.release]
 lto = "thin"

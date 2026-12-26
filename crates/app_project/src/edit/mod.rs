@@ -175,7 +175,8 @@ impl<'a> Edit<'a> {
         paints: bool,
     ) -> Result<MaskId, EditError> {
         let id = self.new_id();
-        let mask = Mask { id, name, follows, params: Default::default(), items: Default::default(), paints };
+        let mask =
+            Mask { id, name, follows, tied_at: None, params: Default::default(), items: Default::default(), paints };
         self.comp(comp)?.masks.insert(id, Arc::new(mask));
         self.file(id, Home::Comp(comp));
         Ok(id)

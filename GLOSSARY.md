@@ -147,3 +147,7 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `pin` (folder) | A folder he keeps at the side of that window: one of the project, or one of Create | same |
 | `look` | What to read of a disk: which folder, what he searches for, in which order | `crates/app_browse/src/folder.rs` |
 | `job`, `trouble` | One thing to do with files on the disk; why it could not be done | `crates/app_browse/src/work.rs`, `trouble.rs` |
+| `trace` | What is followed through a film, on screen `Track`: a layer that hangs on the film. `track` is a row of the timeline | `crates/app_project/src/content/trace.rs` |
+| `anchor` (trace) | A frame where he has said himself where it lies. The same as a repair | same |
+| `spot` | One place of his own on a trace, on screen `Point` | `crates/app_project/src/schema/trace.rs` |
+| `tied_at` | The frame of the film in which a layer or a mask was tied to a trace | `crates/app_project/src/layer.rs` |

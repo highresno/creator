@@ -105,7 +105,8 @@ impl Refs for Layer {
             | LayerKind::Text
             | LayerKind::Vector
             | LayerKind::Paint
-            | LayerKind::Camera => {}
+            | LayerKind::Camera
+            | LayerKind::Trace => {}
         }
         self.params.refs(see);
         self.items.refs(see);
@@ -130,7 +131,8 @@ impl Refs for Layer {
             | LayerKind::Text
             | LayerKind::Vector
             | LayerKind::Paint
-            | LayerKind::Camera => {}
+            | LayerKind::Camera
+            | LayerKind::Trace => {}
         }
         self.params.change_refs(to);
         self.items.change_refs(to);

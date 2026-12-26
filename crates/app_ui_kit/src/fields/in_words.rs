@@ -29,6 +29,7 @@ pub fn in_words(project: &Project, spec: Option<&ParamSpec>, value: &Value) -> S
         | Value::Curves(_)
         | Value::Tags(_)
         | Value::Drawing(_)
-        | Value::Hints(_) => String::new(),
+        | Value::Hints(_)
+        | Value::Trace(_) => String::new(),
     }
 }

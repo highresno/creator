@@ -532,6 +532,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_trace"
+version = "0.1.0"
+dependencies = [
+ "app_color",
+ "app_geom",
+ "app_media",
+ "app_project",
+ "app_time",
+ "log",
+ "rayon",
+ "tempfile",
+]
+
+[[package]]
 name = "app_ui_kit"
 version = "0.1.0"
 dependencies = [

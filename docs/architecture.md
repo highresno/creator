@@ -19,6 +19,7 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 | 6 | `app_scenes` | Scenes from Blender as media: has their pictures made, and says which frames a film needs |
 | 6 | `app_cutout` | The roto brush: finds and follows what he painted on, in a helper of its own |
 | 6 | `app_denoise` | Films with their noise taken out, made in the background and kept on the disk |
+| 6 | `app_trace` | Follows something flat through a film, or single places on it |
 | 7 | `app_commands` | Everything the app can do, without a window |
 | 8 | `app_ai` | What an AI can do in the app, without a window: reads, changes, runs commands, asks for pictures and films |
 | 9 | `app_ui_kit` | Tokens and building blocks. The only place that touches egui's own controls |

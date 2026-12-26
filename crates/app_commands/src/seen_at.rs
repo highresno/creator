@@ -49,9 +49,12 @@ impl App {
                     let Some(inner) = self.store.project().comp(comp).filter(|_| depth < DEEPEST) else { return true };
                     eval.inside(layer.id, || self.has_ink_inside(eval, (inner, layer), spot, (now, depth + 1)))
                 }
-                LayerKind::Solid | LayerKind::Text | LayerKind::Empty | LayerKind::Camera | LayerKind::Audio { .. } => {
-                    true
-                }
+                LayerKind::Solid
+                | LayerKind::Text
+                | LayerKind::Empty
+                | LayerKind::Camera
+                | LayerKind::Trace
+                | LayerKind::Audio { .. } => true,
             }
     }
 
@@ -72,7 +75,7 @@ impl App {
         let then = Moment { comp: inner.id, frame: (frame + 1e-6).floor() };
         inner.layers().filter(|l| l.span.holds(then.frame) && !inner.is_muted(l)).any(|layer| {
             match layer.kind {
-                LayerKind::Empty | LayerKind::Camera | LayerKind::Audio { .. } => return false,
+                LayerKind::Empty | LayerKind::Camera | LayerKind::Trace | LayerKind::Audio { .. } => return false,
                 _ => {}
             }
             let matrix = eval.layer_matrix(layer.id, then);
@@ -151,10 +154,7 @@ impl App {
                 return Some(false);
             }
             let in_comp = eval.layer_matrix(layer.id, now).point(at);
-            let own = match mask.follows {
-                Some(followed) => eval.layer_matrix(followed, now).inverse()?.point(in_comp),
-                None => in_comp,
-            };
+            let own = eval.mask_matrix(mask, now).inverse()?.point(in_comp);
             let picture = vector_picture(eval, Thing::Mask(mask.id), now, TOLERANCE);
             // One without a closed shape limits nothing.
             let cuts = picture.shapes.iter().any(|s| s.shape.path.contours.iter().any(|c| c.closed));

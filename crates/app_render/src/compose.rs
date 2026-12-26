@@ -445,7 +445,7 @@ fn seen_of(laying: &Laying, own: [f64; 4], target: &Texture) -> Option<[f64; 4]>
 
 /// Sound, a camera and an Empty are never in the picture, and so they are never between two others.
 fn has_picture(layer: &Layer) -> bool {
-    !matches!(layer.kind, LayerKind::Audio { .. } | LayerKind::Camera | LayerKind::Empty)
+    layer.kind.has_picture()
 }
 
 fn is_seen(comp: &Comp, layer: &Layer, frame: f64) -> bool {

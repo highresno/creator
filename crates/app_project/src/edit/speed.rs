@@ -46,7 +46,8 @@ impl Edit<'_> {
     /// The masks and paintings that follow the layer, and the graphs that only it uses.
     fn carry_used(&mut self, layer: &crate::Layer, to: Carry<'_>) -> Result<(), EditError> {
         let home = self.project.comp_of(Thing::Layer(layer.id)).ok_or(EditError::Missing("the layer"))?;
-        let masks: Vec<_> = home.masks().filter(|m| m.follows == Some(layer.id)).map(|m| m.id).collect();
+        let masks: Vec<_> =
+            home.masks().filter(|m| home.moves_with(m.follows) == Some(layer.id)).map(|m| m.id).collect();
         for id in masks {
             let mask = self.mask(id)?;
             carry_params(&mut mask.params, to);

@@ -1,6 +1,6 @@
 use super::Edit;
 use crate::refs::Refs;
-use crate::{Address, EditError, Home, LayerId, Mask, MaskId, Moment, Name, Thing};
+use crate::{Address, EditError, Eval, Home, LayerId, Mask, MaskId, Moment, Name, Thing};
 use app_geom::Mat3;
 use app_time::Frame;
 use std::collections::BTreeMap;
@@ -11,13 +11,14 @@ impl Edit<'_> {
     /// other.
     pub fn set_follows(&mut self, id: MaskId, layer: Option<LayerId>, frame: Frame) -> Result<(), EditError> {
         let comp = self.home_comp(Thing::Mask(id))?;
-        let place = |edit: &Self, layer: Option<LayerId>| {
-            layer.map_or(Mat3::IDENTITY, |l| edit.runner.eval(edit.project).layer_matrix(l, Moment::new(comp, frame)))
-        };
-        let old = place(self, self.project.mask(id).and_then(|m| m.follows));
-        let change = place(self, layer).inverse().map_or(Mat3::IDENTITY, |new| new.after(&old));
+        let now = Moment::new(comp, frame);
+        let tied_at = layer.and_then(|l| Eval::new(self.project).trace_frame(l, now));
+        let old = Arc::clone(self.project.mask(id).ok_or(EditError::Missing("the mask"))?);
+        let new = Mask { follows: layer, tied_at, ..Mask::clone(&old) };
+        let place = |edit: &Self, mask: &Mask| edit.runner.eval(edit.project).mask_matrix(mask, now);
+        let change = place(self, &new).inverse().map_or(Mat3::IDENTITY, |new| new.after(&place(self, &old)));
         let mask = self.mask(id)?;
-        mask.follows = layer;
+        (mask.follows, mask.tied_at) = (layer, tied_at);
         if change != Mat3::IDENTITY {
             mask.items.all_mut().for_each(|(_, shape)| super::loose::put_in_front(&mut shape.params, &change));
         }

@@ -21,6 +21,9 @@ pub struct Mask {
     /// Moves with this layer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows: Option<LayerId>,
+    /// See `Layer::tied_at`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tied_at: Option<i64>,
     #[serde(default)]
     pub params: ParamSet,
     /// Its shapes, from the bottom up.

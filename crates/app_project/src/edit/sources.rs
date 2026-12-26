@@ -2,7 +2,7 @@
 
 use crate::refs::Refs;
 use crate::schema::{FOCUS_ON, LOOK_AT};
-use crate::{CompId, Layer, LayerId, ParamSet, Project, Thing, Value};
+use crate::{CompId, Layer, LayerId, LayerKind, ParamSet, Project, Thing, Value};
 use std::collections::BTreeSet;
 
 /// The layers that are chosen in these values. Not what a camera looks at: that is a place and not a picture.
@@ -22,7 +22,9 @@ pub(super) fn sources_of(project: &Project, comp: CompId, of: &dyn Fn(LayerId) -
     while let Some(layer) = open.pop() {
         let masks = home.masks().filter(|m| layer.points_at(|t| t == Thing::Mask(m.id)));
         let in_masks = masks.flat_map(|m| m.items.all()).flat_map(|(_, i)| picks_layers(&i.params));
-        for source in layer.param_sets().flat_map(picks_layers).chain(in_masks) {
+        // What is followed through a film moves only as long as the film is there.
+        let film = layer.parent.filter(|_| layer.kind == LayerKind::Trace);
+        for source in layer.param_sets().flat_map(picks_layers).chain(in_masks).chain(film) {
             if !of(source) && out.insert(source) {
                 open.extend(home.layer(source));
             }
