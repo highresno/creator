@@ -79,20 +79,29 @@ pub struct Tones(pub [Vec<f32>; 4]);
 /// So little alpha is nothing to count.
 const NEARLY_NOTHING: u8 = 8;
 
+/// How many pixels have each tone: of how light they are, of red, green and blue. And how many there are of them.
+/// `rgba` = 8 bits each, multiplied with alpha.
+pub(crate) fn counted(rgba: &[u8]) -> ([Vec<f32>; 4], f32) {
+    let mut many = 0.0;
+    let mut all: [Vec<f32>; 4] = std::array::from_fn(|_| vec![0.0; 256]);
+    for pixel in rgba.as_chunks::<4>().0.iter().filter(|p| p[3] >= NEARLY_NOTHING) {
+        many += 1.0;
+        let alpha = f32::from(pixel[3]);
+        let [r, g, b] = [pixel[0], pixel[1], pixel[2]].map(|c| (f32::from(c) * 255.0 / alpha).min(255.0));
+        let light = app_color::brightness([r, g, b].map(f64::from)) as f32;
+        for (tones, at) in all.iter_mut().zip([light, r, g, b]) {
+            if let Some(one) = tones.get_mut(at.round() as usize) {
+                *one += 1.0;
+            }
+        }
+    }
+    (all, many)
+}
+
 impl Tones {
     /// `rgba` = 8 bits each, multiplied with alpha.
     pub fn count(rgba: &[u8]) -> Self {
-        let mut all: [Vec<f32>; 4] = std::array::from_fn(|_| vec![0.0; 256]);
-        for pixel in rgba.as_chunks::<4>().0.iter().filter(|p| p[3] >= NEARLY_NOTHING) {
-            let alpha = f32::from(pixel[3]);
-            let [r, g, b] = [pixel[0], pixel[1], pixel[2]].map(|c| (f32::from(c) * 255.0 / alpha).min(255.0));
-            let light = app_color::brightness([r, g, b].map(f64::from)) as f32;
-            for (tones, at) in all.iter_mut().zip([light, r, g, b]) {
-                if let Some(one) = tones.get_mut(at.round() as usize) {
-                    *one += 1.0;
-                }
-            }
-        }
+        let (mut all, _) = counted(rgba);
         for tones in &mut all {
             let most = tones.iter().copied().fold(1.0, f32::max);
             // The root, so what there is little of is seen too.

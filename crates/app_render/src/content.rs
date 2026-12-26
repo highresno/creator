@@ -69,8 +69,16 @@ impl Outlines {
 }
 
 impl Stage<'_> {
-    /// `None` = nothing to see. `scale` = texels for each pixel of the layer.
-    pub(crate) fn content(&mut self, layer: &Layer, comp: &Comp, moment: Moment, scale: f64) -> Option<Content> {
+    /// `None` = nothing to see. `scale` = texels for each pixel of the layer. `is_open` = its light is not softened: the
+    /// effects come next, and one of them will (`opens`).
+    pub(crate) fn content(
+        &mut self,
+        layer: &Layer,
+        comp: &Comp,
+        moment: Moment,
+        scale: f64,
+        is_open: bool,
+    ) -> Option<Content> {
         let size = self.eval.project().layer_size(comp, layer);
         match &layer.kind {
             LayerKind::Solid => {
@@ -86,7 +94,8 @@ impl Stage<'_> {
                 let to_look_at = !self.look.effects(layer).any(|e| e.kind.as_str() == GRAPH_EFFECT);
                 let detail = detail_for(scale * fitted.scale);
                 let closely = self.is_still;
-                let ask = crate::films::Ask { layer: layer.id, item, seconds, step, detail, to_look_at, closely };
+                let ask =
+                    crate::films::Ask { layer: layer.id, item, seconds, step, detail, to_look_at, is_open, closely };
                 let picture = self.films.picture(self.passes, self.sources.media.as_ref(), &ask)?;
                 Some(Content::Picture(fitted.put(picture)))
             }

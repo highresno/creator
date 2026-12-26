@@ -8,7 +8,7 @@ use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
 use app_geom::Mat3;
-use app_project::schema::{CLEAN_MATTE, DENOISE, GRAPH_EFFECT, LENS_FLARE};
+use app_project::schema::{CLEAN_MATTE, DENOISE, GRADE, GRAPH_EFFECT, LENS_FLARE};
 use app_project::{Item, ItemId, Layer, LayerKind, Moment};
 use std::sync::Arc;
 
@@ -66,6 +66,7 @@ impl Stage<'_> {
             whole: matches!(part, Part::Whole(_)),
         };
         let mut picture = start.clone();
+        let mut is_open = self.opens(layer, moment);
         for (item, seen) in self.seen_after_each(layer, part.until(), &picture, setting(around.seen)) {
             if matches!(part, Part::Whole(_)) && CUTS.contains(&item.kind.as_str()) {
                 continue;
@@ -82,6 +83,7 @@ impl Stage<'_> {
                 continue;
             }
             let setting = setting(seen);
+            let before = picture.clone();
             let after = if item.kind.as_str() == GRAPH_EFFECT {
                 self.graph((layer, item), moment, &picture, around)
             } else if is_paint(item) {
@@ -95,7 +97,19 @@ impl Stage<'_> {
             } else {
                 effects::draw(self.passes, self.eval, item, &picture, setting)
             };
-            let Some(after) = after else { continue };
+            // Grade has had all of the light, so now it is softened: what it made, and what that is laid on.
+            let after = if is_open && item.kind.as_str() == GRADE {
+                is_open = false;
+                picture = effects::soften(self.passes, &picture);
+                after.map(|p| effects::soften(self.passes, &p))
+            } else {
+                after
+            };
+            // An effect at rest is worked with too.
+            let Some(after) = after else {
+                picture = if part == Part::All { self.tap(item.id, &before, picture) } else { picture };
+                continue;
+            };
             // A node he looks at is seen as it is, however much of the graph is laid on.
             if self.look.shown.as_ref().is_some_and(|(effect, ..)| *effect == item.id) {
                 picture = after;
@@ -103,9 +117,23 @@ impl Stage<'_> {
             }
             let mask = self.mask(item, moment, &after, &around.to_comp);
             let all = (&picture, after, mask.as_deref());
-            picture = effects::mixed(self.passes, self.eval, item, all, setting);
+            let mixed = effects::mixed(self.passes, self.eval, item, all, setting);
+            picture = if part == Part::All { self.tap(item.id, &before, mixed) } else { mixed };
         }
         picture
+    }
+
+    /// A film whose highlights are made soft comes as it is when there is a Grade on it, which softens them itself at the
+    /// end: what is softened first can not be brought back.
+    pub(crate) fn opens(&self, layer: &Layer, moment: Moment) -> bool {
+        let is_film = matches!(layer.kind, LayerKind::Video { .. } | LayerKind::Image { .. });
+        is_film
+            && self.effects_on(layer, moment).iter().any(|i| i.kind.as_str() == GRADE)
+            && self
+                .eval
+                .media_of(layer)
+                .and_then(|m| self.eval.project().media_item(m))
+                .is_some_and(|m| self.films.softens(m))
     }
 
     /// `start` = the layer before all effects, `picture` = before this one.
@@ -131,7 +159,7 @@ impl Stage<'_> {
             if !layer.span.holds(then.frame) {
                 continue;
             }
-            let Some((start, area)) = self.plain(layer, then, start.detail) else { continue };
+            let Some((start, area)) = self.plain(layer, then, start.detail, true) else { continue };
             // Where it lies then, unless it is looked at by itself.
             let is_in_comp = around.to_comp == self.eval.layer_matrix(layer.id, moment);
             let to_comp = if is_in_comp { self.eval.layer_matrix(layer.id, then) } else { around.to_comp };
@@ -153,7 +181,7 @@ impl Stage<'_> {
         around: Around,
         setting: Setting,
     ) -> Option<Picture> {
-        let (plain, area) = self.plain(layer, moment, detail)?;
+        let (plain, area) = self.plain(layer, moment, detail, true)?;
         // On texels of its own, so it is the same picture whatever it was made from.
         let (size, detail) = self.passes.fit(plain.covers(), detail);
         let texture = self.passes.room(size);

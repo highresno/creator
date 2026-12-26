@@ -15,6 +15,7 @@ mod stopwatch;
 mod thing;
 mod unfolded;
 mod value_menu;
+mod wheel;
 mod words;
 
 use crate::buttons::switch;
@@ -35,6 +36,7 @@ pub use number::link_between;
 use number::{link_button, needs, number};
 pub use stopwatch::stopwatch;
 use unfolded::small_picture;
+pub(crate) use value_menu::plain as menu_row;
 pub use words::folder_button;
 
 /// What a field is about.
@@ -111,7 +113,9 @@ fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Co
         }
         Control::Dropdown => choice(ui, desk, field, rect, &value),
         Control::Color => begins = color::color(ui, desk, field, rect, &value),
-        Control::Curves | Control::Curve | Control::Gradient => with_room(ui, desk, field, rect, &value),
+        Control::Curves | Control::Curve | Control::Gradient | Control::Wheel => {
+            with_room(ui, desk, field, rect, &value)
+        }
         Control::Picker(_) => {
             if let Value::Ref(to) = value {
                 thing::thing(ui, desk, field, rect, to);
@@ -152,6 +156,7 @@ pub fn tall(_ui: &Ui, _desk: &Desk, _at: &Address, spec: &ParamSpec, wide: f32) 
         Control::Curves => Some(curves::height(wide, false)),
         Control::Curve => Some(curves::height(wide, true)),
         Control::Gradient => Some(ramp::height()),
+        Control::Wheel => Some(wheel::height(wide)),
         _ => None,
     }
 }
@@ -167,6 +172,8 @@ fn with_room(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value:
         Value::Curves(now) => curves::curves(ui, desk, field, rect, now, one),
         Value::Gradient(now) if field.small => ramp::small(ui, desk, field, rect, now),
         Value::Gradient(now) => ramp::ramp(ui, desk, field, rect, now),
+        Value::Pair(now) if field.small => wheel::small(ui, desk, field, rect, *now),
+        Value::Pair(now) => wheel::wheel(ui, desk, field, rect, *now),
         _ => {}
     }
 }
@@ -338,7 +345,7 @@ fn open_list(ui: &Ui, desk: &mut Desk, at: &Address, list: Id, rect: Rect) {
 }
 
 /// He lets go of something in a field: one step. `false` = he took it back.
-fn drag_is_kept(desk: &mut Desk, grip: Grip) -> Result<bool, EditError> {
+pub(crate) fn drag_is_kept(desk: &mut Desk, grip: Grip) -> Result<bool, EditError> {
     if !desk.app.store.is_dragging() {
         return Ok(true);
     }

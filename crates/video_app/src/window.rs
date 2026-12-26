@@ -451,6 +451,7 @@ impl eframe::App for Window {
         let wanted = self.shell.wanted_picture(&self.desk.app);
         let pictures = self.picture.as_mut().map(|p| p.picture(&mut self.desk, wanted)).unwrap_or_default();
         self.desk.thumbs.begin();
+        self.desk.grading.begin();
         self.shell.show(ui, &mut self.desk, pictures);
         if let Some(picture) = &mut self.picture {
             picture.look(&mut self.desk.probe);

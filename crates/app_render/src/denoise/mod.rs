@@ -118,7 +118,8 @@ impl Stage<'_> {
             texture.call(name);
             return Some(Picture { texture, ..film.clone() });
         }
-        let made = self.cleaned_film((&media, frame), cleaning, film);
+        let is_open = self.opens(layer, moment);
+        let made = self.cleaned_film((&media, frame), cleaning, (film, is_open));
         made.inspect(|picture| picture.texture.call(name))
     }
 
@@ -126,7 +127,7 @@ impl Stage<'_> {
         &mut self,
         (media, frame): (&Arc<MediaItem>, Frame),
         cleaning: Cleaning,
-        film: &Picture,
+        film: (&Picture, bool),
     ) -> Option<Picture> {
         let from = self.sources.media.as_ref();
         // When nothing moves there is time for the film itself. Until it is here he sees the next best.
@@ -146,7 +147,7 @@ impl Stage<'_> {
         &mut self,
         (item, frame, closely): (&Arc<MediaItem>, Frame, bool),
         cleaning: Cleaning,
-        film: &Picture,
+        (film, is_open): (&Picture, bool),
     ) -> Option<Picture> {
         let frames = Frames { media: self.sources.media.as_ref(), item, closely };
         // The frames around it, and two that the noise is measured in.
@@ -155,7 +156,7 @@ impl Stage<'_> {
             return None;
         }
         let (own, clean) = cleaned(self.passes, self.films, &frames, frame, cleaning)?;
-        let how = (item.facts.size, self.films.light_rows(item));
+        let how = (item.facts.size, self.films.light_rows(item, is_open));
         Some(developed(self.passes, (&clean, &own), how, cleaning, film))
     }
 }

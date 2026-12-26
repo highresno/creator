@@ -33,6 +33,7 @@ mod sorting;
 mod sources;
 mod space;
 mod stack;
+mod tapped;
 
 pub use deliver::Delivery;
 pub use denoise::{CLEANED, CleanAsk, Cleaning};
@@ -47,6 +48,7 @@ pub use recorded::Texture;
 pub use renderer::{FreeLook, Renderer, Shot};
 pub use small::{Small, SmallPicture};
 pub use sources::{Cover, CoverAsk, Files, HAIR_ASKED, HairAsk, HairPixels, MediaPictures, NoMedia, Sources};
+pub use tapped::{SeenAfter, SeenBefore, SeenEffect, Tapped};
 
 /// How much stack a thread that makes pictures needs: a graph is followed from its end to its start, one step into the
 /// other, also through groups and repeats inside each other.

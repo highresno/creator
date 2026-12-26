@@ -28,3 +28,11 @@ fn open_light(d: vec3f) -> vec3f {
 fn light_of(c: vec3f) -> f32 {
     return dot(c, vec3f(0.2126, 0.7152, 0.0722));
 }
+
+// Soft highlights: light from 0.7 and up bends and never gets to 1. As a whole, after its brightest part, so it keeps
+// its hue.
+fn softened(c: vec3f) -> vec3f {
+    let most = max(0.7, max(c.r, max(c.g, c.b)));
+    let over = (most - 0.7) / 0.3;
+    return c * (0.7 + 0.3 * over / (over + 1.0)) / most;
+}

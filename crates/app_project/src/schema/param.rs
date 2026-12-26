@@ -48,6 +48,8 @@ pub enum DefaultValue {
     NoDrawing,
     NoHints,
     NoTrace,
+    /// A place on a colour wheel: the middle, no colour. 100 from it is as much as there is.
+    NoTint,
     /// The middle of the comp.
     CompCenter,
     /// The size of the comp.
@@ -99,6 +101,8 @@ pub enum Control {
     Slider,
     NumberField,
     NumberPair,
+    /// A colour and how much of it, as a place on a round field.
+    Wheel,
     Color,
     Dropdown,
     Text,
@@ -186,6 +190,8 @@ pub struct ParamSpec {
     pub per_pixel: bool,
     /// Decides how something is made, not what is seen: no keyframes, and no wire goes into it.
     pub setting: bool,
+    /// An effect with many values has them in sections: one of [`super::SECTIONS`].
+    pub section: Option<&'static str>,
 }
 
 impl ParamSpec {
@@ -216,6 +222,7 @@ impl ParamSpec {
             per_letter: false,
             per_pixel: false,
             setting: false,
+            section: None,
         }
     }
 
@@ -348,6 +355,11 @@ impl ParamSpec {
         self.not_keyable()
     }
 
+    pub const fn in_section(mut self, key: &'static str) -> Self {
+        self.section = Some(key);
+        self
+    }
+
     /// One number for the whole picture, also when a picture is wired to it.
     pub const fn whole(mut self) -> Self {
         self.per_pixel = false;
@@ -373,6 +385,7 @@ impl ParamSpec {
             DefaultValue::NoDrawing => Value::Drawing(Drawing::default().into()),
             DefaultValue::NoHints => Value::Hints(Hints::default().into()),
             DefaultValue::NoTrace => Value::Trace(Trace::default().into()),
+            DefaultValue::NoTint => Value::Pair([0.0; 2]),
             DefaultValue::CompCenter => half(sizes.comp),
             DefaultValue::CompSize => Value::Pair(sizes.comp),
             DefaultValue::ViewDistance(times) => {
@@ -405,6 +418,7 @@ impl ParamSpec {
             ValueKind::Choice => Control::Dropdown,
             ValueKind::Text if self.unit == Unit::Folder => Control::Folder,
             ValueKind::Text => Control::Text,
+            ValueKind::Pair if self.default == DefaultValue::NoTint => Control::Wheel,
             ValueKind::Pair => Control::NumberPair,
             ValueKind::Ref(to) => Control::Picker(to.unwrap_or(ThingKind::Layer)),
             ValueKind::Path => Control::Path,

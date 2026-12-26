@@ -31,6 +31,7 @@ impl Effect<'_> {
                 let far = self.number("matte_clean") * 2.0 + self.number("matte_hair") * 2.0;
                 wider(seen, [far + self.number("matte_size").abs() * SQRT_2 + self.number("matte_feather") * 1.5; 2])
             }
+            app_project::schema::GRADE => super::grade::needed(self, seen),
             "radial_blur" => {
                 let ([x, y], [mx, my]) = (self.pair("center"), self.middle());
                 around([mx + x, my + y], seen, (self.share("strength") * FRAC_PI_4).exp())

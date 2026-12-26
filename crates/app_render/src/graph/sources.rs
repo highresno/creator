@@ -47,7 +47,7 @@ impl Walk<'_, '_> {
 
     fn source_of(&self, layer: &Layer) -> Option<Made> {
         let mut stage = self.stage.borrow_mut();
-        let (picture, _) = stage.plain(layer, self.site.now, self.incoming.picture.detail)?;
+        let (picture, _) = stage.plain(layer, self.site.now, self.incoming.picture.detail, false)?;
         let key = id_of(&picture);
         Some(Made { picture, key })
     }
@@ -77,7 +77,7 @@ impl Walk<'_, '_> {
             return Some(self.incoming.clone());
         };
         let mut stage = self.stage.borrow_mut();
-        let (start, area) = stage.plain(layer, moment, self.incoming.picture.detail)?;
+        let (start, area) = stage.plain(layer, moment, self.incoming.picture.detail, true)?;
         let picture = stage.effects(
             layer,
             moment,
@@ -107,7 +107,16 @@ impl Walk<'_, '_> {
         let shown = app_project::graph::fitted(own, [w, h], &self.numbers.choice(spot, "media_fit", self));
         let detail = (shown[0] / own[0].max(1.0)).min(1.0) * frame.detail;
         let closely = self.stage.borrow().is_still;
-        let ask = Ask { layer: self.site.id, item, seconds, step: speed / fps, detail, to_look_at: false, closely };
+        let ask = Ask {
+            layer: self.site.id,
+            item,
+            seconds,
+            step: speed / fps,
+            detail,
+            to_look_at: false,
+            is_open: false,
+            closely,
+        };
         let (film, film_id) = {
             let mut stage = self.stage.borrow_mut();
             let stage = &mut **stage;

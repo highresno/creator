@@ -3,6 +3,7 @@
 
 mod effects;
 mod flare;
+mod grade;
 mod nodes;
 mod param;
 mod shapes;
@@ -78,6 +79,8 @@ pub fn label_key(family: Family, kind: &str) -> String {
     let as_effect = family == Family::Node && !nodes::NODES.iter().any(|n| n.key == kind);
     format!("{}.{kind}", if as_effect { Family::Effect } else { family }.code())
 }
+
+pub use grade::{GRADE, MIXED, MIXER, SECTIONS, WHEELS, section};
 
 pub use effects::{CLEAN_MATTE, DENOISE, FIRST, ON_FILMS, PIN_TRACE, main_value};
 

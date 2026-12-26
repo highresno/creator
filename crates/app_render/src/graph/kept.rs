@@ -6,6 +6,7 @@ use super::measure::MeasurePass;
 use super::watch::Watching;
 use crate::engine::BEFORE_BESIDE;
 use crate::picture::Picture;
+use crate::tapped::Tapping;
 use app_project::{ParamKey, graph::Ran};
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -47,6 +48,7 @@ pub(crate) struct Kept {
     repeats: HashMap<u64, (Rounds, u64)>,
     pub measure: Option<MeasurePass>,
     pub watching: Vec<Watching>,
+    pub tapping: Vec<Tapping>,
     /// A node is drawn again only to see how long it takes: what is kept does not count.
     pub is_timing: bool,
     clock: u64,
@@ -59,6 +61,7 @@ impl Kept {
     pub fn begin(&mut self, is_beside: bool) {
         self.clock += 1;
         self.watching.clear();
+        self.tapping.clear();
         let now = self.clock;
         // The one beside has its turn after some others. When it has not come by then, it is gone.
         let [viewer, beside] = self.last;

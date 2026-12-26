@@ -1,6 +1,6 @@
-use crate::Thumbs;
 use crate::picker::Probe;
 use crate::waveform::Waveforms;
+use crate::{Grading, Thumbs};
 use app_commands::{App, Notice, Pointed, Reason, Refused, Registry};
 use app_project::EditError;
 
@@ -20,6 +20,7 @@ pub struct Desk {
     pub probe: Probe,
     pub thumbs: Thumbs,
     pub waves: Waveforms,
+    pub grading: Grading,
 }
 
 impl Desk {

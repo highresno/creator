@@ -40,6 +40,8 @@ pub(crate) struct Ask<'a> {
     pub detail: f64,
     /// It is for looking at. Distances are then seen from near to far; as they are, nearly all of them are above white.
     pub to_look_at: bool,
+    /// Highlights are not softened: whoever asks does it later.
+    pub is_open: bool,
     /// From the film itself, not from a light copy of it, as soon as that is here.
     pub closely: bool,
 }
@@ -216,14 +218,19 @@ impl Films {
         self.fault.take()
     }
 
+    /// Light above white is made soft when this film is read.
+    pub fn softens(&self, item: &MediaItem) -> bool {
+        item.color().1 && !self.is_hdr
+    }
+
     pub fn picture(&mut self, passes: &mut Passes, media: &dyn MediaPictures, ask: &Ask<'_>) -> Option<Picture> {
         let item = ask.item;
         if item.facts.size.contains(&0) {
             return None;
         }
         self.expect(item, 0, ask.seconds, ask.step);
-        let (profile, is_soft) = item.color();
-        let is_soft = is_soft && !self.is_hdr;
+        let (profile, _) = item.color();
+        let is_soft = self.softens(item) && !ask.is_open;
         let has_distances = item.scene.as_ref().is_some_and(|s| s.pass == ScenePass::Depth);
         let is_distance = has_distances && (ask.to_look_at || self.is_small);
         let key = Key {

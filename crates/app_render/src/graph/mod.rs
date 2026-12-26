@@ -19,6 +19,7 @@ use crate::paintings::is_paint;
 use crate::passes::to_open_light;
 use crate::picture::Picture;
 use crate::stack::Around;
+use crate::tapped::Tapped;
 use app_project::graph::{Carried, Flat, Flow, Numbers, Pictures, Ran, Socket, Source, Spot, kind};
 use app_project::{Family, Item, ItemId, Layer, LayerId, LayerKind, Moment, ParamKey, Project};
 use kept::{Exact, Lines, Rounds, id_of};
@@ -35,6 +36,8 @@ pub struct Look {
     pub shown: Option<(ItemId, Spot, ParamKey)>,
     /// What comes out of these is wanted too.
     pub watched: Option<Watched>,
+    /// These effects are worked with: what goes in and comes out of them is wanted too.
+    pub tapped: Vec<Tapped>,
 }
 
 impl Look {

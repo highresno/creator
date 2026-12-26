@@ -342,7 +342,7 @@ fn a_group_looks_like_what_is_in_it() {
 fn muted_and_soloed_nodes_leave_the_others_as_they_are() {
     let (mut g, [blur, turn]) = with_blur_and_turn();
     let both = g.scene.light();
-    let alone = g.seen_with(Look { solo: [blur].into(), shown: None, watched: None });
+    let alone = g.seen_with(Look { solo: [blur].into(), ..Look::default() });
     g.scene.turn_off(Thing::Item(turn));
     let muted = g.scene.light();
     assert!(!same(&both, &muted));

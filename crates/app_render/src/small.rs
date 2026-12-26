@@ -111,7 +111,7 @@ impl Stage<'_> {
             How::Filled(side) | How::Whole(side) => ([side; 2], f64::from(side)),
             How::Close(_, size) => (size, w.min(h).max(1.0)),
         };
-        let content = self.content(layer, comp, moment, square / w.min(h).max(1.0))?;
+        let content = self.content(layer, comp, moment, square / w.min(h).max(1.0), false)?;
         let box_ = match &content {
             Content::Outlines(outlines) if layer.kind == LayerKind::Vector => outlines.ink,
             Content::Outlines(outlines) => outlines.own,

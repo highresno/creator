@@ -26,6 +26,9 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `clean copy` | A film with its noise taken out already, on the disk, to be played. A `light copy` is only smaller | `crates/app_denoise/src/link.rs` |
 | `matte maker` | Finds edges with a model for Clean Matte before anybody looks at them | `crates/app_cutout/src/matte/maker.rs` |
 | `clean_matte` | The effect that cleans what cut a layer out, whatever it was: a mask, a roto, a key. Also takes the black away from what is filmed on black ("Unmult") | `crates/app_render/src/effects/clean_matte.rs` |
+| `grade` | The effect for all light and colour of a picture, in sections | `crates/app_render/src/effects/grade/mod.rs`, `crates/app_project/src/schema/grade.rs` |
+| `section` | Values of an effect that fold and are switched off together: those of the effect itself, or those he makes in a graph | `ParamSpec::in_section`, `graph::Section` |
+| `tapped` | An effect whose picture is also handed to the window, for a histogram and for picking colours | `crates/app_render/src/tapped.rs` |
 | `lens_flare` | The effect that follows the light of a lamp through a real lens | `crates/app_render/src/flare/mod.rs`, `crates/app_project/src/flare.rs` |
 | `reflection` | One of the shapes in a lens flare: light thrown back by two surfaces of glass. It is called by those two | `crates/app_lens/src/plan.rs` |
 | `lamp` | Where the light of a flare comes from | same |

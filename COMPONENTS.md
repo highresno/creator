@@ -236,6 +236,10 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The colour picker for a colour in the project, from any place; for the colour a layer is made of | `fields::pick`, `fields::pick_ink` with `App::inks` | `fields/color.rs` |
 | Curves and gradients, whole or as a small picture in a low row (`Field::small`) | come with `fields::control`; how high: `fields::tall` | `fields/curves.rs`, `fields/ramp.rs`, `fields/unfolded.rs` |
 | Taking hold of a point, a stop or a handle | `grip` | `grip.rs` |
+| A tint on a round wheel, whole or as a small picture in a low row (`Control::Wheel`) | comes with `fields::control` | `fields/wheel.rs` |
+| Sections of the values of an effect: `ParamSpec::in_section` and a line in `schema::grade::SECTIONS` | come with `rows::block` | `rows.rs`, `lines.rs` |
+| A histogram to pull at, pages of colours, and tools that take a colour out of what goes into an effect | `Desk::grading`, `use_tool` in the viewer; what is wanted from the engine: `Grading::asked` | `grade.rs`, `grade/` |
+| Several values changed as one step, on all that are picked | `App::set_numbers`, `App::drag_numbers`, `App::reset_section` | `crates/app_commands/src/sections.rs` |
 | A list where the picture shows what the pointer is on, and nothing is kept before he clicks | `try_out` | `fields/choice.rs` |
 | The font of a text, its style and what else it can do | come with `fields::control`; the style row: `fields::font_style` | `fields/font.rs` |
 | A list of layers, masks, files or comps to point at | comes with `fields::control`; what is in it: `App::may_point_at` | `fields/thing.rs` |

@@ -57,4 +57,5 @@ logic properly here, and never copy a fault. Read its README section for your fe
 - Nothing in the app may panic. A file, a value or a graphics card that is wrong gives an error he can act on.
 - The window never waits: decoding, saving and heavy drawing happen on other threads, with a copy of the project (`Arc`).
 - No help texts, no presets, no drop shadows, no light mode. No code or looks from Imagine, Craft or others; only hidden
-  parts such as video formats may come from a library, with its licence in `docs/licences.md`.
+  parts such as video formats may come from a library, with its licence in `docs/licences.md`. One exception, by Magnus: the
+  mathematics of Grade is that of Imagine (`docs/decisions/0032-grade.md`).
