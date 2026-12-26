@@ -49,7 +49,7 @@ logic properly here, and never copy a fault. Read its README section for your fe
 - A new effect, shape, animator or node: one `ItemSpec` there, one drawing function in the engine. Not one line in any panel.
 - An effect has an icon of its own in `icons.txt`, the same for its node. Only what means the same may share it. Magnus
   approved the ones there on 26 December: do not change them. What Hugeicons lacks is drawn in its style, in lines, and he
-  sees it first. Fill is only for light against dark, where that is what the effect does: Checker, Invert, Gradient.
+  sees it first. Fill is only for light against dark or colours that mix, where that is what the effect does.
 - A new command: a line in its family file in `crates/app_commands/src/`, with what it needs and what several picked
   layers mean. Search, menus, keys and the tests find it by themselves.
 - A change to what is saved: `crates/app_format/src/lib.rs` says how. Files in its `tests/files/` are never
