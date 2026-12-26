@@ -363,3 +363,4 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-26 | A new effect, Clean Matte, for the edge of masks, roto, keys and what is filmed on black. It is no node. Reasons in `docs/decisions/0029-clean-matte.md` | He asked for it, decided the points on cards and pressed Bygg | yes |
 | 2026-12-26 | 27 effects and their nodes have other icons: 22 drawn for Create, 5 others from Hugeicons | Many shared an icon with something else, or it said something else. He saw all of them and approved them | yes |
 | 2026-12-26 | A new effect, Lens Flare. Its light and its reflections are pressed in the viewer while the effect is picked. It is no node. Reasons in `docs/decisions/0031-lens-flare.md` | He asked for it, tried a prototype, answered two cards and pressed Bygg | yes |
+| 2026-12-26 | Lens Flare has four circles as its icon, in place of the torch from Hugeicons | He picked it from four drawings | yes |
