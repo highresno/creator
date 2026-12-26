@@ -6,8 +6,9 @@ use super::curves;
 use super::hand::{Doing, Grip, Hand};
 use super::sight::{Clip, Hit, Sight};
 use super::view::nearest;
+use app_commands::value_rows::is_volume;
 use app_commands::{App, OnLine};
-use app_project::{Address, Key, KeyId, Project, Prop, Thing};
+use app_project::{Address, Key, KeyId, Prop};
 use app_time::Frame;
 use app_ui_kit::paint::{dashes, diamond, hairline, tag, text_in};
 use app_ui_kit::tokens::{self, Type};
@@ -53,11 +54,6 @@ pub fn place(sight: &Sight, key: &Key, strip: Rect) -> Pos2 {
     pos2(sight.at(key.frame), height(strip, key.value.number().unwrap_or(0.0)))
 }
 
-pub fn is_sound(project: &Project, at: &Address) -> bool {
-    let layer = if let Thing::Layer(id) = at.owner { project.layer(id) } else { None };
-    layer.is_some_and(|l| app_commands::value_rows::has_speaker(project, l, at))
-}
-
 fn nearest_point(sight: &Sight, (clip, at, strip): Line<'_>, to: Pos2, within: f32) -> Option<Key> {
     let far = |k: &&Key| place(sight, k, strip).distance(to);
     let nearest = sight.keys(clip, at).iter().min_by(|a, b| far(a).total_cmp(&far(b)));
@@ -87,7 +83,7 @@ fn volume(prop: &Prop, frame: f64) -> Option<f64> {
 
 /// What Backspace is about when the pointer is over a row with a line, but not on its field. `rect` = the row.
 pub fn beside(app: &App, at: &Address, rect: Rect) -> Option<OnLine> {
-    let is_line = rect.height() >= tokens::LEVEL_LEAST && is_sound(app.store.project(), at);
+    let is_line = rect.height() >= tokens::LEVEL_LEAST && is_volume(app.store.project(), at);
     (is_line && app.is_free_to_draw(at)).then_some(OnLine::Beside)
 }
 
@@ -143,7 +139,7 @@ fn number(decibel: f64) -> String {
 
 /// The numbers of the scale, at the right end of the names, under the field.
 pub fn numbers(ui: &Ui, desk: &Desk, clip: &Clip, at: &Address, rect: Rect) {
-    if rect.height() < tokens::LEVEL_NUMBERS || !is_sound(desk.app.store.project(), at) {
+    if rect.height() < tokens::LEVEL_NUMBERS || !is_volume(desk.app.store.project(), at) {
         return;
     }
     let color = tokens::faded(tokens::TEXT_MUTED, if clip.layer.sound_off { tokens::DISABLED } else { 1.0 });

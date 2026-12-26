@@ -42,6 +42,9 @@ impl Search {
             Found::Looking => {}
             Found::Closed => self.open = None,
             Found::Again => {
+                // The values are searched in the timeline, which has none of them in Edit.
+                self.panel =
+                    self.panel.filter(|p| *p != Panel::Properties || desk.why_not("timeline.search_values").is_none());
                 self.open = self.open.take().filter(|_| !matches!(self.panel, Some(Panel::Media | Panel::Properties)));
                 match self.panel.take() {
                     Some(Panel::Media) => desk.app.requests.push(ViewRequest::SearchMedia),

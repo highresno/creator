@@ -26,7 +26,7 @@ use crate::{layer_menus, media_drop};
 use app_commands::cuts::Cut;
 use app_commands::timeline::{Aim, Over};
 use app_commands::value_rows::{ValueRow, has_speaker};
-use app_commands::{TimelineTool, ViewRequest};
+use app_commands::{Mode, TimelineTool, ViewRequest};
 use app_project::{Comp, CompId, LayerId, Span, Thing, TrackId};
 use app_time::Frame;
 use app_ui_kit::menu::{self, Row};
@@ -575,7 +575,8 @@ impl Timeline {
         let slots: Vec<pie::Slot> = TimelineTool::ALL.iter().map(|t| vec![t.command()]).collect();
         let now = desk.app.session.timeline.tool.command();
         pie::show(ui.ctx(), desk, pie_id(), &slots, now);
-        menu::show(ui.ctx(), on_clip(), |m| layer_menus::rows(m, desk, &["timeline.frame_selected"], [&[], &[]]));
+        let keys = desk.app.mode() == Mode::Composite;
+        menu::show(ui.ctx(), on_clip(), |m| layer_menus::rows(m, desk, keys, &["timeline.frame_selected"], [&[], &[]]));
         menu::show(ui.ctx(), on_nothing(), |m| {
             const NEW: [&str; 6] = [
                 "layer.new_adjustment",

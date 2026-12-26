@@ -108,7 +108,8 @@ fn pick_signs_back(app: &mut App, before: &Project) {
         // What did not change is the same thing in memory.
         let Some(old) = was.layer(layer.id).filter(|old| !Arc::ptr_eq(old, layer)) else { continue };
         let old_keys: BTreeSet<_> = layer_props(old).flat_map(|(_, p)| &p.keys).map(|k| k.id).collect();
-        let new: Vec<_> = layer_props(layer).flat_map(|(_, p)| &p.keys).map(|k| k.id).collect();
+        let shown = layer_props(layer).filter(|(at, _)| app.shows_value(at));
+        let new: Vec<_> = shown.flat_map(|(_, p)| &p.keys).map(|k| k.id).collect();
         let new: Vec<_> = new.into_iter().filter(|k| !old_keys.contains(k)).collect();
         if !new.is_empty() {
             on.insert(layer.id);

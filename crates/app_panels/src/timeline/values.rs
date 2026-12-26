@@ -10,7 +10,7 @@ use super::volume;
 use super::waves::{self, Look};
 use super::ways::Ways;
 use app_commands::MASK;
-use app_commands::value_rows::{RowGroup, ValueRow, has_speaker};
+use app_commands::value_rows::{RowGroup, ValueRow, has_speaker, is_volume};
 use app_commands::value_search::group_code;
 use app_project::schema::GRAPH_EFFECT;
 use app_project::{Address, Family, KeyId, Thing};
@@ -424,7 +424,7 @@ fn of_line(m: &mut menu::Menu<'_>, desk: &mut Desk, row: &ValueRow, on: On) {
         }
         m.line();
     }
-    if !volume::is_sound(desk.app.store.project(), at) || !desk.app.is_free_to_draw(at) {
+    if !is_volume(desk.app.store.project(), at) || !desk.app.is_free_to_draw(at) {
         return;
     }
     if let On::Line(frame) = on

@@ -6,7 +6,6 @@ use super::ruler::ticks;
 use super::sight::{Clip, Sight, drawings};
 use super::waves::{self, Look};
 use crate::thumb::thumb;
-use app_commands::Mode;
 use app_commands::cuts::End;
 use app_project::{Address, Key, KeyId, Layer, LayerKind, Project, Span, Thing};
 use app_time::{Fps, Frame};
@@ -52,10 +51,10 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     } else {
         contents(ui, desk, sight, clip, shade);
     }
-    if desk.app.mode() == Mode::Composite {
+    if sight.shows_keys {
         sum_keys(&seen, desk, sight, clip);
     }
-    let on_clip = drawings(layer).iter().filter(|k| layer.span.contains(k.frame));
+    let on_clip = sight.drawings(layer).iter().filter(|k| layer.span.contains(k.frame));
     for key in on_clip {
         drawing(&seen, desk, key, sight.at(key.frame), rect, lit.key == Some(key.id));
     }

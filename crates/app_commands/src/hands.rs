@@ -3,8 +3,8 @@
 
 use crate::copied_keys::CopiedKeys;
 use crate::keys::Panel;
-use crate::timeline::CopiedClips;
-use crate::{App, FileRequest, Mode, Notice, Session, Shelf, ViewRequest};
+use crate::timeline::{CopiedClips, Timeline};
+use crate::{App, FileRequest, Notice, Session, Shelf, ViewRequest};
 use app_project::Project;
 use std::sync::Arc;
 
@@ -37,7 +37,7 @@ impl App {
             parts: his.parts.clone(),
             keys: his.keys.clone(),
             // Tracks are closed there: nothing comes to lie over anything else without him seeing it.
-            mode: Mode::Edit,
+            timeline: Timeline { stay_closed: true, ..Timeline::default() },
             ..Session::default()
         };
         Hands { session, shelf: self.shelf.clone(), ..Hands::default() }

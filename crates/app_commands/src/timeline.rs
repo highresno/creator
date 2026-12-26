@@ -90,6 +90,8 @@ pub struct Timeline {
     /// The tracks he has opened or closed: an open one has a row for each layer, and there they may lie over each
     /// other. Ask [`App::is_open`].
     pub open: BTreeMap<TrackId, bool>,
+    /// No track is open before it is opened, also in Composite.
+    pub stay_closed: bool,
     /// The rows of values that are open under each layer.
     pub rows: BTreeMap<LayerId, OpenRows>,
     /// The same two as he left them in the other mode.
@@ -300,7 +302,8 @@ impl App {
         if !self.store.is_dragging() {
             let markers = self.picked_markers().iter().map(|m| m.id).collect();
             self.session.timeline.markers = markers;
-            self.session.keys = self.picked_keys().iter().map(|k| k.key).collect();
+            let seen = self.picked_keys().into_iter().filter(|k| self.shows_value(&k.at));
+            self.session.keys = seen.map(|k| k.key).collect();
         }
         self.follow_groups();
     }
@@ -324,7 +327,7 @@ impl App {
         }
         for layer in comp.layers().filter(|l| self.is_listed(l.id) && !comp.is_muted(l) && still(Snap::Clip(l.id))) {
             out.extend([layer.span.start, layer.span.end]);
-            let keys = layer.param_sets().flat_map(|s| s.iter()).flat_map(|(_, p)| &p.keys);
+            let keys = layer_props(layer).filter(|(at, _)| self.shows_value(at)).flat_map(|(_, p)| &p.keys);
             out.extend(keys.filter(|k| still(Snap::Key(k.id))).map(|k| k.frame));
         }
         out

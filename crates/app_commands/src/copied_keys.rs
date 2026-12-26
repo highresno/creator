@@ -65,7 +65,9 @@ impl App {
         let copied = self.copied_keys.as_ref().ok_or(Reason("nothing_copied"))?;
         let is_on_nodes = copied.layers().is_empty();
         when(is_on_nodes || !self.targets().is_empty(), "no_layer_selected")?;
-        when(!self.landing_keys().is_empty(), "another_kind")
+        let landing = self.landing_keys();
+        when(!landing.is_empty(), "another_kind")?;
+        when(landing.iter().all(|(at, _)| self.shows_value(at)), "only_in_composite")
     }
 
     /// Where each of them comes, and what it is there. The first one comes at the playhead.

@@ -76,3 +76,20 @@ fn it_opens_in_the_mode_he_left() {
     assert_eq!((bench.window().desk.app.mode(), names(&mut bench)), (Mode::Edit, before));
     drop(bench);
 }
+
+#[test]
+fn in_edit_a_clip_has_no_row_for_its_keyframes_but_one_for_its_volume() {
+    let mut bench = Bench::with(&["layer.new_solid", "key.position"]);
+    let position = app_labels::text("param.position");
+    bench.window().desk.run("km.show_keyed");
+    bench.settle();
+    assert!(bench.find_left_of(position, 280.0).is_some());
+    enter(&mut bench, Mode::Edit);
+    bench.picture("edit_without_keyframes");
+    assert!(bench.find_left_of(position, 280.0).is_none());
+    bench.window().desk.run("km.show_keyed");
+    bench.settle();
+    assert!(bench.find_left_of(position, 280.0).is_none());
+    enter(&mut bench, Mode::Composite);
+    assert!(bench.find_left_of(position, 280.0).is_some(), "as he left it");
+}

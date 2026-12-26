@@ -140,10 +140,12 @@ pub const SWITCHES: &[&str] = &["km.mute", "layer.solo", "layer.three_d", "layer
 pub const PLACES: &[&str] =
     &["layer.center_anchor", "layer.reset_position", "layer.reset_scale", "layer.reset_rotation"];
 
-/// The menu on a layer, the same in the viewer and in the timeline. `here` = what this
-/// panel adds, first the command that shows the picked layers in it. `more` = groups only this panel has.
-pub fn rows(m: &mut Menu<'_>, desk: &mut Desk, here: &[&str], more: [&[&str]; 2]) {
-    let looks: Vec<_> = LOOKS.iter().copied().chain(here.iter().copied()).collect();
+/// The menu on a layer, the same in the viewer and in the timeline. `keys` = this panel shows keyframes now, or has none
+/// to show. `here` = what this panel adds, first the command that shows the picked layers in it. `more` = groups only
+/// this panel has.
+pub fn rows(m: &mut Menu<'_>, desk: &mut Desk, keys: bool, here: &[&str], more: [&[&str]; 2]) {
+    let looks: Vec<_> =
+        LOOKS.iter().filter(|id| keys || **id != "key.clear").copied().chain(here.iter().copied()).collect();
     let mut any = false;
     for group in [FIRST, CLIPS, more[0], more[1], &looks, &["layer.delete"]] {
         let built: Vec<_> = group.iter().filter(|id| belongs(desk, id)).collect();

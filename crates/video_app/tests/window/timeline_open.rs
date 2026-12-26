@@ -274,6 +274,9 @@ fn a_row_has_an_eye_a_name_to_write_and_the_menu_of_the_clip() {
 fn values_stand_under_the_row_of_their_layer() {
     let (mut bench, [_, middle, _, _]) = piled();
     let app = &mut bench.window().desk.app;
+    app.set_mode(Mode::Composite);
+    let low = app.comp().unwrap().tracks[0].id;
+    app.open_tracks(&[low], false);
     app.pick([middle]);
     let at = Address::layer(middle, "position");
     bench.window().desk.app.open_value(middle, &at);

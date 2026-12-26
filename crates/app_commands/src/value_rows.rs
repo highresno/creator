@@ -1,8 +1,8 @@
 //! Which rows of values are open under a clip in the timeline. Only the list: how a row is drawn, and on what kind of
 //! row it stands, is for the panel.
 
-use crate::App;
 use crate::app::depth_of;
+use crate::{App, Mode};
 use app_project::schema::{TRANSFORM, VOLUME};
 use app_project::{Address, GraphId, Item, ItemId, Layer, LayerId, LayerKind, ParamKey, Project, Prop, Thing, TrackId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -160,6 +160,12 @@ fn worth_showing(project: &Project, layer: &Layer) -> BTreeSet<Address> {
     all.into_iter().flat_map(|(_, values)| values).filter(|at| keyed(at) || sound(at)).collect()
 }
 
+/// The volume of a layer that has sound.
+pub fn is_volume(project: &Project, at: &Address) -> bool {
+    let layer = if let Thing::Layer(id) = at.owner { project.layer(id) } else { None };
+    layer.is_some_and(|l| has_speaker(project, l, at))
+}
+
 /// Is this the row with the speaker?
 pub fn has_speaker(project: &Project, layer: &Layer, at: &Address) -> bool {
     VOLUME.iter().any(|s| s.key == at.param.as_str())
@@ -171,27 +177,50 @@ impl App {
     /// The rows under a layer now.
     pub fn rows_of(&self, layer: &Layer) -> Vec<ValueRow> {
         let open = self.session.timeline.rows.get(&layer.id);
-        open.map_or_else(Vec::new, |open| value_rows(self.store.project(), layer, open))
+        let mut rows = open.map_or_else(Vec::new, |open| value_rows(self.store.project(), layer, open));
+        if self.mode() == Mode::Edit {
+            rows.retain_mut(|row| match row {
+                ValueRow::Value { at, inside, .. } => {
+                    *inside = false;
+                    self.shows_value(at)
+                }
+                ValueRow::Group { .. } => false,
+            });
+        }
+        rows
+    }
+
+    /// Does the timeline have a row for it, and show its keyframes? In Edit only for the volume, which belongs to cutting.
+    pub fn shows_value(&self, at: &Address) -> bool {
+        self.mode() == Mode::Composite || is_volume(self.store.project(), at)
+    }
+
+    /// What "show keyed values" opens on a layer in this mode.
+    fn worth_opening(&self, layer: &Layer) -> BTreeSet<Address> {
+        let all = worth_showing(self.store.project(), layer);
+        all.into_iter().filter(|at| self.shows_value(at)).collect()
     }
 
     /// Some picked layer has open rows, or something worth opening.
     pub(crate) fn can_show_keyed(&self) -> bool {
-        let any = |l: &std::sync::Arc<Layer>| {
-            !self.rows_of(l).is_empty() || !worth_showing(self.store.project(), l).is_empty()
-        };
+        let any = |l: &std::sync::Arc<Layer>| !self.rows_of(l).is_empty() || !self.worth_opening(l).is_empty();
         self.selected().into_iter().any(any)
+    }
+
+    /// Some picked layer has something worth opening, in this mode or the other.
+    pub(crate) fn has_keyed(&self) -> bool {
+        self.selected().into_iter().any(|l| !worth_showing(self.store.project(), l).is_empty())
     }
 
     /// Opens the animated values of the picked layers; when anything is open on them, closes it all.
     pub(crate) fn show_keyed(&mut self) {
-        let project = std::sync::Arc::clone(self.store.project());
         let layers: Vec<_> = self.selected().into_iter().cloned().collect();
         let any_open = layers.iter().any(|l| !self.rows_of(l).is_empty());
         if !any_open {
             self.make_room_for_rows(layers.iter().map(|l| l.track));
         }
         for layer in layers {
-            let values = if any_open { BTreeSet::new() } else { worth_showing(&project, &layer) };
+            let values = if any_open { BTreeSet::new() } else { self.worth_opening(&layer) };
             self.session.timeline.rows.insert(layer.id, OpenRows { values, ..OpenRows::default() });
         }
     }
@@ -338,6 +367,7 @@ impl App {
 mod tests {
     use super::*;
     use crate::Registry;
+    use crate::needs::Reason;
 
     fn solid(more: &[&str]) -> (App, LayerId) {
         let (mut app, commands) = (App::default(), Registry::default());
@@ -362,6 +392,45 @@ mod tests {
         assert_eq!(rows(&app), ["opacity false", "rotation false"]);
         app.show_keyed();
         assert!(rows(&app).is_empty());
+    }
+
+    #[test]
+    fn in_edit_only_the_volume_has_a_row_and_no_other_keyframe_can_be_worked_on() {
+        let (mut app, layer) = solid(&["key.position"]);
+        let commands = Registry::default();
+        let position = Address::layer(layer, "position");
+        let key = app.store.project().prop(&position).unwrap().keys[0].id;
+        commands.run("km.show_keyed", &mut app).unwrap();
+        app.pick_key(layer, key, false);
+        commands.run("key.copy", &mut app).unwrap();
+        assert!(app.snap_targets(|s| s == crate::Snap::Key(key) || s == crate::Snap::Clip(layer)).len() == 6);
+        let revision = app.store.revision();
+        app.set_mode(Mode::Edit);
+        assert!(app.session.keys.is_empty() && app.session.picked.contains(&layer));
+        for id in ["km.show_keyed", "timeline.search_values", "timeline.save_search", "key.paste"] {
+            assert_eq!(commands.why_not(id, &app), Some(Reason("only_in_composite")), "{id}");
+        }
+        assert!(commands.why_not("key.delete_selected", &app).is_some());
+        assert!(app.snap_targets(|_| true).len() == 5, "nothing snaps to what he does not see");
+        app.open_value(layer, &position);
+        app.open_group(layer, RowGroup::Transform, true);
+        assert!(rows(&app).is_empty());
+        app.set_mode(Mode::Composite);
+        assert_eq!(rows(&app), ["position false"]);
+        assert_eq!(app.store.revision(), revision);
+    }
+
+    #[test]
+    fn keyframes_that_come_back_in_edit_leave_what_is_picked_alone() {
+        let (mut app, second) = solid(&["key.position", "layer.new_solid"]);
+        let commands = Registry::default();
+        let first = app.comp().unwrap().layers().map(|l| l.id).find(|l| *l != second).unwrap();
+        app.set_mode(Mode::Edit);
+        app.pick([first]);
+        commands.run("key.clear", &mut app).unwrap();
+        app.pick([second]);
+        commands.run("edit.undo", &mut app).unwrap();
+        assert!(app.session.keys.is_empty() && app.session.picked == [second].into());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //! Everything is counted from where it began, so nothing is lost on the way.
 
 use super::rows::Rows;
-use super::sight::{Hit, Sight, drawings};
+use super::sight::{Hit, Sight};
 use super::view::nearest;
 use super::volume;
 use app_commands::cuts::{Becomes, Cut, End, plan};
@@ -727,7 +727,7 @@ fn in_box(sight: &Sight, drawn: Rect) -> (Vec<LayerId>, Vec<(LayerId, KeyId)>) {
         let inside = move |k: &&Key| drawn.contains(volume::place(sight, k, strip));
         sight.keys(clip, at).iter().filter(inside).map(|k| (clip.layer.id, k.id))
     });
-    let own = sight.layers.iter().filter(|c| c.rect.intersects(drawn)).map(|c| (c, drawings(&c.layer)));
+    let own = sight.layers.iter().filter(|c| c.rect.intersects(drawn)).map(|c| (c, sight.drawings(&c.layer)));
     let inside = |k: &&Key| drawn.x_range().contains(sight.at(k.frame));
     let keys = rows.chain(own).filter(|(clip, _)| !clip.locked);
     let keys = keys.flat_map(|(clip, all)| all.iter().filter(inside).map(|k| (clip.layer.id, k.id)));

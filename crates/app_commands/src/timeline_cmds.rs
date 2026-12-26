@@ -1,6 +1,7 @@
 //! The tools of the timeline, its rows of values, and moving what is picked in it.
 
 use crate::keys::Panel;
+use crate::mode::in_composite;
 use crate::needs::{Reason, when};
 use crate::timeline::TimelineTool;
 use crate::view_cmds::ask;
@@ -23,7 +24,7 @@ pub fn commands() -> Vec<Command> {
         ask("timeline.frame_all", Need::Comp, ViewRequest::FrameAll(Panel::Timeline)).in_panel(Panel::Timeline),
         ask("timeline.frame_selected", Need::Comp, ViewRequest::FrameSelected(Panel::Timeline))
             .in_panel(Panel::Timeline),
-        ask("timeline.search_values", Need::Layers, ViewRequest::SearchValues).in_panel(Panel::Timeline),
+        ask("timeline.search_values", Need::Check(can_search), ViewRequest::SearchValues).in_panel(Panel::Timeline),
         ask("timeline.move", Need::Check(can_move), ViewRequest::MoveWithPointer).in_panel(Panel::Timeline),
         ask("km.duplicate_move", Need::Targets, ViewRequest::CopyWithPointer).in_panel(Panel::Timeline),
         Command::new("timeline.save_search", Need::Check(can_save), ActsOn::NotLayers, |app| {
@@ -63,7 +64,7 @@ fn rows_of_one_value() -> impl Iterator<Item = Command> {
 }
 
 fn can_show(app: &App, param: &str) -> Result<(), Reason> {
-    crate::mode::in_composite(app)?;
+    in_composite(app)?;
     Need::Layers.check(app)?;
     when(!app.selected().is_empty(), "no_layer_selected")?;
     when(app.can_show_value(param), "not_for_this_layer")
@@ -74,7 +75,13 @@ fn can_move(app: &App) -> Result<(), Reason> {
     if other { Ok(()) } else { Need::Targets.check(app) }
 }
 
+fn can_search(app: &App) -> Result<(), Reason> {
+    in_composite(app)?;
+    Need::Layers.check(app)
+}
+
 fn can_save(app: &App) -> Result<(), Reason> {
+    in_composite(app)?;
     Need::Layers.check(app)?;
     let search = app.search_of_open("");
     when(!search.wanted.is_empty(), "no_open_values")?;
@@ -84,7 +91,8 @@ fn can_save(app: &App) -> Result<(), Reason> {
 fn can_show_keyed(app: &App) -> Result<(), Reason> {
     Need::Layers.check(app)?;
     when(!app.selected().is_empty(), "no_layer_selected")?;
-    when(app.can_show_keyed(), "no_keyframes")
+    // In Edit it opens the volume, and only that.
+    when(app.can_show_keyed(), if app.has_keyed() { "only_in_composite" } else { "no_keyframes" })
 }
 
 /// Picked keyframes step in time; without any the picked clips do, as far as there is room.

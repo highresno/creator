@@ -21,7 +21,9 @@ project and never a step in undo.
 `Mode` (`app_commands/src/mode.rs`) only says what he sees from the start: which tracks are open, which rows of values
 and the accent colour (`tokens::accent()`). The layouts are the same in all modes: Magnus tried a set for each and did not
 want it. It is never in the project, and no command does something else because
-of it: what a drop does follows from whether the track is open. A third mode later, for sound or stills, is one more
+of it: what a drop does follows from whether the track is open. The one exception is keyframes in the timeline. He cuts in
+Edit and wants none of them there but those of the volume (`App::shows_value`), so what works on them is grey
+(`mode::in_composite`) and those he had picked are let go. An AI has hands of its own, always in Composite. A third mode later, for sound or stills, is one more
 variant with its colour in `tokens/accents.rs`; `Timeline::away` then needs
 one place for each mode.
 

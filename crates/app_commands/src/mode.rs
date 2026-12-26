@@ -37,11 +37,6 @@ impl Mode {
     }
 }
 
-/// For what is only there when he composes.
-pub(crate) fn in_composite(app: &App) -> Result<(), Reason> {
-    when(app.mode() == Mode::Composite, "only_in_composite")
-}
-
 pub fn commands() -> Vec<Command> {
     let to = |mode: Mode, need| {
         Command::new(mode.command(), Need::Check(need), ActsOn::NotLayers, move |app| {
@@ -55,12 +50,18 @@ pub fn commands() -> Vec<Command> {
     ]
 }
 
+/// For what has to do with the keyframes in the timeline: while he cuts he sees only those of a volume.
+pub(crate) fn in_composite(app: &App) -> Result<(), Reason> {
+    when(app.mode() == Mode::Composite, "only_in_composite")
+}
+
 impl App {
     pub fn mode(&self) -> Mode {
         self.session.mode
     }
 
-    /// What he opened and closed in the timeline is as he left it in that mode. What is picked stays, and so does time.
+    /// What he opened and closed in the timeline is as he left it in that mode. The picked
+    /// layers stay picked, and time stands still.
     pub fn set_mode(&mut self, mode: Mode) {
         if self.session.mode != mode {
             self.session.mode = mode;
@@ -68,6 +69,8 @@ impl App {
             let Folded { open, rows } = &mut timeline.away;
             std::mem::swap(&mut timeline.open, open);
             std::mem::swap(&mut timeline.rows, rows);
+            // No key may do something to keyframes he no longer sees: other rows are open now.
+            self.session.keys.clear();
         }
     }
 }
@@ -102,11 +105,13 @@ mod tests {
         assert!(commands.why_not("mode.composite", &app).is_some());
         commands.run("mode.edit", &mut app).unwrap();
         assert!(!app.is_open(track) && app.session.timeline.rows.is_empty());
-        commands.run("km.show_keyed", &mut app).unwrap();
-        assert!(app.is_open(track), "the row of the layer is there to stand under");
-        app.open_tracks(&[track], false);
         commands.run("mode.composite", &mut app).unwrap();
         assert!(app.is_open(track) && !app.session.timeline.rows.is_empty());
+        for _ in 0..2 {
+            app.open_tracks(&[track], false);
+            commands.run("km.show_keyed", &mut app).unwrap();
+        }
+        assert!(app.is_open(track), "the row of the layer is there to stand under");
         assert_eq!(app.store.steps(), steps);
     }
 
@@ -117,7 +122,10 @@ mod tests {
         let track = app.comp().unwrap().tracks[0].id;
         assert!(app.is_open(track));
         let mut hands = app.new_hands();
-        app.with_hands(&mut hands, |app| assert!(!app.is_open(track)));
+        app.with_hands(&mut hands, |app| {
+            assert!(!app.is_open(track));
+            assert!(app.mode() == Mode::Composite, "it works with keyframes whatever he does");
+        });
         assert!(app.is_open(track));
         app.set_mode(Mode::Edit);
         app.take_project(app_project::Store::default());

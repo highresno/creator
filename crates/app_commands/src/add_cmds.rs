@@ -129,7 +129,7 @@ fn add_effect(app: &mut App, kind: &str) -> Result<(), EditError> {
     let (targets, number) = (app.with_picture(), app.typed_number.take());
     let add = put_effect(app, kind, number);
     let new = app.store.edit("effect.add", app.place(), add)?;
-    // Its values are what he wants next, and it has a row under its layer.
+    // Its values are what he wants next, and in Composite it has a row under its layer.
     targets.iter().zip(&new).for_each(|(layer, item)| app.open_group(*layer, RowGroup::Part(*item), false));
     app.session.parts = new.into_iter().collect();
     Ok(())

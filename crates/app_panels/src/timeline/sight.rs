@@ -8,7 +8,7 @@ use super::{volume, ways};
 use app_commands::cuts::{Becomes, Cut, End};
 use app_commands::eases::has_a_way;
 use app_commands::value_rows::{ValueRow, has_speaker};
-use app_commands::{App, Gap};
+use app_commands::{App, Gap, Mode};
 use app_project::{
     Address, Comp, Key, KeyId, Layer, LayerId, LayerKind, Marker, MarkerId, Project, Prop, Span, Thing, TrackId,
 };
@@ -63,6 +63,8 @@ pub struct Sight {
     pub layers: Vec<Clip>,
     pub under: Vec<Under>,
     pub piles: Vec<Pile>,
+    /// Not in Edit.
+    pub shows_keys: bool,
 }
 
 /// What is under the pointer.
@@ -102,6 +104,11 @@ pub enum Hit {
 }
 
 impl Sight {
+    /// The drawings of a paint layer that stand on its clip.
+    pub fn drawings<'a>(&self, layer: &'a Layer) -> &'a [Key] {
+        if self.shows_keys { drawings(layer) } else { &[] }
+    }
+
     pub fn new(
         app: &App,
         comp: &Arc<Comp>,
@@ -122,6 +129,7 @@ impl Sight {
             layers: Vec::new(),
             under: Vec::new(),
             piles: Vec::new(),
+            shows_keys: app.mode() == Mode::Composite,
         };
         let mut tracks = comp.by_track();
         for (number, track) in comp.tracks.iter().enumerate() {
@@ -321,7 +329,7 @@ impl Sight {
             if let Some(hit) = marker_hit(markers, picked, at) {
                 return hit;
             }
-            if let Some(key) = self.nearest_key(drawings(&clip.layer), at.x) {
+            if let Some(key) = self.nearest_key(self.drawings(&clip.layer), at.x) {
                 return Hit::Key { layer: clip.layer.id, key: key.id, frame: key.frame };
             }
             let near = tokens::TRIM_HIT.min(clip.rect.width() / 3.0);

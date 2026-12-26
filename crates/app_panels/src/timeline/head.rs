@@ -2,6 +2,7 @@
 
 use super::ruler;
 use super::searches::Searches;
+use app_commands::Mode;
 use app_ui_kit::buttons::tip_of_command;
 use app_ui_kit::panel::small_button;
 use app_ui_kit::{Desk, Rect, Sense, Stroke, Ui, tokens};
@@ -16,7 +17,9 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, head: Rect, searches: &mut Searches) {
     let button = small_button(head, head.left());
     crate::viewer::tool_button(ui, desk, button, desk.app.session.timeline.tool.command(), super::pie_id());
     let room = head.with_min_x(button.right() + tokens::SPACE_1).with_max_x(auto.left() - tokens::SPACE_2);
-    searches.buttons(ui, desk, room);
+    if desk.app.mode() == Mode::Composite {
+        searches.buttons(ui, desk, room);
+    }
 }
 
 /// Red when on: every change makes a key.

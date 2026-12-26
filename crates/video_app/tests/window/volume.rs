@@ -288,3 +288,30 @@ fn close_to_a_point_it_is_still_the_side_he_is_on_that_goes_along() {
     let all = points(&mut bench, low);
     assert!(all[0].1 < -5.0 && all[1].1 < -5.0 && all[2].1 == 0.0, "{all:?}");
 }
+
+#[test]
+fn in_edit_it_is_the_one_row_that_opens_and_its_points_can_be_worked_on() {
+    let (mut bench, [low, high]) = two();
+    let app = &mut bench.window().desk.app;
+    app.set_mode(app_commands::Mode::Edit);
+    app.pick([low, high]);
+    app.go_to(Frame(0));
+    bench.window().desk.run("key.position");
+    bench.settle();
+    let sound = app_labels::text("section.sound");
+    assert!(bench.find_all_left_of(sound, 280.0).is_empty());
+    bench.window().desk.run("km.show_keyed");
+    bench.settle();
+    bench.picture("edit_volume");
+    assert_eq!(bench.find_all_left_of(sound, 280.0).len(), 2);
+    assert!(bench.find_left_of(app_labels::text("param.position"), 280.0).is_none());
+    let (end, at) = (last(&mut bench), y(&bench, 0.0));
+    let to = x(&mut bench, end / 2);
+    bench.press(to, at);
+    assert!(!points(&mut bench, low).is_empty(), "a click on the line sets a point");
+    bench.settle();
+    assert!(!bench.window().desk.app.session.keys.is_empty(), "and it stays picked");
+    let app = &mut bench.window().desk.app;
+    app.set_mode(app_commands::Mode::Composite);
+    assert!(app.session.keys.is_empty(), "the next X is not about a point in a row that is closed");
+}

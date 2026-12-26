@@ -243,6 +243,7 @@ fn picked_keys_are_deleted_and_the_others_stay() {
 #[test]
 fn what_needs_the_pointer_or_a_list_is_asked_of_the_panel() {
     let mut b = Bench::new();
+    b.app.set_mode(Mode::Composite);
     b.pick(&[0]).at(10).run("km.marker").asked();
     let marker = b.app.picked_markers()[0].id;
     for (command, wanted) in [
@@ -277,6 +278,7 @@ fn each_tool_is_chosen_by_its_command_and_v_goes_back_over_the_timeline() {
 #[test]
 fn keyed_values_open_and_what_is_open_is_kept_as_a_search() {
     let mut b = Bench::new();
+    b.app.set_mode(Mode::Composite);
     b.pick(&[0]).run("key.position").run("km.show_keyed");
     let layer = b.app.store.project().layer(b.clips[0]).unwrap().clone();
     assert!(!b.app.rows_of(&layer).is_empty());
@@ -481,6 +483,7 @@ fn media_land_after_each_other_on_the_first_track_with_room() {
 #[test]
 fn with_keyframes_or_markers_picked_the_clips_are_left_alone() {
     let mut b = Bench::new();
+    b.app.set_mode(Mode::Composite);
     b.at(10).pick(&[0]).run("key.position");
     let layer = b.clips[0];
     let key = b.app.store.project().layer(layer).unwrap().params.get("position").unwrap().keys[0].id;

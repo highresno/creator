@@ -189,7 +189,7 @@ impl App {
     pub fn is_open(&self, track: TrackId) -> bool {
         let few = || {
             let on = self.comp().map_or(0, |c| c.layers().filter(|l| l.track == track).count());
-            self.mode() == Mode::Composite && on <= OPEN_MOST
+            self.mode() == Mode::Composite && !self.session.timeline.stay_closed && on <= OPEN_MOST
         };
         self.session.timeline.open.get(&track).copied().unwrap_or_else(few)
     }
