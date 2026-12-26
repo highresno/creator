@@ -54,6 +54,24 @@ impl View {
         let fits = high - low <= h - 2.0 * margin;
         self.base = if fits { (h + high + low) / 2.0 } else { h - margin + low };
     }
+
+    /// Puts a time, and a place so far up from the lowest row, in the middle. It stops at a margin around everything:
+    /// all time there is, and rows so high together.
+    pub fn look_at(&mut self, [frame, up]: [f64; 2], all: Span, high: f32, [w, h]: Room) {
+        let time = [all.start, all.end].map(|f| f.0 as f64 * self.scale);
+        self.first = within(frame * self.scale, f64::from(w), time) / self.scale;
+        self.base = within(up, f64::from(h), [0.0, f64::from(high)]) as f32 + h;
+    }
+}
+
+/// Where a page begins that has `middle` in the middle, or all of it when there is room for that.
+fn within(middle: f64, page: f64, [low, high]: [f64; 2]) -> f64 {
+    let margin = f64::from(tokens::TIME_MARGIN);
+    if high - low + 2.0 * margin <= page {
+        return (low + high - page) / 2.0;
+    }
+    // Not `clamp`: where it only just does not fit, rounding may turn the two ends around.
+    (middle - page / 2.0).min(high + margin - page).max(low - margin)
 }
 
 /// The whole comp and every clip.
@@ -141,6 +159,31 @@ mod tests {
         let before = view.frame(300.0);
         view.zoom(1.7, 300.0);
         assert!((view.frame(300.0) - before).abs() < 1e-9);
+    }
+
+    #[test]
+    fn looking_at_a_place_keeps_the_zoom_and_stops_at_a_margin_around_everything() {
+        let (all, room) = (Span { start: Frame(0), end: Frame(1000) }, [400.0, 200.0]);
+        let mut view = View { scale: 2.0, ..View::default() };
+        view.look_at([500.0, 300.0], all, 600.0, room);
+        assert_eq!((view.x(500.0), view.base - 300.0, view.scale), (200.0, 100.0, 2.0));
+        view.look_at([0.0, 0.0], all, 600.0, room);
+        assert_eq!((view.x(0.0), view.base), (24.0, 176.0));
+        view.look_at([1000.0, 600.0], all, 600.0, room);
+        assert_eq!((view.x(1000.0), view.base), (376.0, 624.0));
+        // Where rounding says that it does not fit in the page it was fitted to.
+        for start in (0..20_000).step_by(7) {
+            let all = Span { start: Frame(start), end: Frame(start + 11_191) };
+            let mut view = View { scale: (467.0 - 48.0) / 11_191.0, ..View::default() };
+            view.look_at([start as f64, 0.0], all, 48.0, [467.0, 200.0]);
+            assert!((view.x(start as f64) - 24.0).abs() < 0.1);
+        }
+        // With room for all of it, it stands as it does when it is fitted.
+        let mut fitted = View::default();
+        fit(&mut fitted, 250);
+        let mut again = fitted;
+        again.look_at([200.0, 0.0], Span { start: Frame(0), end: Frame(250) }, 48.0, [1310.0, 216.0]);
+        assert_eq!((again.first, again.base), (fitted.first, fitted.base));
     }
 
     #[test]

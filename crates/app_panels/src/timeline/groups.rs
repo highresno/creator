@@ -5,8 +5,8 @@ use app_project::{Comp, GroupId, Layer, LayerGroup, LayerId, Thing};
 use app_ui_kit::buttons::{Button, tip, tip_of_command};
 use app_ui_kit::icons::{icon, of_layer};
 use app_ui_kit::menu::{self, Pointed, Row};
-use app_ui_kit::paint::{bottom_line, dashed, standing_line, text, text_in, width};
-use app_ui_kit::panel::{divider, inside, pulled};
+use app_ui_kit::paint::{bottom_line, dashed, text, text_in, width};
+use app_ui_kit::panel::inside;
 use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{
@@ -15,21 +15,16 @@ use app_ui_kit::{
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Groups {
-    pub width: f32,
     /// Those with their layers under them.
     unfolded: BTreeSet<GroupId>,
     /// Shift + click picks from here.
     anchor: Option<LayerId>,
     /// Picked layers on their way to a group.
     carried: bool,
-}
-
-impl Default for Groups {
-    fn default() -> Self {
-        Self { width: tokens::GROUPS_WIDTH, unfolded: BTreeSet::new(), anchor: None, carried: false }
-    }
+    /// A layer he has just picked here, which the timeline goes to.
+    pub went: Option<LayerId>,
 }
 
 fn group_menu() -> Id {
@@ -59,18 +54,9 @@ fn all_layers(comp: &Comp) -> Vec<Arc<Layer>> {
 }
 
 impl Groups {
-    /// How wide it is in a panel as wide as this. It gives way to the names and the clips.
-    pub fn room(&self, body: Rect) -> f32 {
-        let most = (body.width() * tokens::GROUPS_MOST).max(tokens::GROUPS_LEAST);
-        let free = (body.width() - tokens::NAMES_LEAST - tokens::CLIPS_LEAST).max(0.0);
-        self.width.clamp(tokens::GROUPS_LEAST, most).min(free)
-    }
-
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, comp: &Comp, rect: Rect) {
-        ui.painter().rect_filled(rect, tokens::SQUARE, tokens::surface());
-        standing_line(ui.painter(), rect.left(), rect.top(), rect.bottom(), tokens::border());
         let half = ((rect.height() - 2.0 * tokens::CONTROL) / 2.0).max(0.0);
-        let head = rect.with_max_y(rect.top() + tokens::CONTROL).with_min_x(rect.left() + tokens::HAIRLINE);
+        let head = rect.with_max_y(rect.top() + tokens::CONTROL);
         let groups = Rect::from_min_size(head.left_bottom(), vec2(head.width(), half));
         let second = head.translate(vec2(0.0, tokens::CONTROL + half));
         let layers = Rect::from_min_max(second.left_bottom(), rect.max);
@@ -93,15 +79,6 @@ impl Groups {
         });
         inside(ui, layers, "layers", |ui| scroll::down(ui, "layers", |ui| self.layers(ui, desk, comp, layers)));
         self.carry(ui, desk, onto);
-        self.grip(ui, rect);
-    }
-
-    fn grip(&mut self, ui: &Ui, rect: Rect) {
-        let line = Rect::from_center_size(rect.left_center(), vec2(tokens::SPACE_1, rect.height()));
-        let id = ui.scope_id().with("grip");
-        let held = ui.ctx().is_being_dragged(id);
-        let response = divider(ui, id, line, held);
-        self.width = pulled(&response, self.width, -1.0).max(tokens::GROUPS_LEAST);
     }
 
     fn groups(&mut self, ui: &mut Ui, desk: &mut Desk, comp: &Comp, room: Rect, at: Option<Pos2>) -> Option<Onto> {
@@ -251,6 +228,9 @@ impl Groups {
             row_button(ui, desk, (id.with("button"), button), layer.id, of, hidden);
         }
         if locked {
+            if response.clicked() {
+                self.went = Some(layer.id);
+            }
             return;
         }
         let ctx = ui.ctx();
@@ -261,7 +241,7 @@ impl Groups {
             self.carried = true;
         }
         if response.clicked() {
-            self.pick(ui, desk, layer.id);
+            self.click(ui, desk, layer.id);
         }
         if let Some(at) = keys::menu_wanted(&response) {
             if !picked {
@@ -290,6 +270,12 @@ impl Groups {
             self.anchor = Some(layer);
             desk.app.pick_one(Some(layer), more);
         }
+    }
+
+    /// A click: picks, and the timeline goes there unless he let go of it.
+    pub fn click(&mut self, ui: &Ui, desk: &mut Desk, layer: LayerId) {
+        self.pick(ui, desk, layer);
+        self.went = Some(layer).filter(|l| desk.app.session.picked.contains(l));
     }
 
     fn carry(&mut self, ui: &Ui, desk: &mut Desk, onto: Option<Onto>) {

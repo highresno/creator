@@ -6,7 +6,7 @@ use crate::shell::Shell;
 use app_commands::assets::AssetsView;
 use app_commands::browse::BrowseKept;
 use app_commands::value_search::SavedSearch;
-use app_commands::{ExportChoice, Habits, MediaView, Mode, Preferences, Shelf, TraceSettings, ViewSettings};
+use app_commands::{ExportChoice, Habits, MediaView, Mode, Preferences, Shelf, SideTab, TraceSettings, ViewSettings};
 use app_project::CompId;
 use app_ui_kit::{Desk, tokens};
 use serde::{Deserialize, Serialize};
@@ -52,6 +52,8 @@ pub struct KeptTimeline {
     pub show_groups: bool,
     /// How high the rows with values are.
     pub values_height: Option<f32>,
+    /// Which page of it he saw last.
+    pub side: SideTab,
     /// Solo leaves the viewer alone.
     pub solo_only_timeline: bool,
 }
@@ -61,9 +63,10 @@ impl Default for KeptTimeline {
         Self {
             searches: Vec::new(),
             names_width: tokens::NAMES_WIDTH,
-            groups_width: tokens::GROUPS_WIDTH,
+            groups_width: tokens::SIDE_WIDTH,
             show_groups: false,
             values_height: None,
+            side: SideTab::default(),
             solo_only_timeline: false,
         }
     }
@@ -74,11 +77,11 @@ impl KeptTimeline {
         let wide = |width: f32, least: f32, new: f32| if width.is_finite() { width.max(least) } else { new };
         Self {
             names_width: wide(self.names_width, tokens::NAMES_LEAST, tokens::NAMES_WIDTH),
-            groups_width: wide(self.groups_width, tokens::GROUPS_LEAST, tokens::GROUPS_WIDTH),
             values_height: self
                 .values_height
                 .filter(|h| h.is_finite())
                 .map(|h| h.clamp(tokens::SUB_ROW, tokens::VALUES_ROW_MOST)),
+            groups_width: wide(self.groups_width, tokens::SIDE_LEAST, tokens::SIDE_WIDTH),
             ..self
         }
     }
@@ -133,9 +136,10 @@ impl Shell {
             timeline: KeptTimeline {
                 searches: desk.app.searches.clone(),
                 names_width: self.timeline.names_width,
-                groups_width: self.timeline.groups.width,
+                groups_width: self.timeline.side.width,
                 show_groups: desk.app.session.timeline.show_groups,
                 values_height: desk.app.session.timeline.values_height,
+                side: desk.app.session.timeline.side,
                 solo_only_timeline: desk.app.session.timeline.solo.only_timeline,
             },
         }
@@ -159,9 +163,10 @@ impl Shell {
         desk.app.session.assets.view = kept.assets;
         desk.app.searches = kept.timeline.searches;
         self.timeline.names_width = kept.timeline.names_width;
-        self.timeline.groups.width = kept.timeline.groups_width;
+        self.timeline.side.width = kept.timeline.groups_width;
         desk.app.session.timeline.show_groups = kept.timeline.show_groups;
         desk.app.session.timeline.values_height = kept.timeline.values_height;
+        desk.app.session.timeline.side = kept.timeline.side;
         desk.app.session.timeline.solo.only_timeline = kept.timeline.solo_only_timeline;
         desk.app.set_open_comps(kept.open_comps);
         let project = desk.app.store.project();

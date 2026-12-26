@@ -426,10 +426,21 @@ pub const MARKER_HANDLE: f32 = 6.0;
 pub const MARKER_NAME: f32 = 160.0;
 pub const MARKER_LINE: f32 = 0.5;
 pub const MARKER_BAND: f32 = 0.05;
-/// The panel with layer groups beside the clips.
-pub const GROUPS_WIDTH: f32 = 232.0;
-pub const GROUPS_LEAST: f32 = 160.0;
-pub const GROUPS_MOST: f32 = 0.5;
+/// The panel beside the clips, with its pages.
+pub const SIDE_WIDTH: f32 = 264.0;
+pub const SIDE_LEAST: f32 = 160.0;
+pub const SIDE_MOST: f32 = 0.5;
+/// Icons under each other that choose a page: how wide the strip is.
+pub const ICON_TABS: f32 = CONTROL_SMALL + 2.0 * SPACE_1;
+/// The map of the timeline: how high a layer is at least and at most, how high the name of an open track and a row of
+/// values are beside it, how much of its colour a layer has, and how much light lies over the part he sees.
+pub const MAP_ROW: [f32; 2] = [6.0, 14.0];
+pub const MAP_HEAD: f32 = 0.5;
+pub const MAP_VALUES: f32 = 0.25;
+pub const MAP_FILL: f32 = 0.55;
+pub const MAP_SEEN: f32 = 0.07;
+/// A layer that others stand alone from.
+pub const MAP_HIDDEN: f32 = 0.25;
 /// A drawing on a paint clip: its width beside that of a keyframe, where it begins, and how much of the text colour.
 pub const DRAWING_WIDTH: f32 = 0.7;
 pub const DRAWING_TOP: f32 = 0.45;

@@ -2,7 +2,7 @@
 
 use crate::buttons::{Button, Look, tip};
 use crate::icons::icon;
-use crate::paint::{bottom_line, frame, text_in, width};
+use crate::paint::{bottom_line, frame, standing_line, text_in, width};
 use crate::tokens::{self, Type};
 use crate::{carry, keys};
 use app_commands::keys::Panel;
@@ -134,6 +134,25 @@ pub fn tab_row(ui: &Ui, row: Rect, tabs: &[Panel], shown: Panel) -> Option<TabAs
         ask = Some(TabAsk::Add(plus.left_bottom() + vec2(0.0, tokens::SPACE_1)));
     }
     ask
+}
+
+/// Icons under each other at the side of a panel, each a page of it. They are commands, which open the page. The strip is
+/// [`tokens::ICON_TABS`] wide.
+pub fn icon_tabs(ui: &Ui, desk: &mut crate::Desk, strip: Rect, tabs: &[&str], shown: &str) {
+    standing_line(ui.painter(), strip.left(), strip.top(), strip.bottom(), tokens::border());
+    let size = tokens::CONTROL_SMALL;
+    let mut at = strip.left_top() + vec2(tokens::SPACE_1, tokens::SPACE_1);
+    for tab in tabs {
+        let sign = crate::icons::of_command(tab);
+        let button = Button::new(&sign).on(*tab == shown);
+        let place = Rect::from_min_size(at, vec2(size, size));
+        if *tab == shown {
+            tip(button.show(ui, ui.scope_id().with(("command", tab)), place), &desk.name_of(tab), None);
+        } else {
+            crate::buttons::command_button(ui, desk, button, tab, place);
+        }
+        at.y += size + tokens::SPACE_1;
+    }
 }
 
 /// A button of 24 in a head, from `left`.

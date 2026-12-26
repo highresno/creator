@@ -9,6 +9,7 @@ use app_project::{
     TrackId,
 };
 use app_time::Frame;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -47,6 +48,29 @@ impl TimelineTool {
     /// With these a clip shows the time of its own source.
     pub fn cuts(self) -> bool {
         !matches!(self, Self::Select | Self::Track)
+    }
+}
+
+/// The pages of the panel beside the clips.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SideTab {
+    Map,
+    #[default]
+    Groups,
+    Markers,
+}
+
+impl SideTab {
+    pub const ALL: [Self; 3] = [Self::Map, Self::Groups, Self::Markers];
+
+    /// What opens it. Its icon and its name are those of the page.
+    pub fn command(self) -> &'static str {
+        match self {
+            Self::Map => "timeline.side_map",
+            Self::Groups => "timeline.side_groups",
+            Self::Markers => "timeline.side_markers",
+        }
     }
 }
 
@@ -105,7 +129,10 @@ pub struct Timeline {
     pub time_heights: BTreeMap<LayerId, f32>,
     /// How high he has made all other rows with a value, under every layer. `None` = as low as they can be.
     pub values_height: Option<f32>,
+    /// The panel beside the clips is open.
     pub show_groups: bool,
+    /// What it shows.
+    pub side: SideTab,
     /// The group he last clicked: what the commands for groups work on.
     pub group: Option<GroupId>,
     /// The groups that are alone now.
@@ -197,8 +224,17 @@ impl App {
     /// Every marker he can see, in time: those of the comp and those on clips, but not on tracks that are hidden.
     pub fn shown_markers(&self) -> Vec<Marker> {
         let Some(comp) = self.comp() else { return Vec::new() };
-        let seen = |l: &&Arc<Layer>| self.is_listed(l.id) && comp.track(l.track).is_some_and(|t| !t.muted);
-        let on_clips = comp.layers().filter(seen).flat_map(|l| l.shown_markers());
+        self.markers_on(|l| self.is_listed(l.id) && comp.track(l.track).is_some_and(|t| !t.muted))
+    }
+
+    /// Those of the open comp and of all its clips, also of what is hidden, in the order of time.
+    pub fn all_markers(&self) -> Vec<Marker> {
+        self.markers_on(|_| true)
+    }
+
+    fn markers_on(&self, wanted: impl Fn(&Layer) -> bool) -> Vec<Marker> {
+        let Some(comp) = self.comp() else { return Vec::new() };
+        let on_clips = comp.layers().filter(|l| wanted(l)).flat_map(|l| l.shown_markers());
         let mut all: Vec<_> = comp.markers.iter().chain(on_clips).cloned().collect();
         all.sort_by_key(|m| (m.frame, m.id.number()));
         all

@@ -244,6 +244,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | How a number is shown, typed and dragged | `shown`, `typed`, `dragged`, `rounded` | `numbers.rs` |
 | A field he writes in | `text_input::over`, `text_input::bare` | `text_input.rs` |
 | The frame, head, sign and tabs of an area | `panel::area`, `panel::sign`, `panel::tab_row` | `panel.rs` |
+| Icons under each other at the side of a panel, each a page of it | `panel::icon_tabs` with their commands | `panel.rs` |
 | Fields and marks that show where something carried will land | `landing::field`, `landing::target`, `landing::carried` | `landing.rs` |
 | The frame of the app's own window: moving it, its three buttons, its edges | `window_frame::{bar, buttons, edges}` | `window_frame.rs` |
 | A window over the panels that he can move: settings, export | `Dialog`; opened by a request: `Opened` | `dialog.rs` |
@@ -317,6 +318,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | What clips do to others where he puts them: cut them, lie over them or stand beside them | `Edit::lay` with `Lands`, `Edit::put_between` | `crates/app_project/src/edit/stack.rs` |
 | Where clips and rows of the timeline are, for drawing and for the pointer | `Sight`, `rows::list` | `crates/app_panels/src/timeline/` |
 | How high a row of values is, and the edge he drags to change it | `App::set_row_height`, `timeline/heights.rs` | `crates/app_commands/src/levels.rs`, `crates/app_panels/src/timeline/heights.rs` |
+| The panel beside the clips and its pages; going to a layer or a place in the timeline with the same zoom | `Side`, `Ask`, `View::look_at` | `crates/app_panels/src/timeline/` |
 | A value drawn as a line over time, with its keyframes as points: the volume | `App::{add_points, pull_line, move_points, reset_points}` do it, `timeline/volume.rs` draws and hits | `crates/app_commands/src/levels.rs`, `crates/app_panels/src/timeline/volume.rs` |
 | The time of a clip: which moment of its film is seen when | `ClipTime` has the rules, `Edit::set_clip_time` gives a clip another one, `App::{set_speed, move_times, add_times, soften, type_places}` do it to all picked, `timeline/time_row.rs` draws and hits | `crates/app_project/src/clip_time.rs`, `crates/app_project/src/edit/speed.rs`, `crates/app_commands/src/speeds.rs`, `crates/app_panels/src/timeline/time_row.rs` |
 | Where the comp is on the screen, and back | `Stage` | `crates/app_panels/src/viewer/stage.rs` |

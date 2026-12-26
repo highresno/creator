@@ -495,6 +495,9 @@ command.paint.new_drawing	9	not_verified	app_commands/tests/brush.rs::a_picked_d
 command.paint.onion	9	not_verified	video_app/tests/window/drawing.rs::the_drawings_before_and_after_are_seen_faintly
 command.paint.purge	9	not_verified	app_commands/tests/brush.rs::layers_share_a_drawing_and_one_can_get_its_own
 command.timeline.groups	9	not_verified	app_commands/tests/timeline.rs::layers_alone_and_groups_of_them
+command.timeline.side_groups	9	not_verified	video_app/tests/window/timeline_side.rs::the_pages_beside_the_clips_are_chosen_with_their_icons
+command.timeline.side_map	9	not_verified	video_app/tests/window/timeline_side.rs::the_pages_beside_the_clips_are_chosen_with_their_icons
+command.timeline.side_markers	9	not_verified	video_app/tests/window/timeline_side.rs::the_pages_beside_the_clips_are_chosen_with_their_icons
 command.timeline.move	5	not_verified	video_app/tests/window/timeline.rs::g_moves_without_a_button_and_takes_a_number
 command.timeline.add_opacity	9	not_verified	app_commands/tests/timeline.rs::one_value_opens_alone_or_beside_the_others_on_every_picked_layer
 command.timeline.add_position	9	not_verified	app_commands/tests/timeline.rs::one_value_opens_alone_or_beside_the_others_on_every_picked_layer
@@ -632,6 +635,7 @@ rule.timeline_markers	5	not_verified	video_app/tests/window/timeline.rs::markers
 rule.timeline_effect_rows	5	not_verified	video_app/tests/window/timeline.rs::an_effect_has_its_own_rows_that_open_with_a_click
 rule.timeline_menus	5	not_verified	video_app/tests/window/timeline.rs::a_right_click_on_a_clip_a_track_and_beside_them_opens_their_menus
 rule.timeline_groups	5	not_verified	video_app/tests/window/timeline.rs::layers_carried_onto_the_groups_make_a_group
+rule.timeline_map	5	not_verified	video_app/tests/window/timeline_side.rs::a_click_in_the_map_goes_to_the_layer_and_picks_it
 rule.timeline_media_drop	5	not_verified	video_app/tests/window/media_drop.rs::carried_media_are_seen_where_they_land_and_become_clips_in_one_step
 rule.timeline_replace_drop	5	not_verified	video_app/tests/window/media_drop.rs::with_alt_the_clip_under_it_shows_it_instead
 rule.timeline_sort_effects	5	not_verified	video_app/tests/window/timeline.rs::effects_are_sorted_by_dragging_their_rows
