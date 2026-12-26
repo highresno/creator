@@ -95,7 +95,7 @@ fn only_what_is_used_is_made_and_the_viewer_goes_over_to_it() {
         .unwrap();
     let project = store.project();
     let used = runs(project, comp, project.comp(comp).unwrap().range);
-    assert_eq!(used[0].ranges(), [101..=103]);
+    assert_eq!(used[0].ranges(), std::iter::once(101..=103).collect::<Vec<_>>());
     let item = project.media().next().unwrap().clone();
     let quick = seen(&viewer(&link), &item, 0).unwrap();
     let round = link.round();
