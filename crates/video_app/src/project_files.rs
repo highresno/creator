@@ -23,6 +23,7 @@ impl Window {
             self.file_request(request, ctx);
         }
         self.look_after_browse(ctx);
+        self.look_after_going();
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         self.dropped(dropped.iter().map(|f| f.path().to_path_buf()).collect());
         self.desk.app.look_after_files();
@@ -46,7 +47,8 @@ impl Window {
             FileRequest::OpenProject => self.choose(ChooseFor::OpenProject),
             FileRequest::SaveProjectAs => self.choose(ChooseFor::SaveProjectAs),
             FileRequest::NewProject if self.is_moving_files() => {}
-            FileRequest::NewProject => self.move_project(Move::New),
+            FileRequest::NewProject => self.leave_for(Move::New),
+            FileRequest::Unsaved(answer) => self.answer_unsaved(answer),
             FileRequest::ShowInFolder(media) => {
                 if let Some(media) = self.desk.app.store.project().media_item(media) {
                     app_media::files_of(Path::new(&media.path)).first().iter().for_each(|file| show_in_folder(file));
@@ -122,7 +124,7 @@ impl Window {
     }
 
     /// What is being moved belongs to the project that is open, so he stays in it until that is done. Tells him.
-    fn is_moving_files(&mut self) -> bool {
+    pub(crate) fn is_moving_files(&mut self) -> bool {
         let is_moving = self.desk.app.browse.is_moving_files();
         if is_moving {
             self.desk.app.notices.push(Notice::new("message.moving_files", ""));
@@ -135,7 +137,7 @@ impl Window {
             let media = std::mem::take(&mut self.come_along);
             return self.import(media);
         }
-        self.move_project(Move::Open(file.to_path_buf()));
+        self.leave_for(Move::Open(file.to_path_buf()));
     }
 
     pub fn save_project_as(&mut self, file: &Path) {

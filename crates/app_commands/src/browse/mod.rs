@@ -174,6 +174,8 @@ pub struct Browse {
     pub reader: Reader,
     /// Where the open project is saved.
     pub project_file: Option<PathBuf>,
+    /// Where projects lie that he never saved.
+    pub put_aside: Option<PathBuf>,
     wake: Wake,
     chosen: Vec<(ChooseFor, Vec<PathBuf>)>,
 }
@@ -195,6 +197,7 @@ impl Browse {
             work: Work::new(wake.clone()),
             reader: Reader::new(wake.clone()),
             project_file: None,
+            put_aside: None,
             wake,
             chosen: Vec::new(),
         }

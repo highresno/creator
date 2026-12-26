@@ -1,7 +1,7 @@
 //! Which project he has open and where it is saved. His work is there again when he opens the app, also after a crash.
 //!
 //! There is no Save: a project that has a file is written to it every few minutes and when he leaves it. One
-//! without a file is kept in the app's own folder, so New and Open never lose anything and never ask.
+//! without a file is kept in the app's own folder, so New and Open never lose anything. He is asked first: see `going`.
 //!
 //! His file may be changed on another computer. The app remembers a sign of what it last saw there, and never writes over
 //! anything else: what he did here then becomes a project of its own beside it.
@@ -152,6 +152,11 @@ impl WorkFile {
         self.file.as_deref()
     }
 
+    /// There is something in the project that stands in no file of his. In a quick build: that he did not open it with.
+    pub fn is_unsaved(&self, project: &Project) -> bool {
+        self.file.is_none() && !project.same_content(&Project::default()) && !project.same_content(&self.written)
+    }
+
     /// The app's own folder.
     pub fn own_folder(&self) -> &Path {
         &self.folder
@@ -170,7 +175,19 @@ impl WorkFile {
     /// Where projects are saved.
     pub fn projects_folder(&self) -> PathBuf {
         let beside = self.file.as_deref().and_then(Path::parent);
-        beside.map_or_else(|| self.folder.join("projects"), Path::to_path_buf)
+        beside.map_or_else(|| self.unsaved(), Path::to_path_buf)
+    }
+
+    /// Where projects without a file go when he leaves them.
+    fn unsaved(&self) -> PathBuf {
+        self.folder.join("projects")
+    }
+
+    /// The same, made so that he can always go there.
+    pub fn place_for_unsaved(&self) -> Option<PathBuf> {
+        let folder = self.unsaved();
+        fs::create_dir_all(&folder).inspect_err(|why| log::error!("no folder for unsaved projects: {why}")).ok()?;
+        Some(folder)
     }
 
     /// Every frame. Writing happens on other threads, so the window never waits for the disk. Gives how long it may take
@@ -298,7 +315,8 @@ impl WorkFile {
         let written = Arc::clone(opened.store.project());
         let store = found_again(opened.store, path);
         if self.only_copies {
-            return Ok(self.take_up(Taken { store, ..Taken::default() }));
+            let written = Arc::clone(store.project());
+            return Ok(self.take_up(Taken { store, written, ..Taken::default() }));
         }
         Ok(self.take_up(Taken { store, file: Some(path.to_path_buf()), sign, written }))
     }
@@ -377,7 +395,7 @@ impl WorkFile {
 
     /// As a project of its own in the app's folder.
     pub fn keep_aside(&self, project: &Arc<Project>) -> Result<(), FileError> {
-        let folder = self.folder.join("projects");
+        let folder = self.unsaved();
         fs::create_dir_all(&folder)?;
         let named = self.file.as_deref().and_then(Path::file_stem).map(|n| n.to_string_lossy().into_owned());
         let name = named.or_else(|| project.comps().next().map(|c| app_labels::name(&c.name, None)));

@@ -292,6 +292,8 @@ pub struct App {
     pub warning: Option<&'static str>,
     /// Why the app has not closed though he asked it to. The window asks him what to do.
     pub stays: Option<WhyStay>,
+    /// Another project is to take the place of one without a file. The window asks him whether to save it.
+    pub asks_to_save: bool,
     /// What he has chosen in the settings window.
     pub preferences: Preferences,
     /// What an AI works on for him now, in his words.

@@ -7,6 +7,7 @@ mod clock;
 mod export;
 mod film_queue;
 mod first_start;
+mod going;
 mod half_films;
 mod his_file;
 mod kept_files;

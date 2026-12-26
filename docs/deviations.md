@@ -4,6 +4,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-26 | He is asked "Save this project?" before New, Open, or a project let go over the window or opened from outside, when the open one has no file. "Don't save" still keeps it among Unsaved projects, which stand at the side of the window for files. A project with a file is saved by itself as before, and closing the app does not ask, because the same project is there again | New project put his work away without a word, and he thought it was lost. He pressed Bygg | yes |
 | 2026-12-26 | There is a roto brush: he paints on a person or a thing in a film, and it is cut out in every frame, as a part of a mask. While he has the brush he sees the whole film with a colour on what is found, and how far it is | He asked for it; the prototype could not | yes |
 | 2026-12-26 | Alt with the roto brush takes away, and Alt with the right button sets its size as for the brush. The tool has no key and is not in the round menu: it is found in the search | He approves keys, and the round menu is his | yes |
 | 2026-12-26 | The expression under a value is one line that ends in `…` when there is more. A click opens all of it, and it folds when he leaves the field. Something wrong is a red edge while it is folded, with the words under the pointer. A number outside the line has its row when it has a name, and is else changed in the open code | He asked for it and pressed Bygg | yes |

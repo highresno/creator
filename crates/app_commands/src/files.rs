@@ -51,10 +51,21 @@ pub enum FileRequest {
     ChooseFont,
     /// So that this program can reach the app.
     ConnectAi(AiProgram),
+    /// He was asked whether to save a project without a file before he leaves it.
+    Unsaved(Unsaved),
     /// He was asked: the app closes now. `anyway` = also when it loses something.
     Close {
         anyway: bool,
     },
+}
+
+/// What to do with a project that has no file, before another takes its place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unsaved {
+    Save,
+    /// It still goes among the unsaved ones, should he regret it.
+    LetGo,
+    Stay,
 }
 
 /// A program where he asks an AI to do something in the app.

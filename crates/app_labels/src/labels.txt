@@ -2240,6 +2240,11 @@ color_written.cmyk = CMYK
 unit.stops = EV
 
 # ---------- export ----------
+unsaved.title = Unsaved project
+unsaved.question = Save this project?
+unsaved.save = Save
+unsaved.let_go = Don't save
+unsaved.stay = Cancel
 closing.title = Close
 closing.not_saved = Your work can not be saved. Is the disk full?
 closing.making_film = A film is still being made
@@ -2391,6 +2396,7 @@ browse.open = Open
 browse.cancel = Cancel
 browse.sides = Side panel
 browse.last_used = Last used
+browse.unsaved = Unsaved projects
 browse.in_project = Pinned in this project
 browse.in_create = Pinned in Create
 browse.drives = Drives
