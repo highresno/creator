@@ -75,7 +75,11 @@ pub(crate) struct Effect<'a> {
     on_shape: bool,
     /// Pictures that come in through its values instead of numbers.
     pub wired: &'a [(&'static str, Picture)],
+    numbers: &'a [NumbersOn],
 }
+
+/// A picture on a value in `READ_BY_TEXEL`, and on which of its two numbers. `None` = both.
+pub(crate) type NumbersOn = (&'static str, Option<u8>, Picture);
 
 /// Where its values are.
 #[derive(Clone, Copy)]
@@ -90,13 +94,14 @@ pub(crate) struct Given<'a> {
     pub kind: &'a str,
     pub values: &'a [(&'static str, Value)],
     pub pictures: &'a [(&'static str, Picture)],
+    pub numbers: &'a [NumbersOn],
 }
 
 impl<'a> Effect<'a> {
     fn new(passes: &'a mut Passes, from: From<'a>, picture: &Picture, setting: Setting) -> Self {
         let Setting { moment, area, seen, on_adjustment, on_shape } = setting;
         let ends = if picture.loose { picture.edges() } else { area };
-        Self { passes, from, moment, area, ends, seen, on_adjustment, on_shape, wired: &[] }
+        Self { passes, from, moment, area, ends, seen, on_adjustment, on_shape, wired: &[], numbers: &[] }
     }
 }
 
@@ -113,6 +118,14 @@ impl Effect<'_> {
     /// 0 to 1. The few that have no amount are there or not.
     fn amount(&self) -> f64 {
         self.value("amount").and_then(|v| v.number()).map_or(1.0, |n| n / 100.0)
+    }
+
+    /// The pictures on the two numbers of a value in `READ_BY_TEXEL`. The value itself is then as far as they go from 0.
+    pub fn numbers_on(&self, param: &str) -> [Option<Picture>; 2] {
+        [0, 1].map(|n| {
+            let on = |part: Option<u8>| part.is_none_or(|p| p == n);
+            self.numbers.iter().find(|(key, part, _)| *key == param && on(*part)).map(|(.., p)| p.clone())
+        })
     }
 
     /// A picture that is wired into a value. Only in a graph.
@@ -210,11 +223,16 @@ pub(crate) fn draw_given(
 ) -> Option<Picture> {
     let mut effect = Effect::new(passes, From::Graph(given.values), picture, setting);
     effect.wired = given.pictures;
+    effect.numbers = given.numbers;
     drawer(given.kind)?(&mut effect, picture)
 }
 
 /// Effects that take a second picture, and the way in for it.
 pub(crate) const MORE_PICTURES: &[(&str, &str)] = &[("displace", "displace_map")];
+
+/// Values that an effect reads from a wired picture by itself, for each texel. The others are drawn at a few levels and
+/// mixed, which shows as several pictures on top of each other when the value moves something.
+pub(crate) const READ_BY_TEXEL: &[(&str, &str)] = &[("displace", "displace_strength")];
 
 /// Whether the same values give another picture on the next frame.
 pub(crate) fn changes_with_time(kind: &str) -> bool {

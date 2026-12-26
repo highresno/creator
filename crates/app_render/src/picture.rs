@@ -29,4 +29,18 @@ impl Picture {
     pub fn covers(&self) -> [f64; 2] {
         self.texture.size().map(|n| f64::from(n) / self.detail)
     }
+
+    /// How a shader finds its place in this picture of numbers (`number_in_map`) when it draws what starts at `origin` and
+    /// covers this much: where this lies in it, and which part of this counts.
+    pub(crate) fn as_numbers(&self, (origin, covers): ([f64; 2], [f64; 2]), area: [f64; 4]) -> [[f64; 4]; 2] {
+        let place = |[l, t, r, b]: [f64; 4], [x, y]: [f64; 2], [w, h]: [f64; 2]| {
+            [(l - x) / w, (t - y) / h, (r - l) / w, (b - t) / h]
+        };
+        let own @ [left, top, right, bottom] = self.edges();
+        let inside = [left.max(area[0]), top.max(area[1]), right.min(area[2]), bottom.min(area[3])];
+        let inside = if inside[0] < inside[2] && inside[1] < inside[3] { inside } else { own };
+        let [x, y, w, h] = place(inside, self.origin, self.covers());
+        let [across, down] = self.texture.size().map(|n| 0.5 / f64::from(n));
+        [place(own, origin, covers), [x + across, y + down, x + w - across, y + h - down]]
+    }
 }

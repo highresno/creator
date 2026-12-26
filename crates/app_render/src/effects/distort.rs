@@ -22,8 +22,26 @@ pub fn displace(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
     let map = effect.picture("displace_map").map(|map| effect.moved(&map, &start));
     let [size, evolution] = noise;
     let has_map = f64::from(u8::from(map.is_some()));
-    let rows = [[x / w, y / h, size, evolution], area, how, [w, h, has_map, 0.0], effect.middle_in(&start)];
-    let more: Vec<_> = map.iter().map(|m| &*m.texture).collect();
+    let numbers = effect.numbers_on("displace_strength");
+    let [[place_x, inside_x], [place_y, inside_y]] = numbers
+        .each_ref()
+        .map(|n| n.as_ref().map_or([[0.0; 4]; 2], |n| n.as_numbers((start.origin, start.covers()), effect.area)));
+    let [on_x, on_y] = numbers.each_ref().map(|n| f64::from(u8::from(n.is_some())));
+    let rows = [
+        [x / w, y / h, size, evolution],
+        area,
+        how,
+        [w, h, has_map, 0.0],
+        effect.middle_in(&start),
+        [on_x, on_y, x.abs(), y.abs()],
+        place_x,
+        inside_x,
+        place_y,
+        inside_y,
+    ];
+    // Each has its own place in the shader. One that is not there is not read.
+    let [for_x, for_y] = numbers.each_ref().map(|n| n.as_ref().unwrap_or(&start));
+    let more = [map.as_ref().unwrap_or(&start), for_x, for_y].map(|p| &*p.texture);
     let made = effect.changed_with(shader!("effects/displace"), &rows, &start, &more);
     Some(Picture { loose: made.loose || outside == Outside::Empty, ..made })
 }
