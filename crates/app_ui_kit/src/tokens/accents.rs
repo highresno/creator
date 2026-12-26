@@ -31,11 +31,35 @@ pub fn accent_of(mode: Mode) -> Color32 {
     }
 }
 
-/// The sign of the app: the tile, and the three colours of the ring. As `crates/video_app/icon/`.
-pub fn brand() -> [Color32; 4] {
+/// The sign of the app. As `crates/video_app/icon/`.
+pub struct Brand {
+    pub tile: Color32,
+    /// Each blade of the shutter, from one end to the other.
+    pub blades: [[Color32; 3]; 3],
+    /// The light on the edge of a blade.
+    pub edge: Color32,
+}
+
+pub fn brand() -> Brand {
     match NOW.get() {
-        Mode::Edit => [grey(0x38_26_1F), grey(0xE8_77_5C), grey(0xF7_A6_93), grey(0xFB_D5_CB)],
-        Mode::Composite => [grey(0x29_25_38), grey(0x9B_7F_E8), grey(0xB9_A5_F6), grey(0xDC_D2_FB)],
+        Mode::Edit => Brand {
+            tile: grey(0x38_26_1F),
+            blades: [
+                [grey(0xFB_D5_CB), grey(0xF7_A6_93), grey(0xE8_77_5C)],
+                [grey(0xE8_77_5C), grey(0xBE_4A_30), grey(0x7A_2A_1B)],
+                [grey(0xF7_A6_93), grey(0xE8_77_5C), grey(0xBE_4A_30)],
+            ],
+            edge: grey(0xFF_F6_F3),
+        },
+        Mode::Composite => Brand {
+            tile: grey(0x29_25_38),
+            blades: [
+                [grey(0xDC_D2_FB), grey(0xB9_A5_F6), grey(0x9B_7F_E8)],
+                [grey(0x9B_7F_E8), grey(0x64_46_C4), grey(0x3D_2A_80)],
+                [grey(0xB9_A5_F6), grey(0x9B_7F_E8), grey(0x64_46_C4)],
+            ],
+            edge: grey(0xF8_F5_FF),
+        },
     }
 }
 
