@@ -2,7 +2,7 @@
 
 use crate::places::{Bounds, corners, follows};
 use crate::{App, Way};
-use app_geom::space::{Parts, Space, Spot, View, dot};
+use app_geom::space::{Parts, Space, Spot, View};
 use app_geom::{Mat3, NEAREST, Point, tenths};
 use app_project::schema::LOOK_AT;
 use app_project::{Address, Edit, EditError, LayerId, LayerKind, Thing, Value};
@@ -108,33 +108,27 @@ pub struct Deep {
 /// How something that goes one way in space runs in the picture he sees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Run {
-    /// How far it goes in the picture for each pixel of the comp.
+    /// How far a drag goes in the picture for each pixel of the comp.
     pub by: Point,
-    /// It points nearly straight at or away from who looks, so `by` is made up: up and to the right.
+    /// It points nearly straight at or away from who looks, so `by` is made up: up and to the right is away.
     pub is_made_up: bool,
 }
 
+/// Less than this part of an axis is seen when it points nearly straight at who looks.
+pub const END_ON: f64 = 0.2;
+
 impl Deep {
     pub fn run(&self, way: Way) -> Run {
-        let (view, unit) = (&self.view, way.unit());
-        let ahead = view.place().z;
-        let plus = |at: Spot, way: Spot, n: f64| {
-            let ([ax, ay, az], [x, y, z]) = (at, way);
-            [ax + x * n, ay + y * n, az + z * n]
-        };
+        let view = &self.view;
         // What he looks through has no place in the picture. It moves as something in front of it would, the other way.
         let is_too_near = view.depth(self.spot) <= view.distance * NEAREST;
-        let at = if is_too_near { plus(self.spot, ahead, view.distance) } else { self.spot };
+        let at = if is_too_near { view.place().point([0.0, 0.0, view.distance]) } else { self.spot };
         let far = view.depth(at) / view.distance;
-        let step = far * 0.01;
-        let ends = view.project(at).zip(view.project(plus(at, unit, step)));
-        let by = ends.map_or([0.0; 2], |([ax, ay], [bx, by])| [(bx - ax) / step, (by - ay) / step]);
-        let [x, y] = by;
-        if x.hypot(y) * far >= 0.3 {
-            return Run { by, is_made_up: false };
+        let [x, y, away] = view.near(at, way.unit());
+        if x.hypot(y) >= END_ON {
+            return Run { by: [x / far, y / far], is_made_up: false };
         }
-        let sign = if dot(ahead, unit) >= 0.0 { 1.0 } else { -1.0 };
-        let part = std::f64::consts::FRAC_1_SQRT_2 * sign / far;
+        let part = std::f64::consts::FRAC_1_SQRT_2.copysign(away) / far;
         Run { by: [part, -part], is_made_up: true }
     }
 

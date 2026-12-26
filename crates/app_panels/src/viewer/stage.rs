@@ -44,6 +44,21 @@ impl Stage {
         self.held.map_or(at, |[_, back]| back.point(at))
     }
 
+    /// Which way something at this point of the comp goes on the screen, as long as it was: askew when the comp is.
+    pub fn askew_way(self, at: Point, way: Vec2) -> Vec2 {
+        const STEP: f64 = 0.01;
+        let Some([there, _]) = self.held else { return way };
+        let from = there.point(at);
+        let goes = |x: f64, y: f64| {
+            let [tx, ty] = there.point([at[0] + x * STEP, at[1] + y * STEP]);
+            [(tx - from[0]) / STEP, (ty - from[1]) / STEP]
+        };
+        let ([a, b], [c, d]) = (goes(1.0, 0.0), goes(0.0, 1.0));
+        let size = (a * d - b * c).abs().sqrt();
+        let [x, y] = goes(f64::from(way.x), f64::from(way.y)).map(|n| (n / size) as f32);
+        if x.is_finite() && y.is_finite() { vec2(x, y) } else { way }
+    }
+
     #[must_use]
     pub fn holding(self, held: Option<Mat3>) -> Self {
         Self { held: held.and_then(|there| Some([there, there.inverse()?])), ..self }

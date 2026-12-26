@@ -215,6 +215,14 @@ impl View {
         dot(self.ahead, minus(spot, self.at))
     }
 
+    /// How something that goes a little way from a spot is seen, in the size things have there: to the right, down, and
+    /// away along the line from who looks to the spot. Nothing is left of the first two when it goes straight along that.
+    pub fn near(&self, spot: Spot, way: Spot) -> Spot {
+        let ([x, y, away], [right, down, ahead]) = (self.from_here(spot), self.along(way));
+        let sight = unit([x, y, away]).unwrap_or(Space::IDENTITY.z);
+        [right - x / away * ahead, down - y / away * ahead, dot([right, down, ahead], sight)]
+    }
+
     /// Where a spot is in the picture. `None` = behind who looks, or too close to be seen.
     pub fn project(&self, spot: Spot) -> Option<Point> {
         let ([x, y, away], [mx, my]) = (self.from_here(spot), self.middle);

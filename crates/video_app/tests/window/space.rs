@@ -34,7 +34,7 @@ fn deep_solid() -> Bench {
 fn the_arrow_of_an_axis_is_dragged_and_z_goes_straight_away() {
     let mut bench = deep_solid();
     bench.picture("space_handles");
-    // X points to the right from the anchor, Z up and to the right.
+    // X points to the right from the anchor. Z points straight away, so it is the button round the anchor.
     bench.carry([MIDDLE[0] + 30.0, MIDDLE[1]], [MIDDLE[0] + 75.0, MIDDLE[1] + 40.0]);
     bench.picture("space_moving_x");
     bench.let_go([MIDDLE[0] + 75.0, MIDDLE[1] + 40.0]);
@@ -43,8 +43,30 @@ fn the_arrow_of_an_axis_is_dragged_and_z_goes_straight_away() {
     let [x, y] = app.eval().value(&at, app.now().unwrap()).unwrap().pair().unwrap();
     assert!((x - 2120.0).abs() < 6.0 && y == 1080.0, "{x} {y}");
     bench.key(Modifiers::CTRL, Key::Z);
-    bench.drag([MIDDLE[0] + 21.0, MIDDLE[1] - 21.0], [MIDDLE[0] + 81.0, MIDDLE[1] - 81.0]);
+    bench.drag([MIDDLE[0] + 7.0, MIDDLE[1] - 7.0], [MIDDLE[0] + 67.0, MIDDLE[1] - 67.0]);
     assert!(number(&mut bench, "position_z") > 300.0);
+}
+
+#[test]
+fn the_arrows_turn_with_the_view_and_are_pulled_where_they_point() {
+    let mut bench = deep_solid();
+    let app = &mut bench.window().desk.app;
+    app.look_from(app_commands::Side::Front);
+    let around = app.orbit_middle().unwrap();
+    for (i, by) in [[-14.0, -6.0], [-26.0, -14.0], [200.0, 30.0], [-120.0, -30.0]].into_iter().enumerate() {
+        bench.window().desk.app.orbit(around, by);
+        bench.picture(&format!("space_arrows_{i}"));
+    }
+    // Along the arrow of Z, as it is seen now.
+    let held = bench.window().desk.app.held_layers().unwrap();
+    let ([x, y], was) = (held.deep.unwrap().run(app_commands::Way::Z).by, number(&mut bench, "position_z"));
+    let long = x.hypot(y);
+    let [x, y] = [x / long, y / long].map(|n| n as f32);
+    // From outside the layer he walks around is in the middle of the panel.
+    let on = |far: f32| [576.0 + x * far, 340.0 + y * far];
+    bench.drag(on(25.0), on(65.0));
+    let now = number(&mut bench, "position_z");
+    assert!(now - was > 100.0, "{was} {now}");
 }
 
 /// The hand goes on to the right, out of the window, and in again from the left as the app sent the pointer.
@@ -57,7 +79,7 @@ fn over_the_side(bench: &mut Bench, y: f32) {
 #[test]
 fn what_is_dragged_goes_on_when_the_pointer_comes_in_at_the_other_side() {
     let mut bench = deep_solid();
-    let (arrow, y) = ([MIDDLE[0] + 21.0, MIDDLE[1] - 21.0], MIDDLE[1] - 21.0);
+    let (arrow, y) = ([MIDDLE[0] + 7.0, MIDDLE[1] - 7.0], MIDDLE[1] - 7.0);
     bench.carry(arrow, [arrow[0] + 200.0, y]);
     let near = number(&mut bench, "position_z");
     over_the_side(&mut bench, y);
