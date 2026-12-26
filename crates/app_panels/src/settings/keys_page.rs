@@ -134,8 +134,9 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
         };
         for key in keys {
             let does = Panel::ALL.map(|panel| {
-                let name = keys_in(panel).find(|(k, _)| *k == key).map(|(_, does)| in_words(desk, does));
-                name.map(|n| lines_of(ui.painter(), &n, column - tokens::SPACE_2, Type::Label)).unwrap_or_default()
+                // One key can do two things, by what he has picked.
+                let all = keys_in(panel).filter(|(k, _)| *k == key).map(|(_, does)| in_words(desk, does));
+                all.flat_map(|n| lines_of(ui.painter(), &n, column - tokens::SPACE_2, Type::Label)).collect::<Vec<_>>()
             });
             let row = next(ui, does.iter().map(Vec::len).max().unwrap_or(1));
             let first = row.with_max_y(row.top() + ROW);

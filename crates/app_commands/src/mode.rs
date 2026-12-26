@@ -3,7 +3,7 @@
 
 use crate::needs::when;
 use crate::timeline::Folded;
-use crate::{ActsOn, App, Command, Need};
+use crate::{ActsOn, App, Command, Need, Reason};
 use serde::{Deserialize, Serialize};
 
 /// A track with more layers than this stays closed in Composite until he opens it.
@@ -35,6 +35,11 @@ impl Mode {
             Self::Composite => "mode.composite",
         }
     }
+}
+
+/// For what is only there when he composes.
+pub(crate) fn in_composite(app: &App) -> Result<(), Reason> {
+    when(app.mode() == Mode::Composite, "only_in_composite")
 }
 
 pub fn commands() -> Vec<Command> {

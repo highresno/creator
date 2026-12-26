@@ -2,6 +2,7 @@
 //! row it stands, is for the panel.
 
 use crate::App;
+use crate::app::depth_of;
 use app_project::schema::{TRANSFORM, VOLUME};
 use app_project::{Address, GraphId, Item, ItemId, Layer, LayerId, LayerKind, ParamKey, Project, Prop, Thing, TrackId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -186,15 +187,69 @@ impl App {
         let project = std::sync::Arc::clone(self.store.project());
         let layers: Vec<_> = self.selected().into_iter().cloned().collect();
         let any_open = layers.iter().any(|l| !self.rows_of(l).is_empty());
-        // On a closed track with several layers there is no row of the layer for them to stand under.
-        let shut = |t: &TrackId| !self.is_open(*t) && self.comp().is_some_and(|c| c.stack(*t).len() > 1);
-        let tracks: BTreeSet<TrackId> = layers.iter().map(|l| l.track).filter(shut).collect();
         if !any_open {
-            self.open_tracks(&tracks.into_iter().collect::<Vec<_>>(), true);
+            self.make_room_for_rows(layers.iter().map(|l| l.track));
         }
         for layer in layers {
             let values = if any_open { BTreeSet::new() } else { worth_showing(&project, &layer) };
             self.session.timeline.rows.insert(layer.id, OpenRows { values, ..OpenRows::default() });
+        }
+    }
+
+    /// On a closed track with several layers there is no row of the layer for its values to stand under: it opens.
+    fn make_room_for_rows(&mut self, tracks: impl Iterator<Item = TrackId>) {
+        let shut = |t: &TrackId| !self.is_open(*t) && self.comp().is_some_and(|c| c.stack(*t).len() > 1);
+        let tracks: BTreeSet<TrackId> = tracks.filter(shut).collect();
+        self.open_tracks(&tracks.into_iter().collect::<Vec<_>>(), true);
+    }
+
+    /// The picked layers that have a value, each with all that is one thing to him with it. Locked ones too: it is
+    /// only about what he sees.
+    fn picked_with(&self, param: &str) -> Vec<(LayerId, TrackId, BTreeSet<Address>)> {
+        let project = self.store.project();
+        let whole = |layer: LayerId| {
+            let wanted = |key: &str| key == param || depth_of(param).contains(&key);
+            let rows = project.rows(Thing::Layer(layer));
+            rows.iter().filter(|r| wanted(&r.key)).map(|r| Address::layer(layer, &r.key)).collect::<BTreeSet<_>>()
+        };
+        let all = self.selected().into_iter().map(|l| (l.id, l.track, whole(l.id)));
+        all.filter(|(_, _, values)| !values.is_empty()).collect()
+    }
+
+    pub(crate) fn can_show_value(&self, param: &str) -> bool {
+        !self.picked_with(param).is_empty()
+    }
+
+    /// Opens the row of one value on the picked layers and closes their other rows. When it stands alone on all of
+    /// them already, it closes.
+    pub(crate) fn show_only(&mut self, param: &str) {
+        let layers = self.picked_with(param);
+        let alone = layers.iter().all(|(id, _, values)| {
+            let Some(layer) = self.store.project().layer(*id) else { return false };
+            let rows = self.rows_of(layer);
+            let is_wanted = |row: &ValueRow| matches!(row, ValueRow::Value { at, .. } if values.contains(at));
+            rows.len() == values.len() && rows.iter().all(is_wanted)
+        });
+        if !alone {
+            self.make_room_for_rows(layers.iter().map(|(_, track, _)| *track));
+        }
+        for (id, _, values) in layers {
+            let values = if alone { BTreeSet::new() } else { values };
+            self.session.timeline.rows.insert(id, OpenRows { values, ..OpenRows::default() });
+        }
+    }
+
+    /// Opens the row of one value on the picked layers beside what is open there. When all of them have it, it closes.
+    pub(crate) fn show_also(&mut self, param: &str) {
+        let layers = self.picked_with(param);
+        let there = layers.iter().all(|(id, _, values)| values.iter().all(|at| self.is_value_open(*id, at)));
+        if !there {
+            self.make_room_for_rows(layers.iter().map(|(_, track, _)| *track));
+        }
+        for (id, _, values) in layers {
+            for at in values {
+                if there { self.close_value(id, &at) } else { self.open_value(id, &at) }
+            }
         }
     }
 

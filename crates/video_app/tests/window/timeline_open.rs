@@ -3,6 +3,7 @@
 use crate::bench::{Bench, Seen};
 use crate::timeline::x;
 use app_commands::Mode;
+use app_commands::value_rows::ValueRow;
 use app_project::{Address, LayerId, LayerKind, Name, Place, Span};
 use app_time::Frame;
 use egui::{Key, Modifiers, PointerButton};
@@ -365,4 +366,37 @@ fn a_track_with_one_layer_gets_a_name_of_its_own_in_composite() {
     row(&bench, "Titles");
     let project = bench.window().desk.app.store.project().clone();
     assert_eq!(app_labels::thing(&project, app_project::Thing::Layer(high)), "High");
+}
+
+#[test]
+fn a_key_opens_one_value_of_the_picked_layers_in_composite_and_nothing_in_edit() {
+    let (mut bench, layers) = piled();
+    let rows = |bench: &mut Bench| {
+        let app = &bench.window().desk.app;
+        let of = |l: &LayerId| app.rows_of(app.store.project().layer(*l).unwrap());
+        let name =
+            |row| if let ValueRow::Value { at, .. } = row { at.param.as_str().to_owned() } else { String::new() };
+        layers.iter().map(|l| of(l).into_iter().map(name).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>()
+    };
+    bench.window().desk.app.pick([layers[0], layers[1], layers[3]]);
+    bench.point(x(200), 700.0);
+    bench.key(Modifiers::NONE, Key::P);
+    assert_eq!(rows(&mut bench), [""; 4], "nothing in Edit");
+
+    bench.window().desk.app.set_mode(Mode::Composite);
+    bench.settle();
+    bench.key(Modifiers::NONE, Key::P);
+    assert_eq!(rows(&mut bench), ["position", "position", "", "position"]);
+    bench.picture("only_position");
+    bench.key(Modifiers::NONE, Key::S);
+    assert_eq!(rows(&mut bench), ["scale", "scale", "", "scale"]);
+    bench.key(Modifiers::SHIFT, Key::R);
+    bench.key(Modifiers::SHIFT, Key::O);
+    assert_eq!(rows(&mut bench)[0], "opacity scale rotation");
+    bench.picture("three_values");
+    bench.key(Modifiers::SHIFT, Key::S);
+    assert_eq!(rows(&mut bench)[0], "opacity rotation");
+    bench.key(Modifiers::NONE, Key::O);
+    bench.key(Modifiers::NONE, Key::O);
+    assert_eq!(rows(&mut bench), [""; 4]);
 }

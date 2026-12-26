@@ -76,7 +76,7 @@ nodes	G	Move nodes · hold Shift to rewire
 viewer	G	Move selected layers
 timeline	G	Move selected markers, else keys, else clips
 viewer	S	Scale selected layers
-timeline	S	Scale selected keys around the playhead
+timeline	S	Scale selected keys around the playhead · in Composite with no keys selected: only Scale of the selected layers, again = close
 viewer	R	Rotate selected layers
 viewer	Alt+G	Reset position
 viewer	Alt+S	Reset scale
@@ -110,6 +110,13 @@ timeline	F	Frame selection, nothing selected = all
 properties	F	Scroll to selected effect
 nodes	F	Frame selected nodes, nothing selected = all
 timeline	U	Open or close the keyed values of the selected layers
+timeline	P	In Composite: only Position of the selected layers, again = close
+timeline	R	In Composite: only Rotation of the selected layers, again = close
+timeline	O	In Composite: only Opacity of the selected layers, again = close
+timeline	Shift+P	In Composite: Position beside the rows that are open, again = close it
+timeline	Shift+S	In Composite: Scale beside the rows that are open, again = close it
+timeline	Shift+R	In Composite: Rotation beside the rows that are open, again = close it
+timeline	Shift+O	In Composite: Opacity beside the rows that are open, again = close it
 viewer	F F	Frame all
 timeline	F F	Frame all
 properties	F F	Scroll to the top

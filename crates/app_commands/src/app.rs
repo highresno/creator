@@ -350,6 +350,17 @@ pub struct App {
 /// The project and the runner a memory is good for.
 type MemoryOf = (StoreId, u64, Option<usize>);
 
+/// The other values that are one thing to him with this one, where a layer stands in space.
+pub(crate) fn depth_of(param: &str) -> &'static [&'static str] {
+    match param {
+        "rotation" => &["rotation_x", "rotation_y"],
+        "position" => &["position_z"],
+        "scale" => &["scale_z"],
+        "anchor" => &["anchor_z"],
+        _ => &[],
+    }
+}
+
 impl App {
     pub fn comp(&self) -> Option<&Arc<Comp>> {
         self.store.project().comp(self.session.comp?)
@@ -384,13 +395,7 @@ impl App {
     /// is turned.
     pub fn whole_values(&self, param: &str) -> Vec<Address> {
         let project = self.store.project();
-        let parts: &[&str] = match param {
-            "rotation" => &["rotation_x", "rotation_y"],
-            "position" => &["position_z"],
-            "scale" => &["scale_z"],
-            "anchor" => &["anchor_z"],
-            _ => &[],
-        };
+        let parts = depth_of(param);
         let mut all = self.target_values(param);
         for layer in self.targets().into_iter().filter(|_| !parts.is_empty()) {
             let rows = project.rows(Thing::Layer(layer));

@@ -40,7 +40,33 @@ pub fn commands() -> Vec<Command> {
         nudge("layer.nudge_left_10", -10, |a| can_nudge(a, -10)),
         nudge("layer.nudge_right_10", 10, |a| can_nudge(a, 10)),
     ]);
+    out.extend(rows_of_one_value());
     out
+}
+
+/// The values with a key of their own in Composite, as in After Effects: alone, or beside what is open.
+fn rows_of_one_value() -> impl Iterator<Item = Command> {
+    let both = |param: &'static str, need: fn(&App) -> Result<(), Reason>| {
+        [
+            Command::looks(format!("timeline.show_{param}"), Need::Check(need), move |app| app.show_only(param)),
+            Command::looks(format!("timeline.add_{param}"), Need::Check(need), move |app| app.show_also(param)),
+        ]
+        .map(|c| c.in_panel(Panel::Timeline))
+    };
+    let all = [
+        both("position", |a| can_show(a, "position")),
+        both("scale", |a| can_show(a, "scale")),
+        both("rotation", |a| can_show(a, "rotation")),
+        both("opacity", |a| can_show(a, "opacity")),
+    ];
+    all.into_iter().flatten()
+}
+
+fn can_show(app: &App, param: &str) -> Result<(), Reason> {
+    crate::mode::in_composite(app)?;
+    Need::Layers.check(app)?;
+    when(!app.selected().is_empty(), "no_layer_selected")?;
+    when(app.can_show_value(param), "not_for_this_layer")
 }
 
 fn can_move(app: &App) -> Result<(), Reason> {

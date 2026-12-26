@@ -4,6 +4,7 @@
 
 use app_commands::keys::Panel;
 use app_commands::timeline::{Aim, Over};
+use app_commands::value_rows::{RowGroup, ValueRow};
 use app_commands::{App, Mode, Registry, TimelineTool, ViewRequest};
 use app_project::{LayerId, LayerKind, Name, Place, Span, Thing, TrackId};
 use app_time::Frame;
@@ -284,6 +285,91 @@ fn keyed_values_open_and_what_is_open_is_kept_as_a_search() {
     assert!(b.grey("timeline.save_search"), "it is there already");
     b.run("km.show_keyed");
     assert!(b.app.rows_of(&layer).is_empty());
+}
+
+/// The open rows of a layer by code name.
+fn rows(b: &Bench, layer: LayerId) -> Vec<String> {
+    let rows = b.app.rows_of(b.app.store.project().layer(layer).unwrap());
+    let name = |row: &ValueRow| match row {
+        ValueRow::Value { at, .. } => at.param.as_str().to_owned(),
+        ValueRow::Group { group, .. } => format!("{group:?}"),
+    };
+    rows.iter().map(name).collect()
+}
+
+#[test]
+fn one_value_opens_alone_or_beside_the_others_on_every_picked_layer() {
+    let mut b = Bench::new();
+    b.app.set_mode(Mode::Composite);
+    let all = b.clips;
+    b.pick(&[0, 1, 2]).run("timeline.show_position");
+    let has = |b: &Bench, wanted: &[&str]| all.iter().for_each(|l| assert_eq!(rows(b, *l), wanted));
+    has(&b, &["position"]);
+    b.run("timeline.show_scale");
+    has(&b, &["scale"]);
+    b.run("timeline.add_opacity").run("timeline.add_position");
+    has(&b, &["opacity", "position", "scale"]);
+    b.run("timeline.add_position");
+    has(&b, &["opacity", "scale"]);
+    b.run("timeline.show_opacity");
+    has(&b, &["opacity"]);
+    b.run("timeline.show_opacity");
+    has(&b, &[]);
+
+    // One has it and the others do not: it opens on all.
+    b.pick(&[0]).run("timeline.show_rotation");
+    b.pick(&[0, 1, 2]).run("timeline.show_rotation");
+    has(&b, &["rotation"]);
+    b.run("km.show_keyed");
+    has(&b, &[]);
+    b.pick(&[0]).run("timeline.add_scale");
+    b.pick(&[0, 1, 2]).run("timeline.add_scale");
+    has(&b, &["scale"]);
+
+    b.pick(&[]);
+    assert!(b.grey("timeline.show_position"), "nothing is picked");
+}
+
+#[test]
+fn a_whole_open_group_gives_way_to_one_value() {
+    let mut b = Bench::new();
+    b.app.set_mode(Mode::Composite);
+    b.app.open_group(b.clips[0], RowGroup::Transform, true);
+    b.pick(&[0]).run("timeline.show_position");
+    assert_eq!(rows(&b, b.clips[0]), ["position"]);
+}
+
+#[test]
+fn a_closed_track_opens_for_one_value_and_in_edit_there_are_none() {
+    let mut b = Bench::new();
+    assert!(b.grey("timeline.show_position") && b.grey("timeline.add_position"));
+    b.app.set_mode(Mode::Composite);
+    let low = b.app.store.project().layer(b.clips[0]).unwrap().track;
+    b.app.open_tracks(&[low], false);
+    b.pick(&[0]).run("timeline.show_position");
+    assert!(b.app.is_open(low));
+    b.app.open_tracks(&[low], false);
+    b.run("timeline.show_position");
+    assert!(rows(&b, b.clips[0]).is_empty() && !b.app.is_open(low), "closing a row opens no track");
+}
+
+#[test]
+fn a_layer_in_space_shows_its_depth_and_one_without_the_value_is_left_alone() {
+    let mut b = Bench::new();
+    b.app.set_mode(Mode::Composite);
+    b.pick(&[0]).run("layer.three_d").run("timeline.show_position");
+    assert_eq!(rows(&b, b.clips[0]), ["position", "position_z"]);
+    b.run("timeline.show_rotation");
+    assert_eq!(rows(&b, b.clips[0]), ["rotation", "rotation_x", "rotation_y"]);
+    b.run("layer.new_camera");
+    let camera = b.app.session.active.unwrap();
+    assert!(b.grey("timeline.show_opacity"), "a camera has none");
+    b.run("timeline.show_position");
+    let before = rows(&b, camera);
+    b.app.pick([camera, b.clips[0]]);
+    b.run("timeline.show_opacity");
+    assert_eq!(rows(&b, b.clips[0]), ["opacity"]);
+    assert_eq!(rows(&b, camera), before);
 }
 
 #[test]

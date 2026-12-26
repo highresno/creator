@@ -1,8 +1,8 @@
 //! Which key runs which command, per panel. Only keys in `approved-keys.tsv`, a list only Magnus adds to.
 //! One key per action. A plain key means the same verb in every panel; the panel under the pointer decides.
 
-use crate::App;
 use crate::timeline::Over;
+use crate::{App, Mode};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -179,6 +179,14 @@ pub const BINDINGS: &[KeyBinding] = &[
     KeyBinding { key: "F2", panels: NAMED, command: "layer.rename" },
     timeline("N", "timeline.groups"),
     timeline("U", "km.show_keyed"),
+    // S alone is among INSTEAD: picked keyframes come first.
+    timeline("P", "timeline.show_position"),
+    timeline("Shift+P", "timeline.add_position"),
+    timeline("Shift+S", "timeline.add_scale"),
+    timeline("R", "timeline.show_rotation"),
+    timeline("Shift+R", "timeline.add_rotation"),
+    timeline("O", "timeline.show_opacity"),
+    timeline("Shift+O", "timeline.add_opacity"),
     timeline("Shift+A", "timeline.search_values"),
     timeline("Alt+↑", "layer.track_up"),
     timeline("Alt+↓", "layer.track_down"),
@@ -250,6 +258,7 @@ pub const OTHER_KEYS: &[OtherKey] = &[
     },
     OtherKey { key: "I", panels: &[Panel::Timeline, Panel::Properties], words: "key_does.key_here" },
     OtherKey { key: "Z", panels: &[Panel::Viewer], words: "key_does.along_z" },
+    OtherKey { key: "S", panels: &[Panel::Timeline], words: "key_does.show_scale" },
     OtherKey { key: "Num 1", panels: &[Panel::Viewer], words: "key_does.front" },
 ];
 
@@ -271,6 +280,12 @@ struct Instead {
 
 const INSTEAD: &[Instead] = &[
     Instead { panel: Panel::Viewer, command: "view.actual_pixels", instead: "view.front", when: App::has_space },
+    Instead {
+        panel: Panel::Timeline,
+        command: "key.scale_selected",
+        instead: "timeline.show_scale",
+        when: |a| a.mode() == Mode::Composite && a.picked_keys().is_empty(),
+    },
     Instead { panel: Panel::Timeline, command: "layer.delete", instead: "layer.group_delete", when: over_groups },
     Instead {
         panel: Panel::Timeline,
@@ -333,7 +348,7 @@ pub fn key_of(command: &str) -> Option<&'static str> {
 mod tests {
     use super::{BINDINGS, INSTEAD, Panel, command_for, key_of};
     use crate::timeline::{Aim, Over};
-    use crate::{App, Registry};
+    use crate::{App, Mode, Registry};
     use app_time::Frame;
 
     #[test]
@@ -354,6 +369,24 @@ mod tests {
         for i in INSTEAD {
             assert!(registry.get(i.instead).is_some() && key_of(i.instead) == key_of(i.command));
         }
+    }
+
+    #[test]
+    fn s_scales_picked_keyframes_and_else_shows_scale_in_composite() {
+        let (mut app, registry) = (App::default(), Registry::default());
+        registry.run("layer.new_solid", &mut app).unwrap();
+        registry.run("key.position", &mut app).unwrap();
+        let now = |app: &App| command_for("S", Panel::Timeline, app);
+        app.set_mode(Mode::Composite);
+        assert_eq!(now(&app), Some("timeline.show_scale"));
+        let at = &app.target_values("position")[0];
+        app.session.keys = app.store.project().prop(at).unwrap().keys.iter().map(|k| k.id).collect();
+        assert_eq!(now(&app), Some("key.scale_selected"));
+        assert_eq!(command_for("Shift+S", Panel::Timeline, &app), Some("timeline.add_scale"));
+        app.session.keys.clear();
+        app.set_mode(Mode::Edit);
+        assert_eq!(now(&app), Some("key.scale_selected"));
+        assert_eq!(command_for("S", Panel::Viewer, &app), Some("layer.scale"));
     }
 
     #[test]

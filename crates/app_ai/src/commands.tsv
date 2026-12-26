@@ -361,12 +361,20 @@ time.prev_frame	yes
 time.set_end	yes
 time.set_start	yes
 time.start	yes
+timeline.add_opacity	no	it only changes what he sees
+timeline.add_position	no	it only changes what he sees
+timeline.add_rotation	no	it only changes what he sees
+timeline.add_scale	no	it only changes what he sees
 timeline.frame_all	no	it only changes what he sees
 timeline.frame_selected	no	it only changes what he sees
 timeline.groups	no	it only changes what he sees
 timeline.move	no	it waits for the pointer. Use move in change
 timeline.save_search	no	it only changes what he sees
 timeline.search_values	no	it only changes what he sees
+timeline.show_opacity	no	it only changes what he sees
+timeline.show_position	no	it only changes what he sees
+timeline.show_rotation	no	it only changes what he sees
+timeline.show_scale	no	it only changes what he sees
 tool.direct	no	it is a tool for the pointer
 tool.ellipse	no	it is a tool for the pointer
 tool.menu	no	it is a tool for the pointer
