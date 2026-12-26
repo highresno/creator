@@ -5,6 +5,7 @@
 //! nothing public returns a `&mut` to anything inside a project except an `Edit`.
 
 mod animation;
+mod bars;
 mod check;
 mod check_change;
 pub mod clip_time;
@@ -33,8 +34,10 @@ mod space;
 mod store;
 mod thing;
 mod value;
+mod vignette;
 
 pub use animation::{Driver, Expression, Handle, Key, Prop};
+pub use bars::CineBars;
 pub use clip_time::{ClipTime, FilmPlace, TimePoint};
 pub use ease::{Ease, Swing, SwingKind};
 pub use edit::{Between, CopyTo, Edit, Laid, Lands, SwapTo};
@@ -64,3 +67,4 @@ pub use space::{Focus, LARGEST_BLUR};
 pub use store::{Place, Request, Step, Store, StoreId};
 pub use thing::{Address, Home, Thing, ThingKind};
 pub use value::{Value, ValueKind};
+pub use vignette::Vignette;

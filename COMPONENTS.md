@@ -50,6 +50,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | New masks and paintings, sharing one, what it moves with, who uses it | `App::link_drawn`, `give_new_drawn`, `give_own_drawn`, `set_mask_parent`, `mask_users` | `crates/app_commands/src/mask_cmds.rs` |
 | Where something new that he draws lands | `App::draw_target`, `Drawing::put` | `crates/app_commands/src/drawing/make.rs` |
 | Snapping while drawing | `App::snap_point` | `crates/app_commands/src/drawing/snap.rs` |
+| What an effect counts from, and from there to the comp | `Eval::effect_area` | `crates/app_project/src/flare.rs` |
+| The form of a vignette, and its light in a shader | `Vignette`, `vignette` | `crates/app_project/src/vignette.rs`, `crates/app_render/src/shaders/effect_parts.wgsl` |
 | Lines, points and handles over the picture | `Overlay` | `crates/app_panels/src/viewer_tools/overlay.rs` |
 | The picked layers an action works on | `App::targets`, `App::target_values` | `crates/app_commands/src/app.rs` |
 | Greying something out | `Registry::why_not` | `crates/app_commands/src/registry.rs` |

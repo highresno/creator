@@ -23,6 +23,8 @@ pub(crate) struct Around {
     pub seen: Option<[f64; 4]>,
     /// From pixels of the picture to pixels of the comp.
     pub to_comp: Mat3,
+    /// How large the comp is.
+    pub comp: [f64; 2],
 }
 
 /// Which of the effects of a layer.
@@ -61,6 +63,8 @@ impl Stage<'_> {
             moment,
             area: around.area,
             seen,
+            to_comp: around.to_comp,
+            comp: around.comp,
             on_adjustment,
             on_shape: false,
             whole: matches!(part, Part::Whole(_)),
@@ -249,8 +253,16 @@ impl Stage<'_> {
                 self.passes.draw(shader!("layer"), &rows, &[], Onto::Nothing, &texture);
                 Picture { texture, ..frame.clone() }
             };
-            let setting =
-                Setting { moment, area: frame.edges(), seen: None, on_adjustment: true, on_shape: true, whole: false };
+            let setting = Setting {
+                moment,
+                area: frame.edges(),
+                seen: None,
+                to_comp: Mat3::IDENTITY,
+                comp: frame.covers(),
+                on_adjustment: true,
+                on_shape: true,
+                whole: false,
+            };
             let Some(after) = effects::draw(self.passes, self.eval, item, &start, setting) else { continue };
             // As much of it, and inside the same mask, as on what lies below.
             let mask = self.mask(item, moment, &after, &Mat3::IDENTITY);

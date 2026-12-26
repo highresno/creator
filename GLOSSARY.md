@@ -33,6 +33,10 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `reflection` | One of the shapes in a lens flare: light thrown back by two surfaces of glass. It is called by those two | `crates/app_lens/src/plan.rs` |
 | `lamp` | Where the light of a flare comes from | same |
 | `squeezed` | A lens with cylinders in front, which films a wider picture. He reads "Anamorphic" | `crates/app_lens/src/design.rs` |
+| `cine_bars` | The effect that lays bars over and under the picture, or beside it. He reads "Cinebar" | `crates/app_project/src/bars.rs`, `crates/app_render/src/effects/framing.rs` |
+| `free` (of bars) | What the bars leave of the frame | same |
+| `midpoint` (of a vignette) | How far in its line lies. He drags the line | `crates/app_project/src/vignette.rs` |
+| `framing` | What goes around the picture: these two effects, and what he can drag of them in the viewer | `crates/app_commands/src/drawing/framing.rs` |
 | `numbers` (of a film) | What the camera wrote, before it is made into light | `crates/app_render/src/films/numbers.rs` |
 | `ink` | What an outline is filled or stroked with: a colour or a gradient | `crates/app_geom/src/draw.rs` |
 | `pen` | How a stroke goes: width, side, corners, ends, dashes | same |

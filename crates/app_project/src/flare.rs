@@ -63,20 +63,29 @@ fn light_of([r, g, b, _]: [f64; 4]) -> [f64; 3] {
 }
 
 impl Eval<'_> {
+    /// What the effects of a layer count from: left, top, right, bottom of its picture, and from there to the comp. Of an
+    /// adjustment layer that is the comp itself.
+    pub fn effect_area(&self, layer: &Layer, moment: Moment) -> Option<([f64; 4], Mat3)> {
+        let area = match layer.kind {
+            LayerKind::Adjustment => {
+                let [w, h] = self.project().comp_of(Thing::Layer(layer.id))?.size.map(f64::from);
+                return Some(([0.0, 0.0, w, h], Mat3::IDENTITY));
+            }
+            LayerKind::Solid => {
+                let [w, h] = self.pair(Thing::Layer(layer.id), "solid_size", moment);
+                [0.0, 0.0, w, h]
+            }
+            _ => self.layer_box(layer.id, moment.frame)?,
+        };
+        Some((area, self.layer_matrix(layer.id, moment)))
+    }
+
     /// `None` = the layer has no size to have a middle in.
     pub fn lens_flare(&self, layer: &Layer, item: &Item, moment: Moment) -> Option<LensFlare> {
         let comp = self.project().comp_of(Thing::Layer(layer.id))?;
         let values = self.values(Thing::Item(item.id), moment);
-        let on_comp = layer.kind == LayerKind::Adjustment;
-        let ([left, top], [w, h]) = match layer.kind {
-            LayerKind::Adjustment => ([0.0; 2], comp.size.map(f64::from)),
-            LayerKind::Solid => ([0.0; 2], self.pair(Thing::Layer(layer.id), "solid_size", moment)),
-            _ => {
-                let [left, top, right, bottom] = self.layer_box(layer.id, moment.frame)?;
-                ([left, top], [right - left, bottom - top])
-            }
-        };
-        let to_comp = if on_comp { Mat3::IDENTITY } else { self.layer_matrix(layer.id, moment) };
+        let ([left, top, right, bottom], to_comp) = self.effect_area(layer, moment)?;
+        let [w, h] = [right - left, bottom - top];
         let middle = [left + w / 2.0, top + h / 2.0];
         let scale = w.max(h) / FILM;
         if scale <= 0.0 || !scale.is_finite() {

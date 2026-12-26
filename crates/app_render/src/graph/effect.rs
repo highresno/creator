@@ -12,6 +12,7 @@ use crate::compose::Stage;
 use crate::effects::{self, Given, NumbersOn, Setting};
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
+use crate::stack::Around;
 use app_project::graph::{Carried, IN, Socket, Spot};
 use app_project::schema::{PIN_TRACE, ParamSpec, Sizes, Unit};
 use app_project::{Family, Item, Project, Thing, Value, schema};
@@ -173,11 +174,19 @@ impl Walk<'_, '_> {
         let more: Vec<_> = pictures.iter().map(|(name, made)| (*name, made.key)).collect();
         let read: Vec<_> = numbers.iter().map(|(param, part, map)| (*param, *part, map.key)).collect();
         let key = key_of(&(kind, before.key, Written(&values), maps, more, read, Exact(&[frame])));
-        let area = self.site.around.area;
+        let Around { area, to_comp, comp, .. } = self.site.around;
+        let key = if effects::follows_comp(kind) {
+            let [a, b, c] = to_comp.0;
+            key_of(&(key, Exact(&[a, b, c].concat()), Exact(&comp)))
+        } else {
+            key
+        };
         let setting = Setting {
             moment,
             area,
             seen: None,
+            to_comp,
+            comp,
             on_adjustment: is_adjustment(self.site.layer),
             on_shape: false,
             whole: false,

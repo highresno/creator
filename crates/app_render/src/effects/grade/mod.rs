@@ -8,6 +8,7 @@ use super::tools::{Outside, Sides, wider};
 use crate::passes::{Onto, Passes, Shader, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
+use app_project::Vignette;
 use app_project::content::{CurveLine, Curves};
 use app_project::schema::MIXED;
 use std::sync::{Arc, LazyLock};
@@ -192,13 +193,15 @@ fn colors(effect: &mut Effect<'_>, picture: &Picture, long: f64, set: &Set) -> P
     let lines = has_lines.then(|| lines(effect, set));
     let flag = |on: bool| f64::from(u8::from(on));
     let [w, h] = effect.size();
+    let [much, begins, round, soft] = set.vignette;
+    let Vignette { half, power, edge, .. } = Vignette::new([w, h], begins, round, soft);
     let mut rows = vec![
         [set.clarity, set.texture, set.contrast, set.vibrance],
         [set.saturation, set.whites, set.blacks, flag(set.curves.is_some())],
         [flag(set.mixer.is_some()), flag(set.wheels.is_some()), 0.15 + set.blending * 0.35, set.balance * 0.25],
-        set.vignette,
+        [half[0], half[1], power, much],
         effect.sides_in(picture),
-        [w, h, 0.0, 0.0],
+        [w, h, edge[0], edge[1]],
     ];
     rows.extend(set.mixer.unwrap_or_default());
     rows.extend(set.wheels.unwrap_or_default());

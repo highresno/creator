@@ -24,6 +24,9 @@ pub static COMMON: &[ParamSpec] = &[
 /// These have only their own values. Transform moves the whole picture, and half a move is a double picture.
 pub static WITHOUT_COMMON: &[&str] = &["mask", "transform"];
 
+/// Bars over and under the picture, or beside it. They belong to the frame of the comp, not to the layer they are on.
+pub const CINE_BARS: &str = "cine_bars";
+pub const VIGNETTE: &str = "vignette";
 pub const DENOISE: &str = "denoise";
 /// Cleans what is seen of a layer. It also gets the layer as it is without anything cutting it.
 pub const CLEAN_MATTE: &str = "clean_matte";
@@ -102,6 +105,9 @@ const KEY_BALANCE: ParamSpec = part("key_balance", 0.5);
 const CLIP: ParamSpec = ParamSpec::switch("clip", true);
 /// Not cut there, the blur runs on until there is nothing left of it.
 const EDGES: ParamSpec = edges("extend").counts_when(Shown::Used("clip"));
+/// The shapes of a film: width_height, or how many times as wide as high.
+const BARS_FORMATS: &[&str] = &["2_39", "2_35", "2_00", "1_85", "16_9", "4_3", "1_1", "9_16", "own"];
+const BARS_OWN: Shown = Shown::Is("bars_format", &["own"]);
 /// No tint.
 const GREY: [f64; 4] = [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0, 1.0];
 const WHITE: [f64; 4] = [1.0; 4];
@@ -141,6 +147,8 @@ const MAIN: &[(&str, &str)] = &[
     ("mirror_tile", "tiles"),
     ("pixelate", "pixel_size"),
     ("crop", "crop_left"),
+    (CINE_BARS, "bars_amount"),
+    (VIGNETTE, "vignette"),
     ("gradient", "ramp_size"),
     ("shape", "shape_size"),
     ("checker", "check_size"),
@@ -432,6 +440,30 @@ pub static EFFECTS: &[ItemSpec] = &[
             pixels("crop_right", 0.0).at_least(0.0),
             pixels("crop_bottom", 0.0).at_least(0.0),
             pixels("crop_feather", 0.0).range(0.0, 2000.0),
+        ],
+    },
+    ItemSpec {
+        key: CINE_BARS,
+        category: "generate",
+        params: &[
+            ParamSpec::choice("bars_format", BARS_FORMATS, "2_39"),
+            ParamSpec::number("bars_ratio", 2.39).at_least(0.1).feel(0.01, 0.1, 2).when(BARS_OWN),
+            percent("bars_amount", 100.0, 0.0, 100.0),
+            ParamSpec::color("bars_color", BLACK),
+        ],
+    },
+    // The first four are those of Grade: the same numbers give the same picture.
+    ItemSpec {
+        key: VIGNETTE,
+        category: "filter",
+        params: &[
+            ParamSpec::number("vignette", -50.0).range(-100.0, 100.0).feel(0.5, 5.0, 0),
+            percent("vignette_midpoint", 50.0, 0.0, 100.0),
+            ParamSpec::number("vignette_roundness", 0.0).range(-100.0, 100.0).feel(0.5, 5.0, 0),
+            percent("vignette_feather", 50.0, 0.0, 100.0),
+            CENTER,
+            CENTER_LINKED,
+            ParamSpec::color("vignette_color", BLACK),
         ],
     },
     // ---------- the whole picture ----------

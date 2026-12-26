@@ -761,3 +761,7 @@ command.trace.outlines	7	not_verified	app_commands/tests/every_command.rs::white
 command.trace.reference	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.trace.vertical	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 effect.grade	7	not_verified	app_render/tests/pictures/grade.rs::exposure_and_white_balance_are_about_light
+effect.cine_bars	7	not_verified	app_render/tests/pictures/framing.rs::bars_stay_in_the_frame_when_the_layer_is_moved_made_smaller_and_turned
+effect.vignette	7	not_verified	app_render/tests/pictures/framing.rs::a_vignette_takes_light_away_at_the_corners_and_leaves_the_middle
+command.nodes.add_cine_bars	7	not_verified	app_render/tests/pictures/framing.rs::bars_on_an_adjustment_layer_and_in_a_graph_are_the_same
+command.nodes.add_vignette	7	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick

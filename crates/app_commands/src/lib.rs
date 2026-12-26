@@ -96,8 +96,8 @@ pub use command::{ActsOn, Command, Refused};
 pub use comp_cmds::Tabs;
 pub use cutouts::Cutouts;
 pub use drawing::{
-    CutoutMark, DragView, DrawnKind, Edges, FlareView, GradientLine, GuideLine, HeldKeys, HintLine, Landed, Pointer,
-    Pressed, RangeHandle, SeenReflection, Target, ToolDrag, ToolShape, Under, drawings_on,
+    CutoutMark, DragView, DrawnKind, Edges, FlareView, FramingView, GradientLine, GuideLine, HeldKeys, HintLine,
+    Landed, Pointer, Pressed, RangeHandle, SeenReflection, Target, ToolDrag, ToolShape, Under, drawings_on,
 };
 pub use drop_media::{Dropped, Landing};
 pub use ease_shelf::{EaseShelf, KeptEase, SOFT as SOFT_EASE};

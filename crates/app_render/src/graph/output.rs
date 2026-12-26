@@ -29,7 +29,7 @@ fn area([w, h]: [u32; 2]) -> [f64; 4] {
 }
 
 fn on_canvas(size: [u32; 2]) -> Around {
-    Around { area: area(size), seen: None, to_comp: Mat3::IDENTITY }
+    Around { area: area(size), seen: None, to_comp: Mat3::IDENTITY, comp: size.map(f64::from) }
 }
 
 impl Stage<'_> {
