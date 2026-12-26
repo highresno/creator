@@ -4,6 +4,7 @@ use crate::cover;
 use crate::edges::Around;
 use crate::fault::CutoutFault;
 use crate::film::Film;
+use crate::films::Marked;
 use crate::model::follow::{Follower, Found, Trail};
 use crate::model::hair::{Hair, Strand};
 use crate::model::net::Runtime;
@@ -39,6 +40,7 @@ pub(crate) struct Job {
     pub frames: [i64; 2],
     /// Where he looks. That side is made first.
     pub near: i64,
+    pub mark: Marked,
 }
 
 /// The edge of something that is cut out already, in one picture. What is known of it lies on the shelf.
@@ -90,7 +92,7 @@ impl Models {
 
     /// Makes what is missing. What was made before it was stopped is kept.
     pub fn run(&mut self, job: &Job, tell: Tell<'_>) -> Result<(), CutoutFault> {
-        let mark = job.order.mark()?;
+        let mark = job.mark.of(job.order.mark()?);
         let plan = Plan::new(&job.order, &mark).ok_or(CutoutFault::Canceled)?;
         plan.all_keys().for_each(|keys| {
             self.places.store.shelf(&keys.found).used();

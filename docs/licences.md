@@ -10,6 +10,7 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `winit` | The sign of the app on the taskbar; `eframe` has its window from it | Apache-2.0 |
 | `crc32fast` | The sums in the file the Claude app installs | MIT or Apache-2.0 |
 | `sha2` | Checks that an update is the file that was built | MIT or Apache-2.0 |
+| `zip` | A project file with finished cutouts in it | MIT |
 | `trash` | Putting files in the Recycle Bin | MIT |
 | `winsafe` | Which drives Windows has, their names and free space | MIT |
 | Hugeicons Free 4.5.0 | The icons (`app_ui_kit/src/icons.txt`) | MIT |

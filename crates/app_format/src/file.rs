@@ -1,9 +1,10 @@
+use crate::boxed::{self, Piece};
 use crate::upgrade::{FORMAT, upgrade};
 use crate::{EXTENSION, FileError};
 use app_project::{Project, Store};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 /// What an autosave and the work from last time know about themselves. Nothing of it stands in a project file.
@@ -84,13 +85,29 @@ pub fn read(text: &str) -> Result<Opened, FileError> {
 }
 
 pub fn open(path: &Path) -> Result<Opened, FileError> {
-    read(&fs::read_to_string(path)?)
+    read(&text_of(path)?)
+}
+
+fn text_of(path: &Path) -> Result<String, FileError> {
+    String::from_utf8(boxed::bytes_of(path)?).map_err(|e| FileError::Unreadable(e.to_string()))
 }
 
 /// Saves so that the file is always whole: written beside it, read back, and only then put in its place.
 /// A file in an older format is kept as `name.format-1.create` first.
 pub fn save(project: &Project, path: &Path) -> Result<(), FileError> {
     put(&write(project)?, path)
+}
+
+/// The same with what goes along with it. `before` = a file that has some of it already: it is taken from
+/// there.
+pub fn save_with(project: &Project, pieces: &[Piece], before: Option<&Path>, path: &Path) -> Result<(), FileError> {
+    let text = write(project)?;
+    if pieces.is_empty() {
+        return put(&text, path);
+    }
+    read(&text)?;
+    keep_old_format(path)?;
+    write_whole_by(path, |file| boxed::write(file, &text, pieces, before), |beside| boxed::check(beside, &text))
 }
 
 /// The same for the work itself, with what is known about it.
@@ -106,12 +123,21 @@ fn put(text: &str, path: &Path) -> Result<(), FileError> {
 
 /// All or nothing, also when the power goes or the disk is full. For every file of the app that is written over.
 pub fn write_whole(path: &Path, what: impl AsRef<[u8]>) -> Result<(), FileError> {
+    write_whole_by(path, |file| file.write_all(what.as_ref()), |_| Ok(()))
+}
+
+/// `is_good` looks at it before it takes the place of the old one.
+fn write_whole_by(
+    path: &Path,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+    is_good: impl FnOnce(&Path) -> io::Result<()>,
+) -> Result<(), FileError> {
     let beside = with_ending(path, "saving");
     let written = File::create(&beside).and_then(|mut file| {
-        file.write_all(what.as_ref())?;
+        write(&mut file)?;
         file.sync_all()
     });
-    if let Err(why) = written.and_then(|()| fs::rename(&beside, path)) {
+    if let Err(why) = written.and_then(|()| is_good(&beside)).and_then(|()| fs::rename(&beside, path)) {
         // Half a file helps nobody and takes room on a disk that may be full.
         let _ = fs::remove_file(&beside);
         return Err(why.into());
@@ -120,7 +146,7 @@ pub fn write_whole(path: &Path, what: impl AsRef<[u8]>) -> Result<(), FileError>
 }
 
 fn keep_old_format(path: &Path) -> Result<(), FileError> {
-    let Ok(text) = fs::read_to_string(path) else { return Ok(()) };
+    let Ok(text) = text_of(path) else { return Ok(()) };
     let old = serde_json::from_str::<Head>(&text).map(|h| h.format);
     if let Ok(format) = old
         && format < FORMAT

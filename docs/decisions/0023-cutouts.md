@@ -15,7 +15,7 @@ drawn shape in it too it is a mask with a list of parts. After a cut both halves
 ## How
 
 - The part (`cutout`) holds the layer of the film and the strokes: frame of the film, in or out, size, points in pixels of the
-  film. The result is NOT in the project. It is worked out from the film as it is on the disk, before any effect, and kept in
+  film. The result is NOT in the project itself, only beside it in the same file. It is worked out from the film as it is on the disk, before any effect, and kept in
   the folder `cutouts` beside the settings. Its name there is made of the file, the strokes and the versions of the models, so
   undo finds the old one again. All of it may take 100 GB; then the ones not used for longest go, and can be made again. **Lock** (`frozen`) keeps
   a copy that never goes by itself, and locks the strokes.
@@ -40,6 +40,19 @@ drawn shape in it too it is a mask with a list of parts. After a cut both halves
 - `app_frames` stores the frames. It knows nothing of cutouts: the next thing that takes long for each frame of a film uses it too.
 - Before a frame is ready the layer is shown as if the part was not there while he has the tool, and an older result of the same frame
   stands until the new one comes. An export waits for the right one, and says so when it can not be made.
+
+## In the project file
+
+Magnus wants what is finished to follow the project (2026-12-26). Every finished frame that the project shows, of locked and unlocked
+ones, goes into his file when it is written (0004); a few minutes later when more is finished, and when he leaves the project. Only the
+finished edge, 40 to 70 KB a frame at 1920 wide, about 17 MB for 10 seconds. What the models remember is not there: a new stroke on another
+computer follows the film from the start once more. A project without a file has them only in the app's folder.
+
+- A name on the disk is made of the film's date too, and a copy of the film may have another. So the file says which film each was made of
+  and has a sign of what is in it (`look_of`: 64 places of 64 KB, or 5 of 4 KB in each picture of a row). A film with the same name, length and sign is the same film, and then
+  the old names count (`films.rs`). A film that was changed is another one, and all is made again.
+- When the film can not be found, or the app's folder was emptied, what the file had already stays in it.
+- Not in it: assets in the library, and what is outside the range of the comp.
 
 ## Only for private use
 

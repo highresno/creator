@@ -1,6 +1,7 @@
 //! His own project file: how the app writes to it without taking anything from anyone, and whether it is still as the app
 //! left it.
 
+use crate::along::Along;
 use crate::kept_files::keep_earlier;
 use app_commands::file_names::free;
 use app_format::{FileError, Opened};
@@ -39,19 +40,28 @@ pub struct ToFile {
     pub project: Arc<Project>,
     /// Where the file as it was is kept.
     pub earlier: PathBuf,
+    pub along: Along,
 }
 
 impl ToFile {
     pub fn write(&self) -> Result<InFile, FileError> {
         let there = sign_of(&self.file);
-        if there.is_some() && self.project.same_content(&self.written) {
+        let is_changed = there.is_some() && self.sign.is_some() && there != self.sign;
+        let is_same = there.is_some() && self.project.same_content(&self.written);
+        if is_same && (is_changed || self.along.is_all_in(&self.project, &self.file)) {
             return Ok(InFile::Yes(self.sign.clone()));
         }
-        if there.is_some() && self.sign.is_some() && there != self.sign {
+        if is_changed {
             log::warn!("{} was changed by someone else, so it is left alone", self.file.display());
             return Ok(InFile::ChangedElsewhere);
         }
-        write_over(&self.earlier, &self.file, &self.project).map(InFile::Yes)
+        // More of what goes along is no other work. But the same project may be written in other words now, when something
+        // in it was not known here.
+        if there != Some(self.coming_sign()?) {
+            keep_earlier(&self.earlier, &self.file);
+        }
+        self.along.save(&self.project, Some(&self.file), &self.file)?;
+        Ok(InFile::Yes(sign_of(&self.file)))
     }
 
     /// The sign the file will have when it is written.
@@ -60,22 +70,13 @@ impl ToFile {
     }
 }
 
-/// The file that was there is kept as it was: without a Save he can not choose that. Gives the sign of the new one.
-pub fn write_over(earlier: &Path, file: &Path, project: &Project) -> Result<Option<String>, FileError> {
-    if file.exists() {
-        keep_earlier(earlier, file);
-    }
-    app_format::save(project, file)?;
-    Ok(sign_of(file))
-}
-
 pub fn changed(file: &Path) -> Option<SystemTime> {
     fs::metadata(file).and_then(|m| m.modified()).ok()
 }
 
-/// `None` = there is no such file now.
+/// Of the project in it, not of what goes along with it. `None` = there is no such file now.
 pub fn sign_of(file: &Path) -> Option<String> {
-    fs::read(file).ok().map(|bytes| sign(&bytes))
+    app_format::bytes_of(file).ok().map(|bytes| sign(&bytes))
 }
 
 fn sign(bytes: &[u8]) -> String {
@@ -83,7 +84,7 @@ fn sign(bytes: &[u8]) -> String {
 }
 
 /// Is the project file still as it was when the app left it? `when` the work was written, for work without a sign.
-pub fn belongs_to(work: Opened, when: Option<SystemTime>, news: &mut Vec<&'static str>) -> Taken {
+pub fn belongs_to(work: Opened, when: Option<SystemTime>, along: &Along, news: &mut Vec<&'static str>) -> Taken {
     let Opened { store, about, .. } = work;
     let Some(file) = about.work_on else { return Taken { store, ..Taken::default() } };
     let there = sign_of(&file);
@@ -108,7 +109,7 @@ pub fn belongs_to(work: Opened, when: Option<SystemTime>, news: &mut Vec<&'stati
             news.push("message.file_changed_elsewhere");
             let own = free(&file);
             log::warn!("{} has other work in it: this goes on as {}", file.display(), own.display());
-            match app_format::save(store.project(), &own) {
+            match along.save(store.project(), Some(&file), &own) {
                 Ok(()) => {
                     let (sign, written) = (sign_of(&own), Arc::clone(store.project()));
                     Taken { store, file: Some(own), sign, written }

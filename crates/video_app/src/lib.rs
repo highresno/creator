@@ -1,6 +1,7 @@
 //! The window: opens it, hands the panels their desk, shows what the engine makes, and looks after the work on disk.
 
 mod ai;
+mod along;
 mod beside;
 mod choosing;
 mod clock;

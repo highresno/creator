@@ -57,6 +57,8 @@ pub struct Window {
     pub(crate) come_along: Vec<PathBuf>,
     /// The light copies stand still.
     copies_wait: bool,
+    /// Roto brushes begin when what came along in his file is taken out of it.
+    cutouts_wait: Option<CutoutSetup>,
     /// He has said that it may lose what it can not keep.
     pub(crate) may_close: bool,
     pub(crate) going: Option<Going>,
@@ -136,6 +138,7 @@ impl Window {
             is_closing,
             moving: None,
             copies_wait: false,
+            cutouts_wait: None,
             may_close: false,
             going: None,
             leaving: Leaving::default(),
@@ -143,9 +146,8 @@ impl Window {
         if let Some(setup) = scenes {
             window.link_scenes(&cc.egui_ctx, setup);
         }
-        if let Some(setup) = cutouts {
-            window.link_cutouts(setup);
-        }
+        window.cutouts_wait = cutouts;
+        window.look_after_cutouts();
         if let Some(folder) = clean {
             window.link_clean(CleanSetup { folder, most_bytes: CLEAN_BYTES });
         }
@@ -216,6 +218,15 @@ impl Window {
         self.desk.app.cutouts.start(link);
     }
 
+    /// Not before what came along in his file is there: else it would be made again.
+    fn look_after_cutouts(&mut self) {
+        if self.work.as_ref().is_none_or(WorkFile::is_taken_in)
+            && let Some(setup) = self.cutouts_wait.take()
+        {
+            self.link_cutouts(setup);
+        }
+    }
+
     /// The way to clean copies of films. Without it noise is taken out when it is seen.
     pub fn link_clean(&mut self, setup: CleanSetup) {
         if let (Some(picture), Some(pool)) = (&mut self.picture, self.desk.app.files.pool()) {
@@ -246,6 +257,7 @@ impl Window {
     fn keep_work(&mut self, ctx: &Context) {
         self.film_queue.keep(&self.desk.app.films);
         if let Some(work) = &mut self.work {
+            work.made = self.desk.app.cutouts.link().map_or(0, |link| link.count());
             if let Some(wait) = work.keep(&self.desk.app.store) {
                 ctx.request_repaint_after(wait);
             }
@@ -393,6 +405,8 @@ fn has_proved_itself(alive: Duration, is_shown: bool) -> bool {
 
 /// While something waits to be done and nobody touches the app.
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
+/// What came along in his file is being taken out of it.
+const TAKEN_IN_SOON: Duration = Duration::from_millis(50);
 
 /// The memory for decoded pictures: some seconds of 4K.
 const PICTURE_BYTES: usize = 3 << 30;
@@ -447,8 +461,14 @@ impl eframe::App for Window {
             ai.look(&mut self.desk.app, ctx, &|| picture.as_ref().map(EnginePicture::gpu));
         }
         self.desk.app.clock = clock::now();
-        let picture = &self.picture;
-        self.films.look(&mut self.desk.app, ctx, || picture.as_ref().map(EnginePicture::gpu));
+        self.look_after_cutouts();
+        if self.cutouts_wait.is_some() {
+            ctx.request_repaint_after(TAKEN_IN_SOON);
+        } else {
+            // A film made now would be without them.
+            let picture = &self.picture;
+            self.films.look(&mut self.desk.app, ctx, || picture.as_ref().map(EnginePicture::gpu));
+        }
         if let Some(picture) = &mut self.picture {
             picture.look_ahead(&self.desk.app, self.films.is_busy());
         }
