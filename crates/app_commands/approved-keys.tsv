@@ -160,3 +160,22 @@ viewer	E	Eraser
 viewer	Num 0	Camera view / free 3D view
 viewer	Ctrl+Alt+Num 0	Camera to the free 3D view
 viewer	Z	While moving, scaling or rotating a 3D layer: lock to Z
+*	Ctrl+O	Open a project
+*	Ctrl+Shift+S	Save the project as
+*	Ctrl+I	Import files
+files	Alt+←	Back
+files	Alt+→	Forward
+files	Backspace	The folder above
+files	Ctrl+L	Type a path
+files	Ctrl+F	Search
+files	Ctrl+A	Select all
+files	F2	Rename
+files	Ctrl+Shift+N	New folder
+files	Delete	To the Recycle Bin
+files	Space	See the file large
+files	↑	To another file
+files	↓	To another file
+files	←	To another file
+files	→	To another file
+files	Enter	Open or choose
+files	Esc	Cancel

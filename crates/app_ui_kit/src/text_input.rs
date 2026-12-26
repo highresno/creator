@@ -185,7 +185,8 @@ pub(crate) fn code_at_rest(ui: &Ui, rect: Rect, text: &str, on: bool) -> (std::s
     (galley, inside.min)
 }
 
-fn mark_all(ui: &Ui, id: Id, letters: usize) {
+/// All that stands in the field is chosen, so that what he writes takes its place.
+pub fn mark_all(ui: &Ui, id: Id, letters: usize) {
     use egui::text::{CCursor, CCursorRange};
     let mut state = TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
     state.cursor.set_char_range(Some(CCursorRange::two(CCursor::new(0), CCursor::new(letters))));

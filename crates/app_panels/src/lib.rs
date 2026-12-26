@@ -7,6 +7,7 @@ mod corner;
 mod docking;
 mod easing;
 mod export;
+mod files;
 mod kept;
 mod label_menu;
 mod layer_menus;

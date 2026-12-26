@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+app_browse.workspace = true
 app_media.workspace = true
 app_project.workspace = true
 app_time.workspace = true

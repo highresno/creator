@@ -3,6 +3,7 @@
 use crate::docking::Layouts;
 use crate::properties::PartList;
 use crate::shell::Shell;
+use app_commands::browse::BrowseKept;
 use app_commands::value_search::SavedSearch;
 use app_commands::{ExportChoice, Habits, MediaView, Mode, Preferences, Shelf, ViewSettings};
 use app_project::CompId;
@@ -29,6 +30,8 @@ pub struct Kept {
     pub export: ExportChoice,
     pub export_at: Option<[f32; 2]>,
     pub scenes_at: Option<[f32; 2]>,
+    /// The window for files.
+    pub browse: BrowseKept,
     /// The list in Properties.
     pub part_list: PartList,
     /// Rulers, guides and what else the viewer shows.
@@ -87,6 +90,7 @@ impl Kept {
             settings_at,
             export_at,
             scenes_at,
+            browse: self.browse.sound(),
             shelf: self.shelf.sound(),
             timeline: self.timeline.sound(),
             ..self
@@ -109,6 +113,7 @@ impl Shell {
             export: desk.app.export.choice.clone(),
             export_at: self.export.0.dialog.at.map(Into::into),
             scenes_at: self.scenes.0.dialog.at.map(Into::into),
+            browse: desk.app.browse.kept.in_window(self.files.dialog.at.map(Into::into)),
             part_list: self.properties.list,
             view: ViewSettings { clean: false, picked_guide: None, ..desk.app.session.view.clone() },
             timeline: KeptTimeline {
@@ -127,6 +132,8 @@ impl Shell {
         self.settings.dialog.at = kept.settings_at.map(Into::into);
         self.export.0.dialog.at = kept.export_at.map(Into::into);
         self.scenes.0.dialog.at = kept.scenes_at.map(Into::into);
+        self.files.dialog.at = kept.browse.window_at.map(Into::into);
+        desk.app.browse.kept = kept.browse;
         self.properties.list = kept.part_list;
         desk.app.preferences = kept.preferences;
         desk.app.shelf = kept.shelf;

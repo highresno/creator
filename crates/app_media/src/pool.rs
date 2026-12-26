@@ -6,6 +6,7 @@ use crate::error::MediaError;
 use crate::picture::Picture;
 use crate::reader::{Groups, PictureReader};
 use crate::still::read_still;
+use app_browse::below;
 use app_project::MediaKind;
 use app_time::Frame;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -75,6 +76,11 @@ struct State {
     /// Being read right now.
     busy: HashSet<Want>,
     files: HashMap<(Arc<Path>, Purpose), OpenFile>,
+    /// Nothing in these is read: they are being moved, and Windows does not move a folder with an open file in it.
+    held: Vec<PathBuf>,
+    /// The files of the project. Only these get light copies: he may look through folders full of others. `None` = nobody
+    /// has said which.
+    own: Option<HashSet<PathBuf>>,
     closing: bool,
 }
 
@@ -183,6 +189,35 @@ impl MediaPool {
         state.cache.retain(|want, _| wanted(&want.path));
         state.wishes.retain(|(want, _)| wanted(&want.path));
         state.count_bytes();
+    }
+
+    /// Lets go of all in these files and folders, and leaves them alone until [`MediaPool::release`].
+    /// These are the files of the project now.
+    pub(crate) fn own_these(&self, paths: HashSet<PathBuf>) {
+        let mut state = self.shared.lock();
+        let before = state.own.replace(paths);
+        // One he has looked at before it came into the project is looked into again, and may then get its copy.
+        if let State { own: Some(own), files, .. } = &mut *state {
+            let is_new = |path: &Path| own.contains(path) && before.as_ref().is_some_and(|b| !b.contains(path));
+            files.retain(|(path, _), _| !is_new(path));
+        }
+    }
+
+    pub(crate) fn hold(&self, paths: &[PathBuf]) {
+        let mut state = self.shared.lock();
+        state.held.extend_from_slice(paths);
+        let is_held = |path: &Path| paths.iter().any(|held| below(path, held));
+        let gone: Vec<_> = state.files.keys().filter(|(path, _)| is_held(path)).map(|(path, _)| path.clone()).collect();
+        state.files.retain(|(path, _), _| !is_held(path));
+        drop(state);
+        for path in gone {
+            self.shared.copies.iter().for_each(|copies| copies.forget(&path));
+        }
+    }
+
+    pub(crate) fn release(&self) {
+        self.shared.lock().held.clear();
+        self.shared.changed.notify_all();
     }
 
     /// Lets go of a file: it was changed or replaced, or could not be read and is back.
@@ -350,6 +385,9 @@ impl Shared {
 
     /// Takes the reader that comes there soonest. `None`: somebody reads this already, or is on the way there.
     fn begin(&self, state: &mut State, want: &Want) -> Option<Job> {
+        if state.held.iter().any(|held| below(&want.path, held)) {
+            return None;
+        }
         let light = match want.purpose {
             Purpose::Watch => self.copies.as_ref().and_then(|c| c.ready(&want.path)),
             Purpose::Export => None,
@@ -452,6 +490,7 @@ impl Shared {
                     (want.purpose, &self.copies, details.facts.kind)
                     // A copy has no room for light above white.
                     && details.color_profile != Some("linear")
+                    && self.lock().own.as_ref().is_none_or(|own| own.contains(&*want.path))
                 {
                     copies.want(&want.path);
                 }
@@ -546,6 +585,24 @@ mod tests {
         pool.keep_only(|_| false);
         let state = pool.shared.lock();
         assert_eq!((state.cache.len(), state.bytes, state.wishes.len()), (0, [0; 2], 0));
+    }
+
+    #[test]
+    fn a_folder_with_a_film_that_is_shown_can_be_moved() {
+        let folder = tempfile::tempdir().unwrap();
+        let (from, to) = (folder.path().join("a"), folder.path().join("b"));
+        std::fs::create_dir(&from).unwrap();
+        let film = from.join("film.mp4");
+        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files/uneven.mp4"), &film).unwrap();
+        let pool = MediaPool::new(1 << 24, None).unwrap();
+        let at = |path: &Path, frame| Want { path: path.into(), frame: Frame(frame), purpose: Purpose::Watch };
+        pool.get(&at(&film, 0)).unwrap();
+        pool.hold(std::slice::from_ref(&from));
+        assert!(pool.peek(&at(&film, 5)).is_none());
+        // Windows says no here when anything in it is open.
+        std::fs::rename(&from, &to).unwrap();
+        pool.release();
+        pool.get(&at(&to.join("film.mp4"), 5)).unwrap();
     }
 
     #[test]

@@ -7,6 +7,7 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 | 1 | `app_time`, `app_geom`, `app_color` | Exact time, matrices, colour spaces |
 | 1 | `app_media_ffi` | The way to FFmpeg. The only crate with unsafe code, and only `app_media` uses it |
 | 1 | `app_line` | How another program on this computer calls the app: Blender, and the bridge for an AI |
+| 1 | `app_browse` | Folders, drives and what he does with files on them. Knows nothing about this app, so that his others can use it |
 | 2 | `app_bridge` | The small program an AI starts. MCP on one side, `app_line` on the other; it knows nothing about the tools |
 | 2 | `app_project` | The project, what values exist, the one way to change it, undo |
 | 3 | `app_format`, `app_labels` | Project files and autosave. Every word on screen |

@@ -2,8 +2,8 @@
 
 mod ai;
 mod beside;
+mod choosing;
 mod export;
-mod file_dialogs;
 mod first_start;
 mod half_films;
 mod his_file;

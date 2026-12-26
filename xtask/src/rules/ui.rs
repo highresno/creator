@@ -110,7 +110,8 @@ pub fn words_come_from_the_table(files: &[File]) -> Vec<Problem> {
 }
 
 /// Names that come from outside: keys on a keyboard, fonts, film files, JavaScript, Blender and Windows.
-const FROM_OUTSIDE: [&str; 9] = [
+const FROM_OUTSIDE: [&str; 10] = [
+    "crates/app_browse/src/drives.rs",
     "crates/app_commands/src/keys.rs",
     "crates/app_expr/src/host.rs",
     "crates/app_expr/src/parse.rs",

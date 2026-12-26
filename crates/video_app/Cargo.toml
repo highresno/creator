@@ -14,6 +14,7 @@ app_audio.workspace = true
 app_commands.workspace = true
 app_export.workspace = true
 app_expr.workspace = true
+app_browse.workspace = true
 app_format.workspace = true
 app_labels.workspace = true
 app_line.workspace = true
@@ -33,7 +34,6 @@ winit = { version = "0.30", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 log.workspace = true
 pollster.workspace = true
-rfd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wgpu.workspace = true

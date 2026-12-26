@@ -3,7 +3,7 @@ use crate::source::File;
 
 /// From the bottom up. A crate may use only crates in rows above its own (docs/architecture.md).
 pub const LAYERS: &[&[&str]] = &[
-    &["app_time", "app_geom", "app_color", "app_media_ffi", "app_line"],
+    &["app_time", "app_geom", "app_color", "app_media_ffi", "app_line", "app_browse"],
     &["app_project", "app_bridge"],
     &["app_format", "app_labels"],
     &["app_media", "app_text", "app_path", "app_paint", "app_expr", "app_update"],

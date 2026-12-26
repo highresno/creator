@@ -2,6 +2,7 @@
 
 use crate::check::check;
 use crate::check_change::check_change;
+use crate::project::MovedMedia;
 use crate::{Address, CompId, Edit, EditError, GraphId, LayerId, Project, Runner, Value};
 use app_time::Frame;
 use std::collections::BTreeSet;
@@ -249,6 +250,28 @@ impl Store {
         let drag = self.drag.take().ok_or(EditError::NoDrag)?;
         self.go_to(&drag.before);
         Ok(())
+    }
+
+    /// Files were moved on the disk. That is so whatever he takes back or does again, so it is no step: every project undo
+    /// and redo can go to knows the new places. `find` gives the new path of a file that was moved.
+    pub fn files_moved(&mut self, find: impl Fn(&str) -> Option<String>) {
+        let mut known = MovedMedia::default();
+        let mut follow = |project: &mut Arc<Project>| {
+            let mut new = Project::clone(project);
+            let moved = new.follow_files(&find, &mut known);
+            if moved {
+                *project = Arc::new(new);
+            }
+            moved
+        };
+        let steps = self.done.iter_mut().chain(&mut self.undone);
+        steps.for_each(|step| _ = follow(&mut step.other));
+        if let Some(drag) = &mut self.drag {
+            follow(&mut drag.before);
+        }
+        if follow(&mut self.now) {
+            self.revision = self.revision.wrapping_add(1);
+        }
     }
 
     pub fn is_dragging(&self) -> bool {

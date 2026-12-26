@@ -4,6 +4,7 @@ use crate::closing::ClosingWindow;
 use crate::docking::Docking;
 use crate::easing::{self, Easing};
 use crate::export::ExportWindow;
+use crate::files::FilesWindow;
 use crate::media::Media;
 use crate::nodes::Nodes;
 use crate::notices::Notices;
@@ -61,6 +62,7 @@ pub struct Shell {
     pub(crate) settings: Settings,
     pub(crate) export: ExportWindow,
     pub(crate) scenes: ScenesWindow,
+    pub(crate) files: FilesWindow,
     closing: ClosingWindow,
     notices: Notices,
 }
@@ -123,11 +125,12 @@ impl Shell {
         crate::comp_menus::show(ui.ctx(), desk);
         fields::floating(ui, desk);
         // The key that closes it does nothing else.
-        let dialog_open =
-            self.settings.is_open() || self.export.0.is_open() || self.scenes.0.is_open() || desk.app.stays.is_some();
+        let chooses = desk.app.browse.open.is_some();
+        let dialog_open = chooses || self.has_dialog() || desk.app.stays.is_some();
         self.settings.show(ui.ctx(), desk);
         self.export.show(ui.ctx(), desk);
         self.scenes.show(ui.ctx(), desk);
+        self.files.show(ui.ctx(), desk);
         self.closing.show(ui.ctx(), desk);
         self.search.show(ui, desk);
         self.notices.show(ui, desk);
@@ -141,6 +144,10 @@ impl Shell {
         Viewer::pie(ui, desk);
         window_frame::edges(ui.ctx());
         cursors::finish(ui.ctx());
+    }
+
+    fn has_dialog(&self) -> bool {
+        self.settings.is_open() || self.export.0.is_open() || self.scenes.0.is_open()
     }
 
     /// The panel a search is about has a thin violet edge, and a dashed one where some layers, effects or nodes are alone.

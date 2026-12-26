@@ -5,6 +5,7 @@ mod ai;
 mod anything;
 mod bench;
 mod cancel;
+mod choosing;
 mod code;
 mod code_tools;
 mod comps;

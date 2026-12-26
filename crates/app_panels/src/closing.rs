@@ -35,6 +35,7 @@ fn inside(ui: &mut Ui, body: Rect, why: WhyStay) -> Option<bool> {
     let (words, loses) = match why {
         WhyStay::NotSaved => ("closing.not_saved", "closing.anyway"),
         WhyStay::MakingFilm => ("closing.making_film", "closing.stop_film"),
+        WhyStay::MovingFiles => ("closing.moving_files", "closing.stop_moving"),
     };
     let line = room.with_max_y(room.top() + tokens::CONTROL);
     text_in(ui.painter(), line, Align2::LEFT_CENTER, label(words), Type::Menu, tokens::TEXT);

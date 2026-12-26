@@ -151,6 +151,11 @@ fn several_outputs_share_a_folder_and_not_a_name() {
     app.put_film_in(all[1], Path::new("there/New.mov")).unwrap();
     assert_eq!(app.film_place(all[1]).unwrap().0, Path::new("there/New.mov"));
     assert_eq!(app.film_place(all[0]).unwrap().0, now[0]);
+    // The folder gets another name on the disk. That is no step, and what he goes back to knows it too.
+    app.store.files_moved(|path| path.strip_prefix("there").map(|rest| format!("moved{rest}")));
+    assert_eq!(app.film_place(all[1]).unwrap().0, Path::new("moved/New.mov"));
+    app.store.undo();
+    assert!(app.film_place(all[1]).unwrap().0.starts_with("moved"));
 }
 
 #[test]

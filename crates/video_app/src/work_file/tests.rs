@@ -444,7 +444,7 @@ fn a_crash_right_after_his_file_was_written_is_not_someone_else() {
         work.keep(&store);
     }
     // Written, but the app has not seen it yet. He goes on meanwhile, and that is written down too.
-    while comps(&film) == 1 || !work.filing.as_ref().unwrap().1.is_finished() {
+    while comps(&film) == 1 || !work.filing.as_ref().unwrap().2.is_finished() {
         std::thread::sleep(Duration::from_millis(5));
     }
     add_comp(&mut store);
@@ -502,4 +502,24 @@ fn what_he_made_in_a_quick_build_comes_to_experimental_as_a_project_of_its_own()
     assert_eq!((comps("left.create"), projects()), (1, 3));
     assert_eq!(WorkFile::open(&own).1.project().comps().count(), 1, "what he has open here is as it was");
     fs::remove_dir_all(&home).unwrap();
+}
+
+#[test]
+fn a_project_that_is_moved_is_written_at_its_new_place() {
+    let (folder, film, mut work, store) = named("moved_file");
+    let there = folder.join("Day 1").join("film.create");
+    fs::create_dir(folder.join("Day 1")).unwrap();
+    fs::rename(&film, &there).unwrap();
+    work.follow(&[(film.clone(), there.clone())], store.project());
+    // The app falls over before he does anything more.
+    drop(work);
+    let (mut work, mut store) = WorkFile::open(&folder);
+    assert_eq!((work.file(), film.exists()), (Some(there.as_path()), false));
+    add_comp(&mut store);
+    file_is_due(&mut work);
+    go_on(&mut work, &store);
+    assert_eq!((work.file(), comps(&there), film.exists()), (Some(there.as_path()), 2, false));
+    work.close(&store);
+    let (work, store) = WorkFile::open(&folder);
+    assert_eq!((work.file(), store.project().comps().count()), (Some(there.as_path()), 2));
 }

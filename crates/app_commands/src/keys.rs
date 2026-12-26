@@ -97,6 +97,9 @@ pub const BINDINGS: &[KeyBinding] = &[
     all("Ctrl+Z", "edit.undo"),
     all("Ctrl+Shift+Z", "edit.redo"),
     all("Ctrl+Space", "app.search"),
+    all("Ctrl+O", "file.open_project"),
+    all("Ctrl+Shift+S", "file.save_project_as"),
+    all("Ctrl+I", "file.import"),
     all("Space", "time.play"),
     all("Alt+1", "comp.tab_1"),
     all("Alt+2", "comp.tab_2"),
@@ -262,6 +265,52 @@ pub const OTHER_KEYS: &[OtherKey] = &[
     OtherKey { key: "Num 1", panels: &[Panel::Viewer], words: "key_does.front" },
 ];
 
+/// What a key does in the window for files. Letters are not among them: they are what he searches for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileKey {
+    Back,
+    Forward,
+    Up,
+    /// He writes where to go.
+    Path,
+    Search,
+    PickAll,
+    Rename,
+    NewFolder,
+    Delete,
+    /// The file as large as the window.
+    Look,
+    /// To another file: so many to the side and so many down.
+    Walk(i8, i8),
+    Open,
+    Close,
+}
+
+/// Under `files` in the approved list. The words say what it does, in `app_labels`.
+pub const FILE_KEYS: &[(&str, FileKey, &str)] = &[
+    ("Alt+\u{2190}", FileKey::Back, "browse.back"),
+    ("Alt+\u{2192}", FileKey::Forward, "browse.forward"),
+    ("Backspace", FileKey::Up, "browse.up"),
+    ("Ctrl+L", FileKey::Path, "browse.path"),
+    ("Ctrl+F", FileKey::Search, "browse.search"),
+    ("Ctrl+A", FileKey::PickAll, "browse.pick_all"),
+    ("F2", FileKey::Rename, "menu.rename"),
+    ("Ctrl+Shift+N", FileKey::NewFolder, "browse.new_folder"),
+    ("Delete", FileKey::Delete, "browse.delete"),
+    ("Space", FileKey::Look, "browse.look"),
+    ("\u{2191}", FileKey::Walk(0, -1), "browse.walk"),
+    ("\u{2193}", FileKey::Walk(0, 1), "browse.walk"),
+    ("\u{2190}", FileKey::Walk(-1, 0), "browse.walk"),
+    ("\u{2192}", FileKey::Walk(1, 0), "browse.walk"),
+    ("Enter", FileKey::Open, "browse.open"),
+    ("Esc", FileKey::Close, "browse.cancel"),
+];
+
+/// The key to show beside what it does in the window for files.
+pub fn key_in_files(does: FileKey) -> Option<&'static str> {
+    FILE_KEYS.iter().find(|(_, key, _)| *key == does).map(|(key, ..)| *key)
+}
+
 /// Every key there is in a panel with what it does, as the name of a command or as words of its own.
 pub fn keys_in(panel: Panel) -> impl Iterator<Item = (&'static str, Result<&'static str, &'static str>)> {
     let bound = BINDINGS.iter().filter(move |b| b.panels.is_empty() || b.panels.contains(&panel));
@@ -412,6 +461,9 @@ mod tests {
                 && b.panels.iter().all(|p| approved.contains(&(code(p), b.key)) || with_ctrl(p, b.key));
             assert!(everywhere || here, "{} for {} is not in approved-keys.tsv: ask Magnus first", b.key, b.command);
         }
+        for (key, ..) in super::FILE_KEYS {
+            assert!(approved.contains(&("files", key)), "{key} is not approved for the window for files");
+        }
     }
 
     #[test]
@@ -421,13 +473,17 @@ mod tests {
             .filter(|line| {
                 let mut parts = line.split('\t');
                 let (panel, key) = (parts.next().unwrap(), parts.next().unwrap());
+                if panel == "files" {
+                    return super::FILE_KEYS.iter().all(|(k, ..)| *k != key);
+                }
                 let there = |p: &Panel| panel == "*" || p.code() == panel;
                 !Panel::ALL.iter().filter(|p| there(p)).any(|p| super::keys_in(*p).any(|(k, _)| k == key))
             })
             .collect();
         assert!(missing.is_empty(), "nothing happens on these: {missing:#?}");
-        for other in super::OTHER_KEYS {
-            assert!(app_labels::get(other.words).is_some(), "{} has no words", other.words);
+        let words = super::OTHER_KEYS.iter().map(|k| k.words).chain(super::FILE_KEYS.iter().map(|(.., w)| *w));
+        for words in words {
+            assert!(app_labels::get(words).is_some(), "{words} has no words");
         }
     }
 

@@ -6,6 +6,7 @@ mod offers;
 mod search;
 mod view;
 
+pub use date::when;
 pub use entry::{Entry, bytes, profile_label, same_library, short_time};
 pub use offers::Offered;
 pub use search::{Search, places_of, plain, split};

@@ -156,6 +156,8 @@ impl<Ask: Send + 'static> Files<Ask> {
     /// Keeps an eye on the files of the project. What was changed on the disk since last time is read again, and is what
     /// this gives.
     pub fn watch(&mut self, paths: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
+        let paths: Vec<_> = paths.into_iter().collect();
+        self.pool().into_iter().for_each(|pool| pool.own_these(paths.iter().cloned().collect()));
         self.watch.these(paths);
         self.changed()
     }
@@ -175,6 +177,15 @@ impl<Ask: Send + 'static> Files<Ask> {
             hub.pool.forget(path);
             hub.small.forget(path);
         }
+    }
+
+    /// Closes all in these files and folders, so that they can be moved. Nothing in them is read until [`Files::release`].
+    pub fn hold(&self, paths: &[PathBuf]) {
+        self.pool().into_iter().for_each(|pool| pool.hold(paths));
+    }
+
+    pub fn release(&self) {
+        self.pool().into_iter().for_each(|pool| pool.release());
     }
 
     /// Another number means that a file is no longer as it was: what is on screen is drawn again.

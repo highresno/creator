@@ -36,6 +36,17 @@ impl Edit<'_> {
         made
     }
 
+    /// Pins folders on his disks in the project, or lets go of them.
+    pub fn pin_folders(&mut self, folders: &[String], on: bool) {
+        let pins = &mut self.project.pinned_folders;
+        pins.retain(|pin| on || !folders.iter().any(|f| **f == **pin));
+        for folder in folders.iter().filter(|_| on) {
+            if !pins.iter().any(|pin| **pin == **folder) {
+                pins.push(folder.as_str().into());
+            }
+        }
+    }
+
     /// Scenes out of 3D files, as media that layers show like any film. Each is called what the scene is called there.
     pub fn add_scenes(&mut self, scenes: Vec<(NewMedia, SceneSource)>, bin: Option<BinId>, added: u64) -> Vec<MediaId> {
         let (files, sources): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();

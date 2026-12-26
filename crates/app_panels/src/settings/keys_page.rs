@@ -1,6 +1,6 @@
 //! Every key there is, straight from the one list the app itself uses: as a table, and as a keyboard to click on.
 
-use app_commands::keys::{Panel, keys_in};
+use app_commands::keys::{FILE_KEYS, Panel, keys_in};
 use app_labels::text as label;
 use app_ui_kit::buttons::{key_cap, nav_row};
 use app_ui_kit::paint::{bottom_line, frame, lines_of, text_in, width};
@@ -109,12 +109,12 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
     };
     let (head, rows) = room.split_top_bottom_at_y(room.top() + ROW);
     ui.painter().rect_filled(head, tokens::SQUARE, tokens::surface_overlay());
-    let title = |place: Rect, words: &str| {
+    let title = |ui: &Ui, place: Rect, words: &str| {
         text_in(ui.painter(), place, Align2::LEFT_CENTER, words, Type::LabelStrong, tokens::TEXT_MUTED);
     };
-    title(head.with_min_x(head.left() + tokens::SPACE_2), label("keys_view.key"));
+    title(ui, head.with_min_x(head.left() + tokens::SPACE_2), label("keys_view.key"));
     for (n, panel) in Panel::ALL.into_iter().enumerate() {
-        title(cell(head, n), name_of(panel));
+        title(ui, cell(head, n), name_of(panel));
     }
     bottom_line(ui.painter(), head, tokens::border());
     let mut keys: Vec<&str> = Vec::new();
@@ -147,6 +147,14 @@ fn table(ui: &mut Ui, desk: &Desk, room: Rect) {
                     text_in(ui.painter(), place, Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT);
                 }
             }
+        }
+        let row = next(ui, 1);
+        title(ui, row.with_min_x(row.left() + tokens::SPACE_2), label("browse.keys"));
+        for (key, _, does) in FILE_KEYS {
+            let row = next(ui, 1);
+            caps(ui, row.with_min_x(row.left() + tokens::SPACE_2), key);
+            let place = row.with_min_x(row.left() + KEYS_WIDTH);
+            text_in(ui.painter(), place, Align2::LEFT_CENTER, label(does), Type::Label, tokens::TEXT);
         }
         for code in MOUSE {
             let row = next(ui, 1);

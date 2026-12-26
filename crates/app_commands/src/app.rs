@@ -1,4 +1,5 @@
 use crate::ViewTool;
+use crate::browse::Browse;
 use crate::comp_cmds::Tabs;
 use crate::copied_keys::CopiedKeys;
 use crate::eases::Eased;
@@ -193,6 +194,8 @@ pub enum WhyStay {
     /// The disk takes no more, for example.
     NotSaved,
     MakingFilm,
+    /// To another drive.
+    MovingFiles,
 }
 
 /// Something only the window can do. The command asks; the panel does it.
@@ -331,6 +334,8 @@ pub struct App {
     pub library: Library,
     /// The one way to the files on his disks.
     pub files: AppFiles,
+    /// The window where files are chosen.
+    pub browse: Browse,
     /// The way to the 3D program.
     pub scenes: Scenes,
     /// Films he has found again, while the others that are missing are looked for beside them.

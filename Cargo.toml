@@ -22,6 +22,7 @@ app_format = { path = "crates/app_format" }
 app_expr = { path = "crates/app_expr" }
 app_ai = { path = "crates/app_ai" }
 app_bridge = { path = "crates/app_bridge" }
+app_browse = { path = "crates/app_browse" }
 app_labels = { path = "crates/app_labels" }
 app_line = { path = "crates/app_line" }
 app_text = { path = "crates/app_text" }
@@ -49,7 +50,8 @@ eframe = { version = "0.38", default-features = false, features = ["accesskit", 
 egui-wgpu = { version = "0.38", default-features = false }
 egui_kittest = { version = "0.38", features = ["eframe", "wgpu"] }
 pollster = "1"
-rfd = "0.18"
+trash = { version = "5.4.2", default-features = false, features = ["coinit_apartmentthreaded"] }
+winsafe = { version = "0.0.29", features = ["advapi", "kernel"] }
 wgpu = { version = "30", default-features = false, features = ["std", "vulkan", "dx12", "wgsl"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

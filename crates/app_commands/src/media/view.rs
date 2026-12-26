@@ -1,4 +1,5 @@
 use super::{Entry, MediaPlace};
+use app_browse::names::as_read;
 use app_project::{LABEL_COLORS, Project};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -224,36 +225,6 @@ struct Sorted {
     entry: Entry,
 }
 
-/// `clip 2` comes before `clip 10`, as in Explorer.
-fn as_read(a: &str, b: &str) -> Ordering {
-    let (mut a, mut b) = (a, b);
-    loop {
-        let (left, right) = (number_first(a), number_first(b));
-        if let (Some((n, rest_a)), Some((m, rest_b))) = (left, right) {
-            // Longer numbers are bigger when nothing but nulls in front makes them long.
-            let order = (n.len(), n).cmp(&(m.len(), m));
-            if order.is_ne() {
-                return order;
-            }
-            (a, b) = (rest_a, rest_b);
-            continue;
-        }
-        let (mut x, mut y) = (a.chars(), b.chars());
-        match (x.next(), y.next()) {
-            (None, None) => return Ordering::Equal,
-            (one, other) if one != other => return one.cmp(&other),
-            _ => (a, b) = (x.as_str(), y.as_str()),
-        }
-    }
-}
-
-/// The digits a text begins with, without the nulls in front, and what comes after.
-fn number_first(text: &str) -> Option<(&str, &str)> {
-    let end = text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len());
-    let (digits, rest) = text.split_at_checked(end).filter(|(d, _)| !d.is_empty())?;
-    Some((digits.trim_start_matches('0'), rest))
-}
-
 fn place_of_label(label: &str) -> usize {
     LABEL_COLORS.iter().position(|l| *l == label).unwrap_or(LABEL_COLORS.len())
 }
@@ -261,13 +232,6 @@ fn place_of_label(label: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn numbers_in_names_count_as_numbers() {
-        let mut names = ["clip 10", "clip 2", "a", "clip 02b", "clip"];
-        names.sort_by(|a, b| as_read(a, b));
-        assert_eq!(names, ["a", "clip", "clip 2", "clip 02b", "clip 10"]);
-    }
 
     #[test]
     fn n_brings_back_the_sides_that_were_there() {

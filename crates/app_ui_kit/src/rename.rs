@@ -112,25 +112,38 @@ pub fn over(ui: &mut Ui, desk: &mut Desk, thing: Thing, rect: Rect, look: Type) 
 /// done; nothing = the name it had first. `id` = where it stands, `what` = what is named, for [`start_word`].
 pub fn word(ui: &mut Ui, what: Id, words: &str, rect: Rect, look: Type, color: Color32) -> Option<String> {
     let slot = Id::unique("renaming_a_word");
-    let id = ui.scope_id().with(("rename", what));
     let letters = rect.with_max_x((rect.left() + width(ui.painter(), words, look).max(LEAST)).min(rect.right()));
     let twice = ui.input(|i| i.pointer.button_double_clicked(PointerButton::Primary));
     if twice && !menu::any_open(ui.ctx()) && ui.rect_contains_pointer(letters) {
+        let id = ui.scope_id().with(("rename", what));
         ui.ctx().data_mut(|d| d.insert_temp(slot, (what, Some(id), words.to_owned())));
     }
-    let now = ui.ctx().data(|d| d.get_temp::<(Id, Option<Id>, String)>(slot));
-    let Some((_, _, mut typed)) = now.filter(|(w, place, _)| *w == what && place.is_none_or(|p| p == id)) else {
+    let typed = word_if_asked(ui, what, rect, look);
+    if typed.is_none() {
         text_in(ui.painter(), rect, Align2::LEFT_CENTER, words, look, color);
-        return None;
-    };
+    }
+    typed.flatten().filter(|typed| typed != words)
+}
+
+/// The same only from [`start_word`], where a double-click means something else. `None` = no field is open here, so the
+/// caller draws the name. Inside is what he wrote, once he is done.
+pub fn word_if_asked(ui: &mut Ui, what: Id, rect: Rect, look: Type) -> Option<Option<String>> {
+    let slot = Id::unique("renaming_a_word");
+    let id = ui.scope_id().with(("rename", what));
+    let now = ui.ctx().data(|d| d.get_temp::<(Id, Option<Id>, String)>(slot));
+    let (_, _, mut typed) = now.filter(|(w, place, _)| *w == what && place.is_none_or(|p| p == id))?;
     let typing = field(ui, id, rect, &mut typed, look);
     if typing == Typing::Going {
         ui.ctx().data_mut(|d| d.insert_temp(slot, (what, Some(id), typed)));
-        return None;
+        return Some(None);
     }
     ui.ctx().data_mut(|d| d.remove::<(Id, Option<Id>, String)>(slot));
-    let typed = typed.trim();
-    (typing == Typing::Done && typed != words).then(|| typed.to_owned())
+    Some((typing == Typing::Done).then(|| typed.trim().to_owned()))
+}
+
+/// Closes the field of a [`word`] that could not be drawn where it belongs. What he had typed there is not used.
+pub fn drop_word(ctx: &Context) {
+    ctx.data_mut(|d| d.remove::<(Id, Option<Id>, String)>(Id::unique("renaming_a_word")));
 }
 
 /// The field of a [`word`] is open somewhere.

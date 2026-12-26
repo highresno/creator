@@ -124,3 +124,7 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `sign` | A small file that tells the add-on where a running app is | `crates/app_scenes/src/hub.rs` |
 | quick build | A program one thread puts on his PC minutes after a change, beside the app and with a copy of his work | `docs/decisions/0019-quick-builds.md` |
 | built on his PC | Experimental's update button builds the newest change there, from the project beside the program | `docs/decisions/0021-built-on-his-pc.md` |
+| `browse` | The window where he chooses files and places, and what he does on the disk there | `crates/app_commands/src/browse/` |
+| `pin` (folder) | A folder he keeps at the side of that window: one of the project, or one of Create | same |
+| `look` | What to read of a disk: which folder, what he searches for, in which order | `crates/app_browse/src/folder.rs` |
+| `job`, `trouble` | One thing to do with files on the disk; why it could not be done | `crates/app_browse/src/work.rs`, `trouble.rs` |

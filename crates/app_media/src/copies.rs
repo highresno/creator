@@ -193,6 +193,8 @@ impl LightCopies {
         // One that is being made is let go by the worker, which looks here after each picture.
         state.films.remove(film);
         state.queue.retain(|path| path != film);
+        // Also while it waits, with the film open.
+        self.shared.changed.notify_all();
     }
 
     /// Removes the copies that were not used for longest until they take at most `most_bytes`. Those in use now stay.

@@ -62,11 +62,7 @@ impl Media {
         let id = ui.scope_id().with(("tile", entry.thing));
         let response = ui.interact(place, id, Sense::click_and_drag());
         let picked = desk.app.session.media.picked.contains(&entry.thing);
-        let whole = |r: f32| r.round();
-        let picture = Rect::from_min_max(
-            pos2(whole(place.left()), whole(place.top())),
-            pos2(whole(place.right()), whole(place.top() + place.width() * RATIO)),
-        );
+        let picture = picture_in(place);
         let along = scrub(ui, entry, picture);
         thumbs::picture(ui.painter(), desk, entry, picture, along);
         let time = along.map_or_else(|| short_time(entry.seconds), |t| time_along(entry, t));
@@ -96,6 +92,11 @@ impl Media {
     }
 }
 
+/// Where the picture is in its tile, on whole pixels.
+pub fn picture_in(tile: Rect) -> Rect {
+    tile.with_max_y(tile.top() + tile.width() * RATIO).round()
+}
+
 /// How far along a film the pointer is: over its picture it goes through time.
 pub fn scrub(ui: &Ui, entry: &Entry, picture: Rect) -> thumbs::Along {
     let can = thumbs::has_time(entry) && ui.rect_contains_pointer(picture);
@@ -104,7 +105,7 @@ pub fn scrub(ui: &Ui, entry: &Entry, picture: Rect) -> thumbs::Along {
 }
 
 /// Minutes, seconds and frames.
-fn time_along(entry: &Entry, along: f32) -> String {
+pub fn time_along(entry: &Entry, along: f32) -> String {
     let fps = entry.fps.unwrap_or(app_time::Fps::FPS_25);
     let time = app_time::format_timecode(fps.frame_at(f64::from(along) * entry.seconds), fps);
     // The hours are of no use on something this small.

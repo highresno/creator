@@ -196,7 +196,7 @@ fn in_place_of_pictures(edit: &mut Edit<'_>, films: Vec<NewMedia>) -> Result<Vec
     Ok(made)
 }
 
-fn new_media(path: String, bytes: u64, details: &Details) -> NewMedia {
+pub(crate) fn new_media(path: String, bytes: u64, details: &Details) -> NewMedia {
     let (picture, sound) = (details.picture.as_ref(), details.sound.as_ref());
     let format = picture.map(|p| &p.format).or(sound.map(|s| &s.format)).cloned().unwrap_or_default();
     let sound = sound.map(|s| SoundAbout { rate: s.rate, channels: u16::try_from(s.channels.len()).unwrap_or(0) });

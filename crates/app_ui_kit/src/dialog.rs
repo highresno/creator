@@ -5,7 +5,7 @@ use crate::buttons::{Button, tip};
 use crate::paint::{bottom_line, frame, text};
 use crate::tokens::{self, Type};
 use crate::{keys, menu, panel, window_frame};
-use egui::{Align2, Area, Context, Id, Order, PointerButton, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
+use egui::{Align2, Area, Context, Id, LayerId, Order, PointerButton, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Dialog {
@@ -71,7 +71,7 @@ impl Dialog {
             frame(ui.painter(), rect, tokens::RADIUS, tokens::border());
             drawn
         });
-        let moving = self.held.is_some();
+        let moving = self.held.is_some() || is_under(ctx, name);
         let outside =
             ctx.input(|i| i.pointer.any_pressed() && !i.pointer.interact_pos().is_some_and(|p| rect.contains(p)));
         // An open menu is closed first.
@@ -114,6 +114,33 @@ fn open_now() -> Id {
 /// Is one of them open, in this picture or the one before?
 pub(crate) fn any_open(ctx: &Context) -> bool {
     ctx.data(|d| d.get_temp::<u64>(open_now())).is_some_and(|at| at + 1 >= ctx.cumulative_pass_nr())
+}
+
+/// Before a dialog that has to be answered: it lies over everything, and what is under it is dark and hears nothing.
+/// `name` = that of the dialog.
+pub fn veil(ctx: &Context, name: &'static str) {
+    let id = Id::unique(("veil", name));
+    let whole = ctx.content_rect();
+    let area = Area::new(id).order(Order::Middle).fixed_pos(whole.min).constrain(false);
+    area.show(ctx, |ui| {
+        ui.allocate_rect(whole, Sense::click_and_drag());
+        ui.painter().rect_filled(whole, tokens::SQUARE, tokens::SCRIM);
+    });
+    for layer in [id, Id::unique(("dialog", name))] {
+        ctx.move_to_top(LayerId::new(Order::Middle, layer));
+    }
+    let now = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(veil_now(), (name, now)));
+}
+
+fn veil_now() -> Id {
+    Id::unique("the_veil")
+}
+
+/// Another dialog has a veil under it, so this one can not be meant.
+fn is_under(ctx: &Context, name: &str) -> bool {
+    let veil = ctx.data(|d| d.get_temp::<(&'static str, u64)>(veil_now()));
+    veil.is_some_and(|(over, at)| over != name && at + 1 >= ctx.cumulative_pass_nr())
 }
 
 /// Something that hangs under the button it belongs to, no higher than what is in it. `corner` = its upper right corner.

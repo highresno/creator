@@ -1,14 +1,14 @@
 //! The Media panel: files and comps as small pictures or as a list, bins beside them, and what is picked in detail.
 
 mod details;
-mod grid;
+pub(crate) mod grid;
 mod items;
 mod list;
 mod menus;
 mod search;
 mod seen;
 mod side;
-mod thumbs;
+pub(crate) mod thumbs;
 
 pub(crate) use thumbs::kind_icon;
 

@@ -1,6 +1,10 @@
 //! THE ONLY PLACE where keys are read. A key becomes the way it is written in `approved-keys.tsv` and runs the command
 //! that list has for the panel under the pointer. Nothing else in the app looks at the keyboard.
 
+mod in_files;
+
+pub use in_files::in_files;
+
 use crate::text_input::CodeKeys;
 use crate::{Desk, dialog, menu, picker, pie};
 use app_commands::keys::{Panel, TWICE, command_for, listed_for};

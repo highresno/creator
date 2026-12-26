@@ -1,8 +1,9 @@
-//! What commands ask for about files, done by the window: dialogs, the project file, files dropped from outside.
+//! What commands ask for about files, done by the window: the project file, and files dropped from outside.
 
 use crate::Window;
-use crate::file_dialogs::{Dialog, show_in_folder};
+use crate::choosing::show_in_folder;
 use crate::moving::Move;
+use app_commands::browse::ChooseFor;
 use app_commands::file_names::file_name;
 use app_commands::keys::Panel;
 use app_commands::{ExportProgress, FileRequest, FilesFor, LayoutRequest, Notice, ViewRequest};
@@ -13,17 +14,15 @@ use std::path::{Path, PathBuf};
 
 impl Window {
     /// Every frame.
-    pub(crate) fn look_after_files(&mut self, ctx: &Context, frame: &eframe::Frame) {
+    pub(crate) fn look_after_files(&mut self, ctx: &Context) {
         self.look_after_move();
         if self.is_moving() {
             return;
         }
         for request in std::mem::take(&mut self.desk.app.file_requests) {
-            self.file_request(request, ctx, frame);
+            self.file_request(request, ctx);
         }
-        while let Some((what, files)) = self.dialogs.take() {
-            self.chosen(what, files);
-        }
+        self.look_after_browse(ctx);
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         self.dropped(dropped.iter().map(|f| f.path().to_path_buf()).collect());
         self.desk.app.look_after_files();
@@ -41,31 +40,21 @@ impl Window {
         }
     }
 
-    fn file_request(&mut self, request: FileRequest, ctx: &Context, frame: &eframe::Frame) {
-        let folder = self.work.as_ref().map(|w| w.projects_folder());
+    fn file_request(&mut self, request: FileRequest, ctx: &Context) {
         match request {
-            FileRequest::Choose(what) => {
-                let several = matches!(what, FilesFor::Import(_));
-                self.dialogs.open(Dialog::Files(what), several, None, frame);
-            }
-            FileRequest::OpenProject => self.dialogs.open(Dialog::OpenProject, false, folder, frame),
-            FileRequest::SaveProjectAs => self.dialogs.open(Dialog::SaveProjectAs, false, folder, frame),
+            FileRequest::Choose(what) => self.choose(ChooseFor::Files(what)),
+            FileRequest::OpenProject => self.choose(ChooseFor::OpenProject),
+            FileRequest::SaveProjectAs => self.choose(ChooseFor::SaveProjectAs),
+            FileRequest::NewProject if self.is_moving_files() => {}
             FileRequest::NewProject => self.move_project(Move::New),
             FileRequest::ShowInFolder(media) => {
                 if let Some(media) = self.desk.app.store.project().media_item(media) {
                     app_media::files_of(Path::new(&media.path)).first().iter().for_each(|file| show_in_folder(file));
                 }
             }
-            FileRequest::ChooseExportPlace => {
-                let path = &self.desk.app.export.path;
-                self.dialogs.save_film(Dialog::ExportPlace, path, frame);
-            }
+            FileRequest::ChooseExportPlace => self.choose(ChooseFor::ExportPlace),
             FileRequest::StartExport => self.films.start(&mut self.desk.app),
-            FileRequest::ChooseFilmPlace(output) => {
-                if let Some((path, _)) = self.desk.app.film_place(output) {
-                    self.dialogs.save_film(Dialog::FilmPlace(output), &path, frame);
-                }
-            }
+            FileRequest::ChooseFilmPlace(output) => self.choose(ChooseFor::FilmPlace(output)),
             FileRequest::ShowFilm(output) => {
                 if let Some(ExportProgress::Done(path)) = self.desk.app.films.of(output).map(|f| &f.progress) {
                     show_in_folder(path);
@@ -76,7 +65,7 @@ impl Window {
                     show_in_folder(path);
                 }
             }
-            FileRequest::ChooseFont => self.dialogs.open(Dialog::Font, false, None, frame),
+            FileRequest::ChooseFont => self.choose(ChooseFor::Font),
             FileRequest::ConnectAi(program) => {
                 if let Some(ai) = &self.ai {
                     ai.connect(program, ctx);
@@ -87,24 +76,6 @@ impl Window {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
             FileRequest::Reload => self.desk.app.reload_media(),
-        }
-    }
-
-    fn chosen(&mut self, what: Dialog<FilesFor>, files: Vec<PathBuf>) {
-        if files.is_empty() {
-            return;
-        }
-        match (what, files.first()) {
-            (Dialog::Files(what), _) => self.desk.app.look_into(what, files),
-            (Dialog::OpenProject, Some(file)) => self.open_project(file),
-            (Dialog::SaveProjectAs, Some(file)) => self.save_project_as(file),
-            (Dialog::ExportPlace, Some(file)) => self.desk.app.export.put_in(file.clone()),
-            (Dialog::FilmPlace(output), Some(file)) => {
-                let done = self.desk.app.put_film_in(output, file);
-                self.desk.check(done);
-            }
-            (Dialog::Font, Some(file)) => self.open_font(file),
-            (_, None) => {}
         }
     }
 
@@ -150,7 +121,20 @@ impl Window {
         }
     }
 
+    /// What is being moved belongs to the project that is open, so he stays in it until that is done. Tells him.
+    fn is_moving_files(&mut self) -> bool {
+        let is_moving = self.desk.app.browse.is_moving_files();
+        if is_moving {
+            self.desk.app.notices.push(Notice::new("message.moving_files", ""));
+        }
+        is_moving
+    }
+
     pub fn open_project(&mut self, file: &Path) {
+        if self.is_moving_files() {
+            let media = std::mem::take(&mut self.come_along);
+            return self.import(media);
+        }
         self.move_project(Move::Open(file.to_path_buf()));
     }
 

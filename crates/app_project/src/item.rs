@@ -1,5 +1,5 @@
 use crate::schema::{self, ItemSpec, ParamSpec, Sizes};
-use crate::{ItemId, LayerKind, Name, Prop, Thing};
+use crate::{ItemId, LayerKind, Name, Prop, Thing, Value};
 use serde::{Deserialize, Serialize};
 use std::borrow::Borrow;
 use std::collections::BTreeMap;
@@ -113,6 +113,24 @@ pub struct Item {
     pub enabled: bool,
     pub params: ParamSet,
 }
+
+impl Item {
+    /// Where the films of an Output go, when he has chosen that.
+    pub(crate) fn film_folder(&self) -> Option<&str> {
+        match self.params.get(FILM_FOLDER).map(|p| &p.base) {
+            Some(Value::Text(folder)) => Some(&**folder).filter(|f| !f.is_empty()),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn put_films_in(&mut self, folder: &str) {
+        if let Some(prop) = self.params.get_mut(FILM_FOLDER) {
+            prop.base = Value::Text(folder.into());
+        }
+    }
+}
+
+const FILM_FOLDER: &str = "file_folder";
 
 /// The lists of one layer, mask or graph.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

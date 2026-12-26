@@ -1,6 +1,6 @@
 use crate::ai::{AI_FOLDER, AiLine};
+use crate::choosing::wake;
 use crate::export::{Films, films_folder};
-use crate::file_dialogs::FileDialogs;
 use crate::first_start::files_that_matter;
 use crate::library_files::LibraryFiles;
 use crate::moving::Moving;
@@ -11,7 +11,8 @@ use crate::sound::Sound;
 use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
 use crate::{own_build, quick_build};
-use app_commands::{AppFiles, FilesFor, Notice, WhyStay};
+use app_commands::browse::Browse;
+use app_commands::{AppFiles, Notice, WhyStay};
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
@@ -32,7 +33,6 @@ pub struct Window {
     pub(crate) picture: Option<EnginePicture>,
     pub(crate) work: Option<WorkFile>,
     library: Option<LibraryFiles>,
-    pub(crate) dialogs: FileDialogs<FilesFor>,
     pub(crate) title: String,
     pub(crate) films: Films,
     pub(crate) ai: Option<AiLine>,
@@ -63,10 +63,11 @@ impl Window {
         let mut desk = Desk::default();
         desk.app.run_expressions(Arc::new(Scripts));
         desk.app.files = files(&cc.egui_ctx, folder.as_deref()).map_err(std::io::Error::other)?;
+        desk.app.browse = Browse::new(wake(&cc.egui_ctx));
         let start = |s| EnginePicture::start(s, &cc.egui_ctx, desk.app.files.pool());
         let picture = cc.wgpu_render_state.clone().map(start).transpose()?;
-        let wake = cc.egui_ctx.clone();
-        desk.app.updates = Updates::start(own_build(), move || wake.request_repaint());
+        let ctx = cc.egui_ctx.clone();
+        desk.app.updates = Updates::start(own_build(), move || ctx.request_repaint());
         let mut shell = Shell::default();
         let work = folder.as_ref().map(|folder| {
             let (mut work, store) = WorkFile::open(folder);
@@ -92,7 +93,6 @@ impl Window {
             *films = films.take().filter(|f| f.is_dir()).or_else(films_folder);
             view
         });
-        let dialogs = FileDialogs::new(&cc.egui_ctx);
         let sound = Sound::new(desk.waves.files.clone());
         let (began, is_up, is_closing) = (Instant::now(), false, false);
         let (fonts, title) = (installed_fonts(desk.app.shelf.font_files.clone()), String::new());
@@ -103,7 +103,6 @@ impl Window {
             picture,
             work,
             library,
-            dialogs,
             title,
             films,
             come_along: Vec::new(),
@@ -206,6 +205,12 @@ impl Window {
             return;
         }
         self.wait_for_move();
+        // It is saved with the new places in it, when they are there.
+        if self.desk.app.browse.is_moving_files() {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.desk.app.stays = Some(WhyStay::MovingFiles);
+            return;
+        }
         let saved = self.work.as_mut().map_or(Ok(()), |w| w.save(&self.desk.app.store));
         let why = match saved {
             Err(why) => {
@@ -222,7 +227,9 @@ impl Window {
 
     /// Files he has opened with the app from outside, once nothing else is going on.
     fn look_after_asked(&mut self) {
-        if !self.is_moving() && !self.desk.app.store.is_dragging() && !self.dialogs.is_open() {
+        let browse = &self.desk.app.browse;
+        let is_free = browse.open.is_none() && !browse.is_moving_files();
+        if is_free && !self.is_moving() && !self.desk.app.store.is_dragging() {
             let files = self.leaving.take_files();
             self.dropped(files);
         }
@@ -235,7 +242,8 @@ impl Window {
         ai_works
             || app.is_making_films()
             || app.store.is_dragging()
-            || self.dialogs.is_open()
+            || app.browse.open.is_some()
+            || app.browse.is_moving_files()
             || self.is_moving()
             || ctx.egui_wants_keyboard_input()
     }
@@ -332,7 +340,7 @@ impl Window {
 
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        self.look_after_files(ui.ctx(), frame);
+        self.look_after_files(ui.ctx());
         if let Ok(fonts) = self.fonts.try_recv() {
             self.desk.app.use_fonts(Arc::new(fonts));
         }
@@ -384,6 +392,7 @@ impl eframe::App for Window {
         // Whoever still waits for the 3D program lets go of it, so that it ends with the app.
         self.desk.app.scenes.link().into_iter().for_each(|link| link.interrupt());
         self.wait_for_move();
+        self.finish_moving_files();
         if let Some(work) = &mut self.work {
             work.close(&self.desk.app.store);
         }

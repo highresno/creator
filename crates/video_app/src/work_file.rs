@@ -60,7 +60,7 @@ const FILE_EVERY: Duration = Duration::from_secs(5 * 60);
 const SOON: Duration = Duration::from_secs(1);
 
 /// What is on its way into his own file, and who writes it.
-type Filing = (Arc<Project>, JoinHandle<Result<InFile, FileError>>);
+type Filing = (Arc<Project>, PathBuf, JoinHandle<Result<InFile, FileError>>);
 
 /// What came of an autosave, and what goes into his own file after it, with the sign that will have.
 struct Kept {
@@ -157,7 +157,17 @@ impl WorkFile {
         &self.folder
     }
 
-    /// Where dialogs for projects open.
+    /// He has given files another place on the disk. When his own is among them, it is there it is written from now on.
+    pub fn follow(&mut self, moves: &[(PathBuf, PathBuf)], project: &Arc<Project>) {
+        let Some(there) = self.file.as_deref().and_then(|file| app_browse::moved(file, moves)) else { return };
+        self.file = Some(there);
+        // Also when the app falls over before he does anything more.
+        if let Err(why) = self.remember(project) {
+            log::error!("where the project file is now could not be written down: {why}");
+        }
+    }
+
+    /// Where projects are saved.
     pub fn projects_folder(&self) -> PathBuf {
         let beside = self.file.as_deref().and_then(Path::parent);
         beside.map_or_else(|| self.folder.join("projects"), Path::to_path_buf)
@@ -169,7 +179,7 @@ impl WorkFile {
         if self.starting.is_some_and(|since| since.elapsed() > SAFE_AFTER) {
             self.is_started();
         }
-        if self.filing.as_ref().is_some_and(|(_, worker)| worker.is_finished()) {
+        if self.filing.as_ref().is_some_and(|(_, _, worker)| worker.is_finished()) {
             self.finish_filing();
         }
         if self.autosave.is_none() && self.tried.elapsed() > TRY_AGAIN {
@@ -183,7 +193,7 @@ impl WorkFile {
             (self.is_failing, then) = report(done, autosave);
             if let Some((to, coming)) = then {
                 self.coming = coming;
-                self.filing = Some((Arc::clone(&to.project), std::thread::spawn(move || to.write())));
+                self.filing = Some((Arc::clone(&to.project), to.file.clone(), std::thread::spawn(move || to.write())));
             }
         }
         if self.writing.is_some() {
@@ -242,15 +252,21 @@ impl WorkFile {
 
     /// Waits when it is not done yet.
     fn finish_filing(&mut self) {
-        let Some((project, worker)) = self.filing.take() else { return };
+        let Some((project, file, worker)) = self.filing.take() else { return };
         self.coming = None;
         match worker.join() {
+            // It was moved meanwhile, and may have been written before or after that.
+            Ok(Ok(InFile::Yes(sign))) if self.file.as_ref() != Some(&file) && self.sign_now() != sign => {}
             Ok(Ok(InFile::Yes(sign))) => (self.sign, self.written) = (sign, project),
             // He is told when he leaves the project, and gets a file of his own then.
             Ok(Ok(InFile::ChangedElsewhere)) => {}
             Ok(Err(why)) => log::error!("the project file could not be written: {why}"),
             Err(_) => log::error!("writing the project file stopped in the middle"),
         }
+    }
+
+    fn sign_now(&self) -> Option<String> {
+        self.file.as_deref().and_then(sign_of)
     }
 
     /// Nothing is on its way to the disk after this.

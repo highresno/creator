@@ -1,10 +1,11 @@
 //! The sound of real files, read by `app_media`.
 
 use crate::source::SoundSource;
+use app_browse::below;
 use app_media::{MediaError, SoundFacts, SoundReader};
 use app_project::MediaItem;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// Open files kept for the next piece. Several clips of one file each get their own, as each reads on from its place.
@@ -26,6 +27,8 @@ struct Inner {
     age: u64,
     /// The ones nobody reads from now, the longest unused first.
     idle: Vec<Idle>,
+    /// Files in these are being moved, and Windows moves nothing that is open: they are closed after each piece.
+    held: Vec<PathBuf>,
 }
 
 struct Idle {
@@ -56,7 +59,7 @@ impl FileSounds {
 
     fn keep(&self, idle: Idle, age: u64) {
         let mut inner = self.inner();
-        if inner.age != age {
+        if inner.age != age || inner.is_held(&idle.path) {
             return;
         }
         let of_one = inner.idle.iter().filter(|i| i.path == idle.path).count();
@@ -68,9 +71,24 @@ impl FileSounds {
         }
         inner.idle.push(idle);
     }
+
+    /// Keeps nothing open in these files and folders, until it is told of others or none.
+    pub fn hold(&self, paths: &[PathBuf]) {
+        let mut inner = self.inner();
+        if inner.held != paths {
+            inner.held = paths.to_vec();
+            let closed: Vec<_> = inner.idle.iter().map(|i| inner.is_held(&i.path)).collect();
+            let mut closed = closed.into_iter();
+            inner.idle.retain(|_| !closed.next().unwrap_or_default());
+        }
+    }
 }
 
 impl Inner {
+    fn is_held(&self, path: &str) -> bool {
+        self.held.iter().any(|held| below(Path::new(path), held))
+    }
+
     /// The reader that is nearest before or at `first`. One that is far away is somebody else's place, as long as
     /// there may be more.
     fn take(&mut self, path: &str, first: i64, near: i64) -> Option<SoundReader> {

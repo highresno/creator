@@ -161,7 +161,12 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Blender scenes in the app: import, other cameras and passes, the list for a comp, camera and empties as layers | `App::scenes`, `App::scene_list` | `crates/app_commands/src/scenes.rs` |
 | The rows of what must be made of the scenes in a comp | `scenes::rows` | `crates/app_panels/src/scenes.rs` |
 | Everything else about Blender: what is in a file, cameras and empties, finished pictures | `SceneLink` | `crates/app_scenes/src/link.rs` |
-| A file name from what he typed, and one that is free in a folder | `as_file_name`, `file_name`, `free` | `crates/app_commands/src/file_names.rs` |
+| A file name from what he typed, one that is free in a folder, the next version of it, and names in the order he reads them | `as_file_name`, `file_name`, `free`, `version`, `as_read` | `crates/app_browse/src/names.rs` |
+| What is in a folder, and which drives there are, read on threads of their own | `Reader`, `Drives` | `crates/app_browse/src/folder.rs`, `drives.rs` |
+| New folder, new name, move and the bin, one after the other on a thread, never over another file | `Worker` with a `Job` | `crates/app_browse/src/work.rs` |
+| Is a path in a folder, and where is a file after something was moved | `below`, `same`, `moved` | `crates/app_browse/src/places.rs` |
+| Which file is a film, a picture or a sound, from its name | `kind_of_ending` | `crates/app_media/src/endings.rs` |
+| The window for choosing files and places: where he is, what is picked, what he does there | `App::browse`, `Browse`, `ChooseFor` | `crates/app_commands/src/browse/` |
 | Writing a file whole or not at all | `write_whole` | `crates/app_format/src/file.rs` |
 | The folder of the app and of the add-on for the 3D program | `data_home` | `crates/app_format/src/home.rs` |
 | A moment in one frame rate as frames of another | `Fps::convert` for whole frames, `Fps::carry` with the fraction | `crates/app_time/src/lib.rs` |
@@ -225,6 +230,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A button with words | `buttons::word_button` | `buttons.rs` |
 | How far something has come | `paint::progress` | `paint.rs` |
 | A round button in the corner of the top bar, with a dot for something new | `buttons::round` | `buttons.rs` |
+| Dims all behind a window that must be answered first | `dialog::veil` | `dialog.rs` |
+| The keys of the window for files, and the letters he types there | `keys::in_files` | `keys/in_files.rs` |
 | What hangs under a button until he clicks elsewhere | `dialog::under` | `dialog.rs` |
 | The next film, and how far the one being made is | `App::export` | `crates/app_commands/src/export.rs` |
 | Menus: icons, colours, red rows, menus inside menus, the label colours | `menu::open`, `menu::show`, `Row`, `Menu::submenu`, `Menu::labels` | `menu.rs` |
@@ -236,7 +243,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A canvas that is moved and zoomed: the view, one layer for all that lies on it, and its dots (also behind the comp in the viewer) | `board` | `board.rs` |
 | One value in a row by itself, as on a node | `rows::one`, `rows::height_of_one` | `rows.rs` |
 | Names of inputs, outputs, lines and sections that he can change, and the line of a section | `lines::name`, `lines::section` | `lines.rs` |
-| A word that is not the name of a thing in the project, changed where it stands | `rename::word`, `rename::start_word` | `rename.rs` |
+| A word that is not the name of a thing in the project, changed where it stands | `rename::word`, `rename::word_if_asked` when a double-click does something else, `rename::start_word` | `rename.rs` |
 | How many use something, in a round badge | `buttons::count`, `Row::users` in a menu | `buttons.rs` |
 | A row in a menu that can be deleted there | `Row::cross`, `Pointed::Crossed` | `menu.rs` |
 | A right button that does something else than open a menu | `pointer::pressed_right`, `keys::no_menu_now` | `pointer.rs` |
@@ -261,7 +268,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Wheel and middle button in a list of things | `pointer::listed` | `pointer.rs` |
 | Every question about a key that is held or pressed | `keys::*` | `keys.rs` |
 | What lies in Media, found and sorted | `App::media_entries`, `App::found_media` | `crates/app_commands/src/media/` |
-| Dialogs for files | `App::file_requests`, answered in | `crates/video_app/src/file_dialogs.rs` |
+| Choosing files or a place for one, everywhere | `App::file_requests`, answered in | `crates/video_app/src/choosing.rs` |
+| How that window looks | `FilesWindow` | `crates/app_panels/src/files/` |
 | Writing to his own project file, and whether someone else changed it | `ToFile`, `belongs_to` | `crates/video_app/src/his_file.rs` |
 | The work he has open, saved and put away | `WorkFile` | `crates/video_app/src/work_file.rs` |
 | The small picture of a layer | `thumb` | `crates/app_panels/src/thumb.rs` |
