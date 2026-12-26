@@ -9,10 +9,8 @@ use crate::picture::Picture;
 use crate::recorded::Texture;
 use crate::sources::CoverAsk;
 use app_geom::Mat3;
-use app_project::{Family, Item, ItemId, LayerKind, Mask, Moment, Thing, Value};
+use app_project::{Item, LayerKind, Mask, MaskId, Moment, Thing, Value};
 use std::sync::Arc;
-
-pub(crate) const CUTOUT: &str = "cutout";
 
 /// While he paints: how much of the colour lies over what is found.
 const TINTED: f64 = 0.45;
@@ -48,36 +46,29 @@ impl Stage<'_> {
         Some(CutoutPicture { texture, to_comp: self.eval.layer_matrix(*id, moment).after(&to_film) })
     }
 
-    /// `tint` = that colour, else white.
-    pub(crate) fn lay_cutout(&mut self, cutout: &CutoutPicture, board: &Board<'_>, tint: Option<[f64; 3]>) {
+    pub(crate) fn lay_cutout(&mut self, cutout: &CutoutPicture, board: &Board<'_>) {
         let size = cutout.texture.size();
         let area = [0.0, 0.0, f64::from(size[0]), f64::from(size[1])];
-        let texture = match tint {
-            Some([r, g, b]) => {
-                let tinted = self.passes.room(size);
-                let rows = [[r, g, b, 0.0]];
-                self.passes.draw(shader!("cutout_tint"), &rows, &[&cutout.texture], Onto::Nothing, &tinted);
-                tinted
-            }
-            None => cutout.texture.clone(),
-        };
-        let opacity = if tint.is_some() { TINTED } else { 1.0 };
-        let laying = Laying { to_texels: board.from_comp.after(&cutout.to_comp), opacity, blend: blend::NORMAL };
-        self.over(&laying, &Content::Picture(Picture::new(texture, [0.0; 2], 1.0)), area, &[], board.target);
+        let laying = Laying { to_texels: board.from_comp.after(&cutout.to_comp), opacity: 1.0, blend: blend::NORMAL };
+        let picture = Picture::new(cutout.texture.clone(), [0.0; 2], 1.0);
+        self.over(&laying, &Content::Picture(picture), area, &[], board.target);
     }
 
-    /// He paints on a cutout in this mask, so what it cuts must be seen whole.
+    /// He paints in this mask, so what it cuts must be seen whole.
     pub(crate) fn is_painted_on(&self, mask: &Mask) -> bool {
-        let is_it = |(id, _)| mask.items.of(Family::Shape).iter().any(|i| i.id == id);
-        self.painting.is_some_and(is_it)
+        self.painting.is_some_and(|(id, _)| mask.id == id)
     }
 
-    /// What is found so far, over everything.
-    pub(crate) fn painted_cutout(&mut self, (part, tint): (ItemId, [f64; 3]), moment: Moment, board: &Board<'_>) {
-        let Some(item) = self.eval.project().item(part).filter(|i| is_begun(i)) else { return };
-        if let Some(found) = self.cutout(item, moment) {
-            self.lay_cutout(&found, board, Some(tint));
-        }
+    /// What the mask he paints in covers so far, in this colour over everything.
+    pub(crate) fn painted_mask(&mut self, (mask, [r, g, b]): (MaskId, [f64; 3]), moment: Moment, board: &Board<'_>) {
+        let Some(mask) = self.eval.project().mask(mask) else { return };
+        let size = board.target.size();
+        let Some(covers) = self.parts(mask, moment, board.from_comp, size) else { return };
+        let tinted = self.passes.room(size);
+        self.passes.draw(shader!("cutout_tint"), &[[r, g, b, 0.0]], &[&covers], Onto::Nothing, &tinted);
+        let laying = Laying { to_texels: Mat3::IDENTITY, opacity: TINTED, blend: blend::NORMAL };
+        let area = [0.0, 0.0, f64::from(size[0]), f64::from(size[1])];
+        self.over(&laying, &Content::Picture(Picture::new(tinted, [0.0; 2], 1.0)), area, &[], board.target);
     }
 }
 

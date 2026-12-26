@@ -11,7 +11,7 @@ use crate::{Gpu, RenderError, Sources};
 use app_geom::space::View;
 use app_paint::StrokeShapes;
 use app_project::graph::FilmId;
-use app_project::{ColorView, CompId, Eval, Expressions, ItemId, LayerId, Project, Thing};
+use app_project::{ColorView, CompId, Eval, Expressions, LayerId, MaskId, Project, Thing};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -29,8 +29,8 @@ pub struct Shot {
     pub at_work: Option<LayerId>,
     /// The paint layer whose drawings before and after are seen faintly over the comp.
     pub onion: Option<Thing>,
-    /// The cutout he paints on: it does not cut, and lies over everything in this colour, in display values.
-    pub painting: Option<(ItemId, [f64; 3])>,
+    /// The mask he paints in: it does not cut, and lies over everything in this colour, in display values.
+    pub painting: Option<(MaskId, [f64; 3])>,
     /// He looks at one frame, so what is too heavy to play is done as for an export.
     pub still: bool,
     /// How he looks at the nodes of a graph.

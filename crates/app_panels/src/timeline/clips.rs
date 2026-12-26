@@ -27,6 +27,8 @@ pub struct Lit {
     pub end: Option<(app_project::LayerId, End)>,
     /// The keyframe under the pointer.
     pub key: Option<KeyId>,
+    /// What he has put right by hand from this key on is under the pointer.
+    pub fix: Option<KeyId>,
     /// The line over time under the pointer, and on which frame.
     pub line: Option<(Address, Frame)>,
     /// What is under the pointer in the row with the time of a clip.

@@ -685,6 +685,12 @@ command.ease.reverse	5	not_verified	app_commands/tests/easing.rs::turned_around_
 command.key.hold	5	not_verified	app_commands/tests/easing.rs::one_key_alone_is_its_way_in_and_its_way_out
 command.ease.open_panel	5	not_verified	video_app/tests/window/easing.rs::the_panel_opens_from_the_search_and_shows_the_picked_way
 command.tool.cutout	7	not_verified	app_commands/tests/cutouts.rs::the_first_stroke_makes_a_mask_with_a_cutout_of_the_film
+command.cutout.render_back	7	not_verified	video_app/tests/window/cutouts.rs::he_works_on_a_roto_brush_in_its_rows
+command.cutout.render_forward	7	not_verified	video_app/tests/window/cutouts.rs::he_works_on_a_roto_brush_in_its_rows
+command.cutout.lock	7	not_verified	video_app/tests/window/cutouts.rs::he_works_on_a_roto_brush_in_its_rows
+command.cutout.unlock	7	not_verified	video_app/tests/window/cutouts.rs::he_works_on_a_roto_brush_in_its_rows
+command.cutout.previous_mark	7	not_verified	video_app/tests/window/cutouts.rs::he_works_on_a_roto_brush_in_its_rows
+command.cutout.next_mark	7	not_verified	video_app/tests/window/cutouts.rs::he_works_on_a_roto_brush_in_its_rows
 command.cutout.retry	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 effect.denoise	7	not_verified	app_render/tests/pictures/denoise.rs::the_noise_goes_and_what_is_in_the_picture_stays
 effect.clean_matte	7	not_verified	app_render/tests/pictures/clean_matte.rs::hair_that_the_mask_lost_comes_back_and_loses_the_background

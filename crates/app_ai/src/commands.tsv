@@ -32,7 +32,13 @@ comp.tab_7	no	his tabs are his. Say the comp in on
 comp.tab_8	no	his tabs are his. Say the comp in on
 comp.tab_9	no	his tabs are his. Say the comp in on
 comp.use_agx	yes
+cutout.lock	yes
+cutout.next_mark	no	it only moves his playhead
+cutout.previous_mark	no	it only moves his playhead
+cutout.render_back	yes
+cutout.render_forward	yes
 cutout.retry	yes
+cutout.unlock	yes
 ease.copy	yes
 ease.join	no	it is how his handles move. Use key in change
 ease.keep	yes

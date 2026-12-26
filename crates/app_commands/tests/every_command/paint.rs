@@ -33,5 +33,9 @@ pub fn add_paint(app: &mut App, strokes: usize, playhead: i64) {
 /// A layer and what is painted on it, which lies beside it in the comp. `None` = the layer is gone.
 pub fn with_paintings(project: &Project, layer: LayerId) -> Option<(&Layer, Vec<&Mask>)> {
     let layer = project.layer(layer)?;
-    Some((layer, layer.items.of(Family::Effect).iter().filter_map(|e| project.painting_of(e)).map(|p| &**p).collect()))
+    let effects = layer.items.of(Family::Effect).iter();
+    Some((
+        layer,
+        effects.flat_map(|e| project.painting_of(e).into_iter().chain(project.mask_of(e))).map(|m| &**m).collect(),
+    ))
 }

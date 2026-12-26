@@ -4,7 +4,7 @@
 use super::covered::{Piece, pieces, runs};
 use super::rows::{Holds, Row, Rows, is_unfolded};
 use super::view::View;
-use super::{time_row, volume, ways};
+use super::{cutout_rows, time_row, volume, ways};
 use app_commands::cuts::{Becomes, Cut, End};
 use app_commands::eases::has_a_way;
 use app_commands::value_rows::{ValueRow, has_speaker};
@@ -91,6 +91,12 @@ pub enum Hit {
         layer: LayerId,
         at: Address,
         keys: [KeyId; 2],
+    },
+    /// The frames he has put right by hand: the key it begins with, and the one that only ends it.
+    Fix {
+        layer: LayerId,
+        keys: Vec<KeyId>,
+        frame: Frame,
     },
     End(LayerId, End),
     Clip(LayerId),
@@ -352,6 +358,9 @@ impl Sight {
                 return Hit::Locked;
             }
             let (layer, keys) = (clip.layer.id, self.keys(clip, value));
+            if self.project.is_fixes(value) {
+                return cutout_rows::hit(self, clip, value, at);
+            }
             if let Some(key) = self.nearest_key(keys, at.x) {
                 return Hit::Key { layer, key: key.id, frame: key.frame };
             }
@@ -371,7 +380,7 @@ impl Sight {
         }
     }
 
-    fn nearest_key<'a>(&self, keys: &'a [Key], x: f32) -> Option<&'a Key> {
+    pub fn nearest_key<'a>(&self, keys: &'a [Key], x: f32) -> Option<&'a Key> {
         let far = |k: &&Key| (self.at(k.frame) - x).abs();
         keys.iter().min_by(|a, b| far(a).total_cmp(&far(b))).filter(|k| far(k) <= tokens::KEY_SIZE)
     }

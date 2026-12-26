@@ -19,8 +19,8 @@ mod files;
 #[path = "every_command/paint.rs"]
 mod paint;
 use files::{
-    add_cutout, add_files, add_film, add_films, add_scenes, add_sounds, add_these, add_timed, pick_time_points,
-    point_at_the_jump,
+    add_cutout, add_cutouts, add_files, add_film, add_films, add_scenes, add_sounds, add_these, add_timed, handed_out,
+    lock_first, pick_time_points, point_at_the_jump,
 };
 use paint::{add_paint, with_paintings};
 
@@ -441,6 +441,15 @@ const SCENES: &[Scene] = &[
         point_at_the_jump(a);
     }),
     ("a cutout that could not be made", &["comp.new"], add_cutout),
+    ("after where he painted on a film", &["comp.new"], |a| add_cutouts(a, 2)),
+    ("before where he painted on a film", &["comp.new"], |a| {
+        add_cutouts(a, 2);
+        a.go_to(Frame(2));
+    }),
+    ("locked cutouts", &["comp.new"], |a| {
+        add_cutouts(a, 2);
+        run(a, "cutout.lock");
+    }),
     ("3D scenes, no program can be reached", &["comp.new"], |a| {
         add_scenes(a);
         a.scenes = Default::default();
@@ -580,19 +589,9 @@ fn pick_all(app: &mut App) {
     app.pick(app.comp().unwrap().layers().map(|l| l.id).collect::<Vec<_>>());
 }
 
-fn handed_out(app: &mut App) {
-    let installed = Some((app_update::Channel::Experimental, "a1".into()));
-    app.updates = app_update::Updates::only_showing(app_update::Look { installed, ..Default::default() });
-}
-
 /// The font a new text begins with can not be made wide or slanted.
 fn with_all_axes(app: &mut App) {
     set(app, "font", &Value::Font(Arc::new(Font::built_in())));
-}
-
-fn lock_first(app: &mut App) {
-    let track = app.comp().unwrap().tracks[0].id;
-    app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
 }
 
 /// The last two: what else the app keeps, copied clips, saved searches and films on their way, and his own groups of nodes.
@@ -710,6 +709,8 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         (&["comp.new"], |a| add_sounds(a, 4), &[], another_file),
         (&["comp.new"], |a| add_films(a, 4), &[], nothing),
         (&["comp.new"], |a| add_timed(a, 4), &[], nothing),
+        (&["comp.new"], |a| add_cutouts(a, 4), &[], nothing),
+        (&["comp.new"], |a| add_cutouts(a, 4), &["cutout.lock"], nothing),
         (&["comp.new"], |a| add_timed(a, 4), &["speed.jump"], point_at_the_jump),
         (&four("layer.new_solid"), nothing, &[], nothing),
         (

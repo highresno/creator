@@ -9,7 +9,7 @@ mod tones;
 pub use drawing::{BrushStroke, Drawing};
 pub(crate) use font::tags_are_fine;
 pub use font::{Font, FontAxis, Tags};
-pub use hints::{HintStroke, Hints};
+pub use hints::{HintRun, HintStroke, HintWay, Hints};
 pub use tones::{Between, CurveLine};
 
 use crate::{ParamKey, Value};

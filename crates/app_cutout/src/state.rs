@@ -80,7 +80,7 @@ pub(crate) struct Doing {
     pub job: u64,
     pub name: String,
     pub frames: [i64; 2],
-    /// It began on the side of the start where this is.
+    /// It began with the line this frame is on.
     near: i64,
     pub stage: Stage,
 }
@@ -173,10 +173,10 @@ impl State {
         let Some((name, order, frames, near)) = self.first() else {
             return self.doing.take().map(|_| None);
         };
-        let start = self.known.get(&name).map_or(0, |known| known.plan.start);
+        let line = |frame| self.known.get(&name).map(|known| known.plan.place(frame).0);
         let is_same = self.doing.as_ref().is_some_and(|doing| {
-            // He looks at the other side of where he painted: that one first, then.
-            let is_side = (doing.near < start) == (near < start) || self.is_made(&name, near);
+            // He looks at another line, as the other side of where he painted: that one first, then.
+            let is_side = line(doing.near) == line(near) || self.is_made(&name, near);
             doing.name == name && doing.frames == frames && is_side
         });
         if is_same {
@@ -239,6 +239,22 @@ impl State {
 
     pub fn has_failed(&self) -> bool {
         self.wants.iter().any(|(name, _)| self.known.get(name).is_some_and(|known| known.fault.is_some()))
+    }
+
+    pub fn made(&self, item: ItemId) -> Vec<[i64; 2]> {
+        let want = self.wants.iter().find(|(_, want)| want.item == item);
+        let Some((known, [first, last])) = want.and_then(|(name, want)| Some((self.known.get(name)?, want.frames)))
+        else {
+            return Vec::new();
+        };
+        let mut out: Vec<[i64; 2]> = Vec::new();
+        for frame in known.made.range(first..=last.max(first)) {
+            match out.last_mut().filter(|[_, end]| end + 1 == *frame) {
+                Some([_, end]) => *end = *frame,
+                None => out.push([*frame; 2]),
+            }
+        }
+        out
     }
 
     pub fn of_item(&self, item: ItemId) -> Option<CutoutState> {

@@ -3,6 +3,7 @@
 
 mod brush;
 mod cutout;
+mod cutout_runs;
 mod direct;
 mod feather;
 mod forms;
@@ -16,7 +17,9 @@ mod snap;
 mod text;
 mod text_box;
 
+pub(crate) use cutout::HINTS;
 pub use cutout::HintLine;
+pub use cutout_runs::CutoutMark;
 pub use direct::{GradientLine, Under};
 pub use holder::ToolShape;
 pub use kinds::{DrawnKind, drawings_on};

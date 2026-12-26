@@ -73,7 +73,10 @@ impl App {
             self.session.parts.clear();
             self.session.parts.insert(effect);
         }
-        self.pick_shapes(landed.shape);
+        // What he sees as one thing is picked as one.
+        let project = self.store.project();
+        let is_one = landed.effect.and_then(|e| project.item(e)).is_some_and(|e| project.cutout_of(e).is_some());
+        self.pick_shapes(landed.shape.filter(|_| !is_one));
         if landed.shape.is_some_and(|s| self.store.project().item(s).is_some_and(is_outline)) {
             self.session.last_shape = landed.shape;
         }

@@ -244,7 +244,7 @@ impl EnginePicture {
                 solo: app.solo_in_viewer().cloned(),
                 at_work: app.session.at_work,
                 onion: app.onion(),
-                painting: app.painted_cutout().filter(|_| !app.session.view.clean).map(|part| (part, tint())),
+                painting: app.painted_mask().filter(|_| !app.session.view.clean).map(|mask| (mask, tint())),
                 behind: Some(tokens::behind_picture()),
                 still,
                 ..Shot::new(comp, app.session.frame.0 as f64)

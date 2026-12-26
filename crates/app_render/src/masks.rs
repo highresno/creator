@@ -5,7 +5,7 @@
 
 use crate::compose::{Board, Stage, matrix_rows};
 use crate::content::flat;
-use crate::cutouts::{CUTOUT, CutoutPicture, is_begun};
+use crate::cutouts::{CutoutPicture, is_begun};
 use crate::effects::{LARGEST_SIGMA, Outside, SIGMAS};
 use crate::marks::{Lay, Marks};
 use crate::passes::{Onto, shader};
@@ -15,7 +15,7 @@ use app_geom::Mat3;
 use app_geom::draw::{Ink, InkStop};
 use app_paint::{PaintedStroke, is_ever_painted};
 use app_path::{Combine, ShapePicture, VectorPicture, vector_picture};
-use app_project::{Address, Family, Item, Mask, Moment, Thing, Value, Values};
+use app_project::{Address, CUTOUT, FIXES, Family, Item, Mask, Moment, Thing, Value, Values};
 use kurbo::{Affine, Vec2};
 use std::sync::Arc;
 
@@ -178,14 +178,16 @@ impl Stage<'_> {
                 shape.shape.path.contours.iter().any(is_area).then_some(Source::Outline(shape))?
             }
             "gradient" => gradient(&values),
-            "strokes" => {
+            "strokes" | FIXES => {
                 let prop = self.eval.project().prop(&Address::new(owner, "drawing"))?;
                 if !is_ever_painted(prop) {
                     return None;
                 }
                 // A frame without a stroke covers nothing.
                 let drawing = self.drawing(owner, moment).unwrap_or_default();
-                let (part, own) = (self.painted_part(owner, moment), placed(&values));
+                let is_whole = item.kind.as_str() == FIXES;
+                let part = if is_whole { 0.0..1.0 } else { self.painted_part(owner, moment) };
+                let own = placed(&values);
                 Source::Strokes(self.strokes(&drawing, part, scale * own.determinant().abs().sqrt()), own)
             }
             "matte" => {
@@ -255,7 +257,7 @@ impl Stage<'_> {
             }
             Source::Cutout(picture) => {
                 if let Some(picture) = picture {
-                    self.lay_cutout(picture, &Board { target: &own, from_comp }, None);
+                    self.lay_cutout(picture, &Board { target: &own, from_comp });
                 }
             }
         }

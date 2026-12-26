@@ -163,6 +163,11 @@ impl CutoutLink {
         self.shared.lock().of_item(item)
     }
 
+    /// The frames of the film that are made, of those it needs: the first and the last of each stretch.
+    pub fn made(&self, item: ItemId) -> Vec<[i64; 2]> {
+        self.shared.lock().made(item)
+    }
+
     /// Something is being made.
     pub fn is_busy(&self) -> bool {
         self.shared.lock().doing.is_some()

@@ -64,7 +64,6 @@ fn he_is_told_when_it_can_not_be_made_and_gets_his_stroke_back_with_undo() {
 #[test]
 fn what_he_paints_on_is_cut_out_in_every_frame_and_in_the_export() {
     let Some(test) = std::env::var_os("CUTOUT_TEST").map(PathBuf::from) else {
-        eprintln!("no CUTOUT_TEST: not tested with the real models");
         return;
     };
     let folder = tempfile::tempdir().unwrap();
@@ -120,4 +119,50 @@ fn what_he_paints_on_is_cut_out_in_every_frame_and_in_the_export() {
     bench.let_go([430.0, 490.0]);
     bench.held(Modifiers::NONE);
     bench.picture_now("cutout_again");
+}
+
+/// It has its values at once, a padlock, and two rows under the clip: where he has painted, and what he has put right.
+#[test]
+fn he_works_on_a_roto_brush_in_its_rows() {
+    let folder = tempfile::tempdir().unwrap();
+    let film = concat!(env!("CARGO_MANIFEST_DIR"), "/../app_media/tests/files/film_rate.mp4");
+    let mut bench = open(CutoutSetup { program: None, ..setup(folder.path()) }, film.into());
+    bench.press(64.0, 641.0);
+    app(&mut bench).go_to(Frame(4));
+    bench.drag([560.0, 300.0], [640.0, 350.0]);
+    app(&mut bench).go_to(Frame(10));
+    bench.settle();
+    bench.window().desk.run("cutout.render_forward");
+    bench.settle();
+    bench.window().desk.run("paint.brush");
+    app(&mut bench).go_to(Frame(7));
+    bench.settle();
+    bench.drag([560.0, 300.0], [600.0, 330.0]);
+    let fixed = |bench: &mut Bench| {
+        let mask = app(bench).store.project().comps().flat_map(|c| c.masks()).next().unwrap().clone();
+        mask.fixes().unwrap().params.get("drawing").unwrap().keys.iter().map(|k| k.frame.0).collect::<Vec<_>>()
+    };
+    assert_eq!(fixed(&mut bench), [7, 8]);
+    // One frame is 21 pixels here, and the clip begins at 309.
+    let at = |frame: f32| [309.5 + 21.0 * frame, 884.0];
+    bench.drag(at(8.0), at(12.0));
+    assert_eq!(fixed(&mut bench), [7, 12], "pulled longer");
+    bench.drag(at(12.0), at(2.0));
+    assert_eq!(fixed(&mut bench), [7, 8], "never past where it begins");
+    bench.drag(at(8.0), at(14.0));
+    bench.drag(at(10.0), at(13.0));
+    assert_eq!(fixed(&mut bench), [10, 17], "the whole of it");
+    // The effect is still picked, so the brush goes on in the same mask.
+    assert!(app(&mut bench).painted_mask().is_some());
+    bench.point(240.0, 862.0);
+    bench.picture("cutout_rows");
+    // A mark on the row is a place to go to.
+    bench.press(at(4.0)[0], 862.0);
+    assert_eq!(app(&mut bench).session.frame, Frame(4));
+    // The padlock, in the timeline and in Properties.
+    let locked = |bench: &mut Bench| part(app(bench)).is_some_and(|id| app(bench).is_cutout_locked(id));
+    bench.press(245.0, 840.0);
+    assert!(locked(&mut bench));
+    bench.press(1348.0, 198.0);
+    assert!(!locked(&mut bench));
 }

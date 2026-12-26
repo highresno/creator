@@ -58,7 +58,7 @@ impl Desk {
 
     /// What he did can not be done here: says why.
     pub fn refuse(&mut self, why: &Reason) {
-        self.say(app_labels::key("reason", why.0).unwrap_or("message.failed"));
+        self.app.notices.push(Notice::refused(why));
     }
 
     /// A short message at the top of the window.

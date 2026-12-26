@@ -255,7 +255,8 @@ impl Properties {
                 let room = place.with_min_y(top);
                 top += match one {
                     Shown::Part(id) => {
-                        let high = rows::block(ui, desk, Thing::Item(*id), room);
+                        let first = cutout::values(ui, desk, *id, room);
+                        let high = first + rows::block(ui, desk, Thing::Item(*id), room.with_min_y(top + first));
                         high + self.mask_of(ui, desk, *id, room.with_min_y(top + high))
                     }
                     Shown::Layer(section) => {

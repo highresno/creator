@@ -17,7 +17,12 @@ pub fn commands() -> Vec<Command> {
         Command::new("key.delete_selected", Need::Check(some_picked), ActsOn::Picked("keyframes"), |app| {
             let gone = app.picked_keys();
             app.store.edit("key.delete_selected", app.place(), |e| {
-                by_value(&gone).into_iter().try_for_each(|(at, keys)| e.remove_keys(at, |k| keys.contains(&k.id)))
+                by_value(&gone).into_iter().try_for_each(|(at, keys)| {
+                    if e.project().is_fixes(at) {
+                        return e.remove_fixes(at, &keys);
+                    }
+                    e.remove_keys(at, |k| keys.contains(&k.id))
+                })
             })?;
             app.session.keys.clear();
             Ok(())
@@ -68,6 +73,10 @@ fn by_value(keys: &[PickedKey]) -> BTreeMap<&Address, BTreeSet<KeyId>> {
 /// Gives keys another time. One that lands on a key that stays takes its place.
 pub(crate) fn shift(e: &mut Edit<'_>, keys: &[PickedKey], to: impl Fn(Frame) -> Frame) -> Result<(), EditError> {
     for (at, moved) in by_value(keys) {
+        if e.project().is_fixes(at) {
+            e.shift_fixes(at, &moved, &to)?;
+            continue;
+        }
         e.prop(at)?.move_keys(|k| moved.contains(&k.id).then(|| to(k.frame)));
     }
     Ok(())

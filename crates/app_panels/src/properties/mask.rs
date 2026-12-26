@@ -47,7 +47,9 @@ impl Properties {
         });
         let Some(mask) = mask.map(Arc::clone) else { return 0.0 };
         let mut top = place.top();
-        let shapes = mask.items.of(Family::Shape);
+        // What is only a cutout to him has its values above, and no list of one thing.
+        let is_cutout = project.item(effect).is_some_and(|e| project.cutout_of(e).is_some());
+        let shapes = if is_cutout { &[] } else { mask.items.of(Family::Shape) };
         if !shapes.is_empty() {
             let list = place.expand2(vec2(tokens::SPACE_2, 0.0));
             let rows: Vec<_> =

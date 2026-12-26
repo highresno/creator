@@ -1,7 +1,7 @@
 //! Every icon by code name, from `icons.txt`. A command has the icon with its own id.
 
 use crate::tokens;
-use app_project::{Family, Item, LayerKind, Value};
+use app_project::{Family, Item, LayerKind, Project, Value};
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke};
 use kurbo::{Affine, BezPath, PathEl};
 use std::collections::BTreeMap;
@@ -62,11 +62,12 @@ pub fn of_layer(kind: &LayerKind) -> String {
     of_command(&format!("media.{}", kind.code()))
 }
 
-/// A shape has that of the tool that draws it, the others that of their kind.
-pub fn of_item(family: Family, item: &Item) -> String {
+/// A shape has that of the tool that draws it, the others that of what they are to him.
+pub fn of_item(project: &Project, family: Family, item: &Item) -> String {
+    let (family, kind) = project.shown_as(family, item);
     let form =
         item.params.get("form").and_then(|p| if let Value::Choice(form) = &p.base { Some(&**form) } else { None });
-    match (item.kind.as_str(), form) {
+    match (kind, form) {
         ("outline", Some("rectangle")) => of_command("tool.rect"),
         ("outline", Some("path")) => of_command("tool.pen"),
         ("outline", Some(form)) => of_command(&format!("tool.{form}")),

@@ -4,8 +4,7 @@ use crate::order::Order;
 use app_project::{Comp, CompId, Item, ItemId, Layer, LayerKind, Project, Thing, Value};
 use app_time::Frame;
 
-/// The kind of the item in a mask.
-pub const CUTOUT: &str = "cutout";
+pub use app_project::CUTOUT;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Want {
