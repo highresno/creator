@@ -66,6 +66,11 @@ fn row(bench: &Bench, name: &str) -> f32 {
     bench.find_left_of(name, 280.0).unwrap_or_else(|| panic!("{name} has no row")).y
 }
 
+/// The middle of the row of a track without a name, counted from the lowest.
+fn track_row(bench: &Bench, number: usize) -> f32 {
+    row(bench, &format!("{}{number}", app_labels::text("name.track")))
+}
+
 /// On the striped edge of a closed track.
 const LOW: f32 = 15.0;
 
@@ -82,7 +87,7 @@ fn a_track_opens_and_closes_with_the_arrow_and_with_the_number_and_the_film_stay
     let (mut bench, _) = piled();
     let before = steps(&mut bench);
     let closed = bench.picture("open_closed");
-    let low = row(&bench, "T1");
+    let low = track_row(&bench, 1);
     bench.press(16.0, low);
     let opened = bench.picture("open_opened");
     for name in &NAMES[..3] {
@@ -96,10 +101,10 @@ fn a_track_opens_and_closes_with_the_arrow_and_with_the_number_and_the_film_stay
             .collect::<Vec<_>>()
     };
     assert!(film(&closed) == film(&opened));
-    let high = row(&bench, "T2");
+    let high = track_row(&bench, 2);
     bench.press(16.0, high);
     assert!(bench.find_left_of("High", 280.0).is_none(), "one layer has no arrow");
-    let low = row(&bench, "T1");
+    let low = track_row(&bench, 1);
     bench.press(16.0, low);
     assert!(bench.find_left_of("Middle", 280.0).is_none());
     let number = bench.find("+2").unwrap();
@@ -112,7 +117,7 @@ fn a_track_opens_and_closes_with_the_arrow_and_with_the_number_and_the_film_stay
 fn on_a_closed_track_what_lies_under_is_cut_when_he_lets_go() {
     let (mut bench, [back, middle, front, high]) = piled();
     let before = steps(&mut bench);
-    let (low, up) = (row(&bench, "T1"), row(&bench, "T2"));
+    let (low, up) = (track_row(&bench, 1), track_row(&bench, 2));
     // Out to the end first, where only one lies: 20 to 120 becomes 140 to 240.
     bench.carry([x(60), up], [x(180), low]);
     bench.picture("open_cut_drag");
@@ -137,7 +142,7 @@ fn on_a_closed_track_what_lies_under_is_cut_when_he_lets_go() {
 fn on_an_open_track_they_overlap_and_the_new_one_comes_in_front() {
     let (mut bench, [back, middle, front, high]) = piled();
     open(&mut bench);
-    let (up, to) = (row(&bench, "T2"), row(&bench, "Middle"));
+    let (up, to) = (track_row(&bench, 2), row(&bench, "Middle"));
     bench.carry([x(60), up], [x(100), to]);
     bench.picture("open_over_drag");
     bench.let_go([x(100), to]);
@@ -145,7 +150,7 @@ fn on_an_open_track_they_overlap_and_the_new_one_comes_in_front() {
     assert_eq!(stacks(&mut bench), [vec![back, middle, front, high]]);
     assert_eq!([back, middle, front, high].map(|l| span(&mut bench, l)), [[0, 100], [60, 160], [80, 130], [60, 160]]);
     // Closing it takes nothing away.
-    let low = row(&bench, "T1");
+    let low = track_row(&bench, 1);
     bench.press(16.0, low);
     bench.picture("open_over_closed");
     assert_eq!([back, middle, front, high].map(|l| span(&mut bench, l)), [[0, 100], [60, 160], [80, 130], [60, 160]]);
@@ -155,7 +160,7 @@ fn on_an_open_track_they_overlap_and_the_new_one_comes_in_front() {
 #[test]
 fn the_striped_edge_is_the_clip_under_it() {
     let (mut bench, [back, middle, front, _]) = piled();
-    let low = row(&bench, "T1");
+    let low = track_row(&bench, 1);
     bench.press(x(120), low);
     assert_eq!(picked(&mut bench), [front]);
     bench.press(x(120), low + LOW);
@@ -178,7 +183,7 @@ fn the_striped_edge_is_the_clip_under_it() {
 #[test]
 fn the_seen_edge_of_a_covered_clip_goes_on_from_where_it_is_seen() {
     let (mut bench, [back, middle, front, _]) = piled();
-    let low = row(&bench, "T1");
+    let low = track_row(&bench, 1);
     // The front one ends at 130. Back into it: only that one becomes shorter.
     bench.drag([x(130) - 3.0, low], [x(120) - 3.0, low]);
     assert_eq!([back, middle, front].map(|l| span(&mut bench, l)), [[0, 100], [60, 160], [80, 120]]);
@@ -222,7 +227,7 @@ fn rows_are_dragged_to_choose_who_lies_in_front() {
 fn a_track_let_go_of_between_two_rows_splits_the_other_when_it_would_cover_a_cut() {
     let (mut bench, [back, middle, front, high]) = piled();
     open(&mut bench);
-    let from = row(&bench, "T2");
+    let from = track_row(&bench, 2);
     // The rows under it close up while it is on its way.
     let between = row(&bench, "Front") - 24.0;
     bench.carry([60.0, from], [60.0, between]);
@@ -233,7 +238,7 @@ fn a_track_let_go_of_between_two_rows_splits_the_other_when_it_would_cover_a_cut
     bench.key(Modifiers::CTRL, Key::Z);
     assert_eq!(stacks(&mut bench), [vec![back, middle, front], vec![high]]);
     // Out of the track: a track of its own over it.
-    let (from, to) = (row(&bench, "Back"), row(&bench, "T2"));
+    let (from, to) = (row(&bench, "Back"), track_row(&bench, 2));
     bench.drag([60.0, from], [60.0, to - 14.0]);
     assert_eq!(stacks(&mut bench), [vec![middle, front], vec![high], vec![back]]);
 }
@@ -272,7 +277,8 @@ fn values_stand_under_the_row_of_their_layer() {
     bench.picture("open_values_closed");
     open(&mut bench);
     bench.picture("open_values_opened");
-    let (own, value, next) = (row(&bench, "Middle"), row(&bench, "Position"), row(&bench, "Back"));
+    let (own, value, next) =
+        (row(&bench, "Middle"), row(&bench, app_labels::text("param.position")), row(&bench, "Back"));
     assert!(own < value && value < next);
 }
 
@@ -290,7 +296,7 @@ fn a_name_is_written_also_where_the_clip_is_not_seen() {
     done.unwrap();
     app.pick([back]);
     bench.settle();
-    bench.press(x(220), row(&bench, "T1") + 60.0);
+    bench.press(x(220), track_row(&bench, 1) + 60.0);
     bench.window().desk.app.pick([back]);
     bench.window().desk.run("layer.rename");
     bench.settle();
@@ -315,7 +321,7 @@ fn what_is_locked_is_looked_into_but_not_changed() {
         .unwrap();
     bench.settle();
     let before = (steps(&mut bench), stacks(&mut bench), layers.map(|l| span(&mut bench, l)));
-    let (low, up) = (row(&bench, "T1"), row(&bench, "T2"));
+    let (low, up) = (track_row(&bench, 1), track_row(&bench, 2));
     bench.drag([x(60), up], [x(60), low]);
     bench.press(16.0, low);
     let (from, to) = (row(&bench, "Back"), row(&bench, "Front"));
