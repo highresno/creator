@@ -29,7 +29,7 @@ impl Project {
 }
 
 /// The part of a clip that is in the film he makes. All of it when nothing of it is, or he looks at it outside.
-fn used_of(clip: Span, range: Span, at: Option<Frame>) -> Span {
+pub fn used_of(clip: Span, range: Span, at: Option<Frame>) -> Span {
     let used = Span { start: clip.start.max(range.start), end: clip.end.min(range.end) };
     let is_outside = at.is_some_and(|at| clip.contains(at) && !range.contains(at));
     if used.start < used.end && !is_outside { used } else { clip }

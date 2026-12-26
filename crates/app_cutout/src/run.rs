@@ -10,7 +10,7 @@ use crate::model::net::Runtime;
 use crate::model::soft::Soft;
 use crate::order::{Edge, Line, Order, Plan, Seed, Way};
 use crate::paint;
-use crate::pixels::Plane;
+use crate::pixels::{Photo, Plane};
 use app_frames::{FrameStore, Shelf};
 use app_project::content::HintStroke;
 use serde::{Deserialize, Serialize};
@@ -18,6 +18,8 @@ use std::path::PathBuf;
 
 /// The kinds on the shelves.
 pub(crate) const EDGE: &str = "edge";
+/// What an edge is to be found from: see [`asked`].
+pub(crate) const ASKED: &str = "asked";
 const FOUND: &str = "found";
 /// What the model of hair remembered after a frame, so it can go on from there.
 const STRAND: &str = "strand";
@@ -37,6 +39,14 @@ pub(crate) struct Job {
     pub frames: [i64; 2],
     /// Where he looks. That side is made first.
     pub near: i64,
+}
+
+/// The edge of something that is cut out already, in one picture. What is known of it lies on the shelf.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct MatteJob {
+    pub id: u64,
+    pub shelf: String,
+    pub frame: i64,
 }
 
 /// Where things are.
@@ -98,6 +108,33 @@ impl Models {
         }
         Ok(())
     }
+}
+
+impl Models {
+    /// Takes what is asked from the shelf, and puts the edge there instead.
+    pub fn matte(&mut self, job: &MatteJob) -> Result<(), CutoutFault> {
+        let shelf = self.places.store.shelf(&job.shelf);
+        let damaged = || CutoutFault::Damaged(job.frame.to_string());
+        let bytes = shelf.read(job.frame, ASKED).map_err(disk)?.ok_or_else(damaged)?;
+        let (photo, known) = asked(&bytes).ok_or_else(damaged)?;
+        let edge = self.soft()?.edge(&photo, &known)?;
+        shelf.write(job.frame, EDGE, &cover::to_bytes(&edge).map_err(disk)?).map_err(disk)?;
+        shelf.remove(job.frame, ASKED);
+        Ok(())
+    }
+}
+
+/// The two sides, and then red, green, blue and what is known, a byte for each. `None` = it is not whole.
+fn asked(bytes: &[u8]) -> Option<(Photo, Plane)> {
+    let (sides, texels) = bytes.split_first_chunk::<8>()?;
+    let [[a, b, c, d], [e, f, g, h]] = sides.as_chunks::<4>().0 else { return None };
+    let size = [[*a, *b, *c, *d], [*e, *f, *g, *h]].map(|n| u32::from_le_bytes(n) as usize);
+    let texels = texels.as_chunks::<4>().0;
+    if size[0].checked_mul(size[1])? != texels.len() || texels.is_empty() {
+        return None;
+    }
+    let plane = |n: usize| Plane::new(size, texels.iter().map(|texel| f32::from(texel[n]) / 255.0).collect());
+    Some((Photo { size, colors: std::array::from_fn(plane) }, plane(3)))
 }
 
 fn load<T>(slot: &mut Option<T>, load: impl FnOnce() -> Result<T, CutoutFault>) -> Result<&mut T, CutoutFault> {

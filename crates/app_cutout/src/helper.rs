@@ -5,8 +5,8 @@
 //! ends, the app is gone, and so is the helper.
 
 use crate::fault::CutoutFault;
-use crate::fetch;
-use crate::run::{Job, Models, Places};
+use crate::fetch::{self, Needs};
+use crate::run::{Job, MatteJob, Models, Places};
 use app_frames::FrameStore;
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, Write};
@@ -27,6 +27,8 @@ pub(crate) enum Told {
     Places { frames: PathBuf, runtime: PathBuf, models: PathBuf, longest: u32 },
     /// Instead of what it was doing.
     Job(Box<Job>),
+    /// The same, for the edge of one picture.
+    Matte(MatteJob),
     /// Nothing is wanted.
     Rest,
     /// Do not use the graphics card just now, or do again.
@@ -60,6 +62,27 @@ pub(crate) enum Said {
     },
 }
 
+enum Work {
+    Cutout(Box<Job>),
+    Matte(MatteJob),
+}
+
+impl Work {
+    fn id(&self) -> u64 {
+        match self {
+            Self::Cutout(job) => job.id,
+            Self::Matte(job) => job.id,
+        }
+    }
+
+    fn needs(&self) -> Needs {
+        match self {
+            Self::Cutout(job) => Needs::Cutout(job.order.edge),
+            Self::Matte(_) => Needs::Matte,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Inbox {
     state: Mutex<Waiting>,
@@ -69,7 +92,7 @@ struct Inbox {
 #[derive(Default)]
 struct Waiting {
     places: Option<Places>,
-    job: Option<Box<Job>>,
+    job: Option<Work>,
     /// The number of the last job there was. Another one means that the one before is not wanted.
     newest: u64,
     hold: bool,
@@ -92,7 +115,8 @@ impl Inbox {
                 let store = FrameStore::new(frames, None);
                 state.places = Some(Places { store, runtime, models, longest });
             }
-            Told::Job(job) => (state.newest, state.job) = (job.id, Some(job)),
+            Told::Job(job) => (state.newest, state.job) = (job.id, Some(Work::Cutout(job))),
+            Told::Matte(job) => (state.newest, state.job) = (job.id, Some(Work::Matte(job))),
             Told::Rest => (state.newest, state.job) = (0, None),
             Told::Hold(hold) => state.hold = hold,
         }
@@ -112,7 +136,7 @@ impl Inbox {
         !state.is_over && state.newest == job
     }
 
-    fn next(&self) -> Option<(Places, Box<Job>)> {
+    fn next(&self) -> Option<(Places, Work)> {
         let mut state = self.lock();
         loop {
             if state.is_over {
@@ -162,7 +186,7 @@ fn say(said: &Said) {
 fn work(inbox: &Inbox) {
     let mut models: Option<Models> = None;
     while let Some((places, job)) = inbox.next() {
-        let id = job.id;
+        let id = job.id();
         match one(inbox, &mut models, &places, &job) {
             Ok(()) => say(&Said::Done { job: id }),
             Err(CutoutFault::Canceled) if !inbox.is_wanted(id) => {}
@@ -175,9 +199,9 @@ fn work(inbox: &Inbox) {
     }
 }
 
-fn one(inbox: &Inbox, models: &mut Option<Models>, places: &Places, job: &Job) -> Result<(), CutoutFault> {
-    let id = job.id;
-    fetch::all_for(job.order.edge, (&places.runtime, &places.models), &mut |bytes, all| {
+fn one(inbox: &Inbox, models: &mut Option<Models>, places: &Places, job: &Work) -> Result<(), CutoutFault> {
+    let id = job.id();
+    fetch::all_for(job.needs(), (&places.runtime, &places.models), &mut |bytes, all| {
         say(&Said::Fetching { job: id, bytes, all });
         inbox.go_on(id)
     })?;
@@ -185,6 +209,10 @@ fn one(inbox: &Inbox, models: &mut Option<Models>, places: &Places, job: &Job) -
     let models = match models {
         Some(models) => models,
         none => none.insert(Models::open(places)?),
+    };
+    let job = match job {
+        Work::Cutout(job) => job,
+        Work::Matte(job) => return models.matte(job),
     };
     models.run(job, &mut |made| {
         if let Some(frame) = made {

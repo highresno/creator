@@ -11,7 +11,7 @@ use crate::{Gpu, RenderError, Sources};
 use app_geom::space::View;
 use app_paint::StrokeShapes;
 use app_project::graph::FilmId;
-use app_project::{ColorView, CompId, Eval, Expressions, LayerId, MaskId, Project, Thing};
+use app_project::{ColorView, CompId, Eval, Expressions, ItemId, LayerId, MaskId, Project, Thing};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -107,6 +107,21 @@ impl Renderer {
             Some(output) => stage.output(output, shot.frame, detail),
             None => stage.comp(shot.comp, shot.frame, detail),
         })
+    }
+
+    /// What a model still has to make for this picture, found without drawing it or reading a film. `None` = that can not
+    /// be known yet: something else has to come first.
+    pub fn no_hair(
+        &mut self,
+        project: &Project,
+        shot: &Shot,
+        sources: &Sources,
+    ) -> Result<Option<Vec<(ItemId, u64)>>, RenderError> {
+        self.films.begin_dry(view(project, shot).is_hdr());
+        self.on_stage(project, shot, sources, |stage| {
+            stage.comp(shot.comp, shot.frame, 1.0 / f64::from(shot.divide.max(1)))
+        })?;
+        Ok(self.films.no_hair())
     }
 
     /// The comp as the screen shows it.

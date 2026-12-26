@@ -153,18 +153,34 @@ impl Part {
     }
 }
 
-/// Fetches what this kind of edge needs and is not here. `tell` hears how many bytes have come and how many there are,
+/// What is to be done.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Needs {
+    /// Something is followed, and gets this kind of edge.
+    Cutout(Edge),
+    /// Only the edge of something that is cut out already.
+    Matte,
+}
+
+impl Needs {
+    fn model(self, part: &Part) -> bool {
+        match self {
+            Self::Cutout(edge) => part.only.is_none_or(|only| only == edge),
+            Self::Matte => part.only == Some(Edge::Soft),
+        }
+    }
+}
+
+/// Fetches what this and is not here. `tell` hears how many bytes have come and how many there are,
 /// and says no when nobody waits any more.
 pub(crate) fn all_for(
-    edge: Edge,
+    what: Needs,
     (runtime, models): (&Path, &Path),
     tell: &mut dyn FnMut(u64, u64) -> bool,
 ) -> Result<(), CutoutFault> {
-    let parts: &[(&Path, &[Part])] =
-        if cfg!(windows) { &[(runtime, &RUNTIME), (models, &MODELS)] } else { &[(models, &MODELS)] };
-    let needed = parts.iter().flat_map(|(folder, parts)| parts.iter().map(move |part| (*folder, part)));
-    let missing: Vec<_> = needed
-        .filter(|(_, part)| part.only.is_none_or(|only| only == edge))
+    let library = RUNTIME.iter().filter(|_| cfg!(windows)).map(|part| (runtime, part));
+    let missing: Vec<_> = library
+        .chain(MODELS.iter().filter(|part| what.model(part)).map(|part| (models, part)))
         // It gets its name only when it is whole and right.
         .filter(|(folder, part)| !folder.join(part.name()).is_file())
         .collect();
@@ -236,6 +252,10 @@ mod tests {
             std::fs::write(folder.path().join(part.name()), "").unwrap();
         }
         let places = (folder.path(), folder.path());
-        assert_eq!(all_for(Edge::Hair, places, &mut |_, _| panic!("it fetches")), Ok(()));
+        let quiet = |what| all_for(what, places, &mut |_, _| panic!("it fetches"));
+        assert_eq!(quiet(Needs::Cutout(Edge::Hair)), Ok(()));
+        std::fs::remove_file(folder.path().join("ma2_decode.onnx")).unwrap();
+        std::fs::write(folder.path().join("vitmatte_s.onnx"), "").unwrap();
+        assert_eq!(quiet(Needs::Matte), Ok(()), "it needs nothing that follows");
     }
 }

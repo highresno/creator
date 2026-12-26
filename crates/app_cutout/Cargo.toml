@@ -25,9 +25,14 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+app_text.workspace = true
 tempfile = "3"
 
 # It is its own helper, so it needs its own beginning.
 [[test]]
 name = "chain"
+harness = false
+
+[[test]]
+name = "matte"
 harness = false

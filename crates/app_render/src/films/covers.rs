@@ -1,10 +1,11 @@
 //! What is cut out of a film, on the card.
 
 use super::Films;
+use crate::graph::key_of;
 use crate::passes::Passes;
 use crate::pool::SHOWN;
 use crate::recorded::Texture;
-use crate::{Cover, CoverAsk, MediaPictures, RenderError};
+use crate::{Cover, CoverAsk, HairAsk, HairPixels, MediaPictures, RenderError};
 use app_project::ItemId;
 use app_time::Frame;
 use std::collections::HashMap;
@@ -35,7 +36,7 @@ impl Films {
         (part, ask): (ItemId, &CoverAsk<'_>),
     ) -> Option<Arc<Texture>> {
         match media.cover(ask) {
-            Some(Ok(cover)) => Some(self.covers.texture(passes, (part, ask.frame), &cover)),
+            Some(Ok(cover)) => Some(self.covers.texture(passes, (part, ask.frame), &cover, None)),
             Some(Err(error)) => {
                 if media.is_strict() {
                     self.fault = Some(RenderError::File { path: ask.item.path.clone(), error });
@@ -51,8 +52,47 @@ impl Films {
     }
 }
 
+impl Films {
+    /// The edge that a model finds in `asked`, which is as `clean_matte/ask.wgsl` makes it. `None` = it is not made yet.
+    pub fn hair(
+        &mut self,
+        passes: &mut Passes,
+        media: &dyn MediaPictures,
+        (part, asked): (ItemId, &Arc<Texture>),
+    ) -> Option<Arc<Texture>> {
+        if self.is_small {
+            return None;
+        }
+        let name = asked.name();
+        let mut pixels = || passes.numbers(asked).map(HairPixels::of);
+        match media.hair(HairAsk { part, name, pixels: &mut pixels }) {
+            Some(Ok(cover)) => {
+                Some(self.covers.texture(passes, (part, Frame(0)), &cover, Some(key_of(&("hair", name)))))
+            }
+            Some(Err(error)) => {
+                if media.is_strict() {
+                    self.fault = Some(RenderError::File { path: String::new(), error });
+                }
+                None
+            }
+            None => {
+                self.is_waiting |= !self.is_dry;
+                self.no_hair.push((part, name));
+                None
+            }
+        }
+    }
+}
+
 impl Covers {
-    fn texture(&mut self, passes: &mut Passes, (part, frame): (ItemId, Frame), cover: &Arc<Cover>) -> Arc<Texture> {
+    /// `name` = what it is called on the disk. `None` = by what is in it.
+    fn texture(
+        &mut self,
+        passes: &mut Passes,
+        (part, frame): (ItemId, Frame),
+        cover: &Arc<Cover>,
+        name: Option<u64>,
+    ) -> Arc<Texture> {
         let kept = self.kept.entry(part).or_default();
         if let Some(found) = kept.iter().find(|k| k.source.as_ptr() == Arc::as_ptr(cover)) {
             return found.texture.clone();
@@ -69,7 +109,7 @@ impl Covers {
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 4), rows_per_image: Some(height) };
         let extent = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
         passes.gpu.queue.write_texture(room.texture.as_image_copy(), &texels, layout, extent);
-        let texture = passes.handed_in(room);
+        let texture = passes.handed_in(room, name.unwrap_or_else(|| key_of(&(&cover.alpha, cover.size))));
         kept.push(Kept { frame, source: Arc::downgrade(cover), texture: texture.clone() });
         texture
     }

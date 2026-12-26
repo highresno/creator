@@ -18,6 +18,16 @@ changes something begins at 0. Contrast, steadying and edge colour are here and 
 - **Hair:** the colours that are surely in and surely out are spread over the band between, with how much they vary. Each texel is placed
   between the two in light, and what differs no more than the background does itself is background. Where the two can not be told
   apart the matte stays as it was. Then a guided filter (He) takes the noise away.
+- **Hair with AI** (`matte_hair_by` = `model`): ViTMatte, the model of the roto brush for soft edges. It gets the layer uncut as he sees it, with
+  what is surely in, surely out and to be found, always at most 1920 on the longest side however he looks at it. It is found once for each
+  frame and kept in `cutouts/mattes`, at most 20 GB.
+  - Its name there is made of all that went into the picture (`Texture::name`, beside the number a texture has on the card). That name is
+    the same for a light copy and for the film, and can be worked out without reading the film (`Renderer::no_hair`), so what is missing is
+    known at once. A change above the effect gives another name, and it is found again.
+  - `MatteMaker` goes through the frames as an export does, the nearest first, when he has stood still for a second and nothing plays. Until an
+    edge is there the quick one shows. An export waits, and says so when it can not be made.
+  - It has a helper process of its own beside that of the roto brush, so neither waits for the other.
+  - Not on an adjustment layer: there it stays quick.
 - **Edge colour:** the colours in front and behind that together give what is seen, each like its neighbours, from a tiny picture to the
   whole one (Germer and others, 2020; written from the paper).
 - **Steady:** the two frames before and the two after are cleaned the same way, through the effects before this one. Each square of the
@@ -35,13 +45,17 @@ A photo with a known answer and a rough mask made from it. Error of the alpha ne
 4.7. Five other backgrounds: 7.4 before, 3.6 to 5.9 after; best on even ones. In the tests of the app: thin hair on green, holes, a strand
 of one pixel, pictures on black.
 
+With AI on the same photo: 3.3 where the quick one has 4.7, and 3.3 where it has 5.8 when Hair looks twice as far; no patches of background. Run it
+with `MATTE_TEST=<folder> cargo test -p app_cutout --test matte`, with `runtime/` and `models/` as `0023-cutouts.md` says.
+
 Steady: a round thing on stripes that goes three texels a frame, with a roto that trembles by up to two: less than half the error is left,
 and a frame where the roto is gone is filled.
 
 ## Limits
 
 - Steady draws the layer five times. Two of them on one layer: twenty-five, less what is the same.
-- Not tried on his films, nor for speed on his graphics card.
+- Not tried on his films, nor for speed on his graphics card. The model was only run on a processor here.
+- The model sees one frame at a time, and may flicker: that is what Steady is for.
 - A mask that is only in the Mask field of another effect is not reached: that one has no layer of its own.
 - Hair farther from the matte than Hair says, or longer than some 70 texels (Clean, in a picture of 2048), may be lost.
 - A background with the colours of the thing itself gives faint patches.

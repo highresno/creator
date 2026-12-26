@@ -450,7 +450,7 @@ impl eframe::App for Window {
         let picture = &self.picture;
         self.films.look(&mut self.desk.app, ctx, || picture.as_ref().map(EnginePicture::gpu));
         if let Some(picture) = &mut self.picture {
-            picture.look_after_clean(&self.desk.app, self.films.is_busy());
+            picture.look_ahead(&self.desk.app, self.films.is_busy());
         }
         self.keep_work(ctx);
         self.look_after_updates(ctx);

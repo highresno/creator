@@ -184,7 +184,7 @@ impl FilmPass {
         pass.draw(0..3, 0..1);
         drop(pass);
         self.held.extend(textures);
-        Picture::new(passes.handed_in(target), [0.0; 2], detail)
+        Picture::new(passes.handed_in(target, 0), [0.0; 2], detail)
     }
 
     fn plane(&self, passes: &mut Passes, load: &Load<'_>) -> Arc<Room> {

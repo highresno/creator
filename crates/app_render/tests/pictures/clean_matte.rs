@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 const SIZE: [u32; 2] = [160, 120];
-const GREEN: [f64; 3] = [0.02, 0.5, 0.05];
-const HAIR: [f64; 3] = [0.6, 0.35, 0.2];
+pub const GREEN: [f64; 3] = [0.02, 0.5, 0.05];
+pub const HAIR: [f64; 3] = [0.6, 0.35, 0.2];
 
 /// Files by their path, the same on every frame.
 #[derive(Default)]
@@ -25,7 +25,7 @@ impl MediaPictures for Pictures {
 }
 
 /// Red, green and blue, 0 to 1, of the texel with a number.
-type Color<'a> = &'a dyn Fn(usize) -> [f64; 3];
+pub type Color<'a> = &'a dyn Fn(usize) -> [f64; 3];
 
 /// Pictures with those colours, each as a file on a layer.
 fn files(scene: &mut Scene, all: &[(&str, Color<'_>)]) -> Vec<LayerId> {
@@ -82,7 +82,7 @@ impl MediaPictures for Trembling {
 }
 
 /// How much is there of a head with thin hair around it, and a rough mask of the head alone.
-fn head() -> (Vec<f64>, Vec<f64>) {
+pub fn head() -> (Vec<f64>, Vec<f64>) {
     let [w, h] = SIZE.map(f64::from);
     let each = |f: &dyn Fn(f64, f64) -> f64| -> Vec<f64> {
         (0..SIZE[0] * SIZE[1]).map(|n| f(f64::from(n % SIZE[0]) + 0.5, f64::from(n / SIZE[0]) + 0.5)).collect()
@@ -98,12 +98,12 @@ fn head() -> (Vec<f64>, Vec<f64>) {
     (each(&|x, y| round(x, y, 32.0).max(hair(x, y))), each(&|x, y| round(x, y, 33.0)))
 }
 
-fn mixed(front: [f64; 3], behind: [f64; 3], a: f64) -> [f64; 3] {
+pub fn mixed(front: [f64; 3], behind: [f64; 3], a: f64) -> [f64; 3] {
     std::array::from_fn(|n| front[n] * a + behind[n] * (1.0 - a))
 }
 
 /// `shape` cuts the picture through the Mask effect.
-fn cut(color: Color<'_>, shape: &[f64]) -> (Scene, LayerId) {
+pub fn cut(color: Color<'_>, shape: &[f64]) -> (Scene, LayerId) {
     let mut scene = Scene::of(SIZE);
     let grey = |n: usize| [app_color::to_linear(Curve::Srgb, shape[n]); 3];
     let layers = files(&mut scene, &[("shape", &grey), ("picture", color)]);
@@ -120,12 +120,12 @@ fn cut_by(scene: &mut Scene, layer: LayerId, shape: LayerId) {
     scene.set(Thing::Layer(shape), "opacity", Value::Number(0.0));
 }
 
-fn number(param: &str, value: f64) -> (&str, Value) {
+pub fn number(param: &str, value: f64) -> (&str, Value) {
     (param, Value::Number(value))
 }
 
 /// How far the alpha is from what is right, on average where one of the two is not all in or all out.
-fn wrong(is: &Pixels, right: &[f64]) -> f64 {
+pub fn wrong(is: &Pixels, right: &[f64]) -> f64 {
     let all = is.rgba.as_chunks::<4>().0.iter().zip(right).map(|(texel, a)| (f64::from(texel[3]), *a));
     let edge: Vec<_> =
         all.filter(|(a, b)| [a, b].iter().any(|n| (0.01..0.99).contains(*n)) || (a - b).abs() > 0.01).collect();

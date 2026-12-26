@@ -1,9 +1,9 @@
 //! What the engine is given besides the project: fonts, the code on values, and the pictures in his files.
 
-use crate::CleanAsk;
+use crate::{CleanAsk, Pixels};
 use app_media::{MediaError, MediaPool, Picture, Purpose, Want};
 use app_project::content::Hints;
-use app_project::{Expressions, MediaItem};
+use app_project::{Expressions, ItemId, MediaItem};
 use app_text::Fonts;
 use app_time::Frame;
 use std::path::Path;
@@ -59,6 +59,11 @@ pub trait MediaPictures: Send + Sync {
         self.under()?.cover(ask)
     }
 
+    /// The edge a model finds. `None` = it is not made yet.
+    fn hair(&self, ask: HairAsk<'_>) -> Option<Result<Arc<Cover>, MediaError>> {
+        self.under()?.hair(ask)
+    }
+
     /// These are needed now or soon, the most urgent first.
     fn prepare(&self, wants: Vec<(Arc<MediaItem>, Frame)>) {
         if let Some(under) = self.under() {
@@ -80,6 +85,34 @@ pub struct CoverAsk<'a> {
     /// The choice `cutout_edge`.
     pub edge: &'a str,
     pub frame: Frame,
+}
+
+/// An edge that a model is to find.
+pub struct HairAsk<'a> {
+    /// The effect that asks.
+    pub part: ItemId,
+    /// The same number = the same edge, also the next time the app runs.
+    pub name: u64,
+    /// What the model gets. It waits for the card, so only ask when it is to be made. `None` = the card does not answer.
+    pub pixels: &'a mut dyn FnMut() -> Option<HairPixels>,
+}
+
+/// Raise it when the same picture is asked about in another way than before: all edges are then made again.
+pub const HAIR_ASKED: u32 = 1;
+
+/// What a model gets to find an edge from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HairPixels {
+    pub size: [u32; 2],
+    /// Red, green, blue as they are seen, and how much is known to be there: 255 all, 0 nothing, between = to be found.
+    pub rgba: Vec<u8>,
+}
+
+impl HairPixels {
+    pub(crate) fn of(pixels: Pixels) -> Self {
+        let whole = |n: &f32| (n.clamp(0.0, 1.0) * 255.0).round() as u8;
+        Self { size: pixels.size, rgba: pixels.rgba.iter().map(whole).collect() }
+    }
 }
 
 /// How much of each part of a picture is in a cutout. It covers the whole picture, however large that is.
