@@ -1,12 +1,12 @@
 //! Lines, points and handles over the picture: the same for shapes on a layer and in a mask.
 
+use crate::viewer::lines::Line;
 use crate::viewer::stage::Stage;
 use app_commands::{App, DragView, GuideLine, Pointer, ToolShape, ViewTool};
 use app_geom::{Mat3, Point};
 use app_path::{PointAt, soft_edge};
 use app_project::{ItemId, Thing};
-use app_ui_kit::paint::around;
-use app_ui_kit::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, tokens, vec2};
+use app_ui_kit::{Color32, Painter, Pos2, Rect, Stroke, StrokeKind, tokens, vec2};
 use kurbo::{BezPath, PathEl};
 
 const THIN: f32 = 1.0;
@@ -30,7 +30,7 @@ pub(super) struct Overlay<'a> {
 impl Overlay<'_> {
     /// The lines of the open layer or mask, and the points of what is picked in it.
     pub fn shapes(&self, app: &App) {
-        let Some(holder) = app.holder() else { return };
+        let Some(holder) = app.holder().filter(|_| !app.is_stroke_dragged()) else { return };
         let tool = app.session.view_tool;
         let draws = tool.is_form() || matches!(tool, ViewTool::Pen | ViewTool::Direct);
         let picked = app.picked_shapes(holder);
@@ -38,9 +38,8 @@ impl Overlay<'_> {
         let shapes = app.tool_shapes(holder);
         let place = app.holder_matrix(holder);
         for shape in shapes.iter().filter(|s| in_mask || draws || picked.contains(&s.id())) {
-            let (wide, color) =
-                if picked.contains(&shape.id()) { (THICK, tokens::accent()) } else { (THIN, tokens::TEXT_MUTED) };
-            self.line(&shape.values.outline(), &place, wide, color);
+            let color = if picked.contains(&shape.id()) { tokens::accent() } else { tokens::TEXT_MUTED };
+            self.line(&shape.values.outline(), &place, color);
             if in_mask {
                 self.soft_edge(shape, &place);
             }
@@ -61,7 +60,7 @@ impl Overlay<'_> {
         }
         for edge in values.path.contours.iter().filter_map(|c| soft_edge(c, values.place)) {
             let ends = edge.iter().map(|p| p.at + p.fade).map(|p| self.stage.to_screen(to_comp.point([p.x, p.y])));
-            self.painter.add(around(&ends.collect::<Vec<_>>(), Stroke::new(THIN, tokens::TEXT_MUTED)));
+            Line::thin(&self.stage, tokens::TEXT_MUTED).closed(self.painter, &ends.collect::<Vec<_>>());
         }
     }
 
@@ -102,16 +101,13 @@ impl Overlay<'_> {
         let mut path = BezPath::new();
         path.move_to(side.p0);
         path.curve_to(side.p1, side.p2, side.p3);
-        let points = self.flat(&path, &shape.to_comp);
-        points.into_iter().for_each(|(line, _)| {
-            self.painter.add(Shape::line(line, Stroke::new(THIN, tokens::accent())));
-        });
+        self.line(&path, &shape.to_comp, tokens::accent());
     }
 
     /// What the drag shows that is not in the project yet.
     pub fn drag(&self, view: &DragView) {
         if let Some(outline) = &view.outline {
-            self.line(outline, &Mat3::IDENTITY, THICK, tokens::accent());
+            self.line(outline, &Mat3::IDENTITY, tokens::accent());
         }
         if let Some([a, b]) = view.box_ {
             let rect = Rect::from_two_pos(self.stage.to_screen(a), self.stage.to_screen(b));
@@ -155,13 +151,29 @@ impl Overlay<'_> {
         self.painter.line_segment([from, to], Stroke::new(THIN, tokens::accent()));
     }
 
-    pub fn line(&self, path: &BezPath, to_comp: &Mat3, wide: f32, color: Color32) {
-        let lines = self.flat(path, to_comp);
-        for (wide, color) in [(wide + HALO_MORE, tokens::HALO), (wide, color)] {
-            for (points, closed) in &lines {
-                let (points, stroke) = (points.clone(), Stroke::new(wide, color));
-                let shape = if *closed { around(&points, stroke) } else { Shape::line(points, stroke) };
-                self.painter.add(shape);
+    fn line(&self, path: &BezPath, to_comp: &Mat3, color: Color32) {
+        let line = Line::thin(&self.stage, color);
+        for (mut points, closed) in self.flat(path, to_comp) {
+            self.sharpen(&mut points, closed);
+            if closed { line.closed(self.painter, &points) } else { line.open(self.painter, &points) }
+        }
+    }
+
+    /// Sides straight across or down lie on whole pixels, as the box around them does: else they would be two pixels wide.
+    fn sharpen(&self, points: &mut [Pos2], closed: bool) {
+        const LEVEL: f32 = 1e-3;
+        let was = points.to_vec();
+        let after = was.iter().skip(1).chain(was.first().filter(|_| closed));
+        for (i, (a, b)) in was.iter().zip(after).enumerate() {
+            let (is_down, is_across) = ((a.x - b.x).abs() < LEVEL, (a.y - b.y).abs() < LEVEL);
+            for (end, spot) in [(i, a), ((i + 1) % was.len(), b)] {
+                let (sharp, Some(point)) = (self.stage.sharp(*spot), points.get_mut(end)) else { continue };
+                if is_down {
+                    point.x = sharp.x;
+                }
+                if is_across {
+                    point.y = sharp.y;
+                }
             }
         }
     }

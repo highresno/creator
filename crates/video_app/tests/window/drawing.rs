@@ -2,7 +2,7 @@
 
 use crate::bench::Bench;
 use app_commands::{App, ViewTool};
-use app_project::{Family, LayerKind};
+use app_project::{Address, Family, LayerKind, Thing, Value};
 use egui::{Key, Modifiers, PointerButton, pos2};
 
 const POINT_AT: [f32; 2] = [620.0, 330.0];
@@ -162,4 +162,29 @@ fn the_handles_are_on_picked_shapes_and_on_picked_points() {
     assert!(app(&mut bench).has_handles());
     bench.point(700.0, 260.0);
     bench.picture("point_handles");
+}
+
+#[test]
+fn the_line_around_a_picked_shape_is_one_pixel_and_gone_while_he_pulls_at_the_stroke() {
+    let mut bench = Bench::open_as(None, 1.5);
+    bench.window().desk.run("comp.new");
+    bench.settle();
+    app(&mut bench).session.view_tool = ViewTool::Rectangle;
+    bench.drag([400.0, 150.0], [600.0, 300.0]);
+    app(&mut bench).session.view_tool = ViewTool::Select;
+    let app = app(&mut bench);
+    let shape = app.picked_shapes(app.holder().unwrap())[0];
+    let at = |param: &str| Address::new(Thing::Item(shape), param);
+    app.set_value(&at("fill_color"), |_| Value::Color([0.0, 0.0, 0.0, 1.0])).unwrap();
+    app.set_value(&at("stroke"), |_| Value::Choice("color".into())).unwrap();
+    app.set_value(&at("stroke_color"), |_| Value::Color([1.0, 0.0, 0.0, 1.0])).unwrap();
+    app.set_value(&at("stroke_width"), |_| Value::Number(40.0)).unwrap();
+    bench.point(1500.0, 860.0);
+    // Down through the bottom side, between a corner and the mark in the middle.
+    let blue = |seen: &crate::bench::Seen| (430..470).filter(|y| seen.at(675, *y)[2] > 60).count();
+    assert_eq!(blue(&bench.picture("thin_line")), 1);
+    bench.window().desk.app.drag_value(&at("stroke_width"), |_| Value::Number(41.0)).unwrap();
+    assert_eq!(blue(&bench.picture("thin_line_pulled")), 0);
+    bench.window().desk.app.store.end_drag().unwrap();
+    assert_eq!(blue(&bench.picture("thin_line_after")), 1);
 }

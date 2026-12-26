@@ -415,6 +415,8 @@ impl Viewer {
     /// Everything about the layers that lies over the picture.
     fn marks(&self, ui: &Ui, app: &App, stage: &Stage, response: &Response, hot: Option<Kind>) {
         let (painter, held) = (ui.painter(), app.held().filter(|h| app.has_handles() && is_seen(app, h)));
+        let is_bare = app.is_stroke_dragged();
+        let held = held.filter(|_| !is_bare);
         let Some(comp) = app.comp() else { return };
         let lead = held.as_ref().filter(|h| h.has_box).map(|h| h.corners());
         let whole = comp.size.map(f64::from);
@@ -422,7 +424,7 @@ impl Viewer {
         for layer in comp.layers().filter(|l| app.is_shown(l)) {
             let picked = app.session.picked.contains(&layer.id);
             let outline = if picked { app.picked_outline(layer.id) } else { app.layer_outline(layer.id) };
-            let Some(outline) = outline else { continue };
+            let Some(outline) = outline.filter(|_| !(picked && is_bare)) else { continue };
             if picked && lead.is_none_or(|lead| lead[..] != outline) {
                 gizmo::outline(painter, stage, &outline, tokens::accent(), false);
             } else if !picked && !is_free && is_outside(&outline, whole) {
