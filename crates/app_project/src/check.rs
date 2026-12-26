@@ -164,16 +164,19 @@ fn check_graph(graph: &Graph, ids: &mut Ids) -> Result<(), EditError> {
     check_order(graph)
 }
 
-/// What makes files stands alone: nothing uses it, it asks nobody for anything, and only it has comps and files.
+/// Only what makes files has comps and files. When it is no group it stands alone: nothing uses it, and it asks nobody
+/// for anything. A group that makes files stands only in others that do.
 fn check_file_graphs(project: &Project) -> Result<(), EditError> {
     for graph in project.graphs.values() {
         let name = graph.id.number();
         let fits = graph.nodes().iter().all(|n| graph.may_hold(n.kind.as_str()));
         same(fits, || format!("graph {name} has a node that can not lie there"))?;
-        if graph.makes_files {
-            let alone = graph.inputs.is_empty() && graph.sections.is_empty() && !graph.is_group();
-            same(alone && graph.library.is_none(), || format!("graph {name} makes files and is something else too"))?;
+        if graph.makes_files && !graph.is_group() {
+            let alone = graph.inputs.is_empty() && graph.sections.is_empty() && graph.asset.is_none();
+            same(alone, || format!("graph {name} makes files and is something else too"))?;
             same(project.users(graph.id).is_empty(), || format!("graph {name} makes files and is used as a group"))?;
+        } else if graph.makes_files {
+            same(project.is_only_in_files(graph.id), || format!("graph {name} makes files and is used by a layer"))?;
         }
     }
     Ok(())

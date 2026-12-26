@@ -1,8 +1,8 @@
 use crate::error::{ExportError, PictureFault};
 use app_audio::{MixInput, Rate};
-use app_media::{FilmColor, FilmKind, FilmSound, FilmSpec, MediaError, RgbaImage};
-use app_project::graph::{FilmFacts, kind};
-use app_project::{Comp, CompId, Expressions, Item, ItemId, Layer, LayerKind, Project, Span, Thing, Value};
+use app_media::{FilmColor, FilmKind, FilmSound, FilmSpec, MediaError, RgbaImage, Squeeze};
+use app_project::graph::{FilmFacts, FilmId, Flat, Timing};
+use app_project::{Comp, CompId, Expressions, Layer, LayerKind, Project, Span, Thing, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,16 +14,16 @@ pub struct ExportPlan {
     /// Runs the code he writes on values (`app_expr`).
     pub expressions: Option<Arc<dyn Expressions + Send + Sync>>,
     pub comp: CompId,
-    /// What comes into this Output node, not the comp alone. The comp is then the first one on its way, and the size, the
-    /// rate and the range are what the node says.
-    pub output: Option<ItemId>,
-    /// The film is so many times smaller than the comp. Not for an Output: it says itself how large it is.
+    /// This film of a graph, not the comp alone. The comp is then the one it begins with, and the size, the rate and the
+    /// range are what the nodes say. A file it begins with must be a comp: `Project::with_files_as_comps`.
+    pub output: Option<FilmId>,
+    /// The film is so many times smaller than the comp. Not for one of a graph: that says itself how large it is.
     pub divide: u32,
     /// `None` = the range of the comp.
     pub range: Option<Span>,
     /// With the sound of the comp, when it has any.
     pub sound: bool,
-    /// Ends in `.mov`.
+    /// Ends in what the kind asks for.
     pub path: PathBuf,
     /// He has said that a film that is there already may go.
     pub replace: bool,
@@ -31,6 +31,10 @@ pub struct ExportPlan {
     /// Keep what is see-through. Only with a kind that can.
     pub alpha: bool,
     pub color: FilmColor,
+    /// Only for the small kinds.
+    pub squeeze: Squeeze,
+    /// 10 bits for each colour, in the kinds that can choose.
+    pub deep: bool,
 }
 
 /// One picture of a film.
@@ -39,7 +43,7 @@ pub struct PictureAsk<'a> {
     pub expressions: Option<&'a Arc<dyn Expressions + Send + Sync>>,
     pub comp: CompId,
     /// See `ExportPlan::output`.
-    pub output: Option<ItemId>,
+    pub output: Option<&'a FilmId>,
     /// See `ExportPlan::divide`.
     pub divide: u32,
     /// Between two frames of the comp when the film has another rate.
@@ -57,13 +61,13 @@ pub trait PictureSource: Send {
     fn begin(&mut self, ask: &PictureAsk<'_>) -> Result<(), PictureFault>;
 
     /// Waits for the first of those that were begun and are not taken yet. As large as the comp divided as asked,
-    /// or as the Output node says.
+    /// or as the nodes of its graph say.
     fn take(&mut self) -> Result<RgbaImage, PictureFault>;
 }
 
 /// A plan that can be carried out.
 pub(crate) struct Checked {
-    pub facts: FilmFacts,
+    pub timing: Timing,
     pub frames: i64,
     pub film: FilmSpec,
     /// What to listen to, and how fast. `None` when there is nothing with sound in the comp.
@@ -83,21 +87,23 @@ impl ExportPlan {
     /// Finds everything that can be known beforehand, so it does not come after an hour.
     pub(crate) fn check(&self) -> Result<Checked, ExportError> {
         let comp = self.project.comp(self.comp).ok_or(ExportError::NoComp)?;
-        let as_comp =
-            FilmFacts { lead: comp.id, size: comp.size, fps: comp.fps, range: self.range.unwrap_or(comp.range) };
-        let facts = match self.output {
-            Some(output) => self.project.film_facts(output).filter(|f| f.lead == comp.id),
-            None => Some(as_comp),
-        };
-        let facts = facts.ok_or(ExportError::NoComp)?;
-        if facts.range.end <= facts.range.start {
+        let own = self.output.as_ref().map(|film| self.project.film_facts(film).ok_or(ExportError::NoComp));
+        let own: Option<FilmFacts> = own.transpose()?;
+        if own.as_ref().is_some_and(|f| f.lead.comp() != Some(comp.id)) {
+            return Err(ExportError::NoComp);
+        }
+        let as_comp = || Timing { lead_fps: comp.fps, fps: comp.fps, range: self.range.unwrap_or(comp.range) };
+        let timing = own.as_ref().map_or_else(as_comp, FilmFacts::timing);
+        let range = timing.range;
+        if range.end <= range.start {
             return Err(ExportError::NoFrames);
         }
-        if !self.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("mov")) {
-            return Err(ExportError::Film(MediaError::Impossible("a ProRes film ends in .mov".into())));
+        let ending = self.kind.ending();
+        if !self.path.extension().is_some_and(|e| e.eq_ignore_ascii_case(ending)) {
+            return Err(ExportError::Film(MediaError::Impossible(format!("this film ends in .{ending}"))));
         }
         self.check_place()?;
-        let holes = self.check_files(comp, facts.range)?;
+        let holes = self.check_files(comp, range)?;
         let rate = Rate::HZ_48000;
         let has_sound = self.sound && self.project.has_sound(&LayerKind::Comp { comp: self.comp });
         let input = MixInput {
@@ -107,15 +113,18 @@ impl ExportPlan {
             // Solo is for looking and listening while he works.
             solo: None,
         };
+        let whole = own.map_or(comp.size, |f| f.size).map(|n| n.div_ceil(self.divide()));
         let film = FilmSpec {
-            size: facts.size.map(|n| n.div_ceil(self.divide())),
-            fps: facts.fps,
+            size: if self.kind.is_small() { whole.map(|n| (n & !1).max(2)) } else { whole },
+            fps: timing.fps,
             kind: self.kind,
             alpha: self.alpha,
             color: self.color,
             sound: has_sound.then_some(FilmSound { rate: rate.hz(), channels: 2 }),
+            squeeze: self.squeeze,
+            deep: self.deep,
         };
-        Ok(Checked { facts, frames: facts.frames(comp), film, sound: has_sound.then_some((input, rate)), holes })
+        Ok(Checked { timing, frames: timing.frames(), film, sound: has_sound.then_some((input, rate)), holes })
     }
 
     pub(crate) fn divide(&self) -> u32 {
@@ -132,38 +141,25 @@ impl ExportPlan {
         if self.replace { Ok(()) } else { Err(ExportError::Exists(self.path.display().to_string())) }
     }
 
-    /// The comps and files that nodes on the way to an Output point at, also those in groups.
-    fn used_before(&self, output: ItemId) -> Vec<Thing> {
-        let Some(Thing::Graph(home)) = self.project.holder(output) else { return Vec::new() };
-        let Some(home) = self.project.graph(home) else { return Vec::new() };
-        let mut nodes: Vec<&Item> = home.before(output).into_iter().filter_map(|n| home.node(n)).collect();
-        let (mut seen, mut used) = (BTreeSet::new(), Vec::new());
-        while let Some(node) = nodes.pop() {
-            if !node.enabled {
-                continue;
-            }
-            let key = match node.kind.as_str() {
-                kind::COMP => "comp",
-                "image" => "media",
-                kind::GROUP => {
-                    let inner = self.project.graph_of(node).filter(|g| seen.insert(*g));
-                    nodes.extend(inner.and_then(|g| self.project.graph(g)).into_iter().flat_map(|g| g.nodes()));
-                    continue;
-                }
-                _ => continue,
-            };
-            if let Some(Value::Ref(Some(thing))) = node.params.get(key).map(|p| &p.base) {
-                used.push(*thing);
-            }
-        }
-        used
+    /// The comps and files that nodes on the way to the film point at, also those in groups.
+    fn used_before(&self) -> Vec<Thing> {
+        let film = self.output.as_ref().and_then(|f| Some((f, Flat::of_film(&self.project, f)?)));
+        let Some((film, flat)) = film else { return Vec::new() };
+        let used = |spot: &app_project::graph::Spot| {
+            let source = flat.comp_at(spot).map(Thing::Comp).or_else(|| flat.media_at(spot).map(Thing::Media));
+            source.or_else(|| {
+                let item = flat.item(spot).filter(|i| i.kind.as_str() == "image")?;
+                if let Value::Ref(thing) = &item.params.get("media")?.base { *thing } else { None }
+            })
+        };
+        flat.all_before(&film.output).iter().filter(|s| !flat.is_off(s)).filter_map(used).collect()
     }
 
     /// The files of all layers that are seen or heard in the range, in the comps inside too. Gives those with holes.
     fn check_files(&self, main: &Comp, range: Span) -> Result<Vec<Holes>, ExportError> {
         let (mut seen, mut next) = (BTreeSet::from([main.id]), vec![main]);
         let mut used = BTreeSet::new();
-        for thing in self.output.map(|o| self.used_before(o)).unwrap_or_default() {
+        for thing in self.used_before() {
             match thing {
                 Thing::Comp(id) if seen.insert(id) => next.extend(self.project.comp(id).map(|c| &**c)),
                 Thing::Media(id) => used.extend(self.project.media_item(id).map(|m| m.path.as_str())),

@@ -10,7 +10,18 @@ use std::collections::BTreeMap;
 pub const WIDTH: f64 = 188.0;
 /// Kinds with long names start wider.
 const WIDE: f64 = 224.0;
-const WIDE_KINDS: &[&str] = &["corner_pin", "displace", "lens_distortion", "random", "set_alpha", kind::FILE];
+const WIDE_KINDS: &[&str] = &[
+    "corner_pin",
+    "displace",
+    "lens_distortion",
+    "random",
+    "set_alpha",
+    kind::FILE,
+    kind::NAME,
+    kind::ENCODE,
+    kind::COMP,
+    kind::MEDIA,
+];
 /// How narrow and how wide he can drag one.
 pub const WIDTHS: [f64; 2] = [120.0, 640.0];
 /// An Inputs or Output node.
@@ -70,11 +81,21 @@ pub enum Row {
         spec: ParamSpec,
         dim: bool,
     },
-    /// The button that adds a line to a menu.
+    /// A line he can take away and move among the others: a comp or file of a source, or the kind of a rule. `place`
+    /// counts from 0.
+    Line {
+        spec: ParamSpec,
+        place: usize,
+        of: usize,
+        dim: bool,
+    },
+    /// The button that adds a line.
     AddLine,
-    /// Which file it goes to.
+    /// What the film is called after it.
+    FilmName,
+    /// Which file it goes to, or how many there are.
     File,
-    /// The button that makes the film, and how far it has come.
+    /// The button that makes the films, and how far they have come.
     Export,
 }
 
@@ -179,11 +200,13 @@ pub fn shape(wiring: &Wiring<'_>, node: ItemId, sizes: &Sizes) -> Shape {
     b.values(sizes);
     match kind {
         kind::REPEAT_IN | kind::REPEAT_OUT => b.new_socket(Side::In),
-        kind::MENU => _ = b.row(Row::AddLine, BUTTON_ROW),
-        kind::FILE => {
-            b.row(Row::File, VALUE_ROW);
-            b.row(Row::Export, BUTTON_ROW);
-        }
+        kind if super::editing::has_lines(kind) && kind != kind::FILE => _ = b.row(Row::AddLine, BUTTON_ROW),
+        _ => {}
+    }
+    match kind {
+        kind::NAME => _ = b.row(Row::FilmName, VALUE_ROW),
+        kind::FILE => b.films(),
+        kind::GROUP if wiring.project.graph_of(item).is_some_and(|g| makes_films(wiring.project, g)) => b.films(),
         _ => {}
     }
     b.done()
@@ -244,7 +267,7 @@ impl Builder<'_> {
         };
         let on_header = |port: &Port| match self.item.kind.as_str() {
             kind::IN => port.key.as_str() == OUT,
-            kind::GROUP | kind::REPEAT_IN | kind::REPEAT_OUT => port.flow == Flow::Picture,
+            kind::GROUP | kind::REPEAT_IN | kind::REPEAT_OUT => port.flow.is_stream(),
             _ => port.key.as_str() == OUT,
         };
         let main = ports.iter().position(on_header);
@@ -262,13 +285,25 @@ impl Builder<'_> {
     fn ways_in(&mut self) {
         let ports = self.wiring.ports_in(self.item.id);
         let of_group = self.is(kind::OUT) && self.wiring.graph.is_group();
-        let main = if of_group { ports.iter().position(|p| p.flow == Flow::Picture) } else { Some(0) };
+        let main = if of_group { ports.iter().position(|p| p.flow.is_stream()) } else { Some(0) };
         for (i, port) in ports.into_iter().enumerate() {
             self.port(Side::In, port, Some(i) == main);
         }
         if of_group {
             self.new_socket(Side::In);
         }
+    }
+
+    fn films(&mut self) {
+        self.row(Row::File, VALUE_ROW);
+        self.row(Row::Export, BUTTON_ROW);
+    }
+
+    /// The place of a value among the lines of the node, when it is one that says what the line is.
+    fn line(&self, key: &str) -> Option<(usize, usize)> {
+        let lines = self.wiring.graph.list(self.item.id);
+        let is_of_films = kind::is_for_files(self.item.kind.as_str());
+        Some((lines.iter().position(|l| is_of_films && l.key.as_str() == key)?, lines.len()))
     }
 
     fn value(&mut self, spec: Cow<'_, ParamSpec>, sizes: &Sizes) {
@@ -280,7 +315,11 @@ impl Builder<'_> {
         let high = sizes.rows.get(&at).copied().unwrap_or(VALUE_ROW);
         let dim = self.wiring.is_idle(self.item.id, &spec.key);
         let top = self.top;
-        self.row(Row::Value { spec: spec.into_owned(), dim }, high);
+        let row = match self.line(&spec.key) {
+            Some((place, of)) => Row::Line { spec: spec.into_owned(), place, of, dim },
+            None => Row::Value { spec: spec.into_owned(), dim },
+        };
+        self.row(row, high);
         for (i, socket) in sockets.iter().enumerate() {
             let part = if sockets.len() > 1 { PAIR[i.min(1)] } else { 0.5 };
             self.plug(Side::In, socket.clone(), flow, top + part * high.min(VALUE_ROW), false);
@@ -301,7 +340,11 @@ impl Builder<'_> {
         let inner =
             if self.is(kind::GROUP) { project.graph_of(self.item).and_then(|g| project.graph(g)) } else { None };
         let mut now: Option<(&Section, bool)> = None;
-        for spec in project.rows(Thing::Item(self.item.id)) {
+        let mut rows = project.rows(Thing::Item(self.item.id));
+        // Its subfolders stand under the folder they go into, with the button for one more.
+        let after = if self.is(kind::FILE) { rows.iter().position(|s| s.key == "if_file_exists") } else { None };
+        let after = after.map(|at| rows.remove(at));
+        for spec in rows {
             let key = inner.and_then(|g| g.input(&spec.key)).and_then(|i| i.section.as_ref());
             let section = inner.zip(key).and_then(|(g, key)| g.section(key.as_str()));
             if section.map(|s| &s.key) != now.map(|(s, ..)| &s.key) {
@@ -323,6 +366,10 @@ impl Builder<'_> {
                     self.plug(Side::In, socket, Flow::of(&spec), y, false);
                 }
             }
+        }
+        if let Some(spec) = after {
+            self.row(Row::AddLine, BUTTON_ROW);
+            self.value(spec, sizes);
         }
     }
 
@@ -366,6 +413,15 @@ impl Builder<'_> {
         self.shape.rows.truncate(1);
         self.top = HEAD;
     }
+}
+
+/// Is there an Output folder in this graph, or in a group in it?
+fn makes_films(project: &Project, graph: app_project::GraphId) -> bool {
+    let nodes = || project.graph(graph).filter(|g| g.makes_files).map_or(&[][..], |g| g.nodes());
+    nodes().iter().any(|n| n.kind.as_str() == kind::FILE)
+        || nodes()
+            .iter()
+            .any(|n| n.kind.as_str() == kind::GROUP && project.graph_of(n).is_some_and(|g| makes_films(project, g)))
 }
 
 /// What a name on a node belongs to: the name of a group is the group's own.

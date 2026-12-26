@@ -163,7 +163,7 @@ fn entry(desk: &Desk, of: &OfferOf, what: Chosen) -> Entry {
         OfferOf::Group(graph) => {
             (kind::GROUP, (app_labels::thing(desk.app.store.project(), Thing::Graph(*graph)), None))
         }
-        OfferOf::Library(number) => {
+        OfferOf::Library { number, .. } => {
             (kind::GROUP, (desk.app.library.get(number).map(|k| k.name()).unwrap_or_default(), None))
         }
         OfferOf::NewGroup => (kind::GROUP, text("nodes.new_group")),
@@ -173,8 +173,10 @@ fn entry(desk: &Desk, of: &OfferOf, what: Chosen) -> Entry {
     };
     let category = schema::item(Family::Node, kind).map_or("", |i| i.category);
     let icon = of_part(Family::Node, kind);
-    let is_library = matches!(of, OfferOf::Library(_));
-    let note = if is_library { app_labels::text("nodes.library").to_owned() } else { String::new() };
+    let note = match of {
+        OfferOf::Library { linked, .. } => super::picker::how(*linked).to_owned(),
+        _ => String::new(),
+    };
     let is_new = matches!(of, OfferOf::NewGroup | OfferOf::NewInput);
     let place = if is_new { 0 } else { 1 + schema::place_in_category(kind) };
     Entry { what, name, label, category, note, icon, near: true, place, kind }

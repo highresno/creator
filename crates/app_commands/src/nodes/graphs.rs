@@ -1,11 +1,10 @@
 //! Whole graphs: new ones, which one a layer uses, and the library.
 
 use super::adding::{can_change_inputs, use_graph};
-use super::{NodesRequest, a_graph, library, not_in_render};
+use super::{a_graph, not_in_render};
 use crate::keys::Panel;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, LayoutRequest, Need, Reason, ViewRequest};
-use app_project::graph::kind;
 use app_project::schema::GRAPH_EFFECT;
 use app_project::{Edit, EditError, Family, GraphId, ItemId, LayerId, Name, Project, Thing};
 use app_time::Fps;
@@ -47,15 +46,6 @@ pub(super) fn commands() -> Vec<Command> {
             app.requests.push(ViewRequest::Layout(LayoutRequest::Show(Panel::Nodes)));
             Ok(())
         }),
-        on("nodes.library_save", can_keep, keep),
-        on(
-            "nodes.library_remove",
-            |a| when(!a.library.is_empty(), "library_empty"),
-            |app| {
-                app.requests.push(ViewRequest::Nodes(app.session.nodes.panel(), NodesRequest::TakeFromLibrary));
-                Ok(())
-            },
-        ),
     ]
 }
 
@@ -185,16 +175,17 @@ impl App {
         is_group || of.is_none() && (view.in_render() || view.pinned.is_some() || self.session.active.is_none())
     }
 
-    /// From the library into this project.
-    pub fn choose_kept(&mut self, number: &str, of: Option<ItemId>) -> Result<(), EditError> {
-        let Some(kept) = self.library.get(number).cloned() else { return Ok(()) };
+    /// From the library into this project: as it is there, or as his own to change.
+    pub fn choose_kept(&mut self, number: &str, linked: bool, of: Option<ItemId>) -> Result<(), EditError> {
+        let Some((number, kept)) = self.library.entry(number) else { return Ok(()) };
+        let (link, kept) = (kept.link(number, linked), kept.clone());
         if self.only_opens(of, kept.home().is_some_and(|g| g.is_group())) {
             let graph =
-                self.store.edit("step.use_graph", self.place(), |e| e.bring_graph(&kept.project, kept.graph))?;
+                self.store.edit("step.use_graph", self.place(), |e| e.bring_asset(&kept.project, kept.graph, link))?;
             self.show_root(graph);
             return Ok(());
         }
-        self.use_nodes("step.use_graph", on_any, of, |e| e.bring_graph(&kept.project, kept.graph))
+        self.use_nodes("step.use_graph", on_any, of, |e| e.bring_asset(&kept.project, kept.graph, link))
     }
 
     /// A graph like the one of this effect, or like the open one, for the picked layers alone. Also what a click on the
@@ -245,46 +236,5 @@ impl App {
     /// Where it was a group its nodes take its place; layers lose the effect.
     pub fn delete_graph(&mut self, graph: GraphId) -> Result<(), EditError> {
         self.store.edit("nodes.delete_graph", self.place(), |e| e.delete_graph(graph))
-    }
-}
-
-/// The one picked group, else what is open.
-fn to_keep(app: &App) -> Option<GraphId> {
-    let group = match app.picked_nodes().as_slice() {
-        [one] if one.kind.as_str() == kind::GROUP => app.store.project().graph_of(one),
-        _ => None,
-    };
-    group.or_else(|| app.shown_graph().map(|s| s.graph))
-}
-
-fn can_keep(app: &App) -> Result<(), Reason> {
-    let graph = to_keep(app).ok_or(Reason("no_nodes"))?;
-    when(app.store.project().graph(graph).is_some_and(|g| !g.makes_files), "not_in_render")?;
-    let number = app.store.project().graph(graph).and_then(|g| g.library.clone());
-    let kept = number.as_ref().and_then(|n| app.library.get(n));
-    let now = number.as_ref().and_then(|n| library::pack(app.store.project(), graph, n).ok());
-    let is_same = kept.zip(now).is_some_and(|(a, b)| a.project.same_content(&b.project));
-    when(!is_same, "not_changed")
-}
-
-fn keep(app: &mut App) -> Result<(), EditError> {
-    let Some(graph) = to_keep(app) else { return Ok(()) };
-    app.keep_graph(graph)
-}
-
-impl App {
-    /// Into the library, or over what is kept there of it.
-    pub fn keep_graph(&mut self, graph: GraphId) -> Result<(), EditError> {
-        let known = self.store.project().graph(graph).and_then(|g| g.library.clone());
-        let number = known.clone().unwrap_or_else(|| self.library.free_number());
-        let kept = library::pack(self.store.project(), graph, &number)?;
-        if known.is_none() {
-            self.store.edit("nodes.library_save", self.place(), |e| {
-                e.graph(graph)?.library = Some(Arc::clone(&number));
-                Ok(())
-            })?;
-        }
-        self.library.put(number, kept);
-        Ok(())
     }
 }

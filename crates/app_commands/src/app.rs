@@ -14,7 +14,7 @@ use crate::media::MediaSession;
 use crate::nodes::{Library, NodeViews, NodesRequest, WiredValues};
 use crate::places::Boxes;
 use crate::preferences::{Preferences, SettingsPage};
-use crate::render::Films;
+use crate::render::{Films, FolderFor, Plans, Taken};
 use crate::routes::Routes;
 use crate::scenes::Scenes;
 use crate::shelf::Shelf;
@@ -299,6 +299,14 @@ pub struct App {
     pub export: ExportDesk,
     /// The films of Render.
     pub films: Films,
+    /// What the folders of the films hold already.
+    pub taken: Taken,
+    /// The list of films. Ask [`App::planned`].
+    pub(crate) plans: RefCell<Plans>,
+    /// The time where he is, for a date in the name of a film. The window keeps it right.
+    pub clock: app_project::graph::Clock,
+    /// The values that get the folder he chooses now.
+    pub(crate) folder_for: FolderFor,
     /// New versions of the app itself.
     pub updates: app_update::Updates,
     /// The window keeps this right.

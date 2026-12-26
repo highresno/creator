@@ -217,6 +217,7 @@ mod tests {
         let (mut wanted, mut hidden) = (BTreeSet::new(), BTreeSet::new());
         wanted.extend(schema::KNOWN_AXES.iter().map(|a| format!("axis.{a}")));
         wanted.extend(ScenePass::ALL.iter().map(|p| format!("scene_pass.{}", p.code())));
+        wanted.extend(app_project::graph::rule_labels());
         wanted.extend(LayerKind::plain().iter().map(|k| format!("name.{}", k.code())));
         for spec in layer.chain(
             Family::ALL.into_iter().flat_map(|f| schema::items(f).iter().flat_map(move |i| schema::item_params(f, i))),

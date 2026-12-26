@@ -429,11 +429,12 @@ fn changed<T>(
     let result = change(&mut edit)?;
     edit.settle_graphs(Some(before));
     edit.settle_firsts(Some(before));
-    let freed = std::mem::take(&mut edit.freed);
+    let (freed, updated) = (std::mem::take(&mut edit.freed), std::mem::take(&mut edit.updated));
     // One table for as many steps as it is right for.
     let homes = check_change(before, &project)?;
     project.homes = if homes == before.homes { Arc::clone(&before.homes) } else { homes };
     locked_are_left_alone(before, &project, &freed)?;
+    crate::edit::linked_are_left_alone(before, &project, &updated)?;
     Ok((project, result))
 }
 

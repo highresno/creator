@@ -4,12 +4,14 @@
 
 use app_format::{About, Autosave, FORMAT, FileError, open, read, save, write};
 use app_project::content::{BrushStroke, Contour, Curves, Drawing, Font, Gradient, Path, PathPoint, StyledText};
+use app_project::graph::{AssetLink, Clock, Flat, Flow, IN, NameFacts, OUT, Socket};
 use app_project::{
-    Address, Driver, Edit, EditError, EntryKind, Expression, Family, FileAbout, Filing, Filter, Handle, LayerKind,
-    MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule, ScenePass, SceneSource, SoundAbout, Span,
-    Store, Swing, SwingKind, Thing, Value,
+    Address, AnyId, CompId, Driver, Edit, EditError, EntryKind, Expression, Family, FileAbout, Filing, Filter, Handle,
+    LayerKind, MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule, ScenePass, SceneSource,
+    SoundAbout, Span, Store, Swing, SwingKind, Thing, Value,
 };
 use app_time::{Fps, Frame};
+use serde_json::json;
 use std::fs;
 use std::path;
 use std::time::{Duration, Instant};
@@ -29,6 +31,28 @@ fn ease_a_movement(e: &mut Edit<'_>, position: &Address) -> Result<(), EditError
     e.set_key(position, Frame(80), &Value::Pair([10.0, 20.0]))?;
     let swing = Swing { kind: SwingKind::Bounce, size: 0.4, times: 2, reversed: true };
     e.prop(position)?.keys[1].swings = vec![None, Some(swing)];
+    Ok(())
+}
+
+fn a_film_setup(e: &mut Edit<'_>, comp: CompId) -> Result<(), EditError> {
+    let films = e.new_file_graph(Name::own("Social"), Fps::FPS_25)?;
+    let mut last = None;
+    for (kind, x) in [("comp_source", 0.0), ("media_source", 0.0), ("crop_frame", 200.0), ("resize", 400.0)]
+        .into_iter()
+        .chain([("encode", 600.0), ("film_name", 800.0), ("file_output", 1000.0)])
+    {
+        let node = e.add_node(films, kind, [x, 0.0])?;
+        if kind == "comp_source" {
+            let line = e.add_line(films, node, Flow::Any, None)?;
+            e.item(node)?.params.insert(line.as_str(), Prop::fixed(Value::Ref(Some(Thing::Comp(comp)))));
+        } else if kind == "film_name" {
+            e.add_line(films, node, Flow::Any, None)?;
+        }
+        if let Some(last) = last.filter(|_| kind != "media_source") {
+            e.link(films, &Socket::new(last, OUT), &Socket::new(node, IN))?;
+        }
+        last = if kind == "media_source" { last } else { Some(node) };
+    }
     Ok(())
 }
 
@@ -87,7 +111,9 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     e.prop(&Address::layer(video, "rotation"))?.expression = Some(code);
     let blur = e.add_item(Thing::Layer(solid), Family::Effect, "gaussian_blur")?;
     let mask = e.add_mask(comp, Name::next("mask", std::iter::empty()), Some(solid))?;
-    e.add_graph(Name::own("Glow"), Fps::FPS_25);
+    let glow = e.add_graph(Name::own("Glow"), Fps::FPS_25);
+    e.graph(glow)?.asset = Some(AssetLink { number: "0f".into(), linked: true, version: "7".into() });
+    a_film_setup(e, comp)?;
     e.track(low)?.color = Some("violet".into());
     e.rename(Thing::Track(high), "Titles")?;
     for (start, kind, part) in [
@@ -189,6 +215,60 @@ fn a_movement_from_format_1_is_the_same_on_every_frame() {
     let done = 3.0 * (1.0 - t) * t * t + t * t * t;
     assert!((x - (960.0 + (0.1 - 960.0) * done)).abs() < 0.01, "{x}");
     assert!((y - (540.0 + (-3.5 - 540.0) * done)).abs() < 0.01, "{y}");
+}
+
+/// An Output of format 2, with a size, a name and a folder of its own, and the number a graph had in the library.
+#[test]
+fn an_output_from_format_2_makes_the_same_film() {
+    let node = |id: u32, kind: &str, params: serde_json::Value| json!({ "id": id, "kind": kind, "enabled": true, "params": params });
+    let one = |kind: &str, value: serde_json::Value| json!({ "base": { kind: value } });
+    let mut output = node(
+        12,
+        "file_output",
+        json!({
+            "film_kind": one("choice", json!("prores_4444")),
+            "film_size": one("choice", json!("own")),
+            "canvas_size": one("pair", json!([1080.0, 1350.0])),
+            "frame_fit": one("choice", json!("fill")),
+            "film_range": one("choice", json!("own")),
+            "range_first": one("number", json!(10.0)),
+            "range_last": one("number", json!(19.0)),
+            "film_sound": one("bool", json!(false)),
+            "file_name": one("text", json!("")),
+            "file_folder": one("text", json!("D:/films")),
+        }),
+    );
+    output["name"] = json!({ "own": "Square" });
+    let mut store = Store::default();
+    let add = |e: &mut Edit<'_>| Ok(e.add_comp(Name::own("Main"), [1920, 1080], Fps::FPS_25, Frame(250)));
+    store.edit("setup", Place::default(), add).unwrap();
+    let mut file: serde_json::Value = serde_json::from_str(&write(store.project()).unwrap()).unwrap();
+    let comp = file["project"]["comps"].as_object().unwrap().keys().next_back().unwrap().parse::<u64>().unwrap();
+    let source = node(11, "comp_source", json!({ "comp": one("ref", json!({ "comp": comp })) }));
+    file["format"] = json!(2);
+    file["project"]["next_id"] = json!(100);
+    file["project"]["graphs"] = json!({ "10": {
+        "id": 10, "name": { "own": "Films" }, "fps": [25, 1], "makes_files": true,
+        "items": { "node": [source, output] },
+        "places": { "11": [0.0, 0.0], "12": [300.0, 40.0] },
+        "links": [{ "from": { "node": 11, "key": "out" }, "to": { "node": 12, "key": "in" } }],
+    } });
+    file["project"]["graphs"]["20"] = json!({ "id": 20, "name": { "own": "Glow" }, "fps": [25, 1], "library": "1f" });
+    let opened = read(&file.to_string()).unwrap();
+    let project = opened.store.project();
+    let graph = project.graphs().find(|g| g.makes_files).unwrap();
+    let link = project.graphs().find_map(|g| g.asset.clone());
+    assert_eq!(link, Some(AssetLink { number: "1f".into(), linked: false, version: "".into() }));
+    let films = project.films(graph.id);
+    assert_eq!(films.len(), 1);
+    let facts = project.film_facts(&films[0]).unwrap();
+    assert_eq!((facts.size, facts.range), ([1080, 1350], Span { start: Frame(10), end: Frame(20) }));
+    assert_eq!((&*facts.kind, films[0].output.node.number()), ("prores_4444", 12));
+    let flat = Flat::of_film(project, &films[0]).unwrap();
+    let about = NameFacts { film: &facts, original: "Main", workflow: "Films", clock: Clock::default(), version: 1 };
+    assert_eq!(flat.name_after(&facts.way, &about), "Main Square");
+    assert_eq!(flat.setting(&films[0].output, "file_folder"), Some(Value::Text("D:/films".into())));
+    assert_eq!(flat.setting(&facts.encode, "film_sound"), Some(Value::Bool(false)));
 }
 
 #[test]

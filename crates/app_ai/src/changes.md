@@ -27,6 +27,8 @@ Parts of layers
 
 Graphs (node effects, and films in Render)
 - add_graph {name?, makes_files?, as?}; add_node {graph, kind, position? [x,y], group? graph, values?, as?} Kind "repeat" gives both its ends: the name you gave, and that name with _end.
+- add_line {node, shows?} – one more comp (comp_source), file (media_source), rule (film_name, file_output) or menu entry. The answer says its key.
+- A film is made of one chain: comp_source or media_source, then picture nodes (crop_frame, resize, effects), encode, film_name, and file_output last. One film for each line of the source. film_name can also stand before encode. In a rule, the value of the line is its kind, and its own values are <line>.words and so on.
 - connect {from: "part:7/out", to: "part:9/in" or a value, component?}; disconnect {to, component?}; expose {value, name?} – as an input of the graph
 - A layer uses a graph through the effect effect_nodes, in its value graph.
 

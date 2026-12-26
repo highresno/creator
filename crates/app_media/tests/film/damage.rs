@@ -124,7 +124,7 @@ fn a_film_named_as_a_picture_is_still_a_film() {
 
 fn spec(fps: Fps) -> FilmSpec {
     let (kind, color) = (FilmKind::Prores422Proxy, FilmColor::Rec709);
-    FilmSpec { size: [32, 32], fps, kind, alpha: false, color, sound: None }
+    FilmSpec { size: [32, 32], fps, kind, alpha: false, color, sound: None, squeeze: Default::default(), deep: true }
 }
 
 fn write(film: &mut FilmWriter, count: usize) {

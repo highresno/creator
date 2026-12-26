@@ -44,7 +44,7 @@ impl Renderer {
         };
         let light = self.light_for((project, shot, sources), curve > 0.0 || comp.color_view.is_hdr())?;
         let size = light.texture.size();
-        let wanted = shot.output.and_then(|o| project.film_facts(o)).map_or(comp.size, |f| f.size);
+        let wanted = shot.output.as_ref().and_then(|o| project.film_facts(o)).map_or(comp.size, |f| f.size);
         let wanted = wanted.map(|n| n.div_ceil(shot.divide.max(1)));
         if size != wanted {
             return Err(RenderError::Card(format!("it can not hold {} x {} pixels", wanted[0], wanted[1])));

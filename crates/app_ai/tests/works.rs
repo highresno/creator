@@ -362,3 +362,22 @@ fn he_is_told_once_when_it_is_over() {
     bench.call("finish", json!({ "request": empty })).unwrap();
     assert_eq!(bench.app.notices.len(), 1, "nothing was done, so there is nothing to say");
 }
+
+#[test]
+fn a_render_setup_can_be_made_from_a_comp_to_a_folder() {
+    let (mut bench, request, _) = titles();
+    let comp = bench.app.session.comp.map(|c| format!("comp:{}", app_project::AnyId::number(c))).unwrap();
+    let nodes = json!([
+        { "do": "add_graph", "makes_files": true, "as": "render" },
+        { "do": "add_node", "graph": "$render", "kind": "comp_source", "as": "from" },
+        { "do": "add_node", "graph": "$render", "kind": "encode", "values": { "film_kind": "hevc" }, "as": "pack" },
+        { "do": "add_node", "graph": "$render", "kind": "file_output", "as": "folder" },
+        { "do": "add_line", "node": "$from", "shows": comp },
+        { "do": "connect", "from": "$from/out", "to": "$pack/in" },
+        { "do": "connect", "from": "$pack/out", "to": "$folder/in" }
+    ]);
+    let done = bench.change(request, nodes).unwrap();
+    let project = bench.app.store.project();
+    let render = project.graphs().find(|g| g.makes_files).unwrap();
+    assert_eq!(project.films(render.id).len(), 1, "{done}");
+}

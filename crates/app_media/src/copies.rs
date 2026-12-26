@@ -4,11 +4,13 @@
 use crate::convert::{to_rgba, to_yuv};
 use crate::decode::scaled;
 use crate::details::{Details, look_into};
+use crate::encoders::encoder_format;
 use crate::error::MediaError;
-use crate::picture::{Chroma, Layout, Picture};
+use crate::film_spec::{FilmColor, FilmKind, FilmSpec, Squeeze};
+use crate::picture::{Layout, Picture};
 use crate::reader::PictureReader;
 use crate::sequence::files_of;
-use crate::writer::{FilmColor, FilmKind, FilmSpec, FilmWriter, encoder_format};
+use crate::writer::FilmWriter;
 use app_media_ffi::Scaler;
 use app_project::MediaKind;
 use app_time::{Fps, Frame};
@@ -372,6 +374,8 @@ fn make(
         // Only a label: a copy is read with the coding and the profile of its film.
         color: FilmColor::Rec709,
         sound: None,
+        squeeze: Squeeze::default(),
+        deep: true,
     };
     let mut writer = FilmWriter::create(copy, &spec, true)?;
     let mut scaler = None;
@@ -402,9 +406,8 @@ fn lighter(
     }
     // Turned pictures and films in RGB take the long way round.
     let small = to_rgba(picture).resized(spec.size);
-    let chroma = if spec.alpha { Chroma::Full } else { Chroma::Half };
     let coding = details.picture.as_ref().map(|p| p.coding).unwrap_or_default();
-    to_yuv(&small, chroma, spec.alpha, coding)
+    to_yuv(&small, encoder_format(spec), coding)
 }
 
 #[cfg(test)]

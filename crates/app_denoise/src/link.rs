@@ -2,7 +2,7 @@
 
 use crate::state::{Known, PIECE, State, Want, Way, wants};
 use app_frames::{FileMark, FrameStore, KeyMaker};
-use app_media::{FilmColor, FilmKind, FilmSpec, FilmWriter, MediaPool, copy_size, files_of, look_into};
+use app_media::{FilmColor, FilmKind, FilmSpec, FilmWriter, MediaPool, Squeeze, copy_size, files_of, look_into};
 use app_project::{CompId, MediaItem, Project};
 use app_render::{CLEANED, CleanAsk, Files, Gpu, Renderer, STACK};
 use app_time::Frame;
@@ -292,7 +292,8 @@ impl Keeper {
         // It is only played, so it need not be larger than a light copy: when he stands still he sees the film itself.
         // The colour is only a label: it is read with the profile of its film.
         let (kind, color) = (FilmKind::Prores422Hq, FilmColor::Rec709);
-        let spec = FilmSpec { size: copy_size(item.facts.size), fps, kind, alpha: false, color, sound: None };
+        let (squeeze, size) = (Squeeze::default(), copy_size(item.facts.size));
+        let spec = FilmSpec { size, fps, kind, alpha: false, color, sound: None, squeeze, deep: true };
         let mut film = FilmWriter::create(&place, &spec, true).map_err(|e| e.to_string())?;
         for frame in start..=last.0.min(start + PIECE - 1) {
             if !self.may_go_on(&want.way, start) {

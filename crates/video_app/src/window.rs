@@ -1,6 +1,7 @@
 use crate::ai::{AI_FOLDER, AiLine};
 use crate::choosing::wake;
 use crate::export::{Films, films_folder};
+use crate::film_queue::FilmQueue;
 use crate::first_start::files_that_matter;
 use crate::library_files::LibraryFiles;
 use crate::moving::Moving;
@@ -10,8 +11,9 @@ use crate::sign::Sign;
 use crate::sound::Sound;
 use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
-use crate::{own_build, quick_build};
+use crate::{clock, own_build, quick_build};
 use app_commands::browse::Browse;
+use app_commands::render::Taken;
 use app_commands::{AppFiles, Notice, WhyStay};
 use app_cutout::{CutoutLink, CutoutSetup};
 use app_denoise::CleanSetup;
@@ -37,6 +39,7 @@ pub struct Window {
     library: Option<LibraryFiles>,
     pub(crate) title: String,
     pub(crate) films: Films,
+    film_queue: FilmQueue,
     pub(crate) ai: Option<AiLine>,
     sound: Sound,
     sign: Sign,
@@ -78,12 +81,17 @@ impl Window {
             work
         });
         let library = folder.as_ref().map(|folder| {
-            let (files, library) = LibraryFiles::open(folder);
+            let (files, library, unread) = LibraryFiles::open(folder);
             desk.app.library = library;
+            desk.app.notices.extend(unread.map(|names| Notice::new("message.library_unread", names)));
             files
         });
         let ai = folder.as_ref().map(|folder| folder.join(AI_FOLDER));
         let films = Films::in_folder(folder.clone());
+        let (film_queue, left, told) = FilmQueue::open(folder.as_deref());
+        desk.app.films.go_on_with(left);
+        desk.app.notices.extend(told);
+        desk.app.taken = Taken::new(wake(&cc.egui_ctx));
         let scenes = folder.as_ref().map(|folder| scenes_in(folder.join(SCENES_FOLDER)));
         let cutouts = folder.as_ref().map(|folder| cutouts_in(folder.join(CUTOUTS_FOLDER)));
         let clean = folder.as_ref().map(|folder| folder.join(CLEAN_FOLDER));
@@ -109,6 +117,7 @@ impl Window {
             library,
             title,
             films,
+            film_queue,
             come_along: Vec::new(),
             ai: None,
             sound,
@@ -228,6 +237,7 @@ fn installed_fonts(files: Vec<PathBuf>) -> Receiver<Fonts> {
 impl Window {
     /// Now and then, also while the window is hidden.
     fn keep_work(&mut self, ctx: &Context) {
+        self.film_queue.keep(&self.desk.app.films);
         if let Some(work) = &mut self.work {
             if let Some(wait) = work.keep(&self.desk.app.store) {
                 ctx.request_repaint_after(wait);
@@ -417,6 +427,7 @@ impl eframe::App for Window {
             let picture = &self.picture;
             ai.look(&mut self.desk.app, ctx, &|| picture.as_ref().map(EnginePicture::gpu));
         }
+        self.desk.app.clock = clock::now();
         let picture = &self.picture;
         self.films.look(&mut self.desk.app, ctx, || picture.as_ref().map(EnginePicture::gpu));
         if let Some(picture) = &mut self.picture {
@@ -440,6 +451,7 @@ impl eframe::App for Window {
         self.desk.app.cutouts.link().into_iter().for_each(|link| link.interrupt());
         self.wait_for_move();
         self.finish_moving_files();
+        self.film_queue.close(&self.desk.app.films);
         if let Some(work) = &mut self.work {
             work.close(&self.desk.app.store);
         }

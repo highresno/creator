@@ -33,6 +33,8 @@ pub const ZERO_LINE: Color32 = RECORD;
 /// A value that follows another one.
 pub const DRIVER: Color32 = grey(0x7A_62_C9);
 pub const DANGER: Color32 = grey(0xFF_8F_66);
+/// A wire that carries a finished film.
+pub const WIRE_FILE: Color32 = grey(0xEE_8A_4A);
 /// Label colours by code name, for clips, tracks, markers, nodes and media.
 pub const LABELS: [(&str, Color32); 8] = [
     ("red", grey(0xE5_60_5C)),

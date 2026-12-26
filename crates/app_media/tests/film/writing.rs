@@ -3,7 +3,7 @@
 use crate::common::middle_fault as fault;
 use app_media::{
     Chroma, FilmColor, FilmKind, FilmSound, FilmSpec, FilmWriter, MediaError, PictureReader, RgbaImage, SoundReader,
-    look_into, to_rgba,
+    Squeeze, look_into, to_rgba,
 };
 use app_time::{Fps, Frame};
 
@@ -30,6 +30,8 @@ fn spec(kind: FilmKind) -> FilmSpec {
         alpha: kind.can_have_alpha(),
         color: FilmColor::Rec709,
         sound: Some(FilmSound { rate: 48_000, channels: 2 }),
+        squeeze: Squeeze::default(),
+        deep: true,
     }
 }
 
@@ -43,7 +45,7 @@ fn sound(moment: usize) -> [f32; 2] {
 fn a_film_reads_back_frame_for_frame() {
     const COUNT: i64 = 30;
     let dir = tempfile::tempdir().unwrap();
-    for kind in FilmKind::ALL {
+    for kind in FilmKind::prores() {
         let spec = spec(kind);
         let path = dir.path().join(format!("{}.mov", kind.code()));
         let mut film = FilmWriter::create(&path, &spec, true).unwrap();
@@ -172,6 +174,7 @@ fn what_can_not_be_done_is_refused_before_it_begins() {
     let bad = [
         FilmSpec { alpha: true, ..good.clone() },
         FilmSpec { size: [0, 108], ..good.clone() },
+        FilmSpec { size: [193, 108], kind: FilmKind::H264, ..good.clone() },
         FilmSpec { size: [192, 40_000], ..good.clone() },
         FilmSpec { sound: Some(FilmSound { rate: 48_000, channels: 0 }), ..good.clone() },
     ];
@@ -196,4 +199,53 @@ fn sound_that_is_too_loud_is_cut_off_and_nothing_else() {
     SoundReader::open(&path).unwrap().read(0, &mut back).unwrap();
     let top = 8_388_607.0 / 8_388_608.0;
     assert_eq!(back, [top, -1.0, top, -1.0, 0.0, 0.25]);
+}
+
+/// The encoder here is another one than on his PC, but the file, the order of the pictures and the sound are the same.
+#[test]
+fn a_small_film_reads_back_frame_for_frame_and_is_checked() {
+    const COUNT: i64 = 60;
+    app_media::make_small_films_without_a_card();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("small.mp4");
+    let spec = FilmSpec { alpha: false, squeeze: Squeeze::Quality(80), ..spec(FilmKind::H264) };
+    let tone = |moment: usize| ((moment as f32 / 48_000.0 * 440.0 * std::f32::consts::TAU).sin()) * 0.5;
+    let mut film = FilmWriter::create(&path, &spec, true).unwrap();
+    for n in 0..COUNT {
+        film.push(&picture(spec.size, n)).unwrap();
+        // Not in whole pieces of what the encoder takes.
+        let from = n as usize * 1920;
+        film.push_sound(&(from..from + 1920).flat_map(|m| [tone(m), 0.0]).collect::<Vec<_>>()).unwrap();
+    }
+    let mut seen = Vec::new();
+    let done = film.finish_checked(&mut |n| {
+        seen.push(n);
+        Ok(())
+    });
+    assert_eq!((done.unwrap(), seen), (path.clone(), (0..COUNT).collect()));
+    let details = look_into(&path).unwrap();
+    assert_eq!((details.facts.size, details.facts.fps), (spec.size, Some(spec.fps)));
+    assert_eq!((details.picture.unwrap().frames, details.color_profile), (COUNT, Some("rec709")));
+    let mut reader = PictureReader::open_strict(&path, spec.fps, COUNT).unwrap();
+    for n in (0..COUNT).map(|i| i * 17 % COUNT) {
+        let back = to_rgba(&reader.picture(Frame(n)).unwrap());
+        let [own, next] = [n, n + 1].map(|n| fault(&back, &picture(spec.size, n)));
+        assert!(next > own * 3.0, "frame {n} is as much like the next: {own} and {next}");
+    }
+    let mut sound = SoundReader::open(&path).unwrap();
+    let mut back = vec![0.0; 48_000 * 2];
+    sound.read(4800, &mut back).unwrap();
+    let off = back.chunks(2).enumerate().map(|(i, s)| (s[0] - tone(4800 + i)).abs().max(s[1].abs()));
+    assert!(off.fold(0.0, f32::max) < 0.05, "the sound stands where it stood");
+}
+
+#[test]
+fn a_check_that_is_stopped_leaves_nothing_behind() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("film.mov");
+    let mut film = FilmWriter::create(&path, &spec(FilmKind::Prores422), true).unwrap();
+    (0..4).for_each(|n| film.push(&picture([192, 108], n)).unwrap());
+    let stop = film.finish_checked(&mut |n| if n < 2 { Ok(()) } else { Err(MediaError::Canceled) });
+    assert_eq!(stop, Err(MediaError::Canceled));
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
 }

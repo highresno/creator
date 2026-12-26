@@ -2,10 +2,13 @@
 
 mod carry;
 mod flat;
+mod framing;
 mod logic;
+mod names;
 mod numbers;
 mod output;
 mod ports;
+mod sources;
 
 use crate::schema::{Choices, DefaultValue, ParamSpec, Unit};
 use crate::{Family, GraphId, Item, ItemId, Items, Name, ParamKey, ThingKind, Value};
@@ -16,10 +19,13 @@ use std::sync::Arc;
 
 pub use carry::Carried;
 pub use flat::{Flat, Source, Spot};
+pub use framing::{Framing, fitted};
 pub use logic::{chance, compare, from_hsv, logic, logic_table, map_range, math, to_hsv};
+pub use names::{Clock, NameFacts, ORIGINAL, PREVIOUS, RULES, labels as rule_labels, rules_for, saved_words};
 pub use numbers::{NoPictures, Numbers, Pictures, Ran, Round, Values};
-pub use output::FilmFacts;
+pub use output::{FilmFacts, FilmId, Lead, Timing};
 pub use ports::{Port, Wiring};
+pub use sources::{FRAME_AT, FRAMED, of_line, shown_by};
 
 /// Nodes that work a picture or a value out. Shared by everything that points at it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -48,16 +54,18 @@ pub struct Graph {
     /// How nodes are shown. Nothing in here changes the result.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub looks: BTreeMap<ItemId, NodeLook>,
-    /// The lines of a menu switch, and what goes round in a repeat (kept on its first node).
+    /// The lines of a menu switch, the comps or files of a source, the rules of a name, and what goes round in a repeat
+    /// (kept on its first node).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub lists: BTreeMap<ItemId, Vec<Entry>>,
     /// The first and last node of each repeat.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub repeats: BTreeMap<ItemId, ItemId>,
-    /// Its number in his library, when it is kept there for other projects.
+    /// What it is in his library, when it is kept there or comes from there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub library: Option<Arc<str>>,
-    /// Comps come in and files go out: it belongs to no layer and stands in no other graph.
+    pub asset: Option<AssetLink>,
+    /// Comps come in and files go out: it belongs to no layer. With `outputs` it is a group for such graphs, else it is
+    /// one that stands alone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub makes_files: bool,
 }
@@ -88,6 +96,8 @@ pub enum Flow {
     /// Not known yet: a reroute with nothing in it.
     Any,
     Picture,
+    /// A film that is packed: it can get a name and a place, and nothing else.
+    File,
     Number,
     Switch,
     Color,
@@ -95,6 +105,7 @@ pub enum Flow {
     Curves,
     Gradient,
     Media,
+    Text,
     /// Something only the app itself sets.
     Other,
 }
@@ -125,18 +136,39 @@ pub struct GraphInput {
     /// Points at a file, not at a layer.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub media: bool,
+    /// A film that is packed, from who uses the group.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub file: bool,
     /// A layer comes as its own source, not as it is in the comp.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub from_source: bool,
     /// The key of its section.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<ParamKey>,
+    /// Decides how something is made: no keyframes, and only another one like it can feed it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub setting: bool,
     /// Not in Properties.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
     /// His own words about it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+}
+
+/// What ties something in a project to his library. It says nothing about graphs, so that comps can have one too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AssetLink {
+    /// Its number in the library.
+    pub number: Arc<str>,
+    /// It is as the library has it: locked here, and it gets what is new there. If not, it only remembers where it is
+    /// from.
+    #[serde(default)]
+    pub linked: bool,
+    /// Which version this copy is of. Empty = not known.
+    #[serde(default, skip_serializing_if = "str::is_empty")]
+    pub version: Arc<str>,
 }
 
 /// How the field of an input feels: taken from the value it was made for.
@@ -209,16 +241,33 @@ pub mod kind {
     pub const REPEAT_IN: &str = "repeat_in";
     pub const REPEAT_OUT: &str = "repeat_out";
     pub const MENU: &str = "menu_switch";
-    /// A whole comp. Only in a graph that makes files, so a comp can never hold itself.
+    /// Whole comps. Only in a graph that makes files, so a comp can never hold itself.
     pub const COMP: &str = "comp_source";
+    /// Films from files, whole.
+    pub const MEDIA: &str = "media_source";
     pub const RESIZE: &str = "resize";
-    /// Everything that comes into it becomes one file.
+    pub const CROP: &str = "crop_frame";
+    /// The picture becomes a film here.
+    pub const ENCODE: &str = "encode";
+    /// Decides what the film is called. It can stand anywhere on the way.
+    pub const NAME: &str = "film_name";
+    /// The end: everything that comes into it is put in a folder.
     pub const FILE: &str = "file_output";
     pub use crate::schema::GRAPH_EFFECT as EFFECT;
 
     /// The kinds that only a graph that makes files can have.
     pub fn is_for_files(kind: &str) -> bool {
-        matches!(kind, COMP | RESIZE | FILE)
+        is_source(kind) || matches!(kind, RESIZE | CROP | ENCODE | NAME | FILE)
+    }
+
+    /// Films begin here: one for each line of its list.
+    pub fn is_source(kind: &str) -> bool {
+        matches!(kind, COMP | MEDIA)
+    }
+
+    /// The kinds with a list of their own.
+    pub fn has_lines(kind: &str) -> bool {
+        is_source(kind) || matches!(kind, MENU | NAME | FILE | REPEAT_IN | REPEAT_OUT)
     }
 }
 
@@ -249,7 +298,7 @@ impl Graph {
             looks: BTreeMap::new(),
             lists: BTreeMap::new(),
             repeats: BTreeMap::new(),
-            library: None,
+            asset: None,
             makes_files: false,
         }
     }
@@ -258,9 +307,13 @@ impl Graph {
         self.outputs.is_some()
     }
 
-    /// Can this kind of node lie here? What makes files has no picture from outside and no end of its own.
+    /// Can this kind of node lie here? What makes files and stands alone has nothing from outside and no end of its own.
     pub fn may_hold(&self, kind: &str) -> bool {
-        if self.makes_files { !matches!(kind, kind::IN | kind::OUT) } else { !kind::is_for_files(kind) }
+        match (self.makes_files, self.is_group()) {
+            (false, _) => !kind::is_for_files(kind),
+            (true, false) => !matches!(kind, kind::IN | kind::OUT),
+            (true, true) => true,
+        }
     }
 
     pub fn nodes(&self) -> &[Item] {
@@ -373,6 +426,11 @@ impl Flow {
         Self::of_value(&spec.default_value(crate::schema::Sizes::none()), spec.kind())
     }
 
+    /// The same for a value that decides how something is made, where that can be set from outside.
+    pub(crate) fn of_setting(spec: &ParamSpec) -> Self {
+        Self::of_value(&spec.default_value(crate::schema::Sizes::none()), spec.kind())
+    }
+
     fn of_value(value: &Value, kind: crate::ValueKind) -> Self {
         use crate::ValueKind;
         match (value, kind) {
@@ -382,6 +440,7 @@ impl Flow {
             (Value::Choice(_), _) => Self::Choice,
             (Value::Curves(_), _) => Self::Curves,
             (Value::Gradient(_), _) => Self::Gradient,
+            (Value::Text(_), _) => Self::Text,
             (_, ValueKind::Ref(Some(ThingKind::Media))) => Self::Media,
             (_, ValueKind::Ref(Some(ThingKind::Layer))) => Self::Picture,
             _ => Self::Other,
@@ -393,8 +452,13 @@ impl Flow {
         matches!(self, Self::Picture | Self::Number | Self::Switch | Self::Color | Self::Choice)
     }
 
+    /// The stream a graph is made of: a picture, or the film that is packed from it.
+    pub fn is_stream(self) -> bool {
+        matches!(self, Self::Picture | Self::File)
+    }
+
     pub fn is_value(self) -> bool {
-        !matches!(self, Self::Picture | Self::Any)
+        !matches!(self, Self::Picture | Self::File | Self::Any)
     }
 
     /// May this go into that? Everything into everything; only a curve, a gradient and a file are not numbers.
@@ -412,7 +476,7 @@ impl Flow {
     /// The nearest of the kinds a list of his can hold.
     pub fn for_list(self) -> Self {
         match self {
-            Self::Any | Self::Picture => Self::Picture,
+            Self::Any | Self::Picture | Self::File => Self::Picture,
             Self::Switch | Self::Color => self,
             _ => Self::Number,
         }
@@ -445,6 +509,7 @@ impl GraphInput {
     pub fn flow(&self) -> Flow {
         match &self.default {
             Value::Ref(_) if self.media => Flow::Media,
+            Value::Ref(_) if self.file => Flow::File,
             Value::Ref(_) => Flow::Picture,
             value => Flow::of_value(value, value.kind()),
         }
@@ -454,16 +519,18 @@ impl GraphInput {
     pub fn spec(&self) -> ParamSpec {
         let InputRange { unit, min, max, drag, snap, decimals, .. } = self.range;
         let default = match self.flow() {
-            Flow::Picture => DefaultValue::Ref(ThingKind::Layer),
+            Flow::Picture | Flow::File => DefaultValue::Ref(ThingKind::Layer),
             Flow::Media => DefaultValue::Ref(ThingKind::Media),
             _ => DefaultValue::Own(self.default.clone()),
         };
-        let keyable = !matches!(self.default, Value::Ref(_) | Value::Bool(_) | Value::Choice(_));
+        let keyable = !self.setting
+            && !matches!(self.default, Value::Ref(_) | Value::Bool(_) | Value::Choice(_) | Value::Text(_));
         ParamSpec {
             key: self.key.as_str().to_owned().into(),
             name: Some(self.name.clone()),
             choices: Choices::Own(self.choices.clone().into()),
-            per_pixel: self.flow() == Flow::Number,
+            per_pixel: self.flow() == Flow::Number && !self.setting,
+            setting: self.setting,
             hidden: self.hidden,
             min,
             max,

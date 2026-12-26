@@ -11,17 +11,6 @@ use app_project::graph::{IN, Spot};
 use app_project::{Layer, Moment, ParamKey, Thing, Value};
 use std::cell::RefCell;
 
-/// How large something is shown in a room of this size.
-pub(super) fn fitted(own: [f64; 2], [w, h]: [f64; 2], how: &str) -> [f64; 2] {
-    let [across, down] = [w / own[0].max(1.0), h / own[1].max(1.0)];
-    match how {
-        "stretch" => [w, h],
-        "fill" => own.map(|n| n * across.max(down)),
-        "original" => own,
-        _ => own.map(|n| n * across.min(down)),
-    }
-}
-
 impl Walk<'_, '_> {
     /// What a picker of the effect or of a node points at. Pickers have no keyframes.
     pub(super) fn pointed(&self, owner: app_project::ItemId, key: &str) -> Option<Thing> {
@@ -115,7 +104,7 @@ impl Walk<'_, '_> {
         let frame = self.layer_frame();
         let [left, top, right, bottom] = self.site.around.area;
         let ([w, h], own) = ([right - left, bottom - top], item.facts.size.map(f64::from));
-        let shown = fitted(own, [w, h], &self.numbers.choice(spot, "media_fit", self));
+        let shown = app_project::graph::fitted(own, [w, h], &self.numbers.choice(spot, "media_fit", self));
         let detail = (shown[0] / own[0].max(1.0)).min(1.0) * frame.detail;
         let ask =
             Ask { layer: self.site.id, item, seconds, step: speed / fps, detail, to_look_at: false, closely: false };

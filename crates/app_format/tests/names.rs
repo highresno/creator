@@ -34,6 +34,7 @@ fn names() -> BTreeSet<String> {
             thing(format!("{}.{}", family.code(), item.key), &mut schema::item_params(family, item));
         }
     }
+    all.extend(app_project::graph::saved_words());
     all.extend(saved("resolution", &[Resolution::Hd, Resolution::Uhd, Resolution::SixK]));
     all.extend(saved("flow", &FLOWS));
     all.extend(saved("unit", &UNITS));
@@ -45,9 +46,10 @@ fn names() -> BTreeSet<String> {
     all
 }
 
-const FLOWS: [Flow; 10] = [
+const FLOWS: [Flow; 12] = [
     Flow::Any,
     Flow::Picture,
+    Flow::File,
     Flow::Number,
     Flow::Switch,
     Flow::Color,
@@ -55,10 +57,11 @@ const FLOWS: [Flow; 10] = [
     Flow::Curves,
     Flow::Gradient,
     Flow::Media,
+    Flow::Text,
     Flow::Other,
 ];
 
-const UNITS: [Unit; 8] = [
+const UNITS: [Unit; 10] = [
     Unit::None,
     Unit::Pixels,
     Unit::Percent,
@@ -67,6 +70,8 @@ const UNITS: [Unit; 8] = [
     Unit::Frames,
     Unit::PerSecond,
     Unit::Millimeters,
+    Unit::Megabits,
+    Unit::Folder,
 ];
 
 /// As they are written in a file, whatever they are called in the code.

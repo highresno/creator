@@ -11,6 +11,8 @@ pub enum EditError {
     Broken(String),
     /// It would change a layer on a locked track.
     Locked,
+    /// It would change something that is linked to his library.
+    Linked,
     /// Another drag is still going on.
     Busy,
     /// `drag` without `begin_drag`.
@@ -24,6 +26,7 @@ impl fmt::Display for EditError {
             Self::BadValue(why) => write!(f, "bad value: {why}"),
             Self::Broken(why) => write!(f, "the change would break the project: {why}"),
             Self::Locked => write!(f, "the track is locked"),
+            Self::Linked => write!(f, "it is linked to the library"),
             Self::Busy => write!(f, "another change is still going on"),
             Self::NoDrag => write!(f, "no drag is going on"),
         }

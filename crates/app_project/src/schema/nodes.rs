@@ -26,10 +26,17 @@ pub const MATH: &[&str] = &[
 pub const COMPARE: &[&str] = &["less_than", "less_equal", "greater_than", "greater_equal", "equal", "not_equal"];
 pub const LOGIC: &[&str] = &["and", "or", "not", "xor", "xnor", "nand", "nor", "nimply", "imply"];
 
-/// The kinds of film an Output can make: only what the app can really write. `app_media::FilmKind` has the same.
+/// The kinds of film the app can really write. `app_media::FilmKind` has the same.
 #[rustfmt::skip]
-pub const FILM_KINDS: &[&str] =
-    &["prores_422_proxy", "prores_422_lt", "prores_422", "prores_422_hq", "prores_4444", "prores_4444_xq"];
+pub const FILM_KINDS: &[&str] = &[
+    "prores_422_proxy", "prores_422_lt", "prores_422", "prores_422_hq", "prores_4444", "prores_4444_xq",
+    "h264", "hevc", "av1",
+];
+/// Those that are made as small as he wants, on the graphics card.
+const SMALL: &[&str] = &["h264", "hevc", "av1"];
+const WITH_DEPTH: &[&str] = &["hevc", "av1"];
+/// The shapes of a crop: width_height.
+pub const CROP_SHAPES: &[&str] = &["16_9", "9_16", "1_1", "4_5", "own"];
 const WITH_ALPHA: &[&str] = &["prores_4444", "prores_4444_xq"];
 /// `source` = as the comp has it.
 pub const FILM_RATES: &[&str] = &["source", "23.976", "24", "25", "29.97", "30", "50", "59.94", "60"];
@@ -68,12 +75,12 @@ macro_rules! node {
 /// What the list of nodes to add is sorted into, in this order, and the kinds that stand first there. After them come the
 /// effects and then the other nodes, as they are described. Every node and every effect is in one of these.
 const CATEGORIES: &[(&str, &[&str])] = &[
-    ("input", &["in", "comp_source", "image"]),
-    ("output", &[]),
+    ("input", &["in", "comp_source", "media_source", "image"]),
+    ("output", &["encode", "film_name", "file_output"]),
     ("color", &["blend"]),
     ("filter", &[]),
     ("key", &[]),
-    ("transform", &["transform", "crop", "corner_pin", "mirror_tile"]),
+    ("transform", &["crop_frame", "resize", "transform", "crop", "corner_pin", "mirror_tile"]),
     ("generate", &[]),
     ("math", &["math", "map_range", "number_curve", "compare", "boolean_math", "random"]),
     ("utility", &["switch", "menu_switch", "repeat_in"]),
@@ -218,13 +225,49 @@ pub static NODES: &[ItemSpec] = &[
         [ParamSpec::number("repeat_rounds", 3.0).range(0.0, 1000.0).feel(0.05, 1.0, 0).counted()]
     ),
     node!("repeat_out", "utility", []),
-    node!("comp_source", "input", [ParamSpec::picker("comp", ThingKind::Comp)]),
+    // What these two show are the lines of a list of his.
+    node!("comp_source", "input", []),
+    node!("media_source", "input", []),
     node!("resize", "transform", [canvas("canvas_size"), CANVAS_LINKED, FRAME_FIT]),
     node!(
-        "file_output",
+        "crop_frame",
+        "transform",
+        [
+            ParamSpec::choice("crop_shape", CROP_SHAPES, "9_16").setting(),
+            canvas("canvas_size").when(Shown::Is("crop_shape", &["own"])),
+            CANVAS_LINKED,
+            // 0 % is at the left or the top. For all that is cropped, except where he has moved the frame.
+            ParamSpec::new("crop_at", DefaultValue::Pair(50.0, 50.0))
+                .range(0.0, 100.0)
+                .unit(Unit::Percent)
+                .feel(0.2, 5.0, 1)
+                .moves_by("crop_at_linked")
+                .setting(),
+            ParamSpec::link("crop_at_linked", false).setting(),
+        ],
+    ),
+    node!(
+        "encode",
         "output",
         [
             ParamSpec::choice("film_kind", FILM_KINDS, "prores_422_hq").setting(),
+            ParamSpec::choice("bitrate_mode", &["quality", "fixed"], "quality")
+                .when(Shown::Is("film_kind", SMALL))
+                .setting(),
+            ParamSpec::number("film_quality", 75.0)
+                .range(0.0, 100.0)
+                .feel(0.5, 5.0, 0)
+                .whole()
+                .when(Shown::All(&[Shown::Is("film_kind", SMALL), Shown::Is("bitrate_mode", &["quality"])]))
+                .setting(),
+            ParamSpec::number("bitrate", 20.0)
+                .range(0.1, 1000.0)
+                .unit(Unit::Megabits)
+                .feel(0.1, 5.0, 1)
+                .whole()
+                .when(Shown::All(&[Shown::Is("film_kind", SMALL), Shown::Is("bitrate_mode", &["fixed"])]))
+                .setting(),
+            ParamSpec::choice("film_depth", &["8", "10"], "10").when(Shown::Is("film_kind", WITH_DEPTH)).setting(),
             ParamSpec::switch("film_alpha", true).when(Shown::Is("film_kind", WITH_ALPHA)).setting(),
             // `auto` = Rec.709. HDR is never chosen for him.
             ParamSpec::choice(
@@ -233,20 +276,22 @@ pub static NODES: &[ItemSpec] = &[
                 "auto",
             )
             .setting(),
-            ParamSpec::choice("film_size", &["source", "own"], "source").apart().setting(),
-            canvas("canvas_size").when(Shown::Is("film_size", &["own"])),
-            CANVAS_LINKED,
-            FRAME_FIT.when(Shown::Is("film_size", &["own"])),
-            ParamSpec::choice("film_rate", FILM_RATES, "source").setting(),
+            ParamSpec::choice("film_rate", FILM_RATES, "source").apart().setting(),
             ParamSpec::choice("film_range", &["source", "own"], "source").setting(),
             // The last one is in the film too.
             film_frame("range_first", 0.0),
             film_frame("range_last", 249.0),
             ParamSpec::switch("film_sound", true).setting(),
-            ParamSpec::choice("if_file_exists", &["new_version", "replace"], "new_version").apart().setting(),
-            // Empty = the name of the comp, and where films go.
-            ParamSpec::new("file_name", DefaultValue::Text("")).hidden().setting(),
-            ParamSpec::new("file_folder", DefaultValue::Text("")).hidden().setting(),
+        ],
+    ),
+    node!("film_name", "output", []),
+    node!(
+        "file_output",
+        "output",
+        [
+            // Empty = where films go.
+            ParamSpec::new("file_folder", DefaultValue::Text("")).unit(Unit::Folder).setting(),
+            ParamSpec::choice("if_file_exists", &["new_version", "replace"], "new_version").setting(),
         ],
     ),
 ];

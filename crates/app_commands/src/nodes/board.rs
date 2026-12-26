@@ -140,6 +140,12 @@ impl<'a> Board<'a> {
         Edit::way_through(self.wiring.project, self.graph.id, node, flow).is_some()
     }
 
+    /// It fits on the wire, and what comes out of it then fits where the wire goes.
+    fn fits_between(&self, node: ItemId, wire: &Wire) -> bool {
+        let way = Edit::way_through(self.wiring.project, self.graph.id, node, wire.flow);
+        way.is_some_and(|(_, out)| self.wiring.flow_out(&out).fits(self.wiring.flow_in(&wire.to)))
+    }
+
     pub fn is_free(&self, node: ItemId) -> bool {
         !self.graph.links.iter().any(|l| l.from.node == node || l.to.node == node)
     }
@@ -164,7 +170,7 @@ impl<'a> Board<'a> {
         let around = [[x - room, y - room], [x + w + room, y + h + room]];
         let fits = |wire: &Wire| match from {
             Some(from) => wire.from == *from && self.branch(node, from).is_some(),
-            None => (loose || self.is_free(node)) && self.fits_on(node, wire.flow),
+            None => (loose || self.is_free(node)) && self.fits_between(node, wire),
         };
         let own = |wire: &Wire| wire.from.node == node || wire.to.node == node;
         let near = self.wires().into_iter().filter(|w| !own(w) && fits(w)).filter_map(|wire| {
@@ -279,14 +285,25 @@ pub fn chain_after(
     sizes: &Sizes,
 ) -> Result<bool, EditError> {
     let now = board(e, graph, sizes)?;
-    let shown = |p: &&Plug| p.side == Side::Out && p.main && p.flow == Flow::Picture;
-    let out = now.shapes.get(&before).and_then(|s| s.plugs.iter().find(shown)).map(|p| p.socket.clone());
-    let way = Edit::way_through(e.project(), graph, node, Flow::Picture);
-    let Some((out, (into, next))) = out.zip(way) else { return Ok(false) };
+    let shown = |p: &&Plug| p.side == Side::Out && p.main && p.flow.is_stream();
+    let out = now.shapes.get(&before).and_then(|s| s.plugs.iter().find(shown)).map(|p| (p.socket.clone(), p.flow));
+    let Some((out, flow)) = out else { return Ok(false) };
+    let wiring = e.project().wiring(graph).ok_or(EditError::Missing("the graph"))?;
+    let fits = |into: &Socket| wiring.may_link(&out, into);
+    let way = Edit::way_through(e.project(), graph, node, flow).filter(|(into, _)| fits(into));
+    // What ends a chain has only a way in, and a group may give something else than it takes: a film for a picture.
+    let ways_out = wiring.ports_out(node);
+    let turns = ways_out.is_empty() || now.graph.is_kind(node, kind::GROUP);
+    let into = || wiring.ports_in(node).iter().map(|p| Socket::new(node, p.key.as_str())).find(|s| turns && fits(s));
+    let stream = || ways_out.iter().find(|p| p.flow.is_stream()).map(|p| Socket::new(node, p.key.as_str()));
+    let way = way.map(|(into, next)| (into, Some(next))).or_else(|| Some((into()?, stream())));
+    let Some((into, next)) = way else { return Ok(false) };
     let fed: Vec<Socket> = now.graph.links_from(before).filter(|l| l.from == out).map(|l| l.to.clone()).collect();
+    let passes_on = |next: &Socket| fed.iter().all(|to| wiring.flow_out(next).fits(wiring.flow_in(to)));
+    let next = next.filter(passes_on);
     let x = grid_up(now.graph.place(before)[0] + now.width(before) + AFTER);
-    for to in fed {
-        e.link(graph, &next, &to)?;
+    for (next, to) in next.iter().flat_map(|next| fed.iter().map(move |to| (next, to))) {
+        e.link(graph, next, to)?;
     }
     e.link(graph, &out, &into)?;
     let y = board(e, graph, sizes)?.level(&out, &into);

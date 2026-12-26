@@ -4,12 +4,12 @@ use crate::FileError;
 use serde_json::Value;
 
 /// The format this version writes.
-pub const FORMAT: u64 = 2;
+pub const FORMAT: u64 = 3;
 
 type Step = fn(&mut Value) -> Result<(), FileError>;
 
 /// `STEPS[0]` turns format 1 into 2, and so on.
-const STEPS: &[Step] = &[handles_in_shares];
+const STEPS: &[Step] = &[handles_in_shares, crate::chains::one_node_for_each_part];
 
 /// Brings the `project` part of a file up to `FORMAT`.
 pub fn upgrade(project: &mut Value, from: u64) -> Result<(), FileError> {

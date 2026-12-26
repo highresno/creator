@@ -79,7 +79,7 @@ fn size(ui: &Ui, desk: &mut Desk, place: Rect) {
 
 fn kind(ui: &Ui, desk: &mut Desk, place: Rect) {
     let name = |kind: FilmKind| label(&format!("film_kind.{}", kind.code())).to_owned();
-    if let Some(kind) = one_of(ui, "kind", place, desk.app.export.choice.kind(), FilmKind::ALL, name) {
+    if let Some(kind) = one_of(ui, "kind", place, desk.app.export.choice.kind(), FilmKind::prores(), name) {
         desk.app.export.choice.set_kind(kind);
     }
 }
@@ -134,7 +134,7 @@ fn end(ui: &Ui, desk: &mut Desk, room: Rect) {
                 desk.app.export.progress = ExportProgress::Stopping;
             }
         }
-        ExportProgress::Working { .. } => {
+        ExportProgress::Working { .. } | ExportProgress::Checking { .. } => {
             let (words, bar) = left.split_top_bottom_at_y(left.bottom() - tokens::SPACE_2);
             let (far, part) = state(&now);
             // Else it looks the same as when it has stopped for good.
@@ -164,6 +164,10 @@ pub(crate) fn state(now: &ExportProgress) -> (String, Option<f32>) {
         ExportProgress::Working { done, all, left } => {
             let rest = left.map(|s| format!(" \u{b7} {}", length(s))).unwrap_or_default();
             (format!("{done} / {all}{rest}"), Some(*done as f32 / (*all).max(1) as f32))
+        }
+        ExportProgress::Checking { done, all } => {
+            let words = format!("{} {done} / {all}", label("export.checking"));
+            (words, Some(*done as f32 / (*all).max(1) as f32))
         }
         ExportProgress::Stopping => words("export.stopping"),
         ExportProgress::Done(_) => words("export.done"),

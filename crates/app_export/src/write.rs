@@ -1,11 +1,12 @@
-//! Two at work: one makes pictures, the other mixes the sound and packs both into the file.
+//! Two at work: one makes pictures, the other mixes the sound and packs both into the file. Then the film is played
+//! through once, and each picture in it is compared with the one that was made.
 
 use crate::error::ExportError;
 use crate::job::Progress;
 use crate::plan::{Checked, ExportPlan, PictureAsk, PictureSource};
 use app_audio::{BLOCK, MixInput, Mixer, Rate, SoundSource};
-use app_media::{FilmWriter, RgbaImage};
-use app_project::graph::FilmFacts;
+use app_media::{FilmWriter, MediaError, RgbaImage};
+use app_project::graph::Timing;
 use app_time::Frame;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -25,30 +26,34 @@ pub(crate) fn write(
     sounds: Arc<dyn SoundSource>,
     progress: &Progress,
 ) -> Result<PathBuf, ExportError> {
-    let Checked { facts, frames, film: spec, sound, .. } = checked;
+    let Checked { timing, frames, film: spec, sound, .. } = checked;
     let film = FilmWriter::create(&plan.path, &spec, plan.replace).map_err(ExportError::Film)?;
-    let sound = sound.map(|(input, rate)| Sound::new(input, rate, sounds, &facts, frames));
+    let sound = sound.map(|(input, rate)| Sound::new(input, rate, sounds, &timing, frames));
     let (give, take) = sync_channel(WAITING);
     let film = std::thread::scope(|scope| {
         let packing = scope.spawn(move || pack(film, sound, &take, progress));
-        let made = make_pictures(plan, (&facts, frames), pictures, &give, progress);
+        let made = make_pictures(plan, (&timing, frames), pictures, &give, progress);
         drop(give); // so that the other one knows there are no more
         let film = packing.join().unwrap_or(Err(ExportError::Stopped))?;
         made.map(|()| film)
     })?;
     progress.check()?;
-    film.finish().map_err(ExportError::Film)
+    progress.checks();
+    let done = film.finish_checked(&mut |n| {
+        progress.done(n);
+        progress.check().map_err(|_| MediaError::Canceled)
+    });
+    done.map_err(|e| if e == MediaError::Canceled { ExportError::Canceled } else { ExportError::Film(e) })
 }
 
 fn make_pictures(
     plan: &ExportPlan,
-    (facts, frames): (&FilmFacts, i64),
+    (timing, frames): (&Timing, i64),
     pictures: &mut dyn PictureSource,
     give: &SyncSender<RgbaImage>,
     progress: &Progress,
 ) -> Result<(), ExportError> {
-    let comp = plan.project.comp(facts.lead).ok_or(ExportError::NoComp)?;
-    let failed = |n, fault| ExportError::Picture { frame: Frame(facts.comp_frame(comp, n).floor() as i64), fault };
+    let failed = |n, fault| ExportError::Picture { frame: Frame(timing.lead_frame(n).floor() as i64), fault };
     // Goes on past the last frame until all that were begun are taken.
     for n in 0..frames + BEGUN {
         progress.check()?;
@@ -56,10 +61,10 @@ fn make_pictures(
             let ask = PictureAsk {
                 project: &plan.project,
                 expressions: plan.expressions.as_ref(),
-                comp: facts.lead,
-                output: plan.output,
+                comp: plan.comp,
+                output: plan.output.as_ref(),
                 divide: plan.divide(),
-                frame: facts.comp_frame(comp, n),
+                frame: timing.lead_frame(n),
                 color: plan.color,
                 alpha: plan.alpha,
             };
@@ -105,11 +110,10 @@ struct Sound {
 }
 
 impl Sound {
-    fn new(input: MixInput, rate: Rate, sounds: Arc<dyn SoundSource>, facts: &FilmFacts, frames: i64) -> Self {
-        let lead = input.project.comp(facts.lead).map_or(facts.fps, |c| c.fps);
-        let start = rate.first_sample(facts.range.start, lead);
-        let end = start + rate.first_sample(Frame(frames), facts.fps);
-        Self { mixer: Mixer::new(sounds, rate), input, rate, fps: facts.fps, at: start, start, end }
+    fn new(input: MixInput, rate: Rate, sounds: Arc<dyn SoundSource>, timing: &Timing, frames: i64) -> Self {
+        let start = rate.first_sample(timing.range.start, timing.lead_fps);
+        let end = start + rate.first_sample(Frame(frames), timing.fps);
+        Self { mixer: Mixer::new(sounds, rate), input, rate, fps: timing.fps, at: start, start, end }
     }
 
     /// Writes what is heard before a frame of the film, and a little more: whole pieces are quickest to mix.

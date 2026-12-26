@@ -3,7 +3,7 @@
 use crate::bench::Bench;
 use app_commands::App;
 use app_denoise::CleanSetup;
-use app_media::{FilmColor, FilmKind, FilmSpec, FilmWriter, RgbaImage};
+use app_media::{FilmColor, FilmKind, FilmSpec, FilmWriter, RgbaImage, Squeeze};
 use app_project::Thing;
 use app_time::{Fps, Frame};
 use egui::{Key, Modifiers};
@@ -14,7 +14,16 @@ const SIZE: [u32; 2] = [640, 360];
 /// Soft hills of colour with much noise over them.
 fn film(path: &Path) {
     let (kind, color) = (FilmKind::Prores422Hq, FilmColor::Rec709);
-    let spec = FilmSpec { size: SIZE, fps: Fps::FPS_25, kind, alpha: false, color, sound: None };
+    let spec = FilmSpec {
+        size: SIZE,
+        fps: Fps::FPS_25,
+        kind,
+        alpha: false,
+        color,
+        sound: None,
+        squeeze: Squeeze::default(),
+        deep: true,
+    };
     let mut film = FilmWriter::create(path, &spec, true).unwrap();
     let mut dice = 1_u64;
     let mut noise = || {

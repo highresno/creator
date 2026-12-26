@@ -31,7 +31,12 @@ pub struct Command {
     pub listed: bool,
     /// Nothing would be seen of it when this panel is not on the screen.
     pub panel: Option<Panel>,
+    /// What must be true too, for a whole family of commands.
+    pub also: Option<Check>,
 }
+
+/// Why it would do nothing now.
+pub type Check = fn(&App) -> Result<(), Reason>;
 
 /// Why a command did not run.
 #[derive(Debug, Clone, PartialEq)]
@@ -50,7 +55,7 @@ impl Command {
         acts_on: ActsOn,
         run: impl Fn(&mut App) -> Result<(), EditError> + Send + Sync + 'static,
     ) -> Self {
-        Self { id: id.into(), needs, acts_on, run: Box::new(run), listed: true, panel: None }
+        Self { id: id.into(), needs, acts_on, run: Box::new(run), listed: true, panel: None, also: None }
     }
 
     /// Only changes what is seen, never the project, so it can not fail.
@@ -68,6 +73,10 @@ impl Command {
     /// Grey while that panel is not on the screen.
     pub fn in_panel(self, panel: Panel) -> Self {
         Self { panel: Some(panel), ..self }
+    }
+
+    pub fn when_also(self, check: Check) -> Self {
+        Self { also: Some(check), ..self }
     }
 
     /// Where its name is in `app_labels`. An effect is added by its own name.

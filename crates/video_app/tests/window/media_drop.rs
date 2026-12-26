@@ -97,9 +97,9 @@ fn in_the_picture_they_go_on_top_from_the_playhead_and_without_a_comp_they_make_
 fn pictures_let_go_over_a_graph_become_image_nodes() {
     let mut bench = with_media(&["layer.new_solid", "effect.effect_nodes", "nodes.open_panel"], VIEWER);
     let film = [ITEMS[1], VIEWER + 76.0];
-    bench.carry(film, [500.0, 760.0]);
+    bench.carry(film, [200.0, 800.0]);
     bench.picture("media_over_nodes");
-    bench.let_go([500.0, 760.0]);
+    bench.let_go([200.0, 800.0]);
     bench.settle();
     let shows = |bench: &mut Bench| -> Vec<String> {
         let app = app(bench);
@@ -123,7 +123,7 @@ fn a_comp_let_go_over_render_becomes_a_node_there() {
         let graph = app.shown_in(app_commands::keys::Panel::Render).unwrap().graph;
         let comp = app_project::Value::Ref(app.session.comp.map(app_project::Thing::Comp));
         let nodes = app.store.project().graph(graph).unwrap().nodes();
-        nodes.iter().filter(|n| n.params.get("comp").is_some_and(|c| c.base == comp)).count()
+        nodes.iter().filter(|n| n.params.iter().any(|(_, p)| p.base == comp)).count()
     };
     // A name of his own, so it is first whatever the app calls a comp.
     let comp = app_project::Thing::Comp(app(&mut bench).session.comp.unwrap());
@@ -131,8 +131,8 @@ fn a_comp_let_go_over_render_becomes_a_node_there() {
     bench.settle();
     let before = comps(&mut bench);
     bench.press(ITEMS[0], VIEWER + 76.0);
-    bench.carry([ITEMS[0], VIEWER + 76.0], [500.0, 760.0]);
-    bench.let_go([500.0, 760.0]);
+    bench.carry([ITEMS[0], VIEWER + 76.0], [200.0, 800.0]);
+    bench.let_go([200.0, 800.0]);
     bench.settle();
     assert_eq!(comps(&mut bench), before + 1);
 }

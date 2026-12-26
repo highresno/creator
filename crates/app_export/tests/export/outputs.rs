@@ -3,21 +3,42 @@
 use crate::common::{Scene, distance, export, heard, painted, span};
 use app_export::ExportError;
 use app_media::{PictureReader, SoundReader, look_into, to_rgba};
-use app_project::graph::{IN, OUT, Socket, kind};
+use app_project::graph::{FilmId, IN, OUT, Socket, kind};
 use app_project::{Address, CompId, GraphId, ItemId, LayerKind, Name, Thing, Value};
 use app_time::{Fps, Frame};
 
-/// A comp wired to an Output.
-fn wired(scene: &mut Scene) -> (GraphId, ItemId, ItemId) {
-    let comp = scene.comp;
-    let made = scene.edit(|e| {
-        let graph = e.new_file_graph(Name::own("Films"), Fps::FPS_25)?;
-        let (source, film) = (e.add_node(graph, kind::COMP, [0.0; 2])?, e.add_node(graph, kind::FILE, [300.0, 0.0])?);
-        e.link(graph, &Socket::new(source, OUT), &Socket::new(film, IN))?;
-        Ok((graph, source, film))
-    });
-    set(scene, made.1, "comp", Value::Ref(Some(Thing::Comp(comp))));
-    made
+/// A comp wired to an Encode and an Output folder.
+struct Wired {
+    graph: GraphId,
+    source: ItemId,
+    encode: ItemId,
+    output: ItemId,
+}
+
+impl Wired {
+    fn new(scene: &mut Scene) -> Self {
+        let comp = scene.comp;
+        let made = scene.edit(|e| {
+            let graph = e.new_file_graph(Name::own("Films"), Fps::FPS_25)?;
+            let source = e.add_node(graph, kind::COMP, [0.0; 2])?;
+            let encode = e.add_node(graph, kind::ENCODE, [300.0, 0.0])?;
+            let output = e.add_node(graph, kind::FILE, [600.0, 0.0])?;
+            e.link(graph, &Socket::new(source, OUT), &Socket::new(encode, IN))?;
+            e.link(graph, &Socket::new(encode, OUT), &Socket::new(output, IN))?;
+            Ok(Self { graph, source, encode, output })
+        });
+        let line = scene.store.project().graph(made.graph).unwrap().list(made.source)[0].key.clone();
+        show(scene, made.source, line.as_str(), Thing::Comp(comp));
+        made
+    }
+
+    fn film(&self, scene: &Scene) -> Option<FilmId> {
+        scene.store.project().films(self.graph).into_iter().next()
+    }
+}
+
+fn show(scene: &mut Scene, node: ItemId, key: &str, thing: Thing) {
+    set(scene, node, key, Value::Ref(Some(thing)));
 }
 
 fn set(scene: &mut Scene, node: ItemId, key: &str, value: Value) {
@@ -29,13 +50,13 @@ fn set(scene: &mut Scene, node: ItemId, key: &str, value: Value) {
 fn an_output_has_a_part_and_a_rate_of_its_own() {
     let mut scene = Scene::new(Fps::FPS_25, 60);
     scene.sound("a.wav", span(0, 60));
-    let (_, _, film) = wired(&mut scene);
-    set(&mut scene, film, "film_range", Value::choice("own"));
-    set(&mut scene, film, "range_first", Value::Number(10.0));
-    set(&mut scene, film, "range_last", Value::Number(19.0));
-    set(&mut scene, film, "film_rate", Value::choice("50"));
+    let made = Wired::new(&mut scene);
+    set(&mut scene, made.encode, "film_range", Value::choice("own"));
+    set(&mut scene, made.encode, "range_first", Value::Number(10.0));
+    set(&mut scene, made.encode, "range_last", Value::Number(19.0));
+    set(&mut scene, made.encode, "film_rate", Value::choice("50"));
     let mut plan = scene.plan();
-    plan.output = Some(film);
+    plan.output = made.film(&scene);
     let path = export(plan.clone()).unwrap();
     let fps = Fps::new(50, 1).unwrap();
     assert_eq!(look_into(&path).unwrap().picture.unwrap().frames, 20);
@@ -58,7 +79,8 @@ fn an_output_has_a_part_and_a_rate_of_its_own() {
 #[test]
 fn a_file_that_is_gone_is_found_in_every_comp_on_the_way() {
     let mut scene = Scene::new(Fps::FPS_25, 10);
-    let (graph, source, film) = wired(&mut scene);
+    let made = Wired::new(&mut scene);
+    let graph = made.graph;
     let other: CompId = scene.edit(|e| Ok(e.add_comp(Name::own("Other"), [64, 64], Fps::FPS_25, Frame(10))));
     let (lost, unused) = (scene.path("lost.wav"), scene.path("unused.wav"));
     let media = [scene.file(&lost), scene.file(&unused)];
@@ -67,27 +89,31 @@ fn a_file_that_is_gone_is_found_in_every_comp_on_the_way() {
         let (more, blend) = (e.add_node(graph, kind::COMP, [0.0; 2])?, e.add_node(graph, "blend", [0.0; 2])?);
         // A node that leads nowhere is not looked at.
         let loose = e.add_node(graph, "image", [0.0; 2])?;
-        let point = |id, key| Address::new(Thing::Item(id), key);
-        e.change_value(&point(more, "comp"), Frame(0), &Value::Ref(Some(Thing::Comp(other))), false)?;
+        let point = |id, key: &str| Address::new(Thing::Item(id), key);
+        let line = e.project().graph(graph).unwrap().list(more)[0].key.clone();
+        let comp = Value::Ref(Some(Thing::Comp(other)));
+        e.change_value(&point(more, line.as_str()), Frame(0), &comp, false)?;
         e.change_value(&point(loose, "media"), Frame(0), &Value::Ref(Some(Thing::Media(media[1]))), false)?;
-        e.link(graph, &Socket::new(source, OUT), &Socket::new(blend, "a"))?;
+        e.link(graph, &Socket::new(made.source, OUT), &Socket::new(blend, "a"))?;
         e.link(graph, &Socket::new(more, OUT), &Socket::new(blend, "b"))?;
         Ok(blend)
     });
     let mut plan = scene.plan();
-    plan.output = Some(film);
+    plan.output = made.film(&scene);
     assert!(export(plan.clone()).is_ok(), "it is not wired yet");
-    scene.edit(|e| e.link(graph, &Socket::new(blend, OUT), &Socket::new(film, IN)));
-    let plan = app_export::ExportPlan { replace: true, output: Some(film), ..scene.plan() };
+    scene.edit(|e| e.link(graph, &Socket::new(blend, OUT), &Socket::new(made.encode, IN)));
+    let plan = app_export::ExportPlan { replace: true, output: made.film(&scene), ..scene.plan() };
     assert_eq!(export(plan).unwrap_err(), ExportError::FilesMissing(vec![lost.display().to_string()]));
 }
 
 #[test]
 fn an_output_without_a_comp_makes_nothing() {
     let mut scene = Scene::new(Fps::FPS_25, 10);
-    let (graph, _, film) = wired(&mut scene);
-    scene.edit(|e| e.unlink(graph, &Socket::new(film, IN)));
+    let made = Wired::new(&mut scene);
     let mut plan = scene.plan();
-    plan.output = Some(film);
+    plan.output = made.film(&scene);
+    assert!(plan.output.is_some());
+    scene.edit(|e| e.unlink(made.graph, &Socket::new(made.output, IN)));
+    plan.project = std::sync::Arc::clone(scene.store.project());
     assert_eq!(export(plan).unwrap_err(), ExportError::NoComp);
 }

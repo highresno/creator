@@ -15,6 +15,7 @@ mod stopwatch;
 mod thing;
 mod unfolded;
 mod value_menu;
+mod words;
 
 use crate::buttons::switch;
 use crate::grip::Grip;
@@ -34,6 +35,7 @@ pub use number::link_between;
 use number::{link_button, needs, number};
 pub use stopwatch::stopwatch;
 use unfolded::small_picture;
+pub use words::folder_button;
 
 /// What a field is about.
 pub struct Field<'a> {
@@ -126,9 +128,17 @@ fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Co
             }
         }
         Control::StyledText => begins = written(ui, desk, field, rect, &value),
-        Control::Text | Control::Path | Control::Drawing | Control::Hints => {
-            begins = stopwatch::alone(ui, desk, field, rect)
+        Control::Text => {
+            if let Value::Text(now) = &value {
+                begins = words::words(ui, desk, field, rect, now);
+            }
         }
+        Control::Folder => {
+            if let Value::Text(now) = &value {
+                begins = words::folder(ui, desk, field, rect, now);
+            }
+        }
+        Control::Path | Control::Drawing | Control::Hints => begins = stopwatch::alone(ui, desk, field, rect),
     }
     ui.set_opacity(was);
     begins

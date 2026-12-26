@@ -72,6 +72,10 @@ pub(super) fn show(ctx: &Context, desk: &mut Desk, shown: &ShownGraph) {
                 }
                 m.line();
             }
+            kind::CROP => {
+                m.command(desk, "render.share_frame");
+                m.line();
+            }
             kind::IN => {
                 m.command(desk, "nodes.duplicate");
                 m.command(desk, "nodes.hide_unused");
@@ -137,7 +141,9 @@ fn group_rows(m: &mut Menu<'_>, desk: &mut Desk, node: ItemId, item: &app_projec
     }
     m.command(desk, "nodes.ungroup");
     m.command(desk, "nodes.insert_group");
-    m.command(desk, "nodes.library_save");
+    for id in ["nodes.library_save", "nodes.library_update", "nodes.update_linked", "nodes.make_own"] {
+        m.command(desk, id);
+    }
     m.line();
 }
 

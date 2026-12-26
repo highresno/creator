@@ -43,7 +43,10 @@ pub(super) fn commands() -> Vec<Command> {
         on("nodes.separate", can_separate, separate),
         on(
             "nodes.rename_group",
-            |a| when(to_name(a).is_some(), "no_group"),
+            |a| {
+                let group = to_name(a).ok_or(Reason("no_group"))?;
+                when(!a.is_locked_graph(group), "linked")
+            },
             |app| {
                 app.requests.extend(to_name(app).map(|g| ViewRequest::Rename(Thing::Graph(g))));
                 Ok(())

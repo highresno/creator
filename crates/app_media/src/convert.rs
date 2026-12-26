@@ -171,24 +171,16 @@ fn colours(plane: Plane<'_>, chroma: Chroma, y: usize, bits: u8, out: &mut [f32]
     }
 }
 
-/// A picture as the ProRes encoder takes it, in 10 bits. `chroma` is `Half` or `Full`.
-pub(crate) fn to_yuv(
-    image: &RgbaImage,
-    chroma: Chroma,
-    alpha: bool,
-    coding: Coding,
-) -> Result<frame::Video, MediaError> {
-    let format = match (chroma, alpha) {
-        (Chroma::Full, true) => Pixel::YUVA444P10LE,
-        (Chroma::Full, false) => Pixel::YUV444P10LE,
-        _ => Pixel::YUV422P10LE,
-    };
+/// A picture as an encoder takes it: one of the packings that `encoder_format` asks for.
+pub(crate) fn to_yuv(image: &RgbaImage, format: Pixel, coding: Coding) -> Result<frame::Video, MediaError> {
     let [width, height] = image.size;
     if image.pixels.len() != width as usize * height as usize || width == 0 || height == 0 {
         return Err(MediaError::Impossible("a picture without a size, or with too few pixels".into()));
     }
     let mut out = frame::Video::new(format, width, height);
-    let [black, bright, colour] = coding.range(10).map(|n| n as f32);
+    let bits = if format == Pixel::YUV420P { 8 } else { 10 };
+    let [black, bright, colour] = coding.range(bits).map(|n| n as f32);
+    let middle = f32::from(128_u16 << (bits - 8));
     let [red, blue] = coding.matrix.weights().map(|n| n as f32);
     let green = 1.0 - red - blue;
     let value = |v: u16| f32::from(v) / TOP;
@@ -196,34 +188,71 @@ pub(crate) fn to_yuv(
     let of_blue = move |p: &[u16; 4]| (value(p[2]) - light(p)) / (2.0 * (1.0 - blue));
     let of_red = move |p: &[u16; 4]| (value(p[0]) - light(p)) / (2.0 * (1.0 - red));
 
-    fill(&mut out, 0, image, |row, x| row.get(x).map_or(0.0, |p| black + bright * light(p)));
-    if chroma == Chroma::Full {
-        fill(&mut out, 1, image, |row, x| row.get(x).map_or(0.0, |p| 512.0 + colour * of_blue(p)));
-        fill(&mut out, 2, image, |row, x| row.get(x).map_or(0.0, |p| 512.0 + colour * of_red(p)));
-    } else {
-        fill(&mut out, 1, image, |row, x| 512.0 + colour * halved(row, x, &of_blue));
-        fill(&mut out, 2, image, |row, x| 512.0 + colour * halved(row, x, &of_red));
-    }
-    if alpha && chroma == Chroma::Full {
-        fill(&mut out, 3, image, |row, x| row.get(x).map_or(0.0, |p| 1023.0 * value(p[3])));
+    let bright = |x: usize, y: usize| image.row(y).get(x).map_or(0.0, |p| black + bright * light(p));
+    match format {
+        Pixel::YUV420P | Pixel::P010LE => {
+            // One colour for four pixels: halfway between two rows, and on the first of two columns.
+            let both = |x: usize, y: usize, of: &(dyn Fn(&[u16; 4]) -> f32 + Sync)| {
+                let low = (2 * y + 1).min(height as usize - 1);
+                middle + colour * (halved(image.row(2 * y), x, of) + halved(image.row(low), x, of)) / 2.0
+            };
+            if format == Pixel::YUV420P {
+                fill::<1>(&mut out, 0, |x, y| eight(bright(x, y)));
+                fill::<1>(&mut out, 1, |x, y| eight(both(x, y, &of_blue)));
+                fill::<1>(&mut out, 2, |x, y| eight(both(x, y, &of_red)));
+            } else {
+                // 10 bits in the upper part of 16, and the two colours beside each other in one plane.
+                let high = |v: f32| (whole_step(v, 1023) << 6).to_le_bytes();
+                fill::<2>(&mut out, 0, |x, y| high(bright(x, y)));
+                fill::<2>(&mut out, 1, |x, y| {
+                    high(if x % 2 == 0 { both(x / 2, y, &of_blue) } else { both(x / 2, y, &of_red) })
+                });
+            }
+        }
+        Pixel::YUV422P10LE => {
+            fill::<2>(&mut out, 0, |x, y| ten(bright(x, y)));
+            fill::<2>(&mut out, 1, |x, y| ten(middle + colour * halved(image.row(y), x, &of_blue)));
+            fill::<2>(&mut out, 2, |x, y| ten(middle + colour * halved(image.row(y), x, &of_red)));
+        }
+        _ => {
+            let own = |x: usize, y: usize, of: &(dyn Fn(&[u16; 4]) -> f32 + Sync)| {
+                image.row(y).get(x).map_or(0.0, |p| middle + colour * of(p))
+            };
+            fill::<2>(&mut out, 0, |x, y| ten(bright(x, y)));
+            fill::<2>(&mut out, 1, |x, y| ten(own(x, y, &of_blue)));
+            fill::<2>(&mut out, 2, |x, y| ten(own(x, y, &of_red)));
+            if format == Pixel::YUVA444P10LE {
+                fill::<2>(&mut out, 3, |x, y| ten(image.row(y).get(x).map_or(0.0, |p| 1023.0 * value(p[3]))));
+            }
+        }
     }
     Ok(out)
 }
 
+fn whole_step(value: f32, top: u16) -> u16 {
+    ((value + 0.5) as u16).min(top)
+}
+
+fn eight(value: f32) -> [u8; 1] {
+    [(value + 0.5) as u8]
+}
+
+fn ten(value: f32) -> [u8; 2] {
+    whole_step(value, 1023).to_le_bytes()
+}
+
 /// The colour that stands on pixel `2x`: half of its own and a quarter of each neighbour's.
-fn halved(row: &[[u16; 4]], x: usize, of: &impl Fn(&[u16; 4]) -> f32) -> f32 {
+fn halved(row: &[[u16; 4]], x: usize, of: &(dyn Fn(&[u16; 4]) -> f32 + Sync)) -> f32 {
     let at = |x: usize| row.get(x.min(row.len().saturating_sub(1))).map_or(0.0, of);
     at(2 * x) * 0.5 + (at((2 * x).saturating_sub(1)) + at(2 * x + 1)) * 0.25
 }
 
-fn fill(out: &mut frame::Video, plane: usize, image: &RgbaImage, value: impl Fn(&[[u16; 4]], usize) -> f32 + Sync) {
+/// Every sample of a plane, of so many bytes each.
+fn fill<const BYTES: usize>(out: &mut frame::Video, plane: usize, value: impl Fn(usize, usize) -> [u8; BYTES] + Sync) {
     let stride = out.stride(plane);
-    let width = out.plane_width(plane) as usize;
     out.data_mut(plane).par_chunks_mut(stride).enumerate().for_each(|(y, bytes)| {
-        let row = image.row(y);
-        for (x, sample) in bytes.as_chunks_mut::<2>().0.iter_mut().take(width).enumerate() {
-            *sample = ((value(row, x) + 0.5) as u16).min(1023).to_le_bytes();
-        }
+        let samples = bytes.as_chunks_mut::<BYTES>().0.iter_mut();
+        samples.enumerate().for_each(|(x, sample)| *sample = value(x, y));
     });
 }
 
@@ -258,7 +287,12 @@ mod tests {
                 [(Chroma::Half, false, false), (Chroma::Full, false, true), (Chroma::Full, true, false)]
             {
                 let coding = Coding { matrix, full_range };
-                let frame = to_yuv(&image, chroma, alpha, coding).unwrap();
+                let format = match (chroma, alpha) {
+                    (Chroma::Full, true) => Pixel::YUVA444P10LE,
+                    (Chroma::Full, false) => Pixel::YUV444P10LE,
+                    _ => Pixel::YUV422P10LE,
+                };
+                let frame = to_yuv(&image, format, coding).unwrap();
                 let picture = Picture::decoded(frame, Layout::Yuv { chroma, bits: 10, alpha }, coding).unwrap();
                 let back = to_rgba(&picture);
                 for (i, (old, new)) in image.pixels.iter().zip(&back.pixels).enumerate() {
@@ -276,7 +310,7 @@ mod tests {
 
     #[test]
     fn white_and_red_have_the_numbers_of_the_standard() {
-        let frame = to_yuv(&patches(), Chroma::Full, false, Coding::default()).unwrap();
+        let frame = to_yuv(&patches(), Pixel::YUV444P10LE, Coding::default()).unwrap();
         let at = |plane: usize, x: usize| {
             let bytes = &frame.data(plane)[x * 2..];
             u16::from_le_bytes([bytes[0], bytes[1]])
@@ -285,6 +319,18 @@ mod tests {
         assert_eq!([at(0, 28), at(1, 28), at(2, 28)], [940, 512, 512]);
         assert_eq!(at(0, 36), 64);
         assert_eq!([at(0, 4), at(1, 4), at(2, 4)], [250, 409, 960]);
+    }
+
+    #[test]
+    fn a_small_film_gets_the_same_numbers_in_its_own_packing() {
+        let at = |bytes: &[u8], i: usize| u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]);
+        let deep = to_yuv(&patches(), Pixel::P010LE, Coding::default()).unwrap();
+        // White, then red: light in one plane, blue and red beside each other in the other.
+        assert_eq!([at(deep.data(0), 28), at(deep.data(1), 28), at(deep.data(1), 29)], [940, 512, 512].map(|n| n << 6));
+        assert_eq!([at(deep.data(0), 4), at(deep.data(1), 4), at(deep.data(1), 5)], [250, 409, 960].map(|n| n << 6));
+        let plain = to_yuv(&patches(), Pixel::YUV420P, Coding::default()).unwrap();
+        assert_eq!([plain.data(0)[28], plain.data(1)[14], plain.data(2)[14]], [235, 128, 128]);
+        assert_eq!([plain.data(0)[4], plain.data(1)[2], plain.data(2)[2]], [63, 102, 240]);
     }
 
     #[test]

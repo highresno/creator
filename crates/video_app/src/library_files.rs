@@ -2,6 +2,7 @@
 //! when one of them changes.
 
 use crate::kept_files::set_aside;
+use app_commands::file_names::file_name;
 use app_commands::nodes::Library;
 use app_format::{EXTENSION, FileError};
 use app_project::Project;
@@ -37,21 +38,25 @@ fn file(folder: &Path, number: &str) -> PathBuf {
 }
 
 impl LibraryFiles {
-    pub fn open(folder: &Path) -> (Self, Library) {
+    /// Also the names of what could not be opened, when there are any.
+    pub fn open(folder: &Path) -> (Self, Library, Option<String>) {
         let all = fs::read_dir(folder.join("library")).into_iter().flatten().filter_map(|e| Some(e.ok()?.path()));
         let mut files: Vec<_> = all.filter(|p| p.extension().is_some_and(|e| e == EXTENSION)).collect();
         files.sort();
+        let mut unread = Vec::new();
         let read = |path: PathBuf| match app_format::open(&path) {
             Ok(opened) => Some(Arc::clone(opened.store.project())),
             Err(why) => {
                 // It stays where it is: a newer version of the app may have written it.
                 log::error!("{} can not be opened: {why}", path.display());
+                unread.push(file_name(&path));
                 None
             }
         };
         let library = Library::new(files.into_iter().filter_map(read));
         let written = graphs(&library);
-        (Self { folder: folder.to_path_buf(), written, writing: None, failed: None }, library)
+        let names = (!unread.is_empty()).then(|| unread.join(", "));
+        (Self { folder: folder.to_path_buf(), written, writing: None, failed: None }, library, names)
     }
 
     /// Every frame. Writing happens on another thread. `false` = the last ones could not be written.
@@ -128,7 +133,7 @@ mod tests {
     fn what_he_keeps_is_there_in_every_project_until_he_takes_it_out() {
         let folder = std::env::temp_dir().join(format!("video_app_library_{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
-        let (mut files, library) = LibraryFiles::open(&folder);
+        let (mut files, library, _) = LibraryFiles::open(&folder);
         let mut app = App::default();
         app.library = library;
         let commands = app_commands::Registry::default();
@@ -147,7 +152,7 @@ mod tests {
     fn what_could_not_be_written_is_tried_again_and_told_once() {
         let folder = tempfile::tempdir().unwrap();
         let place = folder.path().join("app");
-        let (mut files, _) = LibraryFiles::open(&place);
+        let (mut files, ..) = LibraryFiles::open(&place);
         let mut app = App::default();
         let commands = app_commands::Registry::default();
         ["nodes.new_graph", "nodes.library_save"].iter().for_each(|c| commands.run(c, &mut app).unwrap());

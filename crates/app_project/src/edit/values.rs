@@ -42,7 +42,7 @@ impl Edit<'_> {
         if let (Thing::Layer(id), Value::Font(font), "font") = (at.owner, &value, at.param.as_str()) {
             fill_axes(&mut self.layer(id)?.params, font);
         }
-        if matches!(at.param.as_str(), "film_size" | "film_range") {
+        if matches!(at.param.as_str(), "crop_shape" | "film_range") {
             self.begin_with_the_comp(at, &was, &value);
         }
         Ok(())

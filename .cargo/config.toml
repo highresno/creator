@@ -3,8 +3,8 @@ xtask = "run --quiet -p xtask --"
 
 # Where `cargo xtask libs` puts the video library, one folder per system. A new recipe gets a new number, here only.
 [env]
-PKG_CONFIG_PATH_x86_64_unknown_linux_gnu = { value = ".libs/ffmpeg-3/x86_64-unknown-linux-gnu/lib/pkgconfig", relative = true }
-PKG_CONFIG_PATH_x86_64_pc_windows_gnu = { value = ".libs/ffmpeg-3/x86_64-pc-windows-gnu/lib/pkgconfig", relative = true }
+PKG_CONFIG_PATH_x86_64_unknown_linux_gnu = { value = ".libs/ffmpeg-4/x86_64-unknown-linux-gnu/lib/pkgconfig", relative = true }
+PKG_CONFIG_PATH_x86_64_pc_windows_gnu = { value = ".libs/ffmpeg-4/x86_64-pc-windows-gnu/lib/pkgconfig", relative = true }
 PKG_CONFIG_ALLOW_CROSS = "1"
 # The bindings for Windows trip over clang's own headers for matrix registers, which nothing here uses.
 BINDGEN_EXTRA_CLANG_ARGS_x86_64_pc_windows_gnu = "-D__AMXFP8INTRIN_H -D__AMXINTRIN_H -D__AMXMOVRSINTRIN_H -D__AMX_AVX512INTRIN_H -D__AMX_BF16TRANSPOSEINTRIN_H -D__AMX_COMPLEXINTRIN_H -D__AMX_COMPLEXTRANSPOSEINTRIN_H -D__AMX_FP16INTRIN_H -D__AMX_FP16TRANSPOSEINTRIN_H -D__AMX_MOVRS_TRANSPOSEINTRIN_H -D__AMX_TF32INTRIN_H -D__AMX_TF32TRANSPOSEINTRIN_H -D__AMX_TRANSPOSEINTRIN_H"

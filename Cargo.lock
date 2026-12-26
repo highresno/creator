@@ -4795,6 +4795,7 @@ dependencies = [
  "tempfile",
  "wgpu",
  "winit",
+ "winsafe",
 ]
 
 [[package]]

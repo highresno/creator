@@ -6,6 +6,7 @@
 //! The files in `tests/files` stay as they are, for ever, and must open.
 
 mod autosave;
+mod chains;
 mod error;
 mod file;
 mod home;

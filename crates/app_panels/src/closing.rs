@@ -18,8 +18,10 @@ impl ClosingWindow {
     /// Closed with the cross or Esc: the app stays open.
     pub fn show(&mut self, ctx: &Context, desk: &mut Desk) {
         let Some(why) = desk.app.stays else { return };
-        let (chosen, open) =
-            self.0.show(ctx, "closing", label("closing.title"), SIZE.into(), |ui, body| inside(ui, body, why));
+        let goes_on = !desk.app.export.is_working();
+        let (chosen, open) = self
+            .0
+            .show(ctx, "closing", label("closing.title"), SIZE.into(), |ui, body| inside(ui, body, (why, goes_on)));
         if let Some(anyway) = chosen {
             desk.app.file_requests.push(FileRequest::Close { anyway });
         }
@@ -30,10 +32,12 @@ impl ClosingWindow {
 }
 
 /// `Some(true)` = close whatever is lost, `Some(false)` = try once more.
-fn inside(ui: &mut Ui, body: Rect, why: WhyStay) -> Option<bool> {
+fn inside(ui: &mut Ui, body: Rect, (why, goes_on): (WhyStay, bool)) -> Option<bool> {
     let room = body.shrink(tokens::SPACE_2);
     let (words, loses) = match why {
         WhyStay::NotSaved => ("closing.not_saved", "closing.anyway"),
+        // Those of Render are gone on with when he opens the app again.
+        WhyStay::MakingFilm if goes_on => ("closing.making_film", "closing.film_later"),
         WhyStay::MakingFilm => ("closing.making_film", "closing.stop_film"),
         WhyStay::MovingFiles => ("closing.moving_files", "closing.stop_moving"),
     };

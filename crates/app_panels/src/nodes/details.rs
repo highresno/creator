@@ -6,14 +6,15 @@ use app_project::graph::{Flow, GraphInput};
 use app_project::schema::{Control, ParamSpec};
 use app_project::{Graph, ParamKey, Value};
 use app_ui_kit::buttons::{small_dropdown, switch};
+use app_ui_kit::fields::folder_button;
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::number_box::{Change, NumberBox};
-use app_ui_kit::paint::{frame, text, text_in};
+use app_ui_kit::paint::text;
 use app_ui_kit::picker::{self, Answer, Asked};
 use app_ui_kit::swatch::swatch;
-use app_ui_kit::text_input::{self, Typing};
+use app_ui_kit::text_input;
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align, Align2, Color32, Desk, Id, Rect, Sense, Ui, lines, numbers, pos2, vec2};
+use app_ui_kit::{Align2, Color32, Desk, Id, Rect, Ui, lines, numbers, pos2, vec2};
 
 /// The words before the fields share one column.
 const NAMES: f32 = 55.0;
@@ -84,31 +85,9 @@ fn change(desk: &mut Desk, input: &GraphInput, change: impl FnOnce(&mut GraphInp
 /// Words he sees when he holds the pointer on its name in Properties.
 fn note(ui: &mut Ui, desk: &mut Desk, input: &GraphInput, (id, place): (Id, Rect)) {
     let was = input.note.clone().unwrap_or_default();
-    if let Some(mut typed) = ui.ctx().data(|d| d.get_temp::<String>(id)) {
-        match text_input::over(ui, id.with("field"), place, &mut typed, Type::Label, Align::LEFT) {
-            Typing::Going => {
-                ui.ctx().data_mut(|d| d.insert_temp(id, typed));
-            }
-            Typing::Dropped => ui.ctx().data_mut(|d| d.remove::<String>(id)),
-            Typing::Done => {
-                ui.ctx().data_mut(|d| d.remove::<String>(id));
-                let typed = typed.trim().to_owned();
-                if typed != was {
-                    change(desk, input, |i| i.note = Some(typed).filter(|t| !t.is_empty()));
-                }
-            }
-        }
-        return;
-    }
-    let response = ui.interact(place, id, Sense::click());
-    let painter = ui.painter();
-    painter.rect_filled(place, tokens::RADIUS, tokens::surface_raised());
-    let edge = if response.hovered() { tokens::TEXT_MUTED } else { tokens::BORDER_CONTROL };
-    frame(painter, place, tokens::RADIUS, edge);
-    let inside = place.shrink2(vec2(tokens::SPACE_1, 0.0));
-    text_in(painter, inside, Align2::LEFT_CENTER, &was, Type::Label, tokens::TEXT);
-    if response.clicked() {
-        ui.ctx().data_mut(|d| d.insert_temp(id, was));
+    if let (_, Some(typed)) = text_input::field(ui, id, place, &was) {
+        let typed = typed.trim().to_owned();
+        change(desk, input, |i| i.note = Some(typed).filter(|t| !t.is_empty()));
     }
 }
 
@@ -162,6 +141,18 @@ fn start(ui: &mut Ui, desk: &mut Desk, input: &GraphInput, id: Id, rows: &mut Ro
         Value::Color(now) => {
             let place = rows.next(ui, "nodes.input_default");
             color(ui, desk, input, (id.with("default"), place), *now);
+        }
+        Value::Text(now) if spec.control() == Control::Folder => {
+            let place = rows.next(ui, "nodes.input_default");
+            if folder_button(ui, desk, id.with("default"), place, now).clicked() {
+                desk.app.choose_default_folder(input.key.clone());
+            }
+        }
+        Value::Text(now) => {
+            let place = rows.next(ui, "nodes.input_default");
+            if let (_, Some(typed)) = text_input::field(ui, id.with("default"), place, now) {
+                change(desk, input, |i| i.default = Value::Text(typed.into()));
+            }
         }
         _ => {}
     }

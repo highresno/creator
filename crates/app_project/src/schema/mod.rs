@@ -13,8 +13,8 @@ use crate::{Family, LayerKind};
 
 pub(crate) use nodes::KEEP_SHAPE;
 pub use nodes::{
-    COMPARE, FILM_KINDS, FILM_RATES, GRAPH, GRAPH_EFFECT, LOGIC, MATH, categories, effect_nodes, makes_picture,
-    place_in_category,
+    COMPARE, CROP_SHAPES, FILM_KINDS, FILM_RATES, GRAPH, GRAPH_EFFECT, LOGIC, MATH, categories, effect_nodes,
+    makes_picture, place_in_category,
 };
 pub use param::{Choices, Control, DefaultValue, KNOWN_AXES, ParamSpec, Sizes, Tie, Unit, axis_spec};
 pub(crate) use shapes::COMBINE_IN_A_MASK;

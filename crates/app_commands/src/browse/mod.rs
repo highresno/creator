@@ -14,7 +14,7 @@ use crate::media::Pick;
 use app_browse::names::{as_read, file_name, is_allowed, version};
 use app_browse::{Drives, Fits, Item, Look, Reader, SortBy, State, Trouble, Wake, below, same};
 use app_media::kind_of_ending;
-use app_project::{ItemId, MediaKind};
+use app_project::MediaKind;
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
@@ -28,8 +28,8 @@ pub enum ChooseFor {
     SaveProjectAs,
     /// The next film.
     ExportPlace,
-    /// The films of this Output in Render.
-    FilmPlace(ItemId),
+    /// A folder: where he is, or one he has picked there.
+    Folder,
     Font,
 }
 
@@ -40,8 +40,8 @@ impl ChooseFor {
     pub fn ending(self) -> Option<&'static str> {
         match self {
             Self::SaveProjectAs => Some(app_format::EXTENSION),
-            Self::ExportPlace | Self::FilmPlace(_) => Some(crate::export::FILM),
-            Self::Files(_) | Self::OpenProject | Self::Font => None,
+            Self::ExportPlace => Some(crate::export::FILM),
+            Self::Files(_) | Self::OpenProject | Self::Font | Self::Folder => None,
         }
     }
 
@@ -54,10 +54,11 @@ impl ChooseFor {
         let ending = item.ending();
         match self {
             _ if item.is_folder => true,
+            Self::Folder => false,
             Self::Files(_) => kind_of_ending(ending).is_some() || crate::scenes::is_scene_file(&item.path),
             Self::Font => FONTS.contains(&ending),
             Self::OpenProject => ending == app_format::EXTENSION,
-            Self::SaveProjectAs | Self::ExportPlace | Self::FilmPlace(_) => self.ending() == Some(ending),
+            Self::SaveProjectAs | Self::ExportPlace => self.ending() == Some(ending),
         }
     }
 
@@ -68,8 +69,9 @@ impl ChooseFor {
             Self::Files(_) => "choose_file",
             Self::OpenProject => "open_project",
             Self::SaveProjectAs => "save_project_as",
-            Self::ExportPlace | Self::FilmPlace(_) => "film_place",
+            Self::ExportPlace => "film_place",
             Self::Font => "font",
+            Self::Folder => "folder",
         }
     }
 }
@@ -506,6 +508,7 @@ impl Browse {
     pub fn can_accept(&self) -> bool {
         let Some(open) = &self.open else { return false };
         match open.what.ending() {
+            _ if open.what == ChooseFor::Folder => self.chosen_folder().is_some(),
             Some(_) => matches!(self.name_state(), NameState::Free | NameState::Taken),
             None => !self.wanted().is_empty(),
         }
@@ -534,6 +537,9 @@ impl Browse {
     /// The button, or Enter (`clicked` = false). Only a click replaces a file.
     pub fn accept(&mut self, clicked: bool) {
         let Some(open) = &self.open else { return };
+        if open.what == ChooseFor::Folder {
+            return self.chosen_folder().into_iter().for_each(|folder| self.finish(vec![folder]));
+        }
         if open.what.ending().is_none() {
             let wanted = self.wanted();
             return match wanted.as_slice() {
@@ -557,10 +563,21 @@ impl Browse {
         self.finish(vec![path]);
     }
 
+    /// The one folder he has picked, else the one he is in.
+    fn chosen_folder(&self) -> Option<PathBuf> {
+        let open = self.open.as_ref()?;
+        let is_there = !matches!(self.reader.state, State::Failed(_)) && open.folder.is_absolute();
+        match self.wanted().as_slice() {
+            [one] => Some(one.path.clone()),
+            _ => is_there.then(|| open.folder.clone()),
+        }
+    }
+
     fn finish(&mut self, paths: Vec<PathBuf>) {
         let Some(open) = &self.open else { return };
         let what = open.what;
-        let folder = paths.first().and_then(|p| p.parent()).unwrap_or(&open.folder).to_path_buf();
+        let within = |p: &PathBuf| if what == ChooseFor::Folder { Some(p.clone()) } else { Some(p.parent()?.into()) };
+        let folder = paths.first().and_then(within).unwrap_or_else(|| open.folder.clone());
         self.kept.used(&folder);
         self.chosen.push((what, paths));
         self.close();

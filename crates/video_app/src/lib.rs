@@ -3,7 +3,9 @@
 mod ai;
 mod beside;
 mod choosing;
+mod clock;
 mod export;
+mod film_queue;
 mod first_start;
 mod half_films;
 mod his_file;

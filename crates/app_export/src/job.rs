@@ -17,6 +17,11 @@ pub enum ExportState {
         done: i64,
         all: i64,
     },
+    /// All of them are. The film is played through, and so many are as they were sent.
+    Checking {
+        done: i64,
+        all: i64,
+    },
     /// The film is here. Not always the wanted name: see `FilmWriter::finish`.
     Done(PathBuf),
     Failed(ExportError),
@@ -39,6 +44,7 @@ struct Shared {
 pub(crate) struct Progress {
     done: AtomicI64,
     all: i64,
+    checking: AtomicBool,
     canceled: AtomicBool,
 }
 
@@ -50,6 +56,12 @@ impl Progress {
 
     pub fn done(&self, frames: i64) {
         self.done.store(frames, Ordering::Relaxed);
+    }
+
+    /// It begins from the first picture again, to look at them.
+    pub fn checks(&self) {
+        self.done(0);
+        self.checking.store(true, Ordering::Relaxed);
     }
 }
 
@@ -92,7 +104,9 @@ impl Export {
             None if ended => ExportState::Failed(ExportError::Stopped),
             None => {
                 let progress = &self.shared.progress;
-                ExportState::Working { done: progress.done.load(Ordering::Relaxed), all: progress.all }
+                let is_checking = progress.checking.load(Ordering::Relaxed);
+                let (done, all) = (progress.done.load(Ordering::Relaxed), progress.all);
+                if is_checking { ExportState::Checking { done, all } } else { ExportState::Working { done, all } }
             }
         }
     }

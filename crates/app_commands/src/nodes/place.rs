@@ -5,7 +5,7 @@ use super::board::{self, GRID, Wire, board, grid, on_grid};
 use super::shape::Sizes;
 use super::view::CopiedNodes;
 use crate::App;
-use app_project::graph::{Flow, OUT, kind};
+use app_project::graph::{AssetLink, Flow, OUT, kind};
 use app_project::{
     Address, Edit, EditError, GraphId, ItemId, MediaKind, Name, ParamKey, Project, Socket, Thing, Value,
 };
@@ -40,6 +40,7 @@ pub enum What {
     Brought {
         project: Arc<Project>,
         graph: GraphId,
+        link: AssetLink,
     },
     Repeat,
     /// An Inputs node with only this one of them. `out` = the picture.
@@ -150,13 +151,14 @@ impl Placing {
             }
             What::Group(inner) => one(e.add_group_node(graph, *inner, place(""))?),
             What::NewGroup => {
-                let fps = e.graph(graph)?.fps;
+                let (fps, makes_files) = (e.graph(graph)?.fps, e.graph(graph)?.makes_files);
                 let name = Name::next("node_group", e.project().graphs().map(|g| &g.name));
                 let inner = e.new_group(name, fps)?;
+                e.graph(inner)?.makes_files = makes_files;
                 one(e.add_group_node(graph, inner, place(""))?)
             }
-            What::Brought { project, graph: inner } => {
-                let inner = e.bring_graph(project, *inner)?;
+            What::Brought { project, graph: inner, link } => {
+                let inner = e.bring_asset(project, *inner, link.clone())?;
                 one(e.add_group_node(graph, inner, place(""))?)
             }
             What::Repeat => (e.add_repeat(graph, self.flow(e), place(""))?.into(), false),
@@ -326,25 +328,57 @@ impl App {
         things.iter().copied().filter(is_seen).collect()
     }
 
-    /// What he let go of over the canvas: a node for each, below each other.
+    /// What he let go of over the canvas: a node for each, below each other. In Render comps go into one node together,
+    /// and so do films.
     pub fn add_media_nodes(&mut self, things: &[Thing], at: [f64; 2]) -> Result<(), EditError> {
         let Some(graph) = self.shown_graph().map(|s| s.graph) else { return Ok(()) };
-        let things = self.for_nodes(things);
+        let mut groups: Vec<(&'static str, Vec<Thing>)> = Vec::new();
+        for thing in self.for_nodes(things) {
+            let kind = self.node_for(&thing);
+            match groups.iter_mut().find(|(k, _)| *k == kind && kind::is_source(kind)) {
+                Some((_, all)) => all.push(thing),
+                None => groups.push((kind, vec![thing])),
+            }
+        }
         let nodes = self.store.edit("step.add_nodes", self.place(), |e| {
-            let add = |(n, thing): (usize, &Thing)| {
+            let add = |(n, (kind, things)): (usize, &(&'static str, Vec<Thing>))| {
                 let place = [at[0] - HELD_AT[0], at[1] - HELD_AT[1] + n as f64 * MEDIA_APART].map(board::grid);
-                let (kind, param) = match thing {
-                    Thing::Comp(_) => (kind::COMP, "comp"),
-                    _ => ("image", "media"),
-                };
                 let node = e.add_node(graph, kind, place)?;
-                e.change_value(&Address::new(Thing::Item(node), param), Frame(0), &Value::Ref(Some(*thing)), false)?;
+                if kind::is_source(kind) {
+                    crate::render::add_to_source(e, graph, node, things)?;
+                } else if let Some(thing) = things.first() {
+                    let at = Address::new(Thing::Item(node), "media");
+                    e.change_value(&at, Frame(0), &Value::Ref(Some(*thing)), false)?;
+                }
                 Ok(node)
             };
-            things.iter().enumerate().map(add).collect::<Result<Vec<_>, EditError>>()
+            groups.iter().enumerate().map(add).collect::<Result<Vec<_>, EditError>>()
         })?;
         self.pick_nodes(nodes);
         Ok(())
+    }
+
+    /// The kind of node that shows this in the panel at hand.
+    fn node_for(&self, thing: &Thing) -> &'static str {
+        let is_film = |id| self.store.project().media_item(id).is_some_and(|m| m.facts.kind == MediaKind::Video);
+        match thing {
+            Thing::Comp(_) => kind::COMP,
+            Thing::Media(id) if self.session.nodes.in_render() && is_film(*id) => kind::MEDIA,
+            _ => "image",
+        }
+    }
+
+    /// He lets go of these on a source node: more lines in it.
+    pub fn add_to_source(&mut self, source: ItemId, things: &[Thing]) -> Result<(), EditError> {
+        let Some(graph) = self.shown_graph().map(|s| s.graph) else { return Ok(()) };
+        let things = self.for_source(source, things);
+        self.store.edit("nodes.menu_item", self.place(), |e| crate::render::add_to_source(e, graph, source, &things))
+    }
+
+    /// Those among these that this node takes as lines.
+    pub fn for_source(&self, node: ItemId, things: &[Thing]) -> Vec<Thing> {
+        let kind = self.store.project().item(node).map(|i| i.kind.as_str()).filter(|k| kind::is_source(k));
+        self.for_nodes(things).into_iter().filter(|t| kind == Some(self.node_for(t))).collect()
     }
 
     /// The pointer is here now.

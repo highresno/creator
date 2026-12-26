@@ -88,11 +88,12 @@ impl Scene<'_> {
         }
         let is_hot = self.hot.contains(&wire.to);
         let left = if self.pulled.as_ref() == Some(&wire.to) { tokens::PULLED_OUT } else { 1.0 };
-        let is_value = !matches!(wire.flow, Flow::Picture | Flow::Any);
+        let is_value = wire.flow.is_value();
+        let plain = if wire.flow == Flow::File { tokens::WIRE_FILE } else { tokens::TEXT_MUTED };
         let (wide, color) = match (is_hot, is_value) {
             (true, _) => (tokens::WIRE_HOT, tokens::accent()),
             (_, true) => (tokens::WIRE_VALUE, tokens::TEXT_MUTED),
-            _ => (tokens::WIRE, tokens::TEXT_MUTED),
+            _ => (tokens::WIRE, plain),
         };
         // Never thinner than a pixel.
         let wide = wide.max(self.zoom.recip());
@@ -264,13 +265,23 @@ impl Scene<'_> {
                 self.value(ui, desk, item, (spec, names), row);
                 ui.set_opacity(was);
             }
+            Row::Line { spec, place, of, dim } => {
+                let was = ui.opacity();
+                if *dim || self.is_off(desk, item) {
+                    ui.multiply_opacity(tokens::DISABLED);
+                }
+                let counts = matches!(item.kind.as_str(), kind::NAME | kind::FILE);
+                super::words::line(ui, desk, (item.id, spec), (*place, *of, counts), row);
+                ui.set_opacity(was);
+            }
+            Row::FilmName => super::words::film_name(ui, desk, self.shown, item.id, row),
             Row::AddLine => {
                 let id = ui.scope_id().with(("add_line", item.id));
                 let button = Rect::from_center_size(
                     row.center(),
                     vec2(row.width() - 2.0 * tokens::SPACE_2, tokens::CONTROL_SMALL),
                 );
-                if word_button(ui, id, button, app_labels::text("nodes.add_line"), false).clicked() {
+                if word_button(ui, id, button, app_labels::text(adds(item.kind.as_str())), false).clicked() {
                     let done = desk.app.add_menu_lines(&[item.id]);
                     desk.check(done);
                 }
@@ -290,9 +301,10 @@ impl Scene<'_> {
         let mut words = inside.with_min_x(inside.left() + tokens::ICON + tokens::SPACE_2);
         let named = shape::named(self.board.wiring.project, item);
         if let Thing::Graph(inner) = named {
+            words.max.x = self.link(ui, desk, inner, words, id);
             let users = self.board.wiring.project.users(inner).len();
             if users > 1 {
-                let badge = count(ui, id.with("users"), inside.right_center(), users);
+                let badge = count(ui, id.with("users"), words.right_center(), users);
                 words.max.x = badge.rect.left() - tokens::SPACE_1;
                 if tip(badge, app_labels::text("nodes.own_copy"), None).clicked() {
                     let done = desk.app.copy_group_of(item.id);
@@ -318,6 +330,29 @@ impl Scene<'_> {
             let own = app_labels::thing(self.board.wiring.project, Thing::Item(item.id));
             text_in(ui.painter(), words, Align2::LEFT_CENTER, &own, Type::Menu, color);
         }
+    }
+
+    /// At the end of the head of a group that is linked: that it is, or the button that takes the newer version in. Gives
+    /// where it begins.
+    fn link(&self, ui: &Ui, desk: &mut Desk, graph: GraphId, words: Rect, id: app_ui_kit::Id) -> f32 {
+        let asset = self.board.wiring.project.graph(graph).and_then(|g| g.asset.as_ref());
+        if !asset.is_some_and(|a| a.linked) {
+            return words.right();
+        }
+        let place = pos2(words.right() - tokens::ICON / 2.0, words.center().y);
+        let place = Rect::from_center_size(place, vec2(tokens::ICON, tokens::ICON));
+        let is_old = desk.app.has_newer(graph);
+        let (sign, says, color) = if is_old {
+            ("command.nodes.update_linked", "command.nodes.update_linked", tokens::accent())
+        } else {
+            ("link", "nodes.is_linked", tokens::TEXT_MUTED)
+        };
+        let button = Button::new(sign).icon_size(tokens::ICON_SMALL).color(color);
+        if tip(button.show(ui, id.with("link"), place), app_labels::text(says), None).clicked() && is_old {
+            let done = desk.app.update_linked("nodes.update_linked", &[graph]);
+            desk.check(done);
+        }
+        place.left() - tokens::SPACE_1
     }
 
     /// The graph and the line in it that a socket or a value of this node is named by, when he may change that name.
@@ -413,7 +448,8 @@ fn socket(ui: &Ui, plug: &Plug, at: Pos2, (hovered, is_target, is_dot): (bool, b
     let (fill, edge) = if is_on && !is_new {
         (tokens::accent(), tokens::accent())
     } else {
-        let edge = if is_on { tokens::accent() } else { tokens::TEXT_MUTED };
+        let plain = if plug.flow == Flow::File { tokens::WIRE_FILE } else { tokens::TEXT_MUTED };
+        let edge = if is_on { tokens::accent() } else { plain };
         (tokens::surface_overlay(), edge)
     };
     let (fill, line) = (tokens::faded(fill, left), hairline(tokens::faded(edge, left)));
@@ -436,6 +472,17 @@ fn socket(ui: &Ui, plug: &Plug, at: Pos2, (hovered, is_target, is_dot): (bool, b
     }
     if is_target {
         painter.circle_stroke(at, size / 2.0 + tokens::SPACE_1, hairline(tokens::accent()));
+    }
+}
+
+/// What one more line of a node is.
+fn adds(node: &str) -> &'static str {
+    match node {
+        kind::COMP => "nodes.add_comp",
+        kind::MEDIA => "nodes.add_file",
+        kind::NAME => "nodes.add_rule",
+        kind::FILE => "nodes.add_subfolder",
+        _ => "nodes.add_line",
     }
 }
 

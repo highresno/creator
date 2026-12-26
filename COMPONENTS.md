@@ -309,7 +309,13 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Where the panels are, and moving them | `Docking` | `crates/app_panels/src/docking/` |
 | The canvas of nodes, in Nodes and in Render | `Nodes`, one per panel. What each looks at: `NodeViews`; whose turn it is: `App::enter_panel`, `App::shown_in` | `crates/app_panels/src/nodes/`, `crates/app_commands/src/nodes/view.rs` |
 | Half films left by a crash | `HalfFilms` | `crates/video_app/src/half_films.rs` |
-| Films being made, waiting and done | `App::films`, `App::start_films`, `App::stop_film` | `crates/app_commands/src/render.rs` |
-| Where a film goes, and its next version | `App::film_place` | `crates/app_commands/src/render.rs` |
+| Films being made, waiting and done | `Films`, `App::start_films`, `App::stop_film` | `crates/app_commands/src/render/films.rs` |
+| Every film there will be, where it goes and its next version | `App::planned`, `Planned` | `crates/app_commands/src/render/places.rs` |
+| A name made of rules, for files and for folders | `Flat::name_after` | `crates/app_project/src/graph/names.rs` |
+| Where a Crop node cuts, on the comp itself | `Flat::framing` works it out, `App::crop_seen` says which, `Cropping` draws and moves it | `crates/app_project/src/graph/framing.rs`, `crates/app_commands/src/render/framing.rs`, `crates/app_panels/src/viewer/cropping.rs` |
+| Something from the library in a project: linked or his own, and is there a newer one | `AssetLink`, `Edit::link_asset`, `App::{is_locked_graph, has_newer, update_linked}` | `crates/app_project/src/edit/assets.rs`, `crates/app_commands/src/nodes/assets.rs` |
+| Films that wait, kept for when the app opens again | `film_queue` | `crates/video_app/src/film_queue.rs` |
+| Is a finished film what was sent to it, picture by picture | `Signature` | `crates/app_media/src/signature.rs` |
+| Words on one line in a field, with undo as one step | `text_input::field` | `crates/app_ui_kit/src/text_input.rs` |
 | What a film from an Output is: size, rate, range, format | `Project::film_facts` | `crates/app_project/src/graph/output.rs` |
 | How far a film has come, in words and as a part | `export::state` | `crates/app_panels/src/export.rs` |

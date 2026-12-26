@@ -1,7 +1,7 @@
 //! A graph as it is drawn: groups opened, reroutes and Inputs nodes followed to what is behind them. Nothing is copied;
 //! a wire is followed when somebody asks what comes through it.
 
-use super::{Flow, Graph, IN, OUT, ROUND, Socket, kind};
+use super::{FilmId, Flow, Graph, IN, OUT, ROUND, Socket, kind};
 use crate::{GraphId, Item, ItemId, ParamKey, Project, Thing};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
@@ -32,9 +32,13 @@ pub enum Source {
 /// The graph of one effect on one layer.
 pub struct Flat<'a> {
     pub project: &'a Project,
-    /// The effect that uses it, or the Output node when it makes files.
+    /// The effect that uses it, or the Output folder when it makes files.
     pub user: ItemId,
     root: GraphId,
+    /// Which line of the sources this film is of. Of a graph on a layer it says nothing.
+    pub(super) line: usize,
+    /// It is only asked where films begin, on whatever line.
+    pub(super) any_line: bool,
     /// Nodes that are looked at alone. The others in their graph pass on what they get.
     solo: BTreeSet<ItemId>,
     flows: RefCell<HashMap<(Spot, ParamKey), Flow>>,
@@ -73,21 +77,30 @@ impl<'a> Flat<'a> {
     /// `None` when the effect has no graph.
     pub fn new(project: &'a Project, user: ItemId, solo: &BTreeSet<ItemId>) -> Option<Self> {
         let root = project.graph_of(project.item(user)?)?;
-        let solo = solo.clone();
-        Some(Self { project, user, root, solo, flows: RefCell::default(), bodies: RefCell::default() })
+        Some(Self { solo: solo.clone(), ..Self::whole(project, user, root) })
     }
 
-    /// The graph an Output node lies in, for the film it makes.
-    pub fn of_output(project: &'a Project, output: ItemId) -> Option<Self> {
-        let Some(Thing::Graph(root)) = project.holder(output) else { return None };
-        project.graph(root)?.is_kind(output, kind::FILE).then(|| Self {
-            project,
-            user: output,
-            root,
-            solo: BTreeSet::new(),
-            flows: RefCell::default(),
-            bodies: RefCell::default(),
-        })
+    fn whole(project: &'a Project, user: ItemId, root: GraphId) -> Self {
+        let (solo, flows, bodies) = Default::default();
+        Self { project, user, root, line: 0, any_line: false, solo, flows, bodies }
+    }
+
+    /// The graph an Output folder lies in, or the groups it is in, for the film it gets.
+    pub fn of_film(project: &'a Project, film: &FilmId) -> Option<Self> {
+        let outside = film.output.path.first().unwrap_or(&film.output.node);
+        let Some(Thing::Graph(root)) = project.holder(*outside) else { return None };
+        let mut flat = Self::of_line(project, root, &film.output, 0)?;
+        flat.any_line = true;
+        let source = flat.way_to(&film.output)?.pop()?;
+        flat.any_line = false;
+        flat.line = flat.graph(&source)?.list(source.node).iter().position(|l| l.key == film.line)?;
+        Some(flat)
+    }
+
+    /// The same by the number of the line.
+    pub(super) fn of_line(project: &'a Project, root: GraphId, output: &Spot, line: usize) -> Option<Self> {
+        let flat = Self { line, ..Self::whole(project, output.node, root) };
+        flat.graph(output)?.is_kind(output.node, kind::FILE).then_some(flat)
     }
 
     pub fn root(&self) -> GraphId {
@@ -158,11 +171,12 @@ impl<'a> Flat<'a> {
                 let own = || {
                     let flow = self.graph(spot)?.input(key.as_str())?.flow();
                     let owner = Thing::Item(group.node);
-                    (flow != Flow::Picture).then(|| Source::Input { owner, key: key.clone() })
+                    flow.is_value().then(|| Source::Input { owner, key: key.clone() })
                 };
                 wired.or_else(own).or(nothing)
             }
             kind::GROUP => {
+                // What is wired to its first picture, when it is off.
                 let wiring = |g: &Graph| {
                     let first = self.project.wiring(g.id)?.ports_in(spot.node).into_iter().next()?;
                     through(spot, &spot.socket(first.key.as_str()))

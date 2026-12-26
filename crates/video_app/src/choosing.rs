@@ -22,10 +22,7 @@ impl Window {
             ChooseFor::OpenProject => (self.project_folders(), String::new()),
             ChooseFor::SaveProjectAs => (self.project_folders(), self.project_name()),
             ChooseFor::ExportPlace => place_of(&self.desk.app.export.path),
-            ChooseFor::FilmPlace(output) => match self.desk.app.film_place(output) {
-                Some((path, _)) => place_of(&path),
-                None => return,
-            },
+            ChooseFor::Folder => (self.desk.app.folder_now().into_iter().collect(), String::new()),
         };
         folders.extend(self.project_folders());
         folders.extend(self.desk.app.browse.kept.last.first().cloned());
@@ -77,8 +74,8 @@ impl Window {
             (ChooseFor::OpenProject, Some(file)) => self.open_project(file),
             (ChooseFor::SaveProjectAs, Some(file)) => self.save_project_as(file),
             (ChooseFor::ExportPlace, Some(file)) => self.desk.app.export.put_in(file.clone()),
-            (ChooseFor::FilmPlace(output), Some(file)) => {
-                let done = self.desk.app.put_film_in(output, file);
+            (ChooseFor::Folder, Some(folder)) => {
+                let done = self.desk.app.put_folder(folder);
                 self.desk.check(done);
             }
             (ChooseFor::Font, Some(file)) => self.open_font(file),
