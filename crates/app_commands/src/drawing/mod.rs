@@ -8,6 +8,7 @@ mod direct;
 mod feather;
 mod flare;
 mod forms;
+mod framing;
 mod held;
 mod holder;
 mod kinds;
@@ -44,6 +45,8 @@ use cutout::CutoutDrag;
 use direct::DirectDrag;
 use flare::LampDrag;
 use forms::FormDrag;
+use framing::EdgeDrag;
+pub use framing::FramingView;
 use kurbo::BezPath;
 use pen::PenDrag;
 use text::{MarkDrag, TextDrag};
@@ -124,6 +127,7 @@ enum Kind {
     Range(Box<RangeDrag>),
     Lamp(Box<LampDrag>),
     Trace(Box<TraceDrag>),
+    Edge(EdgeDrag),
 }
 
 /// What a drag shows that is not in the project.
@@ -207,7 +211,9 @@ impl App {
     fn handle_press(&self, pointer: &Pointer) -> Option<Kind> {
         let range = self.range_under(pointer).and_then(|which| self.range_press(which));
         let lamp = || self.lamp_press(pointer).map(|lamp| Kind::Lamp(Box::new(lamp)));
-        range.map(|range| Kind::Range(Box::new(range))).or_else(lamp)
+        let centre = || self.centre_press(pointer).map(|centre| Kind::Lamp(Box::new(centre)));
+        let edge = || self.edge_press(pointer).map(Kind::Edge);
+        range.map(|range| Kind::Range(Box::new(range))).or_else(lamp).or_else(centre).or_else(edge)
     }
 }
 
@@ -263,6 +269,7 @@ impl ToolDrag {
             Kind::Range(drag) => drag.moved(app, &to),
             Kind::Lamp(drag) => drag.moved(app, &self.from, &to),
             Kind::Trace(drag) => drag.moved(app, &to),
+            Kind::Edge(drag) => drag.moved(app, &self.from, &to),
         }
     }
 
@@ -270,8 +277,10 @@ impl ToolDrag {
         match self.kind {
             Kind::Direct(drag) => drag.end(app, self.moved),
             Kind::Pen(_) => app.store.end_drag(),
-            Kind::Box(_) | Kind::Range(_) | Kind::Lamp(_) if app.store.is_dragging() => app.store.end_drag(),
-            Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) | Kind::Lamp(_) => Ok(()),
+            Kind::Box(_) | Kind::Range(_) | Kind::Lamp(_) | Kind::Edge(_) if app.store.is_dragging() => {
+                app.store.end_drag()
+            }
+            Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) | Kind::Lamp(_) | Kind::Edge(_) => Ok(()),
             Kind::Text(drag) => drag.end(app),
             Kind::Trace(drag) => drag.end(app),
             Kind::Form(drag) => drag.end(app),
@@ -295,7 +304,7 @@ impl ToolDrag {
         let mut view = match &self.kind {
             Kind::Direct(drag) => drag.view(),
             Kind::Pen(_) | Kind::Brush(_) | Kind::Mark(_) | Kind::Box(_) => DragView::default(),
-            Kind::Range(_) | Kind::Lamp(_) | Kind::Trace(_) => DragView::default(),
+            Kind::Range(_) | Kind::Lamp(_) | Kind::Trace(_) | Kind::Edge(_) => DragView::default(),
             Kind::Cutout(drag) => DragView { hint: Some(drag.line().clone()), ..DragView::default() },
             Kind::Text(drag) => drag.view(),
             Kind::Form(drag) => drag.view(),

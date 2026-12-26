@@ -13,6 +13,7 @@ mod exposed;
 mod fades;
 mod films;
 mod formulas;
+mod framing;
 mod grade;
 mod graph_numbers;
 mod graphs;

@@ -55,6 +55,14 @@ fn spot(uv: vec2f, area: vec4f, sizes: vec4f, turn: vec4f) -> vec2f {
     return vec2f(q.x * turn.z + q.y * turn.w, q.y * turn.z - q.x * turn.w);
 }
 
+// What the colours of the screen are multiplied with this far from the centre, in pixels. form: half across, half down, power, amount.
+// edge: where it begins and where it is all there. The numbers come from `app_project::Vignette`.
+fn vignette(from_centre: vec2f, form: vec4f, edge: vec2f) -> f32 {
+    let d = abs(from_centre) / form.xy;
+    let far = pow(pow(d.x, form.z) + pow(d.y, form.z), 1.0 / form.z);
+    return exp2(form.w * 2.0 * smoothstep(edge.x, edge.y, far));
+}
+
 fn hash_bits(p: vec3f) -> vec3u {
     let many = vec3u(1597334673u, 3812015801u, 2798796415u);
     let q = vec3u(vec3i(p)) * many;

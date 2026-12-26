@@ -5,6 +5,7 @@ mod blurs;
 mod clean_matte;
 mod color;
 mod distort;
+mod framing;
 mod gaussian_blur;
 mod generate;
 mod grade;
@@ -21,7 +22,7 @@ use crate::passes::{Passes, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
 use app_geom::Mat3;
-use app_project::schema::PIN_TRACE;
+use app_project::schema::{self, PIN_TRACE};
 use app_project::{Address, Eval, Item, LayerId, Moment, ParamKey, Thing, Value};
 pub(crate) use clean_matte::Sight;
 pub(crate) use grade::soften;
@@ -59,6 +60,8 @@ const DRAWERS: &[(&str, Draw)] = &[
     ("pixelate", distort::pixelate),
     ("crop", distort::crop),
     ("transform", distort::transform),
+    (schema::CINE_BARS, framing::cine_bars),
+    (schema::VIGNETTE, framing::vignette),
     ("gradient", generate::gradient),
     ("shape", generate::shape),
     ("checker", generate::checker),
@@ -78,6 +81,9 @@ pub(crate) struct Effect<'a> {
     pub ends: [f64; 4],
     /// What somebody will look at after this effect, in the same pixels. `None` = not known.
     pub seen: Option<[f64; 4]>,
+    /// From these pixels to those of the comp, and how large that is.
+    pub to_comp: Mat3,
+    pub comp: [f64; 2],
     /// It works on everything below an adjustment layer: the picture is the whole comp and can not grow.
     pub on_adjustment: bool,
     on_shape: bool,
@@ -109,9 +115,24 @@ pub(crate) struct Given<'a> {
 
 impl<'a> Effect<'a> {
     fn new(passes: &'a mut Passes, from: From<'a>, picture: &Picture, setting: Setting) -> Self {
-        let Setting { moment, area, seen, on_adjustment, on_shape, whole: is_whole } = setting;
+        let Setting { moment, area, seen, to_comp, comp, on_adjustment, on_shape, whole: is_whole } = setting;
         let ends = if picture.loose { picture.edges() } else { area };
-        Self { passes, from, moment, area, ends, seen, on_adjustment, on_shape, is_whole, wired: &[], numbers: &[] }
+        let (wired, numbers) = (&[], &[]);
+        Self {
+            passes,
+            from,
+            moment,
+            area,
+            ends,
+            seen,
+            to_comp,
+            comp,
+            on_adjustment,
+            on_shape,
+            is_whole,
+            wired,
+            numbers,
+        }
     }
 }
 
@@ -178,6 +199,8 @@ pub(crate) struct Setting {
     pub area: [f64; 4],
     /// What is looked at after the effect, in the same pixels. `None` = not known.
     pub seen: Option<[f64; 4]>,
+    pub to_comp: Mat3,
+    pub comp: [f64; 2],
     pub on_adjustment: bool,
     /// It only softens the shape of an adjustment layer.
     pub on_shape: bool,
@@ -319,6 +342,11 @@ pub(crate) const READ_BY_TEXEL: &[(&str, &str)] = &[("displace", "displace_stren
 /// Whether the same values give another picture on the next frame.
 pub(crate) fn changes_with_time(kind: &str) -> bool {
     kind == "grain"
+}
+
+/// Whether it is another picture when the layer has another place in the comp.
+pub(crate) fn follows_comp(kind: &str) -> bool {
+    kind == schema::CINE_BARS
 }
 
 /// The effect laid on what was there: its blend mode, how much of it, and only inside its mask, which lies over `after`.

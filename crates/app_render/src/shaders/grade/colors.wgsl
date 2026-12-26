@@ -2,8 +2,8 @@
 // softened brightness for texture. picture_3: 1024 heights for the curves (red, green, blue, all), then 1024 for whites and
 // blacks.
 // row 0: clarity, texture, contrast, vibrance. 1: saturation, whites, blacks, 1 = there are curves. 2: 1 = there is a mixer,
-// 1 = there are wheels, how wide the parts of the wheels are, how far they are moved. 3: vignette: how much, where it begins,
-// how round, how soft. 4: the layer in uv. 5: its size. 6-13: the mixer: hue, saturation, luminance. 14-17: the wheels: what
+// 1 = there are wheels, how wide the parts of the wheels are, how far they are moved. 3: the form for
+// `vignette`. 4: the layer in uv. 5: its size, and the edge for `vignette`. 6-13: the mixer: hue, saturation, luminance. 14-17: the wheels: what
 // is added to each colour, and light.
 const STEPS = 1023.0;
 const TURN = 6.283185307;
@@ -74,21 +74,6 @@ fn wheels(c: vec3f) -> vec3f {
     return out;
 }
 
-fn vignette(uv: vec2f) -> f32 {
-    let area = rows[4];
-    let half = rows[5].xy / 2.0;
-    let at = abs((uv - area.xy) / (area.zw - area.xy) * rows[5].xy - half);
-    let begins = rows[3].y;
-    let round = rows[3].z;
-    let soft = rows[3].w * 0.5;
-    let axes = mix(half, vec2f(length(half)), max(round, 0.0));
-    let power = 2.0 + max(-round, 0.0) * 6.0;
-    let d = at / axes;
-    let far = pow(pow(d.x, power) + pow(d.y, power), 1.0 / power);
-    let inner = 1.4 - begins * 1.2;
-    return exp2(rows[3].x * 2.0 * smoothstep(inner - soft * inner, inner + soft * (1.4 - inner) + 0.02, far));
-}
-
 @fragment
 fn main(in: At) -> @location(0) vec4f {
     let whole = read(picture_0, in.uv);
@@ -140,7 +125,9 @@ fn main(in: At) -> @location(0) vec4f {
         c = wheels(c);
     }
     if rows[3].x != 0.0 {
-        c *= vignette(in.uv);
+        let area = rows[4];
+        let at = (in.uv - (area.xy + area.zw) / 2.0) / (area.zw - area.xy) * rows[5].xy;
+        c *= vignette(at, rows[3], rows[5].zw);
     }
     c = open_light(c);
     // A colour that is stronger than there is loses strength, not light.

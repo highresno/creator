@@ -210,6 +210,21 @@ impl Overlay<'_> {
         }
     }
 
+    /// The edges of the picked Cinebar, or the line and the centre of the picked Vignette.
+    pub fn framing(&self, app: &App) {
+        let Some(framing) = app.framing_view() else { return };
+        let line = Line::thin(&self.stage, tokens::accent());
+        for points in &framing.lines {
+            let mut points: Vec<_> = points.iter().map(|p| self.stage.to_screen(*p)).collect();
+            self.sharpen(&mut points, framing.are_closed);
+            if framing.are_closed { line.closed(self.painter, &points) } else { line.open(self.painter, &points) }
+        }
+        if let Some(at) = framing.centre.map(|p| self.stage.to_screen(p)) {
+            self.painter.circle_stroke(at, LIGHT, Stroke::new(RANGE + HALO_MORE, tokens::HALO));
+            self.painter.circle_stroke(at, LIGHT, Stroke::new(RANGE, tokens::accent()));
+        }
+    }
+
     /// From a point to its handle.
     fn stick(&self, from: Pos2, to: Pos2) {
         self.painter.line_segment([from, to], Stroke::new(THIN + HALO_MORE, tokens::HALO));

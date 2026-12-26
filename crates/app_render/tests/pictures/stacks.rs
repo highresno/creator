@@ -186,7 +186,8 @@ fn the_comp_cuts_a_picture_without_changing_it() {
         scene.effect_with(layer, kind, &showing(kind));
         scene.light()
     };
-    for kind in kinds() {
+    // Cinema bars belong to the frame of the comp, so they lie somewhere else in a larger one.
+    for kind in kinds().filter(|k| *k != app_project::schema::CINE_BARS) {
         let (small, large) = (with(64, kind), with(512, kind));
         let places = || (0..64).flat_map(|x| (0..64).map(move |y| (x, y)));
         let far = places().map(|(x, y)| {

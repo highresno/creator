@@ -82,7 +82,7 @@ pub fn label_key(family: Family, kind: &str) -> String {
 
 pub use grade::{GRADE, MIXED, MIXER, SECTIONS, WHEELS, section};
 
-pub use effects::{CLEAN_MATTE, DENOISE, FIRST, ON_FILMS, PIN_TRACE, main_value};
+pub use effects::{CINE_BARS, CLEAN_MATTE, DENOISE, FIRST, ON_FILMS, PIN_TRACE, VIGNETTE, main_value};
 
 /// The parameters of a layer itself, in the order Properties shows them.
 pub fn layer_params(kind: &LayerKind) -> impl Iterator<Item = &'static ParamSpec> + use<> {

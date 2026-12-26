@@ -213,6 +213,7 @@ nodes.add_boolean_math	no	it waits for the pointer. Use add_node in change
 nodes.add_brightness_contrast	no	it waits for the pointer. Use add_node in change
 nodes.add_checker	no	it waits for the pointer. Use add_node in change
 nodes.add_chroma_key	no	it waits for the pointer. Use add_node in change
+nodes.add_cine_bars	no	it waits for the pointer. Use add_node in change
 nodes.add_color	no	it waits for the pointer. Use add_node in change
 nodes.add_color_balance	no	it waits for the pointer. Use add_node in change
 nodes.add_combine_color	no	it waits for the pointer. Use add_node in change
@@ -269,6 +270,7 @@ nodes.add_switch	no	it waits for the pointer. Use add_node in change
 nodes.add_time_offset	no	it waits for the pointer. Use add_node in change
 nodes.add_transform	no	it waits for the pointer. Use add_node in change
 nodes.add_value	no	it waits for the pointer. Use add_node in change
+nodes.add_vignette	no	it waits for the pointer. Use add_node in change
 nodes.add_voronoi	no	it waits for the pointer. Use add_node in change
 nodes.add_white_balance	no	it waits for the pointer. Use add_node in change
 nodes.arrange	yes

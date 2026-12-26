@@ -5,7 +5,7 @@ use crate::{App, ViewTool};
 use app_geom::{Mat3, Point, tenths};
 use app_lens::{Flare, Map, Pair, Plan, Plans};
 use app_project::schema::{FLARE_LIGHT, Glass, LENS_FLARE, ParamSpec, REFLECTION, ReflectionKey, ReflectionValue};
-use app_project::{Address, EditError, Family, Item, ItemId, LensFlare, Thing, Value};
+use app_project::{Address, EditError, Family, Item, ItemId, Layer, LensFlare, Thing, Value};
 use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -59,15 +59,17 @@ struct Shown {
 }
 
 impl App {
+    /// The layer whose picked effect shows what he can drag in the picture. Seen from somewhere else than the camera
+    /// there is nothing: no light in the lens, and no frame of the film.
+    pub(super) fn layer_with_handles(&self) -> Option<&Layer> {
+        let layer = self.open_layer().and_then(|l| self.store.project().layer(l))?;
+        let is_open = self.is_shown(layer) && !self.session.view.clean && self.session.typing.is_none();
+        (is_open && self.session.view_tool == ViewTool::Select && self.free_view().is_none()).then_some(layer)
+    }
+
     /// The Lens Flare whose light and reflections he can take hold of.
     fn shown_flare(&self) -> Option<Shown> {
-        let (project, now) = (self.store.project(), self.now()?);
-        let layer = self.open_layer().and_then(|l| project.layer(l))?;
-        let is_open = self.is_shown(layer) && !self.session.view.clean && self.session.typing.is_none();
-        // Seen from somewhere else than the camera, there is no light in the lens to point at.
-        if !is_open || self.session.view_tool != ViewTool::Select || self.free_view().is_some() {
-            return None;
-        }
+        let (layer, now) = (self.layer_with_handles()?, self.now()?);
         let is_picked = |i: &&Item| i.kind.as_str() == LENS_FLARE && i.enabled && self.session.parts.contains(&i.id);
         let item = layer.items.of(Family::Effect).iter().find(is_picked)?;
         let eval = self.eval();
@@ -80,14 +82,8 @@ impl App {
         if !pointer.is_near(shown.on.to_comp.point(shown.on.spot), LIGHT_REACH) {
             return None;
         }
-        let [[x, y], [mx, my]] = [shown.on.spot, shown.on.middle];
         let at = Address::new(Thing::Item(shown.effect), FLARE_LIGHT);
-        Some(LampDrag { at, to_layer: shown.on.to_comp.inverse()?, start: [x - mx, y - my] })
-    }
-
-    /// The light is nearer than the frame around its layer.
-    pub fn is_on_light(&self, pointer: &Pointer) -> bool {
-        self.lamp_press(pointer).is_some()
+        LampDrag::new(at, &shown.on.to_comp, shown.on.spot, shown.on.middle)
     }
 
     /// Picks the reflection under the pointer. Once more in the same place = the one below it.
@@ -175,6 +171,7 @@ impl App {
     }
 }
 
+/// Something that counts from the middle of the picture: the light of a flare, the centre of a vignette.
 pub(super) struct LampDrag {
     at: Address,
     to_layer: Mat3,
@@ -183,6 +180,11 @@ pub(super) struct LampDrag {
 }
 
 impl LampDrag {
+    /// `spot` and `middle` are in pixels of the layer.
+    pub fn new(at: Address, to_comp: &Mat3, [x, y]: Point, [mx, my]: Point) -> Option<Self> {
+        Some(Self { at, to_layer: to_comp.inverse()?, start: [x - mx, y - my] })
+    }
+
     /// It may go as far outside the picture as he likes.
     pub fn moved(&self, app: &mut App, from: &Pointer, to: &Pointer) -> Result<(), EditError> {
         let ([x, y], [fx, fy]) = (self.to_layer.point(to.at), self.to_layer.point(from.at));
