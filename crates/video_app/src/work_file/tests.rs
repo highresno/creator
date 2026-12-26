@@ -489,7 +489,15 @@ fn what_he_made_in_a_quick_build_comes_to_experimental_as_a_project_of_its_own()
     assert!(bring());
     assert_eq!((comps("curves.create"), comps("curves 2.create")), (6, 4));
     fs::create_dir_all(quick.join("projects")).unwrap();
-    fs::copy(own.join("last.create"), quick.join("projects/left.create")).unwrap();
+    let left = quick.join("projects/left.create");
+    fs::write(&left, fs::read(own.join("last.create")).unwrap()).unwrap();
+    let changed = |ago| {
+        let time = std::time::SystemTime::now() - Duration::from_secs(ago);
+        fs::File::options().write(true).open(&left).unwrap().set_modified(time).unwrap();
+    };
+    changed(3600);
+    assert!(!bring(), "it was there when the quick build began");
+    changed(0);
     assert!(bring() && !bring());
     assert_eq!((comps("left.create"), projects()), (1, 3));
     assert_eq!(WorkFile::open(&own).1.project().comps().count(), 1, "what he has open here is as it was");
