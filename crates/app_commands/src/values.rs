@@ -270,7 +270,7 @@ impl App {
     pub fn has_key_here(&self, at: &Address) -> Option<bool> {
         let project = self.store.project();
         project.spec(at).filter(|s| s.keyable)?;
-        Some(project.prop(at)?.key_at(self.session.frame).is_some())
+        Some(project.prop_or_new(at)?.key_at(self.session.frame).is_some())
     }
 
     /// A key here for all, or away with it when `at` has one.

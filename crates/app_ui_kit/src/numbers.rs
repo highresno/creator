@@ -20,6 +20,7 @@ pub fn unit(unit: Unit) -> &'static str {
         Unit::Frames => app_labels::text("unit.frames"),
         Unit::PerSecond => app_labels::text("unit.per_second"),
         Unit::Millimeters => app_labels::text("unit.millimeters"),
+        Unit::Nanometers => app_labels::text("unit.nanometers"),
         Unit::Decibel => app_labels::text("unit.decibel"),
         Unit::Megabits => app_labels::text("unit.megabits"),
     }
@@ -63,6 +64,7 @@ pub fn typed_in(text: &str, now: f64, of: Unit) -> Option<f64> {
         Unit::Frames => &["frames", "frame"],
         Unit::PerSecond => &["/s"],
         Unit::Millimeters => &["mm"],
+        Unit::Nanometers => &["nm"],
         Unit::Megabits => &["mbit/s", "mbps", "mbit", "mb"],
         Unit::None | Unit::Percent | Unit::Decibel | Unit::Folder => &[],
     };

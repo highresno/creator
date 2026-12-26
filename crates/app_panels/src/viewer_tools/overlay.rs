@@ -20,6 +20,7 @@ const HANDLE: f32 = 3.0;
 const RANGE: f32 = 2.0;
 const RANGE_KNOB: f32 = 5.0;
 const GRADIENT_END: f32 = 6.0;
+const LIGHT: f32 = 8.0;
 /// How far a drawn line may be from the curve, on the screen.
 const FLAT: f64 = 0.2;
 /// How much of what he paints is seen over the picture.
@@ -184,6 +185,25 @@ impl Overlay<'_> {
             self.painter.line_segment(ends, Stroke::new(RANGE, tokens::accent()));
             let knob = if handle.which == "start" { top } else { bottom };
             self.painter.circle(knob, RANGE_KNOB, tokens::accent(), Stroke::new(THICK, tokens::HALO));
+        }
+    }
+
+    /// The light of the picked Lens Flare, and the edge of the reflection the pointer is on and of the one he has picked.
+    pub fn flare(&self, app: &App, pointer: Option<&Pointer>) {
+        let Some(flare) = app.flare_view(pointer) else { return };
+        for one in &flare.reflections {
+            let color = if one.is_picked { tokens::accent() } else { tokens::TEXT };
+            let much = if one.is_hidden { tokens::DISABLED } else { 1.0 };
+            let ends = one.edge.iter().map(|ends| ends.map(|p| self.stage.to_screen(p)));
+            let ends: Vec<_> = ends.filter(|e| e.iter().all(|p| p.is_finite())).collect();
+            for (wide, color) in [(THICK + HALO_MORE, tokens::HALO), (THICK, color)] {
+                let stroke = Stroke::new(wide, tokens::faded(color, much));
+                self.painter.extend(ends.iter().map(|ends| Shape::line_segment(*ends, stroke)));
+            }
+        }
+        if let Some(at) = flare.light.map(|p| self.stage.to_screen(p)) {
+            self.painter.circle_stroke(at, LIGHT, Stroke::new(RANGE + HALO_MORE, tokens::HALO));
+            self.painter.circle_stroke(at, LIGHT, Stroke::new(RANGE, tokens::accent()));
         }
     }
 

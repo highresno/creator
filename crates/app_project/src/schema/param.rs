@@ -19,6 +19,7 @@ pub enum Unit {
     Frames,
     PerSecond,
     Millimeters,
+    Nanometers,
     /// Millions of bits each second.
     Megabits,
     /// Not a number: the text is a path to a folder.
@@ -55,6 +56,8 @@ pub enum DefaultValue {
     ViewDistance(f64),
     /// The middle of the layer's own picture.
     LayerCenter,
+    /// These shares of the width and the height of the layer.
+    OfLayer(f64, f64),
     /// Decided while the app runs: an input of a graph, an axis of a font.
     Own(Value),
 }
@@ -377,6 +380,10 @@ impl ParamSpec {
                 Value::Number(View::distance_for(sizes.focal, width) * times)
             }
             DefaultValue::LayerCenter => half(sizes.layer),
+            DefaultValue::OfLayer(x, y) => {
+                let [w, h] = sizes.layer;
+                Value::Pair([(w * x).round(), (h * y).round()])
+            }
             DefaultValue::Own(value) => value.clone(),
         }
     }

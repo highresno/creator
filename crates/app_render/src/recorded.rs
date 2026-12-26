@@ -2,6 +2,7 @@
 //! that went into it: the shader, every number, and the numbers of the pictures it was made from. Two with the same
 //! number hold the same picture, so what stands still is never drawn twice, and nothing can be shown that is too old.
 
+use crate::flare::Rays;
 use crate::graph::key_of;
 use crate::marks::MarkSheet;
 use crate::passes::{Onto, Shader};
@@ -25,12 +26,13 @@ pub(crate) enum Step {
         onto: Onto,
     },
     Marks(MarkSheet),
+    Rays(Rays),
 }
 
 impl Step {
     /// What was in the target counts too.
     pub fn needs_target(&self) -> bool {
-        !matches!(self, Self::Fill(_) | Self::Texels(_) | Self::Draw { onto: Onto::Nothing, .. })
+        !matches!(self, Self::Fill(_) | Self::Texels(_) | Self::Rays(_) | Self::Draw { onto: Onto::Nothing, .. })
     }
 }
 
@@ -46,6 +48,7 @@ impl Hash for Step {
                 hash_rows(rows, state);
             }
             Self::Marks(sheet) => sheet.hash(state),
+            Self::Rays(rays) => rays.hash(state),
         }
     }
 }

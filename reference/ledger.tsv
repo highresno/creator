@@ -700,6 +700,7 @@ command.cutout.next_mark	7	not_verified	video_app/tests/window/cutouts.rs::he_wo
 command.cutout.retry	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 effect.denoise	7	not_verified	app_render/tests/pictures/denoise.rs::the_noise_goes_and_what_is_in_the_picture_stays
 effect.clean_matte	7	not_verified	app_render/tests/pictures/clean_matte.rs::hair_that_the_mask_lost_comes_back_and_loses_the_background
+effect.lens_flare	7	not_verified	app_render/tests/pictures/lens_flare.rs::the_glow_is_where_the_light_is_and_goes_with_it
 rule.denoise_only_on_films	7	not_verified	app_commands/tests/denoise.rs::it_goes_on_films_and_is_grey_without_one
 rule.denoise_comes_first	7	not_verified	app_commands/tests/denoise.rs::it_stands_before_all_that_changes_the_picture
 rule.clean_copies	7	not_verified	app_denoise/tests/copies.rs::clean_copies_are_made_and_seen_and_found_again

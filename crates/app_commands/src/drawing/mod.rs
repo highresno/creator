@@ -6,6 +6,7 @@ mod cutout;
 mod cutout_runs;
 mod direct;
 mod feather;
+mod flare;
 mod forms;
 mod held;
 mod holder;
@@ -21,6 +22,8 @@ pub(crate) use cutout::HINTS;
 pub use cutout::HintLine;
 pub use cutout_runs::CutoutMark;
 pub use direct::{GradientLine, Under};
+pub(crate) use flare::FlareSeen;
+pub use flare::{FlareView, PickedReflection, SeenReflection};
 pub use holder::ToolShape;
 pub use kinds::{DrawnKind, drawings_on};
 pub(crate) use kinds::{add_drawn_on, fill_new_layer, place_of_strokes, use_drawn};
@@ -37,6 +40,7 @@ use brush::BrushDrag;
 pub(crate) use brush::first_frame;
 use cutout::CutoutDrag;
 use direct::DirectDrag;
+use flare::LampDrag;
 use forms::FormDrag;
 use kurbo::BezPath;
 use pen::PenDrag;
@@ -116,6 +120,7 @@ enum Kind {
     Text(TextDrag),
     Box(Box<BoxDrag>),
     Range(Box<RangeDrag>),
+    Lamp(Box<LampDrag>),
 }
 
 /// What a drag shows that is not in the project.
@@ -161,8 +166,9 @@ impl App {
             });
         }
         let kind = match self.session.view_tool {
-            ViewTool::Select => match self.range_under(&pointer).and_then(|which| self.range_press(which)) {
-                Some(range) => Some(Kind::Range(Box::new(range))),
+            ViewTool::Select => match self.handle_press(&pointer) {
+                Some(handle) => Some(handle),
+                None if self.reflection_press(&pointer) => return Ok(Pressed::Done),
                 None => self.press_on_shape(&pointer, under).map(Kind::Direct),
             },
             ViewTool::Direct => self.direct_press(&pointer, under)?.map(Kind::Direct),
@@ -175,6 +181,15 @@ impl App {
             None if self.session != before || self.session.view_tool == ViewTool::Pen => Pressed::Done,
             None => Pressed::Nothing,
         })
+    }
+}
+
+impl App {
+    /// What the arrow takes hold of before anything else: the handles of what is picked.
+    fn handle_press(&self, pointer: &Pointer) -> Option<Kind> {
+        let range = self.range_under(pointer).and_then(|which| self.range_press(which));
+        let lamp = || self.lamp_press(pointer).map(|lamp| Kind::Lamp(Box::new(lamp)));
+        range.map(|range| Kind::Range(Box::new(range))).or_else(lamp)
     }
 }
 
@@ -228,6 +243,7 @@ impl ToolDrag {
             }
             Kind::Box(drag) => drag.moved(app, &to),
             Kind::Range(drag) => drag.moved(app, &to),
+            Kind::Lamp(drag) => drag.moved(app, &self.from, &to),
         }
     }
 
@@ -235,8 +251,8 @@ impl ToolDrag {
         match self.kind {
             Kind::Direct(drag) => drag.end(app, self.moved),
             Kind::Pen(_) => app.store.end_drag(),
-            Kind::Box(_) | Kind::Range(_) if app.store.is_dragging() => app.store.end_drag(),
-            Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) => Ok(()),
+            Kind::Box(_) | Kind::Range(_) | Kind::Lamp(_) if app.store.is_dragging() => app.store.end_drag(),
+            Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) | Kind::Lamp(_) => Ok(()),
             Kind::Text(drag) => drag.end(app),
             Kind::Form(drag) => drag.end(app),
             Kind::Cutout(drag) => drag.end(app),
@@ -258,7 +274,8 @@ impl ToolDrag {
     pub fn view(&self) -> DragView {
         let mut view = match &self.kind {
             Kind::Direct(drag) => drag.view(),
-            Kind::Pen(_) | Kind::Brush(_) | Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) => DragView::default(),
+            Kind::Pen(_) | Kind::Brush(_) | Kind::Mark(_) | Kind::Box(_) => DragView::default(),
+            Kind::Range(_) | Kind::Lamp(_) => DragView::default(),
             Kind::Cutout(drag) => DragView { hint: Some(drag.line().clone()), ..DragView::default() },
             Kind::Text(drag) => drag.view(),
             Kind::Form(drag) => drag.view(),

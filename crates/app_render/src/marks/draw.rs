@@ -3,7 +3,7 @@
 use super::list::{Cover, Lay, Mark, Marks};
 use super::sheet::{Sheet, room, sheets};
 use crate::Gpu;
-use crate::passes::{Passes, bytes_of, to_light};
+use crate::passes::{Passes, bytes_of, pipeline, to_light};
 use crate::pool::{LIGHT, Room};
 use crate::recorded::{Step as Recorded, Texture, hash_rows};
 use app_geom::draw::{Ink, InkStop};
@@ -98,27 +98,8 @@ impl MarkPasses {
             let (corners, colour) = step.entries();
             let format = if matches!(step, Step::Ink(_)) { LIGHT } else { self.sheet_format };
             let target = wgpu::ColorTargetState { format, blend: step.blend(), write_mask: wgpu::ColorWrites::ALL };
-            gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(colour),
-                layout: Some(&self.pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &self.module,
-                    entry_point: Some(corners),
-                    compilation_options: Default::default(),
-                    buffers: &[],
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &self.module,
-                    entry_point: Some(colour),
-                    compilation_options: Default::default(),
-                    targets: &[Some(target)],
-                }),
-                primitive: wgpu::PrimitiveState { topology: step.topology(), ..Default::default() },
-                depth_stencil: None,
-                multisample: Default::default(),
-                multiview_mask: None,
-                cache: None,
-            })
+            let made = (colour, step.topology());
+            pipeline(gpu, made, &self.pipeline_layout, (&self.module, [corners, colour]), target)
         });
         made.clone()
     }

@@ -1,6 +1,6 @@
 use crate::content::{Font, FontAxis};
 use crate::graph::AssetLink;
-use crate::schema::{self, AXIS, ParamSpec, Sizes, axis_spec};
+use crate::schema::{self, AXIS, LENS_FLARE, ParamSpec, REFLECTION, ReflectionKey, Sizes, axis_spec};
 use crate::{
     Address, AnyId, Bin, BinId, ColorChoice, CompId, CompInput, FileAbout, Filing, Graph, GraphId, GroupId, Home, Item,
     ItemId, Items, Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, Mask, MaskId, MediaId, Name, ParamSet,
@@ -383,6 +383,10 @@ impl Project {
         if let Some(tag) = key.strip_prefix(AXIS) {
             return self.font_of(address.owner)?.axis(tag).map(|a| Cow::Owned(axis_spec(a)));
         }
+        if key.starts_with(REFLECTION) {
+            let is_flare = matches!(address.owner, Thing::Item(id) if self.item(id)?.kind.as_str() == LENS_FLARE);
+            return ReflectionKey::read(key).filter(|_| is_flare).map(|k| Cow::Owned(k.spec()));
+        }
         let fixed = match address.owner {
             Thing::Layer(id) => {
                 let layer = self.layer(id)?;
@@ -432,6 +436,7 @@ impl Project {
         let mut out = Vec::with_capacity(list.len());
         // The inputs of a graph come before what every effect has.
         let mut made = item.map(|i| self.made_specs(i)).unwrap_or_default();
+        made.extend(item.into_iter().flat_map(crate::flare::changed_reflections));
         // And those of a comp come first of all: they are what he made it for.
         if let Thing::Layer(id) = owner {
             out.extend(self.layer(id).into_iter().flat_map(|l| self.comp_specs(l)).map(Cow::Owned));
@@ -467,9 +472,12 @@ impl Project {
         // What is followed through a film is an area and nothing more: it has no colour and cuts nothing.
         let is_followed = matches!(owner, Thing::Item(id) if self.is_on_trace(id));
         let is_area = |s: &ParamSpec| !is_followed || schema::OF_AN_AREA.contains(&&*s.key);
+        // A reflection he has set back is as if he never touched it.
+        let is_used = |s: &ParamSpec| !s.key.starts_with(REFLECTION) || self.is_changed(&Address::new(owner, &s.key));
+        let is_here = |s: &ParamSpec| here(s) && is_area(s) && is_used(s);
         self.specs(owner)
             .into_iter()
-            .filter(|s| !s.hidden && s.shown.holds(params) && here(s) && is_area(s) && !(is_empty && fades(s)))
+            .filter(|s| !s.hidden && s.shown.holds(params) && is_here(s) && !(is_empty && fades(s)))
             .collect()
     }
 

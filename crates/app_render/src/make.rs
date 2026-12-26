@@ -163,6 +163,7 @@ impl Passes {
             (Step::Texels(bytes), _) => self.texels_on_card(bytes, &room),
             (Step::Draw { shader, rows, onto }, _) => self.draw_on_card(*shader, rows, &from, *onto, &room),
             (Step::Marks(sheet), _) => self.marks_on_card(sheet, &room),
+            (Step::Rays(rays), _) => self.rays_on_card(rays, &room),
         }
         version.put(room);
     }

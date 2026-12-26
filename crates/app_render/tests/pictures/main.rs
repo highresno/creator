@@ -16,6 +16,7 @@ mod formulas;
 mod graph_numbers;
 mod graphs;
 mod layers;
+mod lens_flare;
 mod masks;
 mod outlines;
 mod outputs;

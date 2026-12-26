@@ -5,6 +5,7 @@ use crate::comp_cmds::Tabs;
 use crate::copied_effects::CopiedEffects;
 use crate::copied_keys::CopiedKeys;
 use crate::cutouts::{Cutouts, UNLOCK};
+use crate::drawing::PickedReflection;
 use crate::eases::Eased;
 use crate::export::ExportDesk;
 use crate::files::{AppFiles, FileRequest};
@@ -96,6 +97,8 @@ pub struct Session {
     pub letters: Option<Letters>,
     /// The text he types in. Ask [`App::typing`].
     pub typing: Option<Typing>,
+    /// The reflection he has picked in a Lens Flare. Ask [`App::picked_reflection`].
+    pub reflection: Option<PickedReflection>,
     /// The value he copied.
     pub copied: Option<Copied>,
     /// The code he copied, with the names he sees: on another value it reads what has those names there.
@@ -345,6 +348,8 @@ pub struct App {
     pub taken: Taken,
     /// The list of films. Ask [`App::planned`].
     pub(crate) plans: RefCell<Plans>,
+    /// The reflections of the flare he works with.
+    pub(crate) flares: RefCell<crate::drawing::FlareSeen>,
     /// The time where he is, for a date in the name of a film. The window keeps it right.
     pub clock: app_project::graph::Clock,
     /// The values that get the folder he chooses now.
@@ -495,7 +500,7 @@ impl App {
         let mut owners = self.same_owner(at);
         owners.extend(self.shapes_with(at).into_iter().filter(|o| !owners.contains(o)).collect::<Vec<_>>());
         let all = owners.into_iter().map(|owner| Address { owner, param: at.param.clone() });
-        all.filter(|a| a == at || self.store.project().prop(a).is_some()).collect()
+        all.filter(|a| a == at || self.store.project().prop_or_new(a).is_some()).collect()
     }
 
     /// It is as his library has it, or lies in something that is. This is asked for every clip in every picture.

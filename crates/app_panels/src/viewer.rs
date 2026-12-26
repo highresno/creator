@@ -363,8 +363,11 @@ impl Viewer {
         let held = desk.app.held().filter(|h| !clean && has_gizmo(&desk.app, h));
         let at = response.hover_pos().filter(|p| stage.open.contains(*p));
         let hot = held.as_ref().zip(at).and_then(|(h, at)| gizmo::under(stage, h, at, keys::evenly(ui.ctx())));
-        // With Direct selection a point under the pointer is nearer than the box around it.
-        let on_point = |at: Pos2| Tools::is_quiet(&desk.app) && Tools::is_on_point(ui, &desk.app, stage, at);
+        // With Direct selection a point under the pointer is nearer than the box around it. So is the light of a flare.
+        let on_point = |at: Pos2| {
+            let app = &desk.app;
+            Tools::is_quiet(app) && Tools::is_on_point(ui, app, stage, at) || Tools::is_on_light(ui, app, stage, at)
+        };
         let hot = hot.filter(|_| !at.is_some_and(on_point));
         let boxed = desk.app.text_box_to_pull();
         // While he types only the edges of a box are there.

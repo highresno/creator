@@ -16,6 +16,7 @@ mod eval;
 mod exposed;
 mod fades;
 mod film_use;
+mod flare;
 pub mod graph;
 mod guide;
 mod id;
@@ -42,6 +43,7 @@ pub use eval::{Eval, Expressions, Fault, Memory, Moment, Outside, Runner, Values
 pub use exposed::{CompInput, SOURCE_FILE};
 pub use fades::{Cross, End, Fade, Faded, Fades};
 pub use film_use::{FilmUse, used_of};
+pub use flare::{LampPlace, LensFlare};
 pub use graph::{Graph, Link, Socket};
 pub use guide::{Axis, RulerGuide};
 pub use id::{
