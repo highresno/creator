@@ -6,7 +6,7 @@ Accepted, 2026-12-24 (decided by the thread that built it).
 - `.github/workflows/windows.yml` builds the program and puts it in the release `build-<channel>` when the tests have
   passed on Windows. A build that fails a test never reaches him. Beside it lies `build.json`: commit, size, SHA-256 and the
   first lines of the commits, which are the release notes.
-- The usual rule is that his PC builds the app itself. Not here: he would need a compiler, the video library takes minutes
+- Changed by note 21 for Experimental, 2026-12-26. The usual rule is that his PC builds the app itself. Not here: he would need a compiler, the video library takes minutes
   to build, and every change would take longer than fetching 60 MB. The repo is public, so nothing needs a login.
 - The app fetches with `curl`, which is part of Windows, so it needs no network library.
 - A running program can not write over itself. A copy of it does the change: it waits for the app to end, keeps the old one,

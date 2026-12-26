@@ -44,6 +44,11 @@ fn name_of(channel: Channel) -> &'static str {
     }
 }
 
+/// What went wrong with one version does not stop the next one from coming by itself.
+fn is_in_the_way(look: &Look) -> bool {
+    look.fault.as_ref().is_some_and(|f| !matches!(f, Fault::WentBack(_) | Fault::NotBuilt(_)))
+}
+
 /// How far it has come. Nobody knows how many parts a change will touch, so building comes nearer the end all the time.
 fn share(step: Step) -> f32 {
     match step {
@@ -122,7 +127,7 @@ impl UpdateButton {
         let app = &desk.app;
         let busy = app.session.playing || app.export.is_working() || app.store.is_dragging();
         let commit = look.next().map(|b| b.commit.clone()).filter(|_| look.may_come_by_itself());
-        let commit = commit.filter(|_| !busy && look.step == Step::Idle && look.fault.is_none());
+        let commit = commit.filter(|_| !busy && look.step == Step::Idle && !is_in_the_way(look));
         let Some(commit) = commit.filter(|c| self.stopped.as_ref() != Some(c)) else {
             self.soon = None;
             return;
@@ -174,7 +179,13 @@ impl UpdateButton {
             // What can be done about it stands with what went wrong.
             (Step::Idle, None) if matches!(look.fault, Some(Fault::NotBuilt(_))) => {}
             (Step::Idle, None) => self.idle(&mut rows, updates, look),
-            _ => updating(&mut rows, updates, look),
+            _ => {
+                if updating(&mut rows, look) {
+                    updates.cancel();
+                    // Else it would come by itself again at once.
+                    self.stopped = look.taking.as_ref().map(|b| b.commit.clone());
+                }
+            }
         }
         if look.step == Step::Idle {
             if look.channel == Channel::Experimental {
@@ -281,7 +292,8 @@ fn channels(rows: &mut Rows<'_>, updates: &Updates, look: &Look) {
     rows.space(tokens::SPACE_1);
 }
 
-fn updating(rows: &mut Rows<'_>, updates: &Updates, look: &Look) {
+/// `true` = he wants it to stop.
+fn updating(rows: &mut Rows<'_>, look: &Look) -> bool {
     let commit = look.taking.as_ref().map_or("", |b| short(&b.commit));
     let line = rows.row(tokens::CONTROL);
     rows.words(line, Align2::LEFT_CENTER, &filled("updates.updating_to", commit), Type::MenuStrong, true);
@@ -305,9 +317,7 @@ fn updating(rows: &mut Rows<'_>, updates: &Updates, look: &Look) {
     rows.words(line, Align2::LEFT_CENTER, &said, Type::Label, true);
     rows.words(line, Align2::RIGHT_CENTER, &filled("updates.step", &step.to_string()), Type::Label, false);
     let can_stop = matches!(look.step, Step::Downloading { .. } | Step::Fetching | Step::Building { .. });
-    if can_stop && rows.button("updates.cancel", false) {
-        updates.cancel();
-    }
+    can_stop && rows.button("updates.cancel", false)
 }
 
 fn fault_box(rows: &mut Rows<'_>, updates: &Updates, look: &Look, fault: &Fault) {

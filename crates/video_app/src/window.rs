@@ -270,10 +270,12 @@ impl Window {
         }
     }
 
-    /// The files a new version may write to in another way than this one.
+    /// The files, and folders with files, that a new version may write to in another way than this one.
     fn his_work(&self) -> Vec<PathBuf> {
         let Some(work) = &self.work else { return Vec::new() };
-        work.file().map(Path::to_path_buf).into_iter().chain(files_that_matter(work.own_folder())).collect()
+        let folder = work.own_folder();
+        let inside = ["autosave", "library"].map(|name| folder.join(name));
+        work.file().map(Path::to_path_buf).into_iter().chain(files_that_matter(folder)).chain(inside).collect()
     }
 
     /// Light copies wait while he plays or a film is made: those need the machine for themselves.
@@ -374,6 +376,7 @@ impl eframe::App for Window {
 
     fn on_exit(&mut self) {
         self.leaving.now();
+        self.desk.app.updates.close();
         // Whoever still waits for the 3D program lets go of it, so that it ends with the app.
         self.desk.app.scenes.link().into_iter().for_each(|link| link.interrupt());
         self.wait_for_move();

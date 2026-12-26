@@ -1,7 +1,7 @@
 # Builds the program on his PC, for the update button and for setup.ps1 (docs/decisions/0021-built-on-his-pc.md).
 #   local.ps1 -Folder <where the tools and what is built lie>
 # It lies in the project, so that the way to build always fits what is built. Everything it fetches is put in that folder,
-# except Rust, which has a place of its own. The last line is `ready: <program>`.
+# except Rust, which has a place of its own. What is built is `video_app.exe` there.
 param([Parameter(Mandatory)][string]$Folder)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -55,4 +55,5 @@ $env:RUSTUP_TOOLCHAIN = $rust
 $env:CARGO_TARGET_DIR = Join-Path $Folder 'target'
 Set-Location $source
 & cargo xtask local
-exit $LASTEXITCODE
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+Copy-Item (Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-gnu\quick\video_app.exe') $Folder -Force

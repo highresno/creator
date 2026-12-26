@@ -484,6 +484,7 @@ fn what_he_made_in_a_quick_build_comes_to_experimental_as_a_project_of_its_own()
         add_comp(&mut here);
     }
     app_format::save(here.project(), &own.join("projects/curves.create")).unwrap();
+    assert!(!bring(), "he has done nothing more there");
     more();
     assert!(bring());
     assert_eq!((comps("curves.create"), comps("curves 2.create")), (6, 4));

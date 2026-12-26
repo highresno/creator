@@ -120,3 +120,4 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `run` | The frames of one scene that a comp needs | `crates/app_scenes/src/runs.rs` |
 | `sign` | A small file that tells the add-on where a running app is | `crates/app_scenes/src/hub.rs` |
 | quick build | A program one thread puts on his PC minutes after a change, beside the app and with a copy of his work | `docs/decisions/0019-quick-builds.md` |
+| built on his PC | Experimental's update button builds the newest change there, from the project beside the program | `docs/decisions/0021-built-on-his-pc.md` |
