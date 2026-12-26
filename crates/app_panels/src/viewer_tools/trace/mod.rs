@@ -11,8 +11,8 @@ use crate::viewer::lines::{DASH, Line, ring};
 use crate::viewer::stage::Stage;
 use app_commands::{App, Grip, TraceLook, TraceView};
 use app_geom::{Mat3, Point};
-use app_ui_kit::paint::around;
-use app_ui_kit::{Color32, Painter, Pos2, Rect, Response, Shape, Stroke, StrokeKind, Ui, tokens, vec2};
+use app_ui_kit::paint::{Knot, around, knot};
+use app_ui_kit::{Color32, Painter, Pos2, Response, Shape, Stroke, Ui, tokens, vec2};
 
 /// Lines each way on the surface, and how much they are seen.
 const LINES: u8 = 5;
@@ -106,9 +106,7 @@ fn grips(painter: &Painter, app: &App, stage: &Stage, view: &TraceView, over: Op
                 continue;
             }
             let (fill, edge, size) = look(Grip::Corner(i), if lays { tokens::HALO } else { tokens::accent() });
-            let square = Rect::from_center_size(at, vec2(2.0, 2.0) * CORNER * size);
-            painter.rect_filled(square.expand(EDGE), tokens::SQUARE, tokens::HALO);
-            painter.rect(square, tokens::SQUARE, fill, edge, StrokeKind::Middle);
+            knot(painter, at, Knot { half: CORNER * size, fill, edge, under: Some(tokens::HALO) });
         }
     }
     for (id, spot) in &view.spots {

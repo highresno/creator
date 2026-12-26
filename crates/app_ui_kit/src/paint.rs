@@ -143,6 +143,52 @@ pub fn around(points: &[Pos2], stroke: Stroke) -> egui::Shape {
     egui::Shape::line(std::iter::once(middle).chain(rest).chain([middle]).collect(), stroke)
 }
 
+/// How a square to take hold of looks.
+#[derive(Debug, Clone, Copy)]
+pub struct Knot {
+    /// From the middle to the middle of its edge.
+    pub half: f32,
+    pub fill: Color32,
+    pub edge: Stroke,
+    /// Lies under all of it and reaches a little outside, so it is seen on anything.
+    pub under: Option<Color32>,
+}
+
+/// How far what is under a square to take hold of reaches outside it.
+const UNDER: f32 = 0.75;
+
+/// A square to take hold of, over a picture. All of it is counted in whole pixels from the pixel its place is in, so
+/// it is the same on every side and equally large wherever it is moved. Rectangles that egui lays on the pixels one by
+/// one are not: their edges then jump from side to side.
+pub fn knot(painter: &Painter, at: Pos2, look: Knot) {
+    painter.add(knot_mesh(painter.ctx().pixels_per_point(), at, look));
+}
+
+fn knot_mesh(pixels: f32, at: Pos2, look: Knot) -> Mesh {
+    let middle = (at.to_vec2() * pixels).floor() + egui::Vec2::splat(0.5);
+    // Half of an odd number of pixels.
+    let reach = |half: f32| (half * pixels - 0.5).round().max(0.0) + 0.5;
+    let square =
+        |reach: f32| Rect::from_center_size((middle / pixels).to_pos2(), egui::Vec2::splat(2.0 * reach / pixels));
+    let outer = reach(look.half + look.edge.width / 2.0);
+    let inner = reach(look.half - look.edge.width / 2.0).min((outer - 1.0).max(0.5));
+    let (whole, within) = (square(outer), square(inner));
+    let mut mesh = Mesh::default();
+    if let Some(under) = look.under {
+        let reach = reach(look.half + look.edge.width / 2.0 + UNDER).max(outer + 1.0);
+        mesh.add_colored_rect(square(reach), under);
+    }
+    let sides = [
+        Rect::from_min_max(whole.min, pos2(whole.right(), within.top())),
+        Rect::from_min_max(pos2(whole.left(), within.bottom()), whole.max),
+        Rect::from_min_max(pos2(whole.left(), within.top()), within.left_bottom()),
+        Rect::from_min_max(within.right_top(), pos2(whole.right(), within.bottom())),
+    ];
+    sides.into_iter().for_each(|side| mesh.add_colored_rect(side, look.edge.color));
+    mesh.add_colored_rect(within, look.fill);
+    mesh
+}
+
 pub fn hairline(color: Color32) -> Stroke {
     Stroke::new(tokens::HAIRLINE, color)
 }
@@ -353,5 +399,45 @@ mod tests {
         let stroke = Stroke::new(2.0, crate::tokens::accent());
         assert!(reach(around(&needle, stroke)) < 110.0);
         assert!(reach(egui::Shape::closed_line(needle.to_vec(), stroke)) > 110.0, "or egui does it by itself now");
+    }
+
+    /// How far each of its rectangles reaches from the pixel its place is in, in pixels.
+    fn sides(pixels: f32, at: Pos2, look: Knot) -> Vec<[i32; 4]> {
+        let from = (at.to_vec2() * pixels).floor();
+        let mesh = knot_mesh(pixels, at, look);
+        let corners = mesh.vertices.chunks(4).map(|c| {
+            let rect = Rect::from_points(&c.iter().map(|v| v.pos).collect::<Vec<_>>());
+            [
+                rect.left() * pixels - from.x,
+                rect.top() * pixels - from.y,
+                rect.right() * pixels - from.x,
+                rect.bottom() * pixels - from.y,
+            ]
+        });
+        let whole = |n: f32| {
+            assert!((n - n.round()).abs() < 0.01, "{n} is between two pixels");
+            n.round() as i32
+        };
+        corners.map(|c| c.map(whole)).collect()
+    }
+
+    #[test]
+    fn a_square_to_take_hold_of_looks_the_same_wherever_it_is() {
+        for pixels in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            for (half, under) in [(3.5, None), (5.0, Some(crate::tokens::HALO)), (6.5, Some(crate::tokens::HALO))] {
+                let edge = Stroke::new(1.5, crate::tokens::TEXT);
+                let look = Knot { half, fill: crate::tokens::accent(), edge, under };
+                let first = sides(pixels, pos2(300.0, 200.0), look);
+                let (outer, inner) = (first[0], first[first.len() - 1]);
+                for [left, top, right, bottom] in [outer, inner].into_iter().filter(|_| under.is_some()) {
+                    // The pixel in the middle reaches from 0 to 1.
+                    assert_eq!([-left, -top, bottom - 1], [right - 1; 3], "as far to every side at {pixels}");
+                }
+                for n in 0..40 {
+                    let at = pos2(300.0 + n as f32 * 0.13, 200.0 + n as f32 * 0.09);
+                    assert_eq!(sides(pixels, at, look), first, "at {at:?}, {pixels}");
+                }
+            }
+        }
     }
 }

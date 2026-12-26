@@ -6,8 +6,8 @@ use app_commands::{App, CutoutState, DragView, GuideLine, HintLine, Pointer, Too
 use app_geom::{Mat3, Point};
 use app_path::{PointAt, soft_edge};
 use app_project::{ItemId, Thing};
-use app_ui_kit::paint::tag;
-use app_ui_kit::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, tokens, vec2};
+use app_ui_kit::paint::{Knot, knot, tag};
+use app_ui_kit::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2, tokens, vec2};
 use kurbo::{BezPath, PathEl};
 
 const THIN: f32 = 1.0;
@@ -87,8 +87,8 @@ impl Overlay<'_> {
         for (at, spot) in shape.points() {
             let on = picked.contains(&at);
             let (fill, edge) = if on { (tokens::accent(), tokens::HALO) } else { (tokens::TEXT, tokens::accent()) };
-            let square = Rect::from_center_size(self.stage.to_screen(spot).round(), vec2(2.0 * POINT, 2.0 * POINT));
-            self.painter.rect(square, tokens::SQUARE, fill, Stroke::new(THICK, edge), StrokeKind::Middle);
+            let look = Knot { half: POINT, fill, edge: Stroke::new(THICK, edge), under: None };
+            knot(self.painter, self.stage.to_screen(spot), look);
         }
     }
 
@@ -184,8 +184,7 @@ impl Overlay<'_> {
             if !ends.iter().all(|e| e.is_finite()) {
                 continue;
             }
-            self.painter.line_segment(ends, Stroke::new(RANGE + HALO_MORE, tokens::HALO));
-            self.painter.line_segment(ends, Stroke::new(RANGE, tokens::accent()));
+            Line::new(RANGE, tokens::accent()).open(self.painter, &ends);
             let knob = if handle.which == "start" { top } else { bottom };
             self.painter.circle(knob, RANGE_KNOB, tokens::accent(), Stroke::new(THICK, tokens::HALO));
         }
@@ -201,7 +200,7 @@ impl Overlay<'_> {
             let ends: Vec<_> = ends.filter(|e| e.iter().all(|p| p.is_finite())).collect();
             for (wide, color) in [(THICK + HALO_MORE, tokens::HALO), (THICK, color)] {
                 let stroke = Stroke::new(wide, tokens::faded(color, much));
-                self.painter.extend(ends.iter().map(|ends| Shape::line_segment(*ends, stroke)));
+                self.painter.extend(ends.iter().map(|ends| Shape::line(ends.to_vec(), stroke)));
             }
         }
         if let Some(at) = flare.light.map(|p| self.stage.to_screen(p)) {
@@ -227,8 +226,7 @@ impl Overlay<'_> {
 
     /// From a point to its handle.
     fn stick(&self, from: Pos2, to: Pos2) {
-        self.painter.line_segment([from, to], Stroke::new(THIN + HALO_MORE, tokens::HALO));
-        self.painter.line_segment([from, to], Stroke::new(THIN, tokens::accent()));
+        Line::new(THIN, tokens::accent()).open(self.painter, &[from, to]);
     }
 
     fn line(&self, path: &BezPath, to_comp: &Mat3, color: Color32) {

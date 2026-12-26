@@ -3,6 +3,7 @@
 
 use super::on_comp;
 use super::overlay::Overlay;
+use crate::viewer::lines::Line;
 use crate::viewer::stage::Stage;
 use app_commands::keys::Panel;
 use app_commands::{App, Typed, ViewTool};
@@ -21,7 +22,6 @@ const REST: f64 = 0.7;
 const BLINK: f64 = 1.06;
 const SEEN: f64 = 0.53;
 const CARET: f32 = 2.0;
-const CARET_HALO: f32 = 4.0;
 const MARKED: f32 = 0.35;
 
 #[derive(Default)]
@@ -135,8 +135,7 @@ impl TypingTool {
         let Some(ends) = ends.filter(|e| e.iter().all(|e| e.is_finite())) else { return };
         text_input::writing_at(ui, Rect::from_two_pos(ends[0], ends[1]));
         if part < SEEN {
-            overlay.painter.line_segment(ends, Stroke::new(CARET_HALO, tokens::HALO));
-            overlay.painter.line_segment(ends, Stroke::new(CARET, tokens::accent()));
+            Line::new(CARET, tokens::accent()).open(overlay.painter, &ends);
         }
     }
 }

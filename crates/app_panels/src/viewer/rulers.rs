@@ -8,8 +8,8 @@ use app_project::{Axis, RulerGuide, RulerGuideId};
 use app_ui_kit::paint::{text, turned_text};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{
-    Align, Align2, CursorIcon, Desk, Id, Painter, Pos2, Rect, Response, Stroke, Ui, keys, menu, numbers, pointer, pos2,
-    text_input, vec2,
+    Align, Align2, CursorIcon, Desk, Id, Painter, Pos2, Rect, Response, Shape, Stroke, Ui, keys, menu, numbers,
+    pointer, pos2, text_input, vec2,
 };
 
 /// How wide they are.
@@ -206,9 +206,10 @@ impl Rulers {
                 Axis::Y => [pos2(stage.open.left(), place.y), pos2(stage.open.right(), place.y)],
             };
             let width = if active { 2.0 } else { 1.0 };
-            painter.line_segment(ends, Stroke::new(3.0, tokens::faded(tokens::HALO, seen)));
             let strong = if active { seen } else { seen * 0.8 };
-            painter.line_segment(ends, Stroke::new(width, tokens::faded(tokens::accent(), strong)));
+            // Not as segments: egui would lay each of the two on the pixels by itself, and not always in the same place.
+            let strokes = [(3.0, tokens::faded(tokens::HALO, seen)), (width, tokens::faded(tokens::accent(), strong))];
+            painter.extend(strokes.map(|(width, color)| Shape::line(ends.to_vec(), Stroke::new(width, color))));
         };
         for guide in app.comp().into_iter().flat_map(|c| &c.ruler_guides) {
             line(guide.axis, guide.at, self.is_active(app, guide.id), 1.0);

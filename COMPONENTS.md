@@ -231,6 +231,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The sign of an effect, a shape or a mask | `icons::of_item` | `icons.rs` |
 | The value he changes by hand in the viewer is lit wherever it is shown | `App::is_changed_by_hand` | `crates/app_commands/src/values.rs` |
 | A line around a shape, also around one that is as thin as a needle | `paint::around` | `paint.rs` |
+| A square to take hold of over a picture: a point of a shape, a corner of a track | `paint::knot` | `paint.rs` |
 | A shape whose colour goes over from corner to corner | `paint::shaded` | `paint.rs` |
 | Words on a small plate over a picture | `paint::tag` | `paint.rs` |
 | Every place the pointer was since the last picture, with the pressure | `pointer::trail` | `pointer.rs` |
