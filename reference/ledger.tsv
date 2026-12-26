@@ -719,3 +719,31 @@ command.nodes.library_update	5	dropped	replaced by command.asset.save in the ass
 command.nodes.make_own	5	dropped	replaced by command.asset.make_own in the asset browser Magnus pressed Bygg on, 2026-12-26
 command.nodes.update_all_linked	5	dropped	replaced by command.asset.update_all in the asset browser Magnus pressed Bygg on, 2026-12-26
 command.nodes.update_linked	5	dropped	replaced by command.asset.update in the asset browser Magnus pressed Bygg on, 2026-12-26
+command.trace.new	7	not_verified	app_commands/tests/traces.rs::what_he_draws_is_followed_both_ways_from_where_he_is
+command.trace.render_back	7	not_verified	app_commands/tests/traces.rs::what_he_draws_is_followed_both_ways_from_where_he_is
+command.trace.render_forward	7	not_verified	app_commands/tests/traces.rs::what_he_draws_is_followed_both_ways_from_where_he_is
+command.nudge.right	7	not_verified	app_commands/tests/traces.rs::a_corner_he_puts_right_is_followed_again_up_to_the_next
+command.nudge.up_10	7	not_verified	app_commands/tests/traces.rs::a_corner_he_puts_right_is_followed_again_up_to_the_next
+command.nudge.down_fine	7	not_verified	app_commands/tests/traces.rs::a_corner_he_puts_right_is_followed_again_up_to_the_next
+command.trace.surface	7	not_verified	app_commands/tests/traces.rs::the_surface_is_his_to_lay_and_never_changes_the_track
+command.trace.fit_picture	7	not_verified	app_commands/tests/traces.rs::the_surface_is_his_to_lay_and_never_changes_the_track
+command.trace.fit_shape	7	not_verified	app_commands/tests/traces.rs::the_surface_is_his_to_lay_and_never_changes_the_track
+command.trace.hold	7	not_verified	app_commands/tests/traces.rs::the_surface_is_his_to_lay_and_never_changes_the_track
+command.tool.spot	7	not_verified	app_commands/tests/traces.rs::one_place_of_his_own_is_followed_alone
+command.nudge.left	7	not_verified	app_commands/tests/traces.rs::one_place_of_his_own_is_followed_alone
+command.nudge.right_10	7	not_verified	app_commands/tests/traces.rs::points_and_whole_shapes_on_a_track_are_moved_like_all_others
+command.nudge.down	7	not_verified	app_commands/tests/traces.rs::points_and_whole_shapes_on_a_track_are_moved_like_all_others
+command.nudge.left_10	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nudge.left_fine	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nudge.right_fine	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nudge.up	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nudge.up_fine	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nudge.down_10	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.trace.stop	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.trace.previous_mark	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.trace.next_mark	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.trace.picture	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.trace.grid	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.trace.outlines	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.trace.reference	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.trace.vertical	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing

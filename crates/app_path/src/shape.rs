@@ -6,7 +6,7 @@ use crate::form::{ellipse, polygon, rectangle, star};
 use crate::round::rounded;
 use app_geom::draw::{Cap, Join, Pen, Side};
 use app_project::content::{Gradient, Path};
-use app_project::{Eval, Family, ItemId, Moment, Thing, Value, Values};
+use app_project::{Eval, Family, Item, ItemId, Moment, Thing, Value, Values};
 use kurbo::{Affine, BezPath};
 use std::sync::Arc;
 
@@ -105,8 +105,17 @@ impl Form {
 /// The shapes of a vector layer or a mask that are on, bottom first. The parts of a mask without an outline are not
 /// here.
 pub fn shapes(eval: &Eval<'_>, holder: Thing, moment: Moment) -> Vec<ShapeValues> {
+    outlines(eval, holder, moment, |i| i.enabled)
+}
+
+/// The same with the ones that are hidden.
+pub fn all_shapes(eval: &Eval<'_>, holder: Thing, moment: Moment) -> Vec<ShapeValues> {
+    outlines(eval, holder, moment, |_| true)
+}
+
+fn outlines(eval: &Eval<'_>, holder: Thing, moment: Moment, wanted: impl Fn(&Item) -> bool) -> Vec<ShapeValues> {
     let items = eval.project().items(holder).map_or(&[][..], |items| items.of(Family::Shape));
-    let outlines = items.iter().filter(|i| i.enabled && i.kind.as_str() == "outline");
+    let outlines = items.iter().filter(|i| i.kind.as_str() == "outline" && wanted(i));
     outlines.map(|i| read(i.id, &eval.values(Thing::Item(i.id), moment))).collect()
 }
 

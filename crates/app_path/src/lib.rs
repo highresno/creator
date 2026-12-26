@@ -28,5 +28,5 @@ pub use points::{
     point_at, remove, reverse, set_closed, set_handle,
 };
 pub use round::rounded;
-pub use shape::{Form, InkKind, Offset, Paint, Repeat, ShapeValues, Trim, shapes};
+pub use shape::{Form, InkKind, Offset, Paint, Repeat, ShapeValues, Trim, all_shapes, shapes};
 pub use trim::trimmed;

@@ -1,15 +1,19 @@
 //! The pen: a click makes a corner, a drag a curve. Shift = every 45 degrees, Alt = only the new handle, Ctrl = snap.
+//! Points and handles that are there are taken hold of and moved, while he draws and after.
 //! What a press makes and the handles pulled out of it are one step.
 
+use super::direct::DirectDrag;
 use super::make::{Drawing, Landed};
-use super::{Middle, POINT_REACH, Pointer, ToolShape, eighths};
-use crate::App;
+use super::{Kind, Middle, POINT_REACH, Pointer, ToolShape, eighths};
+use crate::{App, ViewTool};
 use app_geom::{Mat3, Point};
-use app_path::{Form, NewShape, Part, PointAt, center_path, change_points, nearest, reverse, set_handle};
+use app_path::{
+    Form, NewShape, Part, PointAt, center_path, change_points, move_points, nearest, point_at, reverse, set_handle,
+};
 use app_project::content::{Contour, Path, PathPoint};
 use app_project::{Address, Edit, EditError, Eval, Expressions, Family, ItemId, LayerKind, Moment, Thing, Value};
 use app_time::Frame;
-use kurbo::CubicBez;
+use kurbo::{Affine, CubicBez};
 use std::sync::Arc;
 
 const NEW: &str = "shape.new";
@@ -42,7 +46,7 @@ enum What {
         shape: ItemId,
         first: PointAt,
     },
-    /// The last point once more: its curve ends there, and a new one can be pulled.
+    /// The last point once more. A click: its curve ends there. A drag moves it, with Alt a new handle is pulled.
     Again {
         shape: ItemId,
         path: Arc<Path>,
@@ -112,10 +116,17 @@ impl App {
         Some(CubicBez::new(at(from.at, [0.0; 2]), at(from.at, from.after), at(to, before), at(to, [0.0; 2])))
     }
 
-    pub(super) fn pen_press(&mut self, pointer: &Pointer) -> Result<Option<PenDrag>, EditError> {
-        let drag = if let Some(shape) = self.growing() {
+    pub(super) fn pen_press(&mut self, pointer: &Pointer) -> Result<Option<Kind>, EditError> {
+        let growing = self.growing();
+        if growing.is_none() && self.on_end(pointer)? {
+            return Ok(None);
+        }
+        if let Some(taken) = self.pen_takes(pointer, growing.as_ref()) {
+            return Ok(Some(Kind::Direct(taken)));
+        }
+        let drag = if let Some(shape) = growing {
             self.grow(pointer, &shape)
-        } else if self.go_on(pointer)? {
+        } else if self.on_side(pointer)? {
             return Ok(None);
         } else {
             let target = self.draw_target();
@@ -144,10 +155,36 @@ impl App {
                 drag.inverse = shape.to_comp.inverse().unwrap_or(Mat3::IDENTITY);
             }
         }
-        if matches!(drag.what, What::Close { .. }) {
+        if let What::Close { shape, .. } = drag.what {
             self.session.growing = None;
+            // What is to be followed is drawn: now it is picked, and can be moved as a whole.
+            if self.holder().is_some_and(|h| self.is_trace(h)) {
+                self.session.view_tool = ViewTool::Select;
+                self.pick_shapes([shape]);
+            }
         }
-        Ok(Some(drag))
+        Ok(Some(Kind::Pen(drag)))
+    }
+
+    /// A point or a handle that is there, of the line that grows or of what is picked. The two ends of the line that
+    /// grows have their own meaning.
+    fn pen_takes(&mut self, pointer: &Pointer, growing: Option<&ToolShape>) -> Option<DirectDrag> {
+        let holder = self.holder()?;
+        let last = growing.and_then(last_of);
+        let picked = self.picked_shapes(holder);
+        let shapes = match growing {
+            Some(shape) => vec![shape.clone()],
+            None => self.tool_shapes(holder).into_iter().rev().filter(|s| picked.contains(&s.id())).collect(),
+        };
+        let (shape, hit) = shapes.into_iter().find_map(|shape| {
+            let mut open = self.picked_points(&shape);
+            open.extend(last);
+            let reach = POINT_REACH * pointer.pixel;
+            let hit = point_at(&shape.values.path, &open, &shape.to_comp, pointer.at, reach)?;
+            Some((shape, hit))
+        })?;
+        let is_end = last.is_some_and(|l| hit.at == l || (hit.at == PointAt { point: 0, ..l }));
+        if is_end && hit.part == Part::Point { None } else { Some(self.take_point(holder, pointer, &shape, hit)) }
     }
 
     fn grow(&self, pointer: &Pointer, shape: &ToolShape) -> Option<PenDrag> {
@@ -168,8 +205,8 @@ impl App {
         Some(drag(What::Add { shape: id, at: inverse.point(at), point }, at))
     }
 
-    /// On the end of an open line: goes on from there. On a side of a picked shape: one more point there.
-    fn go_on(&mut self, pointer: &Pointer) -> Result<bool, EditError> {
+    /// On the end of an open line: goes on from there.
+    fn on_end(&mut self, pointer: &Pointer) -> Result<bool, EditError> {
         let Some(holder) = self.holder() else { return Ok(false) };
         let shapes = self.tool_shapes(holder);
         for shape in shapes.iter().rev() {
@@ -187,16 +224,13 @@ impl App {
             self.session.growing = Some(id);
             return Ok(true);
         }
-        let picked = self.picked_shapes(holder);
-        // A point that is there is taken before the side it is on, never doubled.
-        let there = shapes.iter().rev().filter(|s| picked.contains(&s.id())).find_map(|s| {
-            let near = s.points().find(|(_, at)| pointer.is_near(*at, POINT_REACH))?;
-            Some((s.id(), near.0))
-        });
-        if let Some(point) = there {
-            self.session.points = [(point.0, [point.1].into())].into();
-            return Ok(true);
-        }
+        Ok(false)
+    }
+
+    /// On a side of a picked shape: one more point there.
+    fn on_side(&mut self, pointer: &Pointer) -> Result<bool, EditError> {
+        let Some(holder) = self.holder() else { return Ok(false) };
+        let (shapes, picked) = (self.tool_shapes(holder), self.picked_shapes(holder));
         let sides = shapes.iter().filter(|s| picked.contains(&s.id()));
         let near = sides.filter_map(|s| Some((s.id(), nearest(&s.values.path, &s.to_comp, pointer.at)?)));
         let near = near.filter(|(_, n)| n.distance <= super::SIDE_REACH * pointer.pixel);
@@ -264,9 +298,12 @@ impl PenDrag {
                 change(e, *shape, code, self.middle.as_ref(), close)
             }
             What::Again { shape, path, last } => {
-                let path = set_handle(path, *last, Part::After, [0.0; 2], false);
-                let at = app_project::Address::new(Thing::Item(*shape), "path");
-                e.change_value(&at, frame, &Value::Path(Arc::new(pulled(&path, *last, pull))), auto)?;
+                let path = match pull {
+                    Some((by, false)) => move_points(path, &[*last].into(), &Affine::translate(<(f64, f64)>::from(by))),
+                    pull => pulled(&set_handle(path, *last, Part::After, [0.0; 2], false), *last, pull),
+                };
+                let at = Address::new(Thing::Item(*shape), "path");
+                e.change_value(&at, frame, &Value::Path(Arc::new(path)), auto)?;
                 Ok(Landed::default())
             }
         })

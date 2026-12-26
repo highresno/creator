@@ -1,9 +1,13 @@
 //! Projects with films, sounds, scenes and cutouts in them.
 
-use app_commands::{App, OnTime, Pointer, Pressed, ViewTool};
+use app_commands::{App, OnTime, Pointer, Pressed, Registry, ViewTool};
 use app_cutout::{CutoutLink, CutoutSetup};
+use app_path::{Form, NewShape, add_shape};
+use app_project::content::{FoundPose, Path, Trace};
+use app_project::schema::TRACED;
 use app_project::{
-    ClipTime, FileAbout, LayerKind, MediaFacts, MediaKind, Name, NewMedia, ScenePass, SceneSource, Span, Thing,
+    Address, ClipTime, FileAbout, LayerKind, MediaFacts, MediaKind, Name, NewMedia, ScenePass, SceneSource, Span,
+    Thing, Value,
 };
 use app_scenes::{SceneLink, SceneProgram, SceneSetup};
 use app_time::Frame;
@@ -169,4 +173,45 @@ pub fn handed_out(app: &mut App) {
 pub fn lock_first(app: &mut App) {
     let track = app.comp().unwrap().tracks[0].id;
     app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
+}
+
+/// A film with so many tracks on it, all picked, each with a shape he drew in its frame 5. `is_followed` = they are known
+/// in all of it, and put right in frame 9. The playhead is on frame 7.
+pub fn add_traces(app: &mut App, count: i64, is_followed: bool) {
+    let fps = app.comp().unwrap().fps;
+    add_over(app, 1, Some(fps), None);
+    let film = app.selected()[0].id;
+    let mut all = Vec::new();
+    app.go_to(Frame(5));
+    for _ in 0..count {
+        app.pick([film]);
+        Registry::default().run("trace.new", app).unwrap();
+        let trace = app.session.active.unwrap();
+        let new = NewShape {
+            form: Form::Ellipse,
+            position: [30.0, 20.0],
+            path: Path::default(),
+            size: [40.0, 30.0],
+            look: Vec::new(),
+        };
+        let still = app_geom::Mat3::IDENTITY.into();
+        let found = (0..10).filter(|f| is_followed && ![5, 9].contains(f));
+        let known = Trace {
+            base: Some(5),
+            anchors: (9..10).filter(|_| is_followed).map(|f| (f, still)).collect(),
+            found: found.map(|f| (f, FoundPose { at: still, sure: 1.0 })).collect(),
+            surface: None,
+        };
+        let at = Address::layer(trace, TRACED);
+        app.store
+            .edit("draw", app.place(), |e| {
+                add_shape(e, Thing::Layer(trace), new)?;
+                e.change_value(&at, Frame(0), &Value::Trace(known.into()), false)
+            })
+            .unwrap();
+        all.push(trace);
+    }
+    app.pick(all);
+    app.session.view_tool = ViewTool::Select;
+    app.go_to(Frame(7));
 }

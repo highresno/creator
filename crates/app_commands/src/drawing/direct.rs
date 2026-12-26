@@ -9,7 +9,8 @@ use crate::App;
 use crate::holding::{Change, Given, Put};
 use app_geom::{Mat3, Point};
 use app_path::{
-    Near, Part, PointAt, bend, convert_to_path, flip, is_corner, is_smooth, move_points, nearest, point_at, set_handle,
+    Near, Part, PointAt, PointHit, bend, convert_to_path, flip, is_corner, is_smooth, move_points, nearest, point_at,
+    set_handle,
 };
 use app_project::content::Path;
 use app_project::{Address, Edit, EditError, Expressions, ItemId, LayerId, LayerKind, Thing, Value};
@@ -103,7 +104,7 @@ pub(super) fn start(shape: &ToolShape) -> Start {
 }
 
 /// The path of a shape on this frame. A rectangle and the like becomes points first.
-pub(super) fn put_path(
+pub(crate) fn put_path(
     e: &mut Edit<'_>,
     shape: ItemId,
     path: Path,
@@ -267,11 +268,7 @@ impl App {
         }
         Ok(match found {
             Under::GradientEnd { shape, end, line } => Some(DirectDrag::GradientEnd { shape, end, line }),
-            Under::Point { shape, at, part: Part::Point } => Some(self.press_point(holder, pointer, &shape, at)),
-            Under::Point { shape, at, part } => {
-                let follows = path_point(&shape, at).is_some_and(is_smooth);
-                Some(DirectDrag::Handle { start: start(&shape), at, part, follows })
-            }
+            Under::Point { shape, at, part } => Some(self.take_point(holder, pointer, &shape, PointHit { at, part })),
             Under::Side { shape, near } => Some(DirectDrag::Side { start: start(&shape), side: near.side, t: near.t }),
             Under::Shape(shape) => {
                 if adds || !self.session.parts.contains(&shape) {
@@ -281,6 +278,21 @@ impl App {
                 self.drag_shapes(holder, None)
             }
         })
+    }
+
+    /// A point is picked and moved, a handle only moved.
+    pub(super) fn take_point(
+        &mut self,
+        holder: Thing,
+        pointer: &Pointer,
+        shape: &ToolShape,
+        PointHit { at, part }: PointHit,
+    ) -> DirectDrag {
+        if part == Part::Point {
+            return self.press_point(holder, pointer, shape, at);
+        }
+        let follows = path_point(shape, at).is_some_and(is_smooth);
+        DirectDrag::Handle { start: start(shape), at, part, follows }
     }
 
     fn press_point(&mut self, holder: Thing, pointer: &Pointer, shape: &ToolShape, at: PointAt) -> DirectDrag {
@@ -333,7 +345,7 @@ impl App {
     }
 
     /// The shapes of the open layer or mask with their picked points; only those that have some.
-    pub(super) fn with_points(&self) -> Vec<(ToolShape, BTreeSet<PointAt>)> {
+    pub(crate) fn with_points(&self) -> Vec<(ToolShape, BTreeSet<PointAt>)> {
         let shapes = self.holder().map(|h| self.tool_shapes(h)).unwrap_or_default().into_iter();
         let with = shapes.map(|s| {
             let points = self.picked_points(&s);

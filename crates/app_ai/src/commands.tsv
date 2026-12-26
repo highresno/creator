@@ -308,6 +308,18 @@ nodes.time	yes
 nodes.toggle_side	no	it only changes what he sees
 nodes.ungroup	yes
 nodes.unlink	yes
+nudge.down	no	it is for his keys. Say in change where it goes
+nudge.down_10	no	it is for his keys. Say in change where it goes
+nudge.down_fine	no	it is for his keys. Say in change where it goes
+nudge.left	no	it is for his keys. Say in change where it goes
+nudge.left_10	no	it is for his keys. Say in change where it goes
+nudge.left_fine	no	it is for his keys. Say in change where it goes
+nudge.right	no	it is for his keys. Say in change where it goes
+nudge.right_10	no	it is for his keys. Say in change where it goes
+nudge.right_fine	no	it is for his keys. Say in change where it goes
+nudge.up	no	it is for his keys. Say in change where it goes
+nudge.up_10	no	it is for his keys. Say in change where it goes
+nudge.up_fine	no	it is for his keys. Say in change where it goes
 paint.brush	no	it is a tool for the pointer
 paint.duplicate_drawing	yes
 paint.eraser	no	it is a tool for the pointer
@@ -359,6 +371,15 @@ shape.repeat	yes
 shape.reverse	yes
 shape.to_path	yes
 shape.trim	yes
+speed.delete	no	it works on points he has marked. Use time in change
+speed.freeze	yes
+speed.jump	no	it works on the stretch he points at. Use time in change
+speed.normal	yes
+speed.place	no	it waits for typing. Use time in change
+speed.play	no	it works on the stretch he points at. Use time in change
+speed.reverse	yes
+speed.show	no	it only changes what he sees
+speed.type	no	it waits for typing. Use time in change
 text.animate_ax_slnt	yes
 text.animate_ax_wdth	yes
 text.animate_ax_wght	yes
@@ -417,8 +438,24 @@ tool.roll	no	it is a tool for the pointer
 tool.select	no	it is a tool for the pointer
 tool.slide	no	it is a tool for the pointer
 tool.slip	no	it is a tool for the pointer
+tool.spot	no	it is a tool for the pointer
 tool.star	no	it is a tool for the pointer
 tool.track	no	it is a tool for the pointer
+trace.fit_picture	yes
+trace.fit_shape	yes
+trace.grid	no	it only changes what he sees
+trace.hold	no	it only changes what he sees
+trace.new	yes
+trace.next_mark	no	it only moves his playhead
+trace.outlines	no	it only changes what he sees
+trace.picture	no	it only changes what he sees
+trace.previous_mark	no	it only moves his playhead
+trace.reference	no	it only changes what he sees
+trace.render_back	yes
+trace.render_forward	yes
+trace.stop	yes
+trace.surface	no	it only changes what he sees
+trace.vertical	no	it only changes what he sees
 track.colour	no	it opens a list. Use set_track in change
 track.hidden	yes
 track.locked	no	what he has locked is his to unlock
@@ -459,12 +496,3 @@ view.zoom_25	no	it only changes what he sees
 view.zoom_400	no	it only changes what he sees
 view.zoom_50	no	it only changes what he sees
 view.zoom_800	no	it only changes what he sees
-speed.delete	no	it works on points he has marked. Use time in change
-speed.freeze	yes
-speed.jump	no	it works on the stretch he points at. Use time in change
-speed.normal	yes
-speed.place	no	it waits for typing. Use time in change
-speed.play	no	it works on the stretch he points at. Use time in change
-speed.reverse	yes
-speed.show	no	it only changes what he sees
-speed.type	no	it waits for typing. Use time in change

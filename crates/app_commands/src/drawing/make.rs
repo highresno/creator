@@ -5,6 +5,7 @@ use super::Middle;
 use super::kinds::{DrawnKind, add_drawn_on};
 use crate::App;
 use crate::add_cmds::{NewLayer, add_new_layer};
+use crate::traces::{begin_trace, first_frame_of};
 use app_geom::Mat3;
 use app_path::{NewShape, add_shape};
 use app_project::{Address, CompId, Edit, EditError, Item, ItemId, LayerId, LayerKind, Span, Thing, Value};
@@ -105,6 +106,8 @@ pub(crate) struct Drawing {
     pub empty_effect: Option<ItemId>,
     /// Of the layer it lands in.
     middle: Option<Middle>,
+    /// It is the first part of this track, drawn in this frame of the film.
+    begins: Option<(LayerId, i64)>,
 }
 
 impl App {
@@ -112,7 +115,8 @@ impl App {
         let empty_effect =
             if let Target::NewMask(layer) = target { self.empty_effect(DrawnKind::Mask, layer) } else { None };
         let middle = if let Target::In(holder) = target { Middle::of(self, holder) } else { None };
-        Drawing { target, place: self.drawn_layer_place(), empty_effect, middle }
+        let begins = if let Target::In(holder) = target { first_frame_of(self, holder) } else { None };
+        Drawing { target, place: self.drawn_layer_place(), empty_effect, middle, begins }
     }
 }
 
@@ -128,6 +132,7 @@ impl Drawing {
             Target::In(holder) => {
                 let shape = Some(add(e, holder)?);
                 self.middle.iter().try_for_each(|m| m.keep(e))?;
+                begin_trace(e, self.begins)?;
                 Ok(Landed { shape, ..Landed::default() })
             }
             Target::NewMask(layer) => {

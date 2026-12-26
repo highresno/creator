@@ -7,15 +7,13 @@ use crate::needs::when;
 use crate::{App, Need, Reason};
 use app_paint::drawing_at;
 use app_project::content::{BrushStroke, HintStroke, HintWay, Hints};
-use app_project::{Address, EditError, Family, Item, ItemId, Layer, LayerId, LayerKind, MediaItem, Thing, Value};
+use app_project::{Address, EditError, Family, Item, ItemId, LayerId, Thing, Value};
 use app_time::Frame;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Fainter than this, what he painted by hand does not count where it is followed from.
 const COUNTS: f64 = 0.5;
-/// A clip that nearly stands still shows one frame of its film for very long.
-const MOST_LOOKED: usize = 1000;
 
 /// A frame of the comp where something begins in a cutout.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -191,49 +189,13 @@ impl App {
     pub fn shown_at(&self, cutout: ItemId, frame: i64) -> Option<f64> {
         let (project, item) = (self.store.project(), self.store.project().item(cutout)?);
         let comp = project.comp_of(Thing::Item(cutout))?;
-        let film = app_cutout::film_of(project, comp, item)?;
-        let media = self.film_media(film)?;
-        let fps = media.facts.fps?.per_second();
-        let [a, b] = [frame, frame + 1].map(|f| film.frame_showing(f as f64 / fps, comp.fps));
-        // Around that moment the same is asked as when he paints, so he comes to the frame he painted on.
-        let shows = |at: &i64| media.frame_at(film.picture_time(*at as f64, comp.fps)).is_some_and(|f| f.0 == frame);
-        let near = (a.min(b).floor() as i64 - 1).max(film.span.start.0)..film.span.end.0;
-        let own = near.take_while(|at| (*at as f64) <= a.max(b) + 1.0).take(MOST_LOOKED).find(shows);
-        // One that the comp skips stands where it would have been.
-        let at = own.map_or_else(|| a.ceil(), |at| at as f64);
-        film.span.contains(Frame(at as i64)).then_some(at)
+        self.film_shown_at(comp, app_cutout::film_of(project, comp, item)?, frame)
     }
 
-    /// He means the way of the comp. Where the film goes backwards that is the other way in the film.
-    fn in_film(&self, film: &Layer, way: HintWay) -> HintWay {
-        let Some(comp) = self.comp() else { return way };
-        let now = self.session.frame.0 as f64;
-        let [a, b] = [now, now + 1.0].map(|at| film.picture_time(at, comp.fps));
-        // On its last frame it is how it came there.
-        let is_last = self.session.frame + Frame(1) >= film.span.end;
-        let is_back = if is_last { a < film.picture_time(now - 1.0, comp.fps) } else { b < a };
-        match way {
-            HintWay::Forward if is_back => HintWay::Back,
-            HintWay::Back if is_back => HintWay::Forward,
-            way => way,
-        }
-    }
-
-    /// Frames of the film, from the first to the last of them, on the comp. `None` = as far as the clip goes.
-    fn stretch(&self, cutout: ItemId, [first, last]: [Option<i64>; 2]) -> Option<[f64; 2]> {
+    fn stretch(&self, cutout: ItemId, frames: [Option<i64>; 2]) -> Option<[f64; 2]> {
         let project = self.store.project();
         let (item, comp) = (project.item(cutout)?, project.comp_of(Thing::Item(cutout))?);
-        let film = app_cutout::film_of(project, comp, item)?;
-        let fps = self.film_media(film)?.facts.fps?.per_second();
-        let ends = [film.span.start, film.span.end].map(|f| f.0 as f64);
-        let shown = |frame: i64| film.frame_showing(frame as f64 / fps, comp.fps);
-        // Of a clip that goes backwards the film begins at its end.
-        let [begins, finishes] = ends.map(|at| film.picture_time(at, comp.fps));
-        let of_film = if finishes < begins { [ends[1], ends[0]] } else { ends };
-        let (from, to) = (first.map_or(of_film[0], shown), last.map_or(of_film[1], |last| shown(last + 1)));
-        // The clip may go backwards.
-        let [from, to] = [from.min(to), from.max(to)].map(|f| f.clamp(ends[0], ends[1]));
-        (from < to).then_some([from, to])
+        self.film_stretch(comp, app_cutout::film_of(project, comp, item)?, frames)
     }
 
     /// Where it is worked out by now, and which parts of that came last.
@@ -262,14 +224,6 @@ impl App {
     /// Why this one can not be worked out again from the playhead.
     pub fn why_not_run(&self, cutout: ItemId, way: HintWay) -> Option<Reason> {
         self.run_again(cutout, way).err()
-    }
-
-    fn film_media(&self, layer: &Layer) -> Option<&MediaItem> {
-        if let LayerKind::Video { media } = layer.kind {
-            self.store.project().media_item(media).map(|m| &**m)
-        } else {
-            None
-        }
     }
 
     /// The marks before and after the playhead.

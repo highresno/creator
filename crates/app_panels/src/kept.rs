@@ -6,7 +6,7 @@ use crate::shell::Shell;
 use app_commands::assets::AssetsView;
 use app_commands::browse::BrowseKept;
 use app_commands::value_search::SavedSearch;
-use app_commands::{ExportChoice, Habits, MediaView, Mode, Preferences, Shelf, ViewSettings};
+use app_commands::{ExportChoice, Habits, MediaView, Mode, Preferences, Shelf, TraceSettings, ViewSettings};
 use app_project::CompId;
 use app_ui_kit::{Desk, tokens};
 use serde::{Deserialize, Serialize};
@@ -86,7 +86,8 @@ impl Kept {
         let scenes_at = place(self.scenes_at);
         let camera_picture = self.view.camera_picture.sound();
         let guide_opacity = self.view.guide_opacity.clamp(0.0, 1.0);
-        let view = ViewSettings { guide_opacity, camera_picture, ..self.view };
+        let trace = TraceSettings { reference: self.view.trace.reference.sound(), ..self.view.trace };
+        let view = ViewSettings { guide_opacity, camera_picture, trace, ..self.view };
         let part_list = self.part_list.sound();
         Self {
             layouts: self.layouts.sound(),

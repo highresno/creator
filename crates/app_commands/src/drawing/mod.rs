@@ -20,6 +20,7 @@ mod text_box;
 pub(crate) use cutout::HINTS;
 pub use cutout::HintLine;
 pub use cutout_runs::CutoutMark;
+pub(crate) use direct::put_path;
 pub use direct::{GradientLine, Under};
 pub use holder::ToolShape;
 pub use kinds::{DrawnKind, drawings_on};
@@ -30,6 +31,7 @@ pub(crate) use middle::Middle;
 pub use snap::GuideLine;
 pub use text_box::{Edges, RangeHandle};
 
+use crate::traces::TraceDrag;
 use crate::{App, Reason, Session, ViewTool};
 use app_geom::Point;
 use app_project::{EditError, LayerId};
@@ -44,7 +46,7 @@ use text::{MarkDrag, TextDrag};
 use text_box::{BoxDrag, RangeDrag};
 
 /// How close the pointer must be to a point, a side or a line, in pixels on the screen.
-const POINT_REACH: f64 = 8.0;
+pub(crate) const POINT_REACH: f64 = 8.0;
 const SIDE_REACH: f64 = 6.0;
 const LINE_REACH: f64 = 5.0;
 /// A move shorter than this is a click.
@@ -75,7 +77,7 @@ impl Pointer {
     }
 
     /// On the screen.
-    fn distance(&self, [x, y]: Point) -> f64 {
+    pub(crate) fn distance(&self, [x, y]: Point) -> f64 {
         (self.at[0] - x).hypot(self.at[1] - y) / self.pixel
     }
 
@@ -116,6 +118,7 @@ enum Kind {
     Text(TextDrag),
     Box(Box<BoxDrag>),
     Range(Box<RangeDrag>),
+    Trace(Box<TraceDrag>),
 }
 
 /// What a drag shows that is not in the project.
@@ -160,18 +163,33 @@ impl App {
                 Err(why) => Pressed::Refused(why),
             });
         }
+        if self.session.view_tool == ViewTool::Spot {
+            self.add_spot(&pointer)?;
+            return Ok(Pressed::Done);
+        }
+        if self.session.view_tool.is_picking()
+            && let Some(drag) = self.trace_press(&pointer)
+        {
+            return Ok(Pressed::Drag(Box::new(ToolDrag::new(Kind::Trace(Box::new(drag)), pointer, before))));
+        }
+        let film = self.traced_film();
         let kind = match self.session.view_tool {
             ViewTool::Select => match self.range_under(&pointer).and_then(|which| self.range_press(which)) {
                 Some(range) => Some(Kind::Range(Box::new(range))),
                 None => self.press_on_shape(&pointer, under).map(Kind::Direct),
             },
             ViewTool::Direct => self.direct_press(&pointer, under)?.map(Kind::Direct),
-            ViewTool::Pen => self.pen_press(&pointer)?.map(Kind::Pen),
+            ViewTool::Pen => self.pen_press(&pointer)?,
             tool if tool.is_form() => Some(Kind::Form(self.form_press(&pointer))),
             _ => None,
         };
         Ok(match kind {
             Some(kind) => Pressed::Drag(Box::new(ToolDrag::new(kind, pointer, before))),
+            // Beside what is drawn on a track is its film. That one stays where it is while he works on the track.
+            None if film.is_some() && self.session.view_tool.is_picking() && under.is_none_or(|l| Some(l) == film) => {
+                self.pick_shapes([]);
+                Pressed::Done
+            }
             None if self.session != before || self.session.view_tool == ViewTool::Pen => Pressed::Done,
             None => Pressed::Nothing,
         })
@@ -228,6 +246,7 @@ impl ToolDrag {
             }
             Kind::Box(drag) => drag.moved(app, &to),
             Kind::Range(drag) => drag.moved(app, &to),
+            Kind::Trace(drag) => drag.moved(app, &to),
         }
     }
 
@@ -238,6 +257,7 @@ impl ToolDrag {
             Kind::Box(_) | Kind::Range(_) if app.store.is_dragging() => app.store.end_drag(),
             Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) => Ok(()),
             Kind::Text(drag) => drag.end(app),
+            Kind::Trace(drag) => drag.end(app),
             Kind::Form(drag) => drag.end(app),
             Kind::Cutout(drag) => drag.end(app),
             Kind::Brush(drag) => {
@@ -258,7 +278,9 @@ impl ToolDrag {
     pub fn view(&self) -> DragView {
         let mut view = match &self.kind {
             Kind::Direct(drag) => drag.view(),
-            Kind::Pen(_) | Kind::Brush(_) | Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) => DragView::default(),
+            Kind::Pen(_) | Kind::Brush(_) | Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) | Kind::Trace(_) => {
+                DragView::default()
+            }
             Kind::Cutout(drag) => DragView { hint: Some(drag.line().clone()), ..DragView::default() },
             Kind::Text(drag) => drag.view(),
             Kind::Form(drag) => drag.view(),

@@ -58,6 +58,9 @@ impl Need {
                 if tool == ViewTool::Cutout {
                     app.can_cut_out()?;
                 }
+                if tool == ViewTool::Spot {
+                    crate::traces::a_trace(app)?;
+                }
                 when(app.session.view_tool != tool, "already_there")
             }
             Self::Check(check) => check(app),
