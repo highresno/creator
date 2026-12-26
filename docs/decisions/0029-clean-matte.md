@@ -5,7 +5,7 @@ other alpha, answered two cards and pressed Bygg on the summary.
 
 ## What it is for him
 
-An effect he puts after the mask, the roto or the key: Use, Clean, Hair, Contrast, Size, Feather, Edge colour, View. All that
+An effect he puts after the mask, the roto or the key: Use, Clean, Hair, Contrast, Size, Feather, Steady, Edge colour, View. All that
 changes something begins at 0. Contrast, steadying and edge colour are here and not on the roto, so there is one of each.
 
 ## How
@@ -20,6 +20,10 @@ changes something begins at 0. Contrast, steadying and edge colour are here and 
   apart the matte stays as it was. Then a guided filter (He) takes the noise away.
 - **Edge colour:** the colours in front and behind that together give what is seen, each like its neighbours, from a tiny picture to the
   whole one (Germer and others, 2020; written from the paper).
+- **Steady:** the two frames before and the two after are cleaned the same way, through the effects before this one. Each square of the
+  picture is looked up where it lies in them (the search of Denoise). Where it looks the same there, what those frames say counts, and the
+  average of the half in the middle is taken: a hole in one frame goes, what trembles rests, and an edge that moves is not pulled
+  behind. It comes after Hair and before Contrast. Values are those of the frame itself. An adjustment layer has only now.
 - **Brightness** is what is known as Unmult: alpha is the brightest of red, green and blue IN LIGHT, and the premultiplied colours stay
   as they are. Over black nothing changes at all, and over something bright there is no dark edge. A mask's Layer part uses
   brightness as he sees it; that would leave a dark edge here. Hair and Edge colour are hidden then: nothing lies behind.
@@ -31,8 +35,12 @@ A photo with a known answer and a rough mask made from it. Error of the alpha ne
 4.7. Five other backgrounds: 7.4 before, 3.6 to 5.9 after; best on even ones. In the tests of the app: thin hair on green, holes, a strand
 of one pixel, pictures on black.
 
+Steady: a round thing on stripes that goes three texels a frame, with a roto that trembles by up to two: less than half the error is left,
+and a frame where the roto is gone is filled.
+
 ## Limits
 
+- Steady draws the layer five times. Two of them on one layer: twenty-five, less what is the same.
 - Not tried on his films, nor for speed on his graphics card.
 - A mask that is only in the Mask field of another effect is not reached: that one has no layer of its own.
 - Hair farther from the matte than Hair says, or longer than some 70 texels (Clean, in a picture of 2048), may be lost.

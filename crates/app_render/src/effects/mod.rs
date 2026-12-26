@@ -19,6 +19,7 @@ use crate::passes::{Passes, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
 use app_project::{Address, Eval, Item, Moment, ParamKey, Thing, Value};
+pub(crate) use clean_matte::Sight;
 
 /// Gives the picture with the effect on it. `None` = as it is set now it does nothing.
 /// Blend mode, amount and mask are not its business: they are the same for every effect and are done here.
@@ -186,15 +187,26 @@ fn laid_on(
     draw(&mut effect).or_else(|| is_blended.then(|| picture.clone()))
 }
 
-/// The one effect that also gets the layer as it is without anything cutting it.
+/// How many frames earlier and later Clean Matte wants to see.
+pub(crate) fn frames_around(
+    passes: &mut Passes,
+    eval: &Eval<'_>,
+    item: &Item,
+    picture: &Picture,
+    setting: Setting,
+) -> Vec<f64> {
+    clean_matte::frames_around(&Effect::new(passes, From::Layer(eval, item), picture, setting))
+}
+
+/// The one effect that also gets the layer as it is without anything cutting it, and at other moments.
 pub(crate) fn clean_matte(
     passes: &mut Passes,
     eval: &Eval<'_>,
     item: &Item,
-    (picture, whole): (&Picture, &Picture),
+    (now, others): (&Sight, &[Sight]),
     setting: Setting,
 ) -> Option<Picture> {
-    laid_on(passes, eval, item, picture, setting, |effect| clean_matte::draw(effect, picture, whole))
+    laid_on(passes, eval, item, &now.picture, setting, |effect| clean_matte::draw(effect, now, others))
 }
 
 /// A picture that the camera is not focused on. The blur goes past its edge.

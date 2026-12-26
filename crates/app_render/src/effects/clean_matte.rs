@@ -20,12 +20,31 @@ const TIMES: usize = 6;
 /// What is narrower than this is neither hole nor hair.
 const LEAST: f64 = 0.05;
 
+/// So many frames each way are looked at to steady it.
+const AROUND: i32 = 2;
+
+/// The layer at some moment. `whole` = as it is without anything cutting it.
+pub(crate) struct Sight {
+    pub picture: Picture,
+    pub whole: Picture,
+}
+
+/// So many frames earlier or later are needed to draw it. The nearest come first.
+pub(super) fn frames_around(effect: &Effect<'_>) -> Vec<f64> {
+    if effect.amount() <= 0.0 || effect.share("matte_steady") <= 0.0 {
+        return Vec::new();
+    }
+    (1..=AROUND).flat_map(|n| [-n, n]).map(f64::from).collect()
+}
+
 struct Values {
+    by_light: bool,
     clean: f64,
     hair: f64,
     contrast: f64,
     size: f64,
     feather: Blur,
+    steady: f64,
     edge_color: f64,
 }
 
@@ -36,32 +55,31 @@ impl Values {
     }
 }
 
-/// `whole` = the layer as it is without anything cutting it.
-pub fn draw(effect: &mut Effect<'_>, picture: &Picture, whole: &Picture) -> Option<Picture> {
+/// `others` = the frames around it, as many of `frames_around` as there are.
+pub(super) fn draw(effect: &mut Effect<'_>, now: &Sight, others: &[Sight]) -> Option<Picture> {
+    let picture = &now.picture;
     let by_light = effect.choice("matte_from") == "brightness";
     let behind = |n: f64| if by_light { 0.0 } else { n };
     let values = Values {
+        by_light,
         clean: effect.number("matte_clean"),
         hair: behind(effect.number("matte_hair")),
         contrast: effect.share("matte_contrast"),
         size: effect.number("matte_size"),
         feather: Blur::even(effect.number("matte_feather"), Outside::Empty),
+        steady: if others.is_empty() { 0.0 } else { effect.share("matte_steady") },
         edge_color: behind(effect.share("matte_edge_color")),
     };
     let shows_matte = effect.place_of("key_view", &["result", "matte"]) > 0.5;
     let moves = values.move_the_edge(picture);
-    if !moves && values.contrast <= 0.0 && values.edge_color <= 0.0 && !shows_matte {
+    if !moves && values.steady <= 0.0 && values.contrast <= 0.0 && values.edge_color <= 0.0 && !shows_matte {
         return by_light.then(|| effect.changed(shader!("clean_matte/by_light"), &[], picture));
     }
-    let (mut layer, mut matte) = if by_light {
-        let made = effect.changed(shader!("clean_matte/by_light"), &[], picture);
-        (made.clone(), made)
-    } else {
-        let whole = effect.moved(whole, picture);
-        (effect.changed_with(shader!("clean_matte/layer"), &[], &whole, &[&picture.texture]), picture.clone())
-    };
-    matte = effect.without_specks(&matte, values.clean * picture.detail);
-    matte = effect.with_hair(&layer, &matte, values.hair);
+    let (mut layer, mut matte) = effect.cut_out(now, &values);
+    if values.steady > 0.0 {
+        let others: Vec<_> = others.iter().map(|other| effect.cut_out(other, &values)).collect();
+        matte = effect.steadied((&layer, &matte), &others, values.steady);
+    }
     if values.contrast > 0.0 {
         let row = [(1.0 - values.contrast).max(0.02), 0.0, 0.0, 0.0];
         matte = effect.changed(shader!("clean_matte/contrast"), &[row], &matte);
@@ -74,7 +92,7 @@ pub fn draw(effect: &mut Effect<'_>, picture: &Picture, whole: &Picture) -> Opti
         matte = values.feather.draw(effect, &matte);
     }
     layer = effect.moved(&layer, &matte);
-    let front = if !shows_matte && (moves || values.edge_color > 0.0) {
+    let front = if !shows_matte && (moves || values.steady > 0.0 || values.edge_color > 0.0) {
         effect.front(&layer, &matte)
     } else {
         layer.texture.clone()
@@ -85,6 +103,47 @@ pub fn draw(effect: &mut Effect<'_>, picture: &Picture, whole: &Picture) -> Opti
 }
 
 impl Effect<'_> {
+    /// The layer uncut and what is there of it, without specks and with its hair.
+    fn cut_out(&mut self, sight: &Sight, values: &Values) -> (Picture, Picture) {
+        let picture = &sight.picture;
+        let (layer, matte) = if values.by_light {
+            let made = self.changed(shader!("clean_matte/by_light"), &[], picture);
+            (made.clone(), made)
+        } else {
+            let whole = self.moved(&sight.whole, picture);
+            (self.changed_with(shader!("clean_matte/layer"), &[], &whole, &[&picture.texture]), picture.clone())
+        };
+        let matte = self.without_specks(&matte, values.clean * picture.detail);
+        let matte = self.with_hair(&layer, &matte, values.hair);
+        (layer, matte)
+    }
+
+    /// Each texel is looked up where it was and will be in the frames around. Of all that look the same there, those in
+    /// the middle count: a hole in one frame goes, and what trembles comes to rest.
+    fn steadied(&mut self, (layer, matte): (&Picture, &Picture), others: &[(Picture, Picture)], much: f64) -> Picture {
+        let own = self.changed(shader!("clean_matte/bright"), &[], layer);
+        let mut beside = Vec::new();
+        for (other, its_matte) in others {
+            let [other, its_matte] = [other, its_matte].map(|p| self.moved(p, layer));
+            let bright = self.changed(shader!("clean_matte/bright"), &[], &other);
+            let (motion, side) = crate::denoise::motion(self.passes, &own.texture, &bright.texture);
+            let more = [&other.texture, &motion, &its_matte.texture].map(|t| &**t);
+            beside.push(self.changed_with(shader!("clean_matte/beside"), &[[side, 0.0, 0.0, 0.0]], layer, &more));
+        }
+        let pairs: Vec<_> = beside
+            .chunks(2)
+            .filter_map(|pair| match pair {
+                [first, last] => Some(self.changed_with(shader!("clean_matte/pair"), &[], first, &[&last.texture])),
+                _ => pair.first().cloned(),
+            })
+            .collect();
+        let Some(near) = pairs.first() else { return matte.clone() };
+        let far = pairs.get(1);
+        let row = [much, f64::from(u8::from(far.is_some())), 0.0, 0.0];
+        let far = far.unwrap_or(near);
+        self.changed_with(shader!("clean_matte/steady"), &[row], matte, &[&near.texture, &far.texture])
+    }
+
     /// Without what is smaller than this and touches nothing, filled where a hole is.
     fn without_specks(&mut self, matte: &Picture, radius: f64) -> Picture {
         if radius < LEAST {

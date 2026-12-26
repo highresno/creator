@@ -49,6 +49,38 @@ fn files(scene: &mut Scene, all: &[(&str, Color<'_>)]) -> Vec<LayerId> {
     all.iter().map(add).collect()
 }
 
+/// A round thing on a striped wall that goes this many texels each frame, and a roto of it that trembles and is gone in
+/// the frame `LOST`.
+struct Trembling;
+
+const LOST: i64 = 12;
+
+/// How much of the round thing is there, `wider` than it is.
+fn passing(n: usize, frame: Frame, wider: f64) -> f64 {
+    let (x, y) = ((n % SIZE[0] as usize) as f64 + 0.5, (n / SIZE[0] as usize) as f64 + 0.5);
+    let to_middle = (x - 40.0 - 3.0 * frame.0 as f64).hypot(y - 60.0);
+    ((20.0 + wider - to_middle) / 3.0 + 0.5).clamp(0.0, 1.0)
+}
+
+impl MediaPictures for Trembling {
+    fn picture(&self, item: &MediaItem, frame: Frame) -> Answer {
+        let trembles = [2.0, -2.0, 0.5, -1.0, 1.0][frame.0.rem_euclid(5) as usize];
+        let wall = |n: usize| 0.3 + 0.1 * ((n % SIZE[0] as usize) as f64 / 5.0).sin() * ((n / 800) as f64).cos();
+        let skin = |n: usize| 0.75 + 0.1 * (((n % SIZE[0] as usize) as f64 - 3.0 * frame.0 as f64) / 4.0).sin();
+        let is_roto = item.path == "roto";
+        let there = if is_roto && frame.0 == LOST { 0.0 } else { 1.0 };
+        let texel = |n: usize| {
+            let a = passing(n, frame, if is_roto { trembles } else { 0.0 });
+            let grey = if is_roto { a * there } else { skin(n) * a + wall(n) * (1.0 - a) };
+            let grey = (grey * 65_535.0).round() as u16;
+            [grey, grey, grey, u16::MAX].into_iter().flat_map(u16::to_le_bytes)
+        };
+        let bytes = (0..(SIZE[0] * SIZE[1]) as usize).flat_map(texel).collect();
+        let picture = Picture::from_planes(SIZE, Layout::Rgba16, Coding::default(), vec![bytes]).unwrap();
+        Some(Ok(Arc::new(picture)))
+    }
+}
+
 /// How much is there of a head with thin hair around it, and a rough mask of the head alone.
 fn head() -> (Vec<f64>, Vec<f64>) {
     let [w, h] = SIZE.map(f64::from);
@@ -75,12 +107,17 @@ fn cut(color: Color<'_>, shape: &[f64]) -> (Scene, LayerId) {
     let mut scene = Scene::of(SIZE);
     let grey = |n: usize| [app_color::to_linear(Curve::Srgb, shape[n]); 3];
     let layers = files(&mut scene, &[("shape", &grey), ("picture", color)]);
-    let (mask, _) = scene.mask_on(layers[1], None);
-    let part = scene.edit(|e| e.add_item(mask, app_project::Family::Shape, "matte"));
-    scene.set(Thing::Item(part), "layer", Value::Ref(Some(Thing::Layer(layers[0]))));
-    scene.set(Thing::Item(part), "matte_from", Value::choice("brightness"));
-    scene.set(Thing::Layer(layers[0]), "opacity", Value::Number(0.0));
+    cut_by(&mut scene, layers[1], layers[0]);
     (scene, layers[1])
+}
+
+/// How bright `shape` is cuts the layer.
+fn cut_by(scene: &mut Scene, layer: LayerId, shape: LayerId) {
+    let (mask, _) = scene.mask_on(layer, None);
+    let part = scene.edit(|e| e.add_item(mask, app_project::Family::Shape, "matte"));
+    scene.set(Thing::Item(part), "layer", Value::Ref(Some(Thing::Layer(shape))));
+    scene.set(Thing::Item(part), "matte_from", Value::choice("brightness"));
+    scene.set(Thing::Layer(shape), "opacity", Value::Number(0.0));
 }
 
 fn number(param: &str, value: f64) -> (&str, Value) {
@@ -193,4 +230,33 @@ fn after_a_green_screen_the_colours_that_come_back_are_not_green() {
     for texel in is.rgba.as_chunks::<4>().0.iter().filter(|c| c[3] > 0.3) {
         assert!(texel[1] <= texel[0] * 1.02, "{texel:?}");
     }
+}
+
+#[test]
+fn a_roto_that_trembles_comes_to_rest_and_goes_with_what_moves() {
+    let mut scene = Scene::of(SIZE);
+    scene.sources.media = Arc::new(Trembling);
+    let [shape, layer] = ["roto", "film"].map(|path| {
+        let facts =
+            MediaFacts { kind: MediaKind::Video, size: SIZE, fps: Some(Fps::FPS_25), seconds: 2.0, has_sound: false };
+        let media = scene.edit(|e| Ok(e.add_media("a", path, facts)));
+        scene.add(LayerKind::Video { media })
+    });
+    cut_by(&mut scene, layer, shape);
+    let effect = scene.effect_with(layer, "clean_matte", &[]);
+    let mut far_off = |frame: i64| {
+        let right: Vec<_> = (0..(SIZE[0] * SIZE[1]) as usize).map(|n| passing(n, Frame(frame), 0.0)).collect();
+        [0.0, 100.0].map(|steady| {
+            scene.set(effect, "matte_steady", Value::Number(steady));
+            wrong(&scene.light_of(frame as f64), &right)
+        })
+    };
+    let [before, after] = far_off(LOST);
+    assert!(before > 0.8 && after < 0.2, "gone in one frame: {before} before, {after} after");
+    let all: Vec<_> = (15..20).map(&mut far_off).collect();
+    let [before, after] = [0, 1].map(|n| all.iter().map(|both| both[n]).sum::<f64>() / 5.0);
+    assert!(after < before * 0.45, "{before} before, {after} after");
+    // The first frame has nothing before it.
+    let [before, after] = far_off(0);
+    assert!(after < before, "{before} before, {after} after");
 }
