@@ -145,7 +145,9 @@ impl Properties {
         }
         let in_mask = matches!(holder, Thing::Mask(_));
         if in_mask {
-            right = mask::mode(ui, desk, item.id, rect.with_max_x(right - tokens::SPACE_1));
+            // However long its word is, there is something of the name to press.
+            let least = rect.left() + NAME + tokens::RENAME_LEAST;
+            right = mask::mode(ui, desk, item.id, rect.with_min_x(least).with_max_x(right - tokens::SPACE_1));
         }
         let words = rect.with_min_x(rect.left() + NAME).with_max_x(right);
         rename::name(ui, desk, Thing::Item(item.id), words, Type::Label, color);
