@@ -17,8 +17,41 @@ pub struct Thumbs {
     assets: BTreeMap<Arc<str>, Thumb>,
     wanted_tones: RefCell<BTreeSet<LayerId>>,
     tones: BTreeMap<LayerId, Tones>,
+    wanted_close: RefCell<BTreeMap<(LayerId, Frame), CloseWish>>,
+    close: BTreeMap<(LayerId, Frame), ClosePicture>,
     nodes: RefCell<BTreeSet<Spot>>,
     pictures: BTreeMap<Spot, NodePicture>,
+}
+
+/// A part of what a layer shows by itself, a texel for each of its pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CloseWish {
+    /// Left, top, right and bottom, in pixels of the layer.
+    pub area: [i32; 4],
+    /// So near that each pixel has its edges.
+    pub has_edges: bool,
+}
+
+pub struct ClosePicture {
+    pub of: CloseWish,
+    pub picture: TextureHandle,
+    image: Arc<ColorImage>,
+}
+
+impl ClosePicture {
+    /// `rgba` = 8 bits each, multiplied with alpha.
+    pub fn new(ctx: &Context, area: [i32; 4], size: [u32; 2], rgba: &[u8]) -> Self {
+        let image = Arc::new(ColorImage::from_rgba_premultiplied(size.map(|n| n as usize), rgba));
+        let picture = ctx.load_texture("close", Arc::clone(&image), TextureOptions::LINEAR);
+        Self { of: CloseWish { area, has_edges: false }, picture, image }
+    }
+
+    fn look(&mut self, has_edges: bool) {
+        if std::mem::replace(&mut self.of.has_edges, has_edges) != has_edges {
+            let look = if has_edges { TextureOptions::NEAREST } else { TextureOptions::LINEAR };
+            self.picture.set(Arc::clone(&self.image), look);
+        }
+    }
 }
 
 /// What a node of the open graph gives, and how long it took.
@@ -110,6 +143,24 @@ impl Thumbs {
     pub fn asset(&self, number: &Arc<str>, frame: Frame) -> Option<&Thumb> {
         self.wanted_assets.borrow_mut().insert(Arc::clone(number), frame);
         self.assets.get(number)
+    }
+
+    /// A part of a layer on a frame, sharp. The same as for `get`; until that part is made the last one stands there.
+    pub fn close(&self, layer: LayerId, frame: Frame, wish: CloseWish) -> Option<&ClosePicture> {
+        self.wanted_close.borrow_mut().insert((layer, frame), wish);
+        self.close.get(&(layer, frame))
+    }
+
+    /// Those that were drawn since last time. No others are kept.
+    pub fn take_wanted_close(&mut self) -> BTreeMap<(LayerId, Frame), CloseWish> {
+        let wanted = self.wanted_close.take();
+        self.close.retain(|key, close| wanted.get(key).inspect(|wish| close.look(wish.has_edges)).is_some());
+        wanted
+    }
+
+    pub fn put_close(&mut self, layer: LayerId, frame: Frame, picture: Option<ClosePicture>) {
+        self.close.remove(&(layer, frame));
+        self.close.extend(picture.map(|p| ((layer, frame), p)));
     }
 
     pub fn take_wanted_assets(&self) -> BTreeMap<Arc<str>, Frame> {

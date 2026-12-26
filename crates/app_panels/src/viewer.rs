@@ -13,13 +13,13 @@ pub(crate) mod stage;
 mod transform;
 
 use crate::shell::{ShownPictures, WantedPicture};
-use crate::viewer_tools::Tools;
+use crate::viewer_tools::{Reference, Tools, TraceBar, trace};
 use crate::{comp_menus, media_drop};
 use app_commands::holding::Held;
 use app_commands::places::{Bounds, around};
 use app_commands::{App, Operation, ViewRequest, ViewTool, Zoom};
-use app_geom::Point;
 use app_geom::space::Spot;
+use app_geom::{Mat3, Point};
 use app_project::{Comp, CompId, LayerId, LayerKind, Thing};
 use app_ui_kit::buttons::{Button, Look, command_button, text_tile, tip_of_command};
 use app_ui_kit::paint::{checker, frame, standing_line, text, width};
@@ -77,6 +77,10 @@ pub struct Viewer {
     film: Film,
     path: Path,
     tools: Tools,
+    trace_bar: TraceBar,
+    reference: Reference,
+    /// How the comp lies while a surface in it is held still.
+    held: Option<Mat3>,
 }
 
 /// A comp, and whether space is seen from outside.
@@ -138,6 +142,10 @@ impl Viewer {
     /// 1 = a pixel on the screen for every pixel of the comp.
     pub fn zoom(&self) -> f32 {
         self.camera.zoom()
+    }
+
+    pub fn seen_at(&self, at: Point) -> Option<Pos2> {
+        self.stage.map(|stage| stage.to_screen(at))
     }
 
     /// Before the panels are drawn.
@@ -216,12 +224,19 @@ impl Viewer {
         let Some(comp) = desk.app.comp().cloned() else { return media_drop::into_new_comp(ui, desk, body) };
         self.look_at(&desk.app, comp.id);
         let stage = self.navigate(ui, desk, body, &comp);
+        // What he moves would run away from the pointer if the surface went along with it.
+        if self.action.is_none() && !self.tools.is_busy() {
+            self.held = desk.app.held_still();
+        }
+        let stage = stage.holding(self.held);
         if desk.app.session.view.dots {
             guides::dots(ui.painter(), &stage);
         }
         let sheet = stage.sheet(comp.size);
         let (clean, is_free) = (desk.app.session.view.clean, desk.app.free_view().is_some());
-        if !is_free {
+        // The comp lies straight on the screen.
+        let is_flat = !is_free && stage.held.is_none();
+        if is_flat {
             checker(ui.painter(), sheet);
         }
         let mut place = sheet;
@@ -231,10 +246,14 @@ impl Viewer {
             if let Some([l, t, r, b]) = picture.area {
                 place = Rect::from_min_max(stage.to_screen([l, t]), stage.to_screen([r, b]));
             }
-            ui.painter().image(picture.texture, place, whole, tokens::AS_IT_IS);
+            if stage.held.is_some() {
+                ui.painter().add(stage.askew(picture.texture, comp.size));
+            } else {
+                ui.painter().image(picture.texture, place, whole, tokens::AS_IT_IS);
+            }
         }
         let is_late = picture.is_some_and(|p| p.is_late);
-        if !is_free {
+        if is_flat {
             frame(ui.painter(), sheet.expand(tokens::HAIRLINE), tokens::SQUARE, tokens::BORDER_CONTROL);
             if desk.app.session.view.pixel_grid && !clean {
                 guides::pixels(ui.painter(), &stage, sheet);
@@ -243,24 +262,31 @@ impl Viewer {
         self.tools.type_keys(ui, desk);
         let film_there = self.film.under_pointer(ui);
         desk.probe.is_beside = film_there.is_some();
-        let sampled = self.action.is_none() && picker::sample(ui, desk, film_there.unwrap_or(place));
+        let straight =
+            film_there.or_else(|| stage.as_if_straight(ui.ctx().pointer_latest_pos()?, sheet)).unwrap_or(place);
+        let sampled = self.action.is_none() && picker::sample(ui, desk, straight);
         let hot = if sampled { None } else { self.use_pointer(ui, desk, &stage, &response) };
         if Tools::is_quiet(&desk.app) {
             show_tool(ui, desk, &response);
         }
         if !clean {
-            if !is_free {
+            if is_flat {
                 guides::draw(ui.painter(), &stage, &desk.app.session.view, comp.size);
             }
             self.cropping.show(ui, desk, &stage);
             Tools::draw_under_handles(ui, &desk.app, &stage);
             self.marks(ui, &desk.app, &stage, &response, hot);
+            trace::draw(ui, &desk.app, &stage, &response);
             self.tools.draw(ui, desk, &stage, &response);
-            if !is_free {
+            if is_flat {
                 self.rulers.show(ui, desk, &stage);
             }
             self.tiles(ui, desk, &stage, is_late);
             self.path.show(ui, desk, stage.open);
+            let under_path = stage.open.with_min_y(stage.open.top() + self.path.height()).shrink(tokens::SPACE_2);
+            self.trace_bar.show(ui, desk, under_path);
+            let start = pos2(stage.open.left(), self.trace_bar.bottom(&stage));
+            self.reference.show(ui, desk, start, self.tools.is_busy());
             if is_free {
                 // Under the row of comps.
                 let room = stage.open.shrink(AROUND);
@@ -288,7 +314,10 @@ impl Viewer {
     fn navigate(&mut self, ui: &Ui, desk: &mut Desk, body: Rect, comp: &Comp) -> Stage {
         let is_walking = self.walk(ui, desk, body);
         let view = &desk.app.session.view;
-        let open = rulers::beside(body, view.rulers && !view.clean && desk.app.free_view().is_none());
+        let open = rulers::beside(
+            body,
+            view.rulers && !view.clean && view.trace.hold.is_none() && desk.app.free_view().is_none(),
+        );
         let mut stage = self.camera.stage(ui.ctx(), body, open, comp.size);
         if std::mem::take(&mut self.is_new) {
             self.look(ui, &desk.app, &stage, Zoom::All, open.center());
@@ -305,6 +334,10 @@ impl Viewer {
             return stage;
         }
         match moved(ui, body) {
+            // While he holds a point he looks at the close pictures of it, and turns their cross.
+            Some(Moved::Zoom(times, _)) if self.tools.is_busy() && self.reference.is_seen() => {
+                Reference::turn(desk, times > 1.0);
+            }
             Some(Moved::Zoom(times, at)) => self.camera.zoom_by(ui.ctx(), &stage, times, at),
             Some(Moved::Pan(by)) => self.camera.pan(&stage, by),
             Some(Moved::Time(frames)) => step_time(desk, frames),
@@ -372,7 +405,7 @@ impl Viewer {
         let boxed = desk.app.text_box_to_pull();
         // While he types only the edges of a box are there.
         let hot = hot.filter(|h| desk.app.typing().is_none() || (boxed.is_some() && matches!(h, Kind::Scale(_))));
-        let has_rulers = !clean && desk.app.free_view().is_none();
+        let has_rulers = !clean && desk.app.free_view().is_none() && stage.held.is_none();
         if has_rulers && self.rulers.use_pointer(ui, desk, stage, response, hot.is_none()) {
             return None;
         }

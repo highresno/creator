@@ -5,7 +5,7 @@ use app_project::{CompId, Layer, LayerId, LayerKind, MediaItem, Project};
 use app_render::{Engine, FinishedSmall, Small, SmallJob, SmallPicture, Sources};
 use app_text::Fonts;
 use app_time::Frame;
-use app_ui_kit::{Context, Desk, Thumb, Tones};
+use app_ui_kit::{ClosePicture, Context, Desk, Thumb, Tones};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -34,6 +34,7 @@ enum What {
     Layer(LayerId),
     /// The one its colours are counted in.
     Tones(LayerId),
+    Close(LayerId, Frame),
     Comp(CompId),
 }
 
@@ -41,6 +42,7 @@ fn what(of: Small) -> What {
     match of {
         Small::Layer(layer) => What::Layer(layer),
         Small::Whole(layer, _) => What::Tones(layer),
+        Small::Close(layer, frame, _) => What::Close(layer, frame),
         Small::Comp(comp, _) => What::Comp(comp),
     }
 }
@@ -66,7 +68,7 @@ impl Known {
     fn new(app: &App, of: Small, arrived: u64) -> Option<Self> {
         let project = app.store.project();
         let layer = match of {
-            Small::Layer(id) | Small::Whole(id, _) => Some(project.layer(id)?.clone()),
+            Small::Layer(id) | Small::Whole(id, _) | Small::Close(id, ..) => Some(project.layer(id)?.clone()),
             Small::Comp(comp, _) => project.comp(comp).map(|_| None)?,
         };
         let kind = layer.as_ref().map(|l| &l.kind);
@@ -132,8 +134,10 @@ impl Thumbnails {
         }
         let project = Arc::clone(desk.app.store.project());
         desk.thumbs.keep(|id| project.layer(id).is_some(), |id| project.comp(id).is_some());
+        let close = desk.thumbs.take_wanted_close();
         self.known.retain(|what, _| match what {
             What::Layer(id) | What::Tones(id) => project.layer(*id).is_some(),
+            What::Close(id, frame) => close.contains_key(&(*id, *frame)),
             What::Comp(id) => project.comp(*id).is_some(),
         });
         let mut now = BTreeMap::new();
@@ -141,7 +145,8 @@ impl Thumbnails {
         let frame = desk.app.session.frame;
         let comps = desk.thumbs.take_wanted_comps().into_iter().map(|(id, frame)| Small::Comp(id, frame));
         let whole = tones.into_iter().map(|id| Small::Whole(id, frame));
-        for of in pictures.into_iter().map(Small::Layer).chain(whole).chain(comps) {
+        let near = close.iter().map(|((id, frame), wish)| Small::Close(*id, *frame, wish.area));
+        for of in pictures.into_iter().map(Small::Layer).chain(whole).chain(comps).chain(near) {
             let Some(new) = Known::new(&desk.app, of, arrived) else { continue };
             if !self.known.get(&what(of)).is_some_and(|k| k.is_same(&new)) {
                 now.insert(what(of), new);
@@ -156,8 +161,8 @@ impl Thumbnails {
         if now.is_empty() {
             return self.ask_asset(&desk.app, engine, sources, assets, arrived);
         }
-        // Those that have none are made at once.
-        let is_first = now.keys().any(|key| !self.known.contains_key(key));
+        // Those that have none are made at once, and so is what he looks at from close by while he moves it.
+        let is_first = now.keys().any(|key| matches!(key, What::Close(..)) || !self.known.contains_key(key));
         let rested = self.asked.map_or(REST, |at| at.elapsed());
         if !is_first && rested < REST {
             return ctx.request_repaint_after(REST - rested);
@@ -217,6 +222,10 @@ impl Thumbnails {
         match of {
             Small::Whole(layer, _) => desk.thumbs.put_tones(layer, picture.map(|p| Tones::count(&p.rgba))),
             Small::Layer(layer) => desk.thumbs.put(layer, picture.map(thumb)),
+            Small::Close(layer, frame, area) => {
+                let close = picture.map(|p| ClosePicture::new(ctx, area, p.size, &p.rgba));
+                desk.thumbs.put_close(layer, frame, close);
+            }
             Small::Comp(comp, _) => _ = picture.map(|p| desk.thumbs.put_comp(comp, thumb(p))),
         }
         ctx.request_repaint();

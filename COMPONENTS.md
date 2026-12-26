@@ -172,7 +172,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Whether an effect is a Roto brush to him, and its name and sign | `Project::cutout_of`, `Project::shown_as` | `crates/app_project/src/mask.rs` |
 | Its marks, what a run from the playhead would reach, locking it | `App::cutout_marks`, `cutout_reach`, `switch_cutout_lock` | `crates/app_commands/src/drawing/cutout_runs.rs` |
 | Its padlock, on every row of the effect | `cutouts::padlock` | `crates/app_panels/src/cutouts.rs` |
-| Its two rows in the timeline | `cutout_rows` | `crates/app_panels/src/timeline/cutout_rows.rs` |
+| The row in the timeline of anything worked out over time from marks (a roto, a track): marks, Render backward and forward, how far it is. A new kind is an arm in `run_rows` for its `Thing` | `run_rows::{run_of, commands_of}`, `App::{run_marks, run_parts, run_reach, why_no_run}` | `crates/app_commands/src/run_rows.rs`; drawn in `crates/app_panels/src/timeline/run_rows.rs` |
 | Painting in one frame only | `paint_once` | `crates/app_paint/src/drawings.rs` |
 | How far it is, in words | `cutouts::words` | `crates/app_panels/src/cutouts.rs` |
 | Which frames of which scenes a comp needs, and which are not made yet | `runs`, `SceneLink::not_made` | `crates/app_scenes/src/runs.rs` |
@@ -219,6 +219,10 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A colour to look at or choose | `swatch` | `swatch.rs` |
 | Taking a colour from a picture in a panel | `picker::sample` | `picker/loupe.rs` |
 | The round glass over a picture with the colour under it, for another tool | `picker::glass_over`, `picker::place_on` | `picker/loupe.rs` |
+| A setting that is a number and no value in the project, anywhere: dragged, typed, back to the usual | `number_box::setting` | `number_box.rs` |
+| A part of what a layer shows, sharp, on any frame | `Thumbs::close` | `thumbs.rs` |
+| The track he works on or what he draws on follows, and the place he holds seen from close by | `App::{trace_at_hand, trace_view, close_look, held_still}` | `crates/app_commands/src/traces/` |
+| The comp seen askew while a surface in it is held still | `Stage::holding` | `crates/app_panels/src/viewer/stage.rs` |
 | A number or a colour to set in a menu | `menu_rows::number`, `menu_rows::color`, `menu_rows::color_change` | `menu_rows.rs` |
 | A key as it stands on the keyboard, in a tooltip or a search | `paint::key_badge` | `paint.rs` |
 | A long name on several lines | `paint::lines_of` | `paint.rs` |
@@ -250,6 +254,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The one way to another project, with the question whether to save this one | `Window::leave_for` | `crates/video_app/src/going.rs` |
 | A row that is not a value of the project | `rows::plain` | `rows.rs` |
 | A button with words | `buttons::word_button` | `buttons.rs` |
+| A button with an icon and a word, in a bar | `Button::words`, `Button::wide`, with `command_button` | `buttons.rs` |
 | How far something has come | `paint::progress` | `paint.rs` |
 | A round button in the corner of the top bar, with a dot for something new | `buttons::round` | `buttons.rs` |
 | Dims all behind a window that must be answered first | `dialog::veil` | `dialog.rs` |

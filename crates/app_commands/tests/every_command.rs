@@ -19,8 +19,9 @@ mod files;
 #[path = "every_command/paint.rs"]
 mod paint;
 use files::{
-    add_cutout, add_cutouts, add_files, add_film, add_films, add_scenes, add_sounds, add_these, add_timed, handed_out,
-    lock_first, pick_time_points, point_at_the_jump,
+    add_cutout, add_cutouts, add_cutouts_ahead, add_files, add_film, add_films, add_locked_cutouts, add_nudged_corner,
+    add_scenes, add_sounds, add_these, add_timed, add_traces, handed_out, lock_first, pick_time_points,
+    point_at_the_jump,
 };
 use paint::{add_paint, with_paintings};
 
@@ -444,14 +445,11 @@ const SCENES: &[Scene] = &[
     }),
     ("a cutout that could not be made", &["comp.new"], add_cutout),
     ("after where he painted on a film", &["comp.new"], |a| add_cutouts(a, 2)),
-    ("before where he painted on a film", &["comp.new"], |a| {
-        add_cutouts(a, 2);
-        a.go_to(Frame(2));
-    }),
-    ("locked cutouts", &["comp.new"], |a| {
-        add_cutouts(a, 2);
-        run(a, "cutout.lock");
-    }),
+    ("before where he painted on a film", &["comp.new"], add_cutouts_ahead),
+    ("locked cutouts", &["comp.new"], add_locked_cutouts),
+    ("a new track", &["comp.new"], |a| add_traces(a, 1, false)),
+    ("tracks that are followed", &["comp.new"], |a| add_traces(a, 2, true)),
+    ("a corner of a track he moves with the keys", &["comp.new"], add_nudged_corner),
     ("3D scenes, no program can be reached", &["comp.new"], |a| {
         add_scenes(a);
         a.scenes = Default::default();
@@ -602,9 +600,10 @@ type Seen = (Arc<Project>, app_commands::Session, [String; 5], app_commands::Lib
 fn look(app: &App) -> Seen {
     let kept = [
         format!(
-            "{} {}",
+            "{} {} {}",
             app.requests.len() + app.file_requests.len() + app.notices.len(),
-            app.scenes.asked() + app.cutouts.asked()
+            app.scenes.asked() + app.cutouts.asked(),
+            app.selected().iter().filter(|l| app.traces.is_busy(l.id)).count()
         ),
         format!("{:?} {:?}", app.copied_clips, app.copied_effects),
         format!("{:?} {:?} {:?}", app.copied_keys, app.copied_eases, app.shelf.eases),
@@ -713,6 +712,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         (&["comp.new"], |a| add_timed(a, 4), &[], nothing),
         (&["comp.new"], |a| add_cutouts(a, 4), &[], nothing),
         (&["comp.new"], |a| add_cutouts(a, 4), &["cutout.lock"], nothing),
+        (&["comp.new"], |a| add_traces(a, 3, true), &[], nothing),
         (&["comp.new"], |a| add_timed(a, 4), &["speed.jump"], point_at_the_jump),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "part.copy"], nothing),
         (

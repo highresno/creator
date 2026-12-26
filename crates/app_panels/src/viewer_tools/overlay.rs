@@ -34,14 +34,17 @@ pub(super) struct Overlay<'a> {
 impl Overlay<'_> {
     /// The lines of the open layer or mask, and the points of what is picked in it.
     pub fn shapes(&self, app: &App) {
-        let Some(holder) = app.holder().filter(|_| !app.is_stroke_dragged()) else { return };
+        let is_away = app.is_stroke_dragged() || app.hides_shapes();
+        let Some(holder) = app.holder().filter(|_| !is_away) else { return };
         let tool = app.session.view_tool;
         let draws = tool.is_form() || matches!(tool, ViewTool::Pen | ViewTool::Direct);
         let picked = app.picked_shapes(holder);
         let in_mask = matches!(holder, Thing::Mask(_));
+        // What is followed is seen for as long as he works on it.
+        let is_seen = in_mask || draws || app.trace_view().is_some_and(|v| app.is_on_trace(&v));
         let shapes = app.tool_shapes(holder);
         let place = app.holder_matrix(holder);
-        for shape in shapes.iter().filter(|s| in_mask || draws || picked.contains(&s.id())) {
+        for shape in shapes.iter().filter(|s| is_seen || picked.contains(&s.id())) {
             let color = if picked.contains(&shape.id()) { tokens::accent() } else { tokens::TEXT_MUTED };
             self.line(&shape.values.outline(), &place, color);
             if in_mask {

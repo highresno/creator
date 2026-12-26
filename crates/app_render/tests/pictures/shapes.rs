@@ -1,7 +1,12 @@
 //! Effects that move, cut, spread or make pictures: where things end up.
 
+use super::graphs::Graph;
 use super::scene::{Scene, near};
-use app_project::{Thing, Value};
+use app_geom::Mat3;
+use app_project::content::{FoundPose, Trace};
+use app_project::schema::{PIN_TRACE, TRACED};
+use app_project::{LayerId, LayerKind, MediaFacts, MediaKind, Thing, Value};
+use app_time::{Fps, Frame};
 
 const WHITE: [f64; 4] = [1.0; 4];
 
@@ -53,6 +58,58 @@ fn transform_moves_turns_and_scales_from_the_middle_of_the_layer() {
 fn a_layer_moved_far_by_its_effect_is_still_there() {
     let (mut scene, _) = square("transform", &[pair("position", 38.0, 0.0)]);
     there(&mut scene, &[(80, 50, 1.0), (96, 50, 1.0), (76, 50, 0.0)]);
+}
+
+/// A track on a film as large as the comp, with a surface from 20 to 60 that is 10 further to the right in frame 1.
+fn surface(scene: &mut Scene) -> LayerId {
+    let size = scene.store.project().comp(scene.comp).unwrap().size;
+    let facts = MediaFacts { kind: MediaKind::Video, size, fps: Some(Fps::FPS_25), seconds: 2.0, has_sound: false };
+    let media = scene.edit(|e| Ok(e.add_media("a", "/nowhere/a.mov", facts)));
+    let film = scene.add(LayerKind::Video { media });
+    let trace = scene.add(LayerKind::Trace);
+    scene.edit(|e| e.set_parent(trace, Some(film), Frame(0)));
+    let known = Trace {
+        base: Some(0),
+        found: [(1, FoundPose { at: Mat3::moved([10.0, 0.0]).into(), sure: 1.0 })].into(),
+        surface: Some([[20.0, 20.0], [60.0, 20.0], [60.0, 60.0], [20.0, 60.0]]),
+        ..Trace::default()
+    };
+    scene.set(Thing::Layer(trace), TRACED, Value::Trace(known.into()));
+    trace
+}
+
+#[test]
+fn corner_pin_lays_a_layer_on_the_surface_of_a_track_wherever_the_layer_is() {
+    let on_surface = [(23, 23, 1.0), (57, 57, 1.0), (17, 40, 0.0), (63, 40, 0.0), (40, 63, 0.0)];
+    let later = [(33, 23, 1.0), (67, 57, 1.0), (27, 40, 0.0), (73, 40, 0.0)];
+    let look = |scene: &mut Scene| {
+        there(scene, &on_surface);
+        scene.frame = 1.0;
+        there(scene, &later);
+        scene.frame = 0.0;
+    };
+    let (mut scene, effect) = square("corner_pin", &[]);
+    let trace = surface(&mut scene);
+    scene.set(effect, PIN_TRACE, Value::Ref(Some(Thing::Layer(trace))));
+    look(&mut scene);
+    let Thing::Item(item) = effect else { panic!() };
+    let layer = scene.store.project().holder(item).unwrap();
+    scene.set(layer, "position", Value::Pair([80.0, 10.0]));
+    scene.set(layer, "rotation", Value::Number(30.0));
+    look(&mut scene);
+    // What he writes comes on top: in the pixels of the layer.
+    scene.set(layer, "rotation", Value::Number(0.0));
+    scene.set(effect, "pin_top_left", Value::Pair([-10.0, -10.0]));
+    there(&mut scene, &[(13, 13, 1.0), (57, 57, 1.0), (63, 40, 0.0)]);
+
+    // The same as a node.
+    let mut scene = Scene::of([100, 100]);
+    let layer = scene.square(20.0, WHITE);
+    let trace = surface(&mut scene);
+    let mut g = Graph::on_layer(scene, layer);
+    let node = g.add("corner_pin", &[(PIN_TRACE, Value::Ref(Some(Thing::Layer(trace))))]);
+    g.chain(&[node]);
+    look(&mut g.scene);
 }
 
 #[test]

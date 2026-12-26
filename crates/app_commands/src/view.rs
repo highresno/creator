@@ -144,6 +144,7 @@ pub struct ViewSettings {
     pub onion: bool,
     pub ruler_guides_locked: bool,
     pub camera_picture: CameraPicture,
+    pub trace: crate::TraceSettings,
     /// The ruler guide that is picked. May be gone; ask `App::picked_guide`.
     #[serde(skip)]
     pub picked_guide: Option<RulerGuideId>,
@@ -163,6 +164,7 @@ impl Default for ViewSettings {
             onion: false,
             ruler_guides_locked: false,
             camera_picture: CameraPicture::default(),
+            trace: crate::TraceSettings::default(),
             picked_guide: None,
         }
     }

@@ -5,7 +5,7 @@ use super::found::{in_box, nearer_end, razor};
 use super::rows::Rows;
 use super::sight::{Hit, Sight};
 use super::view::nearest;
-use super::{cutout_rows, fades, time_row, volume};
+use super::{fades, run_rows, time_row, volume};
 use app_commands::cuts::{Becomes, Cut, End, at_source_end, plan};
 use app_commands::{App, Clip, OnTime, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
 use app_project::{Address, Axis, KeyId, LayerId, MarkerId, Span, Thing};
@@ -323,8 +323,8 @@ impl Hand {
             // Beside the line he looks at that time.
             desk.app.go_to(app_time::Frame(sight.frame(press.at.x).round() as i64));
         }
-        cutout_rows::pick_effect(&mut desk.app, sight, press.at);
-        if let (Hit::Row(_), Some(mark)) = (&press.hit, cutout_rows::mark_at(&desk.app, sight, press.at)) {
+        run_rows::pick_effect(&mut desk.app, sight, press.at);
+        if let (Hit::Row(_), Some(mark)) = (&press.hit, run_rows::mark_at(&desk.app, sight, press.at)) {
             desk.app.session.playing = false;
             desk.app.go_to(mark);
         }
@@ -415,7 +415,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
     let boxes = beside || ctrl && !matches!(hit, Hit::End(..) | Hit::Fade(_) | Hit::Marker(_) | Hit::MarkerEnd(_));
     if !was_picked && !boxes && !ctrl {
         pick(app, &hit, more);
-        cutout_rows::pick_effect(app, sight, at);
+        run_rows::pick_effect(app, sight, at);
     }
     let doing = match &hit {
         _ if boxes => Doing::Box { was: before.clone(), adds: more, to: (0.0, 0.0) },

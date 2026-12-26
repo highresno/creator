@@ -34,6 +34,17 @@ Several shapes and places of his own are on the same track. What goes past is le
   is close by.
 - It runs on the processor. No model, nothing to fetch, and nothing with a licence.
 
+## How he works on it
+
+- A bar over the picture while a track, or something that follows one, is picked. Every button has its icon and its word (Magnus asked for
+  both, against the usual icons alone).
+- The four corners put the track right. With **Surface** on they only lay the surface, and the track never changes.
+- **Hold still** draws the finished comp askew in the viewer, so the surface stands where it stood. Everything over the picture goes through
+  `Stage`, so handles, shapes and hits follow by themselves. While he drags it is frozen, or what he drags would run from the pointer.
+- **Reference** shows the place he holds from close by in the last frame he vouched for, now, and in the next one. It is a part of the film
+  without effects, asked for with `Thumbs::close`. It lies where he puts it in the window and never follows the pointer.
+- Effects with a Track field use the surface: Corner Pin is the first. The first Render lays one around what is drawn.
+
 Measured on films made here, at 640 x 360 with noise and a light that slides: middle 0.03, at most 0.08 pixels off over 40 frames. Real
 films are not tried yet.
 

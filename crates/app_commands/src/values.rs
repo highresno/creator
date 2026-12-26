@@ -10,7 +10,9 @@ use crate::text_place::Stays;
 use crate::value_rows::owners_on;
 use crate::view::Operation;
 use app_project::schema::Tie;
-use app_project::{Address, Comp, CompId, Driver, Edit, EditError, Layer, Prop, Thing, ThingKind, Value, ValueKind};
+use app_project::{
+    Address, Comp, CompId, Driver, Edit, EditError, Layer, LayerKind, Prop, Thing, ThingKind, Value, ValueKind,
+};
 use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 
@@ -238,6 +240,10 @@ impl App {
                 let fits = |l: &Layer| crate::space_cmds::may_be_faced(project, &self.same_value(at), l);
                 let all = comp.into_iter().flat_map(|c| c.draw_order().into_iter().rev());
                 all.filter(|l| fits(l)).map(|l| Thing::Layer(l.id)).filter(|l| Some(*l) != holder).collect()
+            }
+            ThingKind::Trace => {
+                let all = comp.into_iter().flat_map(|c| c.draw_order().into_iter().rev());
+                all.filter(|l| l.kind == LayerKind::Trace).map(|l| Thing::Layer(l.id)).collect()
             }
             ThingKind::Mask | ThingKind::Painting => {
                 let wanted = if kind == ThingKind::Mask { DrawnKind::Mask } else { DrawnKind::Painting };

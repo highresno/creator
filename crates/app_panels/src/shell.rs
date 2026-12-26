@@ -208,6 +208,11 @@ impl Shell {
         self.viewer.zoom()
     }
 
+    /// Where a point of the comp is on the screen. `None` = the viewer is not seen.
+    pub fn seen_at(&self, at: app_geom::Point) -> Option<app_ui_kit::Pos2> {
+        self.viewer.seen_at(at)
+    }
+
     /// The panels that are seen, and where. From the picture he sees now.
     pub fn panels(&self) -> Vec<(Panel, Rect)> {
         self.docking.shown().to_vec()

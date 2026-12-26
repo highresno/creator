@@ -2424,3 +2424,4 @@ effect.lens_flare.mask_feather
 effect.lens_flare.mask_invert
 effect.lens_flare.mask_opacity
 unit=nanometers
+effect.corner_pin.pin_trace

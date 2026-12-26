@@ -44,11 +44,13 @@ pub mod window_frame;
 
 pub use brand::brand;
 pub use desk::Desk;
+pub use egui::epaint::Vertex;
 pub use egui::{
-    Align, Align2, Area, Color32, Context, CursorIcon, Id, LayerId, Order, Painter, PointerButton, Pos2, Rect,
-    Response, Sense, Shape, Stroke, StrokeKind, TextureId, Ui, UiBuilder, Vec2, ViewportBuilder, pos2, vec2,
+    Align, Align2, Area, Color32, Context, CursorIcon, Id, LayerId, Mesh, Order, Painter, PointerButton, Pos2, Rect,
+    Response, Sense, Shape, Stroke, StrokeKind, TextureHandle, TextureId, Ui, UiBuilder, Vec2, ViewportBuilder, pos2,
+    vec2,
 };
-pub use thumbs::{NodePicture, Thumb, Thumbs, Tones};
+pub use thumbs::{ClosePicture, CloseWish, NodePicture, Thumb, Thumbs, Tones};
 
 /// Fonts, colours of what egui draws by itself, and how fast tooltips come. Once, when the window opens.
 pub fn install(ctx: &Context) {

@@ -2,20 +2,21 @@
 
 use super::clips::{Lit, draw_key};
 use super::curves;
-use super::cutout_rows;
 use super::names::colored;
 use super::parts;
 use super::rows::{Holds, on_track};
+use super::run_rows;
 use super::sight::{Clip, Sight};
 use super::time_row;
 use super::volume;
 use super::waves::{self, Look};
 use super::ways::Ways;
-use app_commands::value_rows::{RowGroup, ValueRow, has_speaker, is_of_cutout, is_volume};
+use app_commands::run_rows::is_worked_out;
+use app_commands::value_rows::{RowGroup, ValueRow, has_speaker, is_volume};
 use app_commands::value_search::group_code;
 use app_commands::{DrawnKind, OnTime};
 use app_project::schema::{Control, GRAPH_EFFECT, Unit};
-use app_project::{Address, Family, ItemId, KeyId, Thing};
+use app_project::{Address, Family, KeyId, Thing};
 use app_time::Frame;
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::fields::{Columns, Field, code, control, stopwatch};
@@ -230,8 +231,8 @@ fn value(
     rect: Rect,
     hovered: bool,
 ) {
-    if let (RowGroup::Part(effect), true) = (group, is_of_cutout(desk.app.store.project(), at)) {
-        return cutout_value(ui, desk, sight, clip, (at, effect, inside), rect, hovered);
+    if is_worked_out(desk.app.store.project(), at) {
+        return worked_out(ui, desk, sight, clip, (at, group, inside), rect, hovered);
     }
     let Some(spec) = desk.app.store.project().spec(at) else { return };
     let indent = if inside { tokens::ICON_SMALL } else { 0.0 };
@@ -308,25 +309,26 @@ fn value(
     }
 }
 
-/// What he has painted on a cutout, or put right by hand: marks to go between, no field.
-fn cutout_value(
+/// What is worked out from his marks, or put right by hand: marks to go between, no field.
+fn worked_out(
     ui: &mut Ui,
     desk: &mut Desk,
     sight: &Sight,
     clip: &Clip,
-    (at, effect, inside): (&Address, ItemId, bool),
+    (at, group, inside): (&Address, RowGroup, bool),
     rect: Rect,
     hovered: bool,
 ) {
     let left = rect.left() + tokens::SPACE_2 + if inside { tokens::ICON_SMALL } else { 0.0 };
     let mut parts = of_layer(desk, sight, clip);
-    if !inside {
-        parts.push(of_group(desk, clip, RowGroup::Part(effect)));
+    if let (RowGroup::Part(_), false) = (group, inside) {
+        parts.push(of_group(desk, clip, group));
     }
     let is_fix = desk.app.store.project().is_fixes(at);
-    parts.push((None, app_labels::text(if is_fix { "shape.fixes" } else { "param.hints" }).to_owned()));
+    let name = if is_fix { "shape.fixes".to_owned() } else { format!("param.{}", at.param.as_str()) };
+    parts.push((None, app_labels::text(&name).to_owned()));
     let color = if hovered { tokens::TEXT } else { tokens::TEXT_MUTED };
-    let right = cutout_rows::buttons(ui, desk, clip, (at, effect), rect);
+    let right = run_rows::buttons(ui, desk, clip, (at, group), rect);
     names(ui, desk, &parts, rect.with_min_x(left + 28.0).with_max_x(right - tokens::SPACE_1), color);
 }
 
@@ -433,8 +435,8 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, lit: &Lit) {
                 ui.painter().rect_filled(line, tokens::RADIUS_SMALL, color);
             }
             ValueRow::Group { .. } | ValueRow::Time => {}
-            ValueRow::Value { at, .. } if is_of_cutout(desk.app.store.project(), at) => {
-                cutout_rows::lane(ui, desk, sight, (clip, at, strip), lit);
+            ValueRow::Value { at, .. } if is_worked_out(desk.app.store.project(), at) => {
+                run_rows::lane(ui, desk, sight, (clip, at, strip), lit);
             }
             ValueRow::Value { at, .. } => {
                 let is_line = sight.lines().any(|(_, line, _)| line == at);

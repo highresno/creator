@@ -3,7 +3,10 @@
 
 mod brush;
 mod overlay;
+pub mod trace;
 mod typing;
+
+pub use trace::{Reference, TraceBar};
 
 use crate::viewer::stage::Stage;
 use app_commands::{App, DragView, Edges, Pointer, Pressed, ToolDrag, Under, ViewTool};

@@ -4,7 +4,7 @@
 use super::covered::{Piece, pieces, runs};
 use super::rows::{Holds, Row, Rows, is_unfolded};
 use super::view::View;
-use super::{cutout_rows, fades, time_row, volume, ways};
+use super::{fades, run_rows, time_row, volume, ways};
 use app_commands::cuts::{Becomes, Cut, End};
 use app_commands::eases::has_a_way;
 use app_commands::value_rows::{ValueRow, has_speaker};
@@ -376,7 +376,7 @@ impl Sight {
             }
             let (layer, keys) = (clip.layer.id, self.keys(clip, value));
             if self.project.is_fixes(value) {
-                return cutout_rows::hit(self, clip, value, at);
+                return run_rows::hit(self, clip, value, at);
             }
             if let Some(key) = self.nearest_key(keys, at.x) {
                 return Hit::Key { layer, key: key.id, frame: key.frame };

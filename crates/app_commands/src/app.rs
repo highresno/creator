@@ -22,6 +22,7 @@ use crate::routes::Routes;
 use crate::scenes::Scenes;
 use crate::shelf::Shelf;
 use crate::timeline::{CopiedClips, Timeline};
+use crate::traces::Traces;
 use crate::typing::Typing;
 use crate::value_search::SavedSearch;
 use crate::view_cmds::USE_AGX;
@@ -74,6 +75,8 @@ pub struct Session {
     pub free: BTreeMap<CompId, FreeView>,
     /// Picked points of the picked shapes. May hold points that are gone; ask [`App::picked_points`].
     pub points: BTreeMap<ItemId, BTreeSet<PointAt>>,
+    /// The corner of the track he works on that is picked. Ask [`App::picked_grip`].
+    pub trace_corner: Option<usize>,
     /// The line the pen adds to. Ask [`App::growing`].
     pub growing: Option<ItemId>,
     /// How many steps there were before the pen began on a new shape.
@@ -119,8 +122,8 @@ pub struct Pointed {
     pub layer: Option<LayerId>,
     /// It is in the row with the time of a clip.
     pub time: Option<(LayerId, crate::OnTime)>,
-    /// It is on the button that works this cutout out again, that way.
-    pub run: Option<(ItemId, app_project::content::HintWay)>,
+    /// It is on the button that works this out from the playhead, that way.
+    pub run: Option<(Thing, app_project::content::HintWay)>,
     /// A handle of a fade.
     pub fade: Option<OnFade>,
     /// The lower edge of this row in the timeline, by which it is made higher.
@@ -404,6 +407,8 @@ pub struct App {
     pub scenes: Scenes,
     /// What is cut out of films.
     pub cutouts: Cutouts,
+    /// What is followed through films.
+    pub traces: Traces,
     /// Films he has found again, while the others that are missing are looked for beside them.
     pub(crate) relinking: std::collections::VecDeque<crate::arrivals::Relinking>,
     /// The project whose files are watched.

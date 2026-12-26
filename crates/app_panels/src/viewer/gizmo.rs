@@ -505,7 +505,7 @@ mod tests {
 
     fn stage(zoom: f64) -> Stage {
         let body = Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 1000.0));
-        Stage { body, open: body, corner: Pos2::ZERO, zoom, pixels_per_point: 1.0 }
+        Stage { body, open: body, corner: Pos2::ZERO, zoom, pixels_per_point: 1.0, held: None }
     }
 
     /// 200 x 100 with its corner at 300, 300.

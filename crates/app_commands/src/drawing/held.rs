@@ -7,7 +7,7 @@ use crate::places::{around, follows};
 use crate::{App, ViewTool, Way};
 use app_geom::{Mat3, NEAREST, Point, tenths};
 use app_path::{PointAt, move_points, outline, outline_bounds};
-use app_project::{Address, Edit, EditError, Expressions, ItemId, LayerId, Thing, Value};
+use app_project::{Address, Edit, EditError, Expressions, ItemId, LayerId, LayerKind, Thing, Value};
 use app_time::Frame;
 use kurbo::{Affine, Rect};
 use std::collections::BTreeSet;
@@ -107,9 +107,25 @@ impl App {
         matches!(self.holder(), Some(Thing::Layer(_))) && self.targets().len() > 1
     }
 
+    /// A track lies where the film is: only what is drawn on it can be moved.
+    pub(super) fn is_trace(&self, holder: Thing) -> bool {
+        let Thing::Layer(id) = holder else { return false };
+        self.store.project().layer(id).is_some_and(|l| l.kind == LayerKind::Trace)
+    }
+
+    /// The film of the track he works on.
+    pub(super) fn traced_film(&self) -> Option<LayerId> {
+        let holder = self.holder().filter(|h| self.is_trace(*h))?;
+        let Thing::Layer(trace) = holder else { return None };
+        self.store.project().layer(trace)?.parent
+    }
+
     /// With Selection a drag on a shape of the open layer moves layers: only one or some of several shapes go by themselves.
     pub(super) fn moves_layers(&self) -> bool {
         let Some(holder) = self.holder() else { return false };
+        if self.is_trace(holder) {
+            return false;
+        }
         let (all, picked) = (self.shape_items(holder).len(), self.picked_shapes(holder).len());
         self.has_drawings() || all == 1 || picked == 0 || picked == all
     }
@@ -117,7 +133,8 @@ impl App {
     /// A vector layer that has one shape, or of which all are picked. Then he means the layer: it is moved and turned,
     /// so its anchor comes along. It is the shapes that grow, around that anchor, for then the stroke stays as wide.
     fn held_drawing(&self) -> Option<Held> {
-        let holder = self.holder().filter(|h| matches!(h, Thing::Layer(_)) && !self.has_drawings())?;
+        let is_drawing = |h: &Thing| matches!(h, Thing::Layer(_)) && !self.is_trace(*h) && !self.has_drawings();
+        let holder = self.holder().filter(is_drawing)?;
         let all: Vec<_> = self.shape_items(holder).iter().map(|s| s.id).collect();
         (all.len() == 1 || (!all.is_empty() && self.picked_shapes(holder).len() == all.len())).then_some(())?;
         let layer = self.held_layers()?;

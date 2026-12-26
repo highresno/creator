@@ -215,6 +215,21 @@ pub const BINDINGS: &[KeyBinding] = &[
     timeline("Alt+Shift+→", "layer.nudge_right_10"),
     timeline("←", "time.prev_frame"),
     timeline("→", "time.next_frame"),
+    // Beside the arrows (Magnus 2026-12-26), so that he can go on in time while those move a point.
+    KeyBinding { key: "PageUp", panels: LAYER_PANELS, command: "time.prev_frame" },
+    KeyBinding { key: "PageDown", panels: LAYER_PANELS, command: "time.next_frame" },
+    viewer("←", "nudge.left"),
+    viewer("Shift+←", "nudge.left_10"),
+    viewer("Ctrl+←", "nudge.left_fine"),
+    viewer("→", "nudge.right"),
+    viewer("Shift+→", "nudge.right_10"),
+    viewer("Ctrl+→", "nudge.right_fine"),
+    viewer("↑", "nudge.up"),
+    viewer("Shift+↑", "nudge.up_10"),
+    viewer("Ctrl+↑", "nudge.up_fine"),
+    viewer("↓", "nudge.down"),
+    viewer("Shift+↓", "nudge.down_10"),
+    viewer("Ctrl+↓", "nudge.down_fine"),
     timeline("Shift+←", "time.back_10"),
     timeline("Shift+→", "time.forward_10"),
     timeline("Home", "time.start"),
@@ -516,7 +531,9 @@ mod tests {
                 assert!(same_key <= 1, "{} does two things in {}", b.key, panel.code());
             }
             let keys = BINDINGS.iter().filter(|o| o.command == b.command).count();
-            assert!(keys == 1 || b.command.ends_with(".delete"), "{} has {keys} keys", b.command);
+            // He has asked for two keys on these.
+            let has_two = b.command.ends_with(".delete") || matches!(b.command, "time.prev_frame" | "time.next_frame");
+            assert!(keys == 1 || has_two, "{} has {keys} keys", b.command);
         }
     }
 }

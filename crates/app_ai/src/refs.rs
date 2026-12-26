@@ -27,7 +27,7 @@ fn made(kind: ThingKind, number: u64) -> Thing {
     match kind {
         ThingKind::Comp => Thing::Comp(AnyId::from_number(number)),
         ThingKind::Track => Thing::Track(AnyId::from_number(number)),
-        ThingKind::Layer => Thing::Layer(AnyId::from_number(number)),
+        ThingKind::Layer | ThingKind::Trace => Thing::Layer(AnyId::from_number(number)),
         ThingKind::Item => Thing::Item(AnyId::from_number(number)),
         ThingKind::Mask | ThingKind::Painting => Thing::Mask(AnyId::from_number(number)),
         ThingKind::Graph => Thing::Graph(AnyId::from_number(number)),

@@ -1,8 +1,8 @@
 //! Where the comp is on the screen, and looking at it from nearer or further away.
 
 use app_commands::places::Bounds;
-use app_geom::Point;
-use app_ui_kit::{Context, Pos2, Rect, Vec2, pos2, vec2};
+use app_geom::{Mat3, Point};
+use app_ui_kit::{Context, Mesh, Pos2, Rect, TextureId, Vec2, Vertex, pos2, tokens, vec2};
 
 /// Room on each side of the comp when it is fitted, as a part of the panel.
 const MARGIN: f32 = 0.06;
@@ -25,16 +25,52 @@ pub struct Stage {
     /// Points on the screen for each pixel of the comp.
     pub zoom: f64,
     pub pixels_per_point: f32,
+    /// A surface in it is held still, so the comp lies askew: from there to where it is seen, and back.
+    pub held: Option<[Mat3; 2]>,
 }
 
+/// So many pieces each way the comp is drawn in when it lies askew.
+const PIECES: u16 = 32;
+
 impl Stage {
-    pub fn to_screen(self, [x, y]: Point) -> Pos2 {
+    pub fn to_screen(self, at: Point) -> Pos2 {
+        let [x, y] = self.held.map_or(at, |[there, _]| there.point(at));
         self.corner + vec2((x * self.zoom) as f32, (y * self.zoom) as f32)
     }
 
     pub fn to_comp(self, at: Pos2) -> Point {
         let by = at - self.corner;
-        [f64::from(by.x) / self.zoom, f64::from(by.y) / self.zoom]
+        let at = [f64::from(by.x) / self.zoom, f64::from(by.y) / self.zoom];
+        self.held.map_or(at, |[_, back]| back.point(at))
+    }
+
+    #[must_use]
+    pub fn holding(self, held: Option<Mat3>) -> Self {
+        Self { held: held.and_then(|there| Some([there, there.inverse()?])), ..self }
+    }
+
+    /// Where the comp would lie if it were straight and had the same under this point. `None` = it is straight.
+    pub fn as_if_straight(self, at: Pos2, sheet: Rect) -> Option<Rect> {
+        self.held?;
+        let there = Self { held: None, ..self }.to_screen(self.to_comp(at));
+        there.is_finite().then(|| sheet.translate(at - there))
+    }
+
+    /// The picture of the comp, askew as it lies.
+    pub fn askew(self, picture: TextureId, [w, h]: [u32; 2]) -> Mesh {
+        let mut mesh = Mesh::with_texture(picture);
+        let row = u32::from(PIECES) + 1;
+        let part = |n: u16| f64::from(n) / f64::from(PIECES);
+        for (x, y) in (0..=PIECES).flat_map(|y| (0..=PIECES).map(move |x| (part(x), part(y)))) {
+            let pos = self.to_screen([x * f64::from(w), y * f64::from(h)]);
+            mesh.vertices.push(Vertex { pos, uv: pos2(x as f32, y as f32), color: tokens::AS_IT_IS });
+        }
+        // What is behind who looks has no place.
+        let is_there = |n: u32| mesh.vertices.get(n as usize).is_some_and(|v| v.pos.is_finite());
+        let squares = (0..row - 1).flat_map(|y| (0..row - 1).map(move |x| y * row + x));
+        let squares = squares.filter(|a| [*a, a + 1, a + row, a + row + 1].into_iter().all(is_there));
+        mesh.indices = squares.flat_map(|a| [a, a + 1, a + row, a + 1, a + row, a + row + 1]).collect();
+        mesh
     }
 
     /// In the middle of a pixel, so a thin line is one pixel wide and sharp.
@@ -49,7 +85,7 @@ impl Stage {
     }
 
     pub fn sheet(&self, [w, h]: [u32; 2]) -> Rect {
-        Rect::from_min_max(self.corner, self.to_screen([f64::from(w), f64::from(h)]))
+        Rect::from_min_size(self.corner, vec2((f64::from(w) * self.zoom) as f32, (f64::from(h) * self.zoom) as f32))
     }
 }
 
@@ -129,7 +165,7 @@ impl Camera {
         let zoom = self.view.zoom / pixels;
         let corner = body.center() - self.view.center * zoom;
         let corner = (corner * pixels).round() / pixels;
-        Stage { body, open, corner, zoom: f64::from(zoom), pixels_per_point: pixels }
+        Stage { body, open, corner, zoom: f64::from(zoom), pixels_per_point: pixels, held: None }
     }
 
     /// Pixels on the screen for each pixel of the comp, where it is going.

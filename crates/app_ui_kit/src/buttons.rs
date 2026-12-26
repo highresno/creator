@@ -22,6 +22,8 @@ pub enum Look {
 
 pub struct Button<'a> {
     pub icon: &'a str,
+    /// After the icon, when it stands for itself in a bar.
+    pub words: &'a str,
     pub look: Look,
     pub on: bool,
     pub icon_size: f32,
@@ -30,7 +32,7 @@ pub struct Button<'a> {
 
 impl<'a> Button<'a> {
     pub fn new(icon: &'a str) -> Self {
-        Self { icon, look: Look::Plain, on: false, icon_size: tokens::ICON, color: tokens::TEXT_MUTED }
+        Self { icon, words: "", look: Look::Plain, on: false, icon_size: tokens::ICON, color: tokens::TEXT_MUTED }
     }
 
     #[must_use]
@@ -54,14 +56,38 @@ impl<'a> Button<'a> {
         Self { color, ..self }
     }
 
+    #[must_use]
+    pub fn words(self, words: &'a str) -> Self {
+        Self { words, ..self }
+    }
+
+    /// How wide it is with its words.
+    pub fn wide(&self, painter: &Painter) -> f32 {
+        2.0 * tokens::SPACE_2 + self.icon_size + WORDS_GAP + width(painter, self.words, Type::Menu)
+    }
+
     pub fn show(self, ui: &Ui, id: Id, rect: Rect) -> Response {
         let response = ui.interact(rect, id, Sense::click());
         let hover = response.hovered() && ui.is_enabled();
         let color = ground(ui, rect, self.look, self.on, hover).unwrap_or(self.color);
         let color = if ui.is_enabled() { color } else { tokens::faded(color, tokens::DISABLED) };
-        icon(ui.painter(), self.icon, rect.center(), self.icon_size, color);
+        if self.words.is_empty() {
+            icon(ui.painter(), self.icon, rect.center(), self.icon_size, color);
+        } else {
+            icon_and_words(ui.painter(), rect, (self.icon, self.icon_size), self.words, color);
+        }
         response
     }
+}
+
+const WORDS_GAP: f32 = 6.0;
+
+/// Beside each other, from the left. Gives where the words end.
+pub fn icon_and_words(painter: &Painter, rect: Rect, (sign, size): (&str, f32), words: &str, color: Color32) -> f32 {
+    let left = rect.left() + tokens::SPACE_2;
+    icon(painter, sign, pos2(left + size / 2.0, rect.center().y), size, color);
+    let place = rect.with_min_x(left + size + WORDS_GAP);
+    text_in(painter, place, Align2::LEFT_CENTER, words, Type::Menu, color).right()
 }
 
 /// What lies under the icon or the word of a button. Gives the colour for them when it is not their usual one.

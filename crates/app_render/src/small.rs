@@ -22,6 +22,8 @@ pub enum Small {
     Layer(LayerId),
     /// All of the layer on this frame, in a square.
     Whole(LayerId, Frame),
+    /// A part of the layer on this frame, a texel for each of its pixels: left, top, right and bottom.
+    Close(LayerId, Frame, [i32; 4]),
     /// A comp in its own shape.
     Comp(CompId, Frame),
 }
@@ -34,6 +36,18 @@ pub struct SmallPicture {
     pub is_see_through: bool,
 }
 
+/// How a layer lies in its small picture. The number = the side of a square.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum How {
+    Filled(u32),
+    Whole(u32),
+    /// From this place, so large, a texel for each pixel.
+    Close([f64; 2], [u32; 2]),
+}
+
+/// No close picture is wider: that is a whole screen.
+const MOST_CLOSE: u32 = 4096;
+
 impl Renderer {
     /// `side` = that of the square, and about the longest of a comp. `None` = it has nothing to show, or its file has not been read yet
     /// ([`Renderer::is_waiting`]).
@@ -44,9 +58,15 @@ impl Renderer {
         side: u32,
         sources: &Sources,
     ) -> Result<Option<SmallPicture>, RenderError> {
-        let (id, whole_on) = match of {
-            Small::Layer(layer) => (layer, None),
-            Small::Whole(layer, frame) => (layer, Some(frame)),
+        let of = match of {
+            Small::Layer(layer) => (layer, None, How::Filled(side)),
+            Small::Whole(layer, frame) => (layer, Some(frame), How::Whole(side)),
+            Small::Close(layer, frame, [l, t, r, b]) => {
+                let wide =
+                    |from: i32, to: i32| u32::try_from(to.saturating_sub(from)).unwrap_or(0).clamp(1, MOST_CLOSE);
+                let how = How::Close([l, t].map(f64::from), [wide(l, r), wide(t, b)]);
+                return self.small_layer(project, (layer, Some(frame), how), sources);
+            }
             Small::Comp(comp, frame) => {
                 let Some([w, h]) = project.comp(comp).map(|c| c.size) else { return Ok(None) };
                 let shot = Shot { divide: (w.max(h) / side.max(1)).max(1), ..Shot::new(comp, frame.0 as f64) };
@@ -54,6 +74,15 @@ impl Renderer {
                 return self.small_picture(&texture).map(Some);
             }
         };
+        self.small_layer(project, of, sources)
+    }
+
+    fn small_layer(
+        &mut self,
+        project: &Project,
+        (id, whole_on, how): (LayerId, Option<Frame>, How),
+        sources: &Sources,
+    ) -> Result<Option<SmallPicture>, RenderError> {
         let thing = app_project::Thing::Layer(id);
         let (Some(layer), Some(comp)) = (project.layer(id), project.comp_of(thing)) else { return Ok(None) };
         let middle = ((layer.span.start.0 + layer.span.end.0) as f64 / 2.0).floor();
@@ -62,8 +91,7 @@ impl Renderer {
         let shot = Shot { at_work: Some(id), ..Shot::new(comp.id, middle) };
         self.films.begin_small();
         let moment = Moment { comp: comp.id, frame: middle };
-        let made =
-            self.on_stage(project, &shot, sources, |stage| Ok(stage.small(layer, moment, side, whole_on.is_some())))?;
+        let made = self.on_stage(project, &shot, sources, |stage| Ok(stage.small(layer, moment, how)))?;
         let Some(texture) = made else { return Ok(None) };
         self.small_picture(&texture).map(Some)
     }
@@ -76,10 +104,13 @@ impl Renderer {
 }
 
 impl Stage<'_> {
-    fn small(&mut self, layer: &Layer, moment: Moment, side: u32, is_whole: bool) -> Option<Arc<Texture>> {
+    fn small(&mut self, layer: &Layer, moment: Moment, how: How) -> Option<Arc<Texture>> {
         let comp = self.eval.project().comp(moment.comp)?;
-        let square = f64::from(side);
         let [w, h] = self.layer_size(comp, layer, moment);
+        let (size, square) = match how {
+            How::Filled(side) | How::Whole(side) => ([side; 2], f64::from(side)),
+            How::Close(_, size) => (size, w.min(h).max(1.0)),
+        };
         let content = self.content(layer, comp, moment, square / w.min(h).max(1.0))?;
         let box_ = match &content {
             Content::Outlines(outlines) if layer.kind == LayerKind::Vector => outlines.ink,
@@ -89,22 +120,27 @@ impl Stage<'_> {
         // Shapes are seen whole with a little air, a text can be read; everything else fills the square.
         let across = if layer.kind == LayerKind::Vector {
             box_.width().max(box_.height()) * 1.1
-        } else if is_whole || layer.kind == LayerKind::Text {
+        } else if matches!(how, How::Whole(_)) || layer.kind == LayerKind::Text {
             box_.width().max(box_.height())
         } else {
             box_.width().min(box_.height())
         };
         let (scale, middle) = (square / across.max(1.0), box_.center());
-        let to_texels =
-            Mat3::moved([square / 2.0; 2]).after(&Mat3::scaled([scale; 2])).after(&Mat3::moved([-middle.x, -middle.y]));
-        let light = self.passes.room([side; 2]);
+        let to_texels = match how {
+            How::Close([left, top], _) => Mat3::moved([-left, -top]),
+            _ => {
+                let from_middle = Mat3::scaled([scale; 2]).after(&Mat3::moved([-middle.x, -middle.y]));
+                Mat3::moved([square / 2.0; 2]).after(&from_middle)
+            }
+        };
+        let light = self.passes.room(size);
         self.passes.clear(&light);
         let laying = Laying { to_texels, opacity: 1.0, blend: blend::NORMAL };
         match content {
             Content::Outlines(outlines) => self.outlines(&outlines, &laying, &light),
             content => self.over(&laying, &content, [0.0, 0.0, w, h], &[], &light),
         }
-        let shown = self.passes.room_for([side; 2], SHOWN);
+        let shown = self.passes.room_for(size, SHOWN);
         self.passes.draw(shader!("show"), &[], &[&light], Onto::Nothing, &shown);
         Some(shown)
     }

@@ -22,6 +22,7 @@ use app_expr::Scripts;
 use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
 use app_text::Fonts;
+use app_trace::TraceLink;
 use app_ui_kit::{Context, Desk, Ui};
 use app_update::{Step, Updates};
 use eframe::egui::{RawInput, ViewportCommand};
@@ -148,6 +149,7 @@ impl Window {
         }
         window.cutouts_wait = cutouts;
         window.look_after_cutouts();
+        window.link_traces();
         if let Some(folder) = clean {
             window.link_clean(CleanSetup { folder, most_bytes: CLEAN_BYTES });
         }
@@ -216,6 +218,15 @@ impl Window {
             picture.link_cutouts(&link);
         }
         self.desk.app.cutouts.start(link);
+    }
+
+    /// The way to the tracker. Without it a track stays as he drew it.
+    fn link_traces(&mut self) {
+        let ctx = self.ctx.clone();
+        match TraceLink::start(move || ctx.request_repaint()) {
+            Ok(link) => self.desk.app.traces.start(Arc::new(link)),
+            Err(why) => log::error!("no tracks: {why}"),
+        }
     }
 
     /// Not before what came along in his file is there: else it would be made again.
@@ -432,6 +443,9 @@ impl eframe::App for Window {
         }
         if let Some(next) = self.sound.run(&mut self.desk.app) {
             ui.ctx().request_repaint_after(next);
+        }
+        if let Some(soon) = self.desk.app.traces.wakes_in() {
+            ui.ctx().request_repaint_after(soon);
         }
         self.pause_copies();
         let wanted = self.shell.wanted_picture(&self.desk.app);

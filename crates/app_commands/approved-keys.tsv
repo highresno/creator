@@ -160,6 +160,22 @@ viewer	E	Eraser
 viewer	Num 0	Camera view / free 3D view
 viewer	Ctrl+Alt+Num 0	Camera to the free 3D view
 viewer	Z	While moving, scaling or rotating a 3D layer: lock to Z
+viewer	PageUp	One frame back
+viewer	PageDown	One frame forward
+timeline	PageUp	One frame back
+timeline	PageDown	One frame forward
+viewer	←	Move what is selected one pixel left
+viewer	Shift+←	Ten pixels left
+viewer	Ctrl+←	A tenth of a pixel left
+viewer	→	Move what is selected one pixel right
+viewer	Shift+→	Ten pixels right
+viewer	Ctrl+→	A tenth of a pixel right
+viewer	↑	Move what is selected one pixel up
+viewer	Shift+↑	Ten pixels up
+viewer	Ctrl+↑	A tenth of a pixel up
+viewer	↓	Move what is selected one pixel down
+viewer	Shift+↓	Ten pixels down
+viewer	Ctrl+↓	A tenth of a pixel down
 *	Ctrl+O	Open a project
 *	Ctrl+Shift+S	Save the project as
 *	Ctrl+I	Import files

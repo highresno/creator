@@ -12,8 +12,12 @@ workspace = true
 app_color.workspace = true
 app_geom.workspace = true
 app_media.workspace = true
+app_paint.workspace = true
+app_path.workspace = true
 app_project.workspace = true
+app_render.workspace = true
 app_time.workspace = true
+kurbo.workspace = true
 log.workspace = true
 rayon = "1"
 

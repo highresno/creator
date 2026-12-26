@@ -50,6 +50,7 @@ mod speeds;
 mod timeline;
 mod timeline_ends;
 mod timeline_open;
+mod traces;
 mod typing;
 mod unsaved;
 mod updates;

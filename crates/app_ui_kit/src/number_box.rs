@@ -4,7 +4,7 @@
 use crate::paint::{text, text_in, width};
 use crate::text_input::{self, Typing};
 use crate::tokens::{self, Type};
-use crate::{keys, numbers, pointer};
+use crate::{Desk, keys, numbers, pointer};
 use app_project::schema::ParamSpec;
 use egui::{Align, Align2, Color32, Context, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
 
@@ -162,6 +162,39 @@ impl NumberBox<'_> {
         ui.ctx().data_mut(|d| d.insert_temp(id, (start, raw, moved)));
         if moved { Change::Dragged(to - start) } else { Change::Nothing }
     }
+}
+
+/// A setting that is no value in the project: he drags it, types it or sets it back to the usual. `now` = it, and the
+/// usual one. Gives what it is after that.
+pub fn setting(
+    ui: &mut Ui,
+    desk: &mut Desk,
+    id: Id,
+    rect: Rect,
+    spec: &ParamSpec,
+    (shown, usual): (f64, f64),
+    fill: impl Fn(bool, Color32) -> Color32,
+) -> f64 {
+    let slider = spec.min.is_some() && spec.max.is_some();
+    let number = NumberBox { shown, spec, unit: numbers::unit(spec.unit), slider, read: None, ink: None };
+    let (response, change) = number.show(ui, id, rect, fill);
+    let before = ui.ctx().data_mut(|d| *d.get_temp_mut_or(id.with("before"), shown));
+    let to = match change {
+        Change::Dragged(by) => before + by,
+        Change::Cancelled => before,
+        Change::Typed(to) => to,
+        Change::Nonsense => {
+            desk.say("message.not_a_number");
+            shown
+        }
+        Change::Nothing if response.is_some_and(|r| keys::default_wanted(&r)) => usual,
+        Change::Nothing | Change::LetGo | Change::Code(_) => shown,
+    };
+    let to = spec.held(to);
+    if !matches!(change, Change::Dragged(_)) {
+        ui.ctx().data_mut(|d| d.insert_temp(id.with("before"), to));
+    }
+    to
 }
 
 /// Tab goes from the number he types in to the next one in the panel, with Shift to the one before.

@@ -3,8 +3,9 @@
 
 use crate::app::depth_of;
 use crate::drawing::HINTS;
+use crate::run_rows::is_worked_out;
 use crate::{App, Mode};
-use app_project::schema::{TRANSFORM, VOLUME};
+use app_project::schema::{LEAVE_OUT, TRACED, TRANSFORM, VOLUME};
 use app_project::{Address, GraphId, Item, ItemId, Layer, LayerId, LayerKind, ParamKey, Project, Prop, Thing, TrackId};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -89,12 +90,6 @@ pub fn shared_values(project: &Project, effect: &Item) -> Vec<Address> {
     out
 }
 
-/// The row with what he has painted on a cutout, or that with what he has put right in it by hand. They have no fields:
-/// all he does in them is over time.
-pub fn is_of_cutout(project: &Project, at: &Address) -> bool {
-    at.param.as_str() == HINTS || project.is_fixes(at)
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Shared {
     Shape,
@@ -140,13 +135,21 @@ pub fn value_groups(project: &Project, layer: &Layer) -> Vec<(RowGroup, Vec<Addr
             None => out.push((group, vec![at(owner, &spec.key)])),
         }
     }
+    if layer.kind == LayerKind::Trace {
+        // How far it is followed comes first, over what it is followed by.
+        let own = at(owner, TRACED);
+        match out.iter_mut().find(|(g, _)| *g == RowGroup::Own) {
+            Some((_, values)) => values.insert(0, own),
+            None => out.push((RowGroup::Own, vec![own])),
+        }
+    }
     out.sort_by_key(|(g, _)| *g);
     out.extend(layer.items.all().map(|(_, item)| {
         let owner = Thing::Item(item.id);
         let own = project.rows(owner).iter().map(|s| at(owner, &s.key)).collect::<Vec<_>>();
         // What a cutout is worked on in comes first.
         let (first, rest): (Vec<_>, Vec<_>) =
-            shared_values(project, item).into_iter().partition(|at| is_of_cutout(project, at));
+            shared_values(project, item).into_iter().partition(|at| is_worked_out(project, at));
         (RowGroup::Part(item.id), first.into_iter().chain(own).chain(rest).collect())
     }));
     out
@@ -158,8 +161,11 @@ pub fn value_rows(project: &Project, layer: &Layer, open: &OpenRows) -> Vec<Valu
         return Vec::new();
     }
     let mut out = Vec::from_iter((open.time && layer.kind.has_time()).then_some(ValueRow::Time));
+    // What is drawn on a track is seen for as long as the row of the track is.
+    let is_traced = open.values.contains(&Address::layer(layer.id, TRACED));
     for (group, values) in value_groups(project, layer) {
-        let head = open.groups.get(&group).copied();
+        let is_part = is_traced && matches!(group, RowGroup::Part(_));
+        let head = open.groups.get(&group).copied().or(is_part.then_some(false));
         out.extend(head.map(|open| ValueRow::Group { group, open }));
         let shown = values.into_iter().filter(|at| head == Some(true) || open.values.contains(at));
         out.extend(shown.map(|at| ValueRow::Value { at, group, inside: head.is_some() }));
@@ -172,7 +178,7 @@ fn worth_showing(project: &Project, layer: &Layer) -> BTreeSet<Address> {
     let all = value_groups(project, layer);
     let sound = |at: &Address| has_speaker(project, layer, at);
     let keyed = |at: &Address| project.prop(at).is_some_and(|p| p.is_animated() || p.expression.is_some());
-    let painted = |at: &Address| at.param.as_str() == HINTS;
+    let painted = |at: &Address| [HINTS, TRACED].contains(&at.param.as_str());
     all.into_iter().flat_map(|(_, values)| values).filter(|at| keyed(at) || sound(at) || painted(at)).collect()
 }
 
@@ -305,6 +311,15 @@ impl App {
         let open = self.session.timeline.rows.entry(layer).or_default();
         open.groups.entry(RowGroup::Part(effect)).or_insert(false);
         open.values.insert(at.clone());
+    }
+
+    /// The rows of a new track stand under it: how far it is, and what is left out of it.
+    pub(crate) fn show_trace_rows(&mut self, layers: &[LayerId]) {
+        let tracks: Vec<_> = layers.iter().filter_map(|l| Some(self.store.project().layer(*l)?.track)).collect();
+        self.make_room_for_rows(tracks.into_iter());
+        for (layer, param) in layers.iter().flat_map(|l| [(*l, TRACED), (*l, LEAVE_OUT)]) {
+            self.open_value(layer, &Address::layer(layer, param));
+        }
     }
 
     pub(crate) fn can_show_value(&self, param: &str) -> bool {

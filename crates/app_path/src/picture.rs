@@ -9,7 +9,7 @@ use crate::shape::{InkKind, Paint, ShapeValues, shapes};
 use crate::trim::trimmed;
 use app_geom::draw::{Drawn, Ink, InkStop, Join, Mark, Pen, Side};
 use app_project::content::Gradient;
-use app_project::{Eval, ItemId, Moment, Thing};
+use app_project::{Eval, ItemId, LayerId, LayerKind, Moment, Thing};
 use kurbo::{Affine, BezPath, ParamCurveNearest, PathEl, Point, Rect, Shape};
 use std::sync::Arc;
 
@@ -45,7 +45,13 @@ pub struct VectorPicture {
 /// `tolerance` = how far a straight piece may be from the curve, in pixels of the layer. In a mask every shape stays by
 /// itself: the engine puts them together, because each has its own opacity and soft edge.
 pub fn vector_picture(eval: &Eval<'_>, holder: Thing, moment: Moment, tolerance: f64) -> VectorPicture {
-    let in_mask = matches!(holder, Thing::Mask(_));
+    // What is drawn on a track says where something is, as in a mask, and is no ink either.
+    let is_trace = |l: LayerId| eval.project().layer(l).is_some_and(|l| l.kind == LayerKind::Trace);
+    let in_mask = match holder {
+        Thing::Mask(_) => true,
+        Thing::Layer(layer) => is_trace(layer),
+        _ => false,
+    };
     let mut picture = VectorPicture { in_mask, ..VectorPicture::default() };
     let mut joined: Vec<(ShapeValues, BezPath)> = Vec::new();
     for shape in shapes(eval, holder, moment) {

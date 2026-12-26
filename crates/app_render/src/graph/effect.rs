@@ -13,8 +13,8 @@ use crate::effects::{self, Given, NumbersOn, Setting};
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use app_project::graph::{Carried, IN, Socket, Spot};
-use app_project::schema::{ParamSpec, Sizes, Unit};
-use app_project::{Family, Item, Project, Value, schema};
+use app_project::schema::{PIN_TRACE, ParamSpec, Sizes, Unit};
+use app_project::{Family, Item, Project, Thing, Value, schema};
 
 /// A picture on one of its numbers.
 struct Swept {
@@ -101,6 +101,7 @@ impl Walk<'_, '_> {
             values.push((&*param.key, value));
             maps.extend(whole.into_iter().chain([Some(0), Some(1)].into_iter().filter_map(map)));
         }
+        self.lay_on_surface(&mut values);
         let (read, maps): (Vec<_>, Vec<_>) =
             maps.into_iter().partition(|(param, ..)| effects::READ_BY_TEXEL.contains(&(kind, &*param.key)));
         let mut numbers = Vec::new();
@@ -121,6 +122,23 @@ impl Walk<'_, '_> {
             self.mixed(spot, (&before, &after), Laid::Instead)
         } else {
             Some(after)
+        }
+    }
+
+    /// Corner Pin with a track: how far the corners have to go is added to what he has written.
+    fn lay_on_surface(&self, values: &mut [(&'static str, Value)]) {
+        let trace = values.iter().find(|(key, _)| *key == PIN_TRACE);
+        let Some((_, Value::Ref(Some(Thing::Layer(trace))))) = trace else { return };
+        let Some(layer) = self.site.layer else { return };
+        let on_adjustment = is_adjustment(self.site.layer);
+        let (both, area) = ((*trace, layer.id), self.site.around.area);
+        let by = effects::surface_on(self.numbers.eval(), both, self.numbers.moment(), area, on_adjustment);
+        for (param, by) in effects::CORNERS.iter().zip(by.into_iter().flatten()) {
+            for (_, value) in values.iter_mut().filter(|(key, _)| key == param) {
+                if let Value::Pair([x, y]) = value {
+                    (*x, *y) = (*x + by[0], *y + by[1]);
+                }
+            }
         }
     }
 

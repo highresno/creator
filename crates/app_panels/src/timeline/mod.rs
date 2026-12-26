@@ -4,7 +4,6 @@
 mod clips;
 mod covered;
 mod curves;
-mod cutout_rows;
 mod fades;
 mod found;
 mod groups;
@@ -17,6 +16,7 @@ mod overlay;
 mod parts;
 mod rows;
 mod ruler;
+mod run_rows;
 mod searches;
 mod sight;
 mod solo;
